@@ -2,18 +2,18 @@ import { lstat } from 'node:fs/promises'
 import { resolve } from 'node:path'
 import { parseArgs } from 'node:util'
 import { desktopHelp as usage } from './command-discovery.ts'
-import type { WorkshopProject } from '@arcadia-eternity/pack-loader/workshop'
+import {
+  parseExactPackageSpec,
+  parseNamedGitCommitSpec,
+  type WorkshopProject,
+} from '@arcadia-eternity/pack-loader/workshop'
 import { connectDesktopInstance, listDesktopInstances, type DesktopConnectionOptions } from './desktop-client.ts'
 
 async function installSource(value: string, kind: 'pack' | 'environment') {
   // A valid npm prerelease or build tag may itself end in .tgz or .zip.
-  const { parseAuthorEnvironmentNpmSpec } = await import('./author-environment-source.ts')
-  try {
-    parseAuthorEnvironmentNpmSpec(value)
+  if (parseExactPackageSpec(value) || (kind === 'environment' && parseNamedGitCommitSpec(value)))
     return { kind: 'npm' as const, spec: value }
-  } catch (error) {
-    if (!/\.(?:tgz|zip)$/i.test(value)) throw error
-  }
+  if (!/\.(?:tgz|zip)$/i.test(value)) throw new Error('An exact npm package version or archive is required.')
   if (kind === 'environment' && /\.zip$/i.test(value)) throw new Error('Select a .tgz environment archive.')
   const file = resolve(value)
   if (!(await lstat(file)).isFile()) throw new Error('Select a regular archive file.')

@@ -5,12 +5,13 @@ import type {
   ManagedReadyEnvironmentInstallation,
 } from '@arcadia-eternity/protocol'
 import type { InstalledContentPackage, PackageRuleCatalog } from '@/types/contentPackages'
+import { parseDependencySpec, parseExactPackageSpec, satisfiesSpec } from '@arcadia-eternity/pack-loader/workshop'
 
 type Member = PackageRuleCatalog['members'][number]
 type Candidate = { member: Member; members: Member[] }
 
 export type EditorPackage = Pick<InstalledContentPackage, 'id' | 'name' | 'version'> &
-  Partial<Pick<InstalledContentPackage, 'contentIds' | 'ruleCatalog'>>
+  Partial<Pick<InstalledContentPackage, 'contentIds' | 'ruleCatalog' | 'source' | 'graph'>>
 
 export function resolveDraftContent({
   rows,
@@ -30,7 +31,7 @@ export function resolveDraftContent({
   // A captured archive and its pinned version can represent the same installation.
   const declaration = draft && draft.revision === origin?.draftRevision ? draft.document : origin?.document
   const packages = new Map(rows.map(row => [row.name.trim(), row.version.trim()]))
-  const matching =
+  const sameDocument =
     declaration &&
     rows.length === Object.keys(declaration.packages).length &&
     Object.entries(declaration.packages).every(([name, version]) => packages.get(name) === version) &&
@@ -38,14 +39,6 @@ export function resolveDraftContent({
     declaration.sources.every(name => sources.includes(name))
       ? origin
       : undefined
-  const lockedMembers = matching?.members
-  if (matching && lockedMembers?.length) {
-    return {
-      installation: matching,
-      catalog: matching,
-      packages: lockedMembers,
-    }
-  }
   const candidates = new Map<string, Candidate[]>()
   function index(members: Member[]) {
     for (const member of members) {
@@ -81,10 +74,50 @@ export function resolveDraftContent({
 
   // Some older materials only carry IDs. Include their versions in the same selection as rule catalogs.
   const selectedPackages = new Map<string, { name: string; version: string }>()
+  const selectedPins = new Map<string, { resolved?: string; integrity?: string }>()
+  const samePin = (a: { resolved?: string; integrity?: string }, b: { resolved?: string; integrity?: string }) =>
+    a.resolved === b.resolved && a.integrity === b.integrity
   let allRootsResolved = true
+  let explicitRootsResolved = true
   function select(name: string, range?: string) {
     const choices = candidates.get(name) ?? []
     const installed = materials.filter(pkg => pkg.name === name)
+    const spec = parseDependencySpec(range)
+    if (range && (spec?.type === 'git' || spec?.type === 'tarball')) {
+      const matches = installed.filter(pkg => {
+        const resolved = pkg.graph?.find(entry => entry.name === name && entry.version === pkg.version)?.resolved
+        if (resolved) return satisfiesSpec(pkg.version, range, resolved)
+        const declared = parseExactPackageSpec(pkg.source?.spec)
+        return declared?.name === name && declared.version === pkg.version && declared.source === range
+      })
+      const version =
+        maxSatisfying(
+          matches.map(pkg => pkg.version),
+          spec.type === 'git' ? (spec.range ?? '*') : '*',
+        ) ?? matches[0]?.version
+      const selected = matches.find(pkg => pkg.version === version)
+      if (selected) {
+        const pin = selected.graph?.find(entry => entry.name === name && entry.version === selected.version)
+        selectedPins.set(name, { resolved: pin?.resolved, integrity: pin?.integrity })
+        const members = selected.ruleCatalog?.members
+        const member = members?.find(entry => entry.name === name && entry.version === selected.version)
+        if (members && member) {
+          include({ member, members })
+          for (const entry of members) {
+            if (!visited.has(entry) || selectedPins.has(entry.name)) continue
+            const pins = selected.graph?.filter(pin => pin.name === entry.name && pin.version === entry.version)
+            if (pins?.length === 1) selectedPins.set(entry.name, pins[0])
+          }
+        } else selectedPackages.set(name, { name, version: selected.version })
+      } else if (declaration?.packages[name] === range && origin?.members) {
+        const member = origin.members.find(entry => entry.name === name)
+        if (member?.resolved && satisfiesSpec(member.version, range, member.resolved)) {
+          selectedPins.set(name, member)
+          include({ member, members: origin.members })
+        } else explicitRootsResolved = false
+      } else explicitRootsResolved = false
+      return
+    }
     const versions = new Set([...choices.map(({ member }) => member.version), ...installed.map(pkg => pkg.version)])
     const pinned = origin?.members?.find(member => member.name === name)?.version
     const keepLock =
@@ -106,6 +139,22 @@ export function resolveDraftContent({
   for (const name of sources) select(name)
   const members = [...selected.values()].filter(({ member }) => !conflicts.has(member.namespace))
   for (const { member } of members) selectedPackages.set(member.name, member)
+  function matchesPins(item: ManagedReadyEnvironmentInstallation) {
+    if (!explicitRootsResolved) return false
+    return [...selectedPackages.values()].every(pkg => {
+      const pin = selectedPins.get(pkg.name) ?? members.find(({ member }) => member.name === pkg.name)?.member
+      const capture = item.members?.find(member => member.name === pkg.name && member.version === pkg.version)
+      const range = packages.get(pkg.name)
+      const type = parseDependencySpec(range)?.type
+      if (range && (type === 'git' || type === 'tarball')) {
+        if (!capture?.resolved || !satisfiesSpec(pkg.version, range, capture.resolved)) return false
+      }
+      if (pin?.resolved || pin?.integrity) return !!capture && samePin(pin, capture)
+      return type !== 'git' && type !== 'tarball'
+    })
+  }
+  const matching = sameDocument && !conflicts.size && matchesPins(sameDocument) ? sameDocument : undefined
+  if (matching?.members?.length) return { installation: matching, catalog: matching, packages: matching.members }
   // A new draft can use a captured catalog for the same complete package selection.
   // An unresolved root, a registered source, or conflicting captures have no verified catalog.
   const complete =
@@ -119,6 +168,7 @@ export function resolveDraftContent({
     ? installations.filter(
         (item): item is ManagedReadyEnvironmentInstallation =>
           item.status === 'ready' &&
+          matchesPins(item) &&
           item.members?.length === selectedPackages.size &&
           item.members.every(member => selectedPackages.get(member.name)?.version === member.version),
       )

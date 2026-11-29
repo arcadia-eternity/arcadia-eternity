@@ -1,6 +1,16 @@
 import { authorCall, type AuthorJob } from '@/features/authoring/types'
 import { contentTaskError } from '@/utils/contentTaskMessages'
 import { createLocalContentLibraryClient } from './contentLibraryClient'
+import { parseExactPackageSpec } from '@arcadia-eternity/pack-loader/workshop'
+import type { InstalledContentPackage } from '@/types/contentPackages'
+
+/** Use the source selected in the library when declaring a package in an environment. */
+export function libraryDependencySpec(
+  pkg: Pick<InstalledContentPackage, 'name' | 'version'> & Partial<Pick<InstalledContentPackage, 'source'>>,
+) {
+  const parsed = pkg.source?.kind === 'npm' ? parseExactPackageSpec(pkg.source.spec) : undefined
+  return parsed?.name === pkg.name && parsed.version === pkg.version ? (parsed.source ?? pkg.version) : pkg.version
+}
 
 export async function localEnvironmentRequest<T>(input: Record<string, unknown>): Promise<T> {
   const api = window.arcadiaDesktop?.localEnvironment

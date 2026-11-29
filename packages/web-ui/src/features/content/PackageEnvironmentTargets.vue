@@ -7,7 +7,7 @@ import { useGameDataStore } from '@/stores/gameData'
 import type { InstalledContentPackage } from '@/types/contentPackages'
 import type { ManagedEnvironment, ManagedEnvironmentInstallation } from '@/types/management'
 import { contentTaskError } from '@/utils/contentTaskMessages'
-import { installProjectBuild, localEnvironmentRequest } from './localEnvironmentPackages'
+import { installProjectBuild, libraryDependencySpec, localEnvironmentRequest } from './localEnvironmentPackages'
 
 const props = defineProps<{ installed?: InstalledContentPackage; project?: SourceProject }>()
 interface EnvironmentSnapshot {
@@ -73,6 +73,7 @@ async function add(target?: ManagedEnvironment) {
     phase.value = '正在构建'
     const pkg = props.project ? await installProjectBuild(props.project.id) : props.installed
     if (!pkg) throw new Error('找不到本地内容包')
+    const spec = libraryDependencySpec(pkg)
     phase.value = '正在加入'
     const input = target
       ? {
@@ -80,7 +81,7 @@ async function add(target?: ManagedEnvironment) {
           environmentId: id,
           expectedRevision: target.revision,
           name: pkg.name,
-          version: pkg.version,
+          version: spec,
         }
       : {
           action: 'apply',
@@ -90,7 +91,7 @@ async function add(target?: ManagedEnvironment) {
             ...seed!.document,
             id,
             name,
-            packages: { ...seed!.document.packages, [pkg.name]: pkg.version },
+            packages: { ...seed!.document.packages, [pkg.name]: spec },
             sources: seed!.document.sources.filter(source => source !== pkg.name),
           },
         }

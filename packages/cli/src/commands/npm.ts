@@ -3,7 +3,7 @@ import { execFile } from 'node:child_process'
 import { promisify } from 'node:util'
 import { lstat, mkdir } from 'node:fs/promises'
 import { resolve } from 'node:path'
-import { inspectNpmProject, resolveNpmInvocation } from '@arcadia-eternity/pack-loader/node'
+import { inspectNpmProject, npmProcessEnvironment, resolveNpmInvocation } from '@arcadia-eternity/pack-loader/node'
 import type { CommandContext } from '../context'
 import { CliError } from '../reporting/errors'
 import { writeJson } from '../io/files'
@@ -51,13 +51,22 @@ export function registerNpmCommands(content: Command, context: CommandContext) {
         signal: context.signal,
         maxBuffer: 8 * 1024 * 1024,
         // npm 12 refuses Git and remote tarball dependencies unless allowed; scripts stay disabled either way.
-        env: {
-          ...process.env,
-          npm_config_engine_strict: 'true',
-          npm_config_allow_git: 'all',
-          npm_config_allow_remote: 'all',
-        },
+        env: npmProcessEnvironment(
+          {
+            ...process.env,
+            npm_config_engine_strict: 'true',
+            npm_config_allow_git: 'all',
+            npm_config_allow_remote: 'all',
+          },
+          options.offline,
+        ),
         windowsHide: true,
+      }).catch(error => {
+        context.signal?.throwIfAborted()
+        const stderr = (error as { stderr?: string }).stderr ?? ''
+        if (options.offline && /\bENOTCACHED\b|transport ['‘][^'’]+['’] not allowed/.test(stderr))
+          throw new CliError('INSTALL_SOURCE_OFFLINE', 'The requested npm installation is unavailable offline')
+        throw error
       })
       await mkdir(resolve(cwd, 'node_modules'), { recursive: true })
       const result = await inspectNpmProject(cwd, { includeRuleSets: options.ruleSets })
@@ -92,12 +101,15 @@ export function registerNpmCommands(content: Command, context: CommandContext) {
         signal: context.signal,
         maxBuffer: 8 * 1024 * 1024,
         // npm 12 refuses Git and remote tarball dependencies unless allowed; scripts stay disabled either way.
-        env: {
-          ...process.env,
-          npm_config_engine_strict: 'true',
-          npm_config_allow_git: 'all',
-          npm_config_allow_remote: 'all',
-        },
+        env: npmProcessEnvironment(
+          {
+            ...process.env,
+            npm_config_engine_strict: 'true',
+            npm_config_allow_git: 'all',
+            npm_config_allow_remote: 'all',
+          },
+          options.offline,
+        ),
         windowsHide: true,
       })
       const result = await inspectNpmProject(cwd)

@@ -5,6 +5,7 @@ export interface PackageGraphEntry {
   name: string
   version: string
   integrity?: string
+  resolved?: string
   dependencies: Record<string, string>
   projectId?: string
   namespace?: string

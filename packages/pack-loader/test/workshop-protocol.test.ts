@@ -117,7 +117,7 @@ describe('dependency declarations', () => {
     expect(matchesWorkshopSource(git, 'git+ssh://git@github.com/demo/pets.git#' + commit)).toBe(true)
     expect(matchesWorkshopSource(git, 'git+ssh://git@github.com/fork/pets.git#' + commit)).toBe(false)
     expect(matchesWorkshopSource(git, 'https://registry.npmjs.org/@demo/pets/-/pets-1.0.0.tgz')).toBe(false)
-    expect(matchesWorkshopSource(npm, 'https://registry.npmmirror.com/@demo/moves/-/moves-1.0.0.tgz')).toBe(true)
+    expect(matchesWorkshopSource(npm, 'https://registry.npmjs.org/@demo/moves/-/moves-1.0.0.tgz')).toBe(true)
     expect(matchesWorkshopSource(npm, 'git+ssh://git@github.com/demo/moves.git#' + commit)).toBe(false)
   })
 
@@ -218,7 +218,11 @@ describe('installs', () => {
   it('requires the root and listed dependencies to come from their declared sources', () => {
     const target = resolveWorkshopTarget(view(), '@demo/pets', '1.0.0')
     const pets = { name: '@demo/pets', version: '1.0.0', resolved: 'git+ssh://git@github.com/demo/pets.git#' + commit }
-    const moves = { name: '@demo/moves', version: '2.0.0', resolved: 'https://registry.npmjs.org/@demo/moves/-/m.tgz' }
+    const moves = {
+      name: '@demo/moves',
+      version: '2.0.0',
+      resolved: 'https://registry.npmjs.org/@demo/moves/-/moves-2.0.0.tgz',
+    }
     const other = { name: 'left-pad', version: '1.0.0', resolved: 'https://registry.npmjs.org/left-pad/-/l.tgz' }
     expect(() => verifyWorkshopGraph(view(), target, [pets, moves, other])).not.toThrow()
     expect(() => verifyWorkshopGraph(view(), target, [{ ...pets, version: '1.0.1' }])).toThrow(
@@ -230,6 +234,60 @@ describe('installs', () => {
     expect(() =>
       verifyWorkshopGraph(view([{ ...revoked, name: '@demo/moves', version: '2.0.0' }]), target, [pets, moves]),
     ).toThrow('WORKSHOP_RELEASE_REVOKED')
+  })
+
+  it('requires an indexed npm package tarball to match the registry, name and version', () => {
+    const target = resolveWorkshopTarget(view(), '@demo/moves', '1.0.0')
+    const verify = (resolved: string, npmRegistry?: string) =>
+      verifyWorkshopGraph(view(), target, [{ name: target.project.name, version: target.version, resolved }], {
+        npmRegistry,
+      })
+    expect(() => verify('https://registry.npmjs.org/@demo/moves/-/moves-1.0.0.tgz')).not.toThrow()
+    expect(() => verify('https://registry.npmjs.org/@demo%2fmoves/-/moves-1.0.0.tgz')).not.toThrow()
+    expect(() => verify('https://registry.npmjs.org/@demo%2Fmoves/-/moves-1.0.0.tgz')).not.toThrow()
+    expect(() =>
+      verify('http://127.0.0.1:9876/npm/@demo%2fmoves/-/moves-1.0.0.tgz', 'http://127.0.0.1:9876/npm'),
+    ).not.toThrow()
+    for (const url of [
+      'https://evil.example/@demo/moves/-/moves-1.0.0.tgz',
+      'https://registry.npmjs.org/@evil/other/-/other-1.0.0.tgz',
+      'https://registry.npmjs.org/@demo/moves/-/moves-2.0.0.tgz',
+      'https://registry.npmjs.org/@demo%252fmoves/-/moves-1.0.0.tgz',
+      'https://registry.npmjs.org/@demo/moves/-/extra/moves-1.0.0.tgz',
+      'https://registry.npmjs.org/@demo/moves/-/extra/-/moves-1.0.0.tgz',
+      'https://registry.npmjs.org/@demo/moves%2f-%2fmoves-1.0.0.tgz',
+      'https://registry.npmjs.org/@demo%2fmoves%2f-%2fmoves-1.0.0.tgz',
+      'https://registry.npmjs.org/@demo/moves/-/foo%2fmoves-1.0.0.tgz',
+      'https://registry.npmjs.org/@demo/moves/-/../moves-1.0.0.tgz',
+      'https://registry.npmjs.org/@demo/moves/%2e%2e/-/moves-1.0.0.tgz',
+      'https://registry.npmjs.org/extra/../@demo/moves/-/moves-1.0.0.tgz',
+    ])
+      expect(() => verify(url)).toThrow('WORKSHOP_SOURCE_MISMATCH')
+  })
+
+  it('accepts custom HTTPS registry tarballs with queries under the configured prefix', () => {
+    const target = resolveWorkshopTarget(view(), '@demo/moves', '1.0.0')
+    const npmRegistry = 'https://mirror.example/npm/'
+    const url = `${npmRegistry}download/moves.tgz?revision=2`
+    const verify = (resolved: string, registry?: string) =>
+      verifyWorkshopGraph(view(), target, [{ name: target.project.name, version: target.version, resolved }], {
+        npmRegistry: registry,
+      })
+    expect(() => verify(url, npmRegistry)).not.toThrow()
+    for (const invalid of [
+      url + '#fragment',
+      url.replace('mirror.example', 'foreign.example'),
+      url.replace('/npm/', '/npm-other/'),
+      url.replace('/npm/', '/other/%2e%2e/npm/'),
+      url.replace('/download/', '/%2fdownload/'),
+      url.replace('.tgz', '.zip'),
+      url.replace('mirror.example', 'user@mirror.example'),
+    ])
+      expect(() => verify(invalid, npmRegistry)).toThrow('WORKSHOP_SOURCE_MISMATCH')
+    expect(() => verify(url)).toThrow('WORKSHOP_SOURCE_MISMATCH')
+    expect(() => verify('https://registry.npmjs.org/@demo/moves/-/moves-1.0.0.tgz?revision=2')).toThrow(
+      'WORKSHOP_SOURCE_MISMATCH',
+    )
   })
 })
 

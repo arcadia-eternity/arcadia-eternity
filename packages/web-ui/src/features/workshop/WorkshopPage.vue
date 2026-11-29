@@ -155,7 +155,7 @@ watch(
   },
 )
 
-async function load(refresh: boolean) {
+async function load(refresh: boolean, refreshStale = false) {
   const token = ++loadToken
   loading.value = true
   error.value = ''
@@ -165,6 +165,8 @@ async function load(refresh: boolean) {
     summary.value = next
     if (next.error) error.value = workshopError(next.error)
     if (selectedId.value && !next.projects.some(project => project.id === selectedId.value)) selectedId.value = ''
+    // Show cached projects immediately, then check the live index before enabling installs.
+    if (refreshStale && next.freshness === 'stale' && !next.error) await load(true)
   } catch (cause) {
     if (!disposed && token === loadToken) error.value = workshopError(cause)
   } finally {
@@ -178,7 +180,7 @@ async function loadRegistries() {
 watch(registry, () => {
   summary.value = undefined
   selectedId.value = ''
-  void load(false)
+  void load(false, true)
 })
 
 async function install() {
@@ -277,9 +279,7 @@ onMounted(async () => {
   } catch (cause) {
     error.value = workshopError(cause)
   }
-  await load(false)
-  // A cached view lists projects immediately; installs still need a fresh index.
-  if (!disposed && summary.value?.freshness === 'stale' && !summary.value.error) await load(true)
+  if (!disposed) await load(false, true)
 })
 onBeforeUnmount(() => {
   disposed = true
@@ -322,7 +322,7 @@ onBeforeUnmount(() => {
       <div class="workshop-content">
         <ElAlert v-if="error && !selected" type="error" :title="error" role="alert" :closable="false" show-icon />
         <ElAlert
-          v-if="stale && !error"
+          v-if="stale && !error && !loading"
           type="warning"
           :title="'离线 · ' + formatTime(summary?.checkedAt)"
           role="status"
@@ -470,7 +470,7 @@ onBeforeUnmount(() => {
             {{ environmentId.trim() === 'default' ? 'default 已被内置环境使用' : '小写字母或数字开头，可含 - 和 _' }}
           </p>
           <ElAlert
-            v-if="stale && source.canInstall && !error"
+            v-if="stale && source.canInstall && !error && !loading"
             type="warning"
             title="离线，刷新后安装"
             :closable="false"

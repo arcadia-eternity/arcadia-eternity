@@ -1,5 +1,5 @@
 import { sha256Hex, sha256StreamHex } from '@arcadia-eternity/const'
-import { inspectNpmProject, resolveNpmInvocation } from '@arcadia-eternity/pack-loader/node'
+import { inspectNpmProject, npmProcessEnvironment, resolveNpmInvocation } from '@arcadia-eternity/pack-loader/node'
 import { execFile } from 'node:child_process'
 import { constants, createReadStream } from 'node:fs'
 import { copyFile, lstat, mkdir, mkdtemp, readdir, readFile, realpath, rm, writeFile } from 'node:fs/promises'
@@ -247,7 +247,7 @@ export async function installAuthorDependencies(
       try {
         await exec(npm.file, npm.args, {
           cwd: directory,
-          env,
+          env: npmProcessEnvironment(env, offline),
           signal: activeSignal,
           maxBuffer: 2 * 1024 * 1024,
           timeout: 120_000,

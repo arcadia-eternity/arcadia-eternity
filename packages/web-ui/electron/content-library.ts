@@ -20,7 +20,12 @@ import {
 import { fileURLToPath } from 'node:url'
 import { basename, dirname, isAbsolute, join } from 'node:path'
 import type { NpmProjectInspection } from '@arcadia-eternity/pack-loader/node'
-import { parseExactPackageSpec } from '@arcadia-eternity/pack-loader/workshop'
+import {
+  isDependencySpec,
+  parseDependencySpec,
+  parseExactPackageSpec,
+  satisfiesSpec,
+} from '@arcadia-eternity/pack-loader/workshop'
 import type {
   findPackageUpdate,
   ManagedProjects,
@@ -28,6 +33,9 @@ import type {
 } from '@arcadia-eternity/content-sdk/managed-projects'
 import type {
   copyEnvironmentMember,
+  copyGitEnvironmentMember,
+  inspectInstalledProject,
+  hasInstalledClosure,
   EnvironmentDocument,
   PrepareEnvironmentInput,
   readOfficialEnvironments,
@@ -69,6 +77,7 @@ interface LibraryEntry extends InstalledContentPackage {
   activationPending?: boolean
   previousOfficialId?: string
   materialDigest?: string
+  offlineIdentity?: { digest: string; locations: string[] }
   environmentDigest?: string
   validatedHost?: string
   registryUpdate?: boolean
@@ -142,6 +151,9 @@ interface LibraryOptions {
   sources?: unknown
   createManagedProjects?: (root: string, options: ManagedProjectsOptions) => ManagedProjects | Promise<ManagedProjects>
   copyMember?: typeof copyEnvironmentMember
+  copyGitMember?: typeof copyGitEnvironmentMember
+  inspectInstalledProject?: typeof inspectInstalledProject
+  hasInstalledClosure?: typeof hasInstalledClosure
   reviewInstall?: (pkg: ReviewedEntry, signal: AbortSignal) => boolean | Promise<boolean>
   authorizeEnvironment?: (
     draft: EnvironmentDocument,
@@ -381,6 +393,9 @@ export class ContentLibrary {
   declare host: LibraryOptions['host']
   declare withDefaultArchive: LibraryOptions['withDefaultArchive']
   declare copyMember: typeof copyEnvironmentMember
+  declare copyGitMember: typeof copyGitEnvironmentMember
+  declare inspectInstalledProject: typeof inspectInstalledProject
+  declare hasInstalledClosure: typeof hasInstalledClosure
   #state!: LibraryState
   #loading: Promise<void> | undefined
   #busy = false
@@ -406,6 +421,9 @@ export class ContentLibrary {
     sources = {},
     createManagedProjects,
     copyMember,
+    copyGitMember,
+    inspectInstalledProject,
+    hasInstalledClosure,
     reviewInstall,
     authorizeEnvironment,
   }: LibraryOptions) {
@@ -427,6 +445,24 @@ export class ContentLibrary {
       (async (...args) => {
         const { copyEnvironmentMember } = await import('@arcadia-eternity/content-sdk/management-workspace')
         return copyEnvironmentMember(...args)
+      })
+    this.copyGitMember =
+      copyGitMember ??
+      (async (...args) => {
+        const { copyGitEnvironmentMember } = await import('@arcadia-eternity/content-sdk/management-workspace')
+        return copyGitEnvironmentMember(...args)
+      })
+    this.inspectInstalledProject =
+      inspectInstalledProject ??
+      (async (...args) => {
+        const { inspectInstalledProject } = await import('@arcadia-eternity/content-sdk/management-workspace')
+        return inspectInstalledProject(...args)
+      })
+    this.hasInstalledClosure =
+      hasInstalledClosure ??
+      (async (...args) => {
+        const { hasInstalledClosure } = await import('@arcadia-eternity/content-sdk/management-workspace')
+        return hasInstalledClosure(...args)
       })
     this.#sources = sourceRegistry(sources)
     this.#createManagedProjects =
@@ -881,7 +917,7 @@ export class ContentLibrary {
       if ((await realpath(dir)) !== dir) throw new Error('内容包目录已改变')
     } catch (error) {
       if ((error as NodeJS.ErrnoException).code === 'ENOENT')
-        throw new Error('安装目录已丢失，请卸载记录后重新安装此版本')
+        throw Object.assign(new Error('安装目录已丢失，请卸载记录后重新安装此版本'), { code: 'ENOENT' })
       throw error
     }
     return dir
@@ -1328,6 +1364,11 @@ export class ContentLibrary {
   }
   async #recordInstall(source: InstallSource, project: InspectedProject, state: LibraryState): Promise<InstallPreview> {
     try {
+      const snapshot =
+        source.kind === 'npm' && parseDependencySpec(parseExactPackageSpec(source.spec)?.source)?.type === 'git'
+          ? await this.inspectInstalledProject(project.directory)
+          : undefined
+      if (snapshot) project = { ...project, inspection: snapshot.inspection }
       const archive = 'archive' in source ? source.archive : undefined
       const provenance = 'provenance' in source ? source.provenance : undefined
       const manifest = await readJson<PackageManifest>(join(project.directory, 'package.json'))
@@ -1382,6 +1423,12 @@ export class ContentLibrary {
                 ...(provenance && { provenance }),
               },
         graph: graphFor(project.inspection),
+        ...(snapshot && {
+          offlineIdentity: {
+            digest: snapshot.digest,
+            locations: project.inspection.packages.map(pkg => pkg.location),
+          },
+        }),
         ruleCatalog: ruleCatalogFor(project.inspection),
         contentIds: idsFor(project.inspection.packages),
         counts: Object.fromEntries(
@@ -1436,9 +1483,7 @@ export class ContentLibrary {
           ([name, version]) =>
             !packageName.test(name) ||
             typeof version !== 'string' ||
-            !version.trim() ||
-            (!/^file:candidates\/[a-zA-Z0-9_.-]+\.tgz$/.test(version) &&
-              (/[\/\\]/.test(version) || /^(?:file|link|workspace):/.test(version))),
+            (!isDependencySpec(version) && !/^file:candidates\/[a-zA-Z0-9_.-]+\.tgz$/.test(version)),
         )
       )
         throw new Error('环境包配置无效')
@@ -1456,7 +1501,8 @@ export class ContentLibrary {
           if (installed.length !== 1) throw sourceError('INSTALL_SOURCE_AMBIGUOUS')
           const entry = installed[0]
           installedSources.set(name, entry)
-          requested.push([name, entry.version])
+          const spec = entry.source.kind === 'npm' ? parseExactPackageSpec(entry.source.spec)?.source : undefined
+          requested.push([name, spec ?? entry.version])
         }
       }
       requested.sort(([a], [b]) => a.localeCompare(b))
@@ -1473,7 +1519,10 @@ export class ContentLibrary {
         if (
           projectDirectory ||
           savedMembers.size ||
-          requested.some(([name]) => name === '@arcadia-eternity/data-pack-base') ||
+          requested.some(
+            ([name, spec]) =>
+              name === '@arcadia-eternity/data-pack-base' || parseDependencySpec(spec)?.type !== 'range',
+          ) ||
           sourceIds.includes('@arcadia-eternity/data-pack-base') ||
           Object.keys(selectedSources).length
         ) {
@@ -1538,6 +1587,73 @@ export class ContentLibrary {
               packages[name] = 'file:' + archive
               projectDirectory = merged
             }
+            if (offline) {
+              for (const [name, spec] of Object.entries(packages)) {
+                if (parseDependencySpec(spec)?.type !== 'git') continue
+                const lock = projectDirectory
+                  ? await readJson<{
+                      packages?: Parameters<typeof hasInstalledClosure>[2] &
+                        Record<string, { version?: string; resolved?: string }>
+                    }>(join(projectDirectory, 'package-lock.json')).catch(error => {
+                      if (error.code !== 'ENOENT') throw error
+                    })
+                  : undefined
+                const pin = lock?.packages?.[`node_modules/${name}`]
+                let integrityError: unknown
+                if (
+                  pin?.version &&
+                  satisfiesSpec(pin.version, spec, pin.resolved) &&
+                  (await this.hasInstalledClosure(projectDirectory!, name, lock!.packages!, combined).catch(error => {
+                    if ((error as NodeJS.ErrnoException).code !== 'SOURCE_INTEGRITY_MISMATCH') throw error
+                    integrityError = error
+                    return false
+                  }))
+                )
+                  continue
+                const entries = this.#state.installed.filter(
+                  item =>
+                    item.name === name &&
+                    item.source.kind === 'npm' &&
+                    item.graph.some(
+                      member =>
+                        member.name === name &&
+                        member.version === item.version &&
+                        satisfiesSpec(member.version, spec, member.resolved),
+                    ),
+                )
+                const hasProject =
+                  projectDirectory &&
+                  (await lstat(join(projectDirectory, 'package.json')).catch(error => {
+                    if (error.code !== 'ENOENT') throw error
+                  }))
+                let copied = false
+                for (const entry of entries) {
+                  if (!entry.offlineIdentity) continue
+                  const merged = await mkdtemp(join(acquisition, 'member-'))
+                  seeds.push(merged)
+                  try {
+                    await this.copyGitMember(
+                      await this.#directory(entry.id),
+                      name,
+                      hasProject ? projectDirectory : undefined,
+                      merged,
+                      combined,
+                      spec,
+                      entry.offlineIdentity,
+                      { packages, registry: installer.registry },
+                    )
+                    projectDirectory = merged
+                    copied = true
+                    break
+                  } catch (error) {
+                    const code = (error as NodeJS.ErrnoException).code
+                    if (code === 'SOURCE_INTEGRITY_MISMATCH') integrityError ??= error
+                    else if (code !== 'ENOENT' && code !== 'INSTALL_SOURCE_OFFLINE') throw error
+                  }
+                }
+                if (!copied) throw integrityError ?? sourceError('INSTALL_SOURCE_OFFLINE')
+              }
+            }
             project = await installer.prepareProject(
               {
                 ...document,
@@ -1571,10 +1687,7 @@ export class ContentLibrary {
                 ? { kind: 'file', file: join(await this.#directory(installed.id), installed.source.file) }
                 : {
                     kind: 'npm',
-                    spec:
-                      installed?.source.kind === 'npm' && isEntrySpec(installed.source.spec, name, version)
-                        ? installed.source.spec
-                        : `${name}@${version}`,
+                    spec: `${name}@${version}`,
                   },
             )
           }

@@ -26,14 +26,20 @@ export async function setup(args: string[] = process.argv.slice(2), root: string
   if (process.platform === 'win32' || Number(process.versions.node.split('.')[0]) !== 24)
     throw new Error('This development SDK currently supports Node.js 24 on Linux or macOS.')
 
-  const env = {
+  const env: NodeJS.ProcessEnv = {
     ...process.env,
     pnpm_config_verify_deps_before_run: 'false',
     ELECTRON_SKIP_BINARY_DOWNLOAD: '1',
   }
   function run(command: string, args: string[], cwd = root) {
     return new Promise<void>((resolve, reject) => {
-      const child = spawn(command, args, { cwd, env, stdio: 'inherit' })
+      // This source-bootstrap script must run with Node built-ins before the SDK exists.
+      const offlineNpm = /^(npm|pnpm)$/.test(command) && (options.offline || env.npm_config_offline === 'true')
+      const child = spawn(command, args, {
+        cwd,
+        env: offlineNpm ? { ...env, GIT_ALLOW_PROTOCOL: '', GIT_TERMINAL_PROMPT: '0' } : env,
+        stdio: 'inherit',
+      })
       child.on('error', reject)
       child.on('exit', code => (code === 0 ? resolve() : reject(new Error(`${command} exited with ${code}`))))
     })
