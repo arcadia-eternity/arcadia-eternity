@@ -1,59 +1,41 @@
-import { fail, parseJsonBytes, sha256Hex, WorkshopError } from './encoding'
-import {
-  INDEX_MAX_BYTES,
-  ROOT_MAX_BYTES,
-  SNAPSHOT_MAX_BYTES,
-  parseEnvelope,
-  parseIndex,
-  parseRoot,
-  parseSnapshot,
-  revocationFor,
-  type WorkshopIndex,
-  type WorkshopProject,
-  type WorkshopRelease,
-  type WorkshopRoot,
-  type WorkshopSnapshot,
-} from './metadata'
-import { verifyThreshold, type SignedEnvelope } from './signing'
+import semver from 'semver'
+import { fail, parseJsonBytes, WorkshopError } from './encoding'
+import { INDEX_MAX_BYTES, parseIndex, revocationFor, type WorkshopIndex, type WorkshopProject } from './metadata'
+import { matchesWorkshopSource } from './specs'
 
-/** Returns the body, or `null` when the mirror reports that the file does not exist. */
+/** Returns the body, or `null` when the server reports that the file does not exist. */
 export type WorkshopFetch = (url: string, maxBytes: number, signal: AbortSignal) => Promise<Uint8Array | null>
 
-/** Trusted state persisted between updates: the newest verified root and snapshot, plus the cached index. */
-export interface WorkshopTrustState {
-  root: SignedEnvelope<unknown>
-  snapshot?: SignedEnvelope<unknown>
-  index?: string
-  checkedAt?: string
+/** Last index read from a registry, kept for offline browsing. */
+export interface WorkshopCache {
+  index: WorkshopIndex
+  site: string
+  checkedAt: string
 }
-export interface WorkshopTrustStore {
-  read(registry: string): Promise<WorkshopTrustState | undefined>
-  write(registry: string, state: WorkshopTrustState): Promise<void>
+export interface WorkshopCacheStore {
+  read(registry: string): Promise<WorkshopCache | undefined>
+  write(registry: string, value: WorkshopCache): Promise<void>
 }
 
 export interface WorkshopView {
   registry: string
-  root: WorkshopRoot
-  snapshot: WorkshopSnapshot
   index: WorkshopIndex
-  /** `stale` views come from the offline cache after a failed or skipped refresh and must not authorize installs. */
+  /** `stale` views come from the offline cache and may miss recent revocations, so they never authorize installs. */
   freshness: 'fresh' | 'stale'
   checkedAt?: string
   error?: { code: string; message: string }
 }
 
 export interface WorkshopClientOptions {
-  /** Root metadata shipped with the client or explicitly trusted by the user. */
-  trustedRoot: SignedEnvelope<unknown>
-  store: WorkshopTrustStore
+  /** Index locations tried in order; each serves `index.json` for the same registry. */
+  sites: string[]
+  /** Registry ID the index must declare; defaults to the first index read. */
+  registry?: string
+  store: WorkshopCacheStore
   fetch?: WorkshopFetch
-  /** Extra base URLs tried before the root's mirrors. Responses are verified identically. */
-  mirrors?: string[]
   now?: () => number
   timeoutMs?: number
 }
-
-const MAX_ROOT_STEPS = 64
 
 export async function defaultWorkshopFetch(url: string, maxBytes: number, signal: AbortSignal) {
   const parsed = new URL(url)
@@ -71,8 +53,7 @@ export async function defaultWorkshopFetch(url: string, maxBytes: number, signal
     await response.body?.cancel()
     fail('WORKSHOP_FETCH_FAILED', `HTTP ${response.status}`)
   }
-  const declared = Number(response.headers.get('content-length') ?? 0)
-  if (declared > maxBytes) {
+  if (Number(response.headers.get('content-length') ?? 0) > maxBytes) {
     await response.body.cancel()
     fail('WORKSHOP_LIMIT')
   }
@@ -103,203 +84,201 @@ const errorInfo = (error: unknown) =>
     ? { code: error.code, message: error.message }
     : { code: 'WORKSHOP_FETCH_FAILED', message: error instanceof Error ? error.message : 'Fetch failed' }
 
+export function workshopSite(value: string) {
+  const url = URL.parse(value)
+  if (!url || url.protocol !== 'https:' || url.search || url.hash || url.username || url.password)
+    fail('WORKSHOP_URL_INVALID')
+  return url.href.endsWith('/') ? url.href : url.href + '/'
+}
+
+/** Read one registry's index.json from a site. */
+export async function fetchWorkshopIndex(
+  site: string,
+  fetch: WorkshopFetch = defaultWorkshopFetch,
+  signal?: AbortSignal,
+) {
+  const base = workshopSite(site)
+  const bytes = await fetch(base + 'index.json', INDEX_MAX_BYTES, signal ?? AbortSignal.timeout(30_000))
+  if (!bytes) fail('WORKSHOP_INDEX_MISSING')
+  return parseIndex(parseJsonBytes(bytes, INDEX_MAX_BYTES))
+}
+
 export class WorkshopClient {
   readonly #options: WorkshopClientOptions
   readonly #fetch: WorkshopFetch
-  readonly #now: () => number
-  readonly #bundled: WorkshopRoot
+  readonly #sites: string[]
   #refreshing?: Promise<WorkshopView>
 
   constructor(options: WorkshopClientOptions) {
     this.#options = options
     this.#fetch = options.fetch ?? defaultWorkshopFetch
-    this.#now = options.now ?? Date.now
-    this.#bundled = parseRoot(parseEnvelope(options.trustedRoot).signed)
+    this.#sites = [...new Set(options.sites.map(workshopSite))]
+    if (!this.#sites.length) fail('WORKSHOP_URL_INVALID')
   }
 
   get registry() {
-    return this.#bundled.registry
+    return this.#options.registry
   }
 
-  /** Latest verified view; falls back to the cached index (marked stale) when every mirror fails. */
+  /** Latest index; falls back to the cached copy (marked stale) when every site fails. */
   refresh(signal?: AbortSignal): Promise<WorkshopView> {
     this.#refreshing ??= this.#refresh(signal).finally(() => (this.#refreshing = undefined))
     return this.#refreshing
   }
 
-  /** Verified cached view without network access. */
   async cached(): Promise<WorkshopView | undefined> {
-    const state = await this.#options.store.read(this.registry)
-    if (!state?.snapshot || !state.index) return undefined
-    const root = await this.#trustedRoot(state)
-    const snapshot = await this.#verifySnapshot(state.snapshot, root, undefined, false)
-    const index = this.#verifyIndex(new TextEncoder().encode(state.index), snapshot)
-    return { registry: this.registry, root, snapshot, index, freshness: 'stale', checkedAt: state.checkedAt }
+    if (!this.#options.registry) return undefined
+    const cache = await this.#options.store.read(this.#options.registry)
+    if (!cache) return undefined
+    const index = parseIndex(cache.index)
+    if (index.registry !== this.#options.registry) return undefined
+    return { registry: index.registry, index, freshness: 'stale', checkedAt: cache.checkedAt }
   }
 
   async #refresh(outer?: AbortSignal): Promise<WorkshopView> {
-    const signal = AbortSignal.any([AbortSignal.timeout(this.#options.timeoutMs ?? 60_000), ...(outer ? [outer] : [])])
-    const state = await this.#options.store.read(this.registry)
-    try {
-      const { root, envelope: rootEnvelope } = await this.#updateRoot(state, signal)
-      const previous = state?.snapshot ? this.#previousSnapshot(state.snapshot) : undefined
-      const { snapshot, envelope, index, indexText } = await this.#firstValid(root, signal, async base => {
-        const bytes = await this.#fetch(base + 'snapshot.json', SNAPSHOT_MAX_BYTES, signal)
-        if (!bytes) fail('WORKSHOP_SNAPSHOT_MISSING')
-        const envelope = parseEnvelope(parseJsonBytes(bytes, SNAPSHOT_MAX_BYTES))
-        const snapshot = await this.#verifySnapshot(envelope, root, previous, true)
-        const cachedIndex = state?.index && previous?.index.sha256 === snapshot.index.sha256 ? state.index : undefined
-        const indexBytes = cachedIndex
-          ? new TextEncoder().encode(cachedIndex)
-          : await this.#fetch(base + snapshot.index.path, snapshot.index.length, signal)
-        if (!indexBytes) fail('WORKSHOP_INDEX_MISSING')
-        const index = this.#verifyIndex(indexBytes, snapshot)
-        return { snapshot, envelope, index, indexText: new TextDecoder().decode(indexBytes) }
-      })
-      const checkedAt = new Date(this.#now()).toISOString()
-      await this.#options.store.write(this.registry, {
-        root: rootEnvelope,
-        snapshot: envelope,
-        index: indexText,
-        checkedAt,
-      })
-      return { registry: this.registry, root, snapshot, index, freshness: 'fresh', checkedAt }
-    } catch (error) {
-      outer?.throwIfAborted()
-      // A rejected update never overwrites trusted state; cached data remains available but stale.
-      const cached = await this.cached().catch(() => undefined)
-      if (cached) return { ...cached, error: errorInfo(error) }
-      throw error
-    }
-  }
-
-  async #trustedRoot(state: WorkshopTrustState | undefined) {
-    if (!state) return this.#bundled
-    const root = parseRoot(parseEnvelope(state.root).signed)
-    if (root.registry !== this.registry) fail('WORKSHOP_REGISTRY_MISMATCH')
-    // A bundled root newer than persisted state (client upgrade) supersedes the persisted chain.
-    return root.version >= this.#bundled.version ? root : this.#bundled
-  }
-
-  async #updateRoot(state: WorkshopTrustState | undefined, signal: AbortSignal) {
-    let root = await this.#trustedRoot(state)
-    let envelope = root === this.#bundled ? this.#options.trustedRoot : state!.root
-    for (let step = 0; step < MAX_ROOT_STEPS; step++) {
-      const nextVersion = root.version + 1
-      const next = await this.#optional(root, signal, async base => {
-        const bytes = await this.#fetch(`${base}root/${nextVersion}.json`, ROOT_MAX_BYTES, signal)
-        if (!bytes) return null
-        const candidate = parseEnvelope(parseJsonBytes(bytes, ROOT_MAX_BYTES))
-        const parsed = parseRoot(candidate.signed)
-        if (parsed.registry !== root.registry) fail('WORKSHOP_REGISTRY_MISMATCH')
-        if (parsed.version !== nextVersion) fail('WORKSHOP_ROOT_VERSION_INVALID')
-        // Rotation requires the outgoing and incoming root roles to both approve the new root.
-        await verifyThreshold(candidate as SignedEnvelope<{ type: string }>, root.keys, root.roles.root)
-        await verifyThreshold(candidate as SignedEnvelope<{ type: string }>, parsed.keys, parsed.roles.root)
-        return { root: parsed, envelope: candidate }
-      })
-      if (!next) break
-      root = next.root
-      envelope = next.envelope
-    }
-    if (Date.parse(root.expires) <= this.#now()) fail('WORKSHOP_ROOT_EXPIRED')
-    return { root, envelope }
-  }
-
-  /** The stored snapshot was verified when saved; under a rotated root its version still bounds rollback. */
-  #previousSnapshot(envelope: SignedEnvelope<unknown>) {
-    return parseSnapshot(parseEnvelope(envelope).signed)
-  }
-
-  async #verifySnapshot(
-    value: SignedEnvelope<unknown>,
-    root: WorkshopRoot,
-    previous: WorkshopSnapshot | undefined,
-    checkExpiry: boolean,
-  ) {
-    const envelope = parseEnvelope(value)
-    const snapshot = parseSnapshot(envelope.signed)
-    if (snapshot.registry !== root.registry) fail('WORKSHOP_REGISTRY_MISMATCH')
-    if (snapshot.rootVersion !== root.version) fail('WORKSHOP_ROOT_VERSION_MISMATCH')
-    await verifyThreshold(envelope as SignedEnvelope<{ type: string }>, root.keys, root.roles.snapshot)
-    if (previous) {
-      if (snapshot.version < previous.version) fail('WORKSHOP_ROLLBACK', 'Snapshot version is older than trusted state')
-      if (snapshot.version === previous.version && snapshot.index.sha256 !== previous.index.sha256)
-        fail('WORKSHOP_ROLLBACK', 'Snapshot version was reused for different content')
-    }
-    if (checkExpiry && Date.parse(snapshot.expires) <= this.#now()) fail('WORKSHOP_SNAPSHOT_EXPIRED')
-    return snapshot
-  }
-
-  #verifyIndex(bytes: Uint8Array, snapshot: WorkshopSnapshot) {
-    if (bytes.byteLength !== snapshot.index.length || sha256Hex(bytes) !== snapshot.index.sha256)
-      fail('WORKSHOP_INDEX_DIGEST_MISMATCH')
-    const index = parseIndex(parseJsonBytes(bytes, INDEX_MAX_BYTES))
-    if (index.registry !== snapshot.registry) fail('WORKSHOP_REGISTRY_MISMATCH')
-    return index
-  }
-
-  #bases(root: WorkshopRoot) {
-    return [...new Set([...(this.#options.mirrors ?? []), ...root.mirrors])]
-  }
-
-  /** Try mirrors in order until one yields verified metadata. Errors from every mirror are reported together. */
-  async #firstValid<T>(root: WorkshopRoot, signal: AbortSignal, attempt: (base: string) => Promise<T>) {
+    const signal = AbortSignal.any([AbortSignal.timeout(this.#options.timeoutMs ?? 30_000), ...(outer ? [outer] : [])])
     const errors: string[] = []
-    for (const base of this.#bases(root)) {
+    for (const site of this.#sites) {
       signal.throwIfAborted()
       try {
-        return await attempt(base)
+        const index = await fetchWorkshopIndex(site, this.#fetch, signal)
+        if (this.#options.registry && index.registry !== this.#options.registry) fail('WORKSHOP_REGISTRY_MISMATCH')
+        const checkedAt = new Date((this.#options.now ?? Date.now)()).toISOString()
+        await this.#options.store.write(index.registry, { index, site, checkedAt })
+        return { registry: index.registry, index, freshness: 'fresh', checkedAt }
       } catch (error) {
-        if (signal.aborted) throw error
-        errors.push(`${new URL(base).host}: ${errorInfo(error).code}`)
+        if (signal.aborted && outer?.aborted) throw error
+        errors.push(`${new URL(site).host}: ${errorInfo(error).code}`)
       }
     }
-    fail('WORKSHOP_MIRRORS_FAILED', errors.join('; '))
-  }
-
-  /** Like #firstValid, but `null` from a reachable mirror means the file is absent there. */
-  async #optional<T>(root: WorkshopRoot, signal: AbortSignal, attempt: (base: string) => Promise<T | null>) {
-    let reached = false
-    const errors: string[] = []
-    for (const base of this.#bases(root)) {
-      signal.throwIfAborted()
-      try {
-        const result = await attempt(base)
-        if (result) return result
-        reached = true
-      } catch (error) {
-        if (signal.aborted) throw error
-        errors.push(`${new URL(base).host}: ${errorInfo(error).code}`)
-      }
-    }
-    if (!reached) fail('WORKSHOP_MIRRORS_FAILED', errors.join('; '))
-    return null
+    const failure = new WorkshopError('WORKSHOP_SITES_FAILED', errors.join('; '))
+    const cached = await this.cached().catch(() => undefined)
+    if (cached) return { ...cached, error: errorInfo(failure) }
+    throw failure
   }
 }
 
-export interface WorkshopInstallTarget {
-  registry: string
-  project: WorkshopProject
-  release: WorkshopRelease
+export interface WorkshopGraphPackage {
+  name: string
+  version: string
+  /** Lockfile `resolved`: a Git URL with the locked commit, or an archive URL. */
+  resolved?: string
 }
 
-/** Resolve one exact release for installation. Only fresh, unrevoked entries authorize an install. */
-export function resolveWorkshopRelease(view: WorkshopView, npm: string, version: string): WorkshopInstallTarget {
+export interface WorkshopGraphOptions {
+  /** Packages the host stages from its own trusted copy, such as the shipped official base. */
+  hostProvided?: (item: WorkshopGraphPackage) => boolean
+}
+
+/** An exact version selected for installation: the project must be listed and the version not revoked. */
+export function resolveWorkshopTarget(view: WorkshopView, name: string, version: string) {
   if (view.freshness !== 'fresh') fail('WORKSHOP_INDEX_STALE', 'Refresh the workshop index before installing')
-  const project = view.index.projects.find(item => item.npm === npm)
+  const project = view.index.projects.find(item => item.name === name)
   if (!project) fail('WORKSHOP_PROJECT_UNKNOWN')
-  const release = project.releases.find(item => item.version === version)
-  if (!release) fail('WORKSHOP_RELEASE_UNKNOWN')
-  const revoked = revocationFor(view.index, npm, version)
+  if (!semver.valid(version)) fail('WORKSHOP_VERSION_INVALID')
+  const revoked = revocationFor(view.index, name, version)
   if (revoked) fail('WORKSHOP_RELEASE_REVOKED', revoked.reason)
-  return { registry: view.registry, project, release }
+  return { registry: view.registry, project, version }
 }
+export type WorkshopInstallTarget = ReturnType<typeof resolveWorkshopTarget>
 
-/** Reject an installed dependency graph containing any revoked package version from this registry. */
-export function assertGraphNotRevoked(view: WorkshopView, graph: readonly { name: string; version: string }[]) {
+/** Reject a dependency graph containing any version this registry revokes. */
+export function assertGraphNotRevoked(view: WorkshopView, graph: readonly WorkshopGraphPackage[]) {
   for (const item of graph) {
     const revoked = revocationFor(view.index, item.name, item.version)
     if (revoked) fail('WORKSHOP_RELEASE_REVOKED', `${item.name}@${item.version}: ${revoked.reason}`)
   }
+}
+
+/**
+ * Check an installed or locked graph for an explicit install: the root is the selected version, fetched from the
+ * project's declared source, and no package is revoked. Every listed project in the graph must also come from its
+ * declared source, so a same-named package from elsewhere cannot stand in for it.
+ */
+export function verifyWorkshopGraph(
+  view: WorkshopView,
+  target: WorkshopInstallTarget,
+  graph: readonly WorkshopGraphPackage[],
+  options: WorkshopGraphOptions = {},
+) {
+  if (view.freshness !== 'fresh') fail('WORKSHOP_INDEX_STALE', 'Refresh the workshop index before installing')
+  const root = graph.find(item => item.name === target.project.name)
+  if (!root || root.version !== target.version)
+    fail('WORKSHOP_SOURCE_MISMATCH', `${target.project.name}@${target.version}`)
+  verifyWorkshopDependencies(view, graph, options)
+}
+
+export function verifyWorkshopDependencies(
+  view: WorkshopView,
+  graph: readonly WorkshopGraphPackage[],
+  options: WorkshopGraphOptions = {},
+) {
+  assertGraphNotRevoked(view, graph)
+  for (const item of graph) {
+    if (options.hostProvided?.(item)) continue
+    const project = view.index.projects.find(entry => entry.name === item.name)
+    if (project && !matchesWorkshopSource(project, item.resolved))
+      fail('WORKSHOP_SOURCE_MISMATCH', `${item.name}@${item.version}`)
+  }
+}
+
+/** A published version and, for Git sources, the commit its tag points to. */
+export interface WorkshopVersion {
+  version: string
+  commit?: string
+}
+export type WorkshopVersionLister = (project: WorkshopProject, signal: AbortSignal) => Promise<WorkshopVersion[]>
+
+const byVersion = (a: WorkshopVersion, b: WorkshopVersion) => semver.rcompare(a.version, b.version)
+const escapedName = (name: string) => (name.startsWith('@') ? '@' + encodeURIComponent(name.slice(1)) : name)
+
+/** Versions of npm sources from an npm registry's abbreviated metadata. Browsers can use the public registry. */
+export function npmVersionLister(
+  registry = 'https://registry.npmjs.org/',
+  fetch: WorkshopFetch = defaultWorkshopFetch,
+): WorkshopVersionLister {
+  const base = workshopSite(registry)
+  return async (project, signal) => {
+    if (project.source.type !== 'npm') fail('WORKSHOP_SOURCE_UNSUPPORTED')
+    const bytes = await fetch(base + escapedName(project.name), 32 * 1024 * 1024, signal)
+    if (!bytes) return []
+    const value = parseJsonBytes(bytes, 32 * 1024 * 1024) as { versions?: Record<string, unknown> }
+    return Object.keys(value?.versions ?? {})
+      .filter(version => semver.valid(version))
+      .map(version => ({ version }))
+      .sort(byVersion)
+  }
+}
+
+/**
+ * Tag versions of GitHub repositories through jsDelivr, which serves CORS-enabled metadata for browsers.
+ * Hosts with Git use `git ls-remote` instead, which supports any repository and returns commits.
+ */
+export function jsdelivrGitVersionLister(fetch: WorkshopFetch = defaultWorkshopFetch): WorkshopVersionLister {
+  return async (project, signal) => {
+    if (project.source.type !== 'git') fail('WORKSHOP_SOURCE_UNSUPPORTED')
+    const match = /^https:\/\/github\.com\/([^/]+\/[^/]+)$/.exec(project.source.url)
+    if (!match) fail('WORKSHOP_SOURCE_UNSUPPORTED', 'Only github.com versions can be listed in the browser')
+    const bytes = await fetch('https://data.jsdelivr.com/v1/packages/gh/' + match[1], 4 * 1024 * 1024, signal)
+    if (!bytes) return []
+    const value = parseJsonBytes(bytes, 4 * 1024 * 1024) as { versions?: { version?: unknown }[] }
+    return (value?.versions ?? [])
+      .map(item => item?.version)
+      .filter((version): version is string => typeof version === 'string' && semver.valid(version) === version)
+      .map(version => ({ version }))
+      .sort(byVersion)
+  }
+}
+
+/** Dispatch by source type. */
+export function workshopVersionLister(listers: {
+  git: WorkshopVersionLister
+  npm: WorkshopVersionLister
+}): WorkshopVersionLister {
+  return (project, signal) => listers[project.source.type](project, signal)
+}
+
+/** Versions that are not revoked, newest first. */
+export function availableVersions(index: WorkshopIndex, project: WorkshopProject, versions: WorkshopVersion[]) {
+  return versions.filter(item => !revocationFor(index, project.name, item.version))
 }

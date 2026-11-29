@@ -1,5 +1,5 @@
 lockfileVersion: 1
-generatedAt: 2026-11-26T14:57:35.084Z
+generatedAt: 2026-11-29T06:44:32.320Z
 importers:
   .:
     specifiers:
@@ -20,5 +20,5 @@ packages:
     provenance: workspace
     resolution:
       integrity: sha512-12/OQpmvxrgSZ2kJJbPhIELjpaj2bNsI8RT1czThqqY6peQircOJTttwHjYl/orp99sZKFDowe7siVvv02dzmA==
-      path: /Users/yuuinih/GitHub/test_battle/packs/base/pack.json
+      path: /Users/yuuinih/GitHub/test_battle-workshop/packs/base/pack.json
     dependencies: {}

@@ -34,6 +34,7 @@ import {
   openBuiltinEnvironment,
 } from './builtin-environment.ts'
 import { LocalEnvironments } from './local-environments.ts'
+import { DesktopWorkshop, type WorkshopRequest } from './workshop.ts'
 import { DesktopWorkspaceOwner } from './desktop-workspace-owner.ts'
 import { protectStandardStreams } from './stdio.ts'
 import type { ArcadiaDesktopApi, ContentProjectAction } from '../src/types/desktop.d.ts'
@@ -358,6 +359,7 @@ function activeBaseRoot() {
 function loadPackageUpdates() {
   return loadRuntimeModule('@arcadia-eternity/content-sdk/managed-projects')
 }
+const contentNpmCache = () => path.join(app.getPath('userData'), 'content-packages', 'acquisition', 'npm-cache')
 function getContentLibrary() {
   if (contentLibrary) return contentLibrary
   const root = path.join(app.getPath('userData'), 'content-packages')
@@ -454,7 +456,8 @@ function getContentLibrary() {
       runContentCommand(
         {
           ...localBattleHost,
-          npmCacheDirectory: path.join(app.getPath('userData'), 'npm-content-cache'),
+          // Offline environment preparation resolves library installs from this same cache.
+          npmCacheDirectory: contentNpmCache(),
         },
         args,
         signal,
@@ -463,6 +466,22 @@ function getContentLibrary() {
   return contentLibrary
 }
 let builtinEnvironment: Awaited<ReturnType<typeof openBuiltinEnvironment>> | undefined
+let workshop: DesktopWorkshop | undefined
+function getWorkshop() {
+  workshop ??= new DesktopWorkshop({
+    directory: path.join(app.getPath('userData'), 'workshop'),
+    host: {
+      listPackages: async () => (await getContentLibrary().list()).packages,
+      installPackage: (spec, verify) => getContentLibrary().installNpm(spec, false, verify),
+      installEnvironment: (spec, environmentId, verify, verifyGraph) =>
+        getLocalEnvironments().installRecipe(
+          { kind: 'npm', spec },
+          { ...(environmentId && { environmentId }), allowDownload: true, verify, verifyGraph },
+        ),
+    },
+  })
+  return workshop
+}
 let localEnvironments: LocalEnvironments | undefined
 function getLocalEnvironments() {
   localEnvironments ??= new LocalEnvironments({
@@ -482,7 +501,7 @@ function getLocalEnvironments() {
         {
           ...options,
           clientVersion: app.isPackaged ? app.getVersion() : require('../package.json').version,
-          cache: path.join(app.getPath('userData'), 'content-packages', 'acquisition', 'npm-cache'),
+          cache: contentNpmCache(),
         },
       )
     },
@@ -500,11 +519,12 @@ function getLocalEnvironments() {
         get bundledPackageRoot() {
           return activeBaseRoot()
         },
-        npmCache: path.join(app.getPath('userData'), 'content-packages', 'acquisition', 'npm-cache'),
+        npmCache: contentNpmCache(),
         retentions: { list: async () => [] },
       })
     },
     validate: async input => {
+      await getWorkshop().checkProject(input.directory, input.signal)
       const { validateWorkspaceProject } = await loadRuntimeModule('@arcadia-eternity/server')
       return validateWorkspaceProject(input)
     },
@@ -558,6 +578,7 @@ function getManagementWorkspaceOwner() {
     builtinId: () => builtinEnvironment?.id,
     library: getContentLibrary(),
     synchronize: synchronizeDesktopEnvironments,
+    checkProject: (directory, signal) => getWorkshop().checkProject(directory, signal),
     openWorkspace: async (root, options) => {
       const { ContentWorkspace } = await loadRuntimeModule('@arcadia-eternity/content-sdk/management-workspace')
       return ContentWorkspace.open(root, {
@@ -922,6 +943,14 @@ function setupIpcHandlers() {
       return { error: { code: problem.code ?? 'ENVIRONMENT_FAILED', message: problem.message ?? '环境操作失败' } }
     }
   })
+  handle('desktop:workshop', async (_event, input: WorkshopRequest) => {
+    try {
+      return { result: await getWorkshop().request(input) }
+    } catch (error) {
+      const problem = error as DesktopError
+      return { error: { code: problem.code ?? problem.message ?? 'WORKSHOP_FAILED', message: problem.message } }
+    }
+  })
   handle('desktop:management-request', (_event, input: DesktopInput<'managementRequest'>) =>
     localBattleHost.managementRequest(input),
   )
@@ -1055,15 +1084,14 @@ function setupIpcHandlers() {
           switch (input.action) {
             case 'git': {
               const tokenFor = input.githubApp === true ? creatorGitHub.gitCredentials() : undefined
-              if (input.operation === 'push' || input.operation === 'push-tag') {
-                const isTag = input.operation === 'push-tag'
-                const destination = await manager.git(input.id, { operation: isTag ? 'tag-target' : 'push-target' })
+              if (input.operation === 'push') {
+                const destination = await manager.git(input.id, { operation: 'push-target' })
                 const { response } = await dialog.showMessageBox(mainWindow!, {
                   type: 'question',
                   buttons: ['取消', '推送'],
                   defaultId: 0,
                   cancelId: 0,
-                  message: isTag ? '推送版本标签？' : '推送当前分支？',
+                  message: '推送当前分支？',
                   detail: destination,
                 })
                 requireLocalBattleCaller(event)
@@ -1497,6 +1525,7 @@ app
         serverController: localServerController,
         library: getContentLibrary(),
         environments: getLocalEnvironments(),
+        workshop: getWorkshop,
       })
     } catch (error) {
       const problem = error as DesktopError

@@ -78,6 +78,9 @@ async function packBase(directory, filename) {
     const packed = join(stage, 'package')
     const path = join(packed, 'package.json')
     const manifest = JSON.parse(await readFile(path, 'utf8'))
+    // Installed copies never build; Git consumers would otherwise install devDependencies and run build.
+    delete manifest.scripts
+    delete manifest.devDependencies
     for (const section of dependencySections) {
       const deps = manifest[section]
       if (deps)
@@ -213,6 +216,13 @@ if (command === 'pack' || command === 'pack-base') {
       assert.ok(
         semver.satisfies(sdkVersion, packed.engines.arcadia),
         `base pack requires Arcadia ${packed.engines.arcadia}, release client is ${sdkVersion}`,
+      )
+      assert.equal(packed.scripts, undefined, 'base pack: publish without scripts')
+      assert.equal(packed.devDependencies, undefined, 'base pack: publish without devDependencies')
+      assert.deepEqual(
+        files.filter(file => /\.(?:tsbuildinfo|d\.ts\.map)$/.test(file)),
+        [],
+        'base pack: build caches and declaration maps must not be published',
       )
       assert.equal(packed.arcadiaEternityPack, 'dist/pack.json')
       assert.ok(files.includes('package/dist/pack.json'), 'base pack: missing compiled manifest')

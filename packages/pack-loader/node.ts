@@ -20,6 +20,8 @@ export {
 } from './src/npm/official-host'
 export { compileEffectModule } from './src/npm/effect-artifact'
 export { sandboxEnvironmentFor } from './src/effect-environment'
+export { fileWorkshopCacheStore } from './src/workshop/file-store'
+export { gitVersionLister, parseTagVersions } from './src/workshop/git-versions'
 
 /** Static Node resolver boundary; HTTP/browser consumers keep the native-only entry. */
 export class NativeNodePackLoader<Content extends object = ContentCatalog> extends NativePackLoader<Content> {

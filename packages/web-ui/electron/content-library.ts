@@ -20,6 +20,7 @@ import {
 import { fileURLToPath } from 'node:url'
 import { basename, dirname, isAbsolute, join } from 'node:path'
 import type { NpmProjectInspection } from '@arcadia-eternity/pack-loader/node'
+import { parseExactPackageSpec } from '@arcadia-eternity/pack-loader/workshop'
 import type {
   findPackageUpdate,
   ManagedProjects,
@@ -102,7 +103,9 @@ type ProjectSource = { kind: 'file'; file: string } | { kind: 'npm'; spec: strin
 type InstallSource =
   | { kind: 'file'; file: string; label: string; provenance?: Record<string, string> }
   | { kind: 'file'; archive: string; label: string }
-  | { kind: 'npm'; spec: string; label: string }
+  | { kind: 'npm'; spec: string; label: string; verify?: GraphCheck }
+/** Rejects a resolved dependency graph before it is recorded, for example against a signed workshop index. */
+export type GraphCheck = (graph: ReturnType<typeof graphFor>) => void | Promise<void>
 interface InstallPlan {
   id: string
   kind: 'install'
@@ -157,6 +160,8 @@ interface ProjectPreparationOptions {
   offline?: boolean
   onProgress?: PrepareEnvironmentInput['onProgress']
   projectDirectory?: string
+  /** Rejects the installed dependency graph before the environment uses it. */
+  verify?: GraphCheck
 }
 
 interface PackageManifest {
@@ -176,8 +181,14 @@ const exactPackage = /^(?:@[a-z0-9._-]+\/)?[a-z0-9][a-z0-9._-]*@\d+\.\d+\.\d+(?:
 const environmentDigest = (catalog: OfficialEnvironmentCatalog) =>
   bytesToHex(sha256(Buffer.from(JSON.stringify(catalog))))
 const storageName = (id: string) => 'content-' + id.replaceAll('-', '')
+/** `name@1.2.3`, or `name@git+https://host/owner/repo.git#semver:1.2.3` for a Git release tag. */
 export function isExactPackageSpec(spec: unknown): spec is string {
-  return typeof spec === 'string' && spec.length <= 256 && exactPackage.test(spec)
+  return parseExactPackageSpec(spec) !== undefined
+}
+/** Installed npm entries keep the spec they came from so environments fetch the same source again. */
+const isEntrySpec = (spec: unknown, name: string, version: string) => {
+  const parsed = parseExactPackageSpec(spec)
+  return parsed?.name === name && parsed.version === version
 }
 const contentKinds = ['species', 'skills', 'marks'] as const
 const packageName = /^(?:@[a-z0-9_.-]+\/)?[a-z0-9][a-z0-9_.-]*$/
@@ -246,7 +257,7 @@ function validEntry(item: LibraryEntry) {
     ((item.source?.kind === 'file' &&
       (['content-0.tgz', 'candidates/content-0.tgz'].includes(item.source.file) ||
         /^candidates\/[a-f0-9]{64}\.tgz$/.test(item.source.file))) ||
-      (item.source?.kind === 'npm' && item.source.spec === item.name + '@' + item.version)) &&
+      (item.source?.kind === 'npm' && isEntrySpec(item.source.spec, item.name, item.version))) &&
     typeof item.source.label === 'string' &&
     Array.isArray(item.graph) &&
     item.graph.every(
@@ -296,6 +307,7 @@ function graphFor(inspection: NpmProjectInspection) {
     name: pkg.name,
     version: pkg.version,
     integrity: pkg.integrity,
+    resolved: pkg.resolved,
     dependencies: Object.fromEntries(
       Object.entries(pkg.dependencies ?? {}).map(([name, location]) => [
         name,
@@ -1138,8 +1150,8 @@ export class ContentLibrary {
   async installFile(file: string, offline = false) {
     return this.#installTask(basename(file), signal => this.#stageFile(file, offline, signal))
   }
-  async installNpm(spec: unknown, offline = false) {
-    return this.#installTask(String(spec), signal => this.#stageNpm(spec, offline, signal))
+  async installNpm(spec: unknown, offline = false, verify?: GraphCheck) {
+    return this.#installTask(String(spec), signal => this.#stageNpm(spec, offline, signal, verify))
   }
   async installRemote(descriptor: RemotePackageSource) {
     if (!descriptor || !['url', 'git'].includes(descriptor.kind)) throw sourceError('SOURCE_KIND_UNSUPPORTED')
@@ -1259,10 +1271,10 @@ export class ContentLibrary {
     }
     return id
   }
-  async #stageNpm(spec: unknown, offline = false, signal = this.#controller.signal) {
+  async #stageNpm(spec: unknown, offline = false, signal = this.#controller.signal, verify?: GraphCheck) {
     return this.#exclusive(async () => {
       if (!isExactPackageSpec(spec)) throw new Error('请输入 npm 包名和明确版本，例如 @author/pets@1.0.0')
-      return this.#stageInstall({ kind: 'npm', spec, label: spec }, offline, signal)
+      return this.#stageInstall({ kind: 'npm', spec, label: spec, ...(verify && { verify }) }, offline, signal)
     })
   }
   async #stageInstall(
@@ -1323,8 +1335,11 @@ export class ContentLibrary {
       if (names.length !== 1) throw new Error('一次只能添加一个根内容包')
       const root = project.inspection.packages.find(pkg => pkg.location === 'node_modules/' + names[0])
       if (!root?.catalogIds && (!root?.manifest || !root.draft)) throw new Error('该 npm 包没有 Arcadia 内容声明')
+      if (source.kind === 'npm' && !isEntrySpec(source.spec, root.name, root.version))
+        throw new Error('安装的包名或版本与请求不一致')
       if (provenance && project.inspection.packages.some(pkg => pkg.manifest?.effects && !pkg.manifest.effectArtifact))
         throw new Error('远程安装需要预构建的 Effect 产物，请选择发行归档或预构建目录')
+      if (source.kind === 'npm' && source.verify) await source.verify(graphFor(project.inspection))
       const existing = state.installed.find(item => item.name === root.name && item.version === root.version)
       if (existing) {
         if (source.kind === 'file' && existing.source.kind === 'file') {
@@ -1404,7 +1419,7 @@ export class ContentLibrary {
    */
   async prepareEnvironmentProject(
     document: EnvironmentDocument,
-    { signal, offline = false, onProgress, projectDirectory }: ProjectPreparationOptions = {},
+    { signal, offline = false, onProgress, projectDirectory, verify }: ProjectPreparationOptions = {},
   ) {
     return this.#exclusive(async () => {
       if (!document || typeof document.packages !== 'object' || !document.packages || Array.isArray(document.packages))
@@ -1554,7 +1569,13 @@ export class ContentLibrary {
             sources.push(
               installed?.source.kind === 'file'
                 ? { kind: 'file', file: join(await this.#directory(installed.id), installed.source.file) }
-                : { kind: 'npm', spec: `${name}@${version}` },
+                : {
+                    kind: 'npm',
+                    spec:
+                      installed?.source.kind === 'npm' && isEntrySpec(installed.source.spec, name, version)
+                        ? installed.source.spec
+                        : `${name}@${version}`,
+                  },
             )
           }
           await onProgress?.({ stage: 'installing' })
@@ -1564,10 +1585,14 @@ export class ContentLibrary {
         directory = project.directory
         try {
           combined.throwIfAborted()
+          let inspection = project.inspection
+          if (verify) {
+            inspection ??= checkedInspection(await this.run(['content', 'npm', 'inspect', directory], combined))
+            await verify(graphFor(inspection))
+            combined.throwIfAborted()
+          }
           if (this.authorizeEnvironment) {
-            const inspection =
-              project.inspection ??
-              checkedInspection(await this.run(['content', 'npm', 'inspect', directory], combined))
+            inspection ??= checkedInspection(await this.run(['content', 'npm', 'inspect', directory], combined))
             const effects = inspection.packages.filter(
               pkg => !pkg.officialHost && (pkg.manifest?.effects || pkg.manifest?.effectArtifact),
             )

@@ -12,15 +12,11 @@ npm install --save-dev --save-exact @arcadia-eternity/content-sdk
 
 效果代码从 `@arcadia-eternity/content-sdk` 导入类型，测试从 `@arcadia-eternity/content-sdk/testing` 导入助手。SDK 同时提供 `arcadia-content` 和 `arcadia-content-mcp`。如果项目的 `.npmrc` 还把 `@arcadia-eternity` 指向 GitHub Packages，请移除这条 scope 配置。
 
-要从发行包自带的模板创建项目，在空目录执行：
+要从发行包自带的模板创建项目：
 
 ```sh
-sdk_dir=$(mktemp -d)
-npm install --prefix "$sdk_dir" --ignore-scripts --no-save @arcadia-eternity/content-sdk
-cp -R "$sdk_dir/node_modules/@arcadia-eternity/content-sdk/dist/template/." .
-[ ! -f gitignore-template ] || mv gitignore-template .gitignore
-[ ! -f npm-lock-template.json ] || mv npm-lock-template.json package-lock.json
-rm -r "$sdk_dir"
+npx -p @arcadia-eternity/content-sdk arcadia-content init pack my-pack
+cd my-pack
 npm install
 npm run check
 npm test
@@ -28,7 +24,9 @@ npm run demo
 npm run pack
 ```
 
-模板固定 SDK 的发行版本。提交项目的 `package-lock.json` 后，可以用 `npm ci` 重现安装。`arcadia.sdkApi` 表示效果接口版本，宿主准备环境时也会检查构建身份和代码准入。
+`init environment` 创建独立环境项目。联网时 `init` 会按项目的 `package.json` 生成 `package-lock.json`。离线（`--offline`）或依赖无法解析时项目照常创建，只是不带锁文件，之后运行一次 `npm install` 即可补上。
+
+模板固定 SDK 的发行版本。提交项目的 `package-lock.json` 后，可以用 `npm ci` 重现安装；GitHub 发行工作流缺少锁文件时会直接提示。`arcadia.sdkApi` 表示效果接口版本，宿主准备环境时也会检查构建身份和代码准入。
 
 如果内容包引用了官方数据，在运行依赖中声明相应的基础包版本：
 
@@ -58,20 +56,39 @@ npx arcadia-content workspace . release --execute
 
 计划发布到 npm 时，先选定你有发布权限的包名。首次分发前可使用模板已有的 `npm run rename -- --name @your-scope/my-pack --project-id my-pack --namespace my-pack` 一起更新引用。分发后的同一个包应保留项目身份与命名空间。
 
-在「项目设置」查看身份、SDK API、宿主兼容范围，编辑 npm 版本与运行依赖。改动运行依赖后，在发行面板选择「更新 npm 锁文件」，或使用 npm 更新项目的开发安装和锁文件。在干净的源项目副本执行 `npm install --package-lock-only --ignore-scripts` 可仅生成锁文件。将 `package-lock.json` 与声明一同提交，以便 Actions 执行 `npm ci`。
+在「项目设置」查看身份、SDK API、宿主兼容范围，编辑 npm 版本与运行依赖。桌面离线创建项目，新项目没有锁文件，发行面板会提示并提供「生成 npm 锁文件」。改动运行依赖后，在发行面板选择「更新 npm 锁文件」，或使用 npm 更新项目的开发安装和锁文件。在干净的源项目副本执行 `npm install --package-lock-only --ignore-scripts` 可仅生成锁文件。将 `package-lock.json` 与声明一同提交，以便 Actions 执行 `npm ci`。
 
-保存源码、提交版本变更，运行「检查并生成发行包」。成功后在「发布新版本」创建对应的本地版本标签；推送分支与推送标签有各自的目标确认。没有远端也可完成本地发行检查、标记版本，并将产物用于环境。只读工具可以用 `arcadia-content workspace . git-status`，或给 `git-diff` 传入 JSON，例如 `{"file":"data/skills/strike.yaml","staged":true}`。MCP 对应 `git_status` 和 `git_diff`。
+保存源码、提交版本变更，运行「检查并生成发行包」。没有远端也可完成本地发行检查，并将产物用于环境。版本标签只在发行分支上由发行工作流创建，源码分支不打标签。只读工具可以用 `arcadia-content workspace . git-status`，或给 `git-diff` 传入 JSON，例如 `{"file":"data/skills/strike.yaml","staged":true}`。MCP 对应 `git_status` 和 `git_diff`。
 
 ## 使用 GitHub App 同步源码
 
-在「Git 版本管理」打开「GitHub 同步」，点击「连接 GitHub」并按提示输入设备码。桌面默认连接组织的 [Arcadia Eternity Creator](https://github.com/apps/arcadia-eternity-creator)。首次使用时，把创作 App 安装到自己的 GitHub 账号。桌面新建内容包时会初始化本地 Git。首次点「GitHub 同步」时，如果项目还没有远端，登录后桌面会提示用项目名创建个人私有仓库。确认后自动绑定；想改仓库名、设为公开或绑定已有仓库，可以取消此次确认，在同步面板选择。已有远端的项目直接进入同步。暂存文件、填写提交说明并完成首次提交后，选择「推送分支」。此处可获取更新、快进拉取或推送当前分支。推送分支只更新源代码，日常同步无需修改包版本、生成归档或创建标签。模板的正式发行工作流由作者手动启动。
+在「Git 版本管理」打开「GitHub 同步」，点击「连接 GitHub」并按提示输入设备码。桌面默认连接组织的 [Arcadia Eternity Creator](https://github.com/apps/arcadia-eternity-creator)。首次使用时，把创作 App 安装到自己的 GitHub 账号。桌面新建内容包时会初始化本地 Git。首次点「GitHub 同步」时，如果项目还没有远端，登录后桌面会提示用项目名创建个人私有仓库。确认后自动绑定；想改仓库名、设为公开或绑定已有仓库，可以取消此次确认，在同步面板选择。已有远端的项目直接进入同步。暂存文件、填写提交说明并完成首次提交后，选择「推送分支」。此处可获取更新、快进拉取或推送当前分支。推送分支只更新源代码，日常同步无需修改包版本或生成归档。模板的正式发行工作流由作者手动启动。
 
 创作 App 启用 Device Flow。创建个人仓库需要 Repository creation 写入。同步需要 Metadata 读取和 Contents 读写；推送模板自带的 `.github/workflows/` 文件还需 Workflows 写入。GitHub 仓库自身的分支保护仍然生效。自托管客户端可以通过 `ARCADIA_CREATOR_GITHUB_CLIENT_ID` 覆盖公开 Client ID。设备授权仅用于创作，Git 传输使用所选仓库的临时凭据。断开账号或退出客户端即可清除会话。[GitHub App 权限](https://docs.github.com/en/apps/creating-github-apps/registering-a-github-app/choosing-permissions-for-a-github-app)
 
-## GitHub Release 与 npm
+## 发行到 Git
 
-需要正式分发时，进入「发布新版本」检查归档、创建版本标签，再同步标签。通过 App 启动发行工作流另需 Actions 写入权限。
+需要正式分发时，进入「发布新版本」检查归档，提交并推送源码分支，再从桌面启动 **Release content pack**。通过 App 启动发行工作流另需 Actions 写入权限，工作流须先存在于仓库默认分支。
 
-推送分支和版本标签后，从桌面启动 **Release content pack**。工作流须先存在于仓库默认分支。GitHub 会在所选标签上使用 Node 24、锁定的公开 SDK 和模板脚本构建，检查发行清单，独立安装，再用临时消费者目录中的发行内容运行机制测试。桌面发起的工作流还要求归档 SHA-512 与本机已验证文件一致。工作台显示 Actions 的状态和失败记录。公开仓库上传当前版本的发行归档后，发行页会自动显示安装链接。点击「复制安装链接」发给玩家，玩家在「安装内容包」选择「HTTPS 发行归档」并粘贴即可安装。使用私有仓库的作者可以把该版本的 .tgz 文件直接发给玩家导入。
+工作流在推送的源码分支上运行，要求提交与桌面检查时一致、`v<版本>` 标签尚未占用。它用 Node 24、锁定的公开 SDK 和模板脚本构建，检查发行清单，独立安装，再用临时消费者目录中的发行内容运行机制测试；桌面发起时还要求归档 SHA-512 与本机已验证文件一致。通过后把归档内容提交到 `release` 分支并打 `v<版本>` 标签，提交说明记录源码提交。已有标签不会被移动，再次发行需要先提高版本。工作台显示 Actions 的状态和失败记录。
 
-npm 发布为可选项。先选择「将仓库地址写入包声明」并提交，或把源项目的 `repository.url` 填为当前 GitHub 仓库的 HTTPS 地址，再为该包配置仓库、工作流 `release-pack.yml` 及允许直接发布的 Trusted Publisher。GitHub Release 和 npm 两个任务校验并使用同一个构建产物。npm 发布任务通过 OIDC 获取临时权限。[npm Trusted Publishing](https://docs.npmjs.com/trusted-publishers/)
+公开仓库发行后，其他内容包和环境可以写 `git+https://github.com/<作者>/<仓库>.git#semver:^<版本>` 依赖它，npm 安装时锁定到完整提交。安装 Git 依赖需要本机有 Git。本地也可以运行 `arcadia-content release git <归档> --push` 完成同样的发行。
+
+两个发行附加项都是可选的，并使用同一份已检查归档：
+
+- 「附加到 GitHub Release」把归档上传到同名 Release。公开仓库的发行页会显示安装链接，玩家在「安装内容包」选择「HTTPS 发行归档」粘贴即可；私有仓库可以直接发送 .tgz 文件。
+- 「同时发布到 npm」需要先选择「将仓库地址写入包声明」并提交，或把 `repository.url` 填为当前 GitHub 仓库的 HTTPS 地址，再为该包配置仓库、工作流 `release-pack.yml` 及允许直接发布的 Trusted Publisher。npm 任务通过 OIDC 获取临时权限。[npm Trusted Publishing](https://docs.npmjs.com/trusted-publishers/)
+
+## 收录到创意工坊
+
+工坊收录 Git 发行分支或 npm 包，只记录项目声明，版本由客户端向来源实时查询。发行内容不得有安装生命周期脚本。
+
+在源项目生成声明并核对最近的版本：
+
+```sh
+npx arcadia-content workshop declare . --id your-name.my-pack --tag 精灵
+```
+
+默认以包声明中的 GitHub 仓库为 Git 来源；以 npm 分发的项目加 `--npm`。命令输出声明内容、目标文件 `projects/<id>.json` 和最近版本的检查结果，没有通过的版本时以非零状态退出。首次收录时，向 [arcadia-workshop](https://github.com/arcadia-eternity/arcadia-workshop) 提交一个只添加该文件的 Pull Request，Registry CI 会用同一规则复查。合并后，后续发行的版本会直接出现在客户端，无需再提交 PR。
+
+MCP 会话用 `workshop_list` 读取官方索引，传入 `name` 列出版本及可直接写入 `dependencies` 的依赖写法，再运行 `dependency_install`。`workshop_install_environment` 从声明的来源安装索引列出的环境。分发协议见[创意工坊分发](workshop-distribution.md)。

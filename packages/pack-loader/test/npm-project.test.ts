@@ -292,7 +292,9 @@ it('resolves real npm dependency edges beneath UUID ancestor paths without using
   await exec('npm', ['install', '--ignore-scripts', '--offline', '--no-audit', '--no-fund'], { cwd: directory })
   const before = await inspectNpmProject(environment)
   const actual = await inspectNpmProject(directory)
-  expect(actual.packages).toEqual(before.packages)
+  // Relative `file:` sources name the project location; the content identity excludes them.
+  const withoutSource = (packages: typeof before.packages) => packages.map(({ resolved: _resolved, ...pkg }) => pkg)
+  expect(withoutSource(actual.packages)).toEqual(withoutSource(before.packages))
   expect(actual.digest).toBe(before.digest)
   expect(actual.packages.find(pkg => pkg.name === '@arcadia-test/slow')?.dependencies).toEqual({
     'arcadia-test-library': 'node_modules/arcadia-test-library',
@@ -416,6 +418,24 @@ it('allows local code edits without renewed approval while preserving the existi
       speed = f.b.activePet.stat.spe
     f.battle.applyEffects(f.event(), EffectTrigger.OnHit)
     expect(f.b.activePet.stat.spe).toBe(speed - 25)
+  } finally {
+    await writeFile(file, old)
+  }
+})
+
+it('gives a same-name, same-version package with different gameplay data a different revision', async () => {
+  const before = await prepare(),
+    file = join(environment, 'node_modules/@arcadia-test/slow/content.json')
+  const old = await readFile(file, 'utf8')
+  try {
+    const changed = JSON.parse(old)
+    changed.data.species[0].baseStats.hp += 1
+    await writeFile(file, JSON.stringify(changed))
+    const next = await prepare()
+    const member = (value: typeof before) => value.installation.members.find(item => item.name === '@arcadia-test/slow')
+    expect(member(next)).toEqual(member(before))
+    expect(next.revision).not.toBe(before.revision)
+    expect(next.sandbox.revision).not.toBe(before.sandbox.revision)
   } finally {
     await writeFile(file, old)
   }

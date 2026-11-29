@@ -1,5 +1,12 @@
 # Changelog
 
+## [5.5.0](https://github.com/arcadia-eternity/arcadia-eternity/compare/arcadia-eternity-v5.4.1...arcadia-eternity-v5.5.0) (2026-11-29)
+
+
+### ✨ Features
+
+* **workshop:** Git release branches, plain index and installs across desktop, CLI and server ([#353](https://github.com/arcadia-eternity/arcadia-eternity/issues/353)) ([7c97c05](https://github.com/arcadia-eternity/arcadia-eternity/commit/7c97c0546febd17513ae452153433087db61de23))
+
 ## [5.4.1](https://github.com/arcadia-eternity/arcadia-eternity/compare/arcadia-eternity-v5.4.0...arcadia-eternity-v5.4.1) (2026-11-28)
 
 

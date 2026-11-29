@@ -8,7 +8,7 @@ import {
   DocumentTextIcon,
   CheckCircleIcon,
   ArchiveBoxIcon,
-  TagIcon,
+  ArrowUpTrayIcon,
   CloudArrowUpIcon,
 } from '@heroicons/vue/24/outline'
 import CreatorGitHubPanel from './CreatorGitHubPanel.vue'
@@ -21,6 +21,7 @@ const props = defineProps<{
   dirty: boolean
   running: boolean
   version?: string
+  hasLock?: boolean
   pack?: AuthorJob
 }>()
 const emit = defineEmits<{ git: []; release: []; version: [] }>()
@@ -37,7 +38,6 @@ interface GitState {
   detached?: boolean
   upstream?: string
   hasRemote?: boolean
-  tags?: string[]
   ahead?: number
   behind?: number
   files?: ChangedFile[]
@@ -52,7 +52,6 @@ function openSync() {
   syncOpen.value = true
   emit('git')
 }
-const tagged = computed(() => !!state.value?.tags?.includes('v' + props.version))
 const checkLabel = computed(() =>
   props.pack?.stale ? '源码已改变，请重新检查' : props.pack ? jobStates[props.pack.state] : '待检查',
 )
@@ -164,14 +163,12 @@ async function run(operation: string, extra: Record<string, unknown> = {}) {
       })
       extra.url = answer.value
     }
-    transferring.value = ['fetch', 'pull', 'push', 'push-tag'].includes(operation)
+    transferring.value = ['fetch', 'pull', 'push'].includes(operation)
     state.value = await call<GitState>(operation, extra)
     if (operation === 'commit') {
       message.value = ''
       notice.value = '已提交'
     }
-    if (operation === 'tag') notice.value = '已创建本地标签 v' + props.version
-    if (operation === 'push-tag') notice.value = '已推送版本标签'
     if (operation === 'push') notice.value = '已推送当前分支'
     if (operation === 'pull') notice.value = '本地分支已同步'
     if (operation === 'fetch') notice.value = '已获取远端更新'
@@ -220,9 +217,6 @@ onBeforeUnmount(() => {
             <button :disabled="busy || dirty || running || !!state.files?.length" @click="run('pull')">拉取</button>
             <button :disabled="busy" @click="run('push')">推送分支</button>
           </template>
-          <button v-if="!syncOpen && state.hasRemote && tagged" :disabled="busy || dirty" @click="run('push-tag')">
-            推送版本标签 v{{ version }}
-          </button>
           <button v-if="transferring" @click="authorCall({ action: 'git-cancel', id: project })">取消传输</button>
         </div>
       </header>
@@ -238,7 +232,6 @@ onBeforeUnmount(() => {
           :running="running"
           :has-changes="!!state.files?.length"
           :has-remote="state.hasRemote"
-          :tag="tagged ? 'v' + version : undefined"
           @bound="refresh"
         />
       </div>
@@ -349,35 +342,40 @@ onBeforeUnmount(() => {
               <div>
                 <h2>本地发行检查</h2>
                 <p role="status" :class="{ passed: checkedRelease }">{{ checkLabel }}</p>
+                <p v-if="!hasLock" class="error" role="alert">缺少 package-lock.json，GitHub 发行需要它</p>
                 <p v-for="(item, index) in pack?.diagnostics" :key="index" class="error" role="alert">
                   {{ item.message }}
                 </p>
                 <div class="actions">
                   <button
-                    :class="{ primary: !checkedRelease }"
+                    :class="{ primary: hasLock && !checkedRelease }"
                     :disabled="busy || dirty || running"
                     @click="emit('release')"
                   >
                     {{ checkedRelease ? '重新检查发行包' : '检查并生成发行包' }}
                   </button>
                   <button :disabled="busy || dirty || running" @click="emit('version')">更改发行版本</button>
-                  <button :disabled="busy || dirty || running" @click="run('lock')">更新 npm 锁文件</button>
+                  <button :class="{ primary: !hasLock }" :disabled="busy || dirty || running" @click="run('lock')">
+                    {{ hasLock ? '更新 npm 锁文件' : '生成 npm 锁文件' }}
+                  </button>
                 </div>
               </div>
             </section>
             <section class="release-section">
-              <TagIcon aria-hidden="true" />
+              <ArrowUpTrayIcon aria-hidden="true" />
               <div>
-                <h2>版本标签</h2>
+                <h2>源码分支</h2>
                 <p>
                   {{
                     !state.repository
                       ? '尚未初始化 Git 仓库'
                       : state.files?.length
                         ? '待提交的文件 · ' + state.files.length
-                        : tagged
-                          ? '已创建 v' + version
-                          : '本地分支 · ' + state.branch
+                        : !state.upstream
+                          ? '未推送 · ' + state.branch
+                          : state.ahead
+                            ? '待推送 ' + state.ahead + ' · ' + state.upstream
+                            : '已同步 · ' + state.upstream
                   }}
                 </p>
                 <div class="actions">
@@ -385,14 +383,13 @@ onBeforeUnmount(() => {
                     {{ state.repository ? '查看并提交更改' : '打开版本管理' }}
                   </button>
                   <button
-                    v-else-if="!tagged"
+                    v-else-if="state.hasRemote && (!state.upstream || state.ahead)"
                     :class="{ primary: checkedRelease }"
-                    :disabled="!checkedRelease || busy || dirty || running"
-                    @click="run('tag', { jobId: pack?.jobId })"
+                    :disabled="busy || dirty || running"
+                    @click="run('push')"
                   >
-                    创建版本标签 v{{ version }}
+                    推送分支
                   </button>
-                  <button v-if="tagged" @click="openSync">同步版本标签</button>
                 </div>
               </div>
             </section>

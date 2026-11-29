@@ -1,5 +1,5 @@
-export { ManagementAuth, ManagementAuthError, MANAGEMENT_ACTIONS, managementScopeKey } from './auth'
-export type { ManagementActor, ManagementPermission, ManagementScope } from './auth'
+export { ManagementAuth, ManagementAuthError, managementScopeKey } from './auth'
+export type { ManagementActor, ManagementScope } from './auth'
 export { ManagementService, ManagementError, validateWorkspaceProject } from './service'
 export type {
   ManagementOptions,
@@ -11,5 +11,7 @@ export type {
 } from './service'
 export { OperationService, OperationError } from './operations'
 export { mountManagementApi, managementFailure } from './http'
+export { ServerWorkshop, createWorkshopGraphCheck, parseHostRegistries } from './workshop'
+export type { WorkshopCheckMode, WorkshopGraphCheck, WorkshopTarget } from './workshop'
 
 export * from './settings'

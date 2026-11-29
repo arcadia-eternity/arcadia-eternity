@@ -409,9 +409,6 @@ importers:
       semver:
         specifier: 7.8.6
         version: 7.8.6
-      sigstore:
-        specifier: 5.0.1
-        version: 5.0.1(supports-color@10.2.2)
       simple-git:
         specifier: 4.1.0
         version: 4.1.0(supports-color@10.2.2)

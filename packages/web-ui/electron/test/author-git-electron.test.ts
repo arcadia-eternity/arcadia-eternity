@@ -10,7 +10,7 @@ import { pathToFileURL, fileURLToPath } from 'node:url'
 const require = createRequire(import.meta.url)
 
 test(
-  'desktop Git workbench edits package declarations, commits, verifies the archive and tags the matching version',
+  'desktop Git workbench edits package declarations, commits and verifies the archive for a source-branch release',
   {
     timeout: 180000,
     skip: process.env.ARCADIA_AUTHOR_GUI_TEST !== '1',
@@ -77,8 +77,10 @@ test(
       await expect(panel.getByRole('button', { name: '连接 GitHub' })).toBeVisible()
       await expect(panel.getByRole('button', { name: '启动发行工作流' })).toHaveCount(0)
       await openRelease()
-      await releasePanel.getByRole('button', { name: '更新 npm 锁文件' }).click()
+      await expect(releasePanel.getByText('缺少 package-lock.json')).toBeVisible()
+      await releasePanel.getByRole('button', { name: '生成 npm 锁文件' }).click()
       await expect(releasePanel.getByText('已更新 npm 锁文件')).toBeVisible({ timeout: 45000 })
+      await expect(releasePanel.getByRole('button', { name: '更新 npm 锁文件' })).toBeVisible()
       const lock = JSON.parse(await readFile(join(project.directory, 'package-lock.json'), 'utf8'))
       assert.equal(lock.packages[''].version, '0.2.0')
       await openGit()
@@ -103,10 +105,9 @@ test(
         )
         .toBe('succeeded')
       await expect(releasePanel.getByRole('complementary', { name: '发行归档' })).toContainText('.tgz')
-      await releasePanel.getByRole('button', { name: '创建版本标签 v0.2.0' }).click()
-      await expect(releasePanel.getByText('已创建本地标签 v0.2.0')).toBeVisible()
-      assert.equal((await git('tag', '--points-at', 'HEAD')).stdout.trim(), 'v0.2.0')
+      await expect(releasePanel.getByText('未推送 · main')).toBeVisible()
       await expect(releasePanel.getByRole('button', { name: '前往 GitHub 同步' })).toBeVisible()
+      assert.equal((await git('tag')).stdout.trim(), '')
       await expect(page.getByRole('dialog')).toHaveCount(0)
       const file = join(project.directory, 'data/skills/strike.yaml')
       const original = await readFile(file, 'utf8')
@@ -120,7 +121,6 @@ test(
       await page.reload()
       await expect(panel.locator('.diff')).toContainText('版本差异验收')
       await expect(panel.getByRole('button', { name: 'data/skills/strike.yaml' })).toBeVisible()
-      assert.equal((await git('tag', '--points-at', 'HEAD')).stdout.trim(), 'v0.2.0')
     } finally {
       await app?.close()
       await rm(root, { recursive: true, force: true })

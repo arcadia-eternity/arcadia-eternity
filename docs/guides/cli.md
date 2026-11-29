@@ -30,6 +30,15 @@ arcadia battle simulate -1 blue.yaml -2 orange.yaml --environment ENV_ID --seed 
 arcadia battle replay final.json --environment ENV_ID --verify --json
 ```
 
+The running player also exposes its Workshop indexes. `list` reads the index the player already holds; add `--refresh` to fetch it again and `--registry ID` for a third-party index the player added. `versions` reads the released versions of one project from its Git repository or npm. `install` takes an exact version, requires a fresh index, installs from the project's declared source and adds the package or environment to the player's library. Git sources need Git on the player's machine. Add `--id` to choose the new environment's ID. Adding or removing indexes stays in the player window.
+
+```sh
+arcadia-content desktop workshop registries
+arcadia-content desktop workshop list --refresh
+arcadia-content desktop workshop versions @arcadia-eternity/environment-training-120
+arcadia-content desktop workshop install @arcadia-eternity/environment-training-120@5.1.0 --id training
+```
+
 Use `arcadia desktop server` to manage the running player's server. A plain `start` reuses its saved settings. On first launch, supply the scope or another launch setting. The example requests a loopback server on an available port. Status and lifecycle commands return JSON. To run a separate foreground server from the terminal, choose its own port and data directory.
 
 ```sh
