@@ -83,13 +83,30 @@ export async function commitGitRelease(
   if (await git(root, ['status', '--porcelain', '--untracked-files=no']))
     throw contentError('RELEASE_SOURCE_DIRTY', '请先提交源码修改')
   if (await refExists(root, 'refs/tags/' + tag)) throw contentError('RELEASE_TAG_EXISTS', `标签 ${tag} 已存在`)
+  const branchRef = `refs/heads/${branch}`
+  const tagRef = `refs/tags/${tag}`
+  const previousLocal = (await refExists(root, branchRef)) ? await git(root, ['rev-parse', branchRef]) : undefined
+  let previousRemote: string | undefined
   if (options.push) {
-    await git(root, ['fetch', '--no-tags', remote, `+refs/heads/${branch}:refs/remotes/${remote}/${branch}`]).catch(
-      () => undefined,
-    )
-    if (await git(root, ['ls-remote', '--tags', remote, 'refs/tags/' + tag]))
-      throw contentError('RELEASE_TAG_EXISTS', `远端已有标签 ${tag}`)
+    const refs = await git(root, ['ls-remote', '--refs', remote, branchRef, tagRef])
+    for (const line of refs.split('\n')) {
+      const [oid, ref] = line.split('\t')
+      if (ref === tagRef) throw contentError('RELEASE_TAG_EXISTS', `远端已有标签 ${tag}`)
+      if (ref === branchRef) previousRemote = oid
+    }
+    if (previousRemote) {
+      await git(root, ['fetch', '--no-tags', remote, branchRef])
+      if (previousLocal && previousLocal !== previousRemote) {
+        const ancestors = await git(root, ['merge-base', '--all', previousLocal, previousRemote]).catch(() => '')
+        if (ancestors !== previousLocal) throw contentError('RELEASE_BRANCH_DIVERGED')
+      }
+    }
   }
+  const trackingRef = `refs/remotes/${remote}/${branch}`
+  const parent =
+    previousRemote ??
+    previousLocal ??
+    (!options.push && (await refExists(root, trackingRef)) ? await git(root, ['rev-parse', trackingRef]) : undefined)
   // Build the release tree in a throwaway index so the author's checkout and index stay as they are.
   const work = await mkdtemp(join(tmpdir(), 'arcadia-release-'))
   try {
@@ -103,17 +120,20 @@ export async function commitGitRelease(
     const env = { GIT_INDEX_FILE: index, GIT_WORK_TREE: tree }
     await git(root, ['add', '--all', '--force', '--', '.'], env)
     const treeId = await git(root, ['write-tree'], env)
-    const parents = []
-    for (const ref of [`refs/heads/${branch}`, `refs/remotes/${remote}/${branch}`])
-      if (await refExists(root, ref)) {
-        parents.push(await git(root, ['rev-parse', ref + '^{commit}']))
-        break
-      }
     const message = `Release ${tag}\n\nSource-Commit: ${source}\n`
-    const commit = await git(root, ['commit-tree', treeId, ...parents.flatMap(id => ['-p', id]), '-m', message])
-    await git(root, ['update-ref', `refs/heads/${branch}`, commit, ...(parents[0] ? [parents[0]] : [])])
+    const commit = await git(root, ['commit-tree', treeId, ...(parent ? ['-p', parent] : []), '-m', message])
+    // Compare against the local ref observed above, including when it was absent.
+    await git(root, ['update-ref', branchRef, commit, previousLocal ?? '0'.repeat(commit.length)])
     await git(root, ['tag', tag, commit])
-    if (options.push) await git(root, ['push', '--atomic', remote, `refs/heads/${branch}`, `refs/tags/${tag}`])
+    if (options.push)
+      await git(root, [
+        'push',
+        '--atomic',
+        `--force-with-lease=${branchRef}:${previousRemote ?? ''}`,
+        remote,
+        `${commit}:${branchRef}`,
+        `${commit}:${tagRef}`,
+      ])
     return { version, tag, branch, commit, source, pushed: !!options.push }
   } finally {
     await rm(work, { recursive: true, force: true })
