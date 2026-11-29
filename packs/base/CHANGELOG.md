@@ -1,5 +1,12 @@
 # Changelog
 
+## [5.2.0](https://github.com/arcadia-eternity/arcadia-eternity/compare/data-pack-base-v5.1.0...data-pack-base-v5.2.0) (2026-11-29)
+
+
+### ✨ Features
+
+* **workshop:** Git release branches, plain index and installs across desktop, CLI and server ([#353](https://github.com/arcadia-eternity/arcadia-eternity/issues/353)) ([7c97c05](https://github.com/arcadia-eternity/arcadia-eternity/commit/7c97c0546febd17513ae452153433087db61de23))
+
 ## [5.1.0](https://github.com/arcadia-eternity/arcadia-eternity/compare/data-pack-base-v5.0.3...data-pack-base-v5.1.0) (2026-11-26)
 
 
