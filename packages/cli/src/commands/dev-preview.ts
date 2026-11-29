@@ -4,7 +4,12 @@ import { lstat, mkdir, mkdtemp, readFile, readdir, realpath, rename, rm, writeFi
 import { basename, dirname, isAbsolute, relative, resolve, sep } from 'node:path'
 import { promisify } from 'node:util'
 import type { Command } from 'commander'
-import { inspectNpmProject, parseNpmPackOutput, resolveNpmInvocation } from '@arcadia-eternity/pack-loader/node'
+import {
+  inspectNpmProject,
+  npmProcessEnvironment,
+  parseNpmPackOutput,
+  resolveNpmInvocation,
+} from '@arcadia-eternity/pack-loader/node'
 import type { CommandContext } from '../context'
 import { CliError } from '../reporting/errors'
 
@@ -44,7 +49,7 @@ async function runNpm(args: string[], cwd: string, signal?: AbortSignal) {
     signal,
     maxBuffer: 8 * 1024 * 1024,
     windowsHide: true,
-    env: { ...process.env, npm_config_engine_strict: 'true' },
+    env: npmProcessEnvironment({ ...process.env, npm_config_engine_strict: 'true' }, args.includes('--offline')),
   })
 }
 

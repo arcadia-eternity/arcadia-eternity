@@ -92,7 +92,8 @@ export async function runContentCommand(runtime: CommandRuntime, args: string[],
           const value: CommandResult = JSON.parse(output)
           if (code !== 0 || value.format === 'arcadia.cli.error') {
             const diagnostic = value.diagnostics?.[0]
-            throw new Error(`${diagnostic?.code ?? 'CONTENT_FAILED'}：${diagnostic?.message ?? '内容操作失败'}`)
+            const code = diagnostic?.code ?? 'CONTENT_FAILED'
+            throw Object.assign(new Error(`${code}：${diagnostic?.message ?? '内容操作失败'}`), { code })
           }
           resolve(value)
         } catch (error) {

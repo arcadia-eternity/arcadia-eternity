@@ -3,6 +3,7 @@ import { lstat, mkdir, readFile, realpath, rename, rm, writeFile } from 'node:fs
 import type { IncomingMessage, ServerResponse } from 'node:http'
 import { homedir } from 'node:os'
 import { isAbsolute, join } from 'node:path'
+import { parseNamedGitCommitSpec } from '@arcadia-eternity/pack-loader/workshop'
 import { PlayerBattleEnvironments } from './player-battle-environment.ts'
 import { isExactPackageSpec } from './content-library.ts'
 import type { LocalEnvironments } from './local-environments.ts'
@@ -60,7 +61,7 @@ async function installSource(source: unknown, kind: InstallKind): Promise<Instal
     exactFields(source, ['kind', 'spec']) &&
     source.kind === 'npm' &&
     typeof source.spec === 'string' &&
-    isExactPackageSpec(source.spec)
+    (isExactPackageSpec(source.spec) || (kind === 'environment' && parseNamedGitCommitSpec(source.spec)))
   )
     return { kind: source.kind, spec: source.spec }
   if (

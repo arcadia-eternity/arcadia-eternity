@@ -7,7 +7,12 @@ import { basename, dirname, isAbsolute, relative, resolve, sep } from 'node:path
 import { promisify } from 'node:util'
 import { gunzipSync } from 'node:zlib'
 import type { Command } from 'commander'
-import { inspectNpmProject, readNpmAdmission, resolveNpmInvocation } from '@arcadia-eternity/pack-loader/node'
+import {
+  inspectNpmProject,
+  npmProcessEnvironment,
+  readNpmAdmission,
+  resolveNpmInvocation,
+} from '@arcadia-eternity/pack-loader/node'
 import type { CommandContext } from '../context'
 import { CliError } from '../reporting/errors'
 import { prepareContent } from '../application/prepare'
@@ -524,7 +529,13 @@ export async function exportProject(
       npm_config_engine_strict: 'true',
     })
     try {
-      await exec(npm.file, npm.args, { cwd: scratch, env, signal, timeout: 120000, maxBuffer: 8 * 1024 * 1024 })
+      await exec(npm.file, npm.args, {
+        cwd: scratch,
+        env: npmProcessEnvironment(env, localOnly),
+        signal,
+        timeout: 120000,
+        maxBuffer: 8 * 1024 * 1024,
+      })
     } catch {
       throw new CliError(
         'PROJECT_REBUILD',

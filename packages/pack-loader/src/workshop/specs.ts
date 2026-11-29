@@ -60,7 +60,7 @@ export const isDependencySpec = (spec: unknown): spec is string => parseDependen
 /** The commit npm locked for a Git dependency, from a lockfile `resolved` value such as `git+ssh://git@host/a/b.git#sha`. */
 export function parseLockedGit(resolved: unknown): { repository: string; commit: string } | undefined {
   if (typeof resolved !== 'string') return undefined
-  const match = /^git\+(?:https:\/\/|ssh:\/\/git@)([^/:#@]+)\/([^#]+)#([0-9a-f]{40})$/.exec(resolved)
+  const match = /^git\+(?:https:\/\/|ssh:\/\/git@)([^/#@]+)\/([^#]+)#([0-9a-f]{40})$/.exec(resolved)
   if (!match) return undefined
   try {
     return { repository: parseGitRepository(`https://${match[1]}/${match[2]}`, 'resolved'), commit: match[3] }
@@ -97,6 +97,18 @@ export function parseExactPackageSpec(value: unknown): { name: string; version: 
   return undefined
 }
 
+/** A named Git commit identifies the archive exactly, but the version must come from its manifest. */
+export function parseNamedGitCommitSpec(value: unknown): { name: string; source: string } | undefined {
+  if (typeof value !== 'string' || value.length > 1024) return undefined
+  const at = value.indexOf('@', 1)
+  if (at < 0) return undefined
+  const name = value.slice(0, at)
+  const source = value.slice(at + 1)
+  const parsed = parseDependencySpec(source)
+  if (isNpmName(name) && parsed?.type === 'git' && parsed.commit) return { name, source }
+  return undefined
+}
+
 /** `name@<declaration>` that installs an exact workshop version from the project's source. */
 export const workshopPackageSpec = (project: Pick<WorkshopProject, 'name' | 'source'>, version: string) =>
   `${project.name}@${workshopDependencySpec(project, version)}`
@@ -111,9 +123,33 @@ export function workshopDependencySpec(project: Pick<WorkshopProject, 'source'>,
  * Whether a lockfile entry came from the project's declared source: the declared Git repository at a commit, or
  * an npm registry tarball. A package of the same name from anywhere else is not this project.
  */
-export function matchesWorkshopSource(project: Pick<WorkshopProject, 'source'>, resolved: unknown) {
+export function matchesWorkshopSource(
+  project: Pick<WorkshopProject, 'name' | 'source'>,
+  resolved: unknown,
+  { version, npmRegistry = 'https://registry.npmjs.org/' }: { version?: string; npmRegistry?: string } = {},
+) {
   if (project.source.type === 'git') return parseLockedGit(resolved)?.repository === project.source.url
-  if (typeof resolved !== 'string' || parseLockedGit(resolved)) return false
+  if (typeof resolved !== 'string') return false
   const url = URL.parse(resolved)
-  return !!url && url.protocol === 'https:' && !url.username && !url.password && url.pathname.includes('/-/')
+  const registry = URL.parse(npmRegistry)
+  const safe = (value: URL | null): value is URL =>
+    !!value && ['http:', 'https:'].includes(value.protocol) && !value.username && !value.password && !value.hash
+  if (!safe(url) || !safe(registry) || registry.search || url.origin !== registry.origin) return false
+  const rawPath = /^https?:\/\/[^/\\?#]+(\/[^\\?#]*)(?:\?[^#]*)?$/i.exec(resolved)?.[1]
+  if (rawPath !== url.pathname) return false
+  const base = registry.pathname.replace(/\/+$/, '') + '/'
+  if (!rawPath.startsWith(base)) return false
+  // Managed installs verify custom HTTPS registry URLs against the exact package metadata.
+  if (registry.protocol === 'https:' && registry.origin !== 'https://registry.npmjs.org')
+    return rawPath.endsWith('.tgz') && !/%2f|%5c|%25/i.test(rawPath)
+  if (resolved.includes('?')) return false
+  const parts = rawPath.slice(base.length).split('/-/')
+  if (parts.length !== 2) return false
+  const [name, filename] = parts
+  const scoped = project.name.startsWith('@') && name.replace(/%2f/i, '/') === project.name
+  if (name !== project.name && !scoped) return false
+  const prefix = `${project.name.split('/').at(-1)}-`
+  if (!filename.startsWith(prefix) || !filename.endsWith('.tgz')) return false
+  const actualVersion = filename.slice(prefix.length, -4)
+  return isExactVersion(actualVersion) && (version === undefined || actualVersion === version)
 }

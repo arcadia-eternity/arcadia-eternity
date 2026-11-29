@@ -568,7 +568,7 @@ export class LocalEnvironments {
           Object.keys(requested).length !== 2 ||
           typeof requested.spec !== 'string' ||
           !requested.spec.length ||
-          requested.spec.length > 256
+          requested.spec.length > 1024
         )
           throw fail('INVALID_REQUEST', '请选择本地 .tgz 或输入完整 npm 包名和版本')
         else source = requested

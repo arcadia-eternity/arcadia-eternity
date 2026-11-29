@@ -166,6 +166,7 @@ export interface WorkshopGraphPackage {
 }
 
 export interface WorkshopGraphOptions {
+  npmRegistry?: string
   /** Packages the host stages from its own trusted copy, such as the shipped official base. */
   hostProvided?: (item: WorkshopGraphPackage) => boolean
 }
@@ -203,7 +204,12 @@ export function verifyWorkshopGraph(
 ) {
   if (view.freshness !== 'fresh') fail('WORKSHOP_INDEX_STALE', 'Refresh the workshop index before installing')
   const root = graph.find(item => item.name === target.project.name)
-  if (!root || root.version !== target.version)
+  if (
+    !root ||
+    root.version !== target.version ||
+    (!options.hostProvided?.(root) &&
+      !matchesWorkshopSource(target.project, root.resolved, { ...options, version: root.version }))
+  )
     fail('WORKSHOP_SOURCE_MISMATCH', `${target.project.name}@${target.version}`)
   verifyWorkshopDependencies(view, graph, options)
 }
@@ -217,7 +223,7 @@ export function verifyWorkshopDependencies(
   for (const item of graph) {
     if (options.hostProvided?.(item)) continue
     const project = view.index.projects.find(entry => entry.name === item.name)
-    if (project && !matchesWorkshopSource(project, item.resolved))
+    if (project && !matchesWorkshopSource(project, item.resolved, { ...options, version: item.version }))
       fail('WORKSHOP_SOURCE_MISMATCH', `${item.name}@${item.version}`)
   }
 }

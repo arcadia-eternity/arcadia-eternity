@@ -212,8 +212,15 @@ export async function inspectNpmProject(
   const lockedPackages = record(lock.packages, 'packages')
   const lockedRoot = record(lockedPackages[''], 'packages[""]')
   const rootPackage = await jsonFile(resolve(root, 'package.json'))
+  function rootField(manifest: Record<string, Json>, field: string) {
+    if (field !== 'dependencies') return manifest[field] ?? {}
+    const optional = record(manifest.optionalDependencies ?? {}, 'optionalDependencies')
+    return Object.fromEntries(
+      Object.entries(record(manifest.dependencies ?? {}, field)).filter(([name]) => !Object.hasOwn(optional, name)),
+    )
+  }
   for (const field of ['dependencies', 'optionalDependencies', 'peerDependencies'])
-    if (canonical(rootPackage[field] ?? {}) !== canonical(lockedRoot[field] ?? {}))
+    if (canonical(rootField(rootPackage, field)) !== canonical(rootField(lockedRoot, field)))
       fail('NPM_LOCK', field, 'Server project dependencies differ from its npm lockfile')
   let tree: NpmTree
   const npm = await resolveNpmInvocation(['ls', '--all', '--long', '--json', '--omit=dev', '--ignore-scripts'])
@@ -429,6 +436,8 @@ export async function inspectNpmProject(
         version: pkg.version,
         projectId: pkg.manifest?.projectId ?? 'base',
         namespace: pkg.manifest?.namespace ?? 'base',
+        ...(pkg.resolved && { resolved: pkg.resolved }),
+        ...(pkg.integrity && { integrity: pkg.integrity }),
         direct:
           Object.hasOwn(rootDependencies, pkg.name) ||
           Object.hasOwn(rootOptional, pkg.name) ||

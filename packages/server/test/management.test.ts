@@ -2,11 +2,14 @@ import { nonAdministratorSession } from './fixtures/management'
 import { cp, mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { execFile } from 'node:child_process'
+import { createHash } from 'node:crypto'
+import { createServer } from 'node:https'
 import { promisify } from 'node:util'
 import { tmpdir } from 'node:os'
 import { afterEach, describe, expect, it } from 'vitest'
 import { openStorage, type DurableStorage } from '@arcadia-eternity/database'
 import { ContentWorkspace } from '@arcadia-eternity/content-sdk/management-workspace'
+import { ManagedProjects } from '@arcadia-eternity/content-sdk/managed-projects'
 import { createSingleProcessApp } from '../src/runtime/app'
 import { createNpmFixture, shippedCatalogMembers, shippedCatalogRoot, stageShippedCatalog } from './fixtures/npm'
 import type { Binding } from '../src/runtime/management/service'
@@ -38,7 +41,12 @@ async function portableFixture(prebuilt = false) {
   })
   return fixture
 }
-async function setup(project?: string, allowThirdPartyExecution = true, workshop?: ServerWorkshop) {
+async function setup(
+  project?: string,
+  allowThirdPartyExecution = true,
+  workshop?: ServerWorkshop,
+  projects?: ManagedProjects,
+) {
   const directory = await mkdtemp(join(tmpdir(), 'arcadia-management-api-'))
   cleanups.push(() => rm(directory, { recursive: true, force: true }))
   const storage = openStorage({ driver: 'sqlite', filename: join(directory, 'server.sqlite') })
@@ -62,6 +70,9 @@ async function setup(project?: string, allowThirdPartyExecution = true, workshop
         secureCookies: false,
         allowThirdPartyExecution,
         workshop,
+        prepareEnvironment: projects
+          ? (input, validate) => projects.prepareEnvironment(workspace, input, validate)
+          : undefined,
         transferDirectory: join(directory, 'transfers'),
       },
     })
@@ -715,6 +726,111 @@ describe('workshop installs through management', () => {
     const installation = await env.workspace.getInstallation('target')
     expect(installation.members?.find(member => member.name === name)?.version).toBe(version)
   }, 60000)
+
+  it.each([false, true])(
+    'checks a custom registry tarball with a query (foreign origin %s)',
+    async foreign => {
+      const fixture = await portableFixture()
+      cleanups.push(fixture.dispose)
+      const directory = await mkdtemp(join(tmpdir(), 'arcadia-workshop-registry-'))
+      cleanups.push(() => rm(directory, { recursive: true, force: true }))
+      const key = join(directory, 'key.pem')
+      const cert = join(directory, 'cert.pem')
+      await promisify(execFile)('openssl', [
+        'req',
+        '-x509',
+        '-newkey',
+        'rsa:2048',
+        '-nodes',
+        '-days',
+        '1',
+        '-subj',
+        '/CN=localhost',
+        '-addext',
+        'subjectAltName=DNS:localhost',
+        '-keyout',
+        key,
+        '-out',
+        cert,
+      ])
+      const manifest = JSON.parse(await readFile(join(fixture.directory, 'package.json'), 'utf8'))
+      const name = Object.keys(manifest.dependencies)[0]
+      const { version } = JSON.parse(await readFile(join(fixture.installedDirectory, 'package.json'), 'utf8'))
+      const archive = await readFile(join(fixture.directory, 'candidates/content.tgz'))
+      const integrity = 'sha512-' + createHash('sha512').update(archive).digest('base64')
+      const archivePath = '/npm/download/content.tgz?revision=2'
+      const requests: string[] = []
+      const server = createServer({ key: await readFile(key), cert: await readFile(cert) }, (request, response) => {
+        requests.push(request.url!)
+        if (decodeURIComponent(request.url!) === `/npm/${name}`) {
+          response.setHeader('content-type', 'application/json')
+          response.end(
+            JSON.stringify({
+              name,
+              versions: { [version]: { name, version, dist: { tarball, integrity } } },
+              'dist-tags': { latest: version },
+            }),
+          )
+        } else if (request.url === archivePath) {
+          response.end(archive)
+        } else {
+          response.writeHead(404).end()
+        }
+      })
+      await new Promise<void>((resolve, reject) => server.once('error', reject).listen(0, resolve))
+      cleanups.push(async () => {
+        server.closeAllConnections()
+        await new Promise<void>(resolve => server.close(() => resolve()))
+      })
+      const port = (server.address() as { port: number }).port
+      const registry = `https://localhost:${port}/npm/`
+      const tarball = `https://${foreign ? '127.0.0.1' : 'localhost'}:${port}${archivePath}`
+      const npmUserConfig = join(directory, 'test.npmrc')
+      await writeFile(npmUserConfig, `cafile=${cert}\nfetch-retries=0\n`)
+      const projects = new ManagedProjects(join(directory, 'projects'), {
+        registry,
+        npmUserConfig,
+        allowThirdPartyContent: true,
+      })
+      cleanups.push(() => projects.close())
+      const index = await createWorkshopFixture([{ name }])
+      const workshop = new ServerWorkshop({
+        mode: 'available',
+        directory,
+        npm: { registry },
+        allowThirdPartyContent: true,
+        officialSites: index.sites,
+        fetch: index.fetch,
+      })
+      const env = await setup(undefined, true, workshop, projects)
+      const draft = await emptyDraft(env)
+      const started = await env.request(
+        `/workspaces/${env.workspace.workspaceId}/workshop/install`,
+        'POST',
+        {
+          name,
+          version,
+          environmentId: 'target',
+          expectedRevision: draft.revision,
+        },
+        { 'Idempotency-Key': 'custom-registry' },
+      )
+      expect(started.response.status, JSON.stringify(started.body)).toBe(202)
+      const result = await completed(env.storage, started.body.id)
+      if (foreign) {
+        expect(result.error).toMatchObject({ code: 'INSTALL_DEPENDENCY_SOURCE_MISMATCH' })
+        expect(await env.workspace.listInstallations()).toEqual([])
+        expect(requests).not.toContain(archivePath)
+      } else {
+        expect(result.status, JSON.stringify(result.error)).toBe('succeeded')
+        expect((await env.workspace.getInstallation('target')).members).toEqual(
+          expect.arrayContaining([expect.objectContaining({ name, resolved: tarball, integrity })]),
+        )
+        expect(requests).toContain(archivePath)
+      }
+    },
+    60000,
+  )
 
   it('creates an environment from a recipe and rejects a version range', async () => {
     const { env, recipe, install, name } = await prepare()

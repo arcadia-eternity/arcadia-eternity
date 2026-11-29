@@ -138,11 +138,13 @@ it('waits for the environment operation and blocks installs from a stale index',
   page.unmount()
 })
 
-it('adds a third-party registry after reading its index', async () => {
+it('adds and switches to a third-party registry, refreshing its stale view before install', async () => {
   let registries = [{ id: 'official', site: 'x', official: true }]
   const { workshop } = desktop(input => {
     if (input.action === 'registries') return { registries }
-    if (input.action === 'view') return summary({ registry: String(input.registry ?? 'official') })
+    if (input.action === 'view')
+      return input.registry === 'community' ? summary({ registry: 'community', freshness: 'stale' }) : summary()
+    if (input.action === 'refresh') return summary({ registry: 'community' })
     if (input.action === 'preview-registry')
       return {
         id: 'community',
@@ -173,7 +175,47 @@ it('adds a third-party registry after reading its index', async () => {
   await flushPromises()
   expect(workshop).toHaveBeenCalledWith({ action: 'add-registry', site: 'https://community.example/', id: 'community' })
   expect(workshop).toHaveBeenCalledWith({ action: 'view', registry: 'community' })
+  expect(workshop).toHaveBeenCalledWith({ action: 'refresh', registry: 'community' })
+  await page.findAll('.workshop-card')[1]!.trigger('click')
+  await flushPromises()
+  expect(bodyButton('安装').disabled).toBe(false)
   page.unmount()
+})
+
+it.each(['resolve', 'reject'] as const)('ignores a late registry view that will %s after switching', async outcome => {
+  const pending = Promise.withResolvers<WorkshopSummary>()
+  const { workshop } = desktop(input => {
+    if (input.action === 'registries')
+      return {
+        registries: [
+          { id: 'official', site: 'x', official: true },
+          { id: 'community', site: 'y', official: false },
+        ],
+      }
+    if (input.action === 'view')
+      return input.registry === 'community'
+        ? summary({ registry: 'community', projects: [summary().projects[1]!] })
+        : pending.promise
+  })
+  const page = mount(WorkshopPage, { props: { source: createWorkshopSource() }, attachTo: document.body })
+  try {
+    await flushPromises()
+    expect(workshop).toHaveBeenCalledWith({ action: 'view' })
+    await page.getComponent({ name: 'ElSelect' }).vm.$emit('update:modelValue', 'community')
+    await flushPromises()
+    const assertCommunity = () => {
+      expect(page.findAll('.card-title').map(card => card.text())).toEqual(['杯赛'])
+      expect(page.find('[role="alert"]').exists()).toBe(false)
+    }
+    assertCommunity()
+    if (outcome === 'resolve') pending.resolve(summary({ freshness: 'stale' }))
+    else pending.reject(new Error('WORKSHOP_INDEX_UNAVAILABLE'))
+    await flushPromises()
+    assertCommunity()
+    expect(workshop).not.toHaveBeenCalledWith({ action: 'refresh', registry: 'community' })
+  } finally {
+    page.unmount()
+  }
 })
 
 it('maps workshop error codes and caches the browser index', async () => {

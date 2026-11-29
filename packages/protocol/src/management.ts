@@ -84,6 +84,8 @@ export interface ManagedReadyEnvironmentInstallation {
   }
   members?: {
     archiveIntegrity?: string
+    resolved?: string
+    integrity?: string
     name: string
     version: string
     projectId: string

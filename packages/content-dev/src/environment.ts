@@ -11,6 +11,7 @@ import {
   parseNpmPackOutput,
   prepareNpmProject,
   resolveNpmInvocation,
+  npmProcessEnvironment,
   type NpmPackEntry,
 } from '@arcadia-eternity/pack-loader/node'
 import { AuthorWorkspace, type PackageManifest } from './workspace.ts'
@@ -79,7 +80,10 @@ export interface PreparedBattleEnvironment {
 
 async function npm(args: string[], options: ExecFileOptions) {
   const invocation = await resolveNpmInvocation(args)
-  return exec(invocation.file, invocation.args, options)
+  return exec(invocation.file, invocation.args, {
+    ...options,
+    env: npmProcessEnvironment(options.env ?? process.env, args.includes('--offline')),
+  })
 }
 
 async function packAuthorProject(root: string, directory: string, manifest: PackageManifest, cacheArgs: string[]) {

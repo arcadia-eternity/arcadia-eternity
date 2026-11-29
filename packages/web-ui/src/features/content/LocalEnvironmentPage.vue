@@ -27,7 +27,7 @@ import { contentTaskError } from '@/utils/contentTaskMessages'
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { createLocalContentLibraryClient } from './contentLibraryClient'
-import { installProjectBuild, localEnvironmentRequest as call } from './localEnvironmentPackages'
+import { installProjectBuild, libraryDependencySpec, localEnvironmentRequest as call } from './localEnvironmentPackages'
 import { authorCall, type SourceProject } from '@/features/authoring/types'
 import type { InstalledContentPackage } from '@/types/contentPackages'
 import { useGameDataStore } from '@/stores/gameData'
@@ -371,7 +371,7 @@ async function addCandidate() {
         environmentId: target.document.id,
         expectedRevision: target.revision,
         name: pkg.name,
-        version: pkg.version,
+        version: libraryDependencySpec(pkg),
         allowDownload: allowDownload.value,
       })
     }, '')) &&

@@ -13,9 +13,11 @@ export {
 } from './package-updates.ts'
 import { isDeepStrictEqual, promisify } from 'node:util'
 import { satisfies, valid } from 'semver'
-import { isInstallSpec, isPinnedSource } from './dependency-specs.ts'
+import { candidateSpec, isCustomRegistry, isInstallSpec, isPinnedSource, matchesDirectPin } from './dependency-specs.ts'
+import { parseDependencySpec, parseLockedGit } from '@arcadia-eternity/pack-loader/workshop'
 import {
   inspectNpmProject,
+  npmProcessEnvironment,
   resolveNpmInvocation,
   withShippedEnvironmentProject,
   withShippedCatalogArchive,
@@ -23,6 +25,8 @@ import {
 import { normalizeEnvironmentDocument } from './debug-environments.ts'
 import { acquireSource } from './managed-sources.ts'
 import { contentError, materialFiles, writeMaterials } from './workspace-materials.ts'
+import { packageLocation } from './environment-sharing.ts'
+import { lockedClosure, validateInstalledClosure } from './environment-member-transfer.ts'
 import type {
   ContentWorkspace,
   EnvironmentInstallation,
@@ -90,6 +94,27 @@ export function checkLock(lock: unknown, candidates = false): void {
     if (!isPinnedSource(entry, candidates)) throw contentError('INSTALL_DEPENDENCY_SOURCE_FORBIDDEN')
   }
 }
+
+function rootDeclarations(manifest: UnknownRecord) {
+  const declarations = new Map<string, { spec: string; optional: boolean }>()
+  const peerMeta = isRecord(manifest.peerDependenciesMeta) ? manifest.peerDependenciesMeta : {}
+  for (const field of ['peerDependencies', 'dependencies', 'optionalDependencies'] as const) {
+    const entries = manifest[field]
+    if (entries === undefined) continue
+    if (!isRecord(entries)) throw contentError('INSTALL_DEPENDENCY_SOURCE_FORBIDDEN')
+    for (const [name, spec] of Object.entries(entries)) {
+      if (!packageName.test(name) || !isInstallSpec(spec)) throw contentError('INSTALL_DEPENDENCY_SOURCE_FORBIDDEN')
+      const meta = peerMeta[name]
+      declarations.set(name, {
+        spec,
+        optional:
+          field === 'optionalDependencies' ||
+          (field === 'peerDependencies' && isRecord(meta) && meta.optional === true),
+      })
+    }
+  }
+  return declarations
+}
 /** No inherited npm configuration, loader hooks, or author script can alter install behavior. */
 export function installationEnvironment(cache: string, configuration: string): Record<string, string> {
   const result: Record<string, string> = {}
@@ -132,6 +157,9 @@ export class ManagedProjects {
   #controller = new AbortController()
   #pending = new Set<Promise<unknown>>()
   #active = 0
+  get registry() {
+    return this.#options.registry
+  }
   constructor(root: string, options: ManagedProjectsOptions = {}) {
     this.root = resolve(root)
     if (
@@ -154,7 +182,7 @@ export class ManagedProjects {
     for (const name of Object.keys(this.#options.sources))
       if (!packageName.test(name)) throw contentError('INSTALL_SOURCE_NAME_INVALID')
   }
-  async #npm(args: string[], cwd: string, signal: AbortSignal): Promise<void> {
+  async #npm(args: string[], cwd: string, signal: AbortSignal): Promise<string> {
     const invocation = await resolveNpmInvocation(args)
     const cache = join(this.root, 'npm-cache')
     const configuration = this.#options.npmUserConfig ?? join(this.root, 'empty.npmrc')
@@ -164,19 +192,30 @@ export class ManagedProjects {
       await writeFile(configuration + '.global', '', { mode: 0o600 })
     }
     try {
-      await execute(invocation.file, invocation.args, {
+      const { stdout } = await execute(invocation.file, invocation.args, {
         cwd,
         signal,
         timeout: this.#options.timeoutMs,
         killSignal: 'SIGTERM',
         maxBuffer: 2 * 1024 * 1024,
         windowsHide: true,
-        env: installationEnvironment(cache, configuration),
+        env: npmProcessEnvironment(
+          installationEnvironment(cache, configuration),
+          this.#options.offline || args.includes('--offline'),
+        ),
       })
+      return stdout
     } catch (error) {
       signal.throwIfAborted()
       if (isRecord(error) && typeof error.stderr === 'string' && /\bERESOLVE\b/.test(error.stderr))
         throw contentError('ENVIRONMENT_DEPENDENCY_CONFLICT')
+      if (
+        this.#options.offline &&
+        isRecord(error) &&
+        typeof error.stderr === 'string' &&
+        /\bENOTCACHED\b|transport ['‘][^'’]+['’] not allowed/.test(error.stderr)
+      )
+        throw contentError('INSTALL_SOURCE_OFFLINE')
       // Do not include subprocess output/configuration paths in public task errors.
       throw contentError('NPM_INSTALL_FAILED')
     }
@@ -535,27 +574,6 @@ export class ManagedProjects {
           .filter(([name, spec]) => name !== baseName && spec.startsWith('file:'))
           .map(([, spec]) => spec),
       )
-      if (input.projectDirectory && localSpecs.size) {
-        const previous = await readFile(join(input.projectDirectory, 'package-lock.json'), 'utf8').catch(error => {
-          if (errorCode(error) !== 'ENOENT') throw error
-        })
-        if (previous)
-          for (const entry of Object.values(JSON.parse(previous).packages ?? {})) {
-            if (
-              isRecord(entry) &&
-              typeof entry.resolved === 'string' &&
-              /^file:candidates\/[a-zA-Z0-9_.-]+\.tgz$/.test(entry.resolved)
-            )
-              localSpecs.add(entry.resolved)
-          }
-      }
-      for (const spec of localSpecs) {
-        if (!input.projectDirectory) throw contentError('ENVIRONMENT_SOURCE_MISSING')
-        const relativeFile = spec.slice(5)
-        const sourceFile = join(await realpath(input.projectDirectory), relativeFile)
-        if ((await realpath(sourceFile)) !== sourceFile) throw contentError('MATERIAL_PATH_ESCAPE')
-        await writeFile(join(directory, relativeFile), await readFile(sourceFile))
-      }
       if (includesBase) {
         await withShippedCatalogArchive(baseRoot!, undefined, async file => {
           const bytes = await readFile(file)
@@ -590,50 +608,286 @@ export class ManagedProjects {
             }),
           ) as UnknownRecord)
         : {}
-      if (input.projectDirectory) {
-        const lock = await readFile(join(input.projectDirectory, 'package-lock.json')).catch(error => {
-          if (errorCode(error) !== 'ENOENT') throw error
-          return undefined
-        })
-        if (lock) {
-          await writeFile(join(directory, 'package-lock.json'), lock)
-          // A captured installation is sufficient for rule edits and reuse after the source/cache is gone.
-          if (
-            localSpecs.size &&
-            !document.sources.length &&
-            isDeepStrictEqual(savedManifest.dependencies, dependencies)
-          ) {
-            const locked = JSON.parse(lock.toString())
-            checkLock(locked, true)
-            if (isDeepStrictEqual(locked.packages['']?.dependencies, dependencies)) {
-              const inspection = await inspectNpmProject(input.projectDirectory).catch(() => undefined)
-              signal.throwIfAborted()
-              if (inspection) {
-                const captured = await mkdtemp(join(directory, 'captured-'))
-                const limits = { signal, maxBytes: this.#options.maxBytes, maxFiles: this.#options.maxFiles }
-                await writeMaterials(captured, await materialFiles(input.projectDirectory, limits), limits)
-                return await consume(captured, signal, document)
-              }
+      const seedDirectory = input.projectDirectory
+      const lock = input.projectDirectory
+        ? await readFile(join(input.projectDirectory, 'package-lock.json')).catch(error => {
+            if (errorCode(error) !== 'ENOENT') throw error
+            return undefined
+          })
+        : undefined
+      const locked = lock ? JSON.parse(lock.toString()) : undefined
+      if (locked) checkLock(locked, true)
+      const manifest = {
+        ...savedManifest,
+        name: savedManifest.name ?? 'arcadia-managed-environment',
+        version: '1.0.0',
+        private: true,
+        dependencies,
+        arcadiaManagedSources: provenance,
+      }
+      const effective = () => rootDeclarations(manifest)
+      const pinMatches = (
+        candidate: typeof locked,
+        name: string,
+        spec: string,
+        optional: boolean,
+        comparePrevious: boolean,
+      ) => {
+        const previous = comparePrevious ? rootDeclarations(candidate.packages[''] ?? {}) : undefined
+        if (comparePrevious && name === baseName) return true // Staged independently by the host.
+        const pin = candidate.packages[`node_modules/${name}`]
+        return pin === undefined
+          ? optional
+          : matchesDirectPin(name, spec, pin, this.registry, previous?.get(name)?.spec)
+      }
+      const pinsMatch = (candidate: typeof locked, comparePrevious = false) =>
+        [...effective()].every(([name, { spec, optional }]) =>
+          pinMatches(candidate, name, spec, optional, comparePrevious),
+        )
+      const verifyRegistryPins = async (candidate: typeof locked) => {
+        if (this.#options.offline || !isCustomRegistry(this.registry)) return
+        const pins = [...effective()].filter(
+          ([name, { spec }]) =>
+            parseDependencySpec(spec)?.type === 'range' && candidate.packages[`node_modules/${name}`],
+        )
+        if (!pins.length) return
+        // Online verification must not fall back to cached metadata when the registry is unavailable.
+        const cache = await mkdtemp(join(directory!, 'registry-metadata-'))
+        try {
+          for (const [name] of pins) {
+            const pin = candidate.packages[`node_modules/${name}`]
+            const dist = JSON.parse(
+              await this.#npm(
+                [
+                  'view',
+                  `${name}@${pin.version}`,
+                  'dist',
+                  '--json',
+                  '--offline=false',
+                  '--prefer-online',
+                  '--fetch-retries=0',
+                  '--no-update-notifier',
+                  '--cache',
+                  cache,
+                  '--registry',
+                  this.registry,
+                  ...(name.startsWith('@') ? [`--${name.split('/')[0]}:registry=${this.registry}`] : []),
+                ],
+                directory!,
+                signal,
+              ),
+            )
+            const integrity =
+              dist?.integrity ??
+              (typeof dist?.shasum === 'string' && /^[a-f0-9]{40}$/i.test(dist.shasum)
+                ? 'sha1-' + Buffer.from(dist.shasum, 'hex').toString('base64')
+                : undefined)
+            if (dist?.tarball !== pin.resolved || integrity !== pin.integrity)
+              throw contentError('INSTALL_DEPENDENCY_SOURCE_MISMATCH')
+          }
+        } finally {
+          await rm(cache, { recursive: true, force: true })
+        }
+      }
+      const retainedRoots = locked
+        ? [...effective()]
+            .filter(([name, { spec }]) => name !== baseName && pinMatches(locked, name, spec, false, true))
+            .map(([name]) => `node_modules/${name}`)
+        : []
+      const retained = lockedClosure(locked?.packages ?? {}, retainedRoots)
+      const stageArchive = async (spec: string) => {
+        try {
+          if (!seedDirectory)
+            throw contentError(this.#options.offline ? 'INSTALL_SOURCE_OFFLINE' : 'ENVIRONMENT_SOURCE_MISSING')
+          const relativeFile = spec.slice(5)
+          const sourceFile = join(await realpath(seedDirectory), relativeFile)
+          if ((await realpath(sourceFile)) !== sourceFile) throw contentError('MATERIAL_PATH_ESCAPE')
+          await writeFile(join(directory!, relativeFile), await readFile(sourceFile))
+        } catch (error) {
+          if (this.#options.offline && errorCode(error) === 'ENOENT') throw contentError('INSTALL_SOURCE_OFFLINE')
+          throw error
+        }
+      }
+      const hasGit =
+        [...effective()].some(
+          ([name, { spec, optional }]) =>
+            parseDependencySpec(spec)?.type === 'git' && (!optional || locked?.packages[`node_modules/${name}`]),
+        ) || [...retained.keys()].some(location => parseLockedGit(locked?.packages[location]?.resolved))
+      if (!(this.#options.offline && hasGit)) {
+        for (const location of retained.keys()) {
+          const pin = locked.packages[location]?.resolved
+          if (typeof pin === 'string' && candidateSpec.test(pin)) localSpecs.add(pin)
+        }
+        for (const spec of localSpecs) await stageArchive(spec)
+      }
+
+      if (this.#options.offline && hasGit) {
+        if (!seedDirectory || !locked) throw contentError('INSTALL_SOURCE_OFFLINE')
+        const limits = { signal, maxBytes: this.#options.maxBytes, maxFiles: this.#options.maxFiles }
+        const seedMaterials = await materialFiles(seedDirectory, { ...limits, subtree: 'node_modules' })
+        const installedFiles = new Map(seedMaterials.map(file => [file.path, file.bytes]))
+        const localArchives = await validateInstalledClosure(locked.packages, retained, async path =>
+          path.startsWith('node_modules/')
+            ? installedFiles.get(path)
+            : (await materialFiles(seedDirectory, { ...limits, subtree: path })).find(file => file.path === path)
+                ?.bytes,
+        )
+        const captured: Awaited<ReturnType<typeof materialFiles>> = []
+        for (const location of Object.keys(locked.packages))
+          if (location && !retained.has(location)) delete locked.packages[location]
+        for (const file of seedMaterials) if (retained.has(packageLocation(file.path))) captured.push(file)
+        captured.push(...[...localArchives].map(([path, bytes]) => ({ path, bytes })))
+        const additions = [...effective()].filter(
+          ([name, { spec }]) =>
+            name !== baseName && !retained.has(`node_modules/${name}`) && parseDependencySpec(spec)?.type !== 'git',
+        )
+        if (
+          [...effective()].some(
+            ([name, { spec, optional }]) =>
+              !optional && parseDependencySpec(spec)?.type === 'git' && !retained.has(`node_modules/${name}`),
+          )
+        )
+          throw contentError('INSTALL_SOURCE_OFFLINE')
+        if (additions.length) {
+          const local = await mkdtemp(join(directory, 'local-'))
+          await mkdir(join(local, 'candidates'))
+          for (const [, { spec }] of additions) {
+            if (!spec.startsWith('file:')) continue
+            if (localSpecs.has(spec)) await stageArchive(spec)
+            const path = spec.slice(5)
+            await writeFile(join(local, path), await readFile(join(directory, path)))
+          }
+          await writeFile(
+            join(local, 'package.json'),
+            JSON.stringify({
+              name: 'arcadia-local-sources',
+              version: '1.0.0',
+              private: true,
+              dependencies: Object.fromEntries(
+                additions.filter(([, item]) => !item.optional).map(([name, item]) => [name, item.spec]),
+              ),
+              optionalDependencies: Object.fromEntries(
+                additions.filter(([, item]) => item.optional).map(([name, item]) => [name, item.spec]),
+              ),
+            }),
+          )
+          await this.#npm(
+            [
+              'install',
+              '--offline',
+              '--ignore-scripts',
+              '--omit=dev',
+              '--no-audit',
+              '--no-fund',
+              '--registry',
+              this.#options.registry,
+            ],
+            local,
+            signal,
+          )
+          const localLock = JSON.parse(await readFile(join(local, 'package-lock.json'), 'utf8'))
+          checkLock(localLock, true)
+          const localFiles = await materialFiles(local, limits)
+          const installed = new Set(localFiles.map(file => file.path))
+          for (const [location, entry] of Object.entries(localLock.packages)) {
+            if (!location || !installed.has(location + '/package.json')) continue
+            const previous = locked.packages[location]
+            if (
+              previous &&
+              (!isRecord(entry) ||
+                previous.version !== entry.version ||
+                previous.resolved !== entry.resolved ||
+                previous.integrity !== entry.integrity)
+            )
+              throw contentError('ENVIRONMENT_DEPENDENCY_CONFLICT')
+            locked.packages[location] ??= entry
+          }
+          const existing = new Map(captured.map(file => [file.path, file.bytes]))
+          for (const file of localFiles) {
+            if (!packageLocation(file.path) && !file.path.startsWith('candidates/')) continue
+            const previous = existing.get(file.path)
+            if (previous && !previous.equals(file.bytes)) throw contentError('ENVIRONMENT_DEPENDENCY_CONFLICT')
+            if (!previous) captured.push(file)
+          }
+        }
+        if (includesBase) {
+          // Use the canonical host tree and lock identity for the bundled package.
+          await withShippedEnvironmentProject(baseRoot!, async staged => {
+            const location = `node_modules/${baseName}`
+            const previous = locked.packages[location]
+            if (previous && previous.version !== document.packages[baseName])
+              throw contentError('ENVIRONMENT_DEPENDENCY_CONFLICT')
+            for (let i = captured.length - 1; i >= 0; i--)
+              if (captured[i].path.startsWith(location + '/')) captured.splice(i, 1)
+            captured.push(...(await materialFiles(staged, { ...limits, subtree: location })))
+            locked.packages[location] = { name: baseName, version: document.packages[baseName] }
+            dependencies[baseName] = document.packages[baseName]
+          })
+        }
+        const { arcadiaManagedSources: _provenance, ...rootLock } = manifest
+        locked.packages[''] = rootLock
+        if (!pinsMatch(locked, true)) throw contentError('INSTALL_DEPENDENCY_SOURCE_MISMATCH')
+        locked.name = manifest.name
+        locked.version = manifest.version
+        const assembled = await mkdtemp(join(directory, 'offline-'))
+        await writeMaterials(
+          assembled,
+          [
+            ...captured,
+            { path: 'package.json', bytes: Buffer.from(JSON.stringify(manifest)) },
+            { path: 'package-lock.json', bytes: Buffer.from(JSON.stringify(locked)) },
+          ],
+          limits,
+        )
+        await inspectNpmProject(assembled)
+        signal.throwIfAborted()
+        await input.onProgress?.({ stage: 'preparing' })
+        return await consume(assembled, signal, document)
+      }
+      if (
+        locked &&
+        pinsMatch(locked, true) &&
+        (!this.#options.offline ||
+          !Object.entries(locked.packages).some(
+            ([location, entry]) => !retained.has(location) && isRecord(entry) && parseLockedGit(entry.resolved),
+          ))
+      ) {
+        // A captured installation is sufficient for rule edits and reuse after the source/cache is gone.
+        if (
+          localSpecs.size &&
+          !document.sources.length &&
+          isDeepStrictEqual(savedManifest.dependencies, dependencies)
+        ) {
+          if (isDeepStrictEqual(locked.packages['']?.dependencies, dependencies)) {
+            const inspection = await inspectNpmProject(input.projectDirectory!).catch(() => undefined)
+            signal.throwIfAborted()
+            if (inspection) {
+              await verifyRegistryPins(locked)
+              const captured = await mkdtemp(join(directory, 'captured-'))
+              const limits = { signal, maxBytes: this.#options.maxBytes, maxFiles: this.#options.maxFiles }
+              await writeMaterials(captured, await materialFiles(input.projectDirectory!, limits), limits)
+              return await consume(captured, signal, document)
             }
           }
         }
       }
-      await writeFile(
-        join(directory, 'package.json'),
-        JSON.stringify(
-          {
-            ...savedManifest,
-            name: savedManifest.name ?? 'arcadia-managed-environment',
-            version: '1.0.0',
-            private: true,
-            dependencies,
-            arcadiaManagedSources: provenance,
-          },
-          null,
-          2,
-        ) + '\n',
-        { mode: 0o600 },
-      )
+      if (locked) {
+        // Leave compatible pins available to npm when it resolves added or changed declarations.
+        const incompatible = [...effective()]
+          .filter(([name, { spec }]) => name !== baseName && !pinMatches(locked, name, spec, false, true))
+          .map(([name]) => `node_modules/${name}`)
+        const available = Object.fromEntries(
+          Object.entries(locked.packages).filter(
+            ([location]) => !incompatible.some(root => location === root || location.startsWith(root + '/')),
+          ),
+        ) as Parameters<typeof lockedClosure>[0]
+        const kept = lockedClosure(available, retainedRoots)
+        const packages = Object.fromEntries(
+          Object.entries(available).filter(([location]) => !location || kept.has(location)),
+        )
+        await writeFile(join(directory, 'package-lock.json'), JSON.stringify({ ...locked, packages }))
+      }
+      await writeFile(join(directory, 'package.json'), JSON.stringify(manifest, null, 2) + '\n', { mode: 0o600 })
       await this.#npm(
         [
           'install',
@@ -652,11 +906,13 @@ export class ManagedProjects {
       )
       const nextLock = JSON.parse(await readFile(join(directory, 'package-lock.json'), 'utf8'))
       checkLock(nextLock, true)
-      const retained = new Set(
+      if (!pinsMatch(nextLock)) throw contentError('INSTALL_DEPENDENCY_SOURCE_MISMATCH')
+      await verifyRegistryPins(nextLock)
+      const resolvedArchives = new Set(
         Object.values(nextLock.packages).flatMap(entry => (isRecord(entry) ? [entry.resolved] : [])),
       )
       for (const file of await readdir(join(directory, 'candidates')))
-        if (!retained.has('file:candidates/' + file)) await rm(join(directory, 'candidates', file))
+        if (!resolvedArchives.has('file:candidates/' + file)) await rm(join(directory, 'candidates', file))
 
       await input.onProgress?.({ stage: 'installing' })
       await this.#npm(

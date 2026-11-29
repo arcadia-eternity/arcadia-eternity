@@ -1,10 +1,14 @@
+import { execFile } from 'node:child_process'
 import { createHash } from 'node:crypto'
 import { constants } from 'node:fs'
-import { mkdir, open, rm, writeFile } from 'node:fs/promises'
+import { lstat, mkdir, mkdtemp, open, readdir, rm, writeFile } from 'node:fs/promises'
+import { runGitProcessTree } from './git-process-tree.ts'
 import { createRequire } from 'node:module'
 import { dirname, isAbsolute, join } from 'node:path'
+import { tmpdir } from 'node:os'
 import { Readable } from 'node:stream'
-import { isDeepStrictEqual } from 'node:util'
+import { isDeepStrictEqual, promisify } from 'node:util'
+import { parseTagVersions } from '@arcadia-eternity/pack-loader/node'
 import { satisfies, valid, validRange } from 'semver'
 import YAML from 'yaml'
 import { environmentManifestDocument } from './debug-environments.ts'
@@ -14,12 +18,21 @@ import { teamDocument } from './project-teams.ts'
 import { isRecord } from './types.ts'
 import { contentError } from './workspace-materials.ts'
 import { isDependencySpec, isPinnedSource, satisfiesSpec } from './dependency-specs.ts'
-import { parseDependencySpec, parseExactPackageSpec, parseLockedGit } from '@arcadia-eternity/pack-loader/workshop'
+import {
+  parseDependencySpec,
+  parseExactPackageSpec,
+  parseLockedGit,
+  parseNamedGitCommitSpec,
+} from '@arcadia-eternity/pack-loader/workshop'
 
-/** `spec` fetches the release from its declared source, such as a Git URL; its package must still be `name@version`. */
+/** A commit may supply its version through the captured manifest. All other sources require an exact version. */
 export type AuthorEnvironmentSource =
-  { kind: 'npm'; name: string; version: string; spec?: string } | { kind: 'archive'; file: string }
+  | { kind: 'npm'; name: string; version: string; spec?: string }
+  | { kind: 'npm'; name: string; version?: undefined; spec: string }
+  | { kind: 'archive'; file: string }
 type AcquireOptions = {
+  /** Upper bound for the scratch Git repository, capped at the recipe archive limit. */
+  maxGitBytes?: number
   offline?: boolean
   cache?: string
   signal?: AbortSignal
@@ -30,13 +43,16 @@ type AcquireOptions = {
 const npmName = /^(?:@[a-z0-9_.-]+\/)?[a-z0-9][a-z0-9_.-]*$/
 const candidate = /^file:candidates\/[a-zA-Z0-9_.-]+\.tgz$/
 const maxBytes = 256 * 1024 * 1024
-const sdkVersion: string = createRequire(import.meta.url)('../package.json').version
+const require = createRequire(import.meta.url)
+const sdkVersion: string = require('../package.json').version
+const exec = promisify(execFile)
+
+const isPackageName = (name: unknown): name is string =>
+  typeof name === 'string' && name.length <= 214 && npmName.test(name)
 
 function exactPackage(name: unknown, version: unknown) {
   if (
-    typeof name !== 'string' ||
-    name.length > 214 ||
-    !npmName.test(name) ||
+    !isPackageName(name) ||
     typeof version !== 'string' ||
     !/^\d/.test(version) ||
     version.trim() !== version ||
@@ -46,23 +62,29 @@ function exactPackage(name: unknown, version: unknown) {
   return { kind: 'npm' as const, name, version }
 }
 
-/** `name@1.2.3`, or `name@git+https://host/owner/repo.git#semver:1.2.3` for a Git release tag. */
+/** An exact npm version, Git release tag, or full Git commit. */
 export function parseAuthorEnvironmentNpmSpec(spec: string) {
   const parsed = parseExactPackageSpec(spec)
-  if (!parsed) throw contentError('ENVIRONMENT_PACKAGE_ID_INVALID', '请指定带完整版本的环境包')
-  const source = exactPackage(parsed.name, parsed.version)
-  return parsed.source ? { ...source, spec: parsed.source } : source
+  if (parsed) {
+    const source = exactPackage(parsed.name, parsed.version)
+    return parsed.source ? { ...source, spec: parsed.source } : source
+  }
+  const pinned = parseNamedGitCommitSpec(spec)
+  if (pinned) return { kind: 'npm' as const, name: pinned.name, spec: pinned.source }
+  throw contentError('ENVIRONMENT_PACKAGE_ID_INVALID', '请指定带完整版本的环境包')
 }
 
 export function parseAuthorEnvironmentSource(value: unknown): AuthorEnvironmentSource {
   if (isRecord(value)) {
     if (value.kind === 'npm') {
+      const parsed = parseDependencySpec(value.spec)
+      if (parsed?.type === 'git' && parsed.commit && value.version === undefined && isPackageName(value.name))
+        return { kind: 'npm', name: value.name, spec: value.spec as string }
       const source = exactPackage(value.name, value.version)
       if (value.spec === undefined) return source
-      const parsed = parseDependencySpec(value.spec)
       const exact =
         parsed?.type === 'git'
-          ? !!parsed.commit || valid(parsed.range ?? '') === parsed.range
+          ? !!parsed.commit || parsed.range === source.version
           : parsed?.type === 'range'
             ? parsed.range === source.version
             : parsed?.type === 'tarball'
@@ -92,6 +114,101 @@ async function readArchive(stream: AsyncIterable<Buffer>, signal: AbortSignal) {
   return Buffer.concat(chunks, size)
 }
 
+async function gitArchive(
+  url: string,
+  source: Extract<NonNullable<ReturnType<typeof parseDependencySpec>>, { type: 'git' }>,
+  version: string | undefined,
+  signal: AbortSignal,
+  budget: number,
+) {
+  signal.throwIfAborted()
+  const directory = await mkdtemp(join(tmpdir(), 'arcadia-environment-git-'))
+  const nullFile = process.platform === 'win32' ? 'NUL' : '/dev/null'
+  const env = {
+    ...Object.fromEntries(
+      Object.entries(process.env).filter(([key]) =>
+        /^(path|systemroot|windir|tmp|temp|tmpdir|https?_proxy|all_proxy|no_proxy|git_ssl_cainfo|git_ssl_capath|ssl_cert_file|ssl_cert_dir)$/i.test(
+          key,
+        ),
+      ),
+    ),
+    GIT_ALLOW_PROTOCOL: 'https',
+    GIT_TERMINAL_PROMPT: '0',
+    GIT_CONFIG_NOSYSTEM: '1',
+    GIT_CONFIG_GLOBAL: nullFile,
+    GIT_CEILING_DIRECTORIES: dirname(directory),
+  }
+  const git = (args: string[], maxBuffer = 8 * 1024 * 1024, network?: 'resolve' | 'fetch') => {
+    const command = [
+      '--no-replace-objects',
+      '-c',
+      `core.hooksPath=${nullFile}`,
+      '-c',
+      'submodule.recurse=false',
+      '-c',
+      'credential.helper=',
+      '-c',
+      'http.followRedirects=false',
+      ...args,
+    ]
+    if (!network)
+      return exec('git', command, { cwd: directory, env, signal, encoding: 'buffer', maxBuffer, windowsHide: true })
+    const check = async () => {
+      let remaining = budget
+      async function visit(path: string) {
+        try {
+          const stat = await lstat(path)
+          remaining -= stat.size
+          if (remaining < 0) throw contentError('SOURCE_LIMIT')
+          if (stat.isDirectory()) for (const name of await readdir(path)) await visit(join(path, name))
+        } catch (error) {
+          // Git renames its temporary pack and index while the scan is running.
+          if ((error as NodeJS.ErrnoException).code !== 'ENOENT') throw error
+        }
+      }
+      await visit(directory)
+    }
+    return runGitProcessTree(command, {
+      cwd: directory,
+      env,
+      signal,
+      maxBuffer,
+      check: network === 'fetch' ? check : undefined,
+    })
+  }
+  try {
+    const commit =
+      source.commit ??
+      parseTagVersions((await git(['ls-remote', '--tags', '--', url], undefined, 'resolve')).stdout.toString()).find(
+        tag => tag.version === version,
+      )?.commit
+    if (!commit) throw contentError('WORKSHOP_RELEASE_MISSING')
+    await git(['init', '--bare', '--template='])
+    // Keep incoming data in a pack so disk accounting sees it as it arrives.
+    await git(
+      ['-c', 'fetch.unpackLimit=1', 'fetch', '--depth=1', '--no-tags', '--no-recurse-submodules', '--', url, commit],
+      undefined,
+      'fetch',
+    )
+    if ((await git(['rev-parse', 'FETCH_HEAD^{commit}'])).stdout.toString().trim() !== commit)
+      throw contentError('WORKSHOP_SOURCE_MISMATCH')
+    // A release must not be able to omit or modify its tracked locks through .gitattributes.
+    await mkdir(join(directory, 'info'), { recursive: true })
+    await writeFile(
+      join(directory, 'info', 'attributes'),
+      '/package-lock.json -export-ignore -export-subst\n/npm-shrinkwrap.json -export-ignore -export-subst\n',
+    )
+    return (await git(['archive', '--format=tar.gz', '--prefix=package/', commit], maxBytes)).stdout
+  } catch (error) {
+    signal.throwIfAborted()
+    if ((error as NodeJS.ErrnoException).code === 'ERR_CHILD_PROCESS_STDIO_MAXBUFFER')
+      throw contentError('SOURCE_LIMIT')
+    throw error
+  } finally {
+    await rm(directory, { recursive: true, force: true })
+  }
+}
+
 async function archiveBytes(source: AuthorEnvironmentSource, options: AcquireOptions, signal: AbortSignal) {
   if (source.kind === 'archive') {
     if (!isAbsolute(source.file)) throw contentError('SOURCE_PATH_INVALID')
@@ -104,6 +221,18 @@ async function archiveBytes(source: AuthorEnvironmentSource, options: AcquireOpt
       await file.close()
     }
   }
+  const parsed = parseDependencySpec(source.spec)
+  const offline = options.offline ?? process.env.npm_config_offline === 'true'
+  if (parsed?.type === 'git') {
+    if (offline) throw contentError('WORKSHOP_OFFLINE')
+    const declaration = source.spec!
+    const url = declaration.startsWith('git+https://')
+      ? new URL(declaration.slice(4, declaration.indexOf('#'))).href
+      : parsed.repository + '.git'
+    const budget = options.maxGitBytes ?? maxBytes
+    if (!Number.isSafeInteger(budget) || budget < 1 || budget > maxBytes) throw contentError('INSTALL_LIMIT_INVALID')
+    return gitArchive(url, parsed, source.version, signal, budget)
+  }
   const { tarball } = (await import('pacote')).default
   const cache = options.cache ?? process.env.npm_config_cache
   if (options.registry !== undefined) {
@@ -113,11 +242,12 @@ async function archiveBytes(source: AuthorEnvironmentSource, options: AcquireOpt
   }
   const spec = source.spec ? source.name + '@' + source.spec : source.name + '@' + source.version
   return tarball.stream(spec, stream => readArchive(stream, signal), {
-    allowGit: 'all',
+    allowGit: 'none',
+    allowRemote: 'all',
     ignoreScripts: true,
     ...(cache && { cache: join(cache, '_cacache') }),
     ...(options.registry && { registry: options.registry }),
-    offline: options.offline ?? process.env.npm_config_offline === 'true',
+    offline,
     preferOffline: true,
     retry: { retries: 0 },
     signal,
@@ -203,7 +333,7 @@ export async function acquireAuthorEnvironment(
   if (!isRecord(manifest) || manifest.arcadia || !isRecord(manifest.arcadiaEnvironment))
     throw contentError('ENVIRONMENT_PACKAGE_REQUIRED', '请选择带有 arcadiaEnvironment 声明的环境包')
   const { name, version } = exactPackage(manifest.name, manifest.version)
-  if (source.kind === 'npm' && (name !== source.name || version !== source.version))
+  if (source.kind === 'npm' && (name !== source.name || (source.version !== undefined && version !== source.version)))
     throw contentError('SOURCE_PACKAGE_IDENTITY_MISMATCH')
   const document = environmentManifestDocument(manifest)
   if (document.sources.length) throw contentError('ENVIRONMENT_SOURCE_NOT_PORTABLE', '请将本机来源打包为可安装的依赖')

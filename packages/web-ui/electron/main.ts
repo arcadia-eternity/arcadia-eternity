@@ -439,6 +439,18 @@ function getContentLibrary() {
       const { copyEnvironmentMember } = await loadRuntimeModule('@arcadia-eternity/content-sdk/management-workspace')
       return copyEnvironmentMember(...args)
     },
+    copyGitMember: async (...args) => {
+      const { copyGitEnvironmentMember } = await loadRuntimeModule('@arcadia-eternity/content-sdk/management-workspace')
+      return copyGitEnvironmentMember(...args)
+    },
+    inspectInstalledProject: async (...args) => {
+      const { inspectInstalledProject } = await loadRuntimeModule('@arcadia-eternity/content-sdk/management-workspace')
+      return inspectInstalledProject(...args)
+    },
+    hasInstalledClosure: async (...args) => {
+      const { hasInstalledClosure } = await loadRuntimeModule('@arcadia-eternity/content-sdk/management-workspace')
+      return hasInstalledClosure(...args)
+    },
     withDefaultArchive: async use => {
       const { withShippedCatalogArchive } = await loadRuntimeModule('@arcadia-eternity/pack-loader/node')
       return withShippedCatalogArchive(shippedRoot, localBattleHost.npmCliPath, use)
