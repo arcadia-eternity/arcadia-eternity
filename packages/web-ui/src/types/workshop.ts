@@ -1,13 +1,14 @@
-import type { WorkshopProject, WorkshopRevocation } from '@arcadia-eternity/pack-loader/workshop'
+import type { WorkshopProject, WorkshopRevocation, WorkshopVersion } from '@arcadia-eternity/pack-loader/workshop'
 
 /** Omitting `registry` selects the official registry. */
 export type WorkshopRequest =
   | { action: 'registries' }
   | { action: 'preview-registry'; site: string }
-  | { action: 'add-registry'; site: string; fingerprint: string }
+  | { action: 'add-registry'; site: string; id: string }
   | { action: 'remove-registry'; registry: string }
   | { action: 'view' | 'refresh'; registry?: string }
-  | { action: 'install'; registry?: string; npm: string; version: string; environmentId?: string }
+  | { action: 'versions'; registry?: string; name: string }
+  | { action: 'install'; registry?: string; name: string; version: string; environmentId?: string }
 
 export interface WorkshopRevokedInstall {
   packageId: string
@@ -21,8 +22,6 @@ export interface WorkshopSummary {
   official: boolean
   freshness: 'fresh' | 'stale'
   checkedAt?: string
-  snapshot: number
-  expires: string
   error?: { code: string; message: string }
   projects: WorkshopProject[]
   revocations: WorkshopRevocation[]
@@ -34,14 +33,13 @@ export interface WorkshopRegistryEntry {
   site: string
   official: boolean
   addedAt?: string
-  fingerprint?: string
 }
 
 export interface WorkshopRegistryPreview {
   id: string
-  fingerprint: string
-  mirrors: string[]
-  expires: string
+  site: string
+  projects: number
+  generatedAt: string
 }
 
 /** Package installs return the library entry id; environment installs return a local environment operation. */
@@ -52,4 +50,5 @@ export type WorkshopResult =
   | WorkshopInstallResult
   | WorkshopRegistryPreview
   | { registries: WorkshopRegistryEntry[] }
+  | { versions: WorkshopVersion[] }
   | { id: string }

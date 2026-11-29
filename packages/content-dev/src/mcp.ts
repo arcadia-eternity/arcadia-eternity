@@ -343,9 +343,10 @@ if (!session.workspace.readOnly) {
 }
 tool(
   'workshop_list',
-  'Read the official Workshop index verified against the bundled signing root. Each version notes whether it contains effect code; revoked versions are omitted. stale results come from the offline cache and cannot authorize installs. Packages are used by adding the exact npm version to package.json dependencies, then dependency_install.',
+  'Read the official Workshop index. Each project comes from a Git release branch or npm. Pass name to list its released versions, newest first, without revoked ones; each carries the exact dependency declaration to put in package.json dependencies before dependency_install. stale results come from the offline cache and cannot authorize installs.',
   {
     search: z.string().max(200).optional(),
+    name: z.string().max(214).optional(),
     kind: z.enum(['package', 'environment']).optional(),
     refresh: z.boolean().optional(),
   },
@@ -356,7 +357,7 @@ tool(
 if (!session.workspace.readOnly)
   tool(
     'workshop_install_environment',
-    'Install an exact environment release listed in a freshly verified Workshop index. The npm archive must match the signed digest and no installed dependency may be revoked. Returns a directory that can be opened as an independent author project.',
+    'Install an exact version of an environment listed in the Workshop index, from its declared Git or npm source. No installed dependency may be revoked. Returns a directory that can be opened as an independent author project.',
     { name: z.string().min(1).max(214), version: z.string().min(1).max(256) },
     'workshop-install',
   )

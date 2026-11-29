@@ -5,7 +5,7 @@ import { constants, createReadStream } from 'node:fs'
 import { copyFile, lstat, mkdir, mkdtemp, readdir, readFile, realpath, rm, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { promisify } from 'node:util'
-import { validRange } from 'semver'
+import { isInstallSpec } from './dependency-specs.ts'
 import writeFileAtomic from 'write-file-atomic'
 import { z } from 'zod'
 import { stageEnvironmentDependencies } from './debug-environment-install.ts'
@@ -26,14 +26,15 @@ const receiptSchema = z.object({
   archives: z.record(z.string().regex(localSpec), hex),
   manifestVersion: hex,
   installationDigest: z.string(),
-  packages: z.array(z.object({ name: z.string(), version: z.string() })),
+  packages: z.array(z.object({ name: z.string(), version: z.string(), resolved: z.string().optional() })),
 })
 type Receipt = z.infer<typeof receiptSchema>
 export interface AuthorInstallation {
   directory: string
   manifestVersion: string
   installationDigest: string
-  packages: Array<{ name: string; version: string }>
+  /** `resolved` is the lockfile source: a registry archive URL, or a Git URL with the locked commit. */
+  packages: Array<{ name: string; version: string; resolved?: string }>
 }
 function dependenciesOf(input: unknown) {
   if (input === undefined) return {}
@@ -41,15 +42,7 @@ function dependenciesOf(input: unknown) {
     throw new WorkspaceError('INSTALL_DEPENDENCY_INVALID', 'dependencies 需要有效的依赖声明', 'package.json')
   const result: Record<string, string> = {}
   for (const [name, spec] of Object.entries(input).sort(([a], [b]) => a.localeCompare(b))) {
-    if (
-      !namePattern.test(name) ||
-      name.length > 214 ||
-      name === 'node_modules' ||
-      typeof spec !== 'string' ||
-      !spec.trim() ||
-      spec.length > 256 ||
-      (!validRange(spec) && !localSpec.test(spec))
-    )
+    if (!namePattern.test(name) || name.length > 214 || name === 'node_modules' || !isInstallSpec(spec))
       throw new WorkspaceError('INSTALL_DEPENDENCY_INVALID', `不支持的内容依赖：${name}`, 'package.json')
     result[name] = spec
   }
@@ -283,7 +276,11 @@ export async function installAuthorDependencies(
       archives,
       manifestVersion: source.version,
       installationDigest: installed.digest,
-      packages: installed.packages.map(({ name, version }) => ({ name, version })),
+      packages: installed.packages.map(({ name, version, resolved }) => ({
+        name,
+        version,
+        ...(resolved && { resolved }),
+      })),
     }
     return await withSourceLock(root, source.file, async () => {
       await workspace.assertWritable()

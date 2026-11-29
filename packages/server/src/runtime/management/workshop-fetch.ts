@@ -53,8 +53,21 @@ const publicLookup: LookupFunction = (hostname, options, callback) => {
   })
 }
 
+/** Refuse a host that is, or resolves to, a non-public address. Checked before npm or Git contacts a declared source. */
+export async function assertPublicHost(hostname: string) {
+  const host = hostname.replace(/^\[|\]$/g, '')
+  if (isIP(host)) {
+    if (!isPublicAddress(host)) throw forbidden(host)
+    return
+  }
+  const addresses = await new Promise<LookupAddress[]>((resolve, reject) =>
+    lookup(host, { all: true }, (error, list) => (error ? reject(error) : resolve(list))),
+  )
+  if (!addresses.length || addresses.some(item => !isPublicAddress(item.address))) throw forbidden(host)
+}
+
 /**
- * Registry fetch for standalone servers. Root mirrors are chosen by registry operators, not by the host, so only
+ * Index fetch for standalone servers. Index sites of third-party registries are chosen by their operators, so only
  * HTTPS to public addresses is allowed; redirects, credentials and local addresses are refused.
  */
 export const publicWorkshopFetch: WorkshopFetch = (url, maxBytes, signal) =>

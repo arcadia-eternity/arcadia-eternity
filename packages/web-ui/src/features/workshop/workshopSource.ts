@@ -1,8 +1,13 @@
 import {
-  OFFICIAL_WORKSHOP_ROOT,
+  OFFICIAL_WORKSHOP_SITES,
   WorkshopClient,
-  type WorkshopTrustState,
-  type WorkshopTrustStore,
+  availableVersions,
+  jsdelivrGitVersionLister,
+  npmVersionLister,
+  workshopVersionLister,
+  type WorkshopCache,
+  type WorkshopCacheStore,
+  type WorkshopVersion,
   type WorkshopView,
 } from '@arcadia-eternity/pack-loader/workshop'
 import type {
@@ -16,22 +21,19 @@ import type {
 const messages: Record<string, string> = {
   WORKSHOP_INDEX_STALE: '索引已过期，请刷新后再安装。',
   WORKSHOP_RELEASE_REVOKED: '此版本已被撤销。',
-  WORKSHOP_RELEASE_UNKNOWN: '索引中没有此版本。',
+  WORKSHOP_VERSION_INVALID: '请选择明确的版本。',
   WORKSHOP_PROJECT_UNKNOWN: '索引中没有此项目。',
-  WORKSHOP_INTEGRITY_MISMATCH: '下载内容与签名索引不一致，已停止安装。',
-  WORKSHOP_MIRRORS_FAILED: '无法连接工坊索引，已显示离线缓存。',
+  WORKSHOP_SOURCE_MISMATCH: '安装内容不是来自项目声明的仓库，已停止安装。',
+  WORKSHOP_SOURCE_UNSUPPORTED: '浏览器只能列出 GitHub 仓库的版本，请在桌面客户端查看。',
+  WORKSHOP_SITES_FAILED: '无法连接工坊索引，已显示离线缓存。',
   WORKSHOP_FETCH_FAILED: '无法连接工坊索引。',
-  WORKSHOP_SIGNATURE_INVALID: '工坊签名校验失败。',
-  WORKSHOP_SIGNATURE_THRESHOLD: '工坊签名校验失败。',
-  WORKSHOP_ROLLBACK: '工坊索引版本回退，已拒绝。',
-  WORKSHOP_SNAPSHOT_EXPIRED: '工坊快照已过期。',
-  WORKSHOP_ROOT_EXPIRED: '工坊根密钥已过期，请更新客户端。',
-  WORKSHOP_ROOT_CHANGED: '根密钥在确认后发生变化，请重新预览。',
-  WORKSHOP_ROOT_MISSING: '该地址没有工坊根文件。',
+  WORKSHOP_GIT_FAILED: '无法读取 Git 仓库的版本。',
+  WORKSHOP_INDEX_MISSING: '该地址没有工坊索引。',
+  WORKSHOP_REGISTRY_MISMATCH: '工坊源标识在确认后发生变化，请重新读取。',
   WORKSHOP_URL_INVALID: '请输入 HTTPS 地址。',
   WORKSHOP_REGISTRY_EXISTS: '已添加同名工坊源。',
   WORKSHOP_REGISTRY_UNKNOWN: '找不到此工坊源。',
-  WORKSHOP_STATE_BUSY: '另一个窗口正在更新索引，请稍后重试。',
+  GIT_REQUIRED: '请先安装 Git，再使用来自 Git 仓库的项目。',
   ENVIRONMENT_ALREADY_EXISTS: '环境标识已存在，请指定新的环境标识。',
 }
 
@@ -48,8 +50,10 @@ export interface WorkshopSource {
   canManageRegistries: boolean
   registries(): Promise<WorkshopRegistryEntry[]>
   view(registry: string, refresh: boolean): Promise<WorkshopSummary>
+  /** Released versions of a listed project, newest first, without revoked ones. */
+  versions(registry: string, name: string): Promise<WorkshopVersion[]>
   preview(site: string): Promise<WorkshopRegistryPreview>
-  addRegistry(site: string, fingerprint: string): Promise<string>
+  addRegistry(site: string, id: string): Promise<string>
   removeRegistry(registry: string): Promise<void>
   install(input: Extract<WorkshopRequest, { action: 'install' }>): Promise<WorkshopInstallResult>
 }
@@ -66,9 +70,10 @@ function desktopSource(api: NonNullable<NonNullable<typeof window.arcadiaDesktop
     canManageRegistries: true,
     registries: async () => (await call<{ registries: WorkshopRegistryEntry[] }>({ action: 'registries' })).registries,
     view: (id, refresh) => call({ action: refresh ? 'refresh' : 'view', ...registry(id) }),
+    versions: async (id, name) =>
+      (await call<{ versions: WorkshopVersion[] }>({ action: 'versions', ...registry(id), name })).versions,
     preview: site => call({ action: 'preview-registry', site }),
-    addRegistry: async (site, fingerprint) =>
-      (await call<{ id: string }>({ action: 'add-registry', site, fingerprint })).id,
+    addRegistry: async (site, id) => (await call<{ id: string }>({ action: 'add-registry', site, id })).id,
     removeRegistry: async id => {
       await call({ action: 'remove-registry', registry: id })
     },
@@ -76,53 +81,63 @@ function desktopSource(api: NonNullable<NonNullable<typeof window.arcadiaDesktop
   }
 }
 
-const storageKey = (registry: string) => 'arcadia.workshop.' + registry
-/** Per-tab cache of verified state; Web Locks serialize updates across tabs when available. */
-export function browserTrustStore(storage: Storage = window.localStorage): WorkshopTrustStore {
-  const read = (registry: string) => {
-    const text = storage.getItem(storageKey(registry))
-    return text ? (JSON.parse(text) as WorkshopTrustState) : undefined
-  }
+const storageKey = (registry: string) => 'arcadia.workshop.index.' + registry
+/** Last index per registry for offline browsing in this browser. */
+export function browserCacheStore(storage: Storage = window.localStorage): WorkshopCacheStore {
   return {
     async read(registry) {
-      return read(registry)
+      const text = storage.getItem(storageKey(registry))
+      return text ? (JSON.parse(text) as WorkshopCache) : undefined
     },
-    async update(registry, next) {
-      const write = () => {
-        const state = next(read(registry))
-        if (!state) return false
-        storage.setItem(storageKey(registry), JSON.stringify(state))
-        return true
-      }
-      return navigator.locks ? navigator.locks.request(storageKey(registry), write) : write()
+    async write(registry, value) {
+      storage.setItem(storageKey(registry), JSON.stringify(value))
     },
   }
 }
 
 function browserSource(): WorkshopSource {
-  const client = new WorkshopClient({ trustedRoot: OFFICIAL_WORKSHOP_ROOT, store: browserTrustStore() })
+  const client = new WorkshopClient({
+    sites: OFFICIAL_WORKSHOP_SITES,
+    registry: 'official',
+    store: browserCacheStore(),
+  })
+  // GitHub smart HTTP has no CORS headers; jsDelivr serves tag lists for github.com repositories.
+  const versions = workshopVersionLister({ git: jsdelivrGitVersionLister(), npm: npmVersionLister() })
+  let current: WorkshopView | undefined
   const summarize = (view: WorkshopView): WorkshopSummary => ({
     registry: view.registry,
     official: true,
     freshness: view.freshness,
     checkedAt: view.checkedAt,
-    snapshot: view.snapshot.version,
-    expires: view.snapshot.expires,
     error: view.error,
     projects: view.index.projects,
     revocations: view.index.revocations,
     revokedInstalled: [],
   })
   const unsupported = () => Promise.reject(new Error('请在桌面客户端中操作'))
+  const fail = (error: unknown): never => {
+    throw new Error(workshopError(error))
+  }
   return {
     canInstall: false,
     canManageRegistries: false,
-    registries: async () => [{ id: 'official', site: '', official: true }],
+    registries: async () => [{ id: 'official', site: OFFICIAL_WORKSHOP_SITES[0], official: true }],
     view: async (_id, refresh) => {
       try {
-        return summarize((!refresh && (await client.cached())) || (await client.refresh()))
+        current = (!refresh && (await client.cached())) || (await client.refresh())
+        return summarize(current)
       } catch (error) {
-        throw new Error(workshopError(error))
+        return fail(error)
+      }
+    },
+    versions: async (_id, name) => {
+      try {
+        current ??= (await client.cached()) ?? (await client.refresh())
+        const project = current.index.projects.find(item => item.name === name)
+        if (!project) return fail({ code: 'WORKSHOP_PROJECT_UNKNOWN' })
+        return availableVersions(current.index, project, await versions(project, AbortSignal.timeout(30_000)))
+      } catch (error) {
+        return fail(error)
       }
     },
     preview: unsupported,

@@ -8,7 +8,6 @@ const props = defineProps<{
   hasCommit?: boolean
   running?: boolean
   hasChanges?: boolean
-  tag?: string
   pack?: AuthorJob
   dirty?: boolean
   hasRemote?: boolean
@@ -29,9 +28,11 @@ interface Dashboard {
     packageRepositoryMatches: boolean
     repository: string
     tag: string
-    tagged: boolean
     head?: string
+    branch?: string
+    clean: boolean
   }
+  tagged?: boolean
   runs?: { id: number; name: string; status: string; conclusion?: string; url: string }[]
   release?: { tag: string; draft: boolean; page: string; archive?: string; integrity?: string; visibility?: string }
 }
@@ -50,6 +51,7 @@ const account = shallowRef<Account>(),
   createdRepo = ref(''),
   privateRepo = ref(true),
   submittedTag = ref(''),
+  publishGitHubRelease = ref(false),
   publishNpm = ref(false)
 const error = ref(''),
   notice = ref(''),
@@ -136,7 +138,7 @@ async function clone() {
     transferring.value = false
   }
 }
-async function transfer(operation: 'fetch' | 'pull' | 'push' | 'push-tag') {
+async function transfer(operation: 'fetch' | 'pull' | 'push') {
   transferring.value = true
   try {
     await authorCall({ action: 'git', id: props.project, operation, githubApp: true })
@@ -144,7 +146,6 @@ async function transfer(operation: 'fetch' | 'pull' | 'push' | 'push-tag') {
       fetch: '已获取远端更新',
       pull: '本地分支已同步',
       push: '已推送当前分支',
-      'push-tag': '已推送版本标签',
     }[operation]
     emit('bound')
   } finally {
@@ -183,6 +184,7 @@ async function saveRepository() {
 async function dispatch() {
   const result = await call<{ submitted: boolean } | null>('dispatch', {
     jobId: props.pack?.jobId,
+    publishGitHubRelease: publishGitHubRelease.value,
     publishNpm: publishNpm.value,
   })
   if (result?.submitted) {
@@ -275,9 +277,6 @@ onBeforeUnmount(() => {
           <button :disabled="busy || dirty || running || hasChanges" @click="run(() => transfer('pull'))">拉取</button>
           <button :disabled="busy || !hasCommit" @click="run(() => transfer('push'))">推送分支</button>
           <span v-if="!hasCommit">暂存要同步的文件并完成首次提交。</span>
-          <button v-if="tag" :disabled="busy || dirty" @click="run(() => transfer('push-tag'))">
-            推送版本标签 {{ tag }}
-          </button>
         </div>
         <p v-else>当前远端不是 GitHub HTTPS 仓库，请使用本机 Git 同步。</p>
       </template>
@@ -319,15 +318,18 @@ onBeforeUnmount(() => {
             </button>
           </li>
         </ul>
-        <p v-if="!dashboard.release" role="status">
-          {{ submittedTag === dashboard.target.tag ? '已提交发行工作流' : 'GitHub 尚无此版本的 Release' }}
-        </p>
-        <button v-else @click="run(() => open(dashboard!.release!.page))">
+        <p v-if="dashboard.tagged && !dashboard.release" role="status">{{ dashboard.target.tag }} 已发行</p>
+        <p v-else-if="!dashboard.tagged && submittedTag === dashboard.target.tag" role="status">已提交发行工作流</p>
+        <button v-if="dashboard.release" @click="run(() => open(dashboard!.release!.page))">
           {{ dashboard.release.draft ? '查看发行草稿' : '查看 GitHub Release' }}
         </button>
         <button v-if="dashboard.release?.integrity" @click="run(() => copyRelease('integrity'))">复制校验值</button>
-        <label><input v-model="publishNpm" type="checkbox" />同时发布到 npm</label>
+        <template v-if="!dashboard.tagged">
+          <label><input v-model="publishGitHubRelease" type="checkbox" />附加到 GitHub Release</label>
+          <label><input v-model="publishNpm" type="checkbox" />同时发布到 npm</label>
+        </template>
         <button
+          v-if="!dashboard.tagged"
           :disabled="
             busy ||
             dirty ||
@@ -335,7 +337,8 @@ onBeforeUnmount(() => {
             pack.stale ||
             pack.state !== 'succeeded' ||
             (publishNpm && !dashboard.target.packageRepositoryMatches) ||
-            !dashboard.target.tagged
+            !dashboard.target.branch ||
+            !dashboard.target.clean
           "
           @click="run(dispatch)"
         >

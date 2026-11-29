@@ -29,7 +29,7 @@ import { parseDesktopLaunch, saveDesktopLaunch } from './desktop-launch'
 import {
   createSingleProcessApp,
   ServerWorkshop,
-  parseHostRegistryRoots,
+  parseHostRegistries,
   validateWorkspaceProject,
   parseBattleCapacityEnv,
   EmailCodeVerifier,
@@ -116,14 +116,14 @@ export async function runServerCli(args: string[]): Promise<number> {
         .env('ARCADIA_WORKSHOP_CHECK'),
     )
     .addOption(
-      new Option('--workshop-install <mode>', 'Allow administrators to install signed workshop releases remotely')
+      new Option('--workshop-install <mode>', 'Allow administrators to install workshop versions remotely')
         .choices(['on', 'off'])
         .default('on')
         .env('ARCADIA_WORKSHOP_INSTALL'),
     )
     .option(
       '--workshop-registries <file>',
-      'JSON list of signed third-party workshop roots trusted by this host',
+      'JSON list of third-party workshop indexes ({ id, site }) used by this host',
       process.env.ARCADIA_WORKSHOP_REGISTRIES,
     )
     .option('--headless', 'Serve API and Socket.IO without the paired website', process.env.ARCADIA_HEADLESS === '1')
@@ -238,13 +238,13 @@ export async function runServerCli(args: string[]): Promise<number> {
     const desktopLaunch = options.desktopLaunch ? parseDesktopLaunch(options.desktopLaunch) : undefined
     if (desktopLaunch && !options.desktopManagedNetwork)
       throw new Error('Launch settings require managed desktop hosting')
-    let workshopRegistries: Awaited<ReturnType<typeof parseHostRegistryRoots>> | undefined
+    let workshopRegistries: ReturnType<typeof parseHostRegistries> | undefined
     if (options.workshopRegistries) {
       if (desktopControl) throw new Error('Desktop hosts manage workshop registries in the client')
       const file = await stat(options.workshopRegistries)
       if (!file.isFile() || file.size > 2 * 1024 * 1024)
         throw new Error('Workshop registry list must be a JSON file no larger than 2 MiB')
-      workshopRegistries = await parseHostRegistryRoots(JSON.parse(await readFile(options.workshopRegistries, 'utf8')))
+      workshopRegistries = parseHostRegistries(JSON.parse(await readFile(options.workshopRegistries, 'utf8')))
     }
     const opened = await openServerStorage(options)
     storage = opened.storage

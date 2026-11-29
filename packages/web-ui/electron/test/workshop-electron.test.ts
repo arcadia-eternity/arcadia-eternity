@@ -7,7 +7,7 @@ import { join } from 'node:path'
 import { fileURLToPath, pathToFileURL } from 'node:url'
 
 const require = createRequire(import.meta.url)
-const DEMO = { title: '工坊投稿测试包', npm: '@yuuinih/arcadia-workshop-demo', current: '0.1.2', revoked: '0.1.1' }
+const DEMO = { title: '工坊投稿测试包', name: '@yuuinih/arcadia-workshop-demo', current: '0.1.2', revoked: '0.1.1' }
 
 test(
   'actual Electron window installs a community workshop release, adds it to an environment and keeps it after restart',
@@ -79,13 +79,13 @@ test(
       await expect(detail.getByText(`已安装 ${DEMO.title} ${DEMO.current}`)).toBeVisible({ timeout: 240000 })
 
       // Revoked releases stay refused even when requested directly over IPC.
-      const refused = await workshop(page, { action: 'install', npm: DEMO.npm, version: DEMO.revoked })
+      const refused = await workshop(page, { action: 'install', name: DEMO.name, version: DEMO.revoked })
       assert.match(JSON.stringify(refused), /WORKSHOP_RELEASE_REVOKED/)
 
       await detail.getByRole('button', { name: '加入环境', exact: true }).click()
       await page.waitForURL(/\/environments/)
       const form = page.getByRole('form', { name: '选择目标环境' })
-      await expect(form.getByText(`${DEMO.npm} ${DEMO.current}`)).toBeVisible()
+      await expect(form.getByText(`${DEMO.name} ${DEMO.current}`)).toBeVisible()
       await form.getByRole('button', { name: '加入环境', exact: true }).click()
       const member = async page => {
         const state = await snapshot(page)
@@ -96,7 +96,7 @@ test(
             item.environmentId === copy.document.id &&
             item.draftRevision === target?.revision,
         )
-        return ready?.members?.find(item => item.name === DEMO.npm && item.direct)?.version
+        return ready?.members?.find(item => item.name === DEMO.name && item.direct)?.version
       }
       await expect.poll(() => member(page), { timeout: 240000 }).toBe(DEMO.current)
       t.diagnostic('native prompts: ' + JSON.stringify(await prompts(application)))
@@ -106,7 +106,7 @@ test(
       await page.goto(origin + '/environments?target=local')
       await expect.poll(() => member(page)).toBe(DEMO.current)
       const library = await page.evaluate(() => window.arcadiaDesktop.listContentPackages())
-      assert.ok(library.packages.some(item => item.name === DEMO.npm && item.version === DEMO.current))
+      assert.ok(library.packages.some(item => item.name === DEMO.name && item.version === DEMO.current))
       t.diagnostic('Live registry → npm → library → environment apply → restart passed')
     } catch (error) {
       const failed = await snapshot(page).catch(() => undefined)

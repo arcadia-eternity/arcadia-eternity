@@ -1084,15 +1084,14 @@ function setupIpcHandlers() {
           switch (input.action) {
             case 'git': {
               const tokenFor = input.githubApp === true ? creatorGitHub.gitCredentials() : undefined
-              if (input.operation === 'push' || input.operation === 'push-tag') {
-                const isTag = input.operation === 'push-tag'
-                const destination = await manager.git(input.id, { operation: isTag ? 'tag-target' : 'push-target' })
+              if (input.operation === 'push') {
+                const destination = await manager.git(input.id, { operation: 'push-target' })
                 const { response } = await dialog.showMessageBox(mainWindow!, {
                   type: 'question',
                   buttons: ['取消', '推送'],
                   defaultId: 0,
                   cancelId: 0,
-                  message: isTag ? '推送版本标签？' : '推送当前分支？',
+                  message: '推送当前分支？',
                   detail: destination,
                 })
                 requireLocalBattleCaller(event)

@@ -212,7 +212,7 @@ test('a CLI-created environment builds a verified release archive with its workf
       dependencies: { ...manifest.dependencies, '@demo/local': 'file:candidates/local.tgz' },
     }),
   )
-  await assert.rejects(run('pack', '--release'), /发行环境的依赖须使用 npm 版本或范围/)
+  await assert.rejects(run('pack', '--release'), /发行环境的依赖须使用 npm 版本范围或带 #semver: 的 Git 地址/)
   await writeFile(join(directory, 'package.json'), JSON.stringify({ ...manifest, license: undefined }))
   await assert.rejects(run('pack', '--release'), /license/)
 })

@@ -3,20 +3,15 @@ import assert from 'node:assert/strict'
 import { mkdir, mkdtemp, readdir, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import {
-  canonicalJson,
-  generateSigningKey,
-  importSigningKey,
-  sha256Hex,
-  signEnvelope,
-} from '@arcadia-eternity/pack-loader/workshop'
+import type { WorkshopGraphPackage } from '@arcadia-eternity/pack-loader/workshop'
 import { DesktopWorkshop } from '../workshop.ts'
 
 const now = Date.parse('2026-11-26T00:00:00.000Z')
-const day = 86_400_000
 const iso = (ms: number) => new Date(ms).toISOString()
-const encode = (value: unknown) => new TextEncoder().encode(canonicalJson(value))
-const integrity = (char: string) => 'sha512-' + char.repeat(86) + '=='
+const commit = (char: string) => char.repeat(40)
+const gitResolved = (repo: string, char: string) => `git+ssh://git@github.com/${repo}.git#${commit(char)}`
+const npmResolved = (name: string, version: string) =>
+  `https://registry.npmjs.org/${name}/-/${name.split('/').pop()}-${version}.tgz`
 
 let root: string
 before(async () => {
@@ -26,88 +21,52 @@ after(async () => {
   await rm(root, { recursive: true, force: true })
 })
 
-const release = (version: string, value: string) => ({
-  version,
-  integrity: value,
-  tarball: 'https://registry.npmjs.org/x/-/x-' + version + '.tgz',
-  size: 1,
-  publishedAt: iso(now - day),
-  dependencies: {},
-  containsCode: false,
-  provenance: { repository: 'demo/x', workflow: '.github/workflows/release-pack.yml', commit: 'a'.repeat(40) },
-})
-const project = (id: string, kind: 'package' | 'environment', npm: string, releases: ReturnType<typeof release>[]) => ({
+const project = (
+  id: string,
+  kind: 'package' | 'environment',
+  name: string,
+  source: { type: 'git'; url: string } | { type: 'npm' } = {
+    type: 'git',
+    url: 'https://github.com/' + id.replace('.', '/'),
+  },
+) => ({
   id,
   kind,
-  npm,
+  name,
+  source,
   title: id,
   summary: '',
   authors: ['demo'],
-  repository: 'demo/x',
   tags: [],
   official: false,
   featured: false,
-  releases,
 })
 
-type Revocation = { npm: string; version: string; reason: string; revokedAt: string }
-async function registry(
+type Revocation = { name: string; version: string; reason: string; revokedAt: string }
+function registry(
   revocations: Revocation[] = [],
   {
     id = 'official',
-    base = 'https://registry.test/',
+    site = 'https://registry.test/',
     projects,
-  }: { id?: string; base?: string; projects?: unknown[] } = {},
+  }: { id?: string; site?: string; projects?: unknown[] } = {},
 ) {
-  const rootKey = await importSigningKey((await generateSigningKey()).pkcs8)
-  const snapshotKey = await importSigningKey((await generateSigningKey()).pkcs8)
   const files = new Map<string, Uint8Array>()
-  const trustedRoot = await signEnvelope(
-    {
-      type: 'root',
-      spec: 1,
-      registry: id,
-      version: 1,
-      expires: iso(now + 365 * day),
-      keys: { [rootKey.keyid]: rootKey.publicKey, [snapshotKey.keyid]: snapshotKey.publicKey },
-      roles: {
-        root: { keyids: [rootKey.keyid], threshold: 1 },
-        snapshot: { keyids: [snapshotKey.keyid], threshold: 1 },
-      },
-      mirrors: [base],
-    },
-    [rootKey],
-  )
-  const bytes = encode({
-    type: 'index',
-    spec: 1,
-    registry: id,
-    generatedAt: iso(now),
-    projects: projects ?? [
-      project('demo-pets', 'package', '@demo/pets', [release('1.0.0', integrity('A'))]),
-      project('demo-base', 'package', '@demo/base', [release('2.0.0', integrity('B'))]),
-      project('demo-env', 'environment', '@demo/env', [release('1.0.0', integrity('C'))]),
-    ],
-    revocations,
-  })
-  const sha256 = sha256Hex(bytes)
-  files.set(base + `objects/${sha256}.json`, bytes)
-  files.set(base + 'root/1.json', encode(trustedRoot))
   files.set(
-    base + 'snapshot.json',
-    encode(
-      await signEnvelope(
-        {
-          type: 'snapshot',
-          spec: 1,
-          registry: id,
-          version: 1,
-          rootVersion: 1,
-          expires: iso(now + 7 * day),
-          index: { path: `objects/${sha256}.json`, sha256, length: bytes.length },
-        },
-        [snapshotKey],
-      ),
+    site + 'index.json',
+    new TextEncoder().encode(
+      JSON.stringify({
+        type: 'index',
+        spec: 2,
+        registry: id,
+        generatedAt: iso(now),
+        projects: projects ?? [
+          project('demo.pets', 'package', '@demo/pets'),
+          project('demo.base', 'package', '@demo/base', { type: 'npm' }),
+          project('demo.env', 'environment', '@demo/env'),
+        ],
+        revocations,
+      }),
     ),
   )
   let online = true
@@ -115,13 +74,11 @@ async function registry(
     if (!online) throw new Error('offline')
     return files.get(url) ?? null
   }
-  return { trustedRoot, fetch, files, setOnline: (value: boolean) => void (online = value) }
+  return { officialSites: [site], fetch, files, setOnline: (value: boolean) => void (online = value) }
 }
 
-type Graph = { name: string; version: string; integrity?: string }[]
-function host(
-  options: { graph?: Graph; recipeIntegrity?: string; lock?: unknown; installed?: Graph[]; prepared?: Graph } = {},
-) {
+type Graph = WorkshopGraphPackage[]
+function host(options: { graph?: Graph; lock?: unknown; installed?: Graph[]; prepared?: Graph } = {}) {
   const calls: string[] = []
   return {
     calls,
@@ -135,85 +92,121 @@ function host(
       installEnvironment: async (
         spec: string,
         environmentId: string | undefined,
-        verify: (recipe: { directory: string; integrity?: string }) => Promise<void>,
+        verify: (recipe: { directory: string }) => Promise<void>,
         verifyGraph: (graph: Graph) => void,
       ) => {
         calls.push(spec + ' ' + (environmentId ?? ''))
         const directory = await mkdtemp(join(root, 'recipe-'))
         if (options.lock) await writeFile(join(directory, 'package-lock.json'), JSON.stringify(options.lock))
-        await verify({ directory, integrity: options.recipeIntegrity })
+        await verify({ directory })
         verifyGraph(options.prepared ?? [])
         return { operationId: 'op' }
       },
     },
   }
 }
+const versions = async () => [{ version: '1.0.0', commit: commit('a') }]
 
-test('installs a package only when the resolved graph matches the signed index', async () => {
-  const r = await registry()
+test('installs a package from its declared Git source only when the resolved graph comes from listed sources', async () => {
+  const r = registry()
   const good = host({
     graph: [
-      { name: '@demo/pets', version: '1.0.0', integrity: integrity('A') },
-      { name: '@demo/base', version: '2.0.0', integrity: integrity('B') },
+      { name: '@demo/pets', version: '1.0.0', resolved: gitResolved('demo/pets', 'a') },
+      { name: '@demo/base', version: '2.0.0', resolved: npmResolved('@demo/base', '2.0.0') },
+      { name: 'left-pad', version: '1.3.0', resolved: npmResolved('left-pad', '1.3.0') },
     ],
   })
-  const workshop = new DesktopWorkshop({ directory: join(root, 'a'), host: good.host, ...r, now: () => now })
-  assert.deepEqual(await workshop.request({ action: 'install', npm: '@demo/pets', version: '1.0.0' }), {
+  const workshop = new DesktopWorkshop({ directory: join(root, 'a'), host: good.host, ...r, versions, now: () => now })
+  assert.deepEqual(await workshop.request({ action: 'install', name: '@demo/pets', version: '1.0.0' }), {
     packageId: 'installed-id',
   })
-  assert.deepEqual(good.calls, ['@demo/pets@1.0.0'])
+  assert.deepEqual(good.calls, ['@demo/pets@git+https://github.com/demo/pets.git#semver:1.0.0'])
 
-  const tampered = host({
-    graph: [
-      { name: '@demo/pets', version: '1.0.0', integrity: integrity('A') },
-      { name: '@demo/base', version: '2.0.0', integrity: integrity('Z') },
+  for (const graph of [
+    [{ name: '@demo/pets', version: '1.0.0', resolved: gitResolved('fork/pets', 'a') }],
+    [{ name: '@demo/pets', version: '1.0.0', resolved: npmResolved('@demo/pets', '1.0.0') }],
+    [
+      { name: '@demo/pets', version: '1.0.0', resolved: gitResolved('demo/pets', 'a') },
+      { name: '@demo/base', version: '2.0.0', resolved: gitResolved('evil/base', 'b') },
     ],
-  })
-  const other = new DesktopWorkshop({ directory: join(root, 'b'), host: tampered.host, ...r, now: () => now })
+    [{ name: '@demo/pets', version: '1.0.1', resolved: gitResolved('demo/pets', 'a') }],
+  ]) {
+    const other = new DesktopWorkshop({ directory: join(root, 'b'), host: host({ graph }).host, ...r, now: () => now })
+    await assert.rejects(
+      other.request({ action: 'install', name: '@demo/pets', version: '1.0.0' }),
+      /WORKSHOP_SOURCE_MISMATCH/,
+    )
+  }
+  const other = new DesktopWorkshop({ directory: join(root, 'b'), host: good.host, ...r, now: () => now })
   await assert.rejects(
-    other.request({ action: 'install', npm: '@demo/pets', version: '1.0.0' }),
-    /WORKSHOP_INTEGRITY_MISMATCH/,
+    other.request({ action: 'install', name: '@demo/pets', version: '^1.0.0' }),
+    /WORKSHOP_VERSION_INVALID/,
   )
   await assert.rejects(
-    other.request({ action: 'install', npm: '@demo/pets', version: '9.9.9' }),
-    /WORKSHOP_RELEASE_UNKNOWN/,
+    other.request({ action: 'install', name: '@demo/pets', version: '1.0.0', environmentId: 'x' }),
+    /WORKSHOP_REQUEST_INVALID/,
   )
   await assert.rejects(
-    other.request({ action: 'install', npm: '@demo/pets', version: '1.0.0', environmentId: 'x' }),
+    other.request({ action: 'install', npm: '@demo/pets', version: '1.0.0' } as never),
     /WORKSHOP_REQUEST_INVALID/,
   )
 })
 
-test('checks the environment archive and its locked dependencies', async () => {
-  const r = await registry()
+test('lists live versions without revoked ones', async () => {
+  const r = registry([{ name: '@demo/pets', version: '1.1.0', reason: 'broken', revokedAt: iso(now) }])
+  const listed: string[] = []
+  const workshop = new DesktopWorkshop({
+    directory: join(root, 'versions'),
+    host: host().host,
+    ...r,
+    now: () => now,
+    versions: async item => {
+      listed.push(item.name)
+      return [
+        { version: '1.1.0', commit: commit('b') },
+        { version: '1.0.0', commit: commit('a') },
+      ]
+    },
+  })
+  assert.deepEqual(await workshop.request({ action: 'versions', name: '@demo/pets' }), {
+    versions: [{ version: '1.0.0', commit: commit('a') }],
+  })
+  assert.deepEqual(listed, ['@demo/pets'])
+  await assert.rejects(workshop.request({ action: 'versions', name: '@demo/other' }), /WORKSHOP_PROJECT_UNKNOWN/)
+})
+
+test('checks the sources an environment locks and resolves at apply time', async () => {
+  const r = registry()
   const lock = {
     packages: {
       '': { name: '@demo/env' },
-      'node_modules/@demo/base': { version: '2.0.0', integrity: integrity('B') },
-      'node_modules/left-pad': { version: '1.3.0', integrity: 'sha512-x' },
+      'node_modules/@demo/base': { version: '2.0.0', resolved: npmResolved('@demo/base', '2.0.0') },
+      'node_modules/left-pad': { version: '1.3.0', resolved: npmResolved('left-pad', '1.3.0') },
     },
   }
-  const ok = host({ recipeIntegrity: integrity('C'), lock })
+  const ok = host({ lock })
   const workshop = new DesktopWorkshop({ directory: join(root, 'c'), host: ok.host, ...r, now: () => now })
   assert.deepEqual(
-    await workshop.request({ action: 'install', npm: '@demo/env', version: '1.0.0', environmentId: 'friends' }),
+    await workshop.request({ action: 'install', name: '@demo/env', version: '1.0.0', environmentId: 'friends' }),
     { operationId: 'op' },
   )
-  assert.deepEqual(ok.calls, ['@demo/env@1.0.0 friends'])
+  assert.deepEqual(ok.calls, ['@demo/env@git+https://github.com/demo/env.git#semver:1.0.0 friends'])
   for (const bad of [
-    host({ recipeIntegrity: integrity('D'), lock }),
     host({
-      recipeIntegrity: integrity('C'),
-      lock: { packages: { 'node_modules/@demo/base': { version: '2.0.0', integrity: integrity('A') } } },
+      lock: { packages: { 'node_modules/@demo/base': { version: '2.0.0', resolved: gitResolved('evil/base', 'c') } } },
     }),
+    host({ prepared: [{ name: '@demo/pets', version: '1.0.0', resolved: npmResolved('@demo/pets', '1.0.0') }] }),
   ]) {
     const client = new DesktopWorkshop({ directory: join(root, 'd'), host: bad.host, ...r, now: () => now })
-    await assert.rejects(client.request({ action: 'install', npm: '@demo/env', version: '1.0.0' }), /MISMATCH/)
+    await assert.rejects(
+      client.request({ action: 'install', name: '@demo/env', version: '1.0.0' }),
+      /WORKSHOP_SOURCE_MISMATCH/,
+    )
   }
 })
 
 test('refuses installs from a stale offline index and reports revoked installed packages', async () => {
-  const r = await registry([{ npm: '@demo/base', version: '2.0.0', reason: 'malicious', revokedAt: iso(now) }])
+  const r = registry([{ name: '@demo/base', version: '2.0.0', reason: 'malicious', revokedAt: iso(now) }])
   const h = host({
     installed: [
       [
@@ -230,7 +223,7 @@ test('refuses installs from a stale offline index and reports revoked installed 
   assert.deepEqual(fresh.revokedInstalled, [
     { packageId: 'p0', name: '@demo/base', version: '2.0.0', reason: 'malicious' },
   ])
-  assert.deepEqual(await readdir(join(directory, 'trust')), ['official.json'])
+  assert.deepEqual(await readdir(join(directory, 'index')), ['official.json'])
 
   r.setOnline(false)
   const restarted = new DesktopWorkshop({ directory, host: h.host, ...r, now: () => now })
@@ -239,78 +232,43 @@ test('refuses installs from a stale offline index and reports revoked installed 
   assert.equal(view.freshness, 'stale')
   assert.equal(view.projects.length, 3)
   await assert.rejects(
-    restarted.request({ action: 'install', npm: '@demo/pets', version: '1.0.0' }),
+    restarted.request({ action: 'install', name: '@demo/pets', version: '1.0.0' }),
     /WORKSHOP_INDEX_STALE/,
   )
   assert.deepEqual(h.calls, [])
 })
 
-test('checks the dependency graph an environment resolves at apply time', async () => {
-  const r = await registry()
-  const tampered = host({
-    recipeIntegrity: integrity('C'),
-    prepared: [{ name: '@demo/base', version: '2.0.0', integrity: integrity('Q') }],
-  })
-  const workshop = new DesktopWorkshop({ directory: join(root, 'f'), host: tampered.host, ...r, now: () => now })
-  await assert.rejects(
-    workshop.request({ action: 'install', npm: '@demo/env', version: '1.0.0' }),
-    /WORKSHOP_INTEGRITY_MISMATCH/,
-  )
-})
-
-test('adds a third-party registry only after its root fingerprint is confirmed', async () => {
-  const official = await registry([{ npm: '@demo/base', version: '2.0.0', reason: 'malicious', revokedAt: iso(now) }])
-  const base = 'https://community.test/'
-  const community = await registry([], {
+test('adds a third-party index by its registry ID and applies official revocations to it', async () => {
+  const official = registry([{ name: '@demo/base', version: '2.0.0', reason: 'malicious', revokedAt: iso(now) }])
+  const site = 'https://community.test/'
+  const community = registry([], {
     id: 'community',
-    base,
-    projects: [
-      { ...project('demo-pets', 'package', '@demo/pets', [release('1.0.0', integrity('A'))]), official: true },
-    ],
+    site,
+    projects: [{ ...project('demo.pets', 'package', '@demo/pets'), official: true }],
   })
   const fetch = async (url: string) => official.files.get(url) ?? community.files.get(url) ?? null
   const h = host({
     graph: [
-      { name: '@demo/pets', version: '1.0.0', integrity: integrity('A') },
-      { name: '@demo/base', version: '2.0.0', integrity: integrity('B') },
+      { name: '@demo/pets', version: '1.0.0', resolved: gitResolved('demo/pets', 'a') },
+      { name: '@demo/base', version: '2.0.0', resolved: npmResolved('@demo/base', '2.0.0') },
     ],
   })
   const directory = join(root, 'g')
-  const workshop = new DesktopWorkshop({
-    directory,
-    host: h.host,
-    trustedRoot: official.trustedRoot,
-    fetch,
-    now: () => now,
-  })
+  const options = { directory, host: h.host, officialSites: official.officialSites, fetch, now: () => now }
+  const workshop = new DesktopWorkshop(options)
 
   await assert.rejects(workshop.request({ action: 'view', registry: 'community' }), /WORKSHOP_REGISTRY_UNKNOWN/)
-  const preview = await workshop.request({ action: 'preview-registry', site: base.slice(0, -1) })
-  assert.ok('fingerprint' in preview && 'mirrors' in preview)
-  assert.equal(preview.id, 'community')
+  const preview = await workshop.request({ action: 'preview-registry', site: site.slice(0, -1) })
+  assert.deepEqual(preview, { id: 'community', site, projects: 1, generatedAt: iso(now) })
+  await assert.rejects(workshop.request({ action: 'add-registry', site, id: 'other' }), /WORKSHOP_REGISTRY_MISMATCH/)
   await assert.rejects(
-    workshop.request({ action: 'add-registry', site: base, fingerprint: '0'.repeat(64) }),
-    /WORKSHOP_ROOT_CHANGED/,
-  )
-  await assert.rejects(
-    workshop.request({ action: 'add-registry', site: 'http://community.test/', fingerprint: preview.fingerprint }),
+    workshop.request({ action: 'add-registry', site: 'http://community.test/', id: 'community' }),
     /WORKSHOP_URL_INVALID/,
   )
-  assert.deepEqual(await workshop.request({ action: 'add-registry', site: base, fingerprint: preview.fingerprint }), {
-    id: 'community',
-  })
-  await assert.rejects(
-    workshop.request({ action: 'add-registry', site: base, fingerprint: preview.fingerprint }),
-    /WORKSHOP_REGISTRY_EXISTS/,
-  )
+  assert.deepEqual(await workshop.request({ action: 'add-registry', site, id: 'community' }), { id: 'community' })
+  await assert.rejects(workshop.request({ action: 'add-registry', site, id: 'community' }), /WORKSHOP_REGISTRY_EXISTS/)
 
-  const restarted = new DesktopWorkshop({
-    directory,
-    host: h.host,
-    trustedRoot: official.trustedRoot,
-    fetch,
-    now: () => now,
-  })
+  const restarted = new DesktopWorkshop(options)
   const list = await restarted.request({ action: 'registries' })
   assert.ok('registries' in list)
   assert.deepEqual(
@@ -325,13 +283,12 @@ test('adds a third-party registry only after its root fingerprint is confirmed',
   assert.equal(view.official, false)
   assert.equal(view.projects[0].official, false)
 
-  // The official revocation list still applies to third-party installs.
   await assert.rejects(
-    restarted.request({ action: 'install', registry: 'community', npm: '@demo/pets', version: '1.0.0' }),
+    restarted.request({ action: 'install', registry: 'community', name: '@demo/pets', version: '1.0.0' }),
     /WORKSHOP_RELEASE_REVOKED/,
   )
   assert.deepEqual(await restarted.request({ action: 'remove-registry', registry: 'community' }), { id: 'community' })
-  assert.deepEqual(await readdir(join(directory, 'trust')), ['official.json'])
+  assert.deepEqual(await readdir(join(directory, 'index')), ['official.json'])
   await assert.rejects(
     restarted.request({ action: 'remove-registry', registry: 'official' }),
     /WORKSHOP_REQUEST_INVALID/,
@@ -339,37 +296,36 @@ test('adds a third-party registry only after its root fingerprint is confirmed',
 })
 
 test('rejects revoked versions in any staged project, using the cache when offline', async () => {
-  const r = await registry([{ npm: '@demo/base', version: '2.0.0', reason: 'malicious', revokedAt: iso(now) }])
-  const project = join(root, 'staged')
+  const r = registry([{ name: '@demo/base', version: '2.0.0', reason: 'malicious', revokedAt: iso(now) }])
+  const staged = join(root, 'staged')
   const lockWith = (version: string) =>
     writeFile(
-      join(project, 'package-lock.json'),
+      join(staged, 'package-lock.json'),
       JSON.stringify({
         lockfileVersion: 3,
         packages: {
           '': {},
-          'node_modules/@demo/pets': { version: '1.0.0', integrity: integrity('A') },
-          'node_modules/@demo/pets/node_modules/@demo/base': { version, integrity: integrity('Q') },
+          'node_modules/@demo/pets': { version: '1.0.0' },
+          'node_modules/@demo/pets/node_modules/@demo/base': { version },
         },
       }),
     )
-  await mkdir(project, { recursive: true })
+  await mkdir(staged, { recursive: true })
   const directory = join(root, 'check')
   const fresh = new DesktopWorkshop({ directory, host: host().host, ...r, now: () => now })
-  // Without any trusted state and no network, there is nothing to check against.
+  // Without a cached index and no network, there is nothing to check against.
   r.setOnline(false)
   await lockWith('2.0.0')
-  await fresh.checkProject(project)
+  await fresh.checkProject(staged)
   r.setOnline(true)
-  await assert.rejects(fresh.checkProject(project), /WORKSHOP_RELEASE_REVOKED/)
-  // Unlisted versions and digests of local builds are not the workshop's concern here.
+  await assert.rejects(fresh.checkProject(staged), /WORKSHOP_RELEASE_REVOKED/)
   await lockWith('2.0.1')
-  await fresh.checkProject(project)
+  await fresh.checkProject(staged)
 
   r.setOnline(false)
   const restarted = new DesktopWorkshop({ directory, host: host().host, ...r, now: () => now })
   await lockWith('2.0.0')
-  await assert.rejects(restarted.checkProject(project), /WORKSHOP_RELEASE_REVOKED/)
+  await assert.rejects(restarted.checkProject(staged), /WORKSHOP_RELEASE_REVOKED/)
   const missing = join(root, 'no-lock')
   await mkdir(missing, { recursive: true })
   await restarted.checkProject(missing)
@@ -377,11 +333,9 @@ test('rejects revoked versions in any staged project, using the cache when offli
 
 test('returns the shipped official base instead of reinstalling the same version', async () => {
   const base = '@arcadia-eternity/data-pack-base'
-  const r = await registry([], {
-    projects: [project('official.base', 'package', base, [release('5.1.0', integrity('A'))])],
-  })
-  const shipped = host({ installed: [[{ name: base, version: '5.1.0', integrity: integrity('B') }]] })
+  const r = registry([], { projects: [project('official.base', 'package', base, { type: 'npm' })] })
+  const shipped = host({ installed: [[{ name: base, version: '5.1.0' }]] })
   const workshop = new DesktopWorkshop({ directory: join(root, 'shipped'), host: shipped.host, ...r, now: () => now })
-  assert.deepEqual(await workshop.request({ action: 'install', npm: base, version: '5.1.0' }), { packageId: 'p0' })
+  assert.deepEqual(await workshop.request({ action: 'install', name: base, version: '5.1.0' }), { packageId: 'p0' })
   assert.deepEqual(shipped.calls, [])
 })

@@ -157,7 +157,6 @@ export const outputSchemas = {
     .passthrough(),
   'workshop-list': z.object({
     registry: z.string(),
-    snapshot: z.number().int(),
     freshness: z.enum(['fresh', 'stale']),
     checkedAt: z.string().optional(),
     error: z.object({ code: z.string(), message: z.string() }).optional(),
@@ -165,12 +164,14 @@ export const outputSchemas = {
       z.object({
         id: z.string(),
         kind: z.enum(['package', 'environment']),
-        npm: z.string(),
+        name: z.string(),
+        source: z.union([z.object({ type: z.literal('git'), url: z.string() }), z.object({ type: z.literal('npm') })]),
         title: z.string(),
         summary: z.string(),
         official: z.boolean(),
-        repository: z.string(),
-        versions: z.array(z.object({ version: z.string(), containsCode: z.boolean() })),
+        versions: z
+          .array(z.object({ version: z.string(), commit: z.string().optional(), dependency: z.string() }))
+          .optional(),
       }),
     ),
   }),
@@ -182,7 +183,6 @@ export const outputSchemas = {
       version: z.string(),
       integrity: z.string(),
       registry: z.string(),
-      snapshot: z.number().int(),
     })
     .passthrough(),
   reference: z

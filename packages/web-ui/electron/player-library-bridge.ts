@@ -114,7 +114,7 @@ export function playerLibraryRequest({
     if (input.operation === 'workshop') {
       // Trust changes (adding or removing a registry) stay in the desktop window.
       const { operation: _operation, ...request } = input
-      if (!['registries', 'view', 'refresh', 'install'].includes(request.action as string))
+      if (!['registries', 'view', 'refresh', 'versions', 'install'].includes(request.action as string))
         throw fail('INVALID_REQUEST', '不支持的工坊操作')
       if (!workshop) throw fail('WORKSHOP_UNAVAILABLE')
       const result = await workshop().request(request as Parameters<DesktopWorkshop['request']>[0])

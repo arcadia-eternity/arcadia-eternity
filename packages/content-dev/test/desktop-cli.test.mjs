@@ -231,32 +231,27 @@ test('workshop commands read a verified index and install exact releases through
             registry: input.registry ?? 'official',
             official: true,
             freshness: input.action === 'refresh' ? 'fresh' : 'stale',
-            snapshot: 3,
-            expires: '2026-12-01T00:00:00.000Z',
             projects: [
               {
                 id: 'demo.cup',
                 kind: 'environment',
-                npm: '@demo/cup',
+                name: '@demo/cup',
+                source: { type: 'git', url: 'https://github.com/demo/cup' },
                 title: 'Cup',
                 summary: 'A cup.',
                 authors: ['demo'],
-                repository: 'demo/cup',
                 tags: [],
                 official: false,
                 featured: false,
-                releases: [
-                  { version: '1.1.0', containsCode: false },
-                  { version: '1.0.0', containsCode: false },
-                ],
               },
             ],
             revocations: [
-              { npm: '@demo/cup', version: '1.1.0', reason: 'broken', revokedAt: '2026-11-01T00:00:00.000Z' },
+              { name: '@demo/cup', version: '1.1.0', reason: 'broken', revokedAt: '2026-11-01T00:00:00.000Z' },
             ],
             revokedInstalled: [],
           }
-        if (input.npm === '@demo/cup') return { operationId: 'env-job' }
+        if (input.action === 'versions') return { versions: [{ version: '1.0.0', commit: 'a'.repeat(40) }] }
+        if (input.name === '@demo/cup') return { operationId: 'env-job' }
         return { packageId: 'pkg-1' }
       },
     }),
@@ -276,9 +271,12 @@ test('workshop commands read a verified index and install exact releases through
   })
   const listed = await desktopCommand(['workshop', 'list', '--refresh'], options)
   assert.equal(listed.freshness, 'fresh')
-  assert.deepEqual(listed.projects[0].versions, ['1.0.0'])
-  assert.equal(listed.projects[0].containsCode, false)
+  assert.deepEqual(listed.projects[0].source, { type: 'git', url: 'https://github.com/demo/cup' })
   assert.deepEqual(workshop.pop(), { action: 'refresh' })
+  assert.deepEqual(await desktopCommand(['workshop', 'versions', '@demo/cup'], options), {
+    versions: [{ version: '1.0.0', commit: 'a'.repeat(40) }],
+  })
+  assert.deepEqual(workshop.pop(), { action: 'versions', name: '@demo/cup' })
   await desktopCommand(['workshop', 'list', '--registry', 'local-community'], options)
   assert.deepEqual(workshop.pop(), { action: 'view', registry: 'local-community' })
   assert.deepEqual(await desktopCommand(['workshop', 'install', '@demo/cup@1.0.0', '--id', 'cup'], options), {
@@ -286,12 +284,12 @@ test('workshop commands read a verified index and install exact releases through
     id: 'cup',
     name: 'Cup',
   })
-  assert.deepEqual(workshop.pop(), { action: 'install', npm: '@demo/cup', version: '1.0.0', environmentId: 'cup' })
+  assert.deepEqual(workshop.pop(), { action: 'install', name: '@demo/cup', version: '1.0.0', environmentId: 'cup' })
   assert.deepEqual(await desktopCommand(['workshop', 'install', '@demo/pets@2.0.0'], options), {
     kind: 'pack',
     id: 'pkg-1',
   })
-  assert.deepEqual(workshop.pop(), { action: 'install', npm: '@demo/pets', version: '2.0.0' })
+  assert.deepEqual(workshop.pop(), { action: 'install', name: '@demo/pets', version: '2.0.0' })
   workshop.length = 0
   for (const args of [
     ['workshop', 'install'],
@@ -300,11 +298,13 @@ test('workshop commands read a verified index and install exact releases through
     ['workshop', 'install', '@demo/cup@1.0.0', '--allow-download'],
     ['workshop', 'list', '--registry', '../x'],
     ['workshop', 'registries', '--refresh'],
+    ['workshop', 'versions'],
+    ['workshop', 'versions', '@demo/cup', '--refresh'],
     ['workshop', 'add-registry', 'https://example.org/'],
     ['packages', 'list', '--registry', 'official'],
   ])
     await assert.rejects(desktopCommand(args, options), /arcadia-content desktop/)
-  await assert.rejects(desktopCommand(['workshop', 'install', 'nameonly'], options), /exact release/)
+  await assert.rejects(desktopCommand(['workshop', 'install', 'nameonly'], options), /exact version/)
   // The owner rejects trust changes even from an authenticated local caller.
   for (const action of ['add-registry', 'remove-registry', 'preview-registry'])
     await assert.rejects(dispatch({ operation: 'workshop', action, site: 'https://example.org/' }), {

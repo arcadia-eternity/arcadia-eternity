@@ -19,6 +19,7 @@ import { assertEnvironmentRequirements, prepareEnvironmentRules } from './enviro
 import { releasePayload, normalizeReleaseArchive, requireClientRange } from '../release-payload.mjs'
 import { ManagedProjects } from './managed-projects.ts'
 import { errorCode } from './types.ts'
+import { isDependencySpec } from './dependency-specs.ts'
 
 const exec = promisify(execFile)
 const artifactFile = 'dist/arcadia-effects.json'
@@ -170,7 +171,8 @@ export async function packEnvironmentProject(directory: string, { release = fals
       requireClientRange(manifest)
       if (typeof manifest.license !== 'string' || !manifest.license.trim()) fail('请先设置 package.json 的 license')
       for (const [name, spec] of Object.entries(dependencies))
-        if (spec.startsWith('file:')) fail(`发行环境的依赖须使用 npm 版本或范围，请先发布 ${name} 并改用其版本号`)
+        if (!isDependencySpec(spec))
+          fail(`发行环境的依赖须使用 npm 版本范围或带 #semver: 的 Git 地址，请先发布 ${name} 并改用其发行版本`)
     }
     const teamLibrary = new ProjectTeams(workspace)
     const teams = await teamLibrary.list()

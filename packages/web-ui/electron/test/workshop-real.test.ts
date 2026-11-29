@@ -13,7 +13,7 @@ import { DesktopWorkshop } from '../workshop.ts'
 const repository = fileURLToPath(new URL('../../../../', import.meta.url))
 
 test(
-  'installs official releases from the live signed registry and npm',
+  'installs the official training environment from the live index',
   { timeout: 600000, skip: process.env.ARCADIA_LIVE_WORKSHOP !== '1' },
   async t => {
     const { acquireAuthorEnvironment, parseAuthorEnvironmentNpmSpec } =
@@ -64,11 +64,12 @@ test(
     assert.ok('projects' in view)
     assert.equal(view.freshness, 'fresh', JSON.stringify(view.error))
     const env = view.projects.find(project => project.id === 'official.training-120')!
-    const latest = env.releases[0].version
+    const listed = await workshop.request({ action: 'versions', name: env.name })
+    assert.ok('versions' in listed && listed.versions.length)
     const started = await workshop.request({
       action: 'install',
-      npm: env.npm,
-      version: latest,
+      name: env.name,
+      version: listed.versions[0].version,
       environmentId: 'training',
     })
     assert.ok('operationId' in started)

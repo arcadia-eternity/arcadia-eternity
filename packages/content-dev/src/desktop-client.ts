@@ -31,11 +31,12 @@ export type DesktopOperation =
   | { operation: 'battle-environment-release'; leaseId: string }
   | { operation: 'workshop'; action: 'registries' }
   | { operation: 'workshop'; action: 'view' | 'refresh'; registry?: string }
+  | { operation: 'workshop'; action: 'versions'; registry?: string; name: string }
   | {
       operation: 'workshop'
       action: 'install'
       registry?: string
-      npm: string
+      name: string
       version: string
       environmentId?: string
     }

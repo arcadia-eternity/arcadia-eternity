@@ -10,17 +10,17 @@
 
 ## 发布并验收
 
-1. 提交版本变更，创建与包版本对应的 `v<版本>` 标签。同步源码分支和标签。
-2. 在 GitHub 的 **Release content pack** 工作流中选择这个标签运行。工作流需要先存在于默认分支。通过桌面启动时还会核对发行文件与本机已验证归档的 SHA-512。
-3. 工作流成功后，从公开 Release 取得实际 `.tgz` 资产的安装链接。在另一份本机库中安装，用目标环境建队，验证新内容能进入对战。
-4. 需要让其他资料包以 npm 依赖复用时，再为该包配置 Trusted Publishing；GitHub Release 与 npm 应分发同一份已检查归档。
+1. 提交版本变更并推送源码分支。
+2. 在「发布新版本」启动发行工作流，或在 GitHub 的 **Release content pack** 工作流中选择源码分支运行。工作流需要先存在于默认分支。通过桌面启动时还会核对源码提交和发行文件与本机已验证归档一致。
+3. 工作流把归档内容提交到 `release` 分支并打 `v<版本>` 标签。其他项目用 `git+https://github.com/<作者>/<仓库>.git#semver:^<版本>` 依赖它。在另一份本机库中安装，用目标环境建队，验证新内容能进入对战。
+4. 需要时勾选「附加到 GitHub Release」提供 .tgz 下载，或配置 Trusted Publishing 后勾选「同时发布到 npm」。它们分发同一份已检查归档。
 
 ## 发布环境
 
-独立环境项目同样通过「发布新版本」发行，模板自带同名工作流 **Release environment**。发行环境须声明 `license`、`engines.arcadia` 并附带 `LICENSE`，所有依赖都要使用 npm 版本或范围；`file:candidates/*.tgz` 只用于本机调试，发行前请先发布这些资料包并改用它们的版本号。发行检查会在干净目录从 npm 安装依赖并准备环境，归档只含清单、测试队伍和许可证。
+独立环境项目同样通过「发布新版本」发行，模板自带同名工作流 **Release environment**。发行环境须声明 `license`、`engines.arcadia` 并附带 `LICENSE`，所有依赖都要使用 npm 版本范围、Git 发行写法或 HTTPS 归档地址；`file:candidates/*.tgz` 只用于本机调试，发行前请先发布这些资料包并改用它们的版本号。发行检查会在干净目录从 npm 安装依赖并准备环境，归档只含清单、测试队伍和许可证。
 
 ## 收录到创意工坊
 
-npm 版本通过 Trusted Publishing 发布后，运行 `arcadia-content workshop declare . --id <你的名字>.<项目>` 生成声明，并向 [arcadia-workshop](https://github.com/arcadia-eternity/arcadia-workshop) 提交只添加 `projects/<id>.json` 的 Pull Request。之后发布到 npm 的版本会被自动收录。Registry CI 会按同样规则复查来源证明、仓库与归档。
+首个版本发行后，运行 `arcadia-content workshop declare . --id <你的名字>.<项目>` 生成声明（以 npm 分发时加 `--npm`），并向 [arcadia-workshop](https://github.com/arcadia-eternity/arcadia-workshop) 提交只添加 `projects/<id>.json` 的 Pull Request。Registry CI 会复查来源与最近的版本。合并后，之后发行的版本会直接出现在工坊。
 
 助手可用 `git_status` 和 `git_diff` 帮你查看磁盘变更，用 `release_check` 和 `job_get` 跟踪发行检查。提交、推送、发布的目标由作者选择，外部助手使用自己的 Git/GitHub 授权。

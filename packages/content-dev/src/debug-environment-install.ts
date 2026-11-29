@@ -7,6 +7,7 @@ import { sha256Hex } from '@arcadia-eternity/const'
 import { stageCatalogProject, withShippedCatalogArchive } from '@arcadia-eternity/pack-loader/node'
 import { satisfies, validRange } from 'semver'
 import { isRecord, errorCode } from './types.ts'
+import { isDependencySpec } from './dependency-specs.ts'
 
 const officialBase = '@arcadia-eternity/data-pack-base'
 const candidateArchive = /^file:candidates\/[a-zA-Z0-9_.-]+\.tgz$/
@@ -65,7 +66,7 @@ export async function stageEnvironmentDependencies({
   const locations = new Map<string, Array<{ location: string; integrity?: string }>>()
   for (const [name, spec] of Object.entries(dependencies)) {
     if (candidateArchive.test(spec)) local.add(spec)
-    else if (!validRange(spec)) throw new Error(`INSTALL_VERSION_INVALID: ${name}`)
+    else if (!isDependencySpec(spec)) throw new Error(`INSTALL_VERSION_INVALID: ${name}`)
   }
   const requiredArchives = new Set(local)
   const basePin = lock?.packages['node_modules/' + officialBase]

@@ -4,9 +4,13 @@ import { readFile, writeFile } from 'node:fs/promises'
 import { gunzipSync } from 'node:zlib'
 import { gzipSync } from 'fflate'
 import { createRequire } from 'node:module'
+import { pathToFileURL } from 'node:url'
 const require = createRequire(import.meta.url)
 const sdkRequire = createRequire(require.resolve('@arcadia-eternity/content-sdk'))
 const { valid, validRange } = sdkRequire('semver')
+const { isDependencySpec } = await import(
+  pathToFileURL(sdkRequire.resolve('@arcadia-eternity/pack-loader/workshop')).href
+)
 
 export function requireClientRange(source) {
   const range = source.engines?.arcadia
@@ -39,9 +43,9 @@ export function releasePayload(source, included, presentation) {
       (!ranges ||
         typeof ranges !== 'object' ||
         Array.isArray(ranges) ||
-        Object.values(ranges).some(range => typeof range !== 'string' || !range.trim() || !validRange(range)))
+        Object.values(ranges).some(range => !isDependencySpec(range)))
     )
-      throw Error('发行包的 ' + key + ' 必须使用 npm 版本或范围')
+      throw Error('发行包的 ' + key + ' 须使用 npm 版本范围、带 #semver: 的 Git 地址或 HTTPS 归档地址')
   }
   const manifest = Object.fromEntries(
     fields.filter(key => Object.hasOwn(source, key)).map(key => [key, structuredClone(source[key])]),

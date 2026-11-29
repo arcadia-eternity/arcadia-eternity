@@ -66,7 +66,7 @@ test('author install materializes local packs, preserves linked SDK, and supplie
     code: 'REVISION_CONFLICT',
   })
   const first = await install()
-  assert.deepEqual(first.packages, [{ name: depName, version: '1.0.0' }])
+  assert.deepEqual(first.packages, [{ name: depName, version: '1.0.0', resolved: 'file:candidates/addon.tgz' }])
   assert.equal(first.manifestVersion, expectedVersion)
   assert.deepEqual((await readFile(join(first.directory, 'package-lock.json'), 'utf8')).includes('sha512-'), true)
   assert.deepEqual(
@@ -235,7 +235,7 @@ test('npm ci installs a registry version pinned by the author lock from its cach
   t.after(() => workspace.close())
   const { version: expectedVersion } = await workspace.read('package.json')
   const result = await installAuthorDependencies(workspace, { expectedVersion, offline: true })
-  assert.deepEqual(result.packages, [{ name: depName, version: '1.0.0' }])
+  assert.deepEqual(result.packages, [{ name: depName, version: '1.0.0', resolved: resolution }])
   const lock = JSON.parse(await readFile(join(result.directory, 'package-lock.json'), 'utf8'))
   assert.equal(lock.packages['node_modules/' + depName].resolved, resolution)
   assert.equal(lock.packages['node_modules/' + depName].integrity, packed.integrity)

@@ -167,7 +167,7 @@ interface WorkshopInstallInput {
 const workshopInput = (value: Record<string, unknown>): WorkshopInstallInput => {
   const target = object(value.target)
   return {
-    target: { registry: text(target.registry, 64), npm: text(target.npm, 214), version: text(target.version, 256) },
+    target: { registry: text(target.registry, 64), name: text(target.name, 214), version: text(target.version, 256) },
     ...(value.environmentId !== undefined && { environmentId: text(value.environmentId, 80) }),
     ...(value.expectedRevision !== undefined && {
       expectedRevision: value.expectedRevision === null ? null : text(value.expectedRevision),
@@ -941,8 +941,9 @@ export class ManagementService {
     )
   }
   /**
-   * Install an exact signed release. A package joins an existing environment at that version; an environment
-   * recipe creates a new environment. The host's acquisition and execution policies still apply unchanged.
+   * Install an exact version of a listed project from its declared source. A package joins an existing environment
+   * at that version; an environment recipe creates a new environment. The host's acquisition and execution policies
+   * still apply unchanged.
    */
   private async installWorkshop(actor: ManagementActor, request: ManagementRequest, input: WorkshopInstallInput) {
     const workshop = this.options.workshop ?? fail('WORKSHOP_UNAVAILABLE', 404)
@@ -971,9 +972,9 @@ export class ManagementService {
         const change = await resolveEnvironmentPackageChange(this.options.workspace, {
           environmentId: environmentId!,
           expectedRevision: input.expectedRevision!,
-          name: resolved.target.project.npm,
+          name: resolved.target.project.name,
           action: 'add-package',
-          version: resolved.target.release.version,
+          version: resolved.spec,
         })
         const installation = await prepare(
           {
@@ -1255,8 +1256,6 @@ export class ManagementService {
             official: view.registry === 'official',
             freshness: view.freshness,
             checkedAt: view.checkedAt,
-            snapshot: view.snapshot.version,
-            expires: view.snapshot.expires,
             ...(view.error && { error: view.error }),
             // Only the bundled official registry may mark projects as official.
             projects:
@@ -1268,12 +1267,12 @@ export class ManagementService {
           })
         }
         if (method === 'POST' && parts.length === 4 && parts[3] === 'install') {
-          const allowed = ['registry', 'npm', 'version', 'environmentId', 'expectedRevision']
+          const allowed = ['registry', 'name', 'version', 'environmentId', 'expectedRevision']
           if (Object.keys(input).some(key => !allowed.includes(key))) fail('INVALID_REQUEST')
           return this.installWorkshop(actor, request, {
             target: {
               registry: input.registry === undefined ? 'official' : text(input.registry, 64),
-              npm: text(input.npm, 214),
+              name: text(input.name, 214),
               version: text(input.version, 256),
             },
             ...(input.environmentId !== undefined && { environmentId: text(input.environmentId, 80) }),

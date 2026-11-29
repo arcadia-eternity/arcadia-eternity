@@ -168,7 +168,7 @@ test('durably imports a recipe, preserves author edits on repeat, and scopes arc
   }
 })
 
-test('installs a Workshop environment only from a fresh index with a matching archive digest', async t => {
+test('lists live Workshop versions and installs an exact environment version only from a fresh index', async t => {
   const root = await scratch(t)
   const cache = join(root, 'npm-cache')
   const source = parseAuthorEnvironmentNpmSpec('@sample/training@1.0.1')
@@ -177,58 +177,64 @@ test('installs a Workshop environment only from a fresh index with a matching ar
   await writeFile(join(root, 'owner/package.json'), JSON.stringify({ ...recipe, name: '@sample/owner' }))
   const owner = await AuthorWorkspace.open(join(root, 'owner'), { watch: false })
   t.after(() => owner.close())
-  const release = (version, digest = integrity) => ({ version, integrity: digest, containsCode: false })
+  const project = (id, kind, name, source, tags = []) => ({
+    id,
+    kind,
+    name,
+    source,
+    title: id,
+    summary: id,
+    authors: ['sample'],
+    tags,
+    official: false,
+    featured: false,
+  })
   let view = {
     registry: 'official',
-    snapshot: { version: 4 },
     freshness: 'fresh',
     index: {
+      type: 'index',
+      spec: 2,
+      registry: 'official',
+      generatedAt: '2026-11-01T00:00:00.000Z',
       projects: [
-        {
-          id: 'sample.training',
-          kind: 'environment',
-          npm: '@sample/training',
-          title: 'Training',
-          summary: 'Practice rules.',
-          official: false,
-          repository: 'sample/training',
-          tags: ['practice'],
-          releases: [release('1.0.2'), release('1.0.1'), release('1.0.0', 'sha512-' + 'A'.repeat(86) + '==')],
-        },
-        {
-          id: 'sample.pets',
-          kind: 'package',
-          npm: '@sample/pets',
-          title: 'Pets',
-          summary: 'Creatures.',
-          official: false,
-          repository: 'sample/pets',
-          tags: [],
-          releases: [{ version: '2.0.0', integrity, containsCode: true }],
-        },
+        project('sample.training', 'environment', '@sample/training', { type: 'npm' }, ['practice']),
+        project('sample.pets', 'package', '@sample/pets', { type: 'git', url: 'https://github.com/sample/pets' }),
       ],
       revocations: [
-        { npm: '@sample/training', version: '1.0.2', reason: 'broken', revokedAt: '2026-11-01T00:00:00.000Z' },
+        { name: '@sample/training', version: '1.0.2', reason: 'broken', revokedAt: '2026-11-01T00:00:00.000Z' },
       ],
     },
   }
   const refreshes = []
-  const workshop = authorWorkshop(owner, () => ({
-    async refresh() {
-      refreshes.push(view.freshness)
-      return view
-    },
-    cached: async () => ({ ...view, freshness: 'stale' }),
-  }))
+  const versions = {
+    '@sample/training': [{ version: '1.0.2' }, { version: '1.0.1' }],
+    '@sample/pets': [{ version: '2.0.0', commit: 'a'.repeat(40) }],
+  }
+  const workshop = authorWorkshop(
+    owner,
+    () => ({
+      async refresh() {
+        refreshes.push(view.freshness)
+        return view
+      },
+      cached: async () => ({ ...view, freshness: 'stale' }),
+    }),
+    async item => versions[item.name],
+  )
   const listed = await workshop.list({ search: 'PRACTICE' })
   assert.equal(listed.freshness, 'stale')
   assert.deepEqual(
-    listed.projects.map(project => [project.id, project.versions.map(item => item.version)]),
-    [['sample.training', ['1.0.1', '1.0.0']]],
+    listed.projects.map(item => [item.id, item.versions]),
+    [['sample.training', undefined]],
   )
-  assert.deepEqual((await workshop.list({ kind: 'package', refresh: true })).projects[0].versions, [
-    { version: '2.0.0', containsCode: true },
+  assert.deepEqual((await workshop.list({ name: '@sample/training' })).projects[0].versions, [
+    { version: '1.0.1', dependency: '1.0.1' },
   ])
+  assert.deepEqual(
+    (await workshop.list({ kind: 'package', name: '@sample/pets', refresh: true })).projects[0].versions,
+    [{ version: '2.0.0', commit: 'a'.repeat(40), dependency: 'git+https://github.com/sample/pets.git#semver:2.0.0' }],
+  )
   assert.deepEqual(refreshes, ['fresh'])
 
   const priorCache = process.env.npm_config_cache
@@ -244,36 +250,22 @@ test('installs a Workshop environment only from a fresh index with a matching ar
   const installs = join(owner.root, '.arcadia/installed-environments')
   for (const [input, code] of [
     [{ name: '@sample/training', version: '1.0.2' }, 'WORKSHOP_RELEASE_REVOKED'],
-    [{ name: '@sample/training', version: '9.0.0' }, 'WORKSHOP_RELEASE_UNKNOWN'],
+    [{ name: '@sample/training', version: '^1.0.0' }, 'WORKSHOP_VERSION_INVALID'],
     [{ name: '@sample/other', version: '1.0.0' }, 'WORKSHOP_PROJECT_UNKNOWN'],
     [{ name: '@sample/pets', version: '2.0.0' }, 'WORKSHOP_KIND_MISMATCH'],
   ])
     await assert.rejects(workshop.installEnvironment(input), { code })
-  const listedTraining = view.index.projects[0]
-  const fresh = view
-  view = {
-    ...fresh,
-    index: {
-      ...fresh.index,
-      projects: [{ ...listedTraining, releases: [release('1.0.1', 'sha512-' + 'A'.repeat(86) + '==')] }],
-    },
-  }
-  await assert.rejects(workshop.installEnvironment({ name: '@sample/training', version: '1.0.1' }), {
-    code: 'WORKSHOP_INTEGRITY_MISMATCH',
-  })
-  view = fresh
-  assert.deepEqual(
-    (await readdir(installs).catch(() => [])).filter(name => !name.startsWith('.')),
-    [],
-  )
   view = { ...view, freshness: 'stale' }
   await assert.rejects(workshop.installEnvironment({ name: '@sample/training', version: '1.0.1' }), {
     code: 'WORKSHOP_INDEX_STALE',
   })
+  assert.deepEqual(
+    (await readdir(installs).catch(() => [])).filter(name => !name.startsWith('.')),
+    [],
+  )
   view = { ...view, freshness: 'fresh' }
   const installed = await workshop.installEnvironment({ name: '@sample/training', version: '1.0.1' })
   assert.equal(installed.integrity, integrity)
   assert.equal(installed.registry, 'official')
-  assert.equal(installed.snapshot, 4)
   assert.ok(await findAuthorInstallation(installed.directory, {}))
 })

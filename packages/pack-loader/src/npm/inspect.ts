@@ -42,6 +42,8 @@ export interface InstalledNpmPackage {
   name: string
   version: string
   integrity?: string
+  /** Lockfile source: a registry or archive URL, or a Git URL with the locked commit. */
+  resolved?: string
   dependencies: Record<string, string>
   dependencyRanges?: Record<string, string>
   manifest?: NpmContentManifest
@@ -317,6 +319,7 @@ export async function inspectNpmProject(
       version: pkg.version,
       dependencies,
       ...(typeof locked.integrity === 'string' ? { integrity: locked.integrity } : {}),
+      ...(typeof locked.resolved === 'string' ? { resolved: locked.resolved } : {}),
     }
     if (pkg.name === '@arcadia-eternity/data-pack-base' && pkg.arcadiaEternityPack !== undefined) {
       if (contentNames.has(pkg.name))
@@ -448,7 +451,9 @@ export async function inspectNpmProject(
       ruleSets.push(...linkWorkRuleSets(work, new Set(dependencies.map(name => namespaces.get(name)!))))
     }
   }
-  const identity = packages.map(({ integrity: _integrity, dependencyRanges: _ranges, ...pkg }) => pkg)
+  const identity = packages.map(
+    ({ integrity: _integrity, resolved: _resolved, dependencyRanges: _ranges, ...pkg }) => pkg,
+  )
   return freeze({
     format: 'arcadia.npm-installation',
     version: 1,

@@ -58,7 +58,7 @@ export interface AuthorEnvironmentInstallCheck {
   /** Called with the captured archive identity before anything is installed. */
   archive?(acquired: { name: string; version: string; integrity: string }): void
   /** Called with the installed dependency graph before the project is published to the workspace. */
-  graph?(packages: readonly { name: string; version: string }[]): void
+  graph?(packages: readonly { name: string; version: string; resolved?: string }[]): void
 }
 
 export async function installAuthorEnvironment(

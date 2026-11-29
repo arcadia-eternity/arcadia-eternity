@@ -70,34 +70,30 @@ const commands: Command[] = [
     target: 'project',
     description: 'Run a structured author operation. The default operation is describe.',
   },
-  ...(
-    [
-      ['keygen', '--public-out <file>', 'Generate a Workshop signing key. The private key is printed once to stdout.'],
-      [
-        'root',
-        '--registry <id> --version <n> --root-key <file>... --snapshot-key <file>... --mirror <url>... --out <file>',
-        'Write an unsigned Workshop root metadata file.',
-      ],
-      ['sign', '<envelope.json> --key-env <NAME>', 'Add a signature from the key in an environment variable.'],
-      ['check', '[<directory>] [--project <id>]...', 'Verify Registry declarations and their npm releases.'],
-      [
-        'build',
-        '[<directory>] --out <directory> --key-env <NAME> [--published <url|directory>]... [--first] [--bump]',
-        'Discover npm releases and write a signed Registry site after the newest published snapshot.',
-      ],
-    ] as const
-  ).map(([name, arguments_, description]): Command => ({
-    name: 'registry ' + name,
-    arguments: arguments_,
+  {
+    name: 'registry check',
+    arguments: '[<directory>] [--project <id>]...',
     target: 'sdk',
-    description,
-  })),
+    description: 'Check Workshop declarations and their latest Git or npm releases.',
+  },
+  {
+    name: 'registry build',
+    arguments: '[<directory>] --out <directory>',
+    target: 'sdk',
+    description: 'Write the Workshop index.json from reviewed declarations and revocations.',
+  },
   {
     name: 'workshop declare',
     arguments:
-      '[<directory>] --id <owner.project> [--title <text>] [--summary <text>] [--author <name>]... [--tag <tag>]...',
+      '[<directory>] --id <owner.project> [--npm] [--title <text>] [--summary <text>] [--author <name>]... [--tag <tag>]...',
     target: 'project',
-    description: 'Write the Workshop Registry declaration and verify the latest npm releases.',
+    description: 'Write the Workshop declaration and check the latest released versions. --npm declares an npm source.',
+  },
+  {
+    name: 'release git',
+    arguments: '<archive.tgz> [--branch release] [--remote origin] [--push]',
+    target: 'project',
+    description: 'Commit a verified release archive to the release branch and tag v<version>.',
   },
   {
     name: 'desktop instances',
@@ -126,19 +122,25 @@ const commands: Command[] = [
     name: 'desktop workshop registries',
     arguments: '[--instance <id>]',
     target: 'desktop',
-    description: 'List the Workshop registries trusted by the selected Desktop.',
+    description: 'List the Workshop indexes added to the selected Desktop.',
   },
   {
     name: 'desktop workshop list',
     arguments: '[--registry <id>] [--refresh] [--instance <id>]',
     target: 'desktop',
-    description: 'List projects and installable versions from a verified Workshop index.',
+    description: 'List projects of a Workshop index.',
+  },
+  {
+    name: 'desktop workshop versions',
+    arguments: '<name> [--registry <id>] [--instance <id>]',
+    target: 'desktop',
+    description: 'List released versions of a project, newest first, without revoked ones.',
   },
   {
     name: 'desktop workshop install',
     arguments: '<name@version> [--registry <id>] [--id <environment-id>] [--instance <id>]',
     target: 'desktop',
-    description: 'Install an exact release listed in a fresh signed Workshop index.',
+    description: 'Install an exact version of a listed project from its Git or npm source.',
   },
 ]
 

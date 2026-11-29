@@ -3,36 +3,42 @@ import { join, resolve } from 'node:path'
 import { parseArgs } from 'node:util'
 import {
   OFFICIAL_WORKSHOP_REPOSITORY,
+  parseGitRepository,
   parseProject,
   type WorkshopProject,
 } from '@arcadia-eternity/pack-loader/workshop'
-import { checkRegistryProject, npmRegistry, type CheckResult, type WorkshopNpm } from './workshop-registry.ts'
+import {
+  checkRegistryProject,
+  defaultVersionLister,
+  npmReleaseReader,
+  type CheckResult,
+  type ReleaseManifestReader,
+} from './workshop-registry.ts'
+import type { WorkshopVersionLister } from '@arcadia-eternity/pack-loader/workshop'
 import { contentError } from './workspace-materials.ts'
 import { errorMessage, isRecord } from './types.ts'
 
 export const workshopUsage =
-  'arcadia-content workshop declare [<directory>] --id <owner.project> [--title <text>] [--summary <text>] [--author <name>]... [--tag <tag>]...'
+  'arcadia-content workshop declare [<directory>] --id <owner.project> [--npm] [--title <text>] [--summary <text>] [--author <name>]... [--tag <tag>]...'
 
-export type WorkshopDeclaration = Omit<WorkshopProject, 'releases' | 'official' | 'featured'>
+export type WorkshopDeclaration = Omit<WorkshopProject, 'official' | 'featured'>
 
-function githubRepository(value: unknown) {
+function repositoryUrl(value: unknown) {
   const raw = typeof value === 'string' ? value : isRecord(value) ? value.url : undefined
-  const match =
-    typeof raw === 'string'
-      ? /^(?:git\+)?https:\/\/github\.com\/([A-Za-z0-9-]{1,39}\/[A-Za-z0-9._-]{1,100}?)(?:\.git)?\/?$/.exec(raw)
-      : null
-  if (!match)
+  try {
+    return parseGitRepository(typeof raw === 'string' ? raw.replace(/^git\+/, '') : raw, 'repository')
+  } catch {
     throw contentError(
       'WORKSHOP_REPOSITORY_REQUIRED',
-      'Set package.json repository.url to the HTTPS address of the GitHub repository that publishes this project.',
+      'Set package.json repository.url to the HTTPS address of the Git repository that publishes this project.',
     )
-  return match[1]
+  }
 }
 
-/** Registry declaration for a project, derived from the manifest its npm releases are built from. */
+/** Registry declaration for a project, derived from its package.json. Git release branches are the default source. */
 export function workshopDeclaration(
   manifest: unknown,
-  input: { id: string; title?: string; summary?: string; authors?: string[]; tags?: string[] },
+  input: { id: string; npm?: boolean; title?: string; summary?: string; authors?: string[]; tags?: string[] },
 ): WorkshopDeclaration {
   if (!isRecord(manifest) || typeof manifest.name !== 'string')
     throw contentError('WORKSHOP_DECLARATION_INVALID', 'package.json needs a name')
@@ -40,19 +46,20 @@ export function workshopDeclaration(
   if (!environment && !isRecord(manifest.arcadia))
     throw contentError('WORKSHOP_KIND_MISMATCH', 'package.json declares neither arcadia nor arcadiaEnvironment')
   if (manifest.name.startsWith('@arcadia-local/'))
-    throw contentError('WORKSHOP_NPM_NAME_REQUIRED', 'Rename the package to an npm scope you own before publishing.')
-  const repository = githubRepository(manifest.repository)
+    throw contentError('WORKSHOP_NAME_REQUIRED', 'Rename the package to a scope you own before publishing.')
+  const repository = input.npm ? undefined : repositoryUrl(manifest.repository)
   const description = typeof manifest.description === 'string' ? manifest.description.trim() : ''
   const title = input.title ?? (typeof environment?.name === 'string' ? environment.name : undefined)
+  const owner = repository ? new URL(repository).pathname.split('/')[1] : manifest.name.replace(/^@|\/.*$/g, '')
   const project = {
     id: input.id,
     kind: environment ? 'environment' : 'package',
-    npm: manifest.name,
+    name: manifest.name,
+    source: repository ? { type: 'git', url: repository } : { type: 'npm' },
     title: title ?? manifest.name.replace(/^@[^/]+\//, ''),
     summary: input.summary ?? (description || title || manifest.name),
-    authors: input.authors?.length ? input.authors : [repository.split('/')[0]],
+    authors: input.authors?.length ? input.authors : [owner],
     ...(typeof manifest.license === 'string' && { license: manifest.license }),
-    repository,
     ...(typeof manifest.homepage === 'string' && manifest.homepage.startsWith('https://')
       ? { homepage: manifest.homepage }
       : {}),
@@ -60,11 +67,11 @@ export function workshopDeclaration(
   }
   let parsed: WorkshopProject
   try {
-    parsed = parseProject({ ...project, official: false, featured: false, releases: [] }, 'declaration')
+    parsed = parseProject({ ...project, official: false, featured: false }, 'declaration')
   } catch (error) {
     throw contentError('WORKSHOP_DECLARATION_INVALID', errorMessage(error))
   }
-  const { releases: _releases, official: _official, featured: _featured, ...declaration } = parsed
+  const { official: _official, featured: _featured, ...declaration } = parsed
   return declaration
 }
 
@@ -76,15 +83,22 @@ export interface WorkshopSubmission {
   registry: string
 }
 
-/** Build the declaration for a project directory and verify its latest npm releases against the Registry rules. */
+/** Build the declaration for a project directory and check its latest released versions with the Registry rules. */
 export async function prepareWorkshopSubmission(
   directory: string,
   input: Parameters<typeof workshopDeclaration>[1],
-  options: { npm?: WorkshopNpm; signal?: AbortSignal } = {},
+  options: { versions?: WorkshopVersionLister; read?: ReleaseManifestReader; signal?: AbortSignal } = {},
 ): Promise<WorkshopSubmission> {
   const manifest: unknown = JSON.parse(await readFile(join(resolve(directory), 'package.json'), 'utf8'))
   const declaration = workshopDeclaration(manifest, input)
-  const check = await checkRegistryProject(declaration, { npm: options.npm ?? npmRegistry(), signal: options.signal })
+  const check = await checkRegistryProject(
+    { ...declaration, official: false, featured: false },
+    {
+      versions: options.versions ?? defaultVersionLister(),
+      read: options.read ?? npmReleaseReader(),
+      signal: options.signal,
+    },
+  )
   return {
     declaration,
     file: `projects/${declaration.id}.json`,
@@ -100,6 +114,7 @@ export async function workshopCli(args: string[]) {
     allowPositionals: true,
     options: {
       id: { type: 'string' },
+      npm: { type: 'boolean' },
       title: { type: 'string' },
       summary: { type: 'string' },
       author: { type: 'string', multiple: true },
@@ -109,6 +124,7 @@ export async function workshopCli(args: string[]) {
   if (operation !== 'declare' || !values.id || positionals.length > 1) throw new Error(workshopUsage)
   const submission = await prepareWorkshopSubmission(positionals[0] ?? '.', {
     id: values.id,
+    npm: values.npm,
     title: values.title,
     summary: values.summary,
     authors: values.author,

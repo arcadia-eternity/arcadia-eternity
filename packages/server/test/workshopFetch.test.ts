@@ -1,6 +1,6 @@
 import { createServer } from 'node:https'
 import { expect, it } from 'vitest'
-import { isPublicAddress, publicWorkshopFetch } from '../src/runtime/management/workshop-fetch'
+import { assertPublicHost, isPublicAddress, publicWorkshopFetch } from '../src/runtime/management/workshop-fetch'
 
 it('classifies only public unicast addresses as reachable', () => {
   for (const address of [
@@ -51,7 +51,7 @@ it('does not connect to a local HTTPS server reached by name', async () => {
   const { port } = server.address() as { port: number }
   try {
     await expect(
-      publicWorkshopFetch(`https://localhost:${port}/snapshot.json`, 1024, AbortSignal.timeout(10_000)),
+      publicWorkshopFetch(`https://localhost:${port}/index.json`, 1024, AbortSignal.timeout(10_000)),
     ).rejects.toMatchObject({ code: 'WORKSHOP_ADDRESS_FORBIDDEN' })
     expect(connected).toBe(false)
   } finally {
@@ -59,11 +59,17 @@ it('does not connect to a local HTTPS server reached by name', async () => {
   }
 })
 
-it.skipIf(process.env.ARCADIA_LIVE_WORKSHOP !== '1')('fetches the live official snapshot', async () => {
+it('refuses Git hosts that are or resolve to local addresses', async () => {
+  for (const host of ['127.0.0.1', '[::1]', 'localhost', '10.0.0.1'])
+    await expect(assertPublicHost(host), host).rejects.toMatchObject({ code: 'WORKSHOP_ADDRESS_FORBIDDEN' })
+  await expect(assertPublicHost('8.8.8.8')).resolves.toBeUndefined()
+})
+
+it.skipIf(process.env.ARCADIA_LIVE_WORKSHOP !== '1')('fetches the live official index', async () => {
   const bytes = await publicWorkshopFetch(
-    'https://arcadia-eternity.github.io/arcadia-workshop/snapshot.json',
-    1 << 20,
+    'https://arcadia-eternity.github.io/arcadia-workshop/index.json',
+    8 << 20,
     AbortSignal.timeout(30_000),
   )
-  expect(JSON.parse(new TextDecoder().decode(bytes!)).signed.type).toBe('snapshot')
+  expect(JSON.parse(new TextDecoder().decode(bytes!)).type).toBe('index')
 })

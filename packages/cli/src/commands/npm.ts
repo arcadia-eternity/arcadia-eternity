@@ -50,7 +50,13 @@ export function registerNpmCommands(content: Command, context: CommandContext) {
         cwd,
         signal: context.signal,
         maxBuffer: 8 * 1024 * 1024,
-        env: { ...process.env, npm_config_engine_strict: 'true' },
+        // npm 12 refuses Git and remote tarball dependencies unless allowed; scripts stay disabled either way.
+        env: {
+          ...process.env,
+          npm_config_engine_strict: 'true',
+          npm_config_allow_git: 'all',
+          npm_config_allow_remote: 'all',
+        },
         windowsHide: true,
       })
       await mkdir(resolve(cwd, 'node_modules'), { recursive: true })
@@ -85,7 +91,13 @@ export function registerNpmCommands(content: Command, context: CommandContext) {
         cwd,
         signal: context.signal,
         maxBuffer: 8 * 1024 * 1024,
-        env: { ...process.env, npm_config_engine_strict: 'true' },
+        // npm 12 refuses Git and remote tarball dependencies unless allowed; scripts stay disabled either way.
+        env: {
+          ...process.env,
+          npm_config_engine_strict: 'true',
+          npm_config_allow_git: 'all',
+          npm_config_allow_remote: 'all',
+        },
         windowsHide: true,
       })
       const result = await inspectNpmProject(cwd)

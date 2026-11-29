@@ -17,7 +17,6 @@ import {
   Box,
   CircleCheckFilled,
   Connection,
-  Cpu,
   Download,
   Grid,
   Link,
@@ -29,12 +28,21 @@ import {
 import { useMediaQuery } from '@vueuse/core'
 import { computed, onBeforeUnmount, onMounted, ref, shallowRef, watch } from 'vue'
 import { useRouter } from 'vue-router'
-import type { WorkshopProject } from '@arcadia-eternity/pack-loader/workshop'
+import type { WorkshopVersion } from '@arcadia-eternity/pack-loader/workshop'
 import type { WorkshopRegistryEntry, WorkshopRegistryPreview, WorkshopSummary } from '@/types/workshop'
 import { localEnvironmentRequest } from '@/features/content/localEnvironmentPackages'
 import { waitForEnvironmentApply } from '@/features/content/waitForEnvironmentApply'
 import WorkshopCover from './WorkshopCover.vue'
-import { formatDate, formatSize, formatTime, kindLabel, revocation, visibleTags } from './workshopFormat'
+import {
+  commitUrl,
+  formatDate,
+  formatTime,
+  kindLabel,
+  revocation,
+  sourceLabel,
+  sourceUrl,
+  visibleTags,
+} from './workshopFormat'
 import { createWorkshopSource, workshopError } from './workshopSource'
 
 const props = defineProps<{ source?: ReturnType<typeof createWorkshopSource> }>()
@@ -52,6 +60,10 @@ const query = ref('')
 const kind = ref<'all' | 'package' | 'environment'>('all')
 const selectedId = ref('')
 const version = ref('')
+const versions = shallowRef<WorkshopVersion[]>([])
+const versionsLoading = ref(false)
+const versionsError = ref('')
+let versionsToken = 0
 const environmentId = ref('')
 const installing = ref(false)
 const stage = ref('')
@@ -73,14 +85,14 @@ const stageLabels: Record<string, string> = {
   preparing: '准备环境',
 }
 
-const revoked = (npm: string, release: string) => revocation(summary.value?.revocations ?? [], npm, release)
+const revoked = (name: string, release: string) => revocation(summary.value?.revocations ?? [], name, release)
 const matching = computed(() => {
   const text = query.value.trim().toLowerCase()
   return (summary.value?.projects ?? [])
     .filter(
       project =>
         !text ||
-        [project.title, project.summary, project.npm, project.id, ...project.tags, ...project.authors].some(value =>
+        [project.title, project.summary, project.name, project.id, ...project.tags, ...project.authors].some(value =>
           value.toLowerCase().includes(text),
         ),
     )
@@ -93,10 +105,12 @@ const counts = computed(() => ({
 }))
 const projects = computed(() => matching.value.filter(project => kind.value === 'all' || project.kind === kind.value))
 const selected = computed(() => summary.value?.projects.find(project => project.id === selectedId.value))
-const latest = (project: WorkshopProject) => project.releases.find(release => !revoked(project.npm, release.version))
-const release = computed(() => selected.value?.releases.find(item => item.version === version.value))
+const release = computed(() => versions.value.find(item => item.version === version.value))
 const releaseRevoked = computed(() =>
-  selected.value && release.value ? revoked(selected.value.npm, release.value.version) : undefined,
+  selected.value && release.value ? revoked(selected.value.name, release.value.version) : undefined,
+)
+const releaseCommitUrl = computed(() =>
+  selected.value && release.value?.commit ? commitUrl(selected.value, release.value.commit) : undefined,
 )
 const stale = computed(() => summary.value?.freshness === 'stale')
 const environmentIdInvalid = computed(
@@ -112,12 +126,34 @@ const drawerOpen = computed({
 })
 const registryName = (item: WorkshopRegistryEntry) => (item.official ? '官方' : item.id)
 
-watch(selected, project => {
-  version.value = project ? (latest(project)?.version ?? project.releases[0]?.version ?? '') : ''
-  environmentId.value = ''
-  installed.value = undefined
-  notice.value = ''
-})
+async function loadVersions(name: string) {
+  const token = ++versionsToken
+  versionsLoading.value = true
+  versionsError.value = ''
+  try {
+    const found = await source.versions(registry.value, name)
+    if (disposed || token !== versionsToken) return
+    versions.value = found
+    version.value = found[0]?.version ?? ''
+  } catch (cause) {
+    if (!disposed && token === versionsToken) versionsError.value = workshopError(cause)
+  } finally {
+    if (token === versionsToken) versionsLoading.value = false
+  }
+}
+watch(
+  () => selected.value?.name,
+  name => {
+    versions.value = []
+    version.value = ''
+    environmentId.value = ''
+    installed.value = undefined
+    notice.value = ''
+    versionsError.value = ''
+    if (name) void loadVersions(name)
+    else versionsToken++
+  },
+)
 
 async function load(refresh: boolean) {
   const token = ++loadToken
@@ -157,7 +193,7 @@ async function install() {
     const result = await source.install({
       action: 'install',
       ...(registry.value !== 'official' && { registry: registry.value }),
-      npm: project.npm,
+      name: project.name,
       version: release.value.version,
       ...(project.kind === 'environment' && target && { environmentId: target }),
     })
@@ -222,7 +258,7 @@ const previewRegistry = () =>
   })
 const addRegistry = () =>
   registryAction(async () => {
-    const id = await source.addRegistry(site.value.trim(), preview.value!.fingerprint)
+    const id = await source.addRegistry(preview.value!.site, preview.value!.id)
     await loadRegistries()
     preview.value = undefined
     site.value = ''
@@ -360,7 +396,7 @@ onBeforeUnmount(() => {
                 <span class="card-summary">{{ project.summary }}</span>
                 <span class="card-meta">
                   <span>{{ project.authors.join('、') }}</span>
-                  <span class="card-version">{{ latest(project)?.version ?? '已撤销' }}</span>
+                  <span class="card-version">{{ project.source.type === 'git' ? 'Git' : 'npm' }}</span>
                 </span>
               </span>
             </button>
@@ -398,13 +434,15 @@ onBeforeUnmount(() => {
 
         <section class="install-box" aria-label="安装">
           <div class="install-row">
-            <ElSelect v-model="version" aria-label="版本" :disabled="installing" class="version-select">
-              <ElOption
-                v-for="item in selected.releases"
-                :key="item.version"
-                :value="item.version"
-                :label="item.version + (revoked(selected.npm, item.version) ? '（已撤销）' : '')"
-              />
+            <ElSelect
+              v-model="version"
+              aria-label="版本"
+              :loading="versionsLoading"
+              :disabled="installing || versionsLoading"
+              :placeholder="versionsLoading ? '读取版本' : '无可用版本'"
+              class="version-select"
+            >
+              <ElOption v-for="item in versions" :key="item.version" :value="item.version" :label="item.version" />
             </ElSelect>
             <ElButton
               v-if="source.canInstall"
@@ -424,7 +462,7 @@ onBeforeUnmount(() => {
           <ElInput
             v-if="source.canInstall && selected.kind === 'environment'"
             v-model="environmentId"
-            :placeholder="'环境标识 · ' + selected.npm.split('/').pop()"
+            :placeholder="'环境标识 · ' + selected.name.split('/').pop()"
             aria-label="环境标识"
             :disabled="installing"
           />
@@ -438,6 +476,7 @@ onBeforeUnmount(() => {
             :closable="false"
             show-icon
           />
+          <ElAlert v-if="versionsError" type="error" :title="versionsError" role="alert" :closable="false" show-icon />
           <ElAlert v-if="error" type="error" :title="error" role="alert" :closable="false" show-icon />
           <ElAlert v-if="notice" type="success" :title="notice" role="status" :closable="false" show-icon>
             <ElButton
@@ -467,67 +506,47 @@ onBeforeUnmount(() => {
           </ElAlert>
         </section>
 
-        <ul v-if="release && (release.containsCode || releaseRevoked)" class="notes">
-          <li v-if="releaseRevoked" class="danger">
+        <ul v-if="releaseRevoked" class="notes">
+          <li class="danger">
             <ElIcon><WarningFilled /></ElIcon>已撤销 · {{ releaseRevoked.reason }}
           </li>
-          <li v-if="release.containsCode">
-            <ElIcon><Cpu /></ElIcon>含效果代码，需在环境中授权
-          </li>
         </ul>
-
-        <dl v-if="release" class="facts">
-          <div>
-            <dt>发布</dt>
-            <dd>{{ formatDate(release.publishedAt) }}</dd>
-          </div>
-          <div v-if="release.arcadia">
-            <dt>兼容</dt>
-            <dd>Arcadia {{ release.arcadia }}</dd>
-          </div>
-          <div v-if="release.size">
-            <dt>大小</dt>
-            <dd>{{ formatSize(release.size) }}</dd>
-          </div>
-          <div v-if="selected.license">
-            <dt>许可</dt>
-            <dd>{{ selected.license }}</dd>
-          </div>
-        </dl>
-
-        <section v-if="release && Object.keys(release.dependencies).length" class="detail-section">
-          <h3>依赖</h3>
-          <ul class="dependencies">
-            <li v-for="(range, name) in release.dependencies" :key="name">
-              <code>{{ name }}</code>
-              <span>{{ range }}</span>
-            </li>
-          </ul>
-        </section>
 
         <section class="detail-section">
           <h3>来源</h3>
           <dl class="source-list">
             <dt>作者</dt>
             <dd>{{ selected.authors.join('、') }}</dd>
-            <dt>npm</dt>
+            <dt>{{ selected.source.type === 'git' ? 'Git' : 'npm' }}</dt>
             <dd>
-              <code>{{ selected.npm }}</code>
-            </dd>
-            <dt>源码</dt>
-            <dd>
-              <a :href="'https://github.com/' + selected.repository" target="_blank" rel="noopener noreferrer"
-                ><ElIcon><Link /></ElIcon>{{ selected.repository }}</a
+              <a :href="sourceUrl(selected)" target="_blank" rel="noopener noreferrer"
+                ><ElIcon><Link /></ElIcon>{{ sourceLabel(selected) }}</a
               >
             </dd>
-            <template v-if="release">
-              <dt>构建</dt>
+            <template v-if="selected.source.type === 'git'">
+              <dt>包名</dt>
               <dd>
-                <a
-                  :href="`https://github.com/${release.provenance.repository}/commit/${release.provenance.commit}`"
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  ><ElIcon><Link /></ElIcon>{{ release.provenance.commit.slice(0, 7) }}</a
+                <code>{{ selected.name }}</code>
+              </dd>
+            </template>
+            <template v-if="release?.commit">
+              <dt>提交</dt>
+              <dd>
+                <a v-if="releaseCommitUrl" :href="releaseCommitUrl" target="_blank" rel="noopener noreferrer"
+                  ><ElIcon><Link /></ElIcon>{{ release.commit.slice(0, 7) }}</a
+                >
+                <code v-else>{{ release.commit.slice(0, 7) }}</code>
+              </dd>
+            </template>
+            <template v-if="selected.license">
+              <dt>许可</dt>
+              <dd>{{ selected.license }}</dd>
+            </template>
+            <template v-if="selected.homepage">
+              <dt>主页</dt>
+              <dd>
+                <a :href="selected.homepage" target="_blank" rel="noopener noreferrer"
+                  ><ElIcon><Link /></ElIcon>{{ selected.homepage }}</a
                 >
               </dd>
             </template>
@@ -543,7 +562,6 @@ onBeforeUnmount(() => {
           <span>
             <strong>{{ registryName(item) }}</strong>
             <small>{{ item.site }}</small>
-            <code v-if="item.fingerprint">{{ item.fingerprint }}</code>
           </span>
           <ElButton v-if="!item.official" size="small" :disabled="registryBusy" @click="removeRegistry(item.id)"
             >移除</ElButton
@@ -558,27 +576,18 @@ onBeforeUnmount(() => {
           :disabled="registryBusy"
           @input="preview = undefined"
         />
-        <ElButton native-type="submit" :loading="registryBusy && !preview" :disabled="!site.trim()"
-          >读取根密钥</ElButton
-        >
+        <ElButton native-type="submit" :loading="registryBusy && !preview" :disabled="!site.trim()">读取</ElButton>
       </form>
-      <section v-if="preview" class="registry-preview" aria-label="根密钥">
+      <section v-if="preview" class="registry-preview" aria-label="工坊源">
         <dl class="source-list">
           <dt>标识</dt>
           <dd>{{ preview.id }}</dd>
-          <dt>指纹</dt>
-          <dd>
-            <code>{{ preview.fingerprint }}</code>
-          </dd>
-          <dt>有效期至</dt>
-          <dd>{{ formatDate(preview.expires) }}</dd>
-          <template v-if="preview.mirrors.length">
-            <dt>镜像</dt>
-            <dd>{{ preview.mirrors.join('、') }}</dd>
-          </template>
+          <dt>项目</dt>
+          <dd>{{ preview.projects }}</dd>
+          <dt>更新</dt>
+          <dd>{{ formatDate(preview.generatedAt) }}</dd>
         </dl>
-        <ElAlert type="warning" title="向发布者核对指纹" :closable="false" show-icon />
-        <ElButton type="primary" :loading="registryBusy" @click="addRegistry">信任此工坊源</ElButton>
+        <ElButton type="primary" :loading="registryBusy" @click="addRegistry">添加</ElButton>
       </section>
     </ElDialog>
   </main>
@@ -883,32 +892,6 @@ onBeforeUnmount(() => {
 .notes li.danger {
   color: var(--el-color-danger);
 }
-.facts {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(128px, 1fr));
-  gap: 1px;
-  margin: 0;
-  overflow: hidden;
-  border: 1px solid var(--el-border-color-lighter);
-  border-radius: 12px;
-  background: var(--el-border-color-lighter);
-}
-.facts div {
-  display: grid;
-  gap: 4px;
-  padding: 12px 14px;
-  background: var(--el-bg-color);
-}
-.facts dt {
-  color: var(--el-text-color-secondary);
-  font-size: 12px;
-}
-.facts dd {
-  margin: 0;
-  font-size: 14px;
-  font-weight: 500;
-  white-space: nowrap;
-}
 .detail-section {
   display: grid;
   gap: 10px;
@@ -918,29 +901,6 @@ onBeforeUnmount(() => {
   color: var(--el-text-color-secondary);
   font-size: 13px;
   font-weight: 600;
-}
-.dependencies {
-  display: grid;
-  gap: 6px;
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-.dependencies li {
-  display: flex;
-  justify-content: space-between;
-  gap: 12px;
-  padding: 8px 12px;
-  border-radius: 8px;
-  background: var(--el-fill-color-light);
-  font-size: 13px;
-}
-.dependencies code {
-  overflow-wrap: anywhere;
-}
-.dependencies span {
-  color: var(--el-text-color-secondary);
-  white-space: nowrap;
 }
 .source-list {
   display: grid;
@@ -984,8 +944,7 @@ onBeforeUnmount(() => {
   gap: 2px;
   min-width: 0;
 }
-.registry-list small,
-.registry-list code {
+.registry-list small {
   color: var(--el-text-color-secondary);
   font-size: 12px;
   overflow-wrap: anywhere;

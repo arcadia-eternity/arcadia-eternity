@@ -1,6 +1,6 @@
-/** Browser-compatible workshop registry protocol: signed metadata, verification, and release resolution. */
+/** Browser-compatible workshop index, dependency declarations and version listing. */
 export * from './src/workshop/encoding'
-export * from './src/workshop/signing'
 export * from './src/workshop/metadata'
+export * from './src/workshop/specs'
 export * from './src/workshop/client'
 export * from './src/workshop/official'

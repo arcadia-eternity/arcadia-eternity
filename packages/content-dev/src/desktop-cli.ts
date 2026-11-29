@@ -2,7 +2,7 @@ import { lstat } from 'node:fs/promises'
 import { resolve } from 'node:path'
 import { parseArgs } from 'node:util'
 import { desktopHelp as usage } from './command-discovery.ts'
-import type { WorkshopProject, WorkshopRevocation } from '@arcadia-eternity/pack-loader/workshop'
+import type { WorkshopProject } from '@arcadia-eternity/pack-loader/workshop'
 import { connectDesktopInstance, listDesktopInstances, type DesktopConnectionOptions } from './desktop-client.ts'
 
 async function installSource(value: string, kind: 'pack' | 'environment') {
@@ -72,9 +72,8 @@ interface WorkshopView {
   registry: string
   freshness: 'fresh' | 'stale'
   checkedAt?: string
-  snapshot: number
   error?: { code: string; message: string }
-  revocations: WorkshopRevocation[]
+  projects: WorkshopProject[]
   revokedInstalled: unknown[]
 }
 const environmentId = /^[a-z0-9][a-z0-9_-]{0,79}$/
@@ -91,57 +90,51 @@ async function workshopCommand(
     (registry !== undefined && !/^[a-z0-9][a-z0-9.-]{1,62}[a-z0-9]$/.test(registry)) ||
     (operation === 'registries' && (spec !== undefined || registry !== undefined || values.refresh)) ||
     (operation === 'list' && spec !== undefined) ||
+    (operation === 'versions' && (!spec || values.refresh)) ||
     (operation !== 'install' && values.id !== undefined) ||
     (operation === 'install' &&
       (!spec ||
         values.refresh ||
         (values.id !== undefined && (!environmentId.test(values.id) || values.id === 'default')))) ||
-    !['registries', 'list', 'install'].includes(operation)
+    !['registries', 'list', 'versions', 'install'].includes(operation)
   )
     throw new Error(usage)
   const instance = await connectDesktopInstance(values.instance, options)
   const scope = registry === undefined ? {} : { registry }
   if (operation === 'registries') return instance.request({ operation: 'workshop', action: 'registries' })
+  if (operation === 'versions')
+    return instance.request({ operation: 'workshop', action: 'versions', ...scope, name: spec })
   if (operation === 'list') {
     const view = (await instance.request({
       operation: 'workshop',
       action: values.refresh ? 'refresh' : 'view',
       ...scope,
-    })) as Partial<Omit<WorkshopView, 'projects'>> & { projects?: WorkshopProject[] }
+    })) as Partial<WorkshopView>
     if (!Array.isArray(view.projects)) throw new Error('The desktop instance returned an invalid workshop index.')
-    const revoked = new Set(
-      (Array.isArray(view.revocations) ? view.revocations : []).map(item => `${item.npm}@${item.version}`),
-    )
-    // Releases are listed newest first in the signed index.
     return {
       registry: view.registry,
       freshness: view.freshness,
       checkedAt: view.checkedAt,
-      snapshot: view.snapshot,
       ...(view.error ? { error: view.error } : {}),
       projects: view.projects.map(project => ({
         id: project.id,
         kind: project.kind,
-        npm: project.npm,
+        name: project.name,
+        source: project.source,
         title: project.title,
         summary: project.summary,
         official: project.official,
-        repository: project.repository,
-        versions: project.releases
-          .filter(release => !revoked.has(`${project.npm}@${release.version}`) && !revoked.has(`${project.npm}@*`))
-          .map(release => release.version),
-        containsCode: project.releases.some(release => release.containsCode),
       })),
       revokedInstalled: view.revokedInstalled,
     }
   }
   const at = spec.lastIndexOf('@')
-  if (at <= 0) throw new Error('Specify the exact release as <npm-name>@<version>.')
+  if (at <= 0) throw new Error('Specify the exact version as <name>@<version>.')
   return instance.request({
     operation: 'workshop',
     action: 'install',
     ...scope,
-    npm: spec.slice(0, at),
+    name: spec.slice(0, at),
     version: spec.slice(at + 1),
     ...(values.id && { environmentId: values.id }),
   })

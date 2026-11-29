@@ -149,7 +149,6 @@ async function status(git: SimpleGit) {
     detached: state.detached,
     upstream: state.tracking,
     hasRemote: (await git.getRemotes(false)).length > 0,
-    tags: !files.length && head ? (await git.tag(['--points-at', 'HEAD'])).trim().split('\n').filter(Boolean) : [],
     ahead: state.ahead,
     behind: state.behind,
     files: files.map(file => ({
@@ -181,7 +180,7 @@ export async function authorGit(
     return status(git)
   }
   const state = await status(git)
-  if (!['diff', 'push-target', 'tag-target', 'github-target'].includes(input.operation)) {
+  if (!['diff', 'push-target', 'github-target'].includes(input.operation)) {
     const hooks = await client(workspace.root, signal, false).getConfig('core.hooksPath')
     const entries = await readdir(join(workspace.root, '.git/hooks')).catch(error => {
       if (errorCode(error) !== 'ENOENT') throw error
@@ -191,7 +190,7 @@ export async function authorGit(
       throw new Error('此仓库已配置 Git 钩子，请通过外部编辑器完成写操作')
   }
   if (input.operation === 'github-target') {
-    const { target: remote } = await trackingRemote(git, state.branch)
+    const { target: remote, remoteRef } = await trackingRemote(git, state.branch)
     if (!/^[\w][\w.-]*$/.test(remote)) return null
     const raw = (await git.raw(['remote', 'get-url', '--push', '--all', remote])).trim()
     const match = /^https:\/\/github\.com\/([a-z0-9-]+\/[a-z0-9._-]+?)(?:\.git)?\/?$/i.exec(raw)
@@ -205,15 +204,15 @@ export async function authorGit(
     const url = typeof manifest.repository === 'string' ? manifest.repository : manifest.repository?.url
     const packageRepositoryMatches =
       typeof url === 'string' && url.replace(/^git\+/, '').replace(/\.git$/, '') === 'https://github.com/' + match[1]
-    const tag = 'v' + manifest.version
-    const head = state.head || undefined
     return {
       repository: match[1],
       manifestVersion: declared.version,
       packageRepositoryMatches,
-      head,
-      tag,
-      tagged: state.tags.includes(tag),
+      head: state.head || undefined,
+      branch: state.detached || !state.branch ? undefined : remoteRef?.replace(/^refs\/heads\//, '') || state.branch,
+      clean: !state.files.length && !workspace.hasDirtyFiles,
+      version: manifest.version,
+      tag: 'v' + manifest.version,
       filename: manifest.name.replace(/^@/, '').replace('/', '-') + '-' + manifest.version + '.tgz',
     }
   }
@@ -270,18 +269,13 @@ export async function authorGit(
       })
       await commitGit.commit(input.message)
     } else await git.commit(input.message)
-  } else if (input.operation === 'tag') {
-    if (state.files.length || workspace.hasDirtyFiles) throw new Error('请先保存并提交所有修改')
-    if (typeof input.tag !== 'string' || !/^v?[0-9][\w.+-]{0,100}$/.test(input.tag)) throw new Error('版本标签无效')
-    await git.tag(['--', input.tag])
   } else if (input.operation === 'bind') {
     await git.addRemote('origin', httpsRemote(input.url))
-  } else if (['fetch', 'pull', 'push', 'push-target', 'push-tag', 'tag-target'].includes(input.operation)) {
+  } else if (['fetch', 'pull', 'push', 'push-target'].includes(input.operation)) {
     if (state.detached || !state.branch) throw new Error('请先切换到本地分支')
     const { target, remoteRef } = await trackingRemote(git, state.branch)
     if (!/^[\w][\w.-]*$/.test(target)) throw new Error('请选择 HTTPS 远端')
-    const tagPush = input.operation === 'push-tag' || input.operation === 'tag-target'
-    const pushing = tagPush || input.operation === 'push' || input.operation === 'push-target'
+    const pushing = input.operation === 'push' || input.operation === 'push-target'
     const urls = (await git.raw(['remote', 'get-url', ...(pushing ? ['--push'] : []), '--all', target]))
       .trim()
       .split('\n')
@@ -289,20 +283,14 @@ export async function authorGit(
     const url = httpsRemote(urls[0])
     const ref = remoteRef || 'refs/heads/' + state.branch
     if (!ref.startsWith('refs/heads/')) throw new Error('远端分支无效')
-    let pushRef = 'refs/heads/' + state.branch + ':' + ref
+    const pushRef = 'refs/heads/' + state.branch + ':' + ref
     let destination = url + ' · ' + ref.slice(11)
-    if (tagPush) {
-      const tag = 'v' + JSON.parse((await workspace.read('package.json')).text).version
-      if (workspace.hasDirtyFiles || !state.tags.includes(tag)) throw new Error('请先提交修改并创建当前版本标签')
-      pushRef = 'refs/tags/' + tag + ':refs/tags/' + tag
-      destination = url + ' · ' + tag
-    }
     if (pushing) destination += ' · ' + (await git.revparse([pushRef.split(':')[0]])).trim()
-    if (input.operation === 'push-target' || input.operation === 'tag-target') return destination
+    if (input.operation === 'push-target') return destination
     if (pushing && input.destination !== destination) throw new Error('远端地址或分支已改变，请重新确认推送')
     const transport = await transferClient(workspace.root, url, signal, tokenFor)
     if (pushing) {
-      await transport.push(target, pushRef, [...(tagPush ? [] : ['--set-upstream']), '--no-follow-tags'])
+      await transport.push(target, pushRef, ['--set-upstream', '--no-follow-tags'])
     } else if (input.operation === 'fetch')
       await transport.fetch(target, '+refs/heads/*:refs/remotes/' + target + '/*', ['--no-tags'])
     else {

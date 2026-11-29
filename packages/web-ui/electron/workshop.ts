@@ -1,30 +1,33 @@
 import { randomUUID } from 'node:crypto'
 import { mkdir, readFile, rename, rm, writeFile } from 'node:fs/promises'
-import { fileWorkshopTrustStore } from '@arcadia-eternity/pack-loader/node'
+import { fileWorkshopCacheStore, gitVersionLister } from '@arcadia-eternity/pack-loader/node'
 import { join } from 'node:path'
 import {
-  OFFICIAL_WORKSHOP_ROOT,
-  OFFICIAL_WORKSHOP_SITE,
+  OFFICIAL_REGISTRY,
+  OFFICIAL_WORKSHOP_SITES,
   WorkshopClient,
   assertGraphNotRevoked,
-  canonicalJson,
-  fetchWorkshopRoot,
-  sha256Hex,
-  verifyWorkshopDependencies,
+  availableVersions,
+  fetchWorkshopIndex,
+  npmVersionLister,
   registryIdPattern,
-  resolveWorkshopRelease,
+  resolveWorkshopTarget,
   revocationFor,
+  verifyWorkshopDependencies,
   verifyWorkshopGraph,
-  type SignedEnvelope,
+  workshopPackageSpec,
+  workshopSite,
+  workshopVersionLister,
+  type WorkshopCacheStore,
   type WorkshopFetch,
-  type WorkshopTrustStore,
+  type WorkshopGraphPackage,
+  type WorkshopVersionLister,
   type WorkshopView,
 } from '@arcadia-eternity/pack-loader/workshop'
 import type { WorkshopRequest, WorkshopResult, WorkshopSummary } from '../src/types/workshop.ts'
 
 export type { WorkshopRequest }
 
-const OFFICIAL_REGISTRY = 'official'
 /** The host always materializes the official base from its own shipped or cached copy. */
 const hostProvided = (item: { name: string }) => item.name === '@arcadia-eternity/data-pack-base'
 
@@ -32,21 +35,21 @@ interface InstalledPackage {
   id: string
   name: string
   version: string
-  graph?: { name: string; version: string; integrity?: string }[]
+  graph?: WorkshopGraphPackage[]
 }
 export interface WorkshopHost {
   listPackages(): Promise<InstalledPackage[]>
-  installPackage(spec: string, verify: (graph: NonNullable<InstalledPackage['graph']>) => void): Promise<string>
+  installPackage(spec: string, verify: (graph: WorkshopGraphPackage[]) => void): Promise<string>
   installEnvironment(
     spec: string,
     environmentId: string | undefined,
-    verify: (recipe: { directory: string; integrity?: string }) => Promise<void>,
-    verifyGraph: (graph: NonNullable<InstalledPackage['graph']>) => void,
+    verify: (recipe: { directory: string }) => Promise<void>,
+    verifyGraph: (graph: WorkshopGraphPackage[]) => void,
   ): Promise<{ operationId: string }>
 }
 
 /** Packages pinned by a recipe lockfile; an environment without one resolves its ranges at apply time. */
-async function lockedPackages(directory: string) {
+async function lockedPackages(directory: string): Promise<WorkshopGraphPackage[]> {
   let lock: unknown
   try {
     lock = JSON.parse(await readFile(join(directory, 'package-lock.json'), 'utf8'))
@@ -54,11 +57,11 @@ async function lockedPackages(directory: string) {
     if ((error as NodeJS.ErrnoException).code === 'ENOENT') return []
     throw error
   }
-  const packages = (lock as { packages?: Record<string, { version?: unknown; integrity?: unknown }> }).packages ?? {}
+  const packages = (lock as { packages?: Record<string, { version?: unknown; resolved?: unknown }> }).packages ?? {}
   return Object.entries(packages).flatMap(([location, entry]) => {
     const name = /(?:^|\/)node_modules\/((?:@[^/]+\/)?[^/]+)$/.exec(location)?.[1]
     return name && typeof entry.version === 'string'
-      ? [{ name, version: entry.version, integrity: typeof entry.integrity === 'string' ? entry.integrity : undefined }]
+      ? [{ name, version: entry.version, ...(typeof entry.resolved === 'string' && { resolved: entry.resolved }) }]
       : []
   })
 }
@@ -67,8 +70,6 @@ const summary = (view: WorkshopView): Omit<WorkshopSummary, 'revokedInstalled' |
   registry: view.registry,
   freshness: view.freshness,
   checkedAt: view.checkedAt,
-  snapshot: view.snapshot.version,
-  expires: view.snapshot.expires,
   error: view.error,
   // Only the bundled official registry may mark projects as official.
   projects:
@@ -80,7 +81,6 @@ const summary = (view: WorkshopView): Omit<WorkshopSummary, 'revokedInstalled' |
 
 interface StoredRegistry {
   site: string
-  root: SignedEnvelope<unknown>
   addedAt: string
 }
 const environmentIdPattern = /^[a-z0-9][a-z0-9_-]{0,79}$/
@@ -95,19 +95,24 @@ function registryField(value: unknown) {
 }
 function siteField(value: unknown) {
   if (typeof value !== 'string' || value.length > 2048) throw requestError()
+  return workshopSite(value)
+}
+function stringField(value: unknown, max = 256) {
+  if (typeof value !== 'string' || !value || value.length > max) throw requestError()
   return value
 }
 /**
- * Workshop registries for the desktop client: the bundled official root plus third-party registries the user
- * trusted by confirming their root fingerprint. Only a fresh signed index authorizes an install.
+ * Workshop indexes for the desktop client: the official index plus third-party indexes the user added. Versions come
+ * live from each project's Git or npm source. Only a fresh index authorizes an install.
  */
 export class DesktopWorkshop {
   readonly #host: WorkshopHost
   readonly #directory: string
-  readonly #store: WorkshopTrustStore
+  readonly #store: WorkshopCacheStore
   readonly #fetch: WorkshopFetch | undefined
   readonly #now: (() => number) | undefined
-  readonly #official: SignedEnvelope<unknown>
+  readonly #officialSites: string[]
+  readonly #versions: WorkshopVersionLister
   readonly #clients = new Map<string, WorkshopClient>()
   #registries?: Promise<Record<string, StoredRegistry>>
   #tail = Promise.resolve()
@@ -117,14 +122,18 @@ export class DesktopWorkshop {
     host: WorkshopHost
     fetch?: WorkshopFetch
     now?: () => number
-    trustedRoot?: SignedEnvelope<unknown>
+    officialSites?: string[]
+    versions?: WorkshopVersionLister
   }) {
     this.#host = options.host
     this.#directory = options.directory
-    this.#store = fileWorkshopTrustStore(join(options.directory, 'trust'))
+    this.#store = fileWorkshopCacheStore(join(options.directory, 'index'))
     this.#fetch = options.fetch
     this.#now = options.now
-    this.#official = options.trustedRoot ?? OFFICIAL_WORKSHOP_ROOT
+    this.#officialSites = options.officialSites ?? OFFICIAL_WORKSHOP_SITES
+    this.#versions =
+      options.versions ??
+      workshopVersionLister({ git: gitVersionLister(), npm: npmVersionLister(undefined, options.fetch) })
   }
 
   get #file() {
@@ -164,10 +173,15 @@ export class DesktopWorkshop {
   async #client(registry: string) {
     let client = this.#clients.get(registry)
     if (client) return client
-    const root = registry === OFFICIAL_REGISTRY ? this.#official : (await this.#load())[registry]?.root
-    if (!root) throw new Error('WORKSHOP_REGISTRY_UNKNOWN')
-    client = new WorkshopClient({ trustedRoot: root, store: this.#store, fetch: this.#fetch, now: this.#now })
-    if (client.registry !== registry) throw new Error('WORKSHOP_REGISTRY_INVALID')
+    const sites = registry === OFFICIAL_REGISTRY ? this.#officialSites : [(await this.#load())[registry]?.site]
+    if (!sites[0]) throw new Error('WORKSHOP_REGISTRY_UNKNOWN')
+    client = new WorkshopClient({
+      sites: sites as string[],
+      registry,
+      store: this.#store,
+      fetch: this.#fetch,
+      now: this.#now,
+    })
     this.#clients.set(registry, client)
     return client
   }
@@ -190,16 +204,15 @@ export class DesktopWorkshop {
   }
 
   /**
-   * Check a staged project before any environment commits it: no package version may be revoked by a trusted
-   * registry. Uses a fresh index when reachable within a short timeout, else the verified cache; a registry with
-   * neither is skipped. Local archives and development builds stay allowed, so digests are only checked for
-   * explicit workshop installs.
+   * Check a staged project before any environment commits it: no package version may be revoked by an added
+   * registry. Uses a fresh index when reachable within a short timeout, else the cache; a registry with neither is
+   * skipped. Local archives and development builds stay allowed.
    */
   async checkProject(directory: string, signal?: AbortSignal) {
     const registries = [OFFICIAL_REGISTRY, ...Object.keys(await this.#load())]
     const views: WorkshopView[] = []
     for (const registry of registries) {
-      // A registry removed while this check runs is no longer trusted.
+      // A registry removed while this check runs is no longer consulted.
       const client = await this.#client(registry).catch(() => undefined)
       if (!client) continue
       const view = await client
@@ -225,36 +238,32 @@ export class DesktopWorkshop {
         const stored = await this.#load()
         return {
           registries: [
-            { id: OFFICIAL_REGISTRY, site: OFFICIAL_WORKSHOP_SITE, official: true },
+            { id: OFFICIAL_REGISTRY, site: this.#officialSites[0], official: true },
             ...Object.entries(stored).map(([id, entry]) => ({
               id,
               site: entry.site,
               official: false,
               addedAt: entry.addedAt,
-              fingerprint: rootFingerprint(entry.root),
             })),
           ],
         }
       }
       case 'preview-registry': {
         exactKeys(input, ['action', 'site'])
-        const { root, fingerprint } = await fetchWorkshopRoot(siteField(input.site), this.#fetch)
-        return { id: root.registry, fingerprint, mirrors: root.mirrors, expires: root.expires }
+        const site = siteField(input.site)
+        const index = await fetchWorkshopIndex(site, this.#fetch)
+        return { id: index.registry, site, projects: index.projects.length, generatedAt: index.generatedAt }
       }
       case 'add-registry': {
-        exactKeys(input, ['action', 'site', 'fingerprint'])
+        exactKeys(input, ['action', 'site', 'id'])
         const site = siteField(input.site)
-        if (typeof input.fingerprint !== 'string') throw requestError()
-        const fetched = await fetchWorkshopRoot(site, this.#fetch)
-        if (fetched.fingerprint !== input.fingerprint) throw new Error('WORKSHOP_ROOT_CHANGED')
+        const id = registryField(input.id)
+        const index = await fetchWorkshopIndex(site, this.#fetch)
+        if (index.registry !== id) throw new Error('WORKSHOP_REGISTRY_MISMATCH')
         return this.#exclusive(async () => {
           const stored = await this.#load()
-          const id = fetched.root.registry
           if (id === OFFICIAL_REGISTRY || stored[id]) throw new Error('WORKSHOP_REGISTRY_EXISTS')
-          await this.#save({
-            ...stored,
-            [id]: { site, root: fetched.envelope, addedAt: new Date(this.#now?.() ?? Date.now()).toISOString() },
-          })
+          await this.#save({ ...stored, [id]: { site, addedAt: new Date(this.#now?.() ?? Date.now()).toISOString() } })
           return { id }
         })
       }
@@ -267,7 +276,7 @@ export class DesktopWorkshop {
           if (!removed) throw new Error('WORKSHOP_REGISTRY_UNKNOWN')
           await this.#save(rest)
           this.#clients.delete(registry)
-          await rm(join(this.#directory, 'trust', registry + '.json'), { force: true })
+          await rm(join(this.#directory, 'index', registry + '.json'), { force: true })
           return { id: registry }
         })
       }
@@ -283,26 +292,37 @@ export class DesktopWorkshop {
           revokedInstalled: await this.#installed(view),
         }
       }
+      case 'versions': {
+        exactKeys(input, ['action', 'registry', 'name'])
+        const name = stringField(input.name, 214)
+        const client = await this.#client(registryField(input.registry))
+        const view = (await client.cached()) ?? (await client.refresh())
+        const project = view.index.projects.find(item => item.name === name)
+        if (!project) throw new Error('WORKSHOP_PROJECT_UNKNOWN')
+        const versions = await this.#versions(project, AbortSignal.timeout(60_000))
+        return { versions: availableVersions(view.index, project, versions) }
+      }
       case 'install': {
-        exactKeys(input, ['action', 'registry', 'npm', 'version', 'environmentId'])
+        exactKeys(input, ['action', 'registry', 'name', 'version', 'environmentId'])
+        const name = stringField(input.name, 214)
+        const version = stringField(input.version)
         if (
-          typeof input.npm !== 'string' ||
-          typeof input.version !== 'string' ||
-          (input.environmentId !== undefined &&
-            (typeof input.environmentId !== 'string' ||
-              !environmentIdPattern.test(input.environmentId) ||
-              input.environmentId === 'default'))
+          input.environmentId !== undefined &&
+          (typeof input.environmentId !== 'string' ||
+            !environmentIdPattern.test(input.environmentId) ||
+            input.environmentId === 'default')
         )
           throw requestError()
         const view = await (await this.#client(registryField(input.registry))).refresh()
-        const target = resolveWorkshopRelease(view, input.npm, input.version)
+        const target = resolveWorkshopTarget(view, name, version)
         const checkers = await this.#checkers(view)
-        const spec = `${target.project.npm}@${target.release.version}`
+        // The spec names the declared source, so npm fetches the root from that repository or registry.
+        const spec = workshopPackageSpec(target.project, target.version)
         if (target.project.kind === 'package') {
           if (input.environmentId !== undefined) throw requestError()
-          if (hostProvided({ name: target.project.npm })) {
+          if (hostProvided(target.project)) {
             const shipped = (await this.#host.listPackages()).find(
-              item => item.name === target.project.npm && item.version === target.release.version,
+              item => item.name === target.project.name && item.version === target.version,
             )
             if (shipped) return { packageId: shipped.id }
           }
@@ -318,11 +338,7 @@ export class DesktopWorkshop {
           input.environmentId,
           async recipe => {
             const pinned = await lockedPackages(recipe.directory)
-            verifyWorkshopGraph(view, target, [
-              { name: target.project.npm, version: target.release.version, integrity: recipe.integrity },
-              ...pinned,
-            ])
-            for (const other of checkers.slice(1)) verifyWorkshopDependencies(other, pinned)
+            for (const checker of checkers) verifyWorkshopDependencies(checker, pinned, { hostProvided })
           },
           graph => {
             for (const checker of checkers) verifyWorkshopDependencies(checker, graph, { hostProvided })
@@ -332,8 +348,4 @@ export class DesktopWorkshop {
     }
     throw requestError()
   }
-}
-
-function rootFingerprint(root: SignedEnvelope<unknown>) {
-  return sha256Hex(new TextEncoder().encode(canonicalJson(root)))
 }

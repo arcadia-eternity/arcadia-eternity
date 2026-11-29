@@ -14,7 +14,7 @@ type GitStatus = Extract<GitResult, { hasRemote: boolean }> | { repository: fals
 type GitInput = Record<string, unknown> & { operation: string }
 type GitTokenProvider = Parameters<AuthorApi['cloneAuthorRepository']>[3]
 export type AuthorGitHubTarget = Extract<GitResult, { repository: string }>
-export type VerifiedAuthorGitHubTarget = AuthorGitHubTarget & { head: string; integrity: string }
+export type VerifiedAuthorGitHubTarget = AuthorGitHubTarget & { head: string; branch: string; integrity: string }
 
 interface AuthorProjectEntry {
   id: string
@@ -259,7 +259,7 @@ export class AuthorWorkspaces {
     this.#transfers.get(id)?.abort()
   }
   async git(id: string, input: { operation: 'status' }): Promise<GitStatus>
-  async git(id: string, input: { operation: 'push-target' | 'tag-target' }): Promise<string>
+  async git(id: string, input: { operation: 'push-target' }): Promise<string>
   async git(id: string, input: GitInput, tokenFor?: GitTokenProvider): Promise<GitResult>
   async git(id: string, input: GitInput, tokenFor?: GitTokenProvider) {
     const session = await this.session(id)
@@ -270,13 +270,7 @@ export class AuthorWorkspaces {
         if (session.jobs.list().some(job => ['running', 'queued'].includes(job.state)))
           throw new Error('请等创作任务结束后再拉取')
       }
-      if (input.operation === 'tag') {
-        const { job } = await this.#verifiedPack(session, input.jobId as string)
-        if (job.kind !== 'release') throw new Error('请先完成发行检查')
-        const manifest = JSON.parse((await session.workspace.read('package.json')).text)
-        return authorGit(session.workspace, { operation: 'tag', tag: 'v' + manifest.version })
-      }
-      if (!['fetch', 'pull', 'push', 'push-tag'].includes(input.operation)) return authorGit(session.workspace, input)
+      if (!['fetch', 'pull', 'push'].includes(input.operation)) return authorGit(session.workspace, input)
       const controller = new AbortController()
       this.#transfers.set(id, controller)
       try {
@@ -296,12 +290,13 @@ export class AuthorWorkspaces {
     const { job, filename, integrity } = await this.#verifiedPack(session, jobId)
     if (
       !target?.head ||
-      !target.tagged ||
+      !target.branch ||
+      !target.clean ||
       job.kind !== 'release' ||
       session.workspace.hasDirtyFiles ||
       target.filename !== filename
     )
-      throw new Error('请先保存、完成发行检查并为当前提交创建版本标签。')
+      throw new Error('请先保存、提交并完成发行检查。')
     return { ...target, integrity }
   }
   async create(name: string, arcadiaRange?: string) {

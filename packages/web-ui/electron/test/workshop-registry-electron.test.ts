@@ -8,34 +8,21 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { fileURLToPath, pathToFileURL } from 'node:url'
 import { promisify } from 'node:util'
-import {
-  OFFICIAL_WORKSHOP_ROOT,
-  WorkshopClient,
-  canonicalJson,
-  generateSigningKey,
-  importSigningKey,
-  sha256Hex,
-  signEnvelope,
-} from '@arcadia-eternity/pack-loader/workshop'
+import { OFFICIAL_REGISTRY, OFFICIAL_WORKSHOP_SITES, WorkshopClient } from '@arcadia-eternity/pack-loader/workshop'
 
 const require = createRequire(import.meta.url)
-const DEMO = { title: '工坊投稿测试包', npm: '@yuuinih/arcadia-workshop-demo', version: '0.1.2' }
-const PORTS = [8443, 8444]
-const encode = (value: unknown) => new TextEncoder().encode(canonicalJson(value))
+const DEMO = { title: '工坊投稿测试包', name: '@yuuinih/arcadia-workshop-demo', version: '0.1.2' }
+const PORT = 8443
 const memoryStore = () => {
   const states = new Map()
   return {
     read: async (id: string) => states.get(id),
-    update: async (id: string, f: (s: unknown) => unknown) => {
-      const next = await f(states.get(id))
-      if (next) states.set(id, next)
-      return next
-    },
+    write: async (id: string, value: unknown) => void states.set(id, value),
   }
 }
 
 test(
-  'actual Electron window trusts a third-party registry, falls back to its mirror and applies its revocations',
+  'actual Electron window adds a third-party index, browses it offline and applies its revocations',
   { timeout: 900000, skip: process.env.ARCADIA_LIVE_WORKSHOP_GUI !== '1' },
   async t => {
     const { _electron, expect: playwrightExpect } = require('playwright/test')
@@ -43,70 +30,37 @@ test(
     const origin = process.env.ARCADIA_DESKTOP_GUI_URL ?? 'http://127.0.0.1:5183'
     assert.ok((await fetch(origin, { signal: AbortSignal.timeout(5000) })).ok, 'Start the renderer first')
     const root = await mkdtemp(join(tmpdir(), 'arcadia-workshop-registry-gui-'))
-    const servers: (Server | undefined)[] = []
+    let server: Server | undefined
     t.after(async () => {
-      for (const server of servers) server?.closeAllConnections()
-      await Promise.all(servers.map(server => server && new Promise(resolve => server.close(resolve))))
+      server?.closeAllConnections()
+      if (server) await new Promise(resolve => server!.close(resolve))
       await rm(root, { recursive: true, force: true })
     })
 
-    // Republish the live official listing of the demo package under a local registry identity.
-    const official = await new WorkshopClient({ trustedRoot: OFFICIAL_WORKSHOP_ROOT, store: memoryStore() }).refresh()
+    // Republish the live official declaration of the demo package under a local registry identity.
+    const official = await new WorkshopClient({
+      sites: OFFICIAL_WORKSHOP_SITES,
+      registry: OFFICIAL_REGISTRY,
+      store: memoryStore(),
+    }).refresh()
     assert.equal(official.freshness, 'fresh')
-    const listed = official.index.projects.find(project => project.npm === DEMO.npm)
-    assert.ok(listed?.releases.some(release => release.version === DEMO.version))
-
-    const rootKey = await importSigningKey((await generateSigningKey()).pkcs8)
-    const snapshotKey = await importSigningKey((await generateSigningKey()).pkcs8)
-    const bases = PORTS.map(port => `https://localhost:${port}/`)
-    const now = Date.now()
-    const trustedRoot = await signEnvelope(
-      {
-        type: 'root',
-        spec: 1,
-        registry: 'local-community',
-        version: 1,
-        expires: new Date(now + 30 * 86_400_000).toISOString(),
-        keys: { [rootKey.keyid]: rootKey.publicKey, [snapshotKey.keyid]: snapshotKey.publicKey },
-        roles: {
-          root: { keyids: [rootKey.keyid], threshold: 1 },
-          snapshot: { keyids: [snapshotKey.keyid], threshold: 1 },
-        },
-        mirrors: bases,
-      },
-      [rootKey],
-    )
-    const files = new Map<string, Uint8Array>([['/root/1.json', encode(trustedRoot)]])
-    async function publish(version: number, revocations: unknown[]) {
-      const bytes = encode({
-        type: 'index',
-        spec: 1,
-        registry: 'local-community',
-        generatedAt: new Date().toISOString(),
-        projects: [{ ...listed, id: 'local.workshop-demo', official: false }],
-        revocations,
-      })
-      const sha256 = sha256Hex(bytes)
-      files.set(`/objects/${sha256}.json`, bytes)
-      files.set(
-        '/snapshot.json',
-        encode(
-          await signEnvelope(
-            {
-              type: 'snapshot',
-              spec: 1,
-              registry: 'local-community',
-              version,
-              rootVersion: 1,
-              expires: new Date(Date.now() + 7 * 86_400_000).toISOString(),
-              index: { path: `objects/${sha256}.json`, sha256, length: bytes.length },
-            },
-            [snapshotKey],
-          ),
-        ),
+    const listed = official.index.projects.find(project => project.name === DEMO.name)
+    assert.ok(listed)
+    const site = `https://localhost:${PORT}/`
+    let index = new Uint8Array()
+    function publish(revocations: unknown[]) {
+      index = new TextEncoder().encode(
+        JSON.stringify({
+          type: 'index',
+          spec: 2,
+          registry: 'local-community',
+          generatedAt: new Date().toISOString(),
+          projects: [{ ...listed, id: 'local.workshop-demo', official: false }],
+          revocations,
+        }),
       )
     }
-    await publish(1, [])
+    publish([])
 
     const config = join(root, 'openssl.conf'),
       key = join(root, 'key.pem'),
@@ -121,26 +75,22 @@ test(
       { timeout: 10000 },
     )
     const tls = { key: await readFile(key), cert: await readFile(cert) }
-    const requests: string[] = []
-    const start = (index: number) =>
+    const start = () =>
       new Promise<void>((resolve, reject) => {
-        const server = createServer(tls, (request, response) => {
-          requests.push(PORTS[index] + (request.url ?? ''))
-          const body = files.get(new URL(request.url ?? '/', 'https://localhost').pathname)
-          response.writeHead(body ? 200 : 404, { 'content-type': 'application/json', 'cache-control': 'no-store' })
-          response.end(body)
+        server = createServer(tls, (request, response) => {
+          const found = new URL(request.url ?? '/', site).pathname === '/index.json'
+          response.writeHead(found ? 200 : 404, { 'content-type': 'application/json', 'cache-control': 'no-store' })
+          response.end(found ? index : undefined)
         })
         server.once('error', reject)
-        server.listen(PORTS[index], '127.0.0.1', () => resolve())
-        servers[index] = server
+        server.listen(PORT, '127.0.0.1', () => resolve())
       })
-    const stop = async (index: number) => {
-      const server = servers[index]
-      servers[index] = undefined
+    const stop = async () => {
       server?.closeAllConnections()
-      if (server) await new Promise(resolve => server.close(resolve))
+      if (server) await new Promise(resolve => server!.close(resolve))
+      server = undefined
     }
-    await Promise.all(PORTS.map((_, index) => start(index)))
+    await start()
 
     const entry = join(root, 'entry.mjs')
     const main = pathToFileURL(fileURLToPath(new URL('../main.ts', import.meta.url))).href
@@ -175,32 +125,24 @@ test(
       await page.locator('.registry-select').click()
       await page.getByRole('option', { name: 'local-community', exact: true }).click()
     }
-    const fingerprint = sha256Hex(encode(trustedRoot))
 
     let { application, page } = await launch()
     try {
       await page.goto(origin + '/workshop')
       await page.getByRole('button', { name: '工坊源', exact: true }).click()
       const dialog = page.getByRole('dialog', { name: '工坊源' })
-      await dialog.getByRole('textbox', { name: '工坊源地址' }).fill(bases[0])
-      await dialog.getByRole('button', { name: '读取根密钥' }).click()
-      const preview = dialog.getByRole('region', { name: '根密钥' })
-      await expect(preview.getByText(fingerprint)).toBeVisible()
+      await dialog.getByRole('textbox', { name: '工坊源地址' }).fill(site)
+      await dialog.getByRole('button', { name: '读取', exact: true }).click()
+      const preview = dialog.getByRole('region', { name: '工坊源' })
       await expect(preview.getByText('local-community', { exact: true })).toBeVisible()
-      await preview.getByRole('button', { name: '信任此工坊源' }).click()
+      await preview.getByRole('button', { name: '添加', exact: true }).click()
       await expect(dialog.getByRole('list', { name: '已添加的工坊源' }).getByText('local-community')).toBeVisible()
       await application.close()
 
-      // The trusted root survives a restart; the primary mirror is down, so the second one serves the index.
+      // The added index survives a restart.
       ;({ application, page } = await launch())
-      await stop(0)
-      requests.length = 0
-      const fallback = await workshop(page, { action: 'refresh', registry: 'local-community' })
-      assert.equal(fallback.result?.freshness, 'fresh', JSON.stringify(fallback))
-      assert.ok(
-        requests.some(url => url.startsWith('8444/snapshot.json')),
-        requests.join(),
-      )
+      const fresh = await workshop(page, { action: 'refresh', registry: 'local-community' })
+      assert.equal(fresh.result?.freshness, 'fresh', JSON.stringify(fresh))
 
       await page.goto(origin + '/workshop')
       await chooseRegistry(page)
@@ -214,8 +156,8 @@ test(
       await expect(detail.getByText(`已安装 ${DEMO.title} ${DEMO.version}`)).toBeVisible({ timeout: 240000 })
       await page.keyboard.press('Escape')
 
-      // Every mirror offline: the verified cache still lists projects but cannot authorize an install.
-      await stop(1)
+      // The index offline: the cache still lists projects but cannot authorize an install.
+      await stop()
       await page.getByRole('button', { name: '刷新', exact: true }).click()
       await expect(page.getByRole('alert').filter({ hasText: '已显示离线缓存' })).toBeVisible()
       await page
@@ -226,7 +168,7 @@ test(
       const offline = await workshop(page, {
         action: 'install',
         registry: 'local-community',
-        npm: DEMO.npm,
+        name: DEMO.name,
         version: DEMO.version,
       })
       assert.match(JSON.stringify(offline), /WORKSHOP_INDEX_STALE/)
@@ -240,14 +182,14 @@ test(
         .poll(async () => (await snapshot(page)).operations.find(job => job.kind === 'environment.apply')?.status)
         .toBe('succeeded')
       const library = await page.evaluate(() => window.arcadiaDesktop.listContentPackages())
-      const installed = library.packages.find(item => item.name === DEMO.npm)
+      const installed = library.packages.find(item => item.name === DEMO.name)
       assert.ok(installed)
       const copy = (await snapshot(page)).environments.find(item => !item.builtin)
       const added = await page.evaluate(input => window.arcadiaDesktop.localEnvironment(input), {
         action: 'add-package',
         environmentId: copy.document.id,
         expectedRevision: copy.revision,
-        name: DEMO.npm,
+        name: DEMO.name,
         version: DEMO.version,
       })
       const waitFor = async (operationId: string) => {
@@ -260,16 +202,14 @@ test(
       }
       assert.equal((await waitFor(added.result.operationId)).status, 'succeeded')
 
-      // The registry revokes the installed release.
-      await publish(2, [
-        { npm: DEMO.npm, version: DEMO.version, reason: '本地撤销验收', revokedAt: new Date().toISOString() },
-      ])
-      await start(0)
+      // The index revokes the installed version.
+      publish([{ name: DEMO.name, version: DEMO.version, reason: '本地撤销验收', revokedAt: new Date().toISOString() }])
+      await start()
       await page.goto(origin + '/workshop')
       await chooseRegistry(page)
       await page.getByRole('button', { name: '刷新', exact: true }).click()
       await expect(
-        page.getByRole('alert').filter({ hasText: `${DEMO.npm} ${DEMO.version} 已撤销 · 本地撤销验收` }),
+        page.getByRole('alert').filter({ hasText: `${DEMO.name} ${DEMO.version} 已撤销 · 本地撤销验收` }),
       ).toBeVisible()
 
       // Committing the environment again is refused and leaves the previous revision in place.

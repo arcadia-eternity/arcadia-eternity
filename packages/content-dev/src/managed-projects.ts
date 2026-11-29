@@ -12,7 +12,8 @@ export {
   installServerBaseUpdate,
 } from './package-updates.ts'
 import { isDeepStrictEqual, promisify } from 'node:util'
-import { satisfies, valid, validRange } from 'semver'
+import { satisfies, valid } from 'semver'
+import { isInstallSpec, isPinnedSource } from './dependency-specs.ts'
 import {
   inspectNpmProject,
   resolveNpmInvocation,
@@ -70,12 +71,7 @@ function checkDependencySpecs(manifest: UnknownRecord) {
     const entries = manifest[field]
     if (!isRecord(entries)) throw contentError('INSTALL_DEPENDENCY_INVALID')
     for (const [name, range] of Object.entries(entries)) {
-      if (
-        !packageName.test(name) ||
-        typeof range !== 'string' ||
-        (!validRange(range) && !/^file:candidates\/[a-zA-Z0-9_.-]+\.tgz$/.test(range))
-      )
-        throw contentError('INSTALL_DEPENDENCY_SOURCE_FORBIDDEN')
+      if (!packageName.test(name) || !isInstallSpec(range)) throw contentError('INSTALL_DEPENDENCY_SOURCE_FORBIDDEN')
     }
   }
 }
@@ -91,10 +87,7 @@ export function checkLock(lock: unknown, candidates = false): void {
     )
       throw contentError('INSTALL_LOCK_INVALID')
     if (typeof entry.resolved !== 'string') continue
-    if (candidates && /^file:candidates\/[a-zA-Z0-9_.-]+\.tgz$/.test(entry.resolved)) continue
-    const url = new URL(entry.resolved)
-    if (url.protocol !== 'https:' || url.username || url.password)
-      throw contentError('INSTALL_DEPENDENCY_SOURCE_FORBIDDEN')
+    if (!isPinnedSource(entry, candidates)) throw contentError('INSTALL_DEPENDENCY_SOURCE_FORBIDDEN')
   }
 }
 /** No inherited npm configuration, loader hooks, or author script can alter install behavior. */
@@ -109,6 +102,9 @@ export function installationEnvironment(cache: string, configuration: string): R
     npm_config_userconfig: configuration,
     npm_config_globalconfig: configuration + '.global',
     npm_config_ignore_scripts: 'true',
+    // npm 12 refuses Git and remote tarball dependencies by default; both are supported workshop distributions.
+    npm_config_allow_git: 'all',
+    npm_config_allow_remote: 'all',
     npm_config_engine_strict: 'true',
     npm_config_strict_peer_deps: 'true',
     npm_config_force: 'false',
@@ -205,7 +201,7 @@ export class ManagedProjects {
     checkDependencySpecs({ dependencies: metadata.devDependencies })
     for (const field of ['dependencies', 'devDependencies', 'optionalDependencies', 'peerDependencies']) {
       const specs = metadata[field]
-      if (isRecord(specs) && Object.values(specs).some(value => typeof value !== 'string' || !validRange(value)))
+      if (isRecord(specs) && Object.values(specs).some(value => !isInstallSpec(value, false)))
         throw contentError('INSTALL_DEPENDENCY_SOURCE_FORBIDDEN')
     }
     if (previous) checkLock(JSON.parse(previous))
@@ -452,12 +448,7 @@ export class ManagedProjects {
         throw contentError('INSTALL_PACKAGE_LIMIT')
       const dependencies: Record<string, string> = {}
       for (const [name, range] of Object.entries(document.packages)) {
-        if (
-          typeof range !== 'string' ||
-          range.length > 256 ||
-          (!validRange(range) && !/^file:candidates\/[a-zA-Z0-9_.-]+\.tgz$/.test(range))
-        )
-          throw contentError('INSTALL_VERSION_INVALID')
+        if (!isInstallSpec(range)) throw contentError('INSTALL_VERSION_INVALID')
         dependencies[name] = range
       }
       const baseName = '@arcadia-eternity/data-pack-base'

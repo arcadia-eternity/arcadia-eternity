@@ -2,56 +2,60 @@ import { randomUUID } from 'node:crypto'
 import { mkdir, readFile, rm } from 'node:fs/promises'
 import { isAbsolute, join } from 'node:path'
 import { acquireAuthorEnvironment } from '@arcadia-eternity/content-sdk/management-workspace'
-import { fileWorkshopTrustStore, inspectNpmProject } from '@arcadia-eternity/pack-loader/node'
+import { fileWorkshopCacheStore, inspectNpmProject } from '@arcadia-eternity/pack-loader/node'
 import {
-  OFFICIAL_WORKSHOP_ROOT,
+  OFFICIAL_REGISTRY,
+  OFFICIAL_WORKSHOP_SITES,
   WorkshopClient,
-  canonicalJson,
-  parseEnvelope,
-  parseRoot,
-  resolveWorkshopRelease,
+  assertGraphNotRevoked,
+  parseLockedGit,
+  registryIdPattern,
+  resolveWorkshopTarget,
   revocationFor,
-  sha256Hex,
-  verifyThreshold,
   verifyWorkshopDependencies,
   verifyWorkshopGraph,
-  type SignedEnvelope,
+  workshopDependencySpec,
+  workshopSite,
   type WorkshopFetch,
   type WorkshopGraphPackage,
   type WorkshopInstallTarget,
   type WorkshopView,
 } from '@arcadia-eternity/pack-loader/workshop'
 import type { EnvironmentDocument } from '@arcadia-eternity/content-sdk/management-workspace'
-import { publicWorkshopFetch } from './workshop-fetch'
+import { assertPublicHost, publicWorkshopFetch } from './workshop-fetch'
 
 /**
- * `required`: every install needs a fresh signed index. `available`: use a fresh index, else the verified offline
- * cache; with neither, installs proceed unchecked. `off`: no checks. Explicit workshop installs always need a fresh
- * index of the registry they install from.
+ * `required`: every install needs a fresh index. `available`: use a fresh index, else the offline cache; with
+ * neither, installs proceed unchecked. `off`: no checks. Explicit workshop installs always need a fresh index of
+ * the registry they install from.
  */
 export type WorkshopCheckMode = 'required' | 'available' | 'off'
 
 export interface WorkshopGraphCheck {
-  /** Rejects an installed project whose graph contains revoked or tampered registry releases. */
+  /** Rejects an installed project whose graph contains a revoked version. */
   check(directory: string, signal?: AbortSignal): Promise<void>
 }
 
-/** An exact registry release selected through the management API. */
+/** An exact version of a listed project selected through the management API. */
 export interface WorkshopTarget {
   registry: string
-  npm: string
+  name: string
   version: string
 }
 
 export interface WorkshopRecipe {
   document: EnvironmentDocument
   directory: string
-  integrity?: string
 }
 
-const OFFICIAL_REGISTRY = 'official'
+/** A third-party index the host operator added. */
+export interface HostRegistry {
+  id: string
+  site: string
+}
+
 const BASE_PACKAGE = '@arcadia-eternity/data-pack-base'
-/** The host always stages the official base from its own shipped or cached copy, so its archive digest differs. */
+/** The host always stages the official base from its own shipped or cached copy. */
 const hostProvided = (item: { name: string }) => item.name === BASE_PACKAGE
 const failure = (code: string, status = 422, message?: string): never => {
   throw Object.assign(new Error(message ?? code), { code, status })
@@ -66,22 +70,22 @@ async function lockedPackages(directory: string): Promise<WorkshopGraphPackage[]
     if ((error as NodeJS.ErrnoException).code === 'ENOENT') return []
     throw error
   }
-  const packages = (lock as { packages?: Record<string, { version?: unknown; integrity?: unknown }> }).packages ?? {}
+  const packages = (lock as { packages?: Record<string, { version?: unknown; resolved?: unknown }> }).packages ?? {}
   return Object.entries(packages).flatMap(([location, entry]) => {
     const name = /(?:^|\/)node_modules\/((?:@[^/]+\/)?[^/]+)$/.exec(location)?.[1]
     return name && typeof entry.version === 'string'
-      ? [{ name, version: entry.version, integrity: typeof entry.integrity === 'string' ? entry.integrity : undefined }]
+      ? [{ name, version: entry.version, ...(typeof entry.resolved === 'string' && { resolved: entry.resolved }) }]
       : []
   })
 }
 
 /**
- * An explicit install may only bring in releases some trusted registry lists; the per-registry checks have already
- * matched each listed package's version and integrity. Host-provided packages are staged from the host's own copy.
+ * An explicit install may only bring in projects some index lists; the per-index checks have already matched each
+ * listed package to its declared source. Host-provided packages are staged from the host's own copy.
  */
 function requireListed(views: readonly WorkshopView[], graph: readonly WorkshopGraphPackage[]) {
   const unlisted = graph.filter(
-    item => !hostProvided(item) && !views.some(view => view.index.projects.some(project => project.npm === item.name)),
+    item => !hostProvided(item) && !views.some(view => view.index.projects.some(project => project.name === item.name)),
   )
   if (unlisted.length)
     failure(
@@ -94,12 +98,12 @@ function requireListed(views: readonly WorkshopView[], graph: readonly WorkshopG
     )
 }
 
-/** Official-registry graph checks only; `off` disables them. */
+/** Official-index revocation checks only; `off` disables them. */
 export function createWorkshopGraphCheck(options: {
   mode: WorkshopCheckMode
   directory: string
   offline?: boolean
-  trustedRoot?: SignedEnvelope<unknown>
+  officialSites?: string[]
   fetch?: WorkshopFetch
   now?: () => number
   onUnavailable?: (error: unknown) => void
@@ -109,27 +113,24 @@ export function createWorkshopGraphCheck(options: {
   return new ServerWorkshop({ ...rest, ...(onUnavailable && { onUnavailable: (_, error) => onUnavailable(error) }) })
 }
 
-/** Verify a host-pinned third-party root: a self-signed, unexpired root of a registry other than the official one. */
-export async function parseHostRegistryRoots(value: unknown, now = Date.now()) {
+/** Host configuration of third-party indexes: `[{ "id": "community", "site": "https://example.org/workshop/" }]`. */
+export function parseHostRegistries(value: unknown): HostRegistry[] {
   const list = Array.isArray(value) ? value : (value as { registries?: unknown } | null)?.registries
   if (!Array.isArray(list) || list.length > 32) throw new Error('WORKSHOP_REGISTRIES_INVALID')
-  const roots: SignedEnvelope<unknown>[] = []
   const ids = new Set<string>([OFFICIAL_REGISTRY])
-  for (const item of list) {
-    const envelope = parseEnvelope((item as { root?: unknown } | null)?.root ?? item)
-    const root = parseRoot(envelope.signed)
-    if (ids.has(root.registry)) throw new Error('WORKSHOP_REGISTRY_EXISTS')
-    await verifyThreshold(envelope as SignedEnvelope<{ type: string }>, root.keys, root.roles.root)
-    if (Date.parse(root.expires) <= now) throw new Error('WORKSHOP_ROOT_EXPIRED')
-    ids.add(root.registry)
-    roots.push(envelope as SignedEnvelope<unknown>)
-  }
-  return roots
+  return list.map(item => {
+    const { id, site, ...rest } = (item ?? {}) as Record<string, unknown>
+    if (typeof id !== 'string' || !registryIdPattern.test(id) || typeof site !== 'string' || Object.keys(rest).length)
+      throw new Error('WORKSHOP_REGISTRIES_INVALID')
+    if (ids.has(id)) throw new Error('WORKSHOP_REGISTRY_EXISTS')
+    ids.add(id)
+    return { id, site: workshopSite(site) }
+  })
 }
 
 /**
- * Signed registries for a standalone server: the bundled official root plus third-party roots pinned in host
- * configuration. Remote callers select only registry IDs; they can never add a root or a mirror.
+ * Workshop indexes for a standalone server: the official index plus third-party indexes from host configuration.
+ * Remote callers select only registry IDs; they can never add an index.
  */
 export class ServerWorkshop implements WorkshopGraphCheck {
   readonly #options: {
@@ -144,47 +145,52 @@ export class ServerWorkshop implements WorkshopGraphCheck {
       destination: string,
       signal: AbortSignal,
     ) => Promise<WorkshopRecipe & { name?: string; version?: string }>
+    checkHost: (host: string) => Promise<void>
     onUnavailable?: (registry: string, error: unknown) => void
   }
   readonly #clients = new Map<string, WorkshopClient>()
-  readonly #fingerprints = new Map<string, string>()
+  readonly #sites = new Map<string, string>()
 
   constructor(options: {
     mode: WorkshopCheckMode
     /** Host switch for explicit installs through management; graph checks still run when it is off. Default on. */
     install?: boolean
-    /** Trust state and recipe staging. */
+    /** Index cache and recipe staging. */
     directory: string
     offline?: boolean
-    /** Host acquisition policy; without it only official projects of the official registry can be installed. */
+    /** Host acquisition policy; without it only official projects of the official index can be installed. */
     allowThirdPartyContent?: boolean
-    trustedRoot?: SignedEnvelope<unknown>
-    /** Third-party roots from host configuration, already checked with `parseHostRegistryRoots`. */
-    registries?: readonly SignedEnvelope<unknown>[]
+    officialSites?: string[]
+    /** Third-party indexes from host configuration, already checked with `parseHostRegistries`. */
+    registries?: readonly HostRegistry[]
     /** Defaults to HTTPS requests that only reach public addresses. */
     fetch?: WorkshopFetch
     now?: () => number
     /** npm registry and cache used to download environment recipes. */
     npm?: { registry?: string; cache?: string }
-    /** Replaces the npm download of an environment recipe, for hosts with their own acquisition. */
+    /** Replaces the download of an environment recipe, for hosts with their own acquisition. */
     acquire?: (
       target: WorkshopInstallTarget,
       destination: string,
       signal: AbortSignal,
     ) => Promise<WorkshopRecipe & { name?: string; version?: string }>
+    /** Refuses Git hosts that resolve to non-public addresses before npm contacts them. */
+    checkHost?: (host: string) => Promise<void>
     onUnavailable?: (registry: string, error: unknown) => void
   }) {
     if (!isAbsolute(options.directory)) throw new Error('WORKSHOP_DIRECTORY_INVALID')
-    this.#options = { ...options, install: options.install ?? true }
-    const store = fileWorkshopTrustStore(join(options.directory, 'trust'))
+    this.#options = { ...options, install: options.install ?? true, checkHost: options.checkHost ?? assertPublicHost }
+    const store = fileWorkshopCacheStore(join(options.directory, 'index'))
     const fetch = options.fetch ?? publicWorkshopFetch
-    for (const root of [options.trustedRoot ?? OFFICIAL_WORKSHOP_ROOT, ...(options.registries ?? [])]) {
-      const client = new WorkshopClient({ trustedRoot: root, store, fetch, now: options.now })
-      if (this.#clients.has(client.registry)) throw new Error('WORKSHOP_REGISTRY_EXISTS')
-      this.#clients.set(client.registry, client)
-      this.#fingerprints.set(client.registry, sha256Hex(new TextEncoder().encode(canonicalJson(root))))
+    const entries: [string, string[]][] = [
+      [OFFICIAL_REGISTRY, options.officialSites ?? OFFICIAL_WORKSHOP_SITES],
+      ...(options.registries ?? []).map(item => [item.id, [item.site]] as [string, string[]]),
+    ]
+    for (const [registry, sites] of entries) {
+      if (this.#clients.has(registry)) throw new Error('WORKSHOP_REGISTRY_EXISTS')
+      this.#clients.set(registry, new WorkshopClient({ sites, registry, store, fetch, now: options.now }))
+      this.#sites.set(registry, workshopSite(sites[0]))
     }
-    if (!this.#clients.has(OFFICIAL_REGISTRY)) throw new Error('WORKSHOP_REGISTRY_INVALID')
   }
 
   get installEnabled() {
@@ -192,11 +198,7 @@ export class ServerWorkshop implements WorkshopGraphCheck {
   }
 
   registries() {
-    return [...this.#clients.keys()].map(id => ({
-      id,
-      official: id === OFFICIAL_REGISTRY,
-      fingerprint: this.#fingerprints.get(id)!,
-    }))
+    return [...this.#clients.keys()].map(id => ({ id, official: id === OFFICIAL_REGISTRY, site: this.#sites.get(id)! }))
   }
 
   #client(registry: string) {
@@ -205,7 +207,7 @@ export class ServerWorkshop implements WorkshopGraphCheck {
     return client!
   }
 
-  /** Cached view when one exists and `refresh` is false; otherwise the latest verified view. */
+  /** Cached view when one exists and `refresh` is false; otherwise the latest view. */
   async view(registry: string, refresh: boolean, signal?: AbortSignal): Promise<WorkshopView> {
     const client = this.#client(registry)
     if (this.#options.offline) return (await client.cached()) ?? failure('WORKSHOP_INDEX_UNAVAILABLE', 409)
@@ -216,7 +218,7 @@ export class ServerWorkshop implements WorkshopGraphCheck {
     return client.refresh(signal)
   }
 
-  /** Views for the host graph check: every registry, following the configured mode. */
+  /** Views for the host graph check: every index, following the configured mode. */
   async #checkViews(signal?: AbortSignal) {
     const views: WorkshopView[] = []
     for (const [registry, client] of this.#clients) {
@@ -240,30 +242,33 @@ export class ServerWorkshop implements WorkshopGraphCheck {
     return views
   }
 
+  /** Any environment apply: no installed version may be revoked. Local archives and other sources stay allowed. */
   async check(directory: string, signal?: AbortSignal) {
     if (this.#options.mode === 'off') return
     const views = await this.#checkViews(signal)
     if (!views.length) return
     const inspection = await inspectNpmProject(directory)
     signal?.throwIfAborted()
-    for (const view of views) verifyWorkshopDependencies(view, inspection.packages, { hostProvided, allowStale: true })
+    for (const view of views) assertGraphNotRevoked(view, inspection.packages)
   }
 
-  /** A fresh, unrevoked exact release. The official base is staged by the host and is never installed this way. */
+  /** A fresh, unrevoked exact version. The official base is staged by the host and is never installed this way. */
   async resolve(target: WorkshopTarget, signal?: AbortSignal) {
     if (!this.#options.install) failure('WORKSHOP_INSTALL_DISABLED', 403)
     if (this.#options.offline) failure('WORKSHOP_OFFLINE', 409)
     const view = await this.#client(target.registry).refresh(signal)
     if (view.freshness !== 'fresh') failure('WORKSHOP_INDEX_STALE', 409, view.error?.code)
-    const resolved = resolveWorkshopRelease(view, target.npm, target.version)
-    if (hostProvided({ name: resolved.project.npm })) failure('WORKSHOP_HOST_PROVIDED', 409)
-    // Official projects come only from the bundled official registry.
+    const resolved = resolveWorkshopTarget(view, target.name, target.version)
+    if (hostProvided(resolved.project)) failure('WORKSHOP_HOST_PROVIDED', 409)
+    // Official projects come only from the official index.
     const official = view.registry === OFFICIAL_REGISTRY && resolved.project.official
     if (!official && !this.#options.allowThirdPartyContent) failure('THIRD_PARTY_CONTENT_NOT_AUTHORIZED', 403)
-    return { view, target: resolved, official }
+    if (resolved.project.source.type === 'git')
+      await this.#options.checkHost(new URL(resolved.project.source.url).hostname)
+    return { view, target: resolved, official, spec: workshopDependencySpec(resolved.project, resolved.version) }
   }
 
-  /** Fresh views of other registries that are reachable now, checked alongside the target registry. */
+  /** Fresh views of other indexes that are reachable now, checked alongside the target index. */
   async #others(registry: string, signal?: AbortSignal) {
     const views: WorkshopView[] = []
     for (const [id, client] of this.#clients) {
@@ -276,11 +281,11 @@ export class ServerWorkshop implements WorkshopGraphCheck {
   }
 
   /**
-   * Download an environment recipe and confirm its archive and pinned lock against the signed release. The caller
-   * owns the returned directory and must call `release`.
+   * Download an environment recipe from its declared source and check its pinned lock. The caller owns the returned
+   * directory and must call `release`.
    */
   async acquireEnvironment(resolved: Awaited<ReturnType<ServerWorkshop['resolve']>>, signal: AbortSignal) {
-    const { view, target } = resolved
+    const { view, target, spec } = resolved
     if (target.project.kind !== 'environment') failure('WORKSHOP_KIND_MISMATCH', 409)
     const staging = join(this.#options.directory, 'staging')
     await mkdir(staging, { recursive: true, mode: 0o700 })
@@ -290,23 +295,27 @@ export class ServerWorkshop implements WorkshopGraphCheck {
       const acquired = this.#options.acquire
         ? await this.#options.acquire(target, directory, signal)
         : await acquireAuthorEnvironment(
-            { kind: 'npm', name: target.project.npm, version: target.release.version },
+            {
+              kind: 'npm',
+              name: target.project.name,
+              version: target.version,
+              ...(spec !== target.version && { spec }),
+            },
             directory,
             { signal, offline: false, cache: this.#options.npm?.cache, registry: this.#options.npm?.registry },
           )
       signal.throwIfAborted()
       if (
-        (acquired.name !== undefined && acquired.name !== target.project.npm) ||
-        (acquired.version !== undefined && acquired.version !== target.release.version)
+        (acquired.name !== undefined && acquired.name !== target.project.name) ||
+        (acquired.version !== undefined && acquired.version !== target.version)
       )
-        failure('WORKSHOP_INTEGRITY_MISMATCH')
+        failure('WORKSHOP_SOURCE_MISMATCH')
       const pinned = await lockedPackages(acquired.directory)
-      verifyWorkshopGraph(view, target, [
-        { name: target.project.npm, version: target.release.version, integrity: acquired.integrity },
-        ...pinned,
-      ])
+      for (const host of new Set(pinned.flatMap(item => parseLockedGit(item.resolved)?.repository ?? [])))
+        await this.#options.checkHost(new URL(host).hostname)
+      verifyWorkshopDependencies(view, pinned, { hostProvided })
       const others = await this.#others(view.registry, signal)
-      for (const other of others) verifyWorkshopDependencies(other, pinned)
+      for (const other of others) verifyWorkshopDependencies(other, pinned, { hostProvided })
       requireListed([view, ...others], pinned)
       return { document: acquired.document, directory: acquired.directory, release }
     } catch (error) {
@@ -315,7 +324,7 @@ export class ServerWorkshop implements WorkshopGraphCheck {
     }
   }
 
-  /** Check a staged project prepared for an explicit workshop install, against fresh signed indexes. */
+  /** Check a staged project prepared for an explicit workshop install against fresh indexes. */
   async verifyInstalled(target: WorkshopTarget, directory: string, signal?: AbortSignal) {
     const { view, target: resolved } = await this.resolve(target, signal)
     const graph = (await inspectNpmProject(directory)).packages

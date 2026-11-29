@@ -292,7 +292,9 @@ it('resolves real npm dependency edges beneath UUID ancestor paths without using
   await exec('npm', ['install', '--ignore-scripts', '--offline', '--no-audit', '--no-fund'], { cwd: directory })
   const before = await inspectNpmProject(environment)
   const actual = await inspectNpmProject(directory)
-  expect(actual.packages).toEqual(before.packages)
+  // Relative `file:` sources name the project location; the content identity excludes them.
+  const withoutSource = (packages: typeof before.packages) => packages.map(({ resolved: _resolved, ...pkg }) => pkg)
+  expect(withoutSource(actual.packages)).toEqual(withoutSource(before.packages))
   expect(actual.digest).toBe(before.digest)
   expect(actual.packages.find(pkg => pkg.name === '@arcadia-test/slow')?.dependencies).toEqual({
     'arcadia-test-library': 'node_modules/arcadia-test-library',

@@ -11,7 +11,7 @@ import { createSingleProcessApp } from '../src/runtime/app'
 import { createNpmFixture, shippedCatalogMembers, shippedCatalogRoot, stageShippedCatalog } from './fixtures/npm'
 import type { Binding } from '../src/runtime/management/service'
 import { workspaceRetentions } from '../../../bin/server-persistence'
-import { ServerWorkshop, createWorkshopGraphCheck, parseHostRegistryRoots } from '../src/runtime/management/workshop'
+import { ServerWorkshop, createWorkshopGraphCheck, parseHostRegistries } from '../src/runtime/management/workshop'
 import { createWorkshopFixture } from './fixtures/workshop'
 
 const cleanups: (() => Promise<unknown>)[] = []
@@ -545,7 +545,7 @@ it('adds a new package through the API and rejects obsolete or conflicting reque
 }, 30000)
 
 describe('workshop registry checks', () => {
-  async function apply(mode: 'required' | 'available', change: 'revoked' | 'tampered' | 'listed', online = true) {
+  async function apply(mode: 'required' | 'available', change: 'revoked' | 'listed', online = true) {
     const fixture = await portableFixture()
     cleanups.push(fixture.dispose)
     const manifest = JSON.parse(await readFile(join(fixture.directory, 'package.json'), 'utf8'))
@@ -553,14 +553,8 @@ describe('workshop registry checks', () => {
     const name = Object.keys(manifest.dependencies)[0]
     const locked = lock.packages[`node_modules/${name}`]
     const registry = await createWorkshopFixture(
-      [
-        {
-          npm: name,
-          version: locked.version,
-          integrity: change === 'tampered' ? 'sha512-' + 'Q'.repeat(86) + '==' : locked.integrity,
-        },
-      ],
-      change === 'revoked' ? [{ npm: name, version: locked.version, reason: 'malicious' }] : [],
+      [{ name }],
+      change === 'revoked' ? [{ name, version: locked.version, reason: 'malicious' }] : [],
     )
     registry.setOnline(online)
     const state = await mkdtemp(join(tmpdir(), 'arcadia-workshop-state-'))
@@ -568,7 +562,7 @@ describe('workshop registry checks', () => {
     const check = createWorkshopGraphCheck({
       mode,
       directory: state,
-      trustedRoot: registry.trustedRoot,
+      officialSites: registry.sites,
       fetch: registry.fetch,
     })
     const env = await setup(fixture.directory, true, check)
@@ -591,28 +585,23 @@ describe('workshop registry checks', () => {
     return { env, result: await completed(env.storage, started.body.id) }
   }
 
-  it('commits a graph whose listed releases carry the signed integrity', async () => {
+  it('commits a graph without revoked versions', async () => {
     const { env, result } = await apply('required', 'listed')
     expect(result.status, JSON.stringify(result.error)).toBe('succeeded')
     expect((await env.workspace.getInstallation('checked')).status).toBe('ready')
   }, 60000)
 
-  it('rejects revoked or tampered releases before committing the environment', async () => {
-    for (const [change, code] of [
-      ['revoked', 'WORKSHOP_RELEASE_REVOKED'],
-      ['tampered', 'WORKSHOP_INTEGRITY_MISMATCH'],
-    ] as const) {
-      const { env, result } = await apply('required', change)
-      expect(result.status).toBe('failed')
-      expect((result.error as { code?: string }).code).toBe(code)
-      expect(await env.workspace.listInstallations()).toEqual([])
-    }
+  it('rejects revoked versions before committing the environment', async () => {
+    const { env, result } = await apply('required', 'revoked')
+    expect(result.status).toBe('failed')
+    expect((result.error as { code?: string }).code).toBe('WORKSHOP_RELEASE_REVOKED')
+    expect(await env.workspace.listInstallations()).toEqual([])
   }, 120000)
 
   it('required mode refuses installs while the registry is unreachable; available mode proceeds', async () => {
     const required = await apply('required', 'revoked', false)
     expect(required.result.status).toBe('failed')
-    expect((required.result.error as { code?: string }).code).toBe('WORKSHOP_MIRRORS_FAILED')
+    expect((required.result.error as { code?: string }).code).toBe('WORKSHOP_SITES_FAILED')
     const available = await apply('available', 'listed', false)
     expect(available.result.status, JSON.stringify(available.result.error)).toBe('succeeded')
   }, 120000)
@@ -626,6 +615,7 @@ describe('workshop installs through management', () => {
       thirdParty?: boolean
       unlisted?: boolean
       install?: boolean
+      foreignSource?: boolean
     } = {},
   ) {
     const fixture = await portableFixture()
@@ -634,12 +624,22 @@ describe('workshop installs through management', () => {
     const lock = JSON.parse(await readFile(join(fixture.directory, 'package-lock.json'), 'utf8'))
     const name = Object.keys(manifest.dependencies)[0]
     const locked = lock.packages[`node_modules/${name}`]
-    const recipe = { npm: '@test/recipe', version: '1.0.0', integrity: 'sha512-' + 'R'.repeat(86) + '==' }
-    const listed = [
-      ...(options.unlisted ? [] : [{ npm: name, version: locked.version, integrity: locked.integrity }]),
-      { ...recipe, kind: 'environment' as const },
-    ]
-    const revocations = options.revoked ? [{ npm: name, version: locked.version, reason: 'malicious' }] : []
+    // The fixture installs from a captured archive; a listed npm project locks its registry tarball instead.
+    const lockedSource = options.foreignSource
+      ? 'git+ssh://git@github.com/elsewhere/project.git#' + 'c'.repeat(40)
+      : `https://registry.npmjs.org/${name}/-/${name.split('/').pop()}-${locked.version}.tgz`
+    manifest.dependencies[name] = locked.version
+    await writeFile(join(fixture.directory, 'package.json'), JSON.stringify(manifest))
+    for (const file of ['package-lock.json', 'node_modules/.package-lock.json']) {
+      const path = join(fixture.directory, file)
+      const current = JSON.parse(await readFile(path, 'utf8'))
+      current.packages[`node_modules/${name}`].resolved = lockedSource
+      if (current.packages['']?.dependencies) current.packages[''].dependencies[name] = locked.version
+      await writeFile(path, JSON.stringify(current))
+    }
+    const recipe = { name: '@test/recipe', version: '1.0.0' }
+    const listed = [...(options.unlisted ? [] : [{ name }]), { name: recipe.name, kind: 'environment' as const }]
+    const revocations = options.revoked ? [{ name, version: locked.version, reason: 'malicious' }] : []
     const official = await createWorkshopFixture(options.community ? [] : listed, options.community ? [] : revocations)
     const community = await createWorkshopFixture(listed, revocations, 'community')
     const state = await mkdtemp(join(tmpdir(), 'arcadia-workshop-install-'))
@@ -658,17 +658,16 @@ describe('workshop installs through management', () => {
       install: options.install,
       directory: state,
       allowThirdPartyContent: options.thirdParty ?? true,
-      trustedRoot: official.trustedRoot,
-      registries: options.community ? await parseHostRegistryRoots([community.trustedRoot]) : [],
+      officialSites: official.sites,
+      registries: options.community ? parseHostRegistries([{ id: 'community', site: community.site }]) : [],
       fetch: async url => (new URL(url).host.startsWith('community.') ? community : official).fetch(url),
       acquire: async (target, destination) => {
         await cp(fixture.directory, destination, { recursive: true })
         return {
           document: recipeDocument as never,
           directory: destination,
-          name: target.project.npm,
-          version: target.release.version,
-          integrity: recipe.integrity,
+          name: target.project.name,
+          version: target.version,
         }
       },
     })
@@ -696,43 +695,43 @@ describe('workshop installs through management', () => {
       },
     })
 
-  it('lists registries and serves the signed index', async () => {
+  it('lists registries and serves the index', async () => {
     const { env, base, name } = await prepare()
     const registries = await env.request(base + '/registries')
     expect(registries.body.registries.map((item: { id: string }) => item.id)).toEqual(['official'])
     const view = await env.request(base + '/registries/official?refresh=1')
     expect(view.response.status).toBe(200)
     expect(view.body.freshness).toBe('fresh')
-    expect(view.body.projects.map((item: { npm: string }) => item.npm)).toContain(name)
+    expect(view.body.projects.map((item: { name: string }) => item.name)).toContain(name)
     expect((await env.request(base + '/registries/elsewhere')).response.status).toBe(404)
     expect((await env.request('/capabilities')).body.supportedFeatures).toContain('workspace.workshop')
   }, 60000)
 
-  it('adds an exact signed package release to an existing environment', async () => {
+  it('adds an exact package version to an existing environment', async () => {
     const { env, name, version, install } = await prepare()
     const draft = await emptyDraft(env)
-    const result = await install({ npm: name, version, environmentId: 'target', expectedRevision: draft.revision })
+    const result = await install({ name, version, environmentId: 'target', expectedRevision: draft.revision })
     expect(result.status, JSON.stringify(result.error)).toBe('succeeded')
     const installation = await env.workspace.getInstallation('target')
     expect(installation.members?.find(member => member.name === name)?.version).toBe(version)
   }, 60000)
 
-  it('creates an environment from a signed recipe and rejects an unlisted version', async () => {
+  it('creates an environment from a recipe and rejects a version range', async () => {
     const { env, recipe, install, name } = await prepare()
-    const result = await install({ npm: recipe.npm, version: recipe.version })
+    const result = await install({ name: recipe.name, version: recipe.version })
     expect(result.status, JSON.stringify(result.error)).toBe('succeeded')
     expect((await env.workspace.getInstallation('recipe-env')).members?.some(m => m.name === name)).toBe(true)
-    const unknown = await install({ npm: recipe.npm, version: '9.9.9', environmentId: 'other' })
-    expect((unknown.error as { code?: string }).code).toBe('WORKSHOP_RELEASE_UNKNOWN')
+    const range = await install({ name: recipe.name, version: '^1.0.0', environmentId: 'other' })
+    expect((range.error as { code?: string }).code).toBe('WORKSHOP_VERSION_INVALID')
   }, 60000)
 
-  it('refuses revoked releases and leaves the environment unchanged', async () => {
+  it('refuses revoked versions and leaves the environment unchanged', async () => {
     const { env, name, version, install, recipe } = await prepare({ revoked: true })
     const draft = await emptyDraft(env)
-    const direct = await install({ npm: name, version, environmentId: 'target', expectedRevision: draft.revision })
+    const direct = await install({ name, version, environmentId: 'target', expectedRevision: draft.revision })
     expect((direct.error as { code?: string }).code).toBe('WORKSHOP_RELEASE_REVOKED')
     // The recipe itself is listed, but its pinned graph contains the revoked package.
-    const viaRecipe = await install({ npm: recipe.npm, version: recipe.version })
+    const viaRecipe = await install({ name: recipe.name, version: recipe.version })
     expect((viaRecipe.error as { code?: string }).code).toBe('WORKSHOP_RELEASE_REVOKED')
     expect(await env.workspace.listInstallations()).toEqual([])
     expect((await env.workspace.getDraft('target')).revision).toBe(draft.revision)
@@ -740,7 +739,7 @@ describe('workshop installs through management', () => {
     expect(view.body.revocations).toHaveLength(1)
   }, 60000)
 
-  it('installs from a host-pinned third-party registry without marking its projects official', async () => {
+  it('installs from a host-configured third-party index without marking its projects official', async () => {
     const { env, base, name, version, install } = await prepare({ community: true })
     const registries = await env.request(base + '/registries')
     expect(registries.body.registries.map((item: { id: string }) => item.id)).toEqual(['official', 'community'])
@@ -748,7 +747,7 @@ describe('workshop installs through management', () => {
     expect(view.body.projects.every((item: { official: boolean }) => !item.official)).toBe(true)
     const draft = await emptyDraft(env)
     const fromOfficial = await install({
-      npm: name,
+      name,
       version,
       environmentId: 'target',
       expectedRevision: draft.revision,
@@ -756,24 +755,30 @@ describe('workshop installs through management', () => {
     expect((fromOfficial.error as { code?: string }).code).toBe('WORKSHOP_PROJECT_UNKNOWN')
     const result = await install({
       registry: 'community',
-      npm: name,
+      name,
       version,
       environmentId: 'target',
       expectedRevision: draft.revision,
     })
     expect(result.status, JSON.stringify(result.error)).toBe('succeeded')
-    expect(await parseHostRegistryRoots([]).then(roots => roots.length)).toBe(0)
+    expect(parseHostRegistries([])).toEqual([])
+    for (const value of [
+      [{ id: 'official', site: 'https://x.test/' }],
+      [{ id: 'community', site: 'http://x.test/' }],
+      [{ id: 'community', site: 'https://x.test/', key: 'x' }],
+    ])
+      expect(() => parseHostRegistries(value)).toThrow()
   }, 60000)
 
   it('refuses non-official releases before downloading when the host forbids third-party content', async () => {
     const { recipe, install } = await prepare({ thirdParty: false })
-    const result = await install({ npm: recipe.npm, version: recipe.version })
+    const result = await install({ name: recipe.name, version: recipe.version })
     expect((result.error as { code?: string }).code).toBe('THIRD_PARTY_CONTENT_NOT_AUTHORIZED')
   }, 60000)
 
-  it('refuses recipes whose pinned graph contains packages no trusted registry lists', async () => {
+  it('refuses recipes whose pinned graph contains packages no index lists', async () => {
     const { env, recipe, install } = await prepare({ unlisted: true })
-    const result = await install({ npm: recipe.npm, version: recipe.version })
+    const result = await install({ name: recipe.name, version: recipe.version })
     expect((result.error as { code?: string }).code).toBe('WORKSHOP_DEPENDENCY_UNLISTED')
     expect(await env.workspace.listInstallations()).toEqual([])
   }, 60000)
@@ -784,12 +789,7 @@ describe('workshop installs through management', () => {
     const features = (await env.request('/capabilities')).body.supportedFeatures
     expect(features).toContain('workspace.workshop')
     expect(features).not.toContain('workspace.workshop.install')
-    const started = await env.request(
-      base + '/install',
-      'POST',
-      { npm: name, version },
-      { 'Idempotency-Key': 'disabled' },
-    )
+    const started = await env.request(base + '/install', 'POST', { name, version }, { 'Idempotency-Key': 'disabled' })
     expect(started.response.status).toBe(403)
     expect(started.body.error.code).toBe('WORKSHOP_INSTALL_DISABLED')
   }, 60000)
@@ -815,7 +815,7 @@ describe('workshop installs through management', () => {
     const started = await env.request(
       base + '/install',
       'POST',
-      { npm: name, version, environmentId: 'target', expectedRevision: draft.revision },
+      { name, version, environmentId: 'target', expectedRevision: draft.revision },
       { 'Idempotency-Key': 'published' },
     )
     expect(started.response.status).toBe(409)
@@ -823,12 +823,11 @@ describe('workshop installs through management', () => {
     expect((await env.workspace.getDraft('target')).revision).toBe(draft.revision)
   }, 60000)
 
-  it('rejects host registry roots that reuse the official ID or carry a bad signature', async () => {
-    const official = await createWorkshopFixture([])
-    await expect(parseHostRegistryRoots([official.trustedRoot])).rejects.toThrow('WORKSHOP_REGISTRY_EXISTS')
-    const community = await createWorkshopFixture([], [], 'community')
-    const forged = structuredClone(community.trustedRoot) as { signed: { expires: string } }
-    forged.signed.expires = new Date(Date.now() + 1000 * 86_400_000).toISOString()
-    await expect(parseHostRegistryRoots([forged])).rejects.toThrow()
-  })
+  it('refuses a listed package installed from a source other than its declaration', async () => {
+    const { env, name, version, install } = await prepare({ foreignSource: true })
+    const draft = await emptyDraft(env)
+    const result = await install({ name, version, environmentId: 'target', expectedRevision: draft.revision })
+    expect((result.error as { code?: string }).code).toBe('WORKSHOP_SOURCE_MISMATCH')
+    expect((await env.workspace.getDraft('target')).revision).toBe(draft.revision)
+  }, 60000)
 })
