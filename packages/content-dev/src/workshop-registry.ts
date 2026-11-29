@@ -17,7 +17,7 @@ import {
   type WorkshopProject,
   type WorkshopVersionLister,
 } from '@arcadia-eternity/pack-loader/workshop'
-import { gitVersionLister } from '@arcadia-eternity/pack-loader/node'
+import { gitVersionLister, resolveNpmInvocation } from '@arcadia-eternity/pack-loader/node'
 import { tarFiles } from './managed-sources.ts'
 import { errorMessage, isRecord } from './types.ts'
 import { contentError } from './workspace-materials.ts'
@@ -113,23 +113,31 @@ export function npmReleaseReader(registry = 'https://registry.npmjs.org/'): Rele
     try {
       const spec =
         project.source.type === 'git' ? `git+${project.source.url}.git#semver:${version}` : `${project.name}@${version}`
-      await exec(
-        'npm',
-        ['pack', '--ignore-scripts', '--json', '--pack-destination', directory, '--registry', registry, '--', spec],
-        {
-          cwd: directory,
-          signal,
-          env: {
-            ...process.env,
-            npm_config_allow_git: 'all',
-            npm_config_allow_remote: 'all',
-            npm_config_ignore_scripts: 'true',
-          },
-          maxBuffer: 8 * 1024 * 1024,
-          timeout: 120_000,
-          windowsHide: true,
+      const npm = await resolveNpmInvocation([
+        'pack',
+        '--ignore-scripts',
+        '--json',
+        '--pack-destination',
+        directory,
+        '--registry',
+        registry,
+        '--',
+        spec,
+      ])
+      await exec(npm.file, npm.args, {
+        cwd: directory,
+        signal,
+        env: {
+          ...process.env,
+          ...(process.versions.electron ? { ELECTRON_RUN_AS_NODE: '1' } : {}),
+          npm_config_allow_git: 'all',
+          npm_config_allow_remote: 'all',
+          npm_config_ignore_scripts: 'true',
         },
-      )
+        maxBuffer: 8 * 1024 * 1024,
+        timeout: 120_000,
+        windowsHide: true,
+      })
       const archive = (await readdir(directory)).find(file => file.endsWith('.tgz'))
       if (!archive) throw contentError('WORKSHOP_RELEASE_MISSING')
       const files = await tarFiles(Readable.from([await readFile(join(directory, archive))]), {
