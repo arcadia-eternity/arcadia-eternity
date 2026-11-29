@@ -97,7 +97,13 @@ test('rejects malformed, misnamed and duplicate declarations', async t => {
 })
 
 test('release rules: identity, kind, prebuilt effects, no lifecycle scripts, shareable dependencies', () => {
-  const project = { kind: 'package', name: '@demo/pets' }
+  const project = { kind: 'package', name: '@demo/pets', source: { type: 'git', url: 'https://github.com/demo/pets' } }
+  const npmProject = { ...project, source: { type: 'npm' } }
+  checkReleaseManifest(npmProject, '1.0.0', packageManifest('1.0.0', { scripts: { build: 'tsc', prepare: 'x' } }))
+  assert.throws(
+    () => checkReleaseManifest(npmProject, '1.0.0', packageManifest('1.0.0', { scripts: { postinstall: 'x' } })),
+    { code: 'WORKSHOP_LIFECYCLE_SCRIPT' },
+  )
   checkReleaseManifest(
     project,
     '1.0.0',

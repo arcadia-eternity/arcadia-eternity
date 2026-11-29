@@ -23,7 +23,9 @@ import { errorMessage, isRecord } from './types.ts'
 import { contentError } from './workspace-materials.ts'
 
 const exec = promisify(execFile)
-const lifecycleScripts = ['preinstall', 'install', 'postinstall', 'prepare', 'prepack', 'build']
+const installScripts = ['preinstall', 'install', 'postinstall']
+// npm prepares Git dependencies: any of these makes it install devDependencies and build before packing.
+const gitPrepareScripts = [...installScripts, 'prepare', 'prepack', 'build']
 
 export interface RegistrySource {
   registry: string
@@ -147,15 +149,20 @@ export function npmReleaseReader(registry = 'https://registry.npmjs.org/'): Rele
 
 /** Rules every listed release follows; hosts apply the same declaration rules again when they install. */
 export function checkReleaseManifest(
-  project: Pick<WorkshopProject, 'kind' | 'name'>,
+  project: Pick<WorkshopProject, 'kind' | 'name' | 'source'>,
   version: string,
   manifest: unknown,
 ) {
   if (!isRecord(manifest) || manifest.name !== project.name || manifest.version !== version)
     throw contentError('SOURCE_PACKAGE_IDENTITY_MISMATCH', 'package.json name or version differs from the release')
   const scripts = isRecord(manifest.scripts) ? manifest.scripts : {}
-  if (lifecycleScripts.some(name => name in scripts))
-    throw contentError('WORKSHOP_LIFECYCLE_SCRIPT', 'Release commits cannot declare install or build scripts')
+  if ((project.source.type === 'git' ? gitPrepareScripts : installScripts).some(name => name in scripts))
+    throw contentError(
+      'WORKSHOP_LIFECYCLE_SCRIPT',
+      project.source.type === 'git'
+        ? 'Release commits cannot declare install or build scripts'
+        : 'Releases cannot declare install scripts',
+    )
   if (project.kind === 'package') {
     if (!isRecord(manifest.arcadia) || manifest.arcadiaEnvironment !== undefined)
       throw contentError('WORKSHOP_KIND_MISMATCH', 'Content packages need an arcadia declaration')
