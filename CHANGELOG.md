@@ -1,5 +1,12 @@
 # Changelog
 
+## [5.5.2](https://github.com/arcadia-eternity/arcadia-eternity/compare/arcadia-eternity-v5.5.1...arcadia-eternity-v5.5.2) (2026-11-29)
+
+
+### 🐛 Bug Fixes
+
+* **content-dev:** handle missing local release ref in shallow CI clones ([#357](https://github.com/arcadia-eternity/arcadia-eternity/issues/357)) ([c457bbf](https://github.com/arcadia-eternity/arcadia-eternity/commit/c457bbf7e2db4a8c984f8837532fd7dd5bd1b8e8))
+
 ## [5.5.1](https://github.com/arcadia-eternity/arcadia-eternity/compare/arcadia-eternity-v5.5.0...arcadia-eternity-v5.5.1) (2026-11-29)
 
 
