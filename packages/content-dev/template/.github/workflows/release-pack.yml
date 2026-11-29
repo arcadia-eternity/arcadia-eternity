@@ -1,11 +1,21 @@
 name: Release content pack
+# Run from the source branch. The verified archive is committed to the release branch and tagged v<version>;
+# Git dependencies such as git+https://github.com/<owner>/<repo>.git#semver:^1.0.0 install that commit.
 on:
   workflow_dispatch:
     inputs:
+      source_commit:
+        description: Source commit verified by the desktop
+        type: string
+        required: false
       expected_integrity:
         description: SHA-512 integrity of the desktop release archive
         type: string
         required: false
+      publish_github_release:
+        description: Attach the verified archive to a GitHub Release
+        type: boolean
+        default: false
       publish_npm:
         description: Publish the verified archive to npm
         type: boolean
@@ -23,10 +33,17 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '24'
-      - name: Check selected tag
+      - name: Check source and version
+        env:
+          SOURCE_COMMIT: ${{ inputs.source_commit }}
         run: |
-          test "$GITHUB_REF_TYPE" = tag
-          test "$GITHUB_REF_NAME" = "v$(node -p 'require("./package.json").version')"
+          test "$GITHUB_REF_TYPE" = branch || { echo "::error::Run this workflow from the source branch, not a tag."; exit 1; }
+          test -z "$SOURCE_COMMIT" || test "$(git rev-parse HEAD)" = "$SOURCE_COMMIT" || { echo "::error::The branch moved after the desktop verified it."; exit 1; }
+          tag="v$(node -p 'require("./package.json").version')"
+          test -z "$(git ls-remote --tags origin "refs/tags/$tag")" || { echo "::error::$tag is already released. Raise the version first."; exit 1; }
+      - name: Require a committed lockfile
+        run: |
+          test -f package-lock.json || { echo "::error::Commit package-lock.json. Generate it with npm install --package-lock-only --ignore-scripts, or 更新 npm 锁文件 in the desktop release view."; exit 1; }
       - run: npm ci --ignore-scripts
       - name: Build and verify release archive
         env:
@@ -37,8 +54,30 @@ jobs:
           name: content-pack
           path: release-output/
           if-no-files-found: error
-  github:
+  release:
     needs: verify
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - run: npm ci --ignore-scripts
+      - uses: actions/download-artifact@v4
+        with:
+          name: content-pack
+          path: release-output
+      - run: cd release-output && sha512sum -c SHA512SUMS
+      - name: Commit to the release branch and tag the version
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          npx --offline arcadia-content release git release-output/*.tgz --push
+  github:
+    if: inputs.publish_github_release
+    needs: release
     runs-on: ubuntu-latest
     permissions:
       contents: write
@@ -50,10 +89,12 @@ jobs:
       - name: Publish GitHub Release
         env:
           GH_TOKEN: ${{ github.token }}
-        run: gh release create "$GITHUB_REF_NAME" ./*.tgz SHA512SUMS --repo "$GITHUB_REPOSITORY" --verify-tag --generate-notes
+        run: |
+          tag="v$(tar -xOf ./*.tgz package/package.json | node -p 'JSON.parse(require("fs").readFileSync(0, "utf8")).version')"
+          gh release create "$tag" ./*.tgz SHA512SUMS --repo "$GITHUB_REPOSITORY" --verify-tag --generate-notes
   npm:
     if: inputs.publish_npm
-    needs: verify
+    needs: release
     runs-on: ubuntu-latest
     permissions:
       id-token: write

@@ -7,6 +7,7 @@ export {
 import { WorkspaceError, type AuthorWorkspace } from './workspace.ts'
 import { officialBasePackage, resolveOfficialWorkspaceManifest } from './official-environment-packages.ts'
 import { isRecord } from './types.ts'
+import { isInstallSpec } from './dependency-specs.ts'
 import { z } from 'zod'
 const idPattern = /^[a-z0-9][a-z0-9_-]{0,79}$/
 const packagePattern = /^(?:@[a-z0-9_.-]+\/)?[a-z0-9][a-z0-9_.-]*$/
@@ -30,10 +31,8 @@ const sharedFields = {
       .string()
       .min(1)
       .refine(
-        value =>
-          /^file:candidates\/[a-zA-Z0-9_.-]+\.tgz$/.test(value) ||
-          (!!value.trim() && !/(?:file:|link:|workspace:|\/|\\)/.test(value)),
-        '额外 npm 包需要可共享的注册表版本约束',
+        value => isInstallSpec(value),
+        '内容包需要 npm 版本范围、带 #semver: 或提交的 Git 地址，或 HTTPS 归档地址',
       ),
   ),
   sources: z

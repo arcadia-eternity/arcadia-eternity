@@ -29,6 +29,8 @@
   "files": [
     "assets/**/*",
     "dist/**/*",
+    "!dist/**/*.tsbuildinfo",
+    "!dist/**/*.d.ts.map",
     "LICENSE"
   ],
   "exports": {

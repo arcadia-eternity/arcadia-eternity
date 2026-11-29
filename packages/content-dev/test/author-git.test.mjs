@@ -56,8 +56,8 @@ test('the real index, worktree and reopened project retain separate changes', as
   await assert.rejects(run('commit', { message: 'wrong revision' }), /草稿/)
   workspace.setDirty(file, false)
   await run('stage', { file })
-  await run('commit', { message: 'external change' })
-  assert.ok((await run('tag', { tag: 'v1.0.0' })).tags.includes('v1.0.0'))
+  assert.deepEqual((await run('commit', { message: 'external change' })).files, [])
+  await assert.rejects(run('tag', { tag: 'v1.0.0' }), /不支持/)
   await git(root, 'switch', '-c', 'conflict')
   await writeFile(join(root, file), 'branch\n')
   await git(root, 'commit', '-am', 'branch change')
@@ -71,7 +71,7 @@ test('the real index, worktree and reopened project retain separate changes', as
   await assert.rejects(run('stage', { file }), /钩子/)
 })
 
-test('untracked desktop metadata does not block previews, staging all source changes or tagging', async t => {
+test('untracked desktop metadata does not block previews, staging all source changes or a clean release target', async t => {
   const { root, run } = await fixture(t)
   await mkdir(join(root, 'assets'))
   await writeFile(join(root, '.DS_Store'), 'Finder')
@@ -83,8 +83,7 @@ test('untracked desktop metadata does not block previews, staging all source cha
   )
   assert.equal((await run('diff', { file: files[0].path })).text, manifest)
   await run('stage-files', { files: files.map(row => row.path) })
-  await run('commit', { message: 'initial' })
-  assert.deepEqual((await run('tag', { tag: 'v1.0.0' })).tags, ['v1.0.0'])
+  assert.deepEqual((await run('commit', { message: 'initial' })).files, [])
   await git(root, 'add', '-f', '.DS_Store')
   assert.ok((await run('status')).files.find(row => row.path === '.DS_Store')?.staged)
 })
@@ -135,7 +134,7 @@ test('package edits preserve identity and reject stale versions and invalid depe
 })
 
 // Exercise the same HTTPS transport as the desktop without touching a hosted repository.
-test('HTTPS clone, fetch, clean pull, explicit branch and tag pushes use a disposable remote', async t => {
+test('HTTPS clone, fetch, clean pull and explicit branch pushes use a disposable remote', async t => {
   const { root, workspace, run } = await fixture(t)
   const host = await realpath(await mkdtemp(join(tmpdir(), 'arcadia-git-origin-')))
   t.after(() => rm(host, { recursive: true, force: true }))
@@ -228,9 +227,8 @@ test('HTTPS clone, fetch, clean pull, explicit branch and tag pushes use a dispo
   await run('bind', { url })
   await assert.rejects(run('push', { destination: 'other' }), /重新确认/)
   await run('push', { destination: await run('push-target') })
-  await run('tag', { tag: 'v1.0.0' })
-  await run('push-tag', { destination: await run('tag-target') })
-  assert.match((await git(join(host, 'origin.git'), 'tag')).stdout, /v1\.0\.0/)
+  await assert.rejects(run('push-tag', { destination: 'origin' }), /不支持/)
+  assert.equal((await git(join(host, 'origin.git'), 'tag')).stdout, '')
   const copy = join(host, 'copy')
   await cloneAuthorRepository(copy, url)
   const cloned = await AuthorWorkspace.open(copy, { watch: false })
@@ -300,27 +298,29 @@ test('HTTPS clone, fetch, clean pull, explicit branch and tag pushes use a dispo
   await assert.rejects(run('fetch'))
 })
 
-test('release dashboard resolves the local push repository, commit, package filename and matching clean tag', async t => {
+test('release dashboard resolves the push repository, upstream branch, commit, package filename and clean state', async t => {
   const { run, root, workspace } = await fixture(t)
   await run('bind', { url: 'https://github.com/example/content.git' })
   await run('stage', { file: 'package.json' })
   await run('commit', { message: 'verified source' })
-  await run('tag', { tag: 'v1.0.0' })
   const target = await run('github-target')
   assert.deepEqual(target, {
     repository: 'example/content',
     manifestVersion: (await workspace.read('package.json')).version,
     packageRepositoryMatches: false,
     head: (await git(root, 'rev-parse', 'HEAD')).stdout.trim(),
+    branch: 'main',
+    clean: true,
+    version: '1.0.0',
     tag: 'v1.0.0',
-    tagged: true,
     filename: 'sample-1.0.0.tgz',
   })
   await git(root, 'remote', 'add', 'fork', 'https://github.com/creator/fork.git')
-  await git(root, 'update-ref', 'refs/remotes/fork/main', target.head)
-  await git(root, 'branch', '--set-upstream-to=fork/main', 'main')
+  await git(root, 'update-ref', 'refs/remotes/fork/source', target.head)
+  await git(root, 'branch', '--set-upstream-to=fork/source', 'main')
   assert.equal((await run('github-target')).repository, 'creator/fork')
+  assert.equal((await run('github-target')).branch, 'source')
   assert.match(await run('push-target'), /creator\/fork/)
   await writeFile(join(root, 'dirty.txt'), 'new material')
-  assert.equal((await run('github-target')).tagged, false)
+  assert.equal((await run('github-target')).clean, false)
 })

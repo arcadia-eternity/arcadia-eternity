@@ -25,7 +25,7 @@ export type CreatorActionInput =
   | { id: string; operation: 'bind'; repository: string }
   | { id: string; operation: 'create'; name: string; private: boolean }
   | { id: string; operation: 'save-repository'; repository: string; manifestVersion: string }
-  | { id: string; operation: 'dispatch'; jobId: string; publishNpm: boolean }
+  | { id: string; operation: 'dispatch'; jobId: string; publishGitHubRelease: boolean; publishNpm: boolean }
 
 interface CreatorActionOptions {
   confirm: (message: string, detail: string) => boolean | Promise<boolean>
@@ -208,16 +208,20 @@ export class CreatorGitHub {
         head_sha: target.head || undefined,
         per_page: 30,
       })
-      let release
-      try {
-        release = (await api.rest.repos.getReleaseByTag({ ...repo, tag: target.tag })).data
-      } catch (error) {
-        if (statusOf(error) !== 404) throw error
+      const optional = async <T>(request: Promise<{ data: T }>) => {
+        try {
+          return (await request).data
+        } catch (error) {
+          if (statusOf(error) !== 404) throw error
+        }
       }
+      const tagged = !!(await optional(api.rest.git.getRef({ ...repo, ref: 'tags/' + target.tag })))
+      const release = tagged ? await optional(api.rest.repos.getReleaseByTag({ ...repo, tag: target.tag })) : undefined
       const asset = release?.assets.find(asset => asset.name === target.filename && asset.state === 'uploaded')
       const archive = release?.draft ? undefined : asset?.browser_download_url
       const visibility = archive ? (await api.rest.repos.get(repo)).data.visibility : undefined
       return {
+        tagged,
         runs: runs.data.workflow_runs
           .filter(run => run.path?.split('@')[0] === '.github/workflows/' + workflow || run.head_sha === target.head)
           .slice(0, 12)
@@ -242,20 +246,29 @@ export class CreatorGitHub {
       }
     })
   }
-  dispatch(target: VerifiedAuthorGitHubTarget, publishNpm: boolean) {
+  dispatch(target: VerifiedAuthorGitHubTarget, options: { githubRelease: boolean; npm: boolean }) {
     const repo = repositoryParts(target.repository)
     return this.#using(async api => {
-      const { data: ref } = await api.rest.git.getRef({ ...repo, ref: 'tags/' + target.tag })
-      let object = ref.object
-      if (object.type === 'tag') object = (await api.rest.git.getTag({ ...repo, tag_sha: object.sha })).data.object
-      if (object.type !== 'commit' || object.sha !== target.head)
-        throw new Error('远端标签与已验证提交不同，请检查标签。')
+      const { data: ref } = await api.rest.git.getRef({ ...repo, ref: 'heads/' + target.branch })
+      if (ref.object.type !== 'commit' || ref.object.sha !== target.head)
+        throw new Error('远端分支与已验证提交不同，请先推送分支。')
+      try {
+        await api.rest.git.getRef({ ...repo, ref: 'tags/' + target.tag })
+        throw new Error(target.tag + ' 已发行，请先更改发行版本。')
+      } catch (error) {
+        if (statusOf(error) !== 404) throw error
+      }
       if (this.#client !== api) throw new Error('GitHub 创作会话已断开')
       await api.rest.actions.createWorkflowDispatch({
         ...repo,
         workflow_id: workflow,
-        ref: target.tag,
-        inputs: { publish_npm: publishNpm ? 'true' : 'false', expected_integrity: target.integrity },
+        ref: target.branch,
+        inputs: {
+          source_commit: target.head,
+          expected_integrity: target.integrity,
+          publish_github_release: options.githubRelease ? 'true' : 'false',
+          publish_npm: options.npm ? 'true' : 'false',
+        },
       })
       return { submitted: true }
     })
@@ -357,20 +370,25 @@ export async function creatorAction(
       }
     }
     case 'dispatch': {
-      if (typeof input.jobId !== 'string' || typeof input.publishNpm !== 'boolean')
+      if (
+        typeof input.jobId !== 'string' ||
+        typeof input.publishNpm !== 'boolean' ||
+        typeof input.publishGitHubRelease !== 'boolean'
+      )
         throw new Error('请选择已验证的发行包')
       const { login } = service.account()
       if (!login) throw new Error('请连接 GitHub 创作账号。')
       const target = await manager.githubTarget(id, input.jobId)
       if (
         !(await confirm(
-          '发布 GitHub Release？',
+          '发布 ' + target.tag + '？',
           [
-            target.repository,
-            target.tag,
+            target.repository + ' · ' + target.branch,
             target.head,
             target.integrity,
-            input.publishNpm ? '同时发布到 npm' : '仅 GitHub Release',
+            '发行分支 release · 标签 ' + target.tag,
+            ...(input.publishGitHubRelease ? ['GitHub Release 附件'] : []),
+            ...(input.publishNpm ? ['npm'] : []),
           ].join('\n'),
         ))
       )
@@ -380,13 +398,14 @@ export async function creatorAction(
         current.head !== target.head ||
         current.repository !== target.repository ||
         current.integrity !== target.integrity ||
+        current.branch !== target.branch ||
         current.tag !== target.tag
       )
         throw new Error('发行目标已变化，请重新确认')
       if (input.publishNpm && !current.packageRepositoryMatches)
         throw new Error('请先把 GitHub 仓库地址写入包声明，并重新检查发行包')
       if (service.account().login !== login) throw new Error('GitHub 创作会话已变化')
-      return service.dispatch(current, input.publishNpm)
+      return service.dispatch(current, { githubRelease: input.publishGitHubRelease, npm: input.publishNpm })
     }
     default:
       throw new Error('不支持的 GitHub 创作操作')

@@ -1,0 +1,351 @@
+import { randomUUID } from 'node:crypto'
+import { mkdir, readFile, rename, rm, writeFile } from 'node:fs/promises'
+import { fileWorkshopCacheStore, gitVersionLister } from '@arcadia-eternity/pack-loader/node'
+import { join } from 'node:path'
+import {
+  OFFICIAL_REGISTRY,
+  OFFICIAL_WORKSHOP_SITES,
+  WorkshopClient,
+  assertGraphNotRevoked,
+  availableVersions,
+  fetchWorkshopIndex,
+  npmVersionLister,
+  registryIdPattern,
+  resolveWorkshopTarget,
+  revocationFor,
+  verifyWorkshopDependencies,
+  verifyWorkshopGraph,
+  workshopPackageSpec,
+  workshopSite,
+  workshopVersionLister,
+  type WorkshopCacheStore,
+  type WorkshopFetch,
+  type WorkshopGraphPackage,
+  type WorkshopVersionLister,
+  type WorkshopView,
+} from '@arcadia-eternity/pack-loader/workshop'
+import type { WorkshopRequest, WorkshopResult, WorkshopSummary } from '../src/types/workshop.ts'
+
+export type { WorkshopRequest }
+
+/** The host always materializes the official base from its own shipped or cached copy. */
+const hostProvided = (item: { name: string }) => item.name === '@arcadia-eternity/data-pack-base'
+
+interface InstalledPackage {
+  id: string
+  name: string
+  version: string
+  graph?: WorkshopGraphPackage[]
+}
+export interface WorkshopHost {
+  listPackages(): Promise<InstalledPackage[]>
+  installPackage(spec: string, verify: (graph: WorkshopGraphPackage[]) => void): Promise<string>
+  installEnvironment(
+    spec: string,
+    environmentId: string | undefined,
+    verify: (recipe: { directory: string }) => Promise<void>,
+    verifyGraph: (graph: WorkshopGraphPackage[]) => void,
+  ): Promise<{ operationId: string }>
+}
+
+/** Packages pinned by a recipe lockfile; an environment without one resolves its ranges at apply time. */
+async function lockedPackages(directory: string): Promise<WorkshopGraphPackage[]> {
+  let lock: unknown
+  try {
+    lock = JSON.parse(await readFile(join(directory, 'package-lock.json'), 'utf8'))
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code === 'ENOENT') return []
+    throw error
+  }
+  const packages = (lock as { packages?: Record<string, { version?: unknown; resolved?: unknown }> }).packages ?? {}
+  return Object.entries(packages).flatMap(([location, entry]) => {
+    const name = /(?:^|\/)node_modules\/((?:@[^/]+\/)?[^/]+)$/.exec(location)?.[1]
+    return name && typeof entry.version === 'string'
+      ? [{ name, version: entry.version, ...(typeof entry.resolved === 'string' && { resolved: entry.resolved }) }]
+      : []
+  })
+}
+
+const summary = (view: WorkshopView): Omit<WorkshopSummary, 'revokedInstalled' | 'official'> => ({
+  registry: view.registry,
+  freshness: view.freshness,
+  checkedAt: view.checkedAt,
+  error: view.error,
+  // Only the bundled official registry may mark projects as official.
+  projects:
+    view.registry === OFFICIAL_REGISTRY
+      ? view.index.projects
+      : view.index.projects.map(project => ({ ...project, official: false })),
+  revocations: view.index.revocations,
+})
+
+interface StoredRegistry {
+  site: string
+  addedAt: string
+}
+const environmentIdPattern = /^[a-z0-9][a-z0-9_-]{0,79}$/
+const requestError = () => new Error('WORKSHOP_REQUEST_INVALID')
+function exactKeys(input: object, allowed: string[]) {
+  if (Object.keys(input).some(key => !allowed.includes(key))) throw requestError()
+}
+function registryField(value: unknown) {
+  if (value === undefined) return OFFICIAL_REGISTRY
+  if (typeof value !== 'string' || !registryIdPattern.test(value)) throw requestError()
+  return value
+}
+function siteField(value: unknown) {
+  if (typeof value !== 'string' || value.length > 2048) throw requestError()
+  return workshopSite(value)
+}
+function stringField(value: unknown, max = 256) {
+  if (typeof value !== 'string' || !value || value.length > max) throw requestError()
+  return value
+}
+/**
+ * Workshop indexes for the desktop client: the official index plus third-party indexes the user added. Versions come
+ * live from each project's Git or npm source. Only a fresh index authorizes an install.
+ */
+export class DesktopWorkshop {
+  readonly #host: WorkshopHost
+  readonly #directory: string
+  readonly #store: WorkshopCacheStore
+  readonly #fetch: WorkshopFetch | undefined
+  readonly #now: (() => number) | undefined
+  readonly #officialSites: string[]
+  readonly #versions: WorkshopVersionLister
+  readonly #clients = new Map<string, WorkshopClient>()
+  #registries?: Promise<Record<string, StoredRegistry>>
+  #tail = Promise.resolve()
+
+  constructor(options: {
+    directory: string
+    host: WorkshopHost
+    fetch?: WorkshopFetch
+    now?: () => number
+    officialSites?: string[]
+    versions?: WorkshopVersionLister
+  }) {
+    this.#host = options.host
+    this.#directory = options.directory
+    this.#store = fileWorkshopCacheStore(join(options.directory, 'index'))
+    this.#fetch = options.fetch
+    this.#now = options.now
+    this.#officialSites = options.officialSites ?? OFFICIAL_WORKSHOP_SITES
+    this.#versions =
+      options.versions ??
+      workshopVersionLister({ git: gitVersionLister(), npm: npmVersionLister(undefined, options.fetch) })
+  }
+
+  get #file() {
+    return join(this.#directory, 'registries.json')
+  }
+  #load() {
+    this.#registries ??= readFile(this.#file, 'utf8').then(
+      text => JSON.parse(text) as Record<string, StoredRegistry>,
+      error => {
+        if ((error as NodeJS.ErrnoException).code === 'ENOENT') return {}
+        throw error
+      },
+    )
+    return this.#registries
+  }
+  async #save(registries: Record<string, StoredRegistry>) {
+    await mkdir(this.#directory, { recursive: true, mode: 0o700 })
+    const temp = join(this.#directory, `.registries.${randomUUID()}.tmp`)
+    try {
+      await writeFile(temp, JSON.stringify(registries, null, 2), { flag: 'wx', mode: 0o600 })
+      await rename(temp, this.#file)
+    } catch (error) {
+      await rm(temp, { force: true })
+      throw error
+    }
+    this.#registries = Promise.resolve(registries)
+  }
+  #exclusive<T>(run: () => Promise<T>) {
+    const next = this.#tail.then(run)
+    this.#tail = next.then(
+      () => {},
+      () => {},
+    )
+    return next
+  }
+
+  async #client(registry: string) {
+    let client = this.#clients.get(registry)
+    if (client) return client
+    const sites = registry === OFFICIAL_REGISTRY ? this.#officialSites : [(await this.#load())[registry]?.site]
+    if (!sites[0]) throw new Error('WORKSHOP_REGISTRY_UNKNOWN')
+    client = new WorkshopClient({
+      sites: sites as string[],
+      registry,
+      store: this.#store,
+      fetch: this.#fetch,
+      now: this.#now,
+    })
+    this.#clients.set(registry, client)
+    return client
+  }
+
+  async #installed(view: WorkshopView) {
+    return (await this.#host.listPackages()).flatMap(item => {
+      const graph = item.graph ?? [{ name: item.name, version: item.version }]
+      return graph.flatMap(pkg => {
+        const revoked = revocationFor(view.index, pkg.name, pkg.version)
+        return revoked ? [{ packageId: item.id, name: pkg.name, version: pkg.version, reason: revoked.reason }] : []
+      })
+    })
+  }
+
+  /** Fresh views of the target registry and, for third-party installs, the official one when it is reachable. */
+  async #checkers(view: WorkshopView) {
+    if (view.registry === OFFICIAL_REGISTRY) return [view]
+    const official = await (await this.#client(OFFICIAL_REGISTRY)).refresh().catch(() => undefined)
+    return official?.freshness === 'fresh' ? [view, official] : [view]
+  }
+
+  /**
+   * Check a staged project before any environment commits it: no package version may be revoked by an added
+   * registry. Uses a fresh index when reachable within a short timeout, else the cache; a registry with neither is
+   * skipped. Local archives and development builds stay allowed.
+   */
+  async checkProject(directory: string, signal?: AbortSignal) {
+    const registries = [OFFICIAL_REGISTRY, ...Object.keys(await this.#load())]
+    const views: WorkshopView[] = []
+    for (const registry of registries) {
+      // A registry removed while this check runs is no longer consulted.
+      const client = await this.#client(registry).catch(() => undefined)
+      if (!client) continue
+      const view = await client
+        .refresh(AbortSignal.any([AbortSignal.timeout(10_000), ...(signal ? [signal] : [])]))
+        .catch(async () => {
+          signal?.throwIfAborted()
+          return client.cached().catch(() => undefined)
+        })
+      if (view) views.push(view)
+    }
+    if (!views.length) return
+    // The validator that runs next checks this lock against the installed tree.
+    const graph = await lockedPackages(directory)
+    signal?.throwIfAborted()
+    for (const view of views) assertGraphNotRevoked(view, graph)
+  }
+
+  async request(input: WorkshopRequest): Promise<WorkshopResult> {
+    if (!input || typeof input !== 'object' || Array.isArray(input)) throw requestError()
+    switch (input.action) {
+      case 'registries': {
+        exactKeys(input, ['action'])
+        const stored = await this.#load()
+        return {
+          registries: [
+            { id: OFFICIAL_REGISTRY, site: this.#officialSites[0], official: true },
+            ...Object.entries(stored).map(([id, entry]) => ({
+              id,
+              site: entry.site,
+              official: false,
+              addedAt: entry.addedAt,
+            })),
+          ],
+        }
+      }
+      case 'preview-registry': {
+        exactKeys(input, ['action', 'site'])
+        const site = siteField(input.site)
+        const index = await fetchWorkshopIndex(site, this.#fetch)
+        return { id: index.registry, site, projects: index.projects.length, generatedAt: index.generatedAt }
+      }
+      case 'add-registry': {
+        exactKeys(input, ['action', 'site', 'id'])
+        const site = siteField(input.site)
+        const id = registryField(input.id)
+        const index = await fetchWorkshopIndex(site, this.#fetch)
+        if (index.registry !== id) throw new Error('WORKSHOP_REGISTRY_MISMATCH')
+        return this.#exclusive(async () => {
+          const stored = await this.#load()
+          if (id === OFFICIAL_REGISTRY || stored[id]) throw new Error('WORKSHOP_REGISTRY_EXISTS')
+          await this.#save({ ...stored, [id]: { site, addedAt: new Date(this.#now?.() ?? Date.now()).toISOString() } })
+          return { id }
+        })
+      }
+      case 'remove-registry': {
+        exactKeys(input, ['action', 'registry'])
+        const registry = registryField(input.registry)
+        if (registry === OFFICIAL_REGISTRY) throw requestError()
+        return this.#exclusive(async () => {
+          const { [registry]: removed, ...rest } = await this.#load()
+          if (!removed) throw new Error('WORKSHOP_REGISTRY_UNKNOWN')
+          await this.#save(rest)
+          this.#clients.delete(registry)
+          await rm(join(this.#directory, 'index', registry + '.json'), { force: true })
+          return { id: registry }
+        })
+      }
+      case 'view':
+      case 'refresh': {
+        exactKeys(input, ['action', 'registry'])
+        const client = await this.#client(registryField(input.registry))
+        const view =
+          input.action === 'view' ? ((await client.cached()) ?? (await client.refresh())) : await client.refresh()
+        return {
+          ...summary(view),
+          official: view.registry === OFFICIAL_REGISTRY,
+          revokedInstalled: await this.#installed(view),
+        }
+      }
+      case 'versions': {
+        exactKeys(input, ['action', 'registry', 'name'])
+        const name = stringField(input.name, 214)
+        const client = await this.#client(registryField(input.registry))
+        const view = (await client.cached()) ?? (await client.refresh())
+        const project = view.index.projects.find(item => item.name === name)
+        if (!project) throw new Error('WORKSHOP_PROJECT_UNKNOWN')
+        const versions = await this.#versions(project, AbortSignal.timeout(60_000))
+        return { versions: availableVersions(view.index, project, versions) }
+      }
+      case 'install': {
+        exactKeys(input, ['action', 'registry', 'name', 'version', 'environmentId'])
+        const name = stringField(input.name, 214)
+        const version = stringField(input.version)
+        if (
+          input.environmentId !== undefined &&
+          (typeof input.environmentId !== 'string' ||
+            !environmentIdPattern.test(input.environmentId) ||
+            input.environmentId === 'default')
+        )
+          throw requestError()
+        const view = await (await this.#client(registryField(input.registry))).refresh()
+        const target = resolveWorkshopTarget(view, name, version)
+        const checkers = await this.#checkers(view)
+        // The spec names the declared source, so npm fetches the root from that repository or registry.
+        const spec = workshopPackageSpec(target.project, target.version)
+        if (target.project.kind === 'package') {
+          if (input.environmentId !== undefined) throw requestError()
+          if (hostProvided(target.project)) {
+            const shipped = (await this.#host.listPackages()).find(
+              item => item.name === target.project.name && item.version === target.version,
+            )
+            if (shipped) return { packageId: shipped.id }
+          }
+          return {
+            packageId: await this.#host.installPackage(spec, graph => {
+              verifyWorkshopGraph(view, target, graph)
+              for (const other of checkers.slice(1)) verifyWorkshopDependencies(other, graph)
+            }),
+          }
+        }
+        return this.#host.installEnvironment(
+          spec,
+          input.environmentId,
+          async recipe => {
+            const pinned = await lockedPackages(recipe.directory)
+            for (const checker of checkers) verifyWorkshopDependencies(checker, pinned, { hostProvided })
+          },
+          graph => {
+            for (const checker of checkers) verifyWorkshopDependencies(checker, graph, { hostProvided })
+          },
+        )
+      }
+    }
+    throw requestError()
+  }
+}

@@ -46,14 +46,14 @@ test('unregistered sources and registry-protocol injection fail before package i
     projects.prepareEnvironment(workspace, { environmentId: 'main', expectedRevision: draft.revision }, noPackages),
     { code: 'INSTALL_SOURCE_NOT_REGISTERED' },
   )
-  draft = await workspace.saveDraft({
-    document: { ...document, packages: { example: 'github:malicious' } },
-    expectedRevision: draft.revision,
-  })
-  await assert.rejects(
-    projects.prepareEnvironment(workspace, { environmentId: 'main', expectedRevision: draft.revision }, noPackages),
-    { code: 'INSTALL_VERSION_INVALID' },
-  )
+  for (const spec of ['github:malicious', 'git+https://github.com/a/b.git#main', 'git+ssh://git@github.com/a/b.git'])
+    await assert.rejects(
+      workspace.saveDraft({
+        document: { ...document, packages: { example: spec } },
+        expectedRevision: draft.revision,
+      }),
+      { code: 'ENVIRONMENT_INVALID' },
+    )
   assert.deepEqual(await workspace.listInstallations(), [])
 })
 

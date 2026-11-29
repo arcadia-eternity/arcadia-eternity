@@ -66,13 +66,19 @@ it('offers a private personal repository for a fresh package and recovers a part
 
 it('shows the install link automatically once the archive is public and copies the versioned URL', async () => {
   vi.useFakeTimers()
-  const target = { tag: 'v1.2.0', repository: 'player/frost', packageRepositoryMatches: true, tagged: true }
+  const target = {
+    tag: 'v1.2.0',
+    repository: 'player/frost',
+    packageRepositoryMatches: true,
+    branch: 'main',
+    clean: true,
+  }
   const archive = 'https://github.com/player/frost/releases/download/v1.2.0/frost-1.2.0.tgz'
   const writeText = vi.fn().mockResolvedValue(undefined)
   vi.stubGlobal('navigator', { clipboard: { writeText } })
   let release: { tag: string; archive: string; visibility: string } | undefined
   vi.mocked(authorCall).mockImplementation(async input =>
-    input.operation === 'account' ? { login: 'player' } : { target, release },
+    input.operation === 'account' ? { login: 'player' } : { target, tagged: !!release, release },
   )
   const wrapper = mount(CreatorGitHubPanel, { props: { mode: 'release', project: 'pack' } })
   try {

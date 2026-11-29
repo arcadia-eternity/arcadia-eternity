@@ -1,0 +1,134 @@
+import { execFile } from 'node:child_process'
+import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
+import { tmpdir } from 'node:os'
+import { dirname, join, resolve } from 'node:path'
+import { Readable } from 'node:stream'
+import { promisify } from 'node:util'
+import { parseArgs } from 'node:util'
+import { valid } from 'semver'
+import { tarFiles } from './managed-sources.ts'
+import { isRecord } from './types.ts'
+import { contentError } from './workspace-materials.ts'
+
+const exec = promisify(execFile)
+
+export const releaseUsage = 'arcadia-content release git <archive.tgz> [--branch release] [--remote origin] [--push]'
+
+/** Source-level files never enter a release commit; npm would try to build a Git dependency that declared them. */
+const forbiddenFields = ['scripts', 'devDependencies', 'workspaces']
+
+async function git(cwd: string, args: string[], env: Record<string, string> = {}) {
+  try {
+    return (
+      await exec('git', ['-c', 'core.hooksPath=' + (process.platform === 'win32' ? 'NUL' : '/dev/null'), ...args], {
+        cwd,
+        env: { ...process.env, GIT_TERMINAL_PROMPT: '0', ...env },
+        maxBuffer: 16 * 1024 * 1024,
+        windowsHide: true,
+      })
+    ).stdout.trim()
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code === 'ENOENT')
+      throw contentError('GIT_REQUIRED', '请先安装 Git，再发布 Git 版本')
+    throw error
+  }
+}
+const refExists = (cwd: string, ref: string) =>
+  git(cwd, ['rev-parse', '--verify', '--quiet', ref]).then(
+    () => true,
+    () => false,
+  )
+
+export interface GitRelease {
+  version: string
+  tag: string
+  branch: string
+  commit: string
+  source: string
+  pushed: boolean
+}
+
+/**
+ * Commit the files of a verified release archive to the release branch and tag `v<version>`. The source branch
+ * and working tree are untouched; the release commit records its source commit. An existing tag is never moved.
+ */
+export async function commitGitRelease(
+  directory: string,
+  archive: string,
+  options: { branch?: string; remote?: string; push?: boolean } = {},
+): Promise<GitRelease> {
+  const root = resolve(directory)
+  const branch = options.branch ?? 'release'
+  const remote = options.remote ?? 'origin'
+  if (!/^[A-Za-z0-9][A-Za-z0-9._/-]{0,100}$/.test(branch) || branch.includes('..'))
+    throw contentError('RELEASE_BRANCH_INVALID')
+  if (!/^[A-Za-z0-9][A-Za-z0-9._-]{0,100}$/.test(remote)) throw contentError('RELEASE_REMOTE_INVALID')
+  const files = await tarFiles(Readable.from([await readFile(resolve(root, archive))]), {
+    signal: AbortSignal.timeout(120_000),
+    timeoutMs: 120_000,
+    maxFiles: 50_000,
+    maxBytes: 256 * 1024 * 1024,
+  })
+  if (!files.length || files.some(file => !file.name.startsWith('package/')))
+    throw contentError('RELEASE_ARCHIVE_INVALID')
+  const manifestFile = files.find(file => file.name === 'package/package.json')
+  const manifest: unknown = manifestFile && JSON.parse(manifestFile.bytes.toString('utf8'))
+  if (!isRecord(manifest) || typeof manifest.version !== 'string' || !valid(manifest.version))
+    throw contentError('RELEASE_ARCHIVE_INVALID')
+  if (forbiddenFields.some(field => Object.hasOwn(manifest, field)))
+    throw contentError('RELEASE_ARCHIVE_INVALID', '发行归档不能包含 scripts、devDependencies 或 workspaces')
+  const version = manifest.version
+  const tag = 'v' + version
+  const source = await git(root, ['rev-parse', 'HEAD^{commit}'])
+  if (await git(root, ['status', '--porcelain', '--untracked-files=no']))
+    throw contentError('RELEASE_SOURCE_DIRTY', '请先提交源码修改')
+  if (await refExists(root, 'refs/tags/' + tag)) throw contentError('RELEASE_TAG_EXISTS', `标签 ${tag} 已存在`)
+  if (options.push) {
+    await git(root, ['fetch', '--no-tags', remote, `+refs/heads/${branch}:refs/remotes/${remote}/${branch}`]).catch(
+      () => undefined,
+    )
+    if (await git(root, ['ls-remote', '--tags', remote, 'refs/tags/' + tag]))
+      throw contentError('RELEASE_TAG_EXISTS', `远端已有标签 ${tag}`)
+  }
+  // Build the release tree in a throwaway index so the author's checkout and index stay as they are.
+  const work = await mkdtemp(join(tmpdir(), 'arcadia-release-'))
+  try {
+    const index = join(work, 'index')
+    const tree = join(work, 'tree')
+    for (const file of files) {
+      const target = join(tree, file.name.slice('package/'.length))
+      await mkdir(dirname(target), { recursive: true })
+      await writeFile(target, file.bytes)
+    }
+    const env = { GIT_INDEX_FILE: index, GIT_WORK_TREE: tree }
+    await git(root, ['add', '--all', '--force', '--', '.'], env)
+    const treeId = await git(root, ['write-tree'], env)
+    const parents = []
+    for (const ref of [`refs/heads/${branch}`, `refs/remotes/${remote}/${branch}`])
+      if (await refExists(root, ref)) {
+        parents.push(await git(root, ['rev-parse', ref + '^{commit}']))
+        break
+      }
+    const message = `Release ${tag}\n\nSource-Commit: ${source}\n`
+    const commit = await git(root, ['commit-tree', treeId, ...parents.flatMap(id => ['-p', id]), '-m', message])
+    await git(root, ['update-ref', `refs/heads/${branch}`, commit, ...(parents[0] ? [parents[0]] : [])])
+    await git(root, ['tag', tag, commit])
+    if (options.push) await git(root, ['push', '--atomic', remote, `refs/heads/${branch}`, `refs/tags/${tag}`])
+    return { version, tag, branch, commit, source, pushed: !!options.push }
+  } finally {
+    await rm(work, { recursive: true, force: true })
+  }
+}
+
+export async function releaseCli(args: string[]) {
+  const [operation, ...rest] = args
+  const { values, positionals } = parseArgs({
+    args: rest,
+    allowPositionals: true,
+    options: { branch: { type: 'string' }, remote: { type: 'string' }, push: { type: 'boolean' } },
+  })
+  if (operation !== 'git' || positionals.length !== 1) throw new Error(releaseUsage)
+  const result = await commitGitRelease(process.cwd(), positionals[0], values)
+  console.log(`${result.pushed ? 'Pushed' : 'Created'} ${result.tag} on ${result.branch} at ${result.commit}`)
+  console.log(`ARCADIA_RESULT=${JSON.stringify(result)}`)
+}

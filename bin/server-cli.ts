@@ -28,6 +28,8 @@ import { initializeHostEnvironment } from './host-environment-initialize'
 import { parseDesktopLaunch, saveDesktopLaunch } from './desktop-launch'
 import {
   createSingleProcessApp,
+  ServerWorkshop,
+  parseHostRegistries,
   validateWorkspaceProject,
   parseBattleCapacityEnv,
   EmailCodeVerifier,
@@ -35,6 +37,7 @@ import {
   getPersistedServerSettings,
   type G3AccountServices,
   type ManagedServer,
+  type WorkshopCheckMode,
 } from '@arcadia-eternity/server'
 
 function portNumber(value: string): number {
@@ -106,6 +109,23 @@ export async function runServerCli(args: string[]): Promise<number> {
       'Community host: explicitly permit approved third-party environments',
       process.env.ARCADIA_ALLOW_THIRD_PARTY_EXECUTION === '1',
     )
+    .addOption(
+      new Option('--workshop-check <mode>', 'Check installed graphs against the signed official workshop registry')
+        .choices(['required', 'available', 'off'])
+        .default('available')
+        .env('ARCADIA_WORKSHOP_CHECK'),
+    )
+    .addOption(
+      new Option('--workshop-install <mode>', 'Allow administrators to install workshop versions remotely')
+        .choices(['on', 'off'])
+        .default('on')
+        .env('ARCADIA_WORKSHOP_INSTALL'),
+    )
+    .option(
+      '--workshop-registries <file>',
+      'JSON list of third-party workshop indexes ({ id, site }) used by this host',
+      process.env.ARCADIA_WORKSHOP_REGISTRIES,
+    )
     .option('--headless', 'Serve API and Socket.IO without the paired website', process.env.ARCADIA_HEADLESS === '1')
     .option('--web-root <directory>', 'Paired website build directory', process.env.ARCADIA_WEB_ROOT)
     .option(
@@ -147,6 +167,9 @@ export async function runServerCli(args: string[]): Promise<number> {
       offlineContent?: boolean
       allowThirdPartyExecution?: boolean
       allowThirdPartyContent?: boolean
+      workshopCheck: WorkshopCheckMode
+      workshopInstall: 'on' | 'off'
+      workshopRegistries?: string
       corsOrigin: string
       headless: boolean
       webRoot?: string
@@ -215,6 +238,14 @@ export async function runServerCli(args: string[]): Promise<number> {
     const desktopLaunch = options.desktopLaunch ? parseDesktopLaunch(options.desktopLaunch) : undefined
     if (desktopLaunch && !options.desktopManagedNetwork)
       throw new Error('Launch settings require managed desktop hosting')
+    let workshopRegistries: ReturnType<typeof parseHostRegistries> | undefined
+    if (options.workshopRegistries) {
+      if (desktopControl) throw new Error('Desktop hosts manage workshop registries in the client')
+      const file = await stat(options.workshopRegistries)
+      if (!file.isFile() || file.size > 2 * 1024 * 1024)
+        throw new Error('Workshop registry list must be a JSON file no larger than 2 MiB')
+      workshopRegistries = parseHostRegistries(JSON.parse(await readFile(options.workshopRegistries, 'utf8')))
+    }
     const opened = await openServerStorage(options)
     storage = opened.storage
     const serverId = opened.serverId!
@@ -452,6 +483,23 @@ export async function runServerCli(args: string[]): Promise<number> {
         builtinEnvironmentId: defaultBuiltinId,
         clientEnvironments: options.desktopClientEnvironments ? desktopWorkspace : undefined,
         allowThirdPartyExecution: desktopControl || options.allowThirdPartyExecution,
+        workshop:
+          desktopControl || options.workshopCheck === 'off'
+            ? undefined
+            : new ServerWorkshop({
+                mode: options.workshopCheck,
+                install: options.workshopInstall === 'on',
+                directory: join(config.dataDirectory, 'workshop'),
+                offline: options.offlineContent,
+                allowThirdPartyContent: options.allowThirdPartyContent || options.allowThirdPartyExecution,
+                registries: workshopRegistries,
+                npm: { registry: options.npmRegistry, cache: join(config.dataDirectory, 'projects', 'npm-cache') },
+                onUnavailable: (registry, error) =>
+                  console.warn(
+                    `Workshop index ${registry} unavailable; installing without its checks:`,
+                    error instanceof Error ? error.message : error,
+                  ),
+              }),
         initialization: desktopControl
           ? desktopInitialization
           : options.npmProject?.[0]

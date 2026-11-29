@@ -13,9 +13,20 @@ import { matchesArchiveIntegrity, tarFiles } from './managed-sources.ts'
 import { teamDocument } from './project-teams.ts'
 import { isRecord } from './types.ts'
 import { contentError } from './workspace-materials.ts'
+import { isDependencySpec, isPinnedSource, satisfiesSpec } from './dependency-specs.ts'
+import { parseDependencySpec, parseExactPackageSpec, parseLockedGit } from '@arcadia-eternity/pack-loader/workshop'
 
-export type AuthorEnvironmentSource = { kind: 'npm'; name: string; version: string } | { kind: 'archive'; file: string }
-type AcquireOptions = { offline?: boolean; cache?: string; signal?: AbortSignal; clientVersion?: string }
+/** `spec` fetches the release from its declared source, such as a Git URL; its package must still be `name@version`. */
+export type AuthorEnvironmentSource =
+  { kind: 'npm'; name: string; version: string; spec?: string } | { kind: 'archive'; file: string }
+type AcquireOptions = {
+  offline?: boolean
+  cache?: string
+  signal?: AbortSignal
+  clientVersion?: string
+  /** HTTPS npm registry for npm sources; defaults to the public registry. */
+  registry?: string
+}
 const npmName = /^(?:@[a-z0-9_.-]+\/)?[a-z0-9][a-z0-9_.-]*$/
 const candidate = /^file:candidates\/[a-zA-Z0-9_.-]+\.tgz$/
 const maxBytes = 256 * 1024 * 1024
@@ -35,15 +46,29 @@ function exactPackage(name: unknown, version: unknown) {
   return { kind: 'npm' as const, name, version }
 }
 
+/** `name@1.2.3`, or `name@git+https://host/owner/repo.git#semver:1.2.3` for a Git release tag. */
 export function parseAuthorEnvironmentNpmSpec(spec: string) {
-  const index = typeof spec === 'string' ? spec.lastIndexOf('@') : -1
-  if (index < 1) throw contentError('ENVIRONMENT_PACKAGE_ID_INVALID', '请指定带完整版本的 npm 环境包')
-  return exactPackage(spec.slice(0, index), spec.slice(index + 1))
+  const parsed = parseExactPackageSpec(spec)
+  if (!parsed) throw contentError('ENVIRONMENT_PACKAGE_ID_INVALID', '请指定带完整版本的环境包')
+  const source = exactPackage(parsed.name, parsed.version)
+  return parsed.source ? { ...source, spec: parsed.source } : source
 }
 
 export function parseAuthorEnvironmentSource(value: unknown): AuthorEnvironmentSource {
   if (isRecord(value)) {
-    if (value.kind === 'npm') return exactPackage(value.name, value.version)
+    if (value.kind === 'npm') {
+      const source = exactPackage(value.name, value.version)
+      if (value.spec === undefined) return source
+      const parsed = parseDependencySpec(value.spec)
+      const exact =
+        parsed?.type === 'git'
+          ? !!parsed.commit || valid(parsed.range ?? '') === parsed.range
+          : parsed?.type === 'range'
+            ? parsed.range === source.version
+            : parsed?.type === 'tarball'
+      if (!exact) throw contentError('ENVIRONMENT_PACKAGE_SOURCE_INVALID', '环境包来源需要明确版本')
+      return { ...source, spec: value.spec as string }
+    }
     if (
       value.kind === 'archive' &&
       typeof value.file === 'string' &&
@@ -81,8 +106,17 @@ async function archiveBytes(source: AuthorEnvironmentSource, options: AcquireOpt
   }
   const { tarball } = (await import('pacote')).default
   const cache = options.cache ?? process.env.npm_config_cache
-  return tarball.stream(source.name + '@' + source.version, stream => readArchive(stream, signal), {
+  if (options.registry !== undefined) {
+    const url = URL.parse(options.registry)
+    if (!url || url.protocol !== 'https:' || url.username || url.password || url.search || url.hash)
+      throw contentError('INSTALL_DEPENDENCY_SOURCE_FORBIDDEN')
+  }
+  const spec = source.spec ? source.name + '@' + source.spec : source.name + '@' + source.version
+  return tarball.stream(spec, stream => readArchive(stream, signal), {
+    allowGit: 'all',
+    ignoreScripts: true,
     ...(cache && { cache: join(cache, '_cacache') }),
+    ...(options.registry && { registry: options.registry }),
     offline: options.offline ?? process.env.npm_config_offline === 'true',
     preferOffline: true,
     retry: { retries: 0 },
@@ -110,7 +144,7 @@ function archiveLock(
     if (
       !isRecord(pin) ||
       typeof pin.version !== 'string' ||
-      (candidate.test(spec) ? pin.resolved !== spec : !satisfies(pin.version, spec))
+      (candidate.test(spec) ? pin.resolved !== spec : !satisfiesSpec(pin.version, spec, pin.resolved as string))
     )
       throw contentError('INSTALL_LOCK_INVALID')
   }
@@ -123,16 +157,14 @@ function archiveLock(
       !isRecord(entry) ||
       entry.link ||
       typeof entry.resolved !== 'string' ||
-      typeof entry.integrity !== 'string'
+      (typeof entry.integrity !== 'string' && !parseLockedGit(entry.resolved))
     )
       throw contentError('INSTALL_LOCK_INVALID')
     if (candidate.test(entry.resolved)) {
       const bytes = retainCandidate(entry.resolved, files, retained)
-      if (!matchesArchiveIntegrity(bytes, entry.integrity)) throw contentError('SOURCE_INTEGRITY_MISMATCH')
-    } else {
-      const url = URL.parse(entry.resolved)
-      if (!url || url.protocol !== 'https:' || url.username || url.password) throw contentError('INSTALL_LOCK_INVALID')
-    }
+      if (typeof entry.integrity !== 'string' || !matchesArchiveIntegrity(bytes, entry.integrity))
+        throw contentError('SOURCE_INTEGRITY_MISMATCH')
+    } else if (!isPinnedSource(entry)) throw contentError('INSTALL_LOCK_INVALID')
   }
 }
 
@@ -187,7 +219,7 @@ export async function acquireAuthorEnvironment(
   const retained = new Map<string, Buffer>()
   for (const [dep, spec] of Object.entries(dependencies)) {
     if (candidate.test(spec)) retainCandidate(spec, files, retained)
-    else if (!validRange(spec)) throw contentError('INSTALL_VERSION_INVALID', '无效的依赖版本范围 ' + dep)
+    else if (!isDependencySpec(spec)) throw contentError('INSTALL_VERSION_INVALID', '无效的依赖声明 ' + dep)
   }
   const lock = files.get('package/npm-shrinkwrap.json') ?? files.get('package/package-lock.json')
   if (lock) {

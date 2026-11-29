@@ -27,6 +27,7 @@ import {
 } from './debug-environments.ts'
 import { z } from 'zod'
 import { withSourceLock } from './source-lock.ts'
+import { candidateSpec, isInstallSpec, satisfiesSpec } from './dependency-specs.ts'
 import { contentError, readJson, materialFiles, writeMaterials } from './workspace-materials.ts'
 import { errorCode, isRecord, type UnknownRecord } from './types.ts'
 
@@ -329,12 +330,13 @@ async function checkedPreparation(
   for (const [name, range] of Object.entries(document.packages)) {
     const matches = inspection.packages.filter(pkg => isRecord(pkg) && pkg.name === name)
     if (
-      (!semver.validRange(range) && !/^file:candidates\/[a-zA-Z0-9_.-]+\.tgz$/.test(range)) ||
+      !isInstallSpec(range) ||
       !matches.some(pkg => {
         if (!isRecord(pkg) || typeof pkg.version !== 'string') return false
         return (
           semver.valid(pkg.version) !== null &&
-          (range.startsWith('file:candidates/') || semver.satisfies(pkg.version, range))
+          (candidateSpec.test(range) ||
+            satisfiesSpec(pkg.version, range, typeof pkg.resolved === 'string' ? pkg.resolved : undefined))
         )
       })
     )

@@ -200,7 +200,6 @@ for (const [name, kind] of [
   ['release_check', 'release'],
 ]) {
   if (session.workspace.readOnly) continue
-  if (standaloneEnvironment && kind === 'release') continue
   if (kind !== 'check' && !options.has('--execute')) continue
   tool(
     name,
@@ -342,6 +341,26 @@ if (!session.workspace.readOnly) {
     'environment-save',
   )
 }
+tool(
+  'workshop_list',
+  'Read the official Workshop index. Each project comes from a Git release branch or npm. Pass name to list its released versions, newest first, without revoked ones; each carries the exact dependency declaration to put in package.json dependencies before dependency_install. stale results come from the offline cache and cannot authorize installs.',
+  {
+    search: z.string().max(200).optional(),
+    name: z.string().max(214).optional(),
+    kind: z.enum(['package', 'environment']).optional(),
+    refresh: z.boolean().optional(),
+  },
+  'workshop-list',
+  undefined,
+  true,
+)
+if (!session.workspace.readOnly)
+  tool(
+    'workshop_install_environment',
+    'Install an exact version of an environment listed in the Workshop index, from its declared Git or npm source. No installed dependency may be revoked. Returns a directory that can be opened as an independent author project.',
+    { name: z.string().min(1).max(214), version: z.string().min(1).max(256) },
+    'workshop-install',
+  )
 tool(
   'author_reference',
   'Look up an exact creator SDK symbol (e.g. EffectTrigger.OnHit or addMark), or search SDK names with query and offset. A trigger includes its typed parent, accessible fields, method receivers and example. Exact symbols include the documentation URL. Supply a handbook topic and symbol for online HTML and Markdown links, or a topic alone for its index or schema.',

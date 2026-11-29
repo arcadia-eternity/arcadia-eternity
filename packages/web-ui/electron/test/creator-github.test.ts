@@ -4,17 +4,18 @@ import { setTimeout as pause } from 'node:timers/promises'
 import { Octokit } from '@octokit/rest'
 import { CreatorGitHub, creatorAction } from '../creator-github.ts'
 
-test('device grant, selected repository binding, tag, release status and confirmed dispatch through Octokit', async () => {
+test('device grant, selected repository binding, release status and confirmed source-branch dispatch through Octokit', async () => {
   const head = 'a'.repeat(40),
     repository = 'author/content',
     tag = 'v0.1.0',
     filename = 'content-0.1.0.tgz',
     downloadUrl = 'https://github.com/author/content/releases/download/v0.1.0/content-0.1.0.tgz'
-  const target = { head, repository, tag, filename, integrity: 'sha512-test' }
+  const target = { head, branch: 'main', clean: true, repository, tag, filename, integrity: 'sha512-test' }
   const requests = []
   let allowToken,
     authenticated = 200,
-    tagHead = head,
+    branchHead = head,
+    released = true,
     visibility = 'public',
     draft = false,
     assetState = 'uploaded'
@@ -83,8 +84,9 @@ test('device grant, selected repository binding, tag, release status and confirm
           { name: filename, state: assetState, browser_download_url: downloadUrl, digest: 'sha256:' + 'a'.repeat(64) },
         ],
       })
-    if (path.endsWith('/git/ref/tags/' + tag)) return json({ object: { type: 'tag', sha: 'b'.repeat(40) } })
-    if (path.endsWith('/git/tags/' + 'b'.repeat(40))) return json({ object: { type: 'commit', sha: tagHead } })
+    if (path.endsWith('/git/ref/tags/' + tag))
+      return released ? json({ object: { type: 'commit', sha: 'b'.repeat(40) } }) : json({ message: 'Not Found' }, 404)
+    if (path.endsWith('/git/ref/heads/main')) return json({ object: { type: 'commit', sha: branchHead } })
     if (path.endsWith('/workflows/release-pack.yml/dispatches')) return json(null, 204)
     throw Error('Unexpected route ' + path)
   }
@@ -156,6 +158,7 @@ test('device grant, selected repository binding, tag, release status and confirm
   await assert.rejects(action('create', { name: 'content', private: true }), /已绑定/)
   assert.equal(requests.filter(row => row.path === '/user/repos').length, createdCount)
   const dashboard = await action('dashboard')
+  assert.equal(dashboard.tagged, true)
   assert.equal(dashboard.runs[0].conclusion, 'failure')
   assert.equal(dashboard.release.integrity, 'sha256-' + Buffer.from('a'.repeat(64), 'hex').toString('base64'))
   assert.equal(dashboard.release.archive, downloadUrl)
@@ -172,8 +175,18 @@ test('device grant, selected repository binding, tag, release status and confirm
   await assert.rejects(credential('https://github.com/other/content'), /授权/)
   await assert.rejects(credential('https://elsewhere.example/author/content'), /github.com/)
   assert.deepEqual(await action('sync-target'), { repository })
-  const publish = { jobId: 'verified', publishNpm: false }
-  assert.equal(await action('dispatch', publish, async () => false), null)
+  const publish = { jobId: 'verified', publishGitHubRelease: true, publishNpm: false }
+  let confirmed = ''
+  assert.equal(
+    await action('dispatch', publish, async (_message, detail) => {
+      confirmed = detail
+      return false
+    }),
+    null,
+  )
+  assert.match(confirmed, /author\/content · main/)
+  assert.match(confirmed, /GitHub Release/)
+  assert.doesNotMatch(confirmed, /npm/)
   await assert.rejects(
     action('dispatch', publish, async () => {
       target.head = 'changed'
@@ -182,13 +195,26 @@ test('device grant, selected repository binding, tag, release status and confirm
     /已变化/,
   )
   target.head = head
-  tagHead = 'incorrect'
-  await assert.rejects(action('dispatch', publish), /标签/)
-  tagHead = head
+  await assert.rejects(action('dispatch', publish), /已发行/)
+  released = false
+  assert.equal((await action('dashboard')).tagged, false)
+  branchHead = 'incorrect'
+  await assert.rejects(action('dispatch', publish), /推送分支/)
+  branchHead = head
   assert.deepEqual(await action('dispatch', publish), { submitted: true })
   assert.deepEqual(
     requests.filter(request => request.path.endsWith('/dispatches')).map(request => request.body),
-    [{ ref: tag, inputs: { publish_npm: 'false', expected_integrity: target.integrity } }],
+    [
+      {
+        ref: 'main',
+        inputs: {
+          source_commit: head,
+          expected_integrity: target.integrity,
+          publish_github_release: 'true',
+          publish_npm: 'false',
+        },
+      },
+    ],
   )
   await assert.rejects(action('open', { url: 'https://github.com.evil.example/new' }), /地址无效/)
   authenticated = 403

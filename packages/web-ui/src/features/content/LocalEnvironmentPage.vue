@@ -448,7 +448,11 @@ onMounted(async () => {
   await poll()
   try {
     await refreshMaterials()
-    const { packageId, projectId, ...query } = route.query
+    const { packageId, projectId, environmentId, ...query } = route.query
+    if (typeof environmentId === 'string') {
+      if (entries.value.some(entry => entry.key === 'local/' + environmentId)) select('local/' + environmentId)
+      if (!disposed && typeof packageId !== 'string' && typeof projectId !== 'string') await router.replace({ query })
+    }
     if (typeof packageId === 'string' || typeof projectId === 'string') {
       if (typeof packageId === 'string') {
         candidate.value = materials.value.find(pkg => pkg.id === packageId)
@@ -523,7 +527,7 @@ onBeforeUnmount(() => {
       @navigate="select"
     >
       <template #toolbar>
-        <ElButton v-if="library || canAuthor" @click="router.push({ name: 'Creation' })">创作工坊</ElButton>
+        <ElButton v-if="library || canAuthor" @click="router.push({ name: 'Creation' })">创作</ElButton>
         <ElButton @click="tasksOpen = true">任务</ElButton>
       </template>
     </ManagementEnvironments>
@@ -610,7 +614,7 @@ onBeforeUnmount(() => {
         <ElButton v-if="library" :disabled="busy" @click="importPackage">从文件加入内容包</ElButton>
       </template>
       <template #toolbar>
-        <ElButton v-if="library || canAuthor" @click="router.push({ name: 'Creation' })">创作工坊</ElButton>
+        <ElButton v-if="library || canAuthor" @click="router.push({ name: 'Creation' })">创作</ElButton>
         <ElButton @click="tasksOpen = true">任务{{ activeTasks ? `（${activeTasks}）` : '' }}</ElButton>
         <ElButton :disabled="busy || preparing" @click="openRecipeInstaller">安装环境包</ElButton>
         <ElButton :disabled="busy" @click="openImport">导入环境</ElButton>
