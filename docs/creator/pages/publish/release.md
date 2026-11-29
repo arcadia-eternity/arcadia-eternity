@@ -21,6 +21,8 @@
 
 ## 收录到创意工坊
 
-首个版本发行后，运行 `arcadia-content workshop declare . --id <你的名字>.<项目>` 生成声明（以 npm 分发时加 `--npm`），并向 [arcadia-workshop](https://github.com/arcadia-eternity/arcadia-workshop) 提交只添加 `projects/<id>.json` 的 Pull Request。Registry CI 会复查来源与最近的版本。合并后，之后发行的版本会直接出现在工坊。
+内容包或环境的首个版本公开发行后，在桌面工作台打开「发布新版本」中的「申请官方收录」。填写稳定的工坊项目 ID（如 `creator.my-pack`），选择 Git 或 npm，点击「检查并打开申请表」。通过检查后，在浏览器登录 GitHub 并提交 Issue。如果声明未自动填入，点击「复制声明 JSON」，粘贴到表单的 Declaration 字段。
+
+也可以在源项目运行 `arcadia-content workshop submit . --id creator.my-pack`，使用 npm 来源时加 `--npm`。维护者审核并合并声明后，后续版本会直接出现在工坊。
 
 助手可用 `git_status` 和 `git_diff` 帮你查看磁盘变更，用 `release_check` 和 `job_get` 跟踪发行检查。提交、推送、发布的目标由作者选择，外部助手使用自己的 Git/GitHub 授权。

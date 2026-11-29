@@ -10,8 +10,10 @@ import {
   ArchiveBoxIcon,
   ArrowUpTrayIcon,
   CloudArrowUpIcon,
+  ClipboardDocumentCheckIcon,
 } from '@heroicons/vue/24/outline'
 import CreatorGitHubPanel from './CreatorGitHubPanel.vue'
+import WorkshopSubmissionPanel from './WorkshopSubmissionPanel.vue'
 import { authorCall, jobStates, type AuthorJob } from './types'
 
 const props = defineProps<{
@@ -329,7 +331,7 @@ onBeforeUnmount(() => {
       </div>
     </template>
 
-    <div v-if="state && releaseOpen" class="release-scroll">
+    <div v-if="releaseOpen" class="release-scroll">
       <div class="release-page">
         <header class="release-heading">
           <h1>发布新版本</h1>
@@ -361,7 +363,7 @@ onBeforeUnmount(() => {
                 </div>
               </div>
             </section>
-            <section class="release-section">
+            <section v-if="state" class="release-section">
               <ArrowUpTrayIcon aria-hidden="true" />
               <div>
                 <h2>源码分支</h2>
@@ -393,7 +395,7 @@ onBeforeUnmount(() => {
                 </div>
               </div>
             </section>
-            <section class="release-section">
+            <section v-if="state" class="release-section">
               <CloudArrowUpIcon aria-hidden="true" />
               <div>
                 <h2>GitHub 发行</h2>
@@ -408,6 +410,13 @@ onBeforeUnmount(() => {
                   @bound="refresh"
                 />
                 <button v-else @click="openSync">GitHub 同步</button>
+              </div>
+            </section>
+            <section class="release-section" aria-label="申请官方收录">
+              <ClipboardDocumentCheckIcon aria-hidden="true" />
+              <div>
+                <h2>申请官方收录</h2>
+                <WorkshopSubmissionPanel :key="project" :project="project" />
               </div>
             </section>
           </div>
