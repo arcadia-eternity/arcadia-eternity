@@ -313,9 +313,10 @@ export class ServerWorkshop implements WorkshopGraphCheck {
       const pinned = await lockedPackages(acquired.directory)
       for (const host of new Set(pinned.flatMap(item => parseLockedGit(item.resolved)?.repository ?? [])))
         await this.#options.checkHost(new URL(host).hostname)
-      verifyWorkshopDependencies(view, pinned, { hostProvided })
+      const options = { hostProvided, npmRegistry: this.#options.npm?.registry }
+      verifyWorkshopDependencies(view, pinned, options)
       const others = await this.#others(view.registry, signal)
-      for (const other of others) verifyWorkshopDependencies(other, pinned, { hostProvided })
+      for (const other of others) verifyWorkshopDependencies(other, pinned, options)
       requireListed([view, ...others], pinned)
       return { document: acquired.document, directory: acquired.directory, release }
     } catch (error) {
@@ -329,10 +330,11 @@ export class ServerWorkshop implements WorkshopGraphCheck {
     const { view, target: resolved } = await this.resolve(target, signal)
     const graph = (await inspectNpmProject(directory)).packages
     signal?.throwIfAborted()
-    if (resolved.project.kind === 'package') verifyWorkshopGraph(view, resolved, graph, { hostProvided })
-    else verifyWorkshopDependencies(view, graph, { hostProvided })
+    const options = { hostProvided, npmRegistry: this.#options.npm?.registry }
+    if (resolved.project.kind === 'package') verifyWorkshopGraph(view, resolved, graph, options)
+    else verifyWorkshopDependencies(view, graph, options)
     const others = await this.#others(view.registry, signal)
-    for (const other of others) verifyWorkshopDependencies(other, graph, { hostProvided })
+    for (const other of others) verifyWorkshopDependencies(other, graph, options)
     requireListed([view, ...others], graph)
   }
 

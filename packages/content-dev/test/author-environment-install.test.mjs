@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict'
-import { createHash } from 'node:crypto'
+import { createHash, randomBytes } from 'node:crypto'
 import { access, mkdir, mkdtemp, readFile, readdir, rm, symlink, writeFile } from 'node:fs/promises'
 import { createRequire } from 'node:module'
 import { tmpdir } from 'node:os'
@@ -11,6 +11,7 @@ import { installAuthorEnvironment } from '../src/author-environment-install.ts'
 import { AuthorWorkspace } from '../src/workspace.ts'
 import { findAuthorInstallation } from '../src/author-install.ts'
 import { authorWorkshop } from '../src/author-workshop.ts'
+import { gitHttpsFixture } from './fixtures/git-https.mjs'
 
 const recipe = {
   name: '@sample/training',
@@ -104,6 +105,156 @@ test('reads the exact scoped npm recipe and its original archive integrity from 
     assert.throws(() => parseAuthorEnvironmentNpmSpec(invalid), { code: 'ENVIRONMENT_PACKAGE_ID_INVALID' })
   }
 })
+
+test('acquires Git recipes by release tag and commit, including a newly pushed release', async t => {
+  const root = await scratch(t)
+  const fixture = await gitHttpsFixture(t, root)
+  const remote = await fixture.addRepo('training')
+  const previous = process.env.GIT_SSL_CAINFO
+  process.env.GIT_SSL_CAINFO = fixture.cert
+  t.after(() => {
+    if (previous === undefined) delete process.env.GIT_SSL_CAINFO
+    else process.env.GIT_SSL_CAINFO = previous
+  })
+  const lock = JSON.stringify({ note: '$Format:%H$', lockfileVersion: 3, packages: { '': { dependencies: {} } } })
+  await writeFile(
+    join(remote.repo, '.gitattributes'),
+    'package-lock.json export-ignore export-subst\nnpm-shrinkwrap.json export-ignore export-subst\n',
+  )
+  const publish = async (version, lockfile = 'package-lock.json', bytes = lock) => {
+    await writeFile(
+      join(remote.repo, 'package.json'),
+      JSON.stringify({ ...recipe, version, scripts: { prepare: 'exit 1' } }),
+    )
+    await writeFile(join(remote.repo, lockfile), bytes)
+    return remote.publish(version)
+  }
+  const acquire = (ref, destination) =>
+    acquireAuthorEnvironment(
+      parseAuthorEnvironmentNpmSpec(`${recipe.name}@git+${remote.url}#${ref}`),
+      join(root, destination),
+      {
+        cache: join(root, 'cache'),
+      },
+    )
+  const first = await publish('0.1.0')
+  const tagged = await acquire('semver:0.1.0', 'first')
+  assert.equal(tagged.version, '0.1.0')
+  assert.equal(await readFile(join(tagged.directory, 'package-lock.json'), 'utf8'), lock)
+  await publish('0.2.0', 'npm-shrinkwrap.json', lock + '\n')
+  const next = await acquire('semver:0.2.0', 'second')
+  assert.equal(next.version, '0.2.0')
+  assert.equal(await readFile(join(next.directory, 'package-lock.json'), 'utf8'), lock + '\n')
+  const pinned = await acquire(first, 'pinned')
+  assert.equal(pinned.version, '0.1.0')
+  assert.equal(pinned.integrity, tagged.integrity)
+  assert.ok(fixture.requests.filter(path => path.endsWith('/git-upload-pack')).length >= 3)
+  const requests = fixture.requests.length
+  await assert.rejects(
+    acquireAuthorEnvironment(
+      parseAuthorEnvironmentNpmSpec(`${recipe.name}@git+${remote.url}#${first}`),
+      join(root, 'offline'),
+      { offline: true },
+    ),
+    { code: 'WORKSHOP_OFFLINE' },
+  )
+  assert.equal(fixture.requests.length, requests)
+  const invalid = await publish('0.3.0', 'npm-shrinkwrap.json', '{"lockfileVersion":1}')
+  await assert.rejects(acquire(invalid, 'invalid'), { code: 'INSTALL_LOCK_INVALID' })
+  await assert.rejects(access(join(root, 'invalid')), { code: 'ENOENT' })
+  if (process.platform !== 'win32') {
+    await rm(join(remote.repo, 'npm-shrinkwrap.json'))
+    await rm(join(remote.repo, 'package-lock.json'))
+    await symlink('package.json', join(remote.repo, 'package-lock.json'))
+    const linked = await remote.publish('0.4.0')
+    await assert.rejects(acquire(linked, 'linked'), { code: 'SOURCE_LINK_FORBIDDEN' })
+  }
+})
+
+test('cancels a held-open Git tag lookup and removes its scratch repository', { timeout: 15_000 }, async t => {
+  const root = await scratch(t)
+  const signal = new AbortController()
+  const disconnected = Promise.withResolvers()
+  const fixture = await gitHttpsFixture(t, root, {
+    sendRefs(response) {
+      response.once('close', disconnected.resolve)
+      signal.abort()
+    },
+  })
+  const remote = await fixture.addRepo('lookup')
+  const previousCA = process.env.GIT_SSL_CAINFO
+  process.env.GIT_SSL_CAINFO = fixture.cert
+  t.after(() => {
+    if (previousCA === undefined) delete process.env.GIT_SSL_CAINFO
+    else process.env.GIT_SSL_CAINFO = previousCA
+  })
+  const scratchRepos = async () =>
+    (await readdir(tmpdir())).filter(name => name.startsWith('arcadia-environment-git-')).sort()
+  const before = await scratchRepos()
+  await assert.rejects(
+    acquireAuthorEnvironment(
+      parseAuthorEnvironmentNpmSpec(`${recipe.name}@git+${remote.url}#semver:1.0.1`),
+      join(root, 'cancelled'),
+      {
+        signal: AbortSignal.any([signal.signal, AbortSignal.timeout(5000)]),
+      },
+    ),
+    { name: 'AbortError' },
+  )
+  await disconnected.promise
+  assert.deepEqual(await scratchRepos(), before)
+})
+
+for (const cancel of [false, true])
+  test(
+    cancel
+      ? 'cancels a held-open Git fetch with the caller signal'
+      : 'terminates a Git fetch that exceeds the scratch disk budget before the pack finishes',
+    { timeout: 15_000 },
+    async t => {
+      const root = await scratch(t)
+      const disconnected = Promise.withResolvers()
+      const controller = new AbortController()
+      const fixture = await gitHttpsFixture(t, root, {
+        sendPack(response, bytes) {
+          if (bytes.length < 1024 * 1024) return response.end(bytes)
+          response.once('close', () => disconnected.resolve())
+          response.write(bytes.subarray(0, 1024 * 1024))
+          if (cancel) controller.abort()
+        },
+      })
+      const remote = await fixture.addRepo('training')
+      const oldCA = process.env.GIT_SSL_CAINFO
+      process.env.GIT_SSL_CAINFO = fixture.cert
+      t.after(() => {
+        if (oldCA === undefined) delete process.env.GIT_SSL_CAINFO
+        else process.env.GIT_SSL_CAINFO = oldCA
+      })
+      // export-ignore makes the final archive tiny, so only the fetch budget can catch this blob.
+      await writeFile(join(remote.repo, 'package.json'), JSON.stringify(recipe))
+      await writeFile(join(remote.repo, '.gitattributes'), 'ignored.bin export-ignore\n')
+      await writeFile(join(remote.repo, 'ignored.bin'), randomBytes(2 * 1024 * 1024))
+      const oversized = await remote.publish('0.5.0')
+      const destination = join(root, 'over-budget')
+      const scratchRepos = async () =>
+        (await readdir(tmpdir())).filter(name => name.startsWith('arcadia-environment-git-')).sort()
+      const before = await scratchRepos()
+      await assert.rejects(
+        acquireAuthorEnvironment(
+          parseAuthorEnvironmentNpmSpec(`${recipe.name}@git+${remote.url}#${oversized}`),
+          destination,
+          {
+            maxGitBytes: cancel ? undefined : 64 * 1024,
+            signal: AbortSignal.any([controller.signal, AbortSignal.timeout(5000)]),
+          },
+        ),
+        cancel ? { name: 'AbortError' } : { code: 'SOURCE_LIMIT' },
+      )
+      await assert.rejects(access(destination), { code: 'ENOENT' })
+      await disconnected.promise
+      assert.deepEqual(await scratchRepos(), before)
+    },
+  )
 
 test('rejects a pack or a nonportable recipe before exposing a project', async t => {
   const root = await scratch(t)

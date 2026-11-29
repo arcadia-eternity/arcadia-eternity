@@ -38,7 +38,12 @@ import {
   type ArchiveReference,
 } from './environment-sharing.ts'
 import { environmentShareMaterials, hostBaseName } from './environment-host-base.ts'
-export { copyEnvironmentMember } from './environment-member-transfer.ts'
+export {
+  copyEnvironmentMember,
+  copyGitEnvironmentMember,
+  inspectInstalledProject,
+  hasInstalledClosure,
+} from './environment-member-transfer.ts'
 import { parseManifestDraft, preparedDocument } from './prepared-document.ts'
 export { readInstalledEnvironmentDocument } from './prepared-document.ts'
 export { normalizeEnvironmentDocument } from './debug-environments.ts'
@@ -292,6 +297,8 @@ async function regularDirectory(path: string): Promise<void> {
 }
 
 export interface EnvironmentMember {
+  resolved?: string
+  integrity?: string
   archiveIntegrity?: string
   name: string
   version: string

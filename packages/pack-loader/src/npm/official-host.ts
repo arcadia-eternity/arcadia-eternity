@@ -15,7 +15,7 @@ import { validatePrebuiltEffectModule } from './prebuilt-artifact'
 import { createDraft, digestJson, fail } from '../works/model'
 import { parseWithErrors, PresentationManifestSchema } from '@arcadia-eternity/schema'
 import type { InstalledNpmPackage } from './inspect'
-import { npmInvocation } from './runner'
+import { npmInvocation, npmProcessEnvironment } from './runner'
 import { parseNpmPackOutput } from './pack-output'
 
 async function readPackageJson(root: string, path: string) {
@@ -90,7 +90,10 @@ export function withShippedCatalogArchive<T>(
     )
     const { stdout } = await promisify(execFile)(npm.file, npm.args, {
       cwd: resolve(project, 'node_modules', name),
-      env: process.versions.electron ? { ...process.env, ELECTRON_RUN_AS_NODE: '1' } : process.env,
+      env: npmProcessEnvironment(
+        process.versions.electron ? { ...process.env, ELECTRON_RUN_AS_NODE: '1' } : process.env,
+        true,
+      ),
       timeout: 60_000,
     })
     const [{ filename }] = parseNpmPackOutput(stdout)

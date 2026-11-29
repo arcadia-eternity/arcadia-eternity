@@ -3,6 +3,16 @@ import { constants } from 'node:fs'
 import { isAbsolute, win32 } from 'node:path'
 import { fail } from '../works/model'
 
+/** npm's offline mode does not apply to the Git subprocesses it launches. */
+export function npmProcessEnvironment(env: NodeJS.ProcessEnv, offline = false): NodeJS.ProcessEnv {
+  if (!offline && !Object.keys(env).some(key => key.toLowerCase() === 'npm_config_offline' && env[key] === 'true'))
+    return env
+  const result = Object.fromEntries(
+    Object.entries(env).filter(([key]) => !/^(git_allow_protocol|git_terminal_prompt|npm_config_offline)$/i.test(key)),
+  )
+  return { ...result, npm_config_offline: 'true', GIT_ALLOW_PROTOCOL: '', GIT_TERMINAL_PROMPT: '0' }
+}
+
 /** An npm invocation is passed directly to execFile; arguments are never interpreted by a shell. */
 export function npmInvocation(
   args: readonly string[],

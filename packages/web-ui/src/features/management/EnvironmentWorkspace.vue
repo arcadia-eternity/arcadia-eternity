@@ -40,6 +40,7 @@ import EnvironmentMatchupFields from './EnvironmentMatchupFields.vue'
 import EnvironmentBattleFields from './EnvironmentBattleFields.vue'
 import EnvironmentLearningFields from './EnvironmentLearningFields.vue'
 import { registerEnvironmentDraft, discardEnvironmentChanges } from '@/features/content/unsavedEnvironment'
+import { libraryDependencySpec } from '@/features/content/localEnvironmentPackages'
 import {
   ElAlert,
   ElButton,
@@ -356,12 +357,13 @@ watch(
   },
   { immediate: true },
 )
-function putPackage(pkg: { name: string; version: string }) {
+function putPackage(pkg: Parameters<typeof libraryDependencySpec>[0]) {
+  const spec = libraryDependencySpec(pkg)
   const existing = packageRows.value.find(row => row.name === pkg.name)
   if (existing) {
-    existing.version = pkg.version
+    existing.version = spec
     existing.required = requiredPackage(pkg.name)
-  } else packageRows.value.push({ name: pkg.name, version: pkg.version, required: requiredPackage(pkg.name) })
+  } else packageRows.value.push({ name: pkg.name, version: spec, required: requiredPackage(pkg.name) })
   if (document.value) document.value.sources = document.value.sources.filter(name => name !== pkg.name)
 }
 watch(
@@ -627,7 +629,9 @@ function save() {
                     v-for="pkg in availablePackages"
                     :key="pkg.id"
                     :value="pkg.id"
-                    :disabled="packageRows.some(row => row.name === pkg.name && row.version === pkg.version)"
+                    :disabled="
+                      packageRows.some(row => row.name === pkg.name && row.version === libraryDependencySpec(pkg))
+                    "
                     :label="`${pkg.name} ${pkg.version}`"
                   />
                 </ElSelect>

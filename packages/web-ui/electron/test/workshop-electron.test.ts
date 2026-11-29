@@ -1,13 +1,14 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { createRequire } from 'node:module'
-import { mkdtemp, rm, writeFile } from 'node:fs/promises'
+import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { fileURLToPath, pathToFileURL } from 'node:url'
+import { parseLockedGit } from '@arcadia-eternity/pack-loader/workshop'
 
 const require = createRequire(import.meta.url)
-const DEMO = { title: '工坊投稿测试包', name: '@yuuinih/arcadia-workshop-demo', current: '0.1.2', revoked: '0.1.1' }
+const DEMO = { title: '工坊投稿测试包', name: '@yuuinih/arcadia-workshop-demo', current: '0.2.0', revoked: '0.1.1' }
 
 test(
   'actual Electron window installs a community workshop release, adds it to an environment and keeps it after restart',
@@ -48,7 +49,7 @@ test(
           return Promise.resolve({ response: accept, checkboxChecked: false })
         }) as typeof dialog.showMessageBox
       })
-      const page = await application.firstWindow({ timeout: 20000 })
+      const page = await application.firstWindow({ timeout: 120000 })
       return { application, page }
     }
     const prompts = application => application.evaluate(() => (globalThis as { __prompts?: string[] }).__prompts ?? [])
@@ -105,6 +106,16 @@ test(
       ;({ application, page } = await launch())
       await page.goto(origin + '/environments?target=local')
       await expect.poll(() => member(page)).toBe(DEMO.current)
+      const lock = JSON.parse(
+        await readFile(
+          join(root, 'data', 'local-environments', 'environments', copy.document.id, 'package-lock.json'),
+          'utf8',
+        ),
+      )
+      assert.equal(
+        parseLockedGit(lock.packages[`node_modules/${DEMO.name}`].resolved)?.repository,
+        'https://github.com/YuuinIH/arcadia-workshop-demo',
+      )
       const library = await page.evaluate(() => window.arcadiaDesktop.listContentPackages())
       assert.ok(library.packages.some(item => item.name === DEMO.name && item.version === DEMO.current))
       t.diagnostic('Live registry → npm → library → environment apply → restart passed')

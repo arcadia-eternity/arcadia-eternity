@@ -10,6 +10,7 @@ import {
   parseNpmPackOutput,
   prepareNpmProject,
   resolveNpmInvocation,
+  npmProcessEnvironment,
 } from '@arcadia-eternity/pack-loader/node'
 import type { PresentationManifest } from '@arcadia-eternity/schema'
 import { AuthorWorkspace, type PackageManifest } from './workspace.ts'
@@ -41,7 +42,12 @@ function packagePath(file: unknown): string {
 }
 async function npm(root: string, args: string[], cache: string | undefined) {
   const invocation = await resolveNpmInvocation([...args, ...(cache ? ['--cache', resolve(cache)] : [])])
-  return exec(invocation.file, invocation.args, { cwd: root, maxBuffer: 32 * 1024 * 1024, timeout: 120000 })
+  return exec(invocation.file, invocation.args, {
+    cwd: root,
+    maxBuffer: 32 * 1024 * 1024,
+    timeout: 120000,
+    env: npmProcessEnvironment(process.env, args.includes('--offline')),
+  })
 }
 interface CapturedSource {
   path: string

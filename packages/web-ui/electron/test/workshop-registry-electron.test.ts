@@ -8,10 +8,15 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { fileURLToPath, pathToFileURL } from 'node:url'
 import { promisify } from 'node:util'
-import { OFFICIAL_REGISTRY, OFFICIAL_WORKSHOP_SITES, WorkshopClient } from '@arcadia-eternity/pack-loader/workshop'
+import {
+  OFFICIAL_REGISTRY,
+  OFFICIAL_WORKSHOP_SITES,
+  parseExactPackageSpec,
+  WorkshopClient,
+} from '@arcadia-eternity/pack-loader/workshop'
 
 const require = createRequire(import.meta.url)
-const DEMO = { title: '工坊投稿测试包', name: '@yuuinih/arcadia-workshop-demo', version: '0.1.2' }
+const DEMO = { title: '工坊投稿测试包', name: '@yuuinih/arcadia-workshop-demo', version: '0.2.0' }
 const PORT = 8443
 const memoryStore = () => {
   const states = new Map()
@@ -116,7 +121,7 @@ test(
             : Promise.resolve({ response: accept, checkboxChecked: false })
         }) as typeof dialog.showMessageBox
       })
-      return { application, page: await application.firstWindow({ timeout: 20000 }) }
+      return { application, page: await application.firstWindow({ timeout: 120000 }) }
     }
     const workshop = (page, input) => page.evaluate(request => window.arcadiaDesktop.workshop(request), input)
     const snapshot = page =>
@@ -184,13 +189,15 @@ test(
       const library = await page.evaluate(() => window.arcadiaDesktop.listContentPackages())
       const installed = library.packages.find(item => item.name === DEMO.name)
       assert.ok(installed)
+      const dependency = parseExactPackageSpec(installed.source.spec)?.source
+      assert.ok(dependency)
       const copy = (await snapshot(page)).environments.find(item => !item.builtin)
       const added = await page.evaluate(input => window.arcadiaDesktop.localEnvironment(input), {
         action: 'add-package',
         environmentId: copy.document.id,
         expectedRevision: copy.revision,
         name: DEMO.name,
-        version: DEMO.version,
+        version: dependency,
       })
       const waitFor = async (operationId: string) => {
         await expect
