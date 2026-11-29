@@ -1,5 +1,12 @@
 # Changelog
 
+## [5.5.1](https://github.com/arcadia-eternity/arcadia-eternity/compare/arcadia-eternity-v5.5.0...arcadia-eternity-v5.5.1) (2026-11-29)
+
+
+### 🐛 Bug Fixes
+
+* **workshop:** harden git acquisition, offline preparation, and custom registry verification ([#355](https://github.com/arcadia-eternity/arcadia-eternity/issues/355)) ([bce1f4c](https://github.com/arcadia-eternity/arcadia-eternity/commit/bce1f4c4b3bc859de58804457489c25a9936ef13))
+
 ## [5.5.0](https://github.com/arcadia-eternity/arcadia-eternity/compare/arcadia-eternity-v5.4.1...arcadia-eternity-v5.5.0) (2026-11-29)
 
 
