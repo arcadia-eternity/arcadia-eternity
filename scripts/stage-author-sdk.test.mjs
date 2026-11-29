@@ -1,12 +1,13 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { execFile } from 'node:child_process'
-import { cp, mkdtemp, readFile, readdir, rm, writeFile } from 'node:fs/promises'
+import { cp, mkdir, mkdtemp, readFile, readdir, realpath, rm, writeFile } from 'node:fs/promises'
 import { createRequire } from 'node:module'
 import { tmpdir } from 'node:os'
 import { dirname, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { promisify } from 'node:util'
+import ts from 'typescript'
 import { stageAuthorSdk } from './stage-author-sdk.mjs'
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..')
@@ -53,7 +54,25 @@ test(
             'dist/template/skills/arcadia-content-authoring/SKILL.md',
           ])
             assert.ok(files.includes('package/' + path), `missing author artifact: ${path}`)
-          assert.equal(metadata.exports['./workspace'], './dist/author-api.js')
+          await t.test('resolves the staged workspace runtime and type declaration', async () => {
+            const targets = { types: './dist/author-api.d.ts', default: './dist/author-api.js' }
+            assert.deepEqual(metadata.exports['./workspace'], targets)
+            const consumer = await realpath(temporary)
+            const packageDirectory = join(consumer, 'node_modules', pkg.name)
+            await mkdir(packageDirectory, { recursive: true })
+            await exec('tar', ['-xzf', archive, '--strip-components=1', '-C', packageDirectory])
+
+            const specifier = `${pkg.name}/workspace`
+            const importer = join(consumer, 'consumer.mts')
+            assert.equal(createRequire(importer).resolve(specifier), join(packageDirectory, targets.default))
+            const { resolvedModule } = ts.resolveModuleName(
+              specifier,
+              importer,
+              { moduleResolution: ts.ModuleResolutionKind.Bundler },
+              ts.sys,
+            )
+            assert.equal(resolvedModule?.resolvedFileName, join(packageDirectory, targets.types))
+          })
           assert.equal(metadata.bin['arcadia-content-mcp'], './bin/arcadia-content-mcp.mjs')
         }
         assert.equal(metadata.name, pkg.name)
