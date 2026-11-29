@@ -275,3 +275,40 @@ test('release git commits the archive to the release branch, tags it and never m
   assert.equal(await git(remote, 'rev-parse', 'v1.0.0^{commit}'), first.commit)
   assert.equal(await git(remote, 'rev-parse', 'v1.0.1^{commit}'), second.commit)
 })
+
+test('release git pushes from a shallow main checkout and fast-forwards a stale local release ref', async t => {
+  const root = await scratch(t, 'arcadia-release-shallow-')
+  const remote = join(root, 'origin.git')
+  const seed = join(root, 'seed')
+  const clone = join(root, 'clone')
+  await git(root, 'init', '--bare', '--initial-branch=main', remote)
+  await git(root, 'clone', remote, seed)
+  const identity = async repo => {
+    await git(repo, 'config', 'user.name', 'Test')
+    await git(repo, 'config', 'user.email', 'test@example.org')
+  }
+  await identity(seed)
+  await git(seed, 'commit', '--allow-empty', '-m', 'source')
+  await git(seed, 'push', 'origin', 'main')
+  const release = async (repo, version) =>
+    commitGitRelease(repo, await releaseArchive(root, packageManifest(version)), { push: true })
+  const first = await release(seed, '0.1.0')
+
+  await git(root, 'clone', '--depth=1', '--no-tags', '--branch=main', `file://${remote}`, clone)
+  await identity(clone)
+  await assert.rejects(git(clone, 'show-ref', '--verify', 'refs/heads/release'))
+  const second = await release(clone, '0.2.0')
+  const assertRefs = async (repo, tag, commit, parent) => {
+    assert.equal(await git(repo, 'rev-parse', 'refs/heads/release'), commit)
+    assert.equal(await git(repo, 'rev-parse', `refs/tags/${tag}`), commit)
+    assert.equal(await git(repo, 'rev-parse', 'refs/heads/release^'), parent)
+  }
+  await assertRefs(clone, second.tag, second.commit, first.commit)
+  await assertRefs(remote, second.tag, second.commit, first.commit)
+  assert.equal(await git(remote, 'rev-parse', 'refs/tags/v0.1.0'), first.commit)
+
+  assert.equal(await git(seed, 'rev-parse', 'refs/heads/release'), first.commit)
+  const third = await release(seed, '0.3.0')
+  await assertRefs(seed, third.tag, third.commit, second.commit)
+  await assertRefs(remote, third.tag, third.commit, second.commit)
+})

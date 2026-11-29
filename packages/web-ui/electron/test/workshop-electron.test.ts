@@ -74,8 +74,10 @@ test(
         .getByRole('button', { name: new RegExp(DEMO.title) })
         .click()
       const detail = page.getByRole('article', { name: DEMO.title })
-      await expect(detail.getByRole('combobox', { name: '版本' })).toBeVisible()
-      await expect(detail.getByText(DEMO.current, { exact: true })).toBeVisible()
+      const versions = detail.getByRole('combobox', { name: '版本' })
+      await expect(versions).toBeEnabled()
+      await detail.locator('.version-select').click()
+      await page.getByRole('option', { name: DEMO.current, exact: true }).click()
       await detail.getByRole('button', { name: '安装', exact: true }).click()
       await expect(detail.getByText(`已安装 ${DEMO.title} ${DEMO.current}`)).toBeVisible({ timeout: 240000 })
 
