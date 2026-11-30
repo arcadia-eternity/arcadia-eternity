@@ -32,6 +32,8 @@ Electron Builder 会在打包前检查 staging 清单，并在打包后重新核
 
 当前许可清单保留 `@npmcli/agent@5.0.2` 缺少适用原文、`@npmcli/redact@5.0.0` 声明与文本不一致两项提示。四平台真实安装与同版本替换已通过；按用户确定的范围，签名/公证暂缓，历史版本升级不作为本轮验收要求。具体提交和结果见[后续验证记录](validation/unified-management-followup-2026-11-05.md)。
 
+macOS 仅发布 `.dmg`，首次安装和手动升级均使用此格式。Apple Silicon 下载 `Arcadia-Eternity-<version>-mac-arm64.dmg`，Intel 下载 `Arcadia-Eternity-<version>-mac-x64.dmg`。打开磁盘映像后，将应用拖到“应用程序”文件夹。手动升级可从客户端“版本信息”打开下载页，安装前退出客户端，再用新版替换原应用。当前 macOS 发行物没有 Developer ID 签名或 Apple 公证。
+
 本机功能验证可以使用独立预览构建：
 
 ```sh

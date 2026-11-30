@@ -2,7 +2,7 @@ import { sha256Hex, sha256StreamHex } from '../packages/const/src/sha256.ts'
 import { createReadStream } from 'node:fs'
 import { mkdir, readFile, writeFile } from 'node:fs/promises'
 import { createRequire } from 'node:module'
-import { basename, join, resolve } from 'node:path'
+import { basename, extname, join, resolve } from 'node:path'
 import { fileURLToPath, pathToFileURL } from 'node:url'
 import { preparePreviewInputs } from './verify-desktop-pack.mjs'
 
@@ -38,7 +38,7 @@ export async function packageDesktopInstallers({ webDist, runtime, output }) {
     const require = createRequire(new URL('../packages/web-ui/package.json', import.meta.url))
     const { build, Platform, Arch } = require('electron-builder')
     const targets = {
-      darwin: [Platform.MAC, ['zip']],
+      darwin: [Platform.MAC, ['dmg']],
       win32: [Platform.WINDOWS, ['nsis', 'zip']],
       linux: [Platform.LINUX, ['AppImage']],
     }[process.platform]
@@ -50,7 +50,7 @@ export async function packageDesktopInstallers({ webDist, runtime, output }) {
     delete nsis.appId
     await writeFile(
       config,
-      `import { readFileSync } from 'node:fs'\nimport { previewBuilderConfiguration } from ${JSON.stringify(verify)}\nconst base=JSON.parse(readFileSync(new URL(${JSON.stringify(pkg)}),'utf8')).build\nexport default { ...base, ...previewBuilderConfiguration(${JSON.stringify(prepared.inputs)}), directories:{output:${JSON.stringify(output)}}, artifactName:'Arcadia-Eternity-Preview-\${version}-\${os}-\${arch}.\${ext}', nsis:${JSON.stringify(nsis)}, linux:{...base.linux,category:'Game',target:['AppImage']} }\n`,
+      `import { readFileSync } from 'node:fs'\nimport { previewBuilderConfiguration } from ${JSON.stringify(verify)}\nconst base=JSON.parse(readFileSync(new URL(${JSON.stringify(pkg)}),'utf8')).build\nexport default { ...base, ...previewBuilderConfiguration(${JSON.stringify(prepared.inputs)}), directories:{output:${JSON.stringify(output)}}, artifactName:'Arcadia-Eternity-Preview-\${version}-\${os}-\${arch}.\${ext}', mac:{...base.mac,target:['dmg']}, nsis:${JSON.stringify(nsis)}, linux:{...base.linux,category:'Game',target:['AppImage']} }\n`,
       { flag: 'wx' },
     )
     const paths = await build({
@@ -61,15 +61,7 @@ export async function packageDesktopInstallers({ webDist, runtime, output }) {
     })
     const artifacts = []
     for (const path of paths) {
-      const format = path.endsWith('.AppImage')
-        ? 'appimage'
-        : path.endsWith('.exe')
-          ? 'nsis'
-          : path.endsWith('.zip')
-            ? process.platform === 'darwin'
-              ? 'mac-zip'
-              : 'win-zip'
-            : undefined
+      const format = { '.dmg': 'mac-dmg', '.AppImage': 'appimage', '.exe': 'nsis', '.zip': 'win-zip' }[extname(path)]
       if (!format) continue
       const artifact = {
         artifact: resolve(path),
@@ -89,7 +81,7 @@ export async function packageDesktopInstallers({ webDist, runtime, output }) {
       await writeFile(join(output, `${format}.json`), JSON.stringify(artifact, null, 2) + '\n')
       artifacts.push(artifact)
     }
-    const expected = { darwin: ['mac-zip'], linux: ['appimage'], win32: ['nsis', 'win-zip'] }[process.platform]
+    const expected = { darwin: ['mac-dmg'], linux: ['appimage'], win32: ['nsis', 'win-zip'] }[process.platform]
     if (expected.some(format => !artifacts.some(artifact => artifact.format === format)))
       throw new Error(`Missing native installer artifact: ${paths.map(path => basename(path)).join(', ')}`)
     await writeFile(join(output, 'artifacts.json'), JSON.stringify(artifacts, null, 2) + '\n')

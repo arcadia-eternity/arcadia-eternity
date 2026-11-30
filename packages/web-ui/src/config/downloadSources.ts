@@ -17,8 +17,8 @@ export function getDownloadSources(version: string) {
 const targets = [
   { platform: 'windows', architecture: 'x64', format: 'exe' },
   { platform: 'windows', architecture: 'x64', format: 'zip' },
-  { platform: 'macos', architecture: 'arm64', format: 'zip' },
-  { platform: 'macos', architecture: 'x64', format: 'zip' },
+  { platform: 'macos', architecture: 'arm64', format: 'dmg' },
+  { platform: 'macos', architecture: 'x64', format: 'dmg' },
   { platform: 'linux', architecture: 'x64', format: 'AppImage' },
 ] as const
 

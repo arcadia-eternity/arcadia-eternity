@@ -82,6 +82,8 @@ export async function verifyInstalledDesktop(installation, { evidenceDirectory, 
     })
     assert.equal(identity.isPackaged, true)
     assert.match(identity.appPath, /[/\\]app\.asar$/)
+    if (installation.format === 'mac-dmg')
+      assert.equal(await realpath(identity.executable), await realpath(installation.executable))
     assert.equal(await realpath(identity.userData), await realpath(installation.profileDir))
     assert.equal(await realpath(identity.sessionData), await realpath(installation.profileDir))
     if (sourceProof) {

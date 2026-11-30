@@ -1,6 +1,8 @@
 # 桌面更新
 
-「版本信息 → 检查客户端更新」查询 GitHub Releases。更新器优先使用差分下载，可在缺少旧安装包缓存时回退到完整安装包。Windows NSIS 和 macOS ZIP 的发行清单必须同时提供相应的 blockmap。Linux AppImage 使用内嵌 blockmap。生产客户端也会在启动后检查程序更新，用户确认下载后在正常退出时安装。当前 macOS ZIP 的构建配置未启用代码签名，macOS 用户需要手动替换应用。
+客户端程序更新按平台区分：Windows 和 Linux 可在「版本信息」中检查 GitHub Releases，生产客户端也会在启动后自动检查。更新器优先使用差分下载；缺少旧安装包缓存时可回退到完整安装包。Windows NSIS 发行清单需提供对应的 blockmap；Linux AppImage 使用内嵌 blockmap。
+
+macOS 仅发布 DMG，不使用 Electron 自动更新器，也不会生成 macOS 更新清单或 ZIP。Apple Silicon 下载 `Arcadia-Eternity-<version>-mac-arm64.dmg`，Intel 下载 `Arcadia-Eternity-<version>-mac-x64.dmg`。客户端「版本信息」中的「下载 macOS 更新（DMG）」会打开 GitHub Releases。打开 DMG，将应用拖到“应用程序”文件夹；手动升级前退出客户端，再用新版替换原应用。当前 macOS 发行物未签名、未公证。
 
 「内容包 → 已安装 → 包详情 → 检查数据包更新」单独查询 npm。官方基础包和通过 npm 安装的社区包支持检查。桌面端根据当前客户端版本、发行版本的 `engines.arcadia` 和 npm 的稳定版标签选择最新兼容版本。手动导入的文件或固定 Git 提交保留原有来源。社区包安装后在环境中选择新版本。
 

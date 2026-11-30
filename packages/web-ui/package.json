@@ -162,9 +162,12 @@
     "mac": {
       "identity": null,
       "target": [
-        "zip"
+        "dmg"
       ],
       "artifactName": "${productName}-${version}-${arch}.${ext}"
+    },
+    "dmg": {
+      "writeUpdateInfo": false
     },
     "win": {
       "target": [

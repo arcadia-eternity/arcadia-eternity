@@ -84,9 +84,10 @@ export interface ArcadiaDesktopApi {
   clearMediaCache?: (scope: string) => Promise<void>
   mediaCacheUsage?: (scope: string) => Promise<{ files: number; bytes: number }>
   getAppVersion: () => Promise<string>
-  checkForUpdates: () => Promise<DesktopUpdateCheckResult>
+  openManualUpdate?: () => Promise<void>
+  checkForUpdates?: () => Promise<DesktopUpdateCheckResult>
   downloadUpdate?: () => Promise<void>
-  downloadAndInstallUpdate: () => Promise<void>
+  downloadAndInstallUpdate?: () => Promise<void>
   relaunch: () => Promise<void>
   showItemInFolder: (path: string) => Promise<void>
 }

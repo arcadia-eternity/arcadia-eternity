@@ -27,7 +27,7 @@ import { bounded, shutdownDesktopProcess } from './desktop-acceptance-process.mj
 const exec = promisify(execFile)
 const require = createRequire(new URL('../packages/content-dev/package.json', import.meta.url))
 const yauzl = require('yauzl')
-const platforms = { 'mac-zip': 'darwin', 'win-zip': 'win32', nsis: 'win32', appimage: 'linux' }
+const platforms = { 'mac-dmg': 'darwin', 'win-zip': 'win32', nsis: 'win32', appimage: 'linux' }
 const within = (root, target) => {
   const path = relative(root, target)
   return path === '' || (path !== '..' && !path.startsWith(`..${sep}`) && !isAbsolute(path))
@@ -230,6 +230,63 @@ async function auditTree(root) {
   await visit(root)
 }
 
+async function copyMacDmg(snapshot, candidate, bundleName, temporary) {
+  const mount = join(temporary, 'mount')
+  const plist = join(temporary, 'disk-images.plist')
+  const commandOptions = { timeout: 60000, maxBuffer: 1024 * 1024 }
+  await mkdir(mount, { mode: 0o700 })
+  const mountFilesystem = (await lstat(mount)).dev
+
+  async function attachedImage() {
+    const { stdout } = await exec('/usr/bin/hdiutil', ['info', '-plist'], commandOptions)
+    await writeFile(plist, stdout)
+    const { stdout: json } = await exec('/usr/bin/plutil', ['-convert', 'json', '-o', '-', plist], commandOptions)
+    return JSON.parse(json).images.find(image => image['image-path'] === snapshot)
+  }
+
+  let copyFailure
+  try {
+    await exec(
+      '/usr/bin/hdiutil',
+      ['attach', '-readonly', '-nobrowse', '-noautoopen', '-mountpoint', mount, snapshot],
+      commandOptions,
+    )
+    const image = await attachedImage()
+    const mounted = image?.['system-entities'].filter(entity => entity['mount-point'])
+    if (image?.writeable !== false || mounted?.length !== 1 || mounted[0]['mount-point'] !== mount)
+      throw new Error('DMG must mount read-only at its installer workspace mount point')
+    const bundle = join(mount, bundleName)
+    await auditTree(bundle)
+    await exec('/usr/bin/ditto', [bundle, join(candidate, bundleName)], { ...commandOptions, timeout: 300000 })
+  } catch (error) {
+    copyFailure = error
+    throw error
+  } finally {
+    try {
+      // Query by the private snapshot path even after an attach error. A timeout
+      // can leave an attached device, and other images can share a volume name.
+      const image = await attachedImage()
+      if (image) {
+        const device = image['system-entities'].find(entity => /^\/dev\/disk\d+$/.test(entity['dev-entry']))
+        if (!device) throw new Error('Cannot identify the attached DMG device')
+        await exec('/usr/bin/hdiutil', ['detach', device['dev-entry']], commandOptions)
+        if (await attachedImage()) throw new Error('DMG is still attached after ejecting its device')
+      }
+      const mountInfo = await lstat(mount).catch(missing)
+      if (mountInfo && mountInfo.dev !== mountFilesystem)
+        throw new Error('Installer workspace mount point is still on a different filesystem')
+    } catch (detachError) {
+      const error = new AggregateError(
+        copyFailure ? [copyFailure, detachError] : [detachError],
+        `DMG detachment could not be confirmed for ${snapshot}`,
+      )
+      // Never recursively remove a workspace that may still contain a mount.
+      error.preserveInstallerWorkspace = true
+      throw error
+    }
+  }
+}
+
 function requireNsisPolicy(policy) {
   if (
     process.platform !== 'win32' ||
@@ -301,6 +358,7 @@ async function runNsis(executable, installedRoot, cwd) {
  * A trusted acceptance callback that cannot prove consumer termination must
  * throw an error marked preserveInstallerWorkspace: true. That permanently
  * freezes this workspace and retains every file for diagnosis/manual cleanup.
+ * An unconfirmed DMG detach also retains the workspace.
  */
 export async function createDesktopInstallerWorkspace({ parentDirectory = tmpdir() } = {}) {
   const parent = await realpath(parentDirectory)
@@ -325,9 +383,14 @@ export async function createDesktopInstallerWorkspace({ parentDirectory = tmpdir
   const identity = await lstat(root)
   let busy = false,
     closed = false,
-    retained = false
+    retained = false,
+    retainedMountFailure
   const retainedError = () =>
-    new Error(`Installer workspace retained at ${root}: application termination was not proven`)
+    retainedMountFailure
+      ? new Error(`Installer workspace retained at ${root}: DMG detachment was not confirmed`, {
+          cause: retainedMountFailure,
+        })
+      : new Error(`Installer workspace retained at ${root}: application termination was not proven`)
   async function owned() {
     if (closed) throw new Error('Installer workspace is closed')
     const current = await lstat(root)
@@ -369,22 +432,27 @@ export async function createDesktopInstallerWorkspace({ parentDirectory = tmpdir
           format === 'appimage'
             ? 'application.AppImage'
             : safeRelative(executableRelativePath, process.platform === 'win32')
-        if (format === 'mac-zip' && !/^[^/]+\.app\/Contents\/MacOS\/[^/]+$/.test(executablePath))
+        if (format === 'mac-dmg' && !/^[^/]+\.app\/Contents\/MacOS\/[^/]+$/.test(executablePath))
           throw new Error('Mac executable must identify its application bundle')
         if (!(await lstat(artifact)).isFile() || (await lstat(artifact)).isSymbolicLink())
           throw new Error('Installer artifact must be a regular file')
         temporary = await mkdtemp(join(root, 'staging-'))
-        const snapshot = join(temporary, format === 'nsis' ? 'installer.exe' : 'artifact')
+        const snapshot = join(temporary, { 'mac-dmg': 'artifact.dmg', nsis: 'installer.exe' }[format] ?? 'artifact')
         await copyFile(artifact, snapshot)
         const artifactHash = await digest(snapshot)
         if (artifactHash !== sha256.toLowerCase()) throw new Error('Artifact SHA-256 does not match its provenance')
         const candidate = join(temporary, 'application')
         await mkdir(candidate, { mode: 0o700 })
-        if (format.endsWith('-zip')) {
-          const entries = await inspectZip(snapshot, format === 'win-zip')
-          if (format === 'mac-zip')
-            await exec('/usr/bin/ditto', ['-x', '-k', snapshot, candidate], { timeout: 300000, maxBuffer: 1024 * 1024 })
-          else await extractWindowsZip(snapshot, candidate, entries)
+        if (format === 'mac-dmg') {
+          try {
+            await copyMacDmg(snapshot, candidate, executablePath.split('/')[0], temporary)
+          } catch (error) {
+            if (error?.preserveInstallerWorkspace === true) retainedMountFailure = error
+            throw error
+          }
+        } else if (format === 'win-zip') {
+          const entries = await inspectZip(snapshot, true)
+          await extractWindowsZip(snapshot, candidate, entries)
         } else if (format === 'appimage') {
           await copyFile(snapshot, join(candidate, executablePath))
           await chmod(join(candidate, executablePath), 0o700)

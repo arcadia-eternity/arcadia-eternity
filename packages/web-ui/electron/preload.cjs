@@ -42,9 +42,13 @@ const desktopApi = {
   clearMediaCache: scope => ipcRenderer.invoke('desktop:media-clear', scope),
   mediaCacheUsage: scope => ipcRenderer.invoke('desktop:media-usage', scope),
   getAppVersion: () => ipcRenderer.invoke('desktop:get-app-version'),
-  checkForUpdates: () => ipcRenderer.invoke('desktop:check-for-updates'),
-  downloadUpdate: () => ipcRenderer.invoke('desktop:download-update'),
-  downloadAndInstallUpdate: () => ipcRenderer.invoke('desktop:download-and-install-update'),
+  ...(process.platform === 'darwin'
+    ? { openManualUpdate: () => ipcRenderer.invoke('desktop:open-manual-update') }
+    : {
+        checkForUpdates: () => ipcRenderer.invoke('desktop:check-for-updates'),
+        downloadUpdate: () => ipcRenderer.invoke('desktop:download-update'),
+        downloadAndInstallUpdate: () => ipcRenderer.invoke('desktop:download-and-install-update'),
+      }),
   relaunch: () => ipcRenderer.invoke('desktop:relaunch'),
   showItemInFolder: path => ipcRenderer.invoke('desktop:show-item-in-folder', { path }),
 }

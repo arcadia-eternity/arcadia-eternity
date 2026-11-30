@@ -49,9 +49,18 @@
           <span class="font-mono text-sm">{{ versionInfo.commitHash.substring(0, 7) }}</span>
         </div>
 
-        <!-- 更新检查按钮（仅桌面端版本） -->
-        <div v-if="versionInfo.isDesktop" class="pt-3 border-t">
+        <div v-if="desktopApi?.openManualUpdate || desktopApi?.checkForUpdates" class="pt-3 border-t">
           <el-button
+            v-if="desktopApi.openManualUpdate"
+            @click="openManualUpdate"
+            type="primary"
+            size="small"
+            class="w-full"
+          >
+            下载 macOS 更新（DMG）
+          </el-button>
+          <el-button
+            v-else
             @click="handleCheckForUpdates"
             :loading="checkingUpdates"
             type="primary"
@@ -83,7 +92,9 @@ import {
   getDetailedVersionStringAsync,
   checkForUpdates,
 } from '@/utils/version'
-import { isDesktop } from '@/utils/env'
+import { getDesktopApi, isDesktop } from '@/utils/env'
+
+const desktopApi = getDesktopApi()
 
 // 版本信息
 const versionInfo = ref(getVersionInfo())
@@ -129,6 +140,15 @@ async function copyVersionInfo() {
   } catch (error) {
     console.error('复制失败:', error)
     ElMessage.error('复制失败，请手动复制')
+  }
+}
+
+async function openManualUpdate() {
+  try {
+    await desktopApi?.openManualUpdate?.()
+  } catch (error) {
+    console.error('无法打开客户端下载页面:', error)
+    ElMessage.error('无法打开客户端下载页面')
   }
 }
 

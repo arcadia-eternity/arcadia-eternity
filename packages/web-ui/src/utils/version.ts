@@ -1,3 +1,4 @@
+import { ElMessage, ElMessageBox } from 'element-plus'
 import packageJson from '../../package.json'
 import { getDesktopApi, isDesktop } from './env'
 
@@ -112,7 +113,7 @@ export async function getDetailedVersionStringAsync(): Promise<string> {
 
 async function handleUpdateInstallation(version: string): Promise<void> {
   const api = getDesktopApi()
-  if (!api) {
+  if (!api?.downloadAndInstallUpdate) {
     throw new Error('当前环境不支持自动更新')
   }
 
@@ -143,7 +144,7 @@ export async function checkForUpdates(
   }
 
   const api = getDesktopApi()
-  if (!api) {
+  if (!api?.checkForUpdates) {
     return
   }
 

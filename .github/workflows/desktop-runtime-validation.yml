@@ -200,10 +200,10 @@ jobs:
           ARCADIA_DESKTOP_MANAGED_HOST_TEST: '1'
         run: node scripts/package-desktop-installers.mjs --output .artifacts/desktop/installers --runtime packages/web-ui/dist/arcadia-server | tee .artifacts/desktop/package.log
 
-      - name: Verify installed Mac application and replacement
+      - name: Verify macOS DMG first install and replacement
         if: ${{ !cancelled() && steps.installers.outcome == 'success' && runner.os == 'macOS' }}
         timeout-minutes: 12
-        run: node scripts/verify-desktop-installation.mjs .artifacts/desktop/installers/mac-zip.json .artifacts/desktop/installation-evidence/mac-zip | tee .artifacts/desktop/mac-installation.log
+        run: node scripts/verify-desktop-installation.mjs .artifacts/desktop/installers/mac-dmg.json .artifacts/desktop/installation-evidence/mac-dmg | tee .artifacts/desktop/mac-installation.log
 
       - name: Verify installed Windows NSIS application and replacement
         if: ${{ !cancelled() && steps.installers.outcome == 'success' && runner.os == 'Windows' }}
