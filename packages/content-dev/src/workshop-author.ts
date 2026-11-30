@@ -89,7 +89,7 @@ export interface WorkshopSubmission {
   declaration: WorkshopDeclaration
   file: string
   check: CheckResult
-  /** Official registry repository. `file` suggests the grouped path for a manual pull request. */
+  /** Official registry repository. `file` suggests the post-migration grouped path for a manual PR. */
   registry: string
 }
 
@@ -130,7 +130,7 @@ export async function prepareWorkshopIssueSubmission(
   if (!submission.check.verified.length) {
     const publish =
       submission.declaration.source.type === 'git'
-        ? 'Verify with `arcadia-content pack --release`. For a local Git release, confirm the push URL with `git remote get-url --push <remote>` before using `arcadia-content release git <archive.tgz> --remote <remote> --push`.'
+        ? 'Verify with `arcadia-content pack --release`. For a local Git release, run `git remote get-url --push --all "$remote"`. Every destination must match an approved target. Stop if any destination is unapproved or uncertain. Once verified, use `arcadia-content release git "$archive" --remote "$remote" --push`.'
         : 'Publish a release of this package to the public npm registry.'
     return {
       ...submission,

@@ -387,7 +387,10 @@ test('verified releases produce the official issue form with a round-trippable p
     read: async () => ({ ...manifest, scripts: { install: 'exit 1' } }),
   })
   assert.equal(invalid.error.code, 'WORKSHOP_RELEASE_REQUIRED')
-  assert.match(invalid.error.message, /release git/)
+  assert.match(invalid.error.message, /git remote get-url --push --all "\$remote"/)
+  assert.match(invalid.error.message, /Every destination must match an approved target/)
+  assert.match(invalid.error.message, /Stop if any destination is unapproved or uncertain/)
+  assert.match(invalid.error.message, /arcadia-content release git "\$archive" --remote "\$remote" --push/)
   assert.equal(invalid.check.diagnostics[0].code, 'WORKSHOP_LIFECYCLE_SCRIPT')
   assert.equal(Object.hasOwn(invalid, 'url'), false)
 })

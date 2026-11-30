@@ -27,7 +27,7 @@ gh workflow run release-pack.yml --repo "$repo" --ref "$source_branch" \
 
 默认只提交归档到 `release` 分支并打 `v<版本>` 标签。需要 `.tgz` 下载附件时启用 `publish_github_release`。需要公开 npm 发布时启用 `publish_npm`，并核对包名、`repository.url`、目标仓库和 npm Trusted Publishing 配置。
 
-也可从已验证的源码提交进行本地 Git 发行。先选定远端，核对 `git remote get-url --push "$remote"` 指向用户授权的仓库。只有用户授权推送发行分支和标签时，才使用以下命令。仅需本地归档时，完成上面的发行检查即可。
+也可从已验证的源码提交进行本地 Git 发行。先选定远端，用 `git remote get-url --push --all "$remote"` 列出所有推送目标。逐一核对，每个地址都必须指向用户授权的仓库。任何地址未经授权或无法确认时，停止发行推送。只有用户授权推送发行分支和标签时，才使用以下命令。仅需本地归档时，完成上面的发行检查即可。
 
 ```sh
 arcadia-content release git "$archive" --remote "$remote" --push
