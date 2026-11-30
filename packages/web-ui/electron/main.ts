@@ -472,6 +472,7 @@ function getContentLibrary() {
       runContentCommand(
         {
           ...localBattleHost,
+          npmCliPath: localBattleHost.npmCliPath ?? process.env.ARCADIA_NPM_CLI,
           // Offline environment preparation resolves library installs from this same cache.
           npmCacheDirectory: contentNpmCache(),
         },

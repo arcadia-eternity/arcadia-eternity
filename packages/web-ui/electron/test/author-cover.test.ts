@@ -413,7 +413,10 @@ test(
     await import(${JSON.stringify(main)});`,
     )
     const origin = process.env.ARCADIA_AUTHOR_TEST_ORIGIN || 'http://127.0.0.1:5183'
-    const env: NodeJS.ProcessEnv = { ...process.env, ARCADIA_ELECTRON_DEV_SERVER_URL: origin }
+    const env: NodeJS.ProcessEnv = {
+      ...process.env,
+      ARCADIA_ELECTRON_DEV_SERVER_URL: origin,
+    }
     if (process.platform === 'win32' && !env.ARCADIA_NPM_CLI) {
       // The raw Electron distribution has no npm beside electron.exe. The installed app supplies one.
       env.ARCADIA_NPM_CLI = await realpath(join(dirname(require.resolve('npm/package.json')), 'bin/npm-cli.js'))

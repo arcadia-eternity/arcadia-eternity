@@ -47,6 +47,10 @@ jobs:
       - name: Build workspace dependencies
         id: workspace
         run: pnpm run build:package
+      - name: Build the desktop content CLI
+        run: |
+          pnpm build:cli
+          test -s dist/cli.js
       - name: Verify Windows directory identity, locking, and cover editing
         run: node --test packages/web-ui/electron/test/author-cover.test.ts
       - name: Build renderer and run trusted IPC in Electron
