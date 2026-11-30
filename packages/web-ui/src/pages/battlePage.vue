@@ -1163,26 +1163,10 @@ const previousTurn = () => {
   store.previousReplayTurn()
 }
 
-// 时间轴点击处理
-const handleTimelineClick = (event: MouseEvent) => {
-  if (isPlaying.value || !isReplayFullyLoaded.value) return
-
-  const target = event.currentTarget as HTMLElement
-  const rect = target.getBoundingClientRect()
-  const clickX = event.clientX - rect.left
-  const width = rect.width
-
-  // 计算点击位置对应的快照索引（从左到右，0到totalReplayTurns）
-  // totalReplayTurns 实际上是 totalSnapshots，索引范围是 0 到 totalReplayTurns
-  const percentage = Math.max(0, Math.min(1, clickX / width)) // 确保在0-1范围内
-  const targetSnapshotIndex = Math.round(percentage * totalReplayTurns.value)
-  const clampedIndex = Math.max(0, Math.min(totalReplayTurns.value, targetSnapshotIndex))
-
-  console.debug(
-    `Timeline click: percentage=${percentage.toFixed(3)}, targetIndex=${targetSnapshotIndex}, clampedIndex=${clampedIndex}, totalSnapshots=${totalReplayTurns.value}`,
-  )
+function seekReplay(event: Event) {
+  cancelSpriteWaits()
   resetBattleEffects()
-  store.setReplayTurn(clampedIndex)
+  store.setReplayTurn((event.currentTarget as HTMLInputElement).valueAsNumber)
 }
 
 // 播放控制
@@ -2674,116 +2658,63 @@ watch(
           </div>
         </div>
 
-        <!-- 回放模式控制界面 -->
-        <div v-if="isReplayMode" class="battle-replay-dock flex">
-          <div class="w-1/5 h-full p-2">
-            <BattleLogPanel />
-          </div>
-
-          <div class="flex-1 h-full flex flex-col justify-center p-4">
-            <!-- 回放控制按钮 -->
-            <div class="flex items-center justify-center space-x-4 mb-4">
-              <button
-                @click="goBackFromReplay"
-                class="px-4 py-2 bg-gray-600 hover:bg-gray-500 rounded-lg text-white font-bold"
-              >
-                返回本地战报
-              </button>
-
-              <!-- 播放控制 -->
-              <button
-                @click="previousTurn"
-                :disabled="currentReplayTurn <= 0 || isPlaying || !isReplayFullyLoaded"
-                class="px-3 py-2 bg-blue-600 hover:bg-blue-500 disabled:bg-gray-600 disabled:cursor-not-allowed rounded-lg text-white font-bold flex items-center justify-center"
-              >
-                <el-icon><DArrowLeft /></el-icon>
-              </button>
-
-              <button
-                @click="togglePlayback"
-                :disabled="!isReplayFullyLoaded"
-                class="px-4 py-2 bg-green-600 hover:bg-green-500 disabled:bg-gray-600 disabled:cursor-not-allowed rounded-lg text-white font-bold flex items-center space-x-2"
-              >
-                <el-icon>
-                  <VideoPause v-if="isPlaying" />
-                  <VideoPlay v-else />
-                </el-icon>
-                <span>
-                  {{ !isReplayFullyLoaded ? '加载中...' : isPlaying ? (pendingPause ? '暂停中...' : '暂停') : '播放' }}
-                </span>
-              </button>
-
-              <button
-                @click="() => playCurrentTurnAnimations(true)"
-                :disabled="isPlaying || isPlayingAnimations || !isReplayFullyLoaded"
-                class="px-3 py-2 bg-purple-600 hover:bg-purple-500 disabled:bg-gray-600 disabled:cursor-not-allowed rounded-lg text-white font-bold flex items-center justify-center"
-                title="播放当前回合动画并推进到下一个快照"
-              >
-                <el-icon><Film /></el-icon>
-              </button>
-
-              <button
-                @click="nextTurn"
-                :disabled="currentReplayTurn >= totalReplayTurns || isPlaying || !isReplayFullyLoaded"
-                class="px-3 py-2 bg-blue-600 hover:bg-blue-500 disabled:bg-gray-600 disabled:cursor-not-allowed rounded-lg text-white font-bold flex items-center justify-center"
-              >
-                <el-icon><DArrowRight /></el-icon>
-              </button>
-
-              <span class="text-white font-bold">
-                回合 {{ currentReplayTurnNumber }} / {{ totalReplayTurnNumber }}
-              </span>
-            </div>
-
-            <label class="battle-motion self-center mb-2">
-              <span>精灵表现</span>
-              <select v-model="gameSettingStore.battleRenderer" aria-label="精灵表现">
+        <section v-if="battlePresentationReady && isReplayMode" class="battle-dock" aria-label="录像回放">
+          <div class="battle-dock__log"><BattleLogPanel /></div>
+          <div class="battle-dock__toolbar">
+            <span>回合 {{ currentReplayTurnNumber }} / {{ totalReplayTurnNumber }}</span>
+            <label class="battle-motion">
+              <span class="sr-only">精灵表现</span>
+              <select v-model="gameSettingStore.battleRenderer">
                 <option value="swf">SWF 动画</option>
                 <option value="image">纯图片战斗</option>
               </select>
             </label>
-
-            <!-- 回合进度条 -->
-            <div class="flex items-center space-x-4">
-              <span class="text-white text-sm">进度:</span>
-              <!-- 时间轴样式进度条 -->
-              <div class="flex-1 relative">
-                <div class="timeline-container">
-                  <!-- 时间轴背景轨道 -->
-                  <div class="timeline-track">
-                    <!-- 已完成部分 -->
-                    <div
-                      class="timeline-fill"
-                      :style="{
-                        width: `${totalReplayTurns > 0 ? (currentReplayTurn / totalReplayTurns) * 100 : 0}%`,
-                      }"
-                    ></div>
-                    <!-- 刻度点 -->
-                    <div
-                      v-for="i in Math.min(totalReplayTurns + 1, 11)"
-                      :key="i"
-                      class="timeline-tick"
-                      :class="{ active: i - 1 <= currentReplayTurn }"
-                      :style="{ left: `${totalReplayTurns > 0 ? ((i - 1) / totalReplayTurns) * 100 : 0}%` }"
-                    ></div>
-                  </div>
-                  <!-- 可点击区域 -->
-                  <div
-                    class="timeline-clickable"
-                    :class="[
-                      Z_INDEX_CLASS.TIMELINE_CLICKABLE,
-                      { 'pointer-events-none': isPlaying || !isReplayFullyLoaded },
-                    ]"
-                    @click="handleTimelineClick"
-                  ></div>
-                </div>
-              </div>
-              <span class="text-white text-sm font-mono"
-                >{{ currentReplayTurnNumber }} / {{ totalReplayTurnNumber }}</span
-              >
-            </div>
           </div>
-        </div>
+          <div class="battle-dock__commands flex items-center gap-3">
+            <button
+              class="battle-control battle-control--icon"
+              title="上一回合"
+              :disabled="currentReplayTurn <= 0 || isPlaying || !isReplayFullyLoaded"
+              @click="previousTurn"
+            >
+              <el-icon><DArrowLeft /></el-icon>
+            </button>
+            <button class="battle-control" :disabled="!isReplayFullyLoaded" @click="togglePlayback">
+              <el-icon><VideoPause v-if="isPlaying" /><VideoPlay v-else /></el-icon>
+              {{ isPlaying ? (pendingPause ? '暂停中…' : '暂停') : '播放' }}
+            </button>
+            <button
+              class="battle-control battle-control--icon"
+              :disabled="isPlaying || isPlayingAnimations || !isReplayFullyLoaded"
+              title="播放当前回合动画并推进到下一个快照"
+              @click="playCurrentTurnAnimations(true)"
+            >
+              <el-icon><Film /></el-icon>
+            </button>
+            <button
+              class="battle-control battle-control--icon"
+              title="下一回合"
+              :disabled="currentReplayTurn >= totalReplayTurns || isPlaying || !isReplayFullyLoaded"
+              @click="nextTurn"
+            >
+              <el-icon><DArrowRight /></el-icon>
+            </button>
+            <input
+              type="range"
+              class="min-w-0 flex-1 h-11 accent-[var(--battle-cyan)]"
+              aria-label="回放进度"
+              :aria-valuetext="`回合 ${currentReplayTurnNumber} / ${totalReplayTurnNumber}`"
+              min="0"
+              :max="totalReplayTurns"
+              :value="currentReplayTurn"
+              :disabled="!totalReplayTurns || isPlaying || isPlayingAnimations || !isReplayFullyLoaded"
+              @input="seekReplay"
+            />
+          </div>
+          <div class="battle-dock__actions">
+            <button class="battle-control" @click="goBackFromReplay">返回本地战报</button>
+          </div>
+        </section>
 
         <BattleCommandDock
           v-if="battlePresentationReady && !isReplayMode"
@@ -2885,68 +2816,6 @@ watch(
 
 .float-animation {
   animation: float 2s ease-in-out infinite;
-}
-
-/* 时间轴样式 */
-.timeline-container {
-  position: relative;
-  width: 100%;
-  height: 20px;
-  padding: 8px 0;
-}
-
-.timeline-track {
-  position: relative;
-  width: 100%;
-  height: 4px;
-  background: rgba(255, 255, 255, 0.2);
-  border-radius: 2px;
-  overflow: hidden;
-}
-
-.timeline-fill {
-  position: absolute;
-  top: 0;
-  left: 0;
-  height: 100%;
-  background: linear-gradient(to right, #3b82f6 0%, #1d4ed8 50%, #1e40af 100%);
-  border-radius: 2px;
-  transition: width 0.3s ease;
-}
-
-.timeline-tick {
-  position: absolute;
-  top: -2px;
-  width: 8px;
-  height: 8px;
-  background: rgba(255, 255, 255, 0.4);
-  border: 2px solid rgba(255, 255, 255, 0.6);
-  border-radius: 50%;
-  transform: translateX(-50%);
-  transition: all 0.3s ease;
-}
-
-.timeline-tick.active {
-  background: #3b82f6;
-  border-color: #1d4ed8;
-  box-shadow: 0 0 8px rgba(59, 130, 246, 0.6);
-}
-
-.timeline-clickable {
-  position: absolute;
-  top: 0;
-  left: 0;
-  width: 100%;
-  height: 100%;
-  cursor: pointer;
-}
-
-.timeline-clickable:hover .timeline-track {
-  background: rgba(255, 255, 255, 0.3);
-}
-
-.timeline-clickable.pointer-events-none {
-  pointer-events: none;
 }
 
 /* 加载动画 */

@@ -318,21 +318,6 @@
   padding: 6px;
   font-size: 12px;
 }
-.battle-replay-dock {
-  position: absolute;
-  left: 0;
-  right: 0;
-  bottom: 0;
-  z-index: 70;
-  flex: none;
-  min-height: 150px;
-  padding: 12px;
-  background: var(--battle-panel);
-  border-top: 1px solid var(--battle-line);
-}
-.battle-replay-dock button {
-  min-height: 44px;
-}
 .battle-loading {
   position: absolute;
   inset: 0;
