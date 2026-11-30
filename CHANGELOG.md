@@ -1,5 +1,13 @@
 # Changelog
 
+## [5.7.0](https://github.com/arcadia-eternity/arcadia-eternity/compare/arcadia-eternity-v5.6.0...arcadia-eternity-v5.7.0) (2026-11-30)
+
+
+### ✨ Features
+
+* **content-dev:** support grouped Workshop declarations and author workflows ([#364](https://github.com/arcadia-eternity/arcadia-eternity/issues/364)) ([3afe6a6](https://github.com/arcadia-eternity/arcadia-eternity/commit/3afe6a609ffa75175d1525e3948d816e232f62b6))
+* **workshop:** add release-owned project covers ([#362](https://github.com/arcadia-eternity/arcadia-eternity/issues/362)) ([0d5b120](https://github.com/arcadia-eternity/arcadia-eternity/commit/0d5b120317749433c53124ad693e567aef1a7d36))
+
 ## [5.6.0](https://github.com/arcadia-eternity/arcadia-eternity/compare/arcadia-eternity-v5.5.2...arcadia-eternity-v5.6.0) (2026-11-30)
 
 
