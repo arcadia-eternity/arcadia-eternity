@@ -20,3 +20,25 @@ for (const item of symbols) {
     await check('/sdk/' + item.group + '/' + item.owner + '#member-' + item.symbol.slice(item.owner.length + 1))
 }
 console.log('Verified SDK routes and member bookmarks for ' + symbols.length + ' symbols.')
+
+for (const [page, terms] of Object.entries({
+  'start/assistant': ['author_reference', 'workshop', 'tool-workflows'],
+  'api/cli': ['--offline', 'workshop submit', '--no-open'],
+  'api/author-reference': ['project-sources', 'tool-workflows', 'arcadia://authoring/'],
+  'api/environment': ['items[].packages', 'expectedVersion', 'document'],
+  'publish/release': [
+    'source_commit',
+    'expected_integrity',
+    'publish_github_release',
+    'publish_npm',
+    'projects/packages/',
+    'projects/environments/',
+  ],
+})) {
+  for (const [file, content] of await Promise.all(
+    [`${page}.html`, `reference/${page}.md`].map(async file => [file, await readFile(new URL(file, dist), 'utf8')]),
+  )) {
+    for (const term of terms) assert.ok(content.includes(term), `Missing ${term} in ${file}`)
+  }
+}
+console.log('Verified author workflow routes and their Markdown exports.')

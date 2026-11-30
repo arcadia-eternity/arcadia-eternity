@@ -533,6 +533,9 @@ importers:
       es-module-lexer:
         specifier: 3.0.4
         version: 3.0.4
+      fflate:
+        specifier: 0.8.3
+        version: 0.8.3
       rolldown:
         specifier: 1.3.1
         version: 1.3.1

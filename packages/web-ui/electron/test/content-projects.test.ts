@@ -137,6 +137,35 @@ it('runs a real CLI child, reserves JSON output and reports command failures', a
   await assert.rejects(runContentCommand({ executable: process.execPath, cli }, ['content']), /BAD_TREE/)
 })
 
+it('passes only the configured npm CLI through the content worker environment', async () => {
+  const cli = join(root, 'fixture-npm-runtime-cli.mjs')
+  await writeFile(
+    cli,
+    `console.log(JSON.stringify({format:'test.result',npmCli:process.env.ARCADIA_NPM_CLI,secret:process.env.ARCADIA_MANAGER_TEST_SECRET}));`,
+  )
+  const previousCli = process.env.ARCADIA_NPM_CLI
+  const previousSecret = process.env.ARCADIA_MANAGER_TEST_SECRET
+  process.env.ARCADIA_NPM_CLI = join(root, 'trusted npm-cli.js')
+  process.env.ARCADIA_MANAGER_TEST_SECRET = 'private-test-value'
+  try {
+    const value = await runContentCommand(
+      {
+        executable: process.execPath,
+        cli,
+        npmCliPath: process.env.ARCADIA_NPM_CLI,
+      },
+      ['content'],
+    )
+    assert.equal(value.npmCli, process.env.ARCADIA_NPM_CLI)
+    assert.equal(value.secret, undefined)
+  } finally {
+    if (previousCli === undefined) delete process.env.ARCADIA_NPM_CLI
+    else process.env.ARCADIA_NPM_CLI = previousCli
+    if (previousSecret === undefined) delete process.env.ARCADIA_MANAGER_TEST_SECRET
+    else process.env.ARCADIA_MANAGER_TEST_SECRET = previousSecret
+  }
+})
+
 it('waits for an in-flight command to observe shutdown and rejects later mutations', async () => {
   let started
   const ready = new Promise(resolve => {

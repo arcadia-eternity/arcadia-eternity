@@ -1,5 +1,5 @@
 import { mediaMimeForFile } from '../shared/media-formats.mjs'
-import { app, BrowserWindow, Menu, shell, ipcMain, dialog, session } from 'electron'
+import { app, BrowserWindow, Menu, shell, ipcMain, dialog, session, nativeImage } from 'electron'
 import type { ContextMenuParams, IpcMainInvokeEvent, MenuItemConstructorOptions, WebContents } from 'electron'
 import { createRequire } from 'node:module'
 import { isDeepStrictEqual } from 'node:util'
@@ -40,6 +40,7 @@ import { protectStandardStreams } from './stdio.ts'
 import type { ArcadiaDesktopApi, ContentProjectAction } from '../src/types/desktop.d.ts'
 import type { ContentPackageAction } from '../src/types/contentPackages.ts'
 import type { AuthorWorkshopRequest } from '../src/types/authorWorkshop.ts'
+import type { AuthorCoverRequest } from '../src/types/authorCover.ts'
 import type { OwnedContentWorkspace } from '@arcadia-eternity/content-sdk/management-workspace'
 
 type RuntimeModules = {
@@ -98,6 +99,7 @@ type AuthorRequest =
   | { action: 'create'; name: string; arcadiaRange?: string }
   | ({ action: 'creator-github' } & CreatorActionInput)
   | AuthorWorkshopRequest
+  | AuthorCoverRequest
   | { action: 'git-cancel'; id: string }
   | { action: 'clone'; url: unknown }
 
@@ -470,6 +472,7 @@ function getContentLibrary() {
       runContentCommand(
         {
           ...localBattleHost,
+          npmCliPath: localBattleHost.npmCliPath ?? process.env.ARCADIA_NPM_CLI,
           // Offline environment preparation resolves library installs from this same cache.
           npmCacheDirectory: contentNpmCache(),
         },
@@ -1057,7 +1060,21 @@ function setupIpcHandlers() {
       if (input.action === 'list') result = await manager.list()
       else if (input.action === 'browse-package') result = await getContentLibrary().authorProject(input.packageId)
       else if (input.action === 'create') result = await manager.create(input.name, input.arcadiaRange)
-      else if (input.action === 'workshop-submit') {
+      else if (input.action === 'workshop-cover') {
+        result = await manager.workshopCover(
+          input,
+          async () => {
+            const choice = await dialog.showOpenDialog(mainWindow!, {
+              title: '选择工坊封面',
+              properties: ['openFile'],
+              filters: [{ name: 'PNG 图片', extensions: ['png'] }],
+            })
+            requireLocalBattleCaller(event)
+            return choice.canceled ? undefined : choice.filePaths[0]
+          },
+          bytes => !nativeImage.createFromBuffer(bytes).isEmpty(),
+        )
+      } else if (input.action === 'workshop-submit') {
         result = await manager.submitWorkshop(input, url => {
           requireLocalBattleCaller(event)
           return shell.openExternal(url).catch(() => {

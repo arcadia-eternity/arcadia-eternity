@@ -24,7 +24,12 @@ import {
   type WorkshopVersionLister,
   type WorkshopView,
 } from '@arcadia-eternity/pack-loader/workshop'
-import type { WorkshopRequest, WorkshopResult, WorkshopSummary } from '../src/types/workshop.ts'
+import {
+  workshopVersionSource,
+  type WorkshopRequest,
+  type WorkshopResult,
+  type WorkshopSummary,
+} from '../src/types/workshop.ts'
 
 export type { WorkshopRequest }
 
@@ -293,12 +298,14 @@ export class DesktopWorkshop {
         }
       }
       case 'versions': {
-        exactKeys(input, ['action', 'registry', 'name'])
+        exactKeys(input, ['action', 'registry', 'name', 'expectedSource'])
         const name = stringField(input.name, 214)
         const client = await this.#client(registryField(input.registry))
         const view = (await client.cached()) ?? (await client.refresh())
         const project = view.index.projects.find(item => item.name === name)
         if (!project) throw new Error('WORKSHOP_PROJECT_UNKNOWN')
+        if (input.expectedSource !== undefined && input.expectedSource !== workshopVersionSource(project.source))
+          throw new Error('WORKSHOP_VERSION_SOURCE_CHANGED')
         const versions = await this.#versions(project, AbortSignal.timeout(60_000))
         return { versions: availableVersions(view.index, project, versions) }
       }

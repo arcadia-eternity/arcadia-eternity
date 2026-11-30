@@ -25,4 +25,4 @@
 
 ## 找到与本机版本一致的做法
 
-让助手读 `author_reference` 的主题，再用条目返回的 `symbol` 精查。例如 `{"topic":"effects","symbol":"EffectTrigger.OnHit"}`。旧 SDK 如果只接受 `topic`，仍可以使用主题示例。未连接工作台的助手也可从[网站 Markdown 索引](https://battle-docs.yuuinih.com/llms.txt)选页。参见[查询和保存项目内容](../api/workspace.md)。
+让助手先调用 `author_reference` 的 `authoring` 主题，按任务读取本机指南。例如封面和工坊收录读 `workshop`，从源码发行读 `release`。再用条目返回的 `symbol` 精查机制，例如 `{"topic":"effects","symbol":"EffectTrigger.OnHit"}`。已有项目可从 `tool-workflows` 找到增量更新技能的步骤。旧 SDK 缺少主题时，先核对本机版本及工具，再使用[网站 Markdown 索引](https://battle-docs.yuuinih.com/llms.txt)。参见[离线参考主题](../api/author-reference.md)。

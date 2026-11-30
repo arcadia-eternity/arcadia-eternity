@@ -1,5 +1,5 @@
 import { lstat, mkdir, readFile, readdir, rm, writeFile } from 'node:fs/promises'
-import { basename, join } from 'node:path'
+import { join, posix } from 'node:path'
 import { Readable } from 'node:stream'
 import { execFile } from 'node:child_process'
 import { mkdtemp } from 'node:fs/promises'
@@ -26,6 +26,13 @@ const exec = promisify(execFile)
 const installScripts = ['preinstall', 'install', 'postinstall']
 // npm prepares Git dependencies: any of these makes it install devDependencies and build before packing.
 const gitPrepareScripts = [...installScripts, 'prepare', 'prepack', 'build']
+const projectGroups = { package: 'packages', environment: 'environments' } as const
+const groupNames = new Set<string>(Object.values(projectGroups))
+
+/** Repository path for a validated declaration submitted to the official registry. */
+export function workshopDeclarationFile({ kind, id }: Pick<WorkshopProject, 'kind' | 'id'>): string {
+  return `projects/${projectGroups[kind]}/${id}.json`
+}
 
 export interface RegistrySource {
   registry: string
@@ -39,30 +46,64 @@ async function readJsonFile(file: string, maxBytes = 1024 * 1024): Promise<unkno
   return JSON.parse(await readFile(file, 'utf8'))
 }
 
-/** Reviewed declarations: `registry.json` names the registry, `projects/<id>.json` declares each project. */
+async function registryProjectFiles(directory: string) {
+  const root = join(directory, 'projects')
+  const invalidEntry = (file: string) => contentError('WORKSHOP_DECLARATION_INVALID', `${file}: unexpected entry`)
+  if (!(await lstat(root)).isDirectory()) throw invalidEntry('projects')
+  const files: string[] = []
+  for (const entry of await readdir(root, { withFileTypes: true })) {
+    const path = `projects/${entry.name}`
+    const group = entry.name.toLowerCase()
+    if (groupNames.has(group)) {
+      if (entry.name !== group || !entry.isDirectory()) throw invalidEntry(path)
+      for (const child of await readdir(join(directory, path), { withFileTypes: true })) {
+        const file = `${path}/${child.name}`
+        if (!child.isFile() || !child.name.endsWith('.json')) throw invalidEntry(file)
+        files.push(file)
+      }
+    } else {
+      if (!entry.isFile() || (/\.json$/i.test(entry.name) && !entry.name.endsWith('.json'))) throw invalidEntry(path)
+      if (entry.name.endsWith('.json')) files.push(path)
+    }
+  }
+  // Preserve the flat reader's lexicographic filename order across both kinds.
+  return files.sort((left, right) => {
+    const a = posix.basename(left)
+    const b = posix.basename(right)
+    return a < b ? -1 : a > b ? 1 : 0
+  })
+}
+
+/** Read grouped official declarations and legacy flat declarations from a registry checkout. */
 export async function loadRegistrySource(directory: string): Promise<RegistrySource> {
   const config = await readJsonFile(join(directory, 'registry.json'))
   if (!isRecord(config) || typeof config.registry !== 'string' || !registryIdPattern.test(config.registry))
     throw contentError('WORKSHOP_REGISTRY_INVALID', 'registry.json needs a registry ID')
   const projects: WorkshopProject[] = []
-  for (const name of (await readdir(join(directory, 'projects'))).sort()) {
-    if (!name.endsWith('.json')) continue
+  const seen = { id: new Map<string, string>(), name: new Map<string, string>() }
+  for (const file of await registryProjectFiles(directory)) {
     let project: WorkshopProject
     try {
       project = parseProject(
-        { official: false, featured: false, ...((await readJsonFile(join(directory, 'projects', name))) as object) },
-        `projects/${name}`,
+        { official: false, featured: false, ...((await readJsonFile(join(directory, file))) as object) },
+        file,
       )
     } catch (error) {
-      throw contentError('WORKSHOP_DECLARATION_INVALID', errorMessage(error))
+      throw contentError('WORKSHOP_DECLARATION_INVALID', `${file}: ${errorMessage(error)}`)
     }
-    if (basename(name, '.json') !== project.id)
-      throw contentError('WORKSHOP_DECLARATION_INVALID', `projects/${name}: file name must equal id`)
+    if (posix.basename(file, '.json') !== project.id)
+      throw contentError('WORKSHOP_DECLARATION_INVALID', `${file}: file name must equal id`)
+    const canonical = workshopDeclarationFile(project)
+    if (posix.dirname(file) !== 'projects' && file !== canonical)
+      throw contentError('WORKSHOP_DECLARATION_INVALID', `${file}: kind ${project.kind} belongs at ${canonical}`)
+    for (const key of ['id', 'name'] as const) {
+      const previous = seen[key].get(project[key])
+      if (previous)
+        throw contentError('WORKSHOP_DECLARATION_DUPLICATE', `${key} ${project[key]}: ${previous} and ${file}`)
+      seen[key].set(project[key], file)
+    }
     projects.push(project)
   }
-  for (const key of ['id', 'name'] as const)
-    if (new Set(projects.map(project => project[key])).size !== projects.length)
-      throw contentError('WORKSHOP_DECLARATION_DUPLICATE', key)
   const raw = await readJsonFile(join(directory, 'revocations.json')).catch(error => {
     if (error?.code === 'ENOENT') return []
     throw error

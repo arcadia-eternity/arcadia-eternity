@@ -52,6 +52,13 @@ test(
             'dist/mcp.js',
             'dist/template/src/effects/slow.effect.ts',
             'dist/template/skills/arcadia-content-authoring/SKILL.md',
+            'dist/template/skills/arcadia-content-authoring/references/project-sources.md',
+            'dist/template/skills/arcadia-content-authoring/references/tool-workflows.md',
+            'dist/template/skills/arcadia-content-authoring/references/workshop.md',
+            'dist/template/skills/arcadia-content-git/SKILL.md',
+            'dist/template/skills/arcadia-content-release/SKILL.md',
+            'dist/environment-template/README.md',
+            'dist/environment-template/.github/workflows/release-pack.yml',
           ])
             assert.ok(files.includes('package/' + path), `missing author artifact: ${path}`)
           await t.test('resolves the staged workspace runtime and type declaration', async () => {

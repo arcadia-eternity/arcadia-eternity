@@ -7,7 +7,7 @@ export type WorkshopRequest =
   | { action: 'add-registry'; site: string; id: string }
   | { action: 'remove-registry'; registry: string }
   | { action: 'view' | 'refresh'; registry?: string }
-  | { action: 'versions'; registry?: string; name: string }
+  | { action: 'versions'; registry?: string; name: string; expectedSource?: string }
   | { action: 'install'; registry?: string; name: string; version: string; environmentId?: string }
 
 export interface WorkshopRevokedInstall {
@@ -52,3 +52,7 @@ export type WorkshopResult =
   | { registries: WorkshopRegistryEntry[] }
   | { versions: WorkshopVersion[] }
   | { id: string }
+
+/** Identity of the source used to list versions for a particular package name. */
+export const workshopVersionSource = (source: WorkshopProject['source']) =>
+  source.type === 'git' ? source.url : source.type

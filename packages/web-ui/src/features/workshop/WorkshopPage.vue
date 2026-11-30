@@ -28,8 +28,13 @@ import {
 import { useMediaQuery } from '@vueuse/core'
 import { computed, onBeforeUnmount, onMounted, ref, shallowRef, watch } from 'vue'
 import { useRouter } from 'vue-router'
-import type { WorkshopVersion } from '@arcadia-eternity/pack-loader/workshop'
-import type { WorkshopRegistryEntry, WorkshopRegistryPreview, WorkshopSummary } from '@/types/workshop'
+import type { WorkshopProject, WorkshopVersion } from '@arcadia-eternity/pack-loader/workshop'
+import {
+  workshopVersionSource,
+  type WorkshopRegistryEntry,
+  type WorkshopRegistryPreview,
+  type WorkshopSummary,
+} from '@/types/workshop'
 import { localEnvironmentRequest } from '@/features/content/localEnvironmentPackages'
 import { waitForEnvironmentApply } from '@/features/content/waitForEnvironmentApply'
 import WorkshopCover from './WorkshopCover.vue'
@@ -42,8 +47,10 @@ import {
   sourceLabel,
   sourceUrl,
   visibleTags,
+  workshopCoverUrl,
 } from './workshopFormat'
 import { createWorkshopSource, workshopError } from './workshopSource'
+import { useWorkshopPreviews } from './useWorkshopPreviews'
 
 const props = defineProps<{ source?: ReturnType<typeof createWorkshopSource> }>()
 const source = props.source ?? createWorkshopSource()
@@ -53,6 +60,7 @@ const compact = useMediaQuery('(max-width: 720px)')
 const registries = ref<WorkshopRegistryEntry[]>([])
 const registry = ref('official')
 const summary = shallowRef<WorkshopSummary>()
+const { cardThumbnail, vCoverCard } = useWorkshopPreviews(summary, registries)
 const loading = ref(false)
 const error = ref('')
 const notice = ref('')
@@ -105,6 +113,11 @@ const counts = computed(() => ({
 }))
 const projects = computed(() => matching.value.filter(project => kind.value === 'all' || project.kind === kind.value))
 const selected = computed(() => summary.value?.projects.find(project => project.id === selectedId.value))
+const selectedKey = computed(() => {
+  const project = selected.value
+  if (project) return JSON.stringify([summary.value?.registry, project.id, project.name, project.source])
+  return undefined
+})
 const release = computed(() => versions.value.find(item => item.version === version.value))
 const releaseRevoked = computed(() =>
   selected.value && release.value ? revoked(selected.value.name, release.value.version) : undefined,
@@ -126,34 +139,37 @@ const drawerOpen = computed({
 })
 const registryName = (item: WorkshopRegistryEntry) => (item.official ? '官方' : item.id)
 
-async function loadVersions(name: string) {
+async function loadVersions(view: WorkshopSummary, project: WorkshopProject, key: string) {
   const token = ++versionsToken
   versionsLoading.value = true
   versionsError.value = ''
   try {
-    const found = await source.versions(registry.value, name)
-    if (disposed || token !== versionsToken) return
-    versions.value = found
-    version.value = found[0]?.version ?? ''
+    const found = await source.versions(view.registry, project.name, workshopVersionSource(project.source))
+    if (disposed || token !== versionsToken || view !== summary.value || key !== selectedKey.value) return
+    const available = found.filter(item => !revocation(view.revocations, project.name, item.version))
+    versions.value = available
+    if (!available.some(item => item.version === version.value)) version.value = available[0]?.version ?? ''
   } catch (cause) {
-    if (!disposed && token === versionsToken) versionsError.value = workshopError(cause)
+    if (!disposed && token === versionsToken && view === summary.value) versionsError.value = workshopError(cause)
   } finally {
     if (token === versionsToken) versionsLoading.value = false
   }
 }
-watch(
-  () => selected.value?.name,
-  name => {
+watch([selectedKey, summary], ([key, view], [previousKey]) => {
+  if (key !== previousKey) {
     versions.value = []
     version.value = ''
     environmentId.value = ''
     installed.value = undefined
     notice.value = ''
     versionsError.value = ''
-    if (name) void loadVersions(name)
-    else versionsToken++
-  },
-)
+  }
+  if (key && view && selected.value) void loadVersions(view, selected.value, key)
+  else {
+    versionsToken++
+    versionsLoading.value = false
+  }
+})
 
 async function load(refresh: boolean, refreshStale = false) {
   const token = ++loadToken
@@ -376,7 +392,7 @@ onBeforeUnmount(() => {
           </ElSkeleton>
         </div>
         <ul v-else-if="projects.length" class="workshop-grid" aria-label="工坊项目">
-          <li v-for="project in projects" :key="project.id">
+          <li v-for="project in projects" :key="project.id" v-cover-card="project.id">
             <button
               type="button"
               class="workshop-card"
@@ -384,7 +400,7 @@ onBeforeUnmount(() => {
               :aria-pressed="project.id === selectedId"
               @click="selectedId = project.id"
             >
-              <WorkshopCover :id="project.id" :title="project.title" :kind="project.kind" />
+              <WorkshopCover :id="project.id" :kind="project.kind" :thumbnail="cardThumbnail(project.id)" />
               <span class="card-body">
                 <span class="card-badges">
                   <span class="kind-badge" :class="project.kind">{{ kindLabel(project.kind) }}</span>
@@ -417,7 +433,13 @@ onBeforeUnmount(() => {
       class="workshop-drawer"
     >
       <article v-if="selected" class="detail" :aria-label="selected.title">
-        <WorkshopCover :id="selected.id" :title="selected.title" :kind="selected.kind" size="hero" />
+        <WorkshopCover
+          :key="version"
+          :id="selected.id"
+          :kind="selected.kind"
+          :src="versionsLoading || versionsError || releaseRevoked ? undefined : workshopCoverUrl(selected, release)"
+          size="hero"
+        />
         <header class="detail-heading">
           <div class="card-badges">
             <span class="kind-badge" :class="selected.kind">{{ kindLabel(selected.kind) }}</span>

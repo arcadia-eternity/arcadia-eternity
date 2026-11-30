@@ -130,9 +130,11 @@ const prompt = computed(() => {
       : []),
     ...(props.readOnly || props.environmentProject
       ? []
+      : ['如我提到霜击教程，请调用 author_reference，传入 topic: tutorials、symbol: frost-strike。']),
+    ...(props.readOnly
+      ? []
       : [
-          '如我提到霜击教程，请调用 author_reference，传入 topic: tutorials、symbol: frost-strike。',
-          '之后若我要求提交或同步，读取 author_reference 的 git 主题。准备或发布版本时读取 release 主题。使用本机 Git，以及你已获授权的 gh 或 GitHub 连接。',
+          '根据我接下来的任务读取 author_reference 的本机指南：提交或同步用 git，准备或发布版本用 release，封面或申请收录用 workshop。使用本机 Git，以及你已获授权的 gh 或 GitHub 连接。',
         ]),
   ].join('\n\n')
 })

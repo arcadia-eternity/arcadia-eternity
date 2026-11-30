@@ -153,6 +153,17 @@ export async function copyAuthorSkill(directory: string) {
   await cp(source, join(directory, 'skills', name), { recursive: true })
 }
 
+export async function copyEnvironmentAuthorSkills(directory: string) {
+  await copyAuthorSkill(directory)
+  const template = await templateDirectory()
+  for (const name of ['arcadia-content-git', 'arcadia-content-release'])
+    await cp(join(template, 'skills', name), join(directory, 'skills', name), {
+      recursive: true,
+      force: false,
+      errorOnExist: true,
+    })
+}
+
 export async function createSourceProject(
   directory: string,
   identity: string,

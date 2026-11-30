@@ -89,7 +89,8 @@ const commands: Command[] = [
     name: 'workshop declare',
     arguments: workshopArguments,
     target: 'project',
-    description: 'Write the Workshop declaration and check the latest released versions. --npm declares an npm source.',
+    description:
+      'Print the Workshop declaration and suggested official path, and check the latest released versions. --npm declares an npm source.',
   },
   {
     name: 'workshop submit',
