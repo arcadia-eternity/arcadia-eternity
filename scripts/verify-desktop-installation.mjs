@@ -1,3 +1,5 @@
+import { execFile } from 'node:child_process'
+import { promisify } from 'node:util'
 import { createReadStream } from 'node:fs'
 import { sha256Hex, sha256StreamHex } from '../packages/const/src/sha256.ts'
 import { mediaMimeForFile } from '../packages/web-ui/shared/media-formats.mjs'
@@ -50,6 +52,12 @@ export async function verifyInstalledDesktop(
     })
   }
   try {
+    if (installation.format === 'mac-dmg') {
+      const bundle = resolve(installation.executable, '../../..')
+      await promisify(execFile)('/usr/bin/codesign', ['--verify', '--deep', '--strict', '--verbose=2', bundle], {
+        timeout: 120000,
+      })
+    }
     app = await _electron.launch({
       executablePath: installation.executable,
       args: [...(installation.argsPrefix ?? []), `--user-data-dir=${installation.profileDir}`],

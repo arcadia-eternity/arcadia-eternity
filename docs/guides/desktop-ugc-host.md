@@ -32,9 +32,9 @@ Electron Builder 会在打包前检查 staging 清单，并在打包后重新核
 
 `node scripts/verify-desktop-pack.mjs` 校验运行时并输出许可清单提示；发布工作流和 `electron:pack:publish` 使用此默认模式。需要严格核对许可资料时，显式加 `--require-complete-notices`，staging 脚本也支持这个选项。旧的 `--allow-incomplete-notices` 仍可使用，与默认行为一致。运行时清单中的旧字段 `releaseReady` 仅记录严格许可资料检查是否完整，不再作为默认发布开关。
 
-当前许可清单保留 `@npmcli/agent@5.0.2` 缺少适用原文、`@npmcli/redact@5.0.0` 声明与文本不一致两项提示。四平台真实安装与同版本替换已通过；按用户确定的范围，签名/公证暂缓，历史版本升级不作为本轮验收要求。具体提交和结果见[后续验证记录](validation/unified-management-followup-2026-11-05.md)。
+当前许可清单保留 `@npmcli/agent@5.0.2` 缺少适用原文、`@npmcli/redact@5.0.0` 声明与文本不一致两项提示。四平台真实安装与同版本替换已通过；按用户确定的范围，Developer ID 签名和公证暂缓，历史版本升级不作为本轮验收要求。具体提交和结果见[后续验证记录](validation/unified-management-followup-2026-11-05.md)。
 
-macOS 仅发布 `.dmg`，首次安装和手动升级均使用此格式。Apple Silicon 下载 `Arcadia-Eternity-<version>-mac-arm64.dmg`，Intel 下载 `Arcadia-Eternity-<version>-mac-x64.dmg`。打开磁盘映像后，将应用拖到“应用程序”文件夹。手动升级可从客户端“版本信息”打开下载页，安装前退出客户端，再用新版替换原应用。当前 macOS 发行物没有 Developer ID 签名或 Apple 公证。
+macOS 仅发布 `.dmg`，首次安装和手动升级均使用此格式。Apple Silicon 下载 `Arcadia-Eternity-<version>-mac-arm64.dmg`，Intel 下载 `Arcadia-Eternity-<version>-mac-x64.dmg`。打开磁盘映像后，将应用拖到“应用程序”文件夹。手动升级可从客户端“版本信息”打开下载页，安装前退出客户端，再用新版替换原应用。macOS 构建使用 ad-hoc 签名封装完整应用，发布流程对 DMG 中的应用执行严格的签名完整性检查。Developer ID 签名和 Apple 公证仍待配置。
 
 本机功能验证可以使用独立预览构建：
 

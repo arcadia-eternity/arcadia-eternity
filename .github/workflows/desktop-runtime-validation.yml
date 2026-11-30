@@ -195,7 +195,7 @@ jobs:
       - name: Build native installers and execute the packaged runtime checks
         id: installers
         # The artifact builder retains the packaged SQLite and managed-host hooks.
-        # Artifacts are unsigned and unpublished; only their receipts are uploaded.
+        # Installers stay unpublished; only their receipts are uploaded.
         env:
           ARCADIA_DESKTOP_MANAGED_HOST_TEST: '1'
         run: node scripts/package-desktop-installers.mjs --output .artifacts/desktop/installers --runtime packages/web-ui/dist/arcadia-server | tee .artifacts/desktop/package.log
