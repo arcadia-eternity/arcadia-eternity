@@ -202,7 +202,7 @@ export async function authorReference({
       ],
       notes: [
         'default is built in and cannot be saved as a named environment. Names must be nonblank; source package names must be unique.',
-        'In a standalone project, package.json holds arcadiaEnvironment and npm dependencies. environment_list returns the editable document and its version. Save it with environment_save using that version.',
+        'In a standalone project, package.json holds arcadiaEnvironment and npm dependencies. Read items[].packages from environment_list. For environment_save, take version from the selected item as expectedVersion and pass its remaining fields as document. The strict document schema excludes version.',
         'In a content pack, environment_save with expectedVersion:null creates a named debug environment. Select its ID in preview_start.',
         'Use registry versions for shared packages. sources contains locally mapped package names. After a rules change, prepare a fresh preview. Pass its jobId and a saved teamId to team_validate. A false valid field includes the rule diagnostic.',
       ],

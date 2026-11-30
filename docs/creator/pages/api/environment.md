@@ -10,8 +10,8 @@
 
 ## 修改和应用
 
-1. 用 `environment_list` 读取当前环境文档及版本。独立项目和资料包的调试环境都可以通过这一路径查询。
-2. 在文档上修改目标规则。将完整 `document` 和原 `expectedVersion` 传给 `environment_save`。在资料包里新建命名环境时传 `null`。
+1. 用 `environment_list` 读取独立环境或资料包的调试环境，在 `items` 中选中对应条目。`items[].packages` 保存包版本选择，`items[].version` 是这份声明的文件修订。
+2. 取出条目的 `version` 作为 `expectedVersion`，修改其余字段并作为完整的 `document` 传给 `environment_save`。`document` 使用严格模式，不能包含 `version`。在资料包里新建命名环境时，`expectedVersion` 传 `null`。
 3. 用 `preview_start` 准备新版本。资料包使用命名环境时传 `environmentId`。等待就绪后，以返回的任务 ID 调用 `team_validate`。
 
 `team_validate` 返回 `valid: false` 表示该队伍未通过这版赛制的准入。换环境或换了队伍文件，要重新取得对应的校验结果。[用两支队伍验证人数上限](../make/singles-cup.md)

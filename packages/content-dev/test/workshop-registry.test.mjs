@@ -1,9 +1,9 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { execFile } from 'node:child_process'
-import { mkdtemp, mkdir, readFile, rm, writeFile } from 'node:fs/promises'
+import { mkdtemp, mkdir, readFile, rename, rm, symlink, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
-import { join } from 'node:path'
+import { dirname, join } from 'node:path'
 import { promisify } from 'node:util'
 import { fileURLToPath } from 'node:url'
 import { create } from 'tar'
@@ -54,6 +54,11 @@ async function registry(t, projects = [declaration()], revocations) {
   if (revocations) await writeFile(join(directory, 'revocations.json'), JSON.stringify(revocations))
   return directory
 }
+async function writeDeclaration(directory, file, project) {
+  const target = join(directory, file)
+  await mkdir(dirname(target), { recursive: true })
+  await writeFile(target, JSON.stringify(project))
+}
 const rejects = (promise, code) => assert.rejects(promise, { code })
 
 test('builds a plain index from reviewed declarations and revocations', async t => {
@@ -97,6 +102,141 @@ test('rejects malformed, misnamed and duplicate declarations', async t => {
     JSON.stringify(declaration({ id: 'demo.cup', name: '@demo/cup' })),
   )
   await rejects(loadRegistrySource(directory), 'WORKSHOP_DECLARATION_INVALID')
+})
+
+test('grouped and mixed sources build byte-identical indexes in the old global filename order', async t => {
+  const packageProject = declaration({ id: 'demo' })
+  const environmentProject = declaration({ id: 'demo-cup', kind: 'environment', name: '@demo/cup' })
+  const extra = declaration({ id: 'demo.pets', name: '@demo/other', featured: true })
+  const revocations = [{ name: '@demo/pets', version: '*', reason: 'broken', revokedAt: '2026-11-01T00:00:00.000Z' }]
+  const flat = await registry(t, [packageProject, environmentProject, extra], revocations)
+  const grouped = await registry(t, [], revocations)
+  const mixed = await registry(t, [extra], revocations)
+  await writeFile(join(flat, 'projects', 'README.md'), 'Legacy registry notes')
+  for (const directory of [grouped, mixed]) {
+    await writeDeclaration(directory, 'projects/packages/demo.json', packageProject)
+    await writeDeclaration(directory, 'projects/environments/demo-cup.json', environmentProject)
+  }
+  await writeDeclaration(grouped, 'projects/packages/demo.pets.json', extra)
+  const bytes = []
+  for (const directory of [flat, grouped, mixed]) {
+    const out = join(directory, 'site')
+    const source = await loadRegistrySource(directory)
+    assert.deepEqual(
+      source.projects.map(project => project.id),
+      ['demo-cup', 'demo', 'demo.pets'],
+    )
+    const checked = await checkRegistrySource(source, {
+      projects: [environmentProject.id, packageProject.id],
+      versions: async () => [{ version: '1.0.0' }],
+      read: async ({ kind, name }, version) => ({
+        name,
+        version,
+        [kind === 'package' ? 'arcadia' : 'arcadiaEnvironment']: {},
+      }),
+    })
+    assert.deepEqual(
+      checked,
+      [environmentProject.id, packageProject.id].map(project => ({
+        project,
+        verified: ['1.0.0'],
+        diagnostics: [],
+      })),
+    )
+    await buildRegistrySite(source, out, Date.parse('2026-11-29T00:00:00.000Z'))
+    bytes.push(await readFile(join(out, 'index.json')))
+  }
+  assert.deepEqual(bytes[1], bytes[0])
+  assert.deepEqual(bytes[2], bytes[0])
+})
+
+test('rejects duplicate declarations across layouts and kind mismatches in both groups', async t => {
+  const packageProject = declaration()
+  const environmentProject = declaration({ id: 'demo.cup', kind: 'environment', name: '@demo/cup' })
+  for (const [file, project, code, detail] of [
+    ['projects/packages/demo.pets.json', packageProject, 'WORKSHOP_DECLARATION_DUPLICATE', 'id demo.pets'],
+    [
+      'projects/environments/demo.cup.json',
+      { ...environmentProject, name: packageProject.name },
+      'WORKSHOP_DECLARATION_DUPLICATE',
+      'name @demo/pets',
+    ],
+    [
+      'projects/environments/demo.pets.json',
+      packageProject,
+      'WORKSHOP_DECLARATION_INVALID',
+      'belongs at projects/packages/demo.pets.json',
+    ],
+    [
+      'projects/packages/demo.cup.json',
+      environmentProject,
+      'WORKSHOP_DECLARATION_INVALID',
+      'belongs at projects/environments/demo.cup.json',
+    ],
+    ['projects/packages/wrong.json', packageProject, 'WORKSHOP_DECLARATION_INVALID', 'file name must equal id'],
+  ]) {
+    const directory = await registry(t)
+    await writeDeclaration(directory, file, project)
+    await assert.rejects(loadRegistrySource(directory), error => {
+      assert.equal(error.code, code)
+      assert.ok(error.message.includes(file), error.message)
+      assert.ok(error.message.includes(detail), error.message)
+      if (code === 'WORKSHOP_DECLARATION_DUPLICATE') assert.ok(error.message.includes('projects/demo.pets.json'))
+      return true
+    })
+  }
+
+  const grouped = await registry(t, [])
+  await writeDeclaration(grouped, 'projects/packages/demo.pets.json', packageProject)
+  await writeDeclaration(grouped, 'projects/environments/demo.pets.json', {
+    ...environmentProject,
+    id: packageProject.id,
+  })
+  await rejects(loadRegistrySource(grouped), 'WORKSHOP_DECLARATION_DUPLICATE')
+})
+
+test('rejects unexpected folders, case variants, and linked declaration directories', async t => {
+  for (const [file, createEntry] of [
+    ['projects/Packages', mkdir],
+    ['projects/custom', mkdir],
+    ['projects/packages/extra', mkdir],
+    ['projects/environments/demo.cup.json', mkdir],
+    ['projects/environments', file => writeFile(file, '')],
+    ['projects/demo.pets.JSON', file => writeFile(file, '{}')],
+    ['projects/packages/demo.pets.JSON', file => writeFile(file, '{}')],
+    ['projects/packages/demo.pets.jsonc', file => writeFile(file, '{}')],
+  ]) {
+    const directory = await registry(t, [])
+    const target = join(directory, file)
+    await mkdir(dirname(target), { recursive: true })
+    await createEntry(target)
+    await assert.rejects(loadRegistrySource(directory), {
+      code: 'WORKSHOP_DECLARATION_INVALID',
+      message: `${file}: unexpected entry`,
+    })
+  }
+  for (const root of ['projects', 'projects/packages']) {
+    const directory = await registry(t)
+    const backing = join(directory, 'backing')
+    if (root === 'projects') await rename(join(directory, 'projects'), backing)
+    else await mkdir(backing)
+    await symlink(backing, join(directory, root), 'junction')
+    await assert.rejects(loadRegistrySource(directory), {
+      code: 'WORKSHOP_DECLARATION_INVALID',
+      message: `${root}: unexpected entry`,
+    })
+  }
+  if (process.platform !== 'win32') {
+    const directory = await registry(t, [])
+    const backing = join(directory, 'real.json')
+    await writeFile(backing, JSON.stringify(declaration()))
+    const file = 'projects/demo.pets.json'
+    await symlink(backing, join(directory, file))
+    await assert.rejects(loadRegistrySource(directory), {
+      code: 'WORKSHOP_DECLARATION_INVALID',
+      message: `${file}: unexpected entry`,
+    })
+  }
 })
 
 test('release rules: identity, kind, prebuilt effects, no lifecycle scripts, shareable dependencies', () => {
@@ -185,13 +325,13 @@ test('an author declaration defaults to the Git repository and passes the Regist
     license: 'MIT',
     tags: ['cup'],
   })
-  assert.equal(submission.file, 'projects/demo.cup.json')
+  assert.equal(submission.file, 'projects/environments/demo.cup.json')
   assert.deepEqual(submission.check, { project: 'demo.cup', verified: ['1.0.0'], diagnostics: [] })
   const npm = await prepareWorkshopSubmission(directory, { id: 'demo.cup', npm: true }, options)
   assert.deepEqual(npm.declaration.source, { type: 'npm' })
 
   const registryDirectory = await registry(t, [])
-  await writeFile(join(registryDirectory, submission.file), JSON.stringify(submission.declaration))
+  await writeDeclaration(registryDirectory, submission.file, submission.declaration)
   assert.equal((await loadRegistrySource(registryDirectory)).projects[0].name, '@demo/cup')
 })
 
@@ -215,6 +355,7 @@ test('verified releases produce the official issue form with a round-trippable p
     const submit = await prepareWorkshopIssueSubmission(directory, { ...input, npm }, options)
     const { url, requiresPaste, ...preflight } = submit
     assert.deepEqual(preflight, await prepareWorkshopSubmission(directory, { ...input, npm }, options))
+    assert.equal(submit.file, 'projects/packages/demo.pets.json')
     assert.equal(requiresPaste, false)
     const issue = new URL(url)
     assert.equal(issue.origin + issue.pathname, 'https://github.com/arcadia-eternity/arcadia-workshop/issues/new')
@@ -289,6 +430,7 @@ test('headless workshop submit reports a missing npm release and preserves decla
     assert.equal(error.stderr, '')
     declared = JSON.parse(error.stdout)
     assert.deepEqual(Object.keys(declared), ['declaration', 'file', 'check', 'registry'])
+    assert.equal(declared.file, 'projects/packages/demo.pets.json')
     assert.deepEqual(declared.declaration.source, { type: 'npm' })
     assert.equal(declared.check.diagnostics[0].code, 'WORKSHOP_RELEASE_MISSING')
     return true
@@ -369,7 +511,8 @@ await copyFile(${JSON.stringify(archive)}, join(process.argv[process.argv.indexO
     { env: { ...process.env, ARCADIA_NPM_CLI: npm } },
   )
   assert.equal(stderr, '')
-  const { check, declaration, requiresPaste, url } = JSON.parse(stdout)
+  const { check, declaration, file, requiresPaste, url } = JSON.parse(stdout)
+  assert.equal(file, 'projects/packages/demo.pets.json')
   assert.deepEqual(check, { project: 'demo.pets', verified: ['1.0.0'], diagnostics: [] })
   assert.equal(requiresPaste, false)
   assert.equal(new URL(url).searchParams.get('title'), '[Workshop] 申请收录：pets')

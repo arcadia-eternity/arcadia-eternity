@@ -18,7 +18,15 @@ Both `init` forms accept `--offline` to scaffold without resolving `package-lock
 
 ## Select and install dependencies
 
-Use `package.json` `dependencies` in both kinds of project. Keep SDK and tooling in `devDependencies`. In a standalone environment, `environment_list` and version-checked `environment_save` also expose the same content selections as `document.packages`. Keep `arcadiaEnvironment` for rule and capability declarations. A pack's named debug environments are separate from its distribution manifest.
+Use `package.json` `dependencies` in both kinds of project. Keep SDK and tooling in `devDependencies`. In a standalone environment, each `environment_list` entry exposes versioned package selections as `items[].packages` alongside `sources`, rules and requirements. To save, remove `version` from the selected entry and pass it separately as `expectedVersion`. Given the actual list result and selected ID, build the `environment_save` arguments as follows.
+
+```js
+const { version: expectedVersion, ...document } = result.items.find(item => item.id === environmentId)
+document.rules = { ...document.rules, team: { ...document.rules.team, maxSize: 3 } }
+const args = { document, expectedVersion }
+```
+
+This example uses a standalone schema v2 environment. Its `document` goes through a strict schema and excludes the revision key. The save maps `document.packages` into standalone npm `dependencies` and keeps rules and requirements in `arcadiaEnvironment`. A pack's named debug environments are separate from its distribution manifest.
 
 Use the intended npm range or exact version, a Workshop Git release spec or full commit, or an HTTPS `.tgz`. `file:candidates/*.tgz` is for local captured candidates. From MCP, call `source_read` on `package.json`, apply any required version-checked change, then call `dependency_install` with the current `expectedVersion` and `offline: true` when working offline. Missing material must be acquired separately. Inspect the persistent installation with `content_query` and `scope: dependencies`. For Workshop versions and install boundaries, read [Workshop workflow](workshop.md) (`workshop` topic).
 

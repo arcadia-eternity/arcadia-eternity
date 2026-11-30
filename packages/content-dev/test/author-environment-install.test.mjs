@@ -292,9 +292,12 @@ test('durably imports a recipe, preserves author edits on repeat, and scopes arc
   t.after(() => workspace.close())
   const file = await archive(project)
   const source = { kind: 'archive', file: file.slice(project.length + 1) }
-  const result = await installAuthorEnvironment(workspace, { source, offline: true })
+  const input = { source, offline: true }
+  const graph = t.mock.fn()
+  const result = await installAuthorEnvironment(workspace, input, undefined, { graph })
   assert.equal(result.id, recipe.arcadiaEnvironment.id)
   assert.equal(result.reused, false)
+  assert.equal(graph.mock.callCount(), 1)
   const reopened = await AuthorWorkspace.open(result.directory, { watch: false })
   try {
     assert.equal(reopened.projectKind, 'environment')
@@ -305,7 +308,8 @@ test('durably imports a recipe, preserves author edits on repeat, and scopes arc
   } finally {
     await reopened.close()
   }
-  assert.deepEqual(await installAuthorEnvironment(workspace, { source, offline: true }), { ...result, reused: true })
+  assert.deepEqual(await installAuthorEnvironment(workspace, input, undefined, { graph }), { ...result, reused: true })
+  assert.equal(graph.mock.callCount(), 1)
   assert.ok((await readFile(join(result.directory, 'package.json'), 'utf8')).endsWith('\n\n'))
   assert.deepEqual(await readdir(join(workspace.root, '.arcadia', 'installed-environments')), [
     result.directory.split('/').at(-1),
@@ -415,8 +419,12 @@ test('lists live Workshop versions and installs an exact environment version onl
     [],
   )
   view = { ...view, freshness: 'fresh' }
-  const installed = await workshop.installEnvironment({ name: '@sample/training', version: '1.0.1' })
+  const selected = { name: '@sample/training', version: '1.0.1' }
+  const installed = await workshop.installEnvironment(selected)
   assert.equal(installed.integrity, integrity)
   assert.equal(installed.registry, 'official')
   assert.ok(await findAuthorInstallation(installed.directory, {}))
+  assert.deepEqual(await workshop.installEnvironment(selected), { ...installed, reused: true })
+  view.index.revocations.push({ ...selected, reason: 'broken', revokedAt: '2026-11-02T00:00:00.000Z' })
+  await assert.rejects(workshop.installEnvironment(selected), { code: 'WORKSHOP_RELEASE_REVOKED' })
 })

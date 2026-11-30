@@ -25,7 +25,15 @@ for (const [page, terms] of Object.entries({
   'start/assistant': ['author_reference', 'workshop', 'tool-workflows'],
   'api/cli': ['--offline', 'workshop submit', '--no-open'],
   'api/author-reference': ['project-sources', 'tool-workflows', 'arcadia://authoring/'],
-  'publish/release': ['source_commit', 'expected_integrity', 'publish_github_release', 'publish_npm'],
+  'api/environment': ['items[].packages', 'expectedVersion', 'document'],
+  'publish/release': [
+    'source_commit',
+    'expected_integrity',
+    'publish_github_release',
+    'publish_npm',
+    'projects/packages/',
+    'projects/environments/',
+  ],
 })) {
   for (const [file, content] of await Promise.all(
     [`${page}.html`, `reference/${page}.md`].map(async file => [file, await readFile(new URL(file, dist), 'utf8')]),

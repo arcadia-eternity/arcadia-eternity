@@ -25,6 +25,14 @@ gh workflow run release-pack.yml --repo "$repo" --ref "$source_branch" \
   -f publish_github_release=false -f publish_npm=false
 ```
 
-默认只提交归档到 `release` 分支并打 `v<版本>` 标签。需要 `.tgz` 下载附件时启用 `publish_github_release`。需要公开 npm 发布时启用 `publish_npm`，并核对包名、`repository.url`、目标仓库和 npm Trusted Publishing 配置。若走本地 Git 发行且已获授权，可从已验证的源码提交运行 `arcadia-content release git <归档> --push`，无需再为同一版本启动工作流。
+默认只提交归档到 `release` 分支并打 `v<版本>` 标签。需要 `.tgz` 下载附件时启用 `publish_github_release`。需要公开 npm 发布时启用 `publish_npm`，并核对包名、`repository.url`、目标仓库和 npm Trusted Publishing 配置。
+
+也可从已验证的源码提交进行本地 Git 发行。先选定远端，核对 `git remote get-url --push "$remote"` 指向用户授权的仓库。只有用户授权推送发行分支和标签时，才使用以下命令。仅需本地归档时，完成上面的发行检查即可。
+
+```sh
+arcadia-content release git "$archive" --remote "$remote" --push
+```
+
+本地 Git 发行和工作流是同一版本的两条发行路径。选择其中一条。
 
 跟踪本次运行。确认远端版本标签指向归档提交，并核对其 `Source-Commit`。若选择了附件或 npm，分别核对 Release 的 `.tgz` 和 Registry 的版本及完整性。遇到中断或部分成功时，先查询已有运行、标签和已完成的分发目标，再决定如何补齐。

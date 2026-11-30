@@ -33,6 +33,6 @@
 
 在 GitHub 上可编辑根据项目名称预填的 Issue 标题，也可以填写可选的「给审核者的备注」，然后自行提交 Issue。标题和备注会显示在公开 Issue 中，仅用于审核沟通。工坊展示的项目简介来自声明的 `summary` 字段。
 
-也可以在源项目运行 `arcadia-content workshop submit . --id creator.my-pack`，使用 npm 来源时加 `--npm`。维护者审核并合并声明后，后续版本会直接出现在工坊。更改收录信息、来源或撤销版本时请联系索引维护者。工坊收录用于发现，第三方效果仍由宿主执行策略决定是否准入。
+也可以在源项目运行 `arcadia-content workshop submit . --id creator.my-pack`，使用 npm 来源时加 `--npm`。输出的 `file` 建议手动 PR 的官方路径，资料包为 `projects/packages/<id>.json`，独立环境为 `projects/environments/<id>.json`。Issue 表单仍提交同一份 `declaration`。维护者审核并合并声明后，后续版本会直接出现在工坊。更改收录信息、来源或撤销版本时请联系索引维护者。工坊收录用于发现，第三方效果仍由宿主执行策略决定是否准入。
 
 助手可用 `git_status` 和 `git_diff` 帮你查看磁盘变更，用 `release_check` 和 `job_get` 跟踪发行检查。提交、推送、发布的目标由作者选择，外部助手使用自己的 Git/GitHub 授权。

@@ -166,6 +166,20 @@ test(
         })
       }
     }
+    await sdk.session(cup, [], async (call, _job, client) => {
+      const { items } = await call('environment_list')
+      const { version: expectedVersion, ...document } = items.find(item => item.id === 'cup')
+      document.rules = { ...document.rules, team: { ...document.rules.team, maxSize: 3 } }
+      const invalid = await client.callTool({
+        name: 'environment_save',
+        arguments: { document: { ...document, version: expectedVersion }, expectedVersion },
+      })
+      assert.equal(invalid.isError, true)
+      const saved = await call('environment_save', { document, expectedVersion })
+      assert.notEqual(saved.version, expectedVersion)
+      assert.deepEqual(saved.packages, document.packages)
+      assert.equal(saved.rules.team.maxSize, 3)
+    })
     await sdk.run(root, 'init', 'pack', consumer)
 
     await sdk.session(addon, ['--read-only'], async call => {

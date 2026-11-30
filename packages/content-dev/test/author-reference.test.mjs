@@ -81,6 +81,8 @@ test('description tags match the renderer and effects come from the shipped temp
 
 test('the release skill dispatches both shipped workflows from the verified source branch', async () => {
   const { instructions } = await authorReference({ topic: 'release' })
+  assert.match(instructions, /git remote get-url --push "\$remote"/)
+  assert.match(instructions, /arcadia-content release git "\$archive" --remote "\$remote" --push/)
   const dispatch = instructions.match(/```sh\n(gh workflow run [\s\S]+?)\n```/)?.[1]
   assert.match(dispatch ?? '', /release-pack\.yml --repo "\$repo" --ref "\$source_branch"/)
   const args = Object.fromEntries(

@@ -11,6 +11,7 @@ import {
   checkRegistryProject,
   defaultVersionLister,
   npmReleaseReader,
+  workshopDeclarationFile,
   type CheckResult,
   type ReleaseManifestReader,
 } from './workshop-registry.ts'
@@ -88,7 +89,7 @@ export interface WorkshopSubmission {
   declaration: WorkshopDeclaration
   file: string
   check: CheckResult
-  /** Where the declaration is reviewed; open a pull request that adds `file` with `declaration` as its content. */
+  /** Official registry repository. `file` suggests the grouped path for a manual pull request. */
   registry: string
 }
 
@@ -110,7 +111,7 @@ export async function prepareWorkshopSubmission(
   )
   return {
     declaration,
-    file: `projects/${declaration.id}.json`,
+    file: workshopDeclarationFile(declaration),
     check,
     registry: `https://github.com/${OFFICIAL_WORKSHOP_REPOSITORY}`,
   }
@@ -129,7 +130,7 @@ export async function prepareWorkshopIssueSubmission(
   if (!submission.check.verified.length) {
     const publish =
       submission.declaration.source.type === 'git'
-        ? 'Publish a tagged release with `arcadia-content pack --release` and `arcadia-content release git <archive.tgz> --push`.'
+        ? 'Verify with `arcadia-content pack --release`. For a local Git release, confirm the push URL with `git remote get-url --push <remote>` before using `arcadia-content release git <archive.tgz> --remote <remote> --push`.'
         : 'Publish a release of this package to the public npm registry.'
     return {
       ...submission,

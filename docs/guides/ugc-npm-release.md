@@ -72,7 +72,7 @@ npx arcadia-content workspace . release --execute
 
 工作流在推送的源码分支上运行，要求提交与桌面检查时一致、`v<版本>` 标签尚未占用。它用 Node 24、锁定的公开 SDK 和模板脚本构建，检查发行清单，独立安装，再用临时消费者目录中的发行内容运行机制测试；桌面发起时还要求归档 SHA-512 与本机已验证文件一致。通过后把归档内容提交到 `release` 分支并打 `v<版本>` 标签，提交说明记录源码提交。已有标签不会被移动，再次发行需要先提高版本。工作台显示 Actions 的状态和失败记录。
 
-公开仓库发行后，其他内容包和环境可以写 `git+https://github.com/<作者>/<仓库>.git#semver:^<版本>` 依赖它，npm 安装时锁定到完整提交。安装 Git 依赖需要本机有 Git。本地也可以运行 `arcadia-content release git <归档> --push` 完成同样的发行。
+公开仓库发行后，其他内容包和环境可以写 `git+https://github.com/<作者>/<仓库>.git#semver:^<版本>` 依赖它，npm 安装时锁定到完整提交。安装 Git 依赖需要本机有 Git。需要从本地发行时，先核对 `git remote get-url --push "$remote"` 指向获授权的仓库，再按授权运行 `arcadia-content release git "$archive" --remote "$remote" --push`。
 
 两个发行附加项都是可选的，并使用同一份已检查归档：
 
