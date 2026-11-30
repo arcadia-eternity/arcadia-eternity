@@ -3,7 +3,7 @@ import { lstat, mkdir, mkdtemp, readFile, readdir, realpath, rename, rm, symlink
 import { randomUUID } from 'node:crypto'
 import { createRequire } from 'node:module'
 import { tmpdir } from 'node:os'
-import { join } from 'node:path'
+import { dirname, join } from 'node:path'
 import { test, type TestContext } from 'node:test'
 import * as authorApi from '@arcadia-eternity/content-sdk/workspace'
 import { WORKSHOP_COVER_FILE } from '@arcadia-eternity/pack-loader/workshop'
@@ -413,7 +413,11 @@ test(
     await import(${JSON.stringify(main)});`,
     )
     const origin = process.env.ARCADIA_AUTHOR_TEST_ORIGIN || 'http://127.0.0.1:5183'
-    const env = { ...process.env, ARCADIA_ELECTRON_DEV_SERVER_URL: origin }
+    const env: NodeJS.ProcessEnv = { ...process.env, ARCADIA_ELECTRON_DEV_SERVER_URL: origin }
+    if (process.platform === 'win32' && !env.ARCADIA_NPM_CLI) {
+      // The raw Electron distribution has no npm beside electron.exe. The installed app supplies one.
+      env.ARCADIA_NPM_CLI = await realpath(join(dirname(require.resolve('npm/package.json')), 'bin/npm-cli.js'))
+    }
     delete env.ELECTRON_RUN_AS_NODE
     delete env.NODE_TEST_CONTEXT
     const app = await _electron.launch({ executablePath: require('electron'), args: [entry], env })
