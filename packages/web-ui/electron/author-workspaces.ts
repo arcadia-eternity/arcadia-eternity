@@ -10,7 +10,7 @@ import type { AuthorWorkshopRequest, AuthorWorkshopResult } from '../src/types/a
 import type { AuthorCoverRequest, AuthorCoverState } from '../src/types/authorCover.ts'
 import {
   canMutateAuthorCover,
-  coverCaseConflict,
+  CoverCaseConflictError,
   coverMutationUnavailable,
   coverRootChanged,
   InvalidCoverError,
@@ -56,7 +56,7 @@ export class AuthorWorkspaces {
   #loading?: Promise<void>
   #sessions = new Map<string, Promise<AuthorSession>>()
   #sessionRoots = new WeakMap<AuthorSession, { dev: bigint; ino: bigint }>()
-  #coverEpochs = new Map<string, symbol>()
+  #coverEpochs = new Map<string, AbortController>()
   #transfers = new Map<string, AbortController>()
   #queue = Promise.resolve()
   #contextQueue = Promise.resolve()
@@ -392,7 +392,7 @@ export class AuthorWorkspaces {
       throw new Error('封面操作参数无效')
     const { id, operation } = input
     if (operation !== 'read' && !canMutateAuthorCover) throw new Error(coverMutationUnavailable)
-    const epoch = this.#coverEpochs.get(id) ?? Symbol()
+    const epoch = this.#coverEpochs.get(id) ?? new AbortController()
     this.#coverEpochs.set(id, epoch)
     const assertActive = () => {
       if (this.#coverEpochs.get(id) !== epoch) throw new Error('项目已关闭，请重新打开后重试')
@@ -419,7 +419,7 @@ export class AuthorWorkspaces {
     try {
       hasCover = hasExactWorkshopCoverFile(names)
     } catch {
-      throw new Error(coverCaseConflict)
+      throw new CoverCaseConflictError()
     }
     const file = await workspace.path(WORKSHOP_COVER_FILE, { create: true })
     assertActive()
@@ -449,32 +449,38 @@ export class AuthorWorkspaces {
       assertActive()
       let bytes: Buffer | undefined
       let canceled = false
-      await mutateAuthorCover(workspace.root, root, operation, async commit => {
-        assertActive()
-        if (operation === 'select') {
-          const selected = await choose()
+      await mutateAuthorCover(
+        workspace.root,
+        root,
+        operation,
+        async commit => {
           assertActive()
-          if (!selected) {
-            canceled = true
-            return
+          if (operation === 'select') {
+            const selected = await choose()
+            assertActive()
+            if (!selected) {
+              canceled = true
+              return
+            }
+            try {
+              bytes = await readAuthorCover(selected, canDecode)
+            } catch {
+              throw new InvalidCoverError()
+            }
           }
-          try {
-            bytes = await readAuthorCover(selected, canDecode)
-          } catch {
-            throw new InvalidCoverError()
-          }
-        }
-        await this.#mutate(async () => {
-          assertActive()
-          const current = (await this.list()).find(entry => entry.id === id)
-          if (current?.directory !== registered.directory || current.readOnly || current.published)
-            throw new Error('请选择已登记的可编辑源项目')
-          await workspace.assertWritable()
-          assertRoot(await lstat(workspace.root, { bigint: true }))
-          assertActive()
-          await commit(bytes)
-        })
-      })
+          await this.#mutate(async () => {
+            assertActive()
+            const current = (await this.list()).find(entry => entry.id === id)
+            if (current?.directory !== registered.directory || current.readOnly || current.published)
+              throw new Error('请选择已登记的可编辑源项目')
+            await workspace.assertWritable()
+            assertRoot(await lstat(workspace.root, { bigint: true }))
+            assertActive()
+            await commit(bytes)
+          })
+        },
+        epoch.signal,
+      )
       return canceled ? null : { preview: bytes ? preview(bytes) : null }
     } finally {
       await directory?.close()
@@ -582,6 +588,7 @@ export class AuthorWorkspaces {
     return next
   }
   async release(id: string, { preservePreviews = false } = {}) {
+    this.#coverEpochs.get(id)?.abort(new Error('项目已关闭，请重新打开后重试'))
     this.#coverEpochs.delete(id)
     this.cancelGit(id)
     const session = this.#sessions.get(id)

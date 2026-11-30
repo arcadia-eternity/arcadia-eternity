@@ -30,8 +30,11 @@ async function update(operation: AuthorCoverRequest['operation']) {
     }
   } catch (cause) {
     const message = cause instanceof Error ? cause.message : String(cause)
-    if (operation === 'read') readError.value = message
-    else error.value = message
+    if (operation === 'read') {
+      readError.value = message
+      if (cause instanceof Error && 'code' in cause && cause.code === 'WORKSHOP_COVER_CASE_CONFLICT')
+        state.value = { ...state.value, invalid: undefined, preview: null }
+    } else error.value = message
   } finally {
     busy.value = false
     if (readQueued && !disposed) {
@@ -44,7 +47,7 @@ async function update(operation: AuthorCoverRequest['operation']) {
 onMounted(() => {
   void update('read')
   unsubscribe = window.arcadiaDesktop?.onAuthorChanged?.(event => {
-    if (event.id === props.project && (event.file === WORKSHOP_COVER_FILE || event.type === 'rescan'))
+    if (event.id === props.project && (event.file?.toLowerCase() === WORKSHOP_COVER_FILE || event.type === 'rescan'))
       void update('read')
   })
 })

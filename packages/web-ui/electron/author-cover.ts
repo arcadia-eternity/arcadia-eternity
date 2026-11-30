@@ -6,8 +6,14 @@ import { validateWorkshopCoverPixels } from '@arcadia-eternity/pack-loader/node'
 
 export const canMutateAuthorCover = ['darwin', 'linux', 'win32'].includes(process.platform)
 export const coverMutationUnavailable = '当前平台无法安全修改工坊封面'
-export const coverCaseConflict = `请先处理与 ${WORKSHOP_COVER_FILE} 大小写不同的同名文件`
 export const coverRootChanged = '项目目录已改变，请重新打开项目'
+
+export class CoverCaseConflictError extends Error {
+  readonly code = 'WORKSHOP_COVER_CASE_CONFLICT'
+  constructor() {
+    super(`请先处理与 ${WORKSHOP_COVER_FILE} 大小写不同的同名文件`)
+  }
+}
 
 // POSIX resolves relative names from the child's cwd, even when its original pathname changes.
 // Windows SetCurrentDirectory holds the verified cwd open against rename and deletion.
@@ -78,8 +84,10 @@ export function mutateAuthorCover(
   root: { dev: bigint; ino: bigint },
   operation: 'select' | 'remove',
   authorize: (commit: (bytes?: Buffer) => Promise<void>) => Promise<void>,
+  signal?: AbortSignal,
 ): Promise<void> {
   if (!canMutateAuthorCover) return Promise.reject(new Error(coverMutationUnavailable))
+  if (signal?.aborted) return Promise.reject(signal.reason)
   const finished = Promise.withResolvers<void>()
   const done = new Promise<void>((resolve, reject) => {
     const args = [
@@ -105,14 +113,21 @@ export function mutateAuthorCover(
     let authorizationError: unknown
     let ready = false
     let committed = false
+    const abort = () => {
+      if (committed) return
+      authorizationError = signal?.reason
+      child.stdin.end()
+    }
+    signal?.addEventListener('abort', abort, { once: true })
     const timeout = setTimeout(() => child.kill(), 15_000)
     child.once('error', () => finished.reject(new Error(message)))
     child.once('close', code => {
       clearTimeout(timeout)
+      signal?.removeEventListener('abort', abort)
       if (authorizationError) finished.reject(authorizationError)
       else if (code === 0 && ready) finished.resolve()
       else if (code === 2) finished.reject(new Error(coverRootChanged))
-      else if (code === 3) finished.reject(new Error(coverCaseConflict))
+      else if (code === 3) finished.reject(new CoverCaseConflictError())
       else if (code === 4) finished.reject(new Error('项目封面必须是普通文件'))
       else finished.reject(new Error(message))
     })
@@ -123,7 +138,9 @@ export function mutateAuthorCover(
       if (reply !== 'ready\n') return
       ready = true
       clearTimeout(timeout)
+      if (signal?.aborted) return
       void authorize(bytes => {
+        signal?.throwIfAborted()
         committed = true
         child.stdin.end(bytes ? Buffer.concat([Buffer.from([1]), bytes]) : Buffer.from([1]))
         return finished.promise
@@ -132,8 +149,10 @@ export function mutateAuthorCover(
           if (!committed) child.stdin.end()
         },
         error => {
-          authorizationError = error
-          if (!committed) child.stdin.end()
+          if (!committed && !signal?.aborted) {
+            authorizationError = error
+            child.stdin.end()
+          }
         },
       )
     })

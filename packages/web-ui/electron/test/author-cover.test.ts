@@ -350,6 +350,36 @@ test('disables cover mutations on platforms without anchored cwd support', { ski
 })
 
 test(
+  'releasing an author session stops the cover worker before the picker resolves',
+  { skip: !canMutateAuthorCover },
+  async t => {
+    const { coverAction, directory, id, root, selection, workspaces } = await fixture(t)
+    const picking = Promise.withResolvers<void>()
+    const picker = Promise.withResolvers<string>()
+    await writeFile(selection, blue)
+    const pending = assert.rejects(
+      coverAction('select', () => {
+        picking.resolve()
+        return picker.promise
+      }),
+      /项目已关闭/,
+    )
+    try {
+      await picking.promise
+      await workspaces.release(id)
+      await pending
+      // In particular, Windows must release its cwd lock even while the picker is still pending.
+      const moved = join(root, 'released-project')
+      await rename(directory, moved)
+      assert.equal((await lstat(moved)).isDirectory(), true)
+      assert.ok(!(await readdir(moved)).includes(WORKSHOP_COVER_FILE))
+    } finally {
+      picker.resolve(selection)
+    }
+  },
+)
+
+test(
   'the trusted Electron picker previews only valid PNG bytes and handles cancellation',
   {
     timeout: 90000,

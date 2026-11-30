@@ -291,3 +291,42 @@ it('coalesces cover watcher changes during a pending selection and refreshes aft
     editor.unmount()
   }
 })
+
+it('clears stale preview and removal controls when a case-variant watcher event reveals a filename conflict', async () => {
+  type Desktop = NonNullable<Window['arcadiaDesktop']>
+  let changed: Parameters<NonNullable<Desktop['onAuthorChanged']>>[0] | undefined
+  const preview = 'data:image/png;base64,iVBORw0KGgo='
+  const author = vi
+    .fn()
+    .mockResolvedValueOnce({ result: { preview } })
+    .mockResolvedValueOnce({ error: { code: 'WORKSHOP_COVER_CASE_CONFLICT', message: '封面文件名大小写冲突' } })
+    .mockResolvedValueOnce({ result: { preview } })
+  window.arcadiaDesktop = {
+    author,
+    onAuthorChanged: (callback: NonNullable<typeof changed>) => {
+      changed = callback
+      return () => {
+        changed = undefined
+      }
+    },
+  } as unknown as Desktop
+  const editor = mount(AuthorCoverEditor, { props: { project: project.id, disabled: false } })
+  try {
+    await flushPromises()
+    expect(editor.get('img').attributes('src')).toBe(preview)
+    expect(editor.findAll('button').map(button => button.text())).toContain('移除封面')
+
+    changed?.({ id: project.id, type: 'add', file: 'Workshop-Cover.PNG' })
+    await flushPromises()
+    expect(editor.get('[role="alert"]').text()).toBe('封面文件名大小写冲突')
+    expect(editor.find('img').exists()).toBe(false)
+    expect(editor.findAll('button').map(button => button.text())).toEqual(['选择封面'])
+
+    changed?.({ id: project.id, type: 'unlink', file: 'Workshop-Cover.PNG' })
+    await flushPromises()
+    expect(editor.find('[role="alert"]').exists()).toBe(false)
+    expect(editor.get('img').attributes('src')).toBe(preview)
+  } finally {
+    editor.unmount()
+  }
+})
