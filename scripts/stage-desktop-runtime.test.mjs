@@ -125,6 +125,22 @@ test('native gate requires a target, consistent metadata and copied runtime entr
   }
 })
 
+test('release and preview packages include the workshop module loaded by the Electron main process', async () => {
+  const { previewBuilderConfiguration } = await import('./verify-desktop-pack.mjs')
+  const webRequire = createRequire(new URL('../packages/web-ui/package.json', import.meta.url))
+  const { build } = webRequire('./package.json')
+  const builderRequire = createRequire(webRequire.resolve('electron-builder'))
+  const { FileMatcher } = builderRequire('app-builder-lib/out/fileMatcher.js')
+  const root = dirname(webRequire.resolve('./package.json'))
+  const dependency = join(root, 'src/types/workshop.ts')
+  const stat = await fs.stat(dependency)
+  for (const files of [build.files, previewBuilderConfiguration({ webDist: root }).files]) {
+    const patterns = files.filter(file => typeof file === 'string')
+    const matcher = new FileMatcher(root, root, value => value, patterns)
+    assert.ok(matcher.createFilter()(dependency, stat), 'app.asar must include src/types/workshop.ts')
+  }
+})
+
 test('preview configuration uses actual package hooks and local validation permits incomplete notices', async () => {
   const root = await mkdtemp(join(tmpdir(), 'arcadia-preview-pack-test-'))
   try {
@@ -183,7 +199,12 @@ test('isolated renderer input is copied into a disposable application directory 
     const { default: complete } = await import(pathToFileURL(configuration).href)
     assert.equal(complete.extraResources.length, 2, 'complete config does not append inherited runtime copies')
     assert.equal(complete.extraResources[0].from, resolve(selectedRuntime))
-    assert.deepEqual(complete.files.slice(1), ['electron/**/*', 'shared/**/*.mjs', 'package.json'])
+    assert.deepEqual(complete.files.slice(1), [
+      'electron/**/*',
+      'shared/**/*.mjs',
+      'src/types/workshop.ts',
+      'package.json',
+    ])
     assert.equal(complete.files[0].from, prepared.inputs.webDist)
     assert.equal(
       await readFile(join(prepared.inputs.webDist, 'index.html'), 'utf8'),

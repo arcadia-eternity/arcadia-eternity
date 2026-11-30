@@ -147,6 +147,7 @@
       "!dist/arcadia-server/**/*",
       "electron/**/*",
       "shared/**/*.mjs",
+      "src/types/workshop.ts",
       "package.json"
     ],
     "directories": {

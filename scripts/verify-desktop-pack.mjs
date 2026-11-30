@@ -371,6 +371,7 @@ export function previewBuilderConfiguration({ webDist, runtime } = {}) {
             { from: resolve(webDist), to: 'dist', filter: ['**/*', '!arcadia-server/**'] },
             'electron/**/*',
             'shared/**/*.mjs',
+            'src/types/workshop.ts',
             'package.json',
           ],
         }
