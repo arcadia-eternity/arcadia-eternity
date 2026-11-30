@@ -57,7 +57,7 @@ arcadia battle local -1 blue.yaml -2 orange.yaml --environment ENV_ID --ai playe
 
 打开项目后，默认显示「AI 助手」。复制连接提示词并粘贴到本机 AI 客户端的项目对话中。连接绑定当前项目。提示词包含本机启动参数，要求助手按客户端格式合并配置，再调用 `workspace_describe` 核对项目和权限。可编辑项目默认允许读写，运行测试、演示和打包需要单独勾选。展开「手动配置 MCP」后，可按客户端复制对应的 JSON 或 TOML。连接后，AI 可用 `workspace_context` 读取当前包、查看位置、对象或资源、多语言状态、未保存草稿及外部冲突，无需勾选协作对象。查看位置只是上下文，任务范围由人与 AI 的对话决定。AI 可以继续查询关联内容；源码读取仍返回磁盘版本，外部修改继续走刷新与冲突核对。上下文只写入 Electron userData 下的临时状态，不进入内容包或源项目导出；关闭工作区会清除，异常退出后的快照会过期。工作台不直接调用模型。
 
-连接提示词会引导助手按任务读取 `git` 或 `release` 技能，使用本机 Git、已登录的 `gh` 或 AI 客户端自己的 GitHub 连接。可执行的操作取决于该工具对目标仓库的权限。
+连接提示词会引导助手按任务读取 `git`、`release` 或 `workshop` 参考主题，两种源项目均适用。提交和发行使用本机 Git、已登录的 `gh` 或 AI 客户端自己的 GitHub 连接。可执行的操作取决于该工具对目标仓库的权限。
 
 在独立仓库开发时，可以从 `@arcadia-eternity/content-sdk` 发行包复制模板，再运行 `npm install`、`npm test` 和 `npm run demo`。见 [UGC SDK 安装](ugc-npm-release.md)。
 

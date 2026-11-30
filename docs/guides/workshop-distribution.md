@@ -33,7 +33,7 @@ GitHub Release 附件等 HTTPS `.tgz` 地址也可作为依赖写法，锁文件
 
 工坊按所浏览的发行版本读取封面。公开 npm 包和公开 GitHub 仓库可通过版本限定的 jsDelivr 文件地址展示封面。旧版本可继续使用当时的原图，新版本会提供缩略图。没有封面的版本使用默认图案。更换或移除封面时提交原图变更并发布新版本即可，无需修改工坊收录声明。
 
-已有项目需升级锁定的创作 SDK。使用旧版内容包模板的项目还需更新 `.github/scripts/release-payload.mjs`，让 GitHub Actions 重新打包时保留原图和缩略图。独立环境模板直接运行 SDK 的 `pack --release`。
+已经安装的 SDK 可能早于本指南中描述的功能。检查项目锁定版本和实际归档。旧项目可按[增量更新步骤](ugc-authoring-agent/references/tool-workflows.md#refresh-an-existing-project)升级 SDK 和工作流。需要通过 MCP 获取封面及收录步骤时，读取 `author_reference` 的 `workshop` 主题。
 
 ## 安装与锁定
 

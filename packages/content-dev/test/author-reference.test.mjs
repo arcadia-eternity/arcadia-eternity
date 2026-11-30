@@ -7,6 +7,7 @@ import { creatorPages } from '../src/creator-docs.ts'
 import { authorReference, referenceTopics } from '../src/author-reference.ts'
 import { teamDocument, TeamDocumentSchema } from '../src/project-teams.ts'
 import { environmentDocument, EnvironmentDocumentSchema } from '../src/debug-environments.ts'
+import YAML from 'yaml'
 
 test('author references derive runtime fields from the installed parser and distinguish source linking', async () => {
   for (const [topic, schema] of Object.entries({
@@ -63,12 +64,51 @@ test('description tags match the renderer and effects come from the shipped temp
     effects.examples[0].text,
     await readFile(new URL('../template/src/effects/slow.effect.ts', import.meta.url), 'utf8'),
   )
-  const authoring = await authorReference({ topic: 'authoring' })
-  assert.equal(
-    authoring.instructions,
-    await readFile(new URL('../../../docs/guides/ugc-authoring-agent/SKILL.md', import.meta.url), 'utf8'),
-  )
+  for (const [topic, file] of Object.entries({
+    authoring: 'SKILL.md',
+    'project-sources': 'references/project-sources.md',
+    'tool-workflows': 'references/tool-workflows.md',
+    workshop: 'references/workshop.md',
+  })) {
+    const guide = await authorReference({ topic })
+    assert.equal(
+      guide.instructions,
+      await readFile(new URL('../../../docs/guides/ugc-authoring-agent/' + file, import.meta.url), 'utf8'),
+    )
+  }
   for (const topic of referenceTopics) assert.ok(JSON.stringify(await authorReference({ topic })).length < 32 * 1024)
+})
+
+test('the release skill dispatches both shipped workflows from the verified source branch', async () => {
+  const { instructions } = await authorReference({ topic: 'release' })
+  const dispatch = instructions.match(/```sh\n(gh workflow run [\s\S]+?)\n```/)?.[1]
+  assert.match(dispatch ?? '', /release-pack\.yml --repo "\$repo" --ref "\$source_branch"/)
+  const args = Object.fromEntries(
+    Array.from(dispatch.matchAll(/-f (\w+)=([^\s]+)/g), ([, name, value]) => [name, value]),
+  )
+  assert.deepEqual(args, {
+    source_commit: '"$source_commit"',
+    expected_integrity: '"$integrity"',
+    publish_github_release: 'false',
+    publish_npm: 'false',
+  })
+  for (const template of ['template', 'environment-template']) {
+    const path = new URL(`../${template}/.github/workflows/release-pack.yml`, import.meta.url)
+    const { on, jobs } = YAML.parse(await readFile(path, 'utf8'))
+    const { inputs } = on.workflow_dispatch
+    assert.deepEqual(Object.keys(args).sort(), Object.keys(inputs).sort(), template)
+    for (const name of ['publish_github_release', 'publish_npm']) assert.equal(inputs[name].default, false, name)
+    assert.ok(
+      jobs.verify.steps.some(step => step.run?.includes('test "$GITHUB_REF_TYPE" = branch')),
+      template,
+    )
+    assert.ok(
+      jobs.release.steps.some(step => step.run?.includes('arcadia-content release git')),
+      template,
+    )
+    assert.equal(jobs.github.if, 'inputs.publish_github_release')
+    assert.equal(jobs.npm.if, 'inputs.publish_npm')
+  }
 })
 
 test('each handbook page is linked from its installed MCP topic', async () => {

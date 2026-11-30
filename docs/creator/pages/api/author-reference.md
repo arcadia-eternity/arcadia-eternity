@@ -29,6 +29,8 @@ SDK 查询返回 `parent`、`fields`、`methods` 和 `example`（触发器），
 | 查队伍人数限制         | `environment` | `rules.team.maxSize`                |
 | 生成、安装并分发资料包 | `release`     | `local-install`、`release-workflow` |
 
+只连接 MCP 时，用 `{"topic":"authoring"}` 读取已安装的创作指南，再按任务读取 `project-sources`（数据、效果、语言和素材）、`tool-workflows`（离线初始化、依赖、会话权限、版本检查和增量更新）、`git`、`release` 或 `workshop`（封面与收录）。省略 `symbol` 可直接取得这些指南的 `instructions`。也可用 MCP 资源读取对应的 `arcadia://authoring/<topic>`，无需访问网站或项目文件。工具列表用来确认当前会话能力。
+
 ## 霜击查询
 
 - 课程目录：`{"topic":"tutorials","symbol":"frost-strike"}`

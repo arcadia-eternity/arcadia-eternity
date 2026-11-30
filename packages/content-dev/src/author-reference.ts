@@ -13,6 +13,9 @@ import { installedSdkCatalog, sdkGroups, sdkPath } from './sdk-reference.ts'
 export const referenceTopics = [
   'sdk',
   'authoring',
+  'project-sources',
+  'tool-workflows',
+  'workshop',
   'tutorials',
   'mcp',
   'species',
@@ -34,6 +37,16 @@ const examples: Record<string, string> = {
   species: 'data/species/pet.yaml',
   skills: 'data/skills/strike.yaml',
   marks: 'data/marks/slow.yaml',
+}
+const sharedGuides = {
+  authoring: { file: 'SKILL.md', title: 'Create and debug a pack or environment' },
+  'project-sources': { file: 'references/project-sources.md', title: 'Edit project sources and media' },
+  'tool-workflows': { file: 'references/tool-workflows.md', title: 'Use CLI and MCP author workflows' },
+  workshop: { file: 'references/workshop.md', title: 'Add a Workshop cover and request listing' },
+} as const
+
+function isSharedGuide(topic: string): topic is keyof typeof sharedGuides {
+  return Object.hasOwn(sharedGuides, topic)
 }
 
 async function template(file: string): Promise<string> {
@@ -109,22 +122,24 @@ export async function authorReference({
   }
   if (topic === 'tutorials' || topic === 'mcp')
     return { topic, title: topic === 'tutorials' ? '创作教程' : 'MCP 工具', sdkVersion: creatorSdkVersion, entries }
-  if (topic === 'authoring') {
-    const source = 'skills/arcadia-content-authoring/SKILL.md'
+  if (isSharedGuide(topic)) {
+    const { file, title } = sharedGuides[topic]
+    const source = `skills/arcadia-content-authoring/${file}`
     const instructions = await template(source).catch(error => {
       if (errorCode(error) !== 'ENOENT') throw error
-      return readFile(new URL('../../../docs/guides/ugc-authoring-agent/SKILL.md', import.meta.url), 'utf8')
+      return readFile(new URL(`../../../docs/guides/ugc-authoring-agent/${file}`, import.meta.url), 'utf8')
     })
-    return { topic, title: 'Create and debug a pack or environment', source, instructions, entries }
+    return { topic, title, source, instructions, entries, sdkVersion: creatorSdkVersion }
   }
   if (topic === 'git' || topic === 'release') {
     const source = `skills/arcadia-content-${topic}/SKILL.md`
     return {
       topic,
       entries,
-      title: topic === 'git' ? '提交与同步内容包' : '发布内容包',
+      title: topic === 'git' ? '提交与同步创作项目' : '发布内容包或环境',
       source,
       instructions: await template(source),
+      sdkVersion: creatorSdkVersion,
     }
   }
   if (parserSchemas[topic]) {

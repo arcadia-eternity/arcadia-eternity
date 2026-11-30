@@ -14,6 +14,58 @@ import { resolvePnpmInvocation } from '../../../scripts/desktop-runtime-portabil
 
 const exec = promisify(execFile)
 const sdkSource = fileURLToPath(new URL('../', import.meta.url))
+const guidePaths = {
+  authoring: 'arcadia-content-authoring/SKILL.md',
+  'project-sources': 'arcadia-content-authoring/references/project-sources.md',
+  'tool-workflows': 'arcadia-content-authoring/references/tool-workflows.md',
+  workshop: 'arcadia-content-authoring/references/workshop.md',
+  git: 'arcadia-content-git/SKILL.md',
+  release: 'arcadia-content-release/SKILL.md',
+}
+
+async function installedGuides(project, call, client) {
+  const guides = {}
+  const { resources } = await client.listResources()
+  for (const [topic, file] of Object.entries(guidePaths)) {
+    const reference = await call('author_reference', { topic })
+    const uri = `arcadia://authoring/${topic}`
+    assert.ok(
+      resources.some(resource => resource.uri === uri),
+      uri,
+    )
+    const { contents } = await client.readResource({ uri })
+    assert.deepEqual(JSON.parse(contents[0].text), reference)
+    if (project) assert.equal(reference.instructions, await readFile(join(project, 'skills', file), 'utf8'))
+    guides[topic] = reference.instructions
+  }
+  for (const topic of Object.keys(guidePaths).filter(topic => topic !== 'authoring'))
+    assert.ok(guides.authoring.includes('`' + topic + '`'), topic)
+  assert.match(guides['tool-workflows'], /## Refresh an existing project/)
+  assert.match(guides.workshop, /workshop-cover-thumb\.png/)
+  assert.match(guides.workshop, /workshop submit .*--no-open/)
+  assert.match(guides.release, /--ref "\$source_branch"/)
+}
+
+async function checkToolScope(call, client, { kind, writable, execute, published = false }) {
+  const { tools } = await client.listTools()
+  const names = new Set(tools.map(tool => tool.name))
+  const { project, capabilities } = await call('workspace_describe')
+  assert.equal(project.kind, kind === 'environment' ? 'environment' : undefined)
+  assert.equal(capabilities.sourceEditing, writable)
+  assert.equal(capabilities.codeExecution, execute)
+  for (const name of ['author_reference', 'source_read', 'content_query', 'environment_list', 'team_list', 'job_get'])
+    assert.ok(names.has(name), name)
+  for (const name of ['git_status', 'git_diff'])
+    assert.equal(tools.find(tool => tool.name === name)?.annotations.readOnlyHint, published ? undefined : true, name)
+  for (const name of ['source_apply', 'environment_save', 'dependency_install', 'check_start', 'team_save'])
+    assert.equal(names.has(name), writable, name)
+  assert.equal(names.has('content_apply'), writable && kind === 'package')
+  for (const name of ['test_start', 'demo_start', 'preview_start', 'package_build', 'release_check', 'battle_create'])
+    assert.equal(names.has(name), execute, name)
+  const write = tools.find(tool => tool.name === 'source_apply')
+  if (write) assert.deepEqual(Object.keys(write.inputSchema.properties).sort(), ['expectedVersion', 'file', 'text'])
+  assert.ok(![...names].some(name => /cover|upload|publish|workshop_submit/.test(name)))
+}
 
 async function packagedSdk(root) {
   // Use the release packer and its declared bin entries. Only dependencies are shared with
@@ -67,7 +119,7 @@ async function packagedSdk(root) {
           assert.equal(status.stale, false)
           return status.result
         }
-        return await operation(call, job)
+        return await operation(call, job, client)
       } finally {
         await client.close()
       }
@@ -85,8 +137,35 @@ test(
     const addon = join(root, 'cards')
     const cup = join(root, 'cup')
     const consumer = join(root, 'workbench')
-    await sdk.run(root, 'init', 'pack', addon)
-    await sdk.run(root, 'init', 'environment', cup)
+    for (const [kind, directory, projectKind] of [
+      ['pack', addon, 'package'],
+      ['environment', cup, 'environment'],
+    ]) {
+      const init = JSON.parse((await sdk.run(root, 'init', kind, directory, '--offline')).stdout)
+      assert.equal(init.lock, false)
+      assert.ok(!(await readdir(directory)).includes('package-lock.json'))
+      const readme = await readFile(join(directory, 'README.md'), 'utf8')
+      for (const path of [
+        'arcadia-content-authoring/SKILL.md',
+        guidePaths.git,
+        guidePaths.release,
+        guidePaths.workshop,
+      ])
+        assert.ok(readme.includes(path), path)
+      const manifest = await readFile(join(directory, 'package.json'), 'utf8')
+      await assert.rejects(sdk.run(root, 'init', kind, directory, '--offline'), /new or empty directory/)
+      assert.equal(await readFile(join(directory, 'package.json'), 'utf8'), manifest)
+      for (const [flags, writable, execute] of [
+        [[], true, false],
+        [['--execute'], true, true],
+        [['--read-only', '--execute'], false, false],
+      ]) {
+        await sdk.session(directory, flags, async (call, _job, client) => {
+          await checkToolScope(call, client, { kind: projectKind, writable, execute })
+          if (!writable) await installedGuides(directory, call, client)
+        })
+      }
+    }
     await sdk.run(root, 'init', 'pack', consumer)
 
     await sdk.session(addon, ['--read-only'], async call => {
@@ -161,6 +240,19 @@ test(
     await list({ file: join(cup, recipe.filename), onentry: entry => listing.push(entry.path) })
     assert.ok(listing.includes('package/package.json'))
     assert.ok(!listing.includes('package/environment.json'))
+    for (const [directory, artifact, kind] of [
+      [addon, packedAddon, 'package'],
+      [cup, recipe, 'environment'],
+    ]) {
+      const published = join(root, 'published-' + kind)
+      await mkdir(published)
+      await extract({ file: join(directory, artifact.filename), cwd: published, strip: 1, strict: true })
+      assert.ok(!(await readdir(published)).includes('skills'))
+      await sdk.session(published, ['--published', '--execute'], async (call, _job, client) => {
+        await checkToolScope(call, client, { kind, writable: false, execute: false, published: true })
+        await installedGuides(null, call, client)
+      })
+    }
     const source = { kind: 'archive', file: 'candidates/cup.tgz' }
     const archive = join(consumer, source.file)
     await copyFile(join(cup, recipe.filename), archive)
@@ -172,6 +264,19 @@ test(
     const installed = await sdk.session(consumer, [], call => call('environment_install', { source, offline: true }))
     assert.equal(installed.id, 'cup')
     assert.equal(installed.integrity, expectedIntegrity)
+    await sdk.session(installed.directory, ['--read-only'], (call, _job, client) =>
+      installedGuides(installed.directory, call, client),
+    )
+    const customizedSkill = join(installed.directory, 'skills', guidePaths.release)
+    await writeFile(customizedSkill, 'local author notes\n')
+    const reused = await sdk.session(consumer, [], call => call('environment_install', { source, offline: true }))
+    assert.equal(reused.directory, installed.directory)
+    assert.equal(reused.reused, true)
+    assert.equal(await readFile(customizedSkill, 'utf8'), 'local author notes\n')
+    await sdk.session(reused.directory, ['--read-only'], async call => {
+      const release = await call('author_reference', { topic: 'release' })
+      assert.match(release.instructions, /--ref "\$source_branch"/)
+    })
     // A new MCP process can work after every input artifact and its authoring project is gone.
     await rm(addon, { recursive: true })
     await rm(cup, { recursive: true })

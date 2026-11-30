@@ -9,6 +9,16 @@ description: Create and debug Arcadia Eternity content packs and standalone batt
 
 For new species, skills, marks or effects, run `arcadia-content init pack <directory>`. For a tournament format or a combination of existing packages, run `arcadia-content init environment <directory>`. Use a new or empty directory. When editing an existing project, inspect its `package.json` and run `arcadia-content workspace <directory> describe`. A content pack declares `arcadia`. A standalone environment declares `arcadiaEnvironment` and lists its content packages in npm `dependencies`.
 
+Use the following routes for both project kinds. An MCP-only client can call `author_reference` with the listed `topic` or read `arcadia://authoring/<topic>` for the same installed text. Start with `workspace_describe` and the current tool list to check scope and permission.
+
+| Task                                                                                              | Local guide                                      | MCP topic         |
+| ------------------------------------------------------------------------------------------------- | ------------------------------------------------ | ----------------- |
+| Initialize offline, resolve and pin dependencies, update older projects, query and save, run jobs | [Tool workflows](references/tool-workflows.md)   | `tool-workflows`  |
+| Edit pack data, effects, locales and media                                                        | [Project sources](references/project-sources.md) | `project-sources` |
+| Check changes and sync a source branch                                                            | `skills/arcadia-content-git/SKILL.md`            | `git`             |
+| Verify an archive and distribute a version                                                        | `skills/arcadia-content-release/SKILL.md`        | `release`         |
+| Set a cover or submit and maintain a Workshop listing                                             | [Workshop workflow](references/workshop.md)      | `workshop`        |
+
 ## Debug a standalone environment
 
 1. Read the environment with `environment_list` and its schema with `author_reference` topic `environment`. Keep the current ID and package selections when changing a rule. Pass the returned version as `expectedVersion` to `environment_save`. The rule declaration, capability requirements and package versions together determine what to test.

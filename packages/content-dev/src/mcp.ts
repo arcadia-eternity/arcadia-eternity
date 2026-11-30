@@ -363,7 +363,7 @@ if (!session.workspace.readOnly)
   )
 tool(
   'author_reference',
-  'Look up an exact creator SDK symbol (e.g. EffectTrigger.OnHit or addMark), or search SDK names with query and offset. A trigger includes its typed parent, accessible fields, method receivers and example. Exact symbols include the documentation URL. Supply a handbook topic and symbol for online HTML and Markdown links, or a topic alone for its index or schema.',
+  'Read offline author guidance with topic authoring, project-sources, tool-workflows, workshop, git or release. Look up exact SDK symbols (e.g. EffectTrigger.OnHit), or search SDK names with query and offset. Handbook topic plus symbol returns online HTML and Markdown links.',
   {
     topic: z.enum(referenceTopics).optional(),
     query: z.string().min(1).max(128).optional(),

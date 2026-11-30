@@ -4,7 +4,12 @@ import { createRequire } from 'node:module'
 import { basename, dirname, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import YAML from 'yaml'
-import { connectDevelopmentSdk, copyAuthorSkill, createSourceProject, writeInitialAuthorLock } from './project.ts'
+import {
+  connectDevelopmentSdk,
+  copyEnvironmentAuthorSkills,
+  createSourceProject,
+  writeInitialAuthorLock,
+} from './project.ts'
 import { errorCode } from './types.ts'
 
 const require = createRequire(import.meta.url)
@@ -65,7 +70,7 @@ async function createEnvironment(directory: string, id: string) {
     const pet = { name: species, species, level: 100, nature: 'Hardy', skills: [skill], evs: stats(0), ivs: stats(31) }
     await writeFile(join(teams, id + '.yaml'), YAML.stringify({ schemaVersion: 1, id, name, team: [pet] }))
   }
-  await copyAuthorSkill(directory)
+  await copyEnvironmentAuthorSkills(directory)
   await connectDevelopmentSdk(directory)
 }
 

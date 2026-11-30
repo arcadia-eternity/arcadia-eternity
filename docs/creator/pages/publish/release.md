@@ -11,9 +11,9 @@
 ## 发布并验收
 
 1. 提交版本变更并推送源码分支。
-2. 在「发布新版本」启动发行工作流，或在 GitHub 的 **Release content pack** 工作流中选择源码分支运行。工作流需要先存在于默认分支。通过桌面启动时还会核对源码提交和发行文件与本机已验证归档一致。
+2. 在「发布新版本」启动发行工作流，或在 GitHub 的 **Release content pack** 工作流中选择源码分支运行。工作流需要先存在于默认分支。手动运行时将源码提交和归档 SHA-512 分别填入 `source_commit` 和 `expected_integrity`，与桌面启动时提供的校验信息一致。
 3. 工作流把归档内容提交到 `release` 分支并打 `v<版本>` 标签。其他项目用 `git+https://github.com/<作者>/<仓库>.git#semver:^<版本>` 依赖它。在另一份本机库中安装，用目标环境建队，验证新内容能进入对战。
-4. 需要时勾选「附加到 GitHub Release」提供 .tgz 下载，或配置 Trusted Publishing 后勾选「同时发布到 npm」。它们分发同一份已检查归档。
+4. `publish_github_release` 和 `publish_npm` 默认关闭。需要 `.tgz` 下载时勾选「附加到 GitHub Release」，或配置 Trusted Publishing 后勾选「同时发布到 npm」。它们分发同一份已检查归档。完整输入和验收可从 `author_reference` 的 `release` 主题读取。
 
 ## 发布环境
 
@@ -21,11 +21,11 @@
 
 ## 添加工坊封面
 
-在内容包或环境的项目根目录保存全小写的 `workshop-cover.png`，提交后随新版本发行。图片须为静态 PNG，最大 1 MiB，宽高各不超过 4096 像素。已有的工坊项目会从新版本读取封面，无需重新申请收录。
+在「项目设置 → 工坊封面」选择图片，或在内容包或环境的项目根目录保存全小写的 `workshop-cover.png`。提交后随新版本发行。图片须为静态 PNG，最大 1 MiB，宽高各不超过 4096 像素。已有的工坊项目会从新版本读取封面，无需重新申请收录。MCP 可通过 `author_reference` 的 `workshop` 主题读取指南，封面文件通过桌面或本机文件工具放置。
 
 打包时会保留原图，另生成 `workshop-cover-thumb.png`，宽高各不超过 480 像素，最大 64 KiB。源码项目只需保存原图。
 
-如果项目使用的是旧模板，请先升级并锁定新的创作 SDK。内容包还要用新模板的 `.github/scripts/release-payload.mjs` 更新项目中的同名文件。
+网站与已安装 SDK 可能处于不同版本。检查归档中是否有原图和缩略图。旧模板需要升级并锁定支持封面的创作 SDK，旧内容包也要合并新版 `.github/scripts/release-payload.mjs`。已有项目的增量更新步骤见 `tool-workflows` 主题。
 
 ## 收录到创意工坊
 
@@ -33,6 +33,6 @@
 
 在 GitHub 上可编辑根据项目名称预填的 Issue 标题，也可以填写可选的「给审核者的备注」，然后自行提交 Issue。标题和备注会显示在公开 Issue 中，仅用于审核沟通。工坊展示的项目简介来自声明的 `summary` 字段。
 
-也可以在源项目运行 `arcadia-content workshop submit . --id creator.my-pack`，使用 npm 来源时加 `--npm`。维护者审核并合并声明后，后续版本会直接出现在工坊。
+也可以在源项目运行 `arcadia-content workshop submit . --id creator.my-pack`，使用 npm 来源时加 `--npm`。维护者审核并合并声明后，后续版本会直接出现在工坊。更改收录信息、来源或撤销版本时请联系索引维护者。工坊收录用于发现，第三方效果仍由宿主执行策略决定是否准入。
 
 助手可用 `git_status` 和 `git_diff` 帮你查看磁盘变更，用 `release_check` 和 `job_get` 跟踪发行检查。提交、推送、发布的目标由作者选择，外部助手使用自己的 Git/GitHub 授权。
