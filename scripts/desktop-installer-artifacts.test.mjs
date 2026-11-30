@@ -1,16 +1,20 @@
 import assert from 'node:assert/strict'
+import { execFile } from 'node:child_process'
 import { createHash } from 'node:crypto'
 import { lstat, mkdir, mkdtemp, readFile, readdir, readlink, rename, rm, symlink, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
-import { join, relative } from 'node:path'
+import { dirname, join, relative } from 'node:path'
 import { test } from 'node:test'
+import { promisify } from 'node:util'
 import { createDesktopInstallerWorkspace } from './desktop-installer-artifacts.mjs'
 
 const supported = ['darwin', 'win32', 'linux'].includes(process.platform)
-const zipPlatform = ['darwin', 'win32'].includes(process.platform)
-const executableRelativePath = process.platform === 'darwin' ? 'Fixture.app/Contents/MacOS/fixture' : 'fixture.exe'
-const format = process.platform === 'darwin' ? 'mac-zip' : process.platform === 'win32' ? 'win-zip' : 'appimage'
+const mac = process.platform === 'darwin'
+const zipPlatform = process.platform === 'win32'
+const executableRelativePath = mac ? 'Fixture.app/Contents/MacOS/fixture' : 'fixture.exe'
+const format = mac ? 'mac-dmg' : zipPlatform ? 'win-zip' : 'appimage'
 const digest = bytes => createHash('sha256').update(bytes).digest('hex')
+const exec = promisify(execFile)
 
 // Small store-only archives let the tests exercise real extraction without
 // creating or executing any application or installer binary.
@@ -69,6 +73,31 @@ async function fixture(t) {
 
 async function artifact(parent, label, extraEntries = []) {
   const payload = process.platform === 'linux' ? Buffer.alloc(128) : Buffer.from(`fixture ${label}\n`)
+  if (mac) {
+    const source = join(parent, `${label}-volume`)
+    const entries = [{ name: executableRelativePath, bytes: payload }, ...extraEntries]
+    for (const { name, bytes, link } of entries) {
+      const path = join(source, name)
+      await mkdir(dirname(path), { recursive: true })
+      if (link) await symlink(link, path)
+      else await writeFile(path, bytes, { mode: 0o755 })
+    }
+    await symlink('/Applications', join(source, 'Applications'))
+    const path = join(parent, `${label}.dmg`)
+    await exec('/usr/bin/hdiutil', [
+      'create',
+      '-srcfolder',
+      source,
+      '-volname',
+      'Arcadia Installer Fixture',
+      '-fs',
+      'HFS+',
+      '-format',
+      'UDRO',
+      path,
+    ])
+    return { artifact: path, sha256: digest(await readFile(path)), format, executableRelativePath, payload }
+  }
   if (process.platform === 'linux') {
     // Only the artifact adapter's copying and executable mode are exercised;
     // this is not a runnable AppImage and is never passed to a process API.
@@ -90,6 +119,11 @@ function installOptions(source, extra = {}) {
   return { ...options, ...extra }
 }
 
+async function assertDmgDetached(workspace) {
+  const { stdout } = await exec('/usr/bin/hdiutil', ['info'])
+  assert.ok(!stdout.includes(workspace.root), 'no disk image from the workspace is attached')
+}
+
 test(
   'native artifact replacement keeps one application slot and a separate persistent profile',
   { skip: !supported },
@@ -97,9 +131,10 @@ test(
     const { parent, workspace } = await fixture(t)
     const a = await artifact(parent, 'A'),
       b = await artifact(parent, 'B')
-    const first = await workspace.install(installOptions(a))
+    const accept = mac ? () => assertDmgDetached(workspace) : undefined
+    const first = await workspace.install(installOptions(a, { accept }))
     await writeFile(join(workspace.profileDir, 'state.json'), '{"serverId":"persisted"}\n')
-    const second = await workspace.install(installOptions(b))
+    const second = await workspace.install(installOptions(b, { accept }))
     assert.equal(second.executable, first.executable)
     assert.equal(second.installedRoot, first.installedRoot)
     assert.equal(second.profileDir, workspace.profileDir)
@@ -109,6 +144,7 @@ test(
     assert.equal(await readFile(join(workspace.profileDir, 'state.json'), 'utf8'), '{"serverId":"persisted"}\n')
     assert.ok(relative(first.installedRoot, workspace.profileDir).startsWith('..'))
     assert.ok((await lstat(first.installedRoot)).isDirectory())
+    if (mac) assert.deepEqual(await readdir(first.installedRoot), ['Fixture.app'])
     if (process.platform !== 'win32') assert.ok((await lstat(second.executable)).mode & 0o100)
   },
 )
@@ -197,7 +233,7 @@ test(
     assert.equal(backups.length, 1)
     assert.equal(stages.length, 1)
     const retainedBackup = join(workspace.root, backups[0], relative(first.installedRoot, first.executable))
-    const retainedSnapshot = join(workspace.root, stages[0], 'artifact')
+    const retainedSnapshot = join(workspace.root, stages[0], mac ? 'artifact.dmg' : 'artifact')
     assert.deepEqual(await readFile(first.executable), b.payload)
     assert.deepEqual(await readFile(retainedBackup), a.payload)
     assert.equal(digest(await readFile(retainedSnapshot)), b.sha256)
@@ -218,7 +254,7 @@ test(
 
 test(
   'overlapping installs are rejected while acceptance holds the application slot',
-  { skip: !supported, timeout: 30000 },
+  { skip: !supported, timeout: mac ? 240000 : 30000 },
   async t => {
     const { parent, workspace } = await fixture(t)
     const a = await artifact(parent, 'A'),
@@ -260,7 +296,7 @@ test('foreign platform artifacts are rejected without invoking acceptance', { sk
   await assert.rejects(
     workspace.install(
       installOptions(source, {
-        format: process.platform === 'win32' ? 'mac-zip' : 'nsis',
+        format: process.platform === 'win32' ? 'mac-dmg' : 'nsis',
         accept: async () => {
           accepted = true
         },
@@ -287,20 +323,19 @@ for (const attack of [
       const outside = join(parent, 'outside')
       await mkdir(outside)
       await writeFile(join(outside, 'keep'), 'external marker')
-      const prefix = process.platform === 'darwin' ? 'Fixture.app/Contents/' : ''
       const cases = {
         'parent traversal': [{ name: '../escape', bytes: Buffer.from('outside') }],
         'absolute path': [{ name: '/absolute-escape', bytes: Buffer.from('outside') }],
-        'external symlink': [{ name: `${prefix}linked`, mode: 0o120777, bytes: Buffer.from(outside) }],
+        'external symlink': [{ name: 'linked', mode: 0o120777, bytes: Buffer.from(outside) }],
         'symlink parent': [
-          { name: `${prefix}real/keep`, bytes: Buffer.from('inside') },
-          { name: `${prefix}linked`, mode: 0o120777, bytes: Buffer.from('real') },
-          { name: `${prefix}linked/created`, bytes: Buffer.from('outside') },
+          { name: 'real/keep', bytes: Buffer.from('inside') },
+          { name: 'linked', mode: 0o120777, bytes: Buffer.from('real') },
+          { name: 'linked/created', bytes: Buffer.from('outside') },
         ],
-        'dangling symlink': [{ name: `${prefix}linked`, mode: 0o120777, bytes: Buffer.from('missing') }],
+        'dangling symlink': [{ name: 'linked', mode: 0o120777, bytes: Buffer.from('missing') }],
         'symlink cycle': [
-          { name: `${prefix}first`, mode: 0o120777, bytes: Buffer.from('second') },
-          { name: `${prefix}second`, mode: 0o120777, bytes: Buffer.from('first') },
+          { name: 'first', mode: 0o120777, bytes: Buffer.from('second') },
+          { name: 'second', mode: 0o120777, bytes: Buffer.from('first') },
         ],
         'case collision': [{ name: executableRelativePath.toUpperCase(), bytes: Buffer.from('duplicate') }],
       }
@@ -312,24 +347,30 @@ for (const attack of [
   )
 }
 
-test(
-  'macOS ZIP preserves contained framework symbolic links',
-  { skip: process.platform !== 'darwin', timeout: 10000 },
-  async t => {
-    const { parent, workspace } = await fixture(t)
-    const framework = 'Fixture.app/Contents/Frameworks/Fixture.framework'
-    const source = await artifact(parent, 'framework', [
-      { name: `${framework}/Versions/A/Fixture`, bytes: Buffer.from('framework bytes') },
-      { name: `${framework}/Versions/Current`, mode: 0o120777, bytes: Buffer.from('A') },
-      { name: `${framework}/Fixture`, mode: 0o120777, bytes: Buffer.from('Versions/Current/Fixture') },
-    ])
-    const installed = await workspace.install(installOptions(source))
-    const link = join(installed.installedRoot, framework, 'Fixture')
-    assert.ok((await lstat(link)).isSymbolicLink())
-    assert.equal(await readlink(link), 'Versions/Current/Fixture')
-    assert.equal(await readFile(link, 'utf8'), 'framework bytes')
-  },
-)
+test('macOS DMG preserves contained framework symbolic links', { skip: !mac, timeout: 240000 }, async t => {
+  const { parent, workspace } = await fixture(t)
+  const framework = 'Fixture.app/Contents/Frameworks/Fixture.framework'
+  const source = await artifact(parent, 'framework', [
+    { name: `${framework}/Versions/A/Fixture`, bytes: Buffer.from('framework bytes') },
+    { name: `${framework}/Versions/Current`, link: 'A' },
+    { name: `${framework}/Fixture`, link: 'Versions/Current/Fixture' },
+  ])
+  const installed = await workspace.install(installOptions(source))
+  const link = join(installed.installedRoot, framework, 'Fixture')
+  assert.ok((await lstat(link)).isSymbolicLink())
+  assert.equal(await readlink(link), 'Versions/Current/Fixture')
+  assert.equal(await readFile(link, 'utf8'), 'framework bytes')
+})
+
+test('macOS DMG detaches when bundle validation fails and preserves the installed app', { skip: !mac }, async t => {
+  const { parent, workspace } = await fixture(t)
+  const first = await artifact(parent, 'safe')
+  const rejected = await artifact(parent, 'unsafe', [{ name: 'Fixture.app/Contents/escape', link: '/Applications' }])
+  const installed = await workspace.install(installOptions(first))
+  await assert.rejects(workspace.install(installOptions(rejected)), /Installed link escapes its application directory/)
+  await assertDmgDetached(workspace)
+  assert.deepEqual(await readFile(installed.executable), first.payload)
+})
 
 test(
   'NSIS refuses missing disposable-runner policy before any executable is invoked',

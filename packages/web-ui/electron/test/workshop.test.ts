@@ -107,6 +107,21 @@ function host(options: { graph?: Graph; lock?: unknown; installed?: Graph[]; pre
 }
 const versions = async () => [{ version: '1.0.0', commit: commit('a') }]
 
+test('checks the current host PATH for Git without reading a registry', async t => {
+  const workshop = new DesktopWorkshop({ directory: root, host: host().host })
+  const originalPath = process.env.PATH
+  t.after(() => {
+    if (originalPath === undefined) delete process.env.PATH
+    else process.env.PATH = originalPath
+  })
+  process.env.PATH = await mkdtemp(join(root, 'empty-path-'))
+  assert.deepEqual(await workshop.request({ action: 'git-status' }), { gitAvailable: false })
+  if (process.platform !== 'win32') {
+    await writeFile(join(process.env.PATH, 'git'), '#!/bin/sh\necho "git version 2.45.0"\n', { mode: 0o755 })
+    assert.deepEqual(await workshop.request({ action: 'git-status' }), { gitAvailable: true })
+  }
+})
+
 test('installs a package from its declared Git source only when the resolved graph comes from listed sources', async () => {
   const r = registry()
   const good = host({

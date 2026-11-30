@@ -31,6 +31,7 @@ export interface ArcadiaDesktopApi {
   profile?: (input: { action: 'read' | 'raw' } | { action: 'activity'; busy: boolean } | { action: 'commit'; expected: import('@arcadia-eternity/local-profile').ProfileExpectation; next: import('@arcadia-eternity/local-profile').Envelope }) => Promise<{ value?: unknown; error?: { code: string; message: string } }>
 
   localEnvironment?: (input: Record<string, unknown>) => Promise<{ result?: unknown; error?: { code: string; message: string } }>
+  openGitInstallGuide?: () => Promise<void>
   workshop?: (
     input: import('./workshop').WorkshopRequest,
   ) => Promise<{ result?: unknown; error?: { code: string; message?: string } }>
@@ -84,9 +85,10 @@ export interface ArcadiaDesktopApi {
   clearMediaCache?: (scope: string) => Promise<void>
   mediaCacheUsage?: (scope: string) => Promise<{ files: number; bytes: number }>
   getAppVersion: () => Promise<string>
-  checkForUpdates: () => Promise<DesktopUpdateCheckResult>
+  openManualUpdate?: () => Promise<void>
+  checkForUpdates?: () => Promise<DesktopUpdateCheckResult>
   downloadUpdate?: () => Promise<void>
-  downloadAndInstallUpdate: () => Promise<void>
+  downloadAndInstallUpdate?: () => Promise<void>
   relaunch: () => Promise<void>
   showItemInFolder: (path: string) => Promise<void>
 }

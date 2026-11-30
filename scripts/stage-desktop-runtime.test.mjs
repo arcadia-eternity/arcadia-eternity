@@ -125,6 +125,19 @@ test('native gate requires a target, consistent metadata and copied runtime entr
   }
 })
 
+test('desktop main bundles its local runtime imports and emits the separate process entry', async t => {
+  const { buildDesktopMain } = await import('./build-desktop-main.mjs')
+  const dir = await mkdtemp(join(tmpdir(), 'arcadia-desktop-main-'))
+  t.after(() => rm(dir, { recursive: true, force: true }))
+  const { output } = await buildDesktopMain(dir)
+  const main = output.find(chunk => chunk.fileName === 'main.mjs')
+  assert.ok(Object.keys(main.modules).some(file => file.endsWith('/src/types/workshop.ts')))
+  assert.ok(output.some(chunk => chunk.isEntry && chunk.fileName === 'local-battle-worker.mjs'))
+  for (const chunk of output.filter(item => item.type === 'chunk')) {
+    assert.ok(![...chunk.imports, ...chunk.dynamicImports].some(id => id.endsWith('.ts')))
+  }
+})
+
 test('preview configuration uses actual package hooks and local validation permits incomplete notices', async () => {
   const root = await mkdtemp(join(tmpdir(), 'arcadia-preview-pack-test-'))
   try {
@@ -183,7 +196,9 @@ test('isolated renderer input is copied into a disposable application directory 
     const { default: complete } = await import(pathToFileURL(configuration).href)
     assert.equal(complete.extraResources.length, 2, 'complete config does not append inherited runtime copies')
     assert.equal(complete.extraResources[0].from, resolve(selectedRuntime))
-    assert.deepEqual(complete.files.slice(1), ['electron/**/*', 'shared/**/*.mjs', 'package.json'])
+    const { build } = JSON.parse(await readFile(new URL('../packages/web-ui/package.json', import.meta.url), 'utf8'))
+    assert.deepEqual(complete.files.slice(1), build.files.slice(1))
+    assert.equal(complete.extraMetadata.main, 'electron/main.mjs')
     assert.equal(complete.files[0].from, prepared.inputs.webDist)
     assert.equal(
       await readFile(join(prepared.inputs.webDist, 'index.html'), 'utf8'),

@@ -128,6 +128,26 @@ test(
       })
       await manager.evaluate(() => window.arcadiaDesktop.openServerWebsite({ url: 'https://player.example.com/' }))
       assert.deepEqual(await app.evaluate(() => globalThis.testWebsiteUrls), ['https://player.example.com'])
+      const updateMethods = await manager.evaluate(() => {
+        const api = window.arcadiaDesktop
+        return [
+          typeof api.openManualUpdate,
+          typeof api.checkForUpdates,
+          typeof api.downloadUpdate,
+          typeof api.downloadAndInstallUpdate,
+        ]
+      })
+      if (process.platform === 'darwin') {
+        assert.deepEqual(updateMethods, ['function', 'undefined', 'undefined', 'undefined'])
+        await manager.evaluate(() => window.arcadiaDesktop.openManualUpdate())
+        assert.deepEqual(await app.evaluate(() => globalThis.testWebsiteUrls), [
+          'https://player.example.com',
+          'https://github.com/arcadia-eternity/arcadia-eternity/releases',
+        ])
+      } else {
+        assert.deepEqual(updateMethods, ['undefined', 'function', 'function', 'function'])
+        assert.deepEqual(await manager.evaluate(() => window.arcadiaDesktop.checkForUpdates()), { hasUpdate: false })
+      }
       const managementPort = await manager.evaluate(() => window.arcadiaDesktop.getLocalServerPort())
       const managementUrl = `http://127.0.0.1:${managementPort}/local-content/00000000-0000-0000-0000-000000000000/${'0'.repeat(64)}`
       assert.equal((await fetch(managementUrl)).status, 403)
@@ -187,6 +207,14 @@ test(
         return { channels, subframes: sender.mainFrame.frames.length, failures: results }
       }, remoteId)
       assert.equal(denied.subframes, 1)
+      assert.deepEqual(
+        denied.channels.filter(name =>
+          /^desktop:(check-for-updates|download-update|download-and-install-update|open-manual-update)$/.test(name),
+        ),
+        process.platform === 'darwin'
+          ? ['desktop:open-manual-update']
+          : ['desktop:check-for-updates', 'desktop:download-update', 'desktop:download-and-install-update'],
+      )
       for (const channel of [
         'desktop:author',
         'desktop:local-environment',

@@ -1,7 +1,9 @@
+import { execFile } from 'node:child_process'
 import { randomUUID } from 'node:crypto'
 import { mkdir, readFile, rename, rm, writeFile } from 'node:fs/promises'
 import { fileWorkshopCacheStore, gitVersionLister } from '@arcadia-eternity/pack-loader/node'
 import { join } from 'node:path'
+import { promisify } from 'node:util'
 import {
   OFFICIAL_REGISTRY,
   OFFICIAL_WORKSHOP_SITES,
@@ -32,6 +34,8 @@ import {
 } from '../src/types/workshop.ts'
 
 export type { WorkshopRequest }
+
+const exec = promisify(execFile)
 
 /** The host always materializes the official base from its own shipped or cached copy. */
 const hostProvided = (item: { name: string }) => item.name === '@arcadia-eternity/data-pack-base'
@@ -238,6 +242,16 @@ export class DesktopWorkshop {
   async request(input: WorkshopRequest): Promise<WorkshopResult> {
     if (!input || typeof input !== 'object' || Array.isArray(input)) throw requestError()
     switch (input.action) {
+      case 'git-status': {
+        exactKeys(input, ['action'])
+        try {
+          const { stdout } = await exec('git', ['--version'], { timeout: 10_000, windowsHide: true })
+          return { gitAvailable: /^git version \d/.test(stdout) }
+        } catch (error) {
+          if ((error as { killed?: boolean }).killed) throw new Error('WORKSHOP_GIT_CHECK_TIMEOUT')
+          return { gitAvailable: false }
+        }
+      }
       case 'registries': {
         exactKeys(input, ['action'])
         const stored = await this.#load()

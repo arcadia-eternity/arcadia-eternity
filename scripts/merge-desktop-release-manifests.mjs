@@ -4,14 +4,29 @@ import { copyFile, lstat, mkdir, readFile, readdir, writeFile } from 'node:fs/pr
 import { basename, join, resolve } from 'node:path'
 import { pathToFileURL } from 'node:url'
 
-// Builder 26.15.3 uses latest* for the configured GitHub provider even for
+// Builder 26.18.0 uses latest* for the configured GitHub provider even for
 // prereleases; GitHub's release prerelease flag selects the update audience.
 // Other provider/channel layouts are rejected rather than silently omitted.
 const targets = [
-  { platform: 'darwin', arch: 'x64', os: 'mac', extensions: ['zip'], manifest: 'latest-mac.yml' },
-  { platform: 'darwin', arch: 'arm64', os: 'mac', extensions: ['zip'], manifest: 'latest-mac.yml' },
-  { platform: 'win32', arch: 'x64', os: 'win', extensions: ['exe', 'zip'], manifest: 'latest.yml' },
-  { platform: 'linux', arch: 'x64', os: 'linux', extensions: ['AppImage'], manifest: 'latest-linux.yml' },
+  // dmg.writeUpdateInfo is disabled, so the disk image is the only Mac release asset.
+  { platform: 'darwin', arch: 'x64', os: 'mac', extensions: ['dmg'] },
+  { platform: 'darwin', arch: 'arm64', os: 'mac', extensions: ['dmg'] },
+  {
+    platform: 'win32',
+    arch: 'x64',
+    os: 'win',
+    extensions: ['exe', 'zip'],
+    updateExtension: 'exe',
+    manifest: 'latest.yml',
+  },
+  {
+    platform: 'linux',
+    arch: 'x64',
+    os: 'linux',
+    extensions: ['AppImage'],
+    updateExtension: 'AppImage',
+    manifest: 'latest-linux.yml',
+  },
 ]
 const targetKey = value => `${value.platform}/${value.arch}`
 const fail = message => {
@@ -52,18 +67,7 @@ async function smallFile(file) {
   return readFile(file, 'utf8')
 }
 
-const canonical = value =>
-  JSON.stringify(value, function (_key, item) {
-    return item && typeof item === 'object' && !Array.isArray(item)
-      ? Object.fromEntries(
-          Object.keys(item)
-            .sort()
-            .map(key => [key, item[key]]),
-        )
-      : item
-  })
-
-/** Merge only artifacts produced by the four successful native build jobs.
+/** Collect only artifacts produced by the four successful native build jobs.
  * Inputs are immutable Actions artifacts downloaded by their exact IDs. This
  * helper performs no publishing and never accepts a URL or path from a manifest.
  */
@@ -119,23 +123,26 @@ export async function mergeDesktopReleaseManifests({ input, output, version: req
     // '+' is valid SemVer but not an electron-builder GitHub asset filename.
     const prefix = `Arcadia-Eternity-${version.replaceAll('+', '-')}-${target.os}-${target.arch}`
     const required = target.extensions.map(extension => `${prefix}.${extension}`)
-    const allowed = new Set([
-      ...required,
-      ...required.map(name => `${name}.blockmap`),
-      target.manifest,
-      'desktop-build.json',
-    ])
+    const allowed = new Set([...required, 'desktop-build.json'])
+    const expectedUpdate = target.updateExtension && `${prefix}.${target.updateExtension}`
+    if (target.manifest) {
+      allowed.add(target.manifest)
+      for (const name of required) allowed.add(`${name}.blockmap`)
+    }
     const entries = await readdir(directory)
-    if (target.platform !== 'linux' && !entries.includes(required[0] + '.blockmap'))
-      fail('missing differential update blockmap for ' + required[0])
+    if (target.platform === 'win32' && !entries.includes(`${expectedUpdate}.blockmap`))
+      fail('missing differential update blockmap for ' + expectedUpdate)
     if (entries.some(name => !allowed.has(name)) || required.some(name => !entries.includes(name)))
       fail(`unexpected or missing asset in ${targetKey(target)}`)
     for (const name of entries.filter(name => required.includes(name) || name.endsWith('.blockmap'))) {
       if (assets.has(name)) fail(`duplicate asset: ${name}`)
       const file = join(directory, name)
       const info = await regularFile(file)
+      if (target.platform === 'darwin' && info.size === 0) fail(`empty Mac disk image: ${name}`)
       assets.set(name, { file, size: info.size, sha512: await hashFile(file), sourceId: source.artifactId })
     }
+    receipts.push({ ...source, build: receipt })
+    if (!target.manifest) continue
     const text = await smallFile(join(directory, target.manifest))
     const manifest = YAML.parse(text)
     if (!manifest || typeof manifest !== 'object' || Array.isArray(manifest) || manifest.version !== version)
@@ -143,7 +150,6 @@ export async function mergeDesktopReleaseManifests({ input, output, version: req
     if (!Array.isArray(manifest.files) || manifest.files.length !== 1)
       fail('each native update manifest must describe one installer')
     const entry = manifest.files[0]
-    const expectedUpdate = required[0]
     const asset = assets.get(expectedUpdate)
     if (!entry || entry.url !== expectedUpdate || entry.sha512 !== asset.sha512 || entry.size !== asset.size)
       fail(`update manifest does not match its artifact: ${targetKey(target)}`)
@@ -156,23 +162,8 @@ export async function mergeDesktopReleaseManifests({ input, output, version: req
       fail('legacy update path/hash does not match the installer')
     if (typeof manifest.releaseDate !== 'string' || !Number.isFinite(Date.parse(manifest.releaseDate)))
       fail('invalid manifest release date')
-    manifests.set(targetKey(target), { name: target.manifest, manifest, text })
-    receipts.push({ ...source, build: receipt })
+    manifests.set(target.manifest, text)
   }
-  const intel = manifests.get('darwin/x64').manifest
-  const arm = manifests.get('darwin/arm64').manifest
-  const common = ({ files: _files, path: _path, sha512: _hash, releaseDate: _date, ...rest }) => rest
-  if (canonical(common(intel)) !== canonical(common(arm))) fail('Mac manifests disagree on common release metadata')
-  const mergedMac = {
-    ...intel,
-    files: [...intel.files, ...arm.files],
-    releaseDate: [intel.releaseDate, arm.releaseDate].sort((a, b) => Date.parse(a) - Date.parse(b)).at(-1),
-  }
-  const finalManifests = new Map([
-    ['latest-mac.yml', YAML.stringify(mergedMac)],
-    ['latest.yml', manifests.get('win32/x64').text],
-    ['latest-linux.yml', manifests.get('linux/x64').text],
-  ])
   // Validate every source before creating an output that a publisher could use.
   await mkdir(output)
   const inventory = []
@@ -182,7 +173,7 @@ export async function mergeDesktopReleaseManifests({ input, output, version: req
     if ((await hashFile(destination)) !== asset.sha512) fail(`artifact changed while copying: ${name}`)
     inventory.push({ name, size: asset.size, sha512: asset.sha512, sourceId: asset.sourceId })
   }
-  for (const [name, text] of finalManifests) {
+  for (const [name, text] of manifests) {
     await writeFile(join(output, name), text, { flag: 'wx' })
     inventory.push({ name, size: Buffer.byteLength(text), sha512: createHash('sha512').update(text).digest('base64') })
   }

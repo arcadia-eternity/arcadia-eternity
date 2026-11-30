@@ -1,3 +1,4 @@
+import { buildDesktopMain } from './build-desktop-main.mjs'
 import { createRequire } from 'node:module'
 import { execFile, spawn } from 'node:child_process'
 import { cp, lstat, mkdir, mkdtemp, readdir, rm, stat, writeFile } from 'node:fs/promises'
@@ -266,6 +267,7 @@ async function verifyPackagedRuntime(context) {
 
 // Packaging retains notice findings while checking the runtime layout.
 export async function beforePack() {
+  await buildDesktopMain()
   const staged = fileURLToPath(new URL('../packages/web-ui/dist/arcadia-server', import.meta.url))
   await verifyDesktopRuntime(staged, { allowIncompleteNotices: true, requireNative: true })
 }
@@ -280,10 +282,7 @@ export async function requireCompleteNotices(root) {
 }
 
 // Preview hooks check required files and contained paths, and record incomplete notices.
-export async function beforePreviewPack() {
-  const staged = fileURLToPath(new URL('../packages/web-ui/dist/arcadia-server', import.meta.url))
-  await verifyDesktopRuntime(staged, { allowIncompleteNotices: true, requireNative: true })
-}
+export const beforePreviewPack = beforePack
 
 export async function afterPreviewPack(context) {
   await verifyPackagedRuntime(context)
@@ -350,6 +349,7 @@ export function previewBuilderConfiguration({ webDist, runtime } = {}) {
     ? resolve(runtime)
     : fileURLToPath(new URL('../packages/web-ui/dist/arcadia-server', import.meta.url))
   const verifyInputs = async () => {
+    await buildDesktopMain()
     await verifyDesktopRuntime(staged, { allowIncompleteNotices: true, requireNative: true })
     if (webDist && !(await stat(join(resolve(webDist), 'index.html'))).isFile())
       throw new Error('Desktop renderer index is missing')
@@ -367,12 +367,9 @@ export function previewBuilderConfiguration({ webDist, runtime } = {}) {
       : join(dirname(require.resolve('electron/package.json')), 'dist'),
     ...(webDist
       ? {
-          files: [
-            { from: resolve(webDist), to: 'dist', filter: ['**/*', '!arcadia-server/**'] },
-            'electron/**/*',
-            'shared/**/*.mjs',
-            'package.json',
-          ],
+          files: require('./package.json').build.files.map(rule =>
+            rule.from === 'dist' ? { ...rule, from: resolve(webDist) } : rule,
+          ),
         }
       : {}),
     ...(runtime

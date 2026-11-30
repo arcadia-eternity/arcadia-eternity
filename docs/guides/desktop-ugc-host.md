@@ -26,11 +26,15 @@ node scripts/stage-desktop-runtime.mjs --output packages/web-ui/dist/arcadia-ser
 
 默认离线使用已缓存依赖；需要获取缺失依赖时可显式加 `--online`。输出目录必须不存在，脚本不会覆盖已有目录。发生错误时检查输出目录；若存在未完成的目录，应手动移除或选用新目录，清单在所有文件完成后才写入。staging 已加入跨平台路径/调用处理；实际四平台执行由非发布 CI 验证，不能把模拟 Windows 路径测试当作 Windows 安装验收。
 
+正式包和预览包在打包前用 Rolldown 从 Electron 主进程和子进程入口构建模块。相对路径和项目别名导入的代码会随入口打进产物；preload 脚本和图标按路径复制。发行流程在上传前从 macOS DMG、Windows ZIP 或 Linux AppImage 启动应用，使用独立档案打开本地页面并读取工坊注册表。Windows ZIP 与 NSIS 使用同一份打包应用。
+
 Electron Builder 会在打包前检查 staging 清单，并在打包后重新核对复制结果；运行 `pnpm --filter @arcadia-eternity/web-ui build:desktop` 会先构建、准备运行时再打包，且不会自动发布。构建和发布默认收集原始许可证文本，将缺失或声明不一致记录为提示，不以此阻止发布；运行入口、依赖、路径边界、清单一致性和 native ABI 检查仍会失败退出。仓库与各自有包统一采用 MIT 许可证，版权署名为 Arcadia Eternity contributors；桌面打包会收录根目录的完整 MIT 文本，并用于声明一致且未携带独立许可证文本的自有包。
 
 `node scripts/verify-desktop-pack.mjs` 校验运行时并输出许可清单提示；发布工作流和 `electron:pack:publish` 使用此默认模式。需要严格核对许可资料时，显式加 `--require-complete-notices`，staging 脚本也支持这个选项。旧的 `--allow-incomplete-notices` 仍可使用，与默认行为一致。运行时清单中的旧字段 `releaseReady` 仅记录严格许可资料检查是否完整，不再作为默认发布开关。
 
 当前许可清单保留 `@npmcli/agent@5.0.2` 缺少适用原文、`@npmcli/redact@5.0.0` 声明与文本不一致两项提示。四平台真实安装与同版本替换已通过；按用户确定的范围，签名/公证暂缓，历史版本升级不作为本轮验收要求。具体提交和结果见[后续验证记录](validation/unified-management-followup-2026-11-05.md)。
+
+macOS 仅发布 `.dmg`，首次安装和手动升级均使用此格式。Apple Silicon 下载 `Arcadia-Eternity-<version>-mac-arm64.dmg`，Intel 下载 `Arcadia-Eternity-<version>-mac-x64.dmg`。打开磁盘映像后，将应用拖到“应用程序”文件夹。手动升级可从客户端“版本信息”打开下载页，安装前退出客户端，再用新版替换原应用。当前 macOS 发行物没有 Developer ID 签名或 Apple 公证。
 
 本机功能验证可以使用独立预览构建：
 

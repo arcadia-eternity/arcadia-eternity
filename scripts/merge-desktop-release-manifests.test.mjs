@@ -9,8 +9,8 @@ import { mergeDesktopReleaseManifests, releaseVersion } from './merge-desktop-re
 
 const commit = 'abc123'.repeat(6) + 'abcd'
 const matrix = [
-  { platform: 'darwin', arch: 'x64', os: 'mac', extensions: ['zip'], manifest: 'latest-mac.yml' },
-  { platform: 'darwin', arch: 'arm64', os: 'mac', extensions: ['zip'], manifest: 'latest-mac.yml' },
+  { platform: 'darwin', arch: 'x64', os: 'mac', extensions: ['dmg'] },
+  { platform: 'darwin', arch: 'arm64', os: 'mac', extensions: ['dmg'] },
   { platform: 'win32', arch: 'x64', os: 'win', extensions: ['exe', 'zip'], manifest: 'latest.yml' },
   { platform: 'linux', arch: 'x64', os: 'linux', extensions: ['AppImage'], manifest: 'latest-linux.yml' },
 ]
@@ -49,15 +49,15 @@ async function fixture(t, version = '4.1.0') {
       await writeFile(join(directory, name), content)
       assets.push({ name, content })
     }
-    // These sidecars must be preserved even though update YAML references the installer.
-    if (target.platform !== 'linux') {
+    // The Windows sidecar must be preserved even though update YAML references the installer.
+    if (target.platform === 'win32') {
       const name = `${assets[0].name}.blockmap`
       const content = Buffer.from(`blockmap for ${assets[0].name}\n`)
       await writeFile(join(directory, name), content)
       assets.push({ name, content })
     }
     const installer = assets[0]
-    const manifest = {
+    const manifest = target.manifest && {
       version,
       files: [
         {
@@ -69,12 +69,13 @@ async function fixture(t, version = '4.1.0') {
       ],
       path: installer.name,
       sha512: sha512(installer.content),
-      releaseDate: index === 1 ? '2026-11-05T10:05:00.000Z' : '2026-11-05T10:00:00.000Z',
+      releaseDate: '2026-11-05T10:00:00.000Z',
       releaseName: 'Desktop integration release',
       releaseNotes: 'Keep the existing release notes.',
     }
-    const manifestText = `# original ${target.platform}/${target.arch} metadata\n${YAML.stringify(manifest)}`
-    await writeFile(join(directory, target.manifest), manifestText)
+    const manifestText =
+      manifest && `# original ${target.platform}/${target.arch} metadata\n${YAML.stringify(manifest)}`
+    if (target.manifest) await writeFile(join(directory, target.manifest), manifestText)
     sources.push(source)
     builds.push({
       ...target,
@@ -87,7 +88,7 @@ async function fixture(t, version = '4.1.0') {
       manifestText,
     })
   }
-  // Artifact arrival order must not decide which legacy Mac entry is selected.
+  // Artifact arrival order must not affect the inventory.
   sources.reverse()
   return { root, input, output, version, commit, sources, builds }
 }
@@ -131,15 +132,9 @@ test('release versions are normalized without accepting injected or ambiguous ve
     assert.throws(() => releaseVersion(value), /valid SemVer/, String(value))
 })
 
-test('merging preserves every binary and source ID, merges Mac x64 first, and preserves other metadata bytes', async t => {
+test('merging preserves both Mac DMGs, every source ID, and the Windows and Linux metadata bytes', async t => {
   const f = await fixture(t)
   const provenance = await mergeDesktopReleaseManifests({ ...f, version: `v${f.version}` })
-  const mac = YAML.parse(await readFile(join(f.output, 'latest-mac.yml'), 'utf8'))
-  assert.deepEqual(mac.files, [f.builds[0].manifest.files[0], f.builds[1].manifest.files[0]])
-  assert.equal(mac.path, f.builds[0].assets[0].name)
-  assert.equal(mac.sha512, f.builds[0].manifest.sha512)
-  assert.equal(mac.releaseDate, f.builds[1].manifest.releaseDate)
-  assert.equal(mac.releaseNotes, f.builds[0].manifest.releaseNotes)
   assert.equal(provenance.format, 'arcadia.desktop-release/1')
   assert.equal(provenance.version, f.version)
   assert.equal(provenance.commit, commit)
@@ -163,14 +158,10 @@ test('merging preserves every binary and source ID, merges Mac x64 first, and pr
         },
       )
     }
-    if (build.platform !== 'darwin') {
-      const name = matrix.find(target => target.platform === build.platform).manifest
-      assert.equal(await readFile(join(f.output, name), 'utf8'), build.manifestText)
-    }
+    if (build.manifestName) assert.equal(await readFile(join(f.output, build.manifestName), 'utf8'), build.manifestText)
   }
   const expected = [
     ...f.builds.flatMap(build => build.assets.map(asset => asset.name)),
-    'latest-mac.yml',
     'latest.yml',
     'latest-linux.yml',
     'desktop-release-provenance.json',
@@ -187,7 +178,8 @@ test('merging preserves every binary and source ID, merges Mac x64 first, and pr
 test('GitHub prerelease versions retain the generated latest channel manifests', async t => {
   const f = await fixture(t, '4.1.0-preview.2')
   await mergeDesktopReleaseManifests(f)
-  assert.equal(YAML.parse(await readFile(join(f.output, 'latest-mac.yml'), 'utf8')).version, f.version)
+  for (const filename of ['latest.yml', 'latest-linux.yml'])
+    assert.equal(YAML.parse(await readFile(join(f.output, filename), 'utf8')).version, f.version)
   assert.equal(
     (await readdir(f.output)).some(name => name.startsWith('preview')),
     false,
@@ -196,7 +188,7 @@ test('GitHub prerelease versions retain the generated latest channel manifests',
 
 test('an unexpected generated prerelease channel is rejected before creating release output', async t => {
   const f = await fixture(t, '4.1.0-beta.2')
-  await writeFile(join(f.builds[0].directory, 'beta-mac.yml'), f.builds[0].manifestText)
+  await writeFile(join(f.builds[2].directory, 'beta.yml'), f.builds[2].manifestText)
   await rejectBeforeOutput(f, /unexpected or missing asset/)
 })
 
@@ -204,9 +196,10 @@ test('SemVer build metadata stays in update metadata while asset names are GitHu
   const f = await fixture(t, '4.1.0+build.7')
   const provenance = await mergeDesktopReleaseManifests(f)
   assert.equal(provenance.version, '4.1.0+build.7')
-  const mac = YAML.parse(await readFile(join(f.output, 'latest-mac.yml'), 'utf8'))
-  assert.equal(mac.version, '4.1.0+build.7')
-  assert.equal(mac.files[0].url, 'Arcadia-Eternity-4.1.0-build.7-mac-x64.zip')
+  const win = YAML.parse(await readFile(join(f.output, 'latest.yml'), 'utf8'))
+  assert.equal(win.version, '4.1.0+build.7')
+  assert.equal(win.files[0].url, 'Arcadia-Eternity-4.1.0-build.7-win-x64.exe')
+  assert.ok(provenance.files.some(file => file.name === 'Arcadia-Eternity-4.1.0-build.7-mac-x64.dmg'))
   assert.equal(
     provenance.files.every(file => /^[A-Za-z0-9._-]+$/.test(file.name)),
     true,
@@ -293,7 +286,7 @@ test('build and update metadata must agree on the requested version and commit',
     })
   await t.test('update version', async t => {
     const f = await fixture(t)
-    await replaceManifest(f.builds[1], manifest => {
+    await replaceManifest(f.builds[2], manifest => {
       manifest.version = '4.0.0'
     })
     await rejectBeforeOutput(f, /manifest version does not match/)
@@ -348,22 +341,54 @@ test('installer bytes, size, local path, and legacy references are checked befor
   for (const [name, mutate, error] of changes)
     await t.test(name, async t => {
       const f = await fixture(t)
-      await replaceManifest(f.builds[0], mutate)
+      await replaceManifest(f.builds[2], mutate)
       await rejectBeforeOutput(f, error)
     })
   await t.test('binary changed after manifest generation', async t => {
     const f = await fixture(t)
-    await writeFile(join(f.builds[0].directory, f.builds[0].assets[0].name), 'replacement binary')
+    await writeFile(join(f.builds[2].directory, f.builds[2].assets[0].name), 'replacement binary')
     await rejectBeforeOutput(f, /does not match its artifact/)
   })
 })
 
-test('conflicting common Mac release metadata cannot be silently selected from one architecture', async t => {
+test('Linux update metadata still requires an embedded AppImage blockmap size', async t => {
   const f = await fixture(t)
-  await replaceManifest(f.builds[1], manifest => {
-    manifest.releaseNotes = 'Different release instructions'
+  await replaceManifest(f.builds[3], manifest => {
+    delete manifest.files[0].blockMapSize
   })
-  await rejectBeforeOutput(f, /Mac manifests disagree on common release metadata/)
+  await rejectBeforeOutput(f, /missing or invalid embedded AppImage blockmap size/)
+})
+
+test('Mac artifacts require one architecture-matched DMG per build receipt', async t => {
+  await t.test('missing Intel DMG', async t => {
+    const f = await fixture(t)
+    const build = f.builds[0]
+    await rm(join(build.directory, build.assets[0].name))
+    await rejectBeforeOutput(f, /unexpected or missing asset in darwin\/x64/)
+  })
+  await t.test('missing Apple Silicon DMG', async t => {
+    const f = await fixture(t)
+    const build = f.builds[1]
+    await rm(join(build.directory, build.assets[0].name))
+    await writeFile(join(build.directory, f.builds[0].assets[0].name), build.assets[0].content)
+    await rejectBeforeOutput(f, /unexpected or missing asset in darwin\/arm64/)
+  })
+  await t.test('empty DMG', async t => {
+    const f = await fixture(t)
+    const build = f.builds[0]
+    await writeFile(join(build.directory, build.assets[0].name), '')
+    await rejectBeforeOutput(f, /empty Mac disk image/)
+  })
+  for (const filename of [
+    'Arcadia-Eternity-4.1.0-mac-x64.zip',
+    'Arcadia-Eternity-4.1.0-mac-x64.dmg.blockmap',
+    'latest-mac.yml',
+  ])
+    await t.test(`unexpected ${filename}`, async t => {
+      const f = await fixture(t)
+      await writeFile(join(f.builds[0].directory, filename), 'unexpected Mac update artifact')
+      await rejectBeforeOutput(f, /unexpected or missing asset in darwin\/x64/)
+    })
 })
 
 test('unexpected files, missing required Windows ZIP, and linked assets are rejected without output', async t => {
@@ -387,7 +412,7 @@ test('unexpected files, missing required Windows ZIP, and linked assets are reje
     const f = await fixture(t)
     const build = f.builds[0]
     const asset = build.assets[0]
-    const external = join(f.root, 'outside-installer.zip')
+    const external = join(f.root, 'outside-installer.dmg')
     await writeFile(external, asset.content)
     await rm(join(build.directory, asset.name))
     await symlink(external, join(build.directory, asset.name), 'file')

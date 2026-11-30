@@ -1,5 +1,19 @@
 # Changelog
 
+## [5.8.0](https://github.com/arcadia-eternity/arcadia-eternity/compare/arcadia-eternity-v5.7.0...arcadia-eternity-v5.8.0) (2026-11-30)
+
+
+### ✨ Features
+
+* **desktop:** ship macOS installers as DMG images ([09d9343](https://github.com/arcadia-eternity/arcadia-eternity/commit/09d9343d396ff1ee120391dfedb05fd8f17d1a9e))
+* **workshop:** detect local Git and guide desktop users through setup ([2a3461a](https://github.com/arcadia-eternity/arcadia-eternity/commit/2a3461aee893d32f5f7686d39bf280dc879579b7))
+
+
+### 🐛 Bug Fixes
+
+* **desktop:** bundle main process dependencies and verify release startup ([60cd08e](https://github.com/arcadia-eternity/arcadia-eternity/commit/60cd08eb1edc9d0b90737d2db04805db500f9a25))
+* **desktop:** include workshop runtime module in packaged apps ([d6dee89](https://github.com/arcadia-eternity/arcadia-eternity/commit/d6dee8904e800f2c5d7aa7cf2a2f7df7c358b122))
+
 ## [5.7.0](https://github.com/arcadia-eternity/arcadia-eternity/compare/arcadia-eternity-v5.6.0...arcadia-eternity-v5.7.0) (2026-11-30)
 
 

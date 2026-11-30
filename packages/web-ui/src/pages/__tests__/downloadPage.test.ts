@@ -6,7 +6,7 @@ import DownloadPage from '../downloadPage.vue'
 const release = 'https://github.com/arcadia-eternity/arcadia-eternity/releases'
 const assetUrl = (suffix: string) =>
   `${release}/download/arcadia-eternity-v${version}/Arcadia-Eternity-${version.replaceAll('+', '-')}-${suffix}`
-const assets = ['win-x64.exe', 'win-x64.zip', 'mac-arm64.zip', 'mac-x64.zip', 'linux-x64.AppImage'].map(assetUrl)
+const assets = ['win-x64.exe', 'win-x64.zip', 'mac-arm64.dmg', 'mac-x64.dmg', 'linux-x64.AppImage'].map(assetUrl)
 const mac = 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 Version/18.0 Safari/605.1.15'
 const win =
   'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/145.0.0.0 Safari/537.36'
@@ -37,8 +37,8 @@ it('offers only published desktop files and keeps manual selection for an unknow
 
 it.each([
   [win, 'x86', '64', 'win-x64.exe'],
-  [mac, 'arm', '64', 'mac-arm64.zip'],
-  [mac, 'x86', '64', 'mac-x64.zip'],
+  [mac, 'arm', '64', 'mac-arm64.dmg'],
+  [mac, 'x86', '64', 'mac-x64.dmg'],
   ['Mozilla/5.0 (X11; Linux x86_64) Firefox/135.0', undefined, undefined, 'linux-x64.AppImage'],
 ] as const)('recommends the matching published file for %s / %s', async (ua, architecture, bitness, suffix) => {
   const wrapper = await page(
@@ -68,7 +68,7 @@ it.each([
 ] as const)('keeps manual selection for ambiguous and unsupported devices', async (ua, touch, hints) => {
   const wrapper = await page(ua, touch, hints)
   expect(wrapper.find('.recommended-download a').exists()).toBe(false)
-  expect(wrapper.findAll('a').some(a => a.attributes('href') === assetUrl('mac-arm64.zip'))).toBe(true)
+  expect(wrapper.findAll('a').some(a => a.attributes('href') === assetUrl('mac-arm64.dmg'))).toBe(true)
 })
 
 it('keeps direct links usable when the GitHub API is unavailable', async () => {
@@ -83,9 +83,10 @@ it('allows switching from a configured mirror to the official release', async ()
   vi.stubEnv('VITE_DOWNLOAD_SOURCES', 'custom-cdn,github')
   vi.stubEnv('VITE_CDN_BASE_URL', 'https://mirror.example/releases/')
   const wrapper = await page('Unknown')
-  expect(wrapper.get('.platform-card a').attributes('href')).toBe(
-    assetUrl('win-x64.exe').replace(`${release}/download/arcadia-eternity-v`, 'https://mirror.example/releases/v'),
+  const downloadLinks = () => wrapper.findAll('.platform-card a').map(a => a.attributes('href'))
+  expect(downloadLinks()).toEqual(
+    assets.map(url => url.replace(`${release}/download/arcadia-eternity-v`, 'https://mirror.example/releases/v')),
   )
   await wrapper.get('select').setValue(`${release}/download/arcadia-eternity-v${version}`)
-  expect(wrapper.get('.platform-card a').attributes('href')).toBe(assetUrl('win-x64.exe'))
+  expect(downloadLinks()).toEqual(assets)
 })

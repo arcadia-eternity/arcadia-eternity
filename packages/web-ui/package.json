@@ -1,7 +1,7 @@
 {
   "name": "@arcadia-eternity/web-ui",
   "license": "MIT",
-  "version": "5.7.0",
+  "version": "5.8.0",
   "private": true,
   "type": "module",
   "repository": {
@@ -143,10 +143,23 @@
     "npmRebuild": false,
     "asar": true,
     "files": [
-      "dist/**/*",
-      "!dist/arcadia-server/**/*",
-      "electron/**/*",
-      "shared/**/*.mjs",
+      {
+        "from": "dist",
+        "to": "dist",
+        "filter": [
+          "**/*",
+          "!arcadia-server/**"
+        ]
+      },
+      {
+        "from": "electron/dist",
+        "to": "electron",
+        "filter": [
+          "*.mjs"
+        ]
+      },
+      "electron/*.cjs",
+      "electron/icon.png",
       "package.json"
     ],
     "directories": {
@@ -162,9 +175,12 @@
     "mac": {
       "identity": null,
       "target": [
-        "zip"
+        "dmg"
       ],
       "artifactName": "${productName}-${version}-${arch}.${ext}"
+    },
+    "dmg": {
+      "writeUpdateInfo": false
     },
     "win": {
       "target": [
@@ -195,6 +211,9 @@
       }
     ],
     "beforePack": "../../scripts/verify-desktop-pack.mjs",
-    "afterPack": "../../scripts/verify-desktop-pack.mjs"
+    "afterPack": "../../scripts/verify-desktop-pack.mjs",
+    "extraMetadata": {
+      "main": "electron/main.mjs"
+    }
   }
 }

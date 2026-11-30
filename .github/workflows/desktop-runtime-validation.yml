@@ -67,7 +67,7 @@ jobs:
       - name: Run desktop tests without Electron downloads or installers
         run: pnpm test:desktop
       - name: Check installer and release script contracts
-        run: node --test scripts/desktop-cli-launcher.test.mjs scripts/desktop-linkless-modules.test.mjs scripts/desktop-installer-artifacts.test.mjs scripts/desktop-acceptance-process.test.mjs scripts/merge-desktop-release-manifests.test.mjs
+        run: node --test scripts/stage-desktop-runtime.test.mjs scripts/desktop-cli-launcher.test.mjs scripts/desktop-linkless-modules.test.mjs scripts/desktop-installer-artifacts.test.mjs scripts/desktop-acceptance-process.test.mjs scripts/merge-desktop-release-manifests.test.mjs
 
   # Full installed-app/replacement acceptance is explicitly requested, not
   # repeated for every UI edit. Release builds retain their packaged-host hooks.
@@ -200,10 +200,10 @@ jobs:
           ARCADIA_DESKTOP_MANAGED_HOST_TEST: '1'
         run: node scripts/package-desktop-installers.mjs --output .artifacts/desktop/installers --runtime packages/web-ui/dist/arcadia-server | tee .artifacts/desktop/package.log
 
-      - name: Verify installed Mac application and replacement
+      - name: Verify macOS DMG first install and replacement
         if: ${{ !cancelled() && steps.installers.outcome == 'success' && runner.os == 'macOS' }}
         timeout-minutes: 12
-        run: node scripts/verify-desktop-installation.mjs .artifacts/desktop/installers/mac-zip.json .artifacts/desktop/installation-evidence/mac-zip | tee .artifacts/desktop/mac-installation.log
+        run: node scripts/verify-desktop-installation.mjs .artifacts/desktop/installers/mac-dmg.json .artifacts/desktop/installation-evidence/mac-dmg | tee .artifacts/desktop/mac-installation.log
 
       - name: Verify installed Windows NSIS application and replacement
         if: ${{ !cancelled() && steps.installers.outcome == 'success' && runner.os == 'Windows' }}

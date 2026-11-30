@@ -72,7 +72,11 @@
                 <FeatureRow :feature="$t('download.features.basicGame', '基础游戏功能')" :web="true" :client="true" />
                 <FeatureRow :feature="$t('download.features.offline', '离线模式')" :web="true" :client="true" />
                 <FeatureRow :feature="$t('download.features.localCache', '本地资源缓存')" :web="false" :client="true" />
-                <FeatureRow :feature="$t('download.features.autoUpdate', '自动更新')" :web="false" :client="true" />
+                <FeatureRow
+                  :feature="$t('download.features.autoUpdateWindowsLinux', '自动更新（Windows / Linux）')"
+                  :web="false"
+                  :client="true"
+                />
                 <FeatureRow :feature="$t('download.features.performance', '更好的性能')" :web="false" :client="true" />
               </tbody>
             </table>

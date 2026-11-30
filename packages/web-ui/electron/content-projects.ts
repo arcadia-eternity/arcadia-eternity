@@ -27,7 +27,7 @@ type ProjectManifest = Pick<ContentProjectSummary, 'dependencies'> & {
 }
 type ProjectInspection = NonNullable<ContentProjectSummary['inspection']>
 
-const worker = fileURLToPath(new URL('./local-battle-worker.ts', import.meta.url))
+const worker = fileURLToPath(new URL('./local-battle-worker.mjs', import.meta.url))
 async function jsonFile<T = unknown>(file: string, limit = 1024 * 1024): Promise<T> {
   const info = await lstat(file)
   if (!info.isFile() || info.size > limit) throw new Error('项目文件不是有效的 JSON 文件')

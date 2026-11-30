@@ -23,7 +23,7 @@ process.once('disconnect', () => {
 })
 process.once('SIGTERM', () => {
   shuttingDown = true
-  if (process.connected) process.disconnect!()
+  if (process.connected) process.disconnect()
   // The CLI may not have installed its own shutdown handler yet.
   if (process.listenerCount('SIGTERM') === 0) process.exit(0)
 })
@@ -32,5 +32,5 @@ await import(pathToFileURL(cli).href)
 // Do not keep that failed process alive solely through the parent IPC channel.
 if ((process.exitCode || argumentsForCli[0] !== 'server') && process.connected) {
   shuttingDown = true
-  process.disconnect!()
+  process.disconnect()
 }

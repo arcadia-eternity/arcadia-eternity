@@ -114,7 +114,8 @@ const require = createRequire(import.meta.url)
 const runtimeRequire = app.isPackaged
   ? createRequire(path.join(process.resourcesPath, 'arcadia-server/package.json'))
   : require
-const { autoUpdater }: typeof import('electron-updater') = require('electron-updater')
+const autoUpdater: typeof import('electron-updater').autoUpdater | undefined =
+  process.platform === 'darwin' ? undefined : require('electron-updater').autoUpdater
 
 const __filename = fileURLToPath(import.meta.url)
 const __dirname = path.dirname(__filename)
@@ -870,7 +871,7 @@ async function stopLocalServer() {
 }
 
 async function checkForUpdates() {
-  if (!app.isPackaged) {
+  if (!autoUpdater || !app.isPackaged) {
     return { hasUpdate: false }
   }
 
@@ -886,15 +887,6 @@ async function checkForUpdates() {
   const hasUpdate = result?.isUpdateAvailable === true && typeof version === 'string'
 
   return hasUpdate ? { hasUpdate: true, version } : { hasUpdate: false }
-}
-
-async function downloadAndInstallUpdate() {
-  if (!app.isPackaged) {
-    throw new Error('仅在打包版本支持自动更新')
-  }
-
-  await autoUpdater.downloadUpdate()
-  autoUpdater.quitAndInstall()
 }
 
 function setupIpcHandlers() {
@@ -959,6 +951,10 @@ function setupIpcHandlers() {
       const problem = error as DesktopError
       return { error: { code: problem.code ?? 'ENVIRONMENT_FAILED', message: problem.message ?? '环境操作失败' } }
     }
+  })
+  handle('desktop:open-git-install-guide', () => {
+    const pages: Partial<Record<NodeJS.Platform, string>> = { win32: 'windows', darwin: 'mac', linux: 'linux' }
+    return shell.openExternal('https://git-scm.com/install/' + (pages[process.platform] ?? ''))
   })
   handle('desktop:workshop', async (_event, input: WorkshopRequest) => {
     try {
@@ -1401,12 +1397,22 @@ function setupIpcHandlers() {
   registerMedia('usage', media.usage)
 
   handle('desktop:get-app-version', () => app.getVersion())
-  handle('desktop:check-for-updates', async () => checkForUpdates())
-  handle('desktop:download-update', async () => {
-    if (!app.isPackaged) throw new Error('仅在打包版本支持自动更新')
-    await autoUpdater.downloadUpdate()
-  })
-  handle('desktop:download-and-install-update', async () => downloadAndInstallUpdate())
+  if (autoUpdater) {
+    handle('desktop:check-for-updates', () => checkForUpdates())
+    handle('desktop:download-update', async () => {
+      if (!app.isPackaged) throw new Error('仅在打包版本支持自动更新')
+      await autoUpdater.downloadUpdate()
+    })
+    handle('desktop:download-and-install-update', async () => {
+      if (!app.isPackaged) throw new Error('仅在打包版本支持自动更新')
+      await autoUpdater.downloadUpdate()
+      autoUpdater.quitAndInstall()
+    })
+  } else {
+    handle('desktop:open-manual-update', () =>
+      shell.openExternal('https://github.com/arcadia-eternity/arcadia-eternity/releases'),
+    )
+  }
 
   handle('desktop:show-item-in-folder', async (_event, input: { path?: unknown }) => {
     const dirPath = typeof input?.path === 'string' ? input.path : ''
@@ -1529,9 +1535,11 @@ app
       app.on('browser-window-created', (_event, window) => window.setIcon(appIconPath))
     }
     if (!devServerUrl) registerClientProtocol(session.defaultSession, rendererDistDir)
-    autoUpdater.disableDifferentialDownload = false
-    autoUpdater.autoDownload = false
-    autoUpdater.autoInstallOnAppQuit = true
+    if (autoUpdater) {
+      autoUpdater.disableDifferentialDownload = false
+      autoUpdater.autoDownload = false
+      autoUpdater.autoInstallOnAppQuit = true
+    }
 
     await getContentLibrary().resume()
     const workspace = await getManagementWorkspaceOwner().ready()
