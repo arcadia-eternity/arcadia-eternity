@@ -1,5 +1,12 @@
 # Changelog
 
+## [5.8.1](https://github.com/arcadia-eternity/arcadia-eternity/compare/arcadia-eternity-v5.8.0...arcadia-eternity-v5.8.1) (2026-11-30)
+
+
+### 🐛 Bug Fixes
+
+* **desktop:** ad-hoc sign macOS apps and verify the distributed bundle ([895ea24](https://github.com/arcadia-eternity/arcadia-eternity/commit/895ea24ed29deefdc73337c9cada2ac7872a3d55))
+
 ## [5.8.0](https://github.com/arcadia-eternity/arcadia-eternity/compare/arcadia-eternity-v5.7.0...arcadia-eternity-v5.8.0) (2026-11-30)
 
 
