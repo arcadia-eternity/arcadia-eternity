@@ -49,7 +49,9 @@ Git 来源需要宿主安装 Git，缺少时报 `GIT_REQUIRED`。所有 npm 调�
 
 发行后，在项目目录运行 `arcadia-content workshop submit --id <owner.project>`。如果发行到了公共 npm Registry，加上 `--npm`。可以显式传入项目目录，也可以沿用 `workshop declare` 的 `--title`、`--summary`、`--author` 和 `--tag` 参数。
 
-命令沿用 `workshop declare` 的发行检查。至少有一个版本通过后，输出官方 GitHub 收录表单的 URL；在交互终端中会尝试打开浏览器。作者在 GitHub 中核对声明并自行提交 Issue。声明过长时，URL 仍会打开同一表单，需要把输出中的 `declaration` 对象完整复制到表单的声明字段。维护者通过 PR 审核和收录项目。
+命令沿用 `workshop declare` 的发行检查。至少有一个版本通过后，输出官方 GitHub 收录表单的 URL；在交互终端中会尝试打开浏览器。表单会根据声明中的项目名称预填 Issue 标题。声明过长时仍会预填标题，请把输出中的 `declaration` 对象完整复制到表单的声明字段。
+
+作者可在 GitHub 上编辑 Issue 标题、填写可选的「给审核者的备注」，核对声明后自行提交 Issue。标题和备注留在公开 Issue 中。`--summary` 设置声明中的项目简介，收录后由工坊展示。维护者通过 PR 审核和收录项目。
 
 自动化使用 `arcadia-content workshop submit <directory> --id <owner.project> --no-open`，按需加 `--npm`。标准输出为一个 JSON 对象。预检通过时退出码为 `0`，输出包含 `declaration`、`file`、`check`、`registry`、`url` 和 `requiresPaste`。`requiresPaste` 为 `true` 时使用 `JSON.stringify(declaration)` 生成可粘贴到表单的 JSON。没有通过检查的版本时，退出码为 `1`，输出包含 `declaration`、`file`、`check`、`registry` 和 `error`，其中 `error.code` 为 `WORKSHOP_RELEASE_REQUIRED`。根据 `check.diagnostics` 修复后再提交。参数或声明无效时，错误发往标准错误流。
 

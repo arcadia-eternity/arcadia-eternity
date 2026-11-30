@@ -7,7 +7,7 @@ import { join } from 'node:path'
 import { promisify } from 'node:util'
 import { fileURLToPath } from 'node:url'
 import { create } from 'tar'
-import { parseIndex } from '@arcadia-eternity/pack-loader/workshop'
+import { buildWorkshopIssueForm, parseIndex } from '@arcadia-eternity/pack-loader/workshop'
 import { prepareWorkshopIssueSubmission } from '@arcadia-eternity/content-sdk/workspace'
 import {
   buildRegistrySite,
@@ -206,7 +206,7 @@ test('verified releases produce the official issue form with a round-trippable p
   }
   const input = {
     id: 'demo.pets',
-    title: '宠物 & #1',
+    title: '宠物 🐾 / & #1 + ?=%',
     summary: '中文 + 🐾\n"pets" & template=other#fragment %PATH%',
     authors: ['甲', '乙'],
     tags: ['pets', '动物'],
@@ -223,6 +223,7 @@ test('verified releases produce the official issue form with a round-trippable p
       [...issue.searchParams],
       [
         ['template', 'workshop-submit.yml'],
+        ['title', `[Workshop] 申请收录：${input.title}`],
         ['declaration', JSON.stringify(submit.declaration)],
       ],
     )
@@ -230,7 +231,14 @@ test('verified releases produce the official issue form with a round-trippable p
   const summary = '宠物'.repeat(250)
   const long = await prepareWorkshopIssueSubmission(directory, { ...input, summary }, options)
   assert.equal(long.requiresPaste, true)
-  assert.equal(long.url, 'https://github.com/arcadia-eternity/arcadia-workshop/issues/new?template=workshop-submit.yml')
+  assert.deepEqual(
+    [...new URL(long.url).searchParams],
+    [
+      ['template', 'workshop-submit.yml'],
+      ['title', `[Workshop] 申请收录：${input.title}`],
+    ],
+  )
+  assert.ok(long.url.length <= 2000)
   assert.equal(long.declaration.summary, summary)
 
   const invalid = await prepareWorkshopIssueSubmission(directory, input, {
@@ -241,6 +249,19 @@ test('verified releases produce the official issue form with a round-trippable p
   assert.match(invalid.error.message, /release git/)
   assert.equal(invalid.check.diagnostics[0].code, 'WORKSHOP_LIFECYCLE_SCRIPT')
   assert.equal(Object.hasOwn(invalid, 'url'), false)
+})
+
+test('issue title normalization bounds Unicode and keeps the declaration intact', () => {
+  const project = declaration({ title: ` \r\n${'宠'.repeat(79)}🐾𠮷\u2028 `, summary: '宠物'.repeat(250) })
+  const { url, requiresPaste } = buildWorkshopIssueForm(project)
+  assert.equal(requiresPaste, true)
+  assert.ok(url.length <= 2000)
+  assert.equal(new URL(url).searchParams.get('title'), `[Workshop] 申请收录：${'宠'.repeat(79)}🐾`)
+
+  const multiline = declaration({ title: ' 宠物\r\n训练\u2028+\uD800 ' })
+  const params = new URL(buildWorkshopIssueForm(multiline).url).searchParams
+  assert.equal(params.get('title'), '[Workshop] 申请收录：宠物 训练 +�')
+  assert.equal(params.get('declaration'), JSON.stringify(multiline))
 })
 
 test('headless workshop submit reports a missing npm release and preserves declare JSON', async t => {
@@ -351,6 +372,7 @@ await copyFile(${JSON.stringify(archive)}, join(process.argv[process.argv.indexO
   const { check, declaration, requiresPaste, url } = JSON.parse(stdout)
   assert.deepEqual(check, { project: 'demo.pets', verified: ['1.0.0'], diagnostics: [] })
   assert.equal(requiresPaste, false)
+  assert.equal(new URL(url).searchParams.get('title'), '[Workshop] 申请收录：pets')
   assert.deepEqual(JSON.parse(new URL(url).searchParams.get('declaration')), declaration)
 })
 
