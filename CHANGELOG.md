@@ -1,5 +1,13 @@
 # Changelog
 
+## [5.6.0](https://github.com/arcadia-eternity/arcadia-eternity/compare/arcadia-eternity-v5.5.2...arcadia-eternity-v5.6.0) (2026-11-30)
+
+
+### ✨ Features
+
+* **workshop:** add project submission from the CLI and desktop workbench ([e05bc71](https://github.com/arcadia-eternity/arcadia-eternity/commit/e05bc7166032342e1d60ff094b854d2bc58f72e4))
+* **workshop:** prefill editable submission issue titles ([0efd47c](https://github.com/arcadia-eternity/arcadia-eternity/commit/0efd47cb55c7c8105a12a6c919fc07209f726110))
+
 ## [5.5.2](https://github.com/arcadia-eternity/arcadia-eternity/compare/arcadia-eternity-v5.5.1...arcadia-eternity-v5.5.2) (2026-11-29)
 
 
