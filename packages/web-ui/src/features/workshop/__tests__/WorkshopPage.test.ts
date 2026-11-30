@@ -81,6 +81,7 @@ const bodyButton = (label: string) =>
 function desktop(handler: (input: { action: string } & Record<string, unknown>) => unknown) {
   const workshop = vi.fn(async (input: { action: string } & Record<string, unknown>) => {
     try {
+      if (input.action === 'git-status') return { result: (await handler(input)) ?? { gitAvailable: true } }
       if (input.action === 'versions') return { result: { versions: versions[String(input.name)] } }
       return { result: await handler(input) }
     } catch (error) {
@@ -123,6 +124,50 @@ it('filters projects, lists live versions, and installs a package from its Git s
   bodyButton('加入环境').click()
   expect(push).toHaveBeenCalledWith({ path: '/environments', query: { target: 'local', packageId: 'pkg-1' } })
   page.unmount()
+})
+
+it('guides blocked Git installs and restores the current project when the user returns', async () => {
+  let gitAvailable = false
+  const { workshop } = desktop(input => {
+    if (input.action === 'git-status') return { gitAvailable }
+    if (input.action === 'registries') return { registries: [{ id: 'official', site: 'x', official: true }] }
+    if (input.action === 'view') return summary()
+    if (input.action === 'install') throw new Error('Package installation failed')
+  })
+  const openGuide = vi.fn(async () => {})
+  window.arcadiaDesktop!.openGitInstallGuide = openGuide
+  const page = mount(WorkshopPage, { props: { source: createWorkshopSource() }, attachTo: document.body })
+  try {
+    await flushPromises()
+    const guide = 'a[href="https://git-scm.com/install/"]'
+    await page.get(guide).trigger('click')
+    expect(openGuide).toHaveBeenCalledOnce()
+    expect(page.text()).not.toContain('重新检测')
+    const [cup, forest] = page.findAll('.workshop-card')
+    await cup!.trigger('click')
+    await flushPromises()
+    expect(document.querySelector('.install-box a')).toBeNull()
+    bodyButton('安装').click()
+    await flushPromises()
+    expect(document.querySelector('.install-box')!.textContent).toContain('如果包中含有 Git 依赖')
+    await forest!.trigger('click')
+    await flushPromises()
+    expect(workshop).not.toHaveBeenCalledWith(expect.objectContaining({ action: 'versions', name: '@demo/forest' }))
+    expect(document.querySelector('.install-box .install-row')).toBeNull()
+    expect(document.body.textContent).toContain('安装此项目需要 Git')
+    expect(document.body.textContent).not.toContain('Package installation failed')
+    bodyButton('重新检测').click()
+    await flushPromises()
+    expect(document.body.textContent).toContain('如果已经装好')
+    gitAvailable = true
+    window.dispatchEvent(new Event('focus'))
+    await flushPromises()
+    expect(bodyButton('安装').disabled).toBe(false)
+    expect(document.querySelector('.install-box a')).toBeNull()
+    expect(workshop).toHaveBeenCalledWith(expect.objectContaining({ action: 'versions', name: '@demo/forest' }))
+  } finally {
+    page.unmount()
+  }
 })
 
 it('waits for the environment operation and blocks installs from a stale index', async () => {

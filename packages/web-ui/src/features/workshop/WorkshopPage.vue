@@ -25,7 +25,7 @@ import {
   Shop,
   WarningFilled,
 } from '@element-plus/icons-vue'
-import { useMediaQuery } from '@vueuse/core'
+import { useEventListener, useMediaQuery } from '@vueuse/core'
 import { computed, onBeforeUnmount, onMounted, ref, shallowRef, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import type { WorkshopProject, WorkshopVersion } from '@arcadia-eternity/pack-loader/workshop'
@@ -38,6 +38,7 @@ import {
 import { localEnvironmentRequest } from '@/features/content/localEnvironmentPackages'
 import { waitForEnvironmentApply } from '@/features/content/waitForEnvironmentApply'
 import WorkshopCover from './WorkshopCover.vue'
+import WorkshopGitNotice from './WorkshopGitNotice.vue'
 import {
   commitUrl,
   formatDate,
@@ -61,6 +62,10 @@ const registries = ref<WorkshopRegistryEntry[]>([])
 const registry = ref('official')
 const summary = shallowRef<WorkshopSummary>()
 const { cardThumbnail, vCoverCard } = useWorkshopPreviews(summary, registries)
+const gitAvailable = ref<boolean>()
+const checkingGit = ref(false)
+const gitFeedback = ref('')
+const installError = ref('')
 const loading = ref(false)
 const error = ref('')
 const notice = ref('')
@@ -113,6 +118,7 @@ const counts = computed(() => ({
 }))
 const projects = computed(() => matching.value.filter(project => kind.value === 'all' || project.kind === kind.value))
 const selected = computed(() => summary.value?.projects.find(project => project.id === selectedId.value))
+const gitBlocked = computed(() => selected.value?.source.type === 'git' && gitAvailable.value === false)
 const selectedKey = computed(() => {
   const project = selected.value
   if (project) return JSON.stringify([summary.value?.registry, project.id, project.name, project.source])
@@ -155,20 +161,42 @@ async function loadVersions(view: WorkshopSummary, project: WorkshopProject, key
     if (token === versionsToken) versionsLoading.value = false
   }
 }
-watch([selectedKey, summary], ([key, view], [previousKey]) => {
-  if (key !== previousKey) {
+watch([selectedKey, summary, gitBlocked], ([key, view, blocked], [previousKey]) => {
+  if (key !== previousKey || blocked) {
     versions.value = []
     version.value = ''
+    versionsError.value = ''
+  }
+  if (key !== previousKey) {
+    installError.value = ''
+    gitFeedback.value = ''
     environmentId.value = ''
     installed.value = undefined
     notice.value = ''
-    versionsError.value = ''
   }
-  if (key && view && selected.value) void loadVersions(view, selected.value, key)
+  if (key && view && selected.value && !blocked) void loadVersions(view, selected.value, key)
   else {
     versionsToken++
     versionsLoading.value = false
   }
+})
+
+async function checkGit(manual = false) {
+  if (!source.checkGit || checkingGit.value) return
+  checkingGit.value = true
+  try {
+    gitAvailable.value = await source.checkGit()
+    if (gitAvailable.value) gitFeedback.value = ''
+    else if (manual) gitFeedback.value = '仍未检测到 Git。如果已经装好，请完全退出并重新打开客户端。'
+  } catch (cause) {
+    if (manual) gitFeedback.value = workshopError(cause)
+  } finally {
+    checkingGit.value = false
+  }
+}
+
+useEventListener(window, 'focus', () => {
+  if (gitAvailable.value === false) void checkGit()
 })
 
 async function load(refresh: boolean, refreshStale = false) {
@@ -203,6 +231,7 @@ async function install() {
   const project = selected.value
   if (!project || !release.value || installing.value) return
   installing.value = true
+  installError.value = ''
   error.value = ''
   notice.value = ''
   stage.value = ''
@@ -239,7 +268,7 @@ async function install() {
     }
     notice.value = `已安装 ${project.title} ${release.value.version}`
   } catch (cause) {
-    if (!disposed) error.value = workshopError(cause)
+    if (!disposed) installError.value = workshopError(cause)
   } finally {
     installing.value = false
     stage.value = ''
@@ -290,6 +319,7 @@ const removeRegistry = (id: string) =>
   })
 
 onMounted(async () => {
+  void checkGit()
   try {
     await loadRegistries()
   } catch (cause) {
@@ -336,6 +366,7 @@ onBeforeUnmount(() => {
 
     <div class="workshop-body">
       <div class="workshop-content">
+        <WorkshopGitNotice v-if="gitAvailable === false && !selected" context="list" :checking="checkingGit" />
         <ElAlert v-if="error && !selected" type="error" :title="error" role="alert" :closable="false" show-icon />
         <ElAlert
           v-if="stale && !error && !loading"
@@ -455,7 +486,14 @@ onBeforeUnmount(() => {
         </header>
 
         <section class="install-box" aria-label="安装">
-          <div class="install-row">
+          <WorkshopGitNotice
+            v-if="gitBlocked"
+            context="project"
+            :checking="checkingGit"
+            :feedback="gitFeedback"
+            @retry="checkGit(true)"
+          />
+          <div v-else class="install-row">
             <ElSelect
               v-model="version"
               aria-label="版本"
@@ -482,13 +520,13 @@ onBeforeUnmount(() => {
             >
           </div>
           <ElInput
-            v-if="source.canInstall && selected.kind === 'environment'"
+            v-if="!gitBlocked && source.canInstall && selected.kind === 'environment'"
             v-model="environmentId"
             :placeholder="'环境标识 · ' + selected.name.split('/').pop()"
             aria-label="环境标识"
             :disabled="installing"
           />
-          <p v-if="environmentIdInvalid" role="alert" class="field-error">
+          <p v-if="!gitBlocked && environmentIdInvalid" role="alert" class="field-error">
             {{ environmentId.trim() === 'default' ? 'default 已被内置环境使用' : '小写字母或数字开头，可含 - 和 _' }}
           </p>
           <ElAlert
@@ -500,6 +538,14 @@ onBeforeUnmount(() => {
           />
           <ElAlert v-if="versionsError" type="error" :title="versionsError" role="alert" :closable="false" show-icon />
           <ElAlert v-if="error" type="error" :title="error" role="alert" :closable="false" show-icon />
+          <ElAlert v-if="installError" type="error" :title="installError" role="alert" :closable="false" show-icon />
+          <WorkshopGitNotice
+            v-if="installError && gitAvailable === false && !gitBlocked"
+            context="dependency"
+            :checking="checkingGit"
+            :feedback="gitFeedback"
+            @retry="checkGit(true)"
+          />
           <ElAlert v-if="notice" type="success" :title="notice" role="status" :closable="false" show-icon>
             <ElButton
               v-if="installed?.packageId"

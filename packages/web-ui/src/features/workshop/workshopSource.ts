@@ -29,6 +29,7 @@ const messages: Record<string, string> = {
   WORKSHOP_SOURCE_UNSUPPORTED: '浏览器只能列出 GitHub 仓库的版本，请在桌面客户端查看。',
   WORKSHOP_SITES_FAILED: '无法连接工坊索引，已显示离线缓存。',
   WORKSHOP_FETCH_FAILED: '无法连接工坊索引。',
+  WORKSHOP_GIT_CHECK_TIMEOUT: 'Git 检测超时，请重试。',
   WORKSHOP_GIT_FAILED: '无法读取 Git 仓库的版本。',
   WORKSHOP_INDEX_MISSING: '该地址没有工坊索引。',
   WORKSHOP_REGISTRY_MISMATCH: '工坊源标识在确认后发生变化，请重新读取。',
@@ -50,6 +51,7 @@ export interface WorkshopSource {
   /** Desktop installs into the local workspace; the browser only browses. */
   canInstall: boolean
   canManageRegistries: boolean
+  checkGit?(): Promise<boolean>
   registries(): Promise<WorkshopRegistryEntry[]>
   view(registry: string, refresh: boolean): Promise<WorkshopSummary>
   /** Released versions of a listed project, newest first, without revoked ones. */
@@ -70,6 +72,7 @@ function desktopSource(api: NonNullable<NonNullable<typeof window.arcadiaDesktop
   return {
     canInstall: true,
     canManageRegistries: true,
+    checkGit: async () => (await call<{ gitAvailable: boolean }>({ action: 'git-status' })).gitAvailable,
     registries: async () => (await call<{ registries: WorkshopRegistryEntry[] }>({ action: 'registries' })).registries,
     view: (id, refresh) => call({ action: refresh ? 'refresh' : 'view', ...registry(id) }),
     versions: async (id, name, expectedSource) =>

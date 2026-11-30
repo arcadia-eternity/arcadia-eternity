@@ -10,6 +10,7 @@ const desktopApi = {
   },
   author: input => ipcRenderer.invoke('desktop:author', input),
   localEnvironment: input => ipcRenderer.invoke('desktop:local-environment', input),
+  openGitInstallGuide: () => ipcRenderer.invoke('desktop:open-git-install-guide'),
   workshop: input => ipcRenderer.invoke('desktop:workshop', input),
   managementRequest: input => ipcRenderer.invoke('desktop:management-request', input),
   onAuthorChanged: callback => {

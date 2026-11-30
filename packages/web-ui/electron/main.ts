@@ -952,6 +952,10 @@ function setupIpcHandlers() {
       return { error: { code: problem.code ?? 'ENVIRONMENT_FAILED', message: problem.message ?? '环境操作失败' } }
     }
   })
+  handle('desktop:open-git-install-guide', () => {
+    const pages: Partial<Record<NodeJS.Platform, string>> = { win32: 'windows', darwin: 'mac', linux: 'linux' }
+    return shell.openExternal('https://git-scm.com/install/' + (pages[process.platform] ?? ''))
+  })
   handle('desktop:workshop', async (_event, input: WorkshopRequest) => {
     try {
       return { result: await getWorkshop().request(input) }

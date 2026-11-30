@@ -37,7 +37,9 @@ GitHub Release 附件等 HTTPS `.tgz` 地址也可作为依赖写法，锁文件
 
 ## 安装与锁定
 
-Git 来源需要宿主安装 Git，缺少时报 `GIT_REQUIRED`。所有 npm 调用显式设置 `allow-git=all` 和 `allow-remote=all`（npm 12 默认均为 `none`），并保持 `--ignore-scripts`。
+桌面客户端打开工坊时会在本机运行 `git --version`。若未检测到 Git，可按[官方安装指南](https://git-scm.com/install/)安装，然后切回客户端。客户端会自动重新检测，也可在项目详情点击「重新检测」。如果安装时更改了 PATH，请完全退出并重新打开客户端。Git 来源的项目和含 Git 依赖的 npm 包需要宿主能运行 Git；纯 npm 包可以正常安装。
+
+所有 npm 调用显式设置 `allow-git=all` 和 `allow-remote=all`（npm 12 默认均为 `none`），并保持 `--ignore-scripts`。
 
 - 环境文档的 `packages` 和发行包的依赖接受 npm 版本范围、上述 Git 写法、HTTPS 归档地址，以及宿主捕获的 `file:candidates/*.tgz`。
 - 锁文件中 Git 来源的 `resolved` 必须带 40 位 commit；其他 HTTPS 来源必须带 `integrity`。分支 HEAD 不会进入锁文件。

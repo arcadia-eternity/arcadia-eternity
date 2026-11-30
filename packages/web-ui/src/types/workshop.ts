@@ -2,6 +2,7 @@ import type { WorkshopProject, WorkshopRevocation, WorkshopVersion } from '@arca
 
 /** Omitting `registry` selects the official registry. */
 export type WorkshopRequest =
+  | { action: 'git-status' }
   | { action: 'registries' }
   | { action: 'preview-registry'; site: string }
   | { action: 'add-registry'; site: string; id: string }
@@ -46,6 +47,7 @@ export interface WorkshopRegistryPreview {
 export type WorkshopInstallResult = { packageId: string } | { operationId: string }
 
 export type WorkshopResult =
+  | { gitAvailable: boolean }
   | WorkshopSummary
   | WorkshopInstallResult
   | WorkshopRegistryPreview
