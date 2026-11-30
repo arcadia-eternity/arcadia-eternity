@@ -252,7 +252,7 @@ test('verified releases produce the official issue form with a round-trippable p
 })
 
 test('issue title normalization bounds Unicode and keeps the declaration intact', () => {
-  const project = declaration({ title: ` \r\n${'宠'.repeat(79)}🐾𠮷\u2028 ` })
+  const project = declaration({ title: ` \r\n${'宠'.repeat(79)}🐾𠮷\u2028 `, summary: '宠物'.repeat(250) })
   const { url, requiresPaste } = buildWorkshopIssueForm(project)
   assert.equal(requiresPaste, true)
   assert.ok(url.length <= 2000)
