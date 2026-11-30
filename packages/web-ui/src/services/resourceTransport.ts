@@ -56,6 +56,7 @@ export async function readResourceBytes(
     signal?: AbortSignal
     maxBytes?: number
     timeoutMs?: number
+    idleTimeoutMs?: number
     bundledEnvironment?: boolean
     cache?: RequestCache
     priority?: RequestPriority
@@ -113,7 +114,9 @@ async function readBytes(
     limit > RESOURCE_MAX_BYTES ||
     !Number.isSafeInteger(timeout) ||
     timeout < 1 ||
-    timeout > 60_000
+    timeout > 60_000 ||
+    (options.idleTimeoutMs !== undefined &&
+      (!Number.isSafeInteger(options.idleTimeoutMs) || options.idleTimeoutMs < 1 || options.idleTimeoutMs > 5 * 60_000))
   )
     throw new Error('资源大小或时间限制无效')
   const controller = new AbortController()

@@ -67,7 +67,7 @@
         size="large"
         :loading="loadingPhase !== null"
         @click="startLocalBattle"
-        :disabled="loadingPhase !== null || !configurationReady || matchmaking?.blocksOtherBattles"
+        :disabled="!canStart"
         >{{ startLabel }}</el-button
       >
 
@@ -99,7 +99,6 @@ import type { ManagedEnvironment, ManagedEnvironmentInstallation } from '@arcadi
 import { localEnvironmentRequest } from '@/features/content/localEnvironmentPackages'
 import { LocalBattleSession, type LocalBattleEnvironment } from '@/services/localBattleSession'
 import { hasPreparedWebEnvironment, readPreparedWebCatalog } from '@/services/preparedWebEnvironment'
-import { preloadBattleWorker } from '@/services/sandboxBattleWorkers'
 import { getDesktopApi, isStaticMode } from '@/utils/env'
 
 const router = useRouter()
@@ -133,6 +132,10 @@ const setup = useLocalBattleSetupStore()
 const { selectedEnvironmentId, playerTeamId, opponentTeamId, battleConfig, timerConfig } = storeToRefs(setup)
 const configurationReady = ref(false)
 const configurationError = ref('')
+const canStart = computed(
+  () =>
+    configurationReady.value && !loadingPhase.value && !configurationError.value && !matchmaking?.blocksOtherBattles,
+)
 const discovering = ref(false)
 const showEnvironmentPicker = computed(
   () => !!desktop?.localEnvironment || (bundledWeb && (discovering.value || environmentChoices.value.length > 0)),
@@ -308,6 +311,12 @@ async function readEnvironmentChoices(refresh: boolean) {
   return { choices: [], defaultId: undefined }
 }
 
+function prepareSandbox(session: LocalBattleSession) {
+  return session.prepareSandbox(message => {
+    if (localSession.value === session) configurationError.value = message
+  })
+}
+
 async function prepareConfiguration({ discover = false, autoStart = false } = {}) {
   const previous = localSession.value
   const session = new LocalBattleSession()
@@ -322,7 +331,6 @@ async function prepareConfiguration({ discover = false, autoStart = false } = {}
 
   if (!previous) dataStore.clearServerEnvironment()
   void previous?.dispose().catch(error => console.warn('本地对战清理失败', error))
-  if (!desktop) preloadBattleWorker()
   try {
     if (discover && hasEnvironmentLibrary) {
       const selection = await readEnvironmentChoices(!!previous)
@@ -350,7 +358,9 @@ async function prepareConfiguration({ discover = false, autoStart = false } = {}
     await playerStore.initializePlayer()
     if (!isCurrent()) return
     environment.value = captured
+    if (!teamsInitialized.value) initializeTeamSelection()
     configurationReady.value = true
+    await prepareSandbox(session)
   } catch (error) {
     if (isCurrent()) configurationError.value = (error as Error).message
   } finally {
@@ -368,7 +378,7 @@ async function prepareConfiguration({ discover = false, autoStart = false } = {}
 
 const startLocalBattle = async () => {
   const session = localSession.value
-  if (!session || !configurationReady.value || loadingPhase.value || matchmaking?.blocksOtherBattles) return
+  if (!session || !canStart.value) return
   loadingPhase.value = 'battle'
   errorMessage.value = null
 
@@ -400,7 +410,15 @@ const startLocalBattle = async () => {
     )
   } catch (error) {
     console.error('本地对战启动失败:', error)
-    if (localSession.value === session && session.state !== 'disposed') errorMessage.value = (error as Error).message
+    if (localSession.value === session && session.state !== 'disposed') {
+      errorMessage.value = (error as Error).message
+      loadingPhase.value = 'configuration'
+      try {
+        await prepareSandbox(session)
+      } catch (cause) {
+        if (localSession.value === session) configurationError.value = (cause as Error).message
+      }
+    }
   } finally {
     if (localSession.value === session) loadingPhase.value = null
   }

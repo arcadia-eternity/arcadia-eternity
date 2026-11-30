@@ -1,23 +1,9 @@
 import BattleWorker from '@arcadia-eternity/battle/sandbox/worker?worker'
-import battleWorkerUrl from '@arcadia-eternity/battle/sandbox/worker?worker&url'
 import { BattleWorkerManager } from '@arcadia-eternity/battle/sandbox'
 import { parseBattleWorkerPolicy } from '@/config/battleWorkers'
 
 const policy = parseBattleWorkerPolicy(import.meta.env)
 let manager: BattleWorkerManager | undefined
-let workerSource: Promise<void> | undefined
-
-/** Fill the browser cache while the player is configuring the local battle. */
-export function preloadBattleWorker(): void {
-  workerSource ??= fetch(battleWorkerUrl)
-    .then(async response => {
-      if (!response.ok) throw new Error(`Battle Worker download failed: ${response.status}`)
-      await response.arrayBuffer()
-    })
-    .catch(() => {
-      workerSource = undefined
-    })
-}
 
 export function getBattleWorkers(): BattleWorkerManager {
   manager ??= new BattleWorkerManager(() => {

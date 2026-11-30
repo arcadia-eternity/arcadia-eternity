@@ -1,7 +1,7 @@
 import { beforeEach, expect, it, vi } from 'vitest'
 import { environmentVersion, gameplayRevision } from '@arcadia-eternity/pack-loader/native'
 import { readEnvironmentJson } from '../serverEnvironment'
-import { readBuiltinWebEnvironment, readPreparedWebCatalog } from '../preparedWebEnvironment'
+import { readBuiltinWebEnvironment, readPreparedWebCatalog, readPreparedWebRuntime } from '../preparedWebEnvironment'
 
 vi.mock('../serverEnvironment', () => ({ readEnvironmentJson: vi.fn() }))
 const identity = {
@@ -79,4 +79,47 @@ it('uses the selected definition’s own material and verifies its rules against
     '/environment/catalog.json',
     '/environment/other/catalog.json',
   ])
+})
+
+it('lets a slow local battle runtime finish and times out a stalled download', async () => {
+  vi.useFakeTimers()
+  vi.stubEnv('VITE_PREPARED_ENVIRONMENT', '1')
+  let body!: ReadableStreamDefaultController<Uint8Array>
+  const cancel = vi.fn()
+  vi.stubGlobal(
+    'fetch',
+    async () =>
+      new Response(
+        new ReadableStream<Uint8Array>({
+          start(controller) {
+            body = controller
+          },
+          cancel,
+        }),
+      ),
+  )
+  try {
+    const runtime = { revision: 'slow-runtime', modules: [], data: { species: [], skills: [], marks: [] } }
+    const bytes = new TextEncoder().encode(JSON.stringify(runtime))
+    const finished = expect(readPreparedWebRuntime(undefined, 'environment', runtime.revision)).resolves.toEqual(
+      runtime,
+    )
+    await vi.advanceTimersByTimeAsync(45_000)
+    body.enqueue(bytes.subarray(0, 10))
+    await vi.advanceTimersByTimeAsync(45_000)
+    body.enqueue(bytes.subarray(10))
+    body.close()
+    await finished
+
+    const stalled = expect(readPreparedWebRuntime(undefined, 'environment', 'next-runtime')).rejects.toThrow(
+      '资源请求超时',
+    )
+    await vi.advanceTimersByTimeAsync(60_000)
+    await stalled
+    expect(cancel).toHaveBeenCalledOnce()
+  } finally {
+    vi.unstubAllGlobals()
+    vi.unstubAllEnvs()
+    vi.useRealTimers()
+  }
 })

@@ -91,7 +91,34 @@ export class SandboxBattleRuntime {
   private delivery?: Promise<void>
   private emit?: (event: SandboxEvent) => Promise<void>
   private readonly battleSubscriptions = new Map<number, () => void>()
+  private preparedSession?: number
   constructor(private readonly vmOptions: Pick<SandboxContentOptions, 'catalogMs' | 'policy'> = {}) {}
+  private async loadEnvironment(
+    input: Pick<SandboxBattleInput, 'environment' | 'options'>,
+    grouping: SandboxRuntimeOptions['grouping'],
+  ) {
+    const environment = JSON.stringify([input.environment, input.options?.skillParameters])
+    if (this.effects && (this.environment !== environment || this.grouping !== grouping))
+      throw new SandboxFault('artifact', 'battle', 'Worker environment mismatch')
+    if (!this.effects) {
+      this.effects = await prepareSandboxContent(input.environment, {
+        skillParameters: input.options?.skillParameters,
+        grouping,
+        ...this.vmOptions,
+      })
+      this.environment = environment
+      this.grouping = grouping
+    }
+    return this.effects
+  }
+
+  async prepareEnvironment(input: Pick<SandboxBattleInput, 'environment' | 'options'>, options: SandboxRuntimeOptions) {
+    if (this.initialized || this.closed || this.ending || this.failure)
+      throw new SandboxFault('worker', 'battle', 'Worker is unavailable')
+    await this.loadEnvironment(input, options.grouping)
+    this.preparedSession = options.sessionId
+  }
+
   async initialize(
     input: SandboxBattleInput,
     emit: (event: SandboxEvent) => Promise<void>,
@@ -121,24 +148,13 @@ export class SandboxBattleRuntime {
         input.players.length !== 2
       )
         throw new SandboxFault('artifact', 'battle', 'Invalid battle input')
-      const environment = JSON.stringify([input.environment, input.options?.skillParameters])
-      if (
-        this.effects &&
-        (this.environment !== environment || this.grouping !== options.grouping || !options.reuseContent)
-      )
+      if (this.effects && !options.reuseContent && this.preparedSession !== options.sessionId)
         throw new SandboxFault('artifact', 'battle', 'Worker environment mismatch')
-      if (!this.effects) {
-        this.effects = await prepareSandboxContent(input.environment, {
-          skillParameters: input.options?.skillParameters,
-          grouping: options.grouping,
-          ...this.vmOptions,
-        })
-        this.environment = environment
-        this.grouping = options.grouping
-      }
-      this.revision = this.effects.content.revision
-      this.effects.beginSession()
-      const { content } = this.effects
+      const effects = await this.loadEnvironment(input, options.grouping)
+      this.preparedSession = undefined
+      this.revision = effects.content.revision
+      effects.beginSession()
+      const { content } = effects
       this.health()
       const [first, second] = content.parsePlayers(input.players, {
         aiPlayerIds: input.aiPlayerIds,
@@ -351,5 +367,12 @@ export class SandboxBattleRuntime {
 }
 export type SandboxWorkerRemote = Pick<
   SandboxBattleRuntime,
-  'initialize' | 'health' | 'invoke' | 'endSession' | 'dispose' | 'subscribeBattle' | 'unsubscribeBattle'
+  | 'prepareEnvironment'
+  | 'initialize'
+  | 'health'
+  | 'invoke'
+  | 'endSession'
+  | 'dispose'
+  | 'subscribeBattle'
+  | 'unsubscribeBattle'
 >
