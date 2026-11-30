@@ -1,6 +1,6 @@
 import { test } from 'node:test'
 import { gzipSync, gunzipSync } from 'node:zlib'
-import { normalizeReleaseArchive } from '../release-payload.mjs'
+import { normalizeReleaseArchive, releasePayload } from '../release-payload.mjs'
 import assert from 'node:assert/strict'
 import { execFile } from 'node:child_process'
 import { mkdir, mkdtemp, readFile, readdir, rm, writeFile, copyFile, symlink } from 'node:fs/promises'
@@ -9,10 +9,14 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { promisify } from 'node:util'
 import { fileURLToPath } from 'node:url'
+import { create, extract } from 'tar'
 import { nativeBuildIdentity } from '@arcadia-eternity/battle/build'
 import { prepareNpmProject, resolveNpmInvocation } from '@arcadia-eternity/pack-loader/node'
+import { WORKSHOP_COVER_FILE, WORKSHOP_COVER_MAX_BYTES } from '@arcadia-eternity/pack-loader/workshop'
 import sdk from '../package.json' with { type: 'json' }
 import { packBuiltProject } from '../src/pack-project.ts'
+import { commitGitRelease } from '../src/release-branch.ts'
+import { invalidWorkshopCover, workshopCover } from './fixtures/workshop-cover.mjs'
 
 const exec = promisify(execFile)
 async function fixture(t, { files = ['dist/content.json'] } = {}) {
@@ -70,6 +74,10 @@ test('author packaging embeds a closed effect artifact and clean consumers prepa
   assert.equal(await readFile(join(project, 'package.json'), 'utf8'), original)
   assert.equal(globalThis.__arcadiaPrebuiltPackExecuted, undefined)
   assert.ok(packed.integrity)
+  assert.equal(
+    packed.files.some(file => file.path === WORKSHOP_COVER_FILE),
+    false,
+  )
   assert.ok(packed.files.some(file => file.path === 'dist/arcadia-effects.json'))
   assert.equal(
     packed.files.some(file => file.path === 'dist/effects.js'),
@@ -135,6 +143,57 @@ test('packaging keeps compiled dist files and leaves the author manifest unchang
   assert.ok(packed.files.some(file => file.path === 'dist/effects.js'))
   assert.ok(packed.files.some(file => file.path === 'dist/arcadia-effects.json'))
   assert.equal(await readFile(join(project, 'package.json'), 'utf8'), original)
+})
+
+test('normal packaging and the release-template file list include the root cover outside the npm allowlist', async t => {
+  const { project, cache } = await fixture(t, { files: ['dist'] })
+  const manifest = JSON.parse(await readFile(join(project, 'package.json'), 'utf8'))
+  manifest.license = 'MIT'
+  await writeFile(join(project, 'package.json'), JSON.stringify(manifest))
+  await writeFile(join(project, 'LICENSE'), 'MIT\n')
+  await writeFile(join(project, WORKSHOP_COVER_FILE), workshopCover)
+  const packed = await packBuiltProject(project, { cache })
+  const archive = join(project, packed.filename)
+  const extract = entry => exec('tar', ['-xOf', archive, `package/${entry}`], { encoding: 'buffer' })
+  assert.deepEqual((await extract(WORKSHOP_COVER_FILE)).stdout, workshopCover)
+  const staged = JSON.parse((await extract('package.json')).stdout)
+  const workflowFiles = releasePayload(
+    staged,
+    packed.files.map(file => file.path),
+  ).files
+  assert.ok(workflowFiles.includes(WORKSHOP_COVER_FILE))
+})
+
+test('packing rejects an invalid or oversized cover and refuses even a dangling cover symlink', async t => {
+  const { project, cache } = await fixture(t)
+  const file = join(project, WORKSHOP_COVER_FILE)
+  const largeDimensions = Buffer.from(workshopCover)
+  largeDimensions.writeUInt32BE(4097, 16)
+  const badIhdr = Buffer.from(workshopCover)
+  badIhdr.writeUInt32BE(12, 8)
+  const badCrc = Buffer.from(workshopCover)
+  badCrc[badCrc.length - 1] ^= 1
+  for (const bytes of [
+    Buffer.from('not a PNG'),
+    largeDimensions,
+    badIhdr,
+    badCrc,
+    invalidWorkshopCover,
+    workshopCover.subarray(0, 33),
+    Buffer.alloc(WORKSHOP_COVER_MAX_BYTES + 1),
+  ]) {
+    await writeFile(file, bytes)
+    await assert.rejects(packBuiltProject(project, { cache }), { code: 'WORKSHOP_COVER_INVALID' })
+  }
+  await rm(file)
+  await writeFile(join(project, WORKSHOP_COVER_FILE.toUpperCase()), workshopCover)
+  await assert.rejects(packBuiltProject(project, { cache }), /exact lowercase filename/)
+  await rm(join(project, WORKSHOP_COVER_FILE.toUpperCase()))
+  if (process.platform !== 'win32') {
+    await symlink(join(project, 'missing.png'), file)
+    await assert.rejects(packBuiltProject(project, { cache }), { code: 'WORKSHOP_COVER_INVALID' })
+  }
+  assert.ok(!(await readdir(project)).some(name => name.endsWith('.tgz')))
 })
 
 test('published archives omit author sources, locales, configs, and unreferenced assets', async t => {
@@ -318,16 +377,34 @@ test('release mode prepares the staged archive and preserves the private author 
   await assert.rejects(packBuiltProject(project, { cache, release: true }), /engines.arcadia/)
   source.engines = compatibleEngines
   await writeFile(join(project, 'package.json'), JSON.stringify(source))
+  await writeFile(join(project, WORKSHOP_COVER_FILE), workshopCover)
   const packed = await packBuiltProject(project, { cache, release: true })
   assert.deepEqual(packed.files.map(file => file.path).sort(), [
     'LICENSE',
     'dist/arcadia-effects.json',
     'dist/content.json',
     'package.json',
+    WORKSHOP_COVER_FILE,
   ])
-  const published = JSON.parse(
-    (await exec('tar', ['-xOf', join(project, packed.filename), 'package/package.json'])).stdout,
-  )
+  const archive = join(project, packed.filename)
+  const entry = `package/${WORKSHOP_COVER_FILE}`
+  assert.deepEqual((await exec('tar', ['-xOf', archive, entry], { encoding: 'buffer' })).stdout, workshopCover)
+  const git = (...args) => exec('git', args, { cwd: project, encoding: 'buffer' })
+  await git('init', '--initial-branch=main')
+  await git('add', 'package.json', WORKSHOP_COVER_FILE)
+  await git('-c', 'user.name=Test', '-c', 'user.email=test@example.org', 'commit', '-m', 'Source')
+  await git('config', 'user.name', 'Test')
+  await git('config', 'user.email', 'test@example.org')
+  const unpacked = join(cache, 'unpacked')
+  await mkdir(unpacked)
+  await extract({ file: archive, cwd: unpacked })
+  await writeFile(join(unpacked, entry), invalidWorkshopCover)
+  const invalidArchive = join(cache, 'invalid.tgz')
+  await create({ file: invalidArchive, cwd: unpacked, gzip: true }, ['package'])
+  await assert.rejects(commitGitRelease(project, invalidArchive), { code: 'WORKSHOP_COVER_INVALID' })
+  const gitRelease = await commitGitRelease(project, archive)
+  assert.deepEqual((await git('show', `${gitRelease.tag}:${WORKSHOP_COVER_FILE}`)).stdout, workshopCover)
+  const published = JSON.parse((await exec('tar', ['-xOf', archive, 'package/package.json'])).stdout)
   assert.deepEqual(published.repository, { type: 'git', url: 'git+https://github.com/example/pack.git' })
   for (const field of ['private', 'scripts', 'devDependencies']) assert.equal(published[field], undefined)
   const original = await readFile(join(project, packed.filename))

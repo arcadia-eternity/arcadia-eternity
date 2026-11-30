@@ -25,6 +25,14 @@ GitHub Release 附件等 HTTPS `.tgz` 地址也可作为依赖写法，锁文件
 
 模板工作流 `release-pack.yml` 从源码分支手动触发：校验版本标签未被占用，构建并验收归档，再以 `contents: write` 推送发行分支和标签；可选把同一归档发布到 npm。
 
+## 工坊封面
+
+内容包和独立环境都可在源码项目根目录提交 `workshop-cover.png`。文件名须全小写，图片须为静态 PNG，最大 1 MiB，宽高各不超过 4096 像素。`arcadia-content pack` 和 `pack --release` 会检查该文件并把原始字节放在归档根目录，即使 `package.json` 的 `files` 未列出它。发行工作流用同一归档发布 npm 包和 Git 发行标签。
+
+工坊按所浏览的发行版本读取封面。公开 npm 包和公开 GitHub 仓库可通过版本限定的 jsDelivr 文件地址展示封面。没有封面的版本使用默认图案。更换或移除封面时提交文件变更并发布新版本即可，无需修改工坊收录声明。
+
+已有项目需升级锁定的创作 SDK。使用旧版内容包模板的项目还需更新 `.github/scripts/release-payload.mjs`，让 GitHub Actions 重新打包时保留封面。独立环境模板直接运行 SDK 的 `pack --release`。
+
 ## 安装与锁定
 
 Git 来源需要宿主安装 Git，缺少时报 `GIT_REQUIRED`。所有 npm 调用显式设置 `allow-git=all` 和 `allow-remote=all`（npm 12 默认均为 `none`），并保持 `--ignore-scripts`。

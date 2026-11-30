@@ -2,13 +2,13 @@
 import { createHash } from 'node:crypto'
 import { readFile, writeFile } from 'node:fs/promises'
 import { gunzipSync } from 'node:zlib'
-import { gzipSync } from 'fflate'
 import { createRequire } from 'node:module'
 import { pathToFileURL } from 'node:url'
 const require = createRequire(import.meta.url)
 const sdkRequire = createRequire(require.resolve('@arcadia-eternity/content-sdk'))
+const { gzipSync } = sdkRequire('fflate')
 const { valid, validRange } = sdkRequire('semver')
-const { isDependencySpec } = await import(
+const { isDependencySpec, WORKSHOP_COVER_FILE } = await import(
   pathToFileURL(sdkRequire.resolve('@arcadia-eternity/pack-loader/workshop')).href
 )
 
@@ -61,7 +61,11 @@ export function releasePayload(source, included, presentation) {
   delete arcadia.effects
   delete arcadia.effectSources
   const files = new Set(
-    [...included].filter(file => /^(?:package\.json|readme(?:\..+)?|licen[cs]e(?:\..+)?|notice(?:\..+)?)$/i.test(file)),
+    [...included].filter(
+      file =>
+        file === WORKSHOP_COVER_FILE ||
+        /^(?:package\.json|readme(?:\..+)?|licen[cs]e(?:\..+)?|notice(?:\..+)?)$/i.test(file),
+    ),
   )
   for (const file of [
     arcadia.content,

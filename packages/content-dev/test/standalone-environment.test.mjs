@@ -8,6 +8,10 @@ import { fileURLToPath } from 'node:url'
 import { promisify } from 'node:util'
 import { Client } from '@modelcontextprotocol/sdk/client/index.js'
 import { StdioClientTransport } from '@modelcontextprotocol/sdk/client/stdio.js'
+import { WORKSHOP_COVER_FILE } from '@arcadia-eternity/pack-loader/workshop'
+import { parse } from 'yaml'
+import { commitGitRelease } from '../src/release-branch.ts'
+import { invalidWorkshopCover, workshopCover } from './fixtures/workshop-cover.mjs'
 
 const exec = promisify(execFile)
 const cli = fileURLToPath(new URL('../src/cli.ts', import.meta.url))
@@ -182,14 +186,18 @@ test('a CLI-created environment builds a verified release archive with its workf
   const manifest = JSON.parse(await readFile(join(directory, 'package.json'), 'utf8'))
   manifest.repository = { type: 'git', url: 'git+https://github.com/demo/local-cup.git' }
   await writeFile(join(directory, 'package.json'), JSON.stringify(manifest, null, 2) + '\n')
+  const files = ['debug/teams/blue.yaml', 'debug/teams/orange.yaml', 'package.json']
+  assert.deepEqual(outputResult(await run('pack')).files.sort(), files)
+  await writeFile(join(directory, WORKSHOP_COVER_FILE), workshopCover)
+  const packed = outputResult(await run('pack'))
+  assert.deepEqual(packed.files.sort(), [...files, WORKSHOP_COVER_FILE])
+  const extractCover = filename =>
+    exec('tar', ['-xOf', join(directory, filename), `package/${WORKSHOP_COVER_FILE}`], { encoding: 'buffer' })
+  assert.deepEqual((await extractCover(packed.filename)).stdout, workshopCover)
   const released = outputResult(await run('pack', '--release'))
   assert.equal(released.verifiedRelease, true)
-  assert.deepEqual(released.files.map(file => file.path ?? file).sort(), [
-    'LICENSE',
-    'debug/teams/blue.yaml',
-    'debug/teams/orange.yaml',
-    'package.json',
-  ])
+  assert.deepEqual(released.files.sort(), ['LICENSE', ...files, WORKSHOP_COVER_FILE])
+  assert.deepEqual((await extractCover(released.filename)).stdout, workshopCover)
   const { extract } = await import('tar')
   const unpacked = join(dirname(directory), 'unpacked')
   await mkdir(unpacked)
@@ -203,6 +211,26 @@ test('a CLI-created environment builds a verified release archive with its workf
   const job = await wait(await call('release_check'))
   assert.equal(job.result.integrity, released.integrity)
 
+  let archive = join(directory, released.filename)
+  if (process.platform !== 'win32') {
+    const hosted = parse(workflow).jobs.verify.steps.find(step => step.name === 'Build and verify release archive')
+    await exec('bash', ['-e', '-c', hosted.run], {
+      cwd: directory,
+      env: { ...process.env, EXPECTED_INTEGRITY: released.integrity },
+    })
+    archive = join(directory, 'release-output', released.filename)
+    const { stdout } = await exec('tar', ['-xOf', archive, `package/${WORKSHOP_COVER_FILE}`], { encoding: 'buffer' })
+    assert.deepEqual(stdout, workshopCover)
+  }
+  const git = (...args) => exec('git', args, { cwd: directory, encoding: 'buffer' })
+  await git('init', '--initial-branch=main')
+  await git('config', 'user.name', 'Test')
+  await git('config', 'user.email', 'test@example.org')
+  await git('add', 'package.json', WORKSHOP_COVER_FILE)
+  await git('commit', '-m', 'Source')
+  const { tag } = await commitGitRelease(directory, archive)
+  assert.deepEqual((await git('show', `${tag}:${WORKSHOP_COVER_FILE}`)).stdout, workshopCover)
+
   await mkdir(join(directory, 'candidates'))
   await writeFile(join(directory, 'candidates/local.tgz'), '')
   await writeFile(
@@ -215,4 +243,6 @@ test('a CLI-created environment builds a verified release archive with its workf
   await assert.rejects(run('pack', '--release'), /发行环境的依赖须使用 npm 版本范围或带 #semver: 的 Git 地址/)
   await writeFile(join(directory, 'package.json'), JSON.stringify({ ...manifest, license: undefined }))
   await assert.rejects(run('pack', '--release'), /license/)
+  await writeFile(join(directory, WORKSHOP_COVER_FILE), invalidWorkshopCover)
+  await assert.rejects(run('pack'), /WORKSHOP_COVER_INVALID/)
 })
