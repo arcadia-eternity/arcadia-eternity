@@ -11,7 +11,7 @@ description: 验证并发行 Arcadia Eternity 内容包或独立环境。适用�
 
 1. 核对包名、版本、许可证和 `LICENSE` 文件。版本或依赖有改动时，同步 `package-lock.json`。保留源项目的 `private: true`，模板会生成用于分发的清单。有工作台草稿时，确认本次要发行的修改已经保存到磁盘。独立环境发行前应把 `file:candidates/*.tgz` 替换为可分发的 npm、Git 或 HTTPS 归档依赖。
 2. MCP 提供 `release_check` 时，启动任务并用 `job_get` 等到完成。已有检查可以从 `job_list` 查找。使用 `kind=release`、`state=succeeded` 且 `stale=false` 的结果，记录 `result.filename` 和 `result.integrity`。也可在工作台选择「检查并生成发行包」，或用项目已安装且支持此命令的 SDK 执行 `arcadia-content workspace . release --execute`。
-3. 检查失败时查看任务诊断或 `job_output`。包的场景测试使用预构建归档；独立环境验证归档与其依赖的安装和准备，规则和准入另用试玩队伍验证。源码改变后重新检查，再使用新的归档和 SHA-512 摘要。需要封面或收录时，读项目内的 `skills/arcadia-content-authoring/references/workshop.md` 或 `author_reference` 的 `workshop` 主题。
+3. 检查失败时查看任务诊断或 `job_output`。包的场景测试使用预构建归档。独立环境验证归档与其依赖的安装和准备，规则和准入另用试玩队伍验证。源码改变后重新检查，再使用新的归档和 SHA-512 摘要。需要封面或收录时，读项目内的 `skills/arcadia-content-authoring/references/workshop.md` 或 `author_reference` 的 `workshop` 主题。
 
 ## 从已验证的提交发布
 

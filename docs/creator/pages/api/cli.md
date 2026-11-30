@@ -12,7 +12,7 @@
 | 检查发行归档   | `arcadia-content workspace . release --execute`                    | 记录生成的文件名、版本和完整性摘要。   |
 | 准备工坊申请表 | `arcadia-content workshop submit . --id creator.my-pack --no-open` | 检查已公开发行的版本并返回申请表地址。 |
 
-两种 `init` 都要求新目录或空目录。加 `--offline` 会跳过 npm 锁文件解析；后续安装和准备仍需本机或缓存中的依赖。已有项目按 `author_reference` 的 `tool-workflows` 指南或项目内同名参考文件增量更新。
+两种 `init` 都要求新目录或空目录。加 `--offline` 会跳过 npm 锁文件解析。后续安装和准备仍需本机或缓存中的依赖。已有项目按 `author_reference` 的 `tool-workflows` 指南或项目内同名参考文件增量更新。
 
 ## 把命令交给外部工具
 
