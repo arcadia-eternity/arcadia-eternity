@@ -1,17 +1,36 @@
 import { execFile } from 'node:child_process'
-import { statSync } from 'node:fs'
-import { copyFile, lstat, mkdir, mkdtemp, readFile, realpath, rename, rm, writeFile } from 'node:fs/promises'
+import { constants, statSync } from 'node:fs'
+import {
+  copyFile,
+  lstat,
+  mkdir,
+  mkdtemp,
+  open,
+  readdir,
+  readFile,
+  realpath,
+  rename,
+  rm,
+  writeFile,
+} from 'node:fs/promises'
 import { basename, dirname, isAbsolute, join, relative, resolve } from 'node:path'
 import { promisify } from 'node:util'
 import type { Stats } from 'node:fs'
 import {
   compileEffectModule,
+  createWorkshopCoverThumbnail,
   emptyNpmContentHost,
+  hasExactWorkshopCoverFile,
   parseNpmPackOutput,
   prepareNpmProject,
   resolveNpmInvocation,
   npmProcessEnvironment,
 } from '@arcadia-eternity/pack-loader/node'
+import {
+  WORKSHOP_COVER_FILE,
+  WORKSHOP_COVER_MAX_BYTES,
+  WORKSHOP_COVER_THUMB_FILE,
+} from '@arcadia-eternity/pack-loader/workshop'
 import type { PresentationManifest } from '@arcadia-eternity/schema'
 import { AuthorWorkspace, type PackageManifest } from './workspace.ts'
 import { ProjectTeams } from './project-teams.ts'
@@ -21,6 +40,7 @@ import { releasePayload, normalizeReleaseArchive, requireClientRange } from '../
 import { ManagedProjects } from './managed-projects.ts'
 import { errorCode } from './types.ts'
 import { isDependencySpec } from './dependency-specs.ts'
+import { contentError } from './workspace-materials.ts'
 
 const exec = promisify(execFile)
 const artifactFile = 'dist/arcadia-effects.json'
@@ -76,6 +96,40 @@ const sameFile = (before: Stats, after: Stats) =>
   before.mtimeMs === after.mtimeMs &&
   before.ctimeMs === after.ctimeMs &&
   before.ino === after.ino
+
+async function captureWorkshopCover(root: string, sources: Map<string, CapturedSource>): Promise<Map<string, Buffer>> {
+  if (!hasExactWorkshopCoverFile(await readdir(root))) return new Map()
+  const path = join(root, WORKSHOP_COVER_FILE)
+  const info = await lstat(path)
+  if (!info.isFile() || info.size > WORKSHOP_COVER_MAX_BYTES)
+    throw contentError('WORKSHOP_COVER_INVALID', `${WORKSHOP_COVER_FILE} must be a regular file of at most 1 MiB`)
+
+  const file = await open(path, constants.O_RDONLY | (constants.O_NOFOLLOW ?? 0) | (constants.O_NONBLOCK ?? 0))
+  try {
+    const opened = await file.stat()
+    if (!opened.isFile() || opened.dev !== info.dev || !sameFile(info, opened))
+      fail(`Package source changed during capture: ${path}`)
+    const bytes = Buffer.alloc(info.size + 1)
+    let length = 0
+    while (length < bytes.length) {
+      const { bytesRead } = await file.read(bytes, length, bytes.length - length, length)
+      if (!bytesRead) break
+      length += bytesRead
+    }
+    if (length !== info.size || !sameFile(info, await file.stat()))
+      fail(`Package source changed during capture: ${path}`)
+    const cover = bytes.subarray(0, length)
+    const thumbnail = await createWorkshopCoverThumbnail(cover)
+    sources.set(path, { path, canonical: path, info })
+    return new Map([
+      [WORKSHOP_COVER_FILE, cover],
+      [WORKSHOP_COVER_THUMB_FILE, thumbnail],
+    ])
+  } finally {
+    await file.close()
+  }
+}
+
 async function verifyCapture(sources: Map<string, CapturedSource>) {
   for (const source of sources.values()) {
     const after = await lstat(source.path)
@@ -195,12 +249,17 @@ export async function packEnvironmentProject(directory: string, { release = fals
     const payload = join(temporary, 'package')
     await mkdir(payload)
     const captured = new Map<string, CapturedSource>()
+    const coverFiles = await captureWorkshopCover(workspace.root, captured)
     for (const file of files) {
       const source = await sourceFile(workspace.root, file)
       captured.set(source.path, source)
       const target = join(payload, file)
       await mkdir(dirname(target), { recursive: true })
       await copyFile(source.path, target)
+    }
+    for (const [file, bytes] of coverFiles) {
+      files.add(file)
+      await writeFile(join(payload, file), bytes)
     }
     const repository = release ? releaseRepository(manifest.repository) : undefined
     const recipe = {
@@ -260,11 +319,16 @@ export async function packBuiltProject(
   const manifestText = await readFile(join(root, 'package.json'), 'utf8')
   const manifest = JSON.parse(manifestText) as PackageManifest & { name: string }
   if (!release && manifest.arcadia) requireClientRange(manifest)
+  const sources = new Map<string, CapturedSource>()
+  const coverFiles = await captureWorkshopCover(root, sources)
   const preview = parseNpmPackOutput(
     String((await npm(root, ['pack', '--dry-run', '--ignore-scripts', '--json'], cache)).stdout),
   )[0]
   if (!preview || preview.files.length > 50000) fail('npm returned an invalid package file list')
   const included = new Set<string>(preview.files.map((file: { path: string }) => packagePath(file.path)))
+  included.delete(WORKSHOP_COVER_FILE)
+  for (const file of included) if (file.toLowerCase() === WORKSHOP_COVER_THUMB_FILE) included.delete(file)
+  for (const file of coverFiles.keys()) included.add(file)
   if (!included.has('package.json')) fail('npm omitted the package manifest')
   let presentation: PresentationManifest | undefined
   try {
@@ -303,6 +367,7 @@ export async function packBuiltProject(
   for (const file of included)
     if ((!release && file.startsWith('dist/')) || distributionMetadata.test(file)) distributed.add(file)
   for (const file of required) distributed.add(file)
+  for (const file of coverFiles.keys()) distributed.add(file)
 
   const releasePackage = release ? releasePayload(manifest, included, presentation) : undefined
   if (releasePackage) {
@@ -315,12 +380,16 @@ export async function packBuiltProject(
   const temporary = await mkdtemp(join(await stagingRoot(root), 'publish-'))
   const payload = join(temporary, 'package'),
     output = join(temporary, 'output')
-  const sources = new Map<string, CapturedSource>()
   try {
     await mkdir(payload)
     await mkdir(output)
     const staged = releasePackage ?? structuredClone(manifest)
     for (const file of distributed) {
+      const cover = coverFiles.get(file)
+      if (cover) {
+        await writeFile(join(payload, file), cover)
+        continue
+      }
       const source = await sourceFile(root, file)
       sources.set(source.path, source)
       await mkdir(dirname(join(payload, file)), { recursive: true })

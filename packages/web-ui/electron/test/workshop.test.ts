@@ -175,6 +175,38 @@ test('lists live versions without revoked ones', async () => {
   await assert.rejects(workshop.request({ action: 'versions', name: '@demo/other' }), /WORKSHOP_PROJECT_UNKNOWN/)
 })
 
+test('rejects an expected version source replaced by a refreshed index before listing releases', async () => {
+  const oldSource = 'https://github.com/demo/pets'
+  const newSource = 'https://github.com/demo/new-pets'
+  const r = registry()
+  const calls: string[] = []
+  const workshop = new DesktopWorkshop({
+    directory: join(root, 'version-sources'),
+    host: host().host,
+    ...r,
+    versions: async item => {
+      if (item.source.type === 'git') calls.push(item.source.url)
+      return versions()
+    },
+  })
+  const lookup = { action: 'versions' as const, name: '@demo/pets' }
+  const expected = { versions: await versions() }
+  await workshop.request({ action: 'view' })
+  assert.deepEqual(await workshop.request({ ...lookup, expectedSource: oldSource }), expected)
+
+  const changed = registry([], {
+    projects: [project('demo.pets', 'package', '@demo/pets', { type: 'git', url: newSource })],
+  })
+  const indexUrl = r.officialSites[0] + 'index.json'
+  r.files.set(indexUrl, changed.files.get(indexUrl)!)
+  await workshop.request({ action: 'refresh' })
+  await assert.rejects(workshop.request({ ...lookup, expectedSource: oldSource }), /WORKSHOP_VERSION_SOURCE_CHANGED/)
+  assert.deepEqual(calls, [oldSource])
+  assert.deepEqual(await workshop.request({ ...lookup, expectedSource: newSource }), expected)
+  assert.deepEqual(await workshop.request(lookup), expected)
+  assert.deepEqual(calls, [oldSource, newSource, newSource])
+})
+
 test('checks the sources an environment locks and resolves at apply time', async () => {
   const r = registry()
   const lock = {

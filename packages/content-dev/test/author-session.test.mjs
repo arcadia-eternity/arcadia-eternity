@@ -1,12 +1,19 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { copyFile, mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
+import { execFile } from 'node:child_process'
+import { copyFile, mkdir, mkdtemp, readFile, readdir, rm, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { tmpdir } from 'node:os'
+import { promisify } from 'node:util'
 import { createSourceProject, openAuthorSession } from '../src/author-api.ts'
 import { Client } from '@modelcontextprotocol/sdk/client/index.js'
 import { StdioClientTransport } from '@modelcontextprotocol/sdk/client/stdio.js'
 import { fileURLToPath } from 'node:url'
+import { WORKSHOP_COVER_FILE, WORKSHOP_COVER_THUMB_FILE } from '@arcadia-eternity/pack-loader/workshop'
+import { createWorkshopCoverThumbnail } from '@arcadia-eternity/pack-loader/node'
+import { invalidWorkshopCover, workshopCover } from './fixtures/workshop-cover.mjs'
+
+const exec = promisify(execFile)
 
 async function finish(session, kind) {
   let job = await session.jobs.start({ kind })
@@ -96,6 +103,49 @@ test(
     assert.ok(failed.diagnostics.some(error => error.file === 'src/bad.ts' && error.line === 1))
   },
 )
+test(
+  'the hosted content template preserves the cover and matches the SDK release bytes',
+  { timeout: 90000 },
+  async t => {
+    const temporary = await mkdtemp(join(tmpdir(), 'arcadia-hosted-cover-'))
+    t.after(() => rm(temporary, { recursive: true, force: true }))
+    const root = join(temporary, 'release-cover')
+    await createSourceProject(root, 'release-cover')
+    await writeFile(join(root, WORKSHOP_COVER_FILE), workshopCover)
+
+    const cli = fileURLToPath(new URL('../bin/arcadia-content.mjs', import.meta.url))
+    const { stdout } = await exec(process.execPath, [cli, 'pack', '--release'], { cwd: root })
+    const marker = stdout.split('\n').find(line => line.startsWith('ARCADIA_RESULT='))
+    const { filename, integrity } = JSON.parse(marker.slice('ARCADIA_RESULT='.length))
+    const env = { ...process.env, EXPECTED_INTEGRITY: integrity }
+    // The hosted script expects TAP from its scenario runner, outside this test worker's protocol.
+    delete env.NODE_TEST_CONTEXT
+    await exec(process.execPath, ['.github/scripts/verify-release.mjs'], {
+      cwd: root,
+      env,
+    })
+    const output = join(root, 'release-output')
+    assert.deepEqual((await readdir(output)).sort(), ['SHA512SUMS', filename].sort())
+    const { stdout: coverBytes } = await exec(
+      'tar',
+      ['-xOf', join(output, filename), `package/${WORKSHOP_COVER_FILE}`],
+      { encoding: 'buffer' },
+    )
+    assert.deepEqual(coverBytes, workshopCover)
+    const { stdout: thumbBytes } = await exec(
+      'tar',
+      ['-xOf', join(output, filename), `package/${WORKSHOP_COVER_THUMB_FILE}`],
+      { encoding: 'buffer' },
+    )
+    assert.deepEqual(thumbBytes, await createWorkshopCoverThumbnail(workshopCover))
+
+    await writeFile(join(root, WORKSHOP_COVER_FILE), invalidWorkshopCover)
+    await assert.rejects(exec(process.execPath, ['.github/scripts/verify-release.mjs'], { cwd: root, env }), error =>
+      /WORKSHOP_COVER_INVALID/.test(error.stderr),
+    )
+  },
+)
+
 test('MCP uses the same file versions and diagnostics, and execution is opt-in', { timeout: 15000 }, async t => {
   const root = await mkdtemp(join(tmpdir(), 'arcadia-author-mcp-'))
   await mkdir(join(root, 'data/skills'), { recursive: true })

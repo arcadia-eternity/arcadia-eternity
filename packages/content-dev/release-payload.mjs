@@ -2,14 +2,15 @@
 import { createHash } from 'node:crypto'
 import { readFile, writeFile } from 'node:fs/promises'
 import { gunzipSync } from 'node:zlib'
-import { gzipSync } from 'fflate'
 import { createRequire } from 'node:module'
 import { pathToFileURL } from 'node:url'
-const require = createRequire(import.meta.url)
-const sdkRequire = createRequire(require.resolve('@arcadia-eternity/content-sdk'))
-const { valid, validRange } = sdkRequire('semver')
-const { isDependencySpec } = await import(
-  pathToFileURL(sdkRequire.resolve('@arcadia-eternity/pack-loader/workshop')).href
+// The template copies this script into the author project. Resolve dependencies from its pinned SDK.
+const fromProject = createRequire(import.meta.url)
+const require = createRequire(fromProject.resolve('@arcadia-eternity/content-sdk'))
+const { gzipSync } = require('fflate')
+const { valid, validRange } = require('semver')
+const { isDependencySpec, WORKSHOP_COVER_FILE, WORKSHOP_COVER_THUMB_FILE } = await import(
+  pathToFileURL(require.resolve('@arcadia-eternity/pack-loader/workshop')).href
 )
 
 export function requireClientRange(source) {
@@ -60,9 +61,16 @@ export function releasePayload(source, included, presentation) {
   if (arcadia.effects) arcadia.effectArtifact = 'dist/arcadia-effects.json'
   delete arcadia.effects
   delete arcadia.effectSources
+  const includedFiles = new Set(included)
   const files = new Set(
-    [...included].filter(file => /^(?:package\.json|readme(?:\..+)?|licen[cs]e(?:\..+)?|notice(?:\..+)?)$/i.test(file)),
+    [...includedFiles].filter(
+      file =>
+        file === WORKSHOP_COVER_FILE ||
+        /^(?:package\.json|readme(?:\..+)?|licen[cs]e(?:\..+)?|notice(?:\..+)?)$/i.test(file),
+    ),
   )
+  if (WORKSHOP_COVER_THUMB_FILE && files.has(WORKSHOP_COVER_FILE) && includedFiles.has(WORKSHOP_COVER_THUMB_FILE))
+    files.add(WORKSHOP_COVER_THUMB_FILE)
   for (const file of [
     arcadia.content,
     arcadia.presentation,

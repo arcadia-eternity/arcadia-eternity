@@ -3,6 +3,7 @@ import { createPinia } from 'pinia'
 import { createMemoryHistory, createRouter, RouterView } from 'vue-router'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import AuthorWorkspacePage from '../AuthorWorkspacePage.vue'
+import AuthorCoverEditor from '../AuthorCoverEditor.vue'
 import type { AuthorJob, AuthorSnapshot, SourceProject } from '../types'
 
 const project: SourceProject = { id: 'source-project', name: '测试内容包', directory: '/test/project' }
@@ -38,6 +39,7 @@ async function openWorkspace(receipts: AuthorJob[] = [pack], identity = snapshot
     finishInstall = resolve
   })
   const current = { ...snapshot, project: identity, arcadiaRange: '^4.6.0' }
+  const coverResponses: unknown[] = []
   const author = vi.fn(async (input: Record<string, unknown>) => {
     switch (input.action) {
       case 'list':
@@ -51,6 +53,8 @@ async function openWorkspace(receipts: AuthorJob[] = [pack], identity = snapshot
         return { result: null }
       case 'jobs':
         return { result: receipts }
+      case 'workshop-cover':
+        return { result: coverResponses.shift() ?? null }
       case 'start':
         return { result: { ...pack, jobId: 'rebuilt', state: 'running' } }
       case 'install-built-author-pack':
@@ -81,7 +85,7 @@ async function openWorkspace(receipts: AuthorJob[] = [pack], identity = snapshot
     { timeout: 2500 },
   )
   const button = wrapper.findAll('button').find(button => button.text().endsWith(label))!
-  return { wrapper, router, button, author, finishInstall, current }
+  return { wrapper, router, button, author, finishInstall, current, coverResponses }
 }
 
 it('blocks leaving during installation, then opens environments with the installed package', async () => {
@@ -209,5 +213,120 @@ it('builds a standalone environment archive without installing it as a content p
     expect(author).not.toHaveBeenCalledWith(expect.objectContaining({ action: 'install-built-author-pack' }))
   } finally {
     wrapper.unmount()
+  }
+})
+
+it.each([
+  ['package', snapshot.project],
+  ['environment', { kind: 'environment', id: 'league' }],
+] as const)('renders and edits the %s cover through the registered project action', async (kind, identity) => {
+  const { wrapper, author, coverResponses } = await openWorkspace(kind === 'package' ? [pack] : [], identity)
+  try {
+    const editor = wrapper.get('section.settings-group[aria-labelledby]')
+    const request = { action: 'workshop-cover', id: project.id }
+    expect(author).toHaveBeenCalledWith({ ...request, operation: 'read' })
+    expect(editor.find('img').exists()).toBe(false)
+
+    const select = editor.get('button')
+    expect(select.text()).toBe('选择封面')
+    await select.trigger('click')
+    await flushPromises()
+    expect(editor.find('img').exists()).toBe(false)
+
+    const preview = 'data:image/png;base64,iVBORw0KGgo='
+    coverResponses.push({ preview })
+    await select.trigger('click')
+    await flushPromises()
+    expect(author).toHaveBeenLastCalledWith({ ...request, operation: 'select' })
+    expect(editor.get('img').attributes('src')).toBe(preview)
+    expect(editor.get('button').text()).toBe('替换封面')
+
+    await editor.get('button').trigger('click')
+    await flushPromises()
+    expect(editor.get('img').attributes('src')).toBe(preview)
+
+    coverResponses.push({ preview: null })
+    await editor.findAll('button')[1].trigger('click')
+    await flushPromises()
+    expect(author).toHaveBeenLastCalledWith({ ...request, operation: 'remove' })
+    expect(editor.find('img').exists()).toBe(false)
+    expect(editor.get('button').text()).toBe('选择封面')
+  } finally {
+    wrapper.unmount()
+  }
+})
+
+it('coalesces cover watcher changes during a pending selection and refreshes after cancellation', async () => {
+  type Desktop = NonNullable<Window['arcadiaDesktop']>
+  let changed: Parameters<NonNullable<Desktop['onAuthorChanged']>>[0] | undefined
+  const selection = Promise.withResolvers<{ result: null }>()
+  const preview = 'data:image/png;base64,iVBORw0KGgo='
+  const author = vi
+    .fn()
+    .mockResolvedValueOnce({ result: { preview: null } })
+    .mockReturnValueOnce(selection.promise)
+    .mockResolvedValueOnce({ result: { preview } })
+  window.arcadiaDesktop = {
+    author,
+    onAuthorChanged: (callback: NonNullable<typeof changed>) => {
+      changed = callback
+      return () => {
+        changed = undefined
+      }
+    },
+  } as unknown as Desktop
+  const editor = mount(AuthorCoverEditor, { props: { project: project.id, disabled: false } })
+  try {
+    await flushPromises()
+    await editor.get('button').trigger('click')
+    changed?.({ id: project.id, type: 'change', file: 'workshop-cover.png' })
+    changed?.({ id: project.id, type: 'rescan' })
+    expect(author).toHaveBeenCalledTimes(2)
+    selection.resolve({ result: null })
+    await flushPromises()
+    expect(author).toHaveBeenCalledTimes(3)
+    expect(author).toHaveBeenLastCalledWith({ action: 'workshop-cover', id: project.id, operation: 'read' })
+    expect(editor.get('img').attributes('src')).toBe(preview)
+  } finally {
+    editor.unmount()
+  }
+})
+
+it('clears stale preview and removal controls when a case-variant watcher event reveals a filename conflict', async () => {
+  type Desktop = NonNullable<Window['arcadiaDesktop']>
+  let changed: Parameters<NonNullable<Desktop['onAuthorChanged']>>[0] | undefined
+  const preview = 'data:image/png;base64,iVBORw0KGgo='
+  const author = vi
+    .fn()
+    .mockResolvedValueOnce({ result: { preview } })
+    .mockResolvedValueOnce({ error: { code: 'WORKSHOP_COVER_CASE_CONFLICT', message: '封面文件名大小写冲突' } })
+    .mockResolvedValueOnce({ result: { preview } })
+  window.arcadiaDesktop = {
+    author,
+    onAuthorChanged: (callback: NonNullable<typeof changed>) => {
+      changed = callback
+      return () => {
+        changed = undefined
+      }
+    },
+  } as unknown as Desktop
+  const editor = mount(AuthorCoverEditor, { props: { project: project.id, disabled: false } })
+  try {
+    await flushPromises()
+    expect(editor.get('img').attributes('src')).toBe(preview)
+    expect(editor.findAll('button').map(button => button.text())).toContain('移除封面')
+
+    changed?.({ id: project.id, type: 'add', file: 'Workshop-Cover.PNG' })
+    await flushPromises()
+    expect(editor.get('[role="alert"]').text()).toBe('封面文件名大小写冲突')
+    expect(editor.find('img').exists()).toBe(false)
+    expect(editor.findAll('button').map(button => button.text())).toEqual(['选择封面'])
+
+    changed?.({ id: project.id, type: 'unlink', file: 'Workshop-Cover.PNG' })
+    await flushPromises()
+    expect(editor.find('[role="alert"]').exists()).toBe(false)
+    expect(editor.get('img').attributes('src')).toBe(preview)
+  } finally {
+    editor.unmount()
   }
 })
