@@ -9,7 +9,8 @@ import { createSourceProject, openAuthorSession } from '../src/author-api.ts'
 import { Client } from '@modelcontextprotocol/sdk/client/index.js'
 import { StdioClientTransport } from '@modelcontextprotocol/sdk/client/stdio.js'
 import { fileURLToPath } from 'node:url'
-import { WORKSHOP_COVER_FILE } from '@arcadia-eternity/pack-loader/workshop'
+import { WORKSHOP_COVER_FILE, WORKSHOP_COVER_THUMB_FILE } from '@arcadia-eternity/pack-loader/workshop'
+import { createWorkshopCoverThumbnail } from '@arcadia-eternity/pack-loader/node'
 import { invalidWorkshopCover, workshopCover } from './fixtures/workshop-cover.mjs'
 
 const exec = promisify(execFile)
@@ -131,6 +132,12 @@ test(
       { encoding: 'buffer' },
     )
     assert.deepEqual(coverBytes, workshopCover)
+    const { stdout: thumbBytes } = await exec(
+      'tar',
+      ['-xOf', join(output, filename), `package/${WORKSHOP_COVER_THUMB_FILE}`],
+      { encoding: 'buffer' },
+    )
+    assert.deepEqual(thumbBytes, await createWorkshopCoverThumbnail(workshopCover))
 
     await writeFile(join(root, WORKSHOP_COVER_FILE), invalidWorkshopCover)
     await assert.rejects(exec(process.execPath, ['.github/scripts/verify-release.mjs'], { cwd: root, env }), error =>

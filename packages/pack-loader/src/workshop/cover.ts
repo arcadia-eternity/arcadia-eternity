@@ -3,6 +3,9 @@ import { fail } from './encoding'
 export const WORKSHOP_COVER_FILE = 'workshop-cover.png'
 export const WORKSHOP_COVER_MAX_BYTES = 1024 * 1024
 export const WORKSHOP_COVER_MAX_DIMENSION = 4096
+export const WORKSHOP_COVER_THUMB_FILE = 'workshop-cover-thumb.png'
+export const WORKSHOP_COVER_THUMB_MAX_BYTES = 64 * 1024
+export const WORKSHOP_COVER_THUMB_MAX_DIMENSION = 480
 
 const pngSignature = [137, 80, 78, 71, 13, 10, 26, 10]
 const bitDepths = [[1, 2, 4, 8, 16], [], [8, 16], [1, 2, 4, 8], [8, 16], [], [8, 16]]

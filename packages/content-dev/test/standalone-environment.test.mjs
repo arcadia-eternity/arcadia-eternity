@@ -8,7 +8,8 @@ import { fileURLToPath } from 'node:url'
 import { promisify } from 'node:util'
 import { Client } from '@modelcontextprotocol/sdk/client/index.js'
 import { StdioClientTransport } from '@modelcontextprotocol/sdk/client/stdio.js'
-import { WORKSHOP_COVER_FILE } from '@arcadia-eternity/pack-loader/workshop'
+import { WORKSHOP_COVER_FILE, WORKSHOP_COVER_THUMB_FILE } from '@arcadia-eternity/pack-loader/workshop'
+import { createWorkshopCoverThumbnail } from '@arcadia-eternity/pack-loader/node'
 import { parse } from 'yaml'
 import { commitGitRelease } from '../src/release-branch.ts'
 import { invalidWorkshopCover, workshopCover } from './fixtures/workshop-cover.mjs'
@@ -187,17 +188,21 @@ test('a CLI-created environment builds a verified release archive with its workf
   manifest.repository = { type: 'git', url: 'git+https://github.com/demo/local-cup.git' }
   await writeFile(join(directory, 'package.json'), JSON.stringify(manifest, null, 2) + '\n')
   const files = ['debug/teams/blue.yaml', 'debug/teams/orange.yaml', 'package.json']
+  await writeFile(join(directory, WORKSHOP_COVER_THUMB_FILE), 'stale thumbnail')
   assert.deepEqual(outputResult(await run('pack')).files.sort(), files)
   await writeFile(join(directory, WORKSHOP_COVER_FILE), workshopCover)
   const packed = outputResult(await run('pack'))
-  assert.deepEqual(packed.files.sort(), [...files, WORKSHOP_COVER_FILE])
-  const extractCover = filename =>
-    exec('tar', ['-xOf', join(directory, filename), `package/${WORKSHOP_COVER_FILE}`], { encoding: 'buffer' })
+  assert.deepEqual(packed.files.sort(), [...files, WORKSHOP_COVER_THUMB_FILE, WORKSHOP_COVER_FILE])
+  const extractCover = (filename, file = WORKSHOP_COVER_FILE) =>
+    exec('tar', ['-xOf', join(directory, filename), `package/${file}`], { encoding: 'buffer' })
+  const thumbnail = await createWorkshopCoverThumbnail(workshopCover)
   assert.deepEqual((await extractCover(packed.filename)).stdout, workshopCover)
+  assert.deepEqual((await extractCover(packed.filename, WORKSHOP_COVER_THUMB_FILE)).stdout, thumbnail)
   const released = outputResult(await run('pack', '--release'))
   assert.equal(released.verifiedRelease, true)
-  assert.deepEqual(released.files.sort(), ['LICENSE', ...files, WORKSHOP_COVER_FILE])
+  assert.deepEqual(released.files.sort(), ['LICENSE', ...files, WORKSHOP_COVER_THUMB_FILE, WORKSHOP_COVER_FILE])
   assert.deepEqual((await extractCover(released.filename)).stdout, workshopCover)
+  assert.deepEqual((await extractCover(released.filename, WORKSHOP_COVER_THUMB_FILE)).stdout, thumbnail)
   const { extract } = await import('tar')
   const unpacked = join(dirname(directory), 'unpacked')
   await mkdir(unpacked)
@@ -230,6 +235,7 @@ test('a CLI-created environment builds a verified release archive with its workf
   await git('commit', '-m', 'Source')
   const { tag } = await commitGitRelease(directory, archive)
   assert.deepEqual((await git('show', `${tag}:${WORKSHOP_COVER_FILE}`)).stdout, workshopCover)
+  assert.deepEqual((await git('show', `${tag}:${WORKSHOP_COVER_THUMB_FILE}`)).stdout, thumbnail)
 
   await mkdir(join(directory, 'candidates'))
   await writeFile(join(directory, 'candidates/local.tgz'), '')

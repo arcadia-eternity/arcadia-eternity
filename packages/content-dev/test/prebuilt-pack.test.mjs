@@ -11,8 +11,16 @@ import { promisify } from 'node:util'
 import { fileURLToPath } from 'node:url'
 import { create, extract } from 'tar'
 import { nativeBuildIdentity } from '@arcadia-eternity/battle/build'
-import { prepareNpmProject, resolveNpmInvocation } from '@arcadia-eternity/pack-loader/node'
-import { WORKSHOP_COVER_FILE, WORKSHOP_COVER_MAX_BYTES } from '@arcadia-eternity/pack-loader/workshop'
+import {
+  createWorkshopCoverThumbnail,
+  prepareNpmProject,
+  resolveNpmInvocation,
+} from '@arcadia-eternity/pack-loader/node'
+import {
+  WORKSHOP_COVER_FILE,
+  WORKSHOP_COVER_MAX_BYTES,
+  WORKSHOP_COVER_THUMB_FILE,
+} from '@arcadia-eternity/pack-loader/workshop'
 import sdk from '../package.json' with { type: 'json' }
 import { packBuiltProject } from '../src/pack-project.ts'
 import { commitGitRelease } from '../src/release-branch.ts'
@@ -151,17 +159,28 @@ test('normal packaging and the release-template file list include the root cover
   manifest.license = 'MIT'
   await writeFile(join(project, 'package.json'), JSON.stringify(manifest))
   await writeFile(join(project, 'LICENSE'), 'MIT\n')
+  await writeFile(join(project, WORKSHOP_COVER_THUMB_FILE), 'stale thumbnail')
   await writeFile(join(project, WORKSHOP_COVER_FILE), workshopCover)
   const packed = await packBuiltProject(project, { cache })
   const archive = join(project, packed.filename)
   const extract = entry => exec('tar', ['-xOf', archive, `package/${entry}`], { encoding: 'buffer' })
   assert.deepEqual((await extract(WORKSHOP_COVER_FILE)).stdout, workshopCover)
+  assert.deepEqual((await extract(WORKSHOP_COVER_THUMB_FILE)).stdout, await createWorkshopCoverThumbnail(workshopCover))
+  assert.equal(await readFile(join(project, WORKSHOP_COVER_THUMB_FILE), 'utf8'), 'stale thumbnail')
   const staged = JSON.parse((await extract('package.json')).stdout)
   const workflowFiles = releasePayload(
     staged,
     packed.files.map(file => file.path),
   ).files
   assert.ok(workflowFiles.includes(WORKSHOP_COVER_FILE))
+  assert.ok(workflowFiles.includes(WORKSHOP_COVER_THUMB_FILE))
+})
+
+test('ordinary packs omit a source thumbnail when the original is missing', async t => {
+  const { project, cache } = await fixture(t, { files: ['dist', WORKSHOP_COVER_THUMB_FILE] })
+  await writeFile(join(project, WORKSHOP_COVER_THUMB_FILE), workshopCover)
+  const packed = await packBuiltProject(project, { cache })
+  assert.ok(!packed.files.some(file => [WORKSHOP_COVER_FILE, WORKSHOP_COVER_THUMB_FILE].includes(file.path)))
 })
 
 test('packing rejects an invalid or oversized cover and refuses even a dangling cover symlink', async t => {
@@ -384,10 +403,16 @@ test('release mode prepares the staged archive and preserves the private author 
     'dist/arcadia-effects.json',
     'dist/content.json',
     'package.json',
+    WORKSHOP_COVER_THUMB_FILE,
     WORKSHOP_COVER_FILE,
   ])
   const archive = join(project, packed.filename)
   const entry = `package/${WORKSHOP_COVER_FILE}`
+  const thumbnail = await createWorkshopCoverThumbnail(workshopCover)
+  assert.deepEqual(
+    (await exec('tar', ['-xOf', archive, `package/${WORKSHOP_COVER_THUMB_FILE}`], { encoding: 'buffer' })).stdout,
+    thumbnail,
+  )
   assert.deepEqual((await exec('tar', ['-xOf', archive, entry], { encoding: 'buffer' })).stdout, workshopCover)
   const git = (...args) => exec('git', args, { cwd: project, encoding: 'buffer' })
   await git('init', '--initial-branch=main')
@@ -402,8 +427,16 @@ test('release mode prepares the staged archive and preserves the private author 
   const invalidArchive = join(cache, 'invalid.tgz')
   await create({ file: invalidArchive, cwd: unpacked, gzip: true }, ['package'])
   await assert.rejects(commitGitRelease(project, invalidArchive), { code: 'WORKSHOP_COVER_INVALID' })
+  await rm(join(unpacked, entry))
+  await create({ file: invalidArchive, cwd: unpacked, gzip: true }, ['package'])
+  await assert.rejects(commitGitRelease(project, invalidArchive), /requires workshop-cover\.png/)
+  await writeFile(join(unpacked, entry), workshopCover)
+  await writeFile(join(unpacked, 'package', WORKSHOP_COVER_THUMB_FILE), invalidWorkshopCover)
+  await create({ file: invalidArchive, cwd: unpacked, gzip: true }, ['package'])
+  await assert.rejects(commitGitRelease(project, invalidArchive), { code: 'WORKSHOP_COVER_INVALID' })
   const gitRelease = await commitGitRelease(project, archive)
   assert.deepEqual((await git('show', `${gitRelease.tag}:${WORKSHOP_COVER_FILE}`)).stdout, workshopCover)
+  assert.deepEqual((await git('show', `${gitRelease.tag}:${WORKSHOP_COVER_THUMB_FILE}`)).stdout, thumbnail)
   const published = JSON.parse((await exec('tar', ['-xOf', archive, 'package/package.json'])).stdout)
   assert.deepEqual(published.repository, { type: 'git', url: 'git+https://github.com/example/pack.git' })
   for (const field of ['private', 'scripts', 'devDependencies']) assert.equal(published[field], undefined)

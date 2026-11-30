@@ -29,9 +29,11 @@ GitHub Release 附件等 HTTPS `.tgz` 地址也可作为依赖写法，锁文件
 
 内容包和独立环境都可在源码项目根目录提交 `workshop-cover.png`。文件名须全小写，图片须为静态 PNG，最大 1 MiB，宽高各不超过 4096 像素。`arcadia-content pack` 和 `pack --release` 会检查该文件并把原始字节放在归档根目录，即使 `package.json` 的 `files` 未列出它。发行工作流用同一归档发布 npm 包和 Git 发行标签。
 
-工坊按所浏览的发行版本读取封面。公开 npm 包和公开 GitHub 仓库可通过版本限定的 jsDelivr 文件地址展示封面。没有封面的版本使用默认图案。更换或移除封面时提交文件变更并发布新版本即可，无需修改工坊收录声明。
+打包时自动从原图生成归档根目录的 `workshop-cover-thumb.png`。缩略图保持宽高比，不放大原图，宽高各不超过 480 像素，最大 64 KiB。复杂图片会缩小到符合大小限制，源码项目中的同名缩略图不会进入归档。
 
-已有项目需升级锁定的创作 SDK。使用旧版内容包模板的项目还需更新 `.github/scripts/release-payload.mjs`，让 GitHub Actions 重新打包时保留封面。独立环境模板直接运行 SDK 的 `pack --release`。
+工坊按所浏览的发行版本读取封面。公开 npm 包和公开 GitHub 仓库可通过版本限定的 jsDelivr 文件地址展示封面。旧版本可继续使用当时的原图，新版本会提供缩略图。没有封面的版本使用默认图案。更换或移除封面时提交原图变更并发布新版本即可，无需修改工坊收录声明。
+
+已有项目需升级锁定的创作 SDK。使用旧版内容包模板的项目还需更新 `.github/scripts/release-payload.mjs`，让 GitHub Actions 重新打包时保留原图和缩略图。独立环境模板直接运行 SDK 的 `pack --release`。
 
 ## 安装与锁定
 

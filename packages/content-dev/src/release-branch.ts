@@ -5,8 +5,12 @@ import { dirname, join, resolve } from 'node:path'
 import { Readable } from 'node:stream'
 import { promisify } from 'node:util'
 import { parseArgs } from 'node:util'
-import { WORKSHOP_COVER_FILE } from '@arcadia-eternity/pack-loader/workshop'
-import { hasExactWorkshopCoverFile, validateWorkshopCoverPixels } from '@arcadia-eternity/pack-loader/node'
+import { WORKSHOP_COVER_FILE, WORKSHOP_COVER_THUMB_FILE } from '@arcadia-eternity/pack-loader/workshop'
+import {
+  hasExactWorkshopCoverFile,
+  validateWorkshopCoverPixels,
+  validateWorkshopCoverThumbnail,
+} from '@arcadia-eternity/pack-loader/node'
 import { valid } from 'semver'
 import { tarFiles } from './managed-sources.ts'
 import { isRecord } from './types.ts'
@@ -73,9 +77,17 @@ export async function commitGitRelease(
   })
   if (!files.length || files.some(file => !file.name.startsWith('package/')))
     throw contentError('RELEASE_ARCHIVE_INVALID')
-  if (hasExactWorkshopCoverFile(files.map(file => file.name.slice('package/'.length)))) {
-    const cover = files.find(file => file.name === `package/${WORKSHOP_COVER_FILE}`)!
-    await validateWorkshopCoverPixels(cover.bytes)
+  hasExactWorkshopCoverFile(files.map(file => file.name.slice('package/'.length)))
+  const cover = files.find(file => file.name === `package/${WORKSHOP_COVER_FILE}`)
+  const thumbnailPath = `package/${WORKSHOP_COVER_THUMB_FILE}`
+  const thumbnail = files.find(file => file.name.toLowerCase() === thumbnailPath)
+  if (cover) await validateWorkshopCoverPixels(cover.bytes)
+  if (thumbnail) {
+    if (thumbnail.name !== thumbnailPath)
+      throw contentError('WORKSHOP_COVER_INVALID', `${WORKSHOP_COVER_THUMB_FILE} must use the exact lowercase filename`)
+    if (!cover)
+      throw contentError('WORKSHOP_COVER_INVALID', `${WORKSHOP_COVER_THUMB_FILE} requires ${WORKSHOP_COVER_FILE}`)
+    await validateWorkshopCoverThumbnail(thumbnail.bytes, cover.bytes)
   }
   const manifestFile = files.find(file => file.name === 'package/package.json')
   const manifest: unknown = manifestFile && JSON.parse(manifestFile.bytes.toString('utf8'))
