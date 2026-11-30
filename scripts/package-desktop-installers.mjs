@@ -15,7 +15,7 @@ export const previewNsisPolicy = Object.freeze({
   runAfterFinish: false,
 })
 
-/** Builds unsigned, unpublished installable artifacts on their native host.
+/** Builds unpublished installable artifacts on their native host.
  * The regular production builder configuration and user data location are not changed. */
 export async function packageDesktopInstallers({ webDist, runtime, output }) {
   output = resolve(output)

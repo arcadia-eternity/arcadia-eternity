@@ -173,7 +173,7 @@
       }
     ],
     "mac": {
-      "identity": null,
+      "identity": "-",
       "target": [
         "dmg"
       ],
