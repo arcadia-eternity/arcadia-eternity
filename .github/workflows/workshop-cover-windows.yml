@@ -45,6 +45,7 @@ jobs:
           pnpm install --frozen-lockfile
           node packages/web-ui/scripts/install-ci-electron.mjs
       - name: Build workspace dependencies
+        id: workspace
         run: pnpm run build:package
       - name: Verify Windows directory identity, locking, and cover editing
         run: node --test packages/web-ui/electron/test/author-cover.test.ts
@@ -52,6 +53,7 @@ jobs:
         env:
           ARCADIA_AUTHOR_GUI_TEST: '1'
           ARCADIA_AUTHOR_TEST_ORIGIN: http://127.0.0.1:5199
+          DEBUG: pw:browser
         run: |
           pnpm --filter @arcadia-eternity/web-ui build-only
           pnpm --filter @arcadia-eternity/web-ui preview --host 127.0.0.1 --port 5199 --strictPort &
@@ -60,10 +62,13 @@ jobs:
           pnpm --filter @arcadia-eternity/web-ui exec wait-on --timeout 30000 http://127.0.0.1:5199
           node --test --test-name-pattern='trusted Electron picker' packages/web-ui/electron/test/author-cover.test.ts
       - name: Package unsigned desktop with the production builder configuration
+        id: packaged
+        if: ${{ !cancelled() && steps.workspace.outcome == 'success' }}
         run: |
           pnpm exec node scripts/stage-desktop-runtime.mjs --output packages/web-ui/dist/arcadia-server --online
           pnpm --filter @arcadia-eternity/web-ui exec electron-builder --win --x64 --dir --publish never
       - name: Exercise the helper using the packaged executable
+        if: ${{ !cancelled() && steps.packaged.outcome == 'success' }}
         shell: pwsh
         run: |
           $exe = Resolve-Path 'packages/web-ui/release/win-unpacked/Arcadia Eternity.exe'
