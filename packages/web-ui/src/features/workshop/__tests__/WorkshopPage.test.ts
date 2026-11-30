@@ -1,5 +1,7 @@
 import { afterEach, expect, it, vi } from 'vitest'
 import { flushPromises, mount } from '@vue/test-utils'
+import { OFFICIAL_WORKSHOP_SITES } from '@arcadia-eternity/pack-loader/workshop'
+import type { WorkshopVersion } from '@arcadia-eternity/pack-loader/workshop'
 import WorkshopPage from '../WorkshopPage.vue'
 import { browserCacheStore, createWorkshopSource, workshopError } from '../workshopSource'
 import type { WorkshopSummary } from '@/types/workshop'
@@ -52,6 +54,27 @@ const versions: Record<string, { version: string; commit?: string }[]> = {
   '@demo/environment-cup': [{ version: '2.0.0' }],
 }
 
+function observeCards() {
+  type Notify = (entries: { target: Element; isIntersecting: boolean }[]) => void
+  const observers = new Map<Element, Notify>()
+  vi.stubGlobal(
+    'IntersectionObserver',
+    class {
+      constructor(private notify: Notify) {}
+      observe(target: Element) {
+        observers.set(target, this.notify)
+      }
+      unobserve(target: Element) {
+        observers.delete(target)
+      }
+      disconnect() {}
+    },
+  )
+  return (cards: { element: Element }[]) => {
+    for (const { element } of cards) observers.get(element)?.([{ target: element, isIntersecting: true }])
+  }
+}
+
 const bodyButton = (label: string) =>
   [...document.querySelectorAll<HTMLButtonElement>('button')].find(button => button.textContent?.trim() === label)!
 
@@ -86,7 +109,11 @@ it('filters projects, lists live versions, and installs a package from its Git s
   expect(page.findAll('.workshop-card')).toHaveLength(1)
   await page.get('.workshop-card').trigger('click')
   await flushPromises()
-  expect(workshop).toHaveBeenCalledWith({ action: 'versions', name: '@demo/forest' })
+  expect(workshop).toHaveBeenCalledWith({
+    action: 'versions',
+    name: '@demo/forest',
+    expectedSource: 'https://github.com/demo/forest',
+  })
   expect(document.body.textContent).toContain('github.com/demo/forest')
   expect(document.querySelector('a[href="https://github.com/demo/forest/commit/' + commit + '"]')).not.toBeNull()
   bodyButton('安装').click()
@@ -226,4 +253,163 @@ it('maps workshop error codes and caches the browser index', async () => {
   await store.write('official', cache as never)
   expect(await store.read('official')).toEqual(cache)
   window.localStorage.clear()
+})
+
+it('keeps offline discovery available with illustrated covers when version lookups fail', async () => {
+  const intersect = observeCards()
+  const site = OFFICIAL_WORKSHOP_SITES[0]
+  const { projects, revocations } = summary()
+  const checkedAt = '2026-11-01T00:00:00.000Z'
+  await browserCacheStore().write('official', {
+    index: { type: 'index', spec: 2, registry: 'official', projects, revocations, generatedAt: checkedAt },
+    site,
+    checkedAt,
+  })
+  const fetch = vi.fn(async (_url: URL) => {
+    throw new TypeError('Offline')
+  })
+  vi.stubGlobal('fetch', fetch)
+  const page = mount(WorkshopPage, { props: { source: createWorkshopSource() }, attachTo: document.body })
+  try {
+    await flushPromises()
+    const cards = page.findAll('.workshop-grid > li')
+    expect(cards).toHaveLength(2)
+    expect(page.text()).toContain('离线')
+    intersect(cards)
+    await flushPromises()
+    expect(fetch.mock.calls.map(([url]) => url.hostname)).toContain('registry.npmjs.org')
+    expect(page.findAll('.workshop-card .fallback')).toHaveLength(2)
+    await cards[0]!.get('button').trigger('click')
+    await flushPromises()
+    expect(document.querySelector('.detail .fallback')).not.toBeNull()
+    expect(document.querySelector('.detail img')).toBeNull()
+  } finally {
+    page.unmount()
+    window.localStorage.clear()
+  }
+})
+
+it('shares version choices between cards and detail and falls back when the selected release has no cover', async () => {
+  const intersect = observeCards()
+  desktop(input => {
+    if (input.action === 'registries') return { registries: [{ id: 'official', site: 'x', official: true }] }
+    if (input.action === 'view') return summary()
+  })
+  const source = createWorkshopSource()
+  const getVersions = vi
+    .spyOn(source, 'versions')
+    .mockImplementation(async (_registry, name) =>
+      name === '@demo/forest' ? [{ version: '1.1.0' }, ...versions[name]!, { version: '0.9.0' }] : versions[name]!,
+    )
+  const page = mount(WorkshopPage, { props: { source }, attachTo: document.body })
+  try {
+    await flushPromises()
+    expect(getVersions).not.toHaveBeenCalled()
+    intersect(page.findAll('.workshop-grid > li'))
+    await flushPromises()
+    const [cup, forest] = page.findAll('.workshop-card')
+    const base = 'https://cdn.jsdelivr.net/'
+    const forestCover = `${base}gh/demo/forest@${commit}/workshop-cover.png`
+    expect(forest!.get('img').attributes()).toMatchObject({ src: forestCover, loading: 'lazy' })
+    expect(cup!.get('img').attributes('src')).toBe(`${base}npm/@demo/environment-cup@2.0.0/workshop-cover.png`)
+    await forest!.trigger('click')
+    await flushPromises()
+    expect(getVersions.mock.calls.filter(([, name]) => name === '@demo/forest')).toHaveLength(1)
+    expect(document.querySelector('.detail img')?.getAttribute('src')).toBe(forestCover)
+    expect(document.querySelector('.detail img')?.getAttribute('loading')).toBe('eager')
+    const select = page.getComponent({ name: 'ElSelect' })
+    await select.vm.$emit('update:modelValue', '0.9.0')
+    const image = document.querySelector<HTMLImageElement>('.detail img')!
+    expect(image.src).toBe(`${base}gh/demo/forest@v0.9.0/workshop-cover.png`)
+    image.dispatchEvent(new Event('error'))
+    await flushPromises()
+    expect(document.querySelector('.detail img')).toBeNull()
+    expect(document.querySelector('.detail .fallback')).not.toBeNull()
+    expect(forest!.get('img').attributes('src')).toBe(forestCover)
+    await select.vm.$emit('update:modelValue', '1.0.0')
+    expect(document.querySelector('.detail img')?.getAttribute('src')).toBe(forestCover)
+  } finally {
+    page.unmount()
+  }
+})
+
+it('limits background version lookups to visible supported cards and skips those that leave view', async () => {
+  const intersect = observeCards()
+  const fixture = summary()
+  const npm = fixture.projects[1]!
+  fixture.projects = ['one', 'two', 'three', 'four', 'five'].map(id => ({ ...npm, id, name: `@demo/${id}`, title: id }))
+  desktop(input => {
+    if (input.action === 'registries') return { registries: [{ id: 'official', site: 'x', official: true }] }
+    if (input.action === 'view') return fixture
+  })
+  const source = createWorkshopSource()
+  const pending = Promise.withResolvers<WorkshopVersion[]>()
+  const getVersions = vi.spyOn(source, 'versions').mockImplementation(() => pending.promise)
+  const page = mount(WorkshopPage, { props: { source } })
+  try {
+    await flushPromises()
+    const visible = page.findAll('.workshop-grid > li').slice(0, 4)
+    intersect(visible)
+    intersect(visible)
+    expect(getVersions).toHaveBeenCalledTimes(3)
+    await page.get('input[aria-label="搜索工坊"]').setValue('one')
+    pending.resolve([{ version: '1.0.0' }])
+    await flushPromises()
+    expect(getVersions).toHaveBeenCalledTimes(3)
+  } finally {
+    page.unmount()
+  }
+})
+
+it('ignores a version lookup after switching to a project with a different source', async () => {
+  desktop(input => {
+    if (input.action === 'registries') return { registries: [{ id: 'official', site: 'x', official: true }] }
+    if (input.action === 'view') return summary()
+  })
+  const source = createWorkshopSource()
+  const pending = Promise.withResolvers<WorkshopVersion[]>()
+  vi.spyOn(source, 'versions').mockImplementation(async (_registry, name) =>
+    name === '@demo/forest' ? pending.promise : [{ version: '2.0.0' }],
+  )
+  const page = mount(WorkshopPage, { props: { source }, attachTo: document.body })
+  try {
+    await flushPromises()
+    const [cup, forest] = page.findAll('.workshop-card')
+    await forest!.trigger('click')
+    expect(document.querySelector('.detail img')).toBeNull()
+    await cup!.trigger('click')
+    await flushPromises()
+    const cupCover = 'https://cdn.jsdelivr.net/npm/@demo/environment-cup@2.0.0/workshop-cover.png'
+    expect(document.querySelector('.detail img')?.getAttribute('src')).toBe(cupCover)
+    pending.resolve([{ version: '1.0.0', commit }])
+    await flushPromises()
+    expect(document.querySelector('.detail img')?.getAttribute('src')).toBe(cupCover)
+  } finally {
+    page.unmount()
+  }
+})
+
+it('shows the fallback when desktop rejects a stale project source', async () => {
+  const intersect = observeCards()
+  const workshop = vi.fn(async (input: { action: string }) => {
+    if (input.action === 'registries')
+      return { result: { registries: [{ id: 'official', site: 'x', official: true }] } }
+    if (input.action === 'view') return { result: summary({ projects: [summary().projects[0]!] }) }
+    return { error: { code: 'WORKSHOP_VERSION_SOURCE_CHANGED' } }
+  })
+  vi.stubGlobal('arcadiaDesktop', { workshop })
+  const page = mount(WorkshopPage, { props: { source: createWorkshopSource() }, attachTo: document.body })
+  try {
+    await flushPromises()
+    intersect(page.findAll('.workshop-grid > li'))
+    await flushPromises()
+    expect(page.find('.workshop-card .fallback').exists()).toBe(true)
+    await page.get('.workshop-card').trigger('click')
+    await flushPromises()
+    expect(document.querySelector('.detail .fallback')).not.toBeNull()
+    expect(document.querySelector('.detail img')).toBeNull()
+    expect(document.body.textContent).toContain('项目来源已更改，请刷新后重试。')
+  } finally {
+    page.unmount()
+  }
 })

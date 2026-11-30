@@ -10,12 +10,13 @@ import {
   type WorkshopVersion,
   type WorkshopView,
 } from '@arcadia-eternity/pack-loader/workshop'
-import type {
-  WorkshopInstallResult,
-  WorkshopRegistryEntry,
-  WorkshopRegistryPreview,
-  WorkshopRequest,
-  WorkshopSummary,
+import {
+  workshopVersionSource,
+  type WorkshopInstallResult,
+  type WorkshopRegistryEntry,
+  type WorkshopRegistryPreview,
+  type WorkshopRequest,
+  type WorkshopSummary,
 } from '@/types/workshop'
 
 const messages: Record<string, string> = {
@@ -24,6 +25,7 @@ const messages: Record<string, string> = {
   WORKSHOP_VERSION_INVALID: '请选择明确的版本。',
   WORKSHOP_PROJECT_UNKNOWN: '索引中没有此项目。',
   WORKSHOP_SOURCE_MISMATCH: '安装内容不是来自项目声明的仓库，已停止安装。',
+  WORKSHOP_VERSION_SOURCE_CHANGED: '项目来源已更改，请刷新后重试。',
   WORKSHOP_SOURCE_UNSUPPORTED: '浏览器只能列出 GitHub 仓库的版本，请在桌面客户端查看。',
   WORKSHOP_SITES_FAILED: '无法连接工坊索引，已显示离线缓存。',
   WORKSHOP_FETCH_FAILED: '无法连接工坊索引。',
@@ -51,7 +53,7 @@ export interface WorkshopSource {
   registries(): Promise<WorkshopRegistryEntry[]>
   view(registry: string, refresh: boolean): Promise<WorkshopSummary>
   /** Released versions of a listed project, newest first, without revoked ones. */
-  versions(registry: string, name: string): Promise<WorkshopVersion[]>
+  versions(registry: string, name: string, expectedSource?: string): Promise<WorkshopVersion[]>
   preview(site: string): Promise<WorkshopRegistryPreview>
   addRegistry(site: string, id: string): Promise<string>
   removeRegistry(registry: string): Promise<void>
@@ -70,8 +72,15 @@ function desktopSource(api: NonNullable<NonNullable<typeof window.arcadiaDesktop
     canManageRegistries: true,
     registries: async () => (await call<{ registries: WorkshopRegistryEntry[] }>({ action: 'registries' })).registries,
     view: (id, refresh) => call({ action: refresh ? 'refresh' : 'view', ...registry(id) }),
-    versions: async (id, name) =>
-      (await call<{ versions: WorkshopVersion[] }>({ action: 'versions', ...registry(id), name })).versions,
+    versions: async (id, name, expectedSource) =>
+      (
+        await call<{ versions: WorkshopVersion[] }>({
+          action: 'versions',
+          ...registry(id),
+          name,
+          ...(expectedSource !== undefined && { expectedSource }),
+        })
+      ).versions,
     preview: site => call({ action: 'preview-registry', site }),
     addRegistry: async (site, id) => (await call<{ id: string }>({ action: 'add-registry', site, id })).id,
     removeRegistry: async id => {
@@ -130,12 +139,14 @@ function browserSource(): WorkshopSource {
         return fail(error)
       }
     },
-    versions: async (_id, name) => {
+    versions: async (_id, name, expectedSource) => {
       try {
-        current ??= (await client.cached()) ?? (await client.refresh())
-        const project = current.index.projects.find(item => item.name === name)
+        const view = (current ??= (await client.cached()) ?? (await client.refresh()))
+        const project = view.index.projects.find(item => item.name === name)
         if (!project) return fail({ code: 'WORKSHOP_PROJECT_UNKNOWN' })
-        return availableVersions(current.index, project, await versions(project, AbortSignal.timeout(30_000)))
+        if (expectedSource !== undefined && expectedSource !== workshopVersionSource(project.source))
+          return fail({ code: 'WORKSHOP_VERSION_SOURCE_CHANGED' })
+        return availableVersions(view.index, project, await versions(project, AbortSignal.timeout(30_000)))
       } catch (error) {
         return fail(error)
       }

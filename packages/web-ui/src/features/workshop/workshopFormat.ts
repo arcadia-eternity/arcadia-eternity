@@ -1,4 +1,10 @@
-import type { WorkshopProject, WorkshopRevocation } from '@arcadia-eternity/pack-loader/workshop'
+import {
+  isExactVersion,
+  isNpmName,
+  type WorkshopProject,
+  type WorkshopRevocation,
+  type WorkshopVersion,
+} from '@arcadia-eternity/pack-loader/workshop'
 
 const dateFormat = new Intl.DateTimeFormat('zh-CN', { year: 'numeric', month: 'long', day: 'numeric' })
 const timeFormat = new Intl.DateTimeFormat('zh-CN', {
@@ -29,4 +35,28 @@ export function commitUrl(project: WorkshopProject, commit: string) {
   if (host === 'github.com' || host === 'codeberg.org') return `${project.source.url}/commit/${commit}`
   if (host === 'gitlab.com') return `${project.source.url}/-/commit/${commit}`
   return undefined
+}
+
+export function workshopCoverPath(project: WorkshopProject) {
+  if (project.source.type === 'npm') {
+    // Workshop's npm source uses the public registry and carries no registry override.
+    if (Object.keys(project.source).length === 1 && isNpmName(project.name)) return `npm/${project.name}`
+    return undefined
+  }
+  const match = /^https:\/\/github\.com\/([a-z0-9-]+\/[a-z0-9_.-]+)$/i.exec(project.source.url)
+  if (match && !/\/\.{1,2}$/.test(match[1])) return `gh/${match[1]}`
+  return undefined
+}
+
+export function workshopCoverUrl(project: WorkshopProject, release?: WorkshopVersion) {
+  if (!release || !isExactVersion(release.version)) return undefined
+  const path = workshopCoverPath(project)
+  if (!path) return undefined
+  const revision =
+    project.source.type === 'npm'
+      ? release.version
+      : release.commit && /^[a-f0-9]{40}$/i.test(release.commit)
+        ? release.commit.toLowerCase()
+        : `v${release.version}`
+  return `https://cdn.jsdelivr.net/${path}@${encodeURIComponent(revision)}/workshop-cover.png`
 }
