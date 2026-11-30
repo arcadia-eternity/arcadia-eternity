@@ -333,7 +333,7 @@ if (!session.workspace.readOnly) {
   )
   tool(
     'environment_save',
-    'Save the standalone environment declaration against its manifest version. In a content pack, save a named debug environment (null creates one). Start a new preview to use changed rules.',
+    'Save a standalone or named debug environment. Pass the listed version separately as expectedVersion and exclude it from document. In a content pack, null creates a new named environment. Start a new preview to use changed rules.',
     {
       document: EnvironmentDocumentSchema,
       expectedVersion: version.nullable(),
@@ -357,13 +357,13 @@ tool(
 if (!session.workspace.readOnly)
   tool(
     'workshop_install_environment',
-    'Install an exact version of an environment listed in the Workshop index, from its declared Git or npm source. No installed dependency may be revoked. Returns a directory that can be opened as an independent author project.',
+    'Resolve an exact environment release against a fresh Workshop index. Fresh imports also check the resolved dependency graph for sources and revocations. Reuse preserves the existing editable project without rechecking its dependency graph.',
     { name: z.string().min(1).max(214), version: z.string().min(1).max(256) },
     'workshop-install',
   )
 tool(
   'author_reference',
-  'Look up an exact creator SDK symbol (e.g. EffectTrigger.OnHit or addMark), or search SDK names with query and offset. A trigger includes its typed parent, accessible fields, method receivers and example. Exact symbols include the documentation URL. Supply a handbook topic and symbol for online HTML and Markdown links, or a topic alone for its index or schema.',
+  'Read offline author guidance with topic authoring, project-sources, tool-workflows, workshop, git or release. Look up exact SDK symbols (e.g. EffectTrigger.OnHit), or search SDK names with query and offset. Handbook topic plus symbol returns online HTML and Markdown links.',
   {
     topic: z.enum(referenceTopics).optional(),
     query: z.string().min(1).max(128).optional(),

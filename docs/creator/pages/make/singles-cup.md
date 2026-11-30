@@ -19,7 +19,7 @@ arcadia-content workspace singles-cup check
 { "schemaVersion": 1, "team": { "maxSize": 1 } }
 ```
 
-使用助手时，可让它读取 `environment_list`，在当前文档的 `rules.team` 中设置 `maxSize`，并用返回的版本调用 `environment_save`。想追踪某次失败，用同一个种子重跑：
+使用助手时，可让它读取 `environment_list` 并选择当前环境条目。取出 `version` 作为 `expectedVersion`，在其余字段的 `rules.team` 中设置 `maxSize`，再把这些字段作为 `document` 传给 `environment_save`。想追踪某次失败，可用同一个种子重跑。
 
 ```sh
 arcadia-content workspace singles-cup check

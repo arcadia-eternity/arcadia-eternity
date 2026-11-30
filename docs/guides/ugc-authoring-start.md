@@ -57,9 +57,9 @@ arcadia battle local -1 blue.yaml -2 orange.yaml --environment ENV_ID --ai playe
 
 打开项目后，默认显示「AI 助手」。复制连接提示词并粘贴到本机 AI 客户端的项目对话中。连接绑定当前项目。提示词包含本机启动参数，要求助手按客户端格式合并配置，再调用 `workspace_describe` 核对项目和权限。可编辑项目默认允许读写，运行测试、演示和打包需要单独勾选。展开「手动配置 MCP」后，可按客户端复制对应的 JSON 或 TOML。连接后，AI 可用 `workspace_context` 读取当前包、查看位置、对象或资源、多语言状态、未保存草稿及外部冲突，无需勾选协作对象。查看位置只是上下文，任务范围由人与 AI 的对话决定。AI 可以继续查询关联内容；源码读取仍返回磁盘版本，外部修改继续走刷新与冲突核对。上下文只写入 Electron userData 下的临时状态，不进入内容包或源项目导出；关闭工作区会清除，异常退出后的快照会过期。工作台不直接调用模型。
 
-连接提示词会引导助手按任务读取 `git` 或 `release` 技能，使用本机 Git、已登录的 `gh` 或 AI 客户端自己的 GitHub 连接。可执行的操作取决于该工具对目标仓库的权限。
+连接提示词会引导助手按任务读取 `git`、`release` 或 `workshop` 参考主题，两种源项目均适用。提交和发行使用本机 Git、已登录的 `gh` 或 AI 客户端自己的 GitHub 连接。可执行的操作取决于该工具对目标仓库的权限。
 
-在独立仓库开发时，可以从 `@arcadia-eternity/content-sdk` 发行包复制模板，再运行 `npm install`、`npm test` 和 `npm run demo`。见 [UGC SDK 安装](ugc-npm-release.md)。
+在独立仓库开发时，可用目标版本的 `arcadia-content init` 生成模板，在新项目安装锁定的 SDK 和依赖。内容包可运行 `npm test` 和 `npm run demo`，独立环境可运行 `npm run check` 和 `npm run demo`。见 [UGC SDK 安装](ugc-npm-release.md)。
 
 保存草稿后，点击常驻工具栏的“调试试玩”。准备完成会打开独立调试窗口，先调整双方测试队伍，再点击“开始对战”。模板从 `debug/teams/*.yaml` 读取 `arcadia.config.mjs` 指定的默认队伍，也可修改精灵、等级、技能、性格、特性、纹章和首发顺序；第一位玩家手动操作，对手由 AI 控制。测试队伍与个人编队分开；双方共用项目多队伍库，修改自动暂存为本机草稿，点击“保存队伍”才写入 `debug/teams/*.yaml`，由作者决定 Git 提交。关窗、重启或准备新版会保留草稿和选择。外部文件改变时，保存报冲突，可重新载入项目文件，或复制草稿为新队伍后保存。
 
@@ -82,13 +82,15 @@ pnpm --filter @arcadia-eternity/content-sdk... run build
 node scripts/stage-author-sdk.mjs /path/to/new-sdk-directory
 ```
 
-再在自己的模板项目运行：
+带有 `arcadia-sdk.json` 和 `setup` 脚本的旧独立模板可以在项目内运行：
 
 ```sh
 npm run setup -- --sdk-dir /path/to/new-sdk-directory
 npm test
 npm run demo
 ```
+
+当前 `init` 模板使用标准 npm 安装和锁文件，或连接桌面自带的 SDK。复制旧模板前先检查它的 SDK pin、API 级别与发行工作流。已有项目见[增量更新步骤](ugc-authoring-agent/references/tool-workflows.md#refresh-an-existing-project)。
 
 效果只在 TypeScript 中定义，并由技能或印记的数据引用；不再在 `package.json` 重复维护 `arcadia.exports`。文件可以分别放置，也可以在一个 JSON/YAML 数组中维护多条记录，引用依靠稳定的内容 ID。
 

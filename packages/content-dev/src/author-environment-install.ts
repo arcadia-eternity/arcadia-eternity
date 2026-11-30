@@ -4,7 +4,7 @@ import { isAbsolute, join } from 'node:path'
 import { acquireAuthorEnvironment, parseAuthorEnvironmentSource } from './author-environment-source.ts'
 import { environmentManifestDocument } from './debug-environments.ts'
 import { installAuthorDependencies } from './author-install.ts'
-import { copyAuthorSkill } from './project.ts'
+import { copyEnvironmentAuthorSkills } from './project.ts'
 import { withSourceLock } from './source-lock.ts'
 import { errorCode, isRecord } from './types.ts'
 import { AuthorWorkspace } from './workspace.ts'
@@ -86,7 +86,7 @@ export async function installAuthorEnvironment(
     const path = join(projects, createHash('sha256').update(integrity).digest('hex'))
     const result = { directory: path, name, version, integrity, id: document.id }
     if (await alreadyInstalled(path, integrity)) return { ...result, reused: true }
-    await copyAuthorSkill(acquired.directory)
+    await copyEnvironmentAuthorSkills(acquired.directory)
     await writeFile(join(acquired.directory, '.gitignore'), 'node_modules/\n.arcadia/\n/*.tgz\n')
     const project = await AuthorWorkspace.open(acquired.directory, { watch: false })
     try {

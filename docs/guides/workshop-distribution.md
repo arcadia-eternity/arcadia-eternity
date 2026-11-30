@@ -17,7 +17,7 @@ GitHub Release 附件等 HTTPS `.tgz` 地址也可作为依赖写法，锁文件
 
 ## 发行分支
 
-源码留在作者的工作分支。`arcadia-content pack --release` 构建并在干净的消费者项目中验收归档，再由 `arcadia-content release git <归档> --push` 把归档内容提交到独立的 `release` 分支并打 `v<版本>` 标签：
+源码留在作者的工作分支。`arcadia-content pack --release` 构建并在干净的消费者项目中验收归档。本地发行时，先用 `git remote get-url --push --all "$remote"` 列出所有推送目标。每个地址都须获授权，有任何地址未经授权或无法确认时停止推送。确认后运行 `arcadia-content release git "$archive" --remote "$remote" --push`，向独立的 `release` 分支提交归档并打 `v<版本>` 标签。
 
 - 发行提交只含归档文件，不含 `scripts`、`devDependencies` 和 `workspaces`。npm 安装 Git 依赖时只要有 `build`、`prepare` 等脚本就会先安装开发依赖再构建，去掉后它直接使用已构建的文件。
 - 提交说明带 `Source-Commit: <源码 commit>`。源码分支不打版本标签，因为 npm 会把任何以版本号结尾的标签当作版本。
@@ -33,7 +33,7 @@ GitHub Release 附件等 HTTPS `.tgz` 地址也可作为依赖写法，锁文件
 
 工坊按所浏览的发行版本读取封面。公开 npm 包和公开 GitHub 仓库可通过版本限定的 jsDelivr 文件地址展示封面。旧版本可继续使用当时的原图，新版本会提供缩略图。没有封面的版本使用默认图案。更换或移除封面时提交原图变更并发布新版本即可，无需修改工坊收录声明。
 
-已有项目需升级锁定的创作 SDK。使用旧版内容包模板的项目还需更新 `.github/scripts/release-payload.mjs`，让 GitHub Actions 重新打包时保留原图和缩略图。独立环境模板直接运行 SDK 的 `pack --release`。
+已经安装的 SDK 可能早于本指南中描述的功能。检查项目锁定版本和实际归档。旧项目可按[增量更新步骤](ugc-authoring-agent/references/tool-workflows.md#refresh-an-existing-project)升级 SDK 和工作流。需要通过 MCP 获取封面及收录步骤时，读取 `author_reference` 的 `workshop` 主题。
 
 ## 安装与锁定
 
@@ -48,9 +48,13 @@ Git 来源需要宿主安装 Git，缺少时报 `GIT_REQUIRED`。所有 npm 调�
 
 官方索引是 [arcadia-workshop](https://github.com/arcadia-eternity/arcadia-workshop) 仓库合并后发布的 `index.json`，只含项目声明和撤销列表，不含版本和摘要。项目经 PR 审核收录，`arcadia-content registry check` 检查声明和最近版本，`registry build` 生成站点。客户端经 HTTPS 读取，依次尝试 Pages 和 jsDelivr 镜像，信任 GitHub 托管本身，不使用签名快照。
 
+官方仓库在[分组迁移 PR #8](https://github.com/arcadia-eternity/arcadia-workshop/pull/8) 合并前使用 `projects/<id>.json`。合并后，资料包使用 `projects/packages/<id>.json`，独立环境使用 `projects/environments/<id>.json`。新版 SDK 同时读取分组和原有的平铺路径，也适用于保留平铺布局的第三方仓库。它检查文件名、类型以及全局 ID 和包名的唯一性。发布的 `index.json` 继续按旧规则以文件名排序，并保留原有格式。
+
+分组迁移合并后，官方仓库的适配器会在临时目录校验并展平声明，供仍锁定旧 SDK 的 `registry build` 和 `registry check` 使用。待新版 SDK 发布并更新 CI 中的 SDK pin 后，可直接读取按类型分组的目录。适配器仅供仓库工具过渡，客户端继续读取同一站点产物。
+
 - 版本列表在显示时实时读取：npm 来源读 Registry 元数据；Git 来源在桌面和服务端用 `git ls-remote --tags`，浏览器用 jsDelivr 的 GitHub 元数据接口（只支持 github.com 仓库，且可能滞后）。
 - 索引离线时显示缓存，但缓存不能授权显式安装。
-- 撤销按包名和精确版本（或 `*`）匹配，安装和保存环境时拒绝已撤销版本；已准备的环境仍可使用。
+- 撤销按包名和精确版本（或 `*`）匹配。桌面和服务端的受管安装或环境应用执行工坊策略，已准备的环境仍可使用。MCP 创作会话的检查范围见[创作工坊流程](ugc-authoring-agent/references/workshop.md#maintain-and-consume-a-listing)。
 - 第三方索引是同格式的 HTTPS 地址：桌面由用户按地址和标识添加，独立服由 `ARCADIA_WORKSHOP_REGISTRIES` 配置 `[{ "id", "site" }]`。独立服只经 HTTPS 访问公网地址，安装前检查 Git 来源和配方锁中的 Git 主机。
 
 浏览器只浏览和选择版本，安装由桌面、CLI/MCP 或独立服管理 API 完成。
@@ -68,3 +72,5 @@ Git 来源需要宿主安装 Git，缺少时报 `GIT_REQUIRED`。所有 npm 调�
 桌面宿主可通过 `@arcadia-eternity/content-sdk/workspace` 调用 `prepareWorkshopIssueSubmission(directory, { id, npm })` 获取同一结果，由宿主打开表单。
 
 `arcadia-content workshop declare` 仍可用于生成声明和查看发行检查结果。
+
+新版命令均通过 `file` 建议官方迁移后的分组路径。迁移合并前，手动 PR 继续使用 `projects/<id>.json`。旧版 CLI 在迁移后仍可能建议平铺路径，请以目标分支的实际布局为准。Issue 表单接收同一份 `declaration` JSON，路径由审核流程决定。

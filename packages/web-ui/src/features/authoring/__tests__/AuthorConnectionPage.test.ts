@@ -51,6 +51,11 @@ it('builds the prompt for the open project and respects read-only access', async
       return page.get('textarea').element.value
     }
     expect(await copyPrompt()).toContain('gh 或 GitHub 连接')
+    await page.setProps({ environmentProject: true })
+    const environmentPrompt = await copyPrompt()
+    expect(environmentPrompt).toContain('environment_list')
+    expect(environmentPrompt).toContain('准备或发布版本用 release，封面或申请收录用 workshop')
+    expect(environmentPrompt).not.toContain('frost-strike')
     await page.setProps({ project: projects[1]!, readOnly: true })
     await flushPromises()
     expect(author).toHaveBeenCalledWith({ action: 'connection', id: 'base', execute: false })

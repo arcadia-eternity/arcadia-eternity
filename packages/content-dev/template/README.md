@@ -8,14 +8,15 @@
 
 让助手按任务读取项目中的技能。
 
-| 任务                                     | 文件                                        |
-| ---------------------------------------- | ------------------------------------------- |
-| 初始化包或环境、调试赛制、编写效果和测试 | `skills/arcadia-content-authoring/SKILL.md` |
-| 根据资料复刻精灵                         | `skills/seer2-recreate-pet/SKILL.md`        |
-| 提交或同步源码                           | `skills/arcadia-content-git/SKILL.md`       |
-| 检查发行归档、发布版本                   | `skills/arcadia-content-release/SKILL.md`   |
+| 任务                                     | 文件                                                      |
+| ---------------------------------------- | --------------------------------------------------------- |
+| 初始化包或环境、调试赛制、编写效果和测试 | `skills/arcadia-content-authoring/SKILL.md`               |
+| 根据资料复刻精灵                         | `skills/seer2-recreate-pet/SKILL.md`                      |
+| 提交或同步源码                           | `skills/arcadia-content-git/SKILL.md`                     |
+| 检查发行归档、发布版本                   | `skills/arcadia-content-release/SKILL.md`                 |
+| 添加封面、申请工坊收录                   | `skills/arcadia-content-authoring/references/workshop.md` |
 
-已有项目可通过新版 MCP 的 `author_reference` 读取 `authoring`、`git` 或 `release` 主题，也可直接读取已安装 SDK 的 `dist/template/skills/` 目录。
+已有项目可通过新版 MCP 的 `author_reference` 读取 `authoring`、`git` 或 `release` 主题。要更新本地技能文件，参见[增量更新步骤](skills/arcadia-content-authoring/references/tool-workflows.md#refresh-an-existing-project)。
 
 ## 分离的表现与资源（v2）
 
@@ -29,4 +30,4 @@
 
 ## 发行
 
-在 Arcadia 工作台选择「检查并生成发行包」，也可以用支持发行检查的 SDK 执行 `arcadia-content workspace . release --execute`。源项目保留 `private: true`。提交版本和锁文件后创建 `v<版本>` 标签。在 GitHub Actions 手动选择该标签运行 **Release content pack**。可选的 npm Trusted Publishing 与 GitHub Release 分发同一份经测试的归档。桌面启动工作流时会核对本地归档的 SHA-512。
+在 Arcadia 工作台选择「检查并生成发行包」，也可以用支持发行检查的 SDK 执行 `arcadia-content workspace . release --execute`。参见[发行技能](skills/arcadia-content-release/SKILL.md)，从已验证的源码分支运行工作流，由工作流在 `release` 分支创建 `v<版本>` 标签。
