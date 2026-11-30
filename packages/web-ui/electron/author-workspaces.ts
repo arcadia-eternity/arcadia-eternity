@@ -1,11 +1,22 @@
 import { spawn } from 'node:child_process'
 import { constants } from 'node:fs'
 import { randomUUID, createHash } from 'node:crypto'
-import { copyFile, cp, lstat, mkdir, readFile, realpath, rename, rm, writeFile } from 'node:fs/promises'
+import { copyFile, cp, lstat, mkdir, open, readdir, readFile, realpath, rename, rm, writeFile } from 'node:fs/promises'
 import { dirname, join, basename, relative, isAbsolute, resolve, sep } from 'node:path'
-import { buildWorkshopIssueForm, projectIdPattern } from '@arcadia-eternity/pack-loader/workshop'
+import { hasExactWorkshopCoverFile } from '@arcadia-eternity/pack-loader/node'
+import { buildWorkshopIssueForm, projectIdPattern, WORKSHOP_COVER_FILE } from '@arcadia-eternity/pack-loader/workshop'
 import type { AuthorChangeEvent } from './author-preview-events.ts'
 import type { AuthorWorkshopRequest, AuthorWorkshopResult } from '../src/types/authorWorkshop.ts'
+import type { AuthorCoverRequest, AuthorCoverState } from '../src/types/authorCover.ts'
+import {
+  canMutateAuthorCover,
+  coverCaseConflict,
+  coverMutationUnavailable,
+  coverRootChanged,
+  InvalidCoverError,
+  mutateAuthorCover,
+  readAuthorCover,
+} from './author-cover.ts'
 
 export type AuthorApi = typeof import('@arcadia-eternity/content-sdk/workspace')
 export type AuthorSession = Awaited<ReturnType<AuthorApi['openAuthorSession']>>
@@ -44,8 +55,10 @@ export class AuthorWorkspaces {
   #entries?: AuthorProjectEntry[]
   #loading?: Promise<void>
   #sessions = new Map<string, Promise<AuthorSession>>()
+  #sessionRoots = new WeakMap<AuthorSession, { dev: bigint; ino: bigint }>()
+  #coverEpochs = new Map<string, symbol>()
   #transfers = new Map<string, AbortController>()
-  #queue: Promise<unknown> = Promise.resolve()
+  #queue = Promise.resolve()
   #contextQueue = Promise.resolve()
   constructor({ root, api, installedPackage, notify = () => {}, env = process.env }: AuthorWorkspaceOptions) {
     Object.assign(this, { root, api, installedPackage, notify, env })
@@ -86,8 +99,11 @@ export class AuthorWorkspaces {
     return structuredClone(this.#entries!)
   }
   async #mutate<T>(action: () => T | PromiseLike<T>) {
-    const next = this.#queue.catch(() => {}).then(action)
-    this.#queue = next
+    const next = this.#queue.then(action)
+    this.#queue = next.then(
+      () => {},
+      () => {},
+    )
     return next
   }
   async #save(entries: AuthorProjectEntry[]) {
@@ -359,19 +375,127 @@ export class AuthorWorkspaces {
     await open(form.url)
     return { ...report, declaration: JSON.stringify(declaration, null, 2), requiresPaste: form.requiresPaste }
   }
+  async workshopCover(
+    input: AuthorCoverRequest,
+    choose: () => Promise<string | undefined>,
+    canDecode: (bytes: Buffer) => boolean,
+  ): Promise<AuthorCoverState | null> {
+    if (
+      !input ||
+      typeof input !== 'object' ||
+      Array.isArray(input) ||
+      Object.keys(input).some(key => !['action', 'id', 'operation'].includes(key)) ||
+      input.action !== 'workshop-cover' ||
+      typeof input.id !== 'string' ||
+      !['read', 'select', 'remove'].includes(input.operation)
+    )
+      throw new Error('封面操作参数无效')
+    const { id, operation } = input
+    if (operation !== 'read' && !canMutateAuthorCover) throw new Error(coverMutationUnavailable)
+    const epoch = this.#coverEpochs.get(id) ?? Symbol()
+    this.#coverEpochs.set(id, epoch)
+    const assertActive = () => {
+      if (this.#coverEpochs.get(id) !== epoch) throw new Error('项目已关闭，请重新打开后重试')
+    }
+    const registered = (await this.list()).find(entry => entry.id === id)
+    if (!registered || registered.readOnly || registered.published) {
+      this.#coverEpochs.delete(id)
+      throw new Error('请选择已登记的可编辑源项目')
+    }
+    assertActive()
+    const session = await this.session(id)
+    const { workspace } = session
+    if (workspace.root !== registered.directory) throw new Error(coverRootChanged)
+    await workspace.assertWritable()
+    const root = this.#sessionRoots.get(session)!
+    const assertRoot = (current: { isDirectory(): boolean; dev: bigint; ino: bigint }) => {
+      if (!current.isDirectory() || current.dev !== root.dev || current.ino !== root.ino)
+        throw new Error(coverRootChanged)
+    }
+    const preview = (bytes: Buffer) => `data:image/png;base64,${bytes.toString('base64')}`
+    assertRoot(await lstat(workspace.root, { bigint: true }))
+    const names = await readdir(workspace.root)
+    let hasCover: boolean
+    try {
+      hasCover = hasExactWorkshopCoverFile(names)
+    } catch {
+      throw new Error(coverCaseConflict)
+    }
+    const file = await workspace.path(WORKSHOP_COVER_FILE, { create: true })
+    assertActive()
+    if (operation === 'read') {
+      const restriction = canMutateAuthorCover ? {} : { mutationUnavailable: coverMutationUnavailable }
+      if (!hasCover) return { preview: null, ...restriction }
+      try {
+        const bytes = await readAuthorCover(file, canDecode)
+        assertRoot(await lstat(workspace.root, { bigint: true }))
+        assertActive()
+        return { preview: preview(bytes), ...restriction }
+      } catch (error) {
+        if ((error as NodeJS.ErrnoException).code === 'ENOENT') return { preview: null, ...restriction }
+        if (error instanceof InvalidCoverError) return { preview: null, invalid: true, ...restriction }
+        throw new Error('无法读取项目封面')
+      }
+    }
+
+    // On Windows the child pins cwd itself before opening the picker. POSIX lets us also pin
+    // the inode in the parent across the gap between the pathname check and child startup.
+    const directory =
+      process.platform === 'win32'
+        ? undefined
+        : await open(workspace.root, constants.O_RDONLY | constants.O_DIRECTORY | constants.O_NOFOLLOW)
+    try {
+      if (directory) assertRoot(await directory.stat({ bigint: true }))
+      assertActive()
+      let bytes: Buffer | undefined
+      let canceled = false
+      await mutateAuthorCover(workspace.root, root, operation, async commit => {
+        assertActive()
+        if (operation === 'select') {
+          const selected = await choose()
+          assertActive()
+          if (!selected) {
+            canceled = true
+            return
+          }
+          try {
+            bytes = await readAuthorCover(selected, canDecode)
+          } catch {
+            throw new InvalidCoverError()
+          }
+        }
+        await this.#mutate(async () => {
+          assertActive()
+          const current = (await this.list()).find(entry => entry.id === id)
+          if (current?.directory !== registered.directory || current.readOnly || current.published)
+            throw new Error('请选择已登记的可编辑源项目')
+          await workspace.assertWritable()
+          assertRoot(await lstat(workspace.root, { bigint: true }))
+          assertActive()
+          await commit(bytes)
+        })
+      })
+      return canceled ? null : { preview: bytes ? preview(bytes) : null }
+    } finally {
+      await directory?.close()
+    }
+  }
   async session(id: string) {
     const entry = await this.entry(id)
     let promise = this.#sessions.get(id)
     if (!promise) {
       promise = this.api()
-        .then(api =>
-          api.openAuthorSession(entry.directory, {
+        .then(async api => {
+          const root = await lstat(entry.directory, { bigint: true })
+          const session = await api.openAuthorSession(entry.directory, {
             execute: !entry.readOnly,
             readOnly: entry.readOnly,
             published: entry.published,
             env: this.env,
-          }),
-        )
+          })
+          this.#sessionRoots.set(session, root)
+          return session
+        })
         .then(session => {
           session.workspace.on('change', (event: Omit<AuthorChangeEvent, 'id'>) => this.notify({ id, ...event }))
           return session
@@ -458,6 +582,7 @@ export class AuthorWorkspaces {
     return next
   }
   async release(id: string, { preservePreviews = false } = {}) {
+    this.#coverEpochs.delete(id)
     this.cancelGit(id)
     const session = this.#sessions.get(id)
     const retained = session && preservePreviews && (await session).jobs.hasLivePreviews

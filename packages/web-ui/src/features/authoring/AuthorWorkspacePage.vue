@@ -14,6 +14,7 @@ import {
   ChatBubbleLeftRightIcon,
 } from '@heroicons/vue/24/outline'
 import AuthorConnectionPage from './AuthorConnectionPage.vue'
+import AuthorCoverEditor from './AuthorCoverEditor.vue'
 import ObjectIcon from './ObjectIcon.vue'
 import ContentTraits from './ContentTraits.vue'
 import { skillCategories } from './traits'
@@ -1440,6 +1441,13 @@ onBeforeUnmount(() => {
           <dd>{{ project.directory }}</dd>
         </dl>
       </section>
+      <AuthorCoverEditor
+        v-if="!readOnly && !project.readOnly && !project.published"
+        :key="project.id"
+        class="settings-group"
+        :project="project.id"
+        :disabled="busy || running"
+      />
       <section class="settings-group">
         <div class="tools">
           <h3>运行依赖</h3>
