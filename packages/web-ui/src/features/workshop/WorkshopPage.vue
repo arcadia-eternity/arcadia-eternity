@@ -29,7 +29,12 @@ import { useMediaQuery } from '@vueuse/core'
 import { computed, onBeforeUnmount, onMounted, ref, shallowRef, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import type { WorkshopProject, WorkshopVersion } from '@arcadia-eternity/pack-loader/workshop'
-import type { WorkshopRegistryEntry, WorkshopRegistryPreview, WorkshopSummary } from '@/types/workshop'
+import {
+  workshopVersionSource,
+  type WorkshopRegistryEntry,
+  type WorkshopRegistryPreview,
+  type WorkshopSummary,
+} from '@/types/workshop'
 import { localEnvironmentRequest } from '@/features/content/localEnvironmentPackages'
 import { waitForEnvironmentApply } from '@/features/content/waitForEnvironmentApply'
 import WorkshopCover from './WorkshopCover.vue'
@@ -45,7 +50,7 @@ import {
   workshopCoverUrl,
 } from './workshopFormat'
 import { createWorkshopSource, workshopError } from './workshopSource'
-import { useWorkshopCoverVersions } from './useWorkshopCoverVersions'
+import { useWorkshopPreviews } from './useWorkshopPreviews'
 
 const props = defineProps<{ source?: ReturnType<typeof createWorkshopSource> }>()
 const source = props.source ?? createWorkshopSource()
@@ -55,7 +60,7 @@ const compact = useMediaQuery('(max-width: 720px)')
 const registries = ref<WorkshopRegistryEntry[]>([])
 const registry = ref('official')
 const summary = shallowRef<WorkshopSummary>()
-const { newest, releaseVersions, vCoverCard } = useWorkshopCoverVersions(summary, source)
+const { cardThumbnail, vCoverCard } = useWorkshopPreviews(summary, registries)
 const loading = ref(false)
 const error = ref('')
 const notice = ref('')
@@ -139,10 +144,11 @@ async function loadVersions(view: WorkshopSummary, project: WorkshopProject, key
   versionsLoading.value = true
   versionsError.value = ''
   try {
-    const found = await releaseVersions(view, project)
+    const found = await source.versions(view.registry, project.name, workshopVersionSource(project.source))
     if (disposed || token !== versionsToken || view !== summary.value || key !== selectedKey.value) return
-    versions.value = found
-    if (!found.some(item => item.version === version.value)) version.value = found[0]?.version ?? ''
+    const available = found.filter(item => !revocation(view.revocations, project.name, item.version))
+    versions.value = available
+    if (!available.some(item => item.version === version.value)) version.value = available[0]?.version ?? ''
   } catch (cause) {
     if (!disposed && token === versionsToken && view === summary.value) versionsError.value = workshopError(cause)
   } finally {
@@ -394,11 +400,7 @@ onBeforeUnmount(() => {
               :aria-pressed="project.id === selectedId"
               @click="selectedId = project.id"
             >
-              <WorkshopCover
-                :id="project.id"
-                :kind="project.kind"
-                :src="workshopCoverUrl(project, newest.get(project.id))"
-              />
+              <WorkshopCover :id="project.id" :kind="project.kind" :thumbnail="cardThumbnail(project.id)" />
               <span class="card-body">
                 <span class="card-badges">
                   <span class="kind-badge" :class="project.kind">{{ kindLabel(project.kind) }}</span>

@@ -3,11 +3,12 @@ import { computed, ref, watch } from 'vue'
 import { Box, Grid } from '@element-plus/icons-vue'
 import { ElIcon } from 'element-plus'
 
-const props = defineProps<{ id: string; kind: string; src?: string; size?: 'card' | 'hero' }>()
+const props = defineProps<{ id: string; kind: string; src?: string; thumbnail?: string; size?: 'card' | 'hero' }>()
 const image = ref<HTMLImageElement>()
 const failed = ref(false)
 // Anonymous image requests omit cross-origin credentials. Skip same-origin URLs as well.
 const imageUrl = computed(() => {
+  if (props.thumbnail?.startsWith('blob:')) return props.thumbnail
   const url = props.src && URL.parse(props.src)
   if (url && url.protocol === 'https:' && !url.username && !url.password && url.origin !== window.location.origin) {
     return url.href
@@ -15,7 +16,7 @@ const imageUrl = computed(() => {
   return undefined
 })
 
-watch([() => props.id, () => props.src], () => {
+watch([() => props.id, imageUrl], () => {
   failed.value = false
 })
 
@@ -38,7 +39,7 @@ const hue = computed(() => {
       ref="image"
       :loading="size === 'hero' ? 'eager' : 'lazy'"
       decoding="async"
-      crossorigin="anonymous"
+      :crossorigin="thumbnail ? undefined : 'anonymous'"
       referrerpolicy="no-referrer"
       alt=""
       @error="onImageError"

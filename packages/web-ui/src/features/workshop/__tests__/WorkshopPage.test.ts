@@ -70,8 +70,8 @@ function observeCards() {
       disconnect() {}
     },
   )
-  return (cards: { element: Element }[]) => {
-    for (const { element } of cards) observers.get(element)?.([{ target: element, isIntersecting: true }])
+  return (cards: { element: Element }[], isIntersecting = true) => {
+    for (const { element } of cards) observers.get(element)?.([{ target: element, isIntersecting }])
   }
 }
 
@@ -277,7 +277,7 @@ it('keeps offline discovery available with illustrated covers when version looku
     expect(page.text()).toContain('离线')
     intersect(cards)
     await flushPromises()
-    expect(fetch.mock.calls.map(([url]) => url.hostname)).toContain('registry.npmjs.org')
+    expect(fetch.mock.calls.map(([url]) => url.pathname).every(path => path.endsWith('/index.json'))).toBe(true)
     expect(page.findAll('.workshop-card .fallback')).toHaveLength(2)
     await cards[0]!.get('button').trigger('click')
     await flushPromises()
@@ -289,7 +289,7 @@ it('keeps offline discovery available with illustrated covers when version looku
   }
 })
 
-it('shares version choices between cards and detail and falls back when the selected release has no cover', async () => {
+it('uses live version choices in detail even when card previews are absent', async () => {
   const intersect = observeCards()
   desktop(input => {
     if (input.action === 'registries') return { registries: [{ id: 'official', site: 'x', official: true }] }
@@ -310,8 +310,9 @@ it('shares version choices between cards and detail and falls back when the sele
     const [cup, forest] = page.findAll('.workshop-card')
     const base = 'https://cdn.jsdelivr.net/'
     const forestCover = `${base}gh/demo/forest@${commit}/workshop-cover.png`
-    expect(forest!.get('img').attributes()).toMatchObject({ src: forestCover, loading: 'lazy' })
-    expect(cup!.get('img').attributes('src')).toBe(`${base}npm/@demo/environment-cup@2.0.0/workshop-cover.png`)
+    expect(forest!.find('.fallback').exists()).toBe(true)
+    expect(cup!.find('.fallback').exists()).toBe(true)
+    expect(getVersions).not.toHaveBeenCalled()
     await forest!.trigger('click')
     await flushPromises()
     expect(getVersions.mock.calls.filter(([, name]) => name === '@demo/forest')).toHaveLength(1)
@@ -325,7 +326,7 @@ it('shares version choices between cards and detail and falls back when the sele
     await flushPromises()
     expect(document.querySelector('.detail img')).toBeNull()
     expect(document.querySelector('.detail .fallback')).not.toBeNull()
-    expect(forest!.get('img').attributes('src')).toBe(forestCover)
+    expect(forest!.find('.fallback').exists()).toBe(true)
     await select.vm.$emit('update:modelValue', '1.0.0')
     expect(document.querySelector('.detail img')?.getAttribute('src')).toBe(forestCover)
   } finally {
@@ -333,29 +334,137 @@ it('shares version choices between cards and detail and falls back when the sele
   }
 })
 
-it('limits background version lookups to visible supported cards and skips those that leave view', async () => {
+it('scrolls a cold 100-project registry with one preview document, bounded thumbnails, and zero version or original requests', async () => {
   const intersect = observeCards()
   const fixture = summary()
   const npm = fixture.projects[1]!
-  fixture.projects = ['one', 'two', 'three', 'four', 'five'].map(id => ({ ...npm, id, name: `@demo/${id}`, title: id }))
-  desktop(input => {
-    if (input.action === 'registries') return { registries: [{ id: 'official', site: 'x', official: true }] }
+  const site = 'https://registry.example.org/'
+  fixture.projects = Array.from({ length: 100 }, (_, i) => {
+    const id = `item-${String(i).padStart(3, '0')}`
+    return { ...npm, id: `demo.${id}`, name: `@demo/${id}`, title: id }
+  })
+  fixture.revocations = [{ name: '@demo/item-003', version: '*', reason: 'broken', revokedAt: fixture.checkedAt! }]
+  const { workshop } = desktop(input => {
+    if (input.action === 'registries') return { registries: [{ id: 'official', site, official: true }] }
     if (input.action === 'view') return fixture
   })
   const source = createWorkshopSource()
-  const pending = Promise.withResolvers<WorkshopVersion[]>()
-  const getVersions = vi.spyOn(source, 'versions').mockImplementation(() => pending.promise)
+  const getVersions = vi.spyOn(source, 'versions')
+  const previews = Object.fromEntries(
+    fixture.projects.map(({ id, name, source }) => [id, { name, source, version: '1.0.0' }]),
+  )
+  previews['demo.item-004']!.name = '@demo/unrelated'
+  const manifest = JSON.stringify({ version: 1, projects: previews })
+  const held = new Map<string, ReturnType<typeof Promise.withResolvers<Response>>>()
+  const fetch = vi.fn((url: string, options: RequestInit) => {
+    if (url === site + 'previews.json') return Promise.resolve(new Response(manifest))
+    const pending = Promise.withResolvers<Response>()
+    held.set(url, pending)
+    options.signal?.addEventListener('abort', () => pending.reject(new DOMException('Aborted', 'AbortError')), {
+      once: true,
+    })
+    return pending.promise
+  })
+  vi.stubGlobal('fetch', fetch)
+  const png = Uint8Array.from(
+    Buffer.from(
+      'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR4nGP43xH6HwAHQgLcG8PlNAAAAABJRU5ErkJggg==',
+      'base64',
+    ),
+  )
+  const create = vi.fn(() => 'blob:workshop-thumbnail')
+  const revoke = vi.fn()
+  vi.stubGlobal(
+    'URL',
+    class extends URL {
+      static createObjectURL = create
+      static revokeObjectURL = revoke
+    },
+  )
   const page = mount(WorkshopPage, { props: { source } })
   try {
     await flushPromises()
-    const visible = page.findAll('.workshop-grid > li').slice(0, 4)
+    const cards = page.findAll('.workshop-grid > li')
+    expect(cards).toHaveLength(100)
+    expect(fetch).toHaveBeenCalledTimes(1)
+    const visible = cards.slice(0, 6)
     intersect(visible)
     intersect(visible)
-    expect(getVersions).toHaveBeenCalledTimes(3)
-    await page.get('input[aria-label="搜索工坊"]').setValue('one')
-    pending.resolve([{ version: '1.0.0' }])
     await flushPromises()
-    expect(getVersions).toHaveBeenCalledTimes(3)
+    expect(fetch).toHaveBeenCalledTimes(4)
+    const first = [...held.values()][0]!
+    first.resolve(new Response(png))
+    await flushPromises()
+    expect(cards[0]!.get('img').attributes('src')).toBe('blob:workshop-thumbnail')
+    expect(create.mock.calls).toHaveLength(1)
+    intersect(visible, false)
+    intersect(cards.slice(20, 23))
+    await flushPromises()
+    expect(revoke).toHaveBeenCalledWith('blob:workshop-thumbnail')
+    const urls = fetch.mock.calls.map(([url]) => url)
+    expect(urls.filter(url => url.endsWith('/previews.json'))).toHaveLength(1)
+    expect(urls.some(url => /item-00[34]@/.test(url))).toBe(false)
+    expect(urls.slice(1).every(url => url.endsWith('/workshop-cover-thumb.png'))).toBe(true)
+    expect(urls.some(url => url.endsWith('/workshop-cover.png'))).toBe(false)
+    expect(getVersions).not.toHaveBeenCalled()
+    expect(workshop.mock.calls.filter(([input]) => input.action === 'view')).toHaveLength(1)
+    expect(
+      fetch.mock.calls.every(
+        ([, options]) =>
+          options.credentials === 'omit' && options.referrerPolicy === 'no-referrer' && options.redirect === 'error',
+      ),
+    ).toBe(true)
+  } finally {
+    page.unmount()
+  }
+})
+
+it('ignores late previews from the previous registry and never probes old registries without previews', async () => {
+  const intersect = observeCards()
+  const official = 'https://registry.example.org/'
+  const community = 'https://registry.example.net/'
+  desktop(input => {
+    if (input.action === 'registries')
+      return {
+        registries: [
+          { id: 'official', site: official, official: true },
+          { id: 'community', site: community, official: false },
+        ],
+      }
+    if (input.action === 'view') return input.registry === 'community' ? summary({ registry: 'community' }) : summary()
+  })
+  const pending = Promise.withResolvers<Response>()
+  const fetch = vi.fn((url: string, _options: RequestInit) =>
+    url === official + 'previews.json' ? pending.promise : Promise.resolve(new Response(null, { status: 404 })),
+  )
+  vi.stubGlobal('fetch', fetch)
+  const source = createWorkshopSource()
+  const getVersions = vi.spyOn(source, 'versions')
+  const page = mount(WorkshopPage, { props: { source } })
+  try {
+    await flushPromises()
+    intersect(page.findAll('.workshop-grid > li'))
+    await page.getComponent({ name: 'ElSelect' }).vm.$emit('update:modelValue', 'community')
+    await flushPromises()
+    intersect(page.findAll('.workshop-grid > li'))
+    const project = summary().projects[1]!
+    pending.resolve(
+      Response.json({
+        version: 1,
+        projects: {
+          [project.id]: {
+            name: project.name,
+            source: project.source,
+            version: '2.0.0',
+          },
+        },
+      }),
+    )
+    await flushPromises()
+    expect(fetch.mock.calls.map(([url]) => url)).toEqual([official + 'previews.json', community + 'previews.json'])
+    expect(fetch.mock.calls[0]![1].signal?.aborted).toBe(true)
+    expect(page.findAll('.workshop-card .fallback')).toHaveLength(2)
+    expect(getVersions).not.toHaveBeenCalled()
   } finally {
     page.unmount()
   }

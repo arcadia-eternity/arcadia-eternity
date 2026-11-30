@@ -1,4 +1,6 @@
 import {
+  WORKSHOP_COVER_FILE,
+  WORKSHOP_COVER_THUMB_FILE,
   isExactVersion,
   isNpmName,
   type WorkshopProject,
@@ -48,7 +50,7 @@ export function workshopCoverPath(project: WorkshopProject) {
   return undefined
 }
 
-export function workshopCoverUrl(project: WorkshopProject, release?: WorkshopVersion) {
+function releaseArtUrl(project: WorkshopProject, release: WorkshopVersion | undefined, file: string) {
   if (!release || !isExactVersion(release.version)) return undefined
   const path = workshopCoverPath(project)
   if (!path) return undefined
@@ -58,5 +60,11 @@ export function workshopCoverUrl(project: WorkshopProject, release?: WorkshopVer
       : release.commit && /^[a-f0-9]{40}$/i.test(release.commit)
         ? release.commit.toLowerCase()
         : `v${release.version}`
-  return `https://cdn.jsdelivr.net/${path}@${encodeURIComponent(revision)}/workshop-cover.png`
+  return `https://cdn.jsdelivr.net/${path}@${encodeURIComponent(revision)}/${file}`
 }
+
+export const workshopCoverUrl = (project: WorkshopProject, release?: WorkshopVersion) =>
+  releaseArtUrl(project, release, WORKSHOP_COVER_FILE)
+
+export const workshopThumbnailUrl = (project: WorkshopProject, release: WorkshopVersion) =>
+  releaseArtUrl(project, release, WORKSHOP_COVER_THUMB_FILE)
