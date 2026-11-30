@@ -43,4 +43,16 @@ Git 来源需要宿主安装 Git，缺少时报 `GIT_REQUIRED`。所有 npm 调�
 - 撤销按包名和精确版本（或 `*`）匹配，安装和保存环境时拒绝已撤销版本；已准备的环境仍可使用。
 - 第三方索引是同格式的 HTTPS 地址：桌面由用户按地址和标识添加，独立服由 `ARCADIA_WORKSHOP_REGISTRIES` 配置 `[{ "id", "site" }]`。独立服只经 HTTPS 访问公网地址，安装前检查 Git 来源和配方锁中的 Git 主机。
 
-浏览器只浏览和选择版本，安装由桌面、CLI/MCP 或独立服管理 API 完成。作者用 `arcadia-content workshop declare` 生成收录声明。
+浏览器只浏览和选择版本，安装由桌面、CLI/MCP 或独立服管理 API 完成。
+
+## 提交收录申请
+
+发行后，在项目目录运行 `arcadia-content workshop submit --id <owner.project>`。如果发行到了公共 npm Registry，加上 `--npm`。可以显式传入项目目录，也可以沿用 `workshop declare` 的 `--title`、`--summary`、`--author` 和 `--tag` 参数。
+
+命令沿用 `workshop declare` 的发行检查。至少有一个版本通过后，输出官方 GitHub 收录表单的 URL；在交互终端中会尝试打开浏览器。作者在 GitHub 中核对声明并自行提交 Issue。声明过长时，URL 仍会打开同一表单，需要把输出中的 `declaration` 对象完整复制到表单的声明字段。维护者通过 PR 审核和收录项目。
+
+自动化使用 `arcadia-content workshop submit <directory> --id <owner.project> --no-open`，按需加 `--npm`。标准输出为一个 JSON 对象。预检通过时退出码为 `0`，输出包含 `declaration`、`file`、`check`、`registry`、`url` 和 `requiresPaste`。`requiresPaste` 为 `true` 时使用 `JSON.stringify(declaration)` 生成可粘贴到表单的 JSON。没有通过检查的版本时，退出码为 `1`，输出包含 `declaration`、`file`、`check`、`registry` 和 `error`，其中 `error.code` 为 `WORKSHOP_RELEASE_REQUIRED`。根据 `check.diagnostics` 修复后再提交。参数或声明无效时，错误发往标准错误流。
+
+桌面宿主可通过 `@arcadia-eternity/content-sdk/workspace` 调用 `prepareWorkshopIssueSubmission(directory, { id, npm })` 获取同一结果，由宿主打开表单。
+
+`arcadia-content workshop declare` 仍可用于生成声明和查看发行检查结果。

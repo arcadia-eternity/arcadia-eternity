@@ -24,6 +24,8 @@ test('CLI inventories project and Desktop commands from an empty directory', asy
   assert.equal(byName.size, commands.length)
   assert.match(byName.get('init').arguments, /pack\|environment/)
   assert.equal(byName.get('demo').target, 'project')
+  assert.equal(byName.get('workshop submit').target, 'project')
+  assert.match(byName.get('workshop submit').arguments, /--no-open/)
   assert.equal(byName.get('desktop instances').target, 'desktop')
   for (const library of ['environments', 'packages']) {
     assert.equal(byName.get(`desktop ${library} list`).target, 'desktop')

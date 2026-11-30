@@ -39,6 +39,7 @@ import { DesktopWorkspaceOwner } from './desktop-workspace-owner.ts'
 import { protectStandardStreams } from './stdio.ts'
 import type { ArcadiaDesktopApi, ContentProjectAction } from '../src/types/desktop.d.ts'
 import type { ContentPackageAction } from '../src/types/contentPackages.ts'
+import type { AuthorWorkshopRequest } from '../src/types/authorWorkshop.ts'
 import type { OwnedContentWorkspace } from '@arcadia-eternity/content-sdk/management-workspace'
 
 type RuntimeModules = {
@@ -96,6 +97,7 @@ type AuthorRequest =
   | { action: 'browse-package'; packageId: string }
   | { action: 'create'; name: string; arcadiaRange?: string }
   | ({ action: 'creator-github' } & CreatorActionInput)
+  | AuthorWorkshopRequest
   | { action: 'git-cancel'; id: string }
   | { action: 'clone'; url: unknown }
 
@@ -1055,7 +1057,14 @@ function setupIpcHandlers() {
       if (input.action === 'list') result = await manager.list()
       else if (input.action === 'browse-package') result = await getContentLibrary().authorProject(input.packageId)
       else if (input.action === 'create') result = await manager.create(input.name, input.arcadiaRange)
-      else if (input.action === 'creator-github') {
+      else if (input.action === 'workshop-submit') {
+        result = await manager.submitWorkshop(input, url => {
+          requireLocalBattleCaller(event)
+          return shell.openExternal(url).catch(() => {
+            throw new Error('无法打开申请表，请检查系统的默认浏览器后重试')
+          })
+        })
+      } else if (input.action === 'creator-github') {
         result = await creatorAction(creatorGitHub, manager, input, {
           open: url => shell.openExternal(url),
           confirm: async (message, detail) => {

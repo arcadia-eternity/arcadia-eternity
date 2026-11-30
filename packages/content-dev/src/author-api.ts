@@ -24,6 +24,12 @@ export { updateAuthorLock, createSourceProject, connectDevelopmentSdk, authorCon
 export type DependencyReferenceCatalog = Awaited<ReturnType<typeof dependencyReferences>>
 export { ContentWorkspace } from './content-workspace.ts'
 export { normalizeEnvironmentDocument } from './debug-environments.ts'
+export {
+  prepareWorkshopIssueSubmission,
+  type WorkshopDeclarationInput,
+  type WorkshopIssueSubmission,
+  type WorkshopPreflightOptions,
+} from './workshop-author.ts'
 
 export type { AuthorEffectCatalog } from './effect-declarations.ts'
 

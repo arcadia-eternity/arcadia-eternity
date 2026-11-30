@@ -45,3 +45,78 @@ it('asks for a lockfile before a release and generates it from the release view'
     wrapper.unmount()
   }
 })
+
+it.each([false, true])(
+  'copies only the declaration after preflight without Creator login (requiresPaste=%s)',
+  async requiresPaste => {
+    const projectId = `${'a'.repeat(64)}.${'b'.repeat(64)}`
+    const declaration = JSON.stringify({ id: projectId, kind: 'environment', source: { type: 'npm' } })
+    const actions = vi.mocked(authorCall)
+    actions.mockClear()
+    actions.mockImplementation(async input => {
+      if (input.action === 'git') return { repository: true, branch: 'main', files: [] }
+      if (input.operation === 'account') return { connecting: false }
+      if (input.action === 'workshop-submit') {
+        return input.source === 'git'
+          ? {
+              verified: [],
+              diagnostics: [{ version: '1.0.0', code: 'WORKSHOP_LIFECYCLE_SCRIPT', message: 'Remove install scripts' }],
+              error: '请检查公开 Git 仓库及发行标签后重试',
+            }
+          : { verified: ['1.0.0'], diagnostics: [], declaration, requiresPaste }
+      }
+      throw new Error(`Unexpected action ${input.action}`)
+    })
+    const writeText = vi.fn().mockResolvedValue(undefined)
+    vi.stubGlobal('navigator', { clipboard: { writeText } })
+    const wrapper = mount(AuthorGitWorkspace, {
+      props: {
+        project: 'environment',
+        projectName: 'Frost',
+        releaseOpen: true,
+        message: '',
+        dirty: false,
+        running: false,
+      },
+    })
+    try {
+      await flushPromises()
+      expect(wrapper.text()).toContain('前往 GitHub 同步')
+      const section = wrapper.get('section[aria-label="申请官方收录"]')
+      expect(section.get('button[type="submit"]').attributes()).toHaveProperty('disabled')
+      expect(actions.mock.calls.some(([input]) => input.action === 'workshop-submit')).toBe(false)
+      const input = section.get('input')
+      expect(input.element.maxLength).toBe(projectId.length)
+      await input.setValue(projectId)
+      await section.get('form').trigger('submit')
+      await flushPromises()
+      expect(actions).toHaveBeenLastCalledWith({
+        action: 'workshop-submit',
+        id: 'environment',
+        projectId,
+        source: 'git',
+      })
+      expect(section.get('[role="alert"]').text()).toContain('发行标签')
+      expect(section.get('ul').text()).toContain('1.0.0 Remove install scripts')
+      expect(section.find('button[type="button"]').exists()).toBe(false)
+      await section.get('select').setValue('npm')
+      expect(section.find('[role="alert"]').exists()).toBe(false)
+      await section.get('form').trigger('submit')
+      await flushPromises()
+      expect(actions).toHaveBeenLastCalledWith({
+        action: 'workshop-submit',
+        id: 'environment',
+        projectId,
+        source: 'npm',
+      })
+      expect(section.get('[role="status"]').text()).toContain('1.0.0')
+      expect(writeText).not.toHaveBeenCalled()
+      await section.get('button[type="button"]').trigger('click')
+      expect(writeText).toHaveBeenCalledExactlyOnceWith(declaration)
+      expect(section.text().includes('Declaration')).toBe(requiresPaste)
+    } finally {
+      wrapper.unmount()
+      vi.unstubAllGlobals()
+    }
+  },
+)
