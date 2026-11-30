@@ -26,10 +26,6 @@ export async function packageDesktopInstallers({ webDist, runtime, output }) {
     const staged = resolve(runtime ?? fileURLToPath(new URL('../packages/web-ui/dist/arcadia-server', import.meta.url)))
     const digestFile = async file => sha256Hex(await readFile(file))
     const sourceProof = {
-      mainSha256: await digestFile(fileURLToPath(new URL('../packages/web-ui/electron/main.ts', import.meta.url))),
-      contentLibrarySha256: await digestFile(
-        fileURLToPath(new URL('../packages/web-ui/electron/content-library.ts', import.meta.url)),
-      ),
       rendererIndexSha256: await digestFile(join(web, 'index.html')),
       cliSha256: await digestFile(join(staged, 'cli.js')),
       serverSha256: await digestFile(join(staged, 'node_modules/@arcadia-eternity/server/dist/index.js')),
@@ -59,6 +55,12 @@ export async function packageDesktopInstallers({ webDist, runtime, output }) {
       targets: targets[0].createTarget(targets[1], Arch[process.arch]),
       publish: 'never',
     })
+    sourceProof.mainSha256 = await digestFile(
+      fileURLToPath(new URL('../packages/web-ui/electron/dist/main.mjs', import.meta.url)),
+    )
+    sourceProof.workerSha256 = await digestFile(
+      fileURLToPath(new URL('../packages/web-ui/electron/dist/local-battle-worker.mjs', import.meta.url)),
+    )
     const artifacts = []
     for (const path of paths) {
       const format = { '.dmg': 'mac-dmg', '.AppImage': 'appimage', '.exe': 'nsis', '.zip': 'win-zip' }[extname(path)]

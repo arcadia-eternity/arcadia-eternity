@@ -1,4 +1,5 @@
-import { sha256Hex } from '../packages/const/src/sha256.ts'
+import { createReadStream } from 'node:fs'
+import { sha256Hex, sha256StreamHex } from '../packages/const/src/sha256.ts'
 import { mediaMimeForFile } from '../packages/web-ui/shared/media-formats.mjs'
 import assert from 'node:assert/strict'
 import { createRequire } from 'node:module'
@@ -12,7 +13,10 @@ const require = createRequire(new URL('../packages/web-ui/package.json', import.
 
 /** Runs the application entry in its actual ASAR. Neither a replacement main
  * module nor ELECTRON_RUN_AS_NODE is used for GUI acceptance. */
-export async function verifyInstalledDesktop(installation, { evidenceDirectory, label, baseline, sourceProof } = {}) {
+export async function verifyInstalledDesktop(
+  installation,
+  { evidenceDirectory, label, baseline, sourceProof, startupOnly = false } = {},
+) {
   const { _electron, expect } = require('playwright/test')
   await mkdir(evidenceDirectory, { recursive: true })
   const env = { ...process.env }
@@ -58,7 +62,7 @@ export async function verifyInstalledDesktop(installation, { evidenceDirectory, 
     child = app.process()
     child.stdout?.on('data', data => output.push(data.toString()))
     child.stderr?.on('data', data => output.push(data.toString()))
-    page = await app.firstWindow({ timeout: 60000 })
+    page = await app.firstWindow({ timeout: 180000 })
     observe(page)
     page.setDefaultTimeout(30000)
     await page.waitForURL(/^arcadia-client:\/\/app\//, { waitUntil: 'domcontentloaded' })
@@ -86,13 +90,32 @@ export async function verifyInstalledDesktop(installation, { evidenceDirectory, 
       assert.equal(await realpath(identity.executable), await realpath(installation.executable))
     assert.equal(await realpath(identity.userData), await realpath(installation.profileDir))
     assert.equal(await realpath(identity.sessionData), await realpath(installation.profileDir))
+    if (startupOnly) {
+      await page.locator('#app[data-v-app]').waitFor({ state: 'visible' })
+      localPort = await bounded(
+        page.evaluate(() => window.arcadiaDesktop.getLocalServerPort()),
+        10000,
+        'Desktop listener IPC timed out',
+      )
+      const reply = await bounded(
+        page.evaluate(() => window.arcadiaDesktop.workshop({ action: 'registries' })),
+        30000,
+        'Packaged workshop IPC did not respond',
+      )
+      assert.ok(
+        reply.result?.registries.some(registry => registry.official),
+        JSON.stringify(reply),
+      )
+      console.log(`Started ${identity.name} ${identity.version} from ${identity.appPath}, workshop IPC ready.`)
+      return identity
+    }
     if (sourceProof) {
       const builderRequire = createRequire(require.resolve('electron-builder/package.json'))
       const asar = createRequire(builderRequire.resolve('app-builder-lib/package.json'))('@electron/asar')
       const runtime = join(identity.resourcesPath, 'arcadia-server')
       const actual = {
-        mainSha256: sha256Hex(asar.extractFile(identity.appPath, 'electron/main.ts')),
-        contentLibrarySha256: sha256Hex(asar.extractFile(identity.appPath, 'electron/content-library.ts')),
+        mainSha256: sha256Hex(asar.extractFile(identity.appPath, 'electron/main.mjs')),
+        workerSha256: sha256Hex(asar.extractFile(identity.appPath, 'electron/local-battle-worker.mjs')),
         rendererIndexSha256: sha256Hex(asar.extractFile(identity.appPath, 'dist/index.html')),
         cliSha256: sha256Hex(await readFile(join(runtime, 'cli.js'))),
         serverSha256: sha256Hex(await readFile(join(runtime, 'node_modules/@arcadia-eternity/server/dist/index.js'))),
@@ -405,9 +428,37 @@ export async function verifyDesktopInstallationReplacement({ artifact, evidenceD
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(resolve(process.argv[1])).href) {
-  const [receipt, evidence] = process.argv.slice(2)
-  if (!receipt || !evidence)
-    throw new Error('Usage: node scripts/verify-desktop-installation.mjs <artifact.json> <evidence-directory>')
-  const artifact = JSON.parse(await readFile(resolve(receipt), 'utf8'))
-  await verifyDesktopInstallationReplacement({ artifact, evidenceDirectory: resolve(evidence) })
+  const [first, second, third] = process.argv.slice(2)
+  if (first === '--startup') {
+    if (!second || !third) throw new Error('Expected --startup <installer> <evidence-directory>')
+    const artifact = resolve(second)
+    const { build } = require('./package.json')
+    const product = build.productName
+    const options = {
+      darwin: { format: 'mac-dmg', executableRelativePath: `${product}.app/Contents/MacOS/${product}` },
+      win32: { format: 'win-zip', executableRelativePath: `${product}.exe` },
+      linux: { format: 'appimage' },
+    }[process.platform]
+    const workspace = await createDesktopInstallerWorkspace()
+    try {
+      await workspace.install({
+        ...options,
+        artifact,
+        sha256: await sha256StreamHex(createReadStream(artifact)),
+        accept: installation =>
+          verifyInstalledDesktop(installation, {
+            evidenceDirectory: resolve(third),
+            label: 'startup',
+            startupOnly: true,
+          }),
+      })
+    } finally {
+      await workspace.close()
+    }
+  } else {
+    if (!first || !second)
+      throw new Error('Usage: verify-desktop-installation.mjs <receipt> <evidence> | --startup <installer> <evidence>')
+    const artifact = JSON.parse(await readFile(resolve(first), 'utf8'))
+    await verifyDesktopInstallationReplacement({ artifact, evidenceDirectory: resolve(second) })
+  }
 }

@@ -14,7 +14,7 @@ import type { ManagementRequest, ManagementResponse } from '@arcadia-eternity/se
 import type { DesktopLaunch } from '../../../bin/desktop-launch.ts'
 import type { LocalBattleHostStatus } from '../src/types/desktop.d.ts'
 
-const worker = fileURLToPath(new URL('./local-battle-worker.ts', import.meta.url))
+const worker = fileURLToPath(new URL('./local-battle-worker.mjs', import.meta.url))
 
 interface LocalBattleHostOptions {
   executable: string

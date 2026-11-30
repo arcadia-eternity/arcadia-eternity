@@ -153,7 +153,7 @@ jobs:
         if: runner.os == 'Linux'
         run: |
           sudo apt-get update
-          sudo apt-get install -y --no-install-recommends libgtk-3-0t64 libnss3 libasound2t64 libgbm1 libatk-bridge2.0-0t64 libxss1
+          sudo apt-get install -y --no-install-recommends libgtk-3-0t64 libnss3 libasound2t64 libgbm1 libatk-bridge2.0-0t64 libxss1 libfuse2t64 xvfb xauth
       - name: Install locked dependencies
         env:
           ELECTRON_SKIP_BINARY_DOWNLOAD: '1'
@@ -205,6 +205,29 @@ jobs:
         env:
           DMG_FILE: packages/web-ui/release/Arcadia-Eternity-${{ needs.prepare.outputs.artifact_version }}-mac-${{ matrix.arch }}.dmg
         run: hdiutil verify "$DMG_FILE"
+      - name: Start the release application and verify desktop IPC
+        timeout-minutes: 10
+        env:
+          ARTIFACT_BASE: packages/web-ui/release/Arcadia-Eternity-${{ needs.prepare.outputs.artifact_version }}-${{ matrix.os }}-${{ matrix.arch }}
+        run: |
+          case "$EXPECTED_PLATFORM" in
+            darwin) artifact="$ARTIFACT_BASE.dmg" ;;
+            win32) artifact="$ARTIFACT_BASE.zip" ;;
+            linux) artifact="$ARTIFACT_BASE.AppImage" ;;
+          esac
+          command=(node scripts/verify-desktop-installation.mjs --startup "$artifact" .artifacts/desktop-startup)
+          if [[ "$EXPECTED_PLATFORM" == linux ]]; then
+            xvfb-run --auto-servernum "${command[@]}"
+          else
+            "${command[@]}"
+          fi
+      - name: Preserve startup diagnostics
+        if: failure()
+        uses: actions/upload-artifact@v7.0.2
+        with:
+          name: desktop-startup-${{ matrix.platform }}-${{ matrix.arch }}
+          path: .artifacts/desktop-startup
+          if-no-files-found: ignore
       - name: Record validated build inputs
         env:
           SOURCE_PACKAGE_VERSION: ${{ steps.metadata.outputs.source_version }}
