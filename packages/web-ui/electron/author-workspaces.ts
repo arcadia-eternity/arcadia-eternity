@@ -3,7 +3,7 @@ import { constants } from 'node:fs'
 import { randomUUID, createHash } from 'node:crypto'
 import { copyFile, cp, lstat, mkdir, readFile, realpath, rename, rm, writeFile } from 'node:fs/promises'
 import { dirname, join, basename, relative, isAbsolute, resolve, sep } from 'node:path'
-import { OFFICIAL_WORKSHOP_REPOSITORY, projectIdPattern } from '@arcadia-eternity/pack-loader/workshop'
+import { buildWorkshopIssueForm, projectIdPattern } from '@arcadia-eternity/pack-loader/workshop'
 import type { AuthorChangeEvent } from './author-preview-events.ts'
 import type { AuthorWorkshopRequest, AuthorWorkshopResult } from '../src/types/authorWorkshop.ts'
 
@@ -353,12 +353,11 @@ export class AuthorWorkspaces {
         error: input.source === 'git' ? '请检查公开 Git 仓库及发行标签后重试' : '请检查公开 npm 包及发行版本后重试',
       }
     }
-    const form = new URL(`https://github.com/${OFFICIAL_WORKSHOP_REPOSITORY}/issues/new`)
-    form.searchParams.set('template', 'workshop-submit.yml')
-    if (!submission.requiresPaste) form.searchParams.set('declaration', JSON.stringify(declaration))
-    if (submission.url !== form.href) throw new Error('官方收录申请表地址无效，请更新桌面客户端')
-    await open(form.href)
-    return { ...report, declaration: JSON.stringify(declaration, null, 2), requiresPaste: submission.requiresPaste }
+    const form = typeof declaration?.title === 'string' && buildWorkshopIssueForm(declaration)
+    if (!form || submission.url !== form.url || submission.requiresPaste !== form.requiresPaste)
+      throw new Error('官方收录申请表地址无效，请更新桌面客户端')
+    await open(form.url)
+    return { ...report, declaration: JSON.stringify(declaration, null, 2), requiresPaste: form.requiresPaste }
   }
   async session(id: string) {
     const entry = await this.entry(id)

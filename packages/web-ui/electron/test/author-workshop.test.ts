@@ -59,7 +59,10 @@ test('opens the exact official form with a Git package or the paste fallback for
   assert.deepEqual(calls, [[directory, { id: longestId, npm: false }]])
   const [url] = opened
   const declaration = JSON.parse(new URL(url).searchParams.get('declaration')!)
-  assert.equal(url, `${officialForm}&${new URLSearchParams({ declaration: JSON.stringify(declaration) })}`)
+  assert.equal(
+    url,
+    `${officialForm}&${new URLSearchParams({ title: '[Workshop] 申请收录：frost', declaration: JSON.stringify(declaration) })}`,
+  )
   assert.deepEqual(prefilled, {
     verified: ['1.0.0'],
     diagnostics: [],
@@ -70,17 +73,19 @@ test('opens the exact official form with a Git package or the paste fallback for
   assert.equal(declaration.kind, 'package')
   assert.deepEqual(declaration.source, { type: 'git', url: 'https://github.com/creator/frost' })
 
+  const title = '霜雪 🐾 / & #1 + ?=%'
   await writeFile(
     join(directory, 'package.json'),
-    JSON.stringify({ name, version: '1.0.0', description: '环境'.repeat(240), arcadiaEnvironment: {} }),
+    JSON.stringify({ name, version: '1.0.0', description: '环境'.repeat(240), arcadiaEnvironment: { name: title } }),
   )
   const result = await workspace.submitWorkshop({ ...request, source: 'npm' }, open)
-  assert.equal(opened[1], officialForm)
+  assert.equal(opened[1], `${officialForm}&${new URLSearchParams({ title: `[Workshop] 申请收录：${title}` })}`)
   assert.equal(result.requiresPaste, true)
   const fallback = JSON.parse(result.declaration!)
   assert.equal(fallback.kind, 'environment')
   assert.deepEqual(fallback.source, { type: 'npm' })
   assert.equal(fallback.id, request.projectId)
+  assert.equal(fallback.title, title)
   assert.equal(fallback.file, undefined)
   assert.equal(fallback.check, undefined)
   assert.deepEqual(calls[1], [directory, { id: request.projectId, npm: true }])
@@ -103,21 +108,32 @@ test('rejects renderer paths and URLs, changed roots and unexpected SDK URLs wit
     /工坊项目 ID/,
   )
 
-  const withUrl = (url: string) =>
-    manager(
-      async () =>
-        ({
-          check: { project: request.projectId, verified: ['1.0.0'], diagnostics: [] },
-          requiresPaste: true,
-          url,
-        }) as Awaited<ReturnType<AuthorApi['prepareWorkshopIssueSubmission']>>,
-    )
-  for (const url of [
-    'https://example.com/issues/new?template=workshop-submit.yml',
-    officialForm.replace('/arcadia-workshop/', '/elsewhere/'),
-    `${officialForm}&title=unexpected`,
+  const manifest = { name: '@creator/frost', version: '1.0.0', arcadia: {} }
+  await writeFile(join(directory, 'package.json'), JSON.stringify(manifest))
+  const submission = await prepareWorkshopIssueSubmission(
+    directory,
+    { id: request.projectId, npm: true },
+    {
+      versions: async () => [{ version: manifest.version }],
+      read: async () => manifest,
+    },
+  )
+  assert.ok('url' in submission)
+  const { url } = submission
+  const wrongTitle = new URL(url)
+  wrongTitle.searchParams.set('title', 'unexpected')
+  const missingDeclaration = new URL(url)
+  missingDeclaration.searchParams.delete('declaration')
+  for (const override of [
+    { url: url.replace('github.com', 'example.com') },
+    { url: url.replace('/arcadia-workshop/', '/elsewhere/') },
+    { url: wrongTitle.href },
+    { url: `${url}&reviewer_notes=unexpected` },
+    { url: missingDeclaration.href, requiresPaste: true },
+    { requiresPaste: true },
   ]) {
-    await assert.rejects(withUrl(url).submitWorkshop(request, open), /官方收录申请表地址无效/)
+    const workspace = manager(async () => ({ ...submission, ...override }))
+    await assert.rejects(workspace.submitWorkshop({ ...request, source: 'npm' }, open), /官方收录申请表地址无效/)
   }
 
   await rename(directory, join(root, 'moved'))

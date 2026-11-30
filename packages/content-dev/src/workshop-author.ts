@@ -2,6 +2,7 @@ import { readFile } from 'node:fs/promises'
 import { join, resolve } from 'node:path'
 import {
   OFFICIAL_WORKSHOP_REPOSITORY,
+  buildWorkshopIssueForm,
   parseGitRepository,
   parseProject,
   type WorkshopProject,
@@ -118,9 +119,6 @@ export async function prepareWorkshopSubmission(
 export type WorkshopIssueSubmission = WorkshopSubmission &
   ({ url: string; requiresPaste: boolean } | { error: { code: 'WORKSHOP_RELEASE_REQUIRED'; message: string } })
 
-// Leave room for browser and platform URL handling. The same form accepts manually pasted JSON.
-const maxPrefilledIssueUrlLength = 2000
-
 /** Verify released versions and prepare the official issue URL for the caller to open. */
 export async function prepareWorkshopIssueSubmission(
   directory: string,
@@ -142,10 +140,5 @@ export async function prepareWorkshopIssueSubmission(
     }
   }
 
-  const url = new URL(`https://github.com/${OFFICIAL_WORKSHOP_REPOSITORY}/issues/new`)
-  url.searchParams.set('template', 'workshop-submit.yml')
-  url.searchParams.set('declaration', JSON.stringify(submission.declaration))
-  const requiresPaste = url.href.length > maxPrefilledIssueUrlLength
-  if (requiresPaste) url.searchParams.delete('declaration')
-  return { ...submission, url: url.href, requiresPaste }
+  return { ...submission, ...buildWorkshopIssueForm(submission.declaration) }
 }
