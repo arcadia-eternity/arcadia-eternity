@@ -403,6 +403,7 @@ it('scrolls a cold 100-project registry with one preview document, bounded thumb
     expect(revoke).toHaveBeenCalledWith('blob:workshop-thumbnail')
     const urls = fetch.mock.calls.map(([url]) => url)
     expect(urls.filter(url => url.endsWith('/previews.json'))).toHaveLength(1)
+    expect(urls.some(url => url.includes('item-020@'))).toBe(true)
     expect(urls.some(url => /item-00[34]@/.test(url))).toBe(false)
     expect(urls.slice(1).every(url => url.endsWith('/workshop-cover-thumb.png'))).toBe(true)
     expect(urls.some(url => url.endsWith('/workshop-cover.png'))).toBe(false)
@@ -416,6 +417,52 @@ it('scrolls a cold 100-project registry with one preview document, bounded thumb
     ).toBe(true)
   } finally {
     page.unmount()
+  }
+})
+
+it('retries an expired missing preview on Refresh without switching registries', async () => {
+  const intersect = observeCards()
+  const site = 'https://registry.example.org/'
+  desktop(input => {
+    if (input.action === 'registries') return { registries: [{ id: 'official', site, official: true }] }
+    if (input.action === 'view' || input.action === 'refresh') return summary()
+  })
+  const project = summary().projects[1]!
+  const thumbnail = 'https://cdn.jsdelivr.net/npm/@demo/environment-cup@2.0.0/workshop-cover-thumb.png'
+  let now = Date.now()
+  const clock = vi.spyOn(Date, 'now').mockImplementation(() => now)
+  const fetch = vi
+    .fn()
+    .mockResolvedValueOnce(new Response(null, { status: 404 }))
+    .mockResolvedValueOnce(
+      Response.json({
+        version: 1,
+        projects: {
+          [project.id]: {
+            name: project.name,
+            source: project.source,
+            version: '2.0.0',
+          },
+        },
+      }),
+    )
+    .mockResolvedValueOnce(new Response(null, { status: 404 }))
+  vi.stubGlobal('fetch', fetch)
+  const page = mount(WorkshopPage, { props: { source: createWorkshopSource() } })
+  try {
+    await flushPromises()
+    intersect(page.findAll('.workshop-grid > li'))
+    await page.get('button[aria-label="刷新"]').trigger('click')
+    await flushPromises()
+    expect(fetch.mock.calls.map(([url]) => url)).toEqual([site + 'previews.json'])
+
+    now += 30_001
+    await page.get('button[aria-label="刷新"]').trigger('click')
+    await flushPromises()
+    expect(fetch.mock.calls.map(([url]) => url)).toEqual([site + 'previews.json', site + 'previews.json', thumbnail])
+  } finally {
+    page.unmount()
+    clock.mockRestore()
   }
 })
 

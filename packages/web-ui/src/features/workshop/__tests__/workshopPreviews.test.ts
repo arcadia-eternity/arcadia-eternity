@@ -46,9 +46,57 @@ it('rejects oversize headers, invalid or large PNGs, and thumbnail URLs outside 
       'base64',
     ),
   )
-  new DataView(png.buffer).setUint32(16, 4096)
+  new DataView(png.buffer).setUint32(16, 481)
   fetch.mockResolvedValueOnce(new Response(png))
   expect(await fetchWorkshopThumbnail(thumbnail, signal)).toBeUndefined()
+})
+
+it('accepts preview documents through 2 MiB, including 10,000 projects and more than 512 KiB', async () => {
+  const projects = Object.fromEntries(
+    Array.from({ length: 10_000 }, (_, i) => [
+      `demo.item-${i}`,
+      { name: `@demo/item-${i}`, source: { type: 'npm' }, version: '1.0.0' },
+    ]),
+  )
+  const json = JSON.stringify({ version: 1, projects })
+  expect(json.length).toBeGreaterThan(512 * 1024)
+  const boundary = 2 * 1024 * 1024
+  const atLimit = json.padEnd(boundary)
+  const fetch = vi
+    .fn()
+    .mockResolvedValueOnce(new Response(json))
+    .mockResolvedValueOnce(new Response(atLimit))
+    .mockResolvedValueOnce(new Response(atLimit + ' '))
+    .mockResolvedValueOnce(
+      Response.json({ version: 1, projects: { ...projects, 'demo.excess': projects['demo.item-0'] } }),
+    )
+  vi.stubGlobal('fetch', fetch)
+  const load = () => fetchWorkshopPreviews(['https://registry.example/'], new AbortController().signal)
+  expect((await load())?.size).toBe(10_000)
+  expect((await load())?.size).toBe(10_000)
+  expect(await load()).toBeUndefined()
+  expect(await load()).toBeUndefined()
+})
+
+it('accepts Git preview rows only when they pin a 40-digit commit', async () => {
+  const source = { type: 'git', url: 'https://github.com/demo/repo' }
+  const row = { name: '@demo/repo', version: '1.0.0', source }
+  vi.stubGlobal(
+    'fetch',
+    vi.fn(async () =>
+      Response.json({
+        version: 1,
+        projects: {
+          'demo.missing': row,
+          'demo.short': { ...row, commit: 'abc' },
+          'demo.invalid': { ...row, commit: 'g'.repeat(40) },
+          'demo.pinned': { ...row, commit: 'A'.repeat(40) },
+        },
+      }),
+    ),
+  )
+  const previews = await fetchWorkshopPreviews(['https://registry.example/'], new AbortController().signal)
+  expect([...previews!.keys()]).toEqual(['demo.pinned'])
 })
 
 it('uses a valid configured mirror when the primary preview document is corrupt', async () => {

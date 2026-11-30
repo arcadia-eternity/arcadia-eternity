@@ -66,5 +66,7 @@ function releaseArtUrl(project: WorkshopProject, release: WorkshopVersion | unde
 export const workshopCoverUrl = (project: WorkshopProject, release?: WorkshopVersion) =>
   releaseArtUrl(project, release, WORKSHOP_COVER_FILE)
 
-export const workshopThumbnailUrl = (project: WorkshopProject, release: WorkshopVersion) =>
-  releaseArtUrl(project, release, WORKSHOP_COVER_THUMB_FILE)
+export function workshopThumbnailUrl(project: WorkshopProject, release: WorkshopVersion) {
+  if (project.source.type === 'git' && (!release.commit || !/^[a-f0-9]{40}$/i.test(release.commit))) return undefined
+  return releaseArtUrl(project, release, WORKSHOP_COVER_THUMB_FILE)
+}

@@ -11,7 +11,8 @@ import {
 import { revocation, workshopThumbnailUrl } from './workshopFormat'
 import type { WorkshopSummary } from '@/types/workshop'
 
-const manifestLimit = 512 * 1024
+const manifestLimit = 2 * 1024 * 1024
+const maxPreviewProjects = 10_000
 const unsupportedPngChunks = new Set(['acTL', 'iCCP', 'iTXt', 'zTXt'])
 
 async function fetchBytes(url: string, limit: number, signal: AbortSignal, cache?: RequestCache) {
@@ -45,7 +46,9 @@ async function fetchBytes(url: string, limit: number, signal: AbortSignal, cache
   }
 }
 
-type Preview = { name: string; source: WorkshopProject['source']; version: string; commit?: string }
+type Preview = { name: string; version: string } & (
+  { source: { type: 'npm' }; commit?: never } | { source: { type: 'git'; url: string }; commit: string }
+)
 type Previews = ReadonlyMap<string, Preview>
 
 function record(value: unknown): value is Record<string, unknown> {
@@ -54,8 +57,10 @@ function record(value: unknown): value is Record<string, unknown> {
 
 function parsePreviews(value: unknown): Previews | undefined {
   if (!record(value) || value.version !== 1 || !record(value.projects)) return undefined
+  const projects = Object.entries(value.projects)
+  if (projects.length > maxPreviewProjects) return undefined
   const entries = new Map<string, Preview>()
-  for (const [id, item] of Object.entries(value.projects)) {
+  for (const [id, item] of projects) {
     if (!projectIdPattern.test(id) || !record(item) || !isNpmName(item.name) || !isExactVersion(item.version)) continue
     if (!record(item.source)) continue
     const { type, url } = item.source
@@ -64,7 +69,7 @@ function parsePreviews(value: unknown): Previews | undefined {
       entries.set(id, { name: item.name, source: { type }, version: item.version })
     } else if (type === 'git' && count === 2 && typeof url === 'string') {
       const commit = item.commit
-      if (commit !== undefined && (typeof commit !== 'string' || !/^[a-f0-9]{40}$/i.test(commit))) continue
+      if (typeof commit !== 'string' || !/^[a-f0-9]{40}$/i.test(commit)) continue
       entries.set(id, { name: item.name, source: { type, url }, version: item.version, commit })
     }
   }

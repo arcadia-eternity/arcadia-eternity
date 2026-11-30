@@ -1,6 +1,6 @@
 import { expect, it } from 'vitest'
 import type { WorkshopProject } from '@arcadia-eternity/pack-loader/workshop'
-import { workshopCoverUrl } from '../workshopFormat'
+import { workshopCoverUrl, workshopThumbnailUrl } from '../workshopFormat'
 
 const project: WorkshopProject = {
   id: 'demo.package',
@@ -46,4 +46,15 @@ it('skips custom sources, invalid package names, and inexact versions', () => {
   ]) {
     expect(workshopCoverUrl({ ...project, source: { type: 'git', url } }, candidate)).toBeUndefined()
   }
+})
+
+it('requires a Git commit for list artwork while the exact tag is available in detail', () => {
+  const git: WorkshopProject = { ...project, source: { type: 'git', url: 'https://github.com/demo/package' } }
+  const release = { version: '1.0.0' }
+  expect(workshopThumbnailUrl(git, release)).toBeUndefined()
+  expect(workshopThumbnailUrl(git, { ...release, commit: 'a'.repeat(39) })).toBeUndefined()
+  expect(workshopThumbnailUrl(git, { ...release, commit: 'A'.repeat(40) })).toBe(
+    `https://cdn.jsdelivr.net/gh/demo/package@${'a'.repeat(40)}/workshop-cover-thumb.png`,
+  )
+  expect(workshopCoverUrl(git, release)).toBe('https://cdn.jsdelivr.net/gh/demo/package@v1.0.0/workshop-cover.png')
 })

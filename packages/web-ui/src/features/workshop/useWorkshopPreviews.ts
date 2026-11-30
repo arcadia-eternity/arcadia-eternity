@@ -1,4 +1,4 @@
-import { computed, onScopeDispose, shallowReactive, shallowRef, watch, type ObjectDirective, type Ref } from 'vue'
+import { computed, onScopeDispose, ref, shallowReactive, shallowRef, watch, type ObjectDirective, type Ref } from 'vue'
 import { OFFICIAL_WORKSHOP_SITES } from '@arcadia-eternity/pack-loader/workshop'
 import type { WorkshopRegistryEntry, WorkshopSummary } from '@/types/workshop'
 import { fetchWorkshopPreviews, fetchWorkshopThumbnail, previewThumbnail } from './workshopPreviews'
@@ -15,13 +15,18 @@ export function useWorkshopPreviews(
   type Previews = Awaited<ReturnType<typeof fetchWorkshopPreviews>>
   const manifests = new Map<string, { previews: Previews; expires: number }>()
   const manifest = shallowRef<{ scope: string; previews: Previews }>()
+  const retry = ref(0)
   const scope = computed(() => {
     const view = summary.value
     if (!view || view.freshness !== 'fresh' || !view.projects.length) return ''
     const entry = registries.value.find(item => item.id === view.registry)
     return entry ? JSON.stringify([entry.id, entry.site]) : ''
   })
-  watch(scope, async (key, _previous, onCleanup) => {
+  watch(summary, () => {
+    const cached = manifests.get(scope.value)
+    if (cached && !cached.previews && cached.expires <= Date.now()) retry.value++
+  })
+  watch([scope, retry], async ([key], _previous, onCleanup) => {
     manifest.value = undefined
     if (!key) return
     const [registry, site] = JSON.parse(key) as [string, string]
@@ -39,6 +44,7 @@ export function useWorkshopPreviews(
       const cached = manifests.get(key)
       let entry = cached && cached.expires > Date.now() ? cached : undefined
       if (!entry) {
+        manifests.delete(key)
         const previews = await fetchWorkshopPreviews(sites, request.signal)
         if (request.signal.aborted || scope.value !== key) return
         entry = { previews, expires: Date.now() + (previews ? previewFreshness : missingPreviewFreshness) }
