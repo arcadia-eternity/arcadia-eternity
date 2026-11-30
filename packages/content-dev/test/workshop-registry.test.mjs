@@ -5,8 +5,10 @@ import { mkdtemp, mkdir, readFile, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { promisify } from 'node:util'
+import { fileURLToPath } from 'node:url'
 import { create } from 'tar'
-import { parseIndex } from '@arcadia-eternity/pack-loader/workshop'
+import { buildWorkshopIssueForm, parseIndex } from '@arcadia-eternity/pack-loader/workshop'
+import { prepareWorkshopIssueSubmission } from '@arcadia-eternity/content-sdk/workspace'
 import {
   buildRegistrySite,
   checkRegistrySource,
@@ -14,6 +16,7 @@ import {
   loadRegistrySource,
 } from '../src/workshop-registry.ts'
 import { prepareWorkshopSubmission, workshopDeclaration } from '../src/workshop-author.ts'
+import { workshopCli } from '../src/workshop-cli.ts'
 import { commitGitRelease } from '../src/release-branch.ts'
 
 const exec = promisify(execFile)
@@ -190,6 +193,187 @@ test('an author declaration defaults to the Git repository and passes the Regist
   const registryDirectory = await registry(t, [])
   await writeFile(join(registryDirectory, submission.file), JSON.stringify(submission.declaration))
   assert.equal((await loadRegistrySource(registryDirectory)).projects[0].name, '@demo/cup')
+})
+
+test('verified releases produce the official issue form with a round-trippable plain JSON declaration', async t => {
+  const directory = await scratch(t, 'arcadia-workshop-issue-')
+  const manifest = packageManifest('1.0.0', { repository: 'https://gitlab.com/demo/pets.git' })
+  await writeFile(join(directory, 'package.json'), JSON.stringify(manifest))
+  const options = {
+    versions: async () => [{ version: '1.0.0' }],
+    read: async () => manifest,
+    signal,
+  }
+  const input = {
+    id: 'demo.pets',
+    title: '宠物 🐾 / & #1 + ?=%',
+    summary: '中文 + 🐾\n"pets" & template=other#fragment %PATH%',
+    authors: ['甲', '乙'],
+    tags: ['pets', '动物'],
+  }
+  for (const npm of [false, true]) {
+    const submit = await prepareWorkshopIssueSubmission(directory, { ...input, npm }, options)
+    const { url, requiresPaste, ...preflight } = submit
+    assert.deepEqual(preflight, await prepareWorkshopSubmission(directory, { ...input, npm }, options))
+    assert.equal(requiresPaste, false)
+    const issue = new URL(url)
+    assert.equal(issue.origin + issue.pathname, 'https://github.com/arcadia-eternity/arcadia-workshop/issues/new')
+    assert.equal(issue.username + issue.password + issue.hash, '')
+    assert.deepEqual(
+      [...issue.searchParams],
+      [
+        ['template', 'workshop-submit.yml'],
+        ['title', `[Workshop] 申请收录：${input.title}`],
+        ['declaration', JSON.stringify(submit.declaration)],
+      ],
+    )
+  }
+  const summary = '宠物'.repeat(250)
+  const long = await prepareWorkshopIssueSubmission(directory, { ...input, summary }, options)
+  assert.equal(long.requiresPaste, true)
+  assert.deepEqual(
+    [...new URL(long.url).searchParams],
+    [
+      ['template', 'workshop-submit.yml'],
+      ['title', `[Workshop] 申请收录：${input.title}`],
+    ],
+  )
+  assert.ok(long.url.length <= 2000)
+  assert.equal(long.declaration.summary, summary)
+
+  const invalid = await prepareWorkshopIssueSubmission(directory, input, {
+    ...options,
+    read: async () => ({ ...manifest, scripts: { install: 'exit 1' } }),
+  })
+  assert.equal(invalid.error.code, 'WORKSHOP_RELEASE_REQUIRED')
+  assert.match(invalid.error.message, /release git/)
+  assert.equal(invalid.check.diagnostics[0].code, 'WORKSHOP_LIFECYCLE_SCRIPT')
+  assert.equal(Object.hasOwn(invalid, 'url'), false)
+})
+
+test('issue title normalization bounds Unicode and keeps the declaration intact', () => {
+  const project = declaration({ title: ` \r\n${'宠'.repeat(79)}🐾𠮷\u2028 `, summary: '宠物'.repeat(250) })
+  const { url, requiresPaste } = buildWorkshopIssueForm(project)
+  assert.equal(requiresPaste, true)
+  assert.ok(url.length <= 2000)
+  assert.equal(new URL(url).searchParams.get('title'), `[Workshop] 申请收录：${'宠'.repeat(79)}🐾`)
+
+  const multiline = declaration({ title: ' 宠物\r\n训练\u2028+\uD800 ' })
+  const params = new URL(buildWorkshopIssueForm(multiline).url).searchParams
+  assert.equal(params.get('title'), '[Workshop] 申请收录：宠物 训练 +�')
+  assert.equal(params.get('declaration'), JSON.stringify(multiline))
+})
+
+test('headless workshop submit reports a missing npm release and preserves declare JSON', async t => {
+  const directory = await scratch(t, 'arcadia-workshop-cli-')
+  await writeFile(join(directory, 'package.json'), JSON.stringify(packageManifest('1.0.0')))
+  const cli = fileURLToPath(new URL('../bin/arcadia-content.mjs', import.meta.url))
+  // Use the built CLI with an empty npm metadata response, independent of the network.
+  const preload = 'data:text/javascript,globalThis.fetch = async () => Response.json({ versions: {} })'
+  const run = operation =>
+    exec(process.execPath, [
+      '--import',
+      preload,
+      cli,
+      'workshop',
+      operation,
+      directory,
+      '--id',
+      'demo.pets',
+      '--npm',
+      ...(operation === 'submit' ? ['--no-open'] : []),
+    ])
+  let declared
+  await assert.rejects(run('declare'), error => {
+    assert.equal(error.code, 1)
+    assert.equal(error.stderr, '')
+    declared = JSON.parse(error.stdout)
+    assert.deepEqual(Object.keys(declared), ['declaration', 'file', 'check', 'registry'])
+    assert.deepEqual(declared.declaration.source, { type: 'npm' })
+    assert.equal(declared.check.diagnostics[0].code, 'WORKSHOP_RELEASE_MISSING')
+    return true
+  })
+  await assert.rejects(run('submit'), error => {
+    assert.equal(error.code, 1)
+    assert.equal(error.stderr, '')
+    const { error: failure, ...preflight } = JSON.parse(error.stdout)
+    assert.deepEqual(preflight, declared)
+    assert.equal(failure.code, 'WORKSHOP_RELEASE_REQUIRED')
+    assert.match(failure.message, /public npm registry/)
+    return true
+  })
+})
+
+const openingCases = [
+  { name: 'opens the printed URL after an interactive success', interactive: true, shouldOpen: true },
+  { name: 'never opens after an interactive preflight failure', interactive: true, verified: false },
+  { name: 'never opens headlessly even without --no-open', interactive: false },
+  { name: 'never opens interactively with --no-open', interactive: true, noOpen: true },
+]
+
+for (const { name, interactive, verified = true, noOpen = false, shouldOpen = false } of openingCases) {
+  test(`workshop submit ${name}`, async t => {
+    const directory = await scratch(t, 'arcadia-workshop-open-')
+    const manifest = packageManifest('1.0.0')
+    await writeFile(join(directory, 'package.json'), JSON.stringify(manifest))
+    const initialExitCode = process.exitCode
+    t.after(() => {
+      process.exitCode = initialExitCode
+    })
+    const stdout = t.mock.method(console, 'log', () => {})
+    const open = t.mock.fn()
+    await workshopCli(['submit', directory, '--id', 'demo.pets', '--npm', ...(noOpen ? ['--no-open'] : [])], {
+      interactive,
+      open,
+      preflight: {
+        versions: async () => (verified ? [{ version: '1.0.0' }] : []),
+        read: async () => manifest,
+      },
+    })
+
+    assert.equal(stdout.mock.callCount(), 1)
+    const output = JSON.parse(stdout.mock.calls[0].arguments[0])
+    assert.equal(process.exitCode, verified ? initialExitCode : 1)
+    assert.equal(open.mock.callCount(), shouldOpen ? 1 : 0)
+    if (verified) assert.match(output.url, /^https:\/\/github\.com\/arcadia-eternity\/arcadia-workshop\/issues\/new\?/)
+    else {
+      assert.equal(output.error.code, 'WORKSHOP_RELEASE_REQUIRED')
+      assert.equal(Object.hasOwn(output, 'url'), false)
+    }
+    if (shouldOpen) assert.deepEqual(open.mock.calls[0].arguments, [output.url])
+  })
+}
+
+test('the built CLI returns a headless issue URL using the configured bundled npm runtime', async t => {
+  const directory = await scratch(t, 'arcadia-workshop-cli-')
+  const manifest = packageManifest('1.0.0')
+  await writeFile(join(directory, 'package.json'), JSON.stringify(manifest))
+  const archive = await releaseArchive(directory, manifest)
+  const npm = join(directory, 'npm-cli.mjs')
+  await writeFile(
+    npm,
+    `import assert from 'node:assert/strict'
+import { copyFile } from 'node:fs/promises'
+import { join } from 'node:path'
+assert.equal(process.argv[2], 'pack')
+assert.ok(process.argv.includes('--ignore-scripts'))
+assert.equal(process.argv.at(-1), '@demo/pets@1.0.0')
+await copyFile(${JSON.stringify(archive)}, join(process.argv[process.argv.indexOf('--pack-destination') + 1], 'release.tgz'))
+`,
+  )
+  const cli = fileURLToPath(new URL('../bin/arcadia-content.mjs', import.meta.url))
+  const preload = 'data:text/javascript,globalThis.fetch = async () => Response.json({ versions: { "1.0.0": {} } })'
+  const { stdout, stderr } = await exec(
+    process.execPath,
+    ['--import', preload, cli, 'workshop', 'submit', directory, '--id', 'demo.pets', '--npm'],
+    { env: { ...process.env, ARCADIA_NPM_CLI: npm } },
+  )
+  assert.equal(stderr, '')
+  const { check, declaration, requiresPaste, url } = JSON.parse(stdout)
+  assert.deepEqual(check, { project: 'demo.pets', verified: ['1.0.0'], diagnostics: [] })
+  assert.equal(requiresPaste, false)
+  assert.equal(new URL(url).searchParams.get('title'), '[Workshop] 申请收录：pets')
+  assert.deepEqual(JSON.parse(new URL(url).searchParams.get('declaration')), declaration)
 })
 
 test('author declarations need an owned package name, an HTTPS repository for Git and a valid project ID', () => {

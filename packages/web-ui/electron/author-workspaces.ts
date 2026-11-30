@@ -3,7 +3,9 @@ import { constants } from 'node:fs'
 import { randomUUID, createHash } from 'node:crypto'
 import { copyFile, cp, lstat, mkdir, readFile, realpath, rename, rm, writeFile } from 'node:fs/promises'
 import { dirname, join, basename, relative, isAbsolute, resolve, sep } from 'node:path'
+import { buildWorkshopIssueForm, projectIdPattern } from '@arcadia-eternity/pack-loader/workshop'
 import type { AuthorChangeEvent } from './author-preview-events.ts'
+import type { AuthorWorkshopRequest, AuthorWorkshopResult } from '../src/types/authorWorkshop.ts'
 
 export type AuthorApi = typeof import('@arcadia-eternity/content-sdk/workspace')
 export type AuthorSession = Awaited<ReturnType<AuthorApi['openAuthorSession']>>
@@ -323,6 +325,39 @@ export class AuthorWorkspaces {
     if (!entry) throw new Error('未登记此源项目')
     if ((await realpath(entry.directory)) !== entry.directory) throw new Error('目录已改变，请重新打开项目')
     return entry
+  }
+  async submitWorkshop(
+    input: AuthorWorkshopRequest,
+    open: (url: string) => Promise<void>,
+  ): Promise<AuthorWorkshopResult> {
+    if (
+      Object.keys(input).some(key => !['action', 'id', 'projectId', 'source'].includes(key)) ||
+      typeof input.id !== 'string' ||
+      (input.source !== 'git' && input.source !== 'npm')
+    )
+      throw new Error('收录申请参数无效')
+    if (typeof input.projectId !== 'string' || !projectIdPattern.test(input.projectId))
+      throw new Error('请输入有效的工坊项目 ID，例如 creator.my-pack')
+    const entry = await this.entry(input.id)
+    if (entry.readOnly || entry.published) throw new Error('请从可编辑的源项目申请收录')
+    const { prepareWorkshopIssueSubmission } = await this.api()
+    const submission = await prepareWorkshopIssueSubmission(entry.directory, {
+      id: input.projectId,
+      npm: input.source === 'npm',
+    })
+    const { declaration, check } = submission
+    const report = { verified: check.verified, diagnostics: check.diagnostics }
+    if ('error' in submission || !check.verified.length) {
+      return {
+        ...report,
+        error: input.source === 'git' ? '请检查公开 Git 仓库及发行标签后重试' : '请检查公开 npm 包及发行版本后重试',
+      }
+    }
+    const form = typeof declaration?.title === 'string' && buildWorkshopIssueForm(declaration)
+    if (!form || submission.url !== form.url || submission.requiresPaste !== form.requiresPaste)
+      throw new Error('官方收录申请表地址无效，请更新桌面客户端')
+    await open(form.url)
+    return { ...report, declaration: JSON.stringify(declaration, null, 2), requiresPaste: form.requiresPaste }
   }
   async session(id: string) {
     const entry = await this.entry(id)

@@ -1,8 +1,8 @@
 import { readFile } from 'node:fs/promises'
 import { join, resolve } from 'node:path'
-import { parseArgs } from 'node:util'
 import {
   OFFICIAL_WORKSHOP_REPOSITORY,
+  buildWorkshopIssueForm,
   parseGitRepository,
   parseProject,
   type WorkshopProject,
@@ -18,10 +18,22 @@ import type { WorkshopVersionLister } from '@arcadia-eternity/pack-loader/worksh
 import { contentError } from './workspace-materials.ts'
 import { errorMessage, isRecord } from './types.ts'
 
-export const workshopUsage =
-  'arcadia-content workshop declare [<directory>] --id <owner.project> [--npm] [--title <text>] [--summary <text>] [--author <name>]... [--tag <tag>]...'
-
 export type WorkshopDeclaration = Omit<WorkshopProject, 'official' | 'featured'>
+
+export interface WorkshopDeclarationInput {
+  id: string
+  npm?: boolean
+  title?: string
+  summary?: string
+  authors?: string[]
+  tags?: string[]
+}
+
+export interface WorkshopPreflightOptions {
+  versions?: WorkshopVersionLister
+  read?: ReleaseManifestReader
+  signal?: AbortSignal
+}
 
 function repositoryUrl(value: unknown) {
   const raw = typeof value === 'string' ? value : isRecord(value) ? value.url : undefined
@@ -36,10 +48,7 @@ function repositoryUrl(value: unknown) {
 }
 
 /** Registry declaration for a project, derived from its package.json. Git release branches are the default source. */
-export function workshopDeclaration(
-  manifest: unknown,
-  input: { id: string; npm?: boolean; title?: string; summary?: string; authors?: string[]; tags?: string[] },
-): WorkshopDeclaration {
+export function workshopDeclaration(manifest: unknown, input: WorkshopDeclarationInput): WorkshopDeclaration {
   if (!isRecord(manifest) || typeof manifest.name !== 'string')
     throw contentError('WORKSHOP_DECLARATION_INVALID', 'package.json needs a name')
   const environment = isRecord(manifest.arcadiaEnvironment) ? manifest.arcadiaEnvironment : undefined
@@ -86,8 +95,8 @@ export interface WorkshopSubmission {
 /** Build the declaration for a project directory and check its latest released versions with the Registry rules. */
 export async function prepareWorkshopSubmission(
   directory: string,
-  input: Parameters<typeof workshopDeclaration>[1],
-  options: { versions?: WorkshopVersionLister; read?: ReleaseManifestReader; signal?: AbortSignal } = {},
+  input: WorkshopDeclarationInput,
+  options: WorkshopPreflightOptions = {},
 ): Promise<WorkshopSubmission> {
   const manifest: unknown = JSON.parse(await readFile(join(resolve(directory), 'package.json'), 'utf8'))
   const declaration = workshopDeclaration(manifest, input)
@@ -107,29 +116,29 @@ export async function prepareWorkshopSubmission(
   }
 }
 
-export async function workshopCli(args: string[]) {
-  const [operation, ...rest] = args
-  const { values, positionals } = parseArgs({
-    args: rest,
-    allowPositionals: true,
-    options: {
-      id: { type: 'string' },
-      npm: { type: 'boolean' },
-      title: { type: 'string' },
-      summary: { type: 'string' },
-      author: { type: 'string', multiple: true },
-      tag: { type: 'string', multiple: true },
-    },
-  })
-  if (operation !== 'declare' || !values.id || positionals.length > 1) throw new Error(workshopUsage)
-  const submission = await prepareWorkshopSubmission(positionals[0] ?? '.', {
-    id: values.id,
-    npm: values.npm,
-    title: values.title,
-    summary: values.summary,
-    authors: values.author,
-    tags: values.tag,
-  })
-  console.log(JSON.stringify(submission, null, 2))
-  if (!submission.check.verified.length) process.exitCode = 1
+export type WorkshopIssueSubmission = WorkshopSubmission &
+  ({ url: string; requiresPaste: boolean } | { error: { code: 'WORKSHOP_RELEASE_REQUIRED'; message: string } })
+
+/** Verify released versions and prepare the official issue URL for the caller to open. */
+export async function prepareWorkshopIssueSubmission(
+  directory: string,
+  input: WorkshopDeclarationInput,
+  options?: WorkshopPreflightOptions,
+): Promise<WorkshopIssueSubmission> {
+  const submission = await prepareWorkshopSubmission(directory, input, options)
+  if (!submission.check.verified.length) {
+    const publish =
+      submission.declaration.source.type === 'git'
+        ? 'Publish a tagged release with `arcadia-content pack --release` and `arcadia-content release git <archive.tgz> --push`.'
+        : 'Publish a release of this package to the public npm registry.'
+    return {
+      ...submission,
+      error: {
+        code: 'WORKSHOP_RELEASE_REQUIRED',
+        message: `No release could be verified. Fix any issues in check.diagnostics or publish a release, then rerun workshop submit. ${publish}`,
+      },
+    }
+  }
+
+  return { ...submission, ...buildWorkshopIssueForm(submission.declaration) }
 }

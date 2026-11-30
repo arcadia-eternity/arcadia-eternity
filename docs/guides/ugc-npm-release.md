@@ -81,14 +81,18 @@ npx arcadia-content workspace . release --execute
 
 ## 收录到创意工坊
 
-工坊收录 Git 发行分支或 npm 包，只记录项目声明，版本由客户端向来源实时查询。发行内容不得有安装生命周期脚本。
+工坊收录通过 Git 发行分支或 npm 分发的内容包和环境。发行内容不得有安装生命周期脚本。
 
-在源项目生成声明并核对最近的版本：
+公开发行后，在桌面工作台打开「发布新版本」中的「申请官方收录」。填写工坊项目 ID，选择 npm 或 Git，点击「检查并打开申请表」。需要手动填写声明时，点击「复制声明 JSON」，粘贴到表单的 Declaration 字段。
+
+在 GitHub 上可编辑预填的 Issue 标题、填写可选的「给审核者的备注」，并自行提交 Issue。标题和备注仅显示在公开 Issue 中。收录后，工坊使用声明中的 `summary` 作为项目简介。
+
+也可以在源项目运行：
 
 ```sh
-npx arcadia-content workshop declare . --id your-name.my-pack --tag 精灵
+npx arcadia-content workshop submit . --id your-name.my-pack --npm --tag 精灵
 ```
 
-默认以包声明中的 GitHub 仓库为 Git 来源；以 npm 分发的项目加 `--npm`。命令输出声明内容、目标文件 `projects/<id>.json` 和最近版本的检查结果，没有通过的版本时以非零状态退出。首次收录时，向 [arcadia-workshop](https://github.com/arcadia-eternity/arcadia-workshop) 提交一个只添加该文件的 Pull Request，Registry CI 会用同一规则复查。合并后，后续发行的版本会直接出现在客户端，无需再提交 PR。
+使用 Git 来源时省略 `--npm`，包声明中的 `repository.url` 须指向公开发行仓库。加 `--no-open` 可只输出检查结果和申请表地址。若输出要求手动粘贴，只复制 `declaration` 对象。维护者审核并合并声明后，后续版本会直接出现在客户端。
 
 MCP 会话用 `workshop_list` 读取官方索引，传入 `name` 列出版本及可直接写入 `dependencies` 的依赖写法，再运行 `dependency_install`。`workshop_install_environment` 从声明的来源安装索引列出的环境。分发协议见[创意工坊分发](workshop-distribution.md)。

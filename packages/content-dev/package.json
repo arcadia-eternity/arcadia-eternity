@@ -1,6 +1,6 @@
 {
   "name": "@arcadia-eternity/content-sdk",
-  "version": "5.5.2",
+  "version": "5.6.0",
   "license": "MIT",
   "type": "module",
   "engines": {
@@ -20,7 +20,10 @@
       "types": "./dist/desktop-client.d.ts",
       "default": "./dist/desktop-client.js"
     },
-    "./workspace": "./dist/author-api.js",
+    "./workspace": {
+      "types": "./dist/author-api.d.ts",
+      "default": "./dist/author-api.js"
+    },
     "./project-teams": "./dist/project-teams.js",
     "./prepared-document": {
       "types": "./dist/prepared-document.d.ts",

@@ -1,5 +1,8 @@
 import { createRequire } from 'node:module'
 
+export const workshopArguments =
+  '[<directory>] --id <owner.project> [--npm] [--title <text>] [--summary <text>] [--author <name>]... [--tag <tag>]...'
+
 type Command = {
   name: string
   arguments: string
@@ -84,10 +87,15 @@ const commands: Command[] = [
   },
   {
     name: 'workshop declare',
-    arguments:
-      '[<directory>] --id <owner.project> [--npm] [--title <text>] [--summary <text>] [--author <name>]... [--tag <tag>]...',
+    arguments: workshopArguments,
     target: 'project',
     description: 'Write the Workshop declaration and check the latest released versions. --npm declares an npm source.',
+  },
+  {
+    name: 'workshop submit',
+    arguments: `${workshopArguments} [--no-open]`,
+    target: 'project',
+    description: 'Check the latest released versions and prepare the official Workshop submission form.',
   },
   {
     name: 'release git',
