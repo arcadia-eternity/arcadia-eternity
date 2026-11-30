@@ -1,3 +1,5 @@
+import { crc32, deflateSync } from 'node:zlib'
+
 // A 1 × 1 RGBA PNG with a single opaque pixel.
 export const workshopCover = Buffer.from(
   'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR4nGNQWXHgPwAFDAKMG4yJbAAAAABJRU5ErkJggg==',
@@ -17,4 +19,8 @@ export const invalidWorkshopCover = Buffer.concat([
   checksum,
   workshopCover.subarray(-12),
 ])
-import { crc32, deflateSync } from 'node:zlib'
+
+export const unrelatedWorkshopCover = Buffer.from(
+  'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAIAAACQd1PeAAAADElEQVR4nGP4z8AAAAMBAQDJ/pLvAAAAAElFTkSuQmCC',
+  'base64',
+)

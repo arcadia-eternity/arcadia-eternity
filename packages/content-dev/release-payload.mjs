@@ -4,12 +4,13 @@ import { readFile, writeFile } from 'node:fs/promises'
 import { gunzipSync } from 'node:zlib'
 import { createRequire } from 'node:module'
 import { pathToFileURL } from 'node:url'
-const require = createRequire(import.meta.url)
-const sdkRequire = createRequire(require.resolve('@arcadia-eternity/content-sdk'))
-const { gzipSync } = sdkRequire('fflate')
-const { valid, validRange } = sdkRequire('semver')
+// The template copies this script into the author project. Resolve dependencies from its pinned SDK.
+const fromProject = createRequire(import.meta.url)
+const require = createRequire(fromProject.resolve('@arcadia-eternity/content-sdk'))
+const { gzipSync } = require('fflate')
+const { valid, validRange } = require('semver')
 const { isDependencySpec, WORKSHOP_COVER_FILE, WORKSHOP_COVER_THUMB_FILE } = await import(
-  pathToFileURL(sdkRequire.resolve('@arcadia-eternity/pack-loader/workshop')).href
+  pathToFileURL(require.resolve('@arcadia-eternity/pack-loader/workshop')).href
 )
 
 export function requireClientRange(source) {

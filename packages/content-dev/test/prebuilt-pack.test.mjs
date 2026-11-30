@@ -24,7 +24,7 @@ import {
 import sdk from '../package.json' with { type: 'json' }
 import { packBuiltProject } from '../src/pack-project.ts'
 import { commitGitRelease } from '../src/release-branch.ts'
-import { invalidWorkshopCover, workshopCover } from './fixtures/workshop-cover.mjs'
+import { invalidWorkshopCover, unrelatedWorkshopCover, workshopCover } from './fixtures/workshop-cover.mjs'
 
 const exec = promisify(execFile)
 async function fixture(t, { files = ['dist/content.json'] } = {}) {
@@ -434,12 +434,31 @@ test('release mode prepares the staged archive and preserves the private author 
   await writeFile(join(unpacked, 'package', WORKSHOP_COVER_THUMB_FILE), invalidWorkshopCover)
   await create({ file: invalidArchive, cwd: unpacked, gzip: true }, ['package'])
   await assert.rejects(commitGitRelease(project, invalidArchive), { code: 'WORKSHOP_COVER_INVALID' })
+  const unrelatedThumbnail = await createWorkshopCoverThumbnail(unrelatedWorkshopCover)
+  assert.deepEqual(unrelatedThumbnail.subarray(16, 24), thumbnail.subarray(16, 24))
+  assert.notDeepEqual(unrelatedThumbnail, thumbnail)
+  await writeFile(join(unpacked, 'package', WORKSHOP_COVER_THUMB_FILE), unrelatedThumbnail)
+  await create({ file: invalidArchive, cwd: unpacked, gzip: true }, ['package'])
+  await assert.rejects(commitGitRelease(project, invalidArchive), /does not match the thumbnail generated/)
   const gitRelease = await commitGitRelease(project, archive)
   assert.deepEqual((await git('show', `${gitRelease.tag}:${WORKSHOP_COVER_FILE}`)).stdout, workshopCover)
   assert.deepEqual((await git('show', `${gitRelease.tag}:${WORKSHOP_COVER_THUMB_FILE}`)).stdout, thumbnail)
   const published = JSON.parse((await exec('tar', ['-xOf', archive, 'package/package.json'])).stdout)
   assert.deepEqual(published.repository, { type: 'git', url: 'git+https://github.com/example/pack.git' })
   for (const field of ['private', 'scripts', 'devDependencies']) assert.equal(published[field], undefined)
+  await rm(join(unpacked, 'package', WORKSHOP_COVER_THUMB_FILE))
+  await writeFile(
+    join(unpacked, 'package', 'package.json'),
+    JSON.stringify({
+      ...published,
+      version: '1.0.1',
+      files: published.files.filter(file => file !== WORKSHOP_COVER_THUMB_FILE),
+    }),
+  )
+  await create({ file: invalidArchive, cwd: unpacked, gzip: true }, ['package'])
+  const legacy = await commitGitRelease(project, invalidArchive)
+  assert.deepEqual((await git('show', `${legacy.tag}:${WORKSHOP_COVER_FILE}`)).stdout, workshopCover)
+  await assert.rejects(git('show', `${legacy.tag}:${WORKSHOP_COVER_THUMB_FILE}`))
   const original = await readFile(join(project, packed.filename))
   assert.deepEqual(JSON.parse(await readFile(join(project, 'package.json'), 'utf8')), source)
   source.engines = { arcadia: '<1' }

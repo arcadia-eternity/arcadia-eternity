@@ -2,7 +2,7 @@ import { crc32 } from 'node:zlib'
 import { zlibSync } from 'fflate'
 import { WORKSHOP_COVER_THUMB_FILE, WORKSHOP_COVER_THUMB_MAX_BYTES, WORKSHOP_COVER_THUMB_MAX_DIMENSION } from './cover'
 import { fail } from './encoding'
-import { readWorkshopCoverRaster, validateWorkshopCoverPixels } from './node-cover'
+import { readWorkshopCoverRaster } from './node-cover'
 
 const pngSignature = Buffer.from([137, 80, 78, 71, 13, 10, 26, 10])
 
@@ -118,7 +118,7 @@ export async function createWorkshopCoverThumbnail(input: Uint8Array): Promise<B
   }
 }
 
-/** Validate a generated or supplied thumbnail against its original release image. */
+/** Require the exact thumbnail generated from the original release image. */
 export async function validateWorkshopCoverThumbnail(thumb: Buffer, original: Buffer): Promise<void> {
   const invalid = () =>
     fail('WORKSHOP_COVER_INVALID', `${WORKSHOP_COVER_THUMB_FILE} must fit its original and the 480 px / 64 KiB limits`)
@@ -129,5 +129,9 @@ export async function validateWorkshopCoverThumbnail(thumb: Buffer, original: Bu
   const expected = fit(original.readUInt32BE(16), original.readUInt32BE(20), limit)
   if (!limit || limit > WORKSHOP_COVER_THUMB_MAX_DIMENSION || width !== expected.width || height !== expected.height)
     invalid()
-  await validateWorkshopCoverPixels(thumb)
+  if (!thumb.equals(await createWorkshopCoverThumbnail(original)))
+    fail(
+      'WORKSHOP_COVER_INVALID',
+      `${WORKSHOP_COVER_THUMB_FILE} does not match the thumbnail generated from the original`,
+    )
 }

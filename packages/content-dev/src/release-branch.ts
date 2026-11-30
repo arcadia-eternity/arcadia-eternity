@@ -81,14 +81,13 @@ export async function commitGitRelease(
   const cover = files.find(file => file.name === `package/${WORKSHOP_COVER_FILE}`)
   const thumbnailPath = `package/${WORKSHOP_COVER_THUMB_FILE}`
   const thumbnail = files.find(file => file.name.toLowerCase() === thumbnailPath)
-  if (cover) await validateWorkshopCoverPixels(cover.bytes)
   if (thumbnail) {
     if (thumbnail.name !== thumbnailPath)
       throw contentError('WORKSHOP_COVER_INVALID', `${WORKSHOP_COVER_THUMB_FILE} must use the exact lowercase filename`)
     if (!cover)
       throw contentError('WORKSHOP_COVER_INVALID', `${WORKSHOP_COVER_THUMB_FILE} requires ${WORKSHOP_COVER_FILE}`)
     await validateWorkshopCoverThumbnail(thumbnail.bytes, cover.bytes)
-  }
+  } else if (cover) await validateWorkshopCoverPixels(cover.bytes)
   const manifestFile = files.find(file => file.name === 'package/package.json')
   const manifest: unknown = manifestFile && JSON.parse(manifestFile.bytes.toString('utf8'))
   if (!isRecord(manifest) || typeof manifest.version !== 'string' || !valid(manifest.version))
