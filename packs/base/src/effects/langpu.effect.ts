@@ -1,8 +1,8 @@
 import { conditions, contexts, defineEffects, EffectTrigger, ops, targets } from '@arcadia-eternity/battle/authoring'
 import { effectGroup, type EffectLoadingContext } from '@arcadia-eternity/battle/effect-loading'
-import { physicalOrSpecialDamage, criticalDamage } from './damage-conditions'
+import { skillDamageBonus, physicalOrSpecialDamage, criticalDamage } from './damage-conditions'
 import { requireMark } from './mark-queries'
-import { actualSkillTarget, opponentHasElement } from './skill-queries'
+import { afterOpponentSkill, opponentHasElement } from './skill-queries'
 
 const COUNTER_CRIT = 'mark_huixin'
 
@@ -27,15 +27,6 @@ function powerOnNoCrit(bonus: number) {
       contexts.skillUse.condition((_, casts) => casts.some(cast => !cast.crit)),
     ),
     apply: contexts.skillUse.apply(ops.addPower(bonus)),
-  }
-}
-
-function flatDamageOnNoCrit(amount: number) {
-  return {
-    triggers: [EffectTrigger.OnDamage] as const,
-    priority: 0,
-    when: conditions.all(conditions.selfUsesSkill, notCritDamage),
-    apply: actualSkillTarget.apply(ops.dealDamage(amount)),
   }
 }
 
@@ -75,18 +66,14 @@ export class LangpuEffects {
       effect_skill_add_rage_self_15_on_noncritical_damage: rageOnNoCrit(15),
       effect_skill_double_power_against_ice_opponent_after_check: icePowerDouble(),
       effect_skill_add_power_35_if_not_critical: powerOnNoCrit(35),
-      effect_skill_deal_40_fixed_damage_on_noncritical_damage: flatDamageOnNoCrit(40),
+      effect_skill_add_damage_40_if_not_critical: skillDamageBonus(40, notCritDamage),
       effect_skill_min_attack_damage_95_if_not_first_skill: {
         triggers: [EffectTrigger.OnBeforeCalculateDamage],
-        when: conditions.all(
-          conditions.selfUsesSkill,
-          physicalOrSpecialDamage,
-          conditions.not(conditions.firstSkillThisTurn),
-        ),
+        when: conditions.all(conditions.selfUsesSkill, physicalOrSpecialDamage, afterOpponentSkill),
         apply: contexts.damage.apply(ops.setDamageThreshold({ min: 95 })),
       },
       effect_skill_add_power_40_if_not_critical: powerOnNoCrit(40),
-      effect_skill_deal_50_fixed_damage_on_noncritical_damage: flatDamageOnNoCrit(50),
+      effect_skill_add_damage_50_if_not_critical: skillDamageBonus(50, notCritDamage),
     })
   }
 }

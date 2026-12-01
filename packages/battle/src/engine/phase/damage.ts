@@ -295,6 +295,8 @@ export class DamagePhase extends ContextPhase<DamageContext> {
       if (mark.stack <= 0 && mark.isActive && belongsToBattle(event, mark))
         removeMark(new RemoveMarkContext(event, mark))
     }
+    if (result.trace.some(step => step.kind === 'prevent' && step.before > step.after))
+      battle.applyEffects(event, EffectTrigger.OnDamagePrevented)
     if (this.heal) notifyHeal(this.heal.event, battle)
     if (hpLoss <= 0) return
 

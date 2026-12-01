@@ -33,6 +33,8 @@ export enum EffectTrigger {
   OnBeforeCalculateDamage = 'OnBeforeCalculateDamage',
   /** 伤害数值已求得，在选择重定向、改为治疗或阻止伤害等规则前触发。 */
   OnDamageReplacement = 'OnDamageReplacement',
+  /** 伤害提交后，防止规则确实抵挡了部分或全部伤害时触发。 */
+  OnDamagePrevented = 'OnDamagePrevented',
   /** 扣除的体力大于零时触发。可通过 result 读取已提交的伤害记录。 */
   OnDamage = 'OnDamage',
   /** 伤害允许护盾且仍有剩余量时，在本轮替代规则收集后触发。 */
@@ -84,6 +86,8 @@ export enum EffectTrigger {
   /** 治疗已提交时触发，可读取目标与本次治疗结果。 */
   OnHeal = 'OnHeal',
 
+  /** 直接设置怒气前，可约束本次结算后的余额。 */
+  BeforeRageSet = 'BeforeRageSet',
   /** 处理增加怒气的请求时，在计算实际变化量前触发。 */
   BeforeRageGain = 'BeforeRageGain',
   /** 处理扣除怒气的请求时，在计算实际变化量前触发。 */

@@ -8,7 +8,7 @@ import {
   type Condition,
 } from '@arcadia-eternity/battle/authoring'
 import { effectGroup, type EffectLoadingContext } from '@arcadia-eternity/battle/effect-loading'
-import { physicalOrSpecialDamage } from './damage-conditions'
+import { skillDamageBonus, physicalOrSpecialDamage } from './damage-conditions'
 import { requireMark } from './mark-queries'
 
 const SPEED_UP = 'mark_biansu'
@@ -42,15 +42,6 @@ function firstMoveStatDrop(stat: 'spd' | 'spe') {
     priority: 0,
     when: conditions.all(conditions.selfUsesSkill, firstMove),
     apply: targets.opponentActive.apply(ops.changeStatStage(stat, -1)),
-  }
-}
-
-function firstMoveFlatDamage(amount: number) {
-  return {
-    triggers: [EffectTrigger.OnHit] as const,
-    priority: 0,
-    when: conditions.all(conditions.selfUsesSkill, firstMove),
-    apply: targets.opponentActive.apply(ops.dealDamage(amount)),
   }
 }
 
@@ -112,7 +103,7 @@ export class TiaotiaoshuEffects {
         apply: targets.ownerPet.apply(ops.addMark(damageReduction, { stack: 50 })),
       },
       effect_skill_reduce_opponent_spe_1_stage_if_first: firstMoveStatDrop('spe'),
-      effect_skill_deal_35_effect_damage_if_first_on_hit: firstMoveFlatDamage(35),
+      effect_skill_add_fixed_damage_35_if_first: skillDamageBonus(35, firstMove),
       effect_skill_add_mark_self_huixin_crit_rate: {
         triggers: [EffectTrigger.OnHit],
         when: conditions.selfUsesSkill,

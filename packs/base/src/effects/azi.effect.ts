@@ -1,8 +1,7 @@
 import { conditions, contexts, defineEffects, EffectTrigger, ops, targets } from '@arcadia-eternity/battle/authoring'
 import { effectGroup, type EffectLoadingContext } from '@arcadia-eternity/battle/effect-loading'
-import { specialDamage, physicalOrSpecialDamage } from './damage-conditions'
+import { skillDamageBonus, specialDamage, physicalOrSpecialDamage } from './damage-conditions'
 import { requireMark } from './mark-queries'
-import { actualSkillTarget } from './skill-queries'
 
 const PARALYSIS = 'mark_mabi'
 
@@ -97,12 +96,7 @@ export class AziEffects {
         when: conditions.all(conditions.selfUsesSkill, opponentRageBelow50),
         apply: contexts.skillUse.apply(ops.addMultihitResult(1)),
       },
-      effect_skill_deal_75_fixed_damage_to_skill_target_if_opponent_rage_above_50_on_hit: {
-        triggers: [EffectTrigger.OnHit],
-        priority: 0,
-        when: conditions.all(conditions.selfUsesSkill, opponentRageAbove50),
-        apply: actualSkillTarget.apply(ops.dealDamage(75)),
-      },
+      effect_skill_add_damage_75_if_opponent_rage_above_50: skillDamageBonus(75, opponentRageAbove50),
       effect_skill_heal_self_25_percent_max_hp_after_check: {
         triggers: [EffectTrigger.AfterUseSkillCheck],
         priority: 0,

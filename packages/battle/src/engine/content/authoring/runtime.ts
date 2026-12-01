@@ -1172,14 +1172,15 @@ const operatorFactories: OperatorFactories = {
       cast.paidDamageBonuses.push({ sourceId: damageRuleId(frame), delta: Math.floor(payment.rageSpent * factor) })
     }
   },
-  payDamageStacks: (amount, fallback) => (ctx, selected) => {
+  payDamageStacks: (amount, fallback, paid) => (ctx, selected) => {
     const event = engine(ctx).parent
     if (!(event instanceof DamageContext) || ctx.trigger !== EffectTrigger.OnBeforeCalculateDamage)
       throw new Error('Stack payment requires damage evaluation')
-    if (!Number.isSafeInteger(amount) || amount <= 0) throw new Error('Expected positive stack payment')
+    if (amount !== 'all' && (!Number.isSafeInteger(amount) || amount <= 0))
+      throw new Error('Expected positive stack payment')
     for (const mark of selected) assertWriteTarget(ctx, mark)
-    if (!selected.some(mark => event.reserveModifierCost(mark, amount)))
-      event.addModified(fallback.percent, fallback.delta, damageRuleId(engine(ctx)))
+    const modifier = selected.some(mark => event.reserveModifierCost(mark, amount)) ? paid : fallback
+    if (modifier) event.addModified(modifier.percent, modifier.delta, damageRuleId(engine(ctx)))
   },
   modifyDamage: input => modifyContext(input, 'damage'),
   setDamageThreshold:
@@ -1201,6 +1202,17 @@ const operatorFactories: OperatorFactories = {
     },
   modifyHeal: input => modifyContext(input, 'heal'),
   modifyRage: input => modifyContext(input, 'rage'),
+  setMinimumRageBalance: minimum =>
+    numeric(
+      minimum,
+      (_ctx, event, floor) => {
+        if (floor < 0) throw new Error('Expected non-negative minimum rage')
+        event.minimumBalance = Math.max(event.minimumBalance, floor)
+      },
+      (ctx, event) => {
+        if (event.battle !== engine(ctx).battle) throw new Error('Cross-battle rage context')
+      },
+    ),
   limitRageGain: maximum =>
     numeric(
       maximum,
@@ -1232,7 +1244,7 @@ const operatorFactories: OperatorFactories = {
     numeric(amount, (ctx, target, n) => {
       const source = engine(ctx)
       const player = target instanceof Player ? target : target.owner
-      if (player) changeRage(new RageContext(source, player, 'effect', 'add', n))
+      if (player) changeRage(new RageContext(source, player, 'effect', n < 0 ? 'reduce' : 'add', Math.abs(n)))
     }),
   reduceRage: amount =>
     numeric(amount, (ctx, target, n) => {

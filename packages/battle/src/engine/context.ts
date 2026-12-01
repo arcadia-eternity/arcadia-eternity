@@ -306,6 +306,7 @@ export class RageContext extends Context {
   /** Actual debit, captured before reactions can change rage again. */
   public rageSpent = 0
   public rageChangeResult = 0
+  minimumBalance = 0
   gainLimit = Infinity
   constructor(
     public readonly parent:
@@ -738,6 +739,7 @@ type V1TriggerContextMap = {
   [EffectTrigger.SkillUseEnd]: UseSkillContext
 
   [EffectTrigger.OnDamageReplacement]: DamageContext
+  [EffectTrigger.OnDamagePrevented]: DamageContext
   [EffectTrigger.OnBeforeCalculateDamage]: DamageContext
   [EffectTrigger.OnDamage]: DamageContext
   [EffectTrigger.Shield]: DamageContext
@@ -760,6 +762,7 @@ type V1TriggerContextMap = {
   [EffectTrigger.OnConsumeStack]: ConsumeStackContext
   [EffectTrigger.OnBeforeHeal]: HealContext
   [EffectTrigger.OnHeal]: HealContext
+  [EffectTrigger.BeforeRageSet]: RageContext
   [EffectTrigger.BeforeRageGain]: RageContext
   [EffectTrigger.BeforeRageLoss]: RageContext
   [EffectTrigger.OnRageGain]: RageContext

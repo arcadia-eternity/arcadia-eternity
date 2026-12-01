@@ -10,10 +10,10 @@ import {
 } from '@arcadia-eternity/battle/authoring'
 import { effectGroup, type EffectLoadingContext } from '@arcadia-eternity/battle/effect-loading'
 import { reflectedHalfHpLoss } from './damage-benefits.effect'
-import { physicalDamage, nonEffectStrikeDamage } from './damage-conditions'
+import { skillDamageBonus, physicalDamage, nonEffectStrikeDamage } from './damage-conditions'
 import { defensePowerBonus, defenseHitCount } from './defense-scaling'
 import { activeOwnerMarks, ruleConsumedSourceMark, requireMark } from './mark-queries'
-import { actualSkillTarget, nonStatusSkillUse } from './skill-queries'
+import { nonStatusSkillUse } from './skill-queries'
 
 const SPIKE_SHELL = 'mark_jiancijiaqiao'
 const BARB_SHELL = 'mark_daocijiaqiao'
@@ -85,11 +85,7 @@ export class QiudingEffects {
         when: conditions.selfUsesSkill,
         apply: addSpikeShell,
       },
-      effect_skill_deal_fixed_damage_1_per_5_def_max_100: {
-        triggers: [EffectTrigger.OnHit],
-        when: conditions.selfUsesSkill,
-        apply: actualSkillTarget.apply(ops.dealDamage(defBonusDamage)),
-      },
+      effect_skill_add_damage_1_per_5_def_max_100: skillDamageBonus(defBonusDamage),
       effect_skill_add_mark_opponent_jiancibaofa_on_hit: {
         triggers: [EffectTrigger.OnHit],
         priority: 0,

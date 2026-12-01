@@ -1,3 +1,4 @@
+import { nonEffectStrikeDamage } from './damage-conditions'
 import {
   actions,
   conditions,
@@ -134,11 +135,10 @@ export class FengyongEffects {
           targets.ownerPet.apply(ops.heal(stacks * 60))(ctx)
         },
       },
-      effect_skill_consume_opponent_fengwen_1_to_deal_fixed_damage_50: {
-        when: conditions.selfUsesSkill,
-        triggers: [EffectTrigger.OnHit] as const,
-        priority: 0,
-        apply: spendFengwenFor(targets.opponentActive.apply(ops.dealDamage(50))),
+      effect_skill_consume_1_fengwen_to_add_damage_50: {
+        triggers: [EffectTrigger.OnBeforeCalculateDamage],
+        when: conditions.all(conditions.selfUsesSkill, nonEffectStrikeDamage),
+        apply: opponentFengwen.apply(ops.payDamageStacks(1, undefined, { percent: 0, delta: 50 })),
       },
       effect_skill_add_multihit_per_opponent_fengwen_and_consume_all: {
         triggers: [EffectTrigger.BeforeMultiHit],

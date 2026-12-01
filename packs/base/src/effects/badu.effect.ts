@@ -11,10 +11,9 @@ import {
 } from '@arcadia-eternity/battle/authoring'
 import { effectGroup, type EffectLoadingContext } from '@arcadia-eternity/battle/effect-loading'
 import { reflectedHalfHpLoss } from './damage-benefits.effect'
-import { specialDamage, physicalOrSpecialDamage, isPhysicalOrSpecial } from './damage-conditions'
+import { skillDamageBonus, specialDamage, physicalOrSpecialDamage, isPhysicalOrSpecial } from './damage-conditions'
 import { defensePowerBonus, defenseHitCount } from './defense-scaling'
 import { requireMark } from './mark-queries'
-import { actualSkillTarget } from './skill-queries'
 
 const LINGGUI = 'mark_badu_shihunlinggui'
 const YOULINGGUI = 'mark_badu_youhunlinggui'
@@ -72,11 +71,9 @@ export class BaduEffects {
         when: conditions.selfUsesSkill,
         apply: targets.ownerPet.apply(ops.addMark(linggui, { stack: 1 })),
       },
-      effect_skill_deal_fixed_damage_1_per_5_spd_max_100: {
-        triggers: [EffectTrigger.OnHit],
-        when: conditions.selfUsesSkill,
-        apply: actualSkillTarget.apply(ops.dealDamage(specialDefense.map(spd => defensePowerBonus(spd, 5)))),
-      },
+      effect_skill_add_damage_1_per_5_spd_max_100: skillDamageBonus(
+        specialDefense.map(spd => defensePowerBonus(spd, 5)),
+      ),
       effect_skill_add_mark_opponent_linghunsuiji_on_hit: {
         triggers: [EffectTrigger.OnHit],
         priority: 0,

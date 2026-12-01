@@ -1,6 +1,6 @@
 import { conditions, contexts, defineEffects, EffectTrigger, ops, targets } from '@arcadia-eternity/battle/authoring'
 import { effectGroup, type EffectLoadingContext } from '@arcadia-eternity/battle/effect-loading'
-import { physicalOrSpecialDamage } from './damage-conditions'
+import { skillDamageBonus, physicalOrSpecialDamage } from './damage-conditions'
 import { activeOpponentMarks, requireMark } from './mark-queries'
 
 const ANFU = 'mark_anfu'
@@ -76,12 +76,7 @@ export class NiyaEffects {
         when: conditions.selfUsesSkill,
         apply: targets.opponentActive.apply(ops.addMark(shanghai, { stack: 50 })),
       },
-      effect_skill_deal_50_fixed_damage_to_opponent_with_anfu_on_hit: {
-        triggers: [EffectTrigger.OnHit],
-        priority: 0,
-        when: conditions.all(conditions.selfUsesSkill, ctx => ctx.read(opponentHasAnfu) === true),
-        apply: targets.opponentActive.apply(ops.dealDamage(50)),
-      },
+      effect_skill_add_damage_50_if_opponent_has_anfu: skillDamageBonus(50, ctx => ctx.read(opponentHasAnfu) === true),
       effect_skill_raise_spe_1_stage_and_store_or_restore_positive_stages_with_bingfengjiyi: {
         triggers: [EffectTrigger.BeforeHit],
         priority: 0,

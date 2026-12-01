@@ -3,7 +3,7 @@ import { Effect, compileEffect, conditions, ops, selectFrom, targets } from '@ar
 import { EffectTrigger } from '@arcadia-eternity/const'
 
 export const randomTemporaryEffectDependencies = Object.freeze([
-  'effect_skill_add_mark_shanbi_below_1_8_hp',
+  'effect_skill_add_mark_shanbi_if_first_below_eighth_hp',
   'effect_skill_add_mark_both_shanghaizengjia_50',
   'effect_skill_add_mark_opponent_mingzhongxiajiang_15',
   'effect_skill_priority_plus_1',

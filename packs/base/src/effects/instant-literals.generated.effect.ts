@@ -11,7 +11,6 @@ import {
 
 const selfUsesSkill = conditions.all(ctx => ctx.parent instanceof UseSkillContext, conditions.selfUsesSkill)
 
-// Signed rage additions preserve the original gain/loss hooks; do not replace them with reduceRage.
 export const generatedInstantLiteralEffects = defineEffects({
   effect_emblem_guangming_heal_20_per_turn: {
     triggers: [EffectTrigger.TurnEnd],
@@ -95,19 +94,19 @@ export const generatedInstantLiteralEffects = defineEffects({
     triggers: [EffectTrigger.OnHit],
     priority: 0,
     when: selfUsesSkill,
-    apply: targets.opponentActive.apply(ops.addRage(-15)),
+    apply: targets.opponentActive.apply(ops.reduceRage(15)),
   },
   effect_skill_reduce_opponent_rage_20: {
     triggers: [EffectTrigger.OnHit],
     priority: 0,
     when: selfUsesSkill,
-    apply: targets.opponentActive.apply(ops.addRage(-20)),
+    apply: targets.opponentActive.apply(ops.reduceRage(20)),
   },
   effect_skill_reduce_opponent_rage_5: {
     triggers: [EffectTrigger.OnHit],
     priority: 0,
     when: selfUsesSkill,
-    apply: targets.opponentActive.apply(ops.addRage(-5)),
+    apply: targets.opponentActive.apply(ops.reduceRage(5)),
   },
 })
 

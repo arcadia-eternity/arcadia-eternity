@@ -1,3 +1,4 @@
+import { afterOpponentSkill, nonStatusSkillUse } from './skill-queries'
 import { effectGroup } from '@arcadia-eternity/battle/effect-loading'
 // Reviewed native behavior; edit this TypeScript source directly.
 import {
@@ -38,7 +39,7 @@ export class VitalActionsGeneratedEffects {
       effect_ability_add_rage_5_when_first_attack: {
         triggers: [EffectTrigger.OnHit],
         priority: 0,
-        when: conditions.all(conditions.selfUsesSkill, conditions.firstSkillThisTurn),
+        when: conditions.all(conditions.selfUsesSkill, nonStatusSkillUse, conditions.firstSkillThisTurn),
         apply: actions.sequence(targets.ownerPet.apply(ops.addRage(5))),
       },
       effect_ability_heal_1_16_when_qingtian: {
@@ -109,17 +110,23 @@ export class VitalActionsGeneratedEffects {
       effect_ability_reduce_opponent_rage_5_when_last_attack_opponent_has_kaowen: {
         triggers: [EffectTrigger.OnHit],
         priority: 0,
-        when: conditions.all(conditions.selfUsesSkill, conditions.lastSkillThisTurn, opponentHasMark('mark_kaowen')),
-        apply: actions.sequence(targets.opponentActive.apply(ops.addRage(-5))),
+        when: conditions.all(conditions.selfUsesSkill, afterOpponentSkill, opponentHasMark('mark_kaowen')),
+        apply: actions.sequence(targets.opponentActive.apply(ops.reduceRage(5))),
       },
-      effect_emblem_add_rage_5_when_use_feixuanzhiguang: {
-        triggers: [EffectTrigger.OnHit],
-        priority: 0,
+      effect_emblem_increase_feixuanzhiguang_rage_gain_5: {
+        triggers: [EffectTrigger.BeforeRageGain],
         when: conditions.all(
           conditions.selfUsesSkill,
-          contexts.skillUse.condition((_ctx, events) => events[0]?.skill.baseId === 'skill_feixuanzhiguang'),
+          conditions.ownerReceivesRage,
+          (ctx: EffectFrame<EffectTrigger.BeforeRageGain>) => {
+            const cast = contexts.nearestSkillUse(ctx)
+            const parent = ctx.parent.parent
+            return (
+              cast?.skill.baseId === 'skill_feixuanzhiguang' && parent.type === 'effect' && parent.source === cast.skill
+            )
+          },
         ),
-        apply: actions.sequence(targets.ownerPet.apply(ops.addRage(5))),
+        apply: contexts.rage.apply(ops.modifyRage({ percent: 0, delta: 5 })),
       },
       effect_emblem_add_rage_on_hit_if_has_shunliu: {
         triggers: [EffectTrigger.OnHit],
@@ -218,7 +225,7 @@ export class VitalActionsGeneratedEffects {
           const right = 75
           return left !== undefined && right !== undefined && left < right
         }),
-        apply: actions.sequence(targets.opponentActive.apply(ops.addRage(-15))),
+        apply: actions.sequence(targets.opponentActive.apply(ops.reduceRage(15))),
       },
       effect_mark_reflect_physical_damage_30: {
         triggers: [EffectTrigger.OnDamage],
@@ -332,7 +339,7 @@ export class VitalActionsGeneratedEffects {
         triggers: [EffectTrigger.OnHit],
         priority: 0,
         when: conditions.all(conditions.selfUsesSkill, ownerHasMark('mark_feikonglingyu')),
-        apply: actions.sequence(targets.ownerPet.apply(ops.addRage(35))),
+        apply: actions.sequence(targets.ownerPet.apply(ops.addRage(40))),
       },
       effect_skill_add_rage_opponent_45_if_opponent_has_kaowen: {
         triggers: [EffectTrigger.OnHit],
@@ -449,18 +456,17 @@ export class VitalActionsGeneratedEffects {
           ),
         ),
       },
-      effect_skill_heal_self_by_kongqi: {
+      effect_skill_heal_eighth_max_hp_plus_air_stacks: {
         triggers: [EffectTrigger.OnHit],
-        priority: 0,
         when: conditions.selfUsesSkill,
-        apply: actions.sequence(
-          targets.ownerPet.apply(
-            ops.heal(
-              targets.ownerMarks
-                .where(mark => mark.baseId === 'mark_kongqichuliang')
-                .select(mark => mark.stack)
-                .first(),
-            ),
+        apply: targets.ownerPet.apply(
+          ops.heal(
+            targets.ownerPet
+              .select(pet => {
+                const air = pet.marks.find(mark => mark.isActive && mark.baseId === 'mark_kongqichuliang')
+                return Math.floor(pet.stat.maxHp / 8) + (air?.stack ?? 0)
+              })
+              .first(),
           ),
         ),
       },
@@ -513,7 +519,7 @@ export class VitalActionsGeneratedEffects {
         triggers: [EffectTrigger.OnHit],
         priority: 0,
         when: conditions.all(conditions.selfUsesSkill, opponentHasMark('mark_tongjiling')),
-        apply: actions.sequence(targets.opponentActive.apply(ops.addRage(-20))),
+        apply: actions.sequence(targets.opponentActive.apply(ops.reduceRage(30))),
       },
       effect_skill_reduce_self_hp_1_6: {
         triggers: [EffectTrigger.BeforeHit],

@@ -172,15 +172,8 @@ export class MarkApplicationSettingsGeneratedEffects {
           ),
           conditions.chance(10),
         ),
-        apply: actions.sequence(
-          contexts.addMark.apply(
-            ops.setMarkStack(
-              contexts.addMark
-                .select(event => event.stack)
-                .all()
-                .map(items => items.map((n, index) => n + (index === 0 ? 1 : 0))),
-            ),
-          ),
+        apply: contexts.addMark.apply(
+          ops.setStatLevelMarkLevel(contexts.addMark.select(event => -Math.abs(event.stack) - 1).first()),
         ),
       },
       effect_emblem_yaoling_extend_zhaocai_jinbao_duration: {

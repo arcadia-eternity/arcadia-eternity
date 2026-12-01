@@ -2900,8 +2900,8 @@
     maxStacks: 1
     persistent: false
   effect:
-    - effect_mark_prevent_direct_attack_damage_twice_current_rage_consume_1_stack
-    - effect_mark_restore_1_stack_spend_ceil_half_prevented_damage_as_rage
+    - effect_mark_prevent_direct_attack_damage_up_to_twice_current_rage
+    - effect_mark_spend_rage_equal_to_half_prevented_damage_rounded_up
     - effect_mark_waive_non_climax_skill_rage_cost_if_has_abuzhiyuan
 - id: mark_anfu
   config:

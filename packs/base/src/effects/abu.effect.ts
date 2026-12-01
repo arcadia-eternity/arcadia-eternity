@@ -12,7 +12,7 @@ import {
 import { effectGroup, type EffectLoadingContext } from '@arcadia-eternity/battle/effect-loading'
 import { preventedBySourceMark } from './damage-benefits.effect'
 import { nonEffectStrikeDamage } from './damage-conditions'
-import { activeOwnerMarks, ruleConsumedSourceMark, requireMark } from './mark-queries'
+import { activeOwnerMarks, requireMark } from './mark-queries'
 
 const ABILITY = 'mark_ability_abu'
 const EMBLEM = 'mark_emblem_abu'
@@ -109,23 +109,21 @@ export class AbuEffects {
           opponentActive.apply(ops.dealDamage(100, { damageType: DamageType.Effect, policy: { shields: false } })),
         ),
       },
-      effect_mark_prevent_direct_attack_damage_twice_current_rage_consume_1_stack: {
+      effect_mark_prevent_direct_attack_damage_up_to_twice_current_rage: {
         triggers: [EffectTrigger.OnDamageReplacement],
         when: conditions.all(conditions.selfBeDamaged, nonEffectStrikeDamage),
         apply: contexts.damage.apply(
           ops.preventDamage({
             amount: targets.ownerPet.first().map(pet => pet.currentRage * 2),
-            stacks: 1,
           }),
         ),
       },
-      effect_mark_restore_1_stack_spend_ceil_half_prevented_damage_as_rage: {
-        triggers: [EffectTrigger.OnConsumeStack],
-        when: ruleConsumedSourceMark,
+      effect_mark_spend_rage_equal_to_half_prevented_damage_rounded_up: {
+        triggers: [EffectTrigger.OnDamagePrevented],
+        when: conditions.selfBeDamaged,
         apply: ctx => {
-          // The stack authorizes each hit. Rage pays for prevention until the mark expires.
-          targets.sourceMark.apply(ops.addStacks(1))(ctx)
-          ownerPet.apply(ops.reduceRage(Math.ceil(preventedBySourceMark(ctx) / 2)))(ctx)
+          const prevented = preventedBySourceMark(ctx)
+          if (prevented > 0) ownerPet.apply(ops.reduceRage(Math.ceil(prevented / 2)))(ctx)
         },
       },
       effect_mark_waive_non_climax_skill_rage_cost_if_has_abuzhiyuan: {

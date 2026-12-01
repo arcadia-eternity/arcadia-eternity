@@ -15,28 +15,31 @@ class RagePhase extends ContextPhase<RageContext> {
 
     switch (context.modifiedType) {
       case 'setting':
-        context.target.currentRage = context.value
+        battle.applyEffects(context, EffectTrigger.BeforeRageSet)
+        context.target.currentRage = Math.max(context.minimumBalance, context.value)
         break
-      case 'add':
+      case 'add': {
         battle.applyEffects(context, EffectTrigger.BeforeRageGain)
         if (!context.available) {
           context.rageChangeResult = 0
           return
         }
-        context.rageChangeResult = calculateRageChange(context)
-        context.target.currentRage += context.rageChangeResult
+        const balance = context.target.currentRage
+        context.target.currentRage = Math.max(context.minimumBalance, balance + calculateRageChange(context))
+        context.rageChangeResult = context.target.currentRage - balance
         battle.applyEffects(context, EffectTrigger.OnRageGain)
         break
+      }
       case 'reduce': {
         battle.applyEffects(context, EffectTrigger.BeforeRageLoss)
         if (!context.available) {
           context.rageChangeResult = 0
           return
         }
-        context.rageChangeResult = calculateRageChange(context)
         const rageBeforePayment = context.target.currentRage
-        context.target.currentRage = rageBeforePayment - context.rageChangeResult
+        context.target.currentRage = Math.max(context.minimumBalance, rageBeforePayment - calculateRageChange(context))
         context.rageSpent = Math.max(0, rageBeforePayment - context.target.currentRage)
+        context.rageChangeResult = context.rageSpent
         battle.applyEffects(context, EffectTrigger.OnRageLoss)
         break
       }
@@ -54,7 +57,7 @@ class RagePhase extends ContextPhase<RageContext> {
 
 function calculateRageChange(context: RageContext): number {
   const [percent, delta] = context.modified
-  const amount = context.value * (1 + percent / 100) + delta
+  const amount = Math.max(0, context.value * (1 + percent / 100) + delta)
   const limited = context.modifiedType === 'add' ? Math.min(amount, context.gainLimit) : amount
   return context.rounding === 'floor' ? Math.floor(limited) : limited
 }

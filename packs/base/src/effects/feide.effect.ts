@@ -1,3 +1,4 @@
+import { afterOpponentSkill } from './skill-queries'
 import {
   actions,
   checks,
@@ -25,26 +26,6 @@ const ZHANQIAN = 'mark_zhanqian'
 const YANGHOU = 'mark_yanghou'
 
 const opponentHasTerror = activeOpponentMarks(TERROR).condition(checks.exists())
-
-const ownerLevelHigherThanTarget = contexts.skillUse.condition((_, events) => {
-  const event = events[0]
-  if (!event?.actualTarget) return false
-  return event.pet.level > event.actualTarget.level
-})
-
-const ownerMovedSecond = contexts.skillUse.condition((_, events) => {
-  const event = events[0]
-  if (!event) return false
-  const turn = event.parent
-  return turn.contexts.indexOf(event) > 0
-})
-
-const ownerMovedFirst = contexts.skillUse.condition((_, events) => {
-  const event = events[0]
-  if (!event) return false
-  const turn = event.parent
-  return turn.contexts.indexOf(event) === 0
-})
 
 function ownerUsesSkillOnLastTurn(skillId: string) {
   return conditions.all(
@@ -99,7 +80,7 @@ export class FeideEffects {
       effect_ability_reduce_rage_gain_5: {
         triggers: [EffectTrigger.BeforeRageGain],
         priority: 0,
-        when: conditions.ownerReceivesRage,
+        when: conditions.all(conditions.ownerIsActive, conditions.ownerReceivesRage),
         apply: contexts.rage.apply(ops.modifyRage({ percent: 0, delta: -5 })),
       },
       effect_emblem_sure_hit_if_opponent_has_kongju: {
@@ -132,12 +113,6 @@ export class FeideEffects {
         when: conditions.selfUsesSkill,
         apply: applyYanghou,
       },
-      effect_skill_double_power_if_level_above_target_after_check: {
-        triggers: [EffectTrigger.AfterUseSkillCheck],
-        priority: 0,
-        when: conditions.all(conditions.selfUsesSkill, ownerLevelHigherThanTarget),
-        apply: contexts.skillUse.apply(ops.amplifyPower(2)),
-      },
       effect_skill_add_mark_opponent_kongju_10_percent: {
         triggers: [EffectTrigger.OnHit],
         priority: 0,
@@ -149,12 +124,6 @@ export class FeideEffects {
         priority: 0,
         when: conditions.selfUsesSkill,
         apply: opponentActive.apply(ops.addMark(terror)),
-      },
-      effect_skill_increase_accuracy_50_if_level_above_target_before_check: {
-        triggers: [EffectTrigger.BeforeUseSkillCheck],
-        priority: 0,
-        when: conditions.all(conditions.selfUsesSkill, ownerLevelHigherThanTarget),
-        apply: contexts.skillUse.apply(ops.addAccuracy(50)),
       },
       effect_skill_heal_50_percent_damage_dealt: {
         triggers: [EffectTrigger.OnDamage],
@@ -171,13 +140,7 @@ export class FeideEffects {
       effect_skill_sure_crit_if_acting_after_first_before_check: {
         triggers: [EffectTrigger.BeforeUseSkillCheck],
         priority: 0,
-        when: conditions.all(conditions.selfUsesSkill, ownerMovedSecond),
-        apply: contexts.skillUse.apply(ops.setSureCrit()),
-      },
-      effect_skill_sure_crit_if_acting_first_before_check: {
-        triggers: [EffectTrigger.BeforeUseSkillCheck],
-        priority: 0,
-        when: conditions.all(conditions.selfUsesSkill, ownerMovedFirst),
+        when: conditions.all(conditions.selfUsesSkill, afterOpponentSkill),
         apply: contexts.skillUse.apply(ops.setSureCrit()),
       },
       effect_skill_add_mark_self_fengkuangdaocao_and_opponent_kuanghuanqu: {

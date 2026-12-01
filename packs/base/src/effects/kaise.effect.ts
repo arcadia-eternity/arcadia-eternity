@@ -82,8 +82,8 @@ export class KaiseEffects {
       effect_skill_add_mark_opponent_shaoshang_in_field_yanre: hotSecondary(100, burnTarget),
       effect_skill_add_mark_opponent_huomiao_1_in_field_yanre: hotSecondary(100, flameTarget),
       effect_skill_add_mark_opponent_shaoshang_10_percent_any_element: secondaryHit(10, burnTarget),
-      effect_skill_add_power_30_in_field_yanre_before_damage: {
-        triggers: [EffectTrigger.OnBeforeCalculateDamage],
+      effect_skill_add_power_30_in_field_yanre: {
+        triggers: [EffectTrigger.AfterUseSkillCheck],
         priority: 0,
         when: conditions.all(conditions.selfUsesSkill, hotActive),
         apply: contexts.skillUse.apply(ops.addPower(30)),

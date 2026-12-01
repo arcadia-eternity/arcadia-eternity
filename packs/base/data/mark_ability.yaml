@@ -302,6 +302,7 @@
   effect:
     - effect_ability_immune_exceptional_if_rage_gt_50
     - effect_ability_keep_rage_at_least_25
+    - effect_ability_set_rage_to_25_if_lower_on_entry
 - id: mark_ability_binggu
   config: *ability_config
   tags: [ability]
@@ -590,7 +591,7 @@
   tags:
     - ability
   effect:
-    - effect_ability_deal_damage_based_on_iv_after_non_status_hit
+    - effect_ability_add_attack_damage_based_on_ivs
 - id: mark_ability_qiuding
   config:
     persistent: true

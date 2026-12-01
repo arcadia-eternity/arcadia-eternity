@@ -301,7 +301,7 @@
   config: *emblem_config
   tags: [emblem]
   effect:
-    - effect_emblem_raise_spd_1_stage_when_baonuan_20_percent
+    - effect_emblem_add_1_spd_stage_to_baonuan_20_percent
 - id: mark_emblem_fasi
   config: *emblem_config
   tags: [emblem]
@@ -316,7 +316,7 @@
   config: *emblem_config
   tags: [emblem]
   effect:
-    - effect_emblem_add_rage_5_when_use_feixuanzhiguang
+    - effect_emblem_increase_feixuanzhiguang_rage_gain_5
 - id: mark_emblem_shazhen
   config: *emblem_config
   tags: [emblem]
@@ -345,7 +345,7 @@
   config: *emblem_config
   tags: [emblem]
   effect:
-    - effect_emblem_raise_spd_1_stage_when_rouruan_20_percent
+    - effect_emblem_add_1_spd_stage_to_rouruan_20_percent
 - id: mark_emblem_kaoda
   config: *emblem_config
   tags: [emblem]
