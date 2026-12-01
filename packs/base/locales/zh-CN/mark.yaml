@@ -76,6 +76,9 @@ mark_hunluan:
 mark_chenmo:
   name: 沉默
   description: 无法使用属性技能
+mark_shufu:
+  name: 束缚
+  description: 无法主动换场
 mark_jingu:
   name: 禁锢
   description: 无法使用物理技能

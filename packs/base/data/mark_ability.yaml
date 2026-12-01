@@ -12,6 +12,11 @@
   tags: [ability]
   effect:
     - effect_ability_amplify_power_consume_ruodian
+- id: mark_ability_caiying
+  config: *ability_config
+  tags: [ability]
+  effect:
+    - effect_ability_disable_opponent_voluntary_switch_while_active
 - id: mark_ability_yanhuo
   config: *ability_config
   tags: [ability]
