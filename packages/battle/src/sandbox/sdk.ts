@@ -17,6 +17,7 @@ type Fn = (...args: unknown[]) => unknown
 type Scope = {
   active: boolean
   readonly values: object[]
+  arrays?: WeakMap<readonly unknown[], unknown[]>
 }
 const isClassConstructor = (value: Fn) => /^class(?:\s|\{)/.test(Function.prototype.toString.call(value))
 const domainClasses = [Pet, Player, Battle, MarkInstanceImpl, Context, BaseMark, BaseSkill, SkillInstance, Effect]
@@ -120,6 +121,18 @@ export class ArenaEffectSdk {
     if (!value || (typeof value !== 'object' && typeof value !== 'function') || this.canonical.has(value as object))
       return value
     if (Array.isArray(value)) {
+      // Arena caches marshalled arrays by identity. Their elements may hold views
+      // which expire after the callback, so marshal a distinct array per frame.
+      if (ephemeral && scope) {
+        const arrays = (scope.arrays ??= new WeakMap())
+        let view = arrays.get(value)
+        if (!view) {
+          view = []
+          arrays.set(value, view)
+          for (const item of value) view.push(this.output(item, scope, true))
+        }
+        return view as T
+      }
       for (const item of value) this.output(item, scope, ephemeral)
       return value
     }

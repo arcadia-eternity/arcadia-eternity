@@ -50,6 +50,17 @@ it('pays once, waits for the end of the third turn, and hits the new occupant fr
   const caster = a.activePet
   const originalTarget = b.activePet
   const initialHp = originalTarget.currentHp
+  const summaries: unknown[] = []
+  skill.effects.push(
+    defineNativeEffect({
+      id: 'fixture/deferred-cast-summary' as effectId,
+      triggers: [EffectTrigger.SkillUseEnd],
+      when: ctx => ctx.parent.skill === skill,
+      apply: ctx => {
+        summaries.push(ctx.parent.damageSummary)
+      },
+    }),
+  )
   advanceDeferredTurn(battle, 'cast')
   expect(damages()).toHaveLength(0)
   expect(battle.marks).toHaveLength(1)
@@ -84,6 +95,7 @@ it('pays once, waits for the end of the third turn, and hits the new occupant fr
   })
   expect(damages()[0].data.damage).toBeGreaterThan(0)
   expect(observed).toHaveLength(1)
+  expect(summaries).toEqual([{ hits: [], totalHpLoss: 0 }])
   expect(observed[0].result).toMatchObject({
     status: 'committed',
     causeId: pending.id,

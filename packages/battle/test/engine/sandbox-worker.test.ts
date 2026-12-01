@@ -305,8 +305,15 @@ it('projects damage results and preserves native healing after production minifi
     await build.write({ file, format: 'esm', minify: true })
     const spec = small(`export function createEffects({sdk,id}){
       new sdk.ParameterCatalog([]);
-      return [sdk.defineCodeEffect({id:id('heal'),sourceKind:'skill',triggers:[sdk.EffectTrigger.OnDamage],apply(ctx){
+      return [sdk.defineCodeEffect({id:id('heal'),sourceKind:'skill',triggers:[sdk.EffectTrigger.OnDamage,sdk.EffectTrigger.SkillUseEnd],apply(ctx){
         const pet=ctx.read(sdk.targets.ownerPet.first());if(!(pet instanceof sdk.Pet))throw Error('domain class identity');
+        if(ctx.trigger===sdk.EffectTrigger.SkillUseEnd){
+          const summary=ctx.parent.damageSummary;
+          if(summary.hits.length!==1 || summary.hits[0].hpLoss!==summary.totalHpLoss || summary.totalHpLoss<=0)
+            throw Error('invalid skill damage summary');
+          sdk.ops.heal(2)(ctx,[pet]);
+          return;
+        }
         const result=ctx.parent.result;
         if (result.status!=='committed' || result.hpBefore-result.hpAfter!==result.hpLoss ||
             result.origin.skillId!=='strike' || result.intent.targetId!==result.targetId) throw Error('invalid damage receipt');
@@ -329,10 +336,10 @@ it('projects damage results and preserves native healing after production minifi
       })),
     })
     battle = await manager({}, pathToFileURL(file)).create(spec)
-    const events: string[] = []
+    const heals: number[] = []
     battle.BattleEvent(
       message => {
-        events.push(message.type)
+        if (message.type === BattleMessageType.Heal) heals.push(message.data.amount)
       },
       { showHidden: true },
     )
@@ -341,7 +348,8 @@ it('projects damage results and preserves native healing after production minifi
     for (const choices of pending.selections)
       await battle.submitAction(choices.find(action => action.type === 'use-skill')!)
     await battle.waitForPendingDecision()
-    expect(events).toContain(BattleMessageType.Heal)
+    expect(heals).toContain(1)
+    expect(heals).toContain(2)
   } finally {
     await battle?.cleanup()
     await build.close()

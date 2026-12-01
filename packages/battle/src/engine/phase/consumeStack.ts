@@ -1,9 +1,16 @@
 import { removeMark } from './RemoveMarkPhase'
 import { EffectTrigger, BattleMessageType } from '@arcadia-eternity/const'
 import { RemoveMarkContext, ConsumeStackContext, type EffectContext, type DamageContext } from '../context'
-import type { MarkInstance } from '../mark'
+import { StatLevelMarkInstanceImpl, type MarkInstance } from '../mark'
 import { Pet } from '../pet'
 import { ContextPhase } from './base'
+
+/** Commit a validated debit. A stat stage stores its magnitude in its signed level. */
+export function debitMarkStacks(mark: MarkInstance, amount: number): void {
+  const remaining = mark.stack - amount
+  if (mark instanceof StatLevelMarkInstanceImpl) mark.level = Math.sign(mark.level) * remaining
+  else mark.stack = remaining
+}
 
 export function consumeMarkStacks(
   parent: EffectContext<EffectTrigger> | DamageContext,
@@ -21,39 +28,22 @@ class ConsumeStackPhase extends ContextPhase<ConsumeStackContext> {
 
     const mark = context.mark
 
-    // Check if mark is active
-    if (!mark.isActive) {
-      context.setActualAmount(0)
+    if (mark.isActive) battle.applyEffects(context, EffectTrigger.OnBeforeConsumeStack)
+    context.setActualAmount(context.available && mark.isActive ? context.actualAmount : 0)
+    if (!Number.isFinite(context.actualAmount) || context.actualAmount <= 0) {
+      context.actualAmount = 0
       return
     }
 
-    // Apply OnBeforeConsumeStack effects to potentially prevent or modify consumption
-    battle.applyEffects(context, EffectTrigger.OnBeforeConsumeStack)
-
-    if (!context.available) {
-      // Consumption was prevented
-      context.setActualAmount(0)
-      return
-    }
-
-    // Calculate actual consumption amount (may have been modified by effects)
-    const actualAmount = Math.min(context.actualAmount, mark.stack)
-    context.setActualAmount(actualAmount)
-
-    // Apply OnConsumeStack effects for any side effects
-    battle.applyEffects(context, EffectTrigger.OnConsumeStack)
-
-    // Perform the actual consumption
-    mark.stack -= actualAmount
-
-    // Emit consumption message
+    debitMarkStacks(mark, context.actualAmount)
+    Object.freeze(context)
     battle.emitMessage(BattleMessageType.MarkUpdate, {
       target: mark.owner instanceof Pet ? mark.owner.id : 'battle',
       mark: mark.toMessage(),
     })
+    battle.applyEffects(context, EffectTrigger.OnConsumeStack)
 
-    // Check if mark should be destroyed
-    if (mark.stack <= 0) {
+    if (mark.isActive && mark.stack <= 0) {
       removeMark(new RemoveMarkContext(context.parent, context.mark))
     }
   }
