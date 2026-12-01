@@ -11,7 +11,7 @@ import {
   TurnContext,
   type Player,
 } from '@arcadia-eternity/battle/engine'
-import { DamageType, type baseMarkId } from '@arcadia-eternity/const'
+import { BattleMessageType, DamageType, type baseMarkId } from '@arcadia-eternity/const'
 import { expect, it, vi } from 'vitest'
 import { duringNextTurn, officialMark, petBattle, strike, waitTurn } from './original-pet-battle'
 
@@ -74,6 +74,119 @@ it('uses the explicit 60 stacks of Bleed from skill_lirenshabao', () => {
   const hp = opponent.activePet.currentHp
   waitTurn(battle)
   expect(opponent.activePet.currentHp).toBe(hp - 60)
+})
+
+it.each([
+  ['skill_yigenfasi', ['mark_penti']],
+  ['skill_lianggenfasi', ['mark_qianglipenti', 'mark_penti']],
+  ['skill_sangenfasi', ['mark_chaojipenti', 'mark_qianglipenti', 'mark_penti']],
+] as const)('%s starts a sneeze chain with four rounds per stage', (skill, chain) => {
+  const { battle, owner, use } = petBattle('pet_baozhatou', [skill])
+  use(skill)
+  const sneezeMarks = () => owner.activePet.marks.filter(mark => mark.config.mutexGroup === 'penti_marks')
+  for (const id of chain) {
+    const marks = sneezeMarks()
+    expect(marks).toHaveLength(1)
+    const [mark] = marks
+    expect(mark).toMatchObject({ baseId: id, duration: 4 })
+    for (const remaining of [3, 2, 1]) {
+      waitTurn(battle)
+      expect(mark.duration).toBe(remaining)
+      expect(mark.isActive).toBe(true)
+    }
+    waitTurn(battle)
+    expect(mark.isActive).toBe(false)
+  }
+  expect(sneezeMarks()).toEqual([])
+})
+
+const resistanceSkill = 'skill_fankangyishi'
+const resistanceMark = 'mark_badu_fankangyishi'
+
+it.each([true, false])('applies 反抗意识 on the first cast and grants rage only on a hit (hit=%s)', willHit => {
+  const { battle, owner, use } = petBattle('pet_baduo', [resistanceSkill])
+  const gains: number[] = []
+  battle.registerListener(message => {
+    if (
+      message.type === BattleMessageType.RageChange &&
+      message.data.player === owner.id &&
+      message.data.reason === 'effect'
+    ) {
+      gains.push(message.data.after - message.data.before)
+    }
+  })
+  expect(hasMark(owner, resistanceMark)).toBe(false)
+  const cast = use(resistanceSkill, owner, willHit)
+  expect(cast.hitResult).toBe(willHit)
+  expect(gains).toEqual(willHit ? [10] : [])
+  expect(findMark(owner, resistanceMark)?.duration).toBe(4)
+})
+
+it('adds four rounds when recasting 反抗意识 with three remaining', () => {
+  const { battle, owner, use } = petBattle('pet_baduo', [resistanceSkill])
+  use(resistanceSkill)
+  const mark = findMark(owner, resistanceMark)!
+  expect(mark.duration).toBe(4)
+  waitTurn(battle)
+  expect(mark.duration).toBe(3)
+  use(resistanceSkill)
+  expect(findMark(owner, resistanceMark)).toBe(mark)
+  expect(mark.duration).toBe(7)
+})
+
+it.each([
+  ['pet_qiaoni', 'skill_dianran', 'mark_emblem_yiran', ['mark_shaoshang'], 4, 'opponent'],
+  ['pet_leiyi', 'skill_leishenjuexing', 'mark_emblem_juexing', ['mark_leishenjuexing'], 4, 'owner'],
+  ['pet_xiaoyanfu', 'skill_zhuangyun', 'mark_emblem_xuanyun', ['mark_xuanyun'], 6, 'opponent'],
+  ['pet_abao', 'skill_yaoling', 'mark_emblem_yaoling', ['mark_zhaocai', 'mark_jinbao'], 6, 'owner'],
+] as const)(
+  '%s using %s with %s applies %j for %i round boundaries on %s',
+  (species, skill, emblem, ids, duration, side) => {
+    const { battle, owner, opponent, use } = petBattle(species, [skill], emblem)
+    use(skill)
+    const holder = (side === 'owner' ? owner : opponent).activePet
+    const mark = holder.marks.find(mark => mark.isActive && ids.some(id => id === mark.baseId))
+    expect(mark?.duration).toBe(duration)
+    waitTurn(battle)
+    expect(mark?.duration).toBe(duration - 1)
+  },
+)
+
+it.each([
+  [undefined, false, 3],
+  ['mark_emblem_yanhuo', false, 4],
+  [undefined, true, 6],
+  ['mark_emblem_yanhuo', true, 8],
+] as const)('composes flame duration with emblem %s and spark %s', (emblem, spark, duration) => {
+  const { battle, owner, use } = petBattle('pet_chiyanshou', ['skill_huoxing', 'skill_yanhuo'], emblem)
+  if (spark) use('skill_huoxing')
+  use('skill_yanhuo')
+  const flame = findMark(owner, 'mark_yanhuo')!
+  expect(flame.duration).toBe(duration)
+  expect(hasMark(owner, 'mark_huoxing')).toBe(false)
+  if (spark) {
+    waitTurn(battle)
+    use('skill_yanhuo')
+    expect(findMark(owner, 'mark_yanhuo')).toBe(flame)
+    expect(flame.duration).toBe(duration - 1)
+  }
+})
+
+it.each([1, 3])('uses live seed stacks (%i) to write a bleed duration', stacks => {
+  const { battle, owner, opponent, use } = petBattle('pet_laaoye', ['skill_zhongzinengliang', 'skill_lirendaoye'])
+  use('skill_zhongzinengliang')
+  const seeds = findMark(owner, 'mark_zhongzinengliang')!
+  expect(seeds.stack).toBe(4)
+  for (let index = 4; index > stacks; index--) {
+    use('skill_paida', opponent)
+    owner.activePet.currentHp = owner.activePet.stat.maxHp
+  }
+  expect(seeds.stack).toBe(stacks)
+  use('skill_lirendaoye')
+  const mark = findMark(opponent, 'mark_liuxie')
+  expect(mark?.duration).toBe(stacks + 3)
+  waitTurn(battle)
+  expect(mark?.duration).toBe(stacks + 2)
 })
 
 it.each([

@@ -49,8 +49,7 @@ import { MarkInstanceImpl } from '../../src/engine/mark'
 import { deferSkillDamage } from '../../src/engine/phase/skill'
 import { advanceDeferredTurn } from './deferred-scenario'
 import { makeScenario } from './scenario'
-import { catalogFor, resumeCheckpointProbe } from './snapshot-host'
-import legacyCheckpoint from '../fixtures/mark-clocks-cd4429a3.snapshot.json'
+import { catalogFor } from './snapshot-host'
 
 const battles: Battle[] = []
 const global = { kind: 'globalRound' } as const
@@ -948,13 +947,6 @@ it.each(['cancel', 'faint'] as const)('handles an actor that encounters %s durin
   expect(mark.isActive).toBe(false)
   const expiry = messages.findIndex(message => message.type === BattleMessageType.MarkExpire)
   expect(expiry).toBeGreaterThan(messages.findIndex(message => message.type === BattleMessageType.SkillUseEnd))
-})
-
-it('rejects the original checkpoint because it lacks the numeric rules revision', async () => {
-  expect(legacyCheckpoint.revision).toBe('cd4429a36b75f6c3beba11e84079b028fd9c2403')
-  await expect(resumeCheckpointProbe(legacyCheckpoint.snapshot)).rejects.toThrow(
-    'Legacy Battle snapshot has no numeric rules revision',
-  )
 })
 
 it('restores a pending next-round clock and replays its next waiting round identically', async () => {

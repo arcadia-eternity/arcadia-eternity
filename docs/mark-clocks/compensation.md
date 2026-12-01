@@ -96,7 +96,7 @@
 ```sh
 node docs/mark-clocks/compensation-generate.mjs --check
 node docs/mark-clocks/audit-generate.mjs --check --dist
-pnpm --filter @arcadia-eternity/battle test:run test/engine/official-action-clocks.test.ts test/engine/mark-clock-compensation.test.ts test/engine/mark-clocks.test.ts test/engine/mark-config-regression.test.ts
+pnpm --filter @arcadia-eternity/battle test:run test/engine/official-action-clocks.test.ts test/engine/mark-clocks.test.ts test/engine/mark-config-regression.test.ts
 ```
 
-历史回归通过八个真实技能施加验证初始期限与逐回合递减，检查喷嚏自然承接的完整期限。历史按尝试差分对比两种全局期限和持有者动作 5，固定技能分派顺序，逐次检查四个技能读点直到到期后的首个读点。后续读数使用强制落空的真实技能尝试，验证计算值和计时边界。三个独立反抗意识用例验证无印记时的首次命中实际回怒 10、首次落空仍施加但无回怒，以及在剩 3 时重施得到 7。实战施加另测四个固定纹章设置、焰火 3 / 4 / 6 / 8 的优先级和较短重施、种子能量计算出的流血 4 / 6。合成的 4→3、6→5 配对曾检查基于尝试的倒数。当前验证以常规排程用例为准，包括等待、额外技能以及破防同侧换场和重施。 [差分和回归](../../packages/battle/test/engine/mark-clock-compensation.test.ts)
+历史回归通过八个真实技能施加验证初始期限与逐回合递减，检查喷嚏自然承接的完整期限。历史按尝试差分对比两种全局期限和持有者动作 5，固定技能分派顺序，逐次检查四个技能读点直到到期后的首个读点。后续读数使用强制落空的真实技能尝试，验证计算值和计时边界。三个独立反抗意识用例验证无印记时的首次命中实际回怒 10、首次落空仍施加但无回怒，以及在剩 3 时重施得到 7。实战施加另测四个固定纹章设置、焰火 3 / 4 / 6 / 8 的优先级和较短重施、种子能量计算出的流血 4 / 6。合成的 4→3、6→5 配对曾检查基于尝试的倒数。当前验证以常规排程用例为准，包括等待、额外技能以及破防同侧换场和重施。 [动作窗口回归](../../packages/battle/test/engine/official-action-clocks.test.ts) · [印记配置回归](../../packages/battle/test/engine/mark-config-regression.test.ts)

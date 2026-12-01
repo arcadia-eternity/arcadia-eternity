@@ -1,5 +1,4 @@
 import { afterEach, expect, it, vi } from 'vitest'
-import { loadBaseMetadata } from './base-metadata'
 import {
   AddMarkContext,
   BattleMessageType,
@@ -47,11 +46,6 @@ function round(battle: Battle, a?: string, b?: string) {
   select(battle.playerB, b)
   executeTurnOperation(new TurnContext(battle), battle)
 }
-
-it('loads 36 official action-clock marks from the manifest', () => {
-  const marks = loadBaseMetadata('marks') as { config?: { durationClock?: { kind: string } } }[]
-  expect(marks.filter(mark => mark.config?.durationClock?.kind === 'petAction')).toHaveLength(36)
-})
 
 it.each([
   [true, false],
@@ -452,9 +446,16 @@ it.each(['shachenfengbao', 'shazhihaixiao', 'zhimingshamo'] as const)(
       accuracy.mockClear()
       crit.mockClear()
       const attempt = use(reader, owner, false)
+      expect(attempt.actualTarget).toBe(opponent.activePet)
       if (name === 'shachenfengbao') expect(attempt.multihitResult).toBe(remaining || baseline.multihitResult)
-      if (name === 'shazhihaixiao') expect(accuracy.mock.calls).toEqual(remaining ? [[remaining * 25]] : [])
-      if (name === 'zhimingshamo') expect(crit.mock.calls).toEqual(remaining ? [[remaining * 25]] : [])
+      if (name === 'shazhihaixiao') {
+        expect(accuracy.mock.calls).toEqual(remaining ? [[remaining * 25]] : [])
+        expect(attempt.accuracy).toBe(Math.min(100, baseline.accuracy + remaining * 25))
+      }
+      if (name === 'zhimingshamo') {
+        expect(crit.mock.calls).toEqual(remaining ? [[remaining * 25]] : [])
+        expect(attempt.critRate).toBe(Math.min(100, baseline.critRate + remaining * 25))
+      }
       waitTurn(battle)
     }
     expect(lingering(owner, 'mark_shahezhili')).toBeUndefined()

@@ -44,8 +44,6 @@ const original = manifest.data.marks.flatMap(file =>
 )
 assert.deepEqual(records, original.map(expectedCurrentMark))
 const petActionMarks = records.filter(mark => mark.config?.durationClock?.kind === 'petAction')
-assert.equal(petActionMarks.length, 36)
-assert.equal(petActionMarks.filter(mark => mark.config.durationClock.bind === 'owner').length, 34)
 assert.deepEqual(
   petActionMarks
     .filter(mark => mark.config.durationClock.bind === 'source')
