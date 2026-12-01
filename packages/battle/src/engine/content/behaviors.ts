@@ -1,5 +1,4 @@
-import { Type, type Static, type TObject, type TSchema } from '@sinclair/typebox'
-import { Value } from '@sinclair/typebox/value'
+import { z } from 'zod'
 import type { EffectTrigger } from '@arcadia-eternity/const'
 import type { Effect } from '../effect'
 import type { BaseMark } from '../mark'
@@ -8,62 +7,51 @@ import { freezeContent } from './immutable'
 import { compileEffect, effectParameters } from './authoring/runtime'
 import type { EffectDefinition, Parameter, Trigger } from './authoring/contracts'
 
-const id = Type.String({ minLength: 1, maxLength: 256 })
-const scalar = Type.Union([Type.Number(), Type.String({ maxLength: 4096 }), Type.Boolean()])
-const sourceKind = Type.Union([Type.Literal('skill'), Type.Literal('petMark')])
-const publicParameterSchema = Type.Union([
-  Type.Object(
-    {
-      kind: Type.Literal('number'),
-      default: Type.Number(),
-      minimum: Type.Optional(Type.Number()),
-      maximum: Type.Optional(Type.Number()),
-      integer: Type.Optional(Type.Boolean()),
-      static: Type.Optional(Type.Boolean()),
-    },
-    { additionalProperties: false },
-  ),
-  Type.Object(
-    { kind: Type.Literal('boolean'), default: Type.Boolean(), static: Type.Optional(Type.Boolean()) },
-    { additionalProperties: false },
-  ),
-  Type.Object(
-    {
-      kind: Type.Literal('string'),
-      default: Type.String({ maxLength: 4096 }),
-      enum: Type.Optional(
-        Type.Array(Type.String({ maxLength: 4096 }), { minItems: 1, maxItems: 64, uniqueItems: true }),
-      ),
-      maxLength: Type.Optional(Type.Integer({ minimum: 0, maximum: 4096 })),
-      static: Type.Optional(Type.Boolean()),
-      reference: Type.Optional(Type.Union([Type.Literal('mark'), Type.Literal('skill')])),
-    },
-    { additionalProperties: false },
-  ),
+const id = z.string().min(1).max(256)
+const scalar = z.union([z.number(), z.string().max(4096), z.boolean()])
+const sourceKind = z.enum(['skill', 'petMark'])
+const publicParameterSchema = z.discriminatedUnion('kind', [
+  z.strictObject({
+    kind: z.literal('number'),
+    default: z.number(),
+    minimum: z.number().optional(),
+    maximum: z.number().optional(),
+    integer: z.boolean().optional(),
+    static: z.boolean().optional(),
+  }),
+  z.strictObject({ kind: z.literal('boolean'), default: z.boolean(), static: z.boolean().optional() }),
+  z.strictObject({
+    kind: z.literal('string'),
+    default: z.string().max(4096),
+    enum: z
+      .array(z.string().max(4096))
+      .min(1)
+      .max(64)
+      .refine(values => new Set(values).size === values.length)
+      .optional(),
+    maxLength: z.int().min(0).max(4096).optional(),
+    static: z.boolean().optional(),
+    reference: z.enum(['mark', 'skill']).optional(),
+  }),
 ])
-const parameterMapSchema = Type.Record(id, publicParameterSchema, { maxProperties: 64, default: {} })
-const behaviorDefinitionSchema = Type.Object(
-  {
-    formatVersion: Type.Literal(1),
-    id,
-    sourceKind,
-    parameters: parameterMapSchema,
-    implementation: Type.Object({ kind: Type.Literal('native'), exportId: id }, { additionalProperties: false }),
-  },
-  { additionalProperties: false },
-)
-const behaviorUseSchema = Type.Object(
-  {
-    useId: id,
-    definitionId: id,
-    params: Type.Record(id, scalar, { maxProperties: 64, default: {} }),
-  },
-  { additionalProperties: false },
-)
+const parameterMap = <S extends z.ZodType>(value: S) =>
+  z
+    .record(id, value)
+    .refine(record => Object.keys(record).length <= 64)
+    .prefault({})
+const parameterMapSchema = parameterMap(publicParameterSchema)
+const behaviorDefinitionSchema = z.strictObject({
+  formatVersion: z.literal(1),
+  id,
+  sourceKind,
+  parameters: parameterMapSchema,
+  implementation: z.strictObject({ kind: z.literal('native'), exportId: id }),
+})
+const behaviorUseSchema = z.strictObject({ useId: id, definitionId: id, params: parameterMap(scalar) })
 
-export type BehaviorParameter = Readonly<Static<typeof publicParameterSchema>>
-export type BehaviorDefinition = Readonly<Static<typeof behaviorDefinitionSchema>>
-export type BehaviorUse = Readonly<Static<typeof behaviorUseSchema>>
+export type BehaviorParameter = Readonly<z.output<typeof publicParameterSchema>>
+export type BehaviorDefinition = Readonly<z.output<typeof behaviorDefinitionSchema>>
+export type BehaviorUse = Readonly<z.output<typeof behaviorUseSchema>>
 export interface BehaviorOwner {
   readonly kind: 'skill' | 'petMark'
   readonly id: string
@@ -149,51 +137,41 @@ function forbiddenKeyPath(input: unknown, path = ''): string | undefined {
   }
   return undefined
 }
-function normalizeAt<S extends TObject>(
+function normalizeAt<S extends z.ZodObject>(
   schema: S,
   input: unknown,
   contentId: string,
   field: string,
   useId?: string,
-): Readonly<Static<S>> {
+): Readonly<z.output<S>> {
   try {
     return normalizeParams(schema, input)
   } catch (error) {
-    // normalizeParams has already checked finite plain JSON before applying defaults.
-    // Do not clone/default a rejected prototype-bearing input merely to diagnose it.
-    const candidate =
-      error instanceof Error && error.message === 'Invalid content parameters'
-        ? Value.Default(schema, Value.Clone(input))
-        : input
+    const issue = error instanceof Error && error.cause instanceof z.ZodError ? error.cause.issues[0] : undefined
+    const keys = issue?.code === 'unrecognized_keys' ? [...issue.path, issue.keys[0]] : issue?.path
     const path =
-      error instanceof Error && error.message === 'Invalid parameter name'
-        ? forbiddenKeyPath(input)
-        : Value.Errors(schema, candidate).First()?.path
+      keys?.map(key => `/${String(key).replaceAll('~', '~0').replaceAll('/', '~1')}`).join('') ??
+      (error instanceof Error && error.message === 'Invalid parameter name' ? forbiddenKeyPath(input) : undefined)
     throw diagnostic(error, contentId, `${field}${path ?? ''}`, useId)
   }
 }
-function schemasFor(parameters: Readonly<Record<string, BehaviorParameter>>): Readonly<Record<string, TSchema>> {
-  const result: Record<string, TSchema> = Object.create(null)
+function schemasFor(parameters: Readonly<Record<string, BehaviorParameter>>): Readonly<Record<string, z.ZodType>> {
+  const result: Record<string, z.ZodType> = Object.create(null)
   for (const [name, parameter] of Object.entries(parameters)) {
     if (parameter.kind === 'number') {
       if (parameter.minimum !== undefined && parameter.maximum !== undefined && parameter.minimum > parameter.maximum)
         throw new Error(`Invalid parameter range: ${name}`)
-      result[name] = (parameter.integer ? Type.Integer : Type.Number)({
-        default: parameter.default,
-        ...(parameter.minimum === undefined ? {} : { minimum: parameter.minimum }),
-        ...(parameter.maximum === undefined ? {} : { maximum: parameter.maximum }),
-      })
-    } else if (parameter.kind === 'boolean') result[name] = Type.Boolean({ default: parameter.default })
-    else
-      result[name] = parameter.enum
-        ? Type.Intersect(
-            [
-              Type.Union(parameter.enum.map(value => Type.Literal(value))),
-              Type.String({ maxLength: parameter.maxLength ?? 4096 }),
-            ],
-            { default: parameter.default },
-          )
-        : Type.String({ default: parameter.default, maxLength: parameter.maxLength ?? 4096 })
+      let schema = z.number()
+      if (parameter.minimum !== undefined) schema = schema.min(parameter.minimum)
+      if (parameter.maximum !== undefined) schema = schema.max(parameter.maximum)
+      if (parameter.integer) schema = schema.refine(Number.isInteger)
+      result[name] = schema.prefault(parameter.default)
+    } else if (parameter.kind === 'boolean') result[name] = z.boolean().prefault(parameter.default)
+    else {
+      const schema = z.string().max(parameter.maxLength ?? 4096)
+      const constrained = parameter.enum ? z.intersection(z.literal(parameter.enum), schema) : schema
+      result[name] = constrained.prefault(parameter.default)
+    }
   }
   return result
 }
@@ -202,7 +180,7 @@ function normalizeValues(
   input: unknown,
   location?: { readonly contentId: string; readonly field: string; readonly useId?: string },
 ) {
-  const schema = Type.Object({ ...schemasFor(parameters) }, { additionalProperties: false })
+  const schema = z.strictObject(schemasFor(parameters))
   return (
     location
       ? normalizeAt(schema, input, location.contentId, location.field, location.useId)
@@ -213,7 +191,7 @@ function normalizeDefinition(input: unknown): BehaviorDefinition {
   checkSize(input)
   const rawId: unknown =
     input && typeof input === 'object' && Object.hasOwn(input, 'id') ? Reflect.get(input, 'id') : undefined
-  const contentId = typeof rawId === 'string' && Value.Check(id, rawId) ? rawId : '<behavior>'
+  const contentId = typeof rawId === 'string' && id.safeParse(rawId).success ? rawId : '<behavior>'
   const definition = normalizeAt(behaviorDefinitionSchema, input, contentId, '')
   normalizeValues(definition.parameters, {})
   return definition
@@ -244,7 +222,7 @@ export function normalizeBehaviorUses(input: unknown, owner: BehaviorOwner): rea
       input.map((raw, index) => {
         const rawId: unknown =
           raw && typeof raw === 'object' && Object.hasOwn(raw, 'useId') ? Reflect.get(raw, 'useId') : undefined
-        const useId = typeof rawId === 'string' && Value.Check(id, rawId) ? rawId : undefined
+        const useId = typeof rawId === 'string' && id.safeParse(rawId).success ? rawId : undefined
         const use = normalizeAt(behaviorUseSchema, raw, owner.id, `/behaviors/${index}`, useId)
         if (seen.has(use.useId))
           fail('DUPLICATE_ID', owner.id, `/behaviors/${index}/useId`, `duplicate behavior use ${use.useId}`, use.useId)
@@ -257,7 +235,7 @@ export function normalizeBehaviorUses(input: unknown, owner: BehaviorOwner): rea
     const raw = match && Array.isArray(input) ? input[Number(match[1])] : undefined
     const rawId: unknown =
       raw && typeof raw === 'object' && Object.hasOwn(raw, 'useId') ? Reflect.get(raw, 'useId') : undefined
-    const useId = typeof rawId === 'string' && Value.Check(id, rawId) ? rawId : undefined
+    const useId = typeof rawId === 'string' && id.safeParse(rawId).success ? rawId : undefined
     throw diagnostic(error, owner.id, 'behaviors', useId)
   }
 }
@@ -288,7 +266,7 @@ export interface NativeBehaviorExport {
 interface NativeCompilationContext extends NativeBehaviorBuildContext {
   readonly sourceMark?: BaseMark
   readonly owner: BehaviorOwner
-  readonly parameterSchemas: Readonly<Record<string, TSchema>>
+  readonly parameterSchemas: Readonly<Record<string, z.ZodType>>
 }
 const nativeBuilders = new WeakMap<NativeBehaviorExport, (context: NativeCompilationContext) => Effect<EffectTrigger>>()
 /** Only host-owned builders can create executable exports; serialized lookalikes are rejected. */
@@ -298,10 +276,11 @@ export function defineNativeBehavior<T extends Trigger, P extends Readonly<Recor
   readonly parameters: Readonly<Record<string, BehaviorParameter>>
   readonly build: (context: NativeBehaviorBuildContext) => EffectDefinition<T, P>
 }): NativeBehaviorExport {
-  const metadata = normalizeParams(
-    Type.Object({ id, sourceKind, parameters: parameterMapSchema }, { additionalProperties: false }),
-    { id: input.id, sourceKind: input.sourceKind, parameters: input.parameters },
-  )
+  const metadata = normalizeParams(z.strictObject({ id, sourceKind, parameters: parameterMapSchema }), {
+    id: input.id,
+    sourceKind: input.sourceKind,
+    parameters: input.parameters,
+  })
   normalizeValues(metadata.parameters, {})
   const build = input.build
   if (typeof build !== 'function') throw new Error('Native behavior needs a trusted definition builder')
@@ -364,7 +343,7 @@ export interface PreparedBehaviorUse {
 }
 interface Preparation {
   options: BehaviorCompileOptions
-  schemas: Readonly<Record<string, TSchema>>
+  schemas: Readonly<Record<string, z.ZodType>>
   native: NativeBehaviorExport
 }
 const preparations = new WeakMap<PreparedBehaviorUse, Preparation>()
@@ -427,10 +406,10 @@ export function validateBehaviorUse(
       (options.owner.kind === 'skill' && options.sourceMark)
     )
       fail('CAPABILITY_MISMATCH', options.owner.id, field, 'behavior owner/source mismatch', use.useId)
-    const schemas: Record<string, TSchema> = { ...schemasFor(definition.parameters) }
+    const schemas: Record<string, z.ZodType> = { ...schemasFor(definition.parameters) }
     for (const [name, parameter] of Object.entries(definition.parameters))
       if (parameter.static || (parameter.kind === 'string' && parameter.reference))
-        schemas[name] = Type.Literal(params[name])
+        schemas[name] = z.literal(params[name])
     field = 'implementation.exportId'
     const exports = new Map<string, NativeBehaviorExport>()
     for (const entry of options.nativeExports ?? []) {

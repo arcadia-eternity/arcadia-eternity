@@ -4,15 +4,13 @@
   "items": {
     "type": "object",
     "properties": {
-      "id": {
-        "type": "string",
-        "minLength": 1
-      },
-      "num": {
-        "type": "number"
-      },
+      "id": { "type": "string", "minLength": 1 },
+      "num": { "default": 0, "type": "number" },
       "element": {
+        "default": "Normal",
         "type": "string",
+        "minLength": 1,
+        "maxLength": 256,
         "enum": [
           "Normal",
           "Grass",
@@ -40,99 +38,72 @@
         ]
       },
       "baseStats": {
+        "default": { "hp": 100, "atk": 100, "spa": 100, "def": 100, "spd": 100, "spe": 100 },
+        "uiHint": { "display": "inline" },
         "type": "object",
         "properties": {
-          "hp": {
-            "type": "number"
-          },
-          "atk": {
-            "type": "number"
-          },
-          "spa": {
-            "type": "number"
-          },
-          "def": {
-            "type": "number"
-          },
-          "spd": {
-            "type": "number"
-          },
-          "spe": {
-            "type": "number"
-          }
+          "hp": { "default": 100, "type": "number" },
+          "atk": { "default": 100, "type": "number" },
+          "spa": { "default": 100, "type": "number" },
+          "def": { "default": 100, "type": "number" },
+          "spd": { "default": 100, "type": "number" },
+          "spe": { "default": 100, "type": "number" }
         },
         "required": ["hp", "atk", "spa", "def", "spd", "spe"]
       },
       "genderRatio": {
+        "default": [50, 50],
         "anyOf": [
           {
             "type": "array",
-            "prefixItems": [
-              {
-                "type": "number"
-              },
-              {
-                "type": "number"
-              }
-            ]
+            "prefixItems": [{ "type": "number" }, { "type": "number" }],
+            "items": false,
+            "minItems": 2,
+            "maxItems": 2
           },
-          {
-            "type": "null"
-          }
+          { "type": "null" }
         ]
       },
       "heightRange": {
+        "default": [10, 20],
         "type": "array",
-        "prefixItems": [
-          {
-            "type": "number"
-          },
-          {
-            "type": "number"
-          }
-        ]
+        "prefixItems": [{ "type": "number" }, { "type": "number" }],
+        "items": false,
+        "minItems": 2,
+        "maxItems": 2
       },
       "weightRange": {
+        "default": [10, 20],
         "type": "array",
-        "prefixItems": [
-          {
-            "type": "number"
-          },
-          {
-            "type": "number"
-          }
-        ]
+        "prefixItems": [{ "type": "number" }, { "type": "number" }],
+        "items": false,
+        "minItems": 2,
+        "maxItems": 2
+      },
+      "enhancementBranches": { "type": "array", "items": { "type": "string", "minLength": 1 }, "uniqueItems": true },
+      "inheritance": {
+        "type": "object",
+        "properties": {
+          "skills": { "type": "array", "items": { "type": "string", "minLength": 1 }, "uniqueItems": true }
+        },
+        "required": ["skills"]
       },
       "learnable_skills": {
+        "default": [],
+        "uiHint": { "display": "inline", "itemLabel": "skill_id", "collapsible": true, "collapsed": true },
         "type": "array",
         "items": {
           "type": "object",
           "properties": {
-            "skill_id": {
-              "type": "string"
-            },
-            "level": {
-              "type": "number"
-            },
-            "hidden": {
-              "type": "boolean"
-            }
+            "skill_id": { "type": "string" },
+            "level": { "default": 1, "type": "number" },
+            "hidden": { "default": false, "type": "boolean" }
           },
           "required": ["skill_id", "level", "hidden"]
         }
       },
-      "ability": {
-        "type": "array",
-        "items": {
-          "type": "string"
-        }
-      },
-      "emblem": {
-        "type": "array",
-        "items": {
-          "type": "string"
-        }
-      }
+      "ability": { "default": [], "uiHint": { "display": "inline" }, "type": "array", "items": { "type": "string" } },
+      "emblem": { "default": [], "uiHint": { "display": "inline" }, "type": "array", "items": { "type": "string" } }
     },
     "required": [
       "id",

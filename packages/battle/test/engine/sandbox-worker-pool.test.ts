@@ -6,6 +6,7 @@ import { pathToFileURL } from 'node:url'
 import nodeEndpoint from 'comlink/dist/esm/node-adapter.mjs'
 import { afterEach, expect, it, vi } from 'vitest'
 import { BattleWorkerManager, type BattleWorkerPolicy } from '../../sandbox'
+import { effectSdkApiVersion } from '../../authoring'
 import type { SandboxBattleInput } from '../../src/sandbox/runtime'
 import fixture from '../fixtures/official-switch.input.json'
 
@@ -69,7 +70,13 @@ function input(source = 'export function createEffects(){return []}'): SandboxBa
         {
           namespace: 'test',
           role: 'behaviors',
-          artifact: { format: 'arcadia.effect-module', version: 1, sdkApi: 4, packageId: 'test', source },
+          artifact: {
+            format: 'arcadia.effect-module',
+            version: 1,
+            sdkApi: effectSdkApiVersion,
+            packageId: 'test',
+            source,
+          },
         },
       ],
     },

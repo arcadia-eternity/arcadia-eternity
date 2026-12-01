@@ -1,54 +1,53 @@
-import { Type, type Static } from '@sinclair/typebox'
+import { z } from 'zod'
 
-export const AssetEngineSchema = Type.Literal('seer2-v2')
+const nonempty = z.string().min(1)
 
-export const AssetTypeSchema = Type.Union([
-  Type.Literal('petSwf'),
-  Type.Literal('petSfx'),
-  Type.Literal('petSprite'),
-  Type.Literal('petPortrait'),
-  Type.Literal('markIcon'),
-  Type.Literal('skillSfx'),
-  Type.Literal('bgm'),
-  Type.Literal('uiImage'),
-  Type.Literal('misc'),
+export const AssetEngineSchema = z.literal('seer2-v2')
+
+export const AssetTypeSchema = z.enum([
+  'petSwf',
+  'petSfx',
+  'petSprite',
+  'petPortrait',
+  'markIcon',
+  'skillSfx',
+  'bgm',
+  'uiImage',
+  'misc',
 ])
 
-export const AssetEntrySchema = Type.Object({
-  id: Type.String({ minLength: 1 }),
+export const AssetEntrySchema = z.object({
+  id: nonempty,
   type: AssetTypeSchema,
-  uri: Type.String({ minLength: 1 }),
-  integrity: Type.Optional(Type.String({ minLength: 1 })),
-  mimeType: Type.Optional(Type.String({ minLength: 1 })),
-  tags: Type.Optional(Type.Array(Type.String({ minLength: 1 }))),
-  meta: Type.Optional(Type.Record(Type.String({ minLength: 1 }), Type.Unknown())),
+  uri: nonempty,
+  integrity: nonempty.optional(),
+  mimeType: nonempty.optional(),
+  tags: z.array(nonempty).optional(),
+  meta: z.record(z.string(), z.unknown()).optional(),
 })
 
-export const AssetManifestSchema = Type.Object(
-  {
-    id: Type.String({ minLength: 1 }),
-    version: Type.String({ minLength: 1 }),
-    engine: AssetEngineSchema,
-    dependencies: Type.Optional(Type.Array(Type.String({ minLength: 1 }))),
-    assets: Type.Array(AssetEntrySchema),
-  },
-  { additionalProperties: false },
-)
-
-export const AssetLockEntrySchema = Type.Object({
-  id: Type.String({ minLength: 1 }),
-  version: Type.String({ minLength: 1 }),
-  integrity: Type.String({ minLength: 1 }),
-  source: Type.String({ minLength: 1 }),
-})
-
-export const AssetLockSchema = Type.Object({
-  lockVersion: Type.Literal(1),
+export const AssetManifestSchema = z.strictObject({
+  id: nonempty,
+  version: nonempty,
   engine: AssetEngineSchema,
-  assets: Type.Array(AssetLockEntrySchema, { minItems: 1 }),
+  dependencies: z.array(nonempty).optional(),
+  assets: z.array(AssetEntrySchema),
 })
 
-export type AssetEntry = Static<typeof AssetEntrySchema>
-export type AssetManifest = Static<typeof AssetManifestSchema>
-export type AssetLockEntry = Static<typeof AssetLockEntrySchema>
-export type AssetLock = Static<typeof AssetLockSchema>
+export const AssetLockEntrySchema = z.object({
+  id: nonempty,
+  version: nonempty,
+  integrity: nonempty,
+  source: nonempty,
+})
+
+export const AssetLockSchema = z.object({
+  lockVersion: z.literal(1),
+  engine: AssetEngineSchema,
+  assets: z.array(AssetLockEntrySchema).min(1),
+})
+
+export type AssetEntry = z.output<typeof AssetEntrySchema>
+export type AssetManifest = z.output<typeof AssetManifestSchema>
+export type AssetLockEntry = z.output<typeof AssetLockEntrySchema>
+export type AssetLock = z.output<typeof AssetLockSchema>

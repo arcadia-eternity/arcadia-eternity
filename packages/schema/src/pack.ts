@@ -1,76 +1,74 @@
-import { Type, type Static } from '@sinclair/typebox'
+import { z } from 'zod'
 
-export const PackEngineSchema = Type.Literal('seer2-v2')
+const nonempty = z.string().min(1)
+const strings = z.array(nonempty)
 
-export const PackDependencySchema = Type.Object({
-  path: Type.String({ minLength: 1 }),
-  id: Type.Optional(Type.String({ minLength: 1 })),
-  optional: Type.Optional(Type.Boolean()),
+export const PackEngineSchema = z.literal('seer2-v2')
+
+export const PackDependencySchema = z.object({
+  path: nonempty,
+  id: nonempty.optional(),
+  optional: z.boolean().optional(),
 })
 
-export const PackPathsSchema = Type.Object({
-  dataDir: Type.Optional(Type.String({ minLength: 1 })),
-  localesDir: Type.Optional(Type.String({ minLength: 1 })),
+export const PackPathsSchema = z.object({
+  dataDir: nonempty.optional(),
+  localesDir: nonempty.optional(),
 })
 
-export const PackDataFilesSchema = Type.Object({
-  behaviors: Type.Optional(Type.Array(Type.String({ minLength: 1 }))),
-  parameterGroups: Type.Optional(Type.Array(Type.String({ minLength: 1 }))),
-  parameterProfiles: Type.Optional(Type.Array(Type.String({ minLength: 1 }))),
-  ruleSets: Type.Optional(Type.Array(Type.String({ minLength: 1 }))),
-  parameterBindings: Type.Optional(Type.Array(Type.String({ minLength: 1 }))),
-  elements: Type.Optional(Type.Array(Type.String({ minLength: 1 }))),
-  matchupTables: Type.Optional(Type.Array(Type.String({ minLength: 1 }))),
-  enhancements: Type.Optional(Type.Array(Type.String({ minLength: 1 }))),
-  natures: Type.Optional(Type.Array(Type.String({ minLength: 1 }))),
-  effects: Type.Array(Type.String({ minLength: 1 })),
-  marks: Type.Array(Type.String({ minLength: 1 })),
-  skills: Type.Array(Type.String({ minLength: 1 })),
-  species: Type.Array(Type.String({ minLength: 1 })),
+export const PackDataFilesSchema = z.object({
+  behaviors: strings.optional(),
+  parameterGroups: strings.optional(),
+  parameterProfiles: strings.optional(),
+  ruleSets: strings.optional(),
+  parameterBindings: strings.optional(),
+  elements: strings.optional(),
+  matchupTables: strings.optional(),
+  enhancements: strings.optional(),
+  natures: strings.optional(),
+  effects: strings,
+  marks: strings,
+  skills: strings,
+  species: strings,
 })
 
-export const PackLocaleEntrySchema = Type.Object({
-  locale: Type.String({ minLength: 1 }),
-  files: Type.Optional(Type.Array(Type.String({ minLength: 1 }))),
-  namespaces: Type.Optional(Type.Array(Type.String({ minLength: 1 }))),
+export const PackLocaleEntrySchema = z.object({
+  locale: nonempty,
+  files: strings.optional(),
+  namespaces: strings.optional(),
 })
 
-export const PackLocalesSchema = Type.Union([
-  Type.Record(Type.String({ minLength: 1 }), Type.Array(Type.String({ minLength: 1 }))),
-  Type.Array(PackLocaleEntrySchema),
-])
+export const PackLocalesSchema = z.union([z.record(z.string(), strings), z.array(PackLocaleEntrySchema)])
 
-export const PackManifestSchema = Type.Object({
-  id: Type.String({ minLength: 1 }),
-  version: Type.String({ minLength: 1 }),
+export const PackManifestSchema = z.object({
+  id: nonempty,
+  version: nonempty,
   engine: PackEngineSchema,
-  engineRange: Type.Optional(Type.String({ minLength: 1 })),
-  content: Type.Optional(Type.String({ minLength: 1 })),
-  presentation: Type.Optional(Type.String({ minLength: 1 })),
-  assetsRef: Type.Optional(
-    Type.Union([Type.String({ minLength: 1 }), Type.Array(Type.String({ minLength: 1 }), { minItems: 1 })]),
-  ),
-  layoutVersion: Type.Optional(Type.Literal(1)),
-  dependencies: Type.Optional(Type.Array(PackDependencySchema)),
-  paths: Type.Optional(PackPathsSchema),
+  engineRange: nonempty.optional(),
+  content: nonempty.optional(),
+  presentation: nonempty.optional(),
+  assetsRef: z.union([nonempty, strings.min(1)]).optional(),
+  layoutVersion: z.literal(1).optional(),
+  dependencies: z.array(PackDependencySchema).optional(),
+  paths: PackPathsSchema.optional(),
   data: PackDataFilesSchema,
-  locales: Type.Optional(PackLocalesSchema),
+  locales: PackLocalesSchema.optional(),
 })
 
-export const PackLockEntrySchema = Type.Object({
-  id: Type.String({ minLength: 1 }),
-  version: Type.String({ minLength: 1 }),
-  integrity: Type.String({ minLength: 1 }),
-  source: Type.String({ minLength: 1 }),
+export const PackLockEntrySchema = z.object({
+  id: nonempty,
+  version: nonempty,
+  integrity: nonempty,
+  source: nonempty,
 })
 
-export const PackLockSchema = Type.Object({
-  lockVersion: Type.Literal(1),
+export const PackLockSchema = z.object({
+  lockVersion: z.literal(1),
   engine: PackEngineSchema,
-  packs: Type.Array(PackLockEntrySchema, { minItems: 1 }),
+  packs: z.array(PackLockEntrySchema).min(1),
 })
 
-export type PackDependency = Static<typeof PackDependencySchema>
-export type PackManifest = Static<typeof PackManifestSchema>
-export type PackLockEntry = Static<typeof PackLockEntrySchema>
-export type PackLock = Static<typeof PackLockSchema>
+export type PackDependency = z.output<typeof PackDependencySchema>
+export type PackManifest = z.output<typeof PackManifestSchema>
+export type PackLockEntry = z.output<typeof PackLockEntrySchema>
+export type PackLock = z.output<typeof PackLockSchema>

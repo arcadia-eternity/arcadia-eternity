@@ -65,7 +65,7 @@ function environment(): SandboxEnvironment {
       artifact: {
         format: 'arcadia.effect-module',
         version: 1,
-        sdkApi: 4,
+        sdkApi: sdk.effectSdkApiVersion,
         packageId: `p${index}`,
         // Each module deliberately declares the same lexical names and exports.
         source: `const amount=${amount};
@@ -273,7 +273,7 @@ it('resets the per-session call budget while retaining a fault permanently', asy
     {
       format: 'arcadia.effect-module',
       version: 1,
-      sdkApi: 4,
+      sdkApi: sdk.effectSdkApiVersion,
       packageId: 'budget',
       source: 'export function createEffects(){return []}',
     },

@@ -904,7 +904,8 @@ import {
   statList,
   type StatKey,
 } from '@/utils/teamBuildComparison'
-import { Value } from '@sinclair/typebox/value'
+import { clone } from 'jsondiffpatch'
+import { canonical } from '@arcadia-eternity/local-profile'
 import { RouterLink } from 'vue-router'
 import ContentDescription from '@/components/ContentDescription'
 import { Box, Delete, InfoFilled, Plus, StarFilled, Top } from '@element-plus/icons-vue'
@@ -1401,7 +1402,7 @@ const speciesCandidate = computed(() => {
   const current = selectedPet.value
   const species = speciesChoice.value && gameDataStore.getSpecies(speciesChoice.value)
   if (!current || !species || !allowsTeamContent(gameDataStore.rules, 'species', species.id)) return
-  const pet = Value.Clone(current)
+  const pet = clone(current) as PetSchemaType
   pet.species = species.id
   pet.name = contentName(species.id, 'species')
   pet.skills = startingSkills(gameDataStore, species, pet.level)
@@ -1427,10 +1428,15 @@ const speciesChanges = computed(() =>
       })
     : [],
 )
-const canUndoSpecies = computed(() => !!speciesUndo.value && Value.Equal(speciesUndo.value.after, selectedPet.value))
+const canUndoSpecies = computed(
+  () => !!speciesUndo.value && canonical(speciesUndo.value.after) === canonical(selectedPet.value),
+)
 function applySpeciesChange() {
   if (!selectedPet.value || !speciesCandidate.value) return
-  speciesUndo.value = { before: Value.Clone(selectedPet.value), after: Value.Clone(speciesCandidate.value) }
+  speciesUndo.value = {
+    before: clone(selectedPet.value) as PetSchemaType,
+    after: structuredClone(speciesCandidate.value),
+  }
   applyPetBuild(speciesCandidate.value)
   speciesChoice.value = undefined
 }

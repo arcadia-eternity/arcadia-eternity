@@ -27,7 +27,7 @@ afterEach(async () => {
 const artifact = (source: string): EffectModuleArtifact => ({
   format: 'arcadia.effect-module',
   version: 1,
-  sdkApi: 4,
+  sdkApi: sdk.effectSdkApiVersion,
   packageId: 'test',
   source,
 })
@@ -142,6 +142,81 @@ it('rejects unsafe integer damage points from a sandbox effect module', async ()
   expect(() => module.createEffects({ sdk, marks: new Map(), id: id => id })).toThrow(
     'Expected nonnegative safe integer damage points',
   )
+})
+it('uses opaque SDK schemas and applies numeric defaults through a sandbox catalog', async () => {
+  const module = await prepare(`export function createCatalog() {
+    const schema=sdk.numberParameterSchema(0);
+    if (schema.parse !== undefined || schema.min !== undefined || schema._zod !== undefined)
+      throw Error('schema internals exposed');
+    const parameter=sdk.defineParameter({ address:'amount', schema, effectiveSchema:sdk.numberParameterSchema(),
+      operations:[sdk.ConfigModifierType.delta] });
+    return { effects:new Map(), parameters:new Map([['amount',new sdk.ParameterCatalog([parameter])]]) };
+  }`)
+  const { battle } = makeScenario()
+  battles.push(battle)
+  const catalog = module.createCatalog(new Map()).parameters.get('amount')!
+  catalog.install(battle.configSystem)
+  expect(catalog.read(battle.configSystem, 'amount')).toBe(0)
+})
+it('rejects guest schema objects before calling their validators or defaults', async () => {
+  const module = await prepare(`export function createCatalog() {
+    const callback=()=>{ throw Error('guest schema callback ran'); };
+    const schema={ safeParse:callback, _zod:{ def:{type:'number',defaultValue:callback}, run:callback } };
+    sdk.defineParameter({ address:'amount', schema, effectiveSchema:sdk.numberParameterSchema(), operations:[] });
+    return { effects:new Map(), parameters:new Map() };
+  }`)
+  expect(() => module.createCatalog(new Map())).toThrow('Expected SDK-created parameter schemas')
+})
+it('uses data-only scalar defaults and validated modifiers from an external behavior', async () => {
+  const module = await prepare(`export function createEffects({ sdk, id }) {
+    const { scalarParameterSchema: schema, ConfigModifierType: op } = sdk;
+    const labelSchema = schema({ kind:'string', minLength:2, maxLength:4, startsWith:'g', default:'go' });
+    const labelEffective = schema({ kind:'string', maxLength:12, includes:'go' });
+    const modeSchema = schema({ kind:'intersection',
+      left:{ kind:'string', maxLength:4 }, right:{ kind:'enum', values:['fast','slow'] }, default:'slow' });
+    const boolSchema = schema({ kind:'boolean', default:false });
+    const amountSchema = schema({ kind:'union', options:[{kind:'literal',value:0},
+      { kind:'number', integer:true, minimum:2, exclusiveMaximum:6, multipleOf:2 }], default:0 });
+    if (labelSchema.parse !== undefined || labelSchema._zod !== undefined) throw Error('schema internals exposed');
+    return [sdk.defineCodeEffect({ id:id('scalars'), sourceKind:'skill', build({effectId}) {
+      const label = sdk.stringParam({ schema:labelSchema, effectiveSchema:labelEffective, operations:[op.append, op.prepend] });
+      const mode = sdk.stringParam({ schema:modeSchema });
+      const enabled = sdk.booleanParam({ schema:boolSchema });
+      const amount = sdk.numberParam({ schema:amountSchema });
+      const address = name => sdk.parameterAddress(effectId,'parameters',name);
+      return { id:effectId, triggers:[sdk.EffectTrigger.TurnEnd], parameters:{label,mode,enabled,amount}, apply(frame) {
+        if (frame.read(label) !== 'go' || frame.read(mode) !== 'slow' || frame.read(enabled) !== false || frame.read(amount) !== 0)
+          throw Error('incorrect defaults');
+        const catalog = sdk.effectParameters(frame);
+        const pet = sdk.targets.ownerPet;
+        pet.apply(sdk.ops.addParameterModifier(catalog, address('label'), 'append', '!'))(frame);
+        pet.apply(sdk.ops.addParameterModifier(catalog, address('label'), 'prepend', 'pre:'))(frame);
+        pet.apply(sdk.ops.setParameter(catalog, address('mode'), 'fast'))(frame);
+        pet.apply(sdk.ops.addParameterModifier(catalog, address('enabled'), 'override', true))(frame);
+        pet.apply(sdk.ops.addParameterModifier(catalog, address('amount'), 'delta', 4))(frame);
+        if (frame.read(label) !== 'pre:go!' || frame.read(mode) !== 'fast' || frame.read(enabled) !== true || frame.read(amount) !== 4)
+          throw Error('incorrect modifiers');
+        sdk.targets.ownerPet.apply(sdk.ops.heal(frame.read(amount)))(frame);
+      } };
+    } })];
+  }`)
+  const f = compile(module)
+  f.a.activePet.currentHp = 40
+  applyEffect(f.effect, f.ctx)
+  expect(module.state).toBe('ready')
+  expect(f.a.activePet.currentHp).toBe(44)
+})
+
+it.each([
+  [`{kind:'number', get minimum() { throw Error('guest accessor ran'); }}`, 'requires plain data'],
+  [`{kind:'number', minimum:()=>{ throw Error('guest callback ran'); }}`, 'requires plain data'],
+  [`{kind:'string', pattern:'(a+)+$'}`, 'Invalid scalar parameter schema'],
+  [`{kind:'object'}`, 'Invalid scalar parameter schema'],
+])('rejects unsupported scalar schema input without executing it', async (spec, error) => {
+  const module = await prepare(
+    `export function createEffects({sdk}) { sdk.scalarParameterSchema(${spec}); return []; }`,
+  )
+  expect(() => module.createEffects({ sdk, id: id => id, marks: new Map() })).toThrow(error)
 })
 it('passes only the current selection member to sandbox predicates and projections', async () => {
   const module = await prepare(`export function createEffects({sdk,id}) {

@@ -1,6 +1,5 @@
 import { defineStore } from 'pinia'
 import { ref, watch } from 'vue'
-import { Value } from '@sinclair/typebox/value'
 import { defaultSettings, SettingsSchema } from '@arcadia-eternity/local-profile'
 import { BattleMessageType } from '@arcadia-eternity/const'
 import { readLocalData, writeLocalData } from '@/services/localStorage'
@@ -31,13 +30,11 @@ const saveAllSettings = (settings: Record<string, unknown>) => {
 export const useGameSettingStore = defineStore('gameSetting', () => {
   const defaults = defaultSettings()
   const storedRenderer = loadFromStorage('battleRenderer', defaults.battleRenderer)
-  const battleRenderer = ref(
-    Value.Check(SettingsSchema.properties.battleRenderer, storedRenderer) ? storedRenderer : defaults.battleRenderer,
-  )
+  const renderer = SettingsSchema.shape.battleRenderer.safeParse(storedRenderer)
+  const battleRenderer = ref(renderer.success ? renderer.data : defaults.battleRenderer)
   const storedMotion = loadFromStorage('battleMotion', defaults.battleMotion)
-  const battleMotion = ref(
-    Value.Check(SettingsSchema.properties.battleMotion, storedMotion) ? storedMotion : defaults.battleMotion,
-  )
+  const motion = SettingsSchema.shape.battleMotion.safeParse(storedMotion)
+  const battleMotion = ref(motion.success ? motion.data : defaults.battleMotion)
   const mute = ref(loadFromStorage('mute', defaults.mute))
   const musicVolume = ref(loadFromStorage('musicVolume', defaults.musicVolume))
   const musicMute = ref(loadFromStorage('musicMute', defaults.musicMute))

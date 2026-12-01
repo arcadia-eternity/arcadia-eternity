@@ -656,6 +656,21 @@ it('creates fresh instances at expiry without ticking them at the same boundary,
   expect(actor.marks).toHaveLength(0)
 })
 
+it('keeps a zero-base action mark until its positive duration override ends', () => {
+  const { battle, a } = fixture()
+  const mark = apply(battle, timed('duration-override', { duration: 1, durationClock: petOwner }), a.activePet)
+  const removeOverride = mark.attributeSystem.addModifier(
+    'duration',
+    new Modifier(DurationType.binding, 'duration-override', 2, 'override', 0),
+  )
+  advanceDeferredTurn(battle)
+  advanceDeferredTurn(battle)
+  expect([mark.baseDuration, mark.duration, mark.isActive]).toEqual([0, 2, true])
+  removeOverride()
+  advanceDeferredTurn(battle)
+  expect(mark.isActive).toBe(false)
+})
+
 it('keeps an expiring mark on its original holder through removal, transfer, and switch-out reactions', () => {
   const { battle, a, b } = fixture()
   const holder = a.activePet
@@ -935,9 +950,11 @@ it.each(['cancel', 'faint'] as const)('handles an actor that encounters %s durin
   expect(expiry).toBeGreaterThan(messages.findIndex(message => message.type === BattleMessageType.SkillUseEnd))
 })
 
-it('resumes the pre-change snapshot with the continuation captured by the same original revision', async () => {
+it('rejects the original checkpoint because it lacks the numeric rules revision', async () => {
   expect(legacyCheckpoint.revision).toBe('cd4429a36b75f6c3beba11e84079b028fd9c2403')
-  expect(await resumeCheckpointProbe(legacyCheckpoint.snapshot)).toEqual(legacyCheckpoint.expected)
+  await expect(resumeCheckpointProbe(legacyCheckpoint.snapshot)).rejects.toThrow(
+    'Legacy Battle snapshot has no numeric rules revision',
+  )
 })
 
 it('restores a pending next-round clock and replays its next waiting round identically', async () => {

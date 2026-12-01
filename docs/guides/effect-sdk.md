@@ -1,8 +1,10 @@
 # Effect SDK：使用现有战斗 API 编写 TypeScript 效果
 
-从 `@arcadia-eternity/content-sdk` 导入装饰器和效果类型，在 `src/effects/*.effect.ts` 中声明效果。效果接口版本通过 `arcadia.sdkApi: 4` 声明。npm 效果由 [Arena / Comlink 宿主](effect-sandbox.md) 执行，沙箱开放明确允许的效果能力。
+从 `@arcadia-eternity/content-sdk` 导入装饰器和效果类型，在 `src/effects/*.effect.ts` 中声明效果。效果接口版本通过 `arcadia.sdkApi: 5` 声明。npm 效果由 [Arena / Comlink 宿主](effect-sandbox.md) 执行，沙箱开放明确允许的效果能力。
 
-从 API 3 迁移时，将直接调用阶段函数的代码改为在当前回调执行 `ops`，再将内容包的 `arcadia.sdkApi` 更新到 `4` 并重新构建。
+从 API 4 迁移时，将 `arcadia.sdkApi` 更新到 `5`，并用新版 SDK 重新构建效果产物。使用装饰器、`parameter` 与 `ops` 的效果通常可直接重建。若沙箱效果直接传递 TypeBox 对象给底层参数定义，先改用 SDK 的 `scalarParameterSchema` 构造参数模式。效果产物的 `version` 仍为 `1`。
+
+从 API 3 迁移时，还需将直接调用阶段函数的代码改为在当前回调执行 `ops`。
 
 ## 从一个效果开始
 

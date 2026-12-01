@@ -48,7 +48,7 @@ async function fixture(t, { files = ['dist/content.json'] } = {}) {
       namespace: 'prebuilt-pack',
       content: 'dist/content.json',
       effects: 'dist/effects.js',
-      sdkApi: 4,
+      sdkApi: 5,
     },
   }
   const original = JSON.stringify(manifest, null, 2) + '\n'

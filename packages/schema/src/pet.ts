@@ -1,56 +1,42 @@
 import { Gender, maxEquippedSkills } from '@arcadia-eternity/const'
 import { nanoid } from 'nanoid'
-import { Type, type Static } from '@sinclair/typebox'
+import { z } from 'zod'
 import { StringEnum, parseWithErrors } from './utils'
+import { integer } from './constraints'
 
-const NANOID_PATTERN = '^[A-Za-z0-9_-]{21}$'
+const NANOID_PATTERN = /^[A-Za-z0-9_-]{21}$/
 
-export const StatOutBattleEVSSchema = Type.Object({
-  hp: Type.Integer({ minimum: 0, maximum: 255 }),
-  atk: Type.Integer({ minimum: 0, maximum: 255 }),
-  def: Type.Integer({ minimum: 0, maximum: 255 }),
-  spa: Type.Integer({ minimum: 0, maximum: 255 }),
-  spd: Type.Integer({ minimum: 0, maximum: 255 }),
-  spe: Type.Integer({ minimum: 0, maximum: 255 }),
-})
+const ev = z.int().min(0).max(255)
+export const StatOutBattleEVSSchema = z.object({ hp: ev, atk: ev, def: ev, spa: ev, spd: ev, spe: ev })
 
-export const StatOutBattleIVSSchema = Type.Object({
-  hp: Type.Integer({ minimum: 0, maximum: 120 }),
-  atk: Type.Integer({ minimum: 0, maximum: 120 }),
-  def: Type.Integer({ minimum: 0, maximum: 120 }),
-  spa: Type.Integer({ minimum: 0, maximum: 120 }),
-  spd: Type.Integer({ minimum: 0, maximum: 120 }),
-  spe: Type.Integer({ minimum: 0, maximum: 120 }),
-})
+const iv = z.int().min(0).max(120)
+export const StatOutBattleIVSSchema = z.object({ hp: iv, atk: iv, def: iv, spa: iv, spd: iv, spe: iv })
 
-export const PetSchema = Type.Object({
-  name: Type.String({ minLength: 1 }),
-  id: Type.String({ pattern: NANOID_PATTERN, default: nanoid() }),
+export const PetSchema = z.object({
+  name: z.string().min(1),
+  id: z.string().regex(NANOID_PATTERN).default(nanoid()),
   // Official IDs retain their historical prefix; content packs use namespace:local-id.
-  species: Type.String({ pattern: '^(?:pet_.*|[a-z0-9][a-z0-9_.-]{0,79}:[a-z0-9][a-z0-9_./-]{0,119})$' }),
-  level: Type.Integer({ minimum: 1 }),
+  species: z.string().regex(/^(?:pet_.*|[a-z0-9][a-z0-9_.-]{0,79}:[a-z0-9][a-z0-9_./-]{0,119})$/),
+  level: integer(z.number().min(1)),
   evs: StatOutBattleEVSSchema,
   ivs: StatOutBattleIVSSchema,
-  ivMax: Type.Optional(StatOutBattleIVSSchema),
-  nature: Type.String({ minLength: 1, maxLength: 256 }),
-  gender: Type.Optional(StringEnum(Object.values(Gender))),
-  height: Type.Optional(Type.Number()),
-  weight: Type.Optional(Type.Number()),
-  enhancement: Type.Optional(Type.String({ minLength: 1, maxLength: 256 })),
-  inheritedSkill: Type.Optional(Type.String({ minLength: 1, maxLength: 256 })),
-  skills: Type.Array(Type.String(), { minItems: 0, maxItems: maxEquippedSkills }),
-  maxHp: Type.Optional(Type.Integer({ exclusiveMinimum: 0 })),
-  ability: Type.Optional(Type.String()),
-  emblem: Type.Optional(Type.String()),
+  ivMax: StatOutBattleIVSSchema.optional(),
+  nature: z.string().min(1).max(256),
+  gender: StringEnum(Object.values(Gender)).optional(),
+  height: z.number().optional(),
+  weight: z.number().optional(),
+  enhancement: z.string().min(1).max(256).optional(),
+  inheritedSkill: z.string().min(1).max(256).optional(),
+  skills: z.array(z.string()).max(maxEquippedSkills),
+  maxHp: integer(z.number().positive()).optional(),
+  ability: z.string().optional(),
+  emblem: z.string().optional(),
 })
-// 推导 TypeScript 类型
-export type PetSchemaType = Static<typeof PetSchema>
 
-// 技能集合校验
-export const PetSetSchema = Type.Array(PetSchema)
+export type PetSchemaType = z.output<typeof PetSchema>
 
-// 推导数据集类型
-export type PetSet = Static<typeof PetSetSchema>
+export const PetSetSchema = z.array(PetSchema)
+export type PetSet = z.output<typeof PetSetSchema>
 
 export function validatePet(data: unknown): PetSchemaType {
   return parseWithErrors(PetSchema, data)

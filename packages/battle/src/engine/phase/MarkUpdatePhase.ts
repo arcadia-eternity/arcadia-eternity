@@ -61,8 +61,10 @@ export class MarkUpdatePhase extends SynchronousPhase<TurnContext> {
     const forceRemoval = !usesLegacyRoundDuration(mark)
     mark.duration = Math.max(0, duration - 1)
     if (!mark.isActive) return
-    // A finite clock cannot decrement through the permanent-duration sentinel.
-    const expired = (forceRemoval && duration === 0) || mark.duration <= 0
+    // On a tick from zero, check whether an override still holds the clock without storing -1.
+    const remaining =
+      forceRemoval && duration === 0 ? mark.attributeSystem.projectBaseValue('duration', -1) : mark.duration
+    const expired = requireBattleInteger(remaining, 'Projected mark duration', -1) <= 0
 
     if (expired) {
       const target = mark.owner instanceof Pet ? mark.owner.id : 'battle'

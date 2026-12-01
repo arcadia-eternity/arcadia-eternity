@@ -1,5 +1,4 @@
 import { describe, expect, test } from 'vitest'
-import { Value } from '@sinclair/typebox/value'
 import { AssetLockSchema, AssetManifestSchema } from '../src/assets'
 
 describe('asset schemas', () => {
@@ -33,8 +32,8 @@ describe('asset schemas', () => {
       ],
     }
 
-    expect(Value.Check(AssetManifestSchema, manifest)).toBe(true)
-    expect(Value.Check(AssetManifestSchema, { ...manifest, mappings: { species: { pet: 'image' } } })).toBe(false)
+    expect(AssetManifestSchema.safeParse(manifest).success).toBe(true)
+    expect(AssetManifestSchema.safeParse({ ...manifest, mappings: { species: { pet: 'image' } } }).success).toBe(false)
   })
 
   test('validates asset lock', () => {
@@ -50,6 +49,6 @@ describe('asset schemas', () => {
         },
       ],
     }
-    expect(Value.Check(AssetLockSchema, lock)).toBe(true)
+    expect(AssetLockSchema.safeParse(lock).success).toBe(true)
   })
 })

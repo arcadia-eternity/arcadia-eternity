@@ -14,7 +14,7 @@ const record = (kind: string, id: string): SourceRecord => ({
 const snapshot = (records: SourceRecord[] = []): AuthorSnapshot => ({
   root: '/',
   name: 'test',
-  project: { projectId: 'test', namespace: 'test', sdkApi: 4 },
+  project: { projectId: 'test', namespace: 'test', sdkApi: 5 },
   records,
   files: records.map(row => ({ file: row.file })),
   assets: [],

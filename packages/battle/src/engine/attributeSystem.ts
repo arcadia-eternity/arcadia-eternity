@@ -1078,8 +1078,12 @@ export class AttributeSystem<T extends AttributeData> {
   ): AttributeValue {
     if (getDamageEvaluation()) throw new Error('Cannot change attributes during damage evaluation')
     const base = resolveAttributeValue(key, value, this.numericPolicy)
-    this.evaluateModifiers(key, base, this.modifiers.get(key)!.value)
+    this.projectBaseValue(key, base)
     return base
+  }
+
+  projectBaseValue(key: AttributeKey, base: AttributeValue): AttributeValue {
+    return this.evaluateModifiers(key, base, this.modifiers.get(key)!.value)
   }
 
   getBaseValue(key: AttributeKey): number | boolean | string | undefined {

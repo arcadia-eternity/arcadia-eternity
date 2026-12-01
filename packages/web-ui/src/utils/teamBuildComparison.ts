@@ -1,4 +1,4 @@
-import { Value } from '@sinclair/typebox/value'
+import { canonical } from '@arcadia-eternity/local-profile'
 import {
   canUseEnhancementStage,
   floorNonnegativeBattleInteger,
@@ -75,7 +75,7 @@ export function buildDifferences(before: PetSchemaType, after: PetSchemaType, fo
             after: String(after[key][stat]),
           })
       }
-    } else if (!Value.Equal(before[key], after[key])) {
+    } else if (canonical(before[key]) !== canonical(after[key])) {
       const display = (value: unknown) =>
         Array.isArray(value) ? value.map(id => format(key, id)).join('、') || '无' : format(key, String(value ?? '无'))
       changes.push({ label: labels[key], before: display(before[key]), after: display(after[key]) })

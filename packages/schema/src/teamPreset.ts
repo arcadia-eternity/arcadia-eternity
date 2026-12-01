@@ -1,44 +1,41 @@
-import { Type, type Static } from '@sinclair/typebox'
+import { z } from 'zod'
+import { uniqueStrings } from './constraints'
 import { PetSchema, StatOutBattleEVSSchema, StatOutBattleIVSSchema } from './pet'
 
-const id = Type.String({ minLength: 1, maxLength: 256 })
-const optionalChoice = Type.Optional(Type.Union([id, Type.Null()]))
-const fields = Type.Object(
-  {
-    nature: Type.Optional(id),
-    ivs: Type.Optional(Type.Partial(StatOutBattleIVSSchema, { additionalProperties: false })),
-    evs: Type.Optional(Type.Partial(StatOutBattleEVSSchema, { additionalProperties: false })),
-    skills: Type.Optional(PetSchema.properties.skills),
+const id = z.string().min(1).max(256)
+const optionalChoice = z.union([id, z.null()]).optional()
+const requiredContentIds = uniqueStrings(z.array(id)).optional()
+
+const fields = z
+  .strictObject({
+    nature: id.optional(),
+    ivs: z.strictObject(StatOutBattleIVSSchema.partial().shape).optional(),
+    evs: z.strictObject(StatOutBattleEVSSchema.partial().shape).optional(),
+    skills: PetSchema.shape.skills.optional(),
     inheritedSkill: optionalChoice,
     ability: optionalChoice,
     emblem: optionalChoice,
     enhancement: optionalChoice,
-  },
-  { additionalProperties: false, minProperties: 1 },
-)
+  })
+  .refine(value => Object.keys(value).length > 0, 'Expected object to have at least 1 properties')
+  .meta({ minProperties: 1 })
 
-export const TeamPetPresetSchema = Type.Object(
-  {
-    format: Type.Literal('arcadia.pet-preset'),
-    version: Type.Literal(1),
-    name: Type.String({ minLength: 1, maxLength: 256 }),
-    species: id,
-    requiredContent: Type.Optional(
-      Type.Object(
-        {
-          species: Type.Optional(Type.Array(id, { uniqueItems: true })),
-          skills: Type.Optional(Type.Array(id, { uniqueItems: true })),
-          marks: Type.Optional(Type.Array(id, { uniqueItems: true })),
-          natures: Type.Optional(Type.Array(id, { uniqueItems: true })),
-          enhancements: Type.Optional(Type.Array(id, { uniqueItems: true })),
-        },
-        { additionalProperties: false },
-      ),
-    ),
-    capabilities: Type.Optional(Type.Array(id, { uniqueItems: true, maxItems: 64 })),
-    fields,
-  },
-  { additionalProperties: false },
-)
+export const TeamPetPresetSchema = z.strictObject({
+  format: z.literal('arcadia.pet-preset'),
+  version: z.literal(1),
+  name: id,
+  species: id,
+  requiredContent: z
+    .strictObject({
+      species: requiredContentIds,
+      skills: requiredContentIds,
+      marks: requiredContentIds,
+      natures: requiredContentIds,
+      enhancements: requiredContentIds,
+    })
+    .optional(),
+  capabilities: uniqueStrings(z.array(id).max(64)).optional(),
+  fields,
+})
 
-export type TeamPetPreset = Static<typeof TeamPetPresetSchema>
+export type TeamPetPreset = z.output<typeof TeamPetPresetSchema>

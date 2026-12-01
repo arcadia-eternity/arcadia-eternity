@@ -1,7 +1,8 @@
 import { readFile } from 'node:fs/promises'
+import { z } from 'zod'
 import { toJsonSchemaCompat } from '@modelcontextprotocol/sdk/server/zod-json-schema-compat.js'
 import { NativeSpeciesSchema, NativeSkillSchema, NativeMarkSchema } from '@arcadia-eternity/battle/engine'
-import { teamEnvelopeSchema, portablePetSchema } from './project-teams.ts'
+import { portablePetSchema, teamEnvelopeSchema } from './project-teams.ts'
 import { EnvironmentDocumentSchema } from './debug-environments.ts'
 import { WorkspaceError } from './workspace.ts'
 import { errorCode } from './types.ts'
@@ -181,17 +182,13 @@ export async function authorReference({
     }
   }
   if (topic === 'team') {
-    const schema = toJsonSchemaCompat(teamEnvelopeSchema) as {
-      properties: { team: { items: unknown } }
-    }
-    schema.properties.team.items = JSON.parse(JSON.stringify(portablePetSchema))
     return {
       topic,
       title: 'Portable project team',
       source: '@arcadia-eternity/content-sdk/project-teams',
       stage: 'source',
       entries,
-      schema,
+      schema: toJsonSchemaCompat(teamEnvelopeSchema.extend({ team: z.array(portablePetSchema).max(6) })),
       examples: [{ language: 'yaml', text: 'schemaVersion: 1\nid: blue\nname: 蓝队\nteam: []\n' }],
       notes: [
         'Save debug/teams/<id>.yaml with expectedVersion. Pets have no runtime id. Order determines the lead pet; an empty team is editable but cannot start a battle.',

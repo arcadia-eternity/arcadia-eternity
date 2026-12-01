@@ -1,5 +1,5 @@
-import { Type, type Static } from '@sinclair/typebox'
+import { z } from 'zod'
 
-export const MarkImageSchema = Type.Record(Type.String(), Type.String({ format: 'uri' }))
+export const MarkImageSchema = z.record(z.string(), z.url().meta({ format: 'uri' }))
 
-export type MarkImageSchemaType = Static<typeof MarkImageSchema>
+export type MarkImageSchemaType = z.output<typeof MarkImageSchema>

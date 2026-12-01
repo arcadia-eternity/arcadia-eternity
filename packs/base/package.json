@@ -13,7 +13,7 @@
     "presentation": "dist/presentation.json",
     "effectArtifact": "dist/arcadia-effects.json",
     "catalog": "dist/catalog.json",
-    "sdkApi": 4
+    "sdkApi": 5
   },
   "scripts": {
     "generate:lockfile": "pnpm --filter @arcadia-eternity/pack-loader run generate:lockfile -- ../../packs/base/pack.json ../../packs/base/pack-lock.yaml --workspace @arcadia-eternity/data-pack-base#pack.json",
@@ -53,8 +53,7 @@
   },
   "dependencies": {
     "@arcadia-eternity/battle": "workspace:*",
-    "@arcadia-eternity/const": "workspace:*",
-    "@sinclair/typebox": "catalog:"
+    "@arcadia-eternity/const": "workspace:*"
   },
   "repository": {
     "type": "git",

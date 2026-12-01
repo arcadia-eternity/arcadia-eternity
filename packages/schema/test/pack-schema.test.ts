@@ -1,5 +1,4 @@
 import { describe, expect, test } from 'vitest'
-import { Value } from '@sinclair/typebox/value'
 import { PackLockSchema, PackManifestSchema } from '../src/pack'
 import { parseWithErrors } from '../src/utils'
 
@@ -26,7 +25,7 @@ describe('pack schemas', () => {
       },
     }
 
-    expect(Value.Check(PackManifestSchema, manifest)).toBe(true)
+    expect(PackManifestSchema.safeParse(manifest).success).toBe(true)
   })
 
   test('rejects invalid pack manifest engine', () => {
@@ -59,6 +58,6 @@ describe('pack schemas', () => {
       ],
     }
 
-    expect(Value.Check(PackLockSchema, lock)).toBe(true)
+    expect(PackLockSchema.safeParse(lock).success).toBe(true)
   })
 })

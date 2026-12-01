@@ -5,6 +5,18 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { AuthorWorkspace } from '../src/workspace.ts'
 import { ProjectTeams } from '../src/project-teams.ts'
+import { portablePetSchema, teamEnvelopeSchema } from '@arcadia-eternity/content-sdk/project-teams'
+
+test('exports the portable pet and team envelope Zod contracts from the package', () => {
+  const stats = { hp: 0, atk: 0, def: 0, spa: 0, spd: 0, spe: 0 }
+  const pet = { name: '霜击', species: 'sample:pet', level: 1, evs: stats, ivs: stats, nature: 'Hardy', skills: [] }
+  const document = { schemaVersion: 1, id: 'blue', name: ' 蓝队 ', team: [pet] }
+
+  assert.deepEqual(portablePetSchema.parse(pet), pet)
+  assert.equal(portablePetSchema.safeParse({ ...pet, id: '0'.repeat(21) }).success, false)
+  assert.deepEqual(teamEnvelopeSchema.parse(document), { ...document, name: '蓝队' })
+  assert.equal(teamEnvelopeSchema.safeParse({ ...document, team: Array(7).fill(pet) }).success, false)
+})
 
 async function fixture(t) {
   const root = await mkdtemp(join(tmpdir(), 'arcadia-project-teams-'))

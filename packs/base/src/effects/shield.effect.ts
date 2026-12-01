@@ -1,5 +1,4 @@
 import { effectGroup, type EffectLoadingContext } from '@arcadia-eternity/battle/effect-loading'
-import { Type } from '@sinclair/typebox'
 import {
   BaseMark,
   EffectTrigger,
@@ -11,6 +10,7 @@ import {
   numberParam,
   ConfigModifierType,
   defineParameter,
+  numberParameterSchema,
   parameterAddress,
   ParameterCatalog,
 } from '@arcadia-eternity/battle/authoring'
@@ -26,8 +26,8 @@ export class ShieldEffects {
       throw new Error('Water shield candidate requires mark_shuiwenpingzhang content')
     const multiplier = defineParameter({
       address: parameterAddress(id, 'shield-stack', 'multiplier'),
-      schema: Type.Number({ default: 1 }),
-      effectiveSchema: Type.Number(),
+      schema: numberParameterSchema(1),
+      effectiveSchema: numberParameterSchema(),
       value: 1,
       operations: [ConfigModifierType.delta, ConfigModifierType.override],
       aliases: [`${id}.multiply_value`],

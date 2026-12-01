@@ -31,7 +31,7 @@ test(
       const index = await stageAuthorSdk(bundle)
       const versions = new Map(index.packages.map(pkg => [pkg.name, pkg.version]))
       assert.equal(index.releaseReady, false)
-      assert.equal(index.sdkApi, 4)
+      assert.equal(index.sdkApi, 5)
       assert.match(index.build.coreBuildId, /^[a-f0-9]{64}$/)
       assert.match(index.build.registryBuildId, /^[a-f0-9]{64}$/)
       assert.ok(index.packages.some(pkg => pkg.name === '@arcadia-eternity/pack-loader'))
@@ -42,6 +42,10 @@ test(
         assert.ok(!files.some(path => /^package\/licen[sc]e(?:\.|$)/i.test(path)))
         const metadata = JSON.parse((await exec('tar', ['-xOzf', archive, 'package/package.json'])).stdout)
         if (pkg.name === '@arcadia-eternity/content-sdk') {
+          const template = JSON.parse(
+            (await exec('tar', ['-xOzf', archive, 'package/dist/template/package.json'])).stdout,
+          )
+          assert.equal(template.arcadia.sdkApi, index.sdkApi)
           for (const path of [
             'bin/arcadia-content-mcp.mjs',
             'release-payload.mjs',

@@ -19,7 +19,7 @@ import {
   type baseMarkId,
 } from '@arcadia-eternity/battle/engine'
 
-import { Type } from '@sinclair/typebox'
+import { z } from 'zod'
 import { afterEach, beforeAll, expect, it } from 'vitest'
 import { engineEffect, makeScenario } from './scenario'
 const battles: Battle[] = []
@@ -58,8 +58,8 @@ it('restores tagged modifiers with a fresh catalog and keeps source cleanup work
   const parameter = () =>
     defineParameter({
       address: parameterAddress('saved', 'first', 'chance'),
-      schema: Type.Number(),
-      effectiveSchema: Type.Number(),
+      schema: z.number(),
+      effectiveSchema: z.number(),
       value: 40,
       operations: [ConfigModifierType.delta],
       aliases: ['saved.chance'],

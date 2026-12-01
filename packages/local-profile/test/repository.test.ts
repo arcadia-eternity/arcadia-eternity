@@ -104,6 +104,15 @@ it('rejects credentials, unknown versions and malformed data instead of strippin
   }
   expect(() => parseBackup(JSON.stringify({ ...backup, token: 'secret' }))).toThrow()
   expect(() => parseBackup(JSON.stringify({ ...backup, version: 3 }))).toThrow('UNSUPPORTED_VERSION')
+  const { id: _id, ...teamWithoutId } = backup.data.library.teams[0]
+  expect(() =>
+    parseBackup(
+      JSON.stringify({
+        ...backup,
+        data: { ...backup.data, library: { ...backup.data.library, teams: [teamWithoutId] } },
+      }),
+    ),
+  ).toThrow()
   backup.data.library.currentTeamIndex = 9
   expect(() => parseBackup(JSON.stringify(backup))).toThrow()
 })

@@ -1,13 +1,12 @@
-import { Value } from '@sinclair/typebox/value'
 import { describe, expect, it } from 'vitest'
+import { z } from 'zod'
 import { MarkDurationClockSchema, validateMark } from '../src/mark'
 import published from '../schema/mark.schema.json'
 
 describe('mark duration clock contract', () => {
   it('publishes the runtime shape without requiring a clock for legacy definitions', () => {
-    expect(published.items.properties.config.properties.durationClock).toEqual(
-      JSON.parse(JSON.stringify(MarkDurationClockSchema)),
-    )
+    const { $schema, ...clockSchema } = z.toJSONSchema(MarkDurationClockSchema, { target: 'draft-2020-12' })
+    expect(published.items.properties.config.properties.durationClock).toEqual(clockSchema)
     expect(validateMark({ id: 'legacy', config: { duration: 3 } }).config).not.toHaveProperty('durationClock')
   })
 
@@ -36,7 +35,7 @@ describe('mark duration clock contract', () => {
     { kind: 'playerAction', bind: 'source', actorId: 'private' },
     { kind: 'playerAction', bind: 'source', start: 'nextRound' },
   ])('rejects a malformed clock %j', clock => {
-    expect(Value.Check(MarkDurationClockSchema, clock)).toBe(false)
+    expect(MarkDurationClockSchema.safeParse(clock).success).toBe(false)
     expect(() => validateMark({ id: 'bad', config: { durationClock: clock } })).toThrow('/config/durationClock')
   })
 })

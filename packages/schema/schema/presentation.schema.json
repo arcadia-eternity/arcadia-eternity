@@ -1,244 +1,155 @@
 {
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
   "type": "array",
   "items": {
-    "additionalProperties": false,
     "type": "object",
-    "required": ["id", "target"],
     "properties": {
-      "id": {
-        "minLength": 1,
-        "type": "string"
-      },
+      "id": { "type": "string", "minLength": 1 },
       "target": {
-        "additionalProperties": false,
         "type": "object",
-        "required": ["kind", "id"],
         "properties": {
-          "kind": {
-            "anyOf": [
-              {
-                "const": "species",
-                "type": "string"
-              },
-              {
-                "const": "skills",
-                "type": "string"
-              },
-              {
-                "const": "marks",
-                "type": "string"
-              }
-            ]
-          },
-          "id": {
-            "minLength": 1,
-            "type": "string"
-          }
-        }
+          "kind": { "type": "string", "enum": ["species", "skills", "marks"] },
+          "id": { "type": "string", "minLength": 1 }
+        },
+        "required": ["kind", "id"],
+        "additionalProperties": false
       },
       "icon": {
         "anyOf": [
+          { "type": "string", "minLength": 1 },
           {
-            "minLength": 1,
-            "type": "string"
-          },
-          {
-            "additionalProperties": false,
             "type": "object",
-            "required": ["namespace", "id"],
             "properties": {
-              "namespace": {
-                "minLength": 1,
-                "type": "string"
-              },
-              "id": {
-                "minLength": 1,
-                "type": "string"
-              }
-            }
+              "namespace": { "type": "string", "minLength": 1 },
+              "id": { "type": "string", "minLength": 1 }
+            },
+            "required": ["namespace", "id"],
+            "additionalProperties": false
           }
         ]
       },
       "portrait": {
         "anyOf": [
+          { "type": "string", "minLength": 1 },
           {
-            "minLength": 1,
-            "type": "string"
-          },
-          {
-            "additionalProperties": false,
             "type": "object",
-            "required": ["namespace", "id"],
             "properties": {
-              "namespace": {
-                "minLength": 1,
-                "type": "string"
-              },
-              "id": {
-                "minLength": 1,
-                "type": "string"
-              }
-            }
+              "namespace": { "type": "string", "minLength": 1 },
+              "id": { "type": "string", "minLength": 1 }
+            },
+            "required": ["namespace", "id"],
+            "additionalProperties": false
           }
         ]
       },
       "cry": {
         "anyOf": [
+          { "type": "string", "minLength": 1 },
           {
-            "minLength": 1,
-            "type": "string"
-          },
-          {
-            "additionalProperties": false,
             "type": "object",
-            "required": ["namespace", "id"],
             "properties": {
-              "namespace": {
-                "minLength": 1,
-                "type": "string"
-              },
-              "id": {
-                "minLength": 1,
-                "type": "string"
-              }
-            }
+              "namespace": { "type": "string", "minLength": 1 },
+              "id": { "type": "string", "minLength": 1 }
+            },
+            "required": ["namespace", "id"],
+            "additionalProperties": false
           }
         ]
       },
       "sfx": {
         "anyOf": [
+          { "type": "string", "minLength": 1 },
           {
-            "minLength": 1,
-            "type": "string"
-          },
-          {
-            "additionalProperties": false,
             "type": "object",
-            "required": ["namespace", "id"],
             "properties": {
-              "namespace": {
-                "minLength": 1,
-                "type": "string"
-              },
-              "id": {
-                "minLength": 1,
-                "type": "string"
-              }
-            }
+              "namespace": { "type": "string", "minLength": 1 },
+              "id": { "type": "string", "minLength": 1 }
+            },
+            "required": ["namespace", "id"],
+            "additionalProperties": false
+          }
+        ]
+      },
+      "vfx": {
+        "anyOf": [
+          { "type": "string", "minLength": 1 },
+          {
+            "type": "object",
+            "properties": {
+              "namespace": { "type": "string", "minLength": 1 },
+              "id": { "type": "string", "minLength": 1 }
+            },
+            "required": ["namespace", "id"],
+            "additionalProperties": false
           }
         ]
       },
       "background": {
         "anyOf": [
+          { "type": "string", "minLength": 1 },
           {
-            "minLength": 1,
-            "type": "string"
-          },
-          {
-            "additionalProperties": false,
             "type": "object",
-            "required": ["namespace", "id"],
             "properties": {
-              "namespace": {
-                "minLength": 1,
-                "type": "string"
-              },
-              "id": {
-                "minLength": 1,
-                "type": "string"
-              }
-            }
+              "namespace": { "type": "string", "minLength": 1 },
+              "id": { "type": "string", "minLength": 1 }
+            },
+            "required": ["namespace", "id"],
+            "additionalProperties": false
           }
         ]
       },
       "music": {
         "anyOf": [
+          { "type": "string", "minLength": 1 },
           {
-            "minLength": 1,
-            "type": "string"
-          },
-          {
-            "additionalProperties": false,
             "type": "object",
-            "required": ["namespace", "id"],
             "properties": {
-              "namespace": {
-                "minLength": 1,
-                "type": "string"
-              },
-              "id": {
-                "minLength": 1,
-                "type": "string"
-              }
-            }
+              "namespace": { "type": "string", "minLength": 1 },
+              "id": { "type": "string", "minLength": 1 }
+            },
+            "required": ["namespace", "id"],
+            "additionalProperties": false
           }
         ]
       },
       "battle": {
-        "additionalProperties": false,
         "type": "object",
-        "required": ["renderer", "source"],
         "properties": {
-          "renderer": {
-            "anyOf": [
-              {
-                "const": "image",
-                "type": "string"
-              },
-              {
-                "const": "seer2-swf",
-                "type": "string"
-              }
-            ]
-          },
+          "renderer": { "type": "string", "enum": ["image", "seer2-swf"] },
           "source": {
             "anyOf": [
+              { "type": "string", "minLength": 1 },
               {
-                "minLength": 1,
-                "type": "string"
-              },
-              {
-                "additionalProperties": false,
                 "type": "object",
-                "required": ["namespace", "id"],
                 "properties": {
-                  "namespace": {
-                    "minLength": 1,
-                    "type": "string"
-                  },
-                  "id": {
-                    "minLength": 1,
-                    "type": "string"
-                  }
-                }
+                  "namespace": { "type": "string", "minLength": 1 },
+                  "id": { "type": "string", "minLength": 1 }
+                },
+                "required": ["namespace", "id"],
+                "additionalProperties": false
               }
             ]
           },
           "fallback": {
             "anyOf": [
+              { "type": "string", "minLength": 1 },
               {
-                "minLength": 1,
-                "type": "string"
-              },
-              {
-                "additionalProperties": false,
                 "type": "object",
-                "required": ["namespace", "id"],
                 "properties": {
-                  "namespace": {
-                    "minLength": 1,
-                    "type": "string"
-                  },
-                  "id": {
-                    "minLength": 1,
-                    "type": "string"
-                  }
-                }
+                  "namespace": { "type": "string", "minLength": 1 },
+                  "id": { "type": "string", "minLength": 1 }
+                },
+                "required": ["namespace", "id"],
+                "additionalProperties": false
               }
             ]
           }
-        }
+        },
+        "required": ["renderer", "source"],
+        "additionalProperties": false
       }
-    }
+    },
+    "required": ["id", "target"],
+    "additionalProperties": false
   }
 }
