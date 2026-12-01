@@ -10,7 +10,7 @@
 | [客户端打包](../.github/workflows/package-desktop.yml)      | 手动选择分支或标签，在 Actions 运行页下载四个原生目标的安装包             |
 | [桌面发行](../.github/workflows/release.yaml)               | 调用客户端打包工作流，将验证过的安装包与差分更新清单上传到 GitHub Release |
 | [包发布](../.github/workflows/publish-packages.yaml)        | 由 Release Please 调用，按标签向 npm 发布创作 SDK 或三个官方内容包        |
-| [开发镜像](../.github/workflows/build-docker.yaml)          | 开发 Docker 镜像构建                                                      |
+| [开发镜像](../.github/workflows/build-docker.yaml)          | 在 Actions 中手动运行 Build and Push Docker Image 构建开发镜像            |
 | [开发通知](../.github/workflows/deploy-development.yml)     | 镜像就绪通知与手动部署提示                                                |
 | [Fly.io 部署](../.github/workflows/deploy-flyio.yaml)       | Fly.io 镜像部署配置；运行方式见[单进程部署](guides/server-runtime.md)     |
 
