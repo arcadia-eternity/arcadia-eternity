@@ -512,7 +512,6 @@ export const useGameDataStore = defineStore('gameData', {
       const loader = createMetadataLoader()
       const result = await loader.loadMetadata(packRef, {
         source: 'http',
-        enforceLockfile: true,
         includeLocales: false,
       })
       if (!isCurrent()) return
@@ -554,9 +553,6 @@ export const useGameDataStore = defineStore('gameData', {
       console.log('Pack loaded', {
         packId: result.pack?.id,
         packVersion: result.pack?.version,
-        hasLockfile: result.lockfile !== undefined,
-        lockfileVersion: result.lockfile?.lockfileVersion,
-        lockfileIssueCount: result.lockfileIssues?.length ?? 0,
         assetConflictCount: result.assetConflicts?.length ?? 0,
       })
     },

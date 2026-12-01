@@ -8,7 +8,6 @@ export default defineConfig({
     node: 'node.ts',
     'effect-build': 'effect-build.ts',
     workshop: 'workshop.ts',
-    'generate-pack-lockfile': 'src/generate-pack-lockfile.ts',
   },
   output: { format: 'esm', dir: 'dist' },
   tsconfig: true,

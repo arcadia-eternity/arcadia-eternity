@@ -9,7 +9,6 @@ import {
   MarkConfigSchema,
   MarkDataSetSchema,
   PackLockSchema,
-  PackLockfileSchema,
   PackManifestSchema,
   PresentationDataSetSchema,
   ResourceDataSetSchema,
@@ -26,7 +25,6 @@ const SCHEMA_MAP = {
   species: SpeciesDataSetSchema,
   pack: PackManifestSchema,
   'pack-lock': PackLockSchema,
-  'pack-lockfile': PackLockfileSchema,
   assets: AssetManifestSchema,
   'asset-lock': AssetLockSchema,
 } satisfies Record<string, z.ZodType>

@@ -42,7 +42,6 @@ The npm package is an immutable distribution artifact. It does not include `pack
   assets/
   dist/
     pack.json
-    pack-lock.yaml
     content.json
     presentation.json
     catalog.json
@@ -51,7 +50,7 @@ The npm package is an immutable distribution artifact. It does not include `pack
     locales/<locale>/<namespace>.json
 ```
 
-`package.json#arcadiaEternityPack` points to `dist/pack.json`. The published manifest has `content` and `presentation` entries plus empty `data.*` file lists; runtime content comes from the compiled JSON files. `dist/pack-lock.yaml` is a generated lock record, not authoring source. Installed packages are opened read-only.
+`package.json#arcadiaEternityPack` points to `dist/pack.json`. The published manifest has `content` and `presentation` entries plus empty `data.*` file lists. Runtime content comes from the compiled JSON files. Installed packages are opened read-only.
 
 ## `pack.json` Fields
 
@@ -89,7 +88,7 @@ Hosts construct `NativePackLoader` with the selected content package's build ide
 - `loadMetadata(packRef)`: read editable species, skill, and mark data for layer composition or resource inspection
 - `fromMetadata(data)`: validate and assemble composed or unsaved metadata
 
-File loading also returns locale bundles, presentation manifests, and lockfile diagnostics. Native effects are maintained in TypeScript; legacy effect YAML is kept only in regression fixtures.
+File loading also returns locale bundles and presentation manifests. Native effects are maintained in TypeScript. Regression fixtures retain legacy effect YAML.
 
 ## npm Pack Resolution
 
@@ -105,20 +104,3 @@ When loading from npm package, loader reads package root `package.json` and uses
 - default `pack.json` when field is missing.
 
 Published base and UGC packages use compiled content and presentation JSON. YAML remains an authoring input in the source repository and is not part of the npm archive.
-
-## Lockfile
-
-Base pack can generate its own `pack-lock.yaml`:
-
-```bash
-pnpm --filter @arcadia-eternity/data-pack-base run generate:lockfile
-```
-
-Current generator behavior:
-
-- emits pnpm-like `importers` and `packages`
-- records the `pack.json` package node; presentation metadata is generated separately
-- uses the explicitly supplied workspace package and source entry for the root `workspace:` ref; the published entry remains `arcadiaEternityPack`
-- computes `sha512-*` integrity from local manifest content
-
-The base build also emits `dist/pack-lock.yaml` for the compiled manifest. Consumers that load `dist/pack.json` enforce that generated lock record.

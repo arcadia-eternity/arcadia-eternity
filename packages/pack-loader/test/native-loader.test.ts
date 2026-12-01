@@ -45,7 +45,6 @@ describe('NativePackLoader', () => {
     const requests = serveBase()
     const loaded = await new PackMetadataLoader().loadMetadata(`${origin}pack.json`, {
       source: 'http',
-      enforceLockfile: true,
     })
     expect(loaded.data.species.length).toBeGreaterThan(0)
     expect(loaded).not.toHaveProperty('content')
@@ -73,11 +72,10 @@ describe('NativePackLoader', () => {
     })
     const loaded = await new PackMetadataLoader().loadMetadata(`${origin}pack.json`, {
       source: 'http',
-      enforceLockfile: true,
       includeData: false,
       includeLocales: false,
     })
-    expect(requests).toEqual(['pack.json', 'dist/presentation.json', 'pack-lock.yaml'])
+    expect(requests).toEqual(['pack.json', 'dist/presentation.json'])
     expect(loaded.presentation![0].resources.map(resource => resource.source)).toEqual([
       `${origin}assets/mark%20%231.png`,
       'https://example.test/cry.mp3',
@@ -115,37 +113,19 @@ describe('NativePackLoader', () => {
     expect(edited.sandbox!.revision).not.toBe(metadata.sandbox!.revision)
     expect(metadata.sandbox!.modules[0].artifact.source).not.toContain('edited')
   })
-  it('rejects an HTTP lockfile that does not match the loaded pack', async () => {
-    serveBase(undefined, {
+  it('loads HTTP metadata without fetching a stray pack lockfile', async () => {
+    const requests = serveBase(undefined, {
       'pack.json': JSON.stringify({
         id: 'fixture.lock',
         version: '1.0.0',
         engine: 'seer2-v2',
         data: { effects: [], marks: [], skills: [], species: [] },
       }),
-      'pack-lock.yaml': `lockfileVersion: 1
-generatedAt: '2026-03-10T12:00:00.000Z'
-importers:
-  .:
-    dependencies:
-      fixture.lock:
-        specifier: https://example.test/native/pack.json
-        version: 9.9.9
-        packageKey: /fixture.lock@9.9.9
-packages:
-  /fixture.lock@9.9.9:
-    name: fixture.lock
-    version: 9.9.9
-    kind: data
-    engine: seer2-v2
-    source: https://example.test/native/pack.json
-    entry: pack.json
-    provenance: http
-`,
+      'pack-lock.yaml': 'invalid: [',
     })
-    await expect(
-      new NativePackLoader(build, createContentCatalog).loadMetadata(origin, { source: 'http', enforceLockfile: true }),
-    ).rejects.toThrow(/Pack lockfile validation failed/)
+    const result = await new PackMetadataLoader().loadMetadata(origin, { source: 'http' })
+    expect(result.pack?.id).toBe('fixture.lock')
+    expect(requests).toEqual(['pack.json'])
   })
 
   for (const yamlResponse of ['html', 'missing'] as const)
@@ -264,17 +244,15 @@ packages:
   it('loads the same native content identity from filesystem and HTTP without reading effect DSL', async () => {
     const requests = serveBase()
     const loader = new NativePackLoader(build, createOfficialContent)
-    const local = await loader.load('builtin:base', { enforceLockfile: true })
+    const local = await loader.load('builtin:base')
     const remote = await loader.load(origin, {
       source: 'http',
       revision: local.revision,
-      enforceLockfile: true,
     })
     expect(remote.runtime).toBe('native-v4')
     expect(remote.data).toEqual(local.data)
     expect(remote.revision).toBe(local.revision)
     expect(remote.errors).toEqual([])
-    expect(remote.lockfileIssues).toEqual([])
     expect(remote.assetConflicts).toEqual([])
     expect(remote.locales).toEqual(local.locales)
     expect(remote.assets).toHaveLength(local.assets!.length)
@@ -334,10 +312,26 @@ packages:
     const result = await new NativePackLoader(build, createOfficialContent).load(file)
     expect(result.pack?.id).toBe('fixture.native.entry')
     expect(result.content.getSkill('skill_shuipao')).toBeDefined()
-    const options = { enforceLockfile: true }
-    const strictLoad = new NativePackLoader(build, createOfficialContent).load(file, options)
-    options.enforceLockfile = false
-    await expect(strictLoad).rejects.toThrow('lockfile is required')
+  })
+
+  it('loads filesystem metadata with or without a stray pack lockfile', async () => {
+    const root = await mkdtemp(resolve(tmpdir(), 'native-pack-metadata-'))
+    temporary.push(root)
+    const file = resolve(root, 'pack.json')
+    await writeFile(
+      file,
+      JSON.stringify({
+        id: 'fixture.local',
+        version: '1.0.0',
+        engine: 'seer2-v2',
+        data: { effects: [], marks: [], skills: [], species: [] },
+      }),
+    )
+    const loader = new PackMetadataLoader()
+    const loaded = await loader.loadMetadata(file)
+    expect(loaded.pack?.id).toBe('fixture.local')
+    await writeFile(resolve(root, 'pack-lock.yaml'), 'invalid: [')
+    expect(await loader.loadMetadata(file)).toEqual(loaded)
   })
 
   it('rejects dependency cycles before publishing content', async () => {

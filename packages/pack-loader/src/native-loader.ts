@@ -21,10 +21,9 @@ export type NativeContentFactory<Content = ContentCatalog> = (data: ContentProto
 
 export interface NativePackLoaderOptions {
   source?: PackSource
-  enforceLockfile?: boolean
   revision?: string
 }
-type MetadataOptions = Pick<NativePackLoaderOptions, 'source' | 'enforceLockfile'> & {
+type MetadataOptions = Pick<NativePackLoaderOptions, 'source'> & {
   includeData?: boolean
   includeLocales?: boolean
 }
@@ -52,7 +51,6 @@ export interface NativePackLoadResult<Content = ContentCatalog>
 interface MetadataPack {
   manifest: PackManifest
   source: string
-  raw: string
   readData(file: string): Promise<unknown[]>
   readContent?(file: string): Promise<{ data?: Partial<ContentPrototypeData> }>
   readLocale(file: string): Promise<unknown>
@@ -69,27 +67,18 @@ export class PackMetadataLoader extends PackTransport {
 
   protected async loadMetadataBatch(packRef: string, options: MetadataOptions) {
     const source = options.source ?? 'node-fs'
-    const transportOptions: PackLoaderOptions = { enforceLockfile: options.enforceLockfile, continueOnError: false }
+    const transportOptions: PackLoaderOptions = { continueOnError: false }
     const errors: string[] = []
-    const batch =
+    const packs =
       source === 'node-fs'
         ? await this.loadNodeMetadata(packRef, transportOptions, errors)
         : source === 'http'
           ? await this.loadHttpMetadata(packRef, transportOptions, errors)
           : undefined
-    if (!batch) throw new Error(`Unsupported native pack source: ${source}`)
-    const { packs, lockfile } = batch
+    if (!packs) throw new Error(`Unsupported native pack source: ${source}`)
 
     const entry = packs[packs.length - 1]
     if (!entry) throw new Error('Native content requires an entry pack')
-    if (transportOptions.enforceLockfile && !lockfile) throw new Error('Native pack lockfile is required')
-    const lockfileIssues = await this.validateLockfile(lockfile, {
-      pack: entry.manifest,
-      packSource: entry.source,
-      packRaw: entry.raw,
-      assets: entry.assets,
-    })
-    this.assertLockfileIssues(lockfileIssues, transportOptions)
     const { data, locales } = await this.readMetadata(packs, options)
     const assets = packs.flatMap(pack => pack.assets)
     const metadata: NativePackMetadataResult = {
@@ -98,8 +87,6 @@ export class PackMetadataLoader extends PackTransport {
       pack: entry.manifest,
       packRef,
       source,
-      lockfile,
-      lockfileIssues,
       locales,
       assets: assets.map(asset => asset.manifest),
       presentation: packs.flatMap(pack => (pack.presentation ? [pack.presentation] : [])),
@@ -126,25 +113,11 @@ export class PackMetadataLoader extends PackTransport {
     }
     const { resolve, dirname } = await import('node:path')
     const packs: MetadataPack[] = []
-    let lockfile: Awaited<ReturnType<typeof this.loadLockfileFromNodeFs>>
     for (const item of order.values()) {
       const assets = await this.loadAssetsFromNodeFs(item.path, item.manifest, transportOptions, errors)
-      lockfile = await this.loadLockfileFromNodeFs(item.path, transportOptions)
-      if (transportOptions.enforceLockfile && !lockfile)
-        throw new Error(`Native pack lockfile is required: ${item.path}`)
-      this.assertLockfileIssues(
-        await this.validateLockfile(lockfile, {
-          pack: item.manifest,
-          packSource: item.path,
-          packRaw: await this.readNodeText(item.path),
-          assets,
-        }),
-        transportOptions,
-      )
       packs.push({
         manifest: item.manifest,
         source: item.path,
-        raw: await this.readNodeText(item.path),
         readData: async file => {
           const path = resolve(item.dataRoot, file)
           const parsed: unknown = YAML.parse(await this.readNodeText(path), { merge: true })
@@ -162,17 +135,17 @@ export class PackMetadataLoader extends PackTransport {
           : undefined,
       })
     }
-    return { packs, lockfile }
+    return packs
   }
 
   private async loadHttpMetadata(packRef: string, transportOptions: PackLoaderOptions, errors: string[]) {
-    const resolved = await this.resolveHttpPackLoadOrder(
+    const order = await this.resolveHttpPackLoadOrder(
       this.toAbsoluteHttpUrl(this.resolveManifestUrl(packRef)),
       transportOptions,
       errors,
     )
     const packs: MetadataPack[] = []
-    for (const item of resolved.order) {
+    for (const item of order) {
       const localesRoot = this.resolveDirectoryUrl(item.manifest.paths?.localesDir ?? 'locales', item.manifestUrl)
       const presentation = item.manifest.presentation
         ? parseWithErrors(
@@ -189,7 +162,6 @@ export class PackMetadataLoader extends PackTransport {
       packs.push({
         manifest: item.manifest,
         source: item.manifestUrl,
-        raw: item.manifestRaw,
         readData: file => this.fetchArray(new URL(file, item.dataRoot).toString()),
         readLocale: file => this.fetchObject(new URL(file, localesRoot).toString()),
         readContent: file => this.fetchJson(new URL(file, item.manifestUrl).toString()),
@@ -197,8 +169,7 @@ export class PackMetadataLoader extends PackTransport {
         assets: (await this.loadAssetsFromManifest(item.manifest, item.manifestUrl, transportOptions, errors)).records,
       })
     }
-    const lockfile = await this.loadLockfileFromHttp(resolved.entry.manifestUrl, transportOptions, errors)
-    return { packs, lockfile }
+    return packs
   }
 
   private async readMetadata(packs: readonly MetadataPack[], options: MetadataOptions) {

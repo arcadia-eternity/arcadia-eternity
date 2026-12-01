@@ -5,12 +5,10 @@ import { bundledNotices } from './build-battle-environment.mjs'
 import { readContentSources } from '../packages/content-dev/src/lib/content.ts'
 import { buildPresentation } from '../packages/content-dev/src/lib/presentation.ts'
 import { rolldown } from 'rolldown'
-import { createHash } from 'node:crypto'
 import { mkdir, readFile, writeFile } from 'node:fs/promises'
 import { fileURLToPath, pathToFileURL } from 'node:url'
 import { dirname, resolve } from 'node:path'
 import { createRequire } from 'node:module'
-import YAML from 'yaml'
 
 /** Host identity covers both the engine and the installed native content implementation. */
 export function identifyBaseEnvironmentArtifact(code, core) {
@@ -113,47 +111,10 @@ export async function buildBaseEnvironmentArtifact() {
       data: { effects: [], marks: [], skills: [], species: [] },
       locales: localeFiles,
     }
-    const manifestText = JSON.stringify(manifest, null, 2) + '\n'
-    const integrity = `sha512-${createHash('sha512').update(manifestText).digest('base64')}`
     await Promise.all([
       writeFile(resolve(dir, 'content.json'), JSON.stringify({ data }) + '\n'),
       writeFile(resolve(dir, 'presentation.json'), JSON.stringify({ ...presentation, locales }) + '\n'),
-      writeFile(resolve(dir, 'pack.json'), manifestText),
-      writeFile(
-        resolve(dir, 'pack-lock.yaml'),
-        YAML.stringify({
-          lockfileVersion: 1,
-          // This is a compiled copy of the source lock. Keep rebuilds of a release byte-identical.
-          generatedAt: loaded.lockfile?.generatedAt ?? new Date(0).toISOString(),
-          importers: {
-            '.': {
-              specifiers: {
-                [manifest.id]: `workspace:@arcadia-eternity/data-pack-base#dist/pack.json`,
-              },
-              dependencies: {
-                [manifest.id]: {
-                  specifier: `workspace:@arcadia-eternity/data-pack-base#dist/pack.json`,
-                  version: manifest.version,
-                  packageKey: `/${manifest.id}@${manifest.version}`,
-                },
-              },
-            },
-          },
-          packages: {
-            [`/${manifest.id}@${manifest.version}`]: {
-              name: manifest.id,
-              version: manifest.version,
-              kind: 'data',
-              engine: manifest.engine,
-              source: 'workspace:@arcadia-eternity/data-pack-base#dist/pack.json',
-              entry: 'pack.json',
-              provenance: 'workspace',
-              resolution: { integrity },
-              dependencies: {},
-            },
-          },
-        }),
-      ),
+      writeFile(resolve(dir, 'pack.json'), JSON.stringify(manifest, null, 2) + '\n'),
       writeFile(
         resolve(dir, 'catalog.json'),
         JSON.stringify({

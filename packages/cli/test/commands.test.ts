@@ -1,6 +1,5 @@
 import { afterAll, beforeAll, expect, it, vi } from 'vitest'
 import { execFile, spawn } from 'node:child_process'
-import { createHash } from 'node:crypto'
 import { promisify } from 'node:util'
 import { cp, mkdir, mkdtemp, readFile, writeFile, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
@@ -71,7 +70,7 @@ beforeAll(async () => {
   const runtime = join(temporary, 'runtime')
   await cp(join(root, 'dist'), join(runtime, 'dist'), { recursive: true })
   await mkdir(join(runtime, 'packs/base/assets'), { recursive: true })
-  for (const file of ['package.json', 'pack.json', 'pack-lock.yaml', 'data', 'locales', 'dist'])
+  for (const file of ['package.json', 'pack.json', 'data', 'locales', 'dist'])
     await cp(join(root, 'packs/base', file), join(runtime, 'packs/base', file), { recursive: true })
   const installedBase = join(runtime, 'node_modules/@arcadia-eternity/data-pack-base')
   await mkdir(installedBase, { recursive: true })
@@ -243,14 +242,13 @@ it('keeps frozen replay inputs after original teams and source content are remov
   expect((await invoke(['battle', 'replay', file, '--json'])).json().verified).toBe(true)
 })
 
-it('freezes custom content and validates original workspace locks for multiple packs', async () => {
+it('validates multiple workspace packs and freezes custom content in replays', async () => {
   const recorded = output('base-input')
   await invoke(battle('--replay-out', recorded))
   const data = (JSON.parse(await readFile(recorded, 'utf8')) as Replay).environment.data
   const workspace = join(temporary, 'custom-packs')
   await mkdir(join(workspace, 'user'), { recursive: true })
   const base = join(temporary, 'runtime/packs/base/pack.json')
-  // The workspace has one original entry; its dependency is checked against its own original lock too.
   const skill = {
     ...(data.skills.find(raw => (raw as { id: string }).id === 'skill_paida') as object),
     id: 'skill_cli_custom',
@@ -262,40 +260,11 @@ it('freezes custom content and validates original workspace locks for multiple p
     dependencies: [{ id: 'arcadia-eternity.base', path: base }],
     data: { effects: [], marks: [], skills: ['skills.json'], species: ['species.json'] },
   }
-  const raw = JSON.stringify(manifest)
   const entry = join(workspace, 'user/pack.json'),
-    lock = join(workspace, 'user/pack-lock.yaml'),
     source = join(workspace, 'user/skills.json')
-  await writeFile(entry, raw)
+  await writeFile(entry, JSON.stringify(manifest))
   await writeFile(source, JSON.stringify([skill]))
   await writeFile(join(workspace, 'user/species.json'), JSON.stringify([customSpecies('pet_cli_custom', skill.id)]))
-  const lockData = {
-    lockfileVersion: 1,
-    generatedAt: '2026-10-23T00:00:00.000Z',
-    importers: {
-      '.': {
-        specifiers: {},
-        dependencies: {
-          'fixture.custom': { specifier: 'workspace:fixture', version: '1.0.0', packageKey: '/fixture.custom@1.0.0' },
-        },
-      },
-    },
-    packages: {
-      '/fixture.custom@1.0.0': {
-        name: 'fixture.custom',
-        version: '1.0.0',
-        kind: 'data',
-        engine: 'seer2-v2',
-        source: 'workspace:fixture',
-        entry: 'pack.json',
-        provenance: 'workspace',
-        resolution: { integrity: 'sha512-' + createHash('sha512').update(raw).digest('base64') },
-        dependencies: {},
-      },
-    },
-  }
-  await writeFile(lock, JSON.stringify(lockData))
-  // A second workspace entry exercises the historical temporary-aggregate lock failure.
   await mkdir(join(workspace, 'extra'))
   const extra = {
     ...manifest,
@@ -303,12 +272,7 @@ it('freezes custom content and validates original workspace locks for multiple p
     dependencies: [],
     data: { effects: [], marks: [], skills: [], species: [] },
   }
-  const extraRaw = JSON.stringify(extra)
-  await writeFile(join(workspace, 'extra/pack.json'), extraRaw)
-  const extraLock = JSON.parse(JSON.stringify(lockData).replaceAll('fixture.custom', 'fixture.extra'))
-  extraLock.packages['/fixture.extra@1.0.0'].resolution.integrity =
-    'sha512-' + createHash('sha512').update(extraRaw).digest('base64')
-  await writeFile(join(workspace, 'extra/pack-lock.yaml'), JSON.stringify(extraLock))
+  await writeFile(join(workspace, 'extra/pack.json'), JSON.stringify(extra))
   const env = { ARCADIA_PACKS_DIR: workspace }
   const validated = (await invoke(['content', 'validate', '--json'], 0, env)).json()
   expect(validated.packs.map((pack: { id: string }) => pack.id)).toEqual([
@@ -327,8 +291,6 @@ it('freezes custom content and validates original workspace locks for multiple p
   await invoke(battle('--player1', customTeam, '--replay-out', saved), 0, env)
   await writeFile(source, '[]')
   expect((await invoke(['battle', 'replay', saved, '--json'])).json().verified).toBe(true)
-  await rm(lock)
-  expect((await invoke(['content', 'validate', '--json'], 2, env)).json().diagnostics[0].message).toContain('lockfile')
 }, 60000)
 
 it('keeps local and its alias finite without exiting before cleanup', async () => {

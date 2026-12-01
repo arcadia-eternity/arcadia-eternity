@@ -232,9 +232,9 @@ if (command === 'pack' || command === 'pack-base') {
         'base pack: authoring sources must not be published',
       )
       assert.deepEqual(
-        files.filter(file => /\.ya?ml$/i.test(file) && file !== 'package/dist/pack-lock.yaml'),
+        files.filter(file => /\.ya?ml$/i.test(file)),
         [],
-        'base pack: only the generated distribution lock may be YAML',
+        'base pack: YAML files must not be published',
       )
     }
     if (manifest.name === '@arcadia-eternity/content-sdk') {
