@@ -1,4 +1,4 @@
-import { Type } from '@sinclair/typebox'
+import { z } from 'zod'
 import { parseWithErrors } from './utils'
 
 export type FileMetadata = {
@@ -6,9 +6,9 @@ export type FileMetadata = {
   version: string
 }
 
-export const MetadataSchema = Type.Object({
-  metaType: Type.Union([Type.Literal('effect'), Type.Literal('mark'), Type.Literal('skill'), Type.Literal('species')]),
-  version: Type.String({ pattern: '^\\d+\\.\\d+\\.\\d+$' }),
+export const MetadataSchema = z.object({
+  metaType: z.enum(['effect', 'mark', 'skill', 'species']),
+  version: z.string().regex(/^\d+\.\d+\.\d+$/),
 })
 
 export function extractMetadata(content: string): FileMetadata {

@@ -4,74 +4,30 @@
   "items": {
     "type": "object",
     "properties": {
-      "id": {
-        "type": "string",
-        "minLength": 1
-      },
+      "id": { "type": "string", "minLength": 1 },
       "config": {
         "type": "object",
         "properties": {
-          "duration": {
-            "default": -1,
-            "type": "number"
-          },
-          "persistent": {
-            "default": true,
-            "type": "boolean"
-          },
-          "maxStacks": {
-            "default": 1,
-            "type": "integer",
-            "minimum": -9007199254740991,
-            "maximum": 9007199254740991
-          },
-          "stackable": {
-            "default": false,
-            "type": "boolean"
-          },
+          "duration": { "default": -1, "type": "number" },
+          "persistent": { "default": true, "type": "boolean" },
+          "maxStacks": { "default": 1, "type": "integer", "minimum": -9007199254740991, "maximum": 9007199254740991 },
+          "stackable": { "default": false, "type": "boolean" },
           "stackStrategy": {
             "default": "extend",
             "type": "string",
             "enum": ["stack", "refresh", "extend", "max", "replace", "none", "remove"]
           },
-          "destroyable": {
-            "default": true,
-            "type": "boolean"
-          },
-          "isShield": {
-            "default": false,
-            "type": "boolean"
-          },
-          "keepOnSwitchOut": {
-            "default": false,
-            "type": "boolean"
-          },
-          "transferOnSwitch": {
-            "default": false,
-            "type": "boolean"
-          },
-          "inheritOnFaint": {
-            "default": false,
-            "type": "boolean"
-          },
-          "mutexGroup": {
-            "type": "string"
-          }
+          "destroyable": { "default": true, "type": "boolean" },
+          "isShield": { "default": false, "type": "boolean" },
+          "keepOnSwitchOut": { "default": false, "type": "boolean" },
+          "transferOnSwitch": { "default": false, "type": "boolean" },
+          "inheritOnFaint": { "default": false, "type": "boolean" },
+          "mutexGroup": { "type": "string" }
         },
         "additionalProperties": {}
       },
-      "tags": {
-        "type": "array",
-        "items": {
-          "type": "string"
-        }
-      },
-      "effect": {
-        "type": "array",
-        "items": {
-          "type": "string"
-        }
-      }
+      "tags": { "default": [], "type": "array", "items": { "type": "string" } },
+      "effect": { "default": [], "type": "array", "items": { "type": "string" } }
     },
     "required": ["id"]
   }

@@ -1,5 +1,6 @@
-import { afterEach, beforeAll, expect, it, vi } from 'vitest'
-import { Type } from '@sinclair/typebox'
+import { afterEach, beforeAll, expect, expectTypeOf, it, vi } from 'vitest'
+import { z } from 'zod'
+import { numberParameterSchema, scalarParameterSchema, type ScalarParameterSchema } from '../../authoring'
 import {
   normalizeParams,
   defineParameter,
@@ -20,13 +21,7 @@ afterEach(async () => {
 })
 
 it('uses schema defaults while preserving zero/false and rejecting unknown or invalid input', () => {
-  const schema = Type.Object(
-    {
-      ratio: Type.Number({ minimum: 0, maximum: 1, default: 0.1 }),
-      enabled: Type.Boolean({ default: true }),
-    },
-    { additionalProperties: false },
-  )
+  const schema = z.strictObject({ ratio: z.number().min(0).max(1).prefault(0.1), enabled: z.boolean().prefault(true) })
   expect(normalizeParams(schema, {})).toEqual({ ratio: 0.1, enabled: true })
   const input = { ratio: 0, enabled: false }
   const normalized = normalizeParams(schema, input)
@@ -37,12 +32,14 @@ it('uses schema defaults while preserving zero/false and rejecting unknown or in
   expect(() => normalizeParams(schema, { ratio: Infinity })).toThrow()
   expect(() => normalizeParams(schema, { ratio: 2 })).toThrow()
   expect(() => normalizeParams(schema, { extra: 1 })).toThrow()
+  expect(() => normalizeParams(z.strictObject({ ratio: z.number().max(1).prefault(2) }), {})).toThrow()
+  expect(() => normalizeParams(z.strictObject({ ratio: z.number().max(1).default(2) }), {})).toThrow()
 })
 
 it('isolates two uses of a parameter and reads scoped modifiers through the real battle config', () => {
   const { battle, a } = makeScenario()
   battles.push(battle)
-  const schema = Type.Number({ minimum: 0, maximum: 1, default: 0.1 })
+  const schema = z.number().min(0).max(1).prefault(0.1)
   const first = defineParameter({
     address: parameterAddress('heal', 'first', 'ratio'),
     schema,
@@ -90,8 +87,8 @@ it('reads global and battle-scoped parameters through owned pets without a false
     battles.push(battle)
     const definition = defineParameter({
       address: parameterAddress('scope-root', 'a', 'amount'),
-      schema: Type.Number(),
-      effectiveSchema: Type.Number(),
+      schema: z.number(),
+      effectiveSchema: z.number(),
       value: 2,
       operations: [ConfigModifierType.delta],
     })
@@ -116,7 +113,7 @@ it('reads global and battle-scoped parameters through owned pets without a false
 it('rejects ambiguous aliases before installation and reports invalid effective results without clamping', () => {
   const { battle } = makeScenario()
   battles.push(battle)
-  const schema = Type.Number({ minimum: 0, maximum: 1 })
+  const schema = z.number().min(0).max(1)
   const make = (node: string) =>
     defineParameter({
       address: parameterAddress('effect', node, 'ratio'),
@@ -144,11 +141,11 @@ it('rejects ambiguous aliases before installation and reports invalid effective 
 it('preflights all registrations and snapshots mutable definition inputs', async () => {
   const { battle } = makeScenario()
   battles.push(battle)
-  const schema = Type.Number({ minimum: 0, maximum: 1, default: 0 })
+  const schema = z.number().min(0).max(1).prefault(0)
   const first = defineParameter({
     address: parameterAddress('effect', 'a', 'ratio'),
     schema,
-    effectiveSchema: Type.Number({ minimum: 0, maximum: 2 }),
+    effectiveSchema: z.number().min(0).max(2),
     operations: [ConfigModifierType.delta],
   })
   const mutable = { ...first, aliases: ['old'], operations: [ConfigModifierType.delta] }
@@ -174,16 +171,16 @@ it('preflights all registrations and snapshots mutable definition inputs', async
 })
 
 it('rejects operations incompatible with the entire effective scalar domain', () => {
-  const make = (schema: ReturnType<typeof Type.Boolean>, operations: ConfigModifierType[]) =>
+  const make = (schema: z.ZodBoolean, operations: ConfigModifierType[]) =>
     defineParameter({ address: 'flag', schema, effectiveSchema: schema, value: false, operations })
-  expect(() => make(Type.Boolean(), [ConfigModifierType.delta])).toThrow('operation')
-  expect(() => make(Type.Boolean(), [ConfigModifierType.append])).toThrow('operation')
-  expect(() => make(Type.Boolean(), [ConfigModifierType.override])).not.toThrow()
+  expect(() => make(z.boolean(), [ConfigModifierType.delta])).toThrow('operation')
+  expect(() => make(z.boolean(), [ConfigModifierType.append])).toThrow('operation')
+  expect(() => make(z.boolean(), [ConfigModifierType.override])).not.toThrow()
   expect(() =>
     defineParameter({
       address: 'mixed',
-      schema: Type.Number(),
-      effectiveSchema: Type.Union([Type.Number(), Type.Boolean()]),
+      schema: z.number(),
+      effectiveSchema: z.union([z.number(), z.boolean()]),
       value: 1,
       operations: [ConfigModifierType.delta],
     }),
@@ -191,8 +188,8 @@ it('rejects operations incompatible with the entire effective scalar domain', ()
   expect(() =>
     defineParameter({
       address: 'text',
-      schema: Type.Literal('a'),
-      effectiveSchema: Type.String(),
+      schema: z.literal('a'),
+      effectiveSchema: z.string(),
       value: 'a',
       operations: [ConfigModifierType.append, ConfigModifierType.prepend],
     }),
@@ -200,8 +197,8 @@ it('rejects operations incompatible with the entire effective scalar domain', ()
   expect(() =>
     defineParameter({
       address: 'literal',
-      schema: Type.Literal(1),
-      effectiveSchema: Type.Union([Type.Literal(1), Type.Literal(2)]),
+      schema: z.literal(1),
+      effectiveSchema: z.union([z.literal(1), z.literal(2)]),
       operations: [ConfigModifierType.delta],
       value: 1,
     }),
@@ -209,13 +206,66 @@ it('rejects operations incompatible with the entire effective scalar domain', ()
 })
 
 it('requires explicit closed nested objects, including inside arrays and unions', () => {
-  const open = Type.Object({ ratio: Type.Number({ default: 0.1 }) })
-  for (const nested of [open, Type.Array(open), Type.Union([Type.String(), open])]) {
-    const schema = Type.Object({ nested }, { additionalProperties: false })
+  const open = z.object({ ratio: z.number().prefault(0.1) })
+  for (const nested of [open, z.array(open), z.union([z.string(), open])]) {
+    const schema = z.strictObject({ nested })
     expect(() => normalizeParams(schema, { nested: { typo: 2 } })).toThrow('reject unknown fields')
   }
-  const closed = Type.Object({ ratio: Type.Number({ default: 0.1 }) }, { additionalProperties: false })
-  const schema = Type.Object({ nested: closed }, { additionalProperties: false })
+  const closed = z.strictObject({ ratio: z.number().prefault(0.1) })
+  const schema = z.strictObject({ nested: closed })
   expect(normalizeParams(schema, { nested: {} })).toEqual({ nested: { ratio: 0.1 } })
   expect(() => normalizeParams(schema, { nested: { typo: 2 } })).toThrow('Invalid content parameters')
+})
+
+it('rejects coercing validators in scalar contracts and nested strict object inputs', () => {
+  const coerce = z.coerce.boolean()
+  const schema = z.strictObject({ items: z.array(z.strictObject({ enabled: z.union([coerce, z.literal('auto')]) })) })
+  expect(() => normalizeParams(schema, { items: [{ enabled: 'false' }] })).toThrow('must not coerce')
+  expect(() =>
+    defineParameter({ address: 'enabled', schema: z.boolean(), effectiveSchema: coerce, value: false, operations: [] }),
+  ).toThrow('must not coerce')
+})
+
+it('detaches trusted Zod check state from catalog registration without freezing caller checks', () => {
+  const { battle } = makeScenario()
+  battles.push(battle)
+  const schema = z.number().max(3)
+  const effectiveSchema = z.number().max(4)
+  const definition = defineParameter({ address: 'limit', schema, effectiveSchema, value: 2, operations: [] })
+  expect(Reflect.set(schema.def.checks![0]._zod.def, 'value', 9)).toBe(true)
+  expect(schema.safeParse(9).success).toBe(true)
+
+  const catalog = new ParameterCatalog([definition])
+  catalog.install(battle.configSystem)
+  expect(Reflect.set(effectiveSchema.def.checks![0]._zod.def, 'value', 10)).toBe(true)
+  expect(effectiveSchema.safeParse(10).success).toBe(true)
+  expect(() => catalog.set(battle.configSystem, 'limit', 5)).toThrow('Invalid base parameter')
+  battle.configSystem.set('limit', 5)
+  expect(() => catalog.read(battle.configSystem, 'limit')).toThrow('Invalid effective parameter')
+})
+
+it('infers scalar enum and intersection outputs through the public schema and definition types', () => {
+  const schema = scalarParameterSchema({
+    kind: 'intersection',
+    left: { kind: 'union', options: [{ kind: 'literal', value: false }, { kind: 'string' }] },
+    right: { kind: 'enum', values: ['fast', 'slow', 3] },
+    default: 'slow',
+  })
+  const definition = defineParameter({ address: 'speed', schema, effectiveSchema: schema, operations: [] })
+  expectTypeOf(definition.value).toEqualTypeOf<'fast' | 'slow'>()
+  expect(definition.value).toBe('slow')
+  expect(() =>
+    scalarParameterSchema({ kind: 'number', integer: true, exclusiveMinimum: 0, multipleOf: 2, default: 3 }),
+  ).toThrow('Invalid scalar parameter default')
+})
+
+it('exposes the numeric helper as an opaque schema with a numeric definition value', () => {
+  const schema = numberParameterSchema()
+  const defaulted = numberParameterSchema(0)
+  expectTypeOf(schema).toEqualTypeOf<ScalarParameterSchema<number>>()
+  expectTypeOf(defaulted).toEqualTypeOf<ScalarParameterSchema<number>>()
+  expect(Reflect.get(schema, 'min')).toBeUndefined()
+  const definition = defineParameter({ address: 'amount', schema: defaulted, effectiveSchema: schema, operations: [] })
+  expectTypeOf(definition.value).toEqualTypeOf<number>()
+  expect(definition.value).toBe(0)
 })

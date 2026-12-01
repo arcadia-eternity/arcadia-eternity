@@ -7,16 +7,73 @@ import {
   readNatureCatalog,
 } from '@arcadia-eternity/const'
 import { toRaw } from 'vue'
-import { Value } from '@sinclair/typebox/value'
+import { z } from 'zod'
 import {
   contentLocaleIds,
   isContentLocaleField,
   contentLocaleCollection,
+  LearnableSkillSchema,
   SpeciesSchema,
   SkillSchema,
+  MarkConfigSchema,
   MarkSchema,
 } from '@arcadia-eternity/schema'
 import type { ServerEnvironmentContent, ServerEnvironmentDescriptor } from '@arcadia-eternity/protocol'
+
+// The display catalog is already resolved. Require the fields that consumers read directly.
+const speciesFields = SpeciesSchema.shape
+const statFields = speciesFields.baseStats.unwrap().shape
+const DisplaySpeciesSchema = SpeciesSchema.extend({
+  num: speciesFields.num.unwrap(),
+  element: speciesFields.element.unwrap(),
+  baseStats: z.object({
+    hp: statFields.hp.unwrap(),
+    atk: statFields.atk.unwrap(),
+    spa: statFields.spa.unwrap(),
+    def: statFields.def.unwrap(),
+    spd: statFields.spd.unwrap(),
+    spe: statFields.spe.unwrap(),
+  }),
+  genderRatio: speciesFields.genderRatio.unwrap(),
+  heightRange: speciesFields.heightRange.unwrap(),
+  weightRange: speciesFields.weightRange.unwrap(),
+  learnable_skills: z.array(
+    LearnableSkillSchema.extend({
+      level: LearnableSkillSchema.shape.level.unwrap(),
+      hidden: LearnableSkillSchema.shape.hidden.unwrap(),
+    }),
+  ),
+  ability: speciesFields.ability.unwrap(),
+  emblem: speciesFields.emblem.unwrap(),
+})
+const skillFields = SkillSchema.shape
+const DisplaySkillSchema = SkillSchema.extend({
+  element: skillFields.element.unwrap(),
+  category: skillFields.category.unwrap(),
+  power: skillFields.power.unwrap(),
+  rage: skillFields.rage.unwrap(),
+  accuracy: skillFields.accuracy.unwrap(),
+  sureHit: skillFields.sureHit.unwrap(),
+  sureCrit: skillFields.sureCrit.unwrap(),
+  ignoreShield: skillFields.ignoreShield.unwrap(),
+  ignoreOpponentStageStrategy: skillFields.ignoreOpponentStageStrategy.unwrap(),
+  tags: skillFields.tags.unwrap(),
+})
+const markConfigFields = MarkConfigSchema.shape
+const DisplayMarkSchema = MarkSchema.extend({
+  config: MarkConfigSchema.extend({
+    duration: markConfigFields.duration.unwrap(),
+    persistent: markConfigFields.persistent.unwrap(),
+    maxStacks: markConfigFields.maxStacks.unwrap(),
+    stackable: markConfigFields.stackable.unwrap(),
+    stackStrategy: markConfigFields.stackStrategy.unwrap(),
+    destroyable: markConfigFields.destroyable.unwrap(),
+    isShield: markConfigFields.isShield.unwrap(),
+    keepOnSwitchOut: markConfigFields.keepOnSwitchOut.unwrap(),
+    transferOnSwitch: markConfigFields.transferOnSwitch.unwrap(),
+    inheritOnFaint: markConfigFields.inheritOnFaint.unwrap(),
+  }).optional(),
+})
 
 const HASH = /^[a-f0-9]{64}$/
 const identifier = (value: unknown): value is string =>
@@ -177,23 +234,23 @@ export function validateEnvironmentContent(
   if (content.elements !== undefined || content.matchupTables !== undefined) validateElementReferences(content)
   if (content.natures !== undefined) readNatureCatalog(content.natures)
   const rows = [content.species, content.skills, content.marks]
-  const schemas = [SpeciesSchema, SkillSchema, MarkSchema]
+  const schemas = [DisplaySpeciesSchema, DisplaySkillSchema, DisplayMarkSchema]
   const ids = rows.map((items, index) => {
     if (!Array.isArray(items) || items.length > 20_000) invalid()
     const seen = new Set<string>()
+    const schema = schemas[index]
+    // Public skill/mark records carry display data only. Unknown fields cannot become an extension API.
+    const allowed = new Set([
+      ...Object.keys(schema.shape).filter(
+        key => includeRuleDetails || (key !== 'effect' && (index !== 2 || key !== 'config')),
+      ),
+      'name',
+      'description',
+    ])
     for (const item of items) {
-      const schema = schemas[index]
       if (item?.presentation?.battle && !['image', 'seer2-swf'].includes(item.presentation.battle.renderer))
         throw new Error('服务器展示能力不兼容')
-      if (!item || !identifier(item.id) || seen.has(item.id) || !Value.Check(schema, item)) invalid()
-      // Public skill/mark records carry display data only. Unknown fields cannot become an extension API.
-      const allowed = new Set([
-        ...Object.keys(schema.properties).filter(
-          key => includeRuleDetails || (key !== 'effect' && (index !== 2 || key !== 'config')),
-        ),
-        'name',
-        'description',
-      ])
+      if (!item || !identifier(item.id) || seen.has(item.id) || !schema.safeParse(item).success) invalid()
       if (Object.keys(item).some(key => !allowed.has(key))) invalid()
       if (
         ('name' in item && typeof item.name !== 'string') ||

@@ -10,7 +10,6 @@ import {
   readEnhancementStages,
   readNatureCatalog,
 } from '@arcadia-eternity/const'
-import { Value } from '@sinclair/typebox/value'
 import { MarkSchema, SkillSchema, SpeciesSchema } from '@arcadia-eternity/schema'
 import { environmentServerUrl, prepareServerEnvironment } from './serverEnvironment'
 import { readResourceBytes, RESOURCE_MAX_BYTES } from './resourceTransport'
@@ -22,6 +21,19 @@ function invalid(): never {
 const record = (value: unknown): value is Record<string, unknown> =>
   !!value && typeof value === 'object' && !Array.isArray(value)
 const exact = (value: Record<string, unknown>, keys: string[]) => Object.keys(value).every(key => keys.includes(key))
+
+function withSpeciesTupleDefaults(row: Record<string, unknown>) {
+  const fields = SpeciesSchema.shape
+  const tuples = { genderRatio: fields.genderRatio, heightRange: fields.heightRange, weightRange: fields.weightRange }
+  const input = { ...row }
+  for (const [key, schema] of Object.entries(tuples)) {
+    const value = row[key]
+    if (!Array.isArray(value)) continue
+    const defaults = schema.parse(undefined)
+    if (defaults && value.length < defaults.length) input[key] = [...value, ...defaults.slice(value.length)]
+  }
+  return input
+}
 
 /** Validate a captured recipe, without importing or evaluating any author code in the page. */
 export async function validatePeerMaterials(
@@ -78,8 +90,9 @@ export async function validatePeerMaterials(
     const ids = new Set<string>()
     for (const row of rows) {
       if (!record(row) || typeof row.id !== 'string' || ids.has(row.id)) invalid()
-      // Captured source records intentionally omit schema defaults. Validate a copy, retaining the exact recipe.
-      if (!Value.Check(schema, Value.Default(schema, structuredClone(row)))) invalid()
+      // Fill missing tuple positions for validation while retaining the exact recipe for the runtime.
+      const input = kind === 'species' ? withSpeciesTupleDefaults(row) : row
+      if (!schema.safeParse(input).success) invalid()
       ids.add(row.id)
     }
   }

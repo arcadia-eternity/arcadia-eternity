@@ -1,54 +1,42 @@
-import { Type, type Static } from '@sinclair/typebox'
+import { z } from 'zod'
 import { AttackTargetOpinionSchema } from './skill'
 
-const RuntimeEntityIdSchema = Type.String({ minLength: 1, pattern: '^[A-Za-z0-9_-]+$' })
+const RuntimeEntityIdSchema = z
+  .string()
+  .min(1)
+  .regex(/^[A-Za-z0-9_-]+$/)
 
-export const UseSkillSelectionSchema = Type.Object(
-  {
-    type: Type.Literal('use-skill'),
-    player: RuntimeEntityIdSchema,
-    skill: Type.String(),
-    target: AttackTargetOpinionSchema,
-  },
-  { additionalProperties: false },
-)
+export const UseSkillSelectionSchema = z.strictObject({
+  type: z.literal('use-skill'),
+  player: RuntimeEntityIdSchema,
+  skill: z.string(),
+  target: AttackTargetOpinionSchema,
+})
 
-export const SwitchPetSelectionSchema = Type.Object(
-  {
-    type: Type.Literal('switch-pet'),
-    player: RuntimeEntityIdSchema,
-    pet: RuntimeEntityIdSchema,
-  },
-  { additionalProperties: false },
-)
+export const SwitchPetSelectionSchema = z.strictObject({
+  type: z.literal('switch-pet'),
+  player: RuntimeEntityIdSchema,
+  pet: RuntimeEntityIdSchema,
+})
 
-export const DoNothingSelectionSchema = Type.Object(
-  {
-    type: Type.Literal('do-nothing'),
-    player: RuntimeEntityIdSchema,
-  },
-  { additionalProperties: false },
-)
+export const DoNothingSelectionSchema = z.strictObject({
+  type: z.literal('do-nothing'),
+  player: RuntimeEntityIdSchema,
+})
 
-export const SurrenderSelectionSchema = Type.Object(
-  {
-    type: Type.Literal('surrender'),
-    player: RuntimeEntityIdSchema,
-  },
-  { additionalProperties: false },
-)
+export const SurrenderSelectionSchema = z.strictObject({
+  type: z.literal('surrender'),
+  player: RuntimeEntityIdSchema,
+})
 
-export const TeamSelectionSchema = Type.Object(
-  {
-    type: Type.Literal('team-selection'),
-    player: RuntimeEntityIdSchema,
-    selectedPets: Type.Array(RuntimeEntityIdSchema),
-    starterPetId: RuntimeEntityIdSchema,
-  },
-  { additionalProperties: false },
-)
+export const TeamSelectionSchema = z.strictObject({
+  type: z.literal('team-selection'),
+  player: RuntimeEntityIdSchema,
+  selectedPets: z.array(RuntimeEntityIdSchema),
+  starterPetId: RuntimeEntityIdSchema,
+})
 
-export const PlayerSelectionSchema = Type.Union([
+export const PlayerSelectionSchema = z.union([
   UseSkillSelectionSchema,
   SwitchPetSelectionSchema,
   DoNothingSelectionSchema,
@@ -56,10 +44,10 @@ export const PlayerSelectionSchema = Type.Union([
   TeamSelectionSchema,
 ])
 
-export type PlayerSelectionSchemaType = Static<typeof PlayerSelectionSchema>
+export type PlayerSelectionSchemaType = z.output<typeof PlayerSelectionSchema>
 
 // 最终命令结构
-export const PlayerSelectionsSchema = Type.Object({
+export const PlayerSelectionsSchema = z.object({
   playerId: RuntimeEntityIdSchema,
   selections: PlayerSelectionSchema,
 })

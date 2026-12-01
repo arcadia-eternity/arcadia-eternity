@@ -12,10 +12,10 @@ import {
   UseSkillContext,
   ConfigModifierType,
   defineParameter,
+  numberParameterSchema,
   parameterAddress,
   ParameterCatalog,
 } from '@arcadia-eternity/battle/authoring'
-import { Type } from '@sinclair/typebox'
 import { EffectTrigger } from '@arcadia-eternity/const'
 import { ownerHasMark, opponentHasMark } from './mark-queries'
 
@@ -40,336 +40,336 @@ function extraSpecialDefenseStage(skillId: string) {
 const selfUsesSkill = conditions.all(ctx => ctx.parent instanceof UseSkillContext, conditions.selfUsesSkill)
 const p0 = defineParameter({
   address: parameterAddress('effect_skill_raise_atk_1_stage_10_percent', 'condition/1/1', 'percent'),
-  schema: Type.Number({ default: 10 }),
-  effectiveSchema: Type.Number(),
+  schema: numberParameterSchema(10),
+  effectiveSchema: numberParameterSchema(),
   operations: [ConfigModifierType.delta, ConfigModifierType.override],
   tags: ['skill_effect_probability'],
   aliases: [],
 })
 const p1 = defineParameter({
   address: parameterAddress('effect_skill_raise_atk_1_stage_15_percent', 'condition/1', 'percent'),
-  schema: Type.Number({ default: 15 }),
-  effectiveSchema: Type.Number(),
+  schema: numberParameterSchema(15),
+  effectiveSchema: numberParameterSchema(),
   operations: [ConfigModifierType.delta, ConfigModifierType.override],
   tags: ['skill_effect_probability'],
   aliases: [],
 })
 const p2 = defineParameter({
   address: parameterAddress('effect_skill_raise_atk_1_stage_20_percent', 'condition/1', 'percent'),
-  schema: Type.Number({ default: 20 }),
-  effectiveSchema: Type.Number(),
+  schema: numberParameterSchema(20),
+  effectiveSchema: numberParameterSchema(),
   operations: [ConfigModifierType.delta, ConfigModifierType.override],
   tags: ['skill_effect_probability'],
   aliases: [],
 })
 const p3 = defineParameter({
   address: parameterAddress('effect_skill_raise_atk_1_stage_5_percent', 'condition/1', 'percent'),
-  schema: Type.Number({ default: 5 }),
-  effectiveSchema: Type.Number(),
+  schema: numberParameterSchema(5),
+  effectiveSchema: numberParameterSchema(),
   operations: [ConfigModifierType.delta, ConfigModifierType.override],
   tags: ['skill_effect_probability'],
   aliases: [],
 })
 const p4 = defineParameter({
   address: parameterAddress('effect_skill_raise_atk_20_percent', 'condition/1', 'percent'),
-  schema: Type.Number({ default: 20 }),
-  effectiveSchema: Type.Number(),
+  schema: numberParameterSchema(20),
+  effectiveSchema: numberParameterSchema(),
   operations: [ConfigModifierType.delta, ConfigModifierType.override],
   tags: ['skill_effect_probability'],
   aliases: [],
 })
 const p5 = defineParameter({
   address: parameterAddress('effect_skill_raise_def_1_stage_20_percent', 'condition/1', 'percent'),
-  schema: Type.Number({ default: 20 }),
-  effectiveSchema: Type.Number(),
+  schema: numberParameterSchema(20),
+  effectiveSchema: numberParameterSchema(),
   operations: [ConfigModifierType.delta, ConfigModifierType.override],
   tags: ['skill_effect_probability'],
   aliases: [],
 })
 const p6 = defineParameter({
   address: parameterAddress('effect_skill_raise_spa_1_stage_10_percent', 'condition/1/1', 'percent'),
-  schema: Type.Number({ default: 10 }),
-  effectiveSchema: Type.Number(),
+  schema: numberParameterSchema(10),
+  effectiveSchema: numberParameterSchema(),
   operations: [ConfigModifierType.delta, ConfigModifierType.override],
   tags: ['skill_effect_probability'],
   aliases: [],
 })
 const p7 = defineParameter({
   address: parameterAddress('effect_skill_raise_spa_1_stage_15_percent', 'condition/1', 'percent'),
-  schema: Type.Number({ default: 15 }),
-  effectiveSchema: Type.Number(),
+  schema: numberParameterSchema(15),
+  effectiveSchema: numberParameterSchema(),
   operations: [ConfigModifierType.delta, ConfigModifierType.override],
   tags: ['skill_effect_probability'],
   aliases: [],
 })
 const p8 = defineParameter({
   address: parameterAddress('effect_skill_raise_spa_1_stage_20_percent', 'condition/1', 'percent'),
-  schema: Type.Number({ default: 20 }),
-  effectiveSchema: Type.Number(),
+  schema: numberParameterSchema(20),
+  effectiveSchema: numberParameterSchema(),
   operations: [ConfigModifierType.delta, ConfigModifierType.override],
   tags: ['skill_effect_probability'],
   aliases: [],
 })
 const p9 = defineParameter({
   address: parameterAddress('effect_skill_raise_spd_1_stage_20_percent', 'condition/1', 'percent'),
-  schema: Type.Number({ default: 20 }),
-  effectiveSchema: Type.Number(),
+  schema: numberParameterSchema(20),
+  effectiveSchema: numberParameterSchema(),
   operations: [ConfigModifierType.delta, ConfigModifierType.override],
   tags: ['skill_effect_probability'],
   aliases: [],
 })
 const p10 = defineParameter({
   address: parameterAddress('effect_skill_raise_spe_1_stage_10_percent', 'condition/1/1', 'percent'),
-  schema: Type.Number({ default: 10 }),
-  effectiveSchema: Type.Number(),
+  schema: numberParameterSchema(10),
+  effectiveSchema: numberParameterSchema(),
   operations: [ConfigModifierType.delta, ConfigModifierType.override],
   tags: ['skill_effect_probability'],
   aliases: [],
 })
 const p11 = defineParameter({
   address: parameterAddress('effect_skill_raise_spe_1_stage_20_percent', 'condition/1', 'percent'),
-  schema: Type.Number({ default: 20 }),
-  effectiveSchema: Type.Number(),
+  schema: numberParameterSchema(20),
+  effectiveSchema: numberParameterSchema(),
   operations: [ConfigModifierType.delta, ConfigModifierType.override],
   tags: ['skill_effect_probability'],
   aliases: [],
 })
 const p12 = defineParameter({
   address: parameterAddress('effect_skill_raise_spe_1_stage_5_percent', 'condition/1/1', 'percent'),
-  schema: Type.Number({ default: 5 }),
-  effectiveSchema: Type.Number(),
+  schema: numberParameterSchema(5),
+  effectiveSchema: numberParameterSchema(),
   operations: [ConfigModifierType.delta, ConfigModifierType.override],
   tags: ['skill_effect_probability'],
   aliases: [],
 })
 const p13 = defineParameter({
   address: parameterAddress('effect_skill_raise_spe_1_stage_50_percent', 'condition/1', 'percent'),
-  schema: Type.Number({ default: 50 }),
-  effectiveSchema: Type.Number(),
+  schema: numberParameterSchema(50),
+  effectiveSchema: numberParameterSchema(),
   operations: [ConfigModifierType.delta, ConfigModifierType.override],
   tags: ['skill_effect_probability'],
   aliases: ['effect_skill_raise_spe_1_stage_50_percent.probability'],
 })
 const p14 = defineParameter({
   address: parameterAddress('effect_skill_raise_spe_20_percent', 'condition/1', 'percent'),
-  schema: Type.Number({ default: 20 }),
-  effectiveSchema: Type.Number(),
+  schema: numberParameterSchema(20),
+  effectiveSchema: numberParameterSchema(),
   operations: [ConfigModifierType.delta, ConfigModifierType.override],
   tags: ['skill_effect_probability'],
   aliases: [],
 })
 const p15 = defineParameter({
   address: parameterAddress('effect_skill_raise_spe_70_percent', 'condition/1', 'percent'),
-  schema: Type.Number({ default: 70 }),
-  effectiveSchema: Type.Number(),
+  schema: numberParameterSchema(70),
+  effectiveSchema: numberParameterSchema(),
   operations: [ConfigModifierType.delta, ConfigModifierType.override],
   tags: ['skill_effect_probability'],
   aliases: [],
 })
 const p16 = defineParameter({
   address: parameterAddress('effect_skill_reduce_opponent_atk_1_stage_10_percent', 'condition/1/1', 'percent'),
-  schema: Type.Number({ default: 10 }),
-  effectiveSchema: Type.Number(),
+  schema: numberParameterSchema(10),
+  effectiveSchema: numberParameterSchema(),
   operations: [ConfigModifierType.delta, ConfigModifierType.override],
   tags: ['skill_effect_probability'],
   aliases: [],
 })
 const p17 = defineParameter({
   address: parameterAddress('effect_skill_reduce_opponent_atk_1_stage_15_percent', 'condition/1', 'percent'),
-  schema: Type.Number({ default: 15 }),
-  effectiveSchema: Type.Number(),
+  schema: numberParameterSchema(15),
+  effectiveSchema: numberParameterSchema(),
   operations: [ConfigModifierType.delta, ConfigModifierType.override],
   tags: ['skill_effect_probability'],
   aliases: [],
 })
 const p18 = defineParameter({
   address: parameterAddress('effect_skill_reduce_opponent_atk_1_stage_20_percent', 'condition/1', 'percent'),
-  schema: Type.Number({ default: 20 }),
-  effectiveSchema: Type.Number(),
+  schema: numberParameterSchema(20),
+  effectiveSchema: numberParameterSchema(),
   operations: [ConfigModifierType.delta, ConfigModifierType.override],
   tags: ['skill_effect_probability'],
   aliases: [],
 })
 const p19 = defineParameter({
   address: parameterAddress('effect_skill_reduce_opponent_atk_1_stage_30_percent', 'condition/1', 'percent'),
-  schema: Type.Number({ default: 30 }),
-  effectiveSchema: Type.Number(),
+  schema: numberParameterSchema(30),
+  effectiveSchema: numberParameterSchema(),
   operations: [ConfigModifierType.delta, ConfigModifierType.override],
   tags: ['skill_effect_probability'],
   aliases: [],
 })
 const p20 = defineParameter({
   address: parameterAddress('effect_skill_reduce_opponent_atk_1_stage_5_percent', 'condition/1', 'percent'),
-  schema: Type.Number({ default: 5 }),
-  effectiveSchema: Type.Number(),
+  schema: numberParameterSchema(5),
+  effectiveSchema: numberParameterSchema(),
   operations: [ConfigModifierType.delta, ConfigModifierType.override],
   tags: ['skill_effect_probability'],
   aliases: [],
 })
 const p21 = defineParameter({
   address: parameterAddress('effect_skill_reduce_opponent_def_1_stage_10_percent', 'condition/1', 'percent'),
-  schema: Type.Number({ default: 10 }),
-  effectiveSchema: Type.Number(),
+  schema: numberParameterSchema(10),
+  effectiveSchema: numberParameterSchema(),
   operations: [ConfigModifierType.delta, ConfigModifierType.override],
   tags: ['skill_effect_probability'],
   aliases: [],
 })
 const p22 = defineParameter({
   address: parameterAddress('effect_skill_reduce_opponent_def_1_stage_15_percent', 'condition/1', 'percent'),
-  schema: Type.Number({ default: 15 }),
-  effectiveSchema: Type.Number(),
+  schema: numberParameterSchema(15),
+  effectiveSchema: numberParameterSchema(),
   operations: [ConfigModifierType.delta, ConfigModifierType.override],
   tags: ['skill_effect_probability'],
   aliases: [],
 })
 const p23 = defineParameter({
   address: parameterAddress('effect_skill_reduce_opponent_def_1_stage_20_percent', 'condition/1', 'percent'),
-  schema: Type.Number({ default: 20 }),
-  effectiveSchema: Type.Number(),
+  schema: numberParameterSchema(20),
+  effectiveSchema: numberParameterSchema(),
   operations: [ConfigModifierType.delta, ConfigModifierType.override],
   tags: ['skill_effect_probability'],
   aliases: [],
 })
 const p24 = defineParameter({
   address: parameterAddress('effect_skill_reduce_opponent_def_1_stage_35_percent', 'condition/1', 'percent'),
-  schema: Type.Number({ default: 35 }),
-  effectiveSchema: Type.Number(),
+  schema: numberParameterSchema(35),
+  effectiveSchema: numberParameterSchema(),
   operations: [ConfigModifierType.delta, ConfigModifierType.override],
   tags: ['skill_effect_probability'],
   aliases: [],
 })
 const p25 = defineParameter({
   address: parameterAddress('effect_skill_reduce_opponent_def_1_stage_5_percent', 'condition/1', 'percent'),
-  schema: Type.Number({ default: 5 }),
-  effectiveSchema: Type.Number(),
+  schema: numberParameterSchema(5),
+  effectiveSchema: numberParameterSchema(),
   operations: [ConfigModifierType.delta, ConfigModifierType.override],
   tags: ['skill_effect_probability'],
   aliases: [],
 })
 const p26 = defineParameter({
   address: parameterAddress('effect_skill_reduce_opponent_def_1_stage_50_percent', 'condition/1', 'percent'),
-  schema: Type.Number({ default: 50 }),
-  effectiveSchema: Type.Number(),
+  schema: numberParameterSchema(50),
+  effectiveSchema: numberParameterSchema(),
   operations: [ConfigModifierType.delta, ConfigModifierType.override],
   tags: ['skill_effect_probability'],
   aliases: ['effect_skill_reduce_opponent_def_1_stage_50_percent.probability'],
 })
 const p27 = defineParameter({
   address: parameterAddress('effect_skill_reduce_opponent_spa_1_stage_10_percent', 'condition/1', 'percent'),
-  schema: Type.Number({ default: 10 }),
-  effectiveSchema: Type.Number(),
+  schema: numberParameterSchema(10),
+  effectiveSchema: numberParameterSchema(),
   operations: [ConfigModifierType.delta, ConfigModifierType.override],
   tags: ['skill_effect_probability'],
   aliases: [],
 })
 const p28 = defineParameter({
   address: parameterAddress('effect_skill_reduce_opponent_spa_1_stage_15_percent', 'condition/1', 'percent'),
-  schema: Type.Number({ default: 15 }),
-  effectiveSchema: Type.Number(),
+  schema: numberParameterSchema(15),
+  effectiveSchema: numberParameterSchema(),
   operations: [ConfigModifierType.delta, ConfigModifierType.override],
   tags: ['skill_effect_probability'],
   aliases: [],
 })
 const p29 = defineParameter({
   address: parameterAddress('effect_skill_reduce_opponent_spa_1_stage_20_percent', 'condition/1', 'percent'),
-  schema: Type.Number({ default: 20 }),
-  effectiveSchema: Type.Number(),
+  schema: numberParameterSchema(20),
+  effectiveSchema: numberParameterSchema(),
   operations: [ConfigModifierType.delta, ConfigModifierType.override],
   tags: ['skill_effect_probability'],
   aliases: [],
 })
 const p30 = defineParameter({
   address: parameterAddress('effect_skill_reduce_opponent_spa_1_stage_5_percent', 'condition/1', 'percent'),
-  schema: Type.Number({ default: 5 }),
-  effectiveSchema: Type.Number(),
+  schema: numberParameterSchema(5),
+  effectiveSchema: numberParameterSchema(),
   operations: [ConfigModifierType.delta, ConfigModifierType.override],
   tags: ['skill_effect_probability'],
   aliases: [],
 })
 const p31 = defineParameter({
   address: parameterAddress('effect_skill_reduce_opponent_spd_1_stage_10_percent', 'condition/1', 'percent'),
-  schema: Type.Number({ default: 10 }),
-  effectiveSchema: Type.Number(),
+  schema: numberParameterSchema(10),
+  effectiveSchema: numberParameterSchema(),
   operations: [ConfigModifierType.delta, ConfigModifierType.override],
   tags: ['skill_effect_probability'],
   aliases: [],
 })
 const p32 = defineParameter({
   address: parameterAddress('effect_skill_reduce_opponent_spd_1_stage_15_percent', 'condition/1', 'percent'),
-  schema: Type.Number({ default: 15 }),
-  effectiveSchema: Type.Number(),
+  schema: numberParameterSchema(15),
+  effectiveSchema: numberParameterSchema(),
   operations: [ConfigModifierType.delta, ConfigModifierType.override],
   tags: ['skill_effect_probability'],
   aliases: [],
 })
 const p33 = defineParameter({
   address: parameterAddress('effect_skill_reduce_opponent_spd_1_stage_20_percent', 'condition/1', 'percent'),
-  schema: Type.Number({ default: 20 }),
-  effectiveSchema: Type.Number(),
+  schema: numberParameterSchema(20),
+  effectiveSchema: numberParameterSchema(),
   operations: [ConfigModifierType.delta, ConfigModifierType.override],
   tags: ['skill_effect_probability'],
   aliases: [],
 })
 const p34 = defineParameter({
   address: parameterAddress('effect_skill_reduce_opponent_spd_1_stage_25_percent', 'condition/1', 'percent'),
-  schema: Type.Number({ default: 25 }),
-  effectiveSchema: Type.Number(),
+  schema: numberParameterSchema(25),
+  effectiveSchema: numberParameterSchema(),
   operations: [ConfigModifierType.delta, ConfigModifierType.override],
   tags: ['skill_effect_probability'],
   aliases: [],
 })
 const p35 = defineParameter({
   address: parameterAddress('effect_skill_reduce_opponent_spd_1_stage_30_percent', 'condition/1', 'percent'),
-  schema: Type.Number({ default: 30 }),
-  effectiveSchema: Type.Number(),
+  schema: numberParameterSchema(30),
+  effectiveSchema: numberParameterSchema(),
   operations: [ConfigModifierType.delta, ConfigModifierType.override],
   tags: ['skill_effect_probability'],
   aliases: [],
 })
 const p36 = defineParameter({
   address: parameterAddress('effect_skill_reduce_opponent_spd_1_stage_5_percent', 'condition/1', 'percent'),
-  schema: Type.Number({ default: 5 }),
-  effectiveSchema: Type.Number(),
+  schema: numberParameterSchema(5),
+  effectiveSchema: numberParameterSchema(),
   operations: [ConfigModifierType.delta, ConfigModifierType.override],
   tags: ['skill_effect_probability'],
   aliases: [],
 })
 const p37 = defineParameter({
   address: parameterAddress('effect_skill_reduce_opponent_spd_1_stage_50_percent', 'condition/1', 'percent'),
-  schema: Type.Number({ default: 50 }),
-  effectiveSchema: Type.Number(),
+  schema: numberParameterSchema(50),
+  effectiveSchema: numberParameterSchema(),
   operations: [ConfigModifierType.delta, ConfigModifierType.override],
   tags: ['skill_effect_probability'],
   aliases: ['effect_skill_reduce_opponent_spd_1_stage_50_percent.probability'],
 })
 const p38 = defineParameter({
   address: parameterAddress('effect_skill_reduce_opponent_spe_1_stage_15_percent', 'condition/1', 'percent'),
-  schema: Type.Number({ default: 15 }),
-  effectiveSchema: Type.Number(),
+  schema: numberParameterSchema(15),
+  effectiveSchema: numberParameterSchema(),
   operations: [ConfigModifierType.delta, ConfigModifierType.override],
   tags: ['skill_effect_probability'],
   aliases: [],
 })
 const p39 = defineParameter({
   address: parameterAddress('effect_skill_reduce_opponent_spe_1_stage_20_percent', 'condition/1', 'percent'),
-  schema: Type.Number({ default: 20 }),
-  effectiveSchema: Type.Number(),
+  schema: numberParameterSchema(20),
+  effectiveSchema: numberParameterSchema(),
   operations: [ConfigModifierType.delta, ConfigModifierType.override],
   tags: ['skill_effect_probability'],
   aliases: [],
 })
 const p40 = defineParameter({
   address: parameterAddress('effect_skill_reduce_opponent_spe_1_stage_35_percent', 'condition/1', 'percent'),
-  schema: Type.Number({ default: 35 }),
-  effectiveSchema: Type.Number(),
+  schema: numberParameterSchema(35),
+  effectiveSchema: numberParameterSchema(),
   operations: [ConfigModifierType.delta, ConfigModifierType.override],
   tags: ['skill_effect_probability'],
   aliases: [],
 })
 const p41 = defineParameter({
   address: parameterAddress('effect_skill_reduce_opponent_spe_1_stage_5_percent', 'condition/1', 'percent'),
-  schema: Type.Number({ default: 5 }),
-  effectiveSchema: Type.Number(),
+  schema: numberParameterSchema(5),
+  effectiveSchema: numberParameterSchema(),
   operations: [ConfigModifierType.delta, ConfigModifierType.override],
   tags: ['skill_effect_probability'],
   aliases: [],

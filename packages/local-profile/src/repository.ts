@@ -1,6 +1,6 @@
-import { Value } from '@sinclair/typebox/value'
 import { nanoid } from 'nanoid'
 import {
+  canonical,
   defaultData,
   ProfileError,
   parseBackup,
@@ -99,7 +99,7 @@ export class ProfileRepository {
     data = validateData(data)
     const old = await this.open()
     if ((old?.current.revision ?? null) !== expected) throw new ProfileError('REVISION_CONFLICT')
-    if (old && Value.Equal(old.current.data, data)) return old.current
+    if (old && canonical(old.current.data) === canonical(data)) return old.current
     const current = { revision: (expected ?? 0) + 1, data }
     await this.storage.commit(expected, {
       version: 2,
@@ -131,7 +131,7 @@ export class ProfileRepository {
       expectedRevision: old?.current.revision ?? null,
       data: structuredClone(backup.data),
       current: old?.current ?? null,
-      unchanged: old !== null && Value.Equal(old.current.data, backup.data),
+      unchanged: old !== null && canonical(old.current.data) === canonical(backup.data),
     }
   }
   async commitImport(input: { planId: string; expectedRevision: number | null; decision: 'restore' }) {

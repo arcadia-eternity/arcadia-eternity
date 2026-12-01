@@ -1,77 +1,59 @@
-import { Type, type Static } from '@sinclair/typebox'
-import { Value } from '@sinclair/typebox/value'
+import { z } from 'zod'
 import { TimerState, type playerId } from '@arcadia-eternity/const'
 
-const nonnegative = Type.Number({ minimum: 0 })
-const remaining = Type.Union([nonnegative, Type.Null()])
-const config = Type.Object(
-  {
-    enabled: Type.Boolean(),
-    turnTimeLimit: Type.Optional(nonnegative),
-    totalTimeLimit: Type.Optional(nonnegative),
-    animationPauseEnabled: Type.Boolean(),
-    maxAnimationDuration: nonnegative,
-  },
-  { additionalProperties: false },
-)
-const clock = Type.Object(
-  {
-    playerId: Type.String({ minLength: 1 }),
-    config,
-    state: Type.Enum(TimerState),
-    remainingTurnTime: remaining,
-    remainingTotalTime: remaining,
-    lastUpdateTime: nonnegative,
-    pauseStartTime: Type.Optional(nonnegative),
-    totalPausedTime: nonnegative,
-    lastEmittedState: Type.Enum(TimerState),
-    lastSnapshotTime: nonnegative,
-    pauseReason: Type.Optional(Type.Union([Type.Literal('animation'), Type.Literal('system')])),
-  },
-  { additionalProperties: false },
-)
-const animation = Type.Object(
-  {
-    id: Type.String({ minLength: 1 }),
-    source: Type.String(),
-    ownerId: Type.String({ minLength: 1 }),
-    startTime: nonnegative,
-    expectedDuration: nonnegative,
-  },
-  { additionalProperties: false },
-)
-const runtime = Type.Object(
-  {
-    version: Type.Literal(1),
-    capturedAt: nonnegative,
-    phase: Type.Union([
-      Type.Literal('selection'),
-      Type.Literal('execution'),
-      Type.Literal('switch'),
-      Type.Literal('team-selection'),
-      Type.Null(),
-    ]),
-    active: Type.Boolean(),
-    selections: Type.Array(Type.Tuple([Type.String({ minLength: 1 }), Type.Boolean()]), { maxItems: 2 }),
-    players: Type.Array(clock, { minItems: 2, maxItems: 2 }),
-    animations: Type.Optional(Type.Array(animation)),
-    pendingTurnReset: Type.Optional(Type.Array(Type.String({ minLength: 1 }), { minItems: 1, maxItems: 2 })),
-    pendingTurnResetApplied: Type.Optional(Type.Literal(true)),
-  },
-  { additionalProperties: false },
-)
+const nonnegative = z.number().nonnegative()
+const remaining = nonnegative.nullable()
+const config = z.strictObject({
+  enabled: z.boolean(),
+  turnTimeLimit: nonnegative.optional(),
+  totalTimeLimit: nonnegative.optional(),
+  animationPauseEnabled: z.boolean(),
+  maxAnimationDuration: nonnegative,
+})
+const clock = z.strictObject({
+  playerId: z.string().min(1),
+  config,
+  state: z.enum(TimerState),
+  remainingTurnTime: remaining,
+  remainingTotalTime: remaining,
+  lastUpdateTime: nonnegative,
+  pauseStartTime: nonnegative.optional(),
+  totalPausedTime: nonnegative,
+  lastEmittedState: z.enum(TimerState),
+  lastSnapshotTime: nonnegative,
+  pauseReason: z.enum(['animation', 'system']).optional(),
+})
+const animation = z.strictObject({
+  id: z.string().min(1),
+  source: z.string(),
+  ownerId: z.string().min(1),
+  startTime: nonnegative,
+  expectedDuration: nonnegative,
+})
+const runtime = z.strictObject({
+  version: z.literal(1),
+  capturedAt: nonnegative,
+  phase: z.enum(['selection', 'execution', 'switch', 'team-selection']).nullable(),
+  active: z.boolean(),
+  selections: z.array(z.tuple([z.string().min(1), z.boolean()])).max(2),
+  players: z.array(clock).length(2),
+  animations: z.array(animation).optional(),
+  pendingTurnReset: z.array(z.string().min(1)).min(1).max(2).optional(),
+  pendingTurnResetApplied: z.literal(true).optional(),
+})
 
-export type SavedBattleTimer = Static<typeof clock>
-export type SavedTimerRuntime = Static<typeof runtime>
-export type SavedAnimation = Static<typeof animation>
+export type SavedBattleTimer = z.output<typeof clock>
+export type SavedTimerRuntime = z.output<typeof runtime>
+export type SavedAnimation = z.output<typeof animation>
 
 /** Validate data and roster references before creating any interval or host callback. */
 export function readTimerRuntime(
   input: unknown,
   roster: readonly { id: playerId; selected?: boolean }[],
 ): SavedTimerRuntime {
-  if (!Value.Check(runtime, input)) throw new Error('Invalid timer runtime snapshot')
-  const saved = input as SavedTimerRuntime
+  const parsed = runtime.safeParse(input)
+  if (!parsed.success) throw new Error('Invalid timer runtime snapshot')
+  const saved = parsed.data
   const ids = new Set(roster.map(player => player.id as string))
   if (
     ids.size !== roster.length ||

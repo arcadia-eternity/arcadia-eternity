@@ -3,7 +3,7 @@ import { webcrypto } from 'node:crypto'
 import { digestJson } from '@arcadia-eternity/pack-loader/native'
 import { MarkSchema, SkillSchema, parseWithErrors } from '@arcadia-eternity/schema'
 import type { ServerEnvironmentDescriptor } from '@arcadia-eternity/protocol'
-import { preparePeerEnvironment } from '../peerEnvironment'
+import { preparePeerEnvironment, validatePeerMaterials } from '../peerEnvironment'
 
 const server = 'https://paired-server.test'
 const content = { species: [], skills: [], marks: [] }
@@ -30,7 +30,7 @@ async function fixture() {
     artifact: {
       format: 'arcadia.effect-module',
       version: 1,
-      sdkApi: 4,
+      sdkApi: 5,
       packageId,
       // The transport must only copy this text. Neither metadata loading nor preparation may evaluate it.
       source: 'globalThis.__peerMaterialExecuted = true; export function createEffects() { return [] }',
@@ -186,15 +186,31 @@ describe('fixed peer environment acquisition', () => {
 
     expect(result.environment.data).toEqual(rawData)
     expect(result.environment.data.skills[0]).toEqual({ id: 'sample:strike' })
-    expect(result.environment.data.marks[0]).toEqual({ id: 'sample:mark', config: { duration: 2 } })
+    expect(result.environment.data.marks[0]).toEqual(rawMark)
     expect(result.content.skills[0]).toMatchObject({ id: rawSkill.id, sureCrit: false })
     expect(result.acceptance.peerRevision).toBe(descriptor.peerRevision)
+  })
+
+  it('validates missing tuple positions without changing captured species records', async () => {
+    const { descriptor, materials } = await fixture()
+    const species = [{ id: 'sample:pet', heightRange: [12], weightRange: [], genderRatio: [60] }]
+    const captured = {
+      ...materials,
+      environment: { ...materials.environment, data: { ...materials.environment.data, species } },
+    }
+
+    const result = await validatePeerMaterials(captured, descriptor)
+    expect(result.data.species).toEqual([{ id: 'sample:pet', heightRange: [12], weightRange: [], genderRatio: [60] }])
+    expect(result.data.species).toBe(species)
   })
 
   it.each([
     ['skill power', 'skills', { id: 'sample:strike', power: 'bad' }],
     ['skill critical flag', 'skills', { id: 'sample:strike', sureCrit: 'bad' }],
     ['mark duration', 'marks', { id: 'sample:mark', config: { duration: 'bad' } }],
+    ['species tuple value', 'species', { id: 'sample:pet', heightRange: ['12'] }],
+    ['species tuple length', 'species', { id: 'sample:pet', heightRange: [12, 18, 20] }],
+    ['species tuple type', 'species', { id: 'sample:pet', heightRange: { 0: 12 } }],
   ])('rejects an invalid supplied %s instead of replacing it with defaults', async (_name, kind, raw) => {
     const { descriptor, materials } = await fixture()
     const captured = {

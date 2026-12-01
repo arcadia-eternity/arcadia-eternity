@@ -16,7 +16,6 @@ import type {
   ServerEnvironmentDescriptor,
 } from '@arcadia-eternity/protocol'
 import { digestJson, mapPresentationResources } from '@arcadia-eternity/pack-loader/native'
-import { Value } from '@sinclair/typebox/value'
 import {
   assertPlayableTeam,
   assertRuleContentReferences,
@@ -495,7 +494,7 @@ export function validatePersonalEnvironmentTeam(prepared: PreparedPersonalEnviro
   const stages = new Map(readEnhancementStages(prepared.environment.data.enhancements).map(stage => [stage.id, stage]))
   const natures = new Map(readNatureCatalog(prepared.environment.data.natures).map(row => [row.id, row]))
   assertPlayableTeam(
-    Value.Clone(prepared.reference.rules),
+    prepared.reference.rules,
     parsed,
     id => species.get(id),
     id => natures.get(id),

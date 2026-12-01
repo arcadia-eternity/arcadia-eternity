@@ -1,4 +1,4 @@
-import type { TSchema } from '@sinclair/typebox'
+import { z } from 'zod'
 
 export type ArrayDisplayMode = 'inline' | 'table' | 'drilldown'
 export type ObjectDisplayMode = 'inline' | 'drilldown'
@@ -28,16 +28,16 @@ export type UIHint = ArrayUIHint | ObjectUIHint | FieldUIHint
 
 export const UIHintKey = 'uiHint'
 
-export function withUIHint<T extends TSchema>(schema: T, hint: UIHint): T {
-  ;(schema as Record<string, unknown>)[UIHintKey] = hint
+export function withUIHint<T extends z.ZodType>(schema: T, hint: UIHint): T {
+  z.globalRegistry.add(schema, { ...schema.meta(), [UIHintKey]: hint })
   return schema
 }
 
-export function getUIHint(schema: TSchema): UIHint | undefined {
-  return (schema as Record<string, unknown>)[UIHintKey] as UIHint | undefined
+export function getUIHint(schema: z.ZodType): UIHint | undefined {
+  return schema.meta()?.[UIHintKey] as UIHint | undefined
 }
 
-export function getArrayUIHint(schema: TSchema): ArrayUIHint {
+export function getArrayUIHint(schema: z.ZodType): ArrayUIHint {
   const hint = getUIHint(schema) as ArrayUIHint | undefined
   return {
     display: hint?.display ?? 'drilldown',
@@ -47,7 +47,7 @@ export function getArrayUIHint(schema: TSchema): ArrayUIHint {
   }
 }
 
-export function getObjectUIHint(schema: TSchema): ObjectUIHint {
+export function getObjectUIHint(schema: z.ZodType): ObjectUIHint {
   const hint = getUIHint(schema) as ObjectUIHint | undefined
   return {
     display: hint?.display ?? 'drilldown',
@@ -58,7 +58,7 @@ export function getObjectUIHint(schema: TSchema): ObjectUIHint {
   }
 }
 
-export function getFieldUIHint(schema: TSchema): FieldUIHint {
+export function getFieldUIHint(schema: z.ZodType): FieldUIHint {
   const hint = getUIHint(schema) as FieldUIHint | undefined
   return {
     label: hint?.label,

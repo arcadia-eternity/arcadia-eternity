@@ -25,6 +25,8 @@ import type {
 } from './domain'
 import type { Category, EffectTrigger, Element } from '@arcadia-eternity/const'
 import type { NativeEffectTrigger } from '../native-effect'
+import type { ConfigModifierType } from '../../config'
+import type { ScalarParameterSchema } from '../scalar-parameter-schema'
 
 export type EventMap = { [K in NativeEffectTrigger]: EffectView<TriggerContextMap[K]> }
 export type Trigger = keyof EventMap
@@ -119,24 +121,24 @@ export type Operator<T, K extends Trigger = Trigger> = (ctx: EffectFrame<K>, tar
 export interface Parameter<T> extends Value<T> {
   readonly parameter: true
 }
-export declare function numberParam(options: {
-  default: number
-  /** Retain an existing canonical address while migrating a native effect to the SDK. */
-  legacyAddress?: string
-  tags?: readonly string[]
-  legacyAliases?: readonly string[]
-}): Parameter<number>
-export declare function booleanParam(options: {
-  default: boolean
-  tags?: readonly string[]
-  legacyAliases?: readonly string[]
-}): Parameter<boolean>
+export type AuthoredParameterOptions<T extends Scalar> = {
+  readonly effectiveSchema?: ScalarParameterSchema<T>
+  readonly operations?: readonly ConfigModifierType[]
+  readonly tags?: readonly string[]
+  readonly legacyAliases?: readonly string[]
+} & (
+  | { readonly default: T; readonly schema?: ScalarParameterSchema<T> }
+  | { readonly default?: T; readonly schema: ScalarParameterSchema<T> }
+)
+export declare function numberParam(
+  options: AuthoredParameterOptions<number> & {
+    /** Retain an existing canonical address while migrating a native effect to the SDK. */
+    readonly legacyAddress?: string
+  },
+): Parameter<number>
+export declare function booleanParam(options: AuthoredParameterOptions<boolean>): Parameter<boolean>
 
-export declare function stringParam(options: {
-  default: string
-  tags?: readonly string[]
-  legacyAliases?: readonly string[]
-}): Parameter<string>
+export declare function stringParam(options: AuthoredParameterOptions<string>): Parameter<string>
 
 type Parameters = Readonly<Record<string, Parameter<unknown>>>
 export interface EffectDefinition<T extends Trigger, P extends Parameters> {
@@ -294,6 +296,12 @@ export declare const values: {
 }
 
 type NumericInput = number | Value<number, Presence>
+type StringInput = string | Value<string, Presence>
+type ScalarInput = Scalar | Value<Scalar, Presence>
+type ParameterModifierArguments =
+  | [operation: 'delta', amount: NumericInput, priority?: NumericInput]
+  | [operation: 'append' | 'prepend', amount: StringInput, priority?: NumericInput]
+  | [operation: 'override', amount: ScalarInput, priority?: NumericInput]
 // Mark options treat an absent queried property as a request for the mark default.
 type DefaultedNumericInput = NumericInput | Value<number | undefined, Presence>
 type StageStrategy = 'none' | 'all' | 'positive' | 'negative'
@@ -316,14 +324,12 @@ export declare const ops: {
   /** Assign a persistent instance flag; unlike setSureHit this does not create a use-context override. */
   readonly setSkillSureHit: (value: boolean | Value<boolean, Presence>) => Operator<SkillInstance>
   /** Sample once, then replace the scoped base parameter; this is not a source-owned modifier. */
-  readonly setParameter: (catalog: ParameterCatalog, reference: string, value: NumericInput) => Operator<Pet | Player>
+  readonly setParameter: (catalog: ParameterCatalog, reference: string, value: ScalarInput) => Operator<Pet | Player>
   /** Resolve a parameter alias at construction; sample amount and priority per target at execution. */
   readonly addParameterModifier: (
     catalog: ParameterCatalog,
     reference: string,
-    operation: 'delta' | 'override',
-    amount: NumericInput,
-    priority?: NumericInput,
+    ...modifier: ParameterModifierArguments
   ) => Operator<Pet | Player>
   /** Sample amount and priority per target; match currently registered tagged parameters and bind cleanup to source marks. */
   readonly addTaggedParameterModifier: (

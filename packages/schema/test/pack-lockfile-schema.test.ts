@@ -1,5 +1,4 @@
 import { describe, expect, test } from 'vitest'
-import { Value } from '@sinclair/typebox/value'
 import { PackLockfileSchema } from '../src/packLock'
 
 describe('pack lockfile schema', () => {
@@ -38,6 +37,6 @@ describe('pack lockfile schema', () => {
       },
     }
 
-    expect(Value.Check(PackLockfileSchema, lockfile)).toBe(true)
+    expect(PackLockfileSchema.safeParse(lockfile).success).toBe(true)
   })
 })

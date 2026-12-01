@@ -8,7 +8,7 @@ import { ParameterCatalog as HostParameters } from './src/engine/content/paramet
 import type { EffectTrigger } from '@arcadia-eternity/const'
 import { defineEffects as compileGroup, type DefineEffects } from './src/engine/content/authoring/define-effects'
 import { compileEffect as compile, effectParameters as parameters } from './src/engine/content/authoring/runtime'
-import type { Trigger, Parameter, EffectDefinition } from './src/engine/content/authoring/contracts'
+import type { Trigger, Parameter, EffectDefinition, EffectFrame } from './src/engine/content/authoring/contracts'
 
 export type {
   MarkConfig,
@@ -86,7 +86,19 @@ export interface ParameterCatalog {
 }
 export const ParameterCatalog: new (...args: ConstructorParameters<typeof HostParameters>) => ParameterCatalog =
   HostParameters
-export { parameterAddress, defineParameter } from './src/engine/content/parameters'
+export {
+  parameterAddress,
+  defineParameter,
+  numberParameterSchema,
+  type ParameterDefinition,
+} from './src/engine/content/parameters'
+export {
+  scalarParameterSchema,
+  type ParameterScalar,
+  type ScalarParameterConstraint,
+  type ScalarParameterSchema,
+  type ScalarParameterSchemaSpec,
+} from './src/engine/content/scalar-parameter-schema'
 export type * from './src/engine/content/authoring/contracts'
 export type { EffectFrame as NativeEffectContext } from './src/engine/content/authoring/contracts'
 
@@ -97,7 +109,7 @@ export function compileEffect<
 >(input: EffectDefinition<T, P>): Effect<EffectTrigger> {
   return compile(input)
 }
-export const effectParameters: (effect: Effect<EffectTrigger>) => ParameterCatalog = parameters
+export const effectParameters: (effect: Effect<EffectTrigger> | EffectFrame) => ParameterCatalog = parameters
 export {
   defineEffect,
   selectFrom,

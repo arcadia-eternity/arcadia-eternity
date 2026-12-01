@@ -1,23 +1,21 @@
-import { Type, type Static } from '@sinclair/typebox'
-import { Value } from '@sinclair/typebox/value'
+import { z } from 'zod'
 import type { playerId } from '@arcadia-eternity/const'
 
-const windowsSchema = Type.Array(
-  Type.Object(
-    {
-      playerId: Type.String({ minLength: 1 }),
-      durationSec: Type.Number({ minimum: 0 }),
-      expiresAt: Type.Number({ minimum: 0 }),
-    },
-    { additionalProperties: false },
-  ),
-  { maxItems: 2 },
-)
-export type ReconnectWindow = Static<typeof windowsSchema>[number]
+const windowsSchema = z
+  .array(
+    z.strictObject({
+      playerId: z.string().min(1),
+      durationSec: z.number().nonnegative(),
+      expiresAt: z.number().nonnegative(),
+    }),
+  )
+  .max(2)
+export type ReconnectWindow = z.output<typeof windowsSchema>[number]
 
 export function readReconnectWindows(input: unknown, roster: readonly playerId[]): ReconnectWindow[] {
-  if (!Value.Check(windowsSchema, input)) throw new Error('Invalid reconnect windows')
-  const windows = input as ReconnectWindow[]
+  const parsed = windowsSchema.safeParse(input)
+  if (!parsed.success) throw new Error('Invalid reconnect windows')
+  const windows = parsed.data
   if (
     new Set(windows.map(window => window.playerId)).size !== windows.length ||
     windows.some(window => !roster.includes(window.playerId as playerId))

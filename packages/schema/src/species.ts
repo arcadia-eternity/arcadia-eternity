@@ -1,69 +1,54 @@
-import { Type, type Static } from '@sinclair/typebox'
+import { z } from 'zod'
 import { ElementSchema } from './element'
 import { withUIHint } from './uiMetadata'
 import { ContentPresentationSchema } from './presentation'
+import { uniqueStrings } from './constraints'
 
-export const LearnableSkillSchema = Type.Object({
-  skill_id: Type.String(),
-  level: Type.Number({ default: 1 }),
-  hidden: Type.Boolean({ default: false }),
+export const LearnableSkillSchema = z.object({
+  skill_id: z.string(),
+  level: z.number().default(1),
+  hidden: z.boolean().default(false),
 })
 
-export const SpeciesSchema = Type.Object({
-  id: Type.String({ minLength: 1 }),
-  num: Type.Number({ default: 0 }),
-  presentation: Type.Optional(ContentPresentationSchema),
+export const SpeciesSchema = z.object({
+  id: z.string().min(1),
+  num: z.number().default(0),
+  presentation: ContentPresentationSchema.optional(),
   element: ElementSchema,
   baseStats: withUIHint(
-    Type.Object(
-      {
-        hp: Type.Number({ default: 100 }),
-        atk: Type.Number({ default: 100 }),
-        spa: Type.Number({ default: 100 }),
-        def: Type.Number({ default: 100 }),
-        spd: Type.Number({ default: 100 }),
-        spe: Type.Number({ default: 100 }),
-      },
-      {
-        default: {
-          hp: 100,
-          atk: 100,
-          spa: 100,
-          def: 100,
-          spd: 100,
-          spe: 100,
-        },
-      },
-    ),
+    z
+      .object({
+        hp: z.number().default(100),
+        atk: z.number().default(100),
+        spa: z.number().default(100),
+        def: z.number().default(100),
+        spd: z.number().default(100),
+        spe: z.number().default(100),
+      })
+      .default({ hp: 100, atk: 100, spa: 100, def: 100, spd: 100, spe: 100 }),
     { display: 'inline' },
   ),
-  genderRatio: Type.Union([Type.Tuple([Type.Number(), Type.Number()]), Type.Null()], {
-    default: [50, 50],
-  }),
-  heightRange: Type.Tuple([Type.Number(), Type.Number()], {
-    default: [10, 20],
-  }),
-  weightRange: Type.Tuple([Type.Number(), Type.Number()], {
-    default: [10, 20],
-  }),
-  enhancementBranches: Type.Optional(Type.Array(Type.String({ minLength: 1 }), { uniqueItems: true })),
-  inheritance: Type.Optional(Type.Object({ skills: Type.Array(Type.String({ minLength: 1 }), { uniqueItems: true }) })),
-  learnable_skills: withUIHint(Type.Array(LearnableSkillSchema, { default: [] }), {
+  genderRatio: z.union([z.tuple([z.number(), z.number()]), z.null()]).default([50, 50]),
+  heightRange: z.tuple([z.number(), z.number()]).default([10, 20]),
+  weightRange: z.tuple([z.number(), z.number()]).default([10, 20]),
+  enhancementBranches: uniqueStrings(z.array(z.string().min(1))).optional(),
+  inheritance: z.object({ skills: uniqueStrings(z.array(z.string().min(1))) }).optional(),
+  learnable_skills: withUIHint(z.array(LearnableSkillSchema).default([]), {
     display: 'inline',
     itemLabel: 'skill_id',
     collapsible: true,
     collapsed: true,
   }),
-  ability: withUIHint(Type.Array(Type.String(), { default: [] }), { display: 'inline' }),
-  emblem: withUIHint(Type.Array(Type.String(), { default: [] }), { display: 'inline' }),
+  ability: withUIHint(z.array(z.string()).default([]), { display: 'inline' }),
+  emblem: withUIHint(z.array(z.string()).default([]), { display: 'inline' }),
 })
 
-export type LearnableSkill = Static<typeof LearnableSkillSchema>
+export type LearnableSkill = z.output<typeof LearnableSkillSchema>
 
-export type SpeciesSchemaType = Static<typeof SpeciesSchema>
+export type SpeciesSchemaType = z.output<typeof SpeciesSchema>
 
 /** Editable rules exclude display metadata; runtime UI schemas above accept the resolved view. */
-export const SpeciesDefinitionSchema = Type.Omit(SpeciesSchema, ['presentation'])
-export const SpeciesDataSetSchema = Type.Array(SpeciesDefinitionSchema)
+export const SpeciesDefinitionSchema = SpeciesSchema.omit({ presentation: true })
+export const SpeciesDataSetSchema = z.array(SpeciesDefinitionSchema)
 
-export type SpeciesDataSet = Static<typeof SpeciesDataSetSchema>
+export type SpeciesDataSet = z.output<typeof SpeciesDataSetSchema>

@@ -1,4 +1,4 @@
-import { Type } from '@sinclair/typebox'
+import { z } from 'zod'
 import { PlayerSchema, PetSchema, parseWithErrors, type PlayerSchemaType } from '@arcadia-eternity/schema'
 import type { ProjectTeam } from '@/components/team/library'
 import type { NativeWebBattleConfig } from './nativeBattleFactory'
@@ -8,6 +8,18 @@ import type { IBattleSystem } from '@arcadia-eternity/interface'
 import { validateEnvironmentRules } from '@arcadia-eternity/content-sdk/environment-rules'
 import type { EnvironmentRules, ServerEnvironmentContent } from '@arcadia-eternity/protocol'
 import { validateEnvironmentContent } from './serverContentValidation'
+
+const PreviewTeamSchema = z.object({
+  schemaVersion: z.literal(1),
+  id: z.string().regex(/^[a-z0-9][a-z0-9_-]{0,79}$/),
+  name: z.string().min(1).max(80),
+  team: z.array(PetSchema.omit({ id: true })).max(6),
+  version: z
+    .string()
+    .regex(/^[a-f0-9]{64}$/)
+    .nullable(),
+})
+const PreviewPlayerSchema = PlayerSchema.extend({ team: z.array(PetSchema).max(6) })
 
 /** The capability points only at a local, captured Node candidate. No UGC code enters the renderer. */
 export function previewEndpoint(value: string): string {
@@ -69,20 +81,9 @@ export async function loadAuthorPreviewSetup(value: string) {
     )
   )
     throw new Error('项目试玩配置无效，请重新准备当前项目')
-  const teams = result.teams.map(team =>
-    parseWithErrors(
-      Type.Object({
-        schemaVersion: Type.Literal(1),
-        id: Type.String({ pattern: '^[a-z0-9][a-z0-9_-]{0,79}$' }),
-        name: Type.String({ minLength: 1, maxLength: 80 }),
-        team: Type.Array(Type.Omit(PetSchema, ['id']), { maxItems: 6 }),
-        version: Type.Union([Type.String({ pattern: '^[a-f0-9]{64}$' }), Type.Null()]),
-      }),
-      team,
-    ),
-  )
+  const teams = result.teams.map(team => parseWithErrors(PreviewTeamSchema, team))
   const players = result.players.map(player =>
-    parseWithErrors(Type.Object({ ...PlayerSchema.properties, team: Type.Array(PetSchema, { maxItems: 6 }) }), {
+    parseWithErrors(PreviewPlayerSchema, {
       ...player,
       id: player.id ?? nanoid(),
       team: player.team.map(pet => ({ ...pet, id: pet.id ?? nanoid() })),

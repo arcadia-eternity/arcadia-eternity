@@ -1,5 +1,5 @@
 import { afterEach, beforeAll, expect, it, vi } from 'vitest'
-import { Type } from '@sinclair/typebox'
+import { z } from 'zod'
 import {
   addMark,
   consumeMarkStacks,
@@ -40,8 +40,8 @@ function fixture() {
     stackStrategy: StackStrategy.stack,
     mutexGroup: 'heat',
   })
-  const ratio = Type.Number({ minimum: 0, maximum: 1, default: 0.2 })
-  const params = defineMarkInstanceParams(base, Type.Object({ ratio }, { additionalProperties: false }), {
+  const ratio = z.number().min(0).max(1).prefault(0.2)
+  const params = defineMarkInstanceParams(base, z.strictObject({ ratio }), {
     ratio: { effectiveSchema: ratio, operations: [ConfigModifierType.delta] },
   })
   params.parameters.install(f.battle.configSystem)
@@ -80,6 +80,22 @@ it('copies normalized arguments and installs them before OnMarkCreated, before i
   expect(() => f.add({ extra: 1 })).toThrow()
   expect(() => f.add({ ratio: 2 })).toThrow()
   expect(() => f.params.normalize(null)).toThrow()
+})
+
+it('isolates mark normalization and capture from edits to the returned schema and public slots', () => {
+  const { params } = fixture()
+  const authored = params.schema.shape.ratio.unwrap()
+  const effective = (params.publicParams.ratio.effectiveSchema as typeof params.schema.shape.ratio).unwrap()
+  expect(Reflect.set(authored.def.checks![1]._zod.def, 'value', 2)).toBe(true)
+  expect(Reflect.set(effective.def.checks![1]._zod.def, 'value', 3)).toBe(true)
+  expect(params.schema.safeParse({ ratio: 2 }).success).toBe(true)
+  expect(effective.safeParse(3).success).toBe(true)
+  expect(() => params.normalize({ ratio: 2 })).toThrow('Invalid content parameters')
+  expect(() => params.capture({ ratio: 3 })).toThrow('Invalid content parameters')
+  expect(Reflect.set(effective.def.checks![1]._zod.def, 'value', 0.1)).toBe(true)
+  expect(effective.safeParse(1).success).toBe(false)
+  expect(params.normalize({})).toEqual({ ratio: 0.2 })
+  expect(params.capture({ ratio: 1 })).toEqual({ ratio: 1 })
 })
 
 it('merges equal base parameters despite effective modifiers and keeps the existing instance', () => {

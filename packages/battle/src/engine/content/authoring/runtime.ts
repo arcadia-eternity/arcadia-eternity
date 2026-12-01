@@ -13,7 +13,9 @@ import {
 } from '../../phase/damage'
 import { deferSkillDamage } from '../../phase/skill'
 import { nanoid } from 'nanoid'
-import type { TSchema } from '@sinclair/typebox'
+import type { ZodType } from 'zod'
+import { isParameterScalar } from '../parameters'
+import type { ParameterScalar } from '../scalar-parameter-schema'
 import { ConfigModifier, ConfigDurationType, ConfigModifierType, PhaseType } from '../../config'
 import { Modifier, DurationType } from '../../attributeSystem'
 import {
@@ -161,9 +163,9 @@ export function registerEffect(catalog: SnapshotCatalog, effect: Effect<EffectTr
 export function hasAuthoredParameters(effect: object): boolean {
   return compiledParameters.has(effect)
 }
-/** Install in each new battle; restored configuration already contains the saved parameter state. */
+/** Resolve the effect's catalog from its compiled definition or the current callback frame. */
 export function effectParameters(effect: object) {
-  const parameters = compiledParameters.get(effect)
+  const parameters = compiledParameters.get(effect) ?? frameParameters.get(effect as Frame)
   if (!parameters) throw new Error('Expected an authored effect')
   return parameters.catalog
 }
@@ -682,24 +684,13 @@ export const defineEffect: typeof C.defineEffect = definition =>
     parameters: definition.parameters ? Object.freeze({ ...definition.parameters }) : undefined,
     bindings: definition.bindings ? Object.freeze({ ...definition.bindings }) : undefined,
   })
-export const numberParam: typeof C.numberParam = options => {
-  if (!Number.isFinite(options.default)) throw new Error('Non-finite parameter default')
-  return parameter<number>(options)
-}
-export const booleanParam: typeof C.booleanParam = options => {
-  if (typeof options.default !== 'boolean') throw new Error('Expected boolean parameter default')
-  return parameter<boolean>(options)
-}
-export const stringParam: typeof C.stringParam = options => {
-  if (typeof options.default !== 'string') throw new Error('Expected string parameter default')
-  return parameter<string>(options)
-}
-function parameter<T extends number | boolean | string>(options: {
-  default: T
-  legacyAddress?: string
-  tags?: readonly string[]
-  legacyAliases?: readonly string[]
-}): C.Parameter<T> {
+export const numberParam: typeof C.numberParam = options => parameter<number>(options, 'number')
+export const booleanParam: typeof C.booleanParam = options => parameter<boolean>(options, 'boolean')
+export const stringParam: typeof C.stringParam = options => parameter<string>(options, 'string')
+function parameter<T extends ParameterScalar>(
+  options: C.AuthoredParameterOptions<T> & { readonly legacyAddress?: string },
+  kind: Parameters<typeof declareParameter>[2],
+): C.Parameter<T> {
   const result: C.Parameter<T> = Object.freeze(
     Object.assign(
       value<T>(ctx => {
@@ -711,7 +702,7 @@ function parameter<T extends number | boolean | string>(options: {
       { parameter: true as const },
     ),
   )
-  declareParameter(result, options)
+  declareParameter(result, options, kind)
   return result
 }
 
@@ -941,7 +932,12 @@ function addAttributeModifier<T extends Pet | SkillInstance>(
 function parameterModifier(
   amount: Parameters<typeof C.ops.addParameterModifier>[3],
   priority: Parameters<typeof C.ops.addParameterModifier>[4],
-  install: (source: EffectContext<EffectTrigger>, target: Pet | Player, value: number, rank: number) => () => void,
+  install: (
+    source: EffectContext<EffectTrigger>,
+    target: Pet | Player,
+    value: ParameterScalar,
+    rank: number,
+  ) => () => void,
 ): C.Operator<Pet | Player> {
   return (ctx, selected) => {
     for (const target of selected) {
@@ -949,7 +945,7 @@ function parameterModifier(
       const value = read(ctx, amount),
         rank = read(ctx, priority) ?? 0
       if (value === undefined) continue
-      if (typeof value !== 'number' || !Number.isFinite(value) || typeof rank !== 'number' || !Number.isFinite(rank))
+      if (!isParameterScalar(value) || typeof rank !== 'number' || !Number.isFinite(rank))
         throw new Error('Expected finite parameter modifier input')
       assertWriteTarget(ctx, target)
       const source = engine(ctx)
@@ -1360,33 +1356,37 @@ const operatorFactories: OperatorFactories = {
       for (const target of selected) assertWriteTarget(ctx, target)
       const value = read(ctx, amount)
       if (value === undefined) return
-      if (typeof value !== 'number' || !Number.isFinite(value)) throw new Error('Expected finite parameter value')
+      if (!isParameterScalar(value)) throw new Error('Expected finite parameter value')
       for (const target of selected) assertWriteTarget(ctx, target)
       for (const target of selected) catalog.set(engine(ctx).battle.configSystem, address, value, target)
     }
   },
   addParameterModifier: (catalog, reference, operation, amount, priority = 0) => {
     const address = catalog.addressOf(reference)
-    return parameterModifier(amount, priority, (source, target, value, rank) =>
-      catalog.modify(
+    if (!Object.hasOwn(ConfigModifierType, operation)) throw new Error('Invalid parameter modifier operation')
+    return parameterModifier(amount, priority, (source, target, value, rank) => {
+      if (operation !== 'override' && typeof value !== (operation === 'delta' ? 'number' : 'string'))
+        throw new Error('Invalid parameter modifier value')
+      return catalog.modify(
         source.battle.configSystem,
         address,
         new ConfigModifier(
           ConfigDurationType.binding,
           nanoid(),
           value,
-          operation === 'delta' ? ConfigModifierType.delta : ConfigModifierType.override,
+          ConfigModifierType[operation],
           rank,
           source.source,
         ),
         target,
-      ),
-    )
+      )
+    })
   },
   addTaggedParameterModifier: (tag, operation, amount, priority = 0) => {
     if (!tag) throw new Error('Expected parameter tag')
-    return parameterModifier(amount, priority, (source, target, value, rank) =>
-      source.battle.configSystem.addTaggedConfigModifierSingle(
+    return parameterModifier(amount, priority, (source, target, value, rank) => {
+      if (typeof value !== 'number') throw new Error('Expected finite parameter modifier input')
+      return source.battle.configSystem.addTaggedConfigModifierSingle(
         tag,
         operation === 'delta' ? ConfigModifierType.delta : ConfigModifierType.override,
         value,
@@ -1394,8 +1394,8 @@ const operatorFactories: OperatorFactories = {
         ConfigDurationType.binding,
         source.source,
         target,
-      ),
-    )
+      )
+    })
   },
   bindTaggedParameter: input => {
     const options = { ...input }
@@ -1461,7 +1461,8 @@ const operatorFactories: OperatorFactories = {
   bindSkillAttribute: input => bindAttributeOperator<SkillInstance>(input),
 }
 /** Guard at invocation: authors may retain an operator or invoke it without a Selector. */
-export const ops = Object.fromEntries(
+// The factory map checks each implementation before the entry conversion erases its types.
+export const ops: typeof C.ops = Object.fromEntries(
   Object.entries(operatorFactories).map(([name, factory]) => [
     name,
     (...args: never[]) => {
@@ -1475,7 +1476,7 @@ export const ops = Object.fromEntries(
       return guarded
     },
   ]),
-) as typeof C.ops
+) as unknown as typeof C.ops
 function bindAttributeOperator<T extends Pet | SkillInstance>(
   input: C.AttributeBindingOptions<`${keyof Pet['stat']}` | 'power' | 'rage' | 'priority'>,
 ): C.Operator<T> {
@@ -1514,7 +1515,7 @@ export function compileEffect<
     readonly source?:
       | { readonly kind: 'skill'; readonly id: string }
       | { readonly kind: 'petMark'; readonly id: string; readonly mark: BaseMark }
-    readonly parameterSchemas?: Readonly<Record<string, TSchema>>
+    readonly parameterSchemas?: Readonly<Record<string, ZodType>>
     readonly rejectLegacyAliases?: boolean
     readonly parameterValues?: Readonly<Record<string, string | number | boolean>>
   } = {},

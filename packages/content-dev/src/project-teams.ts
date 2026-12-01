@@ -5,7 +5,8 @@ import { z } from 'zod'
 import { errorMessage } from './types.ts'
 
 const validId = /^[a-z0-9][a-z0-9_-]{0,79}$/
-const petKeys = Object.keys(PetSchema.properties).filter(key => key !== 'id')
+export const portablePetSchema = PetSchema.omit({ id: true }).strict()
+const petKeys = new Set(Object.keys(portablePetSchema.shape))
 function invalid(message: string): never {
   throw new WorkspaceError('TEAM_INVALID', message)
 }
@@ -24,21 +25,11 @@ export const teamEnvelopeSchema = z
     team: z.array(z.unknown()).max(6),
   })
   .strict()
-export const portablePetSchema: Record<string, unknown> = {
-  ...PetSchema,
-  properties: Object.fromEntries(petKeys.map(key => [key, (PetSchema.properties as Record<string, unknown>)[key]])),
-  required: PetSchema.required.filter(key => key !== 'id'),
-  additionalProperties: false,
-}
 const portablePetInputSchema = z.record(z.string(), z.unknown()).transform((value, context) => {
   try {
-    if (Object.keys(value).some(key => !petKeys.includes(key))) throw new Error('精灵配置包含运行时编号或未知字段')
-    const parsed = parseWithErrors(PetSchema, { ...value, id: '0'.repeat(21) })
-    return Object.fromEntries(
-      petKeys
-        .filter(key => (parsed as Record<string, unknown>)[key] !== undefined)
-        .map(key => [key, (parsed as Record<string, unknown>)[key]]),
-    )
+    if (Object.keys(value).some(key => !petKeys.has(key))) throw new Error('精灵配置包含运行时编号或未知字段')
+    const parsed = parseWithErrors(portablePetSchema, value)
+    return Object.fromEntries(Object.entries(parsed).filter(([, field]) => field !== undefined))
   } catch (error) {
     context.addIssue({ code: z.ZodIssueCode.custom, message: errorMessage(error) })
     return z.NEVER

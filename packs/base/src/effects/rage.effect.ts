@@ -1,5 +1,4 @@
 import { effectGroup } from '@arcadia-eternity/battle/effect-loading'
-import { Type } from '@sinclair/typebox'
 import {
   EffectTrigger,
   compileEffect,
@@ -9,6 +8,7 @@ import {
   numberParam,
   ConfigModifierType,
   defineParameter,
+  numberParameterSchema,
   parameterAddress,
   ParameterCatalog,
 } from '@arcadia-eternity/battle/authoring'
@@ -16,8 +16,8 @@ import {
 const id = 'effect_skill_add_rage_20_if_rage_below_40'
 const value = defineParameter({
   address: parameterAddress(id, 'add-rage', 'value'),
-  schema: Type.Number({ default: 20 }),
-  effectiveSchema: Type.Number(),
+  schema: numberParameterSchema(20),
+  effectiveSchema: numberParameterSchema(),
   value: 20,
   operations: [ConfigModifierType.delta, ConfigModifierType.override],
   aliases: [`${id}.add_rage_value`],

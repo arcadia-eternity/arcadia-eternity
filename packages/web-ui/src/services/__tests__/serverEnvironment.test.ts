@@ -39,6 +39,12 @@ const fake = (resource = bytes, displayed: unknown = content) =>
   }) as unknown as typeof fetch
 
 describe('server environment display readiness', () => {
+  it('rejects a display catalog that omits a resolved species field', async () => {
+    const { ability: _ability, ...species } = content.species[0]
+    await expect(
+      prepareServerEnvironment('https://server-a.test', descriptor, fake(bytes, { ...content, species: [species] })),
+    ).rejects.toThrow('服务器环境内容格式不正确或超过限制')
+  })
   it('preserves advertised execution policy and rejects unknown policy values', async () => {
     const peer = { ...descriptor, executionPolicy: 'peer', peerRevision: 'captured-peer-materials' }
     const request = vi.fn(async () => new Response(JSON.stringify({ protocolVersion: 1, environments: [peer] })))

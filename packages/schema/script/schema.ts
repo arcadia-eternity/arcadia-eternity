@@ -1,27 +1,24 @@
-import fs from 'fs/promises'
-import path from 'path'
-import type { TSchema } from '@sinclair/typebox'
+import { mkdir, writeFile } from 'node:fs/promises'
+import { Element } from '@arcadia-eternity/const'
+import { format, resolveConfig } from 'prettier'
+import { z } from 'zod'
 import {
-  PresentationDataSetSchema,
-  ResourceDataSetSchema,
   AssetLockSchema,
   AssetManifestSchema,
+  ElementSchema,
+  MarkConfigSchema,
   MarkDataSetSchema,
   PackLockSchema,
   PackLockfileSchema,
   PackManifestSchema,
+  PresentationDataSetSchema,
+  ResourceDataSetSchema,
   SkillDataSetSchema,
+  SkillDefinitionSchema,
   SpeciesDataSetSchema,
 } from '..'
-import { fileURLToPath } from 'node:url'
-import { dirname, join } from 'node:path'
 
-// 获取当前文件的 __dirname
-const __filename = fileURLToPath(import.meta.url)
-const __dirname = dirname(__filename)
-
-// 定义文件名前缀与 Schema 的映射关系
-const SCHEMA_MAP: Record<string, TSchema> = {
+const SCHEMA_MAP = {
   presentation: PresentationDataSetSchema,
   resource: ResourceDataSetSchema,
   mark: MarkDataSetSchema,
@@ -32,49 +29,43 @@ const SCHEMA_MAP: Record<string, TSchema> = {
   'pack-lockfile': PackLockfileSchema,
   assets: AssetManifestSchema,
   'asset-lock': AssetLockSchema,
-}
+} satisfies Record<string, z.ZodType>
 
-// 创建目录（如果不存在）
-async function ensureDir(dirPath: string) {
-  try {
-    await fs.access(dirPath)
-  } catch {
-    await fs.mkdir(dirPath, { recursive: true })
-  }
-}
-
-// 生成 JSON Schema 并保存到文件
 async function generateJsonSchema() {
-  const schemaDir = join(__dirname, '../schema')
-  await ensureDir(schemaDir)
+  const schemaDir = new URL('../schema/', import.meta.url)
+  await mkdir(schemaDir, { recursive: true })
+  const prettierConfig = await resolveConfig(import.meta.url)
 
-  // 为每个 Schema 生成独立的 JSON Schema 文件
-  const uniqueSchemas = new Map<string, TSchema>()
-  Object.entries(SCHEMA_MAP).forEach(([prefix, schema]) => {
-    const schemaName = `${prefix}.schema.json`
-    if (!uniqueSchemas.has(schemaName)) {
-      uniqueSchemas.set(schemaName, schema)
-    }
-  })
+  for (const [name, schema] of Object.entries(SCHEMA_MAP)) {
+    const jsonSchema = z.toJSONSchema(schema, {
+      target: 'draft-2020-12',
+      override: ({ zodSchema, jsonSchema }) => {
+        // Ordinary objects accept extra author fields and strip them while parsing.
+        if (zodSchema instanceof z.ZodObject && !zodSchema.def.catchall) delete jsonSchema.additionalProperties
+        // An authored mark config can omit every field with a runtime default.
+        if (zodSchema === MarkConfigSchema) {
+          delete jsonSchema.required
+          jsonSchema.additionalProperties = {}
+        }
+        // Keep the existing base-pack editor requirements and element completions.
+        if (zodSchema === SkillDefinitionSchema) {
+          jsonSchema.required = ['id', 'element', 'category', 'power', 'rage', 'accuracy']
+        }
+        if (zodSchema === ElementSchema) jsonSchema.enum = Object.values(Element)
+        if ((name === 'skill' || name === 'mark') && jsonSchema.type === 'integer') {
+          jsonSchema.minimum ??= Number.MIN_SAFE_INTEGER
+          jsonSchema.maximum ??= Number.MAX_SAFE_INTEGER
+        }
+      },
+    })
 
-  for (const [schemaName, schema] of uniqueSchemas) {
-    // TypeBox schemas are already JSON Schema compatible
-    const jsonSchema = schema
-
-    const schemaPath = path.join(schemaDir, schemaName)
-    await fs.writeFile(schemaPath, JSON.stringify(jsonSchema, null, 2))
-    console.log(`[📄] Generated schema: ${schemaPath}`)
+    const schemaPath = new URL(`${name}.schema.json`, schemaDir)
+    await writeFile(schemaPath, await format(JSON.stringify(jsonSchema), { ...prettierConfig, parser: 'json' }))
+    console.log(`[📄] Generated schema: ${schemaPath.pathname}`)
   }
 }
-// 主流程
-async function main() {
-  try {
-    await generateJsonSchema() // 先生成 Schema
-  } catch (err) {
-    console.error('[🔥] Fatal error:', err instanceof Error ? err.message : err)
-    process.exit(1)
-  }
-}
 
-// 执行
-main()
+generateJsonSchema().catch(error => {
+  console.error('[🔥] Fatal error:', error instanceof Error ? error.message : error)
+  process.exitCode = 1
+})

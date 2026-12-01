@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, ref, shallowRef, watch } from 'vue'
-import { Value } from '@sinclair/typebox/value'
+import { clone } from 'jsondiffpatch'
+import { canonical } from '@arcadia-eternity/local-profile'
 import { RouterLink, useRouter } from 'vue-router'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import { nanoid } from 'nanoid'
@@ -32,7 +33,7 @@ const draft = computed(() =>
 type DraftTeam = { name: string; pets: PetSchemaType[] }
 const lastImport = shallowRef<{ key: string; before: DraftTeam; after: DraftTeam }>()
 function draftMatches(team: DraftTeam, snapshot: DraftTeam) {
-  return team.name === snapshot.name && Value.Equal(team.pets, snapshot.pets)
+  return team.name === snapshot.name && canonical(team.pets) === canonical(snapshot.pets)
 }
 const canUndoImport = computed(
   () => !!draft.value && lastImport.value?.key === draft.value.key && draftMatches(draft.value, lastImport.value.after),
@@ -45,7 +46,7 @@ watch(
 )
 function undoImport() {
   if (!ready.value || !draft.value || !lastImport.value || !canUndoImport.value) return
-  Object.assign(draft.value, Value.Clone(lastImport.value.before))
+  Object.assign(draft.value, structuredClone(lastImport.value.before))
   lastImport.value = undefined
 }
 const origin = computed(() => {
@@ -120,7 +121,7 @@ const delegate: TeamEditorDelegate = {
   async importTeam() {
     const target = draft.value
     if (!target) return
-    const before = Value.Clone({ name: target.name, pets: target.pets })
+    const before = { name: target.name, pets: clone(target.pets) as PetSchemaType[] }
     try {
       const imported = await chooseTeamFile()
       if (!imported || target !== draft.value || !ready.value) return
@@ -136,7 +137,7 @@ const delegate: TeamEditorDelegate = {
       if (target !== draft.value || !ready.value) return
       if (!draftMatches(target, before)) throw new Error('本场队伍已修改，请重新导入')
       const after = { name: imported.name, pets }
-      lastImport.value = { key: target.key, before, after: Value.Clone(after) }
+      lastImport.value = { key: target.key, before, after: structuredClone(after) }
       Object.assign(target, after)
     } catch (error) {
       if (error !== 'cancel' && error !== 'close')

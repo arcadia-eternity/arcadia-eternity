@@ -1,59 +1,53 @@
-import { Type, type Static } from '@sinclair/typebox'
+import { z } from 'zod'
 
-export const LockProvenanceSchema = Type.Union([
-  Type.Literal('npm'),
-  Type.Literal('workspace'),
-  Type.Literal('file'),
-  Type.Literal('git'),
-  Type.Literal('http'),
-  Type.Literal('builtin'),
-  Type.Literal('unknown'),
-])
+const nonempty = z.string().min(1)
+const key = z.string()
 
-export const LockPackageKindSchema = Type.Union([Type.Literal('data'), Type.Literal('asset')])
+export const LockProvenanceSchema = z.enum(['npm', 'workspace', 'file', 'git', 'http', 'builtin', 'unknown'])
+export const LockPackageKindSchema = z.enum(['data', 'asset'])
 
-export const LockResolutionSchema = Type.Object({
-  integrity: Type.Optional(Type.String({ minLength: 1 })),
-  resolved: Type.Optional(Type.String({ minLength: 1 })),
-  tarball: Type.Optional(Type.String({ minLength: 1 })),
-  path: Type.Optional(Type.String({ minLength: 1 })),
-  commit: Type.Optional(Type.String({ minLength: 1 })),
+export const LockResolutionSchema = z.object({
+  integrity: nonempty.optional(),
+  resolved: nonempty.optional(),
+  tarball: nonempty.optional(),
+  path: nonempty.optional(),
+  commit: nonempty.optional(),
 })
 
-export const LockImporterDependencySchema = Type.Object({
-  specifier: Type.String({ minLength: 1 }),
-  version: Type.String({ minLength: 1 }),
-  packageKey: Type.String({ minLength: 1 }),
+export const LockImporterDependencySchema = z.object({
+  specifier: nonempty,
+  version: nonempty,
+  packageKey: nonempty,
 })
 
-export const LockImporterSnapshotSchema = Type.Object({
-  specifiers: Type.Optional(Type.Record(Type.String({ minLength: 1 }), Type.String({ minLength: 1 }))),
-  dependencies: Type.Optional(Type.Record(Type.String({ minLength: 1 }), LockImporterDependencySchema)),
+export const LockImporterSnapshotSchema = z.object({
+  specifiers: z.record(key, nonempty).optional(),
+  dependencies: z.record(key, LockImporterDependencySchema).optional(),
 })
 
-export const LockPackageSnapshotSchema = Type.Object({
-  name: Type.String({ minLength: 1 }),
-  version: Type.String({ minLength: 1 }),
+export const LockPackageSnapshotSchema = z.object({
+  name: nonempty,
+  version: nonempty,
   kind: LockPackageKindSchema,
-  engine: Type.String({ minLength: 1 }),
-  source: Type.String({ minLength: 1 }),
-  entry: Type.String({ minLength: 1 }),
+  engine: nonempty,
+  source: nonempty,
+  entry: nonempty,
   provenance: LockProvenanceSchema,
-  resolution: Type.Optional(LockResolutionSchema),
-  dependencies: Type.Optional(Type.Record(Type.String({ minLength: 1 }), Type.String({ minLength: 1 }))),
+  resolution: LockResolutionSchema.optional(),
+  dependencies: z.record(key, nonempty).optional(),
 })
 
-export const PackLockfileSchema = Type.Object({
-  lockfileVersion: Type.Literal(1),
-  generatedAt: Type.String({ minLength: 1 }),
-  importers: Type.Record(Type.String({ minLength: 1 }), LockImporterSnapshotSchema),
-  packages: Type.Record(Type.String({ minLength: 1 }), LockPackageSnapshotSchema),
+export const PackLockfileSchema = z.object({
+  lockfileVersion: z.literal(1),
+  generatedAt: nonempty,
+  importers: z.record(key, LockImporterSnapshotSchema),
+  packages: z.record(key, LockPackageSnapshotSchema),
 })
 
-export type LockProvenance = Static<typeof LockProvenanceSchema>
-export type LockPackageKind = Static<typeof LockPackageKindSchema>
-export type LockResolution = Static<typeof LockResolutionSchema>
-export type LockImporterDependency = Static<typeof LockImporterDependencySchema>
-export type LockImporterSnapshot = Static<typeof LockImporterSnapshotSchema>
-export type LockPackageSnapshot = Static<typeof LockPackageSnapshotSchema>
-export type PackLockfile = Static<typeof PackLockfileSchema>
+export type LockProvenance = z.output<typeof LockProvenanceSchema>
+export type LockPackageKind = z.output<typeof LockPackageKindSchema>
+export type LockResolution = z.output<typeof LockResolutionSchema>
+export type LockImporterDependency = z.output<typeof LockImporterDependencySchema>
+export type LockImporterSnapshot = z.output<typeof LockImporterSnapshotSchema>
+export type LockPackageSnapshot = z.output<typeof LockPackageSnapshotSchema>
+export type PackLockfile = z.output<typeof PackLockfileSchema>

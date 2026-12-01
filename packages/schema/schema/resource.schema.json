@@ -1,43 +1,17 @@
 {
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
   "type": "array",
   "items": {
-    "additionalProperties": false,
     "type": "object",
-    "required": ["id", "kind", "source"],
     "properties": {
-      "id": {
-        "pattern": "^[a-zA-Z0-9][a-zA-Z0-9_.:-]*$",
-        "type": "string"
-      },
-      "kind": {
-        "anyOf": [
-          {
-            "const": "image",
-            "type": "string"
-          },
-          {
-            "const": "audio",
-            "type": "string"
-          },
-          {
-            "const": "swf",
-            "type": "string"
-          }
-        ]
-      },
-      "source": {
-        "minLength": 1,
-        "type": "string"
-      },
-      "name": {
-        "type": "string"
-      },
-      "tags": {
-        "type": "array",
-        "items": {
-          "type": "string"
-        }
-      }
-    }
+      "id": { "type": "string", "pattern": "^[a-zA-Z0-9][a-zA-Z0-9_.:-]*$" },
+      "kind": { "type": "string", "enum": ["image", "audio", "swf"] },
+      "sha256": { "type": "string", "pattern": "^[a-f0-9]{64}$" },
+      "source": { "type": "string", "minLength": 1 },
+      "name": { "type": "string" },
+      "tags": { "type": "array", "items": { "type": "string" } }
+    },
+    "required": ["id", "kind", "source"],
+    "additionalProperties": false
   }
 }
