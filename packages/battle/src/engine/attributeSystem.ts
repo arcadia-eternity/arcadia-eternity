@@ -1,6 +1,7 @@
 import { getDamageEvaluation } from './phase/damage'
 import { applyNumericModifier, type NumericModifierOperation } from './modifierMath'
 import { ExecutionBudgetExceeded } from './execution/budget'
+import type { SignedStageWrite, StoredStageLevel } from './numericDomain'
 import { rememberModifierCleanup, describeCleanup, deactivateCleanup, noopCleanup } from './snapshotBindings'
 // attribute-system.ts
 import { Signal, ReactiveValue, derived, isReactiveValue, describeValue, isStrictValueRead } from './reactiveValue'
@@ -26,6 +27,12 @@ export function ref<T>(initialValue: T): Signal<T> {
 }
 
 type AttributeKey = string
+type AttributeValue = number | boolean | string
+type BaseAttributeWrite<T, Key, Value> = T extends LevelAttributes
+  ? 'level' extends Key
+    ? SignedStageWrite<Value>
+    : unknown
+  : unknown
 // type Modifier = <T extends number | boolean | string>(base: T) => T
 export enum DurationType {
   instant = 'instant',
@@ -362,7 +369,13 @@ export class AttributeSystem<T extends AttributeData> {
     this.modifiers.clear()
     this.subscriptions.clear()
     this.subscriptionCleanups.clear()
-    for (const [key, value] of state.base) this.registerBaseAttribute(String(key), value)
+    // Hydration replays historical values after the snapshot has erased their attribute types.
+    for (const [key, value] of state.base) {
+      this.registerBaseAttribute<string, AttributeValue>(
+        String(key),
+        value as AttributeValue & BaseAttributeWrite<T, string, AttributeValue>,
+      )
+    }
     this.fallbackValues = new Map(state.fallback)
     this.maxCalculationDepth = state.maxDepth
     this.dependencyGraph = new Map(state.dependencies)
@@ -514,7 +527,10 @@ export class AttributeSystem<T extends AttributeData> {
   }
 
   // 注册基础属性
-  registerBaseAttribute(key: AttributeKey, initialValue: number | boolean | string) {
+  registerBaseAttribute<Key extends AttributeKey, Value extends AttributeValue>(
+    key: Key,
+    initialValue: Value & NoInfer<BaseAttributeWrite<T, Key, Value>>,
+  ): void {
     if (this.isDestroyed) {
       throw new Error(`Cannot register attribute on destroyed AttributeSystem ${this.objectId}`)
     }
@@ -855,7 +871,10 @@ export class AttributeSystem<T extends AttributeData> {
   }
 
   // 更新基础值（如等级变化）
-  updateBaseValue(key: AttributeKey, value: number | boolean | string) {
+  updateBaseValue<Key extends AttributeKey, Value extends AttributeValue>(
+    key: Key,
+    value: Value & NoInfer<BaseAttributeWrite<T, Key, Value>>,
+  ): void {
     if (getDamageEvaluation()) throw new Error('Cannot change attributes during damage evaluation')
     this.baseAttributes.get(key)!.next(value)
     // Update fallback value when base value changes
@@ -1294,7 +1313,7 @@ export interface MarkAttributes extends AttributeData {
 }
 
 export interface LevelAttributes extends AttributeData {
-  level: number
+  level: StoredStageLevel
 }
 
 export interface SkillAttributes extends AttributeData {

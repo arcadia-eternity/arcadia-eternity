@@ -119,13 +119,13 @@ export class XiaojieEffects {
         triggers: [EffectTrigger.OnDamageReplacement],
         priority: 0,
         when: conditions.all(conditions.selfBeDamaged, physicalDamage),
-        apply: contexts.damage.apply(ops.preventDamage({ fraction: 0.5, stacks: 1 })),
+        apply: contexts.damage.apply(ops.preventDamageFraction(0.5, 1)),
       },
       effect_mark_prevent_special_damage_50_percent_consume_1_stack: {
         triggers: [EffectTrigger.OnDamageReplacement],
         priority: 0,
         when: conditions.all(conditions.selfBeDamaged, specialDamage),
-        apply: contexts.damage.apply(ops.preventDamage({ fraction: 0.5, stacks: 1 })),
+        apply: contexts.damage.apply(ops.preventDamageFraction(0.5, 1)),
       },
       effect_mark_add_mark_self_wushuangli_by_half_attack_hp_loss_and_remove_wushuangshi: {
         triggers: [EffectTrigger.OnDamage],

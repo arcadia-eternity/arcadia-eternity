@@ -487,6 +487,8 @@ export function assertEvaluationOperation(operation: string, selected: readonly 
           'setDamageThreshold',
           'replaceDamageWithHeal',
           'preventDamage',
+          'preventDamagePoints',
+          'preventDamageFraction',
           'surviveDamage',
           'redirectDamage',
         ].includes(operation) &&

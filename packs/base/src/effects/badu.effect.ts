@@ -2,6 +2,7 @@ import {
   actions,
   conditions,
   contexts,
+  damagePoints,
   defineEffects,
   EffectTrigger,
   numberParam,
@@ -152,7 +153,11 @@ export class BaduEffects {
         triggers: [EffectTrigger.OnDamageReplacement],
         when: conditions.all(conditions.selfBeDamaged, physicalOrSpecialDamage),
         apply: contexts.damage.apply(
-          ops.preventDamage({ amount: targets.ownerPet.first().map(pet => pet.currentRage * 2), stacks: 1 }),
+          // Rage can be fractional. Floor the damage amount as the legacy resolver did.
+          ops.preventDamagePoints(
+            targets.ownerPet.first().map(pet => damagePoints(Math.floor(pet.currentRage * 2))),
+            1,
+          ),
         ),
       },
       effect_mark_add_rage_10_on_hit_while_active: {

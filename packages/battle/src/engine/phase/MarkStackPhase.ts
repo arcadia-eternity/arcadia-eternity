@@ -2,7 +2,8 @@ import { removeMark, unbindStatStage } from './RemoveMarkPhase'
 import { StackStrategy, EffectTrigger, BattleMessageType, type markId } from '@arcadia-eternity/const'
 import type { Battle } from '../battle'
 import { RemoveMarkContext, type StackContext } from '../context'
-import { CreateStatStageMark, StatLevelMarkInstanceImpl, type MarkInstance } from '../mark'
+import { BaseStatLevelMark, StatLevelMarkInstanceImpl, type MarkInstance } from '../mark'
+import { computedStageLevel, type ComputedStageLevel } from '../numericDomain'
 import { Pet } from '../pet'
 import { bindStatStage } from './AddMarkPhase'
 import { SynchronousPhase } from './base'
@@ -37,7 +38,7 @@ export class MarkStackPhase extends SynchronousPhase<StackContext> {
 
     // Handle StatLevel marks with special logic
     if (existingMark instanceof StatLevelMarkInstanceImpl && newMark instanceof StatLevelMarkInstanceImpl) {
-      const level = Math.max(-6, Math.min(6, existingMark.level + newMark.level))
+      const level = Math.max(-6, Math.min(6, existingMark.level + newMark.level)) as ComputedStageLevel
       if (level === 0) {
         removeMark(new RemoveMarkContext(context, existingMark))
         return
@@ -45,12 +46,12 @@ export class MarkStackPhase extends SynchronousPhase<StackContext> {
       const owner = existingMark.owner
       let updated = existingMark
       if (Math.sign(existingMark.level) === Math.sign(level)) {
-        existingMark.level = level
+        existingMark[computedStageLevel](level)
       } else {
         if (!owner) return
-        const base = CreateStatStageMark(existingMark.base.statType, level)
+        const base = BaseStatLevelMark[computedStageLevel](existingMark.statType, level)
         updated = base.createInstance({ id: battle.allocateEventId('mark') as markId })
-        updated.level = level
+        updated[computedStageLevel](level)
         updated.duration = existingMark.duration
         updated.config = { ...existingMark.config }
         updated.setOwner(owner, battle.emitter)

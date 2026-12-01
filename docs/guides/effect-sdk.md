@@ -43,9 +43,24 @@ export class HealOnHit {
 | 怒气变化                     | `ops.addRage(amount)`、`ops.reduceRage(amount)`                                                  |
 | 印记生命周期                 | `ops.addMark(mark)`、`ops.removeMark()`、`ops.consumeStacks(amount)`、`ops.transferMarks(marks)` |
 | 当前伤害提案                 | `context.ops.modifyDamage(event, { percent, delta })`                                            |
+| 防止伤害                     | `ops.preventDamagePoints(7)`、`ops.preventDamageFraction(0.5)`                                   |
 | 读取参数、抽样               | `context.read(params.amount)`、`context.read(values.randomInt(min, max))`                        |
 
 选择器可以直接执行操作，例如 `targets.ownerPet.apply(ops.heal(20))(context)`。已有目标时，可写 `ops.heal(20)(context, [target])`。随机整数使用本局 RNG，包含两个端点。
+
+### 能力等级
+
+`ops.changeStatStage('atk', -1)` 将攻击能力等级降低一级。`ops.setStatLevelMarkLevel(-2)` 将待添加的能力等级印记设为 −2 级，并同步将层数设为 2。这两个操作接受正数、负数或零，但输入必须是安全整数。
+
+可以直接传入整数字面量。动态计算出的等级变化量用 `stageDelta(amount)` 校验，待添加印记的等级用 `stageLevel(level)` 校验。查询可用 `value.map(stageDelta)` 或 `value.map(stageLevel)`。查询没有结果时跳过操作。伤害和属性百分比等连续数值仍可使用有限小数。
+
+### 防止伤害
+
+在 `OnDamageReplacement` 或 `Shield` 回调中，用 `contexts.damage.apply(ops.preventDamagePoints(7))(context)` 防止 7 点伤害。点数须为非负安全整数。可以直接传入符合要求的整数字面量，动态数值用 `damagePoints(value)` 校验；对查询值使用 `value.map(damagePoints)`。
+
+`ops.preventDamageFraction(0.5)` 防止结算时剩余伤害的 50%。可以直接传入 `[0, 1]` 范围内的数值字面量，动态比例用 `damageFraction(value)` 校验；对查询值使用 `value.map(damageFraction)`。两种操作的第二个参数均可指定消耗的印记层数或 `'all'`。查询没有结果或规则未抵挡伤害时不扣层数。
+
+旧版 `ops.preventDamage()` 仍可防止全部剩余伤害。旧版 `ops.preventDamage({ amount })` 为兼容已有内容仍接受宽泛的 `number` 和 `Value<number>`。新效果可用 `ops.preventDamagePoints(amount)` 获得点数类型检查和运行时校验。
 
 ### 状态归属与引用生命周期
 

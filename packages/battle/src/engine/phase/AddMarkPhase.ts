@@ -10,16 +10,11 @@ import {
   type StatTypeWithoutHp,
 } from '@arcadia-eternity/const'
 import { AddMarkContext, type EffectContext, RemoveMarkContext, StackContext } from '../context'
-import {
-  StatLevelMarkInstanceImpl,
-  BaseStatLevelMark,
-  CreateStatStageMark,
-  type BaseMark,
-  type MarkInstance,
-} from '../mark'
+import { StatLevelMarkInstanceImpl, BaseStatLevelMark, type BaseMark, type MarkInstance } from '../mark'
 import { Pet } from '../pet'
 import { ContextPhase } from './base'
 import { MarkStackPhase } from './MarkStackPhase'
+import { computedStageLevel, type ComputedStageLevel, type SignedStageDeltaWrite } from '../numericDomain'
 
 export function addMark(context: AddMarkContext) {
   context.battle.phaseManager.run(new AddMarkPhase(context))
@@ -151,13 +146,27 @@ export function matchesMarkApplication(mark: MarkInstance, base: BaseMark, pendi
   return mark.baseId === base.id && mark.deferredDamage?.target.playerId === pending?.target.playerId
 }
 
-export function addStatStage(
+export function addStatStage<Delta extends number>(
   context: EffectContext<EffectTrigger>,
   target: Pet,
   stat: StatTypeWithoutHp,
-  level: number,
+  delta: Delta & NoInfer<SignedStageDeltaWrite<Delta>>,
 ): void {
-  addMark(new AddMarkContext(context, target, CreateStatStageMark(stat, level), level))
+  // The incoming mark starts at zero, so its initial level is the signed delta.
+  const initialLevel: number = delta
+  const level = initialLevel as ComputedStageLevel
+  addMark(new AddMarkContext(context, target, BaseStatLevelMark[computedStageLevel](stat, level), level))
+}
+
+/** Reapply an existing stage, preserving fractional levels from legacy stack debits. */
+export function reapplyStatStage(
+  context: EffectContext<EffectTrigger>,
+  target: Pet,
+  mark: StatLevelMarkInstanceImpl,
+): void {
+  // The level already belongs to this mark. Copying it preserves its arithmetic provenance.
+  const level = mark.level as ComputedStageLevel
+  addMark(new AddMarkContext(context, target, BaseStatLevelMark[computedStageLevel](mark.statType, level), level))
 }
 
 export function bindStatStage(mark: StatLevelMarkInstanceImpl, owner: Pet): void {

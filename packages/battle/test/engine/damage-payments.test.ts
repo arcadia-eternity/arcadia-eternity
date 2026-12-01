@@ -7,8 +7,10 @@ import {
   DamageContext,
   DamagePhase,
   DamageType,
+  EffectContext,
   EffectTrigger,
   RemoveMarkContext,
+  StatLevelMarkInstanceImpl,
   StatTypeWithoutHp,
   TurnContext,
   UseSkillContext,
@@ -20,6 +22,7 @@ import {
   type baseMarkId,
   type effectId,
 } from '@arcadia-eternity/battle/engine'
+import { addStatStage } from '../../src/engine/phase/AddMarkPhase'
 import { makeScenario } from './scenario'
 
 const battles: Battle[] = []
@@ -110,7 +113,7 @@ it.each(['removed', 'zero', 'veto'] as const)('skips direct consumption after a 
   expect(mark.stack).toBe(5)
 })
 
-it.each([-3, 3])('consumes the magnitude of a signed stat stage (%i)', level => {
+it.each([-3, 3] as const)('consumes the magnitude of a signed stat stage (%i)', level => {
   const { damage, owner } = setup()
   const mark = CreateStatStageMark(StatTypeWithoutHp.atk, level).createInstance()
   mark.setOwner(owner, damage.battle.emitter)
@@ -119,6 +122,20 @@ it.each([-3, 3])('consumes the magnitude of a signed stat stage (%i)', level => 
   expect(mark.level).toBe(Math.sign(level))
   expect(consumeMarkStacks(damage, mark, 2)).toBe(1)
   expect(owner.marks).not.toContain(mark)
+})
+
+it('preserves a fractional stat-stage debit when combining with an opposite stage', () => {
+  const { damage, owner, skill } = setup()
+  const context = new EffectContext(new TurnContext(damage.battle), EffectTrigger.TurnStart, skill)
+  addStatStage(context, owner, StatTypeWithoutHp.atk, -3)
+  const stage = owner.marks.find(mark => mark instanceof StatLevelMarkInstanceImpl)!
+  expect(consumeMarkStacks(damage, stage, 1.5)).toBe(1.5)
+  expect(stage.level).toBe(-1.5)
+
+  addStatStage(context, owner, StatTypeWithoutHp.atk, 2)
+  const replacement = owner.marks.find(mark => mark instanceof StatLevelMarkInstanceImpl)!
+  expect(replacement.base.initialLevel).toBe(0.5)
+  expect(replacement.level).toBe(0.5)
 })
 
 it('requires exact successful costs but lets a shield spend a smaller authorized amount', () => {

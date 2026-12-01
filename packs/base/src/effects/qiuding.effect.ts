@@ -2,6 +2,7 @@ import {
   actions,
   conditions,
   contexts,
+  damageFraction,
   defineEffects,
   EffectTrigger,
   numberParam,
@@ -153,10 +154,10 @@ export class QiudingEffects {
         triggers: [EffectTrigger.OnDamageReplacement],
         when: incomingAttack,
         apply: contexts.damage.apply(
-          ops.preventDamage({
-            fraction: targets.ownerPet.first().map(pet => Math.min(1, pet.currentRage / 100)),
-            stacks: 1,
-          }),
+          ops.preventDamageFraction(
+            targets.ownerPet.first().map(pet => damageFraction(Math.min(1, pet.currentRage / 100))),
+            1,
+          ),
         ),
       },
       effect_mark_add_50_crit_rate_to_attacks_targeting_owner: {

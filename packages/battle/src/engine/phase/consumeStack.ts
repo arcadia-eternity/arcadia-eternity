@@ -2,14 +2,17 @@ import { removeMark } from './RemoveMarkPhase'
 import { EffectTrigger, BattleMessageType } from '@arcadia-eternity/const'
 import { RemoveMarkContext, ConsumeStackContext, type EffectContext, type DamageContext } from '../context'
 import { StatLevelMarkInstanceImpl, type MarkInstance } from '../mark'
+import { computedStageLevel, type ComputedStageLevel } from '../numericDomain'
 import { Pet } from '../pet'
 import { ContextPhase } from './base'
 
 /** Commit a validated debit. A stat stage stores its magnitude in its signed level. */
 export function debitMarkStacks(mark: MarkInstance, amount: number): void {
   const remaining = mark.stack - amount
-  if (mark instanceof StatLevelMarkInstanceImpl) mark.level = Math.sign(mark.level) * remaining
-  else mark.stack = remaining
+  if (mark instanceof StatLevelMarkInstanceImpl) {
+    // Arbitrary stack debits can leave a fractional magnitude.
+    mark[computedStageLevel]((Math.sign(mark.level) * remaining) as ComputedStageLevel)
+  } else mark.stack = remaining
 }
 
 export function consumeMarkStacks(

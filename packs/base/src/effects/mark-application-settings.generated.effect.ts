@@ -1,6 +1,14 @@
 import { effectGroup } from '@arcadia-eternity/battle/effect-loading'
 // Reviewed native behavior; edit this TypeScript source directly.
-import { defineEffects, EffectTrigger, conditions, contexts, ops, actions } from '@arcadia-eternity/battle/authoring'
+import {
+  defineEffects,
+  EffectTrigger,
+  conditions,
+  contexts,
+  ops,
+  actions,
+  stageLevel,
+} from '@arcadia-eternity/battle/authoring'
 @effectGroup({ id: 'mark-application-settings.generated' })
 export class MarkApplicationSettingsGeneratedEffects {
   static build() {
@@ -173,7 +181,7 @@ export class MarkApplicationSettingsGeneratedEffects {
           conditions.chance(10),
         ),
         apply: contexts.addMark.apply(
-          ops.setStatLevelMarkLevel(contexts.addMark.select(event => -Math.abs(event.stack) - 1).first()),
+          ops.setStatLevelMarkLevel(contexts.addMark.select(event => stageLevel(-Math.abs(event.stack) - 1)).first()),
         ),
       },
       effect_emblem_yaoling_extend_zhaocai_jinbao_duration: {

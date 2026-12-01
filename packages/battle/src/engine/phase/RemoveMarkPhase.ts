@@ -1,12 +1,13 @@
-import { addStatStage } from './AddMarkPhase'
+import { addMark } from './AddMarkPhase'
 import {
   EffectTrigger,
   BattleMessageType,
   type CleanStageStrategy,
   type StatTypeWithoutHp,
 } from '@arcadia-eternity/const'
-import { RemoveMarkContext, type EffectContext } from '../context'
-import { StatLevelMarkInstanceImpl } from '../mark'
+import { AddMarkContext, RemoveMarkContext, type EffectContext } from '../context'
+import { BaseStatLevelMark, StatLevelMarkInstanceImpl } from '../mark'
+import { computedStageLevel, type ComputedStageLevel } from '../numericDomain'
 import { Pet } from '../pet'
 import { ContextPhase } from './base'
 
@@ -74,8 +75,8 @@ export function reverseStatStages(
   stats: StatTypeWithoutHp[],
 ): void {
   for (const mark of target.getClearableStatStageMarks(strategy, ...stats)) {
-    const level = mark.level
+    const level = -mark.level as ComputedStageLevel
     removeMark(new RemoveMarkContext(context, mark))
-    addStatStage(context, target, mark.statType, -level)
+    addMark(new AddMarkContext(context, target, BaseStatLevelMark[computedStageLevel](mark.statType, level), level))
   }
 }

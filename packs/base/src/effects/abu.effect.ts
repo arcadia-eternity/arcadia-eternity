@@ -4,6 +4,7 @@ import {
   checks,
   conditions,
   contexts,
+  damagePoints,
   defineEffects,
   EffectTrigger,
   ops,
@@ -113,9 +114,8 @@ export class AbuEffects {
         triggers: [EffectTrigger.OnDamageReplacement],
         when: conditions.all(conditions.selfBeDamaged, nonEffectStrikeDamage),
         apply: contexts.damage.apply(
-          ops.preventDamage({
-            amount: targets.ownerPet.first().map(pet => pet.currentRage * 2),
-          }),
+          // Rage can be fractional. Floor the damage amount as the legacy resolver did.
+          ops.preventDamagePoints(targets.ownerPet.first().map(pet => damagePoints(Math.floor(pet.currentRage * 2)))),
         ),
       },
       effect_mark_spend_rage_equal_to_half_prevented_damage_rounded_up: {

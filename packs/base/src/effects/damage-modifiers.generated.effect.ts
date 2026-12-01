@@ -609,7 +609,7 @@ export class DamageModifiersGeneratedEffects {
         triggers: [EffectTrigger.OnDamageReplacement],
         priority: 0,
         when: conditions.all(conditions.selfBeDamaged, nonEffectStrikeDamage),
-        apply: contexts.damage.apply(ops.preventDamage({ fraction: 0.5, stacks: 1 })),
+        apply: contexts.damage.apply(ops.preventDamageFraction(0.5, 1)),
       },
       effect_mark_reduce_opponent_spa_damage_20_percent: {
         triggers: [EffectTrigger.OnBeforeCalculateDamage],

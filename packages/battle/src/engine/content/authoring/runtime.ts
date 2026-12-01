@@ -3,7 +3,7 @@ import { heal } from '../../phase/heal'
 import { consumeMarkStacks } from '../../phase/consumeStack'
 import { addMarkStacks } from '../../phase/MarkStackPhase'
 import { removeMark, reverseStatStages } from '../../phase/RemoveMarkPhase'
-import { addMark, addStatStage } from '../../phase/AddMarkPhase'
+import { addMark, addStatStage, reapplyStatStage } from '../../phase/AddMarkPhase'
 import {
   dealDamage,
   setEffectHp,
@@ -54,6 +54,9 @@ import { BindingInputUnavailable, bindValue, installValueModifier } from '../../
 import type * as C from './contracts'
 import { AuthoringParameters, declareParameter } from './parameters'
 import { isOwnerContribution, registerOwnerContribution } from '../owner-contributions'
+import { damageFraction } from './damage-fraction'
+import { damagePoints } from './damage-points'
+import { stageDelta, stageLevel, type StageDelta, type StageLevel } from './stages'
 
 import { getEffectState, setEffectState } from '../effect-state'
 
@@ -736,19 +739,35 @@ function assertMarkLifecycleTarget(ctx: Frame, mark: MarkInstance): void {
   if (mark instanceof MarkInstanceImpl && mark.owner === null && mark === engine(ctx).source) return
   assertWriteTarget(ctx, mark)
 }
+function finiteNumericInput(amount: unknown): number {
+  if (typeof amount !== 'number' || !Number.isFinite(amount)) throw new Error('Expected finite numeric input')
+  return amount
+}
+function numeric<T>(
+  input: number | C.Value<number, C.Presence>,
+  apply: (ctx: Frame, target: T, amount: number) => void,
+  validate?: (ctx: Frame, target: T) => void,
+): C.Operator<T>
+function numeric<T, Amount extends number>(
+  input: number | C.Value<number, C.Presence>,
+  apply: (ctx: Frame, target: T, amount: Amount) => void,
+  validate: (ctx: Frame, target: T) => void,
+  parseAmount: (amount: unknown) => Amount,
+): C.Operator<T>
 function numeric<T>(
   input: number | C.Value<number, C.Presence>,
   apply: (ctx: Frame, target: T, amount: number) => void,
   validate: (ctx: Frame, target: T) => void = assertWriteTarget,
+  parseAmount?: (amount: unknown) => number,
 ): C.Operator<T> {
   return (ctx, selected) => {
     for (const target of selected) validate(ctx, target)
     const amount = read(ctx, input)
-    if (amount === undefined) return
-    if (typeof amount !== 'number' || !Number.isFinite(amount)) throw new Error('Expected finite numeric input')
+    if (amount === undefined && (input !== undefined || !parseAmount)) return
+    const value = (parseAmount ?? finiteNumericInput)(amount)
     for (const target of selected) {
       validate(ctx, target)
-      apply(ctx, target, amount)
+      apply(ctx, target, value)
     }
   }
 }
@@ -838,6 +857,16 @@ function modifySkillValues(
 function setMarkApplicationValue(
   input: Parameters<typeof C.ops.setMarkDuration>[0],
   apply: (event: AddMarkContext, value: number) => void,
+): C.Operator<AddMarkContext>
+function setMarkApplicationValue<Amount extends number>(
+  input: Parameters<typeof C.ops.setMarkDuration>[0],
+  apply: (event: AddMarkContext, value: Amount) => void,
+  parseAmount: (amount: unknown) => Amount,
+): C.Operator<AddMarkContext>
+function setMarkApplicationValue(
+  input: Parameters<typeof C.ops.setMarkDuration>[0],
+  apply: (event: AddMarkContext, value: number) => void,
+  parseAmount?: (amount: unknown) => number,
 ): C.Operator<AddMarkContext> {
   return (ctx, selected) => {
     const validate = (event: AddMarkContext) => {
@@ -845,13 +874,14 @@ function setMarkApplicationValue(
     }
     selected.forEach(validate)
     const result = read(ctx, input)
-    const amounts = result === undefined ? [] : Array.isArray(result) ? result : [result]
+    if (result === undefined && (input !== undefined || !parseAmount)) return
+    const values = Array.isArray(result) ? result : [result]
+    const amounts = parseAmount ? Array.from(values, parseAmount) : values
     selected.forEach((event, index) => {
       const amount = amounts[index % amounts.length]
       if (amount === undefined) return
       validate(event)
-      if (typeof amount !== 'number' || !Number.isFinite(amount)) throw new Error('Expected finite numeric input')
-      apply(event, amount)
+      apply(event, parseAmount ? amount : finiteNumericInput(amount))
     })
   }
 }
@@ -1052,11 +1082,15 @@ const operatorFactories: OperatorFactories = {
   setMarkDuration: input => setMarkApplicationValue(input, (event, amount) => event.setDuration(amount)),
   setMarkStack: input => setMarkApplicationValue(input, (event, amount) => event.setStack(amount)),
   setStatLevelMarkLevel: input =>
-    setMarkApplicationValue(input, (event, amount) => {
-      if (!(event.baseMark instanceof BaseStatLevelMark)) return
-      event.baseMark = new BaseStatLevelMark(event.baseMark.statType, amount, event.baseMark.id)
-      event.stack = Math.abs(amount)
-    }),
+    setMarkApplicationValue<StageLevel>(
+      input,
+      (event, amount) => {
+        if (!(event.baseMark instanceof BaseStatLevelMark)) return
+        event.baseMark = new BaseStatLevelMark(event.baseMark.statType, amount, event.baseMark.id)
+        event.stack = Math.abs(amount)
+      },
+      raw => stageLevel(raw as number),
+    ),
   setMarkMaxStack: input => setMarkApplicationValue(input, (event, amount) => event.setMaxStack(amount)),
   setMarkTransferOnSwitch: input => (ctx, selected) => {
     const validate = (event: AddMarkContext) => {
@@ -1138,6 +1172,16 @@ const operatorFactories: OperatorFactories = {
       if (fraction !== undefined && fraction > 1) throw new Error('Expected prevention fraction at most one')
       return { kind: 'prevent', amount, fraction }
     }, options.stacks),
+  preventDamagePoints: (input, stacks) =>
+    damageReplacement(ctx => {
+      const amount = readDamageAmount(ctx, input)
+      return amount === undefined ? undefined : { kind: 'prevent', amount: damagePoints(amount) }
+    }, stacks),
+  preventDamageFraction: (input, stacks) =>
+    damageReplacement(ctx => {
+      const fraction = readDamageAmount(ctx, input)
+      return fraction === undefined ? undefined : { kind: 'prevent', fraction: damageFraction(fraction) }
+    }, stacks),
   replaceDamageWithHeal: (fraction, stacks) =>
     damageReplacement(ctx => {
       const value = readDamageAmount(ctx, fraction)
@@ -1329,13 +1373,18 @@ const operatorFactories: OperatorFactories = {
       for (const mark of source.getClearableStatStageMarks(strategy, ...stats)) {
         assertWriteTarget(ctx, source)
         assertWriteTarget(ctx, target)
-        addStatStage(engine(ctx), target, mark.statType, mark.level)
+        reapplyStatStage(engine(ctx), target, mark)
         ops.removeMark()(ctx, [mark])
       }
     }
   },
   changeStatStage: (stat, amount) =>
-    numeric(amount, (ctx, pet, n) => addStatStage(engine(ctx), pet, stat as StatTypeWithoutHp, n)),
+    numeric<Pet, StageDelta>(
+      amount,
+      (ctx, pet, n) => addStatStage(engine(ctx), pet as Pet, stat as StatTypeWithoutHp, n),
+      assertWriteTarget,
+      raw => stageDelta(raw as number),
+    ),
   add: amount => (ctx, selected) => {
     for (const ref of selected) assertWriteTarget(ctx, ref)
     const delta = read(ctx, amount)
@@ -1461,7 +1510,8 @@ const operatorFactories: OperatorFactories = {
   bindSkillAttribute: input => bindAttributeOperator<SkillInstance>(input),
 }
 /** Guard at invocation: authors may retain an operator or invoke it without a Selector. */
-export const ops = Object.fromEntries(
+// The factory map checks each implementation before the entry conversion erases its types.
+export const ops: typeof C.ops = Object.fromEntries(
   Object.entries(operatorFactories).map(([name, factory]) => [
     name,
     (...args: never[]) => {
@@ -1475,7 +1525,7 @@ export const ops = Object.fromEntries(
       return guarded
     },
   ]),
-) as typeof C.ops
+) as unknown as typeof C.ops
 function bindAttributeOperator<T extends Pet | SkillInstance>(
   input: C.AttributeBindingOptions<`${keyof Pet['stat']}` | 'power' | 'rage' | 'priority'>,
 ): C.Operator<T> {

@@ -89,6 +89,20 @@ export const ParameterCatalog: new (...args: ConstructorParameters<typeof HostPa
 export { parameterAddress, defineParameter } from './src/engine/content/parameters'
 export type * from './src/engine/content/authoring/contracts'
 export type { EffectFrame as NativeEffectContext } from './src/engine/content/authoring/contracts'
+export {
+  damageFraction,
+  type DamageFraction,
+  type DamageFractionInput,
+} from './src/engine/content/authoring/damage-fraction'
+export { damagePoints, type DamagePoints, type DamagePointsInput } from './src/engine/content/authoring/damage-points'
+export {
+  stageDelta,
+  stageLevel,
+  type StageDelta,
+  type StageLevel,
+  type StageDeltaInput,
+  type StageLevelInput,
+} from './src/engine/content/authoring/stages'
 
 export const defineEffects: DefineEffects<Effect<EffectTrigger>> = compileGroup
 export function compileEffect<

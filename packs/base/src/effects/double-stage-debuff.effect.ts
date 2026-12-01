@@ -6,6 +6,7 @@ import {
   conditions,
   contexts,
   ops,
+  stageLevel,
 } from '@arcadia-eternity/battle/authoring'
 
 /** V1 uses a signed prototype level; V2's statLevelMarkLevel is an unsigned event magnitude. */
@@ -14,7 +15,7 @@ export class DoubleStageDebuffEffects {
   static build() {
     const doubledLevel = contexts.addMark
       .flatMap(event => (event.baseMark instanceof BaseStatLevelMark ? [event.baseMark.initialLevel] : []))
-      .select(level => Math.floor(level * 2))
+      .select(level => stageLevel(Math.floor(level * 2)))
       .first()
     return compileEffect({
       id: 'effect_mark_double_stage_debuff',

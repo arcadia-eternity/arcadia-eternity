@@ -77,6 +77,30 @@ it('uses the injected SDK with canonical parameters and synchronous custom compu
   expect(f.a.activePet.currentHp).toBe(53)
   expect(module.state).toBe('ready')
 })
+it('passes checked damage points through sandbox selectors', async () => {
+  const module = await prepare(`export function createEffects({sdk,id}) {
+    const numbers = sdk.selectFrom([12, Number.MAX_SAFE_INTEGER]);
+    const selected = numbers.select(sdk.damagePoints).all();
+    const mapped = numbers.first().map(sdk.damagePoints);
+    return [sdk.defineCodeEffect({id:id('damage-points'),sourceKind:'skill',build:({effectId}) =>
+      sdk.defineEffect({id:effectId,triggers:[sdk.EffectTrigger.TurnEnd],
+        when:frame => frame.read(mapped) === 12 && frame.read(selected)[1] === Number.MAX_SAFE_INTEGER,
+        apply() {}
+      })
+    })];
+  }`)
+  const f = compile(module)
+  expect(f.battle.executionBudget.run(f.battle.currentTurn, () => f.effect.condition!(f.ctx))).toBe(true)
+})
+it('rejects unsafe integer damage points from a sandbox effect module', async () => {
+  const module = await prepare(`export function createEffects({sdk}) {
+    sdk.damagePoints(9007199254740992);
+    return [];
+  }`)
+  expect(() => module.createEffects({ sdk, marks: new Map(), id: id => id })).toThrow(
+    'Expected nonnegative safe integer damage points',
+  )
+})
 it('passes only the current selection member to sandbox predicates and projections', async () => {
   const module = await prepare(`export function createEffects({sdk,id}) {
     const selected = sdk.selectFrom([1, 2, 3, 4])

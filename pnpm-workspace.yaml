@@ -25,6 +25,7 @@ catalog:
   rxjs: 7.8.2
   'socket.io-client': 4.8.4
   i18next: 27.1.0
+  type-fest: 6.0.3
 linkWorkspacePackages: true
 minimumReleaseAgeExclude:
   - '@typescript-eslint/eslint-plugin@8.72.3-alpha.6'

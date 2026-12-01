@@ -1,7 +1,13 @@
 import {
   removeMark,
   BattleMessageType,
+  EffectContext,
+  EffectTrigger,
   SnapshotCatalog,
+  StatLevelMarkInstanceImpl,
+  StatTypeWithoutHp,
+  TurnContext,
+  consumeMarkStacks,
   restoreBattle,
   setGlobalLogger,
   snapshotBattle,
@@ -9,6 +15,7 @@ import {
   type BattleMessage,
   type PlayerSelection,
 } from '@arcadia-eternity/battle/engine'
+import { addStatStage } from '../../src/engine/phase/AddMarkPhase'
 import { afterEach, beforeAll, expect, it } from 'vitest'
 import { makeScenario } from './scenario'
 
@@ -28,6 +35,42 @@ function prompt(battle: Battle) {
     battle.registerListener(listener)
   })
 }
+
+it('round trips a fractional stage base and live level under the legacy checkpoint fields', async () => {
+  const { battle, a, debuff } = makeScenario()
+  battles.push(battle)
+  const catalog = new SnapshotCatalog('stage-level/1')
+  for (const pet of [...battle.playerA.team, ...battle.playerB.team])
+    for (const skill of pet.skills) for (const effect of skill.effects) catalog.registerEffect(effect.id, effect)
+  for (const effect of debuff.effects) catalog.registerEffect(effect.id, effect)
+  const ready = prompt(battle)
+  const run = battle.startBattle().catch(() => {})
+  await ready
+
+  const pet = a.activePet
+  const context = new EffectContext(new TurnContext(battle), EffectTrigger.TurnStart, pet.skills[0])
+  const stat = StatTypeWithoutHp.atk
+  addStatStage(context, pet, stat, -3)
+  const stage = pet.marks.find(mark => mark instanceof StatLevelMarkInstanceImpl)!
+  consumeMarkStacks(context, stage, 1.5)
+  addStatStage(context, pet, stat, 2)
+  const replacement = pet.marks.find(mark => mark instanceof StatLevelMarkInstanceImpl)!
+  consumeMarkStacks(context, replacement, 0.25)
+  const data = snapshotBattle(battle, catalog)
+  const base = data.nodes.find(node => node.kind === 'BaseStatLevelMark')!
+  expect(base.fields.initialLevel).toBe(0.5)
+  expect(base.fields).not.toHaveProperty('initialStageLevel')
+  await battle.cleanup()
+  await run
+
+  const restored = restoreBattle(data, catalog)
+  battles.push(restored)
+  const mark = restored.playerA.activePet.marks.find(mark => mark instanceof StatLevelMarkInstanceImpl)!
+  expect(mark.base.initialLevel).toBe(0.5)
+  expect(mark.level).toBe(0.25)
+  mark.base.initialLevel = -2
+  expect(mark.base.createInstance().level).toBe(-2)
+})
 function choose(battle: Battle, player: string): PlayerSelection {
   const action = battle
     .getAvailableSelection(player as Battle['playerA']['id'])

@@ -322,7 +322,11 @@ const ledger = {
     runtime: '',
   },
   BaseMark: { ctor: BaseMark, fields: 'id effects config tags', runtime: '' },
-  BaseStatLevelMark: { ctor: BaseStatLevelMark, fields: 'id effects config tags statType initialLevel', runtime: '' },
+  BaseStatLevelMark: {
+    ctor: BaseStatLevelMark,
+    fields: 'id effects config tags statType initialLevel',
+    runtime: 'initialStageLevel',
+  },
   Modifier: {
     ctor: Modifier,
     fields: 'durationType id type priority source phaseTypeSpec value minBound maxBound extraCleanups followsMarkOwner',
@@ -345,12 +349,14 @@ function readFields(object: object, kind: LedgerKind): Record<string, unknown> {
     allowed = new Set(`${spec.fields} ${spec.runtime}`.split(' '))
   for (const key of Object.keys(object))
     if (!allowed.has(key)) throw new Error(`Unsupported snapshot field ${kind}.${key}`)
-  return Object.fromEntries(
+  const fields = Object.fromEntries(
     spec.fields
       .split(' ')
       .filter(key => Object.hasOwn(object, key))
       .map(key => [key, Reflect.get(object, key)]),
   )
+  if (object instanceof BaseStatLevelMark) fields.initialLevel = object.initialLevel
+  return fields
 }
 function set(object: object, fields: Record<string, unknown>) {
   for (const [key, value] of Object.entries(fields))
@@ -607,7 +613,11 @@ export function restoreBattle(input: unknown, catalog: SnapshotCatalog): Battle 
       const object = objects[index] as object
       const fields = Object.fromEntries(Object.entries(node.fields).map(([key, value]) => [key, decode(value)]))
       if (node.kind === 'Battle' && fields.individualValueMax === undefined) fields.individualValueMax = 31
-      if (node.kind in ledger || node.kind === 'object' || node.kind === 'dictionary' || node.kind === 'array')
+      if (node.kind === 'BaseStatLevelMark') {
+        // The wire field predates the typed accessor and includes historical computed levels.
+        const { initialLevel, ...base } = fields
+        set(object, { ...base, initialStageLevel: initialLevel })
+      } else if (node.kind in ledger || node.kind === 'object' || node.kind === 'dictionary' || node.kind === 'array')
         set(object, fields)
       if (node.kind === 'signal') {
         ;(object as Signal<unknown>).next(fields.value)

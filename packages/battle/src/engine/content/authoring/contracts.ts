@@ -25,6 +25,9 @@ import type {
 } from './domain'
 import type { Category, EffectTrigger, Element } from '@arcadia-eternity/const'
 import type { NativeEffectTrigger } from '../native-effect'
+import type { DamageFractionInput } from './damage-fraction'
+import type { DamagePointsInput } from './damage-points'
+import type { StageDeltaInput, StageLevelInput } from './stages'
 
 export type EventMap = { [K in NativeEffectTrigger]: EffectView<TriggerContextMap[K]> }
 export type Trigger = keyof EventMap
@@ -294,10 +297,17 @@ export declare const values: {
 }
 
 type NumericInput = number | Value<number, Presence>
+type SelectedNumber<I extends NumericInput> = I extends number
+  ? I
+  : I extends Value<infer N extends number, Presence>
+    ? N
+    : never
 // Mark options treat an absent queried property as a request for the mark default.
 type DefaultedNumericInput = NumericInput | Value<number | undefined, Presence>
 type StageStrategy = 'none' | 'all' | 'positive' | 'negative'
 type PowerInput = NumericInput | Value<readonly number[], Presence>
+type SelectedLevel<I extends PowerInput> =
+  I extends Value<readonly (infer N extends number)[], Presence> ? N : SelectedNumber<Extract<I, NumericInput>>
 export declare const ops: {
   readonly deferSkillDamage: (
     mark: BaseMark,
@@ -373,8 +383,10 @@ export declare const ops: {
   /** Read once; cycle the supplied values over selected application contexts. Empty input skips. */
   readonly setMarkDuration: (amount: PowerInput) => Operator<AddMarkContext>
   readonly setMarkStack: (amount: PowerInput) => Operator<AddMarkContext>
-  /** Replace the pending stat-stage prototype with a signed level and synchronize its stack magnitude. */
-  readonly setStatLevelMarkLevel: (amount: PowerInput) => Operator<AddMarkContext>
+  /** Read once and cycle signed integer levels across pending stat-stage marks, synchronizing their stack magnitudes. */
+  readonly setStatLevelMarkLevel: <const I extends PowerInput>(
+    amount: I & NoInfer<[SelectedLevel<I>] extends [StageLevelInput<SelectedLevel<I>>] ? unknown : never>,
+  ) => Operator<AddMarkContext>
   readonly setMarkMaxStack: (amount: PowerInput) => Operator<AddMarkContext>
   /** Read once; configure transfer to the incoming pet, independently of keepOnSwitchOut. */
   readonly setMarkTransferOnSwitch: (value: boolean | Value<boolean, Presence>) => Operator<AddMarkContext>
@@ -402,12 +414,29 @@ export declare const ops: {
   ) => Operator<UseSkillContext>
   /** Cancel the active proposal and release its conditional costs. */
   readonly cancelDamage: () => Operator<DamageContext>
-  /** Prevent the specified amount or fraction. With neither, prevent all remaining damage. */
+  /** Legacy prevention. With neither amount nor fraction, prevent all remaining damage. */
   readonly preventDamage: (options?: {
     amount?: NumericInput
     fraction?: NumericInput
     stacks?: number | 'all'
   }) => Operator<DamageContext>
+  /** Prevent a whole number of damage points. An absent selected value skips the rule and its cost. */
+  readonly preventDamagePoints: <const I extends NumericInput>(
+    amount: I & NoInfer<DamagePointsInput<SelectedNumber<I>> extends never ? never : unknown>,
+    stacks?: number | 'all',
+  ) => Operator<DamageContext>
+  /** Prevent a fraction of the damage remaining at settlement, in the inclusive range [0, 1]. */
+  readonly preventDamageFraction: <const I extends NumericInput>(
+    fraction: I &
+      NoInfer<
+        [I] extends [Value<never, 'optional'>]
+          ? unknown
+          : DamageFractionInput<SelectedNumber<I>> extends never
+            ? never
+            : unknown
+      >,
+    stacks?: number | 'all',
+  ) => Operator<DamageContext>
   readonly replaceDamageWithHeal: (fraction: NumericInput, stacks?: number | 'all') => Operator<DamageContext>
   readonly surviveDamage: (hp: NumericInput, stacks?: number | 'all') => Operator<DamageContext>
   readonly redirectDamage: (target: Value<Pet, Presence>) => Operator<DamageContext>
@@ -463,7 +492,10 @@ export declare const ops: {
       strategy?: 'positive' | 'negative' | 'all'
     },
   ) => Operator<Pet>
-  readonly changeStatStage: (stat: 'atk' | 'def' | 'spa' | 'spd' | 'spe', amount: NumericInput) => Operator<Pet>
+  readonly changeStatStage: <const I extends NumericInput>(
+    stat: 'atk' | 'def' | 'spa' | 'spd' | 'spe',
+    amount: I & NoInfer<[SelectedNumber<I>] extends [StageDeltaInput<SelectedNumber<I>>] ? unknown : never>,
+  ) => Operator<Pet>
   /** Read delta once, then read and add to each selected numeric reference. */
   readonly add: (value: NumericInput) => Operator<WritableRef<number>>
   readonly assign: (value: NumericInput) => Operator<WritableRef<number>>

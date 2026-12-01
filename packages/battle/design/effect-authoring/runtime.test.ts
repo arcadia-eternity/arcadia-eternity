@@ -1,10 +1,13 @@
 import { applyEffect } from '../../src/engine/phase/effectExecution'
 import { afterEach, beforeAll, expect, it } from 'vitest'
+import { damagePoints, ops as publicOps, stageDelta, stageLevel } from '@arcadia-eternity/battle/authoring'
 import {
   addMark,
   consumeMarkStacks,
   dealDamage,
   AddMarkContext,
+  BaseStatLevelMark,
+  StatTypeWithoutHp,
   BaseMark,
   DamageContext,
   HealContext,
@@ -31,13 +34,13 @@ import {
 import { makeScenario } from '../../test/engine/scenario'
 import {
   compileEffect,
-  selectFrom,
   effectParameters,
   numberParam,
   booleanParam,
   defineEffect,
   targets,
   contexts,
+  selectFrom,
   actions,
   conditions,
   ops,
@@ -59,6 +62,33 @@ const battles: Battle[] = []
 beforeAll(() => setGlobalLogger({ debug() {}, info() {}, warn() {}, error() {} }))
 afterEach(async () => {
   for (const battle of battles.splice(0)) await battle.cleanup()
+})
+it('returns damage points unchanged for nonnegative safe integers', () => {
+  for (const value of [0, 42, Number.MAX_SAFE_INTEGER]) {
+    expect(damagePoints(value)).toBe(value)
+  }
+})
+it('rejects invalid damage points without coercing or rounding', () => {
+  for (const value of [-1, 1.5, NaN, Infinity, -Infinity, 9_007_199_254_740_992]) {
+    expect(() => damagePoints(value)).toThrow(RangeError)
+  }
+  for (const value of ['12', 12n, null]) {
+    expect(() => Reflect.apply(damagePoints, undefined, [value])).toThrow(RangeError)
+  }
+})
+it('checks signed stat-stage deltas and levels as safe integers', () => {
+  for (const value of [-Number.MAX_SAFE_INTEGER, -2, 0, 3, Number.MAX_SAFE_INTEGER]) {
+    expect(stageDelta(value)).toBe(value)
+    expect(stageLevel(value)).toBe(value)
+  }
+  for (const value of [1.5, NaN, Infinity, -Infinity, 9_007_199_254_740_992]) {
+    expect(() => stageDelta(value)).toThrow(RangeError)
+    expect(() => stageLevel(value)).toThrow(RangeError)
+  }
+  for (const value of ['-2', 2n, null]) {
+    expect(() => Reflect.apply(stageDelta, undefined, [value])).toThrow(RangeError)
+    expect(() => Reflect.apply(stageLevel, undefined, [value])).toThrow(RangeError)
+  }
 })
 function fixture() {
   const f = makeScenario()
@@ -1088,6 +1118,53 @@ it('mark application reads ordered inputs once per action and shares them across
     [2, 3],
     [4, 5],
   ])
+})
+
+it('checks raw JavaScript stage values before changing or applying a stage', () => {
+  const f = fixture()
+  const base = new BaseStatLevelMark(StatTypeWithoutHp.atk, 1, 'test-stage' as baseMarkId)
+  const pending = new AddMarkContext(f.ctx, f.owner, base, 1)
+  const second = new AddMarkContext(f.ctx, f.owner, base, 1)
+  const missing = targets.ownerPet
+    .where(() => false)
+    .select((): 1 => 1)
+    .first()
+  const invalidValues = [1.5, NaN, Infinity, Number.MAX_SAFE_INTEGER + 1, '-2']
+  const effect = compileEffect(
+    defineEffect({
+      id: 'test/signed-stage-inputs',
+      triggers: [EffectTrigger.BeforeHit],
+      apply(ctx) {
+        const before = f.owner.stat.atk
+        for (const value of invalidValues) {
+          expect(() => Reflect.apply(publicOps.changeStatStage, undefined, ['atk', value])(ctx, [f.owner])).toThrow(
+            RangeError,
+          )
+          expect(() => Reflect.apply(publicOps.setStatLevelMarkLevel, undefined, [value])(ctx, [pending])).toThrow(
+            RangeError,
+          )
+        }
+        const invalidList = selectFrom([-2, 0.5]).all()
+        expect(() =>
+          Reflect.apply(publicOps.setStatLevelMarkLevel, undefined, [invalidList])(ctx, [pending, second]),
+        ).toThrow(RangeError)
+        publicOps.changeStatStage('atk', missing)(ctx, [f.owner])
+        publicOps.setStatLevelMarkLevel(missing)(ctx, [pending])
+        expect(f.owner.stat.atk).toBe(before)
+        expect(pending.baseMark).toBe(base)
+        expect(pending.stack).toBe(1)
+
+        publicOps.changeStatStage('atk', -1)(ctx, [f.owner])
+        expect(f.owner.stat.atk).toBeLessThan(before)
+        publicOps.setStatLevelMarkLevel(selectFrom([-2, 3] as const).all())(ctx, [pending, second])
+        expect(pending.baseMark).toMatchObject({ initialLevel: -2 })
+        expect(pending.stack).toBe(2)
+        expect(second.baseMark).toMatchObject({ initialLevel: 3 })
+        expect(second.stack).toBe(3)
+      },
+    }),
+  )
+  f.battle.executionBudget.run(f.battle.currentTurn, () => applyEffect(effect, f.ctx))
 })
 
 it('missing marks skip option reads; missing options use base defaults while explicit zero stays zero', () => {

@@ -19,6 +19,12 @@ import { type Instance, type OwnedEntity, type Prototype } from './entity'
 import { Pet } from './pet'
 import type { Emitter } from 'mitt'
 import { AttributeSystem, type MarkAttributes, type LevelAttributes } from './attributeSystem'
+import {
+  computedStageLevel,
+  type ComputedStageLevel,
+  type StageLevelWrite,
+  type StoredStageLevel,
+} from './numericDomain'
 import { Signal, projectValue, type ReactiveValue } from './reactiveValue'
 
 export interface IBaseMark extends Prototype {
@@ -215,10 +221,20 @@ export class MarkInstanceImpl implements MarkInstance {
 }
 
 export class BaseStatLevelMark extends BaseMark {
+  private initialStageLevel: StoredStageLevel
+
+  constructor(statType: StatTypeWithoutHp, initialLevel: StageLevelWrite, id: baseMarkId)
+  constructor(
+    statType: StatTypeWithoutHp,
+    initialLevel: ComputedStageLevel,
+    id: baseMarkId,
+    internal: typeof computedStageLevel,
+  )
   constructor(
     public readonly statType: StatTypeWithoutHp,
-    public initialLevel: number,
+    initialLevel: StoredStageLevel,
     id: baseMarkId,
+    _internal?: typeof computedStageLevel,
   ) {
     super(
       id,
@@ -237,6 +253,19 @@ export class BaseStatLevelMark extends BaseMark {
       },
       ['statStage'],
     )
+    this.initialStageLevel = initialLevel
+  }
+
+  get initialLevel(): StoredStageLevel {
+    return this.initialStageLevel
+  }
+
+  set initialLevel(level: StageLevelWrite) {
+    this.initialStageLevel = level
+  }
+
+  static [computedStageLevel](statType: StatTypeWithoutHp, level: ComputedStageLevel): BaseStatLevelMark {
+    return new BaseStatLevelMark(statType, level, statStageMarkId(statType, level), computedStageLevel)
   }
 
   createInstance(overrides?: { id?: markId }): StatLevelMarkInstanceImpl {
@@ -276,7 +305,11 @@ export class StatLevelMarkInstanceImpl extends MarkInstanceImpl implements MarkI
     return this.statLevelAttributeSystem.getCurrentValue('level') as number
   }
 
-  set level(value: number) {
+  set level(value: StageLevelWrite) {
+    this.statLevelAttributeSystem.updateBaseValue('level', value)
+  }
+
+  [computedStageLevel](value: ComputedStageLevel): void {
     this.statLevelAttributeSystem.updateBaseValue('level', value)
   }
 
@@ -293,8 +326,12 @@ export class StatLevelMarkInstanceImpl extends MarkInstanceImpl implements MarkI
   }
 }
 
-export function CreateStatStageMark(statType: StatTypeWithoutHp, level: number): BaseStatLevelMark {
-  return new BaseStatLevelMark(statType, level, `stat_stage_${statType}_${level > 0 ? 'up' : 'down'}` as baseMarkId)
+function statStageMarkId(statType: StatTypeWithoutHp, level: number): baseMarkId {
+  return `stat_stage_${statType}_${level > 0 ? 'up' : 'down'}` as baseMarkId
+}
+
+export function CreateStatStageMark(statType: StatTypeWithoutHp, level: StageLevelWrite): BaseStatLevelMark {
+  return new BaseStatLevelMark(statType, level, statStageMarkId(statType, level))
 }
 
 // MarkSystem has been replaced by Mark-related Phase classes

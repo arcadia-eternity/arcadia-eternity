@@ -8,6 +8,8 @@ import {
   contexts,
   targets,
   ops,
+  stageDelta,
+  stageLevel,
   type EffectFrame,
   UseSkillContext,
   ConfigModifierType,
@@ -32,7 +34,9 @@ function extraSpecialDefenseStage(skillId: string) {
       },
       conditions.chance(20),
     ),
-    apply: contexts.addMark.apply(ops.setStatLevelMarkLevel(contexts.addMark.select(event => event.stack + 1).first())),
+    apply: contexts.addMark.apply(
+      ops.setStatLevelMarkLevel(contexts.addMark.select(event => stageLevel(event.stack + 1)).first()),
+    ),
   }
 }
 
@@ -434,7 +438,9 @@ export const generatedStatStageCandidates = Object.freeze({
       triggers: [EffectTrigger.OnBeforeAddMark],
       priority: 0,
       when: conditions.all(conditions.ownerAddsMark, conditions.statStageChange('spa', 'up')),
-      apply: targets.ownerPet.apply(ops.changeStatStage('atk', contexts.addMark.select(event => event.stack).first())),
+      apply: targets.ownerPet.apply(
+        ops.changeStatStage('atk', contexts.addMark.select(event => stageDelta(event.stack)).first()),
+      ),
     },
     effect_ability_raise_spe_1_stage_when_dodge: {
       triggers: [EffectTrigger.OnMiss],
@@ -1083,7 +1089,7 @@ export const generatedStatStageCandidates = Object.freeze({
             .where(mark => mark.baseId === 'stat_stage_atk_up')
             .select(mark => mark.stack)
             .all()
-            .map(amounts => amounts[0] ?? 0),
+            .map(amounts => stageDelta(amounts[0] ?? 0)),
         ),
       ),
     },
