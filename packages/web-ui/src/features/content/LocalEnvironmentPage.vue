@@ -27,6 +27,9 @@ import { contentTaskError } from '@/utils/contentTaskMessages'
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { createLocalContentLibraryClient } from './contentLibraryClient'
+import EnvironmentDependencyUpdates from './EnvironmentDependencyUpdates.vue'
+import { updatedEnvironmentDocument, type DependencyUpdate } from './environmentUpdates'
+import { createWorkshopSource } from '../workshop/workshopSource'
 import { installProjectBuild, libraryDependencySpec, localEnvironmentRequest as call } from './localEnvironmentPackages'
 import { authorCall, type SourceProject } from '@/features/authoring/types'
 import type { InstalledContentPackage } from '@/types/contentPackages'
@@ -54,6 +57,7 @@ const drafts = useEnvironmentDrafts()
 const route = useRoute()
 const router = useRouter()
 const library = createLocalContentLibraryClient(window.arcadiaDesktop)
+const hasWorkshop = !!window.arcadiaDesktop?.workshop
 const materials = ref<InstalledContentPackage[]>([])
 const candidate = ref<InstalledContentPackage>()
 const sourceProject = ref<SourceProject>()
@@ -383,20 +387,29 @@ async function addCandidate() {
     tasksOpen.value = true
   }
 }
-async function save(document: ManagedEnvironmentDocument, expectedRevision: string | null, copyFrom?: string) {
+async function applyDocument(document: ManagedEnvironmentDocument, expectedRevision: string | null, copyFrom?: string) {
+  const { operationId } = await call<{ operationId: string }>({
+    action: 'apply',
+    document,
+    expectedRevision,
+    ...(copyFrom && { copyFrom }),
+    allowDownload: allowDownload.value,
+  })
+  await waitForEnvironmentApply(
+    async () => (await call<Snapshot>({ action: 'snapshot' })).operations.find(job => job.id === operationId),
+    () => !disposed,
+  )
+}
+async function applyUpdates(environment: ManagedEnvironment, updates: DependencyUpdate[], baseVersion?: string) {
   const saved = await run(async () => {
-    const { operationId } = await call<{ operationId: string }>({
-      action: 'apply',
-      document,
-      expectedRevision,
-      ...(copyFrom && { copyFrom }),
-      allowDownload: allowDownload.value,
-    })
-    await waitForEnvironmentApply(
-      async () => (await call<Snapshot>({ action: 'snapshot' })).operations.find(job => job.id === operationId),
-      () => !disposed,
-    )
-  }, '环境已保存并应用。')
+    const document = await updatedEnvironmentDocument(environment, updates, createWorkshopSource(), baseVersion)
+    await refreshMaterials()
+    await applyDocument(document, environment.revision)
+  }, '环境依赖已更新。')
+  return saved
+}
+async function save(document: ManagedEnvironmentDocument, expectedRevision: string | null, copyFrom?: string) {
+  const saved = await run(() => applyDocument(document, expectedRevision, copyFrom), '环境已保存并应用。')
   if (saved && !disposed) saveSequence.value++
 }
 function previewExport(installationId: string) {
@@ -590,6 +603,17 @@ onBeforeUnmount(() => {
           v-if="host?.server.value && relatedHostId"
           :controller="host"
           :environment-id="relatedHostId"
+        />
+      </template>
+      <template #dependency-updates="{ environment, installation }">
+        <EnvironmentDependencyUpdates
+          v-if="library && hasWorkshop"
+          :key="environment.document.id + ':' + environment.revision"
+          :environment="environment"
+          :installation="installation"
+          :busy="busy || preparing"
+          :apply="applyUpdates"
+          :apply-error="error"
         />
       </template>
       <template #member-actions="{ environment, packageName: name, integrity }">

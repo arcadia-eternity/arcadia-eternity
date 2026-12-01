@@ -60,6 +60,7 @@ export interface WorkshopSource {
   addRegistry(site: string, id: string): Promise<string>
   removeRegistry(registry: string): Promise<void>
   install(input: Extract<WorkshopRequest, { action: 'install' }>): Promise<WorkshopInstallResult>
+  updateOfficial?(version: string): Promise<{ packageId: string }>
 }
 
 function desktopSource(api: NonNullable<NonNullable<typeof window.arcadiaDesktop>['workshop']>): WorkshopSource {
@@ -90,6 +91,7 @@ function desktopSource(api: NonNullable<NonNullable<typeof window.arcadiaDesktop
       await call({ action: 'remove-registry', registry: id })
     },
     install: input => call(input),
+    updateOfficial: version => call({ action: 'update-official', version }),
   }
 }
 

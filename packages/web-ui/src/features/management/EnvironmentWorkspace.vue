@@ -511,6 +511,12 @@ function save() {
             </template>
             <template v-if="preparedPackages">
               <h4>{{ currentVersion ? '环境内的内容包' : '上次应用的内容包' }}</h4>
+              <slot
+                v-if="currentVersion && !selectedEnvironment.builtin"
+                name="dependency-updates"
+                :environment="selectedEnvironment"
+                :installation="currentVersion"
+              />
               <p v-if="!currentVersion" class="hint">依赖已更改，请重新准备。</p>
               <ElEmpty v-if="!preparedPackages.length" :image-size="48" description="暂无内容包" />
               <EnvironmentPackageRow

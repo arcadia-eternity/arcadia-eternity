@@ -386,3 +386,34 @@ test('returns the shipped official base instead of reinstalling the same version
   assert.deepEqual(await workshop.request({ action: 'install', name: base, version: '5.1.0' }), { packageId: 'p0' })
   assert.deepEqual(shipped.calls, [])
 })
+
+test('environment dependency updates recheck source and revocations before acquiring selected releases', async () => {
+  const base = '@arcadia-eternity/data-pack-base'
+  const r = registry([{ name: base, version: '2.0.0', reason: 'withdrawn', revokedAt: iso(now) }], {
+    projects: [
+      project('official.base', 'package', base, { type: 'npm' }),
+      project('demo.pets', 'package', '@demo/pets'),
+    ],
+  })
+  const calls: string[] = []
+  const workshop = new DesktopWorkshop({
+    directory: join(root, 'updates'),
+    ...r,
+    host: {
+      ...host().host,
+      async updateOfficialPackage(version) {
+        calls.push(version)
+        return 'bundled'
+      },
+    },
+  })
+  await assert.rejects(
+    workshop.request({ action: 'install', name: '@demo/pets', version: '1.0.0', expectedSource: 'npm' }),
+    /WORKSHOP_VERSION_SOURCE_CHANGED/,
+  )
+  await assert.rejects(workshop.request({ action: 'update-official', version: '2.0.0' }), /WORKSHOP_RELEASE_REVOKED/)
+  assert.deepEqual(await workshop.request({ action: 'update-official', version: '2.1.0' }), { packageId: 'bundled' })
+  r.setOnline(false)
+  await assert.rejects(workshop.request({ action: 'update-official', version: '2.2.0' }), /WORKSHOP_INDEX_STALE/)
+  assert.deepEqual(calls, ['2.1.0'])
+})

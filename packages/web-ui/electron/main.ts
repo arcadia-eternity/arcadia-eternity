@@ -490,6 +490,7 @@ function getWorkshop() {
     directory: path.join(app.getPath('userData'), 'workshop'),
     host: {
       listPackages: async () => (await getContentLibrary().list()).packages,
+      updateOfficialPackage: version => updateOfficialContent({ expectedVersion: version }),
       installPackage: (spec, verify) => getContentLibrary().installNpm(spec, false, verify),
       installEnvironment: (spec, environmentId, verify, verifyGraph) =>
         getLocalEnvironments().installRecipe(
@@ -956,8 +957,9 @@ function setupIpcHandlers() {
     const pages: Partial<Record<NodeJS.Platform, string>> = { win32: 'windows', darwin: 'mac', linux: 'linux' }
     return shell.openExternal('https://git-scm.com/install/' + (pages[process.platform] ?? ''))
   })
-  handle('desktop:workshop', async (_event, input: WorkshopRequest) => {
+  handle('desktop:workshop', async (event, input: WorkshopRequest) => {
     try {
+      if (input?.action === 'update-official') requireLocalBattleCaller(event)
       return { result: await getWorkshop().request(input) }
     } catch (error) {
       const problem = error as DesktopError
