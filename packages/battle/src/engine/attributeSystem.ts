@@ -976,8 +976,6 @@ export class AttributeSystem<T extends AttributeData> {
       return // Already destroyed
     }
 
-    this.logger.debug(`Destroying AttributeSystem ${this.objectId}`)
-
     // Mark as destroyed
     this.isDestroyed = true
 
@@ -1039,8 +1037,6 @@ export class AttributeSystem<T extends AttributeData> {
         }
       }
     }
-
-    this.logger.debug(`AttributeSystem ${this.objectId} destroyed successfully`)
   }
 
   /**
@@ -1159,8 +1155,6 @@ export class AttributeSystem<T extends AttributeData> {
     // Remove the battle from registry
     AttributeSystem.battleRegistry.delete(battleId)
 
-    const logger = createChildLogger('AttributeSystem')
-    logger.debug(`Cleaned up ${cleanedCount} AttributeSystem instances for battle ${battleId}`)
     return cleanedCount
   }
 
@@ -1194,8 +1188,6 @@ export class AttributeSystem<T extends AttributeData> {
     }
 
     AttributeSystem.battleRegistry.clear()
-    const logger = createChildLogger('AttributeSystem')
-    logger.debug(`Cleaned up ${totalCleaned} AttributeSystem instances from all battles`)
     return totalCleaned
   }
 

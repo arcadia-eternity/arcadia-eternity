@@ -28,6 +28,8 @@
     <script nonce="arcadia-fixed-player">
       /* Entire document is untrusted; its only authority is a playback port. No URL requests. */
       ;(() => {
+        // Ruffle writes playback messages directly to this isolated document's console.
+        console.log = console.info = console.debug = () => {}
         const states = [
           '待机',
           '物理攻击',
