@@ -5,13 +5,20 @@
 ## 调用签名
 
 ```ts
-bindAttribute: (options: AttributeBindingOptions<keyof PetAttributes>) => Operator<Pet>
+const bindSpeed = ops.bindAttribute({
+  key: 'speed',
+  attribute: 'spe',
+  operation: 'delta',
+  value: amount.follow({ key: 'amount' }).map(attributeModifierPoints),
+  lifetime: 'sourceMark',
+  missing: 'detach',
+})
 ```
 
 将返回的操作传给 `targets.ownerPet.apply(...)`，由回调为本次印记的持有者建立绑定。
 
 <<< src/effects/slow.effect.ts#speed-penalty
 
-`amount.follow(...)` 让属性变化量跟随该参数。`lifetime: 'sourceMark'` 让贡献跟随印记的生命周期，印记到期或被移除后速度恢复。`rebindOnOwnerTransfer` 使贡献随印记转移到新的持有者。
+`amount.follow(...)` 让属性变化量跟随该参数。`attributeModifierPoints` 检查速度变化量是否为有符号安全整数。`lifetime: 'sourceMark'` 让贡献跟随印记的生命周期，印记到期或被移除后速度恢复。`rebindOnOwnerTransfer` 使贡献随印记转移到新的持有者。
 
 [刷新印记](./mark-duration.md)会延长这项贡献的持续时间。要把霜击延长一回合，只改印记的 `duration` 即可。

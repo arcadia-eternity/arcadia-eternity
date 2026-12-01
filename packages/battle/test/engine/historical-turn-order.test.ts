@@ -3,6 +3,8 @@ import {
   BattleMessageType,
   Category,
   defineNativeEffect,
+  effectAuthoring,
+  executeTurnOperation,
   EffectTrigger,
   setGlobalLogger,
   SkillPhase,
@@ -32,6 +34,59 @@ function fixture() {
   const use = new UseSkillContext(turn, f.a, f.a.activePet, AttackTargetOpinion.opponent, skill)
   return { ...f, turn, skill, use }
 }
+
+it.each([
+  ['assign', 0.5, 0, 0],
+  ['assign', Infinity, 0, 0],
+  ['assign', Number.MAX_SAFE_INTEGER + 1, 0, 0],
+  ['assign', 1, 0, 1],
+  ['add', 0.5, 0, 0],
+  ['add', 1, Number.MAX_SAFE_INTEGER, Number.MAX_SAFE_INTEGER],
+] as const)(
+  'schedules using the last accepted BeforeSort priority for %s(%s)',
+  (operation, amount, start, expected) => {
+    const { a, b, battle, skill, turn } = fixture()
+    a.activePet.attributeSystem.updateBaseValue('spe', 10)
+    b.activePet.attributeSystem.updateBaseValue('spe', 50)
+    skill.priority = start
+    const bSkill = b.activePet.skills[0]!
+    for (const [player, selected] of [
+      [a, skill],
+      [b, bSkill],
+    ] as const) {
+      player.selection = { type: 'use-skill', player: player.id, skill: selected.id, target: selected.target }
+    }
+    const { compileEffect, contexts, defineEffect, ops, conditions } = effectAuthoring
+    skill.effects.push(
+      compileEffect(
+        defineEffect({
+          id: 'fixture/before-sort-priority',
+          triggers: [EffectTrigger.BeforeSort],
+          when: conditions.selfUsesSkill,
+          apply: contexts.skillUse.property('priority').apply(ops[operation](amount)),
+        }),
+      ),
+    )
+    const observed: number[] = []
+    skill.effects.push(
+      defineNativeEffect({
+        id: 'fixture/observe-priority' as effectId,
+        triggers: [EffectTrigger.BeforeSort, EffectTrigger.BeforeUseSkillCheck],
+        priority: -1,
+        when: ctx => ctx.parent.pet === a.activePet,
+        apply: ctx => observed.push(ctx.parent.priority),
+      }),
+    )
+
+    const casts: string[] = []
+    battle.registerListener(message => {
+      if (message.type === BattleMessageType.SkillUse) casts.push(message.data.user)
+    })
+    executeTurnOperation(turn, battle)
+    expect(observed).toEqual([expected, expected])
+    expect(casts).toEqual((expected > 0 ? [a, b] : [b, a]).map(player => player.activePet.id))
+  },
+)
 
 it.each([EffectTrigger.BeforeSort, EffectTrigger.BeforeUseSkillCheck, EffectTrigger.AfterUseSkillCheck] as const)(
   'keeps the target selected at %s for accuracy and both hits',

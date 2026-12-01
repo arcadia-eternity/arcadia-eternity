@@ -21,6 +21,8 @@ import type { Emitter } from 'mitt'
 import { AttributeSystem, type MarkAttributes, type LevelAttributes } from './attributeSystem'
 import {
   computedStageLevel,
+  requireBattleInteger,
+  validateMarkConfigCounts,
   type ComputedStageLevel,
   type StageLevelWrite,
   type StoredStageLevel,
@@ -49,7 +51,9 @@ export class BaseMark implements Prototype, IBaseMark {
       mutexGroup: undefined,
     },
     public readonly tags: string[] = [],
-  ) {}
+  ) {
+    validateMarkConfigCounts(config, 'Base mark')
+  }
 
   createInstance(overrides?: {
     id?: markId
@@ -84,6 +88,7 @@ export interface MarkInstance extends EffectContainer, OwnedEntity<Pet | Battle 
 
   get stack(): number
   set stack(value: number)
+  getStack$(): ReactiveValue<number>
   get baseId(): baseMarkId
   registerBattle(battle: Battle): void
   temporaryEffects: TemporaryEffect[]
@@ -137,6 +142,11 @@ export class MarkInstanceImpl implements MarkInstance {
       effects?: Effect<EffectTrigger>[]
     },
   ) {
+    validateMarkConfigCounts(base.config, 'Base mark')
+    validateMarkConfigCounts(overrides?.config, 'Mark override')
+    const duration = overrides?.duration ?? overrides?.config?.duration ?? base.config.duration ?? 3
+    requireBattleInteger(duration, 'Mark duration', -1)
+    const stack = requireBattleInteger(overrides?.stack ?? base.config.maxStacks ?? 1, 'Mark stack', 0)
     this.instanceParams = normalizeMarkInstanceParams(base, overrides?.instanceParams)
     initializeOwnerRelations(this)
     this.id = overrides?.id ?? (nanoid() as markId)
@@ -148,12 +158,10 @@ export class MarkInstanceImpl implements MarkInstance {
     }
 
     // Initialize attribute system with mark ID (battleId will be set later in setOwner)
-    this.attributeSystem = new AttributeSystem<MarkAttributes>()
+    this.attributeSystem = new AttributeSystem<MarkAttributes>(undefined, 'mark')
 
     // Initialize attribute system with mark parameters
-    const duration = overrides?.duration ?? mergedConfig.duration ?? base.config.duration ?? 3
     const finalDuration = mergedConfig.persistent ? -1 : duration
-    const stack = overrides?.stack ?? base.config.maxStacks ?? 1
 
     this.attributeSystem.registerBaseAttribute('duration', finalDuration)
     this.attributeSystem.registerBaseAttribute('stack', stack)
@@ -171,7 +179,11 @@ export class MarkInstanceImpl implements MarkInstance {
   }
 
   set stack(value: number) {
-    this.attributeSystem.updateBaseValue('stack', Math.max(0, value))
+    this.attributeSystem.updateBaseValue('stack', Math.max(0, requireBattleInteger(value, 'Mark stack')))
+  }
+
+  getStack$(): ReactiveValue<number> {
+    return this.attributeSystem.getAttribute$('stack') as ReactiveValue<number>
   }
 
   get duration(): number {
@@ -179,7 +191,7 @@ export class MarkInstanceImpl implements MarkInstance {
   }
 
   set duration(value: number) {
-    this.attributeSystem.updateBaseValue('duration', value)
+    this.attributeSystem.updateBaseValue('duration', requireBattleInteger(value, 'Mark duration', -1))
   }
 
   get isActive(): boolean {
@@ -253,6 +265,7 @@ export class BaseStatLevelMark extends BaseMark {
       },
       ['statStage'],
     )
+    requireBattleInteger(initialLevel, 'Initial stat stage level')
     this.initialStageLevel = initialLevel
   }
 
@@ -261,6 +274,7 @@ export class BaseStatLevelMark extends BaseMark {
   }
 
   set initialLevel(level: StageLevelWrite) {
+    requireBattleInteger(level, 'Initial stat stage level')
     this.initialStageLevel = level
   }
 
@@ -273,13 +287,15 @@ export class BaseStatLevelMark extends BaseMark {
   }
 }
 
+const stageStacks = new WeakMap<StatLevelMarkInstanceImpl, ReactiveValue<number>>()
+
 export class StatLevelMarkInstanceImpl extends MarkInstanceImpl implements MarkInstance {
   //一般是Pet，我知道你们可能会尝试加到奇怪的地方。
   declare public owner: Pet | null
   modifierCleanupFn?: () => void
 
   // 使用组合的方式管理attributeSystem，专门用于StatLevel相关的属性
-  private readonly statLevelAttributeSystem = new AttributeSystem<LevelAttributes>()
+  private readonly statLevelAttributeSystem = new AttributeSystem<LevelAttributes>(undefined, 'stage')
 
   // 使用computed创建自动计算的stage multiplier，基于attributeSystem的level
   readonly stageMultiplier$: ReactiveValue<number>
@@ -290,6 +306,7 @@ export class StatLevelMarkInstanceImpl extends MarkInstanceImpl implements MarkI
   ) {
     super(base, { id })
 
+    requireBattleInteger(base.initialLevel, 'Initial stat stage level')
     this.statLevelAttributeSystem.registerBaseAttribute('level', base.initialLevel)
     // 创建基于attributeSystem level的computed Observable
     this.stageMultiplier$ = projectValue(this.statLevelAttributeSystem.getAttribute$('level'), 'stage')
@@ -306,10 +323,12 @@ export class StatLevelMarkInstanceImpl extends MarkInstanceImpl implements MarkI
   }
 
   set level(value: StageLevelWrite) {
+    requireBattleInteger(value, 'Stat stage level')
     this.statLevelAttributeSystem.updateBaseValue('level', value)
   }
 
   [computedStageLevel](value: ComputedStageLevel): void {
+    requireBattleInteger(value, 'Stat stage level')
     this.statLevelAttributeSystem.updateBaseValue('level', value)
   }
 
@@ -319,6 +338,15 @@ export class StatLevelMarkInstanceImpl extends MarkInstanceImpl implements MarkI
 
   get stack() {
     return Math.abs(this.level)
+  }
+
+  override getStack$(): ReactiveValue<number> {
+    let stack = stageStacks.get(this)
+    if (!stack) {
+      stack = projectValue(this.statLevelAttributeSystem.getAttribute$('level'), 'absolute')
+      stageStacks.set(this, stack)
+    }
+    return stack
   }
 
   public isOppositeMark(other: StatLevelMarkInstanceImpl): boolean {

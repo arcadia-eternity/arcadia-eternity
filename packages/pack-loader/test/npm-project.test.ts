@@ -106,7 +106,7 @@ export function createEffects({ sdk, marks, id }) {
       parameters: { amount },
       apply: targets.ownerPet.apply(ops.bindAttribute({
         key: 'slow-speed', attribute: 'spe', operation: 'delta',
-        value: amount.follow({ key: 'amount' }),
+        value: amount.follow({ key: 'amount' }).map(sdk.attributeModifierPoints),
         lifetime: 'sourceMark', missing: 'detach',
       })),
     } } }),

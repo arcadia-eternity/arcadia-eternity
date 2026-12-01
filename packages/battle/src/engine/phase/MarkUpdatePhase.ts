@@ -5,6 +5,7 @@ import { EffectTrigger, BattleMessageType } from '@arcadia-eternity/const'
 import type { Battle } from '../battle'
 import { EffectContext, RemoveMarkContext, type TurnContext } from '../context'
 import type { MarkInstance } from '../mark'
+import { requireBattleInteger, validateMarkConfigCounts } from '../numericDomain'
 import { Pet } from '../pet'
 import { SynchronousPhase } from './base'
 
@@ -29,10 +30,12 @@ export class MarkUpdatePhase extends SynchronousPhase<TurnContext> {
     const battle = this.battle
 
     if (!mark.isActive) return
-    if (mark.config.persistent) return
+    validateMarkConfigCounts(mark.config, 'Mark')
+    const duration = requireBattleInteger(mark.duration, 'Mark duration', -1)
+    if (mark.config.persistent || duration === -1) return
 
-    mark.duration--
-    const expired = mark.duration <= 0
+    mark.duration = Math.max(0, duration - 1)
+    const expired = mark.duration === 0
 
     if (expired) {
       const pending = mark.deferredDamage

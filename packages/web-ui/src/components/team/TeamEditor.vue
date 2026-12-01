@@ -594,26 +594,26 @@
                           :aria-label="statChineseMap[stat] + '最终值'"
                           class="text-sm font-bold text-(--el-text-color-primary)"
                         >
-                          {{ displayStat(computedStats[stat]?.total) }}
+                          {{ computedStats[stat]?.total ?? '—' }}
                         </output>
                         <div class="text-xs text-(--el-text-color-secondary)">最终值</div>
                       </div>
                     </div>
 
-                    <details v-if="computedStats[stat]" class="mb-2 text-xs">
+                    <details v-if="computedStats[stat]?.steps" class="mb-2 text-xs">
                       <summary :aria-label="statChineseMap[stat] + '计算明细'">计算明细</summary>
-                      <div>学习力折算 ⌊{{ selectedPet.evs[stat] }} ÷ 4⌋ = {{ computedStats[stat]!.effort }}</div>
+                      <div>学习力折算 ⌊{{ selectedPet.evs[stat] }} ÷ 4⌋ = {{ computedStats[stat]!.steps!.effort }}</div>
                       <div>
                         等级折算 ⌊(2 × {{ currentSpecies?.baseStats[stat] }} + {{ displayedIVs![stat] }} +
-                        {{ computedStats[stat]!.effort }}) × {{ selectedPet.level }} ÷ 100⌋ =
-                        {{ computedStats[stat]!.scaled }}
+                        {{ computedStats[stat]!.steps!.effort }}) × {{ selectedPet.level }} ÷ 100⌋ =
+                        {{ computedStats[stat]!.steps!.scaled }}
                       </div>
                       <div>
-                        性格 ({{ computedStats[stat]!.scaled }} + {{ computedStats[stat]!.levelBonus }}) ×
-                        {{ computedStats[stat]!.natureMultiplier }} =
-                        {{ displayStat(computedStats[stat]!.afterNature) }}
+                        性格 ({{ computedStats[stat]!.steps!.scaled }} + {{ computedStats[stat]!.steps!.levelBonus }}) ×
+                        {{ computedStats[stat]!.steps!.natureMultiplier }} =
+                        {{ statFormat.format(computedStats[stat]!.steps!.afterNature) }}
                       </div>
-                      <div>阶段加成 +{{ computedStats[stat]!.stageBonus }}</div>
+                      <div>阶段加成 +{{ computedStats[stat]!.steps!.stageBonus }}</div>
                     </details>
                     <!-- 学习力滑块 -->
                     <div class="mb-3">
@@ -1462,7 +1462,6 @@ const handleEVUpdate = (stat: StatKey, value: number) => {
 }
 
 const statFormat = new Intl.NumberFormat('zh-CN', { maximumFractionDigits: 6, useGrouping: false })
-const displayStat = (value?: number) => (value === undefined ? '—' : statFormat.format(value))
 const individualMax = computed(() => resolveEnvironmentMechanics(gameDataStore.rules).individualValues.max)
 const displayedIVs = computed(() => selectedPet.value && scaledIndividualValues(selectedPet.value, individualMax.value))
 function editIndividualValue(stat: StatKey, value: number) {

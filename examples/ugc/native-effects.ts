@@ -2,7 +2,7 @@ import type { CodeEffectModuleContext } from '@arcadia-eternity/battle/authoring
 
 /** Official engine APIs, exercised by packages/battle/test/engine/effect-sdk-native.test.ts. */
 export function createEffects({ sdk, id }: CodeEffectModuleContext) {
-  const { defineCodeEffect, EffectTrigger, conditions, values, targets, ops } = sdk
+  const { attributeModifierPoints, defineCodeEffect, EffectTrigger, conditions, values, targets, ops } = sdk
   return [
     defineCodeEffect({
       id: id('recover'),
@@ -29,7 +29,7 @@ export function createEffects({ sdk, id }: CodeEffectModuleContext) {
                 .capture({ key: 'source', scope: 'binding' })
                 .attribute('stack')
                 .follow({ key: 'stack' })
-                .map(stack => stack * 3),
+                .map(stack => attributeModifierPoints(stack * 3)),
               lifetime: 'sourceMark',
               missing: 'detach',
             }),

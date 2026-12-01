@@ -1,6 +1,13 @@
 import { effectGroup } from '@arcadia-eternity/battle/effect-loading'
 // Reviewed native behavior; edit this TypeScript source directly.
-import { defineEffects, EffectTrigger, targets, ops, actions } from '@arcadia-eternity/battle/authoring'
+import {
+  defineEffects,
+  EffectTrigger,
+  targets,
+  ops,
+  actions,
+  attributeModifierPoints,
+} from '@arcadia-eternity/battle/authoring'
 @effectGroup({ id: 'skill-contributions.generated' })
 export class SkillContributionsGeneratedEffects {
   static build() {
@@ -114,7 +121,7 @@ export class SkillContributionsGeneratedEffects {
                   .capture({ key: 'source', scope: 'binding' })
                   .attribute('stack')
                   .follow({ key: 'stack' })
-                  .map(stack => Math.floor(stack * 20)),
+                  .map(stack => attributeModifierPoints(Math.floor(stack * 20))),
                 stacking: 'append',
                 lifetime: 'sourceMark',
                 missing: 'detach',

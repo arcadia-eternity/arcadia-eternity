@@ -4,6 +4,7 @@ import {
   CleanStageStrategy,
   Element,
   type Events,
+  floorNonnegativeBattleInteger,
   Gender,
   IgnoreStageStrategy,
   Nature,
@@ -196,7 +197,7 @@ export class Pet implements OwnedEntity, Instance {
   }
 
   private calculateMaxHp(): number {
-    if (this.maxHp !== undefined) return this.maxHp
+    if (this.maxHp !== undefined) return floorNonnegativeBattleInteger(this.maxHp)
     return trainingStat(
       'hp',
       this.base.baseStats.hp,

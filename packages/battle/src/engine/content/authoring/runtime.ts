@@ -15,7 +15,7 @@ import { deferSkillDamage } from '../../phase/skill'
 import { nanoid } from 'nanoid'
 import type { TSchema } from '@sinclair/typebox'
 import { ConfigModifier, ConfigDurationType, ConfigModifierType, PhaseType } from '../../config'
-import { Modifier, DurationType } from '../../attributeSystem'
+import { AttributeModifierInvariantError, Modifier, DurationType } from '../../attributeSystem'
 import {
   DamageType,
   type effectId,
@@ -42,8 +42,10 @@ import {
 import { Pet } from '../../pet'
 import { Player } from '../../player'
 import { changeRage } from '../../phase/rage'
+import { finiteMagnitude, settleMagnitude } from '../../modifierMath'
 import { BaseSkill, SkillInstance } from '../../skill'
 import { BaseMark, BaseStatLevelMark, MarkInstanceImpl, type MarkInstance } from '../../mark'
+import { requireBattleInteger } from '../../numericDomain'
 import { defineNativeEffect } from '../../content/native-effect'
 import type { SnapshotCatalog } from '../../snapshot'
 import { Effect } from '../../effect'
@@ -144,7 +146,8 @@ function compileBindings(
         return new ValuePlan(evaluation => {
           const value = plan(frame, evaluation).value
           if (value === undefined) throw new BindingInputUnavailable('Missing bound input')
-          if (typeof value !== 'number') throw new Error('Expected numeric bound input')
+          if (typeof value !== 'number')
+            throw new AttributeModifierInvariantError('Expected numeric bound modifier input')
           return value
         })
       },
@@ -174,7 +177,15 @@ export function effectParameters(effect: object) {
   if (!parameters) throw new Error('Expected an authored effect')
   return parameters.catalog
 }
-const writes = new WeakMap<object, { target: Pet | UseSkillContext; get: () => number; set: (value: number) => void }>()
+const writes = new WeakMap<
+  object,
+  {
+    target: Pet | UseSkillContext
+    key: 'currentHp' | 'rage' | 'evasion' | 'priority'
+    get: () => number
+    set: (value: number) => void
+  }
+>()
 function engine(ctx: Frame) {
   const result = engines.get(ctx)
   if (!result) throw new Error('Persistent queries cannot access a trigger event or perform actions')
@@ -196,8 +207,8 @@ function read(ctx: Frame, input: unknown): unknown {
 }
 function attribute(input: unknown, key: string): unknown {
   if (input === undefined) return undefined
-  if (input instanceof MarkInstanceImpl && !input.isActive) return undefined
-  if (input instanceof Pet || input instanceof MarkInstanceImpl) return input.attributeSystem.getAttribute$(key).value
+  if (input instanceof MarkInstanceImpl) return input.isActive && key === 'stack' ? input.getStack$().value : undefined
+  if (input instanceof Pet) return input.attributeSystem.getAttribute$(key).value
   throw new Error('Attribute input must be a domain entity')
 }
 function value<T, P extends C.Presence = 'required'>(reader: Reader): C.Value<T, P> {
@@ -299,6 +310,7 @@ function selector<T>(query: (ctx: Frame) => readonly T[]): C.Selector<T> {
           if (target instanceof Pet && key === 'currentHp') {
             writes.set(ref, {
               target,
+              key,
               get: () => target.currentHp,
               set: value => setEffectHp(engine(ctx), target, value),
             })
@@ -307,6 +319,7 @@ function selector<T>(query: (ctx: Frame) => readonly T[]): C.Selector<T> {
             const event: UseSkillContext = target
             writes.set(ref, {
               target,
+              key,
               get: () => event[property],
               set: value => {
                 event[property] = value
@@ -934,11 +947,12 @@ function skillOverride(
 /** Static contributions sample inputs per target, and append on repeated execution. */
 function addAttributeModifier<T extends Pet | SkillInstance>(
   attribute: string,
-  operation: 'delta' | 'percent' | 'override',
+  operation: C.AttributeModifierOperation,
   amount: Parameters<typeof C.ops.addAttributeModifier>[2],
   priority: Parameters<typeof C.ops.addAttributeModifier>[3] = 0,
   lifetime: 'sourceMark' | 'sourceMarkOrTargetSkill' = 'sourceMark',
 ): C.Operator<T> {
+  assertAttributeModifierOperation(operation)
   return (ctx, selected) => {
     for (const target of selected) {
       assertWriteTarget(ctx, target)
@@ -1403,7 +1417,10 @@ const operatorFactories: OperatorFactories = {
       assertWriteTarget(ctx, ref)
       const write = writes.get(ref)
       if (!write) throw new Error('Foreign write reference')
-      write.set(write.get() + delta)
+      let adjustment = delta
+      if (write.key === 'currentHp') adjustment = Math.sign(delta) * settleMagnitude(Math.abs(delta), 'HP adjustment')
+      if (write.key === 'priority') requireBattleInteger(delta, 'Skill priority adjustment')
+      write.set(finiteMagnitude(write.get() + adjustment, 'modified value'))
     }
   },
   assign: amount =>
@@ -1539,6 +1556,7 @@ function bindAttributeOperator<T extends Pet | SkillInstance>(
   input: C.AttributeBindingOptions<`${keyof Pet['stat']}` | 'power' | 'rage' | 'priority'>,
 ): C.Operator<T> {
   const options = { ...input }
+  assertAttributeModifierOperation(options.operation)
   const operator: C.Operator<T> = (ctx, selected) => {
     const source = engine(ctx)
     for (const target of selected) assertWriteTarget(ctx, target)
@@ -1562,6 +1580,11 @@ function bindAttributeOperator<T extends Pet | SkillInstance>(
   }
   actionBindings.set(operator, [{ key: options.key, value: options.value }])
   return operator
+}
+
+function assertAttributeModifierOperation(operation: C.AttributeModifierOperation): void {
+  if (operation !== 'delta' && operation !== 'percent' && operation !== 'override')
+    throw new Error(`Invalid attribute modifier operation: ${operation}`)
 }
 /** Compile an inline or reusable authored definition into a battle effect. */
 export function compileEffect<

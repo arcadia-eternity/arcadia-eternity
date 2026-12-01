@@ -39,6 +39,28 @@ it('switches dynamic dependencies and disconnects the unused branch and last obs
   expect(choose.observerCount).toBe(0)
   expect(b.observerCount).toBe(0)
 })
+it('reconnects when a new derived branch fails on its first read', () => {
+  const useValid = new Signal(true)
+  const initial = new Signal(5)
+  const input = new Signal(0)
+  const fault = new Error('New branch has no value yet')
+  const recovering = derived(() => {
+    const current = input.value
+    if (current === 0) throw fault
+    return current
+  })
+  const value = derived(() => (useValid.value ? initial.value : recovering.value))
+  const emitted: number[] = []
+  const subscription = value.subscribe(sample => emitted.push(sample))
+  expect(() => useValid.next(false)).toThrow(fault)
+  expect(initial.observerCount).toBe(0)
+  expect(input.observerCount).toBe(1)
+  expect(emitted).toEqual([5])
+  input.next(7)
+  expect(emitted).toEqual([5, 7])
+  subscription.unsubscribe()
+  expect(input.observerCount).toBe(0)
+})
 it('reads a diamond dependency graph without emitting a stale intermediate result', () => {
   const source = new Signal(1),
     left = derived(() => source.value * 2),

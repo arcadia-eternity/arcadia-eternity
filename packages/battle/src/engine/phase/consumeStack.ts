@@ -2,15 +2,17 @@ import { removeMark } from './RemoveMarkPhase'
 import { EffectTrigger, BattleMessageType } from '@arcadia-eternity/const'
 import { RemoveMarkContext, ConsumeStackContext, type EffectContext, type DamageContext } from '../context'
 import { StatLevelMarkInstanceImpl, type MarkInstance } from '../mark'
-import { computedStageLevel, type ComputedStageLevel } from '../numericDomain'
+import { computedStageLevel, requireBattleInteger, type ComputedStageLevel } from '../numericDomain'
 import { Pet } from '../pet'
 import { ContextPhase } from './base'
 
 /** Commit a validated debit. A stat stage stores its magnitude in its signed level. */
 export function debitMarkStacks(mark: MarkInstance, amount: number): void {
-  const remaining = mark.stack - amount
+  const stacks = requireBattleInteger(mark.stack, 'Mark stack', 0)
+  const debit = requireBattleInteger(amount, 'Stack debit', 0)
+  if (debit > stacks) throw new RangeError('Stack debit exceeds available stacks')
+  const remaining = stacks - debit
   if (mark instanceof StatLevelMarkInstanceImpl) {
-    // Arbitrary stack debits can leave a fractional magnitude.
     mark[computedStageLevel]((Math.sign(mark.level) * remaining) as ComputedStageLevel)
   } else mark.stack = remaining
 }
@@ -31,9 +33,11 @@ class ConsumeStackPhase extends ContextPhase<ConsumeStackContext> {
 
     const mark = context.mark
 
+    requireBattleInteger(mark.stack, 'Mark stack', 0)
     if (mark.isActive) battle.applyEffects(context, EffectTrigger.OnBeforeConsumeStack)
+    context.assertValidCountWrites()
     context.setActualAmount(context.available && mark.isActive ? context.actualAmount : 0)
-    if (!Number.isFinite(context.actualAmount) || context.actualAmount <= 0) {
+    if (context.actualAmount <= 0) {
       context.actualAmount = 0
       return
     }

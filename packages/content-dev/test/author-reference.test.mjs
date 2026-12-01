@@ -160,7 +160,11 @@ test('SDK symbols cover dispatched triggers and preserve the actual frame and do
   assert.match((await authorReference({ symbol: 'ops.addMark' })).signature, /BaseMark.*Operator/)
   assert.match(
     (await authorReference({ symbol: 'ops.bindAttribute' })).signature,
-    /AttributeBindingOptions.*Operator<Pet>/,
+    /CheckedAttributeBinding.*Operator<Pet>/,
+  )
+  assert.match(
+    (await authorReference({ symbol: 'attributeModifierPoints' })).signature,
+    /number.*AttributeModifierPoints/,
   )
   assert.match((await authorReference({ symbol: 'ParameterCatalog.addressOf' })).signature, /string/)
   assert.match((await authorReference({ symbol: 'EffectFrame.ops.modifyDamage' })).signature, /DamageContext/)
@@ -190,7 +194,7 @@ test('every trigger example type-checks against the content SDK entry', async ()
   const { nativeEffectTriggers } = await import('@arcadia-eternity/battle/authoring')
   const { fileURLToPath } = await import('node:url')
   const source = [
-    "import { effect, on, EffectTrigger, type NativeEffectContext, type EffectModuleContext, conditions, defineCodeEffect, numberParam, targets, ops } from '@arcadia-eternity/content-sdk'",
+    "import { effect, on, EffectTrigger, type NativeEffectContext, type EffectModuleContext, attributeModifierPoints, conditions, defineCodeEffect, numberParam, targets, ops } from '@arcadia-eternity/content-sdk'",
   ]
   for (const trigger of nativeEffectTriggers) {
     const event = await authorReference({ symbol: 'EffectTrigger.' + trigger })

@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest'
-import { applyNumericModifier, evaluateEventMagnitude } from '../../src/engine/modifierMath'
+import { applyNumericModifier, evaluateEventMagnitude, type NumericModifierTerm } from '../../src/engine/modifierMath'
 
 it('compounds attribute percentages in priority order and pools event percentage points before flat changes', () => {
   expect(applyNumericModifier(applyNumericModifier(100, 'percent', 50), 'percent', -50)).toBe(75)
@@ -33,4 +33,16 @@ it('rejects invalid inputs and arithmetic overflow before any state is committed
   expect(() => evaluateEventMagnitude(NaN, [])).toThrow('Non-finite')
   expect(() => evaluateEventMagnitude(100, [{ type: 'clampMax', value: Infinity }])).toThrow('Non-finite')
   expect(() => evaluateEventMagnitude(Number.MAX_VALUE, [{ type: 'percent', value: 100 }])).toThrow('Non-finite')
+})
+
+it('rejects an unknown operation and overflowing group totals before applying bounds', () => {
+  const malformed = { type: 'replace', value: 0 } as unknown as NumericModifierTerm
+  expect(() => evaluateEventMagnitude(10, [malformed])).toThrow('Invalid event modifier operation')
+  expect(() =>
+    evaluateEventMagnitude(0, [
+      { type: 'percent', value: Number.MAX_VALUE },
+      { type: 'percent', value: Number.MAX_VALUE },
+      { type: 'clampMax', value: 1 },
+    ]),
+  ).toThrow('Non-finite event percentage total')
 })

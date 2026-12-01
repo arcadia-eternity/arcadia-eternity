@@ -8,6 +8,7 @@ import {
   ops,
   actions,
   bindings,
+  attributeModifierPoints,
 } from '@arcadia-eternity/battle/authoring'
 @effectGroup({ id: 'dynamic-contributions.generated' })
 export class DynamicContributionsGeneratedEffects {
@@ -28,7 +29,7 @@ export class DynamicContributionsGeneratedEffects {
                 .capture({ key: 'source', scope: 'binding' })
                 .attribute('stack')
                 .follow({ key: 'stack' })
-                .map(stack => Math.floor(stack * 35)),
+                .map(stack => attributeModifierPoints(Math.floor(stack * 35))),
               stacking: 'append',
               lifetime: 'sourceMark',
               missing: 'detach',
@@ -74,7 +75,7 @@ export class DynamicContributionsGeneratedEffects {
                 .capture({ key: 'source', scope: 'binding' })
                 .attribute('stack')
                 .follow({ key: 'stack' })
-                .map(stack => Math.floor(stack * 25)),
+                .map(stack => attributeModifierPoints(Math.floor(stack * 25))),
               stacking: 'append',
               lifetime: 'sourceMark',
               missing: 'detach',
@@ -119,7 +120,7 @@ export class DynamicContributionsGeneratedEffects {
                 .capture({ key: 'source', scope: 'binding' })
                 .attribute('stack')
                 .follow({ key: 'stack' })
-                .map(stack => Math.floor(stack * 25)),
+                .map(stack => attributeModifierPoints(Math.floor(stack * 25))),
               stacking: 'append',
               lifetime: 'sourceMark',
               missing: 'detach',
@@ -201,7 +202,7 @@ export class DynamicContributionsGeneratedEffects {
                 .capture({ key: 'source', scope: 'binding' })
                 .attribute('stack')
                 .follow({ key: 'stack' })
-                .map(stack => Math.floor(stack * -1)),
+                .map(stack => attributeModifierPoints(Math.floor(stack * -1))),
               stacking: 'append',
               lifetime: 'sourceMark',
               missing: 'detach',
@@ -224,7 +225,7 @@ export class DynamicContributionsGeneratedEffects {
                 .capture({ key: 'source', scope: 'binding' })
                 .attribute('stack')
                 .follow({ key: 'stack' })
-                .map(stack => Math.floor(stack * 25)),
+                .map(stack => attributeModifierPoints(Math.floor(stack * 25))),
               stacking: 'append',
               lifetime: 'sourceMark',
               missing: 'detach',

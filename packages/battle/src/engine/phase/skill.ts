@@ -18,7 +18,7 @@ import type { Battle } from '../battle'
 import type { SkillInstance } from '../skill'
 import type { Pet } from '../pet'
 import { ContextPhase } from './base'
-import { dealDamage } from './damage'
+import { DamagePhase } from './damage'
 import {
   AddMarkContext,
   DamageContext,
@@ -28,20 +28,22 @@ import {
   TurnContext,
 } from '../context'
 import { MarkCleanupPhase } from './MarkCleanupPhase'
+import { finiteMagnitude, settleMagnitude } from '../modifierMath'
+import { requireBattleInteger } from '../numericDomain'
 
 export class SkillPhase extends ContextPhase<UseSkillContext> {
   protected executeOperation(): void {
     const context = this.event
     const battle = this.battle
+    const consecutiveUses =
+      context.pet.lastSkill?.baseId === context.skill.baseId
+        ? requireBattleInteger(context.pet.lastSkillUsedTimes + 1, 'Consecutive skill uses', 1)
+        : 1
     if (context.parent instanceof TurnContext) context.parent.appledContexts.push(context)
 
     // Update skill usage tracking
-    if (context.pet.lastSkill && context.pet.lastSkill.baseId === context.skill.baseId) {
-      context.pet.lastSkillUsedTimes += 1
-    } else {
-      context.pet.lastSkill = context.skill
-      context.pet.lastSkillUsedTimes = 1
-    }
+    if (context.pet.lastSkill?.baseId !== context.skill.baseId) context.pet.lastSkill = context.skill
+    context.pet.lastSkillUsedTimes = consecutiveUses
     context.skill.appeared = true
 
     context.updateActualTarget()
@@ -58,7 +60,9 @@ export class SkillPhase extends ContextPhase<UseSkillContext> {
     }
 
     // Check rage requirement
-    if (context.origin.currentRage < context.rage) {
+    const rage = settleMagnitude(context.rage, 'skill rage cost')
+    context.rage = rage
+    if (context.origin.currentRage < rage) {
       battle.emitMessage(BattleMessageType.SkillUseFail, {
         user: context.pet.id,
         skill: context.skill.id,
@@ -75,13 +79,14 @@ export class SkillPhase extends ContextPhase<UseSkillContext> {
       target: context.selectTarget,
       skill: context.skill.id,
       baseSkill: context.skill.baseId,
-      rage: context.rage,
+      rage,
     })
 
     const directDamage: DamageContext[] = []
+    let totalHpLoss = 0
     try {
       // Consume rage
-      changeRage(new RageContext(context, context.origin, 'skill', 'reduce', context.rage))
+      changeRage(new RageContext(context, context.origin, 'skill', 'reduce', rage))
 
       // Apply after skill check effects
       battle.applyEffects(context, EffectTrigger.AfterUseSkillCheck)
@@ -123,7 +128,8 @@ export class SkillPhase extends ContextPhase<UseSkillContext> {
 
             const damageContext = makeSkillDamageContext(context, context.skill, context.actualTarget, context)
             directDamage.push(damageContext)
-            dealDamage(damageContext)
+            battle.phaseManager.run(new DamagePhase(damageContext, undefined, Number.MAX_SAFE_INTEGER - totalHpLoss))
+            totalHpLoss = requireBattleInteger(totalHpLoss + damageContext.result!.hpLoss, 'Total skill HP loss', 0)
           }
 
           battle.applyEffects(context, EffectTrigger.OnHit) // Trigger hit effects
@@ -143,7 +149,7 @@ export class SkillPhase extends ContextPhase<UseSkillContext> {
       const hits = directDamage.flatMap(hit => (hit.result ? [hit.result] : []))
       context.damageSummary = Object.freeze({
         hits: Object.freeze(hits),
-        totalHpLoss: hits.reduce((total, hit) => total + hit.hpLoss, 0),
+        totalHpLoss: hits.reduce((total, hit) => requireBattleInteger(total + hit.hpLoss, 'Total skill HP loss', 0), 0),
       })
       battle.applyEffects(context, EffectTrigger.SkillUseEnd)
 
@@ -171,20 +177,24 @@ export function calculateSkillDamage(battle: Battle, attacker: Pet, target: Pet,
   const defense = target.getEffectiveStat(false, formula.ignoreStageStrategy)
   const physical =
     formula.category === Category.Physical || (formula.category === Category.Climax && attack.atk > attack.spa)
-  const ratio = physical ? attack.atk / defense.def : attack.spa / defense.spd
+  const ratio = finiteMagnitude(physical ? attack.atk / defense.def : attack.spa / defense.spd, 'attack-defense ratio')
   const damageType = physical ? DamageType.Physical : DamageType.Special
   const typeMultiplier = Math.max(
-    formula.minimumTypeMultiplier ?? 0,
-    elementMultiplier(battle.elementMultipliers ?? ELEMENT_CHART, formula.element, target.element),
+    finiteMagnitude(formula.minimumTypeMultiplier ?? 0, 'minimum type multiplier'),
+    finiteMagnitude(
+      elementMultiplier(battle.elementMultipliers ?? ELEMENT_CHART, formula.element, target.element),
+      'type multiplier',
+    ),
   )
-  const base = Math.floor((((2 * target.level) / 5 + 2) * formula.power * ratio) / 50 + 2)
-  const stab = attacker.element === formula.element ? formula.stabMultiplier : 1
-  const critical = formula.crit ? formula.critMultiplier : 1
+  const power = settleMagnitude(formula.power, 'skill power')
+  const base = Math.floor(finiteMagnitude((((2 * target.level) / 5 + 2) * power * ratio) / 50 + 2, 'base skill damage'))
+  const stab = attacker.element === formula.element ? finiteMagnitude(formula.stabMultiplier, 'STAB multiplier') : 1
+  const critical = formula.crit ? finiteMagnitude(formula.critMultiplier, 'critical damage multiplier') : 1
   return {
     damageType,
     typeMultiplier,
-    baseDamage: Math.floor(base * typeMultiplier * stab * critical),
-    randomFactor: battle.random() * 0.15 + 0.85,
+    baseDamage: Math.floor(finiteMagnitude(base * typeMultiplier * stab * critical, 'typed skill damage')),
+    randomFactor: finiteMagnitude(battle.random() * 0.15 + 0.85, 'damage random factor'),
   }
 }
 
@@ -292,8 +302,8 @@ export function deferSkillDamage(
       category: cast.category,
       element: cast.element,
       tags: cast.skill.tags,
-      definitionPower: cast.skill.base.power,
-      ...(capturePower ? { capturedPower: cast.power } : {}),
+      definitionPower: settleMagnitude(cast.skill.base.power, 'skill definition power'),
+      ...(capturePower ? { capturedPower: settleMagnitude(cast.power, 'captured skill power') } : {}),
       ignoreStageStrategy: cast.skill.base.ignoreOpponentStageStrategy,
       ignoreShield: cast.skill.ignoreShield,
       sureCrit: cast.skill.sureCrit,

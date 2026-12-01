@@ -97,6 +97,10 @@ export {
 } from './src/engine/content/authoring/damage-fraction'
 export { damagePoints, type DamagePoints, type DamagePointsInput } from './src/engine/content/authoring/damage-points'
 export {
+  attributeModifierPoints,
+  type AttributeModifierPoints,
+} from './src/engine/content/authoring/attribute-modifier-points'
+export {
   stageDelta,
   stageLevel,
   type StageDelta,

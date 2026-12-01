@@ -179,6 +179,8 @@ sdk.ops.setStatLevelMarkLevel(optionalStageLevels)
 sdk.ops.setStatLevelMarkLevel(sdk.selectFrom([-2, 1] as const).all())
 sdk.ops.setStatLevelMarkLevel(sdk.selectFrom([]).all())
 sdk.ops.modifyDamage({ percent: 12.5, delta: 0 })
+sdk.ops.modifyHeal({ percent: 6.25, delta: -0.5 })
+sdk.ops.modifyRage({ percent: 2.5, delta: 0.75 })
 // @ts-expect-error Stage deltas must be integers.
 sdk.ops.changeStatStage('atk', -0.5)
 // @ts-expect-error Every union member must be an integer.
@@ -406,7 +408,7 @@ const skillBinding = ops.bindSkillAttribute({
   key: 'skill-power',
   attribute: 'power',
   operation: 'delta',
-  value: combinedBinding,
+  value: combinedBinding.map(sdk.attributeModifierPoints),
   stacking: 'append',
   lifetime: 'sourceMark',
   missing: 'detach',
@@ -419,9 +421,63 @@ ops.bindSkillAttribute({
   // @ts-expect-error Defense belongs to Pet attributes, not skill attributes.
   attribute: 'def',
   operation: 'delta',
-  value: combinedBinding,
+  value: combinedBinding.map(sdk.attributeModifierPoints),
   lifetime: 'sourceMark',
   missing: 'detach',
+})
+
+const checkedModifier = sdk.attributeModifierPoints(dynamicStage)
+exact<Equal<typeof checkedModifier, sdk.AttributeModifierPoints>>(true)
+exact<Equal<typeof sdk.attributeModifierPoints, sdk.EffectSdk['attributeModifierPoints']>>(true)
+const selectedModifier = sdk.targets.ownerPet.select(pet => -pet.stat.spe).first()
+sdk.ops.addAttributeModifier('spe', 'delta', -2)
+sdk.ops.addAttributeModifier('spe', 'delta', sdk.selectFrom([-2, 0] as const).first())
+sdk.ops.addAttributeModifier('spe', 'override', selectedModifier.map(sdk.attributeModifierPoints))
+sdk.ops.addSkillAttributeModifier('priority', 'override', checkedModifier)
+sdk.ops.addSkillAttributeModifier('power', 'percent', 12.5)
+sdk.ops.addAttributeModifier('accuracy', 'delta', 1.25)
+sdk.ops.addAttributeModifier('weight', 'override', selectedModifier)
+// @ts-expect-error Fractional flat adjustments are invalid on a discrete attribute.
+sdk.ops.addAttributeModifier('atk', 'delta', -0.5)
+// @ts-expect-error An unchecked number returned by a selector must be validated.
+sdk.ops.addAttributeModifier('def', 'override', selectedModifier)
+// @ts-expect-error One fractional member invalidates the entire selection.
+sdk.ops.addSkillAttributeModifier('rage', 'delta', sdk.selectFrom([-1, 2.5] as const).first())
+// @ts-expect-error Stat stages are a different unit from attribute points.
+sdk.ops.addAttributeModifier('atk', 'delta', sdk.selectFrom([sdk.stageDelta(-1)]).first())
+// @ts-expect-error Damage points are a different unit from skill power.
+sdk.ops.addSkillAttributeModifier('power', 'override', checkedDamage)
+// @ts-expect-error A damage fraction is a ratio, not percentage points.
+sdk.ops.addAttributeModifier('atk', 'percent', sdk.damageFraction(0.5))
+// @ts-expect-error The constructor checks numeric values, including signed ones.
+sdk.attributeModifierPoints('-1')
+
+const bindingOptions = { key: 'checked-modifier', lifetime: 'sourceMark', missing: 'detach' } as const
+const fractionPlan = sdk
+  .selectFrom([0.5] as const)
+  .first()
+  .follow({ key: 'fraction' })
+sdk.ops.bindAttribute({ ...bindingOptions, attribute: 'height', operation: 'override', value: fractionPlan })
+sdk.ops.bindSkillAttribute({ ...bindingOptions, attribute: 'power', operation: 'percent', value: fractionPlan })
+sdk.ops.bindAttribute({
+  ...bindingOptions,
+  attribute: 'atk',
+  operation: 'delta',
+  value: combinedBinding.map(sdk.attributeModifierPoints),
+})
+sdk.ops.bindAttribute({
+  ...bindingOptions,
+  attribute: 'atk',
+  operation: 'delta',
+  // @ts-expect-error Recomputed flat adjustments must also be whole points.
+  value: fractionPlan,
+})
+sdk.ops.bindSkillAttribute({
+  ...bindingOptions,
+  attribute: 'power',
+  operation: 'override',
+  // @ts-expect-error A checked stat stage is not a checked attribute point.
+  value: combinedBinding.map(sdk.stageDelta),
 })
 
 contexts.skillUse.property('priority').apply(ops.add(1))

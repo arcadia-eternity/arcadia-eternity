@@ -1,4 +1,5 @@
 import { applyEffect } from '../../src/engine/phase/effectExecution'
+import { attributeModifierPoints } from '@arcadia-eternity/battle/authoring'
 import { afterEach, beforeAll, expect, it } from 'vitest'
 import {
   addMark,
@@ -104,7 +105,12 @@ it('snapshots binding operation and per-step capture options', () => {
   pet.attributeSystem.updateBaseValue('spe', 300)
   f.b.activePet.attributeSystem.updateBaseValue('def', 40)
   const step: { key: string; scope: 'binding' | 'input' } = { key: 'def', scope: 'input' }
-  const plan = targets.opponentActive.first().follow({ key: 'opponent' }).attribute('def').capture(step)
+  const plan = targets.opponentActive
+    .first()
+    .follow({ key: 'opponent' })
+    .attribute('def')
+    .capture(step)
+    .map(attributeModifierPoints)
   const options = {
     key: 'speed',
     attribute: 'spe' as const,

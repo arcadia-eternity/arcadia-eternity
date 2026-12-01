@@ -14,7 +14,12 @@ import { StatLevelMarkInstanceImpl, BaseStatLevelMark, type BaseMark, type MarkI
 import { Pet } from '../pet'
 import { ContextPhase } from './base'
 import { MarkStackPhase } from './MarkStackPhase'
-import { computedStageLevel, type ComputedStageLevel, type SignedStageDeltaWrite } from '../numericDomain'
+import {
+  computedStageLevel,
+  requireBattleInteger,
+  type ComputedStageLevel,
+  type SignedStageDeltaWrite,
+} from '../numericDomain'
 
 export function addMark(context: AddMarkContext) {
   context.battle.phaseManager.run(new AddMarkPhase(context))
@@ -27,11 +32,13 @@ class AddMarkPhase extends ContextPhase<AddMarkContext> {
     const battle = this.battle
 
     context.result = undefined
+    context.validateCounts()
     // Apply OnBeforeAddMark effects
     battle.applyEffects(context, EffectTrigger.OnBeforeAddMark)
     if (!context.available) {
       return
     }
+    context.validateCounts()
 
     const contract = markParameterContract(context.baseMark)
     const instanceParams = normalizeMarkInstanceParams(context.baseMark, context.instanceParams)
@@ -158,14 +165,14 @@ export function addStatStage<Delta extends number>(
   addMark(new AddMarkContext(context, target, BaseStatLevelMark[computedStageLevel](stat, level), level))
 }
 
-/** Reapply an existing stage, preserving fractional levels from legacy stack debits. */
+/** Reapply the signed level of an existing stage. */
 export function reapplyStatStage(
   context: EffectContext<EffectTrigger>,
   target: Pet,
   mark: StatLevelMarkInstanceImpl,
 ): void {
   // The level already belongs to this mark. Copying it preserves its arithmetic provenance.
-  const level = mark.level as ComputedStageLevel
+  const level = requireBattleInteger(mark.level, 'Stat stage level') as ComputedStageLevel
   addMark(new AddMarkContext(context, target, BaseStatLevelMark[computedStageLevel](mark.statType, level), level))
 }
 

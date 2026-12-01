@@ -7,6 +7,7 @@ import { SwitchPetPhase } from './switch'
 import { MarkCleanupPhase } from './MarkCleanupPhase'
 import { MarkUpdatePhase } from './MarkUpdatePhase'
 import type { Battle } from '../battle'
+import { requireBattleInteger } from '../numericDomain'
 
 /**
  * TurnPhase handles turn execution operations
@@ -26,7 +27,7 @@ export class TurnPhase extends InteractivePhase<TurnContext> {
 
     // Execute the turn operation logic (extracted from performTurn)
     // Note: executeTurnOperation is synchronous but we wrap it in async
-    this.battle.executionBudget.run(this.battle.currentTurn + 1, () => executeTurnOperation(context, this.battle))
+    this.battle.executionBudget.run(nextTurn(this.battle), () => executeTurnOperation(context, this.battle))
   }
 }
 
@@ -39,7 +40,7 @@ export function executeTurnOperation(context: TurnContext, battle: Battle): void
     throw new Error('有人还未选择好！')
   }
 
-  battle.currentTurn++
+  battle.currentTurn = nextTurn(battle)
 
   battle.emitMessage(BattleMessageType.TurnStart, {
     turn: battle.currentTurn,
@@ -152,5 +153,10 @@ function updateTurnMark(context: TurnContext, battle: Battle): void {
 function compareActions(a: UseSkillContext | SwitchPetContext, b: UseSkillContext | SwitchPetContext): number {
   if (a instanceof SwitchPetContext) return b instanceof SwitchPetContext ? 0 : -1
   if (b instanceof SwitchPetContext) return 1
-  return b.priority - a.priority || b.pet.actualStat.spe - a.pet.actualStat.spe
+  if (a.priority !== b.priority) return a.priority > b.priority ? -1 : 1
+  return b.pet.actualStat.spe - a.pet.actualStat.spe
+}
+
+function nextTurn(battle: Battle): number {
+  return requireBattleInteger(battle.currentTurn + 1, 'Battle turn', 1)
 }

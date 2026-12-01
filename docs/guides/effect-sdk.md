@@ -54,6 +54,10 @@ export class HealOnHit {
 
 可以直接传入整数字面量。动态计算出的等级变化量用 `stageDelta(amount)` 校验，待添加印记的等级用 `stageLevel(level)` 校验。查询可用 `value.map(stageDelta)` 或 `value.map(stageLevel)`。查询没有结果时跳过操作。伤害和属性百分比等连续数值仍可使用有限小数。
 
+### 战斗事件的数值结算
+
+`ops.modifyDamage`、`ops.modifyHeal` 和 `ops.modifyRage` 的 `percent` 以百分点为单位，`delta` 以对应事件的点数为单位，两者都接受有限小数。引擎分别累加两组修正，按 `base * (1 + sum(percent) / 100) + sum(delta)` 计算，再应用事件的上下限并结算为整数。治疗和怒气的结算点数可能高于实际恢复量，实际变化还受当前余额与上限约束。增减点数时先向下取整变化量的绝对值，再按增减方向入账。小于一点的变化量可以结算为零。
+
 ### 防止伤害
 
 在 `OnDamageReplacement` 或 `Shield` 回调中，用 `contexts.damage.apply(ops.preventDamagePoints(7))(context)` 防止 7 点伤害。点数须为非负安全整数。可以直接传入符合要求的整数字面量，动态数值用 `damagePoints(value)` 校验；对查询值使用 `value.map(damagePoints)`。
@@ -108,7 +112,13 @@ export class HitCounter {
 
 ## 属性贡献与清理
 
-使用 `ops.bindAttribute` 声明属性贡献，通过 `lifetime: 'sourceMark'` 指定印记生命周期，通过 `follow` 跟随层数或参数。需随印记转移时，在创建定义中指定 `rebindOnOwnerTransfer: true`。完整示例见 [native-effects.ts](../../examples/ugc/native-effects.ts)。
+`ops.addAttributeModifier` 和 `ops.addSkillAttributeModifier` 在触发时读取操作数。`ops.bindAttribute` 和 `ops.bindSkillAttribute` 可用 `follow` 跟踪层数或参数，通过 `lifetime: 'sourceMark'` 指定印记生命周期。需随印记转移时，在定义中指定 `rebindOnOwnerTransfer: true`。完整示例见 [native-effects.ts](../../examples/ugc/native-effects.ts)。
+
+对攻击、防御、特攻、特防、速度、最大体力、技能威力、技能怒气消耗与先制，`delta` 和 `override` 使用有符号安全整数点数。可以直接传入 `-25` 等整数字面量。计算值使用 `attributeModifierPoints(amount)` 校验，选择器或绑定使用 `value.map(attributeModifierPoints)`。校验保留原值，遇到小数、非有限数值或超出安全范围的数值会报错。如果公式需要舍入，在校验前显式选择舍入方式。
+
+`percent` 以百分点为单位，允许有限小数。命中、闪避、暴击率、每回合怒气收益、身高和体重的属性修正同样接受有限小数。属性修正按优先级依次计算，每步结算其有效属性值。一次性操作在触发时校验采样值，绑定每次重新计算时也会校验。
+
+`BeforeSort` 中通过 `contexts.skillUse.property('priority')` 设置或调整本次出招的先制时，同样使用有符号安全整数。出招顺序使用通过校验的先制值，先制相同则比较当前速度。
 
 快照只支持既有普通选择、强制／奖励换宠和队伍预选等待点。恢复须提供匹配的内容、代码与构建，以及原有参数和绑定工厂；不保存任意函数，不扩展到阶段中断点。
 

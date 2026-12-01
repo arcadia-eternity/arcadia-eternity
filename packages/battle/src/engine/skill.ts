@@ -15,7 +15,7 @@ import { Effect, type EffectContainer, type TemporaryEffect } from './effect'
 import { type Instance, type OwnedEntity, type Prototype } from './entity'
 import { Pet } from './pet'
 import { AttributeSystem, type SkillAttributes } from './attributeSystem'
-import type { AuthoredMultihit, Multihit } from './multihit'
+import { copyMultihit, type AuthoredMultihit, type Multihit } from './multihit'
 
 export class BaseSkillBuilder {
   #id = '' as baseSkillId
@@ -86,7 +86,7 @@ export class BaseSkillBuilder {
 
   /** Author a signed integer count or a pair of integer endpoints. */
   withMultihit<const H extends Multihit>(hit: AuthoredMultihit<H>) {
-    this.#multihit = hit
+    this.#multihit = copyMultihit(hit)
     return this
   }
 
@@ -136,6 +136,7 @@ class BaseSkill implements Prototype {
     public readonly tags: string[] = [],
     effects: Effect<EffectTrigger>[] = [],
   ) {
+    this.multihit = copyMultihit(multihit)
     this.effects = effects
   }
 
@@ -183,7 +184,7 @@ class SkillInstance implements EffectContainer, OwnedEntity<Pet | null>, Instanc
     this.category = base.category
     this.element = base.element
     this.target = overrides?.target ?? base.target
-    this.multihit = overrides?.multihit ?? base.multihit
+    this.multihit = copyMultihit(overrides?.multihit ?? base.multihit)
     this.sureHit = overrides?.sureHit ?? base.sureHit
     this.sureCrit = overrides?.sureCrit ?? base.sureCrit
     this.ignoreShield = overrides?.ignoreShield ?? base.ignoreShield

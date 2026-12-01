@@ -29,6 +29,8 @@ import type { DamageFractionInput } from './damage-fraction'
 import type { DamagePointsInput } from './damage-points'
 import type { StageDeltaInput, StageLevelInput } from './stages'
 import type { IntegerHitCounts, RolledHitCount } from '../../multihit'
+import type { ModifierOperandWrite } from '../../attributeSystem'
+import type { AttributeModifierPoints } from './attribute-modifier-points'
 
 export type EventMap = { [K in NativeEffectTrigger]: EffectView<TriggerContextMap[K]> }
 export type Trigger = keyof EventMap
@@ -309,6 +311,31 @@ type StageStrategy = 'none' | 'all' | 'positive' | 'negative'
 type PowerInput = NumericInput | Value<readonly number[], Presence>
 type SelectedPowerNumber<I extends PowerInput> =
   I extends Value<readonly (infer N extends number)[], Presence> ? N : SelectedNumber<Extract<I, NumericInput>>
+
+export type AttributeModifierOperation = 'delta' | 'percent' | 'override'
+type SkillAttribute = 'accuracy' | 'power' | 'rage' | 'priority'
+// A fractional literal lets the engine's operand contract classify the key and operation.
+type DiscreteModifier<A, O> = ModifierOperandWrite<A, O, 0.5> extends never ? true : false
+type ValidModifierNumber<A, O, N extends number> = N extends AttributeModifierPoints
+  ? DiscreteModifier<A, O> extends true
+    ? N
+    : never
+  : N extends object
+    ? never
+    : number extends N
+      ? DiscreteModifier<A, O> extends true
+        ? never
+        : N
+      : ModifierOperandWrite<A, O, N> extends never
+        ? never
+        : N
+type CheckedModifierNumber<A, O, N extends number> = [N] extends [ValidModifierNumber<A, O, N>] ? unknown : never
+type CheckedAttributeBinding<
+  A extends string,
+  O extends AttributeModifierOperation,
+  N extends number,
+> = AttributeBindingOptions<A, O, N> & { value: NoInfer<CheckedModifierNumber<A, O, N>> }
+
 export declare const ops: {
   readonly deferSkillDamage: (
     mark: BaseMark,
@@ -355,16 +382,24 @@ export declare const ops: {
   /** Remove the latest transformation record through the existing lifecycle; older records can remain. */
   readonly removeSkillTransformation: () => Operator<SkillInstance>
   /** Sample amount then priority separately per target; source marks own cleanup. */
-  readonly addAttributeModifier: (
-    attribute: keyof PetAttributes,
-    operation: 'delta' | 'percent' | 'override',
-    amount: NumericInput,
+  readonly addAttributeModifier: <
+    const A extends keyof PetAttributes,
+    const O extends AttributeModifierOperation,
+    const I extends NumericInput,
+  >(
+    attribute: A,
+    operation: O,
+    amount: I & NoInfer<CheckedModifierNumber<A, O, SelectedNumber<I>>>,
     priority?: NumericInput,
   ) => Operator<Pet>
-  readonly addSkillAttributeModifier: (
-    attribute: 'accuracy' | 'power' | 'rage' | 'priority',
-    operation: 'delta' | 'percent' | 'override',
-    amount: NumericInput,
+  readonly addSkillAttributeModifier: <
+    const A extends SkillAttribute,
+    const O extends AttributeModifierOperation,
+    const I extends NumericInput,
+  >(
+    attribute: A,
+    operation: O,
+    amount: I & NoInfer<CheckedModifierNumber<A, O, SelectedNumber<I>>>,
     options?: { priority?: NumericInput; lifetime?: 'sourceMark' | 'sourceMarkOrTargetSkill' },
   ) => Operator<SkillInstance>
 
@@ -504,16 +539,30 @@ export declare const ops: {
   /** Read delta once, then read and add to each selected numeric reference. */
   readonly add: (value: NumericInput) => Operator<WritableRef<number>>
   readonly assign: (value: NumericInput) => Operator<WritableRef<number>>
-  readonly bindAttribute: (options: AttributeBindingOptions<keyof PetAttributes>) => Operator<Pet>
-  readonly bindSkillAttribute: (
-    options: AttributeBindingOptions<'power' | 'accuracy' | 'rage' | 'priority'>,
+  readonly bindAttribute: <
+    const A extends keyof PetAttributes,
+    const O extends AttributeModifierOperation,
+    const N extends number,
+  >(
+    options: CheckedAttributeBinding<A, O, N>,
+  ) => Operator<Pet>
+  readonly bindSkillAttribute: <
+    const A extends SkillAttribute,
+    const O extends AttributeModifierOperation,
+    const N extends number,
+  >(
+    options: CheckedAttributeBinding<A, O, N>,
   ) => Operator<SkillInstance>
 }
-export interface AttributeBindingOptions<A extends string> {
+export interface AttributeBindingOptions<
+  A extends string,
+  O extends AttributeModifierOperation = AttributeModifierOperation,
+  N extends number = number,
+> {
   key: string
   attribute: A
-  operation: 'delta' | 'percent' | 'override'
-  value: BindingValue<number, Presence>
+  operation: O
+  value: BindingValue<N, Presence>
   /** Replace the existing contribution by default; append preserves repeated installations. */
   stacking?: 'replace' | 'append'
   lifetime: 'sourceMark'

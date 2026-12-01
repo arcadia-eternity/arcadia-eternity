@@ -3,13 +3,23 @@ import { StackStrategy, EffectTrigger, BattleMessageType, type markId } from '@a
 import type { Battle } from '../battle'
 import { RemoveMarkContext, type StackContext } from '../context'
 import { BaseStatLevelMark, StatLevelMarkInstanceImpl, type MarkInstance } from '../mark'
-import { computedStageLevel, type ComputedStageLevel } from '../numericDomain'
+import {
+  computedStageLevel,
+  requireBattleInteger,
+  validateMarkConfigCounts,
+  type ComputedStageLevel,
+} from '../numericDomain'
 import { Pet } from '../pet'
 import { bindStatStage } from './AddMarkPhase'
 import { SynchronousPhase } from './base'
 
 export class MarkStackPhase extends SynchronousPhase<StackContext> {
-  constructor(battle: Battle, stackContext: StackContext, id?: string) {
+  constructor(
+    battle: Battle,
+    stackContext: StackContext,
+    id?: string,
+    private readonly beforeCommit?: () => void,
+  ) {
     super(battle, id)
     this._context = stackContext
   }
@@ -25,20 +35,29 @@ export class MarkStackPhase extends SynchronousPhase<StackContext> {
     const existingMark = context.existingMark
     const newMark = context.incomingMark
     const strategy = context.stackStrategy
+    validateMarkConfigCounts(existingMark.config, 'Existing mark')
+    validateMarkConfigCounts(newMark.config, 'Incoming mark')
+    const existingStacks = requireBattleInteger(existingMark.stack, 'Existing mark stack', 0)
+    const incomingStacks = requireBattleInteger(newMark.stack, 'Incoming mark stack', 0)
+    const existingDuration = requireBattleInteger(existingMark.duration, 'Existing mark duration', -1)
+    const incomingDuration = requireBattleInteger(newMark.duration, 'Incoming mark duration', -1)
 
     // Handle special strategies that don't modify values
     if (strategy === StackStrategy.remove) {
+      this.beforeCommit?.()
       removeMark(new RemoveMarkContext(context, existingMark))
       return
     }
 
     if (strategy === StackStrategy.none) {
+      this.beforeCommit?.()
       return
     }
 
     // Handle StatLevel marks with special logic
     if (existingMark instanceof StatLevelMarkInstanceImpl && newMark instanceof StatLevelMarkInstanceImpl) {
       const level = Math.max(-6, Math.min(6, existingMark.level + newMark.level)) as ComputedStageLevel
+      this.beforeCommit?.()
       if (level === 0) {
         removeMark(new RemoveMarkContext(context, existingMark))
         return
@@ -73,53 +92,62 @@ export class MarkStackPhase extends SynchronousPhase<StackContext> {
 
     // Handle regular marks with standard stacking strategies
     const maxStacks = existingMark.config.maxStacks ?? Infinity
-    let newStacks = existingMark.stack
-    let newDuration = existingMark.duration
+    let newStacks = existingStacks
+    let newDuration = existingDuration
+    const longerDuration =
+      existingDuration === -1 || incomingDuration === -1 ? -1 : Math.max(existingDuration, incomingDuration)
 
     // Apply stacking strategy
     switch (strategy) {
       case StackStrategy.stack:
-        newStacks = Math.min(newStacks + newMark.stack, maxStacks)
-        newDuration = Math.max(newDuration, newMark.duration)
+        newStacks = Math.min(newStacks + incomingStacks, maxStacks)
+        newDuration = longerDuration
         break
 
       case StackStrategy.refresh:
-        newDuration = Math.max(newDuration, newMark.duration)
+        newDuration = longerDuration
         break
 
       case StackStrategy.extend:
-        newStacks = Math.min(newStacks + newMark.stack, maxStacks)
-        newDuration += newMark.duration
+        newStacks = Math.min(newStacks + incomingStacks, maxStacks)
+        newDuration = longerDuration === -1 ? -1 : existingDuration + incomingDuration
         break
 
       case StackStrategy.max:
-        newStacks = Math.min(Math.max(newStacks, newMark.stack), maxStacks)
-        newDuration = Math.max(newDuration, newMark.duration)
+        newStacks = Math.min(Math.max(newStacks, incomingStacks), maxStacks)
+        newDuration = longerDuration
         break
 
       case StackStrategy.replace:
-        newStacks = Math.min(newMark.stack, maxStacks)
-        newDuration = newMark.duration
+        newStacks = Math.min(incomingStacks, maxStacks)
+        newDuration = incomingDuration
         break
 
       default:
+        this.beforeCommit?.()
         return
     }
 
     // Update context with calculated values
-    context.stacksAfter = newStacks
-    context.durationAfter = newDuration
+    context.stacksAfter = requireBattleInteger(newStacks, 'Calculated mark stack', 0)
+    context.durationAfter = requireBattleInteger(newDuration, 'Calculated mark duration', -1)
 
     // Apply OnStackBefore effects (allows effects to modify the calculated values)
     battle.applyEffects(context, EffectTrigger.OnStackBefore)
+    context.assertValidCountWrites()
 
     // Use potentially modified values from OnStackBefore effects
-    const finalStacks = context.stacksAfter
-    const finalDuration = context.durationAfter
+    const finalStacks = Math.max(0, requireBattleInteger(context.stacksAfter, 'Stack hook mark stack'))
+    const finalDuration = requireBattleInteger(context.durationAfter, 'Stack hook mark duration', -1)
+    validateMarkConfigCounts(existingMark.config, 'Existing mark')
+    validateMarkConfigCounts(newMark.config, 'Incoming mark')
+    existingMark.attributeSystem.validateBaseValueUpdate('stack', finalStacks)
+    existingMark.attributeSystem.validateBaseValueUpdate('duration', finalDuration)
 
     // Apply final results
+    this.beforeCommit?.()
     if (strategy === StackStrategy.replace) existingMark.deferredDamage = newMark.deferredDamage
-    existingMark.attributeSystem.updateBaseValue('stack', Math.max(0, finalStacks))
+    existingMark.attributeSystem.updateBaseValue('stack', finalStacks)
     existingMark.duration = finalDuration
     existingMark.isActive = true
 
@@ -142,5 +170,8 @@ export class MarkStackPhase extends SynchronousPhase<StackContext> {
 
 /** A direct stack grant does not merge a second mark or run its stacking hooks. */
 export function addMarkStacks(mark: MarkInstance, amount: number): void {
-  mark.stack = Math.min(mark.config.maxStacks ?? Infinity, mark.stack + amount)
+  const delta = requireBattleInteger(amount, 'Mark stack delta')
+  const stack = requireBattleInteger(mark.stack, 'Mark stack', 0)
+  validateMarkConfigCounts(mark.config, 'Mark')
+  mark.stack = Math.max(0, Math.min(mark.config.maxStacks ?? Infinity, stack + delta))
 }
