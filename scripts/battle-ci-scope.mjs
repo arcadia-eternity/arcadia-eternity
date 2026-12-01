@@ -58,6 +58,7 @@ const jobFiles = {
     /^rolldown\.config\.js$/,
     /^examples\/ugc\//,
     /^scripts\/(?:(?:stage-author-sdk|resolve-release-tags)(?:\.test)?|stage-released-base|release-author-sdk)\.mjs$/,
+    /^scripts\/check-arcadia-engine-ranges\.mjs$/,
     /^\.github\/workflows\/(?:publish-packages\.yaml|release-please\.yml)$/,
     /^\.github\/release-please-config\.json$/,
     /^\.release-please-manifest\.json$/,

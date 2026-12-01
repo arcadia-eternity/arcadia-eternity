@@ -8,6 +8,7 @@ import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
 import { createRequire } from 'node:module'
 import { fileURLToPath } from 'node:url'
+import { assertArcadiaEngineRange } from './check-arcadia-engine-ranges.mjs'
 
 const root = fileURLToPath(new URL('../', import.meta.url))
 const registry = 'https://registry.npmjs.org'
@@ -205,18 +206,7 @@ if (command === 'pack' || command === 'pack-base') {
         !files.some(file => /^package\/(?:dist\/)?environment\//.test(file)),
         'base pack includes environment definitions',
       )
-      const semver = createRequire(join(root, 'packages/content-dev/package.json'))('semver')
-      assert.ok(
-        typeof packed.engines?.arcadia === 'string' &&
-          packed.engines.arcadia.trim() &&
-          packed.engines.arcadia.length <= 256 &&
-          semver.validRange(packed.engines.arcadia),
-        'base pack: declare a valid engines.arcadia range',
-      )
-      assert.ok(
-        semver.satisfies(sdkVersion, packed.engines.arcadia),
-        `base pack requires Arcadia ${packed.engines.arcadia}, release client is ${sdkVersion}`,
-      )
+      assertArcadiaEngineRange(sdkVersion, packed.engines?.arcadia, 'base pack')
       assert.equal(packed.scripts, undefined, 'base pack: publish without scripts')
       assert.equal(packed.devDependencies, undefined, 'base pack: publish without devDependencies')
       assert.deepEqual(

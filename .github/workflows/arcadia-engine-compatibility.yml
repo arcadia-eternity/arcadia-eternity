@@ -1,0 +1,30 @@
+name: Arcadia engine compatibility
+
+on:
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  arcadia-engine-compatibility:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v7.0.1
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - uses: pnpm/action-setup@v6.1.1
+        with:
+          version: 11.21.0
+      - uses: actions/setup-node@v7.1.0
+        with:
+          node-version: '24'
+          package-manager-cache: false
+      - run: pnpm --filter @arcadia-eternity/content-sdk install --prod --frozen-lockfile --ignore-scripts
+      - name: Test the compatibility check
+        run: node --test scripts/check-arcadia-engine-ranges.test.mjs
+      - name: Check the proposed client and content ranges
+        run: node scripts/check-arcadia-engine-ranges.mjs

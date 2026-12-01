@@ -254,6 +254,7 @@ for (const path of [
   'scripts/stage-author-sdk.mjs',
   'scripts/stage-author-sdk.test.mjs',
   'scripts/release-author-sdk.mjs',
+  'scripts/check-arcadia-engine-ranges.mjs',
   '.github/workflows/publish-packages.yaml',
   '.github/workflows/release-please.yml',
   '.github/release-please-config.json',
