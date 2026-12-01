@@ -15,6 +15,7 @@ jobs:
       - uses: actions/checkout@v7.0.1
         with:
           ref: ${{ github.sha }}
+          fetch-depth: 0
           persist-credentials: false
       - uses: pnpm/action-setup@v6.1.1
         with:
@@ -27,4 +28,6 @@ jobs:
       - name: Test the compatibility check
         run: node --test scripts/check-arcadia-engine-ranges.test.mjs
       - name: Check the proposed client and content ranges
-        run: node scripts/check-arcadia-engine-ranges.mjs
+        env:
+          PR_BASE_SHA: ${{ github.event.pull_request.base.sha }}
+        run: node scripts/check-arcadia-engine-ranges.mjs . "${PR_BASE_SHA:?}"

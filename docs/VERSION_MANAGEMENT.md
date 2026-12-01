@@ -34,9 +34,13 @@ GitHub 为基础包保留发行草稿，玩家通过 npm 收到稳定版，GitHu
 
 正式桌面发行和生产服务端构建从该次提交的版本清单选择基础包标签，将该标签下的基础包和两个环境包作为离线初始内容。切换到独立环境包布局时，先发布包含三个目录的数据标签，再构建正式客户端或服务端。日常开发仍使用工作区源码。
 
-内容开始使用新的宿主机制时，应提高 `packs/base/package.json` 的 `engines.arcadia` 的最低版本。例如，首次使用客户端 4.17.0 提供的战斗接口时，将范围改为 `^4.17.0`。如果所需客户端也在本次发行中，按发行 PR 中算出的客户端版本更新范围。
+基础包和 Slow 示例的 `engines.arcadia` 默认使用 `^N.0.0`。根组件的 Release Please `generic` 条目读取两个 `package.json` 中的顶层 `x-release-please-start-major` 和 `x-release-please-end` 标记，只更新两者之间 `engines.arcadia` 的主版本号。客户端从 5.x 升至 6.0.0 时，两处范围都会变为 `^6.0.0`。同一主版本内发版时范围保持原值。Slow 示例的 SDK 依赖仍由根组件更新为完整客户端版本。`packs` 组件负责基础包和两个环境包的 npm 版本，单独发内容时保持客户端兼容范围。
 
-发往 `main` 的 PR 使用 GitHub 生成的合并提交进行检查。根目录 `package.json` 的客户端版本必须同时满足 `packs/base/package.json` 和 `examples/ugc/slow/package.json` 的 `engines.arcadia`。范围缺失、无效或不兼容时检查失败。升级客户端主版本时，请在同一个 PR 中更新两处范围，使其包含新版本。可在仓库根目录运行 `node scripts/check-arcadia-engine-ranges.mjs` 复查。发行时仍会从实际基础包归档读取并检查其范围。
+内容需要指定最低客户端版本（如 `^6.2.0`）或同时支持多个主版本（如 `^5.9.0 || ^6.0.0`）时，在对应文件中删除两个标记并手动维护范围。恢复跟随客户端主版本的 `^N.0.0` 范围时，将两个标记放回 `engines` 对象两侧。
+
+发往 `main` 的 PR 使用 GitHub 生成的合并提交进行检查。根目录 `package.json` 的客户端版本必须同时满足 `packs/base/package.json` 和 `examples/ugc/slow/package.json` 的 `engines.arcadia`。范围缺失、无效或不兼容时检查失败。手动维护范围时，在升级客户端版本的同一个 PR 中核对并按需更新范围。可在仓库根目录运行 `node scripts/check-arcadia-engine-ranges.mjs` 复查。
+
+发行清单中的客户端或内容版本相对 PR 基准提交变化时，检查还会验证生产构建选用的基础包。内容版本保持原值时，从已有 `data-pack-base-vX.Y.Z` 标签读取基础包信息，标签缺失或其范围不兼容会阻止合并。内容版本更新时，要求新版本的标签尚未创建，并校验合并提交中的基础包版本和兼容范围。可在本地合并提交上运行 `node scripts/check-arcadia-engine-ranges.mjs . <PR 基准提交 SHA>` 复查。发行时仍会从实际基础包归档读取并检查其范围。
 
 正式版桌面客户端会在后台下载兼容的官方基础包并更新两个官方预设，玩家也可以在内容包详情手动检查。独立服也会自动检查并热更新官方预设，固定版本和回滚见[服务端运行指南](guides/server-runtime.md#独立更新官方基础包)。
 

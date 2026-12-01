@@ -29,7 +29,9 @@
     "effectSources": "src/effects",
     "effectArtifact": "dist/arcadia-effects.json"
   },
+  "x-release-please-start-major": true,
   "engines": {
     "arcadia": "^5.0.0"
-  }
+  },
+  "x-release-please-end": true
 }
