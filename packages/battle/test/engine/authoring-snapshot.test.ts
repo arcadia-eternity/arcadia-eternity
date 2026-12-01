@@ -1,4 +1,5 @@
 import { AuthoredEffects } from '../../../../packs/base/src/effects/authored/index.effect'
+import { attributeModifierPoints } from '@arcadia-eternity/battle/authoring'
 import { afterEach, beforeAll, expect, it } from 'vitest'
 import {
   addMark,
@@ -58,7 +59,7 @@ function definition(mode: Mode, custom = false) {
             key: 'speed',
             attribute: 'spe',
             operation: 'delta',
-            value,
+            value: value.map(attributeModifierPoints),
             lifetime: 'sourceMark',
             missing: 'detach',
           }),
@@ -82,7 +83,7 @@ function definition(mode: Mode, custom = false) {
             key: 'speed',
             attribute: 'spe',
             operation: 'delta',
-            value,
+            value: value.map(attributeModifierPoints),
             lifetime: 'sourceMark',
             missing: 'detach',
           }),
@@ -96,7 +97,7 @@ function definition(mode: Mode, custom = false) {
   const stack = selected.attribute('stack')
   const value = (
     mode === 'entry' ? stack.capture({ key: 'stack', scope: 'input' }) : stack.follow({ key: 'stack' })
-  ).map(n => n * -25)
+  ).map(n => attributeModifierPoints(n * -25))
   const apply = targets.ownerPet.apply(
     ops.bindAttribute({
       key: 'speed',
@@ -226,8 +227,13 @@ it('supports explicit plans inside custom execute callbacks', async () => {
   expect(restored.playerA.activePet.stat.spe).toBe(250)
 })
 it('rejects conflicting static binding keys before registering or executing effects', () => {
-  const p = targets.ownerPet.first().follow({ key: 'owner' }).attribute('def').follow({ key: 'def' })
-  const q = p.map(n => n + 1)
+  const p = targets.ownerPet
+    .first()
+    .follow({ key: 'owner' })
+    .attribute('def')
+    .follow({ key: 'def' })
+    .map(attributeModifierPoints)
+  const q = p.map(n => attributeModifierPoints(n + 1))
   const apply = (value: typeof p) =>
     targets.ownerPet.apply(
       ops.bindAttribute({
@@ -251,7 +257,12 @@ it('rejects conflicting static binding keys before registering or executing effe
 })
 
 it('registers effect factories atomically and supports repeated references to the same effect', () => {
-  const plan = targets.ownerPet.first().follow({ key: 'owner' }).attribute('def').follow({ key: 'def' })
+  const plan = targets.ownerPet
+    .first()
+    .follow({ key: 'owner' })
+    .attribute('def')
+    .follow({ key: 'def' })
+    .map(attributeModifierPoints)
   const action = (key: string) =>
     targets.ownerPet.apply(
       ops.bindAttribute({

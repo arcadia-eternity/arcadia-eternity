@@ -2,7 +2,7 @@
 
 ## 构造与内容身份
 
-内容加载示例见[内容结构](content-structure.md)。`NativePackLoader` 接收可信构建身份与内容工厂，传输层处理文件/HTTP、manifest、资源与 lockfile；元数据中的 Effect ID 连接编译后的 TS。缺失引用会在发布目录前失败。
+内容加载示例见[内容结构](content-structure.md)。`NativePackLoader` 接收可信构建身份与内容工厂，传输层通过文件或 HTTP 读取 manifest 和资源。元数据中的 Effect ID 连接编译后的 TS。缺失引用会在发布目录前失败。
 
 原生 revision 包含可信代码构建身份、按序的包身份和元数据。元数据的表示及顺序变化也会改变 revision；资源 URL、locale 展示和图片不改变可执行内容身份。可通过 `revision` 指定环境标识，加载器不再将它作为内容校验和比较。构建身份由可信本地构建提供。
 

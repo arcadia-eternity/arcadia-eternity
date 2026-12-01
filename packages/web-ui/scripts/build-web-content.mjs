@@ -1,10 +1,8 @@
 import { createRequire } from 'node:module'
-import { createHash } from 'node:crypto'
 import { mkdtemp, readFile, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { basename, dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import YAML from 'yaml'
 import { ManagedProjects } from '@arcadia-eternity/content-sdk/managed-projects'
 import { readOfficialEnvironments } from '@arcadia-eternity/content-sdk/management-workspace'
 import { readInstalledEnvironmentDocument } from '@arcadia-eternity/content-sdk/prepared-document'
@@ -42,7 +40,6 @@ export async function buildWebContent(root = basePackageRoot, projectDirectory) 
   const pkg = JSON.parse(await readFile(join(root, 'package.json'), 'utf8'))
   const manifestPath = join(root, pkg.arcadiaEternityPack ?? 'pack.json')
   const metadata = await new PackMetadataLoader().loadMetadata(manifestPath, {
-    enforceLockfile: true,
     includeData: false,
   })
   const files = new Map()
@@ -155,7 +152,7 @@ export async function buildWebContent(root = basePackageRoot, projectDirectory) 
     return entries
   }
   function writeDefaultPack(prepared, content, resources) {
-    const { locales, pack, lockfile } = metadata
+    const { locales, pack } = metadata
     const { data, sandbox } = prepared
     const writeJson = (path, value) => files.set(path, JSON.stringify(value))
     const authoring = {
@@ -199,11 +196,6 @@ export async function buildWebContent(root = basePackageRoot, projectDirectory) 
     }
     writeJson(manifest.presentation, webPresentation)
     writeJson('pack.json', manifest)
-    const { packageKey } = lockfile.importers['.'].dependencies[pack.id]
-    lockfile.packages[packageKey].resolution = {
-      integrity: `sha512-${createHash('sha512').update(files.get('pack.json')).digest('base64')}`,
-    }
-    files.set('pack-lock.yaml', YAML.stringify(lockfile))
   }
 }
 

@@ -8,7 +8,7 @@ import { ParameterCatalog as HostParameters } from './src/engine/content/paramet
 import type { EffectTrigger } from '@arcadia-eternity/const'
 import { defineEffects as compileGroup, type DefineEffects } from './src/engine/content/authoring/define-effects'
 import { compileEffect as compile, effectParameters as parameters } from './src/engine/content/authoring/runtime'
-import type { Trigger, Parameter, EffectDefinition } from './src/engine/content/authoring/contracts'
+import type { Trigger, Parameter, EffectDefinition, EffectFrame } from './src/engine/content/authoring/contracts'
 
 export type {
   MarkConfig,
@@ -86,9 +86,40 @@ export interface ParameterCatalog {
 }
 export const ParameterCatalog: new (...args: ConstructorParameters<typeof HostParameters>) => ParameterCatalog =
   HostParameters
-export { parameterAddress, defineParameter } from './src/engine/content/parameters'
+export {
+  parameterAddress,
+  defineParameter,
+  numberParameterSchema,
+  type ParameterDefinition,
+} from './src/engine/content/parameters'
+export {
+  scalarParameterSchema,
+  type ParameterScalar,
+  type ScalarParameterConstraint,
+  type ScalarParameterSchema,
+  type ScalarParameterSchemaSpec,
+} from './src/engine/content/scalar-parameter-schema'
 export type * from './src/engine/content/authoring/contracts'
+export type { RolledHitCount } from './src/engine/multihit'
 export type { EffectFrame as NativeEffectContext } from './src/engine/content/authoring/contracts'
+export {
+  damageFraction,
+  type DamageFraction,
+  type DamageFractionInput,
+} from './src/engine/content/authoring/damage-fraction'
+export { damagePoints, type DamagePoints, type DamagePointsInput } from './src/engine/content/authoring/damage-points'
+export {
+  attributeModifierPoints,
+  type AttributeModifierPoints,
+} from './src/engine/content/authoring/attribute-modifier-points'
+export {
+  stageDelta,
+  stageLevel,
+  type StageDelta,
+  type StageLevel,
+  type StageDeltaInput,
+  type StageLevelInput,
+} from './src/engine/content/authoring/stages'
 
 export const defineEffects: DefineEffects<Effect<EffectTrigger>> = compileGroup
 export function compileEffect<
@@ -97,7 +128,7 @@ export function compileEffect<
 >(input: EffectDefinition<T, P>): Effect<EffectTrigger> {
   return compile(input)
 }
-export const effectParameters: (effect: Effect<EffectTrigger>) => ParameterCatalog = parameters
+export const effectParameters: (effect: Effect<EffectTrigger> | EffectFrame) => ParameterCatalog = parameters
 export {
   defineEffect,
   selectFrom,

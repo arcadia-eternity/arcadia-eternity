@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { useAuthorDrafts, isConflict } from '../drafts'
 import { initialRecord, localeFor, objectType } from '../objects'
+import { defaultRecord } from '../defaultRecord'
 import { recordKey } from '../drafts'
 import type { AuthorSnapshot, SourceRecord } from '../types'
 const record = (kind: string, id: string): SourceRecord => ({
@@ -13,7 +14,7 @@ const record = (kind: string, id: string): SourceRecord => ({
 const snapshot = (records: SourceRecord[] = []): AuthorSnapshot => ({
   root: '/',
   name: 'test',
-  project: { projectId: 'test', namespace: 'test', sdkApi: 4 },
+  project: { projectId: 'test', namespace: 'test', sdkApi: 5 },
   records,
   files: records.map(row => ({ file: row.file })),
   assets: [],
@@ -23,6 +24,13 @@ const snapshot = (records: SourceRecord[] = []): AuthorSnapshot => ({
 })
 
 describe('independent object drafts', () => {
+  it('creates timed marks with a round clock in both editors', () => {
+    const config = { persistent: false, durationClock: { kind: 'globalRound' } }
+    expect(initialRecord('marks', 'slow').config).toMatchObject(config)
+    expect(defaultRecord('mark', 'slow').config).toMatchObject(config)
+    expect(initialRecord('ability', 'passive').config).toMatchObject({ persistent: true, duration: -1 })
+  })
+
   it('saves new data and text through the same payload and keeps external occupancy as a conflict', () => {
     const store = useAuthorDrafts(),
       row = { ...record('marks', 'guard'), version: null, record: initialRecord('marks', 'guard') }

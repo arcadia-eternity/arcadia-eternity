@@ -11,7 +11,7 @@ import {
 } from '@arcadia-eternity/battle/authoring'
 import { effectGroup, type EffectLoadingContext } from '@arcadia-eternity/battle/effect-loading'
 import { physicalDamage } from './damage-conditions'
-import { activeOwnerMarks, sourceMarkOnLastTurn, requireMark } from './mark-queries'
+import { activeOwnerMarks, sourceMarkOnNextRound, requireMark } from './mark-queries'
 
 const WEIZUI = 'mark_weizui'
 const LANZUI = 'mark_lanzui'
@@ -204,7 +204,7 @@ export class PangpangEffects {
       effect_mark_add_lanzui_to_physical_attacker_and_remove_self_on_last_turn: {
         triggers: [EffectTrigger.OnDamage],
         priority: 0,
-        when: conditions.all(conditions.ownerIsActive, conditions.selfBeDamaged, sourceMarkOnLastTurn, physicalDamage),
+        when: conditions.all(conditions.ownerIsActive, conditions.selfBeDamaged, sourceMarkOnNextRound, physicalDamage),
         apply: actions.sequence(
           targets.damageOriginPet.apply(ops.addMark(lanzuiMark, { stack: 1, duration: 2 })),
           targets.sourceMark.apply(ops.removeMark()),

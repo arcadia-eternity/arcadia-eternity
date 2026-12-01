@@ -11,7 +11,7 @@ import {
 } from '@arcadia-eternity/battle/authoring'
 import { effectGroup, type EffectLoadingContext } from '@arcadia-eternity/battle/effect-loading'
 import { physicalOrSpecialDamage } from './damage-conditions'
-import { activeOpponentMarks, sourceMarkOnLastTurn, requireMark } from './mark-queries'
+import { activeOpponentMarks, sourceMarkOnNextRound, requireMark } from './mark-queries'
 
 const TERROR = 'mark_kongju'
 const SILENCE = 'mark_chenmo'
@@ -27,10 +27,10 @@ const YANGHOU = 'mark_yanghou'
 
 const opponentHasTerror = activeOpponentMarks(TERROR).condition(checks.exists())
 
-function ownerUsesSkillOnLastTurn(skillId: string) {
+function ownerUsesSkillOnNextRound(skillId: string) {
   return conditions.all(
     conditions.ownerUsesSkill,
-    sourceMarkOnLastTurn,
+    sourceMarkOnNextRound,
     ctx => contexts.nearestSkillUse(ctx)?.skill.baseId === skillId,
   )
 }
@@ -177,31 +177,31 @@ export class FeideEffects {
       effect_mark_add_power_35_to_youpan_next_turn: {
         triggers: [EffectTrigger.AfterUseSkillCheck],
         priority: 0,
-        when: ownerUsesSkillOnLastTurn('skill_youpan'),
+        when: ownerUsesSkillOnNextRound('skill_youpan'),
         apply: contexts.skillUse.apply(ops.addPower(35)),
       },
       effect_mark_add_power_35_to_zuogu_next_turn: {
         triggers: [EffectTrigger.AfterUseSkillCheck],
         priority: 0,
-        when: ownerUsesSkillOnLastTurn('skill_zuogu'),
+        when: ownerUsesSkillOnNextRound('skill_zuogu'),
         apply: contexts.skillUse.apply(ops.addPower(35)),
       },
       effect_mark_sure_hit_for_yanghou_next_turn: {
         triggers: [EffectTrigger.BeforeUseSkillCheck],
         priority: 0,
-        when: ownerUsesSkillOnLastTurn('skill_yanghou'),
+        when: ownerUsesSkillOnNextRound('skill_yanghou'),
         apply: contexts.skillUse.apply(ops.setSureHit()),
       },
       effect_mark_sure_hit_for_zhanqian_next_turn: {
         triggers: [EffectTrigger.BeforeUseSkillCheck],
         priority: 0,
-        when: ownerUsesSkillOnLastTurn('skill_zhanqian'),
+        when: ownerUsesSkillOnNextRound('skill_zhanqian'),
         apply: contexts.skillUse.apply(ops.setSureHit()),
       },
       effect_mark_increase_attack_damage_received_75_percent_next_turn: {
         triggers: [EffectTrigger.OnBeforeCalculateDamage],
         priority: 0,
-        when: conditions.all(conditions.selfBeDamaged, physicalOrSpecialDamage, sourceMarkOnLastTurn),
+        when: conditions.all(conditions.selfBeDamaged, physicalOrSpecialDamage, sourceMarkOnNextRound),
         apply: contexts.damage.apply(ops.modifyDamage({ percent: 75, delta: 0 })),
       },
       effect_mark_remove_self_on_owner_switch_out: {

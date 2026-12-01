@@ -75,6 +75,7 @@ export function initialRecord(type: string, id: string): ContentRow {
     tags: persistent ? [type] : ['status'],
     config: {
       duration: persistent ? -1 : 2,
+      durationClock: { kind: 'globalRound' },
       persistent,
       maxStacks: 1,
       stackable: false,

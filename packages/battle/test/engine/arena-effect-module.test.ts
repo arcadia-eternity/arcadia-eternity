@@ -5,12 +5,15 @@ import { ArenaEffectModule, sandboxPolicy, type SandboxPolicy, type EffectModule
 import { browserSandboxPolicy } from '../../src/sandbox/contracts'
 import {
   codeEffectDefinition,
+  addMark,
+  AddMarkContext,
   BaseMark,
   compileBehaviorUse,
   EffectContext,
   EffectTrigger,
   TurnContext,
   setGlobalLogger,
+  type baseMarkId,
 } from '../../engine'
 import { makeScenario } from './scenario'
 
@@ -24,16 +27,52 @@ afterEach(async () => {
 const artifact = (source: string): EffectModuleArtifact => ({
   format: 'arcadia.effect-module',
   version: 1,
-  sdkApi: 4,
+  sdkApi: sdk.effectSdkApiVersion,
   packageId: 'test',
   source,
+})
+
+it('checks the source mark’s counting round through the injected SDK', async () => {
+  const module = await prepare(`export function createEffects({sdk,id}) {
+    return [sdk.defineCodeEffect({id:id('counting-round'),sourceKind:'petMark',build:({effectId}) =>
+      sdk.defineEffect({id:effectId,triggers:[sdk.EffectTrigger.OnMarkCreated,sdk.EffectTrigger.TurnEnd],
+        when:sdk.conditions.markInCountingRound,apply(ctx) {
+          sdk.targets.ownerPet.apply(sdk.ops.heal(10))(ctx);
+        }})
+    })];
+  }`)
+  const id = 'fixture/sandbox-counting-round' as baseMarkId
+  const base = new BaseMark(id, [], {
+    ...new BaseMark(id, []).config,
+    duration: 1,
+    persistent: false,
+    durationClock: { kind: 'globalRound', start: 'nextRound' },
+  })
+  const f = compile(module, [base], base)
+  const holder = f.a.activePet
+  base.effects.push(f.effect)
+  holder.currentHp = 40
+  addMark(new AddMarkContext(f.ctx, holder, base))
+  expect(holder.currentHp).toBe(40)
+  const mark = holder.marks[0]
+  const eligible = () =>
+    f.battle.executionBudget.run(f.battle.currentTurn, () =>
+      f.effect.condition!(new EffectContext(new TurnContext(f.battle), EffectTrigger.TurnEnd, mark, f.effect)),
+    )
+  expect(eligible()).toBe(false)
+  ++f.battle.currentTurn
+  expect(eligible()).toBe(true)
+  f.a.activePet = f.a.team[1]
+  expect(eligible()).toBe(false)
+  f.a.activePet = holder
+  expect(eligible()).toBe(true)
 })
 async function prepare(source: string, policy: SandboxPolicy = sandboxPolicy) {
   const module = await ArenaEffectModule.prepare(artifact(source), policy)
   modules.push(module)
   return module
 }
-function compile(module: ArenaEffectModule, marks: BaseMark[] = []) {
+function compile(module: ArenaEffectModule, marks: BaseMark[] = [], sourceMark?: BaseMark) {
   const f = makeScenario()
   battles.push(f.battle)
   const exports = module.createEffects({
@@ -45,7 +84,10 @@ function compile(module: ArenaEffectModule, marks: BaseMark[] = []) {
     codeEffectDefinition(exports[0]),
     { useId: 'one', definitionId: exports[0].id },
     {
-      owner: { kind: 'skill', id: f.a.activePet.skills[0].baseId },
+      owner: sourceMark
+        ? { kind: 'petMark', id: sourceMark.id }
+        : { kind: 'skill', id: f.a.activePet.skills[0].baseId },
+      sourceMark,
       nativeExports: exports,
     },
   )
@@ -76,6 +118,105 @@ it('uses the injected SDK with canonical parameters and synchronous custom compu
   applyEffect(f.effect, f.ctx)
   expect(f.a.activePet.currentHp).toBe(53)
   expect(module.state).toBe('ready')
+})
+it('passes checked damage points through sandbox selectors', async () => {
+  const module = await prepare(`export function createEffects({sdk,id}) {
+    const numbers = sdk.selectFrom([12, Number.MAX_SAFE_INTEGER]);
+    const selected = numbers.select(sdk.damagePoints).all();
+    const mapped = numbers.first().map(sdk.damagePoints);
+    return [sdk.defineCodeEffect({id:id('damage-points'),sourceKind:'skill',build:({effectId}) =>
+      sdk.defineEffect({id:effectId,triggers:[sdk.EffectTrigger.TurnEnd],
+        when:frame => frame.read(mapped) === 12 && frame.read(selected)[1] === Number.MAX_SAFE_INTEGER,
+        apply() {}
+      })
+    })];
+  }`)
+  const f = compile(module)
+  expect(f.battle.executionBudget.run(f.battle.currentTurn, () => f.effect.condition!(f.ctx))).toBe(true)
+})
+it('rejects unsafe integer damage points from a sandbox effect module', async () => {
+  const module = await prepare(`export function createEffects({sdk}) {
+    sdk.damagePoints(9007199254740992);
+    return [];
+  }`)
+  expect(() => module.createEffects({ sdk, marks: new Map(), id: id => id })).toThrow(
+    'Expected nonnegative safe integer damage points',
+  )
+})
+it('uses opaque SDK schemas and applies numeric defaults through a sandbox catalog', async () => {
+  const module = await prepare(`export function createCatalog() {
+    const schema=sdk.numberParameterSchema(0);
+    if (schema.parse !== undefined || schema.min !== undefined || schema._zod !== undefined)
+      throw Error('schema internals exposed');
+    const parameter=sdk.defineParameter({ address:'amount', schema, effectiveSchema:sdk.numberParameterSchema(),
+      operations:[sdk.ConfigModifierType.delta] });
+    return { effects:new Map(), parameters:new Map([['amount',new sdk.ParameterCatalog([parameter])]]) };
+  }`)
+  const { battle } = makeScenario()
+  battles.push(battle)
+  const catalog = module.createCatalog(new Map()).parameters.get('amount')!
+  catalog.install(battle.configSystem)
+  expect(catalog.read(battle.configSystem, 'amount')).toBe(0)
+})
+it('rejects guest schema objects before calling their validators or defaults', async () => {
+  const module = await prepare(`export function createCatalog() {
+    const callback=()=>{ throw Error('guest schema callback ran'); };
+    const schema={ safeParse:callback, _zod:{ def:{type:'number',defaultValue:callback}, run:callback } };
+    sdk.defineParameter({ address:'amount', schema, effectiveSchema:sdk.numberParameterSchema(), operations:[] });
+    return { effects:new Map(), parameters:new Map() };
+  }`)
+  expect(() => module.createCatalog(new Map())).toThrow('Expected SDK-created parameter schemas')
+})
+it('uses data-only scalar defaults and validated modifiers from an external behavior', async () => {
+  const module = await prepare(`export function createEffects({ sdk, id }) {
+    const { scalarParameterSchema: schema, ConfigModifierType: op } = sdk;
+    const labelSchema = schema({ kind:'string', minLength:2, maxLength:4, startsWith:'g', default:'go' });
+    const labelEffective = schema({ kind:'string', maxLength:12, includes:'go' });
+    const modeSchema = schema({ kind:'intersection',
+      left:{ kind:'string', maxLength:4 }, right:{ kind:'enum', values:['fast','slow'] }, default:'slow' });
+    const boolSchema = schema({ kind:'boolean', default:false });
+    const amountSchema = schema({ kind:'union', options:[{kind:'literal',value:0},
+      { kind:'number', integer:true, minimum:2, exclusiveMaximum:6, multipleOf:2 }], default:0 });
+    if (labelSchema.parse !== undefined || labelSchema._zod !== undefined) throw Error('schema internals exposed');
+    return [sdk.defineCodeEffect({ id:id('scalars'), sourceKind:'skill', build({effectId}) {
+      const label = sdk.stringParam({ schema:labelSchema, effectiveSchema:labelEffective, operations:[op.append, op.prepend] });
+      const mode = sdk.stringParam({ schema:modeSchema });
+      const enabled = sdk.booleanParam({ schema:boolSchema });
+      const amount = sdk.numberParam({ schema:amountSchema });
+      const address = name => sdk.parameterAddress(effectId,'parameters',name);
+      return { id:effectId, triggers:[sdk.EffectTrigger.TurnEnd], parameters:{label,mode,enabled,amount}, apply(frame) {
+        if (frame.read(label) !== 'go' || frame.read(mode) !== 'slow' || frame.read(enabled) !== false || frame.read(amount) !== 0)
+          throw Error('incorrect defaults');
+        const catalog = sdk.effectParameters(frame);
+        const pet = sdk.targets.ownerPet;
+        pet.apply(sdk.ops.addParameterModifier(catalog, address('label'), 'append', '!'))(frame);
+        pet.apply(sdk.ops.addParameterModifier(catalog, address('label'), 'prepend', 'pre:'))(frame);
+        pet.apply(sdk.ops.setParameter(catalog, address('mode'), 'fast'))(frame);
+        pet.apply(sdk.ops.addParameterModifier(catalog, address('enabled'), 'override', true))(frame);
+        pet.apply(sdk.ops.addParameterModifier(catalog, address('amount'), 'delta', 4))(frame);
+        if (frame.read(label) !== 'pre:go!' || frame.read(mode) !== 'fast' || frame.read(enabled) !== true || frame.read(amount) !== 4)
+          throw Error('incorrect modifiers');
+        sdk.targets.ownerPet.apply(sdk.ops.heal(frame.read(amount)))(frame);
+      } };
+    } })];
+  }`)
+  const f = compile(module)
+  f.a.activePet.currentHp = 40
+  applyEffect(f.effect, f.ctx)
+  expect(module.state).toBe('ready')
+  expect(f.a.activePet.currentHp).toBe(44)
+})
+
+it.each([
+  [`{kind:'number', get minimum() { throw Error('guest accessor ran'); }}`, 'requires plain data'],
+  [`{kind:'number', minimum:()=>{ throw Error('guest callback ran'); }}`, 'requires plain data'],
+  [`{kind:'string', pattern:'(a+)+$'}`, 'Invalid scalar parameter schema'],
+  [`{kind:'object'}`, 'Invalid scalar parameter schema'],
+])('rejects unsupported scalar schema input without executing it', async (spec, error) => {
+  const module = await prepare(
+    `export function createEffects({sdk}) { sdk.scalarParameterSchema(${spec}); return []; }`,
+  )
+  expect(() => module.createEffects({ sdk, id: id => id, marks: new Map() })).toThrow(error)
 })
 it('passes only the current selection member to sandbox predicates and projections', async () => {
   const module = await prepare(`export function createEffects({sdk,id}) {

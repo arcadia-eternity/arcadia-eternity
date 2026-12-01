@@ -25,7 +25,6 @@ export async function createNativeLocalBattle(
     options.packRef ?? 'builtin:workspace',
     {
       source: 'node-fs',
-      enforceLockfile: true,
     },
   )
   const [a, b] = loaded.content.parsePlayers(teams, {

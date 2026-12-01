@@ -7,8 +7,10 @@ import {
   DamageContext,
   DamagePhase,
   DamageType,
+  EffectContext,
   EffectTrigger,
   RemoveMarkContext,
+  StatLevelMarkInstanceImpl,
   StatTypeWithoutHp,
   TurnContext,
   UseSkillContext,
@@ -20,6 +22,7 @@ import {
   type baseMarkId,
   type effectId,
 } from '@arcadia-eternity/battle/engine'
+import { addStatStage } from '../../src/engine/phase/AddMarkPhase'
 import { makeScenario } from './scenario'
 
 const battles: Battle[] = []
@@ -110,7 +113,7 @@ it.each(['removed', 'zero', 'veto'] as const)('skips direct consumption after a 
   expect(mark.stack).toBe(5)
 })
 
-it.each([-3, 3])('consumes the magnitude of a signed stat stage (%i)', level => {
+it.each([-3, 3] as const)('consumes the magnitude of a signed stat stage (%i)', level => {
   const { damage, owner } = setup()
   const mark = CreateStatStageMark(StatTypeWithoutHp.atk, level).createInstance()
   mark.setOwner(owner, damage.battle.emitter)
@@ -120,6 +123,52 @@ it.each([-3, 3])('consumes the magnitude of a signed stat stage (%i)', level => 
   expect(consumeMarkStacks(damage, mark, 2)).toBe(1)
   expect(owner.marks).not.toContain(mark)
 })
+
+it('rejects a fractional stat-stage debit and combines the remaining signed integer stage', () => {
+  const { damage, owner, skill } = setup()
+  const context = new EffectContext(new TurnContext(damage.battle), EffectTrigger.TurnStart, skill)
+  addStatStage(context, owner, StatTypeWithoutHp.atk, -3)
+  const stage = owner.marks.find(mark => mark instanceof StatLevelMarkInstanceImpl)!
+  expect(() => consumeMarkStacks(damage, stage, 1.5)).toThrow(/safe integer/)
+  expect(stage.level).toBe(-3)
+  expect(consumeMarkStacks(damage, stage, 2)).toBe(2)
+  expect(stage.level).toBe(-1)
+
+  addStatStage(context, owner, StatTypeWithoutHp.atk, 2)
+  const replacement = owner.marks.find(mark => mark instanceof StatLevelMarkInstanceImpl)!
+  expect(replacement.base.initialLevel).toBe(1)
+  expect(replacement.level).toBe(1)
+})
+
+it.each([1.5, Infinity, NaN, Number.MAX_SAFE_INTEGER + 1])(
+  'rejects an invalid stack amount from a preflight hook (%s)',
+  amount => {
+    const { damage, skill, mark, owner } = setup()
+    const seen: number[] = []
+    skill.effects.push(
+      defineNativeEffect({
+        id: 'fixture/invalid-cost' as effectId,
+        triggers: [EffectTrigger.OnBeforeConsumeStack],
+        priority: 1,
+        apply({ parent }) {
+          parent.setActualAmount(amount)
+        },
+      }),
+      defineNativeEffect({
+        id: 'fixture/read-cost' as effectId,
+        triggers: [EffectTrigger.OnBeforeConsumeStack],
+        apply({ parent }) {
+          seen.push(parent.actualAmount)
+        },
+      }),
+    )
+    expect(() => consumeMarkStacks(damage, mark, 3)).toThrow(/Actual stack debit.*safe integer/)
+    expect(damage.reserveModifierCost(mark, 3)).toBe(false)
+    expect(mark.stack).toBe(5)
+    expect(owner.marks).toContain(mark)
+    expect(seen).toEqual([3, 3])
+  },
+)
 
 it('requires exact successful costs but lets a shield spend a smaller authorized amount', () => {
   const { skill, mark, owner, damage, run } = setup(true)

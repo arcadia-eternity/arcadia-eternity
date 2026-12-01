@@ -1,5 +1,35 @@
 # Changelog
 
+## [6.0.0](https://github.com/arcadia-eternity/arcadia-eternity/compare/arcadia-eternity-v5.9.0...arcadia-eternity-v6.0.0) (2026-12-01)
+
+
+### ⚠ BREAKING CHANGES
+
+* **pack-loader:** Packs no longer ship pack-lock.yaml. The loader no longer accepts enforceLockfile or exposes PackManager.verify or PackManager.resolve.
+
+### ✨ Features
+
+* **battle:** align control and damage marks with action windows ([7ac1347](https://github.com/arcadia-eternity/arcadia-eternity/commit/7ac13474c6552b135c97ed300dc457d497d73877))
+* **battle:** settle discrete combat values as integers ([fc3ec61](https://github.com/arcadia-eternity/arcadia-eternity/commit/fc3ec6133780de51dc054f0284cf07e5b66086ae))
+* **battle:** settle mark durations on logical action windows ([c654e96](https://github.com/arcadia-eternity/arcadia-eternity/commit/c654e96e2ab951c44f9c5887f543e555c1c41d5a))
+* **battle:** validate damage prevention and signed stat stages ([ca363be](https://github.com/arcadia-eternity/arcadia-eternity/commit/ca363be1e5ba3fab84924c5d59569282334b3810))
+* enforce integer contracts for TypeScript battle content ([5a509a6](https://github.com/arcadia-eternity/arcadia-eternity/commit/5a509a6059ebf8c811bf794fc24acd9cd1e58d60))
+
+
+### 🐛 Bug Fixes
+
+* **battle:** award heart bonus to the transferred mark ([552fae5](https://github.com/arcadia-eternity/arcadia-eternity/commit/552fae547a1f39d73808db5378ae688b713398d9))
+* **battle:** separate default mark stacks from stack limits ([15528da](https://github.com/arcadia-eternity/arcadia-eternity/commit/15528da244ec005026dfa2c0901c11f5807b22cc))
+* **battle:** settle grouped modifiers with exact decimal arithmetic ([0f3a7d4](https://github.com/arcadia-eternity/arcadia-eternity/commit/0f3a7d4525ab3bbeef35cf8d06b11730f63946c4))
+* **ci:** parallelize regression checks and decouple desktop packaging ([49481b0](https://github.com/arcadia-eternity/arcadia-eternity/commit/49481b078d70a65ad5e46d2f021f240e03c207c8))
+* **release:** align official pack ranges with the client major ([ea13ca6](https://github.com/arcadia-eternity/arcadia-eternity/commit/ea13ca60ccad0f6f17773187cef851633378d87e))
+
+
+### ♻️ Code Refactoring
+
+* **pack-loader:** remove pack-lock.yaml support ([0854369](https://github.com/arcadia-eternity/arcadia-eternity/commit/0854369cdcbf5a3a2be8e2ffd7cb8a7029865de4))
+* replace TypeBox with Zod across the workspace ([c6833d4](https://github.com/arcadia-eternity/arcadia-eternity/commit/c6833d4e7b95f6320f52d2b225ad5f764157f8c9))
+
 ## [5.9.0](https://github.com/arcadia-eternity/arcadia-eternity/compare/arcadia-eternity-v5.8.1...arcadia-eternity-v5.9.0) (2026-12-01)
 
 

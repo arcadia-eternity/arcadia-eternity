@@ -6,6 +6,7 @@ import { Element } from '@arcadia-eternity/const'
 import ElementIcon from '@/components/battle/ElementIcon.vue'
 import { isElement, elementName, skillCategories } from './traits'
 import ChoicePicker from './ChoicePicker.vue'
+import MarkDurationClockField from './MarkDurationClockField.vue'
 import { fieldLabel, referenceTarget, referenceValue } from './catalog'
 import { atField, clone, object, setField, sharedAt } from './fields'
 import type { Json } from '@arcadia-eternity/pack-loader/native'
@@ -71,8 +72,9 @@ const numeric = computed(() =>
       }
     : props.kind === 'skills'
       ? { power: '威力', rage: '怒气消耗', accuracy: '命中率', priority: '优先级' }
-      : { 'config.duration': '持续回合（-1 为无限）', 'config.maxStacks': '最多层数' },
+      : { 'config.duration': '持续次数', 'config.maxStacks': '最多层数' },
 )
+const clockField = 'config.durationClock'
 const picking = ref(false),
   mediaPick = ref(''),
   selectionError = ref(''),
@@ -311,6 +313,20 @@ const media = computed(() =>
         <label v-for="(label, key) in numeric" :key="key"
           >{{ label }}<input :disabled="locked(key)" type="number" :value="text(key)" @input="number(key, $event)"
         /></label>
+        <MarkDurationClockField
+          v-if="kind === 'marks'"
+          :clock="get(clockField)"
+          :disabled="locked(clockField)"
+          @change="change(clockField, $event)"
+        />
+        <label v-if="kind === 'marks'" class="check"
+          ><input
+            type="checkbox"
+            :disabled="locked('config.persistent')"
+            :checked="get('config.persistent') !== false"
+            @change="change('config.persistent', ($event.target as HTMLInputElement).checked)"
+          />不自动到期</label
+        >
         <label v-if="kind === 'marks'" class="check"
           ><input
             type="checkbox"

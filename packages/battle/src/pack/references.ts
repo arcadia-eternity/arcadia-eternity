@@ -46,7 +46,7 @@ export async function resolvePackPathFromRef(packRef: string): Promise<string> {
   return resolvedPackPath
 }
 
-/** Native hosts retain each workspace entry and its own lockfile instead of a temporary aggregate. */
+/** Native hosts load each workspace entry directly. */
 export async function resolvePackEntriesFromRef(packRef: string): Promise<string[]> {
   if (packRef === 'builtin:workspace') {
     const packsDir = await resolveBuiltinPacksDir()

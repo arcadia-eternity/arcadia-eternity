@@ -2,6 +2,12 @@
 // Seeded random number generator for deterministic battle replay.
 // Uses sfc32 algorithm with direct state serialization (no replay needed).
 
+import type { Tagged } from 'type-fest'
+import type { RolledHitCount } from './multihit'
+
+/** A finite draw in [0, 1), suitable for scaling a validated integer range. */
+export type BattleRandomSample = Tagged<number, 'BattleRandomSample'>
+
 export interface RngState {
   algorithm: 'sfc32-v1'
   seed: string | number
@@ -59,7 +65,7 @@ export class GameRng {
    * Generate a random number in [0, 1).
    * sfc32 (Simple Fast Counter) algorithm.
    */
-  next(): number {
+  next(): BattleRandomSample {
     this.a |= 0
     this.b |= 0
     this.c |= 0
@@ -70,16 +76,17 @@ export class GameRng {
     this.b = (this.c + (this.c << 3)) | 0
     this.c = (this.c << 21) | (this.c >>> 11)
     this.c = (this.c + t) | 0
-    return (t >>> 0) / 4294967296
+    return ((t >>> 0) / 4294967296) as BattleRandomSample
   }
 
   /**
    * Generate a random integer in [min, max] (inclusive).
    */
-  nextInt(min: number, max: number): number {
+  nextInt(min: number, max: number): RolledHitCount {
     if (!Number.isSafeInteger(min) || !Number.isSafeInteger(max) || min > max || !Number.isSafeInteger(max - min + 1))
       throw new Error('Invalid RNG integer range')
-    return Math.floor(this.next() * (max - min + 1)) + min
+    // Scaling a unit draw and flooring it yields an integer offset within the validated range.
+    return (Math.floor(this.next() * (max - min + 1)) + min) as RolledHitCount
   }
 
   /**

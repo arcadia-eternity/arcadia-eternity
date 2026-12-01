@@ -1,6 +1,7 @@
 import { EffectTrigger, BattleMessageType } from '@arcadia-eternity/const'
 import { ContextPhase } from './base'
 import { RageContext } from '../context'
+import { evaluateEventMagnitude, finiteMagnitude, settleMagnitude } from '../modifierMath'
 
 export function changeRage(context: RageContext): void {
   context.battle.phaseManager.run(new RagePhase(context))
@@ -16,7 +17,10 @@ class RagePhase extends ContextPhase<RageContext> {
     switch (context.modifiedType) {
       case 'setting':
         battle.applyEffects(context, EffectTrigger.BeforeRageSet)
-        context.target.currentRage = Math.max(context.minimumBalance, context.value)
+        context.target.currentRage = Math.max(
+          settleMagnitude(context.minimumBalance, 'minimum rage balance'),
+          settleMagnitude(context.value, 'rage assignment'),
+        )
         break
       case 'add': {
         battle.applyEffects(context, EffectTrigger.BeforeRageGain)
@@ -25,7 +29,10 @@ class RagePhase extends ContextPhase<RageContext> {
           return
         }
         const balance = context.target.currentRage
-        context.target.currentRage = Math.max(context.minimumBalance, balance + calculateRageChange(context))
+        context.target.currentRage = Math.max(
+          settleMagnitude(context.minimumBalance, 'minimum rage balance'),
+          finiteMagnitude(balance + calculateRageChange(context), 'rage balance'),
+        )
         context.rageChangeResult = context.target.currentRage - balance
         battle.applyEffects(context, EffectTrigger.OnRageGain)
         break
@@ -37,12 +44,17 @@ class RagePhase extends ContextPhase<RageContext> {
           return
         }
         const rageBeforePayment = context.target.currentRage
-        context.target.currentRage = Math.max(context.minimumBalance, rageBeforePayment - calculateRageChange(context))
+        context.target.currentRage = Math.max(
+          settleMagnitude(context.minimumBalance, 'minimum rage balance'),
+          finiteMagnitude(rageBeforePayment - calculateRageChange(context), 'rage balance'),
+        )
         context.rageSpent = Math.max(0, rageBeforePayment - context.target.currentRage)
         context.rageChangeResult = context.rageSpent
         battle.applyEffects(context, EffectTrigger.OnRageLoss)
         break
       }
+      default:
+        throw new Error(`Invalid rage change operation: ${context.modifiedType}`)
     }
 
     battle.emitMessage(BattleMessageType.RageChange, {
@@ -56,8 +68,11 @@ class RagePhase extends ContextPhase<RageContext> {
 }
 
 function calculateRageChange(context: RageContext): number {
-  const [percent, delta] = context.modified
-  const amount = Math.max(0, context.value * (1 + percent / 100) + delta)
-  const limited = context.modifiedType === 'add' ? Math.min(amount, context.gainLimit) : amount
-  return context.rounding === 'floor' ? Math.floor(limited) : limited
+  const amount = evaluateEventMagnitude(context.value, context.modifierTerms)
+  // The phase applies the operation's sign after settling its magnitude.
+  const limited =
+    context.modifiedType === 'add' && context.gainLimit !== Infinity
+      ? Math.min(amount, finiteMagnitude(context.gainLimit, 'rage gain limit'))
+      : amount
+  return settleMagnitude(limited, 'rage change amount')
 }

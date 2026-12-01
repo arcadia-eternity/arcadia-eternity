@@ -1,9 +1,10 @@
-import { ElOption } from 'element-plus'
+import { ElOption, ElSelect } from 'element-plus'
 import { flushPromises, mount } from '@vue/test-utils'
 import { reactive } from 'vue'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { SkillSchema, parseWithErrors } from '@arcadia-eternity/schema'
 import DevelopmentWorkspacePage from '../DevelopmentWorkspacePage.vue'
+import MarkDurationClockField from '@/features/authoring/MarkDurationClockField.vue'
 
 const state = reactive({ serverUrl: 'http://127.0.0.1:8102' })
 vi.mock('@/stores/battleClient', () => ({ useBattleClientStore: () => state }))
@@ -96,6 +97,39 @@ describe('development workspace page', () => {
     expect(fetch).toHaveBeenCalledTimes(1)
     wrapper.unmount()
   })
+
+  it.each([
+    [4, { kind: 'playerAction', bind: 'source' }],
+    [5, { kind: 'globalRound', start: 'nextRound' }],
+  ])(
+    'saves clock option %i from the development editor and preserves the existing mark config',
+    async (option, durationClock) => {
+      const initial = snapshot()
+      const mark = { id: 'guard', config: { duration: 2, persistent: false, keepOnSwitchOut: true } }
+      const document = { ...initial, content: { ...initial.content, data: { ...initial.content.data, marks: [mark] } } }
+      const fetch = vi.fn().mockResolvedValue(response(document))
+      vi.stubGlobal('fetch', fetch)
+      const wrapper = mountPage()
+      try {
+        await load(wrapper)
+        await wrapper
+          .findAll('button')
+          .find(button => button.text().startsWith('印记（'))!
+          .trigger('click')
+        await wrapper.getComponent('[data-testid="development-record"]').setValue('guard')
+        const clock = wrapper.getComponent(MarkDurationClockField).getComponent(ElSelect)
+        expect(clock.props('modelValue')).toBe(0)
+        await clock.setValue(option)
+        await wrapper.get('[data-testid="development-save"]').trigger('click')
+        await flushPromises()
+        expect(JSON.parse(fetch.mock.calls[1][1].body).content.data.marks).toEqual([
+          { ...mark, config: { ...mark.config, durationClock } },
+        ])
+      } finally {
+        wrapper.unmount()
+      }
+    },
+  )
 
   it.each(['REVISION_CONFLICT', 'DEVELOPMENT_CHANGED'])('retains edited input on %s', async code => {
     const fetch = vi.fn().mockResolvedValueOnce(response(snapshot())).mockResolvedValueOnce(response({ code }, 409))

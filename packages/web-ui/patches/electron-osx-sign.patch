@@ -1,0 +1,56 @@
+diff --git a/dist/cjs/util.js b/dist/cjs/util.js
+--- a/dist/cjs/util.js
++++ b/dist/cjs/util.js
+@@ -149,35 +149,26 @@
+  */
+ async function walkAsync(dirPath) {
+     (0, exports.debugLog)('Walking... ' + dirPath);
+-    async function _walkAsync(dirPath) {
+-        const children = await fs.readdir(dirPath);
+-        return await Promise.all(children.map(async (child) => {
+-            const filePath = path.resolve(dirPath, child);
+-            const stat = await fs.stat(filePath);
+-            if (stat.isFile()) {
+-                switch (path.extname(filePath)) {
+-                    case '.cstemp': // Temporary file generated from past codesign
+-                        (0, exports.debugLog)('Removing... ' + filePath);
+-                        await fs.remove(filePath);
+-                        return null;
+-                    default:
+-                        return await getFilePathIfBinary(filePath);
++    const paths = [];
++    async function visit(directory) {
++        for (const entry of await fs.readdir(directory, { withFileTypes: true })) {
++            const filePath = path.join(directory, entry.name);
++            if (entry.isDirectory()) {
++                await visit(filePath);
++                if (entry.name.endsWith('.app') || entry.name.endsWith('.framework'))
++                    paths.push(filePath);
++            } else if (entry.isFile()) {
++                if (entry.name.endsWith('.cstemp')) {
++                    (0, exports.debugLog)('Removing... ' + filePath);
++                    await fs.remove(filePath);
++                } else if (await getFilePathIfBinary(filePath)) {
++                    paths.push(filePath);
+                 }
+             }
+-            else if (stat.isDirectory() && !stat.isSymbolicLink()) {
+-                const walkResult = await _walkAsync(filePath);
+-                switch (path.extname(filePath)) {
+-                    case '.app': // Application
+-                    case '.framework': // Framework
+-                        walkResult.push(filePath);
+-                }
+-                return walkResult;
+-            }
+-            return null;
+-        }));
++        }
+     }
+-    const allPaths = await _walkAsync(dirPath);
+-    return compactFlattenedList(allPaths);
++    await visit(dirPath);
++    return paths;
+ }
+ exports.walkAsync = walkAsync;
+ //# sourceMappingURL=util.js.map

@@ -8,7 +8,6 @@
   },
   "devDependencies": {
     "@noble/hashes": "2.4.0",
-    "@sinclair/typebox": "0.34.52",
     "jsondiffpatch": "0.7.7",
     "mitt": "3.0.1",
     "nanoid": "6.0.2",

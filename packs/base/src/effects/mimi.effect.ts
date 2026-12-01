@@ -11,6 +11,7 @@ import {
 import { effectGroup, type EffectLoadingContext } from '@arcadia-eternity/battle/effect-loading'
 import { physicalOrSpecialDamage } from './damage-conditions'
 import { activeOwnerMarks, requireMark } from './mark-queries'
+import { legacyMultihit } from './legacy-multihit'
 
 const TANLI = 'mark_tanli'
 const BENGHAUI = 'mark_benghuai'
@@ -154,7 +155,7 @@ export class MimiEffects {
         const extra = Math.min(5, Math.floor(stacks / 40))
         if (extra > 0) {
           spendTanli(extra * 40)(ctx)
-          contexts.skillUse.apply(ops.addMultihitResult(extra))(ctx)
+          contexts.skillUse.apply(legacyMultihit.addMultihitResult(extra))(ctx)
         }
       }) satisfies Action<EffectTrigger.BeforeMultiHit>,
     }

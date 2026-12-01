@@ -16,11 +16,14 @@ import { ContextPhase } from './base'
 import type { MarkInstance } from '../mark'
 import { debitMarkStacks } from './consumeStack'
 import { Pet } from '../pet'
-import { evaluateEventMagnitude } from '../modifierMath'
+import { evaluateEventMagnitude, finiteMagnitude, settleMagnitude, type NumericModifierTerm } from '../modifierMath'
 import { changeRage } from './rage'
 import type { Battle, BattleRng } from '../battle'
+import type { RolledHitCount } from '../multihit'
+import type { BattleRandomSample } from '../rng'
 import { SkillInstance } from '../skill'
 import { notifyHeal, prepareHeal } from './heal'
+import { requireBattleInteger } from '../numericDomain'
 
 function damageAncestors(event: DamageContext): DamageContext[] {
   const ancestors: DamageContext[] = []
@@ -46,6 +49,14 @@ export class DamagePhase extends ContextPhase<DamageContext> {
   private heal?: HealReplacement
   private failure?: DamageResult['reason']
 
+  constructor(
+    context: DamageContext,
+    id?: string,
+    private readonly hpLossBudget = Number.MAX_SAFE_INTEGER,
+  ) {
+    super(context, id)
+  }
+
   protected executeOperation(): void {
     const event = this.event
     const { battle, proposal, origin } = event
@@ -53,6 +64,8 @@ export class DamagePhase extends ContextPhase<DamageContext> {
     const ancestors = damageAncestors(event)
     const id = battle.allocateEventId('damage')
     const causeId = origin.causeId ?? ancestors[0]?.proposal.intent?.id
+    finiteMagnitude(event.effectiveness, 'damage effectiveness')
+    const originalDamage = damagePoints(randomizedDamage(event))
     proposal.intent = freezeDamageRecord({
       id,
       targetId: event.target.id,
@@ -97,7 +110,7 @@ export class DamagePhase extends ContextPhase<DamageContext> {
       }
     }
 
-    const result = this.commit(causeId)
+    const result = this.commit(originalDamage, causeId)
     this.publish(result)
   }
 
@@ -168,10 +181,11 @@ export class DamagePhase extends ContextPhase<DamageContext> {
             continue
           break
         case 'heal':
-          if (change.source.battle !== battle || !Number.isFinite(change.fraction ?? 1) || (change.fraction ?? 1) < 0)
+          if (change.source.battle !== battle || finiteMagnitude(change.fraction ?? 1, 'damage-to-heal fraction') < 0)
             continue
           break
         case 'prevent':
+          if (change.fraction !== undefined) finiteMagnitude(change.fraction, 'damage prevention fraction')
           after -= Math.min(before, damagePoints(change.amount ?? before * (change.fraction ?? 1)))
           break
         case 'survive':
@@ -188,7 +202,7 @@ export class DamagePhase extends ContextPhase<DamageContext> {
           change.source,
           change.source.source,
           event.target,
-          damagePoints(before * (change.fraction ?? 1)),
+          finiteMagnitude(before * (change.fraction ?? 1), 'converted heal proposal'),
         )
         const hp = prepareHeal(heal, battle)
         if (hp === undefined) this.failure = 'heal-failed'
@@ -202,7 +216,7 @@ export class DamagePhase extends ContextPhase<DamageContext> {
     return false
   }
 
-  private commit(causeId?: string): DamageResult {
+  private commit(originalDamage: number, causeId?: string): DamageResult {
     const event = this.event
     const { proposal, origin } = event
     const intent = proposal.intent!
@@ -211,6 +225,7 @@ export class DamagePhase extends ContextPhase<DamageContext> {
       this.failure === 'disabled' ? 'cancelled' : this.failure ? 'failed' : this.heal ? 'replaced' : 'committed'
     const dealtDamage = status === 'committed' ? proposal.remaining! : 0
     const hpLoss = Math.min(hpBefore, dealtDamage)
+    if (hpLoss > this.hpLossBudget) throw new RangeError('Total skill HP loss must be a safe integer')
     const hpAfter = !this.failure && this.heal ? this.heal.hp : hpBefore - hpLoss
     const result: DamageResult = freezeDamageRecord({
       id: intent.id,
@@ -220,7 +235,7 @@ export class DamagePhase extends ContextPhase<DamageContext> {
       status,
       reason: this.failure,
       targetId: event.target.id,
-      originalDamage: damagePoints(intent.baseDamage * intent.randomFactor),
+      originalDamage,
       modifiedDamage: this.modifiedDamage,
       preventedDamage: this.failure ? 0 : this.modifiedDamage - proposal.remaining!,
       shieldAbsorbed: this.failure ? 0 : this.shieldAbsorbed,
@@ -284,7 +299,8 @@ export class DamagePhase extends ContextPhase<DamageContext> {
     }
     for (const { mark, requested, actualAmount, reason } of proposal.payments) {
       const payment = new ConsumeStackContext(event, mark, requested, actualAmount, reason)
-      battle.applyEffects(Object.freeze(payment), EffectTrigger.OnConsumeStack)
+      Object.freeze(payment)
+      battle.applyEffects(payment, EffectTrigger.OnConsumeStack)
     }
     for (const mark of this.debits.keys()) {
       if (mark.stack <= 0 && mark.isActive && belongsToBattle(event, mark))
@@ -304,8 +320,11 @@ export class DamagePhase extends ContextPhase<DamageContext> {
     const target = battle.petMap.get(result.targetId)
     if (!target) throw new Error('Committed damage target is missing from battle')
     if (event.policy.skillReactions && target.owner) {
-      const amount = Math.floor((hpLoss * 49) / target.stat.maxHp)
-      changeRage(new RageContext(event, target.owner, 'damage', 'add', amount))
+      const maxHp = target.stat.maxHp
+      if (maxHp > 0) {
+        const amount = requireBattleInteger(Number((BigInt(hpLoss) * 49n) / BigInt(maxHp)), 'Damage rage reward', 0)
+        changeRage(new RageContext(event, target.owner, 'damage', 'add', amount))
+      }
     }
     if (hpAfter > 0) return
     const { petId, skillInstanceId } = result.origin
@@ -359,12 +378,18 @@ export function freezeDamageRecord<T extends object>(record: T): Readonly<T> {
 }
 
 function damagePoints(amount: number): number {
-  if (!Number.isFinite(amount)) throw new Error('Damage amount must be finite')
-  return Math.max(0, Math.floor(amount))
+  return settleMagnitude(amount, 'damage amount')
 }
 
-export function calculateDamageMagnitude(event: DamageContext): number {
-  return damagePoints(evaluateEventMagnitude(event.baseDamage * event.randomFactor, event.proposal.modifiers))
+function randomizedDamage(event: DamageContext): number {
+  return finiteMagnitude(event.baseDamage, 'base damage') * finiteMagnitude(event.randomFactor, 'damage random factor')
+}
+
+export function calculateDamageMagnitude(
+  event: DamageContext,
+  modifiers: readonly NumericModifierTerm[] = event.proposal.modifiers,
+): number {
+  return damagePoints(evaluateEventMagnitude(randomizedDamage(event), modifiers))
 }
 
 function belongsToBattle(event: DamageContext, mark: MarkInstance): boolean {
@@ -487,6 +512,8 @@ export function assertEvaluationOperation(operation: string, selected: readonly 
           'setDamageThreshold',
           'replaceDamageWithHeal',
           'preventDamage',
+          'preventDamagePoints',
+          'preventDamageFraction',
           'surviveDamage',
           'redirectDamage',
         ].includes(operation) &&
@@ -508,11 +535,11 @@ export function isReplacementTrigger(trigger: EffectTrigger): boolean {
 }
 
 interface SamplingScope {
-  readonly samples: number[]
+  readonly samples: BattleRandomSample[]
   index: number
 }
 
-const samplesByDamage = new WeakMap<DamageContext, Map<string, number[]>>()
+const samplesByDamage = new WeakMap<DamageContext, Map<string, BattleRandomSample[]>>()
 const active = new WeakMap<Battle, SamplingScope>()
 
 /** Rechecking a candidate after redirection reads the same random draws, while its target and amounts stay live. */
@@ -545,16 +572,17 @@ export function runReplacementSample<T>(
   }
 }
 
-export function sampleBattleRandom(battle: Battle, rng: BattleRng): number {
+export function sampleBattleRandom(battle: Battle, rng: BattleRng): BattleRandomSample {
   const scope = active.get(battle)
   if (!scope) return rng.next()
   if (scope.index === scope.samples.length) scope.samples.push(rng.next())
   return scope.samples[scope.index++]
 }
 
-export function sampleBattleInteger(battle: Battle, rng: BattleRng, min: number, max: number): number {
+export function sampleBattleInteger(battle: Battle, rng: BattleRng, min: number, max: number): RolledHitCount {
   if (!active.has(battle)) return rng.nextInt(min, max)
   if (!Number.isSafeInteger(min) || !Number.isSafeInteger(max) || min > max || !Number.isSafeInteger(max - min + 1))
     throw new Error('Invalid RNG integer range')
-  return min + Math.floor(sampleBattleRandom(battle, rng) * (max - min + 1))
+  // The replay cache holds unit draws, so the floor produces an integer offset.
+  return (min + Math.floor(sampleBattleRandom(battle, rng) * (max - min + 1))) as RolledHitCount
 }

@@ -20,6 +20,8 @@ type Scope = {
   arrays?: WeakMap<readonly unknown[], unknown[]>
 }
 const isClassConstructor = (value: Fn) => /^class(?:\s|\{)/.test(Function.prototype.toString.call(value))
+const isParameterSchemaFactory = (value: unknown) =>
+  value === sdk.scalarParameterSchema || value === sdk.numberParameterSchema
 const domainClasses = [Pet, Player, Battle, MarkInstanceImpl, Context, BaseMark, BaseSkill, SkillInstance, Effect]
 const denied = new Set(['constructor', 'prototype', '__proto__', 'caller', 'callee', 'arguments'])
 function frame(value: object): boolean {
@@ -28,6 +30,8 @@ function frame(value: object): boolean {
 /** SDK-specific projections and canonical registrations. Arena owns marshalling, proxies and handles. */
 export class ArenaEffectSdk {
   private readonly canonical = new WeakSet<object>()
+  private readonly parameterSchemas = new WeakSet<object>()
+  private readonly parameterDefinitions = new WeakSet<object>()
   private readonly callbacks = new WeakMap<Fn, Fn>()
   private count = 0
   private activeScope?: Scope
@@ -151,14 +155,37 @@ export class ArenaEffectSdk {
             return this.reject(new SandboxFault('permission', 'sdk', 'Expired effect session'))
           if (ephemeral && scope && !scope.active)
             return this.reject(new SandboxFault('permission', 'sdk', 'Expired effect frame'))
-          const input = args.map(arg => this.input(arg))
+          // The data-only factory copies descriptors itself so accessors cannot be read by input().
+          const input = value === sdk.scalarParameterSchema ? args : args.map(arg => this.input(arg))
           if (isClass && !allowedConstructor)
             return this.reject(new SandboxFault('permission', 'sdk', 'Domain construction denied'))
           if (isClass && getDamageEvaluation())
             return this.reject(
               new SandboxFault('permission', 'sdk', 'Cannot construct host objects during damage evaluation'),
             )
+          if (value === sdk.defineParameter) {
+            const definition = input[0] as Partial<Parameters<typeof sdk.defineParameter>[0]> | undefined
+            if (
+              !definition?.schema ||
+              !definition.effectiveSchema ||
+              !this.parameterSchemas.has(definition.schema) ||
+              !this.parameterSchemas.has(definition.effectiveSchema)
+            )
+              return this.reject(new SandboxFault('permission', 'sdk', 'Expected SDK-created parameter schemas'))
+          }
+          if (allowedConstructor) {
+            const definitions = input[0]
+            if (!Array.isArray(definitions) || definitions.some(item => !this.parameterDefinitions.has(item)))
+              return this.reject(new SandboxFault('permission', 'sdk', 'Expected SDK-created parameter definitions'))
+          }
           const result = isClass ? Reflect.construct(fn, input) : fn(...input)
+          // A guest can pass a schema handle back to the SDK without receiving its validator.
+          if (isParameterSchemaFactory(value)) {
+            this.parameterSchemas.add(result as object)
+            this.register(result as object, Object.freeze(Object.create(null)))
+            return result
+          }
+          if (value === sdk.defineParameter) this.parameterDefinitions.add(result as object)
           return ephemeral ? this.output(result, scope, true) : this.output(result)
         })
       if (isClass) Object.defineProperty(callable, Symbol.hasInstance, { value: (item: unknown) => item instanceof fn })
@@ -196,7 +223,13 @@ export class ArenaEffectSdk {
             const member: unknown = Reflect.get(original, key, original)
             if (typeof member === 'function') {
               if (isDomain) return this.reject(new SandboxFault('permission', 'sdk', 'Direct domain methods denied'))
-              if (isClassConstructor(member as Fn)) return this.output(member)
+              // These free functions have dedicated argument and result handling by identity.
+              if (
+                member === sdk.defineParameter ||
+                isParameterSchemaFactory(member) ||
+                isClassConstructor(member as Fn)
+              )
+                return this.output(member)
               if (!members.has(key)) {
                 members.set(key, (...args) => {
                   return Reflect.apply(member, original, args)

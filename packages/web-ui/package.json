@@ -1,7 +1,7 @@
 {
   "name": "@arcadia-eternity/web-ui",
   "license": "MIT",
-  "version": "5.9.0",
+  "version": "6.0.0",
   "private": true,
   "type": "module",
   "repository": {
@@ -66,7 +66,6 @@
     "@heroicons/vue": "^2.2.0",
     "@ruffle-rs/ruffle": "0.7.1",
     "@simplewebauthn/browser": "14.0.0",
-    "@sinclair/typebox": "catalog:",
     "@tailwindcss/vite": "^4.3.5",
     "@tsparticles/vue3": "4.5.2",
     "@vueuse/core": "^15.0.0",
@@ -98,7 +97,8 @@
     "yaml": "catalog:",
     "@arcadia-eternity/local-profile": "workspace:^",
     "@arcadia-eternity/environment-default": "workspace:*",
-    "@arcadia-eternity/environment-training-120": "workspace:*"
+    "@arcadia-eternity/environment-training-120": "workspace:*",
+    "zod": "catalog:"
   },
   "devDependencies": {
     "@electron/rebuild": "4.2.1",

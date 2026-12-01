@@ -1,10 +1,17 @@
 import { createRequire } from 'node:module'
 import { afterEach, beforeAll, beforeEach, expect, it, vi } from 'vitest'
-import { AttributeSystem, BattleStatus, setGlobalLogger } from '@arcadia-eternity/battle/engine'
+import { AttributeSystem, BattleMessageType, BattleStatus, setGlobalLogger } from '@arcadia-eternity/battle/engine'
+import type { BattleMessage, MarkDurationClock } from '@arcadia-eternity/const'
 import type { BattleHost } from '@arcadia-eternity/battle/host'
 import { WorkerBattleSystem } from '@arcadia-eternity/battle/sandbox'
 import { PlayerSchema, parseWithErrors } from '@arcadia-eternity/schema'
-import { createServerBattle, getServerRuntimeIdentity, validateServerTeam } from '../src/runtime/native'
+import {
+  createServerBattle,
+  createServerRuntime,
+  getServerRuntimeIdentity,
+  loadServerBase,
+  validateServerTeam,
+} from '../src/runtime/native'
 import { readOfficialEnvironments } from '@arcadia-eternity/content-sdk/management-workspace'
 import { fileURLToPath } from 'node:url'
 
@@ -175,7 +182,10 @@ it('applies the 120 test environment’s selected nature and stage to all six ba
   // The stored 31-point build reaches the same six stats when the room captures its 120-point environment.
   lead.ivs = { hp: 31, atk: 31, def: 31, spa: 31, spd: 31, spe: 31 }
   lead.ivMax = { ...lead.ivs }
-  const baseStats = { maxHp: 410, atk: 353 * 0.9, def: 367, spa: 381 * 0.9, spd: 367 * 1.1, spe: 331 * 1.1 }
+  const expectedStats = {
+    active: { maxHp: 440, atk: 327, def: 377, spa: 352, spd: 413, spe: 369 },
+    suppressed: { maxHp: 410, atk: 317, def: 367, spa: 342, spd: 403, spe: 364 },
+  }
   for (const mode of ['active', 'suppressed'] as const) {
     const stage = mode === 'active' ? 'base:evolve-1' : 'other:uninstalled'
     lead.enhancement = stage
@@ -187,9 +197,8 @@ it('applies the 120 test environment’s selected nature and stage to all six ba
     systems.push(system)
     const state = await system.getState(undefined, true)
     const actual = state.players[0].team![0]
-    const bonus = mode === 'active' ? { maxHp: 30, atk: 10, def: 10, spa: 10, spd: 10, spe: 5 } : undefined
-    for (const key of Object.keys(baseStats) as Array<keyof typeof baseStats>)
-      expect(actual.stats?.[key], mode + ' ' + key).toBeCloseTo(baseStats[key] + (bonus?.[key] ?? 0))
+    for (const [key, expected] of Object.entries(expectedStats[mode]))
+      expect(actual.stats?.[key as keyof typeof expectedStats.active], `${mode} ${key}`).toBe(expected)
     expect(actual.currentHp).toBe(actual.maxHp)
     expect(lead.enhancement).toBe(stage)
   }
@@ -225,6 +234,62 @@ it('creates an independent Worker battle while preserving room identities', asyn
   await system.submitAction({ type: 'surrender', player: state.players[0].id })
   await system.waitForCompletion()
   expect((await system.getState()).status).toBe(BattleStatus.Ended)
+}, 30_000)
+
+it('preserves a mark clock in server worker state and incremental messages', async () => {
+  const [a, b] = fixture()
+  const base = await loadServerBase()
+  const markId = 'mark_ability_zhongjie'
+  const durationClock: MarkDurationClock = { kind: 'playerAction', bind: 'owner' }
+  const runtime = createServerRuntime({
+    ...base,
+    sandbox: {
+      ...base.sandbox,
+      revision: `${base.sandbox.revision}/mark-clock-test`,
+      data: {
+        ...base.sandbox.data,
+        marks: base.sandbox.data.marks.map(mark =>
+          (mark as { id: string }).id === markId
+            ? { id: markId, tags: ['ability'], config: { duration: 2, persistent: false, durationClock } }
+            : mark,
+        ),
+      },
+    },
+  })
+  const system = await createServerBattle(a, b, { rngSeed: input.seed }, runtime, undefined, undefined, {
+    schemaVersion: 2,
+    mechanics: { timer: { enabled: false }, teamSelection: { enabled: false } },
+  })
+  systems.push(system)
+  await system.ready()
+  const before = await system.getState(undefined, true)
+  const pet = before.players[0].team?.find(pet => pet.id === before.players[0].activePet)
+  const mark = pet?.marks.find(mark => mark.baseId === markId)
+  expect(mark).toMatchObject({ duration: 2, durationClock })
+  const updates: BattleMessage[] = []
+  const off = system.BattleEvent(message => {
+    if (message.type === BattleMessageType.MarkUpdate && message.data.mark.id === mark?.id) updates.push(message)
+  })
+  try {
+    for (const player of before.players) {
+      const choice = (await system.getAvailableSelection(player.id)).find(action => action.type === 'use-skill')
+      expect(choice).toBeDefined()
+      await system.submitAction(choice!)
+    }
+    await system.waitForPendingDecision()
+    expect(updates).toEqual([
+      expect.objectContaining({
+        data: expect.objectContaining({ mark: expect.objectContaining({ id: mark?.id, duration: 1, durationClock }) }),
+        stateDelta: expect.any(Object),
+      }),
+    ])
+    const after = await system.getState(undefined, true)
+    expect(after.players[0].team?.find(pet => pet.id === before.players[0].activePet)?.marks).toContainEqual(
+      expect.objectContaining({ id: mark?.id, duration: 1, durationClock }),
+    )
+  } finally {
+    off()
+  }
 }, 30_000)
 
 for (const invalid of ['same-player', 'schema', 'reference'] as const)

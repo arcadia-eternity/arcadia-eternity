@@ -1,10 +1,19 @@
 import { applyEffect } from '../../src/engine/phase/effectExecution'
 import { afterEach, beforeAll, expect, it } from 'vitest'
 import {
+  attributeModifierPoints,
+  damagePoints,
+  ops as publicOps,
+  stageDelta,
+  stageLevel,
+} from '@arcadia-eternity/battle/authoring'
+import {
   addMark,
   consumeMarkStacks,
   dealDamage,
   AddMarkContext,
+  BaseStatLevelMark,
+  StatTypeWithoutHp,
   BaseMark,
   DamageContext,
   HealContext,
@@ -31,13 +40,13 @@ import {
 import { makeScenario } from '../../test/engine/scenario'
 import {
   compileEffect,
-  selectFrom,
   effectParameters,
   numberParam,
   booleanParam,
   defineEffect,
   targets,
   contexts,
+  selectFrom,
   actions,
   conditions,
   ops,
@@ -60,6 +69,41 @@ beforeAll(() => setGlobalLogger({ debug() {}, info() {}, warn() {}, error() {} }
 afterEach(async () => {
   for (const battle of battles.splice(0)) await battle.cleanup()
 })
+it('returns damage points unchanged for nonnegative safe integers', () => {
+  for (const value of [0, 42, Number.MAX_SAFE_INTEGER]) {
+    expect(damagePoints(value)).toBe(value)
+  }
+})
+it('rejects invalid damage points without coercing or rounding', () => {
+  for (const value of [-1, 1.5, NaN, Infinity, -Infinity, 9_007_199_254_740_992]) {
+    expect(() => damagePoints(value)).toThrow(RangeError)
+  }
+  for (const value of ['12', 12n, null]) {
+    expect(() => Reflect.apply(damagePoints, undefined, [value])).toThrow(RangeError)
+  }
+})
+it('checks signed stat-stage deltas and levels as safe integers', () => {
+  for (const value of [-Number.MAX_SAFE_INTEGER, -2, 0, 3, Number.MAX_SAFE_INTEGER]) {
+    expect(stageDelta(value)).toBe(value)
+    expect(stageLevel(value)).toBe(value)
+  }
+  for (const value of [1.5, NaN, Infinity, -Infinity, 9_007_199_254_740_992]) {
+    expect(() => stageDelta(value)).toThrow(RangeError)
+    expect(() => stageLevel(value)).toThrow(RangeError)
+  }
+  for (const value of ['-2', 2n, null]) {
+    expect(() => Reflect.apply(stageDelta, undefined, [value])).toThrow(RangeError)
+    expect(() => Reflect.apply(stageLevel, undefined, [value])).toThrow(RangeError)
+  }
+})
+it('validates signed attribute modifier points without coercing or rounding', () => {
+  for (const value of [-Number.MAX_SAFE_INTEGER, -2, 0, Number.MAX_SAFE_INTEGER]) {
+    expect(attributeModifierPoints(value)).toBe(value)
+  }
+  for (const value of [1.5, NaN, Infinity, Number.MAX_SAFE_INTEGER + 1, '-2', 2n, null]) {
+    expect(() => Reflect.apply(attributeModifierPoints, undefined, [value])).toThrow('signed safe integer')
+  }
+})
 function fixture() {
   const f = makeScenario()
   battles.push(f.battle)
@@ -81,6 +125,150 @@ function fixture() {
   }
   return { ...f, owner, skill, use, ctx, add }
 }
+
+it('checks immediate operands sampled by the public SDK before installing the modifier', () => {
+  const f = fixture()
+  const previous = f.owner.stat.spe
+  const previousCost = f.skill.rage
+  const plans = [
+    targets.ownerPet.apply(Reflect.apply(publicOps.addAttributeModifier, undefined, ['spe', 'delta', 0.5])),
+    targets.selfSkills.apply(
+      Reflect.apply(publicOps.addSkillAttributeModifier, undefined, ['rage', 'override', selectFrom([1.5]).first()]),
+    ),
+    targets.selfSkills.apply(
+      Reflect.apply(publicOps.addSkillAttributeModifier, undefined, [
+        'accuracy',
+        'delta',
+        selectFrom([Infinity]).first(),
+      ]),
+    ),
+  ]
+  for (const [index, apply] of plans.entries()) {
+    const effect = compileEffect(
+      defineEffect({ id: `invalid-immediate-${index}`, triggers: [EffectTrigger.BeforeHit], apply }),
+    )
+    expect(() => applyEffect(effect, new EffectContext(f.use, EffectTrigger.BeforeHit, f.skill, effect))).toThrow(
+      /(?:finite|safe integer) (?:modifier )?input|safe integer operand/,
+    )
+  }
+  expect(f.owner.stat.spe).toBe(previous)
+  expect(f.skill.rage).toBe(previousCost)
+  expect(() => Reflect.apply(publicOps.addAttributeModifier, undefined, ['spe', 'multiply', 2])).toThrow(
+    'Invalid attribute modifier operation',
+  )
+})
+
+it('accepts fractional modifier percentages and measurements at the public SDK entry', () => {
+  const f = fixture()
+  f.owner.attributeSystem.updateBaseValue('spe', 200)
+  const effect = compileEffect(
+    defineEffect({
+      id: 'fractional-attributes',
+      triggers: [EffectTrigger.BeforeHit],
+      apply: actions.sequence(
+        targets.ownerPet.apply(publicOps.addAttributeModifier('spe', 'percent', 0.5)),
+        targets.ownerPet.apply(publicOps.addAttributeModifier('weight', 'override', 1.25)),
+        targets.ownerPet.apply(publicOps.addAttributeModifier('spe', 'delta', attributeModifierPoints(-2))),
+      ),
+    }),
+  )
+  applyEffect(effect, new EffectContext(f.use, EffectTrigger.BeforeHit, f.skill, effect))
+  expect(f.owner.stat.spe).toBe(199)
+  expect(f.owner.stat.weight).toBe(1.25)
+})
+
+it('reads a stat-stage stack as the reactive magnitude of its signed level', () => {
+  const f = fixture()
+  const speed = f.owner.stat.spe
+  const stage = targets.ownerMarks.where(mark => mark.baseId === 'stat_stage_atk_down').first()
+  const shift = compileEffect(
+    defineEffect({
+      id: 'shift-stage',
+      triggers: [EffectTrigger.BeforeHit],
+      apply: targets.ownerPet.apply(publicOps.changeStatStage('atk', -1)),
+    }),
+  )
+  const reduceStage = () => applyEffect(shift, new EffectContext(f.use, EffectTrigger.BeforeHit, f.skill, shift))
+  reduceStage()
+  reduceStage()
+
+  const contribution = compileEffect(
+    defineEffect({
+      id: 'follow-stage-stack',
+      triggers: [EffectTrigger.OnMarkCreated],
+      apply: targets.ownerPet.apply(
+        publicOps.bindAttribute({
+          key: 'stack',
+          attribute: 'spe',
+          operation: 'delta',
+          value: stage
+            .follow({ key: 'stage' })
+            .attribute('stack')
+            .follow({ key: 'level' })
+            .map(attributeModifierPoints),
+          lifetime: 'sourceMark',
+          missing: 'detach',
+        }),
+      ),
+    }),
+  )
+  f.add('stage-reading-mark', [contribution])
+  expect(f.owner.stat.spe).toBe(speed + 2)
+  reduceStage()
+  expect(f.owner.stat.spe).toBe(speed + 3)
+})
+
+it.each(['checked', 'JavaScript', 'malformed'] as const)(
+  'checks a %s binding at installation and recomputation',
+  kind => {
+    const f = fixture()
+    const opponent = f.b.activePet
+    const speed = f.owner.stat.spe
+    const plan = targets.opponentActive
+      .first()
+      .follow({ key: 'opponent' })
+      .attribute('weight')
+      .follow({ key: 'weight' })
+    const options = {
+      key: 'speed-from-weight',
+      attribute: 'spe',
+      operation: 'delta',
+      lifetime: 'sourceMark',
+      missing: 'detach',
+    } as const
+    const raw = kind === 'malformed' ? plan.map(weight => (weight === 2.5 ? 'invalid' : weight)) : plan
+    const bind =
+      kind === 'checked'
+        ? publicOps.bindAttribute({ ...options, value: plan.map(attributeModifierPoints) })
+        : Reflect.apply(publicOps.bindAttribute, undefined, [{ ...options, value: raw }])
+    const fault = kind === 'malformed' ? /numeric bound modifier/ : /safe integer/
+    const effect = compileEffect(
+      defineEffect({
+        id: 'raw-binding',
+        triggers: [EffectTrigger.OnMarkCreated],
+        apply: targets.ownerPet.apply(bind),
+      }),
+    )
+
+    opponent.attributeSystem.updateBaseValue('weight', 2.5)
+    f.add('invalid-binding', [effect])
+    expect(f.owner.stat.spe).toBe(speed)
+    opponent.attributeSystem.updateBaseValue('weight', 2)
+    expect(f.owner.stat.spe).toBe(speed)
+
+    f.add('valid-binding', [effect])
+    expect(f.owner.stat.spe).toBe(speed + 2)
+    try {
+      opponent.attributeSystem.updateBaseValue('weight', 2.5)
+    } catch (error) {
+      expect(error).toBeInstanceOf(Error)
+      expect((error as Error).message).toMatch(fault)
+    }
+    expect(() => f.owner.stat.spe).toThrow(fault)
+    opponent.attributeSystem.updateBaseValue('weight', 3)
+    expect(f.owner.stat.spe).toBe(speed + 3)
+  },
+)
 function hook(id: string, trigger: EffectTrigger, apply: (ctx: EffectContext<EffectTrigger>) => void) {
   return new Effect(
     id as effectId,
@@ -213,7 +401,7 @@ function penalty(plan: BindingValue<number, Presence>, id = 'penalty') {
           key: 'speed',
           attribute: 'spe',
           operation: 'delta',
-          value: plan,
+          value: plan.map(attributeModifierPoints),
           lifetime: 'sourceMark',
           missing: 'detach',
         }),
@@ -1088,6 +1276,53 @@ it('mark application reads ordered inputs once per action and shares them across
     [2, 3],
     [4, 5],
   ])
+})
+
+it('checks raw JavaScript stage values before changing or applying a stage', () => {
+  const f = fixture()
+  const base = new BaseStatLevelMark(StatTypeWithoutHp.atk, 1, 'test-stage' as baseMarkId)
+  const pending = new AddMarkContext(f.ctx, f.owner, base, 1)
+  const second = new AddMarkContext(f.ctx, f.owner, base, 1)
+  const missing = targets.ownerPet
+    .where(() => false)
+    .select((): 1 => 1)
+    .first()
+  const invalidValues = [1.5, NaN, Infinity, Number.MAX_SAFE_INTEGER + 1, '-2']
+  const effect = compileEffect(
+    defineEffect({
+      id: 'test/signed-stage-inputs',
+      triggers: [EffectTrigger.BeforeHit],
+      apply(ctx) {
+        const before = f.owner.stat.atk
+        for (const value of invalidValues) {
+          expect(() => Reflect.apply(publicOps.changeStatStage, undefined, ['atk', value])(ctx, [f.owner])).toThrow(
+            RangeError,
+          )
+          expect(() => Reflect.apply(publicOps.setStatLevelMarkLevel, undefined, [value])(ctx, [pending])).toThrow(
+            RangeError,
+          )
+        }
+        const invalidList = selectFrom([-2, 0.5]).all()
+        expect(() =>
+          Reflect.apply(publicOps.setStatLevelMarkLevel, undefined, [invalidList])(ctx, [pending, second]),
+        ).toThrow(RangeError)
+        publicOps.changeStatStage('atk', missing)(ctx, [f.owner])
+        publicOps.setStatLevelMarkLevel(missing)(ctx, [pending])
+        expect(f.owner.stat.atk).toBe(before)
+        expect(pending.baseMark).toBe(base)
+        expect(pending.stack).toBe(1)
+
+        publicOps.changeStatStage('atk', -1)(ctx, [f.owner])
+        expect(f.owner.stat.atk).toBeLessThan(before)
+        publicOps.setStatLevelMarkLevel(selectFrom([-2, 3] as const).all())(ctx, [pending, second])
+        expect(pending.baseMark).toMatchObject({ initialLevel: -2 })
+        expect(pending.stack).toBe(2)
+        expect(second.baseMark).toMatchObject({ initialLevel: 3 })
+        expect(second.stack).toBe(3)
+      },
+    }),
+  )
+  f.battle.executionBudget.run(f.battle.currentTurn, () => applyEffect(effect, f.ctx))
 })
 
 it('missing marks skip option reads; missing options use base defaults while explicit zero stays zero', () => {

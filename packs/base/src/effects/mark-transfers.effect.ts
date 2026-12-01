@@ -1,5 +1,5 @@
 import { effectGroup } from '@arcadia-eternity/battle/effect-loading'
-import { defineEffects, EffectTrigger, actions, conditions, ops, targets } from '@arcadia-eternity/battle/authoring'
+import { defineEffects, EffectTrigger, conditions, ops, targets } from '@arcadia-eternity/battle/authoring'
 
 import { statusTransferOnHit } from './shared-plans'
 
@@ -21,10 +21,7 @@ export class MarkTransfersEffects {
         triggers: [EffectTrigger.OnHit],
         priority: 0,
         when: conditions.ownerIsSkillTarget,
-        apply: actions.sequence(
-          targets.opponentActive.apply(ops.transferMarks(targets.sourceMark.all())),
-          targets.sourceMark.apply(ops.addStacks(1)),
-        ),
+        apply: targets.opponentActive.apply(ops.transferMarks(targets.sourceMark.all(), { stackBonus: 1 })),
       },
     })
   }

@@ -2,6 +2,7 @@ import {
   actions,
   conditions,
   contexts,
+  damagePoints,
   defineEffects,
   EffectTrigger,
   numberParam,
@@ -13,6 +14,7 @@ import { effectGroup, type EffectLoadingContext } from '@arcadia-eternity/battle
 import { reflectedHalfHpLoss } from './damage-benefits.effect'
 import { skillDamageBonus, specialDamage, physicalOrSpecialDamage, isPhysicalOrSpecial } from './damage-conditions'
 import { defensePowerBonus, defenseHitCount } from './defense-scaling'
+import { legacyMultihit } from './legacy-multihit'
 import { requireMark } from './mark-queries'
 
 const LINGGUI = 'mark_badu_shihunlinggui'
@@ -86,7 +88,7 @@ export class BaduEffects {
         when: conditions.selfUsesSkill,
         apply: ctx => {
           const hits = defenseHitCount(ctx.read(specialDefense) ?? 0)
-          contexts.skillUse.apply(ops.setMultihit(hits))(ctx)
+          contexts.skillUse.apply(legacyMultihit.setMultihit(hits))(ctx)
         },
       },
       effect_skill_raise_spd_1_stage_10_percent: {
@@ -152,7 +154,11 @@ export class BaduEffects {
         triggers: [EffectTrigger.OnDamageReplacement],
         when: conditions.all(conditions.selfBeDamaged, physicalOrSpecialDamage),
         apply: contexts.damage.apply(
-          ops.preventDamage({ amount: targets.ownerPet.first().map(pet => pet.currentRage * 2), stacks: 1 }),
+          // Rage can be fractional. Floor the damage amount as the legacy resolver did.
+          ops.preventDamagePoints(
+            targets.ownerPet.first().map(pet => damagePoints(Math.floor(pet.currentRage * 2))),
+            1,
+          ),
         ),
       },
       effect_mark_add_rage_10_on_hit_while_active: {

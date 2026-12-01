@@ -105,6 +105,109 @@ const group = defineEffects({
 })
 exact<Equal<keyof typeof group, 'type-test/hit' | 'type-test/union'>>(true)
 exact<Equal<sdk.EffectSdk['defineEffects'], typeof sdk.defineEffects>>(true)
+
+declare function acceptDamagePoints<const N extends number>(amount: N & NoInfer<sdk.DamagePointsInput<N>>): N
+declare const dynamicDamage: number
+declare const validDamageUnion: 0 | 12 | sdk.DamagePoints
+declare const mixedDamageUnion: 12 | -1
+declare const mixedBrandedDamageUnion: sdk.DamagePoints | 1.5
+const checkedDamage = sdk.damagePoints(dynamicDamage)
+exact<Equal<typeof checkedDamage, sdk.DamagePoints>>(true)
+exact<Equal<typeof sdk.damagePoints, sdk.EffectSdk['damagePoints']>>(true)
+const selectedDamage = selectFrom([12, 20]).select(sdk.damagePoints)
+exact<Equal<typeof selectedDamage, Selector<sdk.DamagePoints>>>(true)
+const mappedDamage = targets.ownerPet
+  .select(pet => pet.currentHp)
+  .first()
+  .map(sdk.damagePoints)
+exact<Equal<typeof mappedDamage, Value<sdk.DamagePoints, 'optional'>>>(true)
+const literalDamage = acceptDamagePoints(0)
+exact<Equal<typeof literalDamage, 0>>(true)
+const damageUnion = acceptDamagePoints(validDamageUnion)
+exact<Equal<typeof damageUnion, typeof validDamageUnion>>(true)
+acceptDamagePoints(checkedDamage)
+// Unsafe integer literals pass the type check and still require runtime validation.
+acceptDamagePoints(9_007_199_254_740_992)
+// @ts-expect-error Dynamic numbers require runtime validation.
+acceptDamagePoints(dynamicDamage)
+// @ts-expect-error The runtime constructor accepts numeric inputs.
+sdk.damagePoints('12')
+// @ts-expect-error A literal is not already validated damage points.
+const uncheckedDamagePoints: sdk.DamagePoints = 12
+// @ts-expect-error Fractional damage amounts are invalid.
+acceptDamagePoints(1.5)
+// @ts-expect-error Negative damage amounts are invalid.
+acceptDamagePoints(-1)
+// @ts-expect-error Invalid union members must reject the whole input type.
+acceptDamagePoints(mixedDamageUnion)
+// @ts-expect-error A branded member cannot make an invalid union valid.
+acceptDamagePoints(mixedBrandedDamageUnion)
+
+declare const dynamicStage: number
+declare const integerStages: -2 | 0 | 3
+declare const mixedStages: -2 | 0.5
+declare const mixedStageDeltas: sdk.StageDelta | 0.5
+declare const mixedStageLevels: sdk.StageLevel | 0.5
+declare const optionalStageDeltas: Value<sdk.StageDelta | -1, 'optional'>
+declare const optionalStageLevels: Value<readonly (sdk.StageLevel | -1)[], 'optional'>
+const checkedDelta = sdk.stageDelta(dynamicStage)
+const checkedLevel = sdk.stageLevel(dynamicStage)
+exact<Equal<typeof checkedDelta, sdk.StageDelta>>(true)
+exact<Equal<typeof checkedLevel, sdk.StageLevel>>(true)
+sdk.ops.changeStatStage('atk', -1)
+sdk.ops.changeStatStage('atk', integerStages)
+sdk.ops.changeStatStage('atk', checkedDelta)
+sdk.ops.changeStatStage('atk', optionalStageDeltas)
+sdk.ops.changeStatStage(
+  'atk',
+  sdk.contexts.addMark
+    .select(event => (event.stack > 1 ? -2 : 1))
+    .first()
+    .map(sdk.stageDelta),
+)
+sdk.ops.changeStatStage(
+  'atk',
+  sdk.contexts.addMark
+    .select(event => event.stack)
+    .first()
+    .map(sdk.stageDelta),
+)
+sdk.ops.setStatLevelMarkLevel(-2)
+sdk.ops.setStatLevelMarkLevel(integerStages)
+sdk.ops.setStatLevelMarkLevel(checkedLevel)
+sdk.ops.setStatLevelMarkLevel(optionalStageLevels)
+sdk.ops.setStatLevelMarkLevel(sdk.selectFrom([-2, 1] as const).all())
+sdk.ops.setStatLevelMarkLevel(sdk.selectFrom([]).all())
+sdk.ops.modifyDamage({ percent: 12.5, delta: 0 })
+sdk.ops.modifyHeal({ percent: 6.25, delta: -0.5 })
+sdk.ops.modifyRage({ percent: 2.5, delta: 0.75 })
+// @ts-expect-error Stage deltas must be integers.
+sdk.ops.changeStatStage('atk', -0.5)
+// @ts-expect-error Every union member must be an integer.
+sdk.ops.changeStatStage('atk', mixedStages)
+// @ts-expect-error Checked inputs cannot make an invalid union member valid.
+sdk.ops.changeStatStage('atk', mixedStageDeltas)
+// @ts-expect-error The stage level brand does not verify a delta.
+sdk.ops.changeStatStage('atk', checkedLevel)
+// @ts-expect-error A dynamic number must be checked.
+sdk.ops.changeStatStage('atk', dynamicStage)
+// @ts-expect-error A selected dynamic number must be checked.
+sdk.ops.changeStatStage('atk', sdk.contexts.addMark.select(event => event.stack).first())
+// @ts-expect-error Every selected union member must be an integer.
+sdk.ops.changeStatStage('atk', sdk.selectFrom([-2, 0.5] as const).first())
+// @ts-expect-error Stage levels must be integers.
+sdk.ops.setStatLevelMarkLevel(1.5)
+// @ts-expect-error Checked inputs cannot make an invalid union member valid.
+sdk.ops.setStatLevelMarkLevel(mixedStageLevels)
+// @ts-expect-error The stage delta brand does not verify a level.
+sdk.ops.setStatLevelMarkLevel(checkedDelta)
+// @ts-expect-error A dynamic number must be checked.
+sdk.ops.setStatLevelMarkLevel(dynamicStage)
+// @ts-expect-error Every selected array member must be an integer.
+sdk.ops.setStatLevelMarkLevel(sdk.selectFrom([-2, 0.5] as const).all())
+// @ts-expect-error A selected array of dynamic numbers must be checked.
+sdk.ops.setStatLevelMarkLevel(sdk.selectFrom([dynamicStage]).all())
+
 defineEffects({
   invalid: {
     triggers: [EffectTrigger.OnHit],
@@ -305,7 +408,7 @@ const skillBinding = ops.bindSkillAttribute({
   key: 'skill-power',
   attribute: 'power',
   operation: 'delta',
-  value: combinedBinding,
+  value: combinedBinding.map(sdk.attributeModifierPoints),
   stacking: 'append',
   lifetime: 'sourceMark',
   missing: 'detach',
@@ -318,9 +421,63 @@ ops.bindSkillAttribute({
   // @ts-expect-error Defense belongs to Pet attributes, not skill attributes.
   attribute: 'def',
   operation: 'delta',
-  value: combinedBinding,
+  value: combinedBinding.map(sdk.attributeModifierPoints),
   lifetime: 'sourceMark',
   missing: 'detach',
+})
+
+const checkedModifier = sdk.attributeModifierPoints(dynamicStage)
+exact<Equal<typeof checkedModifier, sdk.AttributeModifierPoints>>(true)
+exact<Equal<typeof sdk.attributeModifierPoints, sdk.EffectSdk['attributeModifierPoints']>>(true)
+const selectedModifier = sdk.targets.ownerPet.select(pet => -pet.stat.spe).first()
+sdk.ops.addAttributeModifier('spe', 'delta', -2)
+sdk.ops.addAttributeModifier('spe', 'delta', sdk.selectFrom([-2, 0] as const).first())
+sdk.ops.addAttributeModifier('spe', 'override', selectedModifier.map(sdk.attributeModifierPoints))
+sdk.ops.addSkillAttributeModifier('priority', 'override', checkedModifier)
+sdk.ops.addSkillAttributeModifier('power', 'percent', 12.5)
+sdk.ops.addAttributeModifier('accuracy', 'delta', 1.25)
+sdk.ops.addAttributeModifier('weight', 'override', selectedModifier)
+// @ts-expect-error Fractional flat adjustments are invalid on a discrete attribute.
+sdk.ops.addAttributeModifier('atk', 'delta', -0.5)
+// @ts-expect-error An unchecked number returned by a selector must be validated.
+sdk.ops.addAttributeModifier('def', 'override', selectedModifier)
+// @ts-expect-error One fractional member invalidates the entire selection.
+sdk.ops.addSkillAttributeModifier('rage', 'delta', sdk.selectFrom([-1, 2.5] as const).first())
+// @ts-expect-error Stat stages are a different unit from attribute points.
+sdk.ops.addAttributeModifier('atk', 'delta', sdk.selectFrom([sdk.stageDelta(-1)]).first())
+// @ts-expect-error Damage points are a different unit from skill power.
+sdk.ops.addSkillAttributeModifier('power', 'override', checkedDamage)
+// @ts-expect-error A damage fraction is a ratio, not percentage points.
+sdk.ops.addAttributeModifier('atk', 'percent', sdk.damageFraction(0.5))
+// @ts-expect-error The constructor checks numeric values, including signed ones.
+sdk.attributeModifierPoints('-1')
+
+const bindingOptions = { key: 'checked-modifier', lifetime: 'sourceMark', missing: 'detach' } as const
+const fractionPlan = sdk
+  .selectFrom([0.5] as const)
+  .first()
+  .follow({ key: 'fraction' })
+sdk.ops.bindAttribute({ ...bindingOptions, attribute: 'height', operation: 'override', value: fractionPlan })
+sdk.ops.bindSkillAttribute({ ...bindingOptions, attribute: 'power', operation: 'percent', value: fractionPlan })
+sdk.ops.bindAttribute({
+  ...bindingOptions,
+  attribute: 'atk',
+  operation: 'delta',
+  value: combinedBinding.map(sdk.attributeModifierPoints),
+})
+sdk.ops.bindAttribute({
+  ...bindingOptions,
+  attribute: 'atk',
+  operation: 'delta',
+  // @ts-expect-error Recomputed flat adjustments must also be whole points.
+  value: fractionPlan,
+})
+sdk.ops.bindSkillAttribute({
+  ...bindingOptions,
+  attribute: 'power',
+  operation: 'override',
+  // @ts-expect-error A checked stat stage is not a checked attribute point.
+  value: combinedBinding.map(sdk.stageDelta),
 })
 
 contexts.skillUse.property('priority').apply(ops.add(1))

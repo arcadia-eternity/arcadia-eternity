@@ -4,6 +4,7 @@ import {
   BattleStatus,
   Category,
   ELEMENT_MAP,
+  getMarkDurationRemaining,
   type BattleMessage,
   type BattleState,
   type MarkMessage,
@@ -19,6 +20,21 @@ import { marked } from 'marked'
 import { markedTerminal } from 'marked-terminal'
 import * as jsondiffpatch from 'jsondiffpatch'
 import type { Delta } from 'jsondiffpatch'
+
+function markDurationText(mark: MarkMessage): string | undefined {
+  const clock = mark.durationClock ?? mark.config.durationClock
+  const duration = getMarkDurationRemaining(mark.duration, mark.config.persistent, clock)
+  if (duration === undefined) return undefined
+  if (!clock || clock.kind === 'globalRound') return `剩余 ${duration} 回合`
+  const actor =
+    clock.kind === 'petAction' && clock.bind === 'owner'
+      ? '初始目标精灵'
+      : clock.bind === 'owner'
+        ? '初始目标方玩家'
+        : '施加方玩家'
+  return `剩余 ${actor}行动机会 ${duration} 次`
+}
+
 export class ConsoleUI {
   private closed = false
   private ended = false
@@ -210,13 +226,17 @@ export class ConsoleUI {
   private renderActivePet(pet: PetMessage) {
     const hpBar = this.generateHpBar(pet.currentHp, pet.maxHp)
     const elementEmoji = this.getElementEmoji(pet.element)
+    const marks = pet.marks.map(mark => {
+      const duration = markDurationText(mark)
+      return `\n    ${this.getMarkNameById(mark.id)}×${mark.stack}${duration ? ` (${duration})` : ''} ${this.getMarkDescriptionById(mark.id)}`
+    })
 
     console.log(
       `
   ${elementEmoji} ${pet.name} [Lv.${pet.level}]
   HP: ${hpBar} ${pet.currentHp}/${pet.maxHp}
   属性：${this.getElementName(pet.element)}
-  状态：${pet.marks.map(m => `\n    ${this.getMarkNameById(m.id)}×${m.stack} ${this.getMarkDescriptionById(m.id)} `).join(' ') || '无'}
+  状态：${marks.join(' ') || '无'}
     `.trim(),
     )
   }
@@ -229,7 +249,7 @@ export class ConsoleUI {
 
     console.log('\n=== 印记效果 ===')
     this.battleState!.marks.forEach(mark => {
-      const durationInfo = mark.duration > 0 ? `剩余 ${mark.duration} 回合` : '持续生效'
+      const durationInfo = markDurationText(mark) ?? '持续生效'
       console.log(`◈ ${this.getMarkNameById(mark.id)} ×${mark.stack} (${durationInfo})`)
     })
   }
@@ -462,7 +482,9 @@ export class ConsoleUI {
       case BattleMessageType.MarkUpdate: {
         const d = message.data
         const targetName = this.getPetNameById(d.target)
-        console.log(`🔄 ${targetName} 的【${d.mark.id}】印记更新：层数 ${d.mark.stack}，剩余 ${d.mark.duration} 回合`)
+        console.log(
+          `🔄 ${targetName} 的【${d.mark.id}】印记更新：层数 ${d.mark.stack}，${markDurationText(d.mark) ?? '持续生效'}`,
+        )
         break
       }
 

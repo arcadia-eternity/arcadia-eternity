@@ -55,14 +55,15 @@ function fixture(location: 'outgoing' | 'incoming' | 'opponent' | 'none' = 'outg
   }
   return { ...f, outgoing, incoming, mark, turn, switchTo }
 }
-for (const rage of [0, 1, 4, 9, 10, 99, 100, 10.5])
+for (const rage of [0, 1, 1.9, 4, 9, 10, 99, 100, 10.5])
   for (const protectedSwitch of [false, true])
     it(`real switch preserves ${rage} with protection=${protectedSwitch}`, () => {
       const f = fixture(protectedSwitch ? 'outgoing' : 'none')
       f.a.currentRage = rage
+      const beforeSwitch = Math.floor(rage)
       f.switchTo()
       expect(f.a.activePet).toBe(f.incoming)
-      expect(f.a.currentRage).toBe(protectedSwitch ? rage : Math.floor(rage * 0.8))
+      expect(f.a.currentRage).toBe(protectedSwitch ? beforeSwitch : Math.floor(beforeSwitch * 0.8))
       expect(f.mark.isActive).toBe(!protectedSwitch || rage === 0)
       if (protectedSwitch && rage > 0) expect(f.mark.owner).toBeNull()
     })
@@ -74,6 +75,13 @@ for (const location of ['incoming', 'opponent'] as const)
     expect(f.a.currentRage).toBe(80)
     expect(f.mark.isActive).toBe(true)
   })
+it('settles the retained 80% exactly at large rage balances', () => {
+  const f = fixture('none')
+  f.a.maxRage = Number.MAX_SAFE_INTEGER
+  f.a.currentRage = 9_007_199_254_740_791
+  f.switchTo()
+  expect(f.a.currentRage).toBe(7_205_759_403_792_632)
+})
 it('suppressed protection does not cancel or consume', () => {
   const f = fixture()
   f.mark.isSuppressed = true
@@ -164,7 +172,7 @@ it('ordinary switch loss supports existing numeric rage modifiers', () => {
     defineNativeEffect({
       id: 'fixture/switch-modifier' as effectId,
       triggers: [EffectTrigger.BeforeRageLoss],
-      apply: ctx => ctx.parent.addModified(50, 0),
+      apply: ctx => ctx.parent.addModified(50, 0.9),
     }),
   )
   f.a.currentRage = 100

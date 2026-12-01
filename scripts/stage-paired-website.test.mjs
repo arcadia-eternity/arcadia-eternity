@@ -22,7 +22,6 @@ test('staging verifies compiled data, locales and local media before replacing a
     await writeFile(new URL('pack.json', source), JSON.stringify(pack))
     const contents = {
       'index.html': '<html><body>Arcadia</body></html>',
-      'pack-lock.yaml': 'schemaVersion: 1',
       'dist/presentation.json': JSON.stringify({
         resources: [
           { kind: 'file', source: 'pack-assets/pet.png' },
@@ -83,12 +82,13 @@ test('stages the website inside the renderer output without copying private runt
       }),
     )
     await writeFile(new URL('index.html', source), '<html>Arcadia</html>')
-    await writeFile(new URL('pack-lock.yaml', source), 'schemaVersion: 1')
+    await writeFile(new URL('pack-lock.yaml', source), 'stale build output')
     await writeFile(new URL('presentation.json', source), '{}')
     await mkdir(new URL('arcadia-server/', source))
     await writeFile(new URL('arcadia-server/private.txt', source), 'backend-only')
     await stagePairedWebsite(source, target, '1.0.0')
     assert.equal(await readFile(new URL('index.html', target), 'utf8'), '<html>Arcadia</html>')
+    await assert.rejects(readFile(new URL('pack-lock.yaml', target)), { code: 'ENOENT' })
     await assert.rejects(readFile(new URL('arcadia-server/private.txt', target)), { code: 'ENOENT' })
     await assert.rejects(readFile(new URL('.arcadia-desktop-stage-test/runtime/web/index.html', target)), {
       code: 'ENOENT',

@@ -25,6 +25,14 @@ import type {
 } from './domain'
 import type { Category, EffectTrigger, Element } from '@arcadia-eternity/const'
 import type { NativeEffectTrigger } from '../native-effect'
+import type { DamageFractionInput } from './damage-fraction'
+import type { DamagePointsInput } from './damage-points'
+import type { StageDeltaInput, StageLevelInput } from './stages'
+import type { IntegerHitCounts, RolledHitCount } from '../../multihit'
+import type { ModifierOperandWrite } from '../../attributeSystem'
+import type { AttributeModifierPoints } from './attribute-modifier-points'
+import type { ConfigModifierType } from '../../config'
+import type { ScalarParameterSchema } from '../scalar-parameter-schema'
 
 export type EventMap = { [K in NativeEffectTrigger]: EffectView<TriggerContextMap[K]> }
 export type Trigger = keyof EventMap
@@ -119,24 +127,24 @@ export type Operator<T, K extends Trigger = Trigger> = (ctx: EffectFrame<K>, tar
 export interface Parameter<T> extends Value<T> {
   readonly parameter: true
 }
-export declare function numberParam(options: {
-  default: number
-  /** Retain an existing canonical address while migrating a native effect to the SDK. */
-  legacyAddress?: string
-  tags?: readonly string[]
-  legacyAliases?: readonly string[]
-}): Parameter<number>
-export declare function booleanParam(options: {
-  default: boolean
-  tags?: readonly string[]
-  legacyAliases?: readonly string[]
-}): Parameter<boolean>
+export type AuthoredParameterOptions<T extends Scalar> = {
+  readonly effectiveSchema?: ScalarParameterSchema<T>
+  readonly operations?: readonly ConfigModifierType[]
+  readonly tags?: readonly string[]
+  readonly legacyAliases?: readonly string[]
+} & (
+  | { readonly default: T; readonly schema?: ScalarParameterSchema<T> }
+  | { readonly default?: T; readonly schema: ScalarParameterSchema<T> }
+)
+export declare function numberParam(
+  options: AuthoredParameterOptions<number> & {
+    /** Retain an existing canonical address while migrating a native effect to the SDK. */
+    readonly legacyAddress?: string
+  },
+): Parameter<number>
+export declare function booleanParam(options: AuthoredParameterOptions<boolean>): Parameter<boolean>
 
-export declare function stringParam(options: {
-  default: string
-  tags?: readonly string[]
-  legacyAliases?: readonly string[]
-}): Parameter<string>
+export declare function stringParam(options: AuthoredParameterOptions<string>): Parameter<string>
 
 type Parameters = Readonly<Record<string, Parameter<unknown>>>
 export interface EffectDefinition<T extends Trigger, P extends Parameters> {
@@ -209,6 +217,8 @@ export declare const contexts: {
   readonly nearestSkillUse: (ctx: EffectFrame) => UseSkillContext | undefined
 }
 export declare const conditions: {
+  /** True for a source mark whose global round countdown is eligible in the current round. */
+  readonly markInCountingRound: Condition
   readonly all: <T extends Trigger = Trigger>(...items: readonly Condition<T>[]) => Condition<T>
   readonly any: <T extends Trigger = Trigger>(...items: readonly Condition<T>[]) => Condition<T>
   readonly not: <T extends Trigger = Trigger>(item: Condition<T>) => Condition<T>
@@ -281,7 +291,7 @@ export declare const bindings: {
 }
 export declare const values: {
   /** Inclusive safe-integer bounds; draw once on each immediate read, never in a persistent plan. */
-  readonly randomInt: (min: number, max: number) => Value<number>
+  readonly randomInt: (min: number, max: number) => Value<RolledHitCount>
 
   /** Read left then right once, including an absent left; project only when both exist. */
   readonly combine: <A, B, R, PA extends Presence, PB extends Presence>(
@@ -294,10 +304,48 @@ export declare const values: {
 }
 
 type NumericInput = number | Value<number, Presence>
+type SelectedNumber<I extends NumericInput> = I extends number
+  ? I
+  : I extends Value<infer N extends number, Presence>
+    ? N
+    : never
+type StringInput = string | Value<string, Presence>
+type ScalarInput = Scalar | Value<Scalar, Presence>
+type ParameterModifierArguments =
+  | [operation: 'delta', amount: NumericInput, priority?: NumericInput]
+  | [operation: 'append' | 'prepend', amount: StringInput, priority?: NumericInput]
+  | [operation: 'override', amount: ScalarInput, priority?: NumericInput]
 // Mark options treat an absent queried property as a request for the mark default.
 type DefaultedNumericInput = NumericInput | Value<number | undefined, Presence>
 type StageStrategy = 'none' | 'all' | 'positive' | 'negative'
 type PowerInput = NumericInput | Value<readonly number[], Presence>
+type SelectedPowerNumber<I extends PowerInput> =
+  I extends Value<readonly (infer N extends number)[], Presence> ? N : SelectedNumber<Extract<I, NumericInput>>
+
+export type AttributeModifierOperation = 'delta' | 'percent' | 'override'
+type SkillAttribute = 'accuracy' | 'power' | 'rage' | 'priority'
+// A fractional literal lets the engine's operand contract classify the key and operation.
+type DiscreteModifier<A, O> = ModifierOperandWrite<A, O, 0.5> extends never ? true : false
+type ValidModifierNumber<A, O, N extends number> = N extends AttributeModifierPoints
+  ? DiscreteModifier<A, O> extends true
+    ? N
+    : never
+  : N extends object
+    ? never
+    : number extends N
+      ? DiscreteModifier<A, O> extends true
+        ? never
+        : N
+      : ModifierOperandWrite<A, O, N> extends never
+        ? never
+        : N
+type CheckedModifierNumber<A, O, N extends number> = [N] extends [ValidModifierNumber<A, O, N>] ? unknown : never
+type CheckedAttributeBinding<
+  A extends string,
+  O extends AttributeModifierOperation,
+  N extends number,
+> = AttributeBindingOptions<A, O, N> & { value: NoInfer<CheckedModifierNumber<A, O, N>> }
+
 export declare const ops: {
   readonly deferSkillDamage: (
     mark: BaseMark,
@@ -316,14 +364,12 @@ export declare const ops: {
   /** Assign a persistent instance flag; unlike setSureHit this does not create a use-context override. */
   readonly setSkillSureHit: (value: boolean | Value<boolean, Presence>) => Operator<SkillInstance>
   /** Sample once, then replace the scoped base parameter; this is not a source-owned modifier. */
-  readonly setParameter: (catalog: ParameterCatalog, reference: string, value: NumericInput) => Operator<Pet | Player>
+  readonly setParameter: (catalog: ParameterCatalog, reference: string, value: ScalarInput) => Operator<Pet | Player>
   /** Resolve a parameter alias at construction; sample amount and priority per target at execution. */
   readonly addParameterModifier: (
     catalog: ParameterCatalog,
     reference: string,
-    operation: 'delta' | 'override',
-    amount: NumericInput,
-    priority?: NumericInput,
+    ...modifier: ParameterModifierArguments
   ) => Operator<Pet | Player>
   /** Sample amount and priority per target; match currently registered tagged parameters and bind cleanup to source marks. */
   readonly addTaggedParameterModifier: (
@@ -344,16 +390,24 @@ export declare const ops: {
   /** Remove the latest transformation record through the existing lifecycle; older records can remain. */
   readonly removeSkillTransformation: () => Operator<SkillInstance>
   /** Sample amount then priority separately per target; source marks own cleanup. */
-  readonly addAttributeModifier: (
-    attribute: keyof PetAttributes,
-    operation: 'delta' | 'percent' | 'override',
-    amount: NumericInput,
+  readonly addAttributeModifier: <
+    const A extends keyof PetAttributes,
+    const O extends AttributeModifierOperation,
+    const I extends NumericInput,
+  >(
+    attribute: A,
+    operation: O,
+    amount: I & NoInfer<CheckedModifierNumber<A, O, SelectedNumber<I>>>,
     priority?: NumericInput,
   ) => Operator<Pet>
-  readonly addSkillAttributeModifier: (
-    attribute: 'accuracy' | 'power' | 'rage' | 'priority',
-    operation: 'delta' | 'percent' | 'override',
-    amount: NumericInput,
+  readonly addSkillAttributeModifier: <
+    const A extends SkillAttribute,
+    const O extends AttributeModifierOperation,
+    const I extends NumericInput,
+  >(
+    attribute: A,
+    operation: O,
+    amount: I & NoInfer<CheckedModifierNumber<A, O, SelectedNumber<I>>>,
     options?: { priority?: NumericInput; lifetime?: 'sourceMark' | 'sourceMarkOrTargetSkill' },
   ) => Operator<SkillInstance>
 
@@ -363,6 +417,8 @@ export declare const ops: {
   >
   /** Restore the configured duration on active, timed marks. */
   readonly refreshMarkDuration: () => Operator<MarkInstance>
+  /** Adjust the remaining base duration. Negative values shorten it. Expiry runs at the mark's next eligible tick. */
+  readonly addMarkDuration: (amount: NumericInput) => Operator<MarkInstance>
   /** Read mark, stack, duration once, in that order. Missing mark skips; missing options use mark defaults. */
   readonly addMark: (
     mark: BaseMark | Value<BaseMark, Presence>,
@@ -373,18 +429,24 @@ export declare const ops: {
   /** Read once; cycle the supplied values over selected application contexts. Empty input skips. */
   readonly setMarkDuration: (amount: PowerInput) => Operator<AddMarkContext>
   readonly setMarkStack: (amount: PowerInput) => Operator<AddMarkContext>
-  /** Replace the pending stat-stage prototype with a signed level and synchronize its stack magnitude. */
-  readonly setStatLevelMarkLevel: (amount: PowerInput) => Operator<AddMarkContext>
+  /** Read once and cycle signed integer levels across pending stat-stage marks, synchronizing their stack magnitudes. */
+  readonly setStatLevelMarkLevel: <const I extends PowerInput>(
+    amount: I & NoInfer<[SelectedPowerNumber<I>] extends [StageLevelInput<SelectedPowerNumber<I>>] ? unknown : never>,
+  ) => Operator<AddMarkContext>
   readonly setMarkMaxStack: (amount: PowerInput) => Operator<AddMarkContext>
   /** Read once; configure transfer to the incoming pet, independently of keepOnSwitchOut. */
   readonly setMarkTransferOnSwitch: (value: boolean | Value<boolean, Presence>) => Operator<AddMarkContext>
   readonly amplifyPower: (amount: PowerInput) => Operator<UseSkillContext>
   /** Read once per selected skill context and apply every supplied value in order, clamping each update. */
   readonly addCritRate: (amount: PowerInput) => Operator<UseSkillContext>
-  /** Read per context; add every supplied number to the currently resolved hit count. */
-  readonly addMultihitResult: (amount: PowerInput) => Operator<UseSkillContext>
-  /** Read per context; set the initial scalar hit count from the first value. Empty input skips. */
-  readonly setMultihit: (amount: PowerInput) => Operator<UseSkillContext>
+  /** Read per context; add every supplied integer to the currently resolved hit count. */
+  readonly addMultihitResult: <const I extends PowerInput>(
+    amount: I & NoInfer<IntegerHitCounts<SelectedPowerNumber<I>>>,
+  ) => Operator<UseSkillContext>
+  /** Read per context; set the initial scalar hit count from the first integer value. Empty input skips. */
+  readonly setMultihit: <const I extends PowerInput>(
+    amount: I & NoInfer<IntegerHitCounts<SelectedPowerNumber<I>>>,
+  ) => Operator<UseSkillContext>
   /** Read once per invocation; the first value applies to all selected contexts. Empty input skips. */
   readonly addAccuracy: (amount: PowerInput) => Operator<UseSkillContext>
   readonly setAccuracy: (amount: PowerInput) => Operator<UseSkillContext>
@@ -402,12 +464,29 @@ export declare const ops: {
   ) => Operator<UseSkillContext>
   /** Cancel the active proposal and release its conditional costs. */
   readonly cancelDamage: () => Operator<DamageContext>
-  /** Prevent the specified amount or fraction. With neither, prevent all remaining damage. */
+  /** Legacy prevention. With neither amount nor fraction, prevent all remaining damage. */
   readonly preventDamage: (options?: {
     amount?: NumericInput
     fraction?: NumericInput
     stacks?: number | 'all'
   }) => Operator<DamageContext>
+  /** Prevent a whole number of damage points. An absent selected value skips the rule and its cost. */
+  readonly preventDamagePoints: <const I extends NumericInput>(
+    amount: I & NoInfer<DamagePointsInput<SelectedNumber<I>> extends never ? never : unknown>,
+    stacks?: number | 'all',
+  ) => Operator<DamageContext>
+  /** Prevent a fraction of the damage remaining at settlement, in the inclusive range [0, 1]. */
+  readonly preventDamageFraction: <const I extends NumericInput>(
+    fraction: I &
+      NoInfer<
+        [I] extends [Value<never, 'optional'>]
+          ? unknown
+          : DamageFractionInput<SelectedNumber<I>> extends never
+            ? never
+            : unknown
+      >,
+    stacks?: number | 'all',
+  ) => Operator<DamageContext>
   readonly replaceDamageWithHeal: (fraction: NumericInput, stacks?: number | 'all') => Operator<DamageContext>
   readonly surviveDamage: (hp: NumericInput, stacks?: number | 'all') => Operator<DamageContext>
   readonly redirectDamage: (target: Value<Pet, Presence>) => Operator<DamageContext>
@@ -453,8 +532,8 @@ export declare const ops: {
     stats?: readonly ('atk' | 'def' | 'spa' | 'spd' | 'spe')[]
     strategy?: 'positive' | 'negative' | 'all'
   }) => Operator<Pet>
-  /** Transfer the queried mark list to the first target through the existing transfer/stack phases. */
-  readonly transferMarks: (marks: Value<readonly MarkInstance[]>) => Operator<Pet>
+  /** Transfer the marks to the first target. A stack bonus applies only to transfers of ordinary marks. */
+  readonly transferMarks: (marks: Value<readonly MarkInstance[]>, options?: { stackBonus?: number }) => Operator<Pet>
   /** Add each selected source stage to the first target, then remove its original mark even if addition is cancelled. */
   readonly transferStatStages: (
     source: Value<Pet, Presence>,
@@ -463,20 +542,37 @@ export declare const ops: {
       strategy?: 'positive' | 'negative' | 'all'
     },
   ) => Operator<Pet>
-  readonly changeStatStage: (stat: 'atk' | 'def' | 'spa' | 'spd' | 'spe', amount: NumericInput) => Operator<Pet>
+  readonly changeStatStage: <const I extends NumericInput>(
+    stat: 'atk' | 'def' | 'spa' | 'spd' | 'spe',
+    amount: I & NoInfer<[SelectedNumber<I>] extends [StageDeltaInput<SelectedNumber<I>>] ? unknown : never>,
+  ) => Operator<Pet>
   /** Read delta once, then read and add to each selected numeric reference. */
   readonly add: (value: NumericInput) => Operator<WritableRef<number>>
   readonly assign: (value: NumericInput) => Operator<WritableRef<number>>
-  readonly bindAttribute: (options: AttributeBindingOptions<keyof PetAttributes>) => Operator<Pet>
-  readonly bindSkillAttribute: (
-    options: AttributeBindingOptions<'power' | 'accuracy' | 'rage' | 'priority'>,
+  readonly bindAttribute: <
+    const A extends keyof PetAttributes,
+    const O extends AttributeModifierOperation,
+    const N extends number,
+  >(
+    options: CheckedAttributeBinding<A, O, N>,
+  ) => Operator<Pet>
+  readonly bindSkillAttribute: <
+    const A extends SkillAttribute,
+    const O extends AttributeModifierOperation,
+    const N extends number,
+  >(
+    options: CheckedAttributeBinding<A, O, N>,
   ) => Operator<SkillInstance>
 }
-export interface AttributeBindingOptions<A extends string> {
+export interface AttributeBindingOptions<
+  A extends string,
+  O extends AttributeModifierOperation = AttributeModifierOperation,
+  N extends number = number,
+> {
   key: string
   attribute: A
-  operation: 'delta' | 'percent' | 'override'
-  value: BindingValue<number, Presence>
+  operation: O
+  value: BindingValue<N, Presence>
   /** Replace the existing contribution by default; append preserves repeated installations. */
   stacking?: 'replace' | 'append'
   lifetime: 'sourceMark'

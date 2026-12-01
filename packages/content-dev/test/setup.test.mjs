@@ -11,8 +11,11 @@ test('setup rejects incomplete manifests and unsafe archive paths before install
     await mkdir(join(root, 'sdk'))
     await mkdir(join(root, '.arcadia'))
     await writeFile(join(root, '.arcadia/sdk-installed.json'), 'previous installation')
-    const pin = { sdkApi: 4, revision: 'a'.repeat(40), pnpmVersion: '11.21.0' }
-    await writeFile(join(root, 'arcadia-sdk.json'), JSON.stringify(pin))
+    const pin = { sdkApi: 5, revision: 'a'.repeat(40), pnpmVersion: '11.21.0' }
+    const pinFile = join(root, 'arcadia-sdk.json')
+    await writeFile(pinFile, JSON.stringify({ ...pin, sdkApi: 4 }))
+    await assert.rejects(setup([], root), /Invalid SDK pin in arcadia-sdk.json/)
+    await writeFile(pinFile, JSON.stringify(pin))
     const bytes = Buffer.from('not an npm archive')
     const records = []
     for (const name of ['battle', 'const', 'interface', 'pack-loader', 'protocol', 'schema']) {
@@ -25,7 +28,7 @@ test('setup rejects incomplete manifests and unsafe archive paths before install
     const index = {
       format: 'arcadia.author-sdk-local',
       version: 1,
-      sdkApi: 4,
+      sdkApi: 5,
       build: { formatVersion: 1, coreBuildId: 'a'.repeat(64), registryBuildId: 'b'.repeat(64) },
       packages: records,
     }

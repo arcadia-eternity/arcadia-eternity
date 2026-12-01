@@ -8,6 +8,13 @@ on:
         type: string
       verified_run_id:
         type: string
+      tested_sdk_commit:
+        description: Commit that passed the shared test suites in this release's SDK job
+        type: string
+    outputs:
+      tested_commit:
+        description: Exact commit that ran and passed the shared test suites
+        value: ${{ jobs.verify-archives.outputs.tested_commit }}
 
 permissions:
   contents: read
@@ -47,6 +54,8 @@ jobs:
     if: inputs.verified_run_id == ''
     runs-on: ubuntu-24.04
     timeout-minutes: 25
+    outputs:
+      tested_commit: ${{ steps.tests.outputs.commit }}
     steps:
       - uses: actions/checkout@v7.0.1
         with:
@@ -63,9 +72,12 @@ jobs:
       - name: Build the author SDK dependency graph
         run: pnpm --filter @arcadia-eternity/content-sdk... --filter @arcadia-eternity/data-pack-base... --filter @arcadia-eternity/protocol... run build
       - name: Test author tooling and package loader
+        id: tests
+        if: ${{ !startsWith(inputs.tag, 'data-pack-base-v') || inputs.tested_sdk_commit != needs.release-source.outputs.commit }}
         run: |
           pnpm test:content-dev
           pnpm --filter @arcadia-eternity/pack-loader test:run
+          echo "commit=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
       - name: Pack and inspect the selected archives
         run: node scripts/release-author-sdk.mjs "${{ startsWith(inputs.tag, 'data-pack-base-v') && 'pack-base' || 'pack' }}"
       - name: Record archive source

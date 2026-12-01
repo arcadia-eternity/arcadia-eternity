@@ -1,7 +1,16 @@
 import {
   removeMark,
   BattleMessageType,
+  EffectContext,
+  EffectTrigger,
+  DurationType,
+  Modifier,
+  Signal,
   SnapshotCatalog,
+  StatLevelMarkInstanceImpl,
+  StatTypeWithoutHp,
+  TurnContext,
+  consumeMarkStacks,
   restoreBattle,
   setGlobalLogger,
   snapshotBattle,
@@ -9,6 +18,7 @@ import {
   type BattleMessage,
   type PlayerSelection,
 } from '@arcadia-eternity/battle/engine'
+import { addStatStage } from '../../src/engine/phase/AddMarkPhase'
 import { afterEach, beforeAll, expect, it } from 'vitest'
 import { makeScenario } from './scenario'
 
@@ -28,6 +38,95 @@ function prompt(battle: Battle) {
     battle.registerListener(listener)
   })
 }
+
+it('round trips integer stage levels and rejects incompatible fractional snapshot counts', async () => {
+  const { battle, a, debuff } = makeScenario()
+  battles.push(battle)
+  const catalog = new SnapshotCatalog('stage-level/1')
+  for (const pet of [...battle.playerA.team, ...battle.playerB.team])
+    for (const skill of pet.skills) for (const effect of skill.effects) catalog.registerEffect(effect.id, effect)
+  for (const effect of debuff.effects) catalog.registerEffect(effect.id, effect)
+  const ready = prompt(battle)
+  const run = battle.startBattle().catch(() => {})
+  await ready
+
+  const pet = a.activePet
+  const context = new EffectContext(new TurnContext(battle), EffectTrigger.TurnStart, pet.skills[0])
+  const stat = StatTypeWithoutHp.atk
+  addStatStage(context, pet, stat, -3)
+  const stage = pet.marks.find(mark => mark instanceof StatLevelMarkInstanceImpl)!
+  consumeMarkStacks(context, stage, 2)
+  addStatStage(context, pet, stat, 3)
+  const replacement = pet.marks.find(mark => mark instanceof StatLevelMarkInstanceImpl)!
+  consumeMarkStacks(context, replacement, 1)
+  pet.attributeSystem.addModifier(
+    'def',
+    new Modifier(DurationType.binding, 'fixture/stage-stack', replacement.getStack$(), 'delta', 0),
+  )
+  const data = snapshotBattle(battle, catalog)
+  expect(data.numericRulesRevision).toBe(1)
+  const base = data.nodes.find(node => node.kind === 'BaseStatLevelMark')!
+  expect(base.fields.initialLevel).toBe(2)
+  expect(base.fields).not.toHaveProperty('initialStageLevel')
+
+  const fractionalStage = structuredClone(data)
+  fractionalStage.nodes.find(node => node.kind === 'BaseStatLevelMark')!.fields.initialLevel = 0.5
+  expect(() => restoreBattle(fractionalStage, catalog)).toThrow(/Snapshot initial stat stage level.*safe integer/)
+  const fractionalLiveStage = structuredClone(data)
+  const levelEntry = fractionalLiveStage.nodes.find(node => node.kind === 'array' && node.fields[0] === 'level')!
+  levelEntry.fields[1] = 0.5
+  expect(() => restoreBattle(fractionalLiveStage, catalog)).toThrow(/Snapshot stat stage level.*safe integer/)
+  const fractionalSkill = structuredClone(data)
+  fractionalSkill.nodes.find(node => node.kind === 'SkillInstance')!.fields.multihit = 2.5
+  expect(() => restoreBattle(fractionalSkill, catalog)).toThrow(/Snapshot multihit.*safe integer/)
+  const legacy: Partial<typeof data> = structuredClone(data)
+  delete legacy.numericRulesRevision
+  const hpEntry = legacy.nodes!.find(node => node.kind === 'array' && node.fields[0] === 'currentHp')!
+  hpEntry.fields[1] = 80.5
+  expect(() => restoreBattle(legacy, catalog)).toThrow(/Legacy Battle snapshot has no numeric rules revision/)
+  expect(snapshotBattle(battle, catalog)).toEqual(data)
+  await battle.cleanup()
+  await run
+
+  const restored = restoreBattle(data, catalog)
+  battles.push(restored)
+  const mark = restored.playerA.activePet.marks.find(mark => mark instanceof StatLevelMarkInstanceImpl)!
+  expect(mark.base.initialLevel).toBe(2)
+  expect(mark.level).toBe(1)
+  const stages: number[] = []
+  const subscription = mark.getStack$().subscribe(stack => stages.push(stack))
+  const originalDefense = restored.playerA.activePet.stat.def
+  mark.level = -3
+  subscription.unsubscribe()
+  expect(stages).toEqual([1, 3])
+  expect(restored.playerA.activePet.stat.def).toBe(originalDefense + 2)
+  mark.base.initialLevel = -2
+  expect(mark.base.createInstance().level).toBe(-2)
+})
+
+it('rejects a same-rule checkpoint whose active modifier chain fails after hydration', async () => {
+  const { battle, a } = makeScenario()
+  battles.push(battle)
+  const catalog = new SnapshotCatalog('active-modifier/1')
+  for (const pet of [...battle.playerA.team, ...battle.playerB.team])
+    for (const skill of pet.skills) for (const effect of skill.effects) catalog.registerEffect(effect.id, effect)
+  const ready = prompt(battle)
+  const run = battle.startBattle().catch(() => {})
+  await ready
+  a.activePet.attributeSystem.addModifier(
+    'atk',
+    new Modifier(DurationType.binding, 'fixture/restore', new Signal(2), 'delta', 0),
+  )
+  const saved = snapshotBattle(battle, catalog)
+  const malformed = structuredClone(saved)
+  const modifier = malformed.nodes.find(node => node.kind === 'Modifier' && node.fields.id === 'fixture/restore')!
+  const value = modifier.fields.value as { ref: number }
+  malformed.nodes[value.ref].fields.value = 2.5
+  await battle.cleanup()
+  await run
+  expect(() => restoreBattle(malformed, catalog)).toThrow(/atk.*safe integer/)
+  battles.push(restoreBattle(saved, catalog))
+})
 function choose(battle: Battle, player: string): PlayerSelection {
   const action = battle
     .getAvailableSelection(player as Battle['playerA']['id'])

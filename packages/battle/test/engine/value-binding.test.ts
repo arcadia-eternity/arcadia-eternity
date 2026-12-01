@@ -4,13 +4,18 @@ import {
   removeMark,
   SwitchPetContext,
   AddMarkContext,
+  AttributeModifierInvariantError,
   BaseMark,
+  DurationType,
   Effect,
   EffectContext,
   EffectTrigger,
+  Modifier,
   Signal,
   SwitchPetPhase,
   TurnContext,
+  ValuePlan,
+  derived,
   defineValue,
   select,
   values,
@@ -21,6 +26,7 @@ import {
   type baseMarkId,
   type effectId,
 } from '@arcadia-eternity/battle/engine'
+import { BindingInputUnavailable } from '../../src/engine/values/binding'
 import { makeScenario } from './scenario'
 
 const battles: Battle[] = []
@@ -45,6 +51,11 @@ function switchTo(battle: Battle, player: Player, index: number) {
   const phase = new SwitchPetPhase(new SwitchPetContext(new TurnContext(battle), player, player.team[index]))
   phase.initialize()
   expect(phase.execute().success).toBe(true)
+}
+
+function requireCapturedDefense(value: number): number {
+  if (value === 777) throw new Error('Fixture defense is unavailable to this plan')
+  return value
 }
 
 it('captures defense per entry while following the slot and multiplier through real switches', () => {
@@ -188,7 +199,8 @@ it('restores captures and structural tracking before any read, without replaying
     select
       .activePet(opponent, { key: 'target', mode: 'follow' })
       .attribute('def', { key: 'def', mode: 'capture', captureScope: 'input' })
-      .requireOne(),
+      .requireOne()
+      .map(requireCapturedDefense),
   )
   installValueModifier({
     definition,
@@ -263,7 +275,7 @@ it('restores captures and structural tracking before any read, without replaying
   const twice = restoreBattle(second, catalog)
   battles.push(twice)
   expect(twice.playerA.activePet.stat.atk).toBe(70)
-  twice.playerB.team[1].attributeSystem.updateBaseValue('def', Infinity)
+  twice.playerB.team[1].attributeSystem.updateBaseValue('def', 777)
   switchTo(twice, twice.playerB, 1)
   expect(twice.playerA.activePet.stat.atk).toBe(55)
   const faulted = JSON.parse(JSON.stringify(snapshotBattle(twice, catalog)))
@@ -280,10 +292,15 @@ it('restores captures and structural tracking before any read, without replaying
   expect(third.playerA.activePet.stat.atk).toBe(55)
 })
 
-it('withdraws a faulted contribution, recovers on valid input, and disposes its listeners', () => {
+it('withdraws an unavailable contribution, recovers on valid input, and disposes its listeners', () => {
   const { a, source } = fixture()
   const amount = new Signal(5)
-  const definition = defineValue('fault', (input: Signal<number>) => values.reactive(input))
+  const definition = defineValue('fault', (input: Signal<number>) =>
+    values.reactive(input).map(value => {
+      if (value === 0) throw new BindingInputUnavailable('Missing fixture input')
+      return value
+    }),
+  )
   const bound = installValueModifier({
     definition,
     args: amount,
@@ -295,8 +312,10 @@ it('withdraws a faulted contribution, recovers on valid input, and disposes its 
     bindingKey: 'atk',
   })
   expect(a.activePet.stat.atk).toBe(60)
-  expect(() => amount.next(Infinity)).not.toThrow()
+  expect(() => amount.next(0)).not.toThrow()
   expect(a.activePet.stat.atk).toBe(55)
+  expect(bound.value).toBeUndefined()
+  expect(bound.fault).toBeInstanceOf(BindingInputUnavailable)
   amount.next(9)
   expect(a.activePet.stat.atk).toBe(64)
   bound.dispose()
@@ -304,6 +323,119 @@ it('withdraws a faulted contribution, recovers on valid input, and disposes its 
   expect(a.activePet.stat.atk).toBe(55)
   expect(amount.observerCount).toBe(0)
   expect(a.activePet.attributeSystem.getMemoryStats().modifierCount).toBe(0)
+})
+
+it('exposes invalid live numeric output on both the binding and its attribute', () => {
+  const { a, source } = fixture()
+  const amount = new Signal(5)
+  const bound = installValueModifier({
+    definition: defineValue('nonfinite', (input: Signal<number>) => values.reactive(input)),
+    args: amount,
+    source,
+    target: a.activePet,
+    attribute: 'atk',
+    operation: 'delta',
+    effectId: 'nonfinite',
+    bindingKey: 'atk',
+  })
+  expect(a.activePet.stat.atk).toBe(60)
+  amount.next(Infinity)
+  expect(bound.fault).toBeInstanceOf(AttributeModifierInvariantError)
+  expect(() => bound.value).toThrow(bound.fault)
+  expect(() => a.activePet.stat.atk).toThrow(bound.fault)
+  amount.next(9)
+  expect(a.activePet.stat.atk).toBe(64)
+})
+
+it('preserves the original strict attribute error through captures, sibling faults and live recomputation', () => {
+  const { a, b, source } = fixture()
+  const epoch = new Signal(0)
+  const faulted = new Signal(false)
+  const cause = new Error('Original numeric failure')
+  const fault = new AttributeModifierInvariantError('Invalid upstream attribute', { cause })
+  const upstream = b.activePet.attributeSystem
+  upstream.addModifier(
+    'def',
+    new Modifier(
+      DurationType.binding,
+      'upstream',
+      derived(() => {
+        if (faulted.value) throw fault
+        return 7
+      }),
+      'delta',
+      0,
+    ),
+  )
+  const target = a.activePet
+  const definition = defineValue('strict-capture', () =>
+    values.combine(
+      {
+        sibling: values.reactive(epoch).map(value => {
+          if (value === 1) throw new BindingInputUnavailable('Ordinary sibling is missing')
+          return value
+        }),
+        captured: new ValuePlan(frame =>
+          frame.capture('captured', String(epoch.value), () => Number(upstream.getAttribute$('def').value)),
+        ),
+      },
+      ({ captured }) => captured,
+    ),
+  )
+  const bound = installValueModifier({
+    definition,
+    args: undefined,
+    source,
+    target,
+    attribute: 'atk',
+    operation: 'override',
+    effectId: 'strict-capture',
+    bindingKey: 'atk',
+  })
+  expect(target.stat.atk).toBe(92)
+  const seen: unknown[] = []
+  const observation = target.attributeSystem.getAttribute$('atk').subscribe(value => seen.push(value))
+  faulted.next(true)
+  expect(target.stat.atk).toBe(92)
+  expect(() => epoch.next(1)).toThrow(fault)
+  expect(bound.fault).toBe(fault)
+  expect(bound.fault?.cause).toBe(cause)
+  expect(() => target.stat.atk).toThrow(fault)
+  epoch.next(2)
+  expect(bound.fault).toBe(fault)
+  faulted.next(false)
+  expect(bound.fault).toBeUndefined()
+  expect(target.stat.atk).toBe(92)
+  expect(seen).toEqual([92])
+  observation.unsubscribe()
+})
+
+it('surfaces a native modifier operand fault through a live attribute read until the source recovers', () => {
+  const { a, b, source } = fixture()
+  const delta = new Signal(1)
+  b.activePet.attributeSystem.addModifier('def', new Modifier(DurationType.binding, 'live-defense', delta, 'delta', 0))
+  const bound = installValueModifier({
+    definition: defineValue('strict-follow', (player: Player) =>
+      select
+        .activePet(player, { key: 'pet', mode: 'follow' })
+        .attribute('def', { key: 'stat', mode: 'follow' })
+        .requireOne(),
+    ),
+    args: b,
+    source,
+    target: a.activePet,
+    attribute: 'atk',
+    operation: 'override',
+    effectId: 'strict-follow',
+    bindingKey: 'atk',
+  })
+  expect(a.activePet.stat.atk).toBe(86)
+  delta.next(0.5)
+  expect(bound.fault).toBeInstanceOf(AttributeModifierInvariantError)
+  expect(() => a.activePet.stat.atk).toThrow(bound.fault)
+  delta.next(3)
+  expect(bound.fault).toBeUndefined()
+  expect(a.activePet.stat.atk).toBe(88)
 })
 
 it('tracks entries during suppression without recapturing on unsuppression', () => {
@@ -388,13 +520,16 @@ it('withdraws a dynamically cyclic contribution and recovers after the slot chan
 it('keeps a failed input capture faulted until a new entry and permits a shared selection', () => {
   const { battle, a, b, source } = fixture()
   b.team[0].attributeSystem.updateBaseValue('def', 40)
-  b.team[1].attributeSystem.updateBaseValue('def', Infinity)
+  b.team[1].attributeSystem.updateBaseValue('def', 777)
   const ratio = new Signal(1)
   const definition = defineValue('entry-fault', (input: { player: Player; ratio: Signal<number> }) => {
     const pet = select.activePet(input.player, { key: 'pet', mode: 'follow' })
     return values.combine(
       {
-        captured: pet.attribute('def', { key: 'capture', mode: 'capture', captureScope: 'input' }).requireOne(),
+        captured: pet
+          .attribute('def', { key: 'capture', mode: 'capture', captureScope: 'input' })
+          .requireOne()
+          .map(requireCapturedDefense),
         live: pet.attribute('spa', { key: 'live', mode: 'follow' }).requireOne(),
         ratio: values.reactive(input.ratio),
       },

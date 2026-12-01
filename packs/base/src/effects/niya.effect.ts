@@ -1,4 +1,12 @@
-import { conditions, contexts, defineEffects, EffectTrigger, ops, targets } from '@arcadia-eternity/battle/authoring'
+import {
+  conditions,
+  contexts,
+  defineEffects,
+  EffectTrigger,
+  ops,
+  stageDelta,
+  targets,
+} from '@arcadia-eternity/battle/authoring'
 import { effectGroup, type EffectLoadingContext } from '@arcadia-eternity/battle/effect-loading'
 import { skillDamageBonus, physicalOrSpecialDamage } from './damage-conditions'
 import { activeOpponentMarks, requireMark } from './mark-queries'
@@ -95,7 +103,8 @@ export class NiyaEffects {
             targets.ownerPet.apply(ops.clearStatStages({ stats: [...stages], strategy: 'positive' }))(ctx)
             stages.forEach((stat, index) => {
               const saved = Math.floor((memory.stack - 1) / 7 ** index) % 7
-              if (saved > 0) targets.ownerPet.apply(ops.changeStatStage(stat, saved + downLevels[index]))(ctx)
+              if (saved > 0)
+                targets.ownerPet.apply(ops.changeStatStage(stat, stageDelta(saved + downLevels[index])))(ctx)
             })
             targets.ownerMarks.where(mark => mark.id === memory.id).apply(ops.removeMark())(ctx)
             return

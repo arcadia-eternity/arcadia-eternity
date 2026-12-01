@@ -1,6 +1,8 @@
 import { getDamageEvaluation } from './phase/damage'
-import { applyNumericModifier, type NumericModifierOperation } from './modifierMath'
+import { applyNumericModifier, settlePercentage, type NumericModifierOperation } from './modifierMath'
 import { ExecutionBudgetExceeded } from './execution/budget'
+import type { SignedStageWrite, StoredStageLevel } from './numericDomain'
+import type { Integer } from 'type-fest'
 import { rememberModifierCleanup, describeCleanup, deactivateCleanup, noopCleanup } from './snapshotBindings'
 // attribute-system.ts
 import { Signal, ReactiveValue, derived, isReactiveValue, describeValue, isStrictValueRead } from './reactiveValue'
@@ -12,6 +14,7 @@ import type {
   AttributeModifierInfo,
   ModifierInfo,
 } from '@arcadia-eternity/const'
+import { floorBattleInteger, floorNonnegativeBattleInteger } from '@arcadia-eternity/const'
 import type { MarkInstance } from './mark'
 import type { SkillInstance } from './skill'
 import { ConfigSystem, type PhaseTypeSpec } from './config'
@@ -26,6 +29,98 @@ export function ref<T>(initialValue: T): Signal<T> {
 }
 
 type AttributeKey = string
+type AttributeValue = number | boolean | string
+type ModifierOperation = NumericModifierOperation | 'clamp'
+const integerAttributeKeys = [
+  'atk',
+  'def',
+  'spa',
+  'spd',
+  'spe',
+  'maxHp',
+  'currentHp',
+  'maxRage',
+  'currentRage',
+  'power',
+  'rage',
+  'priority',
+] as const
+const continuousAttributeKeys = ['accuracy', 'evasion', 'critRate', 'ragePerTurn', 'weight', 'height'] as const
+type IntegerAttribute = (typeof integerAttributeKeys)[number]
+type ContinuousAttribute = (typeof continuousAttributeKeys)[number]
+export type AttributeNumericPolicy = 'mark' | 'stage'
+type MarkCountKey = 'stack' | 'duration' | 'level'
+type StoreIntegerKeys<T> = T extends LevelAttributes ? 'level' : T extends MarkAttributes ? 'stack' | 'duration' : never
+type StoreModifierOperandWrite<T, Key, Operation, Value> = [Extract<Key, StoreIntegerKeys<T>>] extends [never]
+  ? ModifierOperandWrite<Key, Operation, Value>
+  : IntegerModifierOperandWrite<Operation, Value>
+export type ModifierOperandWrite<Key, Operation, Value> = [Extract<Key, IntegerAttribute>] extends [never]
+  ? [Extract<Key, ContinuousAttribute>] extends [never]
+    ? unknown
+    : [Value] extends [number]
+      ? unknown
+      : never
+  : IntegerModifierOperandWrite<Operation, Value>
+type IntegerModifierOperandWrite<Operation, Value> = [Value] extends [number]
+  ? [Operation] extends ['percent']
+    ? unknown
+    : number extends Value
+      ? unknown
+      : [Value] extends [Integer<Value>]
+        ? unknown
+        : never
+  : never
+
+const integerAttributes = new Set<string>(integerAttributeKeys)
+const continuousAttributes = new Set<string>(continuousAttributeKeys)
+
+export class AttributeModifierInvariantError extends Error {}
+
+function markCountKey(policy: AttributeNumericPolicy | undefined, key: string): MarkCountKey | undefined {
+  if (policy === 'mark' && (key === 'stack' || key === 'duration')) return key
+  if (policy === 'stage' && key === 'level') return key
+  return undefined
+}
+
+function requireAttributeNumber(
+  key: string,
+  value: unknown,
+  contract: 'continuous' | 'discrete-result' | 'integer' = 'continuous',
+): asserts value is number {
+  if (typeof value !== 'number' || !Number.isFinite(value))
+    throw new AttributeModifierInvariantError(`Attribute '${key}' requires a finite number`)
+  if (
+    (contract === 'discrete-result' && Math.abs(value) > Number.MAX_SAFE_INTEGER) ||
+    (contract === 'integer' && !Number.isSafeInteger(value))
+  )
+    throw new AttributeModifierInvariantError(`Attribute '${key}' requires a safe integer operand or result`)
+}
+
+function resolveAttributeValue(
+  key: string,
+  value: AttributeValue,
+  policy?: AttributeNumericPolicy,
+  effective = false,
+): AttributeValue {
+  const count = markCountKey(policy, key)
+  if (count) {
+    requireAttributeNumber(key, value, effective ? 'discrete-result' : 'integer')
+    if ((count === 'stack' && value < 0) || (count === 'duration' && value < -1))
+      throw new AttributeModifierInvariantError(`Attribute '${key}' is below its minimum count`)
+    return floorBattleInteger(value)
+  }
+  if (integerAttributes.has(key)) {
+    requireAttributeNumber(key, value, 'discrete-result')
+    return key === 'priority' ? floorBattleInteger(value) : floorNonnegativeBattleInteger(value)
+  }
+  if (typeof value === 'number' || continuousAttributes.has(key)) requireAttributeNumber(key, value)
+  return value
+}
+type BaseAttributeWrite<T, Key, Value> = T extends LevelAttributes
+  ? 'level' extends Key
+    ? SignedStageWrite<Value>
+    : unknown
+  : unknown
 // type Modifier = <T extends number | boolean | string>(base: T) => T
 export enum DurationType {
   instant = 'instant',
@@ -33,7 +128,10 @@ export enum DurationType {
   phaseType = 'phaseType', // Bound to specific phase type completion
 }
 
-export class Modifier<T extends number | boolean | string = any> {
+export class Modifier<
+  const T extends AttributeValue = any,
+  const Operation extends ModifierOperation = ModifierOperation,
+> {
   public followsMarkOwner = false
   public value: ReactiveValue<T>
   private minBound = new Signal<number | undefined>(undefined)
@@ -59,7 +157,7 @@ export class Modifier<T extends number | boolean | string = any> {
     public durationType: DurationType,
     public id: string,
     initialValue: T | ReactiveValue<T>,
-    public type: NumericModifierOperation | 'clamp',
+    public type: Operation,
     public priority: number,
     public source?: MarkInstance | SkillInstance,
     minValue?: number,
@@ -81,16 +179,53 @@ export class Modifier<T extends number | boolean | string = any> {
     for (const cleanup of this.extraCleanups.splice(0)) cleanup()
   }
 
-  apply(current: T): T {
+  apply(current: number, attribute?: string, policy?: AttributeNumericPolicy): number
+  apply(current: string, attribute?: string, policy?: AttributeNumericPolicy): string
+  apply(current: boolean, attribute?: string, policy?: AttributeNumericPolicy): boolean
+  apply(current: AttributeValue, attribute?: string, policy?: AttributeNumericPolicy): AttributeValue
+  apply(current: AttributeValue, attribute = '', policy?: AttributeNumericPolicy): AttributeValue {
     const value = this.getCurrentValue()
-    if (this.type === 'override') return value
-    if (typeof current !== 'number') return current
-    if (this.type === 'clamp') {
-      // Attribute bounds preserve the lower bound when a reactive range crosses.
-      return Math.max(this.minValue ?? -Infinity, Math.min(this.maxValue ?? Infinity, current)) as T
+    if (typeof current !== 'number') {
+      if (this.type !== 'override' || typeof current !== typeof value)
+        throw new AttributeModifierInvariantError(`Invalid '${this.type}' modifier for attribute '${attribute}'`)
+      return value
     }
-    if (typeof value !== 'number') return current
-    return applyNumericModifier(current, this.type, value) as T
+    const integer = integerAttributes.has(attribute) || !!markCountKey(policy, attribute)
+    const contract = integer ? 'integer' : 'continuous'
+    const permanent = policy === 'mark' && attribute === 'duration' && current === -1
+    if (this.type === 'clamp') {
+      if (this.minValue !== undefined) requireAttributeNumber(attribute, this.minValue, contract)
+      if (this.maxValue !== undefined) requireAttributeNumber(attribute, this.maxValue, contract)
+      if (permanent) return current
+      // Attribute bounds preserve the lower bound when a reactive range crosses.
+      return Math.max(this.minValue ?? -Infinity, Math.min(this.maxValue ?? Infinity, current))
+    }
+    switch (this.type) {
+      case 'percent':
+        // Percentage points are a continuous operand, including for an integer target.
+        requireAttributeNumber(attribute, value)
+        if (permanent) return current
+        if (integer) {
+          try {
+            return settlePercentage(current, value)
+          } catch (error) {
+            throw new AttributeModifierInvariantError(`Attribute '${attribute}' requires a safe integer result`, {
+              cause: error,
+            })
+          }
+        }
+        break
+      case 'delta':
+      case 'override':
+      case 'clampMin':
+      case 'clampMax':
+        requireAttributeNumber(attribute, value, contract)
+        break
+      default:
+        throw new AttributeModifierInvariantError(`Unsupported modifier operation for attribute '${attribute}'`)
+    }
+    if (permanent && this.type !== 'override') return current
+    return applyNumericModifier(current, this.type, value)
   }
 }
 
@@ -104,13 +239,13 @@ export const ModifierHelpers = {
    * @param source Optional source (mark or skill instance)
    * @param durationType Duration type (instant or binding)
    */
-  createClampMax: (
+  createClampMax: <const Value extends number>(
     id: string,
-    maxValue: number | ReactiveValue<number>,
+    maxValue: Value | ReactiveValue<Value>,
     priority: number = 0,
     source?: MarkInstance | SkillInstance,
     durationType: DurationType = DurationType.binding,
-  ): Modifier<number> => {
+  ): Modifier<Value, 'clampMax'> => {
     return new Modifier(durationType, id, maxValue, 'clampMax', priority, source)
   },
 
@@ -122,13 +257,13 @@ export const ModifierHelpers = {
    * @param source Optional source (mark or skill instance)
    * @param durationType Duration type (instant or binding)
    */
-  createClampMin: (
+  createClampMin: <const Value extends number>(
     id: string,
-    minValue: number | ReactiveValue<number>,
+    minValue: Value | ReactiveValue<Value>,
     priority: number = 0,
     source?: MarkInstance | SkillInstance,
     durationType: DurationType = DurationType.binding,
-  ): Modifier<number> => {
+  ): Modifier<Value, 'clampMin'> => {
     return new Modifier(durationType, id, minValue, 'clampMin', priority, source)
   },
 
@@ -321,7 +456,10 @@ export class AttributeSystem<T extends AttributeData> {
   private static battleRegistry = new Map<string, Set<AttributeSystem<any>>>() // battleId -> instances
   private battleId?: string // Associated battle ID
 
-  constructor(objectName?: string) {
+  constructor(
+    objectName?: string,
+    private numericPolicy?: AttributeNumericPolicy,
+  ) {
     // Generate unique object ID for cross-object dependency tracking
     this.objectId = objectName || `AttributeSystem_${nanoid(8)}`
 
@@ -354,16 +492,36 @@ export class AttributeSystem<T extends AttributeData> {
       objectId: this.objectId,
       dependencies: this.dependencyGraph,
       depths: this.calculationDepthCounter,
+      ...(this.numericPolicy && { numericPolicy: this.numericPolicy }),
     }
   }
-  public restoreSnapshotBase(state: ReturnType<AttributeSystem<T>['exportSnapshotState']>, battleId: string): void {
+  public restoreSnapshotBase(
+    state: ReturnType<AttributeSystem<T>['exportSnapshotState']>,
+    battleId: string,
+    expectedNumericPolicy?: AttributeNumericPolicy,
+  ): void {
+    const policy = state.numericPolicy ?? expectedNumericPolicy ?? this.numericPolicy
+    if (
+      (policy !== undefined && policy !== 'mark' && policy !== 'stage') ||
+      (expectedNumericPolicy && expectedNumericPolicy !== policy)
+    )
+      throw new AttributeModifierInvariantError('Invalid snapshot attribute policy')
+    this.numericPolicy = policy
     for (const key of this.baseAttributes.keys()) this.subscriptionCleanups.get(key)?.()
     this.baseAttributes.clear()
     this.modifiers.clear()
     this.subscriptions.clear()
     this.subscriptionCleanups.clear()
-    for (const [key, value] of state.base) this.registerBaseAttribute(String(key), value)
-    this.fallbackValues = new Map(state.fallback)
+    // Hydration replays historical values after the snapshot has erased their attribute types.
+    for (const [key, value] of state.base) {
+      this.registerBaseAttribute<string, AttributeValue>(
+        String(key),
+        value as AttributeValue & BaseAttributeWrite<T, string, AttributeValue>,
+      )
+    }
+    this.fallbackValues = new Map(
+      [...state.fallback].map(([key, value]) => [key, resolveAttributeValue(String(key), value, this.numericPolicy)]),
+    )
     this.maxCalculationDepth = state.maxDepth
     this.dependencyGraph = new Map(state.dependencies)
     this.calculationDepthCounter = new Map(state.depths)
@@ -377,7 +535,7 @@ export class AttributeSystem<T extends AttributeData> {
       for (const modifier of modifiers) {
         if (modifier.durationType === DurationType.phaseType)
           throw new Error('Snapshot does not support phase-bound attribute modifiers')
-        this.addModifier(String(key), modifier)
+        this.installModifier(String(key), modifier, true)
       }
   }
 
@@ -449,7 +607,7 @@ export class AttributeSystem<T extends AttributeData> {
     // Use base value as fallback
     const baseSubject = this.baseAttributes.get(key)
     if (baseSubject) {
-      const fallback = baseSubject.value
+      const fallback = resolveAttributeValue(String(key), baseSubject.value, this.numericPolicy)
       this.fallbackValues.set(key, fallback)
       return fallback
     }
@@ -514,16 +672,20 @@ export class AttributeSystem<T extends AttributeData> {
   }
 
   // 注册基础属性
-  registerBaseAttribute(key: AttributeKey, initialValue: number | boolean | string) {
+  registerBaseAttribute<Key extends AttributeKey, Value extends AttributeValue>(
+    key: Key,
+    initialValue: Value & NoInfer<BaseAttributeWrite<T, Key, Value>>,
+  ): void {
     if (this.isDestroyed) {
       throw new Error(`Cannot register attribute on destroyed AttributeSystem ${this.objectId}`)
     }
 
-    this.baseAttributes.set(key, new Signal(initialValue))
+    const base = resolveAttributeValue(key, initialValue, this.numericPolicy)
+    this.baseAttributes.set(key, new Signal(base))
     this.modifiers.set(key, new Signal<Modifier[]>([]))
 
     // Initialize fallback value
-    this.fallbackValues.set(key, initialValue)
+    this.fallbackValues.set(key, base)
 
     // 创建计算流 - 添加优先级排序和phase-aware过滤以及循环依赖检测
     // Include phase change notifications to trigger recalculation
@@ -531,7 +693,6 @@ export class AttributeSystem<T extends AttributeData> {
       void AttributeSystem.phaseVersion.value
       const base = this.baseAttributes.get(key)!.value
       const modifiers = this.modifiers.get(key)!.value
-      for (const modifier of modifiers) if (modifier.value.isAvailable) void modifier.value.value
       return this.calculateAttributeValueSafely(key, base, modifiers)
     })
 
@@ -594,21 +755,19 @@ export class AttributeSystem<T extends AttributeData> {
     this.addToGlobalCalculationStack(key)
 
     try {
-      // Filter modifiers based on phase context
-      const applicableModifiers = this.filterModifiersByPhaseContext(modifiers)
-
-      // Sort modifiers by priority (higher priority first)
-      const sortedModifiers = [...applicableModifiers].sort((a, b) => b.priority - a.priority)
-
-      // Apply modifiers with circular dependency protection
-      const result = this.applyModifiersSafely(key, base, sortedModifiers)
+      const result = this.evaluateModifiers(String(key), base, modifiers)
 
       // Update fallback value with successful calculation
       this.fallbackValues.set(key, result)
 
       return result
     } catch (error) {
-      if (error instanceof ExecutionBudgetExceeded || isStrictValueRead()) throw error
+      if (
+        error instanceof AttributeModifierInvariantError ||
+        error instanceof ExecutionBudgetExceeded ||
+        isStrictValueRead()
+      )
+        throw error
       this.logger.warn(`Error calculating attribute '${String(key)}':`, error)
       return this.getFallbackValue(key)
     } finally {
@@ -620,24 +779,29 @@ export class AttributeSystem<T extends AttributeData> {
     }
   }
 
-  /**
-   * Apply modifiers safely with dependency tracking
-   */
-  private applyModifiersSafely(
-    key: keyof T,
-    base: number | boolean | string,
-    modifiers: Modifier[],
-  ): number | boolean | string {
-    let result = base
-
+  private evaluateModifiers(key: string, base: AttributeValue, modifiers: Modifier[]): AttributeValue {
+    let result = resolveAttributeValue(key, base, this.numericPolicy)
     for (const modifier of modifiers) {
+      if (!isReactiveValue(modifier.value))
+        throw new AttributeModifierInvariantError(`Invalid modifier value for attribute '${key}'`)
+    }
+    const applicable = this.filterModifiersByPhaseContext(modifiers)
+    for (const modifier of applicable) requireAttributeNumber(key, modifier.priority)
+    applicable.sort((a, b) => b.priority - a.priority)
+
+    for (const modifier of applicable) {
       try {
-        result = modifier.apply(result)
+        result = resolveAttributeValue(key, modifier.apply(result, key, this.numericPolicy), this.numericPolicy, true)
       } catch (error) {
-        if (error instanceof ExecutionBudgetExceeded || isStrictValueRead()) throw error
-        this.logger.warn(`Error applying modifier '${modifier.id}' to attribute '${String(key)}':`, error)
-        // Continue with other modifiers instead of failing completely
-        continue
+        if (
+          error instanceof AttributeModifierInvariantError ||
+          error instanceof ExecutionBudgetExceeded ||
+          isStrictValueRead()
+        )
+          throw error
+        throw new AttributeModifierInvariantError(`Modifier '${modifier.id}' failed for attribute '${key}'`, {
+          cause: error,
+        })
       }
     }
 
@@ -673,7 +837,12 @@ export class AttributeSystem<T extends AttributeData> {
       try {
         return subject.value
       } catch (error) {
-        if (error instanceof ExecutionBudgetExceeded || isStrictValueRead()) throw error
+        if (
+          error instanceof AttributeModifierInvariantError ||
+          error instanceof ExecutionBudgetExceeded ||
+          isStrictValueRead()
+        )
+          throw error
         this.logger.warn(`Error getting current value for '${String(key)}':`, error)
         return this.getFallbackValue(key)
       }
@@ -719,21 +888,43 @@ export class AttributeSystem<T extends AttributeData> {
     if (!list || !list.value.includes(modifier)) throw new Error('Modifier is not installed on this attribute')
     const previous = modifier.value
     modifier.value = value
+    let publishing = false
     try {
+      this.evaluateModifiers(key, this.baseAttributes.get(key)!.value, list.value)
+      publishing = true
       list.next([...list.value])
     } catch (error) {
       modifier.value = previous
-      try {
-        list.next([...list.value])
-      } catch {
-        /* Keep the original publication failure. */
+      if (publishing) {
+        try {
+          list.next([...list.value])
+        } catch {
+          // Preserve the publication failure.
+        }
       }
       throw error
     }
   }
 
-  addModifier(key: AttributeKey, modifier: Modifier): () => void {
+  addModifier<
+    const Key extends AttributeKey,
+    const Value extends AttributeValue,
+    const Operation extends ModifierOperation,
+  >(
+    key: Key,
+    modifier: Modifier<Value, Operation> & NoInfer<StoreModifierOperandWrite<T, Key, Operation, Value>>,
+  ): () => void {
+    return this.installModifier(key, modifier)
+  }
+
+  private installModifier(key: AttributeKey, modifier: Modifier, restoring = false): () => void {
     if (getDamageEvaluation()) throw new Error('Cannot change attributes during damage evaluation')
+    const base = this.baseAttributes.get(key)
+    const list = this.modifiers.get(key)
+    if (!base || !list) throw new AttributeModifierInvariantError(`Unavailable attribute: ${key}`)
+    requireAttributeNumber(key, modifier.priority)
+    // Hydrated bindings activate after the attribute and relation graphs have been restored.
+    if (!restoring) this.evaluateModifiers(key, base.value, [...list.value, modifier])
     // Check for duplicate modifiers from the same source
     if (modifier.source) {
       const sourceId = modifier.source.id
@@ -788,10 +979,6 @@ export class AttributeSystem<T extends AttributeData> {
       untrack?.()
       modifier.destroy()
       if (this.isDestroyed) return
-      // Remove from main modifiers list
-      const newModifiers = this.modifiers.get(key)!.value.filter(m => m !== modifier)
-      this.modifiers.get(key)!.next(newModifiers)
-
       // Remove from source tracking
       if (modifier.source) {
         const sourceId = modifier.source.id
@@ -827,6 +1014,8 @@ export class AttributeSystem<T extends AttributeData> {
           }
         }
       }
+
+      list.next(list.value.filter(candidate => candidate !== modifier))
     }
     if (modifier.durationType === DurationType.phaseType && modifier.phaseTypeSpec) {
       untrack = this.phaseConfig?.trackPhaseModifier(modifier, modifier.phaseTypeSpec, cleanup)
@@ -834,14 +1023,31 @@ export class AttributeSystem<T extends AttributeData> {
     rememberModifierCleanup(this, modifier, cleanup)
     this.modifierCleanups.set(modifier, cleanup)
     // Bind before publishing; synchronous observers must see the active phase.
-    this.modifiers.get(key)!.next([...this.modifiers.get(key)!.value, modifier])
+    try {
+      list.next([...list.value, modifier])
+    } catch (error) {
+      try {
+        cleanup()
+      } catch {
+        // Preserve the publication failure.
+      }
+      throw error
+    }
     return cleanup
   }
 
   /**
    * Add a phase-type bound attribute modifier
    */
-  addPhaseTypeModifier(key: AttributeKey, modifier: Modifier, phaseTypeSpec: PhaseTypeSpec): () => void {
+  addPhaseTypeModifier<
+    const Key extends AttributeKey,
+    const Value extends AttributeValue,
+    const Operation extends ModifierOperation,
+  >(
+    key: Key,
+    modifier: Modifier<Value, Operation> & NoInfer<StoreModifierOperandWrite<T, Key, Operation, Value>>,
+    phaseTypeSpec: PhaseTypeSpec,
+  ): () => void {
     // Validate that this is a phaseType modifier
     if (modifier.durationType !== DurationType.phaseType) {
       throw new Error('Modifier must have phaseType duration type for phase type binding')
@@ -851,15 +1057,37 @@ export class AttributeSystem<T extends AttributeData> {
     modifier.phaseTypeSpec = phaseTypeSpec
 
     // Add to regular modifiers
-    return this.addModifier(key, modifier)
+    return this.installModifier(key, modifier)
   }
 
   // 更新基础值（如等级变化）
-  updateBaseValue(key: AttributeKey, value: number | boolean | string) {
-    if (getDamageEvaluation()) throw new Error('Cannot change attributes during damage evaluation')
-    this.baseAttributes.get(key)!.next(value)
+  updateBaseValue<Key extends AttributeKey, Value extends AttributeValue>(
+    key: Key,
+    value: Value & NoInfer<BaseAttributeWrite<T, Key, Value>>,
+  ): void {
+    const base = this.validateBaseValueUpdate<Key, Value>(key, value)
+    this.baseAttributes.get(key)!.next(base)
     // Update fallback value when base value changes
-    this.fallbackValues.set(key, value)
+    this.fallbackValues.set(key, base)
+  }
+
+  /** Check a proposed base against the currently applicable modifiers without publishing it. */
+  validateBaseValueUpdate<Key extends AttributeKey, Value extends AttributeValue>(
+    key: Key,
+    value: Value & NoInfer<BaseAttributeWrite<T, Key, Value>>,
+  ): AttributeValue {
+    if (getDamageEvaluation()) throw new Error('Cannot change attributes during damage evaluation')
+    const base = resolveAttributeValue(key, value, this.numericPolicy)
+    this.projectBaseValue(key, base)
+    return base
+  }
+
+  projectBaseValue(key: AttributeKey, base: AttributeValue): AttributeValue {
+    return this.evaluateModifiers(key, base, this.modifiers.get(key)!.value)
+  }
+
+  getBaseValue(key: AttributeKey): number | boolean | string | undefined {
+    return this.baseAttributes.get(key)?.value
   }
 
   /**
@@ -910,7 +1138,7 @@ export class AttributeSystem<T extends AttributeData> {
    * Manually set fallback value for an attribute
    */
   setFallbackValue(key: keyof T, value: number | boolean | string): void {
-    this.fallbackValues.set(key, value)
+    this.fallbackValues.set(key, resolveAttributeValue(String(key), value, this.numericPolicy))
   }
 
   /**
@@ -976,8 +1204,6 @@ export class AttributeSystem<T extends AttributeData> {
       return // Already destroyed
     }
 
-    this.logger.debug(`Destroying AttributeSystem ${this.objectId}`)
-
     // Mark as destroyed
     this.isDestroyed = true
 
@@ -1039,8 +1265,6 @@ export class AttributeSystem<T extends AttributeData> {
         }
       }
     }
-
-    this.logger.debug(`AttributeSystem ${this.objectId} destroyed successfully`)
   }
 
   /**
@@ -1159,8 +1383,6 @@ export class AttributeSystem<T extends AttributeData> {
     // Remove the battle from registry
     AttributeSystem.battleRegistry.delete(battleId)
 
-    const logger = createChildLogger('AttributeSystem')
-    logger.debug(`Cleaned up ${cleanedCount} AttributeSystem instances for battle ${battleId}`)
     return cleanedCount
   }
 
@@ -1194,8 +1416,6 @@ export class AttributeSystem<T extends AttributeData> {
     }
 
     AttributeSystem.battleRegistry.clear()
-    const logger = createChildLogger('AttributeSystem')
-    logger.debug(`Cleaned up ${totalCleaned} AttributeSystem instances from all battles`)
     return totalCleaned
   }
 
@@ -1302,7 +1522,7 @@ export interface MarkAttributes extends AttributeData {
 }
 
 export interface LevelAttributes extends AttributeData {
-  level: number
+  level: StoredStageLevel
 }
 
 export interface SkillAttributes extends AttributeData {
@@ -1345,6 +1565,7 @@ export class PetAttributeSystem extends AttributeSystem<PetAttributeSet> {
 
   // Update current HP
   setCurrentHp(value: number) {
+    requireAttributeNumber('currentHp', value, 'discrete-result')
     this.updateBaseValue('currentHp', Math.max(0, value))
   }
 
@@ -1376,6 +1597,7 @@ export class PlayerAttributeSystem extends AttributeSystem<PlayerAttributeSet> {
 
   // Set current rage value with clamping
   setCurrentRage(value: number) {
+    requireAttributeNumber('currentRage', value, 'discrete-result')
     const maxRage = this.getMaxRage()
     const clampedValue = Math.max(0, Math.min(value, maxRage))
     this.updateBaseValue('currentRage', clampedValue)

@@ -1,6 +1,5 @@
 import { afterAll, beforeAll, expect, it, vi } from 'vitest'
 import { execFile, spawn } from 'node:child_process'
-import { createHash } from 'node:crypto'
 import { promisify } from 'node:util'
 import { cp, mkdir, mkdtemp, readFile, writeFile, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
@@ -71,7 +70,7 @@ beforeAll(async () => {
   const runtime = join(temporary, 'runtime')
   await cp(join(root, 'dist'), join(runtime, 'dist'), { recursive: true })
   await mkdir(join(runtime, 'packs/base/assets'), { recursive: true })
-  for (const file of ['package.json', 'pack.json', 'pack-lock.yaml', 'data', 'locales', 'dist'])
+  for (const file of ['package.json', 'pack.json', 'data', 'locales', 'dist'])
     await cp(join(root, 'packs/base', file), join(runtime, 'packs/base', file), { recursive: true })
   const installedBase = join(runtime, 'node_modules/@arcadia-eternity/data-pack-base')
   await mkdir(installedBase, { recursive: true })
@@ -243,14 +242,13 @@ it('keeps frozen replay inputs after original teams and source content are remov
   expect((await invoke(['battle', 'replay', file, '--json'])).json().verified).toBe(true)
 })
 
-it('freezes custom content and validates original workspace locks for multiple packs', async () => {
+it('validates multiple workspace packs and freezes custom content in replays', async () => {
   const recorded = output('base-input')
   await invoke(battle('--replay-out', recorded))
   const data = (JSON.parse(await readFile(recorded, 'utf8')) as Replay).environment.data
   const workspace = join(temporary, 'custom-packs')
   await mkdir(join(workspace, 'user'), { recursive: true })
   const base = join(temporary, 'runtime/packs/base/pack.json')
-  // The workspace has one original entry; its dependency is checked against its own original lock too.
   const skill = {
     ...(data.skills.find(raw => (raw as { id: string }).id === 'skill_paida') as object),
     id: 'skill_cli_custom',
@@ -262,40 +260,11 @@ it('freezes custom content and validates original workspace locks for multiple p
     dependencies: [{ id: 'arcadia-eternity.base', path: base }],
     data: { effects: [], marks: [], skills: ['skills.json'], species: ['species.json'] },
   }
-  const raw = JSON.stringify(manifest)
   const entry = join(workspace, 'user/pack.json'),
-    lock = join(workspace, 'user/pack-lock.yaml'),
     source = join(workspace, 'user/skills.json')
-  await writeFile(entry, raw)
+  await writeFile(entry, JSON.stringify(manifest))
   await writeFile(source, JSON.stringify([skill]))
   await writeFile(join(workspace, 'user/species.json'), JSON.stringify([customSpecies('pet_cli_custom', skill.id)]))
-  const lockData = {
-    lockfileVersion: 1,
-    generatedAt: '2026-10-23T00:00:00.000Z',
-    importers: {
-      '.': {
-        specifiers: {},
-        dependencies: {
-          'fixture.custom': { specifier: 'workspace:fixture', version: '1.0.0', packageKey: '/fixture.custom@1.0.0' },
-        },
-      },
-    },
-    packages: {
-      '/fixture.custom@1.0.0': {
-        name: 'fixture.custom',
-        version: '1.0.0',
-        kind: 'data',
-        engine: 'seer2-v2',
-        source: 'workspace:fixture',
-        entry: 'pack.json',
-        provenance: 'workspace',
-        resolution: { integrity: 'sha512-' + createHash('sha512').update(raw).digest('base64') },
-        dependencies: {},
-      },
-    },
-  }
-  await writeFile(lock, JSON.stringify(lockData))
-  // A second workspace entry exercises the historical temporary-aggregate lock failure.
   await mkdir(join(workspace, 'extra'))
   const extra = {
     ...manifest,
@@ -303,12 +272,7 @@ it('freezes custom content and validates original workspace locks for multiple p
     dependencies: [],
     data: { effects: [], marks: [], skills: [], species: [] },
   }
-  const extraRaw = JSON.stringify(extra)
-  await writeFile(join(workspace, 'extra/pack.json'), extraRaw)
-  const extraLock = JSON.parse(JSON.stringify(lockData).replaceAll('fixture.custom', 'fixture.extra'))
-  extraLock.packages['/fixture.extra@1.0.0'].resolution.integrity =
-    'sha512-' + createHash('sha512').update(extraRaw).digest('base64')
-  await writeFile(join(workspace, 'extra/pack-lock.yaml'), JSON.stringify(extraLock))
+  await writeFile(join(workspace, 'extra/pack.json'), JSON.stringify(extra))
   const env = { ARCADIA_PACKS_DIR: workspace }
   const validated = (await invoke(['content', 'validate', '--json'], 0, env)).json()
   expect(validated.packs.map((pack: { id: string }) => pack.id)).toEqual([
@@ -327,8 +291,6 @@ it('freezes custom content and validates original workspace locks for multiple p
   await invoke(battle('--player1', customTeam, '--replay-out', saved), 0, env)
   await writeFile(source, '[]')
   expect((await invoke(['battle', 'replay', saved, '--json'])).json().verified).toBe(true)
-  await rm(lock)
-  expect((await invoke(['content', 'validate', '--json'], 2, env)).json().diagnostics[0].message).toContain('lockfile')
 }, 60000)
 
 it('keeps local and its alias finite without exiting before cleanup', async () => {
@@ -411,8 +373,19 @@ it('loads a namespaced work archive offline and verifies its replay in another p
   const { createOfficialContent } = await import('@arcadia-eternity/data-pack-base/effects')
   const base = await prepareContent('builtin:base', root)
   const draft = createDraft('command-work', '命令行作品', 'cli_pack')
-  draft.data.skills.push({ id: 'strike', element: 'Normal', category: 'Physical', power: 80, rage: 0, accuracy: 100 })
-  draft.data.species.push(customSpecies('pet', workRef(draft.project.id, 'skill', 'strike')))
+  const durationClock = { kind: 'petAction', bind: 'owner' }
+  draft.data.marks.push({
+    id: 'countdown',
+    tags: ['ability'],
+    config: { duration: 2, persistent: false, durationClock },
+    effect: ['effect_mark_self_damage_on_expire'],
+  })
+  draft.data.skills.push({ id: 'wait', element: 'Normal', category: 'Status', power: 0, rage: 0, accuracy: 100 })
+  draft.data.species.push({
+    ...customSpecies('pet', workRef(draft.project.id, 'skill', 'wait')),
+    ability: [workRef(draft.project.id, 'mark', 'countdown')],
+  })
+  draft.data.species.push(customSpecies('witness', workRef(draft.project.id, 'skill', 'wait')))
   const release = await compileRelease(draft, '1.0.0', {
     base: base.data,
     build: nativeBuildIdentity,
@@ -426,8 +399,9 @@ it('loads a namespaced work archive offline and verifies its replay in another p
     teams.map(async (file, index) => {
       const team = JSON.parse(await readFile(file, 'utf8'))
       for (const pet of team.team) {
-        pet.species = 'cli_pack:pet'
-        pet.skills = ['cli_pack:strike']
+        pet.species = index === 0 ? 'cli_pack:pet' : 'cli_pack:witness'
+        pet.skills = ['cli_pack:wait']
+        if (index === 0) pet.ability = 'cli_pack:countdown'
       }
       const path = output(`work-team-${index}`)
       await writeFile(path, JSON.stringify(team))
@@ -450,10 +424,26 @@ it('loads a namespaced work archive offline and verifies its replay in another p
     ])
   ).json()
   expect(result.revision).toMatch(/^arcadia.work-environment\/1:/)
-  expect((await invoke(['battle', 'replay', replayFile, '--json'])).json().verified).toBe(true)
-  const replay = JSON.parse(await readFile(replayFile, 'utf8'))
-  replay.environment.works.selected[0].data.skills[0].power = 999
+  const [observed]: RunResult[] = result.results
+  expect(observed).toMatchObject({ status: 'completed', winner: 1, reason: 'all_pet_fainted' })
+  expect(observed.players[0].team.map(pet => pet.hp)).toEqual([0, 0])
+  expect(observed.players[1].team.every(pet => pet.hp === pet.maxHp)).toBe(true)
+  const replay = JSON.parse(await readFile(replayFile, 'utf8')) as Replay
+  expect(replay.expected).toEqual(observed)
+  const verified = (await invoke(['battle', 'replay', replayFile, '--verify', '--json'])).json()
+  expect(verified).toMatchObject({ verified: true, result: observed })
+  expect(replay.environment.data.marks).toContainEqual(
+    expect.objectContaining({ id: 'cli_pack:countdown', config: expect.objectContaining({ durationClock }) }),
+  )
+  const { nodes } = JSON.parse(replay.initial.payload).battle
+  expect(nodes).toContainEqual(
+    expect.objectContaining({
+      kind: 'MarkInstanceImpl',
+      fields: expect.objectContaining({ actionClock: expect.anything() }),
+    }),
+  )
+  replay.environment.works!.selected[0].data.skills[0].power = 999
   const tampered = output('work-tampered')
   await writeFile(tampered, JSON.stringify(replay))
   await invoke(['battle', 'replay', tampered, '--json'], 3)
-})
+}, 120_000)

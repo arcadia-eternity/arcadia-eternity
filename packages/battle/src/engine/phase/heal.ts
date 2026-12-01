@@ -2,6 +2,7 @@ import { EffectTrigger, BattleMessageType } from '@arcadia-eternity/const'
 import { ContextPhase } from './base'
 import { HealContext } from '../context'
 import type { Battle } from '../battle'
+import { evaluateEventMagnitude, settleMagnitude } from '../modifierMath'
 
 export function heal(context: HealContext): boolean {
   context.battle.phaseManager.run(new HealPhase(context))
@@ -23,8 +24,7 @@ export class HealPhase extends ContextPhase<HealContext> {
 
 export function prepareHeal(context: HealContext, battle: Battle): number | undefined {
   battle.applyEffects(context, EffectTrigger.OnBeforeHeal)
-  const [percent, delta] = context.modified
-  context.healResult = Math.floor(Math.max(0, context.baseHeal * (1 + percent / 100) + delta))
+  context.healResult = settleMagnitude(evaluateEventMagnitude(context.baseHeal, context.modifierTerms), 'heal amount')
 
   if (!context.available || !context.target.isActive() || context.target.currentHp <= 0) {
     battle.emitMessage(BattleMessageType.HealFail, {
@@ -33,15 +33,17 @@ export function prepareHeal(context: HealContext, battle: Battle): number | unde
     })
     return
   }
-  return Math.floor(Math.min(context.target.stat.maxHp, context.target.currentHp + context.healResult))
+  const { currentHp, stat } = context.target
+  return currentHp + Math.min(context.healResult, stat.maxHp - currentHp)
 }
 
 export function notifyHeal(context: HealContext, battle: Battle): void {
+  const amount = context.healResult
   battle.applyEffects(context, EffectTrigger.OnHeal)
 
   battle.emitMessage(BattleMessageType.Heal, {
     target: context.target.id,
-    amount: context.healResult,
+    amount,
     source: 'effect',
   })
 }

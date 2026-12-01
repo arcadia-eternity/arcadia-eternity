@@ -6,6 +6,7 @@ export * from './src/engine/api'
 
 export * from './src/engine/reactiveValue'
 export * from './src/engine/rng'
+export type { RolledHitCount } from './src/engine/multihit'
 export * from './src/engine/snapshot'
 export * from './src/engine/values'
 export * from './src/engine/content'

@@ -114,13 +114,10 @@
 
       <!-- 印记属性 -->
       <div class="space-y-1 text-xs">
-        <div v-if="(item as MarkSchemaType).config?.duration" class="text-gray-300">
+        <div v-if="markConfig?.duration !== undefined" class="text-gray-700">
           <span class="text-gray-500">持续:</span>
-          {{
-            (item as MarkSchemaType).config!.duration === -1
-              ? '永久'
-              : `${(item as MarkSchemaType).config!.duration}回合`
-          }}
+          {{ formatMarkDuration(markConfig.duration, markConfig.durationClock, markConfig.persistent) ?? '永久' }}
+          <div v-if="durationRule" class="mt-0.5 text-gray-600">{{ durationRule }}</div>
         </div>
         <div v-if="(item as MarkSchemaType).config?.stackable" class="text-green-400">可叠加</div>
         <div v-if="(item as MarkSchemaType).config?.isShield" class="text-blue-400">护盾类型</div>
@@ -132,6 +129,7 @@
 <script setup lang="ts">
 import ResourceImage from '@/components/ResourceImage.vue'
 import { resolveMarkIconUrl } from '@/utils/resourceResolver'
+import { describeMarkExpiry, formatMarkDuration } from '@/utils/markDuration'
 import { computed, ref } from 'vue'
 import { useTranslation } from 'i18next-vue'
 import { useResourceStore } from '@/stores/resource'
@@ -150,6 +148,13 @@ const props = defineProps<{
   item: SpeciesSchemaType | SkillSchemaType | MarkSchemaType
   type: 'species' | 'skills' | 'marks'
 }>()
+const markConfig = computed(() => (props.type === 'marks' ? (props.item as MarkSchemaType).config : undefined))
+const durationRule = computed(() => {
+  const config = markConfig.value
+  return config?.duration === undefined
+    ? undefined
+    : describeMarkExpiry(config.duration, config.durationClock, config.persistent)
+})
 
 defineEmits<{
   click: [item: SpeciesSchemaType | SkillSchemaType | MarkSchemaType]

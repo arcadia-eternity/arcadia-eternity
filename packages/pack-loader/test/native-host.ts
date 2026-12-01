@@ -21,7 +21,7 @@ export async function verifyNativePackHost(
 ) {
   setGlobalLogger({ debug() {}, info() {}, warn() {}, error() {} })
   const loader = new NativePackLoader(build, createOfficialContent)
-  const initial = await loader.load(packRef, { source: 'http', enforceLockfile: true })
+  const initial = await loader.load(packRef, { source: 'http' })
   async function verifyAI() {
     const teams = structuredClone(input.teams) as { id: string; team: { skills: string[]; maxHp: number }[] }[]
     teams.forEach((team, index) => {
@@ -99,7 +99,6 @@ export async function verifyNativePackHost(
       await system.cleanup()
       const fresh = await loader.load(packRef, {
         source: 'http',
-        enforceLockfile: true,
         revision: initial.revision,
       })
       content = fresh.content

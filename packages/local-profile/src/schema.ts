@@ -1,5 +1,4 @@
-import { Type, type Static, type TSchema } from '@sinclair/typebox'
-import { Value } from '@sinclair/typebox/value'
+import { z } from 'zod'
 import { parseWithErrors, PetSetSchema, PetSchema } from '@arcadia-eternity/schema'
 import { BattleMessageType, individualValueSpread } from '@arcadia-eternity/const'
 import { MAX_STORED_TEAM_MEMBERS, migrateEmbeddedLibrary, newPersonalTeam } from './library'
@@ -15,86 +14,89 @@ export class ProfileError extends Error {
   }
 }
 export const MAX_BACKUP_BYTES = 24 * 1024 * 1024
-const object = <T extends Record<string, TSchema>>(properties: T) =>
-  Type.Object(properties, { additionalProperties: false })
-const text = Type.String({ minLength: 1, maxLength: 2048 })
-// Reuse the pet contract, while rejecting unknown fields at every object level.
-function strict(schema: TSchema): TSchema {
-  const result = { ...schema }
-  if (result.type === 'object') {
-    result.additionalProperties = false
-    result.properties = Object.fromEntries(Object.entries(result.properties).map(([k, v]) => [k, strict(v as TSchema)]))
-  }
-  if (result.items) result.items = strict(result.items)
-  return result
-}
-const pet = strict(PetSchema) as typeof PetSchema
-export const IdentitySchema = object({
-  id: Type.String({ minLength: 1, maxLength: 128, pattern: '^(?!\\s)(?!.*\\s$)[^\\x00-\\x1f\\x7f-\\x9f]+$' }),
-  name: Type.String({ minLength: 1, maxLength: 64, pattern: '^(?!\\s)(?!.*\\s$)[^\\x00-\\x1f\\x7f-\\x9f]+$' }),
+const text = z.string().min(1).max(2048)
+const identityText = '^(?!\\s)(?!.*\\s$)[^\\x00-\\x1f\\x7f-\\x9f]+$'
+const instanceId = PetSchema.shape.id.unwrap()
+// A stored pet needs an explicit ID and must reject extra fields, including inside its stat spreads.
+const pet = z.strictObject({
+  ...PetSchema.shape,
+  id: instanceId,
+  evs: PetSchema.shape.evs.strict(),
+  ivs: PetSchema.shape.ivs.strict(),
+  ivMax: PetSchema.shape.ivMax.unwrap().strict().optional(),
 })
-export const SettingsSchema = object({
-  battleRenderer: Type.Union([Type.Literal('swf'), Type.Literal('image')]),
-  battleMotion: Type.Union([Type.Literal('standard'), Type.Literal('simple'), Type.Literal('reduced')]),
-  mute: Type.Boolean(),
-  musicMute: Type.Boolean(),
-  soundMute: Type.Boolean(),
-  musicVolume: Type.Number({ minimum: 0, maximum: 100 }),
-  soundVolume: Type.Number({ minimum: 0, maximum: 100 }),
+const hasUniqueItems = (items: readonly unknown[]) => new Set(items).size === items.length
+export const IdentitySchema = z.strictObject({
+  id: z.string().min(1).max(128).regex(new RegExp(identityText)),
+  name: z.string().min(1).max(64).regex(new RegExp(identityText)),
+})
+export const SettingsSchema = z.strictObject({
+  battleRenderer: z.enum(['swf', 'image']),
+  battleMotion: z.enum(['standard', 'simple', 'reduced']),
+  mute: z.boolean(),
+  musicMute: z.boolean(),
+  soundMute: z.boolean(),
+  musicVolume: z.number().min(0).max(100),
+  soundVolume: z.number().min(0).max(100),
   background: text,
   battleMusic: text,
-  visibleLogTypes: Type.Array(Type.Union(Object.values(BattleMessageType).map(v => Type.Literal(v))), {
-    uniqueItems: true,
-  }),
+  visibleLogTypes: z.array(z.enum(BattleMessageType)).refine(hasUniqueItems, 'Expected unique items'),
 })
-const LegacyDataSchema = object({
+const LegacyDataSchema = z.strictObject({
   profile: IdentitySchema,
-  library: object({
-    storage: Type.Array(pet, { maxItems: 10000 }),
-    teams: Type.Array(object({ name: text, pets: Type.Array(pet, { maxItems: 6 }), ruleSetId: text }), {
-      minItems: 1,
-      maxItems: 1000,
-    }),
-    currentTeamIndex: Type.Integer({ minimum: 0 }),
+  library: z.strictObject({
+    storage: z.array(pet).max(10000),
+    teams: z
+      .array(z.strictObject({ name: text, pets: z.array(pet).max(6), ruleSetId: text }))
+      .min(1)
+      .max(1000),
+    currentTeamIndex: z.number().int().nonnegative(),
   }),
   settings: SettingsSchema,
 })
-const originSchema = object({ name: Type.String({ minLength: 1, maxLength: 256 }), version: text })
-const revision = Type.Integer({ minimum: 1, maximum: Number.MAX_SAFE_INTEGER })
-const instanceId = PetSchema.properties.id
-export const DataSchema = object({
+const originSchema = z.strictObject({ name: z.string().min(1).max(256), version: text })
+const revision = z.number().int().positive()
+export const DataSchema = z.strictObject({
   profile: IdentitySchema,
-  library: object({
-    version: Type.Literal(2),
-    storage: Type.Array(object({ ...pet.properties, origin: Type.Optional(originSchema), revision }), {
-      maxItems: 16000,
-    }),
-    teams: Type.Array(
-      object({
-        id: instanceId,
-        name: text,
-        ruleSetId: text,
-        revision,
-        environmentPreference: Type.Optional(
-          object({ source: text, environmentId: text, environmentVersion: Type.Optional(text) }),
-        ),
-        memberIds: Type.Array(instanceId, { uniqueItems: true, maxItems: MAX_STORED_TEAM_MEMBERS }),
-      }),
-      { minItems: 1, maxItems: 1000 },
-    ),
-    currentTeamIndex: Type.Integer({ minimum: 0 }),
+  library: z.strictObject({
+    version: z.literal(2),
+    storage: z.array(pet.extend({ origin: originSchema.optional(), revision })).max(16000),
+    teams: z
+      .array(
+        z.strictObject({
+          id: instanceId,
+          name: text,
+          ruleSetId: text,
+          revision,
+          environmentPreference: z
+            .strictObject({ source: text, environmentId: text, environmentVersion: text.optional() })
+            .optional(),
+          memberIds: z.array(instanceId).max(MAX_STORED_TEAM_MEMBERS).refine(hasUniqueItems, 'Expected unique items'),
+        }),
+      )
+      .min(1)
+      .max(1000),
+    currentTeamIndex: z.number().int().nonnegative(),
   }),
   settings: SettingsSchema,
 })
-export type ProfileData = Static<typeof DataSchema>
-export const BackupSchema = object({
-  format: Type.Literal('arcadia.profile'),
-  version: Type.Literal(2),
+export type ProfileData = z.infer<typeof DataSchema>
+export const BackupSchema = z.strictObject({
+  format: z.literal('arcadia.profile'),
+  version: z.literal(2),
   exportedAt: text,
   appVersion: text,
   data: DataSchema,
 })
-export type ProfileBackup = Static<typeof BackupSchema>
+export type ProfileBackup = z.infer<typeof BackupSchema>
+
+function parseProfile<T extends z.ZodType>(schema: T, value: unknown): z.output<T> {
+  const result = schema.safeParse(value)
+  if (result.success) return result.data
+  const issue = result.error.issues[0]
+  const path = issue.path.map(key => '/' + String(key).replaceAll('~', '~0').replaceAll('/', '~1')).join('')
+  throw new ProfileError('INVALID_BACKUP', issue.message, path)
+}
 
 function bounds(value: unknown, depth = 0): void {
   if (depth > 32) throw new ProfileError('INVALID_BACKUP', '资料嵌套过深')
@@ -103,13 +105,11 @@ function bounds(value: unknown, depth = 0): void {
 }
 export function validateData(value: unknown): ProfileData {
   bounds(value)
-  const error = Value.Errors(DataSchema, value).First()
-  if (error) throw new ProfileError('INVALID_BACKUP', error.message, error.path)
-  const data = value as ProfileData
+  const data = parseProfile(DataSchema, value)
   checkReferences(data.library)
   if (new TextEncoder().encode(JSON.stringify(data)).byteLength > MAX_BACKUP_BYTES)
     throw new ProfileError('BACKUP_TOO_LARGE')
-  return structuredClone(data)
+  return data
 }
 function checkReferences(library: ProfileData['library']) {
   if (library.currentTeamIndex >= library.teams.length)
@@ -125,11 +125,9 @@ function checkReferences(library: ProfileData['library']) {
 
 export function validateLibrary(value: unknown): ProfileData['library'] {
   bounds(value)
-  const error = Value.Errors(DataSchema.properties.library, value).First()
-  if (error) throw new ProfileError('INVALID_BACKUP', error.message, error.path)
-  const library = value as ProfileData['library']
+  const library = parseProfile(DataSchema.shape.library, value)
   checkReferences(library)
-  return structuredClone(library)
+  return library
 }
 
 /** Read portable team selections without resolving or acquiring their source environment. */
@@ -138,25 +136,24 @@ export function readSharedTeam(input: unknown, defaultName: string) {
   if (!envelope || typeof envelope !== 'object' || !('pets' in envelope) || !Array.isArray(envelope.pets))
     throw new ProfileError('INVALID_TEAM', '队伍文件缺少成员列表')
   if ('version' in envelope && envelope.version !== 2) throw new ProfileError('INVALID_TEAM', '队伍文件版本不受支持')
-  const name = 'name' in envelope ? envelope.name : defaultName
-  if (!Value.Check(text, name) || envelope.pets.length > MAX_STORED_TEAM_MEMBERS)
+  const name = text.safeParse('name' in envelope ? envelope.name : defaultName)
+  if (!name.success || envelope.pets.length > MAX_STORED_TEAM_MEMBERS)
     throw new ProfileError('INVALID_TEAM', '队伍名称或成员数量无效')
   const hints = envelope.pets.map((row: unknown) => {
     if (!row || typeof row !== 'object' || !('origin' in row)) return undefined
-    if (!Value.Check(originSchema, row.origin)) throw new ProfileError('INVALID_TEAM', '精灵来源信息无效')
-    return structuredClone(row.origin)
+    const origin = originSchema.safeParse(row.origin)
+    if (!origin.success) throw new ProfileError('INVALID_TEAM', '精灵来源信息无效')
+    return origin.data
   })
   const pets = parseWithErrors(PetSetSchema, envelope.pets).map((item, index) =>
     hints[index] ? { ...item, origin: hints[index] } : item,
   )
-  return { name, pets, ruleSetId: 'casual_standard_ruleset' }
+  return { name: name.data, pets, ruleSetId: 'casual_standard_ruleset' }
 }
 
 export function migrateLegacyData(value: unknown): ProfileData {
   bounds(value)
-  const error = Value.Errors(LegacyDataSchema, value).First()
-  if (error) throw new ProfileError('INVALID_BACKUP', error.message, error.path)
-  const data = value as Static<typeof LegacyDataSchema>
+  const data = parseProfile(LegacyDataSchema, value)
   for (const pets of [data.library.storage, ...data.library.teams.map(team => team.pets)]) {
     if (
       new Set(pets.map(pet => pet.id)).size !== pets.length ||
@@ -183,9 +180,7 @@ export function parseBackup(input: string | Uint8Array): ProfileBackup {
   if (value && typeof value === 'object' && 'version' in value && value.version !== 2)
     throw new ProfileError('UNSUPPORTED_VERSION')
   bounds(value)
-  const error = Value.Errors(BackupSchema, value).First()
-  if (error) throw new ProfileError('INVALID_BACKUP', error.message, error.path)
-  const backup = value as ProfileBackup
+  const backup = parseProfile(BackupSchema, value)
   if (!Number.isFinite(Date.parse(backup.exportedAt))) throw new ProfileError('INVALID_BACKUP', '导出时间无效')
   return { ...backup, data: validateData(backup.data) }
 }

@@ -21,6 +21,7 @@ import {
 import { createContentCatalog, type ContentCatalog } from '../../src/engine/content/definition-catalog'
 import { behaviorEffectId, defineNativeBehavior } from '../../src/engine/content/behaviors'
 import { actions, conditions, defineEffect, numberParam, ops, targets } from '../../src/engine/content/authoring'
+import { attributeModifierPoints } from '@arcadia-eternity/battle/authoring'
 
 type Mode = 'native'
 const skillOwner = { kind: 'skill', id: 'demo/heal' } as const
@@ -67,7 +68,7 @@ function nativeExports() {
                 key: 'amount',
                 attribute: 'spe',
                 operation: 'delta',
-                value: amount.follow({ key: 'amount' }),
+                value: amount.follow({ key: 'amount' }).map(attributeModifierPoints),
                 lifetime: 'sourceMark',
                 missing: 'detach',
               }),
@@ -77,7 +78,7 @@ function nativeExports() {
                 key: 'stack',
                 attribute: 'spe',
                 operation: 'delta',
-                value: stack.map(value => value * -2),
+                value: stack.map(value => attributeModifierPoints(value * -2)),
                 lifetime: 'sourceMark',
                 missing: 'detach',
               }),

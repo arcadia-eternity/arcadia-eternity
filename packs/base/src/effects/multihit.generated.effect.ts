@@ -13,6 +13,7 @@ import {
   type EffectFrame,
 } from '@arcadia-eternity/battle/authoring'
 import { ownerHasMark, opponentHasMark } from './mark-queries'
+import { legacyMultihit } from './legacy-multihit'
 @effectGroup({ id: 'multihit.generated' })
 export class MultihitGeneratedEffects {
   static build() {
@@ -53,7 +54,7 @@ export class MultihitGeneratedEffects {
         when: conditions.selfUsesSkill,
         apply: actions.sequence(
           contexts.skillUse.apply(
-            ops.addMultihitResult(
+            legacyMultihit.addMultihitResult(
               targets.opponentMarks
                 .where(mark => mark.baseId === 'mark_ruodianjihao')
                 .select(mark => mark.stack)
@@ -74,7 +75,7 @@ export class MultihitGeneratedEffects {
         when: conditions.all(conditions.selfUsesSkill),
         apply: actions.sequence(
           contexts.skillUse.apply(
-            ops.addMultihitResult(
+            legacyMultihit.addMultihitResult(
               targets.ownerPet
                 .select(pet => pet.lastSkillUsedTimes)
                 .all()
@@ -168,7 +169,7 @@ export class MultihitGeneratedEffects {
         when: conditions.all(conditions.selfUsesSkill, ownerHasMark('mark_shahezhili')),
         apply: actions.sequence(
           contexts.skillUse.apply(
-            ops.setMultihit(
+            legacyMultihit.setMultihit(
               targets.ownerMarks
                 .where(mark => mark.baseId === 'mark_shahezhili')
                 .select(mark => mark.duration)
@@ -188,7 +189,7 @@ export class MultihitGeneratedEffects {
         }),
         apply: actions.sequence(
           contexts.skillUse.apply(
-            ops.addMultihitResult(
+            legacyMultihit.addMultihitResult(
               targets.ownerPet
                 .select(pet => pet.lastSkillUsedTimes)
                 .all()

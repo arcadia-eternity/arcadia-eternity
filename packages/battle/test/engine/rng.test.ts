@@ -6,6 +6,8 @@ import {
   BattleStatus,
   setGlobalLogger,
   type Battle,
+  type BattleRandomSample,
+  type BattleRng,
 } from '@arcadia-eternity/battle/engine'
 import { makeScenario, runScenario } from './scenario'
 const battles: Battle[] = []
@@ -25,11 +27,12 @@ it('uses deterministic sfc32-v1 streams including seed zero', () => {
 })
 it('injects one RNG for draws, shuffle and actual AI decision selection', () => {
   const calls: [number, number][] = []
-  const rng = {
-    next: () => 0.25,
-    nextInt: (min: number, max: number) => {
+  const endpointRng = new GameRng(0)
+  const rng: BattleRng = {
+    next: () => 0.25 as BattleRandomSample,
+    nextInt: (min, max) => {
       calls.push([min, max])
-      return min
+      return endpointRng.nextInt(min, min)
     },
   }
   const { battle, a } = makeScenario(201, rng, true)

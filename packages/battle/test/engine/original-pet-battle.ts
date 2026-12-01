@@ -1,6 +1,7 @@
 import {
   dealDamage,
   BattleStartPhase,
+  BattleMessageType,
   DamageContext,
   executeTurnOperation,
   type Pet,
@@ -8,15 +9,19 @@ import {
   TurnContext,
   UseSkillContext,
   type Battle,
+  type BattleMessage,
   type Player,
 } from '@arcadia-eternity/battle/engine'
 import { createOfficialContent } from '@arcadia-eternity/data-pack-base/effects'
-import { DamageType, type StatOutBattle } from '@arcadia-eternity/const'
+import { DamageType, type baseMarkId, type StatOutBattle } from '@arcadia-eternity/const'
 import { afterEach, expect } from 'vitest'
 import { loadBasePrototypeData } from './base-metadata'
 
 const catalog = createOfficialContent(loadBasePrototypeData(), 'original-pet-tests')
 const battles: Battle[] = []
+export const officialMark = (id: string) => catalog.getMark(id as baseMarkId)
+export const snapshotPetBattle = (battle: Battle) => catalog.snapshot(battle)
+export const restorePetBattle = (snapshot: unknown) => catalog.restore(snapshot)
 afterEach(async () => {
   for (const battle of battles.splice(0)) await battle.cleanup()
 })
@@ -24,6 +29,21 @@ afterEach(async () => {
 export function waitTurn(battle: Battle) {
   for (const player of [battle.playerA, battle.playerB]) player.selection = { player: player.id, type: 'do-nothing' }
   executeTurnOperation(new TurnContext(battle), battle)
+}
+
+export function duringNextTurn<T>(battle: Battle, probe: () => T): T {
+  const results: T[] = []
+  const onStart = (message: BattleMessage) => {
+    if (message.type === BattleMessageType.TurnStart) results.push(probe())
+  }
+  battle.registerListener(onStart)
+  try {
+    waitTurn(battle)
+  } finally {
+    battle.unregisterListener(onStart)
+  }
+  expect(results).toHaveLength(1)
+  return results[0]
 }
 
 export function strike(battle: Battle, attacker: Pet, target: Pet, amount: number, type = DamageType.Physical) {
@@ -34,7 +54,7 @@ export function strike(battle: Battle, attacker: Pet, target: Pet, amount: numbe
   return damage.result!
 }
 
-export function petBattle(
+export function createPetBattle(
   species: string,
   skills: string[],
   emblem?: string,
@@ -63,8 +83,6 @@ export function petBattle(
     timerConfig: { enabled: false },
   })
   battles.push(battle)
-  const start = new BattleStartPhase(battle)
-  expect(battle.phaseManager.run(start).success).toBe(true)
 
   function use(id: string, actor: Player = owner, willHit: boolean | null = true) {
     const skill = actor.activePet.skills.find(candidate => candidate.baseId === id)
@@ -79,4 +97,10 @@ export function petBattle(
   }
 
   return { owner, opponent, battle, use }
+}
+
+export function petBattle(...args: Parameters<typeof createPetBattle>) {
+  const fixture = createPetBattle(...args)
+  expect(fixture.battle.phaseManager.run(new BattleStartPhase(fixture.battle)).success).toBe(true)
+  return fixture
 }

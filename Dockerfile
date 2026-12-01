@@ -68,26 +68,21 @@ RUN apt-get update && \
     apt-get install -y --no-install-recommends curl git && \
     rm -rf /var/lib/apt/lists/*
 
+RUN install -d -o joseph -g nodejs /app /app/scripts /app/state
 WORKDIR /app
 
 # Copy production dependencies from deps stage
-COPY --from=deps /app/node_modules ./node_modules
+COPY --from=deps --chown=joseph:nodejs /app/node_modules ./node_modules
 
 # Copy built packages from builder stage
-COPY --from=builder /app/packages ./packages
-COPY --from=builder /app/packs ./packs
+COPY --from=builder --chown=joseph:nodejs /app/packages ./packages
+COPY --from=builder --chown=joseph:nodejs /app/packs ./packs
 
 # Copy built application and necessary files
-COPY --from=builder /app/dist ./dist
-
-# Create scripts directory (application handles missing scripts gracefully)
-RUN mkdir -p ./scripts ./state
+COPY --from=builder --chown=joseph:nodejs /app/dist ./dist
 
 # Copy package.json for runtime
-COPY package.json ./
-
-# Change ownership to non-root user
-RUN chown -R joseph:nodejs /app
+COPY --chown=joseph:nodejs package.json ./
 
 # Switch to non-root user
 USER joseph

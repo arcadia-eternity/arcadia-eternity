@@ -1,0 +1,223 @@
+name: Package Desktop Client
+
+on:
+  workflow_dispatch:
+  workflow_call:
+    inputs:
+      commit:
+        description: Exact release source commit
+        required: true
+        type: string
+      version:
+        description: Desktop release version
+        required: true
+        type: string
+      tag:
+        description: Desktop release tag
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+jobs:
+  build-desktop:
+    permissions:
+      contents: read
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - runner: macos-15
+            platform: darwin
+            arch: arm64
+            os: mac
+            config: mac
+            args: '--mac dmg --arm64'
+          - runner: macos-15-intel
+            platform: darwin
+            arch: x64
+            os: mac
+            config: mac
+            args: '--mac dmg --x64'
+          - runner: windows-2025
+            platform: win32
+            arch: x64
+            os: win
+            config: win
+            args: '--win nsis zip --x64'
+          - runner: ubuntu-24.04
+            platform: linux
+            arch: x64
+            os: linux
+            config: linux
+            args: '--linux AppImage --x64'
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 60
+    defaults:
+      run:
+        shell: bash
+    env:
+      CI: 'true'
+      HUSKY: '0'
+      CSC_IDENTITY_AUTO_DISCOVERY: 'false'
+      # GitHub release-asset downloads repeatedly return 504. Keep the locked
+      # Electron/toolset checksums while using the npm mirror for transport.
+      ELECTRON_MIRROR: https://npmmirror.com/mirrors/electron/
+      ELECTRON_CUSTOM_DIR: '{{ version }}'
+      ELECTRON_BUILDER_BINARIES_MIRROR: https://npmmirror.com/mirrors/electron-builder-binaries/
+      # Workspace clean scripts use rm; hosted Windows runners include Git Bash.
+      npm_config_script_shell: bash
+      NODE_OPTIONS: --max-old-space-size=4096
+      electron_config_cache: ${{ github.workspace }}/.artifacts/electron-cache
+      VITE_DESKTOP_RELEASE_TAG: ${{ inputs.tag }}
+      EXPECTED_PLATFORM: ${{ matrix.platform }}
+      EXPECTED_ARCH: ${{ matrix.arch }}
+      SOURCE_COMMIT: ${{ inputs.commit || github.sha }}
+    steps:
+      - uses: actions/checkout@v7.0.1
+        with:
+          ref: ${{ inputs.commit || github.sha }}
+          # Formal releases also need the independently tagged official content.
+          fetch-depth: ${{ inputs.tag && '0' || '1' }}
+          persist-credentials: false
+      - name: Stage the released base pack for offline startup
+        if: inputs.tag != '' && hashFiles('scripts/stage-released-base.mjs') != ''
+        run: node scripts/stage-released-base.mjs
+
+      - uses: pnpm/action-setup@v6.1.1
+        with:
+          version: 11.21.0
+      - uses: actions/setup-node@v7.1.0
+        with:
+          node-version: '24'
+          architecture: ${{ matrix.arch }}
+          cache: pnpm
+      # The downloaded CommonJS icon tool must be outside the ESM workspace.
+      - name: Set the desktop tool cache
+        run: echo "ELECTRON_BUILDER_CACHE=$RUNNER_TEMP/electron-builder-cache" >> "$GITHUB_ENV"
+      - name: Restore versioned desktop download cache
+        uses: actions/cache@v6.1.0
+        with:
+          path: |
+            ${{ github.workspace }}/.artifacts/electron-cache
+            ${{ runner.temp }}/electron-builder-cache
+          key: desktop-downloads-${{ runner.os }}-${{ matrix.arch }}-${{ hashFiles('pnpm-lock.yaml') }}
+
+      - name: Verify native runner target
+        run: |
+          node -e 'const assert = require("node:assert/strict"); assert.equal(process.platform, process.env.EXPECTED_PLATFORM); assert.equal(process.arch, process.env.EXPECTED_ARCH); console.log(JSON.stringify({ platform: process.platform, arch: process.arch, node: process.version }));'
+      - name: Install Electron runtime libraries
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends libgtk-3-0t64 libnss3 libasound2t64 libgbm1 libatk-bridge2.0-0t64 libxss1 libfuse2t64 xvfb xauth
+      - name: Install locked dependencies
+        env:
+          ELECTRON_SKIP_BINARY_DOWNLOAD: '1'
+        run: pnpm install --frozen-lockfile
+      - name: Install and verify locked Electron runtime
+        run: node packages/web-ui/scripts/install-ci-electron.mjs
+      - name: Apply the desktop version to the renderer and content loader
+        id: metadata
+        env:
+          REQUESTED_VERSION: ${{ inputs.version }}
+        run: |
+          node --input-type=module <<'NODE'
+          import { appendFileSync, readFileSync, writeFileSync } from 'node:fs'
+          import { releaseVersion } from './scripts/merge-desktop-release-manifests.mjs'
+          const version = releaseVersion(process.env.REQUESTED_VERSION || JSON.parse(readFileSync('package.json', 'utf8')).version)
+          appendFileSync(process.env.GITHUB_ENV, `RELEASE_VERSION=${version}\n`)
+          appendFileSync(process.env.GITHUB_OUTPUT, `artifact_version=${version.replaceAll('+', '-')}\n`)
+          for (const name of ['web-ui', 'pack-loader']) {
+            const file = `packages/${name}/package.json`
+            const manifest = JSON.parse(readFileSync(file, 'utf8'))
+            if (name === 'web-ui') appendFileSync(process.env.GITHUB_OUTPUT, `source_version=${manifest.version}\n`)
+            manifest.version = version
+            writeFileSync(file, JSON.stringify(manifest, null, 2) + '\n')
+          }
+          NODE
+      - name: Install browser for hosted website acceptance
+        run: pnpm --filter @arcadia-eternity/web-ui exec playwright install --with-deps --only-shell chromium
+
+      - name: Build workspace runtime dependencies
+        run: pnpm run build:package
+      - name: Build desktop renderer
+        env:
+          GITHUB_SHA: ${{ inputs.commit || github.sha }}
+          COMMIT_HASH: ${{ inputs.commit || github.sha }}
+        run: pnpm --filter @arcadia-eternity/web-ui run build-only
+      - name: Stage runtime and native addon for this target
+        run: pnpm exec node scripts/stage-desktop-runtime.mjs --output packages/web-ui/dist/arcadia-server --online
+      - name: Verify runtime and report license inventory findings
+        run: node scripts/verify-desktop-pack.mjs
+      - name: Build distributable and verify packaged native host
+        env:
+          ARCADIA_DESKTOP_MANAGED_HOST_TEST: '1'
+          # ASCII names match GitHub updater URLs and identify each platform and architecture.
+          ARTIFACT_NAME: Arcadia-Eternity-${{ steps.metadata.outputs.artifact_version }}-${{ matrix.os }}-${{ matrix.arch }}.${ext}
+        run: |
+          # Resolve the checked-out hooks before pnpm changes to the web package directory.
+          hook="$(node -p "require('node:path').resolve('scripts/verify-desktop-pack.mjs')")"
+          pnpm --filter @arcadia-eternity/web-ui exec electron-builder ${{ matrix.args }} --publish never \
+            --config.beforePack="$hook" --config.afterPack="$hook" \
+            --config.electronDist="$ARCADIA_ELECTRON_DIST" \
+            --config.extraMetadata.version="$RELEASE_VERSION" \
+            --config.${{ matrix.config }}.artifactName="$ARTIFACT_NAME"
+      - name: Verify the macOS disk image checksum
+        if: matrix.platform == 'darwin'
+        env:
+          DMG_FILE: packages/web-ui/release/Arcadia-Eternity-${{ steps.metadata.outputs.artifact_version }}-mac-${{ matrix.arch }}.dmg
+        run: hdiutil verify "$DMG_FILE"
+      - name: Start the release application and verify desktop IPC
+        timeout-minutes: 10
+        env:
+          ARTIFACT_BASE: packages/web-ui/release/Arcadia-Eternity-${{ steps.metadata.outputs.artifact_version }}-${{ matrix.os }}-${{ matrix.arch }}
+        run: |
+          case "$EXPECTED_PLATFORM" in
+            darwin) artifact="$ARTIFACT_BASE.dmg" ;;
+            win32) artifact="$ARTIFACT_BASE.zip" ;;
+            linux) artifact="$ARTIFACT_BASE.AppImage" ;;
+          esac
+          command=(node scripts/verify-desktop-installation.mjs --startup "$artifact" .artifacts/desktop-startup)
+          if [[ "$EXPECTED_PLATFORM" == linux ]]; then
+            xvfb-run --auto-servernum "${command[@]}"
+          else
+            "${command[@]}"
+          fi
+      - name: Preserve startup diagnostics
+        if: failure()
+        uses: actions/upload-artifact@v7.0.2
+        with:
+          name: desktop-startup-${{ matrix.platform }}-${{ matrix.arch }}
+          path: .artifacts/desktop-startup
+          if-no-files-found: ignore
+      - name: Record validated build inputs
+        env:
+          SOURCE_PACKAGE_VERSION: ${{ steps.metadata.outputs.source_version }}
+          RELEASE_TAG: ${{ inputs.tag }}
+        run: |
+          node --input-type=module <<'NODE'
+          import { writeFileSync } from 'node:fs'
+          writeFileSync('packages/web-ui/release/desktop-build.json', JSON.stringify({
+            format: 'arcadia.desktop-release-build/1',
+            version: process.env.RELEASE_VERSION,
+            commit: process.env.SOURCE_COMMIT,
+            tag: process.env.RELEASE_TAG,
+            platform: process.platform,
+            arch: process.arch,
+            versionInput: { source: process.env.SOURCE_PACKAGE_VERSION, effective: process.env.RELEASE_VERSION, path: 'packages/web-ui/package.json', builderExtraMetadata: true },
+          }, null, 2) + '\n', { flag: 'wx' })
+          NODE
+      - name: Preserve validated release artifacts
+        uses: actions/upload-artifact@v7.0.2
+        with:
+          name: desktop-${{ inputs.tag && 'release' || 'client' }}-${{ github.run_id }}-${{ github.run_attempt }}-${{ matrix.platform }}-${{ matrix.arch }}
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 14
+          path: |
+            packages/web-ui/release/Arcadia-Eternity-*
+            packages/web-ui/release/*.yml
+            !packages/web-ui/release/builder-debug.yml
+            packages/web-ui/release/desktop-build.json

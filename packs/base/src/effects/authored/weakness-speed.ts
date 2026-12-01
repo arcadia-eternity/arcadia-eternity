@@ -1,4 +1,4 @@
-import { EffectTrigger, defineEffect, ops, targets } from '@arcadia-eternity/battle/authoring'
+import { EffectTrigger, attributeModifierPoints, defineEffect, ops, targets } from '@arcadia-eternity/battle/authoring'
 
 const weaknessMark = targets.ownerMarks.where(mark => mark.baseId === 'mark_ruodianjihao').first()
 
@@ -7,7 +7,7 @@ const capturedInstancePenalty = weaknessMark
   .capture({ key: 'weakness-instance', scope: 'binding' })
   .attribute('stack')
   .follow({ key: 'weakness-stack' })
-  .map(stack => Math.floor(stack * -25))
+  .map(stack => attributeModifierPoints(Math.floor(stack * -25)))
 
 /** Source: effect_mark_reduce_speed_ruodian. Only the first plan is used in this specimen. */
 export const weaknessSpeedPenalty = defineEffect({

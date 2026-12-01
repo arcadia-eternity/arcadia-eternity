@@ -1,29 +1,27 @@
 import { sha512 } from '@noble/hashes/sha2.js'
 import type { AssetManifest } from '@arcadia-eternity/schema'
 import type { resolvePackLoadOrder, resolvePackEntriesFromRef } from '@arcadia-eternity/battle/pack'
-import type { AssetConflict, PackLoaderOptions, PackLockfile, DataPackManifest } from './types'
+import type { AssetConflict, PackLoaderOptions, DataPackManifest } from './types'
 import YAML from 'yaml'
 
 export type AssetLoadRecord = {
   manifest: AssetManifest
   url: string
-  raw: string
 }
 
 type HttpResolvedPack = {
   manifest: DataPackManifest
   manifestUrl: string
-  manifestRaw: string
   dataRoot: URL
 }
 
-/** Manifest, asset and lockfile transport shared by runtime-specific loaders. */
+/** Manifest and asset transport shared by runtime-specific loaders. */
 export class PackTransport {
   protected async resolveHttpPackLoadOrder(
     entryManifestUrl: string,
     options: PackLoaderOptions,
     errors: string[],
-  ): Promise<{ order: HttpResolvedPack[]; entry: HttpResolvedPack }> {
+  ): Promise<HttpResolvedPack[]> {
     const continueOnError = options.continueOnError ?? false
     const state = new Map<string, 'visiting' | 'done'>()
     const resolved = new Map<string, HttpResolvedPack>()
@@ -62,11 +60,9 @@ export class PackTransport {
 
       state.set(manifestUrl, 'visiting')
 
-      let manifestRaw: string
       let manifest: DataPackManifest
       try {
-        manifestRaw = await this.fetchText(manifestUrl)
-        manifest = JSON.parse(manifestRaw) as DataPackManifest
+        manifest = await this.fetchJson<DataPackManifest>(manifestUrl)
       } catch (error) {
         state.delete(manifestUrl)
         const message = `pack manifest load error (${manifestUrl}): ${error instanceof Error ? error.message : typeof error === 'string' ? error : 'Unknown error'}`
@@ -108,7 +104,6 @@ export class PackTransport {
       const item: HttpResolvedPack = {
         manifest,
         manifestUrl,
-        manifestRaw,
         dataRoot: this.resolveDirectoryUrl(manifest.paths?.dataDir ?? '.', manifestUrl),
       }
       resolved.set(manifestUrl, item)
@@ -118,12 +113,10 @@ export class PackTransport {
 
     await visit(entryManifestUrl)
     const normalizedEntryManifestUrl = this.toAbsoluteHttpUrl(this.resolveManifestUrl(entryManifestUrl))
-    const entry = resolved.get(normalizedEntryManifestUrl)
-    if (!entry) {
+    if (!resolved.has(normalizedEntryManifestUrl)) {
       throw new Error(`Failed to resolve entry pack manifest: ${normalizedEntryManifestUrl}`)
     }
-
-    return { order, entry }
+    return order
   }
 
   protected resolveHttpDependencyManifestUrl(dependencyPath: string, manifestUrl: string): string {
@@ -175,7 +168,7 @@ export class PackTransport {
             uri: this.resolveAssetUri(entry.uri, url),
           })),
         }
-        loaded.push({ manifest: normalized, url, raw: assetManifestRaw })
+        loaded.push({ manifest: normalized, url })
         visited.add(url)
       } catch (error) {
         const message = `asset manifest load error (${assetRef}): ${error instanceof Error ? error.message : typeof error === 'string' ? error : 'Unknown error'}`
@@ -227,187 +220,6 @@ export class PackTransport {
   protected async resolveNodePackPath(packRef: string): Promise<string> {
     const { resolvePackPathFromRef } = await this.importNodePackResolver()
     return resolvePackPathFromRef(packRef)
-  }
-
-  protected async loadLockfileFromNodeFs(
-    packPath: string,
-    options: PackLoaderOptions,
-  ): Promise<PackLockfile | undefined> {
-    const continueOnError = options.continueOnError ?? false
-    const [{ dirname, resolve }, { readFile }] = await Promise.all([import('node:path'), import('node:fs/promises')])
-    const lockfilePath = resolve(dirname(packPath), 'pack-lock.yaml')
-    try {
-      const raw = await readFile(lockfilePath, 'utf8')
-      return this.parseLockfile(raw, lockfilePath)
-    } catch (error) {
-      if (!this.isMissingFileError(error)) {
-        if (!continueOnError) throw error
-      }
-      return undefined
-    }
-  }
-
-  protected async loadLockfileFromHttp(
-    manifestUrl: string,
-    options: PackLoaderOptions,
-    errors: string[],
-  ): Promise<PackLockfile | undefined> {
-    const continueOnError = options.continueOnError ?? false
-    const lockfileUrl = new URL('pack-lock.yaml', manifestUrl).toString()
-    try {
-      const raw = await this.fetchText(lockfileUrl)
-      return this.parseLockfile(raw, lockfileUrl)
-    } catch (error) {
-      if (this.isMissingHttpError(error)) return undefined
-      const message = `pack lockfile load error (${lockfileUrl}): ${error instanceof Error ? error.message : typeof error === 'string' ? error : 'Unknown error'}`
-      if (!continueOnError) throw new Error(message, { cause: error })
-      errors.push(message)
-      return undefined
-    }
-  }
-
-  protected parseLockfile(raw: string, source: string): PackLockfile {
-    const parsed = YAML.parse(raw) as PackLockfile & { generatedAt?: unknown }
-    const generatedAtValue: unknown = parsed?.generatedAt
-    const generatedAt =
-      typeof generatedAtValue === 'string'
-        ? generatedAtValue
-        : generatedAtValue instanceof Date
-          ? generatedAtValue.toISOString()
-          : undefined
-    if (
-      typeof parsed !== 'object' ||
-      parsed === null ||
-      parsed.lockfileVersion !== 1 ||
-      generatedAt === undefined ||
-      typeof parsed.importers !== 'object' ||
-      parsed.importers === null ||
-      typeof parsed.packages !== 'object' ||
-      parsed.packages === null
-    ) {
-      throw new Error(`Invalid pack lockfile: ${source}`)
-    }
-    return {
-      ...parsed,
-      generatedAt,
-    }
-  }
-
-  protected async validateLockfile(
-    lockfile: PackLockfile | undefined,
-    context: {
-      pack: DataPackManifest | undefined
-      packSource: string
-      packRaw: string
-      assets: AssetLoadRecord[]
-    },
-  ): Promise<string[]> {
-    const { pack, packSource, assets } = context
-    if (!lockfile || !pack) return []
-    const issues: string[] = []
-    const importer = lockfile.importers['.']
-    if (!importer) {
-      issues.push("lockfile missing root importer '.'")
-      return issues
-    }
-
-    const rootDependency = importer.dependencies?.[pack.id]
-    const rootSnapshot = rootDependency?.packageKey
-      ? lockfile.packages[rootDependency.packageKey]
-      : this.findPackageSnapshot(lockfile, pack.id, pack.version, 'data')
-
-    if (!rootDependency) {
-      issues.push(`lockfile importer missing dependency for pack '${pack.id}'`)
-    }
-    if (!rootSnapshot) {
-      issues.push(`lockfile missing data package snapshot for '${pack.id}@${pack.version}'`)
-      return issues
-    }
-
-    if (rootSnapshot.kind !== 'data') issues.push(`lockfile package '${pack.id}' should be kind=data`)
-    if (rootSnapshot.version !== pack.version) {
-      issues.push(`lockfile version mismatch for '${pack.id}': expected ${pack.version}, got ${rootSnapshot.version}`)
-    }
-    if (rootSnapshot.engine !== pack.engine) {
-      issues.push(`lockfile engine mismatch for '${pack.id}': expected ${pack.engine}, got ${rootSnapshot.engine}`)
-    }
-    if (rootSnapshot.entry !== 'pack.json') {
-      issues.push(`lockfile entry mismatch for '${pack.id}': expected pack.json, got ${rootSnapshot.entry}`)
-    }
-    if (!this.matchesExpectedSource(rootSnapshot.source, packSource)) {
-      issues.push(`lockfile source mismatch for '${pack.id}': expected ${packSource}, got ${rootSnapshot.source}`)
-    }
-
-    for (const assetRecord of assets) {
-      const asset = assetRecord.manifest
-      const expectedKey = rootSnapshot.dependencies?.[asset.id]
-      const assetSnapshot = expectedKey
-        ? lockfile.packages[expectedKey]
-        : this.findPackageSnapshot(lockfile, asset.id, asset.version, 'asset')
-      if (!assetSnapshot) {
-        issues.push(`lockfile missing asset package snapshot for '${asset.id}@${asset.version}'`)
-        continue
-      }
-      if (assetSnapshot.kind !== 'asset') {
-        issues.push(`lockfile package '${asset.id}' should be kind=asset`)
-      }
-      if (assetSnapshot.version !== asset.version) {
-        issues.push(
-          `lockfile version mismatch for asset '${asset.id}': expected ${asset.version}, got ${assetSnapshot.version}`,
-        )
-      }
-      if (assetSnapshot.engine !== asset.engine) {
-        issues.push(
-          `lockfile engine mismatch for asset '${asset.id}': expected ${asset.engine}, got ${assetSnapshot.engine}`,
-        )
-      }
-      if (assetSnapshot.entry !== 'assets.json') {
-        issues.push(`lockfile entry mismatch for asset '${asset.id}': expected assets.json, got ${assetSnapshot.entry}`)
-      }
-      if (!this.matchesExpectedSource(assetSnapshot.source, assetRecord.url)) {
-        issues.push(
-          `lockfile source mismatch for asset '${asset.id}': expected ${assetRecord.url}, got ${assetSnapshot.source}`,
-        )
-      }
-      if (!expectedKey) {
-        issues.push(`lockfile root package missing dependency edge to asset '${asset.id}'`)
-      }
-    }
-
-    return issues
-  }
-
-  protected findPackageSnapshot(
-    lockfile: PackLockfile,
-    name: string,
-    version: string,
-    kind: 'data' | 'asset',
-  ): PackLockfile['packages'][string] | undefined {
-    return Object.values(lockfile.packages).find(
-      snapshot => snapshot.name === name && snapshot.version === version && snapshot.kind === kind,
-    )
-  }
-
-  protected assertLockfileIssues(issues: string[], options: PackLoaderOptions): void {
-    if (issues.length === 0) return
-    if (options.enforceLockfile) {
-      throw new Error(`Pack lockfile validation failed: ${issues.join('; ')}`)
-    }
-  }
-
-  protected matchesExpectedSource(actual: string, expectedPathOrUrl: string): boolean {
-    if (actual.startsWith('workspace:')) return true
-    if (actual.startsWith('file:')) return actual === `file:${expectedPathOrUrl}`
-    if (actual.startsWith('http://') || actual.startsWith('https://')) return actual === expectedPathOrUrl
-    return actual === expectedPathOrUrl
-  }
-
-  protected isMissingFileError(error: unknown): boolean {
-    return typeof error === 'object' && error !== null && 'code' in error && error.code === 'ENOENT'
-  }
-
-  protected isMissingHttpError(error: unknown): boolean {
-    return error instanceof Error && /HTTP 404\b/.test(error.message)
   }
 
   protected resolveAssetManifestUrl(assetRef: string, manifestUrl: string): string {
@@ -537,8 +349,7 @@ export class PackTransport {
         if (visited.has(assetPath)) continue
         stack.add(assetPath)
         try {
-          const raw = await this.readNodeText(assetPath)
-          const assetManifest = JSON.parse(raw) as AssetManifest
+          const assetManifest = JSON.parse(await this.readNodeText(assetPath)) as AssetManifest
           if ('mappings' in assetManifest)
             throw new Error('Legacy asset mappings are unsupported; migrate to presentation v2')
           for (const dep of assetManifest.dependencies ?? []) {
@@ -547,7 +358,6 @@ export class PackTransport {
           loaded.push({
             manifest: assetManifest,
             url: assetPath,
-            raw,
           })
           visited.add(assetPath)
         } catch (error) {

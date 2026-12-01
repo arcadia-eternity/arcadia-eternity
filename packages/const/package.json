@@ -1,6 +1,6 @@
 {
   "name": "@arcadia-eternity/const",
-  "version": "5.9.0",
+  "version": "6.0.0",
   "description": "",
   "keywords": [],
   "main": "./dist/index.js",
@@ -21,7 +21,7 @@
   "dependencies": {
     "@noble/hashes": "catalog:",
     "jsondiffpatch": "catalog:",
-    "zod": "4.6.7"
+    "zod": "catalog:"
   },
   "repository": {
     "type": "git",

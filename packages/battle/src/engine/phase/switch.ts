@@ -7,14 +7,13 @@ import { MarkSwitchOutPhase } from './MarkSwitchOutPhase'
 export class SwitchPetPhase extends ContextPhase<SwitchPetContext> {
   protected executeOperation(): void {
     const context = this.event
-    const battle = this.battle
     if (context.parent instanceof TurnContext) context.parent.appledContexts.push(context)
 
     const player = context.origin
 
     // Check if new pet is available
     if (!player.team.includes(context.switchInPet) || !context.switchInPet.isAlive) {
-      battle.emitMessage(BattleMessageType.Error, {
+      this.battle.emitMessage(BattleMessageType.Error, {
         message: `${context.switchInPet.name} 无法出战！`,
       })
       return
@@ -25,7 +24,7 @@ export class SwitchPetPhase extends ContextPhase<SwitchPetContext> {
       return
     }
 
-    // Execute switch
+    const battle = this.battle
     const oldPet = player.activePet
     context.switchInPet.appeared = true
 
@@ -48,10 +47,10 @@ export class SwitchPetPhase extends ContextPhase<SwitchPetContext> {
     context.battle.applyEffects(context, EffectTrigger.OnOwnerSwitchIn, ...context.switchInPet.marks)
 
     // Reduce rage to 80% after switching
-    const loss = player.currentRage - Math.floor(player.currentRage * 0.8)
+    const rage = player.currentRage
+    const loss = rage - Number((BigInt(rage) * 4n) / 5n)
     if (loss > 0) {
-      // Preserve the exact old balance even if a prior effect assigned fractional rage.
-      changeRage(new RageContext(context, player, 'switch', 'reduce', loss, false, [0, 0], 'none'))
+      changeRage(new RageContext(context, player, 'switch', 'reduce', loss))
     }
   }
 }

@@ -223,7 +223,6 @@ export const useResourceStore = defineStore('Resource', {
           const packLoader = new PackMetadataLoader()
           const packResult = await packLoader.loadMetadata(packRef, {
             source: 'http',
-            enforceLockfile: false,
             includeData: false,
             includeLocales: false,
           })
@@ -231,9 +230,6 @@ export const useResourceStore = defineStore('Resource', {
           if (!isCurrent()) return
           if ((packResult.assetConflicts?.length ?? 0) > 0) {
             console.warn('Asset conflicts detected while loading pack resources', packResult.assetConflicts)
-          }
-          if ((packResult.lockfileIssues?.length ?? 0) > 0) {
-            console.warn('Pack lockfile issues detected while loading resources', packResult.lockfileIssues)
           }
 
           this.applyLayerToState(this.buildPresentationLayer(packResult.presentation ?? []))

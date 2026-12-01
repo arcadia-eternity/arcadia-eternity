@@ -4,12 +4,12 @@
   "items": {
     "type": "object",
     "properties": {
-      "id": {
-        "type": "string",
-        "minLength": 1
-      },
+      "id": { "type": "string", "minLength": 1 },
       "element": {
+        "default": "Normal",
         "type": "string",
+        "minLength": 1,
+        "maxLength": 256,
         "enum": [
           "Normal",
           "Grass",
@@ -36,82 +36,34 @@
           "ElfKing"
         ]
       },
-      "category": {
-        "type": "string",
-        "enum": ["Physical", "Special", "Status", "Climax"]
-      },
-      "power": {
-        "type": "integer",
-        "minimum": 0,
-        "maximum": 9007199254740991
-      },
-      "rage": {
-        "type": "integer",
-        "minimum": 0,
-        "maximum": 9007199254740991
-      },
-      "accuracy": {
-        "type": "number",
-        "minimum": 0,
-        "maximum": 100
-      },
-      "priority": {
-        "type": "integer",
-        "minimum": -9007199254740991,
-        "maximum": 9007199254740991
-      },
-      "target": {
-        "type": "string",
-        "enum": ["self", "opponent"]
-      },
+      "category": { "default": "Physical", "type": "string", "enum": ["Physical", "Special", "Status", "Climax"] },
+      "power": { "default": 0, "type": "integer", "minimum": 0, "maximum": 9007199254740991 },
+      "rage": { "default": 0, "type": "integer", "minimum": 0, "maximum": 9007199254740991 },
+      "accuracy": { "default": 100, "type": "number", "minimum": 0, "maximum": 100 },
+      "priority": { "default": 0, "type": "integer", "minimum": -9007199254740991, "maximum": 9007199254740991 },
+      "target": { "default": "opponent", "type": "string", "enum": ["self", "opponent"] },
       "multihit": {
         "anyOf": [
-          {
-            "type": "number"
-          },
+          { "type": "number" },
           {
             "type": "array",
-            "prefixItems": [
-              {
-                "type": "number"
-              },
-              {
-                "type": "number"
-              }
-            ]
+            "prefixItems": [{ "type": "number" }, { "type": "number" }],
+            "items": false,
+            "minItems": 2,
+            "maxItems": 2
           }
         ]
       },
-      "sureHit": {
-        "default": false,
-        "type": "boolean"
-      },
-      "sureCrit": {
-        "default": false,
-        "type": "boolean"
-      },
-      "ignoreShield": {
-        "default": false,
-        "type": "boolean"
-      },
+      "sureHit": { "default": false, "type": "boolean" },
+      "sureCrit": { "default": false, "type": "boolean" },
+      "ignoreShield": { "default": false, "type": "boolean" },
       "ignoreOpponentStageStrategy": {
         "default": "none",
         "type": "string",
         "enum": ["none", "all", "positive", "negative"]
       },
-      "tags": {
-        "default": [],
-        "type": "array",
-        "items": {
-          "type": "string"
-        }
-      },
-      "effect": {
-        "type": "array",
-        "items": {
-          "type": "string"
-        }
-      }
+      "tags": { "default": [], "type": "array", "items": { "type": "string" } },
+      "effect": { "default": [], "type": "array", "items": { "type": "string" } }
     },
     "required": ["id", "element", "category", "power", "rage", "accuracy"]
   }

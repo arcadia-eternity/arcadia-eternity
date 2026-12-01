@@ -11,29 +11,6 @@ on:
         options:
           - development
           - production
-  push:
-    branches: [main, master]
-    paths:
-      - 'packages/**'
-      - 'packs/**'
-      - 'data/**'
-      - 'bin/**'
-      - 'pnpm-lock.yaml'
-      - 'package.json'
-      - 'Dockerfile'
-      - '.dockerignore'
-      - '.github/workflows/build-docker.yaml'
-      - 'pnpm-workspace.yaml'
-      - '.pnpmfile.cjs'
-      - '.npmrc'
-      - 'scripts/**'
-      - 'resource/**'
-      - 'types/**'
-      - 'tsconfig*.json'
-      - 'eslint.config.*'
-      - 'rolldown.config.*'
-      - 'docs/guides/ugc-authoring-agent/**'
-      - 'docs/guides/seer2-recreate-pet/**'
 
 env:
   REGISTRY: ghcr.io
@@ -60,17 +37,6 @@ jobs:
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
 
-      - name: Determine environment
-        id: env
-        run: |
-          if [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
-            ENV="${{ inputs.environment }}"
-          else
-            ENV="development"
-          fi
-          echo "environment=$ENV" >> $GITHUB_OUTPUT
-          echo "Building for environment: $ENV"
-
       - name: Extract metadata (tags, labels) for Docker
         id: meta
         uses: docker/metadata-action@v6.2.0
@@ -95,5 +61,5 @@ jobs:
           labels: |
             ${{ steps.meta.outputs.labels }}
           build-args: |
-            NODE_ENV=${{ steps.env.outputs.environment == 'production' && 'production' || 'development' }}
-            BUILD_ENV=${{ steps.env.outputs.environment }}
+            NODE_ENV=${{ inputs.environment || 'development' }}
+            BUILD_ENV=${{ inputs.environment || 'development' }}

@@ -14,6 +14,7 @@ import {
 } from '@arcadia-eternity/battle/authoring'
 import { effectGroup, type EffectLoadingContext } from '@arcadia-eternity/battle/effect-loading'
 import { activeOpponentMarks, requireMark } from './mark-queries'
+import { legacyMultihit } from './legacy-multihit'
 
 const FENGWEN = 'mark_fengwen'
 const ZHONGDU = 'mark_zhongdu'
@@ -143,7 +144,10 @@ export class FengyongEffects {
       effect_skill_add_multihit_per_opponent_fengwen_and_consume_all: {
         triggers: [EffectTrigger.BeforeMultiHit],
         when: conditions.all(conditions.selfUsesSkill, opponentHasFengwen),
-        apply: actions.sequence(contexts.skillUse.apply(ops.addMultihitResult(opponentFengwenStack)), spendAllFengwen),
+        apply: actions.sequence(
+          contexts.skillUse.apply(legacyMultihit.addMultihitResult(opponentFengwenStack)),
+          spendAllFengwen,
+        ),
       },
       effect_skill_add_mark_self_qingfengzhiwu_after_check: {
         when: conditions.selfUsesSkill,

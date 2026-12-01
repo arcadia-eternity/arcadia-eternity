@@ -114,8 +114,6 @@ export class ArenaEffectModule implements PreparedEffectModule {
     )
     try {
       session.run(() => {
-        for (const key of ['TypeBox.Kind', 'TypeBox.Optional', 'TypeBox.Readonly'])
-          arena.register(Symbol.for(key), `Symbol.for(${JSON.stringify(key)})`)
         session.adapter!.expose()
         arena.evalCode(`(() => {
           const NativeDate = Date;

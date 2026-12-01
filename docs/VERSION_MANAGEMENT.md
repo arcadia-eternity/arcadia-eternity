@@ -2,16 +2,18 @@
 
 本页记录仓库中的工作流配置。`main` 是集成和发行分支。代码合入、CI 通过和正式发行分别记录。生产部署、SDK/npm 公开发行、签名安装版与升级验收继续由 #217／#219／#221／#242 跟踪。
 
-| 工作流                                                      | 配置职责                                                              |
-| ----------------------------------------------------------- | --------------------------------------------------------------------- |
-| [战斗检查](../.github/workflows/battle-baseline.yml)        | 对 `main` 的 PR 和 push 按路径选择内核、服务端、网页、CLI 检查        |
-| [Release Please](../.github/workflows/release-please.yml)   | 基于 `main` 管理版本与发行，创建正式发行后触发 npm 发布及生产分支部署 |
-| [生产镜像](../.github/workflows/build-production-image.yml) | 构建和推送生产 Docker 镜像                                            |
-| [桌面发行](../.github/workflows/release.yaml)               | 构建 macOS、Windows、Linux 安装包和客户端差分更新清单                 |
-| [包发布](../.github/workflows/publish-packages.yaml)        | 由 Release Please 调用，按标签向 npm 发布创作 SDK 或三个官方内容包    |
-| [开发镜像](../.github/workflows/build-docker.yaml)          | 开发 Docker 镜像构建                                                  |
-| [开发通知](../.github/workflows/deploy-development.yml)     | 镜像就绪通知与手动部署提示                                            |
-| [Fly.io 部署](../.github/workflows/deploy-flyio.yaml)       | Fly.io 镜像部署配置；运行方式见[单进程部署](guides/server-runtime.md) |
+| 工作流                                                                      | 配置职责                                                                       |
+| --------------------------------------------------------------------------- | ------------------------------------------------------------------------------ |
+| [战斗检查](../.github/workflows/battle-baseline.yml)                        | 对 `main` 的 PR 和 push 按路径选择内核、服务端、网页、CLI 检查                 |
+| [Arcadia 版本兼容性](../.github/workflows/arcadia-engine-compatibility.yml) | 对发往 `main` 的 PR 检查合并后的客户端版本是否满足官方基础包和 Slow 示例的范围 |
+| [Release Please](../.github/workflows/release-please.yml)                   | 基于 `main` 管理版本与发行，创建正式发行后触发 npm 发布及生产分支部署          |
+| [生产镜像](../.github/workflows/build-production-image.yml)                 | 构建和推送生产 Docker 镜像                                                     |
+| [客户端打包](../.github/workflows/package-desktop.yml)                      | 手动选择分支或标签，在 Actions 运行页下载四个原生目标的安装包                  |
+| [桌面发行](../.github/workflows/release.yaml)                               | 调用客户端打包工作流，将验证过的安装包与差分更新清单上传到 GitHub Release      |
+| [包发布](../.github/workflows/publish-packages.yaml)                        | 由 Release Please 调用，按标签向 npm 发布创作 SDK 或三个官方内容包             |
+| [开发镜像](../.github/workflows/build-docker.yaml)                          | 在 Actions 中手动运行 Build and Push Docker Image 构建开发镜像                 |
+| [开发通知](../.github/workflows/deploy-development.yml)                     | 镜像就绪通知与手动部署提示                                                     |
+| [Fly.io 部署](../.github/workflows/deploy-flyio.yaml)                       | Fly.io 镜像部署配置；运行方式见[单进程部署](guides/server-runtime.md)          |
 
 ## 客户端和官方内容发版
 
@@ -28,9 +30,17 @@ Release Please 根据改动路径维护一个发行 PR，客户端和官方内�
 
 GitHub 为基础包保留发行草稿，玩家通过 npm 收到稳定版，GitHub 的公开桌面更新入口继续指向客户端。如果部分包已发布，优先在原 Actions run 中重跑失败任务。手动重试时，在 “Release Please” 的 `npm_tag` 填相同标签和首轮归档所在的 `verified_run_id`。工作流校验来源仓库、发行工作流、标签提交和归档哈希，再补发缺失的包。
 
-桌面和生产服务端构建从该次提交的版本清单选择基础包标签，将该标签下的基础包和两个环境包作为离线初始内容。切换到独立环境包布局时，先发布包含三个目录的数据标签，再构建正式客户端或服务端。日常开发仍使用工作区源码。
+独立打包时，在 Actions 中选择 **Package Desktop Client → Run workflow**。安装包使用所选提交的客户端版本和内容，保存在该次运行的 Artifacts 中。
 
-只有内容开始使用新的宿主机制时，才需要提高 `packs/base/package.json` 的 `engines.arcadia`。例如，首次使用客户端 4.17.0 提供的战斗接口时，将范围改为 `^4.17.0`。如果所需客户端也在本次发行中，按发行 PR 中算出的客户端版本修改这一行，合并前核对最终 diff。打包检查会验证客户端版本落在声明范围内。
+正式桌面发行和生产服务端构建从该次提交的版本清单选择基础包标签，将该标签下的基础包和两个环境包作为离线初始内容。切换到独立环境包布局时，先发布包含三个目录的数据标签，再构建正式客户端或服务端。日常开发仍使用工作区源码。
+
+基础包和 Slow 示例的 `engines.arcadia` 默认使用 `^N.0.0`。根组件的 Release Please `generic` 条目读取两个 `package.json` 中的顶层 `x-release-please-start-major` 和 `x-release-please-end` 标记，只更新两者之间 `engines.arcadia` 的主版本号。客户端从 5.x 升至 6.0.0 时，两处范围都会变为 `^6.0.0`。同一主版本内发版时范围保持原值。Slow 示例的 SDK 依赖仍由根组件更新为完整客户端版本。`packs` 组件负责基础包和两个环境包的 npm 版本，单独发内容时保持客户端兼容范围。
+
+内容需要指定最低客户端版本（如 `^6.2.0`）或同时支持多个主版本（如 `^5.9.0 || ^6.0.0`）时，在对应文件中删除两个标记并手动维护范围。恢复跟随客户端主版本的 `^N.0.0` 范围时，将两个标记放回 `engines` 对象两侧。
+
+发往 `main` 的 PR 使用 GitHub 生成的合并提交进行检查。根目录 `package.json` 的客户端版本必须同时满足 `packs/base/package.json` 和 `examples/ugc/slow/package.json` 的 `engines.arcadia`。范围缺失、无效或不兼容时检查失败。手动维护范围时，在升级客户端版本的同一个 PR 中核对并按需更新范围。可在仓库根目录运行 `node scripts/check-arcadia-engine-ranges.mjs` 复查。
+
+发行清单中的客户端或内容版本相对 PR 基准提交变化时，检查还会验证生产构建选用的基础包。内容版本保持原值时，从已有 `data-pack-base-vX.Y.Z` 标签读取基础包信息，标签缺失或其范围不兼容会阻止合并。内容版本更新时，要求新版本的标签尚未创建，并校验合并提交中的基础包版本和兼容范围。可在本地合并提交上运行 `node scripts/check-arcadia-engine-ranges.mjs . <PR 基准提交 SHA>` 复查。发行时仍会从实际基础包归档读取并检查其范围。
 
 正式版桌面客户端会在后台下载兼容的官方基础包并更新两个官方预设，玩家也可以在内容包详情手动检查。独立服也会自动检查并热更新官方预设，固定版本和回滚见[服务端运行指南](guides/server-runtime.md#独立更新官方基础包)。
 

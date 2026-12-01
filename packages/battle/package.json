@@ -1,6 +1,6 @@
 {
   "name": "@arcadia-eternity/battle",
-  "version": "5.9.0",
+  "version": "6.0.0",
   "type": "module",
   "repository": {
     "type": "git",
@@ -79,14 +79,14 @@
     "@arcadia-eternity/const": "workspace:*",
     "@arcadia-eternity/interface": "workspace:*",
     "@jitl/quickjs-singlefile-browser-release-sync": "0.32.0",
-    "@sinclair/typebox": "catalog:",
     "comlink": "4.4.2",
     "jsondiffpatch": "catalog:",
     "mitt": "^3.0.1",
     "nanoid": "catalog:",
     "quickjs-emscripten": "0.32.0",
     "quickjs-emscripten-sync": "1.11.0",
-    "zod": "4.6.7",
+    "type-fest": "catalog:",
+    "zod": "catalog:",
     "zod-validation-error": "5.0.0"
   },
   "devDependencies": {

@@ -1,5 +1,5 @@
 import { calculateDamageMagnitude, freezeDamageRecord, reserveDamageStacks } from './phase/damage'
-import type { NumericModifierTerm } from './modifierMath'
+import { finiteMagnitude, type NumericModifierTerm } from './modifierMath'
 import type { DeferredDamage } from './phase/skill'
 import { normalizeMarkInstanceParams, type MarkInstanceParams } from './content/mark-parameters'
 import {
@@ -18,12 +18,14 @@ import {
   type DamagePayment,
 } from '@arcadia-eternity/const'
 import type { Battle } from './battle'
-import { BaseMark, type MarkInstance } from './mark'
+import { BaseMark, BaseStatLevelMark, type MarkInstance } from './mark'
 import { Pet } from './pet'
 import { Player } from './player'
 import { SkillInstance } from './skill'
 import type { Effect } from './effect'
 import { createChildLogger } from './logger'
+import { copyMultihit, validateMultihit, type AuthoredMultihit, type IntegerHitCounts, type Multihit } from './multihit'
+import { requireBattleInteger, validateMarkConfigCounts } from './numericDomain'
 
 export abstract class Context {
   readonly type: string = 'base'
@@ -69,10 +71,19 @@ export class UseSkillContext extends Context {
   public readonly battle: Battle
   private readonly logger = createChildLogger('UseSkillContext')
 
-  priority: number
+  private skillPriority = 0
+
+  get priority(): number {
+    return this.skillPriority
+  }
+
+  set priority(value: number) {
+    this.skillPriority = requireBattleInteger(value, 'Skill priority')
+  }
 
   category: Category
   element: Element
+  /** Working value for cast modifiers. Each strike settles its power when evaluating its formula. */
   power: number = 0
   accuracy: number = 100
   petAccuracy: number = 100
@@ -95,7 +106,15 @@ export class UseSkillContext extends Context {
     priority: number
   }[] = []
 
-  multihit: [number, number] | number = 1
+  private hitCountSpec: Multihit = 1
+
+  get multihit(): Multihit {
+    return this.hitCountSpec
+  }
+
+  set multihit(hit: Multihit) {
+    this.hitCountSpec = copyMultihit(hit)
+  }
 
   available: boolean = true
 
@@ -103,9 +122,26 @@ export class UseSkillContext extends Context {
   private targetOverride?: Pet
   hitResult: boolean = false
   crit: boolean = false
-  multihitResult = 1
+  private resolvedHitCount = 1
+
+  get multihitResult(): number {
+    return this.resolvedHitCount
+  }
+
+  set multihitResult(count: number) {
+    this.resolvedHitCount = requireBattleInteger(count, 'Resolved multihit count')
+  }
+
+  private hitCursor = 1
+
   /** One-based loop cursor; advances past the resolved total on completion, but not on a miss. */
-  currentHitCount = 1
+  get currentHitCount(): number {
+    return this.hitCursor
+  }
+
+  set currentHitCount(count: number) {
+    this.hitCursor = requireBattleInteger(count, 'Multihit cursor', 1)
+  }
   /** Completed direct damage proposals in strike order, available at SkillUseEnd. */
   damageSummary?: { readonly hits: readonly DamageResult[]; readonly totalHpLoss: number }
 
@@ -159,11 +195,15 @@ export class UseSkillContext extends Context {
   }
 
   updateMultihitResult() {
-    if (Array.isArray(this.multihit)) {
-      const [low, high] = this.multihit
-      this.multihitResult = this.battle.randomInt(low, high)
+    const hit = this.multihit
+    validateMultihit(hit)
+    if (Array.isArray(hit)) {
+      const [low, high] = hit
+      const rolled = this.battle.randomInt(low, high)
+      if (rolled < low || rolled > high) throw new RangeError('Multihit RNG result is outside its range')
+      this.multihitResult = rolled
     } else {
-      this.multihitResult = this.multihit
+      this.multihitResult = hit
     }
   }
 
@@ -171,21 +211,26 @@ export class UseSkillContext extends Context {
     if (this.hitOverrides.length > 0)
       this.hitResult = this.hitOverrides.reduce((a, b) => (a.priority > b.priority ? a : b)).willHit
     else if (this.skillSureHit) this.hitResult = true
-    else if (this.actualTarget === this.skill.owner)
-      this.hitResult = this.battle!.random() <= (this.accuracy / 100) * (this.petAccuracy / 100)
-    else
-      this.hitResult =
-        this.battle!.random() <= (this.accuracy / 100) * (this.petAccuracy / 100) * ((100 - this.evasion) / 100)
+    else {
+      const chance = finiteMagnitude((this.accuracy / 100) * (this.petAccuracy / 100), 'hit probability')
+      const adjusted = this.actualTarget === this.skill.owner ? chance : chance * ((100 - this.evasion) / 100)
+      finiteMagnitude(adjusted, 'evasion-adjusted hit probability')
+      this.hitResult = this.battle.random() <= adjusted
+    }
   }
 
   updateCritResult() {
     if (this.critOverrides.length > 0)
       this.crit = this.critOverrides.reduce((a, b) => (a.priority > b.priority ? a : b)).willCrit
-    else this.crit = this.skillSureCrit || this.battle.random() * 100 < this.critRate
+    else {
+      const rate = finiteMagnitude(this.critRate, 'critical hit rate')
+      this.crit = this.skillSureCrit || this.battle.random() * 100 < rate
+    }
     this.logger.debug('critrate', this.critRate)
   }
 
   setSkill(skill: SkillInstance, updateConfig?: boolean) {
+    if (updateConfig) this.multihit = skill.multihit
     this.skill = skill
     if (updateConfig) {
       this.power = skill.power
@@ -199,25 +244,27 @@ export class UseSkillContext extends Context {
       this.selectTarget = skill.target
       this.targetOverride = undefined
       this.updateActualTarget()
-      this.multihit = skill.multihit
       this.ignoreShield = skill.ignoreShield
     }
   }
 
   amplifyPower(multiplier: number) {
-    this.power *= multiplier
+    this.power = finiteMagnitude(
+      finiteMagnitude(this.power, 'skill power') * finiteMagnitude(multiplier, 'power multiplier'),
+      'modified skill power',
+    )
   }
 
   addPower(value: number) {
-    this.power += value
+    this.power = finiteMagnitude(this.power + finiteMagnitude(value, 'power adjustment'), 'modified skill power')
   }
 
   addAccuracy(value: number) {
-    this.accuracy = Math.max(0, Math.min(this.accuracy + value, 100))
+    this.setAccuracy(this.accuracy + finiteMagnitude(value, 'accuracy adjustment'))
   }
 
   setAccuracy(accuracy: number) {
-    this.accuracy = Math.max(0, Math.min(accuracy, 100))
+    this.accuracy = Math.max(0, Math.min(finiteMagnitude(accuracy, 'accuracy'), 100))
   }
 
   setCrit(crit: boolean) {
@@ -227,28 +274,28 @@ export class UseSkillContext extends Context {
   setSureHit(priority = 0) {
     this.hitOverrides.push({
       willHit: true,
-      priority: priority,
+      priority: finiteMagnitude(priority, 'hit override priority'),
     })
   }
 
   setSureCrit(priority = 0) {
     this.critOverrides.push({
       willCrit: true,
-      priority,
+      priority: finiteMagnitude(priority, 'critical hit override priority'),
     })
   }
 
   setSureMiss(priority = -1) {
     this.hitOverrides.push({
       willHit: false,
-      priority: priority,
+      priority: finiteMagnitude(priority, 'miss override priority'),
     })
   }
 
   setSureNoCrit(priority = -1) {
     this.critOverrides.push({
       willCrit: false,
-      priority,
+      priority: finiteMagnitude(priority, 'no critical hit override priority'),
     })
   }
 
@@ -262,11 +309,18 @@ export class UseSkillContext extends Context {
   }
 
   addCritRate(delta: number) {
-    this.critRate = Math.max(0, Math.min(this.critRate + delta, 100))
+    const rate = this.critRate + finiteMagnitude(delta, 'critical hit rate adjustment')
+    this.critRate = Math.max(0, Math.min(finiteMagnitude(rate, 'critical hit rate'), 100))
   }
 
+  /** Author the initial count or endpoints before resolving the total. */
+  setMultihit<const H extends Multihit>(hit: AuthoredMultihit<H>) {
+    this.multihit = hit
+  }
+
+  addMultihitResult<const N extends number>(delta: N & NoInfer<IntegerHitCounts<N>>): void
   addMultihitResult(delta: number) {
-    this.multihitResult += delta
+    this.multihitResult += requireBattleInteger(delta, 'Multihit delta')
   }
 
   setIgnoreStageStrategy(strategy: IgnoreStageStrategy) {
@@ -323,7 +377,6 @@ export class RageContext extends Context {
     public value: number,
     public ignoreRageObtainEfficiency: boolean = false,
     public modified: [number, number] = [0, 0],
-    public readonly rounding: 'floor' | 'none' = 'floor',
   ) {
     super(parent)
     this.battle = parent.battle
@@ -336,9 +389,57 @@ export class RageContext extends Context {
   }
 
   addModified: (percent: number, delta: number) => void = (percent, delta) => {
-    this.modified[0] += percent
-    this.modified[1] += delta
+    addEventAdjustment(this, percent, delta)
   }
+
+  get modifierTerms(): readonly NumericModifierTerm[] {
+    return eventModifierTerms(this)
+  }
+}
+
+type EventAdjustmentContext = HealContext | RageContext
+const eventAdjustments = new WeakMap<
+  EventAdjustmentContext,
+  {
+    tuple: [number, number]
+    percent: number
+    delta: number
+    terms: NumericModifierTerm[]
+  }
+>()
+
+function eventModifierTerms(context: EventAdjustmentContext): NumericModifierTerm[] {
+  const [percent, delta] = context.modified
+  const saved = eventAdjustments.get(context)
+  if (saved?.tuple !== context.modified) {
+    const terms: NumericModifierTerm[] = []
+    if (percent !== 0) terms.push({ type: 'percent', value: percent })
+    if (delta !== 0) terms.push({ type: 'delta', value: delta })
+    return terms
+  }
+
+  // The public tuple still permits replacement and direct slot edits. Rebase only the edited slot.
+  const percentEdited = !Object.is(percent, saved.percent)
+  const deltaEdited = !Object.is(delta, saved.delta)
+  if (!percentEdited && !deltaEdited) return saved.terms
+
+  const terms = saved.terms.filter(term => (term.type === 'percent' ? !percentEdited : !deltaEdited))
+  if (percentEdited) terms.push({ type: 'percent', value: percent })
+  if (deltaEdited) terms.push({ type: 'delta', value: delta })
+  return terms
+}
+
+function addEventAdjustment(context: EventAdjustmentContext, percent: number, delta: number): void {
+  const current = context.modified
+  const next: [number, number] = [
+    finiteMagnitude(current[0] + finiteMagnitude(percent, 'event percentage'), 'event percentage total'),
+    finiteMagnitude(current[1] + finiteMagnitude(delta, 'event flat adjustment'), 'event flat adjustment total'),
+  ]
+  const terms = eventModifierTerms(context)
+  if (percent !== 0) terms.push({ type: 'percent', value: percent })
+  if (delta !== 0) terms.push({ type: 'delta', value: delta })
+  context.modified = next
+  eventAdjustments.set(context, { tuple: next, percent: next[0], delta: next[1], terms })
 }
 
 /** A fixed magnitude proposed by an effect, with independently selectable damage and defense rules. */
@@ -436,7 +537,7 @@ export class DamageContext extends Context {
       skillReactions: strike,
       ...policy,
     })
-    if (modified[0] || modified[1]) this.addModified(...modified)
+    if (modified[0] !== 0 || modified[1] !== 0) this.addModified(...modified)
     if (minThreshold !== 0 || maxThreshold !== Number.MAX_SAFE_INTEGER) this.addThreshold(minThreshold, maxThreshold)
   }
 
@@ -472,12 +573,10 @@ export class DamageContext extends Context {
   private addModifiers(id: string, terms: NumericModifierTerm[]): void {
     if (this.result) throw new Error('Damage already resolved')
     if (this.proposal.remaining !== undefined) throw new Error('Damage modifiers have already been evaluated')
-    if (terms.some(term => !Number.isFinite(term.value))) throw new Error('Damage modifier must be finite')
     const before = this.damageResult
+    const after = calculateDamageMagnitude(this, [...this.proposal.modifiers, ...terms])
     this.proposal.modifiers.push(...terms)
-    this.proposal.trace.push(
-      Object.freeze({ kind: 'modifier', id, targetId: this.target.id, before, after: this.damageResult }),
-    )
+    this.proposal.trace.push(Object.freeze({ kind: 'modifier', id, targetId: this.target.id, before, after }))
   }
 
   /** Numeric terms are sampled once by authoring Values in the active effect frame. */
@@ -552,8 +651,11 @@ export class HealContext extends Context {
   }
 
   addModified: (percent: number, delta: number) => void = (percent, delta) => {
-    this.modified[0] += percent
-    this.modified[1] += delta
+    addEventAdjustment(this, percent, delta)
+  }
+
+  get modifierTerms(): readonly NumericModifierTerm[] {
+    return eventModifierTerms(this)
   }
 
   // For backward compatibility
@@ -566,15 +668,54 @@ export class HealContext extends Context {
   }
 }
 
-export class AddMarkContext extends Context {
+abstract class PendingMarkContext extends Context {
+  // Effect dispatch can catch a handler error and continue. Keep the last valid value, but prevent commit.
+  private invalidCountWrite?: RangeError
+
+  protected get hasInvalidCountWrite(): boolean {
+    return this.invalidCountWrite !== undefined
+  }
+
+  protected checkCountWrite<T>(validate: () => T): T {
+    try {
+      return validate()
+    } catch (error) {
+      if (error instanceof RangeError) this.invalidCountWrite ??= error
+      throw error
+    }
+  }
+
+  assertValidCountWrites(): void {
+    if (this.invalidCountWrite) throw this.invalidCountWrite
+  }
+}
+
+export class AddMarkContext extends PendingMarkContext {
   deferredDamage?: DeferredDamage
   public readonly instanceParams: MarkInstanceParams | undefined
   public result?: 'parameter-conflict'
   readonly type = 'add-mark'
   public readonly battle: Battle
   public available: boolean = true
-  public stack: number
-  public duration: number
+  private pendingStack = 0
+  private pendingDuration = 0
+
+  get stack(): number {
+    return this.pendingStack
+  }
+
+  set stack(value: number) {
+    const minimum = this.baseMark instanceof BaseStatLevelMark ? undefined : 0
+    this.pendingStack = this.checkCountWrite(() => requireBattleInteger(value, 'Mark application stack', minimum))
+  }
+
+  get duration(): number {
+    return this.pendingDuration
+  }
+
+  set duration(value: number) {
+    this.pendingDuration = this.checkCountWrite(() => requireBattleInteger(value, 'Mark duration', -1))
+  }
   constructor(
     public readonly parent: EffectContext<EffectTrigger>,
     public target: Battle | Pet,
@@ -583,17 +724,31 @@ export class AddMarkContext extends Context {
     duration?: number,
     public config?: Partial<MarkInstance['config']>,
     instanceParams?: MarkInstanceParams,
+    public sourceActor = parent.sourceActor,
   ) {
     super(parent)
     this.instanceParams = normalizeMarkInstanceParams(baseMark, instanceParams)
     this.battle = parent.battle
-    //拷贝，因为原值是只读的
-    if (!config) this.config = JSON.parse(JSON.stringify(baseMark.config))
+    this.config = { ...(config ?? baseMark.config) }
     this.duration = duration ?? config?.duration ?? baseMark.config.duration
-    this.stack = stack ?? config?.maxStacks ?? baseMark.config.maxStacks
+    this.stack =
+      stack ?? config?.defaultStacks ?? baseMark.config.defaultStacks ?? config?.maxStacks ?? baseMark.config.maxStacks
+    this.validateCounts()
+  }
+
+  validateCounts(): void {
+    this.assertValidCountWrites()
+    validateMarkConfigCounts(this.baseMark.config, 'Base mark')
+    validateMarkConfigCounts(this.config, 'Mark override')
+    requireBattleInteger(this.duration, 'Mark duration', -1)
+    const base = this.baseMark
+    const isStage = base instanceof BaseStatLevelMark
+    if (isStage) requireBattleInteger(base.initialLevel, 'Initial stat stage level')
+    requireBattleInteger(this.stack, 'Mark application stack', isStage ? undefined : 0)
   }
 
   overrideConfig(overrideConfig: Partial<MarkInstance['config']>) {
+    this.checkCountWrite(() => validateMarkConfigCounts(overrideConfig, 'Mark override'))
     this.config = {
       ...this.config,
       ...overrideConfig,
@@ -609,6 +764,7 @@ export class AddMarkContext extends Context {
   }
 
   setMaxStack(stack: number) {
+    this.checkCountWrite(() => requireBattleInteger(stack, 'Mark override maxStacks', 0))
     if (!this.config) this.config = {}
     this.config.maxStacks = stack
   }
@@ -662,16 +818,35 @@ export class RemoveMarkContext extends Context {
     public readonly parent:
       EffectContext<EffectTrigger> | DamageContext | AddMarkContext | TurnContext | StackContext | SwitchPetContext,
     public mark: MarkInstance,
+    public readonly reason: 'remove' | 'expiry' = 'remove',
   ) {
     super(parent)
     this.battle = parent.battle
   }
 }
 
-export class StackContext extends Context {
+export class StackContext extends PendingMarkContext {
   readonly type = 'stack'
   public readonly battle: Battle
   public available: boolean = true
+  private pendingStacks = 0
+  private pendingDuration = 0
+
+  get stacksAfter(): number {
+    return this.pendingStacks
+  }
+
+  set stacksAfter(value: number) {
+    this.pendingStacks = this.checkCountWrite(() => requireBattleInteger(value, 'Stack hook mark stack'))
+  }
+
+  get durationAfter(): number {
+    return this.pendingDuration
+  }
+
+  set durationAfter(value: number) {
+    this.pendingDuration = this.checkCountWrite(() => requireBattleInteger(value, 'Stack hook mark duration', -1))
+  }
 
   constructor(
     public readonly parent: AddMarkContext,
@@ -679,21 +854,23 @@ export class StackContext extends Context {
     public readonly incomingMark: MarkInstance,
     public readonly stacksBefore: number,
     public readonly durationBefore: number,
-    public stacksAfter: number,
-    public durationAfter: number,
+    stacksAfter: number,
+    durationAfter: number,
     public readonly stackStrategy: StackStrategy,
   ) {
     super(parent)
     this.battle = parent.battle
+    this.stacksAfter = stacksAfter
+    this.durationAfter = durationAfter
   }
 
   // 获取叠层变化量
   get stackChange(): number {
-    return this.stacksAfter - this.stacksBefore
+    return requireBattleInteger(this.stacksAfter - this.stacksBefore, 'Mark stack change')
   }
 
   get durationChange(): number {
-    return this.durationAfter - this.durationBefore
+    return requireBattleInteger(this.durationAfter - this.durationBefore, 'Mark duration change')
   }
 
   // 更新叠层后的值（允许effect修改）
@@ -706,25 +883,45 @@ export class StackContext extends Context {
   }
 }
 
-export class ConsumeStackContext extends Context {
+export class ConsumeStackContext extends PendingMarkContext {
   readonly type = 'consumeStack'
   public readonly battle: Battle
-  public available: boolean = true
+  private enabled = true
+  private pendingAmount = 0
+
+  get available(): boolean {
+    return this.enabled && !this.hasInvalidCountWrite
+  }
+
+  set available(value: boolean) {
+    this.enabled = value
+  }
+
+  get actualAmount(): number {
+    return this.pendingAmount
+  }
+
+  set actualAmount(value: number) {
+    this.pendingAmount = this.checkCountWrite(() => requireBattleInteger(value, 'Actual stack debit'))
+  }
 
   constructor(
     public readonly parent: EffectContext<EffectTrigger> | DamageContext,
     public readonly mark: MarkInstance,
     public readonly requestedAmount: number,
-    public actualAmount: number = 0,
+    actualAmount: number = 0,
     public readonly reason: 'effect' | 'modifier' | 'rule' | 'shield' = 'effect',
   ) {
     super(parent)
     this.battle = parent.battle
+    requireBattleInteger(requestedAmount, 'Requested stack debit')
+    this.actualAmount = actualAmount
   }
 
   // 允许效果修改实际消耗的数量
   setActualAmount(amount: number): void {
-    this.actualAmount = Math.max(0, Math.min(amount, this.mark.stack, this.requestedAmount))
+    const requested = this.checkCountWrite(() => requireBattleInteger(amount, 'Actual stack debit'))
+    this.actualAmount = Math.max(0, Math.min(requested, this.mark.stack, this.requestedAmount))
   }
 }
 

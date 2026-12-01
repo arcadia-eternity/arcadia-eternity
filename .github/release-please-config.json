@@ -58,6 +58,14 @@
           "type": "json",
           "path": "examples/ugc/slow/package.json",
           "jsonpath": "$.devDependencies[?(@property.startsWith('@arcadia-eternity/'))]"
+        },
+        {
+          "type": "generic",
+          "path": "packs/base/package.json"
+        },
+        {
+          "type": "generic",
+          "path": "examples/ugc/slow/package.json"
         }
       ]
     },

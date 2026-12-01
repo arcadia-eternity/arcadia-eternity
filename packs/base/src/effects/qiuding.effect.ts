@@ -2,6 +2,7 @@ import {
   actions,
   conditions,
   contexts,
+  damageFraction,
   defineEffects,
   EffectTrigger,
   numberParam,
@@ -12,6 +13,7 @@ import { effectGroup, type EffectLoadingContext } from '@arcadia-eternity/battle
 import { reflectedHalfHpLoss } from './damage-benefits.effect'
 import { skillDamageBonus, physicalDamage, nonEffectStrikeDamage } from './damage-conditions'
 import { defensePowerBonus, defenseHitCount } from './defense-scaling'
+import { legacyMultihit } from './legacy-multihit'
 import { activeOwnerMarks, ruleConsumedSourceMark, requireMark } from './mark-queries'
 import { nonStatusSkillUse } from './skill-queries'
 
@@ -96,7 +98,7 @@ export class QiudingEffects {
         triggers: [EffectTrigger.AfterUseSkillCheck],
         priority: 0,
         when: conditions.selfUsesSkill,
-        apply: contexts.skillUse.apply(ops.setMultihit(defHits)),
+        apply: contexts.skillUse.apply(legacyMultihit.setMultihit(defHits)),
       },
       effect_skill_raise_def_1_stage_10_percent: {
         triggers: [EffectTrigger.BeforeHit],
@@ -153,10 +155,10 @@ export class QiudingEffects {
         triggers: [EffectTrigger.OnDamageReplacement],
         when: incomingAttack,
         apply: contexts.damage.apply(
-          ops.preventDamage({
-            fraction: targets.ownerPet.first().map(pet => Math.min(1, pet.currentRage / 100)),
-            stacks: 1,
-          }),
+          ops.preventDamageFraction(
+            targets.ownerPet.first().map(pet => damageFraction(Math.min(1, pet.currentRage / 100))),
+            1,
+          ),
         ),
       },
       effect_mark_add_50_crit_rate_to_attacks_targeting_owner: {

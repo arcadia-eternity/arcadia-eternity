@@ -25,6 +25,21 @@ test('author references derive runtime fields from the installed parser and dist
   const skill = await authorReference({ topic: 'skills' })
   assert.ok(skill.schema.properties.behaviors)
   assert.match(skill.examples[0].text, /\$ref:/)
+  const mark = await authorReference({ topic: 'marks' })
+  assert.ok(mark.schema.properties.config.properties.durationClock)
+  assert.match(mark.notes.join('\n'), /scheduled normal action windows, including waiting and blocked actions/)
+  assert.match(mark.notes.join('\n'), /Forced switches and nested casts add no windows/)
+  assert.deepEqual(NativeMarkSchema.parse(YAML.parse(mark.examples[1].text)).config.durationClock, {
+    kind: 'petAction',
+    bind: 'owner',
+  })
+  assert.deepEqual(NativeMarkSchema.parse(YAML.parse(mark.examples[2].text)).config.durationClock, {
+    kind: 'globalRound',
+    start: 'nextRound',
+  })
+  assert.equal((await authorReference({ topic: 'marks', symbol: 'config.durationClock' })).path, '/api/mark-duration')
+  const clock = await authorReference({ symbol: 'MarkDurationClock' })
+  assert.match(clock.signature, /globalRound.+nextRound.+petAction.+playerAction/s)
   await assert.rejects(authorReference({ topic: '../../package.json' }), { code: 'REFERENCE_UNKNOWN' })
 })
 
@@ -160,7 +175,11 @@ test('SDK symbols cover dispatched triggers and preserve the actual frame and do
   assert.match((await authorReference({ symbol: 'ops.addMark' })).signature, /BaseMark.*Operator/)
   assert.match(
     (await authorReference({ symbol: 'ops.bindAttribute' })).signature,
-    /AttributeBindingOptions.*Operator<Pet>/,
+    /CheckedAttributeBinding.*Operator<Pet>/,
+  )
+  assert.match(
+    (await authorReference({ symbol: 'attributeModifierPoints' })).signature,
+    /number.*AttributeModifierPoints/,
   )
   assert.match((await authorReference({ symbol: 'ParameterCatalog.addressOf' })).signature, /string/)
   assert.match((await authorReference({ symbol: 'EffectFrame.ops.modifyDamage' })).signature, /DamageContext/)
@@ -190,7 +209,7 @@ test('every trigger example type-checks against the content SDK entry', async ()
   const { nativeEffectTriggers } = await import('@arcadia-eternity/battle/authoring')
   const { fileURLToPath } = await import('node:url')
   const source = [
-    "import { effect, on, EffectTrigger, type NativeEffectContext, type EffectModuleContext, conditions, defineCodeEffect, numberParam, targets, ops } from '@arcadia-eternity/content-sdk'",
+    "import { effect, on, EffectTrigger, type NativeEffectContext, type EffectModuleContext, attributeModifierPoints, conditions, defineCodeEffect, numberParam, targets, ops } from '@arcadia-eternity/content-sdk'",
   ]
   for (const trigger of nativeEffectTriggers) {
     const event = await authorReference({ symbol: 'EffectTrigger.' + trigger })

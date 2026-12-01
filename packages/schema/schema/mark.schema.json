@@ -4,74 +4,54 @@
   "items": {
     "type": "object",
     "properties": {
-      "id": {
-        "type": "string",
-        "minLength": 1
-      },
+      "id": { "type": "string", "minLength": 1 },
       "config": {
         "type": "object",
         "properties": {
-          "duration": {
-            "default": -1,
-            "type": "number"
+          "duration": { "default": -1, "type": "number" },
+          "durationClock": {
+            "anyOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "kind": { "type": "string", "const": "globalRound" },
+                  "start": { "type": "string", "const": "nextRound" }
+                },
+                "required": ["kind"],
+                "additionalProperties": false
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "kind": { "type": "string", "enum": ["petAction", "playerAction"] },
+                  "bind": { "type": "string", "enum": ["owner", "source"] }
+                },
+                "required": ["kind", "bind"],
+                "additionalProperties": false,
+                "description": "Counts eligible scheduled normal action windows, including waits, failures and cancellations. petAction with owner follows the initial target pet. Both source clocks and playerAction with owner follow a side across switches. A benched holder pauses petAction, while playerAction can still tick. Forced switches and nested casts add no windows."
+              }
+            ]
           },
-          "persistent": {
-            "default": true,
-            "type": "boolean"
-          },
-          "maxStacks": {
-            "default": 1,
-            "type": "integer",
-            "minimum": -9007199254740991,
-            "maximum": 9007199254740991
-          },
-          "stackable": {
-            "default": false,
-            "type": "boolean"
-          },
+          "persistent": { "default": true, "type": "boolean" },
+          "defaultStacks": { "type": "integer", "minimum": 0, "maximum": 9007199254740991 },
+          "maxStacks": { "default": 1, "type": "integer", "minimum": -9007199254740991, "maximum": 9007199254740991 },
+          "stackable": { "default": false, "type": "boolean" },
           "stackStrategy": {
             "default": "extend",
             "type": "string",
             "enum": ["stack", "refresh", "extend", "max", "replace", "none", "remove"]
           },
-          "destroyable": {
-            "default": true,
-            "type": "boolean"
-          },
-          "isShield": {
-            "default": false,
-            "type": "boolean"
-          },
-          "keepOnSwitchOut": {
-            "default": false,
-            "type": "boolean"
-          },
-          "transferOnSwitch": {
-            "default": false,
-            "type": "boolean"
-          },
-          "inheritOnFaint": {
-            "default": false,
-            "type": "boolean"
-          },
-          "mutexGroup": {
-            "type": "string"
-          }
+          "destroyable": { "default": true, "type": "boolean" },
+          "isShield": { "default": false, "type": "boolean" },
+          "keepOnSwitchOut": { "default": false, "type": "boolean" },
+          "transferOnSwitch": { "default": false, "type": "boolean" },
+          "inheritOnFaint": { "default": false, "type": "boolean" },
+          "mutexGroup": { "type": "string" }
         },
         "additionalProperties": {}
       },
-      "tags": {
-        "type": "array",
-        "items": {
-          "type": "string"
-        }
-      },
-      "effect": {
-        "type": "array",
-        "items": {
-          "type": "string"
-        }
-      }
+      "tags": { "default": [], "type": "array", "items": { "type": "string" } },
+      "effect": { "default": [], "type": "array", "items": { "type": "string" } }
     },
     "required": ["id"]
   }

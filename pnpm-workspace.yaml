@@ -17,7 +17,6 @@ catalog:
   '@typescript/native-preview': 7.0.0-dev.20260707.2
   typescript: 'npm:typescript-native-bridge@6.0.3-bridge.19.tsgo.7.0.2'
   nanoid: 6.0.2
-  '@sinclair/typebox': 0.34.52
   vitest: 5.1.0
   '@types/node': 26.6.6
   jsondiffpatch: 0.7.7
@@ -25,6 +24,8 @@ catalog:
   rxjs: 7.8.2
   'socket.io-client': 4.8.4
   i18next: 27.1.0
+  type-fest: 6.0.3
+  zod: 4.6.7
 linkWorkspacePackages: true
 minimumReleaseAgeExclude:
   - '@typescript-eslint/eslint-plugin@8.72.3-alpha.6'
@@ -39,6 +40,9 @@ minimumReleaseAgeExclude:
   - '@typescript-eslint/visitor-keys@8.72.3-alpha.6'
   - typescript-eslint@8.72.3-alpha.6
   - seer2-pet-animator@0.0.38
+# electron-builder loads the CJS signer. Bound binary probes and skip pnpm symlink aliases.
+patchedDependencies:
+  '@electron/osx-sign@1.3.3': packages/web-ui/patches/electron-osx-sign.patch
 overrides:
   # Keep the classic TypeScript API surface while running type checks on tsgo.
   typescript: 'npm:typescript-native-bridge@6.0.3-bridge.19.tsgo.7.0.2'

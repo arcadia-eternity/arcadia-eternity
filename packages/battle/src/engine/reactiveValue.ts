@@ -1,3 +1,5 @@
+import { ExecutionBudgetExceeded } from './execution/budget'
+
 /** Synchronous battle values. No event streams, timers, schedulers or async producers. */
 export interface ValueSubscription {
   unsubscribe(): void
@@ -23,11 +25,16 @@ export function isStrictValueRead(): boolean {
 }
 
 /** Capture a result without retaining the captured inputs as live dependencies. */
-export function untracked<T>(read: () => T): T {
+export function untracked<T>(read: () => T, trackOnFault?: (error: unknown) => boolean): T {
   const previous = collecting
-  collecting = undefined
+  const faultDependencies = trackOnFault && previous ? new Set<ReactiveValue<unknown>>() : undefined
+  collecting = faultDependencies
   try {
     return read()
+  } catch (error) {
+    if (previous && faultDependencies && trackOnFault?.(error))
+      for (const dependency of faultDependencies) previous.add(dependency)
+    throw error
   } finally {
     collecting = previous
   }
@@ -37,7 +44,7 @@ export abstract class ReactiveValue<T> {
   private listeners = new Set<() => void>()
   private ended = false
   protected abstract read(): T
-  protected observed(): void {}
+  protected observed(_trackFault: boolean): void {}
   protected unobserved(): void {}
 
   get value(): T {
@@ -47,11 +54,11 @@ export abstract class ReactiveValue<T> {
   }
 
   /** Invalidations carry no cached payload: derived reads always see current inputs. */
-  watch(listener: () => void): () => void {
+  watch(listener: () => void, trackFault = false): () => void {
     if (this.ended) return () => {}
     this.listeners.add(listener)
     try {
-      if (this.listeners.size === 1) this.observed()
+      if (this.listeners.size === 1) this.observed(trackFault)
     } catch (error) {
       this.listeners.delete(listener)
       this.unobserved()
@@ -138,7 +145,14 @@ class DerivedValue<T> extends ReactiveValue<T> {
     this.evaluating = true
     collecting = dependencies
     try {
-      const result = this.calculate()
+      let result: T
+      try {
+        result = this.calculate()
+      } catch (error) {
+        // The new branch must retain its dependencies even before it can produce a value.
+        if (this.observerCount && !(error instanceof ExecutionBudgetExceeded)) this.connect(dependencies, true)
+        throw error
+      }
       if (this.observerCount) this.connect(dependencies)
       return result
     } finally {
@@ -146,14 +160,19 @@ class DerivedValue<T> extends ReactiveValue<T> {
       this.evaluating = false
     }
   }
-  protected observed(): void {
-    this.read()
+  protected observed(trackFault: boolean): void {
+    try {
+      this.read()
+    } catch (error) {
+      // Dependency watches only need invalidations. Value reads still surface the fault.
+      if (!trackFault || error instanceof ExecutionBudgetExceeded) throw error
+    }
   }
   protected unobserved(): void {
     for (const stop of this.stops.values()) stop()
     this.stops.clear()
   }
-  private connect(dependencies: Set<ReactiveValue<unknown>>): void {
+  private connect(dependencies: Set<ReactiveValue<unknown>>, trackFault = false): void {
     for (const [dependency, stop] of this.stops) {
       if (!dependencies.has(dependency)) {
         stop()
@@ -161,11 +180,15 @@ class DerivedValue<T> extends ReactiveValue<T> {
       }
     }
     for (const dependency of dependencies) {
-      if (!this.stops.has(dependency))
+      if (this.stops.has(dependency) || (dependency instanceof DerivedValue && dependency.evaluating)) continue
+      try {
         this.stops.set(
           dependency,
-          dependency.watch(() => this.changed()),
+          dependency.watch(() => this.changed(), true),
         )
+      } catch (error) {
+        if (!trackFault || error instanceof ExecutionBudgetExceeded) throw error
+      }
     }
   }
 }
@@ -198,7 +221,7 @@ export function describeValue<T>(value: ReactiveValue<T>, recipe: ValueRecipe): 
 export function getValueRecipe(value: ReactiveValue<unknown>): ValueRecipe | undefined {
   return recipes.get(value)
 }
-export type ValueProjection = 'add' | 'multiply' | 'divide' | 'min' | 'max' | 'sum' | 'average' | 'stage'
+export type ValueProjection = 'add' | 'multiply' | 'divide' | 'min' | 'max' | 'sum' | 'average' | 'stage' | 'absolute'
 export function projectValue(
   value: ReactiveValue<unknown>,
   operation: ValueProjection,
@@ -214,6 +237,8 @@ export function projectValue(
       if (operation === 'sum') return (input as number[]).reduce((a, b) => a + b, 0)
       const n = Number(input)
       switch (operation) {
+        case 'absolute':
+          return Math.abs(n)
         case 'add':
           return n + operand
         case 'multiply':

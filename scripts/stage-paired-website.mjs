@@ -6,7 +6,7 @@ import { fileURLToPath } from 'node:url'
 export async function verifyPairedWebsite(root) {
   const pack = JSON.parse(await readFile(new URL('pack.json', root), 'utf8'))
   const presentation = JSON.parse(await readFile(new URL(pack.presentation, root), 'utf8'))
-  const paths = ['index.html', 'pack-lock.yaml', pack.presentation]
+  const paths = ['index.html', pack.presentation]
   if (pack.content)
     paths.push(pack.content, 'dist/catalog.json', 'environment/catalog.json', 'environment/runtime.json')
   for (const files of Object.values(pack.data)) {
@@ -47,7 +47,7 @@ export async function stagePairedWebsite(source, root, version) {
   const sourcePath = fileURLToPath(source)
   const targetPath = fileURLToPath(root)
   for (const entry of await readdir(sourcePath)) {
-    if (entry === 'arcadia-server' || entry.startsWith('.')) continue
+    if (entry === 'arcadia-server' || entry === 'pack-lock.yaml' || entry.startsWith('.')) continue
     await cp(join(sourcePath, entry), join(targetPath, entry), { recursive: true })
   }
   await writeFile(

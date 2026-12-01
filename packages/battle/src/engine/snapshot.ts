@@ -15,6 +15,7 @@ import {
   PlayerAttributeSystem,
   Modifier,
   type AttributeData,
+  type AttributeNumericPolicy,
 } from './attributeSystem'
 import { ConfigSystem, ConfigModifier } from './config'
 import { PhaseManager, PhaseState } from './phase'
@@ -23,6 +24,8 @@ import { TransformationSystem } from './transformation'
 import { createChildLogger } from './logger'
 import { ExecutionBudget } from './execution/budget'
 import { GameRng } from './rng'
+import { requireBattleInteger, validateMarkConfigCounts } from './numericDomain'
+import { validateMultihit } from './multihit'
 import {
   Signal,
   ReactiveValue,
@@ -31,10 +34,13 @@ import {
   getValueRecipe,
   projectValue,
   combineValues,
+  withValueReadGuard,
   type ValueRecipe,
   type ValueProjection,
 } from './reactiveValue'
 import { getCleanupBinding, getModifierCleanup, describeCleanup } from './snapshotBindings'
+import { assertDeferredMarkClock, hasOpenMarkActions, startsNextRound, usesPetWindow } from './markClock'
+import { MarkDurationClockSchema } from './content/schema/mark'
 import { bindValue, RestoredBoundValue, validateBindingState, type BoundValue } from './values/binding'
 import { bindingEntity, bindingOwner, type BindingTarget } from './values/dependencies'
 import type { ValueDefinition, BindingState } from './values/plan'
@@ -46,9 +52,12 @@ interface Node {
   kind: string
   fields: Record<string, Encoded>
 }
+const numericRulesRevision = 1
+
 export interface BattleSnapshot {
   format: 'arcadia.v1.battle-snapshot'
   version: 1
+  numericRulesRevision: typeof numericRulesRevision
   boundary?: 'initial' | 'switch' | 'team-selection'
   catalog: string
   root: Encoded
@@ -225,7 +234,9 @@ function validateRecipe(recipe: ValueRecipe, catalog: SnapshotCatalog): void {
     case 'project':
       if (
         recipe.input instanceof ReactiveValue &&
-        ['add', 'multiply', 'divide', 'min', 'max', 'sum', 'average', 'stage'].includes(recipe.operation as string) &&
+        ['add', 'multiply', 'divide', 'min', 'max', 'sum', 'average', 'stage', 'absolute'].includes(
+          recipe.operation as string,
+        ) &&
         typeof recipe.operand === 'number' &&
         Number.isFinite(recipe.operand) &&
         !(recipe.operation === 'divide' && recipe.operand === 0)
@@ -306,13 +317,13 @@ const ledger = {
   MarkInstanceImpl: {
     ctor: MarkInstanceImpl,
     fields:
-      'base deferredDamage instanceParams suppression owner id effects temporaryEffects config tags attributeSystem attributeModifierCleanups',
+      'base deferredDamage actionClock firstEligibleRound instanceParams suppression owner id effects temporaryEffects config tags attributeSystem attributeModifierCleanups',
     runtime: 'emitter',
   },
   StatLevelMarkInstanceImpl: {
     ctor: StatLevelMarkInstanceImpl,
     fields:
-      'base deferredDamage instanceParams suppression owner id effects temporaryEffects config tags attributeSystem attributeModifierCleanups modifierCleanupFn statLevelAttributeSystem stageMultiplier$',
+      'base deferredDamage actionClock firstEligibleRound instanceParams suppression owner id effects temporaryEffects config tags attributeSystem attributeModifierCleanups modifierCleanupFn statLevelAttributeSystem stageMultiplier$',
     runtime: 'emitter',
   },
   BaseSkill: {
@@ -322,7 +333,11 @@ const ledger = {
     runtime: '',
   },
   BaseMark: { ctor: BaseMark, fields: 'id effects config tags', runtime: '' },
-  BaseStatLevelMark: { ctor: BaseStatLevelMark, fields: 'id effects config tags statType initialLevel', runtime: '' },
+  BaseStatLevelMark: {
+    ctor: BaseStatLevelMark,
+    fields: 'id effects config tags statType initialLevel',
+    runtime: 'initialStageLevel',
+  },
   Modifier: {
     ctor: Modifier,
     fields: 'durationType id type priority source phaseTypeSpec value minBound maxBound extraCleanups followsMarkOwner',
@@ -345,18 +360,44 @@ function readFields(object: object, kind: LedgerKind): Record<string, unknown> {
     allowed = new Set(`${spec.fields} ${spec.runtime}`.split(' '))
   for (const key of Object.keys(object))
     if (!allowed.has(key)) throw new Error(`Unsupported snapshot field ${kind}.${key}`)
-  return Object.fromEntries(
+  const fields = Object.fromEntries(
     spec.fields
       .split(' ')
       .filter(key => Object.hasOwn(object, key))
       .map(key => [key, Reflect.get(object, key)]),
   )
+  if (object instanceof BaseStatLevelMark) fields.initialLevel = object.initialLevel
+  return fields
 }
 function set(object: object, fields: Record<string, unknown>) {
   for (const [key, value] of Object.entries(fields))
     Object.defineProperty(object, key, { value, writable: true, enumerable: true, configurable: true })
 }
+
+type AttributeSnapshot = ReturnType<AttributeSystem<AttributeData>['exportSnapshotState']>
+
+function validateSnapshotCounts(value: unknown, stateOf: (store: AttributeSystem<AttributeData>) => AttributeSnapshot) {
+  if (value instanceof Pet) requireBattleInteger(value.lastSkillUsedTimes, 'Snapshot consecutive skill uses', 0)
+  if (value instanceof BaseSkill || value instanceof SkillInstance)
+    validateMultihit(value.multihit, 'Snapshot multihit')
+  if (value instanceof BaseMark || value instanceof MarkInstanceImpl)
+    validateMarkConfigCounts(value.config, 'Snapshot mark config')
+  if (value instanceof BaseStatLevelMark) requireBattleInteger(value.initialLevel, 'Snapshot initial stat stage level')
+  if (value instanceof MarkInstanceImpl) {
+    const { base, fallback } = stateOf(value.attributeSystem as AttributeSystem<AttributeData>)
+    requireBattleInteger(base.get('stack'), 'Snapshot mark stack', 0)
+    requireBattleInteger(base.get('duration'), 'Snapshot mark duration', -1)
+    if (fallback.has('stack')) requireBattleInteger(fallback.get('stack'), 'Snapshot mark stack fallback', 0)
+    if (fallback.has('duration')) requireBattleInteger(fallback.get('duration'), 'Snapshot mark duration fallback', -1)
+  }
+  if (value instanceof StatLevelMarkInstanceImpl) {
+    const { base, fallback } = stateOf(Reflect.get(value, 'statLevelAttributeSystem'))
+    requireBattleInteger(base.get('level'), 'Snapshot stat stage level')
+    if (fallback.has('level')) requireBattleInteger(fallback.get('level'), 'Snapshot stat stage level fallback')
+  }
+}
 function assertBoundary(battle: Battle, boundary: BattleSnapshot['boundary']) {
+  if (hasOpenMarkActions(battle)) throw new Error('Snapshot cannot discard a resolving action window')
   const initial = boundary === 'initial',
     team = boundary === 'team-selection'
   if (
@@ -411,6 +452,7 @@ export function snapshotBattle(
     if (typeof value !== 'object' && typeof value !== 'function') throw new Error('Unsupported snapshot value')
     const known = ids.get(value)
     if (known !== undefined) return { ref: known }
+    validateSnapshotCounts(value, store => store.exportSnapshotState())
     const id = nodes.length
     ids.set(value, id)
     const node: Node = { kind: '', fields: {} }
@@ -485,6 +527,7 @@ export function snapshotBattle(
   const result: BattleSnapshot = {
     format: 'arcadia.v1.battle-snapshot',
     version: 1,
+    numericRulesRevision,
     ...(boundary ? { boundary } : {}),
     catalog: catalog.revision,
     root: encode(battle),
@@ -607,7 +650,11 @@ export function restoreBattle(input: unknown, catalog: SnapshotCatalog): Battle 
       const object = objects[index] as object
       const fields = Object.fromEntries(Object.entries(node.fields).map(([key, value]) => [key, decode(value)]))
       if (node.kind === 'Battle' && fields.individualValueMax === undefined) fields.individualValueMax = 31
-      if (node.kind in ledger || node.kind === 'object' || node.kind === 'dictionary' || node.kind === 'array')
+      if (node.kind === 'BaseStatLevelMark') {
+        // The wire field predates the typed accessor.
+        const { initialLevel, ...base } = fields
+        set(object, { ...base, initialStageLevel: initialLevel })
+      } else if (node.kind in ledger || node.kind === 'object' || node.kind === 'dictionary' || node.kind === 'array')
         set(object, fields)
       if (node.kind === 'signal') {
         ;(object as Signal<unknown>).next(fields.value)
@@ -630,6 +677,19 @@ export function restoreBattle(input: unknown, catalog: SnapshotCatalog): Battle 
         for (const value of decode(node.fields.values) as unknown[]) (objects[index] as Set<unknown>).add(value)
     })
     // Validate descriptions on the hydrated graph before any runtime registration.
+    const attributeStates = new Map(attributes.map(({ object, state }) => [object, state]))
+    const markPolicies = new Map<AttributeSystem<AttributeData>, AttributeNumericPolicy>()
+    for (const object of objects) {
+      validateSnapshotCounts(object, store => {
+        const state = attributeStates.get(store)
+        if (!state) throw new Error('Missing snapshot mark attribute state')
+        return state
+      })
+      if (object instanceof MarkInstanceImpl)
+        markPolicies.set(object.attributeSystem as AttributeSystem<AttributeData>, 'mark')
+      if (object instanceof StatLevelMarkInstanceImpl)
+        markPolicies.set(Reflect.get(object, 'statLevelAttributeSystem'), 'stage')
+    }
     for (const node of snapshot.nodes) {
       if (node.kind === 'value') validateRecipe(decode(node.fields.recipe) as ValueRecipe, catalog)
       if (node.kind === 'cleanup') validateCleanup(decode(node.fields.binding) as Record<string, unknown>)
@@ -696,7 +756,7 @@ export function restoreBattle(input: unknown, catalog: SnapshotCatalog): Battle 
       battle.assertSwitchSnapshotState()
       battle.timerManager.assertSwitchSnapshotSafe()
     }
-    for (const { object, state } of attributes) object.restoreSnapshotBase(state, battle.id)
+    for (const { object, state } of attributes) object.restoreSnapshotBase(state, battle.id, markPolicies.get(object))
     for (const restore of deferred) restore()
     const ownedValues = new Set<ReactiveValue<unknown>>()
     for (const { object, state } of attributes) {
@@ -775,6 +835,42 @@ export function restoreBattle(input: unknown, catalog: SnapshotCatalog): Battle 
     for (const object of objects)
       if (object instanceof MarkInstanceImpl) {
         if (object.deferredDamage !== undefined) object.deferredDamage = readDeferredDamage(object.deferredDamage)
+        const clock = MarkDurationClockSchema.optional().parse(object.config.durationClock)
+        let binding = object.actionClock
+        const firstRound = object.firstEligibleRound
+        if (startsNextRound(clock)) {
+          if (
+            firstRound === undefined ||
+            !Number.isSafeInteger(firstRound) ||
+            firstRound < 1 ||
+            firstRound > battle.currentTurn + 1
+          )
+            throw new Error('Invalid first eligible round for a mark duration clock')
+        } else if (firstRound !== undefined) {
+          throw new Error('Unexpected first eligible round for a mark duration clock')
+        }
+        if (!clock || clock.kind === 'globalRound') {
+          if (binding !== undefined) throw new Error('Unexpected action duration clock binding')
+        } else {
+          const playerIds: string[] = [battle.playerA.id, battle.playerB.id]
+          if (
+            !binding ||
+            Object.keys(binding).length !== 2 ||
+            binding.kind !== clock.kind ||
+            typeof binding.actorId !== 'string'
+          )
+            throw new Error('Invalid action duration clock binding')
+          let actorId = binding.actorId
+          if (clock.kind === 'petAction' && clock.bind === 'source' && !playerIds.includes(actorId)) {
+            // Snapshots from before scheduled windows stored the applying pet here.
+            actorId = battle.petMap.get(actorId)?.owner?.id ?? actorId
+          }
+          if (usesPetWindow(clock) ? !battle.petMap.has(actorId) : !playerIds.includes(actorId))
+            throw new Error('Invalid action duration clock binding')
+          binding = Object.freeze({ kind: binding.kind, actorId })
+          object.actionClock = binding
+        }
+        if (object.deferredDamage) assertDeferredMarkClock(battle, object.deferredDamage, clock, binding)
         const params = normalizeMarkInstanceParams(object.base, object.instanceParams)
         if (!sameMarkInstanceParams(params, object.instanceParams)) throw new Error('Invalid mark instance parameters')
         const contract = markParameterContract(object.base)
@@ -829,6 +925,27 @@ export function restoreBattle(input: unknown, catalog: SnapshotCatalog): Battle 
           })
         }
       }
+    // Validate live chains after restoration without charging the saved turn's budget.
+    battle.executionBudget.run(battle.currentTurn, () => {
+      withValueReadGuard(
+        () => {},
+        () => {
+          for (const { object, state } of attributes)
+            for (const [key, modifiers] of state.modifiers)
+              if (modifiers.length) void object.getAttribute$(String(key)).value
+          for (const { object, state } of configs) {
+            for (const key of state.global.keys()) object.get(key)
+            for (const [scope, entries] of state.scopedModifiers)
+              for (const key of entries.keys()) object.get(key, scope)
+          }
+          for (const object of objects) {
+            if (!(object instanceof MarkInstanceImpl) || !object.isActive) continue
+            requireBattleInteger(object.stack, 'Snapshot effective mark stack', 0)
+            requireBattleInteger(object.duration, 'Snapshot effective mark duration', -1)
+          }
+        },
+      )
+    })
     battle.executionBudget.assertActive()
     set(battle, { executionBudget: savedBudget })
     Reflect.deleteProperty(battle, 'executionBudgetState')
@@ -905,6 +1022,9 @@ function validateSnapshot(input: unknown, catalog: SnapshotCatalog): BattleSnaps
     s.nodes.length > 100000
   )
     throw new Error('Unsupported snapshot format/version/catalog')
+  if (s.numericRulesRevision === undefined)
+    throw new Error('Legacy Battle snapshot has no numeric rules revision and cannot be restored')
+  if (s.numericRulesRevision !== numericRulesRevision) throw new Error('Unsupported snapshot numeric rules revision')
   if (s.catalog !== catalog.revision) throw new Error('Snapshot content revision mismatch')
   const valid = new Set([
     ...kinds,
@@ -974,7 +1094,11 @@ function validateSnapshot(input: unknown, catalog: SnapshotCatalog): BattleSnaps
         if (sequence !== undefined && (typeof sequence !== 'number' || !Number.isSafeInteger(sequence) || sequence < 0))
           throw new Error('Invalid snapshot event sequence')
       }
-      if (node.kind === 'MarkInstanceImpl' || node.kind === 'StatLevelMarkInstanceImpl') optional.add('deferredDamage')
+      if (node.kind === 'MarkInstanceImpl' || node.kind === 'StatLevelMarkInstanceImpl') {
+        optional.add('deferredDamage')
+        optional.add('actionClock')
+        optional.add('firstEligibleRound')
+      }
       if (['SkillInstance', 'MarkInstanceImpl', 'StatLevelMarkInstanceImpl'].includes(node.kind))
         optional.add('temporaryEffects')
       if (spec.fields.split(' ').some(key => !optional.has(key) && !Object.hasOwn(node.fields, key)))

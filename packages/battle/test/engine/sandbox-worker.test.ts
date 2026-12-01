@@ -165,7 +165,13 @@ function small(source = 'export function createEffects(){return []}'): SandboxBa
         {
           namespace: 'test',
           role: 'behaviors',
-          artifact: { format: 'arcadia.effect-module', version: 1, sdkApi: 4, packageId: 'test', source },
+          artifact: {
+            format: 'arcadia.effect-module',
+            version: 1,
+            sdkApi: authoringSdk.effectSdkApiVersion,
+            packageId: 'test',
+            source,
+          },
         },
       ],
     },

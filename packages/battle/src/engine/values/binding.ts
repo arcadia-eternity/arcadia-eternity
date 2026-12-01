@@ -2,7 +2,7 @@ import { nanoid } from 'nanoid'
 import { checkConfigRead, type ConfigReadDependency } from '../config'
 import { ExecutionBudgetExceeded } from '../execution/budget'
 import { derived, ReactiveValue, describeValue, checkValueRead, getValueRecipe } from '../reactiveValue'
-import { Modifier, DurationType } from '../attributeSystem'
+import { AttributeModifierInvariantError, Modifier, DurationType } from '../attributeSystem'
 import type { MarkInstance } from '../mark'
 import { Pet } from '../pet'
 import type { SkillInstance } from '../skill'
@@ -33,6 +33,11 @@ export class BoundValue extends ReactiveValue<number> {
       const changed =
         result.ok !== this.result.ok ||
         (result.ok && this.result.ok && result.value !== this.result.value) ||
+        (!result.ok &&
+          !this.result.ok &&
+          result.error !== this.result.error &&
+          (result.error instanceof AttributeModifierInvariantError ||
+            this.result.error instanceof AttributeModifierInvariantError)) ||
         currentDependencies.size !== this.publishedDependencies.size ||
         [...currentDependencies].some(value => !this.publishedDependencies.has(value))
       this.publishedDependencies = currentDependencies
@@ -43,9 +48,9 @@ export class BoundValue extends ReactiveValue<number> {
       this.stop = this.calculation.watch(refresh)
       refresh()
       if (
-        !restoring &&
         !this.result.ok &&
-        !(allowInitialMissing && this.result.error instanceof BindingInputUnavailable)
+        (this.result.error instanceof AttributeModifierInvariantError ||
+          (!restoring && !(allowInitialMissing && this.result.error instanceof BindingInputUnavailable)))
       )
         throw this.result.error
     } catch (error) {
@@ -57,12 +62,17 @@ export class BoundValue extends ReactiveValue<number> {
     return this.result.ok ? undefined : this.result.error
   }
   override get isAvailable(): boolean {
-    return super.isAvailable && !this.isComplete && this.result.ok
+    // An active invariant fault must reach the consumer on read instead of detaching the contribution.
+    return (
+      super.isAvailable &&
+      !this.isComplete &&
+      (this.result.ok || this.result.error instanceof AttributeModifierInvariantError)
+    )
   }
   protected read(): number {
+    if (!this.result.ok) throw this.result.error
     for (const dependency of this.dependencies) checkValueRead(dependency)
     for (const dependency of this.configDependencies) checkConfigRead(dependency.config, dependency.key)
-    if (!this.result.ok) throw this.result.error
     return this.result.value
   }
   override complete(): void {
@@ -103,7 +113,10 @@ export function bindValue<A>(
             configDependencies,
           ),
         )
-        if (!Number.isFinite(value)) throw new Error('Non-finite bound value')
+        if (!Number.isFinite(value)) {
+          if ('attribute' in target) throw new AttributeModifierInvariantError('Non-finite bound attribute value')
+          throw new Error('Non-finite bound value')
+        }
         return { ok: true, value }
       } catch (error) {
         if (error instanceof ExecutionBudgetExceeded) throw error

@@ -21,7 +21,7 @@ export function makeDeferredScenario(
     sourcePolicy?: 'any' | 'active' | 'alive'
     capturePower?: boolean
     stackStrategy?: StackStrategy
-    hits?: number
+    hits?: 1 | 2
   } = {},
 ) {
   const mark = new BaseMark('fixture/future-sight-mark' as baseMarkId, [], {

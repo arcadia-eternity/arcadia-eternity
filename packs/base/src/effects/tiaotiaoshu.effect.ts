@@ -1,15 +1,7 @@
-import {
-  conditions,
-  contexts,
-  defineEffects,
-  EffectTrigger,
-  ops,
-  targets,
-  type Condition,
-} from '@arcadia-eternity/battle/authoring'
+import { conditions, contexts, defineEffects, EffectTrigger, ops, targets } from '@arcadia-eternity/battle/authoring'
 import { effectGroup, type EffectLoadingContext } from '@arcadia-eternity/battle/effect-loading'
 import { skillDamageBonus, physicalOrSpecialDamage } from './damage-conditions'
-import { requireMark } from './mark-queries'
+import { requireMark, sourceMarkOnNextRound } from './mark-queries'
 
 const SPEED_UP = 'mark_biansu'
 const GUARD_COUNTER = 'mark_yishouzhuangong'
@@ -23,9 +15,6 @@ const usesOtherMove = contexts.skillUse.condition((_, uses) =>
   uses.some(use => use.skill.baseId !== 'skill_biansutuji'),
 )
 const firstMove = conditions.firstSkillThisTurn
-
-const markDuration = (predicate: (duration: number) => boolean): Condition =>
-  targets.sourceMark.condition((_, marks) => marks.some(mark => predicate(mark.duration)))
 
 function firstMovePowerMultiplier(multiplier: number) {
   return {
@@ -144,21 +133,13 @@ export class TiaotiaoshuEffects {
       effect_mark_reduce_incoming_attack_damage_50_percent_before_last_turn: {
         triggers: [EffectTrigger.OnBeforeCalculateDamage] as const,
         priority: 0,
-        when: conditions.all(
-          conditions.selfBeDamaged,
-          physicalOrSpecialDamage,
-          markDuration(duration => duration > 1),
-        ),
+        when: conditions.all(conditions.selfBeDamaged, physicalOrSpecialDamage, conditions.not(sourceMarkOnNextRound)),
         apply: contexts.damage.apply(ops.modifyDamage({ percent: -50, delta: 0 })),
       },
       effect_mark_amplify_outgoing_attack_damage_50_percent_on_last_turn: {
         triggers: [EffectTrigger.OnBeforeCalculateDamage] as const,
         priority: 0,
-        when: conditions.all(
-          conditions.selfUsesSkill,
-          physicalOrSpecialDamage,
-          markDuration(duration => duration <= 1),
-        ),
+        when: conditions.all(conditions.selfUsesSkill, physicalOrSpecialDamage, sourceMarkOnNextRound),
         apply: contexts.damage.apply(ops.modifyDamage({ percent: 50, delta: 0 })),
       },
       effect_mark_evade_targeted_physical_skill_after_check: {

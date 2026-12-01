@@ -62,7 +62,7 @@ it.each(['resolve', 'load'] as const)(
         expect(artifact).toMatchObject({
           format: 'arcadia.effect-module',
           version: 1,
-          sdkApi: 4,
+          sdkApi: 5,
           packageId: '@fixture/content',
         })
         expect(artifact.source).toContain('windows-artifact')

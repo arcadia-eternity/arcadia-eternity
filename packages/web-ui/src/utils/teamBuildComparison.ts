@@ -1,6 +1,7 @@
-import { Value } from '@sinclair/typebox/value'
+import { canonical } from '@arcadia-eternity/local-profile'
 import {
   canUseEnhancementStage,
+  floorNonnegativeBattleInteger,
   scaledIndividualValues,
   resolveEnvironmentMechanics,
   trainingStatSteps,
@@ -14,11 +15,12 @@ export const statList = Object.keys(statNames) as StatKey[]
 
 export function buildStatSteps(
   pet: PetSchemaType | null,
-  game: ReturnType<typeof useGameDataStore>,
+  game: Pick<ReturnType<typeof useGameDataStore>, 'getSpecies' | 'getNature' | 'getEnhancement' | 'rules'>,
   keys: readonly StatKey[] = statList,
 ) {
-  const stats: Partial<Record<StatKey, ReturnType<typeof trainingStatSteps>>> = {}
+  const stats: Partial<Record<StatKey, { total: number; steps?: ReturnType<typeof trainingStatSteps> }>> = {}
   if (!pet) return stats
+  if (pet.maxHp !== undefined && keys.includes('hp')) stats.hp = { total: floorNonnegativeBattleInteger(pet.maxHp) }
   const species = game.getSpecies(pet.species)
   const nature = game.getNature(pet.nature)
   const policy = game.rules?.mechanics?.enhancement
@@ -28,7 +30,8 @@ export function buildStatSteps(
   const active = stage && canUseEnhancementStage(policy, species, pet.level, stage)
   const ivs = scaledIndividualValues(pet, resolveEnvironmentMechanics(game.rules).individualValues.max)
   for (const stat of keys) {
-    stats[stat] = trainingStatSteps(
+    if (stats[stat]) continue
+    const steps = trainingStatSteps(
       stat,
       species.baseStats[stat],
       pet.level,
@@ -37,6 +40,7 @@ export function buildStatSteps(
       nature.multipliers[stat],
       active ? stage.bonus[stat] : 0,
     )
+    stats[stat] = { total: steps.total, steps }
   }
   return stats
 }
@@ -71,7 +75,7 @@ export function buildDifferences(before: PetSchemaType, after: PetSchemaType, fo
             after: String(after[key][stat]),
           })
       }
-    } else if (!Value.Equal(before[key], after[key])) {
+    } else if (canonical(before[key]) !== canonical(after[key])) {
       const display = (value: unknown) =>
         Array.isArray(value) ? value.map(id => format(key, id)).join('、') || '无' : format(key, String(value ?? '无'))
       changes.push({ label: labels[key], before: display(before[key]), after: display(after[key]) })

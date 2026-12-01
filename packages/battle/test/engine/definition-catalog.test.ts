@@ -1,5 +1,5 @@
 import { heal } from '@arcadia-eternity/battle/engine'
-import { Type } from '@sinclair/typebox'
+import { z } from 'zod'
 import { afterEach, beforeAll, expect, it } from 'vitest'
 import {
   AttackTargetOpinion,
@@ -87,8 +87,8 @@ const native: TrustedEffectFactory = marks => {
     }),
   )
   const recovery = marks.get('ugc/recovery')!
-  const ratio = Type.Number({ default: 0.2, minimum: 0, maximum: 1 })
-  const contract = defineMarkInstanceParams(recovery, Type.Object({ ratio }, { additionalProperties: false }), {
+  const ratio = z.number().min(0).max(1).prefault(0.2)
+  const contract = defineMarkInstanceParams(recovery, z.strictObject({ ratio }), {
     ratio: { effectiveSchema: ratio, operations: [ConfigModifierType.override] },
   })
   const tick = defineNativeEffect({

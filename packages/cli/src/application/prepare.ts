@@ -182,7 +182,7 @@ export async function prepareContent(
       return { ...content, rules: prepareRulesForContent(declaration, content.data).rules }
     }
     const loader = await createLoader()
-    const loaded = await loader.load(ref, { source: 'node-fs', enforceLockfile: true })
+    const loaded = await loader.load(ref, { source: 'node-fs' })
     if (!workFile) return { ...loaded, rules: prepareRulesForContent(undefined, loaded.data).rules }
     const file = resolve(cwd, workFile)
     if ((await stat(file)).size > limits.bytes) throw new Error('作品文件超过大小限制')

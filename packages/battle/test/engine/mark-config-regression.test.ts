@@ -1,4 +1,9 @@
 import {
+  addMark,
+  AddMarkContext,
+  BaseMark,
+  EffectContext,
+  EffectTrigger,
   SwitchPetPhase,
   executeTurnOperation,
   UseSkillContext,
@@ -6,13 +11,183 @@ import {
   TurnContext,
   type Player,
 } from '@arcadia-eternity/battle/engine'
-import { DamageType } from '@arcadia-eternity/const'
+import { BattleMessageType, DamageType, type baseMarkId } from '@arcadia-eternity/const'
 import { expect, it, vi } from 'vitest'
-import { petBattle, strike, waitTurn } from './original-pet-battle'
+import { duringNextTurn, officialMark, petBattle, strike, waitTurn } from './original-pet-battle'
 
 const hasMark = (player: Player, id: string) => player.activePet.marks.some(mark => mark.baseId === id && mark.isActive)
 const findMark = (player: Player, id: string) =>
   player.activePet.marks.find(mark => mark.baseId === id && mark.isActive)
+
+it.each([
+  ['explicit stack', 0, 2, { defaultStacks: 3, maxStacks: 6 }, 0],
+  ['application config default', undefined, 2, { defaultStacks: 3, maxStacks: 6 }, 3],
+  ['base config default', undefined, 2, { maxStacks: 6 }, 2],
+  ['zero default', undefined, 0, undefined, 0],
+  ['legacy application cap', undefined, undefined, { maxStacks: 6 }, 6, 8],
+  ['legacy base cap', undefined, undefined, undefined, 8],
+] as const)(
+  'uses the %s for mark application stacks',
+  (_name, stack, defaultStacks, config, expected, direct?: number) => {
+    const { battle, owner, opponent } = petBattle('pet_dilan', ['skill_paida'])
+    const base = new BaseMark('fixture/default-stacks' as baseMarkId, [], {
+      ...officialMark('mark_liuxie').config,
+      defaultStacks,
+      maxStacks: 8,
+    })
+    const effect = new EffectContext(new TurnContext(battle), EffectTrigger.TurnStart, owner.activePet.skills[0]!)
+    addMark(new AddMarkContext(effect, opponent.activePet, base, stack, undefined, config))
+    expect(findMark(opponent, base.id)).toMatchObject({
+      stack: expected,
+      config: { maxStacks: config?.maxStacks ?? 8 },
+    })
+    expect(base.createInstance({ stack, config }).stack).toBe(direct ?? expected)
+  },
+)
+
+it('applies 30 stacks of Bleed when Curse expires and rolls Bleed', () => {
+  const { battle, opponent, use } = petBattle('pet_abubu', ['skill_abuzuzhou'])
+  const bleed = officialMark('mark_liuxie')
+  use('skill_abuzuzhou')
+  expect(hasMark(opponent, 'mark_zuzhou')).toBe(true)
+  expect(hasMark(opponent, bleed.id)).toBe(false)
+
+  const shuffle = vi
+    .spyOn(battle, 'shuffle')
+    .mockImplementation(marks => [...marks.filter(mark => mark === bleed), ...marks.filter(mark => mark !== bleed)])
+  try {
+    for (let turn = 0; turn < 3; turn++) waitTurn(battle)
+  } finally {
+    shuffle.mockRestore()
+  }
+  expect(hasMark(opponent, 'mark_zuzhou')).toBe(false)
+  expect(findMark(opponent, bleed.id)).toMatchObject({ stack: 30, config: { maxStacks: 114514 } })
+  const hp = opponent.activePet.currentHp
+  waitTurn(battle)
+  expect(opponent.activePet.currentHp).toBe(hp - 30)
+})
+
+it('uses the explicit 60 stacks of Bleed from skill_lirenshabao', () => {
+  const { battle, opponent, use } = petBattle('pet_ailudake', ['skill_lirenshabao'])
+  use('skill_lirenshabao', undefined, false)
+  expect(findMark(opponent, 'mark_liuxie')?.stack).toBe(60)
+  const hp = opponent.activePet.currentHp
+  waitTurn(battle)
+  expect(opponent.activePet.currentHp).toBe(hp - 60)
+})
+
+it.each([
+  ['skill_yigenfasi', ['mark_penti']],
+  ['skill_lianggenfasi', ['mark_qianglipenti', 'mark_penti']],
+  ['skill_sangenfasi', ['mark_chaojipenti', 'mark_qianglipenti', 'mark_penti']],
+] as const)('%s starts a sneeze chain with four rounds per stage', (skill, chain) => {
+  const { battle, owner, use } = petBattle('pet_baozhatou', [skill])
+  use(skill)
+  const sneezeMarks = () => owner.activePet.marks.filter(mark => mark.config.mutexGroup === 'penti_marks')
+  for (const id of chain) {
+    const marks = sneezeMarks()
+    expect(marks).toHaveLength(1)
+    const [mark] = marks
+    expect(mark).toMatchObject({ baseId: id, duration: 4 })
+    for (const remaining of [3, 2, 1]) {
+      waitTurn(battle)
+      expect(mark.duration).toBe(remaining)
+      expect(mark.isActive).toBe(true)
+    }
+    waitTurn(battle)
+    expect(mark.isActive).toBe(false)
+  }
+  expect(sneezeMarks()).toEqual([])
+})
+
+const resistanceSkill = 'skill_fankangyishi'
+const resistanceMark = 'mark_badu_fankangyishi'
+
+it.each([true, false])('applies 反抗意识 on the first cast and grants rage only on a hit (hit=%s)', willHit => {
+  const { battle, owner, use } = petBattle('pet_baduo', [resistanceSkill])
+  const gains: number[] = []
+  battle.registerListener(message => {
+    if (
+      message.type === BattleMessageType.RageChange &&
+      message.data.player === owner.id &&
+      message.data.reason === 'effect'
+    ) {
+      gains.push(message.data.after - message.data.before)
+    }
+  })
+  expect(hasMark(owner, resistanceMark)).toBe(false)
+  const cast = use(resistanceSkill, owner, willHit)
+  expect(cast.hitResult).toBe(willHit)
+  expect(gains).toEqual(willHit ? [10] : [])
+  expect(findMark(owner, resistanceMark)?.duration).toBe(4)
+})
+
+it('adds four rounds when recasting 反抗意识 with three remaining', () => {
+  const { battle, owner, use } = petBattle('pet_baduo', [resistanceSkill])
+  use(resistanceSkill)
+  const mark = findMark(owner, resistanceMark)!
+  expect(mark.duration).toBe(4)
+  waitTurn(battle)
+  expect(mark.duration).toBe(3)
+  use(resistanceSkill)
+  expect(findMark(owner, resistanceMark)).toBe(mark)
+  expect(mark.duration).toBe(7)
+})
+
+it.each([
+  ['pet_qiaoni', 'skill_dianran', 'mark_emblem_yiran', ['mark_shaoshang'], 4, 'opponent'],
+  ['pet_leiyi', 'skill_leishenjuexing', 'mark_emblem_juexing', ['mark_leishenjuexing'], 4, 'owner'],
+  ['pet_xiaoyanfu', 'skill_zhuangyun', 'mark_emblem_xuanyun', ['mark_xuanyun'], 6, 'opponent'],
+  ['pet_abao', 'skill_yaoling', 'mark_emblem_yaoling', ['mark_zhaocai', 'mark_jinbao'], 6, 'owner'],
+] as const)(
+  '%s using %s with %s applies %j for %i round boundaries on %s',
+  (species, skill, emblem, ids, duration, side) => {
+    const { battle, owner, opponent, use } = petBattle(species, [skill], emblem)
+    use(skill)
+    const holder = (side === 'owner' ? owner : opponent).activePet
+    const mark = holder.marks.find(mark => mark.isActive && ids.some(id => id === mark.baseId))
+    expect(mark?.duration).toBe(duration)
+    waitTurn(battle)
+    expect(mark?.duration).toBe(duration - 1)
+  },
+)
+
+it.each([
+  [undefined, false, 3],
+  ['mark_emblem_yanhuo', false, 4],
+  [undefined, true, 6],
+  ['mark_emblem_yanhuo', true, 8],
+] as const)('composes flame duration with emblem %s and spark %s', (emblem, spark, duration) => {
+  const { battle, owner, use } = petBattle('pet_chiyanshou', ['skill_huoxing', 'skill_yanhuo'], emblem)
+  if (spark) use('skill_huoxing')
+  use('skill_yanhuo')
+  const flame = findMark(owner, 'mark_yanhuo')!
+  expect(flame.duration).toBe(duration)
+  expect(hasMark(owner, 'mark_huoxing')).toBe(false)
+  if (spark) {
+    waitTurn(battle)
+    use('skill_yanhuo')
+    expect(findMark(owner, 'mark_yanhuo')).toBe(flame)
+    expect(flame.duration).toBe(duration - 1)
+  }
+})
+
+it.each([1, 3])('uses live seed stacks (%i) to write a bleed duration', stacks => {
+  const { battle, owner, opponent, use } = petBattle('pet_laaoye', ['skill_zhongzinengliang', 'skill_lirendaoye'])
+  use('skill_zhongzinengliang')
+  const seeds = findMark(owner, 'mark_zhongzinengliang')!
+  expect(seeds.stack).toBe(4)
+  for (let index = 4; index > stacks; index--) {
+    use('skill_paida', opponent)
+    owner.activePet.currentHp = owner.activePet.stat.maxHp
+  }
+  expect(seeds.stack).toBe(stacks)
+  use('skill_lirendaoye')
+  const mark = findMark(opponent, 'mark_liuxie')
+  expect(mark?.duration).toBe(stacks + 3)
+  waitTurn(battle)
+  expect(mark?.duration).toBe(stacks + 2)
+})
 
 it.each([
   ['pet_abubu', 'skill_bengdaitishen', 'mark_bengdaitishen', 'owner'],
@@ -75,15 +250,30 @@ it.each([false, true])('暴走在自然结束或换场时清空蓝波，换场=%
 it('劝酒把美酒诱惑施加给自己，并在下一次受到物攻后使攻击者烂醉', () => {
   const { battle, owner, opponent, use } = petBattle('pet_pangpangtuo', ['skill_quanjiu'])
   use('skill_quanjiu')
-  expect(findMark(owner, 'mark_meijiuyouhuo')?.duration).toBe(2)
+  expect(findMark(owner, 'mark_meijiuyouhuo')?.duration).toBe(1)
+  expect(findMark(owner, 'mark_meijiuyouhuo')?.config.durationClock).toEqual({
+    kind: 'globalRound',
+    start: 'nextRound',
+  })
   expect(hasMark(opponent, 'mark_meijiuyouhuo')).toBe(false)
   use('skill_paida', opponent)
   expect(hasMark(opponent, 'mark_lanzui')).toBe(false)
-  waitTurn(battle)
-
-  use('skill_paida', opponent)
-  expect(findMark(opponent, 'mark_lanzui')).toBeDefined()
+  expect(
+    duringNextTurn(battle, () => {
+      use('skill_paida', opponent)
+      return findMark(opponent, 'mark_lanzui')?.duration
+    }),
+  ).toBe(2)
   expect(findMark(owner, 'mark_meijiuyouhuo')).toBeUndefined()
+  expect(findMark(opponent, 'mark_lanzui')?.duration).toBe(1)
+  waitTurn(battle)
+  expect(findMark(opponent, 'mark_hunmi')?.duration).toBe(2)
+  for (const remaining of [1, 0]) {
+    expect(use('skill_paida', opponent).available).toBe(false)
+    waitTurn(battle)
+    expect(findMark(opponent, 'mark_hunmi')?.duration ?? 0).toBe(remaining)
+  }
+  expect(use('skill_paida', opponent).available).toBe(true)
 })
 
 it('绷带替身只把下一次受击怒气翻倍并在触发后消耗', () => {
@@ -114,7 +304,7 @@ it('火花印记让下一次攻击必定暴击并消耗印记', () => {
   expect(findMark(opponent, 'mark_huohuayinji')).toBeUndefined()
 })
 
-it('蓄电持续两回合，不再按技能次数消耗层数', () => {
+it('蓄电强化两个后续行动窗口，等待也消耗期限', () => {
   const { battle, owner, use } = petBattle('pet_zidian', ['skill_xudian', 'skill_leidian'])
   use('skill_xudian')
   const mark = findMark(owner, 'mark_xudian')
@@ -123,16 +313,15 @@ it('蓄电持续两回合，不再按技能次数消耗层数', () => {
   expect(mark?.config.maxStacks).toBe(1)
 
   const first = use('skill_leidian')
-  expect(findMark(owner, 'mark_xudian')).toBeDefined()
+  expect(findMark(owner, 'mark_xudian')?.duration).toBe(2)
   expect(first.power).toBeCloseTo(102)
-  const second = use('skill_leidian')
-  expect(findMark(owner, 'mark_xudian')).toBeDefined()
-  expect(second.power).toBeCloseTo(102)
-
   waitTurn(battle)
   expect(findMark(owner, 'mark_xudian')?.duration).toBe(1)
+  const second = use('skill_leidian')
+  expect(second.power).toBeCloseTo(102)
   waitTurn(battle)
   expect(findMark(owner, 'mark_xudian')).toBeUndefined()
+  expect(use('skill_leidian').power).toBe(60)
 })
 
 it('弹簧爆炸保持到下一次被攻击，触发后消耗', () => {
@@ -255,15 +444,13 @@ it('冰封记忆跨六回合记录强化，再次使用时恢复记录并解除�
 it('以守转攻只在当回合减伤，在下一回合增伤，然后到期', () => {
   const { battle, owner, opponent, use } = petBattle('pet_bengbengshu', ['skill_yishouzhuangong'])
   use('skill_yishouzhuangong')
-  for (const [received, dealt] of [
-    [10, 20],
-    [20, 30],
-    [20, 20],
-  ]) {
-    expect(strike(battle, opponent.activePet, owner.activePet, 20).hpLoss).toBe(received)
-    expect(strike(battle, owner.activePet, opponent.activePet, 20).hpLoss).toBe(dealt)
-    waitTurn(battle)
-  }
+  const tradeHits = () => [
+    strike(battle, opponent.activePet, owner.activePet, 20).hpLoss,
+    strike(battle, owner.activePet, opponent.activePet, 20).hpLoss,
+  ]
+  expect(tradeHits()).toEqual([10, 20])
+  expect(duringNextTurn(battle, tradeHits)).toEqual([20, 30])
+  expect(tradeHits()).toEqual([20, 20])
 })
 
 it('狂欢曲仅在下一回合结束时结算，施放者换场会取消', () => {

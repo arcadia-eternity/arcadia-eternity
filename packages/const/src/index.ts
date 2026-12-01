@@ -1,4 +1,5 @@
 export * from './battlePhase'
+export * from './battleInteger'
 export * from './battleStatus'
 export * from './category'
 export * from './cleanStageStrategy'

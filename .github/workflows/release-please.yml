@@ -75,6 +75,7 @@ jobs:
     uses: ./.github/workflows/publish-packages.yaml
     with:
       tag: ${{ needs.release.outputs.base_tag }}
+      tested_sdk_commit: ${{ needs.publish-sdk.outputs.tested_commit || '' }}
       verified_run_id: ${{ inputs.verified_run_id }}
 
   publish-sdk:

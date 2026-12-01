@@ -8,9 +8,9 @@ import {
 } from '@arcadia-eternity/content-sdk/environment-rules'
 import type { EnvironmentRules } from '@arcadia-eternity/protocol'
 import { toRaw } from 'vue'
-import { Value } from '@sinclair/typebox/value'
 import { findMissingTeamContent, type TeamContentLookup } from './teamContent'
 
+const TeamMemberSchema = PetSchema.extend({ id: PetSchema.shape.id.unwrap() })
 const legacy = new Map(legacyNatures().map(nature => [nature.id, nature]))
 
 type Content = TeamContentLookup & { rules?: EnvironmentRules }
@@ -95,16 +95,19 @@ export function teamIssues(team: unknown, content?: Content): TeamIssue[] {
     issues.push({ message: `当前环境要求队伍包含 ${minSize}–${maxSize} 只精灵。` })
   const ids = new Set<string>()
   const species = new Set<string>()
-  for (const pet of team) {
-    issues.push(...memberIssues(pet, content))
-    if (!Value.Check(PetSchema, pet)) continue
+  const members: PetSchemaType[] = []
+  for (const input of team) {
+    issues.push(...memberIssues(input, content))
+    const member = TeamMemberSchema.safeParse(input)
+    if (!member.success) continue
+    const pet = member.data
+    members.push(pet)
     if (ids.has(pet.id)) issues.push({ objectId: pet.id, message: pet.name + ' 的精灵编号重复，请重新添加该精灵。' })
     if (uniqueSpecies && species.has(pet.species))
       issues.push({ objectId: pet.id, message: pet.name + ' 的物种与队内其他精灵重复。' })
     ids.add(pet.id)
     species.add(pet.species)
   }
-  const members = team.filter(pet => Value.Check(PetSchema, pet))
   for (const problem of teamConstraintIssues(content?.rules?.constraints, members, 'team'))
     for (const objectId of problem.members) issues.push({ objectId, message: problem.message, section: 'moves' })
   return issues

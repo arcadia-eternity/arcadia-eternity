@@ -1,8 +1,10 @@
 # Effect SDK：使用现有战斗 API 编写 TypeScript 效果
 
-从 `@arcadia-eternity/content-sdk` 导入装饰器和效果类型，在 `src/effects/*.effect.ts` 中声明效果。效果接口版本通过 `arcadia.sdkApi: 4` 声明。npm 效果由 [Arena / Comlink 宿主](effect-sandbox.md) 执行，沙箱开放明确允许的效果能力。
+从 `@arcadia-eternity/content-sdk` 导入装饰器和效果类型，在 `src/effects/*.effect.ts` 中声明效果。效果接口版本通过 `arcadia.sdkApi: 5` 声明。npm 效果由 [Arena / Comlink 宿主](effect-sandbox.md) 执行，沙箱开放明确允许的效果能力。
 
-从 API 3 迁移时，将直接调用阶段函数的代码改为在当前回调执行 `ops`，再将内容包的 `arcadia.sdkApi` 更新到 `4` 并重新构建。
+从 API 4 迁移时，将 `arcadia.sdkApi` 更新到 `5`，并用新版 SDK 重新构建效果产物。使用装饰器、`parameter` 与 `ops` 的效果通常可直接重建。若沙箱效果直接传递 TypeBox 对象给底层参数定义，先改用 SDK 的 `scalarParameterSchema` 构造参数模式。效果产物的 `version` 仍为 `1`。
+
+从 API 3 迁移时，还需将直接调用阶段函数的代码改为在当前回调执行 `ops`。
 
 ## 从一个效果开始
 
@@ -43,9 +45,28 @@ export class HealOnHit {
 | 怒气变化                     | `ops.addRage(amount)`、`ops.reduceRage(amount)`                                                  |
 | 印记生命周期                 | `ops.addMark(mark)`、`ops.removeMark()`、`ops.consumeStacks(amount)`、`ops.transferMarks(marks)` |
 | 当前伤害提案                 | `context.ops.modifyDamage(event, { percent, delta })`                                            |
+| 防止伤害                     | `ops.preventDamagePoints(7)`、`ops.preventDamageFraction(0.5)`                                   |
 | 读取参数、抽样               | `context.read(params.amount)`、`context.read(values.randomInt(min, max))`                        |
 
 选择器可以直接执行操作，例如 `targets.ownerPet.apply(ops.heal(20))(context)`。已有目标时，可写 `ops.heal(20)(context, [target])`。随机整数使用本局 RNG，包含两个端点。
+
+### 能力等级
+
+`ops.changeStatStage('atk', -1)` 将攻击能力等级降低一级。`ops.setStatLevelMarkLevel(-2)` 将待添加的能力等级印记设为 −2 级，并同步将层数设为 2。这两个操作接受正数、负数或零，但输入必须是安全整数。
+
+可以直接传入整数字面量。动态计算出的等级变化量用 `stageDelta(amount)` 校验，待添加印记的等级用 `stageLevel(level)` 校验。查询可用 `value.map(stageDelta)` 或 `value.map(stageLevel)`。查询没有结果时跳过操作。伤害和属性百分比等连续数值仍可使用有限小数。
+
+### 战斗事件的数值结算
+
+`ops.modifyDamage`、`ops.modifyHeal` 和 `ops.modifyRage` 的 `percent` 以百分点为单位，`delta` 以对应事件的点数为单位，两者都接受有限小数。引擎分别累加两组修正，按 `base * (1 + sum(percent) / 100) + sum(delta)` 计算，再应用事件的上下限并结算为整数。治疗和怒气的结算点数可能高于实际恢复量，实际变化还受当前余额与上限约束。增减点数时先向下取整变化量的绝对值，再按增减方向入账。小于一点的变化量可以结算为零。
+
+### 防止伤害
+
+在 `OnDamageReplacement` 或 `Shield` 回调中，用 `contexts.damage.apply(ops.preventDamagePoints(7))(context)` 防止 7 点伤害。点数须为非负安全整数。可以直接传入符合要求的整数字面量，动态数值用 `damagePoints(value)` 校验；对查询值使用 `value.map(damagePoints)`。
+
+`ops.preventDamageFraction(0.5)` 防止结算时剩余伤害的 50%。可以直接传入 `[0, 1]` 范围内的数值字面量，动态比例用 `damageFraction(value)` 校验；对查询值使用 `value.map(damageFraction)`。两种操作的第二个参数均可指定消耗的印记层数或 `'all'`。查询没有结果或规则未抵挡伤害时不扣层数。
+
+旧版 `ops.preventDamage()` 仍可防止全部剩余伤害。旧版 `ops.preventDamage({ amount })` 为兼容已有内容仍接受宽泛的 `number` 和 `Value<number>`。新效果可用 `ops.preventDamagePoints(amount)` 获得点数类型检查和运行时校验。
 
 ### 状态归属与引用生命周期
 
@@ -93,7 +114,13 @@ export class HitCounter {
 
 ## 属性贡献与清理
 
-使用 `ops.bindAttribute` 声明属性贡献，通过 `lifetime: 'sourceMark'` 指定印记生命周期，通过 `follow` 跟随层数或参数。需随印记转移时，在创建定义中指定 `rebindOnOwnerTransfer: true`。完整示例见 [native-effects.ts](../../examples/ugc/native-effects.ts)。
+`ops.addAttributeModifier` 和 `ops.addSkillAttributeModifier` 在触发时读取操作数。`ops.bindAttribute` 和 `ops.bindSkillAttribute` 可用 `follow` 跟踪层数或参数，通过 `lifetime: 'sourceMark'` 指定印记生命周期。需随印记转移时，在定义中指定 `rebindOnOwnerTransfer: true`。完整示例见 [native-effects.ts](../../examples/ugc/native-effects.ts)。
+
+对攻击、防御、特攻、特防、速度、最大体力、技能威力、技能怒气消耗与先制，`delta` 和 `override` 使用有符号安全整数点数。可以直接传入 `-25` 等整数字面量。计算值使用 `attributeModifierPoints(amount)` 校验，选择器或绑定使用 `value.map(attributeModifierPoints)`。校验保留原值，遇到小数、非有限数值或超出安全范围的数值会报错。如果公式需要舍入，在校验前显式选择舍入方式。
+
+`percent` 以百分点为单位，允许有限小数。命中、闪避、暴击率、每回合怒气收益、身高和体重的属性修正同样接受有限小数。属性修正按优先级依次计算，每步结算其有效属性值。一次性操作在触发时校验采样值，绑定每次重新计算时也会校验。
+
+`BeforeSort` 中通过 `contexts.skillUse.property('priority')` 设置或调整本次出招的先制时，同样使用有符号安全整数。出招顺序使用通过校验的先制值，先制相同则比较当前速度。
 
 快照只支持既有普通选择、强制／奖励换宠和队伍预选等待点。恢复须提供匹配的内容、代码与构建，以及原有参数和绑定工厂；不保存任意函数，不扩展到阶段中断点。
 

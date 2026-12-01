@@ -1,4 +1,4 @@
-import { Type, type Static } from '@sinclair/typebox'
+import { z } from 'zod'
 
 const localeCollections = {
   species: 'species',
@@ -36,107 +36,85 @@ export function contentLocaleIds(content: Partial<Record<LocaleCollection, reado
   }
 }
 
-export const ResourceReferenceSchema = Type.Union([
-  Type.String({ minLength: 1 }),
-  Type.Object(
-    { namespace: Type.String({ minLength: 1 }), id: Type.String({ minLength: 1 }) },
-    { additionalProperties: false },
-  ),
+const nonempty = z.string().min(1)
+const sha256 = z.string().regex(/^[a-f0-9]{64}$/)
+const tags = z.array(z.string()).optional()
+
+export const ResourceReferenceSchema = z.union([nonempty, z.strictObject({ namespace: nonempty, id: nonempty })])
+
+export const ContentPresentationSchema = z.strictObject({
+  icon: ResourceReferenceSchema.optional(),
+  portrait: ResourceReferenceSchema.optional(),
+  cry: ResourceReferenceSchema.optional(),
+  sfx: ResourceReferenceSchema.optional(),
+  vfx: ResourceReferenceSchema.optional(),
+  background: ResourceReferenceSchema.optional(),
+  music: ResourceReferenceSchema.optional(),
+  battle: z
+    .strictObject({
+      renderer: z.enum(['image', 'seer2-swf']),
+      source: ResourceReferenceSchema,
+      fallback: ResourceReferenceSchema.optional(),
+    })
+    .optional(),
+})
+
+const resourceMimeTypes: string[] = [
+  'image/png',
+  'image/jpeg',
+  'image/webp',
+  'audio/ogg',
+  'audio/mpeg',
+  'application/x-shockwave-flash',
+]
+const ResourceMimeSchema = z.enum(resourceMimeTypes)
+export const PresentationResourceSchema = z.union([
+  z.strictObject({
+    kind: z.literal('file'),
+    tags,
+    id: nonempty,
+    source: nonempty,
+    sha256,
+    bytes: z
+      .int()
+      .min(1)
+      .max(64 * 1024 * 1024),
+    mime: ResourceMimeSchema,
+  }),
+  z.strictObject({
+    kind: z.literal('http'),
+    tags,
+    id: nonempty,
+    source: z.string().regex(/^https?:\/\//),
+    sha256: sha256.optional(),
+    mime: ResourceMimeSchema.optional(),
+  }),
 ])
 
-export const ContentPresentationSchema = Type.Object(
-  {
-    icon: Type.Optional(ResourceReferenceSchema),
-    portrait: Type.Optional(ResourceReferenceSchema),
-    cry: Type.Optional(ResourceReferenceSchema),
-    sfx: Type.Optional(ResourceReferenceSchema),
-    vfx: Type.Optional(ResourceReferenceSchema),
-    background: Type.Optional(ResourceReferenceSchema),
-    music: Type.Optional(ResourceReferenceSchema),
-    battle: Type.Optional(
-      Type.Object(
-        {
-          renderer: Type.Union([Type.Literal('image'), Type.Literal('seer2-swf')]),
-          source: ResourceReferenceSchema,
-          fallback: Type.Optional(ResourceReferenceSchema),
-        },
-        { additionalProperties: false },
-      ),
-    ),
-  },
-  { additionalProperties: false },
-)
+export const ResourceDefinitionSchema = z.strictObject({
+  id: z.string().regex(/^[a-zA-Z0-9][a-zA-Z0-9_.:-]*$/),
+  kind: z.enum(['image', 'audio', 'swf']),
+  sha256: sha256.optional(),
+  source: nonempty,
+  name: z.string().optional(),
+  tags,
+})
+export const PresentationBindingSchema = z.strictObject({
+  id: nonempty,
+  target: z.strictObject({ kind: z.enum(['species', 'skills', 'marks']), id: nonempty }),
+  ...ContentPresentationSchema.shape,
+})
+export const ResourceDataSetSchema = z.array(ResourceDefinitionSchema)
+export const PresentationDataSetSchema = z.array(PresentationBindingSchema)
+export const PresentationManifestSchema = z.strictObject({
+  version: z.literal(2),
+  bindings: PresentationDataSetSchema,
+  defaultLocale: nonempty,
+  resources: z.array(PresentationResourceSchema).max(4096),
+  locales: z.record(z.string(), z.record(z.string(), z.record(z.string(), z.unknown()))),
+})
 
-const ResourceMimeSchema = Type.Union(
-  ['image/png', 'image/jpeg', 'image/webp', 'audio/ogg', 'audio/mpeg', 'application/x-shockwave-flash'].map(value =>
-    Type.Literal(value),
-  ),
-)
-export const PresentationResourceSchema = Type.Union([
-  Type.Object(
-    {
-      kind: Type.Literal('file'),
-      tags: Type.Optional(Type.Array(Type.String())),
-      id: Type.String({ minLength: 1 }),
-      source: Type.String({ minLength: 1 }),
-      sha256: Type.String({ pattern: '^[a-f0-9]{64}$' }),
-      bytes: Type.Integer({ minimum: 1, maximum: 64 * 1024 * 1024 }),
-      mime: ResourceMimeSchema,
-    },
-    { additionalProperties: false },
-  ),
-  Type.Object(
-    {
-      kind: Type.Literal('http'),
-      tags: Type.Optional(Type.Array(Type.String())),
-      id: Type.String({ minLength: 1 }),
-      source: Type.String({ pattern: '^https?://' }),
-      sha256: Type.Optional(Type.String({ pattern: '^[a-f0-9]{64}$' })),
-      mime: Type.Optional(ResourceMimeSchema),
-    },
-    { additionalProperties: false },
-  ),
-])
-
-export const ResourceDefinitionSchema = Type.Object(
-  {
-    id: Type.String({ pattern: '^[a-zA-Z0-9][a-zA-Z0-9_.:-]*$' }),
-    kind: Type.Union([Type.Literal('image'), Type.Literal('audio'), Type.Literal('swf')]),
-    sha256: Type.Optional(Type.String({ pattern: '^[a-f0-9]{64}$' })),
-    source: Type.String({ minLength: 1 }),
-    name: Type.Optional(Type.String()),
-    tags: Type.Optional(Type.Array(Type.String())),
-  },
-  { additionalProperties: false },
-)
-export const PresentationBindingSchema = Type.Object(
-  {
-    id: Type.String({ minLength: 1 }),
-    target: Type.Object(
-      {
-        kind: Type.Union([Type.Literal('species'), Type.Literal('skills'), Type.Literal('marks')]),
-        id: Type.String({ minLength: 1 }),
-      },
-      { additionalProperties: false },
-    ),
-    ...ContentPresentationSchema.properties,
-  },
-  { additionalProperties: false },
-)
-export const ResourceDataSetSchema = Type.Array(ResourceDefinitionSchema)
-export const PresentationDataSetSchema = Type.Array(PresentationBindingSchema)
-export const PresentationManifestSchema = Type.Object(
-  {
-    version: Type.Literal(2),
-    bindings: PresentationDataSetSchema,
-    defaultLocale: Type.String({ minLength: 1 }),
-    resources: Type.Array(PresentationResourceSchema, { maxItems: 4096 }),
-    locales: Type.Record(Type.String(), Type.Record(Type.String(), Type.Record(Type.String(), Type.Unknown()))),
-  },
-  { additionalProperties: false },
-)
-
-export type ResourceReference = Static<typeof ResourceReferenceSchema>
-export type ContentPresentation = Static<typeof ContentPresentationSchema>
-export type PresentationResource = Static<typeof PresentationResourceSchema>
-export type PresentationManifest = Static<typeof PresentationManifestSchema>
+export type ResourceReference = z.output<typeof ResourceReferenceSchema>
+export type ContentPresentation = z.output<typeof ContentPresentationSchema>
+export type PresentationResource = z.output<typeof PresentationResourceSchema>
+export type PresentationManifest = z.output<typeof PresentationManifestSchema>

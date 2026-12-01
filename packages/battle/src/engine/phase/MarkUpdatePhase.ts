@@ -1,12 +1,35 @@
-import { removeMark } from './RemoveMarkPhase'
+import { removeExpiredMark } from './RemoveMarkPhase'
 import { calculateSkillDamage, makeSkillDamageContext, type DeferredDamage } from './skill'
 import { dealDamage } from './damage'
 import { EffectTrigger, BattleMessageType } from '@arcadia-eternity/const'
 import type { Battle } from '../battle'
-import { EffectContext, RemoveMarkContext, type TurnContext } from '../context'
+import { EffectContext, type TurnContext } from '../context'
 import type { MarkInstance } from '../mark'
+import { requireBattleInteger, validateMarkConfigCounts } from '../numericDomain'
 import { Pet } from '../pet'
 import { SynchronousPhase } from './base'
+import {
+  canTickMark,
+  durationForClock,
+  expiringMarks,
+  markInCountingRound,
+  startsNextRound,
+  usesLegacyRoundDuration,
+  type MarkActionBoundary,
+} from '../markClock'
+
+export function updateActionMarks(turn: TurnContext, boundary: MarkActionBoundary): void {
+  const battle = turn.battle
+  const marks = [
+    ...battle.marks,
+    ...battle.playerA.team.flatMap(pet => pet.marks),
+    ...battle.playerB.team.flatMap(pet => pet.marks),
+  ]
+  for (const mark of marks) {
+    if (canTickMark(mark, battle.currentTurn, boundary))
+      battle.phaseManager.run(new MarkUpdatePhase(battle, turn, mark, undefined, boundary))
+  }
+}
 
 export class MarkUpdatePhase extends SynchronousPhase<TurnContext> {
   constructor(
@@ -14,6 +37,7 @@ export class MarkUpdatePhase extends SynchronousPhase<TurnContext> {
     turnContext: TurnContext,
     private readonly mark: MarkInstance,
     id?: string,
+    private readonly boundary?: MarkActionBoundary,
   ) {
     super(battle, id)
     this._context = turnContext
@@ -28,22 +52,36 @@ export class MarkUpdatePhase extends SynchronousPhase<TurnContext> {
     const mark = this.mark
     const battle = this.battle
 
-    if (!mark.isActive) return
-    if (mark.config.persistent) return
+    if (!mark.isActive || !canTickMark(mark, battle.currentTurn, this.boundary)) return
+    validateMarkConfigCounts(mark.config, 'Mark')
+    if (startsNextRound(mark.config.durationClock) && !markInCountingRound(mark, battle.currentTurn)) return
+    const duration = requireBattleInteger(durationForClock(mark), 'Mark duration', -1)
+    if (mark.config.persistent || duration === -1) return
 
-    mark.duration--
-    const expired = mark.duration <= 0
+    const forceRemoval = !usesLegacyRoundDuration(mark)
+    mark.duration = Math.max(0, duration - 1)
+    if (!mark.isActive) return
+    // On a tick from zero, check whether an override still holds the clock without storing -1.
+    const remaining =
+      forceRemoval && duration === 0 ? mark.attributeSystem.projectBaseValue('duration', -1) : mark.duration
+    const expired = requireBattleInteger(remaining, 'Projected mark duration', -1) <= 0
 
     if (expired) {
-      const pending = mark.deferredDamage
-      mark.deferredDamage = undefined
-      if (pending) this.resolveDeferredDamage(context, pending)
-      battle.applyEffects(context, EffectTrigger.OnMarkDurationEnd, mark)
-      battle.emitMessage(BattleMessageType.MarkExpire, {
-        mark: mark.id,
-        target: mark.owner instanceof Pet ? mark.owner.id : 'battle',
-      })
-      removeMark(new RemoveMarkContext(context, mark))
+      const target = mark.owner instanceof Pet ? mark.owner.id : 'battle'
+      expiringMarks.add(mark)
+      try {
+        const pending = mark.deferredDamage
+        mark.deferredDamage = undefined
+        if (pending) this.resolveDeferredDamage(context, pending)
+        battle.applyEffects(context, EffectTrigger.OnMarkDurationEnd, mark)
+        battle.emitMessage(BattleMessageType.MarkExpire, {
+          mark: mark.id,
+          target,
+        })
+        removeExpiredMark(context, mark, forceRemoval)
+      } finally {
+        expiringMarks.delete(mark)
+      }
       return
     }
 

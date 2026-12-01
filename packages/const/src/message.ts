@@ -18,7 +18,7 @@ import {
 } from './const'
 import { Element } from './element'
 import type { Delta } from 'jsondiffpatch'
-import type { MarkConfig } from './mark'
+import type { MarkConfig, MarkDurationClock } from './mark'
 
 export interface SkillMessage {
   isUnknown: boolean
@@ -57,6 +57,8 @@ export interface MarkMessage {
   baseId: baseMarkId
   stack: number
   duration: number
+  /** The unit and binding for the recorded remaining duration. This field does not identify the timing semantics of historical action clocks. */
+  durationClock?: MarkDurationClock
   isActive: boolean
   config: Partial<MarkConfig>
 }

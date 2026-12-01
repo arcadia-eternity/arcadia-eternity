@@ -1,21 +1,39 @@
-import { Type, type TSchema } from '@sinclair/typebox'
+import { z } from 'zod'
 import { ConfigModifierType, type ConfigSystem, type ScopeObject } from '../../config'
-import { defineParameter, parameterAddress, ParameterCatalog, type ParameterDefinition } from '../parameters'
+import {
+  defineParameter,
+  parameterAddress,
+  ParameterCatalog,
+  parameterDefault,
+  parameterTypeIncludes,
+  type ParameterDefinition,
+} from '../parameters'
+import { scalarParameterValidator, type ParameterScalar } from '../scalar-parameter-schema'
+import type { AuthoredParameterOptions } from './contracts'
 
-type Options = {
-  default: number | boolean | string
-  tags?: readonly string[]
-  legacyAliases?: readonly string[]
-  legacyAddress?: string
+type Options = AuthoredParameterOptions<ParameterScalar> & { readonly legacyAddress?: string }
+const declarations = new WeakMap<object, Options & { readonly default: ParameterScalar }>()
+const scalarSchemas = { number: z.number(), string: z.string(), boolean: z.boolean() }
+const invalidDefault = {
+  number: 'Non-finite parameter default',
+  string: 'Expected string parameter default',
+  boolean: 'Expected boolean parameter default',
 }
-const declarations = new WeakMap<object, Options>()
 
 /** Own declaration metadata; a reusable parameter gets its address from each containing effect. */
-export function declareParameter(parameter: object, options: Options): void {
-  if (typeof options.default !== 'boolean' && typeof options.default !== 'string' && !Number.isFinite(options.default))
-    throw new Error('Expected a finite scalar parameter default')
+export function declareParameter(parameter: object, options: Options, kind: keyof typeof scalarSchemas): void {
+  for (const schema of [options.schema, options.effectiveSchema]) {
+    if (schema === undefined) continue
+    if (!scalarParameterValidator(schema)) throw new Error('Expected an SDK-created parameter schema')
+    if (!parameterTypeIncludes(scalarSchemas[kind], schema)) throw new Error(`Expected a ${kind} parameter schema`)
+  }
+  const initial = options.default === undefined && options.schema ? parameterDefault(options.schema) : options.default
+  if (typeof initial !== kind || (kind === 'number' && !Number.isFinite(initial))) throw new Error(invalidDefault[kind])
   declarations.set(parameter, {
-    default: options.default,
+    schema: options.schema,
+    effectiveSchema: options.effectiveSchema,
+    operations: options.operations && [...options.operations],
+    default: initial as ParameterScalar,
     legacyAddress: options.legacyAddress,
     tags: [...(options.tags ?? [])],
     legacyAliases: [...(options.legacyAliases ?? [])],
@@ -31,7 +49,7 @@ export class AuthoringParameters {
     effectId: string,
     parameters: Readonly<Record<string, object>>,
     contracts: {
-      readonly parameterSchemas?: Readonly<Record<string, TSchema>>
+      readonly parameterSchemas?: Readonly<Record<string, z.ZodType>>
       readonly rejectLegacyAliases?: boolean
       readonly parameterValues?: Readonly<Record<string, string | number | boolean>>
     } = {},
@@ -52,14 +70,20 @@ export class AuthoringParameters {
       if (contracts.rejectLegacyAliases && options.legacyAddress !== undefined)
         throw new Error(`Behavior parameters cannot expose legacy addresses: ${name}`)
       if (this.references.has(parameter)) throw new Error('One parameter cannot have multiple names in an effect')
+      const publishedSchema = contracts.parameterSchemas?.[name]
+      if (publishedSchema && (options.schema || options.effectiveSchema))
+        throw new Error(`Cannot replace a published behavior parameter schema: ${name}`)
       const numeric = typeof options.default === 'number'
-      const schema = numeric ? Type.Number() : typeof options.default === 'string' ? Type.String() : Type.Boolean()
+      const kind = typeof options.default as keyof typeof scalarSchemas
+      const schema: z.ZodType = scalarSchemas[kind]
       const definition = defineParameter({
         address: options.legacyAddress ?? parameterAddress(effectId, 'parameters', name),
-        schema: contracts.parameterSchemas?.[name] ?? { ...schema, default: options.default },
-        effectiveSchema: contracts.parameterSchemas?.[name] ?? schema,
+        schema: publishedSchema ?? options.schema ?? schema.prefault(options.default),
+        effectiveSchema: publishedSchema ?? options.effectiveSchema ?? options.schema ?? schema,
         value: options.default,
-        operations: numeric ? [ConfigModifierType.delta, ConfigModifierType.override] : [ConfigModifierType.override],
+        operations:
+          options.operations ??
+          (numeric ? [ConfigModifierType.delta, ConfigModifierType.override] : [ConfigModifierType.override]),
         aliases: [...(options.legacyAliases ?? [])],
         tags: [...(options.tags ?? [])],
       })

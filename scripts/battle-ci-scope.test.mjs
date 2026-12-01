@@ -33,6 +33,7 @@ for (const path of [
   'types/effect-module.d.ts',
   'scripts/rollup-external.mjs',
   'scripts/build-base-environment.mjs',
+  '.github/actions/install-ci-dependencies/action.yml',
   '.github/workflows/battle-baseline.yml',
 ]) {
   test(`shared runtime or configuration runs all battle checks: ${path}`, () => {
@@ -253,6 +254,7 @@ for (const path of [
   'scripts/stage-author-sdk.mjs',
   'scripts/stage-author-sdk.test.mjs',
   'scripts/release-author-sdk.mjs',
+  'scripts/check-arcadia-engine-ranges.mjs',
   '.github/workflows/publish-packages.yaml',
   '.github/workflows/release-please.yml',
   '.github/release-please-config.json',

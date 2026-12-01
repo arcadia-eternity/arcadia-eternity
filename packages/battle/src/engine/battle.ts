@@ -16,7 +16,8 @@ import {
 } from '@arcadia-eternity/const'
 import { publicBattleMessage } from './messageVisibility'
 import { ExecutionBudget } from './execution/budget'
-import { GameRng } from './rng'
+import { GameRng, type BattleRandomSample } from './rng'
+import type { RolledHitCount } from './multihit'
 import { ConfigSystem } from './config'
 import { Context, type TriggerContextMap } from './context'
 import { type EffectContainer } from './effect'
@@ -37,8 +38,9 @@ import { createChildLogger } from './logger'
 
 /** A host may inject a compatible stream; the default uses the standalone sfc32-v1 stream. */
 export interface BattleRng {
-  next(): number
-  nextInt(min: number, max: number): number
+  next(): BattleRandomSample
+  /** Return an integer inside the inclusive bounds, following GameRng.nextInt. */
+  nextInt(min: number, max: number): RolledHitCount
 }
 
 export interface BattleActionRecord {
@@ -184,11 +186,11 @@ export class Battle extends Context {
     this.messageCallbacks = []
   }
 
-  public random() {
+  public random(): number {
     return sampleBattleRandom(this, this.rng)
   }
 
-  public randomInt(min: number, max: number) {
+  public randomInt(min: number, max: number): RolledHitCount {
     return sampleBattleInteger(this, this.rng, min, max)
   }
 

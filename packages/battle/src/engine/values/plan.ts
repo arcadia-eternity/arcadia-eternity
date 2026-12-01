@@ -1,4 +1,5 @@
 import { ExecutionBudgetExceeded } from '../execution/budget'
+import { AttributeModifierInvariantError } from '../attributeSystem'
 import type { StatTypeOnBattle } from '@arcadia-eternity/const'
 import { captureReads } from './dependencies'
 import type { Player } from '../player'
@@ -55,11 +56,15 @@ export class Evaluation {
     }
     if (this.restoring) throw new BindingStateError(`Missing or mismatched capture: ${key}`)
     try {
-      const value = untracked(() => captureReads(read))
+      const value = untracked(
+        () => captureReads(read),
+        error => error instanceof AttributeModifierInvariantError,
+      )
       this.state.captures.set(key, { anchor, value })
       return value
     } catch (error) {
-      if (error instanceof ExecutionBudgetExceeded) throw error
+      // Only a successful read or an ordinary capture failure belongs to the capture state.
+      if (error instanceof ExecutionBudgetExceeded || error instanceof AttributeModifierInvariantError) throw error
       this.state.captures.set(key, {
         anchor,
         error: error instanceof Error ? error.message : typeof error === 'string' ? error : 'Value evaluation failed',
@@ -106,7 +111,8 @@ export class Selection<T extends { id: string }> {
         this.evaluate(frame).map(member => {
           const get = () => {
             const value = member.value.attributeSystem.getAttribute$(attribute).value
-            if (typeof value !== 'number' || !Number.isFinite(value)) throw new Error(`Invalid attribute: ${attribute}`)
+            if (typeof value !== 'number' || !Number.isFinite(value))
+              throw new AttributeModifierInvariantError(`Invalid attribute: ${attribute}`)
             return value
           }
           const value =
@@ -167,7 +173,12 @@ export const values = {
           failures.push(error)
         }
       }
-      if (failures.length) throw failures.find(error => error instanceof BindingStateError) ?? failures[0]
+      if (failures.length)
+        throw (
+          failures.find(error => error instanceof AttributeModifierInvariantError) ??
+          failures.find(error => error instanceof BindingStateError) ??
+          failures[0]
+        )
       return project(
         Object.fromEntries(results) as {
           [K in keyof P]: P[K] extends ValuePlan<infer T> ? T : never

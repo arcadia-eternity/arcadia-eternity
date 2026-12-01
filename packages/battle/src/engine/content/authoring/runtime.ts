@@ -1,9 +1,9 @@
-import { transferMarks } from '../../phase/MarkTransferPhase'
+import { transferMarksWithStackBonus } from '../../phase/MarkTransferPhase'
 import { heal } from '../../phase/heal'
 import { consumeMarkStacks } from '../../phase/consumeStack'
 import { addMarkStacks } from '../../phase/MarkStackPhase'
 import { removeMark, reverseStatStages } from '../../phase/RemoveMarkPhase'
-import { addMark, addStatStage } from '../../phase/AddMarkPhase'
+import { addMark, addStatStage, reapplyStatStage } from '../../phase/AddMarkPhase'
 import {
   dealDamage,
   setEffectHp,
@@ -12,10 +12,13 @@ import {
   getDamageEvaluation,
 } from '../../phase/damage'
 import { deferSkillDamage } from '../../phase/skill'
+import { markInCountingRound, rearmMarkClock } from '../../markClock'
 import { nanoid } from 'nanoid'
-import type { TSchema } from '@sinclair/typebox'
+import type { ZodType } from 'zod'
+import { isParameterScalar } from '../parameters'
+import type { ParameterScalar } from '../scalar-parameter-schema'
 import { ConfigModifier, ConfigDurationType, ConfigModifierType, PhaseType } from '../../config'
-import { Modifier, DurationType } from '../../attributeSystem'
+import { AttributeModifierInvariantError, Modifier, DurationType } from '../../attributeSystem'
 import {
   DamageType,
   type effectId,
@@ -42,8 +45,10 @@ import {
 import { Pet } from '../../pet'
 import { Player } from '../../player'
 import { changeRage } from '../../phase/rage'
+import { finiteMagnitude, settleMagnitude } from '../../modifierMath'
 import { BaseSkill, SkillInstance } from '../../skill'
 import { BaseMark, BaseStatLevelMark, MarkInstanceImpl, type MarkInstance } from '../../mark'
+import { requireBattleInteger } from '../../numericDomain'
 import { defineNativeEffect } from '../../content/native-effect'
 import type { SnapshotCatalog } from '../../snapshot'
 import { Effect } from '../../effect'
@@ -54,17 +59,24 @@ import { BindingInputUnavailable, bindValue, installValueModifier } from '../../
 import type * as C from './contracts'
 import { AuthoringParameters, declareParameter } from './parameters'
 import { isOwnerContribution, registerOwnerContribution } from '../owner-contributions'
+import { damageFraction } from './damage-fraction'
+import { damagePoints } from './damage-points'
+import { stageDelta, stageLevel, type StageDelta, type StageLevel } from './stages'
 
 import { getEffectState, setEffectState } from '../effect-state'
 
 import type { EngineValue } from './domain'
 
 type HostArgument<T> = T extends C.Value<infer V, infer P> ? C.Value<EngineValue<V>, P> : EngineValue<T>
+type LegacyMultihitOperator = (input: Parameters<typeof C.ops.addPower>[0]) => C.Operator<UseSkillContext>
+type MultihitOperatorName = 'addMultihitResult' | 'setMultihit'
 type OperatorFactories = {
-  [K in keyof typeof C.ops]: (typeof C.ops)[K] extends (...args: infer A) => C.Operator<infer V, infer F>
+  [K in Exclude<keyof typeof C.ops, MultihitOperatorName>]: (typeof C.ops)[K] extends (
+    ...args: infer A
+  ) => C.Operator<infer V, infer F>
     ? (...args: { [I in keyof A]: HostArgument<A[I]> }) => C.Operator<EngineValue<V>, F>
     : never
-}
+} & Record<MultihitOperatorName, LegacyMultihitOperator>
 type Frame = C.EffectFrame
 type Reader = (ctx: Frame) => unknown
 type BoundReader = (ctx: Frame, evaluation: Evaluation) => { value: unknown; anchor: string }
@@ -137,7 +149,8 @@ function compileBindings(
         return new ValuePlan(evaluation => {
           const value = plan(frame, evaluation).value
           if (value === undefined) throw new BindingInputUnavailable('Missing bound input')
-          if (typeof value !== 'number') throw new Error('Expected numeric bound input')
+          if (typeof value !== 'number')
+            throw new AttributeModifierInvariantError('Expected numeric bound modifier input')
           return value
         })
       },
@@ -161,13 +174,21 @@ export function registerEffect(catalog: SnapshotCatalog, effect: Effect<EffectTr
 export function hasAuthoredParameters(effect: object): boolean {
   return compiledParameters.has(effect)
 }
-/** Install in each new battle; restored configuration already contains the saved parameter state. */
+/** Resolve the effect's catalog from its compiled definition or the current callback frame. */
 export function effectParameters(effect: object) {
-  const parameters = compiledParameters.get(effect)
+  const parameters = compiledParameters.get(effect) ?? frameParameters.get(effect as Frame)
   if (!parameters) throw new Error('Expected an authored effect')
   return parameters.catalog
 }
-const writes = new WeakMap<object, { target: Pet | UseSkillContext; get: () => number; set: (value: number) => void }>()
+const writes = new WeakMap<
+  object,
+  {
+    target: Pet | UseSkillContext
+    key: 'currentHp' | 'rage' | 'evasion' | 'priority'
+    get: () => number
+    set: (value: number) => void
+  }
+>()
 function engine(ctx: Frame) {
   const result = engines.get(ctx)
   if (!result) throw new Error('Persistent queries cannot access a trigger event or perform actions')
@@ -189,8 +210,8 @@ function read(ctx: Frame, input: unknown): unknown {
 }
 function attribute(input: unknown, key: string): unknown {
   if (input === undefined) return undefined
-  if (input instanceof MarkInstanceImpl && !input.isActive) return undefined
-  if (input instanceof Pet || input instanceof MarkInstanceImpl) return input.attributeSystem.getAttribute$(key).value
+  if (input instanceof MarkInstanceImpl) return input.isActive && key === 'stack' ? input.getStack$().value : undefined
+  if (input instanceof Pet) return input.attributeSystem.getAttribute$(key).value
   throw new Error('Attribute input must be a domain entity')
 }
 function value<T, P extends C.Presence = 'required'>(reader: Reader): C.Value<T, P> {
@@ -292,6 +313,7 @@ function selector<T>(query: (ctx: Frame) => readonly T[]): C.Selector<T> {
           if (target instanceof Pet && key === 'currentHp') {
             writes.set(ref, {
               target,
+              key,
               get: () => target.currentHp,
               set: value => setEffectHp(engine(ctx), target, value),
             })
@@ -300,6 +322,7 @@ function selector<T>(query: (ctx: Frame) => readonly T[]): C.Selector<T> {
             const event: UseSkillContext = target
             writes.set(ref, {
               target,
+              key,
               get: () => event[property],
               set: value => {
                 event[property] = value
@@ -454,6 +477,10 @@ function skillOrder(position: 'first' | 'last'): C.Condition {
   }
 }
 export const conditions: typeof C.conditions = {
+  markInCountingRound(ctx) {
+    const { source, battle } = engine(ctx)
+    return source instanceof MarkInstanceImpl && markInCountingRound(source, battle.currentTurn)
+  },
   all:
     (...items) =>
     ctx =>
@@ -682,24 +709,13 @@ export const defineEffect: typeof C.defineEffect = definition =>
     parameters: definition.parameters ? Object.freeze({ ...definition.parameters }) : undefined,
     bindings: definition.bindings ? Object.freeze({ ...definition.bindings }) : undefined,
   })
-export const numberParam: typeof C.numberParam = options => {
-  if (!Number.isFinite(options.default)) throw new Error('Non-finite parameter default')
-  return parameter<number>(options)
-}
-export const booleanParam: typeof C.booleanParam = options => {
-  if (typeof options.default !== 'boolean') throw new Error('Expected boolean parameter default')
-  return parameter<boolean>(options)
-}
-export const stringParam: typeof C.stringParam = options => {
-  if (typeof options.default !== 'string') throw new Error('Expected string parameter default')
-  return parameter<string>(options)
-}
-function parameter<T extends number | boolean | string>(options: {
-  default: T
-  legacyAddress?: string
-  tags?: readonly string[]
-  legacyAliases?: readonly string[]
-}): C.Parameter<T> {
+export const numberParam: typeof C.numberParam = options => parameter<number>(options, 'number')
+export const booleanParam: typeof C.booleanParam = options => parameter<boolean>(options, 'boolean')
+export const stringParam: typeof C.stringParam = options => parameter<string>(options, 'string')
+function parameter<T extends ParameterScalar>(
+  options: C.AuthoredParameterOptions<T> & { readonly legacyAddress?: string },
+  kind: Parameters<typeof declareParameter>[2],
+): C.Parameter<T> {
   const result: C.Parameter<T> = Object.freeze(
     Object.assign(
       value<T>(ctx => {
@@ -711,7 +727,7 @@ function parameter<T extends number | boolean | string>(options: {
       { parameter: true as const },
     ),
   )
-  declareParameter(result, options)
+  declareParameter(result, options, kind)
   return result
 }
 
@@ -736,19 +752,35 @@ function assertMarkLifecycleTarget(ctx: Frame, mark: MarkInstance): void {
   if (mark instanceof MarkInstanceImpl && mark.owner === null && mark === engine(ctx).source) return
   assertWriteTarget(ctx, mark)
 }
+function finiteNumericInput(amount: unknown): number {
+  if (typeof amount !== 'number' || !Number.isFinite(amount)) throw new Error('Expected finite numeric input')
+  return amount
+}
+function numeric<T>(
+  input: number | C.Value<number, C.Presence>,
+  apply: (ctx: Frame, target: T, amount: number) => void,
+  validate?: (ctx: Frame, target: T) => void,
+): C.Operator<T>
+function numeric<T, Amount extends number>(
+  input: number | C.Value<number, C.Presence>,
+  apply: (ctx: Frame, target: T, amount: Amount) => void,
+  validate: (ctx: Frame, target: T) => void,
+  parseAmount: (amount: unknown) => Amount,
+): C.Operator<T>
 function numeric<T>(
   input: number | C.Value<number, C.Presence>,
   apply: (ctx: Frame, target: T, amount: number) => void,
   validate: (ctx: Frame, target: T) => void = assertWriteTarget,
+  parseAmount?: (amount: unknown) => number,
 ): C.Operator<T> {
   return (ctx, selected) => {
     for (const target of selected) validate(ctx, target)
     const amount = read(ctx, input)
-    if (amount === undefined) return
-    if (typeof amount !== 'number' || !Number.isFinite(amount)) throw new Error('Expected finite numeric input')
+    if (amount === undefined && (input !== undefined || !parseAmount)) return
+    const value = (parseAmount ?? finiteNumericInput)(amount)
     for (const target of selected) {
       validate(ctx, target)
-      apply(ctx, target, amount)
+      apply(ctx, target, value)
     }
   }
 }
@@ -838,6 +870,16 @@ function modifySkillValues(
 function setMarkApplicationValue(
   input: Parameters<typeof C.ops.setMarkDuration>[0],
   apply: (event: AddMarkContext, value: number) => void,
+): C.Operator<AddMarkContext>
+function setMarkApplicationValue<Amount extends number>(
+  input: Parameters<typeof C.ops.setMarkDuration>[0],
+  apply: (event: AddMarkContext, value: Amount) => void,
+  parseAmount: (amount: unknown) => Amount,
+): C.Operator<AddMarkContext>
+function setMarkApplicationValue(
+  input: Parameters<typeof C.ops.setMarkDuration>[0],
+  apply: (event: AddMarkContext, value: number) => void,
+  parseAmount?: (amount: unknown) => number,
 ): C.Operator<AddMarkContext> {
   return (ctx, selected) => {
     const validate = (event: AddMarkContext) => {
@@ -845,13 +887,14 @@ function setMarkApplicationValue(
     }
     selected.forEach(validate)
     const result = read(ctx, input)
-    const amounts = result === undefined ? [] : Array.isArray(result) ? result : [result]
+    if (result === undefined && (input !== undefined || !parseAmount)) return
+    const values = Array.isArray(result) ? result : [result]
+    const amounts = parseAmount ? Array.from(values, parseAmount) : values
     selected.forEach((event, index) => {
       const amount = amounts[index % amounts.length]
       if (amount === undefined) return
       validate(event)
-      if (typeof amount !== 'number' || !Number.isFinite(amount)) throw new Error('Expected finite numeric input')
-      apply(event, amount)
+      apply(event, parseAmount ? amount : finiteNumericInput(amount))
     })
   }
 }
@@ -900,11 +943,12 @@ function skillOverride(
 /** Static contributions sample inputs per target, and append on repeated execution. */
 function addAttributeModifier<T extends Pet | SkillInstance>(
   attribute: string,
-  operation: 'delta' | 'percent' | 'override',
+  operation: C.AttributeModifierOperation,
   amount: Parameters<typeof C.ops.addAttributeModifier>[2],
   priority: Parameters<typeof C.ops.addAttributeModifier>[3] = 0,
   lifetime: 'sourceMark' | 'sourceMarkOrTargetSkill' = 'sourceMark',
 ): C.Operator<T> {
+  assertAttributeModifierOperation(operation)
   return (ctx, selected) => {
     for (const target of selected) {
       assertWriteTarget(ctx, target)
@@ -941,7 +985,12 @@ function addAttributeModifier<T extends Pet | SkillInstance>(
 function parameterModifier(
   amount: Parameters<typeof C.ops.addParameterModifier>[3],
   priority: Parameters<typeof C.ops.addParameterModifier>[4],
-  install: (source: EffectContext<EffectTrigger>, target: Pet | Player, value: number, rank: number) => () => void,
+  install: (
+    source: EffectContext<EffectTrigger>,
+    target: Pet | Player,
+    value: ParameterScalar,
+    rank: number,
+  ) => () => void,
 ): C.Operator<Pet | Player> {
   return (ctx, selected) => {
     for (const target of selected) {
@@ -949,7 +998,7 @@ function parameterModifier(
       const value = read(ctx, amount),
         rank = read(ctx, priority) ?? 0
       if (value === undefined) continue
-      if (typeof value !== 'number' || !Number.isFinite(value) || typeof rank !== 'number' || !Number.isFinite(rank))
+      if (!isParameterScalar(value) || typeof rank !== 'number' || !Number.isFinite(rank))
         throw new Error('Expected finite parameter modifier input')
       assertWriteTarget(ctx, target)
       const source = engine(ctx)
@@ -1052,11 +1101,15 @@ const operatorFactories: OperatorFactories = {
   setMarkDuration: input => setMarkApplicationValue(input, (event, amount) => event.setDuration(amount)),
   setMarkStack: input => setMarkApplicationValue(input, (event, amount) => event.setStack(amount)),
   setStatLevelMarkLevel: input =>
-    setMarkApplicationValue(input, (event, amount) => {
-      if (!(event.baseMark instanceof BaseStatLevelMark)) return
-      event.baseMark = new BaseStatLevelMark(event.baseMark.statType, amount, event.baseMark.id)
-      event.stack = Math.abs(amount)
-    }),
+    setMarkApplicationValue<StageLevel>(
+      input,
+      (event, amount) => {
+        if (!(event.baseMark instanceof BaseStatLevelMark)) return
+        event.baseMark = new BaseStatLevelMark(event.baseMark.statType, amount, event.baseMark.id)
+        event.stack = Math.abs(amount)
+      },
+      raw => stageLevel(raw as number),
+    ),
   setMarkMaxStack: input => setMarkApplicationValue(input, (event, amount) => event.setMaxStack(amount)),
   setMarkTransferOnSwitch: input => (ctx, selected) => {
     const validate = (event: AddMarkContext) => {
@@ -1078,7 +1131,12 @@ const operatorFactories: OperatorFactories = {
       event.minimumTypeMultiplier = Math.max(event.minimumTypeMultiplier ?? 0, value)
     }),
   addCritRate: input => modifySkillValues(input, (event, amount) => event.addCritRate(amount)),
-  addMultihitResult: input => modifySkillValues(input, (event, amount) => event.addMultihitResult(amount)),
+  addMultihitResult: input =>
+    modifySkillValues(input, (event, amount) => {
+      // The JS SDK retains its historical numeric behavior for old effects.
+      const legacyEvent = event as { addMultihitResult(delta: number): void }
+      legacyEvent.addMultihitResult(amount)
+    }),
   setMultihit: input =>
     modifySkillValues(
       input,
@@ -1138,6 +1196,16 @@ const operatorFactories: OperatorFactories = {
       if (fraction !== undefined && fraction > 1) throw new Error('Expected prevention fraction at most one')
       return { kind: 'prevent', amount, fraction }
     }, options.stacks),
+  preventDamagePoints: (input, stacks) =>
+    damageReplacement(ctx => {
+      const amount = readDamageAmount(ctx, input)
+      return amount === undefined ? undefined : { kind: 'prevent', amount: damagePoints(amount) }
+    }, stacks),
+  preventDamageFraction: (input, stacks) =>
+    damageReplacement(ctx => {
+      const fraction = readDamageAmount(ctx, input)
+      return fraction === undefined ? undefined : { kind: 'prevent', fraction: damageFraction(fraction) }
+    }, stacks),
   replaceDamageWithHeal: (fraction, stacks) =>
     damageReplacement(ctx => {
       const value = readDamageAmount(ctx, fraction)
@@ -1265,9 +1333,20 @@ const operatorFactories: OperatorFactories = {
     for (const mark of marks) assertMarkLifecycleTarget(ctx, mark)
     for (const mark of marks) {
       const duration = mark.config.duration
-      if (!mark.config.persistent && duration !== undefined) mark.duration = duration
+      if (mark.isActive && !mark.config.persistent && duration !== undefined) {
+        rearmMarkClock(engine(ctx).battle, mark)
+        mark.duration = duration
+      }
     }
   },
+  addMarkDuration: amount =>
+    numeric(
+      amount,
+      (_ctx, mark, delta) => {
+        if (mark.isActive && !mark.config.persistent) mark.duration = Math.max(0, mark.baseDuration + delta)
+      },
+      assertMarkLifecycleTarget,
+    ),
   addStacks: amount => numeric(amount, (_ctx, mark, n) => addMarkStacks(mark, n), assertMarkLifecycleTarget),
   consumeStacks: amount => (ctx, selected) => {
     // A removal callback may detach a later member of this operation's selected collection.
@@ -1308,15 +1387,17 @@ const operatorFactories: OperatorFactories = {
       }
     }
   },
-  transferMarks: input => (ctx, selected) => {
-    const target = selected[0]
-    if (!target) return
-    assertWriteTarget(ctx, target)
-    const marks = read(ctx, input) as readonly MarkInstance[]
-    if (!Array.isArray(marks)) throw new Error('Expected a mark list')
-    for (const mark of marks) assertMarkLifecycleTarget(ctx, mark)
-    transferMarks(engine(ctx), target, ...marks)
-  },
+  transferMarks:
+    (input, { stackBonus = 0 } = {}) =>
+    (ctx, selected) => {
+      const target = selected[0]
+      if (!target) return
+      assertWriteTarget(ctx, target)
+      const marks = read(ctx, input) as readonly MarkInstance[]
+      if (!Array.isArray(marks)) throw new Error('Expected a mark list')
+      for (const mark of marks) assertMarkLifecycleTarget(ctx, mark)
+      transferMarksWithStackBonus(engine(ctx), target, marks, stackBonus)
+    },
   transferStatStages: (input, options = {}) => {
     const stats = [...(options.stats ?? [])] as StatTypeWithoutHp[]
     const strategy = (options.strategy ?? 'negative') as CleanStageStrategy
@@ -1329,13 +1410,18 @@ const operatorFactories: OperatorFactories = {
       for (const mark of source.getClearableStatStageMarks(strategy, ...stats)) {
         assertWriteTarget(ctx, source)
         assertWriteTarget(ctx, target)
-        addStatStage(engine(ctx), target, mark.statType, mark.level)
+        reapplyStatStage(engine(ctx), target, mark)
         ops.removeMark()(ctx, [mark])
       }
     }
   },
   changeStatStage: (stat, amount) =>
-    numeric(amount, (ctx, pet, n) => addStatStage(engine(ctx), pet, stat as StatTypeWithoutHp, n)),
+    numeric<Pet, StageDelta>(
+      amount,
+      (ctx, pet, n) => addStatStage(engine(ctx), pet as Pet, stat as StatTypeWithoutHp, n),
+      assertWriteTarget,
+      raw => stageDelta(raw as number),
+    ),
   add: amount => (ctx, selected) => {
     for (const ref of selected) assertWriteTarget(ctx, ref)
     const delta = read(ctx, amount)
@@ -1345,7 +1431,10 @@ const operatorFactories: OperatorFactories = {
       assertWriteTarget(ctx, ref)
       const write = writes.get(ref)
       if (!write) throw new Error('Foreign write reference')
-      write.set(write.get() + delta)
+      let adjustment = delta
+      if (write.key === 'currentHp') adjustment = Math.sign(delta) * settleMagnitude(Math.abs(delta), 'HP adjustment')
+      if (write.key === 'priority') requireBattleInteger(delta, 'Skill priority adjustment')
+      write.set(finiteMagnitude(write.get() + adjustment, 'modified value'))
     }
   },
   assign: amount =>
@@ -1360,33 +1449,37 @@ const operatorFactories: OperatorFactories = {
       for (const target of selected) assertWriteTarget(ctx, target)
       const value = read(ctx, amount)
       if (value === undefined) return
-      if (typeof value !== 'number' || !Number.isFinite(value)) throw new Error('Expected finite parameter value')
+      if (!isParameterScalar(value)) throw new Error('Expected finite parameter value')
       for (const target of selected) assertWriteTarget(ctx, target)
       for (const target of selected) catalog.set(engine(ctx).battle.configSystem, address, value, target)
     }
   },
   addParameterModifier: (catalog, reference, operation, amount, priority = 0) => {
     const address = catalog.addressOf(reference)
-    return parameterModifier(amount, priority, (source, target, value, rank) =>
-      catalog.modify(
+    if (!Object.hasOwn(ConfigModifierType, operation)) throw new Error('Invalid parameter modifier operation')
+    return parameterModifier(amount, priority, (source, target, value, rank) => {
+      if (operation !== 'override' && typeof value !== (operation === 'delta' ? 'number' : 'string'))
+        throw new Error('Invalid parameter modifier value')
+      return catalog.modify(
         source.battle.configSystem,
         address,
         new ConfigModifier(
           ConfigDurationType.binding,
           nanoid(),
           value,
-          operation === 'delta' ? ConfigModifierType.delta : ConfigModifierType.override,
+          ConfigModifierType[operation],
           rank,
           source.source,
         ),
         target,
-      ),
-    )
+      )
+    })
   },
   addTaggedParameterModifier: (tag, operation, amount, priority = 0) => {
     if (!tag) throw new Error('Expected parameter tag')
-    return parameterModifier(amount, priority, (source, target, value, rank) =>
-      source.battle.configSystem.addTaggedConfigModifierSingle(
+    return parameterModifier(amount, priority, (source, target, value, rank) => {
+      if (typeof value !== 'number') throw new Error('Expected finite parameter modifier input')
+      return source.battle.configSystem.addTaggedConfigModifierSingle(
         tag,
         operation === 'delta' ? ConfigModifierType.delta : ConfigModifierType.override,
         value,
@@ -1394,8 +1487,8 @@ const operatorFactories: OperatorFactories = {
         ConfigDurationType.binding,
         source.source,
         target,
-      ),
-    )
+      )
+    })
   },
   bindTaggedParameter: input => {
     const options = { ...input }
@@ -1461,7 +1554,8 @@ const operatorFactories: OperatorFactories = {
   bindSkillAttribute: input => bindAttributeOperator<SkillInstance>(input),
 }
 /** Guard at invocation: authors may retain an operator or invoke it without a Selector. */
-export const ops = Object.fromEntries(
+// The factory map checks each implementation before the entry conversion erases its types.
+export const ops: typeof C.ops = Object.fromEntries(
   Object.entries(operatorFactories).map(([name, factory]) => [
     name,
     (...args: never[]) => {
@@ -1475,11 +1569,12 @@ export const ops = Object.fromEntries(
       return guarded
     },
   ]),
-) as typeof C.ops
+) as unknown as typeof C.ops
 function bindAttributeOperator<T extends Pet | SkillInstance>(
   input: C.AttributeBindingOptions<`${keyof Pet['stat']}` | 'power' | 'rage' | 'priority'>,
 ): C.Operator<T> {
   const options = { ...input }
+  assertAttributeModifierOperation(options.operation)
   const operator: C.Operator<T> = (ctx, selected) => {
     const source = engine(ctx)
     for (const target of selected) assertWriteTarget(ctx, target)
@@ -1504,6 +1599,11 @@ function bindAttributeOperator<T extends Pet | SkillInstance>(
   actionBindings.set(operator, [{ key: options.key, value: options.value }])
   return operator
 }
+
+function assertAttributeModifierOperation(operation: C.AttributeModifierOperation): void {
+  if (operation !== 'delta' && operation !== 'percent' && operation !== 'override')
+    throw new Error(`Invalid attribute modifier operation: ${operation}`)
+}
 /** Compile an inline or reusable authored definition into a battle effect. */
 export function compileEffect<
   const T extends C.Trigger,
@@ -1514,7 +1614,7 @@ export function compileEffect<
     readonly source?:
       | { readonly kind: 'skill'; readonly id: string }
       | { readonly kind: 'petMark'; readonly id: string; readonly mark: BaseMark }
-    readonly parameterSchemas?: Readonly<Record<string, TSchema>>
+    readonly parameterSchemas?: Readonly<Record<string, ZodType>>
     readonly rejectLegacyAliases?: boolean
     readonly parameterValues?: Readonly<Record<string, string | number | boolean>>
   } = {},

@@ -1,6 +1,6 @@
 {
   "name": "@arcadia-eternity/data-pack-base",
-  "version": "5.2.1",
+  "version": "6.0.0",
   "license": "MIT",
   "type": "module",
   "description": "Arcadia Eternity base content and effects",
@@ -13,10 +13,9 @@
     "presentation": "dist/presentation.json",
     "effectArtifact": "dist/arcadia-effects.json",
     "catalog": "dist/catalog.json",
-    "sdkApi": 4
+    "sdkApi": 5
   },
   "scripts": {
-    "generate:lockfile": "pnpm --filter @arcadia-eternity/pack-loader run generate:lockfile -- ../../packs/base/pack.json ../../packs/base/pack-lock.yaml --workspace @arcadia-eternity/data-pack-base#pack.json",
     "build": "run-s clear build:code build:types",
     "clear": "rm -rf dist",
     "build:code": "rolldown -c && node ../../scripts/build-base-environment.mjs",
@@ -53,8 +52,7 @@
   },
   "dependencies": {
     "@arcadia-eternity/battle": "workspace:*",
-    "@arcadia-eternity/const": "workspace:*",
-    "@sinclair/typebox": "catalog:"
+    "@arcadia-eternity/const": "workspace:*"
   },
   "repository": {
     "type": "git",
@@ -68,7 +66,9 @@
   "devDependencies": {
     "@arcadia-eternity/pack-loader": "workspace:*"
   },
+  "x-release-please-start-major": true,
   "engines": {
-    "arcadia": "^5.0.0"
-  }
+    "arcadia": "^6.0.0"
+  },
+  "x-release-please-end": true
 }
