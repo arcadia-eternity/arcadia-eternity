@@ -76,7 +76,26 @@ export const unconditionalDenialMigrations = new Map([
   ['mark_lijie', action(1, 2)],
 ])
 
-export const actionMigrations = new Map([...shortlistMigrations, ...unconditionalDenialMigrations])
+export const conditionalDenials = new Map([
+  ['mark_mabi', { effect: 'effect_mark_40probability_stun', duration: 5, reason: '每次技能检查保留 40% 禁招' }],
+  ['mark_chenmo', { effect: 'effect_mark_taunt', duration: 3, reason: '仅禁止属性技能' }],
+  [
+    'mark_jingu',
+    { effect: 'effect_mark_physical_stun', duration: 3, reason: '仅禁止物攻技能；持有人出招时设必中优先级 1' },
+  ],
+])
+
+export const roleMigrations = new Map([
+  ['mark_kongju', action(3, 2)],
+  ['mark_xueruoshuipao', action(5, 4, 'source')],
+])
+
+export const actionMigrations = new Map([
+  ...shortlistMigrations,
+  ...unconditionalDenialMigrations,
+  ...[...conditionalDenials].map(([id, { duration }]) => [id, action(duration, duration)]),
+  ...roleMigrations,
+])
 
 export const nextRoundMigrations = new Map(
   `
@@ -96,12 +115,6 @@ export const nextRoundMigrations = new Map(
     ]),
 )
 
-export const retainedImplicitClocks = new Map([
-  ['mark_mabi', '保留五回合及每次检查 40% 的禁招判定'],
-  ['mark_chenmo', '保留三回合，仅属性技能被禁用'],
-  ['mark_jingu', '保留三回合，仅物攻技能被禁用，同时限制闪避'],
-])
-
 export function expectedCurrentMark(mark) {
   const migration = actionMigrations.get(mark.id) ?? nextRoundMigrations.get(mark.id)
   if (migration) {
@@ -116,7 +129,6 @@ export function expectedCurrentMark(mark) {
 }
 
 export const unresolvedClocks = new Map([
-  ...group('检查时随机替换技能，实际失血至少 100 后解除；等待不会抽取技能但仍扣期', 'mark_kongju'),
   ...group('销毁从 status 标签抽样，含自然到期和提前清除。确认异常/不良分类与销毁条件', 'mark_zuzhou'),
   ...group('通过技能检查后才触发自伤；一回合内后手施加可能零次触发，动作计数会改变此情形', 'mark_hunluan'),
   ...group(
@@ -135,9 +147,8 @@ export const unresolvedClocks = new Map([
   ...group('技能施加印记但未挂载先制操作，文案描述概率与生效次数；需先确认缺失机制', 'mark_suijixianzhi'),
   ...group('与心之印记共享标签，实际消耗路径精确匹配心之印记 ID；需确认哪些技能应承认其替代关系', 'mark_xuehongyinji'),
   ...group('BeforeRageGain 限制每次怒气收入，回合怒气也可能触发；自身出招次数不覆盖全部来源', 'mark_xinlingzhiyue'),
-  ...group('在来袭技能检查限制闪避；自身尝试或被瞄准次数都与回合窗口不同', 'mark_yinzhiwang'),
+  ...group('当前在持有人出招时设必中优先级 1，冰弧之舞另读对方活动位印记；需决定两侧的覆盖窗口', 'mark_yinzhiwang'),
   ...group('计时占位有定义但无挂载、无 TS 字面使用、无描述；缺少可核实触发事件', 'mark_damage_counter'),
-  ...group('按层放大所受伤害，取决于来袭事件，同回合可多次命中', 'mark_xueruoshuipao'),
   ...group(
     '有来袭闪避及伤害放大条件，窗口内可能分别覆盖不同类别；按自身尝试或只按实际闪避扣期会改变两侧覆盖',
     'mark_guanghua mark_lingqiao mark_houkongfan',
@@ -187,6 +198,12 @@ export function clockDecision(mark) {
     }
   if (actionMigrations.has(mark.id)) {
     const { duration, durationClock } = actionMigrations.get(mark.id)
+    const status = `petAction / ${durationClock.bind} · ${duration}`
+    if (mark.id === 'mark_kongju')
+      return { status, reason: '按持有人窗口扣期，保留技能检查随机换招和实际失血至少 100 时提前解除' }
+    if (mark.id === 'mark_xueruoshuipao')
+      return { status, reason: '施加方同侧窗口计数，换宠和等待均扣期，持有人后备时暂停，保留两层上限及来袭增伤' }
+    const conditionalDenial = conditionalDenials.get(mark.id)
     const reason =
       mark.id === 'mark_pofang'
         ? '施加方共用常规行动窗口，同队重施按 max 合并为单个印记，施加者退场后仍随己方窗口推进'
@@ -194,18 +211,15 @@ export function clockDecision(mark) {
           ? '禁招和免伤共用两个持有人常规行动窗口，等待也扣期'
           : unconditionalDenialMigrations.has(mark.id)
             ? '持有人常规行动窗口计数，包含等待和被阻止的出招。保留提前解除与关联效果'
-            : '按持有人常规行动窗口计数，等待计期，额外技能不追加窗口。详见批次迁移记录'
-    return { status: `petAction / ${durationClock.bind} · ${duration}`, reason }
+            : conditionalDenial
+              ? `持有人常规行动窗口计数，等待和未被拦截的常规窗口均扣期。${conditionalDenial.reason}`
+              : '按持有人常规行动窗口计数，等待计期，额外技能不追加窗口。详见批次迁移记录'
+    return { status, reason }
   }
   if (nextRoundMigrations.has(mark.id))
     return {
       status: 'globalRound / nextRound',
       reason: '基线 2 回合改为 1 个合资格在场回合。跳过施加回合扣减，保留原本的兑现阶段',
-    }
-  if (retainedImplicitClocks.has(mark.id))
-    return {
-      status: 'globalRound（保留缺省）',
-      reason: retainedImplicitClocks.get(mark.id),
     }
   return {
     status: '待审',

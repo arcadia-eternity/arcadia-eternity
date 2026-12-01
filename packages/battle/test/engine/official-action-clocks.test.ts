@@ -1,14 +1,18 @@
 import { afterEach, expect, it, vi } from 'vitest'
+import { loadBaseMetadata } from './base-metadata'
 import {
   AddMarkContext,
   BattleMessageType,
   EffectContext,
   EffectTrigger,
+  GameRng,
   TurnContext,
   addMark,
+  defineNativeEffect,
   executeTurnOperation,
   type Battle,
   type BattleMessage,
+  type effectId,
   type Player,
   UseSkillContext,
 } from '@arcadia-eternity/battle/engine'
@@ -43,6 +47,159 @@ function round(battle: Battle, a?: string, b?: string) {
   select(battle.playerB, b)
   executeTurnOperation(new TurnContext(battle), battle)
 }
+
+it('loads 36 official action-clock marks from the manifest', () => {
+  const marks = loadBaseMetadata('marks') as { config?: { durationClock?: { kind: string } } }[]
+  expect(marks.filter(mark => mark.config?.durationClock?.kind === 'petAction')).toHaveLength(36)
+})
+
+it.each([
+  [true, false],
+  [true, true],
+  [false, true],
+] as const)('恐惧 spends two holder windows (caster first: %s, holder waits: %s)', (casterFirst, waits) => {
+  const cast = 'skill_kongjushengbo'
+  const selected = 'skill_paida'
+  const replacement = 'skill_jianying'
+  const { battle, owner, opponent } = petBattle(
+    'pet_feidetike',
+    [cast],
+    undefined,
+    undefined,
+    [],
+    [{ species: 'pet_dilan', skills: [selected, replacement] }],
+  )
+  owner.activePet.attributeSystem.updateBaseValue('spe', casterFirst ? 200 : 100)
+  opponent.activePet.attributeSystem.updateBaseValue('spe', casterFirst ? 100 : 200)
+  vi.spyOn(battle, 'random').mockReturnValue(0.1)
+  const shuffle = vi.spyOn(battle, 'randomInt').mockReturnValue(new GameRng(0).nextInt(0, 0))
+  const used: string[] = []
+  battle.registerListener(message => {
+    if (message.type === BattleMessageType.SkillUse && message.data.user === opponent.activePet.id)
+      used.push(message.data.baseSkill)
+  })
+
+  round(battle, cast, selected)
+  const mark = lingering(opponent, 'mark_kongju')!
+  expect(mark?.config.durationClock).toEqual(ownerClock)
+  expect(mark?.config.duration).toBe(2)
+  expect(mark?.duration).toBe(casterFirst ? 1 : 2)
+  expect(used.splice(0)).toEqual([casterFirst ? replacement : selected])
+
+  if (waits) {
+    shuffle.mockClear()
+    waitTurn(battle)
+    expect(shuffle).not.toHaveBeenCalled()
+    expect(used).toEqual([])
+    expect(mark.duration).toBe(casterFirst ? 0 : 1)
+  }
+  if (!casterFirst || !waits) {
+    round(battle, undefined, selected)
+    expect(used.splice(0)).toEqual([replacement])
+    expect(mark.duration).toBe(0)
+  }
+  expect(lingering(opponent, 'mark_kongju')).toBeUndefined()
+  round(battle, undefined, selected)
+  expect(used).toEqual([selected])
+})
+
+it('恐惧 is removed by 100 actual HP loss and survives 99 after shield absorption', () => {
+  const cast = 'skill_kongjushengbo'
+  const selected = 'skill_paida'
+  const { battle, owner, opponent } = petBattle(
+    'pet_dilan',
+    [cast],
+    undefined,
+    undefined,
+    [],
+    [{ species: 'pet_dilan', skills: [selected, 'skill_jianying'] }],
+  )
+  owner.activePet.attributeSystem.updateBaseValue('spe', 500)
+  const target = opponent.activePet
+  target.attributeSystem.updateBaseValue('maxHp', 10_000)
+  target.currentHp = 10_000
+  vi.spyOn(battle, 'random').mockReturnValue(0.1)
+  const shuffle = vi.spyOn(battle, 'randomInt')
+  round(battle, cast)
+  const mark = lingering(opponent, 'mark_kongju')!
+  expect(mark?.duration).toBe(1)
+
+  const event = new EffectContext(new TurnContext(battle), EffectTrigger.TurnStart, owner.activePet.skills[0])
+  addMark(new AddMarkContext(event, target, officialMark('mark_kongqihudun'), 21))
+  expect(strike(battle, owner.activePet, target, 120)).toMatchObject({ shieldAbsorbed: 21, hpLoss: 99 })
+  expect(mark.isActive).toBe(true)
+  expect(mark.duration).toBe(1)
+  expect(strike(battle, owner.activePet, target, 100).hpLoss).toBe(100)
+  expect(lingering(opponent, 'mark_kongju')).toBeUndefined()
+
+  const used: string[] = []
+  battle.registerListener(message => {
+    if (message.type === BattleMessageType.SkillUse) used.push(message.data.baseSkill)
+  })
+  shuffle.mockClear()
+  round(battle, undefined, selected)
+  expect(shuffle).not.toHaveBeenCalled()
+  expect(used).toEqual([selected])
+})
+
+it('削弱水泡 stacks to two on one source-side clock and survives the original caster switching out', () => {
+  const cast = 'skill_xueruoshuipao'
+  const id = 'mark_xueruoshuipao'
+  const { battle, owner, opponent } = petBattle(
+    'pet_dilan',
+    [cast],
+    undefined,
+    undefined,
+    [{ species: 'pet_dilan', skills: [cast, 'skill_jianying'] }],
+    [{ species: 'pet_dilan', skills: ['skill_jianying'] }],
+  )
+  const [original, teammate] = owner.team
+  const target = opponent.activePet
+  target.attributeSystem.updateBaseValue('maxHp', 100_000)
+  target.currentHp = 100_000
+  target.attributeSystem.updateBaseValue('spe', 500)
+  vi.spyOn(battle, 'random').mockReturnValue(0.5)
+  const damage = () => strike(battle, owner.activePet, target, 20).hpLoss
+  expect(damage()).toBe(20)
+  round(battle, cast)
+  const mark = lingering(opponent, id)!
+  expect(mark?.config.durationClock).toEqual(sourceClock)
+  expect(mark?.actionClock?.actorId).toBe(owner.id)
+  expect([mark.duration, mark.stack, damage()]).toEqual([4, 1, 50])
+  expect(lingering(opponent, 'mark_xuruoshuipao')).toBeUndefined()
+
+  owner.selection = { type: 'switch-pet', player: owner.id, pet: teammate.id }
+  select(opponent)
+  executeTurnOperation(new TurnContext(battle), battle)
+  expect(original.isActive()).toBe(false)
+  expect(owner.activePet).toBe(teammate)
+  expect(mark.duration).toBe(3)
+  const skillEnds: [string, number][] = []
+  battle.registerListener(message => {
+    if (message.type === BattleMessageType.SkillUseEnd) skillEnds.push([message.data.user, mark.duration])
+  })
+  round(battle, 'skill_jianying', 'skill_jianying')
+  expect(skillEnds).toEqual([
+    [target.id, 3],
+    [teammate.id, 3],
+  ])
+  expect(mark.duration).toBe(2)
+  waitTurn(battle)
+  expect(mark.duration).toBe(1)
+
+  for (let castCount = 0; castCount < 2; castCount++) {
+    round(battle, cast)
+    expect(target.marks.filter(candidate => candidate.baseId === id)).toEqual([mark])
+    expect([mark.duration, mark.stack, damage()]).toEqual([4, 2, 80])
+  }
+  for (const remaining of [3, 2, 1, 0]) {
+    expect(damage()).toBe(80)
+    waitTurn(battle)
+    expect(mark.duration).toBe(remaining)
+  }
+  expect(lingering(opponent, id)).toBeUndefined()
+  expect(damage()).toBe(20)
+})
 
 it.each([
   ['xingzhihui', 'xingzhihui', 5, 'self'],
@@ -408,38 +565,140 @@ it.each([
   expect(lingering(opponent, base.id)).toBeUndefined()
 })
 
-it('keeps the original sleep dispel and selective and probabilistic skill checks', () => {
-  const { battle, opponent, use } = petBattle(
-    'pet_dilan',
-    ['skill_huandiemiwu', 'skill_paida', 'skill_chenmo', 'skill_jingdianmaichong'],
-    undefined,
-    undefined,
-    [],
-    [{ species: 'pet_dilan', skills: ['skill_paida', 'skill_jianying'] }],
-  )
+it('keeps the original sleep dispel on damage', () => {
+  const { opponent, use } = petBattle('pet_dilan', ['skill_huandiemiwu', 'skill_paida'])
   use('skill_huandiemiwu')
   const sleep = lingering(opponent, 'mark_shuimian')!
   expect(sleep?.duration).toBe(2)
   use('skill_paida')
   expect(sleep.isActive).toBe(false)
   expect(use('skill_paida', opponent, false).available).toBe(true)
-  use('skill_chenmo')
-  expect(lingering(opponent, 'mark_chenmo')?.duration).toBe(3)
-  expect(use('skill_paida', opponent, false).available).toBe(true)
-  expect(use('skill_jianying', opponent, false).available).toBe(false)
+})
 
-  const random = vi.spyOn(battle, 'random')
-  random.mockReturnValue(0.39)
-  use('skill_jingdianmaichong')
-  const mark = lingering(opponent, 'mark_mabi')!
-  expect(mark?.actionClock).toBeUndefined()
-  expect(mark?.duration).toBe(5)
-  expect(use('skill_paida', opponent, false).available).toBe(false)
-  random.mockReturnValue(0.41)
-  expect(use('skill_paida', opponent, false).available).toBe(true)
-  expect(mark.duration).toBe(5)
+function observeDenial(battle: Battle, holder: Player, markId: string) {
+  const events: string[] = []
+  let instanceId: string | undefined
+  battle.registerListener(message => {
+    if (message.type === BattleMessageType.MarkApply && message.data.baseMarkId === markId)
+      instanceId = message.data.mark.id
+    if (message.type === BattleMessageType.SkillUse && message.data.user === holder.activePet.id) events.push('used')
+    if (message.type === BattleMessageType.SkillUseFail && message.data.user === holder.activePet.id)
+      events.push(message.data.reason)
+    if (message.type === BattleMessageType.MarkExpire && message.data.mark === instanceId) events.push('expired')
+  })
+  return events
+}
+
+it.each([
+  ['mark_chenmo', true, 'skill_chenmo', 'skill_jianying', 'skill_paida'],
+  ['mark_chenmo', false, 'skill_chenmo', 'skill_jianying', 'skill_paida'],
+  ['mark_jingu', true, 'skill_shuipao', 'skill_paida', 'skill_jianying'],
+  ['mark_jingu', false, 'skill_shuipao', 'skill_paida', 'skill_jianying'],
+] as const)(
+  '%s checks only its qualifying category over three windows (caster first: %s)',
+  (id, casterFirst, cast, qualifying, unaffected) => {
+    const { battle, owner, opponent } = petBattle(
+      'pet_dilan',
+      [cast],
+      undefined,
+      undefined,
+      [],
+      [{ species: 'pet_dilan', skills: [qualifying, unaffected] }],
+    )
+    owner.activePet.attributeSystem.updateBaseValue('spe', casterFirst ? 200 : 100)
+    opponent.activePet.attributeSystem.updateBaseValue('spe', casterFirst ? 100 : 200)
+    vi.spyOn(battle, 'random').mockReturnValue(0.5)
+
+    if (id === 'mark_jingu') {
+      // The pack defines 禁锢 without a skill that applies it. Place the official mark on a scheduled hit.
+      const attack = owner.activePet.skills[0]
+      attack.effects.push(
+        defineNativeEffect({
+          id: 'fixture/clock/apply-jingu' as effectId,
+          triggers: [EffectTrigger.OnHit],
+          when: ({ parent }) => parent.skill === attack,
+          apply: context => addMark(new AddMarkContext(context, context.parent.actualTarget!, officialMark(id))),
+        }),
+      )
+    }
+
+    const events = observeDenial(battle, opponent, id)
+    round(battle, cast, qualifying)
+    const mark = lingering(opponent, id)!
+    expect(mark?.config.durationClock).toEqual(ownerClock)
+    expect(mark?.config.duration).toBe(3)
+    expect(mark?.duration).toBe(casterFirst ? 2 : 3)
+    expect(events.splice(0)).toEqual([casterFirst ? 'disabled' : 'used'])
+
+    if (!casterFirst) {
+      waitTurn(battle)
+      expect(mark.duration).toBe(2)
+      expect(events.splice(0)).toEqual([])
+    }
+    round(battle, undefined, unaffected)
+    expect(mark.duration).toBe(1)
+    expect(events.splice(0)).toEqual(['used'])
+
+    round(battle, undefined, qualifying)
+    expect(events.splice(0)).toEqual(['disabled', 'expired'])
+    expect(mark.duration).toBe(0)
+    expect(lingering(opponent, id)).toBeUndefined()
+    round(battle, undefined, qualifying)
+    expect(events).toEqual(['used'])
+  },
+)
+
+it.each([true, false])('麻痹 rolls 40%% on skill checks and spends five windows (caster first: %s)', casterFirst => {
+  const cast = 'skill_jingdianmaichong'
+  const action = 'skill_jianying'
+  const id = 'mark_mabi'
+  const { battle, owner, opponent } = petBattle(
+    'pet_dilan',
+    [cast],
+    undefined,
+    undefined,
+    [],
+    [{ species: 'pet_dilan', skills: [action] }],
+  )
+  owner.activePet.attributeSystem.updateBaseValue('spe', casterFirst ? 200 : 100)
+  opponent.activePet.attributeSystem.updateBaseValue('spe', casterFirst ? 100 : 200)
+  const random = vi.spyOn(battle, 'random').mockReturnValue(0.399)
+  const events = observeDenial(battle, opponent, id)
+  round(battle, cast, action)
+  const mark = lingering(opponent, id)!
+  expect(mark?.config.durationClock).toEqual(ownerClock)
+  expect(mark?.config.duration).toBe(5)
+  expect(mark?.duration).toBe(casterFirst ? 4 : 5)
+  expect(events.splice(0)).toEqual([casterFirst ? 'disabled' : 'used'])
+
+  random.mockClear()
   waitTurn(battle)
-  expect(mark.duration).toBe(4)
+  expect(random).not.toHaveBeenCalled()
+  expect(events.splice(0)).toEqual([])
+  expect(mark.duration).toBe(casterFirst ? 3 : 4)
+
+  round(battle, undefined, action)
+  expect(events.splice(0)).toEqual(['disabled'])
+  expect(random).toHaveBeenCalledTimes(1)
+  expect(mark.duration).toBe(casterFirst ? 2 : 3)
+
+  random.mockReturnValue(0.4)
+  round(battle, undefined, action)
+  expect(events.splice(0)).toEqual(['used'])
+  expect(mark.duration).toBe(casterFirst ? 1 : 2)
+  if (!casterFirst) {
+    waitTurn(battle)
+    expect(mark.duration).toBe(1)
+  }
+
+  random.mockReturnValue(0.399).mockClear()
+  round(battle, undefined, action)
+  expect(events.splice(0)).toEqual(['disabled', 'expired'])
+  expect(random).toHaveBeenCalledTimes(1)
+  expect(mark.duration).toBe(0)
+  expect(lingering(opponent, id)).toBeUndefined()
+  round(battle, undefined, action)
+  expect(events).toEqual(['used'])
 })
 
 it('the 魅惑 emblem clears the lock at round end even when the holder waits', () => {

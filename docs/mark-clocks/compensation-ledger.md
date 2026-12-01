@@ -33,6 +33,11 @@
 - `mark_taobi`：基线期限 3 → 当前 2，`petAction / owner`。
 - `mark_xuankong`：基线期限 1 → 当前 2，`petAction / owner`。
 - `mark_lijie`：基线期限 1 → 当前 2，`petAction / owner`。
+- `mark_mabi`：基线期限 5 → 当前 5，`petAction / owner`。
+- `mark_chenmo`：基线期限 3 → 当前 3，`petAction / owner`。
+- `mark_jingu`：基线期限 3 → 当前 3，`petAction / owner`。
+- `mark_kongju`：基线期限 3 → 当前 2，`petAction / owner`。
+- `mark_xueruoshuipao`：基线期限 5 → 当前 4，`petAction / source`。
 - `mark_guanghuizhiying`：基线期限 2 → 当前 1，`globalRound / nextRound`。
 - `mark_anhunqu`：基线期限 2 → 当前 1，`globalRound / nextRound`。
 - `mark_yishouzhuangong`：基线期限 2 → 当前 1，`globalRound / nextRound`。
@@ -50,10 +55,10 @@
 | 初始期限 | 基线数量 | 当前数量 | 当前 extend | 当前 refresh | 当前 max | 当前 stack | 当前 replace | 当前 none | 当前 remove |
 | -------- | -------- | -------- | ----------- | ------------ | -------- | ---------- | ------------ | --------- | ----------- |
 | 1        | 18       | 30       | 12          | 16           | 0        | 1          | 1            | 0         | 0           |
-| 2        | 24       | 21       | 4           | 17           | 0        | 0          | 0            | 0         | 0           |
-| 3        | 42       | 35       | 9           | 24           | 1        | 1          | 0            | 0         | 0           |
-| 4        | 6        | 4        | 1           | 3            | 0        | 0          | 0            | 0         | 0           |
-| 5        | 43       | 45       | 4           | 37           | 1        | 2          | 1            | 0         | 0           |
+| 2        | 24       | 22       | 4           | 18           | 0        | 0          | 0            | 0         | 0           |
+| 3        | 42       | 34       | 9           | 23           | 1        | 1          | 0            | 0         | 0           |
+| 4        | 6        | 5        | 1           | 3            | 0        | 1          | 0            | 0         | 0           |
+| 5        | 43       | 44       | 4           | 37           | 1        | 1          | 1            | 0         | 0           |
 | 6        | 2        | 0        | 0           | 0            | 0        | 0          | 0            | 0         | 0           |
 | 10       | 1        | 1        | 0           | 1            | 0        | 0          | 0            | 0         | 0           |
 
@@ -102,6 +107,8 @@
 - `mark_zhikong` · 3
 
 ## 运行时写入
+
+当前 `packs/base/src/` 下的 112 个 TS 文件逐一与集成提交 `552fae547a1f39d73808db5378ae688b713398d9` 比较路径和完整源码，覆盖期限操作的触发条件及上下文。下面的期限读写另与历史基线核对。
 
 下列 20 个显式施加参数、17 个施加前写入和 1 个直接刷新以基线位置展示，当前保留每项写入表达式。效果和挂载见[基线效果索引](audit-effects.md#期限覆盖与先后手条件)。当前下回合效果查询时钟资格，未新增期限写入。
 

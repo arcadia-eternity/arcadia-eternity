@@ -73,6 +73,7 @@
     - effect_mark_onDamage_recovery
 - id: mark_mabi
   config:
+    durationClock: { kind: petAction, bind: owner }
     persistent: false
     stackable: true
     stackStrategy: refresh
@@ -115,7 +116,10 @@
     - effect_mark_stun
     - effect_mark_onCritDamage_recovery
 - id: mark_kongju
-  config: *status_config
+  config:
+    <<: *status_config
+    durationClock: { kind: petAction, bind: owner }
+    duration: 2
   tags:
     - exceptional
   effect:
@@ -153,13 +157,17 @@
   effect:
     - effect_mark_confuse
 - id: mark_chenmo
-  config: *status_config
+  config:
+    <<: *status_config
+    durationClock: { kind: petAction, bind: owner }
   tags:
     - exceptional
   effect:
     - effect_mark_taunt
 - id: mark_jingu
-  config: *status_config
+  config:
+    <<: *status_config
+    durationClock: { kind: petAction, bind: owner }
   tags:
     - exceptional
   effect:
@@ -1049,7 +1057,8 @@
     - effect_mark_reduce_damage_30_percent_xstack
 - id: mark_xueruoshuipao
   config:
-    duration: 5
+    durationClock: { kind: petAction, bind: source }
+    duration: 4
     persistent: false
     maxStacks: 2
     stackable: true

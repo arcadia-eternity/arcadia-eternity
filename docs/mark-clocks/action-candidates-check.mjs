@@ -4,8 +4,10 @@ import { readFileSync } from 'node:fs'
 import { parse } from 'yaml'
 import {
   actionMigrations,
+  conditionalDenials,
   expectedCurrentMark,
   nextRoundMigrations,
+  roleMigrations,
   shortlistMigrations,
   unconditionalDenialMigrations,
 } from './audit-decisions.mjs'
@@ -22,9 +24,9 @@ const ledger = read('action-candidates.md').replace(/^\|.*$/gm, row => row.repla
 const expected = new Map([
   ['首批已迁移动作窗口', 4],
   ['二批已迁移动作窗口', 14],
-  ['追加已迁移动作窗口', 13],
+  ['追加已迁移动作窗口', 18],
   ['回合开始或合格事件', 7],
-  ['继续用回合', 96],
+  ['继续用回合', 91],
   ['缺少候选依据', 2],
   ['永久定义补查', 51],
 ])
@@ -42,13 +44,16 @@ const original = manifest.data.marks.flatMap(file =>
 )
 assert.deepEqual(records, original.map(expectedCurrentMark))
 const petActionMarks = records.filter(mark => mark.config?.durationClock?.kind === 'petAction')
-assert.equal(petActionMarks.length, 31)
-assert.equal(petActionMarks.filter(mark => mark.config.durationClock.bind === 'owner').length, 30)
+assert.equal(petActionMarks.length, 36)
+assert.equal(petActionMarks.filter(mark => mark.config.durationClock.bind === 'owner').length, 34)
 assert.deepEqual(
   petActionMarks
     .filter(mark => mark.config.durationClock.bind === 'source')
     .map(mark => [mark.id, mark.config.duration]),
-  [['mark_pofang', 5]],
+  [
+    ['mark_xueruoshuipao', 4],
+    ['mark_pofang', 5],
+  ],
 )
 let section
 
@@ -97,7 +102,13 @@ assert.deepEqual(
 assert.deepEqual(new Map([...groups].map(([title, rows]) => [title, rows.length])), expected)
 assert.ok(ledger.includes(`| ${[...expected.values()].slice(0, 6).join(' | ')} | ${timed.length} |`))
 const idsIn = title => groups.get(title).map(({ id }) => id)
-const additional = new Set(['mark_pofang', 'mark_shahezhili', ...unconditionalDenialMigrations.keys()])
+const additional = new Set([
+  'mark_pofang',
+  'mark_shahezhili',
+  ...unconditionalDenialMigrations.keys(),
+  ...conditionalDenials.keys(),
+  ...roleMigrations.keys(),
+])
 assert.deepEqual(new Set(idsIn('追加已迁移动作窗口')), additional)
 assert.deepEqual(
   new Set([...idsIn('首批已迁移动作窗口'), ...idsIn('二批已迁移动作窗口')]),
@@ -248,7 +259,7 @@ const samples = [
   [
     'multihit.generated.effect.ts',
     'effect_skill_multihit_by_shahezhili_turns',
-    ['EffectTrigger.AfterUseSkillCheck', 'targets.ownerMarks', 'mark.duration', 'ops.setMultihit'],
+    ['EffectTrigger.AfterUseSkillCheck', 'targets.ownerMarks', 'mark.duration', 'legacyMultihit.setMultihit'],
   ],
   [
     'skill-disabling.generated.effect.ts',
@@ -331,7 +342,7 @@ assert.match(
 )
 assert.match(
   updateSource,
-  /mark\.duration = durationForClock\(mark\) - 1[\s\S]*?const expired = mark\.duration <= 0[\s\S]*?removeExpiredMark\(context, mark,/u,
+  /const duration = requireBattleInteger\(durationForClock\(mark\),[^\n]+\)[\s\S]*?mark\.duration = Math\.max\(0, duration - 1\)[\s\S]*?const expired = requireBattleInteger\(remaining,[^\n]+\) <= 0[\s\S]*?removeExpiredMark\(context, mark,/u,
 )
 
 console.log(
@@ -346,14 +357,14 @@ for (const [title, rows] of groups) {
 
 const clockSource = read('../../packages/battle/src/engine/markClock.ts')
 assert.match(clockSource, /clock\?\.kind === 'globalRound' && clock\.start === 'nextRound'/u)
-assert.match(clockSource, /firstEligibleRound = battle\.currentTurn \+ 1/u)
+assert.match(clockSource, /firstEligibleRound = requireBattleInteger\(battle\.currentTurn \+ 1,/u)
 assert.match(clockSource, /round >= \(mark\.firstEligibleRound \?\? 0\)/u)
 assert.match(
   clockSource,
   /function markInCountingRound[\s\S]*?!mark\.actionClock[\s\S]*?round >= \(mark\.firstEligibleRound \?\? 0\)[\s\S]*?mark\.owner instanceof Pet \? mark\.owner\.isActive\(\)/u,
 )
 console.log(
-  `${actionMigrations.size} 个常规行动窗口配置，30 个持有人绑定、1 个施加方绑定；${nextRoundMigrations.size} 个下回合起算配置。`,
+  `${actionMigrations.size} 个常规行动窗口配置，34 个持有人绑定、2 个施加方绑定；${nextRoundMigrations.size} 个下回合起算配置。`,
 )
 console.log(
   '排序前读取命中、哞王震炮原名、等待进入排程、排程统一推进与下回合时钟门槛通过。施加方接续由引擎实战测试核对。',

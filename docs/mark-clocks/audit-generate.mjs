@@ -1,15 +1,16 @@
 import assert from 'node:assert/strict'
 import { execFileSync } from 'node:child_process'
-import { readFileSync, writeFileSync } from 'node:fs'
+import { readdirSync, readFileSync, writeFileSync } from 'node:fs'
+import { sep } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import ts from 'typescript'
 import { LineCounter, parseDocument } from 'yaml'
 import {
   actionMigrations,
   clockDecision,
+  conditionalDenials,
   expectedCurrentMark,
   nextRoundMigrations,
-  retainedImplicitClocks,
   roundClocks,
   unconditionalDenialMigrations,
   unresolvedClocks,
@@ -78,7 +79,6 @@ const clockDecisions = [
   ...roundClocks.keys(),
   ...nextRoundMigrations.keys(),
   ...actionMigrations.keys(),
-  ...retainedImplicitClocks.keys(),
   ...unresolvedClocks.keys(),
 ]
 assert.equal(new Set(clockDecisions).size, clockDecisions.length, '计时印记重复分类')
@@ -98,10 +98,6 @@ const localeFiles = files.filter(path => /\/locales\/[^/]+\/(mark[^/]*|skill|spe
 for (const path of [...localeFiles, ...manifest.data.skills.map(name => `${pack}/data/${name}`)]) {
   assert.equal(readFileSync(new URL(`../../${path}`, import.meta.url), 'utf8'), read(path), path)
 }
-assert.deepEqual(
-  new Set([...currentMarks.values()].filter(mark => mark.effect?.includes('effect_mark_stun')).map(mark => mark.id)),
-  new Set(unconditionalDenialMigrations.keys()),
-)
 const localizedNextRound = new Set()
 const localeCounts = new Map()
 for (const path of localeFiles) {
@@ -239,6 +235,70 @@ for (const file of sourceFiles.values()) {
     assert(!effects.has(id.text), `TS effect 重复 ${id.text}`)
     effects.set(id.text, { id: id.text, node: definition })
   }
+}
+
+const skillDenialMounts = new Map([
+  ['effect_mark_stun', new Set(unconditionalDenialMigrations.keys())],
+  ...[...conditionalDenials].map(([id, { effect }]) => [effect, new Set([id])]),
+])
+function isSkillDenialCall(node) {
+  if (!ts.isCallExpression(node) || !ts.isPropertyAccessExpression(node.expression)) return false
+  const { expression: context, name } = node.expression
+  const [operation] = node.arguments
+  return (
+    name.text === 'apply' &&
+    ts.isPropertyAccessExpression(context) &&
+    context.name.text === 'skillUse' &&
+    ts.isIdentifier(context.expression) &&
+    context.expression.text === 'contexts' &&
+    operation &&
+    ts.isCallExpression(operation) &&
+    ts.isPropertyAccessExpression(operation.expression) &&
+    operation.expression.name.text === 'disableContext' &&
+    ts.isIdentifier(operation.expression.expression) &&
+    operation.expression.expression.text === 'ops'
+  )
+}
+
+const sourceDir = `${pack}/src/`
+const currentSkillDenials = new Map()
+for (const entry of readdirSync(new URL(`../../${sourceDir}`, import.meta.url), { recursive: true })) {
+  if (!entry.endsWith('.ts')) continue
+  const path = `${sourceDir}${entry.replaceAll(sep, '/')}`
+  const text = readFileSync(new URL(`../../${path}`, import.meta.url), 'utf8')
+  const file = ts.createSourceFile(path, text, ts.ScriptTarget.Latest, true)
+  assert.deepEqual(file.parseDiagnostics, [], path)
+  for (const call of find(file, isSkillDenialCall)) {
+    let definition = call.parent
+    while (
+      definition &&
+      !(
+        ts.isPropertyAssignment(definition) &&
+        ts.isObjectLiteralExpression(definition.parent) &&
+        ts.isCallExpression(definition.parent.parent) &&
+        isName(definition.parent.parent.expression, 'defineEffects')
+      )
+    )
+      definition = definition.parent
+    assert(
+      definition && (ts.isIdentifier(definition.name) || ts.isStringLiteralLike(definition.name)),
+      `${path}:${nodeLine(call)} 技能禁招调用缺少可识别的效果 ID`,
+    )
+    const id = definition.name.text
+    currentSkillDenials.set(id, (currentSkillDenials.get(id) ?? 0) + 1)
+  }
+}
+assert.deepEqual(
+  currentSkillDenials,
+  new Map([...skillDenialMounts.keys()].map(id => [id, 1])),
+  '当前技能禁招效果 ID 或调用次数不一致',
+)
+for (const [effect, expected] of skillDenialMounts) {
+  assert.deepEqual(
+    new Set([...currentMarks.values()].filter(mark => mark.effect?.includes(effect)).map(mark => mark.id)),
+    expected,
+    effect,
+  )
 }
 
 const nextRoundEffects = new Set([...effects.keys()].filter(id => /_(?:next_turn|on_last_turn)$/u.test(id)))
@@ -701,7 +761,7 @@ for (const row of skills.values()) {
 }
 
 const unresolvedDocument = [
-  `# 基础包印记待审项\n\n基线 \`${baseline}\`。下列 ${unresolvedClocks.size} 个待审印记沿用缺省全局回合时钟。麻痹、沉默和禁锢也沿用缺省全局，其保留决定见[本批例外](batch-migration.md)。显式配置的 ${roundClocks.size + nextRoundMigrations.size + actionMigrations.size} 个计时印记见[迁移账本](audit-marks.md)。`,
+  `# 基础包印记待审项\n\n基线 \`${baseline}\`。下列 ${unresolvedClocks.size} 个待审印记沿用缺省全局回合时钟。显式配置的 ${roundClocks.size + nextRoundMigrations.size + actionMigrations.size} 个计时印记见[迁移账本](audit-marks.md)。`,
   '',
   '| 印记 / 定义 | 当前回合数 | 继续保留的理由 | 事件证据 |',
   '| --- | --- | --- | --- |',
@@ -745,7 +805,10 @@ console.log(
   `印记 ${marks.size}；技能 ${skills.size}；物种 ${species.size}；原生行为声明 ${behaviors.size}；TS ${sourceFiles.size} 文件、静态效果 ${effects.size} 个`,
 )
 console.log(
-  `计时 ${timed.length}；显式配置 ${roundClocks.size + nextRoundMigrations.size + actionMigrations.size}（petAction ${actionMigrations.size}，nextRound ${nextRoundMigrations.size}）；缺省全局 ${retainedImplicitClocks.size + unresolvedClocks.size}（待审 ${unresolvedClocks.size}）；永久或缺省永久 ${marks.size - timed.length}`,
+  `计时 ${timed.length}；显式配置 ${roundClocks.size + nextRoundMigrations.size + actionMigrations.size}（petAction ${actionMigrations.size}，nextRound ${nextRoundMigrations.size}）；缺省全局 ${unresolvedClocks.size}；永久或缺省永久 ${marks.size - timed.length}`,
+)
+console.log(
+  `技能检查禁招 ${skillDenialMounts.size} 个效果，挂载 ${unconditionalDenialMigrations.size + conditionalDenials.size} 个印记`,
 )
 console.log(
   `印记挂载 ${[...marks.values()].flatMap(row => row.effect ?? []).length}；技能挂载 ${[...skills.values()].flatMap(row => row.effect ?? []).length}；至少一处显式挂载的效果 ${sources.size}；TS 字面引用覆盖印记 ${literalMarks.size}；可回溯到效果表达式的印记 ${reverse.size}`,

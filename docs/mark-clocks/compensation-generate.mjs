@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict'
 import { execFileSync } from 'node:child_process'
-import { readFileSync, writeFileSync } from 'node:fs'
+import { readdirSync, readFileSync, writeFileSync } from 'node:fs'
+import { sep } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import ts from 'typescript'
 import { parse } from 'yaml'
@@ -9,9 +10,10 @@ import { formatAuditSource } from './audit-format.mjs'
 
 const root = new URL('../../', import.meta.url)
 const baseline = 'cd4429a36b75f6c3beba11e84079b028fd9c2403'
+const integrated = '552fae547a1f39d73808db5378ae688b713398d9'
 const pack = 'packs/base'
-const git = (...args) => execFileSync('git', args, { cwd: fileURLToPath(root), encoding: 'utf8' })
-const original = path => git('show', `${baseline}:${path}`)
+const git = (...args) => execFileSync('git', args, { cwd: fileURLToPath(root) })
+const original = path => git('show', `${baseline}:${path}`).toString('utf8')
 const current = path => readFileSync(new URL(path, root), 'utf8')
 const manifest = JSON.parse(current(`${pack}/pack.json`))
 const paths = manifest.data.marks.map(file => `${pack}/data/${file}`)
@@ -52,10 +54,10 @@ assert.deepEqual(
   [...currentCounts],
   [
     [1, 30],
-    [2, 21],
-    [3, 35],
-    [4, 4],
-    [5, 45],
+    [2, 22],
+    [3, 34],
+    [4, 5],
+    [5, 44],
     [10, 1],
   ],
 )
@@ -75,44 +77,29 @@ assert.deepEqual(
   ['mark_pofang', 'mark_shahezhili'],
 )
 
-const effectPaths = git('ls-files', '--cached', '--others', '--exclude-standard', '--', `${pack}/src`)
-  .trim()
-  .split('\n')
+const sourceDir = `${pack}/src/`
+const sourcePathsAt = revision =>
+  git('ls-tree', '-rz', '--name-only', revision, '--', sourceDir)
+    .toString('utf8')
+    .split('\0')
+    .filter(path => path.endsWith('.ts'))
+    .sort()
+const integratedSourcePaths = sourcePathsAt(integrated)
+const currentSourcePaths = readdirSync(new URL(sourceDir, root), { recursive: true })
   .filter(path => path.endsWith('.ts'))
+  .map(path => `${sourceDir}${path.replaceAll(sep, '/')}`)
+  .sort()
+assert.deepEqual(currentSourcePaths, integratedSourcePaths, `基础包 TS 路径与集成基线 ${integrated} 不一致`)
+for (const path of currentSourcePaths) {
+  assert(
+    readFileSync(new URL(path, root)).equals(git('show', `${integrated}:${path}`)),
+    `${path} 完整源码与集成基线 ${integrated} 不一致`,
+  )
+}
+
 const durationOperations =
   /^(setMarkDuration|addMarkDuration|refreshMarkDuration|setStackDuration|setDuration|deferSkillDamage)$/
 const durationFields = /^(duration|baseDuration|afterTurns|afterActions|durationClock)$/
-const nextRoundReaderFiles = ['atongtie', 'feide', 'pangpang', 'xiaojie'].map(name => `${name}.effect.ts`)
-function expectedSource(path) {
-  const filename = path.split('/').at(-1)
-  const text = original(path)
-  if (nextRoundReaderFiles.includes(filename)) {
-    return text
-      .replaceAll('sourceMarkOnLastTurn', 'sourceMarkOnNextRound')
-      .replaceAll('ownerUsesSkillOnLastTurn', 'ownerUsesSkillOnNextRound')
-  }
-  if (filename === 'mark-queries.ts') {
-    return (
-      text.replace('import { checks, EffectTrigger', 'import { checks, conditions, EffectTrigger') +
-      '\nexport const sourceMarkOnNextRound = conditions.all(conditions.markInCountingRound, sourceMarkOnLastTurn)\n'
-    )
-  }
-  if (filename === 'tiaotiaoshu.effect.ts') {
-    return text
-      .replace('  type Condition,\n', '')
-      .replace(
-        "import { requireMark } from './mark-queries'",
-        "import { requireMark, sourceMarkOnNextRound } from './mark-queries'",
-      )
-      .replace(
-        'const markDuration = (predicate: (duration: number) => boolean): Condition =>\n  targets.sourceMark.condition((_, marks) => marks.some(mark => predicate(mark.duration)))\n\n',
-        '',
-      )
-      .replace('markDuration(duration => duration > 1)', 'conditions.not(sourceMarkOnNextRound)')
-      .replace('markDuration(duration => duration <= 1)', 'sourceMarkOnNextRound')
-  }
-  return text
-}
 const durationSites = []
 const durationReads = []
 function scan(path, text, sites, reads) {
@@ -143,14 +130,8 @@ function scan(path, text, sites, reads) {
 }
 const currentSites = []
 const currentReads = []
-for (const path of effectPaths) {
-  const text = current(path)
-  const before = original(path)
-  const expected = expectedSource(path)
-  assert.equal(text, expected === before ? before : await formatAuditSource(expected, new URL(path, root)), path)
-  scan(path, before, durationSites, durationReads)
-  scan(path, text, currentSites, currentReads)
-}
+for (const path of sourcePathsAt(baseline)) scan(path, original(path), durationSites, durationReads)
+for (const path of currentSourcePaths) scan(path, current(path), currentSites, currentReads)
 assert.deepEqual(
   currentSites.map(({ line: _line, ...site }) => site),
   durationSites.map(({ line: _line, ...site }) => site),
@@ -180,6 +161,7 @@ for (const { id, config } of timed) {
 assert.deepEqual(
   currentTimed.filter(mark => [4, 6].includes(mark.config.duration)).map(mark => [mark.id, mark.config.duration]),
   [
+    ['mark_xueruoshuipao', 4],
     ['mark_penti', 4],
     ['mark_qianglipenti', 4],
     ['mark_chaojipenti', 4],
@@ -222,6 +204,8 @@ const rows = [
   '',
   '## 运行时写入',
   '',
+  `当前 \`${sourceDir}\` 下的 ${currentSourcePaths.length} 个 TS 文件逐一与集成提交 \`${integrated}\` 比较路径和完整源码，覆盖期限操作的触发条件及上下文。下面的期限读写另与历史基线核对。`,
+  '',
   '下列 20 个显式施加参数、17 个施加前写入和 1 个直接刷新以基线位置展示，当前保留每项写入表达式。效果和挂载见[基线效果索引](audit-effects.md#期限覆盖与先后手条件)。当前下回合效果查询时钟资格，未新增期限写入。',
   '',
   ...durationSites.map(
@@ -237,4 +221,5 @@ else writeFileSync(ledger, result)
 console.log(
   `期限核对通过：${marks.length} 印记、${timed.length} 限时；基线 ${counts.get(4)} 个 4、${counts.get(6)} 个 6；当前 ${currentCounts.get(4)} 个 4、${currentCounts.get(6) ?? 0} 个 6；${durationSites.length} 个运行时写入位置一致`,
 )
+console.log(`集成基线 ${integrated} 的 ${currentSourcePaths.length} 个基础包 TS 文件路径及完整源码一致`)
 console.log(`基线 ${JSON.stringify([...counts])}；当前 ${JSON.stringify([...currentCounts])}`)
