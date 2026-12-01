@@ -583,6 +583,7 @@ export class AddMarkContext extends Context {
     duration?: number,
     public config?: Partial<MarkInstance['config']>,
     instanceParams?: MarkInstanceParams,
+    public sourceActor = parent.sourceActor,
   ) {
     super(parent)
     this.instanceParams = normalizeMarkInstanceParams(baseMark, instanceParams)
@@ -662,6 +663,7 @@ export class RemoveMarkContext extends Context {
     public readonly parent:
       EffectContext<EffectTrigger> | DamageContext | AddMarkContext | TurnContext | StackContext | SwitchPetContext,
     public mark: MarkInstance,
+    public readonly reason: 'remove' | 'expiry' = 'remove',
   ) {
     super(parent)
     this.battle = parent.battle

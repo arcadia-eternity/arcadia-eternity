@@ -15,6 +15,57 @@
             "default": -1,
             "type": "number"
           },
+          "durationClock": {
+            "anyOf": [
+              {
+                "additionalProperties": false,
+                "type": "object",
+                "required": ["kind"],
+                "properties": {
+                  "kind": {
+                    "const": "globalRound",
+                    "type": "string"
+                  },
+                  "start": {
+                    "const": "nextRound",
+                    "type": "string"
+                  }
+                }
+              },
+              {
+                "additionalProperties": false,
+                "description": "Counts eligible scheduled normal action windows, including waits, failures and cancellations. petAction with owner follows the initial target pet. Both source clocks and playerAction with owner follow a side across switches. A benched holder pauses petAction, while playerAction can still tick. Forced switches and nested casts add no windows.",
+                "type": "object",
+                "required": ["kind", "bind"],
+                "properties": {
+                  "kind": {
+                    "anyOf": [
+                      {
+                        "const": "petAction",
+                        "type": "string"
+                      },
+                      {
+                        "const": "playerAction",
+                        "type": "string"
+                      }
+                    ]
+                  },
+                  "bind": {
+                    "anyOf": [
+                      {
+                        "const": "owner",
+                        "type": "string"
+                      },
+                      {
+                        "const": "source",
+                        "type": "string"
+                      }
+                    ]
+                  }
+                }
+              }
+            ]
+          },
           "persistent": {
             "default": true,
             "type": "boolean"

@@ -6,8 +6,11 @@ import { CreateStatStageMark, StatLevelMarkInstanceImpl, type MarkInstance } fro
 import { Pet } from '../pet'
 import { bindStatStage } from './AddMarkPhase'
 import { SynchronousPhase } from './base'
+import { durationForClock, isMarkBeingRemoved, rearmMarkClock } from '../markClock'
 
 export class MarkStackPhase extends SynchronousPhase<StackContext> {
+  public outcome: 'merged' | 'cancelled' | 'destination-lost' | 'incoming-lost' = 'cancelled'
+
   constructor(battle: Battle, stackContext: StackContext, id?: string) {
     super(battle, id)
     this._context = stackContext
@@ -24,25 +27,44 @@ export class MarkStackPhase extends SynchronousPhase<StackContext> {
     const existingMark = context.existingMark
     const newMark = context.incomingMark
     const strategy = context.stackStrategy
+    const hasIncoming = () => newMark.isActive && !isMarkBeingRemoved(newMark) && newMark.owner === null
+    const owner = existingMark.owner
+    const hasDestination = () =>
+      existingMark.isActive &&
+      owner &&
+      existingMark.owner === owner &&
+      owner.marks.includes(existingMark) &&
+      !isMarkBeingRemoved(existingMark)
+
+    if (!hasIncoming()) {
+      this.outcome = 'incoming-lost'
+      return
+    }
+    if (!hasDestination()) {
+      this.outcome = 'destination-lost'
+      return
+    }
 
     // Handle special strategies that don't modify values
     if (strategy === StackStrategy.remove) {
+      this.outcome = 'merged'
       removeMark(new RemoveMarkContext(context, existingMark))
       return
     }
 
     if (strategy === StackStrategy.none) {
+      this.outcome = 'merged'
       return
     }
 
     // Handle StatLevel marks with special logic
     if (existingMark instanceof StatLevelMarkInstanceImpl && newMark instanceof StatLevelMarkInstanceImpl) {
+      this.outcome = 'merged'
       const level = Math.max(-6, Math.min(6, existingMark.level + newMark.level))
       if (level === 0) {
         removeMark(new RemoveMarkContext(context, existingMark))
         return
       }
-      const owner = existingMark.owner
       let updated = existingMark
       if (Math.sign(existingMark.level) === Math.sign(level)) {
         existingMark.level = level
@@ -53,6 +75,7 @@ export class MarkStackPhase extends SynchronousPhase<StackContext> {
         updated.level = level
         updated.duration = existingMark.duration
         updated.config = { ...existingMark.config }
+        if (existingMark.firstEligibleRound !== undefined) updated.firstEligibleRound = existingMark.firstEligibleRound
         updated.setOwner(owner, battle.emitter)
         const index = owner.marks.indexOf(existingMark)
         if (index !== -1) owner.marks[index] = updated
@@ -73,32 +96,33 @@ export class MarkStackPhase extends SynchronousPhase<StackContext> {
     // Handle regular marks with standard stacking strategies
     const maxStacks = existingMark.config.maxStacks ?? Infinity
     let newStacks = existingMark.stack
-    let newDuration = existingMark.duration
+    let newDuration = durationForClock(existingMark)
+    const incomingDuration = durationForClock(newMark)
 
     // Apply stacking strategy
     switch (strategy) {
       case StackStrategy.stack:
         newStacks = Math.min(newStacks + newMark.stack, maxStacks)
-        newDuration = Math.max(newDuration, newMark.duration)
+        newDuration = Math.max(newDuration, incomingDuration)
         break
 
       case StackStrategy.refresh:
-        newDuration = Math.max(newDuration, newMark.duration)
+        newDuration = Math.max(newDuration, incomingDuration)
         break
 
       case StackStrategy.extend:
         newStacks = Math.min(newStacks + newMark.stack, maxStacks)
-        newDuration += newMark.duration
+        newDuration += incomingDuration
         break
 
       case StackStrategy.max:
         newStacks = Math.min(Math.max(newStacks, newMark.stack), maxStacks)
-        newDuration = Math.max(newDuration, newMark.duration)
+        newDuration = Math.max(newDuration, incomingDuration)
         break
 
       case StackStrategy.replace:
         newStacks = Math.min(newMark.stack, maxStacks)
-        newDuration = newMark.duration
+        newDuration = incomingDuration
         break
 
       default:
@@ -111,19 +135,31 @@ export class MarkStackPhase extends SynchronousPhase<StackContext> {
 
     // Apply OnStackBefore effects (allows effects to modify the calculated values)
     battle.applyEffects(context, EffectTrigger.OnStackBefore)
+    if (!hasIncoming()) {
+      this.outcome = 'incoming-lost'
+      return
+    }
+    if (!context.available || this.isCancelled()) return
+    if (!hasDestination()) {
+      this.outcome = 'destination-lost'
+      return
+    }
 
     // Use potentially modified values from OnStackBefore effects
     const finalStacks = context.stacksAfter
     const finalDuration = context.durationAfter
 
     // Apply final results
+    this.outcome = 'merged'
     if (strategy === StackStrategy.replace) existingMark.deferredDamage = newMark.deferredDamage
+    rearmMarkClock(battle, existingMark)
     existingMark.attributeSystem.updateBaseValue('stack', Math.max(0, finalStacks))
     existingMark.duration = finalDuration
     existingMark.isActive = true
 
     // Apply OnStack effects
     battle.applyEffects(context, EffectTrigger.OnStack)
+    if (!hasDestination()) return
 
     // Check if mark should be destroyed (when stacks reach 0)
     if (existingMark.stack <= 0) {

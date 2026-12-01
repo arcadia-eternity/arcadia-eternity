@@ -3,7 +3,7 @@ import { webcrypto } from 'node:crypto'
 import { digestJson } from '@arcadia-eternity/pack-loader/native'
 import { MarkSchema, SkillSchema, parseWithErrors } from '@arcadia-eternity/schema'
 import type { ServerEnvironmentDescriptor } from '@arcadia-eternity/protocol'
-import { preparePeerEnvironment } from '../peerEnvironment'
+import { preparePeerEnvironment, validatePeerMaterials } from '../peerEnvironment'
 
 const server = 'https://paired-server.test'
 const content = { species: [], skills: [], marks: [] }
@@ -172,10 +172,13 @@ describe('fixed peer environment acquisition', () => {
     expect(result.environment.modules.map(module => module.namespace)).toEqual(['sample'])
   })
 
-  it('validates omitted schema defaults without modifying captured raw skill or mark records', async () => {
+  it.each([
+    { kind: 'petAction', bind: 'owner' },
+    { kind: 'globalRound', start: 'nextRound' },
+  ])('validates omitted defaults while preserving the captured mark clock %j', async durationClock => {
     const { descriptor, materials } = await fixture()
     const rawSkill = { id: 'sample:strike' }
-    const rawMark = { id: 'sample:mark', config: { duration: 2 } }
+    const rawMark = { id: 'sample:mark', config: { duration: 2, durationClock } }
     const rawData = { ...materials.environment.data, skills: [rawSkill], marks: [rawMark] }
     const captured = { ...materials, environment: { ...materials.environment, data: rawData } }
     const { effect: _effect, ...skill } = parseWithErrors(SkillSchema, rawSkill)
@@ -186,9 +189,27 @@ describe('fixed peer environment acquisition', () => {
 
     expect(result.environment.data).toEqual(rawData)
     expect(result.environment.data.skills[0]).toEqual({ id: 'sample:strike' })
-    expect(result.environment.data.marks[0]).toEqual({ id: 'sample:mark', config: { duration: 2 } })
+    expect(result.environment.data.marks[0]).toEqual(rawMark)
     expect(result.content.skills[0]).toMatchObject({ id: rawSkill.id, sureCrit: false })
     expect(result.acceptance.peerRevision).toBe(descriptor.peerRevision)
+  })
+
+  it.each([
+    { kind: 'globalRound', bind: 'owner' },
+    { kind: 'globalRound', start: 'currentRound' },
+    { kind: 'petAction', bind: 'owner', start: 'nextRound' },
+    { kind: 'petAction' },
+    { kind: 'playerAction', bind: 'source', actorId: 'extra' },
+  ])('rejects an invalid clock in the captured mark recipe (%j)', async durationClock => {
+    const { descriptor, materials } = await fixture()
+    const captured = {
+      ...materials,
+      environment: {
+        ...materials.environment,
+        data: { ...materials.environment.data, marks: [{ id: 'sample:mark', config: { durationClock } }] },
+      },
+    }
+    await expect(validatePeerMaterials(captured, descriptor)).rejects.toThrow('对战环境材料缺失、版本不一致或不兼容')
   })
 
   it.each([

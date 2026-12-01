@@ -862,6 +862,10 @@ export class AttributeSystem<T extends AttributeData> {
     this.fallbackValues.set(key, value)
   }
 
+  getBaseValue(key: AttributeKey): number | boolean | string | undefined {
+    return this.baseAttributes.get(key)?.value
+  }
+
   /**
    * Set maximum calculation depth to prevent infinite recursion
    */

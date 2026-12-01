@@ -35,6 +35,8 @@ import {
   type ValueProjection,
 } from './reactiveValue'
 import { getCleanupBinding, getModifierCleanup, describeCleanup } from './snapshotBindings'
+import { assertDeferredMarkClock, hasOpenMarkActions, startsNextRound, usesPetWindow } from './markClock'
+import { MarkDurationClockSchema } from './content/schema/mark'
 import { bindValue, RestoredBoundValue, validateBindingState, type BoundValue } from './values/binding'
 import { bindingEntity, bindingOwner, type BindingTarget } from './values/dependencies'
 import type { ValueDefinition, BindingState } from './values/plan'
@@ -306,13 +308,13 @@ const ledger = {
   MarkInstanceImpl: {
     ctor: MarkInstanceImpl,
     fields:
-      'base deferredDamage instanceParams suppression owner id effects temporaryEffects config tags attributeSystem attributeModifierCleanups',
+      'base deferredDamage actionClock firstEligibleRound instanceParams suppression owner id effects temporaryEffects config tags attributeSystem attributeModifierCleanups',
     runtime: 'emitter',
   },
   StatLevelMarkInstanceImpl: {
     ctor: StatLevelMarkInstanceImpl,
     fields:
-      'base deferredDamage instanceParams suppression owner id effects temporaryEffects config tags attributeSystem attributeModifierCleanups modifierCleanupFn statLevelAttributeSystem stageMultiplier$',
+      'base deferredDamage actionClock firstEligibleRound instanceParams suppression owner id effects temporaryEffects config tags attributeSystem attributeModifierCleanups modifierCleanupFn statLevelAttributeSystem stageMultiplier$',
     runtime: 'emitter',
   },
   BaseSkill: {
@@ -357,6 +359,7 @@ function set(object: object, fields: Record<string, unknown>) {
     Object.defineProperty(object, key, { value, writable: true, enumerable: true, configurable: true })
 }
 function assertBoundary(battle: Battle, boundary: BattleSnapshot['boundary']) {
+  if (hasOpenMarkActions(battle)) throw new Error('Snapshot cannot discard a resolving action window')
   const initial = boundary === 'initial',
     team = boundary === 'team-selection'
   if (
@@ -775,6 +778,42 @@ export function restoreBattle(input: unknown, catalog: SnapshotCatalog): Battle 
     for (const object of objects)
       if (object instanceof MarkInstanceImpl) {
         if (object.deferredDamage !== undefined) object.deferredDamage = readDeferredDamage(object.deferredDamage)
+        const clock = MarkDurationClockSchema.optional().parse(object.config.durationClock)
+        let binding = object.actionClock
+        const firstRound = object.firstEligibleRound
+        if (startsNextRound(clock)) {
+          if (
+            firstRound === undefined ||
+            !Number.isSafeInteger(firstRound) ||
+            firstRound < 1 ||
+            firstRound > battle.currentTurn + 1
+          )
+            throw new Error('Invalid first eligible round for a mark duration clock')
+        } else if (firstRound !== undefined) {
+          throw new Error('Unexpected first eligible round for a mark duration clock')
+        }
+        if (!clock || clock.kind === 'globalRound') {
+          if (binding !== undefined) throw new Error('Unexpected action duration clock binding')
+        } else {
+          const playerIds: string[] = [battle.playerA.id, battle.playerB.id]
+          if (
+            !binding ||
+            Object.keys(binding).length !== 2 ||
+            binding.kind !== clock.kind ||
+            typeof binding.actorId !== 'string'
+          )
+            throw new Error('Invalid action duration clock binding')
+          let actorId = binding.actorId
+          if (clock.kind === 'petAction' && clock.bind === 'source' && !playerIds.includes(actorId)) {
+            // Snapshots from before scheduled windows stored the applying pet here.
+            actorId = battle.petMap.get(actorId)?.owner?.id ?? actorId
+          }
+          if (usesPetWindow(clock) ? !battle.petMap.has(actorId) : !playerIds.includes(actorId))
+            throw new Error('Invalid action duration clock binding')
+          binding = Object.freeze({ kind: binding.kind, actorId })
+          object.actionClock = binding
+        }
+        if (object.deferredDamage) assertDeferredMarkClock(battle, object.deferredDamage, clock, binding)
         const params = normalizeMarkInstanceParams(object.base, object.instanceParams)
         if (!sameMarkInstanceParams(params, object.instanceParams)) throw new Error('Invalid mark instance parameters')
         const contract = markParameterContract(object.base)
@@ -974,7 +1013,11 @@ function validateSnapshot(input: unknown, catalog: SnapshotCatalog): BattleSnaps
         if (sequence !== undefined && (typeof sequence !== 'number' || !Number.isSafeInteger(sequence) || sequence < 0))
           throw new Error('Invalid snapshot event sequence')
       }
-      if (node.kind === 'MarkInstanceImpl' || node.kind === 'StatLevelMarkInstanceImpl') optional.add('deferredDamage')
+      if (node.kind === 'MarkInstanceImpl' || node.kind === 'StatLevelMarkInstanceImpl') {
+        optional.add('deferredDamage')
+        optional.add('actionClock')
+        optional.add('firstEligibleRound')
+      }
       if (['SkillInstance', 'MarkInstanceImpl', 'StatLevelMarkInstanceImpl'].includes(node.kind))
         optional.add('temporaryEffects')
       if (spec.fields.split(' ').some(key => !optional.has(key) && !Object.hasOwn(node.fields, key)))

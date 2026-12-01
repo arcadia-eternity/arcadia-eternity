@@ -5,25 +5,49 @@ import {
   type CleanStageStrategy,
   type StatTypeWithoutHp,
 } from '@arcadia-eternity/const'
-import { RemoveMarkContext, type EffectContext } from '../context'
-import { StatLevelMarkInstanceImpl } from '../mark'
+import { RemoveMarkContext, type EffectContext, type TurnContext } from '../context'
+import { StatLevelMarkInstanceImpl, type MarkInstance } from '../mark'
 import { Pet } from '../pet'
 import { ContextPhase } from './base'
+import { expiringMarks, removingMarks } from '../markClock'
 
 export function removeMark(context: RemoveMarkContext): void {
   context.battle.phaseManager.run(new RemoveMarkPhase(context))
 }
 
+/** Finish the destruction selected by the duration phase. */
+export function removeExpiredMark(turn: TurnContext, mark: MarkInstance, force: boolean): void {
+  turn.battle.phaseManager.run(
+    new RemoveMarkPhase(new RemoveMarkContext(turn, mark, force ? 'expiry' : 'remove'), true, force),
+  )
+}
+
 class RemoveMarkPhase extends ContextPhase<RemoveMarkContext> {
+  constructor(
+    context: RemoveMarkContext,
+    private readonly expiry = false,
+    private readonly force = false,
+  ) {
+    super(context)
+  }
+
   protected executeOperation(): void {
     const context = this.event
-    const battle = this.battle
-
     const mark = context.mark
 
-    // Check if mark can be destroyed
-    if (!mark.isActive || !mark.config.destroyable) return
+    if (!mark.isActive || removingMarks.has(mark)) return
+    if (this.expiry !== expiringMarks.has(mark) || (!this.force && !mark.config.destroyable)) return
 
+    removingMarks.add(mark)
+    try {
+      this.destroy(context, mark)
+    } finally {
+      removingMarks.delete(mark)
+    }
+  }
+
+  private destroy(context: RemoveMarkContext, mark: MarkInstance): void {
+    const battle = this.battle
     // Store owner info before clearing it
     const owner = mark.owner
 

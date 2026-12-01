@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, ref } from 'vue'
+import { computed, ref, useId } from 'vue'
 import ContentDescription from '@/components/ContentDescription'
 import Tooltip from './Tooltip.vue'
 import ResourceImage from '../ResourceImage.vue'
@@ -9,6 +9,7 @@ import { Z_INDEX } from '@/constants/zIndex'
 import i18next from 'i18next'
 import { useGameDataStore } from '@/stores/gameData'
 import { resolveMarkIconUrl } from '@/utils/resourceResolver'
+import { describeMarkExpiry, formatMarkDuration } from '@/utils/markDuration'
 
 const resourceStore = useResourceStore()
 const dataStore = useGameDataStore()
@@ -16,6 +17,8 @@ const dataStore = useGameDataStore()
 const props = withDefaults(
   defineProps<{
     mark: MarkMessage
+    petMark?: boolean
+    replay?: boolean
   }>(),
   {},
 )
@@ -39,10 +42,26 @@ const description = computed(() =>
   }),
 )
 const duration = computed(() => props.mark.duration ?? -1)
+const durationClock = computed(() => props.mark.durationClock ?? props.mark.config.durationClock)
+const durationText = computed(() => {
+  const remaining = formatMarkDuration(duration.value, durationClock.value, props.mark.config.persistent, props.replay)
+  return remaining === undefined ? '永久' : `剩余 ${remaining}`
+})
+const durationRule = computed(() =>
+  describeMarkExpiry(
+    duration.value,
+    durationClock.value,
+    props.mark.config.persistent,
+    props.petMark ? 'pet' : 'battle',
+    props.replay,
+  ),
+)
+const durationDescriptionId = useId()
 </script>
 
 <template>
   <div ref="rootEl" class="relative inline-block overflow-visible group" data-tooltip-parent>
+    <span :id="durationDescriptionId" class="sr-only">{{ durationText }}。{{ durationRule }}</span>
     <Tooltip
       interactive
       portal
@@ -55,6 +74,7 @@ const duration = computed(() => props.mark.duration ?? -1)
         <button
           type="button"
           :aria-label="`${name}印记详情`"
+          :aria-describedby="durationDescriptionId"
           :aria-expanded="showTooltip"
           @click="showTooltip = !showTooltip"
           class="battle-mark__trigger relative transition-transform duration-200 ease-in-out hover:-translate-y-0.5"
@@ -80,7 +100,8 @@ const duration = computed(() => props.mark.duration ?? -1)
         :context="{ mark }"
         class="text-sm text-gray-200 leading-relaxed mb-3 prose prose-invert max-w-none"
       />
-      <div class="text-xs text-gray-400 mt-2" v-if="!mark.config.persistent">剩余回合: {{ duration }}</div>
+      <div class="text-xs text-gray-400 mt-2">{{ durationText }}</div>
+      <div class="mt-1 text-xs text-gray-300">{{ durationRule }}</div>
     </Tooltip>
   </div>
 </template>

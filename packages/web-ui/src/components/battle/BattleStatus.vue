@@ -272,10 +272,18 @@ const petStatsInfo = computed(() => {
       />
 
       <div v-if="visibleMarks.length" class="battle-status__marks">
-        <Mark v-for="mark in visibleMarks" :key="mark.id" :mark="mark" />
+        <Mark v-for="mark in visibleMarks" :key="mark.id" :mark="mark" :replay="battleStore.isReplayMode" pet-mark />
         <details v-if="overflowMarks.length" class="battle-status__more">
           <summary :aria-label="`展开其余 ${overflowMarks.length} 个印记`">+{{ overflowMarks.length }}</summary>
-          <div><Mark v-for="mark in overflowMarks" :key="mark.id" :mark="mark" /></div>
+          <div>
+            <Mark
+              v-for="mark in overflowMarks"
+              :key="mark.id"
+              :mark="mark"
+              :replay="battleStore.isReplayMode"
+              pet-mark
+            />
+          </div>
         </details>
       </div>
     </div>

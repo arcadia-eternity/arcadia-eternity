@@ -1,5 +1,5 @@
 import { BaseMark } from '@arcadia-eternity/battle/authoring'
-import { checks, EffectTrigger, targets, type Condition } from '@arcadia-eternity/battle/authoring'
+import { checks, conditions, EffectTrigger, targets, type Condition } from '@arcadia-eternity/battle/authoring'
 
 export function requireMark(marks: ReadonlyMap<string, BaseMark>, id: string): BaseMark {
   const mark = marks.get(id)
@@ -31,3 +31,5 @@ export const ruleConsumedSourceMark: Condition<EffectTrigger.OnConsumeStack> = c
   ctx.parent.reason === 'rule' && ctx.parent.mark === ctx.read(targets.sourceMark.first())
 
 export const sourceMarkOnLastTurn = targets.sourceMark.condition((_, marks) => marks.some(mark => mark.duration === 1))
+
+export const sourceMarkOnNextRound = conditions.all(conditions.markInCountingRound, sourceMarkOnLastTurn)

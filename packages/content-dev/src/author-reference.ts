@@ -150,12 +150,33 @@ export async function authorReference({
       stage: 'linked-runtime',
       entries,
       schema: toJsonSchemaCompat(parserSchemas[topic]),
-      examples: [{ language: 'yaml', text: await template(examples[topic] ?? '') }],
+      examples: [
+        { language: 'yaml', text: await template(examples[topic] ?? '') },
+        ...(topic === 'marks'
+          ? [
+              {
+                language: 'yaml',
+                text: 'id: slow-for-two-actions\nconfig:\n  persistent: false\n  duration: 2\n  durationClock: { kind: petAction, bind: owner }\n',
+              },
+              {
+                language: 'yaml',
+                text: 'id: slow-for-next-round\nconfig:\n  persistent: false\n  duration: 1\n  durationClock: { kind: globalRound, start: nextRound }\n',
+              },
+            ]
+          : []),
+      ],
       notes: [
         'This is the actual parser schema AFTER package linking, not a validator for unlinked source documents. JSON Schema cannot express every Zod refinement; run check and tests.',
         'Source IDs are local stable IDs. Package linking produces namespace:id runtime IDs. Official base references retain their existing IDs.',
         'Source relationship slots use {$ref:{projectId,kind,id}} for package content: species learnable_skills[].skill_id uses kind skill; ability/emblem use mark; skills/marks behaviors[].definitionId uses behavior. Declare dependencies and resolve actual IDs before writing.',
         'Keep rules, data/presentations, data/resources and localized names/descriptions separate. Do not infer behavior from description text.',
+        ...(topic === 'marks'
+          ? [
+              'For timed marks, set persistent: false. Omit durationClock or use {kind: globalRound} for the legacy round-end counter. petAction with owner follows the initial recipient pet; playerAction with owner follows its side. Both source variants follow the applying side, including after the caster is replaced. Bindings survive mark transfer.',
+              'Action clocks count eligible scheduled normal action windows, including waiting and blocked actions, failures, and cancellations. Application or refresh excludes that window. Forced switches and nested casts add no windows. A petAction mark pauses while its pet holder is benched; playerAction can still tick then. afterActions uses the holder’s action clock.',
+              'Use {kind: globalRound, start: nextRound} to count from the next full round after application or refresh. For deferred damage with afterTurns, omit start.',
+            ]
+          : []),
       ],
     }
   }

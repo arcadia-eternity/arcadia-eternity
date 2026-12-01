@@ -88,11 +88,11 @@
               <div class="text-gray-600 text-sm">{{ i18next.t('dex.markDetail.duration', { ns: 'webui' }) }}</div>
               <div class="text-gray-800 font-bold">
                 {{
-                  mark.config.duration === -1
-                    ? i18next.t('dex.markDetail.unlimited', { ns: 'webui' })
-                    : `${mark.config.duration} ${i18next.t('dex.markDetail.turns', { ns: 'webui' })}`
+                  formatMarkDuration(mark.config.duration, mark.config.durationClock, mark.config.persistent) ??
+                  i18next.t('dex.markDetail.unlimited', { ns: 'webui' })
                 }}
               </div>
+              <div v-if="durationRule" class="mt-1 text-xs text-gray-600">{{ durationRule }}</div>
             </div>
 
             <!-- 最大层数 -->
@@ -212,6 +212,7 @@
 </template>
 
 <script setup lang="ts">
+import { describeMarkExpiry, formatMarkDuration } from '@/utils/markDuration'
 import { ref, computed, onMounted } from 'vue'
 import { useRoute } from 'vue-router'
 import { useGameDataStore } from '@/stores/gameData'
@@ -235,6 +236,12 @@ const error = ref<string | null>(null)
 const mark = computed(() => {
   const id = route.params.id as string
   return gameDataStore.marks.byId[id] || null
+})
+const durationRule = computed(() => {
+  const config = mark.value?.config
+  return config?.duration === undefined
+    ? undefined
+    : describeMarkExpiry(config.duration, config.durationClock, config.persistent)
 })
 
 const markImageUrl = computed(() => {

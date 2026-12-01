@@ -17,6 +17,53 @@ const form = (record: ContentRow, sharedFields: SharedField[], kind = 'marks') =
     props: { record, kind, sharedFields, records: [], projectId: 'test', assets: [] },
   })
 
+it('edits a legacy round duration as a complete clock and respects shared clock bindings', async () => {
+  const wrapper = form({ id: 'slow', config: { duration: 2 } }, [])
+  try {
+    const clock = wrapper.getComponent(ElSelect)
+    expect(clock.props('modelValue')).toBe(0)
+    await clock.setValue(2)
+    const edited = wrapper.emitted('change')?.[0]?.[0] as ContentRow
+    expect(edited.config).toEqual({ duration: 2, durationClock: { kind: 'petAction', bind: 'source' } })
+    await wrapper.setProps({ record: edited, sharedFields: [shared(['config', 'durationClock', 'bind'])] })
+    expect(clock.props('disabled')).toBe(true)
+    await clock.setValue(0)
+    expect(wrapper.emitted('change')).toHaveLength(1)
+    await wrapper.setProps({ sharedFields: [] })
+    await clock.setValue(0)
+    expect(wrapper.emitted('change')?.[1]?.[0]).toMatchObject({
+      config: { duration: 2, durationClock: { kind: 'globalRound' } },
+    })
+    expect((wrapper.emitted('change')?.[1]?.[0] as ContentRow).config).toEqual({
+      duration: 2,
+      durationClock: { kind: 'globalRound' },
+    })
+  } finally {
+    wrapper.unmount()
+  }
+})
+
+it('round-trips the next full round option', async () => {
+  const config = { duration: 1, persistent: false, durationClock: { kind: 'globalRound', start: 'nextRound' } }
+  const wrapper = form({ id: 'slow', config }, [])
+  try {
+    const clock = wrapper.getComponent(ElSelect)
+    const nextRound = wrapper
+      .findAllComponents(ElOption)
+      .find(option => option.props('label') === '全局回合（从下个完整回合计时）')!
+      .props('value')
+    expect(clock.props('modelValue')).toBe(nextRound)
+    await clock.setValue(0)
+    const edited = wrapper.emitted('change')?.[0]?.[0] as ContentRow
+    expect(edited.config).toEqual({ ...config, durationClock: { kind: 'globalRound' } })
+    await wrapper.setProps({ record: edited })
+    await clock.setValue(nextRound)
+    expect(wrapper.emitted('change')?.[1]?.[0]).toEqual({ id: 'slow', config })
+  } finally {
+    wrapper.unmount()
+  }
+})
+
 describe('shared YAML fields', () => {
   it('shows the existing element icon while localized choices retain their schema values', async () => {
     const wrapper = form({ id: 'hit', element: 'Water', category: 'Physical' }, [], 'skills')

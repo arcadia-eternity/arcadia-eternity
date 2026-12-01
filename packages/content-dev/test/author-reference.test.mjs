@@ -25,6 +25,21 @@ test('author references derive runtime fields from the installed parser and dist
   const skill = await authorReference({ topic: 'skills' })
   assert.ok(skill.schema.properties.behaviors)
   assert.match(skill.examples[0].text, /\$ref:/)
+  const mark = await authorReference({ topic: 'marks' })
+  assert.ok(mark.schema.properties.config.properties.durationClock)
+  assert.match(mark.notes.join('\n'), /scheduled normal action windows, including waiting and blocked actions/)
+  assert.match(mark.notes.join('\n'), /Forced switches and nested casts add no windows/)
+  assert.deepEqual(NativeMarkSchema.parse(YAML.parse(mark.examples[1].text)).config.durationClock, {
+    kind: 'petAction',
+    bind: 'owner',
+  })
+  assert.deepEqual(NativeMarkSchema.parse(YAML.parse(mark.examples[2].text)).config.durationClock, {
+    kind: 'globalRound',
+    start: 'nextRound',
+  })
+  assert.equal((await authorReference({ topic: 'marks', symbol: 'config.durationClock' })).path, '/api/mark-duration')
+  const clock = await authorReference({ symbol: 'MarkDurationClock' })
+  assert.match(clock.signature, /globalRound.+nextRound.+petAction.+playerAction/s)
   await assert.rejects(authorReference({ topic: '../../package.json' }), { code: 'REFERENCE_UNKNOWN' })
 })
 

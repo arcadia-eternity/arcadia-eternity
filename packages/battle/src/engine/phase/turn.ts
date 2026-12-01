@@ -5,8 +5,15 @@ import { TurnContext, RageContext, UseSkillContext, SwitchPetContext } from '../
 import { SkillPhase } from './skill'
 import { SwitchPetPhase } from './switch'
 import { MarkCleanupPhase } from './MarkCleanupPhase'
-import { MarkUpdatePhase } from './MarkUpdatePhase'
+import { MarkUpdatePhase, updateActionMarks } from './MarkUpdatePhase'
+import { withMarkAction } from '../markClock'
 import type { Battle } from '../battle'
+import type { Player } from '../player'
+
+interface ScheduledWindow {
+  player: Player
+  action?: UseSkillContext | SwitchPetContext
+}
 
 /**
  * TurnPhase handles turn execution operations
@@ -46,7 +53,7 @@ export function executeTurnOperation(context: TurnContext, battle: Battle): void
   })
 
   // Process player selections and create phases for queuing
-  const scheduled: (UseSkillContext | SwitchPetContext)[] = []
+  const scheduled: ScheduledWindow[] = []
 
   for (const selection of [battle.playerA.selection, battle.playerB.selection]) {
     const player = battle.getPlayerByID(selection.player)
@@ -58,7 +65,7 @@ export function executeTurnOperation(context: TurnContext, battle: Battle): void
         const useSkillContext = new UseSkillContext(context, player, player.activePet, skill.target, skill)
         battle.applyEffects(useSkillContext, EffectTrigger.BeforeSort)
 
-        scheduled.push(useSkillContext)
+        scheduled.push({ player, action: useSkillContext })
         break
       }
       case 'switch-pet': {
@@ -66,11 +73,11 @@ export function executeTurnOperation(context: TurnContext, battle: Battle): void
         // Create SwitchPetContext
         const switchPetContext = new SwitchPetContext(context, player, pet)
 
-        scheduled.push(switchPetContext)
+        scheduled.push({ player, action: switchPetContext })
         break
       }
       case 'do-nothing':
-        // Do nothing
+        scheduled.push({ player })
         break
       case 'surrender': {
         const player = battle.getPlayerByID(selection.player)
@@ -91,16 +98,23 @@ export function executeTurnOperation(context: TurnContext, battle: Battle): void
 
   // Keep the legacy context views aligned with the actual phase schedule.
   // Planned contexts use pop order; applied contexts use dispatch order, including the current attempt.
-  context.contexts.push(...[...scheduled].reverse())
+  context.contexts.push(...scheduled.flatMap(({ action }) => (action ? [action] : [])).reverse())
   context.contextQueue = [...context.contexts]
 
   try {
     battle.applyEffects(context, EffectTrigger.TurnStart)
 
     // Execute all phases in sorted order
-    for (const action of scheduled) {
-      context.contextQueue.pop()
-      battle.phaseManager.run(action instanceof UseSkillContext ? new SkillPhase(action) : new SwitchPetPhase(action))
+    for (const { player, action } of scheduled) {
+      withMarkAction(battle, { pet: player.activePet, playerId: player.id }, boundary => {
+        if (action) {
+          context.contextQueue.pop()
+          battle.phaseManager.run(
+            action instanceof UseSkillContext ? new SkillPhase(action) : new SwitchPetPhase(action),
+          )
+        }
+        updateActionMarks(context, boundary)
+      })
       battle.phaseManager.run(new MarkCleanupPhase(battle, context))
     }
 
@@ -138,7 +152,7 @@ function updateTurnMark(context: TurnContext, battle: Battle): void {
 
   // Update each mark using MarkUpdatePhase
   allMarks.forEach(mark => {
-    if (mark.isActive) {
+    if (mark.isActive && !mark.actionClock) {
       battle.phaseManager.run(new MarkUpdatePhase(battle, context, mark))
     }
   })
@@ -149,8 +163,12 @@ function updateTurnMark(context: TurnContext, battle: Battle): void {
   battle.playerB.activePet.marks = battle.playerB.activePet.marks.filter(mark => mark.isActive)
 }
 
-function compareActions(a: UseSkillContext | SwitchPetContext, b: UseSkillContext | SwitchPetContext): number {
-  if (a instanceof SwitchPetContext) return b instanceof SwitchPetContext ? 0 : -1
-  if (b instanceof SwitchPetContext) return 1
-  return b.priority - a.priority || b.pet.actualStat.spe - a.pet.actualStat.spe
+function compareActions(a: ScheduledWindow, b: ScheduledWindow): number {
+  if (a.action instanceof SwitchPetContext) return b.action instanceof SwitchPetContext ? 0 : -1
+  if (b.action instanceof SwitchPetContext) return 1
+  const priority = (b.action?.priority ?? 0) - (a.action?.priority ?? 0)
+  return (
+    priority ||
+    (b.action?.pet ?? b.player.activePet).actualStat.spe - (a.action?.pet ?? a.player.activePet).actualStat.spe
+  )
 }

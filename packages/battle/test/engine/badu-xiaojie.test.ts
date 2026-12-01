@@ -1,7 +1,7 @@
 import type { Pet } from '@arcadia-eternity/battle/engine'
 import { DamageType, individualValueSpread } from '@arcadia-eternity/const'
 import { expect, it } from 'vitest'
-import { petBattle, strike, waitTurn } from './original-pet-battle'
+import { duringNextTurn, petBattle, strike } from './original-pet-battle'
 
 function activeMark(pet: Pet, baseId: string) {
   return pet.marks.find(mark => mark.baseId === baseId && mark.isActive)
@@ -150,10 +150,10 @@ it('鬼无双把下一次攻击技能的伤害加成设为40%而不是1%', () =>
 it('仕切势在下一回合增伤40%，随后到期', () => {
   const { battle, owner, opponent, use } = petBattle('pet_daguan', ['skill_shiqieshi'])
   use('skill_shiqieshi')
-  for (const expected of [20, 28, 20]) {
-    expect(strike(battle, owner.activePet, opponent.activePet, 20, DamageType.Physical).modifiedDamage).toBe(expected)
-    waitTurn(battle)
-  }
+  const attack = () => strike(battle, owner.activePet, opponent.activePet, 20, DamageType.Physical).modifiedDamage
+  expect(attack()).toBe(20)
+  expect(duringNextTurn(battle, attack)).toBe(28)
+  expect(attack()).toBe(20)
 })
 
 it('巴度纹章减免崩坏重拳的自身效果伤害，噬魂灵柜保留到受到攻击', () => {

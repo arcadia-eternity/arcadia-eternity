@@ -12,6 +12,7 @@ import {
   getDamageEvaluation,
 } from '../../phase/damage'
 import { deferSkillDamage } from '../../phase/skill'
+import { markInCountingRound, rearmMarkClock } from '../../markClock'
 import { nanoid } from 'nanoid'
 import type { TSchema } from '@sinclair/typebox'
 import { ConfigModifier, ConfigDurationType, ConfigModifierType, PhaseType } from '../../config'
@@ -454,6 +455,10 @@ function skillOrder(position: 'first' | 'last'): C.Condition {
   }
 }
 export const conditions: typeof C.conditions = {
+  markInCountingRound(ctx) {
+    const { source, battle } = engine(ctx)
+    return source instanceof MarkInstanceImpl && markInCountingRound(source, battle.currentTurn)
+  },
   all:
     (...items) =>
     ctx =>
@@ -1265,9 +1270,20 @@ const operatorFactories: OperatorFactories = {
     for (const mark of marks) assertMarkLifecycleTarget(ctx, mark)
     for (const mark of marks) {
       const duration = mark.config.duration
-      if (!mark.config.persistent && duration !== undefined) mark.duration = duration
+      if (mark.isActive && !mark.config.persistent && duration !== undefined) {
+        rearmMarkClock(engine(ctx).battle, mark)
+        mark.duration = duration
+      }
     }
   },
+  addMarkDuration: amount =>
+    numeric(
+      amount,
+      (_ctx, mark, delta) => {
+        if (mark.isActive && !mark.config.persistent) mark.duration = Math.max(0, mark.baseDuration + delta)
+      },
+      assertMarkLifecycleTarget,
+    ),
   addStacks: amount => numeric(amount, (_ctx, mark, n) => addMarkStacks(mark, n), assertMarkLifecycleTarget),
   consumeStacks: amount => (ctx, selected) => {
     // A removal callback may detach a later member of this operation's selected collection.

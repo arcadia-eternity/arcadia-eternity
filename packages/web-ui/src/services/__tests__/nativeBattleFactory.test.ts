@@ -9,7 +9,7 @@ import { nativeBuildIdentity } from '@arcadia-eternity/data-pack-base/build'
 import { createOfficialContent } from '@arcadia-eternity/data-pack-base/effects'
 import { NativePackLoader } from '@arcadia-eternity/pack-loader/native'
 import { patch } from 'jsondiffpatch'
-import type { BattleMessage, BattleState } from '@arcadia-eternity/const'
+import type { BattleMessage, BattleState, MarkDurationClock, MarkMessage } from '@arcadia-eternity/const'
 import { parse } from 'yaml'
 import {
   type ContentPrototypeData,
@@ -35,7 +35,8 @@ import input from '../../../../battle/test/fixtures/official-switch.input.json'
 import { getBattleWorkers } from '../sandboxBattleWorkers'
 vi.mock('../sandboxBattleWorkers', async () => {
   const { createNodeBattleWorkerManager } = await import('@arcadia-eternity/battle/sandbox/node')
-  const manager = createNodeBattleWorkerManager()
+  const { browserSandboxStartup } = await import('@arcadia-eternity/battle/sandbox')
+  const manager = createNodeBattleWorkerManager({ initializeMs: browserSandboxStartup.initializeMs })
   return { getBattleWorkers: () => manager }
 })
 
@@ -135,7 +136,7 @@ beforeAll(async () => {
   const prepared = await prepareShippedEnvironment(fileURLToPath(root))
   environment = prepared.sandbox
   await prepared.dispose()
-})
+}, 60_000)
 beforeEach(() => {
   baseline = AttributeSystem.getGlobalMemoryStats().totalInstances
 })
@@ -209,31 +210,112 @@ it('rejects a sandbox checkpoint after captured metadata changes', async () => {
   // its own production 20-second deadline before snapshot/restore calls begin.
 }, 60_000)
 
-it('constructs native local/P2P teams with independent instance IDs and preserves caller data', async () => {
-  const f = fixture()
-  f.players[1].team[0].id = f.players[0].team[0].id
-  Object.assign(f.players[0].team[0], { weight: 0, height: 0, maxHp: 4321 })
-  const captured = JSON.stringify(f.players)
-  const system = await createNativeWebBattleSystem(f.players[0], f.players[1], f.data)
-  systems.push(system)
-  expect(system).toBeInstanceOf(LocalBattleSystem)
-  const state = await system.getState(undefined, true),
-    pets = state.players.flatMap(player => player.team ?? [])
-  expect(state.status).toBe(BattleStatus.Unstarted)
-  expect(state.players[0].team?.[0].maxHp).toBe(4321)
-  const frame = JSON.parse((await system.createRuntimeSnapshot()).payload).battle
-  expect(
-    frame.nodes.find(
-      (node: { kind: string; fields: { maxHp?: number } }) => node.kind === 'Pet' && node.fields.maxHp === 4321,
-    )?.fields,
-  ).toMatchObject({ weight: 0, height: 0, maxHp: 4321 })
-  expect(new Set(pets.map(pet => pet.id)).size).toBe(4)
-  expect(pets.every(pet => !f.players.some(player => player.team.some(draft => draft.id === pet.id)))).toBe(true)
-  expect(JSON.stringify(f.players)).toBe(captured)
-  expect(f.players[0].team[0].id).toBe(f.players[1].team[0].id)
-})
+it.each([
+  { kind: 'petAction', bind: 'owner' },
+  { kind: 'globalRound', start: 'nextRound' },
+] satisfies MarkDurationClock[])(
+  'constructs independent native local/P2P teams and preserves clock %j',
+  async durationClock => {
+    const f = fixture()
+    const clockMark = 'mark_local_clock'
+    f.data.marks.allIds.push(clockMark)
+    f.data.marks.byId[clockMark] = { id: clockMark, config: { duration: 2, persistent: false, durationClock } }
+    f.players[0].team[0].ability = clockMark
+    f.players[1].team[0].id = f.players[0].team[0].id
+    Object.assign(f.players[0].team[0], { weight: 0, height: 0, maxHp: 4321 })
+    const captured = JSON.stringify(f.players)
+    const system = await createNativeWebBattleSystem(f.players[0], f.players[1], f.data)
+    systems.push(system)
+    expect(system).toBeInstanceOf(LocalBattleSystem)
+    const state = await system.getState(undefined, true),
+      pets = state.players.flatMap(player => player.team ?? [])
+    expect(state.status).toBe(BattleStatus.Unstarted)
+    expect(state.players[0].team?.[0].maxHp).toBe(4321)
+    expect(state.players[0].team?.[0].marks).toContainEqual(
+      expect.objectContaining({
+        baseId: clockMark,
+        duration: 2,
+        durationClock,
+        config: expect.objectContaining({ durationClock }),
+      }),
+    )
+    const frame = JSON.parse((await system.createRuntimeSnapshot()).payload).battle
+    expect(
+      frame.nodes.find(
+        (node: { kind: string; fields: { maxHp?: number } }) => node.kind === 'Pet' && node.fields.maxHp === 4321,
+      )?.fields,
+    ).toMatchObject({ weight: 0, height: 0, maxHp: 4321 })
+    expect(new Set(pets.map(pet => pet.id)).size).toBe(4)
+    expect(pets.every(pet => !f.players.some(player => player.team.some(draft => draft.id === pet.id)))).toBe(true)
+    expect(JSON.stringify(f.players)).toBe(captured)
+    expect(f.players[0].team[0].id).toBe(f.players[1].team[0].id)
+  },
+)
 
-it('relays a mark-held skill hit through the sandbox P2P host after both players switch', async () => {
+it.each(['petAction', 'playerAction'] as const)(
+  'spends a live %s window while waiting and respects the bench',
+  async kind => {
+    const f = fixture()
+    const clockMark = 'mark_local_wait_clock'
+    const waitingSkill = 'skill_local_wait_clock'
+    const durationClock = { kind, bind: 'owner' } as const
+    f.data.marks.allIds.push(clockMark)
+    f.data.marks.byId[clockMark] = {
+      id: clockMark,
+      config: { duration: 4, persistent: false, keepOnSwitchOut: true, durationClock },
+    }
+    f.data.skills.allIds.push(waitingSkill)
+    f.data.skills.byId[waitingSkill] = {
+      id: waitingSkill,
+      element: 'Normal',
+      category: 'Status',
+      power: 0,
+      rage: 1000,
+      accuracy: 100,
+    }
+    for (const pet of f.players.flatMap(player => player.team)) pet.skills = [waitingSkill]
+    f.players[0].team[0].ability = clockMark
+    const system = await createNativeWebBattleSystem(f.players[0], f.players[1], f.data, {
+      timerConfig: { enabled: false },
+    })
+    systems.push(system)
+    await system.ready()
+    const remaining = async () =>
+      (await system.getState(undefined, true)).players[0].team?.[0].marks.find(mark => mark.baseId === clockMark)
+        ?.duration
+    expect(await remaining()).toBe(4)
+    let turnEnded = 0
+    const unsubscribe = system.BattleEvent(message => {
+      if (message.type === BattleMessageType.TurnEnd) turnEnded = message.data.turn
+    })
+    const playTurn = async (turn: number, switchHolder = false) => {
+      for (const [index, player] of f.players.entries()) {
+        const actionType = switchHolder && index === 0 ? 'switch-pet' : 'do-nothing'
+        const selection = (await system.getAvailableSelection(player.id as playerId)).find(
+          action => action.type === actionType,
+        )
+        expect(selection).toBeDefined()
+        await system.submitAction(selection!)
+      }
+      await vi.waitFor(() => expect(turnEnded).toBe(turn))
+    }
+    try {
+      await playTurn(1)
+      expect(await remaining()).toBe(3)
+      await playTurn(2, true)
+      const { activePet, team } = (await system.getState(undefined, true)).players[0]
+      expect(activePet).toBe(team?.[1].id)
+      const benched = await remaining()
+      expect(benched).toBeDefined()
+      await playTurn(3)
+      expect(await remaining()).toBe(benched! - (kind === 'playerAction' ? 1 : 0))
+    } finally {
+      unsubscribe()
+    }
+  },
+)
+
+async function verifyDeferredPeerHit(durationClock?: MarkDurationClock) {
   const f = fixture(),
     transports = [new InMemoryPeerTransport(), new InMemoryPeerTransport()]
   for (const player of f.players)
@@ -244,15 +326,21 @@ it('relays a mark-held skill hit through the sandbox P2P host after both players
   // This package is evaluated by the same QuickJS worker as ordinary environment effects.
   const delayedSkill = 'skill_p2p_future_sight'
   const delayedMark = 'mark_p2p_future_sight'
+  const waitingSkill = 'skill_p2p_wait_for_future_sight'
   f.players[0].team[0].skills = [delayedSkill]
+  if (durationClock) f.players[0].team[1].skills = [waitingSkill]
   const deferredEnvironment: typeof environment = {
     ...environment,
     revision: environment.revision + '/deferred-p2p',
     data: {
       ...environment.data,
-      marks: [...environment.data.marks, { id: delayedMark, config: { duration: 3 } }],
+      marks: [
+        ...environment.data.marks,
+        { id: delayedMark, config: { duration: 3, ...(durationClock ? { durationClock } : {}) } },
+      ],
       skills: [
         ...environment.data.skills,
+        { id: waitingSkill, element: 'Normal', category: 'Status', power: 0, rage: 1000, accuracy: 100 },
         {
           id: delayedSkill,
           element: 'Normal',
@@ -279,7 +367,7 @@ it('relays a mark-held skill hit through the sandbox P2P host after both players
             const effect = sdk.compileEffect({
               id: 'p2p_defer', triggers: [sdk.EffectTrigger.BeforeHit], priority: 0,
               when: sdk.conditions.selfUsesSkill,
-              apply: sdk.contexts.skillUse.apply(sdk.ops.deferSkillDamage(marks.get('${delayedMark}'), {afterTurns: 2})),
+              apply: sdk.contexts.skillUse.apply(sdk.ops.deferSkillDamage(marks.get('${delayedMark}'), {${durationClock ? 'afterActions' : 'afterTurns'}: 2})),
             });
             return {effects: new Map([[effect.id, effect]]), parameters: new Map()};
           }`,
@@ -315,24 +403,30 @@ it('relays a mark-held skill hit through the sandbox P2P host after both players
     peer = new P2PPeerBattleSystem(b, bridge(transports[1]), transports[1])
   peers.push(peer, host)
   // The existing battle store consumes deltas into the peer's initialized view.
+  const holder = (state: BattleState | undefined) => state?.marks.find(mark => mark.baseId === delayedMark)
+  const deltaMarks: MarkMessage[] = []
   let view: BattleState | undefined,
     applied = -1
-  peer.onSnapshot(({ battleState }) => {
-    view = battleState
+  peer.onSnapshot(({ battleState, selectionsOnly }) => {
+    if (selectionsOnly) return
+    view = structuredClone(battleState)
     applied = Math.max(applied, battleState.sequenceId ?? -1)
   })
   peer.BattleEvent(message => {
     if (view && (message.sequenceId ?? Infinity) > applied) {
-      if (message.stateDelta) patch(view, message.stateDelta)
+      if (message.stateDelta) {
+        patch(view, message.stateDelta)
+        if (message.type === BattleMessageType.MarkApply || message.type === BattleMessageType.MarkUpdate) {
+          const mark = holder(view)
+          if (mark && mark.id === message.data.mark.id) deltaMarks.push(structuredClone(mark))
+        }
+      }
       applied = message.sequenceId ?? applied
     }
   })
   const initialized = new Promise<void>(resolve => {
-    const off = peer.onSnapshot(({ battleState, availableSelections }) => {
-      if (
-        battleState.status === BattleStatus.OnBattle &&
-        availableSelections.some(action => action.type === 'use-skill')
-      ) {
+    const off = peer.onSnapshot(({ availableSelections }) => {
+      if (view?.status === BattleStatus.OnBattle && availableSelections.some(action => action.type === 'use-skill')) {
         off()
         resolve()
       }
@@ -343,37 +437,73 @@ it('relays a mark-held skill hit through the sandbox P2P host after both players
   await initialized
   const localHits: BattleMessage[] = []
   const remoteHits: BattleMessage[] = []
+  const remoteMarks: BattleMessage[] = []
   host.BattleEvent(message => {
     if (message.type === BattleMessageType.Damage) localHits.push(message)
   })
   peer.BattleEvent(message => {
     if (message.type === BattleMessageType.Damage) remoteHits.push(message)
+    if (message.type === BattleMessageType.MarkUpdate && message.data.mark.baseId === delayedMark)
+      remoteMarks.push(message)
   })
   let castSkillId: string | undefined
   let targetPetId: string | undefined
   for (const turn of [1, 2, 3]) {
     const actionType = turn === 2 ? 'switch-pet' : 'use-skill'
+    const localActionType = durationClock && turn === 3 ? 'do-nothing' : actionType
     const nextTurn = new Promise<void>(resolve => {
-      const off = peer.onSnapshot(({ battleState, availableSelections }) => {
-        if (battleState.currentTurn === turn && availableSelections.some(action => action.type === 'use-skill')) {
+      const off = peer.onSnapshot(({ availableSelections }) => {
+        if (view?.currentTurn === turn && availableSelections.some(action => action.type === 'use-skill')) {
           off()
           resolve()
         }
       })
     })
-    const localAction = (await host.getAvailableSelection(a)).find(action => action.type === actionType)!
+    const localAction = (await host.getAvailableSelection(a)).find(action => action.type === localActionType)!
+    expect(localAction).toBeDefined()
     const remoteAction = (await peer.getAvailableSelection()).find(action => action.type === actionType)!
     if (turn === 1 && localAction.type === 'use-skill') castSkillId = localAction.skill
     if (turn === 2 && remoteAction.type === 'switch-pet') targetPetId = remoteAction.pet
     await host.submitAction(localAction)
     await peer.submitAction(remoteAction)
     await nextTurn
+    const localMark = holder(await host.getState(b, true))
+    expect(holder(view)).toEqual(localMark)
+    const resynced = new Promise<void>(resolve => {
+      const off = peer.onSnapshot(({ selectionsOnly }) => {
+        if (!selectionsOnly) {
+          off()
+          resolve()
+        }
+      })
+    })
+    await peer.requestViewSync()
+    await resynced
+    expect(holder(await peer.getState())).toEqual(localMark)
+    if (turn < 3) {
+      expect(localMark?.duration).toBe(3 - turn)
+      expect(localMark?.durationClock).toEqual(durationClock)
+    } else expect(localMark).toBeUndefined()
     const delayedHits = remoteHits.filter(m => m.type === BattleMessageType.Damage && m.data.source === castSkillId)
     expect(delayedHits).toHaveLength(turn === 3 ? 1 : 0)
     if (turn === 3) {
       expect(delayedHits[0].data).toMatchObject({ target: targetPetId, damageType: 'Special' })
       expect(delayedHits[0].data).not.toHaveProperty('result')
     }
+  }
+  expect(remoteMarks).toContainEqual(
+    expect.objectContaining({
+      data: expect.objectContaining({ mark: expect.objectContaining({ baseId: delayedMark, duration: 1 }) }),
+    }),
+  )
+  if (durationClock) {
+    expect(deltaMarks).toContainEqual(expect.objectContaining({ duration: 2, durationClock }))
+    expect(deltaMarks).toContainEqual(expect.objectContaining({ duration: 1, durationClock }))
+    expect(remoteMarks).toContainEqual(
+      expect.objectContaining({
+        data: expect.objectContaining({ mark: expect.objectContaining({ durationClock }) }),
+      }),
+    )
   }
   expect(remoteHits.map(m => [m.sequenceId, m.data])).toEqual(localHits.map(m => [m.sequenceId, m.data]))
   const local = (await host.getState(b, true)).players.find(player => player.id === b)!,
@@ -382,7 +512,15 @@ it('relays a mark-held skill hit through the sandbox P2P host after both players
   expect(remote.team?.map(pet => ({ id: pet.id, hp: pet.currentHp }))).toEqual(
     local.team?.map(pet => ({ id: pet.id, hp: pet.currentHp })),
   )
-}, 20_000)
+}
+
+it.each([undefined, { kind: 'petAction', bind: 'source' }, { kind: 'playerAction', bind: 'source' }] satisfies (
+  MarkDurationClock | undefined
+)[])(
+  'relays a mark-held skill hit through the sandbox P2P host after both players switch (%j)',
+  verifyDeferredPeerHit,
+  90_000,
+)
 
 it('uses current edited metadata and captures it with team/config inputs before asynchronous creation', async () => {
   const f = fixture(),

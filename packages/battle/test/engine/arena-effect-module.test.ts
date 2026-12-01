@@ -5,12 +5,15 @@ import { ArenaEffectModule, sandboxPolicy, type SandboxPolicy, type EffectModule
 import { browserSandboxPolicy } from '../../src/sandbox/contracts'
 import {
   codeEffectDefinition,
+  addMark,
+  AddMarkContext,
   BaseMark,
   compileBehaviorUse,
   EffectContext,
   EffectTrigger,
   TurnContext,
   setGlobalLogger,
+  type baseMarkId,
 } from '../../engine'
 import { makeScenario } from './scenario'
 
@@ -28,12 +31,48 @@ const artifact = (source: string): EffectModuleArtifact => ({
   packageId: 'test',
   source,
 })
+
+it('checks the source mark’s counting round through the injected SDK', async () => {
+  const module = await prepare(`export function createEffects({sdk,id}) {
+    return [sdk.defineCodeEffect({id:id('counting-round'),sourceKind:'petMark',build:({effectId}) =>
+      sdk.defineEffect({id:effectId,triggers:[sdk.EffectTrigger.OnMarkCreated,sdk.EffectTrigger.TurnEnd],
+        when:sdk.conditions.markInCountingRound,apply(ctx) {
+          sdk.targets.ownerPet.apply(sdk.ops.heal(10))(ctx);
+        }})
+    })];
+  }`)
+  const id = 'fixture/sandbox-counting-round' as baseMarkId
+  const base = new BaseMark(id, [], {
+    ...new BaseMark(id, []).config,
+    duration: 1,
+    persistent: false,
+    durationClock: { kind: 'globalRound', start: 'nextRound' },
+  })
+  const f = compile(module, [base], base)
+  const holder = f.a.activePet
+  base.effects.push(f.effect)
+  holder.currentHp = 40
+  addMark(new AddMarkContext(f.ctx, holder, base))
+  expect(holder.currentHp).toBe(40)
+  const mark = holder.marks[0]
+  const eligible = () =>
+    f.battle.executionBudget.run(f.battle.currentTurn, () =>
+      f.effect.condition!(new EffectContext(new TurnContext(f.battle), EffectTrigger.TurnEnd, mark, f.effect)),
+    )
+  expect(eligible()).toBe(false)
+  ++f.battle.currentTurn
+  expect(eligible()).toBe(true)
+  f.a.activePet = f.a.team[1]
+  expect(eligible()).toBe(false)
+  f.a.activePet = holder
+  expect(eligible()).toBe(true)
+})
 async function prepare(source: string, policy: SandboxPolicy = sandboxPolicy) {
   const module = await ArenaEffectModule.prepare(artifact(source), policy)
   modules.push(module)
   return module
 }
-function compile(module: ArenaEffectModule, marks: BaseMark[] = []) {
+function compile(module: ArenaEffectModule, marks: BaseMark[] = [], sourceMark?: BaseMark) {
   const f = makeScenario()
   battles.push(f.battle)
   const exports = module.createEffects({
@@ -45,7 +84,10 @@ function compile(module: ArenaEffectModule, marks: BaseMark[] = []) {
     codeEffectDefinition(exports[0]),
     { useId: 'one', definitionId: exports[0].id },
     {
-      owner: { kind: 'skill', id: f.a.activePet.skills[0].baseId },
+      owner: sourceMark
+        ? { kind: 'petMark', id: sourceMark.id }
+        : { kind: 'skill', id: f.a.activePet.skills[0].baseId },
+      sourceMark,
       nativeExports: exports,
     },
   )
