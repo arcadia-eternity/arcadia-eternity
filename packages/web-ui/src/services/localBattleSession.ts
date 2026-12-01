@@ -11,6 +11,9 @@ import {
   type NativeWebBattleConfig,
   type WebBattleHost,
 } from './nativeBattleFactory'
+import type { SandboxEnvironment, WorkerBattleSystem } from '@arcadia-eternity/battle/sandbox'
+import { getBattleWorkers } from './sandboxBattleWorkers'
+import { readPreparedWebRuntime } from './preparedWebEnvironment'
 import { acquireLocalContent } from './localContent'
 
 type SessionState = 'configuring' | 'starting' | 'routing' | 'active' | 'disposed'
@@ -45,6 +48,9 @@ export class LocalBattleSession {
   #disposing?: Promise<void>
   #content?: Content
   #contentReady?: Promise<LocalBattleEnvironment | undefined>
+  readonly #configurationAbort = new AbortController()
+  #runtime?: SandboxEnvironment
+  #preparedWorker?: WorkerBattleSystem
   #restoreDisplay?: () => void
   constructor(private readonly create = createSandboxWebBattleSession) {}
   get state() {
@@ -79,6 +85,28 @@ export class LocalBattleSession {
       throw error
     })
     return this.#contentReady
+  }
+  async prepareSandbox(onFault: (message: string) => void): Promise<void> {
+    if (this.#preparedWorker?.status().state === 'preparing') return
+    const { signal } = this.#configurationAbort
+    signal.throwIfAborted()
+    const environment = this.#runtime ?? (await (this.#content?.readRuntime(signal) ?? readPreparedWebRuntime(signal)))
+    signal.throwIfAborted()
+    this.#runtime = environment
+    const worker = await getBattleWorkers().prepareEnvironment(
+      environment,
+      this.#content?.rules?.skillParameters,
+      signal,
+    )
+    if (signal.aborted) {
+      await worker.cleanup()
+      signal.throwIfAborted()
+    }
+    this.#preparedWorker = worker
+    worker.onClosed(() => {
+      const fault = worker.status().fault
+      if (fault && this.#preparedWorker === worker && this.#state === 'configuring') onFault(fault)
+    })
   }
   async #releaseContent() {
     const content = this.#content
@@ -127,9 +155,10 @@ export class LocalBattleSession {
             throw new Error(`${label}队伍：${(error as Error).message}`, { cause: error })
           }
         }
-        const environment = await this.#content?.readRuntime(launch.signal)
+        const environment = this.#runtime ?? (await this.#content?.readRuntime(launch.signal))
         launch.signal.throwIfAborted()
         const mechanics = resolveEnvironmentMechanics(rules)
+        const worker = this.#preparedWorker
         const prepared = await this.create(
           firstInput,
           secondInput,
@@ -146,7 +175,10 @@ export class LocalBattleSession {
             ...(environment ? { environment } : {}),
           },
           launch.signal,
+          undefined,
+          worker,
         )
+        this.#preparedWorker = undefined
         return this.#manage(prepared)
       })()
       attempt = await this.#preparing
@@ -199,6 +231,8 @@ export class LocalBattleSession {
   }
   #invalidate() {
     this.#state = 'disposed'
+    this.#configurationAbort.abort()
+    this.#runtime = undefined
     this.#launch?.abort()
     this.#attempt = undefined
     this.#battle = undefined
@@ -213,6 +247,8 @@ export class LocalBattleSession {
     const stopped = attempt ? this.#stop(attempt) : Promise.resolve()
     this.#disposing = (async () => {
       try {
+        await this.#preparedWorker?.cleanup()
+        this.#preparedWorker = undefined
         await stopped
         if (preparing)
           await preparing.then(

@@ -208,9 +208,13 @@ it('阿布之怨按实际抵挡量扣怒，可以连续抵挡，到第三回合�
   use('skill_abuzhiyuan')
   owner.currentRage = 20
   const defend = (amount: number) => strike(battle, opponent.activePet, owner.activePet, amount)
-  expect(defend(11).hpLoss).toBe(0)
+  const blocked = defend(11)
+  expect(blocked.hpLoss).toBe(0)
+  expect(blocked.payments).toEqual([])
   expect(owner.currentRage).toBe(14)
-  expect(defend(40).hpLoss).toBe(12)
+  const partial = defend(40)
+  expect(partial.hpLoss).toBe(12)
+  expect(partial.payments).toEqual([])
   expect(findMark(owner, 'mark_abuzhiyuan')?.stack).toBe(1)
   owner.currentRage = 0
   expect(defend(20).hpLoss).toBe(20)

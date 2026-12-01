@@ -1,16 +1,8 @@
-import {
-  conditions,
-  contexts,
-  defineEffects,
-  EffectTrigger,
-  ops,
-  targets,
-  type Condition,
-} from '@arcadia-eternity/battle/authoring'
+import { conditions, contexts, defineEffects, EffectTrigger, ops, targets } from '@arcadia-eternity/battle/authoring'
 import { effectGroup, type EffectLoadingContext } from '@arcadia-eternity/battle/effect-loading'
-import { physicalOrSpecialDamage } from './damage-conditions'
+import { skillDamageBonus, physicalOrSpecialDamage } from './damage-conditions'
 import { activeOwnerMarks, requireMark } from './mark-queries'
-import { actualSkillTarget, opponentHasElement } from './skill-queries'
+import { opponentHasElement } from './skill-queries'
 
 const RESERVE = 'mark_chubeixiang'
 const ILLUM = 'mark_zhaomingdan'
@@ -26,15 +18,6 @@ const groundTarget = opponentHasElement('Ground')
 const waterTarget = opponentHasElement('Water')
 const grassTarget = opponentHasElement('Grass')
 const fireTarget = opponentHasElement('Fire')
-
-function extraDamageOnType(typeCondition: Condition, amount: number) {
-  return {
-    triggers: [EffectTrigger.OnHit] as const,
-    priority: 0,
-    when: conditions.all(conditions.selfUsesSkill, typeCondition),
-    apply: actualSkillTarget.apply(ops.dealDamage(amount)),
-  }
-}
 
 @effectGroup({ id: 'kelipu' })
 export class KelipuEffects {
@@ -113,10 +96,10 @@ export class KelipuEffects {
         when: conditions.selfUsesSkill,
         apply: addReserve,
       },
-      effect_skill_deal_40_fixed_damage_to_flying_opponent_on_hit: extraDamageOnType(flyingTarget, 40),
-      effect_skill_deal_40_fixed_damage_to_ground_opponent_on_hit: extraDamageOnType(groundTarget, 40),
+      effect_skill_add_damage_40_against_flying: skillDamageBonus(40, flyingTarget),
+      effect_skill_add_damage_40_against_ground: skillDamageBonus(40, groundTarget),
       effect_skill_add_mark_opponent_shaoshang_if_grass: burnOnGrass,
-      effect_skill_deal_40_fixed_damage_to_water_opponent_on_hit: extraDamageOnType(waterTarget, 40),
+      effect_skill_add_damage_40_against_water: skillDamageBonus(40, waterTarget),
       effect_skill_add_mark_opponent_dongshang_if_fire: frostOnFire,
       effect_skill_add_multihit_per_chubeixiang_stack: scatterMultihit,
       effect_skill_add_mark_self_zhaomingdan_on_hit: {

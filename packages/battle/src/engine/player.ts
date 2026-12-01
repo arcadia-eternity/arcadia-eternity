@@ -101,15 +101,18 @@ export class Player {
     // Player应该始终从自己的视角获取battle状态
     const currentState = this.battle!.toMessage(this.id, false) // 不显示隐藏信息，只显示自己视角
 
+    const previous = this.lastStateMessage
+    this.lastStateMessage = currentState
+    // Keep the baseline for late subscribers and checkpoints, but only diff it when someone consumes it.
+    if (!this.messageCallbacks.length) return
+
     const newMessage = {
       type: message.type,
       data: publicBattleMessage(message).data,
       sequenceId: message.sequenceId,
-      stateDelta: jsondiffpatch.diff(this.lastStateMessage, currentState),
+      stateDelta: jsondiffpatch.diff(previous, currentState),
     }
 
-    // 更新lastStateMessage为当前玩家视角的状态
-    this.lastStateMessage = currentState
     this.emitMessage(newMessage as BattleMessage)
   }
 

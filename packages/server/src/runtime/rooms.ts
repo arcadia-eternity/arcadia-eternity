@@ -61,7 +61,6 @@ const timerEvents: (keyof Events)[] = [
 ]
 const closingPeerMessages = new Set([
   'p2p-battle-event',
-  'p2p-battle-ack',
   'p2p-battle-init',
   'p2p-battle-sync-request',
   'p2p-battle-selection-update',
@@ -1339,7 +1338,7 @@ export class RoomRegistry {
         const input = object(data),
           target = room.info.players.find(p => p.playerId === input.targetPlayerId)
         if (input.battleRoomId !== undefined && input.battleRoomId !== room.info.battleRoomId) fail('STALE_BATTLE')
-        // Drain ACKs and animation synchronization after the result, only for the captured instance.
+        // Allow final view recovery and animation synchronization only for the captured battle.
         if (room.info.status !== 'started' && input.battleRoomId !== room.info.battleRoomId) fail('INVALID_STATE')
         if (
           !target ||

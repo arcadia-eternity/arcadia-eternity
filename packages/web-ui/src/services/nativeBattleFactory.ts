@@ -6,7 +6,7 @@ import { nanoid } from 'nanoid'
 import { toRaw } from 'vue'
 import { readPreparedWebRuntime } from './preparedWebEnvironment'
 import type { IBattleSystem } from '@arcadia-eternity/interface'
-import type { SandboxEnvironment } from '@arcadia-eternity/battle/sandbox'
+import type { SandboxBattleInput, SandboxEnvironment, WorkerBattleSystem } from '@arcadia-eternity/battle/sandbox'
 import { getBattleWorkers } from './sandboxBattleWorkers'
 
 export interface NativeGameDataStoreLike {
@@ -55,6 +55,7 @@ export async function createSandboxWebBattleSession(
   config: NativeWebBattleConfig = {},
   signal?: AbortSignal,
   onFault?: () => void,
+  preparedWorker?: WorkerBattleSystem,
 ): Promise<{ system: WebBattleHost; data: ContentPrototypeData }> {
   signal?.throwIfAborted()
   const copy = <T>(value: T): T => JSON.parse(JSON.stringify(toRaw(value))) as T
@@ -69,25 +70,25 @@ export async function createSandboxWebBattleSession(
   const ai = new Set(options.ai?.enabled ? (options.ai.players ?? ['playerB']) : [])
   const environment = options.environment ?? (await readPreparedWebRuntime(signal))
   const data = environment.data
-  const system = await getBattleWorkers().create(
-    {
-      environment,
-      players: teams,
-      aiPlayerIds: teams.filter((_, index) => ai.has(index === 0 ? 'playerA' : 'playerB')).map(player => player.id),
-      options: {
-        rngSeed: options.rngSeed,
-        skillParameters: options.skillParameters,
-        matchups: options.matchups,
-        individualValueMax: options.individualValueMax,
-        enhancementActive: options.enhancementActive,
-        allowFaintSwitch: options.allowFaintSwitch,
-        showHidden: options.showHidden,
-        timerConfig: options.timerConfig,
-      },
-      hostOptions: { teamSelection: options.teamSelection, training: options.training },
+  const input: SandboxBattleInput = {
+    environment,
+    players: teams,
+    aiPlayerIds: teams.filter((_, index) => ai.has(index === 0 ? 'playerA' : 'playerB')).map(player => player.id),
+    options: {
+      rngSeed: options.rngSeed,
+      skillParameters: options.skillParameters,
+      matchups: options.matchups,
+      individualValueMax: options.individualValueMax,
+      enhancementActive: options.enhancementActive,
+      allowFaintSwitch: options.allowFaintSwitch,
+      showHidden: options.showHidden,
+      timerConfig: options.timerConfig,
     },
-    signal,
-  )
+    hostOptions: { teamSelection: options.teamSelection, training: options.training },
+  }
+  const system = preparedWorker
+    ? await preparedWorker.startPrepared(input, signal)
+    : await getBattleWorkers().create(input, signal)
   if (onFault)
     system.onClosed(() => {
       if (!signal?.aborted && system.status().state === 'faulted') onFault()

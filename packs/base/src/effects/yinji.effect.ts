@@ -1,5 +1,4 @@
 import {
-  DamageType,
   actions,
   checks,
   conditions,
@@ -14,7 +13,7 @@ import {
   type Condition,
 } from '@arcadia-eternity/battle/authoring'
 import { effectGroup, type EffectLoadingContext } from '@arcadia-eternity/battle/effect-loading'
-import { physicalOrSpecialDamage } from './damage-conditions'
+import { skillDamageBonus, physicalOrSpecialDamage } from './damage-conditions'
 import { activeOpponentMarks, requireMark } from './mark-queries'
 
 const ZHUILUO = 'mark_zhuiluo'
@@ -56,10 +55,6 @@ export class YinjiEffects {
     const addFangong = targets.ownerPet.apply(ops.addMark(fangong, { stack: 1 }))
 
     const addStrongBleed = targets.opponentActive.apply(ops.addMark(liuxie, { stack: 50, duration: 3 }))
-
-    const addWeightDamage = targets.opponentActive.apply(
-      ops.dealDamage(targets.opponentActive.select(pet => pet.stat.weight).first(), { damageType: DamageType.Effect }),
-    )
 
     const ignoreDefenseStages = contexts.skillUse.apply(ops.setIgnoreStageStrategy('positive'))
 
@@ -146,12 +141,10 @@ export class YinjiEffects {
         when: conditions.all(conditions.selfUsesSkill, roll10),
         apply: contexts.skillUse.apply(ops.addMultihitResult(1)),
       },
-      effect_skill_deal_effect_damage_equal_to_opponent_weight_if_zhuiluo: {
-        triggers: [EffectTrigger.OnHit],
-        priority: 0,
-        when: conditions.all(conditions.selfUsesSkill, opponentHasZhuiluo),
-        apply: addWeightDamage,
-      },
+      effect_skill_add_opponent_weight_damage_if_zhuiluo: skillDamageBonus(
+        targets.opponentActive.first().attribute('weight'),
+        opponentHasZhuiluo,
+      ),
       effect_skill_set_3_to_5_hits_if_opponent_has_zhikong: {
         triggers: [EffectTrigger.AfterUseSkillCheck],
         priority: 0,

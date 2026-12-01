@@ -40,11 +40,10 @@ function collectUnexpectedConsole(page: Page) {
 
 async function logStage(page: Page, stage: string) {
   const url = page.url()
-  const connectionText = await page
+  const [connectionText] = await page
     .getByText(/已连接|连接中|连接断开/)
     .first()
-    .textContent()
-    .catch(() => null)
+    .allTextContents()
   console.log(`[E2E][${stage}] url=${url} connection=${connectionText ?? 'unknown'}`)
 }
 
@@ -94,9 +93,9 @@ async function createPrivateRoom(page: Page) {
   await logStage(page, 'before-create-room')
   await page.getByTestId('create-private-room-button').click()
   const dialog = page.getByRole('dialog', { name: '创建私人房间' })
-  await dialog.getByRole('radio', { name: '房主运行对战' }).check()
+  await dialog.getByText('房主运行对战', { exact: true }).click()
   const transportLabel = { auto: '自动', relay: 'Relay', webrtc: 'WebRTC' }[requestedTransport]
-  await dialog.getByRole('radio', { name: transportLabel, exact: true }).check()
+  await dialog.getByText(transportLabel, { exact: true }).click()
   await expect(dialog.getByTestId('room-environment-select')).toContainText('服务器默认')
   await dialog.getByTestId('confirm-create-private-room-button').click()
   await page.waitForURL(/\/room\/[^/?#]+$/)
@@ -289,6 +288,34 @@ test('online p2p battle can submit actions and sync battle log', async ({ browse
   const hostContext = await browser.newContext()
   const guestContext = await browser.newContext()
 
+  // Lose one live relay event after both seats are ready. The guest must render the replayed event.
+  let dropNext = false
+  let droppedSequence: number | undefined
+  let replayed = false
+  let snapshotsAfterLoss = 0
+  if (requestedTransport === 'relay') {
+    await guestContext.routeWebSocket(/\/socket\.io\//, socket => {
+      const server = socket.connectToServer()
+      server.onMessage(frame => {
+        if (typeof frame === 'string' && frame.startsWith('42["privateRoomPeerSignal",')) {
+          const [, event] = JSON.parse(frame.slice(2))
+          const message = event.signal.payload
+          if (message?.type === 'p2p-battle-event') {
+            const sequence = message.payload.message.sequenceId
+            if (dropNext) {
+              dropNext = false
+              droppedSequence = sequence
+              return
+            }
+            if (droppedSequence !== undefined && sequence === droppedSequence) replayed = true
+          }
+          if (droppedSequence !== undefined && message?.type === 'p2p-battle-init') snapshotsAfterLoss++
+        }
+        socket.send(frame)
+      })
+    })
+  }
+
   const {
     page: hostPage,
     unexpectedConsoleErrors: hostConsole,
@@ -315,12 +342,18 @@ test('online p2p battle can submit actions and sync battle log', async ({ browse
     await expect(guestQiLiButton).toBeEnabled({ timeout: 20_000 })
 
     console.log('[E2E][before-skill-click] host=%s guest=%s', hostPage.url(), guestPage.url())
+    dropNext = requestedTransport === 'relay'
     await guestQiLiButton.click()
     await hostQiLiButton.click()
     console.log('[E2E][after-skill-click] host=%s guest=%s', hostPage.url(), guestPage.url())
 
     await expect(battleLogEntry(hostPage, '休罗斯 使用 气力')).toBeVisible({ timeout: 30_000 })
     await expect(battleLogEntry(guestPage, '休罗斯 使用 气力')).toBeVisible({ timeout: 30_000 })
+    if (requestedTransport === 'relay') {
+      expect(droppedSequence).toBeDefined()
+      expect(replayed).toBe(true)
+      expect(snapshotsAfterLoss).toBe(0)
+    }
   } catch (error) {
     console.log('HOST DEBUG CONSOLE\n' + hostDebug.join('\n'))
     console.log('GUEST DEBUG CONSOLE\n' + guestDebug.join('\n'))

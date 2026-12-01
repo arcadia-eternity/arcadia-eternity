@@ -12,8 +12,11 @@ import { ruleConsumedSourceMark } from './mark-queries'
 import { nonStatusSkillUse } from './skill-queries'
 
 /** Count only prevention committed by this mark, even when several defenses cover one hit. */
-export function preventedBySourceMark(ctx: EffectFrame<EffectTrigger.OnConsumeStack>): number {
-  const mark = ctx.parent.mark
+export function preventedBySourceMark(
+  ctx: EffectFrame<EffectTrigger.OnConsumeStack | EffectTrigger.OnDamagePrevented>,
+): number {
+  const mark = ctx.read(targets.sourceMark.first())
+  if (!mark) return 0
   const ruleIds = mark.effects.map(effect => JSON.stringify([mark.id, effect.id]))
   const trace = ctx.read(contexts.damageResult.first())?.trace ?? []
   return trace.reduce(

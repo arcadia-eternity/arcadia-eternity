@@ -1,4 +1,4 @@
-import { contexts, targets, type Selector, type Pet } from '@arcadia-eternity/battle/authoring'
+import { conditions, contexts, targets, type Selector, type Pet } from '@arcadia-eternity/battle/authoring'
 import type { Element } from '@arcadia-eternity/const'
 
 export const actualSkillTarget: Selector<Pet> = contexts.skillUse.flatMap(cast =>
@@ -11,3 +11,8 @@ export const nonStatusSkillUse = contexts.skillUse.condition((_, casts) =>
 export function opponentHasElement(element: Element) {
   return targets.opponentActive.condition((_, pets) => pets.some(pet => pet.element === element))
 }
+
+export const afterOpponentSkill = conditions.all(
+  conditions.lastSkillThisTurn,
+  conditions.not(conditions.firstSkillThisTurn),
+)

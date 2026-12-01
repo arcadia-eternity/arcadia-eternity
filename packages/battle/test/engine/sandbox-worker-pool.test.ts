@@ -91,6 +91,21 @@ function input(source = 'export function createEffects(){return []}'): SandboxBa
   }
 }
 
+it('reserves prepared effects without a battle and starts on the same worker with the final players', async () => {
+  const { host, workers } = manager({ reuseWorkers: false, maxIdleWorkers: 0 })
+  const spec = input()
+  const warm = await host.prepareEnvironment(spec.environment, spec.options?.skillParameters)
+  expect(host.poolStatus()).toMatchObject({ active: 0, preparing: 1, workers: 1 })
+  const battle = await warm.startPrepared({ ...spec, players: [...spec.players].reverse() })
+  expect(workers).toHaveLength(1)
+  expect((await battle.getState(undefined, true)).players.map(player => player.id)).toEqual([
+    '1'.repeat(21),
+    '0'.repeat(21),
+  ])
+  await battle.cleanup()
+  expect(host.poolStatus().workers).toBe(0)
+})
+
 it('reuses prepared content for a new session while expiring all old battle handles', async () => {
   const { host, workers } = manager()
   const first = await host.create(input())

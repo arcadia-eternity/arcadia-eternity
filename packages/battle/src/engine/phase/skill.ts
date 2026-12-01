@@ -44,9 +44,8 @@ export class SkillPhase extends ContextPhase<UseSkillContext> {
     }
     context.skill.appeared = true
 
-    // Apply before effects
-    battle.applyEffects(context, EffectTrigger.BeforeUseSkillCheck)
     context.updateActualTarget()
+    battle.applyEffects(context, EffectTrigger.BeforeUseSkillCheck)
 
     // Check if skill can be used
     if (context.pet.currentHp <= 0 || !context.pet.isAlive || !context.available || !context.actualTarget) {
@@ -79,6 +78,7 @@ export class SkillPhase extends ContextPhase<UseSkillContext> {
       rage: context.rage,
     })
 
+    const directDamage: DamageContext[] = []
     try {
       // Consume rage
       changeRage(new RageContext(context, context.origin, 'skill', 'reduce', context.rage))
@@ -122,6 +122,7 @@ export class SkillPhase extends ContextPhase<UseSkillContext> {
             battle.applyEffects(context, EffectTrigger.PreDamage)
 
             const damageContext = makeSkillDamageContext(context, context.skill, context.actualTarget, context)
+            directDamage.push(damageContext)
             dealDamage(damageContext)
           }
 
@@ -139,6 +140,11 @@ export class SkillPhase extends ContextPhase<UseSkillContext> {
       battle.phaseManager.run(new MarkCleanupPhase(battle, context.parent as TurnContext))
 
       context.pet.lastUsedSkillElement = context.element
+      const hits = directDamage.flatMap(hit => (hit.result ? [hit.result] : []))
+      context.damageSummary = Object.freeze({
+        hits: Object.freeze(hits),
+        totalHpLoss: hits.reduce((total, hit) => total + hit.hpLoss, 0),
+      })
       battle.applyEffects(context, EffectTrigger.SkillUseEnd)
 
       battle.emitMessage(BattleMessageType.SkillUseEnd, {

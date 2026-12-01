@@ -2,12 +2,18 @@ import { afterEach, beforeAll, expect, it } from 'vitest'
 import {
   AttackTargetOpinion,
   BaseMark,
+  BattleMessageType,
+  CreateStatStageMark,
   DamageContext,
   DamagePhase,
   DamageType,
   EffectTrigger,
+  RemoveMarkContext,
+  StatTypeWithoutHp,
   TurnContext,
   UseSkillContext,
+  consumeMarkStacks,
+  removeMark,
   defineNativeEffect,
   setGlobalLogger,
   type Battle,
@@ -44,6 +50,76 @@ function setup(isShield = false) {
   const damage = new DamageContext(use, skill, owner, 30, DamageType.Special)
   return { damage, skill, mark, owner, run: () => battle.phaseManager.run(new DamagePhase(damage)) }
 }
+
+it('publishes each direct debit before reactions can spend the remaining stacks', () => {
+  const { damage, skill, mark } = setup()
+  const trace: unknown[] = []
+  damage.battle.registerListener(message => {
+    if (message.type === BattleMessageType.MarkUpdate && message.data.mark.id === mark.id)
+      trace.push(['balance', message.data.mark.stack])
+    if (message.type === BattleMessageType.MarkDestroy && message.data.mark === mark.id) trace.push('removed')
+  })
+  skill.effects.push(
+    defineNativeEffect({
+      id: 'fixture/nested-consumption' as effectId,
+      triggers: [EffectTrigger.OnConsumeStack],
+      apply(ctx) {
+        trace.push(['paid', ctx.parent.actualAmount, mark.stack])
+        if (ctx.parent.requestedAmount === 3) trace.push(['nested', consumeMarkStacks(ctx, mark, 4)])
+      },
+    }),
+  )
+  expect(consumeMarkStacks(damage, mark, 3)).toBe(3)
+  expect(trace).toEqual([['balance', 2], ['paid', 3, 2], ['balance', 0], ['paid', 2, 0], 'removed', ['nested', 2]])
+})
+
+it('lets a depleted mark react to its own payment and survive if it regains a stack', () => {
+  const { damage, owner, mark } = setup()
+  mark.effects.push(
+    defineNativeEffect({
+      id: 'fixture/refill-on-depletion' as effectId,
+      triggers: [EffectTrigger.OnConsumeStack],
+      when: ctx => ctx.parent.mark === ctx.source && ctx.parent.mark.stack === 0,
+      apply() {
+        mark.stack += 1
+      },
+    }),
+  )
+  expect(consumeMarkStacks(damage, mark, 5)).toBe(5)
+  expect(mark.stack).toBe(1)
+  expect(owner.marks).toContain(mark)
+})
+
+it.each(['removed', 'zero', 'veto'] as const)('skips direct consumption after a %s preflight', mode => {
+  const { damage, skill, mark } = setup()
+  const payments: number[] = []
+  skill.effects.push(
+    defineNativeEffect({
+      id: 'fixture/preflight' as effectId,
+      triggers: [EffectTrigger.OnBeforeConsumeStack, EffectTrigger.OnConsumeStack],
+      apply(ctx) {
+        if (ctx.trigger === EffectTrigger.OnConsumeStack) payments.push(ctx.parent.actualAmount)
+        else if (mode === 'removed') removeMark(new RemoveMarkContext(ctx, mark))
+        else if (mode === 'zero') ctx.parent.setActualAmount(0)
+        else ctx.parent.available = false
+      },
+    }),
+  )
+  expect(consumeMarkStacks(damage, mark, 3)).toBe(0)
+  expect(payments).toEqual([])
+  expect(mark.stack).toBe(5)
+})
+
+it.each([-3, 3])('consumes the magnitude of a signed stat stage (%i)', level => {
+  const { damage, owner } = setup()
+  const mark = CreateStatStageMark(StatTypeWithoutHp.atk, level).createInstance()
+  mark.setOwner(owner, damage.battle.emitter)
+  owner.marks.push(mark)
+  expect(consumeMarkStacks(damage, mark, 2)).toBe(2)
+  expect(mark.level).toBe(Math.sign(level))
+  expect(consumeMarkStacks(damage, mark, 2)).toBe(1)
+  expect(owner.marks).not.toContain(mark)
+})
 
 it('requires exact successful costs but lets a shield spend a smaller authorized amount', () => {
   const { skill, mark, owner, damage, run } = setup(true)

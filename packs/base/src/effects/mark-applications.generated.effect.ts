@@ -1,3 +1,4 @@
+import { afterOpponentSkill } from './skill-queries'
 import { effectGroup, type EffectLoadingContext } from '@arcadia-eternity/battle/effect-loading'
 // Reviewed native behavior; edit this TypeScript source directly.
 import type { BaseMark } from '@arcadia-eternity/battle/authoring'
@@ -1142,7 +1143,7 @@ export class MarkApplicationsGeneratedEffects {
       effect_skill_add_mark_opponent_liuxie_40_if_last: {
         triggers: [EffectTrigger.OnHit],
         priority: 0,
-        when: conditions.all(conditions.selfUsesSkill, conditions.lastSkillThisTurn),
+        when: conditions.all(conditions.selfUsesSkill, afterOpponentSkill),
         apply: targets.opponentActive.apply(ops.addMark(resolved.get('mark_liuxie')!, { stack: 40 })),
       },
       effect_skill_add_mark_opponent_liuxie_40_if_pofang: {
@@ -1344,7 +1345,7 @@ export class MarkApplicationsGeneratedEffects {
       effect_skill_add_mark_opponent_mingzhongxiajiang_15_if_opponent_has_kaowen_and_last: {
         triggers: [EffectTrigger.OnHit],
         priority: 0,
-        when: conditions.all(conditions.selfUsesSkill, opponentHasMark('mark_kaowen'), conditions.lastSkillThisTurn),
+        when: conditions.all(conditions.selfUsesSkill, opponentHasMark('mark_kaowen'), afterOpponentSkill),
         apply: targets.opponentActive.apply(ops.addMark(resolved.get('mark_mingzhongxiajiang')!, { stack: 15 })),
       },
       effect_skill_add_mark_opponent_mingzhongxiajiang_25: (() => {
@@ -1610,7 +1611,7 @@ export class MarkApplicationsGeneratedEffects {
           apply: targets.ownerPet.apply(ops.addMark(resolved.get('mark_tanhuan')!)),
         }
       })(),
-      effect_skill_add_mark_opponent_taobi_60_percent_if_opponent_has_kaowen: (() => {
+      effect_skill_add_mark_opponent_taobi_60_percent_if_last_with_kaowen: (() => {
         const parameters = {
           condition_2_percent: numberParam({ default: 60, tags: ['skill_effect_probability'], legacyAliases: [] }),
         }
@@ -1620,6 +1621,7 @@ export class MarkApplicationsGeneratedEffects {
           parameters,
           when: conditions.all(
             conditions.selfUsesSkill,
+            afterOpponentSkill,
             opponentHasMark('mark_kaowen'),
             conditions.chance(parameters.condition_2_percent),
           ),
@@ -1989,19 +1991,13 @@ export class MarkApplicationsGeneratedEffects {
         when: conditions.selfUsesSkill,
         apply: targets.ownerPet.apply(ops.addMark(resolved.get('mark_shanbi')!, { stack: 1 })),
       },
-      effect_skill_add_mark_shanbi_below_1_8_hp: {
+      effect_skill_add_mark_shanbi_if_first_below_eighth_hp: {
         triggers: [EffectTrigger.OnHit],
-        priority: 0,
-        when: conditions.all(conditions.selfUsesSkill, (ctx: EffectFrame) => {
-          const left = ctx.read(targets.ownerPet.select(pet => pet.currentHp).first())
-          const right = ctx.read(
-            targets.ownerPet
-              .select(pet => pet.stat.maxHp)
-              .first()
-              .map(n => Math.floor(n / 8)),
-          )
-          return left !== undefined && right !== undefined && left <= right
-        }),
+        when: conditions.all(
+          conditions.selfUsesSkill,
+          conditions.firstSkillThisTurn,
+          targets.ownerPet.condition((_, pets) => pets.some(pet => pet.currentHp * 8 < pet.stat.maxHp)),
+        ),
         apply: targets.ownerPet.apply(ops.addMark(resolved.get('mark_shanbi')!, { stack: 1 })),
       },
       effect_skill_add_mark_shanbi_if_first: {

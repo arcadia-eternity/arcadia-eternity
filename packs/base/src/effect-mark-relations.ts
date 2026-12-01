@@ -2133,7 +2133,7 @@ export const officialEffectMarkRelations: Readonly<Record<string, readonly Effec
       relationType: 'adds',
     },
   ],
-  effect_skill_add_mark_shanbi_below_1_8_hp: [
+  effect_skill_add_mark_shanbi_if_first_below_eighth_hp: [
     {
       markId: 'mark_shanbi',
       relationType: 'adds',
@@ -2223,7 +2223,7 @@ export const officialEffectMarkRelations: Readonly<Record<string, readonly Effec
       relationType: 'adds',
     },
   ],
-  effect_skill_add_mark_opponent_taobi_60_percent_if_opponent_has_kaowen: [
+  effect_skill_add_mark_opponent_taobi_60_percent_if_last_with_kaowen: [
     {
       markId: 'mark_taobi',
       relationType: 'adds',

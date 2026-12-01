@@ -1,5 +1,27 @@
 # Changelog
 
+## [5.9.0](https://github.com/arcadia-eternity/arcadia-eternity/compare/arcadia-eternity-v5.8.1...arcadia-eternity-v5.9.0) (2026-12-01)
+
+
+### ✨ Features
+
+* **battle:** settle mark costs and summarize skill damage ([88467db](https://github.com/arcadia-eternity/arcadia-eternity/commit/88467dbc2daaea5a1e88083d19b7ef50d4d4dff4))
+
+
+### 🐛 Bug Fixes
+
+* **battle:** correct skill order and settle bonuses in the original event ([78dba21](https://github.com/arcadia-eternity/arcadia-eternity/commit/78dba21a2899eee63e8cc996b21d094569699b55))
+* **battle:** prepare the local effect sandbox before enabling battle start ([876c4ee](https://github.com/arcadia-eternity/arcadia-eternity/commit/876c4ee64215b2cf5d218f040234a9504f459dd3))
+* **battle:** recover ordered view updates and share spectator projections ([167281d](https://github.com/arcadia-eternity/arcadia-eternity/commit/167281dc806b4af9c7627dff0e1b54912a85cc4c))
+* **web-ui:** clear pending actions between battles and isolate worker reuse test ([5d9d08f](https://github.com/arcadia-eternity/arcadia-eternity/commit/5d9d08f60665de675ec134615ddd66d546b883ae))
+* **web-ui:** keep long replay logs within the battle dock ([a996e82](https://github.com/arcadia-eternity/arcadia-eternity/commit/a996e822f8e6c24118ca37e08be8f5356f31573b))
+* **web-ui:** skip absorb reactions on defeated pets ([a923982](https://github.com/arcadia-eternity/arcadia-eternity/commit/a9239821dbe793b5260cddb12adf2e5fafb3b70e))
+
+
+### 📚 Documentation
+
+* **skill:** capture battle modifier and turn order lessons ([bdba501](https://github.com/arcadia-eternity/arcadia-eternity/commit/bdba50143d0a2eb57f1054a63cc69dd53a590c4a))
+
 ## [5.8.1](https://github.com/arcadia-eternity/arcadia-eternity/compare/arcadia-eternity-v5.8.0...arcadia-eternity-v5.8.1) (2026-11-30)
 
 

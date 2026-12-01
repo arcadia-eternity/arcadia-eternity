@@ -134,7 +134,7 @@ async function fixture() {
 }
 
 describe('personal fixed-environment private room signaling', () => {
-  it('drains terminal ACKs for the finished round without closing result views and fences stale rematch traffic', async () => {
+  it('forwards recovery requests for the finished round without closing result views and fences stale rematch traffic', async () => {
     const { app, room } = await fixture()
     const { a, b, personal, created } = await room()
     const accepted = acceptance(personal)
@@ -155,7 +155,10 @@ describe('personal fixed-environment private room signaling', () => {
     const terminalSignal = {
       transport: 'relay',
       kind: 'custom',
-      payload: { type: 'p2p-battle-ack', payload: { viewerId: b.session.seatId, sequenceId: 18 } },
+      payload: {
+        type: 'p2p-battle-sync-request',
+        payload: { requesterId: b.session.seatId, lastAppliedSequenceId: 18 },
+      },
     }
     const terminalRequest = {
       targetPlayerId: a.session.seatId,

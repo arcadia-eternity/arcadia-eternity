@@ -1,6 +1,4 @@
 import {
-  DamageType,
-  actions,
   checks,
   conditions,
   contexts,
@@ -10,7 +8,7 @@ import {
   targets,
 } from '@arcadia-eternity/battle/authoring'
 import { effectGroup, type EffectLoadingContext } from '@arcadia-eternity/battle/effect-loading'
-import { physicalOrSpecialDamage, criticalDamage } from './damage-conditions'
+import { nonEffectStrikeDamage, physicalOrSpecialDamage, criticalDamage } from './damage-conditions'
 import { activeOpponentMarks, requireMark } from './mark-queries'
 
 const BURN = 'mark_shaoshang'
@@ -56,14 +54,10 @@ export class HuohualiEffects {
         when: ctx => conditions.selfUsesSkill(ctx) && ctx.parent.crit,
         apply: burnOpponent,
       },
-      effect_skill_consume_opponent_shaoshang_deal_100_fixed_damage: {
-        triggers: [EffectTrigger.OnHit],
-        priority: 0,
-        when: conditions.all(conditions.selfUsesSkill, opponentBurned),
-        apply: actions.sequence(
-          activeOpponentMarks(BURN).apply(ops.removeMark()),
-          targets.opponentActive.apply(ops.dealDamage(100, { damageType: DamageType.Effect })),
-        ),
+      effect_skill_consume_opponent_shaoshang_to_add_damage_100: {
+        triggers: [EffectTrigger.OnBeforeCalculateDamage],
+        when: conditions.all(conditions.selfUsesSkill, nonEffectStrikeDamage),
+        apply: activeOpponentMarks(BURN).apply(ops.payDamageStacks('all', undefined, { percent: 0, delta: 100 })),
       },
       effect_skill_add_mark_opponent_hunmi_if_opponent_has_mark_shaoshang: {
         triggers: [EffectTrigger.OnHit],

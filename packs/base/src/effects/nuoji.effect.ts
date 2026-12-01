@@ -9,9 +9,8 @@ import {
   checks,
 } from '@arcadia-eternity/battle/authoring'
 import { effectGroup, type EffectLoadingContext } from '@arcadia-eternity/battle/effect-loading'
-import { physicalOrSpecialDamage } from './damage-conditions'
+import { skillDamageBonus, physicalOrSpecialDamage } from './damage-conditions'
 import { activeOwnerMarks, requireMark } from './mark-queries'
-import { actualSkillTarget } from './skill-queries'
 
 const N_PLAN = 'mark_nuoji_njihua'
 const B_PLAN = 'mark_nuoji_bjihua'
@@ -127,12 +126,7 @@ export class NuojiEffects {
         when: conditions.all(conditions.selfUsesSkill, nPlanActive),
         apply: contexts.skillUse.apply(ops.setSureHit()),
       },
-      effect_skill_deal_80_fixed_damage_on_hit_with_b_or_nb_plan: {
-        triggers: [EffectTrigger.OnHit],
-        priority: 0,
-        when: conditions.all(conditions.selfUsesSkill, bPlanActive),
-        apply: actualSkillTarget.apply(ops.dealDamage(80)),
-      },
+      effect_skill_add_damage_80_with_b_or_nb_plan: skillDamageBonus(80, bPlanActive),
       effect_skill_raise_priority_1_with_n_or_nb_plan: {
         triggers: [EffectTrigger.BeforeSort],
         priority: 0,
@@ -194,12 +188,7 @@ export class NuojiEffects {
         when: conditions.all(conditions.selfUsesSkill, bPlanActive),
         apply: ownerPet.apply(ops.addRage(20)),
       },
-      effect_skill_deal_65_fixed_damage_on_hit_with_b_or_nb_plan: {
-        triggers: [EffectTrigger.OnHit],
-        priority: 0,
-        when: conditions.all(conditions.selfUsesSkill, bPlanActive),
-        apply: actualSkillTarget.apply(ops.dealDamage(65)),
-      },
+      effect_skill_add_damage_65_with_b_or_nb_plan: skillDamageBonus(65, bPlanActive),
       effect_mark_increase_attack_damage_dealt_20_percent: {
         triggers: [EffectTrigger.OnBeforeCalculateDamage],
         priority: 0,

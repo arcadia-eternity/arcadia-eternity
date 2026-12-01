@@ -1,3 +1,4 @@
+import { afterOpponentSkill } from './skill-queries'
 import { effectGroup } from '@arcadia-eternity/battle/effect-loading'
 // Reviewed SDK behavior; edit this TypeScript source directly.
 import {
@@ -17,6 +18,23 @@ import {
 import { Type } from '@sinclair/typebox'
 import { EffectTrigger } from '@arcadia-eternity/const'
 import { ownerHasMark, opponentHasMark } from './mark-queries'
+
+function extraSpecialDefenseStage(skillId: string) {
+  return {
+    triggers: [EffectTrigger.OnBeforeAddMark] as const,
+    when: conditions.all(
+      conditions.ownerAddsMark,
+      conditions.ownerReceivesMark,
+      conditions.statStageChange('spd', 'up'),
+      ctx => {
+        const skill = contexts.nearestSkillUse(ctx)?.skill
+        return skill?.baseId === skillId && ctx.read(contexts.addMark.first())?.parent.source === skill
+      },
+      conditions.chance(20),
+    ),
+    apply: contexts.addMark.apply(ops.setStatLevelMarkLevel(contexts.addMark.select(event => event.stack + 1).first())),
+  }
+}
 
 // These legacy stage effects require a direct skill event, even for nested triggers.
 const selfUsesSkill = conditions.all(ctx => ctx.parent instanceof UseSkillContext, conditions.selfUsesSkill)
@@ -424,26 +442,8 @@ export const generatedStatStageCandidates = Object.freeze({
       when: conditions.ownerIsSkillTarget,
       apply: targets.ownerPet.apply(ops.changeStatStage('spe', 1)),
     },
-    effect_emblem_raise_spd_1_stage_when_baonuan_20_percent: {
-      triggers: [EffectTrigger.OnHit],
-      priority: 0,
-      when: conditions.all(
-        conditions.selfUsesSkill,
-        contexts.skillUse.condition((_ctx, events) => events[0]?.skill.baseId === 'skill_baonuan'),
-        conditions.chance(20),
-      ),
-      apply: targets.ownerPet.apply(ops.changeStatStage('spd', 1)),
-    },
-    effect_emblem_raise_spd_1_stage_when_rouruan_20_percent: {
-      triggers: [EffectTrigger.OnHit],
-      priority: 0,
-      when: conditions.all(
-        conditions.selfUsesSkill,
-        contexts.skillUse.condition((_ctx, events) => events[0]?.skill.baseId === 'skill_rouruan'),
-        conditions.chance(20),
-      ),
-      apply: targets.ownerPet.apply(ops.changeStatStage('spd', 1)),
-    },
+    effect_emblem_add_1_spd_stage_to_baonuan_20_percent: extraSpecialDefenseStage('skill_baonuan'),
+    effect_emblem_add_1_spd_stage_to_rouruan_20_percent: extraSpecialDefenseStage('skill_rouruan'),
     effect_mark_reduce_opponent_atk_1_stage_when_fainted: {
       triggers: [EffectTrigger.OnDefeat],
       priority: 0,
@@ -632,26 +632,27 @@ export const generatedStatStageCandidates = Object.freeze({
       when: conditions.all(conditions.selfUsesSkill, ownerHasMark('mark_niliu')),
       apply: targets.ownerPet.apply(ops.changeStatStage('spa', 1)),
     },
-    effect_skill_raise_spa_1_stage_if_hp_lt_half: {
+    effect_skill_raise_spa_1_stage_or_2_below_half_hp: {
       triggers: [EffectTrigger.BeforeHit],
-      priority: 0,
-      when: conditions.all(conditions.selfUsesSkill, (ctx: EffectFrame) => {
-        const left = ctx.read(targets.ownerPet.select(pet => pet.currentHp).first())
-        const right = ctx.read(
-          targets.ownerPet
-            .select(pet => pet.stat.maxHp)
-            .first()
-            .map(n => Math.floor(n * 0.5)),
-        )
-        return left !== undefined && right !== undefined && left < right
-      }),
-      apply: targets.ownerPet.apply(ops.changeStatStage('spa', 1)),
+      when: selfUsesSkill,
+      apply: targets.ownerPet.apply(
+        ops.changeStatStage(
+          'spa',
+          targets.ownerPet.select(pet => (pet.currentHp * 2 < pet.stat.maxHp ? 2 : 1)).first(),
+        ),
+      ),
     },
-    effect_skill_raise_spa_1_stage_if_shuiliangbaohe: {
+    effect_skill_raise_spa_1_stage_or_2_with_shuiliangbaohe: {
       triggers: [EffectTrigger.BeforeHit],
-      priority: 0,
-      when: conditions.all(conditions.selfUsesSkill, ownerHasMark('mark_shuiliangbaohe')),
-      apply: targets.ownerPet.apply(ops.changeStatStage('spa', 1)),
+      when: selfUsesSkill,
+      apply: targets.ownerPet.apply(
+        ops.changeStatStage(
+          'spa',
+          targets.ownerPet
+            .select(pet => (pet.marks.some(mark => mark.isActive && mark.baseId === 'mark_shuiliangbaohe') ? 2 : 1))
+            .first(),
+        ),
+      ),
     },
     effect_skill_raise_spa_2_stage_if_female: {
       triggers: [EffectTrigger.BeforeHit],
@@ -961,7 +962,7 @@ export const generatedStatStageCandidates = Object.freeze({
     effect_skill_reduce_opponent_spa_1_stage_if_opponent_has_kaowen_and_last: {
       triggers: [EffectTrigger.BeforeHit],
       priority: 0,
-      when: conditions.all(conditions.selfUsesSkill, opponentHasMark('mark_kaowen'), conditions.lastSkillThisTurn),
+      when: conditions.all(conditions.selfUsesSkill, opponentHasMark('mark_kaowen'), afterOpponentSkill),
       apply: targets.opponentActive.apply(ops.changeStatStage('spa', -1)),
     },
     effect_skill_reduce_opponent_spd_1_stage: {

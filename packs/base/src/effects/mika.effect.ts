@@ -1,3 +1,4 @@
+import { skillDamageBonus } from './damage-conditions'
 import {
   actions,
   conditions,
@@ -9,7 +10,6 @@ import {
 } from '@arcadia-eternity/battle/authoring'
 import { effectGroup, type EffectLoadingContext } from '@arcadia-eternity/battle/effect-loading'
 import { requireMark } from './mark-queries'
-import { actualSkillTarget, nonStatusSkillUse } from './skill-queries'
 
 const BLIND = 'mark_shiming'
 const LIGHT_SHIELD = 'mark_guangzhidun'
@@ -43,23 +43,15 @@ export class MikaEffects {
     const selfSkillHit = conditions.selfUsesSkill
 
     return defineEffects({
-      effect_ability_deal_damage_based_on_iv_after_non_status_hit: {
-        triggers: [EffectTrigger.OnHit],
-        priority: 0,
-        when: conditions.all(selfSkillHit, nonStatusSkillUse),
-        apply: actualSkillTarget.apply(
-          ops.dealDamage(
-            ownerPet
-              .select(pet => {
-                const ivs = Object.values(pet.ivs)
-                const total = ivs.reduce((sum, iv) => sum + iv, 0)
-                // Classic teams can specify split IVs even though the original used one shared value.
-                return Math.floor(pet.owner?.battle?.individualValueMax === 31 ? total / ivs.length : total / 20)
-              })
-              .first(),
-          ),
-        ),
-      },
+      effect_ability_add_attack_damage_based_on_ivs: skillDamageBonus(
+        ownerPet
+          .select(pet => {
+            const ivs = Object.values(pet.ivs)
+            const total = ivs.reduce((sum, iv) => sum + iv, 0)
+            return Math.floor(pet.owner?.battle?.individualValueMax === 31 ? total / ivs.length : total / 20)
+          })
+          .first(),
+      ),
       effect_emblem_set_climax_min_type_multiplier_1: {
         triggers: [EffectTrigger.AfterUseSkillCheck],
         priority: 0,

@@ -1,3 +1,4 @@
+import { afterOpponentSkill } from './skill-queries'
 import { effectGroup, type EffectLoadingContext } from '@arcadia-eternity/battle/effect-loading'
 
 import {
@@ -51,7 +52,7 @@ export class BingchuantunEffects {
       effect_ability_amplify_outgoing_attack_damage_10_percent_if_last: {
         triggers: [EffectTrigger.OnBeforeCalculateDamage],
         priority: 0,
-        when: conditions.all(conditions.selfUsesSkill, conditions.lastSkillThisTurn, physicalOrSpecialDamage),
+        when: conditions.all(conditions.selfUsesSkill, afterOpponentSkill, physicalOrSpecialDamage),
         apply: contexts.damage.apply(ops.modifyDamage({ percent: 10, delta: 0 })),
       },
       /**

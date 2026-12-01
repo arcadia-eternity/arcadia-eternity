@@ -1,3 +1,4 @@
+import { afterOpponentSkill } from './skill-queries'
 import { effectGroup } from '@arcadia-eternity/battle/effect-loading'
 // Reviewed native behavior; edit this TypeScript source directly.
 import {
@@ -426,7 +427,7 @@ export class SkillPowerGeneratedEffects {
       effect_skill_add_power_40_if_last: {
         triggers: [EffectTrigger.BeforeHit],
         priority: 0,
-        when: conditions.all(conditions.selfUsesSkill, conditions.lastSkillThisTurn),
+        when: conditions.all(conditions.selfUsesSkill, afterOpponentSkill),
         apply: contexts.skillUse.apply(ops.addPower(40)),
       },
       effect_skill_add_power_40_if_opponent_has_mark_jingshencuoluan: {
@@ -797,7 +798,7 @@ export class SkillPowerGeneratedEffects {
       effect_skill_power_2x_if_last: {
         triggers: [EffectTrigger.AfterUseSkillCheck],
         priority: 0,
-        when: conditions.all(conditions.selfUsesSkill, conditions.lastSkillThisTurn),
+        when: conditions.all(conditions.selfUsesSkill, afterOpponentSkill),
         apply: contexts.skillUse.apply(ops.amplifyPower(2)),
       },
       effect_skill_power_2x_if_oppoent_has_yinzhiwang: {

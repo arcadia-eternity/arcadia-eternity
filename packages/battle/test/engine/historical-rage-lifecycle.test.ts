@@ -108,8 +108,15 @@ it('setting bypasses gain/loss hooks and retains its message even for unavailabl
   expect(observeHook).not.toHaveBeenCalled()
   expect(changes).toEqual([[40, 17]])
 })
-it('minimum rage observes the settled loss and emits the nested assignment before the outer loss message', () => {
+it('a discount larger than the requested loss spends zero rage', () => {
   const { battle, a } = fixture()
+  const loss = new RageContext(new TurnContext(battle), a, 'effect', 'reduce', 3, false, [0, -5])
+  changeRage(loss)
+  expect([a.currentRage, loss.rageChangeResult, loss.rageSpent]).toEqual([40, 0, 0])
+})
+
+it('settles the rage floor in one event and charges only the amount actually lost', () => {
+  const { battle, a, b } = fixture()
   a.activePet.skills[0].effects.push(
     engineEffect(RageAssignmentGeneratedEffects.build().effect_ability_keep_rage_at_least_25),
   )
@@ -117,10 +124,17 @@ it('minimum rage observes the settled loss and emits the nested assignment befor
   battle.registerListener(m => {
     if (m.type === BattleMessageType.RageChange) changes.push([m.data.before, m.data.after])
   })
-  changeRage(new RageContext(new TurnContext(battle), a, 'effect', 'reduce', 30))
-  expect(a.currentRage).toBe(25)
+  const turn = new TurnContext(battle)
+  const loss = new RageContext(turn, a, 'effect', 'reduce', 30)
+  changeRage(loss)
+  expect(loss.rageChangeResult).toBe(15)
+  expect(loss.rageSpent).toBe(15)
+  changeRage(new RageContext(turn, a, 'effect', 'setting', 0))
+  b.currentRage = 40
+  changeRage(new RageContext(turn, b, 'effect', 'reduce', 30))
   expect(changes).toEqual([
-    [10, 25],
     [40, 25],
+    [25, 25],
+    [40, 10],
   ])
 })

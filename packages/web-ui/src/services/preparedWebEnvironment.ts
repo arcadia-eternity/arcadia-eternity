@@ -58,6 +58,7 @@ let runtime: SandboxEnvironment | undefined
 
 /** Stores share the decoded catalog for this bundled environment. */
 export function readPreparedWebCatalog(refresh = false): Promise<PreparedCatalog> {
+  if (refresh) runtime = undefined
   return readMaterialCatalog('environment', refresh)
 }
 
@@ -199,7 +200,7 @@ export async function readPreparedWebRuntime(
   signal?.throwIfAborted()
   if (runtime && expected === runtime.revision) return runtime
   const url = explicit || new URL(material + '/runtime.json', webRoot()).href
-  const bytes = await readResourceBytes(url, { signal, bundledEnvironment: !explicit })
+  const bytes = await readResourceBytes(url, { signal, bundledEnvironment: !explicit, idleTimeoutMs: 60_000 })
   const value = JSON.parse(new TextDecoder('utf-8', { fatal: true }).decode(bytes)) as SandboxEnvironment
   if (
     typeof value?.revision !== 'string' ||

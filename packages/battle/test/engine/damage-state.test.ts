@@ -1,6 +1,7 @@
 import { afterEach, expect, it } from 'vitest'
 import {
   dealDamage,
+  BaseMark,
   BattleMessageType,
   Category,
   DamageContext,
@@ -13,6 +14,7 @@ import {
   defineNativeEffect,
   effectAuthoring,
   type Battle,
+  type baseMarkId,
   type effectId,
 } from '@arcadia-eternity/battle/engine'
 import { ExecuteLowHealthEffects } from '../../../../packs/base/src/effects/execute-low-health.effect'
@@ -108,6 +110,89 @@ it('stops a multi-hit skill after its confirmed knockout and credits the skill i
   expect(credits).toEqual([f.skill.id])
 })
 
+it('settles a skill-end heal from direct HP loss across a shield, recoil damage and a lethal hit', () => {
+  const { battle, a, actor, target, skill, turn } = fixture()
+  const use = new UseSkillContext(turn, a, actor, skill.target, skill)
+  use.category = Category.Physical
+  use.multihit = 4
+  const shield = new BaseMark('fixture/shield' as baseMarkId, []).createInstance({
+    stack: 10,
+    config: { maxStacks: 10, isShield: true },
+  })
+  shield.setOwner(target, battle.emitter)
+  target.marks.push(shield)
+  target.currentHp = 50
+  actor.currentHp -= 40
+  const before = actor.currentHp
+  const heals: number[] = []
+  battle.registerListener(message => {
+    if (message.type === BattleMessageType.Heal) heals.push(message.data.amount)
+  })
+  const { compileEffect, targets, ops } = effectAuthoring
+  skill.effects.push(
+    defineNativeEffect({
+      id: 'fixture/fixed-hits' as effectId,
+      triggers: [EffectTrigger.PreDamage],
+      apply({ parent }) {
+        parent.baseDamage = [10, 20, 60][parent.currentHitCount - 1]
+        parent.randomFactor = 1
+      },
+    }),
+    defineNativeEffect({
+      id: 'fixture/reflect' as effectId,
+      triggers: [EffectTrigger.OnDamage],
+      when: ctx => ctx.parent.target === target,
+      apply: ctx => {
+        dealDamage(new DamageContext(ctx, target, actor, 3))
+      },
+    }),
+    compileEffect({
+      id: 'fixture/heal-half-total',
+      triggers: [EffectTrigger.SkillUseEnd],
+      apply(ctx) {
+        const summary = ctx.parent.damageSummary!
+        targets.ownerPet.apply(ops.heal(Math.floor(summary.totalHpLoss / 2)))(ctx)
+      },
+    }),
+  )
+  battle.phaseManager.run(new SkillPhase(use))
+  expect(use.damageSummary?.hits.map(hit => [hit.hpLoss, hit.dealtDamage, hit.shieldAbsorbed])).toEqual([
+    [0, 0, 10],
+    [20, 20, 0],
+    [30, 60, 0],
+  ])
+  expect(use.damageSummary?.totalHpLoss).toBe(50)
+  expect(heals).toEqual([25])
+  expect(actor.currentHp).toBe(before - 6 + 25)
+  expect(Object.isFrozen(use.damageSummary?.hits)).toBe(true)
+})
+
+it('redirects the first damage event without retargeting the next hit of the skill', () => {
+  const { battle, a, actor, target, skill, turn } = fixture()
+  const use = new UseSkillContext(turn, a, actor, skill.target, skill)
+  use.category = Category.Physical
+  use.power = 1
+  use.multihit = 2
+  skill.effects.push(
+    defineNativeEffect({
+      id: 'fixture/first-hit-redirect' as effectId,
+      triggers: [EffectTrigger.OnDamageReplacement],
+      when: () => use.currentHitCount === 1,
+      apply: ({ parent }) => parent.addRule({ id: 'first-hit', change: { kind: 'redirect', target: actor } }),
+    }),
+  )
+  const targets: unknown[] = []
+  battle.registerListener(message => {
+    if (message.type === BattleMessageType.Damage)
+      targets.push([message.data.result?.intent.targetId, message.data.target])
+  })
+  battle.phaseManager.run(new SkillPhase(use))
+  expect(targets).toEqual([
+    [target.id, actor.id],
+    [target.id, target.id],
+  ])
+})
+
 it('credits the official on-hit execution once even though the status move dealt no damage', () => {
   const f = fixture()
   const use = new UseSkillContext(f.turn, f.a, f.actor, f.skill.target, f.skill)
@@ -120,6 +205,7 @@ it('credits the official on-hit execution once even though the status move dealt
   expect(f.defeated).toEqual([f.target.id])
   expect(use.defeated).toBe(true)
   expect(f.battle.lastKiller).toBe(f.a)
+  expect(use.damageSummary).toEqual({ hits: [], totalHpLoss: 0 })
 })
 
 it('attributes a nested lethal hit to its own source after the first hit was survived', () => {

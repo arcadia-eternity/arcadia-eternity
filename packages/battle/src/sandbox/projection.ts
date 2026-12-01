@@ -52,6 +52,7 @@ export const domainFields = [
   'gender',
   'maxRage',
   'damageResult',
+  'damageSummary',
   'result',
   'intent',
   'policy',

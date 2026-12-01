@@ -413,8 +413,14 @@ export declare const ops: {
   readonly redirectDamage: (target: Value<Pet, Presence>) => Operator<DamageContext>
   /** Pay the caster's remaining rage before proposing this hit. Scale the flat bonus by the actual debit. */
   readonly spendRageForHit: (coefficient: NumericInput) => Operator<UseSkillContext, EffectTrigger.PreDamage>
-  /** Reserve stacks on one selected mark. Apply the fallback modifier if no mark can pay. */
-  readonly payDamageStacks: (amount: number, fallback: { percent: number; delta: number }) => Operator<MarkInstance>
+  /** Reserve stacks on one selected mark and apply the matching modifier to this damage proposal. */
+  readonly payDamageStacks: (
+    amount: number | 'all',
+    fallback?: { percent: number; delta: number },
+    paid?: { percent: number; delta: number },
+  ) => Operator<MarkInstance>
+  /** Floor the resulting balance before notifying observers. Multiple floors combine by maximum. */
+  readonly setMinimumRageBalance: (minimum: NumericInput) => Operator<RageContext>
   /** Cap the final gain after modifiers; multiple caps combine by minimum. */
   readonly limitRageGain: (maximum: NumericInput) => Operator<RageContext>
   /** Read percent, then delta, once per invocation; missing input skips all selected contexts. */

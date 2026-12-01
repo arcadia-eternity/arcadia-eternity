@@ -385,3 +385,31 @@ it('rechecks authored Shield and replacement rules after each partial absorption
   expect(first.stack).toBe(0)
   expect(second.stack).toBe(40)
 })
+
+it('rechecks a vetoed shield after another shield reduces damage, using the same random draw', () => {
+  const { battle, target, hit, mark, skill } = fixture()
+  const gated = mark(target, 12, true)
+  const unconditional = mark(target, 15, true)
+  const samples: number[] = []
+  const requests: number[] = []
+  skill.effects.push(
+    defineNativeEffect({
+      id: 'fixture/gated-shield' as effectId,
+      triggers: [EffectTrigger.OnBeforeConsumeStack],
+      when: ctx => ctx.parent.mark === gated,
+      apply(ctx) {
+        samples.push(battle.random())
+        requests.push(ctx.parent.requestedAmount)
+        ctx.parent.available = ctx.parent.requestedAmount <= 15
+      },
+    }),
+  )
+  const result = hit(30).result!
+  expect(requests).toEqual([30, 15])
+  expect(samples[1]).toBe(samples[0])
+  expect(result.trace.map(step => [step.id, step.before, step.after])).toEqual([
+    [unconditional.id, 30, 15],
+    [gated.id, 15, 3],
+  ])
+  expect(result.hpLoss).toBe(3)
+})

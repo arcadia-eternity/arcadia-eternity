@@ -13,7 +13,8 @@ import {
   type EffectContext,
 } from '../context'
 import { ContextPhase } from './base'
-import { type MarkInstance, StatLevelMarkInstanceImpl } from '../mark'
+import type { MarkInstance } from '../mark'
+import { debitMarkStacks } from './consumeStack'
 import { Pet } from '../pet'
 import { evaluateEventMagnitude } from '../modifierMath'
 import { changeRage } from './rage'
@@ -109,7 +110,7 @@ export class DamagePhase extends ContextPhase<DamageContext> {
     if (!event.available || !proposal.remaining) return
     const directRules = [...proposal.candidates.values()]
 
-    const attemptedShields = new Set<string>()
+    const appliedShields = new Set<string>()
     while (event.available && !this.failure && !this.heal && proposal.remaining > 0) {
       battle.executionBudget.chargeComputation()
       proposal.candidates.clear()
@@ -124,32 +125,29 @@ export class DamagePhase extends ContextPhase<DamageContext> {
       if (this.applyFirst(candidates.filter(r => r.change.kind === 'redirect' || r.change.kind === 'heal'))) continue
       if (this.applyFirst(candidates.filter(r => r.change.kind === 'prevent'))) continue
 
-      if (event.policy.shields) {
-        const shield = event.target.marks.find(
-          mark => mark.config.isShield && mark.isActive && !mark.isSuppressed && !attemptedShields.has(mark.id),
-        )
-        if (shield) {
-          attemptedShields.add(shield.id)
-          const before = proposal.remaining
-          const absorbed = reserveDamageStacks(event, shield, before, 'shield')
-          if (absorbed) {
-            this.shieldAbsorbed += absorbed
-            proposal.remaining -= absorbed
-            proposal.trace.push(
-              Object.freeze({
-                kind: 'shield',
-                id: shield.id,
-                targetId: event.target.id,
-                before,
-                after: proposal.remaining,
-              }),
-            )
-          }
-          continue
-        }
-      }
-      if (!this.applyFirst(candidates.filter(r => r.change.kind === 'survive'))) break
+      if (event.policy.shields && this.absorbFirstShield(appliedShields)) continue
+      if (!event.available || !this.applyFirst(candidates.filter(r => r.change.kind === 'survive'))) break
     }
+  }
+
+  private absorbFirstShield(applied: Set<string>): boolean {
+    const event = this.event
+    const { proposal, target } = event
+    const before = proposal.remaining!
+    for (const shield of target.marks) {
+      if (!shield.config.isShield || !shield.isActive || shield.isSuppressed || applied.has(shield.id)) continue
+      const absorbed = reserveDamageStacks(event, shield, before, 'shield')
+      if (!event.available) return false
+      if (!absorbed) continue
+      applied.add(shield.id)
+      this.shieldAbsorbed += absorbed
+      proposal.remaining = before - absorbed
+      proposal.trace.push(
+        Object.freeze({ kind: 'shield', id: shield.id, targetId: target.id, before, after: proposal.remaining }),
+      )
+      return true
+    }
+    return false
   }
 
   private applyFirst(rules: DamageRule[]): boolean {
@@ -240,10 +238,7 @@ export class DamagePhase extends ContextPhase<DamageContext> {
       ),
     })
     if (!this.failure) {
-      for (const [mark, amount] of this.debits) {
-        if (mark instanceof StatLevelMarkInstanceImpl) mark.level = Math.sign(mark.level) * (mark.stack - amount)
-        else mark.stack -= amount
-      }
+      for (const [mark, amount] of this.debits) debitMarkStacks(mark, amount)
       event.target.currentHp = hpAfter
     } else {
       proposal.payments.length = 0
@@ -295,6 +290,8 @@ export class DamagePhase extends ContextPhase<DamageContext> {
       if (mark.stack <= 0 && mark.isActive && belongsToBattle(event, mark))
         removeMark(new RemoveMarkContext(event, mark))
     }
+    if (result.trace.some(step => step.kind === 'prevent' && step.before > step.after))
+      battle.applyEffects(event, EffectTrigger.OnDamagePrevented)
     if (this.heal) notifyHeal(this.heal.event, battle)
     if (hpLoss <= 0) return
 
@@ -524,11 +521,18 @@ export function runReplacementSample<T>(
   stage: 'when' | 'before' | 'apply' | 'after',
   run: () => T,
 ): T {
-  if (!isReplacementTrigger(context.trigger) || context.parent.type !== 'damage') return run()
-  const damage = context.parent as DamageContext
+  const parent = context.parent
+  const shieldPayment =
+    context.trigger === EffectTrigger.OnBeforeConsumeStack &&
+    parent instanceof ConsumeStackContext &&
+    parent.reason === 'shield'
+      ? parent
+      : undefined
+  const damage = shieldPayment?.parent ?? (isReplacementTrigger(context.trigger) ? parent : undefined)
+  if (!(damage instanceof DamageContext)) return run()
   let candidates = samplesByDamage.get(damage)
   if (!candidates) samplesByDamage.set(damage, (candidates = new Map()))
-  const key = JSON.stringify([context.source.id, context.effect?.id, context.trigger, stage])
+  const key = JSON.stringify([context.source.id, context.effect?.id, context.trigger, stage, shieldPayment?.mark.id])
   let samples = candidates.get(key)
   if (!samples) candidates.set(key, (samples = []))
   const previous = active.get(context.battle)

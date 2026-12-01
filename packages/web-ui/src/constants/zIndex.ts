@@ -7,7 +7,6 @@
 const Z_INDEX_VALUES = {
   // 基础层级 (0-99)
   PET_SPRITE: 5,
-  TIMELINE_CLICKABLE: 10,
   PET_BUTTON_LEVEL: 10,
   DYNAMIC_ANIMATION: 10,
 
@@ -47,7 +46,6 @@ const Z_INDEX_VALUES = {
 export const Z_INDEX_CLASS = {
   // 基础层级
   PET_SPRITE: 'z-[5]',
-  TIMELINE_CLICKABLE: 'z-[10]',
   PET_BUTTON_LEVEL: 'z-[10]',
   DYNAMIC_ANIMATION: 'z-[10]',
 

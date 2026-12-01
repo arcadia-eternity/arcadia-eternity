@@ -67,8 +67,18 @@ export interface BattleWorkerPoolStatus {
   readonly workers: number
   readonly maxWorkers: number
 }
+type EnvironmentInput = Pick<SandboxBattleInput, 'environment' | 'options'>
+function captureInput<T extends EnvironmentInput>(input: T): T {
+  const serialized = JSON.stringify(input)
+  if (new TextEncoder().encode(serialized).byteLength > 16 * 1024 * 1024)
+    throw new SandboxFault('budget', 'battle', 'Battle input limit')
+  return JSON.parse(serialized)
+}
+
+type WorkerRequest = { kind: 'battle'; input: SandboxBattleInput } | { kind: 'preload'; input: EnvironmentInput }
+
 interface QueuedBattle {
-  readonly input: SandboxBattleInput
+  readonly request: WorkerRequest
   readonly signal?: AbortSignal
   readonly resolve: (battle: WorkerBattleSystem) => void
   readonly reject: (error: unknown) => void
@@ -168,7 +178,7 @@ export class BattleWorkerManager {
   }
   private start(entry: QueuedBattle): void {
     this.detachQueued(entry)
-    const task = this.launch(entry.input, entry.signal)
+    const task = this.launch(entry.request, entry.signal)
     this.launching.add(task)
     void task.then(entry.resolve, entry.reject).finally(() => this.launching.delete(task))
   }
@@ -178,15 +188,26 @@ export class BattleWorkerManager {
     }
   }
   async create(input: SandboxBattleInput, signal?: AbortSignal): Promise<WorkerBattleSystem> {
+    return this.admit({ kind: 'battle', input }, signal)
+  }
+  /** Reserve a worker with the selected effects loaded, before the players and battle options are final. */
+  async prepareEnvironment(
+    environment: SandboxBattleInput['environment'],
+    skillParameters: NonNullable<SandboxBattleInput['options']>['skillParameters'],
+    signal?: AbortSignal,
+  ) {
+    return this.admit({ kind: 'preload', input: { environment, options: { skillParameters } } }, signal)
+  }
+  private admit(request: WorkerRequest, signal?: AbortSignal): Promise<WorkerBattleSystem> {
     if (this.closed) throw new BattleWorkerAdmissionError('disposed')
     if (signal?.aborted) throw new BattleWorkerAdmissionError('cancelled')
-    const serialized = JSON.stringify(input)
-    if (new TextEncoder().encode(serialized).byteLength > 16 * 1024 * 1024)
-      throw new SandboxFault('budget', 'battle', 'Battle input limit')
-    // Capture even queued inputs now; caller mutation must never change the eventual environment or players.
-    const captured: SandboxBattleInput = JSON.parse(serialized)
+    // Snapshot inputs before queueing so later selection changes cannot alter this lease.
+    const captured: WorkerRequest =
+      request.kind === 'battle'
+        ? { kind: 'battle', input: captureInput(request.input) }
+        : { kind: 'preload', input: captureInput(request.input) }
     return new Promise<WorkerBattleSystem>((resolve, reject) => {
-      const entry: QueuedBattle = { input: captured, signal, resolve, reject }
+      const entry: QueuedBattle = { request: captured, signal, resolve, reject }
       if (!this.queue.length && this.canLaunch()) {
         this.start(entry)
         return
@@ -206,8 +227,8 @@ export class BattleWorkerManager {
       this.schedule()
     })
   }
-  private async launch(captured: SandboxBattleInput, signal?: AbortSignal): Promise<WorkerBattleSystem> {
-    const environment = JSON.stringify([captured.environment, captured.options?.skillParameters])
+  private async launch(request: WorkerRequest, signal?: AbortSignal): Promise<WorkerBattleSystem> {
+    const environment = JSON.stringify([request.input.environment, request.input.options?.skillParameters])
     this.creating++
     let slot: WorkerSlot | undefined
     let battle: WorkerBattleSystem | undefined
@@ -274,7 +295,11 @@ export class BattleWorkerManager {
       signal?.addEventListener('abort', cancel, { once: true })
       battle.onClosed(() => signal?.removeEventListener('abort', cancel))
       if (signal?.aborted) cancel()
-      await battle.initialize(captured)
+      if (request.kind === 'battle') await battle.initialize(request.input)
+      else {
+        await battle.prepareEnvironment(request.input)
+        signal?.removeEventListener('abort', cancel)
+      }
       return battle
     } catch (error) {
       if (battle) await battle.cleanup()
@@ -332,6 +357,7 @@ export class WorkerBattleSystem implements IBattleSystem {
   private readonly inputListeners = new Set<Parameters<LocalBattleSystem['onInputAccepted']>[0]>()
   private nextSubscription = 0
   private heartbeat?: ReturnType<typeof setInterval>
+  private prepared = false
   private checking = false
   private cleanupTask?: Promise<void>
   private readonly closedListeners: (() => void)[] = []
@@ -391,6 +417,37 @@ export class WorkerBattleSystem implements IBattleSystem {
     } finally {
       clearTimeout(timer)
       if (rejectPending) this.pending.delete(rejectPending)
+    }
+  }
+  async prepareEnvironment(input: EnvironmentInput) {
+    await this.request(
+      () =>
+        this.remote.prepareEnvironment(input, {
+          sessionId: this.id,
+          reuseContent: this.policy.reuseWorkers,
+          grouping: this.policy.vmGrouping,
+        }),
+      this.policy.initializeMs,
+    )
+    this.assertOpen()
+    this.prepared = true
+  }
+  async startPrepared(input: SandboxBattleInput, signal?: AbortSignal) {
+    this.assertOpen()
+    if (!this.prepared) throw new SandboxFault('worker', 'battle', 'Worker is not prepared for launch')
+    this.prepared = false
+    const cancel = () => {
+      void this.cancel()
+    }
+    try {
+      if (signal?.aborted) throw new BattleWorkerAdmissionError('cancelled')
+      signal?.addEventListener('abort', cancel, { once: true })
+      this.onClosed(() => signal?.removeEventListener('abort', cancel))
+      await this.initialize(captureInput(input))
+      return this
+    } catch (error) {
+      await this.cleanup()
+      throw error
     }
   }
   async initialize(input: SandboxBattleInput): Promise<void> {

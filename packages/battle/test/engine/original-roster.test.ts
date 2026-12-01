@@ -15,7 +15,7 @@ import {
   UseSkillContext,
 } from '@arcadia-eternity/battle/engine'
 import { describe, expect, it, vi } from 'vitest'
-import { petBattle, waitTurn } from './original-pet-battle'
+import { petBattle, strike, waitTurn } from './original-pet-battle'
 
 it('喷火命中后降低特防，不改变特攻', () => {
   const { battle, opponent, use } = petBattle('pet_huohuashou', ['skill_penhuo'])
@@ -439,20 +439,22 @@ it.each([
     ivs,
     ivMax,
   })
-  const hits: number[] = []
+  const hits: DamageResult[] = []
   battle.registerListener(message => {
     if (
       message.type === BattleMessageType.Damage &&
-      message.data.damageType === DamageType.Effect &&
-      message.data.target === opponent.activePet.id
-    )
-      hits.push(message.data.damage)
+      message.data.target === opponent.activePet.id &&
+      message.data.result
+    ) {
+      hits.push(message.data.result)
+    }
   })
   use('skill_baohuzitai')
   use(attack, undefined, false)
   expect(hits).toEqual([])
   use(attack)
-  expect(hits).toEqual([expected])
+  expect(hits).toHaveLength(1)
+  expect(hits[0]!.modifiedDamage).toBe(hits[0]!.originalDamage + expected)
 })
 
 it('丘吉使用尖刺甲壳时结算自身的印记', () => {
@@ -465,6 +467,82 @@ it('巴多使用噬魂灵柜时结算自身的印记', () => {
   const { owner, use } = petBattle('pet_baduo', ['skill_shihunlinggui'], 'mark_emblem_badu')
   use('skill_shihunlinggui')
   expect(owner.activePet.marks.map(entry => entry.baseId)).toEqual(expect.arrayContaining(['mark_badu_shihunlinggui']))
+})
+
+it.each([
+  ['skill_nixianlaiba', 100, true],
+  ['skill_nixianlaiba', 600, false],
+  ['skill_woxianlaiba', 100, false],
+  ['skill_woxianlaiba', 600, true],
+] as const)('费德提克使用 %s，速度为 %i 时暴击为 %s', (skill, speed, expectedCrit) => {
+  const { battle, owner, opponent } = petBattle('pet_feidetike', [skill])
+  vi.spyOn(battle, 'random').mockReturnValue(0.5)
+  owner.activePet.attributeSystem.updateBaseValue('spe', speed)
+  opponent.activePet.attributeSystem.updateBaseValue('spe', 300)
+  for (const player of [owner, opponent]) {
+    const move = player.activePet.skills[0]!
+    player.currentRage = player.maxRage
+    player.selection = { type: 'use-skill', player: player.id, skill: move.id, target: move.target }
+  }
+  const hits: boolean[] = []
+  battle.registerListener(message => {
+    if (message.type === BattleMessageType.Damage && message.data.target === opponent.activePet.id) {
+      hits.push(message.data.isCrit)
+    }
+  })
+  executeTurnOperation(new TurnContext(battle), battle)
+  expect(hits).toEqual([expectedCrit])
+})
+
+it.each([
+  [1, 0],
+  [30, 0],
+  [50, 0],
+  [80, 3],
+])('胆怯使受到 %i 点伤害的费德提克获得 %i 点怒气', (damage, expectedGain) => {
+  const { battle, owner, opponent } = petBattle('pet_feidetike', ['skill_chongzhuang'])
+  owner.activePet.attributeSystem.updateBaseValue('maxHp', 490)
+  owner.activePet.currentHp = 490
+  owner.currentRage = 40
+  expect(strike(battle, opponent.activePet, owner.activePet, damage).hpLoss).toBe(damage)
+  expect(owner.currentRage).toBe(40 + expectedGain)
+})
+
+it('费德提克换下后，胆怯不影响队友的受伤回怒', () => {
+  const { battle, owner, opponent } = petBattle('pet_feidetike', ['skill_chongzhuang'], undefined, undefined, [
+    { species: 'pet_dilan', skills: ['skill_paida'] },
+  ])
+  battle.phaseManager.run(new SwitchPetPhase(new SwitchPetContext(new TurnContext(battle), owner, owner.team[1]!)))
+  expect(owner.activePet).toBe(owner.team[1])
+  owner.activePet.attributeSystem.updateBaseValue('maxHp', 490)
+  owner.activePet.currentHp = 490
+  owner.currentRage = 40
+  expect(strike(battle, opponent.activePet, owner.activePet, 80).hpLoss).toBe(80)
+  expect(owner.currentRage).toBe(48)
+})
+
+it('飞旋之羽扣除费德提克5点怒气', () => {
+  const { battle, opponent, use } = petBattle(
+    'pet_dilan',
+    ['skill_feixuanzhiyu'],
+    undefined,
+    undefined,
+    [],
+    [{ species: 'pet_feidetike', skills: ['skill_chongzhuang'] }],
+  )
+  opponent.currentRage = 40
+  const changes: number[] = []
+  battle.registerListener(message => {
+    if (
+      message.type === BattleMessageType.RageChange &&
+      message.data.player === opponent.id &&
+      message.data.reason === 'effect'
+    ) {
+      changes.push(message.data.after - message.data.before)
+    }
+  })
+  use('skill_feixuanzhiyu')
+  expect(changes).toEqual([-5])
 })
 
 it('费德提克使用恐惧声波时结算对手的印记', () => {

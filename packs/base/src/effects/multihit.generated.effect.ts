@@ -1,3 +1,4 @@
+import { afterOpponentSkill } from './skill-queries'
 import { effectGroup } from '@arcadia-eternity/battle/effect-loading'
 // Reviewed native behavior; edit this TypeScript source directly.
 import {
@@ -134,13 +135,7 @@ export class MultihitGeneratedEffects {
       effect_skill_multihit_4_if_last: {
         triggers: [EffectTrigger.AfterUseSkillCheck],
         priority: 0,
-        when: conditions.all(conditions.selfUsesSkill, conditions.lastSkillThisTurn),
-        apply: actions.sequence(contexts.skillUse.apply(ops.setMultihit(4))),
-      },
-      effect_skill_multihit_4_times_if_last: {
-        triggers: [EffectTrigger.AfterUseSkillCheck],
-        priority: 0,
-        when: conditions.all(conditions.selfUsesSkill, conditions.lastSkillThisTurn),
+        when: conditions.all(conditions.selfUsesSkill, afterOpponentSkill),
         apply: actions.sequence(contexts.skillUse.apply(ops.setMultihit(4))),
       },
       effect_skill_multihit_40_percent_3_times: (() => {

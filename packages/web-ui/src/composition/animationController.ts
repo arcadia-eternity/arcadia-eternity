@@ -178,11 +178,10 @@ export class AnimationController {
             ? []
             : await waitForAnimationOperation(store.fetchAvailableSelection(current), abort.signal, 10000)
         if (!current()) return false
-        store.battleState = latestState
-        if (latestState.status === 'Ended') store.isBattleEnd = true
-        store.lastProcessedSequenceId = latestState.sequenceId ?? snapshotSeq
-        store.availableActions = actions
-        store.waitingForResponse = false
+        if (store.installBattleSnapshot(latestState)) {
+          store.availableActions = actions
+          store.waitingForResponse = false
+        }
       }
     } catch (err) {
       if (!current()) return false

@@ -12,19 +12,90 @@ async function runtimeFormat(page: import('playwright/test').Page) {
   })
 }
 
-test('the local page uses the native runtime and can create its actual checkpoint', async ({ page }) => {
+test('enables local battle after loading its runtime and preparing the effect worker', async ({ page }) => {
   await prepareLocalBattle(page)
-  const workerScript = page.waitForResponse(
-    response => response.url().includes('sandbox-worker') && response.request().resourceType() === 'fetch',
-  )
+  const release = Promise.withResolvers<void>()
+  let runtimeRequests = 0
+  await page.route('**/environment/runtime.json', async route => {
+    runtimeRequests++
+    await release.promise
+    await route.continue()
+  })
+  const runtimeRequested = page.waitForRequest('**/environment/runtime.json')
   await page.goto('/local-battle')
-  expect((await workerScript).ok()).toBe(true)
-  expect(page.workers().some(worker => worker.url().includes('sandbox-worker'))).toBe(false)
-  await page.getByRole('button', { name: '开始本地对战', exact: true }).click()
+  try {
+    await runtimeRequested
+    await expect(page.getByRole('button', { name: '正在准备本地内容…' })).toBeDisabled()
+    await page.getByPlaceholder('留空使用随机种子').fill('208')
+  } finally {
+    release.resolve()
+  }
+  const start = page.getByRole('button', { name: '开始本地对战', exact: true })
+  await expect(start).toBeEnabled()
+  const workers = () => page.workers().filter(worker => worker.url().includes('sandbox-worker'))
+  const [prepared] = workers()
+  expect(prepared).toBeDefined()
+  await start.click()
   await page.waitForURL(/\/battle\?dev=true/)
   await expect(page.getByText('对战开始！', { exact: true })).toBeVisible()
   await expect(page.getByRole('button', { name: /^气力 ·/ })).toBeEnabled()
   expect(await runtimeFormat(page)).toBe('arcadia.battle.native.v4')
+  expect(runtimeRequests).toBe(1)
+  expect(workers()).toEqual([prepared])
+})
+
+test('switching environments during a download only enables the newly selected environment', async ({ page }) => {
+  await prepareLocalBattle(page)
+  const oldDownload = Promise.withResolvers<void>()
+  const newDownload = Promise.withResolvers<void>()
+  const releaseOld = Promise.withResolvers<void>()
+  const releaseNew = Promise.withResolvers<void>()
+  let count = 0
+  await page.route('**/environment/**runtime.json', async route => {
+    const first = ++count === 1
+    const requested = first ? oldDownload : newDownload
+    requested.resolve()
+    await (first ? releaseOld : releaseNew).promise
+    await route.continue()
+  })
+  try {
+    await page.goto('/local-battle')
+    await oldDownload.promise
+    const picker = page.getByRole('combobox', { name: '对战环境', exact: true })
+    await page.locator('.el-select').filter({ has: picker }).click()
+    await page.getByRole('option', { name: /^120 资质/ }).click()
+    await newDownload.promise
+    releaseOld.resolve()
+    await expect(page.getByRole('button', { name: '正在准备本地内容…' })).toBeDisabled()
+    releaseNew.resolve()
+    await page.getByRole('button', { name: '开始本地对战', exact: true }).click()
+    await expect120Battle(page)
+  } finally {
+    releaseOld.resolve()
+    releaseNew.resolve()
+  }
+})
+
+test('can retry sandbox preparation before starting a local battle', async ({ page }) => {
+  await prepareLocalBattle(page)
+  await page.route(
+    '**/environment/runtime.json',
+    async route => {
+      const response = await route.fetch()
+      const runtime = await response.json()
+      runtime.modules[0].artifact.source = 'throw new Error("effect preload failed")'
+      await route.fulfill({ response, json: runtime })
+    },
+    { times: 1 },
+  )
+  await page.goto('/local-battle')
+  await expect(page.getByRole('alert').filter({ hasText: 'effect preload failed' })).toBeVisible()
+  const start = page.getByRole('button', { name: '开始本地对战', exact: true })
+  await expect(start).toBeDisabled()
+  await page.getByRole('button', { name: '重试', exact: true }).click()
+  await expect(start).toBeEnabled()
+  await start.click()
+  await expect(page.getByRole('button', { name: /^气力 ·/ })).toBeEnabled()
 })
 
 test('local training controls update the battle and override the AI action', async ({ page }) => {
@@ -287,13 +358,14 @@ test('consecutive browser battles reuse one Worker and start with independent ba
     },
     { times: 1 },
   )
-  await page.goto('/local-battle')
+  // The local battle setup reserves its own Worker. Mount the app on a route
+  // that leaves the pool available for the two factory sessions below.
+  await page.goto('/profile')
   const resumeBootstrap = await bootstrapPaused
-  const startBattle = page.getByRole('button', { name: '开始本地对战', exact: true })
-  await expect(startBattle).not.toBeVisible()
+  const profile = page.getByRole('heading', { name: '个人资料', exact: true })
+  await expect(profile).not.toBeVisible()
   await resumeBootstrap()
-  // The rendered, enabled control proves that the real app and local data are ready.
-  await expect(startBattle).toBeEnabled()
+  await expect(profile).toBeVisible()
   const result = await page.evaluate(async teams => {
     const factoryPath = '/src/services/nativeBattleFactory.ts'
     const poolPath = '/src/services/sandboxBattleWorkers.ts'
@@ -354,6 +426,7 @@ test('consecutive browser battles reuse one Worker and start with independent ba
   expect(result.secondRunning).toBe('On')
   expect(result.secondPlayerIds.every((id: string) => !result.firstPlayerIds.includes(id))).toBe(true)
   expect(result.samples.every((status: { idle: number }) => status.idle <= 1)).toBe(true)
+  expect(result.samples[0]).toMatchObject({ active: 0, preparing: 0, idle: 0, queued: 0, workers: 0 })
   expect(result.samples[1]).toMatchObject({ active: 1, preparing: 0, idle: 0, queued: 0, workers: 1 })
   expect(result.samples[2]).toMatchObject({ active: 0, preparing: 0, idle: 1, queued: 0, workers: 1 })
   expect(result.samples[3]).toMatchObject({ active: 1, preparing: 0, idle: 0, queued: 0, workers: 1 })

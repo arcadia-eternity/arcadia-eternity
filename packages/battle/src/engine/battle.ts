@@ -48,6 +48,24 @@ export interface BattleActionRecord {
   selection: PlayerSelection
 }
 
+interface MessageView {
+  viewerId?: playerId
+  showHidden?: boolean
+  showAll?: boolean
+}
+
+interface MessageListener {
+  callback: (message: BattleMessage) => void
+  view?: MessageView
+  readOnly: boolean
+  lastState?: BattleState
+}
+
+interface ViewProjection {
+  state: BattleState
+  deltas: Map<BattleState | undefined, BattleMessage['stateDelta']>
+}
+
 export class Battle extends Context {
   private lastStateMessage: BattleState = {} as BattleState
   public id: string = nanoid()
@@ -85,16 +103,7 @@ export class Battle extends Context {
   private cleanupPromise?: Promise<void>
   private cancelled = false
   private _isStarting: boolean = false // 防止重复启动的标志
-  private messageCallbacks: Array<{
-    original: (message: BattleMessage) => void
-    wrapped: (message: BattleMessage) => void
-    options?: {
-      viewerId?: playerId
-      showHidden?: boolean
-      showAll?: boolean
-    }
-    lastState?: BattleState // 每个监听器维护自己的状态
-  }> = []
+  private messageCallbacks: MessageListener[] = []
   /** Switch reward credit for the most recent active-pet defeat. */
   public lastKiller?: Player
   public get faintSwitchPlayer(): Player | undefined {
@@ -162,78 +171,13 @@ export class Battle extends Context {
     this.timerManager.initializePlayerTimers([this.playerA.id, this.playerB.id])
   }
 
-  // 注册消息回调
-  public registerListener(
-    callback: (message: BattleMessage) => void,
-    options?: {
-      viewerId?: playerId // 显示某一个player的视角
-      showHidden?: boolean // 显示所有隐藏信息
-      showAll?: boolean // 显示所有信息（等同于showHidden: true且不限制viewerId）
-    },
-  ) {
-    // 为新监听器创建回调对象
-    const callbackObj = {
-      original: callback,
-      wrapped: null as any, // 稍后设置
-      options,
-      lastState: undefined as BattleState | undefined,
-    }
-
-    const wrappedCallback: (message: BattleMessage) => void = (message: BattleMessage) => {
-      if (!options) {
-        // 默认行为：使用battle的showHidden设置
-        callback(message)
-        return
-      }
-
-      // 使用监听器自己的 lastState 作为基准状态
-      const baseState = callbackObj.lastState || {}
-
-      // 根据选项创建定制的消息
-      let customMessage: BattleMessage
-      let newState: BattleState
-
-      if (options.showAll) {
-        // 显示所有信息：使用完整的battle状态
-        newState = this.toMessage(undefined, true)
-        customMessage = {
-          ...message,
-          stateDelta: jsondiffpatch.diff(baseState, newState),
-        }
-      } else if (options.viewerId) {
-        // 显示特定玩家视角
-        newState = this.toMessage(options.viewerId, options.showHidden ?? false)
-        customMessage = {
-          ...message,
-          stateDelta: jsondiffpatch.diff(baseState, newState),
-        }
-      } else if (options.showHidden !== undefined) {
-        // 仅控制隐藏信息显示
-        newState = this.toMessage(undefined, options.showHidden)
-        customMessage = {
-          ...message,
-          stateDelta: jsondiffpatch.diff(baseState, newState),
-        }
-      } else {
-        // 默认行为
-        customMessage = message
-        newState = this.toMessage('' as playerId, this.showHidden)
-      }
-
-      // 更新监听器的状态
-      callbackObj.lastState = newState
-
-      callback(options.showAll || (options.showHidden ?? false) ? customMessage : publicBattleMessage(customMessage))
-    }
-
-    // 设置包装后的回调
-    callbackObj.wrapped = wrappedCallback
-
-    this.messageCallbacks.push(callbackObj)
+  /** Read-only observers may share a projection. Ordinary callbacks can synchronously change the battle. */
+  public registerListener(callback: (message: BattleMessage) => void, view?: MessageView, readOnly = false) {
+    this.messageCallbacks.push({ callback, view, readOnly })
   }
 
   public unregisterListener(callback: (message: BattleMessage) => void) {
-    this.messageCallbacks = this.messageCallbacks.filter(cb => cb.original !== callback)
+    this.messageCallbacks = this.messageCallbacks.filter(cb => cb.callback !== callback)
   }
 
   clearListeners() {
@@ -274,10 +218,34 @@ export class Battle extends Context {
       // 更新 lastStateMessage 为当前状态
       this.lastStateMessage = currentState
 
-      // 调用所有包装器（每个包装器会使用自己的 lastState）
-      this.messageCallbacks.forEach(cb => {
-        cb.wrapped(jsondiffpatch.clone(message) as BattleMessage)
+      const projections = new Map<string, ViewProjection>()
+      this.messageCallbacks.forEach(listener => {
+        const view = listener.view
+        let delivery = message as BattleMessage
+        if (view && (view.showAll || view.viewerId || view.showHidden !== undefined)) {
+          const viewerId = view.showAll ? undefined : view.viewerId || undefined
+          const showHidden = !!(view.showAll || view.showHidden)
+          const key = `${showHidden ? 'full' : 'public'}:${viewerId ?? ''}`
+          let projection = projections.get(key)
+          if (!projection) {
+            projection = { state: this.toMessage(viewerId, showHidden), deltas: new Map() }
+            projections.set(key, projection)
+          }
+
+          // A new subscriber starts from an empty view, even when others already saw the previous event.
+          const previous = listener.lastState
+          if (!projection.deltas.has(previous)) {
+            projection.deltas.set(previous, jsondiffpatch.diff(previous ?? {}, projection.state))
+          }
+          delivery = { ...delivery, stateDelta: projection.deltas.get(previous) }
+          listener.lastState = projection.state
+        } else if (view) {
+          listener.lastState = this.toMessage('' as playerId, this.showHidden)
+        }
+        if (view && !view.showAll && !view.showHidden) delivery = publicBattleMessage(delivery)
+        listener.callback(jsondiffpatch.clone(delivery) as BattleMessage)
         this.executionBudget.assertActive()
+        if (!listener.readOnly) projections.clear()
       })
     })
   }

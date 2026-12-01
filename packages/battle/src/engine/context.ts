@@ -100,11 +100,14 @@ export class UseSkillContext extends Context {
   available: boolean = true
 
   actualTarget?: Pet = undefined
+  private targetOverride?: Pet
   hitResult: boolean = false
   crit: boolean = false
   multihitResult = 1
   /** One-based loop cursor; advances past the resolved total on completion, but not on a miss. */
   currentHitCount = 1
+  /** Completed direct damage proposals in strike order, available at SkillUseEnd. */
+  damageSummary?: { readonly hits: readonly DamageResult[]; readonly totalHpLoss: number }
 
   damageType: DamageType = DamageType.Physical
   typeMultiplier = 1
@@ -150,8 +153,9 @@ export class UseSkillContext extends Context {
 
   updateActualTarget() {
     this.actualTarget =
-      this.skill.target === AttackTargetOpinion.opponent ? this.battle!.getOpponent(this.origin).activePet : this.pet // 动态获取当前目标
-    this.evasion = this.actualTarget?.stat.evasion || 0
+      this.targetOverride ??
+      (this.skill.target === AttackTargetOpinion.opponent ? this.battle.getOpponent(this.origin).activePet : this.pet)
+    this.evasion = this.actualTarget.stat.evasion
   }
 
   updateMultihitResult() {
@@ -193,6 +197,7 @@ export class UseSkillContext extends Context {
       this.skillSureCrit = skill.sureCrit
       this.ignoreStageStrategy = skill.base.ignoreOpponentStageStrategy
       this.selectTarget = skill.target
+      this.targetOverride = undefined
       this.updateActualTarget()
       this.multihit = skill.multihit
       this.ignoreShield = skill.ignoreShield
@@ -252,7 +257,8 @@ export class UseSkillContext extends Context {
   }
 
   setActualTarget(target: Pet) {
-    this.actualTarget = target
+    this.targetOverride = target
+    this.updateActualTarget()
   }
 
   addCritRate(delta: number) {
@@ -306,6 +312,7 @@ export class RageContext extends Context {
   /** Actual debit, captured before reactions can change rage again. */
   public rageSpent = 0
   public rageChangeResult = 0
+  minimumBalance = 0
   gainLimit = Infinity
   constructor(
     public readonly parent:
@@ -738,6 +745,7 @@ type V1TriggerContextMap = {
   [EffectTrigger.SkillUseEnd]: UseSkillContext
 
   [EffectTrigger.OnDamageReplacement]: DamageContext
+  [EffectTrigger.OnDamagePrevented]: DamageContext
   [EffectTrigger.OnBeforeCalculateDamage]: DamageContext
   [EffectTrigger.OnDamage]: DamageContext
   [EffectTrigger.Shield]: DamageContext
@@ -760,6 +768,7 @@ type V1TriggerContextMap = {
   [EffectTrigger.OnConsumeStack]: ConsumeStackContext
   [EffectTrigger.OnBeforeHeal]: HealContext
   [EffectTrigger.OnHeal]: HealContext
+  [EffectTrigger.BeforeRageSet]: RageContext
   [EffectTrigger.BeforeRageGain]: RageContext
   [EffectTrigger.BeforeRageLoss]: RageContext
   [EffectTrigger.OnRageGain]: RageContext

@@ -1,3 +1,4 @@
+import { afterOpponentSkill } from './skill-queries'
 import { effectGroup } from '@arcadia-eternity/battle/effect-loading'
 // Reviewed native behavior; edit this TypeScript source directly.
 import {
@@ -709,7 +710,7 @@ export class DamageModifiersGeneratedEffects {
       effect_skill_add_damage_50_percent_if_last: {
         triggers: [EffectTrigger.OnBeforeCalculateDamage],
         priority: 0,
-        when: conditions.all(conditions.selfUsesSkill, conditions.lastSkillThisTurn),
+        when: conditions.all(conditions.selfUsesSkill, afterOpponentSkill),
         apply: contexts.damage.apply(ops.modifyDamage({ percent: 50, delta: 0 })),
       },
       effect_skill_add_damage_80_if_opponent_has_mark_zhongdu: (() => {
@@ -800,7 +801,7 @@ export class DamageModifiersGeneratedEffects {
       effect_skill_add_fixed_damage_50_if_last: {
         triggers: [EffectTrigger.OnBeforeCalculateDamage],
         priority: 0,
-        when: conditions.all(conditions.selfUsesSkill, conditions.lastSkillThisTurn),
+        when: conditions.all(conditions.selfUsesSkill, afterOpponentSkill),
         apply: contexts.damage.apply(ops.modifyDamage({ percent: 0, delta: 50 })),
       },
       effect_skill_add_fixed_damage_55: {
@@ -843,7 +844,7 @@ export class DamageModifiersGeneratedEffects {
       effect_skill_damage_increase_30_percent_if_last: {
         triggers: [EffectTrigger.OnBeforeCalculateDamage],
         priority: 0,
-        when: conditions.all(conditions.selfUsesSkill, conditions.lastSkillThisTurn),
+        when: conditions.all(conditions.selfUsesSkill, afterOpponentSkill),
         apply: contexts.damage.apply(ops.modifyDamage({ percent: 30, delta: 0 })),
       },
       effect_skill_damage_increase_50_if_has_jinbao: {

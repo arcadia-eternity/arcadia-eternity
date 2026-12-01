@@ -12,6 +12,7 @@ import type { BattleStoreLike } from '../animationTypes'
 function createStoreMock(): BattleStoreLike {
   return {
     isReplayMode: false,
+    installBattleSnapshot: () => true,
     isBattleEnd: false,
     battleState: { status: 'Active', currentPhase: 'SELECTION_PHASE' },
     availableActions: [],

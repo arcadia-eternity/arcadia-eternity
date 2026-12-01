@@ -48,17 +48,17 @@
       </div>
 
       <!-- 桌面端导航 -->
-      <div v-else class="flex justify-between items-center px-6 h-full">
+      <div v-else class="flex justify-between items-center px-3 2xl:px-6 h-full">
         <div class="flex items-center gap-3">
           <img src="@/assets/logo.png" alt="Arcadia Eternity" class="h-10" />
           <div class="relative">
-            <span class="block text-white text-2xl font-bold" style="text-shadow: 0 0 8px #409eff"
-              >Arcadia Eternity</span
-            >
+            <span class="block text-white text-2xl font-bold" style="text-shadow: 0 0 8px #409eff">{{
+              spaciousNavigation ? 'Arcadia Eternity' : 'AE'
+            }}</span>
             <MediaPreloadIndicator />
           </div>
         </div>
-        <div class="desktop-navigation flex gap-2 items-center">
+        <div class="desktop-navigation flex gap-1 2xl:gap-2 items-center">
           <el-button
             v-if="!isStaticMode"
             type="primary"
@@ -461,9 +461,11 @@
         <component :is="Component" class="w-full" :key="String($route.meta.viewKey ?? $route.path)" />
       </router-view>
 
-      <!-- 编辑工作区的底栏用于任务输出，避免浮动版本信息遮挡。 -->
       <div
-        v-if="!isMobile && $route.name !== 'AuthorWorkspace' && $route.name !== 'Management'"
+        v-if="
+          !isMobile &&
+          !['Battle', 'LocalBattleReportPlay', 'AuthorWorkspace', 'Management'].includes(String($route.name))
+        "
         class="fixed bottom-4 left-4 z-30 pointer-events-none"
       >
         <div class="pointer-events-auto">
@@ -604,8 +606,7 @@ const setupBattleReconnectHandler = () => {
   // 使用对象来存储重定向状态
   const redirectState = { isRedirecting: false }
   const refreshRecoveredBattleRuntime = async (fullBattleState: Record<string, unknown>) => {
-    battleStore.battleState = fullBattleState as unknown as BattleState
-    battleStore.lastProcessedSequenceId = (fullBattleState?.sequenceId as number | undefined) ?? -1
+    if (!battleStore.installBattleSnapshot(fullBattleState as unknown as BattleState)) return
 
     if (fullBattleState?.status === 'Ended' || !battleStore.playerId) {
       battleStore.availableActions = []

@@ -7,21 +7,24 @@ import {
   targets,
   ops,
   actions,
-  type EffectFrame,
+  contexts,
 } from '@arcadia-eternity/battle/authoring'
 @effectGroup({ id: 'rage-assignment.generated' })
 export class RageAssignmentGeneratedEffects {
   static build() {
     return defineEffects({
       effect_ability_keep_rage_at_least_25: {
-        triggers: [EffectTrigger.OnRageGain, EffectTrigger.OnRageLoss, EffectTrigger.OnBattleStart],
-        priority: 0,
-        when: conditions.all(conditions.ownerIsActive, (ctx: EffectFrame) => {
-          const left = ctx.read(targets.selfPlayer.select(player => player.currentRage).first())
-          const right = 25
-          return left !== undefined && right !== undefined && left < right
-        }),
-        apply: actions.sequence(targets.ownerPet.apply(ops.setRage(25))),
+        triggers: [EffectTrigger.BeforeRageGain, EffectTrigger.BeforeRageLoss, EffectTrigger.BeforeRageSet],
+        when: conditions.all(conditions.ownerIsActive, conditions.ownerReceivesRage),
+        apply: contexts.rage.apply(ops.setMinimumRageBalance(25)),
+      },
+      effect_ability_set_rage_to_25_if_lower_on_entry: {
+        triggers: [EffectTrigger.OnBattleStart, EffectTrigger.OnOwnerSwitchIn],
+        when: conditions.all(
+          conditions.ownerIsActive,
+          targets.selfPlayer.condition((_, players) => players.some(player => player.currentRage < 25)),
+        ),
+        apply: targets.ownerPet.apply(ops.setRage(25)),
       },
       effect_mark_clear_rage_on_switch_out: {
         triggers: [EffectTrigger.OnSwitchOut],

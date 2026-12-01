@@ -1,4 +1,6 @@
 import { describe, expect, test, vi } from 'vitest'
+import { createPinia, setActivePinia } from 'pinia'
+import { useBattleStore } from '@/stores/battle'
 import {
   DEFAULT_TIMER_CONFIG,
   BattleMessageType,
@@ -83,7 +85,7 @@ describe('P2PPeerBattleSystem', () => {
 
     expect(hostReceived[0]).toEqual({
       type: 'p2p-battle-sync-request',
-      payload: { requesterId: 'peer', lastSeenSequenceId: undefined },
+      payload: { requesterId: 'peer', lastAppliedSequenceId: undefined },
     })
 
     await expect(statePromise).resolves.toEqual(battleState)
@@ -382,7 +384,7 @@ describe('P2PPeerBattleSystem', () => {
     expect(hostReceived.filter(message => message.type === 'p2p-battle-sync-request').length).toBeGreaterThanOrEqual(2)
   })
 
-  test('acks received events and re-syncs with latest sequence after reconnect', async () => {
+  test('resumes from the applied baseline when a more recent event has only been received', async () => {
     const hostTransport = new InMemoryPeerTransport()
     const peerTransport = new InMemoryPeerTransport()
     hostTransport.pairWith(peerTransport)
@@ -440,10 +442,7 @@ describe('P2PPeerBattleSystem', () => {
       },
     })
 
-    expect(hostReceived.at(-1)).toEqual({
-      type: 'p2p-battle-ack',
-      payload: { viewerId: 'peer', sequenceId: 4 },
-    })
+    expect(hostReceived.map(message => message.type)).toEqual(['p2p-battle-sync-request'])
 
     await peerTransport.close()
     await peerTransport.connect({ role: 'peer', remotePeerId: 'host' })
@@ -451,7 +450,7 @@ describe('P2PPeerBattleSystem', () => {
 
     expect(hostReceived.at(-1)).toEqual({
       type: 'p2p-battle-sync-request',
-      payload: { requesterId: 'peer', lastSeenSequenceId: 4 },
+      payload: { requesterId: 'peer', lastAppliedSequenceId: 3 },
     })
   })
 
@@ -511,70 +510,56 @@ describe('P2PPeerBattleSystem', () => {
     expect(syncRequestCount).toBeGreaterThanOrEqual(2)
   })
 
-  test('retries resync when init snapshot arrives without selections', async () => {
-    const hostTransport = new InMemoryPeerTransport()
-    const peerTransport = new InMemoryPeerTransport()
-    hostTransport.pairWith(peerTransport)
-    peerTransport.pairWith(hostTransport)
-
-    await hostTransport.connect({ role: 'host', remotePeerId: 'peer' })
-    await peerTransport.connect({ role: 'peer', remotePeerId: 'host' })
-
-    let syncRequestCount = 0
-    hostTransport.onMessage(message => {
-      if (message.type === 'p2p-battle-sync-request') {
-        syncRequestCount += 1
-        if (syncRequestCount === 1) {
-          void hostTransport.send({
-            type: 'p2p-battle-init',
-            payload: createInitPayload(
-              {
-                status: 'On',
-                currentTurn: 1,
-                currentPhase: 'SELECTION_PHASE',
-                players: [],
-                sequenceId: 1,
-              } as unknown as BattleState,
-              [],
-            ),
-          })
-        } else {
-          void hostTransport.send({
-            type: 'p2p-battle-selection-update',
-            payload: {
-              viewerId: 'peer',
-              availableSelections: [
-                {
-                  player: 'peer',
-                  type: 'do-nothing',
-                },
-              ] as unknown as PlayerSelection[],
-            },
-          })
-        }
+  test('restores the timer and choices on a delta recovery without replacing the applied view', async () => {
+    const peer = await connectedPeer()
+    try {
+      await peer.initialize([])
+      const view = await peer.system.getState()
+      const onSnapshot = vi.fn()
+      const onTimer = vi.fn()
+      peer.system.onSnapshot(onSnapshot)
+      peer.system.onTimerEvent('timerSnapshot', onTimer)
+      const state = {
+        playerId: 'peer' as playerId,
+        state: TimerState.Running,
+        remainingTurnTime: 12,
+        remainingTotalTime: 90,
+        lastUpdateTime: 1,
       }
-    })
-
-    const peerSystem = new P2PPeerBattleSystem(
-      'peer' as playerId,
-      {
-        transport: peerTransport,
-        connect: async () => {},
-        close: async () => {},
-        sendMessage: async (type, payload) => {
-          await peerTransport.send({ type, payload })
+      await peer.hostTransport.send({
+        type: 'p2p-battle-selection-update',
+        payload: {
+          viewerId: 'peer',
+          availableSelections: [availableAction],
+          timer: { config: { ...DEFAULT_TIMER_CONFIG, enabled: true }, states: [state] },
         },
-        handleSignal: async () => {},
-      },
-      peerTransport,
-    )
+      })
+      expect(await peer.system.getState()).toBe(view)
+      expect(await peer.system.getAvailableSelection()).toEqual([availableAction])
+      expect(await peer.system.getPlayerTimerState(state.playerId)).toEqual(state)
+      expect(onTimer).toHaveBeenCalledOnce()
+      expect(onSnapshot).toHaveBeenCalledWith({
+        battleState: view,
+        availableSelections: [availableAction],
+        selectionsOnly: true,
+      })
+    } finally {
+      await peer.cleanup()
+    }
+  })
 
-    await peerSystem.getState()
-    await new Promise(resolve => setTimeout(resolve, 1200))
-
-    const selections = await peerSystem.getAvailableSelection()
-    expect(selections).toHaveLength(1)
-    expect(syncRequestCount).toBeGreaterThanOrEqual(2)
+  test('waits for the next decision without polling when selections are empty', async () => {
+    vi.useFakeTimers()
+    const peer = await connectedPeer()
+    try {
+      await peer.initialize([])
+      await vi.advanceTimersByTimeAsync(15_000)
+      expect(await peer.system.getAvailableSelection()).toEqual([])
+      expect(peer.sendMessage).not.toHaveBeenCalled()
+    } finally {
+      await peer.cleanup()
+      vi.useRealTimers()
+    }
   })
 
   test('emits snapshot update when selections arrive after init snapshot', async () => {
@@ -643,96 +628,6 @@ describe('P2PPeerBattleSystem', () => {
     expect(snapshots[0]?.availableSelections).toHaveLength(0)
     expect(snapshots[1]?.availableSelections).toHaveLength(1)
   })
-
-  test('replays missing battle events after resync request', async () => {
-    const hostTransport = new InMemoryPeerTransport()
-    const peerTransport = new InMemoryPeerTransport()
-    hostTransport.pairWith(peerTransport)
-    peerTransport.pairWith(hostTransport)
-
-    await hostTransport.connect({ role: 'host', remotePeerId: 'peer' })
-    await peerTransport.connect({ role: 'peer', remotePeerId: 'host' })
-
-    const hostReceived: Array<{ type: string; payload: unknown }> = []
-    hostTransport.onMessage(message => hostReceived.push(message))
-
-    const peerSystem = new P2PPeerBattleSystem(
-      'peer' as playerId,
-      {
-        transport: peerTransport,
-        connect: async () => {},
-        close: async () => {},
-        sendMessage: async (type, payload) => {
-          await peerTransport.send({ type, payload })
-        },
-        handleSignal: async () => {},
-      },
-      peerTransport,
-    )
-
-    const messages: BattleMessage[] = []
-    peerSystem.BattleEvent(message => messages.push(message))
-
-    hostTransport.onMessage(message => {
-      if (message.type === 'p2p-battle-sync-request') {
-        void hostTransport.send({
-          type: 'p2p-battle-init',
-          payload: createInitPayload(
-            {
-              status: 'On',
-              currentTurn: 1,
-              currentPhase: 'SELECTION_PHASE',
-              players: [],
-              sequenceId: 1,
-            } as unknown as BattleState,
-            [],
-          ),
-        })
-        if ((message.payload as { lastSeenSequenceId?: number }).lastSeenSequenceId === 1) {
-          void hostTransport.send({
-            type: 'p2p-battle-event',
-            payload: {
-              viewerId: 'peer',
-              message: {
-                type: 'TurnAction',
-                sequenceId: 2,
-                data: { player: ['peer'] },
-                stateDelta: {},
-              } as unknown as BattleMessage,
-            },
-          })
-        }
-      }
-    })
-
-    await peerSystem.getState()
-    await hostTransport.send({
-      type: 'p2p-battle-event',
-      payload: {
-        viewerId: 'peer',
-        message: {
-          type: 'TurnStart',
-          sequenceId: 1,
-          data: { turn: 1 },
-          stateDelta: {},
-        } as unknown as BattleMessage,
-      },
-    })
-    await new Promise(resolve => setTimeout(resolve, 20))
-    await peerTransport.close()
-    await peerTransport.connect({ role: 'peer', remotePeerId: 'host' })
-    await new Promise(resolve => setTimeout(resolve, 50))
-
-    expect(messages.some(message => message.sequenceId === 2)).toBe(true)
-    expect(
-      hostReceived.some(message => {
-        return (
-          message.type === 'p2p-battle-sync-request' &&
-          (message.payload as { lastSeenSequenceId?: number }).lastSeenSequenceId === 1
-        )
-      }),
-    ).toBe(true)
-  })
 })
 
 test('passes host admission cancellation through to the local battle factory', async () => {
@@ -786,7 +681,7 @@ function peerEvent(sequenceId: number, terminal = false): BattleMessage {
   } as unknown as BattleMessage
 }
 
-async function connectedPeer(ack?: (payload: unknown) => Promise<void>) {
+async function connectedPeer(applied?: () => number | undefined) {
   const hostTransport = new InMemoryPeerTransport()
   const peerTransport = new InMemoryPeerTransport()
   hostTransport.pairWith(peerTransport)
@@ -794,7 +689,6 @@ async function connectedPeer(ack?: (payload: unknown) => Promise<void>) {
   await hostTransport.connect({ role: 'host', remotePeerId: 'peer' })
   await peerTransport.connect({ role: 'peer', remotePeerId: 'host' })
   const sendMessage = vi.fn<PrivateRoomSignalBridge['sendMessage']>(async (type, payload) => {
-    if (type === 'p2p-battle-ack' && ack) return ack(payload)
     await peerTransport.send({ type, payload })
   })
   const system = new P2PPeerBattleSystem(
@@ -807,6 +701,7 @@ async function connectedPeer(ack?: (payload: unknown) => Promise<void>) {
       sendMessage,
     },
     peerTransport,
+    applied,
   )
   return {
     system,
@@ -832,46 +727,88 @@ async function connectedPeer(ack?: (payload: unknown) => Promise<void>) {
 }
 
 describe('P2P terminal delivery', () => {
-  test('delivers events in receive order without waiting for a slow acknowledgment', async () => {
-    let releaseAck!: () => void
-    const slow = new Promise<void>(resolve => {
-      releaseAck = resolve
-    })
-    const peer = await connectedPeer(payload =>
-      (payload as { sequenceId: number }).sequenceId === 1 ? slow : Promise.resolve(),
-    )
+  test('a gap ending in surrender requests the missing suffix and preserves the winner on snapshot fallback', async () => {
+    setActivePinia(createPinia())
+    const store = useBattleStore()
+    const peer = await connectedPeer()
+    try {
+      await peer.initialize()
+      peer.system.onSnapshot(({ battleState, availableSelections, selectionsOnly }) =>
+        store.replaceP2PPeerState(battleState, availableSelections, selectionsOnly),
+      )
+      await store.initBattle(peer.system, 'peer', 'online')
+      store.attachBattlePage()
+      await peer.event(peerEvent(3, true))
+      expect(store.lastProcessedSequenceId).toBe(0)
+      expect(peer.sendMessage).toHaveBeenCalledWith('p2p-battle-sync-request', {
+        requesterId: 'peer',
+        lastAppliedSequenceId: 0,
+      })
+      const ended = { ...activeState(), status: 'Ended', sequenceId: 3 } as BattleState
+      await peer.hostTransport.send({ type: 'p2p-battle-init', payload: createInitPayload(ended, []) })
+      expect(store.lastProcessedSequenceId).toBe(3)
+      expect(store.isBattleEnd).toBe(true)
+      expect(store.victor).toBe('host')
+    } finally {
+      await store.resetBattleWithoutSurrender()
+      await peer.cleanup()
+    }
+  })
+
+  test('reconnects from the applied store cursor and requests a full snapshot after a failed patch', async () => {
+    setActivePinia(createPinia())
+    const store = useBattleStore()
+    const peer = await connectedPeer(store.getResumableSequenceId)
+    try {
+      await peer.initialize()
+      peer.system.onSnapshot(({ battleState, availableSelections, selectionsOnly, winner }) =>
+        store.replaceP2PPeerState(battleState, availableSelections, selectionsOnly, winner),
+      )
+      await store.initBattle(peer.system, 'peer', 'online')
+      store.attachBattlePage()
+      const first = peerEvent(1)
+      await peer.event(first)
+      await store.applyStateDelta(first)
+      await peer.event(peerEvent(2))
+      await peer.peerTransport.close()
+      await peer.peerTransport.connect({ role: 'peer', remotePeerId: 'host' })
+      expect(peer.sendMessage).toHaveBeenLastCalledWith('p2p-battle-sync-request', {
+        requesterId: 'peer',
+        lastAppliedSequenceId: 1,
+      })
+      await store.applyStateDelta({ ...peerEvent(2), stateDelta: { status: { _t: 'a', 0: ['bad'] } } })
+      expect(peer.sendMessage).toHaveBeenLastCalledWith('p2p-battle-sync-request', {
+        requesterId: 'peer',
+        lastAppliedSequenceId: undefined,
+      })
+      const ended = { ...activeState(), sequenceId: 3, status: 'Ended' } as BattleState
+      await peer.hostTransport.send({
+        type: 'p2p-battle-init',
+        payload: { ...createInitPayload(ended, []), winner: 'host' },
+      })
+      expect(store.lastProcessedSequenceId).toBe(3)
+      expect(store.victor).toBe('host')
+    } finally {
+      await store.resetBattleWithoutSurrender()
+      await peer.cleanup()
+    }
+  })
+
+  test('delivers events including the terminal result in order without return traffic', async () => {
+    const peer = await connectedPeer()
     const received: BattleMessage[] = []
     peer.system.BattleEvent(message => received.push(message))
     const events = [peerEvent(1), peerEvent(2), peerEvent(3, true)]
     try {
       for (const event of events) await peer.event(event)
       expect(received).toEqual(events)
-      releaseAck()
-      await Promise.resolve()
-      expect(received).toEqual(events)
-    } finally {
-      releaseAck()
-      await peer.cleanup()
-    }
-  })
-
-  test('delivers the terminal event even when its acknowledgment is rejected', async () => {
-    const peer = await connectedPeer(async () => {
-      throw new Error('relay room already closed')
-    })
-    const received: BattleMessage[] = []
-    peer.system.BattleEvent(message => received.push(message))
-    const events = [peerEvent(1), peerEvent(2, true)]
-    try {
-      for (const event of events) await peer.event(event)
-      await Promise.resolve()
-      expect(received).toEqual(events)
+      expect(peer.sendMessage).not.toHaveBeenCalled()
     } finally {
       await peer.cleanup()
     }
   })
 
-  test('preserves local subscriber failures instead of treating them as acknowledgment failures', async () => {
+  test('propagates local subscriber failures', async () => {
     const peer = await connectedPeer()
     const failure = new Error('subscriber failed to apply battle event')
     peer.system.BattleEvent(() => {
@@ -1045,71 +982,162 @@ describe('P2P terminal delivery', () => {
       vi.useRealTimers()
     }
   })
+})
 
-  test('drops a host selection read that completes after the terminal event', async () => {
-    const hostTransport = new InMemoryPeerTransport()
-    const peerTransport = new InMemoryPeerTransport()
-    hostTransport.pairWith(peerTransport)
-    peerTransport.pairWith(hostTransport)
-    await hostTransport.connect({ role: 'host', remotePeerId: 'peer' })
-    await peerTransport.connect({ role: 'peer', remotePeerId: 'host' })
-    let relay!: (message: BattleMessage) => void
-    let finishSelections!: (selections: PlayerSelection[]) => void
-    const selections = new Promise<PlayerSelection[]>(resolve => {
-      finishSelections = resolve
-    })
-    const local = {
-      BattleEvent: vi.fn((callback: (message: BattleMessage) => void) => {
-        relay = callback
-        return vi.fn()
-      }),
-      onTimerEvent: vi.fn(() => vi.fn()),
-      getAvailableSelection: vi.fn(() => selections),
-      cleanup: vi.fn(async () => {}),
-    }
-    vi.mocked(createSandboxWebBattleSession).mockResolvedValueOnce({
-      system: local,
-      data: { species: [], skills: [], marks: [] },
-    } as unknown as Awaited<ReturnType<typeof createSandboxWebBattleSession>>)
-    const sendMessage = vi.fn<PrivateRoomSignalBridge['sendMessage']>(async (type, payload) =>
-      hostTransport.send({ type, payload }),
-    )
-    const host = await createP2PHostBattleSystem({
-      localPlayerId: 'host' as playerId,
-      remotePlayerId: 'peer' as playerId,
-      localPlayerName: 'Host',
-      remotePlayerName: 'Peer',
-      localTeam: [],
-      remoteTeam: [],
-      dataStore: {
-        species: { allIds: [], byId: {} },
-        skills: { allIds: [], byId: {} },
-        marks: { allIds: [], byId: {} },
-      },
+async function connectedHost() {
+  const hostTransport = new InMemoryPeerTransport()
+  const peerTransport = new InMemoryPeerTransport()
+  hostTransport.pairWith(peerTransport)
+  peerTransport.pairWith(hostTransport)
+  await hostTransport.connect({ role: 'host', remotePeerId: 'peer' })
+  await peerTransport.connect({ role: 'peer', remotePeerId: 'host' })
+  let relay!: (message: BattleMessage) => void
+  const local = {
+    BattleEvent: vi.fn((callback: (message: BattleMessage) => void) => {
+      relay = callback
+      return vi.fn()
+    }),
+    onTimerEvent: vi.fn(() => vi.fn()),
+    getAvailableSelection: vi.fn(async () => [availableAction]),
+    submitAction: vi.fn(async () => {}),
+    ready: vi.fn(async () => {}),
+    getState: vi.fn(async () => activeState()),
+    getTimerConfig: vi.fn(async () => DEFAULT_DISABLED_TIMER.config),
+    getAllPlayerTimerStates: vi.fn(async () => []),
+    cleanup: vi.fn(async () => {}),
+  }
+  vi.mocked(createSandboxWebBattleSession).mockResolvedValueOnce({
+    system: local,
+    data: { species: [], skills: [], marks: [] },
+  } as unknown as Awaited<ReturnType<typeof createSandboxWebBattleSession>>)
+  const sendMessage = vi.fn<PrivateRoomSignalBridge['sendMessage']>(async (type, payload) =>
+    hostTransport.send({ type, payload }),
+  )
+  const host = await createP2PHostBattleSystem({
+    localPlayerId: 'host' as playerId,
+    remotePlayerId: 'peer' as playerId,
+    localPlayerName: 'Host',
+    remotePlayerName: 'Peer',
+    localTeam: [],
+    remoteTeam: [],
+    dataStore: {
+      species: { allIds: [], byId: {} },
+      skills: { allIds: [], byId: {} },
+      marks: { allIds: [], byId: {} },
+    },
+    transport: hostTransport,
+    bridge: {
       transport: hostTransport,
-      bridge: {
-        transport: hostTransport,
-        connect: async () => {},
-        close: async () => {},
-        handleSignal: async () => {},
-        sendMessage,
-      },
+      connect: async () => {},
+      close: async () => {},
+      handleSignal: async () => {},
+      sendMessage,
+    },
+  })
+  const sync = async (lastAppliedSequenceId?: number) => {
+    sendMessage.mockClear()
+    await peerTransport.send({
+      type: 'p2p-battle-sync-request',
+      payload: { requesterId: 'peer', lastAppliedSequenceId },
     })
-    try {
-      relay(peerEvent(1))
-      expect(local.getAvailableSelection).toHaveBeenCalledOnce()
-      relay(peerEvent(2, true))
-      finishSelections([availableAction])
-      await Promise.resolve()
-      await Promise.resolve()
-      expect(sendMessage.mock.calls.filter(([type]) => type === 'p2p-battle-event')).toHaveLength(2)
-      expect(sendMessage.mock.calls.some(([type]) => type === 'p2p-battle-selection-update')).toBe(false)
-      expect(local.getAvailableSelection).toHaveBeenCalledOnce()
-    } finally {
-      finishSelections([])
+    await vi.waitFor(() => expect(sendMessage.mock.calls.at(-1)?.[0]).toMatch(/^p2p-battle-(init|selection-update)$/))
+    return sendMessage.mock.calls.map(([type]) => type)
+  }
+  return {
+    local,
+    relay,
+    peerTransport,
+    sendMessage,
+    sync,
+    cleanup: async () => {
       await host.cleanup()
       await hostTransport.close()
       await peerTransport.close()
+    },
+  }
+}
+
+describe('P2P host delivery', () => {
+  test('reads options at remote prompts and clears an accepted decision while waiting for the other player', async () => {
+    const { local, relay, sendMessage, peerTransport, sync, cleanup } = await connectedHost()
+    const remote = 'peer' as playerId
+    try {
+      relay(peerEvent(1))
+      relay({ ...peerEvent(2), type: BattleMessageType.ForcedSwitch, data: { player: ['host' as playerId] } })
+      expect(local.getAvailableSelection).not.toHaveBeenCalled()
+      const prompts: BattleMessage[] = [
+        { ...peerEvent(3), type: BattleMessageType.TurnAction, data: { player: [remote] } },
+        { ...peerEvent(4), type: BattleMessageType.ForcedSwitch, data: { player: [remote] } },
+        { ...peerEvent(5), type: BattleMessageType.FaintSwitch, data: { player: remote } },
+      ]
+      for (const prompt of prompts) {
+        relay(prompt)
+        await Promise.resolve()
+        expect(sendMessage).toHaveBeenLastCalledWith('p2p-battle-selection-update', {
+          viewerId: remote,
+          availableSelections: [availableAction],
+        })
+        await peerTransport.send({ type: 'p2p-battle-submit-action', payload: { selection: availableAction } })
+        expect(sendMessage).toHaveBeenLastCalledWith('p2p-battle-selection-update', {
+          viewerId: remote,
+          availableSelections: [],
+        })
+      }
+      expect(local.getAvailableSelection).toHaveBeenCalledTimes(prompts.length)
+      expect(await sync(5)).toEqual(['p2p-battle-selection-update'])
+      expect(sendMessage.mock.calls[0][1]).toMatchObject({ availableSelections: [], timer: DEFAULT_DISABLED_TIMER })
+      expect(local.getAvailableSelection).toHaveBeenCalledTimes(prompts.length)
+    } finally {
+      await cleanup()
+    }
+  })
+
+  test('drops a host selection read that completes after the terminal event', async () => {
+    const { local, relay, sendMessage, cleanup } = await connectedHost()
+    try {
+      let finish!: (actions: PlayerSelection[]) => void
+      local.getAvailableSelection.mockImplementationOnce(
+        () =>
+          new Promise(resolve => {
+            finish = resolve
+          }),
+      )
+      relay({ ...peerEvent(1), type: BattleMessageType.TurnAction, data: { player: ['peer' as playerId] } })
+      relay(peerEvent(2, true))
+      finish([availableAction])
+      await Promise.resolve()
+      expect(sendMessage.mock.calls.map(([type]) => type)).toEqual(['p2p-battle-event', 'p2p-battle-event'])
+    } finally {
+      await cleanup()
+    }
+  })
+
+  test('replays only a complete cached suffix and sends only the snapshot for a missing baseline or hole', async () => {
+    const { local, relay, sync, sendMessage, cleanup } = await connectedHost()
+    try {
+      for (let sequence = 1; sequence <= 130; sequence++) relay(peerEvent(sequence))
+      expect(await sync(128)).toEqual(['p2p-battle-event', 'p2p-battle-event', 'p2p-battle-selection-update'])
+      expect(
+        sendMessage.mock.calls
+          .slice(0, 2)
+          .map(([, payload]) => (payload as { message: BattleMessage }).message.sequenceId),
+      ).toEqual([129, 130])
+      expect(await sync(2)).toHaveLength(129)
+      expect(await sync(130)).toEqual(['p2p-battle-selection-update'])
+      expect(local.getState).not.toHaveBeenCalled()
+      local.getState.mockResolvedValue({ ...activeState(), sequenceId: 130 })
+      for (const cursor of [undefined, 1, 131]) expect(await sync(cursor)).toEqual(['p2p-battle-init'])
+      relay(peerEvent(132, true))
+      local.getState.mockResolvedValue({ ...activeState(), status: 'Ended', sequenceId: 132 } as BattleState)
+      expect(await sync(130)).toEqual(['p2p-battle-init'])
+      expect(sendMessage.mock.calls[0][1]).toMatchObject({
+        winner: 'host',
+        battleState: { sequenceId: 132 },
+        availableSelections: [],
+        timer: DEFAULT_DISABLED_TIMER,
+      })
+    } finally {
+      await cleanup()
     }
   })
 })

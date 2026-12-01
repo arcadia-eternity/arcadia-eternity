@@ -33,7 +33,7 @@ export class BattleStartPhase extends SynchronousPhase<Battle> {
 
     // Initialize all listeners' lastState to empty state
     battle['messageCallbacks'].forEach(cb => {
-      cb.lastState = {} as BattleState
+      cb.lastState = undefined
     })
 
     // Emit battle start message

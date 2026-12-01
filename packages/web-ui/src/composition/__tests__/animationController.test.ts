@@ -7,6 +7,12 @@ import type { BattleStoreLike } from '../animationTypes'
 function createMockStore(overrides?: Partial<BattleStoreLike>): BattleStoreLike {
   return {
     isReplayMode: false,
+    installBattleSnapshot(state) {
+      this.battleState = state
+      this.lastProcessedSequenceId = state.sequenceId ?? this.lastProcessedSequenceId
+      this.isBattleEnd = state.status === 'Ended'
+      return true
+    },
     isBattleEnd: false,
     battleState: null,
     availableActions: [],

@@ -25,6 +25,7 @@ const mocks = vi.hoisted(() => ({
     ready: vi.fn(),
     fetchAvailableSelection: vi.fn(),
     battleInterface: null,
+    installBattleSnapshot: vi.fn(() => true),
     lastProcessedSequenceId: -1,
     availableActions: [],
     battleState: null,

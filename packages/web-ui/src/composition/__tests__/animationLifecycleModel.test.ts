@@ -102,6 +102,7 @@ function next(model: Model, event: Event, sequence: number): Model {
 function run(trace: Event[]) {
   const store: BattleStoreLike = {
     isReplayMode: true,
+    installBattleSnapshot: () => true,
     isBattleEnd: false,
     battleState: null,
     availableActions: [],
