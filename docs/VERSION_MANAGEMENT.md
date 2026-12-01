@@ -2,16 +2,17 @@
 
 本页记录仓库中的工作流配置。`main` 是集成和发行分支。代码合入、CI 通过和正式发行分别记录。生产部署、SDK/npm 公开发行、签名安装版与升级验收继续由 #217／#219／#221／#242 跟踪。
 
-| 工作流                                                      | 配置职责                                                              |
-| ----------------------------------------------------------- | --------------------------------------------------------------------- |
-| [战斗检查](../.github/workflows/battle-baseline.yml)        | 对 `main` 的 PR 和 push 按路径选择内核、服务端、网页、CLI 检查        |
-| [Release Please](../.github/workflows/release-please.yml)   | 基于 `main` 管理版本与发行，创建正式发行后触发 npm 发布及生产分支部署 |
-| [生产镜像](../.github/workflows/build-production-image.yml) | 构建和推送生产 Docker 镜像                                            |
-| [桌面发行](../.github/workflows/release.yaml)               | 构建 macOS、Windows、Linux 安装包和客户端差分更新清单                 |
-| [包发布](../.github/workflows/publish-packages.yaml)        | 由 Release Please 调用，按标签向 npm 发布创作 SDK 或三个官方内容包    |
-| [开发镜像](../.github/workflows/build-docker.yaml)          | 开发 Docker 镜像构建                                                  |
-| [开发通知](../.github/workflows/deploy-development.yml)     | 镜像就绪通知与手动部署提示                                            |
-| [Fly.io 部署](../.github/workflows/deploy-flyio.yaml)       | Fly.io 镜像部署配置；运行方式见[单进程部署](guides/server-runtime.md) |
+| 工作流                                                      | 配置职责                                                                  |
+| ----------------------------------------------------------- | ------------------------------------------------------------------------- |
+| [战斗检查](../.github/workflows/battle-baseline.yml)        | 对 `main` 的 PR 和 push 按路径选择内核、服务端、网页、CLI 检查            |
+| [Release Please](../.github/workflows/release-please.yml)   | 基于 `main` 管理版本与发行，创建正式发行后触发 npm 发布及生产分支部署     |
+| [生产镜像](../.github/workflows/build-production-image.yml) | 构建和推送生产 Docker 镜像                                                |
+| [客户端打包](../.github/workflows/package-desktop.yml)      | 手动选择分支或标签，在 Actions 运行页下载四个原生目标的安装包             |
+| [桌面发行](../.github/workflows/release.yaml)               | 调用客户端打包工作流，将验证过的安装包与差分更新清单上传到 GitHub Release |
+| [包发布](../.github/workflows/publish-packages.yaml)        | 由 Release Please 调用，按标签向 npm 发布创作 SDK 或三个官方内容包        |
+| [开发镜像](../.github/workflows/build-docker.yaml)          | 开发 Docker 镜像构建                                                      |
+| [开发通知](../.github/workflows/deploy-development.yml)     | 镜像就绪通知与手动部署提示                                                |
+| [Fly.io 部署](../.github/workflows/deploy-flyio.yaml)       | Fly.io 镜像部署配置；运行方式见[单进程部署](guides/server-runtime.md)     |
 
 ## 客户端和官方内容发版
 
@@ -28,7 +29,9 @@ Release Please 根据改动路径维护一个发行 PR，客户端和官方内�
 
 GitHub 为基础包保留发行草稿，玩家通过 npm 收到稳定版，GitHub 的公开桌面更新入口继续指向客户端。如果部分包已发布，优先在原 Actions run 中重跑失败任务。手动重试时，在 “Release Please” 的 `npm_tag` 填相同标签和首轮归档所在的 `verified_run_id`。工作流校验来源仓库、发行工作流、标签提交和归档哈希，再补发缺失的包。
 
-桌面和生产服务端构建从该次提交的版本清单选择基础包标签，将该标签下的基础包和两个环境包作为离线初始内容。切换到独立环境包布局时，先发布包含三个目录的数据标签，再构建正式客户端或服务端。日常开发仍使用工作区源码。
+独立打包时，在 Actions 中选择 **Package Desktop Client → Run workflow**。安装包使用所选提交的客户端版本和内容，保存在该次运行的 Artifacts 中。
+
+正式桌面发行和生产服务端构建从该次提交的版本清单选择基础包标签，将该标签下的基础包和两个环境包作为离线初始内容。切换到独立环境包布局时，先发布包含三个目录的数据标签，再构建正式客户端或服务端。日常开发仍使用工作区源码。
 
 只有内容开始使用新的宿主机制时，才需要提高 `packs/base/package.json` 的 `engines.arcadia`。例如，首次使用客户端 4.17.0 提供的战斗接口时，将范围改为 `^4.17.0`。如果所需客户端也在本次发行中，按发行 PR 中算出的客户端版本修改这一行，合并前核对最终 diff。打包检查会验证客户端版本落在声明范围内。
 

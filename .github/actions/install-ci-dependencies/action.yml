@@ -1,0 +1,15 @@
+name: Install CI dependencies
+description: Set up pnpm and Node and install the locked workspace without lifecycle scripts
+runs:
+  using: composite
+  steps:
+    - uses: pnpm/action-setup@v6.1.1
+      with:
+        version: 11.21.0
+    - uses: actions/setup-node@v7.1.0
+      with:
+        node-version: '24'
+        cache: pnpm
+    - name: Install locked dependencies
+      shell: bash
+      run: pnpm install --frozen-lockfile --ignore-scripts

@@ -92,6 +92,9 @@ overrides:
 
 pnpmfileChecksum: sha256-jj9yIhcdR0JVaeWAgUXw5Thvh5C4chjRcxE0RCEOJn0=
 
+patchedDependencies:
+  '@electron/osx-sign@1.3.3': 15bb83a847b830f10144bbac674ad1535d2ebe22d8fe91859b7e9a025c8ff513
+
 importers:
 
   .:
@@ -7433,7 +7436,7 @@ snapshots:
     transitivePeerDependencies:
       - supports-color
 
-  '@electron/osx-sign@1.3.3(supports-color@10.2.2)':
+  '@electron/osx-sign@1.3.3(patch_hash=15bb83a847b830f10144bbac674ad1535d2ebe22d8fe91859b7e9a025c8ff513)(supports-color@10.2.2)':
     dependencies:
       compare-version: 0.1.2
       debug: 4.4.3(supports-color@10.2.2)
@@ -9852,7 +9855,7 @@ snapshots:
       '@electron/fuses': 1.8.0
       '@electron/get': 3.1.0(supports-color@10.2.2)
       '@electron/notarize': 2.5.0(supports-color@10.2.2)
-      '@electron/osx-sign': 1.3.3(supports-color@10.2.2)
+      '@electron/osx-sign': 1.3.3(patch_hash=15bb83a847b830f10144bbac674ad1535d2ebe22d8fe91859b7e9a025c8ff513)(supports-color@10.2.2)
       '@electron/rebuild': 4.2.1(supports-color@10.2.2)
       '@electron/universal': 2.0.3(supports-color@10.2.2)
       '@malept/flatpak-bundler': 0.4.0(supports-color@10.2.2)

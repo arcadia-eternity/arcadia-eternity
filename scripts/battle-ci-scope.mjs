@@ -14,6 +14,7 @@ const jobPackages = {
 }
 
 const sharedFiles = new Set([
+  '.github/actions/install-ci-dependencies/action.yml',
   '.github/workflows/battle-baseline.yml',
   '.npmrc',
   '.pnpmfile.cjs',

@@ -10,6 +10,7 @@ on:
       - 'packages/web-ui/tsconfig.electron.json'
       - 'packages/content-dev/**'
       - 'scripts/*desktop*'
+      - 'packages/web-ui/patches/**'
       - 'scripts/stage-paired-website*'
       - 'packages/web-ui/scripts/install-ci-electron.mjs'
       - 'package.json'
@@ -26,6 +27,7 @@ on:
       - 'packages/web-ui/tsconfig.electron.json'
       - 'packages/content-dev/**'
       - 'scripts/*desktop*'
+      - 'packages/web-ui/patches/**'
       - 'scripts/stage-paired-website*'
       - 'packages/web-ui/scripts/install-ci-electron.mjs'
       - 'package.json'
@@ -67,7 +69,7 @@ jobs:
       - name: Run desktop tests without Electron downloads or installers
         run: pnpm test:desktop
       - name: Check installer and release script contracts
-        run: node --test scripts/stage-desktop-runtime.test.mjs scripts/desktop-cli-launcher.test.mjs scripts/desktop-linkless-modules.test.mjs scripts/desktop-installer-artifacts.test.mjs scripts/desktop-acceptance-process.test.mjs scripts/merge-desktop-release-manifests.test.mjs
+        run: node --test scripts/desktop-macos-signing.test.mjs scripts/stage-desktop-runtime.test.mjs scripts/desktop-cli-launcher.test.mjs scripts/desktop-linkless-modules.test.mjs scripts/desktop-installer-artifacts.test.mjs scripts/desktop-acceptance-process.test.mjs scripts/merge-desktop-release-manifests.test.mjs
 
   # Full installed-app/replacement acceptance is explicitly requested, not
   # repeated for every UI edit. Release builds retain their packaged-host hooks.

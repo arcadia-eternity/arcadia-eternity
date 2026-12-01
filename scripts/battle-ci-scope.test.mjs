@@ -33,6 +33,7 @@ for (const path of [
   'types/effect-module.d.ts',
   'scripts/rollup-external.mjs',
   'scripts/build-base-environment.mjs',
+  '.github/actions/install-ci-dependencies/action.yml',
   '.github/workflows/battle-baseline.yml',
 ]) {
   test(`shared runtime or configuration runs all battle checks: ${path}`, () => {
