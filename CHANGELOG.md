@@ -1,5 +1,20 @@
 # Changelog
 
+## [6.1.0](https://github.com/arcadia-eternity/arcadia-eternity/compare/arcadia-eternity-v6.0.0...arcadia-eternity-v6.1.0) (2026-12-01)
+
+
+### ✨ Features
+
+* **base:** add skill and switch selection restrictions ([788bf83](https://github.com/arcadia-eternity/arcadia-eternity/commit/788bf836bb78ab7b9a122528e2e276583c9c2ee5))
+* **battle:** let effects restrict player selections ([72347d3](https://github.com/arcadia-eternity/arcadia-eternity/commit/72347d3578caaa72df5d56a80fee67b6a221ba13))
+
+
+### 🐛 Bug Fixes
+
+* **base:** keep experimental selection restrictions in battle fixtures ([9c92c4f](https://github.com/arcadia-eternity/arcadia-eternity/commit/9c92c4f4178ba55a862ef246c86888c52d1675e4))
+* **battle:** export selection context for the author SDK reference ([b2b2db5](https://github.com/arcadia-eternity/arcadia-eternity/commit/b2b2db5db850d2bcb9fece66e441708e477d5ccf))
+* **web-ui:** clarify mark timers and keep short marks bright ([1a57840](https://github.com/arcadia-eternity/arcadia-eternity/commit/1a5784044b4cd61350742d60f03c950858820f30))
+
 ## [6.0.0](https://github.com/arcadia-eternity/arcadia-eternity/compare/arcadia-eternity-v5.9.0...arcadia-eternity-v6.0.0) (2026-12-01)
 
 
