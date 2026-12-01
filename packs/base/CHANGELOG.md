@@ -1,5 +1,12 @@
 # Changelog
 
+## [5.2.1](https://github.com/arcadia-eternity/arcadia-eternity/compare/data-pack-base-v5.2.0...data-pack-base-v5.2.1) (2026-12-01)
+
+
+### 🐛 Bug Fixes
+
+* **battle:** correct skill order and settle bonuses in the original event ([78dba21](https://github.com/arcadia-eternity/arcadia-eternity/commit/78dba21a2899eee63e8cc996b21d094569699b55))
+
 ## [5.2.0](https://github.com/arcadia-eternity/arcadia-eternity/compare/data-pack-base-v5.1.0...data-pack-base-v5.2.0) (2026-11-29)
 
 
