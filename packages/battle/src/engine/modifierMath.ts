@@ -1,4 +1,4 @@
-import { floorNonnegativeBattleInteger } from '@arcadia-eternity/const'
+import { BattleDecimal, floorBattleInteger, floorNonnegativeBattleInteger } from '@arcadia-eternity/const'
 
 /** The arithmetic operand has already been read in the caller's evaluation context. */
 export type NumericModifierOperation = 'percent' | 'delta' | 'override' | 'clampMin' | 'clampMax'
@@ -37,25 +37,54 @@ export function applyNumericModifier(base: number, type: NumericModifierOperatio
   }
 }
 
+const zero = BattleDecimal.fromNumber(0)
+const hundred = BattleDecimal.fromNumber(100)
+const hundredth = BattleDecimal.fromNumber(0.01)
+
+function applyPercentage(base: BattleDecimal, points: BattleDecimal): BattleDecimal {
+  if (points === zero) return base
+  return base.multiply(hundred.add(points)).multiply(hundredth)
+}
+
+export function settlePercentage(base: number, points: number): number {
+  if (points === 0) return floorBattleInteger(base)
+  const numerator = base * (100 + points)
+  if (
+    Number.isSafeInteger(base) &&
+    Number.isSafeInteger(points) &&
+    Number.isSafeInteger(100 + points) &&
+    Number.isSafeInteger(numerator)
+  ) {
+    const remainder = numerator % 100
+    return (numerator - remainder) / 100 - (remainder < 0 ? 1 : 0)
+  }
+  return applyPercentage(BattleDecimal.fromNumber(base), BattleDecimal.fromNumber(points)).floorToSafeInteger()
+}
+
 /**
  * Event percentage points share one layer, followed by flat adjustments and bounds.
  * Terms arrive in declaration order. The last override supplies the base. All
  * bounds constrain the result, with the upper bound winning a conflicting floor.
+ * Floor the exact decimal result after all terms. Keep finite out-of-range values
+ * out of range so callers can still apply an external cap before settlement.
  */
 export function evaluateEventMagnitude(base: number, modifiers: readonly NumericModifierTerm[]): number {
   finiteMagnitude(base, 'event magnitude')
-  let percent = 0
-  let delta = 0
+  if (!modifiers.length) return Math.floor(base)
+  let percent = zero
+  let delta = zero
   let lower = -Infinity
   let upper = Infinity
   for (const { type, value } of modifiers) {
     finiteMagnitude(value, 'event modifier')
     switch (type) {
       case 'percent':
-        percent = finiteMagnitude(percent + value, 'event percentage total')
+        percent = percent.add(BattleDecimal.fromNumber(value))
+        finiteMagnitude(percent.toNumber(), 'event percentage total')
         break
       case 'delta':
-        delta = finiteMagnitude(delta + value, 'event flat adjustment total')
+        delta = delta.add(BattleDecimal.fromNumber(value))
+        finiteMagnitude(delta.toNumber(), 'event flat adjustment total')
         break
       case 'override':
         base = value
@@ -70,7 +99,19 @@ export function evaluateEventMagnitude(base: number, modifiers: readonly Numeric
         throw new Error(`Invalid event modifier operation: ${type}`)
     }
   }
-  const scaled = finiteMagnitude(applyNumericModifier(base, 'percent', percent), 'scaled event magnitude')
-  const adjusted = finiteMagnitude(applyNumericModifier(scaled, 'delta', delta), 'adjusted event magnitude')
-  return Math.min(upper, Math.max(lower, adjusted))
+  const scaled = applyPercentage(BattleDecimal.fromNumber(base), percent)
+  finiteMagnitude(scaled.toNumber(), 'scaled event magnitude')
+  let bounded = scaled.add(delta)
+  finiteMagnitude(bounded.toNumber(), 'adjusted event magnitude')
+  if (lower !== -Infinity) {
+    const floor = BattleDecimal.fromNumber(lower)
+    if (bounded.compare(floor) < 0) bounded = floor
+  }
+  if (upper !== Infinity) {
+    const ceiling = BattleDecimal.fromNumber(upper)
+    if (bounded.compare(ceiling) > 0) bounded = ceiling
+  }
+  if (bounded.isInSafeIntegerRange()) return Number(bounded.floor())
+  const outOfRange = bounded.toNumber()
+  return Math.sign(outOfRange) * Math.max(Math.abs(outOfRange), Number.MAX_SAFE_INTEGER + 1)
 }

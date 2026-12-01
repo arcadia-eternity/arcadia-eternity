@@ -77,13 +77,28 @@ it('settles damage after modifiers and preserves overkill against an odd HP bala
   })
 })
 
-it('preserves exact whole points after a grouped percentage subtraction', () => {
+it.each([
+  [100, -93, 7],
+  [125, -94.4, 7],
+  [Number.MAX_SAFE_INTEGER, -67, 2_972_375_754_064_527],
+])('preserves exact damage for %s with %s percentage points', (base, percent, expected) => {
   const { target, effect, messages } = fixture()
-  const damage = DamageContext.fromEffect(effect, target, 100, {})
-  damage.addModified(-93, 0)
+  target.attributeSystem.updateBaseValue('maxHp', Number.MAX_SAFE_INTEGER)
+  target.currentHp = Number.MAX_SAFE_INTEGER
+  const damage = DamageContext.fromEffect(effect, target, base, {})
+  damage.addModified(percent, 0)
   dealDamage(damage)
-  expect(damage.result).toMatchObject({ modifiedDamage: 7, dealtDamage: 7, hpLoss: 7 })
-  expect(messages.find(message => message.type === BattleMessageType.Damage)?.data).toMatchObject({ damage: 7 })
+  expect(damage.result).toMatchObject({ modifiedDamage: expected, dealtDamage: expected, hpLoss: expected })
+  expect(messages.find(message => message.type === BattleMessageType.Damage)?.data).toMatchObject({ damage: expected })
+})
+
+it('settles the exact sum of fractional damage modifiers as one group', () => {
+  const { target, effect } = fixture()
+  const damage = DamageContext.fromEffect(effect, target, 5, {})
+  damage.addModified(-100, 0)
+  for (let index = 0; index < 10; index++) damage.addModified(0, 0.1)
+  dealDamage(damage)
+  expect(damage.result).toMatchObject({ modifiedDamage: 1, dealtDamage: 1, hpLoss: 1 })
 })
 
 it('awards damage rage from the exact integer quotient at large HP values', () => {
@@ -120,6 +135,51 @@ it('settles the combined heal once, then applies the HP cap', () => {
   heal(subpoint)
   expect(subpoint.healResult).toBe(0)
   expect(target.currentHp).toBe(17)
+})
+
+it('accumulates fractional heal percentages from the initial tuple and successive modifiers', () => {
+  const { target, skill, effect, messages } = fixture()
+  target.currentHp = 10
+  const restoration = new HealContext(effect, skill, target, 100, false, [-100, 0])
+  for (let index = 0; index < 10; index++) restoration.addModified(0.1, 0)
+  expect(restoration.modified[0]).toBeLessThan(-99)
+
+  heal(restoration)
+
+  expect(restoration.healResult).toBe(1)
+  expect(target.currentHp).toBe(11)
+  expect(messages.find(message => message.type === BattleMessageType.Heal)?.data).toMatchObject({ amount: 1 })
+})
+
+it('accumulates fractional rage deltas across direct edits to the public percentage slot', () => {
+  const { a, effect, messages } = fixture()
+  a.currentRage = 10
+  const addition = new RageContext(effect, a, 'effect', 'add', 50)
+  for (let index = 0; index < 5; index++) addition.addModified(0, 0.1)
+  addition.modified[0] = -100
+  for (let index = 0; index < 5; index++) addition.addModified(0, 0.1)
+  expect(addition.modified[1]).toBeLessThan(1)
+
+  changeRage(addition)
+
+  expect(addition.rageChangeResult).toBe(1)
+  expect(a.currentRage).toBe(11)
+  expect(messages.find(message => message.type === BattleMessageType.RageChange)?.data).toMatchObject({ after: 11 })
+})
+
+it('uses a replacement modifier tuple as the new group on an existing context', () => {
+  const { target, skill, effect } = fixture()
+  target.currentHp = 10
+  const restoration = new HealContext(effect, skill, target, 20)
+  restoration.addModified(50, 5)
+  const replacement: [number, number] = [-50, 2]
+  restoration.modified = replacement
+  replacement[1] = 3
+
+  heal(restoration)
+
+  expect(restoration.healResult).toBe(13)
+  expect(target.currentHp).toBe(23)
 })
 
 it('preserves the fractional heal proposal until the heal modifier has applied', () => {

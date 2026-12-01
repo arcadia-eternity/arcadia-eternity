@@ -389,15 +389,57 @@ export class RageContext extends Context {
   }
 
   addModified: (percent: number, delta: number) => void = (percent, delta) => {
-    this.modified = addEventAdjustment(this.modified, percent, delta)
+    addEventAdjustment(this, percent, delta)
+  }
+
+  get modifierTerms(): readonly NumericModifierTerm[] {
+    return eventModifierTerms(this)
   }
 }
 
-function addEventAdjustment(current: [number, number], percent: number, delta: number): [number, number] {
-  return [
+type EventAdjustmentContext = HealContext | RageContext
+const eventAdjustments = new WeakMap<
+  EventAdjustmentContext,
+  {
+    tuple: [number, number]
+    percent: number
+    delta: number
+    terms: NumericModifierTerm[]
+  }
+>()
+
+function eventModifierTerms(context: EventAdjustmentContext): NumericModifierTerm[] {
+  const [percent, delta] = context.modified
+  const saved = eventAdjustments.get(context)
+  if (saved?.tuple !== context.modified) {
+    const terms: NumericModifierTerm[] = []
+    if (percent !== 0) terms.push({ type: 'percent', value: percent })
+    if (delta !== 0) terms.push({ type: 'delta', value: delta })
+    return terms
+  }
+
+  // The public tuple still permits replacement and direct slot edits. Rebase only the edited slot.
+  const percentEdited = !Object.is(percent, saved.percent)
+  const deltaEdited = !Object.is(delta, saved.delta)
+  if (!percentEdited && !deltaEdited) return saved.terms
+
+  const terms = saved.terms.filter(term => (term.type === 'percent' ? !percentEdited : !deltaEdited))
+  if (percentEdited) terms.push({ type: 'percent', value: percent })
+  if (deltaEdited) terms.push({ type: 'delta', value: delta })
+  return terms
+}
+
+function addEventAdjustment(context: EventAdjustmentContext, percent: number, delta: number): void {
+  const current = context.modified
+  const next: [number, number] = [
     finiteMagnitude(current[0] + finiteMagnitude(percent, 'event percentage'), 'event percentage total'),
     finiteMagnitude(current[1] + finiteMagnitude(delta, 'event flat adjustment'), 'event flat adjustment total'),
   ]
+  const terms = eventModifierTerms(context)
+  if (percent !== 0) terms.push({ type: 'percent', value: percent })
+  if (delta !== 0) terms.push({ type: 'delta', value: delta })
+  context.modified = next
+  eventAdjustments.set(context, { tuple: next, percent: next[0], delta: next[1], terms })
 }
 
 /** A fixed magnitude proposed by an effect, with independently selectable damage and defense rules. */
@@ -609,7 +651,11 @@ export class HealContext extends Context {
   }
 
   addModified: (percent: number, delta: number) => void = (percent, delta) => {
-    this.modified = addEventAdjustment(this.modified, percent, delta)
+    addEventAdjustment(this, percent, delta)
+  }
+
+  get modifierTerms(): readonly NumericModifierTerm[] {
+    return eventModifierTerms(this)
   }
 
   // For backward compatibility

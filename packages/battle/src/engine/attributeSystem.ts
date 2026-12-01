@@ -1,5 +1,5 @@
 import { getDamageEvaluation } from './phase/damage'
-import { applyNumericModifier, type NumericModifierOperation } from './modifierMath'
+import { applyNumericModifier, settlePercentage, type NumericModifierOperation } from './modifierMath'
 import { ExecutionBudgetExceeded } from './execution/budget'
 import type { SignedStageWrite, StoredStageLevel } from './numericDomain'
 import type { Integer } from 'type-fest'
@@ -204,6 +204,16 @@ export class Modifier<
       case 'percent':
         // Percentage points are a continuous operand, including for an integer target.
         requireAttributeNumber(attribute, value)
+        if (permanent) return current
+        if (integer) {
+          try {
+            return settlePercentage(current, value)
+          } catch (error) {
+            throw new AttributeModifierInvariantError(`Attribute '${attribute}' requires a safe integer result`, {
+              cause: error,
+            })
+          }
+        }
         break
       case 'delta':
       case 'override':

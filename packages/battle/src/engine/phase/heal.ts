@@ -24,14 +24,7 @@ export class HealPhase extends ContextPhase<HealContext> {
 
 export function prepareHeal(context: HealContext, battle: Battle): number | undefined {
   battle.applyEffects(context, EffectTrigger.OnBeforeHeal)
-  const [percent, delta] = context.modified
-  context.healResult = settleMagnitude(
-    evaluateEventMagnitude(context.baseHeal, [
-      { type: 'percent', value: percent },
-      { type: 'delta', value: delta },
-    ]),
-    'heal amount',
-  )
+  context.healResult = settleMagnitude(evaluateEventMagnitude(context.baseHeal, context.modifierTerms), 'heal amount')
 
   if (!context.available || !context.target.isActive() || context.target.currentHp <= 0) {
     battle.emitMessage(BattleMessageType.HealFail, {

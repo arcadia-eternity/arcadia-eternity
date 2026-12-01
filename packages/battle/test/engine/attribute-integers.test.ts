@@ -53,8 +53,19 @@ it('preserves fractions below a floor boundary and resolves 50 at a 66% stage to
   expect(a.activePet.stat.atk).toBe(32)
   removeBelow()
   attributes.updateBaseValue('atk', Number.MAX_SAFE_INTEGER - 1)
-  attributes.addModifier('atk', new Modifier(DurationType.binding, 'unchanged', 0, 'percent', 0))
+  const removeUnchanged = attributes.addModifier(
+    'atk',
+    new Modifier(DurationType.binding, 'unchanged', 0, 'percent', 0),
+  )
   expect(a.activePet.stat.atk).toBe(Number.MAX_SAFE_INTEGER - 1)
+  removeUnchanged()
+  attributes.updateBaseValue('atk', Number.MAX_SAFE_INTEGER)
+  const removeLarge = attributes.addModifier('atk', new Modifier(DurationType.binding, 'large', -67, 'percent', 0))
+  expect(a.activePet.stat.atk).toBe(2_972_375_754_064_527)
+  removeLarge()
+  attributes.updateBaseValue('atk', 125)
+  attributes.addModifier('atk', new Modifier(DurationType.binding, 'fractional-negative', -94.4, 'percent', 0))
+  expect(a.activePet.stat.atk).toBe(7)
 })
 
 it('resolves each mark modifier link and keeps signed stages and permanent duration', () => {
@@ -115,6 +126,25 @@ it('finalizes training stats and explicit max HP before battle starts', () => {
     249,
   )
   expect(pet.calculateStats()).toMatchObject({ atk: 166, maxHp: 249, height: 1.2, weight: 2.2 })
+
+  const decimalNature = new Pet(
+    'Fixture',
+    'fixture/decimal-nature' as petId,
+    { ...pet.originalSpecies, baseStats: individualValueSpread(42.5) },
+    100,
+    individualValueSpread(0),
+    individualValueSpread(0),
+    pet.nature,
+    [],
+    undefined,
+    undefined,
+    undefined,
+    undefined,
+    undefined,
+    undefined,
+    individualValueSpread(0.7),
+  )
+  expect(decimalNature.calculateStats().atk).toBe(63)
 })
 
 it('resolves every effective link and preserves fractional probability and measurement links', () => {

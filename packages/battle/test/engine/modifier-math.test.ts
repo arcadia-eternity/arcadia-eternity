@@ -46,3 +46,17 @@ it('rejects an unknown operation and overflowing group totals before applying bo
     ]),
   ).toThrow('Non-finite event percentage total')
 })
+
+it('adds decimal percentage and flat terms before flooring and retains exact fractional bounds', () => {
+  expect(
+    evaluateEventMagnitude(5, [
+      { type: 'percent', value: -100 },
+      { type: 'percent', value: 0.1 },
+      { type: 'percent', value: 0.2 },
+      { type: 'percent', value: -0.3 },
+      ...Array.from({ length: 10 }, (): NumericModifierTerm => ({ type: 'delta', value: 0.1 })),
+    ]),
+  ).toBe(1)
+  expect(evaluateEventMagnitude(33, [{ type: 'clampMax', value: 33 - 2 ** -47 }])).toBe(32)
+  expect(evaluateEventMagnitude(-1, [{ type: 'delta', value: -Number.EPSILON }])).toBe(-2)
+})

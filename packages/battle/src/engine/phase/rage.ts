@@ -68,11 +68,7 @@ class RagePhase extends ContextPhase<RageContext> {
 }
 
 function calculateRageChange(context: RageContext): number {
-  const [percent, delta] = context.modified
-  const amount = evaluateEventMagnitude(context.value, [
-    { type: 'percent', value: percent },
-    { type: 'delta', value: delta },
-  ])
+  const amount = evaluateEventMagnitude(context.value, context.modifierTerms)
   // The phase applies the operation's sign after settling its magnitude.
   const limited =
     context.modifiedType === 'add' && context.gainLimit !== Infinity

@@ -1,5 +1,5 @@
 import { StatType, type StatOutBattle } from './const'
-import { floorNonnegativeBattleInteger } from './battleInteger'
+import { BattleDecimal } from './battleInteger'
 
 export function individualValueSpread(value: number): StatOutBattle {
   return { hp: value, atk: value, def: value, spa: value, spd: value, spe: value }
@@ -43,13 +43,36 @@ export function trainingStatSteps(
   natureMultiplier: number,
   stageBonus = 0,
 ) {
-  const effort = Math.floor(ev / 4)
-  const scaled = Math.floor(((2 * base + iv + effort) * level) / 100)
-  const levelBonus = stat === 'hp' ? level + 10 : 5
-  const afterNature = (scaled + levelBonus) * natureMultiplier
-  const total = floorNonnegativeBattleInteger(afterNature + stageBonus)
-  return { effort, scaled, levelBonus, natureMultiplier, afterNature, stageBonus, total }
+  const decimalLevel = BattleDecimal.fromNumber(level)
+  const effort = BattleDecimal.fromNumber(ev).multiply(quarter).floor()
+  const scaled = BattleDecimal.fromNumber(base)
+    .multiply(two)
+    .add(BattleDecimal.fromNumber(iv))
+    .add(BattleDecimal.fromInteger(effort))
+    .multiply(decimalLevel)
+    .multiply(hundredth)
+    .floor()
+  const bonus = stat === 'hp' ? decimalLevel.add(ten) : five
+  const trained = BattleDecimal.fromInteger(scaled).add(bonus).multiply(BattleDecimal.fromNumber(natureMultiplier))
+  const levelBonus = bonus.toNumber()
+  const afterNature = trained.toNumber()
+  const total = Math.max(0, trained.add(BattleDecimal.fromNumber(stageBonus)).floorToSafeInteger())
+  return {
+    effort: Number(effort),
+    scaled: Number(scaled),
+    levelBonus,
+    natureMultiplier,
+    afterNature,
+    stageBonus,
+    total,
+  }
 }
+
+const quarter = BattleDecimal.fromNumber(0.25)
+const two = BattleDecimal.fromNumber(2)
+const hundredth = BattleDecimal.fromNumber(0.01)
+const five = BattleDecimal.fromNumber(5)
+const ten = BattleDecimal.fromNumber(10)
 
 export interface EnhancementStage {
   id: string
