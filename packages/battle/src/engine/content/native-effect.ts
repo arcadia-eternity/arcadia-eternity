@@ -27,6 +27,7 @@ export const nativeEffectTriggers = Object.freeze([
   EffectTrigger.TurnStart,
   EffectTrigger.TurnEnd,
   EffectTrigger.OnBeforeAddMark,
+  EffectTrigger.OnCheckMarkTarget,
   EffectTrigger.OnAnyMarkAdded,
   EffectTrigger.OnRemoveMark,
   EffectTrigger.OnMarkCreated,

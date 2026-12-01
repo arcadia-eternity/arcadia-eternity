@@ -1,4 +1,5 @@
 import { afterOpponentSkill } from './skill-queries'
+import { opponentCanBeFrostbitten } from './status-targets'
 import { effectGroup, type EffectLoadingContext } from '@arcadia-eternity/battle/effect-loading'
 
 import {
@@ -32,7 +33,6 @@ export class BingchuantunEffects {
       .where(mark => mark.baseId === hanbingjianren.id)
       .apply(ops.removeMark())
     const opponentHasDongshang = opponentHasMark(DONGSHANG)
-    const opponentIsNotIce = targets.opponentActive.condition((_ctx, pets) => pets[0]?.element !== 'Ice')
 
     return defineEffects({
       /** 寒冰坚韧 (buff 3115): physical damage taken -25%, special damage taken -15%. */
@@ -94,7 +94,7 @@ export class BingchuantunEffects {
       effect_skill_consume_hanbingjianren_add_mark_opponent_dongshang: {
         triggers: [EffectTrigger.OnHit],
         priority: 0,
-        when: conditions.all(conditions.selfUsesSkill, ownerHasHanbingjianren, opponentIsNotIce),
+        when: conditions.all(conditions.selfUsesSkill, ownerHasHanbingjianren, opponentCanBeFrostbitten),
         apply: actions.sequence(targets.opponentActive.apply(ops.addMark(dongshang)), consumeHanbingjianren),
       },
       /**

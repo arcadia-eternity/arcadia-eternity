@@ -104,7 +104,11 @@ function collectEffectsFromContainers<T extends EffectTrigger>(
   const addedEffects = new Set<string>()
 
   effectContainers.forEach(container => {
-    if ('isActive' in container && (!container.isActive || ('isSuppressed' in container && container.isSuppressed)))
+    if (
+      'isActive' in container &&
+      (!container.isActive ||
+        (trigger !== EffectTrigger.OnCheckMarkTarget && 'isSuppressed' in container && container.isSuppressed))
+    )
       return
     if ('effects' in container && Array.isArray((container as any).effects)) {
       const containerEffects = container.getEffects ? container.getEffects(trigger) : container.effects
@@ -157,7 +161,7 @@ function matchesCondition(
 
 export function applyEffect<T extends EffectTrigger>(effect: Effect<T>, context: EffectContext<T>): void {
   const mark = context.source instanceof MarkInstanceImpl ? context.source : undefined
-  if (mark && (!mark.isActive || mark.isSuppressed)) return
+  if (mark && (!mark.isActive || (context.trigger !== EffectTrigger.OnCheckMarkTarget && mark.isSuppressed))) return
   const evaluation = getDamageEvaluation()
   const rollback = evaluation && evaluationSavepoint(evaluation, context.parent)
   try {

@@ -45,6 +45,7 @@ export type AllContext =
   | DefeatContext
   | HealContext
   | AddMarkContext
+  | MarkTargetContext
   | RemoveMarkContext
   | SwitchPetContext
   | RageContext
@@ -715,6 +716,21 @@ abstract class PendingMarkContext extends Context {
   }
 }
 
+/** The recipient being checked is never the owner of a mark that's still pending transfer. */
+export class MarkTargetContext extends Context {
+  readonly type = 'mark-target'
+  readonly battle: Battle
+  available = true
+
+  constructor(
+    parent: AddMarkContext | SwitchPetContext | EffectContext<EffectTrigger>,
+    readonly target: Pet | Battle,
+  ) {
+    super(parent)
+    this.battle = parent.battle
+  }
+}
+
 export class AddMarkContext extends PendingMarkContext {
   deferredDamage?: DeferredDamage
   public readonly instanceParams: MarkInstanceParams | undefined
@@ -979,6 +995,7 @@ type V1TriggerContextMap = {
   [EffectTrigger.TurnEnd]: TurnContext
 
   [EffectTrigger.OnBeforeAddMark]: AddMarkContext
+  [EffectTrigger.OnCheckMarkTarget]: MarkTargetContext
   [EffectTrigger.OnAnyMarkAdded]: AddMarkContext
   [EffectTrigger.OnRemoveMark]: RemoveMarkContext
   [EffectTrigger.OnMarkCreated]: AddMarkContext

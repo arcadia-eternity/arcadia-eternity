@@ -14,10 +14,77 @@ import {
 import { BattleMessageType, DamageType, type baseMarkId } from '@arcadia-eternity/const'
 import { expect, it, vi } from 'vitest'
 import { duringNextTurn, officialMark, petBattle, strike, waitTurn } from './original-pet-battle'
+import { transferMarks } from '../../src/engine/phase/MarkTransferPhase'
 
 const hasMark = (player: Player, id: string) => player.activePet.marks.some(mark => mark.baseId === id && mark.isActive)
 const findMark = (player: Player, id: string) =>
   player.activePet.marks.find(mark => mark.baseId === id && mark.isActive)
+
+it('a new mark can reuse a recipient rule without registering its ID, including on transfer', () => {
+  const { battle, owner, opponent } = petBattle('pet_laao', ['skill_paida'])
+  const seed = officialMark('mark_jisheng')
+  const base = new BaseMark(
+    'fixture/custom-seed' as baseMarkId,
+    seed.effects.filter(effect => effect.triggers.includes(EffectTrigger.OnCheckMarkTarget)),
+    seed.config,
+  )
+  const event = new EffectContext(new TurnContext(battle), EffectTrigger.TurnStart, owner.activePet.skills[0]!)
+  addMark(new AddMarkContext(event, owner.activePet, base))
+  expect(findMark(owner, base.id)).toBeUndefined()
+  addMark(new AddMarkContext(event, opponent.activePet, base))
+  const incoming = findMark(opponent, base.id)!
+  expect(incoming.owner).toBe(opponent.activePet)
+  incoming.isSuppressed = true
+  transferMarks(event, owner.activePet, incoming)
+  expect(findMark(owner, base.id)).toBeUndefined()
+  expect(findMark(opponent, base.id)).toBe(incoming)
+})
+
+it.each([
+  ['skill_hanbingtuxi', 'pet_boli', 'mark_dongshang'],
+  ['skill_huoyanpenshe', 'pet_huohuashou', 'mark_shaoshang'],
+])('%s deals damage but skips its status application against an immune target', (skill, species, id) => {
+  for (const target of [species, 'pet_abubu']) {
+    const { opponent, battle, use } = petBattle(
+      species,
+      [skill],
+      undefined,
+      undefined,
+      [],
+      [{ species: target, skills: ['skill_paida'] }],
+    )
+    vi.spyOn(battle, 'random').mockReturnValue(0)
+    const effects = vi.spyOn(battle, 'applyEffects')
+    const hp = opponent.activePet.currentHp
+    use(skill)
+    expect(opponent.activePet.currentHp).toBeLessThan(hp)
+    const attempted = effects.mock.calls.some(
+      ([context, trigger]) =>
+        trigger === EffectTrigger.OnBeforeAddMark && context instanceof AddMarkContext && context.baseMark.id === id,
+    )
+    expect(attempted).toBe(target !== species)
+    expect(hasMark(opponent, id)).toBe(target !== species)
+  }
+})
+
+it('分身术保留无法转移给草系的寄生，并转移其余异常', () => {
+  const { owner, opponent, battle, use } = petBattle(
+    'pet_dilan',
+    ['skill_fenshenshu'],
+    undefined,
+    undefined,
+    [],
+    [{ species: 'pet_laao', skills: ['skill_paida'] }],
+  )
+  const event = new EffectContext(new TurnContext(battle), EffectTrigger.TurnStart, owner.activePet.skills[0]!)
+  for (const id of ['mark_jisheng', 'mark_shaoshang'])
+    addMark(new AddMarkContext(event, owner.activePet, officialMark(id)))
+  use('skill_fenshenshu')
+  expect(hasMark(owner, 'mark_jisheng')).toBe(true)
+  expect(hasMark(opponent, 'mark_jisheng')).toBe(false)
+  expect(hasMark(owner, 'mark_shaoshang')).toBe(false)
+  expect(hasMark(opponent, 'mark_shaoshang')).toBe(true)
+})
 
 it.each([
   ['explicit stack', 0, 2, { defaultStacks: 3, maxStacks: 6 }, 0],
@@ -52,9 +119,11 @@ it('applies 30 stacks of Bleed when Curse expires and rolls Bleed', () => {
   expect(hasMark(opponent, 'mark_zuzhou')).toBe(true)
   expect(hasMark(opponent, bleed.id)).toBe(false)
 
-  const shuffle = vi
-    .spyOn(battle, 'shuffle')
-    .mockImplementation(marks => [...marks.filter(mark => mark === bleed), ...marks.filter(mark => mark !== bleed)])
+  const shuffle = vi.spyOn(battle, 'shuffle').mockImplementation(marks => {
+    expect(marks).toContain(officialMark('mark_nishui'))
+    expect(marks).toContain(bleed)
+    return [...marks.filter(mark => mark === bleed), ...marks.filter(mark => mark !== bleed)]
+  })
   try {
     for (let turn = 0; turn < 3; turn++) waitTurn(battle)
   } finally {
@@ -65,6 +134,22 @@ it('applies 30 stacks of Bleed when Curse expires and rolls Bleed', () => {
   const hp = opponent.activePet.currentHp
   waitTurn(battle)
   expect(opponent.activePet.currentHp).toBe(hp - 30)
+})
+
+it('诅咒对水系抽到溺水时不附加异常，也不重抽', () => {
+  const { battle, opponent, use } = petBattle('pet_abubu', ['skill_abuzuzhou'])
+  use('skill_abuzuzhou')
+  const drowning = officialMark('mark_nishui')
+  const shuffle = vi
+    .spyOn(battle, 'shuffle')
+    .mockImplementation(marks => [
+      ...marks.filter(mark => mark === drowning),
+      ...marks.filter(mark => mark !== drowning),
+    ])
+  for (let turn = 0; turn < 3; turn++) waitTurn(battle)
+  expect(shuffle.mock.calls.filter(([marks]) => marks.includes(drowning))).toHaveLength(1)
+  expect(hasMark(opponent, 'mark_zuzhou')).toBe(false)
+  expect(opponent.activePet.marks.filter(mark => mark.tags.includes('status'))).toHaveLength(0)
 })
 
 it('uses the explicit 60 stacks of Bleed from skill_lirenshabao', () => {

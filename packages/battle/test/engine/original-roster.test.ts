@@ -20,6 +20,22 @@ import { petBattle, strike, waitTurn } from './original-pet-battle'
 
 const endpointRng = new GameRng(0)
 
+it.each([
+  ['pet_laao', false],
+  ['pet_dilan', true],
+] as const)('寄生种子命中 %s 后的寄生状态为 %s', (species, expected) => {
+  const { opponent, use } = petBattle(
+    'pet_laao',
+    ['skill_jishengzhongzi'],
+    undefined,
+    undefined,
+    [],
+    [{ species, skills: ['skill_paida'] }],
+  )
+  use('skill_jishengzhongzi')
+  expect(opponent.activePet.marks.some(mark => mark.baseId === 'mark_jisheng')).toBe(expected)
+})
+
 it('喷火命中后降低特防，不改变特攻', () => {
   const { battle, opponent, use } = petBattle('pet_huohuashou', ['skill_penhuo'])
   vi.spyOn(battle, 'random').mockReturnValue(0)

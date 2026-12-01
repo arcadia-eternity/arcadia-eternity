@@ -80,6 +80,7 @@ export type DamageContext = EffectView<Events.DamageContext>
 export type HealContext = EffectView<Events.HealContext>
 export type RageContext = EffectView<Events.RageContext>
 export type AddMarkContext = EffectView<Events.AddMarkContext>
+export type MarkTargetContext = EffectView<Events.MarkTargetContext>
 export type RemoveMarkContext = EffectView<Events.RemoveMarkContext>
 export type ConsumeStackContext = EffectView<Events.ConsumeStackContext>
 export type StackContext = EffectView<Events.StackContext>

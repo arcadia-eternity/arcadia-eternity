@@ -4,6 +4,7 @@ import type { DeferredDamageOptions } from '../../phase/skill'
 import type { EffectDamageOptions, TriggerContextMap } from '../../context'
 import type {
   AddMarkContext,
+  MarkTargetContext,
   EffectContext,
   StackContext,
   ConsumeStackContext,
@@ -414,7 +415,13 @@ export declare const ops: {
 
   /** Cancel a pending skill, mark application, rage change, stack consumption or outer effect; no rollback of prior writes. */
   readonly disableContext: () => Operator<
-    UseSkillContext | AddMarkContext | HealContext | RageContext | ConsumeStackContext | EffectContext<EffectTrigger>
+    | UseSkillContext
+    | AddMarkContext
+    | MarkTargetContext
+    | HealContext
+    | RageContext
+    | ConsumeStackContext
+    | EffectContext<EffectTrigger>
   >
   /** Restore the configured duration on active, timed marks. */
   readonly refreshMarkDuration: () => Operator<MarkInstance>

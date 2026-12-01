@@ -13,6 +13,7 @@ import {
   type EffectFrame,
 } from '@arcadia-eternity/battle/authoring'
 import { requireMark, ownerHasMark, opponentHasMark } from './mark-queries'
+import { opponentCanBeFrostbitten } from './status-targets'
 export const generatedCompoundActionDependencies = Object.freeze([
   'mark_anyinglingyu',
   'mark_anzhilingyu',
@@ -329,7 +330,7 @@ export class CompoundActionsGeneratedEffects {
         priority: 0,
         when: conditions.all(
           conditions.selfUsesSkill,
-          targets.opponentActive.condition((_ctx, pets) => pets[0]?.element !== 'Ice'),
+          opponentCanBeFrostbitten,
           ownerHasMark('mark_dongqifuti'),
           conditions.chance(values.choose(ownerHasMark('mark_dongqifuti'), 70, 10)),
         ),
@@ -403,11 +404,7 @@ export class CompoundActionsGeneratedEffects {
       effect_skill_consume_huanxiang_add_mark_opponent_dongshang: {
         triggers: [EffectTrigger.OnHit],
         priority: 0,
-        when: conditions.all(
-          conditions.selfUsesSkill,
-          ownerHasMark('mark_huanxiang'),
-          targets.opponentActive.condition((_ctx, pets) => pets[0]?.element !== 'Ice'),
-        ),
+        when: conditions.all(conditions.selfUsesSkill, ownerHasMark('mark_huanxiang'), opponentCanBeFrostbitten),
         apply: actions.sequence(
           targets.ownerMarks.where(mark => mark.baseId === 'mark_huanxiang').apply(ops.consumeStacks(1)),
           targets.opponentActive.apply(ops.addMark(resolved.get('mark_dongshang')!)),

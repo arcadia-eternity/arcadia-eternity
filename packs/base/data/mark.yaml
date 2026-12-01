@@ -214,6 +214,7 @@
   tags:
     - status
   effect:
+    - effect_mark_require_non_water_target
     - effect_mark_turn_damage
     - effect_mark_reduce_accuracy_10
 - id: mark_shaoshang
@@ -221,6 +222,7 @@
   tags:
     - status
   effect:
+    - effect_mark_require_non_fire_target
     - effect_mark_turn_damage
     - effect_mark_decrease_atk
 - id: mark_dongshang
@@ -228,6 +230,7 @@
   tags:
     - status
   effect:
+    - effect_mark_require_non_ice_target
     - effect_mark_turn_damage
     - effect_mark_decrease_spa
 - id: mark_zhongdu
@@ -275,6 +278,7 @@
     destroyable: true
     keepOnSwitchOut: false
   effect:
+    - effect_mark_require_non_grass_target
     - effect_mark_absorb_hp_to_opponent
 - id: mark_manxingduyao
   tags:
@@ -296,6 +300,8 @@
 - id: mark_chanrao
 - id: mark_ranshao
 - id: mark_ganlie
+  effect:
+    - effect_mark_require_non_wind_target
 - id: mark_shashi
 - id: mark_xingshi
 - id: mark_shixue
