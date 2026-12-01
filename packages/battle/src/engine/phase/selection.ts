@@ -1,7 +1,19 @@
-import { BattleMessageType } from '@arcadia-eternity/const'
-import { InteractivePhase } from './base'
-import { Context } from '../context'
+import { BattleMessageType, EffectTrigger } from '@arcadia-eternity/const'
+import { ContextPhase, InteractivePhase } from './base'
+import { Context, DetermineSelectionsContext } from '../context'
 import type { Battle } from '../battle'
+import type { Player } from '../player'
+
+export class DetermineSelectionsPhase extends ContextPhase<DetermineSelectionsContext> {
+  constructor(battle: Battle, player: Player) {
+    super(new DetermineSelectionsContext(battle, player, player.getSelectionCandidates()))
+  }
+
+  protected executeOperation(): void {
+    this.battle.applyEffects(this.event, EffectTrigger.OnDetermineSelections)
+    this.event.player.setDisabledSelections(this.event.disabledOptions)
+  }
+}
 
 /**
  * SelectionContext for player selection phase
@@ -37,6 +49,9 @@ export class SelectionPhase extends InteractivePhase<SelectionContext> {
     if (!this.restored) {
       // Clear previous selections
       this.battle.clearSelections()
+      for (const player of [this.battle.playerA, this.battle.playerB]) {
+        this.battle.phaseManager.run(new DetermineSelectionsPhase(this.battle, player))
+      }
 
       this.battle.timerManager.startNewTurn([this.battle.playerA.id, this.battle.playerB.id])
 

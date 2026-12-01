@@ -16,6 +16,7 @@ import {
   type DamageResult,
   type DamageTraceEntry,
   type DamagePayment,
+  type PlayerSelection,
 } from '@arcadia-eternity/const'
 import type { Battle } from './battle'
 import { BaseMark, BaseStatLevelMark, type MarkInstance } from './mark'
@@ -38,6 +39,7 @@ export abstract class Context {
 export type AllContext =
   | Battle
   | TurnContext
+  | DetermineSelectionsContext
   | UseSkillContext
   | DamageContext
   | DefeatContext
@@ -50,6 +52,29 @@ export type AllContext =
   | ConsumeStackContext
   | TransformContext
   | EffectContext<EffectTrigger>
+
+export class DetermineSelectionsContext extends Context {
+  readonly type = 'determine-selections'
+  readonly options: readonly Readonly<PlayerSelection>[]
+  private readonly disabled = new Set<Readonly<PlayerSelection>>()
+
+  constructor(
+    public readonly battle: Battle,
+    public readonly player: Player,
+    options: PlayerSelection[],
+  ) {
+    super(battle)
+    this.options = Object.freeze(options.map(option => Object.freeze({ ...option })))
+  }
+
+  disable(predicate: (option: Readonly<PlayerSelection>) => boolean): void {
+    for (const option of this.options.filter(predicate)) this.disabled.add(option)
+  }
+
+  get disabledOptions(): PlayerSelection[] {
+    return [...this.disabled]
+  }
+}
 
 export type PetTurnData = {}
 export class TurnContext extends Context {
@@ -927,6 +952,7 @@ export class ConsumeStackContext extends PendingMarkContext {
 
 type V1TriggerContextMap = {
   [EffectTrigger.OnBattleStart]: Battle
+  [EffectTrigger.OnDetermineSelections]: DetermineSelectionsContext
 
   [EffectTrigger.BeforeSort]: UseSkillContext
   [EffectTrigger.BeforeUseSkillCheck]: UseSkillContext

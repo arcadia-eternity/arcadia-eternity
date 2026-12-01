@@ -71,6 +71,7 @@ export type ParameterCatalog = EffectView<EngineParameters>
 export type Context = EffectView<Events.Context>
 export type AllContext = EffectView<Events.AllContext>
 export type TurnContext = EffectView<Events.TurnContext>
+export type DetermineSelectionsContext = EffectView<Events.DetermineSelectionsContext>
 export type DefeatContext = EffectView<Events.DefeatContext>
 export type TransformContext = EffectView<Events.TransformContext>
 export type EffectContext<T extends EffectTrigger> = EffectView<Events.EffectContext<T>>

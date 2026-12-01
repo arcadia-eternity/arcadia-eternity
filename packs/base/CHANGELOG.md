@@ -1,5 +1,17 @@
 # Changelog
 
+## [6.1.0](https://github.com/arcadia-eternity/arcadia-eternity/compare/data-pack-base-v6.0.0...data-pack-base-v6.1.0) (2026-12-01)
+
+
+### ✨ Features
+
+* **base:** add skill and switch selection restrictions ([788bf83](https://github.com/arcadia-eternity/arcadia-eternity/commit/788bf836bb78ab7b9a122528e2e276583c9c2ee5))
+
+
+### 🐛 Bug Fixes
+
+* **base:** keep experimental selection restrictions in battle fixtures ([9c92c4f](https://github.com/arcadia-eternity/arcadia-eternity/commit/9c92c4f4178ba55a862ef246c86888c52d1675e4))
+
 ## [6.0.0](https://github.com/arcadia-eternity/arcadia-eternity/compare/data-pack-base-v5.2.1...data-pack-base-v6.0.0) (2026-12-01)
 
 

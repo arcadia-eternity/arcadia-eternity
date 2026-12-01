@@ -247,6 +247,7 @@ export function generateSdkReference(ts, dependencyAnchor) {
     const eventRead = {
       Battle: 'currentTurn',
       TurnContext: 'battle.currentTurn',
+      DetermineSelectionsContext: 'player.id',
       UseSkillContext: 'actualTarget?.id',
       DamageContext: 'target.currentHp',
       DefeatContext: 'killer?.id',

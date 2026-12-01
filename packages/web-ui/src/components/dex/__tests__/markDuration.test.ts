@@ -6,17 +6,32 @@ import MarkDetail from '../MarkDetail.vue'
 
 const fixture = vi.hoisted(() => ({ id: '', marks: {} as Record<string, unknown> }))
 vi.mock('vue-router', () => ({ useRoute: () => ({ params: { id: fixture.id } }) }))
-vi.mock('i18next-vue', () => ({ useTranslation: () => ({ i18next: { t: (key: string) => key } }) }))
+vi.mock('i18next-vue', () => ({
+  useTranslation: () => ({ i18next: { t: (key: string) => (key === 'dex.markDetail.unlimited' ? '无限制' : key) } }),
+}))
 vi.mock('@/stores/resource', () => ({ useResourceStore: () => ({ loaded: true, getMarkImage: () => '' }) }))
 vi.mock('@/stores/gameData', () => ({ useGameDataStore: () => ({ loaded: true, marks: { byId: fixture.marks } }) }))
 
-it('shows distinct expiry rules beside the same duration on both Dex surfaces', async () => {
-  for (const [id, durationClock, rule] of [
-    ['mark_guanghuizhiying', { kind: 'globalRound', start: 'nextRound' }, '从施加或刷新后的下一回合末起扣。'],
-    ['legacy', undefined, '回合末扣时，施加或刷新当回合也可计入。'],
-    ['explicit-round', { kind: 'globalRound' }, '回合末扣时，施加或刷新当回合也可计入。'],
+it('shows only the relevant pet presence hint on both Dex surfaces', async () => {
+  for (const [id, durationClock, persistent, duration, hint] of [
+    [
+      'mark_guanghuizhiying',
+      { kind: 'globalRound', start: 'nextRound' },
+      false,
+      '1 回合',
+      '精灵印记仅在持有者在场时计时',
+    ],
+    ['legacy', undefined, false, '1 回合', '精灵印记仅在持有者在场时计时'],
+    [
+      'player-action',
+      { kind: 'playerAction', bind: 'source' },
+      false,
+      '施加方玩家行动机会 1 次',
+      '精灵印记在持有者下场后仍计时',
+    ],
+    ['permanent', undefined, true, undefined, undefined],
   ] as const) {
-    const mark = validateMark({ id, config: { duration: 1, persistent: false, durationClock } })
+    const mark = validateMark({ id, config: { duration: 1, persistent, durationClock } })
     fixture.id = id
     fixture.marks[id] = mark
     const card = shallowMount(DexCard, { props: { item: mark, type: 'marks' } })
@@ -24,8 +39,13 @@ it('shows distinct expiry rules beside the same duration on both Dex surfaces', 
     try {
       await flushPromises()
       for (const view of [card, detail]) {
-        expect(view.text()).toContain('1 回合')
-        expect(view.text()).toContain(`${rule}精灵印记仅在持有者在场时扣减。扣至 0 时进行到期结算。`)
+        if (duration) expect(view.text()).toContain(duration)
+        if (hint) expect(view.text()).toContain(hint)
+        else expect(view.text()).not.toMatch(/计时|流逝/)
+      }
+      if (persistent) {
+        expect(card.text()).toContain('永久')
+        expect(detail.text()).toContain('无限制')
       }
     } finally {
       card.unmount()

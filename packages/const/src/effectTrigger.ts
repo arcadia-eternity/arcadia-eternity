@@ -3,6 +3,8 @@
 export enum EffectTrigger {
   /** 对战进入进行中状态并发出开战消息后触发。父对象是本场 Battle。 */
   OnBattleStart = 'OnBattleStart',
+  /** 发出行动或换宠请求前，针对本次需要选择的玩家禁用候选项。 */
+  OnDetermineSelections = 'OnDetermineSelections',
 
   /** 为已选技能创建出招上下文后、排列行动顺序前触发。 */
   BeforeSort = 'BeforeSort',

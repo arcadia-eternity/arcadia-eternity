@@ -23,7 +23,7 @@ import type {
   ParameterCatalog,
   EffectView,
 } from './domain'
-import type { Category, EffectTrigger, Element } from '@arcadia-eternity/const'
+import type { Category, EffectTrigger, Element, PlayerSelection } from '@arcadia-eternity/const'
 import type { NativeEffectTrigger } from '../native-effect'
 import type { DamageFractionInput } from './damage-fraction'
 import type { DamagePointsInput } from './damage-points'
@@ -112,6 +112,7 @@ interface FrameServices {
       value: EffectStateValues[K],
     ) => void
     readonly modifyDamage: (event: DamageContext, change: { delta: number; percent: number }) => void
+    readonly disableSelections: (predicate: (option: Readonly<PlayerSelection>) => boolean) => void
   }
 }
 

@@ -164,6 +164,7 @@
     - exceptional
   effect:
     - effect_mark_taunt
+    - effect_mark_disable_owner_status_skill_selection
 - id: mark_jingu
   config:
     <<: *status_config

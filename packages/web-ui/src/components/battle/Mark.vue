@@ -42,6 +42,11 @@ const description = computed(() =>
   }),
 )
 const duration = computed(() => props.mark.duration ?? -1)
+const configuredDuration = computed(() => props.mark.config.duration ?? markData.value?.config?.duration)
+const dimIcon = computed(() => {
+  const configured = configuredDuration.value
+  return !props.mark.config.persistent && duration.value === 1 && (configured === undefined || configured > 1)
+})
 const durationClock = computed(() => props.mark.durationClock ?? props.mark.config.durationClock)
 const durationText = computed(() => {
   const remaining = formatMarkDuration(duration.value, durationClock.value, props.mark.config.persistent, props.replay)
@@ -57,11 +62,14 @@ const durationRule = computed(() =>
   ),
 )
 const durationDescriptionId = useId()
+const durationDescription = computed(() =>
+  durationRule.value ? `${durationText.value}。${durationRule.value}` : durationText.value,
+)
 </script>
 
 <template>
   <div ref="rootEl" class="relative inline-block overflow-visible group" data-tooltip-parent>
-    <span :id="durationDescriptionId" class="sr-only">{{ durationText }}。{{ durationRule }}</span>
+    <span :id="durationDescriptionId" class="sr-only">{{ durationDescription }}</span>
     <Tooltip
       interactive
       portal
@@ -84,7 +92,7 @@ const durationDescriptionId = useId()
             :src="image"
             class="battle-mark__icon object-contain transition-opacity duration-200 ease-in-out pointer-events-none"
             :alt="name"
-            :class="{ 'opacity-50': !mark.config.persistent && duration == 1 }"
+            :class="{ 'opacity-50': dimIcon }"
           />
           <div v-if="mark.config.stackable && (mark.config.maxStacks ?? 1) > 1" class="battle-mark__stack">
             {{ stackText }}
@@ -101,7 +109,7 @@ const durationDescriptionId = useId()
         class="text-sm text-gray-200 leading-relaxed mb-3 prose prose-invert max-w-none"
       />
       <div class="text-xs text-gray-400 mt-2">{{ durationText }}</div>
-      <div class="mt-1 text-xs text-gray-300">{{ durationRule }}</div>
+      <div v-if="durationRule" class="mt-1 text-xs text-gray-300">{{ durationRule }}</div>
     </Tooltip>
   </div>
 </template>

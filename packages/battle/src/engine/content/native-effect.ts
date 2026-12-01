@@ -5,6 +5,7 @@ import { Effect } from '../effect'
 /** Only triggers with a concrete applyEffects dispatch site belong here. */
 export const nativeEffectTriggers = Object.freeze([
   EffectTrigger.OnBattleStart,
+  EffectTrigger.OnDetermineSelections,
   EffectTrigger.BeforeSort,
   EffectTrigger.BeforeUseSkillCheck,
   EffectTrigger.AfterUseSkillCheck,

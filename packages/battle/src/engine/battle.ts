@@ -32,6 +32,7 @@ import mitt from 'mitt'
 import { PhaseManager, BattleStartPhase, BattleLoopPhase, SelectionPhase, BattleSwitchPhase } from './phase'
 import { sampleBattleInteger, sampleBattleRandom } from './phase/damage'
 import { EffectExecutionPhase } from './phase/effectExecution'
+import { SynchronousPhase } from './phase/base'
 import { TimerManager } from './timer'
 import { TransformationSystem } from './transformation'
 import { createChildLogger } from './logger'
@@ -507,9 +508,12 @@ export class Battle extends Context {
 
   public setSelection(selection: PlayerSelection): boolean {
     this.assertRunning()
+    // Effect messages are observable while the input window is still being prepared.
+    const phase = this.phaseManager.getCurrentPhase()
+    if (phase instanceof SynchronousPhase) return false
     const player = [this.playerA, this.playerB].find(p => p.id === selection.player)
     if (!player || !player.canSelect(selection)) return false
-    player.selection = selection
+    player.selection = { ...selection }
     this.actionLog.push({
       sequence: this.actionLog.length,
       turn: this.currentTurn,
