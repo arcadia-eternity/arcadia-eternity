@@ -64,6 +64,8 @@ jobs:
       - uses: ./.github/actions/install-ci-dependencies
       - name: Build battle dependency graph
         run: pnpm --filter @arcadia-eternity/battle... --filter @arcadia-eternity/data-pack-base... --filter @arcadia-eternity/pack-loader... run build
+      - name: Typecheck schema and authoring fixtures
+        run: pnpm --filter @arcadia-eternity/schema typecheck
       - name: Lint workspace sources
         run: pnpm lint:workspace
       - name: Verify trusted capability build identities

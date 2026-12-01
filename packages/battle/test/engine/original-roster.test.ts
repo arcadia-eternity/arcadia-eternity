@@ -10,12 +10,15 @@ import {
   executeTurnOperation,
   SwitchPetPhase,
   DamageContext,
+  GameRng,
   SwitchPetContext,
   TurnContext,
   UseSkillContext,
 } from '@arcadia-eternity/battle/engine'
 import { describe, expect, it, vi } from 'vitest'
 import { petBattle, strike, waitTurn } from './original-pet-battle'
+
+const endpointRng = new GameRng(0)
 
 it('喷火命中后降低特防，不改变特攻', () => {
   const { battle, opponent, use } = petBattle('pet_huohuashou', ['skill_penhuo'])
@@ -759,14 +762,17 @@ it.each([
   [50, 2],
 ])('紫电连斩在对手怒气 %i 时打 %i 击', (rage, hits) => {
   const { battle, opponent, use } = petBattle('pet_zidian', ['skill_zidianlianzhan'])
-  vi.spyOn(battle, 'randomInt').mockImplementation((_, high) => high)
+  vi.spyOn(battle, 'randomInt').mockImplementation((_, high) => endpointRng.nextInt(high, high))
   opponent.currentRage = rage
   expect(use('skill_zidianlianzhan').multihitResult).toBe(hits)
 })
 
 it.each(['min', 'max'] as const)('手舞足蹈按清醒、微醉、烂醉分别结算连击（%s）', endpoint => {
   const { battle, opponent, use } = petBattle('pet_pangpangtuo', ['skill_shouwuzudao', 'skill_yinjiu'])
-  vi.spyOn(battle, 'randomInt').mockImplementation((low, high) => (endpoint === 'min' ? low : high))
+  vi.spyOn(battle, 'randomInt').mockImplementation((low, high) => {
+    const count = endpoint === 'min' ? low : high
+    return endpointRng.nextInt(count, count)
+  })
   const hp = opponent.activePet.currentHp
   for (const [index, hits] of (endpoint === 'min' ? [1, 2, 3] : [1, 3, 5]).entries()) {
     if (index > 0) use('skill_yinjiu')
@@ -811,7 +817,7 @@ it.each([
   ['pet_xiaoemo', 'skill_emoqiyue', 'skill_diyuzhiyu', 2, 4],
 ] as const)('%s 使用 %s 后，%s 能打出条件连击上限', (species, setup, move, baseHits, hits) => {
   const { battle, opponent, use } = petBattle(species, [setup, move])
-  vi.spyOn(battle, 'randomInt').mockImplementation((_, high) => high)
+  vi.spyOn(battle, 'randomInt').mockImplementation((_, high) => endpointRng.nextInt(high, high))
   const hp = opponent.activePet.currentHp
   expect(use(move).multihitResult).toBe(baseHits)
   opponent.activePet.currentHp = hp

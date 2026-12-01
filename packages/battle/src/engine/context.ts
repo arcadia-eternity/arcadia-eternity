@@ -24,6 +24,7 @@ import { Player } from './player'
 import { SkillInstance } from './skill'
 import type { Effect } from './effect'
 import { createChildLogger } from './logger'
+import type { AuthoredMultihit, IntegerHitCounts, Multihit } from './multihit'
 
 export abstract class Context {
   readonly type: string = 'base'
@@ -95,7 +96,8 @@ export class UseSkillContext extends Context {
     priority: number
   }[] = []
 
-  multihit: [number, number] | number = 1
+  /** Runtime state may carry a legacy fractional count. Use setMultihit for typed authoring. */
+  multihit: Multihit = 1
 
   available: boolean = true
 
@@ -103,6 +105,7 @@ export class UseSkillContext extends Context {
   private targetOverride?: Pet
   hitResult: boolean = false
   crit: boolean = false
+  /** Resolved runtime total, including legacy content and effect values. */
   multihitResult = 1
   /** One-based loop cursor; advances past the resolved total on completion, but not on a miss. */
   currentHitCount = 1
@@ -265,6 +268,12 @@ export class UseSkillContext extends Context {
     this.critRate = Math.max(0, Math.min(this.critRate + delta, 100))
   }
 
+  /** Author the initial count or endpoints before resolving the total. */
+  setMultihit<const H extends Multihit>(hit: AuthoredMultihit<H>) {
+    this.multihit = hit
+  }
+
+  addMultihitResult<const N extends number>(delta: N & NoInfer<IntegerHitCounts<N>>): void
   addMultihitResult(delta: number) {
     this.multihitResult += delta
   }

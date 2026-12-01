@@ -88,6 +88,7 @@ export const ParameterCatalog: new (...args: ConstructorParameters<typeof HostPa
   HostParameters
 export { parameterAddress, defineParameter } from './src/engine/content/parameters'
 export type * from './src/engine/content/authoring/contracts'
+export type { RolledHitCount } from './src/engine/multihit'
 export type { EffectFrame as NativeEffectContext } from './src/engine/content/authoring/contracts'
 export {
   damageFraction,

@@ -63,11 +63,15 @@ import { getEffectState, setEffectState } from '../effect-state'
 import type { EngineValue } from './domain'
 
 type HostArgument<T> = T extends C.Value<infer V, infer P> ? C.Value<EngineValue<V>, P> : EngineValue<T>
+type LegacyMultihitOperator = (input: Parameters<typeof C.ops.addPower>[0]) => C.Operator<UseSkillContext>
+type MultihitOperatorName = 'addMultihitResult' | 'setMultihit'
 type OperatorFactories = {
-  [K in keyof typeof C.ops]: (typeof C.ops)[K] extends (...args: infer A) => C.Operator<infer V, infer F>
+  [K in Exclude<keyof typeof C.ops, MultihitOperatorName>]: (typeof C.ops)[K] extends (
+    ...args: infer A
+  ) => C.Operator<infer V, infer F>
     ? (...args: { [I in keyof A]: HostArgument<A[I]> }) => C.Operator<EngineValue<V>, F>
     : never
-}
+} & Record<MultihitOperatorName, LegacyMultihitOperator>
 type Frame = C.EffectFrame
 type Reader = (ctx: Frame) => unknown
 type BoundReader = (ctx: Frame, evaluation: Evaluation) => { value: unknown; anchor: string }
@@ -1112,7 +1116,12 @@ const operatorFactories: OperatorFactories = {
       event.minimumTypeMultiplier = Math.max(event.minimumTypeMultiplier ?? 0, value)
     }),
   addCritRate: input => modifySkillValues(input, (event, amount) => event.addCritRate(amount)),
-  addMultihitResult: input => modifySkillValues(input, (event, amount) => event.addMultihitResult(amount)),
+  addMultihitResult: input =>
+    modifySkillValues(input, (event, amount) => {
+      // The JS SDK retains its historical numeric behavior for old effects.
+      const legacyEvent = event as { addMultihitResult(delta: number): void }
+      legacyEvent.addMultihitResult(amount)
+    }),
   setMultihit: input =>
     modifySkillValues(
       input,

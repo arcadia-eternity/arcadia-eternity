@@ -67,3 +67,25 @@ export const SpeciesDefinitionSchema = Type.Omit(SpeciesSchema, ['presentation']
 export const SpeciesDataSetSchema = Type.Array(SpeciesDefinitionSchema)
 
 export type SpeciesDataSet = Static<typeof SpeciesDataSetSchema>
+
+// Large integer literals use positive-exponent notation in their canonical strings.
+type IntegerLiteral<Value extends number> = Value extends number
+  ? `${Value}` extends `${bigint}` | `${number}e+${number}`
+    ? Value
+    : never
+  : never
+
+/**
+ * Check a literal species definition with `definition satisfies SpeciesAuthorInput<typeof definition>`.
+ * Preserve its literals with `as const satisfies SpeciesDataSet[number]` when declaring it.
+ * This contract requires integer literals for `num` and learnable skill levels.
+ */
+export type SpeciesAuthorInput<Definition extends SpeciesDataSet[number]> = Omit<
+  SpeciesDataSet[number],
+  'num' | 'learnable_skills'
+> & {
+  num: IntegerLiteral<Definition['num']>
+  learnable_skills: (Omit<LearnableSkill, 'level'> & {
+    level: IntegerLiteral<Definition['learnable_skills'][number]['level']>
+  })[]
+}

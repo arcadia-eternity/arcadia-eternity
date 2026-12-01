@@ -3,6 +3,7 @@ import { effectGroup, type EffectLoadingContext } from '@arcadia-eternity/battle
 import { skillDamageBonus, physicalOrSpecialDamage } from './damage-conditions'
 import { activeOwnerMarks, requireMark } from './mark-queries'
 import { opponentHasElement } from './skill-queries'
+import { legacyMultihit } from './legacy-multihit'
 
 const RESERVE = 'mark_chubeixiang'
 const ILLUM = 'mark_zhaomingdan'
@@ -68,7 +69,7 @@ export class KelipuEffects {
       triggers: [EffectTrigger.BeforeMultiHit] as const,
       priority: 0,
       when: conditions.selfUsesSkill,
-      apply: contexts.skillUse.apply(ops.addMultihitResult(reserveCount)),
+      apply: contexts.skillUse.apply(legacyMultihit.addMultihitResult(reserveCount)),
     }
 
     const buriedOnSwitchIn = {

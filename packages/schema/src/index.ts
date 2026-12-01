@@ -15,4 +15,5 @@ export * from './assets'
 export * from './presentation'
 export * from './uiMetadata'
 
+export { definePet, defineTeam } from './team'
 export * from './teamPreset'

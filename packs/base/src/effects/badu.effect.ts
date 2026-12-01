@@ -14,6 +14,7 @@ import { effectGroup, type EffectLoadingContext } from '@arcadia-eternity/battle
 import { reflectedHalfHpLoss } from './damage-benefits.effect'
 import { skillDamageBonus, specialDamage, physicalOrSpecialDamage, isPhysicalOrSpecial } from './damage-conditions'
 import { defensePowerBonus, defenseHitCount } from './defense-scaling'
+import { legacyMultihit } from './legacy-multihit'
 import { requireMark } from './mark-queries'
 
 const LINGGUI = 'mark_badu_shihunlinggui'
@@ -87,7 +88,7 @@ export class BaduEffects {
         when: conditions.selfUsesSkill,
         apply: ctx => {
           const hits = defenseHitCount(ctx.read(specialDefense) ?? 0)
-          contexts.skillUse.apply(ops.setMultihit(hits))(ctx)
+          contexts.skillUse.apply(legacyMultihit.setMultihit(hits))(ctx)
         },
       },
       effect_skill_raise_spd_1_stage_10_percent: {

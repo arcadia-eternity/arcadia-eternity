@@ -1,4 +1,5 @@
-import { BaseSkill, Effect } from '../../index'
+import { Effect } from '../../index'
+import { BaseSkillFromContent, type BaseSkill } from '../../skill'
 import { EffectTrigger, type baseSkillId, type effectId } from '@arcadia-eternity/const'
 import { SkillSchema } from '../schema/skill'
 import { fromZodError } from 'zod-validation-error'
@@ -37,7 +38,7 @@ export class SkillParser {
       })
     }
 
-    return new BaseSkill(
+    return new BaseSkillFromContent(
       validated.id as baseSkillId,
       validated.category,
       validated.element,

@@ -19,6 +19,8 @@ import { Pet } from '../pet'
 import { evaluateEventMagnitude } from '../modifierMath'
 import { changeRage } from './rage'
 import type { Battle, BattleRng } from '../battle'
+import type { RolledHitCount } from '../multihit'
+import type { BattleRandomSample } from '../rng'
 import { SkillInstance } from '../skill'
 import { notifyHeal, prepareHeal } from './heal'
 
@@ -510,11 +512,11 @@ export function isReplacementTrigger(trigger: EffectTrigger): boolean {
 }
 
 interface SamplingScope {
-  readonly samples: number[]
+  readonly samples: BattleRandomSample[]
   index: number
 }
 
-const samplesByDamage = new WeakMap<DamageContext, Map<string, number[]>>()
+const samplesByDamage = new WeakMap<DamageContext, Map<string, BattleRandomSample[]>>()
 const active = new WeakMap<Battle, SamplingScope>()
 
 /** Rechecking a candidate after redirection reads the same random draws, while its target and amounts stay live. */
@@ -547,16 +549,17 @@ export function runReplacementSample<T>(
   }
 }
 
-export function sampleBattleRandom(battle: Battle, rng: BattleRng): number {
+export function sampleBattleRandom(battle: Battle, rng: BattleRng): BattleRandomSample {
   const scope = active.get(battle)
   if (!scope) return rng.next()
   if (scope.index === scope.samples.length) scope.samples.push(rng.next())
   return scope.samples[scope.index++]
 }
 
-export function sampleBattleInteger(battle: Battle, rng: BattleRng, min: number, max: number): number {
+export function sampleBattleInteger(battle: Battle, rng: BattleRng, min: number, max: number): RolledHitCount {
   if (!active.has(battle)) return rng.nextInt(min, max)
   if (!Number.isSafeInteger(min) || !Number.isSafeInteger(max) || min > max || !Number.isSafeInteger(max - min + 1))
     throw new Error('Invalid RNG integer range')
-  return min + Math.floor(sampleBattleRandom(battle, rng) * (max - min + 1))
+  // The replay cache holds unit draws, so the floor produces an integer offset.
+  return (min + Math.floor(sampleBattleRandom(battle, rng) * (max - min + 1))) as RolledHitCount
 }

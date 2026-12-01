@@ -28,6 +28,7 @@ import type { NativeEffectTrigger } from '../native-effect'
 import type { DamageFractionInput } from './damage-fraction'
 import type { DamagePointsInput } from './damage-points'
 import type { StageDeltaInput, StageLevelInput } from './stages'
+import type { IntegerHitCounts, RolledHitCount } from '../../multihit'
 
 export type EventMap = { [K in NativeEffectTrigger]: EffectView<TriggerContextMap[K]> }
 export type Trigger = keyof EventMap
@@ -284,7 +285,7 @@ export declare const bindings: {
 }
 export declare const values: {
   /** Inclusive safe-integer bounds; draw once on each immediate read, never in a persistent plan. */
-  readonly randomInt: (min: number, max: number) => Value<number>
+  readonly randomInt: (min: number, max: number) => Value<RolledHitCount>
 
   /** Read left then right once, including an absent left; project only when both exist. */
   readonly combine: <A, B, R, PA extends Presence, PB extends Presence>(
@@ -306,7 +307,7 @@ type SelectedNumber<I extends NumericInput> = I extends number
 type DefaultedNumericInput = NumericInput | Value<number | undefined, Presence>
 type StageStrategy = 'none' | 'all' | 'positive' | 'negative'
 type PowerInput = NumericInput | Value<readonly number[], Presence>
-type SelectedLevel<I extends PowerInput> =
+type SelectedPowerNumber<I extends PowerInput> =
   I extends Value<readonly (infer N extends number)[], Presence> ? N : SelectedNumber<Extract<I, NumericInput>>
 export declare const ops: {
   readonly deferSkillDamage: (
@@ -385,7 +386,7 @@ export declare const ops: {
   readonly setMarkStack: (amount: PowerInput) => Operator<AddMarkContext>
   /** Read once and cycle signed integer levels across pending stat-stage marks, synchronizing their stack magnitudes. */
   readonly setStatLevelMarkLevel: <const I extends PowerInput>(
-    amount: I & NoInfer<[SelectedLevel<I>] extends [StageLevelInput<SelectedLevel<I>>] ? unknown : never>,
+    amount: I & NoInfer<[SelectedPowerNumber<I>] extends [StageLevelInput<SelectedPowerNumber<I>>] ? unknown : never>,
   ) => Operator<AddMarkContext>
   readonly setMarkMaxStack: (amount: PowerInput) => Operator<AddMarkContext>
   /** Read once; configure transfer to the incoming pet, independently of keepOnSwitchOut. */
@@ -393,10 +394,14 @@ export declare const ops: {
   readonly amplifyPower: (amount: PowerInput) => Operator<UseSkillContext>
   /** Read once per selected skill context and apply every supplied value in order, clamping each update. */
   readonly addCritRate: (amount: PowerInput) => Operator<UseSkillContext>
-  /** Read per context; add every supplied number to the currently resolved hit count. */
-  readonly addMultihitResult: (amount: PowerInput) => Operator<UseSkillContext>
-  /** Read per context; set the initial scalar hit count from the first value. Empty input skips. */
-  readonly setMultihit: (amount: PowerInput) => Operator<UseSkillContext>
+  /** Read per context; add every supplied integer to the currently resolved hit count. */
+  readonly addMultihitResult: <const I extends PowerInput>(
+    amount: I & NoInfer<IntegerHitCounts<SelectedPowerNumber<I>>>,
+  ) => Operator<UseSkillContext>
+  /** Read per context; set the initial scalar hit count from the first integer value. Empty input skips. */
+  readonly setMultihit: <const I extends PowerInput>(
+    amount: I & NoInfer<IntegerHitCounts<SelectedPowerNumber<I>>>,
+  ) => Operator<UseSkillContext>
   /** Read once per invocation; the first value applies to all selected contexts. Empty input skips. */
   readonly addAccuracy: (amount: PowerInput) => Operator<UseSkillContext>
   readonly setAccuracy: (amount: PowerInput) => Operator<UseSkillContext>

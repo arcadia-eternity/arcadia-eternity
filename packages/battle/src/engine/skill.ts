@@ -15,6 +15,7 @@ import { Effect, type EffectContainer, type TemporaryEffect } from './effect'
 import { type Instance, type OwnedEntity, type Prototype } from './entity'
 import { Pet } from './pet'
 import { AttributeSystem, type SkillAttributes } from './attributeSystem'
+import type { AuthoredMultihit, Multihit } from './multihit'
 
 export class BaseSkillBuilder {
   #id = '' as baseSkillId
@@ -30,7 +31,7 @@ export class BaseSkillBuilder {
   #sureCrit: boolean = false
   #ignoreShield: boolean = false
   #ignoreOpponentStageStrategy: IgnoreStageStrategy = IgnoreStageStrategy.none
-  #multihit: [number, number] | number = 1
+  #multihit: Multihit = 1
   #tags: string[] = []
 
   withID(id: string) {
@@ -83,7 +84,8 @@ export class BaseSkillBuilder {
     return this
   }
 
-  withMultihit(hit: [number, number] | number) {
+  /** Author a signed integer count or a pair of integer endpoints. */
+  withMultihit<const H extends Multihit>(hit: AuthoredMultihit<H>) {
     this.#multihit = hit
     return this
   }
@@ -114,7 +116,7 @@ export class BaseSkillBuilder {
   }
 }
 
-export class BaseSkill implements Prototype {
+class BaseSkill implements Prototype {
   public readonly effects: Effect<EffectTrigger>[] = []
 
   constructor(
@@ -126,7 +128,7 @@ export class BaseSkill implements Prototype {
     public readonly rage: number,
     public readonly priority: number = 0,
     public readonly target: AttackTargetOpinion = AttackTargetOpinion.opponent,
-    public readonly multihit: [number, number] | number = 1,
+    public readonly multihit: Multihit = 1,
     public readonly sureHit: boolean = false,
     public readonly sureCrit: boolean = false,
     public readonly ignoreShield: boolean = false,
@@ -140,7 +142,21 @@ export class BaseSkill implements Prototype {
   static Builder = BaseSkillBuilder
 }
 
-export class SkillInstance implements EffectContainer, OwnedEntity<Pet | null>, Instance {
+interface SkillOverrides {
+  power?: number
+  accuracy?: number
+  rage?: number
+  priority?: number
+  target?: AttackTargetOpinion
+  multihit?: Multihit
+  sureHit?: boolean
+  sureCrit?: boolean
+  ignoreShield?: boolean
+  tag?: string[]
+  effects?: Effect<EffectTrigger>[]
+}
+
+class SkillInstance implements EffectContainer, OwnedEntity<Pet | null>, Instance {
   temporaryEffects: TemporaryEffect[] = []
 
   public owner: Pet | null = null
@@ -148,7 +164,7 @@ export class SkillInstance implements EffectContainer, OwnedEntity<Pet | null>, 
   public readonly category: Category
   public readonly element: Element
   public readonly target: AttackTargetOpinion = AttackTargetOpinion.opponent
-  public readonly multihit: [number, number] | number = 1
+  public readonly multihit: Multihit = 1
   public sureHit: boolean = false
   public readonly sureCrit: boolean = false
   public readonly ignoreShield: boolean = false
@@ -160,19 +176,7 @@ export class SkillInstance implements EffectContainer, OwnedEntity<Pet | null>, 
 
   constructor(
     public readonly base: BaseSkill,
-    overrides?: {
-      power?: number
-      accuracy?: number
-      rage?: number
-      priority?: number
-      target?: AttackTargetOpinion
-      multihit?: [number, number] | number
-      sureHit?: boolean
-      sureCrit?: boolean
-      ignoreShield?: boolean
-      tag?: string[]
-      effects?: Effect<EffectTrigger>[]
-    },
+    overrides?: SkillOverrides,
   ) {
     this.id = nanoid() as skillId
     initializeOwnerRelations(this)
@@ -294,3 +298,42 @@ export class SkillInstance implements EffectContainer, OwnedEntity<Pet | null>, 
     }
   }
 }
+
+// Keep the runtime classes and their own fields shared with the content parser and snapshot ledger.
+type AuthoredBaseSkill = BaseSkill
+/** Subclasses that supply a hit count to super should specialize the base, for example `extends BaseSkill<2>`. */
+const AuthoredBaseSkill: {
+  new <const H extends Multihit = Multihit>(
+    id: baseSkillId,
+    category: Category,
+    element: Element,
+    power: number,
+    accuracy: number,
+    rage: number,
+    priority?: number,
+    target?: AttackTargetOpinion,
+    multihit?: AuthoredMultihit<H>,
+    sureHit?: boolean,
+    sureCrit?: boolean,
+    ignoreShield?: boolean,
+    ignoreOpponentStageStrategy?: IgnoreStageStrategy,
+    tags?: string[],
+    effects?: Effect<EffectTrigger>[],
+  ): BaseSkill
+  readonly prototype: BaseSkill
+  Builder: typeof BaseSkillBuilder
+} = BaseSkill
+
+type AuthoredSkillInstance = SkillInstance
+/** Subclasses that override multihit in super should specialize the base, for example `extends SkillInstance<2>`. */
+const AuthoredSkillInstance: {
+  new <const H extends Multihit = Multihit>(
+    base: BaseSkill,
+    overrides?: Omit<SkillOverrides, 'multihit'> & { multihit?: AuthoredMultihit<H> },
+  ): SkillInstance
+  readonly prototype: SkillInstance
+} = SkillInstance
+
+export { AuthoredBaseSkill as BaseSkill, AuthoredSkillInstance as SkillInstance }
+/** Internal constructor for parsed wire data. */
+export { BaseSkill as BaseSkillFromContent }
