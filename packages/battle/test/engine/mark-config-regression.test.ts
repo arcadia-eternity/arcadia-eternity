@@ -8,7 +8,7 @@ import {
 } from '@arcadia-eternity/battle/engine'
 import { DamageType } from '@arcadia-eternity/const'
 import { expect, it, vi } from 'vitest'
-import { petBattle, strike, waitTurn } from './original-pet-battle'
+import { duringNextTurn, petBattle, strike, waitTurn } from './original-pet-battle'
 
 const hasMark = (player: Player, id: string) => player.activePet.marks.some(mark => mark.baseId === id && mark.isActive)
 const findMark = (player: Player, id: string) =>
@@ -75,15 +75,30 @@ it.each([false, true])('暴走在自然结束或换场时清空蓝波，换场=%
 it('劝酒把美酒诱惑施加给自己，并在下一次受到物攻后使攻击者烂醉', () => {
   const { battle, owner, opponent, use } = petBattle('pet_pangpangtuo', ['skill_quanjiu'])
   use('skill_quanjiu')
-  expect(findMark(owner, 'mark_meijiuyouhuo')?.duration).toBe(2)
+  expect(findMark(owner, 'mark_meijiuyouhuo')?.duration).toBe(1)
+  expect(findMark(owner, 'mark_meijiuyouhuo')?.config.durationClock).toEqual({
+    kind: 'globalRound',
+    start: 'nextRound',
+  })
   expect(hasMark(opponent, 'mark_meijiuyouhuo')).toBe(false)
   use('skill_paida', opponent)
   expect(hasMark(opponent, 'mark_lanzui')).toBe(false)
-  waitTurn(battle)
-
-  use('skill_paida', opponent)
-  expect(findMark(opponent, 'mark_lanzui')).toBeDefined()
+  expect(
+    duringNextTurn(battle, () => {
+      use('skill_paida', opponent)
+      return findMark(opponent, 'mark_lanzui')?.duration
+    }),
+  ).toBe(2)
   expect(findMark(owner, 'mark_meijiuyouhuo')).toBeUndefined()
+  expect(findMark(opponent, 'mark_lanzui')?.duration).toBe(1)
+  waitTurn(battle)
+  expect(findMark(opponent, 'mark_hunmi')?.duration).toBe(2)
+  for (const remaining of [1, 0]) {
+    expect(use('skill_paida', opponent).available).toBe(false)
+    waitTurn(battle)
+    expect(findMark(opponent, 'mark_hunmi')?.duration ?? 0).toBe(remaining)
+  }
+  expect(use('skill_paida', opponent).available).toBe(true)
 })
 
 it('绷带替身只把下一次受击怒气翻倍并在触发后消耗', () => {
@@ -114,7 +129,7 @@ it('火花印记让下一次攻击必定暴击并消耗印记', () => {
   expect(findMark(opponent, 'mark_huohuayinji')).toBeUndefined()
 })
 
-it('蓄电持续两回合，不再按技能次数消耗层数', () => {
+it('蓄电强化两个后续行动窗口，等待也消耗期限', () => {
   const { battle, owner, use } = petBattle('pet_zidian', ['skill_xudian', 'skill_leidian'])
   use('skill_xudian')
   const mark = findMark(owner, 'mark_xudian')
@@ -123,16 +138,15 @@ it('蓄电持续两回合，不再按技能次数消耗层数', () => {
   expect(mark?.config.maxStacks).toBe(1)
 
   const first = use('skill_leidian')
-  expect(findMark(owner, 'mark_xudian')).toBeDefined()
+  expect(findMark(owner, 'mark_xudian')?.duration).toBe(2)
   expect(first.power).toBeCloseTo(102)
-  const second = use('skill_leidian')
-  expect(findMark(owner, 'mark_xudian')).toBeDefined()
-  expect(second.power).toBeCloseTo(102)
-
   waitTurn(battle)
   expect(findMark(owner, 'mark_xudian')?.duration).toBe(1)
+  const second = use('skill_leidian')
+  expect(second.power).toBeCloseTo(102)
   waitTurn(battle)
   expect(findMark(owner, 'mark_xudian')).toBeUndefined()
+  expect(use('skill_leidian').power).toBe(60)
 })
 
 it('弹簧爆炸保持到下一次被攻击，触发后消耗', () => {
@@ -255,15 +269,13 @@ it('冰封记忆跨六回合记录强化，再次使用时恢复记录并解除�
 it('以守转攻只在当回合减伤，在下一回合增伤，然后到期', () => {
   const { battle, owner, opponent, use } = petBattle('pet_bengbengshu', ['skill_yishouzhuangong'])
   use('skill_yishouzhuangong')
-  for (const [received, dealt] of [
-    [10, 20],
-    [20, 30],
-    [20, 20],
-  ]) {
-    expect(strike(battle, opponent.activePet, owner.activePet, 20).hpLoss).toBe(received)
-    expect(strike(battle, owner.activePet, opponent.activePet, 20).hpLoss).toBe(dealt)
-    waitTurn(battle)
-  }
+  const tradeHits = () => [
+    strike(battle, opponent.activePet, owner.activePet, 20).hpLoss,
+    strike(battle, owner.activePet, opponent.activePet, 20).hpLoss,
+  ]
+  expect(tradeHits()).toEqual([10, 20])
+  expect(duringNextTurn(battle, tradeHits)).toEqual([20, 30])
+  expect(tradeHits()).toEqual([20, 20])
 })
 
 it('狂欢曲仅在下一回合结束时结算，施放者换场会取消', () => {

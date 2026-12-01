@@ -3,10 +3,10 @@ import {
   isContentLocaleField,
   contentLocaleCollection,
   contentLocaleIds,
-  MarkSchema,
   SkillSchema,
   SpeciesSchema,
   parseWithErrors,
+  validateMark,
   type ContentPresentation,
   type PresentationManifest,
   type ResourceReference,
@@ -68,7 +68,7 @@ export function buildDisplayCatalog(
       return { ...display, ...(includeRuleDetails && _effect && { effect: _effect }), ...text(raw) }
     }),
     marks: data.marks.map(raw => {
-      const { id, tags, presentation, config, effect } = parseWithErrors(MarkSchema, raw)
+      const { id, tags, presentation, config, effect } = validateMark(raw)
       return {
         id,
         tags: tags ?? [],

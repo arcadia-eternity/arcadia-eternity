@@ -5,6 +5,7 @@ import { RemoveMarkContext, type SwitchPetContext } from '../context'
 import type { Pet } from '../pet'
 import { SynchronousPhase } from './base'
 import { transferMarks } from './MarkTransferPhase'
+import { isMarkBeingRemoved } from '../markClock'
 
 export class MarkSwitchOutPhase extends SynchronousPhase<SwitchPetContext> {
   constructor(
@@ -27,20 +28,16 @@ export class MarkSwitchOutPhase extends SynchronousPhase<SwitchPetContext> {
     const battle = this.battle
 
     battle.applyEffects(context, EffectTrigger.OnOwnerSwitchOut, ...pet.marks)
-    pet.marks = pet.marks.filter(mark => {
-      const shouldKeep = mark.config.keepOnSwitchOut ?? false
-
-      // Handle marks that need to be transferred
+    // A hook may remove, transfer, or add other marks during this traversal.
+    for (const mark of [...pet.marks]) {
+      if (isMarkBeingRemoved(mark) || !pet.marks.includes(mark)) continue
       if (mark.config.transferOnSwitch && context.switchInPet) {
         transferMarks(context, context.switchInPet, mark)
-        // Mark should be removed from original pet after transfer
-        return false
-      } else if (!shouldKeep) {
+      } else if (!mark.config.keepOnSwitchOut) {
         removeMark(new RemoveMarkContext(context, mark))
-        return false
+        const index = pet.marks.indexOf(mark)
+        if (index !== -1) pet.marks.splice(index, 1)
       }
-
-      return shouldKeep
-    })
+    }
   }
 }

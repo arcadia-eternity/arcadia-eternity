@@ -2521,7 +2521,7 @@ watch(
                   />
                 </div>
                 <div v-if="globalMarks.length" class="battle-hud__marks">
-                  <Mark v-for="mark in globalMarks" :key="mark.id" :mark="mark" />
+                  <Mark v-for="mark in globalMarks" :key="mark.id" :mark="mark" :replay="isReplayMode" />
                 </div>
               </div>
             </div>

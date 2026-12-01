@@ -1,8 +1,16 @@
 import { beforeEach, expect, it, vi } from 'vitest'
 import { createPinia, setActivePinia } from 'pinia'
-import { BattleMessageType, type BattleMessage, type BattleState, type PlayerSelection } from '@arcadia-eternity/const'
+import {
+  BattleMessageType,
+  type BattleMessage,
+  type BattleState,
+  type MarkMessage,
+  type PlayerSelection,
+} from '@arcadia-eternity/const'
+import { diff } from 'jsondiffpatch'
 import type { IBattleSystem } from '@arcadia-eternity/interface'
 import { useBattleStore } from '../battle'
+import { formatMarkDuration } from '@/utils/markDuration'
 
 beforeEach(() => setActivePinia(createPinia()))
 const state = (sequenceId: number) => ({ status: 'On', sequenceId, players: [] }) as unknown as BattleState
@@ -128,6 +136,48 @@ function liveView(sequence: number) {
     emit({ type: BattleMessageType.Info, data: {}, sequenceId: id, stateDelta: delta } as BattleMessage)
   return { host, event }
 }
+
+it('replays duration-clock additions and countdowns alongside legacy round-based marks', () => {
+  const store = useBattleStore()
+  const legacy: MarkMessage = {
+    id: 'legacy-instance' as MarkMessage['id'],
+    baseId: 'legacy' as MarkMessage['baseId'],
+    stack: 1,
+    duration: 3,
+    isActive: true,
+    config: {},
+  }
+  const action: MarkMessage = {
+    ...legacy,
+    id: 'timed-instance' as MarkMessage['id'],
+    baseId: 'timed' as MarkMessage['baseId'],
+    duration: 2,
+    durationClock: { kind: 'playerAction', bind: 'source' },
+  }
+  const first = { ...state(1), currentTurn: 1, marks: [legacy] }
+  const second = { ...state(2), currentTurn: 2, marks: [{ ...legacy, duration: 2 }, action] }
+  const third = {
+    ...state(3),
+    currentTurn: 3,
+    marks: [
+      { ...legacy, duration: 1 },
+      { ...action, duration: 1 },
+    ],
+  }
+  const messages: BattleMessage[] = [first, second, third].map((frame, index, frames) => ({
+    battleId: 'clock-replay',
+    type: BattleMessageType.TurnStart,
+    data: { turn: frame.currentTurn },
+    sequenceId: frame.sequenceId,
+    stateDelta: diff(frames[index - 1] ?? {}, frame),
+  }))
+  store.initReplayMode(JSON.parse(JSON.stringify(messages)), third)
+  expect(store.replaySnapshots.map(snapshot => snapshot.state.marks)).toEqual([first.marks, second.marks, third.marks])
+  store.setReplaySnapshot(2)
+  expect(
+    store.battleState?.marks.map(mark => formatMarkDuration(mark.duration, mark.durationClock, undefined, true)),
+  ).toEqual(['1 回合', '施加方玩家行动 1 次'])
+})
 
 function mountBattlePage(store: ReturnType<typeof useBattleStore>) {
   const received: number[] = []

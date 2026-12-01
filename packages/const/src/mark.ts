@@ -8,8 +8,24 @@ export enum StackStrategy {
   remove = 'remove', // 直接移除
 }
 
+/**
+ * Determines when a timed mark spends one unit of duration. Omission uses the global round clock.
+ * Action clocks count eligible scheduled normal action windows, including waits, failures and cancellations.
+ * petAction with owner follows the initial target pet. Both source clocks and playerAction with owner follow a side across switches.
+ * Forced switches and nested casts do not add windows. A benched holder pauses petAction, while playerAction can still tick.
+ */
+export type MarkDurationClock =
+  { kind: 'globalRound'; start?: 'nextRound' } | { kind: 'petAction' | 'playerAction'; bind: 'owner' | 'source' }
+
+/** A missing result denotes a permanent mark, including legacy negative durations with no clock or persistence flag. */
+export function getMarkDurationRemaining(duration: number, persistent?: boolean, clock?: MarkDurationClock) {
+  if (persistent || (persistent === undefined && clock === undefined && duration < 0)) return undefined
+  return Math.max(0, duration)
+}
+
 export type MarkConfig = {
   duration: number
+  durationClock?: MarkDurationClock
   persistent: boolean
   maxStacks: number
   stackable: boolean

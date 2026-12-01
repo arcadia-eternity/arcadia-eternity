@@ -23,6 +23,7 @@ import {
   exportArchive,
   parseArchive,
 } from '../src/works'
+import { buildDisplayCatalog } from '../src/display-catalog'
 
 const applyMarkDefinition: BehaviorDefinition = {
   formatVersion: 1,
@@ -98,6 +99,20 @@ const host = {
     ),
 }
 const skill = (id: string) => ({ id, element: 'Normal', category: 'Physical', power: 40, rage: 0, accuracy: 100 })
+
+it('keeps a next-full-round mark clock through work publishing and the native display catalog', async () => {
+  const draft = createDraft('round-clock', 'Round clock')
+  const config = { duration: 1, persistent: false, durationClock: { kind: 'globalRound', start: 'nextRound' } }
+  draft.data.marks.push({ id: 'slow', config })
+  const release = await compileRelease(draft, '1.0.0', host)
+  const imported = (await parseArchive(await exportArchive({ selected: [release] }))).releases[0]
+  expect(imported.data.marks).toEqual([{ id: 'slow', config }])
+  const { data } = await prepareWorkEnvironment(host, [imported], [imported])
+  const display = buildDisplayCatalog(data, [], [], { includeRuleDetails: true })
+  expect(display.marks).toEqual([
+    expect.objectContaining({ id: 'round-clock:slow', config: expect.objectContaining(config) }),
+  ])
+})
 
 it('preserves exact SemVer build metadata in releases and dependency locks', async () => {
   const dependency = createDraft('semver-dependency', 'Dependency')

@@ -28,6 +28,7 @@ import {
   type StoredStageLevel,
 } from './numericDomain'
 import { Signal, projectValue, type ReactiveValue } from './reactiveValue'
+import { bindMarkClock, rearmMarkClock, type ActionClockBinding } from './markClock'
 
 export interface IBaseMark extends Prototype {
   createInstance(...arg: any[]): MarkInstance
@@ -79,11 +80,14 @@ export interface MarkInstance extends EffectContainer, OwnedEntity<Pet | Battle 
   isSuppressed: boolean
 
   deferredDamage?: DeferredDamage
+  readonly actionClock?: ActionClockBinding
+  firstEligibleRound?: number
   readonly instanceParams: MarkInstanceParams | undefined
   readonly base: BaseMark
   readonly attributeSystem: AttributeSystem<MarkAttributes>
 
   duration: number
+  readonly baseDuration: number
   isActive: boolean
 
   get stack(): number
@@ -107,6 +111,9 @@ export class MarkInstanceImpl implements MarkInstance {
   }
 
   public deferredDamage?: DeferredDamage
+  // Missing metadata is the legacy global-round clock, including in older snapshots.
+  declare public actionClock?: ActionClockBinding
+  declare public firstEligibleRound?: number
   public readonly instanceParams: MarkInstanceParams | undefined
   private suppression = new Signal(false)
   get isSuppressed(): boolean {
@@ -194,6 +201,10 @@ export class MarkInstanceImpl implements MarkInstance {
     this.attributeSystem.updateBaseValue('duration', requireBattleInteger(value, 'Mark duration', -1))
   }
 
+  get baseDuration(): number {
+    return this.attributeSystem.getBaseValue('duration') as number
+  }
+
   get isActive(): boolean {
     return this.attributeSystem.getCurrentValue('isActive') as boolean
   }
@@ -207,12 +218,21 @@ export class MarkInstanceImpl implements MarkInstance {
   }
 
   setOwner(owner: Battle | Pet, emitter: Emitter<Events>): void {
+    // An innate ability/emblem is installed by its own pet. Ordinary applications carry their effect actor.
+    const battle = owner instanceof Pet ? owner.owner?.battle : owner
+    const clock =
+      battle && !this.actionClock
+        ? bindMarkClock(this.config.durationClock, battle, owner, owner instanceof Pet ? owner : undefined)
+        : undefined
     this.owner = owner
     this.emitter = emitter
-
-    // Set battleId for attribute system
-    const battle = owner instanceof Pet ? owner.owner?.battle : owner
     if (battle) this.registerBattle(battle)
+    if (clock && battle) {
+      this.actionClock = clock
+      rearmMarkClock(battle, this)
+    }
+    if (battle && this.firstEligibleRound === undefined && this.config.durationClock?.kind === 'globalRound')
+      rearmMarkClock(battle, this)
   }
 
   /** Track lifetime without assigning an owner to an incoming stacking operand. */
@@ -228,6 +248,7 @@ export class MarkInstanceImpl implements MarkInstance {
       duration: this.duration,
       isActive: this.isActive && !this.isSuppressed,
       config: this.config,
+      ...(this.config.durationClock ? { durationClock: this.config.durationClock } : {}),
     }
   }
 }

@@ -14,7 +14,18 @@ export function defaultRecord(kind: 'species' | 'skill' | 'mark', id: string): W
       behaviors: [],
     }
   if (kind === 'mark')
-    return { id, name: '新印记', config: { duration: 3, maxStacks: 1, stackable: false }, behaviors: [] }
+    return {
+      id,
+      name: '新印记',
+      config: {
+        duration: 3,
+        durationClock: { kind: 'globalRound' },
+        persistent: false,
+        maxStacks: 1,
+        stackable: false,
+      },
+      behaviors: [],
+    }
   return {
     id,
     name: '新精灵',

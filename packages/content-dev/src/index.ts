@@ -6,4 +6,5 @@ export type {
 
 export { effect, on } from '@arcadia-eternity/battle/effect-loading'
 export type { EffectSource, EffectLoadingContext } from '@arcadia-eternity/battle/effect-loading'
+export type { MarkDurationClock } from '@arcadia-eternity/const'
 export * from '@arcadia-eternity/battle/authoring'

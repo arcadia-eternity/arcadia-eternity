@@ -7,14 +7,13 @@ import { MarkSwitchOutPhase } from './MarkSwitchOutPhase'
 export class SwitchPetPhase extends ContextPhase<SwitchPetContext> {
   protected executeOperation(): void {
     const context = this.event
-    const battle = this.battle
     if (context.parent instanceof TurnContext) context.parent.appledContexts.push(context)
 
     const player = context.origin
 
     // Check if new pet is available
     if (!player.team.includes(context.switchInPet) || !context.switchInPet.isAlive) {
-      battle.emitMessage(BattleMessageType.Error, {
+      this.battle.emitMessage(BattleMessageType.Error, {
         message: `${context.switchInPet.name} 无法出战！`,
       })
       return
@@ -25,7 +24,7 @@ export class SwitchPetPhase extends ContextPhase<SwitchPetContext> {
       return
     }
 
-    // Execute switch
+    const battle = this.battle
     const oldPet = player.activePet
     context.switchInPet.appeared = true
 

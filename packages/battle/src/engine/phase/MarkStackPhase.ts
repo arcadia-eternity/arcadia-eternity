@@ -12,8 +12,11 @@ import {
 import { Pet } from '../pet'
 import { bindStatStage } from './AddMarkPhase'
 import { SynchronousPhase } from './base'
+import { durationForClock, isMarkBeingRemoved, rearmMarkClock } from '../markClock'
 
 export class MarkStackPhase extends SynchronousPhase<StackContext> {
+  public outcome: 'merged' | 'cancelled' | 'destination-lost' | 'incoming-lost' = 'cancelled'
+
   constructor(
     battle: Battle,
     stackContext: StackContext,
@@ -35,22 +38,43 @@ export class MarkStackPhase extends SynchronousPhase<StackContext> {
     const existingMark = context.existingMark
     const newMark = context.incomingMark
     const strategy = context.stackStrategy
+    const incomingOwner = newMark.owner
+    const hasIncoming = () => newMark.isActive && !isMarkBeingRemoved(newMark) && newMark.owner === incomingOwner
+    const owner = existingMark.owner
+    const hasDestination = () =>
+      existingMark.isActive &&
+      owner &&
+      existingMark.owner === owner &&
+      owner.marks.includes(existingMark) &&
+      !isMarkBeingRemoved(existingMark)
+
+    if (!hasIncoming()) {
+      this.outcome = 'incoming-lost'
+      return
+    }
+    if (!hasDestination()) {
+      this.outcome = 'destination-lost'
+      return
+    }
+
     validateMarkConfigCounts(existingMark.config, 'Existing mark')
     validateMarkConfigCounts(newMark.config, 'Incoming mark')
     const existingStacks = requireBattleInteger(existingMark.stack, 'Existing mark stack', 0)
     const incomingStacks = requireBattleInteger(newMark.stack, 'Incoming mark stack', 0)
-    const existingDuration = requireBattleInteger(existingMark.duration, 'Existing mark duration', -1)
-    const incomingDuration = requireBattleInteger(newMark.duration, 'Incoming mark duration', -1)
+    const existingDuration = requireBattleInteger(durationForClock(existingMark), 'Existing mark duration', -1)
+    const incomingDuration = requireBattleInteger(durationForClock(newMark), 'Incoming mark duration', -1)
 
     // Handle special strategies that don't modify values
     if (strategy === StackStrategy.remove) {
       this.beforeCommit?.()
+      this.outcome = 'merged'
       removeMark(new RemoveMarkContext(context, existingMark))
       return
     }
 
     if (strategy === StackStrategy.none) {
       this.beforeCommit?.()
+      this.outcome = 'merged'
       return
     }
 
@@ -58,11 +82,11 @@ export class MarkStackPhase extends SynchronousPhase<StackContext> {
     if (existingMark instanceof StatLevelMarkInstanceImpl && newMark instanceof StatLevelMarkInstanceImpl) {
       const level = Math.max(-6, Math.min(6, existingMark.level + newMark.level)) as ComputedStageLevel
       this.beforeCommit?.()
+      this.outcome = 'merged'
       if (level === 0) {
         removeMark(new RemoveMarkContext(context, existingMark))
         return
       }
-      const owner = existingMark.owner
       let updated = existingMark
       if (Math.sign(existingMark.level) === Math.sign(level)) {
         existingMark[computedStageLevel](level)
@@ -73,6 +97,7 @@ export class MarkStackPhase extends SynchronousPhase<StackContext> {
         updated[computedStageLevel](level)
         updated.duration = existingMark.duration
         updated.config = { ...existingMark.config }
+        if (existingMark.firstEligibleRound !== undefined) updated.firstEligibleRound = existingMark.firstEligibleRound
         updated.setOwner(owner, battle.emitter)
         const index = owner.marks.indexOf(existingMark)
         if (index !== -1) owner.marks[index] = updated
@@ -124,7 +149,6 @@ export class MarkStackPhase extends SynchronousPhase<StackContext> {
         break
 
       default:
-        this.beforeCommit?.()
         return
     }
 
@@ -135,6 +159,15 @@ export class MarkStackPhase extends SynchronousPhase<StackContext> {
     // Apply OnStackBefore effects (allows effects to modify the calculated values)
     battle.applyEffects(context, EffectTrigger.OnStackBefore)
     context.assertValidCountWrites()
+    if (!hasIncoming()) {
+      this.outcome = 'incoming-lost'
+      return
+    }
+    if (!context.available || this.isCancelled()) return
+    if (!hasDestination()) {
+      this.outcome = 'destination-lost'
+      return
+    }
 
     // Use potentially modified values from OnStackBefore effects
     const finalStacks = Math.max(0, requireBattleInteger(context.stacksAfter, 'Stack hook mark stack'))
@@ -146,13 +179,16 @@ export class MarkStackPhase extends SynchronousPhase<StackContext> {
 
     // Apply final results
     this.beforeCommit?.()
+    this.outcome = 'merged'
     if (strategy === StackStrategy.replace) existingMark.deferredDamage = newMark.deferredDamage
+    rearmMarkClock(battle, existingMark)
     existingMark.attributeSystem.updateBaseValue('stack', finalStacks)
     existingMark.duration = finalDuration
     existingMark.isActive = true
 
     // Apply OnStack effects
     battle.applyEffects(context, EffectTrigger.OnStack)
+    if (!hasDestination()) return
 
     // Check if mark should be destroyed (when stacks reach 0)
     if (existingMark.stack <= 0) {

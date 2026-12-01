@@ -215,6 +215,8 @@ export declare const contexts: {
   readonly nearestSkillUse: (ctx: EffectFrame) => UseSkillContext | undefined
 }
 export declare const conditions: {
+  /** True for a source mark whose global round countdown is eligible in the current round. */
+  readonly markInCountingRound: Condition
   readonly all: <T extends Trigger = Trigger>(...items: readonly Condition<T>[]) => Condition<T>
   readonly any: <T extends Trigger = Trigger>(...items: readonly Condition<T>[]) => Condition<T>
   readonly not: <T extends Trigger = Trigger>(item: Condition<T>) => Condition<T>
@@ -409,6 +411,8 @@ export declare const ops: {
   >
   /** Restore the configured duration on active, timed marks. */
   readonly refreshMarkDuration: () => Operator<MarkInstance>
+  /** Adjust the remaining base duration. Negative values shorten it. Expiry runs at the mark's next eligible tick. */
+  readonly addMarkDuration: (amount: NumericInput) => Operator<MarkInstance>
   /** Read mark, stack, duration once, in that order. Missing mark skips; missing options use mark defaults. */
   readonly addMark: (
     mark: BaseMark | Value<BaseMark, Presence>,

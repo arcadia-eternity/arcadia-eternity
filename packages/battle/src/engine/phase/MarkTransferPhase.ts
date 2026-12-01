@@ -11,6 +11,7 @@ import { SynchronousPhase } from './base'
 import { MarkStackPhase } from './MarkStackPhase'
 import { isOwnerContribution } from '../content/owner-contributions'
 import { requireBattleInteger, validateMarkConfigCounts } from '../numericDomain'
+import { durationForClock, isMarkBeingRemoved, marksPendingTransfer } from '../markClock'
 
 export function transferMarks(
   context: SwitchPetContext | EffectContext<EffectTrigger>,
@@ -43,10 +44,11 @@ class MarkTransferPhase extends SynchronousPhase<SwitchPetContext | EffectContex
     const battle = this.battle
 
     marks.forEach(mark => {
-      if (!mark.isActive || !mark.owner) return
+      const source = mark.owner
+      if (!mark.isActive || !source || isMarkBeingRemoved(mark) || marksPendingTransfer.has(mark)) return
       validateMarkConfigCounts(mark.config, 'Transferred mark')
       const stack = requireBattleInteger(mark.stack, 'Transferred mark stack', 0)
-      const duration = requireBattleInteger(mark.duration, 'Transferred mark duration', -1)
+      const duration = requireBattleInteger(durationForClock(mark), 'Transferred mark duration', -1)
       const detach = () => {
         mark.attributeModifierCleanups = mark.attributeModifierCleanups.filter(cleanup => {
           const binding = getCleanupBinding(cleanup)
@@ -55,12 +57,14 @@ class MarkTransferPhase extends SynchronousPhase<SwitchPetContext | EffectContex
           cleanup()
           return false
         })
-        if (mark.owner) mark.owner.marks = mark.owner.marks.filter(member => member !== mark)
+        source.marks = source.marks.filter(member => member !== mark)
         mark.owner = null
         if (mark instanceof StatLevelMarkInstanceImpl) unbindStatStage(mark)
       }
       const existingMark = target.marks.find(
-        m => m !== mark && matchesMarkApplication(m, mark.base, mark.deferredDamage),
+        m =>
+          m !== mark &&
+          matchesMarkApplication(m, mark.base, mark.deferredDamage, mark.actionClock, mark.config.durationClock),
       )
       if (existingMark) {
         // Create EffectContext for stacking
@@ -79,7 +83,7 @@ class MarkTransferPhase extends SynchronousPhase<SwitchPetContext | EffectContex
             existingMark,
             mark,
             existingMark.stack,
-            existingMark.duration,
+            durationForClock(existingMark),
             stack, // Initial values, will be calculated in MarkStackPhase
             duration,
             strategy,
@@ -87,27 +91,34 @@ class MarkTransferPhase extends SynchronousPhase<SwitchPetContext | EffectContex
           undefined,
           detach,
         )
-        battle.phaseManager.run(stackPhase)
-        // The incoming instance has been merged and may still be in this turn's update list.
-        mark.isActive = false
-        mark.deferredDamage = undefined
-        battle.configSystem.releaseScope(mark)
-      } else {
-        // Transfer mark directly
-        detach()
-        mark.owner = target
-        if (mark instanceof StatLevelMarkInstanceImpl && target instanceof Pet) bindStatStage(mark, target)
-        target.marks.push(mark)
-        // Rebuild only trusted owner-bound contributions. No OnMarkCreated/OnAnyMarkAdded event is replayed.
-        const sourceContext =
-          context instanceof EffectContext ? context : new EffectContext(context, EffectTrigger.OnOwnerSwitchOut, mark)
-        const creation = new AddMarkContext(sourceContext, target, mark.base, mark.stack, mark.duration, mark.config)
-        for (const effect of mark.effects.filter(isOwnerContribution)) {
-          const frame = new EffectContext(creation, EffectTrigger.OnMarkCreated, mark, effect)
-          const actions = Array.isArray(effect.apply) ? effect.apply : [effect.apply]
-          for (const apply of actions)
-            battle.executionBudget.action(battle.currentTurn, () => apply.call(effect, frame))
+        // Keep source bindings until validation succeeds, while suspending the incoming mark's clock.
+        marksPendingTransfer.add(mark)
+        try {
+          battle.phaseManager.run(stackPhase)
+        } finally {
+          marksPendingTransfer.delete(mark)
         }
+        if (stackPhase.outcome === 'incoming-lost' || stackPhase.outcome === 'cancelled') return
+        if (stackPhase.outcome === 'merged') {
+          // The incoming instance has been merged and may still be in an outer update list.
+          mark.isActive = false
+          mark.deferredDamage = undefined
+          battle.configSystem.releaseScope(mark)
+          return
+        }
+      }
+      detach()
+      mark.owner = target
+      if (mark instanceof StatLevelMarkInstanceImpl && target instanceof Pet) bindStatStage(mark, target)
+      target.marks.push(mark)
+      // Rebuild only trusted owner-bound contributions. No OnMarkCreated/OnAnyMarkAdded event is replayed.
+      const sourceContext =
+        context instanceof EffectContext ? context : new EffectContext(context, EffectTrigger.OnOwnerSwitchOut, mark)
+      const creation = new AddMarkContext(sourceContext, target, mark.base, mark.stack, mark.duration, mark.config)
+      for (const effect of mark.effects.filter(isOwnerContribution)) {
+        const frame = new EffectContext(creation, EffectTrigger.OnMarkCreated, mark, effect)
+        const actions = Array.isArray(effect.apply) ? effect.apply : [effect.apply]
+        for (const apply of actions) battle.executionBudget.action(battle.currentTurn, () => apply.call(effect, frame))
       }
     })
   }

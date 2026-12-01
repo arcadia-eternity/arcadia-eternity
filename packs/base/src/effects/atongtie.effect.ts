@@ -14,7 +14,7 @@ import {
 import { effectGroup, type EffectLoadingContext } from '@arcadia-eternity/battle/effect-loading'
 import { preventedBySourceMark, reflectedHalfHpLoss } from './damage-benefits.effect'
 import { physicalDamage, specialDamage } from './damage-conditions'
-import { ruleConsumedSourceMark, sourceMarkOnLastTurn, requireMark } from './mark-queries'
+import { ruleConsumedSourceMark, sourceMarkOnNextRound, requireMark } from './mark-queries'
 
 const OVERLOAD = 'mark_guozai_atongtie'
 const PHYSICAL_ABSORB = 'mark_wulixishou_atongtie'
@@ -194,7 +194,7 @@ export class AtongtieEffects {
         priority: 0,
         when: conditions.all(
           conditions.selfBeDamaged,
-          sourceMarkOnLastTurn,
+          sourceMarkOnNextRound,
           specialDamage,
           contexts.damage.condition((_, hits) => hits.some(hit => hit.origin.trigger !== 'effect')),
         ),
@@ -207,7 +207,7 @@ export class AtongtieEffects {
       effect_mark_reduce_outgoing_physical_damage_50_percent_next_turn: {
         triggers: [EffectTrigger.OnBeforeCalculateDamage] as const,
         priority: 0,
-        when: conditions.all(conditions.selfUsesSkill, sourceMarkOnLastTurn, physicalDamage),
+        when: conditions.all(conditions.selfUsesSkill, sourceMarkOnNextRound, physicalDamage),
         apply: contexts.damage.apply(ops.modifyDamage({ percent: -50, delta: 0 })),
       },
       effect_mark_sure_miss_for_status_skills_next_turn: {
@@ -215,7 +215,7 @@ export class AtongtieEffects {
         priority: 0,
         when: conditions.all(
           conditions.ownerUsesSkill,
-          sourceMarkOnLastTurn,
+          sourceMarkOnNextRound,
           contexts.skillUse.condition((_, events) => events.some(event => event.skill.category === Category.Status)),
         ),
         apply: contexts.skillUse.apply(ops.setSureMiss()),

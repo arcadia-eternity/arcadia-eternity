@@ -79,6 +79,7 @@ export const creatorSections = [
         '印记持续与刷新 · duration',
         'marks',
         'config.duration',
+        'config.durationClock',
         'config.stackStrategy',
         'config.maxStacks',
       ),

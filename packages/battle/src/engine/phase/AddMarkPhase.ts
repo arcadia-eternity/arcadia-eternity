@@ -6,6 +6,7 @@ import {
   EffectTrigger,
   StackStrategy,
   BattleMessageType,
+  type MarkConfig,
   type markId,
   type StatTypeWithoutHp,
 } from '@arcadia-eternity/const'
@@ -20,6 +21,18 @@ import {
   type ComputedStageLevel,
   type SignedStageDeltaWrite,
 } from '../numericDomain'
+import {
+  assertDeferredMarkClock,
+  bindMarkClock,
+  durationForClock,
+  isMarkBeingRemoved,
+  marksPendingTransfer,
+  rearmMarkClock,
+  sameMarkClock,
+  startsNextRound,
+  usesPetWindow,
+  type ActionClockBinding,
+} from '../markClock'
 
 export function addMark(context: AddMarkContext) {
   context.battle.phaseManager.run(new AddMarkPhase(context))
@@ -43,8 +56,16 @@ class AddMarkPhase extends ContextPhase<AddMarkContext> {
     const contract = markParameterContract(context.baseMark)
     const instanceParams = normalizeMarkInstanceParams(context.baseMark, context.instanceParams)
     contract?.assertInstalled(battle.configSystem)
+    const clock =
+      context.baseMark instanceof BaseStatLevelMark
+        ? context.baseMark.config.durationClock
+        : { ...context.baseMark.config, ...context.config }.durationClock
+    const actionClock = bindMarkClock(clock, battle, context.target, context.sourceActor)
+    if (context.deferredDamage) assertDeferredMarkClock(battle, context.deferredDamage, clock, actionClock)
     const parameterizedExisting = contract
-      ? context.target.marks.find(mark => matchesMarkApplication(mark, context.baseMark, context.deferredDamage))
+      ? context.target.marks.find(mark =>
+          matchesMarkApplication(mark, context.baseMark, context.deferredDamage, actionClock, clock),
+        )
       : undefined
     if (parameterizedExisting && !sameMarkInstanceParams(parameterizedExisting.instanceParams, instanceParams)) {
       context.result = 'parameter-conflict'
@@ -55,7 +76,10 @@ class AddMarkPhase extends ContextPhase<AddMarkContext> {
     if (context.baseMark.config.mutexGroup) {
       // Get existing marks in the same mutex group
       const existingMarks = context.target.marks.filter(
-        m => m !== parameterizedExisting && m.config.mutexGroup === context.baseMark.config.mutexGroup,
+        m =>
+          m !== parameterizedExisting &&
+          !isMarkBeingRemoved(m) &&
+          m.config.mutexGroup === context.baseMark.config.mutexGroup,
       )
 
       // Remove all conflicting marks using RemoveMarkPhase
@@ -74,6 +98,7 @@ class AddMarkPhase extends ContextPhase<AddMarkContext> {
       stack: context.stack ?? context.config?.maxStacks,
     }
     const newMark = context.baseMark.createInstance(config)
+    if (actionClock) newMark.actionClock = actionClock
     newMark.deferredDamage = context.deferredDamage
     newMark.registerBattle(battle)
 
@@ -87,6 +112,7 @@ class AddMarkPhase extends ContextPhase<AddMarkContext> {
       existingStatLevelMark = context.target.marks.find(
         mark =>
           mark instanceof StatLevelMarkInstanceImpl &&
+          !isMarkBeingRemoved(mark) &&
           mark.base instanceof BaseStatLevelMark &&
           mark.base.statType === baseStatLevelMark.statType,
       ) as StatLevelMarkInstanceImpl | undefined
@@ -101,7 +127,9 @@ class AddMarkPhase extends ContextPhase<AddMarkContext> {
     // Check for existing mark of the same type (for non-stat level marks)
     const existingMark =
       existingStatLevelMark ||
-      context.target.marks.find(mark => matchesMarkApplication(mark, context.baseMark, context.deferredDamage))
+      context.target.marks.find(mark =>
+        matchesMarkApplication(mark, context.baseMark, context.deferredDamage, actionClock, clock),
+      )
 
     if (existingMark || existingOppositeMark) {
       const targetMark = existingMark || existingOppositeMark!
@@ -115,19 +143,20 @@ class AddMarkPhase extends ContextPhase<AddMarkContext> {
           targetMark,
           newMark,
           targetMark.stack,
-          targetMark.duration,
+          durationForClock(targetMark),
           newMark.stack, // Initial values, will be calculated in MarkStackPhase
-          newMark.duration,
+          durationForClock(newMark),
           strategy,
         ),
       )
       battle.phaseManager.run(stackPhase)
-      return
+      if (stackPhase.outcome !== 'destination-lost') return
     }
 
     const target = context.target
     newMark.owner = target
     newMark.emitter = target.emitter
+    rearmMarkClock(battle, newMark)
     try {
       contract?.installScope(battle.configSystem, newMark)
       battle.applyEffects(context, EffectTrigger.OnMarkCreated, newMark)
@@ -136,21 +165,38 @@ class AddMarkPhase extends ContextPhase<AddMarkContext> {
       battle.configSystem.releaseScope(newMark)
       throw error
     }
-    // Creation hooks run before insertion, and can change the pending mark's owner.
-    newMark.owner = target
-    if (newMark instanceof StatLevelMarkInstanceImpl && target instanceof Pet) bindStatStage(newMark, target)
-    target.marks.push(newMark)
+    // A creation hook can destroy the pending mark or install it on a different holder.
+    const owner = newMark.owner
+    if (!newMark.isActive || !owner) return
+    if (!owner.marks.includes(newMark)) {
+      if (newMark instanceof StatLevelMarkInstanceImpl && owner instanceof Pet) bindStatStage(newMark, owner)
+      owner.marks.push(newMark)
+    }
     battle.emitMessage(BattleMessageType.MarkApply, {
       baseMarkId: context.baseMark.id,
-      target: target instanceof Pet ? target.id : 'battle',
+      target: owner instanceof Pet ? owner.id : 'battle',
       mark: newMark.toMessage(),
     })
   }
 }
 
 /** Ordinary marks and separate field positions can coexist on a battle. */
-export function matchesMarkApplication(mark: MarkInstance, base: BaseMark, pending?: DeferredDamage): boolean {
-  return mark.baseId === base.id && mark.deferredDamage?.target.playerId === pending?.target.playerId
+export function matchesMarkApplication(
+  mark: MarkInstance,
+  base: BaseMark,
+  pending?: DeferredDamage,
+  clock?: ActionClockBinding,
+  durationClock?: MarkConfig['durationClock'],
+): boolean {
+  return (
+    !isMarkBeingRemoved(mark) &&
+    !marksPendingTransfer.has(mark) &&
+    mark.baseId === base.id &&
+    mark.deferredDamage?.target.playerId === pending?.target.playerId &&
+    sameMarkClock(mark.actionClock, clock) &&
+    usesPetWindow(mark.config.durationClock) === usesPetWindow(durationClock) &&
+    startsNextRound(mark.config.durationClock) === startsNextRound(durationClock)
+  )
 }
 
 export function addStatStage<Delta extends number>(

@@ -411,8 +411,19 @@ it('loads a namespaced work archive offline and verifies its replay in another p
   const { createOfficialContent } = await import('@arcadia-eternity/data-pack-base/effects')
   const base = await prepareContent('builtin:base', root)
   const draft = createDraft('command-work', '命令行作品', 'cli_pack')
-  draft.data.skills.push({ id: 'strike', element: 'Normal', category: 'Physical', power: 80, rage: 0, accuracy: 100 })
-  draft.data.species.push(customSpecies('pet', workRef(draft.project.id, 'skill', 'strike')))
+  const durationClock = { kind: 'petAction', bind: 'owner' }
+  draft.data.marks.push({
+    id: 'countdown',
+    tags: ['ability'],
+    config: { duration: 2, persistent: false, durationClock },
+    effect: ['effect_mark_self_damage_on_expire'],
+  })
+  draft.data.skills.push({ id: 'wait', element: 'Normal', category: 'Status', power: 0, rage: 0, accuracy: 100 })
+  draft.data.species.push({
+    ...customSpecies('pet', workRef(draft.project.id, 'skill', 'wait')),
+    ability: [workRef(draft.project.id, 'mark', 'countdown')],
+  })
+  draft.data.species.push(customSpecies('witness', workRef(draft.project.id, 'skill', 'wait')))
   const release = await compileRelease(draft, '1.0.0', {
     base: base.data,
     build: nativeBuildIdentity,
@@ -426,8 +437,9 @@ it('loads a namespaced work archive offline and verifies its replay in another p
     teams.map(async (file, index) => {
       const team = JSON.parse(await readFile(file, 'utf8'))
       for (const pet of team.team) {
-        pet.species = 'cli_pack:pet'
-        pet.skills = ['cli_pack:strike']
+        pet.species = index === 0 ? 'cli_pack:pet' : 'cli_pack:witness'
+        pet.skills = ['cli_pack:wait']
+        if (index === 0) pet.ability = 'cli_pack:countdown'
       }
       const path = output(`work-team-${index}`)
       await writeFile(path, JSON.stringify(team))
@@ -450,10 +462,26 @@ it('loads a namespaced work archive offline and verifies its replay in another p
     ])
   ).json()
   expect(result.revision).toMatch(/^arcadia.work-environment\/1:/)
-  expect((await invoke(['battle', 'replay', replayFile, '--json'])).json().verified).toBe(true)
-  const replay = JSON.parse(await readFile(replayFile, 'utf8'))
-  replay.environment.works.selected[0].data.skills[0].power = 999
+  const [observed]: RunResult[] = result.results
+  expect(observed).toMatchObject({ status: 'completed', winner: 1, reason: 'all_pet_fainted' })
+  expect(observed.players[0].team.map(pet => pet.hp)).toEqual([0, 0])
+  expect(observed.players[1].team.every(pet => pet.hp === pet.maxHp)).toBe(true)
+  const replay = JSON.parse(await readFile(replayFile, 'utf8')) as Replay
+  expect(replay.expected).toEqual(observed)
+  const verified = (await invoke(['battle', 'replay', replayFile, '--verify', '--json'])).json()
+  expect(verified).toMatchObject({ verified: true, result: observed })
+  expect(replay.environment.data.marks).toContainEqual(
+    expect.objectContaining({ id: 'cli_pack:countdown', config: expect.objectContaining({ durationClock }) }),
+  )
+  const { nodes } = JSON.parse(replay.initial.payload).battle
+  expect(nodes).toContainEqual(
+    expect.objectContaining({
+      kind: 'MarkInstanceImpl',
+      fields: expect.objectContaining({ actionClock: expect.anything() }),
+    }),
+  )
+  replay.environment.works!.selected[0].data.skills[0].power = 999
   const tampered = output('work-tampered')
   await writeFile(tampered, JSON.stringify(replay))
   await invoke(['battle', 'replay', tampered, '--json'], 3)
-})
+}, 120_000)

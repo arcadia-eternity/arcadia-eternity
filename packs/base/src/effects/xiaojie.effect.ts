@@ -10,7 +10,7 @@ import {
 } from '@arcadia-eternity/battle/authoring'
 import { effectGroup, type EffectLoadingContext } from '@arcadia-eternity/battle/effect-loading'
 import { physicalDamage, specialDamage, physicalOrSpecialDamage } from './damage-conditions'
-import { activeOwnerMarks, sourceMarkOnLastTurn, requireMark } from './mark-queries'
+import { activeOwnerMarks, sourceMarkOnNextRound, requireMark } from './mark-queries'
 
 const SHIQIESHI = 'mark_shiqieshi'
 const CHENSHOUSHI = 'mark_chenshoushi'
@@ -112,7 +112,7 @@ export class XiaojieEffects {
       effect_mark_amplify_outgoing_attack_damage_40_percent_on_last_turn: {
         triggers: [EffectTrigger.OnBeforeCalculateDamage],
         priority: 0,
-        when: conditions.all(conditions.selfUsesSkill, physicalOrSpecialDamage, sourceMarkOnLastTurn),
+        when: conditions.all(conditions.selfUsesSkill, physicalOrSpecialDamage, sourceMarkOnNextRound),
         apply: contexts.damage.apply(ops.modifyDamage({ percent: 40, delta: 0 })),
       },
       effect_mark_prevent_physical_damage_50_percent_consume_1_stack: {

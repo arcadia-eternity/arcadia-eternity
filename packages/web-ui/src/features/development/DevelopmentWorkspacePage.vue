@@ -11,6 +11,7 @@ import {
   type DevelopmentWorkspaceSnapshot,
 } from '@/services/developmentWorkspace'
 import { defaultRecord } from '@/features/authoring/defaultRecord'
+import MarkDurationClockField from '@/features/authoring/MarkDurationClockField.vue'
 import { listServerEnvironments, readServerEnvironmentContent } from '@/services/serverEnvironment'
 
 type Kind = 'species' | 'skill' | 'mark'
@@ -509,11 +510,23 @@ onBeforeUnmount(() => {
           </div>
           <div v-if="kind === 'mark'" class="fields">
             <label
-              >持续回合（-1 为无限）<input
+              >持续次数<input
                 type="number"
                 :value="string(nested(selected, 'config').duration)"
                 @input="changeNumber('duration', ($event.target as HTMLInputElement).value, 'config')"
             /></label>
+            <MarkDurationClockField
+              :clock="nested(selected, 'config').durationClock"
+              :disabled="busy || !sameServer || !!dataProblem || !!recordProblem"
+              @change="changeNested('config', 'durationClock', $event)"
+            />
+            <label
+              ><input
+                type="checkbox"
+                :checked="nested(selected, 'config').persistent !== false"
+                @change="changeNested('config', 'persistent', ($event.target as HTMLInputElement).checked)"
+              />不自动到期</label
+            >
             <label
               >最多层数<input
                 type="number"

@@ -30,6 +30,7 @@ import {
 import { MarkCleanupPhase } from './MarkCleanupPhase'
 import { finiteMagnitude, settleMagnitude } from '../modifierMath'
 import { requireBattleInteger } from '../numericDomain'
+import { startsNextRound } from '../markClock'
 
 export class SkillPhase extends ContextPhase<UseSkillContext> {
   protected executeOperation(): void {
@@ -229,15 +230,20 @@ export function makeSkillDamageContext(
 }
 
 const sourcePolicy = z.enum(['any', 'alive', 'active'])
-const optionsSchema = z.strictObject({
-  afterTurns: z
-    .number()
-    .int()
-    .nonnegative()
-    .max(Number.MAX_SAFE_INTEGER - 1),
+const sourceOptions = {
   sourcePolicy: sourcePolicy.optional(),
   capturePower: z.boolean().optional(),
-})
+}
+const optionsSchema = z.union([
+  z.strictObject({
+    afterTurns: z
+      .int()
+      .nonnegative()
+      .max(Number.MAX_SAFE_INTEGER - 1),
+    ...sourceOptions,
+  }),
+  z.strictObject({ afterActions: z.int().positive(), ...sourceOptions }),
+])
 export type DeferredDamageOptions = z.input<typeof optionsSchema>
 
 const id = z.string().min(1)
@@ -245,7 +251,7 @@ const descriptor = z
   .strictObject({
     kind: z.literal('damage'),
     evaluation: z.literal('on-trigger'),
-    timing: z.literal('turn-end-mark-expiry'),
+    timing: z.enum(['turn-end-mark-expiry', 'action-mark-expiry']),
     id,
     origin: z.strictObject({ petId: id, skillId: id, skillInstanceId: id }).readonly(),
     target: z.strictObject({ kind: z.literal('active'), playerId: id }).readonly(),
@@ -282,19 +288,30 @@ export function deferSkillDamage(
   if (cast.category === Category.Status || !cast.actualTarget?.owner)
     throw new Error('Deferred damage requires a damaging skill with an owned target')
   if (cast.damageDeferred) return
-  const { afterTurns, sourcePolicy: policy = 'any', capturePower = false } = optionsSchema.parse(options)
-  // The casting turn has its own mark-update step. Thus zero means the end of this turn.
-  const duration = afterTurns + 1
+  const timing = optionsSchema.parse(options)
+  const { sourcePolicy: policy = 'any', capturePower = false } = timing
+  const clock = holder.config.durationClock
+  if (startsNextRound(clock)) throw new Error('Deferred skill damage afterTurns requires an application-round clock')
+  const actionDelay = 'afterActions' in timing
+  if (
+    actionDelay
+      ? !clock || clock.kind === 'globalRound' || clock.bind !== 'source'
+      : clock && clock.kind !== 'globalRound'
+  )
+    throw new Error('Deferred skill damage requires a clock matching its delays; action clocks must bind to source')
+  // The casting round ticks global marks. A scheduled window skips action marks applied within it.
+  const duration = 'afterActions' in timing ? timing.afterActions : timing.afterTurns + 1
   const application = new AddMarkContext(effect, cast.battle, holder, 1, duration, {
     ...holder.config,
     duration,
     persistent: false,
     destroyable: true,
   })
+  application.sourceActor = cast.pet
   application.deferredDamage = readDeferredDamage({
     kind: 'damage',
     evaluation: 'on-trigger',
-    timing: 'turn-end-mark-expiry',
+    timing: actionDelay ? 'action-mark-expiry' : 'turn-end-mark-expiry',
     id: cast.battle.allocateEventId('deferred'),
     origin: { petId: cast.pet.id, skillId: cast.skill.baseId, skillInstanceId: cast.skill.id },
     target: { kind: 'active', playerId: cast.actualTarget.owner.id },

@@ -186,7 +186,10 @@ export class MarkTransformationStrategy implements TransformationStrategy<MarkEn
 
     // 更新印记属性
     const markEntity = entity as MarkInstanceImpl
+    const { durationClock } = markEntity.config
     markEntity.config = { ...newBase.config }
+    if (durationClock) markEntity.config.durationClock = durationClock
+    else delete markEntity.config.durationClock
     ;(entity as any).tags = [...newBase.tags]
 
     // 处理effects根据策略
