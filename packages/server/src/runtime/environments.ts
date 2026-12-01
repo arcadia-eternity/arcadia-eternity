@@ -1,3 +1,4 @@
+import { environmentPaths, PROTOCOL_VERSION } from '@arcadia-eternity/protocol'
 import { sha256Hex } from '@arcadia-eternity/const'
 import { prepareRulesForContent, validateEnvironmentRules } from '@arcadia-eternity/content-sdk/environment-rules'
 import {
@@ -172,7 +173,7 @@ export class ServerEnvironmentRegistry {
       release.assets.map(asset => ({
         ...asset,
         projectId: release.project.id,
-        url: `/api/v1/environments/${id}/assets/${asset.sha256}`,
+        url: environmentPaths.asset(id, asset.sha256),
       })),
     )
     const resources = [
@@ -186,7 +187,7 @@ export class ServerEnvironmentRegistry {
           sha256: asset.sha256,
           bytes: asset.bytes,
           mime: asset.mime,
-          url: `/api/v1/environments/${id}/assets/${asset.sha256}`,
+          url: environmentPaths.asset(id, asset.sha256),
         })),
       ),
     ]
@@ -197,7 +198,7 @@ export class ServerEnvironmentRegistry {
     content.locales = buildDisplayLocales(prepared.presentation, {}, content)
     const descriptor: ServerEnvironmentDescriptor = {
       id,
-      protocolVersion: 1,
+      protocolVersion: PROTOCOL_VERSION,
       runtime: runtime.identity,
       resources,
       remoteResources: prepared.presentation.flatMap(pkg =>
@@ -330,7 +331,7 @@ export class ServerEnvironmentRegistry {
     const descriptor = this.publicDescriptor(entry)
     const captured = entry.runtime.sandbox
     const payload = structuredClone({
-      protocolVersion: 1 as const,
+      protocolVersion: PROTOCOL_VERSION,
       environmentId: id,
       resourceRevision: descriptor.resourceRevision,
       runtime: descriptor.runtime,

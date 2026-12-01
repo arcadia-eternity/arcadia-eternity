@@ -1,3 +1,9 @@
+import {
+  environmentPaths,
+  PROTOCOL_VERSION,
+  type ServerEnvironmentCatalog,
+  type ServerEnvironmentResources,
+} from '@arcadia-eternity/protocol'
 import { sha256Hex } from '@arcadia-eternity/const'
 import { ManagementAuthError } from './management/auth'
 import { SQLAccountDirectory } from '@arcadia-eternity/database'
@@ -270,30 +276,36 @@ export function createSingleProcessApp(options: SingleProcessAppOptions = {}): S
       runtime: environments.descriptor().runtime,
     })
   })
-  app.get('/api/v1/environments', async (_req, res) => {
+  app.get(environmentPaths.catalog, async (_req, res) => {
     await environments.ready()
-    res.json({ protocolVersion: 1, environments: environments.list() })
+    res.json({
+      protocolVersion: PROTOCOL_VERSION,
+      environments: environments.list(),
+    } satisfies ServerEnvironmentCatalog)
   })
-  app.get('/api/v1/environments/:id', (req, res) => {
+  app.get(environmentPaths.descriptor(':id'), (req, res) => {
     const descriptor = environments.descriptor(req.params.id)
     res.setHeader('Cache-Control', 'no-store')
     res.json(descriptor)
   })
-  app.get('/api/v1/environments/:id/peer-materials', (req, res) => {
+  app.get(environmentPaths.peerMaterials(':id'), (req, res) => {
     res.setHeader('Cache-Control', 'no-store')
     res.json(environments.peerMaterials(req.params.id))
   })
-  app.get('/api/v1/environments/:id/content', (req, res) => {
+  app.get(environmentPaths.content(':id'), (req, res) => {
     const content = environments.contentJson(req.params.id)
     res.setHeader('Cache-Control', 'no-store')
     res.type('application/json').send(content)
   })
-  app.get('/api/v1/environments/:id/resources', (req, res) => {
+  app.get(environmentPaths.resources(':id'), (req, res) => {
     res.setHeader('Cache-Control', 'no-store')
     const descriptor = environments.descriptor(req.params.id)
-    res.json({ files: descriptor.resources, remote: descriptor.remoteResources ?? [] })
+    res.json({
+      files: descriptor.resources,
+      remote: descriptor.remoteResources ?? [],
+    } satisfies ServerEnvironmentResources)
   })
-  app.get('/api/v1/environments/:id/assets/:hash', (req, res, next) => {
+  app.get(environmentPaths.asset(':id', ':hash'), (req, res, next) => {
     const asset = environments.asset(req.params.id, req.params.hash)
     res.once('close', () => {
       void asset.release().catch(next)

@@ -129,6 +129,8 @@ The PostgreSQL storage cases require `TEST_DATABASE_URL` pointing to a disposabl
 
 ## Development Patterns
 
+When changing or reviewing online messages, session or room behavior, environment catalogs, resource delivery, renderers, or P2P materials, use the [protocol compatibility skill](.agents/skills/protocol-compatibility/SKILL.md) to decide whether `PROTOCOL_VERSION` must change in the same PR.
+
 - Use the `workspace:` protocol for internal dependencies, following the existing package conventions.
 - Use ES modules (`"type": "module"`) and strict TypeScript.
 - Reuse an existing skill ID when its name, battle parameters, and effects match. A different learner, animation, or sound alone does not require another skill definition.

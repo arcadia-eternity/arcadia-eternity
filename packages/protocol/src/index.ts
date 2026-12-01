@@ -1,4 +1,6 @@
 export * from './protocol'
 export * from './session'
 export * from './environment'
+export * from './environment-http'
+export * from './version'
 export * from './management'

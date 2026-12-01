@@ -1,3 +1,4 @@
+import { PROTOCOL_VERSION } from '../packages/protocol/src/version.ts'
 import { cp, mkdir, readFile, writeFile, rm, access, readdir } from 'node:fs/promises'
 import { resolve, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -52,7 +53,7 @@ export async function stagePairedWebsite(source, root, version) {
   }
   await writeFile(
     new URL('arcadia-web-manifest.json', root),
-    JSON.stringify({ schemaVersion: 1, protocolVersion: 1, version }, null, 2),
+    JSON.stringify({ schemaVersion: 1, protocolVersion: PROTOCOL_VERSION, version }, null, 2),
   )
   await writeFile(new URL('arcadia-client.json', root), JSON.stringify({ schemaVersion: 1, backendOrigin: '/' }))
 }

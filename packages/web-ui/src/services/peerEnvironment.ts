@@ -1,3 +1,4 @@
+import { environmentPaths, PROTOCOL_VERSION } from '@arcadia-eternity/protocol'
 import type { SandboxEnvironment } from '@arcadia-eternity/battle/sandbox'
 import type { ServerEnvironmentDescriptor } from '@arcadia-eternity/protocol'
 import { digestJson } from '@arcadia-eternity/pack-loader/native'
@@ -43,7 +44,7 @@ export async function validatePeerMaterials(
   if (
     !record(value) ||
     !exact(value, ['protocolVersion', 'environmentId', 'resourceRevision', 'runtime', 'packages', 'environment']) ||
-    value.protocolVersion !== 1 ||
+    value.protocolVersion !== PROTOCOL_VERSION ||
     value.environmentId !== descriptor.id ||
     value.resourceRevision !== descriptor.resourceRevision ||
     !record(value.runtime) ||
@@ -168,7 +169,7 @@ export async function preparePeerEnvironment(
     invalid()
   const [environment, display] = await Promise.all([
     readResourceBytes(
-      `${environmentServerUrl(server)}/api/v1/environments/${descriptor.id}/peer-materials`,
+      `${environmentServerUrl(server)}${environmentPaths.peerMaterials(descriptor.id)}`,
       { signal, maxBytes: RESOURCE_MAX_BYTES },
       request,
     ).then(bytes =>

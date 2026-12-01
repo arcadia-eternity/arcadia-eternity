@@ -1,3 +1,4 @@
+import { PROTOCOL_VERSION } from '@arcadia-eternity/protocol'
 import type {
   AccountChallengeResponse,
   AccountIdentity,
@@ -271,7 +272,7 @@ export class ServerSessionClient {
     // Network failures propagate without discarding any existing identity.
     const info = await this.call<ServerInfo>('/server-info')
     assertCurrent()
-    if (info.protocolVersion !== 1) throw new Error('服务器协议版本不兼容')
+    if (info.protocolVersion !== PROTOCOL_VERSION) throw new Error('服务器协议版本不兼容')
     if (this.info && this.info.serverId !== info.serverId) this.invalidate('服务器身份已更换，原房间已失效')
     this.info = info
     if (!this.session) {

@@ -1,3 +1,4 @@
+import { PROTOCOL_VERSION } from '@arcadia-eternity/protocol'
 import { mediaKindForMime } from '../../shared/media-formats.mjs'
 import {
   readSkillParameterCatalog,
@@ -193,13 +194,13 @@ async function checkedReference(value: unknown): Promise<PersonalEnvironmentRefe
     !record(value) ||
     !exact(value, ['kind', 'protocolVersion', 'descriptor', 'rules', 'source']) ||
     value.kind !== 'personal' ||
-    value.protocolVersion !== 1 ||
+    value.protocolVersion !== PROTOCOL_VERSION ||
     byteLength(JSON.stringify(value)) > REFERENCE_MAX_BYTES
   )
     invalid()
   const rules = validateEnvironmentRules(value.rules)
   const descriptor = await checkedDescriptor(value.descriptor, rules)
-  return { kind: 'personal', protocolVersion: 1, descriptor, rules, source: checkedSource(value.source) }
+  return { kind: 'personal', protocolVersion: PROTOCOL_VERSION, descriptor, rules, source: checkedSource(value.source) }
 }
 
 function checkedAssets(value: unknown): Map<string, { mime: string; bytes: Uint8Array }> {
@@ -279,7 +280,7 @@ async function validateBundle(value: unknown) {
   assertRuleContentReferences(rules, { species: speciesIds, skill: skillIds, mark: markIds, stage: stageIds })
   const environment = await validatePeerMaterials(
     {
-      protocolVersion: 1,
+      protocolVersion: PROTOCOL_VERSION,
       environmentId: descriptor.id,
       resourceRevision: descriptor.resourceRevision,
       runtime: descriptor.runtime,
@@ -371,7 +372,7 @@ export async function createPersonalEnvironmentBundle(
   const portableAssets = normalizedAssets(fixed.assets)
   const descriptor: ServerEnvironmentDescriptor = {
     id: '',
-    protocolVersion: 1,
+    protocolVersion: PROTOCOL_VERSION,
     executionPolicy: 'peer',
     peerRevision: fixed.environment.revision,
     runtime: fixed.runtime,
@@ -411,7 +412,7 @@ export async function parsePersonalEnvironmentBundle(
   const { bundle, assets } = await validateBundle(captureJson(raw))
   const reference = await checkedReference({
     kind: 'personal',
-    protocolVersion: 1,
+    protocolVersion: PROTOCOL_VERSION,
     descriptor: bundle.descriptor,
     rules: bundle.rules,
     source: fixedSource,
@@ -455,7 +456,7 @@ export async function parsePersonalEnvironmentBundle(
       content,
       acceptance: {
         environmentId: reference.descriptor.id,
-        protocolVersion: 1,
+        protocolVersion: PROTOCOL_VERSION,
         resourceRevision: reference.descriptor.resourceRevision,
         peerRevision: bundle.environment.revision,
         resourcesReady: true,

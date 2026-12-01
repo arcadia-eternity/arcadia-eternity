@@ -1,4 +1,5 @@
 #!/usr/bin/env node
+import { PROTOCOL_VERSION } from '../packages/protocol/src/version.ts'
 import { execFile } from 'node:child_process'
 import {
   cp,
@@ -76,7 +77,8 @@ export async function verifyDesktopRuntime(
   if (manifest.website) {
     await verifyPairedWebsite(pathToFileURL(join(root, 'web') + sep))
     const website = JSON.parse(await readFile(join(root, 'web/arcadia-web-manifest.json'), 'utf8'))
-    if (website.schemaVersion !== 1 || website.protocolVersion !== 1) throw new Error('Invalid paired desktop website')
+    if (website.schemaVersion !== 1 || website.protocolVersion !== PROTOCOL_VERSION)
+      throw new Error('Invalid paired desktop website')
   }
   if (requireNative || manifest.nativeModules) {
     const sqlite = manifest.nativeModules?.find(item => item.name === 'better-sqlite3')
@@ -339,7 +341,7 @@ export async function stageDesktopRuntime({ output, online = false, allowIncompl
       version,
     )
     const manifest = {
-      website: { schemaVersion: 1, protocolVersion: 1 },
+      website: { schemaVersion: 1, protocolVersion: PROTOCOL_VERSION },
       format: 'arcadia.desktop-runtime',
       version: 1,
       // Legacy field: records strict notice completeness, not publication permission.

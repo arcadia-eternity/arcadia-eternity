@@ -1,3 +1,4 @@
+import { PROTOCOL_VERSION } from '@arcadia-eternity/protocol'
 import { readFileSync, statSync } from 'node:fs'
 import { resolve } from 'node:path'
 import express, { type Express } from 'express'
@@ -12,7 +13,7 @@ export function mountPairedWebsite(app: Express, directory: string, autoConnect 
   }
   if (
     manifest.schemaVersion !== 1 ||
-    manifest.protocolVersion !== 1 ||
+    manifest.protocolVersion !== PROTOCOL_VERSION ||
     typeof manifest.version !== 'string' ||
     !manifest.version
   )

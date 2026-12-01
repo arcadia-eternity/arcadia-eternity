@@ -1,3 +1,4 @@
+import { PROTOCOL_VERSION } from '@arcadia-eternity/protocol'
 import { fileURLToPath, URL } from 'node:url'
 
 import { defineConfig, loadEnv, normalizePath, type UserConfig } from 'vite'
@@ -130,7 +131,7 @@ export default defineConfig(async ({ mode }): Promise<UserConfig> => {
           writeFileSync(new URL('./dist/arcadia-client.json', import.meta.url), deploymentConfig)
           writeFileSync(
             new URL('./dist/arcadia-web-manifest.json', import.meta.url),
-            JSON.stringify({ schemaVersion: 1, protocolVersion: 1, version }),
+            JSON.stringify({ schemaVersion: 1, protocolVersion: PROTOCOL_VERSION, version }),
           )
         },
       },
