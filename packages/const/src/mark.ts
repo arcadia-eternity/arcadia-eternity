@@ -27,6 +27,8 @@ export type MarkConfig = {
   duration: number
   durationClock?: MarkDurationClock
   persistent: boolean
+  /** Stack count used when applying the mark without an explicit stack. */
+  defaultStacks?: number
   maxStacks: number
   stackable: boolean
   stackStrategy: StackStrategy

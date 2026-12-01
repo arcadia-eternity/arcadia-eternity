@@ -242,6 +242,7 @@
   config:
     <<: *status_config_turn_3
     stackStrategy: max
+    defaultStacks: 30
     maxStacks: 114514
   effect:
     - effect_mark_damage_with_stack

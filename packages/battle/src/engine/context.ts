@@ -731,7 +731,8 @@ export class AddMarkContext extends PendingMarkContext {
     this.battle = parent.battle
     this.config = { ...(config ?? baseMark.config) }
     this.duration = duration ?? config?.duration ?? baseMark.config.duration
-    this.stack = stack ?? config?.maxStacks ?? baseMark.config.maxStacks
+    this.stack =
+      stack ?? config?.defaultStacks ?? baseMark.config.defaultStacks ?? config?.maxStacks ?? baseMark.config.maxStacks
     this.validateCounts()
   }
 

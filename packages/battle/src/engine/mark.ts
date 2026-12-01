@@ -153,7 +153,11 @@ export class MarkInstanceImpl implements MarkInstance {
     validateMarkConfigCounts(overrides?.config, 'Mark override')
     const duration = overrides?.duration ?? overrides?.config?.duration ?? base.config.duration ?? 3
     requireBattleInteger(duration, 'Mark duration', -1)
-    const stack = requireBattleInteger(overrides?.stack ?? base.config.maxStacks ?? 1, 'Mark stack', 0)
+    const stack = requireBattleInteger(
+      overrides?.stack ?? overrides?.config?.defaultStacks ?? base.config.defaultStacks ?? base.config.maxStacks ?? 1,
+      'Mark stack',
+      0,
+    )
     this.instanceParams = normalizeMarkInstanceParams(base, overrides?.instanceParams)
     initializeOwnerRelations(this)
     this.id = overrides?.id ?? (nanoid() as markId)

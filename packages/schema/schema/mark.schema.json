@@ -33,6 +33,7 @@
             ]
           },
           "persistent": { "default": true, "type": "boolean" },
+          "defaultStacks": { "type": "integer", "minimum": 0, "maximum": 9007199254740991 },
           "maxStacks": { "default": 1, "type": "integer", "minimum": -9007199254740991, "maximum": 9007199254740991 },
           "stackable": { "default": false, "type": "boolean" },
           "stackStrategy": {

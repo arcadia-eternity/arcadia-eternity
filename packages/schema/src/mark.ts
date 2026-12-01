@@ -19,6 +19,7 @@ export const MarkConfigSchema = z.object({
   duration: z.number().default(-1),
   durationClock: MarkDurationClockSchema.optional(),
   persistent: z.boolean().default(true),
+  defaultStacks: z.number().int().nonnegative().optional(),
   maxStacks: integer().default(1),
   stackable: z.boolean().default(false),
   stackStrategy: z.enum(StackStrategy).default(StackStrategy.extend),

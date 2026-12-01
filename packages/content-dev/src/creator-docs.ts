@@ -81,6 +81,7 @@ export const creatorSections = [
         'config.duration',
         'config.durationClock',
         'config.stackStrategy',
+        'config.defaultStacks',
         'config.maxStacks',
       ),
       page('api/team', '队伍、首发与配招', 'team', 'team', 'team_list', 'team_save'),

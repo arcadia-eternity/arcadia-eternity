@@ -5,6 +5,7 @@ import presentation from '../schema/presentation.schema.json'
 import resource from '../schema/resource.schema.json'
 import skill from '../schema/skill.schema.json'
 import species from '../schema/species.schema.json'
+import { MarkConfigSchema, validateMark } from '../src/mark'
 import { SpeciesSchema } from '../src/species'
 import { getArrayUIHint, getUIHint, withUIHint } from '../src/uiMetadata'
 
@@ -13,6 +14,7 @@ test('publishes authoring defaults and constraints', () => {
   expect(config).not.toHaveProperty('required')
   expect(config.additionalProperties).toEqual({})
   expect(config.properties.duration.default).toBe(-1)
+  expect(config.properties.defaultStacks).toEqual({ type: 'integer', minimum: 0, maximum: Number.MAX_SAFE_INTEGER })
 
   expect(skill.items.required).toEqual(['id', 'element', 'category', 'power', 'rage', 'accuracy'])
   expect(skill.items.properties.element.enum).toContain('Normal')
@@ -27,6 +29,18 @@ test('publishes authoring defaults and constraints', () => {
   expect(presentation.items.additionalProperties).toBe(false)
   expect(resource.items.additionalProperties).toBe(false)
   expect(resource.items.properties.sha256.pattern).toBe('^[a-f0-9]{64}$')
+})
+
+test('preserves an optional default application stack count', () => {
+  const config = { maxStacks: 8 }
+  expect(validateMark({ id: 'legacy', config }).config).not.toHaveProperty('defaultStacks')
+  expect(validateMark({ id: 'configured', config: { ...config, defaultStacks: 0 } }).config).toMatchObject({
+    defaultStacks: 0,
+    maxStacks: 8,
+  })
+  for (const defaultStacks of [-1, 1.5, Number.MAX_SAFE_INTEGER + 1]) {
+    expect(MarkConfigSchema.safeParse({ ...config, defaultStacks }).success).toBe(false)
+  }
 })
 
 test('attaches UI hints without replacing the supplied schema', () => {

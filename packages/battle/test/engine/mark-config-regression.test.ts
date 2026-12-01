@@ -1,4 +1,9 @@
 import {
+  addMark,
+  AddMarkContext,
+  BaseMark,
+  EffectContext,
+  EffectTrigger,
   SwitchPetPhase,
   executeTurnOperation,
   UseSkillContext,
@@ -6,13 +11,70 @@ import {
   TurnContext,
   type Player,
 } from '@arcadia-eternity/battle/engine'
-import { DamageType } from '@arcadia-eternity/const'
+import { DamageType, type baseMarkId } from '@arcadia-eternity/const'
 import { expect, it, vi } from 'vitest'
-import { duringNextTurn, petBattle, strike, waitTurn } from './original-pet-battle'
+import { duringNextTurn, officialMark, petBattle, strike, waitTurn } from './original-pet-battle'
 
 const hasMark = (player: Player, id: string) => player.activePet.marks.some(mark => mark.baseId === id && mark.isActive)
 const findMark = (player: Player, id: string) =>
   player.activePet.marks.find(mark => mark.baseId === id && mark.isActive)
+
+it.each([
+  ['explicit stack', 0, 2, { defaultStacks: 3, maxStacks: 6 }, 0],
+  ['application config default', undefined, 2, { defaultStacks: 3, maxStacks: 6 }, 3],
+  ['base config default', undefined, 2, { maxStacks: 6 }, 2],
+  ['zero default', undefined, 0, undefined, 0],
+  ['legacy application cap', undefined, undefined, { maxStacks: 6 }, 6, 8],
+  ['legacy base cap', undefined, undefined, undefined, 8],
+] as const)(
+  'uses the %s for mark application stacks',
+  (_name, stack, defaultStacks, config, expected, direct?: number) => {
+    const { battle, owner, opponent } = petBattle('pet_dilan', ['skill_paida'])
+    const base = new BaseMark('fixture/default-stacks' as baseMarkId, [], {
+      ...officialMark('mark_liuxie').config,
+      defaultStacks,
+      maxStacks: 8,
+    })
+    const effect = new EffectContext(new TurnContext(battle), EffectTrigger.TurnStart, owner.activePet.skills[0]!)
+    addMark(new AddMarkContext(effect, opponent.activePet, base, stack, undefined, config))
+    expect(findMark(opponent, base.id)).toMatchObject({
+      stack: expected,
+      config: { maxStacks: config?.maxStacks ?? 8 },
+    })
+    expect(base.createInstance({ stack, config }).stack).toBe(direct ?? expected)
+  },
+)
+
+it('applies 30 stacks of Bleed when Curse expires and rolls Bleed', () => {
+  const { battle, opponent, use } = petBattle('pet_abubu', ['skill_abuzuzhou'])
+  const bleed = officialMark('mark_liuxie')
+  use('skill_abuzuzhou')
+  expect(hasMark(opponent, 'mark_zuzhou')).toBe(true)
+  expect(hasMark(opponent, bleed.id)).toBe(false)
+
+  const shuffle = vi
+    .spyOn(battle, 'shuffle')
+    .mockImplementation(marks => [...marks.filter(mark => mark === bleed), ...marks.filter(mark => mark !== bleed)])
+  try {
+    for (let turn = 0; turn < 3; turn++) waitTurn(battle)
+  } finally {
+    shuffle.mockRestore()
+  }
+  expect(hasMark(opponent, 'mark_zuzhou')).toBe(false)
+  expect(findMark(opponent, bleed.id)).toMatchObject({ stack: 30, config: { maxStacks: 114514 } })
+  const hp = opponent.activePet.currentHp
+  waitTurn(battle)
+  expect(opponent.activePet.currentHp).toBe(hp - 30)
+})
+
+it('uses the explicit 60 stacks of Bleed from skill_lirenshabao', () => {
+  const { battle, opponent, use } = petBattle('pet_ailudake', ['skill_lirenshabao'])
+  use('skill_lirenshabao', undefined, false)
+  expect(findMark(opponent, 'mark_liuxie')?.stack).toBe(60)
+  const hp = opponent.activePet.currentHp
+  waitTurn(battle)
+  expect(opponent.activePet.currentHp).toBe(hp - 60)
+})
 
 it.each([
   ['pet_abubu', 'skill_bengdaitishen', 'mark_bengdaitishen', 'owner'],

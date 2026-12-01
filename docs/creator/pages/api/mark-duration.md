@@ -7,6 +7,10 @@
 | `maxStacks`                  | 模板上限为 1，连续命中时仍为一层。                               |
 | `persistent`                 | 模板值为 `false`，允许按回合倒计时、自然到期。                   |
 
+## 施加层数
+
+施加印记时优先使用 `ops.addMark(mark, { stack: 3 })` 显式指定的层数。省略 `stack` 时使用 `config.defaultStacks`，两者都省略时沿用 `config.maxStacks` 作为施加层数。`defaultStacks` 接受非负安全整数，`maxStacks` 仍控制叠层上限，叠层方式仍由 `stackStrategy` 决定。例如基础内容包的流血配置 `defaultStacks: 30`，诅咒随机施加流血时会施加 30 层，每回合造成 30 点伤害。
+
 ## 持续时间单位
 
 设置 `persistent: false` 后，`duration` 表示剩余的扣减次数。`persistent: true` 的印记不会自然扣减。

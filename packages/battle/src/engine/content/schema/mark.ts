@@ -15,6 +15,7 @@ const MarkConfigSchema = z
     duration: z.number().optional().default(-1),
     durationClock: MarkDurationClockSchema.optional(),
     persistent: z.boolean().optional().default(true),
+    defaultStacks: z.number().int().nonnegative().max(Number.MAX_SAFE_INTEGER).optional(),
     maxStacks: z.number().int().optional().default(1),
     stackable: z.boolean().optional().default(false),
     stackStrategy: StackStrategySchema.optional().default(StackStrategy.extend),
