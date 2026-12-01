@@ -9,6 +9,7 @@ export interface BattleStoreLike {
       team?: Array<{ id: string; currentHp?: number }>
     }>
   } | null
+  installBattleSnapshot(state: NonNullable<BattleStoreLike['battleState']>): boolean
   availableActions: unknown[]
   waitingForResponse: boolean
   fetchAvailableSelection(isCurrent?: () => boolean): Promise<unknown[]>

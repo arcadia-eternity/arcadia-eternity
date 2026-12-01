@@ -1,6 +1,6 @@
 import { beforeEach, expect, it, vi } from 'vitest'
 import { createPinia, setActivePinia } from 'pinia'
-import type { BattleState, PlayerSelection } from '@arcadia-eternity/const'
+import { BattleMessageType, type BattleMessage, type BattleState, type PlayerSelection } from '@arcadia-eternity/const'
 import type { IBattleSystem } from '@arcadia-eternity/interface'
 import { useBattleStore } from '../battle'
 
@@ -36,7 +36,8 @@ it('a late snapshot cannot restore a reset battle or overwrite a newer battle', 
   expect(store.battleInterface).toBe(fresh)
   expect(store.playerId).toBe('new')
   expect(store.battleState?.sequenceId).toBe(2)
-  expect(old.BattleEvent).not.toHaveBeenCalled()
+  expect(old.BattleEvent).toHaveBeenCalledOnce()
+  expect(vi.mocked(old.BattleEvent).mock.results[0].value).toHaveBeenCalledOnce()
 })
 
 it('a late action response cannot overwrite a newer initialization', async () => {
@@ -112,4 +113,136 @@ it('a reconnect snapshot action rejection cannot mutate a battle after its room 
   expect(store.isBattleEnd).toBe(false)
   expect(store.waitingForResponse).toBe(true)
   expect(store.errorMessage).toBe('current scope message')
+})
+
+function liveView(sequence: number) {
+  let emit!: (message: BattleMessage) => void
+  const host = system(state(sequence))
+  vi.mocked(host.BattleEvent).mockImplementation(handler => {
+    emit = handler
+    return vi.fn()
+  })
+  const event = (id: number, delta: BattleMessage['stateDelta'] = { currentTurn: [id - 1, id] }) =>
+    emit({ type: BattleMessageType.Info, data: {}, sequenceId: id, stateDelta: delta } as BattleMessage)
+  return { host, event }
+}
+
+function mountBattlePage(store: ReturnType<typeof useBattleStore>) {
+  const received: number[] = []
+  const subscription = store._messageSubject.subscribe(msg => {
+    received.push(msg.sequenceId!)
+    void store.applyStateDelta(msg)
+  })
+  const detach = store.attachBattlePage()
+  return {
+    received,
+    leave: () => {
+      detach?.()
+      subscription.unsubscribe()
+    },
+  }
+}
+
+it('hands a late spectator the continuous suffix after the snapshot, including events received during the read', async () => {
+  const store = useBattleStore()
+  const { host, event } = liveView(40)
+  const reading = deferred<BattleState>()
+  vi.mocked(host.getState).mockReturnValueOnce(reading.promise)
+  const opening = store.initBattle(host, 'spectator', 'online')
+  event(40)
+  event(41)
+  reading.resolve(state(40))
+  await opening
+  event(42)
+  const page = mountBattlePage(store)
+  event(42)
+  event(43)
+  expect(page.received).toEqual([41, 42, 43])
+  expect(store.lastProcessedSequenceId).toBe(43)
+  expect(store.battleState?.currentTurn).toBe(43)
+  expect(host.getState).toHaveBeenCalledTimes(1)
+  page.leave()
+})
+
+it('holds a gap until the authoritative snapshot arrives and discards its covered prefix', async () => {
+  const store = useBattleStore()
+  const { host, event } = liveView(40)
+  await store.initBattle(host, 'spectator', 'online')
+  const reading = deferred<BattleState>()
+  vi.mocked(host.getState).mockReturnValueOnce(reading.promise)
+  const page = mountBattlePage(store)
+  event(42)
+  event(43)
+  expect(page.received).toEqual([])
+  expect(store.lastProcessedSequenceId).toBe(40)
+  expect(host.getState).toHaveBeenCalledTimes(2)
+  reading.resolve(state(42))
+  await vi.waitFor(() => expect(page.received).toEqual([43]))
+  expect(store.installBattleSnapshot(state(41))).toBe(false)
+  expect(store.battleState?.currentTurn).toBe(43)
+  page.leave()
+})
+
+it('does not acknowledge a failed patch and resumes from a snapshot with the pending suffix', async () => {
+  const store = useBattleStore()
+  const { host, event } = liveView(40)
+  await store.initBattle(host, 'spectator', 'online')
+  const reading = deferred<BattleState>()
+  vi.mocked(host.getState).mockReturnValueOnce(reading.promise)
+  const page = mountBattlePage(store)
+  event(41, { status: { _t: 'a', 0: ['new'] } })
+  event(42)
+  expect(store.log).toHaveLength(0)
+  expect(store.lastProcessedSequenceId).toBe(40)
+  reading.resolve(state(41))
+  await vi.waitFor(() => expect(store.lastProcessedSequenceId).toBe(42))
+  expect(store.log.map(msg => msg.sequenceId)).toEqual([42])
+  page.leave()
+})
+
+it('rechecks a reconnect snapshot after subscribing and keeps events beyond the new baseline', async () => {
+  const store = useBattleStore()
+  const { host, event } = liveView(40)
+  const reading = deferred<BattleState>()
+  vi.mocked(host.getState).mockReturnValueOnce(reading.promise)
+  const restoring = store.initBattleWithState(host, 'spectator', state(40))
+  event(44)
+  reading.resolve(state(43))
+  await restoring
+  const page = mountBattlePage(store)
+  expect(page.received).toEqual([44])
+  page.leave()
+})
+
+it('keeps the current view when a P2P selection update carries an older cached snapshot', async () => {
+  const store = useBattleStore()
+  const { host, event } = liveView(40)
+  Object.assign(host, { battleRuntimeType: 'p2p-peer' })
+  await store.initBattle(host, 'peer', 'online')
+  const page = mountBattlePage(store)
+  event(41)
+  const actions = [{ type: 'surrender', player: 'peer' }] as PlayerSelection[]
+  store.replaceP2PPeerState(state(40), actions, true)
+  expect(store.availableActions).toEqual(actions)
+  expect(store.lastProcessedSequenceId).toBe(41)
+  expect(store.battleState?.currentTurn).toBe(41)
+  page.leave()
+})
+
+it('redelivers the unfinished animation suffix when a snapshot covers only its prefix', async () => {
+  const store = useBattleStore()
+  const { host, event } = liveView(40)
+  await store.initBattle(host, 'spectator', 'online')
+  const received: number[] = []
+  const subscription = store._messageSubject.subscribe(message => received.push(message.sequenceId!))
+  const detach = store.attachBattlePage()
+  event(41)
+  event(42)
+  expect(received).toEqual([41, 42])
+  expect(store.lastProcessedSequenceId).toBe(40)
+  store.installBattleSnapshot(state(41))
+  event(43)
+  expect(received).toEqual([41, 42, 42, 43])
+  detach?.()
+  subscription.unsubscribe()
 })

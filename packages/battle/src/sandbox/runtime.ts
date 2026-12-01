@@ -202,6 +202,7 @@ export class SandboxBattleRuntime {
       this.system.BattleEvent(
         message => this.enqueue({ kind: 'battle', subscription: id, message }, this.emit!),
         options,
+        true, // Worker subscribers enqueue detached messages and cannot mutate this battle during dispatch.
       ),
     )
   }

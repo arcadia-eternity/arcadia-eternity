@@ -18,23 +18,17 @@ export type P2PBattleMessage =
       type: 'p2p-battle-sync-request'
       payload: {
         requesterId: string
-        lastSeenSequenceId?: number
+        lastAppliedSequenceId?: number
       }
     }
   | {
       type: 'p2p-battle-init'
       payload: {
         viewerId: playerId
+        winner?: playerId | null
         battleState: BattleState
         availableSelections: PlayerSelection[]
         timer: P2PTimerSyncPayload
-      }
-    }
-  | {
-      type: 'p2p-battle-ack'
-      payload: {
-        viewerId: playerId
-        sequenceId: number
       }
     }
   | {
@@ -47,6 +41,7 @@ export type P2PBattleMessage =
   | {
       type: 'p2p-battle-selection-update'
       payload: {
+        timer?: P2PTimerSyncPayload
         viewerId: playerId
         availableSelections: PlayerSelection[]
       }

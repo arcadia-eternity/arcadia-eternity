@@ -220,11 +220,11 @@ export class LocalBattleSystem implements IBattleSystem {
     if (selection.type === 'surrender') this.battle.abandonPlayer(selection.player)
     this.acceptInput(selection, turn, phase)
   }
-  BattleEvent(callback: (message: BattleMessage) => void, options?: NativeMessageView): () => void {
+  BattleEvent(callback: (message: BattleMessage) => void, options?: NativeMessageView, readOnly = false): () => void {
     // Each registration gets a distinct identity, even when the callback is reused across views.
     return this.subscribe(battle => {
-      const forward = (message: BattleMessage) => callback(structuredClone(hostMessage(message, options, battle)))
-      battle.registerListener(forward, { showHidden: battle.showHidden, ...options })
+      const forward = (message: BattleMessage) => callback(hostMessage(message, options, battle))
+      battle.registerListener(forward, { showHidden: battle.showHidden, ...options }, readOnly)
       return () => battle.unregisterListener(forward)
     })
   }

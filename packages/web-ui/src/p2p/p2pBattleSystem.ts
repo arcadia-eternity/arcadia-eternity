@@ -25,7 +25,12 @@ import type { PrivateRoomSignalBridge } from '@/p2p/privateRoomSignalBridge'
 import { type P2PBattleMessage, type P2PTimerSyncPayload, isP2PBattleMessage } from './battleProtocol'
 
 type BattleMessageHandler = (message: BattleMessage) => void
-type SnapshotHandler = (snapshot: { battleState: BattleState; availableSelections: PlayerSelection[] }) => void
+type SnapshotHandler = (snapshot: {
+  battleState: BattleState
+  availableSelections: PlayerSelection[]
+  winner?: playerId | null
+  selectionsOnly?: boolean
+}) => void
 type TimerEventType = keyof Events
 
 const P2P_TIMER_EVENT_TYPES: TimerEventType[] = [
@@ -80,10 +85,11 @@ class P2PHostBattleSystem implements IBattleSystem {
   private readonly messageUnsubscribe: () => void
   private readonly relayUnsubscribe: () => void
   private readonly timerRelayUnsubscribers: Array<() => void>
-  private readonly offStateChange: () => void
   private readonly remoteEventBacklog: BattleMessage[] = []
-  private remoteAckSequenceId = -1
-  private isReady = false
+  private readiness?: Promise<void>
+  private readonly pendingSyncs = new Set<number | undefined>()
+  private remoteDecision?: symbol
+  private winner?: playerId | null
   private ended = false
   private closed = false
   private animationSequence = 0
@@ -103,27 +109,34 @@ class P2PHostBattleSystem implements IBattleSystem {
 
     this.relayUnsubscribe = this.localSystem.BattleEvent(
       message => {
-        if (message.type === BattleMessageType.BattleEnd) this.ended = true
+        if (message.type === BattleMessageType.BattleEnd) {
+          this.ended = true
+          this.winner = message.data.winner
+          this.remoteDecision = undefined
+        }
         this.recordRemoteEvent(message)
         this.sendBackgroundMessage('p2p-battle-event', {
           viewerId: this.remotePlayerId,
           message,
         } satisfies P2PBattleMessage['payload'])
         if (
-          !this.ended &&
-          !this.closed &&
-          this.transport.getState() !== 'failed' &&
-          this.transport.getState() !== 'closed'
-        )
-          void this.pushRemoteSelections().catch(error => {
-            if (!this.ended && !this.closed) console.error('Failed to sync P2P selections:', error)
-          })
+          message.type === BattleMessageType.TeamSelectionStart ||
+          (message.type === BattleMessageType.TurnAction && message.data.player.includes(this.remotePlayerId)) ||
+          (message.type === BattleMessageType.ForcedSwitch && message.data.player.includes(this.remotePlayerId)) ||
+          (message.type === BattleMessageType.FaintSwitch && message.data.player === this.remotePlayerId)
+        ) {
+          this.openRemoteDecision()
+        } else if (message.type === BattleMessageType.TeamSelectionComplete) {
+          this.clearRemoteDecision()
+        }
       },
       { viewerId: this.remotePlayerId, showHidden: false },
     )
     this.timerRelayUnsubscribers = P2P_TIMER_EVENT_TYPES.map(eventType =>
       this.localSystem.onTimerEvent(eventType, data => {
         if (this.ended || this.closed) return
+        if (eventType === 'timerTimeout' && (data as Events['timerTimeout']).player === this.remotePlayerId)
+          this.clearRemoteDecision()
         this.sendBackgroundMessage('p2p-battle-timer-event', {
           viewerId: this.remotePlayerId,
           eventType,
@@ -131,14 +144,6 @@ class P2PHostBattleSystem implements IBattleSystem {
         } satisfies P2PBattleMessage['payload'])
       }),
     )
-
-    this.offStateChange = this.transport.onStateChange(state => {
-      if (state === 'connected') {
-        void this.pushInitialStateIfReady().catch(error => {
-          if (!this.ended && !this.closed) console.error('Failed to sync P2P battle:', error)
-        })
-      }
-    })
   }
 
   private sendBackgroundMessage(type: string, payload: P2PBattleMessage['payload']): void {
@@ -155,10 +160,8 @@ class P2PHostBattleSystem implements IBattleSystem {
   }
 
   async ready(): Promise<void> {
-    if (this.isReady || this.ended || this.closed) return
-    await this.localSystem.ready()
-    this.isReady = true
-    await this.pushInitialStateIfReady()
+    if (this.ended || this.closed) return
+    await (this.readiness ??= this.localSystem.ready())
   }
 
   async getState(viewerId?: playerId, showHidden?: boolean): Promise<BattleState> {
@@ -229,7 +232,6 @@ class P2PHostBattleSystem implements IBattleSystem {
     this.messageUnsubscribe()
     this.relayUnsubscribe()
     this.timerRelayUnsubscribers.forEach(unsubscribe => unsubscribe())
-    this.offStateChange()
     await this.localSystem.cleanup()
   }
 
@@ -237,26 +239,23 @@ class P2PHostBattleSystem implements IBattleSystem {
     if (this.closed || !isP2PBattleMessage(message)) return
 
     if (message.type === 'p2p-battle-sync-request') {
-      await this.ready()
-      await this.sendInitSnapshot()
-      await this.replayRemoteEventsSince(message.payload.lastSeenSequenceId ?? -1)
-      await this.pushRemoteSelections()
-      queueMicrotask(() => {
-        void this.pushRemoteSelections().catch(error => {
-          if (!this.ended && !this.closed) console.error('Failed to sync P2P selections:', error)
-        })
-      })
-      return
-    }
-
-    if (message.type === 'p2p-battle-ack') {
-      this.remoteAckSequenceId = Math.max(this.remoteAckSequenceId, message.payload.sequenceId)
+      const { requesterId, lastAppliedSequenceId } = message.payload
+      if (requesterId !== this.remotePlayerId || this.pendingSyncs.has(lastAppliedSequenceId)) return
+      this.pendingSyncs.add(lastAppliedSequenceId)
+      try {
+        await this.ready()
+        await this.syncRemoteView(lastAppliedSequenceId)
+      } finally {
+        this.pendingSyncs.delete(lastAppliedSequenceId)
+      }
       return
     }
 
     if (message.type === 'p2p-battle-submit-action') {
-      if (this.ended) return
+      if (this.ended || message.payload.selection.player !== this.remotePlayerId) return
+      const decision = this.remoteDecision
       await this.localSystem.submitAction(message.payload.selection)
+      if (decision === this.remoteDecision) this.clearRemoteDecision()
       return
     }
 
@@ -279,55 +278,92 @@ class P2PHostBattleSystem implements IBattleSystem {
     }
   }
 
-  private async sendInitSnapshot(): Promise<void> {
-    if (this.closed) return
-    const [battleState, availableSelections, timer] = await Promise.all([
-      this.localSystem.getState(this.remotePlayerId, false),
-      this.getAvailableSelection(this.remotePlayerId),
-      this.getRemoteTimerSync(),
-    ])
-    if (this.closed) return
-    await this.bridge.sendMessage('p2p-battle-init', {
-      viewerId: this.remotePlayerId,
-      battleState,
-      availableSelections: this.ended ? [] : availableSelections,
-      timer: this.ended ? { ...timer, config: { ...timer.config, enabled: false } } : timer,
-    } satisfies P2PBattleMessage['payload'])
+  private openRemoteDecision(): void {
+    if (this.closed || this.ended) return
+    const decision = Symbol()
+    this.remoteDecision = decision
+    void this.localSystem
+      .getAvailableSelection(this.remotePlayerId)
+      .then(availableSelections => {
+        if (this.remoteDecision === decision) {
+          this.sendBackgroundMessage('p2p-battle-selection-update', {
+            viewerId: this.remotePlayerId,
+            availableSelections,
+          })
+        }
+      })
+      .catch(error => {
+        if (!this.closed && this.remoteDecision === decision) console.error('Failed to read P2P selections:', error)
+      })
   }
 
-  private async pushRemoteSelections(): Promise<void> {
-    if (this.ended || this.closed) return
-    const availableSelections = await this.localSystem.getAvailableSelection(this.remotePlayerId)
-    if (this.ended || this.closed) return
-    await this.bridge.sendMessage('p2p-battle-selection-update', {
+  private clearRemoteDecision(): void {
+    if (!this.remoteDecision) return
+    this.remoteDecision = undefined
+    this.sendBackgroundMessage('p2p-battle-selection-update', {
       viewerId: this.remotePlayerId,
-      availableSelections,
-    } satisfies P2PBattleMessage['payload'])
+      availableSelections: [],
+    })
   }
 
   private recordRemoteEvent(message: BattleMessage): void {
+    if (
+      message.sequenceId === undefined ||
+      message.sequenceId !== (this.remoteEventBacklog.at(-1)?.sequenceId ?? -1) + 1
+    )
+      this.remoteEventBacklog.length = 0
+    if (message.sequenceId === undefined) return
     this.remoteEventBacklog.push(message)
-    if (this.remoteEventBacklog.length > 128) {
-      this.remoteEventBacklog.shift()
-    }
+    if (this.remoteEventBacklog.length > 128) this.remoteEventBacklog.shift()
   }
 
-  private async replayRemoteEventsSince(lastSeenSequenceId: number): Promise<void> {
-    const missingEvents = this.remoteEventBacklog.filter(message => (message.sequenceId ?? -1) > lastSeenSequenceId)
-    for (const message of missingEvents) {
-      await this.bridge.sendMessage('p2p-battle-event', {
-        viewerId: this.remotePlayerId,
-        message,
-      } satisfies P2PBattleMessage['payload'])
+  private async syncRemoteView(applied?: number): Promise<void> {
+    if (this.closed) return
+    const first = this.remoteEventBacklog[0]?.sequenceId
+    const last = this.remoteEventBacklog.at(-1)?.sequenceId
+    const canReplay =
+      applied !== undefined &&
+      Number.isSafeInteger(applied) &&
+      first !== undefined &&
+      last !== undefined &&
+      applied >= first - 1 &&
+      applied <= last
+    let battleState: BattleState | undefined
+    if (canReplay) {
+      for (const message of this.remoteEventBacklog.slice(applied - first + 1)) {
+        if (this.closed) return
+        await this.bridge.sendMessage('p2p-battle-event', { viewerId: this.remotePlayerId, message })
+      }
+    } else {
+      battleState = await this.localSystem.getState(this.remotePlayerId, false)
     }
-  }
 
-  private async pushInitialStateIfReady(): Promise<void> {
-    if (this.closed || !this.isReady || this.transport.getState() !== 'connected') {
-      return
+    const timer = await this.getRemoteTimerSync()
+    // A selection can be accepted or a new prompt can open while the worker is responding.
+    let decision: typeof this.remoteDecision
+    let availableSelections: PlayerSelection[]
+    do {
+      decision = this.remoteDecision
+      availableSelections = decision ? await this.localSystem.getAvailableSelection(this.remotePlayerId) : []
+    } while (decision !== this.remoteDecision)
+    if (this.closed) return
+    if (this.ended) {
+      timer.config = { ...timer.config, enabled: false }
+      timer.states = timer.states.map(state => ({ ...state, state: TimerState.Stopped }))
     }
-    await this.sendInitSnapshot()
-    await this.pushRemoteSelections()
+    const controls = { viewerId: this.remotePlayerId, availableSelections, timer }
+    if (battleState) {
+      if (this.ended && battleState.status !== 'Ended')
+        battleState = await this.localSystem.getState(this.remotePlayerId, false)
+      if (!this.closed)
+        await this.bridge.sendMessage('p2p-battle-init', {
+          ...controls,
+          battleState,
+          winner: this.winner,
+        } satisfies P2PBattleMessage['payload'])
+    } else {
+      await this.bridge.sendMessage('p2p-battle-selection-update', controls)
+    }
   }
 
   private async getRemoteTimerSync(): Promise<P2PTimerSyncPayload> {
@@ -352,13 +388,10 @@ export class P2PPeerBattleSystem implements IBattleSystem {
   private readonly offStateChange: () => void
   private initWaiters: Array<(state: BattleState) => void> = []
   private syncInflight: Promise<void> | null = null
-  private lastSeenSequenceId = -1
-  private hasReceivedInitialSnapshot = false
+  private snapshotSequenceId?: number
   private ended = false
   private closed = false
   private readonly pendingWaits = new Set<(error: Error) => void>()
-  private selectionRecoveryTimer: ReturnType<typeof setTimeout> | null = null
-  private selectionRecoveryAttempts = 0
   private actionRecoveryTimer: ReturnType<typeof setTimeout> | null = null
   private actionRecoveryAttempts = 0
   private animationRequestSeq = 0
@@ -375,12 +408,13 @@ export class P2PPeerBattleSystem implements IBattleSystem {
     private readonly localPlayerId: playerId,
     private readonly bridge: PrivateRoomSignalBridge,
     private readonly transport: PeerTransport,
+    private readonly appliedSequence: () => number | undefined = () => this.snapshotSequenceId,
   ) {
     this.offMessage = this.transport.onMessage(message => {
       void this.handleMessage(message)
     })
     this.offStateChange = this.transport.onStateChange(state => {
-      if (state === 'connected' && this.hasReceivedInitialSnapshot && !this.ended && !this.closed) {
+      if (state === 'connected' && this.battleState && !this.ended && !this.closed) {
         void this.requestResync().catch(error => {
           if (!this.ended && !this.closed) console.error('Failed to resync P2P battle:', error)
         })
@@ -410,9 +444,13 @@ export class P2PPeerBattleSystem implements IBattleSystem {
     if (this.ended || this.closed) throw new Error('P2P battle has ended')
     await this.waitForTransportConnected()
     if (this.ended || this.closed) throw new Error('P2P battle has ended')
-    const previousSequenceId = this.lastSeenSequenceId
-    await this.bridge.sendMessage('p2p-battle-submit-action', { selection })
-    this.scheduleActionRecovery(previousSequenceId)
+    this.scheduleActionRecovery()
+    try {
+      await this.bridge.sendMessage('p2p-battle-submit-action', { selection })
+    } catch (error) {
+      this.clearActionRecovery()
+      throw error
+    }
   }
 
   BattleEvent(callback: (message: BattleMessage) => void): () => void {
@@ -530,7 +568,6 @@ export class P2PPeerBattleSystem implements IBattleSystem {
   async cleanup(): Promise<void> {
     if (this.closed) return
     this.closed = true
-    this.clearSelectionRecovery()
     this.clearActionRecovery()
     for (const pending of this.pendingAnimationStarts.values()) {
       clearTimeout(pending.timeout)
@@ -564,7 +601,6 @@ export class P2PPeerBattleSystem implements IBattleSystem {
         await this.waitForPending(
           this.bridge.sendMessage('p2p-battle-sync-request', {
             requesterId: this.localPlayerId,
-            lastSeenSequenceId: this.lastSeenSequenceId >= 0 ? this.lastSeenSequenceId : undefined,
           }),
         )
         if (!this.battleState) await this.waitForSyncRetry(initPromise)
@@ -589,16 +625,23 @@ export class P2PPeerBattleSystem implements IBattleSystem {
     }
   }
 
-  private async requestResync(): Promise<void> {
-    if (this.syncInflight || this.ended || this.closed) return
+  // The store needs a host view when a delta cannot follow its current baseline.
+  // A terminal event may itself be the first event after a gap.
+  async requestViewSync(lastAppliedSequenceId?: number): Promise<void> {
+    if (this.closed) return
     await this.bridge.sendMessage('p2p-battle-sync-request', {
       requesterId: this.localPlayerId,
-      lastSeenSequenceId: this.lastSeenSequenceId >= 0 ? this.lastSeenSequenceId : undefined,
+      lastAppliedSequenceId,
     })
   }
 
+  async requestResync(): Promise<void> {
+    if (this.syncInflight || this.ended || this.closed) return
+    await this.requestViewSync(this.appliedSequence())
+  }
+
   private async waitForTransportConnected(timeoutMs = 20_000): Promise<void> {
-    if (this.closed || this.ended) throw new Error('P2P battle has ended')
+    if (this.closed) throw new Error('P2P battle has ended')
     if (this.transport.getState() === 'connected') return
     await new Promise<void>((resolve, reject) => {
       let settled = false
@@ -653,10 +696,8 @@ export class P2PPeerBattleSystem implements IBattleSystem {
   }
 
   private markEnded(): void {
-    if (this.ended) return
     this.ended = true
     this.availableSelections = []
-    this.clearSelectionRecovery()
     this.clearActionRecovery()
     this.timerConfig = { ...this.timerConfig, enabled: false }
     for (const state of this.timerStates.values()) state.state = TimerState.Stopped
@@ -665,7 +706,9 @@ export class P2PPeerBattleSystem implements IBattleSystem {
       pending.resolve(this.localAnimationId())
     }
     this.pendingAnimationStarts.clear()
-    for (const cancel of [...this.pendingWaits]) cancel(new Error('P2P battle has ended'))
+    if (this.battleState) {
+      for (const cancel of [...this.pendingWaits]) cancel(new Error('P2P battle has ended'))
+    }
   }
 
   private async handleMessage(message: { type: string; payload: unknown }): Promise<void> {
@@ -676,17 +719,21 @@ export class P2PPeerBattleSystem implements IBattleSystem {
     }
 
     if (message.type === 'p2p-battle-init') {
-      if (this.ended) return
+      if (this.ended && message.payload.battleState.status !== 'Ended') return
+      if (
+        (message.payload.battleState.sequenceId ?? -1) <
+        Math.max(this.appliedSequence() ?? -1, this.snapshotSequenceId ?? -1)
+      )
+        return
       this.clearActionRecovery()
       this.battleState = message.payload.battleState
       this.availableSelections = message.payload.availableSelections
       this.applyTimerSync(message.payload.timer)
       if (this.battleState.status === 'Ended') this.markEnded()
-      this.lastSeenSequenceId = Math.max(this.lastSeenSequenceId, message.payload.battleState.sequenceId ?? -1)
-      this.hasReceivedInitialSnapshot = true
-      this.handleSelectionRecovery()
+      this.snapshotSequenceId = message.payload.battleState.sequenceId
       this.snapshotCallbacks.forEach(callback =>
         callback({
+          winner: message.payload.winner,
           battleState: this.battleState as BattleState,
           availableSelections: this.availableSelections,
         }),
@@ -698,17 +745,17 @@ export class P2PPeerBattleSystem implements IBattleSystem {
     }
 
     if (message.type === 'p2p-battle-selection-update') {
+      if (message.payload.timer && (!this.ended || !message.payload.timer.config.enabled))
+        this.applyTimerSync(message.payload.timer)
       if (this.ended) return
       this.availableSelections = message.payload.availableSelections
-      this.handleSelectionRecovery()
-      if (this.availableSelections.length > 0) {
-        this.clearActionRecovery()
-      }
+      this.clearActionRecovery()
       if (this.battleState) {
         this.snapshotCallbacks.forEach(callback =>
           callback({
             battleState: this.battleState as BattleState,
             availableSelections: this.availableSelections,
+            selectionsOnly: true,
           }),
         )
       }
@@ -739,20 +786,8 @@ export class P2PPeerBattleSystem implements IBattleSystem {
 
     if (message.type === 'p2p-battle-event') {
       this.clearActionRecovery()
-      if (message.payload.message.sequenceId !== undefined) {
-        this.lastSeenSequenceId = Math.max(this.lastSeenSequenceId, message.payload.message.sequenceId)
-      }
       if (message.payload.message.type === BattleMessageType.BattleEnd) this.markEnded()
-      // Delivery is synchronous and ordered by receipt. ACK failure must never drop a terminal event.
       this.callbacks.forEach(callback => callback(message.payload.message))
-      if (message.payload.message.sequenceId !== undefined) {
-        void this.bridge
-          .sendMessage('p2p-battle-ack', {
-            viewerId: this.localPlayerId,
-            sequenceId: this.lastSeenSequenceId,
-          } satisfies P2PBattleMessage['payload'])
-          .catch(() => {})
-      }
     }
   }
 
@@ -906,43 +941,7 @@ export class P2PPeerBattleSystem implements IBattleSystem {
     }
   }
 
-  private handleSelectionRecovery(): void {
-    if (this.ended || this.closed) {
-      this.clearSelectionRecovery()
-      return
-    }
-    if (this.availableSelections.length > 0) {
-      this.clearSelectionRecovery()
-      return
-    }
-
-    if (!this.battleState || this.battleState.status !== 'On') {
-      this.clearSelectionRecovery()
-      return
-    }
-
-    if (this.selectionRecoveryAttempts >= 10 || this.selectionRecoveryTimer) {
-      return
-    }
-
-    this.selectionRecoveryAttempts += 1
-    this.selectionRecoveryTimer = setTimeout(() => {
-      this.selectionRecoveryTimer = null
-      void this.requestResync().catch(error => {
-        if (!this.ended && !this.closed) console.error('Failed to recover P2P selections:', error)
-      })
-    }, 1000)
-  }
-
-  private clearSelectionRecovery(): void {
-    this.selectionRecoveryAttempts = 0
-    if (this.selectionRecoveryTimer) {
-      clearTimeout(this.selectionRecoveryTimer)
-      this.selectionRecoveryTimer = null
-    }
-  }
-
-  private scheduleActionRecovery(previousSequenceId: number): void {
+  private scheduleActionRecovery(): void {
     this.clearActionRecovery()
     if (this.ended || this.closed || !this.battleState || this.battleState.status !== 'On') {
       return
@@ -950,11 +949,6 @@ export class P2PPeerBattleSystem implements IBattleSystem {
 
     const attemptRecovery = () => {
       if (this.ended || this.closed || !this.battleState || this.battleState.status !== 'On') {
-        this.clearActionRecovery()
-        return
-      }
-
-      if (this.lastSeenSequenceId > previousSequenceId) {
         this.clearActionRecovery()
         return
       }

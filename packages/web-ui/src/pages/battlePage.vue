@@ -76,6 +76,7 @@ import {
   mergeMap,
   of,
   startWith,
+  switchMap,
   take,
   takeUntil,
   toArray,
@@ -1813,8 +1814,9 @@ const getTargetSide = (targetPetId: string): 'left' | 'right' => {
   return isCurrentPlayerPet ? 'left' : 'right'
 }
 
+let detachBattlePage: (() => void) | undefined
 let messageSubscription: { unsubscribe: () => void } | null = null
-type MessageAnimationTask = (() => Promise<void>) & { messages?: BattleMessage[] }
+type MessageAnimationTask = (() => Promise<void>) & { messages?: BattleMessage[]; isCurrent?: () => boolean }
 const animationQueue = store.animateQueue
 const animating = ref(false)
 const battleRenderer = ref(gameSettingStore.battleRenderer)
@@ -1856,7 +1858,7 @@ const animatesubscribe = animationQueue
         const execute = (): ReturnType<typeof of> | ReturnType<typeof from> =>
           from(controller.waitUntilReady()).pipe(
             concatMap(ready => {
-              if (!ready || battleDisposed) return of(null)
+              if (!ready || battleDisposed || (task as MessageAnimationTask).isCurrent?.() === false) return of(null)
               const firstMessage = (task as MessageAnimationTask).messages?.[0]
               const skill = firstMessage?.type === BattleMessageType.SkillUse ? firstMessage : undefined
               const switchMessage = firstMessage?.type === BattleMessageType.PetSwitch ? firstMessage : undefined
@@ -2067,8 +2069,8 @@ watch(battlePresentationReady, presented => {
 
 // 设置消息订阅
 const setupMessageSubscription = async () => {
-  messageSubscription = store._messageSubject
-    .pipe(
+  const createTasks = () =>
+    store._messageSubject.pipe(
       concatMap(msg => {
         if (msg.type === BattleMessageType.SkillUse) {
           return store._messageSubject.pipe(
@@ -2098,11 +2100,6 @@ const setupMessageSubscription = async () => {
                   await useSkillAnimate(messages)
                 }
                 assertExecution(execution)
-                // 更新 store 的 lastProcessedSequenceId
-                const lastMessage = messages[messages.length - 1]
-                if (lastMessage.sequenceId !== undefined) {
-                  store.lastProcessedSequenceId = Math.max(store.lastProcessedSequenceId, lastMessage.sequenceId)
-                }
               }
               return of(Object.assign(task, { messages }))
             }),
@@ -2176,7 +2173,22 @@ const setupMessageSubscription = async () => {
         return of(Object.assign(task, { messages: [msg] }))
       }),
     )
-    .subscribe(task => animationQueue.next(task))
+  // A new baseline can cover an unfinished skill. Reconnect the grouping subscription
+  // before the session delivers the buffered suffix from that baseline.
+  let generation = 0
+  messageSubscription = store._snapshotApplied
+    .pipe(
+      startWith(undefined),
+      switchMap(() => {
+        generation++
+        return createTasks()
+      }),
+    )
+    .subscribe(task => {
+      const owner = generation
+      animationQueue.next(Object.assign(task, { isCurrent: () => generation === owner }))
+    })
+  detachBattlePage = store.attachBattlePage()
 }
 
 onUnmounted(async () => {
@@ -2200,6 +2212,7 @@ onUnmounted(async () => {
   stopPlayback()
 
   // 清理订阅和动画
+  detachBattlePage?.()
   messageSubscription?.unsubscribe()
   animatesubscribe.unsubscribe()
   cleanupBattleAnimations()

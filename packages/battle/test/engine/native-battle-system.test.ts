@@ -8,6 +8,8 @@ import {
   restoreBattle,
   setGlobalLogger,
   type Battle,
+  type BattleMessage,
+  type BattleState,
   type playerId,
   type TimerConfig,
 } from '@arcadia-eternity/battle/engine'
@@ -99,6 +101,96 @@ it('exposes the last covered sequence in host states and view deltas without cha
   await next
   expect(sequences).toContain((boundary.sequenceId ?? -1) + 1)
   expect(view).toEqual(await f.system.getState(f.a.id))
+})
+
+it('shares the spectator projection while preserving late baselines, hidden fields and detached deliveries', async () => {
+  const { battle, system, a } = fixture()
+  battle.showHidden = false
+  await system.ready()
+  const project = vi.spyOn(battle, 'toMessage')
+  const subscribe = (viewerId?: playerId) => {
+    const state = {} as BattleState
+    const messages: BattleMessage[] = []
+    const off = system.BattleEvent(
+      message => {
+        patch(state, message.stateDelta)
+        messages.push(message)
+      },
+      { viewerId, showHidden: false },
+      true,
+    )
+    return { state, messages, off }
+  }
+  const first = subscribe()
+  system.BattleEvent(
+    message => {
+      if (message.type === BattleMessageType.Info) message.data.message = 'edited'
+      if (message.stateDelta && 'players' in message.stateDelta) delete message.stateDelta.players
+    },
+    { showHidden: false },
+    true,
+  )
+  const player = subscribe(a.id)
+  const emit = () => {
+    project.mockClear()
+    battle.emitMessage(BattleMessageType.Info, { message: 'original' })
+    expect(project.mock.calls.filter(([id]) => id === undefined)).toHaveLength(1)
+  }
+  emit()
+  const late = subscribe()
+  emit()
+  expect(late.messages[0].stateDelta).toHaveProperty('players')
+  expect(first.messages[1].stateDelta).not.toHaveProperty('players')
+  expect(late.messages[0].data).toEqual({ message: 'original' })
+  expect(late.state).toEqual(await system.getState())
+  expect(first.state).toEqual(late.state)
+  expect(player.state).toEqual(await system.getState(a.id))
+  expect(player.state.players[0].team?.[1].isUnknown).toBe(false)
+  expect(late.state.players[0].team?.[1].isUnknown).toBe(true)
+  first.off()
+  a.currentRage++
+  emit()
+  expect(first.messages).toHaveLength(2)
+  expect(late.state).toEqual(await system.getState())
+})
+
+it('retains the player baseline across events with no player listeners', () => {
+  const { battle, a } = fixture()
+  battle.emitMessage(BattleMessageType.Info, { message: 'before subscription' })
+  const state = a.getState()
+  const received: BattleMessage[] = []
+  a.registerListener(message => received.push(message))
+  battle.emitMessage(BattleMessageType.Info, { message: 'after subscription' })
+  expect(received).toHaveLength(1)
+  expect(received[0].stateDelta).not.toHaveProperty('players')
+  patch(state, received[0].stateDelta)
+  expect(state).toEqual(a.getState())
+})
+
+it('projects the updated state after a synchronous listener changes the battle', async () => {
+  const { battle, system } = fixture()
+  const before = {} as BattleState,
+    after = {} as BattleState
+  system.BattleEvent(
+    message => {
+      patch(before, message.stateDelta)
+    },
+    { showHidden: false },
+    true,
+  )
+  battle.registerListener(() => {
+    battle.currentTurn++
+  })
+  system.BattleEvent(
+    message => {
+      patch(after, message.stateDelta)
+    },
+    { showHidden: false },
+    true,
+  )
+  battle.emitMessage(BattleMessageType.Info, { message: 'advance' })
+  expect(after.currentTurn).toBe(before.currentTurn + 1)
+  expect(after).toEqual(await system.getState())
 })
 
 it('accepts a multi-turn journal without host polling or waiting for prompt messages', async () => {

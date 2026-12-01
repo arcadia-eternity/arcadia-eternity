@@ -1225,18 +1225,19 @@ export const usePrivateRoomStore = defineStore('privateRoom', () => {
               },
             })
           })()
-        : new P2PPeerBattleSystem(localPlayerId, peerBridge, peerTransport)
+        : new P2PPeerBattleSystem(localPlayerId, peerBridge, peerTransport, battleStore.getResumableSequenceId)
 
     if (!isCurrent()) {
       await battleInterface.cleanup()
       return
     }
     if (battleInterface instanceof P2PPeerBattleSystem) {
-      const battleStore = useBattleStore()
-      peerBattleSnapshotUnsubscribe = battleInterface.onSnapshot(({ battleState, availableSelections }) => {
-        if (!isCurrent()) return
-        battleStore.replaceP2PPeerState(battleState, availableSelections)
-      })
+      peerBattleSnapshotUnsubscribe = battleInterface.onSnapshot(
+        ({ battleState, availableSelections, selectionsOnly, winner }) => {
+          if (!isCurrent()) return
+          battleStore.replaceP2PPeerState(battleState, availableSelections, selectionsOnly, winner)
+        },
+      )
     }
 
     if (peerSession.value.role === 'host') {
@@ -1257,37 +1258,9 @@ export const usePrivateRoomStore = defineStore('privateRoom', () => {
       // the page waits for the first turn.
       const liveState = await battleInterface.getState(localPlayerId, false)
       if (!isCurrent()) return
-      battleStore.battleState = liveState
-      battleStore.lastProcessedSequenceId = liveState.sequenceId ?? battleStore.lastProcessedSequenceId
+      battleStore.installBattleSnapshot(liveState)
       const actions = await battleStore.fetchAvailableSelection(isCurrent)
       if (isCurrent()) battleStore.availableActions = actions
-    }
-
-    if (battleInterface instanceof P2PPeerBattleSystem) {
-      void (async () => {
-        const recoveryDeadline = Date.now() + 15_000
-        while (
-          isCurrent() &&
-          battleStore.availableActions.length === 0 &&
-          battleStore.battleState?.status === 'On' &&
-          Date.now() < recoveryDeadline
-        ) {
-          const [battleState, availableSelections] = await Promise.all([
-            battleInterface.getState(),
-            battleInterface.getAvailableSelection(),
-          ])
-
-          if (!isCurrent()) return
-          if (availableSelections.length > 0) {
-            battleStore.replaceP2PPeerState(battleState, availableSelections)
-            return
-          }
-
-          await new Promise(resolve => setTimeout(resolve, 500))
-        }
-      })().catch(error => {
-        console.warn('Failed to recover peer battle actions after initialization:', error)
-      })
     }
   }
 
@@ -1484,9 +1457,12 @@ export const usePrivateRoomStore = defineStore('privateRoom', () => {
         battleStore._initializationGeneration === generation
       await roomEnvironment(isCurrent)
       if (!isCurrent()) return
+      if (battleInterface instanceof P2PPeerBattleSystem) {
+        await battleInterface.requestResync()
+        return
+      }
       if (recoveredState) {
-        battleStore.battleState = recoveredState
-        battleStore.lastProcessedSequenceId = recoveredState.sequenceId ?? -1
+        if (!battleStore.installBattleSnapshot(recoveredState)) return
         if (recoveredState.status === 'Ended' || !battleStore.playerId) {
           battleStore.availableActions = []
           battleStore.waitingForResponse = false

@@ -2,6 +2,7 @@ import type { LocalBattleSystem } from '@arcadia-eternity/battle/host'
 import { defineStore } from 'pinia'
 import { Subject } from 'rxjs'
 import {
+  BattlePhase,
   type BattleState,
   type BattleMessage,
   BattleMessageType,
@@ -14,6 +15,8 @@ import type { IBattleSystem } from '@arcadia-eternity/interface'
 import * as jsondiffpatch from 'jsondiffpatch'
 import { markRaw, toRaw } from 'vue'
 import { useCloned } from '@vueuse/core'
+import { withDeadline } from '@/composition/useBattlePreparation'
+import { BattleViewDelivery } from './battleViewDelivery'
 import { ReplayBattleInterface } from './replayBattleInterface'
 
 type BattleEventWithView = (
@@ -23,6 +26,7 @@ type BattleEventWithView = (
 
 function isP2PPeerBattleSystem(battleInterface: IBattleSystem | null): battleInterface is IBattleSystem & {
   battleRuntimeType: 'p2p-peer'
+  requestViewSync(lastAppliedSequenceId?: number): Promise<void>
 } {
   return !!battleInterface && 'battleRuntimeType' in battleInterface && battleInterface.battleRuntimeType === 'p2p-peer'
 }
@@ -56,6 +60,8 @@ export const useBattleStore = defineStore('battle', {
     playerId: '',
     // RxJS相关状态
     _messageSubject: new Subject<BattleMessage>(),
+    _delivery: null as BattleViewDelivery | null,
+    _snapshotApplied: markRaw(new Subject<void>()),
     animateQueue: new Subject<() => Promise<void>>(),
     // 用于跟踪已处理的消息序号
     lastProcessedSequenceId: -1,
@@ -88,102 +94,132 @@ export const useBattleStore = defineStore('battle', {
       source: 'local' | 'online',
       isActive: () => boolean = () => true,
     ) {
-      const generation = ++this._initializationGeneration
-      const isCurrent = () => generation === this._initializationGeneration && isActive()
-      if (!isCurrent()) return
-
-      // 清理旧的战斗事件监听器
-      if (this._battleEventUnsubscribe) {
-        console.log('🔄 Cleaning up previous battle event listener')
-        this._battleEventUnsubscribe()
-        this._battleEventUnsubscribe = null
-      }
-
-      this.battleSource = source
-      this.battleInterface = markRaw(battleInterface)
-      this.playerId = playerId
-      const state = await battleInterface.getState(playerId as playerId, false)
-      if (!isCurrent()) return
-      this.battleState = state
-      this.isBattleEnd = this.battleState?.status === 'Ended'
-      this.victor = null
-      this.errorMessage = null
-      // 初始化RxJS流
-      // 使用响应式方式清空log数组
-      this.log.splice(0, this.log.length)
-      this._messageSubject = new Subject<BattleMessage>()
-      // 使用battleState中的sequenceId来设置lastProcessedSequenceId，帮助客户端判断从哪个状态开始
-      this.lastProcessedSequenceId = this.battleState?.sequenceId ?? -1
-
-      // 注册新的战斗事件监听器并保存清理函数
-      this._battleEventUnsubscribe = (this.battleInterface.BattleEvent as BattleEventWithView)(
-        msg => {
-          if (!isCurrent()) return
-          this.waitingForResponse = false
-          this.handleBattleMessage(msg)
-        },
-        { viewerId: this.playerId as playerId, showHidden: false },
-      )
-      console.log('🔄 Registered new battle event listener')
-
-      const actions = this.isBattleEnd ? [] : await this.fetchAvailableSelection(isCurrent)
-      if (isCurrent()) this.availableActions = actions
+      return this._openBattle(battleInterface, playerId, source, isActive)
     },
 
-    // 使用服务器提供的战斗状态初始化战斗，避免额外的 getState 调用
     async initBattleWithState(
-      battleInterface: IBattleSystem,
+      system: IBattleSystem,
       playerId: string,
-      battleState: BattleState,
+      state: BattleState,
       isActive: () => boolean = () => true,
     ) {
-      const generation = ++this._initializationGeneration
-      const isCurrent = () => generation === this._initializationGeneration && isActive()
-      if (!isCurrent()) return
-      // 清理旧的战斗事件监听器
-      if (this._battleEventUnsubscribe) {
-        console.log('🔄 Cleaning up previous battle event listener')
-        this._battleEventUnsubscribe()
-        this._battleEventUnsubscribe = null
-      }
-
-      this.battleSource = 'online'
-      this.battleInterface = markRaw(battleInterface)
-      this.playerId = playerId
-      this.battleState = battleState // 直接使用服务器提供的状态
-      this.isBattleEnd = this.battleState?.status === 'Ended'
-      this.victor = null
-      this.errorMessage = null
-      // 初始化RxJS流
-      // 使用响应式方式清空log数组
-      this.log.splice(0, this.log.length)
-      this._messageSubject = new Subject<BattleMessage>()
-      // 使用battleState中的sequenceId来设置lastProcessedSequenceId，帮助客户端判断从哪个状态开始
-      this.lastProcessedSequenceId = battleState?.sequenceId ?? -1
-
-      // 注册新的战斗事件监听器并保存清理函数
-      this._battleEventUnsubscribe = (this.battleInterface.BattleEvent as BattleEventWithView)(
-        msg => {
-          if (!isCurrent()) return
-          this.waitingForResponse = false
-          this.handleBattleMessage(msg)
-        },
-        { viewerId: this.playerId as playerId, showHidden: false },
-      )
-      console.log('🔄 Registered new battle event listener')
-
-      const actions = this.isBattleEnd ? [] : await this.fetchAvailableSelection(isCurrent)
-      if (isCurrent()) this.availableActions = actions
+      return this._openBattle(system, playerId, 'online', isActive, state)
     },
 
-    replaceP2PPeerState(battleState: BattleState, availableSelections: PlayerSelection[]) {
-      if (!isP2PPeerBattleSystem(this.battleInterface)) {
-        return
-      }
+    async _openBattle(
+      system: IBattleSystem,
+      player: string,
+      source: 'local' | 'online',
+      isActive: () => boolean,
+      recovered?: BattleState,
+    ) {
+      const generation = ++this._initializationGeneration
+      const current = () => generation === this._initializationGeneration && isActive()
+      if (!current()) return
+      this._battleEventUnsubscribe?.()
+      this._delivery?.close()
+      this._messageSubject = markRaw(new Subject<BattleMessage>())
+      this.battleSource = source
+      this.battleInterface = markRaw(system)
+      this.playerId = player
+      this.battleState = null
+      this.lastProcessedSequenceId = -1
+      this.isBattleEnd = false
+      this.victor = null
+      this.errorMessage = null
+      this.log.splice(0)
 
-      this.battleState = battleState
-      this.availableActions = availableSelections
-      this.lastProcessedSequenceId = battleState.sequenceId ?? this.lastProcessedSequenceId
+      const refreshActions = async () => {
+        const view = this.battleState
+        const sequence = this.lastProcessedSequenceId
+        const stillCurrent = () => current() && this.battleState === view && this.lastProcessedSequenceId === sequence
+        const actions = this.isBattleEnd ? [] : await this.fetchAvailableSelection(stillCurrent)
+        if (stillCurrent()) this.availableActions = actions
+      }
+      const refresh = async () => {
+        if (!current()) {
+          delivery.close()
+          return
+        }
+        if (isP2PPeerBattleSystem(system)) {
+          await system.requestViewSync(this.getResumableSequenceId())
+          return
+        }
+        const state = await withDeadline(
+          system.getState(player as playerId, false),
+          10_000,
+          'Battle snapshot request timed out',
+        )
+        if (!current() || !this.installBattleSnapshot(state)) return
+        await refreshActions()
+      }
+      const delivery = markRaw(new BattleViewDelivery(refresh))
+      this._delivery = delivery
+      const unsubscribe = (system.BattleEvent as BattleEventWithView)(
+        message => {
+          if (!current()) return
+          // A terminal snapshot has no winner field; preserve the result even if it covers this delta.
+          if (message.type === BattleMessageType.BattleEnd) this.victor = message.data.winner
+          delivery.receive(message)
+        },
+        { viewerId: player as playerId, showHidden: false },
+      )
+      this._battleEventUnsubscribe = unsubscribe
+      let opened = false
+      try {
+        // A reconnect payload may have waited for room preparation before we could subscribe.
+        // Read the live view with the listener installed so its suffix cannot fall in that window.
+        const state = recovered?.status === 'Ended' ? recovered : await system.getState(player as playerId, false)
+        if (!current()) return
+        this.installBattleSnapshot(
+          recovered && (recovered.sequenceId ?? -1) > (state.sequenceId ?? -1) ? recovered : state,
+        )
+        await refreshActions()
+        opened = current()
+      } finally {
+        if (!opened && this._battleEventUnsubscribe === unsubscribe) {
+          unsubscribe()
+          delivery.close()
+          this._battleEventUnsubscribe = null
+        }
+      }
+    },
+
+    getResumableSequenceId(): number | undefined {
+      return this.battleState?.sequenceId !== undefined && !this._delivery?.awaitingRepair
+        ? this.lastProcessedSequenceId
+        : undefined
+    },
+
+    installBattleSnapshot(state: BattleState) {
+      const sequence = state.sequenceId ?? -1
+      if (sequence < this.lastProcessedSequenceId) return false
+      this.battleState = state
+      this.lastProcessedSequenceId = sequence
+      this.isBattleEnd = state.status === 'Ended'
+      if (this.teamSelectionActive && state.currentPhase !== BattlePhase.TeamSelectionPhase) this.endTeamSelection()
+      this._snapshotApplied.next()
+      this._delivery?.snapshot(sequence)
+      return true
+    },
+
+    attachBattlePage() {
+      return this._delivery?.attach(this.lastProcessedSequenceId, message => {
+        this.waitingForResponse = false
+        this.handleBattleMessage(message)
+      })
+    },
+
+    replaceP2PPeerState(
+      state: BattleState,
+      actions: PlayerSelection[],
+      selectionsOnly = false,
+      winner?: playerId | null,
+    ) {
+      if (!isP2PPeerBattleSystem(this.battleInterface)) return
+      if (!selectionsOnly && !this.installBattleSnapshot(state)) return
+      if (!selectionsOnly && state.status === 'Ended' && winner !== undefined) this.victor = winner
+      this.availableActions = actions
       this.waitingForResponse = false
       this.errorMessage = null
     },
@@ -251,6 +287,13 @@ export const useBattleStore = defineStore('battle', {
         return
       }
 
+      if (this._delivery && msg.sequenceId !== undefined) {
+        if (this._delivery.awaitingRepair) return
+        if (msg.sequenceId !== this.lastProcessedSequenceId + 1) {
+          this._delivery.repair(msg.sequenceId)
+          return
+        }
+      }
       if (!this.battleState) this.battleState = {} as BattleState
 
       console.debug(`Applying state delta for ${msg.type} (${msg.sequenceId})`)
@@ -288,6 +331,10 @@ export const useBattleStore = defineStore('battle', {
           this.battleInterface.updateState(this.battleState)
         }
       } catch (error) {
+        if (this._delivery && msg.sequenceId !== undefined) {
+          this._delivery.repair(msg.sequenceId)
+          return
+        }
         if (isP2PPeerBattleSystem(this.battleInterface)) {
           console.debug(`Skipping incompatible p2p peer state delta for ${msg.type} (${msg.sequenceId})`, error)
         } else {
@@ -333,31 +380,37 @@ export const useBattleStore = defineStore('battle', {
 
       // 更新已处理的序号
       if (msg.sequenceId !== undefined) {
+        this._delivery?.applied(msg.sequenceId)
         this.lastProcessedSequenceId = Math.max(this.lastProcessedSequenceId, msg.sequenceId)
       }
 
       // 在回放模式下跳过交互逻辑
       if (!this.isReplayMode) {
+        const view = this.battleState
+        const stillCurrent = () =>
+          isCurrent() &&
+          this.battleState === view &&
+          (msg.sequenceId === undefined || this.lastProcessedSequenceId === msg.sequenceId)
         switch (msg.type) {
           case BattleMessageType.TurnAction:
             if (msg.data.player.includes(this.playerId as playerId)) {
-              const actions = await this.fetchAvailableSelection(isCurrent)
-              if (!isCurrent()) return
+              const actions = await this.fetchAvailableSelection(stillCurrent)
+              if (!stillCurrent()) return
               this.availableActions = actions
             }
             break
 
           case BattleMessageType.ForcedSwitch:
             if (msg.data.player.includes(this.playerId as playerId)) {
-              const actions = await this.fetchAvailableSelection(isCurrent)
-              if (!isCurrent()) return
+              const actions = await this.fetchAvailableSelection(stillCurrent)
+              if (!stillCurrent()) return
               this.availableActions = actions
             }
             break
           case BattleMessageType.FaintSwitch:
             if (msg.data.player === (this.playerId as playerId)) {
-              const actions = await this.fetchAvailableSelection(isCurrent)
-              if (!isCurrent()) return
+              const actions = await this.fetchAvailableSelection(stillCurrent)
+              if (!stillCurrent()) return
               this.availableActions = actions
             }
             break
@@ -413,6 +466,8 @@ export const useBattleStore = defineStore('battle', {
     // 私有方法：清理战斗资源
     async _cleanupBattleResources() {
       const generation = ++this._initializationGeneration
+      this._delivery?.close()
+      this._delivery = null
       // 清理战斗事件监听器
       if (this._battleEventUnsubscribe) {
         console.log('🔄 Cleaning up battle event listener during reset')
@@ -518,6 +573,8 @@ export const useBattleStore = defineStore('battle', {
 
     // 回放模式相关方法
     initReplayMode(messages: BattleMessage[], _finalState: BattleState, viewerId?: string) {
+      this._delivery?.close()
+      this._delivery = null
       this.battleSource = 'replay'
       this.replayMessages = [...messages]
       this.isBattleEnd = false

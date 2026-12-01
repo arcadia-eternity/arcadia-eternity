@@ -606,8 +606,7 @@ const setupBattleReconnectHandler = () => {
   // 使用对象来存储重定向状态
   const redirectState = { isRedirecting: false }
   const refreshRecoveredBattleRuntime = async (fullBattleState: Record<string, unknown>) => {
-    battleStore.battleState = fullBattleState as unknown as BattleState
-    battleStore.lastProcessedSequenceId = (fullBattleState?.sequenceId as number | undefined) ?? -1
+    if (!battleStore.installBattleSnapshot(fullBattleState as unknown as BattleState)) return
 
     if (fullBattleState?.status === 'Ended' || !battleStore.playerId) {
       battleStore.availableActions = []
