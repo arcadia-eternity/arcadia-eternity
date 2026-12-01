@@ -1,4 +1,4 @@
-import { transferMarks } from '../../phase/MarkTransferPhase'
+import { transferMarksWithStackBonus } from '../../phase/MarkTransferPhase'
 import { heal } from '../../phase/heal'
 import { consumeMarkStacks } from '../../phase/consumeStack'
 import { addMarkStacks } from '../../phase/MarkStackPhase'
@@ -1387,15 +1387,17 @@ const operatorFactories: OperatorFactories = {
       }
     }
   },
-  transferMarks: input => (ctx, selected) => {
-    const target = selected[0]
-    if (!target) return
-    assertWriteTarget(ctx, target)
-    const marks = read(ctx, input) as readonly MarkInstance[]
-    if (!Array.isArray(marks)) throw new Error('Expected a mark list')
-    for (const mark of marks) assertMarkLifecycleTarget(ctx, mark)
-    transferMarks(engine(ctx), target, ...marks)
-  },
+  transferMarks:
+    (input, { stackBonus = 0 } = {}) =>
+    (ctx, selected) => {
+      const target = selected[0]
+      if (!target) return
+      assertWriteTarget(ctx, target)
+      const marks = read(ctx, input) as readonly MarkInstance[]
+      if (!Array.isArray(marks)) throw new Error('Expected a mark list')
+      for (const mark of marks) assertMarkLifecycleTarget(ctx, mark)
+      transferMarksWithStackBonus(engine(ctx), target, marks, stackBonus)
+    },
   transferStatStages: (input, options = {}) => {
     const stats = [...(options.stats ?? [])] as StatTypeWithoutHp[]
     const strategy = (options.strategy ?? 'negative') as CleanStageStrategy

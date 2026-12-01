@@ -8,7 +8,7 @@ import { SwitchPetContext, EffectContext, AddMarkContext, StackContext } from '.
 import { StatLevelMarkInstanceImpl, type MarkInstance } from '../mark'
 import { Pet } from '../pet'
 import { SynchronousPhase } from './base'
-import { MarkStackPhase } from './MarkStackPhase'
+import { addMarkStacks, MarkStackPhase } from './MarkStackPhase'
 import { isOwnerContribution } from '../content/owner-contributions'
 import { requireBattleInteger, validateMarkConfigCounts } from '../numericDomain'
 import { durationForClock, isMarkBeingRemoved, marksPendingTransfer } from '../markClock'
@@ -18,7 +18,20 @@ export function transferMarks(
   target: Pet | Battle,
   ...marks: MarkInstance[]
 ): void {
-  context.battle.phaseManager.run(new MarkTransferPhase(context.battle, context, target, marks))
+  transferMarksWithStackBonus(context, target, marks, 0)
+}
+
+export function transferMarksWithStackBonus(
+  context: SwitchPetContext | EffectContext<EffectTrigger>,
+  target: Pet | Battle,
+  marks: readonly MarkInstance[],
+  stackBonus: number,
+): void {
+  requireBattleInteger(stackBonus, 'Transfer stack bonus', 0)
+  if (stackBonus && marks.some(mark => mark instanceof StatLevelMarkInstanceImpl)) {
+    throw new Error('A transfer stack bonus cannot be applied to stat-stage marks')
+  }
+  context.battle.phaseManager.run(new MarkTransferPhase(context.battle, context, target, marks, stackBonus))
 }
 
 class MarkTransferPhase extends SynchronousPhase<SwitchPetContext | EffectContext<EffectTrigger>> {
@@ -26,10 +39,10 @@ class MarkTransferPhase extends SynchronousPhase<SwitchPetContext | EffectContex
     battle: Battle,
     transferContext: SwitchPetContext | EffectContext<EffectTrigger>,
     private readonly target: Pet | Battle,
-    private readonly marks: MarkInstance[],
-    id?: string,
+    private readonly marks: readonly MarkInstance[],
+    private readonly stackBonus: number,
   ) {
-    super(battle, id)
+    super(battle)
     this._context = transferContext
   }
 
@@ -42,6 +55,7 @@ class MarkTransferPhase extends SynchronousPhase<SwitchPetContext | EffectContex
     const target = this.target
     const marks = this.marks
     const battle = this.battle
+    const stackBonus = this.stackBonus
 
     marks.forEach(mark => {
       const source = mark.owner
@@ -67,6 +81,9 @@ class MarkTransferPhase extends SynchronousPhase<SwitchPetContext | EffectContex
           matchesMarkApplication(m, mark.base, mark.deferredDamage, mark.actionClock, mark.config.durationClock),
       )
       if (existingMark) {
+        if (stackBonus && existingMark instanceof StatLevelMarkInstanceImpl) {
+          throw new Error('A transfer stack bonus cannot be applied to stat-stage marks')
+        }
         // Create EffectContext for stacking
         const effectContext =
           context instanceof EffectContext
@@ -90,6 +107,7 @@ class MarkTransferPhase extends SynchronousPhase<SwitchPetContext | EffectContex
           ),
           undefined,
           detach,
+          stackBonus,
         )
         // Keep source bindings until validation succeeds, while suspending the incoming mark's clock.
         marksPendingTransfer.add(mark)
@@ -119,6 +137,15 @@ class MarkTransferPhase extends SynchronousPhase<SwitchPetContext | EffectContex
         const frame = new EffectContext(creation, EffectTrigger.OnMarkCreated, mark, effect)
         const actions = Array.isArray(effect.apply) ? effect.apply : [effect.apply]
         for (const apply of actions) battle.executionBudget.action(battle.currentTurn, () => apply.call(effect, frame))
+      }
+      if (
+        stackBonus &&
+        mark.isActive &&
+        mark.owner === target &&
+        target.marks.includes(mark) &&
+        !isMarkBeingRemoved(mark)
+      ) {
+        addMarkStacks(mark, stackBonus)
       }
     })
   }

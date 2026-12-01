@@ -532,8 +532,8 @@ export declare const ops: {
     stats?: readonly ('atk' | 'def' | 'spa' | 'spd' | 'spe')[]
     strategy?: 'positive' | 'negative' | 'all'
   }) => Operator<Pet>
-  /** Transfer the queried mark list to the first target through the existing transfer/stack phases. */
-  readonly transferMarks: (marks: Value<readonly MarkInstance[]>) => Operator<Pet>
+  /** Transfer the marks to the first target. A stack bonus applies only to transfers of ordinary marks. */
+  readonly transferMarks: (marks: Value<readonly MarkInstance[]>, options?: { stackBonus?: number }) => Operator<Pet>
   /** Add each selected source stage to the first target, then remove its original mark even if addition is cancelled. */
   readonly transferStatStages: (
     source: Value<Pet, Presence>,

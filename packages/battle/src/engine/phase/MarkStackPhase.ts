@@ -22,6 +22,7 @@ export class MarkStackPhase extends SynchronousPhase<StackContext> {
     stackContext: StackContext,
     id?: string,
     private readonly beforeCommit?: () => void,
+    private readonly stackBonus = 0,
   ) {
     super(battle, id)
     this._context = stackContext
@@ -75,6 +76,7 @@ export class MarkStackPhase extends SynchronousPhase<StackContext> {
     if (strategy === StackStrategy.none) {
       this.beforeCommit?.()
       this.outcome = 'merged'
+      if (this.stackBonus && hasDestination()) addMarkStacks(existingMark, this.stackBonus)
       return
     }
 
@@ -196,7 +198,8 @@ export class MarkStackPhase extends SynchronousPhase<StackContext> {
       return
     }
 
-    // Emit mark update message
+    // Transfer bonuses are direct stack grants after the stacking hooks.
+    if (this.stackBonus) addMarkStacks(existingMark, this.stackBonus)
     battle.emitMessage(BattleMessageType.MarkUpdate, {
       target: existingMark.owner instanceof Pet ? existingMark.owner.id : 'battle',
       mark: existingMark.toMessage(),
