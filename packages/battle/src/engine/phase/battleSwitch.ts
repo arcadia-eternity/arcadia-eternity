@@ -2,6 +2,7 @@ import { BattleMessageType, type SwitchPetSelection } from '@arcadia-eternity/co
 import { InteractivePhase } from './base'
 import { SwitchPetContext, Context } from '../context'
 import { SwitchPetPhase } from './switch'
+import { DetermineSelectionsPhase } from './selection'
 import type { Battle } from '../battle'
 
 /**
@@ -95,7 +96,12 @@ export class BattleSwitchPhase extends InteractivePhase<BattleSwitchContext> {
     }
 
     if (restored) this.battle.timerManager.activateRestoredState()
-    else this.battle.timerManager.startSwitchPhase(playersNeedingSwitch.map(player => player.id))
+    else {
+      for (const player of playersNeedingSwitch) {
+        this.battle.phaseManager.run(new DetermineSelectionsPhase(this.battle, player))
+      }
+      this.battle.timerManager.startSwitchPhase(playersNeedingSwitch.map(player => player.id))
+    }
 
     // 发送更换请求消息
     if (!restored && this.battle.pendingForcedSwitches.length > 0) {

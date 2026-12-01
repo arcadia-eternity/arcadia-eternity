@@ -35,6 +35,7 @@ import {
   UseSkillContext,
   SwitchPetContext,
   TurnContext,
+  DetermineSelectionsContext,
   type AllContext,
   EffectContext,
   RageContext,
@@ -121,7 +122,7 @@ function bindingFrame(source: MarkInstanceImpl, parameters: AuthoringParameters)
     },
     read: (input: unknown) => read(frame as Frame, input),
     getEffectState: unavailable,
-    ops: { modifyDamage: unavailable, setEffectState: unavailable },
+    ops: { modifyDamage: unavailable, setEffectState: unavailable, disableSelections: unavailable },
   } as Frame
   scopes.set(frame, { source, battle })
   frameParameters.set(frame, parameters)
@@ -1650,6 +1651,15 @@ export function compileEffect<
       read: (input: unknown) => read(result as Frame, input),
       getEffectState: (entity, definition) => getEffectState(source, entity as EngineValue<typeof entity>, definition),
       ops: {
+        disableSelections: predicate =>
+          runAction(result as Frame, () => {
+            if (
+              source.trigger !== EffectTrigger.OnDetermineSelections ||
+              !(source.parent instanceof DetermineSelectionsContext)
+            )
+              throw new Error('Selection restrictions require OnDetermineSelections')
+            source.parent.disable(predicate)
+          }),
         setEffectState: (entity, definition, value) =>
           runAction(result as Frame, () =>
             setEffectState(source, entity as EngineValue<typeof entity>, definition, value),

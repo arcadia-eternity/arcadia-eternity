@@ -294,12 +294,13 @@ const ledger = {
   },
   Player: {
     ctor: Player,
-    fields: 'lastStateMessage selection activePet attributeSystem name id team',
+    fields: 'lastStateMessage selection disabledSelections activePet attributeSystem name id team',
     runtime: 'emitter battle owner messageCallbacks',
   },
   AIPlayer: {
     ctor: AIPlayer,
-    fields: 'lastStateMessage selection activePet attributeSystem name id team decisionPending phaseChangeRegistered',
+    fields:
+      'lastStateMessage selection disabledSelections activePet attributeSystem name id team decisionPending phaseChangeRegistered',
     runtime: 'emitter battle owner messageCallbacks',
   },
   Pet: {

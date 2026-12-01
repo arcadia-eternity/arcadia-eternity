@@ -4,7 +4,6 @@ import {
   BattlePhase,
   type BattleState,
   BattleStatus,
-  type DoNothingSelection,
   type Events,
   MAX_RAGE,
   type PlayerMessage,
@@ -21,6 +20,20 @@ import * as jsondiffpatch from 'jsondiffpatch'
 import type { Emitter } from 'mitt'
 import { initializePlayerRelations } from './values/relations'
 
+function sameSelection(option: PlayerSelection, selection: PlayerSelection): boolean {
+  if (option.player !== selection.player || option.type !== selection.type) return false
+  switch (option.type) {
+    case 'use-skill':
+      return selection.type === 'use-skill' && option.skill === selection.skill && option.target === selection.target
+    case 'switch-pet':
+      return selection.type === 'switch-pet' && option.pet === selection.pet
+    case 'team-selection':
+      return false
+    default:
+      return true
+  }
+}
+
 export class Player {
   public emitter?: Emitter<Events>
 
@@ -28,6 +41,7 @@ export class Player {
   public battle?: Battle
   public owner?: Battle
   public selection: PlayerSelection | null = null
+  private disabledSelections?: PlayerSelection[]
   public activePet: Pet
   private messageCallbacks: Array<(message: BattleMessage) => void> = []
 
@@ -116,8 +130,28 @@ export class Player {
     this.emitMessage(newMessage as BattleMessage)
   }
 
+  public setDisabledSelections(options: PlayerSelection[]): void {
+    this.disabledSelections = options
+  }
+
   public getAvailableSelection(): PlayerSelection[] {
-    if (this.battle!.status === BattleStatus.Unstarted) return []
+    const base = this.getSelectionCandidates()
+    const disabled = this.disabledSelections
+    if (!disabled?.length || !base.length) return base
+    const available = base.filter(option => !disabled.some(entry => sameSelection(option, entry)))
+    // A forced replacement cannot be skipped. Keep one legal replacement if all were blocked.
+    if (!available.length && this.battle!.pendingForcedSwitches.includes(this)) return base.slice(0, 1)
+    if (
+      !available.some(option => option.type !== 'surrender') ||
+      (base.some(option => option.type === 'use-skill') && !available.some(option => option.type === 'use-skill'))
+    ) {
+      available.unshift({ type: 'do-nothing', player: this.id })
+    }
+    return available
+  }
+
+  public getSelectionCandidates(): PlayerSelection[] {
+    if (this.battle?.status !== BattleStatus.OnBattle) return []
 
     // 检查是否在强制更换阶段
     if (this.battle!.currentPhase === BattlePhase.SwitchPhase) {
@@ -141,15 +175,7 @@ export class Player {
       return []
     }
 
-    // 击破奖励更换逻辑（非SwitchPhase时）
-    if (this.battle?.faintSwitchPlayer === this)
-      return [
-        {
-          player: this.id,
-          type: 'do-nothing',
-        },
-        ...this.getAvailableSwitch(),
-      ]
+    if (this.battle.currentPhase !== BattlePhase.SelectionPhase) return []
 
     // 正常选择阶段：技能、换宠、投降
     const skillSelection = this.getAvailableSkills()
@@ -159,7 +185,7 @@ export class Player {
       actions.push({
         player: this.id,
         type: 'do-nothing',
-      } as DoNothingSelection)
+      })
     actions.push({
       type: 'surrender',
       player: this.id,
@@ -197,46 +223,8 @@ export class Player {
       }))
   }
 
-  //TODO: 某个印记效果导致的禁用限制
-  private checkSkillsActionAvailable(selection: UseSkillSelection) {
-    if (selection.type !== 'use-skill') {
-      throw new Error("Invalid action type. Expected 'use-skill'.")
-    }
-    if (this.battle?.currentPhase != BattlePhase.SelectionPhase) {
-      return false
-    }
-    const skill = this.battle!.getSkillByID(selection.skill)
-    return this.currentRage >= skill.rage
-  }
-
-  private checkDoNothingActionAvailable() {
-    // 在强制更换阶段，只有击破奖励更换的玩家可以选择do-nothing
-    if (this.battle?.currentPhase === BattlePhase.SwitchPhase) {
-      return this.battle.pendingFaintSwitch === this
-    }
-
-    // 正常情况下的do-nothing检查
-    return this.battle?.faintSwitchPlayer === this || this.getAvailableSkills().length === 0
-  }
-
-  private checkSwitchAvailable(selection: SwitchPetSelection) {
-    const selectionPet = this.battle!.getPetByID(selection.pet)
-    return selection.pet !== this.activePet.id && selectionPet.isAlive && this.team.some(v => v.id === selection.pet)
-  }
-
   public canSelect(selection: PlayerSelection): boolean {
-    switch (selection.type) {
-      case 'use-skill':
-        return this.checkSkillsActionAvailable(selection)
-      case 'switch-pet':
-        return this.checkSwitchAvailable(selection)
-      case 'do-nothing':
-        return this.checkDoNothingActionAvailable()
-      case 'surrender':
-        return true
-      default:
-        throw '未实现的selection类型'
-    }
+    return this.getAvailableSelection().some(option => sameSelection(option, selection))
   }
 
   public toMessage(viewerId?: string, showHidden = false): PlayerMessage {
@@ -292,12 +280,12 @@ export class AIPlayer extends Player {
     }
 
     if (message.type === BattleMessageType.ForcedSwitch && message.data.player.includes(this.id)) {
-      this.handleForcedSwitch()
+      this.handleSwitch()
       return
     }
 
     if (message.type === BattleMessageType.FaintSwitch && message.data.player === this.id) {
-      this.handleFaintSwitch()
+      this.handleSwitch()
       return
     }
   }
@@ -319,19 +307,8 @@ export class AIPlayer extends Player {
     }
   }
 
-  private async handleForcedSwitch() {
-    const switchActions = this.getAvailableSwitch()
-    if (switchActions.length > 0) {
-      const selection = this.selectRandom(switchActions)
-      this.battle!.setSelection(selection)
-    }
-  }
-
-  private async handleFaintSwitch() {
-    const availableActions = [
-      { type: 'do-nothing', player: this.id } as DoNothingSelection,
-      ...this.getAvailableSwitch(),
-    ]
+  private async handleSwitch() {
+    const availableActions = this.getAvailableSelection()
     const selection = this.selectRandom(availableActions)
     this.battle!.setSelection(selection)
   }

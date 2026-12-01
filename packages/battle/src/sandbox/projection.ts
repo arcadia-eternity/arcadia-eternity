@@ -2,6 +2,8 @@
 export const domainFields = [
   'battle',
   'contexts',
+  'player',
+  'options',
   'individualValueMax',
   'originalSpecies',
   'id',
