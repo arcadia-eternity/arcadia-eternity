@@ -1,6 +1,6 @@
 {
   "name": "@arcadia-eternity/data-pack-base",
-  "version": "5.2.1",
+  "version": "6.0.0",
   "license": "MIT",
   "type": "module",
   "description": "Arcadia Eternity base content and effects",
@@ -68,7 +68,7 @@
   },
   "x-release-please-start-major": true,
   "engines": {
-    "arcadia": "^5.0.0"
+    "arcadia": "^6.0.0"
   },
   "x-release-please-end": true
 }
