@@ -1616,6 +1616,7 @@ async function handleCombatEventMessage(message: CombatEventMessageWithTarget, i
     case BattleMessageType.Damage: {
       const damageData = message.data
       if (damageData.damage === 0) {
+        if (damageData.currentHp <= 0) break
         targetPetSprite.setState(ActionState.MISS)
         showAbsorbMessage(targetSide)
       } else {
@@ -1663,6 +1664,7 @@ async function handleCombatEventMessage(message: CombatEventMessageWithTarget, i
       break
     }
     case BattleMessageType.DamageFail:
+      if (message.data.reason === 'target-defeated') break
       targetPetSprite.setState(ActionState.MISS)
       showAbsorbMessage(targetSide)
       break
