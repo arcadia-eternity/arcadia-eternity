@@ -182,7 +182,10 @@ it('applies the 120 test environment’s selected nature and stage to all six ba
   // The stored 31-point build reaches the same six stats when the room captures its 120-point environment.
   lead.ivs = { hp: 31, atk: 31, def: 31, spa: 31, spd: 31, spe: 31 }
   lead.ivMax = { ...lead.ivs }
-  const baseStats = { maxHp: 410, atk: 353 * 0.9, def: 367, spa: 381 * 0.9, spd: 367 * 1.1, spe: 331 * 1.1 }
+  const expectedStats = {
+    active: { maxHp: 440, atk: 327, def: 377, spa: 352, spd: 413, spe: 369 },
+    suppressed: { maxHp: 410, atk: 317, def: 367, spa: 342, spd: 403, spe: 364 },
+  }
   for (const mode of ['active', 'suppressed'] as const) {
     const stage = mode === 'active' ? 'base:evolve-1' : 'other:uninstalled'
     lead.enhancement = stage
@@ -194,9 +197,8 @@ it('applies the 120 test environment’s selected nature and stage to all six ba
     systems.push(system)
     const state = await system.getState(undefined, true)
     const actual = state.players[0].team![0]
-    const bonus = mode === 'active' ? { maxHp: 30, atk: 10, def: 10, spa: 10, spd: 10, spe: 5 } : undefined
-    for (const key of Object.keys(baseStats) as Array<keyof typeof baseStats>)
-      expect(actual.stats?.[key], mode + ' ' + key).toBeCloseTo(baseStats[key] + (bonus?.[key] ?? 0))
+    for (const [key, expected] of Object.entries(expectedStats[mode]))
+      expect(actual.stats?.[key as keyof typeof expectedStats.active], `${mode} ${key}`).toBe(expected)
     expect(actual.currentHp).toBe(actual.maxHp)
     expect(lead.enhancement).toBe(stage)
   }
