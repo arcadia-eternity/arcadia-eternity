@@ -354,6 +354,10 @@ jobs:
     if: ${{ !cancelled() && (needs.changes.result != 'success' || needs.changes.outputs.cli == 'true') }}
     runs-on: ubuntu-latest
     timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2]
     env:
       CI: true
       ELECTRON_SKIP_BINARY_DOWNLOAD: '1'
@@ -363,17 +367,23 @@ jobs:
       - name: Build offline dependency graph
         run: pnpm --filter '@arcadia-eternity/cli^...' --filter @arcadia-eternity/content-sdk... run build
       - name: Check CLI types
+        if: matrix.shard == 1
         run: pnpm typecheck:cli
       - name: Verify portable profile persistence and recovery
+        if: matrix.shard == 1
         run: pnpm --filter @arcadia-eternity/local-profile test:run
-      - name: Run relocated offline CLI and lifecycle regressions
-        run: pnpm test:cli
+      - name: Run offline CLI and lifecycle regressions
+        run: pnpm test:cli --dir packages/cli/test --shard=${{ matrix.shard }}/${{ strategy.job-total }}
 
   content-tooling:
     needs: changes
     if: ${{ !cancelled() && (needs.changes.result != 'success' || needs.changes.outputs.cli == 'true') }}
     runs-on: ubuntu-latest
     timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2]
     env:
       CI: true
       ELECTRON_SKIP_BINARY_DOWNLOAD: '1'
@@ -383,12 +393,16 @@ jobs:
       - name: Build loader and author SDK dependencies
         run: pnpm --filter @arcadia-eternity/content-sdk... --filter @arcadia-eternity/data-pack-base... --filter @arcadia-eternity/protocol... run build
       - name: Verify standard npm artifacts, admission and content environments
+        if: matrix.shard == 1
         run: pnpm --filter @arcadia-eternity/pack-loader test:run
       - name: Verify shared content-pack development tooling
-        run: |
-          pnpm test:content-dev
-          node --test scripts/stage-author-sdk.test.mjs
+        working-directory: packages/content-dev
+        run: node --test --test-concurrency=1 --test-shard=${{ matrix.shard }}/${{ strategy.job-total }} test/*.test.mjs
+      - name: Verify staged SDK
+        if: matrix.shard == 1
+        run: node --test scripts/stage-author-sdk.test.mjs
       - name: Verify SDK archives and reproducible official content releases
+        if: matrix.shard == 1
         run: |
           node --test scripts/resolve-release-tags.test.mjs
           node scripts/release-author-sdk.mjs pack "$RUNNER_TEMP/sdk"
