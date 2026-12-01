@@ -1,6 +1,3 @@
-mark_shufu:
-  name: Bound
-  description: Cannot switch out voluntarily.
 mark_hanbingjianren:
   name: Frozen Tenacity
   description:

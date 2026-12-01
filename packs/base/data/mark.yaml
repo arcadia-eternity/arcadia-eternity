@@ -165,13 +165,6 @@
   effect:
     - effect_mark_taunt
     - effect_mark_disable_owner_status_skill_selection
-- id: mark_shufu
-  config:
-    <<: *status_config
-    durationClock: { kind: petAction, bind: owner }
-  tags: [exceptional]
-  effect:
-    - effect_mark_disable_owner_voluntary_switch
 - id: mark_jingu
   config:
     <<: *status_config

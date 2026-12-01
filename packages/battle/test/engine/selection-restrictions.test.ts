@@ -1,9 +1,8 @@
 import { expect, it } from 'vitest'
-import { BaseMark, BattlePhase, DetermineSelectionsPhase, type baseMarkId } from '@arcadia-eternity/battle/engine'
+import { type BaseMark, BattlePhase, DetermineSelectionsPhase, effectAuthoring } from '@arcadia-eternity/battle/engine'
 import { LocalBattleSystem } from '@arcadia-eternity/battle/host'
-import { SelectionRestrictionEffects } from '../../../../packs/base/src/effects/selection-restrictions.effect'
+import { binding, shadowTag, blockNamedSkill } from './selection-restriction-fixtures'
 import { createPetBattle, officialMark, petBattle, restorePetBattle, snapshotPetBattle } from './original-pet-battle'
-import { engineEffect } from './scenario'
 
 it('rejects restricted and foreign actions at submission without replacing an accepted choice', async () => {
   const member = { species: 'pet_dilan', skills: ['skill_paida', 'skill_jianying'] }
@@ -15,8 +14,8 @@ it('rejects restricted and foreign actions at submission without replacing an ac
     [member],
     [member, member],
   )
-  for (const id of ['mark_chenmo', 'mark_shufu', 'mark_ability_caiying']) {
-    const mark = officialMark(id).createInstance()
+  for (const prototype of [officialMark('mark_chenmo'), binding, shadowTag]) {
+    const mark = prototype.createInstance()
     mark.setOwner(owner.activePet, battle.emitter)
     owner.activePet.marks.push(mark)
   }
@@ -77,10 +76,8 @@ it('silence and a named skill restriction disable different choices on the marke
   expect(opponent.getAvailableSelection()).toEqual(opponent.getSelectionCandidates())
 
   silence.isActive = false
-  const effects = SelectionRestrictionEffects.build()
-  attach(
-    new BaseMark('fixture/block-paida' as baseMarkId, [engineEffect(effects.effect_mark_disable_skill_by_base_id)]),
-  )
+  for (const effect of blockNamedSkill.effects) effectAuthoring.effectParameters(effect).install(battle.configSystem)
+  attach(blockNamedSkill)
   prepare()
   expect(owner.canSelect(status)).toBe(true)
   expect(battle.setSelection(attack)).toBe(false)
@@ -88,7 +85,7 @@ it('silence and a named skill restriction disable different choices on the marke
 
 it('binding traps the holder and shadow tag traps the opponent only while its holder is active', () => {
   const { battle, owner, opponent, prepare, attach } = fixture()
-  const bound = attach(officialMark('mark_shufu'))
+  const bound = attach(binding)
   const ownerSwitch = owner.getAvailableSwitch()[0]
   const opponentSwitch = opponent.getAvailableSwitch()[0]
   prepare()
@@ -96,7 +93,7 @@ it('binding traps the holder and shadow tag traps the opponent only while its ho
   expect(opponent.canSelect(opponentSwitch)).toBe(true)
 
   bound.isActive = false
-  attach(officialMark('mark_ability_caiying'))
+  attach(shadowTag)
   prepare()
   expect(owner.canSelect(ownerSwitch)).toBe(true)
   expect(opponent.canSelect(opponentSwitch)).toBe(false)
