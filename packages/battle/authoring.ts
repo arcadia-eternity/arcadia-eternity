@@ -52,6 +52,7 @@ export type {
   Context,
   AllContext,
   TurnContext,
+  DetermineSelectionsContext,
   DefeatContext,
   TransformContext,
   EffectContext,
