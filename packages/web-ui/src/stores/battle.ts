@@ -124,6 +124,8 @@ export const useBattleStore = defineStore('battle', {
       this.playerId = player
       this.battleState = null
       this.lastProcessedSequenceId = -1
+      this.waitingForResponse = false
+      this.availableActions = []
       this.isBattleEnd = false
       this.victor = null
       this.errorMessage = null
@@ -497,6 +499,7 @@ export const useBattleStore = defineStore('battle', {
       // 使用响应式方式清空log数组
       this.log.splice(0, this.log.length)
       this.availableActions = []
+      this.waitingForResponse = false
       this.lastProcessedSequenceId = -1
 
       // 清理团队选择状态

@@ -358,13 +358,14 @@ test('consecutive browser battles reuse one Worker and start with independent ba
     },
     { times: 1 },
   )
-  await page.goto('/local-battle')
+  // The local battle setup reserves its own Worker. Mount the app on a route
+  // that leaves the pool available for the two factory sessions below.
+  await page.goto('/profile')
   const resumeBootstrap = await bootstrapPaused
-  const startBattle = page.getByRole('button', { name: '开始本地对战', exact: true })
-  await expect(startBattle).not.toBeVisible()
+  const profile = page.getByRole('heading', { name: '个人资料', exact: true })
+  await expect(profile).not.toBeVisible()
   await resumeBootstrap()
-  // The rendered, enabled control proves that the real app and local data are ready.
-  await expect(startBattle).toBeEnabled()
+  await expect(profile).toBeVisible()
   const result = await page.evaluate(async teams => {
     const factoryPath = '/src/services/nativeBattleFactory.ts'
     const poolPath = '/src/services/sandboxBattleWorkers.ts'
@@ -425,6 +426,7 @@ test('consecutive browser battles reuse one Worker and start with independent ba
   expect(result.secondRunning).toBe('On')
   expect(result.secondPlayerIds.every((id: string) => !result.firstPlayerIds.includes(id))).toBe(true)
   expect(result.samples.every((status: { idle: number }) => status.idle <= 1)).toBe(true)
+  expect(result.samples[0]).toMatchObject({ active: 0, preparing: 0, idle: 0, queued: 0, workers: 0 })
   expect(result.samples[1]).toMatchObject({ active: 1, preparing: 0, idle: 0, queued: 0, workers: 1 })
   expect(result.samples[2]).toMatchObject({ active: 0, preparing: 0, idle: 1, queued: 0, workers: 1 })
   expect(result.samples[3]).toMatchObject({ active: 1, preparing: 0, idle: 0, queued: 0, workers: 1 })

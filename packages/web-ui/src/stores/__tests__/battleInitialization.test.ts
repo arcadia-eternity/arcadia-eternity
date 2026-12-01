@@ -79,9 +79,11 @@ it('a rejected action from a disposed battle cannot read or alter the next battl
   old.submitAction = vi.fn(() => pending)
   await store.initBattle(old, 'old', 'online')
   const action = store.sendplayerSelection({ type: 'surrender', player: 'old' } as PlayerSelection)
+  expect(store.waitingForResponse).toBe(true)
   await store.resetBattleWithoutSurrender()
   const fresh = system()
   await store.initBattle(fresh, 'new', 'local')
+  expect(store.waitingForResponse).toBe(false)
   store.waitingForResponse = true
   store.errorMessage = 'new battle message'
   const calls = vi.mocked(old.getAvailableSelection).mock.calls.length
