@@ -129,7 +129,7 @@ export class SkillPhase extends ContextPhase<UseSkillContext> {
         }
       }
 
-      context.pet.lastMissedSkillId = context.hitResult ? undefined : context.skill.baseId
+      battle.applyEffects(context, EffectTrigger.AfterSkillHits)
 
       // Hit reward rage for non-status moves
       if (context.category !== Category.Status && landedHit) {

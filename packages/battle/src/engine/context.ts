@@ -978,6 +978,7 @@ type V1TriggerContextMap = {
   [EffectTrigger.BeforeHit]: UseSkillContext
   [EffectTrigger.OnHit]: UseSkillContext
   [EffectTrigger.OnMiss]: UseSkillContext
+  [EffectTrigger.AfterSkillHits]: UseSkillContext
   [EffectTrigger.AfterAttacked]: UseSkillContext
   [EffectTrigger.OnDefeat]: DefeatContext
   [EffectTrigger.SkillUseEnd]: UseSkillContext

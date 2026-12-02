@@ -1,3 +1,4 @@
+import { previousMiss } from './previous-skill-miss.effect'
 import {
   actions,
   conditions,
@@ -98,15 +99,7 @@ export class MoumouEffects {
       effect_skill_add_rage_50_if_previous_skill_missed: {
         triggers: [EffectTrigger.AfterUseSkillCheck],
         priority: 0,
-        when: conditions.all(
-          conditions.selfUsesSkill,
-          contexts.skillUse.condition((_, events) =>
-            events.some(event => {
-              const pet = event.pet
-              return pet.lastMissedSkillId !== undefined
-            }),
-          ),
-        ),
+        when: conditions.all(conditions.selfUsesSkill, ctx => ctx.getEffectState(previousMiss) !== ''),
         apply: ownerPet.apply(ops.addRage(50)),
       },
     })

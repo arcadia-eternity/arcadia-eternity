@@ -1,4 +1,5 @@
 import { repeatBonus } from './consecutive-uses'
+import { previousMiss } from './previous-skill-miss.effect'
 import { conditions, contexts, defineEffects, EffectTrigger, ops, targets } from '@arcadia-eternity/battle/authoring'
 import { effectGroup, type EffectLoadingContext } from '@arcadia-eternity/battle/effect-loading'
 import { activeOwnerMarks, activeOpponentMarks, requireMark } from './mark-queries'
@@ -68,10 +69,7 @@ const consecutivePower = {
 }
 
 function lastMissed(skillId: string) {
-  return conditions.all(
-    conditions.selfUsesSkill,
-    ctx => contexts.nearestSkillUse(ctx)?.pet.lastMissedSkillId === skillId,
-  )
+  return conditions.all(conditions.selfUsesSkill, ctx => ctx.getEffectState(previousMiss) === skillId)
 }
 
 @effectGroup({ id: 'dayandujiao' })

@@ -12,7 +12,6 @@ export const domainFields = [
   'owner',
   'currentHp',
   'stat',
-  'lastMissedSkillId',
   'ivs',
   'existingMark',
   'isAlive',

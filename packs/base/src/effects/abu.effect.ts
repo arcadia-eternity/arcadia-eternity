@@ -1,4 +1,5 @@
 import { repeatedUse } from './consecutive-uses'
+import { previousMiss } from './previous-skill-miss.effect'
 import {
   DamageType,
   actions,
@@ -41,8 +42,8 @@ export class AbuEffects {
     const repeatedHit = conditions.all(
       conditions.selfUsesSkill,
       repeatedUse,
-      contexts.skillUse.condition((_, events) =>
-        events.some(({ pet, skill }) => pet.lastMissedSkillId !== skill.baseId),
+      contexts.skillUse.condition((ctx, events) =>
+        events.some(({ skill }) => ctx.getEffectState(previousMiss) !== skill.baseId),
       ),
     )
 

@@ -12371,6 +12371,7 @@
   target: opponent
   effect:
     - effect_skill_record_consecutive_attempts
+    - effect_skill_record_previous_missed_skill
     - effect_skill_reduce_opponent_def_1_stage_after_repeated_use_without_miss
 - id: skill_bengdaichanrao
   element: Psychic
@@ -12381,6 +12382,7 @@
   target: opponent
   effect:
     - effect_skill_record_consecutive_attempts
+    - effect_skill_record_previous_missed_skill
     - effect_skill_reduce_opponent_spe_1_stage_after_repeated_use_without_miss
 - id: skill_jianrenbengdai
   element: Psychic
@@ -13370,6 +13372,7 @@
   accuracy: 95
   target: opponent
   effect:
+    - effect_skill_record_previous_missed_skill
     - effect_skill_double_power_if_last_missed_yingjiazhongji_before_check
 - id: skill_lingduzhongji
   element: Bug
@@ -13379,6 +13382,7 @@
   accuracy: 95
   target: opponent
   effect:
+    - effect_skill_record_previous_missed_skill
     - effect_skill_add_mark_self_jiaodianfushi_if_last_missed_yingjiazhongji
 - id: skill_chongqunqianfu
   element: Bug
@@ -13407,6 +13411,7 @@
   accuracy: 95
   target: opponent
   effect:
+    - effect_skill_record_previous_missed_skill
     - effect_skill_double_power_if_last_missed_zhongjiachuanci_before_check
 - id: skill_lingduchuanci
   element: Bug
@@ -13416,6 +13421,7 @@
   accuracy: 95
   target: opponent
   effect:
+    - effect_skill_record_previous_missed_skill
     - effect_skill_add_mark_self_jiaodianfushi_if_last_missed_zhongjiachuanci
 - id: skill_chongqunexi
   element: Bug
@@ -15566,6 +15572,7 @@
   accuracy: 100
   target: self
   effect:
+    - effect_skill_record_previous_missed_skill
     - effect_skill_add_rage_50_if_previous_skill_missed
 - id: skill_bingjia
   element: Ice

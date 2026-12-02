@@ -306,7 +306,7 @@ const ledger = {
   Pet: {
     ctor: Pet,
     fields:
-      'gender baseCritRate baseAccuracy baseRageObtainEfficiency element isAlive owner marks skills _base appeared lastMissedSkillId attributeSystem name id originalSpecies level evs ivs nature natureMultipliers enhancementBonus baseSkills ability emblem weight height maxHp currentAbility currentEmblem',
+      'gender baseCritRate baseAccuracy baseRageObtainEfficiency element isAlive owner marks skills _base appeared attributeSystem name id originalSpecies level evs ivs nature natureMultipliers enhancementBonus baseSkills ability emblem weight height maxHp currentAbility currentEmblem',
     runtime: 'emitter',
   },
   SkillInstance: {
@@ -1084,7 +1084,7 @@ function validateSnapshot(input: unknown, catalog: SnapshotCatalog): BattleSnaps
           : []),
       ])
       if (Object.keys(node.fields).some(key => !allowed.has(key))) throw new Error('Unknown snapshot domain field')
-      const optional = new Set(node.kind === 'Pet' ? ['currentAbility', 'currentEmblem', 'lastMissedSkillId'] : [])
+      const optional = new Set(node.kind === 'Pet' ? ['currentAbility', 'currentEmblem'] : [])
       if (node.kind === 'Battle') {
         optional.add('individualValueMax')
         optional.add('eventSequence')

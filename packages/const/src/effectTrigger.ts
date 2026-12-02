@@ -26,6 +26,8 @@ export enum EffectTrigger {
   OnHit = 'OnHit',
   /** 命中判定失败时触发，技能随后退出本次连击循环。 */
   OnMiss = 'OnMiss',
+  /** 每次出招的逐段循环正常结束后触发一次，早于命中奖励；未通过使用检查时不触发。 */
+  AfterSkillHits = 'AfterSkillHits',
   /** 保留的枚举值。当前原生效果调度器没有对应的派发阶段。 */
   AfterAttacked = 'AfterAttacked',
   /** 目标被确认击倒时触发，可读取倒下的精灵和归属的击倒者。 */

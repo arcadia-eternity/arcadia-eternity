@@ -58,9 +58,6 @@ export class Pet implements OwnedEntity, Instance {
   private _base: Species
   public appeared: boolean = false
 
-  /** Scalar history of the last completed accepted use, independent of mutable skill instances. */
-  public lastMissedSkillId?: string
-
   // Attribute system for managing stats and currentHp
   public readonly attributeSystem: PetAttributeSystem
 

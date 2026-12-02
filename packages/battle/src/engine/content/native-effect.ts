@@ -14,6 +14,7 @@ export const nativeEffectTriggers = Object.freeze([
   EffectTrigger.BeforeHit,
   EffectTrigger.OnHit,
   EffectTrigger.OnMiss,
+  EffectTrigger.AfterSkillHits,
   EffectTrigger.PreDamage,
   EffectTrigger.OnCritPreDamage,
   EffectTrigger.OnDefeat,
