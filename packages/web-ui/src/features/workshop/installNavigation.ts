@@ -12,7 +12,8 @@ export interface BrowserInstallRequest {
 
 export interface BrowserEditRequest {
   document: ManagedEnvironmentDocument
-  expectedRevision: string
+  expectedRevision: string | null
+  copyFrom?: { id: string; revision: string }
 }
 
 type InstallerRequest = BrowserInstallRequest | BrowserEditRequest

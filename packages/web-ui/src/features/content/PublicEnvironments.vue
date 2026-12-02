@@ -1,13 +1,12 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, onMounted, ref, shallowRef, watch } from 'vue'
-import BrowserEnvironmentEditor from './BrowserEnvironmentEditor.vue'
-import { confirmAction } from '@/utils/confirmAction'
+import BrowserEnvironmentWorkspace from './BrowserEnvironmentWorkspace.vue'
+import { browserEditorSnapshot, type BrowserWorkspaceEntry } from './browserEnvironmentEditor'
 import EnvironmentLayout from './EnvironmentLayout.vue'
 import EnvironmentDirectory from './EnvironmentDirectory.vue'
 import EnvironmentPanel from './EnvironmentPanel.vue'
 import EnvironmentDetailHeading from './EnvironmentDetailHeading.vue'
-import EnvironmentPackageRow from './EnvironmentPackageRow.vue'
-import EnvironmentPackagePreview from './EnvironmentPackagePreview.vue'
+import EnvironmentPackageList from './EnvironmentPackageList.vue'
 import { Refresh } from '@element-plus/icons-vue'
 import { ElButton, ElTag, ElSkeleton, ElAlert, ElEmpty } from 'element-plus'
 import { environmentPaths } from '@arcadia-eternity/protocol'
@@ -17,14 +16,15 @@ import { listServerEnvironments, readServerEnvironmentContent } from '@/services
 import type { ServerEnvironmentContent, ServerEnvironmentDescriptor } from '@arcadia-eternity/protocol'
 import {
   listBrowserEnvironments,
-  acquireBrowserEnvironment,
-  deleteBrowserEnvironment,
+  readBrowserInstallation,
+  type BrowserEnvironmentMaterial,
 } from '@/services/browserWorkshopLibrary'
 import { readBuiltinWebEnvironment, readPreparedWebCatalog } from '@/services/preparedWebEnvironment'
 import type { EnvironmentLocation } from './environmentGroups'
 import { indexPackagePreviews, packagePreview } from './environmentPackagePreview'
 const props = defineProps<{ bundled?: boolean; installedOnly?: boolean; selection?: string | null }>()
 const emit = defineEmits<{
+  select: [id: string]
   busy: [value: boolean]
   catalog: [rows: EnvironmentLocation[]]
   webUpdate: [available: boolean]
@@ -34,10 +34,22 @@ type EnvironmentRow = Pick<
   ServerEnvironmentDescriptor,
   'id' | 'environmentVersion' | 'environmentId' | 'environmentName' | 'isDefault' | 'executionPolicy'
 > & {
+  entry?: BrowserWorkspaceEntry
   installedRevision?: string
   packages: { name: string; version: string; namespace?: string; projectId?: string }[]
 }
-const environments = ref<EnvironmentRow[]>([])
+const environments = shallowRef<EnvironmentRow[]>([])
+const baseCatalog = shallowRef<Awaited<ReturnType<typeof readPreparedWebCatalog>>>()
+const baseInstallation = computed(() => {
+  const base = baseCatalog.value
+  const preset = base?.builtins?.find(
+    entry =>
+      entry.material === 'environment' &&
+      entry.packages.length === 1 &&
+      entry.packages[0]?.name === '@arcadia-eternity/data-pack-base',
+  )
+  return preset && browserEditorSnapshot(preset, undefined, base?.content).installation
+})
 const selectedId = ref('')
 const logicalId = (row: EnvironmentRow) => row.environmentId ?? row.id
 const sourceKey = (row: EnvironmentRow) => (props.bundled ? row.id : 'publication/' + row.id)
@@ -51,49 +63,17 @@ const selected = computed(() => {
   )
 })
 const editRequested = defineModel<boolean>('editRequested', { default: false })
-const editingId = ref('')
 const busy = ref(false)
-const mutationError = ref('')
 function setBusy(value: boolean) {
   busy.value = value
   emit('busy', value)
 }
-watch(
-  () => selected.value?.id,
-  () => {
-    editingId.value = ''
-    mutationError.value = ''
-  },
-  { flush: 'sync' },
-)
-watch(
-  [editRequested, selected],
-  ([requested, row]) => {
-    if (requested && row?.installedRevision) {
-      editingId.value = row.id
-      editRequested.value = false
-    }
-  },
-  { immediate: true },
-)
-async function uninstall(row: EnvironmentRow) {
-  if (!row.installedRevision || busy.value) return
-  setBusy(true)
-  mutationError.value = ''
-  try {
-    if (await confirmAction('卸载环境', '将从此浏览器移除「' + name(row) + '」及其安装文件。')) {
-      await deleteBrowserEnvironment(row.id, row.installedRevision)
-      await refresh()
-    }
-  } catch (cause) {
-    mutationError.value = cause instanceof Error ? cause.message : '卸载失败'
-  } finally {
-    setBusy(false)
-  }
-}
-async function saved() {
+async function refreshBrowser(id?: string) {
   await refresh()
-  editingId.value = ''
+  if (id) {
+    selectedId.value = id
+    emit('select', id)
+  }
 }
 const loading = ref(false)
 const initialized = ref(false)
@@ -105,24 +85,26 @@ const previews = computed(() => indexPackagePreviews(content.value))
 const packages = computed(
   () => selected.value?.packages.map(pkg => ({ ...pkg, preview: packagePreview(previews.value, pkg) })) ?? [],
 )
-const previewEnvironment = computed(() => (editingId.value ? undefined : selected.value))
-watch(previewEnvironment, async (environment, _, onCleanup) => {
+const material = shallowRef<BrowserEnvironmentMaterial>()
+watch(selected, async (environment, _, onCleanup) => {
+  material.value = undefined
   content.value = undefined
   previewError.value = false
   previewLoading.value = !!environment?.packages.length
-  if (!environment?.packages.length) return
+  if (!environment || (!environment.installedRevision && !environment.packages.length)) return
   const request = new AbortController()
   const { signal } = request
   onCleanup(() => request.abort())
   try {
     if (environment.installedRevision) {
-      const capture = await acquireBrowserEnvironment(environment.id)
-      if (signal.aborted) {
-        await capture.release()
+      const captured = await readBrowserInstallation(environment.id)
+      if (signal.aborted) return
+      if ((captured.info.editRevision ?? captured.info.environmentVersion) !== environment.installedRevision) {
+        await refresh()
         return
       }
-      signal.addEventListener('abort', () => void capture.release(), { once: true })
-      content.value = capture.content
+      material.value = captured.material
+      content.value = captured.material.content
       return
     }
     const catalog = props.bundled
@@ -177,14 +159,17 @@ async function refresh(background = false) {
       if (workshop.status === 'rejected') throw workshop.reason
       if (catalog.status === 'rejected' && !workshop.value.length) throw catalog.reason
       const builtin = catalog.status === 'fulfilled' ? catalog.value : undefined
+      if (!request.signal.aborted) baseCatalog.value = builtin
       result = [
         ...(builtin?.builtins ?? []).map(doc => ({
           ...doc,
+          entry: doc,
           environmentName: doc.name,
           isDefault: doc.id === builtin?.defaultEnvironment,
         })),
         ...workshop.value.map(doc => ({
           ...doc,
+          entry: doc,
           environmentName: doc.name,
           installedRevision: doc.editRevision ?? doc.environmentVersion,
         })),
@@ -229,14 +214,31 @@ onBeforeUnmount(() => controller?.abort())
           @select="selectedId = $event"
         />
       </template>
-      <BrowserEnvironmentEditor
-        v-if="selected?.installedRevision && editingId === selected.id"
-        :key="selected.id"
-        :id="selected.id"
+      <BrowserEnvironmentWorkspace
+        v-if="bundled && initialized && !error"
+        :key="selected?.id"
+        :entry="selected?.entry"
+        :material="material"
+        :content="content"
+        :base-installation="baseInstallation"
+        :refresh="refreshBrowser"
+        v-model:edit-requested="editRequested"
         @busy="setBusy"
-        @close="editingId = ''"
-        @saved="saved"
-      />
+      >
+        <template #status><ElTag v-if="selected?.isDefault" size="small">默认</ElTag></template>
+        <template #toolbar
+          ><ElButton :disabled="busy" :loading="loading" :icon="Refresh" @click="refreshManually"
+            >刷新</ElButton
+          ></template
+        >
+        <EnvironmentPackageList
+          v-if="selected"
+          :id="selected.id"
+          :packages="packages"
+          :loading="previewLoading"
+          :error="previewError"
+        />
+      </BrowserEnvironmentWorkspace>
       <EnvironmentPanel v-else :heading="heading">
         <template #tools>
           <ElButton :loading="loading" :icon="Refresh" @click="refreshManually">刷新</ElButton>
@@ -249,70 +251,23 @@ onBeforeUnmount(() => controller?.abort())
           :description="bundled ? '暂无浏览器环境。' : '服务器暂无公开环境。'"
         />
         <article v-else-if="selected" :aria-label="heading + '详情'">
-          <EnvironmentDetailHeading
-            :name="name(selected)"
-            :environment-version="selected.environmentVersion"
-            :readonly="!selected.installedRevision"
-          >
+          <EnvironmentDetailHeading :name="name(selected)" :environment-version="selected.environmentVersion" readonly>
             <template #status>
               <ElTag v-if="selected.isDefault" size="small">默认</ElTag>
               <ElTag v-if="!bundled" size="small" type="info">{{
                 selected.executionPolicy === 'peer' ? '由玩家托管' : '服务器执行'
               }}</ElTag>
             </template>
-            <template v-if="selected.installedRevision" #default>
-              <ElButton :disabled="busy" @click="editingId = selected.id">编辑</ElButton>
-              <ElButton type="danger" text :disabled="busy" @click="uninstall(selected)">卸载环境</ElButton>
-            </template>
           </EnvironmentDetailHeading>
-          <ElAlert v-if="mutationError" type="error" role="alert" :closable="false" :title="mutationError" />
-          <h4>环境内的内容包</h4>
-          <p v-if="previewLoading" class="preview-status" role="status">正在读取内容预览…</p>
-          <p v-else-if="previewError" class="preview-status" role="status">无法读取内容预览</p>
-          <EnvironmentPackageRow
-            v-for="pkg in packages"
-            :key="JSON.stringify([selected.id, pkg.name, pkg.version])"
-            :name="pkg.name"
-            :version="pkg.version"
-          >
-            <template v-if="pkg.preview" #default>
-              <EnvironmentPackagePreview :preview="pkg.preview" />
-            </template>
-          </EnvironmentPackageRow>
-          <ElEmpty v-if="!packages.length" :image-size="48" description="暂无内容包" />
-          <details class="environment-identifier">
-            <summary>环境标识</summary>
-            <code>{{ selected.id }}</code>
-          </details>
+          <EnvironmentPackageList
+            :id="selected.id"
+            :packages="packages"
+            :loading="previewLoading"
+            :error="previewError"
+          />
         </article>
         <ElEmpty v-else role="status" :image-size="64" description="此来源的环境已不可用。" />
       </EnvironmentPanel>
     </EnvironmentLayout>
   </section>
 </template>
-<style scoped>
-h4 {
-  font-size: 14px;
-  font-weight: 600;
-  margin: 0 0 8px;
-}
-.preview-status {
-  color: var(--el-text-color-secondary);
-  font-size: 13px;
-  margin: 8px 0;
-}
-.environment-identifier {
-  border-top: 1px solid var(--el-border-color-lighter);
-  padding-top: 12px;
-  font-size: 13px;
-  color: var(--el-text-color-secondary);
-}
-summary {
-  cursor: pointer;
-}
-code {
-  display: block;
-  margin-top: 8px;
-  overflow-wrap: anywhere;
-}
-</style>

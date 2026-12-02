@@ -21,9 +21,14 @@ export interface DependencyUpdate {
   officialBase: boolean
 }
 
+type Ready = Extract<ManagedEnvironmentInstallation, { status: 'ready' }>
+export type UpdateInstallation = Pick<Ready, 'environmentId' | 'draftRevision'> & {
+  members?: Pick<NonNullable<Ready['members']>[number], 'name' | 'version' | 'direct' | 'resolved'>[]
+}
+
 export async function findEnvironmentUpdates(
   environment: ManagedEnvironment,
-  installation: Extract<ManagedEnvironmentInstallation, { status: 'ready' }>,
+  installation: UpdateInstallation,
   workshop: WorkshopSource,
   base: InstalledContentPackage | undefined,
   checkOfficial: (id: string) => Promise<unknown>,
@@ -48,14 +53,20 @@ export async function findEnvironmentUpdates(
       for (const project of view.projects) {
         signal.throwIfAborted()
         const member = members.find(item => item.name === project.name)
-        if (project.kind !== 'package' || !member || checked.has(project.name)) continue
+        if (
+          (project.kind !== 'package' && workshop.installTarget !== 'browser') ||
+          !member ||
+          checked.has(project.name)
+        )
+          continue
         const spec = parseDependencySpec(environment.document.packages[project.name])
         const officialBase = project.name === '@arcadia-eternity/data-pack-base'
         if (officialBase) {
           if (!registry.official || project.source.type !== 'npm' || !base) continue
         } else if (!matchesWorkshopSource(project, member.resolved, { version: member.version })) {
           // An offline preparation can lock a local copy of the declared npm or Git dependency.
-          if (member.resolved && !member.resolved.startsWith('file:')) continue
+          if (workshop.installTarget === 'browser' || (member.resolved && !member.resolved.startsWith('file:')))
+            continue
           if (
             !(project.source.type === 'npm' && spec?.type === 'range') &&
             !(project.source.type === 'git' && spec?.type === 'git' && project.source.url === spec.repository)

@@ -1,14 +1,14 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, onMounted, ref, shallowRef } from 'vue'
 import { ElButton, ElCheckbox, ElCheckboxGroup, ElDialog } from 'element-plus'
-import type { ManagedEnvironment, ManagedEnvironmentInstallation } from '@/types/management'
+import type { ManagedEnvironment } from '@/types/management'
 import { createWorkshopSource, workshopError } from '../workshop/workshopSource'
 import { createLocalContentLibraryClient } from './contentLibraryClient'
-import { findEnvironmentUpdates, type DependencyUpdate } from './environmentUpdates'
+import { findEnvironmentUpdates, type DependencyUpdate, type UpdateInstallation } from './environmentUpdates'
 
 const props = defineProps<{
   environment: ManagedEnvironment
-  installation: Extract<ManagedEnvironmentInstallation, { status: 'ready' }>
+  installation: UpdateInstallation
   busy: boolean
   applyError: string
   apply: (environment: ManagedEnvironment, updates: DependencyUpdate[], baseVersion?: string) => Promise<boolean>

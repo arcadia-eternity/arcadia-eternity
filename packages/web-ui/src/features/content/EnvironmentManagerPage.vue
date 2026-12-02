@@ -124,7 +124,7 @@ async function select(key: string, startEdit = false) {
     choose(row, startEdit)
   }
 }
-function selectWorkspaceEntry(location: 'local' | 'server', key: string) {
+function selectWorkspaceEntry(location: 'local' | 'server' | 'web', key: string) {
   userSelected = true
   const row = entries.value.find(entry => entry.location === location && entry.sourceKey === key)
   if (row) choose(row)
@@ -167,6 +167,7 @@ function selection(location: Location) {
           @busy="webBusy = $event"
           :selection="selection('web')"
           @catalog="catalogs.web = $event"
+          @select="key => selectWorkspaceEntry('web', key)"
           @web-update="webUpdate = $event"
         />
         <LocalEnvironmentPage

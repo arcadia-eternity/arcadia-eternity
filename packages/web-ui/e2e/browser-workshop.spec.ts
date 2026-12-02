@@ -23,7 +23,7 @@ test('installs an npm environment atomically, then plays it after reload without
   page,
   context,
 }) => {
-  test.setTimeout(540_000)
+  test.setTimeout(720_000)
   const name = '@demo/rules'
   const version = '1.0.0'
   const base = '@arcadia-eternity/data-pack-base'
@@ -79,6 +79,15 @@ test('installs an npm environment atomically, then plays it after reload without
     ...archives,
     'npm-shrinkwrap.json': Buffer.from(JSON.stringify(lock)),
   })
+  const nextVersion = '1.1.0'
+  const nextArchive = await packageArchive(
+    { ...manifest, version: nextVersion },
+    {
+      ...archives,
+      'npm-shrinkwrap.json': Buffer.from(JSON.stringify(lock)),
+    },
+  )
+  let offerUpdate = false
   const integrity = sri(archive)
   const tarball = 'https://registry.npmjs.org/@demo/rules/-/rules-1.0.0.tgz'
   const project = {
@@ -121,6 +130,15 @@ test('installs an npm environment atomically, then plays it after reload without
     if (registryOffline) return route.abort()
     const url = decodeURIComponent(route.request().url())
     if (url.includes(base)) return route.fulfill({ json: { versions: { [hostVersion]: {} } } })
+    if (offerUpdate && url === tarball.replace(version, nextVersion)) return route.fulfill({ body: nextArchive })
+    if (offerUpdate && url.endsWith('/' + nextVersion))
+      return route.fulfill({
+        json: {
+          name,
+          version: nextVersion,
+          dist: { tarball: tarball.replace(version, nextVersion), integrity: sri(nextArchive) },
+        },
+      })
     if (url === tarball) {
       if (cancelFirst) return
       return route.fulfill({ body: archive })
@@ -129,7 +147,7 @@ test('installs an npm environment atomically, then plays it after reload without
       return route.fulfill({
         json: { name, version, dist: { tarball, integrity: valid ? integrity : 'sha512-invalid' } },
       })
-    return route.fulfill({ json: { versions: { [version]: {} } } })
+    return route.fulfill({ json: { versions: { [version]: {}, ...(offerUpdate && { [nextVersion]: {} }) } } })
   })
   await page.goto('/workshop')
   expect(await page.evaluate(() => window.crossOriginIsolated)).toBe(false)
@@ -252,6 +270,28 @@ test('installs an npm environment atomically, then plays it after reload without
   await expect(detail).toContainText('consumer', { timeout: 190_000 })
   const reinstalled = (await installed()).find((row: { id: string }) => row.id === recipe.id)
   expect(reinstalled.direct.map((pkg: { name: string }) => pkg.name)).toEqual([name])
+  offerUpdate = true
+  await detail.getByRole('button', { name: /检查依赖更新|可更新依赖/ }).click()
+  const updates = page.getByRole('dialog', { name: /依赖更新/ })
+  await updates.getByRole('button', { name: '重新检查' }).click()
+  await updates.getByText('浏览器杯赛 · 1.0.0 升至 1.1.0').click()
+  await expect(updates.getByRole('checkbox', { name: /1.0.0 升至 1.1.0/ })).toBeChecked()
+  await updates.getByRole('button', { name: '应用所选更新' }).click()
+  await expect(updates).toBeHidden({ timeout: 190_000 })
+  const updated = (await installed()).find((row: { id: string }) => row.id === recipe.id)
+  expect(updated.direct).toEqual([expect.objectContaining({ name, version: nextVersion })])
+  expect(updated.name).toBe(reinstalled.name)
+
+  await detail.getByRole('button', { name: '新建环境' }).click()
+  await editor.getByLabel('名称', { exact: true }).fill('独立杯赛')
+  await editor.getByLabel('标识', { exact: true }).fill('custom-cup')
+  await editor.getByRole('button', { name: '添加内容包' }).click()
+  await editor.getByPlaceholder('@author/package').fill(name)
+  await editor.getByRole('textbox', { name: '工坊发行版本' }).fill(version)
+  await editor.getByRole('button', { name: '保存并应用' }).click()
+  await expect(detail.getByRole('heading', { name: '独立杯赛' })).toBeVisible({ timeout: 190_000 })
+  const created = (await installed()).find((row: { id: string }) => row.id === 'workshop:custom-cup')
+  expect(created.direct).toEqual([expect.objectContaining({ name, version })])
 })
 
 test('edits and uninstalls one browser copy without changing its identical sibling', async ({ page }) => {
@@ -336,12 +376,69 @@ test('edits and uninstalls one browser copy without changing its identical sibli
   await editor.getByRole('button', { name: '保存并应用' }).click()
   await expect(detail.getByRole('heading', { name: '双人练习' })).toBeVisible()
   expect((await stored())[1]).toEqual({ ...two, name: '双人练习' })
-  await detail.getByRole('button', { name: '卸载环境' }).click()
-  const dialog = page.getByRole('dialog', { name: '卸载环境' })
+  await detail.getByRole('button', { name: '删除环境' }).click()
+  const dialog = page.getByRole('group', { name: '删除环境确认' })
   await dialog.getByRole('button', { name: '取消' }).click()
   expect(await stored()).toHaveLength(2)
-  await detail.getByRole('button', { name: '卸载环境' }).click()
-  await dialog.getByRole('button', { name: '卸载环境' }).click()
+  await detail.getByRole('button', { name: '删除环境' }).click()
+  await dialog.getByRole('button', { name: '确认删除环境' }).click()
   await expect.poll(stored).toEqual([one])
   await expect(page.getByRole('navigation', { name: '选择环境' })).not.toContainText('双人练习')
+})
+
+test('creates browser environments from the bundled base or a builtin copy without visiting the workshop', async ({
+  page,
+}) => {
+  test.setTimeout(120_000)
+  await prepareLocalBattle(page)
+  await page.goto('/environments')
+  const detail = page.getByRole('article', { name: '浏览器环境详情' })
+  const editor = detail.getByRole('form', { name: '编辑环境' })
+  await expect(detail).toContainText('只读')
+  const builtinName = await detail.getByRole('heading', { level: 3 }).innerText()
+  const builtinVersion = await detail.locator('.fingerprint-value code').textContent()
+  await detail.getByRole('button', { name: '复制环境' }).click()
+  await editor.getByLabel('名称', { exact: true }).fill('内置环境副本')
+  await editor.getByLabel('标识', { exact: true }).fill('builtin-copy')
+  await editor.getByRole('button', { name: '保存并应用' }).click()
+  await expect(detail.getByRole('heading', { name: '内置环境副本' })).toBeVisible()
+  await expect(detail.locator('.fingerprint-value code')).toHaveText(builtinVersion!)
+
+  await detail.getByRole('button', { name: '新建环境' }).click()
+  await editor.getByLabel('名称', { exact: true }).fill('我的双人环境')
+  await editor.getByLabel('标识', { exact: true }).fill('builtin-copy')
+  await editor.getByRole('button', { name: '保存并应用' }).click()
+  await expect(detail.getByRole('alert')).toBeVisible()
+  await editor.getByLabel('标识', { exact: true }).fill('duo')
+  await editor.getByRole('tab', { name: '内容限制' }).click()
+  await editor.getByRole('combobox', { name: '精灵允许名单' }).press('ArrowDown')
+  await expect(page.getByRole('option').first()).toBeVisible()
+  await page.keyboard.press('Escape')
+  await editor.getByRole('tab', { name: '基础规则' }).click()
+  await editor.getByLabel('队伍最多数量').fill('2')
+  await editor.getByRole('button', { name: '保存并应用' }).click()
+  await expect(detail.getByRole('heading', { name: '我的双人环境' })).toBeVisible()
+  await expect(detail).toContainText('@arcadia-eternity/data-pack-base')
+
+  await detail.getByRole('button', { name: '复制环境' }).click()
+  await expect(editor.getByLabel('标识', { exact: true })).toHaveValue(/^duo-copy-/)
+  await editor.getByRole('button', { name: '保存并应用' }).click()
+  await expect(detail.getByRole('heading', { name: '我的双人环境 副本' })).toBeVisible()
+  await page.reload()
+  const directory = page.getByRole('navigation', { name: '选择环境' })
+  await directory
+    .getByRole('button', { name: /^我的双人环境/ })
+    .first()
+    .click()
+  await detail.getByRole('button', { name: '编辑', exact: true }).click()
+  await editor.getByRole('tab', { name: '基础规则' }).click()
+  await expect(editor.getByLabel('队伍最多数量')).toHaveValue('2')
+  const rows = await page.evaluate(async () => {
+    const path = '/src/services/browserWorkshopLibrary.ts'
+    return (await import(path)).listBrowserEnvironments()
+  })
+  expect(rows.map((row: { name: string }) => row.name).sort()).toEqual(
+    ['内置环境副本', '我的双人环境', '我的双人环境 副本'].sort(),
+  )
+  expect(rows.some((row: { name: string }) => row.name === builtinName)).toBe(false)
 })

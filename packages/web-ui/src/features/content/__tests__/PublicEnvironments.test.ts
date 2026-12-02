@@ -84,6 +84,8 @@ it('uses bundled material for previews and keeps package versions when the previ
   const builtins = [
     {
       id: 'training',
+      material: 'environment',
+      rules: { schemaVersion: 2 },
       name: '训练环境',
       environmentVersion: 'f'.repeat(64),
       packages: [{ name: '@arcadia-eternity/data-pack-base', version: '4.0.0' }],
@@ -140,7 +142,14 @@ it('reloads the public catalog only when the visible tab detects a new publicati
 })
 
 it('offers a page reload while retaining the currently loaded browser environment', async () => {
-  const installed = { id: 'builtin-server', name: '默认环境', environmentVersion: 'old', packages: [] }
+  const installed = {
+    id: 'builtin-server',
+    material: 'environment',
+    rules: { schemaVersion: 2 },
+    name: '默认环境',
+    environmentVersion: 'old',
+    packages: [],
+  }
   readCatalog.mockResolvedValue({ defaultEnvironment: installed.id, builtins: [installed] })
   vi.stubGlobal('fetch', vi.fn().mockResolvedValue(Response.json([[installed.id, 'new']])))
   const hidden = vi.spyOn(document, 'hidden', 'get').mockReturnValue(false)
@@ -206,7 +215,9 @@ it('offers editing and uninstall for a locally installed browser environment', a
     await flushPromises()
     const detail = page.get('[aria-label="浏览器环境详情"]')
     expect(detail.text()).not.toContain('只读')
-    expect(detail.findAll('button').map(button => button.text())).toEqual(expect.arrayContaining(['编辑', '卸载环境']))
+    expect(detail.findAll('button').map(button => button.text())).toEqual(
+      expect.arrayContaining(['新建环境', '编辑', '复制环境', '删除环境']),
+    )
   } finally {
     listing.mockRestore()
   }
