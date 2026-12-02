@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import unknownPet from '@/assets/images/unknown-pet.svg'
-import { ActionState, type PetRendererEvent } from 'seer2-pet-animator'
+import { ActionState } from 'seer2-pet-animator'
 import { computed, onUnmounted, ref, useTemplateRef, watch } from 'vue'
 import { useMediaImage } from '@/composition/useMediaImage'
 import { createSwfPlayer } from '@/services/swf/adapter'
@@ -8,8 +8,6 @@ import type { SwfPlayer } from '@/services/swf/protocol'
 import { mediaEnvironment, loadMedia } from '@/services/mediaLoader'
 import { waitForMediaPriority } from '@/services/mediaPriority'
 
-type AnimationCompleteEventDetail = PetRendererEvent['animationComplete'] extends CustomEvent<infer D> ? D : never
-type HitEventDetail = PetRendererEvent['hit'] extends CustomEvent<infer D> ? D : never
 const props = withDefaults(
   defineProps<{
     swfUrl?: string
@@ -28,7 +26,10 @@ const props = withDefaults(
     allowRecovery: true,
   },
 )
-const emit = defineEmits<{ hit: [detail: HitEventDetail]; animateComplete: [detail: AnimationCompleteEventDetail] }>()
+const emit = defineEmits<{
+  hit: [detail: { state: string; instanceId: string }]
+  animateComplete: [detail: { state: string; duration?: number; instanceId: string }]
+}>()
 const petRenderRef = useTemplateRef<HTMLDivElement>('pet-render')
 let player: SwfPlayer | undefined
 let loadAbort: AbortController | undefined
@@ -103,14 +104,13 @@ watch(
           return
         }
         if (!inited.value) return
-        if (event.type === 'hit')
-          emit('hit', { state: event.state, instanceId: event.instance } as unknown as HitEventDetail)
+        if (event.type === 'hit') emit('hit', { state: event.state, instanceId: event.instance })
         if (event.type === 'complete')
           emit('animateComplete', {
             state: event.state,
             duration: event.duration,
             instanceId: event.instance,
-          } as unknown as AnimationCompleteEventDetail)
+          })
       })
       player = renderer
       const states = await renderer.load(bytes)
