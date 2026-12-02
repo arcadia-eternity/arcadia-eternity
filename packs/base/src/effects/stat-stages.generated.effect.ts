@@ -1,3 +1,4 @@
+import { evenUse } from './consecutive-uses'
 import { afterOpponentSkill } from './skill-queries'
 import { effectGroup } from '@arcadia-eternity/battle/effect-loading'
 // Reviewed SDK behavior; edit this TypeScript source directly.
@@ -499,7 +500,7 @@ export const generatedStatStageCandidates = Object.freeze({
     effect_skill_raise_atk_1_stage_after_2_uses: {
       triggers: [EffectTrigger.BeforeHit],
       priority: 0,
-      when: conditions.all(conditions.selfUsesSkill, conditions.everyNthUse(2)),
+      when: conditions.all(conditions.selfUsesSkill, evenUse),
       apply: targets.ownerPet.apply(ops.changeStatStage('atk', 1)),
     },
     effect_skill_raise_atk_1_stage_if_anyinglingyu: {
@@ -561,7 +562,7 @@ export const generatedStatStageCandidates = Object.freeze({
     effect_skill_raise_def_1_stage_after_2_uses: {
       triggers: [EffectTrigger.BeforeHit],
       priority: 0,
-      when: conditions.all(conditions.selfUsesSkill, conditions.everyNthUse(2)),
+      when: conditions.all(conditions.selfUsesSkill, evenUse),
       apply: targets.ownerPet.apply(ops.changeStatStage('def', 1)),
     },
     effect_skill_raise_def_1_stage_if_aideminyi: {
@@ -629,7 +630,7 @@ export const generatedStatStageCandidates = Object.freeze({
     effect_skill_raise_spa_1_stage_after_2_uses: {
       triggers: [EffectTrigger.BeforeHit],
       priority: 0,
-      when: conditions.all(conditions.selfUsesSkill, conditions.everyNthUse(2)),
+      when: conditions.all(conditions.selfUsesSkill, evenUse),
       apply: targets.ownerPet.apply(ops.changeStatStage('spa', 1)),
     },
     effect_skill_raise_spa_1_stage_if_has_niliu: {
@@ -685,7 +686,7 @@ export const generatedStatStageCandidates = Object.freeze({
     effect_skill_raise_spd_1_stage_after_2_uses: {
       triggers: [EffectTrigger.BeforeHit],
       priority: 0,
-      when: conditions.all(conditions.selfUsesSkill, conditions.everyNthUse(2)),
+      when: conditions.all(conditions.selfUsesSkill, evenUse),
       apply: targets.ownerPet.apply(ops.changeStatStage('spd', 1)),
     },
     effect_skill_raise_spd_1_stage_if_has_niliu: {
@@ -737,7 +738,7 @@ export const generatedStatStageCandidates = Object.freeze({
     effect_skill_raise_spe_1_stage_after_2_uses: {
       triggers: [EffectTrigger.BeforeHit],
       priority: 0,
-      when: conditions.all(conditions.selfUsesSkill, conditions.everyNthUse(2)),
+      when: conditions.all(conditions.selfUsesSkill, evenUse),
       apply: targets.ownerPet.apply(ops.changeStatStage('spe', 1)),
     },
     effect_skill_raise_spe_1_stage_if_hp_below_75_percent: {
@@ -1029,7 +1030,7 @@ export const generatedStatStageCandidates = Object.freeze({
     effect_skill_reduce_opponent_spd_1_stage_consecutive_2_times: {
       triggers: [EffectTrigger.BeforeHit],
       priority: 0,
-      when: conditions.all(conditions.selfUsesSkill, conditions.everyNthUse(2)),
+      when: conditions.all(conditions.selfUsesSkill, evenUse),
       apply: targets.opponentActive.apply(ops.changeStatStage('spd', -1)),
     },
     effect_skill_reduce_opponent_spd_1_stage_if_renzhezhixin: {

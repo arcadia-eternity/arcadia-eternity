@@ -1001,6 +1001,7 @@
   ignoreShield: false
   tags: []
   effect:
+    - effect_skill_record_consecutive_attempts
     - effect_skill_add_accuracy_when_reused
 - id: skill_chongfeng
   element: Normal
@@ -1460,6 +1461,7 @@
   ignoreShield: false
   tags: []
   effect:
+    - effect_skill_record_consecutive_attempts
     - effect_skill_add_power_30_per_usetime
 - id: skill_niliu
   element: Water
@@ -1484,6 +1486,7 @@
   ignoreShield: false
   tags: []
   effect:
+    - effect_skill_record_consecutive_attempts
     - effect_skill_add_crit_rate_30_per_usetime
 - id: skill_jingzhun
   element: Normal
@@ -1520,6 +1523,7 @@
   ignoreShield: false
   tags: []
   effect:
+    - effect_skill_record_consecutive_attempts
     - effect_skill_add_multihit_per_usetime
 - id: skill_chunjingshuiyu
   element: Water
@@ -1580,6 +1584,7 @@
   ignoreShield: false
   tags: []
   effect:
+    - effect_skill_record_consecutive_attempts
     - effect_skill_add_damage_50_per_usetime
 - id: skill_hunzhuoshuiyu
   element: Water
@@ -2006,6 +2011,7 @@
   ignoreShield: false
   tags: []
   effect:
+    - effect_skill_record_consecutive_attempts
     - effect_skill_reduce_power_on_consecutive_hits_10_max_20
 - id: skill_xingzhiwei
   element: Normal
@@ -2028,6 +2034,7 @@
   ignoreShield: false
   tags: []
   effect:
+    - effect_skill_record_consecutive_attempts
     - effect_skill_add_self_yuansuzhufu_increase_on_consecutive_hits_10_max_20
 - id: skill_pensheshuizhu
   element: Water
@@ -2075,6 +2082,7 @@
   multihit: 3
   tags: []
   effect:
+    - effect_skill_record_consecutive_attempts
     - effect_skill_reduce_multihit_on_consecutive_hits_1_max_2
 - id: skill_bomingyiji
   element: Normal
@@ -2110,6 +2118,7 @@
   ignoreShield: false
   tags: []
   effect:
+    - effect_skill_record_consecutive_attempts
     - effect_skill_reduce_damage_on_consecutive_hits_10_percent_max_2
 - id: skill_xingzhili
   element: Normal
@@ -3322,6 +3331,7 @@
   sureHit: false
   ignoreShield: false
   effect:
+    - effect_skill_record_consecutive_attempts
     - effect_skill_heal_self_quarter_if_consecutive_half
   tags: []
 - id: skill_ruantang
@@ -5684,6 +5694,7 @@
   ignoreShield: false
   tags: []
   effect:
+    - effect_skill_record_consecutive_attempts
     - effect_skill_heal_self_120_hp_if_consecutive_half
 - id: skill_shalianjiao
   element: Desert
@@ -6137,6 +6148,7 @@
   ignoreShield: false
   tags: []
   effect:
+    - effect_skill_record_consecutive_attempts
     - effect_skill_raise_spe_1_stage_after_2_uses
 - id: skill_zhanchi
   element: Flying
@@ -6161,6 +6173,7 @@
   ignoreShield: false
   tags: []
   effect:
+    - effect_skill_record_consecutive_attempts
     - effect_skill_raise_atk_1_stage_after_2_uses
 - id: skill_xiangtianzhu
   element: Flying
@@ -6173,6 +6186,7 @@
   ignoreShield: false
   tags: []
   effect:
+    - effect_skill_record_consecutive_attempts
     - effect_skill_raise_spa_1_stage_after_2_uses
 - id: skill_yuhuachong
   element: Normal
@@ -6185,6 +6199,7 @@
   ignoreShield: false
   tags: []
   effect:
+    - effect_skill_record_consecutive_attempts
     - effect_skill_raise_def_1_stage_after_2_uses
 - id: skill_yuhuawu
   element: Normal
@@ -6197,6 +6212,7 @@
   ignoreShield: false
   tags: []
   effect:
+    - effect_skill_record_consecutive_attempts
     - effect_skill_raise_spd_1_stage_after_2_uses
 - id: skill_shankongxiangliebo
   element: Flying
@@ -6249,6 +6265,7 @@
   ignoreShield: false
   tags: []
   effect:
+    - effect_skill_record_consecutive_attempts
     - effect_skill_raise_atk_1_stage_after_2_uses
 - id: skill_tiankongzhiwu
   element: Flying
@@ -6261,6 +6278,7 @@
   ignoreShield: false
   tags: []
   effect:
+    - effect_skill_record_consecutive_attempts
     - effect_skill_raise_spa_1_stage_after_2_uses
 - id: skill_fusudadi
   element: Ground
@@ -6445,6 +6463,7 @@
   ignoreShield: false
   tags: []
   effect:
+    - effect_skill_record_consecutive_attempts
     - effect_skill_reduce_opponent_spd_1_stage_consecutive_2_times
 - id: skill_dufentuxi
   element: Bug
@@ -6563,6 +6582,7 @@
   ignoreShield: false
   tags: []
   effect:
+    - effect_skill_record_consecutive_attempts
     - effect_skill_add_mark_opponent_zhongdu_consecutive_2_times
 - id: skill_huandiedusha
   element: Bug
@@ -9655,6 +9675,7 @@
   accuracy: 90
   rage: 15
   effect:
+    - effect_skill_record_consecutive_attempts
     - effect_skill_add_mark_opponent_dongshang_when_reused
 - id: skill_bingzhili
   element: Ice
@@ -9708,6 +9729,7 @@
   accuracy: 90
   rage: 20
   effect:
+    - effect_skill_record_consecutive_attempts
     - effect_skill_add_mark_opponent_dongshang_when_reused
 - id: skill_shuangdongchongji
   element: Ice
@@ -9802,6 +9824,7 @@
   accuracy: 100
   rage: 20
   effect:
+    - effect_skill_record_consecutive_attempts
     - effect_skill_heal_self_quarter_if_consecutive_half
 - id: skill_fasizhenci
   element: Normal
@@ -9841,6 +9864,7 @@
   accuracy: 100
   rage: 20
   effect:
+    - effect_skill_record_consecutive_attempts
     - effect_skill_heal_self_125_hp_if_consecutive_half
 - id: skill_fasilianshe
   element: Normal
@@ -10842,6 +10866,7 @@
   ignoreShield: false
   tags: []
   effect:
+    - effect_skill_record_consecutive_attempts
     - effect_skill_add_power_50_consecutive_2_times
 - id: skill_ruohua
   element: Normal
@@ -10940,6 +10965,7 @@
   ignoreShield: false
   tags: []
   effect:
+    - effect_skill_record_consecutive_attempts
     - effect_skill_add_power_50_consecutive_2_times
 - id: skill_shaduchuantou
   element: Ground
@@ -11607,6 +11633,7 @@
   sureHit: false
   ignoreShield: false
   effect:
+    - effect_skill_record_consecutive_attempts
     - effect_skill_kadundudu_hongxin_huifu
   tags: []
 - id: skill_qunxinmantian
@@ -12343,6 +12370,7 @@
   accuracy: 95
   target: opponent
   effect:
+    - effect_skill_record_consecutive_attempts
     - effect_skill_reduce_opponent_def_1_stage_after_repeated_use_without_miss
 - id: skill_bengdaichanrao
   element: Psychic
@@ -12352,6 +12380,7 @@
   accuracy: 95
   target: opponent
   effect:
+    - effect_skill_record_consecutive_attempts
     - effect_skill_reduce_opponent_spe_1_stage_after_repeated_use_without_miss
 - id: skill_jianrenbengdai
   element: Psychic
@@ -13426,6 +13455,7 @@
   accuracy: 95
   target: opponent
   effect:
+    - effect_skill_record_consecutive_attempts
     - effect_skill_add_power_50_per_consecutive_use_max_100
 - id: skill_duyefushi
   element: Bug
@@ -13906,6 +13936,7 @@
   accuracy: 95
   target: opponent
   effect:
+    - effect_skill_record_consecutive_attempts
     - effect_skill_add_power_50_per_consecutive_use_up_to_100_after_check
 - id: skill_tanhuangbaozha
   element: Normal

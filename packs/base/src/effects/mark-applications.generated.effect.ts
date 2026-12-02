@@ -1,3 +1,4 @@
+import { evenUse, repeatBonus, repeatedUse } from './consecutive-uses'
 import { afterOpponentSkill } from './skill-queries'
 import { effectGroup, type EffectLoadingContext } from '@arcadia-eternity/battle/effect-loading'
 // Reviewed native behavior; edit this TypeScript source directly.
@@ -892,10 +893,7 @@ export class MarkApplicationsGeneratedEffects {
         priority: 0,
         when: conditions.all(
           conditions.selfUsesSkill,
-          conditions.all(
-            conditions.ownerUsesSkill,
-            contexts.skillUse.condition((_ctx, events) => (events[0]?.skill.owner?.lastSkillUsedTimes ?? 0) >= 2),
-          ),
+          conditions.all(conditions.ownerUsesSkill, repeatedUse),
           opponentCanBeFrostbitten,
         ),
         apply: targets.opponentActive.apply(ops.addMark(resolved.get('mark_dongshang')!)),
@@ -1869,7 +1867,7 @@ export class MarkApplicationsGeneratedEffects {
       effect_skill_add_mark_opponent_zhongdu_consecutive_2_times: {
         triggers: [EffectTrigger.OnHit],
         priority: 0,
-        when: conditions.all(conditions.selfUsesSkill, conditions.everyNthUse(2)),
+        when: conditions.all(conditions.selfUsesSkill, evenUse),
         apply: targets.opponentActive.apply(ops.addMark(resolved.get('mark_zhongdu')!)),
       },
       effect_skill_add_mark_opponent_zhongdu_duration_2: {
@@ -2389,19 +2387,10 @@ export class MarkApplicationsGeneratedEffects {
         triggers: [EffectTrigger.OnHit],
         priority: 0,
         tags: ['xingzhili'],
-        when: conditions.all(conditions.selfUsesSkill, (ctx: EffectFrame) => {
-          const left = ctx.read(targets.ownerPet.select(pet => pet.lastSkillUsedTimes).first())
-          const right = 1
-          return left !== undefined && right !== undefined && left > right
-        }),
+        when: conditions.all(conditions.selfUsesSkill, repeatedUse),
         apply: targets.ownerPet.apply(
           ops.addMark(resolved.get('mark_yuansuzhufu')!, {
-            stack: targets.ownerPet
-              .select(pet => pet.lastSkillUsedTimes)
-              .first()
-              .map(n => n + -1)
-              .map(n => Math.min(n, 2))
-              .map(n => Math.floor(n * 10)),
+            stack: repeatBonus(10, 2),
           }),
         ),
       },

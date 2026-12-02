@@ -1,3 +1,4 @@
+import { PROTOCOL_VERSION } from '@arcadia-eternity/protocol'
 import { afterEach, beforeAll, expect, it } from 'vitest'
 import { access } from 'node:fs/promises'
 import { io, type Socket } from 'socket.io-client'
@@ -147,7 +148,7 @@ it('applies publication and team policy to socket admissions, preserving earlier
       team,
       environment: {
         environmentId: id,
-        protocolVersion: 1,
+        protocolVersion: PROTOCOL_VERSION,
         resourcesReady: true,
         resourceRevision: limited.resourceRevision,
         gameplayRevision: limited.gameplayRevision,
@@ -226,7 +227,7 @@ it('allows managed UGC peer rooms without author execution and rejects mode esca
     )
     const acceptance = {
       environmentId: environment.id,
-      protocolVersion: 1,
+      protocolVersion: PROTOCOL_VERSION,
       resourceRevision: environment.resourceRevision,
       peerRevision: environment.peerRevision,
       resourcesReady: true,
@@ -308,7 +309,7 @@ it('matches published UGC peer environments into peer rooms without allocating s
     )
     const acceptance = {
       environmentId: environment.id,
-      protocolVersion: 1,
+      protocolVersion: PROTOCOL_VERSION,
       resourceRevision: environment.resourceRevision,
       peerRevision: environment.peerRevision,
       resourcesReady: true,
@@ -366,7 +367,7 @@ it('partitions queued players by captured execution policy during publication ch
     playerSchema: { team },
     environment: {
       environmentId: id,
-      protocolVersion: 1,
+      protocolVersion: PROTOCOL_VERSION,
       resourceRevision: descriptor.resourceRevision,
       gameplayRevision: descriptor.gameplayRevision,
       peerRevision: descriptor.peerRevision,
@@ -408,7 +409,7 @@ it('does not match queues captured before and after a rule-only publication chan
     playerSchema: { team },
     environment: {
       environmentId: id,
-      protocolVersion: 1,
+      protocolVersion: PROTOCOL_VERSION,
       resourceRevision: descriptor.resourceRevision,
       gameplayRevision: descriptor.gameplayRevision,
       peerRevision: descriptor.peerRevision,
@@ -483,7 +484,7 @@ it('plays a 40-IV team in a waiting room after the same publication returns to 3
       environmentId: id,
       resourceRevision: d.resourceRevision,
       gameplayRevision: d.gameplayRevision,
-      protocolVersion: 1,
+      protocolVersion: PROTOCOL_VERSION,
       resourcesReady: true,
     }
   }

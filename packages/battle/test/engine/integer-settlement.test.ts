@@ -339,16 +339,6 @@ it('rejects a turn beyond the safe range before publishing its start', async () 
   expect(messages).toEqual([])
 })
 
-it('rejects a consecutive skill count beyond the safe range before using the skill', () => {
-  const { battle, caster, skill, cast, turn, messages } = fixture()
-  caster.lastSkill = skill
-  caster.lastSkillUsedTimes = Number.MAX_SAFE_INTEGER
-  expect(() => battle.phaseManager.run(new SkillPhase(cast))).toThrow('Consecutive skill uses must be a safe integer')
-  expect(caster.lastSkillUsedTimes).toBe(Number.MAX_SAFE_INTEGER)
-  expect(turn.appledContexts).toEqual([])
-  expect(messages).toEqual([])
-})
-
 it('rejects a strike before committing it if total skill HP loss would leave the safe range', () => {
   const { battle, cast, target, skill, messages } = fixture()
   const max = Number.MAX_SAFE_INTEGER

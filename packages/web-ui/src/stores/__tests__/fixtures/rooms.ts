@@ -1,3 +1,4 @@
+import { PROTOCOL_VERSION } from '@arcadia-eternity/protocol'
 import type { PrivateRoomInfo, ServerEnvironmentDescriptor } from '@arcadia-eternity/protocol'
 
 type RoomInput = Omit<Partial<PrivateRoomInfo>, 'config' | 'players'> & {
@@ -36,7 +37,7 @@ export function roomFixture(input: RoomInput = {}): PrivateRoomInfo {
 export function environmentFixture(input: Partial<ServerEnvironmentDescriptor> = {}): ServerEnvironmentDescriptor {
   return {
     id: 'environment-fixture',
-    protocolVersion: 1,
+    protocolVersion: PROTOCOL_VERSION,
     packages: [],
     resources: [],
     resourceRevision: 'resources',

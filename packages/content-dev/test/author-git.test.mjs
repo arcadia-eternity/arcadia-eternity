@@ -266,7 +266,7 @@ test('HTTPS clone, fetch, clean pull and explicit branch pushes use a disposable
       version: '1.0.0',
       files: ['content.json'],
       scripts: { prepare: 'exit 91' },
-      arcadia: { content: 'content.json', projectId: 'test', namespace: 'test', sdkApi: 5 },
+      arcadia: { content: 'content.json', projectId: 'test', namespace: 'test', sdkApi: 6 },
     }),
   )
   await writeFile(join(built, 'content.json'), '{"data":{"skills":[],"species":[],"marks":[]}}')

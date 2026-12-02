@@ -1,3 +1,4 @@
+import { PROTOCOL_VERSION } from '@arcadia-eternity/protocol'
 import { readPersistedTeam } from './helpers/profile'
 import { expect, test, type Page } from 'playwright/test'
 import { readFile, writeFile } from 'node:fs/promises'
@@ -189,7 +190,7 @@ test('unpublished personal environment stays on two consenting clients through a
     expect(payload.config).not.toHaveProperty('timerConfig')
     expect(payload.personalEnvironment).toEqual({
       kind: 'personal',
-      protocolVersion: 1,
+      protocolVersion: PROTOCOL_VERSION,
       descriptor: bundle.descriptor,
       rules: bundle.rules,
       source: { kind: 'file', name: 'shared-personal.arcadia.json' },

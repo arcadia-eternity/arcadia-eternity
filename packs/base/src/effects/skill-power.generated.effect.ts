@@ -1,3 +1,4 @@
+import { evenUse, repeatBonus } from './consecutive-uses'
 import { afterOpponentSkill } from './skill-queries'
 import { effectGroup } from '@arcadia-eternity/battle/effect-loading'
 // Reviewed native behavior; edit this TypeScript source directly.
@@ -397,16 +398,7 @@ export class SkillPowerGeneratedEffects {
         triggers: [EffectTrigger.AfterUseSkillCheck],
         priority: 0,
         when: conditions.all(conditions.selfUsesSkill),
-        apply: contexts.skillUse.apply(
-          ops.addPower(
-            targets.ownerPet
-              .select(pet => pet.lastSkillUsedTimes)
-              .all()
-              .map(items => items.map((n, index) => n + (index === 0 ? -1 : 0)))
-              .map(items => items.map((n, index) => Math.min(n, index === 0 ? 3 : 0)))
-              .map(items => items.map((n, index) => Math.floor(n * (index === 0 ? 30 : 0)))),
-          ),
-        ),
+        apply: contexts.skillUse.apply(ops.addPower(repeatBonus(30, 3))),
       },
       effect_skill_add_power_35_if_opponent_spa_gt_atk: {
         triggers: [EffectTrigger.AfterUseSkillCheck],
@@ -509,7 +501,7 @@ export class SkillPowerGeneratedEffects {
       effect_skill_add_power_50_consecutive_2_times: {
         triggers: [EffectTrigger.AfterUseSkillCheck],
         priority: 0,
-        when: conditions.all(conditions.selfUsesSkill, conditions.everyNthUse(2)),
+        when: conditions.all(conditions.selfUsesSkill, evenUse),
         apply: contexts.skillUse.apply(ops.addPower(50)),
       },
       effect_skill_add_power_50_if_aideminyi: {
@@ -1062,16 +1054,7 @@ export class SkillPowerGeneratedEffects {
         priority: 0,
         tags: ['xingzhili'],
         when: conditions.all(conditions.selfUsesSkill),
-        apply: contexts.skillUse.apply(
-          ops.addPower(
-            targets.ownerPet
-              .select(pet => pet.lastSkillUsedTimes)
-              .all()
-              .map(items => items.map((n, index) => n + (index === 0 ? -1 : 0)))
-              .map(items => items.map((n, index) => Math.min(n, index === 0 ? 2 : 0)))
-              .map(items => items.map((n, index) => Math.floor(n * (index === 0 ? -10 : 0)))),
-          ),
-        ),
+        apply: contexts.skillUse.apply(ops.addPower(repeatBonus(-10, 2))),
       },
     })
   }

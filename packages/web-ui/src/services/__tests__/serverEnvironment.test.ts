@@ -1,3 +1,4 @@
+import { PROTOCOL_VERSION } from '@arcadia-eternity/protocol'
 import { describe, expect, it, vi } from 'vitest'
 import { SpeciesSchema, SkillSchema, parseWithErrors } from '@arcadia-eternity/schema'
 import { createHash } from 'node:crypto'
@@ -8,7 +9,7 @@ const bytes = new Uint8Array([1, 2, 3])
 const hash = createHash('sha256').update(bytes).digest('hex')
 const descriptor: ServerEnvironmentDescriptor = {
   id: 'a'.repeat(64),
-  protocolVersion: 1,
+  protocolVersion: PROTOCOL_VERSION,
   runtime: { kind: 'native-v4', contentRevision: 'r', coreBuildId: 'c', registryBuildId: 'b' },
   packages: [{ name: 'sample', version: '1.0.0', projectId: 'sample-pack', namespace: 'sample' }],
   resourceRevision: 'b'.repeat(64),
@@ -35,7 +36,9 @@ const fake = (resource = bytes, displayed: unknown = content) =>
     const url = String(input)
     if (url.endsWith('/content')) return new Response(JSON.stringify(displayed), { status: 200 })
     if (url.includes('/assets/')) return new Response(resource, { status: 200 })
-    return new Response(JSON.stringify({ protocolVersion: 1, environments: [descriptor] }), { status: 200 })
+    return new Response(JSON.stringify({ protocolVersion: PROTOCOL_VERSION, environments: [descriptor] }), {
+      status: 200,
+    })
   }) as unknown as typeof fetch
 
 describe('server environment display readiness', () => {
@@ -47,12 +50,17 @@ describe('server environment display readiness', () => {
   })
   it('preserves advertised execution policy and rejects unknown policy values', async () => {
     const peer = { ...descriptor, executionPolicy: 'peer', peerRevision: 'captured-peer-materials' }
-    const request = vi.fn(async () => new Response(JSON.stringify({ protocolVersion: 1, environments: [peer] })))
+    const request = vi.fn(
+      async () => new Response(JSON.stringify({ protocolVersion: PROTOCOL_VERSION, environments: [peer] })),
+    )
     expect(await listServerEnvironments('https://server-a.test', request)).toEqual([peer])
     const invalidPolicy = vi.fn(
       async () =>
         new Response(
-          JSON.stringify({ protocolVersion: 1, environments: [{ ...peer, executionPolicy: 'auto-admin' }] }),
+          JSON.stringify({
+            protocolVersion: PROTOCOL_VERSION,
+            environments: [{ ...peer, executionPolicy: 'auto-admin' }],
+          }),
         ),
     )
     await expect(listServerEnvironments('https://server-a.test', invalidPolicy)).rejects.toThrow('格式不正确')
@@ -66,7 +74,7 @@ describe('server environment display readiness', () => {
     expect(result.readiness).toEqual({ catalog: 'ready', compatibility: 'compatible', media: 'on-demand' })
     expect(result.acceptance).toEqual({
       environmentId: descriptor.id,
-      protocolVersion: 1,
+      protocolVersion: PROTOCOL_VERSION,
       resourceRevision: descriptor.resourceRevision,
       resourcesReady: true,
     })

@@ -1,3 +1,4 @@
+import { repeatedUse } from './consecutive-uses'
 import { EffectTrigger, conditions, targets, ops, values, type Value } from '@arcadia-eternity/battle/authoring'
 
 type Numeric = number | Value<number, 'optional' | 'required'>
@@ -12,11 +13,7 @@ export function healingOnHit(amount: Numeric) {
 }
 
 export function consecutiveHealingAmount(normal: number | Value<number>, repeated: number | Value<number>) {
-  return values.choose(
-    targets.ownerPet.condition((_ctx, pets) => pets.some(pet => pet.lastSkillUsedTimes > 1)),
-    repeated,
-    normal,
-  )
+  return values.choose(repeatedUse, repeated, normal)
 }
 
 export function statusTransferOnHit(category: string) {

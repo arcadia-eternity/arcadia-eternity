@@ -225,9 +225,8 @@ it('keeps authored counters on each battle entity while reusing the same effect 
     export function createCatalog(){
       const effect=sdk.compileEffect({id:'p0/heal',triggers:[sdk.EffectTrigger.TurnEnd],
         apply(ctx){
-          const skill=ctx.read(sdk.targets.sourceSkill.first());
-          const n=ctx.getEffectState(skill,hits)+1;
-          ctx.ops.setEffectState(skill,hits,n);
+          const n=ctx.getEffectState(hits)+1;
+          ctx.ops.setEffectState(hits,n);
           sdk.targets.ownerPet.apply(sdk.ops.heal(n))(ctx);
         }});
       return {effects:new Map([[effect.id,effect]]),parameters:new Map()};

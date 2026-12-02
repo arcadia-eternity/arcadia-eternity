@@ -1,3 +1,4 @@
+import { repeatedUse } from './consecutive-uses'
 import {
   DamageType,
   actions,
@@ -39,8 +40,9 @@ export class AbuEffects {
 
     const repeatedHit = conditions.all(
       conditions.selfUsesSkill,
+      repeatedUse,
       contexts.skillUse.condition((_, events) =>
-        events.some(({ pet, skill }) => pet.lastSkillUsedTimes > 1 && pet.lastMissedSkillId !== skill.baseId),
+        events.some(({ pet, skill }) => pet.lastMissedSkillId !== skill.baseId),
       ),
     )
 

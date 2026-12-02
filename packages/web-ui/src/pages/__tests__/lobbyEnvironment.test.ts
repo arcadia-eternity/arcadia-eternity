@@ -1,3 +1,4 @@
+import { PROTOCOL_VERSION } from '@arcadia-eternity/protocol'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { flushPromises, mount } from '@vue/test-utils'
 import { createPinia, setActivePinia } from 'pinia'
@@ -49,7 +50,7 @@ vi.mock('element-plus', () => ({
 function preparedPersonalEnvironment(): PreparedPersonalEnvironment {
   const descriptor: PreparedPersonalEnvironment['reference']['descriptor'] = {
     id: 'a'.repeat(64),
-    protocolVersion: 1,
+    protocolVersion: PROTOCOL_VERSION,
     executionPolicy: 'peer',
     peerRevision: 'personal-revision',
     runtime: { kind: 'native-v4', contentRevision: 'personal', coreBuildId: 'core', registryBuildId: 'registry' },
@@ -63,7 +64,7 @@ function preparedPersonalEnvironment(): PreparedPersonalEnvironment {
   return {
     reference: {
       kind: 'personal',
-      protocolVersion: 1,
+      protocolVersion: PROTOCOL_VERSION,
       descriptor,
       rules,
       source: { kind: 'file', name: 'custom.json' },
@@ -72,7 +73,7 @@ function preparedPersonalEnvironment(): PreparedPersonalEnvironment {
     content,
     acceptance: {
       environmentId: descriptor.id,
-      protocolVersion: 1,
+      protocolVersion: PROTOCOL_VERSION,
       resourceRevision: descriptor.resourceRevision,
       resourcesReady: true,
     },

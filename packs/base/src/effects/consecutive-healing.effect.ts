@@ -1,3 +1,4 @@
+import { repeatedUse } from './consecutive-uses'
 import { effectGroup } from '@arcadia-eternity/battle/effect-loading'
 import {
   defineEffects,
@@ -10,8 +11,6 @@ import {
 } from '@arcadia-eternity/battle/authoring'
 
 import { healingOnHit, consecutiveHealingAmount } from './shared-plans'
-
-const repeated = targets.ownerPet.condition((_ctx, pets) => pets.some(pet => pet.lastSkillUsedTimes > 1))
 
 function fixedHealing(yes: number, no: number) {
   const parameters = {
@@ -33,7 +32,7 @@ export const officialConsecutiveHealingEffects = defineEffects({
     when: conditions.selfUsesSkill,
     apply: targets.ownerPet.apply(
       ops.heal(
-        values.combine(targets.ownerPet.first().attribute('maxHp'), values.choose(repeated, 8, 4), (hp, divisor) =>
+        values.combine(targets.ownerPet.first().attribute('maxHp'), values.choose(repeatedUse, 8, 4), (hp, divisor) =>
           Math.floor(hp / divisor),
         ),
       ),

@@ -7,6 +7,7 @@ export const nativeEffectTriggers = Object.freeze([
   EffectTrigger.OnBattleStart,
   EffectTrigger.OnDetermineSelections,
   EffectTrigger.BeforeSort,
+  EffectTrigger.OnSkillAttempt,
   EffectTrigger.BeforeUseSkillCheck,
   EffectTrigger.AfterUseSkillCheck,
   EffectTrigger.BeforeMultiHit,

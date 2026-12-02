@@ -90,7 +90,7 @@ describe('NativePackLoader', () => {
         artifact: {
           format: 'arcadia.effect-module',
           version: 1,
-          sdkApi: 5,
+          sdkApi: 6,
           packageId: 'fixture',
           source: 'export function createEffects(){return []}',
         },

@@ -1,3 +1,4 @@
+import { PROTOCOL_VERSION } from '@arcadia-eternity/protocol'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { webcrypto } from 'node:crypto'
 import { readFileSync } from 'node:fs'
@@ -68,7 +69,7 @@ async function capture(icon?: string) {
       artifact: {
         format: 'arcadia.effect-module',
         version: 1,
-        sdkApi: 5,
+        sdkApi: 6,
         packageId: '@arcadia-eternity/data-pack-base',
         source: 'globalThis.__personalSourceEvaluated = true; export function createEffects() { return [] }',
       },
@@ -142,14 +143,14 @@ describe('personal environment files', () => {
     expect(prepared.content).toEqual(original.content)
     expect(prepared.reference).toEqual({
       kind: 'personal',
-      protocolVersion: 1,
+      protocolVersion: PROTOCOL_VERSION,
       descriptor: bundle.descriptor,
       rules,
       source: { kind: 'file', name: 'my-challenge.arcadia.json' },
     })
     expect(prepared.acceptance).toMatchObject({
       environmentId: bundle.descriptor.id,
-      protocolVersion: 1,
+      protocolVersion: PROTOCOL_VERSION,
       peerRevision: original.environment.revision,
       resourceRevision: bundle.descriptor.resourceRevision,
       resourcesReady: true,

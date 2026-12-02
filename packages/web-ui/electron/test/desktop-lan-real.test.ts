@@ -1,3 +1,4 @@
+import { PROTOCOL_VERSION } from '@arcadia-eternity/protocol'
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { execFile } from 'node:child_process'
@@ -270,7 +271,7 @@ test(
       ]
       const acceptance = {
         environmentId: environment.id,
-        protocolVersion: 1,
+        protocolVersion: PROTOCOL_VERSION,
         resourceRevision: environment.resourceRevision,
         resourcesReady: true,
       }

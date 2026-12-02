@@ -1,3 +1,4 @@
+import { repeatBonus, repeatedUse } from './consecutive-uses'
 import { afterOpponentSkill } from './skill-queries'
 import { effectGroup } from '@arcadia-eternity/battle/effect-loading'
 // Reviewed native behavior; edit this TypeScript source directly.
@@ -73,17 +74,7 @@ export class MultihitGeneratedEffects {
         triggers: [EffectTrigger.BeforeMultiHit],
         priority: 0,
         when: conditions.all(conditions.selfUsesSkill),
-        apply: actions.sequence(
-          contexts.skillUse.apply(
-            legacyMultihit.addMultihitResult(
-              targets.ownerPet
-                .select(pet => pet.lastSkillUsedTimes)
-                .all()
-                .map(items => items.map((n, index) => n + (index === 0 ? -1 : 0)))
-                .map(items => items.map((n, index) => Math.min(n, index === 0 ? 3 : 0))),
-            ),
-          ),
-        ),
+        apply: contexts.skillUse.apply(legacyMultihit.addMultihitResult(repeatBonus(1, 3))),
       },
       effect_skill_multi_hit_5_times_if_has_shuiliangchongzu: {
         triggers: [EffectTrigger.AfterUseSkillCheck],
@@ -182,23 +173,8 @@ export class MultihitGeneratedEffects {
         triggers: [EffectTrigger.BeforeMultiHit],
         priority: 0,
         tags: ['xingzhili'],
-        when: conditions.all(conditions.selfUsesSkill, (ctx: EffectFrame) => {
-          const left = ctx.read(targets.ownerPet.select(pet => pet.lastSkillUsedTimes).first())
-          const right = 1
-          return left !== undefined && right !== undefined && left > right
-        }),
-        apply: actions.sequence(
-          contexts.skillUse.apply(
-            legacyMultihit.addMultihitResult(
-              targets.ownerPet
-                .select(pet => pet.lastSkillUsedTimes)
-                .all()
-                .map(items => items.map((n, index) => n + (index === 0 ? -1 : 0)))
-                .map(items => items.map((n, index) => Math.min(n, index === 0 ? 2 : 0)))
-                .map(items => items.map((n, index) => Math.floor(n * (index === 0 ? -1 : 0)))),
-            ),
-          ),
-        ),
+        when: conditions.all(conditions.selfUsesSkill, repeatedUse),
+        apply: contexts.skillUse.apply(legacyMultihit.addMultihitResult(repeatBonus(-1, 2))),
       },
     })
   }

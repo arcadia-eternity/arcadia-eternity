@@ -36,17 +36,11 @@ export class SkillPhase extends ContextPhase<UseSkillContext> {
   protected executeOperation(): void {
     const context = this.event
     const battle = this.battle
-    const consecutiveUses =
-      context.pet.lastSkill?.baseId === context.skill.baseId
-        ? requireBattleInteger(context.pet.lastSkillUsedTimes + 1, 'Consecutive skill uses', 1)
-        : 1
     if (context.parent instanceof TurnContext) context.parent.appledContexts.push(context)
 
-    // Update skill usage tracking
-    if (context.pet.lastSkill?.baseId !== context.skill.baseId) context.pet.lastSkill = context.skill
-    context.pet.lastSkillUsedTimes = consecutiveUses
     context.skill.appeared = true
 
+    battle.applyEffects(context, EffectTrigger.OnSkillAttempt)
     context.updateActualTarget()
     battle.applyEffects(context, EffectTrigger.BeforeUseSkillCheck)
 

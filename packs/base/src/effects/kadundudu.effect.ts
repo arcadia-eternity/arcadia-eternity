@@ -1,3 +1,4 @@
+import { repeatedUse } from './consecutive-uses'
 import { effectGroup, type EffectLoadingContext } from '@arcadia-eternity/battle/effect-loading'
 // 卡顿嘟嘟 (Kadundudu, original client form 71, 图鉴 29)
 //
@@ -100,15 +101,7 @@ export class KadunduduEffects {
         triggers: [EffectTrigger.OnHit],
         priority: 0,
         when: conditions.selfUsesSkill,
-        apply: targets.ownerPet.apply(
-          ops.heal(
-            values.choose(
-              targets.ownerPet.condition((_ctx, pets) => pets.some(pet => pet.lastSkillUsedTimes > 1)),
-              60,
-              120,
-            ),
-          ),
-        ),
+        apply: targets.ownerPet.apply(ops.heal(values.choose(repeatedUse, 60, 120))),
       },
       /** 红心冲撞 (move 10417): consume 红心印记 for double power. */
       effect_skill_kadundudu_hongxin_chongzhuang_power: {

@@ -1,3 +1,4 @@
+import { PROTOCOL_VERSION } from '@arcadia-eternity/protocol'
 import { roomFixture, environmentFixture } from './fixtures/rooms'
 import { beforeEach, expect, it, vi } from 'vitest'
 import { createPinia, setActivePinia } from 'pinia'
@@ -346,14 +347,14 @@ it('releases an admitted seat if retrieving room details fails', async () => {
 it.each([true, false])('prepares server content on ready with local UGC packages=%s', async ugc => {
   const descriptor = {
     id: 'a'.repeat(64),
-    protocolVersion: 1,
+    protocolVersion: PROTOCOL_VERSION,
     resourceRevision: 'b'.repeat(64),
     packages: ugc ? [{ name: 'ugc', version: '1', projectId: 'ugc', namespace: 'ugc' }] : [],
     resources: [],
   }
   const acceptance = {
     environmentId: descriptor.id,
-    protocolVersion: 1,
+    protocolVersion: PROTOCOL_VERSION,
     resourceRevision: descriptor.resourceRevision,
     resourcesReady: true,
   }
@@ -377,7 +378,7 @@ it.each([true, false])('prepares server content on ready with local UGC packages
 it('does not apply a response from an old server even when both servers use the same environment id', async () => {
   const descriptor = {
     id: 'a'.repeat(64),
-    protocolVersion: 1,
+    protocolVersion: PROTOCOL_VERSION,
     resourceRevision: 'b'.repeat(64),
     packages: [{ name: 'ugc', version: '1', projectId: 'ugc', namespace: 'ugc' }],
     resources: [],

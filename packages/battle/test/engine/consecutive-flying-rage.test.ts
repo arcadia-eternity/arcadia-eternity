@@ -89,7 +89,6 @@ it('first flying use does not award rage; subsequent distinct flying skills do',
   expect(f.a.currentRage).toBe(0)
   expect(f.run(f.context(f.otherFly)).previousSkillElement).toBe(Element.Flying)
   expect(f.a.currentRage).toBe(20)
-  expect(f.a.activePet.lastSkillUsedTimes).toBe(1)
   f.run()
   expect(f.a.currentRage).toBe(40)
 })

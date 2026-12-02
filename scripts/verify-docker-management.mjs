@@ -1,3 +1,4 @@
+import { PROTOCOL_VERSION } from '../packages/protocol/src/version.ts'
 import assert from 'node:assert/strict'
 import { execFile } from 'node:child_process'
 import { randomUUID } from 'node:crypto'
@@ -92,7 +93,7 @@ async function authenticateAndCheck(name, serverId, phase) {
     const catalogResponse = await fetch(origin + '/api/v1/environments');
     assert.equal(catalogResponse.status,200);
     const catalog = await catalogResponse.json();
-    assert.equal(catalog.protocolVersion,1);
+    assert.equal(catalog.protocolVersion,${PROTOCOL_VERSION});
     assert.deepEqual(catalog.environments.map(item=>item.environmentId).sort(),bindings.map(item=>item.environmentId).sort());
     const builtin = catalog.environments.find(item => item.isDefault);
     assert.ok(builtin.packages.some(pkg=>pkg.name==='@arcadia-eternity/data-pack-base'));
@@ -208,7 +209,7 @@ async function runCase(driver, postgresHost) {
   }
   const manifest = await (await fetch(origin + '/arcadia-web-manifest.json')).json()
   assert.equal(manifest.schemaVersion, 1)
-  assert.equal(manifest.protocolVersion, 1)
+  assert.equal(manifest.protocolVersion, PROTOCOL_VERSION)
   assert.equal(
     (await fetch(origin + '/api/management/v1/servers')).status,
     403,

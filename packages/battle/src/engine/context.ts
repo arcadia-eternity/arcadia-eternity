@@ -972,6 +972,7 @@ type V1TriggerContextMap = {
 
   [EffectTrigger.BeforeSort]: UseSkillContext
   [EffectTrigger.BeforeUseSkillCheck]: UseSkillContext
+  [EffectTrigger.OnSkillAttempt]: UseSkillContext
   [EffectTrigger.AfterUseSkillCheck]: UseSkillContext
   [EffectTrigger.PreDamage]: UseSkillContext
   [EffectTrigger.OnCritPreDamage]: UseSkillContext

@@ -1,3 +1,4 @@
+import { PROTOCOL_VERSION } from '@arcadia-eternity/protocol'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { flushPromises, mount, type VueWrapper } from '@vue/test-utils'
 import type { PersonalEnvironmentReference } from '@arcadia-eternity/protocol'
@@ -26,10 +27,10 @@ const button = (page: VueWrapper, text: string) => page.findAll('button').find(i
 function reference(id = 'a'.repeat(64), https = false): PersonalEnvironmentReference {
   return {
     kind: 'personal',
-    protocolVersion: 1,
+    protocolVersion: PROTOCOL_VERSION,
     descriptor: {
       id,
-      protocolVersion: 1,
+      protocolVersion: PROTOCOL_VERSION,
       executionPolicy: 'peer',
       peerRevision: `revision-${id.slice(0, 4)}`,
       runtime: {} as PersonalEnvironmentReference['descriptor']['runtime'],
@@ -51,7 +52,7 @@ function prepared(id?: string): PreparedPersonalEnvironment {
     content: { species: [], skills: [], marks: [] },
     acceptance: {
       environmentId: ref.descriptor.id,
-      protocolVersion: 1,
+      protocolVersion: PROTOCOL_VERSION,
       resourceRevision: 'resource-1',
       resourcesReady: true,
     },

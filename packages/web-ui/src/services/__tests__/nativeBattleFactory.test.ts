@@ -361,7 +361,7 @@ async function verifyDeferredPeerHit(durationClock?: MarkDurationClock) {
         artifact: {
           format: 'arcadia.effect-module',
           version: 1,
-          sdkApi: 5,
+          sdkApi: 6,
           packageId: 'p2p-test',
           source: `export function createCatalog(marks) {
             const effect = sdk.compileEffect({

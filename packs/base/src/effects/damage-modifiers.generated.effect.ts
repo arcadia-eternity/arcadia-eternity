@@ -1,3 +1,4 @@
+import { repeatBonus, repeatedUse } from './consecutive-uses'
 import { afterOpponentSkill } from './skill-queries'
 import { effectGroup } from '@arcadia-eternity/battle/effect-loading'
 // Reviewed native behavior; edit this TypeScript source directly.
@@ -697,12 +698,7 @@ export class DamageModifiersGeneratedEffects {
         when: conditions.all(conditions.selfUsesSkill),
         apply: contexts.damage.apply(
           ops.modifyDamage({
-            percent: targets.ownerPet
-              .select(pet => pet.lastSkillUsedTimes)
-              .first()
-              .map(n => n + -1)
-              .map(n => Math.min(n, 3))
-              .map(n => Math.floor(n * 50)),
+            percent: repeatBonus(50, 3),
             delta: 0,
           }),
         ),
@@ -970,19 +966,10 @@ export class DamageModifiersGeneratedEffects {
         triggers: [EffectTrigger.OnBeforeCalculateDamage],
         priority: 0,
         tags: ['xingzhili'],
-        when: conditions.all(conditions.selfUsesSkill, (ctx: EffectFrame) => {
-          const left = ctx.read(targets.ownerPet.select(pet => pet.lastSkillUsedTimes).first())
-          const right = 1
-          return left !== undefined && right !== undefined && left > right
-        }),
+        when: conditions.all(conditions.selfUsesSkill, repeatedUse),
         apply: contexts.damage.apply(
           ops.modifyDamage({
-            percent: targets.ownerPet
-              .select(pet => pet.lastSkillUsedTimes)
-              .first()
-              .map(n => n + -1)
-              .map(n => Math.min(n, 2))
-              .map(n => Math.floor(n * -10)),
+            percent: repeatBonus(-10, 2),
             delta: 0,
           }),
         ),

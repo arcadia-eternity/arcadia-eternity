@@ -1,4 +1,4 @@
-import type { EffectStateEntity, EffectStateDefinition, EffectStateValues } from '../effect-state'
+import type { EffectStateDefinition, EffectStateValues } from '../effect-state'
 type EffectStateKind = keyof EffectStateValues
 import type { DeferredDamageOptions } from '../../phase/skill'
 import type { EffectDamageOptions, TriggerContextMap } from '../../context'
@@ -101,14 +101,10 @@ export interface Selector<T> {
 export declare function selectFrom<T>(members: readonly T[]): Selector<T>
 
 interface FrameServices {
-  readonly getEffectState: <K extends EffectStateKind>(
-    entity: EffectView<EffectStateEntity>,
-    definition: EffectStateDefinition<K>,
-  ) => EffectStateValues[K]
+  readonly getEffectState: <K extends EffectStateKind>(definition: EffectStateDefinition<K>) => EffectStateValues[K]
   readonly read: <T, P extends Presence>(value: Value<T, P>) => ReadResult<T, P>
   readonly ops: {
     readonly setEffectState: <K extends EffectStateKind>(
-      entity: EffectView<EffectStateEntity>,
       definition: EffectStateDefinition<K>,
       value: EffectStateValues[K],
     ) => void
@@ -246,8 +242,6 @@ export declare const conditions: {
   /** Nearest skill and turn ancestors; first executed skill / last planned skill in queue order. */
   readonly firstSkillThisTurn: Condition
   readonly lastSkillThisTurn: Condition
-  /** Direct source ownership; the skill owner's consecutive count is divisible by this positive integer. */
-  readonly everyNthUse: (times: number) => Condition
   /** Direct mark application initiated by a source with the same owner; not target ownership. */
   readonly ownerAddsMark: Condition
   /** Direct application target equals the source owner, including a battle owner. */
@@ -292,6 +286,7 @@ export declare const bindings: {
   ) => BindingValue<R, 'optional' extends PA | PB ? 'optional' : 'required'>
 }
 export declare const values: {
+  readonly effectState: <K extends EffectStateKind>(field: EffectStateDefinition<K>) => Value<EffectStateValues[K]>
   /** Inclusive safe-integer bounds; draw once on each immediate read, never in a persistent plan. */
   readonly randomInt: (min: number, max: number) => Value<RolledHitCount>
 

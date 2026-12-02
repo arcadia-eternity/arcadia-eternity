@@ -1,3 +1,4 @@
+import { PROTOCOL_VERSION } from '@arcadia-eternity/protocol'
 import { afterEach, expect, it } from 'vitest'
 import { EventEmitter } from 'node:events'
 import { withShippedEnvironmentProject } from '@arcadia-eternity/pack-loader/node'
@@ -95,7 +96,7 @@ it('runs a published official environment in P2P when the clients accept its pee
   expect(environment.peerRevision).toBeTruthy()
   const acceptance = {
     environmentId: id,
-    protocolVersion: 1,
+    protocolVersion: PROTOCOL_VERSION,
     gameplayRevision: environment.gameplayRevision,
     resourceRevision: environment.resourceRevision,
     resourcesReady: true,

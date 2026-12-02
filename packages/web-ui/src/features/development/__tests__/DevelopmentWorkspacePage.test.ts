@@ -1,3 +1,4 @@
+import { PROTOCOL_VERSION } from '@arcadia-eternity/protocol'
 import { ElOption, ElSelect } from 'element-plus'
 import { flushPromises, mount } from '@vue/test-utils'
 import { reactive } from 'vue'
@@ -41,7 +42,7 @@ const snapshot = () => ({
 const response = (data: unknown, status = 200) => new Response(JSON.stringify(data), { status })
 const publicEnvironment = (id: string, namespace: string) => ({
   id,
-  protocolVersion: 1,
+  protocolVersion: PROTOCOL_VERSION,
   runtime: { kind: 'native-v4', contentRevision: 'r', coreBuildId: 'c', registryBuildId: 'b' },
   packages: [{ name: 'other', version: '1.0.0', projectId: 'other', namespace }],
   resourceRevision: 'd'.repeat(64),
@@ -194,7 +195,7 @@ describe('development workspace page', () => {
     const fetch = vi
       .fn()
       .mockResolvedValueOnce(response(snapshot()))
-      .mockResolvedValueOnce(response({ protocolVersion: 1, environments: [descriptor] }))
+      .mockResolvedValueOnce(response({ protocolVersion: PROTOCOL_VERSION, environments: [descriptor] }))
       .mockResolvedValueOnce(response(publicContent))
       .mockResolvedValueOnce(response(snapshot()))
     vi.stubGlobal('fetch', fetch)
@@ -249,7 +250,7 @@ describe('development workspace page', () => {
       .mockResolvedValueOnce(response(snapshot()))
       .mockResolvedValueOnce(
         response({
-          protocolVersion: 1,
+          protocolVersion: PROTOCOL_VERSION,
           environments: [first, second].map(id => publicEnvironment(id, 'other')),
         }),
       )

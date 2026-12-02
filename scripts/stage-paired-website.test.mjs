@@ -1,3 +1,4 @@
+import { PROTOCOL_VERSION } from '../packages/protocol/src/version.ts'
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { mkdtemp, mkdir, writeFile, readFile, rm } from 'node:fs/promises'
@@ -60,7 +61,7 @@ test('staging verifies compiled data, locales and local media before replacing a
     })
     assert.deepEqual(JSON.parse(await readFile(new URL('arcadia-web-manifest.json', target), 'utf8')), {
       schemaVersion: 1,
-      protocolVersion: 1,
+      protocolVersion: PROTOCOL_VERSION,
       version: '1.0.0',
     })
   } finally {

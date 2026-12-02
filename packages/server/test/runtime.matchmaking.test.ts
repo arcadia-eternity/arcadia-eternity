@@ -1,3 +1,4 @@
+import { PROTOCOL_VERSION } from '@arcadia-eternity/protocol'
 import { afterEach, expect, it } from 'vitest'
 import { io, type Socket } from 'socket.io-client'
 import type { BattleState, PlayerSelection } from '@arcadia-eternity/const'
@@ -131,7 +132,7 @@ it('rejects illegal teams and incompatible environment acceptance without occupy
   })
   const accepted = {
     environmentId: environment.id,
-    protocolVersion: 1,
+    protocolVersion: PROTOCOL_VERSION,
     resourceRevision: environment.resourceRevision,
     resourcesReady: true,
   }
@@ -244,7 +245,7 @@ it('isolates exact environments and releases retired waiting environments after 
       environmentId: environment.id,
       environment: {
         environmentId: environment.id,
-        protocolVersion: 1,
+        protocolVersion: PROTOCOL_VERSION,
         resourceRevision: environment.resourceRevision,
         resourcesReady: true,
       },

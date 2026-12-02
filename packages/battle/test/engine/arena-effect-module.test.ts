@@ -305,8 +305,8 @@ it('resolves damage and the mark lifecycle through SDK operators', async () => {
         const pet = ctx.read(sdk.targets.ownerPet.first());
         if (pet.setOwner || ctx.parent.battle.applyEffects || base.createInstance || globalThis.core)
           throw Error('Unexpected host access');
-        ctx.ops.setEffectState(pet,hits,ctx.getEffectState(pet,hits)+1);
-        sdk.ops.dealDamage(ctx.getEffectState(pet,hits)*5)(ctx,[pet]);
+        ctx.ops.setEffectState(hits,ctx.getEffectState(hits)+1);
+        sdk.ops.dealDamage(ctx.getEffectState(hits)*5)(ctx,[pet]);
         sdk.ops.addMark(base)(ctx,[pet]);
         const mark = pet.marks.find(mark => mark.base === base);
         sdk.ops.transferMarks(sdk.selectFrom([mark]).all())(ctx,[pet.owner.team[1]]);

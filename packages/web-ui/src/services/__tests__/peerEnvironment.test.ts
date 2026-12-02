@@ -1,3 +1,4 @@
+import { PROTOCOL_VERSION } from '@arcadia-eternity/protocol'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { webcrypto } from 'node:crypto'
 import { digestJson } from '@arcadia-eternity/pack-loader/native'
@@ -11,7 +12,7 @@ const content = { species: [], skills: [], marks: [] }
 async function fixture() {
   const descriptor: ServerEnvironmentDescriptor & { peerRevision: string } = {
     id: 'a'.repeat(64),
-    protocolVersion: 1,
+    protocolVersion: PROTOCOL_VERSION,
     executionPolicy: 'peer',
     runtime: {
       kind: 'native-v4',
@@ -30,14 +31,14 @@ async function fixture() {
     artifact: {
       format: 'arcadia.effect-module',
       version: 1,
-      sdkApi: 5,
+      sdkApi: 6,
       packageId,
       // The transport must only copy this text. Neither metadata loading nor preparation may evaluate it.
       source: 'globalThis.__peerMaterialExecuted = true; export function createEffects() { return [] }',
     },
   })
   const materials = {
-    protocolVersion: 1,
+    protocolVersion: PROTOCOL_VERSION,
     environmentId: descriptor.id,
     resourceRevision: descriptor.resourceRevision,
     runtime: structuredClone(descriptor.runtime),
@@ -98,7 +99,7 @@ describe('fixed peer environment acquisition', () => {
     expect(result.content).toEqual(content)
     expect(result.acceptance).toEqual({
       environmentId: descriptor.id,
-      protocolVersion: 1,
+      protocolVersion: PROTOCOL_VERSION,
       resourceRevision: descriptor.resourceRevision,
       resourcesReady: true,
       peerRevision: descriptor.peerRevision,

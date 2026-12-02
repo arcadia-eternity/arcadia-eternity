@@ -8,6 +8,8 @@ export enum EffectTrigger {
 
   /** 为已选技能创建出招上下文后、排列行动顺序前触发。 */
   BeforeSort = 'BeforeSort',
+  /** 每次实际尝试出招时触发，早于 BeforeUseSkillCheck，包括随后未通过检查的尝试。 */
+  OnSkillAttempt = 'OnSkillAttempt',
   /** 开始出招时触发，此时引擎还要更新实际目标并检查存活、可用性和怒气。 */
   BeforeUseSkillCheck = 'BeforeUseSkillCheck',
   /** 通过出招检查并支付怒气后触发，随后判定命中、连击次数和暴击。 */

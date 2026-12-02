@@ -1,3 +1,4 @@
+import { repeatBonus } from './consecutive-uses'
 import {
   DamageType,
   conditions,
@@ -164,9 +165,7 @@ export class MimiEffects {
       triggers: [EffectTrigger.AfterUseSkillCheck] as const,
       priority: 0,
       when: conditions.selfUsesSkill,
-      apply: contexts.skillUse.apply(
-        ops.addPower(contexts.skillUse.select(event => Math.min(2, event.pet.lastSkillUsedTimes - 1) * 50).first()),
-      ),
+      apply: contexts.skillUse.apply(ops.addPower(repeatBonus(50, 2))),
     }
 
     const tanhuangbaozha = {

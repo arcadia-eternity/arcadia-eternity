@@ -1,3 +1,4 @@
+import { repeatBonus } from './consecutive-uses'
 import { conditions, contexts, defineEffects, EffectTrigger, ops, targets } from '@arcadia-eternity/battle/authoring'
 import { effectGroup, type EffectLoadingContext } from '@arcadia-eternity/battle/effect-loading'
 import { activeOwnerMarks, activeOpponentMarks, requireMark } from './mark-queries'
@@ -63,9 +64,7 @@ const consecutivePower = {
   triggers: [EffectTrigger.BeforeUseSkillCheck] as const,
   priority: 0,
   when: conditions.selfUsesSkill,
-  apply: contexts.skillUse.apply(
-    ops.addPower(contexts.skillUse.select(event => 50 * Math.min(2, event.pet.lastSkillUsedTimes - 1)).first()),
-  ),
+  apply: contexts.skillUse.apply(ops.addPower(repeatBonus(50, 2))),
 }
 
 function lastMissed(skillId: string) {

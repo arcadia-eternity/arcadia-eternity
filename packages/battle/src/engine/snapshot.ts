@@ -306,7 +306,7 @@ const ledger = {
   Pet: {
     ctor: Pet,
     fields:
-      'gender baseCritRate baseAccuracy baseRageObtainEfficiency element isAlive owner marks skills _base appeared lastSkill lastSkillUsedTimes lastUsedSkillElement lastMissedSkillId attributeSystem name id originalSpecies level evs ivs nature natureMultipliers enhancementBonus baseSkills ability emblem weight height maxHp currentAbility currentEmblem',
+      'gender baseCritRate baseAccuracy baseRageObtainEfficiency element isAlive owner marks skills _base appeared lastUsedSkillElement lastMissedSkillId attributeSystem name id originalSpecies level evs ivs nature natureMultipliers enhancementBonus baseSkills ability emblem weight height maxHp currentAbility currentEmblem',
     runtime: 'emitter',
   },
   SkillInstance: {
@@ -378,7 +378,6 @@ function set(object: object, fields: Record<string, unknown>) {
 type AttributeSnapshot = ReturnType<AttributeSystem<AttributeData>['exportSnapshotState']>
 
 function validateSnapshotCounts(value: unknown, stateOf: (store: AttributeSystem<AttributeData>) => AttributeSnapshot) {
-  if (value instanceof Pet) requireBattleInteger(value.lastSkillUsedTimes, 'Snapshot consecutive skill uses', 0)
   if (value instanceof BaseSkill || value instanceof SkillInstance)
     validateMultihit(value.multihit, 'Snapshot multihit')
   if (value instanceof BaseMark || value instanceof MarkInstanceImpl)
