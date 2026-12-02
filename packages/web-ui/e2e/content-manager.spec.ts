@@ -102,7 +102,7 @@ test('UGC projects and environment dependencies are managed separately', async (
     })
   })
   await page.goto('/')
-  await page.getByRole('navigation', { name: '游戏工具' }).getByRole('link', { name: '创作' }).click()
+  await page.getByRole('navigation', { name: '游戏工具' }).getByRole('link', { name: '创作', exact: true }).click()
   await expect(page).toHaveURL(/\/creation$/)
   await expect(page.getByRole('heading', { name: '创作' })).toBeVisible()
   const rows = page.locator('.package-list .package-row')
@@ -249,7 +249,7 @@ test('browser content is read-only and desktop authoring and host routes stay cl
   await page.goto('/')
   const tools = page.getByRole('navigation', { name: '游戏工具' })
   await expect(tools).toBeVisible()
-  await tools.getByRole('link', { name: '创作' }).click()
+  await tools.getByRole('link', { name: '创作', exact: true }).click()
   await expect(page.getByRole('heading', { name: '用 AI 开始创作' })).toBeVisible()
   await expect(page.getByRole('button', { name: '复制起步提示词' })).toBeVisible()
   await expect(page.getByRole('link', { name: '下载桌面客户端' })).toHaveAttribute('href', '/download')
@@ -261,12 +261,12 @@ test('browser content is read-only and desktop authoring and host routes stay cl
   const directory = page.getByRole('navigation', { name: '选择环境' })
   await expect(directory.getByRole('button', { name: /默认环境/ })).toHaveCount(1)
   await expect(page.getByRole('group', { name: '环境来源' })).toHaveCount(0)
-  await expect(page.getByRole('article', { name: '网页内置环境详情' })).toContainText('默认环境')
+  await expect(page.getByRole('article', { name: '浏览器环境详情' })).toContainText('默认环境')
   await expect(directory.getByRole('button', { name: /120/ })).toHaveCount(2)
   const training = directory.getByRole('button', { name: /120.*网页内置/ })
   await expect(training).toHaveCount(1)
   await training.click()
-  await expect(page.getByRole('article', { name: '网页内置环境详情' })).toContainText('120')
+  await expect(page.getByRole('article', { name: '浏览器环境详情' })).toContainText('120')
   await expect(page.getByRole('button', { name: '编辑', exact: true })).toHaveCount(0)
   await expect(directory.getByRole('button', { name: /联机 120.*服务器/ })).toBeVisible()
   await expect(page.getByRole('combobox', { name: '环境位置' })).toHaveCount(0)
@@ -468,12 +468,15 @@ test('environment import and export use the environment entry and stay scoped to
   await expect(hub.getByRole('button', { name: '导出环境', exact: true })).toBeVisible()
   await hub.getByRole('button', { name: '用于其他环境', exact: true }).click()
   const targetDialog = page.getByRole('dialog', { name: '用于其他环境' })
-  await targetDialog.getByRole('combobox').click()
-  await page.getByRole('option', { name: '练习场' }).click()
+  const target = targetDialog.getByRole('combobox', { name: '目标环境' })
+  await target.selectOption({ label: '练习场' })
   await targetDialog.getByRole('button', { name: '加入环境' }).click()
   const tasks = page.getByRole('dialog', { name: '环境任务', exact: true })
   await tasks.getByRole('button', { name: 'Close this dialog' }).click()
-  await hub.getByRole('button', { name: '保存到本机包库', exact: true }).click()
+  await hub.getByRole('button', { name: '用于其他环境', exact: true }).click()
+  await target.selectOption({ label: '新建环境' })
+  await targetDialog.getByRole('textbox', { name: '新环境名称' }).fill('周末练习')
+  await targetDialog.getByRole('button', { name: '创建并加入' }).click()
   await tasks.getByRole('button', { name: 'Close this dialog' }).click()
   await expect(hub.getByRole('button', { name: '离线导出' })).toHaveCount(0)
   await hub.getByRole('button', { name: '导出环境', exact: true }).click()
@@ -537,8 +540,10 @@ test('environment import and export use the environment entry and stay scoped to
     integrity: 'sha512-test',
     expectedRevision: 'draft-2',
   })
-  expect(calls.find(input => input.action === 'save-member')).toMatchObject({
+  expect(calls.find(input => input.action === 'use-member' && input.expectedRevision === null)).toMatchObject({
     environmentId: 'friends',
+    targetId: expect.any(String),
+    newEnvironmentName: '周末练习',
     name: '@friends/pet',
     integrity: 'sha512-test',
   })
