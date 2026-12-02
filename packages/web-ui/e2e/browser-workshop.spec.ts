@@ -230,4 +230,118 @@ test('installs an npm environment atomically, then plays it after reload without
       expect.objectContaining({ name: 'consumer', version, projectId: 'consumer', namespace: 'consumer' }),
     ]),
   )
+  await page.goto('/environments')
+  await page
+    .getByRole('navigation', { name: '选择环境' })
+    .getByRole('button', { name: /浏览器杯赛/ })
+    .click()
+  const detail = page.getByRole('article', { name: '浏览器环境详情' })
+  const editor = page.getByRole('form', { name: '编辑环境' })
+  // Removing the recipe also removes its transitive packages from the prepared material.
+  await detail.getByRole('button', { name: '编辑', exact: true }).click()
+  await editor.getByRole('button', { name: '移出环境' }).click()
+  await editor.getByRole('button', { name: '保存并应用' }).click()
+  await expect(detail).not.toContainText('consumer')
+  await expect(detail).toContainText(base)
+  registryOffline = false
+  await detail.getByRole('button', { name: '编辑', exact: true }).click()
+  await editor.getByRole('button', { name: '添加内容包' }).click()
+  await editor.getByPlaceholder('@author/package').fill(name)
+  await editor.getByRole('textbox', { name: '工坊发行版本' }).fill(version)
+  await editor.getByRole('button', { name: '保存并应用' }).click()
+  await expect(detail).toContainText('consumer', { timeout: 190_000 })
+  const reinstalled = (await installed()).find((row: { id: string }) => row.id === recipe.id)
+  expect(reinstalled.direct.map((pkg: { name: string }) => pkg.name)).toEqual([name])
+})
+
+test('edits and uninstalls one browser copy without changing its identical sibling', async ({ page }) => {
+  test.setTimeout(90_000)
+  await prepareLocalBattle(page)
+  await page.goto('/environments', { waitUntil: 'domcontentloaded' })
+  await page.evaluate(async () => {
+    const libraryPath = '/src/services/browserWorkshopLibrary.ts'
+    const preparedPath = '/src/services/preparedWebEnvironment.ts'
+    const { saveBrowserEnvironment } = await import(libraryPath)
+    const { readPreparedWebCatalog, readPreparedWebRuntime } = await import(preparedPath)
+    const catalog = await readPreparedWebCatalog()
+    const material = {
+      runtime: await readPreparedWebRuntime(),
+      runtimeIdentity: catalog.runtimeIdentity,
+      assets: new Map(),
+      content: catalog.content,
+      resources: catalog.resources,
+      rules: catalog.rules,
+    }
+    // Use legacy metadata without an edit revision or a direct dependency receipt.
+    for (const id of ['one', 'two']) {
+      await saveBrowserEnvironment(
+        {
+          id: 'workshop:' + id,
+          name: id,
+          packages: catalog.packages,
+          environmentVersion: catalog.environmentVersion,
+          gameplayRevision: catalog.gameplayRevision,
+        },
+        material,
+        null,
+      )
+    }
+  })
+  await page.reload({ waitUntil: 'domcontentloaded' })
+  const detail = page.getByRole('article', { name: '浏览器环境详情' })
+  await expect(detail.getByRole('heading', { name: 'one', exact: true })).toBeVisible()
+  await page.getByRole('button', { name: '编辑此浏览器副本 · two' }).click()
+  const editor = page.getByRole('form', { name: '编辑环境' })
+  await editor.getByLabel('名称', { exact: true }).fill('双人杯赛')
+  await editor.getByRole('tab', { name: '基础规则' }).click()
+  await editor.getByLabel('队伍最多数量').fill('2')
+  await editor.getByRole('button', { name: '保存并应用' }).click()
+  await expect(detail.getByRole('heading', { name: '双人杯赛' })).toBeVisible()
+  await page.reload({ waitUntil: 'domcontentloaded' })
+  await page
+    .getByRole('navigation', { name: '选择环境' })
+    .getByRole('button', { name: /双人杯赛/ })
+    .click()
+  const stored = () =>
+    page.evaluate(async () => {
+      const path = '/src/services/browserWorkshopLibrary.ts'
+      const { listBrowserEnvironments, acquireBrowserEnvironment } = await import(path)
+      const rows = await listBrowserEnvironments()
+      return Promise.all(
+        rows.map(async ({ id }: { id: string }) => {
+          const capture = await acquireBrowserEnvironment(id)
+          try {
+            return {
+              name: capture.environmentName,
+              version: capture.environmentVersion,
+              maxSize: capture.rules.team?.maxSize,
+            }
+          } finally {
+            await capture.release()
+          }
+        }),
+      )
+    })
+  const [one, two] = await stored()
+  expect(two).toMatchObject({ name: '双人杯赛', maxSize: 2 })
+  expect(two.version).not.toBe(one.version)
+  await expect(
+    page.evaluate(async staleRevision => {
+      const path = '/src/services/browserWorkshopLibrary.ts'
+      await (await import(path)).deleteBrowserEnvironment('workshop:two', staleRevision)
+    }, one.version),
+  ).rejects.toThrow('环境已更改')
+  await detail.getByRole('button', { name: '编辑', exact: true }).click()
+  await editor.getByLabel('名称', { exact: true }).fill('双人练习')
+  await editor.getByRole('button', { name: '保存并应用' }).click()
+  await expect(detail.getByRole('heading', { name: '双人练习' })).toBeVisible()
+  expect((await stored())[1]).toEqual({ ...two, name: '双人练习' })
+  await detail.getByRole('button', { name: '卸载环境' }).click()
+  const dialog = page.getByRole('dialog', { name: '卸载环境' })
+  await dialog.getByRole('button', { name: '取消' }).click()
+  expect(await stored()).toHaveLength(2)
+  await detail.getByRole('button', { name: '卸载环境' }).click()
+  await dialog.getByRole('button', { name: '卸载环境' }).click()
+  await expect.poll(stored).toEqual([one])
+  await expect(page.getByRole('navigation', { name: '选择环境' })).not.toContainText('双人练习')
 })

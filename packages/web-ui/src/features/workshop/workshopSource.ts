@@ -1,4 +1,4 @@
-import { openInstaller, type BrowserInstallRequest } from './installNavigation'
+import { openInstaller, type BrowserEditRequest, type BrowserInstallRequest } from './installNavigation'
 import { listBrowserEnvironments } from '@/services/browserWorkshopLibrary'
 import { hasPreparedWebEnvironment } from '@/services/preparedWebEnvironment'
 import {
@@ -137,6 +137,12 @@ export async function installSelectedBrowserProject({ project, input, destinatio
     throw new Error('WORKSHOP_VERSION_SOURCE_CHANGED')
   const { installBrowserProject } = await import('./browserInstall')
   return installBrowserProject(view, target, input.environmentId, destination)
+}
+
+export async function applyBrowserPackageEdit(request: BrowserEditRequest) {
+  const view = await browserClient().refresh()
+  const { rebuildBrowserProject } = await import('./browserInstall')
+  return rebuildBrowserProject(view, request)
 }
 
 function browserSource(): WorkshopSource {

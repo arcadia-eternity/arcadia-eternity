@@ -66,6 +66,7 @@ const props = withDefaults(
     availablePackages?: EditorPackage[]
     packageEnvironmentId?: string
     pendingPackage?: { id: string; name: string; version: string }
+    browserInstallation?: boolean
     allowServerCreation?: boolean
     hideNavigation?: boolean
     navigation?: EnvironmentNavigation
@@ -88,6 +89,7 @@ const props = withDefaults(
   { showUseActions: true, showPeerUse: true, useLabel: '服务器使用' },
 )
 const emit = defineEmits<{
+  close: []
   createOnServer: [document: ManagedEnvironmentDocument]
   navigate: [key: string, edit?: boolean]
   packageAccepted: []
@@ -160,7 +162,10 @@ registerEnvironmentDraft(
   () => editing.value,
 )
 async function closeEditor() {
-  if (!dirty.value || (await discardEnvironmentChanges())) editing.value = false
+  if (!dirty.value || (await discardEnvironmentChanges())) {
+    editing.value = false
+    emit('close')
+  }
 }
 const selectedId = ref('')
 const entries = computed(
@@ -435,6 +440,7 @@ function save() {
           <slot name="toolbar" />
           <ElButton
             type="primary"
+            v-if="!browserInstallation"
             :icon="Plus"
             :disabled="!canEdit || busy"
             :title="!canEdit ? '没有编辑此工作区的权限' : undefined"
@@ -662,11 +668,15 @@ function save() {
                       aria-required="true"
                     />
                   </ElFormItem>
-                  <ElFormItem label="版本范围" class="version-field" :error="packageIssue(index, 'version')">
+                  <ElFormItem
+                    :label="browserInstallation ? '工坊发行版本' : '版本范围'"
+                    class="version-field"
+                    :error="packageIssue(index, 'version')"
+                  >
                     <ElInput
                       v-model="row.version"
-                      aria-label="版本范围"
-                      placeholder="^1.0.0 或 >=1.5 <2"
+                      :aria-label="browserInstallation ? '工坊发行版本' : '版本范围'"
+                      :placeholder="browserInstallation ? '1.0.0' : '^1.0.0 或 >=1.5 <2'"
                       aria-required="true"
                     >
                     </ElInput>
@@ -676,7 +686,7 @@ function save() {
                 </div>
               </div>
               <ElButton @click="addPackageRow" native-type="button">添加内容包</ElButton>
-              <ElFormItem label="按包名查找">
+              <ElFormItem v-if="!browserInstallation" label="按包名查找">
                 <ElTag v-for="name in requiredSources" :key="name" type="info"
                   ><span>{{ name }}</span> · 环境必需</ElTag
                 >

@@ -1,4 +1,9 @@
-import type { EnvironmentRules, ServerEnvironmentContent } from '@arcadia-eternity/protocol'
+import type {
+  EnvironmentRules,
+  NativeRuntimeIdentity,
+  ManagedEnvironmentDocument,
+  ServerEnvironmentContent,
+} from '@arcadia-eternity/protocol'
 import type { SandboxEnvironment } from '@arcadia-eternity/battle/sandbox'
 import type { PresentationManifest } from '@arcadia-eternity/schema'
 import { mapPresentationResources } from '@arcadia-eternity/pack-loader/native'
@@ -18,6 +23,9 @@ export interface BrowserEnvironmentInfo {
 export interface BrowserEnvironmentMaterial {
   runtime: SandboxEnvironment
   content: ServerEnvironmentContent
+  declaration?: ManagedEnvironmentDocument['rules']
+  presentationRevision?: string
+  runtimeIdentity?: NativeRuntimeIdentity
   lockfile?: string
   assets: Map<string, Blob>
   rules: EnvironmentRules
@@ -58,14 +66,52 @@ async function transact<T>(mode: IDBTransactionMode, run: (tx: IDBTransaction) =
   }
 }
 
-export async function readBrowserInstallInputs(id: string) {
+export async function readBrowserInstallation(id: string) {
   let info!: IDBRequest<BrowserEnvironmentInfo | undefined>
   const material: BrowserEnvironmentMaterial | undefined = await transact('readonly', tx => {
     info = tx.objectStore('environments').get(id)
     return tx.objectStore('materials').get(id)
   })
   if (!info.result || !material) throw new Error('找不到浏览器环境')
-  return { info: info.result, lockfile: material.lockfile }
+  return { info: info.result, material }
+}
+
+export function browserDirectPackages(info: BrowserEnvironmentInfo) {
+  // Earlier releases stored the selected workshop project first in the receipt.
+  return info.direct ?? info.packages.slice(0, 1)
+}
+
+async function changeBrowserInstallation(
+  id: string,
+  expectedRevision: string,
+  change: (tx: IDBTransaction, info: BrowserEnvironmentInfo) => void,
+) {
+  if (!id.startsWith('workshop:')) throw new Error('请选择此浏览器安装的环境')
+  await transact('readwrite', tx => {
+    const request = tx.objectStore('environments').get(id)
+    request.onsuccess = () => {
+      const info = request.result as BrowserEnvironmentInfo | undefined
+      if (!info || (info.editRevision ?? info.environmentVersion) !== expectedRevision) tx.abort()
+      else change(tx, info)
+    }
+    return request
+  }).catch(error => {
+    if (error?.name === 'AbortError') throw new Error('环境已更改，请刷新后重试。')
+    throw error
+  })
+}
+
+export function deleteBrowserEnvironment(id: string, expectedRevision: string) {
+  return changeBrowserInstallation(id, expectedRevision, tx => {
+    tx.objectStore('environments').delete(id)
+    tx.objectStore('materials').delete(id)
+  })
+}
+
+export function renameBrowserEnvironment(id: string, expectedRevision: string, name: string) {
+  return changeBrowserInstallation(id, expectedRevision, (tx, info) => {
+    tx.objectStore('environments').put({ ...info, name, editRevision: crypto.randomUUID() })
+  })
 }
 
 export async function saveBrowserEnvironment(
@@ -73,20 +119,16 @@ export async function saveBrowserEnvironment(
   material: BrowserEnvironmentMaterial,
   expectedRevision: string | null,
 ) {
+  if (expectedRevision !== null) {
+    return changeBrowserInstallation(info.id, expectedRevision, tx => {
+      tx.objectStore('environments').put(info)
+      tx.objectStore('materials').put(material, info.id)
+    })
+  }
   await transact('readwrite', tx => {
-    const store = tx.objectStore('environments')
-    if (expectedRevision !== null) {
-      const check = store.get(info.id)
-      check.onsuccess = () => {
-        const old = check.result as BrowserEnvironmentInfo | undefined
-        if (!old || (old.editRevision ?? old.environmentVersion) !== expectedRevision) tx.abort()
-        else store.put(info)
-      }
-    } else store.add(info)
+    tx.objectStore('environments').add(info)
     return tx.objectStore('materials').put(material, info.id)
   }).catch(error => {
-    if (expectedRevision !== null && (!error || error.name === 'AbortError'))
-      throw new Error('环境已更改，请重新选择。')
     if (error?.name === 'ConstraintError') throw new Error('ENVIRONMENT_ALREADY_EXISTS')
     throw error
   })
@@ -105,13 +147,7 @@ export async function listBrowserEnvironments(): Promise<BrowserEnvironmentInfo[
 }
 
 export async function acquireBrowserEnvironment(id: string) {
-  let info!: IDBRequest<BrowserEnvironmentInfo | undefined>
-  const material: BrowserEnvironmentMaterial | undefined = await transact('readonly', tx => {
-    info = tx.objectStore('environments').get(id)
-    return tx.objectStore('materials').get(id)
-  })
-  const entry = info.result
-  if (!entry || !material) throw new Error('找不到已安装的工坊环境')
+  const { info: entry, material } = await readBrowserInstallation(id)
   const owned = new Map<string, ReturnType<typeof registerOwnedResource>>()
   let unregister: (() => void) | undefined
   const release = async () => {

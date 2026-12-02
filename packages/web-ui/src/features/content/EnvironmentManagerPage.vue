@@ -65,12 +65,15 @@ const preferredLocation: Location =
 let userSelected = false
 type CatalogEntry = (typeof entries.value)[number]
 const chosen = ref<{ id: string; location: Location; key: string; environmentVersion?: string }>()
+const webEdit = ref(false)
+const webBusy = ref(false)
 const localEdit = ref(false)
 const serverEdit = ref(false)
 const webUpdate = ref(false)
 const reloadWeb = () => window.location.reload()
 function choose(row: CatalogEntry, startEdit = false) {
   chosen.value = { id: row.id, environmentVersion: row.environmentVersion, location: row.location, key: row.sourceKey }
+  webEdit.value = startEdit && row.location === 'web'
   localEdit.value = startEdit && row.location === 'local'
   serverEdit.value = startEdit && row.location === 'server'
 }
@@ -88,14 +91,18 @@ const relatedServerEnvironment = computed(() => {
 const localBusy = ref(false)
 const serverBusy = ref(false)
 const directoryBusy = computed(() =>
-  activeLocation.value === 'local' ? localBusy.value : activeLocation.value === 'server' && serverBusy.value,
+  activeLocation.value === 'web'
+    ? webBusy.value
+    : activeLocation.value === 'local'
+      ? localBusy.value
+      : activeLocation.value === 'server' && serverBusy.value,
 )
 watch([entries, editorOpen, directoryBusy], ([rows, editing, busy]) => {
-  if (editing || busy || localEdit.value || serverEdit.value) return
+  if (editing || busy || webEdit.value || localEdit.value || serverEdit.value) return
   const first = rows.find(row => row.location === preferredLocation) ?? rows[0]
   const current = rows.find(row => row.key === selected.value)
   const previous = chosen.value && environmentGroupKey({ ...chosen.value, key: selected.value })
-  const previousMatch = userSelected && resolveEnvironmentEntry(rows, previous, selected.value)
+  const previousMatch = userSelected && (current ?? resolveEnvironmentEntry(rows, previous, selected.value))
   const sameSource =
     userSelected && rows.find(row => row.location === chosen.value?.location && row.id === chosen.value.id)
   const preferred = (userSelected && (current || sameSource)) || first
@@ -153,8 +160,11 @@ function selection(location: Location) {
           />
         </template>
         <PublicEnvironments
-          v-if="bundled"
+          v-if="!local"
+          :installed-only="!bundled"
           bundled
+          v-model:edit-requested="webEdit"
+          @busy="webBusy = $event"
           :selection="selection('web')"
           @catalog="catalogs.web = $event"
           @web-update="webUpdate = $event"

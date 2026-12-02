@@ -189,3 +189,25 @@ it('does not substitute a new publication for a pinned selection', async () => {
   expect(page.get('article code').text()).toBe('b'.repeat(64))
   expect(page.get('article h3').text()).toBe('更新后的好友环境')
 })
+
+it('offers editing and uninstall for a locally installed browser environment', async () => {
+  const library = await import('@/services/browserWorkshopLibrary')
+  const installed = {
+    id: 'workshop:practice',
+    name: '练习',
+    environmentVersion: 'v1',
+    gameplayRevision: 'g1',
+    packages: [],
+  }
+  const listing = vi.spyOn(library, 'listBrowserEnvironments').mockResolvedValue([installed])
+  try {
+    readCatalog.mockRejectedValue(new Error('网页发行目录离线'))
+    page = mount(PublicEnvironments, { props: { bundled: true, selection: installed.id } })
+    await flushPromises()
+    const detail = page.get('[aria-label="浏览器环境详情"]')
+    expect(detail.text()).not.toContain('只读')
+    expect(detail.findAll('button').map(button => button.text())).toEqual(expect.arrayContaining(['编辑', '卸载环境']))
+  } finally {
+    listing.mockRestore()
+  }
+})
