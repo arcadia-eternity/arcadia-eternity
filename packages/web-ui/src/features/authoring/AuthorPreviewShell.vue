@@ -1,24 +1,23 @@
 <script setup lang="ts">
-import { useRouter } from 'vue-router'
+import { useRoute, useRouter } from 'vue-router'
+import { returnToPreviewSetup } from '@/router/authorPreview'
 import { useBattleStore } from '@/stores/battle'
 const router = useRouter()
+const route = useRoute()
 const battleStore = useBattleStore()
 const returnToEditor = () => window.arcadiaAuthorPreview?.returnToEditor()
+function adjustTeams() {
+  if (typeof route.query.authorPreview === 'string') returnToPreviewSetup(router, route.query.authorPreview)
+}
 </script>
 <template>
   <div class="h-screen flex flex-col">
     <header class="preview-header">
       <span
-        >内容调试 <small>{{ router.currentRoute.value.name === 'Battle' ? '· 战斗与日志' : '· 测试队伍' }}</small></span
+        >内容调试 <small>{{ route.name === 'Battle' ? '· 战斗与日志' : '· 测试队伍' }}</small></span
       >
       <div class="preview-actions">
-        <button
-          v-if="router.currentRoute.value.name === 'Battle'"
-          type="button"
-          @click="
-            router.push({ name: 'AuthorPreview', query: { endpoint: router.currentRoute.value.query.authorPreview } })
-          "
-        >
+        <button v-if="route.name === 'Battle'" type="button" @click="adjustTeams">
           {{ battleStore.isBattleEnd ? '调整队伍' : '结束并调整队伍' }}
         </button>
         <button type="button" @click="returnToEditor">返回编辑器</button>

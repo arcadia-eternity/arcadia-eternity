@@ -3,6 +3,7 @@ import { getNumericAttributeModifier } from '@/utils/modifierStyles'
 import { type SpriteAnimationEvent, waitForSkillAnimation } from '@/composition/skillAnimationWait'
 import '@/assets/battle-theme.css'
 import BattleCommandDock from '@/components/battle/BattleCommandDock.vue'
+import { returnToPreviewSetup } from '@/router/authorPreview'
 import BattleLoading from '@/components/battle/BattleLoading.vue'
 import BattleFrame from '@/components/battle/BattleFrame.vue'
 import { useBattlePreparation, withDeadline } from '@/composition/useBattlePreparation'
@@ -140,7 +141,10 @@ const emitter = mitt<AnimationEvents>()
 
 const route = useRoute()
 const router = useRouter()
-const previewReturnLabel = window.arcadiaAuthorPreview ? '返回编辑器' : '返回内容包'
+const previewEndpoint = computed(() =>
+  typeof route.query.authorPreview === 'string' ? route.query.authorPreview : undefined,
+)
+const desktopPreview = !!window.arcadiaAuthorPreview
 const store = useBattleStore()
 const isLocalBattle = computed(() => store.battleSource === 'local')
 const battleReportStore = useBattleReportStore()
@@ -1133,8 +1137,8 @@ const navigateToMatchmaking = async () => {
     await exitFullscreen()
   }
   if (route.query.matchmaking === 'true') await usePrivateRoomStore().leaveRoom()
-  if (typeof route.query.authorPreview === 'string') {
-    await router.push({ name: 'AuthorPreview', query: { endpoint: route.query.authorPreview } })
+  if (previewEndpoint.value) {
+    await returnToPreviewSetup(router, previewEndpoint.value)
     return
   }
   router.push(isLocalBattle.value ? '/local-battle' : { name: 'Matchmaking' })
@@ -1144,9 +1148,9 @@ const navigateToHome = async () => {
   if (isFullscreen.value) {
     await exitFullscreen()
   }
-  if (typeof route.query.authorPreview === 'string') {
+  if (previewEndpoint.value) {
     if (window.arcadiaAuthorPreview) window.arcadiaAuthorPreview.returnToEditor()
-    else await router.push('/creation')
+    else await returnToPreviewSetup(router, previewEndpoint.value)
     return
   }
   router.push(isLocalBattle.value ? '/local-battle' : '/')
@@ -2767,19 +2771,14 @@ watch(
                   class="px-6 py-3 bg-gray-700 hover:bg-gray-600 rounded-lg text-sky-400 font-bold transition-colors"
                   @click="navigateToMatchmaking"
                 >
-                  {{ isLocalBattle ? '再来一局' : '重新匹配' }}
+                  {{ previewEndpoint ? '返回备战' : isLocalBattle ? '再来一局' : '重新匹配' }}
                 </button>
                 <button
+                  v-if="!previewEndpoint || desktopPreview"
                   class="px-6 py-3 bg-gray-700 hover:bg-gray-600 rounded-lg text-sky-400 font-bold transition-colors"
                   @click="navigateToHome"
                 >
-                  {{
-                    typeof route.query.authorPreview === 'string'
-                      ? previewReturnLabel
-                      : isLocalBattle
-                        ? '返回人机对战'
-                        : '返回大厅'
-                  }}
+                  {{ previewEndpoint ? '返回编辑器' : isLocalBattle ? '返回人机对战' : '返回大厅' }}
                 </button>
               </div>
             </div>

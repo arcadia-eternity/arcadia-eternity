@@ -315,7 +315,8 @@ async function launch(reconfigure = false) {
       return
     }
     transferred = true
-    const result = await router.replace({ name: 'Battle', query: { authorPreview: endpoint } })
+    const destination = { name: 'Battle', query: { authorPreview: endpoint } }
+    const result = route.query.resume === 'true' ? await router.replace(destination) : await router.push(destination)
     if (isNavigationFailure(result)) {
       transferred = false
       throw new Error('无法进入战斗，请重试。')
@@ -338,13 +339,18 @@ onMounted(async () => {
   })
   try {
     if (!window.arcadiaAuthorPreview) await data.whenReady()
-    // Refreshing a running battle reconnects directly; opening a debug window starts at setup.
-    if (route.query.resume === 'true') {
-      await launch()
-      return
-    }
-    const setup = await loadAuthorPreviewSetup(endpoint)
+    let setup = await loadAuthorPreviewSetup(endpoint)
     if (disposed) return
+    if (route.query.resume === 'true') {
+      if (setup.active) {
+        await launch()
+        if (disposed || transferred || window.arcadiaAuthorPreview) return
+        setup = await loadAuthorPreviewSetup(endpoint)
+        if (disposed) return
+      }
+      await router.replace({ name: 'AuthorPreview', query: { endpoint } })
+      if (disposed) return
+    }
     restoreSetup = data.useLocalBattleContent(setup.content, {
       environmentId: setup.candidate.environmentId,
       rules: setup.rules,
