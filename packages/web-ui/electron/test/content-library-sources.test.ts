@@ -500,6 +500,14 @@ test(
       })
       await run('use-member', { targetId: 'target', expectedRevision: target.revision })
       assert.equal((await f.library.list()).packages.length, 0)
+      await run('use-member', { targetId: 'new-target', newEnvironmentName: '我的收藏', expectedRevision: null })
+      const newTarget = await recipient.getInstallation('new-target')
+      assert.equal(newTarget.document.name, '我的收藏')
+      assert.deepEqual(newTarget.members.map(row => row.name).sort(), [childName, member.name].sort())
+      await assert.rejects(
+        run('use-member', { targetId: 'new-target', newEnvironmentName: '重名', expectedRevision: null }),
+        { code: 'REVISION_CONFLICT' },
+      )
       await run('save-member')
       assert.deepEqual(
         (await f.library.list()).packages.map(item => item.name),

@@ -1,4 +1,10 @@
 <script setup lang="ts">
+import { isRemoteContentActive } from '@/i18n/serverContent'
+import { useGameDataStore } from '@/stores/gameData'
+import PackageTargetPicker from '../content/PackageTargetPicker.vue'
+import type { PackageEnvironmentTarget } from '../content/packageTarget'
+import { joinLocalPackage } from '../content/localEnvironmentPackages'
+import { createLocalContentLibraryClient } from '../content/contentLibraryClient'
 import '@/features/management/managementStyles'
 import {
   ElAlert,
@@ -55,6 +61,7 @@ import { useWorkshopPreviews } from './useWorkshopPreviews'
 
 const props = defineProps<{ source?: ReturnType<typeof createWorkshopSource> }>()
 const source = props.source ?? createWorkshopSource()
+const destination = source.installTarget === 'desktop' ? '本地客户端' : '此浏览器'
 const router = useRouter()
 const compact = useMediaQuery('(max-width: 720px)')
 
@@ -78,9 +85,11 @@ const versionsLoading = ref(false)
 const versionsError = ref('')
 let versionsToken = 0
 const environmentId = ref('')
+const packageTarget = ref<PackageEnvironmentTarget>()
+const pickerGeneration = ref(0)
 const installing = ref(false)
 const stage = ref('')
-const installed = ref<{ packageId?: string; environmentId?: string; browserEnvironmentId?: string }>()
+const installed = ref<{ environmentId?: string; browserEnvironmentId?: string }>()
 let disposed = false
 let loadToken = 0
 
@@ -168,6 +177,7 @@ watch([selectedKey, summary, gitBlocked], ([key, view, blocked], [previousKey]) 
     versionsError.value = ''
   }
   if (key !== previousKey) {
+    packageTarget.value = undefined
     installError.value = ''
     gitFeedback.value = ''
     environmentId.value = ''
@@ -237,18 +247,29 @@ async function install() {
   stage.value = ''
   try {
     const target = environmentId.value.trim()
-    const result = await source.install({
-      action: 'install',
-      ...(registry.value !== 'official' && { registry: registry.value }),
-      name: project.name,
-      version: release.value.version,
-      ...(project.kind === 'environment' && target && { environmentId: target }),
-    })
-    if (disposed) return
+    const choice = project.kind === 'package' && packageTarget.value ? { ...packageTarget.value } : undefined
+    if (project.kind === 'package' && !choice) throw new Error('请选择目标环境')
+    const result = await source.install(
+      {
+        action: 'install',
+        ...(registry.value !== 'official' && { registry: registry.value }),
+        name: project.name,
+        version: release.value.version,
+        ...(project.kind === 'package' && { expectedSource: workshopVersionSource(project.source) }),
+        ...(project.kind === 'environment' && target && { environmentId: target }),
+      },
+      choice,
+    )
     if ('browserEnvironmentId' in result) {
       installed.value = result
     } else if ('packageId' in result) {
-      installed.value = { packageId: result.packageId }
+      if (!choice) throw new Error('请选择目标环境')
+      const pkg = (await createLocalContentLibraryClient(window.arcadiaDesktop)?.list())?.packages.find(
+        item => item.id === result.packageId && !item.error,
+      )
+      if (!pkg) throw new Error('找不到已获取的内容包')
+      if ((await joinLocalPackage(choice, pkg)) && !isRemoteContentActive()) await useGameDataStore().reload()
+      installed.value = { environmentId: choice.id }
     } else {
       type Job = {
         id: string
@@ -269,7 +290,11 @@ async function install() {
       if (disposed) return
       installed.value = { environmentId: job?.result?.environmentId }
     }
-    notice.value = `已安装 ${project.title} ${release.value.version}`
+    if (disposed) return
+    if (choice) pickerGeneration.value++
+    notice.value = choice
+      ? `${project.title} 已加入${destination}环境「${choice.name}」`
+      : `${project.title} ${release.value.version} 已安装到${destination}`
   } catch (cause) {
     if (!disposed) installError.value = workshopError(cause)
   } finally {
@@ -496,7 +521,14 @@ onBeforeUnmount(() => {
             :feedback="gitFeedback"
             @retry="checkGit(true)"
           />
-          <div v-else class="install-row">
+          <PackageTargetPicker
+            v-if="selected.kind === 'package' && source.canInstall && !gitBlocked"
+            :key="selected.id + pickerGeneration"
+            v-model="packageTarget"
+            :location="source.installTarget"
+            :disabled="installing"
+          />
+          <div v-if="!gitBlocked" class="install-row">
             <ElSelect
               v-model="version"
               aria-label="版本"
@@ -512,11 +544,25 @@ onBeforeUnmount(() => {
               type="primary"
               :icon="Download"
               :loading="installing"
-              :disabled="!release || !!releaseRevoked || stale || environmentIdInvalid"
+              :disabled="
+                !release ||
+                !!releaseRevoked ||
+                stale ||
+                environmentIdInvalid ||
+                (selected.kind === 'package' && !packageTarget)
+              "
               class="install-button"
               @click="install"
             >
-              {{ installing ? stageLabels[stage] || '安装中' : '安装' }}
+              {{
+                installing
+                  ? stageLabels[stage] || '安装中'
+                  : selected.kind === 'package'
+                    ? packageTarget?.revision === null
+                      ? '创建并加入'
+                      : '加入环境'
+                    : '安装到' + destination
+              }}
             </ElButton>
             <ElButton v-else type="primary" :icon="Download" class="install-button" @click="router.push('/download')"
               >下载客户端</ElButton
@@ -556,15 +602,6 @@ onBeforeUnmount(() => {
               type="primary"
               @click="router.push({ path: '/local-battle', query: { environment: installed.browserEnvironmentId } })"
               >本地对战</ElButton
-            >
-            <ElButton
-              v-else-if="installed?.packageId"
-              link
-              type="primary"
-              @click="
-                router.push({ path: '/environments', query: { target: 'local', packageId: installed.packageId } })
-              "
-              >加入环境</ElButton
             >
             <ElButton
               v-else-if="installed"

@@ -1,4 +1,8 @@
 <script setup lang="ts">
+import PackageTargetPicker from './PackageTargetPicker.vue'
+import { isRemoteContentActive } from '@/i18n/serverContent'
+import type { PackageEnvironmentTarget } from './packageTarget'
+import { joinLocalPackage } from './localEnvironmentPackages'
 import {
   ElMessage,
   ElMessageBox,
@@ -160,6 +164,7 @@ const canInstall = computed(() =>
         : !!latestBuild.value,
 )
 async function installSelected() {
+  if (pendingJoin.value) return installSource(pendingJoin.value.acquire)
   if (!canInstall.value) return
   if (installKind.value === 'npm') return inspectNpm()
   if (installKind.value === 'project') {
@@ -262,6 +267,11 @@ const installLabels: Record<string, string> = {
   cancelled: '已取消',
 }
 async function installTaskAction(action: 'cancel-install' | 'retry-install' | 'clear-install-tasks', operationId = '') {
+  if (action === 'retry-install') {
+    tasksOpen.value = false
+    chooseJoin('重试安装', () => libraryClient!.action({ action, operationId }))
+    return
+  }
   try {
     await libraryClient!.action(action === 'clear-install-tasks' ? { action } : { action, operationId })
     await refresh()
@@ -364,20 +374,33 @@ async function run(action: () => Promise<void>) {
     busy.value = false
   }
 }
+const pendingJoin = shallowRef<{ label: string; acquire: () => Promise<string | null> }>()
+function chooseJoin(label: string, acquire: () => Promise<string | null>) {
+  installTarget.value = undefined
+  pendingJoin.value = { label, acquire }
+  adding.value = true
+}
+watch(adding, visible => {
+  if (!visible) pendingJoin.value = undefined
+})
+const installTarget = ref<PackageEnvironmentTarget>()
 async function installSource(source: () => Promise<string | null>) {
-  if (!local) return
+  const target = installTarget.value
+  if (!local || !target) return
   await run(async () => {
-    adding.value = false
-    tasksOpen.value = true
     const id = await source()
-    if (!id || disposed) return
+    if (!id) return
+    const pkg = (await libraryClient!.list()).packages.find(item => item.id === id && !item.error)
+    if (!pkg) throw new Error('找不到已获取的内容包')
+    if ((await joinLocalPackage(target, pkg, !offline.value)) && !isRemoteContentActive()) await gameData.reload()
+    if (disposed) return
     await refresh()
     adding.value = false
     filter.value = 'all'
     query.value = ''
     selectedId.value = id
     detailOpen.value = true
-    notice.value = '内容包已安装。'
+    notice.value = `已加入本地客户端环境「${target.name}」`
   })
 }
 async function inspectFile() {
@@ -395,6 +418,12 @@ async function checkPackageUpdate() {
       ElMessage.info('当前已安装最新兼容版本')
       return
     }
+    if (!pkg.bundled) {
+      chooseJoin(pkg.name + ' ' + version, () =>
+        libraryClient.action({ action: 'apply-update', packageId: pkg.id, version }),
+      )
+      return
+    }
     const confirmed = await ElMessageBox.confirm(`${pkg.name}  ${pkg.version} → ${version}`, '数据包更新', {
       confirmButtonText: '安装更新',
       cancelButtonText: '取消',
@@ -406,7 +435,7 @@ async function checkPackageUpdate() {
     const id = await libraryClient.action({ action: 'apply-update', packageId: pkg.id, version })
     if (id) selectedId.value = id
     await refresh()
-    ElMessage.success(pkg.bundled ? '官方环境已更新' : '新版本已安装，可在环境中选择')
+    ElMessage.success('官方环境已更新')
   })
 }
 async function uninstall() {
@@ -795,45 +824,57 @@ onBeforeUnmount(() => {
       :close-on-click-modal="false"
     >
       <form class="grid gap-4" @submit.prevent="installSelected">
-        <label
-          >安装来源<select aria-label="安装来源" v-model="installKind">
-            <option value="npm">npm 注册表</option>
-            <option value="url">HTTPS 发行归档</option>
-            <option value="git">Git 固定提交</option>
-            <option v-if="canAuthor" value="project">本机项目构建</option>
-          </select></label
-        >
-        <template v-if="installKind === 'url'">
+        <strong v-if="pendingJoin">{{ pendingJoin.label }}</strong>
+        <template v-else>
           <label
-            >发行归档地址<ElInput v-model="archiveUrl" placeholder="https://…/releases/download/…/pack.tgz"
-          /></label>
-          <label>完整性校验（可选）<ElInput v-model="archiveIntegrity" placeholder="sha512-…" /></label>
-        </template>
-        <template v-if="installKind === 'git'">
-          <label>HTTPS 仓库地址<ElInput v-model="gitUrl" /></label>
-          <label>完整提交 SHA<ElInput v-model="commit" maxlength="40" /></label>
-          <label>预构建包目录<ElInput v-model="artifactPath" placeholder="默认仓库根目录" /></label>
-        </template>
-        <template v-if="installKind === 'project'">
-          <label
-            >源项目<select v-model="buildProject">
-              <option value="">选择项目</option>
-              <option v-for="row in buildProjects" :key="row.id" :value="row.id">{{ row.name }}</option>
+            >安装来源<select aria-label="安装来源" v-model="installKind">
+              <option value="npm">npm 注册表</option>
+              <option value="url">HTTPS 发行归档</option>
+              <option value="git">Git 固定提交</option>
+              <option v-if="canAuthor" value="project">本机项目构建</option>
             </select></label
           >
-          <span v-if="buildProject">{{ latestBuild?.result?.filename || '请先在创作工作台构建当前版本。' }}</span>
+          <template v-if="installKind === 'url'">
+            <label
+              >发行归档地址<ElInput v-model="archiveUrl" placeholder="https://…/releases/download/…/pack.tgz"
+            /></label>
+            <label>完整性校验（可选）<ElInput v-model="archiveIntegrity" placeholder="sha512-…" /></label>
+          </template>
+          <template v-if="installKind === 'git'">
+            <label>HTTPS 仓库地址<ElInput v-model="gitUrl" /></label>
+            <label>完整提交 SHA<ElInput v-model="commit" maxlength="40" /></label>
+            <label>预构建包目录<ElInput v-model="artifactPath" placeholder="默认仓库根目录" /></label>
+          </template>
+          <template v-if="installKind === 'project'">
+            <label
+              >源项目<select v-model="buildProject">
+                <option value="">选择项目</option>
+                <option v-for="row in buildProjects" :key="row.id" :value="row.id">{{ row.name }}</option>
+              </select></label
+            >
+            <span v-if="buildProject">{{ latestBuild?.result?.filename || '请先在创作工作台构建当前版本。' }}</span>
+          </template>
+          <label v-if="installKind === 'npm'"
+            >npm 包名与版本<ElInput v-model="npmSpec" placeholder="@author/pets@1.0.0" clearable :disabled="busy"
+          /></label>
+          <ElCheckbox v-if="installKind === 'npm'" v-model="offline" :disabled="busy"
+            >仅使用本机已有的 npm 缓存</ElCheckbox
+          >
         </template>
-        <label v-if="installKind === 'npm'"
-          >npm 包名与版本<ElInput v-model="npmSpec" placeholder="@author/pets@1.0.0" clearable :disabled="busy"
-        /></label>
-        <ElCheckbox v-if="installKind === 'npm'" v-model="offline" :disabled="busy"
-          >仅使用本机已有的 npm 缓存</ElCheckbox
-        >
-        <div><ElButton :disabled="busy" @click="inspectFile">安装本地内容包</ElButton></div>
+        <PackageTargetPicker v-if="adding" v-model="installTarget" location="desktop" :disabled="busy" />
+        <div v-if="!pendingJoin">
+          <ElButton :disabled="busy || !installTarget" @click="inspectFile">选择归档并加入</ElButton>
+        </div>
         <p v-if="error" role="alert" class="problem">{{ error }}</p>
         <div class="flex justify-end gap-2">
           <ElButton @click="adding = false">取消</ElButton>
-          <ElButton native-type="submit" type="primary" :loading="busy" :disabled="!canInstall">安装到资源库</ElButton>
+          <ElButton
+            native-type="submit"
+            type="primary"
+            :loading="busy"
+            :disabled="(!pendingJoin && !canInstall) || !installTarget"
+            >{{ installTarget?.revision === null ? '创建并加入' : '加入环境' }}</ElButton
+          >
         </div>
       </form>
     </ElDialog>

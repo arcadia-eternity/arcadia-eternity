@@ -10,7 +10,7 @@ async function run() {
       status.textContent = '正在安装 ' + request.project.title + ' ' + request.input.version
       return installSelectedBrowserProject(request)
     })
-    status.textContent = '安装完成'
+    status.textContent = '已安装到此浏览器'
   } catch (error) {
     status.textContent = workshopError(error)
   } finally {

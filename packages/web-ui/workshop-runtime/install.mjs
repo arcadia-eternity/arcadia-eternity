@@ -67,7 +67,7 @@ function matchesPin(name, spec, pin) {
   return satisfiesSpec(pin.version, spec, pin.resolved)
 }
 
-function checkLock(lock, root, candidates) {
+function checkLock(lock, root, candidates, hostPin) {
   if (![2, 3].includes(lock.lockfileVersion) || !lock.packages?.['']) throw new Error('环境的 npm 锁文件无效')
   for (const field of fields) {
     const declared = { ...root[field] }
@@ -85,6 +85,11 @@ function checkLock(lock, root, candidates) {
   }
   for (const [location, entry] of Object.entries(lock.packages)) {
     if (!location) continue
+    if (hostPin && location === baseLocation) {
+      if (entry.resolved !== hostArchive || entry.version !== hostPin.version || entry.integrity !== hostPin.integrity)
+        throw new Error('基础包锁定信息不符')
+      continue
+    }
     if (
       !locationPattern.test(location) ||
       entry.link ||
@@ -154,6 +159,27 @@ async function prepare() {
     root.dependencies[target.project.name] = input.spec
   }
 
+  let changed = input.additions?.some(item => item.name !== base) ?? false
+  const hasPreviousLock = fs.existsSync('previous-lock.json')
+  if (hasPreviousLock) {
+    const previous = readJson(process.cwd(), 'previous-lock.json')
+    const header = previous.packages['']
+    if (previous.packages[baseLocation]?.resolved !== hostArchive) throw new Error('环境锁缺少内置基础包')
+    if (previous.packages[baseLocation].version !== baseVersion) throw new Error('锁定的基础包与网页内置版本不符')
+    delete previous.packages[baseLocation]
+    delete header.dependencies[base]
+    const local = new Set()
+    checkLock(previous, header, local)
+    for (const spec of local) checkedFile(project, spec.slice(5))
+    lock = previous
+  }
+  for (const { name, spec } of input.additions ?? []) {
+    if (name === base) continue
+    assertSpec(name, spec, false)
+    delete root.optionalDependencies?.[name]
+    delete root.peerDependencies?.[name]
+    root.dependencies[name] = spec
+  }
   for (const field of fields) {
     const range = root[field]?.[base]
     if (range !== undefined && (!semver.validRange(range) || !semver.satisfies(baseVersion, range)))
@@ -166,6 +192,10 @@ async function prepare() {
   const archive = join(project, hostArchive.slice(5))
   await tar.c({ cwd: 'host', file: archive, gzip: true, portable: true, noMtime: true }, ['package'])
   root.dependencies[base] = hostArchive
+  if (hasPreviousLock) {
+    lock.packages[''].dependencies[base] = hostArchive
+    changed = fields.some(field => !isDeepStrictEqual(root[field] ?? {}, lock.packages[''][field] ?? {}))
+  }
   if (lock) {
     if (lock.packages[baseLocation] && lock.packages[baseLocation].version !== baseVersion)
       throw new Error('锁定的基础包与网页内置版本不符')
@@ -174,21 +204,26 @@ async function prepare() {
       resolved: hostArchive,
       integrity: 'sha512-' + createHash('sha512').update(fs.readFileSync(archive)).digest('base64'),
     }
-    for (const field of fields) if (root[field]) lock.packages[''][field] = root[field]
+    if (!changed) for (const field of fields) if (root[field]) lock.packages[''][field] = root[field]
     fs.writeFileSync(join(project, 'package-lock.json'), JSON.stringify(lock))
   }
   fs.writeFileSync(join(project, 'package.json'), JSON.stringify(root))
-  return { release, locked: !!lock }
+  return {
+    release,
+    locked: !!lock && !changed,
+    updateCandidates: changed && fs.existsSync(join(project, 'candidates')),
+  }
 }
 
 function contentMetadata({ name, version, engines, arcadia, arcadiaEnvironment }) {
   return { name, version, engines, arcadia, arcadiaEnvironment }
 }
 
-function install(locked) {
+function install(locked, lockOnly = false) {
   const args = [
     npm,
     locked ? 'ci' : 'install',
+    ...(lockOnly ? ['--package-lock-only'] : []),
     '--omit=dev',
     '--ignore-scripts',
     '--ignore-extension',
@@ -303,8 +338,23 @@ async function inspect() {
 }
 
 try {
-  const { release, locked } = await prepare()
-  install(locked)
+  const { release, locked, updateCandidates } = await prepare()
+  if (updateCandidates) {
+    // Resolve changes under the root-only file policy. Only a verified lock may unpack nested recipe archives.
+    install(false, true)
+    const lock = readJson(project, 'package-lock.json')
+    const candidates = new Set()
+    checkLock(lock, readJson(project, 'package.json'), candidates, {
+      version: input.baseVersion,
+      integrity:
+        'sha512-' +
+        createHash('sha512')
+          .update(fs.readFileSync(checkedFile(project, hostArchive.slice(5))))
+          .digest('base64'),
+    })
+    for (const spec of candidates) checkedFile(project, spec.slice(5))
+  }
+  install(locked || updateCandidates)
   const result = JSON.stringify({ release, packages: await inspect() })
   if (Buffer.byteLength(result) > 16 * 1024 * 1024) throw new Error('工坊包元数据过大')
   fs.writeFileSync('result.json', result)

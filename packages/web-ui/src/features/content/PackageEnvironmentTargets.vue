@@ -7,7 +7,9 @@ import { useGameDataStore } from '@/stores/gameData'
 import type { InstalledContentPackage } from '@/types/contentPackages'
 import type { ManagedEnvironment, ManagedEnvironmentInstallation } from '@/types/management'
 import { contentTaskError } from '@/utils/contentTaskMessages'
-import { installProjectBuild, libraryDependencySpec, localEnvironmentRequest } from './localEnvironmentPackages'
+import { installProjectBuild, localEnvironmentRequest } from './localEnvironmentPackages'
+
+import { packageJoinRequest } from './packageTarget'
 
 const props = defineProps<{ installed?: InstalledContentPackage; project?: SourceProject }>()
 interface EnvironmentSnapshot {
@@ -73,28 +75,8 @@ async function add(target?: ManagedEnvironment) {
     phase.value = '正在构建'
     const pkg = props.project ? await installProjectBuild(props.project.id) : props.installed
     if (!pkg) throw new Error('找不到本地内容包')
-    const spec = libraryDependencySpec(pkg)
     phase.value = '正在加入'
-    const input = target
-      ? {
-          action: 'add-package',
-          environmentId: id,
-          expectedRevision: target.revision,
-          name: pkg.name,
-          version: spec,
-        }
-      : {
-          action: 'apply',
-          copyFrom: seed!.document.id,
-          expectedRevision: null,
-          document: {
-            ...seed!.document,
-            id,
-            name,
-            packages: { ...seed!.document.packages, [pkg.name]: spec },
-            sources: seed!.document.sources.filter(source => source !== pkg.name),
-          },
-        }
+    const input = packageJoinRequest({ id, name, revision: target?.revision ?? null }, pkg, seed?.document)
     const { operationId } = await localEnvironmentRequest<{ operationId: string }>({
       ...input,
       allowDownload: allowDownload.value,

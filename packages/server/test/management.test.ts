@@ -715,7 +715,9 @@ describe('workshop installs through management', () => {
     expect(view.body.freshness).toBe('fresh')
     expect(view.body.projects.map((item: { name: string }) => item.name)).toContain(name)
     expect((await env.request(base + '/registries/elsewhere')).response.status).toBe(404)
-    expect((await env.request('/capabilities')).body.supportedFeatures).toContain('workspace.workshop')
+    expect((await env.request('/capabilities')).body.supportedFeatures).toEqual(
+      expect.arrayContaining(['workspace.workshop', 'workspace.workshop.create-environment']),
+    )
   }, 60000)
 
   it('adds an exact package version to an existing environment', async () => {
@@ -789,6 +791,7 @@ describe('workshop installs through management', () => {
       await writeFile(npmUserConfig, `cafile=${cert}\nfetch-retries=0\n`)
       const projects = new ManagedProjects(join(directory, 'projects'), {
         registry,
+        bundledPackageRoot: shippedCatalogRoot,
         npmUserConfig,
         allowThirdPartyContent: true,
       })
@@ -803,7 +806,6 @@ describe('workshop installs through management', () => {
         fetch: index.fetch,
       })
       const env = await setup(undefined, true, workshop, projects)
-      const draft = await emptyDraft(env)
       const started = await env.request(
         `/workspaces/${env.workspace.workspaceId}/workshop/install`,
         'POST',
@@ -811,7 +813,8 @@ describe('workshop installs through management', () => {
           name,
           version,
           environmentId: 'target',
-          expectedRevision: draft.revision,
+          expectedRevision: null,
+          newEnvironmentName: '好友对战',
         },
         { 'Idempotency-Key': 'custom-registry' },
       )
@@ -820,12 +823,23 @@ describe('workshop installs through management', () => {
       if (foreign) {
         expect(result.error).toMatchObject({ code: 'INSTALL_DEPENDENCY_SOURCE_MISMATCH' })
         expect(await env.workspace.listInstallations()).toEqual([])
+        expect(await env.workspace.listDrafts()).toEqual([])
         expect(requests).not.toContain(archivePath)
       } else {
         expect(result.status, JSON.stringify(result.error)).toBe('succeeded')
         expect((await env.workspace.getInstallation('target')).members).toEqual(
           expect.arrayContaining([expect.objectContaining({ name, resolved: tarball, integrity })]),
         )
+        const created = await env.workspace.getDraft('target')
+        expect(created.document.name).toBe('好友对战')
+        const duplicate = await env.request(
+          `/workspaces/${env.workspace.workspaceId}/workshop/install`,
+          'POST',
+          { name, version, environmentId: 'target', newEnvironmentName: '另一个环境', expectedRevision: null },
+          { 'Idempotency-Key': 'duplicate-create' },
+        )
+        expect((await completed(env.storage, duplicate.body.id)).error).toMatchObject({ code: 'REVISION_CONFLICT' })
+        expect((await env.workspace.getDraft('target')).revision).toBe(created.revision)
         expect(requests).toContain(archivePath)
       }
     },

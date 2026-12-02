@@ -11,11 +11,14 @@ export interface BrowserEnvironmentInfo {
   name: string
   environmentVersion: string
   gameplayRevision: string
+  editRevision?: string
+  direct?: BrowserEnvironmentInfo['packages']
   packages: { name: string; version: string; resolved?: string; namespace?: string; projectId?: string }[]
 }
 export interface BrowserEnvironmentMaterial {
   runtime: SandboxEnvironment
   content: ServerEnvironmentContent
+  lockfile?: string
   assets: Map<string, Blob>
   rules: EnvironmentRules
   resources: PresentationManifest['resources']
@@ -39,7 +42,7 @@ async function transact<T>(mode: IDBTransactionMode, run: (tx: IDBTransaction) =
   try {
     return await new Promise<T>((resolve, reject) => {
       const tx = db.transaction(['environments', 'materials'], mode)
-      tx.onabort = () => reject(tx.error ?? new Error('工坊存储写入失败'))
+      tx.onabort = () => reject(tx.error ?? new DOMException('工坊存储写入中止', 'AbortError'))
       let result: IDBRequest<T>
       try {
         result = run(tx)
@@ -55,17 +58,35 @@ async function transact<T>(mode: IDBTransactionMode, run: (tx: IDBTransaction) =
   }
 }
 
+export async function readBrowserInstallInputs(id: string) {
+  let info!: IDBRequest<BrowserEnvironmentInfo | undefined>
+  const material: BrowserEnvironmentMaterial | undefined = await transact('readonly', tx => {
+    info = tx.objectStore('environments').get(id)
+    return tx.objectStore('materials').get(id)
+  })
+  if (!info.result || !material) throw new Error('找不到浏览器环境')
+  return { info: info.result, lockfile: material.lockfile }
+}
+
 export async function saveBrowserEnvironment(
   info: BrowserEnvironmentInfo,
   material: BrowserEnvironmentMaterial,
-  named: boolean,
+  expectedRevision: string | null,
 ) {
   await transact('readwrite', tx => {
     const store = tx.objectStore('environments')
-    if (named) store.add(info)
-    else store.put(info)
+    if (expectedRevision !== null) {
+      const check = store.get(info.id)
+      check.onsuccess = () => {
+        const old = check.result as BrowserEnvironmentInfo | undefined
+        if (!old || (old.editRevision ?? old.environmentVersion) !== expectedRevision) tx.abort()
+        else store.put(info)
+      }
+    } else store.add(info)
     return tx.objectStore('materials').put(material, info.id)
   }).catch(error => {
+    if (expectedRevision !== null && (!error || error.name === 'AbortError'))
+      throw new Error('环境已更改，请重新选择。')
     if (error?.name === 'ConstraintError') throw new Error('ENVIRONMENT_ALREADY_EXISTS')
     throw error
   })

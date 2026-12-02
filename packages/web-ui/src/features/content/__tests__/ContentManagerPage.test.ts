@@ -221,24 +221,41 @@ it('keeps package installation separate from local environment selection', async
   expect(page.text()).toContain('已安装')
   expect(action).not.toHaveBeenCalled()
 })
-it('installs into the library and shows task management without enabling', async () => {
-  const { install, action } = bridge()
+it('chooses the environment before acquiring an archive and waits for the join', async () => {
+  const { install } = bridge()
+  const localEnvironment = vi.fn(async ({ action }: Record<string, unknown>) => ({
+    result:
+      action === 'snapshot'
+        ? {
+            environments: [
+              { builtin: true, document: { id: 'default', name: '基础', packages: {}, sources: ['base'] } },
+            ],
+            installations: [],
+            operations: [{ id: 'apply', status: 'succeeded' }],
+          }
+        : { operationId: 'apply' },
+  }))
+  window.arcadiaDesktop!.localEnvironment = localEnvironment
   const page = open()
   await flushPromises()
   await button(page, '添加内容包').trigger('click')
   await flushPromises()
-  const dialogs = new DOMWrapper(document.body)
-  const installDialog = dialogs.get('[role=dialog][aria-label="安装内容包"]')
-  expect(installDialog.isVisible()).toBe(true)
-  await installDialog
-    .findAll('button')
-    .find(item => item.text() === '安装本地内容包')!
-    .trigger('click')
+  const dialog = new DOMWrapper(document.body).get('[role=dialog][aria-label="安装内容包"]')
+  const archive = dialog.findAll('button').find(item => item.text() === '选择归档并加入')!
+  expect(archive.attributes('disabled')).toBeDefined()
+  await dialog.get('input[aria-label="新环境名称"]').setValue('测试环境')
+  await archive.trigger('click')
   await flushPromises()
   expect(install).toHaveBeenCalledWith({ offline: false })
-  expect(action).not.toHaveBeenCalled()
-  expect(dialogs.get('[role=dialog][aria-label="下载与安装"]').isVisible()).toBe(true)
-  expect(page.find('input[aria-label="启用 创作内容"]').exists()).toBe(false)
+  expect(localEnvironment).toHaveBeenCalledWith(
+    expect.objectContaining({
+      action: 'apply',
+      expectedRevision: null,
+      copyFrom: 'default',
+      document: expect.objectContaining({ name: '测试环境', packages: { [pkg.name]: pkg.version }, sources: ['base'] }),
+    }),
+  )
+  expect(page.text()).toContain('已加入本地客户端环境「测试环境」')
 })
 
 it('adds a local version in the package detail, reports a failed apply and retries with the latest revision', async () => {

@@ -34,10 +34,6 @@ afterEach(() => {
 })
 
 async function openWorkspace(receipts: AuthorJob[] = [pack], identity = snapshot.project) {
-  let finishInstall!: (value: { result?: unknown; error?: { code: string; message: string } }) => void
-  const install = new Promise<{ result?: unknown; error?: { code: string; message: string } }>(resolve => {
-    finishInstall = resolve
-  })
   const current = { ...snapshot, project: identity, arcadiaRange: '^4.6.0' }
   const coverResponses: unknown[] = []
   const author = vi.fn(async (input: Record<string, unknown>) => {
@@ -57,8 +53,6 @@ async function openWorkspace(receipts: AuthorJob[] = [pack], identity = snapshot
         return { result: coverResponses.shift() ?? null }
       case 'start':
         return { result: { ...pack, jobId: 'rebuilt', state: 'running' } }
-      case 'install-built-author-pack':
-        return install
       default:
         return { result: null }
     }
@@ -85,61 +79,17 @@ async function openWorkspace(receipts: AuthorJob[] = [pack], identity = snapshot
     { timeout: 2500 },
   )
   const button = wrapper.findAll('button').find(button => button.text().endsWith(label))!
-  return { wrapper, router, button, author, finishInstall, current, coverResponses }
+  return { wrapper, router, button, author, current, coverResponses }
 }
 
-it('blocks leaving during installation, then opens environments with the installed package', async () => {
-  const { wrapper, router, button, author, finishInstall } = await openWorkspace()
+it.each([false, true])('chooses a target before installing a built project (stale = %s)', async stale => {
+  const { wrapper, router, button, author } = await openWorkspace([{ ...pack, stale }])
   try {
     await button.trigger('click')
-    expect(author).toHaveBeenCalledWith({ action: 'install-built-author-pack', id: project.id, jobId: pack.jobId })
-    await router.push('/creation')
-    expect(router.currentRoute.value.path).toBe(`/creation/edit/${project.id}`)
-    expect(button.attributes('disabled')).toBeDefined()
-    finishInstall({ result: { packageId: 'installed-package' } })
     await flushPromises()
     expect(router.currentRoute.value.path).toBe('/environments')
-    expect(router.currentRoute.value.query).toEqual({ target: 'local', packageId: 'installed-package' })
-  } finally {
-    wrapper.unmount()
-  }
-})
-
-it('keeps the editor available and shows the installation error when installation fails', async () => {
-  const { wrapper, router, button, finishInstall } = await openWorkspace()
-  try {
-    await button.trigger('click')
-    finishInstall({ error: { code: 'INSTALL_FAILED', message: '内容包安装失败' } })
-    await flushPromises()
-    expect(router.currentRoute.value.path).toBe(`/creation/edit/${project.id}`)
-    expect(wrapper.get('[role="alert"]').text()).toBe('内容包安装失败')
-    expect(button.attributes('disabled')).toBeUndefined()
-    await router.push('/creation')
-    expect(router.currentRoute.value.path).toBe('/creation')
-  } finally {
-    wrapper.unmount()
-  }
-})
-
-it('rebuilds after a failed pack and installs only that new successful build', async () => {
-  const receipts = [
-    { ...pack, jobId: 'failed', state: 'failed' },
-    { ...pack, stale: true },
-  ]
-  const { wrapper, button, author, finishInstall } = await openWorkspace(receipts)
-  try {
-    expect(button.text()).toBe('重新构建并用于环境')
-    await button.trigger('click')
-    expect(author).toHaveBeenCalledWith({ action: 'start', kind: 'pack', id: project.id })
+    expect(router.currentRoute.value.query).toEqual({ target: 'local', projectId: project.id })
     expect(author).not.toHaveBeenCalledWith(expect.objectContaining({ action: 'install-built-author-pack' }))
-    receipts.unshift({ ...pack, jobId: 'rebuilt' })
-    await vi.waitFor(
-      () =>
-        expect(author).toHaveBeenCalledWith({ action: 'install-built-author-pack', id: project.id, jobId: 'rebuilt' }),
-      { timeout: 2500 },
-    )
-    finishInstall({ result: { packageId: 'new-package' } })
-    await flushPromises()
   } finally {
     wrapper.unmount()
   }

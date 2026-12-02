@@ -128,6 +128,78 @@ afterEach(() => {
 })
 
 describe('shared management console', () => {
+  it.each([
+    ['package', false],
+    ['package', true],
+    ['environment', false],
+  ] as const)('installs a %s into the remote workspace (create = %s)', async (kind, create) => {
+    const local = bridge()
+    vi.stubGlobal('arcadiaDesktop', { managementRequest: local })
+    const prefix = 'https://paired.example/api/management/v1'
+    const path = '/workspaces/workspace-remote/workshop'
+    const post = vi.fn()
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (url: string, options: RequestInit) => {
+        const route = String(url).slice(prefix.length)
+        let result = response(route, 'remote')
+        if (route === '/capabilities') {
+          result = {
+            ...(result as object),
+            supportedFeatures: [
+              'workspace.environments',
+              'workspace.workshop.install',
+              ...(create ? ['workspace.workshop.create-environment'] : []),
+            ],
+          }
+        } else if (route.endsWith('/bindings')) result = { bindings: [] }
+        else if (route === path + '/registries') result = { registries: [{ id: 'official', official: true }] }
+        else if (route === path + '/registries/official?refresh=1') {
+          result = {
+            freshness: 'fresh',
+            projects: [{ id: 'sample', name: '@test/sample', title: '测试', kind }],
+            revocations: [],
+          }
+        } else if (options.method === 'POST' && route === path + '/install') {
+          post(JSON.parse(String(options.body)))
+          result = { id: 'install-1', status: 'queued' }
+        }
+        return Response.json(result)
+      }),
+    )
+    const page = mount(ServerEnvironmentPanel, {
+      props: { target: 'server' },
+      global: { stubs: { RouterLink: RouterLinkStub, teleport: true } },
+    })
+    pages.push(page)
+    await flushPromises()
+    await button(page, '安装到服务器').trigger('click')
+    await flushPromises()
+    await page.get('select[aria-label="工坊项目"]').setValue('sample')
+    await flushPromises()
+    await page.get('input[aria-label="发行版本"]').setValue('1.2.3')
+    if (kind === 'package') {
+      expect(button(page, '添加到服务器环境').attributes('disabled')).toBeDefined()
+      expect(page.find('select[aria-label="目标环境"] option[value="+"]').exists()).toBe(create)
+      await page.get('select[aria-label="目标环境"]').setValue(create ? '+' : 'friends')
+      if (create) await page.get('input[aria-label="新环境名称"]').setValue('好友对战')
+      await flushPromises()
+    }
+    await page.get('form.el-form').trigger('submit')
+    await flushPromises()
+    expect(post).toHaveBeenCalledWith({
+      registry: 'official',
+      name: '@test/sample',
+      version: '1.2.3',
+      ...(kind === 'package' &&
+        (create
+          ? { environmentId: expect.stringMatching(/^custom-/), newEnvironmentName: '好友对战', expectedRevision: null }
+          : { environmentId: 'friends', expectedRevision: 'draft-4' })),
+    })
+    expect(page.text()).toContain('已向「服务器 remote」提交安装任务')
+    expect(local).not.toHaveBeenCalled()
+  })
+
   it.each([true, false])(
     'shares a single editor per workspace and saves at its captured revision (shared = %s)',
     async shared => {
@@ -247,7 +319,7 @@ describe('shared management console', () => {
               workspaceId: 'local',
               environments: [builtin, draft()],
               installations: [],
-              operations: [],
+              operations: [{ id: 'apply-1', status: 'succeeded' }],
             }
           : { operationId: 'apply-1' },
     }))
@@ -277,6 +349,7 @@ describe('shared management console', () => {
     })
     pages.push(page)
     await flushPromises()
+    await page.get('select[aria-label="目标环境"]').setValue('friends')
     await page.get('form[aria-label="选择目标环境"]').trigger('submit')
     await flushPromises()
     expect(localEnvironment).toHaveBeenCalledWith({
@@ -338,7 +411,7 @@ describe('shared management console', () => {
     await flushPromises()
     const form = page.get('form[aria-label="安装环境包"]')
     if (source === 'npm') {
-      expect(button(page, '安装').attributes('disabled')).toBeDefined()
+      expect(button(page, '安装到本地客户端').attributes('disabled')).toBeDefined()
       await form.get('input[aria-label="npm 包名与版本"]').setValue(' @author/cup@1.0.0 ')
       await form.get('input[type="checkbox"]').setValue(true)
     } else {
@@ -346,14 +419,14 @@ describe('shared management console', () => {
       await flushPromises()
     }
     await form.get('input[aria-label="新环境标识"]').setValue('cup')
-    await button(page, source === 'file' ? '选择归档并安装' : '安装').trigger('click')
+    await button(page, source === 'file' ? '选择归档并安装到本地客户端' : '安装到本地客户端').trigger('click')
     await flushPromises()
     expect(page.find('form[aria-label="安装环境包"]').exists()).toBe(true)
     if (source === 'npm') expect(page.text()).toContain('环境声明无效')
-    expect(page.text()).not.toContain('环境包已安装。')
+    expect(page.text()).not.toContain('环境包已安装到本地客户端。')
     fail = false
     canceledFile = false
-    await button(page, source === 'file' ? '选择归档并安装' : '安装').trigger('click')
+    await button(page, source === 'file' ? '选择归档并安装到本地客户端' : '安装到本地客户端').trigger('click')
     await flushPromises()
     expect(localEnvironment).toHaveBeenCalledWith({
       action: 'install-recipe',
@@ -361,7 +434,7 @@ describe('shared management console', () => {
       allowDownload: source === 'npm',
       environmentId: 'cup',
     })
-    expect(page.text()).toContain('环境包已安装。')
+    expect(page.text()).toContain('环境包已安装到本地客户端。')
     expect(page.emitted('select')?.at(-1)).toEqual(['local/cup'])
     expect(localEnvironment.mock.calls.some(([input]) => input.action === 'select')).toBe(false)
   })

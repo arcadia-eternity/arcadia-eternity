@@ -114,7 +114,8 @@ type LocalEnvironmentRequest =
       name: string
       integrity: string
       targetId: string
-      expectedRevision: string
+      newEnvironmentName?: string
+      expectedRevision: string | null
     }
   | { action: 'import'; environmentId?: string; bundle: EnvironmentExport; allowDownload?: boolean }
   | { action: 'import-preview'; probe: EnvironmentImportProbe }
@@ -475,8 +476,26 @@ export class LocalEnvironments {
       origin && expectedRevision === null ? await origin.workspace.acquire(origin.id, 'copy-environment') : undefined
     let lease
     try {
+      let projectDirectory = seed?.directory ?? recipeDirectory ?? join(workspace.root, 'environments', environmentId)
+      const baseName = '@arcadia-eternity/data-pack-base'
+      const base = seed?.members?.find(member => member.name === baseName)
+      // A shipped base-only seed can reference its private archive. A new environment can use the
+      // host's exact base version directly, including when merging an offline Git package's lock.
+      if (
+        seed &&
+        base &&
+        this.#builtin?.workspace === origin?.workspace &&
+        Object.keys(seed.document.packages).every(name => name === baseName) &&
+        !seed.document.sources.length &&
+        base.resolved?.startsWith('file:candidates/') &&
+        (document.packages[baseName] === base.resolved || document.packages[baseName] === base.version) &&
+        Object.keys(document.packages).some(name => name !== baseName)
+      ) {
+        document = { ...document, packages: { ...document.packages, [baseName]: base.version } }
+        projectDirectory = join(workspace.root, 'environments', environmentId)
+      }
       lease = await this.library.prepareEnvironmentProject(document, {
-        projectDirectory: seed?.directory ?? recipeDirectory ?? join(workspace.root, 'environments', environmentId),
+        projectDirectory,
         signal,
         offline: allowDownload !== true,
         onProgress,
@@ -610,12 +629,22 @@ export class LocalEnvironments {
             if (input.action === 'save-member')
               return { packageId: await this.library.saveEnvironmentMember(source.directory, input.name, signal) }
             if (input.targetId === input.environmentId) throw fail('INVALID_REQUEST')
-            const target = await workspace.getDraft(input.targetId)
-            if (target.revision !== input.expectedRevision) throw fail('REVISION_CONFLICT')
+            const create = input.expectedRevision === null
+            if (
+              !/^[a-z0-9][a-z0-9_-]{0,79}$/.test(input.targetId) ||
+              (create && (!input.newEnvironmentName?.trim() || input.newEnvironmentName.length > 80))
+            )
+              throw fail('INVALID_REQUEST')
+            const target = create ? undefined : await workspace.getDraft(input.targetId)
+            if (!create && target?.revision !== input.expectedRevision) throw fail('REVISION_CONFLICT')
             const directory = join(workspace.root, 'staging', 'member-' + randomUUID())
-            await mkdir(directory)
+            const seed =
+              create && this.#builtin
+                ? await this.#builtin.workspace.acquire(this.#builtin.id, 'copy-environment')
+                : undefined
             try {
-              const targetDirectory = join(workspace.root, 'environments', input.targetId)
+              await mkdir(directory)
+              const targetDirectory = create ? seed?.directory : join(workspace.root, 'environments', input.targetId)
               const { archive } = await this.library.copyMember(
                 source.directory,
                 input.name,
@@ -623,18 +652,30 @@ export class LocalEnvironments {
                 directory,
                 signal,
               )
-              const document = {
-                ...target.document,
-                packages: { ...target.document.packages, [input.name]: 'file:' + archive },
-                sources: target.document.sources.filter(name => name !== input.name),
+              const base = target?.document ?? seed?.document
+              const document: EnvironmentDocument = {
+                schemaVersion: 2,
+                id: input.targetId,
+                name: target?.document.name ?? input.newEnvironmentName!,
+                rules: base?.rules ?? this.baseRules ?? { schemaVersion: 1 },
+                requires: base?.requires ?? {},
+                packages: { ...base?.packages, [input.name]: 'file:' + archive },
+                sources: (base?.sources ?? []).filter(name => name !== input.name),
               }
               return safeInstallation(
                 await workspace.prepareEnvironment(
-                  { environmentId: input.targetId, document, expectedRevision: target.revision, directory, signal },
+                  {
+                    environmentId: input.targetId,
+                    document,
+                    expectedRevision: input.expectedRevision,
+                    directory,
+                    signal,
+                  },
                   this.validate,
                 ),
               )
             } finally {
+              await seed?.release()
               await rm(directory, { recursive: true, force: true })
             }
           } finally {

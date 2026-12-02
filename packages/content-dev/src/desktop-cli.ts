@@ -27,12 +27,25 @@ export async function desktopCommand(args: string[], options: DesktopConnectionO
     options: {
       instance: { type: 'string' },
       id: { type: 'string' },
+      'new-environment': { type: 'string' },
       'allow-download': { type: 'boolean' },
       registry: { type: 'string' },
       refresh: { type: 'boolean' },
     },
   })
   const [group, operation, source] = positionals
+  const newId = values['new-environment']
+  if (
+    newId !== undefined &&
+    (values.id !== undefined ||
+      operation !== 'install' ||
+      !['packages', 'workshop'].includes(group) ||
+      !environmentId.test(newId) ||
+      newId === 'default')
+  )
+    throw new Error(usage)
+  if (group === 'packages' && operation === 'install' && !newId && !values.id)
+    throw new Error('Choose --id <environment-id> or --new-environment <new-id>.')
   if (group === 'workshop') return workshopCommand(values, positionals.slice(1), options)
   if (values.registry !== undefined || values.refresh) throw new Error(usage)
   const discovery = group === 'instances' && positionals.length === 1 && Object.keys(values).length === 0
@@ -42,10 +55,7 @@ export async function desktopCommand(args: string[], options: DesktopConnectionO
     ((group !== 'packages' && group !== 'environments') ||
       (installing ? positionals.length !== 3 : operation !== 'list' || positionals.length !== 2) ||
       (values.id !== undefined &&
-        (!installing ||
-          group !== 'environments' ||
-          !/^[a-z0-9][a-z0-9_-]{0,79}$/.test(values.id) ||
-          values.id === 'default')) ||
+        (!installing || !/^[a-z0-9][a-z0-9_-]{0,79}$/.test(values.id) || values.id === 'default')) ||
       (!installing && values['allow-download']))
   )
     throw new Error(usage)
@@ -65,6 +75,7 @@ export async function desktopCommand(args: string[], options: DesktopConnectionO
     source: await installSource(source, kind),
     offline: !values['allow-download'],
     ...(values.id && { environmentId: values.id }),
+    ...(values['new-environment'] && { newEnvironmentId: values['new-environment'] }),
   })
 }
 
@@ -79,7 +90,14 @@ interface WorkshopView {
 const environmentId = /^[a-z0-9][a-z0-9_-]{0,79}$/
 
 async function workshopCommand(
-  values: { instance?: string; id?: string; registry?: string; refresh?: boolean; 'allow-download'?: boolean },
+  values: {
+    'new-environment'?: string
+    instance?: string
+    id?: string
+    registry?: string
+    refresh?: boolean
+    'allow-download'?: boolean
+  },
   [operation, spec, ...extra]: string[],
   options: DesktopConnectionOptions,
 ) {
@@ -137,6 +155,7 @@ async function workshopCommand(
     name: spec.slice(0, at),
     version: spec.slice(at + 1),
     ...(values.id && { environmentId: values.id }),
+    ...(values['new-environment'] && { newEnvironmentId: values['new-environment'] }),
   })
 }
 

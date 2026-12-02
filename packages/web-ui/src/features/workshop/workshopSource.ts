@@ -53,6 +53,7 @@ export function workshopError(error: unknown) {
 }
 
 export interface WorkshopSource {
+  installTarget: 'browser' | 'desktop'
   canInstall: boolean
   canManageRegistries: boolean
   checkGit?(): Promise<boolean>
@@ -65,6 +66,7 @@ export interface WorkshopSource {
   removeRegistry(registry: string): Promise<void>
   install(
     input: Extract<WorkshopRequest, { action: 'install' }>,
+    destination?: BrowserInstallRequest['destination'],
   ): Promise<WorkshopInstallResult | { browserEnvironmentId: string }>
   updateOfficial?(version: string): Promise<{ packageId: string }>
 }
@@ -77,6 +79,7 @@ function desktopSource(api: NonNullable<NonNullable<typeof window.arcadiaDesktop
   }
   const registry = (id: string) => (id === 'official' ? {} : { registry: id })
   return {
+    installTarget: 'desktop',
     canInstall: true,
     canManageRegistries: true,
     checkGit: async () => (await call<{ gitAvailable: boolean }>({ action: 'git-status' })).gitAvailable,
@@ -123,7 +126,7 @@ function browserClient() {
   })
 }
 
-export async function installSelectedBrowserProject({ project, input }: BrowserInstallRequest) {
+export async function installSelectedBrowserProject({ project, input, destination }: BrowserInstallRequest) {
   const view = await browserClient().refresh()
   const target = resolveWorkshopTarget(view, input.name, input.version)
   if (
@@ -133,7 +136,7 @@ export async function installSelectedBrowserProject({ project, input }: BrowserI
   )
     throw new Error('WORKSHOP_VERSION_SOURCE_CHANGED')
   const { installBrowserProject } = await import('./browserInstall')
-  return installBrowserProject(view, target, input.environmentId)
+  return installBrowserProject(view, target, input.environmentId, destination)
 }
 
 function browserSource(): WorkshopSource {
@@ -161,6 +164,7 @@ function browserSource(): WorkshopSource {
     throw new Error(workshopError(error))
   }
   return {
+    installTarget: 'browser',
     canInstall: hasPreparedWebEnvironment() && typeof indexedDB !== 'undefined',
     canManageRegistries: false,
     registries: async () => [{ id: 'official', site: OFFICIAL_WORKSHOP_SITES[0], official: true }],
@@ -187,10 +191,10 @@ function browserSource(): WorkshopSource {
     preview: unsupported,
     addRegistry: unsupported,
     removeRegistry: unsupported,
-    async install(input) {
+    async install(input, destination) {
       const selected = current?.index.projects.find(project => project.name === input.name)
       if (!selected) throw new Error('WORKSHOP_PROJECT_UNKNOWN')
-      return openInstaller({ project: selected, input })
+      return openInstaller({ project: selected, input, destination })
     },
   }
 }

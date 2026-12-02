@@ -1,8 +1,11 @@
 import type { WorkshopProject } from '@arcadia-eternity/pack-loader/workshop'
 import type { WorkshopRequest } from '@/types/workshop'
 
+import type { PackageEnvironmentTarget } from '../content/packageTarget'
+
 export interface BrowserInstallRequest {
   input: Extract<WorkshopRequest, { action: 'install' }>
+  destination?: PackageEnvironmentTarget
   project: WorkshopProject
 }
 

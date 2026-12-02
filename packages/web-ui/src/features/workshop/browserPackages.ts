@@ -36,6 +36,7 @@ export interface BrowserPackage extends Omit<PackageRow, 'files'> {
   readJson(path: string): Promise<unknown>
 }
 export interface BrowserInstallation {
+  lockfile: string
   root: Manifest
   packages: Map<string, BrowserPackage>
   graph: WorkshopGraphPackage[]
@@ -48,8 +49,10 @@ export function withBrowserPackages<T>(
   target: WorkshopInstallTarget,
   baseVersion: string,
   use: (installation: BrowserInstallation) => Promise<T>,
+  additions: WorkshopInstallTarget[] = [],
+  previousLock?: string,
 ): Promise<T> {
-  const result = queue.then(() => install(view, target, baseVersion, use))
+  const result = queue.then(() => install(view, target, baseVersion, use, additions, previousLock))
   queue = result.then(
     () => {},
     () => {},
@@ -62,6 +65,8 @@ async function install<T>(
   target: WorkshopInstallTarget,
   baseVersion: string,
   use: (installation: BrowserInstallation) => Promise<T>,
+  additions: WorkshopInstallTarget[],
+  previousLock?: string,
 ) {
   if (!window.isSecureContext || !window.crossOriginIsolated)
     throw new Error('网页工坊安装需要 HTTPS 和跨源隔离，请检查站点的 COOP/COEP 响应头。')
@@ -74,6 +79,12 @@ async function install<T>(
     wc = undefined
   }
   async function prepare() {
+    if (
+      additions.some(
+        item => item.project.name === baseName && (item.project.source.type !== 'npm' || item.version !== baseVersion),
+      )
+    )
+      throw new Error('工坊版本或来源与网页内置基础包不符')
     const recipe =
       target.project.kind === 'environment' && target.project.source.type === 'npm'
         ? await fetchRegistryRecipe(target, signal)
@@ -96,12 +107,17 @@ async function install<T>(
           contents: JSON.stringify({
             target,
             baseVersion,
+            additions: additions.map(item => ({
+              name: item.project.name,
+              spec: workshopDependencySpec(item.project, item.version),
+            })),
             spec: workshopDependencySpec(target.project, target.version),
             resolved: recipe?.resolved,
           }),
         },
       },
     }
+    if (previousLock) inputs['previous-lock.json'] = { file: { contents: previousLock } }
     if (recipe) inputs.recipe = { directory: recipe.tree }
     await wc.mount(inputs)
     const process = await wc.spawn('node', ['tools/install.mjs'])
@@ -141,7 +157,19 @@ async function install<T>(
       }),
     )
     verifyWorkshopGraph(view, target, graph, { hostProvided: item => item.name === baseName })
-    return { root, packages, graph }
+    for (const item of additions) {
+      const row = packages.get('node_modules/' + item.project.name)
+      if (!row || (!row.manifest.arcadia && row.manifest.name !== baseName) || row.manifest.version !== item.version)
+        throw new Error('内容包身份不匹配：' + item.project.name)
+      verifyWorkshopGraph(
+        view,
+        item,
+        [{ name: row.manifest.name, version: row.manifest.version, resolved: row.resolved }, ...graph],
+        { hostProvided: member => member.name === baseName },
+      )
+    }
+    const lockfile = await wc.fs.readFile('project/package-lock.json', 'utf8')
+    return { root, packages, graph, lockfile }
   }
   try {
     const installation = await Promise.race([

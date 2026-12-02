@@ -81,11 +81,11 @@ test('owner exposes only list and installs through the personal library and orig
       },
       installNpm: async (...args) => {
         calls.push(args)
-        return 'npm-id'
+        return 'p'
       },
       installFile: async (...args) => {
         calls.push(args)
-        return 'file-id'
+        return 'p'
       },
     },
     environments: {
@@ -93,11 +93,11 @@ test('owner exposes only list and installs through the personal library and orig
         listCalls.push('environment')
         return {
           selectedEnvironmentId: 'cup',
-          environments: [{ document: { id: 'cup', name: 'Cup', secret: 'hidden' } }],
+          environments: [{ revision: 'r1', document: { id: 'cup', name: 'Cup', secret: 'hidden' } }],
         }
       },
-      request: async (input, { chooseRecipeArchive }) => {
-        calls.push([input, await chooseRecipeArchive()])
+      request: async (input, { chooseRecipeArchive } = {}) => {
+        calls.push([input, await chooseRecipeArchive?.()])
         return { operationId: 'work' }
       },
       waitForOperation: async id => {
@@ -116,14 +116,27 @@ test('owner exposes only list and installs through the personal library and orig
     selectedEnvironmentId: 'cup',
   })
   assert.deepEqual(listCalls, ['pack', 'environment'])
-  assert.deepEqual(await dispatch({ operation: 'install', kind: 'pack', source: { kind: 'npm', spec: 'one@1.0.0' } }), {
-    kind: 'pack',
-    id: 'npm-id',
-  })
-  assert.deepEqual(await dispatch({ operation: 'install', kind: 'pack', source: { kind: 'archive', file } }), {
-    kind: 'pack',
-    id: 'file-id',
-  })
+  assert.deepEqual(
+    await dispatch({
+      operation: 'install',
+      kind: 'pack',
+      environmentId: 'cup',
+      source: { kind: 'npm', spec: 'one@1.0.0' },
+    }),
+    {
+      kind: 'pack',
+      id: 'p',
+      environmentId: 'new-cup',
+    },
+  )
+  assert.deepEqual(
+    await dispatch({ operation: 'install', kind: 'pack', environmentId: 'cup', source: { kind: 'archive', file } }),
+    {
+      kind: 'pack',
+      id: 'p',
+      environmentId: 'new-cup',
+    },
+  )
   assert.deepEqual(
     await dispatch({
       operation: 'install',
@@ -136,29 +149,59 @@ test('owner exposes only list and installs through the personal library and orig
   )
   const zip = join(home, 'candidate.zip')
   await writeFile(zip, 'fixture')
-  assert.deepEqual(await dispatch({ operation: 'install', kind: 'pack', source: { kind: 'archive', file: zip } }), {
-    kind: 'pack',
-    id: 'file-id',
-  })
+  assert.deepEqual(
+    await dispatch({
+      operation: 'install',
+      kind: 'pack',
+      environmentId: 'cup',
+      source: { kind: 'archive', file: zip },
+    }),
+    {
+      kind: 'pack',
+      id: 'p',
+      environmentId: 'new-cup',
+    },
+  )
   await assert.rejects(
     dispatch({ operation: 'install', kind: 'environment', source: { kind: 'archive', file: zip } }),
     { code: 'INVALID_INSTALL_SOURCE' },
   )
+  const joinCall = [
+    {
+      action: 'add-package',
+      environmentId: 'cup',
+      expectedRevision: 'r1',
+      name: 'one',
+      version: '1.0.0',
+      allowDownload: false,
+    },
+    undefined,
+  ]
   assert.deepEqual(calls, [
     ['one@1.0.0', true],
+    joinCall,
     [await realpath(file), true],
+    joinCall,
     [
       { action: 'install-recipe', source: { kind: 'file' }, environmentId: 'new-cup', allowDownload: true },
       await realpath(file),
     ],
     [await realpath(zip), true],
+    joinCall,
   ])
   for (const input of [
+    { operation: 'install', kind: 'pack', source: { kind: 'npm', spec: 'one@1.0.0' } },
     { operation: 'uninstall' },
     { operation: 'select' },
-    { operation: 'install', kind: 'pack', source: { kind: 'npm', spec: 'one@latest' } },
+    { operation: 'install', kind: 'pack', environmentId: 'cup', source: { kind: 'npm', spec: 'one@latest' } },
     { operation: 'install', kind: 'environment', source: { kind: 'archive', file: 'relative.tgz' } },
-    { operation: 'install', kind: 'pack', source: { kind: 'npm', spec: 'one@1.0.0' }, select: true },
+    {
+      operation: 'install',
+      kind: 'pack',
+      environmentId: 'cup',
+      source: { kind: 'npm', spec: 'one@1.0.0' },
+      select: true,
+    },
   ])
     await assert.rejects(dispatch(input))
 })
@@ -242,7 +285,13 @@ test('running desktop advertises a private live target and retires it on shutdow
       home,
       profile: secondProfile,
       label: 'Second profile',
+      environments: {
+        snapshot: async () => ({ environments: [{ document: { id: 'friends', name: 'Friends' }, revision: 'r1' }] }),
+        request: async () => ({ operationId: 'join' }),
+        waitForOperation: async () => ({ document: { id: 'friends' }, environmentId: 'friends' }),
+      },
       library: {
+        list: async () => ({ packages: [{ id: 'installed', name: 'one', version: '1.0.0' }] }),
         installNpm: async (spec, offline) => {
           calls.push([spec, offline])
           return 'installed'
@@ -254,9 +303,15 @@ test('running desktop advertises a private live target and retires it on shutdow
       const targets = await desktopCommand(['instances'], options)
       assert.equal(targets.instances.length, 2)
       const secondId = targets.instances.find(item => item.label === 'Second profile').id
-      await assert.rejects(desktopCommand(['packages', 'install', 'one@1.0.0'], options), /Multiple desktop instances/)
+      await assert.rejects(
+        desktopCommand(['packages', 'install', 'one@1.0.0', '--id', 'friends'], options),
+        /Multiple desktop instances/,
+      )
       assert.deepEqual(calls, [])
-      const result = await desktopCommand(['packages', 'install', 'one@1.0.0', '--instance', secondId], options)
+      const result = await desktopCommand(
+        ['packages', 'install', 'one@1.0.0', '--id', 'friends', '--instance', secondId],
+        options,
+      )
       assert.ok(JSON.stringify(result).includes('installed'))
       assert.deepEqual(calls, [['one@1.0.0', true]])
     } finally {

@@ -84,7 +84,7 @@ const entries = computed(() =>
     environmentVersion: row.environmentVersion,
     name: name(row),
     key: sourceKey(row),
-    source: row.id.startsWith('workshop:') ? '创意工坊' : props.bundled ? '网页内置' : '服务器',
+    source: !props.bundled ? '服务器' : row.id.startsWith('workshop:') ? '此浏览器' : '网页内置',
   })),
 )
 watch(entries, rows => emit('catalog', rows), { immediate: true })

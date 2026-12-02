@@ -121,7 +121,7 @@ const commands: Command[] = [
       name: 'desktop ' + library + ' install',
       arguments:
         library === 'packages'
-          ? '<file.tgz|file.zip|name@version> [--instance <id>] [--allow-download]'
+          ? '<file.tgz|file.zip|name@version> (--id <existing-id> | --new-environment <new-id>) [--instance <id>] [--allow-download]'
           : '<file.tgz|name@version> [--instance <id>] [--allow-download] [--id <environment-id>]',
       target: 'desktop',
       description: 'Install into the selected Desktop library. Downloads require --allow-download.',
@@ -147,7 +147,8 @@ const commands: Command[] = [
   },
   {
     name: 'desktop workshop install',
-    arguments: '<name@version> [--registry <id>] [--id <environment-id>] [--instance <id>]',
+    arguments:
+      '<name@version> [--registry <id>] [--id <environment-id> | --new-environment <new-id>] [--instance <id>]',
     target: 'desktop',
     description: 'Install an exact version of a listed project from its Git or npm source.',
   },

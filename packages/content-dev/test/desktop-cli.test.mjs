@@ -112,30 +112,32 @@ test('routes archive and npm installations through the owner, honors offline def
   })
   const legacyArchive = join(directory, 'legacy.zip')
   await writeFile(legacyArchive, 'fixture')
-  await desktopCommand(['packages', 'install', legacyArchive], options)
+  await desktopCommand(['packages', 'install', legacyArchive, '--new-environment', 'fresh'], options)
   assert.deepEqual(calls.pop(), {
     operation: 'install',
     kind: 'pack',
     source: { kind: 'archive', file: legacyArchive },
+    newEnvironmentId: 'fresh',
     offline: true,
   })
   await assert.rejects(desktopCommand(['environments', 'install', legacyArchive], options), /\.tgz environment archive/)
   const npmWithArchiveSuffix = '@author/pack@1.0.0+bundle.zip'
-  await desktopCommand(['packages', 'install', npmWithArchiveSuffix], options)
+  await desktopCommand(['packages', 'install', npmWithArchiveSuffix, '--id', 'cup'], options)
   assert.deepEqual(calls.pop().source, { kind: 'npm', spec: npmWithArchiveSuffix })
   denied = true
   await assert.rejects(
-    desktopCommand(['packages', 'install', '@author/pack@1.0.2', '--allow-download'], options),
+    desktopCommand(['packages', 'install', '@author/pack@1.0.2', '--allow-download', '--id', 'cup'], options),
     /INSTALL_CANCELLED/,
   )
   assert.deepEqual(calls.pop(), {
     operation: 'install',
     kind: 'pack',
     source: { kind: 'npm', spec: '@author/pack@1.0.2' },
+    environmentId: 'cup',
     offline: false,
   })
-  await assert.rejects(desktopCommand(['packages', 'install', '@author/pack@latest'], options))
-  await assert.rejects(desktopCommand(['packages', 'install', archive, '--id', 'ignored'], options))
+  await assert.rejects(desktopCommand(['packages', 'install', '@author/pack@latest', '--id', 'cup'], options))
+  await assert.rejects(desktopCommand(['packages', 'install', archive], options))
   assert.equal(calls.length, 0)
 })
 
@@ -214,9 +216,14 @@ test('workshop commands read a verified index and install exact releases through
   const dispatch = playerLibraryRequest({
     id: owner.id,
     label: owner.label,
-    library: { list: async () => ({ packages: [] }) },
+    library: { list: async () => ({ packages: [{ id: 'pkg-1', name: '@demo/pets', version: '2.0.0' }] }) },
     environments: {
-      snapshot: async () => ({ environments: [] }),
+      snapshot: async () => ({ environments: [{ document: { id: 'cup', name: 'Cup' }, revision: 'draft' }] }),
+      request: async input => {
+        assert.equal(input.action, 'add-package')
+        assert.equal(input.expectedRevision, 'draft')
+        return { operationId: 'env-job' }
+      },
       async waitForOperation(id) {
         assert.equal(id, 'env-job')
         return { environmentId: 'cup', document: { id: 'cup', name: 'Cup' } }
@@ -244,6 +251,7 @@ test('workshop commands read a verified index and install exact releases through
                 official: false,
                 featured: false,
               },
+              { id: 'demo.pets', kind: 'package', name: '@demo/pets', source: { type: 'npm' } },
             ],
             revocations: [
               { name: '@demo/cup', version: '1.1.0', reason: 'broken', revokedAt: '2026-11-01T00:00:00.000Z' },
@@ -285,11 +293,12 @@ test('workshop commands read a verified index and install exact releases through
     name: 'Cup',
   })
   assert.deepEqual(workshop.pop(), { action: 'install', name: '@demo/cup', version: '1.0.0', environmentId: 'cup' })
-  assert.deepEqual(await desktopCommand(['workshop', 'install', '@demo/pets@2.0.0'], options), {
+  assert.deepEqual(await desktopCommand(['workshop', 'install', '@demo/pets@2.0.0', '--id', 'cup'], options), {
     kind: 'pack',
     id: 'pkg-1',
+    environmentId: 'cup',
   })
-  assert.deepEqual(workshop.pop(), { action: 'install', name: '@demo/pets', version: '2.0.0' })
+  assert.deepEqual(workshop.pop(), { action: 'install', name: '@demo/pets', version: '2.0.0', expectedSource: 'npm' })
   workshop.length = 0
   for (const args of [
     ['workshop', 'install'],

@@ -8,15 +8,10 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { fileURLToPath, pathToFileURL } from 'node:url'
 import { promisify } from 'node:util'
-import {
-  OFFICIAL_REGISTRY,
-  OFFICIAL_WORKSHOP_SITES,
-  parseExactPackageSpec,
-  WorkshopClient,
-} from '@arcadia-eternity/pack-loader/workshop'
+import { OFFICIAL_REGISTRY, OFFICIAL_WORKSHOP_SITES, WorkshopClient } from '@arcadia-eternity/pack-loader/workshop'
 
 const require = createRequire(import.meta.url)
-const DEMO = { title: '工坊投稿测试包', name: '@yuuinih/arcadia-workshop-demo', version: '0.2.0' }
+const pack = { title: '精灵王约瑟', name: '@arcadia-eternity/joseph-community', version: '0.1.1' }
 const PORT = 8443
 const memoryStore = () => {
   const states = new Map()
@@ -49,7 +44,7 @@ test(
       store: memoryStore(),
     }).refresh()
     assert.equal(official.freshness, 'fresh')
-    const listed = official.index.projects.find(project => project.name === DEMO.name)
+    const listed = official.index.projects.find(project => project.name === pack.name)
     assert.ok(listed)
     const site = `https://localhost:${PORT}/`
     let index = new Uint8Array()
@@ -153,16 +148,18 @@ test(
       await chooseRegistry(page)
       await page
         .getByRole('list', { name: '工坊项目' })
-        .getByRole('button', { name: new RegExp(DEMO.title) })
+        .getByRole('button', { name: new RegExp(pack.title) })
         .click()
-      const detail = page.getByRole('article', { name: DEMO.title })
+      const detail = page.getByRole('article', { name: pack.title })
       await expect(detail.getByText('官方', { exact: true })).toHaveCount(0)
       const versions = detail.getByRole('combobox', { name: '版本' })
       await expect(versions).toBeEnabled()
       await detail.locator('.version-select').click()
-      await page.getByRole('option', { name: DEMO.version, exact: true }).click()
-      await detail.getByRole('button', { name: '安装', exact: true }).click()
-      await expect(detail.getByText(`已安装 ${DEMO.title} ${DEMO.version}`)).toBeVisible({ timeout: 240000 })
+      await page.getByRole('option', { name: pack.version, exact: true }).click()
+      await detail.getByRole('combobox', { name: '目标环境' }).selectOption('+')
+      await detail.getByRole('textbox', { name: '新环境名称' }).fill('社区测试')
+      await detail.getByRole('button', { name: '创建并加入', exact: true }).click()
+      await expect(detail.getByText(`${pack.title} 已加入本地客户端环境「社区测试」`)).toBeVisible({ timeout: 240000 })
       await page.keyboard.press('Escape')
 
       // The index offline: the cache still lists projects but cannot authorize an install.
@@ -171,38 +168,20 @@ test(
       await expect(page.getByRole('alert').filter({ hasText: '已显示离线缓存' })).toBeVisible()
       await page
         .getByRole('list', { name: '工坊项目' })
-        .getByRole('button', { name: new RegExp(DEMO.title) })
+        .getByRole('button', { name: new RegExp(pack.title) })
         .click()
-      await expect(detail.getByRole('button', { name: '安装', exact: true })).toBeDisabled()
+      await expect(detail.getByRole('button', { name: '加入环境', exact: true })).toBeDisabled()
       const offline = await workshop(page, {
         action: 'install',
         registry: 'local-community',
-        name: DEMO.name,
-        version: DEMO.version,
+        name: pack.name,
+        version: pack.version,
       })
       assert.match(JSON.stringify(offline), /WORKSHOP_INDEX_STALE/)
       await page.keyboard.press('Escape')
 
-      // Copy the default environment and add the installed package to it.
-      await page.goto(origin + '/environments?target=local')
-      await page.getByRole('button', { name: '复制环境', exact: true }).click()
-      await page.getByRole('button', { name: '保存并应用', exact: true }).click()
-      await expect
-        .poll(async () => (await snapshot(page)).operations.find(job => job.kind === 'environment.apply')?.status)
-        .toBe('succeeded')
-      const library = await page.evaluate(() => window.arcadiaDesktop.listContentPackages())
-      const installed = library.packages.find(item => item.name === DEMO.name)
-      assert.ok(installed)
-      const dependency = parseExactPackageSpec(installed.source.spec)?.source
-      assert.ok(dependency)
-      const copy = (await snapshot(page)).environments.find(item => !item.builtin)
-      const added = await page.evaluate(input => window.arcadiaDesktop.localEnvironment(input), {
-        action: 'add-package',
-        environmentId: copy.document.id,
-        expectedRevision: copy.revision,
-        name: DEMO.name,
-        version: dependency,
-      })
+      const copy = (await snapshot(page)).environments.find(item => item.document.name === '社区测试')
+      assert.ok(copy.document.packages[pack.name])
       const waitFor = async (operationId: string) => {
         await expect
           .poll(async () => (await snapshot(page)).operations.find(job => job.id === operationId)?.status, {
@@ -211,16 +190,15 @@ test(
           .not.toMatch(/^(queued|running)$/)
         return (await snapshot(page)).operations.find(job => job.id === operationId)
       }
-      assert.equal((await waitFor(added.result.operationId)).status, 'succeeded')
 
       // The index revokes the installed version.
-      publish([{ name: DEMO.name, version: DEMO.version, reason: '本地撤销验收', revokedAt: new Date().toISOString() }])
+      publish([{ name: pack.name, version: pack.version, reason: '本地撤销验收', revokedAt: new Date().toISOString() }])
       await start()
       await page.goto(origin + '/workshop')
       await chooseRegistry(page)
       await page.getByRole('button', { name: '刷新', exact: true }).click()
       await expect(
-        page.getByRole('alert').filter({ hasText: `${DEMO.name} ${DEMO.version} 已撤销 · 本地撤销验收` }),
+        page.getByRole('alert').filter({ hasText: `${pack.name} ${pack.version} 已撤销 · 本地撤销验收` }),
       ).toBeVisible()
 
       // Committing the environment again is refused and leaves the previous revision in place.
