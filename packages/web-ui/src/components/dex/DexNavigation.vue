@@ -1,16 +1,20 @@
 <template>
-  <div class="mb-4 overflow-x-auto">
-    <ElRadioGroup :model-value="activeTab" aria-label="图鉴分类" class="flex-nowrap!" @update:model-value="choose">
-      <ElRadioButton v-for="tab in tabs" :key="tab.key" :value="tab.key">
-        <span class="inline-flex items-center gap-1.5"
-          ><component :is="tab.icon" class="size-4" />{{ tab.label }} ({{ tab.count }})</span
-        >
-      </ElRadioButton>
-    </ElRadioGroup>
-  </div>
+  <nav aria-label="图鉴分类" class="grid w-full grid-cols-4 gap-1 sm:flex sm:w-auto">
+    <button
+      v-for="tab in tabs"
+      :key="tab.key"
+      type="button"
+      :aria-pressed="tab.key === activeTab"
+      class="flex flex-col items-center justify-center gap-1.5 rounded-md px-1 py-2 text-xs sm:flex-row sm:text-sm font-semibold sm:px-3"
+      :class="tab.key === activeTab ? 'bg-teal-800 text-white' : 'text-slate-700 hover:bg-slate-200'"
+      @click="emit('update:activeTab', tab.key)"
+    >
+      <component :is="tab.icon" class="size-4" />{{ tab.label }}
+      <span class="hidden text-xs tabular-nums sm:inline">{{ tab.count }}</span>
+    </button>
+  </nav>
 </template>
 <script setup lang="ts">
-import { ElRadioButton, ElRadioGroup } from 'element-plus'
 import { computed } from 'vue'
 import { useGameDataStore } from '@/stores/gameData'
 import { useTranslation } from 'i18next-vue'
@@ -53,8 +57,4 @@ const tabs = computed(() => [
     count: gameDataStore.elementCatalog.elements.length,
   },
 ])
-function choose(value: string | number | boolean | undefined) {
-  const tab = tabs.value.find(item => item.key === value)
-  if (tab) emit('update:activeTab', tab.key)
-}
 </script>

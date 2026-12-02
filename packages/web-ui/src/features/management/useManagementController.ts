@@ -130,6 +130,7 @@ export function useManagementController(
     'environment.apply': '保存并应用',
     'binding.reload': '重新加载环境',
     'environment.import': '导入环境',
+    'workshop.install': '安装工坊项目到服务器',
     'environment.export': '导出环境',
     'server.backup': '服务器备份',
     'battle.terminate': '终止对战',

@@ -6,12 +6,14 @@ import type { IBattleSystem } from '@arcadia-eternity/interface'
 
 const context = vi.hoisted(() => ({
   failInitialization: false,
+  active: false,
   query: {} as Record<string, string>,
   whenReady: vi.fn(async () => {}),
   stop: vi.fn(async () => {}),
   restore: vi.fn(),
-  replace: vi.fn(async () => {
-    throw new Error('navigation failed')
+  push: vi.fn(),
+  replace: vi.fn(async (to: { name: string }) => {
+    if (to.name === 'Battle') throw new Error('navigation failed')
   }),
   battle: {
     battleInterface: null as IBattleSystem | null,
@@ -22,7 +24,7 @@ const context = vi.hoisted(() => ({
 }))
 vi.mock('vue-router', () => ({
   useRoute: () => ({ query: context.query }),
-  useRouter: () => ({ replace: context.replace }),
+  useRouter: () => ({ replace: context.replace, push: context.push }),
   isNavigationFailure: () => false,
 }))
 vi.mock('@/stores/battle', () => ({ useBattleStore: () => context.battle }))
@@ -35,10 +37,11 @@ vi.mock('@/stores/gameData', () => ({
 vi.mock('@/components/team/TeamEditor.vue', () => ({ default: { props: ['delegate'], template: '<div />' } }))
 vi.mock('@/utils/basicTeamValidation', () => ({ validateBasicTeam: () => [] }))
 vi.mock('@/services/authorPreview', () => ({
+  configureAuthorPreview: vi.fn(),
   loadAuthorPreviewSetup: async () => ({
     content: { species: [], skills: [], marks: [] },
     players: [0, 1].map(side => ({ id: String(side).repeat(21), name: `Side ${side}`, team: [] })),
-    active: false,
+    active: context.active,
     teams: [],
     draftKey: 'browser-project',
     candidate: { environmentId: 'named-cli-preview', environmentConfigVersion: 'prepared-config-hash' },
@@ -64,6 +67,11 @@ afterEach(() => {
 beforeEach(() => {
   vi.clearAllMocks()
   localStorage.clear()
+  context.failInitialization = false
+  context.active = false
+  context.stop.mockImplementation(async () => {
+    context.active = false
+  })
   context.query = { endpoint: 'http://127.0.0.1:8123/' + 'a'.repeat(48), resume: 'true' }
   context.battle.battleInterface = null
   context.battle.initBattle.mockImplementation(async (system: IBattleSystem) => {
@@ -78,6 +86,7 @@ beforeEach(() => {
 it.each([true, false])(
   'releases the owned battle after a failed handoff (initialization=%s)',
   async failInitialization => {
+    context.active = true
     context.failInitialization = failInitialization
     const wrapper = mount(AuthorPreviewPage)
     try {
@@ -89,13 +98,30 @@ it.each([true, false])(
       expect(context.restore).toHaveBeenCalledOnce()
       expect(context.battle.resetBattleWithoutSurrender).toHaveBeenCalledOnce()
       expect(context.battle.battleInterface).toBeNull()
+      expect(wrapper.get('button.start').text()).toContain('开始对战')
     } finally {
       wrapper.unmount()
     }
   },
 )
 
+it('returns an expired battle link to setup and keeps setup in history on the next launch', async () => {
+  const wrapper = mount(AuthorPreviewPage)
+  try {
+    await flushPromises()
+    expect(context.battle.initBattle).not.toHaveBeenCalled()
+    expect(context.replace).toHaveBeenCalledWith({ name: 'AuthorPreview', query: { endpoint: context.query.endpoint } })
+    delete context.query.resume
+    await wrapper.get('button.start').trigger('click')
+    await flushPromises()
+    expect(context.push).toHaveBeenCalledWith({ name: 'Battle', query: { authorPreview: context.query.endpoint } })
+  } finally {
+    wrapper.unmount()
+  }
+})
+
 it('isolated previews skip base content loading and return to the existing editor on failure', async () => {
+  context.active = true
   const returnToEditor = vi.fn()
   window.arcadiaAuthorPreview = {
     returnToEditor,

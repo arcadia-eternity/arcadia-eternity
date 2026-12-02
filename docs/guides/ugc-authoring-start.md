@@ -29,7 +29,7 @@ arcadia-content desktop environments install ./singles-cup.tgz --instance INSTAN
 arcadia-content desktop environments list --instance INSTANCE_ID
 ```
 
-资料包使用 `desktop packages install` 和 `desktop packages list`。安装源支持本地 `.tgz` 或精确 npm 版本，资料包也支持桌面端已有的 `.zip` 格式。默认使用离线物料，允许下载时加 `--allow-download`。客户端沿用已有的安装确认和效果执行授权。新环境安装后可在客户端环境列表中选择。
+资料包使用 `desktop packages install`，通过 `--id <已有环境 ID>` 加入已有环境，或通过 `--new-environment <新 ID>` 创建并加入。用 `desktop environments list` 查看环境。安装源支持本地 `.tgz` 或精确 npm 版本，资料包也支持桌面端已有的 `.zip` 格式。默认使用离线物料，允许下载时加 `--allow-download`。客户端沿用已有的安装确认和效果执行授权。新环境安装后可在客户端环境列表中选择。
 
 ## 用已安装的环境对战和开服
 

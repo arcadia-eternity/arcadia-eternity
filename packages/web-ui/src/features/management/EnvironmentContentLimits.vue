@@ -1,16 +1,50 @@
 <script setup lang="ts">
+import { computed } from 'vue'
+import { speciesNamespace } from '@arcadia-eternity/const'
 import { ElButton, ElCard, ElFormItem } from 'element-plus'
 import type { EnvironmentRules, ManagedEnvironmentDocument } from '@arcadia-eternity/protocol'
 import EnvironmentIdList from './EnvironmentIdList.vue'
 import type { ReferenceOptions } from './environmentReferences'
 
 const rules = defineModel<ManagedEnvironmentDocument['rules']>({ required: true })
-const props = defineProps<{ options: ReferenceOptions; resolved?: EnvironmentRules }>()
+const props = defineProps<{
+  options: ReferenceOptions
+  packages: readonly { name: string; namespace?: string }[]
+  resolved?: EnvironmentRules
+}>()
 const labels = { species: '精灵', skills: '技能', marks: '印记' }
 const sides = { allow: '允许名单', deny: '禁止名单' }
 type Kind = keyof typeof labels
 type Side = keyof typeof sides
 
+type SpeciesLimit = NonNullable<ManagedEnvironmentDocument['rules']['speciesLimits']>[number]
+const packageOptions = computed(() => {
+  const names = new Map(
+    props.options.species.map(({ value }) => {
+      const namespace = speciesNamespace(value)
+      return [namespace, namespace] as const
+    }),
+  )
+  for (const pkg of props.packages) {
+    if (pkg.namespace) names.set(pkg.namespace, pkg.name + ' · ' + pkg.namespace)
+  }
+  return Array.from(names, ([value, label]) => ({ value, label }))
+})
+function setLimits(limits: SpeciesLimit[]) {
+  const next = { ...rules.value }
+  if (limits.length) {
+    next.schemaVersion = 2
+    next.speciesLimits = limits
+  } else delete next.speciesLimits
+  rules.value = next
+}
+function restrictPackages(namespaces: string[]) {
+  const previous = rules.value.speciesLimits ?? []
+  setLimits(namespaces.map(namespace => previous.find(row => row.namespace === namespace) ?? { namespace, allow: [] }))
+}
+function setExceptions(namespace: string, allow: string[]) {
+  setLimits((rules.value.speciesLimits ?? []).map(row => (row.namespace === namespace ? { namespace, allow } : row)))
+}
 function update(side: Side, kind: Kind, ids?: string[]) {
   const next = { ...rules.value }
   const lists: Partial<Record<Kind, string[]>> = { ...next[side] }
@@ -41,6 +75,26 @@ function emptyLabel(side: Side, kind: Kind) {
     <template #header
       ><h4>{{ name }}</h4></template
     >
+    <div v-if="kind === 'species'" class="package-limits">
+      <ElFormItem label="限制参赛的来源包">
+        <EnvironmentIdList
+          aria-label="限制参赛的来源包"
+          :model-value="rules.speciesLimits?.map(row => row.namespace)"
+          :options="packageOptions"
+          placeholder="选择包或输入命名空间"
+          @update:model-value="restrictPackages"
+        />
+      </ElFormItem>
+      <ElFormItem v-for="row in rules.speciesLimits" :key="row.namespace" :label="row.namespace + ' 可参赛的精灵'">
+        <EnvironmentIdList
+          :aria-label="row.namespace + ' 可参赛的精灵'"
+          :model-value="row.allow"
+          :options="options.species.filter(item => speciesNamespace(item.value) === row.namespace)"
+          placeholder="全包禁赛，可添加例外"
+          @update:model-value="ids => setExceptions(row.namespace, ids)"
+        />
+      </ElFormItem>
+    </div>
     <div class="limit-lists">
       <ElFormItem v-for="(label, side) in sides" :key="side" :label="label">
         <EnvironmentIdList
@@ -67,6 +121,9 @@ function emptyLabel(side: Side, kind: Kind) {
 </template>
 
 <style scoped>
+.package-limits {
+  margin-bottom: 16px;
+}
 .limit-lists {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 16rem), 1fr));

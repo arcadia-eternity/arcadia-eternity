@@ -9,3 +9,8 @@ interface ImportMetaEnv {
   readonly VITE_MAX_QUEUED_BATTLES?: string
   readonly VITE_BATTLE_QUEUE_TIMEOUT_MS?: string
 }
+
+declare module 'virtual:workshop-runtime-url' {
+  const url: string
+  export default url
+}

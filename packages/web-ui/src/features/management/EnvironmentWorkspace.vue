@@ -29,7 +29,7 @@ import './managementStyles'
 import {
   assertRuleContentReferences,
   indexRuleContent,
-  prepareEnvironmentRules,
+  previewEnvironmentRules,
   resolveEnvironmentMechanics,
 } from '@arcadia-eternity/content-sdk/environment-rules'
 import { resolveEnvironmentTeam, skillSlotsSchema } from '@arcadia-eternity/const'
@@ -212,7 +212,7 @@ const matchingInstallation = computed(() => draftContent.value.installation)
 const previewCatalog = computed(() => draftContent.value.catalog)
 function previewRules(rules: ManagedEnvironmentDocument['rules']) {
   try {
-    return { value: prepareEnvironmentRules(rules) }
+    return { value: previewEnvironmentRules(rules) }
   } catch (error) {
     return { issue: rulePreviewIssue(error) }
   }
@@ -788,6 +788,7 @@ function save() {
                 <EnvironmentContentLimits
                   v-model="document.rules"
                   :options="referenceOptions"
+                  :packages="draftContent.packages"
                   :resolved="resolvedRules"
                 />
                 <EnvironmentConstraintFields v-model="document.rules" :options="referenceOptions" />

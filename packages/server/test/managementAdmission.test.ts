@@ -122,6 +122,10 @@ it('applies publication and team policy to socket admissions, preserving earlier
   const { app, user, room, url } = await fixture()
   const first = await room()
   const id = app.environments.descriptor().id
+  const { rules } = app.environments.prepareRules(id, {
+    schemaVersion: 2,
+    speciesLimits: [{ namespace: 'base', allow: [] }],
+  })
   app.environments.setPublication(
     [
       {
@@ -129,13 +133,15 @@ it('applies publication and team policy to socket admissions, preserving earlier
         enabled: true,
         public: true,
         matchmaking: false,
-        rules: { schemaVersion: 1, deny: { species: [team[0].species] } },
+        rules,
       },
     ],
     id,
   )
   const published = await (await fetch(url + '/api/v1/environments')).json()
   expect(published.environments).toContainEqual(expect.objectContaining({ id, matchmakingEnabled: false }))
+  const publishedRules = published.environments.find((entry: { id: string }) => entry.id === id).rules
+  expect(publishedRules).toEqual({ schemaVersion: 2, deny: { species: expect.arrayContaining([team[0].species]) } })
   const visitor = await user()
   expect(await ack(visitor.socket, 'joinMatchmaking', { playerSchema: { team } })).toMatchObject({
     status: 'ERROR',

@@ -161,6 +161,7 @@ const text = (value: unknown, max = 128): string => {
 }
 interface WorkshopInstallInput {
   target: WorkshopTarget
+  newEnvironmentName?: string
   environmentId?: string
   expectedRevision?: string | null
 }
@@ -168,6 +169,7 @@ const workshopInput = (value: Record<string, unknown>): WorkshopInstallInput => 
   const target = object(value.target)
   return {
     target: { registry: text(target.registry, 64), name: text(target.name, 214), version: text(target.version, 256) },
+    ...(value.newEnvironmentName !== undefined && { newEnvironmentName: text(value.newEnvironmentName, 80) }),
     ...(value.environmentId !== undefined && { environmentId: text(value.environmentId, 80) }),
     ...(value.expectedRevision !== undefined && {
       expectedRevision: value.expectedRevision === null ? null : text(value.expectedRevision),
@@ -845,7 +847,9 @@ export class ManagementService {
         ...(this.transfers ? ['workspace.transfers'] : []),
         ...(this.backups ? ['server.backup'] : []),
         ...(this.options.workshop ? ['workspace.workshop'] : []),
-        ...(this.options.workshop?.installEnabled ? ['workspace.workshop.install'] : []),
+        ...(this.options.workshop?.installEnabled
+          ? ['workspace.workshop.install', 'workspace.workshop.create-environment']
+          : []),
       ],
       isAdministrator: actor ? await this.auth.isAdministrator(actor) : false,
       resourceRestrictions: [],
@@ -941,8 +945,8 @@ export class ManagementService {
     )
   }
   /**
-   * Install an exact version of a listed project from its declared source. A package joins an existing environment
-   * at that version; an environment recipe creates a new environment. The host's acquisition and execution policies
+   * Install an exact version of a listed project from its declared source. A package joins the chosen environment, optionally creating it.
+   * An environment recipe creates its own environment. The host's acquisition and execution policies
    * still apply unchanged.
    */
   private async installWorkshop(actor: ManagementActor, request: ManagementRequest, input: WorkshopInstallInput) {
@@ -966,32 +970,65 @@ export class ManagementService {
       const prepare =
         this.options.prepareEnvironment ?? this.options.workspace.prepareEnvironment.bind(this.options.workspace)
       if (resolved.target.project.kind === 'package') {
-        if (!environmentId || input.expectedRevision === undefined || input.expectedRevision === null)
-          fail('WORKSHOP_ENVIRONMENT_REQUIRED')
+        if (!environmentId) fail('WORKSHOP_ENVIRONMENT_REQUIRED')
         await authorize(environmentId!)
-        const change = await resolveEnvironmentPackageChange(this.options.workspace, {
-          environmentId: environmentId!,
-          expectedRevision: input.expectedRevision!,
-          name: resolved.target.project.name,
-          action: 'add-package',
-          version: resolved.spec,
-        })
-        const installation = await prepare(
-          {
-            environmentId: environmentId!,
-            document: change.document,
-            expectedRevision: change.expectedRevision,
-            projectDirectory: await this.options.resolveProject?.(environmentId!),
-            signal: ctx.signal,
-            onProgress: progress => ctx.progress(progress),
-            beforeCommit: () => authorize(environmentId!),
-          },
-          verify,
-        )
-        await this.reconcile()
-        return safeInstallation(installation)
+        const pkg = resolved.target.project.name
+        const create = input.newEnvironmentName !== undefined
+        if (create ? input.expectedRevision !== null : !input.expectedRevision) fail('WORKSHOP_ENVIRONMENT_REQUIRED')
+        const seedId =
+          this.options.workspace.builtinEnvironmentAliases?.default ??
+          this.options.builtinEnvironmentId ??
+          this.options.workspace.builtinEnvironmentIds?.default
+        const seed = create && seedId ? await this.options.workspace.acquire(seedId, 'copy-environment') : undefined
+        try {
+          const base = seed?.document
+          const document = create
+            ? normalizeEnvironmentDocument({
+                ...base,
+                schemaVersion: 2,
+                id: environmentId,
+                name: input.newEnvironmentName,
+                packages: { ...base?.packages, [pkg]: resolved.spec },
+                sources: (base?.sources ?? ['@arcadia-eternity/data-pack-base']).filter(name => name !== pkg),
+                rules: base?.rules ?? {
+                  schemaVersion: 2,
+                  mechanics: { timer: { enabled: false }, teamSelection: { enabled: false } },
+                },
+                requires: base?.requires ?? {},
+              })
+            : (
+                await resolveEnvironmentPackageChange(this.options.workspace, {
+                  environmentId: environmentId!,
+                  expectedRevision: input.expectedRevision!,
+                  name: pkg,
+                  action: 'add-package',
+                  version: resolved.spec,
+                })
+              ).document
+          const installation = await prepare(
+            {
+              environmentId: environmentId!,
+              document,
+              expectedRevision: create ? null : input.expectedRevision!,
+              seedDirectory: seed?.directory,
+              projectDirectory: create ? undefined : await this.options.resolveProject?.(environmentId!),
+              signal: ctx.signal,
+              onProgress: progress => ctx.progress(progress),
+              beforeCommit: () => authorize(environmentId!),
+            },
+            verify,
+          )
+          await this.reconcile()
+          return safeInstallation(installation)
+        } finally {
+          await seed?.release()
+        }
       }
-      if (input.expectedRevision !== undefined && input.expectedRevision !== null) fail('INVALID_REQUEST')
+      if (
+        input.newEnvironmentName !== undefined ||
+        (input.expectedRevision !== undefined && input.expectedRevision !== null)
+      )
+        fail('INVALID_REQUEST')
       await ctx.progress({ stage: 'acquiring' })
       const recipe = await workshop.acquireEnvironment(resolved, ctx.signal)
       try {
@@ -1267,7 +1304,7 @@ export class ManagementService {
           })
         }
         if (method === 'POST' && parts.length === 4 && parts[3] === 'install') {
-          const allowed = ['registry', 'name', 'version', 'environmentId', 'expectedRevision']
+          const allowed = ['registry', 'name', 'version', 'environmentId', 'expectedRevision', 'newEnvironmentName']
           if (Object.keys(input).some(key => !allowed.includes(key))) fail('INVALID_REQUEST')
           return this.installWorkshop(actor, request, {
             target: {
@@ -1276,6 +1313,7 @@ export class ManagementService {
               version: text(input.version, 256),
             },
             ...(input.environmentId !== undefined && { environmentId: text(input.environmentId, 80) }),
+            ...(input.newEnvironmentName !== undefined && { newEnvironmentName: text(input.newEnvironmentName, 80) }),
             ...(input.expectedRevision !== undefined && {
               expectedRevision: input.expectedRevision === null ? null : text(input.expectedRevision),
             }),

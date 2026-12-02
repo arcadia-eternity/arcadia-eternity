@@ -21,29 +21,63 @@ on:
         type: boolean
         default: false
 permissions: {}
+concurrency:
+  group: release-pack-${{ github.ref }}
+  cancel-in-progress: false
 jobs:
+  prepare:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    outputs:
+      source: ${{ steps.version.outputs.source }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - name: Select the release version
+        id: version
+        env:
+          SOURCE_COMMIT: ${{ inputs.source_commit }}
+          EXPECTED_INTEGRITY: ${{ inputs.expected_integrity }}
+        run: |
+          test "$GITHUB_REF_TYPE" = branch && test "$GITHUB_REF_NAME" != release || { echo "::error::Run from the source branch."; exit 1; }
+          test -f package-lock.json || { echo "::error::Commit package-lock.json before releasing."; exit 1; }
+          source=$(git rev-parse HEAD)
+          test -z "$SOURCE_COMMIT" || test "$source" = "$SOURCE_COMMIT" || { echo "::error::The source branch moved after verification."; exit 1; }
+          version=$(node -p 'require("./package.json").version')
+          existing=$(git ls-remote --refs origin "refs/tags/v$version")
+          if [ -n "$existing" ]; then
+            if [ -n "$SOURCE_COMMIT$EXPECTED_INTEGRITY" ]; then
+              echo "::error::v$version is already released. Raise the version and verify the new archive."
+              exit 1
+            fi
+            npm version patch --no-git-tag-version --ignore-scripts
+            version=$(node -p 'require("./package.json").version')
+            existing=$(git ls-remote --refs origin "refs/tags/v$version")
+            test -z "$existing" || { echo "::error::v$version is also released. Set an unused version on the source branch."; exit 1; }
+            git config user.name "github-actions[bot]"
+            git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+            git add -- package.json package-lock.json
+            git commit -m "Bump version to $version"
+            git push origin "HEAD:$GITHUB_REF"
+            source=$(git rev-parse HEAD)
+          fi
+          echo "source=$source" >> "$GITHUB_OUTPUT"
   verify:
+    needs: prepare
     runs-on: ubuntu-latest
     permissions:
       contents: read
     steps:
       - uses: actions/checkout@v4
         with:
+          ref: ${{ needs.prepare.outputs.source }}
           persist-credentials: false
       - uses: actions/setup-node@v4
         with:
           node-version: '24'
-      - name: Check source and version
-        env:
-          SOURCE_COMMIT: ${{ inputs.source_commit }}
-        run: |
-          test "$GITHUB_REF_TYPE" = branch || { echo "::error::Run this workflow from the source branch, not a tag."; exit 1; }
-          test -z "$SOURCE_COMMIT" || test "$(git rev-parse HEAD)" = "$SOURCE_COMMIT" || { echo "::error::The branch moved after the desktop verified it."; exit 1; }
-          tag="v$(node -p 'require("./package.json").version')"
-          test -z "$(git ls-remote --tags origin "refs/tags/$tag")" || { echo "::error::$tag is already released. Raise the version first."; exit 1; }
-      - name: Require a committed lockfile
-        run: |
-          test -f package-lock.json || { echo "::error::Commit package-lock.json. Generate it with npm install --package-lock-only --ignore-scripts, or 更新 npm 锁文件 in the desktop release view."; exit 1; }
       - run: npm ci --ignore-scripts
       - name: Build and verify release archive
         env:
@@ -55,12 +89,14 @@ jobs:
           path: release-output/
           if-no-files-found: error
   release:
-    needs: verify
+    needs: [prepare, verify]
     runs-on: ubuntu-latest
     permissions:
       contents: write
     steps:
       - uses: actions/checkout@v4
+        with:
+          ref: ${{ needs.prepare.outputs.source }}
       - uses: actions/setup-node@v4
         with:
           node-version: '24'

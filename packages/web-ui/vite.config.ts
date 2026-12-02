@@ -13,6 +13,7 @@ import tailwindcss from '@tailwindcss/vite'
 import { execSync } from 'node:child_process'
 import { existsSync, readdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { buildWebContent } from './scripts/build-web-content.mjs'
+import { workshopRuntimePlugin } from './scripts/workshop-runtime.ts'
 import { ruffleRuntimeHashes } from './scripts/ruffle-runtime.ts'
 
 const configDir = import.meta.dirname
@@ -82,6 +83,12 @@ export default defineConfig(async ({ mode }): Promise<UserConfig> => {
       exclude: ['seer2-pet-animator'],
     },
     build: {
+      rolldownOptions: {
+        input: {
+          main: path.resolve(configDir, 'index.html'),
+          workshopInstaller: path.resolve(configDir, 'workshop-install.html'),
+        },
+      },
       assetsInlineLimit: (filePath, content) => {
         // 对于SWF文件，永远不内联
         if (filePath.endsWith('.swf')) {
@@ -97,6 +104,7 @@ export default defineConfig(async ({ mode }): Promise<UserConfig> => {
     },
     assetsInclude: ['**/*.swf'], // 确保SWF文件被识别为资源
     plugins: [
+      workshopRuntimePlugin(),
       {
         name: 'arcadia-web-content',
         configureServer(server) {

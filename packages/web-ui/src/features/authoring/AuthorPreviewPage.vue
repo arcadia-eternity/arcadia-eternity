@@ -315,7 +315,8 @@ async function launch(reconfigure = false) {
       return
     }
     transferred = true
-    const result = await router.replace({ name: 'Battle', query: { authorPreview: endpoint } })
+    const destination = { name: 'Battle', query: { authorPreview: endpoint } }
+    const result = route.query.resume === 'true' ? await router.replace(destination) : await router.push(destination)
     if (isNavigationFailure(result)) {
       transferred = false
       throw new Error('无法进入战斗，请重试。')
@@ -338,13 +339,18 @@ onMounted(async () => {
   })
   try {
     if (!window.arcadiaAuthorPreview) await data.whenReady()
-    // Refreshing a running battle reconnects directly; opening a debug window starts at setup.
-    if (route.query.resume === 'true') {
-      await launch()
-      return
-    }
-    const setup = await loadAuthorPreviewSetup(endpoint)
+    let setup = await loadAuthorPreviewSetup(endpoint)
     if (disposed) return
+    if (route.query.resume === 'true') {
+      if (setup.active) {
+        await launch()
+        if (disposed || transferred || window.arcadiaAuthorPreview) return
+        setup = await loadAuthorPreviewSetup(endpoint)
+        if (disposed) return
+      }
+      await router.replace({ name: 'AuthorPreview', query: { endpoint } })
+      if (disposed) return
+    }
     restoreSetup = data.useLocalBattleContent(setup.content, {
       environmentId: setup.candidate.environmentId,
       rules: setup.rules,
@@ -882,13 +888,6 @@ onBeforeUnmount(() => {
   gap: 8px;
   font-size: 12px;
 }
-.debug-setup :is(input, select, textarea) {
-  border: 1px solid #cbd5e1;
-  border-radius: 6px;
-  padding: 7px 9px;
-  background: white;
-  min-width: 0;
-}
 .debug-setup .danger {
   color: #b42318;
   margin-left: auto;
@@ -943,9 +942,6 @@ onBeforeUnmount(() => {
   }
   .debug-setup label {
     flex-wrap: wrap;
-  }
-  .debug-setup label :is(input, select) {
-    max-width: 100%;
   }
 }
 </style>

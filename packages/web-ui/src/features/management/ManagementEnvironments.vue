@@ -3,6 +3,7 @@ import { ref } from 'vue'
 import { ElButton } from 'element-plus'
 import type { ManagementController } from './useManagementController'
 import EnvironmentWorkspace, { type EnvironmentNavigation } from './EnvironmentWorkspace.vue'
+import ServerWorkshopInstall from './ServerWorkshopInstall.vue'
 import EnvironmentTransfers from './EnvironmentTransfers.vue'
 import EnvironmentServerUsage from './EnvironmentServerUsage.vue'
 import EnvironmentImportDialog from './EnvironmentImportDialog.vue'
@@ -76,8 +77,14 @@ function openImport() {
     @use="useEnvironment"
     @delete="version => state.mutate('DELETE', `${workspacePath}/installations/${encode(version.installationId)}`)"
   >
-    <template #toolbar
-      ><slot name="toolbar" /><ElButton v-if="supported('workspace.transfers')" :disabled="busy" @click="openImport"
+    <template #toolbar>
+      <slot name="toolbar" />
+      <ServerWorkshopInstall
+        v-if="controller.target.value === 'server' && isAdministrator && supported('workspace.workshop.install')"
+        :key="JSON.stringify([client?.context.endpoint, controller.server.value?.id, workspacePath])"
+        :controller="controller"
+      />
+      <ElButton v-if="supported('workspace.transfers')" :disabled="busy" @click="openImport"
         >导入环境</ElButton
       ></template
     >

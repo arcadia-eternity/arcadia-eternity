@@ -1,6 +1,6 @@
 {
   "name": "@arcadia-eternity/pack-loader",
-  "version": "6.3.0",
+  "version": "6.4.0",
   "description": "",
   "type": "module",
   "repository": {
@@ -26,6 +26,10 @@
       "types": "./dist/node.d.ts",
       "import": "./dist/node.js",
       "default": "./dist/node.js"
+    },
+    "./browser-install": {
+      "types": "./dist/browser-install.d.ts",
+      "import": "./dist/browser-install.js"
     },
     "./effect-build": {
       "types": "./dist/effect-build.d.ts",

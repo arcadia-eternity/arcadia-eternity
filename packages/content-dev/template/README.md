@@ -30,4 +30,6 @@
 
 ## 发行
 
+在 GitHub Actions 手动运行「Release content pack」，已发布的版本会自动升一个 patch 并同步锁文件。
+
 在 Arcadia 工作台选择「检查并生成发行包」，也可以用支持发行检查的 SDK 执行 `arcadia-content workspace . release --execute`。参见[发行技能](skills/arcadia-content-release/SKILL.md)，从已验证的源码分支运行工作流，由工作流在 `release` 分支创建 `v<版本>` 标签。

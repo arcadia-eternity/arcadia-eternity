@@ -10,6 +10,9 @@ import type { LocalEnvironments } from './local-environments.ts'
 import type { LocalServerController } from './local-server-controller.ts'
 import type { DesktopWorkshop } from './workshop.ts'
 
+import { packageJoinRequest, type PackageEnvironmentTarget } from '../src/features/content/packageTarget.ts'
+import { workshopVersionSource } from '../src/types/workshop.ts'
+
 const protocol = 'arcadia.player-library/v1'
 export const playerLibraryRoute = '/v1/player-library'
 const fail = (code: string, message = code) => Object.assign(new Error(message), { code })
@@ -25,7 +28,15 @@ interface PlayerLibraryOptions {
   id: string
   label: string
   library: {
-    list(): Promise<{ packages: { id: string; name: string; version: string; namespace?: string }[] }>
+    list(): Promise<{
+      packages: {
+        id: string
+        name: string
+        version: string
+        namespace?: string
+        source?: { kind: string; spec?: string }
+      }[]
+    }>
     installNpm(spec: string, offline: boolean): Promise<string>
     installFile(file: string, offline: boolean): Promise<string>
   }
@@ -90,6 +101,38 @@ export function playerLibraryRequest({
   workshop,
   battleEnvironments = new PlayerBattleEnvironments(environments),
 }: PlayerLibraryOptions) {
+  async function planJoin(input: Record<string, unknown>) {
+    const creating = input.newEnvironmentId !== undefined
+    const id = creating ? input.newEnvironmentId : input.environmentId
+    if (
+      typeof id !== 'string' ||
+      !/^[a-z0-9][a-z0-9_-]{0,79}$/.test(id) ||
+      id === 'default' ||
+      (creating && input.environmentId !== undefined)
+    )
+      throw fail('WORKSHOP_ENVIRONMENT_REQUIRED', '请选择已有环境或新建环境')
+    const snapshot = await environments.snapshot()
+    const existing = snapshot.environments.find(row => row.document.id === id)
+    if (creating && existing) throw fail('ENVIRONMENT_ALREADY_EXISTS')
+    if (!creating && (!existing || ('builtin' in existing && existing.builtin))) throw fail('ENVIRONMENT_NOT_EDITABLE')
+    const builtin = snapshot.environments.filter(row => 'builtin' in row && row.builtin)
+    const seed = builtin.find(row => row.document.id === snapshot.builtinEnvironmentAliases?.default) ?? builtin[0]
+    if (creating && !seed) throw fail('BUILTIN_ENVIRONMENT_MISSING')
+    const target: PackageEnvironmentTarget = {
+      id,
+      name: existing?.document.name ?? id,
+      revision: existing?.revision ?? null,
+    }
+    return async (packageId: string, allowDownload: boolean) => {
+      const pkg = (await library.list()).packages.find(row => row.id === packageId)
+      if (!pkg) throw fail('PACKAGE_NOT_FOUND')
+      const task = await environments.request({ ...packageJoinRequest(target, pkg, seed?.document), allowDownload })
+      if (!task || !('operationId' in task)) throw fail('ENVIRONMENT_FAILED')
+      const result = await environments.waitForOperation(task.operationId)
+      if (!('document' in result)) throw fail('ENVIRONMENT_FAILED')
+      return { kind: 'pack', id: packageId, environmentId: result.environmentId }
+    }
+  }
   return async (input: unknown) => {
     if (!record(input)) throw fail('INVALID_REQUEST')
     if (input.operation === 'describe' && exactFields(input, ['operation'])) return { id, label }
@@ -118,9 +161,31 @@ export function playerLibraryRequest({
       if (!['registries', 'view', 'refresh', 'versions', 'install'].includes(request.action as string))
         throw fail('INVALID_REQUEST', '不支持的工坊操作')
       if (!workshop) throw fail('WORKSHOP_UNAVAILABLE')
-      const result = await workshop().request(request as Parameters<DesktopWorkshop['request']>[0])
-      if (request.action !== 'install') return result
-      if ('packageId' in result) return { kind: 'pack', id: result.packageId }
+      const owner = workshop()
+      if (request.action !== 'install') return owner.request(request as Parameters<DesktopWorkshop['request']>[0])
+      if (!exactFields(request, ['action', 'registry', 'name', 'version', 'environmentId', 'newEnvironmentId']))
+        throw fail('INVALID_REQUEST')
+      const registry = request.registry as string | undefined
+      const view = await owner.request({ action: 'view', ...(registry && { registry }) })
+      const project =
+        'projects' in view && Array.isArray(view.projects)
+          ? view.projects.find(row => row.name === request.name)
+          : undefined
+      if (!project) throw fail('WORKSHOP_PROJECT_UNKNOWN')
+      if (project.kind === 'environment' && request.newEnvironmentId !== undefined) throw fail('INVALID_REQUEST')
+      const join = project.kind === 'package' ? await planJoin(request) : undefined
+      const result = await owner.request({
+        action: 'install',
+        name: request.name as string,
+        version: request.version as string,
+        ...(registry && { registry }),
+        ...(join
+          ? { expectedSource: workshopVersionSource(project.source) }
+          : request.environmentId !== undefined
+            ? { environmentId: request.environmentId as string }
+            : {}),
+      })
+      if ('packageId' in result && join) return join(result.packageId, false)
       if (!('operationId' in result)) throw fail('WORKSHOP_INSTALL_FAILED')
       const installed = await environments.waitForOperation(result.operationId)
       if (!('document' in installed)) throw fail('ENVIRONMENT_FAILED', '环境操作失败')
@@ -144,24 +209,25 @@ export function playerLibraryRequest({
     }
     if (
       input.operation !== 'install' ||
-      !exactFields(input, ['operation', 'kind', 'source', 'offline', 'environmentId']) ||
+      !exactFields(input, ['operation', 'kind', 'source', 'offline', 'environmentId', 'newEnvironmentId']) ||
       (input.kind !== 'pack' && input.kind !== 'environment') ||
       (input.offline !== undefined && typeof input.offline !== 'boolean') ||
       (input.environmentId !== undefined &&
-        (input.kind !== 'environment' ||
-          typeof input.environmentId !== 'string' ||
+        (typeof input.environmentId !== 'string' ||
           !/^[a-z0-9][a-z0-9_-]{0,79}$/.test(input.environmentId) ||
           input.environmentId === 'default'))
     )
       throw fail('INVALID_REQUEST')
+    if (input.kind === 'environment' && input.newEnvironmentId !== undefined) throw fail('INVALID_REQUEST')
     const offline = input.offline !== false
     const source = await installSource(input.source, input.kind)
     if (input.kind === 'pack') {
+      const join = await planJoin(input)
       const id =
         source.kind === 'npm'
           ? await library.installNpm(source.spec, offline)
           : await library.installFile(source.file, offline)
-      return { kind: 'pack', id }
+      return join(id, !offline)
     }
     const task = await environments.request(
       {

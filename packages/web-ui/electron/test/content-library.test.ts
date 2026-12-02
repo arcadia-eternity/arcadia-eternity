@@ -341,8 +341,8 @@ it('accepts portable Workshop dependency specs and rejects unsafe environment so
   }
 })
 it(
-  'prepares a Git dependency and an HTTPS tarball without changing their declarations',
-  { timeout: 60_000 },
+  'preserves Git and archive sources across repeated installs and environment preparation',
+  { timeout: 120_000 },
   async t => {
     const directory = await mkdtemp(join(root, 'environment-portable-'))
     const fixture = await gitHttpsFixture(t, directory)
@@ -516,7 +516,18 @@ it(
       } finally {
         await lease.release()
       }
-      const installed = await manager.installNpm(`${gitName}@${gitSpec}`, false)
+      const gitRequest = `${gitName}@${gitSpec}`
+      const installed = await manager.installNpm(gitRequest)
+      let verified = false
+      assert.equal(
+        await manager.installNpm(gitRequest, false, () => {
+          verified = true
+        }),
+        installed,
+      )
+      assert.ok(verified)
+      // The registry also publishes the same name/version, but from a different source.
+      await assert.rejects(manager.installNpm(`${gitName}@1.0.0`), /不同材料/)
       const requests = fixture.requests.length
       assert.ok(requests > 0)
       const offline = await manager.prepareEnvironmentProject(
@@ -604,6 +615,9 @@ it(
             }),
           ),
         )
+        const registryRequest = `${tarName}@2.0.0`
+        const registryId = await manager.installNpm(registryRequest)
+        assert.equal(await manager.installNpm(registryRequest), registryId)
         const cacheRoot = join(directory, 'offline-registry')
         const registryOptions = { allowThirdPartyContent: true, registry: fixture.origin }
         const online = projects(cacheRoot, registryOptions)
@@ -899,6 +913,8 @@ it(
       await writeFile(join(project, 'node_modules', gitName, 'extra.txt'), 'tampered')
       await assert.rejects(apply(), { code: 'SOURCE_INTEGRITY_MISMATCH' })
       assert.equal(fixture.requests.length, afterRegistry)
+
+      await assert.rejects(manager.installNpm(gitRequest), /不同材料/)
 
       const beforeFallback = fixture.requests.length
       const fallback = await manager.prepareEnvironmentProject(

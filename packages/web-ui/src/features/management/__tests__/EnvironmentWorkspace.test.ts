@@ -219,6 +219,50 @@ describe('shared environment workspace', () => {
     expect(page.text()).not.toContain('删除版本')
   })
 
+  it('restricts a dependency namespace and saves a species exception independently of the global lists', async () => {
+    const draft = environment()
+    draft.document.rules = { schemaVersion: 1 }
+    const ice = {
+      name: '@test/ice',
+      namespace: 'ice',
+      projectId: 'ice',
+      version: '1.2.3',
+      direct: true,
+      dependencies: ['@test/winter'],
+      requiredBy: [],
+    }
+    const winter = {
+      name: '@test/winter',
+      namespace: 'snow',
+      projectId: 'winter',
+      version: '1.0.0',
+      direct: false,
+      dependencies: [],
+      requiredBy: [ice.name],
+    }
+    const installation = {
+      ...version(draft),
+      members: [ice, winter],
+      contentCatalog: { species: [{ id: 'ice:pet' }, { id: 'snow:guest' }], skills: [], marks: [], stages: [] },
+    }
+    const { page } = open({ environments: [draft], installations: [installation] })
+    await button(page, '编辑').trigger('click')
+    await openTab(page, '内容限制')
+    const sources = limitField(page, '精灵', '限制参赛的来源包').getComponent({ name: 'EnvironmentIdList' })
+    expect(sources.props('options')).toContainEqual({ value: 'snow', label: '@test/winter · snow' })
+    sources.vm.$emit('update:modelValue', ['snow', 'ice'])
+    await page.vm.$nextTick()
+    const exceptions = limitField(page, '精灵', 'snow 可参赛的精灵').getComponent({ name: 'EnvironmentIdList' })
+    expect(exceptions.props('options')).toEqual([{ value: 'snow:guest', label: 'snow:guest' }])
+    exceptions.vm.$emit('update:modelValue', ['snow:guest'])
+    await page.vm.$nextTick()
+    sources.vm.$emit('update:modelValue', ['snow'])
+    await page.vm.$nextTick()
+    await page.get('form.environment-editor').trigger('submit')
+    const saved = page.emitted('save')![0]![0] as ManagedEnvironment['document']
+    expect(saved.rules).toEqual({ schemaVersion: 2, speciesLimits: [{ namespace: 'snow', allow: ['snow:guest'] }] })
+  })
+
   it('edits content and team rules without dropping unrelated rule fields', async () => {
     const { page } = open()
     await button(page, '编辑').trigger('click')

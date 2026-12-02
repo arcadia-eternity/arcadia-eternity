@@ -1,0 +1,34 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta http-equiv="Content-Security-Policy" content="frame-src https://stackblitz.com/headless" />
+    <meta name="referrer" content="origin" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>安装到此浏览器</title>
+    <style>
+      :root {
+        color-scheme: light dark;
+        font:
+          1rem/1.6 system-ui,
+          sans-serif;
+      }
+      body {
+        max-width: 32rem;
+        margin: 18vh auto;
+        padding: 0 1.5rem;
+      }
+      progress {
+        width: 100%;
+      }
+    </style>
+  </head>
+  <body>
+    <main>
+      <p role="status">正在安装工坊项目…</p>
+      <progress aria-label="安装进度"></progress>
+      <button type="button">关闭窗口</button>
+    </main>
+    <script type="module" src="/src/features/workshop/installerEntry.ts"></script>
+  </body>
+</html>

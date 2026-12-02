@@ -1,16 +1,7 @@
 <template>
-  <div class="min-h-screen bg-white p-4">
-    <div class="max-w-4xl mx-auto">
-      <!-- 返回按钮 -->
-      <div class="mb-6">
-        <button
-          @click="$router.push('/dex')"
-          class="flex items-center space-x-2 text-gray-600 hover:text-gray-800 transition-colors"
-        >
-          <ArrowLeftIcon class="w-5 h-5" />
-          <span>{{ i18next.t('dex.backToDex', { ns: 'webui' }) }}</span>
-        </button>
-      </div>
+  <div class="min-h-full bg-slate-50 px-3 py-5 sm:px-6 sm:py-8">
+    <div class="max-w-6xl mx-auto">
+      <DexBackLink tab="marks" />
 
       <!-- 加载状态 -->
       <div v-if="loading" class="text-center py-16">
@@ -23,10 +14,10 @@
       </div>
 
       <!-- 印记详情 -->
-      <div v-else-if="mark" class="space-y-8">
+      <div v-else-if="mark" class="grid items-start gap-4 lg:grid-cols-[18rem_minmax(0,1fr)]">
         <!-- 印记头部信息 -->
-        <div class="bg-gray-50 border border-gray-200 rounded-lg p-6">
-          <div class="flex flex-col md:flex-row items-center md:items-start space-y-4 md:space-y-0 md:space-x-6">
+        <div class="rounded-lg border border-teal-200 bg-teal-50 p-5 lg:sticky lg:top-4">
+          <div class="flex flex-col items-center gap-4">
             <!-- 印记图标区域 -->
             <div
               class="flex-shrink-0 flex items-center justify-center w-32 h-32 bg-gray-100 border border-gray-200 rounded-lg overflow-hidden"
@@ -42,7 +33,7 @@
             </div>
 
             <!-- 基本信息 -->
-            <div class="flex-1 text-center md:text-left">
+            <div class="min-w-0 text-center">
               <h1 class="text-3xl font-bold text-gray-800 mb-2">
                 {{ getMarkName() }}
               </h1>
@@ -77,132 +68,145 @@
           </div>
         </div>
 
-        <!-- 印记配置 -->
-        <div v-if="mark.config" class="bg-gray-50 border border-gray-200 rounded-lg p-6">
-          <h2 class="text-xl font-bold text-gray-800 mb-4">
-            {{ i18next.t('dex.markDetail.config', { ns: 'webui' }) }}
-          </h2>
-          <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-            <!-- 持续时间 -->
-            <div class="bg-white border border-gray-200 rounded-lg p-3">
-              <div class="text-gray-600 text-sm">{{ i18next.t('dex.markDetail.duration', { ns: 'webui' }) }}</div>
-              <div class="text-gray-800 font-bold">
-                {{
-                  formatMarkDuration(mark.config.duration, mark.config.durationClock, mark.config.persistent) ??
-                  i18next.t('dex.markDetail.unlimited', { ns: 'webui' })
-                }}
+        <div class="min-w-0 space-y-4">
+          <!-- 印记配置 -->
+          <div v-if="mark.config" class="rounded-lg border border-slate-200 bg-white p-4 sm:p-6">
+            <h2 class="text-xl font-bold text-gray-800 mb-4">
+              {{ i18next.t('dex.markDetail.config', { ns: 'webui' }) }}
+            </h2>
+            <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+              <!-- 持续时间 -->
+              <div class="bg-white border border-gray-200 rounded-lg p-3">
+                <div class="text-gray-600 text-sm">{{ i18next.t('dex.markDetail.duration', { ns: 'webui' }) }}</div>
+                <div class="text-gray-800 font-bold">
+                  {{
+                    formatMarkDuration(mark.config.duration, mark.config.durationClock, mark.config.persistent) ??
+                    i18next.t('dex.markDetail.unlimited', { ns: 'webui' })
+                  }}
+                </div>
+                <div v-if="durationRule" class="mt-1 text-xs text-gray-600">{{ durationRule }}</div>
               </div>
-              <div v-if="durationRule" class="mt-1 text-xs text-gray-600">{{ durationRule }}</div>
-            </div>
 
-            <!-- 最大层数 -->
-            <div v-if="mark.config.stackable" class="bg-slate-700/30 rounded-lg p-3">
-              <div class="text-gray-600 text-sm">{{ i18next.t('dex.markDetail.maxStacks', { ns: 'webui' }) }}</div>
-              <div class="text-gray-800 font-bold">{{ mark.config.maxStacks }}</div>
-            </div>
-
-            <!-- 叠加策略 -->
-            <div v-if="mark.config.stackable" class="bg-slate-700/30 rounded-lg p-3">
-              <div class="text-gray-600 text-sm">{{ i18next.t('dex.markDetail.stackStrategy', { ns: 'webui' }) }}</div>
-              <div class="text-gray-800 font-bold">{{ mark.config.stackStrategy }}</div>
-            </div>
-
-            <!-- 持久化 -->
-            <div class="bg-white border border-gray-200 rounded-lg p-3">
-              <div class="text-gray-600 text-sm">{{ i18next.t('dex.markDetail.persistent', { ns: 'webui' }) }}</div>
-              <div class="text-gray-800 font-bold">
-                {{
-                  mark.config.persistent
-                    ? i18next.t('dex.markDetail.yes', { ns: 'webui' })
-                    : i18next.t('dex.markDetail.no', { ns: 'webui' })
-                }}
+              <!-- 最大层数 -->
+              <div v-if="mark.config.stackable" class="bg-slate-700/30 rounded-lg p-3">
+                <div class="text-gray-600 text-sm">{{ i18next.t('dex.markDetail.maxStacks', { ns: 'webui' }) }}</div>
+                <div class="text-gray-800 font-bold">{{ mark.config.maxStacks }}</div>
               </div>
-            </div>
 
-            <!-- 可销毁 -->
-            <div class="bg-white border border-gray-200 rounded-lg p-3">
-              <div class="text-gray-600 text-sm">{{ i18next.t('dex.markDetail.destroyable', { ns: 'webui' }) }}</div>
-              <div class="text-gray-800 font-bold">
-                {{
-                  mark.config.destroyable
-                    ? i18next.t('dex.markDetail.yes', { ns: 'webui' })
-                    : i18next.t('dex.markDetail.no', { ns: 'webui' })
-                }}
+              <!-- 叠加策略 -->
+              <div v-if="mark.config.stackable" class="bg-slate-700/30 rounded-lg p-3">
+                <div class="text-gray-600 text-sm">
+                  {{ i18next.t('dex.markDetail.stackStrategy', { ns: 'webui' }) }}
+                </div>
+                <div class="text-gray-800 font-bold">{{ mark.config.stackStrategy }}</div>
               </div>
-            </div>
 
-            <!-- 下场保留 -->
-            <div class="bg-white border border-gray-200 rounded-lg p-3">
-              <div class="text-gray-600 text-sm">
-                {{ i18next.t('dex.markDetail.keepOnSwitchOut', { ns: 'webui' }) }}
+              <!-- 持久化 -->
+              <div class="bg-white border border-gray-200 rounded-lg p-3">
+                <div class="text-gray-600 text-sm">{{ i18next.t('dex.markDetail.persistent', { ns: 'webui' }) }}</div>
+                <div class="text-gray-800 font-bold">
+                  {{
+                    mark.config.persistent
+                      ? i18next.t('dex.markDetail.yes', { ns: 'webui' })
+                      : i18next.t('dex.markDetail.no', { ns: 'webui' })
+                  }}
+                </div>
               </div>
-              <div class="text-gray-800 font-bold">
-                {{
-                  mark.config.keepOnSwitchOut
-                    ? i18next.t('dex.markDetail.yes', { ns: 'webui' })
-                    : i18next.t('dex.markDetail.no', { ns: 'webui' })
-                }}
-              </div>
-            </div>
 
-            <!-- 切换转移 -->
-            <div v-if="mark.config.transferOnSwitch" class="bg-slate-700/30 rounded-lg p-3">
-              <div class="text-gray-600 text-sm">
-                {{ i18next.t('dex.markDetail.transferOnSwitch', { ns: 'webui' }) }}
+              <!-- 可销毁 -->
+              <div class="bg-white border border-gray-200 rounded-lg p-3">
+                <div class="text-gray-600 text-sm">{{ i18next.t('dex.markDetail.destroyable', { ns: 'webui' }) }}</div>
+                <div class="text-gray-800 font-bold">
+                  {{
+                    mark.config.destroyable
+                      ? i18next.t('dex.markDetail.yes', { ns: 'webui' })
+                      : i18next.t('dex.markDetail.no', { ns: 'webui' })
+                  }}
+                </div>
               </div>
-              <div class="text-gray-800 font-bold">
-                {{
-                  mark.config.transferOnSwitch
-                    ? i18next.t('dex.markDetail.yes', { ns: 'webui' })
-                    : i18next.t('dex.markDetail.no', { ns: 'webui' })
-                }}
-              </div>
-            </div>
 
-            <!-- 倒下继承 -->
-            <div v-if="mark.config.inheritOnFaint" class="bg-slate-700/30 rounded-lg p-3">
-              <div class="text-gray-600 text-sm">{{ i18next.t('dex.markDetail.inheritOnFaint', { ns: 'webui' }) }}</div>
-              <div class="text-gray-800 font-bold">
-                {{
-                  mark.config.inheritOnFaint
-                    ? i18next.t('dex.markDetail.yes', { ns: 'webui' })
-                    : i18next.t('dex.markDetail.no', { ns: 'webui' })
-                }}
+              <!-- 下场保留 -->
+              <div class="bg-white border border-gray-200 rounded-lg p-3">
+                <div class="text-gray-600 text-sm">
+                  {{ i18next.t('dex.markDetail.keepOnSwitchOut', { ns: 'webui' }) }}
+                </div>
+                <div class="text-gray-800 font-bold">
+                  {{
+                    mark.config.keepOnSwitchOut
+                      ? i18next.t('dex.markDetail.yes', { ns: 'webui' })
+                      : i18next.t('dex.markDetail.no', { ns: 'webui' })
+                  }}
+                </div>
               </div>
-            </div>
 
-            <!-- 互斥组 -->
-            <div v-if="mark.config.mutexGroup" class="bg-slate-700/30 rounded-lg p-3">
-              <div class="text-gray-600 text-sm">{{ i18next.t('dex.markDetail.mutexGroup', { ns: 'webui' }) }}</div>
-              <div class="text-gray-800 font-bold">{{ mark.config.mutexGroup }}</div>
+              <!-- 切换转移 -->
+              <div v-if="mark.config.transferOnSwitch" class="bg-slate-700/30 rounded-lg p-3">
+                <div class="text-gray-600 text-sm">
+                  {{ i18next.t('dex.markDetail.transferOnSwitch', { ns: 'webui' }) }}
+                </div>
+                <div class="text-gray-800 font-bold">
+                  {{
+                    mark.config.transferOnSwitch
+                      ? i18next.t('dex.markDetail.yes', { ns: 'webui' })
+                      : i18next.t('dex.markDetail.no', { ns: 'webui' })
+                  }}
+                </div>
+              </div>
+
+              <!-- 倒下继承 -->
+              <div v-if="mark.config.inheritOnFaint" class="bg-slate-700/30 rounded-lg p-3">
+                <div class="text-gray-600 text-sm">
+                  {{ i18next.t('dex.markDetail.inheritOnFaint', { ns: 'webui' }) }}
+                </div>
+                <div class="text-gray-800 font-bold">
+                  {{
+                    mark.config.inheritOnFaint
+                      ? i18next.t('dex.markDetail.yes', { ns: 'webui' })
+                      : i18next.t('dex.markDetail.no', { ns: 'webui' })
+                  }}
+                </div>
+              </div>
+
+              <!-- 互斥组 -->
+              <div v-if="mark.config.mutexGroup" class="bg-slate-700/30 rounded-lg p-3">
+                <div class="text-gray-600 text-sm">{{ i18next.t('dex.markDetail.mutexGroup', { ns: 'webui' }) }}</div>
+                <div class="text-gray-800 font-bold">{{ mark.config.mutexGroup }}</div>
+              </div>
             </div>
           </div>
-        </div>
 
-        <!-- 标签 -->
-        <div v-if="mark.tags && mark.tags.length > 0" class="bg-gray-50 border border-gray-200 rounded-lg p-6">
-          <h2 class="text-xl font-bold text-gray-800 mb-4">
-            {{ i18next.t('dex.markDetail.tags', { ns: 'webui' }) }}
-          </h2>
-          <div class="flex flex-wrap gap-2">
-            <span
-              v-for="tag in mark.tags"
-              :key="tag"
-              class="bg-blue-100 border border-blue-200 text-blue-700 px-3 py-1 rounded-full text-sm"
-            >
-              {{ tag }}
-            </span>
+          <!-- 标签 -->
+          <div v-if="mark.tags && mark.tags.length > 0" class="rounded-lg border border-slate-200 bg-white p-4 sm:p-6">
+            <h2 class="text-xl font-bold text-gray-800 mb-4">
+              {{ i18next.t('dex.markDetail.tags', { ns: 'webui' }) }}
+            </h2>
+            <div class="flex flex-wrap gap-2">
+              <span
+                v-for="tag in mark.tags"
+                :key="tag"
+                class="bg-blue-100 border border-blue-200 text-blue-700 px-3 py-1 rounded-full text-sm"
+              >
+                {{ tag }}
+              </span>
+            </div>
           </div>
-        </div>
 
-        <!-- 效果 -->
-        <div v-if="mark.effect && mark.effect.length > 0" class="bg-gray-50 border border-gray-200 rounded-lg p-6">
-          <h2 class="text-xl font-bold text-gray-800 mb-4">
-            {{ i18next.t('dex.markDetail.effects', { ns: 'webui' }) }}
-          </h2>
-          <div class="space-y-2">
-            <div v-for="effectId in mark.effect" :key="effectId" class="bg-white border border-gray-200 rounded-lg p-3">
-              <div class="text-gray-800">{{ effectId }}</div>
+          <!-- 效果 -->
+          <div
+            v-if="mark.effect && mark.effect.length > 0"
+            class="rounded-lg border border-slate-200 bg-white p-4 sm:p-6"
+          >
+            <h2 class="text-xl font-bold text-gray-800 mb-4">
+              {{ i18next.t('dex.markDetail.effects', { ns: 'webui' }) }}
+            </h2>
+            <div class="space-y-2">
+              <div
+                v-for="effectId in mark.effect"
+                :key="effectId"
+                class="bg-white border border-gray-200 rounded-lg p-3"
+              >
+                <div class="text-gray-800">{{ effectId }}</div>
+              </div>
             </div>
           </div>
         </div>
@@ -212,13 +216,14 @@
 </template>
 
 <script setup lang="ts">
+import DexBackLink from './DexBackLink.vue'
 import { describeMarkExpiry, formatMarkDuration } from '@/utils/markDuration'
 import { ref, computed, onMounted } from 'vue'
 import { useRoute } from 'vue-router'
 import { useGameDataStore } from '@/stores/gameData'
 import { useResourceStore } from '@/stores/resource'
 import { useTranslation } from 'i18next-vue'
-import { ArrowLeftIcon, ShieldCheckIcon } from '@heroicons/vue/24/outline'
+import { ShieldCheckIcon } from '@heroicons/vue/24/outline'
 import ContentDescription from '@/components/ContentDescription'
 import ResourceImage from '@/components/ResourceImage.vue'
 import { resolveMarkIconUrl } from '@/utils/resourceResolver'

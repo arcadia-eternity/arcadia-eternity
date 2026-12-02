@@ -103,6 +103,60 @@ test('team size, species uniqueness and allow/deny policies cover all selected c
   }
 })
 
+test('package participation is resolved for each catalog without restricting borrowed moves or marks', () => {
+  const declaration = {
+    schemaVersion: 2,
+    speciesLimits: [
+      { namespace: 'ice', allow: ['ice:guest'] },
+      { namespace: 'base', allow: [] },
+    ],
+    deny: { species: ['other:boss'] },
+  }
+  const data = {
+    species: ['ice:guest', 'ice:boss', 'iceberg:pet', 'other:boss', 'pet_base'].map(id => ({ id })),
+    skills: [{ id: 'ice:strike' }],
+    marks: [{ id: 'ice:mark' }],
+  }
+  const result = prepareRulesForContent(declaration, data).rules
+  assert.deepEqual(result, { schemaVersion: 2, deny: { species: ['ice:boss', 'other:boss', 'pet_base'] } })
+  for (const id of ['ice:guest', 'iceberg:pet'])
+    assertEnvironmentTeam(result, [pet(id, { skills: ['ice:strike'], ability: 'ice:mark' })])
+  for (const id of result.deny.species) rejected(() => assertEnvironmentTeam(result, [pet(id)]))
+  data.species.push({ id: 'ice:new' })
+  const updated = prepareRulesForContent(declaration, data).rules
+  rejected(() => assertEnvironmentTeam(updated, [pet('ice:new')]))
+  assert.deepEqual(declaration.deny.species, ['other:boss'])
+  assert.deepEqual(result.deny.species, ['ice:boss', 'other:boss', 'pet_base'])
+
+  for (const extra of [{ allow: { species: [] } }, { deny: { species: ['ice:guest'] } }])
+    rejected(() =>
+      assertEnvironmentTeam(prepareRulesForContent({ ...declaration, ...extra }, data).rules, [pet('ice:guest')]),
+    )
+  for (const [allow, code] of [
+    [['ice:missing'], 'ENVIRONMENT_REFERENCE_MISSING'],
+    [['other:boss'], 'ENVIRONMENT_RULES_INVALID'],
+  ])
+    assert.throws(
+      () => prepareRulesForContent({ schemaVersion: 2, speciesLimits: [{ namespace: 'ice', allow }] }, data),
+      { code },
+    )
+  assert.throws(() => prepareEnvironmentRules(declaration), { code: 'ENVIRONMENT_SPECIES_CATALOG_REQUIRED' })
+})
+
+test('large package bans fit the published selection format using the remaining eligible species', () => {
+  const data = { species: Array.from({ length: 10001 }, (_, i) => ({ id: 'pack:p' + i })), skills: [], marks: [] }
+  data.species.push({ id: 'guest' }, { id: 'another' })
+  const declaration = {
+    schemaVersion: 2,
+    speciesLimits: [{ namespace: 'pack', allow: [] }],
+    deny: { species: ['another'] },
+  }
+  const { rules } = prepareRulesForContent(declaration, data)
+  assert.deepEqual(rules.allow.species, ['guest'])
+  rejected(() => assertEnvironmentTeam(rules, [pet('pack:p10000')]))
+  assertEnvironmentTeam(rules, [pet('guest')])
+})
+
 test('environment rules reject rule-set references and constraint amendments', () => {
   const base = { id: 'base:cup', rules: { schemaVersion: 2, team: { maxSize: 2 } } }
   const local = { schemaVersion: 2, team: { minSize: 1 } }

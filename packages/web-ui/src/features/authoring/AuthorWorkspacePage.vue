@@ -493,34 +493,9 @@ const effectRows = computed(() =>
 )
 const testFiles = computed(() => snapshot.value?.files.filter(row => /^(test|tests)\//.test(row.file)) ?? [])
 const running = computed(() => jobs.value.some(job => ['queued', 'running'].includes(job.state)))
-const latestPack = computed(() => jobs.value.find(job => ['pack', 'release'].includes(job.kind)))
-const packIsCurrent = computed(() => latestPack.value?.state === 'succeeded' && !latestPack.value.stale)
-const packToInstall = ref('')
 async function useBuiltPack() {
-  if (hasUnsavedChanges.value) return
-  if (packIsCurrent.value && latestPack.value) return installBuiltPack(latestPack.value)
-  const job = await attempt(() => start('pack'))
-  if (job) packToInstall.value = job.jobId
-}
-watch([jobs, packToInstall, hasUnsavedChanges, busy], ([result, jobId, hasDrafts, isBusy]) => {
-  if (!jobId) return
-  const job = result.find(item => item.jobId === jobId)
-  if (hasDrafts) packToInstall.value = ''
-  else if (!isBusy && job && !['queued', 'running'].includes(job.state)) {
-    packToInstall.value = ''
-    if (job.jobId === latestPack.value?.jobId && packIsCurrent.value) void installBuiltPack(job)
-    else if (job.state === 'succeeded') notice.value = '构建已过期，请重新构建后用于环境。'
-  }
-})
-async function installBuiltPack(pack: AuthorJob) {
-  const result = await attempt(() =>
-    action<{ packageId: string }>({
-      action: 'install-built-author-pack',
-      jobId: pack.jobId,
-    }),
-  )
-  if (!result) return
-  await router.push({ path: '/environments', query: { target: 'local', packageId: result.packageId } })
+  if (hasUnsavedChanges.value || !project.value) return
+  await router.push({ path: '/environments', query: { target: 'local', projectId: project.value.id } })
 }
 const latestJob = computed(() => jobs.value[0])
 const latestOutput = computed(() =>
@@ -782,7 +757,6 @@ async function openProject(next: SourceProject) {
   clearTimeout(contextTimer)
   lastFocused.value = undefined
   autoOpenPreview.value = ''
-  packToInstall.value = ''
   runPanelOpen.value = false
   if (runActions.value) runActions.value.open = false
   commitMessage.value = ''
@@ -1506,11 +1480,11 @@ onBeforeUnmount(() => {
           >
             {{ environmentProject ? '构建环境包' : '构建内容包' }}</button
           ><button
-            v-if="!readOnly && !environmentProject && latestPack"
+            v-if="!readOnly && !environmentProject"
             :disabled="busy || running || hasUnsavedChanges"
             @click="useBuiltPack"
           >
-            {{ packIsCurrent ? '用于环境' : '重新构建并用于环境' }}
+            用于环境
           </button>
         </div>
       </section>

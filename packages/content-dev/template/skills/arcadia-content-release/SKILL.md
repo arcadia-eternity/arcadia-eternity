@@ -13,6 +13,10 @@ description: 验证并发行 Arcadia Eternity 内容包或独立环境。适用�
 2. MCP 提供 `release_check` 时，启动任务并用 `job_get` 等到完成。已有检查可以从 `job_list` 查找。使用 `kind=release`、`state=succeeded` 且 `stale=false` 的结果，记录 `result.filename` 和 `result.integrity`。也可在工作台选择「检查并生成发行包」，或用项目已安装且支持此命令的 SDK 执行 `arcadia-content workspace . release --execute`。
 3. 检查失败时查看任务诊断或 `job_output`。包的场景测试使用预构建归档。独立环境验证归档与其依赖的安装和准备，规则和准入另用试玩队伍验证。源码改变后重新检查，再使用新的归档和 SHA-512 摘要。需要封面或收录时，读项目内的 `skills/arcadia-content-authoring/references/workshop.md` 或 `author_reference` 的 `workshop` 主题。
 
+## 从 GitHub 手动发布
+
+在 Actions 的发行工作流选择源码分支，点击「Run workflow」。将源码提交和归档摘要留空时，工作流会沿用尚未发布的版本；版本已发布时，它会将 patch 版本号和锁文件提交回源码分支。后续检查和发行使用该提交。验证失败后可修复源码并重新运行，尚未发布的版本号会继续使用。
+
 ## 从已验证的提交发布
 
 使用本机 Git 和助手自己已授权的 `gh` 或 GitHub 连接操作目标仓库。核对版本、远端、源码提交和分发目标。将已验证的源码提交推送到目标仓库的源码分支。确认 `v<package.json 版本>` 尚未占用。版本已发行时提高版本并重新检查，保留已有标签。源码分支保持无版本标签，工作流会在发行提交上创建标签。

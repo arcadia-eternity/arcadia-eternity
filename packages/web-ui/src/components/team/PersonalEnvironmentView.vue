@@ -11,6 +11,7 @@ import { useGameDataStore } from '@/stores/gameData'
 import { usePetStorageStore } from '@/stores/petStorage'
 import { environmentGroupKey } from '@/features/content/environmentGroups'
 import { acquireLocalContent } from '@/services/localContent'
+import { listBrowserEnvironments } from '@/services/browserWorkshopLibrary'
 import { hasPreparedWebEnvironment, readPreparedWebCatalog } from '@/services/preparedWebEnvironment'
 import { listServerEnvironments, prepareServerEnvironment } from '@/services/serverEnvironment'
 import { getDesktopApi } from '@/utils/env'
@@ -136,9 +137,9 @@ watch(
       )
     else if (hasPreparedWebEnvironment())
       loads.push(
-        readPreparedWebCatalog().then(catalog => {
+        Promise.all([readPreparedWebCatalog(), listBrowserEnvironments()]).then(([catalog, workshop]) => {
           if (controller.signal.aborted) return
-          const definitions = catalog.builtins ?? []
+          const definitions = [...(catalog.builtins ?? []), ...workshop]
           currentId.value = catalog.defaultEnvironment
           defaultName.value = definitions.find(doc => doc.id === catalog.defaultEnvironment)?.name ?? '网页默认环境'
           local.value = definitions.map(doc => ({

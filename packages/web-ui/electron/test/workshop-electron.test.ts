@@ -8,7 +8,7 @@ import { fileURLToPath, pathToFileURL } from 'node:url'
 import { parseLockedGit } from '@arcadia-eternity/pack-loader/workshop'
 
 const require = createRequire(import.meta.url)
-const DEMO = { title: '工坊投稿测试包', name: '@yuuinih/arcadia-workshop-demo', current: '0.2.0', revoked: '0.1.1' }
+const pack = { title: '精灵王约瑟', name: '@arcadia-eternity/joseph-community', current: '0.1.1' }
 
 test(
   'actual Electron window installs a community workshop release, adds it to an environment and keeps it after restart',
@@ -71,25 +71,29 @@ test(
       await page.goto(origin + '/workshop')
       await page
         .getByRole('list', { name: '工坊项目' })
-        .getByRole('button', { name: new RegExp(DEMO.title) })
+        .getByRole('button', { name: new RegExp(pack.title) })
         .click()
-      const detail = page.getByRole('article', { name: DEMO.title })
+      const detail = page.getByRole('article', { name: pack.title })
       const versions = detail.getByRole('combobox', { name: '版本' })
       await expect(versions).toBeEnabled()
       await detail.locator('.version-select').click()
-      await page.getByRole('option', { name: DEMO.current, exact: true }).click()
-      await detail.getByRole('button', { name: '安装', exact: true }).click()
-      await expect(detail.getByText(`已安装 ${DEMO.title} ${DEMO.current}`)).toBeVisible({ timeout: 240000 })
+      await page.getByRole('option', { name: pack.current, exact: true }).click()
+      await detail.getByRole('combobox', { name: '目标环境' }).selectOption(copy.document.id)
+      await detail.getByRole('button', { name: '加入环境', exact: true }).click()
+      await expect(detail.getByText(`${pack.title} 已加入本地客户端环境「${copy.document.name}」`)).toBeVisible({
+        timeout: 240000,
+      })
 
       // Revoked releases stay refused even when requested directly over IPC.
-      const refused = await workshop(page, { action: 'install', name: DEMO.name, version: DEMO.revoked })
+      const refused = await workshop(page, {
+        action: 'install',
+        name: '@yuuinih/arcadia-workshop-demo',
+        version: '0.1.1',
+      })
       assert.match(JSON.stringify(refused), /WORKSHOP_RELEASE_REVOKED/)
 
-      await detail.getByRole('button', { name: '加入环境', exact: true }).click()
+      await detail.getByRole('button', { name: '查看环境', exact: true }).click()
       await page.waitForURL(/\/environments/)
-      const form = page.getByRole('form', { name: '选择目标环境' })
-      await expect(form.getByText(`${DEMO.name} ${DEMO.current}`)).toBeVisible()
-      await form.getByRole('button', { name: '加入环境', exact: true }).click()
       const member = async page => {
         const state = await snapshot(page)
         const target = state.environments.find(item => item.document.id === copy.document.id)
@@ -99,15 +103,15 @@ test(
             item.environmentId === copy.document.id &&
             item.draftRevision === target?.revision,
         )
-        return ready?.members?.find(item => item.name === DEMO.name && item.direct)?.version
+        return ready?.members?.find(item => item.name === pack.name && item.direct)?.version
       }
-      await expect.poll(() => member(page), { timeout: 240000 }).toBe(DEMO.current)
+      await expect.poll(() => member(page), { timeout: 240000 }).toBe(pack.current)
       t.diagnostic('native prompts: ' + JSON.stringify(await prompts(application)))
       await application.close()
 
       ;({ application, page } = await launch())
       await page.goto(origin + '/environments?target=local')
-      await expect.poll(() => member(page)).toBe(DEMO.current)
+      await expect.poll(() => member(page)).toBe(pack.current)
       const lock = JSON.parse(
         await readFile(
           join(root, 'data', 'local-environments', 'environments', copy.document.id, 'package-lock.json'),
@@ -115,11 +119,11 @@ test(
         ),
       )
       assert.equal(
-        parseLockedGit(lock.packages[`node_modules/${DEMO.name}`].resolved)?.repository,
-        'https://github.com/YuuinIH/arcadia-workshop-demo',
+        parseLockedGit(lock.packages[`node_modules/${pack.name}`].resolved)?.repository,
+        'https://github.com/arcadia-eternity/joseph-community-pack',
       )
       const library = await page.evaluate(() => window.arcadiaDesktop.listContentPackages())
-      assert.ok(library.packages.some(item => item.name === DEMO.name && item.version === DEMO.current))
+      assert.ok(library.packages.some(item => item.name === pack.name && item.version === pack.current))
       t.diagnostic('Live registry → npm → library → environment apply → restart passed')
     } catch (error) {
       const failed = await snapshot(page).catch(() => undefined)

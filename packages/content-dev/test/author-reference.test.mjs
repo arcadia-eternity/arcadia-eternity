@@ -117,9 +117,16 @@ test('the release skill dispatches both shipped workflows from the verified sour
     assert.deepEqual(Object.keys(args).sort(), Object.keys(inputs).sort(), template)
     for (const name of ['publish_github_release', 'publish_npm']) assert.equal(inputs[name].default, false, name)
     assert.ok(
-      jobs.verify.steps.some(step => step.run?.includes('test "$GITHUB_REF_TYPE" = branch')),
+      jobs.prepare.steps.some(step => step.run?.includes('test "$GITHUB_REF_TYPE" = branch')),
       template,
     )
+    for (const job of [jobs.verify, jobs.release]) {
+      assert.ok([job.needs].flat().includes('prepare'), template)
+      assert.equal(
+        job.steps.find(step => step.uses?.startsWith('actions/checkout@')).with.ref,
+        '${{ needs.prepare.outputs.source }}',
+      )
+    }
     assert.ok(
       jobs.release.steps.some(step => step.run?.includes('arcadia-content release git')),
       template,

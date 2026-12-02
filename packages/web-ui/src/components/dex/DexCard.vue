@@ -1,29 +1,33 @@
 <template>
   <div
-    class="bg-white border border-gray-300 rounded-lg p-3 sm:p-4 hover:bg-gray-50 hover:border-blue-500 transition-all duration-200 cursor-pointer group shadow-sm"
+    role="link"
+    tabindex="0"
+    :aria-label="getItemName()"
+    class="group min-w-0 cursor-pointer rounded-lg border border-slate-200 bg-white p-3 transition-colors hover:border-teal-600 focus-visible:outline-teal-700 sm:p-4"
+    @keydown.enter.self="$emit('click', item)"
     @click="$emit('click', item)"
   >
     <!-- 精灵卡片 -->
-    <div v-if="type === 'species'" class="text-center">
+    <div v-if="type === 'species'">
       <!-- 精灵图标 -->
-      <div class="mb-3 flex justify-center">
+      <div class="relative mb-3 flex justify-center rounded-md bg-slate-100 py-5">
+        <span class="absolute left-2 top-1.5 font-mono text-xs text-slate-600">
+          #{{ String((item as SpeciesSchemaType).num).padStart(3, '0') }}
+        </span>
         <PetIcon
           :id="(item as SpeciesSchemaType).num"
           :species="item as SpeciesSchemaType"
-          class="w-16 h-16 group-hover:scale-110 transition-transform duration-200"
+          class="size-16 sm:size-20"
         />
       </div>
 
       <!-- 精灵信息 -->
-      <div class="space-y-2">
+      <div class="flex items-center justify-between gap-2">
         <h3 class="font-bold text-gray-900 group-hover:text-blue-600 transition-colors text-sm sm:text-base">
           {{ getItemName() }}
         </h3>
         <div class="flex justify-center">
           <ElementIcon :element="(item as SpeciesSchemaType).element" class="w-6 h-6" />
-        </div>
-        <div class="text-xs text-gray-500 text-[10px] sm:text-xs">
-          #{{ String((item as SpeciesSchemaType).num).padStart(3, '0') }}
         </div>
       </div>
     </div>
@@ -69,12 +73,10 @@
     </div>
 
     <!-- 印记卡片 -->
-    <div v-else-if="type === 'marks'" class="space-y-3">
+    <div v-else-if="type === 'marks'" class="grid grid-cols-[3rem_minmax(0,1fr)] items-start gap-x-3 gap-y-2">
       <!-- 印记图像 -->
-      <div class="flex justify-center mb-3">
-        <div
-          class="w-16 h-16 flex items-center justify-center bg-gray-100 rounded-lg overflow-hidden group-hover:scale-110 transition-transform duration-200"
-        >
+      <div class="row-span-2">
+        <div class="size-12 flex items-center justify-center bg-slate-100 rounded-md overflow-hidden">
           <ResourceImage
             v-if="markImageUrl"
             :src="markImageUrl"
@@ -88,7 +90,7 @@
 
       <!-- 印记头部 -->
       <div class="flex items-center justify-between">
-        <div class="text-xs text-purple-400 font-medium">印记</div>
+        <div class="text-xs text-purple-700 font-medium">印记</div>
         <div
           v-if="(item as MarkSchemaType).config?.maxStacks && (item as MarkSchemaType).config!.maxStacks > 1"
           class="text-xs text-gray-600 bg-gray-200 px-2 py-1 rounded"
@@ -98,14 +100,14 @@
       </div>
 
       <!-- 印记名称 -->
-      <h3 class="font-bold text-gray-900 group-hover:text-blue-600 transition-colors text-center">
+      <h3 class="font-bold text-gray-900 group-hover:text-blue-600 transition-colors">
         {{ getItemName() }}
       </h3>
 
       <!-- 印记描述 -->
       <ContentDescription
         v-if="getMarkDescription()"
-        class="text-xs text-gray-600 line-clamp-2 leading-relaxed text-center"
+        class="text-xs text-gray-600 col-span-2 line-clamp-2 leading-relaxed"
         namespace="mark"
         :content-id="item.id"
         :fallback="getMarkDescription()"
@@ -113,14 +115,14 @@
       />
 
       <!-- 印记属性 -->
-      <div class="space-y-1 text-xs">
+      <div class="col-span-2 space-y-1 text-xs">
         <div v-if="markConfig?.duration !== undefined" class="text-gray-700">
           <span class="text-gray-500">持续:</span>
           {{ formatMarkDuration(markConfig.duration, markConfig.durationClock, markConfig.persistent) ?? '永久' }}
           <div v-if="durationRule" class="mt-0.5 text-gray-600">{{ durationRule }}</div>
         </div>
-        <div v-if="(item as MarkSchemaType).config?.stackable" class="text-green-400">可叠加</div>
-        <div v-if="(item as MarkSchemaType).config?.isShield" class="text-blue-400">护盾类型</div>
+        <div v-if="(item as MarkSchemaType).config?.stackable" class="text-green-700">可叠加</div>
+        <div v-if="(item as MarkSchemaType).config?.isShield" class="text-blue-700">护盾类型</div>
       </div>
     </div>
   </div>

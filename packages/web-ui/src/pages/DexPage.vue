@@ -1,15 +1,13 @@
 <template>
-  <div class="bg-white p-2 sm:p-3 flex flex-col h-full">
-    <div class="flex flex-col h-full">
+  <div class="min-h-full bg-slate-50 text-slate-900">
+    <div class="mx-auto max-w-7xl px-3 py-5 sm:px-6 sm:py-8">
       <!-- 页面标题 -->
-      <div class="text-center mb-4 sm:mb-6">
-        <h1 class="text-xl sm:text-2xl md:text-3xl font-bold text-gray-900">
+      <header class="mb-5 flex flex-wrap items-center justify-between gap-4 border-b border-slate-300 pb-4">
+        <h1 class="border-l-4 border-teal-700 pl-3 text-2xl font-bold tracking-tight sm:text-3xl">
           {{ i18next.t('dex.title', { ns: 'webui' }) }}
         </h1>
-      </div>
-
-      <!-- 导航标签 -->
-      <DexNavigation v-model:activeTab="activeTab" />
+        <DexNavigation v-model:activeTab="activeTab" />
+      </header>
 
       <!-- 搜索和筛选 (非属性克制表时显示) -->
       <DexSearch
@@ -23,19 +21,24 @@
       <!-- 内容区域 -->
       <div class="mt-4 sm:mt-6 flex-1 min-h-0">
         <!-- 属性克制表 -->
-        <TypeChart v-if="activeTab === 'typeChart'" class="h-full" />
+        <div v-if="gameDataStore.error" role="alert" class="py-8 text-red-800">{{ gameDataStore.error }}</div>
+        <div v-else-if="!gameDataStore.loaded" role="status" class="py-8 text-slate-600">加载中…</div>
+        <TypeChart v-else-if="activeTab === 'typeChart'" />
 
         <!-- 其他标签页的内容 -->
         <template v-else>
           <!-- 结果统计 -->
-          <div class="mb-3 text-gray-600 text-xs">
+          <div class="mb-3 text-slate-600 text-sm tabular-nums" role="status">
             {{ i18next.t('dex.total', { ns: 'webui', count: filteredItems.length }) }}
           </div>
 
           <!-- 卡片网格 -->
           <div
             v-if="filteredItems.length > 0"
-            class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-2 sm:gap-3"
+            class="grid gap-2 sm:gap-3"
+            :class="
+              activeTab === 'species' ? 'grid-cols-2 sm:grid-cols-3 lg:grid-cols-5' : 'sm:grid-cols-2 lg:grid-cols-3'
+            "
           >
             <DexCard
               v-for="item in paginatedItems"
@@ -59,6 +62,7 @@
               v-model:current-page="currentPage"
               :page-size="pageSize"
               :total="filteredItems.length"
+              :pager-count="5"
               layout="prev, pager, next"
               class="dex-pagination"
             />
@@ -71,7 +75,7 @@
 
 <script setup lang="ts">
 import { ref, computed, watch, onMounted } from 'vue'
-import { useRouter } from 'vue-router'
+import { useRoute, useRouter } from 'vue-router'
 import { useGameDataStore } from '@/stores/gameData'
 import { useTranslation } from 'i18next-vue'
 import { Element } from '@arcadia-eternity/const'
@@ -82,13 +86,15 @@ import TypeChart from '@/components/dex/TypeChart.vue'
 
 const { i18next } = useTranslation()
 const router = useRouter()
+const route = useRoute()
 const gameDataStore = useGameDataStore()
 
 // 响应式数据
-const activeTab = ref<'species' | 'skills' | 'marks' | 'typeChart'>('species')
+type DexTab = 'species' | 'skills' | 'marks' | 'typeChart'
+const activeTab = ref<DexTab>('species')
 const searchQuery = ref('')
 const selectedElement = ref<Element | 'all'>('all')
-const selectedCategory = ref<string>('all')
+const selectedCategory = ref('all')
 const currentPage = ref(1)
 const pageSize = 20
 
@@ -96,7 +102,7 @@ const pageSize = 20
 const allItems = computed(() => {
   switch (activeTab.value) {
     case 'species':
-      return Object.values(gameDataStore.species.byId)
+      return Object.values(gameDataStore.species.byId).sort((a, b) => a.num - b.num)
     case 'skills':
       return Object.values(gameDataStore.skills.byId)
     case 'marks':
@@ -117,7 +123,9 @@ const filteredItems = computed(() => {
     items = items.filter(item => {
       const name = getItemName(item).toLowerCase()
       const id = item.id.toLowerCase()
-      return name.includes(query) || id.includes(query)
+      const number = 'num' in item ? String(item.num).padStart(3, '0') : ''
+      const matchesNumber = number !== '' && /^#?\d+$/.test(query) && Number(query.replace('#', '')) === Number(number)
+      return name.includes(query) || id.includes(query) || matchesNumber
     })
   }
 
@@ -166,7 +174,7 @@ function getItemName(item: DexItem): string {
   }
 }
 
-function handleItemClick(item: DexItem) {
+async function handleItemClick(item: DexItem) {
   if (activeTab.value === 'typeChart') {
     // 属性克制表直接跳转到专门页面
     router.push({ name: 'TypeChart' })
@@ -182,25 +190,67 @@ function handleItemClick(item: DexItem) {
 
   const routeName = routeNameMap[activeTab.value]
   if (routeName) {
-    router.push({
+    await router.replace({
+      name: 'Dex',
+      query: {
+        tab: activeTab.value,
+        q: searchQuery.value || undefined,
+        element: selectedElement.value === 'all' ? undefined : selectedElement.value,
+        category: selectedCategory.value === 'all' ? undefined : selectedCategory.value,
+        page: currentPage.value > 1 ? currentPage.value : undefined,
+      },
+    })
+    await router.push({
       name: routeName,
       params: { id: item.id },
+      state: { dexIndex: route.fullPath },
     })
   }
 }
 
 // 监听标签切换，重置分页
-watch(activeTab, () => {
-  currentPage.value = 1
-  searchQuery.value = ''
-  selectedElement.value = 'all'
-  selectedCategory.value = 'all'
-})
+watch(
+  activeTab,
+  () => {
+    currentPage.value = 1
+    searchQuery.value = ''
+    selectedElement.value = 'all'
+    selectedCategory.value = 'all'
+  },
+  { flush: 'sync' },
+)
 
 // 监听搜索和筛选，重置分页
-watch([searchQuery, selectedElement, selectedCategory], () => {
-  currentPage.value = 1
-})
+watch(
+  [searchQuery, selectedElement, selectedCategory],
+  () => {
+    currentPage.value = 1
+  },
+  { flush: 'sync' },
+)
+
+watch(
+  () => route.fullPath,
+  () => {
+    if (route.name !== 'Dex') return
+    const { tab, q, element, category, page } = route.query
+    activeTab.value = tab === 'skills' || tab === 'marks' || tab === 'typeChart' ? tab : 'species'
+    searchQuery.value = typeof q === 'string' ? q : ''
+    selectedElement.value = typeof element === 'string' ? element : 'all'
+    selectedCategory.value = typeof category === 'string' ? category : 'all'
+    const number = Number(page)
+    currentPage.value = Number.isSafeInteger(number) && number > 0 ? number : 1
+  },
+  { immediate: true },
+)
+
+watch(
+  [currentPage, totalPages, () => gameDataStore.loaded],
+  ([page, pages, loaded]) => {
+    if (loaded && page > Math.max(1, pages)) currentPage.value = Math.max(1, pages)
+  },
+  { immediate: true },
+)
 
 // 初始化
 onMounted(async () => {

@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import PackageTargetPicker from './PackageTargetPicker.vue'
+import type { PackageEnvironmentTarget } from './packageTarget'
 import {
   ElAlert,
   ElButton,
@@ -8,8 +10,6 @@ import {
   ElDrawer,
   ElDialog,
   ElSkeleton,
-  ElSelect,
-  ElOption,
   ElCheckbox,
   ElProgress,
   ElRadioGroup,
@@ -30,7 +30,7 @@ import { createLocalContentLibraryClient } from './contentLibraryClient'
 import EnvironmentDependencyUpdates from './EnvironmentDependencyUpdates.vue'
 import { updatedEnvironmentDocument, type DependencyUpdate } from './environmentUpdates'
 import { createWorkshopSource } from '../workshop/workshopSource'
-import { installProjectBuild, libraryDependencySpec, localEnvironmentRequest as call } from './localEnvironmentPackages'
+import { installProjectBuild, joinLocalPackage, localEnvironmentRequest as call } from './localEnvironmentPackages'
 import { authorCall, type SourceProject } from '@/features/authoring/types'
 import type { InstalledContentPackage } from '@/types/contentPackages'
 import { useGameDataStore } from '@/stores/gameData'
@@ -62,7 +62,8 @@ const materials = ref<InstalledContentPackage[]>([])
 const candidate = ref<InstalledContentPackage>()
 const sourceProject = ref<SourceProject>()
 const pendingPackage = ref<InstalledContentPackage>()
-const packageEnvironmentId = ref('')
+const packageTarget = ref<PackageEnvironmentTarget>()
+const packageEnvironmentId = computed(() => (packageTarget.value?.revision ? packageTarget.value.id : ''))
 async function refreshMaterials() {
   if (!library) return
   materials.value = (await library.list()).packages.filter(pkg => !pkg.error)
@@ -87,7 +88,7 @@ function acceptPackage() {
   pendingPackage.value = undefined
   candidate.value = undefined
   sourceProject.value = undefined
-  packageEnvironmentId.value = ''
+  packageTarget.value = undefined
 }
 function useCandidate() {
   if (!candidate.value || !packageEnvironmentId.value) return
@@ -221,9 +222,14 @@ watch([entries, drafts.open, busy, () => host?.busy.value], ([rows, editing, wri
   if (next && next.key !== key) select(next.key)
 })
 const transferMember = ref<{ environmentId: string; name: string; integrity: string }>()
-const targetId = ref('')
+const memberTarget = ref<PackageEnvironmentTarget>()
+const memberTargets = computed(() =>
+  editableEnvironments.value
+    .filter(env => env.document.id !== transferMember.value?.environmentId)
+    .map(env => ({ id: env.document.id, name: env.document.name, revision: env.revision })),
+)
 function chooseTarget(environmentId: string, name: string, integrity: string) {
-  targetId.value = ''
+  memberTarget.value = undefined
   transferMember.value = { environmentId, name, integrity }
 }
 async function memberAction(input: Record<string, unknown>) {
@@ -233,12 +239,13 @@ async function memberAction(input: Record<string, unknown>) {
   }
 }
 async function useMember() {
-  const target = snapshot.value.environments.find(item => item.document.id === targetId.value)
+  const target = memberTarget.value
   if (target && transferMember.value)
     await memberAction({
       action: 'use-member',
       ...transferMember.value,
-      targetId: target.document.id,
+      targetId: target.id,
+      ...(target.revision === null && { newEnvironmentName: target.name }),
       expectedRevision: target.revision,
     })
 }
@@ -295,7 +302,7 @@ async function installRecipe() {
   }, '')
   if (success && installedId && !disposed) {
     recipeDialog.value = false
-    notice.value = '环境包已安装。'
+    notice.value = '环境包已安装到本地客户端。'
     if (!drafts.open()) select('local/' + installedId)
   }
 }
@@ -363,27 +370,20 @@ async function run(input: Record<string, unknown> | (() => Promise<unknown>), me
   }
 }
 async function addCandidate() {
-  const target = targetEnvironment.value
+  const target = packageTarget.value
   if (!target || busy.value || preparing.value) return
   const project = sourceProject.value
   if (
     (await run(async () => {
       const pkg = project ? await installProjectBuild(project.id) : candidate.value
-      if (!pkg || disposed) return
-      await call({
-        action: 'add-package',
-        environmentId: target.document.id,
-        expectedRevision: target.revision,
-        name: pkg.name,
-        version: libraryDependencySpec(pkg),
-        allowDownload: allowDownload.value,
-      })
+      if (!pkg) throw new Error('找不到本地内容包')
+      await joinLocalPackage(target, pkg, allowDownload.value)
     }, '')) &&
     !disposed
   ) {
     if (project) await refreshMaterials()
     acceptPackage()
-    select('local/' + target.document.id)
+    select('local/' + target.id)
     tasksOpen.value = true
   }
 }
@@ -476,11 +476,6 @@ onMounted(async () => {
         )
         if (!sourceProject.value) error.value = '找不到可编辑的创作包。'
       }
-      packageEnvironmentId.value =
-        editableEnvironments.value.find(item => item.document.id === snapshot.value.selectedEnvironmentId)?.document
-          .id ??
-        editableEnvironments.value[0]?.document.id ??
-        ''
       if (!disposed) await router.replace({ query })
     }
   } catch (cause) {
@@ -513,18 +508,9 @@ onBeforeUnmount(() => {
       @submit.prevent="addCandidate"
     >
       <strong>{{ candidate ? candidate.name + ' ' + candidate.version : sourceProject?.name }}</strong>
-      <p v-if="!editableEnvironments.length">请先新建环境，或复制默认环境。</p>
-      <ElFormItem v-else label="目标环境"
-        ><ElSelect filterable v-model="packageEnvironmentId" :disabled="busy" aria-label="目标环境">
-          <ElOption
-            v-for="environment in editableEnvironments"
-            :key="environment.document.id"
-            :value="environment.document.id"
-            :label="environment.document.name"
-          /> </ElSelect
-      ></ElFormItem>
-      <ElButton native-type="submit" type="primary" :loading="busy" :disabled="!targetEnvironment || busy || preparing">
-        {{ sourceProject ? '构建并加入环境' : '加入环境' }}
+      <PackageTargetPicker location="desktop" v-model="packageTarget" :disabled="busy || preparing" />
+      <ElButton native-type="submit" type="primary" :loading="busy" :disabled="!packageTarget || busy || preparing">
+        {{ packageTarget?.revision === null ? '创建并加入' : sourceProject ? '构建并加入环境' : '加入环境' }}
       </ElButton>
       <ElButton v-if="candidate" :disabled="!targetEnvironment || busy" @click="useCandidate">编辑环境依赖</ElButton>
       <ElButton :disabled="busy" @click="acceptPackage">取消</ElButton>
@@ -620,18 +606,9 @@ onBeforeUnmount(() => {
         <ElButton
           link
           type="primary"
-          :disabled="
-            busy || preparing || !editableEnvironments.some(item => item.document.id !== environment.document.id)
-          "
+          :disabled="busy || preparing"
           @click="chooseTarget(environment.document.id, name, integrity)"
           >用于其他环境</ElButton
-        >
-        <ElButton
-          link
-          type="primary"
-          :disabled="busy || preparing"
-          @click="memberAction({ action: 'save-member', environmentId: environment.document.id, name, integrity })"
-          >保存到本机包库</ElButton
         >
       </template>
       <template #package-source>
@@ -652,18 +629,19 @@ onBeforeUnmount(() => {
       @close="transferMember = undefined"
     >
       <p>{{ transferMember?.name }}</p>
-      <ElSelect v-model="targetId" filterable placeholder="选择目标环境" aria-label="目标环境">
-        <ElOption
-          v-for="item in editableEnvironments.filter(item => item.document.id !== transferMember?.environmentId)"
-          :key="item.document.id"
-          :label="item.document.name"
-          :value="item.document.id"
-        />
-      </ElSelect>
-      <template #footer
-        ><ElButton @click="transferMember = undefined">取消</ElButton>
-        <ElButton type="primary" :disabled="busy || !targetId" @click="useMember">加入环境</ElButton></template
-      >
+      <PackageTargetPicker
+        v-if="transferMember"
+        v-model="memberTarget"
+        location="desktop"
+        :options="memberTargets"
+        :disabled="busy"
+      />
+      <template #footer>
+        <ElButton @click="transferMember = undefined">取消</ElButton>
+        <ElButton type="primary" :disabled="busy || !memberTarget" @click="useMember">{{
+          memberTarget?.revision === null ? '创建并加入' : '加入环境'
+        }}</ElButton>
+      </template>
     </ElDialog>
     <ElDialog
       v-model="recipeDialog"
@@ -709,7 +687,7 @@ onBeforeUnmount(() => {
           :loading="busy"
           :disabled="busy || (recipeSource === 'npm' && !recipeSpec.trim())"
           @click="installRecipe"
-          >{{ recipeSource === 'file' ? '选择归档并安装' : '安装' }}</ElButton
+          >{{ recipeSource === 'file' ? '选择归档并安装到本地客户端' : '安装到本地客户端' }}</ElButton
         >
       </template>
     </ElDialog>

@@ -1,5 +1,5 @@
-import { satisfies, validRange } from 'semver'
-import release from '../../package.json' with { type: 'json' }
+import { contentDependencies } from './content-dependencies'
+import { readManifest, checkArcadiaVersion, validatePackagePath } from './manifest'
 import { execFile } from 'node:child_process'
 import { promisify } from 'node:util'
 import { lstat, readFile, readdir, realpath } from 'node:fs/promises'
@@ -17,7 +17,6 @@ import {
 } from '../works/model'
 import { linkWorkRuleSets, verifyAssets } from '../works/compiler'
 import { PresentationManifestSchema, parseWithErrors, type PresentationManifest } from '@arcadia-eternity/schema'
-import { effectSdkApiVersion } from '@arcadia-eternity/const'
 import { readEnvironmentRuleSets, sha256Hex } from '@arcadia-eternity/const'
 import { resolveNpmInvocation } from './runner'
 
@@ -81,15 +80,7 @@ interface NpmTree {
 }
 
 export function packageFile(root: string, file: string): string {
-  if (
-    typeof file !== 'string' ||
-    !file ||
-    file.includes('\\') ||
-    file.includes('\0') ||
-    isAbsolute(file) ||
-    file.split('/').some(part => !part || part === '.' || part === '..' || part === 'node_modules')
-  )
-    fail('NPM_PATH', file, 'Expected a package-relative file outside node_modules')
+  validatePackagePath(file)
   return resolve(root, file)
 }
 
@@ -131,67 +122,6 @@ async function checkInstalledDirectories(root: string, nodes: ReadonlyMap<string
     }
   }
   await visit(resolve(root, 'node_modules'))
-}
-
-function readManifest(value: unknown): NpmContentManifest {
-  const input = cloneJson(value) as NpmContentManifest
-  if (
-    !input ||
-    input.formatVersion !== 1 ||
-    Object.keys(input).some(
-      key =>
-        ![
-          'formatVersion',
-          'projectId',
-          'namespace',
-          'content',
-          'effects',
-          'effectSources',
-          'effectArtifact',
-          'sdkApi',
-          'assets',
-          'presentation',
-        ].includes(key),
-    )
-  )
-    fail('NPM_METADATA', 'arcadia', 'Unsupported Arcadia package metadata')
-  createDraft(input.projectId, input.projectId, input.namespace)
-  packageFile('/', input.content)
-  if (input.effectSources !== undefined) {
-    packageFile('/', input.effectSources)
-    if (input.effects !== undefined || input.effectArtifact === undefined)
-      fail('NPM_MANIFEST', 'effectSources', 'Source discovery requires an artifact and no manual effects entry')
-  }
-  if (input.effects !== undefined) packageFile('/', input.effects)
-  if (input.effectArtifact !== undefined) packageFile('/', input.effectArtifact)
-  if (input.presentation !== undefined) packageFile('/', input.presentation)
-  if (
-    (input.effects !== undefined || input.effectArtifact !== undefined || input.sdkApi !== undefined) &&
-    input.sdkApi !== effectSdkApiVersion
-  )
-    fail('SDK_INCOMPATIBLE', 'arcadia.sdkApi', `Code packages require Effect SDK API ${effectSdkApiVersion}`)
-  input.assets ??= {}
-  if (!input.assets || typeof input.assets !== 'object' || Array.isArray(input.assets))
-    fail('NPM_METADATA', 'arcadia.assets', 'Invalid asset files')
-  for (const [hash, path] of Object.entries(input.assets)) {
-    if (!/^[a-f0-9]{64}$/.test(hash)) fail('NPM_METADATA', 'arcadia.assets', 'Invalid asset hash')
-    packageFile('/', path)
-  }
-  return input
-}
-
-/** The loader is versioned with the Arcadia distribution, including on hosts without the base pack. */
-function checkArcadiaVersion(name: string, engines: Json | undefined) {
-  if (!engines || typeof engines !== 'object' || Array.isArray(engines) || !Object.hasOwn(engines, 'arcadia')) return
-  const range = engines.arcadia
-  if (typeof range !== 'string' || !range.trim() || range.length > 256 || !validRange(range))
-    throw Object.assign(new Error(`${name} 的 engines.arcadia 必须是有效的版本范围。`), {
-      code: 'ARCADIA_VERSION_RANGE_INVALID',
-    })
-  if (!satisfies(release.version, range))
-    throw Object.assign(new Error(`${name} 要求 Arcadia ${range}，当前版本为 ${release.version}。`), {
-      code: 'ARCADIA_VERSION_INCOMPATIBLE',
-    })
 }
 
 /** npm owns semver/peer resolution. This command only reads its installed tree; it never runs lifecycle scripts. */
@@ -420,17 +350,6 @@ export async function inspectNpmProject(
   const members: NpmContentMember[] = packages
     .filter(pkg => pkg.manifest || pkg.officialHost)
     .map(pkg => {
-      const dependencies = new Set<string>()
-      const visited = new Set<string>()
-      const visit = (location: string) => {
-        if (visited.has(location)) return
-        visited.add(location)
-        const target = byLocation.get(location)
-        if (!target) return
-        if (target.manifest || target.officialHost) dependencies.add(target.name)
-        else Object.values(target.dependencies).forEach(visit)
-      }
-      Object.values(pkg.dependencies).forEach(visit)
       return {
         name: pkg.name,
         version: pkg.version,
@@ -442,7 +361,7 @@ export async function inspectNpmProject(
           Object.hasOwn(rootDependencies, pkg.name) ||
           Object.hasOwn(rootOptional, pkg.name) ||
           Object.hasOwn(rootPeers, pkg.name),
-        dependencies: [...dependencies].sort(),
+        dependencies: contentDependencies(pkg, byLocation),
         requiredBy: [],
       }
     })

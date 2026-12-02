@@ -1,16 +1,12 @@
+import { waitForEnvironmentApply } from './waitForEnvironmentApply'
+import type { ManagedEnvironment } from '@/types/management'
+import type { PackageEnvironmentTarget } from './packageTarget'
 import { authorCall, type AuthorJob } from '@/features/authoring/types'
 import { contentTaskError } from '@/utils/contentTaskMessages'
 import { createLocalContentLibraryClient } from './contentLibraryClient'
-import { parseExactPackageSpec } from '@arcadia-eternity/pack-loader/workshop'
+import { packageJoinRequest } from './packageTarget'
+export { libraryDependencySpec } from './packageTarget'
 import type { InstalledContentPackage } from '@/types/contentPackages'
-
-/** Use the source selected in the library when declaring a package in an environment. */
-export function libraryDependencySpec(
-  pkg: Pick<InstalledContentPackage, 'name' | 'version'> & Partial<Pick<InstalledContentPackage, 'source'>>,
-) {
-  const parsed = pkg.source?.kind === 'npm' ? parseExactPackageSpec(pkg.source.spec) : undefined
-  return parsed?.name === pkg.name && parsed.version === pkg.version ? (parsed.source ?? pkg.version) : pkg.version
-}
 
 export async function localEnvironmentRequest<T>(input: Record<string, unknown>): Promise<T> {
   const api = window.arcadiaDesktop?.localEnvironment
@@ -37,4 +33,38 @@ export async function installProjectBuild(id: string) {
   const pkg = snapshot?.packages.find(pkg => pkg.id === result.packageId && !pkg.error)
   if (!pkg) throw new Error('找不到刚安装的内容包。')
   return pkg
+}
+
+/** Acquired files can be cached, but joining succeeds only after the environment has been prepared. */
+export async function joinLocalPackage(
+  target: PackageEnvironmentTarget,
+  pkg: Pick<InstalledContentPackage, 'name' | 'version' | 'source'>,
+  allowDownload = false,
+) {
+  const snapshot =
+    target.revision === null
+      ? await localEnvironmentRequest<{
+          environments: ManagedEnvironment[]
+          builtinEnvironmentAliases?: Record<string, string>
+        }>({ action: 'snapshot' })
+      : undefined
+  const seed =
+    snapshot?.environments.find(
+      item => item.builtin && item.document.id === snapshot.builtinEnvironmentAliases?.default,
+    ) ?? snapshot?.environments.find(item => item.builtin)
+  const input = packageJoinRequest(target, pkg, seed?.document)
+  const { operationId } = await localEnvironmentRequest<{ operationId: string }>({ ...input, allowDownload })
+  let selectedEnvironmentId: string | undefined
+  await waitForEnvironmentApply(
+    async () => {
+      const snapshot = await localEnvironmentRequest<{
+        selectedEnvironmentId?: string
+        operations: { id: string; status: string; error?: unknown }[]
+      }>({ action: 'snapshot' })
+      selectedEnvironmentId = snapshot.selectedEnvironmentId
+      return snapshot.operations.find(job => job.id === operationId)
+    },
+    () => true,
+  )
+  return selectedEnvironmentId === target.id
 }

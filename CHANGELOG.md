@@ -1,5 +1,24 @@
 # Changelog
 
+## [6.4.0](https://github.com/arcadia-eternity/arcadia-eternity/compare/arcadia-eternity-v6.3.0...arcadia-eternity-v6.4.0) (2026-12-02)
+
+
+### ✨ Features
+
+* **content-dev:** bump published patch versions on manual releases ([5466ae5](https://github.com/arcadia-eternity/arcadia-eternity/commit/5466ae515fca85b43413aac74d38dd9170b2007e))
+* **environment:** restrict species participation by content package ([f6a80d6](https://github.com/arcadia-eternity/arcadia-eternity/commit/f6a80d6f79982d7b740581073a2c071549f8b6e2))
+* **web-ui:** redesign dex browsing and enrich species details ([d2d0698](https://github.com/arcadia-eternity/arcadia-eternity/commit/d2d06980a8764d8204740ef059e2c78cbb6eaece))
+* **workshop:** install and run workshop environments in the browser ([23fa7a8](https://github.com/arcadia-eternity/arcadia-eternity/commit/23fa7a88cabc89a70a06cbcad8f8c4703eedb731))
+* **workshop:** install content packs into selected environments ([8af071f](https://github.com/arcadia-eternity/arcadia-eternity/commit/8af071f3b6e8bc185e86aa5faac7f16beb38f48e))
+* **workshop:** resolve npm dependencies in an isolated installer popup ([a4544a1](https://github.com/arcadia-eternity/arcadia-eternity/commit/a4544a126fffcfac7ce9c908b79c87f2ac40544e))
+
+
+### 🐛 Bug Fixes
+
+* **desktop:** reuse identical content packages on reinstall ([0d960c3](https://github.com/arcadia-eternity/arcadia-eternity/commit/0d960c3a3219d93ae78ede31aac32bd8ba59c1e0))
+* **web-ui:** keep selected names visible in author preview ([3d5307d](https://github.com/arcadia-eternity/arcadia-eternity/commit/3d5307dd26e88239d0914a4c93a722277bf7df30))
+* **web-ui:** return author preview battles to team setup ([ec9f255](https://github.com/arcadia-eternity/arcadia-eternity/commit/ec9f255ddd5c33d2f3bb86b5e70969b15fee3801))
+
 ## [6.3.0](https://github.com/arcadia-eternity/arcadia-eternity/compare/arcadia-eternity-v6.2.0...arcadia-eternity-v6.3.0) (2026-12-02)
 
 

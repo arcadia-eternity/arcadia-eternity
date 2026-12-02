@@ -88,11 +88,29 @@ function desktop(handler: (input: { action: string } & Record<string, unknown>) 
       return { error: { code: (error as Error).message } }
     }
   })
-  const localEnvironment = vi.fn(async () => ({
-    result: { operations: [{ id: 'op', status: 'succeeded', result: { environmentId: 'cup' } }] },
+  const localEnvironment = vi.fn(async (input: { action: string }) => ({
+    result:
+      input.action !== 'snapshot'
+        ? { operationId: 'op' }
+        : {
+            environments: [{ document: { id: 'cup', name: '杯赛' }, revision: 'v1' }],
+            operations: [{ id: 'op', status: 'succeeded', result: { environmentId: 'cup' } }],
+          },
   }))
-  vi.stubGlobal('arcadiaDesktop', { workshop, localEnvironment })
+  vi.stubGlobal('arcadiaDesktop', {
+    workshop,
+    localEnvironment,
+    contentPackageAction: vi.fn(),
+    listContentPackages: async () => ({ packages: [{ id: 'pkg-1', name: '@demo/forest', version: '1.0.0' }] }),
+  })
   return { workshop, localEnvironment }
+}
+
+async function chooseCup() {
+  const picker = document.querySelector<HTMLSelectElement>('select[aria-label="目标环境"]')!
+  picker.value = 'cup'
+  picker.dispatchEvent(new Event('change'))
+  await flushPromises()
 }
 
 it('filters projects, lists live versions, and installs a package from its Git source', async () => {
@@ -117,12 +135,20 @@ it('filters projects, lists live versions, and installs a package from its Git s
   })
   expect(document.body.textContent).toContain('github.com/demo/forest')
   expect(document.querySelector('a[href="https://github.com/demo/forest/commit/' + commit + '"]')).not.toBeNull()
-  bodyButton('安装').click()
-  await flushPromises()
-  expect(workshop).toHaveBeenCalledWith({ action: 'install', name: '@demo/forest', version: '1.0.0' })
-  expect(document.body.textContent).toContain('已安装 森林 1.0.0')
+  expect(bodyButton('加入环境').disabled).toBe(true)
+  expect(document.querySelector('select[aria-label="目标环境"] option[value="+"]')).not.toBeNull()
+  await chooseCup()
   bodyButton('加入环境').click()
-  expect(push).toHaveBeenCalledWith({ path: '/environments', query: { target: 'local', packageId: 'pkg-1' } })
+  await flushPromises()
+  expect(workshop).toHaveBeenCalledWith({
+    action: 'install',
+    name: '@demo/forest',
+    version: '1.0.0',
+    expectedSource: 'https://github.com/demo/forest',
+  })
+  expect(document.body.textContent).toContain('森林 已加入本地客户端环境「杯赛」')
+  bodyButton('查看环境').click()
+  expect(push).toHaveBeenCalledWith({ path: '/environments', query: { target: 'local', environmentId: 'cup' } })
   page.unmount()
 })
 
@@ -147,7 +173,7 @@ it('guides blocked Git installs and restores the current project when the user r
     await cup!.trigger('click')
     await flushPromises()
     expect(document.querySelector('.install-box a')).toBeNull()
-    bodyButton('安装').click()
+    bodyButton('安装到本地客户端').click()
     await flushPromises()
     expect(document.querySelector('.install-box')!.textContent).toContain('如果包中含有 Git 依赖')
     await forest!.trigger('click')
@@ -162,7 +188,8 @@ it('guides blocked Git installs and restores the current project when the user r
     gitAvailable = true
     window.dispatchEvent(new Event('focus'))
     await flushPromises()
-    expect(bodyButton('安装').disabled).toBe(false)
+    await chooseCup()
+    expect(bodyButton('加入环境').disabled).toBe(false)
     expect(document.querySelector('.install-box a')).toBeNull()
     expect(workshop).toHaveBeenCalledWith(expect.objectContaining({ action: 'versions', name: '@demo/forest' }))
   } finally {
@@ -182,7 +209,7 @@ it('waits for the environment operation and blocks installs from a stale index',
   expect(page.text()).toContain('离线')
   await page.findAll('.workshop-card')[0]!.trigger('click')
   await flushPromises()
-  expect(bodyButton('安装').disabled).toBe(true)
+  expect(bodyButton('安装到本地客户端').disabled).toBe(true)
 
   freshness = 'fresh'
   await page
@@ -194,8 +221,8 @@ it('waits for the environment operation and blocks installs from a stale index',
   target.value = 'cup'
   target.dispatchEvent(new Event('input'))
   await flushPromises()
-  expect(bodyButton('安装').disabled).toBe(false)
-  bodyButton('安装').click()
+  expect(bodyButton('安装到本地客户端').disabled).toBe(false)
+  bodyButton('安装到本地客户端').click()
   await flushPromises()
   expect(workshop).toHaveBeenCalledWith({
     action: 'install',
@@ -204,7 +231,7 @@ it('waits for the environment operation and blocks installs from a stale index',
     environmentId: 'cup',
   })
   expect(localEnvironment).toHaveBeenCalledWith({ action: 'snapshot' })
-  expect(document.body.textContent).toContain('已安装 杯赛 2.0.0')
+  expect(document.body.textContent).toContain('杯赛 2.0.0 已安装到本地客户端')
   bodyButton('查看环境').click()
   expect(push).toHaveBeenCalledWith({ path: '/environments', query: { target: 'local', environmentId: 'cup' } })
   page.unmount()
@@ -250,7 +277,8 @@ it('adds and switches to a third-party registry, refreshing its stale view befor
   expect(workshop).toHaveBeenCalledWith({ action: 'refresh', registry: 'community' })
   await page.findAll('.workshop-card')[1]!.trigger('click')
   await flushPromises()
-  expect(bodyButton('安装').disabled).toBe(false)
+  await chooseCup()
+  expect(bodyButton('加入环境').disabled).toBe(false)
   page.unmount()
 })
 
