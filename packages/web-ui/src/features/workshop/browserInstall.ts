@@ -45,8 +45,9 @@ import { publicHttpUrl } from '@/services/resourceTransport'
 import { validateEnvironmentContent } from '@/services/serverContentValidation'
 import { baseName, withBrowserPackages, type BrowserInstallation } from './browserPackages'
 
-async function readInstallInputs(id: string) {
+async function readInstallInputs(id: string, revision: string) {
   const { info, material } = await readBrowserInstallation(id)
+  if ((info.editRevision ?? info.environmentVersion) !== revision) throw new Error('环境已更改，请重新选择。')
   return { info, declaration: material.declaration, lockfile: material.lockfile }
 }
 
@@ -68,7 +69,7 @@ export async function installBrowserProject(
     throw new Error('目标环境无效')
   if (target.project.kind === 'package' && !destination) throw new Error('请选择目标环境')
   if (target.project.kind === 'environment' && destination) throw new Error('环境发行包需要独立安装')
-  const prior = destination?.revision ? await readInstallInputs(destination.id) : undefined
+  const prior = destination?.revision ? await readInstallInputs(destination.id, destination.revision) : undefined
   const direct = prior ? browserDirectPackages(prior.info) : []
   const requested = [
     ...direct.filter(row => row.name !== target.project.name),
@@ -77,8 +78,14 @@ export async function installBrowserProject(
   return prepareBrowserProject(view, requested, prior, destination, alias, prior?.declaration)
 }
 
-export async function rebuildBrowserProject(view: WorkshopView, { document, expectedRevision }: BrowserEditRequest) {
-  const prior = await readInstallInputs(document.id)
+export async function rebuildBrowserProject(
+  view: WorkshopView,
+  { document, expectedRevision, copyFrom }: BrowserEditRequest,
+) {
+  const prior =
+    expectedRevision !== null
+      ? await readInstallInputs(document.id, expectedRevision)
+      : copyFrom && (await readInstallInputs(copyFrom.id, copyFrom.revision))
   const requested = Object.entries(document.packages).map(([name, version]) => ({ name, version }))
   return prepareBrowserProject(
     view,
@@ -98,8 +105,6 @@ async function prepareBrowserProject(
   alias?: string,
   declaration?: IndependentEnvironmentRules,
 ) {
-  if (prior && (prior.info.editRevision ?? prior.info.environmentVersion) !== destination?.revision)
-    throw new Error('环境已更改，请重新选择。')
   const base = await readPreparedWebCatalog()
   const baseVersion = base.packages?.find(pkg => pkg.name === baseName)?.version
   if (!baseVersion || base.packages?.length !== 1) throw new Error('此网页发行版缺少独立的基础包')

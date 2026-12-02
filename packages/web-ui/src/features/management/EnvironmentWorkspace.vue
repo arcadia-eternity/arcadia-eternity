@@ -66,7 +66,9 @@ const props = withDefaults(
     availablePackages?: EditorPackage[]
     packageEnvironmentId?: string
     pendingPackage?: { id: string; name: string; version: string }
+    defaultInstallation?: Extract<ManagedEnvironmentInstallation, { status: 'ready' }>
     browserInstallation?: boolean
+    canEditSelected?: boolean
     allowServerCreation?: boolean
     hideNavigation?: boolean
     navigation?: EnvironmentNavigation
@@ -86,7 +88,7 @@ const props = withDefaults(
     saveSequence?: number
     busy: boolean
   }>(),
-  { showUseActions: true, showPeerUse: true, useLabel: '服务器使用' },
+  { canEditSelected: true, showUseActions: true, showPeerUse: true, useLabel: '服务器使用' },
 )
 const emit = defineEmits<{
   close: []
@@ -209,7 +211,11 @@ const draftContent = computed(() => {
     sources: document.value?.sources ?? [],
     materials: props.availablePackages ?? [],
     installations: props.installations,
-    origin: installed?.status === 'ready' && installed.environmentId === editingFromId.value ? installed : undefined,
+    origin: editingFromId.value
+      ? installed?.status === 'ready' && installed.environmentId === editingFromId.value
+        ? installed
+        : undefined
+      : props.defaultInstallation,
     draft: props.environments.find(item => item.document.id === editingFromId.value),
   })
 })
@@ -353,9 +359,9 @@ async function edit(environment?: ManagedEnvironment, duplicate = false) {
   return true
 }
 watch(
-  [editRequested, selectedEnvironment],
+  [editRequested, selectedEnvironment, () => props.canEditSelected],
   ([requested, environment]) => {
-    if (requested && environment) {
+    if (requested && environment && props.canEditSelected) {
       editRequested.value = false
       if (props.canEdit && !props.busy) void edit(environment)
     }
@@ -417,7 +423,9 @@ function save() {
     'save',
     result,
     revision.value,
-    ...(revision.value === null && editingFromId.value && rows.some(row => row.version.startsWith('file:candidates/'))
+    ...(revision.value === null &&
+    editingFromId.value &&
+    (props.browserInstallation || rows.some(row => row.version.startsWith('file:candidates/')))
       ? ([editingFromId.value] as const)
       : []),
   )
@@ -440,7 +448,6 @@ function save() {
           <slot name="toolbar" />
           <ElButton
             type="primary"
-            v-if="!browserInstallation"
             :icon="Plus"
             :disabled="!canEdit || busy"
             :title="!canEdit ? '没有编辑此工作区的权限' : undefined"
@@ -458,17 +465,21 @@ function save() {
             :environment-version="currentVersion?.environmentVersion"
           >
             <template #status>
+              <slot name="status" />
               <ElTag v-if="currentVersion" type="success" size="small">已就绪</ElTag>
               <ElTag v-else type="warning" size="small">待应用</ElTag>
             </template>
             <ElButton
               v-if="!selectedEnvironment.builtin"
-              :disabled="!canEdit || busy"
+              :disabled="!canEdit || !canEditSelected || busy"
               @click="edit(selectedEnvironment)"
               native-type="button"
               >编辑</ElButton
             >
-            <ElButton :disabled="!canEdit || busy" @click="duplicate(selectedEnvironment)" native-type="button"
+            <ElButton
+              :disabled="!canEdit || !canEditSelected || busy"
+              @click="duplicate(selectedEnvironment)"
+              native-type="button"
               >复制环境</ElButton
             >
             <ElButton
@@ -494,7 +505,8 @@ function save() {
             >
             <ElButton @click="deletingDraft = ''" native-type="button">取消</ElButton>
           </div>
-          <section class="members">
+          <slot v-if="$slots.members" name="members" />
+          <section v-else class="members">
             <template v-if="!currentVersion?.members">
               <h4>依赖</h4>
               <EnvironmentPackageRow

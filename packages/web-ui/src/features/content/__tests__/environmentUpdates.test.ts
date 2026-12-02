@@ -164,3 +164,23 @@ it('does not produce a changed environment when acquiring a later selected relea
   await expect(updatedEnvironmentDocument(draft, updates, workshop)).rejects.toThrow('offline')
   expect(draft.document.packages).toEqual({ ice: '^1', fork: '^1' })
 })
+it('offers a newer browser environment recipe from its installed source', async () => {
+  const workshop = fixture()
+  const view = await workshop.view('official', true)
+  const recipe = { ...view.projects[0]!, kind: 'environment' as const }
+  vi.mocked(workshop.view).mockResolvedValue({ ...view, projects: [recipe] })
+  const findUpdates = (source: typeof workshop, resolved: string) =>
+    findEnvironmentUpdates(
+      draft,
+      { ...installed, members: [member(recipe.name, true, resolved)] },
+      source,
+      undefined,
+      vi.fn(),
+      new AbortController().signal,
+    )
+  const browser = { ...workshop, installTarget: 'browser' as const }
+  const pin = 'https://registry.npmjs.org/ice/-/ice-1.0.0.tgz'
+  expect((await findUpdates(browser, pin)).updates).toMatchObject([{ project: recipe, version: '1.1.0' }])
+  expect((await findUpdates(browser, 'file:candidates/ice.tgz')).updates).toEqual([])
+  expect((await findUpdates({ ...workshop, installTarget: 'desktop' }, pin)).updates).toEqual([])
+})
