@@ -11,7 +11,7 @@ type Member = PackageRuleCatalog['members'][number]
 type Candidate = { member: Member; members: Member[] }
 
 export type EditorPackage = Pick<InstalledContentPackage, 'id' | 'name' | 'version'> &
-  Partial<Pick<InstalledContentPackage, 'contentIds' | 'ruleCatalog' | 'source' | 'graph'>>
+  Partial<Pick<InstalledContentPackage, 'contentIds' | 'ruleCatalog' | 'source' | 'graph' | 'namespace'>>
 
 export function resolveDraftContent({
   rows,
@@ -73,7 +73,7 @@ export function resolveDraftContent({
   }
 
   // Some older materials only carry IDs. Include their versions in the same selection as rule catalogs.
-  const selectedPackages = new Map<string, { name: string; version: string }>()
+  const selectedPackages = new Map<string, { name: string; version: string; namespace?: string }>()
   const selectedPins = new Map<string, { resolved?: string; integrity?: string }>()
   const samePin = (a: { resolved?: string; integrity?: string }, b: { resolved?: string; integrity?: string }) =>
     a.resolved === b.resolved && a.integrity === b.integrity
@@ -108,7 +108,7 @@ export function resolveDraftContent({
             const pins = selected.graph?.filter(pin => pin.name === entry.name && pin.version === entry.version)
             if (pins?.length === 1) selectedPins.set(entry.name, pins[0])
           }
-        } else selectedPackages.set(name, { name, version: selected.version })
+        } else selectedPackages.set(name, { name, version: selected.version, namespace: selected.namespace })
       } else if (declaration?.packages[name] === range && origin?.members) {
         const member = origin.members.find(entry => entry.name === name)
         if (member?.resolved && satisfiesSpec(member.version, range, member.resolved)) {
@@ -133,7 +133,12 @@ export function resolveDraftContent({
     }
     const candidate = choices.find(({ member }) => member.version === version)
     if (candidate) include(candidate)
-    else selectedPackages.set(name, { name, version })
+    else
+      selectedPackages.set(name, {
+        name,
+        version,
+        namespace: installed.find(pkg => pkg.version === version)?.namespace,
+      })
   }
   for (const [name, range] of packages) if (range) select(name, range)
   for (const name of sources) select(name)

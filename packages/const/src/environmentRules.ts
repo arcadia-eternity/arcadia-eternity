@@ -66,10 +66,11 @@ const reference = z
   .min(1)
   .max(256)
   .regex(/^[a-zA-Z0-9_./:-]+$/)
+export const environmentRuleReferenceLimit = 10000
 const uniqueList = <T extends z.ZodType>(schema: T) =>
   z
     .array(schema)
-    .max(10000)
+    .max(environmentRuleReferenceLimit)
     .refine(value => new Set(value).size === value.length, '引用不能重复')
 const contentSelection = z
   .object({
@@ -247,9 +248,31 @@ const declarationFields = {
   collections: ruleCollectionsSchema.optional(),
 }
 
-export const IndependentEnvironmentRulesSchema = EnvironmentRulesSchema.safeExtend(declarationFields).refine(
-  value => value.collections === undefined || value.schemaVersion === 2,
-  '具名集合需要规则版本 2',
+/** Official species carry bare IDs, community species use their package namespace. */
+export function speciesNamespace(id: string) {
+  const separator = id.indexOf(':')
+  return separator < 0 ? 'base' : id.slice(0, separator)
+}
+
+const speciesLimitsSchema = z
+  .array(
+    z
+      .object({
+        namespace: z.string().regex(/^[a-z0-9][a-z0-9_.-]{0,79}$/),
+        allow: uniqueList(reference),
+      })
+      .strict()
+      .refine(row => row.allow.every(id => speciesNamespace(id) === row.namespace), '例外精灵必须属于所选包'),
+  )
+  .max(256)
+  .refine(rows => new Set(rows.map(row => row.namespace)).size === rows.length, '内容包重复')
+
+export const IndependentEnvironmentRulesSchema = EnvironmentRulesSchema.safeExtend({
+  ...declarationFields,
+  speciesLimits: speciesLimitsSchema.optional(),
+}).refine(
+  value => (value.collections === undefined && value.speciesLimits === undefined) || value.schemaVersion === 2,
+  '具名集合和按包参赛限制需要规则版本 2',
 )
 
 export type IndependentEnvironmentRules = z.infer<typeof IndependentEnvironmentRulesSchema>

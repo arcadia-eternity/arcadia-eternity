@@ -4,8 +4,10 @@ import { readSkillParameterCatalog, resolveSkillParameters, requireElementChart 
 import { resolveDeclaredRules } from './rule-composition.ts'
 import {
   effectSdkApiVersion,
+  environmentRuleReferenceLimit,
   allowsEnhancementRecord,
   IndependentEnvironmentRulesSchema,
+  speciesNamespace,
   readEnvironmentRuleSets,
   resolveEnvironmentMechanics,
   resolveEnvironmentTeam,
@@ -203,7 +205,7 @@ export function defaultRuleDeclaration(definitions: readonly unknown[] = []) {
     : { schemaVersion: 1 as const }
 }
 
-export function prepareEnvironmentRules(input: unknown, definitions: readonly unknown[] = [], host = currentHost) {
+export function previewEnvironmentRules(input: unknown, definitions: readonly unknown[] = [], host = currentHost) {
   const declaration = input === undefined ? defaultRuleDeclaration(definitions) : input
   const prepared = resolveDeclaredRules(validateEnvironmentRuleDeclaration(declaration))
   checkEffectiveRules(prepared.rules)
@@ -214,6 +216,38 @@ export function prepareEnvironmentRules(input: unknown, definitions: readonly un
   assertEnvironmentRequirements({ capabilities: requiredCapabilities }, host)
   return { ...prepared, ruleSets: readEnvironmentRuleSets(definitions), requiredCapabilities }
 }
+
+/** Expand package limits against this revision using the existing team selection lists. */
+export function prepareEnvironmentRules(
+  input: unknown,
+  definitions: readonly unknown[] = [],
+  host = currentHost,
+  species?: ReadonlySet<string>,
+) {
+  const { speciesLimits, ...prepared } = previewEnvironmentRules(input, definitions, host)
+  if (!speciesLimits?.length) return prepared
+  if (!species) fail('ENVIRONMENT_SPECIES_CATALOG_REQUIRED')
+  const allowedByNamespace = new Map(speciesLimits.map(row => [row.namespace, new Set(row.allow)]))
+  const denied = new Set(prepared.rules.deny?.species)
+  for (const id of species) {
+    const exceptions = allowedByNamespace.get(speciesNamespace(id))
+    if (exceptions && !exceptions.has(id)) denied.add(id)
+  }
+  // A catalog can hold 20,000 species; either side of a selection can hold 10,000 IDs.
+  if (denied.size > environmentRuleReferenceLimit) {
+    const allowed = [...(prepared.rules.allow?.species ?? species)].filter(id => !denied.has(id)).sort()
+    prepared.rules = validateEnvironmentRules({
+      ...prepared.rules,
+      allow: { ...prepared.rules.allow, species: allowed },
+    })
+  } else if (denied.size)
+    prepared.rules = validateEnvironmentRules({
+      ...prepared.rules,
+      deny: { ...prepared.rules.deny, species: [...denied].sort() },
+    })
+  return prepared
+}
+
 export function validateEnvironmentRuleDeclaration(input: unknown) {
   return parseRuleData(IndependentEnvironmentRulesSchema, input)
 }
@@ -247,7 +281,7 @@ export function assertRuleContentReferences(
     if (field.path[0] === 'collections') {
       const collection = field.value as RuleCollection
       check(collection.id, collection.kind, collection.ids)
-    }
+    } else if (field.path[0] === 'speciesLimits') check(field.path.join('/'), 'species', field.value as string[])
   if (rules.schemaVersion === 2)
     for (const side of ['allow', 'deny'] as const) {
       const selection = rules[side]
@@ -259,11 +293,12 @@ export function assertRuleContentReferences(
 
 /** Resolve declarations against the exact package data used to build this runtime. */
 export function prepareRulesForContent(declaration: unknown, data: ContentPrototypeData) {
-  const composition = prepareEnvironmentRules(declaration, data.ruleSets)
+  const catalog = indexRuleContent(data)
+  const composition = prepareEnvironmentRules(declaration, data.ruleSets, currentHost, catalog.species)
   const { rules, fields } = composition
   resolveSkillParameters(readSkillParameterCatalog(data), rules.skillParameters)
   requireElementChart(data, rules.matchups)
-  assertRuleContentReferences(rules, indexRuleContent(data), fields)
+  assertRuleContentReferences(rules, catalog, fields)
   return { rules, fields, ruleSets: composition.ruleSets, requiredCapabilities: composition.requiredCapabilities }
 }
 

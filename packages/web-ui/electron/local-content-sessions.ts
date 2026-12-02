@@ -181,10 +181,10 @@ export function createLocalContentSessions({ library, load, assetUrl }: LocalCon
         for (const row of content[kind])
           if (row.presentation)
             row.presentation = runtime.mapPresentationResources(row.presentation, ref => resolveResource(row.id, ref))
-      const { prepareEnvironmentRules, assertEnvironmentRequirements } =
+      const { prepareRulesForContent, assertEnvironmentRequirements } =
         await import('@arcadia-eternity/content-sdk/environment-rules')
       assertEnvironmentRequirements(lease.document?.requires)
-      const { rules } = prepareEnvironmentRules(lease.document?.rules, prepared.sandbox.data?.ruleSets)
+      const { rules } = prepareRulesForContent(lease.document?.rules, prepared.data)
       const result = {
         token,
         rules,

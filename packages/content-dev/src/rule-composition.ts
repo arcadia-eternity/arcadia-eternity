@@ -33,7 +33,12 @@ function entries(rules: EnvironmentRules) {
   return out
 }
 
-export function resolveDeclaredRules({ collections: lists = [], constraints, ...local }: IndependentEnvironmentRules) {
+export function resolveDeclaredRules({
+  collections: lists = [],
+  constraints,
+  speciesLimits,
+  ...local
+}: IndependentEnvironmentRules) {
   const collections = new Map(lists.map(row => [row.id, row]))
   function expandConstraint(row: DeclaredTeamConstraint): TeamConstraint {
     const expand = (selector: DeclaredTeamConstraint['allOf'][number]) => {
@@ -60,8 +65,10 @@ export function resolveDeclaredRules({ collections: lists = [], constraints, ...
     ...local,
     ...(constraints && { constraints: constraints.map(expandConstraint) }),
   })
-  const fields = [...entries(rules), ...lists.map(value => ({ path: ['collections', value.id], value }))].map(
-    field => ({ ...field, sources: ['$environment'], effectiveSources: ['$environment'] }),
-  )
-  return { rules, fields }
+  const fields = [
+    ...entries(rules),
+    ...lists.map(value => ({ path: ['collections', value.id], value })),
+    ...(speciesLimits ?? []).map(row => ({ path: ['speciesLimits', row.namespace], value: row.allow })),
+  ].map(field => ({ ...field, sources: ['$environment'], effectiveSources: ['$environment'] }))
+  return { rules, fields, speciesLimits }
 }

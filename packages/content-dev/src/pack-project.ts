@@ -35,7 +35,7 @@ import type { PresentationManifest } from '@arcadia-eternity/schema'
 import { AuthorWorkspace, type PackageManifest } from './workspace.ts'
 import { ProjectTeams } from './project-teams.ts'
 import { environmentProjectDocument } from './debug-environments.ts'
-import { assertEnvironmentRequirements, prepareEnvironmentRules } from './environment-rules.ts'
+import { assertEnvironmentRequirements, previewEnvironmentRules } from './environment-rules.ts'
 import { releasePayload, normalizeReleaseArchive, requireClientRange } from '../release-payload.mjs'
 import { ManagedProjects } from './managed-projects.ts'
 import { errorCode } from './types.ts'
@@ -223,7 +223,7 @@ export async function packEnvironmentProject(directory: string, { release = fals
     const manifest = JSON.parse(manifestSource.text) as PackageManifest
     const document = environmentProjectDocument(manifest)
     assertEnvironmentRequirements(document.requires)
-    prepareEnvironmentRules(document.rules)
+    previewEnvironmentRules(document.rules)
     if (document.sources.length)
       throw new Error('请先把本机源码依赖打包，改用已发布版本或 file:candidates/*.tgz 后再分发环境。')
     const { packages: dependencies, ...arcadiaEnvironment } = document
