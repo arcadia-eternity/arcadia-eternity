@@ -27,6 +27,10 @@
       "import": "./dist/node.js",
       "default": "./dist/node.js"
     },
+    "./browser-install": {
+      "types": "./dist/browser-install.d.ts",
+      "import": "./dist/browser-install.js"
+    },
     "./effect-build": {
       "types": "./dist/effect-build.d.ts",
       "import": "./dist/effect-build.js"

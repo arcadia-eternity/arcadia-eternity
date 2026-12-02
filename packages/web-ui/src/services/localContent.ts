@@ -1,3 +1,4 @@
+import { acquireBrowserEnvironment, listBrowserEnvironments } from './browserWorkshopLibrary'
 import type { ManagedEnvironmentInstallation } from '@arcadia-eternity/protocol'
 import { localMediaScope, registerMediaEnvironment } from './mediaLoader'
 import { getDesktopApi } from '@/utils/env'
@@ -14,6 +15,7 @@ export async function acquireLocalContent(environmentId?: string, refresh = fals
   const api = getDesktopApi()
   if (!api) {
     if (!hasPreparedWebEnvironment()) return undefined
+    if (environmentId?.startsWith('workshop:')) return acquireBrowserEnvironment(environmentId)
     const selected = environmentId ? await readBuiltinWebEnvironment(environmentId, refresh) : undefined
     const catalog = selected ?? (await readPreparedWebCatalog(refresh))
     const selectedId = environmentId ?? catalog.defaultEnvironment
@@ -98,6 +100,9 @@ export async function acquireLocalContentVersion(version: string, preferredId?: 
       (await readPreparedWebCatalog()).builtins
         ?.filter(item => item.environmentVersion === version)
         .map(item => item.id) ?? []
+    ids.push(
+      ...(await listBrowserEnvironments()).filter(item => item.environmentVersion === version).map(item => item.id),
+    )
   }
   for (const id of new Set([...ids, ...(preferredId ? [preferredId] : [])])) {
     const captured = await acquireLocalContent(id).catch(() => undefined)

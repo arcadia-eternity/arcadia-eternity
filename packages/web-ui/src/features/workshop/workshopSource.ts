@@ -1,7 +1,11 @@
+import { listBrowserEnvironments } from '@/services/browserWorkshopLibrary'
+import { hasPreparedWebEnvironment } from '@/services/preparedWebEnvironment'
 import {
   OFFICIAL_WORKSHOP_SITES,
   WorkshopClient,
   availableVersions,
+  resolveWorkshopTarget,
+  revocationFor,
   jsdelivrGitVersionLister,
   npmVersionLister,
   workshopVersionLister,
@@ -48,7 +52,6 @@ export function workshopError(error: unknown) {
 }
 
 export interface WorkshopSource {
-  /** Desktop installs into the local workspace; the browser only browses. */
   canInstall: boolean
   canManageRegistries: boolean
   checkGit?(): Promise<boolean>
@@ -59,7 +62,9 @@ export interface WorkshopSource {
   preview(site: string): Promise<WorkshopRegistryPreview>
   addRegistry(site: string, id: string): Promise<string>
   removeRegistry(registry: string): Promise<void>
-  install(input: Extract<WorkshopRequest, { action: 'install' }>): Promise<WorkshopInstallResult>
+  install(
+    input: Extract<WorkshopRequest, { action: 'install' }>,
+  ): Promise<WorkshopInstallResult | { browserEnvironmentId: string }>
   updateOfficial?(version: string): Promise<{ packageId: string }>
 }
 
@@ -118,7 +123,7 @@ function browserSource(): WorkshopSource {
   // GitHub smart HTTP has no CORS headers; jsDelivr serves tag lists for github.com repositories.
   const versions = workshopVersionLister({ git: jsdelivrGitVersionLister(), npm: npmVersionLister() })
   let current: WorkshopView | undefined
-  const summarize = (view: WorkshopView): WorkshopSummary => ({
+  const summarize = async (view: WorkshopView): Promise<WorkshopSummary> => ({
     registry: view.registry,
     official: true,
     freshness: view.freshness,
@@ -126,14 +131,19 @@ function browserSource(): WorkshopSource {
     error: view.error,
     projects: view.index.projects,
     revocations: view.index.revocations,
-    revokedInstalled: [],
+    revokedInstalled: (await listBrowserEnvironments()).flatMap(env =>
+      env.packages.flatMap(({ name, version }) => {
+        const revocation = revocationFor(view.index, name, version)
+        return revocation ? [{ packageId: env.id, name, version, reason: revocation.reason }] : []
+      }),
+    ),
   })
   const unsupported = () => Promise.reject(new Error('请在桌面客户端中操作'))
   const fail = (error: unknown): never => {
     throw new Error(workshopError(error))
   }
   return {
-    canInstall: false,
+    canInstall: hasPreparedWebEnvironment() && typeof indexedDB !== 'undefined',
     canManageRegistries: false,
     registries: async () => [{ id: 'official', site: OFFICIAL_WORKSHOP_SITES[0], official: true }],
     view: async (_id, refresh) => {
@@ -159,7 +169,19 @@ function browserSource(): WorkshopSource {
     preview: unsupported,
     addRegistry: unsupported,
     removeRegistry: unsupported,
-    install: unsupported,
+    async install(input) {
+      const selected = current?.index.projects.find(project => project.name === input.name)
+      const view = await client.refresh()
+      const target = resolveWorkshopTarget(view, input.name, input.version)
+      if (
+        !selected ||
+        selected.kind !== target.project.kind ||
+        workshopVersionSource(selected.source) !== workshopVersionSource(target.project.source)
+      )
+        throw new Error('WORKSHOP_VERSION_SOURCE_CHANGED')
+      const { installBrowserProject } = await import('./browserInstall')
+      return installBrowserProject(view, target, versions, input.environmentId)
+    },
   }
 }
 

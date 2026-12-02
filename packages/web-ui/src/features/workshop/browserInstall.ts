@@ -1,0 +1,194 @@
+import type { EnvironmentBuildIdentity } from '@arcadia-eternity/battle/engine'
+import { sha256Hex } from '@arcadia-eternity/const'
+import { assertEnvironmentRequirements, prepareRulesForContent } from '@arcadia-eternity/content-sdk/environment-rules'
+import { PresentationManifestSchema, parseWithErrors, type PresentationManifest } from '@arcadia-eternity/schema'
+import {
+  buildDisplayCatalog,
+  buildDisplayLocales,
+  createDraft,
+  digestJson,
+  environmentVersion,
+  gameplayRevision,
+  mapPresentationResources,
+  parseDraft,
+} from '@arcadia-eternity/pack-loader/native'
+import {
+  assembleInstallation,
+  checkArcadiaVersion,
+  readManifest,
+  validatePackagePresentations,
+  validatePrebuiltEffectModule,
+  type InstalledNpmPackage,
+} from '@arcadia-eternity/pack-loader/browser-install'
+import type { WorkshopView, WorkshopInstallTarget, WorkshopVersionLister } from '@arcadia-eternity/pack-loader/workshop'
+import { readPreparedWebCatalog, readPreparedWebRuntime } from '@/services/preparedWebEnvironment'
+import { saveBrowserEnvironment } from '@/services/browserWorkshopLibrary'
+import { readEnvironmentJson } from '@/services/serverEnvironment'
+import { publicHttpUrl } from '@/services/resourceTransport'
+import { validateEnvironmentContent } from '@/services/serverContentValidation'
+import { baseName, resolveBrowserPackages } from './browserPackages'
+
+export async function installBrowserProject(
+  view: WorkshopView,
+  target: WorkshopInstallTarget,
+  list: WorkshopVersionLister,
+  alias?: string,
+) {
+  if (alias && !/^[a-z0-9][a-z0-9_-]{0,79}$/.test(alias)) throw new Error('环境标识无效')
+  const base = await readPreparedWebCatalog()
+  const baseVersion = base.packages?.find(pkg => pkg.name === baseName)?.version
+  if (!baseVersion || base.packages?.length !== 1) throw new Error('此网页发行版缺少独立的基础包')
+  const { packages, graph } = await resolveBrowserPackages(view, target, baseVersion, list)
+  const root = packages.get(target.project.name)?.manifest
+  if ((target.project.kind === 'environment') !== !!root?.arcadiaEnvironment)
+    throw new Error('工坊项目类型与发行内容不符')
+  const recipe = root?.arcadiaEnvironment
+  if (recipe) {
+    if (![1, 2].includes(recipe.schemaVersion) || !Array.isArray(recipe.sources) || recipe.sources.length)
+      throw new Error('浏览器需要已发行、无需本地源码的环境')
+    assertEnvironmentRequirements(recipe.requires)
+  }
+  const installed: InstalledNpmPackage[] = [
+    {
+      name: baseName,
+      version: baseVersion,
+      location: baseName,
+      officialHost: 'base',
+      dependencies: {},
+      presentation: { version: 2, defaultLocale: 'zh-CN', bindings: [], locales: {}, resources: base.resources },
+    },
+  ]
+  const presentations: { namespace: string; manifest: PresentationManifest }[] = []
+  const resources = [...base.resources]
+  const urls = new Map(resources.map(item => ['base/' + item.id, item.source]))
+  const assets = new Map<string, Blob>()
+  const namespaces = new Set<string>(),
+    projects = new Set<string>()
+  for (const [name, pkg] of packages) {
+    const raw = pkg.manifest
+    checkArcadiaVersion(name, raw.engines)
+    if (raw.arcadiaEnvironment) {
+      if (raw !== root || raw.arcadia) throw new Error('环境依赖必须为内容包')
+      continue
+    }
+    const manifest = readManifest(raw.arcadia)
+    const { projectId, namespace } = manifest
+    if (projects.has(projectId) || namespaces.has(namespace)) throw new Error('重复的工坊包身份：' + name)
+    projects.add(projectId)
+    namespaces.add(namespace)
+    const data = await pkg.readJson(manifest.content)
+    if (!data || typeof data !== 'object' || Array.isArray(data)) throw new Error('内容文档无效：' + name)
+    const draft = parseDraft({ ...createDraft(projectId, name, namespace), ...data })
+    if (
+      draft.project.id !== projectId ||
+      draft.project.namespace !== namespace ||
+      draft.dependencies.length ||
+      draft.requirements.length
+    )
+      throw new Error('工坊包身份或依赖声明不一致：' + name)
+    const entry: InstalledNpmPackage = {
+      name,
+      version: raw.version,
+      location: name,
+      manifest,
+      draft,
+      dependencies: Object.fromEntries(Object.keys(raw.dependencies ?? {}).map(dep => [dep, dep])),
+    }
+    installed.push(entry)
+    if (!manifest.presentation) continue
+    const presentation = parseWithErrors(PresentationManifestSchema, await pkg.readJson(manifest.presentation))
+    entry.presentation = presentation
+    presentations.push({ namespace, manifest: presentation })
+    for (const resource of presentation.resources) {
+      const key = namespace + '/' + resource.id
+      if (urls.has(key)) throw new Error('重复的资源标识：' + key)
+      let source: string
+      if (resource.kind === 'file') {
+        const bytes = await pkg.read(resource.source)
+        const hash = sha256Hex(bytes)
+        if (bytes.length !== resource.bytes || (resource.sha256 && hash !== resource.sha256))
+          throw new Error('资源校验失败：' + key)
+        source = 'arcadia-resource:' + hash
+        assets.set(source, new Blob([new Uint8Array(bytes)], { type: resource.mime }))
+      } else source = publicHttpUrl(resource.source).href
+      urls.set(key, source)
+      resources.push({ ...resource, id: namespace + ':' + resource.id, source })
+    }
+  }
+  validatePackagePresentations(installed)
+  const [runtime, authoring] = await Promise.all([
+    readPreparedWebRuntime(undefined, 'environment', base.runtimeRevision),
+    readEnvironmentJson<{ build: EnvironmentBuildIdentity; effectIds: string[] }>(
+      new URL(import.meta.env.BASE_URL + 'dist/catalog.json', document.baseURI).href,
+      fetch,
+    ),
+  ])
+  const assembled = await assembleInstallation(
+    {
+      build: authoring.build,
+      base: runtime.data,
+      templates: [],
+      effectIds: authoring.effectIds,
+      effectModules: runtime.modules,
+    },
+    {
+      packages: installed,
+      members: installed.map(pkg => ({ name: pkg.name, dependencies: Object.keys(pkg.dependencies) })),
+      digest: await digestJson(graph.map(({ name, version, resolved }) => [name, version, resolved ?? null])),
+    },
+    {},
+    async pkg => {
+      const file = pkg.manifest!.effectArtifact
+      if (!file) throw new Error('此包缺少预构建的 Effect：' + pkg.name)
+      return validatePrebuiltEffectModule(await packages.get(pkg.name)!.readJson(file), pkg.name)
+    },
+    async (pkg, hash, path) => {
+      const bytes = await packages.get(pkg.name)!.read(path)
+      if (sha256Hex(bytes) !== hash) throw new Error('内容素材校验失败：' + path)
+      return bytes
+    },
+  )
+  const display = buildDisplayCatalog(assembled.data, [], presentations, { includeRuleDetails: true })
+  for (const kind of ['species', 'skills', 'marks'] as const) {
+    const baseRows = new Map(base.content[kind].map(row => [row.id, row.presentation]))
+    for (const row of display[kind]) {
+      if (baseRows.has(row.id)) {
+        const presentation = baseRows.get(row.id)
+        if (presentation) row.presentation = presentation
+      } else if (row.presentation)
+        row.presentation = mapPresentationResources(row.presentation, ref => {
+          const key = typeof ref === 'string' ? row.id.split(':')[0] + '/' + ref : ref.namespace + '/' + ref.id
+          const url = urls.get(key)
+          if (!url) throw new Error('未找到展示资源：' + key)
+          return url
+        })
+    }
+  }
+  const locales = buildDisplayLocales(presentations, base.content.locales?.bundles ?? {}, assembled.data)
+  const content = { ...display, locales }
+  validateEnvironmentContent(content, { includeRuleDetails: true })
+  const { rules } = prepareRulesForContent(recipe ? recipe.rules : base.rules, assembled.data)
+  const revision = await gameplayRevision(
+    {
+      kind: 'native-v4',
+      coreBuildId: assembled.build.coreBuildId,
+      registryBuildId: assembled.build.registryBuildId,
+      contentRevision: assembled.revision,
+    },
+    assembled.sandbox.revision,
+    rules,
+  )
+  const version = environmentVersion(revision, await digestJson({ content, resources }))
+  const id = 'workshop:' + (alias ?? (await digestJson([target.project.name, target.version, version])))
+  const name = (alias ?? target.project.title) + ' ' + target.version
+  const receipt = graph.map(item => {
+    const manifest = installed.find(pkg => pkg.name === item.name)?.manifest
+    return manifest ? { ...item, namespace: manifest.namespace, projectId: manifest.projectId } : item
+  })
+  await saveBrowserEnvironment(
+    { id, name, environmentVersion: version, gameplayRevision: revision, packages: receipt },
+    { content, resources, assets, runtime: assembled.sandbox, rules, effectMarkRelations: base.effectMarkRelations },
+    !!alias,
+  )
+  return { browserEnvironmentId: id }
+}

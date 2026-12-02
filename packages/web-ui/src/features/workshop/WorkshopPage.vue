@@ -80,7 +80,7 @@ let versionsToken = 0
 const environmentId = ref('')
 const installing = ref(false)
 const stage = ref('')
-const installed = ref<{ packageId?: string; environmentId?: string }>()
+const installed = ref<{ packageId?: string; environmentId?: string; browserEnvironmentId?: string }>()
 let disposed = false
 let loadToken = 0
 
@@ -244,7 +244,9 @@ async function install() {
       version: release.value.version,
       ...(project.kind === 'environment' && target && { environmentId: target }),
     })
-    if ('packageId' in result) {
+    if ('browserEnvironmentId' in result) {
+      installed.value = result
+    } else if ('packageId' in result) {
       installed.value = { packageId: result.packageId }
     } else {
       type Job = {
@@ -548,7 +550,14 @@ onBeforeUnmount(() => {
           />
           <ElAlert v-if="notice" type="success" :title="notice" role="status" :closable="false" show-icon>
             <ElButton
-              v-if="installed?.packageId"
+              v-if="installed?.browserEnvironmentId"
+              link
+              type="primary"
+              @click="router.push({ path: '/local-battle', query: { environment: installed.browserEnvironmentId } })"
+              >本地对战</ElButton
+            >
+            <ElButton
+              v-else-if="installed?.packageId"
               link
               type="primary"
               @click="

@@ -80,6 +80,7 @@
     "intl-messageformat": "^12.1.5",
     "jsondiffpatch": "catalog:",
     "lru-cache": "11.5.3",
+    "modern-tar": "^0.8.7",
     "mitt": "^3.0.1",
     "nanoid": "catalog:",
     "pinia": "^4.1.0",

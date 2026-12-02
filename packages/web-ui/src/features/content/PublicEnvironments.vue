@@ -11,12 +11,13 @@ import { ElButton, ElTag, ElSkeleton, ElAlert, ElEmpty } from 'element-plus'
 import { getBackendOrigin } from '@/bootstrap/deployment'
 import { listServerEnvironments, readServerEnvironmentContent } from '@/services/serverEnvironment'
 import type { ServerEnvironmentContent, ServerEnvironmentDescriptor } from '@arcadia-eternity/protocol'
+import { listBrowserEnvironments, acquireBrowserEnvironment } from '@/services/browserWorkshopLibrary'
 import { readBuiltinWebEnvironment, readPreparedWebCatalog } from '@/services/preparedWebEnvironment'
 import type { EnvironmentLocation } from './environmentGroups'
 import { indexPackagePreviews, packagePreview } from './environmentPackagePreview'
 const props = defineProps<{ bundled?: boolean; selection?: string | null }>()
 const emit = defineEmits<{ catalog: [rows: EnvironmentLocation[]] }>()
-const heading = computed(() => (props.bundled ? '网页内置环境' : '公开环境'))
+const heading = computed(() => (props.bundled ? '浏览器环境' : '公开环境'))
 type EnvironmentRow = Pick<
   ServerEnvironmentDescriptor,
   'id' | 'environmentVersion' | 'environmentId' | 'environmentName' | 'isDefault' | 'executionPolicy'
@@ -55,6 +56,16 @@ watch(selected, async (environment, _, onCleanup) => {
   const { signal } = request
   onCleanup(() => request.abort())
   try {
+    if (props.bundled && environment.id.startsWith('workshop:')) {
+      const capture = await acquireBrowserEnvironment(environment.id)
+      if (signal.aborted) {
+        await capture.release()
+        return
+      }
+      signal.addEventListener('abort', () => void capture.release(), { once: true })
+      content.value = capture.content
+      return
+    }
     const catalog = props.bundled
       ? (await readBuiltinWebEnvironment(environment.id)).content
       : await readServerEnvironmentContent(getBackendOrigin(), environment.id, fetch, signal)
@@ -73,7 +84,7 @@ const entries = computed(() =>
     environmentVersion: row.environmentVersion,
     name: name(row),
     key: sourceKey(row),
-    source: props.bundled ? '网页内置' : '服务器',
+    source: row.id.startsWith('workshop:') ? '创意工坊' : props.bundled ? '网页内置' : '服务器',
   })),
 )
 watch(entries, rows => emit('catalog', rows), { immediate: true })
@@ -87,8 +98,8 @@ async function refresh() {
   try {
     let result: EnvironmentRow[]
     if (props.bundled) {
-      const catalog = await readPreparedWebCatalog()
-      result = (catalog.builtins ?? []).map(doc => ({
+      const [catalog, workshop] = await Promise.all([readPreparedWebCatalog(), listBrowserEnvironments()])
+      result = [...(catalog.builtins ?? []), ...workshop].map(doc => ({
         id: doc.id,
         environmentName: doc.name,
         environmentVersion: doc.environmentVersion,
@@ -129,7 +140,7 @@ onBeforeUnmount(() => controller?.abort())
         <ElEmpty
           v-else-if="!environments.length"
           :image-size="64"
-          :description="bundled ? '暂无网页内置环境。' : '服务器暂无公开环境。'"
+          :description="bundled ? '暂无浏览器环境。' : '服务器暂无公开环境。'"
         />
         <article v-else-if="selected" :aria-label="heading + '详情'">
           <EnvironmentDetailHeading :name="name(selected)" :environment-version="selected.environmentVersion" readonly>

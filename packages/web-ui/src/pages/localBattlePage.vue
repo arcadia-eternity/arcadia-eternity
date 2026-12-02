@@ -97,6 +97,7 @@ import { DEFAULT_TIMER_CONFIG } from '@arcadia-eternity/const'
 import type { ManagedEnvironment, ManagedEnvironmentInstallation } from '@arcadia-eternity/protocol'
 
 import { localEnvironmentRequest } from '@/features/content/localEnvironmentPackages'
+import { listBrowserEnvironments } from '@/services/browserWorkshopLibrary'
 import { LocalBattleSession, type LocalBattleEnvironment } from '@/services/localBattleSession'
 import { hasPreparedWebEnvironment, readPreparedWebCatalog } from '@/services/preparedWebEnvironment'
 import { getDesktopApi, isStaticMode } from '@/utils/env'
@@ -304,7 +305,11 @@ async function readEnvironmentChoices(refresh: boolean) {
   if (bundledWeb) {
     const catalog = await readPreparedWebCatalog(refresh)
     return {
-      choices: (catalog.builtins ?? []).map(({ id, name }) => ({ id, name, available: true })),
+      choices: [...(catalog.builtins ?? []), ...(await listBrowserEnvironments())].map(({ id, name }) => ({
+        id,
+        name,
+        available: true,
+      })),
       defaultId: catalog.defaultEnvironment,
     }
   }
