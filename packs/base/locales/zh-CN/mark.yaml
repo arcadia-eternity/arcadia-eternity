@@ -129,7 +129,7 @@ mark_manxingduyao:
   description: 每层每回合失去10点体力 最多10层
 mark_diaoling:
   name: 凋零
-  description: 每回合结束时失去35点体力，体力低于最大体力的一半时解除。
+  description: 每回合失去35点体力 体力＜50%时无效
 mark_jibing:
   name: 疾病
   description: 每回合失去15点体力 受到物攻伤害增加25% 换场继承
@@ -1023,262 +1023,255 @@ mark_xuanguangqidian:
   description: 暴击造成的伤害增加50%。
 mark_dingquan:
   name: 钉拳
-  description: 累积21层时清空层数，并使持有者眩晕。
+  description: 对手被打中21次钉拳
 mark_huichun:
   name: 回春
-  description: 持续3回合，每回合末恢复自身最大体力的1/8。
+  description: 每回合恢复最大体力的<heal>12.5%</heal>
 mark_shixiangxingtai:
   name: 石像形态
-  description: 持续5回合，受到的攻击伤害减少25%，每回合结束时恢复自身最大体力的10%。
+  description: 受到伤害减少25% 每回合<heal>恢复自身最大体力的10%</heal>
 mark_mohuapifu:
   name: 魔化皮肤
-  description: 当回合抵挡并反弹50%的特攻伤害。
+  description: 抵挡并反弹50%的特攻伤害 无上限
 mark_huanshu:
   name: 幻术
-  description: 持续3回合，结束时使持有者睡眠，换场时消失。
+  description: 结束时<mark>mark_shuimian</mark> 换场消失
 mark_panxuan:
   name: 盘旋
-  description: 下一次使用技能时先制+2。
+  description: <buff>先制+2</buff>
 mark_duyafenshen:
   name: 渡鸦分身
-  description: 回合结束时消耗1层并造成100点固定伤害，换场时消失。
+  description: 每回合受到<damage>100点伤害</damage> 换场消失
 mark_jingtiandizhuan:
   name: 镜天地转
-  description: 5回合内，将来自对手的不良状态反射给对手。
+  description: 转移自身不良
 mark_meishizhuyi:
   name: 美食主义
-  description: 受到的特攻伤害减少25%。
+  description: 受到特攻伤害减少25%
 mark_xishoupifeng:
   name: 吸收披风
-  description: 抵挡特攻伤害超过自身最大体力62.5%的部分。
+  description: 抵挡＞自身最大体力62.5%的特攻伤害
 mark_huaidanfou:
   name: 坏蛋否
-  description: 单次攻击造成超过99点伤害后变为坏蛋。
+  description: 造成伤害＞99点时变为<mark>mark_huaidan</mark>
 mark_huaidan:
   name: 坏蛋
-  description: 无法闪避攻击技能。
+  description: 无法闪避攻击技能
 mark_tiantianshangkou:
   name: 舔舔伤口
-  description: 回合结束时恢复等同于自身当前怒气值的体力。
+  description: 每回合恢复自身怒气值的体力
 mark_haoren:
   name: 好人
-  description: 下回合攻击技能失效。
+  description: 攻击技能失效
 mark_dingzixianjing:
   name: 钉子陷阱
-  description: 持续3回合，使用物理技能后受到65点伤害。
+  description: 使用物攻失去65点体力
 mark_miwuxianjing:
   name: 迷雾陷阱
-  description: 持续3回合，使用特殊技能后受到65点伤害。
+  description: 使用特攻失去65点体力
 mark_emeng:
   name: 噩梦
-  description: 命中率降低10%。
+  description: 命中率下降<debuff>10%</debuff>
 mark_emengmaxi:
   name: 噩梦马戏
-  description: 物攻伤害增加35%。
+  description: 物攻伤害增加35%
 mark_chenmoyouxi:
   name: 沉默游戏
-  description: 使用属性技能时失去100点体力。
+  description: 使用属性技能失去100点体力
 mark_nizhuanyouxi:
   name: 逆转游戏
-  description: 回合结束时，若处于异常状态，回复100点体力。
+  description: 具有异常时恢复100体力
 mark_jinnuyouxi:
   name: 禁怒游戏
-  description: 无法获得回合怒气。
+  description: 无法获得回合怒气
 mark_jixianyouxi:
   name: 极限游戏
-  description: 威力超过100的技能必定无法命中。
+  description: 威力＞100点时必定Miss
 mark_fengsu:
   name: 风速
   description: 速度值增加50点 使用2次特攻技能后消失
 mark_yihaofengqiu:
   name: 一号风球
-  description: 特攻技能命中后额外造成50点固定伤害。
+  description: 特攻附加<damage>50点固伤</damage>
 mark_sanhaofengqiu:
   name: 三号风球
   description: 物攻造成伤害不低于100点
 mark_bahaofengqiu:
   name: 八号风球
-  description: 属性技能命中后恢复自身最大体力的1/6。
+  description: 属性技能<heal>恢复自身最大体力的1/6</heal>
 mark_global_wufeng:
   name: 无风
-  description: 5回合内双方的技能均无法暴击。
+  description: 5回合内双方均无法暴击
 mark_liangyejinghua:
   name: 亮叶精华
-  description: 达到2层时消耗层数，并恢复自身最大体力的1/6。
+  description: 2个时<heal>恢复自身最大体力的1/6</heal>
 mark_duzhijinghua:
   name: 毒枝精华
-  description: 达到2层时使持有者中毒。毒枝特性使持有者受到的治疗减半。
+  description: <heal>恢复量减半</heal> 2个时使自身<mark>mark_zhongdu</mark>
 mark_duyebaofa:
   name: 毒液爆发
-  description: 持有者的中毒结束时，额外受到100点伤害。
+  description: <mark>mark_zhongdu</mark>结束时额外受到<damage>100点伤害</damage>
 mark_tiemupingzhang:
   name: 铁木屏障
-  description: 本回合受到的物攻和特攻伤害减半。
+  description: 受到伤害减半
 mark_mihuancao:
   name: 迷幻草
-  description: 持续2回合，技能命中率提高20个百分点。
+  description: 命中率增加<buff>20个百分点</buff>
 mark_yuanshinuhuo:
   name: 原始怒火
-  description: 每回合回复10点怒气，持续12回合。
+  description: 每回合恢复<rage>10点怒气</rage>
 mark_jingangnuhuo:
   name: 金刚怒火
-  description: 每回合回复15点怒气，持续12回合。
+  description: 每回合恢复<rage>15点怒气</rage>
 mark_liushuiquan:
   name: 流水圈
-  description: 闪避率提高30个百分点，与激流圈互斥。
+  description: 闪避率增加30% 不与<mark>mark_jiliuquan</mark>共存
 mark_jiliuquan:
   name: 激流圈
-  description: 暴击率提高30个百分点，与流水圈互斥。
+  description: 不与<mark>mark_liushuiquan</mark>共存
 mark_mohuaxingtai:
   name: 魔化形态
-  description: 持续3回合，受到的攻击伤害减少35%。最后一回合结束时，双方出战精灵各恢复自身最大体力的25%。
+  description: 受到伤害减少35% 结束时<heal>恢复双方最大体力的25%</heal>
 mark_tegongshanghaijianshao:
   name: 特攻伤害减少
-  description: 下一次造成的特攻伤害减少50%。
+  description: 使下次特攻伤害减少<damage>50%</damage>
 mark_shanghaifanbei:
   name: 伤害翻倍
-  description: 下一次受到的攻击伤害翻倍。
+  description: 受到伤害翻倍
 mark_touxi:
   name: 偷袭
-  description: 受到的特殊技能伤害提高50%。
+  description: 受到特攻伤害增加<damage>50%</damage>
 mark_tuci:
   name: 突刺
-  description: 受到的物理技能伤害提高50%。
+  description: 受到物攻伤害增加<damage>50%</damage>
 mark_xiufachuzhong:
   name: 秀发更出众
-  description: 造成的技能伤害提高50%。
+  description: 造成伤害增加<damage>50%</damage>
 mark_touxiewuzong:
   name: 头屑去无踪
-  description: 必杀技伤害提高50%，秀发更出众不再给对手附加印记。
+  description: 使必杀伤害增加50%
 mark_yuanqi:
   name: 元气
-  description: 每层使造成的攻击伤害提升5%，最多叠加3层。
+  description: 每层元气使自身造成伤害增加5% 最多3层
 mark_wugongzhiming:
   name: 下一个物攻致命
-  description: 下一个物攻技能必定暴击。
 mark_tegongzhiming:
   name: 下一个特攻致命
-  description: 下一个特攻技能必定暴击。
 mark_yuanqidun:
   name: 元气盾
-  description: 抵挡攻击伤害，直至护盾值耗尽。
+  description: 每层抵挡<shield>1点伤害</shield>
 mark_yihuajiemu:
   name: 移花接木
-  description: 将下次受到的攻击伤害的一半转移给攻击者，最多转移300点。
+  description: 反弹受到伤害的50% 上限300点
 mark_ldang:
   name: L档
-  description: 受到的攻击伤害降低20%，之后切换为D档。
+  description: 受到伤害减少20%
 mark_ddang:
   name: D档
-  description: 造成的攻击伤害提高20%，之后切换为S档。
+  description: 造成伤害增加20%
 mark_sdang:
   name: S档
-  description: 物理技能先制+1。
 mark_weixiao:
   name: 微笑
-  description: 每回合受到的攻击伤害累计最多100点。
+  description: 受到伤害不超过100点
 mark_fennu:
   name: 愤怒
-  description: 每回合使用技能后使对手受到50点固定伤害。
+  description: 附加<damage>50点固伤</damage>
 mark_qianglihuifu:
   name: 强力恢复
-  description: 每回合结束时依次恢复50、60、70点体力。
+  description: 每回合<heal>恢复50点体力</heal> 每次额外<heal>恢复10点体力</heal>
 mark_yuzhiweilai_lianji:
   name: 预知未来
-  description: 下回合攻击技能多攻击1次、必中，并无视连用的负面效果。
+  description: 使攻击技能连击数+1且必中并无视 ☠️负作用
 mark_shengfang:
   name: 盛放
   description: 每层物防值增加35点 最多3层
 mark_xuanlan:
   name: 绚烂
-  description: 下一次反弹特攻伤害时，反弹比例从25%提高至50%。
+  description: 使特性效果翻倍
 mark_ganlin:
   name: 甘霖
-  description: 3回合内，受到的治疗量增加50%。
+  description: 恢复量提升50%
 mark_zhagen:
   name: 扎根
-  description: 5回合内，每回合结束时恢复自身最大体力的13%。
+  description: 每回合<heal>恢复自身最大体力的13%</heal>
 mark_liujitaifeng:
   name: 六级台风
-  description: 六级台风威力增加50，且命中后附加12点固定伤害。
+  description: 使六级台风增加50点威力 使对手失去12点体力
 mark_bajitaifeng:
   name: 八级台风
-  description: 八级台风的攻击伤害增加50%，且命中后附加19点固定伤害。
+  description: 使八级台风造成伤害增加50% 使对手失去19点体力
 mark_shijitaifeng:
   name: 十级台风
-  description: 十级台风命中后使对手速度降低1级，并附加26点固定伤害。
+  description: 使十级台风<debuff>弱化对手速度1级</debuff> 使对手失去26点体力
 mark_shierjitaifeng:
   name: 十二级台风
-  description: 十二级台风命中后使自身速度提升1级，并附加34点固定伤害。
+  description: 使十二级台风<buff>强化自身速度1级</buff> 使对手失去34点体力
 mark_shisijitaifeng:
   name: 十四级台风
-  description: 十四级台风先制+2，且命中后附加44点固定伤害。
+  description: 使十四级台风<buff>先制+2</buff> 使对手失去44点体力
 mark_shiliujitaifeng:
   name: 十六级台风
-  description: 十六级台风命中后附加54点固定伤害。对手体重低于50公斤时改为108点。
+  description: 使十六级台风使对手失去54点体力 对手体重＜50KG时效果2倍
 mark_shibajitaifeng:
   name: 十八级台风
-  description: 十八级台风命中后附加61点固定伤害，并重新预报。
+  description: 使十八级台风随机获得3个台风等级 使对手失去61点体力
 mark_wufeng:
   name: 无风
-  description: 双方无法打出暴击。使用台风技能后消失。
+  description: 使用台风技能后消失
 mark_chongci:
   name: 冲刺
-  description: 先制+2，结束时获得脱力。
+  description: <buff>先制+2</buff> 结束时获得<mark>mark_tuoli</mark>
 mark_tuoli:
   name: 脱力
-  description: 先制-2。
+  description: <debuff>后制-2</debuff>
 mark_youpiaobeihui:
   name: 邮票被毁
-  description: 每回合额外获得5点怒气。
+  description: 每回合恢复<rage>5点怒气</rage>
 mark_youzhengbianma:
   name: 邮政编码
-  description: 命中率提升50个百分点。
+  description: 命中率提升50%
 mark_guoshixinjian:
   name: 过时信件
-  description: 命中率降低25个百分点。
+  description: 命中率降低25%
 mark_shuizhengqi:
   name: 水蒸气
-  description: 每层使自身造成的攻击伤害减少5%，最多3层。
+  description: 每层使自身受到伤害减少5% 最多3层
 mark_zhengliushui:
   name: 蒸馏水
-  description: 每层使自身造成的攻击伤害增加10%，最多3层。
+  description: 每层使自身造成伤害增加10% 最多3层
 mark_mingzhongxiajiang_5_rounds:
   name: 命中下降
-  description: 持续5回合，命中率降低{stack}个百分点。
+  description: 每层使命中率降低<debuff>1个百分点</debuff>
 mark_yinengkui:
   name: 异能盔【🛡️】
-  description: 反弹受到的攻击伤害的25%。
+  description: 反弹受到伤害的25% 无上限
 mark_xingfen:
   name: 兴奋
   description: 造成伤害提升20%
 mark_danding:
   name: 淡定
-  description: 回合结束时恢复20点体力。
+  description: <heal>恢复20点体力</heal>
 mark_jiaolv:
   name: 焦虑
-  description: 回合结束时恢复5点怒气。
+  description: 恢复<rage>5点怒气</rage>
 mark_kailiu:
   name: 开溜
-  description: 下回合处于淡定时，可闪避对手的攻击。
+  description: <mark>mark_danding</mark>时闪避攻击
 mark_qiji:
   name: 奇迹
-  description: 下回合处于焦虑时，造成的攻击伤害翻倍。
+  description: <mark>mark_jiaolv</mark>时伤害翻倍
 mark_dingwei:
   name: 定位
-  description: 下回合处于兴奋时，技能先制+1。
+  description: <mark>mark_xingfen</mark>时<buff>先制+1</buff>
 mark_baozi:
   name: 豹子
-  description: 三枚骰子的点数相同。持有时可触发技能的豹子效果。
 mark_shunzi:
   name: 顺子
-  description: 三枚骰子的点数连续。持有时可触发技能的顺子效果。
 mark_yidui:
   name: 一对
-  description: 恰有两枚骰子的点数相同。持有时可触发技能的一对效果。
 mark_wudui:
   name: 无对
-  description: 三枚骰子的点数均不同且不连续。持有时可触发技能的无对效果。
 mark_tengfei:
   name: 腾飞
   description: 增加35点特攻值
@@ -1287,67 +1280,67 @@ mark_xuanzhuan:
   description: 增加35点物防值
 mark_fengbaochongji:
   name: 风暴冲击
-  description: 持续5回合，受到的攻击伤害增加35点，与其他冲击印记互斥。
+  description: 受到伤害增加35点 不与其他冲击共存
 mark_xuanfengchongji:
   name: 旋风冲击
-  description: 持续5回合，回合怒气减少5点，与其他冲击印记互斥。
+  description: 每回合减少<rage>5点怒气</rage> 不与其他冲击共存
 mark_fengyanchongji:
   name: 风眼冲击
-  description: 持续5回合，造成的攻击伤害减少35点，与其他冲击印记互斥。
+  description: 造成伤害减少35点 不与其他冲击共存
 mark_wugongleijia:
   name: 物攻累加
-  description: 持续9回合，每3回合强化自身物攻1级。
+  description: 每3回合<buff>强化自身物攻1级</buff>
 mark_xuanfenghuti:
   name: 旋风护体
-  description: 持续5回合，每回合额外获得10点回合怒气。
+  description: 每回合恢复<rage>10点怒气</rage>
 mark_fengbaohuti:
   name: 风暴护体
-  description: 持续5回合，受到的攻击伤害减少50点。
+  description: 受到伤害减少50点
 mark_shoulie:
   name: 狩猎
-  description: 下一次技能必中，造成的攻击伤害增加85%。
+  description: 造成伤害增加85%且必中
 mark_yongshengjidian:
   name: 永生祭奠
-  description: 本回合受到致死攻击时保留1点体力，触发后移除。
+  description: 受到致死打击保留1点体力 连续使用无效
 mark_yinxue:
   name: 饮血
-  description: 每回合恢复25点体力，持续3回合。
+  description: 每回合<heal>恢复25点体力</heal>
 mark_ranliao:
   name: 染料
-  description: 5回合内受到的攻击伤害减少25点。
+  description: 受到伤害减少25点
 mark_linggan:
   name: 灵感
-  description: 5回合内速度增加25点。
+  description: 速度提值高25点
 mark_qianglifenshen:
   name: 强力分身
-  description: 下回合闪避对手的一次攻击。
+  description: 闪避攻击
 mark_xunihudun:
   name: 虚拟护盾
-  description: 抵挡150点攻击伤害。
+  description: 每层抵挡<shield>1点伤害</shield>
 mark_qiangliliuxie:
   name: 强力流血
-  description: 3回合内每回合失去50点体力。
+  description: 每回合失去50点体力
 mark_tefangtisheng_35:
   name: 特防提升
-  description: 5回合内特防增加35点。
+  description: 特防值增加<buff>35点</buff>
 mark_fenshen_shanbi:
   name: 分身
-  description: 下一回合闪避率提高30%。
+  description: 闪避率提高30%
 mark_gaotan:
   name: 高弹
-  description: 暴击率增加15%，持续5回合。
+  description: 暴击率增加15%
 mark_xiangjiao:
   name: 橡胶
-  description: 特攻增加50点，持续5回合。
+  description: 特攻值提升50点
 mark_qianglifantan:
   name: 强力反弹
-  description: 反弹下一次受到的攻击伤害。拥有高弹时反弹量翻倍。
+  description: 反弹受到的伤害 无上限 <mark>mark_gaotan</mark>时效果2倍
 mark_cachu:
   name: 擦除
-  description: 受到攻击伤害时，抵挡相当于攻击者最大体力20%的伤害，持续3回合。
+  description: 抵挡对手最大体力20%的伤害
 mark_jiejie:
   name: 结界
-  description: 免疫能力下降。拥有橡胶时也免疫异常状态。持续3回合。
+  description: 免疫弱化 具有<mark>mark_xiangjiao</mark>时免疫异常
 mark_xunjiedou:
   name: 迅捷豆
   description: 速度值提升75点1回合 不与其他豆兼容
@@ -1362,7 +1355,7 @@ mark_jianqiangdou:
   description: 物防值提升75点 不与其他豆兼容
 mark_zidongsheji:
   name: 自动射击
-  description: 持续3回合，选择的技能会替换为施加此印记的技能。
+  description: 无论使用任何技能都会被该技能替代
 mark_yijibingyao:
   name: 1级冰妖
   description: 物攻伤害增加10%
@@ -1377,85 +1370,85 @@ mark_bingmo:
   description: 暴击伤害增加25%
 mark_ningshuang:
   name: 凝霜
-  description: 下一次受到的冰系攻击伤害增加80%，触发后解除。
+  description: 受到冰系伤害增加80%
 mark_youling:
   name: 幽灵
-  description: 累积11层后可触发狂欢特性。处于狂欢时刻时无法获得。
+  description: 具有<mark>mark_kuanghuanshike</mark>时无法生成
 mark_kuanghuanshike:
   name: 狂欢时刻
-  description: 闪避率提升100% 非必杀技能不消耗怒气 攻击技能先制+1且克制系数不低于1
+  description: 闪避率提升100% 非必杀技能不消耗怒气 攻击技能<buff>先制+1</buff>且克制系数不低于1
 mark_yanhuizhongjie:
   name: 宴会终结
-  description: 持续3回合，每回合结束时恢复自身最大体力的13%。
+  description: 每回合<heal>恢复自身最大体力的13%</heal>
 mark_linghunchuqiao:
   name: 灵魂出窍
-  description: 持续5回合，技能先制+1。
+  description: <buff>先制+1</buff>
 mark_xukongdun:
   name: 虚空盾
-  description: 具有灵魂出窍时免疫异常
+  description: 具有<mark>mark_linghunchuqiao</mark>时免疫异常
 mark_guibu:
   name: 鬼步
-  description: 下回合闪避率提高30个百分点。
+  description: 闪避率增加30%
 mark_guhuo:
   name: 蛊惑
   description: 换场时使下只上场精灵失去100点体力
 mark_xuwu:
   name: 虚无
-  description: 具有灵魂出窍时受到物攻伤害减半
+  description: 具有<mark>mark_linghunchuqiao</mark>时受到物攻伤害减半
 mark_shuimang:
   name: 水芒
-  description: 每层提高25点特防，最多2层。
+  description: 特防值增加25点 最多2层
 mark_shuiwen:
   name: 水纹
-  description: 每层提高25点速度，持续1回合，最多2层。
+  description: 速度值增加25点1回合 最多2层
 mark_yuwu:
   name: 羽舞
-  description: 持续3回合，受到的特攻伤害增加50%。
+  description: 受到特攻伤害增加50%
 mark_zhanli:
   name: 站立
-  description: 处于站立姿态。姿态特性每回合结束时恢复5点怒气。
+  description: 具有<mark>mark_ability_zitai</mark>时每回合结束恢复<rage>5点怒气</rage>
 mark_duli:
   name: 独立
-  description: 处于独立姿态。姿态特性使攻击伤害提高10%。
+  description: 具有<mark>mark_ability_zitai</mark>时攻击伤害增加<damage>10%</damage>
 mark_lieyanpifeng:
   name: 烈焰披风
-  description: 下一次成功发动的技能必中，触发后解除。
+  description: 必中
 mark_huoyuzhiwang:
   name: 火羽之网
-  description: 下一次受到的攻击技能威力降低40点，触发后解除。
+  description: 降低对手攻击技能40点威力
 mark_huoyanpingzhang:
   name: 火焰屏障
-  description: 吸收70点伤害。处于站立姿态时吸收130点。
+  description: 每层抵挡<shield>1点伤害</shield>
 mark_yanzhan:
   name: 厌战
-  description: 持续3回合，无法获得物攻和特攻等级强化。
+  description: 无法获得双攻强化
 mark_kaiping:
   name: 开屏
-  description: 受到的物攻和特攻伤害减少17.8%。
+  description: 受到伤害降低17.8%
 mark_queling:
   name: 雀灵
-  description: 本回合受到攻击伤害时，向攻击者反弹55点伤害。
+  description: 受到伤害反弹<damage>55点伤害</damage>
 mark_quezhiaige:
   name: 雀之哀歌
-  description: 持续5回合，造成的攻击伤害减半，且无法获得开屏。
+  description: 造成伤害减半且无法<mark>mark_kaiping</mark>
 mark_yanhua:
   name: 炎化
   description: 火系伤害增加25%
 mark_senlinzhufu:
   name: 森林祝福
-  description: 受到的治疗提高25%。
+  description: <heal>恢复量增加25%</heal>
 mark_senlinhuhuan:
   name: 森林呼唤
-  description: 下一次受到的物攻或特攻伤害最多为100点。
+  description: 受到伤害不超过<damage>100点</damage>
 mark_tiaoyue:
   name: 跳跃
-  description: 下一次使用的物攻技能威力翻倍。
+  description: 物攻威力翻倍
 mark_tizhongzengjia:
   name: 体重增加
-  description: 每层提高50公斤体重，最多3层。
+  description: 使自身体重增加50KG 最多3次
 mark_shuidun:
   name: 水盾
-  description: 持续3回合。受到物攻技能伤害时，反弹实际伤害的50%。
+  description: 反弹受到物攻伤害的50% 无上限
 mark_zhiyuzhiquan:
   name: 治愈之泉
-  description: 持续3回合。每回合结束时恢复最大体力的1/8。
+  description: 每回合<heal>恢复自身最大体力的13%</heal>

@@ -40,6 +40,15 @@ const base = descriptions(join(root, 'packs/base/locales'))
 const template = descriptions(join(root, 'packages/content-dev/template/locales'))
 const official = (id: string) => base.find(row => row.id === id)!.text
 
+it('keeps repair-server annotations and unresolved numeric placeholders out of Chinese descriptions', () => {
+  const leaked = base.filter(row => {
+    if (row.language !== 'zh-CN') return false
+    const text = row.text.replace(/<[^>]+>/g, '').normalize('NFKC')
+    return /实际效果|设计效果|请勿购买|(?<![a-z])[xyn]\s*(?:%|点|层|次|级|倍|个|回合)/i.test(text)
+  })
+  expect(leaked.map(row => `${row.file} → ${row.id}: ${row.text}`)).toEqual([])
+})
+
 it('keeps every official content translation attached to a declared object', () => {
   const manifest = JSON.parse(readFileSync(join(root, 'packs/base/pack.json'), 'utf8')) as {
     data: Record<string, string[]>
