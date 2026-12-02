@@ -60,7 +60,8 @@ function belongs(battle: Battle, entity: unknown, creating?: MarkInstanceImpl): 
     if (owner.owner !== battle.playerA && owner.owner !== battle.playerB) return false
     if (!owner.owner.team.includes(owner)) return false
   } else if (owner !== battle) return false
-  if (entity instanceof SkillInstance) return !!entity.owner?.skills.includes(entity)
+  if (entity instanceof SkillInstance)
+    return !!entity.owner?.skills.includes(entity) || battle.skillMap.get(entity.id) === entity
   return entity === creating || owner.marks.includes(entity)
 }
 function stateConfig(context: EffectContext<EffectTrigger>, definition: EffectStateDefinition) {

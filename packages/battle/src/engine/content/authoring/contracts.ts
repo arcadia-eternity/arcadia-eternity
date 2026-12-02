@@ -345,6 +345,14 @@ type CheckedAttributeBinding<
 > = AttributeBindingOptions<A, O, N> & { value: NoInfer<CheckedModifierNumber<A, O, N>> }
 
 export declare const ops: {
+  /**
+   * Queue a catalog skill ID or owned instance after the primary cast. Each queued cast uses
+   * its normal target and rage cost by default and cannot enqueue further casts.
+   */
+  readonly castSkill: (
+    skill: string | Value<string | SkillInstance, Presence>,
+    options?: { target?: 'skill' | 'same'; rageCost?: 'normal' | 'free' },
+  ) => Operator<UseSkillContext, EffectTrigger.SkillUseEnd>
   readonly deferSkillDamage: (
     mark: BaseMark,
     options: DeferredDamageOptions,

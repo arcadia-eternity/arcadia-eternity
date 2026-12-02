@@ -93,10 +93,12 @@ export class KaduoEffects {
         when: conditions.all(ownerAttacks, conditions.markInCountingRound),
         apply: contexts.skillUse.apply(ops.setSureHit()),
       },
-      effect_mark_add_attack_skill_multihit_1_in_counting_round: {
-        triggers: [EffectTrigger.BeforeMultiHit],
+      effect_mark_repeat_attack_skill_without_rage_in_counting_round: {
+        triggers: [EffectTrigger.SkillUseEnd],
         when: conditions.all(ownerAttacks, conditions.markInCountingRound),
-        apply: contexts.skillUse.apply(ops.addMultihitResult(1)),
+        apply: contexts.skillUse.apply(
+          ops.castSkill(contexts.skillUse.select(use => use.skill).first(), { target: 'same', rageCost: 'free' }),
+        ),
       },
       effect_ability_survive_lethal_damage_once_if_has_yuzhiweilai: {
         triggers: [EffectTrigger.OnDamageReplacement],

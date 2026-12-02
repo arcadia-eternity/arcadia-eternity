@@ -6,7 +6,9 @@ import { useBattleStore } from '@/stores/battle'
 import type { TimestampedBattleMessage } from '@/symbol/battlelog'
 import BattleLogDetail from '../BattleLogDetail.vue'
 
-vi.mock('i18next', () => ({ default: { on: vi.fn(), t: (key: string) => key } }))
+vi.mock('i18next', () => ({
+  default: { on: vi.fn(), t: (key: string) => (key === 'skill_erduanfengren.name' ? '二段风刃' : key) },
+}))
 
 function message(type: BattleMessageType, data: unknown, receivedAt: number) {
   return { type, data, receivedAt, stateDelta: {} } as unknown as TimestampedBattleMessage
@@ -44,5 +46,20 @@ it('groups every battle message by turn and closes on escape', async () => {
 
   await wrapper.get('[role="dialog"]').trigger('keydown', { key: 'Escape' })
   expect(wrapper.emitted('close')).toHaveLength(1)
+  wrapper.unmount()
+})
+
+it('shows the named skill and target for each cast even when the skill is not equipped', () => {
+  const store = useBattleStore()
+  const cast = { user: '卡多斯', target: 'opponent', skill: 'skill:42', baseSkill: 'skill_erduanfengren' }
+  store.log = [
+    message(BattleMessageType.TurnStart, { turn: 1 }, 1),
+    message(BattleMessageType.SkillUse, { ...cast, rage: 20 }, 2),
+    message(BattleMessageType.SkillUse, { ...cast, rage: 0 }, 3),
+  ]
+
+  const wrapper = mount(BattleLogDetail)
+  expect(wrapper.text()).toContain('卡多斯 使用 二段风刃 (消耗20怒气) → 对手')
+  expect(wrapper.text()).toContain('卡多斯 使用 二段风刃 (消耗0怒气) → 对手')
   wrapper.unmount()
 })

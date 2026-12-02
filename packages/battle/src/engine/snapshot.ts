@@ -290,7 +290,7 @@ const ledger = {
     fields:
       'type lastStateMessage id elementMultipliers individualValueMax enhancementActive allowFaintSwitch showHidden configSystem actionLog status currentPhase currentTurn lastKiller marks victor pendingForcedSwitches pendingFaintSwitch isInitialSwitchPhase petMap skillMap eventSequence sequenceId playerA playerB',
     runtime:
-      'executionBudget battle parent logger phaseManager timerManager transformationSystem emitter rng cancelled _isStarting messageCallbacks waitingResolvers restoredSelection cleanupPromise',
+      'lookupSkill unequippedSkills executionBudget battle parent logger phaseManager timerManager transformationSystem emitter rng cancelled _isStarting messageCallbacks waitingResolvers restoredSelection cleanupPromise',
   },
   Player: {
     ctor: Player,
@@ -732,6 +732,8 @@ export function restoreBattle(input: unknown, catalog: SnapshotCatalog): Battle 
       battle,
       emitter,
       logger: createChildLogger('Battle'),
+      unequippedSkills: new Set([...battle.skillMap.values()].filter(skill => !skill.owner?.skills.includes(skill))),
+      lookupSkill: (id: string) => catalog.resolveContent(`skill:${id}`),
       rng: GameRng.fromState(data.rngState),
       phaseManager: new PhaseManager(battle),
       timerManager: new TimerManager(battle, data.timerConfig),
@@ -778,7 +780,9 @@ export function restoreBattle(input: unknown, catalog: SnapshotCatalog): Battle 
             !targetOwner?.owner ||
             !players.includes(targetOwner.owner) ||
             !targetOwner.owner.team.includes(targetOwner) ||
-            (entity instanceof SkillInstance && !targetOwner.skills.includes(entity)) ||
+            (entity instanceof SkillInstance &&
+              !targetOwner.skills.includes(entity) &&
+              battle.skillMap.get(entity.id) !== entity) ||
             !(source instanceof MarkInstanceImpl) ||
             !owner ||
             !owner.marks.includes(source) ||

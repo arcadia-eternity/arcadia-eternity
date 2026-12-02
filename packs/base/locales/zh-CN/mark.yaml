@@ -1182,7 +1182,7 @@ mark_qianglihuifu:
   description: 每回合<heal>恢复50点体力</heal> 每次额外<heal>恢复10点体力</heal>
 mark_yuzhiweilai_lianji:
   name: 预知未来
-  description: 使攻击技能连击数+1且必中并无视 ☠️负作用
+  description: 你的下一个技能会使用两次，并忽略副作用。
 mark_shengfang:
   name: 盛放
   description: 每层物防值增加35点 最多3层

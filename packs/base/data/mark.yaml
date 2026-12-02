@@ -4334,7 +4334,7 @@
 - id: mark_yuzhiweilai_lianji
   effect:
     - effect_mark_make_attack_skill_sure_hit_in_counting_round
-    - effect_mark_add_attack_skill_multihit_1_in_counting_round
+    - effect_mark_repeat_attack_skill_without_rage_in_counting_round
   config:
     duration: 1
     durationClock:

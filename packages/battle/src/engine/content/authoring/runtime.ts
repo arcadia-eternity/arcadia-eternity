@@ -1004,6 +1004,28 @@ function parameterModifier(
   }
 }
 const operatorFactories: OperatorFactories = {
+  castSkill:
+    (input, { target = 'skill', rageCost = 'normal' } = {}) =>
+    (ctx, selected) => {
+      const effect = engine(ctx)
+      if (!['skill', 'same'].includes(target) || !['normal', 'free'].includes(rageCost))
+        throw new Error('Invalid follow-up skill options')
+      const requested = read(ctx, input)
+      if (requested === undefined) return
+      for (const cast of selected) {
+        if (effect.trigger !== EffectTrigger.SkillUseEnd || effect.parent !== cast)
+          throw new Error('A follow-up cast requires the current SkillUseEnd context')
+        if (cast.triggered) continue
+        const skill = typeof requested === 'string' ? cast.battle.skillForCast(cast.pet, requested) : requested
+        if (!(skill instanceof SkillInstance) || skill.owner !== cast.pet)
+          throw new Error('Expected a skill of the caster')
+        cast.followUpCasts.push({
+          skill,
+          target: target === 'same' ? cast.actualTarget : undefined,
+          freeRage: rageCost === 'free',
+        })
+      }
+    },
   deferSkillDamage: (holder, options) => (ctx, selected) => {
     for (const cast of selected) deferSkillDamage(engine(ctx), cast, holder, options)
   },
