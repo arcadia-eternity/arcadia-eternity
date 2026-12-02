@@ -83,6 +83,7 @@ export async function buildWebContent(root = basePackageRoot, projectDirectory) 
     const file = 'environment/catalog.json'
     const catalog = JSON.parse(files.get(file))
     files.set(file, JSON.stringify({ ...catalog, defaultEnvironment: defaultId, builtins }))
+    files.set('environment/versions.json', JSON.stringify(builtins.map(doc => [doc.id, doc.environmentVersion])))
     const battleUi = await readBaseBattleUi(root)
     return {
       battleUi,

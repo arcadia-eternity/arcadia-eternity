@@ -178,3 +178,17 @@ it('separates same-ID revisions, including an unknown revision, and selects each
     expect(page.get('nav').findAll('[aria-current=true]')).toHaveLength(1)
   }
 })
+
+it('keeps the chosen server environment when deployment replaces its publication ID', async () => {
+  vi.stubGlobal('arcadiaDesktop', undefined)
+  const { page } = await open('/environments?target=server')
+  await page.get('nav').findAll('button')[1]!.trigger('click')
+  await flushPromises()
+  expect(page.get('[data-remote]').attributes('data-selection')).toBe('other-publication')
+  page.getComponent(Remote).vm.$emit('catalog', [
+    { id: 'friends', key: 'first-new', environmentVersion: 'v2a', name: '联机好友', source: '服务器' },
+    { id: 'another', key: 'second-new', environmentVersion: 'v2b', name: '好友环境', source: '服务器' },
+  ])
+  await flushPromises()
+  expect(page.get('[data-remote]').attributes('data-selection')).toBe('second-new')
+})

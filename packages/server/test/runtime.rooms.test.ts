@@ -107,6 +107,9 @@ it('serves approved npm environments to code-free clients and pins rooms across 
       environments: ServerEnvironmentDescriptor[]
     }
     expect(list.environments).toHaveLength(2)
+    expect(await (await fetch(`${url}/api/v1/environments/versions`)).json()).toEqual(
+      list.environments.map(row => [row.id, row.environmentVersion]),
+    )
     const display = (await (
       await fetch(`${url}/api/v1/environments/${first.id}/content`)
     ).json()) as ServerEnvironmentContent

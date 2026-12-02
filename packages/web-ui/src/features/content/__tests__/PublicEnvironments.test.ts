@@ -106,6 +106,55 @@ it('uses bundled material for previews and keeps package versions when the previ
   expect(page.get('.package-entry').text()).toContain('4.0.0')
   expect(page.find('.package-preview').exists()).toBe(false)
 })
+it('reloads the public catalog only when the visible tab detects a new publication', async () => {
+  vi.useFakeTimers()
+  const id = 'a'.repeat(64)
+  const before = { id, environmentVersion: '1'.repeat(64), packages: [] }
+  const after = { ...before, environmentVersion: '2'.repeat(64) }
+  list.mockResolvedValueOnce([before]).mockResolvedValueOnce([after])
+  const probe = vi.fn().mockImplementation(async () => Response.json([[id, before.environmentVersion]]))
+  vi.stubGlobal('fetch', probe)
+  const hidden = vi.spyOn(document, 'hidden', 'get').mockReturnValue(true)
+  try {
+    page = mount(PublicEnvironments)
+    await flushPromises()
+    await vi.advanceTimersByTimeAsync(30_000)
+    expect(probe).not.toHaveBeenCalled()
+    hidden.mockReturnValue(false)
+    document.dispatchEvent(new Event('visibilitychange'))
+    await flushPromises()
+    expect(probe.mock.calls[0]?.[0]).toBe('https://paired.example/api/v1/environments/versions')
+    expect(list).toHaveBeenCalledTimes(1)
+    probe.mockResolvedValueOnce(Response.json([[id, after.environmentVersion]]))
+    await vi.advanceTimersByTimeAsync(30_000)
+    await flushPromises()
+    expect(list).toHaveBeenCalledTimes(2)
+    expect(page.get('.fingerprint-value code').text()).toBe(after.environmentVersion)
+  } finally {
+    page?.unmount()
+    page = undefined
+    hidden.mockRestore()
+    vi.unstubAllGlobals()
+    vi.useRealTimers()
+  }
+})
+
+it('offers a page reload while retaining the currently loaded browser environment', async () => {
+  const installed = { id: 'builtin-server', name: '默认环境', environmentVersion: 'old', packages: [] }
+  readCatalog.mockResolvedValue({ defaultEnvironment: installed.id, builtins: [installed] })
+  vi.stubGlobal('fetch', vi.fn().mockResolvedValue(Response.json([[installed.id, 'new']])))
+  const hidden = vi.spyOn(document, 'hidden', 'get').mockReturnValue(false)
+  try {
+    page = mount(PublicEnvironments, { props: { bundled: true } })
+    await flushPromises()
+    expect(page.emitted('webUpdate')).toEqual([[true]])
+    expect(page.get('.fingerprint-value code').text()).toBe('old')
+  } finally {
+    hidden.mockRestore()
+    vi.unstubAllGlobals()
+  }
+})
+
 it('aborts obsolete public requests on refresh and unmount', async () => {
   const signals: AbortSignal[] = []
   const resolvers: ((value: unknown[]) => void)[] = []
@@ -139,4 +188,26 @@ it('does not substitute a new publication for a pinned selection', async () => {
   await page.setProps({ selection: 'publication/' + 'b'.repeat(64) })
   expect(page.get('article code').text()).toBe('b'.repeat(64))
   expect(page.get('article h3').text()).toBe('更新后的好友环境')
+})
+
+it('offers editing and uninstall for a locally installed browser environment', async () => {
+  const library = await import('@/services/browserWorkshopLibrary')
+  const installed = {
+    id: 'workshop:practice',
+    name: '练习',
+    environmentVersion: 'v1',
+    gameplayRevision: 'g1',
+    packages: [],
+  }
+  const listing = vi.spyOn(library, 'listBrowserEnvironments').mockResolvedValue([installed])
+  try {
+    readCatalog.mockRejectedValue(new Error('网页发行目录离线'))
+    page = mount(PublicEnvironments, { props: { bundled: true, selection: installed.id } })
+    await flushPromises()
+    const detail = page.get('[aria-label="浏览器环境详情"]')
+    expect(detail.text()).not.toContain('只读')
+    expect(detail.findAll('button').map(button => button.text())).toEqual(expect.arrayContaining(['编辑', '卸载环境']))
+  } finally {
+    listing.mockRestore()
+  }
 })

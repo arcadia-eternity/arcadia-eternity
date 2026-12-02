@@ -1,3 +1,4 @@
+import type { ManagedEnvironmentDocument } from '@/types/management'
 import type { WorkshopProject } from '@arcadia-eternity/pack-loader/workshop'
 import type { WorkshopRequest } from '@/types/workshop'
 
@@ -9,6 +10,12 @@ export interface BrowserInstallRequest {
   project: WorkshopProject
 }
 
+export interface BrowserEditRequest {
+  document: ManagedEnvironmentDocument
+  expectedRevision: string
+}
+
+type InstallerRequest = BrowserInstallRequest | BrowserEditRequest
 type Result = { browserEnvironmentId: string }
 type Reply = Result | { error: string }
 
@@ -24,7 +31,7 @@ function receive<T>(channel: BroadcastChannel, timeout?: number): Promise<T> {
   })
 }
 
-export async function openInstaller(request: BrowserInstallRequest): Promise<Result> {
+export async function openInstaller(request: InstallerRequest): Promise<Result> {
   if (!window.isSecureContext) throw new Error('网页工坊安装需要 HTTPS 或 localhost。')
   const token = crypto.randomUUID()
   const url = new URL(import.meta.env.BASE_URL + 'workshop-install.html', document.baseURI)
@@ -50,14 +57,14 @@ export async function openInstaller(request: BrowserInstallRequest): Promise<Res
   }
 }
 
-export async function runInstallWindow(install: (request: BrowserInstallRequest) => Promise<Result>) {
+export async function runInstallWindow(install: (request: InstallerRequest) => Promise<Result>) {
   const token = location.hash.slice(1)
   if (!token || window.top !== window) throw new Error('请从创意工坊打开安装窗口。')
   const channel = new BroadcastChannel(channelName(token))
   try {
     await navigator.locks.request(channel.name, async () => {
       channel.postMessage('ready')
-      const request = await receive<BrowserInstallRequest>(channel, 30_000)
+      const request = await receive<InstallerRequest>(channel, 30_000)
       let result: Reply
       try {
         result = await install(request)

@@ -283,6 +283,10 @@ export function createSingleProcessApp(options: SingleProcessAppOptions = {}): S
       environments: environments.list(),
     } satisfies ServerEnvironmentCatalog)
   })
+  app.get(environmentPaths.versions, async (_req, res) => {
+    await environments.ready()
+    res.json(environments.listVersions())
+  })
   app.get(environmentPaths.descriptor(':id'), (req, res) => {
     const descriptor = environments.descriptor(req.params.id)
     res.setHeader('Cache-Control', 'no-store')

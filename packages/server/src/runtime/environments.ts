@@ -280,19 +280,27 @@ export class ServerEnvironmentRegistry {
       if (publication.executionPolicy === 'peer') this.peerMaterialIds.add(publication.runtimeId)
     this.defaultId = defaultRuntimeId ?? this.builtinId
   }
+  private publicEntries() {
+    return [...this.entries.values()].filter(
+      entry =>
+        !entry.retired &&
+        (!this.publication ||
+          (this.publication.get(entry.descriptor.id)?.enabled && this.publication.get(entry.descriptor.id)?.public)),
+    )
+  }
+  listVersions() {
+    return this.publicEntries().map(entry => {
+      const id = entry.descriptor.id
+      const rules = this.publication?.get(id)?.rules ?? entry.runtime.defaultRules ?? { schemaVersion: 1 as const }
+      return [id, this.versionsForRules(id, rules).environmentVersion]
+    })
+  }
   list(): ServerEnvironmentDescriptor[] {
-    return [...this.entries.values()]
-      .filter(
-        entry =>
-          !entry.retired &&
-          (!this.publication ||
-            (this.publication.get(entry.descriptor.id)?.enabled && this.publication.get(entry.descriptor.id)?.public)),
-      )
-      .map(entry => ({
-        ...this.publicDescriptor(entry),
-        matchmakingEnabled: this.publication?.get(entry.descriptor.id)?.matchmaking ?? true,
-        ...(entry.descriptor.id === this.defaultId && { isDefault: true }),
-      }))
+    return this.publicEntries().map(entry => ({
+      ...this.publicDescriptor(entry),
+      matchmakingEnabled: this.publication?.get(entry.descriptor.id)?.matchmaking ?? true,
+      ...(entry.descriptor.id === this.defaultId && { isDefault: true }),
+    }))
   }
   versionsForRules(id: string, rules: EnvironmentAdmissionRules) {
     const entry = this.entry(id)

@@ -2,7 +2,7 @@
 import { Grid } from '@element-plus/icons-vue'
 import EnvironmentMediaCache from './EnvironmentMediaCache.vue'
 import EnvironmentLayout from './EnvironmentLayout.vue'
-import { ElIcon } from 'element-plus'
+import { ElButton, ElIcon } from 'element-plus'
 import { computed, ref, watch, onMounted, onBeforeUnmount } from 'vue'
 import { useRoute, onBeforeRouteLeave } from 'vue-router'
 import { usePrivateRoomStore } from '@/stores/privateRoom'
@@ -65,10 +65,15 @@ const preferredLocation: Location =
 let userSelected = false
 type CatalogEntry = (typeof entries.value)[number]
 const chosen = ref<{ id: string; location: Location; key: string; environmentVersion?: string }>()
+const webEdit = ref(false)
+const webBusy = ref(false)
 const localEdit = ref(false)
 const serverEdit = ref(false)
+const webUpdate = ref(false)
+const reloadWeb = () => window.location.reload()
 function choose(row: CatalogEntry, startEdit = false) {
   chosen.value = { id: row.id, environmentVersion: row.environmentVersion, location: row.location, key: row.sourceKey }
+  webEdit.value = startEdit && row.location === 'web'
   localEdit.value = startEdit && row.location === 'local'
   serverEdit.value = startEdit && row.location === 'server'
 }
@@ -86,15 +91,21 @@ const relatedServerEnvironment = computed(() => {
 const localBusy = ref(false)
 const serverBusy = ref(false)
 const directoryBusy = computed(() =>
-  activeLocation.value === 'local' ? localBusy.value : activeLocation.value === 'server' && serverBusy.value,
+  activeLocation.value === 'web'
+    ? webBusy.value
+    : activeLocation.value === 'local'
+      ? localBusy.value
+      : activeLocation.value === 'server' && serverBusy.value,
 )
 watch([entries, editorOpen, directoryBusy], ([rows, editing, busy]) => {
-  if (editing || busy || localEdit.value || serverEdit.value) return
+  if (editing || busy || webEdit.value || localEdit.value || serverEdit.value) return
   const first = rows.find(row => row.location === preferredLocation) ?? rows[0]
   const current = rows.find(row => row.key === selected.value)
   const previous = chosen.value && environmentGroupKey({ ...chosen.value, key: selected.value })
-  const previousMatch = userSelected && resolveEnvironmentEntry(rows, previous, selected.value)
-  const preferred = current && userSelected ? current : first
+  const previousMatch = userSelected && (current ?? resolveEnvironmentEntry(rows, previous, selected.value))
+  const sameSource =
+    userSelected && rows.find(row => row.location === chosen.value?.location && row.id === chosen.value.id)
+  const preferred = (userSelected && (current || sameSource)) || first
   const next =
     previousMatch ||
     (preferred &&
@@ -130,6 +141,7 @@ function selection(location: Location) {
         <ElIcon><Grid /></ElIcon>
         <h1>环境</h1>
       </div>
+      <ElButton v-if="webUpdate" type="primary" plain @click="reloadWeb">重新加载新版网页</ElButton>
       <EnvironmentMediaCache
         v-if="chosen"
         :key="JSON.stringify([selected, chosen.environmentVersion])"
@@ -147,7 +159,16 @@ function selection(location: Location) {
             @select="select"
           />
         </template>
-        <PublicEnvironments v-if="bundled" bundled :selection="selection('web')" @catalog="catalogs.web = $event" />
+        <PublicEnvironments
+          v-if="!local"
+          :installed-only="!bundled"
+          bundled
+          v-model:edit-requested="webEdit"
+          @busy="webBusy = $event"
+          :selection="selection('web')"
+          @catalog="catalogs.web = $event"
+          @web-update="webUpdate = $event"
+        />
         <LocalEnvironmentPage
           v-if="local"
           :selection="selection('local')"
