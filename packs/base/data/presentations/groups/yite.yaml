@@ -1,0 +1,17 @@
+# yaml-language-server: $schema=../../../../../packages/schema/schema/presentation.schema.json
+- id: species.pet_yite
+  target:
+    kind: species
+    id: pet_yite
+  icon: icon:pet_yite
+  portrait: portrait:pet_yite
+  battle:
+    renderer: seer2-swf
+    source: swf:pet_yite
+    fallback: portrait:pet_yite
+  cry: petSound:num:91
+- id: marks.mark_ability_sucheng
+  target:
+    kind: marks
+    id: mark_ability_sucheng
+  icon: mark:default-ability

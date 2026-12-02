@@ -1,0 +1,67 @@
+# yaml-language-server: $schema=../../../../../packages/schema/schema/resource.schema.json
+- id: bg:desert
+  kind: image
+  source: https://seer2-resource.yuuinih.com/png/battleBackground/desert.png
+  sha256: 9e0de16fd2f9a154f718fd2b56d2865c74bd20e456fb3bb55ffd720520469def
+  tags:
+    - background
+- id: bg:fly
+  kind: image
+  source: https://seer2-resource.yuuinih.com/png/battleBackground/fly.png
+  sha256: 9c6d079b63808bca19ed172d4cbdebab2f0aad2e61b58f8f805625b149143605
+  tags:
+    - background
+- id: bg:ground
+  kind: image
+  source: https://seer2-resource.yuuinih.com/png/battleBackground/ground.png
+  sha256: 9598efeaf115c241f9d5b177c2e0ed5d37344973e62128ba424a6d39d542095c
+  tags:
+    - background
+- id: bg:ingvar
+  kind: image
+  source: https://seer2-resource.yuuinih.com/png/battleBackground/ingvar.png
+  sha256: 3d26771585fe8dda34288476e5196c545b35d3506a549e4030cb5133d5125d6d
+  tags:
+    - background
+- id: bg:universe
+  kind: image
+  source: https://seer2-resource.yuuinih.com/png/battleBackground/universe.png
+  sha256: d0b38454941f30f6fa3800e06252096bcb1af445d6205ffe5cd27c20fcd2046d
+  tags:
+    - background
+- id: bg:wind
+  kind: image
+  source: https://seer2-resource.yuuinih.com/png/battleBackground/wind.png
+  sha256: 9d1669b7bd6a9234bf5d121ef5502e29f9f4300a7ebc3dc2dcaa170f9f126763
+  tags:
+    - background
+- id: bg:fire
+  kind: image
+  source: https://seer2-resource.yuuinih.com/png/battleBackground/fire.png
+  sha256: 5adb03230a772357d14af6811ddf87274f25e971d0f97491cc1f5245b6bcaa8c
+  tags:
+    - background
+- id: bg:grass
+  kind: image
+  source: https://seer2-resource.yuuinih.com/png/battleBackground/grass.png
+  sha256: 2ece21af5269d014b6d7a56f5a7a1835d0a7f61d5a694c3bf4f84d08666803a8
+  tags:
+    - background
+- id: bg:ice
+  kind: image
+  source: https://seer2-resource.yuuinih.com/png/battleBackground/ice.png
+  sha256: 172faea37d05f6f1acedcf75ca5b618af942e078a943ee0c420e2146c6e65c8a
+  tags:
+    - background
+- id: bg:laboratory
+  kind: image
+  source: https://seer2-resource.yuuinih.com/png/battleBackground/laboratory.png
+  sha256: b56255f499bdd0c4448316d4bb61a412710501db173ac790b12079cf3f180e74
+  tags:
+    - background
+- id: bg:water
+  kind: image
+  source: https://seer2-resource.yuuinih.com/png/battleBackground/water.png
+  sha256: d66a007a5c7b95c6d2273d27aac6cd7dfb1265a17c41053458eb0e268016d07e
+  tags:
+    - background

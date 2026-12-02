@@ -1,0 +1,130 @@
+# yaml-language-server: $schema=../../../../../packages/schema/schema/skill.schema.json
+# @metaType skill
+# @version 1.0.0
+- id: skill_guaiyichongji
+  element: Flying
+  category: Physical
+  target: opponent
+  power: 85
+  rage: 15
+  accuracy: 95
+  effect:
+    - effect_skill_reduce_opponent_def_1_stage_if_opponent_has_shiquxiujue
+- id: skill_kusechouda
+  element: Flying
+  category: Special
+  target: opponent
+  power: 90
+  rage: 20
+  accuracy: 95
+  effect:
+    - effect_skill_reduce_opponent_spd_1_stage_if_opponent_has_shiquweijue
+- id: skill_chouda_jiangwufang
+  element: Normal
+  category: Physical
+  target: opponent
+  power: 60
+  rage: 5
+  accuracy: 100
+  effect:
+    - effect_skill_reduce_opponent_def_1_stage
+- id: skill_ganjuebaoli
+  element: Normal
+  category: Physical
+  target: opponent
+  power: 65
+  rage: 10
+  accuracy: 95
+  effect:
+    - effect_skill_add_random_sense_loss_to_opponent
+- id: skill_huiwuchouda
+  element: Flying
+  category: Special
+  target: opponent
+  power: 70
+  rage: 15
+  accuracy: 95
+  effect:
+    - effect_skill_add_50_power_if_opponent_lost_sense
+- id: skill_chandouchongji
+  element: Flying
+  category: Physical
+  target: opponent
+  power: 80
+  rage: 15
+  accuracy: 95
+  effect:
+    - effect_skill_reduce_opponent_spe_1_stage_if_opponent_lost_hearing
+- id: skill_beiheyimi
+  element: Normal
+  category: Status
+  target: self
+  power: 0
+  rage: 10
+  accuracy: 100
+  effect:
+    - effect_skill_raise_self_spe_spd_def_1_stage_for_opponent_sense_losses
+- id: skill_chaohema
+  element: Normal
+  category: Status
+  target: self
+  power: 0
+  rage: 20
+  accuracy: 100
+  effect:
+    - effect_skill_heal_self_quarter
+- id: skill_chaoheyimi
+  element: Flying
+  category: Physical
+  target: opponent
+  power: 90
+  rage: 20
+  accuracy: 95
+  effect:
+    - effect_skill_add_50_power_if_opponent_lost_sense
+- id: skill_chaogansangshibo
+  element: Flying
+  category: Climax
+  target: opponent
+  power: 160
+  rage: 100
+  accuracy: 100
+  sureHit: true
+  effect:
+    - effect_skill_add_all_sense_losses_to_opponent
+- id: skill_jianxiaochandou
+  element: Normal
+  category: Physical
+  target: opponent
+  power: 85
+  rage: 20
+  accuracy: 95
+  effect:
+    - effect_skill_reduce_opponent_spe_1_stage_if_opponent_lost_hearing
+- id: skill_jianxiaochongji
+  element: Normal
+  category: Physical
+  target: opponent
+  power: 90
+  rage: 20
+  accuracy: 95
+  effect:
+    - effect_skill_reduce_opponent_def_1_stage_if_opponent_has_shiquxiujue
+- id: skill_fuyou
+  element: Normal
+  category: Status
+  target: self
+  power: 0
+  rage: 25
+  accuracy: 95
+  effect:
+    - effect_skill_add_mark_taobi
+- id: skill_jianxiaochouda
+  element: Normal
+  category: Special
+  target: opponent
+  power: 95
+  rage: 20
+  accuracy: 95
+  effect:
+    - effect_skill_reduce_opponent_spd_1_stage_if_opponent_has_shiquweijue

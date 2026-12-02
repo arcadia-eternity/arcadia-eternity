@@ -1,0 +1,157 @@
+# yaml-language-server: $schema=../../../../../packages/schema/schema/skill.schema.json
+# @metaType skill
+# @version 1.0.0
+- id: skill_heling
+  element: Water
+  category: Physical
+  power: 65
+  rage: 10
+  accuracy: 95
+  target: opponent
+  sureHit: false
+  effect:
+    - effect_skill_gain_special_defense_charge
+- id: skill_qiyuan
+  element: Water
+  category: Status
+  power: 0
+  rage: 10
+  accuracy: 100
+  target: self
+  sureHit: false
+  effect:
+    - effect_skill_raise_spd_1_stage
+    - effect_skill_heal_self_30_if_first
+- id: skill_lanhu
+  element: Water
+  category: Status
+  power: 0
+  rage: 20
+  accuracy: 95
+  target: opponent
+  sureHit: false
+  effect:
+    - effect_skill_confuse_opponent_70_percent_if_first
+- id: skill_heji
+  element: Normal
+  category: Physical
+  power: 70
+  rage: 10
+  accuracy: 95
+  target: opponent
+  sureHit: false
+  effect:
+    - effect_skill_sure_hit_if_first
+- id: skill_ningliu
+  element: Water
+  category: Status
+  power: 0
+  rage: 15
+  accuracy: 95
+  target: opponent
+  sureHit: false
+  effect:
+    - effect_skill_replace_drowning_with_freeze_spending_defense_charges
+- id: skill_yijiao
+  element: Normal
+  category: Physical
+  power: 80
+  rage: 15
+  accuracy: 100
+  target: opponent
+  sureHit: false
+  effect:
+    - effect_skill_reduce_opponent_def_1_stage_35_percent_if_first
+- id: skill_shuipo
+  element: Water
+  category: Special
+  power: 40
+  rage: 15
+  accuracy: 95
+  target: opponent
+  priority: 1
+  sureHit: false
+  effect:
+    - effect_skill_spend_2_defense_charges_to_inflict_drowning
+- id: skill_yuwu
+  element: Normal
+  category: Physical
+  power: 90
+  rage: 20
+  accuracy: 95
+  target: opponent
+  sureHit: false
+  effect:
+    - effect_skill_inflict_special_vulnerability_with_2_defense_charges
+- id: skill_shuijing
+  element: Water
+  category: Status
+  power: 0
+  rage: 20
+  accuracy: 100
+  target: opponent
+  sureHit: false
+  effect:
+    - effect_skill_transfer_negative_stages_and_copy_status_if_first
+- id: skill_liuyang
+  element: Water
+  category: Special
+  power: 95
+  rage: 20
+  accuracy: 95
+  target: opponent
+  sureHit: false
+  effect:
+    - effect_skill_reduce_opponent_accuracy_15_with_2_defense_charges_if_first
+- id: skill_hezhiyu
+  element: Water
+  category: Climax
+  power: 160
+  rage: 100
+  accuracy: 100
+  target: opponent
+  sureHit: true
+  effect:
+    - effect_skill_heal_self_7_percent_max_hp_per_defense_charge
+- id: skill_langhen
+  element: Water
+  category: Status
+  power: 0
+  rage: 15
+  accuracy: 100
+  target: self
+  sureHit: false
+  effect:
+    - effect_skill_gain_special_defense_charge
+    - effect_skill_heal_self_17_percent_max_hp_if_first
+- id: skill_lingliu
+  element: Water
+  category: Special
+  power: 120
+  rage: 30
+  accuracy: 95
+  target: opponent
+  sureHit: false
+  effect:
+    - effect_skill_heal_self_5_percent_max_hp_per_defense_charge_if_first
+- id: skill_hewen
+  element: Normal
+  category: Special
+  power: 95
+  rage: 20
+  accuracy: 95
+  target: opponent
+  sureHit: false
+  effect:
+    - effect_skill_min_damage_90_with_one_defense_charge
+    - effect_skill_increase_damage_50_percent_with_2_defense_charges
+- id: skill_qingyi
+  element: Water
+  category: Status
+  power: 0
+  rage: 20
+  accuracy: 100
+  target: self
+  sureHit: false
+  effect:
+    - effect_skill_clear_self_negative_and_opponent_positive_special_stages_if_first

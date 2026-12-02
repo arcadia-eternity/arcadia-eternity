@@ -1,0 +1,33 @@
+# yaml-language-server: $schema=../../../../../packages/schema/schema/mark.schema.json
+# @metaType mark
+# @version 1.0.0
+- id: mark_emoqiyue
+  config:
+    duration: -1
+    keepOnSwitchOut: true
+    maxStacks: 1
+    persistent: true
+  effect:
+    - effect_mark_heal_self_30_on_non_crit_damage_taken
+- id: mark_ability_xiaoxiaoemo
+  config:
+    persistent: true
+    stackable: false
+    stackStrategy: extend
+    destroyable: false
+    keepOnSwitchOut: true
+  tags:
+    - ability
+  effect:
+    - effect_ability_heal_self_60_on_crit_damage_if_opponent_has_mark_emoqiyue
+- id: mark_emblem_xiaoxiaoemo
+  config:
+    persistent: true
+    stackable: false
+    stackStrategy: extend
+    destroyable: true
+    keepOnSwitchOut: true
+  tags:
+    - emblem
+  effect:
+    - effect_emblem_reduce_incoming_crit_damage_20_percent_if_last_ally_alive

@@ -1,0 +1,476 @@
+# yaml-language-server: $schema=../../../../../packages/schema/schema/presentation.schema.json
+- id: marks.stat_stage_atk_down
+  target:
+    kind: marks
+    id: stat_stage_atk_down
+  icon: mark:stat_stage_atk_down
+- id: marks.stat_stage_def_down
+  target:
+    kind: marks
+    id: stat_stage_def_down
+  icon: mark:stat_stage_def_down
+- id: marks.stat_stage_spa_down
+  target:
+    kind: marks
+    id: stat_stage_spa_down
+  icon: mark:stat_stage_spa_down
+- id: marks.stat_stage_spd_down
+  target:
+    kind: marks
+    id: stat_stage_spd_down
+  icon: mark:stat_stage_spd_down
+- id: marks.stat_stage_spe_down
+  target:
+    kind: marks
+    id: stat_stage_spe_down
+  icon: mark:stat_stage_spe_down
+- id: marks.stat_stage_atk_up
+  target:
+    kind: marks
+    id: stat_stage_atk_up
+  icon: mark:stat_stage_atk_up
+- id: marks.stat_stage_def_up
+  target:
+    kind: marks
+    id: stat_stage_def_up
+  icon: mark:stat_stage_def_up
+- id: marks.stat_stage_spa_up
+  target:
+    kind: marks
+    id: stat_stage_spa_up
+  icon: mark:stat_stage_spa_up
+- id: marks.stat_stage_spd_up
+  target:
+    kind: marks
+    id: stat_stage_spd_up
+  icon: mark:stat_stage_spd_up
+- id: marks.stat_stage_spe_up
+  target:
+    kind: marks
+    id: stat_stage_spe_up
+  icon: mark:stat_stage_spe_up
+- id: marks.mark_meihuo
+  target:
+    kind: marks
+    id: mark_meihuo
+  icon: mark:mark_meihuo
+- id: marks.mark_haipa
+  target:
+    kind: marks
+    id: mark_haipa
+  icon: mark:mark_haipa
+- id: marks.mark_tanhuan
+  target:
+    kind: marks
+    id: mark_tanhuan
+  icon: mark:mark_tanhuan
+- id: marks.mark_mabi
+  target:
+    kind: marks
+    id: mark_mabi
+  icon: mark:mark_mabi
+- id: marks.mark_hunmi
+  target:
+    kind: marks
+    id: mark_hunmi
+  icon: mark:mark_hunmi
+- id: marks.mark_shuimian
+  target:
+    kind: marks
+    id: mark_shuimian
+  icon: mark:mark_shuimian
+- id: marks.mark_shihua
+  target:
+    kind: marks
+    id: mark_shihua
+  icon: mark:mark_shihua
+- id: marks.mark_zhixi
+  target:
+    kind: marks
+    id: mark_zhixi
+  icon: mark:mark_zhixi
+- id: marks.mark_bingdong
+  target:
+    kind: marks
+    id: mark_bingdong
+  icon: mark:mark_bingdong
+- id: marks.mark_kongju
+  target:
+    kind: marks
+    id: mark_kongju
+  icon: mark:mark_kongju
+- id: marks.mark_zuzhou
+  target:
+    kind: marks
+    id: mark_zuzhou
+  icon: mark:mark_zuzhou
+- id: marks.mark_taobi
+  target:
+    kind: marks
+    id: mark_taobi
+  icon: mark:mark_taobi
+- id: marks.mark_hunluan
+  target:
+    kind: marks
+    id: mark_hunluan
+  icon: mark:mark_hunluan
+- id: marks.mark_chenmo
+  target:
+    kind: marks
+    id: mark_chenmo
+  icon: mark:mark_chenmo
+- id: marks.mark_jingu
+  target:
+    kind: marks
+    id: mark_jingu
+  icon: mark:mark_jingu
+- id: marks.mark_xuankong
+  target:
+    kind: marks
+    id: mark_xuankong
+  icon: mark:mark_xuankong
+- id: marks.mark_lijie
+  target:
+    kind: marks
+    id: mark_lijie
+  icon: mark:mark_lijie
+- id: marks.mark_nishui
+  target:
+    kind: marks
+    id: mark_nishui
+  icon: mark:mark_nishui
+- id: marks.mark_shaoshang
+  target:
+    kind: marks
+    id: mark_shaoshang
+  icon: mark:mark_shaoshang
+- id: marks.mark_dongshang
+  target:
+    kind: marks
+    id: mark_dongshang
+  icon: mark:mark_dongshang
+- id: marks.mark_zhongdu
+  target:
+    kind: marks
+    id: mark_zhongdu
+  icon: mark:mark_zhongdu
+- id: marks.mark_liuxie
+  target:
+    kind: marks
+    id: mark_liuxie
+  icon: mark:mark_liuxie
+- id: marks.mark_exin
+  target:
+    kind: marks
+    id: mark_exin
+  icon: mark:mark_exin
+- id: marks.mark_shiming
+  target:
+    kind: marks
+    id: mark_shiming
+  icon: mark:mark_shiming
+- id: marks.mark_jisheng
+  target:
+    kind: marks
+    id: mark_jisheng
+  icon: mark:mark_jisheng
+- id: marks.mark_manxingduyao
+  target:
+    kind: marks
+    id: mark_manxingduyao
+  icon: mark:mark_manxingduyao
+- id: marks.mark_diaoling
+  target:
+    kind: marks
+    id: mark_diaoling
+  icon: mark:mark_diaoling
+- id: marks.mark_jibing
+  target:
+    kind: marks
+    id: mark_jibing
+  icon: mark:mark_jibing
+- id: marks.mark_yishang
+  target:
+    kind: marks
+    id: mark_yishang
+  icon: mark:mark_yishang
+- id: marks.mark_mihuo
+  target:
+    kind: marks
+    id: mark_mihuo
+  icon: mark:mark_mihuo
+- id: marks.mark_fantan
+  target:
+    kind: marks
+    id: mark_fantan
+  icon: mark:mark_fantan
+- id: marks.mark_xuanyun
+  target:
+    kind: marks
+    id: mark_xuanyun
+  icon: mark:mark_xuanyun
+- id: marks.mark_mingzhongxiajiang
+  target:
+    kind: marks
+    id: mark_mingzhongxiajiang
+  icon: mark:mark_mingzhongxiajiang
+- id: marks.mark_bizhong
+  target:
+    kind: marks
+    id: mark_bizhong
+  icon: mark:mark_bizhong
+- id: marks.mark_huifu
+  target:
+    kind: marks
+    id: mark_huifu
+  icon: mark:mark_huifu
+- id: marks.mark_mingzhongtisheng
+  target:
+    kind: marks
+    id: mark_mingzhongtisheng
+  icon: mark:mark_mingzhongtisheng
+- id: marks.mark_shanbi
+  target:
+    kind: marks
+    id: mark_shanbi
+  icon: mark:mark_shanbi
+- id: marks.mark_rouhua
+  target:
+    kind: marks
+    id: mark_rouhua
+  icon: mark:mark_rouhua
+- id: marks.mark_fanshe
+  target:
+    kind: marks
+    id: mark_fanshe
+  icon: mark:mark_fanshe
+- id: marks.mark_mianyiruohua
+  target:
+    kind: marks
+    id: mark_mianyiruohua
+  icon: mark:mark_mianyiruohua
+- id: marks.mark_mianyibuliang
+  target:
+    kind: marks
+    id: mark_mianyibuliang
+  icon: mark:mark_mianyibuliang
+- id: marks.mark_shanghaizengjia
+  target:
+    kind: marks
+    id: mark_shanghaizengjia
+  icon: mark:mark_shanghaizengjia
+- id: marks.mark_shoudaoshanghaizengjia
+  target:
+    kind: marks
+    id: mark_shoudaoshanghaizengjia
+  icon: mark:mark_shoudaoshanghaizengjia
+- id: marks.mark_mianyiyichang
+  target:
+    kind: marks
+    id: mark_mianyiyichang
+  icon: mark:mark_mianyiyichang
+- id: marks.mark_xinzhiyinji
+  target:
+    kind: marks
+    id: mark_xinzhiyinji
+  icon: mark:mark_xinzhiyinji
+- id: marks.mark_xuehongyinji
+  target:
+    kind: marks
+    id: mark_xuehongyinji
+  icon: mark:mark_xuehongyinji
+- id: marks.mark_yinbo
+  target:
+    kind: marks
+    id: mark_yinbo
+  icon: mark:mark_yinbo
+- id: marks.mark_xinlingzhiyue
+  target:
+    kind: marks
+    id: mark_xinlingzhiyue
+  icon: mark:mark_xinlingzhiyue
+- id: marks.mark_huifu_1_16
+  target:
+    kind: marks
+    id: mark_huifu_1_16
+  icon: mark:mark_huifu
+- id: marks.mark_yinzhiwang
+  target:
+    kind: marks
+    id: mark_yinzhiwang
+  icon: mark:mark_yinzhiwang
+- id: marks.mark_zhifanghudun
+  target:
+    kind: marks
+    id: mark_zhifanghudun
+  icon: mark:mark_zhifanghudun
+- id: marks.mark_yinghua
+  target:
+    kind: marks
+    id: mark_yinghua
+  icon: mark:default-inc
+- id: marks.mark_shoudaoshanghaijianshao
+  target:
+    kind: marks
+    id: mark_shoudaoshanghaijianshao
+  icon: mark:mark_zaochengshanghaijianshao
+- id: marks.mark_shoufashanghaizengjia
+  target:
+    kind: marks
+    id: mark_shoufashanghaizengjia
+  icon: mark:mark_shanghaizengjia
+- id: marks.mark_jinzhenwayi
+  target:
+    kind: marks
+    id: mark_jinzhenwayi
+  icon: mark:mark_jinzhenwayi
+- id: marks.mark_huifu_50_per_turn
+  target:
+    kind: marks
+    id: mark_huifu_50_per_turn
+  icon: mark:mark_huifu
+- id: marks.mark_yitelingyu
+  target:
+    kind: marks
+    id: mark_yitelingyu
+  icon: mark:mark_yitelingyu
+- id: marks.mark_xudian
+  target:
+    kind: marks
+    id: mark_xudian
+  icon: mark:mark_xudian
+- id: marks.mark_huixin
+  target:
+    kind: marks
+    id: mark_huixin
+  icon: mark:mark_huixin
+- id: marks.mark_huixin_crit_rate
+  target:
+    kind: marks
+    id: mark_huixin_crit_rate
+  icon: mark:mark_huixin
+- id: marks.mark_yihuopingzhang
+  target:
+    kind: marks
+    id: mark_yihuopingzhang
+  icon: mark:mark_yihuopingzhang
+- id: marks.mark_tongjiling
+  target:
+    kind: marks
+    id: mark_tongjiling
+  icon: mark:mark_tongjiling
+- id: marks.mark_emblem_zhongji
+  target:
+    kind: marks
+    id: mark_emblem_zhongji
+  icon: mark:default-emblem
+- id: marks.mark_global_qingtian
+  target:
+    kind: marks
+    id: mark_global_qingtian
+  icon: mark:mark_global_qingtian
+- id: marks.mark_global_yutian
+  target:
+    kind: marks
+    id: mark_global_yutian
+  icon: mark:mark_global_yutian
+- id: marks.mark_global_yanre
+  target:
+    kind: marks
+    id: mark_global_yanre
+  icon: mark:mark_global_yanre
+- id: marks.mark_global_baofengxue
+  target:
+    kind: marks
+    id: mark_global_baofengxue
+  icon: mark:default-inc
+- id: marks.mark_global_shachenbao
+  target:
+    kind: marks
+    id: mark_global_shachenbao
+  icon: mark:default-inc
+- id: marks.mark_global_dizhen
+  target:
+    kind: marks
+    id: mark_global_dizhen
+  icon: mark:default-inc
+- id: marks.mark_global_leibaotian
+  target:
+    kind: marks
+    id: mark_global_leibaotian
+  icon: mark:mark_global_leibaotian
+- id: marks.mark_global_jufeng
+  target:
+    kind: marks
+    id: mark_global_jufeng
+  icon: mark:default-inc
+- id: marks.mark_global_yemu
+  target:
+    kind: marks
+    id: mark_global_yemu
+  icon: mark:mark_global_yemu
+- id: marks.mark_global_yikongjian
+  target:
+    kind: marks
+    id: mark_global_yikongjian
+  icon: mark:default-inc
+- id: marks.mark_global_guzhanchang
+  target:
+    kind: marks
+    id: mark_global_guzhanchang
+  icon: mark:mark_global_guzhanchang
+- id: marks.mark_global_chongqun
+  target:
+    kind: marks
+    id: mark_global_chongqun
+  icon: mark:mark_global_chongqun
+- id: marks.mark_global_xingyi
+  target:
+    kind: marks
+    id: mark_global_xingyi
+  icon: mark:default-inc
+- id: marks.mark_global_3jixingyi
+  target:
+    kind: marks
+    id: mark_global_3jixingyi
+  icon: mark:default-inc
+- id: marks.mark_global_2jixingyi
+  target:
+    kind: marks
+    id: mark_global_2jixingyi
+  icon: mark:default-inc
+- id: marks.mark_global_maxxingyi
+  target:
+    kind: marks
+    id: mark_global_maxxingyi
+  icon: mark:default-inc
+- id: marks.mark_global_lieri
+  target:
+    kind: marks
+    id: mark_global_lieri
+  icon: mark:default-inc
+- id: marks.mark_global_xingyu
+  target:
+    kind: marks
+    id: mark_global_xingyu
+  icon: mark:default-inc
+- id: marks.mark_emeng
+  target:
+    kind: marks
+    id: mark_emeng
+  icon: mark:mark_emeng
+- id: marks.mark_global_wufeng
+  target:
+    kind: marks
+    id: mark_global_wufeng
+  icon: mark:mark_global_wufeng
+- id: marks.mark_ranliao
+  target:
+    kind: marks
+    id: mark_ranliao
+  icon: mark:mark_ranliao
+- id: marks.mark_qiangliliuxie
+  target:
+    kind: marks
+    id: mark_qiangliliuxie
+  icon: mark:mark_qiangliliuxie

@@ -1,8 +1,10 @@
 # Effect SDK：使用现有战斗 API 编写 TypeScript 效果
 
-从 `@arcadia-eternity/content-sdk` 导入装饰器和效果类型，在 `src/effects/*.effect.ts` 中声明效果。效果接口版本通过 `arcadia.sdkApi: 5` 声明。npm 效果由 [Arena / Comlink 宿主](effect-sandbox.md) 执行，沙箱开放明确允许的效果能力。
+从 `@arcadia-eternity/content-sdk` 导入装饰器和效果类型，在 `src/effects/*.effect.ts` 中声明效果。效果接口版本通过 `arcadia.sdkApi: 6` 声明。npm 效果由 [Arena / Comlink 宿主](effect-sandbox.md) 执行，沙箱开放明确允许的效果能力。
 
-从 API 4 迁移时，将 `arcadia.sdkApi` 更新到 `5`，并用新版 SDK 重新构建效果产物。使用装饰器、`parameter` 与 `ops` 的效果通常可直接重建。若沙箱效果直接传递 TypeBox 对象给底层参数定义，先改用 SDK 的 `scalarParameterSchema` 构造参数模式。效果产物的 `version` 仍为 `1`。
+从 API 5 迁移时，将 `arcadia.sdkApi` 更新到 `6` 并重新构建。`lastSkillUsedTimes` 和 `conditions.everyNthUse` 已删除；需要连续次数的技能在 `OnSkillAttempt` 中更新来源实例的私有字段。`getEffectState` 和 `ops.setEffectState` 不再接收实体参数。
+
+从 API 4 迁移还需注意：使用装饰器、`parameter` 与 `ops` 的效果通常可直接重建。若沙箱效果直接传递 TypeBox 对象给底层参数定义，先改用 SDK 的 `scalarParameterSchema` 构造参数模式。效果产物的 `version` 仍为 `1`。
 
 从 API 3 迁移时，还需将直接调用阶段函数的代码改为在当前回调执行 `ops`。
 
@@ -84,7 +86,7 @@ Effect 保存逻辑和不可变定义；影响后续触发结果的可变状态�
 
 ### 自定义实体状态
 
-用 `defineEffectState` 声明不可变字段，通过当前回调和所属实体读写。下例在技能实例上记录命中次数；装饰类只保存字段定义：
+用 `defineEffectState` 声明不可变字段，通过当前回调读写来源技能或印记实例的私有状态。下例在技能实例上记录命中次数；装饰类只保存字段定义：
 
 ```ts
 @effect({ id: 'hit-counter', sourceKind: 'skill' })
@@ -97,9 +99,8 @@ export class HitCounter {
       triggers: [sdk.EffectTrigger.OnHit],
       when: sdk.conditions.selfUsesSkill,
       apply(context) {
-        const skill = context.parent.skill
-        const previous = context.getEffectState(skill, hits)
-        context.ops.setEffectState(skill, hits, previous + 1)
+        const previous = context.getEffectState(hits)
+        context.ops.setEffectState(hits, previous + 1)
       },
     })
   }
@@ -108,7 +109,7 @@ export class HitCounter {
 
 字段 ID 使用包命名空间，例如 `id('hit-count')`。同一实体上的同一 ID 指向同一个字段；不同实体互不共享，不继承持有者或 Battle 的值，也不参与参数修饰器计算。同一 ID 的类型和默认值必须一致，快照恢复后仍检查这一约束。
 
-状态支持有限数值、布尔值和最多 16,384 个 UTF-16 代码单元的字符串。对象、函数和实体引用不能作为字段值；持续实体引用使用既有绑定 API。读写通过当前回调访问属于本局的 Battle、玩家、精灵、技能或印记。实体随等待点快照一起保存和恢复，下一局重新使用默认值。
+状态支持有限数值、布尔值和最多 16,384 个 UTF-16 代码单元的字符串。对象、函数和实体引用不能作为字段值；持续实体引用使用既有绑定 API。读写不接收目标实体参数。状态随等待点快照一起保存和恢复，下一局重新使用默认值。
 
 印记创建回调可以初始化该印记的状态。原实例转移时状态随实例保留；被合并吸收、覆盖或销毁的印记释放其状态，不自动合并双方的自定义字段。其他实体状态保留至实体所属对局清理。不能通过随意挂字段或闭包变量绕过这些生命周期。
 

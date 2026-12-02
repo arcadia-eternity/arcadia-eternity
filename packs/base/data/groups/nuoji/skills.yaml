@@ -1,0 +1,147 @@
+# yaml-language-server: $schema=../../../../../packages/schema/schema/skill.schema.json
+# @metaType skill
+# @version 1.0.0
+- id: skill_baiwei
+  element: Normal
+  category: Physical
+  power: 35
+  rage: 0
+  accuracy: 100
+  target: opponent
+  effect:
+    - effect_skill_reduce_opponent_spd_1_stage_5_percent
+- id: skill_njihua
+  element: Flying
+  category: Special
+  power: 65
+  rage: 10
+  accuracy: 95
+  target: opponent
+  effect:
+    - effect_skill_replace_b_or_nb_plan_with_n_plan
+- id: skill_qianglisaowei
+  element: Normal
+  category: Physical
+  power: 70
+  rage: 15
+  accuracy: 95
+  target: opponent
+  effect:
+    - effect_skill_add_power_40_with_n_or_nb_plan
+    - effect_skill_set_sure_hit_with_b_or_nb_plan
+- id: skill_feiyuliantu
+  element: Flying
+  category: Special
+  power: 55
+  rage: 15
+  accuracy: 95
+  target: opponent
+  effect:
+    - effect_skill_set_2_hits_with_n_plan_without_nb_plan
+    - effect_skill_set_3_hits_with_nb_plan
+    - effect_skill_raise_priority_1_with_b_plan_without_nb_plan
+    - effect_skill_raise_priority_1_with_nb_plan
+- id: skill_bjihua
+  element: Flying
+  category: Physical
+  power: 75
+  rage: 15
+  accuracy: 100
+  target: opponent
+  effect:
+    - effect_skill_replace_n_or_nb_plan_with_b_plan
+- id: skill_feiyuyaji
+  element: Flying
+  category: Special
+  power: 75
+  rage: 15
+  accuracy: 95
+  target: opponent
+  effect:
+    - effect_skill_set_sure_hit_with_n_or_nb_plan
+    - effect_skill_add_damage_80_with_b_or_nb_plan
+- id: skill_lianxusaowei
+  element: Flying
+  category: Physical
+  power: 60
+  rage: 15
+  accuracy: 95
+  target: opponent
+  effect:
+    - effect_skill_raise_priority_1_with_n_or_nb_plan
+    - effect_skill_set_2_hits_with_b_or_nb_plan
+- id: skill_jihuapochan
+  element: Flying
+  category: Status
+  power: 0
+  rage: 0
+  accuracy: 100
+  target: self
+  effect:
+    - effect_skill_remove_all_plans_and_heal_self_150
+- id: skill_jihuamibu
+  element: Flying
+  category: Status
+  power: 0
+  rage: 10
+  accuracy: 100
+  target: self
+  effect:
+    - effect_skill_raise_atk_1_stage_plus_spa_1_without_any_plan
+- id: skill_wanshijubei
+  element: Normal
+  category: Physical
+  power: 100
+  rage: 20
+  accuracy: 100
+  target: opponent
+  effect:
+    - effect_skill_add_mark_self_wanshijubei_after_check
+- id: skill_feiyiliancixi
+  element: Flying
+  category: Climax
+  power: 165
+  rage: 100
+  accuracy: 100
+  target: opponent
+  effect:
+    - effect_skill_min_attack_damage_165_with_any_plan
+  sureHit: true
+- id: skill_nbjihua
+  element: Flying
+  category: Status
+  power: 0
+  rage: 25
+  accuracy: 100
+  target: self
+  effect:
+    - effect_skill_add_mark_self_nb_plan_for_3_turns
+- id: skill_dongfeng
+  element: Flying
+  category: Status
+  power: 0
+  rage: 10
+  accuracy: 100
+  target: self
+  effect:
+    - effect_skill_add_mark_self_dongfeng_after_check
+- id: skill_guailisaowei
+  element: Flying
+  category: Physical
+  power: 100
+  rage: 20
+  accuracy: 95
+  target: opponent
+  effect:
+    - effect_skill_add_power_25_with_n_or_nb_plan
+    - effect_skill_add_rage_self_20_on_hit_with_b_or_nb_plan
+- id: skill_feiyuxiji
+  element: Flying
+  category: Special
+  power: 100
+  rage: 20
+  accuracy: 95
+  target: opponent
+  effect:
+    - effect_skill_set_sure_hit_with_n_or_nb_plan
+    - effect_skill_add_damage_65_with_b_or_nb_plan

@@ -2982,9 +2982,6 @@ skill_hongxinlianjie:
   name: 红心连接
   description: 消耗<markName>红心印记</markName>和<markName>心之印记</markName>使自身获得<markName>红心连接</markName>
 
-skill_quanliyiji_shenggong_10:
-  name: 全力一击
-  description: 【85】10%强化自身物攻1级
 skill_bingzhui:
   name: 冰锥
   description: 以 <damage>{power}</damage> 威力攻击，命中率 <strong>{accuracy}%</strong>。<emphasis>5%</emphasis>弱化对手特防1级。
@@ -3192,9 +3189,6 @@ skill_penxue:
 skill_quanjiu:
   name: 劝酒
   description: 使自身获得美酒诱惑
-skill_paida_mingzhong100:
-  name: 拍打
-  description: 5%弱化对手物防1级
 skill_zuzhoubengdai:
   name: 诅咒绷带
   description: 连续命中弱化对手物防1级
@@ -3636,9 +3630,6 @@ skill_zidianjueguang:
 skill_tiaoxin:
   name: 挑衅
   description: 恢复自身最大体力的25%并恢复对手20点怒气
-skill_lizhua_mingzhong100:
-  name: 利爪
-  description: 5%弱化对手物攻1级
 skill_renqi:
   name: 刃气
   description: 5%弱化对手物防1级
@@ -3803,7 +3794,7 @@ skill_chenmentuji:
   description: 使对手获得属性失效
 skill_shengnu:
   name: 生怒
-  description: 【实际效果】 先制+1 【设计效果】 先制+1 使对手获得激怒
+  description: <buff>先制+1</buff> 使对手获得<mark>mark_jinu_atongtie</mark>
 skill_chaopinyunzhuan:
   name: 超频运转
   description: 强化自身速度1级
@@ -4025,7 +4016,7 @@ skill_qianglisaowei:
   description: 具有N计划时增加40点威力 B计划时必中
 skill_feiyuliantu:
   name: 飞羽连突
-  description: 【实际效果】 具有N计划时连击2次 B计划时先制+1 NB计划时连击3次且先制+1 【设计效果】 具有N计划时连击2次 B计划时先制+1
+  description: 具有N计划时连击2次 B计划时先制+1 NB计划时连击3次且先制+1
 skill_bjihua:
   name: B计划
   description: 使自身获得B计划
@@ -4040,7 +4031,7 @@ skill_jihuapochan:
   description: 消耗N/B计划恢复自身150点体力
 skill_jihuamibu:
   name: 计划弥补
-  description: 【实际效果】 具有N/B计划时强化自身物攻1级 不具有N/B计划时强化自身双攻1级 【设计效果】 具有N/B计划时强化自身物攻1级 不具有N/B计划时强化自身特攻1级
+  description: 具有N计划 B计划或NB计划时<buff>强化自身物攻1级</buff> 无计划时<buff>强化自身双攻1级</buff>
 skill_wanshijubei:
   name: 万事俱备
   description: 使自身获得万事俱备。回合结束时消耗东风，使己方下一只上场的其他诺基博恢复自身最大体力的50%。
@@ -4059,9 +4050,6 @@ skill_guailisaowei:
 skill_feiyuxiji:
   name: 飞羽袭击
   description: 具有N计划时必中 B计划时附加65点伤害
-skill_chongfeng_mingzhong100:
-  name: 冲锋
-  description: 5%弱化对手物攻1级
 skill_chirehuoyan:
   name: 炽热火焰
   description: 炎热时使对手烧伤
@@ -4278,3 +4266,1661 @@ skill_hanbingzhenji:
 skill_daxuebeng:
   name: 大雪崩
   description: 未暴击时附加50点伤害
+skill_feiye:
+  name: 飞叶
+  description: 5%<debuff>弱化对手特防1级</debuff>
+skill_liangyeguangshu:
+  name: 亮叶光束
+  description: 使自身获得1个<mark>mark_liangyejinghua</mark>
+skill_tiemubaohu:
+  name: 铁木保护
+  description: <buff>强化自身物防1级</buff>
+skill_duzhichouda:
+  name: 毒枝抽打
+  description: 使对手获得1个<mark>mark_duzhijinghua</mark>
+skill_liangyenupao:
+  name: 亮叶弩炮
+  description: 使自身获得1个<mark>mark_liangyejinghua</mark>
+skill_tiemupingzhang:
+  name: 铁木屏障
+  description: 使自身获得<mark>mark_tiemupingzhang</mark>
+skill_duzhiluanda:
+  name: 毒枝乱打
+  description: 使对手获得1个<mark>mark_duzhijinghua</mark>
+skill_tiemuhuichun:
+  name: 铁木回春
+  description: 使自身获得13%的<mark>mark_huifu</mark>
+skill_duyebaofa:
+  name: 毒液爆发
+  description: 对手<mark>mark_zhongdu</mark>时使对手获得<mark>mark_duyebaofa</mark>
+skill_qicaihuazhi:
+  name: 七彩花枝
+  description: 附加对手怒气值的伤害
+skill_mihuancao:
+  name: 迷幻草
+  description: 使自身获得<mark>mark_mihuancao</mark> <debuff>弱化对手特攻1级</debuff>
+skill_caihongluoxiaji:
+  name: 彩虹落霞击
+  description: <guaranteedHit>必中</guaranteedHit> 使自身获得10%的恢复
+skill_zhiyucao:
+  name: 治愈草
+  description: <mark>mark_huifu</mark>自身最大体力的25% 使<mark>mark_huifu</mark>的回合数+2
+skill_liangyeshexian:
+  name: 亮叶射线
+  description: 使自身获得1个<mark>mark_liangyejinghua</mark>
+skill_duzhijieji:
+  name: 毒枝截击
+  description: 使对手获得1个<mark>mark_duzhijinghua</mark>
+skill_qicaiguangbo:
+  name: 七彩光波
+  description: 附加对手空白怒气值的伤害
+skill_yuanshinuhuo:
+  name: 原始怒火
+  description: 使自身获得<mark>mark_yuanshinuhuo</mark>
+skill_kuaisudingquan:
+  name: 快速钉拳
+  description: <buff>先制+1</buff>
+skill_erliandingquan:
+  name: 二连钉拳
+  description: 连击2次 20%<debuff>弱化对手物防1级</debuff>
+skill_qingciquan:
+  name: 轻刺拳
+  description: 体重＜对手时威力2倍
+skill_zhongjiquan:
+  name: 重击拳
+  description: 体重＞对手时<guaranteedHit>必中</guaranteedHit>
+skill_fengkuangluanda:
+  name: 疯狂乱打
+  description: 连击4~6次 Miss时<buff>强化自身物攻1级</buff>
+skill_yuanshinuhou:
+  name: 原始怒吼
+  description: 10%使对手<mark>mark_haipa</mark>
+skill_zhendangzhongquan:
+  name: 震荡重拳
+  description: 10%使对手<mark>mark_hunmi</mark>
+skill_chaozhongquan:
+  name: 超重拳
+  description: <debuff>后制-1</debuff>
+skill_leijinbailiequan:
+  name: 雷金百裂拳
+  description: <guaranteedHit>必中</guaranteedHit> 连击4次
+skill_sanliandingquan:
+  name: 三连钉拳
+  description: 连击3次 30%<debuff>弱化对手物防1级</debuff>
+skill_wuliandingquan:
+  name: 五连钉拳
+  description: 连击5次 50%<debuff>弱化对手物防1级</debuff>
+skill_shiliandingquan:
+  name: 十连钉拳
+  description: 连击10次 75%<debuff>弱化对手物防1级</debuff>
+skill_jingangnuhuo:
+  name: 金刚怒火
+  description: 使自身获得<mark>mark_jingangnuhuo</mark>
+skill_liushuiquan:
+  name: 流水圈
+  description: 使自身获得<mark>mark_liushuiquan</mark>
+skill_jiliuquan:
+  name: 激流圈
+  description: 使自身获得<mark>mark_jiliuquan</mark>
+skill_jisushuipao:
+  name: 急速水炮
+  description: <buff>先制+1</buff>
+skill_liutiguanchuan:
+  name: 流体贯穿
+  description: 无视对手双防强化
+skill_liushuijishe:
+  name: 流水激射
+  description: 具有<mark>mark_liushuiquan</mark>时增加50点威力
+skill_liushuilianji:
+  name: 流水连击
+  description: 连击2次 具有<mark>mark_liushuiquan</mark>时连击3次
+skill_jiliuchongzhuang:
+  name: 激流冲撞
+  description: 具有<mark>mark_jiliuquan</mark>时增加50点威力
+skill_jiliuhuiji:
+  name: 激流回击
+  description: 后出手时威力2倍
+skill_jiliupo:
+  name: 激流破
+  description: <guaranteedHit>必中</guaranteedHit> 20%<debuff>弱化对手物防1级</debuff> 20%<debuff>弱化对手特防1级</debuff>
+skill_liushuijupao:
+  name: 流水巨炮
+  description: 具有<mark>mark_liushuiquan</mark>时<guaranteedHit>必中</guaranteedHit>
+skill_jiliutuji:
+  name: 激流突击
+  description: 具有<mark>mark_jiliuquan</mark>时<guaranteedHit>必中</guaranteedHit>
+skill_liushuilingyu:
+  name: 流水领域
+  description: 使自身获得<mark>mark_liushuiquan</mark> 50%<buff>强化自身特攻1级</buff>
+skill_jiliulingyu:
+  name: 激流领域
+  description: 使自身获得<mark>mark_jiliuquan</mark> 50%<buff>强化自身物攻1级</buff>
+skill_jianci_wugong:
+  name: 尖刺
+  description: 5%<debuff>弱化对手物防1级</debuff>
+skill_moguduci:
+  name: 蘑菇毒刺
+  description: <debuff>弱化对手物攻1级</debuff>
+skill_kuangyepifu:
+  name: 狂野皮肤
+  description: <buff>强化自身物防1级</buff>
+skill_xuanzhuanji:
+  name: 旋转击
+  description: 对手<mark>mark_zhongdu</mark>时增加30点威力
+skill_dugongji:
+  name: 毒攻击
+  description: 具有<mark>mark_huichun</mark>时增加30点威力
+skill_shuangchongciji:
+  name: 双重刺击
+  description: 连击2次 具有<mark>mark_huichun</mark>时连击4次
+skill_shuangchongxuanzhuan:
+  name: 双重旋转
+  description: 连击2次 对手<mark>mark_zhongdu</mark>时连击4次
+skill_kuangyechongji:
+  name: 狂野冲击
+  description: 具有<mark>mark_huichun</mark>时恢复自身<rage>25点怒气</rage>
+skill_juduzhanji:
+  name: 剧毒斩击
+  description: 对手<mark>mark_zhongdu</mark>时恢复自身<rage>25点怒气</rage>
+skill_kuangyetuji:
+  name: 狂野突击
+  description: <guaranteedHit>必中</guaranteedHit>
+skill_judulengzhan:
+  name: 剧毒棱斩
+  description: 无视对手<shield>护盾</shield>
+skill_kuangyeducigu:
+  name: 狂野毒刺菇
+  description: <guaranteedHit>必中</guaranteedHit> 10%<debuff>弱化对手物攻1级</debuff> 10%<buff>强化自身物防1级</buff>
+skill_dusubaolie:
+  name: 毒素爆裂
+  description: 对手<mark>mark_zhongdu</mark>时威力2倍
+skill_kuangyemengji:
+  name: 狂野猛击
+  description: 具有<mark>mark_huichun</mark>时威力2倍
+skill_mogufenmo:
+  name: 蘑菇粉末
+  description: <debuff>弱化对手物攻1级</debuff> 50%额外<debuff>弱化对手特攻1级</debuff>
+skill_jianrenpifu:
+  name: 坚韧皮肤
+  description: <buff>强化自身物防1级</buff> 50%额外<buff>强化自身特防1级</buff>
+skill_shixiangxingtai:
+  name: 石像形态
+  description: 使自身获得<mark>mark_shixiangxingtai</mark>
+skill_shixiangtuji:
+  name: 石像突击
+  description: 连击2次 具有<mark>mark_shixiangxingtai</mark>时连击4次
+skill_shixiangzhongji:
+  name: 石像重击
+  description: 具有<mark>mark_shixiangxingtai</mark>时增加50点威力
+skill_feishishu:
+  name: 飞石术
+  description: <guaranteedHit>必中</guaranteedHit>
+skill_moguangsheji:
+  name: 魔光射击
+  description: 20%<debuff>弱化对手速度1级</debuff>
+skill_shihuachongji:
+  name: 石化冲击
+  description: 20%<debuff>弱化对手特攻1级</debuff>
+skill_shihuapifu:
+  name: 石化皮肤
+  description: <buff>强化自身特防1级</buff> 具有<mark>mark_shixiangxingtai</mark>时额外<buff>强化自身物防1级</buff>
+skill_mohuapifu:
+  name: 魔化皮肤
+  description: 使自身获得魔化皮肤
+skill_moxiangluanwu:
+  name: 魔像乱舞
+  description: <guaranteedHit>必中</guaranteedHit> 20%<debuff>弱化对手物防1级</debuff> 20%<debuff>弱化对手速度1级</debuff>
+skill_moxiangtuji:
+  name: 魔像突击
+  description: 连击2次 具有<mark>mark_shixiangxingtai</mark>时连击4次
+skill_moxiangzhongji:
+  name: 魔像重击
+  description: 具有<mark>mark_shixiangxingtai</mark>时增加50点威力
+skill_moxiangxingtai:
+  name: 魔像形态
+  description: 使自身获得魔像形态
+skill_shihuaguangxian:
+  name: 石化光线
+  description: 具有魔像形态时50%使对手<mark>mark_shihua</mark>
+skill_huanshuduya:
+  name: 幻术渡鸦
+  description: 使对手获得<mark>mark_huanshu</mark>
+skill_yazhaozhifu:
+  name: 鸦爪之缚
+  description: 对手具有<mark>mark_huanshu</mark>时造成伤害增加50%
+skill_yadu:
+  name: 鸦毒
+  description: 使对手<mark>mark_zhongdu</mark>
+skill_jiahang:
+  name: 枷杭
+  description: <buff>强化自身物攻1级</buff> 对手具有<mark>mark_huanshu</mark>时额外恢复自身<rage>20点怒气</rage>
+skill_huanhuo:
+  name: 幻惑
+  description: 对手<mark>mark_shuimian</mark>时附加<damage>100点固伤</damage>
+skill_huanmie:
+  name: 幻灭
+  description: 对手<mark>mark_zhongdu</mark>时<guaranteedHit>必中</guaranteedHit>
+skill_huanpo:
+  name: 幻破
+  description: 25%<debuff>弱化对手物防1级</debuff>
+skill_panxuan:
+  name: 盘旋
+  description: 使自身获得<mark>mark_panxuan</mark>
+skill_eyalaixi:
+  name: 恶鸦来袭
+  description: 25%<debuff>弱化对手速度1级</debuff>
+skill_duyatianhuoxi:
+  name: 渡鸦天火袭
+  description: <guaranteedHit>必中</guaranteedHit> 20%<buff>强化自身特防1级</buff>
+skill_duyafenshen:
+  name: 渡鸦分身
+  description: 使对手获得<mark>mark_duyafenshen</mark>
+skill_wanxianhuanshu:
+  name: 完现幻术
+  description: 使对手获得<mark>mark_huanshu</mark>
+skill_kunanzhemo:
+  name: 苦难折磨
+  description: <debuff>弱化对手物防</debuff>或速度1级
+skill_jingtiandizhuan:
+  name: 镜天地转
+  description: 使自身获得镜天地转
+skill_jiaotangtuji:
+  name: 焦糖突击
+  description: 10%<debuff>弱化对手物防1级</debuff>
+skill_tanliqiu:
+  name: 弹力球
+  description: 10%<debuff>弱化对手特防1级</debuff>
+skill_xiangliaotuxi:
+  name: 香料吐息
+  description: <debuff>弱化对手特攻1级</debuff>
+skill_meishizhuyi:
+  name: 美食主义
+  description: <guaranteedHit>必中</guaranteedHit> 使自身获得<mark>mark_meishizhuyi</mark>
+skill_meishiyili:
+  name: 美食义理
+  description: <buff>强化自身物攻1级</buff> 具有<mark>mark_meishizhuyi</mark>时额外<debuff>弱化对手特防1级</debuff>
+skill_meishipifeng:
+  name: 美食披风
+  description: 使对手获得50点特攻减少
+skill_wudixinnian:
+  name: 无敌信念
+  description: 使自身获得<mark>mark_mianyibuliang</mark> 具有<mark>mark_meishizhuyi</mark>时额外<heal>恢复自身115点体力</heal>
+skill_dachisifang:
+  name: 大吃四方
+  description: 具有<mark>mark_meishizhuyi</mark>时<guaranteedHit>必中</guaranteedHit>
+skill_nuqishiwu:
+  name: 怒气食物
+  description: 恢复自身<rage>60点怒气</rage> 连续使用效果减半
+skill_yishifuren:
+  name: 以食服人
+  description: <heal>恢复双方100点体力</heal>并使对手获得以食服人
+skill_chaosu:
+  name: 超速
+  description: <buff>强化自身速度1级</buff>
+skill_tezhipifeng:
+  name: 特制披风
+  description: 减少对手<rage>20点怒气</rage>
+skill_chaojihanbaowang:
+  name: 超级汉堡王
+  description: <guaranteedHit>必中</guaranteedHit> 减少对手<rage>20点怒气</rage>
+skill_yingyangshiwu:
+  name: 营养食物
+  description: 使自身获得13%的<mark>mark_huifu</mark>
+skill_xishoupifeng:
+  name: 吸收披风
+  description: 使自身获得<mark>mark_xishoupifeng</mark>
+skill_meishizhishang:
+  name: 美食至上
+  description: 具有<mark>mark_meishizhuyi</mark>时无视对手<shield>护盾</shield>
+skill_meishiyouhuo:
+  name: 美食诱惑
+  description: 弱化对手双攻1级
+skill_bingdongzhuangji:
+  name: 冰冻撞击
+  description: 5%<debuff>弱化对手速度1级</debuff>
+skill_nishihuaidan:
+  name: 你是坏蛋
+  description: <buff>先制+1</buff> 使对手获得<mark>mark_huaidanfou</mark>
+skill_mangmushuaiwei:
+  name: 盲目甩尾
+  description: 连击2次 对手具有<mark>mark_huaidan</mark>时连击4次
+skill_bingdonggeda:
+  name: 冰冻疙瘩
+  description: 对手具有<mark>mark_huaidan</mark>时50%使对手<mark>mark_bingdong</mark>
+skill_pinming:
+  name: 拼命
+  description: 对手具有<mark>mark_huaidan</mark>时造成伤害不低于100点
+skill_tiantianshangkou:
+  name: 舔舔伤口
+  description: 使自身获得<mark>mark_tiantianshangkou</mark>
+skill_yongmengyizhuang:
+  name: 勇猛一撞
+  description: 对手具有<mark>mark_huaidan</mark>时暴击率增加50%
+skill_woyaobianqiang:
+  name: 我要变强
+  description: <buff>强化自身物攻1级</buff> 对手具有<mark>mark_huaidan</mark>时额外<buff>强化物防1级</buff>
+skill_bingdongzhongji:
+  name: 冰冻重击
+  description: 20%<debuff>弱化对手速度1级</debuff>
+skill_baozashangkou:
+  name: 包扎伤口
+  description: <heal>恢复自身最大体力的25%</heal>
+skill_shizudexiwang:
+  name: 氏族的希望
+  description: <guaranteedHit>必中</guaranteedHit> 使对手获得<mark>mark_haoren</mark>
+skill_pairuidejiaohui:
+  name: 派瑞的教诲
+  description: 身高＞对手时附加身高差的伤害
+skill_xiangqiwensente:
+  name: 想起文森特
+  description: 体重＜对手时附加体重差的伤害
+skill_danhansanfen:
+  name: 胆寒三分
+  description: 对手具有<mark>mark_huaidan</mark>时增加50点威力
+skill_dongqishizu:
+  name: 冻气十足
+  description: 对手具有<mark>mark_huaidan</mark>时50%使对手<mark>mark_bingdong</mark>
+skill_daoqu:
+  name: 盗取
+skill_anshilengjian:
+  name: 暗施冷箭
+  description: 首次使用威力2倍
+skill_yanwudan:
+  name: 烟雾弹
+  description: 使对手获得15点命中下降
+skill_gongqibubei:
+  name: 攻其不备
+  description: 首次使用威力2倍
+skill_dupenwu:
+  name: 毒喷雾
+  description: 50%使对手<mark>mark_zhongdu</mark>
+skill_shengdongjixi:
+  name: 声东击西
+  description: 首次使用<debuff>弱化对手速度1级</debuff>
+skill_feiben:
+  name: 飞奔
+  description: <buff>强化自身速度1级</buff>
+skill_dingzixianjing:
+  name: 钉子陷阱
+  description: 🪤 使对手获得<mark>mark_dingzixianjing</mark>
+skill_ancangxuanji:
+  name: 暗藏玄机
+  description: 首次使用附加<damage>80点伤害</damage>
+skill_miwuxianjing:
+  name: 迷雾陷阱
+  description: 🪤 使对手获得<mark>mark_miwuxianjing</mark>
+skill_xiaoyaofawai:
+  name: 逍遥法外
+  description: <guaranteedHit>必中</guaranteedHit> 解除自身弱化
+skill_mingmuzhangdan:
+  name: 明目张胆
+  description: 首次使用<buff>先制+1</buff>且<guaranteedHit>必中</guaranteedHit>
+skill_dandabaotian:
+  name: 胆大包天
+  description: 首次使用<buff>强化自身物攻1级</buff>
+skill_yumou:
+  name: 预谋
+  description: <heal>恢复自身最大体力的25%</heal>并使首次类技能再次生效
+skill_touxiang:
+  name: 投降
+  description: 首次使用清空双方怒气
+skill_bieqi:
+  name: 憋气
+  description: <buff>强化自身特攻1级</buff>
+skill_touxi:
+  name: 偷袭
+  description: 使对手获得<mark>mark_touxi</mark>
+skill_beihouyiji:
+  name: 背后一击
+  description: 10%<debuff>弱化对手特防1级</debuff>
+skill_juanfa:
+  name: 卷发
+  description: 使自身获得异常免疫
+skill_qiangliyiji:
+  name: 强力一击
+  description: 10%<buff>强化自身物攻1级</buff>
+skill_zhunqueyiji:
+  name: 准确一击
+  description: <guaranteedHit>必中</guaranteedHit>
+skill_qingxixiufa:
+  name: 清洗秀发
+  description: <heal>恢复自身最大体力的25%</heal>
+skill_changfapiaoyi:
+  name: 长发飘逸
+  description: 重置<mark>mark_touxi</mark>的回合数
+skill_lingqiaoyiji:
+  name: 灵巧一击
+  description: <buff>先制+1</buff>
+skill_xiufagengchuzhong:
+  name: 秀发更出众
+  description: <guaranteedHit>必中</guaranteedHit> 不具有头屑无踪时使对手获得秀发出众
+skill_tuci:
+  name: 突刺
+  description: 使<mark>mark_touxi</mark>变为<mark>mark_tuci</mark>
+skill_roushun:
+  name: 柔顺
+  description: <buff>强化自身速度1级</buff>
+skill_huisaxiufa:
+  name: 挥洒秀发
+  description: 强化自身双攻1级
+skill_touxiequwuzong:
+  name: 头屑去无踪
+  description: <heal>恢复自身最大体力的25%</heal>并获得头屑无踪
+skill_eyun:
+  name: 厄运
+  description: <debuff>弱化对手物防1级</debuff> 对手具有<mark>mark_emeng</mark>时额外<debuff>弱化特防1级</debuff>
+skill_emengdiyu:
+  name: 噩梦低语
+  description: 使对手获得<mark>mark_emeng</mark>
+skill_anyezhige:
+  name: 暗夜之歌
+  description: 对手具有<mark>mark_emeng</mark>时35%<buff>强化自身物攻1级</buff>
+skill_anyezhiwu:
+  name: 暗夜之舞
+  description: 连击3次 对手具有<mark>mark_emeng</mark>时连击4次
+skill_chenmoyouxi:
+  name: 沉默游戏
+  description: 使双方获得<mark>mark_chenmoyouxi</mark>
+skill_anyezhisu:
+  name: 暗夜之速
+  description: 对手具有<mark>mark_emeng</mark>时30%<buff>强化自身速度1级</buff>
+skill_anyezhiqi:
+  name: 暗夜之泣
+  description: 对手具有<mark>mark_emeng</mark>时伤害增加50%
+skill_nizhuanyouxi:
+  name: 逆转游戏
+  description: 使双方获得<mark>mark_nizhuanyouxi</mark>
+skill_anyezhichao:
+  name: 暗夜之潮
+  description: <guaranteedHit>必中</guaranteedHit>
+skill_jinduanemeng:
+  name: 禁断噩梦
+  description: 消耗<mark>mark_emeng</mark>恢复自身<rage>30点怒气</rage>
+skill_emengmaxituan:
+  name: 噩梦马戏团
+  description: 使自身获得<mark>mark_emengmaxi</mark>
+skill_jinnuyouxi:
+  name: 禁怒游戏
+  description: 使双方获得<mark>mark_jinnuyouxi</mark>
+skill_jixianyouxi:
+  name: 极限游戏
+  description: 使双方获得<mark>mark_jixianyouxi</mark>
+skill_wujinemeng:
+  name: 无尽噩梦
+  description: <debuff>弱化对手物攻1级</debuff> 对手具有<mark>mark_emeng</mark>时额外<debuff>弱化特攻1级</debuff>
+skill_haoyun:
+  name: 好运
+  description: 解除自身弱化
+skill_qiangfeng:
+  name: 强风
+  description: <buff>强化自身特攻1级</buff>
+skill_yihaofengqiu:
+  name: 一号风球
+  description: 使自身获得<mark>mark_yihaofengqiu</mark>
+skill_yiwaizhifeng:
+  name: 意外之风
+  description: 具有<mark>mark_fengsu</mark>时伤害增加50%
+skill_yazhizhifeng:
+  name: 压制之风
+  description: 没有<mark>mark_fengsu</mark>时增加40点威力
+skill_nifeng:
+  name: 逆风
+  description: <debuff>弱化对手速度1级</debuff>
+skill_sanhaofengqiu:
+  name: 三号风球
+  description: 使自身获得<mark>mark_sanhaofengqiu</mark>
+skill_liansuoxuanfeng:
+  name: 连锁旋风
+  description: 连击3次 具有<mark>mark_fengsu</mark>时连击4次
+skill_fuchouzhifeng:
+  name: 复仇之风
+  description: 没有<mark>mark_fengsu</mark>时<guaranteedHit>必中</guaranteedHit>
+skill_bahaofengqiu:
+  name: 八号风球
+  description: 使自身获得<mark>mark_bahaofengqiu</mark>
+skill_wufeng:
+  name: 无风
+  description: 使双方获得<mark>mark_global_wufeng</mark>
+skill_chaogaosulongjuan:
+  name: 超高速龙卷
+  description: <guaranteedHit>必中</guaranteedHit> 使自身获得<mark>mark_fengsu</mark>
+skill_wunaizhifeng:
+  name: 无奈之风
+  description: 没有<mark>mark_fengsu</mark>时无视对手<shield>护盾</shield>
+skill_kuangbaozhifeng:
+  name: 狂暴之风
+  description: 具有<mark>mark_fengsu</mark>时必定暴击
+skill_siliezhifeng:
+  name: 撕裂之风
+  description: 没有<mark>mark_fengsu</mark>时使对手获得50点<mark>mark_liuxie</mark>
+skill_jiqizhifeng:
+  name: 集气之风
+  description: 具有<mark>mark_fengsu</mark>时恢复<rage>20点怒气</rage>
+skill_qimen:
+  name: 气门
+  description: <buff>强化自身物攻1级</buff>
+skill_zhengqipenfa:
+  name: 蒸汽喷发
+  description: 使对手获得1层水蒸汽
+skill_zhengqihuishou:
+  name: 蒸汽回收
+  description: 消耗1层水蒸汽使自身获得1层<mark>mark_zhengliushui</mark>
+skill_shuiqizhengfa:
+  name: 水汽蒸发
+  description: 消耗1层<mark>mark_zhengliushui</mark>增加50点威力
+skill_qifa:
+  name: 气阀
+  description: <buff>强化自身特攻1级</buff>
+skill_zhengqifengbao:
+  name: 蒸汽风暴
+  description: 每层<mark>mark_shuizhengqi</mark>附加<damage>25点伤害</damage>
+skill_baiseqiwu:
+  name: 白色气雾
+  description: 20%<debuff>弱化对手速度1级</debuff>
+skill_huiseqiwu:
+  name: 灰色气雾
+  description: 使对手获得15点<mark>mark_mingzhongxiajiang_5_rounds</mark>
+skill_zhengqiguantong:
+  name: 蒸汽贯通
+  description: <buff>强化自身物攻1级</buff> 消耗1层<mark>mark_shuizhengqi</mark>额外<buff>强化物防1级</buff>
+skill_shuiqiguantong:
+  name: 水汽贯通
+  description: <guaranteedHit>必中</guaranteedHit> <buff>强化自身特攻1级</buff> 消耗1层<mark>mark_zhengliushui</mark>额外<buff>强化特防1级</buff>
+skill_mokeqibao:
+  name: 莫克气爆
+  description: <guaranteedHit>必中</guaranteedHit> 20%<debuff>弱化对手速度1级</debuff>
+skill_zhengqibaofa:
+  name: 蒸汽爆发
+  description: 使对手获得2层水蒸汽
+skill_zhengqixihui:
+  name: 蒸汽吸回
+  description: 消耗2层水蒸汽使自身获得2层<mark>mark_zhengliushui</mark>
+skill_shuiqishengtian:
+  name: 水汽升天
+  description: 消耗2层<mark>mark_zhengliushui</mark>增加75点威力
+skill_shuiqihushen:
+  name: 水汽护身
+  description: <heal>恢复自身最大体力的25%</heal> 每层<mark>mark_zhengliushui</mark>额外<heal>恢复20点体力</heal>
+skill_yineng:
+  name: 异能
+  description: 5%<debuff>弱化对手特防1级</debuff>
+skill_huanlongbo:
+  name: 幻龙波
+  description: 对手满体力时威力2倍
+skill_yinengkui:
+  name: 异能盔
+  description: 使自身获得异能盔
+skill_yinengyazhi:
+  name: 异能压制
+  description: 对手体力＞75%时<guaranteedHit>必中</guaranteedHit>
+skill_huanlongdaji:
+  name: 幻龙打击
+  description: 恢复自身造成伤害25%的体力
+skill_longzhizhao:
+  name: 龙之爪
+  description: 对手体力＞50%时附加<damage>45点伤害</damage>
+skill_huansan:
+  name: 涣散
+  description: 使对手获得15点<mark>mark_mingzhongxiajiang</mark>
+skill_yinengkongju:
+  name: 异能恐惧
+  description: 对手体力＜50%时减少对手<rage>10点怒气</rage>
+skill_bubujinbi:
+  name: 步步紧逼
+  description: 对手体力＜25%时必定暴击
+skill_podunchuanji:
+  name: 破盾穿击
+  description: 对手体力＞25%时无视对手<shield>护盾</shield>
+skill_huanlongxuanmingbo:
+  name: 幻龙玄冥波
+  description: <guaranteedHit>必中</guaranteedHit> 5%使对手<mark>mark_tanhuan</mark>
+skill_huanlongzhidun:
+  name: 幻龙之盾
+  description: 强化自身双防1级
+skill_zhuilongsuo:
+  name: 追龙索
+  description: 对手体力＜75%时<buff>强化自身速度1级</buff>
+skill_huanlongdeliren:
+  name: 幻龙的利刃
+  description: 对手体力＞50%时威力2倍
+skill_huanlongderongyao:
+  name: 幻龙的荣耀
+  description: 对手体力＜50%时必定暴击
+skill_ziwotisheng:
+  name: 自我提升
+  description: <mark>mark_xingfen</mark> <mark>mark_danding</mark> <mark>mark_jiaolv</mark>时<buff>强化自身物攻</buff> 特防 速度1级
+skill_bogukailiu:
+  name: 卜古开溜
+  description: 使自身获得<mark>mark_kailiu</mark>
+skill_bogutouchui:
+  name: 卜古头槌
+  description: <mark>mark_jiaolv</mark>时附加<damage>50点伤害</damage> 反之失去25点体力
+skill_ziwoanwei:
+  name: 自我安慰
+  description: <mark>mark_danding</mark>时<heal>恢复120点体力</heal> 反之效果减半
+skill_boguqiji:
+  name: 卜古奇迹
+  description: <mark>mark_jiaolv</mark>时伤害2倍
+skill_bogujiaoti:
+  name: 卜古脚踢
+  description: <mark>mark_xingfen</mark>时必定暴击 反之命中率下降15%
+skill_ziwomabi:
+  name: 自我麻痹
+  description: <mark>mark_jiaolv</mark>时使自身<mark>mark_taobi</mark>
+skill_bogudingwei:
+  name: 卜古定位
+  description: 使自身获得<mark>mark_dingwei</mark>
+skill_bogushuaiwei:
+  name: 卜古甩尾
+  description: 淡定时连击2次 <mark>mark_jiaolv</mark>时连击3次 <mark>mark_xingfen</mark>时连击4次
+skill_ziwojili:
+  name: 自我激励
+  description: <mark>mark_xingfen</mark>时恢复<rage>50点怒气</rage>
+skill_bogutazhinu:
+  name: 卜古塔之怒
+  description: <guaranteedHit>必中</guaranteedHit> 10%使对手<mark>mark_hunluan</mark>
+skill_chaoqiangtisheng:
+  name: 超强提升
+  description: 强化自身双防1级
+skill_chaoqianganwei:
+  name: 超强安慰
+  description: <heal>恢复自身最大体力的25%</heal>+30点体力
+skill_chaoqiangjili:
+  name: 超强激励
+  description: 恢复<rage>60点怒气</rage>
+skill_chaoqiangtaocan:
+  name: 超强套餐
+  description: <guaranteedHit>必中</guaranteedHit>
+skill_gundong:
+  name: 滚动
+  description: <buff>强化自身速度1级</buff>
+skill_zhitouzi:
+  name: 掷骰子
+  description: 随机掷出3个点数
+skill_duiduichengshuang:
+  name: 对对成双
+  description: <mark>mark_yidui</mark>时增加50点威力
+skill_yifanfengshun:
+  name: 一帆风顺
+  description: <mark>mark_shunzi</mark>时连击2次
+skill_wucongxiashou:
+  name: 无从下手
+  description: <mark>mark_wudui</mark>时恢复<rage>30点怒气</rage>
+skill_yizhiqianjin:
+  name: 一掷千金
+  description: <mark>mark_baozi</mark>时暴击率2倍
+skill_xuanzhuan:
+  name: 旋转
+  description: <buff>强化自身特防1级</buff> <mark>mark_yidui</mark>时额外使自身获得<mark>mark_xuanzhuan</mark>
+skill_dantiao:
+  name: 弹跳
+  description: <debuff>弱化对手特防1级</debuff> <mark>mark_shunzi</mark>时额外<heal>恢复自身最大体力的17%</heal>
+skill_luokong:
+  name: 落空
+  description: <debuff>弱化对手特攻1级</debuff> <mark>mark_wudui</mark>时额外恢复自身<rage>30点怒气</rage>
+skill_tengfei:
+  name: 腾飞
+  description: <buff>强化自身特攻1级</buff> <mark>mark_baozi</mark>时额外使自身获得<mark>mark_tengfei</mark>
+skill_chaojidamanguan:
+  name: 超级大满贯
+  description: <guaranteedHit>必中</guaranteedHit> 解除自身不良
+skill_qimiaotouzi:
+  name: 奇妙骰子
+  description: 使点数变为<mark>mark_yidui</mark>或<mark>mark_shunzi</mark>
+skill_jiduantouzi:
+  name: 极端骰子
+  description: 使点数变为<mark>mark_wudui</mark>或<mark>mark_baozi</mark>
+skill_qijitouzi:
+  name: 奇迹骰子
+  description: 使点数变为<mark>mark_baozi</mark>
+skill_qiankunyizhi:
+  name: 乾坤一掷
+  description: <mark>mark_baozi</mark>时暴击率2倍且<guaranteedHit>必中</guaranteedHit>
+skill_hutizhishu:
+  name: 护体之术
+  description: <buff>强化自身物防1级</buff>
+skill_fengbaochongji:
+  name: 风暴冲击
+  description: 使对手获得<mark>mark_fengbaochongji</mark>
+skill_fengbaoleijia:
+  name: 风暴累加
+  description: 对手具有任意冲击时附加<damage>50点伤害</damage>
+skill_fengbaobaofa:
+  name: 风暴爆发
+  description: 消耗任意冲击 成功时必定暴击
+skill_xuanfengchongji:
+  name: 旋风冲击
+  description: 使对手获得<mark>mark_xuanfengchongji</mark>
+skill_xuanfengleijia:
+  name: 旋风累加
+  description: 对手具有任意冲击时恢复自身<rage>20点怒气</rage>
+skill_xuanfengbaofa:
+  name: 旋风爆发
+  description: 消耗任意冲击 成功时威力2倍
+skill_fengyanchongji:
+  name: 风眼冲击
+  description: 使对手获得<mark>mark_fengyanchongji</mark>
+skill_fengyanleijia:
+  name: 风眼累加
+  description: 刷新任意冲击的回合数
+skill_fengyanbaofa:
+  name: 风眼爆发
+  description: 消耗任意冲击 成功时<debuff>弱化对手物防1级</debuff>
+skill_kuangbaofengleixi:
+  name: 狂暴风雷袭
+  description: <guaranteedHit>必中</guaranteedHit> 20%<buff>强化自身物攻1级</buff>
+skill_fengbaohuti:
+  name: 风暴护体
+  description: 使自身获得<mark>mark_fengbaohuti</mark>
+skill_xuanfenghuti:
+  name: 旋风护体
+  description: 使自身获得<mark>mark_xuanfenghuti</mark>
+skill_fengyanhuti:
+  name: 风眼护体
+  description: 使自身获得不良免疫
+skill_wugongleijia:
+  name: 物攻累加
+  description: 使自身获得<mark>mark_wugongleijia</mark>
+skill_sheji:
+  name: 射击
+  description: 5%<debuff>弱化对手物防1级</debuff>
+skill_yuluzhufu:
+  name: 雨露祝福
+  description: <buff>强化自身特攻1级</buff>
+skill_jizhongsheji:
+  name: 集中射击
+  description: 恢复自身<rage>5点怒气</rage>
+skill_xunjiedou:
+  name: 迅捷豆
+  description: 使自身获得<mark>mark_xunjiedou</mark>
+skill_lianxusheji:
+  name: 连续射击
+  description: 连击3次
+skill_turangzhufu:
+  name: 土壤祝福
+  description: <buff>强化自身特防1级</buff>
+skill_zhimingdou:
+  name: 致命豆
+  description: 使自身获得<mark>mark_zhimingdou</mark>
+skill_gaosusheji:
+  name: 高速射击
+  description: <buff>先制+1</buff>
+skill_shanbidou:
+  name: 闪避豆
+  description: 使自身获得<mark>mark_shanbidou</mark>
+skill_lianhuansheji:
+  name: 连环射击
+  description: 连击2次 再次使用连击3次
+skill_shalusheji:
+  name: 杀戮射击
+  description: 对手体力＜25%时增加50点威力
+skill_hunluansheji:
+  name: 混乱射击
+  description: <guaranteedHit>必中</guaranteedHit> 10%使对手<mark>mark_hunluan</mark>
+skill_jianqiangdou:
+  name: 坚强豆
+  description: 使自身获得<mark>mark_jianqiangdou</mark>
+skill_zhenjingsheji:
+  name: 镇静射击
+  description: 降低对手<rage>10点怒气</rage>
+skill_qusansheji:
+  name: 驱散射击
+  description: 弱化对手当前强化1级
+skill_qiangzhisheji:
+  name: 强制射击
+  description: 使自身获得<mark>mark_zidongsheji</mark>
+skill_changxiao:
+  name: 长啸
+  description: <buff>强化自身物攻1级</buff>
+skill_zhaohuanbingyao:
+  name: 召唤冰妖
+  description: 使自身获得<mark>mark_yijibingyao</mark>
+skill_bingzhao:
+  name: 冰爪
+  description: 具有冰妖时无视对手<shield>护盾</shield>
+skill_tuihua:
+  name: 退化
+  description: <debuff>弱化对手特攻1级</debuff>
+skill_bingci:
+  name: 冰刺
+  description: 具有2~<mark>mark_sanjibingyao</mark>时增加45点威力
+skill_hanqibaofa:
+  name: 寒气爆发
+  description: 使对手获得<mark>mark_ningshuang</mark>
+skill_bingpo:
+  name: 冰破
+  description: 具有冰妖时35%<debuff>弱化对手物防1级</debuff>
+skill_xisheng:
+  name: 牺牲
+  description: 退化1级冰妖并<heal>恢复自身最大体力的25%</heal>
+skill_bingdian:
+  name: 冰点
+  description: 具有<mark>mark_sanjibingyao</mark>时<debuff>弱化对手速度1级</debuff>
+skill_binglengchumo:
+  name: 冰冷触摸
+  description: 35%使对手<mark>mark_bingdong</mark>
+skill_bingxuenixi:
+  name: 冰雪逆袭
+  description: <guaranteedHit>必中</guaranteedHit> 使自身获得<mark>mark_sanjibingyao</mark>
+skill_bingqiang:
+  name: 冰枪
+  description: 恢复自身<rage>15点怒气</rage>
+skill_tubian:
+  name: 突变
+  description: 消耗冰妖使自身获得<mark>mark_bingmo</mark>
+skill_mogui:
+  name: 魔鬼
+  description: 具有<mark>mark_bingmo</mark>时必定暴击
+skill_chunjing:
+  name: 纯净
+  description: 解除自身不良
+skill_aihao:
+  name: 哀号
+  description: <debuff>弱化对手物攻1级</debuff>
+skill_linghunchuqiao:
+  name: 灵魂出窍
+  description: 使自身获得<mark>mark_linghunchuqiao</mark>
+skill_elingfuti:
+  name: 恶灵附体
+  description: 具有<mark>mark_linghunchuqiao</mark>时<debuff>弱化对手物攻1级</debuff>
+skill_wangzhefanchi:
+  name: 亡者反嗤
+  description: 具有<mark>mark_linghunchuqiao</mark>时恢复<rage>20点怒气</rage>
+skill_wangzhezhichao:
+  name: 亡者之潮
+  description: <buff>强化自身特攻1级</buff> 具有<mark>mark_linghunchuqiao</mark>时额外<buff>强化物防1级</buff>
+skill_xulingchuanji:
+  name: 虚灵穿击
+  description: 具有<mark>mark_linghunchuqiao</mark>时增加50点威力
+skill_shunxishengming:
+  name: 吮吸生命
+  description: <buff>强化自身物攻1级</buff>并吸收对手50点体力
+skill_baigufanji:
+  name: 白骨反击
+  description: <guaranteedHit>必中</guaranteedHit> 后出手时伤害增加50%
+skill_wangzhezhinu:
+  name: 亡者之怒
+  description: 具有<mark>mark_linghunchuqiao</mark>时无视对手<shield>护盾</shield>
+skill_xukongdun:
+  name: 虚空盾
+  description: 使自身获得<mark>mark_xukongdun</mark>
+skill_lianyupaoxiao:
+  name: 炼狱咆哮
+  description: <guaranteedHit>必中</guaranteedHit> 使自身获得<mark>mark_guibu</mark>
+skill_lianyu:
+  name: 炼狱
+  description: 使自身获得<mark>mark_xuwu</mark>
+skill_wugushu:
+  name: 巫蛊术
+  description: 使对手获得<mark>mark_guhuo</mark>
+skill_linghuncaokong:
+  name: 灵魂操控
+  description: 具有<mark>mark_linghunchuqiao</mark>时50%使对手<mark>mark_hunluan</mark>
+skill_wangzhekuangbao:
+  name: 亡者狂暴
+  description: 具有<mark>mark_linghunchuqiao</mark>时伤害2倍
+skill_heling:
+  name: 鹤灵
+  description: 使自身获得1层<mark>mark_shuimang</mark>
+skill_qiyuan:
+  name: 祈愿
+  description: <buff>强化自身特防1级</buff> 先出手时额外<heal>恢复30点体力</heal>
+skill_lanhu:
+  name: 蓝弧
+  description: 先出手时70%使对手<mark>mark_mihuo</mark>
+skill_heji:
+  name: 鹤击
+  description: 先出手时<guaranteedHit>必中</guaranteedHit>
+skill_ningliu:
+  name: 凝流
+  description: 使对手<mark>mark_nishui</mark>变为<mark>mark_bingdong</mark> 成功时清空自身<mark>mark_shuimang</mark>
+skill_yijiao:
+  name: 翼绞
+  description: 先出手时35%<debuff>弱化对手物防1级</debuff>
+skill_shuipo:
+  name: 水魄
+  description: <buff>先制+1</buff> 消耗2层<mark>mark_shuimang</mark>使对手<mark>mark_nishui</mark>
+skill_yuwu:
+  name: 羽舞
+  description: 具有2层<mark>mark_shuimang</mark>时使对手获得<mark>mark_yuwu</mark>
+skill_shuijing:
+  name: 水镜
+  description: 先出手时转移自身弱化 共享自身不良
+skill_liuyang:
+  name: 流洋
+  description: 先出手且具有2层<mark>mark_shuimang</mark>时使对手获得15点命中下降
+skill_hezhiyu:
+  name: 鹤之语
+  description: <guaranteedHit>必中</guaranteedHit> 每层<mark>mark_shuimang</mark><heal>恢复自身最大体力的7%</heal>
+skill_langhen:
+  name: 浪痕
+  description: 使自身获得1层<mark>mark_shuimang</mark> 先出手时<heal>恢复自身最大体力的17%</heal>
+skill_lingliu:
+  name: 凌流
+  description: 先出手时每层<mark>mark_shuimang</mark><heal>恢复自身最大体力的5%</heal>
+skill_hewen:
+  name: 鹤纹
+  description: 具有1层<mark>mark_shuimang</mark>时造成伤害不低于90点 2层时伤害增加50%
+skill_qingyi:
+  name: 清怡
+  description: 先出手时解除自身特攻特防弱化并清除对手特攻特防强化
+skill_tianhuo:
+  name: 天火
+  description: <buff>强化自身特攻1级</buff>
+skill_huoliezitai:
+  name: 火烈姿态
+  description: 使自身轮流获得<mark>mark_zhanli</mark> <mark>mark_duli</mark>
+skill_shengmingzhihuo:
+  name: 生命之火
+  description: <mark>mark_zhanli</mark>时恢复自身造成伤害25%的体力
+skill_huoyuzhiwang:
+  name: 火羽之网
+  description: 使自身获得<mark>mark_huoyuzhiwang</mark>
+skill_huimiezhihuo:
+  name: 毁灭之火
+  description: <mark>mark_duli</mark>时连击2次
+skill_huiren:
+  name: 喙刃
+  description: <mark>mark_duli</mark>时<buff>先制+1</buff>
+skill_huoliezuan:
+  name: 火烈钻
+  description: 50%使对手<mark>mark_shaoshang</mark>
+skill_huoyanlongzhao:
+  name: 火焰笼罩
+  description: 使自身获得<mark>mark_huoyanpingzhang</mark>
+skill_yanhuowu:
+  name: 焰火舞
+  description: <mark>mark_zhanli</mark>时无视对手<shield>护盾</shield>
+skill_huoyujian:
+  name: 火羽箭
+  description: <mark>mark_duli</mark>时连击2~4次
+skill_lieyanyuanwuqu:
+  name: 烈焰圆舞曲
+  description: <guaranteedHit>必中</guaranteedHit> 20%<buff>强化自身特攻1级</buff> 20%<buff>强化自身物防1级</buff>
+skill_ranshaoyizhi:
+  name: 燃烧意志
+  description: <buff>强化自身特攻1级</buff> <mark>mark_zhanli</mark>或<mark>mark_duli</mark>时额外<buff>强化自身物防1级</buff>
+skill_fentianlieyan:
+  name: 焚天烈焰
+  description: <mark>mark_zhanli</mark>时恢复造成伤害25%的体力 <mark>mark_duli</mark>时增加40点威力
+skill_huoyupifeng:
+  name: 火羽披风
+  description: <debuff>弱化对手特防1级</debuff>
+skill_lieyanhuti:
+  name: 烈焰护体
+  description: 解除自身不良并获得<mark>mark_lieyanpifeng</mark>
+skill_fengyu:
+  name: 丰羽
+  description: <buff>强化自身特防1级</buff>
+skill_queming:
+  name: 雀鸣
+  description: 使对手获得<mark>mark_yanzhan</mark>
+skill_quewu:
+  name: 雀舞
+  description: 对手具有防御类强化时减少对手<rage>15点怒气</rage>
+skill_queling:
+  name: 雀翎
+  description: 具有<mark>mark_kaiping</mark>时恢复自身<rage>15点怒气</rage>
+skill_pingyan:
+  name: 屏眼
+  description: <buff>强化自身物防1级</buff> 具有<mark>mark_kaiping</mark>时额外<buff>强化自身特防1级</buff>
+skill_queyue:
+  name: 雀跃
+  description: <guaranteedHit>必中</guaranteedHit> 具有<mark>mark_kaiping</mark>时无视对手双防强化
+skill_queyu:
+  name: 雀语
+  description: 使对手<mark>mark_shuimian</mark> 具有<mark>mark_kaiping</mark>时命中率增加25%
+skill_queling_shoushishizishenhuodequeling:
+  name: 雀灵
+  description: <buff>先制+1</buff> 具有<mark>mark_kaiping</mark>且先出手时使自身获得<mark>mark_queling</mark>
+skill_gaoao:
+  name: 高傲
+  description: <heal>恢复自身最大体力的17%</heal> 具有<mark>mark_kaiping</mark>时效果1.75倍
+skill_luanwuchunqiu:
+  name: 乱舞春秋
+  description: <guaranteedHit>必中</guaranteedHit> 10%使对手<mark>mark_hunluan</mark>
+skill_quelei:
+  name: 雀泪
+  description: 使对手获得<mark>mark_yanzhan</mark> 恢复自身<rage>5点怒气</rage>
+skill_lingyishenfeng:
+  name: 翎翼神锋
+  description: 具有<mark>mark_kaiping</mark>时连击4次
+skill_zhengfengxiangdui:
+  name: 争锋相对
+  description: <debuff>后制-1</debuff> 造成伤害不低于对手造成伤害的75%
+skill_quezhiaige:
+  name: 雀之哀歌
+  description: 解除双方<mark>mark_kaiping</mark> 使双方获得<mark>mark_quezhiaige</mark>
+skill_fengming:
+  name: 凤鸣
+  description: <debuff>弱化对手特防1级</debuff>
+skill_zhenyanyu:
+  name: 振炎羽
+  description: 使自身获得<mark>mark_yanhua</mark>
+skill_xuanyan:
+  name: 眩炎
+  description: 具有<mark>mark_yanhua</mark>时30%使对手<mark>mark_hunmi</mark>
+skill_yingzhu:
+  name: 莹烛
+  description: 具有<mark>mark_yanhua</mark>时70%使对手<mark>mark_shaoshang</mark>
+skill_xiangkong:
+  name: 翔空
+  description: <buff>强化自身速度1级</buff>
+skill_xuehongyuyi:
+  name: 血红羽翼
+  description: 对手体力不满时恢复自身<rage>15点怒气</rage>
+skill_wunian:
+  name: 无念
+  description: 使自身获得异常免疫
+skill_cangyixuanxi:
+  name: 苍翼旋袭
+  description: 先出手时附加<damage>40点伤害</damage>
+skill_chiyishanyao:
+  name: 炽翼闪耀
+  description: 使自身获得<mark>mark_yihuopingzhang</mark>
+skill_honglian:
+  name: 红莲
+  description: 具有<mark>mark_yanhua</mark>时35%使对手<mark>mark_shaoshang</mark>
+skill_fenghuangshenyu:
+  name: 凤凰神羽
+  description: <guaranteedHit>必中</guaranteedHit> 随机强化自身能力1级
+skill_niepan:
+  name: 涅槃
+  description: <heal>恢复最大体力的25%</heal> 具有不良或弱化时效果2倍
+skill_yanzhicangyu:
+  name: 炎之苍羽
+  description: 强化自身双攻1级
+skill_chiyanzhui:
+  name: 炽炎坠
+  description: <guaranteedHit>必中</guaranteedHit> 具有<mark>mark_yanhua</mark>时附加<damage>50点伤害</damage>
+skill_zhentianyi:
+  name: 震天翼
+  description: 体力为1时<guaranteedHit>必中</guaranteedHit>且<buff>先制+2</buff> 连续使用无先制效果
+skill_mishi:
+  name: 觅食
+  description: 使自身获得1层<mark>mark_tizhongzengjia</mark>
+skill_tiaoyue:
+  name: 跳跃
+  description: 使自身获得<mark>mark_tiaoyue</mark>
+skill_feiti:
+  name: 飞踢
+  description: 附加自身总体重的伤害
+skill_chiseguangshu:
+  name: 赤色光束
+  description: <debuff>弱化对手特防1级</debuff>
+skill_jisufeiti:
+  name: 急速飞踢
+  description: <buff>先制+1</buff>
+skill_zhenguoyingjia:
+  name: 榛果硬甲
+  description: <buff>强化自身特防1级</buff>
+skill_toumingguangshu:
+  name: 透明光束
+  description: <guaranteedHit>必中</guaranteedHit>
+skill_juanwei:
+  name: 卷尾
+  description: <buff>强化自身物防1级</buff>
+skill_chiweilianji:
+  name: 赤尾连击
+  description: 连击2次 无视对手<shield>护盾</shield>
+skill_chizhinian:
+  name: 赤之念
+  description: 解除自身弱化
+skill_zhenguopao:
+  name: 榛果炮
+  description: <guaranteedHit>必中</guaranteedHit> 20%<buff>强化自身特防1级</buff>
+skill_xuanzhuanfeiti:
+  name: 旋转飞踢
+  description: 附加自身总体重的伤害
+skill_zhenguo:
+  name: 榛果
+  description: <heal>恢复自身最大体力的25%</heal>并获得3层<mark>mark_tizhongzengjia</mark>
+skill_guangsuchongji:
+  name: 光速冲击
+  description: 无视对手双防强化
+skill_zhenguozhadan:
+  name: 榛果炸弹
+  description: 造成伤害不低于100点
+skill_jiliu:
+  name: 激流
+  description: 5%<debuff>弱化对手特防1级</debuff>
+skill_weiya:
+  name: 威压
+  description: 双方体力差≤20点时威力2倍
+skill_shuidun:
+  name: 水盾
+  description: 使自身获得<mark>mark_shuidun</mark>
+skill_yongdong:
+  name: 涌动
+  description: 双方体力差≤50点时使对手<mark>mark_nishui</mark>
+skill_shuilongmingjiao:
+  name: 水龙鸣叫
+  description: 恢复造成伤害25%的体力
+skill_longzhitupo:
+  name: 龙之突破
+  description: 双方体力差≤80点时附加<damage>45点伤害</damage>
+skill_zhiyuzhiquan:
+  name: 治愈之泉
+  description: 使自身获得<mark>mark_zhiyuzhiquan</mark>
+skill_longmingji:
+  name: 龙鸣击
+  description: 双方体力差≤100点时恢复自身<rage>15点怒气</rage>
+skill_fenghuiluzhuan:
+  name: 峰回路转
+  description: 双方体力差≤90点时必定暴击
+skill_longzhen:
+  name: 龙震
+  description: <guaranteedHit>必中</guaranteedHit>
+skill_canglanmeilongjuan:
+  name: 苍蓝魅龙卷
+  description: <guaranteedHit>必中</guaranteedHit> 5%使对手<mark>mark_meihuo</mark>
+skill_longzhicangqiong:
+  name: 龙之苍穹
+  description: <buff>强化自身特攻</buff>特防1级
+skill_meilongzhuiji:
+  name: 魅龙追击
+  description: 双方体力差≤70点时<buff>强化自身速度1级</buff>
+skill_shuilongdeweiji:
+  name: 水龙的尾击
+  description: 双方体力差≤130点时威力2倍
+skill_shuilongdenutao:
+  name: 水龙的怒涛
+  description: 双方体力差≤110点时必定暴击
+skill_senlinzhufu:
+  name: 森林祝福
+  description: 使自身获得<mark>mark_senlinzhufu</mark>
+skill_zhagen:
+  name: 扎根
+  description: 使自身获得<mark>mark_zhagen</mark>
+skill_chanrao:
+  name: 缠绕
+  description: <debuff>弱化对手速度1级</debuff>
+skill_senzhiyuan:
+  name: 森之源
+  description: 具有<mark>mark_senlinzhufu</mark>时使自身获得6%的恢复
+skill_senyuanzhili:
+  name: 森源之力
+  description: <buff>强化自身物攻1级</buff> 具有<mark>mark_senlinzhufu</mark>时额外<heal>恢复30点体力</heal>
+skill_luanteng:
+  name: 乱藤
+  description: 具有<mark>mark_senlinzhufu</mark>时附加40~<damage>60点固伤</damage>
+skill_senlinjindi:
+  name: 森林禁地
+  description: <debuff>弱化对手特防1级</debuff> 具有<mark>mark_senlinzhufu</mark>时额外<heal>恢复30点体力</heal>
+skill_yuanshitujin:
+  name: 原始突进
+  description: 附加自身当前体力20%的伤害 最多190点
+skill_lvyin:
+  name: 绿荫
+  description: 具有<mark>mark_senlinzhufu</mark>时恢复自身造成伤害25%的体力
+skill_senlindehuhuan:
+  name: 森林的呼唤
+  description: <guaranteedHit>必中</guaranteedHit> 使自身获得<mark>mark_senlinhuhuan</mark>
+skill_shengsenlincifu:
+  name: 圣森林赐福
+  description: <guaranteedHit>必中</guaranteedHit> 使自身获得<mark>mark_senlinzhufu</mark>
+skill_feilvsenlin:
+  name: 翡绿森林
+  description: 解除自身不良并获得不良免疫
+skill_lvhui:
+  name: 绿辉
+  description: <markName>晴天</markName>时威力2倍
+skill_senzhinu:
+  name: 森之怒
+  description: 具有<mark>mark_senlinzhufu</mark>时附加自身最大体力20%的伤害 最多115点
+skill_xiongdeliliang:
+  name: 熊的力量
+  description: <buff>强化自身物攻1级</buff>
+skill_yuanqipaoxiao:
+  name: 元气咆哮
+  description: <buff>先制+1</buff> 30%<buff>强化自身物攻1级</buff>
+skill_xiongdouquan:
+  name: 熊斗拳
+  description: 清空<mark>mark_yuanqi</mark> 每层增加30%伤害
+skill_xionghengsao:
+  name: 熊横扫
+  description: 连击2次 清空<mark>mark_yuanqi</mark> 每层使连击数+1
+skill_yuanqipofang:
+  name: 元气破防
+  description: <guaranteedHit>必中</guaranteedHit> 30%<debuff>弱化对手物防1级</debuff>
+skill_dantiantuna:
+  name: 丹田吐纳
+  description: <heal>恢复自身最大体力的25%</heal>
+skill_yuanqixueruo:
+  name: 元气削弱
+  description: 暴击率增加15% 30%<debuff>弱化对手特攻1级</debuff>
+skill_xiongbengquan:
+  name: 熊崩拳
+  description: 清空<mark>mark_yuanqi</mark> 每层增加<damage>30点固伤</damage>
+skill_xiongpaoquan:
+  name: 熊炮拳
+  description: 清空<mark>mark_yuanqi</mark> 每层增加40点威力
+skill_xiongdefennu:
+  name: 熊的愤怒
+  description: 使自身获得25点<mark>mark_huixin_crit_rate</mark>
+skill_xiongwulangdoushu:
+  name: 熊武郎斗术
+  description: <guaranteedHit>必中</guaranteedHit> 使自身获得特攻致命
+skill_xiongzhansha:
+  name: 熊斩杀
+  description: 消耗3层<mark>mark_yuanqi</mark>斩杀体力＜125点的对手
+skill_yuanqihuti:
+  name: 元气护体
+  description: 使自身获得<mark>mark_yuanqidun</mark>
+skill_tianyuanguiyi:
+  name: 天元归一
+  description: 使自身获得物攻致命
+skill_yihuajiemu:
+  name: 移花接木
+  description: <buff>先制+1</buff> 使自身获得<mark>mark_yihuajiemu</mark>
+skill_penqi:
+  name: 喷气
+  description: 5%<debuff>弱化对手特防1级</debuff>
+skill_donglikaiguan:
+  name: 动力开关
+  description: 使自身获得<mark>mark_ldang</mark>
+skill_jiqipao:
+  name: 集气炮
+  description: <mark>mark_ldang</mark>时增加20怒气
+skill_chongpopao:
+  name: 冲破炮
+  description: <mark>mark_ddang</mark>时<debuff>弱化对手物防1级</debuff>
+skill_nengyuankaiguan:
+  name: 能源开关
+  description: 使自身获得<mark>mark_qianglihuifu</mark>
+skill_qidongjiqiang:
+  name: 汽动机枪
+  description: 连击3次 <mark>mark_sdang</mark>时连击5次
+skill_jiangqipao:
+  name: 降气炮
+  description: <mark>mark_ldang</mark>时降低对手<rage>10点怒气</rage>
+skill_zhengqipao:
+  name: 蒸汽炮
+  description: <mark>mark_ddang</mark>时<debuff>弱化对手物攻1级</debuff>
+skill_qidongbaopo:
+  name: 汽动爆破
+  description: <mark>mark_sdang</mark>时必定暴击
+skill_zhengqidongneng:
+  name: 蒸汽动能
+  description: <buff>强化自身物攻1级</buff> 具有档位时恢复50体力
+skill_zhengqifengwolun:
+  name: 蒸汽风涡轮
+  description: <guaranteedHit>必中</guaranteedHit> 具有档位时使自身获得<mark>mark_sdang</mark>
+skill_zhengqibaolie:
+  name: 蒸汽爆裂
+  description: <mark>mark_ldang</mark>或<mark>mark_ddang</mark>时附加<damage>144点伤害</damage> <mark>mark_sdang</mark>时附加<damage>60点伤害</damage>
+skill_zhengqibaozha:
+  name: 蒸汽爆炸
+  description: 具有档位时使双方失去75点体力
+skill_nanadeweixiao:
+  name: 娜娜的微笑
+  description: 使自身获得<mark>mark_weixiao</mark>
+skill_nanadefennu:
+  name: 娜娜的愤怒
+  description: 使自身获得<mark>mark_fennu</mark>
+skill_fengren:
+  name: 风刃
+  description: 5%<debuff>弱化对手特攻1级</debuff>
+skill_xiansufengya:
+  name: 限速风压
+  description: 连续使用2次<debuff>弱化对手速度1级</debuff>
+skill_gaosufengren:
+  name: 高速风刃
+  description: <buff>先制+1</buff> ☠️再次使用<debuff>后制-2</debuff>
+skill_fengqie:
+  name: 风切
+  description: 连续使用2次<debuff>弱化对手物防1级</debuff>
+skill_chuancifengqie:
+  name: 穿刺风切
+  description: 附加<damage>40点伤害</damage> ☠️再次使用降低<damage>80点伤害</damage>
+skill_xuanzhuanfengya:
+  name: 旋转风压
+  description: 连续使用2次<debuff>弱化对手特防1级</debuff>
+skill_erduanfengren:
+  name: 二段风刃
+  description: 连击2次 ☠️再次使用连击数-1
+skill_pogongfengqie:
+  name: 破攻风切
+  description: 连续使用2次<debuff>弱化对手物攻1级</debuff>
+skill_qianggongfengqie:
+  name: 强攻风切
+  description: 伤害增加50% ☠️再次使用伤害减少50%
+skill_jifeng:
+  name: 疾风
+  description: <buff>强化自身速度1级</buff>
+skill_liekongposuizhen:
+  name: 裂空破碎阵
+  description: <guaranteedHit>必中</guaranteedHit> 使对手获得50点<mark>mark_liuxie</mark>
+skill_yuzhiweilai:
+  name: 预知未来
+  description: <guaranteedHit>必中</guaranteedHit> 使自身获得<mark>mark_yuzhiweilai_lianji</mark>
+skill_kuangfeng:
+  name: 狂风
+  description: 强化自身双攻1级
+skill_wajiefengren:
+  name: 瓦解风刃
+  description: 连续使用2次<debuff>弱化对手特攻1级</debuff>
+skill_qiangjingfengren:
+  name: 强劲风刃
+  description: 威力增加50点 ☠️再次使用减少75点威力
+skill_lushui:
+  name: 露水
+  description: 5%<debuff>弱化对手特攻1级</debuff>
+skill_shengfang:
+  name: 盛放
+  description: 使自身获得1层<mark>mark_shengfang</mark>
+skill_zhanfang:
+  name: 绽放
+  description: 附加<mark>mark_shengfang</mark>值的伤害
+skill_mengya:
+  name: 萌芽
+  description: 每层<mark>mark_shengfang</mark>使连击数+1
+skill_jiyu:
+  name: 汲雨
+  description: <heal>恢复自身最大体力的13%</heal>
+skill_kuwei:
+  name: 枯萎
+  description: <debuff>弱化对手物攻</debuff>特防1级
+skill_zhuozhuang:
+  name: 茁壮
+  description: <buff>强化自身物防1级</buff>并恢复<rage>15点怒气</rage>
+skill_fanmao:
+  name: 繁茂
+  description: <guaranteedHit>必中</guaranteedHit> 35%<buff>强化自身物攻1级</buff>
+skill_fusu:
+  name: 复苏
+  description: 恢复<mark>mark_shengfang</mark>值的体力
+skill_shengmingdelizan:
+  name: 生命的礼赞
+  description: <guaranteedHit>必中</guaranteedHit> 恢复自身造成伤害25%的体力
+skill_diaoling:
+  name: 凋零
+  description: 使对手<mark>mark_diaoling</mark>
+skill_xuanlan:
+  name: 绚烂
+  description: 使自身获得<mark>mark_xuanlan</mark>
+skill_ziyang:
+  name: 滋养
+  description: 恢复自身造成伤害25%的体力
+skill_ganlin:
+  name: 甘霖
+  description: 使自身获得<mark>mark_ganlin</mark>
+skill_shunfeng:
+  name: 顺风
+  description: <buff>强化自身速度1级</buff>
+skill_taifengyubao:
+  name: 台风预报
+  description: <guaranteedHit>必中</guaranteedHit> 使自身随机获得3个台风等级
+skill_liujitaifeng:
+  name: 六级台风
+  description: 每秒12米的风速 超过了百米冠军
+skill_fengzhiwu:
+  name: 风之舞
+  description: 具有台风等级时连击2次
+skill_bajitaifeng:
+  name: 八级台风
+  description: 每秒19米的风速 超过了快递
+skill_nifeng_wind:
+  name: 逆风
+  description: <debuff>弱化对手速度1级</debuff>
+skill_shijitaifeng:
+  name: 十级台风
+  description: 每秒26米的风速 超过了自行车
+skill_fengzhongchuanxing:
+  name: 风中穿行
+  description: 具有台风等级时<buff>先制+1</buff>
+skill_shierjitaifeng:
+  name: 十二级台风
+  description: 每秒34米的风速 超过了地铁
+skill_taifengzhizai:
+  name: 台风之灾
+  description: 台风会带来狂风骤雨之灾 <debuff>弱化对手特防1级</debuff>并使对手<mark>mark_nishui</mark>
+skill_shibajitaifeng:
+  name: 十八级台风
+  description: <guaranteedHit>必中</guaranteedHit> 每秒61米以上的风速 但仍没超过羽毛球
+skill_wufeng_wind:
+  name: 无风
+  description: 使双方获得<mark>mark_wufeng</mark>
+skill_shisijitaifeng:
+  name: 十四级台风
+  description: 每秒44米的风速 超过了乒乓球
+skill_taifengzhifu:
+  name: 台风之福
+  description: 台风会带来淡水和驱散炎热 <buff>强化自身特攻1级</buff>并<heal>恢复自身最大体力的17%</heal>
+skill_shiliujitaifeng:
+  name: 十六级台风
+  description: 每秒54米的风速 足以吹走体重＜50KG的对手
+skill_xinshizunyan:
+  name: 信使尊严
+  description: <buff>强化自身特攻1级</buff>
+skill_youchuo:
+  name: 邮戳
+  description: 使自身获得<mark>mark_chongci</mark>
+skill_youzhengbianma:
+  name: 邮政编码
+  description: 使自身获得<mark>mark_youzhengbianma</mark>
+skill_putongxinjian:
+  name: 普通信件
+  description: ✉ 连击2次 先出手时连击3次
+skill_zhongyaoxinjian:
+  name: 重要信件
+  description: ✉ 后出手时伤害增加50%
+skill_baohuxinshi:
+  name: 保护信使
+  description: <buff>强化自身物防1级</buff>
+skill_sihuiyoupiao:
+  name: 撕毁邮票
+  description: 使自身获得<mark>mark_youpiaobeihui</mark>
+skill_jiajixinjian:
+  name: 加急信件
+  description: ✉ 后出手时必定暴击
+skill_zhimingxinjian:
+  name: 致命信件
+  description: ✉ 先出手命中时本回合下次受到的攻击伤害<damage>减少25%</damage>
+skill_ems:
+  name: EMS
+  description: ✉ <guaranteedHit>必中</guaranteedHit>
+skill_kuashikongxinjian:
+  name: 跨时空信件
+  description: ✉ <guaranteedHit>必中</guaranteedHit> 50%<buff>强化自身特防1级</buff>
+skill_wumingxinjian:
+  name: 无名信件
+  description: ✉ Miss时<heal>恢复自身最大体力的25%</heal>
+skill_baozhaxinjian:
+  name: 爆炸信件
+  description: ✉ 后出手时附加<damage>100点伤害</damage>
+skill_guoshixinjian:
+  name: 过时信件
+  description: ✉ 使对手获得<mark>mark_guoshixinjian</mark>
+skill_xiuxiri:
+  name: 休息日
+  description: 使自身<mark>mark_taobi</mark>
+skill_zhaoji:
+  name: 爪击
+  description: 5%<debuff>弱化对手物攻1级</debuff>
+skill_yelangpifu:
+  name: 野狼皮肤
+  description: <buff>强化自身特防1级</buff>
+skill_elangzhinu:
+  name: 恶狼之怒
+  description: 体力＞对手时附加<damage>50点固伤</damage>
+skill_kunshouzhidou:
+  name: 困兽之斗
+  description: 体力＜对手时增加50点威力
+skill_jibingchuanran:
+  name: 疾病传染
+  description: 使对手获得<mark>mark_jibing</mark>
+skill_elangjianta:
+  name: 恶狼践踏
+  description: 体力＞对手时50%<debuff>弱化对手物防1级</debuff>
+skill_yingyaxueji:
+  name: 影牙血祭
+  description: 体力＜对手时50%<buff>强化自身特防1级</buff>
+skill_shixuezhuilie:
+  name: 嗜血追猎
+  description: 对手具有<mark>mark_jibing</mark>时恢复自身造成伤害25%的体力
+skill_kuanghou:
+  name: 狂吼
+  description: <debuff>弱化对手速度1级</debuff>
+skill_shoulie:
+  name: 狩猎
+  description: 使自身获得<mark>mark_shoulie</mark>
+skill_paoxiaozhongji:
+  name: 咆哮重击
+  description: 20%<buff>强化自身物攻1级</buff>
+skill_kuangbaoshalu:
+  name: 狂暴杀戮
+  description: <guaranteedHit>必中</guaranteedHit> 10%使对手<mark>mark_kongju</mark>
+skill_yinxuezhizhao:
+  name: 饮血之爪
+  description: 使对手<mark>mark_qiangliliuxie</mark> 使自身获得<mark>mark_yinxue</mark>
+skill_xueyefanteng:
+  name: 血液翻腾
+  description: 消耗50点体力附加<damage>75点固伤</damage>
+skill_yongshengjidian:
+  name: 永生祭奠
+  description: 使自身获得<mark>mark_yongshengjidian</mark> 连续使用无效
+skill_fennuzhixue:
+  name: 愤怒之血
+  description: <buff>强化自身物攻1级</buff> 连续使用额外<buff>强化自身特防1级</buff>
+skill_qiangci:
+  name: 强刺
+  description: 5%<debuff>弱化对手特攻1级</debuff>
+skill_ziwobaohu:
+  name: 自我保护
+  description: <buff>强化自身物攻1级</buff>
+skill_buchongranliao:
+  name: 补充染料
+  description: 使自身获得<mark>mark_ranliao</mark>
+skill_baofulinmo:
+  name: 报复临摹
+  description: 具有<mark>mark_ranliao</mark>时共享自身不良
+skill_fenlituci:
+  name: 奋力突刺
+  description: 具有<mark>mark_ranliao</mark>时附加<damage>50点伤害</damage>
+skill_qiequlinmo:
+  name: 窃取临摹
+  description: 具有<mark>mark_ranliao</mark>时复制对手1项强化
+skill_chufalinggan:
+  name: 触发灵感
+  description: 使自身获得<mark>mark_linggan</mark>
+skill_zihuaxiang:
+  name: 自画像
+  description: 具有<mark>mark_linggan</mark>时使自身获得<mark>mark_fenshen_shanbi</mark>
+skill_tuyalaolong:
+  name: 涂鸦牢笼
+  description: 具有<mark>mark_linggan</mark>时<debuff>弱化对手物防1级</debuff>
+skill_tuyaqiangdun:
+  name: 涂鸦强盾
+  description: 具有<mark>mark_linggan</mark>时使自身获得<mark>mark_xunihudun</mark>
+skill_ranliaofushi:
+  name: 染料腐蚀
+  description: 具有<mark>mark_linggan</mark>时使对手<mark>mark_qiangliliuxie</mark>
+skill_dazhanhongtu:
+  name: 大展鸿涂
+  description: <guaranteedHit>必中</guaranteedHit> 20%<buff>强化自身物攻1级</buff>
+skill_tuyataocan:
+  name: 涂鸦套餐
+  description: 使自身获得<mark>mark_ranliao</mark> <mark>mark_linggan</mark>
+skill_fengkuangzihuaxiang:
+  name: 疯狂自画像
+  description: 具有<mark>mark_ranliao</mark> <mark>mark_linggan</mark>时使自身获得<mark>mark_qianglifenshen</mark>
+skill_zhongjilinmo:
+  name: 终极临摹
+  description: 具有<mark>mark_ranliao</mark> <mark>mark_linggan</mark>时使自身获得35点特防提升
+skill_jixiantuya:
+  name: 极限涂鸦
+  description: 具有<mark>mark_ranliao</mark> <mark>mark_linggan</mark>时复制对手2项强化
+skill_wengu:
+  name: 稳固
+  description: <buff>强化自身物防1级</buff>
+skill_tianjiaxiangjiao:
+  name: 添加橡胶
+  description: 使自身获得<mark>mark_xiangjiao</mark>
+skill_xiangjiaohuti:
+  name: 橡胶护体
+  description: <buff>强化自身特防1级</buff> 具有<mark>mark_xiangjiao</mark>时解除自身不良
+skill_lingqiaogongji:
+  name: 灵巧攻击
+  description: 具有<mark>mark_xiangjiao</mark>时连击4~5次
+skill_xiangjiaojiejie:
+  name: 橡胶结界
+  description: 使自身获得<mark>mark_jiejie</mark>
+skill_tanlijiacheng:
+  name: 弹力加成
+  description: 使自身获得<mark>mark_gaotan</mark>
+skill_zhiyuxiangjiao:
+  name: 治愈橡胶
+  description: 恢复自身100点-造成伤害的体力
+skill_xiangpica:
+  name: 橡皮擦
+  description: 具有<mark>mark_gaotan</mark>时清除对手强化
+skill_qusedanji:
+  name: 去色弹击
+  description: 清除对手<shield>护盾</shield>
+skill_qianglifantan:
+  name: 强力反弹
+  description: 使自身获得<mark>mark_qianglifantan</mark>
+skill_kongbaishijie:
+  name: 空白世界
+  description: 清除<markName>环境</markName> 清除对手的<mark>mark_ranliao</mark>
+skill_gaodanxiangjiao:
+  name: 高弹橡胶
+  description: 使自身获得<mark>mark_xiangjiao</mark> <mark>mark_gaotan</mark>
+skill_cachugongji:
+  name: 擦除攻击
+  description: 使自身获得<mark>mark_cachu</mark>
+skill_huifuxiangjiao:
+  name: 恢复橡胶
+  description: 具有<mark>mark_xiangjiao</mark> <mark>mark_gaotan</mark>时恢复造成伤害-100点的体力
+skill_xiangpizhongchui:
+  name: 橡皮重锤
+  description: 具有<mark>mark_xiangjiao</mark> <mark>mark_gaotan</mark>时<buff>先制+1</buff>
+skill_wanshengqianzou:
+  name: 万圣前奏
+  description: 使自身获得3个<mark>mark_youling</mark>
+skill_nanguazhadan:
+  name: 南瓜炸弹
+  description: 造成伤害＜70点时使对手失去70点体力
+skill_nanguazuzhou:
+  name: 南瓜诅咒
+  description: 随机弱化对手1项能力1级
+skill_buxiedeanguang:
+  name: 不谐的暗光
+  description: 使自身获得1~4个<mark>mark_youling</mark> ＞2个时使自身获得不谐暗光
+skill_kongjuyinyou:
+  name: 恐惧引诱
+  description: 使自身获得1~3个<mark>mark_youling</mark> ＞2个时80%使对手<mark>mark_kongju</mark>
+skill_guiyinanguadeng:
+  name: 诡异南瓜灯
+  description: 使自身获得1~6个<mark>mark_youling</mark> ＞3个时<heal>恢复自身最大体力的17%</heal>并解除自身不良
+skill_hunanzhuguang:
+  name: 昏暗烛光
+  description: 使对手获得15点<mark>mark_mingzhongxiajiang</mark>
+skill_anzhihexian:
+  name: 暗之和弦
+  description: 使自身获得1~2个<mark>mark_youling</mark> ＞1个时造成伤害增加25%
+skill_wanshengnanguazhuang:
+  name: 万圣南瓜装
+  description: 使自身获得1~2个<mark>mark_youling</mark>并<buff>强化自身物防1级</buff> ＞2个时额外<buff>强化自身特防1级</buff>
+skill_wanshengkuanghuanyan:
+  name: 万圣狂欢宴
+  description: <guaranteedHit>必中</guaranteedHit> 清空<mark>mark_youling</mark>并附加10倍的伤害
+skill_guiyou:
+  name: 鬼游
+  description: 使自身获得1~9个<mark>mark_youling</mark>并恢复<rage>15点怒气</rage>
+skill_wanshengjinghunye:
+  name: 万圣惊魂夜
+  description: 使自身获得1~5个<mark>mark_youling</mark> ＞2个时强化自身能力1级并使环境变为<markName>夜幕</markName>
+skill_wanshengweilingqu:
+  name: 万圣慰灵曲
+  description: 使自身获得1~3个<mark>mark_youling</mark> ＞1个时解除自身弱化
+skill_yanhuizhongjie:
+  name: 宴会终结
+  description: <buff>强化自身速度1级</buff>并获得宴会终结
+skill_zhagen_huifu_1_8:
+  name: 扎根
+  description: 使自身获得扎根
+skill_xushuipao_drowning_20_percent:
+  name: 蓄水炮
+  description: 20%使对手<mark>mark_nishui</mark>

@@ -1,0 +1,47 @@
+# yaml-language-server: $schema=../../../../../packages/schema/schema/mark.schema.json
+# @metaType mark
+# @version 1.0.0
+- id: mark_kongqichuliang
+  config:
+    duration: -1
+    persistent: true
+    maxStacks: 100
+    stackable: true
+    stackStrategy: stack
+    destroyable: true
+    keepOnSwitchOut: true
+- id: mark_kongqihudun
+  tags:
+    - shield
+  config:
+    duration: -1
+    persistent: true
+    maxStacks: 114514
+    stackable: true
+    stackStrategy: max
+    destroyable: true
+    isShield: true
+    keepOnSwitchOut: true
+    transferOnSwitch: false
+    inheritOnFaint: false
+- id: mark_ability_kongqi
+  config:
+    persistent: true
+    stackable: false
+    stackStrategy: extend
+    destroyable: false
+    keepOnSwitchOut: true
+  tags: [ability]
+  effect:
+    - effect_ability_damage_amplify_10_percent_has_kongqichuliang
+    - effect_ability_add_water_skill_accuracy_5_percent_has_kongqichuliang
+- id: mark_emblem_zhixi
+  config:
+    persistent: true
+    stackable: false
+    stackStrategy: extend
+    destroyable: true
+    keepOnSwitchOut: true
+  tags: [emblem]
+  effect:
+    - effect_emblem_immune_mark_zhixi

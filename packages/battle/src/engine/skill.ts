@@ -144,6 +144,7 @@ class BaseSkill implements Prototype {
 }
 
 interface SkillOverrides {
+  id?: skillId
   power?: number
   accuracy?: number
   rage?: number
@@ -179,7 +180,7 @@ class SkillInstance implements EffectContainer, OwnedEntity<Pet | null>, Instanc
     public readonly base: BaseSkill,
     overrides?: SkillOverrides,
   ) {
-    this.id = nanoid() as skillId
+    this.id = overrides?.id ?? (nanoid() as skillId)
     initializeOwnerRelations(this)
     this.category = base.category
     this.element = base.element

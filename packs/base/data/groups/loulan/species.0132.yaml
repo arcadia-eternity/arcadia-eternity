@@ -1,0 +1,117 @@
+- id: pet_loulan
+  num: 286
+  element: Fire
+  baseStats:
+    hp: 88
+    atk: 115
+    def: 120
+    spa: 129
+    spd: 113
+    spe: 113
+  heightRange:
+    - 22
+    - 27
+  weightRange:
+    - 15
+    - 20
+  learnable_skills:
+    - skill_id: skill_mengji
+      level: 1
+      hidden: false
+    - skill_id: skill_huoqiu
+      level: 5
+      hidden: false
+    - skill_id: skill_tianhuo
+      level: 9
+      hidden: false
+    - skill_id: skill_huoliezitai
+      level: 14
+      hidden: false
+    - skill_id: skill_shengmingzhihuo
+      level: 19
+      hidden: false
+    - skill_id: skill_huoyuzhiwang
+      level: 24
+      hidden: false
+  ability:
+    - mark_ability_zitai
+  emblem:
+    - mark_emblem_huti
+  genderRatio:
+    - 7
+    - 3
+- id: pet_loulansi
+  num: 287
+  element: Fire
+  baseStats:
+    hp: 178
+    atk: 160
+    def: 170
+    spa: 179
+    spd: 158
+    spe: 163
+  heightRange:
+    - 74
+    - 79
+  weightRange:
+    - 75
+    - 80
+  learnable_skills:
+    - skill_id: skill_mengji
+      level: 1
+      hidden: false
+    - skill_id: skill_huoqiu
+      level: 5
+      hidden: false
+    - skill_id: skill_tianhuo
+      level: 9
+      hidden: false
+    - skill_id: skill_huoliezitai
+      level: 14
+      hidden: false
+    - skill_id: skill_shengmingzhihuo
+      level: 19
+      hidden: false
+    - skill_id: skill_huoyuzhiwang
+      level: 24
+      hidden: false
+    - skill_id: skill_huimiezhihuo
+      level: 29
+      hidden: false
+    - skill_id: skill_huiren
+      level: 34
+      hidden: false
+    - skill_id: skill_huoliezuan
+      level: 39
+      hidden: false
+    - skill_id: skill_huoyanlongzhao
+      level: 44
+      hidden: false
+    - skill_id: skill_yanhuowu
+      level: 49
+      hidden: false
+    - skill_id: skill_huoyujian
+      level: 54
+      hidden: false
+    - skill_id: skill_lieyanyuanwuqu
+      level: 60
+      hidden: false
+    - skill_id: skill_ranshaoyizhi
+      level: 60
+      hidden: true
+    - skill_id: skill_fentianlieyan
+      level: 60
+      hidden: true
+    - skill_id: skill_huoyupifeng
+      level: 60
+      hidden: true
+    - skill_id: skill_lieyanhuti
+      level: 60
+      hidden: true
+  ability:
+    - mark_ability_zitai
+  emblem:
+    - mark_emblem_huti
+  genderRatio:
+    - 7
+    - 3

@@ -1,0 +1,26 @@
+# yaml-language-server: $schema=../../../../../packages/schema/schema/mark.schema.json
+# @metaType mark
+# @version 1.0.0
+- id: mark_ability_langpu
+  config:
+    persistent: true
+    stackable: false
+    stackStrategy: extend
+    destroyable: false
+    keepOnSwitchOut: true
+  tags:
+    - ability
+  effect:
+    - effect_ability_reduce_critical_attack_damage_taken_35_percent
+    - effect_ability_add_mark_self_huixin_after_taking_critical_attack_damage
+- id: mark_emblem_langpu
+  config:
+    persistent: true
+    stackable: false
+    stackStrategy: extend
+    destroyable: true
+    keepOnSwitchOut: true
+  tags:
+    - emblem
+  effect:
+    - effect_emblem_increase_critical_attack_damage_dealt_15_percent

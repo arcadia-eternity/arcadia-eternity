@@ -1,0 +1,116 @@
+# yaml-language-server: $schema=../../../../../packages/schema/schema/skill.schema.json
+# @metaType skill
+# @version 1.0.0
+- id: skill_tanshe
+  element: Normal
+  category: Physical
+  power: 50
+  rage: 10
+  accuracy: 95
+  target: opponent
+  effect:
+    - effect_skill_consume_40_tanli_to_double_power_after_check
+- id: skill_xulitanshe
+  element: Normal
+  category: Physical
+  power: 55
+  rage: 20
+  accuracy: 95
+  target: opponent
+  effect:
+    - effect_skill_consume_50_tanli_to_double_power_after_check
+- id: skill_tanhuangtizhi
+  element: Normal
+  category: Status
+  power: 0
+  rage: 10
+  accuracy: 100
+  target: self
+  effect:
+    - effect_skill_add_mark_self_tanhuangtizhi_after_check
+- id: skill_zhongyatanshe
+  element: Normal
+  category: Special
+  power: 100
+  rage: 20
+  accuracy: 70
+  target: opponent
+  effect:
+    - effect_skill_consume_50_tanli_to_set_sure_hit_after_check
+- id: skill_dantiaolianji
+  element: Normal
+  category: Physical
+  power: 30
+  rage: 15
+  accuracy: 95
+  target: opponent
+  effect:
+    - effect_skill_consume_40_tanli_per_extra_hit_up_to_5
+- id: skill_tanhuangtujin
+  element: Normal
+  category: Physical
+  power: 60
+  rage: 20
+  accuracy: 95
+  target: opponent
+  effect:
+    - effect_skill_record_consecutive_attempts
+    - effect_skill_add_power_50_per_consecutive_use_up_to_100_after_check
+- id: skill_tanhuangbaozha
+  element: Normal
+  category: Status
+  power: 0
+  rage: 25
+  accuracy: 100
+  target: self
+  effect:
+    - effect_skill_add_mark_self_tanhuangbaozha_after_check
+- id: skill_tanhuangdiyu
+  element: Normal
+  category: Climax
+  power: 165
+  rage: 100
+  accuracy: 100
+  target: opponent
+  effect:
+    - effect_skill_reduce_opponent_spd_1_stage_15_percent
+  sureHit: true
+- id: skill_benghuaizhongquan
+  element: Normal
+  category: Special
+  power: 80
+  rage: 20
+  accuracy: 95
+  target: opponent
+  effect:
+    - effect_skill_deal_self_50_effect_damage_with_skill_modifiers_after_check
+    - effect_skill_heal_self_17_percent_max_hp_on_defeat_if_benghuai
+- id: skill_benghuaizhinu
+  element: Normal
+  category: Special
+  power: 80
+  rage: 20
+  accuracy: 100
+  target: opponent
+  effect:
+    - effect_skill_deal_self_50_effect_damage_then_set_sure_hit_if_benghuai_after_check
+- id: skill_benghuaituji
+  element: Normal
+  category: Special
+  power: 45
+  rage: 20
+  accuracy: 90
+  target: opponent
+  effect:
+    - effect_skill_deal_self_50_effect_damage_with_skill_modifiers_after_check
+    - effect_skill_raise_priority_1_with_benghuai
+- id: skill_benghuaiyanmie
+  element: Normal
+  category: Special
+  power: 80
+  rage: 20
+  accuracy: 95
+  target: opponent
+  effect:
+    - effect_skill_deal_self_50_effect_damage_with_skill_modifiers_after_check
+    - effect_skill_raise_spa_1_stage_on_defeat_if_benghuai

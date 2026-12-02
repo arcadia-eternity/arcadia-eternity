@@ -91,7 +91,7 @@ export function useBattleLogFormatter() {
 
   // 获取技能名称
   function getSkillName(skillId: baseSkillId): string {
-    return i18next.t(`${skillId}.name`, { ns: 'skill' }) || skillId
+    return i18next.t(`${skillId}.name`, { ns: 'skill', defaultValue: skillId })
   }
 
   // 获取印记名称
@@ -116,10 +116,9 @@ export function useBattleLogFormatter() {
         content = `第 ${msg.data.turn} 回合`
         break
       case BattleMessageType.SkillUse: {
-        const skillInfo = battleStore.getSkillInfo(msg.data.skill)
-        const skillName = skillInfo?.baseId ? getSkillName(skillInfo.baseId) : msg.data.skill
-
-        content = `${getPetName(msg.data.user)} 使用 ${skillName} (消耗${msg.data.rage}怒气) → ${getPetName(msg.data.target as petId)}`
+        const { user, baseSkill, rage, target } = msg.data
+        const targetName = target === 'self' ? '自身' : '对手'
+        content = `${getPetName(user)} 使用 ${getSkillName(baseSkill)} (消耗${rage}怒气) → ${targetName}`
         break
       }
       case BattleMessageType.Damage: {

@@ -1,3 +1,4 @@
+import { PROTOCOL_VERSION } from '@arcadia-eternity/protocol'
 import { createHash, randomUUID } from 'node:crypto'
 import { spawn, execFile, type ChildProcess } from 'node:child_process'
 import { promisify } from 'node:util'
@@ -274,7 +275,7 @@ it('bootstraps playable builtin content once and preserves administrator removal
     environmentId: environment.id,
     environment: {
       environmentId: environment.id,
-      protocolVersion: 1,
+      protocolVersion: PROTOCOL_VERSION,
       gameplayRevision: environment.gameplayRevision,
       resourceRevision: environment.resourceRevision,
       resourcesReady: true,

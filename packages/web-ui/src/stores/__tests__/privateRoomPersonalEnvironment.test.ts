@@ -1,3 +1,4 @@
+import { PROTOCOL_VERSION } from '@arcadia-eternity/protocol'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { createPinia, setActivePinia } from 'pinia'
 import { getDefaultTeam } from '@/services/defaultTeam'
@@ -113,7 +114,7 @@ import { usePrivateRoomStore } from '../privateRoom'
 function prepared(key = 'a'): PreparedPersonalEnvironment & { release: ReturnType<typeof vi.fn<() => void>> } {
   const descriptor = {
     id: key.repeat(64),
-    protocolVersion: 1 as const,
+    protocolVersion: PROTOCOL_VERSION,
     executionPolicy: 'peer' as const,
     peerRevision: `fixed-personal-${key}`,
     resourceRevision: 'b'.repeat(64),
@@ -125,7 +126,7 @@ function prepared(key = 'a'): PreparedPersonalEnvironment & { release: ReturnTyp
     },
     packages: [],
     resources: [],
-  }
+  } satisfies PreparedPersonalEnvironment['bundle']['descriptor']
   const environment = {
     revision: descriptor.peerRevision,
     data: { species: [], skills: [], marks: [] },
@@ -136,7 +137,7 @@ function prepared(key = 'a'): PreparedPersonalEnvironment & { release: ReturnTyp
         artifact: {
           format: 'arcadia.effect-module' as const,
           version: 1 as const,
-          sdkApi: 5 as const,
+          sdkApi: 6 as const,
           packageId: 'official',
           source: `PRIVATE_AUTHOR_SOURCE_${key}`,
         },
@@ -157,7 +158,7 @@ function prepared(key = 'a'): PreparedPersonalEnvironment & { release: ReturnTyp
     },
     reference: {
       kind: 'personal',
-      protocolVersion: 1,
+      protocolVersion: PROTOCOL_VERSION,
       descriptor,
       rules,
       source: { kind: 'file', name: `${key}.arcadia.json` },
@@ -166,7 +167,7 @@ function prepared(key = 'a'): PreparedPersonalEnvironment & { release: ReturnTyp
     content,
     acceptance: {
       environmentId: descriptor.id,
-      protocolVersion: 1,
+      protocolVersion: PROTOCOL_VERSION,
       resourceRevision: descriptor.resourceRevision,
       peerRevision: descriptor.peerRevision,
       resourcesReady: true,

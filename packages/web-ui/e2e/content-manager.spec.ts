@@ -1,3 +1,4 @@
+import { PROTOCOL_VERSION } from '@arcadia-eternity/protocol'
 import { expect, test } from 'playwright/test'
 import type { ManagedEnvironmentInstallation, ManagedEnvironment } from '../src/types/management'
 import type { ContentLibrarySnapshot, InstalledContentPackage } from '../src/types/contentPackages'
@@ -228,13 +229,13 @@ test('browser content is read-only and desktop authoring and host routes stay cl
   await page.route('**/api/v1/environments', route =>
     route.fulfill({
       json: {
-        protocolVersion: 1,
+        protocolVersion: PROTOCOL_VERSION,
         environments: [
           { environmentId: 'league', environmentName: '联赛规则', id: 'a'.repeat(64) },
           { environmentId: 'training-120', environmentName: '联机 120', id: 'c'.repeat(64) },
         ].map(environment => ({
           ...environment,
-          protocolVersion: 1,
+          protocolVersion: PROTOCOL_VERSION,
           resourceRevision: 'b'.repeat(64),
           runtime: { kind: 'native-v4', coreBuildId: 'core', registryBuildId: 'registry', contentRevision: 'remote' },
           resources: [],
@@ -295,12 +296,12 @@ test('environment import and export use the environment entry and stay scoped to
   await page.route('**/api/v1/environments', route =>
     route.fulfill({
       json: {
-        protocolVersion: 1,
+        protocolVersion: PROTOCOL_VERSION,
         environments: [
           {
             environmentId: 'league',
             environmentName: '联赛规则',
-            protocolVersion: 1,
+            protocolVersion: PROTOCOL_VERSION,
             id: 'a'.repeat(64),
             resourceRevision: 'b'.repeat(64),
             runtime: { kind: 'native-v4', contentRevision: 'remote', coreBuildId: 'core', registryBuildId: 'registry' },

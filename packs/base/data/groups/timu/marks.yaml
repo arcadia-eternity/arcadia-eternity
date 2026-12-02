@@ -1,0 +1,114 @@
+# yaml-language-server: $schema=../../../../../packages/schema/schema/mark.schema.json
+# @metaType mark
+# @version 1.0.0
+- id: mark_ldang
+  effect:
+    - effect_mark_reduce_damage_taken_20_percent
+    - effect_mark_start_ddang_on_ldang_expiry
+    - effect_mark_apply_gear_atk_and_spa_bonus
+    - effect_mark_force_sdang_next_round_on_steam_turbine_hit
+  config:
+    durationClock:
+      kind: globalRound
+      start: nextRound
+    duration: 1
+    persistent: false
+    maxStacks: 1
+    stackable: true
+    stackStrategy: refresh
+    destroyable: true
+    keepOnSwitchOut: false
+- id: mark_ddang
+  effect:
+    - effect_mark_increase_damage_dealt_20_percent
+    - effect_mark_start_sdang_on_ddang_expiry
+    - effect_mark_apply_gear_atk_and_spa_bonus
+    - effect_mark_force_sdang_next_round_on_steam_turbine_hit
+  config:
+    durationClock:
+      kind: globalRound
+    duration: 1
+    persistent: false
+    maxStacks: 1
+    stackable: true
+    stackStrategy: refresh
+    destroyable: true
+    keepOnSwitchOut: false
+- id: mark_sdang
+  effect:
+    - effect_mark_raise_physical_skill_priority_1_in_sdang
+    - effect_mark_apply_gear_atk_and_spa_bonus
+    - effect_mark_force_sdang_next_round_on_steam_turbine_hit
+  config:
+    durationClock:
+      kind: globalRound
+    duration: 1
+    persistent: false
+    maxStacks: 1
+    stackable: true
+    stackStrategy: refresh
+    destroyable: true
+    keepOnSwitchOut: false
+- id: mark_weixiao
+  effect:
+    - effect_mark_reset_round_damage_cap_100
+    - effect_mark_cap_total_incoming_attack_damage_100_per_round
+    - effect_mark_track_incoming_attack_damage_for_round_cap
+  config:
+    durationClock:
+      kind: globalRound
+    duration: 4
+    persistent: false
+    maxStacks: 1
+    stackable: true
+    stackStrategy: refresh
+    destroyable: true
+    keepOnSwitchOut: false
+- id: mark_fennu
+  effect:
+    - effect_mark_deal_opponent_50_fixed_damage_once_per_round_after_skill
+  config:
+    durationClock:
+      kind: globalRound
+    duration: 5
+    persistent: false
+    maxStacks: 1
+    stackable: true
+    stackStrategy: refresh
+    destroyable: true
+    keepOnSwitchOut: false
+- id: mark_qianglihuifu
+  effect:
+    - effect_mark_heal_owner_50_60_70_on_turn_end
+  config:
+    durationClock:
+      kind: globalRound
+    duration: 3
+    persistent: false
+    maxStacks: 1
+    stackable: true
+    stackStrategy: refresh
+    destroyable: true
+    keepOnSwitchOut: false
+- id: mark_ability_dangwei
+  config:
+    persistent: true
+    stackable: false
+    stackStrategy: extend
+    destroyable: false
+    keepOnSwitchOut: true
+  tags:
+    - ability
+  effect:
+    - effect_ability_add_atk_and_spa_35_when_gear_present
+- id: mark_emblem_mianbao
+  config:
+    persistent: true
+    stackable: false
+    stackStrategy: extend
+    destroyable: true
+    keepOnSwitchOut: true
+  tags:
+    - emblem
+  effect:
+    - effect_emblem_prevent_steam_explosion_self_damage

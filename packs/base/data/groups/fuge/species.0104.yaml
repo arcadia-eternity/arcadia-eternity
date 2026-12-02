@@ -1,0 +1,117 @@
+- id: pet_fuge
+  num: 210
+  element: Grass
+  baseStats:
+    hp: 90
+    atk: 121
+    def: 123
+    spa: 120
+    spd: 122
+    spe: 95
+  heightRange:
+    - 12
+    - 17
+  weightRange:
+    - 23
+    - 28
+  learnable_skills:
+    - skill_id: skill_chongzhuang
+      level: 1
+      hidden: false
+    - skill_id: skill_jianci_wugong
+      level: 5
+      hidden: false
+    - skill_id: skill_moguduci
+      level: 10
+      hidden: false
+    - skill_id: skill_kuangyepifu
+      level: 14
+      hidden: false
+    - skill_id: skill_xuanzhuanji
+      level: 18
+      hidden: false
+    - skill_id: skill_dugongji
+      level: 23
+      hidden: false
+  ability:
+    - mark_ability_dusu
+  emblem:
+    - mark_emblem_huichun
+  genderRatio:
+    - 5
+    - 5
+- id: pet_fugesi
+  num: 211
+  element: Grass
+  baseStats:
+    hp: 180
+    atk: 166
+    def: 173
+    spa: 165
+    spd: 172
+    spe: 140
+  heightRange:
+    - 51
+    - 56
+  weightRange:
+    - 57
+    - 62
+  learnable_skills:
+    - skill_id: skill_chongzhuang
+      level: 1
+      hidden: false
+    - skill_id: skill_jianci_wugong
+      level: 5
+      hidden: false
+    - skill_id: skill_moguduci
+      level: 10
+      hidden: false
+    - skill_id: skill_kuangyepifu
+      level: 14
+      hidden: false
+    - skill_id: skill_xuanzhuanji
+      level: 18
+      hidden: false
+    - skill_id: skill_dugongji
+      level: 23
+      hidden: false
+    - skill_id: skill_shuangchongciji
+      level: 28
+      hidden: false
+    - skill_id: skill_shuangchongxuanzhuan
+      level: 33
+      hidden: false
+    - skill_id: skill_kuangyechongji
+      level: 38
+      hidden: false
+    - skill_id: skill_juduzhanji
+      level: 43
+      hidden: false
+    - skill_id: skill_kuangyetuji
+      level: 48
+      hidden: false
+    - skill_id: skill_judulengzhan
+      level: 53
+      hidden: false
+    - skill_id: skill_kuangyeducigu
+      level: 60
+      hidden: false
+    - skill_id: skill_dusubaolie
+      level: 60
+      hidden: true
+    - skill_id: skill_kuangyemengji
+      level: 60
+      hidden: true
+    - skill_id: skill_mogufenmo
+      level: 60
+      hidden: true
+    - skill_id: skill_jianrenpifu
+      level: 60
+      hidden: true
+  ability:
+    - mark_ability_dusu
+  emblem:
+    - mark_emblem_huichun
+  genderRatio:
+    - 5
+    - 5

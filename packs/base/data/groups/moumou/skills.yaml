@@ -1,0 +1,142 @@
+# yaml-language-server: $schema=../../../../../packages/schema/schema/skill.schema.json
+# @metaType skill
+# @version 1.0.0
+- id: skill_jilang
+  element: Water
+  category: Special
+  power: 60
+  rage: 5
+  accuracy: 100
+  target: opponent
+  effect:
+    - effect_skill_reduce_opponent_spd_1_stage_5_percent
+- id: skill_hailangzhenpao
+  tags: [zhenpao]
+  element: Water
+  category: Special
+  power: 65
+  rage: 10
+  accuracy: 100
+  target: opponent
+  effect:
+    - effect_skill_add_mark_self_bizhong_2_turns_after_check
+- id: skill_niujiaochongzhuang
+  element: Normal
+  category: Physical
+  power: 85
+  rage: 15
+  accuracy: 50
+  target: opponent
+  effect:
+    - effect_skill_reduce_opponent_def_1_stage_10_percent
+- id: skill_jilangchongzhuang
+  element: Water
+  category: Physical
+  power: 90
+  rage: 20
+  accuracy: 50
+  target: opponent
+  effect:
+    - effect_skill_reduce_opponent_atk_1_stage_10_percent
+- id: skill_chaojihailiu
+  element: Water
+  category: Special
+  power: 60
+  rage: 15
+  accuracy: 95
+  target: opponent
+  priority: 1
+- id: skill_hainiupolang
+  element: Water
+  category: Physical
+  power: 95
+  rage: 20
+  accuracy: 50
+  target: opponent
+  effect:
+    - effect_skill_raise_atk_1_stage_15_percent
+- id: skill_buxieyiji
+  element: Normal
+  category: Physical
+  power: 100
+  rage: 20
+  accuracy: 50
+  target: opponent
+  effect:
+    - effect_skill_raise_def_1_stage_15_percent
+- id: skill_moushenhuti
+  element: Water
+  category: Status
+  power: 0
+  rage: 15
+  accuracy: 100
+  target: self
+  effect:
+    - effect_skill_add_mark_self_yinghua_50_5_turns_after_check
+- id: skill_chaohailiupo
+  element: Water
+  category: Special
+  power: 95
+  rage: 20
+  accuracy: 50
+  target: opponent
+  effect:
+    - effect_skill_min_physical_special_damage_95
+- id: skill_nishichongzhuang
+  element: Water
+  category: Physical
+  power: 75
+  rage: 15
+  accuracy: 100
+  target: opponent
+  effect:
+    - effect_skill_double_power_against_grass_water_desert_trait
+- id: skill_mouwangjunshi
+  element: Water
+  category: Climax
+  power: 165
+  rage: 100
+  accuracy: 100
+  target: opponent
+  effect:
+    - effect_skill_raise_atk_1_stage_20_percent
+    - effect_skill_raise_def_1_stage_20_percent
+  sureHit: true
+- id: skill_mouwangshenji
+  element: Water
+  category: Physical
+  power: 120
+  rage: 25
+  accuracy: 50
+  target: opponent
+  effect:
+    - effect_skill_reduce_opponent_spe_1_stage_20_percent
+- id: skill_mouwangzhenpao
+  tags: [zhenpao]
+  element: Water
+  category: Special
+  power: 80
+  rage: 15
+  accuracy: 100
+  target: opponent
+  effect:
+    - effect_skill_add_mark_self_bizhong_2_turns_after_check
+- id: skill_moumoumoumou
+  element: Normal
+  category: Status
+  power: 0
+  rage: 20
+  accuracy: 100
+  target: self
+  effect:
+    - effect_skill_raise_atk_1_stage_heal_self_17_percent_max_hp_before_hit
+- id: skill_mouwangzhinu
+  element: Normal
+  category: Status
+  power: 0
+  rage: 10
+  accuracy: 100
+  target: self
+  effect:
+    - effect_skill_record_previous_missed_skill
+    - effect_skill_add_rage_50_if_previous_skill_missed

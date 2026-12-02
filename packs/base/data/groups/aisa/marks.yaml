@@ -1,0 +1,48 @@
+# yaml-language-server: $schema=../../../../../packages/schema/schema/mark.schema.json
+# @metaType mark
+# @version 1.0.0
+- id: mark_caixiazhixin
+  config:
+    duration: -1
+    keepOnSwitchOut: true
+    transferOnSwitch: false
+    maxStacks: 3
+    persistent: true
+    stackable: true
+    stackStrategy: stack
+  effect:
+    - effect_mark_increase_crit_rate_15_percent_per_stack_before_check
+    - effect_mark_remove_self_on_crit_damage_dealt
+- id: mark_xuanguangqidian
+  config:
+    duration: -1
+    keepOnSwitchOut: true
+    transferOnSwitch: false
+    maxStacks: 1
+    persistent: true
+    stackable: true
+    stackStrategy: stack
+  effect:
+    - effect_mark_increase_crit_damage_50_percent
+- id: mark_ability_aisa
+  config:
+    persistent: true
+    stackable: false
+    stackStrategy: extend
+    destroyable: false
+    keepOnSwitchOut: true
+  tags:
+    - ability
+  effect:
+    - effect_ability_add_crit_rate_5_percent_before_check
+- id: mark_emblem_aisa
+  config:
+    persistent: true
+    stackable: false
+    stackStrategy: extend
+    destroyable: true
+    keepOnSwitchOut: true
+  tags:
+    - emblem
+  effect:
+    - effect_emblem_add_accuracy_5_percent_if_has_mark_caixiazhixin

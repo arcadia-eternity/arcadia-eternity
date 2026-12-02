@@ -15,7 +15,7 @@
     - 12
     - 17
   learnable_skills:
-    - skill_id: skill_paida_mingzhong100
+    - skill_id: skill_paida
       level: 1
       hidden: false
     - skill_id: skill_shaquan
@@ -51,7 +51,7 @@
     - 27
     - 32
   learnable_skills:
-    - skill_id: skill_paida_mingzhong100
+    - skill_id: skill_paida
       level: 1
       hidden: false
     - skill_id: skill_shaquan
@@ -99,7 +99,7 @@
     - 51
     - 56
   learnable_skills:
-    - skill_id: skill_paida_mingzhong100
+    - skill_id: skill_paida
       level: 1
       hidden: false
     - skill_id: skill_shaquan

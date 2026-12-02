@@ -1,0 +1,97 @@
+# yaml-language-server: $schema=../../../../../packages/schema/schema/presentation.schema.json
+- id: species.pet_feiyite
+  target:
+    kind: species
+    id: pet_feiyite
+  icon: icon:pet_feiyite
+  portrait: portrait:pet_feiyite
+  battle:
+    renderer: seer2-swf
+    source: swf:pet_feiyite
+    fallback: portrait:pet_feiyite
+  cry: petSound:num:97
+- id: skills.skill_feixuanzhiyu
+  target:
+    kind: skills
+    id: skill_feixuanzhiyu
+  sfx: skillSound:07_2_001
+  vfx: skillVfx:07_2_001
+- id: skills.skill_jikongyu
+  target:
+    kind: skills
+    id: skill_jikongyu
+  sfx: skillSound:07_2_003
+  vfx: skillVfx:07_2_001
+- id: skills.skill_feikongnengliang
+  target:
+    kind: skills
+    id: skill_feikongnengliang
+  sfx: skillSound:07_3_001
+  vfx: skillVfx:07_3_001
+- id: skills.skill_jikongzhan
+  target:
+    kind: skills
+    id: skill_jikongzhan
+  sfx: skillSound:07_1_003
+  vfx: skillVfx:07_1_001
+- id: skills.skill_feixuanzhen
+  target:
+    kind: skills
+    id: skill_feixuanzhen
+  sfx: skillSound:07_2_001
+  vfx: skillVfx:07_2_003
+- id: skills.skill_feixuanzhiguang
+  target:
+    kind: skills
+    id: skill_feixuanzhiguang
+  sfx: skillSound:07_2_003
+  vfx: skillVfx:07_2_002
+- id: skills.skill_feikongluoxuanzhan
+  target:
+    kind: skills
+    id: skill_feikongluoxuanzhan
+  sfx: skill:skill_feikongluoxuanzhan
+  vfx: skillVfx:07_1_001
+- id: skills.skill_feizhilingyu
+  target:
+    kind: skills
+    id: skill_feizhilingyu
+  sfx: skillSound:07_3_002
+  vfx: skillVfx:07_3_001
+- id: skills.skill_feitianguangren
+  target:
+    kind: skills
+    id: skill_feitianguangren
+  sfx: skillSound:07_2_003
+  vfx: skillVfx:07_2_001
+- id: skills.skill_feikongjingneng
+  target:
+    kind: skills
+    id: skill_feikongjingneng
+  sfx: skillSound:07_3_001
+  vfx: skillVfx:07_3_003
+- id: marks.mark_feixuanzhen
+  target:
+    kind: marks
+    id: mark_feixuanzhen
+  icon: mark:mark_feixuanzhen
+- id: marks.mark_feizhilingyu
+  target:
+    kind: marks
+    id: mark_feizhilingyu
+  icon: mark:mark_feizhilingyu
+- id: marks.mark_feikonglingyu
+  target:
+    kind: marks
+    id: mark_feikonglingyu
+  icon: mark:mark_feikonglingyu
+- id: marks.mark_ability_feikong
+  target:
+    kind: marks
+    id: mark_ability_feikong
+  icon: mark:default-ability
+- id: marks.mark_emblem_feixuan
+  target:
+    kind: marks
+    id: mark_emblem_feixuan
+  icon: mark:default-emblem

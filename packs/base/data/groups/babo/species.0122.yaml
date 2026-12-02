@@ -1,0 +1,113 @@
+- id: pet_babo
+  num: 264
+  element: Psychic
+  baseStats:
+    hp: 90
+    atk: 110
+    def: 115
+    spa: 130
+    spd: 120
+    spe: 115
+  heightRange:
+    - 9
+    - 14
+  weightRange:
+    - 11
+    - 16
+  learnable_skills:
+    - skill_id: skill_zhuangji
+      level: 1
+      hidden: false
+    - skill_id: skill_zhongji
+      level: 5
+      hidden: false
+    - skill_id: skill_gundong
+      level: 9
+      hidden: false
+    - skill_id: skill_zhitouzi
+      level: 14
+      hidden: false
+    - skill_id: skill_duiduichengshuang
+      level: 19
+      hidden: false
+    - skill_id: skill_yifanfengshun
+      level: 24
+      hidden: false
+  ability:
+    - mark_ability_boyi
+  emblem:
+    - mark_emblem_xingyun
+  genderRatio: null
+- id: pet_babosa
+  num: 265
+  element: Psychic
+  baseStats:
+    hp: 180
+    atk: 155
+    def: 160
+    spa: 180
+    spd: 170
+    spe: 160
+  heightRange:
+    - 36
+    - 41
+  weightRange:
+    - 22
+    - 28
+  learnable_skills:
+    - skill_id: skill_zhuangji
+      level: 1
+      hidden: false
+    - skill_id: skill_zhongji
+      level: 5
+      hidden: false
+    - skill_id: skill_gundong
+      level: 9
+      hidden: false
+    - skill_id: skill_zhitouzi
+      level: 14
+      hidden: false
+    - skill_id: skill_duiduichengshuang
+      level: 19
+      hidden: false
+    - skill_id: skill_yifanfengshun
+      level: 24
+      hidden: false
+    - skill_id: skill_wucongxiashou
+      level: 29
+      hidden: false
+    - skill_id: skill_yizhiqianjin
+      level: 34
+      hidden: false
+    - skill_id: skill_xuanzhuan
+      level: 39
+      hidden: false
+    - skill_id: skill_dantiao
+      level: 44
+      hidden: false
+    - skill_id: skill_luokong
+      level: 49
+      hidden: false
+    - skill_id: skill_tengfei
+      level: 54
+      hidden: false
+    - skill_id: skill_chaojidamanguan
+      level: 60
+      hidden: false
+    - skill_id: skill_qimiaotouzi
+      level: 60
+      hidden: true
+    - skill_id: skill_jiduantouzi
+      level: 60
+      hidden: true
+    - skill_id: skill_qijitouzi
+      level: 60
+      hidden: true
+    - skill_id: skill_qiankunyizhi
+      level: 60
+      hidden: true
+  ability:
+    - mark_ability_boyi
+  emblem:
+    - mark_emblem_xingyun
+  genderRatio: null

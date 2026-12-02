@@ -1,4 +1,4 @@
-import { SwitchRageProtectionEffects } from '../../../../packs/base/src/effects/switch-rage-protection.effect'
+import { SwitchRageProtectionEffects } from '../../../../packs/base/src/effects/shared/rage/switch-rage-protection.effect'
 import { afterEach, beforeAll, expect, it } from 'vitest'
 import {
   changeRage,

@@ -1,0 +1,51 @@
+# yaml-language-server: $schema=../../../../../packages/schema/schema/mark.schema.json
+# @metaType mark
+# @version 1.0.0
+- id: mark_shuidun
+  effect:
+    - effect_mark_reflect_half_physical_skill_damage
+  config:
+    durationClock:
+      kind: globalRound
+    duration: 3
+    persistent: false
+    maxStacks: 1
+    stackable: true
+    stackStrategy: refresh
+    destroyable: true
+    keepOnSwitchOut: false
+- id: mark_zhiyuzhiquan
+  effect:
+    - effect_mark_heal_self_1_8_turnEnd
+  config:
+    durationClock:
+      kind: globalRound
+    duration: 3
+    persistent: false
+    maxStacks: 1
+    stackable: true
+    stackStrategy: refresh
+    destroyable: true
+    keepOnSwitchOut: false
+- id: mark_ability_qianzhi
+  config:
+    persistent: true
+    stackable: false
+    stackStrategy: extend
+    destroyable: false
+    keepOnSwitchOut: true
+  tags:
+    - ability
+  effect:
+    - effect_ability_increase_attack_damage_10_percent_if_rage_above_opponent
+- id: mark_emblem_shuixing
+  config:
+    persistent: true
+    stackable: false
+    stackStrategy: extend
+    destroyable: true
+    keepOnSwitchOut: true
+  tags:
+    - emblem
+  effect:
+    - effect_emblem_gain_5_rage_when_water_skill_hits_opponent

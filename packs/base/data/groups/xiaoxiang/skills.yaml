@@ -1,0 +1,154 @@
+# yaml-language-server: $schema=../../../../../packages/schema/schema/skill.schema.json
+# @metaType skill
+# @version 1.0.0
+- id: skill_wengu
+  element: Normal
+  category: Status
+  power: 0
+  rage: 10
+  accuracy: 100
+  target: self
+  sureHit: false
+  effect:
+    - effect_skill_raise_def_1_stage
+- id: skill_tianjiaxiangjiao
+  element: Normal
+  category: Physical
+  power: 65
+  rage: 10
+  accuracy: 95
+  target: opponent
+  sureHit: false
+  effect:
+    - effect_skill_add_mark_self_xiangjiao
+- id: skill_xiangjiaohuti
+  element: Normal
+  category: Status
+  power: 0
+  rage: 10
+  accuracy: 100
+  target: self
+  sureHit: false
+  effect:
+    - effect_skill_raise_spd_1_stage
+    - effect_skill_clear_self_status_and_negative_stages_if_has_xiangjiao
+- id: skill_lingqiaogongji
+  element: Normal
+  category: Special
+  power: 35
+  rage: 25
+  accuracy: 95
+  target: opponent
+  sureHit: false
+  effect:
+    - effect_skill_set_multihit_4_to_5_if_has_xiangjiao
+- id: skill_xiangjiaojiejie
+  element: Normal
+  category: Status
+  power: 0
+  rage: 20
+  accuracy: 100
+  target: self
+  sureHit: false
+  effect:
+    - effect_skill_add_mark_self_xiangjiaojiejie
+- id: skill_tanlijiacheng
+  element: Normal
+  category: Status
+  power: 0
+  rage: 10
+  accuracy: 100
+  target: self
+  sureHit: false
+  effect:
+    - effect_skill_add_mark_self_gaodan
+- id: skill_zhiyuxiangjiao
+  element: Normal
+  category: Physical
+  power: 65
+  rage: 20
+  accuracy: 100
+  target: opponent
+  sureHit: false
+  effect:
+    - effect_skill_heal_self_100_minus_skill_hp_loss
+- id: skill_xiangpica
+  element: Normal
+  category: Special
+  power: 80
+  rage: 20
+  accuracy: 95
+  target: opponent
+  sureHit: false
+  effect:
+    - effect_skill_clear_opponent_positive_stages_if_has_gaodan
+- id: skill_qusedanji
+  element: Normal
+  category: Special
+  power: 75
+  rage: 15
+  accuracy: 95
+  target: opponent
+  sureHit: false
+  effect:
+    - effect_skill_remove_opponent_shields
+- id: skill_qianglifantan
+  element: Normal
+  category: Status
+  power: 0
+  rage: 20
+  accuracy: 100
+  target: self
+  sureHit: false
+  effect:
+    - effect_skill_add_mark_self_qianglifantan
+- id: skill_kongbaishijie
+  element: Normal
+  category: Climax
+  power: 165
+  rage: 100
+  accuracy: 100
+  target: opponent
+  sureHit: false
+  effect:
+    - effect_skill_clear_field_and_remove_opponent_ranliao
+- id: skill_gaodanxiangjiao
+  element: Normal
+  category: Status
+  power: 0
+  rage: 20
+  accuracy: 100
+  target: self
+  sureHit: false
+  effect:
+    - effect_skill_add_mark_self_xiangjiao_and_gaodan
+- id: skill_cachugongji
+  element: Normal
+  category: Special
+  power: 85
+  rage: 25
+  accuracy: 95
+  target: opponent
+  sureHit: false
+  effect:
+    - effect_skill_add_mark_self_cachu
+- id: skill_huifuxiangjiao
+  element: Normal
+  category: Special
+  power: 100
+  rage: 20
+  accuracy: 95
+  target: opponent
+  sureHit: false
+  effect:
+    - effect_skill_heal_self_skill_hp_loss_minus_100_if_has_xiangjiao_and_gaodan
+- id: skill_xiangpizhongchui
+  element: Normal
+  category: Special
+  power: 95
+  rage: 20
+  accuracy: 95
+  target: opponent
+  sureHit: false
+  effect:
+    - effect_skill_raise_priority_1_if_has_xiangjiao_and_gaodan

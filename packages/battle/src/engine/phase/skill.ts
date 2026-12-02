@@ -36,17 +36,11 @@ export class SkillPhase extends ContextPhase<UseSkillContext> {
   protected executeOperation(): void {
     const context = this.event
     const battle = this.battle
-    const consecutiveUses =
-      context.pet.lastSkill?.baseId === context.skill.baseId
-        ? requireBattleInteger(context.pet.lastSkillUsedTimes + 1, 'Consecutive skill uses', 1)
-        : 1
     if (context.parent instanceof TurnContext) context.parent.appledContexts.push(context)
 
-    // Update skill usage tracking
-    if (context.pet.lastSkill?.baseId !== context.skill.baseId) context.pet.lastSkill = context.skill
-    context.pet.lastSkillUsedTimes = consecutiveUses
     context.skill.appeared = true
 
+    battle.applyEffects(context, EffectTrigger.OnSkillAttempt)
     context.updateActualTarget()
     battle.applyEffects(context, EffectTrigger.BeforeUseSkillCheck)
 
@@ -61,7 +55,7 @@ export class SkillPhase extends ContextPhase<UseSkillContext> {
     }
 
     // Check rage requirement
-    const rage = settleMagnitude(context.rage, 'skill rage cost')
+    const rage = context.triggered?.freeRage ? 0 : settleMagnitude(context.rage, 'skill rage cost')
     context.rage = rage
     if (context.origin.currentRage < rage) {
       battle.emitMessage(BattleMessageType.SkillUseFail, {
@@ -71,8 +65,6 @@ export class SkillPhase extends ContextPhase<UseSkillContext> {
       })
       return
     }
-
-    context.previousSkillElement = context.pet.lastUsedSkillElement
 
     // Emit skill use message
     battle.emitMessage(BattleMessageType.SkillUse, {
@@ -87,7 +79,7 @@ export class SkillPhase extends ContextPhase<UseSkillContext> {
     let totalHpLoss = 0
     try {
       // Consume rage
-      changeRage(new RageContext(context, context.origin, 'skill', 'reduce', rage))
+      if (!context.triggered?.freeRage) changeRage(new RageContext(context, context.origin, 'skill', 'reduce', rage))
 
       // Apply after skill check effects
       battle.applyEffects(context, EffectTrigger.AfterUseSkillCheck)
@@ -137,7 +129,7 @@ export class SkillPhase extends ContextPhase<UseSkillContext> {
         }
       }
 
-      context.pet.lastMissedSkillId = context.hitResult ? undefined : context.skill.baseId
+      battle.applyEffects(context, EffectTrigger.AfterSkillHits)
 
       // Hit reward rage for non-status moves
       if (context.category !== Category.Status && landedHit) {
@@ -146,7 +138,6 @@ export class SkillPhase extends ContextPhase<UseSkillContext> {
     } finally {
       battle.phaseManager.run(new MarkCleanupPhase(battle, context.parent as TurnContext))
 
-      context.pet.lastUsedSkillElement = context.element
       const hits = directDamage.flatMap(hit => (hit.result ? [hit.result] : []))
       context.damageSummary = Object.freeze({
         hits: Object.freeze(hits),
@@ -157,6 +148,16 @@ export class SkillPhase extends ContextPhase<UseSkillContext> {
       battle.emitMessage(BattleMessageType.SkillUseEnd, {
         user: context.pet.id,
       })
+    }
+
+    // Each cast has its own message group; all follow-ups share the original action window.
+    for (const request of context.followUpCasts) {
+      const { skill } = request
+      const cast = new UseSkillContext(context.parent, context.origin, context.pet, skill.target, skill, request)
+      cast.updateActualTarget()
+      if (!cast.pet.isActive() || !cast.pet.isAlive || !cast.actualTarget?.isActive() || !cast.actualTarget.isAlive)
+        continue
+      battle.phaseManager.run(new SkillPhase(cast))
     }
   }
 }

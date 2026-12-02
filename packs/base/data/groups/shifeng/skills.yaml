@@ -1,0 +1,122 @@
+# yaml-language-server: $schema=../../../../../packages/schema/schema/skill.schema.json
+# @metaType skill
+# @version 1.0.0
+- id: skill_duzhenlianshe
+  element: Bug
+  category: Special
+  target: opponent
+  power: 35
+  rage: 15
+  accuracy: 95
+  multihit: 2
+  effect:
+    - effect_skill_add_2_hits_if_opponent_has_zhongdu
+- id: skill_jinzhensheji
+  element: Bug
+  category: Special
+  target: opponent
+  power: 80
+  rage: 15
+  accuracy: 95
+  effect:
+    - effect_skill_add_power_50_if_opponent_has_mabi
+- id: skill_zhenchituji
+  element: Normal
+  category: Physical
+  target: opponent
+  power: 65
+  rage: 15
+  accuracy: 95
+  effect:
+    - effect_skill_add_power_50_if_first
+- id: skill_mizhenlianshe
+  element: Bug
+  category: Special
+  target: opponent
+  power: 35
+  rage: 15
+  accuracy: 85
+  multihit: 2
+  effect:
+    - effect_skill_add_crit_rate_95_if_first
+- id: skill_fenghuangduzhen
+  element: Bug
+  category: Special
+  target: opponent
+  power: 75
+  rage: 15
+  accuracy: 95
+  effect:
+    - effect_skill_add_mark_opponent_zhongdu_40_percent_or_consume_fenghuangzhen
+- id: skill_fenghuangjinzhen
+  element: Bug
+  category: Special
+  target: opponent
+  power: 75
+  rage: 15
+  accuracy: 95
+  effect:
+    - effect_skill_add_mark_opponent_mabi_40_percent_or_consume_fenghuangzhen
+- id: skill_fenghuangmizhen
+  element: Bug
+  category: Special
+  target: opponent
+  power: 75
+  rage: 15
+  accuracy: 95
+  effect:
+    - effect_skill_reduce_opponent_spe_1_stage_40_percent_or_consume_fenghuangzhen
+- id: skill_zhenchihuiji
+  element: Normal
+  category: Physical
+  target: opponent
+  power: 90
+  rage: 20
+  accuracy: 100
+  sureHit: true
+- id: skill_fenghuangzhenwu
+  element: Bug
+  category: Climax
+  target: opponent
+  power: 160
+  rage: 100
+  accuracy: 100
+  sureHit: true
+  effect:
+    - effect_skill_add_power_10_if_female
+- id: skill_xiongfengtuxi
+  element: Bug
+  category: Physical
+  target: opponent
+  power: 75
+  rage: 20
+  accuracy: 95
+  effect:
+    - effect_skill_add_power_50_if_male
+- id: skill_fenghuangchuji
+  element: Bug
+  category: Physical
+  target: opponent
+  power: 70
+  rage: 20
+  accuracy: 95
+  effect:
+    - effect_skill_add_power_50_if_female
+- id: skill_xiongfengzhici
+  element: Bug
+  category: Special
+  target: opponent
+  power: 80
+  rage: 20
+  accuracy: 95
+  effect:
+    - effect_skill_drain_hp_50_if_male
+- id: skill_fenghuangjuezhen
+  element: Bug
+  category: Special
+  target: opponent
+  power: 85
+  rage: 20
+  accuracy: 95
+  effect:
+    - effect_skill_drain_hp_65_if_female

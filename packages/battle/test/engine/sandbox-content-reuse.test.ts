@@ -11,7 +11,7 @@ import { ArenaEffectModule } from '../../src/sandbox/effect-module'
 import { sandboxPolicy } from '../../src/sandbox/contracts'
 import * as sdk from '../../authoring'
 import type { SandboxEnvironment } from '../../src/sandbox/runtime'
-import { EffectContext, EffectTrigger, TurnContext } from '../../engine'
+import { BattleMessageType, EffectContext, EffectTrigger, TurnContext } from '../../engine'
 import input from '../fixtures/official-switch.input.json'
 
 it('releases automatic marshalled views and explicit identities at each Arena session boundary', async () => {
@@ -156,6 +156,109 @@ it.each(['package', 'environment'] as const)(
   },
 )
 
+it('casts an unequipped catalog skill in the sandbox and restores its instance and state', async () => {
+  const spec = environment()
+  const module = spec.modules[0]
+  const prepared = await prepareSandboxContent({
+    ...spec,
+    modules: [
+      {
+        ...module,
+        artifact: {
+          ...module.artifact,
+          source: `
+          const uses = sdk.defineEffectState({id:'p0:uses',type:'number',default:0})
+          export function createCatalog() {
+            const call = sdk.compileEffect({id:'p0/call', triggers:[sdk.EffectTrigger.SkillUseEnd],
+              when:sdk.conditions.selfUsesSkill, apply:sdk.contexts.skillUse.apply(sdk.ops.castSkill('bonus'))})
+            const power = sdk.compileEffect({id:'p0/power', triggers:[sdk.EffectTrigger.OnHit],
+              when:sdk.conditions.selfUsesSkill, apply:ctx => {
+                const count = ctx.getEffectState(uses) + 1
+                ctx.ops.setEffectState(uses, count)
+                sdk.targets.ownerPet.apply(sdk.ops.changeStatStage('atk',count))(ctx)
+              }})
+            return {effects:new Map([[call.id,call],[power.id,power]]),parameters:new Map()}
+          }`,
+        },
+      },
+    ],
+    data: {
+      ...spec.data,
+      skills: [
+        {
+          id: 'strike',
+          element: 'Normal',
+          category: 'Physical',
+          power: 5,
+          accuracy: 100,
+          rage: 0,
+          sureHit: true,
+          effect: ['p0/call'],
+        },
+        {
+          id: 'bonus',
+          element: 'Normal',
+          category: 'Status',
+          target: 'self',
+          power: 0,
+          accuracy: 100,
+          rage: 5,
+          sureHit: true,
+          effect: ['p0/power'],
+        },
+      ],
+    },
+  })
+  prepared.beginSession()
+  const { content } = prepared
+  const [a, b] = content.parsePlayers(players())
+  let battle = content.createBattle(a, b, { rngSeed: 1, timerConfig: { enabled: false } })
+  let host = new LocalBattleSystem(battle, content)
+  const cast = async () => {
+    const casts: Array<[string, string, number]> = []
+    host.BattleEvent(
+      msg => {
+        if (msg.type === BattleMessageType.SkillUse && msg.data.user === battle.playerA.activePet.id)
+          casts.push([msg.data.baseSkill, msg.data.skill, msg.data.rage])
+      },
+      { showHidden: true },
+    )
+    const { selections } = await host.waitForPendingDecision()
+    expect(battle.playerA.activePet.skills.map(skill => skill.baseId)).toEqual(['strike'])
+    await host.submitAction(selections[0].find(action => action.type === 'use-skill')!)
+    await host.submitAction(selections[1].find(action => action.type === 'use-skill')!)
+    await host.waitForPendingDecision()
+    expect(casts.map(([id, , rage]) => [id, rage])).toEqual([
+      ['strike', 0],
+      ['bonus', 5],
+    ])
+    return casts[1][1]
+  }
+  try {
+    await host.ready()
+    const bonusId = await cast()
+    expect([...battle.playerA.activePet.getClearableStatStageMarks()][0]?.level).toBe(1)
+    const checkpoint = await host.createRuntimeSnapshot()
+    await host.cleanup()
+    prepared.endSession()
+    prepared.beginSession()
+    const [left, right] = content.parsePlayers(players())
+    const fresh = content.createBattle(left, right, { timerConfig: { enabled: false } })
+    host = new LocalBattleSystem(fresh, {
+      snapshot: content.snapshot,
+      restore: snapshot => (battle = content.restore(snapshot)),
+    })
+    await host.restoreRuntimeSnapshot(checkpoint)
+    await host.ready()
+    expect(await cast()).toBe(bonusId)
+    expect([...battle.playerA.activePet.getClearableStatStageMarks()][0]?.level).toBe(3)
+    prepared.assertHealthy()
+  } finally {
+    await host.cleanup()
+    prepared.dispose()
+  }
+}, 30_000)
+
 it('reuses the complete official catalog after actions, cleanup and checkpoint restoration', async () => {
   const prepared = await prepareSandboxContent(
     {
@@ -225,9 +328,8 @@ it('keeps authored counters on each battle entity while reusing the same effect 
     export function createCatalog(){
       const effect=sdk.compileEffect({id:'p0/heal',triggers:[sdk.EffectTrigger.TurnEnd],
         apply(ctx){
-          const skill=ctx.read(sdk.targets.sourceSkill.first());
-          const n=ctx.getEffectState(skill,hits)+1;
-          ctx.ops.setEffectState(skill,hits,n);
+          const n=ctx.getEffectState(hits)+1;
+          ctx.ops.setEffectState(hits,n);
           sdk.targets.ownerPet.apply(sdk.ops.heal(n))(ctx);
         }});
       return {effects:new Map([[effect.id,effect]]),parameters:new Map()};

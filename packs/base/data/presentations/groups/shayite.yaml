@@ -1,0 +1,102 @@
+# yaml-language-server: $schema=../../../../../packages/schema/schema/presentation.schema.json
+- id: species.pet_shayite
+  target:
+    kind: species
+    id: pet_shayite
+  icon: icon:pet_shayite
+  portrait: portrait:pet_shayite
+  battle:
+    renderer: seer2-swf
+    source: swf:pet_shayite
+    fallback: portrait:pet_shayite
+  cry: petSound:num:98
+- id: skills.skill_shachenjiejie
+  target:
+    kind: skills
+    id: skill_shachenjiejie
+  sfx: skillSound:01_1_001
+  vfx: skillVfx:16_1_001
+- id: skills.skill_shaxuanwo
+  target:
+    kind: skills
+    id: skill_shaxuanwo
+  sfx: skillSound:01_2_003
+  vfx: skillVfx:16_2_001
+- id: skills.skill_jisushanji
+  target:
+    kind: skills
+    id: skill_jisushanji
+  sfx: skillSound:01_1_001
+  vfx: skillVfx:16_1_001
+- id: skills.skill_shachenzhili
+  target:
+    kind: skills
+    id: skill_shachenzhili
+  sfx: skillSound:01_3_003
+  vfx: skillVfx:16_3_001
+- id: skills.skill_shabaozhen
+  target:
+    kind: skills
+    id: skill_shabaozhen
+  sfx: skillSound:01_1_002
+  vfx: skillVfx:16_1_003
+- id: skills.skill_shalieshe
+  target:
+    kind: skills
+    id: skill_shalieshe
+  sfx: skillSound:01_1_003
+  vfx: skillVfx:16_1_002
+- id: skills.skill_baolieluoshajiao
+  target:
+    kind: skills
+    id: skill_baolieluoshajiao
+  sfx: skill:skill_baolieluoshajiao
+  vfx: skillVfx:16_1_001
+- id: skills.skill_shazhilingyu
+  target:
+    kind: skills
+    id: skill_shazhilingyu
+  sfx: skillSound:01_3_002
+  vfx: skillVfx:16_3_001
+- id: skills.skill_shabaozhan
+  target:
+    kind: skills
+    id: skill_shabaozhan
+  sfx: skillSound:01_1_003
+  vfx: skillVfx:16_1_001
+- id: skills.skill_mizongbu
+  target:
+    kind: skills
+    id: skill_mizongbu
+  sfx: skillSound:01_3_001
+  vfx: skillVfx:16_3_003
+- id: marks.mark_shazhilingyu
+  target:
+    kind: marks
+    id: mark_shazhilingyu
+  icon: mark:mark_shazhilingyu
+- id: marks.mark_shabaolingyu
+  target:
+    kind: marks
+    id: mark_shabaolingyu
+  icon: mark:mark_shabaolingyu
+- id: marks.mark_shabaozhen
+  target:
+    kind: marks
+    id: mark_shabaozhen
+  icon: mark:mark_shabaozhen
+- id: marks.mark_shanbiwugong
+  target:
+    kind: marks
+    id: mark_shanbiwugong
+  icon: mark:mark_shanbiwugong
+- id: marks.mark_ability_shasu
+  target:
+    kind: marks
+    id: mark_ability_shasu
+  icon: mark:default-ability
+- id: marks.mark_emblem_shazhen
+  target:
+    kind: marks
+    id: mark_emblem_shazhen
+  icon: mark:default-emblem

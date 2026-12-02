@@ -22,6 +22,18 @@ test('the static mirror includes the base pack’s linked battle interface resou
   for (const url of urls) assert.ok(assetPath(url).startsWith('resource/') || assetPath(url).startsWith('pet/'))
 })
 
+test('the base pack declares each asset source once across all resource files', async () => {
+  const root = fileURLToPath(new URL('../packs/base/', import.meta.url))
+  const sources = await readContentSources(root)
+  const declarations = new Map()
+  for (const source of sources.filter(source => source.kind === 'resources')) {
+    for (const { id, source: location } of source.records) {
+      assert.ok(!declarations.has(location), `${id} and ${declarations.get(location)} both declare ${location}`)
+      declarations.set(location, id)
+    }
+  }
+})
+
 test('every base pack mark has an image binding', async () => {
   const root = fileURLToPath(new URL('../packs/base/', import.meta.url))
   const sources = await readContentSources(root)

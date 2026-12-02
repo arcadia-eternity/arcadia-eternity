@@ -46,6 +46,7 @@ function manager(
 function fixture(): SandboxBattleInput {
   expect(officialEffectArtifact).toMatchObject({
     format: 'arcadia.effect-module',
+    sdkApi: authoringSdk.effectSdkApiVersion,
     packageId: '@arcadia-eternity/data-pack-base',
   })
   return {

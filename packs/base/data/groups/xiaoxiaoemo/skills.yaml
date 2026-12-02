@@ -1,0 +1,141 @@
+# yaml-language-server: $schema=../../../../../packages/schema/schema/skill.schema.json
+# @metaType skill
+# @version 1.0.0
+- id: skill_emozhiwen
+  element: Normal
+  category: Status
+  power: 0
+  rage: 10
+  accuracy: 100
+  target: opponent
+  effect:
+    - effect_skill_reduce_opponent_atk_1_stage_and_spa_1_stage_if_opponent_has_mark_emoqiyue
+- id: skill_emoqiyue
+  element: Shadow
+  category: Special
+  power: 65
+  rage: 10
+  accuracy: 95
+  target: opponent
+  effect:
+    - effect_skill_add_mark_opponent_emoqiyue
+- id: skill_diyuchongji
+  element: Shadow
+  category: Physical
+  power: 90
+  rage: 20
+  accuracy: 95
+  target: opponent
+  effect:
+    - effect_skill_sure_hit_if_opponent_has_mark_emoqiyue_before_check
+- id: skill_xuweizhihun
+  element: Shadow
+  category: Special
+  power: 75
+  rage: 15
+  accuracy: 50
+  target: opponent
+  effect:
+    - effect_skill_raise_spa_1_stage_on_miss
+- id: skill_diyuzhiyu
+  element: Shadow
+  category: Physical
+  power: 30
+  rage: 20
+  accuracy: 95
+  target: opponent
+  effect:
+    - effect_skill_add_multihit_2_if_opponent_has_mark_emoqiyue
+  multihit: 2
+- id: skill_emozhiai
+  element: Normal
+  category: Status
+  power: 0
+  rage: 10
+  accuracy: 95
+  target: opponent
+  effect:
+    - effect_skill_reduce_opponent_spa_1_stage
+    - effect_skill_add_opponent_rage_10_on_hit
+- id: skill_shouhuzhihun
+  element: Shadow
+  category: Special
+  power: 80
+  rage: 20
+  accuracy: 95
+  target: opponent
+  effect:
+    - effect_skill_heal_self_60_if_hp_lt_opponent_on_hit
+- id: skill_diyuaihao
+  element: Shadow
+  category: Physical
+  power: 85
+  rage: 20
+  accuracy: 95
+  target: opponent
+  effect:
+    - effect_skill_add_mark_opponent_kongju_20_percent_if_opponent_has_mark_emoqiyue
+- id: skill_guduzhihun
+  element: Shadow
+  category: Special
+  power: 85
+  rage: 20
+  accuracy: 95
+  target: opponent
+  effect:
+    - effect_skill_add_crit_rate_30_percent_if_hp_lt_opponent
+- id: skill_diyushenyuan
+  element: Shadow
+  category: Physical
+  power: 90
+  rage: 20
+  accuracy: 95
+  target: opponent
+  effect:
+    - effect_skill_add_power_30_if_opponent_has_mark_emoqiyue
+- id: skill_anyesuohunqu
+  element: Shadow
+  category: Climax
+  power: 165
+  rage: 100
+  accuracy: 100
+  target: opponent
+  effect:
+    - effect_skill_add_mark_opponent_kongju_20_percent
+  sureHit: true
+- id: skill_chongshengzhihun
+  element: Shadow
+  category: Special
+  power: 90
+  rage: 25
+  accuracy: 95
+  target: opponent
+  effect:
+    - effect_skill_heal_self_25_percent_max_hp_if_hp_below_12_5_percent_on_hit
+- id: skill_juewangzhihun
+  element: Shadow
+  category: Special
+  power: 90
+  rage: 20
+  accuracy: 95
+  target: opponent
+  effect:
+    - effect_skill_deal_self_25_percent_max_hp_damage_and_add_rage_35
+- id: skill_taobizhihun
+  element: Shadow
+  category: Special
+  power: 60
+  rage: 15
+  accuracy: 95
+  target: opponent
+  effect:
+    - effect_skill_add_priority_1_if_opponent_has_mark_emoqiyue
+- id: skill_diyupaoxiao
+  element: Shadow
+  category: Physical
+  power: 100
+  rage: 30
+  accuracy: 95
+  target: opponent
+  effect:
+    - effect_skill_increase_damage_50_percent_if_opponent_has_mark_emoqiyue

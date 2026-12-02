@@ -1,3 +1,4 @@
+import { PROTOCOL_VERSION } from '@arcadia-eternity/protocol'
 import { roomFixture, environmentFixture } from './fixtures/rooms'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { createPinia, setActivePinia } from 'pinia'
@@ -77,7 +78,7 @@ import { usePrivateRoomStore } from '../privateRoom'
 let store: ReturnType<typeof usePrivateRoomStore>
 const descriptor = environmentFixture({
   id: 'a'.repeat(64),
-  protocolVersion: 1,
+  protocolVersion: PROTOCOL_VERSION,
   executionPolicy: 'peer',
   peerRevision: 'fixed-peer-revision',
   resourceRevision: 'b'.repeat(64),
@@ -90,7 +91,7 @@ const prepared = {
   content: { species: [], skills: [], marks: [] },
   acceptance: {
     environmentId: descriptor.id,
-    protocolVersion: 1,
+    protocolVersion: PROTOCOL_VERSION,
     resourceRevision: descriptor.resourceRevision,
     peerRevision: descriptor.peerRevision,
     resourcesReady: true,

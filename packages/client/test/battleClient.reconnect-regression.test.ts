@@ -1,3 +1,4 @@
+import { PROTOCOL_VERSION } from '@arcadia-eternity/protocol'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { TimerState, type PlayerTimerState, type TimerConfig } from '@arcadia-eternity/const'
 import { BattleClient } from '../src/client'
@@ -476,7 +477,7 @@ describe('BattleClient command ordering', () => {
     socket.setResponder('startPrivateRoomBattle', start)
     const environment = {
       environmentId: 'a'.repeat(64),
-      protocolVersion: 1 as const,
+      protocolVersion: PROTOCOL_VERSION,
       resourceRevision: 'b'.repeat(64),
       resourcesReady: true,
     }

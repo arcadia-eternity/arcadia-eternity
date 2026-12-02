@@ -290,7 +290,7 @@ const ledger = {
     fields:
       'type lastStateMessage id elementMultipliers individualValueMax enhancementActive allowFaintSwitch showHidden configSystem actionLog status currentPhase currentTurn lastKiller marks victor pendingForcedSwitches pendingFaintSwitch isInitialSwitchPhase petMap skillMap eventSequence sequenceId playerA playerB',
     runtime:
-      'executionBudget battle parent logger phaseManager timerManager transformationSystem emitter rng cancelled _isStarting messageCallbacks waitingResolvers restoredSelection cleanupPromise',
+      'lookupSkill unequippedSkills executionBudget battle parent logger phaseManager timerManager transformationSystem emitter rng cancelled _isStarting messageCallbacks waitingResolvers restoredSelection cleanupPromise',
   },
   Player: {
     ctor: Player,
@@ -306,7 +306,7 @@ const ledger = {
   Pet: {
     ctor: Pet,
     fields:
-      'gender baseCritRate baseAccuracy baseRageObtainEfficiency element isAlive owner marks skills _base appeared lastSkill lastSkillUsedTimes lastUsedSkillElement lastMissedSkillId attributeSystem name id originalSpecies level evs ivs nature natureMultipliers enhancementBonus baseSkills ability emblem weight height maxHp currentAbility currentEmblem',
+      'gender baseCritRate baseAccuracy baseRageObtainEfficiency element isAlive owner marks skills _base appeared attributeSystem name id originalSpecies level evs ivs nature natureMultipliers enhancementBonus baseSkills ability emblem weight height maxHp currentAbility currentEmblem',
     runtime: 'emitter',
   },
   SkillInstance: {
@@ -378,7 +378,6 @@ function set(object: object, fields: Record<string, unknown>) {
 type AttributeSnapshot = ReturnType<AttributeSystem<AttributeData>['exportSnapshotState']>
 
 function validateSnapshotCounts(value: unknown, stateOf: (store: AttributeSystem<AttributeData>) => AttributeSnapshot) {
-  if (value instanceof Pet) requireBattleInteger(value.lastSkillUsedTimes, 'Snapshot consecutive skill uses', 0)
   if (value instanceof BaseSkill || value instanceof SkillInstance)
     validateMultihit(value.multihit, 'Snapshot multihit')
   if (value instanceof BaseMark || value instanceof MarkInstanceImpl)
@@ -733,6 +732,8 @@ export function restoreBattle(input: unknown, catalog: SnapshotCatalog): Battle 
       battle,
       emitter,
       logger: createChildLogger('Battle'),
+      unequippedSkills: new Set([...battle.skillMap.values()].filter(skill => !skill.owner?.skills.includes(skill))),
+      lookupSkill: (id: string) => catalog.resolveContent(`skill:${id}`),
       rng: GameRng.fromState(data.rngState),
       phaseManager: new PhaseManager(battle),
       timerManager: new TimerManager(battle, data.timerConfig),
@@ -779,7 +780,9 @@ export function restoreBattle(input: unknown, catalog: SnapshotCatalog): Battle 
             !targetOwner?.owner ||
             !players.includes(targetOwner.owner) ||
             !targetOwner.owner.team.includes(targetOwner) ||
-            (entity instanceof SkillInstance && !targetOwner.skills.includes(entity)) ||
+            (entity instanceof SkillInstance &&
+              !targetOwner.skills.includes(entity) &&
+              battle.skillMap.get(entity.id) !== entity) ||
             !(source instanceof MarkInstanceImpl) ||
             !owner ||
             !owner.marks.includes(source) ||
@@ -1085,9 +1088,7 @@ function validateSnapshot(input: unknown, catalog: SnapshotCatalog): BattleSnaps
           : []),
       ])
       if (Object.keys(node.fields).some(key => !allowed.has(key))) throw new Error('Unknown snapshot domain field')
-      const optional = new Set(
-        node.kind === 'Pet' ? ['currentAbility', 'currentEmblem', 'lastUsedSkillElement', 'lastMissedSkillId'] : [],
-      )
+      const optional = new Set(node.kind === 'Pet' ? ['currentAbility', 'currentEmblem'] : [])
       if (node.kind === 'Battle') {
         optional.add('individualValueMax')
         optional.add('eventSequence')

@@ -1,0 +1,150 @@
+# yaml-language-server: $schema=../../../../../packages/schema/schema/skill.schema.json
+# @metaType skill
+# @version 1.0.0
+- id: skill_zhangshou
+  element: Fighting
+  category: Special
+  power: 60
+  rage: 5
+  accuracy: 95
+  target: opponent
+  effect:
+    - effect_skill_reduce_opponent_spd_1_stage_5_percent
+- id: skill_shiqieshi
+  element: Fighting
+  category: Status
+  power: 0
+  rage: 10
+  accuracy: 100
+  target: self
+  effect:
+    - effect_skill_add_mark_self_shiqieshi_after_check
+- id: skill_siguta
+  element: Fighting
+  category: Physical
+  power: 80
+  rage: 15
+  accuracy: 95
+  target: opponent
+  effect:
+    - effect_skill_reduce_opponent_def_1_stage_10_percent
+- id: skill_bailietui
+  element: Fighting
+  category: Special
+  power: 25
+  rage: 15
+  accuracy: 95
+  target: opponent
+  multihit:
+    - 3
+    - 5
+- id: skill_lanzu
+  element: Fighting
+  category: Status
+  power: 0
+  rage: 10
+  accuracy: 100
+  target: self
+  effect:
+    - effect_skill_raise_spe_1_stage
+- id: skill_baiguanluo
+  element: Fighting
+  category: Physical
+  power: 65
+  rage: 15
+  accuracy: 95
+  target: opponent
+  effect:
+    - effect_skill_add_power_65_if_weight_above_100
+- id: skill_chenshoushi
+  element: Fighting
+  category: Status
+  power: 0
+  rage: 25
+  accuracy: 100
+  target: self
+  effect:
+    - effect_skill_add_mark_self_chenshoushi_if_first
+- id: skill_tuzhang
+  element: Normal
+  category: Physical
+  power: 90
+  rage: 15
+  accuracy: 95
+  target: opponent
+  effect:
+    - effect_skill_reduce_opponent_def_1_stage_10_percent
+- id: skill_kongshou
+  element: Normal
+  category: Special
+  power: 90
+  rage: 15
+  accuracy: 95
+  target: opponent
+  effect:
+    - effect_skill_reduce_opponent_spd_1_stage_10_percent
+- id: skill_dunjushi
+  element: Fighting
+  category: Status
+  power: 0
+  rage: 25
+  accuracy: 100
+  target: self
+  effect:
+    - effect_skill_add_mark_self_dunjushi_if_first
+- id: skill_lishizhan
+  element: Fighting
+  category: Special
+  power: 100
+  rage: 20
+  accuracy: 95
+  target: opponent
+  ignoreShield: true
+- id: skill_guiwushuang
+  element: Fighting
+  category: Climax
+  power: 160
+  rage: 100
+  accuracy: 100
+  target: opponent
+  effect:
+    - effect_skill_add_mark_self_shanghaizengjia_40_after_check
+  sureHit: true
+- id: skill_lishitu
+  element: Fighting
+  category: Physical
+  power: 100
+  rage: 20
+  accuracy: 100
+  target: opponent
+  effect:
+    - effect_skill_raise_spe_1_stage_20_percent
+  sureHit: true
+- id: skill_chaojibaiguanluo
+  element: Fighting
+  category: Physical
+  power: 70
+  rage: 20
+  accuracy: 95
+  target: opponent
+  effect:
+    - effect_skill_add_power_70_if_weight_above_100
+- id: skill_chaojibailietui
+  element: Fighting
+  category: Special
+  power: 30
+  rage: 20
+  accuracy: 95
+  target: opponent
+  multihit:
+    - 3
+    - 5
+- id: skill_wushuangshi
+  element: Normal
+  category: Status
+  power: 0
+  rage: 20
+  accuracy: 100
+  target: self
+  effect:
+    - effect_skill_add_mark_self_wushuangshi_after_check

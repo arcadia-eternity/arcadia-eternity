@@ -1,0 +1,96 @@
+# yaml-language-server: $schema=../../../../../packages/schema/schema/presentation.schema.json
+- id: species.pet_anyite
+  target:
+    kind: species
+    id: pet_anyite
+  icon: icon:pet_anyite
+  portrait: portrait:pet_anyite
+  battle:
+    renderer: seer2-swf
+    source: swf:pet_anyite
+    fallback: portrait:pet_anyite
+  cry: petSound:num:95
+- id: skills.skill_kongjuzhinian
+  target:
+    kind: skills
+    id: skill_kongjuzhinian
+  sfx: skillSound:01_2_002
+  vfx: skillVfx:13_2_001
+- id: skills.skill_yingren
+  target:
+    kind: skills
+    id: skill_yingren
+  sfx: skillSound:01_1_003
+  vfx: skillVfx:13_1_001
+- id: skills.skill_heian
+  target:
+    kind: skills
+    id: skill_heian
+  sfx: skillSound:01_3_002
+  vfx: skillVfx:13_3_001
+- id: skills.skill_anyingzhiguang
+  target:
+    kind: skills
+    id: skill_anyingzhiguang
+  sfx: skillSound:01_2_003
+  vfx: skillVfx:13_2_003
+- id: skills.skill_pojian
+  target:
+    kind: skills
+    id: skill_pojian
+  sfx: skillSound:01_1_003
+  vfx: skillVfx:13_3_002
+- id: skills.skill_huianxiezouqu
+  target:
+    kind: skills
+    id: skill_huianxiezouqu
+  sfx: skill:skill_huianxiezouqu
+  vfx: skillVfx:01_1_001
+- id: skills.skill_anyingzhiwu
+  target:
+    kind: skills
+    id: skill_anyingzhiwu
+  sfx: skillSound:01_3_002
+  vfx: skillVfx:13_2_001
+- id: skills.skill_anyinglingyu
+  target:
+    kind: skills
+    id: skill_anyinglingyu
+  sfx: skillSound:01_3_001
+  vfx: skillVfx:13_3_001
+- id: skills.skill_xieniu
+  target:
+    kind: skills
+    id: skill_xieniu
+  sfx: skillSound:01_2_003
+  vfx: skillVfx:13_3_003
+- id: marks.mark_kongjuzhinian
+  target:
+    kind: marks
+    id: mark_kongjuzhinian
+  icon: mark:mark_kongjuzhinian
+- id: marks.mark_anyingzhiguang
+  target:
+    kind: marks
+    id: mark_anyingzhiguang
+  icon: mark:mark_anyingzhiguang
+- id: marks.mark_anzhilingyu
+  target:
+    kind: marks
+    id: mark_anzhilingyu
+  icon: mark:mark_anzhilingyu
+- id: marks.mark_anyinglingyu
+  target:
+    kind: marks
+    id: mark_anyinglingyu
+  icon: mark:mark_anyinglingyu
+- id: marks.mark_ability_anying
+  target:
+    kind: marks
+    id: mark_ability_anying
+  icon: mark:default-ability
+- id: marks.mark_emblem_anying
+  target:
+    kind: marks
+    id: mark_emblem_anying
+  icon: mark:default-emblem

@@ -1,0 +1,155 @@
+# yaml-language-server: $schema=../../../../../packages/schema/schema/skill.schema.json
+# @metaType skill
+# @version 1.0.0
+- id: skill_qimen
+  element: Normal
+  category: Status
+  power: 0
+  rage: 10
+  accuracy: 100
+  target: self
+  sureHit: false
+  effect:
+    - effect_skill_raise_atk_1_stage
+- id: skill_zhengqipenfa
+  element: Wind
+  category: Special
+  power: 65
+  rage: 10
+  accuracy: 95
+  target: opponent
+  sureHit: false
+  effect:
+    - effect_skill_add_vapor_to_hit_target
+- id: skill_zhengqihuishou
+  element: Wind
+  category: Physical
+  power: 80
+  rage: 15
+  accuracy: 95
+  target: opponent
+  sureHit: false
+  effect:
+    - effect_skill_exchange_hit_target_vapor_for_condensate
+- id: skill_shuiqizhengfa
+  element: Wind
+  category: Special
+  power: 90
+  rage: 20
+  accuracy: 95
+  target: opponent
+  sureHit: false
+  effect:
+    - effect_skill_spend_1_condensate_for_50_power
+- id: skill_qifa
+  element: Wind
+  category: Status
+  power: 0
+  rage: 10
+  accuracy: 100
+  target: self
+  sureHit: false
+  effect:
+    - effect_skill_raise_spa_1_stage
+- id: skill_zhengqifengbao
+  element: Wind
+  category: Special
+  power: 85
+  rage: 20
+  accuracy: 95
+  target: opponent
+  sureHit: false
+  effect:
+    - effect_skill_add_25_damage_per_target_vapor
+- id: skill_baiseqiwu
+  element: Normal
+  category: Physical
+  power: 95
+  rage: 25
+  accuracy: 95
+  target: opponent
+  sureHit: false
+  effect:
+    - effect_skill_reduce_opponent_spe_1_stage_20_percent
+- id: skill_huiseqiwu
+  element: Wind
+  category: Status
+  power: 0
+  rage: 15
+  accuracy: 95
+  target: opponent
+  sureHit: false
+  effect:
+    - effect_skill_reduce_target_accuracy_15_for_5_turns
+- id: skill_zhengqiguantong
+  element: Wind
+  category: Status
+  power: 0
+  rage: 10
+  accuracy: 100
+  target: self
+  sureHit: false
+  effect:
+    - effect_skill_raise_atk_1_stage
+    - effect_skill_spend_opponent_vapor_for_def_1_stage
+- id: skill_shuiqiguantong
+  element: Wind
+  category: Status
+  power: 0
+  rage: 10
+  accuracy: 100
+  target: self
+  sureHit: true
+  effect:
+    - effect_skill_raise_spa_1_stage
+    - effect_skill_spend_condensate_for_spd_1_stage
+- id: skill_mokeqibao
+  element: Wind
+  category: Climax
+  power: 160
+  rage: 100
+  accuracy: 100
+  target: opponent
+  sureHit: true
+  effect:
+    - effect_skill_reduce_opponent_spe_1_stage_20_percent
+- id: skill_zhengqibaofa
+  element: Wind
+  category: Special
+  power: 70
+  rage: 20
+  accuracy: 95
+  target: opponent
+  sureHit: false
+  effect:
+    - effect_skill_add_2_vapor_to_hit_target
+- id: skill_zhengqixihui
+  element: Normal
+  category: Physical
+  power: 85
+  rage: 20
+  accuracy: 95
+  target: opponent
+  sureHit: false
+  effect:
+    - effect_skill_exchange_2_hit_target_vapor_for_condensate
+- id: skill_shuiqishengtian
+  element: Wind
+  category: Special
+  power: 100
+  rage: 25
+  accuracy: 95
+  target: opponent
+  sureHit: false
+  effect:
+    - effect_skill_spend_2_condensate_for_75_power
+- id: skill_shuiqihushen
+  element: Wind
+  category: Status
+  power: 0
+  rage: 20
+  accuracy: 100
+  target: self
+  sureHit: false
+  effect:
+    - effect_skill_heal_25_percent_max_hp_plus_20_per_condensate

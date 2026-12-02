@@ -1,0 +1,64 @@
+# yaml-language-server: $schema=../../../../../packages/schema/schema/mark.schema.json
+# @metaType mark
+# @version 1.0.0
+- id: mark_youling
+  effect: []
+  config:
+    duration: -1
+    persistent: true
+    stackable: true
+    stackStrategy: stack
+    maxStacks: 99
+    destroyable: true
+    keepOnSwitchOut: true
+    defaultStacks: 1
+- id: mark_kuanghuanshike
+  effect:
+    - effect_mark_summon_surge_apply_evasion_100_free_non_climax_and_attack_priority_1
+    - effect_mark_set_strike_minimum_type_multiplier_1
+  config:
+    duration: 1
+    persistent: false
+    stackable: true
+    stackStrategy: refresh
+    maxStacks: 1
+    destroyable: true
+    keepOnSwitchOut: false
+    durationClock:
+      kind: globalRound
+      start: nextRound
+- id: mark_yanhuizhongjie
+  effect:
+    - effect_mark_heal_self_13_percent_max_hp_on_turn_end
+  config:
+    duration: 3
+    persistent: false
+    stackable: true
+    stackStrategy: refresh
+    maxStacks: 1
+    destroyable: true
+    keepOnSwitchOut: false
+    durationClock:
+      kind: globalRound
+- id: mark_ability_kuanghuan
+  config:
+    persistent: true
+    stackable: false
+    stackStrategy: extend
+    destroyable: false
+    keepOnSwitchOut: true
+  tags:
+    - ability
+  effect:
+    - effect_ability_spend_11_summon_reserve_after_hits_to_enter_surge
+- id: mark_emblem_zhaohuan
+  config:
+    persistent: true
+    stackable: false
+    stackStrategy: extend
+    destroyable: true
+    keepOnSwitchOut: true
+  tags:
+    - emblem
+  effect:
+    - effect_emblem_add_one_summon_reserve_to_pending_grant

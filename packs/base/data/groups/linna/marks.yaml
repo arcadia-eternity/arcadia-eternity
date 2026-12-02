@@ -1,0 +1,67 @@
+# yaml-language-server: $schema=../../../../../packages/schema/schema/mark.schema.json
+# @metaType mark
+# @version 1.0.0
+- id: mark_hanshuangpingzhang
+  config:
+    persistent: false
+    stackable: false
+    stackStrategy: refresh
+    destroyable: true
+    duration: 1
+    keepOnSwitchOut: true
+  tags: []
+  effect:
+    - effect_mark_block_climax_damage
+- id: mark_lache
+  config:
+    persistent: true
+    stackable: true
+    stackStrategy: max
+    destroyable: true
+    maxStacks: 114514
+    keepOnSwitchOut: true
+  tags: []
+  effect:
+    - effect_mark_reduce_speed_with_stack
+- id: mark_anhunqu
+  config:
+    durationClock: { kind: globalRound, start: nextRound }
+    persistent: false
+    stackable: true
+    stackStrategy: refresh
+    destroyable: true
+    duration: 1
+    keepOnSwitchOut: false
+  effect:
+    - effect_mark_clear_rage_on_turn_start
+- id: mark_shuanghunxuanlv
+  config:
+    persistent: false
+    stackable: true
+    stackStrategy: refresh
+    destroyable: true
+    duration: 3
+    keepOnSwitchOut: false
+  tags: []
+  effect:
+    - effect_mark_clear_rage_on_switch_out
+- id: mark_ability_gugao
+  config:
+    persistent: true
+    stackable: false
+    stackStrategy: extend
+    destroyable: false
+    keepOnSwitchOut: true
+  tags: [ability]
+  effect:
+    - effect_ability_gugao_prevent_rage_when_opponent_use_skill
+- id: mark_emblem_anhun
+  config:
+    persistent: true
+    stackable: false
+    stackStrategy: extend
+    destroyable: true
+    keepOnSwitchOut: true
+  tags: [emblem]
+  effect:
+    - effect_emblem_climax_damage_boost_10_percent

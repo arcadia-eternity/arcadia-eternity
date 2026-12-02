@@ -1,3 +1,4 @@
+import { PROTOCOL_VERSION } from '@arcadia-eternity/protocol'
 vi.mock('@/bootstrap/deployment', () => ({
   getBackendOrigin: () => 'http://localhost:8102',
   canSelectBackend: () => true,
@@ -15,7 +16,7 @@ const profile = { id: 'profile', name: 'Player' }
 const info: ServerInfo = {
   serverId: 'shared-id',
   bootId: 'same-boot',
-  protocolVersion: 1,
+  protocolVersion: PROTOCOL_VERSION,
   authModes: ['guest', 'account'],
   accountProviders: ['github', 'email'],
 }

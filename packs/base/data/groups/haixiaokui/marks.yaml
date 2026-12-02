@@ -1,0 +1,100 @@
+# yaml-language-server: $schema=../../../../../packages/schema/schema/mark.schema.json
+# @metaType mark
+# @version 1.0.0
+- id: mark_liujitaifeng
+  effect: []
+  config:
+    duration: -1
+    maxStacks: 1
+    stackable: true
+    stackStrategy: refresh
+    destroyable: true
+    keepOnSwitchOut: false
+- id: mark_bajitaifeng
+  effect: []
+  config:
+    duration: -1
+    maxStacks: 1
+    stackable: true
+    stackStrategy: refresh
+    destroyable: true
+    keepOnSwitchOut: false
+- id: mark_shijitaifeng
+  effect: []
+  config:
+    duration: -1
+    maxStacks: 1
+    stackable: true
+    stackStrategy: refresh
+    destroyable: true
+    keepOnSwitchOut: false
+- id: mark_shierjitaifeng
+  effect: []
+  config:
+    duration: -1
+    maxStacks: 1
+    stackable: true
+    stackStrategy: refresh
+    destroyable: true
+    keepOnSwitchOut: false
+- id: mark_shisijitaifeng
+  effect: []
+  config:
+    duration: -1
+    maxStacks: 1
+    stackable: true
+    stackStrategy: refresh
+    destroyable: true
+    keepOnSwitchOut: false
+- id: mark_shiliujitaifeng
+  effect: []
+  config:
+    duration: -1
+    maxStacks: 1
+    stackable: true
+    stackStrategy: refresh
+    destroyable: true
+    keepOnSwitchOut: false
+- id: mark_shibajitaifeng
+  effect: []
+  config:
+    duration: -1
+    maxStacks: 1
+    stackable: true
+    stackStrategy: refresh
+    destroyable: true
+    keepOnSwitchOut: false
+- id: mark_wufeng
+  effect:
+    - effect_mark_remove_wufeng_when_typhoon_used
+    - effect_mark_prevent_both_sides_crit
+  config:
+    duration: -1
+    maxStacks: 1
+    stackable: true
+    stackStrategy: refresh
+    destroyable: true
+    keepOnSwitchOut: false
+- id: mark_ability_fengnu
+  config:
+    persistent: true
+    stackable: false
+    stackStrategy: extend
+    destroyable: false
+    keepOnSwitchOut: true
+  tags:
+    - ability
+  effect:
+    - effect_ability_add_rage_5_on_attack_hit_if_any_forecast_typhoon
+- id: mark_emblem_fengsu_low_speed
+  config:
+    persistent: true
+    stackable: false
+    stackStrategy: extend
+    destroyable: true
+    keepOnSwitchOut: true
+  tags:
+    - emblem
+  effect:
+    - effect_emblem_evaluate_speed_bonus_35_when_slower_before_sort
+    - effect_emblem_bind_speed_bonus_from_sort_until_turn_end

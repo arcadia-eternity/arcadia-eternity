@@ -1,0 +1,134 @@
+# yaml-language-server: $schema=../../../../../packages/schema/schema/skill.schema.json
+# @metaType skill
+# @version 1.0.0
+- id: skill_zuzhoubengdai
+  element: Psychic
+  category: Physical
+  power: 65
+  rage: 10
+  accuracy: 95
+  target: opponent
+  effect:
+    - effect_skill_record_consecutive_attempts
+    - effect_skill_record_previous_missed_skill
+    - effect_skill_reduce_opponent_def_1_stage_after_repeated_use_without_miss
+- id: skill_bengdaichanrao
+  element: Psychic
+  category: Physical
+  power: 75
+  rage: 15
+  accuracy: 95
+  target: opponent
+  effect:
+    - effect_skill_record_consecutive_attempts
+    - effect_skill_record_previous_missed_skill
+    - effect_skill_reduce_opponent_spe_1_stage_after_repeated_use_without_miss
+- id: skill_jianrenbengdai
+  element: Psychic
+  category: Status
+  power: 0
+  rage: 20
+  accuracy: 100
+  target: self
+  effect:
+    - effect_skill_raise_def_1_stage
+    - effect_skill_raise_spd_1_stage
+- id: skill_bengdaitishen
+  element: Psychic
+  category: Status
+  power: 0
+  rage: 0
+  accuracy: 95
+  target: self
+  effect:
+    - effect_skill_add_mark_self_bengdaitishen_on_hit
+- id: skill_zuzhouzhichu
+  element: Psychic
+  category: Special
+  power: 100
+  rage: 20
+  accuracy: 90
+  target: opponent
+  effect:
+    - effect_skill_reduce_opponent_spd_1_stage_10_percent
+- id: skill_abuzuzhou
+  element: Psychic
+  category: Status
+  power: 0
+  rage: 15
+  accuracy: 95
+  target: opponent
+  effect:
+    - effect_skill_add_mark_opponent_zuzhou_on_hit
+- id: skill_beishangfanji
+  element: Normal
+  category: Physical
+  power: 110
+  rage: 20
+  accuracy: 95
+  target: opponent
+  priority: -1
+- id: skill_tongkuzhichu
+  element: Psychic
+  category: Special
+  power: 120
+  rage: 30
+  accuracy: 95
+  target: opponent
+  effect:
+    - effect_skill_reduce_opponent_spd_1_stage_10_percent
+- id: skill_bengdaisuojin
+  element: Psychic
+  category: Physical
+  power: 130
+  rage: 35
+  accuracy: 95
+  target: opponent
+  effect:
+    - effect_skill_reduce_opponent_def_1_stage_10_percent
+- id: skill_abuzhiyuan
+  element: Psychic
+  category: Climax
+  power: 100
+  rage: 100
+  accuracy: 100
+  target: opponent
+  effect:
+    - effect_skill_add_mark_self_abuzhiyuan_after_check
+  sureHit: true
+- id: skill_abuhaoku
+  element: Psychic
+  category: Status
+  power: 0
+  rage: 0
+  accuracy: 100
+  target: self
+  effect:
+    - effect_skill_add_mark_self_xinlingzhiyue_after_check
+- id: skill_juewangzhichu
+  element: Psychic
+  category: Special
+  power: 140
+  rage: 40
+  accuracy: 95
+  target: opponent
+  effect:
+    - effect_skill_reduce_opponent_spd_1_stage_10_percent
+- id: skill_juewangbengdai
+  element: Psychic
+  category: Physical
+  power: 140
+  rage: 40
+  accuracy: 95
+  target: opponent
+  effect:
+    - effect_skill_reduce_opponent_def_1_stage_10_percent
+- id: skill_yuanqixiaosan
+  element: Psychic
+  category: Status
+  power: 0
+  rage: 0
+  accuracy: 100
+  target: opponent
+  effect:
+    - effect_skill_consume_abuzhiyuan_deal_100_effect_damage_ignoring_shields

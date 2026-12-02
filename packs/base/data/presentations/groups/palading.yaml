@@ -1,0 +1,158 @@
+# yaml-language-server: $schema=../../../../../packages/schema/schema/presentation.schema.json
+- id: species.pet_palading
+  target:
+    kind: species
+    id: pet_palading
+  icon: icon:pet_palading
+  portrait: portrait:pet_palading
+  battle:
+    renderer: seer2-swf
+    source: swf:pet_palading
+    fallback: portrait:pet_palading
+  cry: petSound:num:250
+- id: skills.skill_zhengyizhihuo
+  target:
+    kind: skills
+    id: skill_zhengyizhihuo
+  sfx: skillSound:12_3_002
+  vfx: skillVfx:12_3_001
+- id: skills.skill_shengguangzhiming
+  target:
+    kind: skills
+    id: skill_shengguangzhiming
+  sfx: skillSound:12_1_003
+  vfx: skillVfx:12_1_001
+- id: skills.skill_shiziguangchong
+  target:
+    kind: skills
+    id: skill_shiziguangchong
+  sfx: skillSound:12_2_001
+  vfx: skillVfx:12_2_001
+- id: skills.skill_chengjiezhiguang
+  target:
+    kind: skills
+    id: skill_chengjiezhiguang
+  sfx: skillSound:12_1_003
+  vfx: skillVfx:12_1_001
+- id: skills.skill_bihuzhihuo
+  target:
+    kind: skills
+    id: skill_bihuzhihuo
+  sfx: skillSound:12_3_002
+  vfx: skillVfx:12_3_001
+- id: skills.skill_shengguangxili
+  target:
+    kind: skills
+    id: skill_shengguangxili
+  sfx: skillSound:12_1_002
+  vfx: skillVfx:12_1_001
+- id: skills.skill_gongzhengguangchong
+  target:
+    kind: skills
+    id: skill_gongzhengguangchong
+  sfx: skillSound:12_2_001
+  vfx: skillVfx:12_2_001
+- id: skills.skill_fuchouguangchong
+  target:
+    kind: skills
+    id: skill_fuchouguangchong
+  sfx: skillSound:12_2_002
+  vfx: skillVfx:12_2_001
+- id: skills.skill_zhengfazhihuo
+  target:
+    kind: skills
+    id: skill_zhengfazhihuo
+  sfx: skillSound:12_3_001
+  vfx: skillVfx:12_3_001
+- id: skills.skill_shengyouzhihuo
+  target:
+    kind: skills
+    id: skill_shengyouzhihuo
+  sfx: skillSound:12_3_003
+  vfx: skillVfx:12_3_001
+- id: skills.skill_rongyaodeshengzhan
+  target:
+    kind: skills
+    id: skill_rongyaodeshengzhan
+  sfx: skill:skill_rongyaodeshengzhan
+  vfx: skillVfx:12_1_001
+- id: skills.skill_shimingzhihuo
+  target:
+    kind: skills
+    id: skill_shimingzhihuo
+  sfx: skillSound:12_3_003
+  vfx: skillVfx:12_3_001
+- id: skills.skill_shenpanguangchong
+  target:
+    kind: skills
+    id: skill_shenpanguangchong
+  sfx: skillSound:12_2_001
+  vfx: skillVfx:12_2_002
+- id: skills.skill_zhengjiuzhihuo
+  target:
+    kind: skills
+    id: skill_zhengjiuzhihuo
+  sfx: skillSound:12_3_002
+  vfx: skillVfx:12_3_001
+- id: skills.skill_jiushuzhihuo
+  target:
+    kind: skills
+    id: skill_jiushuzhihuo
+  sfx: skillSound:12_3_003
+  vfx: skillVfx:12_3_003
+- id: marks.mark_shensheng
+  target:
+    kind: marks
+    id: mark_shensheng
+  icon: mark:mark_shensheng
+- id: marks.mark_bihu
+  target:
+    kind: marks
+    id: mark_bihu
+  icon: mark:mark_bihu
+- id: marks.mark_shengyou
+  target:
+    kind: marks
+    id: mark_shengyou
+  icon: mark:mark_shengyou
+- id: marks.mark_gongzheng
+  target:
+    kind: marks
+    id: mark_gongzheng
+  icon: mark:mark_gongzheng
+- id: marks.mark_zhengfa
+  target:
+    kind: marks
+    id: mark_zhengfa
+  icon: mark:mark_zhengfa
+- id: marks.mark_mingshi
+  target:
+    kind: marks
+    id: mark_mingshi
+  icon: mark:default-inc
+- id: marks.mark_jiushu
+  target:
+    kind: marks
+    id: mark_jiushu
+  icon: mark:mark_jiushu
+- id: marks.mark_ability_shensheng
+  target:
+    kind: marks
+    id: mark_ability_shensheng
+  icon: mark:default-ability
+- id: marks.mark_emblem_bihu
+  target:
+    kind: marks
+    id: mark_emblem_bihu
+  icon: mark:default-emblem
+- id: species.pet_pala
+  target:
+    kind: species
+    id: pet_pala
+  icon: icon:pet_pala
+  portrait: portrait:pet_pala
+  battle:
+    renderer: seer2-swf
+    source: swf:pet_pala
+    fallback: portrait:pet_pala
+  cry: petSound:num:249

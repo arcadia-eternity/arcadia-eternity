@@ -1,0 +1,39 @@
+# yaml-language-server: $schema=../../../../../packages/schema/schema/mark.schema.json
+# @metaType mark
+# @version 1.0.0
+- id: mark_liushuiquan
+  effect:
+    - effect_mark_add_30_evasion_and_remove_critical_stance
+  config:
+    duration: -1
+    persistent: true
+    keepOnSwitchOut: false
+- id: mark_jiliuquan
+  effect:
+    - effect_mark_add_30_crit_rate_and_remove_evasive_stance
+  config:
+    duration: -1
+    persistent: true
+    keepOnSwitchOut: false
+- id: mark_ability_liushui_spa_damage
+  config:
+    persistent: true
+    stackable: false
+    stackStrategy: extend
+    destroyable: false
+    keepOnSwitchOut: true
+  tags:
+    - ability
+  effect:
+    - effect_ability_increase_special_damage_10_percent_with_evasive_stance
+- id: mark_emblem_jiliu
+  config:
+    persistent: true
+    stackable: false
+    stackStrategy: extend
+    destroyable: true
+    keepOnSwitchOut: true
+  tags:
+    - emblem
+  effect:
+    - effect_emblem_increase_physical_damage_10_percent_with_evasive_stance

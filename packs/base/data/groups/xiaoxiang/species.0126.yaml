@@ -1,0 +1,117 @@
+- id: pet_xiaoxiang
+  num: 274
+  element: Normal
+  baseStats:
+    hp: 90
+    atk: 110
+    def: 115
+    spa: 125
+    spd: 120
+    spe: 113
+  heightRange:
+    - 12
+    - 17
+  weightRange:
+    - 18
+    - 23
+  learnable_skills:
+    - skill_id: skill_zhuangji
+      level: 1
+      hidden: false
+    - skill_id: skill_zhongji
+      level: 5
+      hidden: false
+    - skill_id: skill_wengu
+      level: 9
+      hidden: false
+    - skill_id: skill_tianjiaxiangjiao
+      level: 14
+      hidden: false
+    - skill_id: skill_xiangjiaohuti
+      level: 19
+      hidden: false
+    - skill_id: skill_lingqiaogongji
+      level: 24
+      hidden: false
+  ability:
+    - mark_ability_tanji
+  emblem:
+    - mark_emblem_tanxing
+  genderRatio:
+    - 5
+    - 5
+- id: pet_xiangpishenjun
+  num: 275
+  element: Normal
+  baseStats:
+    hp: 180
+    atk: 160
+    def: 165
+    spa: 175
+    spd: 170
+    spe: 158
+  heightRange:
+    - 49
+    - 54
+  weightRange:
+    - 40
+    - 45
+  learnable_skills:
+    - skill_id: skill_zhuangji
+      level: 1
+      hidden: false
+    - skill_id: skill_zhongji
+      level: 5
+      hidden: false
+    - skill_id: skill_wengu
+      level: 9
+      hidden: false
+    - skill_id: skill_tianjiaxiangjiao
+      level: 14
+      hidden: false
+    - skill_id: skill_xiangjiaohuti
+      level: 19
+      hidden: false
+    - skill_id: skill_lingqiaogongji
+      level: 24
+      hidden: false
+    - skill_id: skill_xiangjiaojiejie
+      level: 29
+      hidden: false
+    - skill_id: skill_tanlijiacheng
+      level: 34
+      hidden: false
+    - skill_id: skill_zhiyuxiangjiao
+      level: 39
+      hidden: false
+    - skill_id: skill_xiangpica
+      level: 44
+      hidden: false
+    - skill_id: skill_qusedanji
+      level: 49
+      hidden: false
+    - skill_id: skill_qianglifantan
+      level: 54
+      hidden: false
+    - skill_id: skill_kongbaishijie
+      level: 60
+      hidden: false
+    - skill_id: skill_gaodanxiangjiao
+      level: 60
+      hidden: true
+    - skill_id: skill_cachugongji
+      level: 60
+      hidden: true
+    - skill_id: skill_huifuxiangjiao
+      level: 60
+      hidden: true
+    - skill_id: skill_xiangpizhongchui
+      level: 60
+      hidden: true
+  ability:
+    - mark_ability_tanji
+  emblem:
+    - mark_emblem_tanxing
+  genderRatio:
+    - 5
+    - 5

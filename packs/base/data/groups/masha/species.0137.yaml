@@ -1,0 +1,165 @@
+- id: pet_masha
+  num: 298
+  element: Dragon
+  baseStats:
+    hp: 84
+    atk: 113
+    def: 111
+    spa: 120
+    spd: 113
+    spe: 108
+  heightRange:
+    - 24
+    - 29
+  weightRange:
+    - 11
+    - 16
+  learnable_skills:
+    - skill_id: skill_chongzhuang
+      level: 1
+      hidden: false
+    - skill_id: skill_nuzhua
+      level: 5
+      hidden: false
+    - skill_id: skill_jiliu
+      level: 10
+      hidden: false
+    - skill_id: skill_weiya
+      level: 14
+      hidden: false
+    - skill_id: skill_shuidun
+      level: 21
+      hidden: false
+  ability:
+    - mark_ability_qianzhi
+  emblem:
+    - mark_emblem_shuixing
+  genderRatio:
+    - 10
+    - 0
+- id: pet_mashadi
+  num: 299
+  element: Dragon
+  baseStats:
+    hp: 124
+    atk: 143
+    def: 136
+    spa: 150
+    spd: 138
+    spe: 133
+  heightRange:
+    - 55
+    - 60
+  weightRange:
+    - 44
+    - 48
+  learnable_skills:
+    - skill_id: skill_chongzhuang
+      level: 1
+      hidden: false
+    - skill_id: skill_nuzhua
+      level: 5
+      hidden: false
+    - skill_id: skill_jiliu
+      level: 10
+      hidden: false
+    - skill_id: skill_weiya
+      level: 14
+      hidden: false
+    - skill_id: skill_shuidun
+      level: 21
+      hidden: false
+    - skill_id: skill_yongdong
+      level: 26
+      hidden: false
+    - skill_id: skill_shuilongmingjiao
+      level: 31
+      hidden: false
+    - skill_id: skill_longzhitupo
+      level: 36
+      hidden: false
+    - skill_id: skill_zhiyuzhiquan
+      level: 41
+      hidden: false
+  ability:
+    - mark_ability_qianzhi
+  emblem:
+    - mark_emblem_shuixing
+  genderRatio:
+    - 10
+    - 0
+- id: pet_mashaladi
+  num: 300
+  element: Dragon
+  baseStats:
+    hp: 184
+    atk: 173
+    def: 161
+    spa: 180
+    spd: 163
+    spe: 158
+  heightRange:
+    - 93
+    - 99
+  weightRange:
+    - 77
+    - 82
+  learnable_skills:
+    - skill_id: skill_chongzhuang
+      level: 1
+      hidden: false
+    - skill_id: skill_nuzhua
+      level: 5
+      hidden: false
+    - skill_id: skill_jiliu
+      level: 10
+      hidden: false
+    - skill_id: skill_weiya
+      level: 14
+      hidden: false
+    - skill_id: skill_shuidun
+      level: 21
+      hidden: false
+    - skill_id: skill_yongdong
+      level: 26
+      hidden: false
+    - skill_id: skill_shuilongmingjiao
+      level: 31
+      hidden: false
+    - skill_id: skill_longzhitupo
+      level: 36
+      hidden: false
+    - skill_id: skill_zhiyuzhiquan
+      level: 41
+      hidden: false
+    - skill_id: skill_longmingji
+      level: 46
+      hidden: false
+    - skill_id: skill_fenghuiluzhuan
+      level: 51
+      hidden: false
+    - skill_id: skill_longzhen
+      level: 56
+      hidden: false
+    - skill_id: skill_canglanmeilongjuan
+      level: 60
+      hidden: false
+    - skill_id: skill_longzhicangqiong
+      level: 60
+      hidden: true
+    - skill_id: skill_meilongzhuiji
+      level: 60
+      hidden: true
+    - skill_id: skill_shuilongdeweiji
+      level: 60
+      hidden: true
+    - skill_id: skill_shuilongdenutao
+      level: 60
+      hidden: true
+  ability:
+    - mark_ability_qianzhi
+  emblem:
+    - mark_emblem_shuixing
+  genderRatio:
+    - 10
+    - 0

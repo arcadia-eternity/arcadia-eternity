@@ -1,0 +1,117 @@
+- id: pet_haixiaokui
+  num: 253
+  element: Wind
+  baseStats:
+    hp: 87
+    atk: 125
+    def: 116
+    spa: 130
+    spd: 114
+    spe: 113
+  heightRange:
+    - 10
+    - 15
+  weightRange:
+    - 5
+    - 10
+  learnable_skills:
+    - skill_id: skill_chongzhuang
+      level: 1
+      hidden: false
+    - skill_id: skill_zhongji
+      level: 5
+      hidden: false
+    - skill_id: skill_shunfeng
+      level: 9
+      hidden: false
+    - skill_id: skill_taifengyubao
+      level: 13
+      hidden: false
+    - skill_id: skill_liujitaifeng
+      level: 18
+      hidden: false
+    - skill_id: skill_fengzhiwu
+      level: 23
+      hidden: false
+  ability:
+    - mark_ability_fengnu
+  emblem:
+    - mark_emblem_fengsu_low_speed
+  genderRatio:
+    - 10
+    - 0
+- id: pet_haikui
+  num: 254
+  element: Wind
+  baseStats:
+    hp: 177
+    atk: 170
+    def: 161
+    spa: 180
+    spd: 159
+    spe: 163
+  heightRange:
+    - 71
+    - 76
+  weightRange:
+    - 24
+    - 29
+  learnable_skills:
+    - skill_id: skill_chongzhuang
+      level: 1
+      hidden: false
+    - skill_id: skill_zhongji
+      level: 5
+      hidden: false
+    - skill_id: skill_shunfeng
+      level: 9
+      hidden: false
+    - skill_id: skill_taifengyubao
+      level: 13
+      hidden: false
+    - skill_id: skill_liujitaifeng
+      level: 18
+      hidden: false
+    - skill_id: skill_fengzhiwu
+      level: 23
+      hidden: false
+    - skill_id: skill_bajitaifeng
+      level: 28
+      hidden: false
+    - skill_id: skill_nifeng_wind
+      level: 33
+      hidden: false
+    - skill_id: skill_shijitaifeng
+      level: 38
+      hidden: false
+    - skill_id: skill_fengzhongchuanxing
+      level: 43
+      hidden: false
+    - skill_id: skill_shierjitaifeng
+      level: 48
+      hidden: false
+    - skill_id: skill_taifengzhizai
+      level: 53
+      hidden: false
+    - skill_id: skill_shibajitaifeng
+      level: 60
+      hidden: false
+    - skill_id: skill_wufeng_wind
+      level: 60
+      hidden: true
+    - skill_id: skill_shisijitaifeng
+      level: 60
+      hidden: true
+    - skill_id: skill_taifengzhifu
+      level: 60
+      hidden: true
+    - skill_id: skill_shiliujitaifeng
+      level: 60
+      hidden: true
+  ability:
+    - mark_ability_fengnu
+  emblem:
+    - mark_emblem_fengsu_low_speed
+  genderRatio:
+    - 10
+    - 0

@@ -1,0 +1,48 @@
+# yaml-language-server: $schema=../../../../../packages/schema/schema/mark.schema.json
+# @metaType mark
+# @version 1.0.0
+- id: mark_houkongfan
+  config:
+    duration: 2
+    persistent: false
+    maxStacks: 1
+    stackable: true
+    stackStrategy: refresh
+    destroyable: true
+    keepOnSwitchOut: true
+  effect:
+    - effect_mark_evade_physical_attacks
+    - effect_mark_double_special_damage_taken
+- id: mark_xingzhihui
+  config:
+    durationClock: { kind: petAction, bind: owner }
+    duration: 5
+    persistent: false
+    maxStacks: 100
+    stackable: true
+    stackStrategy: replace
+    destroyable: true
+    keepOnSwitchOut: true
+  effect:
+    - effect_mark_increase_skill_trigger_rate_with_stack
+- id: mark_ability_pianxie
+  config:
+    persistent: true
+    stackable: false
+    stackStrategy: extend
+    destroyable: false
+    keepOnSwitchOut: true
+  tags: [ability]
+  effect:
+    - effect_ability_reduce_physical_damage_30_percent
+    - effect_ability_increase_special_damage_taken_15_percent
+- id: mark_emblem_huizhi
+  config:
+    persistent: true
+    stackable: false
+    stackStrategy: extend
+    destroyable: true
+    keepOnSwitchOut: true
+  tags: [emblem]
+  effect:
+    - effect_emblem_increase_skill_trigger_rate_5_percent

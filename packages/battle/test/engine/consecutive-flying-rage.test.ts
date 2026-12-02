@@ -1,4 +1,4 @@
-import { ConsecutiveFlyingRageEffects } from '../../../../packs/base/src/effects/consecutive-flying-rage.effect'
+import { ConsecutiveFlyingRageEffects } from '../../../../packs/base/src/effects/groups/feiya/consecutive-flying-rage.effect'
 import { afterEach, beforeAll, expect, it } from 'vitest'
 import {
   effectAuthoring,
@@ -85,11 +85,10 @@ function fixture() {
 }
 it('first flying use does not award rage; subsequent distinct flying skills do', () => {
   const f = fixture()
-  expect(f.run().previousSkillElement).toBeUndefined()
+  f.run()
   expect(f.a.currentRage).toBe(0)
-  expect(f.run(f.context(f.otherFly)).previousSkillElement).toBe(Element.Flying)
+  f.run(f.context(f.otherFly))
   expect(f.a.currentRage).toBe(20)
-  expect(f.a.activePet.lastSkillUsedTimes).toBe(1)
   f.run()
   expect(f.a.currentRage).toBe(40)
 })
@@ -124,8 +123,6 @@ for (const failure of ['cancelled', 'no-rage'] as const)
     if (failure === 'cancelled') failed.available = false
     else failed.rage = 999
     f.run(failed)
-    expect(failed.previousSkillElement).toBeUndefined()
-    expect(f.a.activePet.lastUsedSkillElement).toBe(Element.Flying)
     f.run()
     expect(f.a.currentRage).toBe(20)
   })
@@ -135,7 +132,6 @@ it('queued contexts capture history on execution rather than construction', () =
     second = f.context(f.otherFly)
   f.run(first)
   f.run(second)
-  expect(second.previousSkillElement).toBe(Element.Flying)
   expect(f.a.currentRage).toBe(20)
 })
 it('captures the effective completed element rather than following the skill object', () => {
@@ -144,7 +140,6 @@ it('captures the effective completed element rather than following the skill obj
   changed.element = Element.Flying
   f.run(changed)
   expect(f.normal.element).toBe(Element.Normal)
-  expect(f.a.activePet.lastUsedSkillElement).toBe(Element.Flying)
   f.run()
   expect(f.a.currentRage).toBe(20)
 })
@@ -162,7 +157,9 @@ it('reads current element at hit time and records it at completion', () => {
   )
   f.run()
   expect(f.a.currentRage).toBe(0)
-  expect(f.a.activePet.lastUsedSkillElement).toBe(Element.Normal)
+  f.b.activePet.skills[0].effects.pop()
+  f.run()
+  expect(f.a.currentRage).toBe(0)
 })
 it('preserves per-hit triggering and exposes the rage parameter', () => {
   const f = fixture()
@@ -183,17 +180,28 @@ it('another actor cannot trigger the owner ability or overwrite its history', ()
     AttackTargetOpinion.opponent,
     f.b.activePet.skills[0],
   )
-  other.element = Element.Flying
+  other.element = Element.Normal
   other.category = Category.Status
-  f.b.activePet.lastUsedSkillElement = Element.Flying
   const before = f.b.currentRage
   f.run(other)
   expect(f.a.currentRage).toBe(0)
   expect(f.b.currentRage).toBe(before - other.skill.rage)
-  expect(f.a.activePet.lastUsedSkillElement).toBe(Element.Flying)
+  f.run()
+  expect(f.a.currentRage).toBe(20)
 })
-for (const oldFormat of [false, true])
-  it(`restores completed history with fresh definitions; oldFormat=${oldFormat}`, async () => {
+it('a new ability instance starts without the previous instance’s history', () => {
+  const f = fixture()
+  f.run()
+  const replacement = f.mark.base.createInstance()
+  replacement.setOwner(f.a.activePet, f.battle.emitter)
+  f.a.activePet.marks.splice(f.a.activePet.marks.indexOf(f.mark), 1, replacement)
+  f.run()
+  expect(f.a.currentRage).toBe(0)
+  f.run()
+  expect(f.a.currentRage).toBe(20)
+})
+for (const previousFlying of [false, true])
+  it(`restores private history with fresh definitions; previousFlying=${previousFlying}`, async () => {
     const f = fixture(),
       fresh = fixture()
     const catalogFor = (source: ReturnType<typeof fixture>) => {
@@ -218,25 +226,23 @@ for (const oldFormat of [false, true])
     let saved: ReturnType<typeof snapshotBattle>
     try {
       await ready
-      f.run()
+      f.run(f.context(previousFlying ? f.fly : f.normal))
       saved = JSON.parse(JSON.stringify(snapshotBattle(f.battle, catalogFor(f))))
     } finally {
       await f.battle.cleanup()
       await running
     }
-    if (oldFormat) for (const node of saved.nodes) if (node.kind === 'Pet') delete node.fields.lastUsedSkillElement
     const restored = restoreBattle(saved, catalogFor(fresh))
     battles.push(restored)
     const player = restored.playerA,
       pet = player.activePet
-    expect(pet.lastUsedSkillElement).toBe(oldFormat ? undefined : Element.Flying)
     const next = pet.skills.find(skill => skill.baseId === 'fixture/flying-two')!
     const phase = new SkillPhase(
       new UseSkillContext(new TurnContext(restored), player, pet, AttackTargetOpinion.opponent, next),
     )
     phase.initialize()
     phase.execute()
-    expect(player.currentRage).toBe(oldFormat ? 0 : 20)
+    expect(player.currentRage).toBe(previousFlying ? 20 : 0)
   })
 
 for (const failure of ['cancelled', 'no-rage'] as const)
@@ -246,7 +252,6 @@ for (const failure of ['cancelled', 'no-rage'] as const)
     if (failure === 'cancelled') failed.available = false
     else failed.rage = 999
     f.run(failed)
-    expect(f.a.activePet.lastUsedSkillElement).toBeUndefined()
     f.run()
     expect(f.a.currentRage).toBe(0)
   })

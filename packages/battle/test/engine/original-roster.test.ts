@@ -8,6 +8,7 @@ import {
 import {
   dealDamage,
   executeTurnOperation,
+  SkillPhase,
   SwitchPetPhase,
   DamageContext,
   GameRng,
@@ -728,12 +729,15 @@ it('青蜂每消耗一层蜂纹增加一次实际连击', () => {
 })
 
 it('哞王之怒仅在上一招落空时恢复怒气', () => {
-  const { owner, use } = petBattle('pet_moumouwang', ['skill_jilang', 'skill_mouwangzhinu'])
+  const { battle, owner, opponent, use } = petBattle('pet_moumouwang', ['skill_jilang', 'skill_mouwangzhinu'])
   use('skill_jilang', owner, false)
-  expect(owner.activePet.lastMissedSkillId).toBe('skill_jilang')
+  use('skill_paida', opponent)
+  const skill = owner.activePet.skills[0]
+  const rejected = new UseSkillContext(new TurnContext(battle), owner, owner.activePet, skill.target, skill)
+  rejected.available = false
+  battle.phaseManager.run(new SkillPhase(rejected))
   use('skill_mouwangzhinu')
   const afterMiss = owner.currentRage
-  expect(owner.activePet.lastMissedSkillId).toBeUndefined()
   use('skill_mouwangzhinu')
   expect(owner.currentRage).toBeLessThan(afterMiss)
 })

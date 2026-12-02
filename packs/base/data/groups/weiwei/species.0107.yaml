@@ -1,0 +1,117 @@
+- id: pet_weiwei
+  num: 222
+  element: Psychic
+  baseStats:
+    hp: 88
+    atk: 132
+    def: 117
+    spa: 127
+    spd: 112
+    spe: 114
+  heightRange:
+    - 17
+    - 22
+  weightRange:
+    - 20
+    - 25
+  learnable_skills:
+    - skill_id: skill_jiaotangtuji
+      level: 1
+      hidden: false
+    - skill_id: skill_tanliqiu
+      level: 5
+      hidden: false
+    - skill_id: skill_xiangliaotuxi
+      level: 11
+      hidden: false
+    - skill_id: skill_meishizhuyi
+      level: 16
+      hidden: false
+    - skill_id: skill_meishiyili
+      level: 21
+      hidden: false
+    - skill_id: skill_meishipifeng
+      level: 26
+      hidden: false
+  ability:
+    - mark_ability_meiwei
+  emblem:
+    - mark_emblem_pifeng
+  genderRatio:
+    - 0
+    - 10
+- id: pet_weikeduo
+  num: 223
+  element: Psychic
+  baseStats:
+    hp: 178
+    atk: 182
+    def: 162
+    spa: 172
+    spd: 157
+    spe: 164
+  heightRange:
+    - 77
+    - 82
+  weightRange:
+    - 55
+    - 60
+  learnable_skills:
+    - skill_id: skill_jiaotangtuji
+      level: 1
+      hidden: false
+    - skill_id: skill_tanliqiu
+      level: 5
+      hidden: false
+    - skill_id: skill_xiangliaotuxi
+      level: 11
+      hidden: false
+    - skill_id: skill_meishizhuyi
+      level: 16
+      hidden: false
+    - skill_id: skill_meishiyili
+      level: 21
+      hidden: false
+    - skill_id: skill_meishipifeng
+      level: 26
+      hidden: false
+    - skill_id: skill_wudixinnian
+      level: 31
+      hidden: false
+    - skill_id: skill_dachisifang
+      level: 36
+      hidden: false
+    - skill_id: skill_nuqishiwu
+      level: 41
+      hidden: false
+    - skill_id: skill_yishifuren
+      level: 46
+      hidden: false
+    - skill_id: skill_chaosu
+      level: 51
+      hidden: false
+    - skill_id: skill_tezhipifeng
+      level: 56
+      hidden: false
+    - skill_id: skill_chaojihanbaowang
+      level: 60
+      hidden: false
+    - skill_id: skill_yingyangshiwu
+      level: 60
+      hidden: true
+    - skill_id: skill_xishoupifeng
+      level: 60
+      hidden: true
+    - skill_id: skill_meishizhishang
+      level: 60
+      hidden: true
+    - skill_id: skill_meishiyouhuo
+      level: 60
+      hidden: true
+  ability:
+    - mark_ability_meiwei
+  emblem:
+    - mark_emblem_pifeng
+  genderRatio:
+    - 0
+    - 10

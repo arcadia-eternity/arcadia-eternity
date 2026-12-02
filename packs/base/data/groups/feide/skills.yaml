@@ -1,0 +1,156 @@
+# yaml-language-server: $schema=../../../../../packages/schema/schema/skill.schema.json
+# @metaType skill
+# @version 1.0.0
+- id: skill_zaoyin_tegong
+  element: Normal
+  category: Special
+  power: 60
+  rage: 5
+  accuracy: 95
+  target: opponent
+  effect:
+    - effect_skill_reduce_opponent_spd_1_stage_5_percent
+- id: skill_zuogu
+  element: Grass
+  category: Physical
+  power: 65
+  rage: 10
+  accuracy: 95
+  target: opponent
+  effect:
+    - effect_skill_add_mark_self_zuogu
+- id: skill_youpan
+  element: Grass
+  category: Special
+  power: 65
+  rage: 10
+  accuracy: 95
+  target: opponent
+  effect:
+    - effect_skill_add_mark_self_youpan
+- id: skill_zhanqian
+  element: Grass
+  category: Physical
+  power: 85
+  rage: 15
+  accuracy: 95
+  target: opponent
+  effect:
+    - effect_skill_add_mark_self_zhanqian
+- id: skill_yanghou
+  element: Grass
+  category: Special
+  power: 85
+  rage: 15
+  accuracy: 95
+  target: opponent
+  effect:
+    - effect_skill_add_mark_self_yanghou
+- id: skill_kongjuguangbo
+  element: Normal
+  category: Special
+  power: 50
+  rage: 10
+  accuracy: 95
+  target: opponent
+  effect:
+    - effect_skill_power2x_if_higher_level
+    - effect_skill_add_mark_opponent_kongju_10_percent
+- id: skill_kongjushengbo
+  element: Normal
+  category: Status
+  power: 0
+  rage: 10
+  accuracy: 25
+  target: opponent
+  effect:
+    - effect_skill_add_mark_opponent_kongju
+    - effect_skill_increase_accuracy_50_if_higher_level
+- id: skill_linghunxiqu
+  element: Grass
+  category: Special
+  power: 80
+  rage: 20
+  accuracy: 95
+  effect:
+    - effect_skill_heal_50_percent_damage_dealt
+- id: skill_linghunchenji
+  element: Normal
+  category: Special
+  power: 35
+  rage: 20
+  accuracy: 95
+  target: opponent
+  effect:
+    - effect_skill_add_mark_opponent_chenmo_10_percent
+  multihit:
+    - 2
+    - 3
+- id: skill_nixianlaiba
+  element: Grass
+  category: Physical
+  power: 70
+  rage: 20
+  accuracy: 95
+  target: opponent
+  effect:
+    - effect_skill_sure_crit_if_acting_after_first_before_check
+- id: skill_woxianlaiba
+  element: Grass
+  category: Special
+  power: 70
+  rage: 20
+  accuracy: 95
+  target: opponent
+  effect:
+    - effect_skill_crit_if_first
+- id: skill_tianyuankuanghuanqu
+  element: Grass
+  category: Climax
+  power: 145
+  rage: 100
+  accuracy: 100
+  target: opponent
+  effect:
+    - effect_skill_add_mark_self_fengkuangdaocao_and_opponent_kuanghuanqu
+  sureHit: true
+- id: skill_dengzheqiaoba
+  element: Normal
+  category: Status
+  power: 0
+  rage: 25
+  accuracy: 100
+  target: self
+  effect:
+    - effect_skill_add_mark_self_shanbitisheng_and_manhuinuqi
+  priority: 1
+- id: skill_buyaobiwo
+  element: Grass
+  category: Special
+  power: 60
+  rage: 15
+  accuracy: 95
+  target: opponent
+  effect:
+    - effect_skill_add_mark_opponent_haipa_10_percent
+  priority: 1
+- id: skill_wopawuya
+  element: Grass
+  category: Status
+  power: 0
+  rage: 30
+  accuracy: 100
+  target: self
+  effect:
+    - effect_skill_add_mark_shoudaoshanghaijianshao_30
+  priority: 1
+- id: skill_wochaoshenle
+  element: Grass
+  category: Special
+  power: 60
+  rage: 15
+  accuracy: 95
+  target: opponent
+  effect:
+    - effect_skill_heal_self_17_percent_max_hp_on_defeat_opponent
+  priority: 1

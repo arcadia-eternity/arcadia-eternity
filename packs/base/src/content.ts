@@ -4,7 +4,7 @@ import {
   type ContentCatalog,
   type BehaviorCatalogOptions,
 } from '@arcadia-eternity/battle/engine'
-import { createCatalog, createEffects } from 'virtual:arcadia-effects'
+import { createCatalog, createEffects } from './effect-factories'
 import * as sdk from '@arcadia-eternity/battle/authoring'
 
 export type OfficialPrototypeData = ContentPrototypeData

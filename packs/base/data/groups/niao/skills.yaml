@@ -1,0 +1,155 @@
+# yaml-language-server: $schema=../../../../../packages/schema/schema/skill.schema.json
+# @metaType skill
+# @version 1.0.0
+- id: skill_aihao
+  element: Shadow
+  category: Status
+  power: 0
+  rage: 10
+  accuracy: 100
+  target: opponent
+  sureHit: false
+  effect:
+    - effect_skill_reduce_opponent_atk_1_stage
+- id: skill_linghunchuqiao
+  element: Shadow
+  category: Status
+  power: 0
+  rage: 10
+  accuracy: 100
+  target: self
+  sureHit: false
+  effect:
+    - effect_skill_add_mark_self_initiative_window
+- id: skill_elingfuti
+  element: Shadow
+  category: Physical
+  power: 75
+  rage: 20
+  accuracy: 95
+  target: opponent
+  sureHit: false
+  effect:
+    - effect_skill_reduce_opponent_atk_1_stage_during_initiative_window
+- id: skill_wangzhefanchi
+  element: Normal
+  category: Special
+  power: 90
+  rage: 20
+  accuracy: 95
+  target: opponent
+  sureHit: false
+  effect:
+    - effect_skill_restore_20_rage_on_hit_during_initiative_window
+- id: skill_wangzhezhichao
+  element: Shadow
+  category: Status
+  power: 0
+  rage: 15
+  accuracy: 100
+  target: self
+  sureHit: false
+  effect:
+    - effect_skill_raise_spa_1_stage
+    - effect_skill_raise_self_def_1_stage_during_initiative_window
+- id: skill_xulingchuanji
+  element: Shadow
+  category: Special
+  power: 85
+  rage: 20
+  accuracy: 95
+  target: opponent
+  sureHit: false
+  effect:
+    - effect_skill_add_power_50_during_initiative_window
+- id: skill_shunxishengming
+  element: Shadow
+  category: Status
+  power: 0
+  rage: 20
+  accuracy: 100
+  target: opponent
+  sureHit: false
+  effect:
+    - effect_skill_raise_atk_1_stage
+    - effect_skill_drain_actual_target_hp_50
+- id: skill_baigufanji
+  element: Normal
+  category: Physical
+  power: 100
+  rage: 20
+  accuracy: 100
+  target: opponent
+  sureHit: true
+  effect:
+    - effect_skill_add_damage_50_percent_if_last
+- id: skill_wangzhezhinu
+  element: Shadow
+  category: Special
+  power: 95
+  rage: 25
+  accuracy: 95
+  target: opponent
+  sureHit: false
+  effect:
+    - effect_skill_ignore_shield_during_initiative_window
+- id: skill_xukongdun
+  element: Shadow
+  category: Status
+  power: 0
+  rage: 15
+  accuracy: 100
+  target: self
+  sureHit: false
+  effect:
+    - effect_skill_add_mark_self_initiative_window_status_ward
+- id: skill_lianyupaoxiao
+  element: Shadow
+  category: Climax
+  power: 170
+  rage: 100
+  accuracy: 100
+  target: opponent
+  sureHit: true
+  effect:
+    - effect_skill_add_mark_self_next_round_evasion_30
+- id: skill_lianyu
+  element: Shadow
+  category: Status
+  power: 0
+  rage: 15
+  accuracy: 100
+  target: self
+  sureHit: false
+  effect:
+    - effect_skill_add_mark_self_initiative_window_physical_guard
+- id: skill_wugushu
+  element: Shadow
+  category: Special
+  power: 80
+  rage: 15
+  accuracy: 100
+  target: opponent
+  sureHit: false
+  effect:
+    - effect_skill_add_mark_target_next_entry_damage_100
+- id: skill_linghuncaokong
+  element: Shadow
+  category: Status
+  power: 0
+  rage: 25
+  accuracy: 50
+  target: opponent
+  sureHit: false
+  effect:
+    - effect_skill_confuse_actual_target_50_percent_during_initiative_window
+- id: skill_wangzhekuangbao
+  element: Shadow
+  category: Special
+  power: 75
+  rage: 40
+  accuracy: 100
+  target: opponent
+  sureHit: false
+  effect:
+    - effect_skill_double_damage_during_initiative_window

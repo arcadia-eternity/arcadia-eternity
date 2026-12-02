@@ -1,0 +1,154 @@
+# yaml-language-server: $schema=../../../../../packages/schema/schema/skill.schema.json
+# @metaType skill
+# @version 1.0.0
+- id: skill_zhagen
+  element: Grass
+  category: Status
+  power: 0
+  rage: 20
+  accuracy: 100
+  target: self
+  sureHit: false
+  effect:
+    - effect_skill_add_mark_self_zhagen_on_hit
+- id: skill_lushui
+  element: Grass
+  category: Special
+  power: 60
+  rage: 5
+  accuracy: 100
+  target: opponent
+  sureHit: false
+  effect:
+    - effect_skill_reduce_opponent_spa_1_stage_5_percent
+- id: skill_shengfang
+  element: Grass
+  category: Physical
+  power: 65
+  rage: 10
+  accuracy: 95
+  target: opponent
+  sureHit: false
+  effect:
+    - effect_skill_add_mark_self_shengfang_1_on_hit
+- id: skill_zhanfang
+  element: Grass
+  category: Special
+  power: 75
+  rage: 20
+  accuracy: 95
+  target: opponent
+  sureHit: false
+  effect:
+    - effect_skill_deal_damage_35_per_shengfang_stack_on_hit
+- id: skill_mengya
+  element: Grass
+  category: Special
+  power: 40
+  rage: 20
+  accuracy: 95
+  target: opponent
+  sureHit: false
+  effect:
+    - effect_skill_add_one_hit_per_shengfang_stack
+- id: skill_jiyu
+  element: Grass
+  category: Special
+  power: 85
+  rage: 20
+  accuracy: 95
+  target: opponent
+  sureHit: false
+  effect:
+    - effect_skill_heal_self_13_percent_max_hp_on_hit
+- id: skill_kuwei
+  element: Grass
+  category: Status
+  power: 0
+  rage: 20
+  accuracy: 95
+  target: opponent
+  sureHit: false
+  effect:
+    - effect_skill_reduce_opponent_atk_and_spd_1_stage
+- id: skill_zhuozhuang
+  element: Grass
+  category: Status
+  power: 0
+  rage: 10
+  accuracy: 100
+  target: self
+  sureHit: false
+  effect:
+    - effect_skill_raise_def_1_stage
+    - effect_skill_add_rage_self_15_on_hit
+- id: skill_fanmao
+  element: Grass
+  category: Physical
+  power: 90
+  rage: 20
+  accuracy: 100
+  target: opponent
+  sureHit: true
+  effect:
+    - effect_skill_raise_atk_1_stage_35_percent
+- id: skill_fusu
+  element: Grass
+  category: Status
+  power: 0
+  rage: 10
+  accuracy: 100
+  target: self
+  sureHit: false
+  effect:
+    - effect_skill_heal_self_35_per_shengfang_stack
+- id: skill_shengmingdelizan
+  element: Grass
+  category: Climax
+  power: 165
+  rage: 100
+  accuracy: 100
+  target: opponent
+  sureHit: true
+  effect:
+    - effect_skill_heal_by_damage_dealt_with_climax_drain_modifier
+- id: skill_diaoling
+  element: Grass
+  category: Status
+  power: 0
+  rage: 15
+  accuracy: 95
+  target: opponent
+  sureHit: false
+  effect:
+    - effect_skill_apply_diaoling_to_target_on_hit
+- id: skill_xuanlan
+  element: Grass
+  category: Physical
+  power: 85
+  rage: 15
+  accuracy: 95
+  target: opponent
+  sureHit: false
+  effect:
+    - effect_skill_add_mark_self_xuanlan_on_hit
+- id: skill_ziyang
+  element: Grass
+  category: Special
+  power: 85
+  rage: 20
+  accuracy: 95
+  target: opponent
+  sureHit: false
+  effect:
+    - effect_skill_heal_25_percent_damage_dealt
+- id: skill_ganlin
+  element: Grass
+  category: Physical
+  power: 80
+  rage: 20
+  accuracy: 95
+  target: opponent
+  sureHit: false
+  effect:
+    - effect_skill_add_mark_self_ganlin_on_hit

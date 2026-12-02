@@ -1,0 +1,117 @@
+- id: pet_moke
+  num: 257
+  element: Wind
+  baseStats:
+    hp: 87
+    atk: 125
+    def: 116
+    spa: 126
+    spd: 115
+    spe: 105
+  heightRange:
+    - 8
+    - 13
+  weightRange:
+    - 9
+    - 14
+  learnable_skills:
+    - skill_id: skill_zhuangji
+      level: 1
+      hidden: false
+    - skill_id: skill_zhongji
+      level: 5
+      hidden: false
+    - skill_id: skill_qimen
+      level: 11
+      hidden: false
+    - skill_id: skill_zhengqipenfa
+      level: 16
+      hidden: false
+    - skill_id: skill_zhengqihuishou
+      level: 21
+      hidden: false
+    - skill_id: skill_shuiqizhengfa
+      level: 26
+      hidden: false
+  ability:
+    - mark_ability_zhengqi
+  emblem:
+    - mark_emblem_zhengliu
+  genderRatio:
+    - 3
+    - 7
+- id: pet_simoke
+  num: 258
+  element: Wind
+  baseStats:
+    hp: 177
+    atk: 175
+    def: 161
+    spa: 176
+    spd: 160
+    spe: 150
+  heightRange:
+    - 34
+    - 39
+  weightRange:
+    - 21
+    - 26
+  learnable_skills:
+    - skill_id: skill_zhuangji
+      level: 1
+      hidden: false
+    - skill_id: skill_zhongji
+      level: 5
+      hidden: false
+    - skill_id: skill_qimen
+      level: 11
+      hidden: false
+    - skill_id: skill_zhengqipenfa
+      level: 16
+      hidden: false
+    - skill_id: skill_zhengqihuishou
+      level: 21
+      hidden: false
+    - skill_id: skill_shuiqizhengfa
+      level: 26
+      hidden: false
+    - skill_id: skill_qifa
+      level: 31
+      hidden: false
+    - skill_id: skill_zhengqifengbao
+      level: 36
+      hidden: false
+    - skill_id: skill_baiseqiwu
+      level: 41
+      hidden: false
+    - skill_id: skill_huiseqiwu
+      level: 46
+      hidden: false
+    - skill_id: skill_zhengqiguantong
+      level: 51
+      hidden: false
+    - skill_id: skill_shuiqiguantong
+      level: 56
+      hidden: false
+    - skill_id: skill_mokeqibao
+      level: 60
+      hidden: false
+    - skill_id: skill_zhengqibaofa
+      level: 60
+      hidden: true
+    - skill_id: skill_zhengqixihui
+      level: 60
+      hidden: true
+    - skill_id: skill_shuiqishengtian
+      level: 60
+      hidden: true
+    - skill_id: skill_shuiqihushen
+      level: 60
+      hidden: true
+  ability:
+    - mark_ability_zhengqi
+  emblem:
+    - mark_emblem_zhengliu
+  genderRatio:
+    - 3
+    - 7

@@ -1,0 +1,69 @@
+# yaml-language-server: $schema=../../../../../packages/schema/schema/mark.schema.json
+# @metaType mark
+# @version 1.0.0
+- id: mark_shiqieshi
+  config:
+    durationClock: { kind: globalRound, start: nextRound }
+    duration: 1
+    stackable: true
+    stackStrategy: refresh
+    keepOnSwitchOut: false
+    persistent: false
+  effect:
+    - effect_mark_amplify_outgoing_attack_damage_40_percent_on_last_turn
+- id: mark_chenshoushi
+  config:
+    duration: -1
+    keepOnSwitchOut: false
+    persistent: true
+  effect:
+    - effect_mark_prevent_physical_damage_50_percent_consume_1_stack
+    - effect_mark_reflect_prevented_attack_damage
+- id: mark_dunjushi
+  config:
+    duration: -1
+    keepOnSwitchOut: false
+    persistent: true
+  effect:
+    - effect_mark_prevent_special_damage_50_percent_consume_1_stack
+    - effect_mark_reflect_prevented_attack_damage
+- id: mark_wushuangshi
+  config:
+    duration: -1
+    keepOnSwitchOut: false
+    persistent: true
+  effect:
+    - effect_mark_add_mark_self_wushuangli_by_half_attack_hp_loss_and_remove_wushuangshi
+- id: mark_wushuangli
+  config:
+    duration: -1
+    keepOnSwitchOut: false
+    persistent: true
+    maxStacks: 9999
+    stackable: true
+    stackStrategy: stack
+  effect:
+    - effect_mark_add_power_stack
+    - effect_mark_remove_self_after_attack_check
+- id: mark_ability_xiaojie
+  config:
+    persistent: true
+    stackable: false
+    stackStrategy: extend
+    destroyable: false
+    keepOnSwitchOut: true
+  tags:
+    - ability
+  effect:
+    - effect_ability_raise_atk_1_stage_before_receiving_spe_drop
+- id: mark_emblem_xiaojie
+  config:
+    persistent: true
+    stackable: false
+    stackStrategy: extend
+    destroyable: true
+    keepOnSwitchOut: true
+  tags:
+    - emblem
+  effect:
+    - effect_emblem_add_mark_self_shanghaizengjia_10_after_stance_skill

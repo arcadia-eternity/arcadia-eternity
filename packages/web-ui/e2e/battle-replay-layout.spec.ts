@@ -1,7 +1,6 @@
-import { readFileSync } from 'node:fs'
 import type { MarkSchemaType } from '@arcadia-eternity/schema'
 import { expect, test } from 'playwright/test'
-import YAML from 'yaml'
+import { loadBaseMetadata } from '../../battle/test/engine/base-metadata'
 import { prepareLocalBattle } from './helpers/local-battle-fixture'
 
 test('seeking through a long replay keeps the battlefield and the log in place', async ({ page }) => {
@@ -67,10 +66,7 @@ test('replay tooltips show durations, pet presence hints and final-tick dimming'
   test.setTimeout(60000)
   await page.setViewportSize({ width: 844, height: 390 })
   await prepareLocalBattle(page)
-  const marksData: MarkSchemaType[] = YAML.parse(
-    readFileSync(new URL('../../../packs/base/data/mark.yaml', import.meta.url), 'utf8'),
-    { merge: true },
-  )
+  const marksData = loadBaseMetadata('marks') as MarkSchemaType[]
   const radiantShadow = marksData.find(mark => mark.id === 'mark_guanghuizhiying')!
   await page.addInitScript(mark => {
     const legacy = {

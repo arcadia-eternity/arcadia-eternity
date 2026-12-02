@@ -1,0 +1,177 @@
+# yaml-language-server: $schema=../../../../../packages/schema/schema/skill.schema.json
+# @metaType skill
+# @version 1.0.0
+- id: skill_jiaotangtuji
+  element: Psychic
+  category: Physical
+  power: 50
+  rage: 0
+  accuracy: 100
+  target: opponent
+  sureHit: false
+  effect:
+    - effect_skill_reduce_opponent_def_1_stage_10_percent
+- id: skill_tanliqiu
+  element: Normal
+  category: Special
+  power: 55
+  rage: 0
+  accuracy: 100
+  target: opponent
+  sureHit: false
+  effect:
+    - effect_skill_reduce_opponent_spd_1_stage_10_percent
+- id: skill_xiangliaotuxi
+  element: Psychic
+  category: Status
+  power: 0
+  rage: 10
+  accuracy: 95
+  target: opponent
+  sureHit: false
+  effect:
+    - effect_skill_reduce_opponent_spa_1_stage
+- id: skill_meishizhuyi
+  element: Psychic
+  category: Physical
+  power: 65
+  rage: 10
+  accuracy: 100
+  target: opponent
+  sureHit: true
+  effect:
+    - effect_skill_add_mark_meishizhuyi
+- id: skill_meishiyili
+  element: Psychic
+  category: Status
+  power: 0
+  rage: 15
+  accuracy: 100
+  target: self
+  sureHit: false
+  effect:
+    - effect_skill_raise_atk_1_stage
+    - effect_skill_reduce_opponent_spd_1_stage_with_meishizhuyi
+- id: skill_meishipifeng
+  element: Psychic
+  category: Special
+  power: 85
+  rage: 15
+  accuracy: 95
+  target: opponent
+  sureHit: false
+  effect:
+    - effect_skill_add_mark_opponent_reduce_next_special_damage_50_percent
+- id: skill_wudixinnian
+  element: Psychic
+  category: Status
+  power: 0
+  rage: 20
+  accuracy: 100
+  target: self
+  sureHit: false
+  effect:
+    - effect_skill_add_mark_mianyibuliang
+    - effect_skill_heal_self_115_with_meishizhuyi
+- id: skill_dachisifang
+  element: Psychic
+  category: Physical
+  power: 100
+  rage: 20
+  accuracy: 95
+  target: opponent
+  sureHit: false
+  effect:
+    - effect_skill_sure_hit_with_meishizhuyi
+- id: skill_nuqishiwu
+  element: Psychic
+  category: Status
+  power: 0
+  rage: 0
+  accuracy: 100
+  target: self
+  sureHit: false
+  effect:
+    - effect_skill_record_consecutive_attempts
+    - effect_skill_gain_60_rage_halved_on_consecutive_use
+- id: skill_yishifuren
+  element: Psychic
+  category: Status
+  power: 0
+  rage: 20
+  accuracy: 100
+  target: opponent
+  sureHit: false
+  effect:
+    - effect_skill_heal_both_100_and_double_next_attack_damage_taken_by_opponent
+- id: skill_chaosu
+  element: Psychic
+  category: Status
+  power: 0
+  rage: 10
+  accuracy: 100
+  target: self
+  sureHit: false
+  effect:
+    - effect_skill_raise_spe_1_stage
+- id: skill_tezhipifeng
+  element: Psychic
+  category: Special
+  power: 90
+  rage: 25
+  accuracy: 95
+  target: opponent
+  sureHit: false
+  effect:
+    - effect_skill_reduce_opponent_rage_20
+- id: skill_chaojihanbaowang
+  element: Psychic
+  category: Climax
+  power: 170
+  rage: 100
+  accuracy: 100
+  target: opponent
+  sureHit: true
+  effect:
+    - effect_skill_reduce_opponent_rage_20
+- id: skill_yingyangshiwu
+  element: Psychic
+  category: Status
+  power: 0
+  rage: 20
+  accuracy: 100
+  target: self
+  sureHit: false
+  effect:
+    - effect_skill_add_mark_huifu
+- id: skill_xishoupifeng
+  element: Psychic
+  category: Special
+  power: 80
+  rage: 25
+  accuracy: 95
+  target: opponent
+  sureHit: false
+  effect:
+    - effect_skill_add_mark_xishoupifeng
+- id: skill_meishizhishang
+  element: Psychic
+  category: Physical
+  power: 115
+  rage: 25
+  accuracy: 95
+  target: opponent
+  sureHit: false
+  effect:
+    - effect_skill_ignore_opponent_shield_with_meishizhuyi
+- id: skill_meishiyouhuo
+  element: Psychic
+  category: Status
+  power: 0
+  rage: 20
+  accuracy: 100
+  target: opponent
+  sureHit: false
+  effect:
+    - effect_skill_reduce_opponent_atk_1_stage
+    - effect_skill_reduce_opponent_spa_1_stage

@@ -1,3 +1,4 @@
+import { PROTOCOL_VERSION } from '@arcadia-eternity/protocol'
 import { expect, test, type Page, type Route } from 'playwright/test'
 
 function deployedApiBase(baseURL: string | undefined): string {
@@ -9,7 +10,7 @@ const serverInfo = {
   bootId: 'g3-boot',
   authModes: ['guest', 'account'],
   accountProviders: ['email', 'github'],
-  protocolVersion: 1,
+  protocolVersion: PROTOCOL_VERSION,
 }
 const identities = [{ providerId: 'email', issuer: 'mailto', subject: 'player@example.com' }]
 

@@ -33,6 +33,9 @@ export class ArenaEffectSdk {
   private readonly parameterSchemas = new WeakSet<object>()
   private readonly parameterDefinitions = new WeakSet<object>()
   private readonly callbacks = new WeakMap<Fn, Fn>()
+  // Arena marshals callbacks by identity. All projected writes reject through the same adapter.
+  private readonly denyWrite = () =>
+    this.reject(new SandboxFault('permission', 'sdk', 'Use SDK operations to modify battle state'))
   private count = 0
   private activeScope?: Scope
   private session?: Scope & { callbacks: Fn[] }
@@ -239,7 +242,7 @@ export class ArenaEffectSdk {
             }
             return this.output(member, temporary ? scope : undefined, temporary)
           }),
-        set: () => this.reject(new SandboxFault('permission', 'sdk', 'Use SDK operations to modify battle state')),
+        set: this.denyWrite,
       })
     }
     this.register(original, view)

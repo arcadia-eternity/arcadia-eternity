@@ -8,6 +8,8 @@ export enum EffectTrigger {
 
   /** 为已选技能创建出招上下文后、排列行动顺序前触发。 */
   BeforeSort = 'BeforeSort',
+  /** 每次实际尝试出招时触发，早于 BeforeUseSkillCheck，包括随后未通过检查的尝试。 */
+  OnSkillAttempt = 'OnSkillAttempt',
   /** 开始出招时触发，此时引擎还要更新实际目标并检查存活、可用性和怒气。 */
   BeforeUseSkillCheck = 'BeforeUseSkillCheck',
   /** 通过出招检查并支付怒气后触发，随后判定命中、连击次数和暴击。 */
@@ -24,11 +26,13 @@ export enum EffectTrigger {
   OnHit = 'OnHit',
   /** 命中判定失败时触发，技能随后退出本次连击循环。 */
   OnMiss = 'OnMiss',
+  /** 每次出招的逐段循环正常结束后触发一次，早于命中奖励；未通过使用检查时不触发。 */
+  AfterSkillHits = 'AfterSkillHits',
   /** 保留的枚举值。当前原生效果调度器没有对应的派发阶段。 */
   AfterAttacked = 'AfterAttacked',
   /** 目标被确认击倒时触发，可读取倒下的精灵和归属的击倒者。 */
   OnDefeat = 'OnDefeat',
-  /** 本次出招经过印记清理、记录技能属性后触发。 */
+  /** 本次出招经过印记清理、生成伤害汇总后触发。 */
   SkillUseEnd = 'SkillUseEnd',
 
   /** 接收当前伤害提案，可在数值求值前通过 addModified 加入修正。 */

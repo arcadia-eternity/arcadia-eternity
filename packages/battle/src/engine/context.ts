@@ -92,6 +92,12 @@ export class TurnContext extends Context {
   }
 }
 
+export interface TriggeredSkillCast {
+  readonly skill: SkillInstance
+  readonly target?: Pet
+  readonly freeRage: boolean
+}
+
 export class UseSkillContext extends Context {
   readonly type = 'use-skill'
   public readonly battle: Battle
@@ -145,6 +151,7 @@ export class UseSkillContext extends Context {
   available: boolean = true
 
   actualTarget?: Pet = undefined
+  readonly followUpCasts: TriggeredSkillCast[] = []
   private targetOverride?: Pet
   hitResult: boolean = false
   crit: boolean = false
@@ -183,8 +190,6 @@ export class UseSkillContext extends Context {
   randomFactor: number = 1
 
   defeated: boolean = false
-  /** Captured on accepted execution, not at selection/context construction time. */
-  previousSkillElement?: Element
   /** The successful hit has handed its damage to a mark. */
   damageDeferred = false
 
@@ -194,6 +199,7 @@ export class UseSkillContext extends Context {
     public pet: Pet,
     public selectTarget: AttackTargetOpinion,
     public skill: SkillInstance,
+    public readonly triggered?: TriggeredSkillCast,
   ) {
     super(parent)
     this.battle = parent.battle
@@ -205,7 +211,7 @@ export class UseSkillContext extends Context {
     this.power = skill.power
     this.accuracy = skill.accuracy
     this.petAccuracy = skill.owner?.stat.accuracy || 100
-    this.rage = skill.rage
+    this.rage = triggered?.freeRage ? 0 : skill.rage
     this.critRate = pet.stat.critRate
     this.skillSureHit = skill.sureHit
     this.skillSureCrit = skill.sureCrit
@@ -215,6 +221,7 @@ export class UseSkillContext extends Context {
 
   updateActualTarget() {
     this.actualTarget =
+      this.triggered?.target ??
       this.targetOverride ??
       (this.skill.target === AttackTargetOpinion.opponent ? this.battle.getOpponent(this.origin).activePet : this.pet)
     this.evasion = this.actualTarget.stat.evasion
@@ -972,6 +979,7 @@ type V1TriggerContextMap = {
 
   [EffectTrigger.BeforeSort]: UseSkillContext
   [EffectTrigger.BeforeUseSkillCheck]: UseSkillContext
+  [EffectTrigger.OnSkillAttempt]: UseSkillContext
   [EffectTrigger.AfterUseSkillCheck]: UseSkillContext
   [EffectTrigger.PreDamage]: UseSkillContext
   [EffectTrigger.OnCritPreDamage]: UseSkillContext
@@ -979,6 +987,7 @@ type V1TriggerContextMap = {
   [EffectTrigger.BeforeHit]: UseSkillContext
   [EffectTrigger.OnHit]: UseSkillContext
   [EffectTrigger.OnMiss]: UseSkillContext
+  [EffectTrigger.AfterSkillHits]: UseSkillContext
   [EffectTrigger.AfterAttacked]: UseSkillContext
   [EffectTrigger.OnDefeat]: DefeatContext
   [EffectTrigger.SkillUseEnd]: UseSkillContext

@@ -122,6 +122,40 @@ test('builds separate media/locales metadata without fetching any HTTP source', 
   }
 })
 
+test('multiple targets and compatible presentation slots can share the same resource IDs', async () => {
+  const root = await fixture()
+  try {
+    await mkdir(join(root, 'data/resources'))
+    await mkdir(join(root, 'data/presentations'))
+    const resources = [
+      { id: 'art', kind: 'image', source: 'https://example.test/shared.png' },
+      { id: 'sound', kind: 'audio', source: 'https://example.test/shared.mp3' },
+      { id: 'animation', kind: 'swf', source: 'https://example.test/shared.swf' },
+    ]
+    const bindings = [
+      {
+        id: 'pet-display',
+        target: { kind: 'species', id: 'pet' },
+        icon: 'art',
+        portrait: 'art',
+        battle: { renderer: 'seer2-swf', source: 'animation', fallback: 'art' },
+        cry: 'sound',
+        background: 'art',
+        music: 'sound',
+      },
+      { id: 'strike-display', target: { kind: 'skills', id: 'strike' }, sfx: 'sound', vfx: 'animation' },
+    ]
+    await writeFile(join(root, 'data/resources/shared.json'), JSON.stringify(resources))
+    await writeFile(join(root, 'data/presentations/displays.json'), JSON.stringify(bindings))
+    await build(root)
+    const result = JSON.parse(await readFile(join(root, 'dist/presentation.json'), 'utf8'))
+    assert.deepEqual(result.bindings, bindings)
+    assert.deepEqual(result.resources.map(resource => resource.id).sort(), ['animation', 'art', 'sound'])
+  } finally {
+    await rm(root, { recursive: true, force: true })
+  }
+})
+
 test('resource relocation changes display metadata only and inline legacy fields are rejected', async () => {
   const root = await fixture()
   try {

@@ -1,0 +1,117 @@
+- id: pet_kali
+  num: 278
+  element: Ice
+  baseStats:
+    hp: 88
+    atk: 130
+    def: 118
+    spa: 119
+    spd: 117
+    spe: 111
+  heightRange:
+    - 18
+    - 23
+  weightRange:
+    - 13
+    - 18
+  learnable_skills:
+    - skill_id: skill_chongzhuang
+      level: 1
+      hidden: false
+    - skill_id: skill_zhongji
+      level: 5
+      hidden: false
+    - skill_id: skill_changxiao
+      level: 9
+      hidden: false
+    - skill_id: skill_zhaohuanbingyao
+      level: 14
+      hidden: false
+    - skill_id: skill_bingzhao
+      level: 19
+      hidden: false
+    - skill_id: skill_tuihua
+      level: 24
+      hidden: false
+  ability:
+    - mark_ability_bingyao
+  emblem:
+    - mark_emblem_bingmo
+  genderRatio:
+    - 5
+    - 5
+- id: pet_kaliya
+  num: 279
+  element: Ice
+  baseStats:
+    hp: 178
+    atk: 180
+    def: 163
+    spa: 164
+    spd: 162
+    spe: 161
+  heightRange:
+    - 63
+    - 68
+  weightRange:
+    - 75
+    - 80
+  learnable_skills:
+    - skill_id: skill_chongzhuang
+      level: 1
+      hidden: false
+    - skill_id: skill_zhongji
+      level: 5
+      hidden: false
+    - skill_id: skill_changxiao
+      level: 9
+      hidden: false
+    - skill_id: skill_zhaohuanbingyao
+      level: 14
+      hidden: false
+    - skill_id: skill_bingzhao
+      level: 19
+      hidden: false
+    - skill_id: skill_tuihua
+      level: 24
+      hidden: false
+    - skill_id: skill_bingci
+      level: 29
+      hidden: false
+    - skill_id: skill_hanqibaofa
+      level: 34
+      hidden: false
+    - skill_id: skill_bingpo
+      level: 39
+      hidden: false
+    - skill_id: skill_xisheng
+      level: 44
+      hidden: false
+    - skill_id: skill_bingdian
+      level: 49
+      hidden: false
+    - skill_id: skill_binglengchumo
+      level: 54
+      hidden: false
+    - skill_id: skill_bingxuenixi
+      level: 60
+      hidden: false
+    - skill_id: skill_bingqiang
+      level: 60
+      hidden: true
+    - skill_id: skill_tubian
+      level: 60
+      hidden: true
+    - skill_id: skill_mogui
+      level: 60
+      hidden: true
+    - skill_id: skill_chunjing
+      level: 60
+      hidden: true
+  ability:
+    - mark_ability_bingyao
+  emblem:
+    - mark_emblem_bingmo
+  genderRatio:
+    - 5
+    - 5

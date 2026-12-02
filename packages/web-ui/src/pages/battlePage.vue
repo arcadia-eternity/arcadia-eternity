@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { getNumericAttributeModifier } from '@/utils/modifierStyles'
-import { waitForSkillAnimation } from '@/composition/skillAnimationWait'
+import { type SpriteAnimationEvent, waitForSkillAnimation } from '@/composition/skillAnimationWait'
 import '@/assets/battle-theme.css'
 import BattleCommandDock from '@/components/battle/BattleCommandDock.vue'
 import BattleLoading from '@/components/battle/BattleLoading.vue'
@@ -131,8 +131,8 @@ type CombatEventMessageWithTarget = Extract<
 >
 
 type AnimationEvents = {
-  'attack-hit': 'left' | 'right'
-  'animation-complete': 'left' | 'right'
+  'attack-hit': SpriteAnimationEvent
+  'animation-complete': SpriteAnimationEvent
   'climax-effect-complete': void
 }
 
@@ -1314,8 +1314,8 @@ async function playPetEntrance(
   gsapSet(sprite.$el, { x: 0, opacity: 0 })
   let stop = () => {}
   const completed = new Promise<void>(resolve => {
-    const handler = (completeSide: 'left' | 'right') => {
-      if (completeSide === side) resolve()
+    const handler = (event: SpriteAnimationEvent) => {
+      if (event.side === side && event.state === ActionState.PRESENT) resolve()
     }
     emitter.on('animation-complete', handler)
     stop = () => emitter.off('animation-complete', handler)
@@ -1527,9 +1527,7 @@ async function useSkillAnimate(messages: BattleMessage[]): Promise<void> {
     }
     assertExecution(execution)
     // Register before playback. Missing hit markers fall back to completion, never an early timer.
-    const animationWait = useImageEffect
-      ? playImageSkill(side, category)
-      : waitForSkillAnimation(emitter, side, expectedDuration)
+    const animationWait = useImageEffect ? playImageSkill(side, category) : waitForSkillAnimation(emitter, side, state)
     void animationWait.complete.then(() => spriteWaits.delete(animationWait.cancel))
     spriteWaits.add(animationWait.cancel)
     execution?.signal.addEventListener('abort', animationWait.cancel, { once: true })
@@ -1543,9 +1541,16 @@ async function useSkillAnimate(messages: BattleMessage[]): Promise<void> {
         : resolveSkillVfxUrl(baseSkillData)
       const vfx = vfxUrl ? peekMediaBytes(vfxUrl, 'swf') : undefined
       if (vfxUrl && !vfx) void readMediaBytes(vfxUrl, { kind: 'swf' }).catch(() => {})
-      await withDeadline(source.setState(state, vfx?.buffer as ArrayBuffer | undefined), expectedDuration).catch(
-        () => {},
+      // The movie can outlast its tracking estimate. The queue watchdog handles a stalled player.
+      const stopWatching = watch(
+        () => petSprites.value[side] === source && source.availableState.includes(state),
+        available => {
+          if (!available) animationWait.cancel()
+        },
+        { flush: 'sync', immediate: true },
       )
+      void animationWait.complete.then(stopWatching)
+      await source.setState(state, vfx?.buffer as ArrayBuffer | undefined).catch(animationWait.cancel)
     }
 
     await hitPromise
@@ -1679,14 +1684,6 @@ async function handleCombatEventMessage(message: CombatEventMessageWithTarget, i
       )
   }
   await applyAnimationDelta(message, execution)
-}
-
-const handleAttackHit = (side: 'left' | 'right') => {
-  emitter.emit('attack-hit', side)
-}
-
-const handleAnimationComplete = (side: 'left' | 'right') => {
-  emitter.emit('animation-complete', side)
 }
 
 // Climax全屏黑屏遮罩
@@ -2630,8 +2627,8 @@ watch(
                   :fallback-image-url="leftPetSpriteAsset.fallbackImageUrl"
                   class="absolute left-0 top-1/2 -translate-y-1/2 pointer-events-none"
                   :class="Z_INDEX_CLASS.PET_SPRITE"
-                  @hit="handleAttackHit('left')"
-                  @animate-complete="handleAnimationComplete('left')"
+                  @hit="emitter.emit('attack-hit', { side: 'left', state: $event.state })"
+                  @animate-complete="emitter.emit('animation-complete', { side: 'left', state: $event.state })"
                 />
                 <!-- 右侧精灵 - 绝对定位在画面右侧 -->
                 <PetSprite
@@ -2646,8 +2643,8 @@ watch(
                   :reverse="true"
                   class="absolute right-0 top-1/2 -translate-y-1/2 pointer-events-none"
                   :class="Z_INDEX_CLASS.PET_SPRITE"
-                  @hit="handleAttackHit('right')"
-                  @animate-complete="handleAnimationComplete('right')"
+                  @hit="emitter.emit('attack-hit', { side: 'right', state: $event.state })"
+                  @animate-complete="emitter.emit('animation-complete', { side: 'right', state: $event.state })"
                 />
 
                 <!-- Climax特效 - 绝对定位在对应精灵位置 -->

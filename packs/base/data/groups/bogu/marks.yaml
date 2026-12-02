@@ -1,0 +1,102 @@
+# yaml-language-server: $schema=../../../../../packages/schema/schema/mark.schema.json
+# @metaType mark
+# @version 1.0.0
+- id: mark_xingfen
+  effect:
+    - effect_mark_increase_outgoing_strike_damage_20_percent
+  config:
+    maxStacks: 1
+    stackable: true
+    stackStrategy: refresh
+    destroyable: true
+    keepOnSwitchOut: false
+    duration: -1
+    persistent: false
+- id: mark_danding
+  effect:
+    - effect_emblem_guangming_heal_20_per_turn
+  config:
+    maxStacks: 1
+    stackable: true
+    stackStrategy: refresh
+    destroyable: true
+    keepOnSwitchOut: false
+    duration: -1
+    persistent: false
+- id: mark_jiaolv
+  effect:
+    - effect_mark_add_rage_5_per_turn
+  config:
+    maxStacks: 1
+    stackable: true
+    stackStrategy: refresh
+    destroyable: true
+    keepOnSwitchOut: false
+    duration: -1
+    persistent: false
+- id: mark_kailiu
+  effect:
+    - effect_mark_evade_incoming_attacks_next_round_if_steady
+  config:
+    maxStacks: 1
+    stackable: true
+    stackStrategy: refresh
+    destroyable: true
+    keepOnSwitchOut: false
+    duration: 1
+    persistent: false
+    durationClock:
+      kind: globalRound
+      start: nextRound
+- id: mark_qiji
+  effect:
+    - effect_mark_double_outgoing_strike_damage_next_round_if_restless
+  config:
+    maxStacks: 1
+    stackable: true
+    stackStrategy: refresh
+    destroyable: true
+    keepOnSwitchOut: false
+    duration: 1
+    persistent: false
+    durationClock:
+      kind: globalRound
+      start: nextRound
+- id: mark_dingwei
+  effect:
+    - effect_mark_raise_skill_priority_1_next_round_if_charged
+  config:
+    maxStacks: 1
+    stackable: true
+    stackStrategy: refresh
+    destroyable: true
+    keepOnSwitchOut: false
+    duration: 1
+    persistent: false
+    durationClock:
+      kind: globalRound
+      start: nextRound
+- id: mark_ability_qixiang
+  config:
+    persistent: true
+    stackable: false
+    stackStrategy: extend
+    destroyable: false
+    keepOnSwitchOut: true
+  tags:
+    - ability
+  effect:
+    - effect_ability_start_three_state_cycle_on_entry
+    - effect_ability_advance_three_state_cycle_at_turn_end
+    - effect_ability_request_three_state_cycle_reset_on_climax_hit
+- id: mark_emblem_xuanxie
+  config:
+    persistent: true
+    stackable: false
+    stackStrategy: extend
+    destroyable: true
+    keepOnSwitchOut: true
+  tags:
+    - emblem
+  effect:
+    - effect_emblem_confuse_opponent_15_percent_on_cycle_reset_climax_hit

@@ -41,7 +41,7 @@ export class Example {
   "arcadia": {
     "effectSources": "src/effects",
     "effectArtifact": "dist/arcadia-effects.json",
-    "sdkApi": 5
+    "sdkApi": 6
   }
 }
 ```

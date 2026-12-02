@@ -120,69 +120,65 @@ assert.deepEqual(
 // Scope each source assertion to a single effect body so a neighboring definition cannot satisfy it.
 const samples = [
   [
-    'mark-applications.generated.effect.ts',
+    'shared/marks/mark-applications/skills-x-to-z.ts',
     'effect_skill_add_mark_xingzhihui_20',
-    ['EffectTrigger.OnHit', 'targets.ownerPet', 'stack: 20'],
+    ['markOnHit(', 'targets.ownerPet', 'stack: 20'],
   ],
   [
-    'mark-applications.generated.effect.ts',
+    'shared/marks/mark-applications/skills-x-to-z.ts',
     'effect_skill_add_mark_xingzhihui_50',
-    ['EffectTrigger.OnHit', 'targets.ownerPet', 'stack: 50'],
+    ['markOnHit(', 'targets.ownerPet', 'stack: 50'],
   ],
   [
-    'stack-trigger-probability.effect.ts',
+    'shared/parameters/stack-trigger-probability.effect.ts',
     'effect_mark_increase_skill_trigger_rate_with_stack',
     ['EffectTrigger.OnMarkCreated', "tag: 'skill_effect_probability'", "operation: 'delta'", 'value: stack'],
   ],
   [
-    'mark-applications.generated.effect.ts',
+    'shared/marks/mark-applications/skills-x-to-z.ts',
     'effect_skill_add_mark_xunjie_1',
-    ['EffectTrigger.OnHit', 'targets.ownerPet', 'mark_xunjie'],
+    ['markOnHit(', 'targets.ownerPet', 'mark_xunjie'],
   ],
   [
-    'mark-applications.generated.effect.ts',
+    'shared/marks/mark-applications/skills-a-to-g.ts',
     'effect_skill_add_mark_chuansuoweilai',
-    ['EffectTrigger.OnHit', 'targets.ownerPet', 'mark_chuansuoweilai'],
+    ['markOnHit(', 'targets.ownerPet', 'mark_chuansuoweilai'],
   ],
   [
-    'mark-applications.generated.effect.ts',
+    'shared/marks/mark-applications/skills-a-to-g.ts',
     'effect_skill_add_mark_chihuan_1',
-    ['EffectTrigger.OnHit', 'targets.ownerPet', 'mark_chihuan'],
+    ['markOnHit(', 'targets.ownerPet', 'mark_chihuan'],
   ],
   [
-    'mark-applications.generated.effect.ts',
+    'shared/marks/mark-applications/defense-break.ts',
     'effect_skill_add_mark_opponent_pofang_50',
-    [
-      'EffectTrigger.OnHit',
-      'conditions.selfUsesSkill',
-      "targets.opponentActive.apply(ops.addMark(resolved.get('mark_pofang')!, { stack: 50 }))",
-    ],
+    ['markOnHit(targets.opponentActive', "resolved.get('mark_pofang')", 'stack: 50'],
   ],
   [
-    'mark-applications.generated.effect.ts',
+    'shared/marks/mark-applications/opponent-a-to-g.ts',
     'effect_skill_add_mark_opponent_guanghuizhiying',
-    ['EffectTrigger.OnHit', 'targets.opponentActive', 'mark_guanghuizhiying'],
+    ['markOnHit(', 'targets.opponentActive', 'mark_guanghuizhiying'],
   ],
   [
-    'skill-contributions.generated.effect.ts',
+    'shared/attributes/skill-contributions.effect.ts',
     'effect_mark_priority_add_1',
     ['EffectTrigger.OnMarkCreated', "'priority', 'delta', 1", "'sourceMarkOrTargetSkill'"],
   ],
   [
-    'skill-contributions.generated.effect.ts',
+    'shared/attributes/skill-contributions.effect.ts',
     'effect_mark_priority_reduce_1',
     ['EffectTrigger.OnMarkCreated', "'priority', 'delta', -1", "'sourceMarkOrTargetSkill'"],
   ],
   [
-    'attribute-contributions.generated.effect.ts',
+    'shared/attributes/attribute-contributions.effect.ts',
     'effect_mark_reduce_accuracy_50',
     ['EffectTrigger.OnMarkCreated', "targets.ownerPet.apply(ops.addAttributeModifier('accuracy', 'delta', -50))"],
   ],
   [
-    'pangpang.effect.ts',
+    'groups/pangpang/pangpang.effect.ts',
     'effect_skill_consume_drunk_to_set_accuracy_95_and_add_exin_to_both_for_3_turns',
     [
-      'EffectTrigger.AfterUseSkillCheck',
+      'afterSkillCheck(',
       'hasAnyDrunk',
       'ops.setAccuracy(95)',
       'opponentActive.apply(ops.addMark(exinMark, { stack: 1, duration: 3 }))',
@@ -190,92 +186,96 @@ const samples = [
     ],
   ],
   [
-    'mark-applications.generated.effect.ts',
+    'shared/marks/mark-applications/skills-p-to-s.ts',
     'effect_skill_add_mark_shiming_10_percent',
-    [
-      'EffectTrigger.OnHit',
-      'default: 10',
-      'conditions.chance(parameters.condition_1_percent)',
-      "targets.ownerPet.apply(ops.addMark(resolved.get('mark_shiming')!))",
-    ],
+    ["chanceToMarkOnHit(targets.ownerPet, resolved.get('mark_shiming')!, 10)"],
   ],
   [
-    'mark-application-settings.generated.effect.ts',
+    'shared/marks/mark-application-settings.effect.ts',
     'effect_emblem_decrease_shiming_duration_1',
     [
       'EffectTrigger.OnBeforeAddMark',
       'conditions.ownerReceivesMark',
-      "baseMark.id === 'mark_shiming'",
+      "applyingMark('mark_shiming')",
       'ops.setMarkDuration(2)',
     ],
   ],
   [
-    'skill-power.generated.effect.ts',
+    'shared/skills/skill-power/passive-power.ts',
     'effect_mark_reduce_power_special',
-    ['EffectTrigger.AfterUseSkillCheck', 'conditions.ownerUsesSkill', "=== 'Special'", 'ops.amplifyPower(0.5)'],
+    [
+      'EffectTrigger.AfterUseSkillCheck',
+      'conditions.ownerUsesSkill',
+      "skillCategory('Special')",
+      'ops.amplifyPower(0.5)',
+    ],
   ],
   [
-    'badu.effect.ts',
+    'groups/badu/badu.effect.ts',
     'effect_skill_add_mark_self_fankangyishi_after_check',
-    ['EffectTrigger.AfterUseSkillCheck', 'ops.addMark(fankang'],
+    ['afterSkillCheck(', 'ops.addMark(fankang'],
   ],
   [
-    'badu.effect.ts',
+    'groups/badu/badu.effect.ts',
     'effect_mark_add_rage_10_on_hit_while_active',
     ['EffectTrigger.OnHit', 'conditions.ownerUsesSkill', 'ops.addRage(10)'],
   ],
   [
-    'damage-modifiers.generated.effect.ts',
+    'shared/damage/damage-modifiers/mark-modifiers.ts',
     'effect_mark_increase_damage_dealt_35_percent',
-    ['EffectTrigger.OnBeforeCalculateDamage', 'percent: 35'],
+    ['EffectTrigger.OnBeforeCalculateDamage', 'changeDamagePercent(35)'],
   ],
-  ['palading.effect.ts', 'effect_mark_heal_self_35_percent_damage_dealt', ['EffectTrigger.OnDamage', '0.35']],
   [
-    'pangpang.effect.ts',
+    'groups/palading/palading.effect.ts',
+    'effect_mark_heal_self_35_percent_damage_dealt',
+    ['EffectTrigger.OnDamage', '0.35'],
+  ],
+  [
+    'groups/pangpang/pangpang.effect.ts',
     'effect_ability_add_5_rage_at_turn_end_if_weizui_or_lanzui',
     ['EffectTrigger.TurnEnd', 'WEIZUI', 'LANZUI', 'ops.addRage(5)'],
   ],
   [
-    'pangpang.effect.ts',
+    'groups/pangpang/pangpang.effect.ts',
     'effect_mark_add_mark_self_hunmi_for_2_turns_on_duration_end',
     ['EffectTrigger.OnMarkDurationEnd', 'duration: 2'],
   ],
   [
-    'skill-power.generated.effect.ts',
+    'shared/skills/skill-power/added-power.ts',
     'effect_skill_add_power_20_per_pofang_turn',
-    ['EffectTrigger.AfterUseSkillCheck', 'default: 20', 'targets.opponentMarks', 'mark.duration'],
+    ['EffectTrigger.AfterUseSkillCheck', 'default: 20', "targetMarksById('mark_pofang')", 'mark.duration'],
   ],
   [
-    'damage-modifiers.generated.effect.ts',
+    'shared/damage/damage-modifiers/mark-modifiers.ts',
     'effect_mark_increase_damage_taken',
     [
       'EffectTrigger.OnBeforeCalculateDamage',
       'when: conditions.selfBeDamaged',
-      'percent: targets.sourceMark.select(mark => mark.stack).first()',
+      'changeDamagePercent(sourceMarkStacks)',
     ],
   ],
   [
-    'multihit.generated.effect.ts',
+    'shared/skills/multihit.effect.ts',
     'effect_skill_multihit_by_shahezhili_turns',
-    ['EffectTrigger.AfterUseSkillCheck', 'targets.ownerMarks', 'mark.duration', 'legacyMultihit.setMultihit'],
+    ['afterSkillCheck(', "ownerMarksById('mark_shahezhili')", 'mark.duration', 'legacyMultihit.setMultihit'],
   ],
   [
-    'skill-disabling.generated.effect.ts',
+    'shared/skills/skill-disabling.effect.ts',
     'effect_mark_stun',
     ['EffectTrigger.BeforeUseSkillCheck', 'ops.disableContext()'],
   ],
   [
-    'rage-assignment.generated.effect.ts',
+    'shared/rage/rage-assignment.effect.ts',
     'effect_mark_clear_rage_on_turn_start',
     ['EffectTrigger.TurnStart', 'conditions.ownerIsActive', 'ops.setRage(0)'],
   ],
   [
-    'skill-outcome-sequences.generated.effect.ts',
+    'shared/skills/skill-outcome-sequences.effect.ts',
     'effect_mark_next_attack_damage_increase_50_percent_sure_hit',
     ['EffectTrigger.AfterUseSkillCheck', 'consumesStacks: 1', 'ops.amplifyPower(1.5)', 'ops.setSureHit(1)'],
   ],
   [
-    'damage-sequences.generated.effect.ts',
+    'shared/damage/damage-sequences.effect.ts',
     'effect_mark_reduce_damage_taken_once',
     ['EffectTrigger.OnBeforeCalculateDamage', "consumesStacks: 'all'"],
   ],
@@ -283,13 +283,23 @@ const samples = [
 
 for (const [file, effect, snippets] of samples) {
   const text = readPack(`src/effects/${file}`)
-  const start = text.indexOf(`\n      ${effect}:`)
-  assert.notEqual(start, -1, `${file}: ${effect}`)
-  const body = text.slice(start + 1).split(/\n {6}effect_/u, 1)[0]
+  const declaration = text.match(new RegExp(`^( +)${effect}:`, 'mu'))
+  assert.ok(declaration, `${file}: ${effect}`)
+  const body = text.slice(declaration.index).split(new RegExp(`\\n${declaration[1]}effect_`, 'u'), 1)[0]
   for (const snippet of snippets) assert.ok(body.includes(snippet), `${effect} missing ${snippet}`)
 }
+const skillEvents = readPack('src/effects/shared/skills/skill-events.ts')
+assert.match(skillEvents, /when: conditions\.all\(conditions\.selfUsesSkill, \.\.\.requirements\)/u)
+assert.match(skillEvents, /onSkillHit = onOwnSkill\(EffectTrigger\.OnHit\)/u)
+assert.match(skillEvents, /afterSkillCheck = onOwnSkill\(EffectTrigger\.AfterUseSkillCheck\)/u)
+const markApplications = readPack('src/effects/shared/marks/apply-mark.ts')
+assert.match(markApplications, /return onSkillHit\(target\.apply\(ops\.addMark\(mark, options\)\)\)/u)
 assert.match(
-  readPack('src/effects/kadunjiujiu_171.effect.ts'),
+  markApplications,
+  /onSkillHit\(target\.apply\(ops\.addMark\(mark, options\)\), conditions\.chance\(chance\)\)/u,
+)
+assert.match(
+  readPack('src/effects/groups/kadunjiujiu_171/kadunjiujiu_171.effect.ts'),
   /ops\.addMark\(damageReduction, \{ stack: 50, duration: 3 \}\)/u,
 )
 assert.match(read('../../packages/battle/src/engine/mark.ts'), /mergedConfig\.persistent \? -1 : duration/u)

@@ -1,0 +1,96 @@
+# yaml-language-server: $schema=../../../../../packages/schema/schema/mark.schema.json
+# @metaType mark
+# @version 1.0.0
+- id: mark_guozai_atongtie
+  config:
+    stackable: false
+    duration: -1
+    keepOnSwitchOut: true
+    maxStacks: 1
+    persistent: true
+  effect:
+    - effect_mark_prevent_rage_changes_except_climax_cost
+    - effect_mark_remove_self_after_climax_check
+- id: mark_wulixishou_atongtie
+  config:
+    stackable: false
+    duration: 1
+    keepOnSwitchOut: false
+    maxStacks: 1
+    persistent: false
+  effect:
+    - effect_mark_replace_physical_attack_damage_below_max_hp_sixth_with_heal
+- id: mark_teshufanshe_atongtie
+  config:
+    stackable: false
+    duration: 1
+    keepOnSwitchOut: false
+    maxStacks: 1
+    persistent: false
+  effect:
+    - effect_mark_prevent_special_attack_damage_above_max_hp_half_and_consume_1
+    - effect_mark_return_prevented_damage_capped_at_owner_max_hp_on_rule_consume
+- id: mark_tefongfantan_atongtie
+  config:
+    durationClock: { kind: globalRound, start: nextRound }
+    stackable: true
+    stackStrategy: refresh
+    duration: 1
+    keepOnSwitchOut: false
+    maxStacks: 1
+    persistent: false
+  effect:
+    - effect_mark_return_half_special_attack_hp_loss_max_182_next_turn
+- id: mark_wugongjianban_atongtie
+  config:
+    durationClock: { kind: globalRound, start: nextRound }
+    stackable: true
+    stackStrategy: refresh
+    duration: 1
+    keepOnSwitchOut: false
+    maxStacks: 1
+    persistent: false
+  effect:
+    - effect_mark_reduce_outgoing_physical_damage_50_percent_next_turn
+- id: mark_shuxingshixiao_atongtie
+  config:
+    durationClock: { kind: globalRound, start: nextRound }
+    stackable: true
+    stackStrategy: refresh
+    duration: 1
+    keepOnSwitchOut: false
+    maxStacks: 1
+    persistent: false
+  effect:
+    - effect_mark_sure_miss_for_status_skills_next_turn
+- id: mark_jinu_atongtie
+  config:
+    stackable: false
+    duration: 1
+    keepOnSwitchOut: false
+    maxStacks: 1
+    persistent: false
+  effect:
+    - effect_mark_add_opponent_rage_30_after_owner_status_skill_check
+- id: mark_ability_atongtie
+  config:
+    persistent: true
+    stackable: false
+    stackStrategy: extend
+    destroyable: false
+    keepOnSwitchOut: true
+  tags:
+    - ability
+  effect:
+    - effect_ability_add_mark_self_guozai_at_100_rage_on_gain_or_turn_start
+- id: mark_emblem_atongtie
+  config:
+    persistent: true
+    stackable: false
+    stackStrategy: extend
+    destroyable: true
+    keepOnSwitchOut: true
+  tags:
+    - emblem
+  effect:
+    - effect_emblem_deal_opponent_fixed_damage_100_if_defeated_with_guozai

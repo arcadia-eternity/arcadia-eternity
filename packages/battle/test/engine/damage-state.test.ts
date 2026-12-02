@@ -17,7 +17,7 @@ import {
   type baseMarkId,
   type effectId,
 } from '@arcadia-eternity/battle/engine'
-import { ExecuteLowHealthEffects } from '../../../../packs/base/src/effects/execute-low-health.effect'
+import { ExecuteLowHealthEffects } from '../../../../packs/base/src/effects/shared/damage/execute-low-health.effect'
 import { engineEffect, makeScenario } from './scenario'
 
 const battles: Battle[] = []

@@ -1,4 +1,4 @@
-import { ShieldEffects } from '../../../../packs/base/src/effects/shield.effect'
+import { ShieldEffects } from '../../../../packs/base/src/effects/groups/aka/shield.effect'
 import { setGlobalLogger, type Battle } from '@arcadia-eternity/battle/engine'
 
 import { afterEach, beforeAll, expect, it } from 'vitest'

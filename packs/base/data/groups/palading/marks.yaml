@@ -1,0 +1,104 @@
+# yaml-language-server: $schema=../../../../../packages/schema/schema/mark.schema.json
+# @metaType mark
+# @version 1.0.0
+# 神圣（3314）每回合回复 1/16 体力，半血以下回复 1/8，取自 4399 帕拉丁解析。
+# 庇护之火与圣佑之火的 1/8 回复在技能命中时结算一次；格挡（3316）与庇护（3320）提供五回合减伤。
+- id: mark_shensheng
+  config:
+    duration: -1
+    persistent: true
+    maxStacks: 1
+    stackable: true
+    stackStrategy: refresh
+    destroyable: true
+    keepOnSwitchOut: true
+  effect:
+    - effect_mark_heal_self_sixteenth_or_eighth_below_half_turn_end
+- id: mark_bihu
+  config:
+    duration: 5
+    persistent: false
+    maxStacks: 1
+    stackable: true
+    stackStrategy: refresh
+    destroyable: true
+    keepOnSwitchOut: true
+  effect:
+    - effect_mark_reduce_physical_damage_50_or_special_with_bihu_emblem
+- id: mark_shengyou
+  config:
+    duration: 5
+    persistent: false
+    maxStacks: 1
+    stackable: true
+    stackStrategy: refresh
+    destroyable: true
+    keepOnSwitchOut: true
+  effect:
+    - effect_mark_reduce_special_damage_50_percent
+- id: mark_gongzheng
+  config:
+    duration: 3
+    persistent: false
+    maxStacks: 1
+    stackable: true
+    stackStrategy: refresh
+    destroyable: true
+    keepOnSwitchOut: true
+  effect:
+    - effect_mark_block_positive_stat_stages
+- id: mark_zhengfa
+  config:
+    durationClock: { kind: petAction, bind: owner }
+    duration: 3
+    persistent: false
+    maxStacks: 1
+    stackable: true
+    stackStrategy: refresh
+    destroyable: true
+    keepOnSwitchOut: true
+  effect:
+    - effect_mark_increase_damage_dealt_35_percent
+    - effect_mark_heal_self_35_percent_damage_dealt
+- id: mark_mingshi
+  config:
+    duration: 5
+    persistent: false
+    maxStacks: 1
+    stackable: true
+    stackStrategy: refresh
+    destroyable: true
+    keepOnSwitchOut: true
+  effect:
+    - effect_mark_immune_exceptional
+- id: mark_jiushu
+  config:
+    duration: -1
+    persistent: true
+    maxStacks: 1
+    stackable: false
+    stackStrategy: refresh
+    destroyable: true
+    keepOnSwitchOut: true
+  effect:
+    - effect_mark_heal_self_100_below_eighth_hp_when_damaged_then_remove_self
+    - effect_mark_heal_self_100_below_eighth_hp_on_jiushu_created_then_remove_self
+- id: mark_ability_shensheng
+  config:
+    persistent: true
+    stackable: false
+    stackStrategy: extend
+    destroyable: false
+    keepOnSwitchOut: true
+  tags: [ability]
+  effect:
+    - effect_ability_prevent_incoming_crit_if_shensheng
+- id: mark_emblem_bihu
+  config:
+    persistent: true
+    stackable: false
+    stackStrategy: extend
+    destroyable: true
+    keepOnSwitchOut: true
+  tags: [emblem]
+  # 该纹章只在庇护印记的减伤范围中生效

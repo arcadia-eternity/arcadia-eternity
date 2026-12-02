@@ -18,9 +18,7 @@ export function removeMark(context: RemoveMarkContext): void {
 
 /** Finish the destruction selected by the duration phase. */
 export function removeExpiredMark(turn: TurnContext, mark: MarkInstance, force: boolean): void {
-  turn.battle.phaseManager.run(
-    new RemoveMarkPhase(new RemoveMarkContext(turn, mark, force ? 'expiry' : 'remove'), true, force),
-  )
+  turn.battle.phaseManager.run(new RemoveMarkPhase(new RemoveMarkContext(turn, mark, 'expiry'), true, force))
 }
 
 class RemoveMarkPhase extends ContextPhase<RemoveMarkContext> {

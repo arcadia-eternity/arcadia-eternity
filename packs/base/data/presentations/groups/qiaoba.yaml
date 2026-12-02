@@ -1,0 +1,144 @@
+# yaml-language-server: $schema=../../../../../packages/schema/schema/presentation.schema.json
+- id: marks.mark_ability_qiaoba
+  target:
+    kind: marks
+    id: mark_ability_qiaoba
+  icon: mark:default-ability
+- id: marks.mark_emblem_qiaoba
+  target:
+    kind: marks
+    id: mark_emblem_qiaoba
+  icon: mark:default-emblem
+- id: skills.skill_chongji
+  target:
+    kind: skills
+    id: skill_chongji
+  sfx: skillSound:07_1_003
+  vfx: skillVfx:07_1_003
+- id: skills.skill_jiaopao
+  target:
+    kind: skills
+    id: skill_jiaopao
+  sfx: skillSound:07_1_001
+  vfx: skillVfx:07_1_002
+- id: skills.skill_qianglizhijiao
+  target:
+    kind: skills
+    id: skill_qianglizhijiao
+  sfx: skillSound:07_1_002
+  vfx: skillVfx:07_1_001
+- id: skills.skill_maopiqianghua
+  target:
+    kind: skills
+    id: skill_maopiqianghua
+  sfx: skillSound:07_3_003
+  vfx: skillVfx:07_3_001
+- id: skills.skill_hongbo
+  target:
+    kind: skills
+    id: skill_hongbo
+  sfx: skillSound:07_3_002
+  vfx: skillVfx:07_3_001
+- id: species.pet_qiaoba
+  target:
+    kind: species
+    id: pet_qiaoba
+  icon: icon:pet_qiaoba
+  portrait: portrait:pet_qiaoba
+  battle:
+    renderer: seer2-swf
+    source: swf:pet_qiaoba
+    fallback: portrait:pet_qiaoba
+  cry: petSound:num:144
+- id: skills.skill_zhonglitieti
+  target:
+    kind: skills
+    id: skill_zhonglitieti
+  sfx: skillSound:07_2_002
+  vfx: skillVfx:07_2_003
+- id: skills.skill_jiaoliqianghua
+  target:
+    kind: skills
+    id: skill_jiaoliqianghua
+  sfx: skillSound:07_3_003
+  vfx: skillVfx:07_3_002
+- id: skills.skill_tiaoyuechongzhuang
+  target:
+    kind: skills
+    id: skill_tiaoyuechongzhuang
+  sfx: skillSound:07_1_003
+  vfx: skillVfx:07_1_001
+- id: skills.skill_wanliqianghua
+  target:
+    kind: skills
+    id: skill_wanliqianghua
+  sfx: skillSound:07_1_002
+  vfx: skillVfx:07_1_001
+- id: skills.skill_ketichongpo
+  target:
+    kind: skills
+    id: skill_ketichongpo
+  sfx: skillSound:07_2_001
+  vfx: skillVfx:07_2_001
+- id: skills.skill_naoliqianghua
+  target:
+    kind: skills
+    id: skill_naoliqianghua
+  sfx: skillSound:07_2_003
+  vfx: skillVfx:07_2_001
+- id: skills.skill_luoyingbinfenti
+  target:
+    kind: skills
+    id: skill_luoyingbinfenti
+  sfx: skillSound:10812
+  vfx: skillVfx:07_1_001
+- id: skills.skill_chuixuezhiti
+  target:
+    kind: skills
+    id: skill_chuixuezhiti
+  sfx: skillSound:07_2_002
+  vfx: skillVfx:07_2_001
+- id: skills.skill_shizipaoti
+  target:
+    kind: skills
+    id: skill_shizipaoti
+  sfx: skillSound:07_2_003
+  vfx: skillVfx:07_2_002
+- id: skills.skill_haixiuduobi
+  target:
+    kind: skills
+    id: skill_haixiuduobi
+  sfx: skillSound:07_3_002
+  vfx: skillVfx:07_3_001
+- id: skills.skill_wuxianpohuai
+  target:
+    kind: skills
+    id: skill_wuxianpohuai
+  sfx: skillSound:07_2_001
+  vfx: skillVfx:07_2_003
+- id: species.pet_tuoniqiaoba
+  target:
+    kind: species
+    id: pet_tuoniqiaoba
+  icon: icon:pet_tuoniqiaoba
+  portrait: portrait:pet_tuoniqiaoba
+  battle:
+    renderer: seer2-swf
+    source: swf:pet_tuoniqiaoba
+    fallback: portrait:pet_tuoniqiaoba
+  cry: petSound:num:145
+- id: marks.mark_lanbo
+  target:
+    kind: marks
+    id: mark_lanbo
+  icon: mark:mark_lanbo
+- id: marks.mark_baozou
+  target:
+    kind: marks
+    id: mark_baozou
+  icon: mark:mark_baozou
+- id: marks.mark_haixiuduobi
+  target:
+    kind: marks
+    id: mark_haixiuduobi
+  icon: mark:mark_haixiuduobi

@@ -1,0 +1,144 @@
+# yaml-language-server: $schema=../../../../../packages/schema/schema/skill.schema.json
+# @metaType skill
+# @version 1.0.0
+- id: skill_huanshuduya
+  element: Flying
+  category: Special
+  power: 65
+  rage: 10
+  accuracy: 95
+  target: opponent
+  sureHit: false
+  effect:
+    - effect_skill_add_mark_opponent_huanshu
+- id: skill_yazhaozhifu
+  element: Flying
+  category: Physical
+  power: 75
+  rage: 15
+  accuracy: 95
+  target: opponent
+  sureHit: false
+  effect:
+    - effect_skill_increase_damage_50_percent_if_opponent_has_mark_huanshu
+- id: skill_yadu
+  element: Flying
+  category: Status
+  power: 0
+  rage: 15
+  accuracy: 95
+  target: opponent
+  sureHit: false
+  effect:
+    - effect_skill_add_mark_opponent_zhongdu
+- id: skill_jiahang
+  element: Normal
+  category: Status
+  power: 0
+  rage: 10
+  accuracy: 100
+  target: self
+  sureHit: false
+  effect:
+    - effect_skill_raise_atk_1_stage
+    - effect_skill_add_rage_20_if_opponent_has_mark_huanshu
+- id: skill_huanhuo
+  element: Flying
+  category: Special
+  power: 100
+  rage: 20
+  accuracy: 95
+  target: opponent
+  sureHit: false
+  effect:
+    - effect_skill_deal_100_fixed_damage_if_opponent_asleep_before_hit
+- id: skill_huanmie
+  element: Flying
+  category: Physical
+  power: 105
+  rage: 25
+  accuracy: 95
+  target: opponent
+  sureHit: false
+  effect:
+    - effect_skill_sure_hit_if_opponent_has_mark_zhongdu
+- id: skill_huanpo
+  element: Flying
+  category: Physical
+  power: 90
+  rage: 20
+  accuracy: 95
+  target: opponent
+  sureHit: false
+  effect:
+    - effect_skill_reduce_opponent_def_1_stage_25_percent
+- id: skill_panxuan
+  element: Flying
+  category: Status
+  power: 0
+  rage: 10
+  accuracy: 100
+  target: self
+  sureHit: false
+  effect:
+    - effect_skill_add_mark_self_panxuan
+- id: skill_eyalaixi
+  element: Flying
+  category: Physical
+  power: 90
+  rage: 20
+  accuracy: 95
+  target: opponent
+  sureHit: false
+  effect:
+    - effect_skill_reduce_opponent_spe_1_stage_25_percent
+- id: skill_duyatianhuoxi
+  element: Flying
+  category: Climax
+  power: 165
+  rage: 100
+  accuracy: 100
+  target: opponent
+  sureHit: true
+  effect:
+    - effect_skill_raise_spd_1_stage_20_percent
+- id: skill_duyafenshen
+  element: Flying
+  category: Status
+  power: 0
+  rage: 25
+  accuracy: 100
+  target: opponent
+  sureHit: false
+  effect:
+    - effect_skill_add_mark_opponent_duyafenshen
+- id: skill_wanxianhuanshu
+  element: Flying
+  category: Physical
+  power: 75
+  rage: 15
+  accuracy: 100
+  target: opponent
+  sureHit: false
+  effect:
+    - effect_skill_add_mark_opponent_huanshu
+- id: skill_kunanzhemo
+  element: Normal
+  category: Status
+  power: 0
+  rage: 10
+  accuracy: 95
+  target: opponent
+  sureHit: false
+  effect:
+    - effect_skill_reduce_opponent_def_or_spe_1_stage
+- id: skill_jingtiandizhuan
+  element: Normal
+  category: Status
+  power: 0
+  rage: 15
+  accuracy: 100
+  target: self
+  sureHit: false
+  effect:
+    - effect_skill_add_mark_self_jingtiandizhuan

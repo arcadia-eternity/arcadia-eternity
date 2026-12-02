@@ -1,0 +1,91 @@
+# yaml-language-server: $schema=../../../../../packages/schema/schema/mark.schema.json
+# @metaType mark
+# @version 1.0.0
+- id: mark_wuzhezhixin
+  config:
+    duration: -1
+    persistent: true
+    maxStacks: 5
+    stackable: true
+    stackStrategy: stack
+    destroyable: true
+    keepOnSwitchOut: true
+    transferOnSwitch: false
+  effect:
+    - effect_mark_increase_damage_taken_15_percent_per_stack
+    - effect_mark_transfer_to_opponent_on_hit
+- id: mark_jueying
+  config:
+    duration: -1
+    persistent: true
+    maxStacks: 1
+    stackable: false
+    stackStrategy: none
+    destroyable: true
+    keepOnSwitchOut: true
+  effect:
+    - effect_mark_jiguang_add_200_damage
+- id: mark_yingzhidouqi
+  config:
+    duration: -1
+    persistent: true
+    maxStacks: 1
+    stackable: false
+    stackStrategy: none
+    destroyable: true
+    keepOnSwitchOut: true
+  effect:
+    - effect_mark_increase_damage_taken_50_percent
+- id: mark_shuangrenzhuiji
+  config:
+    duration: -1
+    persistent: true
+    maxStacks: 1
+    stackable: false
+    stackStrategy: none
+    destroyable: true
+    keepOnSwitchOut: true
+  effect:
+    - effect_mark_shuangrenzhan_add_2_hits
+- id: mark_baiya
+  config:
+    duration: -1
+    persistent: true
+    maxStacks: 800
+    stackable: true
+    stackStrategy: max
+    destroyable: true
+    keepOnSwitchOut: true
+  effect:
+    - effect_mark_baiyapo_add_damage_based_on_stack
+- id: mark_gongshoujianbei
+  config:
+    duration: -1
+    persistent: true
+    maxStacks: 1
+    stackable: false
+    stackStrategy: none
+    destroyable: true
+    keepOnSwitchOut: true
+  effect:
+    - effect_mark_reduce_next_skill_damage_50_percent
+- id: mark_ability_wudou
+  config:
+    persistent: true
+    stackable: false
+    stackStrategy: extend
+    destroyable: false
+    keepOnSwitchOut: true
+  tags: [ability]
+  effect:
+    - effect_ability_damage_add_10
+- id: mark_emblem_wuzhe
+  config:
+    persistent: true
+    stackable: false
+    stackStrategy: extend
+    destroyable: true
+    keepOnSwitchOut: true
+  tags: [emblem]
+  effect:
+    - effect_emblem_wuzhe_reduce_damage_increase_5_percent

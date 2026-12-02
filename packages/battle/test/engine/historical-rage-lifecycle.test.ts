@@ -1,4 +1,4 @@
-import { RageAssignmentGeneratedEffects } from '../../../../packs/base/src/effects/rage-assignment.generated.effect'
+import { RageAssignmentGeneratedEffects } from '../../../../packs/base/src/effects/shared/rage/rage-assignment.effect'
 import { afterEach, beforeAll, expect, it, vi } from 'vitest'
 import {
   changeRage,

@@ -1,0 +1,53 @@
+# yaml-language-server: $schema=../../../../../packages/schema/schema/mark.schema.json
+# @metaType mark
+# @version 1.0.0
+- id: mark_lanbo
+  config:
+    duration: -1
+    keepOnSwitchOut: true
+    maxStacks: 3
+    persistent: true
+    stackable: true
+    stackStrategy: stack
+- id: mark_baozou
+  config:
+    durationClock: { kind: globalRound }
+    duration: 1
+    keepOnSwitchOut: false
+    maxStacks: 1
+    persistent: false
+  effect:
+    - effect_mark_amplify_outgoing_skill_damage_100_percent
+    - effect_mark_amplify_incoming_skill_damage_50_percent
+    - effect_mark_remove_self_lanbo_when_baozou_ends
+- id: mark_haixiuduobi
+  config:
+    duration: 1
+    keepOnSwitchOut: false
+    maxStacks: 1
+    persistent: false
+  effect:
+    - effect_mark_evade_targeted_skill_after_check
+- id: mark_ability_qiaoba
+  config:
+    persistent: true
+    stackable: false
+    stackStrategy: extend
+    destroyable: false
+    keepOnSwitchOut: true
+  tags:
+    - ability
+  effect:
+    - effect_ability_add_mark_self_lanbo_on_damage
+    - effect_ability_add_mark_self_baozou_when_lanbo_reaches_3_stacks
+- id: mark_emblem_qiaoba
+  config:
+    persistent: true
+    stackable: false
+    stackStrategy: extend
+    destroyable: true
+    keepOnSwitchOut: true
+  tags:
+    - emblem
+  effect:
+    - effect_emblem_extend_received_baozou_1_turn

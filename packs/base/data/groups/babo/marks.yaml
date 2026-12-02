@@ -1,0 +1,68 @@
+# yaml-language-server: $schema=../../../../../packages/schema/schema/mark.schema.json
+# @metaType mark
+# @version 1.0.0
+- id: mark_baozi
+  effect: []
+  config:
+    persistent: true
+    keepOnSwitchOut: true
+    stackable: false
+    mutexGroup: dice-outcome
+- id: mark_shunzi
+  effect: []
+  config:
+    persistent: true
+    keepOnSwitchOut: true
+    stackable: false
+    mutexGroup: dice-outcome
+- id: mark_yidui
+  effect: []
+  config:
+    persistent: true
+    keepOnSwitchOut: true
+    stackable: false
+    mutexGroup: dice-outcome
+- id: mark_wudui
+  effect: []
+  config:
+    persistent: true
+    keepOnSwitchOut: true
+    stackable: false
+    mutexGroup: dice-outcome
+- id: mark_tengfei
+  effect:
+    - effect_mark_add_owner_spa_35_on_created
+  config:
+    persistent: true
+    keepOnSwitchOut: false
+    stackable: false
+- id: mark_xuanzhuan
+  effect:
+    - effect_mark_add_owner_def_35_on_created
+  config:
+    persistent: true
+    keepOnSwitchOut: false
+    stackable: false
+- id: mark_ability_boyi
+  config:
+    persistent: true
+    stackable: false
+    stackStrategy: extend
+    destroyable: false
+    keepOnSwitchOut: true
+  tags:
+    - ability
+  effect:
+    - effect_ability_count_own_accuracy_misses_up_to_three
+    - effect_ability_set_sure_hit_after_three_accuracy_misses
+- id: mark_emblem_xingyun
+  config:
+    persistent: true
+    stackable: false
+    stackStrategy: extend
+    destroyable: true
+    keepOnSwitchOut: true
+  tags:
+    - emblem
+  effect:
+    - effect_emblem_add_rage_self_10_on_accuracy_miss

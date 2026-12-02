@@ -1,0 +1,25 @@
+# yaml-language-server: $schema=../../../../../packages/schema/schema/resource.schema.json
+- id: bgm:BGM_1002
+  kind: audio
+  source: https://seer2-resource.yuuinih.com/music/battle/BGM_1002.mp3
+  sha256: 1440c0b21489db6a56fe1e9b6ca8ae1c9ec115afb4eba4dafa197552dff5a16f
+  tags:
+    - music
+- id: bgm:BGM_1003
+  kind: audio
+  source: https://seer2-resource.yuuinih.com/music/battle/BGM_1003.mp3
+  sha256: dd85898eacc3cda55976bd6ac4797b2c70faf491f306221522e58df848545774
+  tags:
+    - music
+- id: bgm:BGM_1004
+  kind: audio
+  source: https://seer2-resource.yuuinih.com/music/battle/BGM_1004.mp3
+  sha256: 2bb02336891536f81e1e9594bbf241f845e27d57e4fb5234ffb18e4152c2fb39
+  tags:
+    - music
+- id: bgm:BGM_1005
+  kind: audio
+  source: https://seer2-resource.yuuinih.com/music/battle/BGM_1005.mp3
+  sha256: 519b1c60bbffe6d431b74807705085b6391c2b3d4491f9b2dc97e4f9d58b1021
+  tags:
+    - music

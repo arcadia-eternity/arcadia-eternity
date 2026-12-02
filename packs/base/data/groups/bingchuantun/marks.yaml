@@ -1,0 +1,41 @@
+# yaml-language-server: $schema=../../../../../packages/schema/schema/mark.schema.json
+# @metaType mark
+# @version 1.0.0
+- id: mark_hanbingjianren
+  config:
+    duration: -1
+    persistent: true
+    maxStacks: 1
+    stackable: false
+    stackStrategy: refresh
+    destroyable: true
+    isShield: false
+    keepOnSwitchOut: true
+    transferOnSwitch: false
+    inheritOnFaint: false
+  tags: []
+  effect:
+    - effect_mark_reduce_incoming_physical_damage_25_percent
+    - effect_mark_reduce_incoming_special_damage_15_percent
+- id: mark_ability_houjin
+  config:
+    persistent: true
+    stackable: false
+    stackStrategy: extend
+    destroyable: false
+    keepOnSwitchOut: true
+  tags:
+    - ability
+  effect:
+    - effect_ability_amplify_outgoing_attack_damage_10_percent_if_last
+- id: mark_emblem_jianren
+  config:
+    persistent: true
+    stackable: false
+    stackStrategy: extend
+    destroyable: true
+    keepOnSwitchOut: true
+  tags:
+    - emblem
+  effect:
+    - effect_emblem_reduce_incoming_attack_damage_20_if_hanbingjianren

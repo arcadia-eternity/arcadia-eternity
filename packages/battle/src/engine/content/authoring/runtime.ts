@@ -64,7 +64,7 @@ import { damageFraction } from './damage-fraction'
 import { damagePoints } from './damage-points'
 import { stageDelta, stageLevel, type StageDelta, type StageLevel } from './stages'
 
-import { getEffectState, setEffectState } from '../effect-state'
+import { getBoundMarkEffectState, getEffectState, setEffectState } from '../effect-state'
 
 import type { EngineValue } from './domain'
 
@@ -121,7 +121,8 @@ function bindingFrame(source: MarkInstanceImpl, parameters: AuthoringParameters)
       return unavailable()
     },
     read: (input: unknown) => read(frame as Frame, input),
-    getEffectState: unavailable,
+    getEffectState: (definition: Parameters<C.EffectFrame['getEffectState']>[0]) =>
+      getBoundMarkEffectState(battle, source, definition),
     ops: { modifyDamage: unavailable, setEffectState: unavailable, disableSelections: unavailable },
   } as Frame
   scopes.set(frame, { source, battle })
@@ -581,13 +582,6 @@ export const conditions: typeof C.conditions = {
   ownerIsActive: ctx => owner(ctx)?.isActive() ?? false,
   firstSkillThisTurn: skillOrder('first'),
   lastSkillThisTurn: skillOrder('last'),
-  everyNthUse: times => {
-    if (!Number.isSafeInteger(times) || times <= 0) throw new Error('Expected positive consecutive-use interval')
-    return ctx =>
-      ctx.parent instanceof UseSkillContext &&
-      owner(ctx) === ctx.parent.pet &&
-      (ctx.parent.skill.owner?.lastSkillUsedTimes ?? 0) % times === 0
-  },
   ownerAddsMark: ctx =>
     ctx.parent instanceof AddMarkContext && engine(ctx).source.owner === ctx.parent.parent.source.owner,
   ownerReceivesMark: ctx => ctx.parent instanceof AddMarkContext && engine(ctx).source.owner === ctx.parent.target,
@@ -680,6 +674,7 @@ export const bindings: typeof C.bindings = {
   },
 }
 export const values: typeof C.values = {
+  effectState: field => value(ctx => ctx.getEffectState(field)),
   randomInt: (min, max) => {
     if (!Number.isSafeInteger(min) || !Number.isSafeInteger(max) || min > max || !Number.isSafeInteger(max - min + 1))
       throw new Error('Invalid random integer range')
@@ -1009,6 +1004,28 @@ function parameterModifier(
   }
 }
 const operatorFactories: OperatorFactories = {
+  castSkill:
+    (input, { target = 'skill', rageCost = 'normal' } = {}) =>
+    (ctx, selected) => {
+      const effect = engine(ctx)
+      if (!['skill', 'same'].includes(target) || !['normal', 'free'].includes(rageCost))
+        throw new Error('Invalid follow-up skill options')
+      const requested = read(ctx, input)
+      if (requested === undefined) return
+      for (const cast of selected) {
+        if (effect.trigger !== EffectTrigger.SkillUseEnd || effect.parent !== cast)
+          throw new Error('A follow-up cast requires the current SkillUseEnd context')
+        if (cast.triggered) continue
+        const skill = typeof requested === 'string' ? cast.battle.skillForCast(cast.pet, requested) : requested
+        if (!(skill instanceof SkillInstance) || skill.owner !== cast.pet)
+          throw new Error('Expected a skill of the caster')
+        cast.followUpCasts.push({
+          skill,
+          target: target === 'same' ? cast.actualTarget : undefined,
+          freeRage: rageCost === 'free',
+        })
+      }
+    },
   deferSkillDamage: (holder, options) => (ctx, selected) => {
     for (const cast of selected) deferSkillDamage(engine(ctx), cast, holder, options)
   },
@@ -1649,7 +1666,7 @@ export function compileEffect<
       trigger: source.trigger,
       parent: source.parent,
       read: (input: unknown) => read(result as Frame, input),
-      getEffectState: (entity, definition) => getEffectState(source, entity as EngineValue<typeof entity>, definition),
+      getEffectState: definition => getEffectState(source, definition),
       ops: {
         disableSelections: predicate =>
           runAction(result as Frame, () => {
@@ -1660,10 +1677,8 @@ export function compileEffect<
               throw new Error('Selection restrictions require OnDetermineSelections')
             source.parent.disable(predicate)
           }),
-        setEffectState: (entity, definition, value) =>
-          runAction(result as Frame, () =>
-            setEffectState(source, entity as EngineValue<typeof entity>, definition, value),
-          ),
+        setEffectState: (definition, value) =>
+          runAction(result as Frame, () => setEffectState(source, definition, value)),
         modifyDamage: (event: DamageContext, change: { delta: number; percent: number }) => {
           runAction(result as Frame, () => {
             assertEvaluationOperation('modifyDamage', [event], source)

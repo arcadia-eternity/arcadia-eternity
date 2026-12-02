@@ -1,0 +1,102 @@
+# yaml-language-server: $schema=../../../../../packages/schema/schema/presentation.schema.json
+- id: species.pet_chongyite
+  target:
+    kind: species
+    id: pet_chongyite
+  icon: icon:pet_chongyite
+  portrait: portrait:pet_chongyite
+  battle:
+    renderer: seer2-swf
+    source: swf:pet_chongyite
+    fallback: portrait:pet_chongyite
+  cry: petSound:num:99
+- id: skills.skill_heicilianji
+  target:
+    kind: skills
+    id: skill_heicilianji
+  sfx: skillSound:06_2_001
+  vfx: skillVfx:06_2_001
+- id: skills.skill_xixuelianji
+  target:
+    kind: skills
+    id: skill_xixuelianji
+  sfx: skillSound:06_2_003
+  vfx: skillVfx:06_2_001
+- id: skills.skill_chongqunzhixin
+  target:
+    kind: skills
+    id: skill_chongqunzhixin
+  sfx: skillSound:06_3_001
+  vfx: skillVfx:06_3_001
+- id: skills.skill_fushilianji
+  target:
+    kind: skills
+    id: skill_fushilianji
+  sfx: skillSound:06_2_003
+  vfx: skillVfx:06_2_001
+- id: skills.skill_chongqunzhen
+  target:
+    kind: skills
+    id: skill_chongqunzhen
+  sfx: skillSound:06_2_002
+  vfx: skillVfx:06_2_003
+- id: skills.skill_dugulianji
+  target:
+    kind: skills
+    id: skill_dugulianji
+  sfx: skillSound:06_2_003
+  vfx: skillVfx:06_2_002
+- id: skills.skill_yalianbengxici
+  target:
+    kind: skills
+    id: skill_yalianbengxici
+  sfx: skill:skill_yalianbengxici
+  vfx: skillVfx:01_1_001
+- id: skills.skill_chongzhilingyu
+  target:
+    kind: skills
+    id: skill_chongzhilingyu
+  sfx: skillSound:06_3_002
+  vfx: skillVfx:06_3_001
+- id: skills.skill_xueji
+  target:
+    kind: skills
+    id: skill_xueji
+  sfx: skillSound:06_2_003
+  vfx: skillVfx:06_2_001
+- id: skills.skill_chongqundajun
+  target:
+    kind: skills
+    id: skill_chongqundajun
+  sfx: skillSound:06_3_001
+  vfx: skillVfx:06_3_003
+- id: marks.mark_chongqunzhen
+  target:
+    kind: marks
+    id: mark_chongqunzhen
+  icon: mark:mark_chongqunzhen
+- id: marks.mark_lianji
+  target:
+    kind: marks
+    id: mark_lianji
+  icon: mark:mark_lianji
+- id: marks.mark_chongzhilingyu
+  target:
+    kind: marks
+    id: mark_chongzhilingyu
+  icon: mark:mark_chongzhilingyu
+- id: marks.mark_chongqunlingyu
+  target:
+    kind: marks
+    id: mark_chongqunlingyu
+  icon: mark:mark_chongqunlingyu
+- id: marks.mark_ability_lianxie
+  target:
+    kind: marks
+    id: mark_ability_lianxie
+  icon: mark:default-ability
+- id: marks.mark_emblem_chongqun
+  target:
+    kind: marks
+    id: mark_emblem_chongqun
+  icon: mark:default-emblem

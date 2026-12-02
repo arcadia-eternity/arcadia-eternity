@@ -1,7 +1,7 @@
-import { BattleMessageType, type DamageResult } from '@arcadia-eternity/const'
+import { BattleMessageType, DamageType, type DamageResult } from '@arcadia-eternity/const'
 import { executeTurnOperation, TurnContext, UseSkillContext } from '@arcadia-eternity/battle/engine'
 import { expect, it, vi } from 'vitest'
-import { petBattle } from './original-pet-battle'
+import { petBattle, strike } from './original-pet-battle'
 
 it.each([
   ['pet_qingfeng', 'skill_fengwenzhike', 'skill_judafengci', 'mark_fengwen', 50],
@@ -32,6 +32,30 @@ it.each([
   expect(damage[0]!.payments).toEqual([{ markId: mark.id, stacks: 1, reason: 'modifier' }])
   expect(damage[0]!.dealtDamage).toBe(damage[1]!.dealtDamage + bonus)
   expect(damage[1]!.payments).toEqual([])
+})
+
+it.each([
+  ['skill_kongqipao', 10],
+  ['skill_mozhipenshe', 15],
+  ['skill_gaoyashuipao', 20],
+  ['skill_luoxuanshuiqiang', 25],
+] as const)('%s 只在空气储量足够时支付 %i 层并保留全额伤害', (attack, cost) => {
+  const { battle, owner, opponent, use } = petBattle('pet_anmiya', [attack, 'skill_kongqitianchong'])
+  const target = opponent.activePet
+  target.attributeSystem.updateBaseValue('maxHp', 1000)
+  target.currentHp = 1000
+  const hit = () => strike(battle, owner.activePet, target, 100, DamageType.Special)
+  expect(hit()).toMatchObject({ modifiedDamage: 75, payments: [] })
+
+  use('skill_kongqitianchong')
+  const air = owner.activePet.marks.find(mark => mark.baseId === 'mark_kongqichuliang')!
+  air.stack = cost - 1
+  expect(hit()).toMatchObject({ modifiedDamage: 75, payments: [] })
+  expect(air.stack).toBe(cost - 1)
+
+  air.stack = cost
+  expect(hit()).toMatchObject({ modifiedDamage: 100, payments: [{ markId: air.id, stacks: cost, reason: 'modifier' }] })
+  expect(air.stack).toBe(0)
 })
 
 it.each([false, true])('空气治愈只发出一次治疗，有空气储量 %s', filled => {

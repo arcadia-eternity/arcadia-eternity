@@ -1,0 +1,97 @@
+# yaml-language-server: $schema=../../../../../packages/schema/schema/skill.schema.json
+# @metaType skill
+# @version 1.0.0
+- id: skill_shachenjiejie
+  element: Desert
+  category: Physical
+  target: opponent
+  power: 70
+  accuracy: 95
+  rage: 10
+  effect:
+    - effect_skill_sure_crit_if_has_field
+- id: skill_shaxuanwo
+  element: Desert
+  category: Special
+  target: opponent
+  power: 80
+  accuracy: 95
+  rage: 15
+  effect:
+    - effect_skill_add_mark_opponent_zhixi_40_percent
+- id: skill_jisushanji
+  element: Normal
+  category: Physical
+  target: opponent
+  power: 75
+  accuracy: 95
+  rage: 15
+  priority: 1
+- id: skill_shachenzhili
+  element: Desert
+  category: Status
+  target: self
+  power: 0
+  accuracy: 100
+  rage: 10
+  effect:
+    - effect_skill_raise_atk_1_stage
+- id: skill_shabaozhen
+  element: Desert
+  category: Physical
+  target: opponent
+  power: 100
+  accuracy: 100
+  rage: 20
+  sureHit: true
+  effect:
+    - effect_skill_add_mark_shabaozhen
+- id: skill_shalieshe
+  element: Desert
+  category: Physical
+  target: opponent
+  power: 75
+  accuracy: 95
+  rage: 15
+  sureHit: true
+  effect:
+    - effect_skill_power_2x_if_opponent_zhixi
+- id: skill_baolieluoshajiao
+  element: Desert
+  category: Climax
+  target: opponent
+  power: 170
+  accuracy: 100
+  rage: 100
+  sureHit: true
+  effect:
+    - effect_skill_reduce_opponent_def_1_stage_20_percent
+- id: skill_shazhilingyu
+  element: Desert
+  category: Status
+  target: self
+  power: 0
+  accuracy: 100
+  rage: 10
+  effect:
+    - effect_skill_add_mark_shazhilingyu_or_shabaoLingyu
+- id: skill_shabaozhan
+  element: Desert
+  category: Physical
+  target: opponent
+  power: 50
+  accuracy: 100
+  rage: 20
+  effect:
+    - effect_skill_power_2x_if_has_mark_shazhilingyu_or_shabaoLingyu
+    - effect_skill_add_mark_shanbiwugong_if_shabaolingyu
+- id: skill_mizongbu
+  element: Desert
+  category: Status
+  target: self
+  power: 0
+  accuracy: 100
+  rage: 20
+  effect:
+    - effect_skill_raise_atk_1_stage
+    - effect_skill_add_mark_opponent_mingzhongxiajiang_15

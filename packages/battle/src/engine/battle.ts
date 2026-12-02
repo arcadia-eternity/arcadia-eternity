@@ -19,12 +19,12 @@ import { ExecutionBudget } from './execution/budget'
 import { GameRng, type BattleRandomSample } from './rng'
 import type { RolledHitCount } from './multihit'
 import { ConfigSystem } from './config'
-import { Context, type TriggerContextMap } from './context'
+import { Context, DamageContext, UseSkillContext, type AllContext, type TriggerContextMap } from './context'
 import { type EffectContainer } from './effect'
 import { type MarkInstance } from './mark'
 import { Pet } from './pet'
 import { Player } from './player'
-import { SkillInstance } from './skill'
+import { BaseSkill, SkillInstance } from './skill'
 import { AttributeSystem } from './attributeSystem'
 import * as jsondiffpatch from 'jsondiffpatch'
 import { nanoid } from 'nanoid'
@@ -124,6 +124,9 @@ export class Battle extends Context {
 
   public readonly petMap: Map<string, Pet> = new Map() // ID -> Pet 实例
   public readonly skillMap: Map<string, SkillInstance> = new Map() // ID -> Skill 实例
+  /** Runtime content lookup, rebound by the catalog on create and restore. */
+  public lookupSkill?: (id: string) => BaseSkill
+  private readonly unequippedSkills = new Set<SkillInstance>()
   private eventSequence = 0
   private sequenceId = 0
 
@@ -279,6 +282,39 @@ export class Battle extends Context {
     return skill
   }
 
+  public skillForCast(pet: Pet, id: string): SkillInstance {
+    const equipped = pet.skills.find(skill => skill.baseId === id)
+    if (equipped) return equipped
+    for (const skill of this.unequippedSkills) {
+      if (skill.owner === pet && skill.baseId === id) return skill
+    }
+    const base = this.lookupSkill?.(id)
+    if (!(base instanceof BaseSkill)) throw new Error(`Unknown content skill: ${id}`)
+    const skill = new SkillInstance(base, { id: this.allocateEventId('skill') as skillId })
+    skill.setOwner(pet)
+    this.skillMap.set(skill.id, skill)
+    this.unequippedSkills.add(skill)
+    return skill
+  }
+
+  private *unequippedSkillEffects(context: AllContext, trigger: EffectTrigger): Generator<SkillInstance> {
+    // Streak recorders observe the owner's other attempts. All other triggers belong to the cast or its damage.
+    if (trigger === EffectTrigger.OnSkillAttempt && context instanceof UseSkillContext) {
+      for (const skill of this.unequippedSkills) if (skill.owner === context.pet) yield skill
+      return
+    }
+    for (let event: AllContext | null = context; event; event = event.parent) {
+      if (
+        event instanceof UseSkillContext ||
+        (event instanceof DamageContext && event.source instanceof SkillInstance)
+      ) {
+        const skill = event instanceof UseSkillContext ? event.skill : event.source
+        if (skill instanceof SkillInstance && this.unequippedSkills.has(skill)) yield skill
+        return
+      }
+    }
+  }
+
   public applyEffects<T extends EffectTrigger>(
     context: TriggerContextMap[T],
     trigger: T,
@@ -286,7 +322,7 @@ export class Battle extends Context {
   ) {
     return this.executionBudget.dispatch(this.currentTurn, () => {
       let effectContainers = [...target]
-      if (target.length == 0)
+      if (target.length == 0) {
         effectContainers = [
           ...this.marks,
           ...this.playerA.team.map(p => p.marks).flat(),
@@ -294,6 +330,8 @@ export class Battle extends Context {
           ...this.playerA.team.map(p => p.skills).flat(),
           ...this.playerB.team.map(p => p.skills).flat(),
         ]
+        if (this.unequippedSkills.size) effectContainers.push(...this.unequippedSkillEffects(context, trigger))
+      }
 
       // Use EffectExecutionPhase managed by PhaseManager
       this.phaseManager.run(new EffectExecutionPhase(this, context, trigger, effectContainers))

@@ -1,0 +1,159 @@
+- id: pet_yingfei
+  num: 259
+  element: Dragon
+  baseStats:
+    hp: 83
+    atk: 112
+    def: 116
+    spa: 110
+    spd: 122
+    spe: 108
+  heightRange:
+    - 25
+    - 30
+  weightRange:
+    - 12
+    - 17
+  learnable_skills:
+    - skill_id: skill_chongzhuang
+      level: 1
+      hidden: false
+    - skill_id: skill_nuzhua
+      level: 5
+      hidden: false
+    - skill_id: skill_yineng
+      level: 10
+      hidden: false
+    - skill_id: skill_huanlongbo
+      level: 14
+      hidden: false
+  ability:
+    - mark_ability_fuchou
+  emblem:
+    - mark_emblem_yineng
+  genderRatio:
+    - 3
+    - 7
+- id: pet_yingfeidi
+  num: 260
+  element: Dragon
+  baseStats:
+    hp: 123
+    atk: 142
+    def: 135
+    spa: 152
+    spd: 139
+    spe: 133
+  heightRange:
+    - 56
+    - 61
+  weightRange:
+    - 46
+    - 51
+  learnable_skills:
+    - skill_id: skill_chongzhuang
+      level: 1
+      hidden: false
+    - skill_id: skill_nuzhua
+      level: 5
+      hidden: false
+    - skill_id: skill_yineng
+      level: 10
+      hidden: false
+    - skill_id: skill_huanlongbo
+      level: 14
+      hidden: false
+    - skill_id: skill_yinengkui
+      level: 21
+      hidden: false
+    - skill_id: skill_yinengyazhi
+      level: 26
+      hidden: false
+    - skill_id: skill_huanlongdaji
+      level: 31
+      hidden: false
+    - skill_id: skill_longzhizhao
+      level: 36
+      hidden: false
+  ability:
+    - mark_ability_fuchou
+  emblem:
+    - mark_emblem_yineng
+  genderRatio:
+    - 3
+    - 7
+- id: pet_yingfeinidi
+  num: 261
+  element: Dragon
+  baseStats:
+    hp: 183
+    atk: 172
+    def: 160
+    spa: 182
+    spd: 164
+    spe: 158
+  heightRange:
+    - 95
+    - 100
+  weightRange:
+    - 80
+    - 85
+  learnable_skills:
+    - skill_id: skill_chongzhuang
+      level: 1
+      hidden: false
+    - skill_id: skill_nuzhua
+      level: 5
+      hidden: false
+    - skill_id: skill_yineng
+      level: 10
+      hidden: false
+    - skill_id: skill_huanlongbo
+      level: 14
+      hidden: false
+    - skill_id: skill_yinengkui
+      level: 21
+      hidden: false
+    - skill_id: skill_yinengyazhi
+      level: 26
+      hidden: false
+    - skill_id: skill_huanlongdaji
+      level: 31
+      hidden: false
+    - skill_id: skill_longzhizhao
+      level: 36
+      hidden: false
+    - skill_id: skill_huansan
+      level: 41
+      hidden: false
+    - skill_id: skill_yinengkongju
+      level: 46
+      hidden: false
+    - skill_id: skill_bubujinbi
+      level: 51
+      hidden: false
+    - skill_id: skill_podunchuanji
+      level: 56
+      hidden: false
+    - skill_id: skill_huanlongxuanmingbo
+      level: 60
+      hidden: false
+    - skill_id: skill_huanlongzhidun
+      level: 60
+      hidden: true
+    - skill_id: skill_zhuilongsuo
+      level: 60
+      hidden: true
+    - skill_id: skill_huanlongdeliren
+      level: 60
+      hidden: true
+    - skill_id: skill_huanlongderongyao
+      level: 60
+      hidden: true
+  ability:
+    - mark_ability_fuchou
+  emblem:
+    - mark_emblem_yineng
+  genderRatio:
+    - 3
+    - 7

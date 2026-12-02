@@ -1,0 +1,34 @@
+# yaml-language-server: $schema=../../../../../packages/schema/schema/mark.schema.json
+# @metaType mark
+# @version 1.0.0
+- id: mark_fenghuangzhen
+  config:
+    persistent: true
+    duration: -1
+    stackable: true
+    maxStacks: 3
+    stackStrategy: stack
+    destroyable: false
+    keepOnSwitchOut: true
+- id: mark_ability_fengzhen
+  config:
+    persistent: true
+    stackable: false
+    stackStrategy: extend
+    destroyable: false
+    keepOnSwitchOut: true
+  tags: [ability]
+  effect:
+    - effect_ability_add_mark_self_fenghuangzhen_3_on_battle_start
+    - effect_ability_block_abnormal_status_when_fenghuangzhen_depleted
+- id: mark_emblem_zhenci
+  config:
+    persistent: true
+    stackable: false
+    stackStrategy: extend
+    destroyable: true
+    keepOnSwitchOut: true
+  tags: [emblem]
+  effect:
+    - effect_emblem_increase_attack_damage_5_percent_if_male
+    - effect_emblem_reduce_incoming_attack_damage_5_percent_if_female

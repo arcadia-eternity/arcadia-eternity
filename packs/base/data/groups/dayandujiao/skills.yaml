@@ -1,0 +1,127 @@
+# yaml-language-server: $schema=../../../../../packages/schema/schema/skill.schema.json
+# @metaType skill
+# @version 1.0.0
+- id: skill_jiaotu
+  element: Normal
+  category: Physical
+  power: 60
+  rage: 5
+  accuracy: 95
+  target: opponent
+  effect:
+    - effect_skill_reduce_opponent_def_1_stage_5_percent
+- id: skill_jiaodianfushi
+  element: Bug
+  category: Special
+  power: 70
+  rage: 10
+  accuracy: 95
+  target: opponent
+  effect:
+    - effect_skill_add_mark_self_jiaodianfushi_after_check
+- id: skill_yingjiazhongji
+  element: Normal
+  category: Physical
+  power: 100
+  rage: 15
+  accuracy: 50
+  target: opponent
+  effect:
+    - effect_skill_add_mark_opponent_zhongdu
+- id: skill_bujiuzhongji
+  element: Bug
+  category: Physical
+  power: 80
+  rage: 15
+  accuracy: 95
+  target: opponent
+  effect:
+    - effect_skill_record_previous_missed_skill
+    - effect_skill_double_power_if_last_missed_yingjiazhongji_before_check
+- id: skill_lingduzhongji
+  element: Bug
+  category: Special
+  power: 110
+  rage: 20
+  accuracy: 95
+  target: opponent
+  effect:
+    - effect_skill_record_previous_missed_skill
+    - effect_skill_add_mark_self_jiaodianfushi_if_last_missed_yingjiazhongji
+- id: skill_zhongjiachuanci
+  element: Normal
+  category: Physical
+  power: 110
+  rage: 15
+  accuracy: 50
+  target: opponent
+  effect:
+    - effect_skill_add_liuxie_50_opponent
+- id: skill_bujiuchuanci
+  element: Bug
+  category: Physical
+  power: 90
+  rage: 20
+  accuracy: 95
+  target: opponent
+  effect:
+    - effect_skill_record_previous_missed_skill
+    - effect_skill_double_power_if_last_missed_zhongjiachuanci_before_check
+- id: skill_lingduchuanci
+  element: Bug
+  category: Special
+  power: 120
+  rage: 25
+  accuracy: 95
+  target: opponent
+  effect:
+    - effect_skill_record_previous_missed_skill
+    - effect_skill_add_mark_self_jiaodianfushi_if_last_missed_zhongjiachuanci
+- id: skill_luoxuanchongjizuan
+  element: Bug
+  category: Climax
+  power: 165
+  rage: 100
+  accuracy: 100
+  target: opponent
+  effect:
+    - effect_skill_reduce_opponent_def_1_stage_10_percent
+    - effect_skill_reduce_opponent_spd_1_stage_10_percent
+  sureHit: true
+- id: skill_pojiaxuruo
+  element: Bug
+  category: Physical
+  power: 110
+  rage: 25
+  accuracy: 95
+  target: opponent
+  effect:
+    - effect_skill_increase_damage_50_percent_if_opponent_hp_below_quarter
+- id: skill_wuxianzhuiji
+  element: Bug
+  category: Special
+  power: 100
+  rage: 20
+  accuracy: 95
+  target: opponent
+  effect:
+    - effect_skill_record_consecutive_attempts
+    - effect_skill_add_power_50_per_consecutive_use_max_100
+- id: skill_duyefushi
+  element: Bug
+  category: Special
+  power: 50
+  rage: 25
+  accuracy: 95
+  target: opponent
+  effect:
+    - effect_skill_quadruple_power_if_opponent_has_zhongdu
+- id: skill_xueyetunshi
+  element: Bug
+  category: Special
+  power: 100
+  rage: 25
+  accuracy: 95
+  target: opponent
+  effect:
+    - effect_skill_heal_100_percent_damage_dealt_if_opponent_has_liuxie

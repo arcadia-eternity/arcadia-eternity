@@ -1,0 +1,52 @@
+# yaml-language-server: $schema=../../../../../packages/schema/schema/presentation.schema.json
+- id: marks.mark_ability_kadunjiujiu_171
+  target:
+    kind: marks
+    id: mark_ability_kadunjiujiu_171
+  icon: mark:default-ability
+- id: marks.mark_emblem_kadunjiujiu_171
+  target:
+    kind: marks
+    id: mark_emblem_kadunjiujiu_171
+  icon: mark:default-emblem
+- id: skills.skill_xinsushanyao
+  target:
+    kind: skills
+    id: skill_xinsushanyao
+  sfx: skillSound:01_2_001
+  vfx: skillVfx:01_2_001
+- id: skills.skill_xuyuan
+  target:
+    kind: skills
+    id: skill_xuyuan
+  sfx: skillSound:01_3_001
+  vfx: skillVfx:01_3_004
+- id: skills.skill_qingyingshenzi
+  target:
+    kind: skills
+    id: skill_qingyingshenzi
+  sfx: skillSound:01_3_002
+  vfx: skillVfx:01_3_005
+- id: skills.skill_fanxincuican
+  target:
+    kind: skills
+    id: skill_fanxincuican
+  sfx: skillSound:10892
+  vfx: skillVfx:01_1_006
+- id: skills.skill_xinlingsuo
+  target:
+    kind: skills
+    id: skill_xinlingsuo
+  sfx: skillSound:01_2_001
+  vfx: skillVfx:01_2_008
+- id: species.pet_kadunjiujiu_171
+  target:
+    kind: species
+    id: pet_kadunjiujiu_171
+  icon: icon:pet_kadunjiujiu_171
+  portrait: portrait:pet_kadunjiujiu_171
+  battle:
+    renderer: seer2-swf
+    source: swf:pet_kadunjiujiu_171
+    fallback: portrait:pet_kadunjiujiu_171
+  cry: petSound:num:171

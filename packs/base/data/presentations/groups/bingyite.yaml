@@ -1,0 +1,107 @@
+# yaml-language-server: $schema=../../../../../packages/schema/schema/presentation.schema.json
+- id: species.pet_bingyite
+  target:
+    kind: species
+    id: pet_bingyite
+  icon: icon:pet_bingyite
+  portrait: portrait:pet_bingyite
+  battle:
+    renderer: seer2-swf
+    source: swf:pet_bingyite
+    fallback: portrait:pet_bingyite
+  cry: petSound:num:94
+- id: skills.skill_shenjie
+  target:
+    kind: skills
+    id: skill_shenjie
+  sfx: skillSound:01_2_002
+  vfx: skillVfx:10_2_001
+- id: skills.skill_pobing
+  target:
+    kind: skills
+    id: skill_pobing
+  sfx: skillSound:01_1_002
+  vfx: skillVfx:10_1_001
+- id: skills.skill_dongqi
+  target:
+    kind: skills
+    id: skill_dongqi
+  sfx: skillSound:01_3_001
+  vfx: skillVfx:10_3_001
+- id: skills.skill_bingningzhiqi
+  target:
+    kind: skills
+    id: skill_bingningzhiqi
+  sfx: skillSound:01_2_003
+  vfx: skillVfx:10_2_001
+- id: skills.skill_bingshuangzhixing
+  target:
+    kind: skills
+    id: skill_bingshuangzhixing
+  sfx: skillSound:01_2_003
+  vfx: skillVfx:10_2_003
+- id: skills.skill_bingguzhishen
+  target:
+    kind: skills
+    id: skill_bingguzhishen
+  sfx: skillSound:01_3_001
+  vfx: skillVfx:10_3_002
+- id: skills.skill_jibingqianliepuo
+  target:
+    kind: skills
+    id: skill_jibingqianliepuo
+  sfx: skill:skill_jibingqianliepuo
+  vfx: skillVfx:01_1_001
+- id: skills.skill_bingzhilingyu
+  target:
+    kind: skills
+    id: skill_bingzhilingyu
+  sfx: skillSound:01_3_001
+  vfx: skillVfx:10_3_001
+- id: skills.skill_bingtiandixue
+  target:
+    kind: skills
+    id: skill_bingtiandixue
+  sfx: skillSound:01_2_003
+  vfx: skillVfx:10_2_001
+- id: skills.skill_hanbingjia
+  target:
+    kind: skills
+    id: skill_hanbingjia
+  sfx: skillSound:01_3_001
+  vfx: skillVfx:10_3_003
+- id: marks.mark_bingzhilingyu
+  target:
+    kind: marks
+    id: mark_bingzhilingyu
+  icon: mark:mark_bingzhilingyu
+- id: marks.mark_bingshuanglingyu
+  target:
+    kind: marks
+    id: mark_bingshuanglingyu
+  icon: mark:mark_bingshuanglingyu
+- id: marks.mark_bingningzhiqi
+  target:
+    kind: marks
+    id: mark_bingningzhiqi
+  icon: mark:mark_bingningzhiqi
+- id: marks.mark_bingshuangzhixing
+  target:
+    kind: marks
+    id: mark_bingshuangzhixing
+  icon: mark:mark_bingshuangzhixing
+- id: marks.mark_hanbingjia
+  target:
+    kind: marks
+    id: mark_hanbingjia
+  icon: mark:mark_hanbingjia
+- id: marks.mark_ability_pobing
+  target:
+    kind: marks
+    id: mark_ability_pobing
+  icon: mark:default-ability
+- id: marks.mark_emblem_shenjie
+  target:
+    kind: marks
+    id: mark_emblem_shenjie
+  icon: mark:default-emblem

@@ -1,6 +1,6 @@
 import { targets } from '../api'
 
-export { weaknessSpeedPenalty } from '../../../../../packs/base/src/effects/authored/weakness-speed'
+export { weaknessSpeedPenalty } from '../../../../../packs/base/src/effects/groups/dilan/weakness-speed'
 
 const mark = targets.ownerMarks.where(candidate => candidate.baseId === 'mark_ruodianjihao').first()
 const speedPenalty = (stack: number) => Math.floor(-25 * stack)

@@ -1,0 +1,144 @@
+# yaml-language-server: $schema=../../../../../packages/schema/schema/skill.schema.json
+# @metaType skill
+# @version 1.0.0
+- id: skill_yihaofengqiu
+  element: Wind
+  category: Physical
+  power: 65
+  rage: 10
+  accuracy: 95
+  target: opponent
+  sureHit: false
+  effect:
+    - effect_skill_add_mark_self_yihaofengqiu_on_hit
+- id: skill_yiwaizhifeng
+  element: Wind
+  category: Special
+  power: 75
+  rage: 15
+  accuracy: 95
+  target: opponent
+  sureHit: false
+  effect:
+    - effect_skill_add_damage_50_percent_with_fengsu
+- id: skill_yazhizhifeng
+  element: Wind
+  category: Physical
+  power: 75
+  rage: 15
+  accuracy: 95
+  target: opponent
+  sureHit: false
+  effect:
+    - effect_skill_add_power_40_without_fengsu
+- id: skill_nifeng
+  element: Normal
+  category: Status
+  power: 0
+  rage: 10
+  accuracy: 100
+  target: opponent
+  sureHit: false
+  effect:
+    - effect_skill_reduce_opponent_spe_1_stage
+- id: skill_sanhaofengqiu
+  element: Wind
+  category: Special
+  power: 75
+  rage: 15
+  accuracy: 95
+  target: opponent
+  sureHit: false
+  effect:
+    - effect_skill_add_mark_self_sanhaofengqiu_on_hit
+- id: skill_liansuoxuanfeng
+  element: Wind
+  category: Special
+  power: 30
+  rage: 20
+  accuracy: 95
+  target: opponent
+  multihit: 3
+  sureHit: false
+  effect:
+    - effect_skill_add_one_hit_with_fengsu
+- id: skill_fuchouzhifeng
+  element: Wind
+  category: Physical
+  power: 100
+  rage: 20
+  accuracy: 95
+  target: opponent
+  sureHit: false
+  effect:
+    - effect_skill_set_sure_hit_without_fengsu
+- id: skill_bahaofengqiu
+  element: Wind
+  category: Status
+  power: 0
+  rage: 20
+  accuracy: 100
+  target: self
+  sureHit: false
+  effect:
+    - effect_skill_add_mark_self_bahaofengqiu_on_hit
+- id: skill_wufeng
+  element: Normal
+  category: Status
+  power: 0
+  rage: 10
+  accuracy: 100
+  target: self
+  sureHit: false
+  effect:
+    - effect_skill_set_field_wufeng
+- id: skill_chaogaosulongjuan
+  element: Wind
+  category: Climax
+  power: 160
+  rage: 100
+  accuracy: 100
+  target: opponent
+  sureHit: true
+  effect:
+    - effect_skill_restore_fengsu_to_2_on_hit
+- id: skill_wunaizhifeng
+  element: Wind
+  category: Physical
+  power: 105
+  rage: 25
+  accuracy: 95
+  target: opponent
+  sureHit: false
+  effect:
+    - effect_skill_ignore_shield_without_fengsu
+- id: skill_kuangbaozhifeng
+  element: Wind
+  category: Special
+  power: 65
+  rage: 25
+  accuracy: 95
+  target: opponent
+  sureHit: false
+  effect:
+    - effect_skill_set_sure_crit_with_fengsu
+- id: skill_siliezhifeng
+  element: Wind
+  category: Physical
+  power: 90
+  rage: 20
+  accuracy: 95
+  target: opponent
+  sureHit: false
+  effect:
+    - effect_skill_add_mark_target_liuxie_50_without_fengsu
+- id: skill_jiqizhifeng
+  element: Wind
+  category: Special
+  power: 70
+  rage: 15
+  accuracy: 100
+  target: opponent
+  sureHit: false
+  effect:
+    - effect_skill_add_rage_self_20_with_fengsu

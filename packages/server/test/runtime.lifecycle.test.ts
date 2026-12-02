@@ -1,3 +1,4 @@
+import { PROTOCOL_VERSION } from '@arcadia-eternity/protocol'
 import { afterEach, expect, it } from 'vitest'
 import { io, type Socket } from 'socket.io-client'
 import type { PrivateRoomEvent, PrivateRoomInfo, ServerSession } from '@arcadia-eternity/protocol'
@@ -218,7 +219,7 @@ it('runs a published official environment in P2P when the clients accept its pee
   expect(environment.peerRevision).toBeTruthy()
   const acceptance = {
     environmentId: id,
-    protocolVersion: 1,
+    protocolVersion: PROTOCOL_VERSION,
     gameplayRevision: environment.gameplayRevision,
     resourceRevision: environment.resourceRevision,
     resourcesReady: true,

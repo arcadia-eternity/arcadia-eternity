@@ -1,4 +1,4 @@
-机制数据应跟随它的拥有者。「这只精灵在本局叠了几层」属于精灵或印记实例；「这个效果基础减速多少」是效果参数；「这一次出招打到了谁」只在当前回调里读取。
+私有状态属于提供当前效果的技能或印记实例。同一实例上的效果可以复用同一个字段；即使观察的是主人的行动，记录也只写在来源实例上。「这个效果基础减速多少」是效果参数；「这一次出招打到了谁」只在当前回调里读取。
 
 | 需要保存什么           | SDK 入口                                                            | 例子                                       |
 | ---------------------- | ------------------------------------------------------------------- | ------------------------------------------ |
@@ -16,9 +16,8 @@ const hits = sdk.defineEffectState({ id: id('hit-count'), type: 'number', defaul
 ```
 
 ```ts
-const skill = context.parent.skill
-const previous = context.getEffectState(skill, hits)
-context.ops.setEffectState(skill, hits, previous + 1)
+const previous = context.getEffectState(hits)
+context.ops.setEffectState(hits, previous + 1)
 ```
 
 用两个独立对局验证隔离：在第一局连续命中两次，第二局的同名技能仍从零开始。还需要支持存档时，在等待输入的位置保存并恢复，再触发一次，核对计数继续增长。模块变量、类静态计数器和长期保存的回调上下文无法表达这种实例归属。

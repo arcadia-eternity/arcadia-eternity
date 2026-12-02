@@ -1,0 +1,111 @@
+# yaml-language-server: $schema=../../../../../packages/schema/schema/presentation.schema.json
+- id: marks.mark_ability_azi
+  target:
+    kind: marks
+    id: mark_ability_azi
+  icon: mark:default-ability
+- id: marks.mark_emblem_azi
+  target:
+    kind: marks
+    id: mark_emblem_azi
+  icon: mark:default-emblem
+- id: skills.skill_zidianguang
+  target:
+    kind: skills
+    id: skill_zidianguang
+  sfx: skillSound:08_2_003
+  vfx: skillVfx:08_2_001
+- id: skills.skill_zidianpo
+  target:
+    kind: skills
+    id: skill_zidianpo
+  sfx: skillSound:08_1_001
+  vfx: skillVfx:08_1_001
+- id: species.pet_azi
+  target:
+    kind: species
+    id: pet_azi
+  icon: icon:pet_azi
+  portrait: portrait:pet_azi
+  battle:
+    renderer: seer2-swf
+    source: swf:pet_azi
+    fallback: portrait:pet_azi
+  cry: petSound:num:154
+- id: skills.skill_ziguangbo
+  target:
+    kind: skills
+    id: skill_ziguangbo
+  sfx: skillSound:08_2_002
+  vfx: skillVfx:08_2_003
+- id: skills.skill_ziguangzhan
+  target:
+    kind: skills
+    id: skill_ziguangzhan
+  sfx: skillSound:08_1_003
+  vfx: skillVfx:08_1_002
+- id: skills.skill_zidiantongti
+  target:
+    kind: skills
+    id: skill_zidiantongti
+  sfx: skillSound:08_3_003
+  vfx: skillVfx:08_3_001
+- id: skills.skill_chuantoudianqiu
+  target:
+    kind: skills
+    id: skill_chuantoudianqiu
+  sfx: skillSound:08_2_002
+  vfx: skillVfx:08_2_001
+- id: skills.skill_zidianchongji
+  target:
+    kind: skills
+    id: skill_zidianchongji
+  sfx: skillSound:08_1_001
+  vfx: skillVfx:08_1_001
+- id: skills.skill_zidianguantong
+  target:
+    kind: skills
+    id: skill_zidianguantong
+  sfx: skillSound:08_3_002
+  vfx: skillVfx:08_3_001
+- id: skills.skill_zidianleimingqiang
+  target:
+    kind: skills
+    id: skill_zidianleimingqiang
+  sfx: skillSound:11395
+  vfx: skillVfx:08_1_001
+- id: skills.skill_juedianzhiqiang
+  target:
+    kind: skills
+    id: skill_juedianzhiqiang
+  sfx: skillSound:08_2_001
+  vfx: skillVfx:08_2_001
+- id: skills.skill_zidianlianzhan
+  target:
+    kind: skills
+    id: skill_zidianlianzhan
+  sfx: skillSound:08_1_002
+  vfx: skillVfx:08_1_002
+- id: skills.skill_zidianjueguang
+  target:
+    kind: skills
+    id: skill_zidianjueguang
+  sfx: skillSound:08_2_002
+  vfx: skillVfx:08_2_001
+- id: skills.skill_tiaoxin
+  target:
+    kind: skills
+    id: skill_tiaoxin
+  sfx: skillSound:08_3_001
+  vfx: skillVfx:08_3_003
+- id: species.pet_zidian
+  target:
+    kind: species
+    id: pet_zidian
+  icon: icon:pet_zidian
+  portrait: portrait:pet_zidian
+  battle:
+    renderer: seer2-swf
+    source: swf:pet_zidian
+    fallback: portrait:pet_zidian
+  cry: petSound:num:155

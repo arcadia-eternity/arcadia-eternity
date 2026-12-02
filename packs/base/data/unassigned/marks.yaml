@@ -1,0 +1,43 @@
+# yaml-language-server: $schema=../../../../packages/schema/schema/mark.schema.json
+# @metaType mark
+# @version 1.0.0
+- id: mark_meimeng
+- id: mark_tingzhi
+- id: mark_jinbi
+- id: mark_shixiao
+- id: mark_pibei
+- id: mark_tangshang
+- id: mark_chanrao
+- id: mark_ranshao
+- id: mark_ganlie
+  effect:
+    - effect_mark_require_non_wind_target
+- id: mark_shashi
+- id: mark_xingshi
+- id: mark_shixue
+- id: mark_zhongshang
+- id: mark_shixuechong
+- id: mark_shoudaowulishanghaijianshao
+- id: mark_shoudaoteshushanghaijianban
+- id: mark_shoushangfanbei
+- id: mark_shanghaizhuanhua
+- id: mark_dixiaowulishanghai
+- id: mark_huoxishanghaizengjia
+- id: mark_zaochengshanghaijianshao
+- id: mark_texiaochufalvshangsheng
+- id: mark_damage_counter
+  config:
+    duration: 1
+    persistent: false
+    maxStacks: 114514
+    stackable: true
+    stackStrategy: replace
+    destroyable: true
+    isShield: false
+    keepOnSwitchOut: false
+    transferOnSwitch: false
+    inheritOnFaint: false
+  # effect:
+  #   - effect_mark_count_self_damage_this_turn
+- id: mark_ability_qingying
+- id: mark_emblem_xinsuo

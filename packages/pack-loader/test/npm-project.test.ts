@@ -146,7 +146,7 @@ beforeAll(async () => {
         namespace: 'slow',
         content: 'content.json',
         effects: 'effects.js',
-        sdkApi: 5,
+        sdkApi: 6,
       },
     },
     {
@@ -680,10 +680,10 @@ it('rejects incompatible SDKs, escaping paths, and missing referenced effects wi
   const file = join(dir, 'node_modules/@arcadia-test/slow/package.json'),
     original = await readFile(file, 'utf8')
   const manifest = JSON.parse(original)
-  manifest.arcadia.sdkApi = 4
+  manifest.arcadia.sdkApi = 5
   await writeFile(file, JSON.stringify(manifest))
   await expect(inspectNpmProject(dir)).rejects.toThrow('Effect SDK API')
-  manifest.arcadia.sdkApi = 5
+  manifest.arcadia.sdkApi = 6
   manifest.arcadia.content = '../content.json'
   await writeFile(file, JSON.stringify(manifest))
   await expect(inspectNpmProject(dir)).rejects.toThrow('package-relative')
@@ -850,7 +850,7 @@ it('loads an installed official catalog alongside ordinary npm content dependenc
         content: 'content.json',
         catalog: 'catalog.json',
         effectArtifact: 'effects.json',
-        sdkApi: 5,
+        sdkApi: 6,
       },
     },
     {
@@ -865,7 +865,7 @@ it('loads an installed official catalog alongside ordinary npm content dependenc
       'effects.json': JSON.stringify({
         format: 'arcadia.effect-module',
         version: 1,
-        sdkApi: 5,
+        sdkApi: 6,
         packageId: '@arcadia-eternity/data-pack-base',
         source: 'export function createCatalog() { return { effects: new Map(), parameters: new Map() } }',
       }),
@@ -985,7 +985,7 @@ it('prepares a community HP baseline with the official profile and restores scop
         namespace: 'frost',
         content: 'content.json',
         effects: 'effects.js',
-        sdkApi: 5,
+        sdkApi: 6,
       },
     },
     {

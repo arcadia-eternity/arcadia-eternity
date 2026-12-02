@@ -1,0 +1,46 @@
+# yaml-language-server: $schema=../../../../../packages/schema/schema/mark.schema.json
+# @metaType mark
+# @version 1.0.0
+- id: mark_bengdaitishen
+  config:
+    duration: -1
+    keepOnSwitchOut: false
+    maxStacks: 1
+    persistent: true
+  effect:
+    - effect_mark_double_damage_rage_gain_and_consume
+- id: mark_abuzhiyuan
+  config:
+    durationClock: { kind: globalRound }
+    stackable: true
+    stackStrategy: refresh
+    duration: 3
+    keepOnSwitchOut: false
+    maxStacks: 1
+    persistent: false
+  effect:
+    - effect_mark_prevent_direct_attack_damage_up_to_twice_current_rage
+    - effect_mark_spend_rage_equal_to_half_prevented_damage_rounded_up
+    - effect_mark_waive_non_climax_skill_rage_cost_if_has_abuzhiyuan
+- id: mark_ability_abu
+  config:
+    persistent: true
+    stackable: false
+    stackStrategy: extend
+    destroyable: false
+    keepOnSwitchOut: true
+  tags:
+    - ability
+  effect:
+    - effect_ability_drain_opponent_rage_10_on_first_skill_hit
+- id: mark_emblem_abu
+  config:
+    persistent: true
+    stackable: false
+    stackStrategy: extend
+    destroyable: true
+    keepOnSwitchOut: true
+  tags:
+    - emblem
+  effect:
+    - effect_emblem_set_applied_zuzhou_duration_2_turns

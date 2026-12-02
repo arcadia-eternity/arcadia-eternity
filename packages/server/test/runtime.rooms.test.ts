@@ -1,3 +1,4 @@
+import { PROTOCOL_VERSION } from '@arcadia-eternity/protocol'
 import { afterEach, beforeAll, expect, it } from 'vitest'
 import { io, type Socket } from 'socket.io-client'
 import { AttributeSystem, setGlobalLogger } from '@arcadia-eternity/battle/engine'
@@ -98,7 +99,7 @@ it('serves approved npm environments to code-free clients and pins rooms across 
     })
     const acceptance = (descriptor = first) => ({
       environmentId: descriptor.id,
-      protocolVersion: 1,
+      protocolVersion: PROTOCOL_VERSION,
       resourceRevision: descriptor.resourceRevision,
       resourcesReady: true,
     })

@@ -1,3 +1,4 @@
+import { PROTOCOL_VERSION } from '@arcadia-eternity/protocol'
 import { describe, expect, it, vi } from 'vitest'
 import {
   ServerSessionClient,
@@ -15,7 +16,7 @@ const info: ServerInfo = {
   bootId: 'boot-1',
   authModes: ['guest', 'account'],
   accountProviders: ['email', 'github'],
-  protocolVersion: 1,
+  protocolVersion: PROTOCOL_VERSION,
 }
 const makeSession = (seatId: string, changes: Partial<ServerSession> = {}): ServerSession => ({
   ...info,
@@ -43,6 +44,12 @@ const json = (body: unknown, status = 200) => new Response(JSON.stringify(body),
 const requester = () => vi.fn<typeof fetch>()
 
 describe('server session identity boundaries', () => {
+  it('rejects a server with the previous protocol before opening a session', async () => {
+    const request = requester().mockResolvedValueOnce(json({ ...info, protocolVersion: PROTOCOL_VERSION - 1 }))
+    const client = new ServerSessionClient('https://game.example/api/v1', storage(), request)
+    await expect(client.ensure(profile)).rejects.toThrow('服务器协议版本不兼容')
+    expect(request).toHaveBeenCalledTimes(1)
+  })
   it('clears retired in-memory credentials even when storage removal fails', async () => {
     const data = storage()
     const request = requester()

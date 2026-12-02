@@ -1,0 +1,46 @@
+# yaml-language-server: $schema=../../../../../packages/schema/schema/mark.schema.json
+# @metaType mark
+# @version 1.0.0
+- id: mark_fengwen
+  config:
+    duration: -1
+    keepOnSwitchOut: true
+    transferOnSwitch: false
+    maxStacks: 3
+    persistent: true
+    stackable: true
+    stackStrategy: stack
+  effect:
+    - effect_mark_add_30_poison_damage_per_fengwen_stack
+- id: mark_qingfengzhiwu
+  config:
+    durationClock: { kind: globalRound }
+    duration: 3
+    keepOnSwitchOut: false
+    transferOnSwitch: false
+    maxStacks: 1
+    persistent: false
+  effect:
+    - effect_mark_increase_evasion_50_percent
+- id: mark_ability_fengyong
+  config:
+    persistent: true
+    stackable: false
+    stackStrategy: extend
+    destroyable: false
+    keepOnSwitchOut: true
+  tags:
+    - ability
+  effect:
+    - effect_ability_refresh_opponent_zhongdu_duration_on_damage
+- id: mark_emblem_fengyong
+  config:
+    persistent: true
+    stackable: false
+    stackStrategy: extend
+    destroyable: true
+    keepOnSwitchOut: true
+  tags:
+    - emblem
+  effect:
+    - effect_emblem_heal_10_percent_damage_dealt_to_opponent_if_has_fengwen

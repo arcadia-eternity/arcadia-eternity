@@ -1,0 +1,48 @@
+# yaml-language-server: $schema=../../../../../packages/schema/schema/mark.schema.json
+# @metaType mark
+# @version 1.0.0
+- id: mark_dianxizengqiang
+  config:
+    persistent: true
+    stackable: false
+    stackStrategy: stack
+    destroyable: true
+    duration: -1
+    maxStacks: 1
+    keepOnSwitchOut: true
+  tags: []
+  effect:
+    - effect_mark_amplify_next_electric_skill
+- id: mark_leishenjuexing
+  config:
+    durationClock: { kind: globalRound }
+    persistent: false
+    stackable: true
+    stackStrategy: refresh
+    destroyable: true
+    duration: 3
+    keepOnSwitchOut: true
+  tags: []
+  effect:
+    - effect_mark_add_rage_35_per_turn
+- id: mark_ability_leishen
+  config:
+    persistent: true
+    stackable: false
+    stackStrategy: extend
+    destroyable: false
+    keepOnSwitchOut: true
+  tags: [ability]
+  effect:
+    - effect_ability_set_field_leibaotian_on_switch
+    - effect_ability_set_field_leibaotian_on_lead
+- id: mark_emblem_juexing
+  config:
+    persistent: true
+    stackable: false
+    stackStrategy: extend
+    destroyable: true
+    keepOnSwitchOut: true
+  tags: [emblem]
+  effect:
+    - effect_emblem_increase_leishenjuexing_duration_1

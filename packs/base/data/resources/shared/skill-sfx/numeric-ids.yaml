@@ -1,0 +1,9 @@
+# yaml-language-server: $schema=../../../../../../packages/schema/schema/resource.schema.json
+- id: skillSound:10188
+  kind: audio
+  source: https://seer2-resource.yuuinih.com/sound/skill/10188.mp3
+  sha256: fe1a5bda6bda9d3366e28424433c35f160397a4230f8338343416321f0da3e39
+- id: skillSound:11522
+  kind: audio
+  source: https://seer2-resource.yuuinih.com/sound/skill/11522.mp3
+  sha256: c4f6f748c88b8ae2f54b87f46418e04062ca2379577a2d8582211b167ae67301

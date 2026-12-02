@@ -1,0 +1,68 @@
+# yaml-language-server: $schema=../../../../../packages/schema/schema/mark.schema.json
+# @metaType mark
+# @version 1.0.0
+- id: mark_zisun
+  config:
+    persistent: true
+    stackable: true
+    stackStrategy: max
+    destroyable: true
+    duration: -1
+    maxStacks: 1
+    keepOnSwitchOut: true
+  effect:
+    - effect_mark_self_damage_50_percent_once
+- id: mark_shaduzhixue
+  config:
+    persistent: true
+    stackable: true
+    stackStrategy: max
+    destroyable: true
+    duration: -1
+    maxStacks: 1
+    keepOnSwitchOut: true
+  effect:
+    - effect_mark_immune_zhongdu
+- id: mark_shadu
+  config:
+    persistent: true
+    stackable: true
+    stackStrategy: max
+    destroyable: true
+    duration: -1
+    maxStacks: 1
+    keepOnSwitchOut: true
+  effect:
+    - effect_mark_reduce_healing_50_percent
+- id: mark_shaduhongxue
+  config:
+    persistent: true
+    stackable: true
+    stackStrategy: max
+    destroyable: true
+    duration: -1
+    maxStacks: 1
+    keepOnSwitchOut: true
+  effect:
+    - effect_mark_self_damage_50_percent_once_when_special
+    - effect_mark_add_mark_zhongdu_if_using_physical_attack
+- id: mark_ability_rouxing
+  config:
+    persistent: true
+    stackable: false
+    stackStrategy: extend
+    destroyable: false
+    keepOnSwitchOut: true
+  tags: [ability]
+  effect:
+    - effect_ability_reduce_special_damage_10_percent
+- id: mark_emblem_rouxing
+  config:
+    persistent: true
+    stackable: false
+    stackStrategy: extend
+    destroyable: true
+    keepOnSwitchOut: true
+  tags: [emblem]
+  effect:
+    - effect_emblem_add_1_spd_stage_to_rouruan_20_percent

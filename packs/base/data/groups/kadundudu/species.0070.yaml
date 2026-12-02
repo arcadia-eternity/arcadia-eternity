@@ -100,7 +100,7 @@
     - skill_id: skill_hongxinshexian
       level: 34
       hidden: false
-    - skill_id: skill_quanliyiji_shenggong_10
+    - skill_id: skill_quanliyiji
       level: 39
       hidden: false
     - skill_id: skill_tuihuashexian

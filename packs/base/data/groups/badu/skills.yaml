@@ -1,0 +1,149 @@
+# yaml-language-server: $schema=../../../../../packages/schema/schema/skill.schema.json
+# @metaType skill
+# @version 1.0.0
+- id: skill_hunya
+  element: Desert
+  category: Special
+  power: 60
+  rage: 5
+  accuracy: 95
+  target: opponent
+  effect:
+    - effect_skill_reduce_opponent_spd_1_stage_5_percent
+- id: skill_hungu
+  element: Desert
+  category: Status
+  power: 0
+  rage: 10
+  accuracy: 100
+  target: self
+  effect:
+    - effect_skill_raise_spd_1_stage
+- id: skill_shihunlinggui
+  element: Desert
+  category: Status
+  power: 0
+  rage: 10
+  accuracy: 100
+  target: self
+  effect:
+    - effect_skill_add_mark_self_shihunlinggui_after_check
+  priority: 1
+- id: skill_linghunzhifa
+  element: Desert
+  category: Special
+  power: 75
+  rage: 15
+  accuracy: 95
+  target: opponent
+  effect:
+    - effect_skill_add_damage_1_per_5_spd_max_100
+- id: skill_linghunsuiji
+  element: Desert
+  category: Physical
+  power: 70
+  rage: 15
+  accuracy: 95
+  target: opponent
+  effect:
+    - effect_skill_add_mark_opponent_linghunsuiji_on_hit
+- id: skill_linghunlianda
+  element: Desert
+  category: Special
+  power: 20
+  rage: 15
+  accuracy: 95
+  target: opponent
+  effect:
+    - effect_skill_multihit_1_per_100_spd_max_6
+- id: skill_hunguituji
+  element: Normal
+  category: Special
+  power: 85
+  rage: 15
+  accuracy: 95
+  target: opponent
+  effect:
+    - effect_skill_raise_spd_1_stage_10_percent
+- id: skill_zhuhunyiji
+  element: Desert
+  category: Special
+  power: 90
+  rage: 20
+  accuracy: 85
+  target: opponent
+  ignoreOpponentStageStrategy: positive
+- id: skill_youhunlinggui
+  element: Desert
+  category: Status
+  power: 0
+  rage: 20
+  accuracy: 100
+  target: self
+  effect:
+    - effect_skill_heal_self_13_percent_max_hp_add_youhunlinggui_after_check
+  priority: 1
+- id: skill_dizhishang
+  element: Ground
+  category: Physical
+  power: 60
+  rage: 15
+  accuracy: 95
+  target: opponent
+  effect:
+    - effect_skill_add_mark_opponent_dizhishang_on_hit
+- id: skill_linghunzhuanzhu
+  element: Desert
+  category: Physical
+  power: 100
+  rage: 20
+  accuracy: 100
+  target: opponent
+  sureHit: true
+- id: skill_linghunjidang
+  element: Desert
+  category: Climax
+  power: 165
+  rage: 100
+  accuracy: 100
+  target: opponent
+  effect:
+    - effect_skill_raise_spd_1_stage_20_percent
+  sureHit: true
+- id: skill_lihunsuiji
+  element: Desert
+  category: Special
+  power: 70
+  rage: 20
+  accuracy: 95
+  target: opponent
+  effect:
+    - effect_skill_add_power_1_per_10_spd_max_100
+- id: skill_lihunlianda
+  element: Desert
+  category: Special
+  power: 25
+  rage: 20
+  accuracy: 95
+  target: opponent
+  effect:
+    - effect_skill_multihit_1_per_100_spd_max_6
+- id: skill_fankangyishi
+  element: Normal
+  category: Status
+  power: 0
+  rage: 10
+  accuracy: 100
+  target: self
+  effect:
+    - effect_skill_add_mark_self_fankangyishi_after_check
+- id: skill_lihunlinggui
+  element: Desert
+  category: Status
+  power: 0
+  rage: 20
+  accuracy: 100
+  target: self
+  effect:
+    - effect_skill_add_mark_self_lihunlinggui_after_check
+  priority: 1

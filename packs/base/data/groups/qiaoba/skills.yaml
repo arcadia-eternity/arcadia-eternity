@@ -1,0 +1,152 @@
+# yaml-language-server: $schema=../../../../../packages/schema/schema/skill.schema.json
+# @metaType skill
+# @version 1.0.0
+- id: skill_chongji
+  element: Normal
+  category: Physical
+  power: 35
+  rage: 0
+  accuracy: 100
+  target: opponent
+  effect:
+    - effect_skill_raise_atk_1_stage_5_percent
+- id: skill_jiaopao
+  element: Normal
+  category: Physical
+  power: 60
+  rage: 5
+  accuracy: 100
+  target: opponent
+  effect:
+    - effect_skill_raise_spa_1_stage_5_percent
+- id: skill_qianglizhijiao
+  element: Flying
+  category: Physical
+  power: 70
+  rage: 10
+  accuracy: 95
+  target: opponent
+  effect:
+    - effect_skill_add_power_35_if_lanbo
+- id: skill_maopiqianghua
+  element: Normal
+  category: Status
+  power: 0
+  rage: 15
+  accuracy: 100
+  target: self
+  effect:
+    - effect_skill_raise_def_1_stage
+    - effect_skill_raise_spd_1_stage_if_lanbo
+- id: skill_hongbo
+  element: Normal
+  category: Status
+  power: 0
+  rage: 20
+  accuracy: 100
+  target: self
+  effect:
+    - effect_skill_heal_self_1_4_max_hp_and_add_lanbo
+- id: skill_zhonglitieti
+  element: Flying
+  category: Special
+  power: 80
+  rage: 15
+  accuracy: 95
+  target: opponent
+  effect:
+    - effect_skill_add_mark_opponent_liuxie_50_if_lanbo_2_stacks
+- id: skill_jiaoliqianghua
+  element: Normal
+  category: Status
+  power: 0
+  rage: 15
+  accuracy: 100
+  target: self
+  effect:
+    - effect_skill_raise_spe_1_stage
+    - effect_skill_set_rage_cost_0_if_lanbo_2_stacks
+- id: skill_tiaoyuechongzhuang
+  element: Normal
+  category: Physical
+  power: 65
+  rage: 15
+  accuracy: 95
+  target: opponent
+  effect:
+    - effect_skill_power_2x_if_first_after_check_priority_0
+- id: skill_wanliqianghua
+  element: Normal
+  category: Status
+  power: 0
+  rage: 15
+  accuracy: 100
+  target: self
+  effect:
+    - effect_skill_raise_atk_1_stage
+    - effect_skill_raise_spa_1_stage_if_lanbo
+- id: skill_ketichongpo
+  element: Flying
+  category: Special
+  power: 105
+  rage: 20
+  accuracy: 85
+  target: opponent
+  effect:
+    - effect_skill_sure_hit_if_lanbo_2_stacks
+- id: skill_naoliqianghua
+  element: Normal
+  category: Status
+  power: 0
+  rage: 15
+  accuracy: 100
+  target: opponent
+  effect:
+    - effect_skill_add_mark_opponent_yishang_50_if_lanbo_2_stacks
+- id: skill_luoyingbinfenti
+  element: Flying
+  category: Climax
+  power: 165
+  rage: 100
+  accuracy: 100
+  target: opponent
+  effect:
+    - effect_skill_add_mark_opponent_hunmi_5_percent
+  sureHit: true
+- id: skill_chuixuezhiti
+  element: Flying
+  category: Special
+  power: 40
+  rage: 25
+  accuracy: 95
+  target: opponent
+  effect:
+    - effect_skill_set_4_hits_if_lanbo_3_stacks
+  multihit: 2
+- id: skill_shizipaoti
+  element: Flying
+  category: Special
+  power: 90
+  rage: 20
+  accuracy: 95
+  target: opponent
+  effect:
+    - effect_skill_add_mark_opponent_hunmi_50_percent_if_lanbo_3_stacks
+- id: skill_haixiuduobi
+  element: Normal
+  category: Status
+  power: 0
+  rage: 25
+  accuracy: 50
+  target: self
+  effect:
+    - effect_skill_add_mark_self_haixiuduobi_on_hit
+- id: skill_wuxianpohuai
+  element: Flying
+  category: Special
+  power: 110
+  rage: 30
+  accuracy: 95
+  target: opponent
+  effect:
+    - effect_skill_add_mark_opponent_kongju_if_lanbo_3_stacks

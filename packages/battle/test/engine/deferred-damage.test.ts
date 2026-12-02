@@ -122,7 +122,6 @@ it('pays once, waits for the end of the third turn, and hits the new occupant fr
   expect(damages()).toHaveLength(1)
   expect(messages.filter(m => m.type === BattleMessageType.SkillUse)).toHaveLength(1)
   expect(messages.filter(m => m.type === BattleMessageType.RageChange && m.data.reason === 'skill')).toHaveLength(1)
-  expect(caster.lastSkillUsedTimes).toBe(1)
 })
 
 it('consumes a successful cast when its mark application is prevented', () => {

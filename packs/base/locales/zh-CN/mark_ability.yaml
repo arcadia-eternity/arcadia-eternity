@@ -234,7 +234,7 @@ mark_ability_abu:
   description: 先出手攻击减少对手10点怒气
 mark_ability_niya:
   name: 冰雪
-  description: 【实际效果】 普通系伤害增加25% 【设计效果】 暴风雪时普通系伤害增加25%
+  description: 普通系伤害增加<damage>25%</damage>
 mark_ability_boli:
   name: 咆哮
   description: 对手体力＜50%时自身造成伤害增加10%
@@ -304,3 +304,114 @@ mark_ability_langpu:
 mark_ability_cangyuepodi:
   name: 苍月／破地
   description: 苍月技能使对手坠地，破地技能使对手滞空。两种状态互斥。
+mark_ability_dingquan:
+  name: 钉拳
+  description: <mark>mark_dingquan</mark>技能使对手获得<mark>mark_dingquan</mark>
+mark_ability_dusu:
+  name: 毒素
+  description: 向对手使用属性技能时50%使对手<mark>mark_zhongdu</mark>
+mark_ability_moshi:
+  name: 魔石
+  description: 具有魔像形态时可以触发<mark>mark_shixiangxingtai</mark>技能的效果
+mark_ability_chue:
+  name: 除恶
+  description: 对手是<mark>mark_huaidan</mark>时自身受到伤害减少15%
+mark_ability_mouhua:
+  name: 谋划
+  description: 每次上场后的首个技能<guaranteedHit>必中</guaranteedHit>
+mark_ability_xiufa:
+  name: 秀发
+  description: 必杀伤害增加10%
+mark_ability_emeng:
+  name: 噩梦
+  description: 对手具有<mark>mark_emeng</mark>时自身命中率提升10%
+mark_ability_fengsu:
+  name: 风速
+  description: 使自身获得<mark>mark_fengsu</mark>
+mark_ability_duzhi:
+  name: 毒枝
+  description: 使<mark>mark_duzhijinghua</mark>追加<heal>恢复量减半</heal>的效果
+mark_ability_liushui_spa_damage:
+  name: 流水
+  description: 具有<mark>mark_liushuiquan</mark>时特攻伤害增加10%
+mark_ability_huantong:
+  name: 幻瞳
+  description: 减少具有<mark>mark_huanshu</mark>的对手35点速度值
+mark_ability_meiwei:
+  name: 美味
+  description: 具有<mark>mark_meishizhuyi</mark>时攻击技能增加5点威力
+mark_ability_yuanqi:
+  name: 元气
+  description: 特攻无视Miss使自身获得1层<mark>mark_yuanqi</mark> 暴击时获得2层
+mark_ability_dangwei:
+  name: 档位
+  description: 自身具有档位时增加35点双攻值
+mark_ability_yuzhi:
+  name: 预知
+  description: 具有<mark>mark_yuzhiweilai_lianji</mark>时被击败<heal>恢复自身最大体力的25%</heal> 只能复活1次
+mark_ability_renxing:
+  name: 韧性
+  description: 反弹受到特攻伤害的25% 不超过自身最大体力的2倍
+mark_ability_fengnu:
+  name: 风怒
+  description: 具有台风等级时攻击技能命中恢复<rage>5点怒气</rage>
+mark_ability_xinshi:
+  name: 信使
+  description: 信件类 ✉️ 技能<heal>恢复自身30点体力</heal>
+mark_ability_zhengqi:
+  name: 蒸汽
+  description: 每3回合使对手获得1层水蒸汽
+mark_ability_fuchou:
+  name: 复仇
+  description: 对手满怒气时自身伤害增加25% ＞70点时增加15% ＞50点时增加10%
+mark_ability_qixiang:
+  name: 奇想
+  description: 使自身轮流获得<mark>mark_xingfen</mark> <mark>mark_danding</mark> <mark>mark_jiaolv</mark>
+mark_ability_boyi:
+  name: 博弈
+  description: MISS3次时整场战斗自身所有技能<guaranteedHit>必中</guaranteedHit>
+mark_ability_fanchong:
+  name: 反冲
+  description: 消耗冲击<heal>恢复自身50点体力</heal>
+mark_ability_yexing_hp_comparison:
+  name: 野性
+  description: 体力＞对手时增加50点速度值 ＜时伤害增加50%
+mark_ability_tuya:
+  name: 涂鸦
+  description: 攻击技能威力＜100点时造成伤害增加10%
+mark_ability_tanji:
+  name: 弹击
+  description: 受到伤害反弹<damage>25点伤害</damage>
+mark_ability_budou:
+  name: 补豆
+  description: 具有豆子时每回合<heal>恢复35点体力</heal>
+mark_ability_bingyao:
+  name: 冰妖
+  description: 冰妖每2回合会自动升级
+mark_ability_kuanghuan:
+  name: 狂欢
+  description: 消耗11个<mark>mark_youling</mark>使自身获得<mark>mark_kuanghuanshike</mark>
+mark_ability_chuqiao:
+  name: 出窍
+  description: <mark>mark_linghunchuqiao</mark>结束时 对手体力＜17%则<heal>恢复自身最大体力的25%</heal> 否则<debuff>弱化自身特攻</debuff>速度1级
+mark_ability_shuimang:
+  name: 水芒
+  description: 每层<mark>mark_shuimang</mark>减少20点受到的特攻伤害
+mark_ability_zitai:
+  name: 姿态
+  description: <mark>mark_zhanli</mark>时每回合恢复<rage>5点怒气</rage> <mark>mark_duli</mark>时伤害增加10%
+mark_ability_kaiping:
+  name: 开屏
+  description: 对手具有强化时使自身获得<mark>mark_kaiping</mark>
+mark_ability_yuhuo:
+  name: 浴火
+  description: 具有<mark>mark_yanhua</mark>时受到致死打击伤害＜2倍时保留1点体力
+mark_ability_senlin:
+  name: 森林
+  description: 具有<mark>mark_senlinzhufu</mark>时受到伤害减少10%
+mark_ability_chihong:
+  name: 赤红
+  description: 体重＜对手时物攻伤害增加10% ＞时特攻伤害增加10%
+mark_ability_qianzhi:
+  name: 牵制
+  description: 怒气＞对手时造成伤害增加10%

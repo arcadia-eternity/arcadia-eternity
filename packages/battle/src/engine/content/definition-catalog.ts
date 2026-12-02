@@ -303,6 +303,7 @@ export function createContentCatalog(
           { ...options, elementMultipliers: requireElementChart(data, options?.matchups) },
           config,
         )
+        battle.lookupSkill = id => required(skills, 'skill', id)
         installed.set(battle, token)
         return battle
       } catch (error) {

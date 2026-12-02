@@ -7,10 +7,11 @@
 | 位置                                                       | 职责                                                                     |
 | ---------------------------------------------------------- | ------------------------------------------------------------------------ |
 | `packages/battle/src/engine/content/definition-catalog.ts` | 分配原型、解析引用、组合原生效果与独立行为使用、冻结目录、创建与恢复对战 |
-| `packs/base/src/effects/`                                  | 原有官方 TS 行为；按实现机制保留共享工厂、参数目录和闭包                 |
+| `packs/base/src/effects/`                                  | 系列专属实现位于 `groups/<group>/`，通用效果按机制放在 `shared/`         |
 | `packs/base/src/content.ts`                                | 基础包的装配入口                                                         |
-| `packs/base/data/groups/<group>/`                          | 按已确认系列组织的种族 YAML                                              |
-| `packs/base/data/skill.yaml`、`mark*.yaml`                 | 技能与印记的权威编辑数据；归属未确认时保留原位置                         |
+| `packs/base/data/groups/<group>/`                          | 系列种族、专属技能及印记（含特性、纹章）                                 |
+| `packs/base/data/shared/`、`unassigned/`                   | 跨系列共用的定义、归属待确认的旧定义                                     |
+| `packs/base/data/presentations/`、`resources/`             | 按系列名查找表现绑定和专属资源，共用内容在各自的 `shared/` 下            |
 | `packs/base/content-groups.yaml`                           | 稳定系列 ID、种族成员、关系和可选显式维护归属                            |
 | `packages/pack-loader`                                     | 文件或 HTTP 传输、manifest、结构检查与内容修订标识                       |
 
@@ -49,7 +50,9 @@ owners:
     effect_example: example_group
 ```
 
-只有显式归属进入整理计划。引用图产生候选，不能单凭使用者数量确定所有权。当前种族已全量分组；技能、印记与行为实现继续通过稳定 ID 装配，不需要为了目录整理重写机制。
+系列目录里的 `skills.yaml` 和 `marks.yaml` 直接声明维护归属，清点工具读取文件路径。`owners` 可为其他位置的条目指定系列。确认技能归属时核对种族学习表；印记还需核对特性、纹章、行为参数及原生效果引用。新增引用时沿用原 ID。
+
+表现按目标条目归档到 `data/presentations/groups/<group>.yaml`。专属素材归入 `data/resources/groups/<group>.yaml`。公共战斗界面、背景音乐、共享技能音效与原作技能特效库放在 `data/resources/shared/`。其中 `skill-sfx/` 和 `skill-vfx/` 按原作素材编号的两位前缀分文件，纯数字文件名的共享音效归入 `skill-sfx/numeric-ids.yaml`。
 
 ## 批量工具
 
@@ -68,7 +71,13 @@ node --test scripts/content-structure.test.mjs
 
 只有一个源文件的所有记录都明确归属时，工具才拆分该文件；有未确认记录的源文件保留。连续分组片段保留全局顺序，YAML 别名在需要跨文件拆分时展开，字段值和数组顺序必须相等。计划是一次操作的临时输入，不作为源码审计账本提交。
 
-行为调整直接修改 TS 并运行回归测试。共享闭包和 ParameterCatalog 保持整体，进一步拆分需按依赖形态制定转换规则。
+效果目录沿用 `content-groups.yaml` 的系列 ID。例如阿卡的水纹屏障在 `src/effects/groups/aka/`，多个系列都能引用它的效果 ID。按命中概率降低物防这样的通用效果在 `src/effects/shared/stat-stages/`，即使暂时只有一个技能使用，也可以直接复用。
+
+`*.effect.ts` 是自动发现的注册入口。较大的机制由入口组合相邻的普通 TS 模块，各模块使用同一批印记原型和参数定义。移动实现时保留效果 ID、组依赖和组内注册顺序。
+
+效果只在需要被技能、印记或其他内容按 ID 引用时注册。实现不同的效果可以通过普通 TypeScript 导入共享目标选择器、数值、条件和操作。比如体力低于最大体力的一半（阈值向下取整）时，威力翻倍可以写作 `multiplySkillPower(2, below(ownerPetValues.hp, ownerPetValues.maxHpTimes(0.5)))`；判断体力的条件也能用在回血或附加印记的效果中。
+
+同一机制只有数字或目标变化时，用工厂创建完整效果。安可的四档空气消耗共用 `attackWithAirCost(cost)`，空气层数和存在条件也在 `groups/anke/air.ts` 定义。鲁鲁的沙分身和莫克的蒸馏水都使用 `spendStacksThen` 执行「层数足够才扣除，再执行后续动作」，各系列传入自己的印记、消耗量和后续动作。
 
 ## 当前范围
 

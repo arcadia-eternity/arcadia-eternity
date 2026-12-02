@@ -1,4 +1,4 @@
-import { WeightDamageEffects } from '../../../../packs/base/src/effects/weight-damage.effect'
+import { WeightDamageEffects } from '../../../../packs/base/src/effects/shared/damage/weight-damage.effect'
 import { afterEach, beforeAll, expect, it } from 'vitest'
 import {
   dealDamage,

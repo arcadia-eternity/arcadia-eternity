@@ -1,3 +1,4 @@
+import { PROTOCOL_VERSION } from '@arcadia-eternity/protocol'
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest'
 import { io, type Socket } from 'socket.io-client'
 import { setGlobalLogger } from '@arcadia-eternity/battle/engine'
@@ -68,10 +69,10 @@ async function reference(revision = 'personal-content-1'): Promise<PersonalEnvir
   const packages: PersonalEnvironmentReference['descriptor']['packages'] = []
   return {
     kind: 'personal',
-    protocolVersion: 1,
+    protocolVersion: PROTOCOL_VERSION,
     descriptor: {
       id: await digestJson({ runtime, peerRevision, resourceRevision, rules, packages }),
-      protocolVersion: 1,
+      protocolVersion: PROTOCOL_VERSION,
       executionPolicy: 'peer',
       peerRevision,
       runtime,
@@ -86,7 +87,7 @@ async function reference(revision = 'personal-content-1'): Promise<PersonalEnvir
 function acceptance(personal: PersonalEnvironmentReference, challengeGeneration = 1) {
   return {
     environmentId: personal.descriptor.id,
-    protocolVersion: 1,
+    protocolVersion: PROTOCOL_VERSION,
     resourceRevision: personal.descriptor.resourceRevision,
     peerRevision: personal.descriptor.peerRevision,
     resourcesReady: true,

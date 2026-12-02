@@ -4,7 +4,6 @@ import { Battle } from '../battle'
 import { EffectContext } from '../context'
 import { MarkInstanceImpl, type MarkInstance } from '../mark'
 import { Pet } from '../pet'
-import { Player } from '../player'
 import { SkillInstance } from '../skill'
 import type { ConfigSystem, ConfigValue } from '../config'
 
@@ -13,7 +12,7 @@ export interface EffectStateValues {
   boolean: boolean
   string: string
 }
-export type EffectStateEntity = Battle | Player | Pet | SkillInstance | MarkInstance
+export type EffectStateEntity = SkillInstance | MarkInstance
 export interface EffectStateDefinition<K extends keyof EffectStateValues = keyof EffectStateValues> {
   /** Package-qualified identity, normally supplied by the module factory's id(). */
   readonly id: string
@@ -54,26 +53,22 @@ export function defineEffectState<K extends keyof EffectStateValues>(
   return definition
 }
 function belongs(battle: Battle, entity: unknown, creating?: MarkInstanceImpl): entity is EffectStateEntity {
-  if (entity === battle) return true
-  if (entity instanceof Player) return entity === battle.playerA || entity === battle.playerB
-  if (entity instanceof Pet)
-    return !!entity.owner && belongs(battle, entity.owner) && entity.owner.team.includes(entity)
+  if (!(entity instanceof SkillInstance || entity instanceof MarkInstanceImpl)) return false
+  const owner = entity.owner
+  if (!owner) return false
+  if (owner instanceof Pet) {
+    if (owner.owner !== battle.playerA && owner.owner !== battle.playerB) return false
+    if (!owner.owner.team.includes(owner)) return false
+  } else if (owner !== battle) return false
   if (entity instanceof SkillInstance)
-    return !!entity.owner && belongs(battle, entity.owner) && entity.owner.skills.includes(entity)
-  if (entity instanceof MarkInstanceImpl)
-    return (
-      !!entity.owner && belongs(battle, entity.owner) && (entity.owner.marks.includes(entity) || entity === creating)
-    )
-  return false
+    return !!entity.owner?.skills.includes(entity) || battle.skillMap.get(entity.id) === entity
+  return entity === creating || owner.marks.includes(entity)
 }
-function stateConfig(
-  context: EffectContext<EffectTrigger>,
-  entity: EffectStateEntity,
-  definition: EffectStateDefinition,
-) {
+function stateConfig(context: EffectContext<EffectTrigger>, definition: EffectStateDefinition) {
   if (!(context instanceof EffectContext) || !definitions.has(definition))
     throw new Error('Expected effect context and SDK state definition')
   const battle = context.battle
+  const entity = context.source
   // Mark creation effects run after owner assignment, before insertion in the owner's marks.
   const creating =
     context.trigger === EffectTrigger.OnMarkCreated && context.source instanceof MarkInstanceImpl
@@ -96,27 +91,55 @@ function stateConfig(
   }
   return { config, key }
 }
-/** Reads only this entity's value, never a parent's value or a parameter modifier. */
-export function getEffectState<K extends keyof EffectStateValues>(
-  context: EffectContext<EffectTrigger>,
+
+/** Persistent bindings can read their own mark state without registering or mutating state. */
+export function getBoundMarkEffectState<K extends keyof EffectStateValues>(
+  battle: Battle,
+  mark: MarkInstance,
+  definition: EffectStateDefinition<K>,
+): EffectStateValues[K] {
+  if (!definitions.has(definition)) throw new Error('Expected SDK state definition')
+  if (battle.configSystem.isDisposed || !belongs(battle, mark)) return definition.default
+  const config = battle.configSystem
+  const key = valuePrefix + definition.id
+  const metadataKey = definitionPrefix + definition.id
+  if (!config.hasRegisteredConfig(metadataKey)) return definition.default
+  if (
+    config.getOwnConfig(metadataKey) !== JSON.stringify([definition.type, definition.default]) ||
+    config.getOwnConfig(key) !== definition.default
+  )
+    throw new Error(`Conflicting effect state definition: ${definition.id}`)
+  return readStateValue(config, key, mark, definition)
+}
+
+function readStateValue<K extends keyof EffectStateValues>(
+  config: ConfigSystem,
+  key: string,
   entity: EffectStateEntity,
   definition: EffectStateDefinition<K>,
 ): EffectStateValues[K] {
-  const { config, key } = stateConfig(context, entity, definition)
   const value = config.hasScopedConfig(key, entity) ? config.getOwnConfig(key, entity) : definition.default
   if (!validValue(definition.type, value)) throw new Error(`Invalid effect state value: ${definition.id}`)
   return value as EffectStateValues[K]
 }
+
+/** Reads only this entity's value, never a parent's value or a parameter modifier. */
+export function getEffectState<K extends keyof EffectStateValues>(
+  context: EffectContext<EffectTrigger>,
+  definition: EffectStateDefinition<K>,
+): EffectStateValues[K] {
+  const { config, key } = stateConfig(context, definition)
+  return readStateValue(config, key, context.source, definition)
+}
 export function setEffectState<K extends keyof EffectStateValues>(
   context: EffectContext<EffectTrigger>,
-  entity: EffectStateEntity,
   definition: EffectStateDefinition<K>,
   value: EffectStateValues[K],
 ): void {
   if (getDamageEvaluation()) throw new Error('Cannot write effect state during damage evaluation')
   if (!validValue(definition.type, value)) throw new Error(`Invalid effect state value: ${definition.id}`)
-  const { config, key } = stateConfig(context, entity, definition)
-  config.set(key, value, entity)
+  const { config, key } = stateConfig(context, definition)
+  config.set(key, value, context.source)
 }
 
 /** Validate reserved state entries before writing or restoring the existing config snapshot. */

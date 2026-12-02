@@ -1,3 +1,4 @@
+import { PROTOCOL_VERSION } from '@arcadia-eternity/protocol'
 import { beforeEach, afterEach, expect, it, vi } from 'vitest'
 import { createPinia, setActivePinia } from 'pinia'
 import { reactive } from 'vue'
@@ -42,7 +43,7 @@ import { usePrivateRoomStore } from '../privateRoom'
 
 const descriptor = {
   id: 'a'.repeat(64),
-  protocolVersion: 1 as const,
+  protocolVersion: PROTOCOL_VERSION,
   resourceRevision: 'b'.repeat(64),
   peerRevision: 'captured-effects',
   executionPolicy: 'peer' as const,
@@ -61,7 +62,7 @@ const prepared = () => ({
   environment,
   acceptance: {
     environmentId: descriptor.id,
-    protocolVersion: 1,
+    protocolVersion: PROTOCOL_VERSION,
     resourceRevision: descriptor.resourceRevision,
     peerRevision: descriptor.peerRevision,
     resourcesReady: true,

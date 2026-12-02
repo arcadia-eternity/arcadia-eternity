@@ -1,3 +1,4 @@
+import { PROTOCOL_VERSION } from '@arcadia-eternity/protocol'
 import { afterEach, beforeEach, expect, it } from 'vitest'
 import { mkdtemp, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
@@ -12,7 +13,7 @@ beforeEach(async () => {
   directory = await mkdtemp(join(tmpdir(), 'arcadia-web-'))
   await writeFile(
     join(directory, 'arcadia-web-manifest.json'),
-    JSON.stringify({ schemaVersion: 1, protocolVersion: 1, version: '3.4.2' }),
+    JSON.stringify({ schemaVersion: 1, protocolVersion: PROTOCOL_VERSION, version: '3.4.2' }),
   )
   await writeFile(join(directory, 'index.html'), '<html>paired site</html>')
 })
@@ -74,7 +75,7 @@ it('serves config and deep links while missing service/resource paths remain err
 it('fails explicitly for missing or incompatible distribution files', async () => {
   await writeFile(
     join(directory, 'arcadia-web-manifest.json'),
-    JSON.stringify({ schemaVersion: 1, protocolVersion: 2, version: '3.4.2' }),
+    JSON.stringify({ schemaVersion: 1, protocolVersion: PROTOCOL_VERSION - 1, version: '3.4.2' }),
   )
   expect(() => mountPairedWebsite(express(), directory)).toThrow('incompatible')
   await rm(join(directory, 'arcadia-web-manifest.json'))
