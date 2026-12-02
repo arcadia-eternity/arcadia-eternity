@@ -237,8 +237,11 @@ for (const [name, text] of [
 
 test('base pack mark files remain semantically identical after an independent form edit', async t => {
   const { root, file, rows, save, contents } = await fixture(t)
-  for (const name of ['mark', 'mark_ability', 'mark_emblem', 'mark_global']) {
-    const text = await readFile(new URL(`../../../packs/base/data/${name}.yaml`, import.meta.url), 'utf8')
+  const base = new URL('../../../packs/base/', import.meta.url)
+  const { data } = JSON.parse(await readFile(new URL('pack.json', base), 'utf8'))
+  assert(data.marks.length > 0, 'base pack declares mark files')
+  for (const name of data.marks) {
+    const text = await readFile(new URL(`data/${name}`, base), 'utf8')
     await writeFile(join(root, file), text)
     const before = YAML.parse(text, { merge: true })
     const row = (await rows())[0]
@@ -248,6 +251,7 @@ test('base pack mark files remain semantically identical after an independent fo
     assert.deepEqual(
       after,
       before.map((record, i) => (i === 0 ? { ...record, name: 'Edited name' } : record)),
+      name,
     )
   }
 })
