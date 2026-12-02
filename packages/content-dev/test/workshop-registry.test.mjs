@@ -7,6 +7,7 @@ import { dirname, join } from 'node:path'
 import { promisify } from 'node:util'
 import { fileURLToPath } from 'node:url'
 import { create } from 'tar'
+import YAML from 'yaml'
 import { buildWorkshopIssueForm, parseIndex } from '@arcadia-eternity/pack-loader/workshop'
 import { prepareWorkshopIssueSubmission } from '@arcadia-eternity/content-sdk/workspace'
 import {
@@ -553,6 +554,63 @@ async function releaseArchive(root, manifest, files = { 'content.json': '{}' }) 
   await create({ file, cwd: build, gzip: true }, ['package'])
   return file
 }
+
+test('manual release advances a published version once and preserves pinned candidates', async t => {
+  const root = await scratch(t, 'arcadia-manual-release-')
+  const remote = join(root, 'origin.git')
+  const repo = join(root, 'source')
+  await exec('git', ['init', '--bare', remote])
+  await exec('git', ['init', '--initial-branch=main', repo])
+  await git(repo, 'config', 'user.name', 'Test')
+  await git(repo, 'config', 'user.email', 'test@example.org')
+  await git(repo, 'remote', 'add', 'origin', remote)
+  const manifest = { name: 'sample', version: '1.0.0' }
+  await writeFile(join(repo, 'package.json'), JSON.stringify(manifest))
+  await writeFile(
+    join(repo, 'package-lock.json'),
+    JSON.stringify({ ...manifest, lockfileVersion: 3, packages: { '': manifest } }),
+  )
+  await git(repo, 'add', '.')
+  await git(repo, 'commit', '-m', 'source')
+  await git(repo, 'tag', 'v1.0.0')
+  await git(repo, 'push', 'origin', 'main', 'v1.0.0')
+  const initial = await git(repo, 'rev-parse', 'HEAD')
+  const file = new URL('../template/.github/workflows/release-pack.yml', import.meta.url)
+  const step = YAML.parse(await readFile(file, 'utf8')).jobs.prepare.steps.find(step => step.id === 'version')
+  const run = (source = '', integrity = '') =>
+    exec('bash', ['-eu', '-o', 'pipefail', '-c', step.run], {
+      cwd: repo,
+      env: {
+        ...process.env,
+        SOURCE_COMMIT: source,
+        EXPECTED_INTEGRITY: integrity,
+        GITHUB_REF_TYPE: 'branch',
+        GITHUB_REF_NAME: 'main',
+        GITHUB_REF: 'refs/heads/main',
+        GITHUB_OUTPUT: join(root, 'output'),
+      },
+    })
+  for (const args of [
+    [initial, ''],
+    ['', 'sha512-pinned'],
+  ]) {
+    await assert.rejects(run(...args), error => error.stdout.includes('already released'))
+  }
+  await run()
+  const next = await git(repo, 'rev-parse', 'HEAD')
+  assert.notEqual(next, initial)
+  assert.equal(await git(remote, 'rev-parse', 'refs/heads/main'), next)
+  assert.equal(await git(remote, 'tag', '--list'), 'v1.0.0')
+  const lock = JSON.parse(await readFile(join(repo, 'package-lock.json'), 'utf8'))
+  assert.equal(lock.version, '1.0.1')
+  assert.equal(lock.packages[''].version, '1.0.1')
+  await run()
+  assert.equal(await git(repo, 'rev-parse', 'HEAD'), next)
+  assert.deepEqual((await readFile(join(root, 'output'), 'utf8')).trim().split('\n'), [
+    `source=${next}`,
+    `source=${next}`,
+  ])
+})
 
 test('release git commits the archive to the release branch, tags it and never moves an existing tag', async t => {
   const root = await scratch(t, 'arcadia-release-git-')
