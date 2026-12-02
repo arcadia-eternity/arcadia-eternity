@@ -301,3 +301,114 @@ mark_emblem_langpu:
 mark_emblem_jisha:
   name: 疾杀纹章
   description: 先出手时造成的伤害提高25%
+mark_emblem_yuannu:
+  name: 原怒
+  description: 原始怒火和金刚怒火消耗的怒气减少5点。
+mark_emblem_huichun:
+  name: 回春
+  description: 对自身使用属性技能成功时，有50%几率获得回春。
+mark_emblem_shifu:
+  name: 石肤
+  description: 免疫石化。
+mark_emblem_menghui:
+  name: 梦回
+  description: 对手处于睡眠状态时，回合结束恢复自身最大体力的1/8。
+mark_emblem_pifeng:
+  name: 披风
+  description: 使吸收披风先制+1。
+mark_emblem_xiwang:
+  name: 希望
+  description: 氏族的希望威力增加10。
+mark_emblem_xianjing:
+  name: 陷阱
+  description: 使用钉子陷阱或迷雾陷阱时恢复15点怒气。
+mark_emblem_quxie:
+  name: 去屑
+  description: 头屑去无踪的怒气消耗减少5点。
+mark_emblem_youxi:
+  name: 游戏
+  description: 沉默游戏、逆转游戏、禁怒游戏、极限游戏先制+1。
+mark_emblem_wufeng:
+  name: 无风
+  description: 使无风延长5回合。
+mark_emblem_liangye:
+  name: 亮叶
+  description: 拥有亮叶精华时，获得的治疗量增加20%。
+mark_emblem_jiliu:
+  name: 激流
+  description: 具有流水圈时，造成的物攻伤害增加10%。
+mark_emblem_dantian:
+  name: 丹田
+  description: 物攻技能暴击时不消耗元气。
+mark_emblem_mianbao:
+  name: 免爆
+  description: 免疫蒸汽爆炸对自身造成的额外固定伤害。
+mark_emblem_jingfeng:
+  name: 劲风
+  description: 前4次造成的攻击伤害增加20%。
+mark_emblem_shengming:
+  name: 生命
+  description: 生命的礼赞额外恢复相当于该技能造成伤害10%的体力。
+mark_emblem_fengsu_low_speed:
+  name: 风速
+  description: 速度低于对手时，自身速度增加35点。
+mark_emblem_youchuo:
+  name: 邮戳
+  description: 使邮戳的伤害不低于65点。
+mark_emblem_zhengliu:
+  name: 蒸馏
+  description: 每3回合获得1层蒸馏水。
+mark_emblem_yineng:
+  name: 异能
+  description: 超能系技能造成的伤害增加10%。
+mark_emblem_xuanxie:
+  name: 宣泄
+  description: 卜古塔之怒使对手混乱的概率提高5个百分点。
+mark_emblem_xingyun:
+  name: 幸运
+  description: 技能落空时恢复自身10点怒气。
+mark_emblem_chongji:
+  name: 冲击
+  description: 使用冲击命中时恢复自身25点体力。
+mark_emblem_xianxue:
+  name: 鲜血
+  description: 愤怒之血消耗的怒气减少5点。
+mark_emblem_chuangyi:
+  name: 创意
+  description: 大展鸿涂的威力增加10点。
+mark_emblem_tanxing:
+  name: 弹性
+  description: 在对手出招之后出招，回复20点体力。
+mark_emblem_jiadou:
+  name: 加豆
+  description: 每种豆子提升的能力值增加15点。
+mark_emblem_bingmo:
+  name: 冰魔
+  description: 冰魔消失时，获得1级冰妖。
+mark_emblem_zhaohuan:
+  name: 召唤
+  description: 每次获得幽灵时额外增加1层。
+mark_emblem_huihun:
+  name: 回魂
+  description: 自身特攻和速度均被弱化时，物攻伤害增加25%。
+mark_emblem_shuiwen:
+  name: 水纹
+  description: 在对手之后出招时获得1层水纹。
+mark_emblem_huti:
+  name: 护体
+  description: 使用烈焰护体时恢复自身15点怒气。
+mark_emblem_yanli:
+  name: 艳丽
+  description: 具有开屏时，对手获得的回合怒气减少5点。
+mark_emblem_yanyu:
+  name: 炎羽
+  description: 飞行系技能命中时获得炎化。
+mark_emblem_zhufu:
+  name: 祝福
+  description: 具有森林祝福时，受到的治疗额外提高5个百分点。
+mark_emblem_zhenguo:
+  name: 榛果
+  description: 属性克制对手时，榛果炸弹造成的伤害最低为150点。
+mark_emblem_shuixing:
+  name: 水性
+  description: 水系技能命中对手时恢复自身5点怒气。

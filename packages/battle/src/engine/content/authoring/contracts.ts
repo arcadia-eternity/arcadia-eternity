@@ -286,6 +286,7 @@ export declare const bindings: {
   ) => BindingValue<R, 'optional' extends PA | PB ? 'optional' : 'required'>
 }
 export declare const values: {
+  /** Read the source entity's state. Mark bindings can capture it without a trigger event. */
   readonly effectState: <K extends EffectStateKind>(field: EffectStateDefinition<K>) => Value<EffectStateValues[K]>
   /** Inclusive safe-integer bounds; draw once on each immediate read, never in a persistent plan. */
   readonly randomInt: (min: number, max: number) => Value<RolledHitCount>

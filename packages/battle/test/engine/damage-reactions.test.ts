@@ -97,6 +97,38 @@ it('reflects a committed hit and awards the skill drain only for HP lost by its 
   expect(Object.isFrozen(parent.trace)).toBe(true)
 })
 
+it.each([
+  [8, 12, 3],
+  [20, 0, 0],
+])('reflects only unshielded HP loss with a %i-point shield', (shieldStack, hpLoss, reflected) => {
+  const { battle, a, b, use, skill, committed, debuff } = setup()
+  const defender = b.activePet
+  const attacker = a.activePet
+  const shield = new BaseMark('fixture/attack-shield' as baseMarkId, [], {
+    ...debuff.config,
+    isShield: true,
+    maxStacks: shieldStack,
+  }).createInstance({ stack: shieldStack })
+  const mirror = new BaseMark(
+    'fixture/shielded-mirror' as baseMarkId,
+    [engineEffect(VitalSequencesGeneratedEffects.build().effect_mark_reflect_damage_1_4)],
+    debuff.config,
+  ).createInstance()
+  for (const mark of [shield, mirror]) {
+    mark.setOwner(defender, battle.emitter)
+    defender.marks.push(mark)
+  }
+
+  const attackerHp = attacker.currentHp
+  const hit = new DamageContext(use, skill, defender, 20, DamageType.Physical)
+  dealDamage(hit)
+
+  expect(hit.result).toMatchObject({ shieldAbsorbed: shieldStack, hpLoss })
+  expect(shield.stack).toBe(0)
+  expect(attacker.currentHp).toBe(attackerHp - reflected)
+  expect(committed.map(event => event.hpLoss)).toEqual(reflected ? [hpLoss, reflected] : [])
+})
+
 it('each hit commits its own result before the next hit reads current HP', () => {
   const { battle, a, b, use, skill, committed } = setup()
   use.category = Category.Physical

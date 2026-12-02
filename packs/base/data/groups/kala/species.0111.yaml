@@ -1,0 +1,117 @@
+- id: pet_kala
+  num: 237
+  element: Shadow
+  baseStats:
+    hp: 90
+    atk: 129
+    def: 117
+    spa: 120
+    spd: 116
+    spe: 115
+  heightRange:
+    - 16
+    - 21
+  weightRange:
+    - 14
+    - 19
+  learnable_skills:
+    - skill_id: skill_chongzhuang
+      level: 1
+      hidden: false
+    - skill_id: skill_yingxi
+      level: 5
+      hidden: false
+    - skill_id: skill_eyun
+      level: 9
+      hidden: false
+    - skill_id: skill_emengdiyu
+      level: 14
+      hidden: false
+    - skill_id: skill_anyezhige
+      level: 19
+      hidden: false
+    - skill_id: skill_anyezhiwu
+      level: 24
+      hidden: false
+  ability:
+    - mark_ability_emeng
+  emblem:
+    - mark_emblem_youxi
+  genderRatio:
+    - 0
+    - 10
+- id: pet_kalaer
+  num: 238
+  element: Shadow
+  baseStats:
+    hp: 180
+    atk: 179
+    def: 162
+    spa: 165
+    spd: 161
+    spe: 165
+  heightRange:
+    - 89
+    - 94
+  weightRange:
+    - 63
+    - 68
+  learnable_skills:
+    - skill_id: skill_chongzhuang
+      level: 1
+      hidden: false
+    - skill_id: skill_yingxi
+      level: 5
+      hidden: false
+    - skill_id: skill_eyun
+      level: 9
+      hidden: false
+    - skill_id: skill_emengdiyu
+      level: 14
+      hidden: false
+    - skill_id: skill_anyezhige
+      level: 19
+      hidden: false
+    - skill_id: skill_anyezhiwu
+      level: 24
+      hidden: false
+    - skill_id: skill_chenmoyouxi
+      level: 29
+      hidden: false
+    - skill_id: skill_anyezhisu
+      level: 34
+      hidden: false
+    - skill_id: skill_anyezhiqi
+      level: 39
+      hidden: false
+    - skill_id: skill_nizhuanyouxi
+      level: 44
+      hidden: false
+    - skill_id: skill_anyezhichao
+      level: 49
+      hidden: false
+    - skill_id: skill_jinduanemeng
+      level: 54
+      hidden: false
+    - skill_id: skill_emengmaxituan
+      level: 60
+      hidden: false
+    - skill_id: skill_jinnuyouxi
+      level: 60
+      hidden: true
+    - skill_id: skill_jixianyouxi
+      level: 60
+      hidden: true
+    - skill_id: skill_wujinemeng
+      level: 60
+      hidden: true
+    - skill_id: skill_haoyun
+      level: 60
+      hidden: true
+  ability:
+    - mark_ability_emeng
+  emblem:
+    - mark_emblem_youxi
+  genderRatio:
+    - 0
+    - 10

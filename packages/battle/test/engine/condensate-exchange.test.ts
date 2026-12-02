@@ -1,0 +1,106 @@
+import { CondensateExchangeEffects } from '../../../../packs/base/src/effects/condensate-exchange.effect'
+import { afterEach, expect, it } from 'vitest'
+import {
+  AttackTargetOpinion,
+  BaseMark,
+  DamageContext,
+  DamageType,
+  EffectTrigger,
+  StackStrategy,
+  TurnContext,
+  UseSkillContext,
+  dealDamage,
+  type Battle,
+  type baseMarkId,
+} from '@arcadia-eternity/battle/engine'
+import { engineEffect, makeScenario } from './scenario'
+
+const battles: Battle[] = []
+afterEach(async () => {
+  for (const battle of battles.splice(0)) await battle.cleanup()
+})
+
+function fixture() {
+  const f = makeScenario()
+  battles.push(f.battle)
+  const a = f.a.activePet
+  const b = f.b.activePet
+  const skill = a.skills[0]
+  skill.effects.splice(0)
+  const config = {
+    ...f.debuff.config,
+    duration: -1,
+    persistent: true,
+    maxStacks: 3,
+    stackable: true,
+    stackStrategy: StackStrategy.stack,
+  }
+  const vapor = new BaseMark('mark_shuizhengqi' as baseMarkId, [], config)
+  const condensate = new BaseMark('mark_zhengliushui' as baseMarkId, [], config)
+  const timedAccuracy = new BaseMark('mark_mingzhongxiajiang_5_rounds' as baseMarkId, [], f.debuff.config)
+  const effects = CondensateExchangeEffects.build({
+    marks: new Map([vapor, condensate, timedAccuracy].map(mark => [mark.id, mark])),
+  })
+  const amount = (pet: typeof a, type: BaseMark) => pet.marks.find(mark => mark.baseId === type.id)?.stack ?? 0
+  const use = (name: keyof typeof effects, trigger = EffectTrigger.OnHit) => {
+    skill.effects.splice(0, skill.effects.length, engineEffect(effects[name]))
+    const cast = new UseSkillContext(new TurnContext(f.battle), f.a, a, AttackTargetOpinion.opponent, skill)
+    cast.updateActualTarget()
+    f.battle.applyEffects(cast, trigger, skill)
+    return cast
+  }
+  return { ...f, a, b, skill, effects, use, amount, vapor, condensate }
+}
+
+it('generates both capped resources only at positive multiples of three', () => {
+  const f = fixture()
+  const mark = new BaseMark('fixture/periodic-charges' as baseMarkId, [
+    engineEffect(f.effects.effect_ability_add_vapor_to_opponent_every_3_turns),
+    engineEffect(f.effects.effect_emblem_add_condensate_to_self_every_3_turns),
+  ]).createInstance()
+  mark.setOwner(f.a, f.battle.emitter)
+  f.a.marks.push(mark)
+  for (const [turn, stacks] of [
+    [0, 0],
+    [2, 0],
+    [3, 1],
+    [4, 1],
+    [6, 2],
+    [9, 3],
+    [12, 3],
+  ]) {
+    f.battle.currentTurn = turn
+    f.battle.applyEffects(new TurnContext(f.battle), EffectTrigger.TurnEnd, mark)
+    expect(f.amount(f.b, f.vapor)).toBe(stacks)
+    expect(f.amount(f.a, f.condensate)).toBe(stacks)
+  }
+})
+
+it('requires full payment and spends power stacks only at the confirmed hit stage', () => {
+  const f = fixture()
+  f.use('effect_skill_add_vapor_to_hit_target')
+  f.use('effect_skill_exchange_2_hit_target_vapor_for_condensate')
+  expect(f.amount(f.b, f.vapor)).toBe(1)
+  expect(f.amount(f.a, f.condensate)).toBe(0)
+  f.use('effect_skill_add_vapor_to_hit_target')
+  f.use('effect_skill_exchange_2_hit_target_vapor_for_condensate')
+  expect(f.amount(f.b, f.vapor)).toBe(0)
+  expect(f.amount(f.a, f.condensate)).toBe(2)
+
+  const miss = f.use('effect_skill_spend_2_condensate_for_75_power', EffectTrigger.OnMiss)
+  expect(miss.power).toBe(f.skill.power)
+  expect(f.amount(f.a, f.condensate)).toBe(2)
+  const hit = f.use('effect_skill_spend_2_condensate_for_75_power', EffectTrigger.BeforeHit)
+  expect(hit.power).toBe(f.skill.power + 75)
+  expect(f.amount(f.a, f.condensate)).toBe(0)
+})
+
+it('reads the struck target stack for flat damage without consuming it', () => {
+  const f = fixture()
+  f.use('effect_skill_add_2_vapor_to_hit_target')
+  const cast = f.use('effect_skill_add_25_damage_per_target_vapor', EffectTrigger.BeforeHit)
+  const strike = new DamageContext(cast, cast.skill, f.b, 40, DamageType.Physical)
+  dealDamage(strike)
+  expect(strike.result?.modifiedDamage).toBe(90)
+  expect(f.amount(f.b, f.vapor)).toBe(2)
+})

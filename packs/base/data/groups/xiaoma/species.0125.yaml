@@ -1,0 +1,117 @@
+- id: pet_xiaoma
+  num: 272
+  element: Normal
+  baseStats:
+    hp: 89
+    atk: 127
+    def: 120
+    spa: 116
+    spd: 115
+    spe: 111
+  heightRange:
+    - 14
+    - 19
+  weightRange:
+    - 16
+    - 21
+  learnable_skills:
+    - skill_id: skill_zhuangji
+      level: 1
+      hidden: false
+    - skill_id: skill_qiangci
+      level: 5
+      hidden: false
+    - skill_id: skill_ziwobaohu
+      level: 9
+      hidden: false
+    - skill_id: skill_buchongranliao
+      level: 14
+      hidden: false
+    - skill_id: skill_baofulinmo
+      level: 19
+      hidden: false
+    - skill_id: skill_fenlituci
+      level: 24
+      hidden: false
+  ability:
+    - mark_ability_tuya
+  emblem:
+    - mark_emblem_chuangyi
+  genderRatio:
+    - 5
+    - 5
+- id: pet_shenbimaliang
+  num: 273
+  element: Normal
+  baseStats:
+    hp: 179
+    atk: 177
+    def: 170
+    spa: 161
+    spd: 160
+    spe: 156
+  heightRange:
+    - 51
+    - 56
+  weightRange:
+    - 36
+    - 41
+  learnable_skills:
+    - skill_id: skill_zhuangji
+      level: 1
+      hidden: false
+    - skill_id: skill_qiangci
+      level: 5
+      hidden: false
+    - skill_id: skill_ziwobaohu
+      level: 9
+      hidden: false
+    - skill_id: skill_buchongranliao
+      level: 14
+      hidden: false
+    - skill_id: skill_baofulinmo
+      level: 19
+      hidden: false
+    - skill_id: skill_fenlituci
+      level: 24
+      hidden: false
+    - skill_id: skill_qiequlinmo
+      level: 29
+      hidden: false
+    - skill_id: skill_chufalinggan
+      level: 34
+      hidden: false
+    - skill_id: skill_zihuaxiang
+      level: 39
+      hidden: false
+    - skill_id: skill_tuyalaolong
+      level: 44
+      hidden: false
+    - skill_id: skill_tuyaqiangdun
+      level: 49
+      hidden: false
+    - skill_id: skill_ranliaofushi
+      level: 54
+      hidden: false
+    - skill_id: skill_dazhanhongtu
+      level: 60
+      hidden: false
+    - skill_id: skill_tuyataocan
+      level: 60
+      hidden: true
+    - skill_id: skill_fengkuangzihuaxiang
+      level: 60
+      hidden: true
+    - skill_id: skill_zhongjilinmo
+      level: 60
+      hidden: true
+    - skill_id: skill_jixiantuya
+      level: 60
+      hidden: true
+  ability:
+    - mark_ability_tuya
+  emblem:
+    - mark_emblem_chuangyi
+  genderRatio:
+    - 5
+    - 5

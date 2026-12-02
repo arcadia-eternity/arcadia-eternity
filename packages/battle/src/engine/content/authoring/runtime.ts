@@ -64,7 +64,7 @@ import { damageFraction } from './damage-fraction'
 import { damagePoints } from './damage-points'
 import { stageDelta, stageLevel, type StageDelta, type StageLevel } from './stages'
 
-import { getEffectState, setEffectState } from '../effect-state'
+import { getBoundMarkEffectState, getEffectState, setEffectState } from '../effect-state'
 
 import type { EngineValue } from './domain'
 
@@ -121,7 +121,8 @@ function bindingFrame(source: MarkInstanceImpl, parameters: AuthoringParameters)
       return unavailable()
     },
     read: (input: unknown) => read(frame as Frame, input),
-    getEffectState: unavailable,
+    getEffectState: (definition: Parameters<C.EffectFrame['getEffectState']>[0]) =>
+      getBoundMarkEffectState(battle, source, definition),
     ops: { modifyDamage: unavailable, setEffectState: unavailable, disableSelections: unavailable },
   } as Frame
   scopes.set(frame, { source, battle })
@@ -673,7 +674,7 @@ export const bindings: typeof C.bindings = {
   },
 }
 export const values: typeof C.values = {
-  effectState: field => value(ctx => getEffectState(engine(ctx), field)),
+  effectState: field => value(ctx => ctx.getEffectState(field)),
   randomInt: (min, max) => {
     if (!Number.isSafeInteger(min) || !Number.isSafeInteger(max) || min > max || !Number.isSafeInteger(max - min + 1))
       throw new Error('Invalid random integer range')

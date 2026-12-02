@@ -637,3 +637,243 @@ pet_langpu:
 pet_weilangpu:
   name: 威朗普
   description: 威朗普喜欢别人把他当成雪山怪人 不过这样的造型只是他的恶作剧而已
+pet_fula:
+  name: 芙拉
+  description: 芙拉是漂浮的花朵，没有任何扎根的地盘。
+pet_fulalunsi:
+  name: 芙拉伦斯
+  description: 芙拉伦斯绽放出美艳的花朵，有它们存在的地方都能成为美丽的风景。
+pet_leijin:
+  name: 雷金
+  description: 雷金打小就喜欢上蹿下跳地捣蛋。由于给很多其它精灵带来困扰，杀身之祸是不可避免了。
+pet_leijinnade:
+  name: 雷金纳德
+  description: 雷金纳德远没有小时候那么顽皮，它钟爱格斗远胜于恶作剧。
+pet_anji:
+  name: 安吉
+  description: 在遥远的曾经，飞翼氏族还未升上天空之际，安吉只是一中普通的水生精灵。
+pet_anjilita:
+  name: 安吉丽塔
+  description: 安吉丽塔还是喜欢生活在汲雨之岛。虽然能够自由翱翔，却依然喜爱流水。
+pet_fuge:
+  name: 弗格
+  description: 弗格不愿意呆在阴冷潮湿的山谷中，而是向往着炙热而绚丽的沙漠。
+pet_fugesi:
+  name: 弗格斯
+  description: 弗格斯拥有艳丽多彩的外表。老一辈的探险家们说，那是一种危险的讯号。
+pet_shixianggui:
+  name: 石像鬼
+  description: 石像鬼诞生于飞翼氏族的飞翼之核。对于飞翼氏族的秘密，恐怕这只精灵是最具有可考察性的。
+pet_shixiangmo:
+  name: 石像魔
+  description: 每一只石像魔身上的符文都不同，当这些符号被拼凑在一起的时候，一段沉落的历史就将被揭开。
+pet_sisi:
+  name: 斯嘶
+  description: 斯嘶一直觉得自己是一只傲丽的黑天鹅。
+pet_duyazhishou:
+  name: 渡鸦之首
+  description: 斯嘶长大以后纠集了一伙小弟，从此收起黑天鹅的梦想陷身于江湖中闯荡。
+pet_weiwei:
+  name: 维维
+  description: 很难说维维是不是诞生自阿卡迪亚星球，但是行踪飘忽却是与生俱来的。
+pet_weikeduo:
+  name: 维克多
+  description: 维克多掌握了美食的力量成为一种神话，每年六一他都会怀揣礼物来到阿卡迪亚星球。
+pet_zhanmu:
+  name: 詹姆
+  description: 詹姆有着冰系氏族的荣耀，坚强的内心
+pet_zhanmusi:
+  name: 詹姆斯
+  description: 詹姆斯经历了冰系氏族的浩劫变得更加强大
+pet_minuo:
+  name: 米诺
+  description: 米诺出生在冰沁氏族，对于热衷于唱歌的族人们的优雅行为表示不齿。
+pet_minuonuo:
+  name: 米诺诺
+  description: 米诺诺已经成长为一个危险的少年犯罪分子，蛮狠霸道的他不走寻常路。
+pet_minuotaoer:
+  name: 米诺陶尔
+  description: 恶贯满盈的米诺陶尔被关进了监狱。但是还有什么可以阻止它呢？
+pet_mila:
+  name: 米拉
+  description: 米拉是非常天真好骗的小精灵，对任何事物都保持着乐观的态度。
+pet_pamila:
+  name: 帕米拉
+  description: 帕米拉长出了柔软卷曲的头发，她每天都要花上大半的时间来打理。
+pet_papamila:
+  name: 帕帕米拉
+  description: 俗话说“头发长见识短”在帕帕米拉身上却是完全相反的。
+pet_kala:
+  name: 卡拉
+  description: 卡拉从实验室醒来，惊讶的发现自己的样貌已经发生了巨大的改变。
+pet_kalaer:
+  name: 卡拉尔
+  description: 还保留着当初光明的心，却无法认可自己阴暗的外表，卡拉尔一时间非常消沉。
+pet_haite:
+  name: 海特
+  description: 海特出生于风暴悬崖，它由风暴悬崖边的巨大旋风中分裂而出。
+pet_haiteer:
+  name: 海特尔
+  description: 当陌生人靠近风刃氏族的时候，大量海特尔会聚集起来用飓风迷惑他的眼睛。
+pet_moke:
+  name: 莫克
+  description: 莫克在御风中枢的涡轮工房工作，是技师们喜闻乐见的得力助手精灵。
+pet_simoke:
+  name: 斯莫克
+  description: 斯莫克几乎没有平静温和的时候，常年在工房中的工作使得它充满了愤怒。
+pet_yingfei:
+  name: 英菲
+  description: 从一颗吵吵闹闹的龙蛋，在斯坦因的催化下成为了帅气沉稳的龙族。
+pet_yingfeidi:
+  name: 英菲迪
+  description: 英菲迪的冷酷性格造就了它在战斗中一直处于被动。
+pet_yingfeinidi:
+  name: 英菲尼迪
+  description: 英菲尼迪具有无人知晓的异能，它成为了奇幻的传说。
+pet_bogu:
+  name: 卜古
+  description: 卜古出生在普兰特山麓，最最喜欢的对象当然是多茨莫博士。
+pet_boguta:
+  name: 卜古塔
+  description: 面对山麓被大肆破坏，卜古塔振作起来，愿意和伙伴面对一切。
+pet_babo:
+  name: 巴博
+  description: 巴博来自神秘的骰子星球，它的一生几乎都在疯狂旋转中度过。
+pet_babosa:
+  name: 巴博萨
+  description: 巴博萨是世间罕见的双星骰子，点数决定命运就是它的价值观了。
+pet_aoluo:
+  name: 奥罗
+  description: 奥罗和缇姆、莫克不同，它对机械、动能之类的知识一窍不通。。
+pet_aoluoer:
+  name: 奥罗尔
+  description: 奥罗尔很在意自己的外形，大家都将其看作这座机械都市的形象代言精灵。
+pet_aoluojier:
+  name: 奥罗吉尔
+  description: 奥罗吉尔善于将风美好的一面展现在大家眼前。
+pet_lanji:
+  name: 兰吉
+  description: 普通的作物为了保卫家园，觉醒了！
+pet_lanjier:
+  name: 兰吉尔
+  description: 兰吉尔用自己的方式来守护重要的东西，比如……豌豆子弹？
+pet_kali:
+  name: 卡里
+  description: 卡里代表着极度的寒冷，它诞生于冰封之轴。
+pet_kaliya:
+  name: 卡里亚
+  description: 操纵冰的首领，可以呼唤大量冰妖为自己作战。
+pet_niao:
+  name: 尼奥
+  description: 最可爱的小捣蛋，没有恶意，只为糖果！
+pet_niaozu:
+  name: 尼奥祖
+  description: 从墓地醒来的幽灵王，出窍的灵魂拥有可怕的速度。
+pet_ruike:
+  name: 瑞克
+  description: 生活在水平面的小精灵，喜欢站在人们抛下的许愿瓶上。
+pet_ruikeke:
+  name: 瑞克克
+  description: 闪着水芒的仙鹤，飞翔时能够划出蓝色的水纹弧线
+pet_loulan:
+  name: 楼兰
+  description: 生活在沙地鸡群中的异类，生气时身上的羽毛会着火
+pet_loulansi:
+  name: 楼兰斯
+  description: 浑身上下长满火焰般的羽毛，睡觉时喜欢一只脚站在地上
+pet_bifu:
+  name: 碧芙
+  description: 碧芙是和平的化身，它翠铃般的鸣叫能够让人放下一切野心
+pet_bifulai:
+  name: 碧芙莱
+  description: 高贵骄傲的碧芙莱只有在远离战乱的地方才会开屏起舞
+pet_fenni:
+  name: 芬尼
+  description: 据说芬尼是上古的神鸟，自幼就有着不凡的气质
+pet_fennisi:
+  name: 芬尼斯
+  description: 芬尼斯只是觉得自己与众不同，还不知道自己肩负着不一般使命
+pet_fennisidi:
+  name: 芬尼斯蒂
+  description: 如果过分骄傲不是缺点的话，那芬尼斯蒂就是最完美的化身
+pet_hongwei:
+  name: 红尾
+  description: 哪里有榛果，哪里就会有红尾的身影
+pet_chirongwei:
+  name: 赤绒尾
+  description: 赤绒尾严肃了许多，但在榛果面前还是像个长不大的小家伙
+pet_masha:
+  name: 玛莎
+  description: 在深蓝色夜空的笼罩下，玛莎会在水上跳起芭蕾舞
+pet_mashadi:
+  name: 玛莎蒂
+  description: 人都说玛莎进化到玛莎蒂就再也不会进化了，这当然不是真的！
+pet_mashaladi:
+  name: 玛莎拉蒂
+  description: 只有当七星龙珠汇聚之时，才是玛莎拉蒂的降临之日！
+pet_teluyi:
+  name: 特鲁伊
+  description: 被巴特拯救的草系精灵，一生都誓死守卫巴特
+pet_xiongji:
+  name: 熊吉
+  description: 熊吉自出生起就无依无靠，但是坚强乐观的它毅然选择一个人去面对坎坷的生活。
+pet_xiongwulang:
+  name: 熊武郎
+  description: 熊武郎长大后，由于长期不问世事，它对武学的热爱有些偏激。
+pet_timu:
+  name: 缇姆
+  description: 缇姆出生在带有浓烈蒸汽朋克感风刃氏族，他跟着女技师娜娜一直在巨大的锅炉室工作。
+pet_sitimu:
+  name: 斯缇姆
+  description: 斯缇姆已经变得非常强大，他能够灵活运用蒸汽与风来让很多器械运作起来。
+pet_kaduo:
+  name: 卡多
+  description: 卡多和菲亚是非常好的朋友，他们曾经约定等变强以后要一决胜负。
+pet_kaduosi:
+  name: 卡多斯
+  description: 表面上因为菲亚斯没有赴约而非常愤怒，但仍然认为菲亚斯是唯一的对手和朋友。
+pet_lumu:
+  name: 路姆
+  description: 草系最神秘的精灵，之所以神秘，是因为基本没有任何人注意过它。
+pet_lilumu:
+  name: 利路姆
+  description: 这种小精灵的歌声会与精元发生某种奇妙的共鸣。
+pet_haixiaokui:
+  name: 海小葵
+  description: 眼泪汪汪地留着鼻涕，在打喷嚏的时候居然会唤来可怕的台风！
+pet_haikui:
+  name: 海葵
+  description: 作为一个风系精灵，把风对大自然的所有的负面影响发挥到了极致！
+pet_biqiu:
+  name: 比丘
+  description: 一直带着绿色邮政帽子的它希望自己长大以后能够成为一名雷厉风行的邮差。
+pet_tabiqiu:
+  name: 塔比丘
+  description: 塔比丘的体型有些超出了自己的预计，送信的时候才能展现出颠覆的力量。
+pet_laika:
+  name: 莱卡
+  description: 在狼人的世界究竟先有狼还是先有人，莱卡这样的小狼宝宝就是真相了。
+pet_laikasi:
+  name: 莱卡斯
+  description: 莱卡斯还深信自己其实并不是狼妖，毕竟每个月都能变回一次族人。
+pet_laikasiang:
+  name: 莱卡斯昂
+  description: 被诅咒的狼人这样的故事总是能够赚来眼泪，莱卡斯昂窃窃自喜。
+pet_xiaoma:
+  name: 小马
+  description: 小马热爱艺术，热爱创造，总是笔不离手。
+pet_shenbimaliang:
+  name: 神笔马良
+  description: 正如名字一般，马良笔下的东西都会变成真实。
+pet_xiaoxiang:
+  name: 小橡
+  description: 小橡和小马形影不离，他们是最好的拍档。
+pet_xiangpishenjun:
+  name: 橡皮神君
+  description: 和神笔马良相反，它能够擦掉世间万物。
+pet_nangua:
+  name: 南瓜
+  description: 万圣节才出现的诡秘精灵，爱好是吃糖？
+pet_nanguaguai:
+  name: 南瓜怪
+  description: 口中喷吐着邪恶的鬼火，是万圣节不可或缺的恐怖嘉宾。

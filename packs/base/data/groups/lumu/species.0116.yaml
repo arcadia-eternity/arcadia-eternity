@@ -1,0 +1,117 @@
+- id: pet_lumu
+  num: 251
+  element: Grass
+  baseStats:
+    hp: 94
+    atk: 115
+    def: 126
+    spa: 120
+    spd: 120
+    spe: 107
+  heightRange:
+    - 12
+    - 17
+  weightRange:
+    - 6
+    - 11
+  learnable_skills:
+    - skill_id: skill_chongzhuang
+      level: 1
+      hidden: false
+    - skill_id: skill_lushui
+      level: 5
+      hidden: false
+    - skill_id: skill_zhagen
+      level: 11
+      hidden: false
+    - skill_id: skill_shengfang
+      level: 16
+      hidden: false
+    - skill_id: skill_zhanfang
+      level: 21
+      hidden: false
+    - skill_id: skill_chanrao
+      level: 26
+      hidden: false
+  ability:
+    - mark_ability_renxing
+  emblem:
+    - mark_emblem_shengming
+  genderRatio:
+    - 5
+    - 5
+- id: pet_lilumu
+  num: 252
+  element: Grass
+  baseStats:
+    hp: 184
+    atk: 160
+    def: 176
+    spa: 170
+    spd: 165
+    spe: 152
+  heightRange:
+    - 52
+    - 57
+  weightRange:
+    - 32
+    - 37
+  learnable_skills:
+    - skill_id: skill_chongzhuang
+      level: 1
+      hidden: false
+    - skill_id: skill_lushui
+      level: 5
+      hidden: false
+    - skill_id: skill_zhagen
+      level: 11
+      hidden: false
+    - skill_id: skill_shengfang
+      level: 16
+      hidden: false
+    - skill_id: skill_zhanfang
+      level: 21
+      hidden: false
+    - skill_id: skill_chanrao
+      level: 26
+      hidden: false
+    - skill_id: skill_mengya
+      level: 31
+      hidden: false
+    - skill_id: skill_jiyu
+      level: 36
+      hidden: false
+    - skill_id: skill_kuwei
+      level: 41
+      hidden: false
+    - skill_id: skill_zhuozhuang
+      level: 46
+      hidden: false
+    - skill_id: skill_fanmao
+      level: 51
+      hidden: false
+    - skill_id: skill_fusu
+      level: 56
+      hidden: false
+    - skill_id: skill_shengmingdelizan
+      level: 60
+      hidden: false
+    - skill_id: skill_diaoling
+      level: 60
+      hidden: true
+    - skill_id: skill_xuanlan
+      level: 60
+      hidden: true
+    - skill_id: skill_ziyang
+      level: 60
+      hidden: true
+    - skill_id: skill_ganlin
+      level: 60
+      hidden: true
+  ability:
+    - mark_ability_renxing
+  emblem:
+    - mark_emblem_shengming
+  genderRatio:
+    - 5
+    - 5

@@ -679,3 +679,412 @@
   tags: [emblem]
   effect:
     - effect_emblem_amplify_outgoing_attack_damage_25_percent_if_first
+- id: mark_emblem_yuannu
+  config:
+    persistent: true
+    stackable: false
+    stackStrategy: extend
+    destroyable: true
+    keepOnSwitchOut: true
+  tags:
+    - emblem
+  effect:
+    - effect_emblem_reduce_yuanshinuhuo_and_jingangnuhuo_cost_5
+- id: mark_emblem_huichun
+  config:
+    persistent: true
+    stackable: false
+    stackStrategy: extend
+    destroyable: true
+    keepOnSwitchOut: true
+  tags:
+    - emblem
+  effect:
+    - effect_emblem_add_self_huichun_50_percent_on_self_status_skill_hit
+- id: mark_emblem_shifu
+  config:
+    persistent: true
+    stackable: false
+    stackStrategy: extend
+    destroyable: true
+    keepOnSwitchOut: true
+  tags:
+    - emblem
+  effect:
+    - effect_emblem_immune_mark_shihua
+- id: mark_emblem_menghui
+  config:
+    persistent: true
+    stackable: false
+    stackStrategy: extend
+    destroyable: true
+    keepOnSwitchOut: true
+  tags:
+    - emblem
+  effect:
+    - effect_emblem_heal_self_12_5_percent_max_hp_if_opponent_asleep_at_turn_end
+- id: mark_emblem_pifeng
+  config:
+    persistent: true
+    stackable: false
+    stackStrategy: extend
+    destroyable: true
+    keepOnSwitchOut: true
+  tags:
+    - emblem
+  effect:
+    - effect_emblem_raise_priority_1_for_xishoupifeng
+- id: mark_emblem_xiwang
+  config:
+    persistent: true
+    stackable: false
+    stackStrategy: extend
+    destroyable: true
+    keepOnSwitchOut: true
+  tags:
+    - emblem
+  effect:
+    - effect_emblem_add_power_10_to_shizudexiwang
+- id: mark_emblem_xianjing
+  config:
+    persistent: true
+    stackable: false
+    stackStrategy: extend
+    destroyable: true
+    keepOnSwitchOut: true
+  tags:
+    - emblem
+  effect:
+    - effect_emblem_add_self_15_rage_on_trap_skill_use
+- id: mark_emblem_quxie
+  config:
+    persistent: true
+    stackable: false
+    stackStrategy: extend
+    destroyable: true
+    keepOnSwitchOut: true
+  tags:
+    - emblem
+  effect:
+    - effect_emblem_reduce_touxiequwuzong_rage_cost_5
+- id: mark_emblem_youxi
+  config:
+    persistent: true
+    stackable: false
+    stackStrategy: extend
+    destroyable: true
+    keepOnSwitchOut: true
+  tags:
+    - emblem
+  effect:
+    - effect_emblem_add_priority_1_for_game_skills
+- id: mark_emblem_wufeng
+  config:
+    persistent: true
+    stackable: false
+    stackStrategy: extend
+    destroyable: true
+    keepOnSwitchOut: true
+  tags:
+    - emblem
+  effect:
+    - effect_emblem_extend_wufeng_duration_5
+- id: mark_emblem_liangye
+  config:
+    persistent: true
+    stackable: false
+    stackStrategy: extend
+    destroyable: true
+    keepOnSwitchOut: true
+  tags:
+    - emblem
+  effect:
+    - effect_emblem_increase_healing_20_percent_if_has_recovery_charge
+- id: mark_emblem_jiliu
+  config:
+    persistent: true
+    stackable: false
+    stackStrategy: extend
+    destroyable: true
+    keepOnSwitchOut: true
+  tags:
+    - emblem
+  effect:
+    - effect_emblem_increase_physical_damage_10_percent_with_evasive_stance
+- id: mark_emblem_dantian
+  config:
+    persistent: true
+    stackable: false
+    stackStrategy: extend
+    destroyable: true
+    keepOnSwitchOut: true
+  tags:
+    - emblem
+  effect:
+    - effect_emblem_prevent_yuanqi_consumption_on_physical_crit
+- id: mark_emblem_mianbao
+  config:
+    persistent: true
+    stackable: false
+    stackStrategy: extend
+    destroyable: true
+    keepOnSwitchOut: true
+  tags:
+    - emblem
+  effect:
+    - effect_emblem_prevent_steam_explosion_self_damage
+- id: mark_emblem_jingfeng
+  config:
+    persistent: true
+    stackable: false
+    stackStrategy: extend
+    destroyable: true
+    keepOnSwitchOut: true
+  tags:
+    - emblem
+  effect:
+    - effect_emblem_increase_first_4_attack_damage_hits_20_percent
+    - effect_emblem_count_first_4_attack_damage_hits_dealt
+- id: mark_emblem_shengming
+  config:
+    persistent: true
+    stackable: false
+    stackStrategy: extend
+    destroyable: true
+    keepOnSwitchOut: true
+  tags:
+    - emblem
+  effect:
+    - effect_emblem_increase_climax_drain_10_percentage_points
+- id: mark_emblem_fengsu_low_speed
+  config:
+    persistent: true
+    stackable: false
+    stackStrategy: extend
+    destroyable: true
+    keepOnSwitchOut: true
+  tags:
+    - emblem
+  effect:
+    - effect_emblem_evaluate_speed_bonus_35_when_slower_before_sort
+    - effect_emblem_bind_speed_bonus_from_sort_until_turn_end
+- id: mark_emblem_youchuo
+  config:
+    persistent: true
+    stackable: false
+    stackStrategy: extend
+    destroyable: true
+    keepOnSwitchOut: true
+  tags:
+    - emblem
+  effect:
+    - effect_emblem_set_youchuo_min_damage_65
+- id: mark_emblem_zhengliu
+  config:
+    persistent: true
+    stackable: false
+    stackStrategy: extend
+    destroyable: true
+    keepOnSwitchOut: true
+  tags:
+    - emblem
+  effect:
+    - effect_emblem_add_condensate_to_self_every_3_turns
+- id: mark_emblem_yineng
+  config:
+    persistent: true
+    stackable: false
+    stackStrategy: extend
+    destroyable: true
+    keepOnSwitchOut: true
+  tags:
+    - emblem
+  effect:
+    - effect_emblem_increase_psychic_skill_damage_10_percent
+- id: mark_emblem_xuanxie
+  config:
+    persistent: true
+    stackable: false
+    stackStrategy: extend
+    destroyable: true
+    keepOnSwitchOut: true
+  tags:
+    - emblem
+  effect:
+    - effect_emblem_confuse_opponent_15_percent_on_cycle_reset_climax_hit
+- id: mark_emblem_xingyun
+  config:
+    persistent: true
+    stackable: false
+    stackStrategy: extend
+    destroyable: true
+    keepOnSwitchOut: true
+  tags:
+    - emblem
+  effect:
+    - effect_emblem_add_rage_self_10_on_accuracy_miss
+- id: mark_emblem_chongji
+  config:
+    persistent: true
+    stackable: false
+    stackStrategy: extend
+    destroyable: true
+    keepOnSwitchOut: true
+  tags:
+    - emblem
+  effect:
+    - effect_emblem_heal_25_on_exclusive_debuff_application_hit
+- id: mark_emblem_xianxue
+  config:
+    persistent: true
+    stackable: false
+    stackStrategy: extend
+    destroyable: true
+    keepOnSwitchOut: true
+  tags:
+    - emblem
+  effect:
+    - effect_emblem_reduce_fennuzhixue_rage_cost_5
+- id: mark_emblem_chuangyi
+  config:
+    persistent: true
+    stackable: false
+    stackStrategy: extend
+    destroyable: true
+    keepOnSwitchOut: true
+  tags:
+    - emblem
+  effect:
+    - effect_emblem_add_power_10_to_dazhanhongtu
+- id: mark_emblem_tanxing
+  config:
+    persistent: true
+    stackable: false
+    stackStrategy: extend
+    destroyable: true
+    keepOnSwitchOut: true
+  tags:
+    - emblem
+  effect:
+    - effect_emblem_heal_self_20_after_opponent_skill
+- id: mark_emblem_jiadou
+  config:
+    persistent: true
+    stackable: false
+    stackStrategy: extend
+    destroyable: true
+    keepOnSwitchOut: true
+  tags:
+    - emblem
+  effect:
+    - effect_emblem_add_15_to_exclusive_flat_stat_bonuses
+- id: mark_emblem_bingmo
+  config:
+    persistent: true
+    stackable: false
+    stackStrategy: extend
+    destroyable: true
+    keepOnSwitchOut: true
+  tags:
+    - emblem
+  effect:
+    - effect_emblem_restore_frost_summon_rank_one_when_frost_ascension_ends
+- id: mark_emblem_zhaohuan
+  config:
+    persistent: true
+    stackable: false
+    stackStrategy: extend
+    destroyable: true
+    keepOnSwitchOut: true
+  tags:
+    - emblem
+  effect:
+    - effect_emblem_add_one_summon_reserve_to_pending_grant
+- id: mark_emblem_huihun
+  config:
+    persistent: true
+    stackable: false
+    stackStrategy: extend
+    destroyable: true
+    keepOnSwitchOut: true
+  tags:
+    - emblem
+  effect:
+    - effect_emblem_amplify_physical_damage_25_percent_with_spa_and_spe_debuffs
+- id: mark_emblem_shuiwen
+  config:
+    persistent: true
+    stackable: false
+    stackStrategy: extend
+    destroyable: true
+    keepOnSwitchOut: true
+  tags:
+    - emblem
+  effect:
+    - effect_emblem_gain_speed_charge_after_opponent_skill
+- id: mark_emblem_huti
+  config:
+    persistent: true
+    stackable: false
+    stackStrategy: extend
+    destroyable: true
+    keepOnSwitchOut: true
+  tags:
+    - emblem
+  effect:
+    - effect_emblem_gain_15_rage_when_own_skill_grants_next_use_guaranteed_hit
+- id: mark_emblem_yanli
+  config:
+    persistent: true
+    stackable: false
+    stackStrategy: extend
+    destroyable: true
+    keepOnSwitchOut: true
+  tags:
+    - emblem
+  effect:
+    - effect_emblem_reduce_opponent_round_rage_gain_5_while_guarding
+- id: mark_emblem_yanyu
+  config:
+    persistent: true
+    stackable: false
+    stackStrategy: extend
+    destroyable: true
+    keepOnSwitchOut: true
+  tags:
+    - emblem
+  effect:
+    - effect_emblem_grant_fire_empowerment_on_flying_skill_hit
+- id: mark_emblem_zhufu
+  config:
+    persistent: true
+    stackable: false
+    stackStrategy: extend
+    destroyable: true
+    keepOnSwitchOut: true
+  tags:
+    - emblem
+  effect:
+    - effect_emblem_increase_healing_received_5_percent_if_healing_ward
+- id: mark_emblem_zhenguo
+  config:
+    persistent: true
+    stackable: false
+    stackStrategy: extend
+    destroyable: true
+    keepOnSwitchOut: true
+  tags:
+    - emblem
+  effect:
+    - effect_emblem_set_tagged_skill_damage_floor_150_on_element_advantage
+- id: mark_emblem_shuixing
+  config:
+    persistent: true
+    stackable: false
+    stackStrategy: extend
+    destroyable: true
+    keepOnSwitchOut: true
+  tags:
+    - emblem
+  effect:
+    - effect_emblem_gain_5_rage_when_water_skill_hits_opponent

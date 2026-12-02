@@ -1,0 +1,117 @@
+- id: pet_anji
+  num: 208
+  element: Water
+  baseStats:
+    hp: 83
+    atk: 124
+    def: 113
+    spa: 124
+    spd: 113
+    spe: 115
+  heightRange:
+    - 13
+    - 18
+  weightRange:
+    - 15
+    - 20
+  learnable_skills:
+    - skill_id: skill_kuaigong
+      level: 1
+      hidden: false
+    - skill_id: skill_shuipao_accuracy_100
+      level: 5
+      hidden: false
+    - skill_id: skill_liushuiquan
+      level: 10
+      hidden: false
+    - skill_id: skill_jiliuquan
+      level: 15
+      hidden: false
+    - skill_id: skill_xushuipao_drowning_20_percent
+      level: 21
+      hidden: false
+    - skill_id: skill_jiasu
+      level: 26
+      hidden: false
+  ability:
+    - mark_ability_liushui_spa_damage
+  emblem:
+    - mark_emblem_jiliu
+  genderRatio:
+    - 9
+    - 1
+- id: pet_anjilita
+  num: 209
+  element: Water
+  baseStats:
+    hp: 173
+    atk: 174
+    def: 158
+    spa: 174
+    spd: 158
+    spe: 160
+  heightRange:
+    - 44
+    - 49
+  weightRange:
+    - 35
+    - 40
+  learnable_skills:
+    - skill_id: skill_kuaigong
+      level: 1
+      hidden: false
+    - skill_id: skill_shuipao_accuracy_100
+      level: 5
+      hidden: false
+    - skill_id: skill_liushuiquan
+      level: 10
+      hidden: false
+    - skill_id: skill_jiliuquan
+      level: 15
+      hidden: false
+    - skill_id: skill_xushuipao_drowning_20_percent
+      level: 21
+      hidden: false
+    - skill_id: skill_jiasu
+      level: 26
+      hidden: false
+    - skill_id: skill_jisushuipao
+      level: 31
+      hidden: false
+    - skill_id: skill_liutiguanchuan
+      level: 36
+      hidden: false
+    - skill_id: skill_liushuijishe
+      level: 41
+      hidden: false
+    - skill_id: skill_liushuilianji
+      level: 46
+      hidden: false
+    - skill_id: skill_jiliuchongzhuang
+      level: 51
+      hidden: false
+    - skill_id: skill_jiliuhuiji
+      level: 56
+      hidden: false
+    - skill_id: skill_jiliupo
+      level: 60
+      hidden: false
+    - skill_id: skill_liushuijupao
+      level: 60
+      hidden: true
+    - skill_id: skill_jiliutuji
+      level: 60
+      hidden: true
+    - skill_id: skill_liushuilingyu
+      level: 60
+      hidden: true
+    - skill_id: skill_jiliulingyu
+      level: 60
+      hidden: true
+  ability:
+    - mark_ability_liushui_spa_damage
+  emblem:
+    - mark_emblem_jiliu
+  genderRatio:
+    - 9
+    - 1

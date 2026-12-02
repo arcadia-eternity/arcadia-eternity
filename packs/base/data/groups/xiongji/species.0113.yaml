@@ -1,0 +1,117 @@
+- id: pet_xiongji
+  num: 243
+  element: Fighting
+  baseStats:
+    hp: 91
+    atk: 129
+    def: 118
+    spa: 119
+    spd: 117
+    spe: 105
+  heightRange:
+    - 20
+    - 25
+  weightRange:
+    - 30
+    - 35
+  learnable_skills:
+    - skill_id: skill_zhuangji
+      level: 1
+      hidden: false
+    - skill_id: skill_zhongji
+      level: 5
+      hidden: false
+    - skill_id: skill_xiongdeliliang
+      level: 9
+      hidden: false
+    - skill_id: skill_yuanqipaoxiao
+      level: 14
+      hidden: false
+    - skill_id: skill_xiongdouquan
+      level: 19
+      hidden: false
+    - skill_id: skill_xionghengsao
+      level: 24
+      hidden: false
+  ability:
+    - mark_ability_yuanqi
+  emblem:
+    - mark_emblem_dantian
+  genderRatio:
+    - 2
+    - 8
+- id: pet_xiongwulang
+  num: 244
+  element: Fighting
+  baseStats:
+    hp: 181
+    atk: 179
+    def: 163
+    spa: 169
+    spd: 162
+    spe: 150
+  heightRange:
+    - 80
+    - 85
+  weightRange:
+    - 87
+    - 92
+  learnable_skills:
+    - skill_id: skill_zhuangji
+      level: 1
+      hidden: false
+    - skill_id: skill_zhongji
+      level: 5
+      hidden: false
+    - skill_id: skill_xiongdeliliang
+      level: 9
+      hidden: false
+    - skill_id: skill_yuanqipaoxiao
+      level: 14
+      hidden: false
+    - skill_id: skill_xiongdouquan
+      level: 19
+      hidden: false
+    - skill_id: skill_xionghengsao
+      level: 24
+      hidden: false
+    - skill_id: skill_yuanqipofang
+      level: 29
+      hidden: false
+    - skill_id: skill_dantiantuna
+      level: 34
+      hidden: false
+    - skill_id: skill_yuanqixueruo
+      level: 39
+      hidden: false
+    - skill_id: skill_xiongbengquan
+      level: 44
+      hidden: false
+    - skill_id: skill_xiongpaoquan
+      level: 49
+      hidden: false
+    - skill_id: skill_xiongdefennu
+      level: 54
+      hidden: false
+    - skill_id: skill_xiongwulangdoushu
+      level: 60
+      hidden: false
+    - skill_id: skill_xiongzhansha
+      level: 60
+      hidden: true
+    - skill_id: skill_yuanqihuti
+      level: 60
+      hidden: true
+    - skill_id: skill_tianyuanguiyi
+      level: 60
+      hidden: true
+    - skill_id: skill_yihuajiemu
+      level: 60
+      hidden: true
+  ability:
+    - mark_ability_yuanqi
+  emblem:
+    - mark_emblem_dantian
+  genderRatio:
+    - 2
+    - 8

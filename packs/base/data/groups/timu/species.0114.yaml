@@ -1,0 +1,117 @@
+- id: pet_timu
+  num: 245
+  element: Wind
+  baseStats:
+    hp: 88
+    atk: 127
+    def: 114
+    spa: 125
+    spd: 114
+    spe: 112
+  heightRange:
+    - 9
+    - 14
+  weightRange:
+    - 12
+    - 17
+  learnable_skills:
+    - skill_id: skill_zhuangji
+      level: 1
+      hidden: false
+    - skill_id: skill_zhongji
+      level: 5
+      hidden: false
+    - skill_id: skill_penqi
+      level: 9
+      hidden: false
+    - skill_id: skill_donglikaiguan
+      level: 14
+      hidden: false
+    - skill_id: skill_jiqipao
+      level: 19
+      hidden: false
+    - skill_id: skill_chongpopao
+      level: 24
+      hidden: false
+  ability:
+    - mark_ability_dangwei
+  emblem:
+    - mark_emblem_mianbao
+  genderRatio:
+    - 2
+    - 8
+- id: pet_sitimu
+  num: 246
+  element: Wind
+  baseStats:
+    hp: 178
+    atk: 177
+    def: 159
+    spa: 175
+    spd: 159
+    spe: 157
+  heightRange:
+    - 65
+    - 70
+  weightRange:
+    - 57
+    - 62
+  learnable_skills:
+    - skill_id: skill_zhuangji
+      level: 1
+      hidden: false
+    - skill_id: skill_zhongji
+      level: 5
+      hidden: false
+    - skill_id: skill_penqi
+      level: 9
+      hidden: false
+    - skill_id: skill_donglikaiguan
+      level: 14
+      hidden: false
+    - skill_id: skill_jiqipao
+      level: 19
+      hidden: false
+    - skill_id: skill_chongpopao
+      level: 24
+      hidden: false
+    - skill_id: skill_nengyuankaiguan
+      level: 29
+      hidden: false
+    - skill_id: skill_qidongjiqiang
+      level: 34
+      hidden: false
+    - skill_id: skill_jiangqipao
+      level: 39
+      hidden: false
+    - skill_id: skill_zhengqipao
+      level: 44
+      hidden: false
+    - skill_id: skill_qidongbaopo
+      level: 49
+      hidden: false
+    - skill_id: skill_zhengqidongneng
+      level: 54
+      hidden: false
+    - skill_id: skill_zhengqifengwolun
+      level: 60
+      hidden: false
+    - skill_id: skill_zhengqibaolie
+      level: 60
+      hidden: true
+    - skill_id: skill_zhengqibaozha
+      level: 60
+      hidden: true
+    - skill_id: skill_nanadeweixiao
+      level: 60
+      hidden: true
+    - skill_id: skill_nanadefennu
+      level: 60
+      hidden: true
+  ability:
+    - mark_ability_dangwei
+  emblem:
+    - mark_emblem_mianbao
+  genderRatio:
+    - 2
+    - 8

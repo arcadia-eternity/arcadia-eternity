@@ -1,0 +1,75 @@
+- id: pet_teluyi
+  num: 293
+  element: Grass
+  baseStats:
+    hp: 181
+    atk: 178
+    def: 166
+    spa: 172
+    spd: 161
+    spe: 157
+  heightRange:
+    - 65
+    - 70
+  weightRange:
+    - 75
+    - 80
+  learnable_skills:
+    - skill_id: skill_zhuangji
+      level: 1
+      hidden: false
+    - skill_id: skill_feiye
+      level: 5
+      hidden: false
+    - skill_id: skill_jianqiang
+      level: 10
+      hidden: false
+    - skill_id: skill_senlinzhufu
+      level: 15
+      hidden: false
+    - skill_id: skill_zhagen_huifu_1_8
+      level: 20
+      hidden: false
+    - skill_id: skill_chanrao
+      level: 25
+      hidden: false
+    - skill_id: skill_senzhiyuan
+      level: 30
+      hidden: false
+    - skill_id: skill_senyuanzhili
+      level: 35
+      hidden: false
+    - skill_id: skill_luanteng
+      level: 40
+      hidden: false
+    - skill_id: skill_senlinjindi
+      level: 45
+      hidden: false
+    - skill_id: skill_yuanshitujin
+      level: 50
+      hidden: false
+    - skill_id: skill_lvyin
+      level: 55
+      hidden: false
+    - skill_id: skill_senlindehuhuan
+      level: 60
+      hidden: false
+    - skill_id: skill_shengsenlincifu
+      level: 60
+      hidden: true
+    - skill_id: skill_feilvsenlin
+      level: 60
+      hidden: true
+    - skill_id: skill_lvhui
+      level: 60
+      hidden: true
+    - skill_id: skill_senzhinu
+      level: 60
+      hidden: true
+  ability:
+    - mark_ability_senlin
+  emblem:
+    - mark_emblem_zhufu
+  genderRatio:
+    - 0
+    - 10

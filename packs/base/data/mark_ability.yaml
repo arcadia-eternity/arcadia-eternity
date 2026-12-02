@@ -699,3 +699,413 @@
   effect:
     - effect_ability_add_mark_opponent_zhuiluo_on_moon_skill_hit
     - effect_ability_add_mark_opponent_zhikong_on_earth_skill_hit
+- id: mark_ability_dingquan
+  config:
+    persistent: true
+    stackable: false
+    stackStrategy: extend
+    destroyable: false
+    keepOnSwitchOut: true
+  tags:
+    - ability
+  effect:
+    - effect_ability_add_opponent_dingquan_on_nail_punch_hit
+- id: mark_ability_dusu
+  config:
+    persistent: true
+    stackable: false
+    stackStrategy: extend
+    destroyable: false
+    keepOnSwitchOut: true
+  tags:
+    - ability
+  effect:
+    - effect_ability_add_zhongdu_50_percent_on_opponent_status_skill_hit
+- id: mark_ability_moshi
+  config:
+    persistent: true
+    stackable: false
+    stackStrategy: extend
+    destroyable: false
+    keepOnSwitchOut: true
+  tags:
+    - ability
+- id: mark_ability_chue
+  config:
+    persistent: true
+    stackable: false
+    stackStrategy: extend
+    destroyable: false
+    keepOnSwitchOut: true
+  tags:
+    - ability
+  effect:
+    - effect_ability_reduce_attack_damage_15_percent_from_huaidan
+- id: mark_ability_mouhua
+  config:
+    persistent: true
+    stackable: false
+    stackStrategy: extend
+    destroyable: false
+    keepOnSwitchOut: true
+  tags:
+    - ability
+  effect:
+    - effect_ability_reset_first_skill_sure_hit_on_switch_in
+    - effect_ability_set_first_skill_sure_hit_after_entry
+- id: mark_ability_xiufa
+  config:
+    persistent: true
+    stackable: false
+    stackStrategy: extend
+    destroyable: false
+    keepOnSwitchOut: true
+  tags:
+    - ability
+  effect:
+    - effect_emblem_climax_damage_boost_10_percent
+- id: mark_ability_emeng
+  config:
+    persistent: true
+    stackable: false
+    stackStrategy: extend
+    destroyable: false
+    keepOnSwitchOut: true
+  tags:
+    - ability
+  effect:
+    - effect_ability_add_accuracy_10_if_opponent_has_emeng
+- id: mark_ability_fengsu
+  config:
+    persistent: true
+    stackable: false
+    stackStrategy: extend
+    destroyable: false
+    keepOnSwitchOut: true
+  tags:
+    - ability
+  effect:
+    - effect_ability_add_fengsu_2_at_battle_start
+- id: mark_ability_duzhi
+  config:
+    persistent: true
+    stackable: false
+    stackStrategy: extend
+    destroyable: false
+    keepOnSwitchOut: true
+  tags:
+    - ability
+  effect:
+    - effect_ability_reduce_healing_50_percent_if_opponent_has_poison_charge
+- id: mark_ability_liushui_spa_damage
+  config:
+    persistent: true
+    stackable: false
+    stackStrategy: extend
+    destroyable: false
+    keepOnSwitchOut: true
+  tags:
+    - ability
+  effect:
+    - effect_ability_increase_special_damage_10_percent_with_evasive_stance
+- id: mark_ability_huantong
+  config:
+    persistent: true
+    stackable: false
+    stackStrategy: extend
+    destroyable: false
+    keepOnSwitchOut: true
+  tags:
+    - ability
+- id: mark_ability_meiwei
+  config:
+    persistent: true
+    stackable: false
+    stackStrategy: extend
+    destroyable: false
+    keepOnSwitchOut: true
+  tags:
+    - ability
+  effect:
+    - effect_ability_raise_attack_skill_power_5_with_meishizhuyi
+- id: mark_ability_yuanqi
+  config:
+    persistent: true
+    stackable: false
+    stackStrategy: extend
+    destroyable: false
+    keepOnSwitchOut: true
+  tags:
+    - ability
+  effect:
+    - effect_ability_add_1_yuanqi_per_special_skill_or_2_on_crit
+- id: mark_ability_dangwei
+  config:
+    persistent: true
+    stackable: false
+    stackStrategy: extend
+    destroyable: false
+    keepOnSwitchOut: true
+  tags:
+    - ability
+  effect:
+    - effect_ability_add_atk_and_spa_35_when_gear_present
+- id: mark_ability_yuzhi
+  config:
+    persistent: true
+    stackable: false
+    stackStrategy: extend
+    destroyable: false
+    keepOnSwitchOut: true
+  tags:
+    - ability
+  effect:
+    - effect_ability_survive_lethal_damage_once_if_has_yuzhiweilai
+    - effect_ability_restore_owner_to_quarter_max_hp_and_extend_yuzhiweilai_on_survival
+- id: mark_ability_renxing
+  config:
+    persistent: true
+    stackable: false
+    stackStrategy: extend
+    destroyable: false
+    keepOnSwitchOut: true
+  tags:
+    - ability
+  effect:
+    - effect_ability_reflect_25_percent_special_attack_damage_max_twice_max_hp
+- id: mark_ability_fengnu
+  config:
+    persistent: true
+    stackable: false
+    stackStrategy: extend
+    destroyable: false
+    keepOnSwitchOut: true
+  tags:
+    - ability
+  effect:
+    - effect_ability_add_rage_5_on_attack_hit_if_any_forecast_typhoon
+- id: mark_ability_xinshi
+  config:
+    persistent: true
+    stackable: false
+    stackStrategy: extend
+    destroyable: false
+    keepOnSwitchOut: true
+  tags:
+    - ability
+  effect:
+    - effect_ability_heal_30_on_first_hit_of_letter_skill
+- id: mark_ability_zhengqi
+  config:
+    persistent: true
+    stackable: false
+    stackStrategy: extend
+    destroyable: false
+    keepOnSwitchOut: true
+  tags:
+    - ability
+  effect:
+    - effect_ability_add_vapor_to_opponent_every_3_turns
+- id: mark_ability_fuchou
+  config:
+    persistent: true
+    stackable: false
+    stackStrategy: extend
+    destroyable: false
+    keepOnSwitchOut: true
+  tags:
+    - ability
+  effect:
+    - effect_ability_increase_attack_damage_10_15_25_percent_by_opponent_rage
+- id: mark_ability_qixiang
+  config:
+    persistent: true
+    stackable: false
+    stackStrategy: extend
+    destroyable: false
+    keepOnSwitchOut: true
+  tags:
+    - ability
+  effect:
+    - effect_ability_start_three_state_cycle_on_entry
+    - effect_ability_advance_three_state_cycle_at_turn_end
+    - effect_ability_request_three_state_cycle_reset_on_climax_hit
+- id: mark_ability_boyi
+  config:
+    persistent: true
+    stackable: false
+    stackStrategy: extend
+    destroyable: false
+    keepOnSwitchOut: true
+  tags:
+    - ability
+  effect:
+    - effect_ability_count_own_accuracy_misses_up_to_three
+    - effect_ability_set_sure_hit_after_three_accuracy_misses
+- id: mark_ability_fanchong
+  config:
+    persistent: true
+    stackable: false
+    stackStrategy: extend
+    destroyable: false
+    keepOnSwitchOut: true
+  tags:
+    - ability
+  effect:
+    - effect_ability_heal_50_when_spending_exclusive_debuff
+- id: mark_ability_yexing_hp_comparison
+  config:
+    persistent: true
+    stackable: false
+    stackStrategy: extend
+    destroyable: false
+    keepOnSwitchOut: true
+  tags:
+    - ability
+  effect:
+    - effect_ability_raise_speed_50_if_hp_above_active_opponent
+    - effect_ability_increase_attack_damage_50_percent_if_hp_below_opponent
+- id: mark_ability_tuya
+  config:
+    persistent: true
+    stackable: false
+    stackStrategy: extend
+    destroyable: false
+    keepOnSwitchOut: true
+  tags:
+    - ability
+  effect:
+    - effect_ability_increase_attack_damage_10_percent_if_power_below_100
+- id: mark_ability_tanji
+  config:
+    persistent: true
+    stackable: false
+    stackStrategy: extend
+    destroyable: false
+    keepOnSwitchOut: true
+  tags:
+    - ability
+  effect:
+    - effect_ability_reflect_25_on_attack_hp_loss
+- id: mark_ability_budou
+  config:
+    persistent: true
+    stackable: false
+    stackStrategy: extend
+    destroyable: false
+    keepOnSwitchOut: true
+  tags:
+    - ability
+  effect:
+    - effect_ability_heal_self_35_at_turn_end_with_exclusive_flat_bonus
+- id: mark_ability_bingyao
+  config:
+    persistent: true
+    stackable: false
+    stackStrategy: extend
+    destroyable: false
+    keepOnSwitchOut: true
+  tags:
+    - ability
+  effect:
+    - effect_ability_upgrade_frost_summon_every_two_rounds
+- id: mark_ability_kuanghuan
+  config:
+    persistent: true
+    stackable: false
+    stackStrategy: extend
+    destroyable: false
+    keepOnSwitchOut: true
+  tags:
+    - ability
+  effect:
+    - effect_ability_spend_11_summon_reserve_after_hits_to_enter_surge
+- id: mark_ability_chuqiao
+  config:
+    persistent: true
+    stackable: false
+    stackStrategy: extend
+    destroyable: false
+    keepOnSwitchOut: true
+  tags:
+    - ability
+  effect:
+    - effect_ability_heal_quarter_or_lower_spa_and_spe_on_initiative_window_expiry
+- id: mark_ability_shuimang
+  config:
+    persistent: true
+    stackable: false
+    stackStrategy: extend
+    destroyable: false
+    keepOnSwitchOut: true
+  tags:
+    - ability
+  effect:
+    - effect_ability_reduce_special_damage_taken_20_per_defense_charge
+- id: mark_ability_zitai
+  config:
+    persistent: true
+    stackable: false
+    stackStrategy: extend
+    destroyable: false
+    keepOnSwitchOut: true
+  tags:
+    - ability
+  effect:
+    - effect_ability_gain_5_rage_at_turn_end_while_braced
+    - effect_ability_increase_damage_10_percent_while_poised
+- id: mark_ability_kaiping
+  config:
+    persistent: true
+    stackable: false
+    stackStrategy: extend
+    destroyable: false
+    keepOnSwitchOut: true
+  tags:
+    - ability
+  effect:
+    - effect_ability_grant_guard_stance_if_opponent_has_positive_stage
+- id: mark_ability_yuhuo
+  config:
+    persistent: true
+    stackable: false
+    stackStrategy: extend
+    destroyable: false
+    keepOnSwitchOut: true
+  tags:
+    - ability
+  effect:
+    - effect_ability_survive_lethal_strike_below_twice_current_hp_if_fire_empowered
+- id: mark_ability_senlin
+  config:
+    persistent: true
+    stackable: false
+    stackStrategy: extend
+    destroyable: false
+    keepOnSwitchOut: true
+  tags:
+    - ability
+  effect:
+    - effect_ability_reduce_attack_damage_taken_10_percent_if_healing_ward
+- id: mark_ability_chihong
+  config:
+    persistent: true
+    stackable: false
+    stackStrategy: extend
+    destroyable: false
+    keepOnSwitchOut: true
+  tags:
+    - ability
+  effect:
+    - effect_ability_amplify_physical_vs_heavier_else_special_10_percent
+- id: mark_ability_qianzhi
+  config:
+    persistent: true
+    stackable: false
+    stackStrategy: extend
+    destroyable: false
+    keepOnSwitchOut: true
+  tags:
+    - ability
+  effect:
+    - effect_ability_increase_attack_damage_10_percent_if_rage_above_opponent

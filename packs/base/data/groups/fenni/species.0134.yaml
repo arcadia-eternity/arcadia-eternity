@@ -1,0 +1,159 @@
+- id: pet_fenni
+  num: 290
+  element: Flying
+  baseStats:
+    hp: 80
+    atk: 126
+    def: 121
+    spa: 126
+    spd: 121
+    spe: 116
+  heightRange:
+    - 28
+    - 33
+  weightRange:
+    - 4
+    - 9
+  learnable_skills:
+    - skill_id: skill_kuaigong
+      level: 1
+      hidden: false
+    - skill_id: skill_yiji
+      level: 5
+      hidden: false
+    - skill_id: skill_fengming
+      level: 9
+      hidden: false
+    - skill_id: skill_zhenyanyu
+      level: 14
+      hidden: false
+  ability:
+    - mark_ability_yuhuo
+  emblem:
+    - mark_emblem_yanyu
+  genderRatio:
+    - 10
+    - 0
+- id: pet_fennisi
+  num: 291
+  element: Flying
+  baseStats:
+    hp: 120
+    atk: 151
+    def: 141
+    spa: 151
+    spd: 141
+    spe: 141
+  heightRange:
+    - 68
+    - 73
+  weightRange:
+    - 21
+    - 26
+  learnable_skills:
+    - skill_id: skill_kuaigong
+      level: 1
+      hidden: false
+    - skill_id: skill_yiji
+      level: 5
+      hidden: false
+    - skill_id: skill_fengming
+      level: 9
+      hidden: false
+    - skill_id: skill_zhenyanyu
+      level: 14
+      hidden: false
+    - skill_id: skill_xuanyan
+      level: 19
+      hidden: false
+    - skill_id: skill_yingzhu
+      level: 24
+      hidden: false
+    - skill_id: skill_xiangkong
+      level: 29
+      hidden: false
+    - skill_id: skill_xuehongyuyi
+      level: 34
+      hidden: false
+  ability:
+    - mark_ability_yuhuo
+  emblem:
+    - mark_emblem_yanyu
+  genderRatio:
+    - 10
+    - 0
+- id: pet_fennisidi
+  num: 292
+  element: Flying
+  baseStats:
+    hp: 180
+    atk: 176
+    def: 161
+    spa: 176
+    spd: 161
+    spe: 166
+  heightRange:
+    - 105
+    - 110
+  weightRange:
+    - 58
+    - 63
+  learnable_skills:
+    - skill_id: skill_kuaigong
+      level: 1
+      hidden: false
+    - skill_id: skill_yiji
+      level: 5
+      hidden: false
+    - skill_id: skill_fengming
+      level: 9
+      hidden: false
+    - skill_id: skill_zhenyanyu
+      level: 14
+      hidden: false
+    - skill_id: skill_xuanyan
+      level: 19
+      hidden: false
+    - skill_id: skill_yingzhu
+      level: 24
+      hidden: false
+    - skill_id: skill_xiangkong
+      level: 29
+      hidden: false
+    - skill_id: skill_xuehongyuyi
+      level: 34
+      hidden: false
+    - skill_id: skill_wunian
+      level: 39
+      hidden: false
+    - skill_id: skill_cangyixuanxi
+      level: 44
+      hidden: false
+    - skill_id: skill_chiyishanyao
+      level: 49
+      hidden: false
+    - skill_id: skill_honglian
+      level: 54
+      hidden: false
+    - skill_id: skill_fenghuangshenyu
+      level: 60
+      hidden: false
+    - skill_id: skill_niepan
+      level: 60
+      hidden: true
+    - skill_id: skill_yanzhicangyu
+      level: 60
+      hidden: true
+    - skill_id: skill_chiyanzhui
+      level: 60
+      hidden: true
+    - skill_id: skill_zhentianyi
+      level: 60
+      hidden: true
+  ability:
+    - mark_ability_yuhuo
+  emblem:
+    - mark_emblem_yanyu
+  genderRatio:
+    - 10
+    - 0

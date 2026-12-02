@@ -1,0 +1,113 @@
+- id: pet_shixianggui
+  num: 212
+  element: Flying
+  baseStats:
+    hp: 92
+    atk: 134
+    def: 118
+    spa: 113
+    spd: 112
+    spe: 105
+  heightRange:
+    - 26
+    - 31
+  weightRange:
+    - 46
+    - 51
+  learnable_skills:
+    - skill_id: skill_yiji
+      level: 1
+      hidden: false
+    - skill_id: skill_fuchong
+      level: 5
+      hidden: false
+    - skill_id: skill_shixiangxingtai
+      level: 10
+      hidden: false
+    - skill_id: skill_shixiangtuji
+      level: 14
+      hidden: false
+    - skill_id: skill_shixiangzhongji
+      level: 18
+      hidden: false
+    - skill_id: skill_feishishu
+      level: 23
+      hidden: false
+  ability:
+    - mark_ability_moshi
+  emblem:
+    - mark_emblem_shifu
+  genderRatio: null
+- id: pet_shixiangmo
+  num: 213
+  element: Flying
+  baseStats:
+    hp: 182
+    atk: 179
+    def: 163
+    spa: 163
+    spd: 157
+    spe: 155
+  heightRange:
+    - 74
+    - 79
+  weightRange:
+    - 105
+    - 110
+  learnable_skills:
+    - skill_id: skill_yiji
+      level: 1
+      hidden: false
+    - skill_id: skill_fuchong
+      level: 5
+      hidden: false
+    - skill_id: skill_shixiangxingtai
+      level: 10
+      hidden: false
+    - skill_id: skill_shixiangtuji
+      level: 14
+      hidden: false
+    - skill_id: skill_shixiangzhongji
+      level: 18
+      hidden: false
+    - skill_id: skill_feishishu
+      level: 23
+      hidden: false
+    - skill_id: skill_jianying
+      level: 28
+      hidden: false
+    - skill_id: skill_moguangsheji
+      level: 33
+      hidden: false
+    - skill_id: skill_shihuachongji
+      level: 38
+      hidden: false
+    - skill_id: skill_shihuapifu
+      level: 43
+      hidden: false
+    - skill_id: skill_mohuapifu
+      level: 48
+      hidden: false
+    - skill_id: skill_fuchongzhuangji
+      level: 53
+      hidden: false
+    - skill_id: skill_moxiangluanwu
+      level: 60
+      hidden: false
+    - skill_id: skill_moxiangtuji
+      level: 60
+      hidden: true
+    - skill_id: skill_moxiangzhongji
+      level: 60
+      hidden: true
+    - skill_id: skill_moxiangxingtai
+      level: 60
+      hidden: true
+    - skill_id: skill_shihuaguangxian
+      level: 60
+      hidden: true
+  ability:
+    - mark_ability_moshi
+  emblem:
+    - mark_emblem_shifu
+  genderRatio: null

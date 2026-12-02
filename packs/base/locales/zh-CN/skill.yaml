@@ -4278,3 +4278,1666 @@ skill_hanbingzhenji:
 skill_daxuebeng:
   name: 大雪崩
   description: 未暴击时附加50点伤害
+skill_feiye:
+  name: 飞叶
+  description: 命中时有5%概率使对手的特防降低1级。
+skill_liangyeguangshu:
+  name: 亮叶光束
+  description: 命中后获得1层亮叶精华。
+skill_tiemubaohu:
+  name: 铁木保护
+  description: 使自身的物防提升1级。
+skill_duzhichouda:
+  name: 毒枝抽打
+  description: 命中后使对手获得1层毒枝精华。
+skill_liangyenupao:
+  name: 亮叶弩炮
+  description: 命中后获得1层亮叶精华。
+skill_tiemupingzhang:
+  name: 铁木屏障
+  description: 当回合受到的攻击伤害减半。
+skill_duzhiluanda:
+  name: 毒枝乱打
+  description: 命中后使对手获得1层毒枝精华。
+skill_tiemuhuichun:
+  name: 铁木回春
+  description: 获得恢复印记，持续5回合，每回合结束时恢复最大体力的1/8。
+skill_duyebaofa:
+  name: 毒液爆发
+  description: 命中已中毒的对手时施加毒液爆发，使对手在中毒自然结束时受到100点固定伤害。
+skill_qicaihuazhi:
+  name: 七彩花枝
+  description: 额外造成等同于对手当前怒气值的伤害。
+skill_mihuancao:
+  name: 迷幻草
+  description: 命中后使对手的特攻降低1级，并给自身施加迷幻草，持续2回合，命中率提高20个百分点。
+skill_caihongluoxiaji:
+  name: 彩虹落霞击
+  description: 必中。命中后恢复自身最大体力的10%。
+skill_zhiyucao:
+  name: 治愈草
+  description: 恢复自身最大体力的25%，并使已有的恢复印记延长2回合。
+skill_liangyeshexian:
+  name: 亮叶射线
+  description: 命中后获得1层亮叶精华。
+skill_duzhijieji:
+  name: 毒枝截击
+  description: 命中后使对手获得1层毒枝精华。
+skill_qicaiguangbo:
+  name: 七彩光波
+  description: 根据对手尚未积满的怒气增加伤害，每差1点怒气增加1点伤害。
+skill_yuanshinuhuo:
+  name: 原始怒火
+  description: 获得原始怒火，持续12回合，每回合结束时恢复10点怒气。
+skill_kuaisudingquan:
+  name: 快速钉拳
+  description: 先制+1。
+skill_erliandingquan:
+  name: 二连钉拳
+  description: 连击2次，每次命中各有20%概率使对手的物防降低1级。
+skill_qingciquan:
+  name: 轻刺拳
+  description: 自身体重低于对手时，威力翻倍。
+skill_zhongjiquan:
+  name: 重击拳
+  description: 自身体重高于对手时必中。
+skill_fengkuangluanda:
+  name: 疯狂乱打
+  description: 连击4至6次。未命中时使自身的物攻提升1级。
+skill_yuanshinuhou:
+  name: 原始怒吼
+  description: 命中后有10%概率使对手害怕。
+skill_zhendangzhongquan:
+  name: 震荡重拳
+  description: 命中后有10%概率使对手昏迷。
+skill_chaozhongquan:
+  name: 超重拳
+  description: 先制-1。
+skill_leijinbailiequan:
+  name: 雷金百裂拳
+  description: 必中，连击4次。
+skill_sanliandingquan:
+  name: 三连钉拳
+  description: 连击3次，每次命中各有30%概率使对手的物防降低1级。
+skill_wuliandingquan:
+  name: 五连钉拳
+  description: 连击5次，每次命中各有50%概率使对手的物防降低1级。
+skill_shiliandingquan:
+  name: 十连钉拳
+  description: 连击10次，每次命中各有75%概率使对手的物防降低1级。
+skill_jingangnuhuo:
+  name: 金刚怒火
+  description: 获得金刚怒火，持续12回合，每回合结束时恢复15点怒气。
+skill_liushuiquan:
+  name: 流水圈
+  description: 进入流水圈，闪避率提高30个百分点，同时解除激流圈。
+skill_jiliuquan:
+  name: 激流圈
+  description: 进入激流圈，暴击率提高30个百分点，同时解除流水圈。
+skill_jisushuipao:
+  name: 急速水炮
+  description: 先制+1。
+skill_liutiguanchuan:
+  name: 流体贯穿
+  description: 无视对手的物防强化。
+skill_liushuijishe:
+  name: 流水激射
+  description: 自身处于流水圈时，威力提高50点。
+skill_liushuilianji:
+  name: 流水连击
+  description: 连击2次，自身处于流水圈时连击3次。
+skill_jiliuchongzhuang:
+  name: 激流冲撞
+  description: 自身处于激流圈时，威力提高50点。
+skill_jiliuhuiji:
+  name: 激流回击
+  description: 后出手时，威力翻倍。
+skill_jiliupo:
+  name: 激流破
+  description: 必中。对手的物防和特防各有20%概率降低1级。
+skill_liushuijupao:
+  name: 流水巨炮
+  description: 自身处于流水圈时必中。
+skill_jiliutuji:
+  name: 激流突击
+  description: 自身处于激流圈时必中。
+skill_liushuilingyu:
+  name: 流水领域
+  description: 进入流水圈，同时解除激流圈，并有50%概率使自身的特攻提升1级。
+skill_jiliulingyu:
+  name: 激流领域
+  description: 进入激流圈，同时解除流水圈，并有50%概率使自身的物攻提升1级。
+skill_jianci_wugong:
+  name: 尖刺
+  description: 命中时有5%概率使对手的物防降低1级。
+skill_moguduci:
+  name: 蘑菇毒刺
+  description: 使对手的物攻降低1级。
+skill_kuangyepifu:
+  name: 狂野皮肤
+  description: 使自身的物防提升1级。
+skill_xuanzhuanji:
+  name: 旋转击
+  description: 对手中毒时，威力提高30点。
+skill_dugongji:
+  name: 毒攻击
+  description: 自身处于回春状态时，威力提高30点。
+skill_shuangchongciji:
+  name: 双重刺击
+  description: 连击2次，自身处于回春状态时连击4次。
+skill_shuangchongxuanzhuan:
+  name: 双重旋转
+  description: 连击2次，对手中毒时连击4次。
+skill_kuangyechongji:
+  name: 狂野冲击
+  description: 自身处于回春状态时，命中后恢复25点怒气。
+skill_juduzhanji:
+  name: 剧毒斩击
+  description: 对手中毒时，命中后恢复25点怒气。
+skill_kuangyetuji:
+  name: 狂野突击
+  description: 必中。
+skill_judulengzhan:
+  name: 剧毒棱斩
+  description: 无视对手的护盾。
+skill_kuangyeducigu:
+  name: 狂野毒刺菇
+  description: 必中。有10%概率使对手的物攻降低1级，另有10%概率使自身的物防提升1级。
+skill_dusubaolie:
+  name: 毒素爆裂
+  description: 对手中毒时，威力翻倍。
+skill_kuangyemengji:
+  name: 狂野猛击
+  description: 自身处于回春状态时，威力翻倍。
+skill_mogufenmo:
+  name: 蘑菇粉末
+  description: 使对手的物攻降低1级，并有50%概率使对手的特攻降低1级。
+skill_jianrenpifu:
+  name: 坚韧皮肤
+  description: 使自身的物防提升1级，并有50%概率使自身的特防提升1级。
+skill_shixiangxingtai:
+  name: 石像形态
+  description: 进入石像形态，持续5回合，受到的攻击伤害减少25%，每回合结束时恢复自身最大体力的10%。
+skill_shixiangtuji:
+  name: 石像突击
+  description: 连击2次。自身处于石像形态时连击4次。拥有魔石特性且处于魔化形态时，也连击4次。
+skill_shixiangzhongji:
+  name: 石像重击
+  description: 处于石像形态时威力提高50点。拥有魔石特性时，处于魔化形态也提高50点，两种加成可叠加。
+skill_feishishu:
+  name: 飞石术
+  description: 必中。
+skill_moguangsheji:
+  name: 魔光射击
+  description: 命中时有20%概率使对手的速度降低1级。
+skill_shihuachongji:
+  name: 石化冲击
+  description: 命中时有20%概率使对手的特攻降低1级。
+skill_shihuapifu:
+  name: 石化皮肤
+  description: 使自身的特防提升1级。处于石像形态时额外提升1级物防。拥有魔石特性时，处于魔化形态也提升1级物防，两种加成可叠加。
+skill_mohuapifu:
+  name: 魔化皮肤
+  description: 当回合抵挡并反弹所受特攻伤害的一半。
+skill_moxiangluanwu:
+  name: 魔像乱舞
+  description: 必中。对手的物防和速度各有20%概率降低1级。
+skill_moxiangtuji:
+  name: 魔像突击
+  description: 连击2次。自身处于石像形态时连击4次。拥有魔石特性且处于魔化形态时，也连击4次。
+skill_moxiangzhongji:
+  name: 魔像重击
+  description: 处于石像形态时威力提高50点。拥有魔石特性时，处于魔化形态也提高50点，两种加成可叠加。
+skill_moxiangxingtai:
+  name: 魔像形态
+  description: 进入魔化形态，持续3回合，受到的攻击伤害减少35%。持续时间结束时，双方各恢复自身最大体力的25%。
+skill_shihuaguangxian:
+  name: 石化光线
+  description: 自身处于魔化形态时，命中后有50%概率使对手石化。
+skill_huanshuduya:
+  name: 幻术渡鸦
+  description: 命中后使对手陷入幻术，持续3回合，幻术结束时对手陷入睡眠。
+skill_yazhaozhifu:
+  name: 鸦爪之缚
+  description: 对手处于幻术状态时，造成的伤害提高50%。
+skill_yadu:
+  name: 鸦毒
+  description: 使对手中毒。
+skill_jiahang:
+  name: 枷杭
+  description: 使自身的物攻提升1级。对手处于幻术状态时，额外恢复20点怒气。
+skill_huanhuo:
+  name: 幻惑
+  description: 命中处于睡眠状态的对手时，额外造成100点固定伤害。
+skill_huanmie:
+  name: 幻灭
+  description: 对手中毒时必中。
+skill_huanpo:
+  name: 幻破
+  description: 命中时有25%概率使对手的物防降低1级。
+skill_panxuan:
+  name: 盘旋
+  description: 获得盘旋，使自身下一次使用技能时先制+2。
+skill_eyalaixi:
+  name: 恶鸦来袭
+  description: 命中时有25%概率使对手的速度降低1级。
+skill_duyatianhuoxi:
+  name: 渡鸦天火袭
+  description: 必中。有20%概率使自身的特防提升1级。
+skill_duyafenshen:
+  name: 渡鸦分身
+  description: 对对手施加渡鸦分身，持续3回合，每回合结束时造成100点固定伤害。
+skill_wanxianhuanshu:
+  name: 完现幻术
+  description: 命中后使对手陷入幻术，持续3回合，幻术结束时对手陷入睡眠。
+skill_kunanzhemo:
+  name: 苦难折磨
+  description: 等概率使对手的物防或速度降低1级。
+skill_jingtiandizhuan:
+  name: 镜天地转
+  description: 5回合内，将对手施加给自身的不良状态反射给对手。
+skill_jiaotangtuji:
+  name: 焦糖突击
+  description: 命中时有10%概率使对手的物防降低1级。
+skill_tanliqiu:
+  name: 弹力球
+  description: 命中时有10%概率使对手的特防降低1级。
+skill_xiangliaotuxi:
+  name: 香料吐息
+  description: 使对手的特攻降低1级。
+skill_meishizhuyi:
+  name: 美食主义
+  description: 必中。获得美食主义，受到的特攻伤害减少25%。
+skill_meishiyili:
+  name: 美食义理
+  description: 使自身的物攻提升1级。拥有美食主义时，额外使对手的特防降低1级。
+skill_meishipifeng:
+  name: 美食披风
+  description: 命中后使对手下一次造成的特攻伤害减少50%。
+skill_wudixinnian:
+  name: 无敌信念
+  description: 使自身在5回合内免疫不良状态。拥有美食主义时，额外恢复115点体力。
+skill_dachisifang:
+  name: 大吃四方
+  description: 拥有美食主义时必中。
+skill_nuqishiwu:
+  name: 怒气食物
+  description: 恢复60点怒气，连续使用时恢复30点怒气。
+skill_yishifuren:
+  name: 以食服人
+  description: 双方各恢复100点体力，对手下一次受到的攻击伤害翻倍。
+skill_chaosu:
+  name: 超速
+  description: 使自身的速度提升1级。
+skill_tezhipifeng:
+  name: 特制披风
+  description: 命中后使对手失去20点怒气。
+skill_chaojihanbaowang:
+  name: 超级汉堡王
+  description: 必中。命中后使对手失去20点怒气。
+skill_yingyangshiwu:
+  name: 营养食物
+  description: 5回合内，每回合结束时恢复自身最大体力的1/8。
+skill_xishoupifeng:
+  name: 吸收披风
+  description: 命中后获得吸收披风，挡下超过自身最大体力5/8的特攻伤害。
+skill_meishizhishang:
+  name: 美食至上
+  description: 拥有美食主义时，无视对手的护盾。
+skill_meishiyouhuo:
+  name: 美食诱惑
+  description: 使对手的物攻和特攻各降低1级。
+skill_bingdongzhuangji:
+  name: 冰冻撞击
+  description: 命中后有5%概率降低对手1级速度。
+skill_nishihuaidan:
+  name: 你是坏蛋
+  description: 先制+1。使对手获得坏蛋否。持有者单次攻击使对方损失超过99点体力后变成坏蛋，受到的攻击技能必中。
+skill_mangmushuaiwei:
+  name: 盲目甩尾
+  description: 连击2次。对手是坏蛋时改为连击4次。
+skill_bingdonggeda:
+  name: 冰冻疙瘩
+  description: 命中坏蛋时，有50%概率使其冰冻。
+skill_pinming:
+  name: 拼命
+  description: 对手是坏蛋时，本次攻击至少造成100点伤害。
+skill_tiantianshangkou:
+  name: 舔舔伤口
+  description: 持续3回合，每回合结束时恢复等同于自身当前怒气值的体力。
+skill_yongmengyizhuang:
+  name: 勇猛一撞
+  description: 对手是坏蛋时，本次攻击的暴击率提高50个百分点。
+skill_woyaobianqiang:
+  name: 我要变强
+  description: 提升自身1级物攻。对手是坏蛋时，额外提升自身1级物防。
+skill_bingdongzhongji:
+  name: 冰冻重击
+  description: 命中后有20%概率降低对手1级速度。
+skill_baozashangkou:
+  name: 包扎伤口
+  description: 恢复自身最大体力的25%。
+skill_shizudexiwang:
+  name: 氏族的希望
+  description: 必中。使对手变为好人，其下回合的攻击技能失效。
+skill_pairuidejiaohui:
+  name: 派瑞的教诲
+  description: 自身比对手高时，附加等同于身高差的伤害。
+skill_xiangqiwensente:
+  name: 想起文森特
+  description: 自身比对手轻时，附加等同于体重差的伤害。
+skill_danhansanfen:
+  name: 胆寒三分
+  description: 对手是坏蛋时，本次攻击的威力提高50点。
+skill_dongqishizu:
+  name: 冻气十足
+  description: 命中坏蛋时，有50%概率使其冰冻。
+skill_daoqu:
+  name: 盗取
+skill_anshilengjian:
+  name: 暗施冷箭
+  description: 首次使用或经预谋重置后首次使用时，威力翻倍。
+skill_yanwudan:
+  name: 烟雾弹
+  description: 使对手的命中率降低15个百分点。
+skill_gongqibubei:
+  name: 攻其不备
+  description: 首次使用或经预谋重置后首次使用时，威力翻倍。
+skill_dupenwu:
+  name: 毒喷雾
+  description: 命中后有50%概率使对手中毒。
+skill_shengdongjixi:
+  name: 声东击西
+  description: 首次使用或经预谋重置后首次使用时，命中后降低对手1级速度。
+skill_feiben:
+  name: 飞奔
+  description: 提升自身1级速度。
+skill_dingzixianjing:
+  name: 钉子陷阱
+  description: 给对手布下持续3回合的钉子陷阱。对手每次使用物攻技能后受到65点伤害。
+skill_ancangxuanji:
+  name: 暗藏玄机
+  description: 首次使用或经预谋重置后首次使用时，附加80点伤害。
+skill_miwuxianjing:
+  name: 迷雾陷阱
+  description: 给对手布下持续3回合的迷雾陷阱。对手每次使用特攻技能后受到65点伤害。
+skill_xiaoyaofawai:
+  name: 逍遥法外
+  description: 必中。解除自身的能力弱化。
+skill_mingmuzhangdan:
+  name: 明目张胆
+  description: 首次使用或经预谋重置后首次使用时，先制+1且必中。
+skill_dandabaotian:
+  name: 胆大包天
+  description: 首次使用或经预谋重置后首次使用时，命中后提升自身1级物攻。
+skill_yumou:
+  name: 预谋
+  description: 恢复自身最大体力的25%，使带有首次使用效果的技能可以再次触发该效果。
+skill_touxiang:
+  name: 投降
+  description: 首次使用或经预谋重置后首次使用时，清空双方怒气。
+skill_bieqi:
+  name: 憋气
+  description: 提升自身1级特攻。
+skill_touxi:
+  name: 偷袭
+  description: 使对手陷入后方空虚。持续3回合，受到的特攻技能伤害提高50%。
+skill_beihouyiji:
+  name: 背后一击
+  description: 命中后有5%概率降低对手1级特防。
+skill_juanfa:
+  name: 卷发
+  description: 获得持续5回合的异常免疫。
+skill_qiangliyiji:
+  name: 强力一击
+skill_zhunqueyiji:
+  name: 准确一击
+  description: 必中。
+skill_qingxixiufa:
+  name: 清洗秀发
+  description: 恢复自身最大体力的25%。
+skill_changfapiaoyi:
+  name: 长发飘逸
+  description: 命中后将对手的后方空虚重置为3回合。
+skill_lingqiaoyiji:
+  name: 灵巧一击
+  description: 先制+1。
+skill_xiufagengchuzhong:
+  name: 秀发更出众
+  description: 必中。自身未获得头屑去无踪时，使对手一脸头屑，3回合内造成的技能伤害提高50%。
+skill_tuci:
+  name: 突刺
+  description: 命中后将对手的后方空虚替换为腹背受敌。持续3回合，受到的物攻技能伤害提高50%。
+skill_roushun:
+  name: 柔顺
+  description: 提升自身1级速度。
+skill_huisaxiufa:
+  name: 挥洒秀发
+  description: 提升自身物攻和特攻各1级。
+skill_touxiequwuzong:
+  name: 头屑去无踪
+  description: 恢复自身最大体力的25%，并获得头屑去无踪，持续到离场。期间自身必杀技伤害提高50%，使用秀发更出众时免除一脸头屑的副作用。
+skill_eyun:
+  name: 厄运
+  description: 降低对手1级物防。对手有噩梦时，额外降低其1级特防。
+skill_emengdiyu:
+  name: 噩梦低语
+  description: 使对手陷入噩梦，命中率降低10个百分点，持续3回合。
+skill_anyezhige:
+  name: 暗夜之歌
+  description: 命中有噩梦的对手时，有35%概率提升自身1级物攻。
+skill_anyezhiwu:
+  name: 暗夜之舞
+  description: 连击3次。对手有噩梦时改为连击4次。
+skill_chenmoyouxi:
+  name: 沉默游戏
+  description: 使双方出战精灵进入沉默游戏。持续3回合，使用属性技能时受到100点伤害。
+skill_anyezhisu:
+  name: 暗夜之速
+  description: 命中有噩梦的对手时，有30%概率提升自身1级速度。
+skill_anyezhiqi:
+  name: 暗夜之泣
+  description: 对手有噩梦时，本次攻击的伤害提高50%。
+skill_nizhuanyouxi:
+  name: 逆转游戏
+  description: 使双方出战精灵进入逆转游戏。持续3回合，回合结束时，处于异常状态的精灵恢复100点体力。
+skill_anyezhichao:
+  name: 暗夜之潮
+  description: 必中。
+skill_jinduanemeng:
+  name: 禁断噩梦
+  description: 命中后消耗对手的噩梦，为自身恢复30点怒气。
+skill_emengmaxituan:
+  name: 噩梦马戏团
+  description: 自身造成的物攻伤害提高35%，持续3回合。
+skill_jinnuyouxi:
+  name: 禁怒游戏
+  description: 使双方出战精灵进入禁怒游戏，持续3回合，期间无法获得回合怒气。
+skill_jixianyouxi:
+  name: 极限游戏
+  description: 使双方出战精灵进入极限游戏。持续3回合，威力超过100的技能必定落空。
+skill_wujinemeng:
+  name: 无尽噩梦
+  description: 降低对手1级物攻。对手有噩梦时，额外降低其1级特攻。
+skill_haoyun:
+  name: 好运
+  description: 解除自身的能力弱化。
+skill_qiangfeng:
+  name: 强风
+  description: 提升自身1级特攻。
+skill_yihaofengqiu:
+  name: 一号风球
+  description: 命中后获得一号风球。此后特攻技能命中时额外造成50点伤害，持续到离场。
+skill_yiwaizhifeng:
+  name: 意外之风
+  description: 拥有风速时，本次攻击的伤害提高50%。
+skill_yazhizhifeng:
+  name: 压制之风
+  description: 没有风速时，本次攻击的威力提高40点。
+skill_nifeng:
+  name: 逆风
+  description: 降低对手1级速度。
+skill_sanhaofengqiu:
+  name: 三号风球
+  description: 命中后获得三号风球。此后物攻技能至少造成100点伤害，持续到离场。
+skill_liansuoxuanfeng:
+  name: 连锁旋风
+  description: 连击3次。拥有风速时改为连击4次。
+skill_fuchouzhifeng:
+  name: 复仇之风
+  description: 没有风速时必中。
+skill_bahaofengqiu:
+  name: 八号风球
+  description: 获得八号风球。此后属性技能命中时恢复自身最大体力的1/6，持续到离场。
+skill_wufeng:
+  name: 无风
+  description: 使场地进入无风，5回合内双方的技能均无法暴击。
+skill_chaogaosulongjuan:
+  name: 超高速龙卷
+  description: 必中。命中后将自身风速补至2层。风速提升50点速度，每次使用特攻技能消耗1层。
+skill_wunaizhifeng:
+  name: 无奈之风
+  description: 没有风速时无视对手的护盾。
+skill_kuangbaozhifeng:
+  name: 狂暴之风
+  description: 拥有风速时必定暴击。
+skill_siliezhifeng:
+  name: 撕裂之风
+  description: 自身没有风速时，命中后给对手施加50点流血。
+skill_jiqizhifeng:
+  name: 集气之风
+  description: 拥有风速时，命中后恢复自身20点怒气。
+skill_qimen:
+  name: 气门
+  description: 自身物攻提升1级。
+skill_zhengqipenfa:
+  name: 蒸汽喷发
+  description: 命中后使对手获得1层水蒸汽。
+skill_zhengqihuishou:
+  name: 蒸汽回收
+  description: 命中后消耗对手1层水蒸汽，使自身获得1层蒸馏水。
+skill_shuiqizhengfa:
+  name: 水汽蒸发
+  description: 命中时，若自身有蒸馏水，则消耗1层使威力增加50点。
+skill_qifa:
+  name: 气阀
+  description: 自身特攻提升1级。
+skill_zhengqifengbao:
+  name: 蒸汽风暴
+  description: 对手每有1层水蒸汽，本次攻击伤害增加25点。
+skill_baiseqiwu:
+  name: 白色气雾
+  description: 命中时有20%概率使对手速度降低1级。
+skill_huiseqiwu:
+  name: 灰色气雾
+  description: 命中后对手的命中率降低15个百分点，持续5回合。
+skill_zhengqiguantong:
+  name: 蒸汽贯通
+  description: 自身物攻提升1级。若对手有水蒸汽，则消耗其1层水蒸汽，使自身物防再提升1级。
+skill_shuiqiguantong:
+  name: 水汽贯通
+  description: 必中，自身特攻提升1级。若自身有蒸馏水，则消耗1层使自身特防再提升1级。
+skill_mokeqibao:
+  name: 莫克气爆
+  description: 必中，有20%概率使对手速度降低1级。
+skill_zhengqibaofa:
+  name: 蒸汽爆发
+  description: 命中后使对手获得2层水蒸汽。
+skill_zhengqixihui:
+  name: 蒸汽吸回
+  description: 命中后，若对手有至少2层水蒸汽，则消耗其中2层，使自身获得2层蒸馏水。
+skill_shuiqishengtian:
+  name: 水汽升天
+  description: 命中时，若自身有至少2层蒸馏水，则消耗其中2层，使威力增加75点。
+skill_shuiqihushen:
+  name: 水汽护身
+  description: 恢复自身最大体力的25%，自身每有1层蒸馏水额外恢复20点体力。
+skill_yineng:
+  name: 异能
+  description: 命中时有5%概率使对手特防降低1级。
+skill_huanlongbo:
+  name: 幻龙波
+  description: 对手体力全满时，威力翻倍。
+skill_yinengkui:
+  name: 异能盔
+  description: 获得异能盔，5回合内反弹所受伤害的25%。
+skill_yinengyazhi:
+  name: 异能压制
+  description: 对手体力高于75%时必中。
+skill_huanlongdaji:
+  name: 幻龙打击
+  description: 恢复相当于本次攻击实际造成伤害25%的体力。
+skill_longzhizhao:
+  name: 龙之爪
+  description: 对手体力高于50%时，攻击伤害增加45点。
+skill_huansan:
+  name: 涣散
+  description: 命中后使对手命中率降低15个百分点。
+skill_yinengkongju:
+  name: 异能恐惧
+  description: 命中前对手体力低于50%时，造成攻击伤害后减少对手10点怒气。
+skill_bubujinbi:
+  name: 步步紧逼
+  description: 对手体力低于25%时必定暴击。
+skill_podunchuanji:
+  name: 破盾穿击
+  description: 对手体力高于25%时无视其护盾。
+skill_huanlongxuanmingbo:
+  name: 幻龙玄冥波
+  description: 必中，有5%概率使对手瘫痪。
+skill_huanlongzhidun:
+  name: 幻龙之盾
+  description: 自身物防和特防各提升1级。
+skill_zhuilongsuo:
+  name: 追龙索
+  description: 对手体力低于75%时，自身速度提升1级。
+skill_huanlongdeliren:
+  name: 幻龙的利刃
+  description: 对手体力高于50%时，威力翻倍。
+skill_huanlongderongyao:
+  name: 幻龙的荣耀
+  description: 对手体力低于50%时必定暴击。
+skill_ziwotisheng:
+  name: 自我提升
+  description: 兴奋时提升物攻，淡定时提升特防，焦虑时提升速度，均为1级。
+skill_bogukailiu:
+  name: 卜古开溜
+  description: 命中后，若下回合处于淡定状态，则闪避来袭的攻击技能。
+skill_bogutouchui:
+  name: 卜古头槌
+  description: 焦虑时攻击伤害增加50点。其他状态下命中后自身失去25点体力。
+skill_ziwoanwei:
+  name: 自我安慰
+  description: 淡定时恢复120点体力，其他状态下恢复60点。
+skill_boguqiji:
+  name: 卜古奇迹
+  description: 命中后，若下回合处于焦虑状态，则下回合攻击伤害翻倍。
+skill_bogujiaoti:
+  name: 卜古脚踢
+  description: 兴奋时必定暴击，其他状态下本次技能命中率降低15个百分点。
+skill_ziwomabi:
+  name: 自我麻痹
+  description: 焦虑时进入逃避状态，期间无法行动，也不会受到伤害。
+skill_bogudingwei:
+  name: 卜古定位
+  description: 命中后，若下回合处于兴奋状态，则下回合技能先制+1。
+skill_bogushuaiwei:
+  name: 卜古甩尾
+  description: 兴奋时连击4次，焦虑时连击3次，其他状态下连击2次。
+skill_ziwojili:
+  name: 自我激励
+  description: 兴奋时恢复50点怒气。
+skill_bogutazhinu:
+  name: 卜古塔之怒
+  description: 必中，有10%概率使对手混乱。命中后，本回合结束时回到兴奋状态。
+skill_chaoqiangtisheng:
+  name: 超强提升
+  description: 自身物防和特防各提升1级。
+skill_chaoqianganwei:
+  name: 超强安慰
+  description: 恢复自身最大体力的25%，再额外恢复30点体力。
+skill_chaoqiangjili:
+  name: 超强激励
+  description: 恢复60点怒气。
+skill_chaoqiangtaocan:
+  name: 超强套餐
+  description: 必中。
+skill_zhuangji_bizhong:
+  name: 撞击
+  description: 必中。
+skill_gundong:
+  name: 滚动
+  description: 自身速度提升1级。
+skill_zhitouzi:
+  name: 掷骰子
+  description: 掷出三颗骰子，按新点数组合更换骰子状态。一对、顺子、无对、豹子的几率约为42%、11%、44%、3%。
+skill_duiduichengshuang:
+  name: 对对成双
+  description: 骰子状态为一对时，威力增加50点。
+skill_yifanfengshun:
+  name: 一帆风顺
+  description: 骰子状态为顺子时，连续攻击2次。
+skill_wucongxiashou:
+  name: 无从下手
+  description: 骰子状态为无对时，命中后恢复自身30点怒气。
+skill_yizhiqianjin:
+  name: 一掷千金
+  description: 骰子状态为豹子时，暴击率翻倍。
+skill_xuanzhuan:
+  name: 旋转
+  description: 自身特防提升1级。骰子状态为一对时，自身物防额外增加35点。
+skill_dantiao:
+  name: 弹跳
+  description: 使对手特防下降1级。骰子状态为顺子时，额外恢复自身最大体力的17%。
+skill_luokong:
+  name: 落空
+  description: 使对手特攻下降1级。骰子状态为无对时，额外恢复自身30点怒气。
+skill_tengfei:
+  name: 腾飞
+  description: 自身特攻提升1级。骰子状态为豹子时，自身特攻额外增加35点。
+skill_chaojidamanguan:
+  name: 超级大满贯
+  description: 必中。解除自身不良状态。
+skill_qimiaotouzi:
+  name: 奇妙骰子
+  description: 将骰子状态随机变为一对或顺子，几率分别约为79%和21%。
+skill_jiduantouzi:
+  name: 极端骰子
+  description: 将骰子状态随机变为无对或豹子，几率分别约为94%和6%。
+skill_qijitouzi:
+  name: 奇迹骰子
+  description: 将骰子状态变为豹子。
+skill_qiankunyizhi:
+  name: 乾坤一掷
+  description: 骰子状态为豹子时，本次攻击必中，暴击率翻倍。
+skill_hutizhishu:
+  name: 护体之术
+  description: 自身物防提升1级。
+skill_fengbaochongji:
+  name: 风暴冲击
+  description: 使对手获得风暴冲击，5回合内受到的攻击伤害增加35点。三种冲击状态互相替换。
+skill_fengbaoleijia:
+  name: 风暴累加
+  description: 对手带有任意冲击状态时，额外造成50点固定伤害。
+skill_fengbaobaofa:
+  name: 风暴爆发
+  description: 命中带有任意冲击状态的对手时，移除该状态并必定暴击。
+skill_xuanfengchongji:
+  name: 旋风冲击
+  description: 使对手获得旋风冲击，5回合内每回合自然获得的怒气减少5点。三种冲击状态互相替换。
+skill_xuanfengleijia:
+  name: 旋风累加
+  description: 对手带有任意冲击状态时，命中后恢复自身20点怒气。
+skill_xuanfengbaofa:
+  name: 旋风爆发
+  description: 命中带有任意冲击状态的对手时，移除该状态并使本次攻击威力翻倍。
+skill_fengyanchongji:
+  name: 风眼冲击
+  description: 使对手获得风眼冲击，5回合内造成的攻击伤害减少35点。三种冲击状态互相替换。
+skill_fengyanleijia:
+  name: 风眼累加
+  description: 刷新对手身上任意冲击状态的持续时间。
+skill_fengyanbaofa:
+  name: 风眼爆发
+  description: 命中带有任意冲击状态的对手时，移除该状态并使其物防下降1级。
+skill_kuangbaofengleixi:
+  name: 狂暴风雷袭
+  description: 必中。有20%几率使自身物攻提升1级。
+skill_fengbaohuti:
+  name: 风暴护体
+  description: 5回合内，自身受到的攻击伤害减少50点。
+skill_xuanfenghuti:
+  name: 旋风护体
+  description: 5回合内，自身每回合自然获得的怒气增加10点。
+skill_fengyanhuti:
+  name: 风眼护体
+  description: 5回合内，自身免疫不良状态。
+skill_wugongleijia:
+  name: 物攻累加
+  description: 9回合内，自身每3回合物攻提升1级。
+skill_sheji:
+  name: 射击
+  description: 命中后有5%几率使对手物防下降1级。
+skill_yuluzhufu:
+  name: 雨露祝福
+  description: 自身特攻提升1级。
+skill_jizhongsheji:
+  name: 集中射击
+  description: 命中后恢复自身5点怒气。
+skill_xunjiedou:
+  name: 迅捷豆
+  description: 使自身获得迅捷豆，速度增加75点，持续至下回合结束。四种豆类状态互相替换。
+skill_lianxusheji:
+  name: 连续射击
+  description: 连续攻击3次。
+skill_turangzhufu:
+  name: 土壤祝福
+  description: 自身特防提升1级。
+skill_zhimingdou:
+  name: 致命豆
+  description: 使自身获得致命豆，特攻增加75点。四种豆类状态互相替换。
+skill_gaosusheji:
+  name: 高速射击
+  description: 先制加1。
+skill_shanbidou:
+  name: 闪避豆
+  description: 使自身获得闪避豆，特防增加75点。四种豆类状态互相替换。
+skill_lianhuansheji:
+  name: 连环射击
+  description: 连续攻击2次。与上回合连续使用时，连续攻击3次。
+skill_shalusheji:
+  name: 杀戮射击
+  description: 对手当前体力低于其最大体力的25%时，威力增加50点。
+skill_hunluansheji:
+  name: 混乱射击
+  description: 必中。有10%几率使对手混乱。
+skill_jianqiangdou:
+  name: 坚强豆
+  description: 使自身获得坚强豆，物防增加75点。四种豆类状态互相替换。
+skill_zhenjingsheji:
+  name: 镇静射击
+  description: 命中后使对手损失10点怒气。
+skill_qusansheji:
+  name: 驱散射击
+  description: 使对手每项已强化的能力各下降1级。
+skill_qiangzhisheji:
+  name: 强制射击
+  description: 接下来3回合，选择其他技能时自动改用强制射击。
+skill_changxiao:
+  name: 长啸
+  description: 自身物攻提升1级。
+skill_zhaohuanbingyao:
+  name: 召唤冰妖
+  description: 没有冰妖或冰魔时，召唤1级冰妖，使自身造成的物理攻击伤害增加10%。
+skill_bingzhao:
+  name: 冰爪
+  description: 拥有冰妖时，本次攻击无视对手护盾。
+skill_tuihua:
+  name: 退化
+  description: 使对手特攻下降1级。
+skill_bingci:
+  name: 冰刺
+  description: 拥有2级或3级冰妖时，威力增加45点。
+skill_hanqibaofa:
+  name: 寒气爆发
+  description: 使对手获得凝霜，下次受到冰系攻击时伤害增加80%，随后移除凝霜。
+skill_bingpo:
+  name: 冰破
+  description: 拥有冰妖时，有35%几率使对手物防下降1级。
+skill_xisheng:
+  name: 牺牲
+  description: 将冰妖降1级并恢复自身最大体力的25%。1级冰妖会消失。
+skill_bingdian:
+  name: 冰点
+  description: 拥有3级冰妖时，使对手速度下降1级。
+skill_binglengchumo:
+  name: 冰冷触摸
+  description: 有35%几率使对手冰冻。
+skill_bingxuenixi:
+  name: 冰雪逆袭
+  description: 必中。使自身获得3级冰妖，替换已有的冰妖或冰魔。3级冰妖使自身造成的物理攻击伤害增加20%。
+skill_bingqiang:
+  name: 冰枪
+  description: 命中后恢复自身15点怒气。
+skill_tubian:
+  name: 突变
+  description: 消耗冰妖，召唤冰魔3回合。冰魔使暴击攻击伤害增加25%。
+skill_mogui:
+  name: 魔鬼
+  description: 拥有冰魔时必定暴击。
+skill_chunjing:
+  name: 纯净
+  description: 解除自身不良状态。
+skill_aihao:
+  name: 哀号
+  description: 使对手的物攻降低1级。
+skill_linghunchuqiao:
+  name: 灵魂出窍
+  description: 获得灵魂出窍，5回合内使用技能时先制+1。
+skill_elingfuti:
+  name: 恶灵附体
+  description: 拥有灵魂出窍时，使对手的物攻降低1级。
+skill_wangzhefanchi:
+  name: 亡者反嗤
+  description: 拥有灵魂出窍时，命中后恢复自身20点怒气。
+skill_wangzhezhichao:
+  name: 亡者之潮
+  description: 使自身的特攻提高1级。拥有灵魂出窍时，物防也提高1级。
+skill_xulingchuanji:
+  name: 虚灵穿击
+  description: 拥有灵魂出窍时，威力提高50点。
+skill_shunxishengming:
+  name: 吮吸生命
+  description: 使自身的物攻提高1级，并从对手身上吸取最多50点体力。
+skill_baigufanji:
+  name: 白骨反击
+  description: 必中。后出手时，伤害提高50%。
+skill_wangzhezhinu:
+  name: 亡者之怒
+  description: 拥有灵魂出窍时，无视对手的护盾。
+skill_xukongdun:
+  name: 虚空盾
+  description: 获得虚空盾，持续5回合。持有灵魂出窍期间免疫异常状态。
+skill_lianyupaoxiao:
+  name: 炼狱咆哮
+  description: 必中。下回合自身的闪避率提高30个百分点。
+skill_lianyu:
+  name: 炼狱
+  description: 获得虚无，持续6回合。持有灵魂出窍期间，受到的物理攻击伤害减半。
+skill_wugushu:
+  name: 巫蛊术
+  description: 使对手获得蛊惑，在对手下次上场时造成100点伤害。
+skill_linghuncaokong:
+  name: 灵魂操控
+  description: 拥有灵魂出窍时，命中后有50%概率使对手混乱。
+skill_wangzhekuangbao:
+  name: 亡者狂暴
+  description: 拥有灵魂出窍时，伤害翻倍。
+skill_heling:
+  name: 鹤灵
+  description: 获得1层水芒。每层水芒使自身的特防提高25点，最多2层。
+skill_qiyuan:
+  name: 祈愿
+  description: 使自身的特防提高1级。先出手时，额外恢复30点体力。
+skill_lanhu:
+  name: 蓝弧
+  description: 先出手时，有70%概率使对手迷惑。
+skill_heji:
+  name: 鹤击
+  description: 先出手时必中。
+skill_ningliu:
+  name: 凝流
+  description: 将对手的溺水转为冰冻，成功时清空自身的水芒。
+skill_yijiao:
+  name: 翼绞
+  description: 先出手时，有35%概率使对手的物防降低1级。
+skill_shuipo:
+  name: 水魄
+  description: 先制+1。消耗2层水芒，使对手溺水。
+skill_yuwu:
+  name: 羽舞
+  description: 拥有2层水芒时，使对手在3回合内受到的特殊攻击伤害提高50%。
+skill_shuijing:
+  name: 水镜
+  description: 先出手时，将自身的能力弱化转移给对手，并把自身的异常状态复制给对手。
+skill_liuyang:
+  name: 流洋
+  description: 先出手且拥有2层水芒时，使对手的命中率降低15个百分点，持续5回合。
+skill_hezhiyu:
+  name: 鹤之语
+  description: 必中。每拥有1层水芒，恢复自身最大体力的7%。
+skill_langhen:
+  name: 浪痕
+  description: 获得1层水芒。先出手时，额外恢复自身最大体力的17%。
+skill_lingliu:
+  name: 凌流
+  description: 先出手时，每拥有1层水芒，恢复自身最大体力的5%。
+skill_hewen:
+  name: 鹤纹
+  description: 拥有1层水芒时，伤害至少为90点。拥有2层时，伤害提高50%。
+skill_qingyi:
+  name: 清怡
+  description: 先出手时，清除自身的特攻和特防弱化，并清除对手的特攻和特防强化。
+skill_tianhuo:
+  name: 天火
+  description: 使自身的特攻提高1级。
+skill_huoliezitai:
+  name: 火烈姿态
+  description: 命中后进入站立姿态。如果已经站立，则切换为独立姿态。
+skill_shengmingzhihuo:
+  name: 生命之火
+  description: 处于站立姿态时，恢复相当于对手实际损失体力25%的体力。
+skill_huoyuzhiwang:
+  name: 火羽之网
+  description: 使对手下一次对自身使用的攻击技能威力降低40点。
+skill_huimiezhihuo:
+  name: 毁灭之火
+  description: 处于独立姿态时，连续攻击2次。
+skill_huiren:
+  name: 喙刃
+  description: 处于独立姿态时，先制+1。
+skill_huoliezuan:
+  name: 火烈钻
+  description: 有50%概率使对手烧伤。
+skill_huoyanlongzhao:
+  name: 火焰笼罩
+  description: 获得可吸收70点伤害的护盾。处于站立姿态时，护盾可吸收130点伤害。
+skill_yanhuowu:
+  name: 焰火舞
+  description: 处于站立姿态时，无视对手的护盾。
+skill_huoyujian:
+  name: 火羽箭
+  description: 处于独立姿态时，随机连续攻击2至4次。
+skill_lieyanyuanwuqu:
+  name: 烈焰圆舞曲
+  description: 必中。有20%概率使自身的特攻提高1级，另有20%概率使自身的物防提高1级。
+skill_ranshaoyizhi:
+  name: 燃烧意志
+  description: 使自身的特攻提高1级。处于站立或独立姿态时，物防也提高1级。
+skill_fentianlieyan:
+  name: 焚天烈焰
+  description: 处于站立姿态时，恢复相当于对手实际损失体力25%的体力。处于独立姿态时，威力提高40点。
+skill_huoyupifeng:
+  name: 火羽披风
+  description: 使对手的特防降低1级。
+skill_lieyanhuti:
+  name: 烈焰护体
+  description: 解除自身的异常状态，并使下一次成功发动的技能必中。
+skill_fengyu:
+  name: 丰羽
+  description: 使自身的特防提高1级。
+skill_queming:
+  name: 雀鸣
+  description: 使对手陷入厌战，3回合内无法获得物攻和特攻强化。
+skill_quewu:
+  name: 雀舞
+  description: 对手有物防或特防强化时，使其失去15点怒气。
+skill_queling:
+  name: 雀翎
+  description: 处于开屏状态时，恢复自身15点怒气。
+skill_pingyan:
+  name: 屏眼
+  description: 使自身的物防提高1级。处于开屏状态时，特防也提高1级。
+skill_queyue:
+  name: 雀跃
+  description: 必中。处于开屏状态时，无视对手的物防和特防强化。
+skill_queyu:
+  name: 雀语
+  description: 使对手睡眠。处于开屏状态时，命中率提高25个百分点。
+skill_queling_shoushishizishenhuodequeling:
+  name: 雀灵
+  description: 先制+1。处于开屏状态且先出手时，本回合每次受到攻击伤害都对攻击者反击55点伤害。
+skill_gaoao:
+  name: 高傲
+  description: 恢复自身最大体力的17%。处于开屏状态时，恢复量变为1.75倍。
+skill_luanwuchunqiu:
+  name: 乱舞春秋
+  description: 必中。有10%概率使对手混乱。
+skill_quelei:
+  name: 雀泪
+  description: 使对手陷入厌战，3回合内无法获得物攻和特攻强化，并恢复自身5点怒气。
+skill_lingyishenfeng:
+  name: 翎翼神锋
+  description: 处于开屏状态时，连续攻击4次。
+skill_zhengfengxiangdui:
+  name: 争锋相对
+  description: 先制-1。对手本回合先出手时，本次伤害至少相当于自身被其技能扣除体力的75%。
+skill_quezhiaige:
+  name: 雀之哀歌
+  description: 解除双方的开屏，使双方在5回合内造成的伤害减半且无法开屏。
+skill_fengming:
+  name: 凤鸣
+  description: 使对手的特防降低1级。
+skill_zhenyanyu:
+  name: 振炎羽
+  description: 命中后获得炎化，火系攻击的伤害提高25%。
+skill_xuanyan:
+  name: 眩炎
+  description: 拥有炎化时，有30%概率使对手昏迷。
+skill_yingzhu:
+  name: 莹烛
+  description: 拥有炎化时，有70%概率使对手烧伤。
+skill_xiangkong:
+  name: 翔空
+  description: 使自身的速度提高1级。
+skill_xuehongyuyi:
+  name: 血红羽翼
+  description: 对手体力未满时，恢复自身15点怒气。
+skill_wunian:
+  name: 无念
+  description: 使自身免疫异常状态，持续5回合。
+skill_cangyixuanxi:
+  name: 苍翼旋袭
+  description: 先出手时，附加40点伤害。
+skill_chiyishanyao:
+  name: 炽翼闪耀
+  description: 获得抑火屏障，5回合内受到的火系技能伤害减半。
+skill_honglian:
+  name: 红莲
+  description: 拥有炎化时，有35%概率使对手烧伤。
+skill_fenghuangshenyu:
+  name: 凤凰神羽
+  description: 必中。随机使自身的一项战斗能力提高1级。
+skill_niepan:
+  name: 涅槃
+  description: 恢复自身最大体力的25%。自身有异常状态或能力弱化时，恢复量翻倍。
+skill_yanzhicangyu:
+  name: 炎之苍羽
+  description: 使自身的物攻和特攻各提高1级。
+skill_chiyanzhui:
+  name: 炽炎坠
+  description: 必中。拥有炎化时，附加50点伤害。
+skill_zhentianyi:
+  name: 震天翼
+  description: 自身只剩1点体力时必中且先制+2。连续使用时仍可必中，先制加成仅在首次使用时生效。
+skill_mishi:
+  name: 觅食
+  description: 命中后获得1层体重增加，每层使自身的体重增加50点。
+skill_tiaoyue:
+  name: 跳跃
+  description: 使下一次使用的物理技能威力翻倍。
+skill_feiti:
+  name: 飞踢
+  description: 附加等同于自身当前体重的伤害。
+skill_chiseguangshu:
+  name: 赤色光束
+  description: 使对手的特防降低1级。
+skill_jisufeiti:
+  name: 急速飞踢
+  description: 先制+1。
+skill_zhenguoyingjia:
+  name: 榛果硬甲
+  description: 使自身的特防提高1级。
+skill_toumingguangshu:
+  name: 透明光束
+  description: 必中。
+skill_juanwei:
+  name: 卷尾
+  description: 使自身的物防提高1级。
+skill_chiweilianji:
+  name: 赤尾连击
+  description: 连续攻击2次，并无视对手的护盾。
+skill_chizhinian:
+  name: 赤之念
+  description: 清除自身的能力弱化。
+skill_zhenguopao:
+  name: 榛果炮
+  description: 必中。有20%概率使自身的特防提高1级。
+skill_xuanzhuanfeiti:
+  name: 旋转飞踢
+  description: 附加等同于自身当前体重的伤害。
+skill_zhenguo:
+  name: 榛果
+  description: 恢复自身最大体力的25%，并获得3层体重增加。
+skill_guangsuchongji:
+  name: 光速冲击
+  description: 无视对手的物防和特防强化。
+skill_zhenguozhadan:
+  name: 榛果炸弹
+  description: 伤害至少为100点。
+skill_jiliu:
+  name: 激流
+  description: 有5%概率使对手的特防降低1级。
+skill_weiya:
+  name: 威压
+  description: 双方当前体力相差20点以内时，威力翻倍。
+skill_shuidun:
+  name: 水盾
+  description: 获得水盾，3回合内将物理攻击造成的实际体力损失的50%反弹给攻击者。
+skill_yongdong:
+  name: 涌动
+  description: 双方当前体力相差50点以内时，使对手溺水。
+skill_shuilongmingjiao:
+  name: 水龙鸣叫
+  description: 恢复相当于对手实际损失体力25%的体力。
+skill_longzhitupo:
+  name: 龙之突破
+  description: 双方当前体力相差80点以内时，附加45点伤害。
+skill_zhiyuzhiquan:
+  name: 治愈之泉
+  description: 3回合内，每回合结束时恢复自身最大体力的1/8。
+skill_longmingji:
+  name: 龙鸣击
+  description: 双方当前体力相差100点以内时，恢复自身15点怒气。
+skill_fenghuiluzhuan:
+  name: 峰回路转
+  description: 双方当前体力相差90点以内时，必定暴击。
+skill_longzhen:
+  name: 龙震
+  description: 必中。
+skill_canglanmeilongjuan:
+  name: 苍蓝魅龙卷
+  description: 必中。有5%概率使对手魅惑。
+skill_longzhicangqiong:
+  name: 龙之苍穹
+  description: 使自身的特攻和特防各提高1级。
+skill_meilongzhuiji:
+  name: 魅龙追击
+  description: 双方当前体力相差70点以内时，使自身的速度提高1级。
+skill_shuilongdeweiji:
+  name: 水龙的尾击
+  description: 双方当前体力相差130点以内时，威力翻倍。
+skill_shuilongdenutao:
+  name: 水龙的怒涛
+  description: 双方当前体力相差110点以内时，必定暴击。
+skill_senlinzhufu:
+  name: 森林祝福
+  description: 获得森林祝福，受到的治疗提高25%。
+skill_zhagen:
+  name: 扎根
+  description: 获得扎根，5回合内每回合结束时恢复自身最大体力的13%。
+skill_chanrao:
+  name: 缠绕
+  description: 使对手速度降低1级。
+skill_senzhiyuan:
+  name: 森之源
+  description: 拥有森林祝福时，5回合内每回合结束时恢复自身最大体力的6%。
+skill_senyuanzhili:
+  name: 森源之力
+  description: 使自身的物攻提高1级。拥有森林祝福时，额外恢复30点体力。
+skill_luanteng:
+  name: 乱藤
+  description: 拥有森林祝福时，随机附加40至60点伤害。
+skill_senlinjindi:
+  name: 森林禁地
+  description: 使对手的特防降低1级。拥有森林祝福时，额外恢复30点体力。
+skill_yuanshitujin:
+  name: 原始突进
+  description: 附加相当于自身当前体力20%的伤害，最多190点。
+skill_lvyin:
+  name: 绿荫
+  description: 拥有森林祝福时，恢复相当于对手实际损失体力25%的体力。
+skill_senlindehuhuan:
+  name: 森林的呼唤
+  description: 必中。下一次受到的攻击伤害最多为100点。
+skill_shengsenlincifu:
+  name: 圣森林赐福
+  description: 必中。获得森林祝福，受到的治疗提高25%。
+skill_feilvsenlin:
+  name: 翡绿森林
+  description: 解除自身的异常状态，并免疫异常状态5回合。
+skill_lvhui:
+  name: 绿辉
+  description: 晴天时，威力翻倍。
+skill_senzhinu:
+  name: 森之怒
+  description: 拥有森林祝福时，附加相当于自身最大体力20%的伤害，最多115点。
+skill_xiongdeliliang:
+  name: 熊的力量
+  description: 提升自身1级物攻。
+skill_yuanqipaoxiao:
+  name: 元气咆哮
+  description: 先制+1。命中后有30%概率提升自身1级物攻。
+skill_xiongdouquan:
+  name: 熊斗拳
+  description: 每层元气使本次攻击的伤害额外提高30%，命中后消耗全部元气。
+skill_xionghengsao:
+  name: 熊横扫
+  description: 连击2次，每层元气额外增加1次连击，命中后消耗全部元气。
+skill_yuanqipofang:
+  name: 元气破防
+  description: 必中。命中后有30%概率降低对手1级物防。
+skill_dantiantuna:
+  name: 丹田吐纳
+  description: 恢复自身最大体力的25%。
+skill_yuanqixueruo:
+  name: 元气削弱
+  description: 本次攻击的暴击率提高15个百分点，命中后有30%概率降低对手1级特攻。
+skill_xiongbengquan:
+  name: 熊崩拳
+  description: 每层元气使本次攻击额外造成30点固定伤害，命中后消耗全部元气。
+skill_xiongpaoquan:
+  name: 熊炮拳
+  description: 每层元气使本次攻击的威力提高40点，命中后消耗全部元气。
+skill_xiongdefennu:
+  name: 熊的愤怒
+  description: 自身暴击率提高25个百分点，持续5回合。
+skill_xiongwulangdoushu:
+  name: 熊武郎斗术
+  description: 必中。自身下一个特攻技能必定暴击。
+skill_xiongzhansha:
+  name: 熊斩杀
+  description: 命中时，若自身拥有3层元气且对手体力低于125点，则消耗3层元气并直接击倒对手。
+skill_yuanqihuti:
+  name: 元气护体
+  description: 获得可抵挡100点攻击伤害的元气盾。拥有元气时，元气盾可抵挡150点攻击伤害。
+skill_tianyuanguiyi:
+  name: 天元归一
+  description: 自身下一个物攻技能必定暴击。
+skill_yihuajiemu:
+  name: 移花接木
+  description: 先制+1。将下次受到的攻击伤害的一半转移给攻击者，最多转移300点。
+skill_penqi:
+  name: 喷气
+  description: 命中后有5%概率降低对手1级特防。
+skill_donglikaiguan:
+  name: 动力开关
+  description: 进入L档，受到的攻击伤害降低20%。下回合结束后进入D档，造成的攻击伤害提高20%。再过1回合进入S档，物攻技能先制+1，持续1回合。
+skill_jiqipao:
+  name: 集气炮
+  description: 处于L档时，命中后恢复自身20点怒气。
+skill_chongpopao:
+  name: 冲破炮
+  description: 处于D档时，命中后降低对手1级物防。
+skill_nengyuankaiguan:
+  name: 能源开关
+  description: 连续3回合在回合结束时依次恢复50、60、70点体力。
+skill_qidongjiqiang:
+  name: 汽动机枪
+  description: 连击3次。处于S档时改为连击5次。
+skill_jiangqipao:
+  name: 降气炮
+  description: 处于L档时，命中后降低对手10点怒气。
+skill_zhengqipao:
+  name: 蒸汽炮
+  description: 处于D档时，命中后降低对手1级物攻。
+skill_qidongbaopo:
+  name: 汽动爆破
+  description: 处于S档时必定暴击。
+skill_zhengqidongneng:
+  name: 蒸汽动能
+  description: 提升自身1级物攻。处于任意档位时，额外恢复自身50点体力。
+skill_zhengqifengwolun:
+  name: 蒸汽风涡轮
+  description: 必中。命中时若已处于任意档位，下回合切换至S档。
+skill_zhengqibaolie:
+  name: 蒸汽爆裂
+  description: 处于L档或D档时，命中后额外造成144点固定伤害。处于S档时，命中后额外造成60点固定伤害。
+skill_zhengqibaozha:
+  name: 蒸汽爆炸
+  description: 处于任意档位时，命中后双方各受到75点固定伤害。
+skill_nanadeweixiao:
+  name: 娜娜的微笑
+  description: 当回合及之后3回合，每回合受到的攻击伤害累计最多100点。
+skill_nanadefennu:
+  name: 娜娜的愤怒
+  description: 持续5回合，每回合首次使用技能后对敌方出战精灵造成50点固定伤害。
+skill_fengren:
+  name: 风刃
+  description: 命中时有5%概率使对手特攻降低1级。
+skill_xiansufengya:
+  name: 限速风压
+  description: 连续使用时，第2、4、6次等偶数次使用命中时，使对手速度降低1级。
+skill_gaosufengren:
+  name: 高速风刃
+  description: 先制+1。连续使用时改为先制-2，拥有预知未来时免除该惩罚。
+skill_fengqie:
+  name: 风切
+  description: 连续使用时，第2、4、6次等偶数次使用命中时，使对手物防降低1级。
+skill_chuancifengqie:
+  name: 穿刺风切
+  description: 伤害增加40点。连续使用时改为伤害减少80点，拥有预知未来时免除该惩罚。
+skill_xuanzhuanfengya:
+  name: 旋转风压
+  description: 连续使用时，第2、4、6次等偶数次使用命中时，使对手特防降低1级。
+skill_erduanfengren:
+  name: 二段风刃
+  description: 连击2次。连续使用时改为攻击1次，拥有预知未来时免除该惩罚。
+skill_pogongfengqie:
+  name: 破攻风切
+  description: 连续使用时，第2、4、6次等偶数次使用命中时，使对手物攻降低1级。
+skill_qianggongfengqie:
+  name: 强攻风切
+  description: 伤害增加50%。连续使用时改为伤害减少50%，拥有预知未来时免除该惩罚。
+skill_jifeng:
+  name: 疾风
+  description: 自身速度提升1级。
+skill_liekongposuizhen:
+  name: 裂空破碎阵
+  description: 必中，使对手获得50点流血。
+skill_yuzhiweilai:
+  name: 预知未来
+  description: 必中。获得预知未来，下回合攻击技能必中、连击数加1，并免除连续使用的惩罚。
+skill_kuangfeng:
+  name: 狂风
+  description: 自身物攻和特攻各提升1级。
+skill_wajiefengren:
+  name: 瓦解风刃
+  description: 连续使用时，第2、4、6次等偶数次使用命中时，使对手特攻降低1级。
+skill_qiangjingfengren:
+  name: 强劲风刃
+  description: 威力增加50点。连续使用时改为威力减少75点，拥有预知未来时免除该惩罚。
+skill_lushui:
+  name: 露水
+  description: 命中时有5%概率使对手特攻降低1级。
+skill_shengfang:
+  name: 盛放
+  description: 命中后获得1层盛放。每层提升35点物防，最多叠加3层。
+skill_zhanfang:
+  name: 绽放
+  description: 命中后，每层盛放对对手额外造成35点固定伤害。
+skill_mengya:
+  name: 萌芽
+  description: 每层盛放使本次攻击的连击数加1。
+skill_jiyu:
+  name: 汲雨
+  description: 命中后恢复自身最大体力的13%。
+skill_kuwei:
+  name: 枯萎
+  description: 使对手物攻和特防各降低1级。
+skill_zhuozhuang:
+  name: 茁壮
+  description: 自身物防提升1级，并恢复15点怒气。
+skill_fanmao:
+  name: 繁茂
+  description: 必中，有35%概率使自身物攻提升1级。
+skill_fusu:
+  name: 复苏
+  description: 每层盛放使自身恢复35点体力。
+skill_shengmingdelizan:
+  name: 生命的礼赞
+  description: 必中，恢复相当于本次攻击实际造成伤害25%的体力。
+skill_diaoling:
+  name: 凋零
+  description: 使对手凋零。对手每回合结束时失去35点体力，体力低于一半时解除。
+skill_xuanlan:
+  name: 绚烂
+  description: 获得绚烂，下一次反弹特攻伤害时，反弹比例从25%提高至50%。
+skill_ziyang:
+  name: 滋养
+  description: 恢复相当于本次攻击实际造成伤害25%的体力。
+skill_ganlin:
+  name: 甘霖
+  description: 获得甘霖，3回合内自身受到的治疗量增加50%。
+skill_shunfeng:
+  name: 顺风
+  description: 自身速度提升1级。
+skill_taifengyubao:
+  name: 台风预报
+  description: 必中。随机预报3种不同等级的台风，替换上一次预报。
+skill_liujitaifeng:
+  name: 六级台风
+  description: 预报含六级台风时，威力增加50点，命中后额外造成12点固定伤害。
+skill_fengzhiwu:
+  name: 风之舞
+  description: 已有台风预报时连击2次。
+skill_bajitaifeng:
+  name: 八级台风
+  description: 预报含八级台风时，攻击伤害增加50%，命中后额外造成19点固定伤害。
+skill_nifeng_wind:
+  name: 逆风
+  description: 使对手速度降低1级。
+skill_shijitaifeng:
+  name: 十级台风
+  description: 预报含十级台风时，使对手速度降低1级，并额外造成26点固定伤害。
+skill_fengzhongchuanxing:
+  name: 风中穿行
+  description: 已有台风预报时先制+1。
+skill_shierjitaifeng:
+  name: 十二级台风
+  description: 预报含十二级台风时，自身速度提升1级，并额外造成34点固定伤害。
+skill_taifengzhizai:
+  name: 台风之灾
+  description: 使对手特防降低1级并陷入溺水。
+skill_shibajitaifeng:
+  name: 十八级台风
+  description: 必中。预报含十八级台风时，额外造成61点固定伤害，并重新预报3种不同等级的台风。
+skill_wufeng_wind:
+  name: 无风
+  description: 双方无法打出暴击，持续到任一方使用台风技能。
+skill_shisijitaifeng:
+  name: 十四级台风
+  description: 预报含十四级台风时先制+2，命中后额外造成44点固定伤害。
+skill_taifengzhifu:
+  name: 台风之福
+  description: 自身特攻提升1级，并恢复自身最大体力的17%。
+skill_shiliujitaifeng:
+  name: 十六级台风
+  description: 预报含十六级台风时，命中后额外造成54点固定伤害。对手体重低于50公斤时改为108点。
+skill_xinshizunyan:
+  name: 信使尊严
+  description: 自身特攻提升1级。
+skill_youchuo:
+  name: 邮戳
+  description: 命中后获得冲刺，接下来2回合先制+2，随后2回合先制-2。
+skill_youzhengbianma:
+  name: 邮政编码
+  description: 命中后自身命中率提高50个百分点，持续3回合。
+skill_putongxinjian:
+  name: 普通信件
+  description: 信件。连击2次，先出手时连击3次。
+skill_zhongyaoxinjian:
+  name: 重要信件
+  description: 信件。后出手时伤害增加50%。
+skill_baohuxinshi:
+  name: 保护信使
+  description: 自身物防提升1级。
+skill_sihuiyoupiao:
+  name: 撕毁邮票
+  description: 命中后获得邮票被毁，5回合内每回合额外获得5点怒气。
+skill_jiajixinjian:
+  name: 加急信件
+  description: 信件。对手先使用技能时必定暴击。
+skill_zhimingxinjian:
+  name: 致命信件
+  description: 信件。先出手且命中时，本回合下一次受到的攻击伤害减少25%。
+skill_ems:
+  name: EMS
+  description: 信件。必中。
+skill_kuashikongxinjian:
+  name: 跨时空信件
+  description: 信件。必中，有50%概率使自身特防提升1级。
+skill_wumingxinjian:
+  name: 无名信件
+  description: 信件。未命中时恢复自身最大体力的25%。
+skill_baozhaxinjian:
+  name: 爆炸信件
+  description: 信件。对手先使用技能时，命中后额外造成100点固定伤害。
+skill_guoshixinjian:
+  name: 过时信件
+  description: 信件。命中后对手的命中率降低25个百分点，持续2回合。
+skill_xiuxiri:
+  name: 休息日
+  description: 自身进入逃避状态，期间无法行动，也不会受到伤害。
+skill_zhaoji:
+  name: 爪击
+  description: 命中后有5%几率使对手物攻下降1级。
+skill_yelangpifu:
+  name: 野狼皮肤
+  description: 自身特防提升1级。
+skill_elangzhinu:
+  name: 恶狼之怒
+  description: 自身当前体力高于对手时，额外造成50点固定伤害。
+skill_kunshouzhidou:
+  name: 困兽之斗
+  description: 自身当前体力低于对手时，威力增加50点。
+skill_jibingchuanran:
+  name: 疾病传染
+  description: 使对手染上疾病，每回合损失15点体力，受到的物理攻击伤害增加25%。对手主动换下时，疾病传给接替出场的精灵。
+skill_elangjianta:
+  name: 恶狼践踏
+  description: 自身当前体力高于对手时，有50%几率使对手物防下降1级。
+skill_yingyaxueji:
+  name: 影牙血祭
+  description: 自身当前体力低于对手时，有50%几率使自身特防提升1级。
+skill_shixuezhuilie:
+  name: 嗜血追猎
+  description: 对手染有疾病时，自身恢复对手在本次攻击中实际损失体力的25%。
+skill_kuanghou:
+  name: 狂吼
+  description: 使对手速度下降1级。
+skill_shoulie:
+  name: 狩猎
+  description: 获得狩猎。下次使用其他技能时必中，造成的攻击伤害增加85%。
+skill_paoxiaozhongji:
+  name: 咆哮重击
+  description: 命中后有20%几率使自身物攻提升1级。
+skill_kuangbaoshalu:
+  name: 狂暴杀戮
+  description: 必中。有10%几率使对手恐惧。
+skill_yinxuezhizhao:
+  name: 饮血之爪
+  description: 使对手强力流血，自身获得饮血，均持续3回合。每回合对手损失50点体力，自身恢复25点体力。
+skill_xueyefanteng:
+  name: 血液翻腾
+  description: 自身体力高于50点时，消耗50点体力，额外造成75点固定伤害。
+skill_yongshengjidian:
+  name: 永生祭奠
+  description: 本回合首次受到致命伤害时保留1点体力。连续使用时无效。
+skill_fennuzhixue:
+  name: 愤怒之血
+  description: 自身物攻提升1级。与上回合连续使用时，自身特防额外提升1级。
+skill_qiangci:
+  name: 强刺
+  description: 命中后有5%几率使对手特攻下降1级。
+skill_ziwobaohu:
+  name: 自我保护
+  description: 自身物攻提升1级。
+skill_buchongranliao:
+  name: 补充染料
+  description: 使自身获得染料，5回合内受到的攻击伤害减少25点。
+skill_baofulinmo:
+  name: 报复临摹
+  description: 拥有染料时，将自身每种不良状态各复制1层给对手，保留剩余持续时间。
+skill_fenlituci:
+  name: 奋力突刺
+  description: 拥有染料时，本次攻击伤害增加50点。
+skill_qiequlinmo:
+  name: 窃取临摹
+  description: 拥有染料时，随机复制对手1项能力强化。
+skill_chufalinggan:
+  name: 触发灵感
+  description: 使自身获得灵感，5回合内速度增加25点。
+skill_zihuaxiang:
+  name: 自画像
+  description: 拥有灵感时，自身下回合闪避率提高30%。
+skill_tuyalaolong:
+  name: 涂鸦牢笼
+  description: 拥有灵感时，使对手物防下降1级。
+skill_tuyaqiangdun:
+  name: 涂鸦强盾
+  description: 拥有灵感时，获得可抵挡150点攻击伤害的虚拟护盾。
+skill_ranliaofushi:
+  name: 染料腐蚀
+  description: 拥有灵感时，使对手强力流血3回合，每回合损失50点体力。
+skill_dazhanhongtu:
+  name: 大展鸿涂
+  description: 必中。有20%几率使自身物攻提升1级。
+skill_tuyataocan:
+  name: 涂鸦套餐
+  description: 使自身获得染料和灵感，5回合内受到的攻击伤害减少25点，速度增加25点。
+skill_fengkuangzihuaxiang:
+  name: 疯狂自画像
+  description: 同时拥有染料和灵感时，自身下回合闪避对手的一次攻击。
+skill_zhongjilinmo:
+  name: 终极临摹
+  description: 同时拥有染料和灵感时，自身特防增加35点，持续5回合。
+skill_jixiantuya:
+  name: 极限涂鸦
+  description: 同时拥有染料和灵感时，随机复制对手最多2项能力强化。
+skill_wengu:
+  name: 稳固
+  description: 自身物防提升1级。
+skill_tianjiaxiangjiao:
+  name: 添加橡胶
+  description: 使自身获得橡胶，5回合内特攻增加50点。
+skill_xiangjiaohuti:
+  name: 橡胶护体
+  description: 自身特防提升1级。拥有橡胶时，解除自身不良状态并清除能力下降。
+skill_lingqiaogongji:
+  name: 灵巧攻击
+  description: 拥有橡胶时，连续攻击4～5次。
+skill_xiangjiaojiejie:
+  name: 橡胶结界
+  description: 自身免疫能力下降，拥有橡胶时也免疫不良状态，持续3回合。
+skill_tanlijiacheng:
+  name: 弹力加成
+  description: 使自身获得高弹，5回合内暴击率提高15个百分点。
+skill_zhiyuxiangjiao:
+  name: 治愈橡胶
+  description: 本次攻击使对手损失的体力大于0且低于100点时，自身恢复100点与该数值的差额。
+skill_xiangpica:
+  name: 橡皮擦
+  description: 拥有高弹时，清除对手的能力强化。
+skill_qusedanji:
+  name: 去色弹击
+  description: 命中时清除对手的护盾。
+skill_qianglifantan:
+  name: 强力反弹
+  description: 反弹下一次受到的攻击伤害。拥有高弹时反弹量翻倍，效果持续1回合。
+skill_kongbaishijie:
+  name: 空白世界
+  description: 清除场上环境和对手的染料。
+skill_gaodanxiangjiao:
+  name: 高弹橡胶
+  description: 使自身获得橡胶和高弹，5回合内特攻增加50点，暴击率提高15个百分点。
+skill_cachugongji:
+  name: 擦除攻击
+  description: 3回合内，受到攻击时抵挡相当于攻击者最大体力20%的伤害。
+skill_huifuxiangjiao:
+  name: 恢复橡胶
+  description: 同时拥有橡胶和高弹，且本次攻击使对手损失的体力超过100点时，自身恢复超出的部分。
+skill_xiangpizhongchui:
+  name: 橡皮重锤
+  description: 同时拥有橡胶和高弹时，先制加1。
+skill_wanshengqianzou:
+  name: 万圣前奏
+  description: 命中后获得3个幽灵。
+skill_nanguazhadan:
+  name: 南瓜炸弹
+  description: 本次攻击使对手损失的体力低于70点时，额外造成70点固定伤害。
+skill_nanguazuzhou:
+  name: 南瓜诅咒
+  description: 随机使对手1项能力下降1级。
+skill_buxiedeanguang:
+  name: 不谐的暗光
+  description: 随机获得1～4个幽灵。本次获得至少3个时，3回合内受到的光系伤害减半。
+skill_kongjuyinyou:
+  name: 恐惧引诱
+  description: 随机获得1～3个幽灵。本次获得至少3个时，有80%几率使对手恐惧。
+skill_guiyinanguadeng:
+  name: 诡异南瓜灯
+  description: 随机获得1～6个幽灵。本次获得至少4个时，恢复自身最大体力的17%并解除自身不良状态。
+skill_hunanzhuguang:
+  name: 昏暗烛光
+  description: 使对手命中率降低15个百分点。
+skill_anzhihexian:
+  name: 暗之和弦
+  description: 随机获得1～2个幽灵。本次获得至少2个时，本次攻击伤害增加25%。
+skill_wanshengnanguazhuang:
+  name: 万圣南瓜装
+  description: 随机获得1～2个幽灵，自身物防提升1级。本次获得至少3个时，自身特防额外提升1级。
+skill_wanshengkuanghuanyan:
+  name: 万圣狂欢宴
+  description: 必中。每个幽灵为本次攻击增加10点伤害，攻击结束后清空幽灵。
+skill_guiyou:
+  name: 鬼游
+  description: 随机获得1～9个幽灵并恢复自身15点怒气。
+skill_wanshengjinghunye:
+  name: 万圣惊魂夜
+  description: 随机获得1～5个幽灵。本次获得至少3个时，随机提升自身1项能力1级，并将场上环境变为夜幕。
+skill_wanshengweilingqu:
+  name: 万圣慰灵曲
+  description: 随机获得1～3个幽灵。本次获得至少2个时，清除自身能力下降。
+skill_yanhuizhongjie:
+  name: 宴会终结
+  description: 自身速度提升1级，3回合内每回合结束恢复自身最大体力的13%。
+skill_zhagen_huifu_1_8:
+  name: 扎根
+  description: 5回合内，每回合结束时恢复自身最大体力的1/8。
+skill_shuipao_accuracy_100:
+  name: 水泡
+  description: 5%概率使对手特防降低1级。
+skill_xushuipao_drowning_20_percent:
+  name: 蓄水炮
+  description: 20%概率使对手溺水。

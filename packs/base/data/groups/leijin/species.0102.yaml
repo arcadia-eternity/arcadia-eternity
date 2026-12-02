@@ -1,0 +1,117 @@
+- id: pet_leijin
+  num: 206
+  element: Normal
+  baseStats:
+    hp: 91
+    atk: 132
+    def: 118
+    spa: 112
+    spd: 117
+    spe: 105
+  heightRange:
+    - 15
+    - 20
+  weightRange:
+    - 22
+    - 27
+  learnable_skills:
+    - skill_id: skill_zhuangji
+      level: 1
+      hidden: false
+    - skill_id: skill_zhongji
+      level: 5
+      hidden: false
+    - skill_id: skill_yuanshinuhuo
+      level: 11
+      hidden: false
+    - skill_id: skill_kuaisudingquan
+      level: 16
+      hidden: false
+    - skill_id: skill_erliandingquan
+      level: 21
+      hidden: false
+    - skill_id: skill_qingciquan
+      level: 26
+      hidden: false
+  ability:
+    - mark_ability_dingquan
+  emblem:
+    - mark_emblem_yuannu
+  genderRatio:
+    - 2
+    - 8
+- id: pet_leijinnade
+  num: 207
+  element: Normal
+  baseStats:
+    hp: 181
+    atk: 182
+    def: 163
+    spa: 162
+    spd: 162
+    spe: 150
+  heightRange:
+    - 78
+    - 83
+  weightRange:
+    - 97
+    - 102
+  learnable_skills:
+    - skill_id: skill_zhuangji
+      level: 1
+      hidden: false
+    - skill_id: skill_zhongji
+      level: 5
+      hidden: false
+    - skill_id: skill_yuanshinuhuo
+      level: 11
+      hidden: false
+    - skill_id: skill_kuaisudingquan
+      level: 16
+      hidden: false
+    - skill_id: skill_erliandingquan
+      level: 21
+      hidden: false
+    - skill_id: skill_qingciquan
+      level: 26
+      hidden: false
+    - skill_id: skill_zhongjiquan
+      level: 31
+      hidden: false
+    - skill_id: skill_fengkuangluanda
+      level: 36
+      hidden: false
+    - skill_id: skill_yuanshinuhou
+      level: 41
+      hidden: false
+    - skill_id: skill_zhendangzhongquan
+      level: 46
+      hidden: false
+    - skill_id: skill_konghe
+      level: 51
+      hidden: false
+    - skill_id: skill_chaozhongquan
+      level: 56
+      hidden: false
+    - skill_id: skill_leijinbailiequan
+      level: 60
+      hidden: false
+    - skill_id: skill_sanliandingquan
+      level: 60
+      hidden: true
+    - skill_id: skill_wuliandingquan
+      level: 60
+      hidden: true
+    - skill_id: skill_shiliandingquan
+      level: 60
+      hidden: true
+    - skill_id: skill_jingangnuhuo
+      level: 60
+      hidden: true
+  ability:
+    - mark_ability_dingquan
+  emblem:
+    - mark_emblem_yuannu
+  genderRatio:
+    - 2
+    - 8

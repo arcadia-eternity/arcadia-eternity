@@ -1,0 +1,117 @@
+- id: pet_niao
+  num: 282
+  element: Shadow
+  baseStats:
+    hp: 88
+    atk: 119
+    def: 123
+    spa: 127
+    spd: 120
+    spe: 108
+  heightRange:
+    - 28
+    - 33
+  weightRange:
+    - 10
+    - 15
+  learnable_skills:
+    - skill_id: skill_chongzhuang
+      level: 1
+      hidden: false
+    - skill_id: skill_yingxi
+      level: 5
+      hidden: false
+    - skill_id: skill_aihao
+      level: 9
+      hidden: false
+    - skill_id: skill_linghunchuqiao
+      level: 14
+      hidden: false
+    - skill_id: skill_elingfuti
+      level: 19
+      hidden: false
+    - skill_id: skill_wangzhefanchi
+      level: 24
+      hidden: false
+  ability:
+    - mark_ability_chuqiao
+  emblem:
+    - mark_emblem_huihun
+  genderRatio:
+    - 5
+    - 5
+- id: pet_niaozu
+  num: 283
+  element: Shadow
+  baseStats:
+    hp: 178
+    atk: 169
+    def: 168
+    spa: 177
+    spd: 165
+    spe: 153
+  heightRange:
+    - 82
+    - 87
+  weightRange:
+    - 50
+    - 55
+  learnable_skills:
+    - skill_id: skill_chongzhuang
+      level: 1
+      hidden: false
+    - skill_id: skill_yingxi
+      level: 5
+      hidden: false
+    - skill_id: skill_aihao
+      level: 9
+      hidden: false
+    - skill_id: skill_linghunchuqiao
+      level: 14
+      hidden: false
+    - skill_id: skill_elingfuti
+      level: 19
+      hidden: false
+    - skill_id: skill_wangzhefanchi
+      level: 24
+      hidden: false
+    - skill_id: skill_wangzhezhichao
+      level: 29
+      hidden: false
+    - skill_id: skill_xulingchuanji
+      level: 34
+      hidden: false
+    - skill_id: skill_shunxishengming
+      level: 39
+      hidden: false
+    - skill_id: skill_baigufanji
+      level: 44
+      hidden: false
+    - skill_id: skill_wangzhezhinu
+      level: 49
+      hidden: false
+    - skill_id: skill_xukongdun
+      level: 54
+      hidden: false
+    - skill_id: skill_lianyupaoxiao
+      level: 60
+      hidden: false
+    - skill_id: skill_lianyu
+      level: 60
+      hidden: true
+    - skill_id: skill_wugushu
+      level: 60
+      hidden: true
+    - skill_id: skill_linghuncaokong
+      level: 60
+      hidden: true
+    - skill_id: skill_wangzhekuangbao
+      level: 60
+      hidden: true
+  ability:
+    - mark_ability_chuqiao
+  emblem:
+    - mark_emblem_huihun
+  genderRatio:
+    - 5
+    - 5

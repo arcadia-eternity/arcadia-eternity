@@ -90,16 +90,45 @@ function stateConfig(context: EffectContext<EffectTrigger>, definition: EffectSt
   }
   return { config, key }
 }
+
+/** Persistent bindings can read their own mark state without registering or mutating state. */
+export function getBoundMarkEffectState<K extends keyof EffectStateValues>(
+  battle: Battle,
+  mark: MarkInstance,
+  definition: EffectStateDefinition<K>,
+): EffectStateValues[K] {
+  if (!definitions.has(definition)) throw new Error('Expected SDK state definition')
+  if (battle.configSystem.isDisposed || !belongs(battle, mark)) return definition.default
+  const config = battle.configSystem
+  const key = valuePrefix + definition.id
+  const metadataKey = definitionPrefix + definition.id
+  if (!config.hasRegisteredConfig(metadataKey)) return definition.default
+  if (
+    config.getOwnConfig(metadataKey) !== JSON.stringify([definition.type, definition.default]) ||
+    config.getOwnConfig(key) !== definition.default
+  )
+    throw new Error(`Conflicting effect state definition: ${definition.id}`)
+  return readStateValue(config, key, mark, definition)
+}
+
+function readStateValue<K extends keyof EffectStateValues>(
+  config: ConfigSystem,
+  key: string,
+  entity: EffectStateEntity,
+  definition: EffectStateDefinition<K>,
+): EffectStateValues[K] {
+  const value = config.hasScopedConfig(key, entity) ? config.getOwnConfig(key, entity) : definition.default
+  if (!validValue(definition.type, value)) throw new Error(`Invalid effect state value: ${definition.id}`)
+  return value as EffectStateValues[K]
+}
+
 /** Reads only this entity's value, never a parent's value or a parameter modifier. */
 export function getEffectState<K extends keyof EffectStateValues>(
   context: EffectContext<EffectTrigger>,
   definition: EffectStateDefinition<K>,
 ): EffectStateValues[K] {
   const { config, key } = stateConfig(context, definition)
-  const entity = context.source
-  const value = config.hasScopedConfig(key, entity) ? config.getOwnConfig(key, entity) : definition.default
-  if (!validValue(definition.type, value)) throw new Error(`Invalid effect state value: ${definition.id}`)
-  return value as EffectStateValues[K]
+  return readStateValue(config, key, context.source, definition)
 }
 export function setEffectState<K extends keyof EffectStateValues>(
   context: EffectContext<EffectTrigger>,

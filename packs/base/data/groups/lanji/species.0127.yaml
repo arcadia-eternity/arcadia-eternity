@@ -1,0 +1,117 @@
+- id: pet_lanji
+  num: 276
+  element: Grass
+  baseStats:
+    hp: 90
+    atk: 128
+    def: 122
+    spa: 116
+    spd: 121
+    spe: 106
+  heightRange:
+    - 25
+    - 30
+  weightRange:
+    - 9
+    - 14
+  learnable_skills:
+    - skill_id: skill_zhuangji_bizhong
+      level: 1
+      hidden: false
+    - skill_id: skill_sheji
+      level: 5
+      hidden: false
+    - skill_id: skill_yuluzhufu
+      level: 9
+      hidden: false
+    - skill_id: skill_jizhongsheji
+      level: 14
+      hidden: false
+    - skill_id: skill_xunjiedou
+      level: 19
+      hidden: false
+    - skill_id: skill_lianxusheji
+      level: 24
+      hidden: false
+  ability:
+    - mark_ability_budou
+  emblem:
+    - mark_emblem_jiadou
+  genderRatio:
+    - 5
+    - 5
+- id: pet_lanjier
+  num: 277
+  element: Grass
+  baseStats:
+    hp: 180
+    atk: 178
+    def: 167
+    spa: 161
+    spd: 171
+    spe: 151
+  heightRange:
+    - 66
+    - 71
+  weightRange:
+    - 27
+    - 32
+  learnable_skills:
+    - skill_id: skill_zhuangji_bizhong
+      level: 1
+      hidden: false
+    - skill_id: skill_sheji
+      level: 5
+      hidden: false
+    - skill_id: skill_yuluzhufu
+      level: 9
+      hidden: false
+    - skill_id: skill_jizhongsheji
+      level: 14
+      hidden: false
+    - skill_id: skill_xunjiedou
+      level: 19
+      hidden: false
+    - skill_id: skill_lianxusheji
+      level: 24
+      hidden: false
+    - skill_id: skill_turangzhufu
+      level: 29
+      hidden: false
+    - skill_id: skill_zhimingdou
+      level: 34
+      hidden: false
+    - skill_id: skill_gaosusheji
+      level: 39
+      hidden: false
+    - skill_id: skill_shanbidou
+      level: 44
+      hidden: false
+    - skill_id: skill_lianhuansheji
+      level: 49
+      hidden: false
+    - skill_id: skill_shalusheji
+      level: 54
+      hidden: false
+    - skill_id: skill_hunluansheji
+      level: 60
+      hidden: false
+    - skill_id: skill_jianqiangdou
+      level: 60
+      hidden: true
+    - skill_id: skill_zhenjingsheji
+      level: 60
+      hidden: true
+    - skill_id: skill_qusansheji
+      level: 60
+      hidden: true
+    - skill_id: skill_qiangzhisheji
+      level: 60
+      hidden: true
+  ability:
+    - mark_ability_budou
+  emblem:
+    - mark_emblem_jiadou
+  genderRatio:
+    - 5
+    - 5

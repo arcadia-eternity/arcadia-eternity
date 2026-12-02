@@ -1,0 +1,117 @@
+- id: pet_haite
+  num: 239
+  element: Wind
+  baseStats:
+    hp: 87
+    atk: 120
+    def: 113
+    spa: 127
+    spd: 115
+    spe: 113
+  heightRange:
+    - 8
+    - 13
+  weightRange:
+    - 4
+    - 9
+  learnable_skills:
+    - skill_id: skill_zhuangji
+      level: 1
+      hidden: false
+    - skill_id: skill_zhongji
+      level: 5
+      hidden: false
+    - skill_id: skill_qiangfeng
+      level: 10
+      hidden: false
+    - skill_id: skill_yihaofengqiu
+      level: 16
+      hidden: false
+    - skill_id: skill_yiwaizhifeng
+      level: 21
+      hidden: false
+    - skill_id: skill_yazhizhifeng
+      level: 26
+      hidden: false
+  ability:
+    - mark_ability_fengsu
+  emblem:
+    - mark_emblem_wufeng
+  genderRatio:
+    - 5
+    - 5
+- id: pet_haiteer
+  num: 240
+  element: Wind
+  baseStats:
+    hp: 177
+    atk: 165
+    def: 158
+    spa: 177
+    spd: 160
+    spe: 163
+  heightRange:
+    - 67
+    - 72
+  weightRange:
+    - 17
+    - 22
+  learnable_skills:
+    - skill_id: skill_zhuangji
+      level: 1
+      hidden: false
+    - skill_id: skill_zhongji
+      level: 5
+      hidden: false
+    - skill_id: skill_qiangfeng
+      level: 10
+      hidden: false
+    - skill_id: skill_yihaofengqiu
+      level: 16
+      hidden: false
+    - skill_id: skill_yiwaizhifeng
+      level: 21
+      hidden: false
+    - skill_id: skill_yazhizhifeng
+      level: 26
+      hidden: false
+    - skill_id: skill_nifeng
+      level: 31
+      hidden: false
+    - skill_id: skill_sanhaofengqiu
+      level: 36
+      hidden: false
+    - skill_id: skill_liansuoxuanfeng
+      level: 41
+      hidden: false
+    - skill_id: skill_fuchouzhifeng
+      level: 46
+      hidden: false
+    - skill_id: skill_bahaofengqiu
+      level: 51
+      hidden: false
+    - skill_id: skill_wufeng
+      level: 56
+      hidden: false
+    - skill_id: skill_chaogaosulongjuan
+      level: 60
+      hidden: false
+    - skill_id: skill_wunaizhifeng
+      level: 60
+      hidden: true
+    - skill_id: skill_kuangbaozhifeng
+      level: 60
+      hidden: true
+    - skill_id: skill_siliezhifeng
+      level: 60
+      hidden: true
+    - skill_id: skill_jiqizhifeng
+      level: 60
+      hidden: true
+  ability:
+    - mark_ability_fengsu
+  emblem:
+    - mark_emblem_wufeng
+  genderRatio:
+    - 5
+    - 5

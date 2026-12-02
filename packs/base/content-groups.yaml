@@ -415,6 +415,160 @@ groups:
     species:
       - pet_langpu
       - pet_weilangpu
+  - id: fula
+    species:
+      - pet_fula
+      - pet_fulalunsi
+  - id: leijin
+    species:
+      - pet_leijin
+      - pet_leijinnade
+  - id: anji
+    species:
+      - pet_anji
+      - pet_anjilita
+  - id: fuge
+    species:
+      - pet_fuge
+      - pet_fugesi
+  - id: shixianggui
+    species:
+      - pet_shixianggui
+      - pet_shixiangmo
+  - id: sisi
+    species:
+      - pet_sisi
+      - pet_duyazhishou
+  - id: weiwei
+    species:
+      - pet_weiwei
+      - pet_weikeduo
+  - id: zhanmu
+    species:
+      - pet_zhanmu
+      - pet_zhanmusi
+  - id: minuo
+    species:
+      - pet_minuo
+      - pet_minuonuo
+      - pet_minuotaoer
+  - id: mila
+    species:
+      - pet_mila
+      - pet_pamila
+      - pet_papamila
+  - id: kala
+    species:
+      - pet_kala
+      - pet_kalaer
+  - id: haite
+    species:
+      - pet_haite
+      - pet_haiteer
+  - id: moke
+    species:
+      - pet_moke
+      - pet_simoke
+  - id: yingfei
+    species:
+      - pet_yingfei
+      - pet_yingfeidi
+      - pet_yingfeinidi
+  - id: bogu
+    species:
+      - pet_bogu
+      - pet_boguta
+  - id: babo
+    species:
+      - pet_babo
+      - pet_babosa
+  - id: aoluo
+    species:
+      - pet_aoluo
+      - pet_aoluoer
+      - pet_aoluojier
+  - id: lanji
+    species:
+      - pet_lanji
+      - pet_lanjier
+  - id: kali
+    species:
+      - pet_kali
+      - pet_kaliya
+  - id: niao
+    species:
+      - pet_niao
+      - pet_niaozu
+  - id: ruike
+    species:
+      - pet_ruike
+      - pet_ruikeke
+  - id: loulan
+    species:
+      - pet_loulan
+      - pet_loulansi
+  - id: bifu
+    species:
+      - pet_bifu
+      - pet_bifulai
+  - id: fenni
+    species:
+      - pet_fenni
+      - pet_fennisi
+      - pet_fennisidi
+  - id: hongwei
+    species:
+      - pet_hongwei
+      - pet_chirongwei
+  - id: masha
+    species:
+      - pet_masha
+      - pet_mashadi
+      - pet_mashaladi
+  - id: teluyi
+    species:
+      - pet_teluyi
+  - id: xiongji
+    species:
+      - pet_xiongji
+      - pet_xiongwulang
+  - id: timu
+    species:
+      - pet_timu
+      - pet_sitimu
+  - id: kaduo
+    species:
+      - pet_kaduo
+      - pet_kaduosi
+  - id: lumu
+    species:
+      - pet_lumu
+      - pet_lilumu
+  - id: haixiaokui
+    species:
+      - pet_haixiaokui
+      - pet_haikui
+  - id: biqiu
+    species:
+      - pet_biqiu
+      - pet_tabiqiu
+  - id: laika
+    species:
+      - pet_laika
+      - pet_laikasi
+      - pet_laikasiang
+  - id: xiaoma
+    species:
+      - pet_xiaoma
+      - pet_shenbimaliang
+  - id: xiaoxiang
+    species:
+      - pet_xiaoxiang
+      - pet_xiangpishenjun
+  - id: nangua
+    species:
+      - pet_nangua
+      - pet_nanguaguai
 relations:
   - from: pet_dilan
     to: pet_didilan
@@ -805,4 +959,133 @@ relations:
     kind: evolution
   - from: pet_langpu
     to: pet_weilangpu
+    kind: evolution
+  - from: pet_fula
+    to: pet_fulalunsi
+    kind: evolution
+  - from: pet_leijin
+    to: pet_leijinnade
+    kind: evolution
+  - from: pet_anji
+    to: pet_anjilita
+    kind: evolution
+  - from: pet_fuge
+    to: pet_fugesi
+    kind: evolution
+  - from: pet_shixianggui
+    to: pet_shixiangmo
+    kind: evolution
+  - from: pet_sisi
+    to: pet_duyazhishou
+    kind: evolution
+  - from: pet_weiwei
+    to: pet_weikeduo
+    kind: evolution
+  - from: pet_zhanmu
+    to: pet_zhanmusi
+    kind: evolution
+  - from: pet_minuo
+    to: pet_minuonuo
+    kind: evolution
+  - from: pet_minuonuo
+    to: pet_minuotaoer
+    kind: evolution
+  - from: pet_mila
+    to: pet_pamila
+    kind: evolution
+  - from: pet_pamila
+    to: pet_papamila
+    kind: evolution
+  - from: pet_kala
+    to: pet_kalaer
+    kind: evolution
+  - from: pet_haite
+    to: pet_haiteer
+    kind: evolution
+  - from: pet_moke
+    to: pet_simoke
+    kind: evolution
+  - from: pet_yingfei
+    to: pet_yingfeidi
+    kind: evolution
+  - from: pet_yingfeidi
+    to: pet_yingfeinidi
+    kind: evolution
+  - from: pet_bogu
+    to: pet_boguta
+    kind: evolution
+  - from: pet_babo
+    to: pet_babosa
+    kind: evolution
+  - from: pet_aoluo
+    to: pet_aoluoer
+    kind: evolution
+  - from: pet_aoluoer
+    to: pet_aoluojier
+    kind: evolution
+  - from: pet_lanji
+    to: pet_lanjier
+    kind: evolution
+  - from: pet_kali
+    to: pet_kaliya
+    kind: evolution
+  - from: pet_niao
+    to: pet_niaozu
+    kind: evolution
+  - from: pet_ruike
+    to: pet_ruikeke
+    kind: evolution
+  - from: pet_loulan
+    to: pet_loulansi
+    kind: evolution
+  - from: pet_bifu
+    to: pet_bifulai
+    kind: evolution
+  - from: pet_fenni
+    to: pet_fennisi
+    kind: evolution
+  - from: pet_fennisi
+    to: pet_fennisidi
+    kind: evolution
+  - from: pet_hongwei
+    to: pet_chirongwei
+    kind: evolution
+  - from: pet_masha
+    to: pet_mashadi
+    kind: evolution
+  - from: pet_mashadi
+    to: pet_mashaladi
+    kind: evolution
+  - from: pet_xiongji
+    to: pet_xiongwulang
+    kind: evolution
+  - from: pet_timu
+    to: pet_sitimu
+    kind: evolution
+  - from: pet_kaduo
+    to: pet_kaduosi
+    kind: evolution
+  - from: pet_lumu
+    to: pet_lilumu
+    kind: evolution
+  - from: pet_haixiaokui
+    to: pet_haikui
+    kind: evolution
+  - from: pet_biqiu
+    to: pet_tabiqiu
+    kind: evolution
+  - from: pet_laika
+    to: pet_laikasi
+    kind: evolution
+  - from: pet_laikasi
+    to: pet_laikasiang
+    kind: evolution
+  - from: pet_xiaoma
+    to: pet_shenbimaliang
+    kind: evolution
+  - from: pet_xiaoxiang
+    to: pet_xiangpishenjun
+    kind: evolution
+  - from: pet_nangua
+    to: pet_nanguaguai
     kind: evolution

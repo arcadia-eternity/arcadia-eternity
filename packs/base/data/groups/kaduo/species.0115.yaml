@@ -1,0 +1,117 @@
+- id: pet_kaduo
+  num: 247
+  element: Wind
+  baseStats:
+    hp: 90
+    atk: 123
+    def: 118
+    spa: 128
+    spd: 113
+    spe: 116
+  heightRange:
+    - 11
+    - 16
+  weightRange:
+    - 15
+    - 20
+  learnable_skills:
+    - skill_id: skill_chongzhuang
+      level: 1
+      hidden: false
+    - skill_id: skill_qiangfeng
+      level: 5
+      hidden: false
+    - skill_id: skill_fengren
+      level: 10
+      hidden: false
+    - skill_id: skill_xiansufengya
+      level: 15
+      hidden: false
+    - skill_id: skill_gaosufengren
+      level: 20
+      hidden: false
+    - skill_id: skill_fengqie
+      level: 25
+      hidden: false
+  ability:
+    - mark_ability_yuzhi
+  emblem:
+    - mark_emblem_jingfeng
+  genderRatio:
+    - 0
+    - 10
+- id: pet_kaduosi
+  num: 248
+  element: Wind
+  baseStats:
+    hp: 180
+    atk: 173
+    def: 163
+    spa: 178
+    spd: 158
+    spe: 166
+  heightRange:
+    - 90
+    - 95
+  weightRange:
+    - 63
+    - 68
+  learnable_skills:
+    - skill_id: skill_chongzhuang
+      level: 1
+      hidden: false
+    - skill_id: skill_qiangfeng
+      level: 5
+      hidden: false
+    - skill_id: skill_fengren
+      level: 10
+      hidden: false
+    - skill_id: skill_xiansufengya
+      level: 15
+      hidden: false
+    - skill_id: skill_gaosufengren
+      level: 20
+      hidden: false
+    - skill_id: skill_fengqie
+      level: 25
+      hidden: false
+    - skill_id: skill_chuancifengqie
+      level: 30
+      hidden: false
+    - skill_id: skill_xuanzhuanfengya
+      level: 35
+      hidden: false
+    - skill_id: skill_erduanfengren
+      level: 40
+      hidden: false
+    - skill_id: skill_pogongfengqie
+      level: 45
+      hidden: false
+    - skill_id: skill_qianggongfengqie
+      level: 50
+      hidden: false
+    - skill_id: skill_jifeng
+      level: 55
+      hidden: false
+    - skill_id: skill_liekongposuizhen
+      level: 60
+      hidden: false
+    - skill_id: skill_yuzhiweilai
+      level: 60
+      hidden: true
+    - skill_id: skill_kuangfeng
+      level: 60
+      hidden: true
+    - skill_id: skill_wajiefengren
+      level: 60
+      hidden: true
+    - skill_id: skill_qiangjingfengren
+      level: 60
+      hidden: true
+  ability:
+    - mark_ability_yuzhi
+  emblem:
+    - mark_emblem_jingfeng
+  genderRatio:
+    - 0
+    - 10

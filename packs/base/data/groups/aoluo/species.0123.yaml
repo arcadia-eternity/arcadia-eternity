@@ -1,0 +1,159 @@
+- id: pet_aoluo
+  num: 266
+  element: Wind
+  baseStats:
+    hp: 76
+    atk: 118
+    def: 109
+    spa: 111
+    spd: 108
+    spe: 107
+  heightRange:
+    - 7
+    - 12
+  weightRange:
+    - 8
+    - 13
+  learnable_skills:
+    - skill_id: skill_zhuangji
+      level: 1
+      hidden: false
+    - skill_id: skill_zhongji
+      level: 5
+      hidden: false
+    - skill_id: skill_hutizhishu
+      level: 10
+      hidden: false
+    - skill_id: skill_fengbaochongji
+      level: 14
+      hidden: false
+  ability:
+    - mark_ability_fanchong
+  emblem:
+    - mark_emblem_chongji
+  genderRatio:
+    - 7
+    - 3
+- id: pet_aoluoer
+  num: 267
+  element: Wind
+  baseStats:
+    hp: 116
+    atk: 148
+    def: 139
+    spa: 136
+    spd: 133
+    spe: 132
+  heightRange:
+    - 31
+    - 36
+  weightRange:
+    - 18
+    - 23
+  learnable_skills:
+    - skill_id: skill_zhuangji
+      level: 1
+      hidden: false
+    - skill_id: skill_zhongji
+      level: 5
+      hidden: false
+    - skill_id: skill_hutizhishu
+      level: 10
+      hidden: false
+    - skill_id: skill_fengbaochongji
+      level: 14
+      hidden: false
+    - skill_id: skill_fengbaoleijia
+      level: 21
+      hidden: false
+    - skill_id: skill_fengbaobaofa
+      level: 26
+      hidden: false
+    - skill_id: skill_xuanfengchongji
+      level: 31
+      hidden: false
+    - skill_id: skill_xuanfengleijia
+      level: 36
+      hidden: false
+  ability:
+    - mark_ability_fanchong
+  emblem:
+    - mark_emblem_chongji
+  genderRatio:
+    - 7
+    - 3
+- id: pet_aoluojier
+  num: 268
+  element: Wind
+  baseStats:
+    hp: 176
+    atk: 178
+    def: 169
+    spa: 161
+    spd: 158
+    spe: 157
+  heightRange:
+    - 65
+    - 70
+  weightRange:
+    - 32
+    - 37
+  learnable_skills:
+    - skill_id: skill_zhuangji
+      level: 1
+      hidden: false
+    - skill_id: skill_zhongji
+      level: 5
+      hidden: false
+    - skill_id: skill_hutizhishu
+      level: 10
+      hidden: false
+    - skill_id: skill_fengbaochongji
+      level: 14
+      hidden: false
+    - skill_id: skill_fengbaoleijia
+      level: 21
+      hidden: false
+    - skill_id: skill_fengbaobaofa
+      level: 26
+      hidden: false
+    - skill_id: skill_xuanfengchongji
+      level: 31
+      hidden: false
+    - skill_id: skill_xuanfengleijia
+      level: 36
+      hidden: false
+    - skill_id: skill_xuanfengbaofa
+      level: 41
+      hidden: false
+    - skill_id: skill_fengyanchongji
+      level: 46
+      hidden: false
+    - skill_id: skill_fengyanleijia
+      level: 51
+      hidden: false
+    - skill_id: skill_fengyanbaofa
+      level: 56
+      hidden: false
+    - skill_id: skill_kuangbaofengleixi
+      level: 60
+      hidden: false
+    - skill_id: skill_fengbaohuti
+      level: 60
+      hidden: true
+    - skill_id: skill_xuanfenghuti
+      level: 60
+      hidden: true
+    - skill_id: skill_fengyanhuti
+      level: 60
+      hidden: true
+    - skill_id: skill_wugongleijia
+      level: 60
+      hidden: true
+  ability:
+    - mark_ability_fanchong
+  emblem:
+    - mark_emblem_chongji
+  genderRatio:
+    - 7
+    - 3
