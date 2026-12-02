@@ -8,6 +8,8 @@ import EnvironmentPackageRow from './EnvironmentPackageRow.vue'
 import EnvironmentPackagePreview from './EnvironmentPackagePreview.vue'
 import { Refresh } from '@element-plus/icons-vue'
 import { ElButton, ElTag, ElSkeleton, ElAlert, ElEmpty } from 'element-plus'
+import { environmentPaths } from '@arcadia-eternity/protocol'
+import { useEnvironmentVersionCheck } from './useEnvironmentVersionCheck'
 import { getBackendOrigin } from '@/bootstrap/deployment'
 import { listServerEnvironments, readServerEnvironmentContent } from '@/services/serverEnvironment'
 import type { ServerEnvironmentContent, ServerEnvironmentDescriptor } from '@arcadia-eternity/protocol'
@@ -16,7 +18,7 @@ import { readBuiltinWebEnvironment, readPreparedWebCatalog } from '@/services/pr
 import type { EnvironmentLocation } from './environmentGroups'
 import { indexPackagePreviews, packagePreview } from './environmentPackagePreview'
 const props = defineProps<{ bundled?: boolean; selection?: string | null }>()
-const emit = defineEmits<{ catalog: [rows: EnvironmentLocation[]] }>()
+const emit = defineEmits<{ catalog: [rows: EnvironmentLocation[]]; webUpdate: [available: boolean] }>()
 const heading = computed(() => (props.bundled ? '浏览器环境' : '公开环境'))
 type EnvironmentRow = Pick<
   ServerEnvironmentDescriptor,
@@ -89,12 +91,24 @@ const entries = computed(() =>
 )
 watch(entries, rows => emit('catalog', rows), { immediate: true })
 let controller: AbortController | undefined
-async function refresh() {
+let versions: string | undefined
+const checkVersions = useEnvironmentVersionCheck(
+  () =>
+    props.bundled
+      ? new URL(import.meta.env.BASE_URL + 'environment/versions.json', window.location.href).href
+      : getBackendOrigin() + environmentPaths.versions,
+  () => (loading.value ? undefined : (versions ?? (error.value ? '' : undefined))),
+  async changed => {
+    if (error.value || (!props.bundled && changed)) await refresh(true)
+    else if (props.bundled) emit('webUpdate', changed)
+  },
+)
+async function refresh(background = false) {
   controller?.abort()
   const request = new AbortController()
   controller = request
   loading.value = true
-  error.value = ''
+  if (!background) error.value = ''
   try {
     let result: EnvironmentRow[]
     if (props.bundled) {
@@ -107,9 +121,18 @@ async function refresh() {
         isDefault: doc.id === catalog.defaultEnvironment,
       }))
     } else result = await listServerEnvironments(getBackendOrigin(), fetch, request.signal)
-    if (!request.signal.aborted) environments.value = result
+    if (!request.signal.aborted) {
+      versions = JSON.stringify(
+        result
+          .filter(row => !props.bundled || !row.id.startsWith('workshop:'))
+          .map(row => [row.id, row.environmentVersion]),
+      )
+      error.value = ''
+      environments.value = result
+    }
   } catch (cause) {
-    if (!request.signal.aborted) error.value = cause instanceof Error ? cause.message : '无法读取公开环境'
+    if (!request.signal.aborted && !background)
+      error.value = cause instanceof Error ? cause.message : '无法读取公开环境'
   } finally {
     if (!request.signal.aborted) {
       loading.value = false
@@ -117,7 +140,11 @@ async function refresh() {
     }
   }
 }
-onMounted(refresh)
+async function refreshManually() {
+  await refresh()
+  if (props.bundled && !controller?.signal.aborted) await checkVersions()
+}
+onMounted(refreshManually)
 onBeforeUnmount(() => controller?.abort())
 </script>
 <template>
@@ -133,7 +160,7 @@ onBeforeUnmount(() => controller?.abort())
       </template>
       <EnvironmentPanel :heading="heading">
         <template #tools>
-          <ElButton :loading="loading" :icon="Refresh" @click="refresh">刷新</ElButton>
+          <ElButton :loading="loading" :icon="Refresh" @click="refreshManually">刷新</ElButton>
         </template>
         <ElSkeleton v-if="!initialized" :rows="6" animated :aria-label="'正在加载' + heading" />
         <ElAlert v-else-if="error" type="error" role="alert" :title="error" show-icon :closable="false" />

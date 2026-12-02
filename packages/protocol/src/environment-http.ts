@@ -18,6 +18,7 @@ const descriptor = <Id extends string>(id: Id) => `${catalog}/${id}` as const
 
 export const environmentPaths = {
   catalog,
+  versions: `${catalog}/versions`,
   descriptor,
   content: <Id extends string>(id: Id) => `${descriptor(id)}/content` as const,
   peerMaterials: <Id extends string>(id: Id) => `${descriptor(id)}/peer-materials` as const,
