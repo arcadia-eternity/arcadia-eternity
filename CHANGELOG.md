@@ -1,5 +1,12 @@
 # Changelog
 
+## [6.6.0](https://github.com/arcadia-eternity/arcadia-eternity/compare/arcadia-eternity-v6.5.0...arcadia-eternity-v6.6.0) (2026-12-02)
+
+
+### ✨ Features
+
+* **web-ui:** share the environment workspace with browser installations ([454090f](https://github.com/arcadia-eternity/arcadia-eternity/commit/454090fe77b9988e9122c03d03e1b1eadc23873d))
+
 ## [6.5.0](https://github.com/arcadia-eternity/arcadia-eternity/compare/arcadia-eternity-v6.4.0...arcadia-eternity-v6.5.0) (2026-12-02)
 
 
