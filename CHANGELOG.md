@@ -1,5 +1,13 @@
 # Changelog
 
+## [6.5.0](https://github.com/arcadia-eternity/arcadia-eternity/compare/arcadia-eternity-v6.4.0...arcadia-eternity-v6.5.0) (2026-12-02)
+
+
+### ✨ Features
+
+* **environment:** refresh published fingerprints after deployments ([a470c42](https://github.com/arcadia-eternity/arcadia-eternity/commit/a470c42263502e3cf81edffd05a9b558aa70b673))
+* **web-ui:** manage environments installed in the browser ([283fbda](https://github.com/arcadia-eternity/arcadia-eternity/commit/283fbda1b8cfc74b1e851bc2fda99d3433b32fee))
+
 ## [6.4.0](https://github.com/arcadia-eternity/arcadia-eternity/compare/arcadia-eternity-v6.3.0...arcadia-eternity-v6.4.0) (2026-12-02)
 
 
