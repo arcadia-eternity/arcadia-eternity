@@ -1,4 +1,4 @@
-import { ResourcePreventionEffects } from '../../../../packs/base/src/effects/resource-prevention.effect'
+import { ResourcePreventionEffects } from '../../../../packs/base/src/effects/shared/rage/resource-prevention.effect'
 import {
   AttackTargetOpinion,
   BaseMark,

@@ -1,4 +1,4 @@
-import { ShieldEffects } from '../../../../packs/base/src/effects/shield.effect'
+import { ShieldEffects } from '../../../../packs/base/src/effects/groups/aka/shield.effect'
 import {
   AttackTargetOpinion,
   ParameterCatalog,

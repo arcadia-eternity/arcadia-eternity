@@ -9,8 +9,8 @@ import {
   type Battle,
   type baseSkillId,
 } from '@arcadia-eternity/battle/engine'
-import { evenUse, repeatBonus, repeatedUse } from '../../../../packs/base/src/effects/consecutive-uses'
-import { RecordConsecutiveUses } from '../../../../packs/base/src/effects/record-consecutive-uses.effect'
+import { evenUse, repeatBonus, repeatedUse } from '../../../../packs/base/src/effects/shared/skills/consecutive-uses'
+import { RecordConsecutiveUses } from '../../../../packs/base/src/effects/shared/skills/record-consecutive-uses.effect'
 import { engineEffect, makeScenario } from './scenario'
 
 const battles: Battle[] = []

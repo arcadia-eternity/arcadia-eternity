@@ -13,8 +13,8 @@ import {
   type Battle,
   type baseMarkId,
 } from '@arcadia-eternity/battle/engine'
-import { ElementalEmpowermentEffects } from '../../../../packs/base/src/effects/elemental-empowerment.effect'
-import { RecordConsecutiveUses } from '../../../../packs/base/src/effects/record-consecutive-uses.effect'
+import { ElementalEmpowermentEffects } from '../../../../packs/base/src/effects/groups/fenni/elemental-empowerment.effect'
+import { RecordConsecutiveUses } from '../../../../packs/base/src/effects/shared/skills/record-consecutive-uses.effect'
 import { engineEffect, makeScenario } from './scenario'
 
 const battles: Battle[] = []

@@ -1,4 +1,4 @@
-import { IgnoreShieldGeneratedEffects } from '../../../../packs/base/src/effects/ignore-shield.generated.effect'
+import { IgnoreShieldGeneratedEffects } from '../../../../packs/base/src/effects/shared/skills/ignore-shield.effect'
 import {
   AttackTargetOpinion,
   BaseMark,

@@ -1,4 +1,4 @@
-import { TaggedParametersEffects } from '../../../../packs/base/src/effects/tagged-parameters.effect'
+import { TaggedParametersEffects } from '../../../../packs/base/src/effects/shared/parameters/tagged-parameters.effect'
 import {
   removeMark,
   BaseMark,

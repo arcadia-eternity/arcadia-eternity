@@ -1,16 +1,16 @@
-import { AttributeContributionsGeneratedEffects } from '../../../../packs/base/src/effects/attribute-contributions.generated.effect'
-import { DamageModifiersGeneratedEffects } from '../../../../packs/base/src/effects/damage-modifiers.generated.effect'
-import { DynamicContributionsGeneratedEffects } from '../../../../packs/base/src/effects/dynamic-contributions.generated.effect'
+import { AttributeContributionsGeneratedEffects } from '../../../../packs/base/src/effects/shared/attributes/attribute-contributions.effect'
+import { DamageModifiersGeneratedEffects } from '../../../../packs/base/src/effects/shared/damage/damage-modifiers.effect'
+import { DynamicContributionsGeneratedEffects } from '../../../../packs/base/src/effects/shared/attributes/dynamic-contributions.effect'
 import {
   MarkApplicationsGeneratedEffects,
   generatedMarkApplicationDependencies,
-} from '../../../../packs/base/src/effects/mark-applications.generated.effect'
-import { VitalSequencesGeneratedEffects } from '../../../../packs/base/src/effects/vital-sequences.generated.effect'
+} from '../../../../packs/base/src/effects/shared/marks/mark-applications.effect'
+import { VitalSequencesGeneratedEffects } from '../../../../packs/base/src/effects/shared/health/vital-sequences.effect'
 import {
   NamedParametersEffects,
   namedParameterModifierDependencies,
-} from '../../../../packs/base/src/effects/named-parameters.effect'
-import { officialRageCandidate } from '../../../../packs/base/src/effects/rage.effect'
+} from '../../../../packs/base/src/effects/shared/parameters/named-parameters.effect'
+import { officialRageCandidate } from '../../../../packs/base/src/effects/shared/rage/rage.effect'
 import {
   removeMark,
   AddMarkContext,

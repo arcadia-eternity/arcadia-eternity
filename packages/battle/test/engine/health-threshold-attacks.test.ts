@@ -12,8 +12,8 @@ import {
   type baseMarkId,
 } from '@arcadia-eternity/battle/engine'
 import { afterEach, expect, it } from 'vitest'
-import { HealthThresholdAttackEffects } from '../../../../packs/base/src/effects/health-threshold-attacks.effect'
-import { generatedVitalSequences } from '../../../../packs/base/src/effects/vital-sequences.generated.effect'
+import { HealthThresholdAttackEffects } from '../../../../packs/base/src/effects/groups/yingfei/health-threshold-attacks.effect'
+import { generatedVitalSequences } from '../../../../packs/base/src/effects/shared/health/vital-sequences.effect'
 import { advanceDeferredTurn } from './deferred-scenario'
 import { engineEffect, makeScenario } from './scenario'
 

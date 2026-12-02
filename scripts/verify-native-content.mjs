@@ -46,7 +46,7 @@ try {
   const { createOfficialContent } = await import(pathToFileURL(output).href)
   const manifest = JSON.parse(await readFile('packs/base/pack.json', 'utf8'))
   const data = {}
-  for (const kind of ['marks', 'skills', 'species']) {
+  for (const kind of ['marks', 'skills', 'species', 'behaviors']) {
     data[kind] = []
     for (const file of manifest.data[kind])
       data[kind].push(...parse(await readFile(resolve('packs/base/data', file), 'utf8'), { merge: true }))

@@ -1,4 +1,4 @@
-import { HpGapStrikeEffects } from '../../../../packs/base/src/effects/hp-gap-strikes.effect'
+import { HpGapStrikeEffects } from '../../../../packs/base/src/effects/groups/masha/hp-gap-strikes.effect'
 import { afterEach, expect, it } from 'vitest'
 import {
   AttackTargetOpinion,

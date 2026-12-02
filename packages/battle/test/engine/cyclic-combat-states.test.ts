@@ -1,4 +1,4 @@
-import { generatedInstantLiteralEffects } from '../../../../packs/base/src/effects/instant-literals.generated.effect'
+import { generatedInstantLiteralEffects } from '../../../../packs/base/src/effects/shared/actions/instant-literals.effect'
 import { afterEach, beforeAll, expect, it } from 'vitest'
 import {
   AttackTargetOpinion,
@@ -19,7 +19,7 @@ import {
   type baseMarkId,
   type baseSkillId,
 } from '@arcadia-eternity/battle/engine'
-import { CyclicCombatStateEffects } from '../../../../packs/base/src/effects/cyclic-combat-states.effect'
+import { CyclicCombatStateEffects } from '../../../../packs/base/src/effects/groups/bogu/cyclic-combat-states.effect'
 import { engineEffect, makeScenario } from './scenario'
 
 const battles: Battle[] = []

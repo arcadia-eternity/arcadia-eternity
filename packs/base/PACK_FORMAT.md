@@ -22,7 +22,8 @@
   environment/*.yaml      # base and 120-IV rule examples
   dist/presentation.json  # generated display manifest v2
   src/effects/
-    *.ts
+    groups/<group>/         # series mechanics, keyed by content-groups.yaml
+    shared/<mechanic>/      # reusable effects and authoring helpers
   locales/
     <locale>/
       *.yaml

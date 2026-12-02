@@ -21,7 +21,7 @@ import {
 } from '@arcadia-eternity/battle/engine'
 import { compileEffect, ops, targets } from '@arcadia-eternity/battle/authoring'
 import { expect, it } from 'vitest'
-import { GuardStanceEffects } from '../../../../packs/base/src/effects/guard-stance.effect'
+import { GuardStanceEffects } from '../../../../packs/base/src/effects/groups/bifu/guard-stance.effect'
 import { engineEffect, makeScenario } from './scenario'
 
 function fixture() {

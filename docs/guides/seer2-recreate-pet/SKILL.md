@@ -30,7 +30,7 @@ description: 根据任务提供的资料，将赛尔号2精灵、技能、特性
 
 ### 独立 SDK 内容包（默认）
 
-不要求主仓库存在。读取项目 manifest、安装的 SDK 参考与邻近示例，以 `data/species`、`data/skills`、`data/marks`、`src/effects/*.effect.ts`、`locales`、`data/presentations`、`data/resources` 和 `test/*.test.mjs` 组织。进化链共享种族文件，效果按精灵或机制分组；以实际 manifest 为准，不凭空创建 base 专用注册文件。
+不要求主仓库存在。读取项目 manifest、安装的 SDK 参考与邻近示例，以 `data/species`、`data/skills`、`data/marks`、`src/effects/*.effect.ts`、`locales`、`data/presentations`、`data/resources` 和 `test/*.test.mjs` 组织。进化链共享种族文件，优先用数据引用当前包或依赖包已提供的行为，新增原生实现按机制归档；以实际 manifest 为准，不凭空创建 base 专用注册文件。
 
 使用 SDK 的 `@effect` / `@on` 声明普通效果，复杂参数和绑定通过装饰类的 `static create(context)` 返回 `defineCodeEffect`；通过项目 namespace 和显式引用连接数据。复用外部技能、印记或资源须声明运行时 dependencies，开发工具放 devDependencies。不得修改安装的不可变包、node_modules，或为实验重写加载器。
 
@@ -47,12 +47,20 @@ description: 根据任务提供的资料，将赛尔号2精灵、技能、特性
 | 种族       | `data/groups/<group>/species.*.yaml`                                         | 种族值、学习列表、特性与纹章引用；沿用当前文件编号约定，不照抄实验的序号 |
 | 技能       | `data/groups/<group>/skills.yaml`                                            | 分类、威力、命中、怒气、目标与效果 ID                                    |
 | 印记       | `data/groups/<group>/marks.yaml`                                             | 状态、特性、纹章定义及持续、叠加、换场规则                               |
-| 专属效果   | `src/effects/<pet-or-group>.ts`                                              | 集中维护该精灵或分组的原生 TypeScript 效果                               |
+| 原生效果   | `src/effects/shared/<mechanic>/`、`src/effects/groups/<group>/`              | 按行为查找和扩展现有模块                                                 |
 | 文本       | `locales/zh-CN/` 下对应的 species、skill、mark、mark_ability、mark_emblem 表 | 名称和描述                                                               |
 | 表现与资源 | `data/{presentations,resources}/groups/<group>.yaml`                         | 表现绑定与资源地址；核实当前 manifest，玩法记录不写资源路径              |
 | 专项测试   | 仓库 `packages/battle/test/engine/<pet-or-group>.test.ts`                    | 该精灵的新机制及关键联动                                                 |
 
-同名技能和印记先核对机制，机制一致时沿用已有 ID。同名技能的属性、分类、威力、怒气、命中、目标、次数和效果一致时，各精灵的学习表直接引用同一个技能 ID。仅音效或动画不同也优先共享技能；沿用公共表现，或使用已有的按精灵区分表现的绑定。专属效果遵循 `defineEffect` 的 triggers/apply 和 SDK 契约，优先参照已验证的 authored 效果；不要为集中到一个文件而复制公共机制。修改生成文件前追查生成来源，不恢复 DSL、Rule Graph 或 V2 实现。
+同名技能和印记先核对机制，机制一致时沿用已有 ID。同名技能的属性、分类、威力、怒气、命中、目标、次数和效果一致时，各精灵的学习表直接引用同一个技能 ID。仅音效或动画不同也优先共享技能；沿用公共表现，或使用已有的按精灵区分表现的绑定。专属效果遵循 `defineEffect` 的 triggers/apply 和 SDK 契约，优先参照已验证的 authored 效果。修改生成文件前追查生成来源，不恢复 DSL、Rule Graph 或 V2 实现。
+
+### 先复用行为，再决定实现位置
+
+逐项核对技能字段、已有效果 ID 和可配置行为。搜索整个 `src/effects/`，包括其他系列，按触发阶段、目标、条件、概率、参数标签和结算次序比对。已有定义能表达时，直接在 YAML 引用或配置；整条进化链可以只改数据。例如另一只精灵学会同一版本的「撞击」，学习表直接引用 `skill_zhuangji`。一个不同的技能若也在命中时有 5% 概率使对方物防降低一级，可引用同一个 `effect_skill_reduce_opponent_def_1_stage_5_percent`。
+
+确需新行为时，先找实现相同机制的模块。按命中概率降能力、固定回复等通用规则就近补进 `shared/<mechanic>/`，第一位使用者也按此归档。依赖系列专属印记、形态状态或技能联动的部分放入 `groups/<group>/` 的相应机制模块，例如安可支付空气储量，支付失败时本击伤害降低 25%。已有模块能承载时直接扩展；确实出现独立机制时才按机制命名新文件。同一技能可以组合共享和专属效果，保留原有的随机判定次数和动作顺序。
+
+只有部分行为匹配时，复用已有的选择器、数值、条件或操作。例如 `groups/anke/air.ts` 导出空气储量的 `hasAir`、`airStacks`；`shared/marks/spend-stacks.ts` 的 `spendStacksThen` 让鲁鲁和莫克各自指定扣层后的动作。触发、条件和动作都相同，仅目标或数值变化时，共用完整效果工厂，例如 `chanceToChangeStage`。普通 TS 函数可直接导入，只有要被内容按 ID 引用的完整效果才注册。核对实际命中目标与对方出战精灵、印记是否生效，以及概率是在条件阶段还是执行动作时判定。
 
 ### 强化与弱化的结算时机
 
@@ -81,9 +89,9 @@ description: 根据任务提供的资料，将赛尔号2精灵、技能、特性
 修改主仓库 base 时检查两条注册链（独立包使用自己的 manifest/SDK 注册方式）：
 
 - 数据：种族文件加入 `pack.json`，分组加入 `content-groups.yaml`；只有本次确实实现的进化关系才登记。
-- 效果：基础包专属实现放进 `src/effects/<pet>.effect.ts`，通过 `@effectGroup` 声明并在静态 `build(context)` 中返回效果表；SDK 自动发现、排序和注册，无需修改中央装载表或 `effects.ts`。技能和印记仍通过稳定效果 ID 引用。普通 UGC 使用 SDK 的 `@effect` / `@on` 和 BehaviorUse。
+- 效果：基础包专属实现放进 `src/effects/groups/<group>/`，通用实现放进 `src/effects/shared/<mechanic>/`。注册入口使用 `*.effect.ts` 后缀，通过 `@effectGroup` 声明并在静态 `build(context)` 中返回效果表；SDK 自动发现、排序和注册，无需修改中央装载表或 `effects.ts`。技能和印记仍通过稳定效果 ID 引用。普通 UGC 使用 SDK 的 `@effect` / `@on` 和 BehaviorUse。
 
-这套结构中，一只精灵的完整实现会跨多个文件，不能只复制种族 YAML 和效果 TS 就视为迁移完成。交付时简要列出新增文件、追加到公共表的定义及注册入口；不要新增写死精灵、技能、印记或效果总数的校验；验证引用完整性、加载一致性和实际行为。文件数量不是目标，不为单只精灵另建一套目录结构。精灵展示沿用现有 icon、portrait、battle（`seer2-swf`、source、fallback）、cry 结构。
+交付时说明复用了哪些定义，以及新机制由哪个模块维护。不要新增写死精灵、技能、印记或效果总数的校验；验证引用完整性、加载一致性和实际行为。文件数量不是目标，不为单只精灵另建一套目录结构。精灵展示沿用现有 icon、portrait、battle（`seer2-swf`、source、fallback）、cry 结构。
 
 本系统中，特性和纹章都建模为战斗开始时每只精灵自带的印记。复刻时将它们映射到 mark 定义及对应效果，并通过种族的 ability/emblem 引用及队伍装备接入现有战斗初始化流程；不是只有首发精灵才拥有，也不要改成首次上场才创建。印记已存在与效果何时触发是两回事：具体效果仍遵守原作的触发条件。先核对现有初始化实现：特性可由种族补齐，纹章需要队伍显式装备。测试首发和后备成员，不重复添加印记或另建运行机制。
 

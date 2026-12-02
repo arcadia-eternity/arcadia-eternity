@@ -1,0 +1,124 @@
+import { effectGroup, type EffectLoadingContext } from '@arcadia-eternity/battle/effect-loading'
+import { changeDamageAmount, changeDamagePercent } from '../../shared/damage/damage-actions'
+import { markOnHit } from '../../shared/marks/apply-mark'
+import { opponentCanBeFrostbitten } from '../../shared/marks/status-targets'
+import { multiplySkillPower } from '../../shared/skills/power'
+import { afterSkillCheck, onSkillHit } from '../../shared/skills/skill-events'
+import { afterOpponentSkill } from '../../shared/skills/skill-queries'
+
+import {
+  actions,
+  checks,
+  conditions,
+  contexts,
+  defineEffects,
+  EffectTrigger,
+  ops,
+  targets,
+} from '@arcadia-eternity/battle/authoring'
+import { physicalDamage, physicalOrSpecialDamage, specialDamage } from '../../shared/damage/damage-conditions'
+import { opponentHasMark, requireMark } from '../../shared/marks/mark-queries'
+
+const HANBINGJIANREN = 'mark_hanbingjianren'
+const DONGSHANG = 'mark_dongshang'
+
+@effectGroup({ id: 'bingchuantun' })
+export class BingchuantunEffects {
+  static build(context: Pick<EffectLoadingContext, 'marks'>) {
+    const marks = context.marks
+
+    const hanbingjianren = requireMark(marks, HANBINGJIANREN)
+    const dongshang = requireMark(marks, DONGSHANG)
+
+    const ownerHasHanbingjianren = targets.ownerMarks
+      .where(mark => mark.baseId === hanbingjianren.id)
+      .condition(checks.exists())
+    const consumeHanbingjianren = targets.ownerMarks
+      .where(mark => mark.baseId === hanbingjianren.id)
+      .apply(ops.removeMark())
+    const opponentHasDongshang = opponentHasMark(DONGSHANG)
+
+    return defineEffects({
+      /** 寒冰坚韧 (buff 3115): physical damage taken -25%, special damage taken -15%. */
+      effect_mark_reduce_incoming_physical_damage_25_percent: {
+        triggers: [EffectTrigger.OnBeforeCalculateDamage],
+        priority: 0,
+        when: conditions.all(conditions.selfBeDamaged, conditions.ownerIsActive, physicalDamage),
+        apply: changeDamagePercent(-25),
+      },
+      effect_mark_reduce_incoming_special_damage_15_percent: {
+        triggers: [EffectTrigger.OnBeforeCalculateDamage],
+        priority: 0,
+        when: conditions.all(conditions.selfBeDamaged, conditions.ownerIsActive, specialDamage),
+        apply: changeDamagePercent(-15),
+      },
+      /** 特性 后劲 (dictionary Features): +10% damage when acting last this turn. */
+      effect_ability_amplify_outgoing_attack_damage_10_percent_if_last: {
+        triggers: [EffectTrigger.OnBeforeCalculateDamage],
+        priority: 0,
+        when: conditions.all(conditions.selfUsesSkill, afterOpponentSkill, physicalOrSpecialDamage),
+        apply: changeDamagePercent(10),
+      },
+      /**
+       * 纹章 坚韧 (item 300062): while the owner has 寒冰坚韧, damage taken is
+       * reduced by a flat 20. Effect damage is intentionally not included.
+       */
+      effect_emblem_reduce_incoming_attack_damage_20_if_hanbingjianren: {
+        triggers: [EffectTrigger.OnBeforeCalculateDamage],
+        priority: 0,
+        when: conditions.all(
+          conditions.selfBeDamaged,
+          conditions.ownerIsActive,
+          physicalOrSpecialDamage,
+          ownerHasHanbingjianren,
+        ),
+        apply: changeDamageAmount(-20),
+      },
+      /** 寒冰坚韧 (move 10627) and 冰河时代 (move 10633): gain the self mark. */
+      effect_skill_add_mark_self_hanbingjianren: markOnHit(targets.ownerPet, hanbingjianren),
+      /**
+       * 冰冷一击 (move 10636): consume the mark on hit, after its damage bonus.
+       * The mark must still be present during damage calculation.
+       */
+      effect_skill_consume_hanbingjianren_on_hit: onSkillHit(consumeHanbingjianren, ownerHasHanbingjianren),
+      /**
+       * 冻气冲撞 (move 10628): consume 寒冰坚韧 to make the opponent 冻伤.
+       * 冻伤 is ineffective against Ice-type targets (buff 1002).
+       */
+      effect_skill_consume_hanbingjianren_add_mark_opponent_dongshang: onSkillHit(
+        actions.sequence(targets.opponentActive.apply(ops.addMark(dongshang)), consumeHanbingjianren),
+        ownerHasHanbingjianren,
+        opponentCanBeFrostbitten,
+      ),
+      /**
+       * 急速冰锥 (move 10630): consume 寒冰坚韧 for priority +1 before sorting.
+       * Power/priority sequences in the base pack spend the mark before the hit
+       * check, so an eventual miss still spends it.
+       */
+      effect_skill_add_priority_1_if_consume_hanbingjianren: {
+        triggers: [EffectTrigger.BeforeSort],
+        priority: 0,
+        when: conditions.all(conditions.selfUsesSkill, ownerHasHanbingjianren),
+        apply: actions.sequence(contexts.skillUse.property('priority').apply(ops.add(1)), consumeHanbingjianren),
+      },
+      /**
+       * 冰雹 (move 10632): consume 寒冰坚韧 for +60 power. The power decision
+       * happens in AfterUseSkillCheck, so the mark is spent at the same point
+       * as the base pack's power + consume sequences.
+       */
+      effect_skill_add_power_60_if_consume_hanbingjianren: afterSkillCheck(
+        actions.sequence(contexts.skillUse.apply(ops.addPower(60)), consumeHanbingjianren),
+        ownerHasHanbingjianren,
+      ),
+      /** 冰冷一击 (move 10636): consume 寒冰坚韧 for +60 fixed damage. */
+      effect_skill_add_fixed_damage_60_if_hanbingjianren: {
+        triggers: [EffectTrigger.OnBeforeCalculateDamage],
+        priority: 0,
+        when: conditions.all(conditions.selfUsesSkill, physicalOrSpecialDamage, ownerHasHanbingjianren),
+        apply: changeDamageAmount(60),
+      },
+      /** 寒冷之气 (move 10634): double power against a 冻伤 opponent. */
+      effect_skill_power_2x_if_opponent_has_mark_dongshang: multiplySkillPower(2, opponentHasDongshang),
+    })
+  }
+}

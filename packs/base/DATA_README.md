@@ -10,7 +10,7 @@
 
 新增系列技能或印记文件时，在 `pack.json` 的 `data.skills` 或 `data.marks` 登记路径。表现和资源目录递归读取。
 
-效果行为以 `src/effects/` 中的 TypeScript 为准；技能和印记的 `effect` 字段继续通过稳定 ID 引用效果。旧效果 YAML 只作为回归测试夹具保留，不随基础内容包分发。
+系列专属效果在 `src/effects/groups/<group>/`，通用效果在 `src/effects/shared/<mechanic>/`，两者共用同一个效果 ID 目录；技能和印记的 `effect` 字段继续通过稳定 ID 引用效果。旧效果 YAML 只作为回归测试夹具保留，不随基础内容包分发。
 
 种族、技能和印记的命名约定如下。
 

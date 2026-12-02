@@ -1,4 +1,4 @@
-import { officialRageCandidate } from '../../../../packs/base/src/effects/rage.effect'
+import { officialRageCandidate } from '../../../../packs/base/src/effects/shared/rage/rage.effect'
 import {
   ParameterCatalog,
   ConfigDurationType,

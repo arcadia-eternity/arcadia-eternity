@@ -1,4 +1,4 @@
-import { generatedSkillNumericReferences } from '../../../../packs/base/src/effects/skill-numeric-references.generated.effect'
+import { generatedSkillNumericReferences } from '../../../../packs/base/src/effects/shared/skills/skill-numeric-references.effect'
 import {
   AttackTargetOpinion,
   BaseMark,
@@ -19,7 +19,7 @@ import {
   type baseSkillId,
 } from '@arcadia-eternity/battle/engine'
 import { afterEach, beforeAll, expect, it } from 'vitest'
-import { InitiativeWindowEffects } from '../../../../packs/base/src/effects/initiative-window.effect'
+import { InitiativeWindowEffects } from '../../../../packs/base/src/effects/groups/niao/initiative-window.effect'
 import { engineEffect, makeScenario } from './scenario'
 
 const battles: Battle[] = []

@@ -1,4 +1,4 @@
-import { CondensateExchangeEffects } from '../../../../packs/base/src/effects/condensate-exchange.effect'
+import { CondensateExchangeEffects } from '../../../../packs/base/src/effects/groups/moke/condensate-exchange.effect'
 import { afterEach, expect, it } from 'vitest'
 import {
   AttackTargetOpinion,
@@ -42,10 +42,10 @@ function fixture() {
     marks: new Map([vapor, condensate, timedAccuracy].map(mark => [mark.id, mark])),
   })
   const amount = (pet: typeof a, type: BaseMark) => pet.marks.find(mark => mark.baseId === type.id)?.stack ?? 0
-  const use = (name: keyof typeof effects, trigger = EffectTrigger.OnHit) => {
+  const use = (name: keyof typeof effects, trigger = EffectTrigger.OnHit, target = b) => {
     skill.effects.splice(0, skill.effects.length, engineEffect(effects[name]))
     const cast = new UseSkillContext(new TurnContext(f.battle), f.a, a, AttackTargetOpinion.opponent, skill)
-    cast.updateActualTarget()
+    cast.setActualTarget(target)
     f.battle.applyEffects(cast, trigger, skill)
     return cast
   }
@@ -103,4 +103,17 @@ it('reads the struck target stack for flat damage without consuming it', () => {
   dealDamage(strike)
   expect(strike.result?.modifiedDamage).toBe(90)
   expect(f.amount(f.b, f.vapor)).toBe(2)
+})
+
+it('takes vapor from the actual skill target for exchange and from the opposing active pet for the defense boost', () => {
+  const f = fixture()
+  f.use('effect_skill_add_2_vapor_to_hit_target', EffectTrigger.OnHit, f.a)
+  expect(f.amount(f.a, f.vapor)).toBe(2)
+  expect(f.amount(f.b, f.vapor)).toBe(0)
+
+  f.use('effect_skill_spend_opponent_vapor_for_def_1_stage', EffectTrigger.BeforeHit, f.a)
+  expect(f.amount(f.a, f.vapor)).toBe(2)
+  f.use('effect_skill_exchange_2_hit_target_vapor_for_condensate', EffectTrigger.OnHit, f.a)
+  expect(f.amount(f.a, f.vapor)).toBe(0)
+  expect(f.amount(f.a, f.condensate)).toBe(2)
 })

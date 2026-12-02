@@ -13,7 +13,7 @@ import {
   type baseSkillId,
 } from '@arcadia-eternity/battle/engine'
 import { afterEach, expect, it, vi } from 'vitest'
-import { DiceOutcomeEffects } from '../../../../packs/base/src/effects/dice-outcomes.effect'
+import { DiceOutcomeEffects } from '../../../../packs/base/src/effects/groups/babo/dice-outcomes.effect'
 import { engineEffect, makeScenario } from './scenario'
 
 const battles: Battle[] = []

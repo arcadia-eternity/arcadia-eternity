@@ -1,4 +1,4 @@
-import { RageGainLimitEffects } from '../../../../packs/base/src/effects/rage-gain-limit.effect'
+import { RageGainLimitEffects } from '../../../../packs/base/src/effects/shared/rage/rage-gain-limit.effect'
 import { afterEach, beforeAll, expect, it } from 'vitest'
 import {
   changeRage,

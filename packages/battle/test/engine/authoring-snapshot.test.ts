@@ -1,4 +1,4 @@
-import { AuthoredEffects } from '../../../../packs/base/src/effects/authored/index.effect'
+import { AuthoredEffects } from '../../../../packs/base/src/effects/shared/actions/authored.effect'
 import { attributeModifierPoints } from '@arcadia-eternity/battle/authoring'
 import { afterEach, beforeAll, expect, it } from 'vitest'
 import {

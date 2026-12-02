@@ -15,7 +15,7 @@ import {
   type baseMarkId,
 } from '@arcadia-eternity/battle/engine'
 import { afterEach, beforeAll, expect, it } from 'vitest'
-import { AlternatingStanceEffects } from '../../../../packs/base/src/effects/alternating-stance.effect'
+import { AlternatingStanceEffects } from '../../../../packs/base/src/effects/groups/loulan/alternating-stance.effect'
 import { engineEffect, makeScenario } from './scenario'
 
 const battles: ReturnType<typeof makeScenario>['battle'][] = []

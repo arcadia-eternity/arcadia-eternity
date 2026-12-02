@@ -1,4 +1,4 @@
-import { DynamicContributionsGeneratedEffects } from '../../../../packs/base/src/effects/dynamic-contributions.generated.effect'
+import { DynamicContributionsGeneratedEffects } from '../../../../packs/base/src/effects/shared/attributes/dynamic-contributions.effect'
 import { afterEach, expect, it } from 'vitest'
 import {
   addMark,
@@ -23,8 +23,8 @@ import {
   type baseMarkId,
   type baseSkillId,
 } from '@arcadia-eternity/battle/engine'
-import { RelativeMassEffects } from '../../../../packs/base/src/effects/relative-mass.effect'
-import { DamageThresholdsGeneratedEffects } from '../../../../packs/base/src/effects/damage-thresholds.generated.effect'
+import { RelativeMassEffects } from '../../../../packs/base/src/effects/groups/hongwei/relative-mass.effect'
+import { DamageThresholdsGeneratedEffects } from '../../../../packs/base/src/effects/shared/damage/damage-thresholds.effect'
 import { engineEffect, makeScenario } from './scenario'
 
 const battles: Battle[] = []

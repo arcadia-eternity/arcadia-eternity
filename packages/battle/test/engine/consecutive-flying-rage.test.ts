@@ -1,4 +1,4 @@
-import { ConsecutiveFlyingRageEffects } from '../../../../packs/base/src/effects/consecutive-flying-rage.effect'
+import { ConsecutiveFlyingRageEffects } from '../../../../packs/base/src/effects/groups/feiya/consecutive-flying-rage.effect'
 import { afterEach, beforeAll, expect, it } from 'vitest'
 import {
   effectAuthoring,

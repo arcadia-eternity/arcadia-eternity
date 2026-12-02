@@ -14,7 +14,7 @@ import {
   type baseMarkId,
 } from '@arcadia-eternity/battle/engine'
 import { afterEach, expect, it } from 'vitest'
-import { HealingWardEffects } from '../../../../packs/base/src/effects/healing-ward.effect'
+import { HealingWardEffects } from '../../../../packs/base/src/effects/groups/teluyi/healing-ward.effect'
 import { engineEffect, makeScenario } from './scenario'
 
 const wardId = 'mark_senlinzhufu'

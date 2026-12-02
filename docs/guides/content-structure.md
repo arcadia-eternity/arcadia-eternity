@@ -7,7 +7,7 @@
 | 位置                                                       | 职责                                                                     |
 | ---------------------------------------------------------- | ------------------------------------------------------------------------ |
 | `packages/battle/src/engine/content/definition-catalog.ts` | 分配原型、解析引用、组合原生效果与独立行为使用、冻结目录、创建与恢复对战 |
-| `packs/base/src/effects/`                                  | 原有官方 TS 行为；按实现机制保留共享工厂、参数目录和闭包                 |
+| `packs/base/src/effects/`                                  | 系列专属实现位于 `groups/<group>/`，通用效果按机制放在 `shared/`         |
 | `packs/base/src/content.ts`                                | 基础包的装配入口                                                         |
 | `packs/base/data/groups/<group>/`                          | 系列种族、专属技能及印记（含特性、纹章）                                 |
 | `packs/base/data/shared/`、`unassigned/`                   | 跨系列共用的定义、归属待确认的旧定义                                     |
@@ -71,7 +71,13 @@ node --test scripts/content-structure.test.mjs
 
 只有一个源文件的所有记录都明确归属时，工具才拆分该文件；有未确认记录的源文件保留。连续分组片段保留全局顺序，YAML 别名在需要跨文件拆分时展开，字段值和数组顺序必须相等。计划是一次操作的临时输入，不作为源码审计账本提交。
 
-行为调整直接修改 TS 并运行回归测试。共享闭包和 ParameterCatalog 保持整体，进一步拆分需按依赖形态制定转换规则。
+效果目录沿用 `content-groups.yaml` 的系列 ID。例如阿卡的水纹屏障在 `src/effects/groups/aka/`，多个系列都能引用它的效果 ID。按命中概率降低物防这样的通用效果在 `src/effects/shared/stat-stages/`，即使暂时只有一个技能使用，也可以直接复用。
+
+`*.effect.ts` 是自动发现的注册入口。较大的机制由入口组合相邻的普通 TS 模块，各模块使用同一批印记原型和参数定义。移动实现时保留效果 ID、组依赖和组内注册顺序。
+
+效果只在需要被技能、印记或其他内容按 ID 引用时注册。实现不同的效果可以通过普通 TypeScript 导入共享目标选择器、数值、条件和操作。比如体力低于最大体力的一半（阈值向下取整）时，威力翻倍可以写作 `multiplySkillPower(2, below(ownerPetValues.hp, ownerPetValues.maxHpTimes(0.5)))`；判断体力的条件也能用在回血或附加印记的效果中。
+
+同一机制只有数字或目标变化时，用工厂创建完整效果。安可的四档空气消耗共用 `attackWithAirCost(cost)`，空气层数和存在条件也在 `groups/anke/air.ts` 定义。鲁鲁的沙分身和莫克的蒸馏水都使用 `spendStacksThen` 执行「层数足够才扣除，再执行后续动作」，各系列传入自己的印记、消耗量和后续动作。
 
 ## 当前范围
 

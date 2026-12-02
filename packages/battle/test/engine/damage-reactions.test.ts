@@ -17,8 +17,8 @@ import {
   type baseMarkId,
   type effectId,
 } from '@arcadia-eternity/battle/engine'
-import { officialDamageBenefitEffects } from '../../../../packs/base/src/effects/damage-benefits.effect'
-import { VitalSequencesGeneratedEffects } from '../../../../packs/base/src/effects/vital-sequences.generated.effect'
+import { officialDamageBenefitEffects } from '../../../../packs/base/src/effects/shared/damage/damage-benefits.effect'
+import { VitalSequencesGeneratedEffects } from '../../../../packs/base/src/effects/shared/health/vital-sequences.effect'
 import { engineEffect, makeScenario } from './scenario'
 
 const battles: Battle[] = []

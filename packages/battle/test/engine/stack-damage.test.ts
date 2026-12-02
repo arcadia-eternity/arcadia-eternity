@@ -1,4 +1,4 @@
-import { StackDamageEffects } from '../../../../packs/base/src/effects/stack-damage.effect'
+import { StackDamageEffects } from '../../../../packs/base/src/effects/shared/damage/stack-damage.effect'
 import { afterEach, beforeAll, expect, it } from 'vitest'
 import {
   dealDamage,

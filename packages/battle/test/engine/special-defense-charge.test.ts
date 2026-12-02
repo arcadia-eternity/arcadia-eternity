@@ -11,7 +11,7 @@ import {
   type Battle,
   type baseMarkId,
 } from '@arcadia-eternity/battle/engine'
-import { SpecialDefenseChargeEffects } from '../../../../packs/base/src/effects/special-defense-charge.effect'
+import { SpecialDefenseChargeEffects } from '../../../../packs/base/src/effects/groups/ruike/special-defense-charge.effect'
 import { engineEffect, makeScenario } from './scenario'
 
 const DEFENSE_CHARGE = 'mark_shuimang'
