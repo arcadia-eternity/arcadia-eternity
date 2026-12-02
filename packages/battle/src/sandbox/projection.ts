@@ -48,7 +48,6 @@ export const domainFields = [
   'type',
   'weight',
   'height',
-  'previousSkillElement',
   'level',
   'gender',
   'maxRage',

@@ -66,8 +66,6 @@ export class SkillPhase extends ContextPhase<UseSkillContext> {
       return
     }
 
-    context.previousSkillElement = context.pet.lastUsedSkillElement
-
     // Emit skill use message
     battle.emitMessage(BattleMessageType.SkillUse, {
       user: context.pet.id,
@@ -140,7 +138,6 @@ export class SkillPhase extends ContextPhase<UseSkillContext> {
     } finally {
       battle.phaseManager.run(new MarkCleanupPhase(battle, context.parent as TurnContext))
 
-      context.pet.lastUsedSkillElement = context.element
       const hits = directDamage.flatMap(hit => (hit.result ? [hit.result] : []))
       context.damageSummary = Object.freeze({
         hits: Object.freeze(hits),

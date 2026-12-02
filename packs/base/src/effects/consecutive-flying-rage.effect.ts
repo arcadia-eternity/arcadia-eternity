@@ -4,7 +4,7 @@ import {
   EffectTrigger,
   compileEffect,
   conditions,
-  contexts,
+  defineEffectState,
   numberParam,
   ops,
   targets,
@@ -14,18 +14,28 @@ import {
 export class ConsecutiveFlyingRageEffects {
   static build() {
     const rage = numberParam({ default: 20 })
+    const lastUseWasFlying = defineEffectState({
+      id: 'base:feixiang-last-use-was-flying',
+      type: 'boolean',
+      default: false,
+    })
+    const awardRage = targets.ownerPet.apply(ops.addRage(rage))
     return compileEffect({
       id: 'effect_ability_add_20_rage_when_use_fly_skill_twice',
-      triggers: [EffectTrigger.OnHit],
+      triggers: [EffectTrigger.OnHit, EffectTrigger.SkillUseEnd],
       priority: 0,
       parameters: { rage },
-      when: conditions.all(
-        conditions.selfUsesSkill,
-        contexts.skillUse.condition((_ctx, events) =>
-          events.some(event => event.previousSkillElement === Element.Flying && event.element === Element.Flying),
-        ),
-      ),
-      apply: targets.ownerPet.apply(ops.addRage(rage)),
+      when: ctx =>
+        conditions.selfUsesSkill(ctx) &&
+        (ctx.trigger === EffectTrigger.SkillUseEnd ||
+          (ctx.parent.element === Element.Flying && ctx.getEffectState(lastUseWasFlying))),
+      apply: ctx => {
+        if (ctx.trigger === EffectTrigger.SkillUseEnd) {
+          ctx.ops.setEffectState(lastUseWasFlying, ctx.parent.element === Element.Flying)
+        } else {
+          awardRage(ctx)
+        }
+      },
     })
   }
 }

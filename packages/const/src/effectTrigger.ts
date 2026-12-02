@@ -30,7 +30,7 @@ export enum EffectTrigger {
   AfterAttacked = 'AfterAttacked',
   /** 目标被确认击倒时触发，可读取倒下的精灵和归属的击倒者。 */
   OnDefeat = 'OnDefeat',
-  /** 本次出招经过印记清理、记录技能属性后触发。 */
+  /** 本次出招经过印记清理、生成伤害汇总后触发。 */
   SkillUseEnd = 'SkillUseEnd',
 
   /** 接收当前伤害提案，可在数值求值前通过 addModified 加入修正。 */
