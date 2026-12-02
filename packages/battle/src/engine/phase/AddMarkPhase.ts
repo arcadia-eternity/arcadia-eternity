@@ -10,7 +10,15 @@ import {
   type markId,
   type StatTypeWithoutHp,
 } from '@arcadia-eternity/const'
-import { AddMarkContext, type EffectContext, RemoveMarkContext, StackContext } from '../context'
+import {
+  AddMarkContext,
+  type EffectContext,
+  MarkTargetContext,
+  RemoveMarkContext,
+  StackContext,
+  type SwitchPetContext,
+} from '../context'
+import type { Battle } from '../battle'
 import { StatLevelMarkInstanceImpl, BaseStatLevelMark, type BaseMark, type MarkInstance } from '../mark'
 import { Pet } from '../pet'
 import { ContextPhase } from './base'
@@ -72,6 +80,21 @@ class AddMarkPhase extends ContextPhase<AddMarkContext> {
       return
     }
 
+    const createMark = () =>
+      context.baseMark.createInstance({
+        id: battle.allocateEventId('mark') as markId,
+        instanceParams,
+        config: context.config,
+        duration: context.duration ?? context.config?.duration,
+        stack: context.stack ?? context.config?.maxStacks,
+      })
+    const guardedMark = context.baseMark.effects.some(effect =>
+      effect.triggers.includes(EffectTrigger.OnCheckMarkTarget),
+    )
+      ? createMark()
+      : undefined
+    if (guardedMark && !acceptsMarkTarget(context, guardedMark, context.target)) return
+
     // Handle mutex group conflicts
     if (context.baseMark.config.mutexGroup) {
       // Get existing marks in the same mutex group
@@ -89,15 +112,7 @@ class AddMarkPhase extends ContextPhase<AddMarkContext> {
       })
     }
 
-    // Create new mark instance
-    const config = {
-      id: battle.allocateEventId('mark') as markId,
-      instanceParams,
-      config: context.config,
-      duration: context.duration ?? context.config?.duration,
-      stack: context.stack ?? context.config?.maxStacks,
-    }
-    const newMark = context.baseMark.createInstance(config)
+    const newMark = guardedMark ?? createMark()
     if (actionClock) newMark.actionClock = actionClock
     newMark.deferredDamage = context.deferredDamage
     newMark.registerBattle(battle)
@@ -178,6 +193,17 @@ class AddMarkPhase extends ContextPhase<AddMarkContext> {
       mark: newMark.toMessage(),
     })
   }
+}
+
+/** Only the incoming mark participates; transfer must not replay ordinary add or creation hooks. */
+export function acceptsMarkTarget(
+  parent: AddMarkContext | EffectContext<EffectTrigger> | SwitchPetContext,
+  mark: MarkInstance,
+  target: Pet | Battle,
+): boolean {
+  const check = new MarkTargetContext(parent, target)
+  check.battle.applyEffects(check, EffectTrigger.OnCheckMarkTarget, mark)
+  return check.available
 }
 
 /** Ordinary marks and separate field positions can coexist on a battle. */

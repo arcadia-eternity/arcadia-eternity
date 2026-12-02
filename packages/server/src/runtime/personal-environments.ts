@@ -1,3 +1,4 @@
+import { PROTOCOL_VERSION } from '@arcadia-eternity/protocol'
 import { digestJson } from '@arcadia-eternity/pack-loader/native'
 import { validateEnvironmentRules } from '@arcadia-eternity/content-sdk/environment-rules'
 import { PlayerSchema, parseWithErrors } from '@arcadia-eternity/schema'
@@ -29,7 +30,7 @@ export async function acquirePersonalEnvironment(value: unknown): Promise<Person
     Buffer.byteLength(JSON.stringify(value)) > 65536 ||
     !exact(value, ['kind', 'protocolVersion', 'descriptor', 'rules', 'source']) ||
     value.kind !== 'personal' ||
-    value.protocolVersion !== 1
+    value.protocolVersion !== PROTOCOL_VERSION
   )
     invalid()
   const d = value.descriptor
@@ -46,7 +47,7 @@ export async function acquirePersonalEnvironment(value: unknown): Promise<Person
       'resources',
       'remoteResources',
     ]) ||
-    d.protocolVersion !== 1 ||
+    d.protocolVersion !== PROTOCOL_VERSION ||
     d.executionPolicy !== 'peer' ||
     !hash(d.id) ||
     !hash(d.resourceRevision) ||

@@ -1,11 +1,12 @@
 import type { MarkSchemaType, SkillSchemaType, SpeciesSchemaType, ContentPresentation } from '@arcadia-eternity/schema'
 import type { NativeRuntimeIdentity } from './session'
+import type { PROTOCOL_VERSION } from './version'
 export type EnvironmentRules = import('@arcadia-eternity/const').EnvironmentRules
 
 /** A fixed, player-owned recipe. The signaling server never acquires or executes its materials. */
 export interface PersonalEnvironmentReference {
   kind: 'personal'
-  protocolVersion: 1
+  protocolVersion: typeof PROTOCOL_VERSION
   descriptor: ServerEnvironmentDescriptor
   rules?: EnvironmentRules
   source: { kind: 'file'; name: string } | { kind: 'https'; url: string }
@@ -14,7 +15,7 @@ export interface PersonalEnvironmentReference {
 /** Server execution identity. A browser acknowledges this; it does not independently load the code. */
 export interface ServerEnvironmentDescriptor {
   id: string
-  protocolVersion: 1
+  protocolVersion: typeof PROTOCOL_VERSION
   /** Logical source identity remains stable when a new revision is published. */
   environmentId?: string
   /** Former workspace IDs for migrating saved selections after an upgrade. */
@@ -76,7 +77,7 @@ export interface ServerEnvironmentContent {
 /** Client assertion of protocol/display readiness, never a code-admission credential. */
 export interface ServerEnvironmentAcceptance {
   environmentId: string
-  protocolVersion: 1
+  protocolVersion: typeof PROTOCOL_VERSION
   resourceRevision: string
   gameplayRevision?: string
   peerRevision?: string

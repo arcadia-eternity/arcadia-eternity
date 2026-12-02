@@ -16,6 +16,7 @@ import {
 } from '@arcadia-eternity/battle/authoring'
 import { physicalDamage } from './damage-conditions'
 import { requireMark, ownerHasMark, opponentHasMark } from './mark-queries'
+import { canBeSeeded, opponentCanBeDrowned, opponentCanBeFrostbitten } from './status-targets'
 export const generatedMarkApplicationDependencies = Object.freeze([
   'mark_aideminyi',
   'mark_anhunqu',
@@ -881,7 +882,7 @@ export class MarkApplicationsGeneratedEffects {
           when: conditions.all(
             conditions.selfUsesSkill,
             conditions.all(conditions.selfUsesSkill, conditions.chance(parameters.condition_1_1_percent)),
-            targets.opponentActive.condition((_ctx, pets) => pets[0]?.element !== 'Ice'),
+            opponentCanBeFrostbitten,
           ),
           apply: targets.opponentActive.apply(ops.addMark(resolved.get('mark_dongshang')!)),
         }
@@ -895,7 +896,7 @@ export class MarkApplicationsGeneratedEffects {
             conditions.ownerUsesSkill,
             contexts.skillUse.condition((_ctx, events) => (events[0]?.skill.owner?.lastSkillUsedTimes ?? 0) >= 2),
           ),
-          targets.opponentActive.condition((_ctx, pets) => pets[0]?.element !== 'Ice'),
+          opponentCanBeFrostbitten,
         ),
         apply: targets.opponentActive.apply(ops.addMark(resolved.get('mark_dongshang')!)),
       },
@@ -1056,7 +1057,7 @@ export class MarkApplicationsGeneratedEffects {
         triggers: [EffectTrigger.OnHit],
         priority: 0,
         when: conditions.selfUsesSkill,
-        apply: targets.opponentActive.apply(ops.addMark(resolved.get('mark_jisheng')!)),
+        apply: targets.opponentActive.where(canBeSeeded).apply(ops.addMark(resolved.get('mark_jisheng')!)),
       },
       effect_skill_add_mark_opponent_jishengzhadan: {
         triggers: [EffectTrigger.OnHit],
@@ -1387,10 +1388,7 @@ export class MarkApplicationsGeneratedEffects {
       effect_skill_add_mark_opponent_nishui: {
         triggers: [EffectTrigger.OnHit],
         priority: 0,
-        when: conditions.all(
-          conditions.selfUsesSkill,
-          targets.opponentActive.condition((_ctx, pets) => pets[0]?.element !== 'Water'),
-        ),
+        when: conditions.all(conditions.selfUsesSkill, opponentCanBeDrowned),
         apply: targets.opponentActive.apply(ops.addMark(resolved.get('mark_nishui')!)),
       },
       effect_skill_add_mark_opponent_nishui_10_percent: (() => {
@@ -1404,7 +1402,7 @@ export class MarkApplicationsGeneratedEffects {
           when: conditions.all(
             conditions.selfUsesSkill,
             conditions.all(conditions.selfUsesSkill, conditions.chance(parameters.condition_1_1_percent)),
-            targets.opponentActive.condition((_ctx, pets) => pets[0]?.element !== 'Water'),
+            opponentCanBeDrowned,
           ),
           apply: targets.opponentActive.apply(ops.addMark(resolved.get('mark_nishui')!)),
         }
@@ -1420,7 +1418,7 @@ export class MarkApplicationsGeneratedEffects {
           when: conditions.all(
             conditions.selfUsesSkill,
             conditions.chance(parameters.condition_1_percent),
-            targets.opponentActive.condition((_ctx, pets) => pets[0]?.element !== 'Water'),
+            opponentCanBeDrowned,
           ),
           apply: targets.opponentActive.apply(ops.addMark(resolved.get('mark_nishui')!)),
         }
@@ -1440,7 +1438,7 @@ export class MarkApplicationsGeneratedEffects {
           when: conditions.all(
             conditions.selfUsesSkill,
             conditions.chance(parameters.condition_1_percent),
-            targets.opponentActive.condition((_ctx, pets) => pets[0]?.element !== 'Water'),
+            opponentCanBeDrowned,
           ),
           apply: targets.opponentActive.apply(ops.addMark(resolved.get('mark_nishui')!)),
         }
@@ -1461,7 +1459,7 @@ export class MarkApplicationsGeneratedEffects {
             conditions.selfUsesSkill,
             ownerHasMark('mark_shunliu'),
             conditions.chance(parameters.condition_2_percent),
-            targets.opponentActive.condition((_ctx, pets) => pets[0]?.element !== 'Water'),
+            opponentCanBeDrowned,
           ),
           apply: targets.opponentActive.apply(ops.addMark(resolved.get('mark_nishui')!)),
         }

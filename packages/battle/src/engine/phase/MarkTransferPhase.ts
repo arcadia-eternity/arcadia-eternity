@@ -1,7 +1,7 @@
 import { unbindStatStage } from './RemoveMarkPhase'
 import { getCleanupBinding } from '../snapshotBindings'
 import { Modifier } from '../attributeSystem'
-import { bindStatStage, matchesMarkApplication } from './AddMarkPhase'
+import { acceptsMarkTarget, bindStatStage, matchesMarkApplication } from './AddMarkPhase'
 import { EffectTrigger, StackStrategy } from '@arcadia-eternity/const'
 import type { Battle } from '../battle'
 import { SwitchPetContext, EffectContext, AddMarkContext, StackContext } from '../context'
@@ -60,6 +60,14 @@ class MarkTransferPhase extends SynchronousPhase<SwitchPetContext | EffectContex
     marks.forEach(mark => {
       const source = mark.owner
       if (!mark.isActive || !source || isMarkBeingRemoved(mark) || marksPendingTransfer.has(mark)) return
+      if (mark.getEffects(EffectTrigger.OnCheckMarkTarget).length) {
+        marksPendingTransfer.add(mark)
+        try {
+          if (!acceptsMarkTarget(context, mark, target) || !mark.isActive || mark.owner !== source) return
+        } finally {
+          marksPendingTransfer.delete(mark)
+        }
+      }
       validateMarkConfigCounts(mark.config, 'Transferred mark')
       const stack = requireBattleInteger(mark.stack, 'Transferred mark stack', 0)
       const duration = requireBattleInteger(durationForClock(mark), 'Transferred mark duration', -1)

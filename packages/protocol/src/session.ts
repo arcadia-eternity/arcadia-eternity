@@ -1,3 +1,4 @@
+import type { PROTOCOL_VERSION } from './version'
 /** Client-owned, unverified profile data. Its ID never grants server permissions. */
 export interface LocalProfile {
   id: string
@@ -55,7 +56,7 @@ export interface ServerInfo {
   accountProviders?: AccountProviderId[]
   /** HTTPS origin that supports same-origin, HttpOnly browser account recovery. */
   browserLoginOrigin?: string
-  protocolVersion: 1
+  protocolVersion: typeof PROTOCOL_VERSION
   runtime?: NativeRuntimeIdentity
 }
 

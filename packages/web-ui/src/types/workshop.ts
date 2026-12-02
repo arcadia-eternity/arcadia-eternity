@@ -9,7 +9,15 @@ export type WorkshopRequest =
   | { action: 'remove-registry'; registry: string }
   | { action: 'view' | 'refresh'; registry?: string }
   | { action: 'versions'; registry?: string; name: string; expectedSource?: string }
-  | { action: 'install'; registry?: string; name: string; version: string; environmentId?: string }
+  | {
+      action: 'install'
+      registry?: string
+      name: string
+      version: string
+      environmentId?: string
+      expectedSource?: string
+    }
+  | { action: 'update-official'; version: string }
 
 export interface WorkshopRevokedInstall {
   packageId: string

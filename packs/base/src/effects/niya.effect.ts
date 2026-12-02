@@ -10,6 +10,7 @@ import {
 import { effectGroup, type EffectLoadingContext } from '@arcadia-eternity/battle/effect-loading'
 import { skillDamageBonus, physicalOrSpecialDamage } from './damage-conditions'
 import { activeOpponentMarks, requireMark } from './mark-queries'
+import { opponentCanBeFrostbitten } from './status-targets'
 
 const ANFU = 'mark_anfu'
 const DONGSHANG = 'mark_dongshang'
@@ -57,7 +58,11 @@ export class NiyaEffects {
       effect_skill_add_mark_opponent_dongshang_if_anfu: {
         triggers: [EffectTrigger.OnHit],
         priority: 0,
-        when: conditions.all(conditions.selfUsesSkill, ctx => ctx.read(opponentHasAnfu) === true),
+        when: conditions.all(
+          conditions.selfUsesSkill,
+          opponentCanBeFrostbitten,
+          ctx => ctx.read(opponentHasAnfu) === true,
+        ),
         apply: targets.opponentActive.apply(ops.addMark(dongshang)),
       },
       effect_skill_add_mark_opponent_xinlingzhiyue_if_first_skill: {

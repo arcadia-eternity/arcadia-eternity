@@ -1,3 +1,4 @@
+import { environmentPaths, PROTOCOL_VERSION } from '@arcadia-eternity/protocol'
 import { validateEnvironmentRules } from '@arcadia-eternity/content-sdk/environment-rules'
 import {
   resolveSkillParameters,
@@ -115,7 +116,7 @@ export function validateMetadataTree(value: unknown): void {
 export function validateEnvironmentDescriptor(value: unknown): asserts value is ServerEnvironmentDescriptor {
   validateMetadataTree(value)
   const descriptor = value as ServerEnvironmentDescriptor
-  if (descriptor?.protocolVersion !== 1 || descriptor?.runtime?.kind !== 'native-v4')
+  if (descriptor?.protocolVersion !== PROTOCOL_VERSION || descriptor?.runtime?.kind !== 'native-v4')
     throw new Error('服务器环境协议不兼容')
   if (descriptor.environmentId !== undefined && !identifier(descriptor.environmentId)) invalid()
   if (
@@ -188,8 +189,7 @@ export function validateEnvironmentDescriptor(value: unknown): asserts value is 
     const key = `${item.projectId}/${item.id}/${item.variant}`
     if (resources.has(key)) invalid()
     resources.add(key)
-    if (item.url !== `/api/v1/environments/${descriptor.id}/assets/${item.sha256}`)
-      throw new Error('服务器展示资源地址无效')
+    if (item.url !== environmentPaths.asset(descriptor.id, item.sha256)) throw new Error('服务器展示资源地址无效')
   }
   const remote = new Set<string>()
   for (const item of descriptor.remoteResources ?? []) {

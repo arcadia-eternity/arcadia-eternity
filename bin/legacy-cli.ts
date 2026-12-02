@@ -1,3 +1,4 @@
+import { PROTOCOL_VERSION } from '@arcadia-eternity/protocol'
 import dotenv from 'dotenv'
 import { program } from 'commander'
 import path from 'path'
@@ -68,7 +69,7 @@ program
       const infoResponse = await fetch(new URL('server-info', apiUrl))
       if (!infoResponse.ok) throw new Error(`读取服务器能力失败：HTTP ${infoResponse.status}`)
       const info = (await infoResponse.json()) as ServerInfo
-      if (info.protocolVersion !== 1 || !info.runtime) throw new Error('服务器协议或原生对战版本不兼容')
+      if (info.protocolVersion !== PROTOCOL_VERSION || !info.runtime) throw new Error('服务器协议或原生对战版本不兼容')
       const sessionResponse = await fetch(new URL('sessions', apiUrl), {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },

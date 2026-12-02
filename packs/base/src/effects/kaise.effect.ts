@@ -11,6 +11,7 @@ import {
 } from '@arcadia-eternity/battle/authoring'
 import { effectGroup, type EffectLoadingContext } from '@arcadia-eternity/battle/effect-loading'
 import { activeOpponentMarks, requireMark } from './mark-queries'
+import { canBeBurned } from './status-targets'
 
 const BURN = 'mark_shaoshang'
 const CONFUSION = 'mark_hunmi'
@@ -48,7 +49,7 @@ export class KaiseEffects {
     const confusion = requireMark(marks, CONFUSION)
     const flame = requireMark(marks, FLAME)
 
-    const burnTarget = targets.opponentActive.apply(ops.addMark(burn))
+    const burnTarget = targets.opponentActive.where(canBeBurned).apply(ops.addMark(burn))
     const confuseTarget = targets.opponentActive.apply(ops.addMark(confusion))
     const flameTarget = targets.opponentActive.apply(ops.addMark(flame, { stack: 1 }))
 
@@ -81,14 +82,20 @@ export class KaiseEffects {
       },
       effect_skill_add_mark_opponent_shaoshang_in_field_yanre: hotSecondary(100, burnTarget),
       effect_skill_add_mark_opponent_huomiao_1_in_field_yanre: hotSecondary(100, flameTarget),
-      effect_skill_add_mark_opponent_shaoshang_10_percent_any_element: secondaryHit(10, burnTarget),
+      effect_skill_add_mark_opponent_shaoshang_10_percent_any_element: secondaryHit(
+        10,
+        targets.opponentActive.apply(ops.addMark(burn)),
+      ),
       effect_skill_add_power_30_in_field_yanre: {
         triggers: [EffectTrigger.AfterUseSkillCheck],
         priority: 0,
         when: conditions.all(conditions.selfUsesSkill, hotActive),
         apply: contexts.skillUse.apply(ops.addPower(30)),
       },
-      effect_skill_add_mark_opponent_shaoshang_15_percent_any_element: secondaryHit(15, burnTarget),
+      effect_skill_add_mark_opponent_shaoshang_15_percent_any_element: secondaryHit(
+        15,
+        targets.opponentActive.apply(ops.addMark(burn)),
+      ),
       effect_skill_add_mark_opponent_hunmi_in_field_yanre: hotSecondary(100, confuseTarget),
     })
   }

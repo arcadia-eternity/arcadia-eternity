@@ -1,3 +1,4 @@
+import { PROTOCOL_VERSION } from '@arcadia-eternity/protocol'
 import { randomBytes } from 'node:crypto'
 import { nanoid } from 'nanoid'
 import type { LocalProfile, ServerInfo, ServerPrincipal, ServerSession } from '@arcadia-eternity/protocol'
@@ -86,7 +87,7 @@ export class SessionRegistry {
       serverId: this.serverId,
       bootId: this.bootId,
       authModes: this.accountProvider || this.accountEnabled ? ['guest', 'account'] : ['guest'],
-      protocolVersion: 1,
+      protocolVersion: PROTOCOL_VERSION,
     }
   }
 

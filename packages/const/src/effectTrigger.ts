@@ -62,6 +62,8 @@ export enum EffectTrigger {
 
   /** 处理添加印记的请求时触发，可读取目标、印记原型、层数与持续时间。 */
   OnBeforeAddMark = 'OnBeforeAddMark',
+  /** 仅询问待接收印记自身的效果；添加和转移均在提交前执行。 */
+  OnCheckMarkTarget = 'OnCheckMarkTarget',
   /** 新印记创建后向相关效果广播，在该印记自己的 OnMarkCreated 之后触发。 */
   OnAnyMarkAdded = 'OnAnyMarkAdded',
   /** 印记被移除前广播，此时仍可读取原持有者。 */

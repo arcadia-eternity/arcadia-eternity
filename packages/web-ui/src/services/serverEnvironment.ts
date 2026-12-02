@@ -1,3 +1,4 @@
+import { environmentPaths, PROTOCOL_VERSION, type ServerEnvironmentCatalog } from '@arcadia-eternity/protocol'
 import { registerMediaEnvironment } from './mediaRegistry'
 import { METADATA_MAX_BYTES, publicHttpUrl, readResourceBytes } from './resourceTransport'
 import {
@@ -43,12 +44,12 @@ export async function listServerEnvironments(
   request: typeof fetch = fetch,
   signal?: AbortSignal,
 ): Promise<ServerEnvironmentDescriptor[]> {
-  const catalog = await readEnvironmentJson<{ protocolVersion: number; environments: ServerEnvironmentDescriptor[] }>(
-    `${environmentServerUrl(server)}/api/v1/environments`,
+  const catalog = await readEnvironmentJson<ServerEnvironmentCatalog>(
+    `${environmentServerUrl(server)}${environmentPaths.catalog}`,
     request,
     signal,
   )
-  if (!catalog || catalog.protocolVersion !== 1 || !Array.isArray(catalog.environments))
+  if (!catalog || catalog.protocolVersion !== PROTOCOL_VERSION || !Array.isArray(catalog.environments))
     throw new Error('服务器环境协议不兼容')
   if (catalog.environments.length > 256) throw new Error('服务器环境数量超过限制')
   for (const item of catalog.environments) validateEnvironmentDescriptor(item)
@@ -66,7 +67,7 @@ export async function readServerEnvironmentContent(
 ): Promise<ServerEnvironmentContent> {
   if (!/^[a-f0-9]{64}$/.test(id)) throw new Error('服务器环境标识无效')
   const content = await readEnvironmentJson<ServerEnvironmentContent>(
-    `${environmentServerUrl(server)}/api/v1/environments/${id}/content`,
+    `${environmentServerUrl(server)}${environmentPaths.content(id)}`,
     request,
     signal,
   )
@@ -169,7 +170,7 @@ export async function prepareServerEnvironment(
     acceptance: {
       environmentId: descriptor.id,
       ...(descriptor.gameplayRevision && { gameplayRevision: descriptor.gameplayRevision }),
-      protocolVersion: 1,
+      protocolVersion: PROTOCOL_VERSION,
       resourceRevision: descriptor.resourceRevision,
       resourcesReady: true,
     },

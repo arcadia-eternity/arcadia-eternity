@@ -10,6 +10,7 @@ import {
 import { effectGroup, type EffectLoadingContext } from '@arcadia-eternity/battle/effect-loading'
 import { nonEffectStrikeDamage, physicalOrSpecialDamage, criticalDamage } from './damage-conditions'
 import { activeOpponentMarks, requireMark } from './mark-queries'
+import { canBeBurned } from './status-targets'
 
 const BURN = 'mark_shaoshang'
 const CONFUSION = 'mark_hunmi'
@@ -28,7 +29,7 @@ export class HuohualiEffects {
     const sparkMark = requireMark(marks, SPARK_MARK)
     const flameBody = requireMark(marks, FLAME_BODY)
 
-    const burnOpponent = targets.opponentActive.apply(ops.addMark(burn))
+    const burnOpponent = targets.opponentActive.where(canBeBurned).apply(ops.addMark(burn))
     const confuseOpponent = targets.opponentActive.apply(ops.addMark(confusion))
 
     return defineEffects({
@@ -108,7 +109,7 @@ export class HuohualiEffects {
         triggers: [EffectTrigger.OnDamage],
         priority: 0,
         when: conditions.all(conditions.ownerIsActive, conditions.selfBeDamaged, conditions.chance(30)),
-        apply: targets.damageOriginPet.apply(ops.addMark(burn)),
+        apply: targets.damageOriginPet.where(canBeBurned).apply(ops.addMark(burn)),
       },
     })
   }

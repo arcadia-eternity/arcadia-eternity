@@ -15,6 +15,7 @@ import {
   type EffectFrame,
 } from '@arcadia-eternity/battle/authoring'
 import { requireMark, ownerHasMark } from './mark-queries'
+import { opponentCanBeBurned } from './status-targets'
 export const generatedConditionalActionDependencies = Object.freeze([
   'mark_dingshizhadan',
   'mark_mabi',
@@ -120,13 +121,10 @@ export class ConditionalActionsGeneratedEffects {
       effect_skill_add_mark_opponent_shaoshang: {
         triggers: [EffectTrigger.OnHit],
         priority: 0,
-        when: conditions.all(
-          conditions.selfUsesSkill,
-          targets.opponentActive.condition((_ctx, pets) => pets[0]?.element !== 'Fire'),
-        ),
+        when: conditions.all(conditions.selfUsesSkill, opponentCanBeBurned),
         apply: actions.sequence(
           actions.choose(
-            targets.opponentActive.condition((_ctx, pets) => pets[0]?.element !== 'Fire'),
+            opponentCanBeBurned,
             targets.opponentActive.apply(ops.addMark(resolved.get('mark_shaoshang')!)),
           ),
         ),
@@ -142,11 +140,11 @@ export class ConditionalActionsGeneratedEffects {
           when: conditions.all(
             conditions.selfUsesSkill,
             conditions.all(conditions.selfUsesSkill, conditions.chance(parameters.condition_1_1_percent)),
-            targets.opponentActive.condition((_ctx, pets) => pets[0]?.element !== 'Fire'),
+            opponentCanBeBurned,
           ),
           apply: actions.sequence(
             actions.choose(
-              targets.opponentActive.condition((_ctx, pets) => pets[0]?.element !== 'Fire'),
+              opponentCanBeBurned,
               targets.opponentActive.apply(ops.addMark(resolved.get('mark_shaoshang')!)),
             ),
           ),
@@ -163,11 +161,11 @@ export class ConditionalActionsGeneratedEffects {
           when: conditions.all(
             conditions.selfUsesSkill,
             conditions.chance(parameters.condition_1_percent),
-            targets.opponentActive.condition((_ctx, pets) => pets[0]?.element !== 'Fire'),
+            opponentCanBeBurned,
           ),
           apply: actions.sequence(
             actions.choose(
-              targets.opponentActive.condition((_ctx, pets) => pets[0]?.element !== 'Fire'),
+              opponentCanBeBurned,
               targets.opponentActive.apply(ops.addMark(resolved.get('mark_shaoshang')!)),
             ),
           ),
@@ -184,11 +182,11 @@ export class ConditionalActionsGeneratedEffects {
           when: conditions.all(
             conditions.selfUsesSkill,
             conditions.chance(parameters.condition_1_percent),
-            targets.opponentActive.condition((_ctx, pets) => pets[0]?.element !== 'Fire'),
+            opponentCanBeBurned,
           ),
           apply: actions.sequence(
             actions.choose(
-              targets.opponentActive.condition((_ctx, pets) => pets[0]?.element !== 'Fire'),
+              opponentCanBeBurned,
               targets.opponentActive.apply(ops.addMark(resolved.get('mark_shaoshang')!)),
             ),
           ),
@@ -205,11 +203,11 @@ export class ConditionalActionsGeneratedEffects {
           when: conditions.all(
             conditions.selfUsesSkill,
             conditions.chance(parameters.condition_1_percent),
-            targets.opponentActive.condition((_ctx, pets) => pets[0]?.element !== 'Fire'),
+            opponentCanBeBurned,
           ),
           apply: actions.sequence(
             actions.choose(
-              targets.opponentActive.condition((_ctx, pets) => pets[0]?.element !== 'Fire'),
+              opponentCanBeBurned,
               targets.opponentActive.apply(ops.addMark(resolved.get('mark_shaoshang')!)),
             ),
           ),
@@ -226,11 +224,11 @@ export class ConditionalActionsGeneratedEffects {
           when: conditions.all(
             conditions.selfUsesSkill,
             conditions.all(conditions.selfUsesSkill, conditions.chance(parameters.condition_1_1_percent)),
-            targets.opponentActive.condition((_ctx, pets) => pets[0]?.element !== 'Fire'),
+            opponentCanBeBurned,
           ),
           apply: actions.sequence(
             actions.choose(
-              targets.opponentActive.condition((_ctx, pets) => pets[0]?.element !== 'Fire'),
+              opponentCanBeBurned,
               targets.opponentActive.apply(ops.addMark(resolved.get('mark_shaoshang')!)),
             ),
           ),
@@ -250,12 +248,12 @@ export class ConditionalActionsGeneratedEffects {
           parameters,
           when: conditions.all(
             conditions.selfUsesSkill,
-            targets.opponentActive.condition((_ctx, pets) => pets[0]?.element !== 'Fire'),
+            opponentCanBeBurned,
             conditions.chance(parameters.condition_2_percent),
           ),
           apply: actions.sequence(
             actions.choose(
-              targets.opponentActive.condition((_ctx, pets) => pets[0]?.element !== 'Fire'),
+              opponentCanBeBurned,
               targets.opponentActive.apply(ops.addMark(resolved.get('mark_shaoshang')!)),
             ),
           ),
@@ -271,12 +269,12 @@ export class ConditionalActionsGeneratedEffects {
           parameters,
           when: conditions.all(
             conditions.selfUsesSkill,
-            targets.opponentActive.condition((_ctx, pets) => pets[0]?.element !== 'Fire'),
+            opponentCanBeBurned,
             conditions.chance(parameters.condition_2_percent),
           ),
           apply: actions.sequence(
             actions.choose(
-              targets.opponentActive.condition((_ctx, pets) => pets[0]?.element !== 'Fire'),
+              opponentCanBeBurned,
               targets.opponentActive.apply(ops.addMark(resolved.get('mark_shaoshang')!)),
             ),
           ),
@@ -297,7 +295,7 @@ export class ConditionalActionsGeneratedEffects {
         }),
         apply: actions.sequence(
           actions.choose(
-            targets.opponentActive.condition((_ctx, pets) => pets[0]?.element !== 'Fire'),
+            opponentCanBeBurned,
             targets.opponentActive.apply(ops.addMark(resolved.get('mark_shaoshang')!)),
           ),
         ),

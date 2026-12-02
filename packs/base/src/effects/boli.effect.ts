@@ -11,6 +11,7 @@ import {
 } from '@arcadia-eternity/battle/authoring'
 import { effectGroup, type EffectLoadingContext } from '@arcadia-eternity/battle/effect-loading'
 import { activeOpponentMarks, requireMark } from './mark-queries'
+import { opponentCanBeFrostbitten } from './status-targets'
 
 const FEAR = 'mark_haipa'
 const CONFUSE = 'mark_hunmi'
@@ -37,15 +38,6 @@ function powerWhen(condition: Condition, multiplier: number) {
     priority: 0,
     when: conditions.all(conditions.selfUsesSkill, condition),
     apply: contexts.skillUse.apply(ops.amplifyPower(multiplier)),
-  }
-}
-
-function secondaryStatus(markId: Parameters<typeof ops.addMark>[0], percent: number) {
-  return {
-    triggers: [EffectTrigger.OnHit] as const,
-    priority: 0,
-    when: conditions.all(conditions.selfUsesSkill, conditions.chance(percent)),
-    apply: targets.opponentActive.apply(ops.addMark(markId)),
   }
 }
 
@@ -101,7 +93,12 @@ export class BoliEffects {
         when: conditions.selfUsesSkill,
         apply: targets.opponentActive.apply(ops.addMark(ancestor)),
       },
-      effect_skill_add_mark_opponent_dongshang_50_percent: secondaryStatus(frostbite, 50),
+      effect_skill_add_mark_opponent_dongshang_50_percent: {
+        triggers: [EffectTrigger.OnHit],
+        priority: 0,
+        when: conditions.all(conditions.selfUsesSkill, opponentCanBeFrostbitten, conditions.chance(50)),
+        apply: targets.opponentActive.apply(ops.addMark(frostbite)),
+      },
       effect_skill_heal_self_60_90_120_by_hp_ratio: {
         triggers: [EffectTrigger.AfterUseSkillCheck],
         priority: 0,
