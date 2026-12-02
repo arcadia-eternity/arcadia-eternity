@@ -28,6 +28,7 @@ declare module 'vue' {
     ConnectionStatus: typeof import('./src/components/ConnectionStatus.vue')['default']
     ContextMenu: typeof import('./src/components/ContextMenu.vue')['default']
     DamageDisplay: typeof import('./src/components/battle/DamageDisplay.vue')['default']
+    DexBackLink: typeof import('./src/components/dex/DexBackLink.vue')['default']
     DexCard: typeof import('./src/components/dex/DexCard.vue')['default']
     DexNavigation: typeof import('./src/components/dex/DexNavigation.vue')['default']
     DexSearch: typeof import('./src/components/dex/DexSearch.vue')['default']

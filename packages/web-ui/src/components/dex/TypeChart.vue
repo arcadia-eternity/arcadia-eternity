@@ -1,7 +1,7 @@
 <template>
-  <div>
+  <div class="bg-slate-50 p-3 text-slate-900 sm:p-4">
     <!-- 桌面端图例 -->
-    <div class="hidden md:block mb-8 bg-slate-800/40 backdrop-blur-sm border border-slate-700 rounded-lg p-4 sm:p-6">
+    <div class="hidden md:block mb-8 bg-slate-800 border border-slate-700 rounded-lg p-4 sm:p-6">
       <h2 class="text-lg sm:text-xl font-bold text-white mb-4">
         {{ i18next.t('dex.typeChartDetail.legend', { ns: 'webui' }) }}
       </h2>
@@ -41,123 +41,38 @@
       </div>
     </div>
 
-    <!-- 移动端交互式视图 -->
-    <div class="block md:hidden h-full">
-      <div class="flex flex-row gap-3 h-full">
-        <!-- 左侧竖长条属性选择器 -->
-        <div
-          class="w-16 flex-shrink-0 bg-slate-800/40 backdrop-blur-sm border border-slate-700 rounded-lg p-2 flex flex-col"
+    <div class="space-y-4 md:hidden">
+      <div class="flex flex-wrap items-center gap-2">
+        <select v-model="viewMode" aria-label="查询方向" class="rounded-md border border-slate-300 bg-white p-2">
+          <option value="attack">攻击属性</option>
+          <option value="defense">防御属性</option>
+        </select>
+        <select v-model="selectedElement" aria-label="属性" class="rounded-md border border-slate-300 bg-white p-2">
+          <option v-for="element in elements" :key="element" :value="element">{{ getElementName(element) }}</option>
+        </select>
+      </div>
+      <div class="grid grid-cols-3 gap-2 sm:grid-cols-5">
+        <button
+          v-for="target in elements"
+          :key="target"
+          type="button"
+          class="flex flex-col items-center gap-1 rounded-md border border-slate-200 bg-white p-2"
+          @click="showEffectivenessDetail(...matchup(target))"
         >
-          <!-- 模式切换 -->
-          <div class="flex items-center justify-between mb-2">
-            <span class="text-xs text-white font-medium">{{ viewMode === 'attack' ? '攻击' : '防御' }}</span>
-            <button
-              :class="[
-                'relative inline-flex h-4 w-7 items-center rounded-full transition-all duration-200 text-xs',
-                viewMode === 'attack' ? 'bg-blue-500' : 'bg-green-500',
-              ]"
-              @click="viewMode = viewMode === 'attack' ? 'defense' : 'attack'"
-            >
-              <span
-                :class="[
-                  'inline-block h-2 w-2 transform rounded-full bg-white transition-all duration-200',
-                  viewMode === 'attack' ? 'translate-x-0.5' : 'translate-x-3.5',
-                ]"
-              />
-            </button>
-          </div>
-
-          <!-- 竖长条属性列表 -->
-          <div class="space-y-1 flex-1 overflow-y-auto">
-            <button
-              v-for="element in elements"
-              :key="`selector-${element}`"
-              :class="[
-                'flex items-center justify-center w-full p-1 rounded transition-all',
-                selectedElement === element
-                  ? viewMode === 'attack'
-                    ? 'bg-blue-500'
-                    : 'bg-green-500'
-                  : 'bg-slate-700/30 hover:bg-slate-600/30',
-              ]"
-              @click="selectedElement = element"
-            >
-              <ElementIcon :element="element" class="w-6 h-6" />
-            </button>
-          </div>
-
-          <!-- 简化图例 -->
-          <div class="mt-3 pt-3 border-t border-slate-600 flex-shrink-0">
-            <div class="grid grid-cols-2 gap-1 text-xs">
-              <div class="flex items-center space-x-1">
-                <div class="w-2 h-2 bg-red-500 rounded"></div>
-                <span class="text-white">2×</span>
-              </div>
-              <div class="flex items-center space-x-1">
-                <div class="w-2 h-2 bg-orange-500 rounded"></div>
-                <span class="text-white">1¼×</span>
-              </div>
-              <div class="flex items-center space-x-1">
-                <div class="w-2 h-2 bg-gray-500 rounded"></div>
-                <span class="text-white">1×</span>
-              </div>
-              <div class="flex items-center space-x-1">
-                <div class="w-2 h-2 bg-blue-500 rounded"></div>
-                <span class="text-white">¾×</span>
-              </div>
-              <div class="flex items-center space-x-1">
-                <div class="w-2 h-2 bg-green-500 rounded"></div>
-                <span class="text-white">½×</span>
-              </div>
-              <div class="flex items-center space-x-1">
-                <div class="w-2 h-2 bg-black rounded border border-gray-600"></div>
-                <span class="text-white">0×</span>
-              </div>
-            </div>
-          </div>
-        </div>
-
-        <!-- 右侧效果展示 -->
-        <div
-          class="flex-1 min-w-0 bg-slate-800/40 backdrop-blur-sm border border-slate-700 rounded-lg p-2 flex items-center justify-center"
-        >
-          <div class="grid grid-cols-5 gap-1 w-full max-w-xs">
-            <div
-              v-for="targetElement in elements"
-              :key="`result-${selectedElement}-${targetElement}`"
-              :class="[
-                'flex flex-col items-center justify-center p-2 rounded cursor-pointer transition-all hover:scale-105 aspect-square',
-                viewMode === 'attack'
-                  ? getEffectivenessColor(selectedElement, targetElement)
-                  : getEffectivenessColor(targetElement, selectedElement),
-              ]"
-              @click="
-                viewMode === 'attack'
-                  ? showEffectivenessDetail(selectedElement, targetElement)
-                  : showEffectivenessDetail(targetElement, selectedElement)
-              "
-            >
-              <ElementIcon :element="targetElement" class="w-6 h-6 mb-1" />
-              <span class="text-white font-bold text-xs">
-                {{
-                  viewMode === 'attack'
-                    ? formatEffectiveness(getEffectiveness(selectedElement, targetElement))
-                    : formatEffectiveness(getEffectiveness(targetElement, selectedElement))
-                }}
-              </span>
-            </div>
-          </div>
-        </div>
+          <ElementIcon :element="target" class="size-6" />
+          <span class="text-sm">{{ getElementName(target) }}</span>
+          <span class="rounded px-2 font-mono text-sm text-white" :class="getEffectivenessColor(...matchup(target))"
+            >{{ getEffectiveness(...matchup(target)) }}×</span
+          >
+        </button>
       </div>
     </div>
 
     <!-- 桌面端完整表格 -->
-    <div
-      class="hidden md:block bg-slate-800/40 backdrop-blur-sm border border-slate-700 rounded-lg p-6 overflow-x-auto"
-    >
-      <div class="min-w-max">
+    <div class="hidden md:block bg-slate-800 border border-slate-700 rounded-lg p-6 overflow-x-auto">
+      <div class="min-w-max" :style="{ '--columns': elements.length + 1 }">
         <!-- 表头 -->
-        <div class="grid grid-cols-24 gap-1 mb-2">
+        <div class="grid chart-row gap-1 mb-2">
           <!-- 左上角空白 -->
           <div class="col-span-1"></div>
           <!-- 防御属性标题 -->
@@ -171,7 +86,7 @@
         </div>
 
         <!-- 表格内容 -->
-        <div v-for="attackingElement in elements" :key="`row-${attackingElement}`" class="grid grid-cols-24 gap-1 mb-1">
+        <div v-for="attackingElement in elements" :key="`row-${attackingElement}`" class="grid chart-row gap-1 mb-1">
           <!-- 攻击属性标题 -->
           <div class="flex items-center justify-center p-2 bg-slate-700/50 rounded text-xs font-medium text-white">
             <ElementIcon :element="attackingElement" class="w-4 h-4" />
@@ -256,6 +171,10 @@ watch(
   { immediate: true },
 )
 
+function matchup(target: Element): [Element, Element] {
+  return viewMode.value === 'attack' ? [selectedElement.value, target] : [target, selectedElement.value]
+}
+
 // 选中的效果详情
 const selectedEffectiveness = ref<{
   attacking: Element
@@ -309,7 +228,7 @@ function showEffectivenessDetail(attacking: Element, defending: Element) {
 </script>
 
 <style scoped>
-.grid-cols-24 {
-  grid-template-columns: repeat(24, minmax(0, 1fr));
+.chart-row {
+  grid-template-columns: repeat(var(--columns), minmax(2.25rem, 1fr));
 }
 </style>
