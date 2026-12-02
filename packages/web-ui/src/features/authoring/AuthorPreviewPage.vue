@@ -882,13 +882,6 @@ onBeforeUnmount(() => {
   gap: 8px;
   font-size: 12px;
 }
-.debug-setup :is(input, select, textarea) {
-  border: 1px solid #cbd5e1;
-  border-radius: 6px;
-  padding: 7px 9px;
-  background: white;
-  min-width: 0;
-}
 .debug-setup .danger {
   color: #b42318;
   margin-left: auto;
@@ -943,9 +936,6 @@ onBeforeUnmount(() => {
   }
   .debug-setup label {
     flex-wrap: wrap;
-  }
-  .debug-setup label :is(input, select) {
-    max-width: 100%;
   }
 }
 </style>
