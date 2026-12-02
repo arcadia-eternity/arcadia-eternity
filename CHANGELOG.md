@@ -1,5 +1,29 @@
 # Changelog
 
+## [6.3.0](https://github.com/arcadia-eternity/arcadia-eternity/compare/arcadia-eternity-v6.2.0...arcadia-eternity-v6.3.0) (2026-12-02)
+
+
+### ✨ Features
+
+* **base:** recreate Seer 2 pets from entries 200 through 300 ([a436198](https://github.com/arcadia-eternity/arcadia-eternity/commit/a4361988d7e8c313e979dadb4249126e12958cb4))
+* **battle:** support follow-up skill casts for Forecast ([aed0d0a](https://github.com/arcadia-eternity/arcadia-eternity/commit/aed0d0a02ad315ac3059e5ece5a7710303da7681))
+
+
+### 🐛 Bug Fixes
+
+* **base:** align battle descriptions with repair-server text and implemented effects ([14ca5fd](https://github.com/arcadia-eternity/arcadia-eternity/commit/14ca5fdac5fadbadae0d7691c0cce33b250ed0b5))
+* **base:** consolidate shared skill variants ([925d922](https://github.com/arcadia-eternity/arcadia-eternity/commit/925d922f87116ce5617b7328fe7e3b7c902bacfe))
+* **web-ui:** wait for the active skill animation before recasting ([2f7a011](https://github.com/arcadia-eternity/arcadia-eternity/commit/2f7a0117227ca0adee5a960baff6fc1712e2da50))
+
+
+### ♻️ Code Refactoring
+
+* **base:** keep consecutive flying history on the ability instance ([dac1eb6](https://github.com/arcadia-eternity/arcadia-eternity/commit/dac1eb6bc65372ab04927dfed1061af9e88f2041))
+* **base:** organize content by species family and share media resources ([839760e](https://github.com/arcadia-eternity/arcadia-eternity/commit/839760ee214c9e539cd8bdd0dc0bf03ef4ea074c))
+* **base:** organize effects by series and share battle mechanics ([6a0bbd7](https://github.com/arcadia-eternity/arcadia-eternity/commit/6a0bbd7f48cbef1abf9314a1a8cc47703bea7d0c))
+* **battle:** keep previous miss history on skill instances ([aae9e97](https://github.com/arcadia-eternity/arcadia-eternity/commit/aae9e974cf1c4abf2bde8b38c6c4c6c14fa7c707))
+* **battle:** store consecutive skill uses on skill instances ([aca93dc](https://github.com/arcadia-eternity/arcadia-eternity/commit/aca93dcac4aad96de468eaa9f386f0dd5d909a52))
+
 ## [6.2.0](https://github.com/arcadia-eternity/arcadia-eternity/compare/arcadia-eternity-v6.1.0...arcadia-eternity-v6.2.0) (2026-12-01)
 
 
