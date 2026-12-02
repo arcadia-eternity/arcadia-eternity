@@ -1,0 +1,102 @@
+# yaml-language-server: $schema=../../../../../packages/schema/schema/presentation.schema.json
+- id: species.pet_dianyite
+  target:
+    kind: species
+    id: pet_dianyite
+  icon: icon:pet_dianyite
+  portrait: portrait:pet_dianyite
+  battle:
+    renderer: seer2-swf
+    source: swf:pet_dianyite
+    fallback: portrait:pet_dianyite
+  cry: petSound:num:93
+- id: skills.skill_jingdianmaichong
+  target:
+    kind: skills
+    id: skill_jingdianmaichong
+  sfx: skillSound:01_2_001
+  vfx: skillVfx:08_2_001
+- id: skills.skill_xunleiqie
+  target:
+    kind: skills
+    id: skill_xunleiqie
+  sfx: skillSound:01_1_002
+  vfx: skillVfx:08_1_002
+- id: skills.skill_jidiantushan
+  target:
+    kind: skills
+    id: skill_jidiantushan
+  sfx: skillSound:01_1_003
+  vfx: skillVfx:08_1_003
+- id: skills.skill_bairen
+  target:
+    kind: skills
+    id: skill_bairen
+  sfx: skillSound:01_1_001
+  vfx: skillVfx:08_1_001
+- id: skills.skill_diancizhixing
+  target:
+    kind: skills
+    id: skill_diancizhixing
+  sfx: skillSound:01_1_002
+  vfx: skillVfx:08_1_002
+- id: skills.skill_shandianwaiyi
+  target:
+    kind: skills
+    id: skill_shandianwaiyi
+  sfx: skillSound:01_3_002
+  vfx: skillVfx:08_3_002
+- id: skills.skill_shandianxingguangzhan
+  target:
+    kind: skills
+    id: skill_shandianxingguangzhan
+  sfx: skill:skill_shandianxingguangzhan
+  vfx: skillVfx:08_1_001
+- id: skills.skill_dianzhilingyu
+  target:
+    kind: skills
+    id: skill_dianzhilingyu
+  sfx: skillSound:01_3_001
+  vfx: skillVfx:08_3_001
+- id: skills.skill_tianleishan
+  target:
+    kind: skills
+    id: skill_tianleishan
+  sfx: skillSound:01_1_002
+  vfx: skillVfx:08_1_002
+- id: skills.skill_shanyue
+  target:
+    kind: skills
+    id: skill_shanyue
+  sfx: skillSound:01_3_003
+  vfx: skillVfx:08_3_003
+- id: marks.mark_dianhe
+  target:
+    kind: marks
+    id: mark_dianhe
+  icon: mark:mark_dianhe
+- id: marks.mark_dianzhilingyu
+  target:
+    kind: marks
+    id: mark_dianzhilingyu
+  icon: mark:mark_dianzhilingyu
+- id: marks.mark_diancilingyu
+  target:
+    kind: marks
+    id: mark_diancilingyu
+  icon: mark:mark_diancilingyu
+- id: marks.mark_shandianwaiyi
+  target:
+    kind: marks
+    id: mark_shandianwaiyi
+  icon: mark:mark_shandianwaiyi
+- id: marks.mark_ability_zhiming
+  target:
+    kind: marks
+    id: mark_ability_zhiming
+  icon: mark:default-ability
+- id: marks.mark_emblem_dianhe
+  target:
+    kind: marks
+    id: mark_emblem_dianhe
+  icon: mark:default-emblem

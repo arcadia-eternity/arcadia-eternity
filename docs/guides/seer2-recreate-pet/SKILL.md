@@ -40,16 +40,16 @@ description: 根据任务提供的资料，将赛尔号2精灵、技能、特性
 
 ### 主仓库 base（仅在任务指定时）
 
-先查看 `packs/base/pack.json`、`packs/base/content-groups.yaml`、当前格式文档和相近精灵。种族与专属效果单独存放，技能、印记、翻译和资源按现有公共表组织：
+先查看 `packs/base/pack.json`、`packs/base/content-groups.yaml`、当前格式文档和相近精灵。先按系列查找种族、专属技能、印记和表现，跨系列定义见 `data/shared/`。
 
 | 内容       | 默认位置（相对 `packs/base/`）                                               | 职责                                                                     |
 | ---------- | ---------------------------------------------------------------------------- | ------------------------------------------------------------------------ |
 | 种族       | `data/groups/<group>/species.*.yaml`                                         | 种族值、学习列表、特性与纹章引用；沿用当前文件编号约定，不照抄实验的序号 |
-| 技能       | `data/skill.yaml`                                                            | 分类、威力、命中、怒气、目标与效果 ID                                    |
-| 印记       | `data/mark.yaml`、`mark_ability.yaml`、`mark_emblem.yaml`                    | 状态、特性、纹章定义及持续、叠加、换场规则                               |
+| 技能       | `data/groups/<group>/skills.yaml`                                            | 分类、威力、命中、怒气、目标与效果 ID                                    |
+| 印记       | `data/groups/<group>/marks.yaml`                                             | 状态、特性、纹章定义及持续、叠加、换场规则                               |
 | 专属效果   | `src/effects/<pet-or-group>.ts`                                              | 集中维护该精灵或分组的原生 TypeScript 效果                               |
 | 文本       | `locales/zh-CN/` 下对应的 species、skill、mark、mark_ability、mark_emblem 表 | 名称和描述                                                               |
-| 表现与资源 | `data/presentations/main.yaml`、`data/resources/main.yaml`                   | 表现绑定与资源地址；核实当前 manifest，玩法记录不写资源路径              |
+| 表现与资源 | `data/{presentations,resources}/groups/<group>.yaml`                         | 表现绑定与资源地址；核实当前 manifest，玩法记录不写资源路径              |
 | 专项测试   | 仓库 `packages/battle/test/engine/<pet-or-group>.test.ts`                    | 该精灵的新机制及关键联动                                                 |
 
 同名技能和印记先核对机制，机制一致时沿用已有 ID。同名技能的属性、分类、威力、怒气、命中、目标、次数和效果一致时，各精灵的学习表直接引用同一个技能 ID。仅音效或动画不同也优先共享技能；沿用公共表现，或使用已有的按精灵区分表现的绑定。专属效果遵循 `defineEffect` 的 triggers/apply 和 SDK 契约，优先参照已验证的 authored 效果；不要为集中到一个文件而复制公共机制。修改生成文件前追查生成来源，不恢复 DSL、Rule Graph 或 V2 实现。

@@ -1,0 +1,45 @@
+# yaml-language-server: $schema=../../../../../packages/schema/schema/mark.schema.json
+# @metaType mark
+# @version 1.0.0
+- id: mark_qianggong
+  config:
+    persistent: true
+    stackable: true
+    stackStrategy: stack
+    destroyable: true
+    duration: -1
+    keepOnSwitchOut: false
+    maxStacks: 3
+  effect:
+    - effect_mark_add_atk_stack_x35
+- id: mark_yurenfantan
+  config:
+    duration: 5
+    persistent: false
+    maxStacks: 1
+    stackable: true
+    stackStrategy: refresh
+    destroyable: true
+    keepOnSwitchOut: false
+  effect:
+    - effect_mark_fantan_reflect_damage_1_3
+- id: mark_ability_yuren
+  config:
+    persistent: true
+    stackable: false
+    stackStrategy: extend
+    destroyable: false
+    keepOnSwitchOut: true
+  tags: [ability]
+  effect:
+    - effect_ability_add_damage_40_if_using_yutu_skill
+- id: mark_emblem_yuren
+  config:
+    persistent: true
+    stackable: false
+    stackStrategy: extend
+    destroyable: true
+    keepOnSwitchOut: true
+  tags: [emblem]
+  effect:
+    - effect_emblem_yuren_dealdamage_on_physical_skill

@@ -1,0 +1,52 @@
+# yaml-language-server: $schema=../../../../../packages/schema/schema/mark.schema.json
+# @metaType mark
+# @version 1.0.0
+- id: mark_guangzhidun
+  config:
+    durationClock: { kind: globalRound }
+    duration: 1
+    keepOnSwitchOut: false
+    maxStacks: 1
+    persistent: false
+  effect:
+    - effect_mark_reduce_next_skill_damage_50_percent
+    - effect_mark_reflect_prevented_attack_damage
+- id: mark_huixuanguangren
+  config:
+    duration: -1
+    keepOnSwitchOut: false
+    maxStacks: 1
+    persistent: true
+  effect:
+    - effect_mark_double_huixuanguangren_power_and_consume
+- id: mark_guangxiansuoding
+  config:
+    durationClock: { kind: petAction, bind: owner }
+    duration: 3
+    keepOnSwitchOut: false
+    maxStacks: 1
+    persistent: false
+  effect:
+    - effect_mark_set_non_status_skills_sure_hit
+- id: mark_ability_mika
+  config:
+    persistent: true
+    stackable: false
+    stackStrategy: extend
+    destroyable: false
+    keepOnSwitchOut: true
+  tags:
+    - ability
+  effect:
+    - effect_ability_add_attack_damage_based_on_ivs
+- id: mark_emblem_mika
+  config:
+    persistent: true
+    stackable: false
+    stackStrategy: extend
+    destroyable: true
+    keepOnSwitchOut: true
+  tags:
+    - emblem
+  effect:
+    - effect_emblem_set_climax_min_type_multiplier_1

@@ -1,0 +1,154 @@
+# yaml-language-server: $schema=../../../../../packages/schema/schema/skill.schema.json
+# @metaType skill
+# @version 1.0.0
+- id: skill_yineng
+  element: Psychic
+  category: Special
+  power: 60
+  rage: 5
+  accuracy: 100
+  target: opponent
+  sureHit: false
+  effect:
+    - effect_skill_reduce_opponent_spd_1_stage_5_percent
+- id: skill_huanlongbo
+  element: Dragon
+  category: Special
+  power: 70
+  rage: 10
+  accuracy: 95
+  target: opponent
+  sureHit: false
+  effect:
+    - effect_skill_double_power_if_opponent_full_hp
+- id: skill_yinengkui
+  element: Psychic
+  category: Status
+  power: 0
+  rage: 15
+  accuracy: 100
+  target: self
+  sureHit: false
+  effect:
+    - effect_skill_add_quarter_damage_reflection_to_self
+- id: skill_yinengyazhi
+  element: Psychic
+  category: Physical
+  power: 85
+  rage: 15
+  accuracy: 95
+  target: opponent
+  sureHit: false
+  effect:
+    - effect_skill_sure_hit_if_opponent_hp_above_three_quarters
+- id: skill_huanlongdaji
+  element: Dragon
+  category: Special
+  power: 90
+  rage: 20
+  accuracy: 95
+  target: opponent
+  sureHit: false
+  effect:
+    - effect_skill_heal_25_percent_damage_dealt
+- id: skill_longzhizhao
+  element: Dragon
+  category: Special
+  power: 95
+  rage: 20
+  accuracy: 95
+  target: opponent
+  sureHit: false
+  effect:
+    - effect_skill_add_damage_45_if_opponent_hp_above_half
+- id: skill_huansan
+  element: Normal
+  category: Status
+  power: 0
+  rage: 10
+  accuracy: 100
+  target: opponent
+  sureHit: false
+  effect:
+    - effect_skill_add_mark_opponent_mingzhongxiajiang_15
+- id: skill_yinengkongju
+  element: Dragon
+  category: Special
+  power: 85
+  rage: 15
+  accuracy: 95
+  target: opponent
+  sureHit: false
+  effect:
+    - effect_skill_reduce_opponent_rage_10_if_hp_below_half
+- id: skill_bubujinbi
+  element: Normal
+  category: Special
+  power: 90
+  rage: 20
+  accuracy: 95
+  target: opponent
+  sureHit: false
+  effect:
+    - effect_skill_sure_crit_if_opponent_hp_below_quarter
+- id: skill_podunchuanji
+  element: Normal
+  category: Physical
+  power: 100
+  rage: 20
+  accuracy: 95
+  target: opponent
+  sureHit: false
+  effect:
+    - effect_skill_ignore_shield_if_opponent_hp_above_quarter
+- id: skill_huanlongxuanmingbo
+  element: Dragon
+  category: Climax
+  power: 165
+  rage: 100
+  accuracy: 100
+  target: opponent
+  sureHit: true
+  effect:
+    - effect_skill_add_mark_opponent_tanhuan_5_percent
+- id: skill_huanlongzhidun
+  element: Dragon
+  category: Status
+  power: 0
+  rage: 20
+  accuracy: 100
+  target: self
+  sureHit: false
+  effect:
+    - effect_skill_raise_def_1_stage
+    - effect_skill_raise_spd_1_stage
+- id: skill_zhuilongsuo
+  element: Dragon
+  category: Special
+  power: 90
+  rage: 25
+  accuracy: 95
+  target: opponent
+  sureHit: false
+  effect:
+    - effect_skill_raise_spe_1_stage_if_opponent_hp_below_three_quarters
+- id: skill_huanlongdeliren
+  element: Psychic
+  category: Physical
+  power: 80
+  rage: 20
+  accuracy: 95
+  target: opponent
+  sureHit: false
+  effect:
+    - effect_skill_double_power_if_opponent_hp_above_half
+- id: skill_huanlongderongyao
+  element: Psychic
+  category: Special
+  power: 95
+  rage: 25
+  accuracy: 95
+  target: opponent
+  sureHit: false
+  effect:
+    - effect_skill_sure_crit_if_opponent_hp_below_half

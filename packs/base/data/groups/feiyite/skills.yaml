@@ -1,0 +1,95 @@
+# yaml-language-server: $schema=../../../../../packages/schema/schema/skill.schema.json
+# @metaType skill
+# @version 1.0.0
+- id: skill_feixuanzhiyu
+  element: Flying
+  category: Special
+  target: opponent
+  power: 70
+  accuracy: 95
+  rage: 10
+  effect:
+    - effect_skill_reduce_opponent_rage_5
+- id: skill_jikongyu
+  element: Flying
+  category: Special
+  target: opponent
+  power: 60
+  accuracy: 95
+  rage: 15
+  priority: 1
+- id: skill_feikongnengliang
+  element: Flying
+  category: Status
+  target: self
+  power: 0
+  accuracy: 100
+  rage: 10
+  effect:
+    - effect_skill_raise_spa_1_stage
+- id: skill_jikongzhan
+  element: Normal
+  category: Physical
+  target: opponent
+  power: 80
+  accuracy: 95
+  rage: 15
+  priority: 1
+- id: skill_feixuanzhen
+  element: Flying
+  category: Special
+  target: opponent
+  power: 100
+  accuracy: 100
+  rage: 20
+  sureHit: true
+  effect:
+    - effect_skill_add_mark_feixuanzhen
+- id: skill_feixuanzhiguang
+  element: Flying
+  category: Special
+  target: opponent
+  power: 95
+  accuracy: 95
+  rage: 20
+  effect:
+    - effect_skill_add_rage_10
+- id: skill_feikongluoxuanzhan
+  element: Flying
+  category: Climax
+  target: opponent
+  power: 170
+  accuracy: 100
+  rage: 100
+  sureHit: true
+  effect:
+    - effect_skill_add_rage_20
+- id: skill_feizhilingyu
+  element: Flying
+  category: Status
+  target: self
+  power: 0
+  accuracy: 100
+  rage: 10
+  effect:
+    - effect_skill_add_mark_feizhilingyu_or_feikonglingyu
+- id: skill_feitianguangren
+  element: Flying
+  category: Special
+  target: opponent
+  power: 50
+  accuracy: 100
+  rage: 20
+  effect:
+    - effect_skill_power_2x_if_has_mark_feizhilingyu_or_feikonglingyu
+    - effect_skill_add_rage_40_if_feikonglingyu
+- id: skill_feikongjingneng
+  element: Flying
+  category: Status
+  target: self
+  power: 0
+  accuracy: 100
+  rage: 20
+  effect:
+    - effect_skill_raise_spa_1_stage
+    - effect_skill_raise_spd_1_stage

@@ -1,0 +1,25 @@
+# yaml-language-server: $schema=../../../../../packages/schema/schema/mark.schema.json
+# @metaType mark
+# @version 1.0.0
+- id: mark_ability_yandi
+  config:
+    persistent: true
+    stackable: false
+    stackStrategy: extend
+    destroyable: false
+    keepOnSwitchOut: true
+  tags: [ability]
+  effect:
+    - effect_ability_immune_exceptional_if_rage_gt_50
+    - effect_ability_keep_rage_at_least_25
+    - effect_ability_set_rage_to_25_if_lower_on_entry
+- id: mark_emblem_yangyan
+  config:
+    persistent: true
+    stackable: false
+    stackStrategy: extend
+    destroyable: true
+    keepOnSwitchOut: true
+  tags: [emblem]
+  effect:
+    - effect_emblem_sure_hit_when_yanre

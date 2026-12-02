@@ -1,0 +1,84 @@
+# yaml-language-server: $schema=../../../../../packages/schema/schema/mark.schema.json
+# @metaType mark
+# @version 1.0.0
+- id: mark_linghunchuqiao
+  effect:
+    - effect_skill_priority_plus_1
+  config:
+    duration: 5
+    persistent: false
+    destroyable: true
+    maxStacks: 1
+    stackable: true
+    stackStrategy: refresh
+    keepOnSwitchOut: false
+- id: mark_xukongdun
+  effect:
+    - effect_mark_block_status_during_initiative_window
+  config:
+    duration: 5
+    persistent: false
+    destroyable: true
+    maxStacks: 1
+    stackable: true
+    stackStrategy: refresh
+    keepOnSwitchOut: false
+- id: mark_guibu
+  effect:
+    - effect_mark_raise_evasion_30_during_counting_round
+  config:
+    duration: 1
+    persistent: false
+    destroyable: true
+    maxStacks: 1
+    stackable: true
+    stackStrategy: refresh
+    keepOnSwitchOut: false
+    durationClock:
+      kind: globalRound
+      start: nextRound
+- id: mark_guhuo
+  effect:
+    - effect_mark_deal_100_damage_on_owner_switch_in_and_consume
+  config:
+    duration: -1
+    persistent: true
+    destroyable: true
+    maxStacks: 1
+    stackable: true
+    stackStrategy: refresh
+    keepOnSwitchOut: true
+    transferOnSwitch: true
+- id: mark_xuwu
+  effect:
+    - effect_mark_halve_physical_damage_during_initiative_window
+  config:
+    duration: 6
+    persistent: false
+    destroyable: true
+    maxStacks: 1
+    stackable: true
+    stackStrategy: refresh
+    keepOnSwitchOut: false
+- id: mark_ability_chuqiao
+  config:
+    persistent: true
+    stackable: false
+    stackStrategy: extend
+    destroyable: false
+    keepOnSwitchOut: true
+  tags:
+    - ability
+  effect:
+    - effect_ability_heal_quarter_or_lower_spa_and_spe_on_initiative_window_expiry
+- id: mark_emblem_huihun
+  config:
+    persistent: true
+    stackable: false
+    stackStrategy: extend
+    destroyable: true
+    keepOnSwitchOut: true
+  tags:
+    - emblem
+  effect:
+    - effect_emblem_amplify_physical_damage_25_percent_with_spa_and_spe_debuffs

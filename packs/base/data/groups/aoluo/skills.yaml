@@ -1,0 +1,166 @@
+# yaml-language-server: $schema=../../../../../packages/schema/schema/skill.schema.json
+# @metaType skill
+# @version 1.0.0
+- id: skill_hutizhishu
+  element: Normal
+  category: Status
+  power: 0
+  rage: 10
+  accuracy: 100
+  target: self
+  sureHit: false
+  effect:
+    - effect_skill_raise_def_1_stage
+- id: skill_fengbaochongji
+  element: Wind
+  category: Special
+  power: 65
+  rage: 10
+  accuracy: 95
+  target: opponent
+  sureHit: false
+  tags:
+    - apply-exclusive-debuff
+  effect:
+    - effect_skill_apply_exclusive_damage_taken_plus_35
+- id: skill_fengbaoleijia
+  element: Wind
+  category: Physical
+  power: 75
+  rage: 15
+  accuracy: 95
+  target: opponent
+  sureHit: false
+  effect:
+    - effect_skill_deal_50_additional_damage_against_exclusive_debuff
+- id: skill_fengbaobaofa
+  element: Wind
+  category: Physical
+  power: 80
+  rage: 15
+  accuracy: 95
+  target: opponent
+  sureHit: false
+  tags:
+    - spend-exclusive-debuff
+  effect:
+    - effect_skill_guarantee_crit_against_exclusive_debuff
+    - effect_skill_remove_target_exclusive_debuff_on_hit
+- id: skill_xuanfengchongji
+  element: Wind
+  category: Special
+  power: 65
+  rage: 10
+  accuracy: 95
+  target: opponent
+  sureHit: false
+  tags:
+    - apply-exclusive-debuff
+  effect:
+    - effect_skill_apply_exclusive_rage_loss_5_per_turn
+- id: skill_xuanfengleijia
+  element: Wind
+  category: Physical
+  power: 90
+  rage: 20
+  accuracy: 95
+  target: opponent
+  sureHit: false
+  effect:
+    - effect_skill_gain_20_rage_against_exclusive_debuff
+- id: skill_xuanfengbaofa
+  element: Wind
+  category: Physical
+  power: 80
+  rage: 20
+  accuracy: 95
+  target: opponent
+  sureHit: false
+  tags:
+    - spend-exclusive-debuff
+  effect:
+    - effect_skill_consume_exclusive_debuff_to_double_power
+- id: skill_fengyanchongji
+  element: Wind
+  category: Special
+  power: 75
+  rage: 25
+  accuracy: 95
+  target: opponent
+  sureHit: false
+  tags:
+    - apply-exclusive-debuff
+  effect:
+    - effect_skill_apply_exclusive_damage_dealt_minus_35
+- id: skill_fengyanleijia
+  element: Wind
+  category: Physical
+  power: 100
+  rage: 20
+  accuracy: 95
+  target: opponent
+  sureHit: false
+  effect:
+    - effect_skill_refresh_target_exclusive_debuff
+- id: skill_fengyanbaofa
+  element: Wind
+  category: Physical
+  power: 85
+  rage: 15
+  accuracy: 95
+  target: opponent
+  sureHit: false
+  tags:
+    - spend-exclusive-debuff
+  effect:
+    - effect_skill_consume_exclusive_debuff_to_lower_def_1_stage
+- id: skill_kuangbaofengleixi
+  element: Wind
+  category: Climax
+  power: 160
+  rage: 100
+  accuracy: 100
+  target: opponent
+  sureHit: true
+  effect:
+    - effect_skill_raise_atk_1_stage_20_percent
+- id: skill_fengbaohuti
+  element: Wind
+  category: Status
+  power: 0
+  rage: 15
+  accuracy: 100
+  target: self
+  sureHit: false
+  effect:
+    - effect_skill_add_mark_damage_taken_minus_50_for_five_turns
+- id: skill_xuanfenghuti
+  element: Wind
+  category: Status
+  power: 0
+  rage: 15
+  accuracy: 100
+  target: self
+  sureHit: false
+  effect:
+    - effect_skill_add_mark_rage_gain_10_for_five_turns
+- id: skill_fengyanhuti
+  element: Wind
+  category: Status
+  power: 0
+  rage: 15
+  accuracy: 100
+  target: self
+  sureHit: false
+  effect:
+    - effect_skill_add_mark_mianyibuliang
+- id: skill_wugongleijia
+  element: Normal
+  category: Status
+  power: 0
+  rage: 20
+  accuracy: 100
+  target: self
+  sureHit: false
+  effect:
+    - effect_skill_add_mark_attack_stage_every_three_turns_for_nine_turns

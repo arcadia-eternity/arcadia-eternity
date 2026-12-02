@@ -1,0 +1,176 @@
+# yaml-language-server: $schema=../../../../../packages/schema/schema/skill.schema.json
+# @metaType skill
+# @version 1.0.0
+- id: skill_shunfeng
+  element: Wind
+  category: Status
+  power: 0
+  rage: 10
+  accuracy: 100
+  target: self
+  sureHit: false
+  effect:
+    - effect_skill_raise_spe_1_stage
+- id: skill_taifengyubao
+  element: Wind
+  category: Special
+  power: 65
+  rage: 10
+  accuracy: 100
+  target: opponent
+  sureHit: true
+  tags:
+    - haikui_typhoon
+  effect:
+    - effect_skill_replace_forecast_with_3_distinct_random_typhoon_levels
+- id: skill_liujitaifeng
+  element: Wind
+  category: Special
+  power: 70
+  rage: 15
+  accuracy: 95
+  target: opponent
+  sureHit: false
+  tags:
+    - haikui_typhoon
+  effect:
+    - effect_skill_add_power_50_if_typhoon_level_6
+    - effect_skill_deal_12_fixed_damage_if_typhoon_level_6
+- id: skill_fengzhiwu
+  element: Normal
+  category: Physical
+  power: 50
+  rage: 20
+  accuracy: 95
+  target: opponent
+  sureHit: false
+  effect:
+    - effect_skill_set_multihit_2_if_any_forecast_typhoon
+- id: skill_bajitaifeng
+  element: Wind
+  category: Special
+  power: 80
+  rage: 15
+  accuracy: 95
+  target: opponent
+  sureHit: false
+  tags:
+    - haikui_typhoon
+  effect:
+    - effect_skill_increase_damage_50_percent_if_typhoon_level_8
+    - effect_skill_deal_19_fixed_damage_if_typhoon_level_8
+- id: skill_nifeng_wind
+  element: Wind
+  category: Status
+  power: 0
+  rage: 10
+  accuracy: 100
+  target: opponent
+  sureHit: false
+  effect:
+    - effect_skill_reduce_opponent_spe_1_stage
+- id: skill_shijitaifeng
+  element: Wind
+  category: Special
+  power: 90
+  rage: 20
+  accuracy: 95
+  target: opponent
+  sureHit: false
+  tags:
+    - haikui_typhoon
+  effect:
+    - effect_skill_reduce_opponent_spe_1_stage_if_typhoon_level_10
+    - effect_skill_deal_26_fixed_damage_if_typhoon_level_10
+- id: skill_fengzhongchuanxing
+  element: Normal
+  category: Physical
+  power: 80
+  rage: 15
+  accuracy: 95
+  target: opponent
+  sureHit: false
+  effect:
+    - effect_skill_raise_priority_1_if_any_forecast_typhoon
+- id: skill_shierjitaifeng
+  element: Wind
+  category: Special
+  power: 100
+  rage: 25
+  accuracy: 95
+  target: opponent
+  sureHit: false
+  tags:
+    - haikui_typhoon
+  effect:
+    - effect_skill_raise_spe_1_stage_if_typhoon_level_12
+    - effect_skill_deal_34_fixed_damage_if_typhoon_level_12
+- id: skill_taifengzhizai
+  element: Wind
+  category: Status
+  power: 0
+  rage: 25
+  accuracy: 95
+  target: opponent
+  sureHit: false
+  effect:
+    - effect_skill_reduce_opponent_spd_1_stage
+    - effect_skill_add_mark_opponent_nishui
+- id: skill_shibajitaifeng
+  element: Wind
+  category: Climax
+  power: 165
+  rage: 100
+  accuracy: 100
+  target: opponent
+  sureHit: true
+  tags:
+    - haikui_typhoon
+  effect:
+    - effect_skill_deal_61_fixed_damage_and_refresh_typhoon_forecast_if_typhoon_level_18
+- id: skill_wufeng_wind
+  element: Wind
+  category: Status
+  power: 0
+  rage: 0
+  accuracy: 100
+  target: self
+  sureHit: false
+  effect:
+    - effect_skill_add_battle_mark_wufeng
+- id: skill_shisijitaifeng
+  element: Wind
+  category: Special
+  power: 125
+  rage: 35
+  accuracy: 95
+  target: opponent
+  sureHit: false
+  tags:
+    - haikui_typhoon
+  effect:
+    - effect_skill_raise_priority_2_if_typhoon_level_14
+    - effect_skill_deal_44_fixed_damage_if_typhoon_level_14
+- id: skill_taifengzhifu
+  element: Wind
+  category: Status
+  power: 0
+  rage: 25
+  accuracy: 100
+  target: self
+  sureHit: false
+  effect:
+    - effect_skill_raise_spa_1_stage
+    - effect_skill_heal_self_17_percent_max_hp_on_hit
+- id: skill_shiliujitaifeng
+  element: Wind
+  category: Special
+  power: 135
+  rage: 45
+  accuracy: 100
+  target: opponent
+  sureHit: false
+  tags:
+    - haikui_typhoon
+  effect:
+    - effect_skill_deal_54_fixed_damage_if_typhoon_level_16_double_below_50kg

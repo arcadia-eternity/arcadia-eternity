@@ -1,0 +1,73 @@
+# yaml-language-server: $schema=../../../../../packages/schema/schema/mark.schema.json
+# @metaType mark
+# @version 1.0.0
+- id: mark_chongqunzhen
+  config:
+    duration: -1
+    persistent: true
+    maxStacks: 1
+    stackable: true
+    stackStrategy: refresh
+    destroyable: true
+    keepOnSwitchOut: true
+  effect:
+    - effect_mark_increase_multi_hit_damage_35_percent
+- id: mark_lianji
+  config:
+    duration: -1
+    persistent: true
+    maxStacks: 1
+    stackable: true
+    stackStrategy: refresh
+    destroyable: true
+    keepOnSwitchOut: true
+  effect:
+    - effect_mark_add_multihit_1_on_next_multihit_skill
+- id: mark_chongzhilingyu
+  config:
+    duration: -1
+    persistent: true
+    maxStacks: 1
+    stackable: true
+    stackStrategy: refresh
+    destroyable: true
+    keepOnSwitchOut: true
+  tags:
+    - area
+  effect:
+    - effect_mark_fixed_damage_20
+- id: mark_chongqunlingyu
+  config:
+    duration: -1
+    persistent: true
+    maxStacks: 1
+    stackable: true
+    stackStrategy: refresh
+    destroyable: true
+    keepOnSwitchOut: true
+  tags:
+    - area
+  effect:
+    - effect_mark_fixed_damage_40
+- id: mark_ability_lianxie
+  config:
+    persistent: true
+    stackable: false
+    stackStrategy: extend
+    destroyable: false
+    keepOnSwitchOut: true
+  tags: [ability]
+  effect:
+    - effect_ability_reduce_rage_cost_5
+    - effect_ability_reduce_climax_skill_rage_cost_5
+    - effect_ability_multi_hit_skills_sure_hit
+- id: mark_emblem_chongqun
+  config:
+    persistent: true
+    stackable: false
+    stackStrategy: extend
+    destroyable: true
+    keepOnSwitchOut: true
+  tags: [emblem]
+  effect:
+    - effect_emblem_reduce_5_rage_cost_in_field_chongqun

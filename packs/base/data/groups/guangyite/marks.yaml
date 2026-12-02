@@ -1,0 +1,61 @@
+# yaml-language-server: $schema=../../../../../packages/schema/schema/mark.schema.json
+# @metaType mark
+# @version 1.0.0
+- id: mark_guanghuizhiying
+  config:
+    duration: 1
+    durationClock: { kind: globalRound, start: nextRound }
+    persistent: false
+    maxStacks: 1
+    stackable: true
+    stackStrategy: refresh
+    destroyable: true
+    keepOnSwitchOut: true
+  effect:
+    - effect_mark_priority_reduce_1
+- id: mark_guangzhilingyu
+  config:
+    duration: -1
+    persistent: true
+    maxStacks: 1
+    stackable: true
+    stackStrategy: refresh
+    destroyable: true
+    keepOnSwitchOut: true
+  tags:
+    - area
+  effect:
+    - effect_mark_increase_heal_20_percent
+- id: mark_guanghuilingyu
+  config:
+    duration: -1
+    persistent: true
+    maxStacks: 1
+    stackable: true
+    stackStrategy: refresh
+    destroyable: true
+    keepOnSwitchOut: true
+  tags:
+    - area
+  effect:
+    - effect_mark_increase_heal_40_percent
+- id: mark_ability_guangming
+  config:
+    persistent: true
+    stackable: false
+    stackStrategy: extend
+    destroyable: false
+    keepOnSwitchOut: true
+  tags: [ability]
+  effect:
+    - effect_ability_heal_1_8_max_hp_when_rage_gt_opponent
+- id: mark_emblem_guangming
+  config:
+    persistent: true
+    stackable: false
+    stackStrategy: extend
+    destroyable: true
+    keepOnSwitchOut: true
+  tags: [emblem]
+  effect:
+    - effect_emblem_guangming_heal_20_per_turn

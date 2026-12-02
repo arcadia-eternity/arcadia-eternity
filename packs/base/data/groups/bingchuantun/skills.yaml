@@ -1,0 +1,125 @@
+# yaml-language-server: $schema=../../../../../packages/schema/schema/skill.schema.json
+# @metaType skill
+# @version 1.0.0
+- id: skill_bingbao
+  element: Ice
+  category: Special
+  power: 100
+  rage: 20
+  accuracy: 95
+  target: opponent
+  effect:
+    - effect_skill_add_power_60_if_consume_hanbingjianren
+  tags: []
+- id: skill_bingdongchongzhuang
+  element: Ice
+  category: Physical
+  power: 80
+  rage: 20
+  accuracy: 85
+  target: opponent
+  effect:
+    - effect_skill_power_2x_if_last
+  tags: []
+- id: skill_bingheshidai
+  element: Ice
+  category: Climax
+  power: 165
+  rage: 100
+  accuracy: 100
+  sureHit: true
+  target: opponent
+  effect:
+    - effect_skill_add_mark_self_hanbingjianren
+  tags: []
+- id: skill_binglengpifu
+  element: Ice
+  category: Status
+  power: 0
+  rage: 15
+  accuracy: 100
+  target: self
+  effect:
+    - effect_skill_add_mark_mianyibuliang
+  tags: []
+- id: skill_binglengyiji
+  element: Ice
+  category: Physical
+  power: 105
+  rage: 25
+  accuracy: 95
+  target: opponent
+  effect:
+    - effect_skill_add_fixed_damage_60_if_hanbingjianren
+    - effect_skill_consume_hanbingjianren_on_hit
+  tags: []
+- id: skill_bingyu
+  element: Ice
+  category: Special
+  power: 75
+  rage: 15
+  accuracy: 95
+  target: opponent
+  effect:
+    - effect_skill_power_2x_if_last
+  tags: []
+- id: skill_bingzhui
+  element: Ice
+  category: Special
+  power: 60
+  rage: 5
+  accuracy: 95
+  target: opponent
+  effect:
+    - effect_skill_reduce_opponent_spd_1_stage_5_percent
+  tags: []
+- id: skill_bingzhuiyu
+  element: Ice
+  category: Special
+  power: 80
+  rage: 15
+  accuracy: 90
+  target: opponent
+  effect:
+    - effect_skill_power_2x_if_last
+  tags: []
+- id: skill_dongqichongzhuang
+  element: Ice
+  category: Physical
+  power: 80
+  rage: 15
+  accuracy: 95
+  target: opponent
+  effect:
+    - effect_skill_consume_hanbingjianren_add_mark_opponent_dongshang
+  tags: []
+- id: skill_hanbingjianren
+  element: Ice
+  category: Status
+  power: 0
+  rage: 10
+  accuracy: 100
+  target: self
+  effect:
+    - effect_skill_add_mark_self_hanbingjianren
+  tags: []
+- id: skill_hanlengzhiqi
+  element: Ice
+  category: Special
+  power: 85
+  rage: 15
+  accuracy: 95
+  target: opponent
+  effect:
+    - effect_skill_power_2x_if_opponent_has_mark_dongshang
+  tags: []
+- id: skill_jisubingzhui
+  element: Ice
+  category: Special
+  power: 60
+  rage: 15
+  accuracy: 95
+  target: opponent
+  effect:
+    - effect_skill_add_priority_1_if_consume_hanbingjianren
+  tags: []

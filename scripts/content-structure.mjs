@@ -87,9 +87,13 @@ export async function inventoryContent({ pack, groups, effectIds }) {
       if (!YAML.isSeq(document.contents)) throw new Error(`Expected metadata array: ${local}`)
       const values = document.toJS()
       const source = { kind, file, path: local, before, document, records: [] }
+      const family = /^groups\/([^/]+)\/(skills|marks)\.yaml$/.exec(file)
+      if (family && (family[2] !== kind || !groupIds.has(family[1])))
+        throw new Error(`Invalid series file for ${kind}: ${file}`)
       values.forEach((value, position) => {
         if (!value || typeof value.id !== 'string' || !value.id)
           throw new Error(`Missing ${kind} ID: ${local}[${position}]`)
+        if (family && !owners[kind].has(value.id)) owners[kind].set(value.id, family[1])
         const record = { id: value.id, kind, file: local, position, value, owner: owners[kind].get(value.id) ?? null }
         if (indexes[kind].has(value.id)) diagnostics.push({ code: 'duplicate-id', kind, id: value.id, file: local })
         else indexes[kind].set(value.id, record)
@@ -244,10 +248,10 @@ export function planContentStructure(inventory) {
   // Existing chunks keep their names when an earlier deferred source is admitted later.
   const placed = new Map()
   for (const source of files) {
-    const match = source.file.match(new RegExp(`^groups/([^/]+)/${source.kind}\\.(\\d+)\\.yaml$`))
+    const match = source.file.match(new RegExp(`^groups/([^/]+)/${source.kind}(?:\\.(\\d+))?\\.yaml$`))
     if (match) {
       placed.set(source.path, match[1])
-      sequence[source.kind] = Math.max(sequence[source.kind], Number(match[2]) + 1)
+      if (match[2]) sequence[source.kind] = Math.max(sequence[source.kind], Number(match[2]) + 1)
     }
   }
   const taken = new Set()

@@ -1,0 +1,62 @@
+# yaml-language-server: $schema=../../../../../packages/schema/schema/mark.schema.json
+# @metaType mark
+# @version 1.0.0
+- id: mark_dingquan
+  effect:
+    - effect_mark_consume_dingquan_21_stacks_and_add_self_xuanyun
+  config:
+    duration: 1
+    persistent: true
+    maxStacks: 21
+    stackable: true
+    stackStrategy: stack
+    destroyable: true
+    keepOnSwitchOut: true
+- id: mark_yuanshinuhuo
+  effect:
+    - effect_mark_add_rage_10_per_turn
+  config:
+    duration: 12
+    durationClock:
+      kind: globalRound
+    maxStacks: 1
+    stackable: true
+    stackStrategy: refresh
+    destroyable: true
+    keepOnSwitchOut: false
+    persistent: false
+- id: mark_jingangnuhuo
+  effect:
+    - effect_mark_add_rage_15_per_turn
+  config:
+    duration: 12
+    durationClock:
+      kind: globalRound
+    maxStacks: 1
+    stackable: true
+    stackStrategy: refresh
+    destroyable: true
+    keepOnSwitchOut: false
+    persistent: false
+- id: mark_ability_dingquan
+  config:
+    persistent: true
+    stackable: false
+    stackStrategy: extend
+    destroyable: false
+    keepOnSwitchOut: true
+  tags:
+    - ability
+  effect:
+    - effect_ability_add_opponent_dingquan_on_nail_punch_hit
+- id: mark_emblem_yuannu
+  config:
+    persistent: true
+    stackable: false
+    stackStrategy: extend
+    destroyable: true
+    keepOnSwitchOut: true
+  tags:
+    - emblem
+  effect:
+    - effect_emblem_reduce_yuanshinuhuo_and_jingangnuhuo_cost_5

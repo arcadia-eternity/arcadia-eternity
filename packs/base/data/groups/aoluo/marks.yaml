@@ -1,0 +1,121 @@
+# yaml-language-server: $schema=../../../../../packages/schema/schema/mark.schema.json
+# @metaType mark
+# @version 1.0.0
+- id: mark_fengbaochongji
+  config:
+    duration: 5
+    durationClock:
+      kind: globalRound
+    persistent: false
+    maxStacks: 1
+    stackable: false
+    stackStrategy: refresh
+    destroyable: true
+    isShield: false
+    keepOnSwitchOut: false
+    transferOnSwitch: false
+    inheritOnFaint: false
+  effect:
+    - effect_mark_increase_incoming_attack_damage_35
+- id: mark_xuanfengchongji
+  config:
+    duration: 5
+    durationClock:
+      kind: globalRound
+    persistent: false
+    maxStacks: 1
+    stackable: false
+    stackStrategy: refresh
+    destroyable: true
+    isShield: false
+    keepOnSwitchOut: false
+    transferOnSwitch: false
+    inheritOnFaint: false
+  effect:
+    - effect_mark_reduce_turn_rage_gain_5
+- id: mark_fengyanchongji
+  config:
+    duration: 5
+    durationClock:
+      kind: globalRound
+    persistent: false
+    maxStacks: 1
+    stackable: false
+    stackStrategy: refresh
+    destroyable: true
+    isShield: false
+    keepOnSwitchOut: false
+    transferOnSwitch: false
+    inheritOnFaint: false
+  effect:
+    - effect_mark_reduce_outgoing_attack_damage_35
+- id: mark_wugongleijia
+  config:
+    duration: 9
+    durationClock:
+      kind: globalRound
+    persistent: false
+    maxStacks: 1
+    stackable: false
+    stackStrategy: refresh
+    destroyable: true
+    isShield: false
+    keepOnSwitchOut: false
+    transferOnSwitch: false
+    inheritOnFaint: false
+  effect:
+    - effect_mark_raise_atk_1_stage_every_third_counting_round
+- id: mark_xuanfenghuti
+  config:
+    duration: 5
+    durationClock:
+      kind: globalRound
+    persistent: false
+    maxStacks: 1
+    stackable: false
+    stackStrategy: refresh
+    destroyable: true
+    isShield: false
+    keepOnSwitchOut: false
+    transferOnSwitch: false
+    inheritOnFaint: false
+  effect:
+    - effect_mark_increase_turn_rage_gain_10
+- id: mark_fengbaohuti
+  config:
+    duration: 5
+    durationClock:
+      kind: globalRound
+    persistent: false
+    maxStacks: 1
+    stackable: false
+    stackStrategy: refresh
+    destroyable: true
+    isShield: false
+    keepOnSwitchOut: false
+    transferOnSwitch: false
+    inheritOnFaint: false
+  effect:
+    - effect_mark_reduce_incoming_attack_damage_50
+- id: mark_ability_fanchong
+  config:
+    persistent: true
+    stackable: false
+    stackStrategy: extend
+    destroyable: false
+    keepOnSwitchOut: true
+  tags:
+    - ability
+  effect:
+    - effect_ability_heal_50_when_spending_exclusive_debuff
+- id: mark_emblem_chongji
+  config:
+    persistent: true
+    stackable: false
+    stackStrategy: extend
+    destroyable: true
+    keepOnSwitchOut: true
+  tags:
+    - emblem
+  effect:
+    - effect_emblem_heal_25_on_exclusive_debuff_application_hit

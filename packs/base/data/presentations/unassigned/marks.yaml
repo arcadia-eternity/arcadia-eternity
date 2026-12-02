@@ -1,0 +1,126 @@
+# yaml-language-server: $schema=../../../../../packages/schema/schema/presentation.schema.json
+- id: marks.mark_meimeng
+  target:
+    kind: marks
+    id: mark_meimeng
+  icon: mark:mark_meimeng
+- id: marks.mark_tingzhi
+  target:
+    kind: marks
+    id: mark_tingzhi
+  icon: mark:mark_tingzhi
+- id: marks.mark_jinbi
+  target:
+    kind: marks
+    id: mark_jinbi
+  icon: mark:mark_jinbi
+- id: marks.mark_shixiao
+  target:
+    kind: marks
+    id: mark_shixiao
+  icon: mark:mark_shixiao
+- id: marks.mark_pibei
+  target:
+    kind: marks
+    id: mark_pibei
+  icon: mark:mark_pibei
+- id: marks.mark_tangshang
+  target:
+    kind: marks
+    id: mark_tangshang
+  icon: mark:mark_tangshang
+- id: marks.mark_chanrao
+  target:
+    kind: marks
+    id: mark_chanrao
+  icon: mark:mark_chanrao
+- id: marks.mark_ranshao
+  target:
+    kind: marks
+    id: mark_ranshao
+  icon: mark:mark_ranshao
+- id: marks.mark_ganlie
+  target:
+    kind: marks
+    id: mark_ganlie
+  icon: mark:mark_ganlie
+- id: marks.mark_shashi
+  target:
+    kind: marks
+    id: mark_shashi
+  icon: mark:mark_shashi
+- id: marks.mark_xingshi
+  target:
+    kind: marks
+    id: mark_xingshi
+  icon: mark:mark_xingshi
+- id: marks.mark_shixue
+  target:
+    kind: marks
+    id: mark_shixue
+  icon: mark:mark_shixue
+- id: marks.mark_zhongshang
+  target:
+    kind: marks
+    id: mark_zhongshang
+  icon: mark:mark_zhongshang
+- id: marks.mark_shixuechong
+  target:
+    kind: marks
+    id: mark_shixuechong
+  icon: mark:mark_shixuechong
+- id: marks.mark_shoudaowulishanghaijianshao
+  target:
+    kind: marks
+    id: mark_shoudaowulishanghaijianshao
+  icon: mark:mark_shoudaowulishanghaijianshao
+- id: marks.mark_shoudaoteshushanghaijianban
+  target:
+    kind: marks
+    id: mark_shoudaoteshushanghaijianban
+  icon: mark:mark_rouhua
+- id: marks.mark_shoushangfanbei
+  target:
+    kind: marks
+    id: mark_shoushangfanbei
+  icon: mark:mark_shoushangfanbei
+- id: marks.mark_shanghaizhuanhua
+  target:
+    kind: marks
+    id: mark_shanghaizhuanhua
+  icon: mark:mark_shanghaizhuanhua
+- id: marks.mark_dixiaowulishanghai
+  target:
+    kind: marks
+    id: mark_dixiaowulishanghai
+  icon: mark:mark_dixiaowulishanghai
+- id: marks.mark_huoxishanghaizengjia
+  target:
+    kind: marks
+    id: mark_huoxishanghaizengjia
+  icon: mark:mark_huoxing
+- id: marks.mark_zaochengshanghaijianshao
+  target:
+    kind: marks
+    id: mark_zaochengshanghaijianshao
+  icon: mark:mark_zaochengshanghaijianshao
+- id: marks.mark_texiaochufalvshangsheng
+  target:
+    kind: marks
+    id: mark_texiaochufalvshangsheng
+  icon: mark:mark_texiaochufalvshangsheng
+- id: marks.mark_damage_counter
+  target:
+    kind: marks
+    id: mark_damage_counter
+  icon: mark:default-inc
+- id: marks.mark_ability_qingying
+  target:
+    kind: marks
+    id: mark_ability_qingying
+  icon: mark:default-inc
+- id: marks.mark_emblem_xinsuo
+  target:
+    kind: marks
+    id: mark_emblem_xinsuo
+  icon: mark:default-inc

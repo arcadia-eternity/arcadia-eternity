@@ -1,0 +1,53 @@
+# yaml-language-server: $schema=../../../../../packages/schema/schema/mark.schema.json
+# @metaType mark
+# @version 1.0.0
+- id: mark_anfu
+  config:
+    stackable: false
+    duration: 3
+    keepOnSwitchOut: true
+    maxStacks: 1
+    persistent: false
+  effect:
+    - effect_mark_block_positive_stat_stages
+- id: mark_xuezhiwaiyi
+  config:
+    stackable: true
+    duration: -1
+    keepOnSwitchOut: false
+    isShield: true
+    maxStacks: 100
+    persistent: true
+    stackStrategy: stack
+  effect:
+    - effect_mark_heal_self_half_shield_stacks_consumed
+- id: mark_bingfengjiyi
+  config:
+    stackable: true
+    duration: -1
+    keepOnSwitchOut: true
+    maxStacks: 16807
+    persistent: true
+    stackStrategy: stack
+- id: mark_ability_niya
+  config:
+    persistent: true
+    stackable: false
+    stackStrategy: extend
+    destroyable: false
+    keepOnSwitchOut: true
+  tags:
+    - ability
+  effect:
+    - effect_ability_increase_normal_attack_damage_dealt_25_percent
+- id: mark_emblem_niya
+  config:
+    persistent: true
+    stackable: false
+    stackStrategy: extend
+    destroyable: true
+    keepOnSwitchOut: true
+  tags:
+    - emblem
+  effect:
+    - effect_emblem_add_power_10_if_opponent_has_anfu

@@ -1,0 +1,44 @@
+# yaml-language-server: $schema=../../../../../packages/schema/schema/mark.schema.json
+# @metaType mark
+# @version 1.0.0
+- id: mark_zhaocai
+  config:
+    durationClock: { kind: globalRound }
+    persistent: false
+    stackable: true
+    stackStrategy: refresh
+    destroyable: true
+    duration: 5
+    mutexGroup: fortune_marks
+  effect:
+    - effect_mark_increase_damage_dealt_25_percent
+- id: mark_jinbao
+  config:
+    durationClock: { kind: globalRound }
+    persistent: false
+    stackable: true
+    stackStrategy: refresh
+    destroyable: true
+    duration: 5
+    mutexGroup: fortune_marks
+  effect:
+    - effect_mark_reduce_damage_taken_25_percent
+- id: mark_ability_caibao
+  config:
+    persistent: true
+    stackable: false
+    stackStrategy: extend
+    destroyable: false
+    keepOnSwitchOut: true
+  tags: [ability]
+  # TODO: 跟随时玩小游戏获得的赛尔豆增加5%
+- id: mark_emblem_yaoling
+  config:
+    persistent: true
+    stackable: false
+    stackStrategy: extend
+    destroyable: true
+    keepOnSwitchOut: true
+  tags: [emblem]
+  effect:
+    - effect_emblem_yaoling_extend_zhaocai_jinbao_duration

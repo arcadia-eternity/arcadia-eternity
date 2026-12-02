@@ -1,0 +1,7 @@
+# yaml-language-server: $schema=../../../../../packages/schema/schema/presentation.schema.json
+- id: skills.skill_talangchongfeng
+  target:
+    kind: skills
+    id: skill_talangchongfeng
+  sfx: skillSound:03_1_003
+  vfx: skillVfx:03_1_003

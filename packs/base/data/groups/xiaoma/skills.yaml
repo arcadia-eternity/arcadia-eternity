@@ -1,0 +1,163 @@
+# yaml-language-server: $schema=../../../../../packages/schema/schema/skill.schema.json
+# @metaType skill
+# @version 1.0.0
+- id: skill_qiangci
+  element: Normal
+  category: Physical
+  power: 60
+  rage: 5
+  accuracy: 100
+  target: opponent
+  sureHit: false
+  effect:
+    - effect_skill_reduce_opponent_spa_1_stage_5_percent
+- id: skill_ziwobaohu
+  element: Normal
+  category: Status
+  power: 0
+  rage: 10
+  accuracy: 100
+  target: self
+  sureHit: false
+  effect:
+    - effect_skill_raise_atk_1_stage
+- id: skill_buchongranliao
+  element: Normal
+  category: Special
+  power: 65
+  rage: 10
+  accuracy: 95
+  target: opponent
+  sureHit: false
+  effect:
+    - effect_skill_add_mark_self_ranliao
+- id: skill_baofulinmo
+  element: Normal
+  category: Physical
+  power: 75
+  rage: 15
+  accuracy: 95
+  target: opponent
+  sureHit: false
+  effect:
+    - effect_skill_copy_owner_statuses_to_target_one_stack_if_ranliao
+- id: skill_fenlituci
+  element: Normal
+  category: Physical
+  power: 95
+  rage: 20
+  accuracy: 100
+  target: opponent
+  sureHit: false
+  effect:
+    - effect_skill_add_50_strike_damage_if_ranliao
+- id: skill_qiequlinmo
+  element: Normal
+  category: Special
+  power: 75
+  rage: 20
+  accuracy: 95
+  target: opponent
+  sureHit: false
+  effect:
+    - effect_skill_copy_1_random_positive_stat_stage_from_target_if_ranliao
+- id: skill_chufalinggan
+  element: Normal
+  category: Special
+  power: 65
+  rage: 10
+  accuracy: 100
+  target: opponent
+  sureHit: false
+  effect:
+    - effect_skill_add_mark_self_linggan
+- id: skill_zihuaxiang
+  element: Normal
+  category: Special
+  power: 75
+  rage: 20
+  accuracy: 100
+  target: opponent
+  sureHit: false
+  effect:
+    - effect_skill_add_mark_self_next_round_evasion_30_if_linggan
+- id: skill_tuyalaolong
+  element: Normal
+  category: Special
+  power: 75
+  rage: 15
+  accuracy: 95
+  target: opponent
+  sureHit: false
+  effect:
+    - effect_skill_reduce_target_def_1_stage_if_linggan
+- id: skill_tuyaqiangdun
+  element: Normal
+  category: Status
+  power: 0
+  rage: 25
+  accuracy: 95
+  target: self
+  sureHit: false
+  effect:
+    - effect_skill_add_mark_self_xunihudun_if_linggan
+- id: skill_ranliaofushi
+  element: Normal
+  category: Physical
+  power: 75
+  rage: 20
+  accuracy: 95
+  target: opponent
+  sureHit: false
+  effect:
+    - effect_skill_add_mark_target_qiangliliuxue_if_linggan
+- id: skill_dazhanhongtu
+  element: Normal
+  category: Climax
+  power: 160
+  rage: 100
+  accuracy: 100
+  target: opponent
+  sureHit: true
+  effect:
+    - effect_skill_raise_atk_1_stage_20_percent
+- id: skill_tuyataocan
+  element: Normal
+  category: Status
+  power: 0
+  rage: 20
+  accuracy: 100
+  target: self
+  sureHit: false
+  effect:
+    - effect_skill_add_mark_self_ranliao_and_linggan
+- id: skill_fengkuangzihuaxiang
+  element: Normal
+  category: Status
+  power: 0
+  rage: 25
+  accuracy: 95
+  target: self
+  sureHit: false
+  effect:
+    - effect_skill_add_mark_self_qianglifenshen_if_ranliao_and_linggan
+- id: skill_zhongjilinmo
+  element: Normal
+  category: Physical
+  power: 100
+  rage: 20
+  accuracy: 95
+  target: opponent
+  sureHit: false
+  effect:
+    - effect_skill_add_mark_self_spd_increase_35_if_ranliao_and_linggan
+- id: skill_jixiantuya
+  element: Normal
+  category: Physical
+  power: 75
+  rage: 30
+  accuracy: 100
+  target: opponent
+  sureHit: false
+  effect:
+    - effect_skill_copy_2_random_positive_stat_stages_from_target_if_ranliao_and_linggan

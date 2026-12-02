@@ -1,0 +1,153 @@
+# yaml-language-server: $schema=../../../../../packages/schema/schema/skill.schema.json
+# @metaType skill
+# @version 1.0.0
+- id: skill_penqi
+  element: Wind
+  category: Special
+  power: 65
+  rage: 5
+  accuracy: 95
+  target: opponent
+  sureHit: false
+  effect:
+    - effect_skill_reduce_opponent_spd_1_stage_5_percent
+- id: skill_donglikaiguan
+  element: Normal
+  category: Status
+  power: 0
+  rage: 10
+  accuracy: 100
+  target: self
+  sureHit: false
+  effect:
+    - effect_skill_reset_gear_cycle_to_ldang
+- id: skill_jiqipao
+  element: Wind
+  category: Special
+  power: 90
+  rage: 20
+  accuracy: 95
+  target: opponent
+  sureHit: false
+  effect:
+    - effect_skill_add_owner_20_rage_if_ldang
+- id: skill_chongpopao
+  element: Wind
+  category: Special
+  power: 85
+  rage: 20
+  accuracy: 95
+  target: opponent
+  sureHit: false
+  effect:
+    - effect_skill_reduce_target_def_1_stage_if_ddang
+- id: skill_nengyuankaiguan
+  element: Normal
+  category: Status
+  power: 0
+  rage: 20
+  accuracy: 100
+  target: self
+  sureHit: false
+  effect:
+    - effect_skill_add_mark_owner_qianglihuifu
+- id: skill_qidongjiqiang
+  element: Wind
+  category: Physical
+  power: 20
+  rage: 20
+  accuracy: 95
+  target: opponent
+  multihit: 3
+  sureHit: false
+  effect:
+    - effect_skill_add_2_multihit_if_sdang
+- id: skill_jiangqipao
+  element: Wind
+  category: Special
+  power: 80
+  rage: 20
+  accuracy: 95
+  target: opponent
+  sureHit: false
+  effect:
+    - effect_skill_reduce_target_rage_10_if_ldang
+- id: skill_zhengqipao
+  element: Wind
+  category: Special
+  power: 90
+  rage: 20
+  accuracy: 95
+  target: opponent
+  sureHit: false
+  effect:
+    - effect_skill_reduce_target_atk_1_stage_if_ddang
+- id: skill_qidongbaopo
+  element: Wind
+  category: Physical
+  power: 70
+  rage: 25
+  accuracy: 95
+  target: opponent
+  sureHit: false
+  effect:
+    - effect_skill_sure_crit_if_sdang
+- id: skill_zhengqidongneng
+  element: Wind
+  category: Status
+  power: 0
+  rage: 20
+  accuracy: 100
+  target: self
+  sureHit: false
+  effect:
+    - effect_skill_raise_atk_1_stage
+    - effect_skill_heal_owner_50_if_in_gear
+- id: skill_zhengqifengwolun
+  element: Wind
+  category: Climax
+  power: 160
+  rage: 100
+  accuracy: 100
+  target: opponent
+  sureHit: true
+- id: skill_zhengqibaolie
+  element: Wind
+  category: Special
+  power: 100
+  rage: 25
+  accuracy: 95
+  target: opponent
+  sureHit: false
+  effect:
+    - effect_skill_deal_target_fixed_damage_144_in_ldang_or_ddang_60_in_sdang
+- id: skill_zhengqibaozha
+  element: Wind
+  category: Physical
+  power: 100
+  rage: 25
+  accuracy: 95
+  target: opponent
+  sureHit: false
+  effect:
+    - effect_skill_deal_75_fixed_damage_to_both_if_in_gear
+- id: skill_nanadeweixiao
+  element: Normal
+  category: Status
+  power: 0
+  rage: 0
+  accuracy: 100
+  target: self
+  sureHit: false
+  effect:
+    - effect_skill_add_mark_owner_nana_weixiao
+- id: skill_nanadefennu
+  element: Normal
+  category: Status
+  power: 0
+  rage: 0
+  accuracy: 100
+  target: self
+  sureHit: false
+  effect:
+    - effect_skill_add_mark_owner_nana_fennu

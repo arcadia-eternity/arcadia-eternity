@@ -1,0 +1,43 @@
+# yaml-language-server: $schema=../../../../../packages/schema/schema/mark.schema.json
+# @metaType mark
+# @version 1.0.0
+- id: mark_shafenshen_lulu
+  config:
+    duration: -1
+    keepOnSwitchOut: true
+    transferOnSwitch: false
+    maxStacks: 6
+    persistent: true
+    stackable: true
+    stackStrategy: stack
+- id: mark_jueduifangyu_lulu
+  config:
+    duration: 1
+    keepOnSwitchOut: false
+    transferOnSwitch: false
+    maxStacks: 1
+    persistent: false
+  effect:
+    - effect_mark_reduce_damage_taken_50_percent
+- id: mark_ability_lulu
+  config:
+    persistent: true
+    stackable: false
+    stackStrategy: extend
+    destroyable: false
+    keepOnSwitchOut: true
+  tags:
+    - ability
+  effect:
+    - effect_ability_add_shafenshen_1_stack_at_turn_end_while_active
+- id: mark_emblem_lulu
+  config:
+    persistent: true
+    stackable: false
+    stackStrategy: extend
+    destroyable: true
+    keepOnSwitchOut: true
+  tags:
+    - emblem
+  effect:
+    - effect_emblem_reduce_attack_damage_5_percent_per_shafenshen_stack

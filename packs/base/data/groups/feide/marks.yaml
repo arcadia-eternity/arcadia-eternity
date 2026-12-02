@@ -1,0 +1,109 @@
+# yaml-language-server: $schema=../../../../../packages/schema/schema/mark.schema.json
+# @metaType mark
+# @version 1.0.0
+- id: mark_zuogu
+  config:
+    durationClock: { kind: globalRound, start: nextRound }
+    duration: 1
+    stackable: true
+    stackStrategy: refresh
+    keepOnSwitchOut: false
+    maxStacks: 1
+    persistent: false
+  effect:
+    - effect_mark_add_power_35_to_youpan_next_turn
+- id: mark_youpan
+  config:
+    durationClock: { kind: globalRound, start: nextRound }
+    duration: 1
+    stackable: true
+    stackStrategy: refresh
+    keepOnSwitchOut: false
+    maxStacks: 1
+    persistent: false
+  effect:
+    - effect_mark_add_power_35_to_zuogu_next_turn
+- id: mark_zhanqian
+  config:
+    durationClock: { kind: globalRound, start: nextRound }
+    duration: 1
+    stackable: true
+    stackStrategy: refresh
+    keepOnSwitchOut: false
+    maxStacks: 1
+    persistent: false
+  effect:
+    - effect_mark_sure_hit_for_yanghou_next_turn
+- id: mark_yanghou
+  config:
+    durationClock: { kind: globalRound, start: nextRound }
+    duration: 1
+    stackable: true
+    stackStrategy: refresh
+    keepOnSwitchOut: false
+    maxStacks: 1
+    persistent: false
+  effect:
+    - effect_mark_sure_hit_for_zhanqian_next_turn
+- id: mark_fengkuangdaocao
+  config:
+    durationClock: { kind: globalRound, start: nextRound }
+    stackable: true
+    stackStrategy: refresh
+    duration: 1
+    keepOnSwitchOut: false
+    maxStacks: 1
+    persistent: false
+  effect:
+    - effect_mark_increase_attack_damage_received_75_percent_next_turn
+- id: mark_kuanghuanqu
+  config:
+    durationClock: { kind: globalRound }
+    stackable: true
+    stackStrategy: refresh
+    duration: 2
+    keepOnSwitchOut: false
+    maxStacks: 1
+    persistent: false
+  effect:
+    - effect_mark_remove_self_on_owner_switch_out
+    - effect_mark_deal_opponent_max_hp_half_to_owner_on_expiry
+- id: mark_shanbitisheng
+  config:
+    duration: 1
+    keepOnSwitchOut: false
+    maxStacks: 1
+    persistent: false
+  effect:
+    - effect_mark_add_owner_evasion_35_on_created
+- id: mark_manhuinuqi
+  config:
+    duration: 1
+    keepOnSwitchOut: false
+    maxStacks: 1
+    persistent: false
+  effect:
+    - effect_mark_set_owner_rage_100_on_dodge
+- id: mark_ability_feide
+  config:
+    persistent: true
+    stackable: false
+    stackStrategy: extend
+    destroyable: false
+    keepOnSwitchOut: true
+  tags:
+    - ability
+  effect:
+    - effect_ability_increase_attack_damage_5_percent
+    - effect_ability_reduce_rage_gain_5
+- id: mark_emblem_feide
+  config:
+    persistent: true
+    stackable: false
+    stackStrategy: extend
+    destroyable: true
+    keepOnSwitchOut: true
+  tags:
+    - emblem
+  effect:
+    - effect_emblem_sure_hit_if_opponent_has_kongju

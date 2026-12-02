@@ -1,0 +1,98 @@
+# yaml-language-server: $schema=../../../../../packages/schema/schema/presentation.schema.json
+- id: species.pet_zhanyite
+  target:
+    kind: species
+    id: pet_zhanyite
+  icon: icon:pet_zhanyite
+  portrait: portrait:pet_zhanyite
+  battle:
+    renderer: seer2-swf
+    source: swf:pet_zhanyite
+    fallback: portrait:pet_zhanyite
+  cry: petSound:num:100
+- id: skills.skill_zhandoujieji
+  target:
+    kind: skills
+    id: skill_zhandoujieji
+  sfx: skillSound:01_1_001
+  vfx: skillVfx:01_1_001
+- id: skills.skill_zhandouzhiqi
+  target:
+    kind: skills
+    id: skill_zhandouzhiqi
+  sfx: skillSound:01_1_002
+  vfx: skillVfx:01_2_001
+- id: skills.skill_nizhan
+  target:
+    kind: skills
+    id: skill_nizhan
+  sfx: skillSound:01_1_001
+  vfx: skillVfx:01_1_001
+- id: skills.skill_zhandoudaren
+  target:
+    kind: skills
+    id: skill_zhandoudaren
+  sfx: skillSound:01_3_001
+  vfx: skillVfx:01_3_001
+- id: skills.skill_douzhanzhihun
+  target:
+    kind: skills
+    id: skill_douzhanzhihun
+  sfx: skillSound:01_1_003
+  vfx: skillVfx:01_1_003
+- id: skills.skill_sidou
+  target:
+    kind: skills
+    id: skill_sidou
+  sfx: skillSound:01_1_002
+  vfx: skillVfx:01_1_002
+- id: skills.skill_zhankuangshankongpo
+  target:
+    kind: skills
+    id: skill_zhankuangshankongpo
+  sfx: skill:skill_zhankuangshankongpo
+  vfx: skillVfx:01_1_001
+- id: skills.skill_zhanzhilingyu
+  target:
+    kind: skills
+    id: skill_zhanzhilingyu
+  sfx: skillSound:01_3_001
+  vfx: skillVfx:01_3_001
+- id: skills.skill_kuangzhan
+  target:
+    kind: skills
+    id: skill_kuangzhan
+  sfx: skillSound:01_1_003
+  vfx: skillVfx:01_1_001
+- id: skills.skill_juezhanzhidi
+  target:
+    kind: skills
+    id: skill_juezhanzhidi
+  sfx: skillSound:01_3_003
+  vfx: skillVfx:01_3_003
+- id: skills.skill_yitedaluandou
+  target:
+    kind: skills
+    id: skill_yitedaluandou
+  sfx: skill:skill_yitedaluandou
+  vfx: skillVfx:01_1_001
+- id: marks.mark_zhanzhilingyu
+  target:
+    kind: marks
+    id: mark_zhanzhilingyu
+  icon: mark:mark_zhanzhilingyu
+- id: marks.mark_zhandoulingyu
+  target:
+    kind: marks
+    id: mark_zhandoulingyu
+  icon: mark:mark_zhandoulingyu
+- id: marks.mark_ability_haozhan
+  target:
+    kind: marks
+    id: mark_ability_haozhan
+  icon: mark:default-ability
+- id: marks.mark_emblem_douhun
+  target:
+    kind: marks
+    id: mark_emblem_douhun
+  icon: mark:default-emblem

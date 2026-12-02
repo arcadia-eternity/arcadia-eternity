@@ -1,0 +1,97 @@
+# yaml-language-server: $schema=../../../../../packages/schema/schema/presentation.schema.json
+- id: species.pet_fengyite
+  target:
+    kind: species
+    id: pet_fengyite
+  icon: icon:pet_fengyite
+  portrait: portrait:pet_fengyite
+  battle:
+    renderer: seer2-swf
+    source: swf:pet_fengyite
+    fallback: portrait:pet_fengyite
+  cry: petSound:num:92
+- id: skills.skill_qiliuyongdong
+  target:
+    kind: skills
+    id: skill_qiliuyongdong
+  sfx: skillSound:01_3_001
+  vfx: skillVfx:05_3_002
+- id: skills.skill_fengjuancanyun
+  target:
+    kind: skills
+    id: skill_fengjuancanyun
+  sfx: skillSound:01_2_002
+  vfx: skillVfx:05_2_002
+- id: skills.skill_jiyun
+  target:
+    kind: skills
+    id: skill_jiyun
+  sfx: skillSound:01_3_001
+  vfx: skillVfx:05_3_001
+- id: skills.skill_jisufeiyu
+  target:
+    kind: skills
+    id: skill_jisufeiyu
+  sfx: skillSound:01_2_001
+  vfx: skillVfx:05_2_003
+- id: skills.skill_fengbaozhixing
+  target:
+    kind: skills
+    id: skill_fengbaozhixing
+  sfx: skillSound:01_2_003
+  vfx: skillVfx:05_2_001
+- id: skills.skill_zhenkongxi
+  target:
+    kind: skills
+    id: skill_zhenkongxi
+  sfx: skillSound:01_1_002
+  vfx: skillVfx:05_1_002
+- id: skills.skill_shenfengliepoxi
+  target:
+    kind: skills
+    id: skill_shenfengliepoxi
+  sfx: skill:skill_shenfengliepoxi
+  vfx: skillVfx:05_1_001
+- id: skills.skill_fengzhilingyu
+  target:
+    kind: skills
+    id: skill_fengzhilingyu
+  sfx: skillSound:01_3_001
+  vfx: skillVfx:05_3_002
+- id: skills.skill_longjuankuangfeng
+  target:
+    kind: skills
+    id: skill_longjuankuangfeng
+  sfx: skillSound:01_2_003
+  vfx: skillVfx:05_2_002
+- id: skills.skill_daqiliu
+  target:
+    kind: skills
+    id: skill_daqiliu
+  sfx: skillSound:01_3_001
+  vfx: skillVfx:05_3_001
+- id: marks.mark_qiliuyongdong
+  target:
+    kind: marks
+    id: mark_qiliuyongdong
+  icon: mark:mark_qiliuyongdong
+- id: marks.mark_fengzhilingyu
+  target:
+    kind: marks
+    id: mark_fengzhilingyu
+  icon: mark:mark_fengzhilingyu
+- id: marks.mark_fengbaolingyu
+  target:
+    kind: marks
+    id: mark_fengbaolingyu
+  icon: mark:mark_fengbaolingyu
+- id: marks.mark_ability_qiliu
+  target:
+    kind: marks
+    id: mark_ability_qiliu
+  icon: mark:default-ability
+- id: marks.mark_emblem_fengbao
+  target:
+    kind: marks
+    id: mark_emblem_fengbao
+  icon: mark:default-emblem

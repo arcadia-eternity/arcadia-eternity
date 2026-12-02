@@ -1,0 +1,80 @@
+# yaml-language-server: $schema=../../../../../packages/schema/schema/mark.schema.json
+# @metaType mark
+# @version 1.0.0
+- id: mark_xunjiedou
+  config:
+    duration: 1
+    persistent: false
+    keepOnSwitchOut: false
+    destroyable: true
+    mutexGroup: exclusive_flat_stat_bonuses
+    stackStrategy: refresh
+    durationClock:
+      kind: globalRound
+      start: nextRound
+  effect:
+    - effect_mark_apply_exclusive_speed_bonus
+- id: mark_zhimingdou
+  config:
+    duration: -1
+    persistent: true
+    keepOnSwitchOut: false
+    destroyable: true
+    mutexGroup: exclusive_flat_stat_bonuses
+    stackStrategy: refresh
+  effect:
+    - effect_mark_apply_exclusive_special_attack_bonus
+- id: mark_shanbidou
+  config:
+    duration: -1
+    persistent: true
+    keepOnSwitchOut: false
+    destroyable: true
+    mutexGroup: exclusive_flat_stat_bonuses
+    stackStrategy: refresh
+  effect:
+    - effect_mark_apply_exclusive_special_defense_bonus
+- id: mark_jianqiangdou
+  config:
+    duration: -1
+    persistent: true
+    keepOnSwitchOut: false
+    destroyable: true
+    mutexGroup: exclusive_flat_stat_bonuses
+    stackStrategy: refresh
+  effect:
+    - effect_mark_apply_exclusive_physical_defense_bonus
+- id: mark_zidongsheji
+  config:
+    duration: 3
+    durationClock:
+      kind: globalRound
+      start: nextRound
+    keepOnSwitchOut: false
+    destroyable: true
+    persistent: false
+  effect:
+    - effect_mark_capture_repeat_enabler
+    - effect_mark_replace_selected_skill_with_repeat_enabler
+- id: mark_ability_budou
+  config:
+    persistent: true
+    stackable: false
+    stackStrategy: extend
+    destroyable: false
+    keepOnSwitchOut: true
+  tags:
+    - ability
+  effect:
+    - effect_ability_heal_self_35_at_turn_end_with_exclusive_flat_bonus
+- id: mark_emblem_jiadou
+  config:
+    persistent: true
+    stackable: false
+    stackStrategy: extend
+    destroyable: true
+    keepOnSwitchOut: true
+  tags:
+    - emblem
+  effect:
+    - effect_emblem_add_15_to_exclusive_flat_stat_bonuses

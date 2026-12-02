@@ -1,0 +1,35 @@
+# yaml-language-server: $schema=../../../../../packages/schema/schema/mark.schema.json
+# @metaType mark
+# @version 1.0.0
+- id: mark_jiaodianfushi
+  config:
+    stackable: true
+    duration: -1
+    keepOnSwitchOut: true
+    maxStacks: 1
+    persistent: true
+    stackStrategy: stack
+  effect:
+    - effect_ability_heal_25_percent_damage_dealt_if_owner_has_jiaodianfushi
+- id: mark_ability_dayandujiao
+  config:
+    persistent: true
+    stackable: false
+    stackStrategy: extend
+    destroyable: false
+    keepOnSwitchOut: true
+  tags:
+    - ability
+  effect:
+    - effect_ability_add_power_5_to_attack_if_owner_has_jiaodianfushi
+- id: mark_emblem_dayandujiao
+  config:
+    persistent: true
+    stackable: false
+    stackStrategy: extend
+    destroyable: true
+    keepOnSwitchOut: true
+  tags:
+    - emblem
+  effect:
+    - effect_emblem_increase_healing_received_5_percent

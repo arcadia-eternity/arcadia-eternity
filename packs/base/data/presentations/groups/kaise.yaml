@@ -1,0 +1,104 @@
+# yaml-language-server: $schema=../../../../../packages/schema/schema/presentation.schema.json
+- id: marks.mark_ability_kaise
+  target:
+    kind: marks
+    id: mark_ability_kaise
+  icon: mark:default-ability
+- id: marks.mark_emblem_kaise
+  target:
+    kind: marks
+    id: mark_emblem_kaise
+  icon: mark:default-emblem
+- id: skills.skill_chirehuoyan
+  target:
+    kind: skills
+    id: skill_chirehuoyan
+  sfx: skillSound:04_2_003
+  vfx: skillVfx:04_2_009
+- id: skills.skill_chirehuomiao
+  target:
+    kind: skills
+    id: skill_chirehuomiao
+  sfx: skillSound:04_2_002
+  vfx: skillVfx:04_2_009
+- id: skills.skill_zhuoreyiji
+  target:
+    kind: skills
+    id: skill_zhuoreyiji
+  sfx: skillSound:04_1_002
+  vfx: skillVfx:04_1_001
+- id: species.pet_kaise
+  target:
+    kind: species
+    id: pet_kaise
+  icon: icon:pet_kaise
+  portrait: portrait:pet_kaise
+  battle:
+    renderer: seer2-swf
+    source: swf:pet_kaise
+    fallback: portrait:pet_kaise
+  cry: petSound:num:192
+- id: skills.skill_huoyanpenshe
+  target:
+    kind: skills
+    id: skill_huoyanpenshe
+  sfx: skillSound:04_2_002
+  vfx: skillVfx:04_2_009
+- id: skills.skill_chiretuji_yanre
+  target:
+    kind: skills
+    id: skill_chiretuji_yanre
+  sfx: skillSound:04_1_003
+  vfx: skillVfx:04_1_001
+- id: skills.skill_huoqiulianxi
+  target:
+    kind: skills
+    id: skill_huoqiulianxi
+  sfx: skillSound:04_2_003
+  vfx: skillVfx:04_2_009
+- id: skills.skill_lieyanbaozha
+  target:
+    kind: skills
+    id: skill_lieyanbaozha
+  sfx: skillSound:04_2_001
+  vfx: skillVfx:04_2_009
+- id: skills.skill_yehuoliaoyuan
+  target:
+    kind: skills
+    id: skill_yehuoliaoyuan
+  sfx: skillSound:11056
+  vfx: skillVfx:04_1_001
+- id: skills.skill_zhuorehuoyan
+  target:
+    kind: skills
+    id: skill_zhuorehuoyan
+  sfx: skillSound:04_2_001
+  vfx: skillVfx:04_2_009
+- id: skills.skill_zhuorehuomiao
+  target:
+    kind: skills
+    id: skill_zhuorehuomiao
+  sfx: skillSound:04_3_002
+  vfx: skillVfx:04_2_009
+- id: skills.skill_huoyanzhiwu
+  target:
+    kind: skills
+    id: skill_huoyanzhiwu
+  sfx: skillSound:04_3_003
+  vfx: skillVfx:04_3_001
+- id: species.pet_kaiselin
+  target:
+    kind: species
+    id: pet_kaiselin
+  icon: icon:pet_kaiselin
+  portrait: portrait:pet_kaiselin
+  battle:
+    renderer: seer2-swf
+    source: swf:pet_kaiselin
+    fallback: portrait:pet_kaiselin
+  cry: petSound:num:193
+- id: marks.mark_huomiao
+  target:
+    kind: marks
+    id: mark_huomiao
+  icon: mark:mark_huomiao

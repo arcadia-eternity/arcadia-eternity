@@ -1,0 +1,140 @@
+# yaml-language-server: $schema=../../../../../packages/schema/schema/skill.schema.json
+# @metaType skill
+# @version 1.0.0
+- id: skill_houtuiti
+  element: Normal
+  category: Physical
+  target: opponent
+  power: 45
+  accuracy: 100
+  rage: 0
+  effect:
+    - effect_skill_reduce_opponent_def_1_stage_5_percent
+- id: skill_yigenfasi
+  tags: ['fasi']
+  element: Normal
+  category: Status
+  target: self
+  power: 0
+  accuracy: 100
+  rage: 5
+  effect:
+    - effect_skill_add_mark_penti
+- id: skill_shatuihouti
+  element: Desert
+  category: Physical
+  target: opponent
+  power: 70
+  accuracy: 95
+  rage: 15
+  effect:
+    - effect_skill_power_2x_if_has_mark_penti
+- id: skill_dantuofeng
+  element: Desert
+  category: Status
+  target: self
+  power: 0
+  accuracy: 100
+  rage: 20
+  effect:
+    - effect_skill_record_consecutive_attempts
+    - effect_skill_heal_self_quarter_if_consecutive_half
+- id: skill_fasizhenci
+  element: Normal
+  category: Special
+  target: opponent
+  power: 90
+  accuracy: 95
+  rage: 15
+  effect:
+    - effect_skill_reduce_opponent_atk_1_stage_10_percent
+- id: skill_lianggenfasi
+  tags: ['fasi']
+  element: Normal
+  category: Status
+  target: self
+  power: 0
+  accuracy: 100
+  rage: 10
+  effect:
+    - effect_skill_add_mark_qianglipenti
+- id: skill_shatuizhonghouti
+  element: Desert
+  category: Physical
+  target: opponent
+  power: 45
+  accuracy: 95
+  rage: 15
+  effect:
+    - effect_skill_power_2x_if_has_mark_penti
+    - effect_skill_power_4x_if_has_mark_qianglipenti
+    - effect_skill_power_4x_if_has_mark_chaojipenti
+- id: skill_shuangtuofeng
+  element: Desert
+  category: Status
+  target: self
+  power: 0
+  accuracy: 100
+  rage: 20
+  effect:
+    - effect_skill_record_consecutive_attempts
+    - effect_skill_heal_self_125_hp_if_consecutive_half
+- id: skill_fasilianshe
+  element: Normal
+  category: Special
+  target: opponent
+  power: 40
+  accuracy: 95
+  rage: 15
+  multihit: 3
+  effect:
+    - effect_skill_reduce_opponent_atk_1_stage_15_percent
+- id: skill_baozhatou
+  element: Desert
+  category: Climax
+  target: opponent
+  power: 160
+  accuracy: 100
+  rage: 100
+  sureHit: true
+  effect:
+    - effect_skill_fixed_damage_50
+- id: skill_sangenfasi
+  tags: ['fasi']
+  element: Normal
+  category: Status
+  target: self
+  power: 0
+  accuracy: 100
+  rage: 15
+  effect:
+    - effect_skill_add_mark_chaojipenti
+- id: skill_jisuhouti
+  element: Normal
+  category: Physical
+  target: opponent
+  power: 75
+  accuracy: 95
+  rage: 15
+  effect:
+    - effect_skill_priority_plus_2_if_has_mark_chaojipenti
+- id: skill_shachenhoutuiti
+  element: Desert
+  category: Physical
+  target: opponent
+  power: 50
+  accuracy: 95
+  rage: 20
+  effect:
+    - effect_skill_power_2x_if_has_mark_penti
+    - effect_skill_power_2x_if_has_mark_qianglipenti
+    - effect_skill_power_4x_if_has_mark_chaojipenti
+- id: skill_fasibilei
+  element: Normal
+  category: Status
+  target: self
+  power: 0
+  accuracy: 100
+  rage: 10
+  effect:
+    - effect_skill_add_mark_fasibilei

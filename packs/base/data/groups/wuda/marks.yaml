@@ -1,0 +1,40 @@
+# yaml-language-server: $schema=../../../../../packages/schema/schema/mark.schema.json
+# @metaType mark
+# @version 1.0.0
+- id: mark_shuiliangchongzu
+  tags: []
+  config:
+    persistent: true
+    stackable: false
+    stackStrategy: refresh
+    destroyable: true
+    keepOnSwitchOut: true
+- id: mark_shuiliangbaohe
+  tags: []
+  config:
+    persistent: true
+    stackable: false
+    stackStrategy: refresh
+    destroyable: true
+    keepOnSwitchOut: true
+- id: mark_ability_xushui
+  config:
+    persistent: true
+    stackable: false
+    stackStrategy: extend
+    destroyable: false
+    keepOnSwitchOut: true
+  tags: [ability]
+  effect:
+    - effect_ability_shuiliangchongzu_increase_damage_5_percent
+    - effect_ability_shuiliangbaohe_increase_damage_10_percent
+- id: mark_emblem_chaoshui
+  config:
+    persistent: true
+    stackable: false
+    stackStrategy: extend
+    destroyable: true
+    keepOnSwitchOut: true
+  tags: [emblem]
+  effect:
+    - effect_emblem_increase_chaoshui_nishui_chance_10_percent

@@ -1,0 +1,165 @@
+# yaml-language-server: $schema=../../../../../packages/schema/schema/skill.schema.json
+# @metaType skill
+# @version 1.0.0
+- id: skill_fengren
+  element: Wind
+  category: Special
+  power: 60
+  rage: 5
+  accuracy: 95
+  target: opponent
+  sureHit: false
+  effect:
+    - effect_skill_reduce_opponent_spa_1_stage_5_percent
+- id: skill_xiansufengya
+  element: Wind
+  category: Special
+  power: 75
+  rage: 15
+  accuracy: 95
+  target: opponent
+  sureHit: false
+  effect:
+    - effect_skill_reduce_opponent_spe_1_stage_consecutive_2_times
+    - effect_skill_record_consecutive_attempts
+- id: skill_gaosufengren
+  element: Wind
+  category: Special
+  power: 60
+  rage: 15
+  accuracy: 95
+  target: opponent
+  priority: 1
+  sureHit: false
+  effect:
+    - effect_skill_reduce_priority_3_on_consecutive_use_unless_yuzhiweilai
+    - effect_skill_record_consecutive_attempts
+- id: skill_fengqie
+  element: Wind
+  category: Physical
+  power: 90
+  rage: 20
+  accuracy: 95
+  target: opponent
+  sureHit: false
+  effect:
+    - effect_skill_reduce_opponent_def_1_stage_consecutive_2_times
+    - effect_skill_record_consecutive_attempts
+- id: skill_chuancifengqie
+  element: Wind
+  category: Physical
+  power: 95
+  rage: 20
+  accuracy: 95
+  target: opponent
+  sureHit: false
+  effect:
+    - effect_skill_add_damage_40_or_reduce_damage_80_on_consecutive_use_unless_yuzhiweilai
+    - effect_skill_record_consecutive_attempts
+- id: skill_xuanzhuanfengya
+  element: Wind
+  category: Special
+  power: 85
+  rage: 15
+  accuracy: 95
+  target: opponent
+  sureHit: false
+  effect:
+    - effect_skill_reduce_opponent_spd_1_stage_consecutive_2_times
+    - effect_skill_record_consecutive_attempts
+- id: skill_erduanfengren
+  element: Wind
+  category: Special
+  power: 65
+  rage: 20
+  accuracy: 95
+  target: opponent
+  multihit: 2
+  sureHit: false
+  effect:
+    - effect_skill_reduce_multihit_1_on_consecutive_use_unless_yuzhiweilai
+    - effect_skill_record_consecutive_attempts
+- id: skill_pogongfengqie
+  element: Normal
+  category: Physical
+  power: 95
+  rage: 20
+  accuracy: 95
+  target: opponent
+  sureHit: false
+  effect:
+    - effect_skill_reduce_opponent_atk_1_stage_consecutive_2_times
+    - effect_skill_record_consecutive_attempts
+- id: skill_qianggongfengqie
+  element: Wind
+  category: Physical
+  power: 100
+  rage: 25
+  accuracy: 95
+  target: opponent
+  sureHit: false
+  effect:
+    - effect_skill_add_damage_50_percent_or_reduce_50_percent_on_consecutive_use_unless_yuzhiweilai
+    - effect_skill_record_consecutive_attempts
+- id: skill_jifeng
+  element: Wind
+  category: Status
+  power: 0
+  rage: 10
+  accuracy: 100
+  target: self
+  sureHit: false
+  effect:
+    - effect_skill_raise_spe_1_stage
+- id: skill_liekongposuizhen
+  element: Wind
+  category: Climax
+  power: 170
+  rage: 100
+  accuracy: 100
+  target: opponent
+  sureHit: true
+  effect:
+    - effect_skill_add_liuxie_50_opponent
+- id: skill_yuzhiweilai
+  element: Normal
+  category: Status
+  power: 0
+  rage: 15
+  accuracy: 100
+  target: self
+  sureHit: true
+  effect:
+    - effect_skill_add_mark_self_yuzhiweilai
+- id: skill_kuangfeng
+  element: Wind
+  category: Status
+  power: 0
+  rage: 20
+  accuracy: 100
+  target: self
+  sureHit: false
+  effect:
+    - effect_skill_raise_atk_spa_1_stage
+- id: skill_wajiefengren
+  element: Normal
+  category: Special
+  power: 95
+  rage: 20
+  accuracy: 95
+  target: opponent
+  sureHit: false
+  effect:
+    - effect_skill_reduce_opponent_spa_1_stage_consecutive_2_times
+    - effect_skill_record_consecutive_attempts
+- id: skill_qiangjingfengren
+  element: Wind
+  category: Special
+  power: 100
+  rage: 25
+  accuracy: 95
+  target: opponent
+  sureHit: false
+  effect:
+    - effect_skill_add_power_50_or_reduce_power_75_on_consecutive_use_unless_yuzhiweilai
+    - effect_skill_record_consecutive_attempts

@@ -1,0 +1,87 @@
+# yaml-language-server: $schema=../../../../../packages/schema/schema/mark.schema.json
+# @metaType mark
+# @version 1.0.0
+- id: mark_dingshizhadan
+  config:
+    durationClock: { kind: globalRound }
+    duration: 2
+    persistent: false
+    maxStacks: 1
+    stackable: true
+    stackStrategy: refresh
+    destroyable: true
+    keepOnSwitchOut: false
+  effect:
+    - effect_mark_dingshizhadan_on_duration_end_deal_damage_50
+- id: mark_shijianfaze
+  config:
+    persistent: false
+    stackable: true
+    stackStrategy: refresh
+    destroyable: true
+    duration: 5
+    keepOnSwitchOut: true
+- id: mark_shijianhudun
+  config:
+    persistent: true
+    stackable: false
+    destroyable: true
+    maxStacks: 1
+    duration: -1
+    keepOnSwitchOut: true
+  effect:
+    - effect_mark_shijianhudun_reduce_damage_75_if_has_mark_shijianfaze_150
+- id: mark_shijianzhadan
+  config:
+    durationClock: { kind: globalRound }
+    duration: 2
+    persistent: false
+    maxStacks: 1
+    stackable: true
+    stackStrategy: refresh
+    destroyable: true
+    keepOnSwitchOut: false
+  effect:
+    - effect_mark_shijianzhadan_on_duration_end_deal_damage_50
+- id: mark_chuansuoweilai
+  config:
+    durationClock: { kind: petAction, bind: owner }
+    persistent: false
+    stackable: true
+    stackStrategy: refresh
+    destroyable: true
+    duration: 1
+    keepOnSwitchOut: true
+  effect:
+    - effect_mark_priority_add_1
+- id: mark_shiguangchongsheng
+  config:
+    persistent: false
+    stackable: true
+    stackStrategy: stack
+    destroyable: true
+    duration: 1
+    maxStacks: 1
+    keepOnSwitchOut: true
+  effect:
+    - effect_mark_shiguangchongsheng
+- id: mark_ability_shiguang
+  config:
+    persistent: true
+    stackable: false
+    stackStrategy: extend
+    destroyable: false
+    keepOnSwitchOut: true
+  tags: [ability]
+  effect:
+    - effect_ability_shiguang_climax_add_mark_shiguangchongsheng
+- id: mark_emblem_xianzhi
+  config:
+    persistent: true
+    stackable: false
+    stackStrategy: extend
+    destroyable: true
+    keepOnSwitchOut: true
+  tags: [emblem]
+  effect:
+    - effect_emblem_xianzhi_crit_rate_5_percent_if_first

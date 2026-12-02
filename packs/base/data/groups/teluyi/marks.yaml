@@ -1,0 +1,46 @@
+# yaml-language-server: $schema=../../../../../packages/schema/schema/mark.schema.json
+# @metaType mark
+# @version 1.0.0
+- id: mark_senlinzhufu
+  config:
+    duration: -1
+    persistent: true
+    maxStacks: 1
+    stackable: false
+    destroyable: true
+    keepOnSwitchOut: true
+  effect:
+    - effect_mark_increase_healing_received_25_percent
+- id: mark_senlinhuhuan
+  config:
+    duration: -1
+    persistent: true
+    maxStacks: 1
+    stackable: false
+    destroyable: true
+    keepOnSwitchOut: true
+  effect:
+    - effect_mark_cap_attack_damage_at_100
+    - effect_mark_remove_self_after_taking_attack_damage
+- id: mark_ability_senlin
+  config:
+    persistent: true
+    stackable: false
+    stackStrategy: extend
+    destroyable: false
+    keepOnSwitchOut: true
+  tags:
+    - ability
+  effect:
+    - effect_ability_reduce_attack_damage_taken_10_percent_if_healing_ward
+- id: mark_emblem_zhufu
+  config:
+    persistent: true
+    stackable: false
+    stackStrategy: extend
+    destroyable: true
+    keepOnSwitchOut: true
+  tags:
+    - emblem
+  effect:
+    - effect_emblem_increase_healing_received_5_percent_if_healing_ward

@@ -1,0 +1,97 @@
+# yaml-language-server: $schema=../../../../../packages/schema/schema/presentation.schema.json
+- id: species.pet_guangyite
+  target:
+    kind: species
+    id: pet_guangyite
+  icon: icon:pet_guangyite
+  portrait: portrait:pet_guangyite
+  battle:
+    renderer: seer2-swf
+    source: swf:pet_guangyite
+    fallback: portrait:pet_guangyite
+  cry: petSound:num:96
+- id: skills.skill_shanguangqiu
+  target:
+    kind: skills
+    id: skill_shanguangqiu
+  sfx: skillSound:12_1_002
+  vfx: skillVfx:12_2_001
+- id: skills.skill_shanguangqie
+  target:
+    kind: skills
+    id: skill_shanguangqie
+  sfx: skillSound:12_1_001
+  vfx: skillVfx:12_1_001
+- id: skills.skill_juguang
+  target:
+    kind: skills
+    id: skill_juguang
+  sfx: skillSound:12_3_003
+  vfx: skillVfx:12_3_001
+- id: skills.skill_jinghuazhiguang
+  target:
+    kind: skills
+    id: skill_jinghuazhiguang
+  sfx: skillSound:12_3_002
+  vfx: skillVfx:12_3_001
+- id: skills.skill_guanghuizhiying
+  target:
+    kind: skills
+    id: skill_guanghuizhiying
+  sfx: skillSound:12_2_003
+  vfx: skillVfx:12_1_003
+- id: skills.skill_guangsuqie
+  target:
+    kind: skills
+    id: skill_guangsuqie
+  sfx: skillSound:12_1_003
+  vfx: skillVfx:12_1_002
+- id: skills.skill_zhongjishanguangpao
+  target:
+    kind: skills
+    id: skill_zhongjishanguangpao
+  sfx: skill:skill_zhongjishanguangpao
+  vfx: skillVfx:01_1_001
+- id: skills.skill_guangzhilingyu
+  target:
+    kind: skills
+    id: skill_guangzhilingyu
+  sfx: skillSound:12_3_002
+  vfx: skillVfx:12_3_001
+- id: skills.skill_guanghuiluanwu
+  target:
+    kind: skills
+    id: skill_guanghuiluanwu
+  sfx: skillSound:12_1_003
+  vfx: skillVfx:12_1_001
+- id: skills.skill_baiguangqie
+  target:
+    kind: skills
+    id: skill_baiguangqie
+  sfx: skillSound:12_1_001
+  vfx: skillVfx:12_1_003
+- id: marks.mark_guanghuizhiying
+  target:
+    kind: marks
+    id: mark_guanghuizhiying
+  icon: mark:mark_guanghuizhiying
+- id: marks.mark_guangzhilingyu
+  target:
+    kind: marks
+    id: mark_guangzhilingyu
+  icon: mark:mark_guangzhilingyu
+- id: marks.mark_guanghuilingyu
+  target:
+    kind: marks
+    id: mark_guanghuilingyu
+  icon: mark:mark_guanghuilingyu
+- id: marks.mark_ability_guangming
+  target:
+    kind: marks
+    id: mark_ability_guangming
+  icon: mark:default-ability
+- id: marks.mark_emblem_guangming
+  target:
+    kind: marks
+    id: mark_emblem_guangming
+  icon: mark:default-emblem

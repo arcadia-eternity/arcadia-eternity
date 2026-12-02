@@ -1,0 +1,148 @@
+# yaml-language-server: $schema=../../../../../packages/schema/schema/presentation.schema.json
+- id: species.pet_saobatou
+  target:
+    kind: species
+    id: pet_saobatou
+  icon: icon:pet_saobatou
+  portrait: portrait:pet_saobatou
+  battle:
+    renderer: seer2-swf
+    source: swf:pet_saobatou
+    fallback: portrait:pet_saobatou
+  cry: petSound:num:83
+- id: species.pet_meihuatou
+  target:
+    kind: species
+    id: pet_meihuatou
+  icon: icon:pet_meihuatou
+  portrait: portrait:pet_meihuatou
+  battle:
+    renderer: seer2-swf
+    source: swf:pet_meihuatou
+    fallback: portrait:pet_meihuatou
+  cry: petSound:num:84
+- id: species.pet_baozhatou
+  target:
+    kind: species
+    id: pet_baozhatou
+  icon: icon:pet_baozhatou
+  portrait: portrait:pet_baozhatou
+  battle:
+    renderer: seer2-swf
+    source: swf:pet_baozhatou
+    fallback: portrait:pet_baozhatou
+  cry: petSound:num:85
+- id: skills.skill_houtuiti
+  target:
+    kind: skills
+    id: skill_houtuiti
+  sfx: skillSound:01_1_003
+  vfx: skillVfx:16_1_003
+- id: skills.skill_yigenfasi
+  target:
+    kind: skills
+    id: skill_yigenfasi
+  sfx: skillSound:01_3_003
+  vfx: skillVfx:16_3_003
+- id: skills.skill_shatuihouti
+  target:
+    kind: skills
+    id: skill_shatuihouti
+  sfx: skillSound:01_1_002
+  vfx: skillVfx:16_1_002
+- id: skills.skill_dantuofeng
+  target:
+    kind: skills
+    id: skill_dantuofeng
+  sfx: skillSound:01_3_001
+  vfx: skillVfx:16_3_001
+- id: skills.skill_fasizhenci
+  target:
+    kind: skills
+    id: skill_fasizhenci
+  sfx: skillSound:01_2_003
+  vfx: skillVfx:16_2_003
+- id: skills.skill_lianggenfasi
+  target:
+    kind: skills
+    id: skill_lianggenfasi
+  sfx: skillSound:01_3_003
+  vfx: skillVfx:16_3_003
+- id: skills.skill_shatuizhonghouti
+  target:
+    kind: skills
+    id: skill_shatuizhonghouti
+  sfx: skillSound:01_1_001
+  vfx: skillVfx:16_1_001
+- id: skills.skill_shuangtuofeng
+  target:
+    kind: skills
+    id: skill_shuangtuofeng
+  sfx: skillSound:01_3_001
+  vfx: skillVfx:16_3_001
+- id: skills.skill_fasilianshe
+  target:
+    kind: skills
+    id: skill_fasilianshe
+  sfx: skillSound:01_2_002
+  vfx: skillVfx:16_2_002
+- id: skills.skill_baozhatou
+  target:
+    kind: skills
+    id: skill_baozhatou
+  sfx: skill:skill_baozhatou
+  vfx: skillVfx:16_1_002
+- id: skills.skill_sangenfasi
+  target:
+    kind: skills
+    id: skill_sangenfasi
+  sfx: skillSound:01_3_002
+  vfx: skillVfx:16_3_002
+- id: skills.skill_jisuhouti
+  target:
+    kind: skills
+    id: skill_jisuhouti
+  sfx: skillSound:01_1_002
+  vfx: skillVfx:16_1_002
+- id: skills.skill_shachenhoutuiti
+  target:
+    kind: skills
+    id: skill_shachenhoutuiti
+  sfx: skillSound:01_1_003
+  vfx: skillVfx:16_1_003
+- id: skills.skill_fasibilei
+  target:
+    kind: skills
+    id: skill_fasibilei
+  sfx: skillSound:01_3_001
+  vfx: skillVfx:16_3_001
+- id: marks.mark_penti
+  target:
+    kind: marks
+    id: mark_penti
+  icon: mark:mark_penti
+- id: marks.mark_qianglipenti
+  target:
+    kind: marks
+    id: mark_qianglipenti
+  icon: mark:mark_qianglipenti
+- id: marks.mark_chaojipenti
+  target:
+    kind: marks
+    id: mark_chaojipenti
+  icon: mark:mark_chaojipenti
+- id: marks.mark_fasibilei
+  target:
+    kind: marks
+    id: mark_fasibilei
+  icon: mark:mark_fasibilei
+- id: marks.mark_ability_penti
+  target:
+    kind: marks
+    id: mark_ability_penti
+  icon: mark:default-ability
+- id: marks.mark_emblem_fasi
+  target:
+    kind: marks
+    id: mark_emblem_fasi
+  icon: mark:default-emblem

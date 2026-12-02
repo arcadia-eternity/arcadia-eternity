@@ -1,0 +1,37 @@
+# yaml-language-server: $schema=../../../../../packages/schema/schema/mark.schema.json
+# @metaType mark
+# @version 1.0.0
+- id: mark_yanhua
+  config:
+    duration: -1
+    persistent: true
+    maxStacks: 1
+    stackable: false
+    stackStrategy: refresh
+    destroyable: true
+    keepOnSwitchOut: false
+  tags: []
+  effect:
+    - effect_mark_amplify_outgoing_fire_attack_damage_25_percent
+- id: mark_ability_yuhuo
+  config:
+    persistent: true
+    stackable: false
+    stackStrategy: extend
+    destroyable: false
+    keepOnSwitchOut: true
+  tags:
+    - ability
+  effect:
+    - effect_ability_survive_lethal_strike_below_twice_current_hp_if_fire_empowered
+- id: mark_emblem_yanyu
+  config:
+    persistent: true
+    stackable: false
+    stackStrategy: extend
+    destroyable: true
+    keepOnSwitchOut: true
+  tags:
+    - emblem
+  effect:
+    - effect_emblem_grant_fire_empowerment_on_flying_skill_hit

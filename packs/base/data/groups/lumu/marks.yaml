@@ -1,0 +1,59 @@
+# yaml-language-server: $schema=../../../../../packages/schema/schema/mark.schema.json
+# @metaType mark
+# @version 1.0.0
+- id: mark_shengfang
+  effect:
+    - effect_mark_add_def_35_per_stack
+  config:
+    duration: -1
+    persistent: true
+    stackable: true
+    maxStacks: 3
+    stackStrategy: stack
+    keepOnSwitchOut: false
+- id: mark_xuanlan
+  config:
+    duration: -1
+    persistent: true
+    stackable: false
+    keepOnSwitchOut: false
+- id: mark_ganlin
+  effect:
+    - effect_mark_increase_heal_50_percent
+  config:
+    duration: 3
+    persistent: false
+    stackable: false
+    stackStrategy: refresh
+    keepOnSwitchOut: false
+- id: mark_zhagen
+  effect:
+    - effect_mark_heal_self_13_percent_max_hp_on_turn_end
+  config:
+    duration: 5
+    persistent: false
+    stackable: false
+    stackStrategy: refresh
+    keepOnSwitchOut: false
+- id: mark_ability_renxing
+  config:
+    persistent: true
+    stackable: false
+    stackStrategy: extend
+    destroyable: false
+    keepOnSwitchOut: true
+  tags:
+    - ability
+  effect:
+    - effect_ability_reflect_25_percent_special_attack_damage_max_twice_max_hp
+- id: mark_emblem_shengming
+  config:
+    persistent: true
+    stackable: false
+    stackStrategy: extend
+    destroyable: true
+    keepOnSwitchOut: true
+  tags:
+    - emblem
+  effect:
+    - effect_emblem_increase_climax_drain_10_percentage_points

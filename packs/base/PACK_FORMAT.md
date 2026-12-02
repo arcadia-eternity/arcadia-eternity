@@ -8,13 +8,17 @@
   assets/
     *.png|*.jpg|*.webp|*.mp3|...
   data/
-    mark*.yaml
-    skill*.yaml
     behaviors.yaml
     environment/*.yaml
     groups/<group>/species.*.yaml
-    presentations/*.yaml
-    resources/*.yaml
+    groups/<group>/skills.yaml
+    groups/<group>/marks.yaml
+    shared/{skills,marks}.yaml
+    unassigned/{skills,marks}.yaml
+    presentations/groups/<group>.yaml
+    resources/groups/<group>.yaml
+    presentations/{shared,unassigned}/
+    resources/{shared,unassigned}/
   environment/*.yaml      # base and 120-IV rule examples
   dist/presentation.json  # generated display manifest v2
   src/effects/

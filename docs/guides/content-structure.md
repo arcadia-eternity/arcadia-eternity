@@ -9,8 +9,9 @@
 | `packages/battle/src/engine/content/definition-catalog.ts` | 分配原型、解析引用、组合原生效果与独立行为使用、冻结目录、创建与恢复对战 |
 | `packs/base/src/effects/`                                  | 原有官方 TS 行为；按实现机制保留共享工厂、参数目录和闭包                 |
 | `packs/base/src/content.ts`                                | 基础包的装配入口                                                         |
-| `packs/base/data/groups/<group>/`                          | 按已确认系列组织的种族 YAML                                              |
-| `packs/base/data/skill.yaml`、`mark*.yaml`                 | 技能与印记的权威编辑数据；归属未确认时保留原位置                         |
+| `packs/base/data/groups/<group>/`                          | 系列种族、专属技能及印记（含特性、纹章）                                 |
+| `packs/base/data/shared/`、`unassigned/`                   | 跨系列共用的定义、归属待确认的旧定义                                     |
+| `packs/base/data/presentations/`、`resources/`             | 按系列名查找表现绑定和专属资源，共用内容在各自的 `shared/` 下            |
 | `packs/base/content-groups.yaml`                           | 稳定系列 ID、种族成员、关系和可选显式维护归属                            |
 | `packages/pack-loader`                                     | 文件或 HTTP 传输、manifest、结构检查与内容修订标识                       |
 
@@ -49,7 +50,9 @@ owners:
     effect_example: example_group
 ```
 
-只有显式归属进入整理计划。引用图产生候选，不能单凭使用者数量确定所有权。当前种族已全量分组；技能、印记与行为实现继续通过稳定 ID 装配，不需要为了目录整理重写机制。
+系列目录里的 `skills.yaml` 和 `marks.yaml` 直接声明维护归属，清点工具读取文件路径。`owners` 可为其他位置的条目指定系列。确认技能归属时核对种族学习表；印记还需核对特性、纹章、行为参数及原生效果引用。新增引用时沿用原 ID。
+
+表现按目标条目归档到 `data/presentations/groups/<group>.yaml`。专属素材归入 `data/resources/groups/<group>.yaml`。公共战斗界面、背景音乐、共享技能音效与原作技能特效库放在 `data/resources/shared/`。其中 `skill-sfx/` 和 `skill-vfx/` 按原作素材编号的两位前缀分文件，纯数字文件名的共享音效归入 `skill-sfx/numeric-ids.yaml`。
 
 ## 批量工具
 

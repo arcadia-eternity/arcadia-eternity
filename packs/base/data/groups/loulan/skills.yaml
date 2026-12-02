@@ -1,0 +1,157 @@
+# yaml-language-server: $schema=../../../../../packages/schema/schema/skill.schema.json
+# @metaType skill
+# @version 1.0.0
+- id: skill_tianhuo
+  element: Fire
+  category: Status
+  power: 0
+  rage: 10
+  accuracy: 100
+  target: self
+  sureHit: false
+  effect:
+    - effect_skill_raise_spa_1_stage
+- id: skill_huoliezitai
+  element: Fire
+  category: Special
+  power: 65
+  rage: 10
+  accuracy: 95
+  target: opponent
+  sureHit: false
+  effect:
+    - effect_skill_alternate_braced_and_poised_stances_on_hit
+- id: skill_shengmingzhihuo
+  element: Fire
+  category: Special
+  power: 85
+  rage: 20
+  accuracy: 95
+  target: opponent
+  sureHit: false
+  effect:
+    - effect_skill_heal_quarter_hp_loss_dealt_while_braced
+- id: skill_huoyuzhiwang
+  element: Fire
+  category: Physical
+  power: 65
+  rage: 15
+  accuracy: 95
+  target: opponent
+  sureHit: false
+  effect:
+    - effect_skill_add_next_incoming_attack_power_reduction
+- id: skill_huimiezhihuo
+  element: Fire
+  category: Special
+  power: 65
+  rage: 20
+  accuracy: 95
+  target: opponent
+  sureHit: false
+  effect:
+    - effect_skill_set_two_hits_while_poised
+- id: skill_huiren
+  element: Normal
+  category: Physical
+  power: 80
+  rage: 15
+  accuracy: 95
+  target: opponent
+  sureHit: false
+  effect:
+    - effect_skill_add_priority_1_while_poised
+- id: skill_huoliezuan
+  element: Fire
+  category: Special
+  power: 85
+  rage: 20
+  accuracy: 95
+  target: opponent
+  sureHit: false
+  effect:
+    - effect_skill_add_mark_opponent_shaoshang_50_percent
+- id: skill_huoyanlongzhao
+  element: Fire
+  category: Status
+  power: 0
+  rage: 20
+  accuracy: 100
+  target: self
+  sureHit: false
+  effect:
+    - effect_skill_add_absorption_shield_70_or_130_while_braced
+- id: skill_yanhuowu
+  element: Fire
+  category: Special
+  power: 95
+  rage: 20
+  accuracy: 95
+  target: opponent
+  sureHit: false
+  effect:
+    - effect_skill_ignore_shield_while_braced
+- id: skill_huoyujian
+  element: Fire
+  category: Special
+  power: 45
+  rage: 20
+  accuracy: 95
+  target: opponent
+  sureHit: false
+  effect:
+    - effect_skill_set_two_to_four_hits_while_poised
+- id: skill_lieyanyuanwuqu
+  element: Fire
+  category: Climax
+  power: 165
+  rage: 100
+  accuracy: 100
+  target: opponent
+  sureHit: true
+  effect:
+    - effect_skill_raise_spa_1_stage_20_percent
+    - effect_skill_raise_def_1_stage_20_percent
+- id: skill_ranshaoyizhi
+  element: Fire
+  category: Status
+  power: 0
+  rage: 20
+  accuracy: 100
+  target: self
+  sureHit: false
+  effect:
+    - effect_skill_raise_spa_1_stage
+    - effect_skill_raise_def_1_stage_in_either_stance
+- id: skill_fentianlieyan
+  element: Fire
+  category: Special
+  power: 100
+  rage: 25
+  accuracy: 95
+  target: opponent
+  sureHit: false
+  effect:
+    - effect_skill_heal_quarter_hp_loss_dealt_while_braced
+    - effect_skill_add_power_40_while_poised
+- id: skill_huoyupifeng
+  element: Fire
+  category: Special
+  power: 80
+  rage: 20
+  accuracy: 45
+  target: opponent
+  sureHit: false
+  effect:
+    - effect_skill_reduce_opponent_spd_1_stage
+- id: skill_lieyanhuti
+  element: Fire
+  category: Status
+  power: 0
+  rage: 15
+  accuracy: 100
+  target: self
+  sureHit: false
+  effect:
+    - effect_skill_clear_status
+    - effect_skill_add_next_use_guaranteed_hit

@@ -1,0 +1,42 @@
+# yaml-language-server: $schema=../../../../../packages/schema/schema/mark.schema.json
+# @metaType mark
+# @version 1.0.0
+- id: mark_shiquweijue
+  config:
+    <<: &lost_sense_config
+      durationClock: { kind: globalRound }
+      duration: 5
+      persistent: false
+      stackable: true
+      stackStrategy: refresh
+    durationClock: { kind: petAction, bind: owner }
+  effect:
+    - effect_mark_shiquweijue_status_skill_sure_hit
+- id: mark_shiquxiujue
+  config: *lost_sense_config
+  effect:
+    - effect_mark_increase_damage_taken_50_percent
+- id: mark_shiqutingjue
+  config: *lost_sense_config
+  effect:
+    - effect_mark_shiqutingjue_attack_sure_hit
+- id: mark_ability_ganjue
+  config:
+    persistent: true
+    stackable: false
+    stackStrategy: extend
+    destroyable: false
+    keepOnSwitchOut: true
+  tags: [ability]
+  effect:
+    - effect_ability_add_rage_5_on_hit_if_opponent_lost_sense
+- id: mark_emblem_tingjue
+  config:
+    persistent: true
+    stackable: false
+    stackStrategy: extend
+    destroyable: true
+    keepOnSwitchOut: true
+  tags: [emblem]
+  effect:
+    - effect_emblem_prevent_hearing_loss

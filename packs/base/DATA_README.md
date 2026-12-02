@@ -4,7 +4,11 @@
 
 ### 内容文件
 
-精灵种族保存在 `data/groups/<group>/species.*.yaml`；技能保存在 `data/skill.yaml`，印记保存在 `data/mark*.yaml`。`pack.json` 指定读取文件及顺序，编辑器按实际来源文件保存修改。
+从精灵系列查找内容。例如，迪兰一系的种族、专属技能和印记都在 `data/groups/dilan/`，分别见 `species.0000.yaml`、`skills.yaml` 和 `marks.yaml`。特性和纹章也在该系列的印记文件中。跨系列共用的技能和印记在 `data/shared/`，暂未确认归属的旧条目在 `data/unassigned/`。
+
+迪兰的表现绑定在 `data/presentations/groups/dilan.yaml`，专属资源在 `data/resources/groups/dilan.yaml`。共享素材在 `data/resources/shared/`。例如，共用的 `03_2_002.mp3` 在 `skill-sfx/03.yaml`，`skillVfx:03_2_002` 在 `skill-vfx/03.yaml`。纯数字文件名的共享音效在 `skill-sfx/numeric-ids.yaml`。同一素材只声明一次，使用它的对象在表现文件里引用已有 ID。例如「拍打」和「弱点攻击」都写 `sfx: skillSound:03_1_002`。「迪休拉之怒」有独立音效 `10017.mp3`，即使多个系列学会该技能，也共用这条技能表现。
+
+新增系列技能或印记文件时，在 `pack.json` 的 `data.skills` 或 `data.marks` 登记路径。表现和资源目录递归读取。
 
 效果行为以 `src/effects/` 中的 TypeScript 为准；技能和印记的 `effect` 字段继续通过稳定 ID 引用效果。旧效果 YAML 只作为回归测试夹具保留，不随基础内容包分发。
 

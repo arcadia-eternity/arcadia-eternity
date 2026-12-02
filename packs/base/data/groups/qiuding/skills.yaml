@@ -1,0 +1,151 @@
+# yaml-language-server: $schema=../../../../../packages/schema/schema/skill.schema.json
+# @metaType skill
+# @version 1.0.0
+- id: skill_jianci
+  element: Ground
+  category: Special
+  power: 60
+  rage: 5
+  accuracy: 95
+  target: opponent
+  effect:
+    - effect_skill_reduce_opponent_spe_1_stage_5_percent
+- id: skill_jiagu
+  element: Ground
+  category: Status
+  power: 0
+  rage: 10
+  accuracy: 100
+  target: self
+  effect:
+    - effect_skill_raise_def_1_stage
+- id: skill_jiancijiaqiao
+  element: Ground
+  category: Status
+  power: 0
+  rage: 10
+  accuracy: 100
+  target: self
+  effect:
+    - effect_skill_add_mark_self_jiancijiaqiao_after_check
+  priority: 1
+- id: skill_jiancichongzhuang
+  element: Ground
+  category: Physical
+  power: 75
+  rage: 15
+  accuracy: 95
+  target: opponent
+  effect:
+    - effect_skill_add_damage_1_per_5_def_max_100
+- id: skill_jiancibaofa
+  element: Ground
+  category: Special
+  power: 70
+  rage: 15
+  accuracy: 95
+  target: opponent
+  effect:
+    - effect_skill_add_mark_opponent_jiancibaofa_on_hit
+- id: skill_jiancifangun
+  element: Ground
+  category: Physical
+  power: 20
+  rage: 15
+  accuracy: 95
+  target: opponent
+  effect:
+    - effect_skill_set_hits_by_def_div_100_min_1_max_6
+- id: skill_jiancituji
+  element: Normal
+  category: Physical
+  power: 85
+  rage: 15
+  accuracy: 95
+  target: opponent
+  effect:
+    - effect_skill_raise_def_1_stage_10_percent
+- id: skill_jiancisushe
+  element: Ground
+  category: Special
+  power: 35
+  rage: 15
+  accuracy: 95
+  target: opponent
+  multihit:
+    - 2
+    - 3
+- id: skill_daocijiaqiao
+  element: Ground
+  category: Status
+  power: 0
+  rage: 20
+  accuracy: 100
+  target: self
+  effect:
+    - effect_skill_add_mark_self_daocijiaqiao_after_check
+  priority: 1
+- id: skill_shazhili
+  element: Desert
+  category: Special
+  power: 60
+  rage: 15
+  accuracy: 95
+  target: opponent
+  effect:
+    - effect_skill_add_mark_opponent_shazhili_on_hit
+- id: skill_pojiatuji
+  element: Ground
+  category: Physical
+  power: 90
+  rage: 20
+  accuracy: 100
+  target: opponent
+  ignoreShield: true
+- id: skill_didongshanyao
+  element: Ground
+  category: Climax
+  power: 165
+  rage: 100
+  accuracy: 100
+  target: opponent
+  effect:
+    - effect_skill_raise_def_1_stage_20_percent
+  sureHit: true
+- id: skill_licitujin
+  element: Ground
+  category: Physical
+  power: 70
+  rage: 20
+  accuracy: 95
+  target: opponent
+  effect:
+    - effect_skill_add_power_1_per_10_def_max_100
+- id: skill_licifangun
+  element: Ground
+  category: Physical
+  power: 25
+  rage: 20
+  accuracy: 95
+  target: opponent
+  effect:
+    - effect_skill_set_hits_by_def_div_100_min_1_max_6
+- id: skill_fanjiyizhi
+  element: Normal
+  category: Status
+  power: 0
+  rage: 10
+  accuracy: 100
+  target: self
+  effect:
+    - effect_skill_add_mark_self_fanjiyizhi_after_check
+- id: skill_baonujiaqiao
+  element: Ground
+  category: Status
+  power: 0
+  rage: 20
+  accuracy: 100
+  target: self
+  effect:
+    - effect_skill_add_mark_self_baonujiaqiao_after_check
+  priority: 1

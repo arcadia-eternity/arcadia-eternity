@@ -80,6 +80,21 @@ test('inventory distinguishes declared ownership from exclusive and cross-family
   assert.equal(inventory.records.skills.find(item => item.id === 'skill_a').owner, null)
 })
 
+test('a series skills file assigns ownership and stays in place on the next plan', async t => {
+  const { root, options } = await fixture(t)
+  const manifest = JSON.parse(await readFile(options.pack, 'utf8'))
+  const file = 'groups/a/skills.yaml'
+  await mkdir(join(root, 'data/groups/a'), { recursive: true })
+  await writeFile(join(root, 'data', file), await readFile(join(root, 'data/skills.yaml')))
+  manifest.data.skills = [file]
+  await writeFile(options.pack, JSON.stringify(manifest))
+  const inventory = await inventoryContent(options)
+  assert.equal(inventory.owners.skills.get('skill_a'), 'a')
+  const plan = planContentStructure(inventory)
+  assert.ok(!plan.removals.includes(`data/${file}`))
+  assert.deepEqual(JSON.parse(plan.writes.at(-1).content).data.skills, [file])
+})
+
 test('plan and apply conserve all metadata, order and unresolved canonical sources', async t => {
   const { root, options } = await fixture(t)
   const before = await readData(root)

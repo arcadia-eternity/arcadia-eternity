@@ -1,0 +1,145 @@
+# yaml-language-server: $schema=../../../../../packages/schema/schema/skill.schema.json
+# @metaType skill
+# @version 1.0.0
+- id: skill_wanshengqianzou
+  element: Shadow
+  category: Special
+  power: 65
+  rage: 10
+  accuracy: 95
+  target: opponent
+  sureHit: false
+  effect:
+    - effect_skill_gain_summon_reserve_3_on_hit
+- id: skill_nanguazhadan
+  element: Shadow
+  category: Special
+  power: 75
+  rage: 15
+  accuracy: 95
+  target: opponent
+  sureHit: false
+  effect:
+    - effect_skill_deal_extra_70_if_strike_hp_loss_below_70
+- id: skill_nanguazuzhou
+  element: Shadow
+  category: Status
+  power: 0
+  rage: 10
+  accuracy: 100
+  target: opponent
+  sureHit: false
+  effect:
+    - effect_skill_reduce_one_random_target_stat_stage
+- id: skill_buxiedeanguang
+  element: Shadow
+  category: Special
+  power: 85
+  rage: 20
+  accuracy: 95
+  target: opponent
+  sureHit: false
+  effect:
+    - effect_skill_gain_summon_reserve_1_to_4_and_guard_light_at_3
+- id: skill_kongjuyinyou
+  element: Shadow
+  category: Status
+  power: 0
+  rage: 15
+  accuracy: 100
+  target: opponent
+  sureHit: false
+  effect:
+    - effect_skill_gain_summon_reserve_1_to_3_and_fear_80_percent_at_3
+- id: skill_guiyinanguadeng
+  element: Shadow
+  category: Physical
+  power: 80
+  rage: 15
+  accuracy: 100
+  target: opponent
+  sureHit: false
+  effect:
+    - effect_skill_gain_summon_reserve_1_to_6_and_heal_17_percent_clear_status_at_4
+- id: skill_hunanzhuguang
+  element: Shadow
+  category: Status
+  power: 0
+  rage: 15
+  accuracy: 100
+  target: opponent
+  sureHit: false
+  effect:
+    - effect_skill_add_mark_opponent_mingzhongxiajiang_15
+- id: skill_anzhihexian
+  element: Shadow
+  category: Special
+  power: 95
+  rage: 20
+  accuracy: 95
+  target: opponent
+  sureHit: false
+  effect:
+    - effect_skill_gain_summon_reserve_1_to_2_and_add_25_percent_damage_at_2
+- id: skill_wanshengnanguazhuang
+  element: Shadow
+  category: Status
+  power: 0
+  rage: 15
+  accuracy: 100
+  target: self
+  sureHit: false
+  effect:
+    - effect_skill_gain_summon_reserve_1_to_2_and_raise_def_raise_spd_at_3
+- id: skill_wanshengkuanghuanyan
+  element: Shadow
+  category: Climax
+  power: 170
+  rage: 100
+  accuracy: 100
+  target: opponent
+  sureHit: true
+  effect:
+    - effect_skill_add_10_damage_per_summon_reserve
+    - effect_skill_clear_summon_reserve_after_hits
+- id: skill_guiyou
+  element: Normal
+  category: Physical
+  power: 10
+  rage: 0
+  accuracy: 100
+  target: opponent
+  sureHit: false
+  effect:
+    - effect_skill_gain_summon_reserve_1_to_9_and_restore_15_rage
+- id: skill_wanshengjinghunye
+  element: Shadow
+  category: Status
+  power: 0
+  rage: 0
+  accuracy: 100
+  target: self
+  sureHit: false
+  effect:
+    - effect_skill_gain_summon_reserve_1_to_5_and_raise_random_stat_set_darkness_at_3
+- id: skill_wanshengweilingqu
+  element: Shadow
+  category: Special
+  power: 110
+  rage: 30
+  accuracy: 95
+  target: opponent
+  sureHit: false
+  effect:
+    - effect_skill_gain_summon_reserve_1_to_3_and_clear_negative_stages_at_2
+- id: skill_yanhuizhongjie
+  element: Shadow
+  category: Status
+  power: 0
+  rage: 35
+  accuracy: 100
+  target: self
+  sureHit: false
+  effect:
+    - effect_skill_raise_spe_1_stage
+    - effect_skill_add_mark_self_three_round_recovery_13_percent

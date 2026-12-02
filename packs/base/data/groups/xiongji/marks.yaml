@@ -1,0 +1,102 @@
+# yaml-language-server: $schema=../../../../../packages/schema/schema/mark.schema.json
+# @metaType mark
+# @version 1.0.0
+- id: mark_yuanqi
+  effect:
+    - effect_mark_increase_attack_damage_5_percent_per_yuanqi_stack
+  config:
+    duration: -1
+    persistent: true
+    defaultStacks: 1
+    maxStacks: 3
+    stackable: true
+    stackStrategy: stack
+    destroyable: true
+    isShield: false
+    keepOnSwitchOut: false
+    transferOnSwitch: false
+    inheritOnFaint: false
+- id: mark_wugongzhiming
+  effect:
+    - effect_mark_next_physical_skill_sure_crit_and_consume
+  config:
+    duration: -1
+    persistent: true
+    defaultStacks: 1
+    maxStacks: 1
+    stackable: true
+    stackStrategy: refresh
+    destroyable: true
+    isShield: false
+    keepOnSwitchOut: false
+    transferOnSwitch: false
+    inheritOnFaint: false
+- id: mark_tegongzhiming
+  effect:
+    - effect_mark_next_special_skill_sure_crit_and_consume
+  config:
+    duration: -1
+    persistent: true
+    defaultStacks: 1
+    maxStacks: 1
+    stackable: true
+    stackStrategy: refresh
+    destroyable: true
+    isShield: false
+    keepOnSwitchOut: false
+    transferOnSwitch: false
+    inheritOnFaint: false
+- id: mark_yuanqidun
+  effect: []
+  config:
+    duration: -1
+    persistent: true
+    defaultStacks: 1
+    maxStacks: 150
+    stackable: true
+    stackStrategy: max
+    destroyable: true
+    isShield: true
+    keepOnSwitchOut: false
+    transferOnSwitch: false
+    inheritOnFaint: false
+  tags:
+    - shield
+- id: mark_yihuajiemu
+  effect:
+    - effect_mark_prevent_half_next_attack_damage_max_300_consume_1_stack
+    - effect_mark_reflect_prevented_attack_damage
+  config:
+    duration: -1
+    persistent: true
+    defaultStacks: 1
+    maxStacks: 1
+    stackable: true
+    stackStrategy: refresh
+    destroyable: true
+    isShield: false
+    keepOnSwitchOut: false
+    transferOnSwitch: false
+    inheritOnFaint: false
+- id: mark_ability_yuanqi
+  config:
+    persistent: true
+    stackable: false
+    stackStrategy: extend
+    destroyable: false
+    keepOnSwitchOut: true
+  tags:
+    - ability
+  effect:
+    - effect_ability_add_1_yuanqi_per_special_skill_or_2_on_crit
+- id: mark_emblem_dantian
+  config:
+    persistent: true
+    stackable: false
+    stackStrategy: extend
+    destroyable: true
+    keepOnSwitchOut: true
+  tags:
+    - emblem
+  effect:
+    - effect_emblem_prevent_yuanqi_consumption_on_physical_crit

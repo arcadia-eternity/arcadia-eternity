@@ -1,0 +1,114 @@
+# yaml-language-server: $schema=../../../../../packages/schema/schema/presentation.schema.json
+- id: species.pet_kadundudu
+  target:
+    kind: species
+    id: pet_kadundudu
+  icon: icon:pet_kadundudu
+  portrait: portrait:pet_kadundudu
+  battle:
+    renderer: seer2-swf
+    source: swf:pet_kadundudu
+    fallback: portrait:pet_kadundudu
+  cry: petSound:num:71
+- id: skills.skill_hongxinyinji
+  target:
+    kind: skills
+    id: skill_hongxinyinji
+  sfx: skillSound:01_2_001
+  vfx: skillVfx:01_2_001
+- id: skills.skill_hongxinchongzhuang
+  target:
+    kind: skills
+    id: skill_hongxinchongzhuang
+  sfx: skillSound:01_1_002
+  vfx: skillVfx:01_1_001
+- id: skills.skill_hongxinqianghua
+  target:
+    kind: skills
+    id: skill_hongxinqianghua
+  sfx: skillSound:01_3_002
+  vfx: skillVfx:01_3_002
+- id: skills.skill_hongxinshexian
+  target:
+    kind: skills
+    id: skill_hongxinshexian
+  sfx: skillSound:01_2_002
+  vfx: skillVfx:01_2_002
+- id: skills.skill_tuihuashexian
+  target:
+    kind: skills
+    id: skill_tuihuashexian
+  sfx: skillSound:01_2_002
+  vfx: skillVfx:01_2_002
+- id: skills.skill_hongxinhuifu
+  target:
+    kind: skills
+    id: skill_hongxinhuifu
+  sfx: skillSound:01_3_002
+  vfx: skillVfx:01_3_002
+- id: skills.skill_qunxinmantian
+  target:
+    kind: skills
+    id: skill_qunxinmantian
+  sfx: skill:skill_qunxinmantian
+  vfx: skillVfx:01_3_002
+- id: skills.skill_taohongyinji
+  target:
+    kind: skills
+    id: skill_taohongyinji
+  sfx: skillSound:01_3_002
+  vfx: skillVfx:01_3_002
+- id: skills.skill_hongxinpengzhuang
+  target:
+    kind: skills
+    id: skill_hongxinpengzhuang
+  sfx: skillSound:01_1_002
+  vfx: skillVfx:01_1_002
+- id: skills.skill_hongxinjizhuang
+  target:
+    kind: skills
+    id: skill_hongxinjizhuang
+  sfx: skillSound:01_1_002
+  vfx: skillVfx:01_1_002
+- id: skills.skill_hongxinlianjie
+  target:
+    kind: skills
+    id: skill_hongxinlianjie
+  sfx: skillSound:01_3_002
+  vfx: skillVfx:01_3_002
+- id: marks.mark_hongxinyinji
+  target:
+    kind: marks
+    id: mark_hongxinyinji
+  icon: mark:mark_hongxinyinji
+- id: marks.mark_taohongyinji
+  target:
+    kind: marks
+    id: mark_taohongyinji
+  icon: mark:mark_taohongyinji
+- id: marks.mark_hongxinlianjie
+  target:
+    kind: marks
+    id: mark_hongxinlianjie
+  icon: mark:mark_hongxinlianjie
+- id: marks.mark_ability_yinji
+  target:
+    kind: marks
+    id: mark_ability_yinji
+  icon: mark:default-ability
+- id: marks.mark_emblem_hongxin
+  target:
+    kind: marks
+    id: mark_emblem_hongxin
+  icon: mark:default-emblem
+- id: species.pet_dudu
+  target:
+    kind: species
+    id: pet_dudu
+  icon: icon:pet_dudu
+  portrait: portrait:pet_dudu
+  battle:
+    renderer: seer2-swf
+    source: swf:pet_dudu
+    fallback: portrait:pet_dudu
+  cry: petSound:num:70

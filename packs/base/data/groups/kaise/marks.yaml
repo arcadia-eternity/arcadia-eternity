@@ -1,0 +1,35 @@
+# yaml-language-server: $schema=../../../../../packages/schema/schema/mark.schema.json
+# @metaType mark
+# @version 1.0.0
+- id: mark_huomiao
+  config:
+    duration: -1
+    keepOnSwitchOut: false
+    maxStacks: 2
+    persistent: true
+    stackable: true
+    stackStrategy: stack
+  effect:
+    - effect_mark_consume_self_2_stacks_deal_100_fixed_damage_on_stack
+- id: mark_ability_kaise
+  config:
+    persistent: true
+    stackable: false
+    stackStrategy: extend
+    destroyable: false
+    keepOnSwitchOut: true
+  tags:
+    - ability
+  effect:
+    - effect_ability_deal_opponent_special_damage_6_percent_max_hp_capped_at_100_in_field_yanre
+- id: mark_emblem_kaise
+  config:
+    persistent: true
+    stackable: false
+    stackStrategy: extend
+    destroyable: true
+    keepOnSwitchOut: true
+  tags:
+    - emblem
+  effect:
+    - effect_emblem_increase_damage_10_percent_if_opponent_has_mark_shaoshang

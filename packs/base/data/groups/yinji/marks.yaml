@@ -1,0 +1,44 @@
+# yaml-language-server: $schema=../../../../../packages/schema/schema/mark.schema.json
+# @metaType mark
+# @version 1.0.0
+- id: mark_zhuiluo
+  config:
+    duration: 3
+    mutexGroup: yinji_airborne
+  effect:
+    - effect_mark_reduce_spe_45_on_create
+- id: mark_zhikong
+  config:
+    duration: 3
+    mutexGroup: yinji_airborne
+  effect:
+    - effect_mark_make_targeted_skill_sure_hit_after_check
+- id: mark_fangong
+  config:
+    duration: 3
+    keepOnSwitchOut: false
+    maxStacks: 1
+    persistent: false
+  effect:
+    - effect_mark_deal_35_damage_to_attacker_70_percent_on_attack_damage
+- id: mark_ability_cangyuepodi
+  config:
+    persistent: true
+    stackable: false
+    stackStrategy: extend
+    destroyable: false
+    keepOnSwitchOut: true
+  tags: [ability]
+  effect:
+    - effect_ability_add_mark_opponent_zhuiluo_on_moon_skill_hit
+    - effect_ability_add_mark_opponent_zhikong_on_earth_skill_hit
+- id: mark_emblem_jisha
+  config:
+    persistent: true
+    stackable: false
+    stackStrategy: extend
+    destroyable: true
+    keepOnSwitchOut: true
+  tags: [emblem]
+  effect:
+    - effect_emblem_amplify_outgoing_attack_damage_25_percent_if_first

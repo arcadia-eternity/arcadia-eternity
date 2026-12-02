@@ -1,0 +1,59 @@
+# yaml-language-server: $schema=../../../../../packages/schema/schema/mark.schema.json
+# @metaType mark
+# @version 1.0.0
+- id: mark_shixiangxingtai
+  effect:
+    - effect_mark_reduce_incoming_attack_damage_25_percent
+    - effect_mark_heal_owner_10_percent_max_hp_at_turn_end
+  config:
+    duration: 5
+    maxStacks: 1
+    stackable: true
+    stackStrategy: refresh
+    destroyable: true
+    keepOnSwitchOut: false
+    persistent: false
+- id: mark_mohuapifu
+  effect:
+    - effect_mark_prevent_special_attack_damage_50_percent
+    - effect_mark_reflect_prevented_special_attack_damage
+  config:
+    duration: 1
+    maxStacks: 1
+    stackable: true
+    stackStrategy: refresh
+    destroyable: true
+    keepOnSwitchOut: false
+    persistent: false
+- id: mark_mohuaxingtai
+  effect:
+    - effect_mark_reduce_incoming_attack_damage_35_percent
+    - effect_mark_heal_both_active_pets_25_percent_max_hp_on_last_turn
+  config:
+    duration: 3
+    maxStacks: 1
+    stackable: true
+    stackStrategy: refresh
+    destroyable: true
+    keepOnSwitchOut: false
+    persistent: false
+- id: mark_ability_moshi
+  config:
+    persistent: true
+    stackable: false
+    stackStrategy: extend
+    destroyable: false
+    keepOnSwitchOut: true
+  tags:
+    - ability
+- id: mark_emblem_shifu
+  config:
+    persistent: true
+    stackable: false
+    stackStrategy: extend
+    destroyable: true
+    keepOnSwitchOut: true
+  tags:
+    - emblem
+  effect:
+    - effect_emblem_immune_mark_shihua

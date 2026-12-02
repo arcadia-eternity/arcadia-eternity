@@ -32,7 +32,7 @@ battle:
   source: assets/puni/portrait.png
 ```
 
-表现用途包含 `icon`、`portrait`、`cry`、`sfx`、`background`、`music`，以及 `battle.renderer/source/fallback`。`renderer` 显式为 `image` 或 `seer2-swf`；回退必须是图片。用途引用资源 ID，不直接填写文件路径或 URL。跨包引用用 `{ namespace: other-pack, id: shared-icon }`，由安装后的 npm 依赖图验证可访问性。
+表现用途包含 `icon`、`portrait`、`cry`、`sfx`、`vfx`、`background`、`music`，以及 `battle.renderer/source/fallback`。`renderer` 显式为 `image` 或 `seer2-swf`；回退必须是图片。同一素材在资源表声明一次，任意多个对象、任意多个类型匹配的位置都可以引用它的 ID。例如头像和战斗备用图可以共用一张图片，多招技能也可以共用一个音效。跨包引用用 `{ namespace: other-pack, id: shared-icon }`，由安装后的 npm 依赖图验证可访问性。
 
 ## 描述格式与检查
 

@@ -1,0 +1,52 @@
+# yaml-language-server: $schema=../../../../../packages/schema/schema/mark.schema.json
+# @metaType mark
+# @version 1.0.0
+- id: mark_dingzixianjing
+  effect:
+    - effect_mark_deal_owner_65_damage_after_physical_skill
+  config:
+    duration: 3
+    stackable: true
+    stackStrategy: refresh
+    destroyable: true
+    keepOnSwitchOut: false
+    durationClock:
+      kind: petAction
+      bind: owner
+    persistent: false
+- id: mark_miwuxianjing
+  effect:
+    - effect_mark_deal_owner_65_damage_after_special_skill
+  config:
+    duration: 3
+    stackable: true
+    stackStrategy: refresh
+    destroyable: true
+    keepOnSwitchOut: false
+    durationClock:
+      kind: petAction
+      bind: owner
+    persistent: false
+- id: mark_ability_mouhua
+  config:
+    persistent: true
+    stackable: false
+    stackStrategy: extend
+    destroyable: false
+    keepOnSwitchOut: true
+  tags:
+    - ability
+  effect:
+    - effect_ability_reset_first_skill_sure_hit_on_switch_in
+    - effect_ability_set_first_skill_sure_hit_after_entry
+- id: mark_emblem_xianjing
+  config:
+    persistent: true
+    stackable: false
+    stackStrategy: extend
+    destroyable: true
+    keepOnSwitchOut: true
+  tags:
+    - emblem
+  effect:
+    - effect_emblem_add_self_15_rage_on_trap_skill_use

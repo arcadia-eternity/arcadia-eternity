@@ -1,0 +1,133 @@
+# yaml-language-server: $schema=../../../../../packages/schema/schema/presentation.schema.json
+- id: skills.skill_liushuiquan
+  target:
+    kind: skills
+    id: skill_liushuiquan
+  sfx: skillSound:03_3_003
+  vfx: skillVfx:03_3_001
+- id: skills.skill_jiliuquan
+  target:
+    kind: skills
+    id: skill_jiliuquan
+  sfx: skillSound:03_3_002
+  vfx: skillVfx:03_3_001
+- id: skills.skill_jisushuipao
+  target:
+    kind: skills
+    id: skill_jisushuipao
+  sfx: skillSound:03_2_002
+  vfx: skillVfx:03_2_003
+- id: skills.skill_liutiguanchuan
+  target:
+    kind: skills
+    id: skill_liutiguanchuan
+  sfx: skillSound:03_1_003
+  vfx: skillVfx:03_1_002
+- id: skills.skill_liushuijishe
+  target:
+    kind: skills
+    id: skill_liushuijishe
+  sfx: skillSound:03_2_001
+  vfx: skillVfx:03_2_001
+- id: skills.skill_liushuilianji
+  target:
+    kind: skills
+    id: skill_liushuilianji
+  sfx: skillSound:03_2_003
+  vfx: skillVfx:03_2_001
+- id: skills.skill_jiliuchongzhuang
+  target:
+    kind: skills
+    id: skill_jiliuchongzhuang
+  sfx: skillSound:03_1_003
+  vfx: skillVfx:03_1_001
+- id: skills.skill_jiliuhuiji
+  target:
+    kind: skills
+    id: skill_jiliuhuiji
+  sfx: skillSound:03_1_001
+  vfx: skillVfx:03_1_001
+- id: skills.skill_jiliupo
+  target:
+    kind: skills
+    id: skill_jiliupo
+  sfx: skillSound:11172
+  vfx: skillVfx:03_1_001
+- id: skills.skill_liushuijupao
+  target:
+    kind: skills
+    id: skill_liushuijupao
+  sfx: skillSound:03_2_002
+  vfx: skillVfx:03_2_001
+- id: skills.skill_jiliutuji
+  target:
+    kind: skills
+    id: skill_jiliutuji
+  sfx: skillSound:03_1_003
+  vfx: skillVfx:03_1_002
+- id: skills.skill_liushuilingyu
+  target:
+    kind: skills
+    id: skill_liushuilingyu
+  sfx: skillSound:03_3_001
+  vfx: skillVfx:03_3_001
+- id: skills.skill_jiliulingyu
+  target:
+    kind: skills
+    id: skill_jiliulingyu
+  sfx: skillSound:03_3_003
+  vfx: skillVfx:03_3_003
+- id: species.pet_anji
+  target:
+    kind: species
+    id: pet_anji
+  icon: icon:pet_anji
+  portrait: portrait:pet_anji
+  cry: petSound:num:208
+  battle:
+    renderer: seer2-swf
+    source: swf:pet_anji
+    fallback: portrait:pet_anji
+- id: species.pet_anjilita
+  target:
+    kind: species
+    id: pet_anjilita
+  icon: icon:pet_anjilita
+  portrait: portrait:pet_anjilita
+  cry: petSound:num:209
+  battle:
+    renderer: seer2-swf
+    source: swf:pet_anjilita
+    fallback: portrait:pet_anjilita
+- id: marks.mark_liushuiquan
+  target:
+    kind: marks
+    id: mark_liushuiquan
+  icon: mark:mark_liushuiquan
+- id: marks.mark_jiliuquan
+  target:
+    kind: marks
+    id: mark_jiliuquan
+  icon: mark:mark_jiliuquan
+- id: marks.mark_ability_liushui_spa_damage
+  target:
+    kind: marks
+    id: mark_ability_liushui_spa_damage
+  icon: mark:default-ability
+- id: marks.mark_emblem_jiliu
+  target:
+    kind: marks
+    id: mark_emblem_jiliu
+  icon: mark:default-emblem
+- id: skills.skill_shuipao_accuracy_100
+  target:
+    kind: skills
+    id: skill_shuipao_accuracy_100
+  sfx: skillSound:03_2_002
+  vfx: skillVfx:03_2_002
+- id: skills.skill_xushuipao_drowning_20_percent
+  target:
+    kind: skills
+    id: skill_xushuipao_drowning_20_percent
+  sfx: skillSound:03_2_003
+  vfx: skillVfx:03_2_001

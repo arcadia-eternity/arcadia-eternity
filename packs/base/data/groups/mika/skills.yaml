@@ -1,0 +1,137 @@
+# yaml-language-server: $schema=../../../../../packages/schema/schema/skill.schema.json
+# @metaType skill
+# @version 1.0.0
+- id: skill_gaosuzitai
+  element: Normal
+  category: Status
+  power: 0
+  rage: 10
+  accuracy: 100
+  target: self
+  effect:
+    - effect_skill_raise_spe_1_stage
+- id: skill_guangshufanchong
+  element: Light
+  category: Special
+  power: 75
+  rage: 10
+  accuracy: 95
+  target: opponent
+  effect:
+    - effect_skill_add_rage_20_if_hp_loss_below_100
+- id: skill_guangjiangongji
+  element: Light
+  category: Special
+  power: 85
+  rage: 15
+  accuracy: 95
+  target: opponent
+  effect:
+    - effect_skill_min_damage_85
+- id: skill_guangsutuji
+  element: Light
+  category: Physical
+  power: 55
+  rage: 15
+  accuracy: 95
+  target: opponent
+  priority: 1
+- id: skill_fenlituji
+  element: Normal
+  category: Physical
+  power: 100
+  rage: 20
+  accuracy: 95
+  target: opponent
+  effect:
+    - effect_skill_reduce_opponent_def_1_stage_25_percent
+- id: skill_guangxianchuantou
+  element: Light
+  category: Special
+  power: 95
+  rage: 20
+  accuracy: 95
+  target: opponent
+  ignoreShield: true
+- id: skill_guangxiansuoding
+  element: Light
+  category: Status
+  power: 0
+  rage: 20
+  accuracy: 100
+  target: self
+  effect:
+    - effect_skill_raise_spa_1_stage_add_mark_self_guangxiansuoding_before_hit
+- id: skill_guangxianchongzhuang
+  element: Light
+  category: Physical
+  power: 100
+  rage: 20
+  accuracy: 95
+  target: opponent
+  effect:
+    - effect_skill_reduce_opponent_def_1_stage_15_percent
+- id: skill_guangshuchongji
+  element: Light
+  category: Special
+  power: 85
+  rage: 15
+  accuracy: 95
+  target: opponent
+  effect:
+    - effect_skill_raise_spa_1_stage_if_hp_loss_below_100
+- id: skill_yangguangpuzhao
+  element: Light
+  category: Special
+  power: 145
+  rage: 50
+  accuracy: 100
+  target: opponent
+  sureHit: true
+- id: skill_amadisiguang
+  element: Light
+  category: Climax
+  power: 170
+  rage: 100
+  accuracy: 100
+  target: opponent
+  effect:
+    - effect_skill_add_mark_opponent_shiming_20_percent_on_hit
+  sureHit: true
+- id: skill_guangzhidun
+  element: Light
+  category: Status
+  power: 0
+  rage: 30
+  accuracy: 100
+  target: self
+  effect:
+    - effect_skill_add_mark_self_guangzhidun_if_first_after_check
+- id: skill_xiaotaiyang
+  element: Light
+  category: Special
+  power: 100
+  rage: 20
+  accuracy: 85
+  target: opponent
+  effect:
+    - effect_skill_heal_self_quarter_max_hp_on_miss
+- id: skill_huixuanguangren
+  element: Light
+  category: Special
+  power: 50
+  rage: 20
+  accuracy: 85
+  target: opponent
+  effect:
+    - effect_skill_add_mark_self_huixuanguangren_on_miss
+- id: skill_baohuzitai
+  element: Normal
+  category: Status
+  power: 0
+  rage: 20
+  accuracy: 100
+  target: self
+  effect:
+    - effect_skill_raise_def_1_stage
+    - effect_skill_raise_spd_1_stage

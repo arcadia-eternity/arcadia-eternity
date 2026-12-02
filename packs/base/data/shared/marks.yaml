@@ -1,0 +1,853 @@
+# yaml-language-server: $schema=../../../../packages/schema/schema/mark.schema.json
+# @metaType mark
+# @version 1.0.0
+- id: stat_stage_atk_down
+  tags: &stat_stage_tags
+    - statStage
+  config: &stat_stage_config
+    duration: -1
+    persistent: true
+    maxStacks: 6
+    stackable: true
+    stackStrategy: max
+    destroyable: true
+    isShield: false
+    keepOnSwitchOut: true
+    transferOnSwitch: false
+    inheritOnFaint: false
+- id: stat_stage_def_down
+  tags: *stat_stage_tags
+  config: *stat_stage_config
+- id: stat_stage_spa_down
+  tags: *stat_stage_tags
+  config: *stat_stage_config
+- id: stat_stage_spd_down
+  tags: *stat_stage_tags
+  config: *stat_stage_config
+- id: stat_stage_spe_down
+  tags: *stat_stage_tags
+  config: *stat_stage_config
+- id: stat_stage_atk_up
+  tags: *stat_stage_tags
+  config: *stat_stage_config
+- id: stat_stage_def_up
+  tags: *stat_stage_tags
+  config: *stat_stage_config
+- id: stat_stage_spa_up
+  tags: *stat_stage_tags
+  config: *stat_stage_config
+- id: stat_stage_spd_up
+  tags: *stat_stage_tags
+  config: *stat_stage_config
+- id: stat_stage_spe_up
+  tags: *stat_stage_tags
+  config: *stat_stage_config
+- id: mark_meihuo
+  tags:
+    - exceptional
+  config: &unconditional_denial_config
+    <<: &status_config
+      persistent: false
+      stackable: true
+      stackStrategy: refresh
+      destroyable: true
+      duration: 3
+      keepOnSwitchOut: false
+    duration: 2
+    durationClock: { kind: petAction, bind: owner }
+  effect:
+    - effect_mark_stun
+    - effect_mark_cant_evasion
+- id: mark_haipa
+  config: *unconditional_denial_config
+  tags:
+    - exceptional
+  effect:
+    - effect_mark_stun
+    - effect_mark_cant_evasion
+- id: mark_tanhuan
+  config: *unconditional_denial_config
+  effect:
+    - effect_mark_stun
+    - effect_mark_onDamage_recovery
+- id: mark_mabi
+  config:
+    durationClock: { kind: petAction, bind: owner }
+    persistent: false
+    stackable: true
+    stackStrategy: refresh
+    destroyable: true
+    duration: 5
+  tags:
+    - exceptional
+  effect:
+    - effect_mark_40probability_stun
+- id: mark_hunmi
+  config: *unconditional_denial_config
+  effect:
+    - effect_mark_stun
+    - effect_mark_cant_evasion
+- id: mark_shuimian
+  config: *unconditional_denial_config
+  tags:
+    - exceptional
+  effect:
+    - effect_mark_stun
+    - effect_mark_onDamage_recovery
+- id: mark_shihua
+  config: *unconditional_denial_config
+  tags:
+    - exceptional
+  effect:
+    - effect_mark_stun
+    - effect_mark_onCritDamage_recovery
+- id: mark_zhixi
+  config: *unconditional_denial_config
+  tags:
+    - exceptional
+  effect:
+    - effect_mark_stun
+- id: mark_bingdong
+  config: *unconditional_denial_config
+  tags:
+    - exceptional
+  effect:
+    - effect_mark_stun
+    - effect_mark_onCritDamage_recovery
+- id: mark_kongju
+  config:
+    <<: *status_config
+    durationClock: { kind: petAction, bind: owner }
+    duration: 2
+  tags:
+    - exceptional
+  effect:
+    - effect_mark_random_use_skill
+    - effect_mark_onDamage_over100_recovery
+- id: mark_zuzhou
+  config:
+    persistent: false
+    stackable: true
+    stackStrategy: refresh
+    destroyable: true
+    duration: 3
+    keepOnSwitchOut: false
+  tags:
+    - exceptional
+  effect:
+    - effect_mark_curse_add_random_status
+- id: mark_taobi
+  config: *unconditional_denial_config
+  tags:
+    - exceptional
+  effect:
+    - effect_mark_stun
+    - effect_mark_prevent_damage
+- id: mark_hunluan
+  config:
+    duration: 1
+    persistent: false
+    maxStacks: 1
+    stackable: true
+    stackStrategy: extend
+    destroyable: true
+  tags:
+    - exceptional
+  effect:
+    - effect_mark_confuse
+- id: mark_chenmo
+  config:
+    <<: *status_config
+    durationClock: { kind: petAction, bind: owner }
+  tags:
+    - exceptional
+  effect:
+    - effect_mark_taunt
+    - effect_mark_disable_owner_status_skill_selection
+- id: mark_jingu
+  config:
+    <<: *status_config
+    durationClock: { kind: petAction, bind: owner }
+  tags:
+    - exceptional
+  effect:
+    - effect_mark_cant_evasion
+    - effect_mark_physical_stun
+- id: mark_xuankong
+  tags:
+    - exceptional
+  config:
+    duration: 2
+    durationClock: { kind: petAction, bind: owner }
+    persistent: false
+    maxStacks: 1
+    stackable: true
+    stackStrategy: extend
+    destroyable: true
+  effect:
+    - effect_mark_stun
+    - effect_mark_cant_evasion
+- id: mark_lijie
+  config:
+    duration: 2
+    durationClock: { kind: petAction, bind: owner }
+    persistent: false
+    maxStacks: 1
+    stackable: true
+    stackStrategy: extend
+    destroyable: true
+  tags:
+    - exceptional
+  effect:
+    - effect_mark_stun
+- id: mark_nishui
+  config: &status_config_turn_3
+    <<: *status_config
+    durationClock: { kind: globalRound }
+    duration: 3
+  tags:
+    - status
+  effect:
+    - effect_mark_require_non_water_target
+    - effect_mark_turn_damage
+    - effect_mark_reduce_accuracy_10
+- id: mark_shaoshang
+  config: *status_config_turn_3
+  tags:
+    - status
+  effect:
+    - effect_mark_require_non_fire_target
+    - effect_mark_turn_damage
+    - effect_mark_decrease_atk
+- id: mark_dongshang
+  config: *status_config_turn_3
+  tags:
+    - status
+  effect:
+    - effect_mark_require_non_ice_target
+    - effect_mark_turn_damage
+    - effect_mark_decrease_spa
+- id: mark_zhongdu
+  config: *status_config_turn_3
+  tags:
+    - status
+  effect:
+    - effect_mark_deal_poison_damage_at_turn_end
+    - effect_mark_decrease_heal
+- id: mark_liuxie
+  tags:
+    - status
+  config:
+    <<: *status_config_turn_3
+    stackStrategy: max
+    defaultStacks: 30
+    maxStacks: 114514
+  effect:
+    - effect_mark_damage_with_stack
+- id: mark_exin
+  tags:
+    - status
+  config:
+    <<: *status_config
+    durationClock: { kind: petAction, bind: owner }
+  effect:
+    - effect_mark_reduce_accuracy_50
+- id: mark_shiming
+  tags:
+    - status
+  config:
+    <<: *status_config
+    durationClock: { kind: petAction, bind: owner }
+  effect:
+    - effect_mark_reduce_accuracy_50
+- id: mark_jisheng
+  tags:
+    - status
+  config:
+    duration: -1
+    persistent: true
+    maxStacks: 1
+    stackable: true
+    stackStrategy: extend
+    destroyable: true
+    keepOnSwitchOut: false
+  effect:
+    - effect_mark_require_non_grass_target
+    - effect_mark_absorb_hp_to_opponent
+- id: mark_manxingduyao
+  tags:
+    - status
+  config:
+    durationClock: { kind: globalRound }
+    duration: 3
+    persistent: false
+    maxStacks: 10
+    stackable: true
+    stackStrategy: stack
+    destroyable: true
+    keepOnSwitchOut: false
+  effect:
+    - effect_mark_damage_with_stack_mutilipy_10
+- id: mark_diaoling
+  tags:
+    - status
+  effect:
+    - effect_mark_deal_35_damage_at_turn_end_until_owner_below_half_hp
+    - effect_mark_remove_self_when_damaged_below_half_hp
+  config:
+    duration: -1
+    persistent: true
+    stackable: false
+    keepOnSwitchOut: false
+- id: mark_jibing
+  config:
+    duration: -1
+    persistent: true
+    maxStacks: 1
+    stackable: false
+    stackStrategy: refresh
+    destroyable: true
+    keepOnSwitchOut: false
+    transferOnSwitch: true
+    inheritOnFaint: false
+  effect:
+    - effect_mark_deal_15_damage_to_owner_at_turn_end
+    - effect_mark_increase_incoming_physical_attack_damage_25_percent
+  tags:
+    - status
+- id: mark_yishang
+  config:
+    duration: -1
+    persistent: true
+    maxStacks: 50
+    stackable: true
+    stackStrategy: extend
+    destroyable: true
+    keepOnSwitchOut: true
+  effect:
+    - effect_mark_increase_damage_taken
+- id: mark_mihuo
+  config:
+    duration: -1
+    persistent: true
+    maxStacks: 1
+    stackable: true
+    stackStrategy: extend
+    destroyable: true
+    keepOnSwitchOut: true
+  effect:
+    - effect_mark_mihuo_reduce_damage
+    - effect_mark_mihuo_damage_self
+- id: mark_fantan
+  config:
+    duration: 5
+    persistent: false
+    maxStacks: 1
+    stackable: true
+    stackStrategy: refresh
+    destroyable: true
+    keepOnSwitchOut: false
+  effect:
+    - effect_mark_reflect_damage_1_4
+- id: mark_xuanyun
+  config:
+    durationClock: { kind: globalRound }
+    duration: 5
+    persistent: false
+    maxStacks: 1
+    stackable: true
+    stackStrategy: refresh
+    destroyable: true
+    keepOnSwitchOut: true
+  effect:
+    - effect_mark_reduce_speed_50
+- id: mark_mingzhongxiajiang
+  config:
+    duration: 1
+    persistent: true
+    maxStacks: 100
+    stackable: true
+    stackStrategy: max
+    destroyable: true
+    keepOnSwitchOut: true
+  effect:
+    - effect_mark_reduce_accuracy_stack
+- id: mark_bizhong
+  config:
+    durationClock: { kind: petAction, bind: owner }
+    duration: 5
+    persistent: false
+    maxStacks: 1
+    stackable: true
+    stackStrategy: refresh
+    destroyable: true
+    keepOnSwitchOut: true
+  effect:
+    - effect_mark_bizhong
+- id: mark_huifu
+  config:
+    durationClock: { kind: globalRound }
+    duration: 5
+    persistent: false
+    maxStacks: 1
+    stackable: true
+    stackStrategy: refresh
+    destroyable: true
+    keepOnSwitchOut: true
+  effect:
+    - effect_mark_heal_self_1_8_turnEnd
+- id: mark_mingzhongtisheng
+  config:
+    duration: 1
+    persistent: true
+    maxStacks: 1
+    stackable: true
+    stackStrategy: extend
+    destroyable: true
+    keepOnSwitchOut: true
+  effect:
+    - effect_mark_increase_accuracy_stack
+- id: mark_shanbi
+  config:
+    duration: 1
+    persistent: true
+    maxStacks: 5
+    stackable: true
+    stackStrategy: extend
+    destroyable: true
+    keepOnSwitchOut: true
+  effect:
+    - effect_mark_evade_with_stack
+- id: mark_rouhua
+  config:
+    duration: 5
+    persistent: false
+    maxStacks: 1000
+    stackable: true
+    stackStrategy: refresh
+    destroyable: true
+    keepOnSwitchOut: true
+  effect:
+    - effect_mark_reduce_special_damage_with_stack
+- id: mark_fanshe
+  config:
+    duration: -1
+    persistent: true
+    maxStacks: 1
+    stackable: true
+    stackStrategy: extend
+    destroyable: true
+    keepOnSwitchOut: true
+  effect:
+    - effect_mark_reflect_damage
+- id: mark_mianyiruohua
+  config:
+    durationClock: { kind: globalRound }
+    duration: 5
+    persistent: false
+    maxStacks: 1
+    stackable: true
+    stackStrategy: refresh
+    destroyable: true
+    keepOnSwitchOut: true
+  effect:
+    - effect_mark_immune_stage_debuff
+- id: mark_mianyibuliang
+  config:
+    durationClock: { kind: globalRound }
+    duration: 5
+    persistent: false
+    maxStacks: 1
+    stackable: false
+    stackStrategy: refresh
+    destroyable: true
+    isShield: false
+    keepOnSwitchOut: true
+    transferOnSwitch: false
+    inheritOnFaint: false
+  effect:
+    - effect_mark_immune_status
+- id: mark_shanghaizengjia
+  config:
+    duration: -1
+    persistent: true
+    maxStacks: 100
+    stackable: true
+    stackStrategy: extend
+    destroyable: true
+    keepOnSwitchOut: true
+  effect:
+    - effect_mark_amplify_next_damage_skill_power_with_stack
+- id: mark_shoudaoshanghaizengjia
+  config:
+    duration: -1
+    persistent: true
+    maxStacks: 100
+    stackable: true
+    stackStrategy: extend
+    destroyable: true
+    keepOnSwitchOut: true
+  effect:
+    - effect_mark_add_damage_taken_with_stack
+- id: mark_mianyiyichang
+  config:
+    durationClock: { kind: globalRound }
+    duration: 5
+    persistent: false
+    maxStacks: 1
+    stackable: false
+    stackStrategy: refresh
+    destroyable: true
+    isShield: false
+    keepOnSwitchOut: true
+    transferOnSwitch: false
+    inheritOnFaint: false
+  effect:
+    - effect_mark_immune_exceptional
+- id: mark_xinzhiyinji
+  config:
+    duration: -1
+    persistent: true
+    maxStacks: 1
+    stackable: true
+    stackStrategy: extend
+    destroyable: true
+    keepOnSwitchOut: false
+  tags:
+    - xinzhiyinji_tag
+- id: mark_xuehongyinji
+  config:
+    duration: 3
+    persistent: false
+    maxStacks: 1
+    stackable: true
+    stackStrategy: refresh
+    destroyable: true
+    keepOnSwitchOut: false
+  tags:
+    - xinzhiyinji_tag
+- id: mark_yinbo
+  config:
+    duration: -1
+    persistent: true
+    maxStacks: 300
+    stackable: true
+    stackStrategy: extend
+    destroyable: true
+    isShield: false
+    keepOnSwitchOut: true
+    transferOnSwitch: false
+    inheritOnFaint: false
+  effect:
+    - effect_mark_explode_on_stack_over_100
+- id: mark_xinlingzhiyue
+  config:
+    duration: 3
+    persistent: false
+    maxStacks: 10
+    stackable: true
+    stackStrategy: refresh
+    destroyable: true
+    keepOnSwitchOut: true
+  effect:
+    - effect_mark_limit_rage_gain
+- id: mark_huifu_1_16
+  config:
+    durationClock: { kind: globalRound }
+    duration: 5
+    persistent: false
+    maxStacks: 1
+    stackable: true
+    stackStrategy: refresh
+    destroyable: true
+    keepOnSwitchOut: true
+  effect:
+    - effect_mark_heal_self_1_16_turnEnd
+- id: mark_yinzhiwang
+  config:
+    duration: 5
+    persistent: false
+    maxStacks: 1
+    stackable: true
+    stackStrategy: refresh
+    destroyable: true
+    keepOnSwitchOut: true
+  effect:
+    - effect_mark_cant_evasion
+- id: mark_zhifanghudun
+  config:
+    duration: -1
+    persistent: true
+    maxStacks: 114514
+    stackable: true
+    stackStrategy: max
+    destroyable: true
+    isShield: true
+    keepOnSwitchOut: true
+    transferOnSwitch: false
+    inheritOnFaint: false
+  tags:
+    - shield
+- id: mark_yinghua
+  config:
+    duration: 5
+    persistent: false
+    maxStacks: 1000
+    stackable: true
+    stackStrategy: refresh
+    destroyable: true
+    isShield: false
+    keepOnSwitchOut: true
+    transferOnSwitch: false
+    inheritOnFaint: false
+  effect:
+    - effect_mark_reduce_physical_damage_with_stack
+- id: mark_shoudaoshanghaijianshao
+  config:
+    duration: -1
+    persistent: true
+    maxStacks: 114514
+    stackable: true
+    stackStrategy: max
+    destroyable: true
+    isShield: false
+    keepOnSwitchOut: true
+    transferOnSwitch: false
+    inheritOnFaint: false
+  effect:
+    - effect_mark_reduce_damage_taken_once
+- id: mark_shoufashanghaizengjia
+  config:
+    duration: -1
+    persistent: true
+    maxStacks: 1
+    stackable: true
+    stackStrategy: extend
+    destroyable: true
+    isShield: false
+    keepOnSwitchOut: true
+    transferOnSwitch: false
+    inheritOnFaint: false
+  effect:
+    - effect_mark_amplify_skill_10
+- id: mark_jinzhenwayi
+  config:
+    duration: -1
+    persistent: true
+    maxStacks: 1
+    stackable: true
+    stackStrategy: extend
+    destroyable: true
+    isShield: false
+    keepOnSwitchOut: true
+    transferOnSwitch: false
+    inheritOnFaint: false
+  effect:
+    - effect_mark_reflect_physical_damage_30
+- id: mark_huifu_50_per_turn
+  config:
+    durationClock: { kind: globalRound }
+    duration: 5
+    persistent: false
+    maxStacks: 1
+    stackable: true
+    stackStrategy: refresh
+    destroyable: true
+    isShield: false
+    keepOnSwitchOut: true
+    transferOnSwitch: false
+    inheritOnFaint: false
+  effect:
+    - effect_mark_heal_self_50_turn_end
+# 伊特系列状态/Buff
+- id: mark_yitelingyu
+  config:
+    duration: -1
+    persistent: true
+    maxStacks: 1
+    stackable: false
+    stackStrategy: none
+    destroyable: true
+    isShield: false
+    keepOnSwitchOut: true
+    transferOnSwitch: true
+    inheritOnFaint: false
+  tags:
+    - area
+  effect:
+    - effect_mark_increase_self_crit_rate
+- id: mark_xudian
+  config:
+    durationClock: { kind: petAction, bind: owner }
+    persistent: false
+    stackable: true
+    stackStrategy: refresh
+    destroyable: true
+    duration: 2
+    maxStacks: 1
+    keepOnSwitchOut: true
+  tags: []
+  effect:
+    - effect_mark_amplify_electric_skill_70
+- id: mark_huixin
+  config:
+    duration: -1
+    persistent: true
+    maxStacks: 1
+    stackable: false
+    stackStrategy: refresh
+    destroyable: true
+    keepOnSwitchOut: true
+  effect:
+    - effect_mark_next_non_status_skill_sure_crit
+- id: mark_huixin_crit_rate
+  config:
+    durationClock: { kind: globalRound }
+    duration: 5
+    persistent: false
+    stackable: true
+    stackStrategy: refresh
+  effect:
+    - effect_mark_increase_crit_rate_25_percent
+- id: mark_yihuopingzhang
+  config:
+    persistent: false
+    stackable: true
+    stackStrategy: refresh
+    destroyable: true
+    duration: 5
+    keepOnSwitchOut: true
+  tags: []
+  effect:
+    - effect_mark_reduce_fire_damage_half
+- id: mark_tongjiling
+  config:
+    duration: -1
+    persistent: true
+    maxStacks: 1
+    stackable: true
+    stackStrategy: extend
+    destroyable: true
+    keepOnSwitchOut: true
+  effect:
+    - effect_mark_increase_damage_taken_40
+- id: mark_emeng
+  effect:
+    - effect_mark_reduce_accuracy_10
+  config:
+    duration: 3
+    durationClock:
+      kind: globalRound
+    persistent: false
+    maxStacks: 1
+    stackable: true
+    stackStrategy: refresh
+    destroyable: true
+    keepOnSwitchOut: false
+  tags:
+    - status
+- id: mark_global_wufeng
+  config:
+    duration: 5
+    persistent: false
+    stackable: false
+    stackStrategy: refresh
+  effect:
+    - effect_global_prevent_all_skill_crits
+- id: mark_ranliao
+  effect:
+    - effect_mark_reduce_incoming_attack_damage_25_points
+  config:
+    duration: 5
+    maxStacks: 1
+    defaultStacks: 1
+    persistent: false
+    stackable: true
+    stackStrategy: refresh
+    destroyable: true
+    isShield: false
+    keepOnSwitchOut: false
+    transferOnSwitch: false
+    inheritOnFaint: false
+- id: mark_qiangliliuxie
+  effect:
+    - effect_mark_damage_with_stack
+  config:
+    duration: 3
+    maxStacks: 50
+    defaultStacks: 50
+    persistent: false
+    stackable: true
+    stackStrategy: refresh
+    destroyable: true
+    isShield: false
+    keepOnSwitchOut: false
+    transferOnSwitch: false
+    inheritOnFaint: false
+    durationClock:
+      kind: globalRound
+  tags:
+    - status
+- id: mark_emblem_zhongji
+  config:
+    persistent: true
+    stackable: false
+    stackStrategy: extend
+    destroyable: true
+    keepOnSwitchOut: true
+  tags: [emblem]
+  effect:
+    - effect_emblem_zhongji_damage_boost_35_percent
+- id: mark_global_qingtian
+  config: &global_config
+    persistent: true
+    stackable: false
+    stackStrategy: extend
+    destroyable: true
+    mutexGroup: weather
+  effect:
+    - effect_global_power_35_percent_grass_light
+- id: mark_global_yutian
+  config: *global_config
+  effect:
+    - effect_global_power_35_percent_water
+- id: mark_global_yanre
+  config: *global_config
+  effect:
+    - effect_global_power_35_percent_fire
+- id: mark_global_baofengxue
+  config: *global_config
+  effect:
+    - effect_mark_increase_ice_skill_damage_dealt_by_ice_pet_35_percent
+- id: mark_global_shachenbao
+  config: *global_config
+- id: mark_global_dizhen
+  config: *global_config
+- id: mark_global_leibaotian
+  config: *global_config
+  effect:
+    - effect_global_power_35_percent_electric
+- id: mark_global_jufeng
+  config: *global_config
+- id: mark_global_yemu
+  config: *global_config
+  effect:
+    - effect_global_power_35_percent_shadow_trait
+- id: mark_global_yikongjian
+  config: *global_config
+- id: mark_global_guzhanchang
+  config: *global_config
+  effect:
+    - effect_global_power_35_percent_fighting_dragon_ancient
+- id: mark_global_chongqun
+  config: *global_config
+  effect:
+    - effect_global_power_35_percent_bug
+- id: mark_global_xingyi
+- id: mark_global_3jixingyi
+- id: mark_global_2jixingyi
+- id: mark_global_maxxingyi
+- id: mark_global_lieri
+  config: *global_config
+- id: mark_global_xingyu
+  config: *global_config

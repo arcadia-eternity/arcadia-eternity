@@ -282,10 +282,12 @@ describe('NativePackLoader', () => {
 
   for (const invalid of ['effect-reference', 'non-array', 'manifest-engine'] as const)
     it(`rejects invalid metadata without a DSL fallback: ${invalid}`, async () => {
+      const manifest = JSON.parse(await readFile(resolve(basePath, 'pack.json'), 'utf8'))
+      const markPath = `${manifest.paths.dataDir}/${manifest.data.marks[0]}`
       serveBase((path, raw) => {
         if (invalid === 'manifest-engine' && path === 'pack.json')
           return JSON.stringify({ ...JSON.parse(raw), engine: 'unknown' })
-        if (path !== 'data/mark.yaml') return raw
+        if (invalid === 'manifest-engine' || path !== markPath) return raw
         if (invalid === 'non-array') return 'not: an array'
         const marks = YAML.parse(raw, { merge: true })
         marks[0].effect = ['effect_not_registered_in_typescript']

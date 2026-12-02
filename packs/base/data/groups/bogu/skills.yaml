@@ -1,0 +1,152 @@
+# yaml-language-server: $schema=../../../../../packages/schema/schema/skill.schema.json
+# @metaType skill
+# @version 1.0.0
+- id: skill_ziwotisheng
+  element: Normal
+  category: Status
+  power: 0
+  rage: 10
+  accuracy: 100
+  target: self
+  sureHit: false
+  effect:
+    - effect_skill_raise_atk_spd_or_spe_by_cycle_state
+- id: skill_bogukailiu
+  element: Normal
+  category: Special
+  power: 70
+  rage: 20
+  accuracy: 95
+  target: opponent
+  sureHit: false
+  effect:
+    - effect_skill_prepare_next_round_evasion_if_steady
+- id: skill_bogutouchui
+  element: Normal
+  category: Physical
+  power: 85
+  rage: 15
+  accuracy: 95
+  target: opponent
+  sureHit: false
+  effect:
+    - effect_skill_add_50_strike_damage_if_restless
+    - effect_skill_self_damage_25_on_hit_unless_restless
+- id: skill_ziwoanwei
+  element: Normal
+  category: Status
+  power: 0
+  rage: 20
+  accuracy: 100
+  target: self
+  sureHit: false
+  effect:
+    - effect_skill_heal_owner_120_hp_if_steady_else_60
+- id: skill_boguqiji
+  element: Normal
+  category: Special
+  power: 70
+  rage: 20
+  accuracy: 95
+  target: opponent
+  sureHit: false
+  effect:
+    - effect_skill_prepare_next_round_double_damage_if_restless
+- id: skill_bogujiaoti
+  element: Normal
+  category: Physical
+  power: 80
+  rage: 25
+  accuracy: 95
+  target: opponent
+  sureHit: false
+  effect:
+    - effect_skill_sure_crit_if_charged_else_reduce_accuracy_15
+- id: skill_ziwomabi
+  element: Normal
+  category: Status
+  power: 0
+  rage: 25
+  accuracy: 100
+  target: self
+  sureHit: false
+  effect:
+    - effect_skill_apply_self_action_and_damage_immunity_if_restless
+- id: skill_bogudingwei
+  element: Normal
+  category: Special
+  power: 80
+  rage: 20
+  accuracy: 95
+  target: opponent
+  sureHit: false
+  effect:
+    - effect_skill_prepare_next_round_priority_if_charged
+- id: skill_bogushuaiwei
+  element: Normal
+  category: Physical
+  power: 35
+  rage: 25
+  accuracy: 95
+  target: opponent
+  sureHit: false
+  effect:
+    - effect_skill_set_multihit_2_3_or_4_by_cycle_state
+- id: skill_ziwojili
+  element: Normal
+  category: Status
+  power: 0
+  rage: 20
+  accuracy: 100
+  target: self
+  sureHit: false
+  effect:
+    - effect_skill_add_owner_50_rage_if_charged
+- id: skill_bogutazhinu
+  element: Normal
+  category: Climax
+  power: 165
+  rage: 100
+  accuracy: 100
+  target: opponent
+  sureHit: true
+  effect:
+    - effect_skill_confuse_opponent_10_percent_without_climax_confusion_emblem
+- id: skill_chaoqiangtisheng
+  element: Normal
+  category: Status
+  power: 0
+  rage: 20
+  accuracy: 100
+  target: self
+  sureHit: false
+  effect:
+    - effect_skill_raise_def_and_spd_1_stage
+- id: skill_chaoqianganwei
+  element: Normal
+  category: Status
+  power: 0
+  rage: 25
+  accuracy: 100
+  target: self
+  sureHit: false
+  effect:
+    - effect_skill_heal_owner_quarter_max_hp_plus_30
+- id: skill_chaoqiangjili
+  element: Normal
+  category: Status
+  power: 0
+  rage: 25
+  accuracy: 100
+  target: self
+  sureHit: false
+  effect:
+    - effect_skill_add_owner_60_rage_on_hit
+- id: skill_chaoqiangtaocan
+  element: Normal
+  category: Physical
+  power: 120
+  rage: 35
+  accuracy: 100
+  target: opponent
+  sureHit: true

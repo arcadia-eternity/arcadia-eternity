@@ -1,0 +1,135 @@
+# yaml-language-server: $schema=../../../../../packages/schema/schema/skill.schema.json
+# @metaType skill
+# @version 1.0.0
+- id: skill_shixiangxingtai
+  element: Normal
+  category: Status
+  power: 0
+  rage: 10
+  accuracy: 100
+  target: self
+  sureHit: false
+  effect:
+    - effect_skill_add_mark_shixiangxingtai
+- id: skill_shixiangtuji
+  element: Flying
+  category: Physical
+  power: 30
+  rage: 15
+  accuracy: 95
+  target: opponent
+  multihit: 2
+  sureHit: false
+  effect:
+    - effect_skill_set_multihit_4_if_shixiangxingtai_or_moshi_mohuaxingtai
+- id: skill_shixiangzhongji
+  element: Flying
+  category: Physical
+  power: 75
+  rage: 15
+  accuracy: 95
+  target: opponent
+  sureHit: false
+  effect:
+    - effect_skill_add_power_50_per_shixiangxingtai_and_moshi_mohuaxingtai
+- id: skill_feishishu
+  element: Flying
+  category: Special
+  power: 85
+  rage: 15
+  accuracy: 100
+  target: opponent
+  sureHit: true
+- id: skill_moguangsheji
+  element: Flying
+  category: Special
+  power: 90
+  rage: 20
+  accuracy: 95
+  target: opponent
+  sureHit: false
+  effect:
+    - effect_skill_reduce_opponent_spe_1_stage_20_percent
+- id: skill_shihuachongji
+  element: Flying
+  category: Physical
+  power: 90
+  rage: 20
+  accuracy: 95
+  target: opponent
+  sureHit: false
+  effect:
+    - effect_skill_reduce_opponent_spa_1_stage_20_percent
+- id: skill_shihuapifu
+  element: Normal
+  category: Status
+  power: 0
+  rage: 10
+  accuracy: 100
+  target: self
+  sureHit: false
+  effect:
+    - effect_skill_raise_spd_1_stage
+    - effect_skill_raise_def_1_stage_per_shixiangxingtai_and_moshi_mohuaxingtai
+- id: skill_mohuapifu
+  element: Normal
+  category: Status
+  power: 0
+  rage: 25
+  accuracy: 100
+  target: self
+  sureHit: false
+  effect:
+    - effect_skill_add_mark_mohuapifu
+- id: skill_moxiangluanwu
+  element: Flying
+  category: Climax
+  power: 160
+  rage: 100
+  accuracy: 100
+  target: opponent
+  sureHit: true
+  effect:
+    - effect_skill_reduce_opponent_def_1_stage_20_percent
+    - effect_skill_reduce_opponent_spe_1_stage_20_percent
+- id: skill_moxiangtuji
+  element: Flying
+  category: Physical
+  power: 35
+  rage: 20
+  accuracy: 95
+  target: opponent
+  multihit: 2
+  sureHit: false
+  effect:
+    - effect_skill_set_multihit_4_if_shixiangxingtai_or_moshi_mohuaxingtai
+- id: skill_moxiangzhongji
+  element: Flying
+  category: Physical
+  power: 95
+  rage: 20
+  accuracy: 95
+  target: opponent
+  sureHit: false
+  effect:
+    - effect_skill_add_power_50_per_shixiangxingtai_and_moshi_mohuaxingtai
+- id: skill_moxiangxingtai
+  element: Normal
+  category: Status
+  power: 0
+  rage: 20
+  accuracy: 100
+  target: self
+  sureHit: false
+  effect:
+    - effect_skill_add_mark_mohuaxingtai
+- id: skill_shihuaguangxian
+  element: Normal
+  category: Special
+  power: 95
+  rage: 20
+  accuracy: 95
+  target: opponent
+  sureHit: false
+  effect:
+    - effect_skill_add_mark_opponent_shihua_50_percent_if_mohuaxingtai

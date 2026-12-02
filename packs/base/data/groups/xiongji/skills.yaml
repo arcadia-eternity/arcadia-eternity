@@ -1,0 +1,161 @@
+# yaml-language-server: $schema=../../../../../packages/schema/schema/skill.schema.json
+# @metaType skill
+# @version 1.0.0
+- id: skill_xiongdeliliang
+  element: Normal
+  category: Status
+  power: 0
+  rage: 10
+  accuracy: 100
+  target: self
+  sureHit: false
+  effect:
+    - effect_skill_raise_atk_1_stage
+- id: skill_yuanqipaoxiao
+  element: Fighting
+  category: Special
+  power: 75
+  rage: 15
+  accuracy: 95
+  target: opponent
+  priority: 1
+  sureHit: false
+  effect:
+    - effect_skill_raise_atk_1_stage_30_percent
+- id: skill_xiongdouquan
+  element: Fighting
+  category: Physical
+  power: 75
+  rage: 15
+  accuracy: 95
+  target: opponent
+  sureHit: false
+  effect:
+    - effect_skill_add_damage_30_percent_per_yuanqi_stack
+    - effect_skill_consume_all_yuanqi_after_landing_hits
+- id: skill_xionghengsao
+  element: Fighting
+  category: Physical
+  power: 30
+  rage: 15
+  accuracy: 95
+  target: opponent
+  multihit: 2
+  sureHit: false
+  effect:
+    - effect_skill_add_hits_equal_to_yuanqi_stacks
+    - effect_skill_consume_all_yuanqi_after_landing_hits
+- id: skill_yuanqipofang
+  element: Fighting
+  category: Special
+  power: 80
+  rage: 15
+  accuracy: 95
+  target: opponent
+  sureHit: true
+  effect:
+    - effect_skill_reduce_opponent_def_1_stage_30_percent
+- id: skill_dantiantuna
+  element: Normal
+  category: Status
+  power: 0
+  rage: 20
+  accuracy: 100
+  target: self
+  sureHit: false
+  effect:
+    - effect_skill_heal_self_quarter
+- id: skill_yuanqixueruo
+  element: Fighting
+  category: Special
+  power: 85
+  rage: 20
+  accuracy: 95
+  target: opponent
+  sureHit: false
+  effect:
+    - effect_skill_add_crit_rate_15_percent
+    - effect_skill_reduce_opponent_spa_1_stage_30_percent
+- id: skill_xiongbengquan
+  element: Fighting
+  category: Physical
+  power: 90
+  rage: 20
+  accuracy: 95
+  target: opponent
+  sureHit: false
+  effect:
+    - effect_skill_add_30_fixed_damage_per_yuanqi_stack
+    - effect_skill_consume_all_yuanqi_after_landing_hits
+- id: skill_xiongpaoquan
+  element: Fighting
+  category: Physical
+  power: 50
+  rage: 25
+  accuracy: 95
+  target: opponent
+  sureHit: false
+  effect:
+    - effect_skill_add_power_40_per_yuanqi_stack
+    - effect_skill_consume_all_yuanqi_after_landing_hits
+- id: skill_xiongdefennu
+  element: Normal
+  category: Status
+  power: 0
+  rage: 15
+  accuracy: 100
+  target: self
+  sureHit: false
+  effect:
+    - effect_skill_add_mark_self_huixin_crit_rate
+- id: skill_xiongwulangdoushu
+  element: Fighting
+  category: Climax
+  power: 165
+  rage: 100
+  accuracy: 100
+  target: opponent
+  sureHit: true
+  effect:
+    - effect_skill_add_mark_self_tegongzhiming
+- id: skill_xiongzhansha
+  element: Fighting
+  category: Physical
+  power: 90
+  rage: 25
+  accuracy: 95
+  target: opponent
+  sureHit: false
+  effect:
+    - effect_skill_consume_3_yuanqi_to_execute_opponent_below_125_hp
+- id: skill_yuanqihuti
+  element: Normal
+  category: Status
+  power: 0
+  rage: 20
+  accuracy: 100
+  target: self
+  sureHit: false
+  effect:
+    - effect_skill_add_self_yuanqi_shield_100_or_150_if_has_yuanqi
+- id: skill_tianyuanguiyi
+  element: Normal
+  category: Status
+  power: 0
+  rage: 20
+  accuracy: 100
+  target: self
+  sureHit: false
+  effect:
+    - effect_skill_add_mark_self_wugongzhiming
+- id: skill_yihuajiemu
+  element: Normal
+  category: Status
+  power: 0
+  rage: 20
+  accuracy: 100
+  target: self
+  priority: 1
+  sureHit: false
+  effect:
+    - effect_skill_add_mark_self_yihuajiemu

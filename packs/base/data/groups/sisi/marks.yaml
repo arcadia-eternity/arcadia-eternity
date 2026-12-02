@@ -1,0 +1,84 @@
+# yaml-language-server: $schema=../../../../../packages/schema/schema/mark.schema.json
+# @metaType mark
+# @version 1.0.0
+- id: mark_huanshu
+  effect:
+    - effect_mark_add_sleep_on_expiry
+    - effect_mark_reduce_owner_speed_35_if_opponent_has_huantong_ability
+  config:
+    duration: 3
+    persistent: false
+    maxStacks: 1
+    defaultStacks: 1
+    stackable: true
+    stackStrategy: refresh
+    destroyable: true
+    isShield: false
+    keepOnSwitchOut: false
+    transferOnSwitch: false
+    inheritOnFaint: false
+- id: mark_panxuan
+  effect:
+    - effect_mark_add_owner_skill_priority_2_and_remove_on_attempt
+  config:
+    duration: -1
+    persistent: true
+    maxStacks: 1
+    defaultStacks: 1
+    stackable: true
+    stackStrategy: refresh
+    destroyable: true
+    isShield: false
+    keepOnSwitchOut: false
+    transferOnSwitch: false
+    inheritOnFaint: false
+- id: mark_duyafenshen
+  effect:
+    - effect_mark_deal_owner_100_fixed_damage_and_consume_1_stack_at_turn_end
+  config:
+    duration: 3
+    persistent: false
+    maxStacks: 3
+    defaultStacks: 3
+    stackable: true
+    stackStrategy: refresh
+    destroyable: true
+    isShield: false
+    keepOnSwitchOut: false
+    transferOnSwitch: false
+    inheritOnFaint: false
+- id: mark_jingtiandizhuan
+  effect:
+    - effect_mark_reflect_status_marks_to_their_applier
+  config:
+    duration: 5
+    persistent: false
+    maxStacks: 1
+    defaultStacks: 1
+    stackable: true
+    stackStrategy: refresh
+    destroyable: true
+    isShield: false
+    keepOnSwitchOut: false
+    transferOnSwitch: false
+    inheritOnFaint: false
+- id: mark_ability_huantong
+  config:
+    persistent: true
+    stackable: false
+    stackStrategy: extend
+    destroyable: false
+    keepOnSwitchOut: true
+  tags:
+    - ability
+- id: mark_emblem_menghui
+  config:
+    persistent: true
+    stackable: false
+    stackStrategy: extend
+    destroyable: true
+    keepOnSwitchOut: true
+  tags:
+    - emblem
+  effect:
+    - effect_emblem_heal_self_12_5_percent_max_hp_if_opponent_asleep_at_turn_end

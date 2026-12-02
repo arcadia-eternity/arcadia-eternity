@@ -1,0 +1,132 @@
+# yaml-language-server: $schema=../../../../../packages/schema/schema/skill.schema.json
+# @metaType skill
+# @version 1.0.0
+- id: skill_biansutuji
+  element: Normal
+  category: Physical
+  power: 70
+  rage: 10
+  accuracy: 95
+  target: opponent
+  effect:
+    - effect_skill_add_mark_self_biansu_after_check
+- id: skill_suishalianji
+  element: Desert
+  category: Physical
+  power: 20
+  rage: 15
+  accuracy: 95
+  target: opponent
+  effect:
+    - effect_skill_power_2x_if_first_after_check_priority_0
+  multihit:
+    - 2
+    - 4
+- id: skill_shazhiqiu
+  element: Desert
+  category: Special
+  power: 80
+  rage: 15
+  accuracy: 95
+  target: opponent
+  effect:
+    - effect_skill_reduce_opponent_spd_1_stage_if_first
+- id: skill_yishouzhuangong
+  element: Normal
+  category: Status
+  power: 0
+  rage: 15
+  accuracy: 100
+  target: self
+  effect:
+    - effect_skill_add_mark_self_yishouzhuangong_after_check
+- id: skill_yapo_jiansu
+  element: Normal
+  category: Physical
+  power: 85
+  rage: 20
+  accuracy: 95
+  target: opponent
+  effect:
+    - effect_skill_reduce_opponent_spe_1_stage_if_first
+- id: skill_shazhidaoren
+  element: Desert
+  category: Special
+  power: 90
+  rage: 20
+  accuracy: 95
+  target: opponent
+  effect:
+    - effect_skill_add_fixed_damage_35_if_first
+- id: skill_suishazhongji
+  element: Desert
+  category: Physical
+  power: 65
+  rage: 20
+  accuracy: 95
+  target: opponent
+  effect:
+    - effect_skill_power_2x_if_first_after_check_priority_0
+- id: skill_huixin
+  element: Normal
+  category: Status
+  power: 0
+  rage: 15
+  accuracy: 100
+  target: self
+  effect:
+    - effect_skill_add_mark_self_huixin_crit_rate
+- id: skill_suishaboji
+  element: Desert
+  category: Physical
+  power: 80
+  rage: 20
+  accuracy: 80
+  target: opponent
+  effect:
+    - effect_skill_power_2x_if_first_after_check_priority_0
+- id: skill_kuangshatupo
+  element: Desert
+  category: Climax
+  power: 165
+  rage: 100
+  accuracy: 100
+  target: opponent
+  sureHit: true
+- id: skill_shanduo
+  element: Normal
+  category: Status
+  power: 0
+  rage: 25
+  accuracy: 95
+  target: self
+  effect:
+    - effect_skill_add_mark_self_shanduo_for_1_turn_if_first
+- id: skill_fangshoufanji
+  element: Normal
+  category: Physical
+  power: 100
+  rage: 20
+  accuracy: 100
+  target: opponent
+  effect:
+    - effect_skill_add_mark_self_shoudaoshanghaijianshao_50_after_check
+  priority: -2
+- id: skill_qitiao
+  element: Normal
+  category: Status
+  power: 0
+  rage: 25
+  accuracy: 100
+  target: self
+  effect:
+    - effect_skill_add_mark_self_qitiao_for_1_turn_if_first
+- id: skill_pingheng
+  element: Normal
+  category: Status
+  power: 0
+  rage: 15
+  accuracy: 100
+  target: self
+  effect:
+    - effect_skill_add_mark_self_mianyiruohua_after_check

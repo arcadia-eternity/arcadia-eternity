@@ -1,0 +1,154 @@
+# yaml-language-server: $schema=../../../../../packages/schema/schema/skill.schema.json
+# @metaType skill
+# @version 1.0.0
+- id: skill_liangyeguangshu
+  element: Grass
+  category: Special
+  power: 75
+  rage: 15
+  accuracy: 95
+  target: opponent
+  sureHit: false
+  effect:
+    - effect_skill_add_mark_self_recovery_charge_on_hit
+- id: skill_tiemubaohu
+  element: Grass
+  category: Status
+  power: 0
+  rage: 10
+  accuracy: 100
+  target: self
+  sureHit: false
+  effect:
+    - effect_skill_raise_def_1_stage
+- id: skill_duzhichouda
+  element: Grass
+  category: Physical
+  power: 75
+  rage: 15
+  accuracy: 95
+  target: opponent
+  sureHit: false
+  effect:
+    - effect_skill_add_mark_target_poison_charge_on_hit
+- id: skill_liangyenupao
+  element: Grass
+  category: Special
+  power: 80
+  rage: 15
+  accuracy: 95
+  target: opponent
+  sureHit: false
+  effect:
+    - effect_skill_add_mark_self_recovery_charge_on_hit
+- id: skill_tiemupingzhang
+  element: Grass
+  category: Status
+  power: 0
+  rage: 10
+  accuracy: 100
+  target: self
+  sureHit: false
+  effect:
+    - effect_skill_add_mark_self_round_half_strike_damage
+- id: skill_duzhiluanda
+  element: Grass
+  category: Physical
+  power: 80
+  rage: 15
+  accuracy: 95
+  target: opponent
+  sureHit: false
+  effect:
+    - effect_skill_add_mark_target_poison_charge_on_hit
+- id: skill_tiemuhuichun
+  element: Grass
+  category: Status
+  power: 0
+  rage: 20
+  accuracy: 100
+  target: self
+  sureHit: false
+  effect:
+    - effect_skill_add_mark_huifu
+- id: skill_duyebaofa
+  element: Grass
+  category: Special
+  power: 70
+  rage: 15
+  accuracy: 100
+  target: opponent
+  sureHit: false
+  effect:
+    - effect_skill_add_mark_target_poison_expiry_burst_if_poisoned
+- id: skill_qicaihuazhi
+  element: Grass
+  category: Physical
+  power: 70
+  rage: 15
+  accuracy: 95
+  target: opponent
+  sureHit: false
+  effect:
+    - effect_skill_add_damage_equal_to_opponent_current_rage
+- id: skill_mihuancao
+  element: Grass
+  category: Status
+  power: 0
+  rage: 15
+  accuracy: 100
+  target: opponent
+  sureHit: false
+  effect:
+    - effect_skill_add_mark_self_round_accuracy_bonus_20_on_hit
+    - effect_skill_reduce_opponent_spa_1_stage
+- id: skill_caihongluoxiaji
+  element: Grass
+  category: Climax
+  power: 165
+  rage: 100
+  accuracy: 100
+  target: opponent
+  sureHit: true
+  effect:
+    - effect_skill_heal_self_10_percent_max_hp_on_hit
+- id: skill_zhiyucao
+  element: Grass
+  category: Status
+  power: 0
+  rage: 20
+  accuracy: 100
+  target: self
+  sureHit: false
+  effect:
+    - effect_skill_heal_self_25_percent_and_extend_recovery_2
+- id: skill_liangyeshexian
+  element: Grass
+  category: Special
+  power: 85
+  rage: 15
+  accuracy: 95
+  target: opponent
+  sureHit: false
+  effect:
+    - effect_skill_add_mark_self_recovery_charge_on_hit
+- id: skill_duzhijieji
+  element: Grass
+  category: Physical
+  power: 85
+  rage: 15
+  accuracy: 95
+  target: opponent
+  sureHit: false
+  effect:
+    - effect_skill_add_mark_target_poison_charge_on_hit
+- id: skill_qicaiguangbo
+  element: Grass
+  category: Special
+  power: 75
+  rage: 15
+  accuracy: 95
+  target: opponent
+  sureHit: false
+  effect:
+    - effect_skill_add_damage_equal_to_opponent_missing_rage

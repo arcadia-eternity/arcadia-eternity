@@ -1,0 +1,152 @@
+# yaml-language-server: $schema=../../../../../packages/schema/schema/skill.schema.json
+# @metaType skill
+# @version 1.0.0
+- id: skill_jiliu
+  element: Water
+  category: Special
+  power: 60
+  rage: 5
+  accuracy: 100
+  target: opponent
+  sureHit: false
+  effect:
+    - effect_skill_reduce_opponent_spd_1_stage_5_percent
+- id: skill_weiya
+  element: Dragon
+  category: Special
+  power: 75
+  rage: 10
+  accuracy: 95
+  target: opponent
+  sureHit: false
+  effect:
+    - effect_skill_double_power_if_hp_gap_at_most_20
+- id: skill_shuidun
+  element: Water
+  category: Status
+  power: 0
+  rage: 15
+  accuracy: 100
+  target: self
+  sureHit: false
+  effect:
+    - effect_skill_add_mark_reflect_half_physical_damage
+- id: skill_yongdong
+  element: Water
+  category: Physical
+  power: 85
+  rage: 15
+  accuracy: 95
+  target: opponent
+  sureHit: false
+  effect:
+    - effect_skill_add_mark_nishui_if_hp_gap_at_most_50
+- id: skill_shuilongmingjiao
+  element: Dragon
+  category: Special
+  power: 90
+  rage: 20
+  accuracy: 95
+  target: opponent
+  sureHit: false
+  effect:
+    - effect_skill_heal_25_percent_damage_dealt
+- id: skill_longzhitupo
+  element: Dragon
+  category: Special
+  power: 95
+  rage: 20
+  accuracy: 95
+  target: opponent
+  sureHit: false
+  effect:
+    - effect_skill_add_damage_45_if_hp_gap_at_most_80
+- id: skill_zhiyuzhiquan
+  element: Water
+  category: Status
+  power: 0
+  rage: 20
+  accuracy: 100
+  target: self
+  sureHit: false
+  effect:
+    - effect_skill_add_mark_regenerate_eighth_max_hp
+- id: skill_longmingji
+  element: Dragon
+  category: Physical
+  power: 85
+  rage: 15
+  accuracy: 95
+  target: opponent
+  sureHit: false
+  effect:
+    - effect_skill_gain_15_rage_if_hp_gap_at_most_100
+- id: skill_fenghuiluzhuan
+  element: Normal
+  category: Special
+  power: 90
+  rage: 20
+  accuracy: 95
+  target: opponent
+  sureHit: false
+  effect:
+    - effect_skill_sure_crit_if_hp_gap_at_most_90
+- id: skill_longzhen
+  element: Normal
+  category: Physical
+  power: 100
+  rage: 20
+  accuracy: 100
+  target: opponent
+  sureHit: true
+- id: skill_canglanmeilongjuan
+  element: Dragon
+  category: Climax
+  power: 165
+  rage: 100
+  accuracy: 100
+  target: opponent
+  sureHit: true
+  effect:
+    - effect_skill_add_mark_meihuo_5_percent
+- id: skill_longzhicangqiong
+  element: Dragon
+  category: Status
+  power: 0
+  rage: 20
+  accuracy: 100
+  target: self
+  sureHit: false
+  effect:
+    - effect_skill_raise_spa_1_stage
+    - effect_skill_raise_spd_1_stage
+- id: skill_meilongzhuiji
+  element: Dragon
+  category: Special
+  power: 90
+  rage: 25
+  accuracy: 95
+  target: opponent
+  sureHit: false
+  effect:
+    - effect_skill_raise_spe_1_stage_if_hp_gap_at_most_70
+- id: skill_shuilongdeweiji
+  element: Water
+  category: Physical
+  power: 80
+  rage: 20
+  accuracy: 95
+  target: opponent
+  sureHit: false
+  effect:
+    - effect_skill_double_power_if_hp_gap_at_most_130
+- id: skill_shuilongdenutao
+  element: Water
+  category: Special
+  power: 95
+  rage: 25
+  accuracy: 95
+  target: opponent
+  sureHit: false
+  effect:
+    - effect_skill_sure_crit_if_hp_gap_at_most_110

@@ -1,0 +1,110 @@
+# yaml-language-server: $schema=../../../../../packages/schema/schema/presentation.schema.json
+- id: skills.skill_senlinzhufu
+  target:
+    kind: skills
+    id: skill_senlinzhufu
+  sfx: skillSound:02_2_002
+  vfx: skillVfx:02_2_015
+- id: skills.skill_senzhiyuan
+  target:
+    kind: skills
+    id: skill_senzhiyuan
+  sfx: skillSound:02_1_003
+  vfx: skillVfx:02_1_014
+- id: skills.skill_senyuanzhili
+  target:
+    kind: skills
+    id: skill_senyuanzhili
+  sfx: skillSound:02_3_002
+  vfx: skillVfx:02_3_012
+- id: skills.skill_luanteng
+  target:
+    kind: skills
+    id: skill_luanteng
+  sfx: skillSound:02_1_002
+  vfx: skillVfx:02_1_014
+- id: skills.skill_senlinjindi
+  target:
+    kind: skills
+    id: skill_senlinjindi
+  sfx: skillSound:02_3_002
+  vfx: skillVfx:01_3_008
+- id: skills.skill_yuanshitujin
+  target:
+    kind: skills
+    id: skill_yuanshitujin
+  sfx: skillSound:02_1_001
+  vfx: skillVfx:01_1_001
+- id: skills.skill_lvyin
+  target:
+    kind: skills
+    id: skill_lvyin
+  sfx: skillSound:02_2_003
+  vfx: skillVfx:02_2_015
+- id: skills.skill_senlindehuhuan
+  target:
+    kind: skills
+    id: skill_senlindehuhuan
+  sfx: skillSound:11904
+  vfx: skillVfx:13_3_011
+- id: skills.skill_shengsenlincifu
+  target:
+    kind: skills
+    id: skill_shengsenlincifu
+  sfx: skillSound:02_3_002
+  vfx: skillVfx:02_2_015
+- id: skills.skill_feilvsenlin
+  target:
+    kind: skills
+    id: skill_feilvsenlin
+  sfx: skillSound:02_2_001
+  vfx: skillVfx:02_3_012
+- id: skills.skill_lvhui
+  target:
+    kind: skills
+    id: skill_lvhui
+  sfx: skillSound:02_2_002
+  vfx: skillVfx:02_2_015
+- id: skills.skill_senzhinu
+  target:
+    kind: skills
+    id: skill_senzhinu
+  sfx: skillSound:02_3_003
+  vfx: skillVfx:02_1_014
+- id: species.pet_teluyi
+  target:
+    kind: species
+    id: pet_teluyi
+  icon: icon:pet_teluyi
+  portrait: portrait:pet_teluyi
+  cry: petSound:num:293
+  battle:
+    renderer: seer2-swf
+    source: swf:pet_teluyi
+    fallback: portrait:pet_teluyi
+- id: skills.skill_zhagen_huifu_1_8
+  target:
+    kind: skills
+    id: skill_zhagen_huifu_1_8
+  sfx: skillSound:02_3_001
+  vfx: skillVfx:02_3_012
+- id: marks.mark_senlinzhufu
+  target:
+    kind: marks
+    id: mark_senlinzhufu
+  icon: mark:mark_senlinzhufu
+- id: marks.mark_senlinhuhuan
+  target:
+    kind: marks
+    id: mark_senlinhuhuan
+  icon: mark:mark_senlinhuhuan
+- id: marks.mark_ability_senlin
+  target:
+    kind: marks
+    id: mark_ability_senlin
+  icon: mark:default-ability
+- id: marks.mark_emblem_zhufu
+  target:
+    kind: marks
+    id: mark_emblem_zhufu
+  icon: mark:default-emblem
