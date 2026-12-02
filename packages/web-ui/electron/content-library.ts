@@ -1320,13 +1320,11 @@ export class ContentLibrary {
     state = this.#state,
   ) {
     if (this.#plans.size >= 8) throw new Error('请先完成或取消已有操作')
-    if (state.installed.length >= 200) throw new Error('已安装内容包数量达到上限')
     const project = await this.#createProject([source], offline, signal)
-    return this.#recordInstall(source, project, state)
+    return this.#recordInstall(source, project, state, signal)
   }
   async saveEnvironmentMember(directory: string, name: string, signal: AbortSignal) {
     return this.#exclusive(async () => {
-      if (this.#state.installed.length >= 200) throw new Error('已安装内容包数量达到上限')
       const id = randomUUID()
       const destination = join(this.root, 'projects', storageName(id))
       await mkdir(destination)
@@ -1336,6 +1334,7 @@ export class ContentLibrary {
           { kind: 'file', archive, label: name },
           { id, directory: destination, inspection },
           this.#state,
+          signal,
         )
         if (result.existingId !== undefined) {
           const existing = this.#entry(result.existingId)
@@ -1362,11 +1361,16 @@ export class ContentLibrary {
       }
     })
   }
-  async #recordInstall(source: InstallSource, project: InspectedProject, state: LibraryState): Promise<InstallPreview> {
+  async #recordInstall(
+    source: InstallSource,
+    project: InspectedProject,
+    state: LibraryState,
+    signal: AbortSignal,
+  ): Promise<InstallPreview> {
     try {
       const snapshot =
         source.kind === 'npm' && parseDependencySpec(parseExactPackageSpec(source.spec)?.source)?.type === 'git'
-          ? await this.inspectInstalledProject(project.directory)
+          ? await this.inspectInstalledProject(project.directory, signal)
           : undefined
       if (snapshot) project = { ...project, inspection: snapshot.inspection }
       const archive = 'archive' in source ? source.archive : undefined
@@ -1381,21 +1385,29 @@ export class ContentLibrary {
       if (provenance && project.inspection.packages.some(pkg => pkg.manifest?.effects && !pkg.manifest.effectArtifact))
         throw new Error('远程安装需要预构建的 Effect 产物，请选择发行归档或预构建目录')
       if (source.kind === 'npm' && source.verify) await source.verify(graphFor(project.inspection))
+      const graph = graphFor(project.inspection)
       const existing = state.installed.find(item => item.name === root.name && item.version === root.version)
       if (existing) {
-        if (source.kind === 'file' && existing.source.kind === 'file') {
-          const previous = await readFile(join(await this.#directory(existing.id), existing.source.file))
-          const next = await readFile(join(project.directory, archive ?? 'candidates/content-0.tgz'))
-          if (
-            previous.equals(next) &&
-            JSON.stringify(existing.graph) === JSON.stringify(graphFor(project.inspection))
-          ) {
-            await rm(project.directory, { recursive: true, force: true })
-            return { existingId: existing.id }
+        let identical = false
+        if (JSON.stringify(existing.graph) === JSON.stringify(graph)) {
+          const installedDirectory = await this.#directory(existing.id)
+          if (source.kind === 'file' && existing.source.kind === 'file') {
+            const previous = await readFile(join(installedDirectory, existing.source.file))
+            const next = await readFile(join(project.directory, archive ?? 'candidates/content-0.tgz'))
+            identical = previous.equals(next)
+          } else if (source.kind === 'npm' && existing.source.kind === 'npm') {
+            const candidate = snapshot ?? (await this.inspectInstalledProject(project.directory, signal))
+            const installed = await this.inspectInstalledProject(installedDirectory, signal)
+            identical =
+              installed.digest === candidate.digest &&
+              (!existing.offlineIdentity || existing.offlineIdentity.digest === installed.digest)
           }
         }
-        throw new Error('此包版本已有不同材料，请使用新的版本号')
+        if (!identical) throw new Error('此包版本已有不同材料，请使用新的版本号')
+        await rm(project.directory, { recursive: true, force: true })
+        return { existingId: existing.id }
       }
+      if (state.installed.length >= 200) throw new Error('已安装内容包数量达到上限')
       const packageManifest = await readJson<PackageManifest>(join(project.directory, root.location, 'package.json'))
       const author = typeof packageManifest.author === 'string' ? packageManifest.author : packageManifest.author?.name
       const entry: ReviewedEntry = {
@@ -1422,7 +1434,7 @@ export class ContentLibrary {
                 label: source.label,
                 ...(provenance && { provenance }),
               },
-        graph: graphFor(project.inspection),
+        graph,
         ...(snapshot && {
           offlineIdentity: {
             digest: snapshot.digest,
