@@ -1,5 +1,22 @@
 # Changelog
 
+## [6.2.0](https://github.com/arcadia-eternity/arcadia-eternity/compare/arcadia-eternity-v6.1.0...arcadia-eternity-v6.2.0) (2026-12-01)
+
+
+### ✨ Features
+
+* **desktop:** update selected workshop dependencies from personal environments ([b84d2fd](https://github.com/arcadia-eternity/arcadia-eternity/commit/b84d2fd522cc0438e59e315a77e33df59391f798))
+
+
+### 🐛 Bug Fixes
+
+* **battle:** enforce mark recipient rules on application and transfer ([33377e0](https://github.com/arcadia-eternity/arcadia-eternity/commit/33377e0bd3407be772c44f2255b13332b8919810))
+
+
+### ♻️ Code Refactoring
+
+* **protocol:** centralize online version and environment routes ([b4ef7fd](https://github.com/arcadia-eternity/arcadia-eternity/commit/b4ef7fd73594ced59f4ba1c7d28c259ad73bbb17))
+
 ## [6.1.0](https://github.com/arcadia-eternity/arcadia-eternity/compare/arcadia-eternity-v6.0.0...arcadia-eternity-v6.1.0) (2026-12-01)
 
 

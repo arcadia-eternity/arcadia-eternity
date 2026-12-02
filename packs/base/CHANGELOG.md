@@ -1,5 +1,12 @@
 # Changelog
 
+## [6.1.1](https://github.com/arcadia-eternity/arcadia-eternity/compare/data-pack-base-v6.1.0...data-pack-base-v6.1.1) (2026-12-01)
+
+
+### 🐛 Bug Fixes
+
+* **battle:** enforce mark recipient rules on application and transfer ([33377e0](https://github.com/arcadia-eternity/arcadia-eternity/commit/33377e0bd3407be772c44f2255b13332b8919810))
+
 ## [6.1.0](https://github.com/arcadia-eternity/arcadia-eternity/compare/data-pack-base-v6.0.0...data-pack-base-v6.1.0) (2026-12-01)
 
 
