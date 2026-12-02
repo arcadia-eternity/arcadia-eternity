@@ -15,7 +15,7 @@
     - 11
     - 16
   learnable_skills:
-    - skill_id: skill_chongfeng_mingzhong100
+    - skill_id: skill_chongfeng
       level: 1
       hidden: false
     - skill_id: skill_penhuo
@@ -57,7 +57,7 @@
     - 27
     - 32
   learnable_skills:
-    - skill_id: skill_chongfeng_mingzhong100
+    - skill_id: skill_chongfeng
       level: 1
       hidden: false
     - skill_id: skill_penhuo

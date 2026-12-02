@@ -15,7 +15,7 @@
     - 12
     - 17
   learnable_skills:
-    - skill_id: skill_chongfeng_mingzhong100
+    - skill_id: skill_chongfeng
       level: 1
       hidden: false
     - skill_id: skill_shuiqiang
@@ -57,7 +57,7 @@
     - 70
     - 75
   learnable_skills:
-    - skill_id: skill_chongfeng_mingzhong100
+    - skill_id: skill_chongfeng
       level: 1
       hidden: false
     - skill_id: skill_shuiqiang

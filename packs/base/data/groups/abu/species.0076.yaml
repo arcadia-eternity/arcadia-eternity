@@ -15,7 +15,7 @@
     - 4
     - 9
   learnable_skills:
-    - skill_id: skill_paida_mingzhong100
+    - skill_id: skill_paida
       level: 1
       hidden: false
     - skill_id: skill_zhongji
@@ -57,7 +57,7 @@
     - 33
     - 38
   learnable_skills:
-    - skill_id: skill_paida_mingzhong100
+    - skill_id: skill_paida
       level: 1
       hidden: false
     - skill_id: skill_zhongji

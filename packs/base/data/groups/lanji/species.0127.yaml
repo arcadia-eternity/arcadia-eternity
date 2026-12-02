@@ -15,7 +15,7 @@
     - 9
     - 14
   learnable_skills:
-    - skill_id: skill_zhuangji_bizhong
+    - skill_id: skill_zhuangji
       level: 1
       hidden: false
     - skill_id: skill_sheji
@@ -57,7 +57,7 @@
     - 27
     - 32
   learnable_skills:
-    - skill_id: skill_zhuangji_bizhong
+    - skill_id: skill_zhuangji
       level: 1
       hidden: false
     - skill_id: skill_sheji

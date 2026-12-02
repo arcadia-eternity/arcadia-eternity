@@ -497,12 +497,6 @@
     id: skill_guangxiangongji
   sfx: skillSound:12_2_002
   vfx: skillVfx:12_2_002
-- id: skills.skill_paida_mingzhong100
-  target:
-    kind: skills
-    id: skill_paida_mingzhong100
-  sfx: skillSound:01_1_001
-  vfx: skillVfx:03_1_014
 - id: skills.skill_chongqunqianfu
   target:
     kind: skills
@@ -515,24 +509,6 @@
     id: skill_chongqunexi
   sfx: skillSound:06_3_001
   vfx: skillVfx:06_3_001
-- id: skills.skill_lizhua_mingzhong100
-  target:
-    kind: skills
-    id: skill_lizhua_mingzhong100
-  sfx: skillSound:01_1_003
-  vfx: skillVfx:04_1_008
-- id: skills.skill_quanliyiji_shenggong_10
-  target:
-    kind: skills
-    id: skill_quanliyiji_shenggong_10
-  sfx: skillSound:01_1_003
-  vfx: skillVfx:01_1_008
-- id: skills.skill_chongfeng_mingzhong100
-  target:
-    kind: skills
-    id: skill_chongfeng_mingzhong100
-  sfx: skillSound:04_1_003
-  vfx: skillVfx:01_1_001
 - id: skills.skill_fuchongzhuangji
   target:
     kind: skills
@@ -551,12 +527,6 @@
     id: skill_qiangfeng
   sfx: skillSound:05_3_002
   vfx: skillVfx:05_3_001
-- id: skills.skill_zhuangji_bizhong
-  target:
-    kind: skills
-    id: skill_zhuangji_bizhong
-  sfx: skillSound:01_1_001
-  vfx: skillVfx:01_1_004
 - id: skills.skill_chanrao
   target:
     kind: skills

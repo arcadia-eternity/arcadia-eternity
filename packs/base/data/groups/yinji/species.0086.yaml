@@ -15,7 +15,7 @@
     - 13
     - 18
   learnable_skills:
-    - skill_id: skill_lizhua_mingzhong100
+    - skill_id: skill_lizhua
       level: 1
       hidden: false
     - skill_id: skill_renqi
@@ -51,7 +51,7 @@
     - 56
     - 61
   learnable_skills:
-    - skill_id: skill_lizhua_mingzhong100
+    - skill_id: skill_lizhua
       level: 1
       hidden: false
     - skill_id: skill_renqi
@@ -99,7 +99,7 @@
     - 95
     - 100
   learnable_skills:
-    - skill_id: skill_lizhua_mingzhong100
+    - skill_id: skill_lizhua
       level: 1
       hidden: false
     - skill_id: skill_renqi

@@ -2982,9 +2982,6 @@ skill_hongxinlianjie:
   name: 红心连接
   description: 消耗<markName>红心印记</markName>和<markName>心之印记</markName>使自身获得<markName>红心连接</markName>
 
-skill_quanliyiji_shenggong_10:
-  name: 全力一击
-  description: 【85】10%强化自身物攻1级
 skill_bingzhui:
   name: 冰锥
   description: 以 <damage>{power}</damage> 威力攻击，命中率 <strong>{accuracy}%</strong>。<emphasis>5%</emphasis>弱化对手特防1级。
@@ -3192,9 +3189,6 @@ skill_penxue:
 skill_quanjiu:
   name: 劝酒
   description: 使自身获得美酒诱惑
-skill_paida_mingzhong100:
-  name: 拍打
-  description: 5%弱化对手物防1级
 skill_zuzhoubengdai:
   name: 诅咒绷带
   description: 连续命中弱化对手物防1级
@@ -3636,9 +3630,6 @@ skill_zidianjueguang:
 skill_tiaoxin:
   name: 挑衅
   description: 恢复自身最大体力的25%并恢复对手20点怒气
-skill_lizhua_mingzhong100:
-  name: 利爪
-  description: 5%弱化对手物攻1级
 skill_renqi:
   name: 刃气
   description: 5%弱化对手物防1级
@@ -4059,9 +4050,6 @@ skill_guailisaowei:
 skill_feiyuxiji:
   name: 飞羽袭击
   description: 具有N计划时必中 B计划时附加65点伤害
-skill_chongfeng_mingzhong100:
-  name: 冲锋
-  description: 5%弱化对手物攻1级
 skill_chirehuoyan:
   name: 炽热火焰
   description: 炎热时使对手烧伤
@@ -4942,9 +4930,6 @@ skill_chaoqiangjili:
   description: 恢复<rage>60点怒气</rage>
 skill_chaoqiangtaocan:
   name: 超强套餐
-  description: <guaranteedHit>必中</guaranteedHit>
-skill_zhuangji_bizhong:
-  name: 撞击
   description: <guaranteedHit>必中</guaranteedHit>
 skill_gundong:
   name: 滚动
@@ -5936,9 +5921,6 @@ skill_yanhuizhongjie:
 skill_zhagen_huifu_1_8:
   name: 扎根
   description: 使自身获得扎根
-skill_shuipao_accuracy_100:
-  name: 水泡
-  description: 5%<debuff>弱化对手特防1级</debuff>
 skill_xushuipao_drowning_20_percent:
   name: 蓄水炮
   description: 20%使对手<mark>mark_nishui</mark>

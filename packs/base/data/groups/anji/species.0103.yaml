@@ -18,7 +18,7 @@
     - skill_id: skill_kuaigong
       level: 1
       hidden: false
-    - skill_id: skill_shuipao_accuracy_100
+    - skill_id: skill_shuipao
       level: 5
       hidden: false
     - skill_id: skill_liushuiquan
@@ -60,7 +60,7 @@
     - skill_id: skill_kuaigong
       level: 1
       hidden: false
-    - skill_id: skill_shuipao_accuracy_100
+    - skill_id: skill_shuipao
       level: 5
       hidden: false
     - skill_id: skill_liushuiquan

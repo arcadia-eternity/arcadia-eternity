@@ -224,7 +224,7 @@ it('loads form 71 stats, the 17-move learn list, and battle-start ability/emblem
     'skill_jianren',
     'skill_hongxinqianghua',
     'skill_hongxinshexian',
-    'skill_quanliyiji_shenggong_10',
+    'skill_quanliyiji',
     'skill_tuihuashexian',
     'skill_quanlichongfeng',
     'skill_hongxinhuifu',
@@ -743,7 +743,7 @@ it('clears 红心印记 on switch while the battle-start ability/emblem marks fo
 })
 
 it.each([0.09, 0.11])('restoration secondary effects respect the 10 percent chance (roll %s)', async roll => {
-  for (const skill of ['skill_hongxinshexian', 'skill_qunxinmantian', 'skill_quanliyiji_shenggong_10']) {
+  for (const skill of ['skill_hongxinshexian', 'skill_qunxinmantian', 'skill_quanliyiji']) {
     const { battle, a, b } = start(testData, [
       team('A', [kadunPet(KADUN, [skill], { maxHp: 8000 })]),
       team('B', [pet('pet_dilan', ['skill_test_status'], { maxHp: 99999 })]),

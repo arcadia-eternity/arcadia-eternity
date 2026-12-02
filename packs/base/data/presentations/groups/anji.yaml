@@ -119,12 +119,6 @@
     kind: marks
     id: mark_emblem_jiliu
   icon: mark:default-emblem
-- id: skills.skill_shuipao_accuracy_100
-  target:
-    kind: skills
-    id: skill_shuipao_accuracy_100
-  sfx: skillSound:03_2_002
-  vfx: skillVfx:03_2_002
 - id: skills.skill_xushuipao_drowning_20_percent
   target:
     kind: skills

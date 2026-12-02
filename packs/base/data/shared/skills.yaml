@@ -7,7 +7,7 @@
   target: opponent
   power: 40
   rage: 0
-  accuracy: 95
+  accuracy: 100
   sureHit: false
   ignoreShield: false
   tags: []
@@ -19,7 +19,7 @@
   target: opponent
   power: 60
   rage: 5
-  accuracy: 95
+  accuracy: 100
   sureHit: false
   ignoreShield: false
   tags: []
@@ -55,7 +55,7 @@
   target: opponent
   power: 45
   rage: 0
-  accuracy: 95
+  accuracy: 100
   sureHit: false
   ignoreShield: false
   tags: []
@@ -199,7 +199,7 @@
   target: opponent
   power: 40
   rage: 0
-  accuracy: 95
+  accuracy: 100
   sureHit: false
   ignoreShield: false
   tags: []
@@ -265,7 +265,7 @@
   ignoreShield: false
   tags: []
   effect:
-    - effect_skill_raise_atk_1_stage_5_percent
+    - effect_skill_raise_atk_1_stage_10_percent
 - id: skill_jianqiang
   element: Normal
   category: Status
@@ -997,27 +997,6 @@
   tags: []
   effect:
     - effect_skill_reduce_opponent_spd_1_stage_5_percent
-- id: skill_quanliyiji_shenggong_10
-  element: Normal
-  category: Physical
-  target: opponent
-  power: 100
-  rage: 20
-  accuracy: 85
-  sureHit: false
-  ignoreShield: false
-  tags: []
-  effect:
-    - effect_skill_raise_atk_1_stage_10_percent
-- id: skill_paida_mingzhong100
-  element: Normal
-  category: Physical
-  power: 40
-  rage: 0
-  accuracy: 100
-  target: opponent
-  effect:
-    - effect_skill_reduce_opponent_def_1_stage_5_percent
 - id: skill_chongqunqianfu
   element: Bug
   category: Status
@@ -1038,24 +1017,6 @@
   effect:
     - effect_skill_raise_atk_1_stage
     - effect_skill_raise_spa_1_stage_if_chongqun
-- id: skill_lizhua_mingzhong100
-  element: Normal
-  category: Physical
-  power: 45
-  rage: 0
-  accuracy: 100
-  target: opponent
-  effect:
-    - effect_skill_reduce_opponent_atk_1_stage_5_percent
-- id: skill_chongfeng_mingzhong100
-  element: Normal
-  category: Physical
-  power: 40
-  rage: 0
-  accuracy: 100
-  target: opponent
-  effect:
-    - effect_skill_reduce_opponent_atk_1_stage_5_percent
 - id: skill_fuchongzhuangji
   element: Flying
   category: Physical
@@ -1084,14 +1045,6 @@
   sureHit: false
   effect:
     - effect_skill_raise_spa_1_stage
-- id: skill_zhuangji_bizhong
-  element: Normal
-  category: Physical
-  power: 35
-  rage: 0
-  accuracy: 95
-  target: opponent
-  sureHit: true
 - id: skill_chanrao
   element: Grass
   category: Status

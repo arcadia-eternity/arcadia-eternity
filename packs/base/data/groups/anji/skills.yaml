@@ -133,16 +133,6 @@
   effect:
     - effect_skill_apply_critical_stance_to_self
     - effect_skill_raise_self_atk_1_stage_50_percent
-- id: skill_shuipao_accuracy_100
-  element: Water
-  category: Special
-  power: 60
-  rage: 5
-  accuracy: 100
-  target: opponent
-  sureHit: false
-  effect:
-    - effect_skill_reduce_opponent_spd_1_stage_5_percent
 - id: skill_xushuipao_drowning_20_percent
   element: Water
   category: Special
