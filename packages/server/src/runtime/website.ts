@@ -19,6 +19,12 @@ export function mountPairedWebsite(app: Express, directory: string, autoConnect 
   )
     throw new Error('Paired website is incompatible; rebuild the server distribution')
   if (!statSync(resolve(root, 'index.html')).isFile()) throw new Error('Paired website index.html is missing')
+  app.get(['/workshop-install.html', '/workshop-install'], (_req, res) => {
+    res.setHeader('Content-Security-Policy', 'frame-src https://stackblitz.com/headless')
+    res.setHeader('Cross-Origin-Opener-Policy', 'same-origin')
+    res.setHeader('Cross-Origin-Embedder-Policy', 'credentialless')
+    res.sendFile('workshop-install.html', { root, cacheControl: false, lastModified: false })
+  })
   app.use((_req, res, next) => {
     res.setHeader('Content-Security-Policy', "frame-src 'none'")
     next()
@@ -49,6 +55,7 @@ export function mountPairedWebsite(app: Express, directory: string, autoConnect 
     '/room',
     '/battle',
     '/creation',
+    '/workshop',
     '/environments',
     '/creation/preview',
     '/settings/local-service',

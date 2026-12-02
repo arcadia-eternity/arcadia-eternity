@@ -1,3 +1,4 @@
+import { openInstaller, type BrowserInstallRequest } from './installNavigation'
 import { listBrowserEnvironments } from '@/services/browserWorkshopLibrary'
 import { hasPreparedWebEnvironment } from '@/services/preparedWebEnvironment'
 import {
@@ -114,12 +115,29 @@ export function browserCacheStore(storage: Storage = window.localStorage): Works
   }
 }
 
-function browserSource(): WorkshopSource {
-  const client = new WorkshopClient({
+function browserClient() {
+  return new WorkshopClient({
     sites: OFFICIAL_WORKSHOP_SITES,
     registry: 'official',
     store: browserCacheStore(),
   })
+}
+
+export async function installSelectedBrowserProject({ project, input }: BrowserInstallRequest) {
+  const view = await browserClient().refresh()
+  const target = resolveWorkshopTarget(view, input.name, input.version)
+  if (
+    project.id !== target.project.id ||
+    project.kind !== target.project.kind ||
+    workshopVersionSource(project.source) !== workshopVersionSource(target.project.source)
+  )
+    throw new Error('WORKSHOP_VERSION_SOURCE_CHANGED')
+  const { installBrowserProject } = await import('./browserInstall')
+  return installBrowserProject(view, target, input.environmentId)
+}
+
+function browserSource(): WorkshopSource {
+  const client = browserClient()
   // GitHub smart HTTP has no CORS headers; jsDelivr serves tag lists for github.com repositories.
   const versions = workshopVersionLister({ git: jsdelivrGitVersionLister(), npm: npmVersionLister() })
   let current: WorkshopView | undefined
@@ -171,16 +189,8 @@ function browserSource(): WorkshopSource {
     removeRegistry: unsupported,
     async install(input) {
       const selected = current?.index.projects.find(project => project.name === input.name)
-      const view = await client.refresh()
-      const target = resolveWorkshopTarget(view, input.name, input.version)
-      if (
-        !selected ||
-        selected.kind !== target.project.kind ||
-        workshopVersionSource(selected.source) !== workshopVersionSource(target.project.source)
-      )
-        throw new Error('WORKSHOP_VERSION_SOURCE_CHANGED')
-      const { installBrowserProject } = await import('./browserInstall')
-      return installBrowserProject(view, target, versions, input.environmentId)
+      if (!selected) throw new Error('WORKSHOP_PROJECT_UNKNOWN')
+      return openInstaller({ project: selected, input })
     },
   }
 }

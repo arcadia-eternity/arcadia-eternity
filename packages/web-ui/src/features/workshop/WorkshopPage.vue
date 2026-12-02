@@ -244,6 +244,7 @@ async function install() {
       version: release.value.version,
       ...(project.kind === 'environment' && target && { environmentId: target }),
     })
+    if (disposed) return
     if ('browserEnvironmentId' in result) {
       installed.value = result
     } else if ('packageId' in result) {

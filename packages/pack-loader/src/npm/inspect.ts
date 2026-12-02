@@ -1,3 +1,4 @@
+import { contentDependencies } from './content-dependencies'
 import { readManifest, checkArcadiaVersion, validatePackagePath } from './manifest'
 import { execFile } from 'node:child_process'
 import { promisify } from 'node:util'
@@ -349,17 +350,6 @@ export async function inspectNpmProject(
   const members: NpmContentMember[] = packages
     .filter(pkg => pkg.manifest || pkg.officialHost)
     .map(pkg => {
-      const dependencies = new Set<string>()
-      const visited = new Set<string>()
-      const visit = (location: string) => {
-        if (visited.has(location)) return
-        visited.add(location)
-        const target = byLocation.get(location)
-        if (!target) return
-        if (target.manifest || target.officialHost) dependencies.add(target.name)
-        else Object.values(target.dependencies).forEach(visit)
-      }
-      Object.values(pkg.dependencies).forEach(visit)
       return {
         name: pkg.name,
         version: pkg.version,
@@ -371,7 +361,7 @@ export async function inspectNpmProject(
           Object.hasOwn(rootDependencies, pkg.name) ||
           Object.hasOwn(rootOptional, pkg.name) ||
           Object.hasOwn(rootPeers, pkg.name),
-        dependencies: [...dependencies].sort(),
+        dependencies: contentDependencies(pkg, byLocation),
         requiredBy: [],
       }
     })

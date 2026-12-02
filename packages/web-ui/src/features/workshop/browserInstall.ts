@@ -14,36 +14,43 @@ import {
 } from '@arcadia-eternity/pack-loader/native'
 import {
   assembleInstallation,
+  contentDependencies,
   checkArcadiaVersion,
   readManifest,
   validatePackagePresentations,
   validatePrebuiltEffectModule,
   type InstalledNpmPackage,
 } from '@arcadia-eternity/pack-loader/browser-install'
-import type { WorkshopView, WorkshopInstallTarget, WorkshopVersionLister } from '@arcadia-eternity/pack-loader/workshop'
+import type { WorkshopView, WorkshopInstallTarget } from '@arcadia-eternity/pack-loader/workshop'
 import { readPreparedWebCatalog, readPreparedWebRuntime } from '@/services/preparedWebEnvironment'
 import { saveBrowserEnvironment } from '@/services/browserWorkshopLibrary'
 import { readEnvironmentJson } from '@/services/serverEnvironment'
 import { publicHttpUrl } from '@/services/resourceTransport'
 import { validateEnvironmentContent } from '@/services/serverContentValidation'
-import { baseName, resolveBrowserPackages } from './browserPackages'
+import { baseName, withBrowserPackages, type BrowserInstallation } from './browserPackages'
 
-export async function installBrowserProject(
-  view: WorkshopView,
-  target: WorkshopInstallTarget,
-  list: WorkshopVersionLister,
-  alias?: string,
-) {
+export async function installBrowserProject(view: WorkshopView, target: WorkshopInstallTarget, alias?: string) {
   if (alias && !/^[a-z0-9][a-z0-9_-]{0,79}$/.test(alias)) throw new Error('环境标识无效')
   const base = await readPreparedWebCatalog()
   const baseVersion = base.packages?.find(pkg => pkg.name === baseName)?.version
   if (!baseVersion || base.packages?.length !== 1) throw new Error('此网页发行版缺少独立的基础包')
-  const { packages, graph } = await resolveBrowserPackages(view, target, baseVersion, list)
-  const root = packages.get(target.project.name)?.manifest
-  if ((target.project.kind === 'environment') !== !!root?.arcadiaEnvironment)
+  return withBrowserPackages(view, target, baseVersion, installation =>
+    assembleBrowserProject(base, baseVersion, target, installation, alias),
+  )
+}
+
+async function assembleBrowserProject(
+  base: Awaited<ReturnType<typeof readPreparedWebCatalog>>,
+  baseVersion: string,
+  target: WorkshopInstallTarget,
+  { root, packages, graph }: BrowserInstallation,
+  alias?: string,
+) {
+  if ((target.project.kind === 'environment') !== !!root.arcadiaEnvironment)
     throw new Error('工坊项目类型与发行内容不符')
-  const recipe = root?.arcadiaEnvironment
+  const recipe = root.arcadiaEnvironment
   if (recipe) {
+    checkArcadiaVersion(root.name, root.engines)
     if (![1, 2].includes(recipe.schemaVersion) || !Array.isArray(recipe.sources) || recipe.sources.length)
       throw new Error('浏览器需要已发行、无需本地源码的环境')
     assertEnvironmentRequirements(recipe.requires)
@@ -52,7 +59,7 @@ export async function installBrowserProject(
     {
       name: baseName,
       version: baseVersion,
-      location: baseName,
+      location: 'node_modules/' + baseName,
       officialHost: 'base',
       dependencies: {},
       presentation: { version: 2, defaultLocale: 'zh-CN', bindings: [], locales: {}, resources: base.resources },
@@ -62,15 +69,26 @@ export async function installBrowserProject(
   const resources = [...base.resources]
   const urls = new Map(resources.map(item => ['base/' + item.id, item.source]))
   const assets = new Map<string, Blob>()
-  const namespaces = new Set<string>(),
-    projects = new Set<string>()
-  for (const [name, pkg] of packages) {
+  const namespaces = new Set(['base']),
+    projects = new Set(['base'])
+  const names = new Set([baseName])
+  for (const [location, pkg] of packages) {
+    const name = pkg.manifest.name
     const raw = pkg.manifest
     checkArcadiaVersion(name, raw.engines)
     if (raw.arcadiaEnvironment) {
       if (raw !== root || raw.arcadia) throw new Error('环境依赖必须为内容包')
       continue
     }
+    if (name === baseName) continue
+    const entry: InstalledNpmPackage = { name, version: raw.version, location, dependencies: pkg.dependencies }
+    installed.push(entry)
+    if (raw.arcadia === undefined) {
+      if (raw === root) throw new Error('工坊项目缺少内容包声明：' + name)
+      continue
+    }
+    if (names.has(name)) throw new Error('环境中存在多份同名内容包：' + name)
+    names.add(name)
     const manifest = readManifest(raw.arcadia)
     const { projectId, namespace } = manifest
     if (projects.has(projectId) || namespaces.has(namespace)) throw new Error('重复的工坊包身份：' + name)
@@ -86,15 +104,8 @@ export async function installBrowserProject(
       draft.requirements.length
     )
       throw new Error('工坊包身份或依赖声明不一致：' + name)
-    const entry: InstalledNpmPackage = {
-      name,
-      version: raw.version,
-      location: name,
-      manifest,
-      draft,
-      dependencies: Object.fromEntries(Object.keys(raw.dependencies ?? {}).map(dep => [dep, dep])),
-    }
-    installed.push(entry)
+    entry.manifest = manifest
+    entry.draft = draft
     if (!manifest.presentation) continue
     const presentation = parseWithErrors(PresentationManifestSchema, await pkg.readJson(manifest.presentation))
     entry.presentation = presentation
@@ -115,6 +126,7 @@ export async function installBrowserProject(
       resources.push({ ...resource, id: namespace + ':' + resource.id, source })
     }
   }
+  const byLocation = new Map(installed.map(pkg => [pkg.location, pkg]))
   validatePackagePresentations(installed)
   const [runtime, authoring] = await Promise.all([
     readPreparedWebRuntime(undefined, 'environment', base.runtimeRevision),
@@ -133,17 +145,27 @@ export async function installBrowserProject(
     },
     {
       packages: installed,
-      members: installed.map(pkg => ({ name: pkg.name, dependencies: Object.keys(pkg.dependencies) })),
-      digest: await digestJson(graph.map(({ name, version, resolved }) => [name, version, resolved ?? null])),
+      members: installed
+        .filter(pkg => pkg.manifest || pkg.officialHost)
+        .map(pkg => ({ name: pkg.name, dependencies: contentDependencies(pkg, byLocation) })),
+      digest: await digestJson(
+        [...packages.values()].map(pkg => [
+          pkg.location,
+          pkg.manifest.version,
+          pkg.resolved,
+          pkg.integrity ?? null,
+          pkg.dependencies,
+        ]),
+      ),
     },
     {},
     async pkg => {
       const file = pkg.manifest!.effectArtifact
       if (!file) throw new Error('此包缺少预构建的 Effect：' + pkg.name)
-      return validatePrebuiltEffectModule(await packages.get(pkg.name)!.readJson(file), pkg.name)
+      return validatePrebuiltEffectModule(await packages.get(pkg.location)!.readJson(file), pkg.name)
     },
     async (pkg, hash, path) => {
-      const bytes = await packages.get(pkg.name)!.read(path)
+      const bytes = await packages.get(pkg.location)!.read(path)
       if (sha256Hex(bytes) !== hash) throw new Error('内容素材校验失败：' + path)
       return bytes
     },

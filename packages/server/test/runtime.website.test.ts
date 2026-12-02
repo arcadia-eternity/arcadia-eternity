@@ -16,6 +16,7 @@ beforeEach(async () => {
     JSON.stringify({ schemaVersion: 1, protocolVersion: PROTOCOL_VERSION, version: '3.4.2' }),
   )
   await writeFile(join(directory, 'index.html'), '<html>paired site</html>')
+  await writeFile(join(directory, 'workshop-install.html'), '<html>installer</html>')
 })
 afterEach(async () => {
   if (server?.listening) await new Promise<void>(resolve => server!.close(() => resolve()))
@@ -44,6 +45,7 @@ it('serves config and deep links while missing service/resource paths remain err
     '/room/invite',
     '/team-builder',
     '/creation',
+    '/workshop',
     '/environments',
     '/creation/preview',
     '/creation/edit/project-id',
@@ -52,7 +54,16 @@ it('serves config and deep links while missing service/resource paths remain err
   ]) {
     const response = await fetch(`${base}${path}`, { headers: { Accept: 'text/html' } })
     expect(response.status, path).toBe(200)
+    expect(response.headers.get('cross-origin-opener-policy')).toBeNull()
+    expect(response.headers.get('cross-origin-embedder-policy')).toBeNull()
+    expect(response.headers.get('content-security-policy')).toBe("frame-src 'none'")
     expect(await response.text()).toContain('paired site')
+  }
+  for (const path of ['/workshop-install', '/workshop-install.html']) {
+    const response = await fetch(base + path)
+    expect(response.headers.get('cross-origin-opener-policy')).toBe('same-origin')
+    expect(response.headers.get('cross-origin-embedder-policy')).toBe('credentialless')
+    expect(await response.text()).toContain('installer')
   }
   for (const path of [
     '/api/v1/missing',

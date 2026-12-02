@@ -63,9 +63,22 @@ GitHub Release 附件等 HTTPS `.tgz` 地址也可作为依赖写法，锁文件
 
 在内置基础包的网页版打开「创意工坊」，选择发行版本并安装。内容包会与网页基础包及其依赖组成独立的试玩环境。环境包使用作者声明的规则。安装完成后点击「本地对战」，也可以在队伍编辑器的环境选择器中选择该版本并编队。安装按网页来源保存在 IndexedDB，刷新后可继续使用。清除该站点数据会移除安装。
 
-浏览器直接读取公开 GitHub 仓库的固定提交，或下载并校验公共 npm Registry 的 SHA-512 归档。安装前刷新索引并检查依赖来源和撤销记录。玩法、预构建 Effect 和包内媒体准备完毕后一起保存。远程媒体沿用游戏现有缓存。启动本地对战时由 Battle Worker 加载 Effect。
+点击安装时，网页按需下载 npm 工具包，在临时 WebContainer 内运行与桌面端相同版本的 npm。环境发行包附带 `npm-shrinkwrap.json` 或 `package-lock.json` 时使用 `npm ci`，缺少锁文件时使用 `npm install`。npm 处理间接依赖、peer、可选依赖、去重和嵌套版本。普通依赖可同时安装多个版本；同一个 Arcadia 内容包、项目 ID 或命名空间在一个对战环境中只能注册一次。官方基础包使用网页自带的版本，须满足发行声明。
 
-当前浏览器使用随网页发行的基础包，安装要求其版本满足项目声明。依赖支持 npm 版本范围以及公开 GitHub 的发行标签或完整提交，每个包名只选一个版本。需要其他 Git 主机、直接归档 URL、可选依赖、peer 依赖、源码构建或不同基础包版本的项目可用桌面客户端安装。
+公开 npm 包、HTTPS 归档、环境包内的 `file:candidates/*.tgz` 和公开 HTTPS Git 依赖均可进入解析。WebContainer 内通过 isomorphic-git 向 npm 提供 Git 引用和检出能力；npm 选择满足 `#semver:` 的发行标签，并把提交写入锁文件。需要 SSH 凭据、Git 子模块或安装时源码构建的项目请使用相应的创作工具生成可移植发行包。
+
+安装时禁用 npm 生命周期脚本和扩展。工坊检查索引来源、撤销记录、实际安装树和内容文件，准备完成后将玩法、预构建 Effect 和包内媒体一起写入 IndexedDB。之后启动本地对战时，由 Battle Worker 加载已保存的 Effect。
+
+点击安装后，浏览器打开同源的独立安装窗口 `workshop-install.html`。原工坊页保留所选项目并显示安装结果，结束时安装窗口自动关闭。浏览器拦截弹窗时可允许本站弹窗后重试。安装页需要 HTTPS（开发可用 localhost），并能连接 StackBlitz。它的 HTML 响应需要以下响应头。游戏主页、工坊列表、登录、对战和素材继续使用各自的策略。
+
+```http
+Cross-Origin-Opener-Policy: same-origin
+Cross-Origin-Embedder-Policy: credentialless
+```
+
+Cloudflare Pages 和 Workers Static Assets 的静态部署可直接使用构建目录中的 `_headers`。规则同时匹配 `/workshop-install.html` 和 Pages 规范化后的 `/workshop-install`。若站点挂在 `/game/`，请给两个规则加上 `/game` 前缀。使用 Pages Functions、SSR 或自定义 Worker 返回安装页时，须在该响应上设置这两个头，或让静态资源服务直接处理该路径。若另外配置了站点 CSP，安装页的 `frame-src` 需要允许 `https://stackblitz.com/headless`。可在浏览器开发者工具中检查，安装页的 `crossOriginIsolated` 应为 `true`，普通游戏页应为 `false`。[Pages 响应头](https://developers.cloudflare.com/pages/configuration/headers/) · [Pages 路径规则](https://developers.cloudflare.com/pages/configuration/serving-pages/) · [Workers Static Assets 响应头](https://developers.cloudflare.com/workers/static-assets/headers/) · [WebContainer 部署配置](https://webcontainers.io/guides/configuring-headers)
+
+商业营利生产部署需要取得 WebContainer API 授权。[WebContainer 授权说明](https://webcontainers.io/enterprise)
 
 ## 提交收录申请
 

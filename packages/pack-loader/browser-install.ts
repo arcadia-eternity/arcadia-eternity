@@ -1,3 +1,4 @@
+export { contentDependencies } from './src/npm/content-dependencies'
 export { assembleInstallation } from './src/npm/assemble'
 export { validatePrebuiltEffectModule } from './src/npm/validate-effect'
 export { readManifest, checkArcadiaVersion, validatePackagePath } from './src/npm/manifest'
