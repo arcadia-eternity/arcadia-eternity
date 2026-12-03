@@ -51,8 +51,9 @@ export function withBrowserPackages<T>(
   use: (installation: BrowserInstallation) => Promise<T>,
   additions: WorkshopInstallTarget[] = [],
   previousLock?: string,
+  roomAcquisition = false,
 ): Promise<T> {
-  const result = queue.then(() => install(view, target, baseVersion, use, additions, previousLock))
+  const result = queue.then(() => install(view, target, baseVersion, use, additions, previousLock, roomAcquisition))
   queue = result.then(
     () => {},
     () => {},
@@ -67,6 +68,7 @@ async function install<T>(
   use: (installation: BrowserInstallation) => Promise<T>,
   additions: WorkshopInstallTarget[],
   previousLock?: string,
+  roomAcquisition = false,
 ) {
   if (!window.isSecureContext || !window.crossOriginIsolated)
     throw new Error('网页工坊安装需要 HTTPS 和跨源隔离，请检查站点的 COOP/COEP 响应头。')
@@ -106,6 +108,7 @@ async function install<T>(
         file: {
           contents: JSON.stringify({
             target,
+            roomAcquisition,
             baseVersion,
             additions: additions.map(item => ({
               name: item.project.name,

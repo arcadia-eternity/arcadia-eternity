@@ -1,4 +1,12 @@
+import { ROOM_ENVIRONMENT_RELAY_MAX_BYTES, ROOM_ENVIRONMENT_RELAY_CHUNK_BYTES } from '@arcadia-eternity/protocol'
 import { assertEnvironmentTeam, resolveEnvironmentMechanics } from '@arcadia-eternity/content-sdk/environment-rules'
+import {
+  isNpmName,
+  isExactVersion,
+  matchesWorkshopSource,
+  parseLockedGit,
+  roomWorkshopLock,
+} from '@arcadia-eternity/pack-loader/workshop'
 import { timingSafeEqual } from 'node:crypto'
 import { nanoid } from 'nanoid'
 import type { Server, Socket } from 'socket.io'
@@ -19,6 +27,8 @@ import type {
   ManagedPlayer,
   PrivateRoomInfo,
   PrivateRoomEvent,
+  RoomEnvironmentShare,
+  RoomEnvironmentRelayFrame,
   ServerSession,
 } from '@arcadia-eternity/protocol'
 import { createServerBattle, validateServerTeam } from './native'
@@ -47,6 +57,38 @@ export function object(value: unknown): Record<string, unknown> {
 function text(value: unknown, max = 128): string {
   if (typeof value !== 'string' || !value.length || value.length > max) return fail('INVALID_REQUEST')
   return value
+}
+function environmentShare(value: unknown): RoomEnvironmentShare {
+  const input = object(value)
+  const share: RoomEnvironmentShare = input.direct === true ? { direct: true } : {}
+  if (input.relay === true) share.relay = true
+  if (typeof input.installationVersion === 'string' && /^[a-f0-9]{64}$/.test(input.installationVersion))
+    share.installationVersion = input.installationVersion
+  if (input.workshop === undefined) return share
+  if (input.workshopLock !== undefined) {
+    try {
+      share.workshopLock = roomWorkshopLock(text(input.workshopLock, 32768))
+    } catch {
+      fail('INVALID_REQUEST')
+    }
+  }
+  if (!Array.isArray(input.workshop) || input.workshop.length > 32 || Buffer.byteLength(JSON.stringify(input)) > 65536)
+    fail('INVALID_REQUEST')
+  return {
+    ...share,
+    workshop: input.workshop.map(value => {
+      const item = object(value)
+      const { name, version } = item
+      const resolved = text(item.resolved, 2048)
+      if (
+        !isNpmName(name) ||
+        !isExactVersion(version) ||
+        !(parseLockedGit(resolved) || matchesWorkshopSource({ name, source: { type: 'npm' } }, resolved, { version }))
+      )
+        fail('INVALID_REQUEST')
+      return { name, version, resolved }
+    }),
+  }
 }
 const timerEvents: (keyof Events)[] = [
   'timerStart',
@@ -82,6 +124,8 @@ type WaitingPlayer = {
 type Room = {
   readonly environment: RoomEnvironment
   info: PrivateRoomInfo
+  environmentTransports?: Map<string, Pick<RoomEnvironmentShare, 'direct' | 'relay'>>
+  relay?: { id: string; guest: string; size?: number; offset: number; expires: number }
   password?: string
   members: Map<string, Member>
   startedAt?: number
@@ -343,10 +387,73 @@ export class RoomRegistry {
     if (battleMode === 'server' && environment.executionPolicy === 'peer') fail('ENVIRONMENT_EXECUTION_POLICY')
     if (battleMode === 'p2p' && !environment.descriptor.peerRevision) fail('ENVIRONMENT_REQUIRES_SERVER')
   }
+  private setRoomHost(room: Room, playerId: string) {
+    room.info.config.hostPlayerId = playerId
+    if (room.info.environmentShare) {
+      const transports = room.environmentTransports?.get(playerId)
+      room.info.environmentShare.direct = transports?.direct
+      room.info.environmentShare.relay = transports?.relay
+    }
+    this.invalidatePersonalPreparation(room)
+  }
   private invalidatePersonalPreparation(room: Room) {
     if (!room.info.personalEnvironment) return
+    delete room.relay
     room.info.challengeGeneration = (room.info.challengeGeneration ?? 0) + 1
     for (const player of room.info.players) player.isReady = false
+  }
+  private environmentRelayFrame(
+    room: Room,
+    id: string,
+    session: ServerSession,
+    peer: PrivateRoomInfo['players'][number],
+    frame: Record<string, unknown>,
+  ): RoomEnvironmentRelayFrame {
+    const guest = peer.playerId === room.info.config.hostPlayerId
+    if (frame.kind === 'request' && guest) {
+      room.relay = { id, guest: session.sessionId, offset: 0, expires: Date.now() + 30_000 }
+      return { kind: 'request' }
+    }
+    const state = room.relay
+    if (
+      !state ||
+      state.id !== id ||
+      state.guest !== (guest ? session.sessionId : peer.sessionId) ||
+      state.expires < Date.now()
+    )
+      fail('INVALID_STATE')
+    if (frame.kind === 'cancel' || (!guest && (frame.kind === 'too-large' || frame.kind === 'unavailable'))) {
+      delete room.relay
+      return { kind: frame.kind }
+    }
+    if (guest) fail('INVALID_STATE')
+    state.expires = Date.now() + 30_000
+    if (frame.kind === 'size' && state.size === undefined) {
+      const size = frame.bytes
+      if (
+        typeof size !== 'number' ||
+        !Number.isSafeInteger(size) ||
+        size < 1 ||
+        size > ROOM_ENVIRONMENT_RELAY_MAX_BYTES
+      ) {
+        delete room.relay
+        fail('ENVIRONMENT_RELAY_SIZE_INVALID')
+      }
+      state.size = size
+      return { kind: 'size', bytes: size }
+    }
+    if (
+      frame.kind !== 'chunk' ||
+      !state.size ||
+      frame.offset !== state.offset ||
+      !Buffer.isBuffer(frame.bytes) ||
+      frame.bytes.length !== Math.min(ROOM_ENVIRONMENT_RELAY_CHUNK_BYTES, state.size - state.offset)
+    )
+      fail('INVALID_RELAY_CHUNK')
+    const offset = state.offset
+    state.offset += frame.bytes.length
+    if (state.offset === state.size) delete room.relay
+    return { kind: 'chunk', offset, bytes: frame.bytes }
   }
   private checkRuntime(input: Record<string, unknown>, environment: RoomEnvironment) {
     if (input.clientPackLock !== undefined || input.clientAssetLock !== undefined) fail('CUSTOM_CONTENT_UNSUPPORTED')
@@ -461,6 +568,10 @@ export class RoomRegistry {
     const member = this.member(session)
     if (input.personalEnvironment !== undefined && (matchedEnvironment || input.environmentId !== undefined))
       fail('INVALID_REQUEST')
+    const share =
+      input.personalEnvironment && input.environmentShare !== undefined
+        ? environmentShare(input.environmentShare)
+        : undefined
     const environment =
       matchedEnvironment ??
       (input.personalEnvironment !== undefined
@@ -492,6 +603,7 @@ export class RoomRegistry {
       info: {
         ...(matchedEnvironment ? { matchmaking: true } : {}),
         environment: environment.descriptor,
+        ...(share ? { environmentShare: share } : {}),
         ...('personal' in environment ? { personalEnvironment: environment.personal, challengeGeneration: 1 } : {}),
         id: nanoid(),
         config,
@@ -503,6 +615,9 @@ export class RoomRegistry {
       },
       password,
       members: new Map([[session.seatId, member]]),
+      ...(share && {
+        environmentTransports: new Map([[session.seatId, { direct: share.direct, relay: share.relay }]]),
+      }),
       ready: new Set(),
       cleanups: [],
       viewCleanups: new Map(),
@@ -536,6 +651,13 @@ export class RoomRegistry {
         if (room.info.players.length >= 2) fail('ROOM_FULL')
       }
       const member = this.member(session)
+      if (!spectator && room.environmentTransports && input.environmentTransports) {
+        const transports = object(input.environmentTransports)
+        room.environmentTransports.set(session.seatId, {
+          direct: transports.direct === true,
+          relay: transports.relay === true,
+        })
+      }
       room.members.set(session.seatId, member)
       this.seats.set(session.seatId, room.info.config.roomCode)
       if (spectator) room.info.spectators.push(member)
@@ -587,6 +709,8 @@ export class RoomRegistry {
     }
     room.viewCleanups.get(seat)?.()
     room.viewCleanups.delete(seat)
+    delete room.relay
+    room.environmentTransports?.delete(seat)
     room.members.delete(seat)
     room.disconnected.delete(seat)
     if (this.seats.get(seat) === room.info.config.roomCode) this.seats.delete(seat)
@@ -598,8 +722,7 @@ export class RoomRegistry {
       return
     }
     if (room.info.config.hostPlayerId === seat) {
-      room.info.config.hostPlayerId = nextHost.playerId
-      this.invalidatePersonalPreparation(room)
+      this.setRoomHost(room, nextHost.playerId)
     }
     this.update(room)
   }
@@ -1149,8 +1272,7 @@ export class RoomRegistry {
         const target = text(object(data).targetPlayerId)
         if (target === session.seatId) fail('CANNOT_TRANSFER_TO_SELF')
         if (!room.members.has(target)) fail('TARGET_NOT_PLAYER')
-        room.info.config.hostPlayerId = target
-        this.invalidatePersonalPreparation(room)
+        this.setRoomHost(room, target)
         this.emit(room, {
           type: 'hostTransferred',
           data: { oldHostId: session.seatId, newHostId: target, transferredBy: session.seatId },
@@ -1334,6 +1456,53 @@ export class RoomRegistry {
       'sendPrivateRoomPeerSignal',
       withRoom((room, data) => {
         this.player(room, session)
+        const request = object(data)
+        if (request.environmentTransfer !== undefined) {
+          const transfer = object(request.environmentTransfer)
+          const signal = object(request.signal)
+          const offer = signal.kind === 'offer'
+          const peer = room.info.players.find(p => p.playerId === request.targetPlayerId)
+          if (
+            !room.info.environmentShare ||
+            !room.info.personalEnvironment ||
+            !['waiting', 'ready'].includes(room.info.status) ||
+            transfer.roomId !== room.info.id ||
+            transfer.generation !== room.info.challengeGeneration ||
+            request.battleRoomId !== undefined ||
+            !peer ||
+            peer.playerId === session.seatId ||
+            peer.sessionId !== request.targetSessionId
+          )
+            fail('INVALID_STATE')
+          const transferId = text(transfer.transferId, 64)
+          if (signal.transport === 'relay' && signal.kind === 'custom' && room.info.environmentShare.relay) {
+            const frame = this.environmentRelayFrame(room, transferId, session, peer, object(signal.payload))
+            this.emitSeat(peer.playerId, 'privateRoomEnvironmentRelay', {
+              roomId: room.info.id,
+              generation: room.info.challengeGeneration,
+              transferId,
+              from: { playerId: session.seatId, sessionId: session.sessionId },
+              frame,
+            })
+            return { status: 'FORWARDED' }
+          }
+          if (
+            !room.info.environmentShare.direct ||
+            offer !== (peer.playerId === room.info.config.hostPlayerId) ||
+            signal.transport !== 'webrtc' ||
+            (!offer && signal.kind !== 'answer')
+          )
+            fail('INVALID_STATE')
+          const sdp = text(signal.payload, 32768)
+          this.emitSeat(peer.playerId, 'privateRoomEnvironmentSignal', {
+            roomId: room.info.id,
+            generation: room.info.challengeGeneration,
+            transferId,
+            from: { playerId: session.seatId, sessionId: session.sessionId },
+            description: { type: signal.kind, sdp },
+          })
+          return { status: 'FORWARDED' }
+        }
         if (room.info.config.battleMode !== 'p2p' || !room.info.battleRoomId) fail('INVALID_STATE')
         const input = object(data),
           target = room.info.players.find(p => p.playerId === input.targetPlayerId)

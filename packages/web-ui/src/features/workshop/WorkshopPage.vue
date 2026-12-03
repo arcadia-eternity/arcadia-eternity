@@ -76,7 +76,10 @@ const installError = ref('')
 const loading = ref(false)
 const error = ref('')
 const notice = ref('')
-const query = ref('')
+const requested = router.currentRoute?.value.query
+const requestedName = typeof requested?.package === 'string' ? requested.package : ''
+const requestedVersion = typeof requested?.version === 'string' ? requested.version : ''
+const query = ref(requestedName)
 const kind = ref<'all' | 'package' | 'environment'>('all')
 const selectedId = ref('')
 const version = ref('')
@@ -163,7 +166,10 @@ async function loadVersions(view: WorkshopSummary, project: WorkshopProject, key
     if (disposed || token !== versionsToken || view !== summary.value || key !== selectedKey.value) return
     const available = found.filter(item => !revocation(view.revocations, project.name, item.version))
     versions.value = available
-    if (!available.some(item => item.version === version.value)) version.value = available[0]?.version ?? ''
+    if (requestedVersion && requestedName === project.name && !version.value) {
+      if (available.some(item => item.version === requestedVersion)) version.value = requestedVersion
+      else versionsError.value = '工坊中没有可安装的房间版本 ' + requestedVersion
+    } else if (!available.some(item => item.version === version.value)) version.value = available[0]?.version ?? ''
   } catch (cause) {
     if (!disposed && token === versionsToken && view === summary.value) versionsError.value = workshopError(cause)
   } finally {
@@ -354,6 +360,8 @@ onMounted(async () => {
     error.value = workshopError(cause)
   }
   if (!disposed) await load(false, true)
+  if (requestedName && !disposed)
+    selectedId.value = summary.value?.projects.find(item => item.name === requestedName)?.id ?? ''
 })
 onBeforeUnmount(() => {
   disposed = true

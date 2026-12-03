@@ -1,4 +1,8 @@
-import { PROTOCOL_VERSION } from '@arcadia-eternity/protocol'
+import {
+  PROTOCOL_VERSION,
+  ROOM_ENVIRONMENT_RELAY_MAX_BYTES,
+  ROOM_ENVIRONMENT_RELAY_CHUNK_BYTES,
+} from '@arcadia-eternity/protocol'
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest'
 import { io, type Socket } from 'socket.io-client'
 import { setGlobalLogger } from '@arcadia-eternity/battle/engine'
@@ -121,12 +125,13 @@ async function fixture() {
     })
     return { socket, session }
   }
-  async function room(personal?: PersonalEnvironmentReference) {
+  async function room(personal?: PersonalEnvironmentReference, direct = false) {
     personal ??= await reference()
     const [a, b] = await Promise.all([user(), user()])
     const created = await success<{ roomCode: string }>(a.socket, 'createPrivateRoom', {
       config: { battleMode: 'p2p' },
       personalEnvironment: personal,
+      ...(direct && { environmentShare: { direct: true, relay: true } }),
     })
     await success(b.socket, 'joinPrivateRoom', created)
     return { a, b, created, personal }
@@ -135,6 +140,62 @@ async function fixture() {
 }
 
 describe('personal fixed-environment private room signaling', () => {
+  it('isolates lobby transfers from battle signaling and rejects obsolete offers', async () => {
+    const { room } = await fixture()
+    const { a, b, created } = await room(undefined, true)
+    const info = await success<PrivateRoomInfo>(a.socket, 'getPrivateRoomInfo', created)
+    const request = {
+      targetPlayerId: a.session.seatId,
+      targetSessionId: a.session.sessionId,
+      environmentTransfer: { roomId: info.id, generation: info.challengeGeneration, transferId: 'transfer-1' },
+      signal: { kind: 'offer', transport: 'webrtc', payload: 'v=0' },
+    }
+    const forwarded = new Promise(resolve => a.socket.once('privateRoomEnvironmentSignal', resolve))
+    await success(b.socket, 'sendPrivateRoomPeerSignal', request)
+    await expect(forwarded).resolves.toMatchObject({ roomId: info.id, description: { type: 'offer', sdp: 'v=0' } })
+    for (const change of [
+      { environmentTransfer: undefined },
+      { battleRoomId: 'old' },
+      { targetSessionId: 'old' },
+      { environmentTransfer: { ...request.environmentTransfer, generation: 0 } },
+      { signal: { ...request.signal, kind: 'answer' } },
+    ])
+      expect(await ack(b.socket, 'sendPrivateRoomPeerSignal', { ...request, ...change })).toMatchObject({
+        status: 'ERROR',
+      })
+  }, 30_000)
+
+  it('admits one bounded relay file per request and forwards only the declared bytes', async () => {
+    const { room } = await fixture()
+    const { a, b, created } = await room(undefined, true)
+    const info = await success<PrivateRoomInfo>(a.socket, 'getPrivateRoomInfo', created)
+    const send = (from: typeof a, to: typeof b, frame: unknown, transferId = 'relay-test') =>
+      ack(from.socket, 'sendPrivateRoomPeerSignal', {
+        targetPlayerId: to.session.seatId,
+        targetSessionId: to.session.sessionId,
+        environmentTransfer: { roomId: info.id, generation: info.challengeGeneration, transferId },
+        signal: { kind: 'custom', transport: 'relay', payload: frame },
+      })
+    const request = () => send(b, a, { kind: 'request' })
+    const size = (bytes: number) => send(a, b, { kind: 'size', bytes })
+    const chunk = (bytes: Buffer, offset = 0) => send(a, b, { kind: 'chunk', offset, bytes })
+    expect(await size(1)).toMatchObject({ status: 'ERROR' })
+    await request()
+    expect(await size(ROOM_ENVIRONMENT_RELAY_MAX_BYTES)).toMatchObject({ status: 'SUCCESS' })
+    await request()
+    expect(await size(ROOM_ENVIRONMENT_RELAY_MAX_BYTES + 1)).toMatchObject({ code: 'ENVIRONMENT_RELAY_SIZE_INVALID' })
+    expect(await chunk(Buffer.alloc(1))).toMatchObject({ status: 'ERROR' })
+    await request()
+    expect(await size(ROOM_ENVIRONMENT_RELAY_CHUNK_BYTES + 1)).toMatchObject({ status: 'SUCCESS' })
+    expect(await chunk(Buffer.alloc(1), 1)).toMatchObject({ code: 'INVALID_RELAY_CHUNK' })
+    expect(await chunk(Buffer.alloc(ROOM_ENVIRONMENT_RELAY_CHUNK_BYTES + 1))).toMatchObject({
+      code: 'INVALID_RELAY_CHUNK',
+    })
+    expect(await chunk(Buffer.alloc(ROOM_ENVIRONMENT_RELAY_CHUNK_BYTES))).toMatchObject({ status: 'SUCCESS' })
+    expect(await chunk(Buffer.from([42]), ROOM_ENVIRONMENT_RELAY_CHUNK_BYTES)).toMatchObject({ status: 'SUCCESS' })
+    expect(await chunk(Buffer.from([42]), ROOM_ENVIRONMENT_RELAY_CHUNK_BYTES + 1)).toMatchObject({ status: 'ERROR' })
+  }, 30_000)
+
   it('forwards recovery requests for the finished round without closing result views and fences stale rematch traffic', async () => {
     const { app, room } = await fixture()
     const { a, b, personal, created } = await room()

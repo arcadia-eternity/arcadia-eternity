@@ -41,7 +41,7 @@ import type { ArcadiaDesktopApi, ContentProjectAction } from '../src/types/deskt
 import type { ContentPackageAction } from '../src/types/contentPackages.ts'
 import type { AuthorWorkshopRequest } from '../src/types/authorWorkshop.ts'
 import type { AuthorCoverRequest } from '../src/types/authorCover.ts'
-import type { OwnedContentWorkspace } from '@arcadia-eternity/content-sdk/management-workspace'
+import type { EnvironmentDocument, OwnedContentWorkspace } from '@arcadia-eternity/content-sdk/management-workspace'
 
 type RuntimeModules = {
   '@arcadia-eternity/content-sdk/workspace': AuthorApi
@@ -1280,6 +1280,65 @@ function setupIpcHandlers() {
   })
   handle('desktop:read-local-runtime', (_event, token: string) => {
     return getLocalContentSessions().readRuntime(token, localContentOwner!.current())
+  })
+  handle('desktop:capture-workshop-room', async (event, input: DesktopInput<'captureWorkshopRoom'>) => {
+    requireLocalBattleCaller(event)
+    const signal = AbortSignal.timeout(180_000)
+    const { sources, verify } = await getWorkshop().roomSources(input.workshop, signal)
+    const recipes = sources.filter(item => item.project.kind === 'environment')
+    if (
+      recipes.length > 1 ||
+      (input.baseVersion !== undefined && !/^\d+\.\d+\.\d+(?:[-+][a-zA-Z0-9.+-]+)?$/.test(input.baseVersion))
+    )
+      throw new Error('房间工坊配方无效')
+    const staging = await fs.mkdtemp(path.join(app.getPath('temp'), 'arcadia-room-'))
+    try {
+      const recipe = recipes[0]
+      const acquired = recipe
+        ? await getLocalEnvironments().acquireRecipe(
+            { kind: 'npm', spec: recipe.project.name + '@' + recipe.spec },
+            path.join(staging, 'recipe'),
+            { signal, offline: false },
+          )
+        : undefined
+      if (acquired) await getWorkshop().checkProject(acquired.directory, signal)
+      const document: EnvironmentDocument = acquired?.document ?? {
+        schemaVersion: 2,
+        name: '好友房环境',
+        id: 'room',
+        sources: [],
+        packages: {},
+        rules: { schemaVersion: 2 },
+        requires: {},
+      }
+      if (input.baseVersion && !document.packages['@arcadia-eternity/data-pack-base'])
+        document.packages['@arcadia-eternity/data-pack-base'] = input.baseVersion
+      for (const source of sources)
+        if (source.project.kind === 'package') document.packages[source.project.name] = source.spec
+      requireLocalBattleCaller(event)
+      const lease = await getContentLibrary().prepareEnvironmentProject(document, {
+        projectDirectory: acquired?.directory ?? staging,
+        signal,
+        verify,
+      })
+      const sessions = createLocalContentSessions({
+        library: { acquireProject: async () => ({ ...lease, document, release: async () => {} }) },
+        load: loadLocalContentRuntime,
+        assetUrl: (token, id) => 'arcadia-capture://' + token + '/' + id,
+      })
+      try {
+        requireLocalBattleCaller(event)
+        return await sessions.capturePersonalEnvironment()
+      } finally {
+        try {
+          await sessions.close()
+        } finally {
+          await lease.release()
+        }
+      }
+    } finally {
+      await fs.rm(staging, { recursive: true, force: true })
+    }
   })
   handle('desktop:capture-personal-environment', (event, environmentId: unknown) => {
     requireLocalBattleCaller(event)

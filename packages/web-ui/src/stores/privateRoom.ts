@@ -23,6 +23,9 @@ import type {
   PrivateRoomInfo,
   UpdatePrivateRoomConfigRequest,
   PrivateRoomPeerSignalEvent,
+  RoomEnvironmentSignalEvent,
+  RoomEnvironmentRelayEvent,
+  RoomEnvironmentRelayFrame,
   PrivateRoomPeerSignalPayload,
   ServerEnvironmentAcceptance,
   ServerEnvironmentDescriptor,
@@ -52,7 +55,14 @@ import type { PeerTransport } from '@arcadia-eternity/p2p-transport'
 import { createP2PHostBattleSystem, P2PPeerBattleSystem } from '@/p2p/p2pBattleSystem'
 import { listServerEnvironments, prepareServerEnvironment } from '@/services/serverEnvironment'
 import { preparePeerEnvironment } from '@/services/peerEnvironment'
-import { validatePersonalEnvironmentTeam, type PreparedPersonalEnvironment } from '@/services/personalEnvironment'
+import { RoomRelayReceiver, sendRoomEnvironment } from '@/p2p/roomEnvironmentRelay'
+import { RoomEnvironmentTransfer } from '@/p2p/roomEnvironmentTransfer'
+import {
+  encodePersonalEnvironmentBundle,
+  parsePersonalEnvironmentBundle,
+  validatePersonalEnvironmentTeam,
+  type PreparedPersonalEnvironment,
+} from '@/services/personalEnvironment'
 import { validateBasicTeam } from '@/utils/basicTeamValidation'
 import { allowsPeerExecution, requireServerExecution } from '@/services/serverEnvironmentPolicy'
 import { useServerStateStore } from '@/stores/serverState'
@@ -471,7 +481,16 @@ export const usePrivateRoomStore = defineStore('privateRoom', () => {
         }
         const roomCode = await battleClientStore.createPrivateRoom({
           config,
-          ...(personal ? { personalEnvironment: personal } : {}),
+          ...(personal
+            ? {
+                personalEnvironment: personal,
+                environmentShare: {
+                  ...personalEnvironment.value?.share,
+                  relay: true,
+                  direct: typeof RTCPeerConnection !== 'undefined',
+                },
+              }
+            : {}),
           ...(environmentId ? { environmentId } : {}),
           ...(config.battleMode === 'p2p'
             ? { expectedRuntime: personal?.descriptor.runtime ?? descriptor?.runtime ?? expectedRuntime() }
@@ -508,6 +527,7 @@ export const usePrivateRoomStore = defineStore('privateRoom', () => {
       let joined = false
       try {
         await battleClientStore.joinPrivateRoom({
+          environmentTransports: { direct: typeof RTCPeerConnection !== 'undefined', relay: true },
           roomCode,
           password,
         })
@@ -1006,6 +1026,215 @@ export const usePrivateRoomStore = defineStore('privateRoom', () => {
       position: 'top-right',
     })
     await router.push(`/room/${room.config.roomCode}`)
+  }
+
+  let sharing: { id: string; transfer: RoomEnvironmentTransfer } | undefined
+  const shareScope = computed(() => {
+    const room = currentRoom.value
+    if (!room?.personalEnvironment || !room.environmentShare || room.status === 'started') return
+    const host = room.config.hostPlayerId
+    const peer = room.players.find(p => p.playerId !== battleClientStore.playerId)
+    if (!peer || !room.players.some(p => p.playerId === battleClientStore.playerId)) return
+    return JSON.stringify([
+      serverScope(),
+      room.id,
+      room.challengeGeneration,
+      host,
+      peer.sessionId,
+      battleClientStore.playerId,
+    ])
+  })
+  let receiver: { id: string; job: RoomRelayReceiver } | undefined
+  let sender: { id: string; controller: AbortController } | undefined
+  function cancelTransfer() {
+    receiver?.job.cancel(new Error('中转已取消'))
+    receiver = undefined
+    sender?.controller.abort()
+    sender = undefined
+    sharing?.transfer.close(new Error('房间环境传输已取消'))
+    sharing = undefined
+  }
+  watch(shareScope, cancelTransfer, { flush: 'sync' })
+  function startTransfer(id: string) {
+    cancelTransfer()
+    const transfer = new RoomEnvironmentTransfer()
+    sharing = { id, transfer }
+    const finish = () => {
+      if (sharing?.transfer === transfer) sharing = undefined
+      transfer.close()
+    }
+    void transfer.result.then(finish, finish)
+    return transfer
+  }
+  function sendEnvironmentDescription(
+    transferId: string,
+    target: { playerId: string; sessionId: string },
+    description: RoomEnvironmentSignalEvent['description'],
+  ) {
+    const room = currentRoom.value
+    if (!room || sharing?.id !== transferId || !shareScope.value) throw new Error('房间已变化')
+    return battleClientStore.sendPrivateRoomPeerSignal({
+      targetPlayerId: target.playerId,
+      targetSessionId: target.sessionId,
+      environmentTransfer: { roomId: room.id, generation: room.challengeGeneration!, transferId },
+      signal: { transport: 'webrtc', kind: description.type, payload: description.sdp },
+    })
+  }
+  function sendRelayFrame(
+    transferId: string,
+    peer: { playerId: string; sessionId: string },
+    frame: RoomEnvironmentRelayFrame,
+  ) {
+    const room = currentRoom.value
+    if (!room || !shareScope.value) throw new Error('房间已变化')
+    return battleClientStore.sendPrivateRoomPeerSignal({
+      targetPlayerId: peer.playerId,
+      targetSessionId: peer.sessionId,
+      environmentTransfer: { roomId: room.id, generation: room.challengeGeneration!, transferId },
+      signal: { transport: 'relay', kind: 'custom', payload: frame },
+    })
+  }
+  async function fetchRelayedEnvironment(signal: AbortSignal, progress?: (received: number, total: number) => void) {
+    signal.throwIfAborted()
+    const scope = shareScope.value
+    const room = currentRoom.value
+    const host = room?.players.find(p => p.playerId === room.config.hostPlayerId)
+    if (
+      !scope ||
+      !room?.personalEnvironment ||
+      !room.environmentShare?.relay ||
+      !host ||
+      host.playerId === battleClientStore.playerId
+    )
+      throw new Error('中转不可用')
+    cancelTransfer()
+    const id = crypto.randomUUID()
+    const job = new RoomRelayReceiver(progress)
+    receiver = { id, job }
+    const abort = () => job.cancel(signal.reason)
+    signal.addEventListener('abort', abort, { once: true })
+    try {
+      const [raw] = await Promise.all([job.result, sendRelayFrame(id, host, { kind: 'request' })])
+      const prepared = await parsePersonalEnvironmentBundle(raw, room.personalEnvironment.source, signal)
+      if (scope !== shareScope.value || prepared.reference.descriptor.id !== room.personalEnvironment.descriptor.id) {
+        prepared.release()
+        throw new Error('中转环境与本房版本不符')
+      }
+      prepared.share = room.environmentShare
+      return prepared
+    } catch (error) {
+      if (shareScope.value === scope) void sendRelayFrame(id, host, { kind: 'cancel' }).catch(() => {})
+      throw error
+    } finally {
+      signal.removeEventListener('abort', abort)
+      if (receiver?.id === id) receiver = undefined
+      job.cancel(new Error('中转已结束'))
+    }
+  }
+  async function handleRelayFrame(event: RoomEnvironmentRelayEvent) {
+    const room = currentRoom.value
+    if (
+      !shareScope.value ||
+      !room?.environmentShare?.relay ||
+      event.roomId !== room.id ||
+      event.generation !== room.challengeGeneration ||
+      !room.players.some(
+        p =>
+          p.playerId === event.from.playerId &&
+          p.sessionId === event.from.sessionId &&
+          p.playerId !== battleClientStore.playerId,
+      )
+    )
+      return
+    if (event.from.playerId === room.config.hostPlayerId) {
+      if (receiver?.id === event.transferId) receiver.job.receive(event.frame)
+      return
+    }
+    if (room.config.hostPlayerId !== battleClientStore.playerId) return
+    if (event.frame.kind === 'cancel' && sender?.id === event.transferId) {
+      sender.controller.abort()
+      return
+    }
+    if (event.frame.kind !== 'request') return
+    cancelTransfer()
+    const controller = new AbortController()
+    sender = { id: event.transferId, controller }
+    const send = (frame: RoomEnvironmentRelayFrame) => sendRelayFrame(event.transferId, event.from, frame)
+    try {
+      const prepared = personalEnvironment.value
+      if (!prepared || !personalEnvironmentReady.value) return await send({ kind: 'unavailable' })
+      await sendRoomEnvironment(() => encodePersonalEnvironmentBundle(prepared.bundle), send, controller.signal)
+    } catch {
+      if (!controller.signal.aborted) await send({ kind: 'unavailable' }).catch(() => {})
+    } finally {
+      if (sender?.id === event.transferId) sender = undefined
+    }
+  }
+  async function fetchRoomEnvironment(signal: AbortSignal, progress?: (received: number, total: number) => void) {
+    signal.throwIfAborted()
+    const room = currentRoom.value
+    const reference = room?.personalEnvironment
+    const host = room?.players.find(p => p.playerId === room.config.hostPlayerId)
+    const scope = shareScope.value
+    if (!scope || !reference || !host || host.playerId === battleClientStore.playerId) throw new Error('房主直传不可用')
+    const id = crypto.randomUUID()
+    const transfer = startTransfer(id)
+    const abort = () => transfer.close(signal.reason)
+    signal.addEventListener('abort', abort, { once: true })
+    try {
+      const offer = await transfer.offer(progress)
+      await sendEnvironmentDescription(id, host, offer)
+      const raw = await transfer.result
+      signal.throwIfAborted()
+      const prepared = await parsePersonalEnvironmentBundle(raw, reference.source, signal)
+      if (shareScope.value !== scope || prepared.reference.descriptor.id !== reference.descriptor.id) {
+        prepared.release()
+        throw new Error('房间或环境版本已变化')
+      }
+      prepared.share = room?.environmentShare
+      return prepared
+    } finally {
+      signal.removeEventListener('abort', abort)
+      transfer.close(new Error('传输已结束'))
+    }
+  }
+  async function handleEnvironmentSignal(event: RoomEnvironmentSignalEvent) {
+    const room = currentRoom.value
+    const prepared = personalEnvironment.value
+    if (
+      !shareScope.value ||
+      room?.id !== event.roomId ||
+      event.generation !== room.challengeGeneration ||
+      !room.players.some(
+        p =>
+          p.playerId === event.from.playerId &&
+          p.sessionId === event.from.sessionId &&
+          p.playerId !== battleClientStore.playerId,
+      )
+    )
+      return
+    if (event.description.type === 'answer') {
+      const current = sharing
+      if (event.from.playerId !== room.config.hostPlayerId || !current || event.transferId !== current.id) return
+      try {
+        await current.transfer.receiveAnswer(event.description)
+      } catch (error) {
+        current.transfer.close(error)
+      }
+    } else if (
+      room.config.hostPlayerId === battleClientStore.playerId &&
+      prepared &&
+      personalEnvironmentReady.value &&
+      typeof RTCPeerConnection !== 'undefined'
+    ) {
+      const transfer = startTransfer(event.transferId)
+      try {
+        const answer = await transfer.answer(event.description, () => encodePersonalEnvironmentBundle(prepared.bundle))
+        await sendEnvironmentDescription(event.transferId, event.from, answer)
+      } catch (error) {
+        transfer.close(error)
+      }
+    }
   }
 
   const sendPeerSignal = async (
@@ -1884,6 +2113,8 @@ export const usePrivateRoomStore = defineStore('privateRoom', () => {
 
   // Event handlers can be registered before the authenticated socket is connected.
   battleClientStore.on('privateRoomEvent', handleRoomEvent)
+  battleClientStore.on('privateRoomEnvironmentRelay', handleRelayFrame)
+  battleClientStore.on('privateRoomEnvironmentSignal', handleEnvironmentSignal)
   battleClientStore.on('privateRoomPeerSignal', handlePeerSignal)
 
   return {
@@ -1921,6 +2152,8 @@ export const usePrivateRoomStore = defineStore('privateRoom', () => {
     // 方法
     createRoom,
     setPersonalEnvironment,
+    fetchRoomEnvironment,
+    fetchRelayedEnvironment,
     refreshEnvironments,
     stopQueueMedia: queueMedia.stop,
     joinMatchmaking,

@@ -80,6 +80,20 @@
       <PersonalEnvironmentPicker
         v-if="privateRoomStore.currentRoom.personalEnvironment"
         :expected="privateRoomStore.currentRoom.personalEnvironment"
+        :share="privateRoomStore.currentRoom.environmentShare"
+        :from-relay="
+          privateRoomStore.currentRoom.environmentShare?.relay && !privateRoomStore.isHost && privateRoomStore.isPlayer
+            ? privateRoomStore.fetchRelayedEnvironment
+            : undefined
+        "
+        :from-host="
+          supportsRoomDirectTransfer &&
+          privateRoomStore.currentRoom.environmentShare?.direct &&
+          !privateRoomStore.isHost &&
+          privateRoomStore.isPlayer
+            ? privateRoomStore.fetchRoomEnvironment
+            : undefined
+        "
         :prepared="privateRoomStore.personalEnvironment"
         :disabled="privateRoomStore.currentRoom.status === 'started' || privateRoomStore.isLoading"
         @prepared="acceptPersonalEnvironment"
@@ -345,6 +359,7 @@ import type { UpdatePrivateRoomConfigRequest } from '@arcadia-eternity/protocol'
 
 const route = useRoute()
 const router = useRouter()
+const supportsRoomDirectTransfer = typeof RTCPeerConnection !== 'undefined'
 const privateRoomStore = usePrivateRoomStore()
 async function acceptPersonalEnvironment(value: PreparedPersonalEnvironment) {
   try {

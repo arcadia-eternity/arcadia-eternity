@@ -200,6 +200,30 @@ test('installs an npm environment atomically, then plays it after reload without
   expect(workshopNavigations).toEqual([])
   await expect(page.getByText('浏览器杯赛 1.0.0 已安装到此浏览器', { exact: true })).toBeVisible()
   const [recipe] = await installed()
+  // Rebuild this exact room in the isolated installer without adding another library entry.
+  const rebuilt = await page.evaluate(async (id: string) => {
+    const library = '/src/services/browserWorkshopLibrary.ts'
+    const capture = '/src/services/browserRoomEnvironment.ts'
+    const navigation = '/src/features/workshop/installNavigation.ts'
+    const personal = '/src/services/personalEnvironment.ts'
+    const { info, material } = await (await import(library)).readBrowserInstallation(id)
+    const { bundle, share } = await (await import(capture)).captureBrowserRoomEnvironment(info, material)
+    const prepared = await (await import(personal)).parsePersonalEnvironmentBundle(bundle)
+    try {
+      const { bundle: downloaded } = await (
+        await import(navigation)
+      ).openInstaller({
+        reference: prepared.reference,
+        workshop: share.workshop,
+        workshopLock: share.workshopLock,
+      })
+      return { original: bundle.descriptor.id, received: downloaded.descriptor.id, locked: !!share.workshopLock }
+    } finally {
+      prepared.release()
+    }
+  }, recipe.id)
+  expect(rebuilt).toMatchObject({ received: rebuilt.original, locked: true })
+  expect(await installed()).toHaveLength(1)
   await page.keyboard.press('Escape')
   await page.getByRole('button', { name: /基础内容/ }).click()
   const select = page.getByRole('combobox', { name: '目标环境' })

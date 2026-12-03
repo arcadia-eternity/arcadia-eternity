@@ -58,7 +58,10 @@ export interface ArcadiaDesktopApi {
     resources: import('@arcadia-eternity/schema').PresentationManifest['resources']
   }>
   readLocalRuntime?: (token: string) => Promise<import('@arcadia-eternity/battle/sandbox').SandboxEnvironment>
+  captureWorkshopRoom?: (input: {workshop: NonNullable<import('@arcadia-eternity/protocol').RoomEnvironmentShare['workshop']>; baseVersion?: string}) =>
+    ReturnType<NonNullable<ArcadiaDesktopApi['capturePersonalEnvironment']>>
   capturePersonalEnvironment?: (environmentId?: string) => Promise<{
+    share?: import('@arcadia-eternity/protocol').RoomEnvironmentShare
     rules?: import('@arcadia-eternity/protocol').PersonalEnvironmentReference['rules']
     environment: import('@arcadia-eternity/battle/sandbox').SandboxEnvironment
     content: import('@arcadia-eternity/protocol').ServerEnvironmentContent

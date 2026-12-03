@@ -1,8 +1,13 @@
 <script setup lang="ts">
 import { ElInput, ElButton, ElDropdown, ElDropdownMenu, ElDropdownItem, ElForm, ElFormItem } from 'element-plus'
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
+import { ROOM_ENVIRONMENT_RELAY_MAX_BYTES } from '@arcadia-eternity/protocol'
 import { localEnvironmentRequest } from './localEnvironmentPackages'
-import type { ManagedEnvironmentInstallation, PersonalEnvironmentReference } from '@arcadia-eternity/protocol'
+import type {
+  ManagedEnvironmentInstallation,
+  PersonalEnvironmentReference,
+  RoomEnvironmentShare,
+} from '@arcadia-eternity/protocol'
 import {
   createPersonalEnvironmentBundle,
   downloadPersonalEnvironment,
@@ -13,11 +18,28 @@ import {
   type PreparedPersonalEnvironment,
 } from '@/services/personalEnvironment'
 import { readResourceBytes } from '@/services/resourceTransport'
+import { listSavedRoomEnvironments, loadRoomEnvironment, saveRoomEnvironment } from '@/services/savedRoomEnvironments'
+import {
+  listBrowserEnvironments,
+  readBrowserInstallation,
+  type BrowserEnvironmentInfo,
+} from '@/services/browserWorkshopLibrary'
+import { captureBrowserRoomEnvironment } from '@/services/browserRoomEnvironment'
+import { openInstaller } from '@/features/workshop/installNavigation'
 import { getDesktopApi } from '@/utils/env'
 
 const props = defineProps<{
   expected?: PersonalEnvironmentReference
   prepared?: PreparedPersonalEnvironment
+  share?: RoomEnvironmentShare
+  fromRelay?: (
+    signal: AbortSignal,
+    progress?: (received: number, total: number) => void,
+  ) => Promise<PreparedPersonalEnvironment>
+  fromHost?: (
+    signal: AbortSignal,
+    progress?: (received: number, total: number) => void,
+  ) => Promise<PreparedPersonalEnvironment>
   disabled?: boolean
 }>()
 const emit = defineEmits<{
@@ -25,22 +47,55 @@ const emit = defineEmits<{
   error: [message: string]
   busy: [value: boolean]
 }>()
+const saved = ref<{ id: string; name: string }[]>([])
+const installed = ref<BrowserEnvironmentInfo[]>([])
+const fetchingFailed = ref(false)
+const saving = ref(false)
+const progress = ref<number>()
+const savedHere = computed(() => !!revision.value && saved.value.some(item => item.id === revision.value))
 const fileInput = ref<HTMLInputElement>()
 const url = ref('')
 const busy = ref(false)
 const error = ref('')
 const desktop = getDesktopApi()
-const localChoices = ref<{ id: string; name: string }[]>([])
+const localChoices = ref<{ id: string; name: string; version?: string }[]>([])
 const captureLocal = desktop?.capturePersonalEnvironment?.bind(desktop)
 const accepted = computed(
   () => props.prepared && (!props.expected || props.prepared.reference.descriptor.id === props.expected.descriptor.id),
 )
 const shown = computed(() => props.expected ?? props.prepared?.reference)
 const revision = computed(() => shown.value?.descriptor.id)
+const roomPackages = computed(() => {
+  const content = shown.value?.descriptor.packages ?? []
+  const workshop = props.share?.workshop ?? []
+  return [
+    ...content,
+    ...workshop.filter(pin => !content.some(pkg => pkg.name === pin.name && pkg.version === pin.version)),
+  ]
+})
+const matchingInstallation = computed(() => {
+  const version = props.share?.installationVersion
+  if (!version) return undefined
+  const desktop = localChoices.value.find(info => info.version === version)
+  if (desktop) return { id: desktop.id, desktop: true }
+  const browser = installed.value.find(info => info.environmentVersion === version)
+  return browser ? { id: browser.id, desktop: false } : undefined
+})
 let pending: { controller: AbortController } | undefined
 let disposed = false
 const downloads = new Map<string, ReturnType<typeof setTimeout>>()
 
+onMounted(async () => {
+  try {
+    const [keys, entries] = await Promise.all([listSavedRoomEnvironments(), listBrowserEnvironments()])
+    if (!disposed) {
+      saved.value = keys
+      installed.value = entries
+    }
+  } catch {
+    /* Files and network sources remain available in storage-restricted browsers. */
+  }
+})
 onMounted(async () => {
   if (!captureLocal || !desktop?.localEnvironment) return
   try {
@@ -49,7 +104,9 @@ onMounted(async () => {
     })
     if (!disposed)
       localChoices.value = snapshot.installations.flatMap(item =>
-        item.status === 'ready' ? [{ id: item.installationId, name: item.document.name }] : [],
+        item.status === 'ready'
+          ? [{ id: item.installationId, name: item.document.name, version: item.environmentVersion }]
+          : [],
       )
   } catch (cause) {
     if (!disposed) report(cause)
@@ -69,10 +126,11 @@ function cancel() {
   job?.controller.abort(new DOMException('准备已取消', 'AbortError'))
 }
 watch(
-  () => [props.expected?.descriptor.id, props.disabled],
+  [() => props.expected?.descriptor.id, () => props.disabled],
   () => {
     cancel()
     error.value = ''
+    fetchingFailed.value = false
   },
   { flush: 'sync' },
 )
@@ -83,6 +141,7 @@ async function prepare(
   if (props.disabled || disposed) return
   cancel()
   error.value = ''
+  progress.value = undefined
   const expected = props.expected
     ? (JSON.parse(JSON.stringify(props.expected)) as PersonalEnvironmentReference)
     : undefined
@@ -187,14 +246,104 @@ async function acceptExpected() {
     return downloadPersonalEnvironment(expected, signal)
   })
 }
-async function acceptLocal(environmentId?: string) {
-  if (!captureLocal) return
-  await prepare(async (signal, expected) => {
-    const capture = await captureLocal(environmentId)
-    signal.throwIfAborted()
-    const bundle = await createPersonalEnvironmentBundle(capture, expected?.rules, signal)
-    return parsePersonalEnvironmentBundle(bundle, { kind: 'file', name: 'personal-environment.arcadia.json' }, signal)
+async function readInstalled(id: string, signal: AbortSignal) {
+  const { info, material } = await readBrowserInstallation(id)
+  signal.throwIfAborted()
+  const { bundle, share } = await captureBrowserRoomEnvironment(info, material)
+  const prepared = await parsePersonalEnvironmentBundle(bundle, undefined, signal)
+  prepared.share = share
+  return prepared
+}
+function updateProgress(received: number, total: number) {
+  progress.value = Math.floor((100 * received) / total)
+}
+function receiveFromRelay(signal: AbortSignal) {
+  if (!props.fromRelay) throw new Error('中转不可用')
+  return props.fromRelay(signal, updateProgress)
+}
+function receiveFromHost(signal: AbortSignal) {
+  if (!props.fromHost) throw new Error('房主直传不可用')
+  return props.fromHost(signal, updateProgress)
+}
+function acquireRoom() {
+  const expected = props.expected
+  if (!expected) return
+  const workshop = props.share?.workshop
+  const match = matchingInstallation.value
+  return prepare(async signal => {
+    try {
+      if (savedHere.value && !fetchingFailed.value) return await loadRoomEnvironment(expected.descriptor.id, signal)
+      if (match && !fetchingFailed.value) {
+        const local = match.desktop
+          ? await readDesktop(match.id, signal, expected)
+          : await readInstalled(match.id, signal)
+        if (local.reference.descriptor.id === expected.descriptor.id) return local
+        local.release()
+        throw new Error('本地环境版本不同，请重新获取本房环境')
+      }
+      if (workshop?.length) {
+        const pins = JSON.parse(JSON.stringify(workshop))
+        const bundle = desktop?.captureWorkshopRoom
+          ? await createPersonalEnvironmentBundle(
+              await desktop.captureWorkshopRoom({
+                workshop: pins,
+                baseVersion: expected.descriptor.packages.find(pkg => pkg.namespace === 'base')?.version,
+              }),
+              expected.rules,
+              signal,
+            )
+          : (
+              await openInstaller({
+                reference: JSON.parse(JSON.stringify(expected)),
+                workshop: pins,
+                workshopLock: props.share?.workshopLock,
+              })
+            ).bundle
+        const prepared = await parsePersonalEnvironmentBundle(bundle, expected.source, signal)
+        prepared.share = props.share
+        return prepared
+      }
+      if (expected.source.kind === 'https') return await downloadPersonalEnvironment(expected, signal)
+      if (props.fromHost) return await receiveFromHost(signal)
+      throw new Error('请选择房主分享的环境文件')
+    } catch (error) {
+      if (!signal.aborted) fetchingFailed.value = true
+      throw error
+    }
   })
+}
+async function saveCurrent() {
+  if (!props.prepared || saving.value) return
+  const prepared = props.prepared
+  saving.value = true
+  try {
+    await saveRoomEnvironment(prepared)
+    saved.value = await listSavedRoomEnvironments()
+  } catch (cause) {
+    report(cause)
+  } finally {
+    saving.value = false
+  }
+}
+async function readDesktop(
+  environmentId: string | undefined,
+  signal: AbortSignal,
+  expected?: PersonalEnvironmentReference,
+) {
+  if (!captureLocal) throw new Error('本机环境不可用')
+  const capture = await captureLocal(environmentId)
+  signal.throwIfAborted()
+  const bundle = await createPersonalEnvironmentBundle(capture, expected?.rules, signal)
+  const prepared = await parsePersonalEnvironmentBundle(
+    bundle,
+    { kind: 'file', name: 'personal-environment.arcadia.json' },
+    signal,
+  )
+  prepared.share = capture.share
+  return prepared
+}
+function acceptLocal(environmentId?: string) {
+  return prepare((signal, expected) => readDesktop(environmentId, signal, expected))
 }
 function exportCurrent() {
   if (!props.prepared || props.disabled) return
@@ -241,17 +390,85 @@ onBeforeUnmount(() => {
       <p>
         版本：<code :title="revision">{{ revision?.slice(0, 16) }}</code>
       </p>
-      <ul v-if="shown.descriptor.packages.length">
-        <li v-for="pack in shown.descriptor.packages" :key="pack.projectId">
-          {{ pack.name }} <span>{{ pack.version }}</span>
+      <ul v-if="roomPackages.length">
+        <li v-for="pack in roomPackages" :key="pack.name + '@' + pack.version">
+          <RouterLink
+            v-if="share?.workshop?.some(item => item.name === pack.name && item.version === pack.version)"
+            :to="{ path: '/workshop', query: { package: pack.name, version: pack.version } }"
+            >{{ pack.name }}</RouterLink
+          >
+          <template v-else>{{ pack.name }}</template> <span>{{ pack.version }}</span>
         </li>
       </ul>
       <p v-else>官方基础内容</p>
       <p v-if="expected && !accepted">请确认来源后，选择文件或下载环境。</p>
     </div>
     <p v-if="error" role="alert" class="error">{{ error }}</p>
-    <p v-if="busy" role="status">正在读取并准备环境…</p>
+    <p v-if="busy" role="status">
+      {{ progress === undefined ? '正在读取并准备环境…' : '正在接收环境 ' + progress + '%' }}
+    </p>
     <div class="actions">
+      <ElButton
+        v-if="
+          expected &&
+          !accepted &&
+          (savedHere || matchingInstallation || share?.workshop?.length || fromHost || expected.source.kind === 'https')
+        "
+        type="primary"
+        :disabled="disabled || busy"
+        @click="acquireRoom"
+        >获取本房环境</ElButton
+      >
+      <ElButton
+        v-if="
+          expected &&
+          !accepted &&
+          fromHost &&
+          (fetchingFailed || share?.workshop?.length || expected.source.kind === 'https')
+        "
+        :disabled="disabled || busy"
+        @click="prepare(receiveFromHost)"
+        >从房主直传</ElButton
+      >
+      <ElButton
+        v-if="expected && !accepted && fromRelay"
+        :disabled="disabled || busy"
+        @click="prepare(receiveFromRelay)"
+        >中转获取（最多 {{ ROOM_ENVIRONMENT_RELAY_MAX_BYTES / 1024 ** 2 }} MiB）</ElButton
+      >
+      <ElButton v-if="expected && accepted" :disabled="disabled || busy || saving || savedHere" @click="saveCurrent">{{
+        savedHere ? '已保存本房环境' : '保存本房环境'
+      }}</ElButton>
+      <ElDropdown
+        v-if="!expected && saved.length"
+        trigger="click"
+        :disabled="disabled || busy"
+        @command="(id: string) => prepare(signal => loadRoomEnvironment(id, signal))"
+      >
+        <ElButton :disabled="disabled || busy">已保存的房间环境</ElButton>
+        <template #dropdown
+          ><ElDropdownMenu
+            ><ElDropdownItem v-for="item in saved" :key="item.id" :command="item.id"
+              >{{ item.name }} · {{ item.id.slice(0, 16) }}</ElDropdownItem
+            ></ElDropdownMenu
+          ></template
+        >
+      </ElDropdown>
+      <ElDropdown
+        v-if="!expected && installed.length"
+        trigger="click"
+        :disabled="disabled || busy"
+        @command="(id: string) => prepare(signal => readInstalled(id, signal))"
+      >
+        <ElButton :disabled="disabled || busy">选择浏览器环境</ElButton>
+        <template #dropdown
+          ><ElDropdownMenu
+            ><ElDropdownItem v-for="entry in installed" :key="entry.id" :command="entry.id">{{
+              entry.name
+            }}</ElDropdownItem></ElDropdownMenu
+          ></template
+        >
+      </ElDropdown>
       <ElButton native-type="button" :disabled="disabled || busy" @click="fileInput?.click()"
         >选择并接受环境文件</ElButton
       >
@@ -290,7 +507,7 @@ onBeforeUnmount(() => {
       </ElButton>
       <ElButton v-if="busy" native-type="button" @click="cancel">取消准备</ElButton>
     </div>
-    <ElForm label-position="top" v-if="!expected" class="url-form" @submit.prevent="acceptUrl">
+    <ElForm label-position="top" v-if="!expected || fromHost" class="url-form" @submit.prevent="acceptUrl">
       <ElFormItem label="环境分享链接"
         ><ElInput
           v-model="url"

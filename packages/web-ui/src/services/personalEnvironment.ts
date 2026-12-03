@@ -12,6 +12,7 @@ import type { SandboxEnvironment } from '@arcadia-eternity/battle/sandbox'
 import type {
   NativeRuntimeIdentity,
   PersonalEnvironmentReference,
+  RoomEnvironmentShare,
   ServerEnvironmentAcceptance,
   ServerEnvironmentContent,
   ServerEnvironmentDescriptor,
@@ -64,6 +65,7 @@ export interface PersonalEnvironmentCapture {
   media?: MediaResource[]
 }
 export interface PreparedPersonalEnvironment {
+  share?: RoomEnvironmentShare
   /** Original portable payload for explicit export; resolved Blob URLs appear only in content. */
   bundle: PersonalEnvironmentBundle
   reference: PersonalEnvironmentReference
