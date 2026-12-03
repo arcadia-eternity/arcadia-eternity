@@ -369,7 +369,11 @@ it.each([true, false])('prepares server content on ready with local UGC packages
   const store = usePrivateRoomStore()
   await store.joinRoom('ABC123')
   await store.toggleReady()
-  expect(mocks.client.joinPrivateRoom).toHaveBeenCalledWith({ roomCode: 'ABC123', password: undefined })
+  expect(mocks.client.joinPrivateRoom).toHaveBeenCalledWith({
+    roomCode: 'ABC123',
+    password: undefined,
+    environmentTransports: { direct: false, relay: true },
+  })
   expect(mocks.client.toggleRoomReady).toHaveBeenCalledWith([], acceptance)
   expect(mocks.gameData.applyServerEnvironment).toHaveBeenCalled()
   store.cleanup()

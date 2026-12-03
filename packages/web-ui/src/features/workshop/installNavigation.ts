@@ -1,3 +1,5 @@
+import type { PersonalEnvironmentReference, RoomEnvironmentShare } from '@arcadia-eternity/protocol'
+import type { PersonalEnvironmentBundle } from '@/services/personalEnvironment'
 import type { ManagedEnvironmentDocument } from '@/types/management'
 import type { WorkshopProject } from '@arcadia-eternity/pack-loader/workshop'
 import type { WorkshopRequest } from '@/types/workshop'
@@ -16,9 +18,15 @@ export interface BrowserEditRequest {
   copyFrom?: { id: string; revision: string }
 }
 
-type InstallerRequest = BrowserInstallRequest | BrowserEditRequest
+export interface RoomWorkshopRequest {
+  workshopLock?: string
+  workshop: NonNullable<RoomEnvironmentShare['workshop']>
+  reference: PersonalEnvironmentReference
+}
+type InstallerRequest = BrowserInstallRequest | BrowserEditRequest | RoomWorkshopRequest
+type RoomResult = { bundle: PersonalEnvironmentBundle }
 type Result = { browserEnvironmentId: string }
-type Reply = Result | { error: string }
+type Reply = Result | RoomResult | { error: string }
 
 const channelName = (token: string) => 'arcadia.workshop.install.' + token
 
@@ -32,7 +40,9 @@ function receive<T>(channel: BroadcastChannel, timeout?: number): Promise<T> {
   })
 }
 
-export async function openInstaller(request: InstallerRequest): Promise<Result> {
+export function openInstaller(request: RoomWorkshopRequest): Promise<RoomResult>
+export function openInstaller(request: BrowserInstallRequest | BrowserEditRequest): Promise<Result>
+export async function openInstaller(request: InstallerRequest): Promise<Result | RoomResult> {
   if (!window.isSecureContext) throw new Error('网页工坊安装需要 HTTPS 或 localhost。')
   const token = crypto.randomUUID()
   const url = new URL(import.meta.env.BASE_URL + 'workshop-install.html', document.baseURI)
@@ -58,7 +68,7 @@ export async function openInstaller(request: InstallerRequest): Promise<Result> 
   }
 }
 
-export async function runInstallWindow(install: (request: InstallerRequest) => Promise<Result>) {
+export async function runInstallWindow(install: (request: InstallerRequest) => Promise<Result | RoomResult>) {
   const token = location.hash.slice(1)
   if (!token || window.top !== window) throw new Error('请从创意工坊打开安装窗口。')
   const channel = new BroadcastChannel(channelName(token))

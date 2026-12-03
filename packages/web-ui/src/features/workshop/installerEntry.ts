@@ -1,4 +1,4 @@
-import { applyBrowserPackageEdit, installSelectedBrowserProject, workshopError } from './workshopSource'
+import { browserClient, applyBrowserPackageEdit, installSelectedBrowserProject, workshopError } from './workshopSource'
 import { runInstallWindow } from './installNavigation'
 
 const status = document.querySelector('[role=status]')!
@@ -7,6 +7,11 @@ document.querySelector('button')!.addEventListener('click', () => window.close()
 async function run() {
   try {
     await runInstallWindow(async request => {
+      if ('workshop' in request) {
+        status.textContent = '正在获取本房工坊环境'
+        const { prepareRoomWorkshop } = await import('./browserInstall')
+        return prepareRoomWorkshop(await browserClient().refresh(), request)
+      }
       if ('document' in request) {
         status.textContent = '正在应用环境「' + request.document.name + '」'
         return applyBrowserPackageEdit(request)

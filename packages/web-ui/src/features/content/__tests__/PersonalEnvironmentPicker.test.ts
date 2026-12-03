@@ -3,6 +3,9 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { flushPromises, mount, type VueWrapper } from '@vue/test-utils'
 import type { PersonalEnvironmentReference } from '@arcadia-eternity/protocol'
 import type { PreparedPersonalEnvironment } from '@/services/personalEnvironment'
+import * as library from '@/services/browserWorkshopLibrary'
+import * as saved from '@/services/savedRoomEnvironments'
+import * as captures from '@/services/browserRoomEnvironment'
 import PersonalEnvironmentPicker from '../PersonalEnvironmentPicker.vue'
 
 const services = vi.hoisted(() => ({
@@ -61,7 +64,9 @@ function prepared(id?: string): PreparedPersonalEnvironment {
   } as unknown as PreparedPersonalEnvironment
 }
 function open(props: Record<string, unknown> = {}) {
-  const page = mount(PersonalEnvironmentPicker, { props })
+  const page = mount(PersonalEnvironmentPicker, {
+    props: { selection: props.expected ? undefined : 'import', ...props },
+  })
   pages.push(page)
   return page
 }
@@ -220,7 +225,7 @@ describe('personal challenge environment picker', () => {
     const capture = vi.fn(() => late.promise)
     vi.stubGlobal('arcadiaDesktop', { capturePersonalEnvironment: capture })
     const page = open()
-    await button(page, '使用并接受本机环境').trigger('click')
+    await page.setProps({ selection: 'desktop/' })
     expect(capture).toHaveBeenCalledTimes(1)
     await button(page, '取消准备').trigger('click')
     late.resolve({ environment: { revision: 'capture' }, content: {}, runtime: {}, packages: [] })
@@ -229,6 +234,28 @@ describe('personal challenge environment picker', () => {
     expect(services.parse).not.toHaveBeenCalled()
     expect(page.emitted('prepared')).toBeUndefined()
     expect(page.emitted('error')).toBeUndefined()
+  })
+
+  it('selects a browser installation even when the saved-room database is unavailable', async () => {
+    vi.spyOn(saved, 'listSavedRoomEnvironments').mockRejectedValue(new Error('unavailable'))
+    const info = { id: 'workshop:cup', name: '杯赛', environmentVersion: 'cup', gameplayRevision: 'game', packages: [] }
+    vi.spyOn(library, 'listBrowserEnvironments').mockResolvedValue([info])
+    const read = vi.spyOn(library, 'readBrowserInstallation').mockResolvedValue({
+      info,
+      material: {} as library.BrowserEnvironmentMaterial,
+    })
+    const result = prepared()
+    vi.spyOn(captures, 'captureBrowserRoomEnvironment').mockResolvedValue({
+      bundle: result.bundle,
+      share: { installationVersion: info.environmentVersion },
+    })
+    const page = open()
+    await flushPromises()
+    expect(page.emitted('choices')?.at(-1)?.[0]).toMatchObject([{ key: 'browser/workshop:cup', name: '杯赛' }])
+    await page.setProps({ selection: 'browser/' + info.id })
+    await flushPromises()
+    expect(read).toHaveBeenCalledWith(info.id)
+    expect(page.emitted('prepared')?.[0]?.[0]).toMatchObject({ share: { installationVersion: 'cup' } })
   })
 
   it('captures the chosen installed environment without changing the desktop selection', async () => {
@@ -246,12 +273,11 @@ describe('personal challenge environment picker', () => {
     const page = open()
     await flushPromises()
     expect(capture).not.toHaveBeenCalled()
-    const menu = page.getComponent({ name: 'ElDropdown' })
-    expect(menu.findAllComponents({ name: 'ElDropdownItem' }).map(item => item.props('command'))).toEqual([
-      'official',
-      'training',
+    expect(page.emitted('choices')?.at(-1)?.[0]).toMatchObject([
+      { key: 'desktop/official' },
+      { key: 'desktop/training' },
     ])
-    menu.vm.$emit('command', 'training')
+    await page.setProps({ selection: 'desktop/training' })
     await flushPromises()
     expect(capture).toHaveBeenCalledWith('training')
     expect(localEnvironment.mock.calls).toEqual([[{ action: 'snapshot' }]])

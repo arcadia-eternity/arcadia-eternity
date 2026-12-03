@@ -97,6 +97,8 @@ export interface ServerToClientEvents {
 
   // 私人房间事件
   privateRoomEvent: (event: PrivateRoomEvent) => void
+  privateRoomEnvironmentRelay: (event: RoomEnvironmentRelayEvent) => void
+  privateRoomEnvironmentSignal: (event: RoomEnvironmentSignalEvent) => void
   privateRoomPeerSignal: (event: PrivateRoomPeerSignalEvent) => void
 }
 
@@ -164,6 +166,7 @@ export interface ClientToServerEvents {
 // 私人房间相关类型定义
 export interface CreatePrivateRoomRequest {
   environmentId?: string
+  environmentShare?: RoomEnvironmentShare
   personalEnvironment?: PersonalEnvironmentReference
   expectedRuntime?: NativeRuntimeIdentity
   config: {
@@ -181,6 +184,7 @@ export interface CreatePrivateRoomRequest {
 }
 
 export interface JoinPrivateRoomRequest {
+  environmentTransports?: { direct: boolean; relay: boolean }
   roomCode: string
   expectedRuntime?: NativeRuntimeIdentity
   password?: string
@@ -247,7 +251,40 @@ export interface PrivateRoomPeerSignalPayload {
   payload: unknown
 }
 
+/** Optional waiting-room capability. Release hints are checked against the recipient's workshop. */
+export interface RoomEnvironmentShare {
+  relay?: boolean
+  direct?: boolean
+  installationVersion?: string
+  workshopLock?: string
+  workshop?: { name: string; version: string; resolved: string }[]
+}
+
+export interface RoomEnvironmentTransfer {
+  roomId: string
+  generation: number
+  transferId: string
+}
+
+export interface RoomEnvironmentSignalEvent extends RoomEnvironmentTransfer {
+  from: PrivateRoomBattleHostInfo
+  description: { type: 'offer' | 'answer'; sdp: string }
+}
+
+export const ROOM_ENVIRONMENT_RELAY_MAX_BYTES = 8 * 1024 * 1024
+export const ROOM_ENVIRONMENT_RELAY_CHUNK_BYTES = 24 * 1024
+export type RoomEnvironmentRelayFrame =
+  | { kind: 'request' | 'cancel' | 'too-large' | 'unavailable' }
+  | { kind: 'size'; bytes: number }
+  | { kind: 'chunk'; offset: number; bytes: Uint8Array | ArrayBuffer }
+
+export interface RoomEnvironmentRelayEvent extends RoomEnvironmentTransfer {
+  from: PrivateRoomBattleHostInfo
+  frame: RoomEnvironmentRelayFrame
+}
+
 export interface SendPrivateRoomPeerSignalRequest {
+  environmentTransfer?: RoomEnvironmentTransfer
   /** Captured battle instance; late signals must not enter a subsequent round in the same room. */
   battleRoomId?: string
   targetPlayerId: string
@@ -292,6 +329,7 @@ export interface PrivateRoomInfo {
   /** Automatically paired room, closed after the result instead of returning to a friend lobby. */
   matchmaking?: boolean
   environment?: ServerEnvironmentDescriptor
+  environmentShare?: RoomEnvironmentShare
   personalEnvironment?: PersonalEnvironmentReference
   challengeGeneration?: number
   id: string

@@ -1,3 +1,4 @@
+import { matchesWorkshopSource, parseLockedGit } from '@arcadia-eternity/pack-loader/workshop'
 import { randomUUID } from 'node:crypto'
 import { open } from 'node:fs/promises'
 import type { SandboxEnvironment } from '@arcadia-eternity/battle/sandbox'
@@ -285,7 +286,25 @@ export function createLocalContentSessions({ library, load, assetUrl }: LocalCon
       }
       assertOpen()
       if (owner !== undefined && retiredOwners.has(owner)) throw new Error('LOCAL_CONTENT_OWNER_RELEASED')
+      const installation = session.prepared.installation
+      const direct = installation.members.filter(item => item.direct && item.namespace !== 'base')
+      const workshop = direct.flatMap(({ name, version }) => {
+        const resolved = installation.packages.find(pkg => pkg.name === name)?.resolved
+        return resolved &&
+          (parseLockedGit(resolved) || matchesWorkshopSource({ name, source: { type: 'npm' } }, resolved, { version }))
+          ? [{ name, version, resolved }]
+          : []
+      })
       return {
+        share: {
+          installationVersion: captured.environmentVersion,
+          ...(workshop.length &&
+          workshop.length <= 32 &&
+          workshop.length === direct.length &&
+          JSON.stringify(workshop).length < 30000
+            ? { workshop }
+            : {}),
+        },
         environment: session.environment,
         rules: captured.rules,
         content,

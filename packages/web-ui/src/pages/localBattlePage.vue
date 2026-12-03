@@ -11,6 +11,7 @@
               v-model="selectedEnvironmentId"
               aria-label="对战环境"
               placeholder="选择对战环境"
+              :clearable="!desktop && !bundledWeb"
               :disabled="discovering || loadingPhase === 'battle'"
               @change="prepareConfiguration()"
             >
@@ -97,9 +98,9 @@ import { DEFAULT_TIMER_CONFIG } from '@arcadia-eternity/const'
 import type { ManagedEnvironment, ManagedEnvironmentInstallation } from '@arcadia-eternity/protocol'
 
 import { localEnvironmentRequest } from '@/features/content/localEnvironmentPackages'
-import { listBrowserEnvironments } from '@/services/browserWorkshopLibrary'
+import { listPlayableBrowserEnvironments } from '@/services/localContent'
 import { LocalBattleSession, type LocalBattleEnvironment } from '@/services/localBattleSession'
-import { hasPreparedWebEnvironment, readPreparedWebCatalog } from '@/services/preparedWebEnvironment'
+import { hasPreparedWebEnvironment } from '@/services/preparedWebEnvironment'
 import { getDesktopApi, isStaticMode } from '@/utils/env'
 
 const router = useRouter()
@@ -120,7 +121,7 @@ const startLabel = computed(() => {
 })
 const desktop = getDesktopApi()
 const bundledWeb = hasPreparedWebEnvironment()
-const hasEnvironmentLibrary = !!desktop?.localEnvironment || bundledWeb
+const hasEnvironmentLibrary = !!desktop?.localEnvironment || !desktop
 interface EnvironmentChoice {
   id: string
   name: string
@@ -139,7 +140,7 @@ const canStart = computed(
 )
 const discovering = ref(false)
 const showEnvironmentPicker = computed(
-  () => !!desktop?.localEnvironment || (bundledWeb && (discovering.value || environmentChoices.value.length > 0)),
+  () => !!desktop?.localEnvironment || (bundledWeb && discovering.value) || environmentChoices.value.length > 0,
 )
 const environment = shallowRef<LocalBattleEnvironment>()
 const environmentTimer = computed(() => !!environment.value?.rules?.mechanics?.timer)
@@ -302,15 +303,15 @@ async function readEnvironmentChoices(refresh: boolean) {
     })
     return { choices, defaultId: snapshot.selectedEnvironmentId ?? choices.find(choice => choice.available)?.id }
   }
-  if (bundledWeb) {
-    const catalog = await readPreparedWebCatalog(refresh)
+  if (!desktop) {
+    const { entries, defaultId } = await listPlayableBrowserEnvironments(refresh)
     return {
-      choices: [...(catalog.builtins ?? []), ...(await listBrowserEnvironments())].map(({ id, name }) => ({
+      choices: entries.map(({ id, name }) => ({
         id,
         name,
         available: true,
       })),
-      defaultId: catalog.defaultEnvironment,
+      defaultId,
     }
   }
   return { choices: [], defaultId: undefined }
@@ -352,7 +353,7 @@ async function prepareConfiguration({ discover = false, autoStart = false } = {}
     }
 
     // Let bootstrap's default catalog finish before projecting a per-battle catalog.
-    if (desktop || bundledWeb) await dataStore.whenReady().catch(() => {})
+    if (desktop || bundledWeb || id) await dataStore.whenReady().catch(() => {})
     else await dataStore.whenReady()
     if (!isCurrent()) return
     const captured = await session.prepareContent(

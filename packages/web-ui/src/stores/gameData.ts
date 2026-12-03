@@ -339,7 +339,7 @@ export const useGameDataStore = defineStore('gameData', {
         !version ||
         sources.base.environmentVersion === version ||
         sources.entries.some(entry => entry !== source && entry.catalog.environmentVersion === version) ||
-        (!getDesktopApi() && !hasPreparedWebEnvironment())
+        (!getDesktopApi() && !hasPreparedWebEnvironment() && typeof indexedDB === 'undefined')
       ) {
         detachDisplay(this, source)
         return

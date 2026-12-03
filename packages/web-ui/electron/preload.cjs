@@ -24,6 +24,7 @@ const desktopApi = {
   listContentPackages: () => ipcRenderer.invoke('desktop:list-content-packages'),
   prepareLocalContent: environmentId => ipcRenderer.invoke('desktop:prepare-local-content', environmentId),
   readLocalRuntime: token => ipcRenderer.invoke('desktop:read-local-runtime', token),
+  captureWorkshopRoom: input => ipcRenderer.invoke('desktop:capture-workshop-room', input),
   capturePersonalEnvironment: environmentId =>
     ipcRenderer.invoke('desktop:capture-personal-environment', environmentId),
   releaseLocalContent: token => ipcRenderer.invoke('desktop:release-local-content', token),

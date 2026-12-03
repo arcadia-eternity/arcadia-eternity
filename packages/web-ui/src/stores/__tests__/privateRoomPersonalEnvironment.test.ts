@@ -242,6 +242,7 @@ it('creates a personal challenge using only its reference, without uploading sou
   expect(mocks.client.createPrivateRoom).toHaveBeenCalledWith({
     config: { battleMode: 'p2p' },
     personalEnvironment: value.reference,
+    environmentShare: { direct: false, relay: true },
     expectedRuntime: value.reference.descriptor.runtime,
   })
   const request = JSON.stringify(mocks.client.createPrivateRoom.mock.calls[0][0])

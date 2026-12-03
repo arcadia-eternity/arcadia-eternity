@@ -1,5 +1,12 @@
 # Changelog
 
+## [6.2.1](https://github.com/arcadia-eternity/arcadia-eternity/compare/data-pack-base-v6.2.0...data-pack-base-v6.2.1) (2026-12-03)
+
+
+### 📚 Documentation
+
+* **authoring:** guide effect reuse in content packs ([1201aca](https://github.com/arcadia-eternity/arcadia-eternity/commit/1201aca398304314af3c9dcc1b7d0e7b7627ce98))
+
 ## [6.2.0](https://github.com/arcadia-eternity/arcadia-eternity/compare/data-pack-base-v6.1.1...data-pack-base-v6.2.0) (2026-12-02)
 
 

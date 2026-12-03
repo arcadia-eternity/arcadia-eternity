@@ -118,7 +118,7 @@ export function browserCacheStore(storage: Storage = window.localStorage): Works
   }
 }
 
-function browserClient() {
+export function browserClient() {
   return new WorkshopClient({
     sites: OFFICIAL_WORKSHOP_SITES,
     registry: 'official',

@@ -25,7 +25,9 @@ import {
   validatePrebuiltEffectModule,
   type InstalledNpmPackage,
 } from '@arcadia-eternity/pack-loader/browser-install'
-import type { BrowserEditRequest } from './installNavigation'
+import { roomWorkshopLock } from '@arcadia-eternity/pack-loader/workshop'
+import { captureBrowserRoomEnvironment } from '@/services/browserRoomEnvironment'
+import type { RoomWorkshopRequest, BrowserEditRequest } from './installNavigation'
 import type { IndependentEnvironmentRules } from '@arcadia-eternity/const'
 import type { PackageEnvironmentTarget } from '../content/packageTarget'
 import {
@@ -130,7 +132,7 @@ async function prepareBrowserProject(
     view,
     seed,
     baseVersion,
-    installation => {
+    async installation => {
       const originalSeed = direct.find(row => row.name === seed.project.name && row.version === seed.version)
       if (
         seed.project.kind === 'environment' &&
@@ -138,7 +140,18 @@ async function prepareBrowserProject(
         installation.graph[0]?.resolved !== originalSeed.resolved
       )
         throw new Error('环境配方的发行来源已更改：' + seed.project.name)
-      return assembleBrowserProject(base, baseVersion, seed, installation, targets, destination, alias, declaration)
+      const { info, material } = await assembleBrowserProject(
+        base,
+        baseVersion,
+        seed,
+        installation,
+        targets,
+        destination,
+        alias,
+        declaration,
+      )
+      await saveBrowserEnvironment(info, material, destination?.revision ?? null)
+      return { browserEnvironmentId: info.id }
     },
     additions,
     reuseLock ? prior?.lockfile : undefined,
@@ -319,8 +332,8 @@ async function assembleBrowserProject(
     const manifest = installed.find(pkg => pkg.name === item.name)?.manifest
     return manifest ? { ...item, namespace: manifest.namespace, projectId: manifest.projectId } : item
   })
-  await saveBrowserEnvironment(
-    {
+  return {
+    info: {
       id,
       name,
       environmentVersion: version,
@@ -329,7 +342,7 @@ async function assembleBrowserProject(
       editRevision: crypto.randomUUID(),
       direct: targets.map(item => receipt.find(row => row.name === item.project.name && row.version === item.version)!),
     },
-    {
+    material: {
       content,
       resources,
       assets,
@@ -341,7 +354,42 @@ async function assembleBrowserProject(
       rules,
       effectMarkRelations: base.effectMarkRelations,
     },
-    destination?.revision ?? null,
+  }
+}
+
+export async function prepareRoomWorkshop(view: WorkshopView, request: RoomWorkshopRequest) {
+  const { workshop, reference } = request
+  const base = await readPreparedWebCatalog()
+  const baseVersion = base.packages?.find(pkg => pkg.name === baseName)?.version
+  if (!baseVersion || base.packages?.length !== 1) throw new Error('此网页缺少独立基础包')
+  const targets = workshop.map(({ name, version, resolved }) => {
+    const target = resolveWorkshopTarget(view, name, version)
+    if (!matchesWorkshopSource(target.project, resolved, { version })) throw new Error('WORKSHOP_SOURCE_MISMATCH')
+    return target
+  })
+  const seed = targets.find(item => item.project.kind === 'environment') ?? targets[0]
+  if (!seed) throw new Error('房间缺少工坊来源')
+  return withBrowserPackages(
+    view,
+    seed,
+    baseVersion,
+    async installation => {
+      for (const pin of workshop) {
+        if (
+          !installation.graph.some(
+            row => row.name === pin.name && row.version === pin.version && row.resolved === pin.resolved,
+          )
+        )
+          throw new Error('工坊发行来源或版本已变化，请从房主获取')
+      }
+      const { info, material } = await assembleBrowserProject(base, baseVersion, seed, installation, targets)
+      material.rules = reference.rules ?? material.rules
+      const { bundle } = await captureBrowserRoomEnvironment(info, material)
+      if (bundle.descriptor.id !== reference.descriptor.id) throw new Error('工坊材料与本房版本不一致，请从房主获取')
+      return { bundle }
+    },
+    targets.filter(item => item !== seed),
+    request.workshopLock ? roomWorkshopLock(request.workshopLock, view) : undefined,
+    true,
   )
-  return { browserEnvironmentId: id }
 }

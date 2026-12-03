@@ -30,6 +30,7 @@ let privateRoom: {
     executionPolicy?: 'server' | 'peer'
     peerRevision?: string
     isDefault?: boolean
+    environmentVersion?: string
     environmentName?: string
   }>
   refreshEnvironments: typeof refreshEnvironments
@@ -129,11 +130,12 @@ const stubs = {
   },
   ElAlert: { template: '<div><slot /></div>' },
   PersonalEnvironmentPicker: {
-    props: ['prepared', 'disabled'],
-    emits: ['prepared', 'error'],
+    name: 'PersonalEnvironmentPicker',
+    props: ['selection', 'prepared', 'disabled'],
+    emits: ['choices', 'prepared', 'error'],
     setup: () => ({ result: personalEnvironment }),
     template:
-      '<button data-testid="accept-personal-environment" :disabled="disabled" @click="$emit(\'prepared\', result)">选择并接受个人环境</button>',
+      '<button v-if="selection" data-testid="accept-personal-environment" :disabled="disabled" @click="$emit(\'prepared\', result, selection)">选择并接受个人环境</button>',
   },
 }
 
@@ -185,7 +187,7 @@ it('loads the current server catalog and submits the selected content when creat
   expect((select.element as HTMLSelectElement).selectedOptions[0].textContent).toBe('标准环境（服务器默认）')
   expect(page.text()).not.toContain('行动计时')
   expect(select.text()).toContain('@example/slow 1.0.0')
-  await select.setValue('ugc')
+  await select.setValue('source/server/ugc')
   await page.get('[data-testid="confirm-create-private-room-button"]').trigger('click')
   await flushPromises()
   expect(createRoom).toHaveBeenCalledWith(expect.objectContaining({ battleMode: 'server' }), 'ugc', undefined)
@@ -204,13 +206,13 @@ it('keeps the server default available when the catalog is unavailable and clear
   expect(createRoom).toHaveBeenLastCalledWith(expect.objectContaining({ battleMode: 'server' }), undefined, undefined)
   await page.get('[data-testid="create-private-room-button"]').trigger('click')
   await flushPromises()
-  await page.get('[data-testid="room-environment-select"]').setValue('ugc')
+  await page.get('[data-testid="room-environment-select"]').setValue('source/server/ugc')
   await page
     .findAll('label')
     .find(label => label.text() === '房主运行对战')!
     .get('input')
     .setValue(true)
-  expect(page.get('[data-testid="room-environment-select"]').text()).toBe('标准环境（服务器默认）')
+  expect(page.get('[data-testid="room-environment-select"]').text()).toContain('标准环境（服务器默认）')
   await page.get('[data-testid="confirm-create-private-room-button"]').trigger('click')
   await flushPromises()
   expect(createRoom).toHaveBeenLastCalledWith(expect.objectContaining({ battleMode: 'p2p' }), 'official', undefined)
@@ -270,7 +272,12 @@ it('disables P2P creation when no published environment offers peer materials', 
     .find(label => label.text() === '房主运行对战')!
     .get('input')
     .setValue(true)
-  expect(page.get('[data-testid="room-environment-select"]').findAll('option')).toHaveLength(0)
+  expect(
+    page
+      .get('[data-testid="room-environment-select"]')
+      .findAll('option')
+      .map(option => option.text()),
+  ).toEqual(['导入环境…'])
   expect(page.get('[data-testid="confirm-create-private-room-button"]').attributes('disabled')).toBeDefined()
   page.unmount()
 })
@@ -298,10 +305,56 @@ it('offers a published peer-only environment only for player-hosted room creatio
     .get('input')
     .setValue(true)
   expect(page.get('[data-testid="room-environment-select"]').text()).toContain('@example/peer 2.0.0')
-  await page.get('[data-testid="room-environment-select"]').setValue('peer')
+  await page.get('[data-testid="room-environment-select"]').setValue('source/server/peer')
   await page.get('[data-testid="confirm-create-private-room-button"]').trigger('click')
   await flushPromises()
   expect(createRoom).toHaveBeenCalledWith(expect.objectContaining({ battleMode: 'p2p' }), 'peer', undefined)
+  page.unmount()
+})
+
+it('groups equal versions and keeps distinct versions selectable under the same name', async () => {
+  refreshEnvironments.mockImplementationOnce(async () => {
+    privateRoom.environments = [
+      {
+        id: 'published',
+        environmentName: '公开杯赛',
+        environmentVersion: 'version-one',
+        packages: [],
+        isDefault: true,
+      },
+    ]
+  })
+  const page = mount(LobbyPage, { global: { stubs } })
+  await page.get('[data-testid="create-private-room-button"]').trigger('click')
+  await flushPromises()
+  const picker = page.getComponent({ name: 'PersonalEnvironmentPicker' })
+  picker.vm.$emit('choices', [
+    { id: 'cup', key: 'browser/cup', source: '此浏览器', name: '杯赛', environmentVersion: 'version-one' },
+    { id: 'copy', key: 'saved/copy', source: '已保存', name: '杯赛副本', environmentVersion: 'version-one' },
+    { id: 'cup2', key: 'browser/cup2', source: '此浏览器', name: '杯赛', environmentVersion: 'version-two' },
+  ])
+  await flushPromises()
+  const select = page.get('[data-testid="room-environment-select"]')
+  expect(select.findAll('option').map(item => item.text())).toEqual([
+    '杯赛 · version-one（服务器默认）',
+    '杯赛 · version-two',
+    '导入环境…',
+  ])
+  const create = page.get('[data-testid="confirm-create-private-room-button"]')
+  await select.setValue('version/version-two')
+  expect(picker.props('selection')).toBe('browser/cup2')
+  expect(create.attributes('disabled')).toBeDefined()
+  await page.get('[data-testid="accept-personal-environment"]').trigger('click')
+  await flushPromises()
+  expect(create.attributes('disabled')).toBeUndefined()
+  await select.setValue('version/version-one')
+  await page
+    .findAll('label')
+    .find(label => label.text() === '服务器对战')!
+    .get('input')
+    .setValue(true)
+  await create.trigger('click')
+  expect(createRoom).toHaveBeenCalledWith(expect.objectContaining({ battleMode: 'server' }), 'published', undefined)
   page.unmount()
 })
 
@@ -336,13 +389,9 @@ it.each(['pending', 'selected'] as const)(
       .find(label => label.text() === '房主运行对战')!
       .get('input')
       .setValue(true)
-    if (catalogState === 'selected') await page.get('[data-testid="room-environment-select"]').setValue('peer')
-    await page
-      .findAll('label')
-      .find(label => label.text() === '我的环境')!
-      .get('input')
-      .setValue(true)
-    expect(page.find('[data-testid="room-environment-select"]').exists()).toBe(false)
+    if (catalogState === 'selected')
+      await page.get('[data-testid="room-environment-select"]').setValue('source/server/peer')
+    await page.get('[data-testid="room-environment-select"]').setValue('import')
     expect(page.get('[data-testid="confirm-create-private-room-button"]').attributes('disabled')).toBeDefined()
     expect(createRoom).not.toHaveBeenCalled()
 

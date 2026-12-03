@@ -14,6 +14,8 @@ import {
   npmVersionLister,
   registryIdPattern,
   resolveWorkshopTarget,
+  matchesWorkshopSource,
+  parseLockedGit,
   revocationFor,
   verifyWorkshopDependencies,
   verifyWorkshopGraph,
@@ -238,6 +240,41 @@ export class DesktopWorkshop {
     const graph = await lockedPackages(directory)
     signal?.throwIfAborted()
     for (const view of views) assertGraphNotRevoked(view, graph)
+  }
+
+  async roomSources(pins: { name: string; version: string; resolved: string }[], signal: AbortSignal) {
+    if (!Array.isArray(pins) || !pins.length || pins.length > 32) throw requestError()
+    const view = await (await this.#client(OFFICIAL_REGISTRY)).refresh(signal)
+    const sources = pins.map(pin => {
+      const target = resolveWorkshopTarget(view, stringField(pin.name, 214), stringField(pin.version))
+      if (!matchesWorkshopSource(target.project, stringField(pin.resolved, 2048), { version: target.version }))
+        throw new Error('WORKSHOP_SOURCE_MISMATCH')
+      const git = parseLockedGit(pin.resolved)
+      return {
+        ...target,
+        spec: git ? 'git+' + git.repository + '.git#' + git.commit : target.version,
+        resolved: pin.resolved,
+      }
+    })
+    return {
+      sources,
+      verify(graph: WorkshopGraphPackage[]) {
+        verifyWorkshopDependencies(view, graph, { hostProvided })
+        for (const item of sources.filter(item => item.project.kind === 'package')) {
+          if (
+            !graph.some(
+              row =>
+                row.name === item.project.name &&
+                row.version === item.version &&
+                (row.resolved === item.resolved ||
+                  (parseLockedGit(row.resolved)?.commit &&
+                    parseLockedGit(row.resolved)?.commit === parseLockedGit(item.resolved)?.commit)),
+            )
+          )
+            throw new Error('WORKSHOP_SOURCE_MISMATCH')
+        }
+      },
+    }
   }
 
   async request(input: WorkshopRequest): Promise<WorkshopResult> {

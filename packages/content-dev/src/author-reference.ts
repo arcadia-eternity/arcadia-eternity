@@ -234,6 +234,7 @@ export async function authorReference({
       source: '@arcadia-eternity/content-sdk/dist/template/src/effects/slow.effect.ts',
       examples: [{ language: 'typescript', text: await template('src/effects/slow.effect.ts') }],
       notes: [
+        'Reuse a matching fixed effect ID in effect[]. Attach exported behaviors in behaviors[] with a stable useId and optional declared params. Both fields can coexist. See the project-sources topic for a stack-count example and how emblems modify battle parameters.',
         'Import EffectModuleContext from @arcadia-eternity/content-sdk and use the host-supplied SDK. Importing an effect module must not register global state.',
         'defineCodeEffect uses triggers/apply. ctx.trigger identifies the trigger; ctx.parent is the typed parent context. Use stable namespaced IDs and actual behavior definitions.',
         'This installed template is the executable example. Query content, read source versions, check, and run behavior tests after edits. No Rule Graph/DSL conversion is needed.',

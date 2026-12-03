@@ -196,6 +196,7 @@ async function prepare() {
     lock.packages[''].dependencies[base] = hostArchive
     changed = fields.some(field => !isDeepStrictEqual(root[field] ?? {}, lock.packages[''][field] ?? {}))
   }
+  if (input.roomAcquisition && hasPreviousLock && changed) throw new Error('工坊配方与房间锁文件不匹配')
   if (lock) {
     if (lock.packages[baseLocation] && lock.packages[baseLocation].version !== baseVersion)
       throw new Error('锁定的基础包与网页内置版本不符')
