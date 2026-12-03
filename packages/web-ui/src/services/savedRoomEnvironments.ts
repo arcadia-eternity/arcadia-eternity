@@ -12,9 +12,15 @@ interface SavedRoomEnvironment {
   source: PreparedPersonalEnvironment['reference']['source']
 }
 async function access<T>(mode: IDBTransactionMode, action: (store: IDBObjectStore) => IDBRequest<T>) {
-  const open = indexedDB.open('arcadia.personal-environments', 1)
-  open.onupgradeneeded = () =>
-    open.result.createObjectStore('snapshots', { keyPath: 'id' }).createIndex('labels', ['name', 'id'])
+  const open = indexedDB.open('arcadia.personal-environments', 2)
+  open.onupgradeneeded = event => {
+    const store =
+      event.oldVersion === 0
+        ? open.result.createObjectStore('snapshots', { keyPath: 'id' })
+        : open.transaction!.objectStore('snapshots')
+    if (event.oldVersion === 0) store.createIndex('labels', ['name', 'id'])
+    store.createIndex('installationVersions', 'share.installationVersion')
+  }
   const db = await new Promise<IDBDatabase>((resolve, reject) => {
     open.onsuccess = () => resolve(open.result)
     open.onerror = () => reject(open.error)
@@ -33,7 +39,15 @@ async function access<T>(mode: IDBTransactionMode, action: (store: IDBObjectStor
 export function listSavedRoomEnvironments() {
   if (typeof indexedDB === 'undefined') return Promise.resolve([])
   const rows: { id: string; name: string }[] = []
+  const versions = new Map<string, string>()
   return access('readonly', store => {
+    const versionRequest = store.index('installationVersions').openKeyCursor()
+    versionRequest.onsuccess = () => {
+      const cursor = versionRequest.result
+      if (!cursor) return
+      versions.set(String(cursor.primaryKey), String(cursor.key))
+      cursor.continue()
+    }
     const request = store.index('labels').openKeyCursor()
     request.onsuccess = () => {
       const cursor = request.result
@@ -42,7 +56,7 @@ export function listSavedRoomEnvironments() {
       cursor.continue()
     }
     return request
-  }).then(() => rows)
+  }).then(() => rows.map(row => ({ ...row, environmentVersion: versions.get(row.id) })))
 }
 export async function saveRoomEnvironment(prepared: PreparedPersonalEnvironment) {
   const record: SavedRoomEnvironment = {

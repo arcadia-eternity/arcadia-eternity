@@ -10,12 +10,26 @@ import {
   readPreparedWebRuntime,
 } from './preparedWebEnvironment'
 
+export async function listPlayableBrowserEnvironments(refresh = false) {
+  const [bundled, installed] = await Promise.allSettled([
+    hasPreparedWebEnvironment() ? readPreparedWebCatalog(refresh) : undefined,
+    listBrowserEnvironments(),
+  ])
+  const catalog = bundled.status === 'fulfilled' ? bundled.value : undefined
+  const entries = [...(catalog?.builtins ?? []), ...(installed.status === 'fulfilled' ? installed.value : [])]
+  if (!entries.length) {
+    if (bundled.status === 'rejected') throw bundled.reason
+    if (installed.status === 'rejected') throw installed.reason
+  }
+  return { entries, defaultId: catalog?.defaultEnvironment }
+}
+
 /** A captured local selection. Each consumer owns its own resource lifetime. */
 export async function acquireLocalContent(environmentId?: string, refresh = false) {
   const api = getDesktopApi()
   if (!api) {
-    if (!hasPreparedWebEnvironment()) return undefined
     if (environmentId?.startsWith('workshop:')) return acquireBrowserEnvironment(environmentId)
+    if (!hasPreparedWebEnvironment()) return undefined
     const selected = environmentId ? await readBuiltinWebEnvironment(environmentId, refresh) : undefined
     const catalog = selected ?? (await readPreparedWebCatalog(refresh))
     const selectedId = environmentId ?? catalog.defaultEnvironment
@@ -95,14 +109,9 @@ export async function acquireLocalContentVersion(version: string, preferredId?: 
       result?.installations.flatMap(item =>
         item.status === 'ready' && item.environmentVersion === version ? [item.environmentId] : [],
       ) ?? []
-  } else if (!api && hasPreparedWebEnvironment()) {
-    ids =
-      (await readPreparedWebCatalog()).builtins
-        ?.filter(item => item.environmentVersion === version)
-        .map(item => item.id) ?? []
-    ids.push(
-      ...(await listBrowserEnvironments()).filter(item => item.environmentVersion === version).map(item => item.id),
-    )
+  } else if (!api) {
+    const { entries } = await listPlayableBrowserEnvironments()
+    ids = entries.filter(item => item.environmentVersion === version).map(item => item.id)
   }
   for (const id of new Set([...ids, ...(preferredId ? [preferredId] : [])])) {
     const captured = await acquireLocalContent(id).catch(() => undefined)

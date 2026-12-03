@@ -170,10 +170,12 @@ test('unpublished personal environment stays on two consenting clients through a
     await expect.poll(() => sockets.size).toBe(2)
     await host.getByTestId('create-private-room-button').click()
     const dialog = host.getByRole('dialog')
-    for (const option of ['房主运行对战', '我的环境', 'Relay']) {
+    for (const option of ['房主运行对战', 'Relay']) {
       await dialog.getByText(option, { exact: true }).click()
       await expect(dialog.getByRole('radio', { name: option, exact: true })).toBeChecked()
     }
+    await dialog.getByTestId('room-environment-select').click()
+    await host.getByRole('option', { name: '导入环境…' }).click()
     await expect(host.getByTestId('confirm-create-private-room-button')).toBeDisabled()
     await dialog.getByLabel('私人环境文件', { exact: true }).setInputFiles(bundleFile)
     await expect(dialog.getByText('已接受此版本', { exact: true })).toBeVisible({ timeout: 30_000 })
@@ -306,12 +308,8 @@ test('unpublished personal environment stays on two consenting clients through a
     await guest.reload()
     await guest.getByTestId('create-private-room-button').click()
     const reopen = guest.getByRole('dialog')
-    for (const option of ['房主运行对战', '我的环境']) await reopen.getByText(option, { exact: true }).click()
-    await reopen.getByRole('button', { name: '已保存的房间环境' }).click()
-    await guest
-      .getByRole('menuitem')
-      .filter({ hasText: bundle.descriptor.id.slice(0, 16) })
-      .click()
+    await reopen.getByTestId('room-environment-select').click()
+    await guest.getByRole('option', { name: '@arcadia-example/slow', exact: true }).click()
     await expect(reopen.getByText('已接受此版本', { exact: true })).toBeVisible()
     await guest.getByTestId('confirm-create-private-room-button').click()
     await expect(guest).toHaveURL(/\/room\/[^/?#]+/)

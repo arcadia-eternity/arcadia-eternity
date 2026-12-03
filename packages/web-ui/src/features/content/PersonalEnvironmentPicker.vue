@@ -2,6 +2,7 @@
 import { ElInput, ElButton, ElDropdown, ElDropdownMenu, ElDropdownItem, ElForm, ElFormItem } from 'element-plus'
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { ROOM_ENVIRONMENT_RELAY_MAX_BYTES } from '@arcadia-eternity/protocol'
+import type { EnvironmentLocation } from './environmentGroups'
 import { localEnvironmentRequest } from './localEnvironmentPackages'
 import type {
   ManagedEnvironmentInstallation,
@@ -29,6 +30,7 @@ import { openInstaller } from '@/features/workshop/installNavigation'
 import { getDesktopApi } from '@/utils/env'
 
 const props = defineProps<{
+  selection?: string
   expected?: PersonalEnvironmentReference
   prepared?: PreparedPersonalEnvironment
   share?: RoomEnvironmentShare
@@ -43,11 +45,12 @@ const props = defineProps<{
   disabled?: boolean
 }>()
 const emit = defineEmits<{
-  prepared: [value: PreparedPersonalEnvironment]
+  choices: [entries: EnvironmentLocation[]]
+  prepared: [value: PreparedPersonalEnvironment, selection?: string]
   error: [message: string]
   busy: [value: boolean]
 }>()
-const saved = ref<{ id: string; name: string }[]>([])
+const saved = ref<Awaited<ReturnType<typeof listSavedRoomEnvironments>>>([])
 const installed = ref<BrowserEnvironmentInfo[]>([])
 const fetchingFailed = ref(false)
 const saving = ref(false)
@@ -73,6 +76,27 @@ const roomPackages = computed(() => {
     ...workshop.filter(pin => !content.some(pkg => pkg.name === pin.name && pkg.version === pin.version)),
   ]
 })
+const personalChoices = computed(() => [
+  ...localChoices.value.map(({ id, name, version }) => ({
+    id,
+    name,
+    key: 'desktop/' + id,
+    source: '本机',
+    environmentVersion: version,
+  })),
+  ...(!localChoices.value.length && captureLocal
+    ? [{ id: '', name: '本机当前环境', key: 'desktop/', source: '本机', environmentVersion: undefined }]
+    : []),
+  ...installed.value.map(({ id, name, environmentVersion }) => ({
+    id,
+    name,
+    environmentVersion,
+    key: 'browser/' + id,
+    source: '此浏览器',
+  })),
+  ...saved.value.map(row => ({ ...row, key: 'saved/' + row.id, source: '已保存' })),
+])
+watch(personalChoices, entries => emit('choices', entries), { immediate: true })
 const matchingInstallation = computed(() => {
   const version = props.share?.installationVersion
   if (!version) return undefined
@@ -87,13 +111,18 @@ const downloads = new Map<string, ReturnType<typeof setTimeout>>()
 
 onMounted(async () => {
   try {
-    const [keys, entries] = await Promise.all([listSavedRoomEnvironments(), listBrowserEnvironments()])
-    if (!disposed) {
-      saved.value = keys
-      installed.value = entries
-    }
+    const entries = await listBrowserEnvironments()
+    if (!disposed) installed.value = entries
+  } catch (cause) {
+    if (!disposed) report(cause)
+  }
+})
+onMounted(async () => {
+  try {
+    const entries = await listSavedRoomEnvironments()
+    if (!disposed) saved.value = entries
   } catch {
-    /* Files and network sources remain available in storage-restricted browsers. */
+    /* Saved snapshots are optional in storage-restricted browsers. */
   }
 })
 onMounted(async () => {
@@ -145,6 +174,7 @@ async function prepare(
   const expected = props.expected
     ? (JSON.parse(JSON.stringify(props.expected)) as PersonalEnvironmentReference)
     : undefined
+  const selection = props.selection
   const job = { controller: new AbortController() }
   pending = job
   busy.value = true
@@ -163,7 +193,7 @@ async function prepare(
     busy.value = false
     const accepted = candidate
     candidate = undefined
-    emit('prepared', accepted)
+    emit('prepared', accepted, selection)
   } catch (cause) {
     candidate?.release()
     if (pending === job && !disposed && !job.controller.signal.aborted) report(cause)
@@ -345,6 +375,25 @@ async function readDesktop(
 function acceptLocal(environmentId?: string) {
   return prepare((signal, expected) => readDesktop(environmentId, signal, expected))
 }
+async function prepareSelection() {
+  cancel()
+  error.value = ''
+  const choice = personalChoices.value.find(row => row.key === props.selection)
+  if (!choice) return
+  await prepare(async signal => {
+    const value = choice.key.startsWith('desktop/')
+      ? await readDesktop(choice.id || undefined, signal)
+      : choice.key.startsWith('browser/')
+        ? await readInstalled(choice.id, signal)
+        : await loadRoomEnvironment(choice.id, signal)
+    if (choice.environmentVersion && choice.environmentVersion !== value.share?.installationVersion) {
+      value.release()
+      throw new Error('环境版本已变化，请重新打开建房窗口。')
+    }
+    return value
+  })
+}
+watch(() => props.selection, prepareSelection, { flush: 'sync' })
 function exportCurrent() {
   if (!props.prepared || props.disabled) return
   try {
@@ -380,12 +429,12 @@ onBeforeUnmount(() => {
 </script>
 
 <template>
-  <section class="personal-environment" aria-label="私人挑战环境">
-    <header>
-      <h3>私人挑战环境</h3>
+  <section v-if="expected || selection" class="personal-environment" aria-label="私人挑战环境">
+    <header v-if="expected || accepted">
+      <h3 v-if="expected">私人挑战环境</h3>
       <span v-if="accepted" class="accepted">已接受此版本</span>
     </header>
-    <p>双方需接受同一版本才能准备。</p>
+    <p v-if="expected">双方需接受同一版本才能准备。</p>
     <div v-if="shown" class="selection">
       <p>
         版本：<code :title="revision">{{ revision?.slice(0, 16) }}</code>
@@ -439,37 +488,17 @@ onBeforeUnmount(() => {
       <ElButton v-if="expected && accepted" :disabled="disabled || busy || saving || savedHere" @click="saveCurrent">{{
         savedHere ? '已保存本房环境' : '保存本房环境'
       }}</ElButton>
-      <ElDropdown
-        v-if="!expected && saved.length"
-        trigger="click"
+      <ElButton
+        v-if="error && selection && selection !== 'import'"
         :disabled="disabled || busy"
-        @command="(id: string) => prepare(signal => loadRoomEnvironment(id, signal))"
+        @click="prepareSelection"
+        >重试</ElButton
       >
-        <ElButton :disabled="disabled || busy">已保存的房间环境</ElButton>
-        <template #dropdown
-          ><ElDropdownMenu
-            ><ElDropdownItem v-for="item in saved" :key="item.id" :command="item.id"
-              >{{ item.name }} · {{ item.id.slice(0, 16) }}</ElDropdownItem
-            ></ElDropdownMenu
-          ></template
-        >
-      </ElDropdown>
-      <ElDropdown
-        v-if="!expected && installed.length"
-        trigger="click"
+      <ElButton
+        v-if="expected || selection === 'import'"
+        native-type="button"
         :disabled="disabled || busy"
-        @command="(id: string) => prepare(signal => readInstalled(id, signal))"
-      >
-        <ElButton :disabled="disabled || busy">选择浏览器环境</ElButton>
-        <template #dropdown
-          ><ElDropdownMenu
-            ><ElDropdownItem v-for="entry in installed" :key="entry.id" :command="entry.id">{{
-              entry.name
-            }}</ElDropdownItem></ElDropdownMenu
-          ></template
-        >
-      </ElDropdown>
-      <ElButton native-type="button" :disabled="disabled || busy" @click="fileInput?.click()"
+        @click="fileInput?.click()"
         >选择并接受环境文件</ElButton
       >
       <input
@@ -481,7 +510,12 @@ onBeforeUnmount(() => {
         :disabled="disabled || busy"
         @change="importFile"
       />
-      <ElDropdown v-if="localChoices.length" trigger="click" :disabled="disabled || busy" @command="acceptLocal">
+      <ElDropdown
+        v-if="expected && localChoices.length"
+        trigger="click"
+        :disabled="disabled || busy"
+        @command="acceptLocal"
+      >
         <ElButton native-type="button" :disabled="disabled || busy">选择并接受本机环境</ElButton>
         <template #dropdown>
           <ElDropdownMenu>
@@ -491,7 +525,12 @@ onBeforeUnmount(() => {
           </ElDropdownMenu>
         </template>
       </ElDropdown>
-      <ElButton v-else-if="captureLocal" native-type="button" :disabled="disabled || busy" @click="acceptLocal()">
+      <ElButton
+        v-else-if="expected && captureLocal"
+        native-type="button"
+        :disabled="disabled || busy"
+        @click="acceptLocal()"
+      >
         使用并接受本机环境
       </ElButton>
       <ElButton
@@ -507,7 +546,7 @@ onBeforeUnmount(() => {
       </ElButton>
       <ElButton v-if="busy" native-type="button" @click="cancel">取消准备</ElButton>
     </div>
-    <ElForm label-position="top" v-if="!expected || fromHost" class="url-form" @submit.prevent="acceptUrl">
+    <ElForm label-position="top" v-if="selection === 'import' || fromHost" class="url-form" @submit.prevent="acceptUrl">
       <ElFormItem label="环境分享链接"
         ><ElInput
           v-model="url"
@@ -522,7 +561,7 @@ onBeforeUnmount(() => {
         >下载并接受链接环境</ElButton
       >
     </ElForm>
-    <p class="hint">环境文件上限 128 MiB，链接下载上限 64 MiB。</p>
+    <p v-if="expected || selection === 'import'" class="hint">环境文件上限 128 MiB，链接下载上限 64 MiB。</p>
   </section>
 </template>
 

@@ -183,31 +183,17 @@
     <footer class="mb-6 text-sm text-gray-600">QQ 群 805146068</footer>
 
     <!-- 创建房间对话框 -->
-    <el-dialog v-model="showCreateRoomDialog" title="创建私人房间" width="min(500px, 92vw)">
+    <el-dialog v-model="showCreateRoomDialog" title="创建私人房间" destroy-on-close width="min(500px, 92vw)">
       <el-form :model="roomConfig" label-width="100px">
         <el-form-item label="房间密码">
           <el-input v-model="roomConfig.password" placeholder="留空为公开房间" show-password />
         </el-form-item>
         <RoomBattleOptions v-model="battleMode" />
-        <el-form-item v-if="battleMode === 'p2p'" label="环境来源">
-          <el-radio-group v-model="personalEnvironmentSelected">
-            <el-radio :value="false">服务器提供</el-radio>
-            <el-radio :value="true">我的环境</el-radio>
-          </el-radio-group>
-        </el-form-item>
-        <PersonalEnvironmentPicker
-          v-if="usesPersonalEnvironment"
-          :prepared="privateRoomStore.personalEnvironment"
-          :disabled="switchingServer || privateRoomStore.isLoading"
-          @prepared="acceptPersonalEnvironment"
-          @busy="preparingPersonalEnvironment = $event"
-          @error="message => ElMessage.error(message)"
-        />
-        <el-form-item v-else label="对战环境">
+        <el-form-item label="对战环境">
           <div class="w-full">
             <el-select
               v-model="selectedEnvironmentId"
-              :loading="environmentsLoading"
+              :disabled="switchingServer || privateRoomStore.isLoading"
               class="w-full"
               aria-label="选择对战环境"
               :placeholder="environmentsLoading ? '正在加载环境' : '暂无可用环境'"
@@ -215,11 +201,12 @@
             >
               <el-option v-if="useServerDefault" label="服务器默认环境" :value="serverDefault" />
               <el-option
-                v-for="environment in availableEnvironments"
-                :key="environment.id"
-                :label="roomEnvironmentLabel(environment) + (environment.isDefault ? '（服务器默认）' : '')"
-                :value="environment.id"
+                v-for="option in environmentOptions"
+                :key="option.value"
+                :label="option.label"
+                :value="option.value"
               />
+              <el-option :label="importLabel" value="import" />
             </el-select>
             <p v-if="environmentsError" class="text-xs text-amber-700 mt-2" role="status">
               环境列表暂不可用。
@@ -230,6 +217,16 @@
             </p>
           </div>
         </el-form-item>
+        <PersonalEnvironmentPicker
+          v-if="showCreateRoomDialog"
+          :selection="personalSelection"
+          :prepared="acceptedSelection ? privateRoomStore.personalEnvironment : undefined"
+          :disabled="switchingServer || privateRoomStore.isLoading"
+          @choices="personalChoices = $event"
+          @prepared="acceptPersonalEnvironment"
+          @busy="onPersonalBusy"
+          @error="message => ElMessage.error(message)"
+        />
         <el-form-item v-if="battleMode === 'p2p'" label="P2P 传输">
           <el-radio-group v-model="roomConfig.p2pTransport">
             <el-radio value="auto">自动</el-radio>
@@ -247,8 +244,8 @@
           :disabled="
             switchingServer ||
             privateRoomStore.isLoading ||
-            (usesPersonalEnvironment
-              ? preparingPersonalEnvironment || !privateRoomStore.personalEnvironment
+            (personalSelection
+              ? preparingPersonalEnvironment || !acceptedSelection
               : environmentsLoading || !selectedEnvironmentId)
           "
           @click="createRoom"
@@ -260,7 +257,8 @@
 </template>
 
 <script setup lang="ts">
-import { computed, ref } from 'vue'
+import { computed, ref, shallowRef, watch } from 'vue'
+import { environmentGroupKey, groupEnvironments, type EnvironmentLocation } from '@/features/content/environmentGroups'
 import CreatorDocsLink from '@/features/authoring/CreatorDocsLink.vue'
 import PersonalEnvironmentPicker from '@/features/content/PersonalEnvironmentPicker.vue'
 import type { PreparedPersonalEnvironment } from '@/services/personalEnvironment'
@@ -296,12 +294,21 @@ const showCreateRoomDialog = ref(false)
 const joinRoomCode = ref('')
 const joinRoomPassword = ref('')
 const battleMode = ref<'server' | 'p2p'>('server')
-const personalEnvironmentSelected = ref(false)
+const personalChoices = shallowRef<EnvironmentLocation[]>([])
+const acceptedKey = ref<string>()
 const preparingPersonalEnvironment = ref(false)
-const usesPersonalEnvironment = computed(() => battleMode.value === 'p2p' && personalEnvironmentSelected.value)
-async function acceptPersonalEnvironment(value: PreparedPersonalEnvironment) {
+function onPersonalBusy(busy: boolean) {
+  preparingPersonalEnvironment.value = busy
+  if (busy) acceptedKey.value = undefined
+}
+async function acceptPersonalEnvironment(value: PreparedPersonalEnvironment, key?: string) {
+  if (!key || key !== personalSelection.value || !showCreateRoomDialog.value) {
+    value.release()
+    return
+  }
   try {
     await privateRoomStore.setPersonalEnvironment(value)
+    if (personalSelection.value === key) acceptedKey.value = key
   } catch (error) {
     ElMessage.error(error instanceof Error ? error.message : '环境准备失败')
   }
@@ -318,7 +325,7 @@ async function startLocalServer() {
 }
 const switchingServer = computed(() => privateRoomStore.isSwitchingServer)
 const serverDefault = 'server-default'
-const requestedEnvironmentId = ref<string>()
+const requestedKey = ref<string>()
 const environmentsLoading = ref(false)
 const environmentsError = ref(false)
 const availableEnvironments = computed(() =>
@@ -334,17 +341,98 @@ const hasPeerEnvironments = computed(() =>
   privateRoomStore.environments.some(environment => environment.executionPolicy === 'peer'),
 )
 
+type RoomEnvironmentEntry = EnvironmentLocation & { isDefault?: boolean; published?: boolean }
+const published = computed(() =>
+  availableEnvironments.value.map(env => ({
+    id: env.id,
+    name: roomEnvironmentLabel(env),
+    environmentVersion: env.environmentVersion,
+    source: '服务器',
+    published: true,
+    key: 'server/' + env.id,
+    isDefault: env.isDefault,
+  })),
+)
+const entries = computed<RoomEnvironmentEntry[]>(() => [...published.value, ...personalChoices.value])
+const groups = computed(() => groupEnvironments(entries.value))
+const environmentOptions = computed(() => {
+  const rows = Array.from(groups.value, ([value, members]) => {
+    const preferred =
+      members.find(row => row.key.startsWith('browser/') || row.key.startsWith('desktop/')) ?? members[0]
+    return {
+      value,
+      name: preferred.name,
+      version: preferred.environmentVersion ?? preferred.id,
+      isDefault: members.some(row => row.isDefault),
+    }
+  })
+  const names = new Set<string>()
+  const duplicates = new Set<string>()
+  for (const row of rows) {
+    if (names.has(row.name)) duplicates.add(row.name)
+    names.add(row.name)
+  }
+  return rows.map(row => ({
+    value: row.value,
+    label:
+      row.name +
+      (duplicates.has(row.name) ? ' · ' + row.version.slice(0, 12) : '') +
+      (row.isDefault ? '（服务器默认）' : ''),
+  }))
+})
+const selectedEntry = computed<RoomEnvironmentEntry | undefined>(() => {
+  const requested = entries.value.find(row => row.key === requestedKey.value)
+  if (requested && (battleMode.value === 'p2p' || requested.published)) return requested
+  if (useServerDefault.value || requestedKey.value === 'import') return undefined
+  return published.value.find(row => row.isDefault) ?? published.value[0]
+})
+const personalSelection = computed(() => {
+  if (battleMode.value !== 'p2p') return undefined
+  if (requestedKey.value === 'import') return 'import'
+  const key = selectedEntry.value?.key
+  return selectedEntry.value?.published ? undefined : key
+})
+const acceptedSelection = computed(
+  () =>
+    !!personalSelection.value &&
+    acceptedKey.value === personalSelection.value &&
+    !!privateRoomStore.personalEnvironment,
+)
+const importLabel = computed(() => {
+  const source = privateRoomStore.personalEnvironment?.reference.source
+  if (!acceptedSelection.value || personalSelection.value !== 'import' || !source) return '导入环境…'
+  return source.kind === 'file' ? source.name : source.url
+})
+watch(
+  personalSelection,
+  () => {
+    acceptedKey.value = undefined
+  },
+  { flush: 'sync' },
+)
+watch(
+  battleMode,
+  mode => {
+    if (mode === 'server' && requestedKey.value && !requestedKey.value.startsWith('server/')) {
+      const previous = personalChoices.value.find(row => row.key === requestedKey.value)
+      requestedKey.value =
+        previous && published.value.find(row => environmentGroupKey(row) === environmentGroupKey(previous))?.key
+    }
+  },
+  { flush: 'sync' },
+)
+
 const selectedEnvironmentId = computed({
   get() {
-    const available = availableEnvironments.value
-    if (available.some(environment => environment.id === requestedEnvironmentId.value))
-      return requestedEnvironmentId.value
-    return useServerDefault.value
-      ? serverDefault
-      : (available.find(environment => environment.isDefault) ?? available[0])?.id
+    if (personalSelection.value === 'import') return 'import'
+    if (selectedEntry.value) return environmentGroupKey(selectedEntry.value)
+    return useServerDefault.value ? serverDefault : undefined
   },
-  set(id: string | undefined) {
-    requestedEnvironmentId.value = id
+  set(group: string | undefined) {
+    const members = group && groups.value.get(group)
+    const entry = members ? (members.find(row => row.isDefault) ?? members[0]) : undefined
+    if (group === 'import' || (entry && !entry.published)) battleMode.value = 'p2p'
+    requestedKey.value = group === 'import' ? group : entry?.key
   },
 })
 
@@ -363,7 +451,10 @@ async function loadEnvironments() {
 }
 
 function openCreateRoomDialog() {
-  requestedEnvironmentId.value = undefined
+  requestedKey.value = undefined
+  acceptedKey.value = undefined
+  personalChoices.value = []
+  preparingPersonalEnvironment.value = false
   showCreateRoomDialog.value = true
   void loadEnvironments()
 }
@@ -375,6 +466,7 @@ const goToCurrentRoom = () => {
 }
 
 const createRoom = async () => {
+  if (personalSelection.value && !acceptedSelection.value) return
   authStore.invalidationReason = null
   try {
     const roomCode = await privateRoomStore.createRoom(
@@ -384,10 +476,8 @@ const createRoom = async () => {
         password: roomConfig.value.password || undefined,
         p2pTransport: roomConfig.value.p2pTransport,
       },
-      usesPersonalEnvironment.value || selectedEnvironmentId.value === serverDefault
-        ? undefined
-        : selectedEnvironmentId.value,
-      usesPersonalEnvironment.value ? privateRoomStore.personalEnvironment?.reference : undefined,
+      personalSelection.value ? undefined : selectedEntry.value?.id,
+      acceptedSelection.value ? privateRoomStore.personalEnvironment?.reference : undefined,
     )
     showCreateRoomDialog.value = false
     roomConfig.value = { password: '', p2pTransport: 'auto' }

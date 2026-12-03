@@ -10,8 +10,7 @@ import { useBattleClientStore } from '@/stores/battleClient'
 import { useGameDataStore } from '@/stores/gameData'
 import { usePetStorageStore } from '@/stores/petStorage'
 import { environmentGroupKey } from '@/features/content/environmentGroups'
-import { acquireLocalContent } from '@/services/localContent'
-import { listBrowserEnvironments } from '@/services/browserWorkshopLibrary'
+import { acquireLocalContent, listPlayableBrowserEnvironments } from '@/services/localContent'
 import { hasPreparedWebEnvironment, readPreparedWebCatalog } from '@/services/preparedWebEnvironment'
 import { listServerEnvironments, prepareServerEnvironment } from '@/services/serverEnvironment'
 import { getDesktopApi } from '@/utils/env'
@@ -135,14 +134,13 @@ watch(
           )
         }),
       )
-    else if (hasPreparedWebEnvironment())
+    else if (!desktop)
       loads.push(
-        Promise.all([readPreparedWebCatalog(), listBrowserEnvironments()]).then(([catalog, workshop]) => {
+        listPlayableBrowserEnvironments().then(({ entries, defaultId }) => {
           if (controller.signal.aborted) return
-          const definitions = [...(catalog.builtins ?? []), ...workshop]
-          currentId.value = catalog.defaultEnvironment
-          defaultName.value = definitions.find(doc => doc.id === catalog.defaultEnvironment)?.name ?? '网页默认环境'
-          local.value = definitions.map(doc => ({
+          currentId.value = defaultId
+          defaultName.value = entries.find(doc => doc.id === defaultId)?.name ?? '网页默认环境'
+          local.value = entries.map(doc => ({
             name: doc.name,
             revision: doc.gameplayRevision,
             preference: { source: 'web', environmentId: doc.id, environmentVersion: doc.environmentVersion },
@@ -299,7 +297,11 @@ const currentGroup = computed(() => {
 })
 const groupId = computed(() => (preference.value ? groupKey(preference.value) : currentGroup.value))
 const defaultSource = desktop ? '本机' : hasPreparedWebEnvironment() ? '网页内置' : '网页内容包'
-const sourceName = (choice: Choice) => (choice.server ? '服务器' : defaultSource)
+const sourceName = (choice: Choice) => {
+  if (choice.server) return '服务器'
+  if (choice.preference.source === 'web' && choice.preference.environmentId.startsWith('workshop:')) return '此浏览器'
+  return defaultSource
+}
 const activeSource = computed(() => {
   if (busy.value || problem.value || !displayed.value) return undefined
   return selected.value ? sourceName(selected.value) : defaultSource

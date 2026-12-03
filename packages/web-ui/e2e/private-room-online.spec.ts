@@ -223,6 +223,76 @@ async function waitForBattleInteractionReady(page: Page, timeout = 60_000) {
     .toBeGreaterThan(0)
 }
 
+test('merges versioned snapshots from the previous room library and preserves unversioned entries', async ({
+  context,
+}) => {
+  const { page } = await openFreshLobby(context)
+  await page.evaluate(async () => {
+    await new Promise<void>((resolve, reject) => {
+      const open = indexedDB.open('arcadia.personal-environments', 1)
+      open.onupgradeneeded = () => {
+        const store = open.result.createObjectStore('snapshots', { keyPath: 'id' })
+        store.createIndex('labels', ['name', 'id'])
+        const version = 'a'.repeat(64)
+        store.add({ id: '1'.repeat(64), name: '旧杯赛', share: { installationVersion: version } })
+        store.add({ id: '2'.repeat(64), name: '旧杯赛', share: { installationVersion: version } })
+        store.add({ id: '3'.repeat(64), name: '旧杯赛' })
+      }
+      open.onerror = () => reject(open.error)
+      open.onsuccess = () => {
+        open.result.close()
+        resolve()
+      }
+    })
+  })
+  await page.getByTestId('create-private-room-button').click()
+  await page.getByTestId('room-environment-select').click()
+  const cups = page.getByRole('option', { name: /旧杯赛/ })
+  await expect(cups).toHaveCount(2)
+  await expect(cups).toHaveText(['旧杯赛 · aaaaaaaaaaaa', '旧杯赛 · 333333333333'])
+})
+
+test('a browser host can create a room with an installed environment', async ({ context }) => {
+  const { page } = await openFreshLobby(context)
+  const open = page.getByTestId('create-private-room-button')
+  await open.click()
+  const dialog = page.getByRole('dialog', { name: '创建私人房间' })
+  await dialog.getByText('房主运行对战', { exact: true }).click()
+  await expect(dialog.getByTestId('room-environment-select')).toBeVisible()
+  await dialog.getByRole('button', { name: '取消', exact: true }).click()
+
+  const manager = await context.newPage()
+  await manager.goto('/environments')
+  const workspace = manager.getByRole('article', { name: '浏览器环境详情' })
+  await workspace.getByRole('button', { name: '新建环境' }).click()
+  const editor = workspace.getByRole('form', { name: '编辑环境' })
+  await editor.getByLabel('名称', { exact: true }).fill('本地杯赛')
+  await editor.getByLabel('标识', { exact: true }).fill('room-cup')
+  await editor.getByRole('tab', { name: '基础规则' }).click()
+  await editor.getByLabel('队伍最多数量').fill('2')
+  await editor.getByRole('button', { name: '保存并应用' }).click()
+  await expect(workspace.getByRole('heading', { name: '本地杯赛' })).toBeVisible()
+  // A newer snapshot database cannot be opened by this client. Its installation is still usable.
+  await page.evaluate(async () => {
+    await new Promise<void>((resolve, reject) => {
+      const request = indexedDB.open('arcadia.personal-environments', 3)
+      request.onerror = () => reject(request.error)
+      request.onsuccess = () => {
+        request.result.close()
+        resolve()
+      }
+    })
+  })
+  await manager.close()
+  await open.click()
+  await dialog.getByTestId('room-environment-select').click()
+  await page.getByRole('option', { name: '本地杯赛' }).click()
+  await expect(dialog.getByText('已接受此版本')).toBeVisible()
+  await dialog.getByTestId('confirm-create-private-room-button').click()
+  await expect(page).toHaveURL(/\/room\/[^/?#]+$/)
+  await expect(page.getByText('已接受此版本', { exact: true })).toBeVisible()
+})
+
 test('online private room can be created and joined by two guests', async ({ browser }) => {
   const hostContext = await browser.newContext()
   const guestContext = await browser.newContext()
