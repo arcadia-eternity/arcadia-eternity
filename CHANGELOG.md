@@ -1,5 +1,12 @@
 # Changelog
 
+## [6.7.1](https://github.com/arcadia-eternity/arcadia-eternity/compare/arcadia-eternity-v6.7.0...arcadia-eternity-v6.7.1) (2026-12-03)
+
+
+### 🐛 Bug Fixes
+
+* **web-ui:** keep turn actions locked until battle playback finishes ([f160a49](https://github.com/arcadia-eternity/arcadia-eternity/commit/f160a49c9567b51eaec858acd57776f3e2d3384c))
+
 ## [6.7.0](https://github.com/arcadia-eternity/arcadia-eternity/compare/arcadia-eternity-v6.6.0...arcadia-eternity-v6.7.0) (2026-12-03)
 
 
