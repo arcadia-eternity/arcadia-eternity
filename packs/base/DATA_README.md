@@ -39,6 +39,12 @@ effect_burn_damage #烧伤-造成伤害
 effect_fenlitupo_addyishang #奋力突破-添加易伤印记
 ```
 
+## 效果复用 TODO
+
+- [ ] 为只差数值的官方效果提供可复用实现。保留两种写法：技能和印记可用 `effect:` 直接引用稳定 ID，也可用 `behaviors:` 挂载包导出的实现，按需传参。
+  - [音波层数](src/effects/shared/marks/mark-applications/sound-waves.ts)已共用一个函数。优先考虑让工坊技能也能传入基础层数，并继续受音波纹章的 `+5` 层修正。
+  - [命中回怒](src/effects/shared/actions/instant-literals.effect.ts)的 10、15、20、25、35 点可共用按数值构建的效果。30 点的变体在未命中时也触发，保留其触发条件。
+
 ## FAQ
 
 ### 为啥用字符串？
