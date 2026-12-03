@@ -414,11 +414,37 @@ test('online p2p battle can submit actions and sync battle log', async ({ browse
     console.log('[E2E][before-skill-click] host=%s guest=%s', hostPage.url(), guestPage.url())
     dropNext = requestedTransport === 'relay'
     await guestQiLiButton.click()
+    await expect(guestQiLiButton).toBeDisabled()
+    // Both players chose 气力. Count the completed skill effects when the guest first regains control.
+    const guestPlayback = await guestPage.evaluateHandle(() => {
+      let completed = 0
+      const result = { completedWhenUnlocked: null as number | null }
+      const observer = new MutationObserver(records => {
+        for (const record of records) {
+          for (const node of record.removedNodes) {
+            if (node instanceof HTMLElement && node.dataset.battleEffect === 'skill-glow') completed++
+          }
+        }
+        if (document.querySelector('[data-testid="skill-button"]:enabled')) {
+          result.completedWhenUnlocked = completed
+          observer.disconnect()
+        }
+      })
+      observer.observe(document.body, {
+        childList: true,
+        subtree: true,
+        attributes: true,
+        attributeFilter: ['disabled'],
+      })
+      return result
+    })
     await hostQiLiButton.click()
     console.log('[E2E][after-skill-click] host=%s guest=%s', hostPage.url(), guestPage.url())
 
     await expect(battleLogEntry(hostPage, '休罗斯 使用 气力')).toBeVisible({ timeout: 30_000 })
     await expect(battleLogEntry(guestPage, '休罗斯 使用 气力')).toBeVisible({ timeout: 30_000 })
+    await expect(guestQiLiButton).toBeEnabled({ timeout: 30_000 })
+    expect(await guestPlayback.evaluate(result => result.completedWhenUnlocked)).toBe(2)
     if (requestedTransport === 'relay') {
       expect(droppedSequence).toBeDefined()
       expect(replayed).toBe(true)

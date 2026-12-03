@@ -950,6 +950,7 @@ export const useBattleStore = defineStore('battle', {
   },
 
   getters: {
+    hasPendingBattleMessages: state => state._delivery?.hasPendingMessages ?? false,
     isReplayMode: state => state.battleSource === 'replay',
     isOfflineBattle: state => state.battleSource === 'local' || state.battleSource === 'replay',
     trainingSystem(state): Pick<LocalBattleSystem, 'runTrainingCommand'> | undefined {
