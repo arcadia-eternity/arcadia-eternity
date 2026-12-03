@@ -8,12 +8,24 @@ type Send = (frame: Frame) => Promise<void>
 const tooLarge = () => new Error(`环境超过 ${limit / 1024 ** 2} MiB 中转上限。请由房主导出环境文件，再手动导入。`)
 
 export async function sendRoomEnvironment(encode: () => string, send: Send, signal: AbortSignal) {
-  const bytes = new TextEncoder().encode(encode())
-  if (bytes.length > limit) return send({ kind: 'too-large' })
-  await send({ kind: 'size', bytes: bytes.length })
-  for (let offset = 0; offset < bytes.length; offset += chunkSize) {
+  async function sendFrame(frame: Frame) {
     signal.throwIfAborted()
-    await send({ kind: 'chunk', offset, bytes: bytes.subarray(offset, offset + chunkSize) })
+    try {
+      await send(frame)
+    } catch (error) {
+      // The server rejects RATE_LIMITED before forwarding the frame or advancing its offset.
+      // Only that explicit acknowledgement is safe to replay after the one-second socket window.
+      if (!(error instanceof Error) || error.message !== 'RATE_LIMITED') throw error
+      await new Promise(resolve => setTimeout(resolve, 1001))
+      signal.throwIfAborted()
+      await send(frame)
+    }
+  }
+  const bytes = new TextEncoder().encode(encode())
+  if (bytes.length > limit) return sendFrame({ kind: 'too-large' })
+  await sendFrame({ kind: 'size', bytes: bytes.length })
+  for (let offset = 0; offset < bytes.length; offset += chunkSize) {
+    await sendFrame({ kind: 'chunk', offset, bytes: bytes.subarray(offset, offset + chunkSize) })
   }
 }
 
