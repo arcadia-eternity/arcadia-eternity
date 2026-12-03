@@ -1,8 +1,9 @@
+import { shallowReactive } from 'vue'
 import type { BattleMessage } from '@arcadia-eternity/const'
 
 /** Retain live events across the snapshot read and until the battle page can consume them. */
 export class BattleViewDelivery {
-  private readonly pending = new Map<number, BattleMessage>()
+  private readonly pending = shallowReactive(new Map<number, BattleMessage>())
   private cursor: number | undefined
   private newest = -1
   private consumer?: (message: BattleMessage) => void
@@ -40,6 +41,10 @@ export class BattleViewDelivery {
   applied(sequence: number) {
     // Delivered messages stay available until animation has applied them or a snapshot covers them.
     this.pending.delete(sequence)
+  }
+
+  get hasPendingMessages() {
+    return this.pending.size > 0
   }
 
   repair(sequence: number) {

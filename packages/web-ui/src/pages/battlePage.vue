@@ -306,14 +306,20 @@ const isWaitingForOpponent = computed(() => store.waitingForResponse)
 const battleEntered = ref(props.replayMode)
 const petsShown = ref(props.replayMode)
 const startupError = ref<string | null>(null)
-const battleActionsReady = computed(
-  () =>
-    battleEntered.value &&
-    !isReplayMode.value &&
-    !isSpectatorMode.value &&
-    Array.isArray(store.availableActions) &&
-    store.availableActions.length > 0,
+const animating = ref(false)
+// Choices can arrive before buffered events are applied, and a skill can keep playing after its last delta.
+const turnActions = computed(() =>
+  battleEntered.value &&
+  !store.hasPendingBattleMessages &&
+  !animating.value &&
+  !isWaitingForOpponent.value &&
+  !isReplayMode.value &&
+  !isSpectatorMode.value
+    ? store.availableActions
+    : [],
 )
+const battleActionsReady = computed(() => turnActions.value.length > 0)
+const waitAction = computed(() => turnActions.value.find(action => action.type === 'do-nothing'))
 
 // 团队选择相关计算属性
 const currentPlayerTeam = computed(() => {
@@ -652,17 +658,14 @@ const getTypeEffectiveness = (skill: SkillMessage) => {
 }
 
 const handleSkillClick = (skillId: string) => {
-  if (isWaitingForOpponent.value || isSpectatorMode.value) return
-  const action = store.availableActions.find(a => a.type === 'use-skill' && a.skill === skillId)
+  const action = turnActions.value.find(a => a.type === 'use-skill' && a.skill === skillId)
   if (action) store.sendplayerSelection(action)
   panelState.value = PanelState.SKILLS
 }
 
 const handlePetSelect = (petId: string) => {
-  if (isWaitingForOpponent.value || isSpectatorMode.value) return
-
   // 优先尝试正常的精灵切换
-  const switchAction = store.availableActions.find(a => a.type === 'switch-pet' && a.pet === petId)
+  const switchAction = turnActions.value.find(a => a.type === 'switch-pet' && a.pet === petId)
   if (switchAction) {
     store.sendplayerSelection(switchAction)
     panelState.value = PanelState.SKILLS
@@ -670,12 +673,9 @@ const handlePetSelect = (petId: string) => {
   }
 
   // 击破奖励回合时，如果点击的是当前在场精灵，则执行空过操作
-  if (isInFaintSwitchPhase.value && petId === currentPlayer.value?.activePet) {
-    const doNothingAction = store.availableActions.find(a => a.type === 'do-nothing')
-    if (doNothingAction) {
-      store.sendplayerSelection(doNothingAction)
-      panelState.value = PanelState.SKILLS
-    }
+  if (waitAction.value && petId === currentPlayer.value?.activePet) {
+    store.sendplayerSelection(waitAction.value)
+    panelState.value = PanelState.SKILLS
   }
 }
 
@@ -825,17 +825,12 @@ const battleResult = computed(() => {
 })
 
 const isSkillAvailable = (skillId: skillId) => {
-  return store.availableActions?.some(a => a.type === 'use-skill' && a.skill === skillId) ?? false
+  return turnActions.value.some(a => a.type === 'use-skill' && a.skill === skillId)
 }
 
 const isPetSwitchable = (petId: petId) => {
-  return store.availableActions?.some(a => a.type === 'switch-pet' && a.pet === petId) ?? false
+  return turnActions.value.some(a => a.type === 'switch-pet' && a.pet === petId)
 }
-
-// 检查是否处于击破奖励回合
-const isInFaintSwitchPhase = computed(() => {
-  return store.availableActions?.some(a => a.type === 'do-nothing') ?? false
-})
 
 // 检查精灵是否可以被选择（包括击破奖励回合的当前在场精灵）
 const isPetSelectable = (petId: petId) => {
@@ -845,7 +840,7 @@ const isPetSelectable = (petId: petId) => {
   }
 
   // 击破奖励回合时，当前在场精灵也可以被选择（用于空过）
-  if (isInFaintSwitchPhase.value && petId === currentPlayer.value?.activePet) {
+  if (waitAction.value && petId === currentPlayer.value?.activePet) {
     return true
   }
 
@@ -1819,7 +1814,6 @@ let detachBattlePage: (() => void) | undefined
 let messageSubscription: { unsubscribe: () => void } | null = null
 type MessageAnimationTask = (() => Promise<void>) & { messages?: BattleMessage[]; isCurrent?: () => boolean }
 const animationQueue = store.animateQueue
-const animating = ref(false)
 const battleRenderer = ref(gameSettingStore.battleRenderer)
 // A preference change and recovered SWF become visible between queue tasks.
 watch(
@@ -2740,16 +2734,16 @@ watch(
           :waiting="isWaitingForOpponent"
           :spectator="isSpectatorMode"
           :training="isTrainingMode"
-          :can-wait="battleEntered && !!store.availableActions.find(a => a.type === 'do-nothing')"
+          :can-wait="!!waitAction"
           :can-surrender="battleEntered && !!store.availableActions.find(a => a.type === 'surrender')"
-          :skill-available="id => battleEntered && isSkillAvailable(id)"
-          :pet-selectable="id => battleEntered && isPetSelectable(id)"
+          :skill-available="isSkillAvailable"
+          :pet-selectable="isPetSelectable"
           :modifier="getSkillModifierInfo"
           :effectiveness="getTypeEffectiveness"
           @panel="panelState = $event === 'skills' ? PanelState.SKILLS : PanelState.PETS"
           @skill="handleSkillClick"
           @pet="handlePetSelect"
-          @wait="store.sendplayerSelection(store.availableActions.find(a => a.type === 'do-nothing')!)"
+          @wait="waitAction && store.sendplayerSelection(waitAction)"
           @surrender="handleEscape"
           @training="isTrainingPanelOpen = !isTrainingPanelOpen"
           @fullscreen="toggleFullscreen"
