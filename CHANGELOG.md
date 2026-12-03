@@ -1,5 +1,23 @@
 # Changelog
 
+## [6.7.0](https://github.com/arcadia-eternity/arcadia-eternity/compare/arcadia-eternity-v6.6.0...arcadia-eternity-v6.7.0) (2026-12-03)
+
+
+### ✨ Features
+
+* share personal environments through private rooms ([ccb32dc](https://github.com/arcadia-eternity/arcadia-eternity/commit/ccb32dca37de55ab7cd6196bcb1ce980bce7f08e))
+
+
+### 🐛 Bug Fixes
+
+* **web:** retry rate-limited room environment relay frames ([db544e4](https://github.com/arcadia-eternity/arcadia-eternity/commit/db544e4d2c8d6b675b2e063fa8e777d9b552d06a))
+* **web:** unify room environment selection by version ([bbec8d7](https://github.com/arcadia-eternity/arcadia-eternity/commit/bbec8d7e90847be22fa886bd97190df018abc233))
+
+
+### 📚 Documentation
+
+* **authoring:** guide effect reuse in content packs ([1201aca](https://github.com/arcadia-eternity/arcadia-eternity/commit/1201aca398304314af3c9dcc1b7d0e7b7627ce98))
+
 ## [6.6.0](https://github.com/arcadia-eternity/arcadia-eternity/compare/arcadia-eternity-v6.5.0...arcadia-eternity-v6.6.0) (2026-12-02)
 
 
