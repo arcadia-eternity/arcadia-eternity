@@ -34,6 +34,8 @@ import { Z_INDEX, Z_INDEX_CLASS } from '@/constants/zIndex'
 import { useBattleStore } from '@/stores/battle'
 import { useBattleClientStore } from '@/stores/battleClient'
 import { usePrivateRoomStore } from '@/stores/privateRoom'
+import { buildLocalBattleRecord } from '@/utils/buildLocalBattleRecord'
+import { LocalBattleReportManager } from '@/utils/localBattleReport'
 import { useBattleReportStore } from '@/stores/battleReport'
 import { useBattleViewStore } from '@/stores/battleView'
 import { useGameDataStore } from '@/stores/gameData'
@@ -861,6 +863,20 @@ const isSpectatorMode = computed(() => {
 
   return false
 })
+
+const finishedReport = computed(() => {
+  if (!showBattleEndUI.value || isReplayMode.value || !store.battleSource || store.battleSource === 'replay')
+    return null
+  const source = isSpectatorMode.value ? 'spectator' : store.battleSource
+  return buildLocalBattleRecord(store.log, store.battleState, source, store.playerId)
+})
+const savedBattleId = ref<string>()
+const reportSaved = computed(() => !!finishedReport.value && savedBattleId.value === finishedReport.value.id)
+
+function saveFinishedReport() {
+  const report = finishedReport.value
+  if (report && !reportSaved.value && LocalBattleReportManager.saveReport(report)) savedBattleId.value = report.id
+}
 
 const currentReplayTurn = computed(() => store.currentReplayTurn)
 const totalReplayTurns = computed(() => store.totalReplayTurns)
@@ -2760,18 +2776,19 @@ watch(
               <BattleFrame accent="gold" />
               <div class="battle-loading__eyebrow">对战结束</div>
               <h2>{{ battleResult }}</h2>
-              <div class="flex gap-4 mt-8">
+              <div class="battle-result__actions flex-wrap">
                 <button
-                  class="px-6 py-3 bg-gray-700 hover:bg-gray-600 rounded-lg text-sky-400 font-bold transition-colors"
-                  @click="navigateToMatchmaking"
+                  v-if="!isReplayMode"
+                  class="battle-control"
+                  :disabled="!finishedReport || reportSaved"
+                  @click="saveFinishedReport"
                 >
+                  {{ reportSaved ? '已保存' : finishedReport ? '保存战报' : '保存战报（记录不完整）' }}
+                </button>
+                <button class="battle-control" @click="navigateToMatchmaking">
                   {{ previewEndpoint ? '返回备战' : isLocalBattle ? '再来一局' : '重新匹配' }}
                 </button>
-                <button
-                  v-if="!previewEndpoint || desktopPreview"
-                  class="px-6 py-3 bg-gray-700 hover:bg-gray-600 rounded-lg text-sky-400 font-bold transition-colors"
-                  @click="navigateToHome"
-                >
+                <button v-if="!previewEndpoint || desktopPreview" class="battle-control" @click="navigateToHome">
                   {{ previewEndpoint ? '返回编辑器' : isLocalBattle ? '返回人机对战' : '返回大厅' }}
                 </button>
               </div>

@@ -4,6 +4,9 @@ import { fileURLToPath } from 'node:url'
 import { prepareShippedEnvironment } from '@arcadia-eternity/pack-loader/node'
 import { afterEach, beforeAll, beforeEach, expect, it, vi } from 'vitest'
 import { reactive, toRaw } from 'vue'
+import { createPinia } from 'pinia'
+import { useBattleStore } from '@/stores/battle'
+import { buildLocalBattleRecord } from '@/utils/buildLocalBattleRecord'
 import { nanoid } from 'nanoid'
 import { nativeBuildIdentity } from '@arcadia-eternity/data-pack-base/build'
 import { createOfficialContent } from '@arcadia-eternity/data-pack-base/effects'
@@ -189,6 +192,42 @@ it('forwards cancellation separately from cloned battle options to the Worker qu
     create.mockRestore()
   }
 })
+
+it('keeps startup events covered by a snapshot and saves a finished Worker battle for replay', async () => {
+  const { players, data } = fixture()
+  const { system } = await createSandboxWebBattleSession(players[0], players[1], data, {
+    environment,
+    rngSeed: 201,
+    ai: { enabled: true },
+    timerConfig: { enabled: false },
+  })
+  peers.push(system)
+  const store = useBattleStore(createPinia())
+  const player = players[0].id as playerId
+  await store.initBattle(system, player, 'local')
+  await store.ready()
+  // The P2P host installs this snapshot before the page starts consuming events.
+  store.installBattleSnapshot(await system.getState(player, false))
+  const sub = store._messageSubject.subscribe(message => void store.applyStateDelta(message))
+  const detach = store.attachBattlePage()
+  try {
+    const move = (await system.getAvailableSelection(player)).find(action => action.type === 'use-skill')!
+    await system.submitAction(move)
+    await vi.waitFor(() => expect(store.log.filter(msg => msg.type === BattleMessageType.TurnAction)).toHaveLength(2), {
+      timeout: 5000,
+    })
+    await system.submitAction({ type: 'surrender', player })
+    await vi.waitFor(() => expect(store.isBattleEnd).toBe(true))
+    const record = buildLocalBattleRecord(store.log, store.battleState, 'local', player)
+    expect(record).toMatchObject({ winner_id: players[1].id, end_reason: 'surrender' })
+    store.initReplayMode(record!.battle_messages, record!.final_state as BattleState, record!.player_a_id)
+    expect(store.replaySnapshots[0]).toMatchObject({ type: 'turnStart', turnNumber: 1 })
+    expect(store.replaySnapshots.at(-1)?.state).toEqual(record!.final_state)
+  } finally {
+    detach?.()
+    sub.unsubscribe()
+  }
+}, 60_000)
 
 it('rejects a sandbox checkpoint after captured metadata changes', async () => {
   const f = fixture(),
