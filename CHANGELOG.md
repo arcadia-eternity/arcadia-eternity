@@ -1,5 +1,12 @@
 # Changelog
 
+## [6.8.0](https://github.com/arcadia-eternity/arcadia-eternity/compare/arcadia-eternity-v6.7.1...arcadia-eternity-v6.8.0) (2026-12-05)
+
+
+### ✨ Features
+
+* **web-ui:** save finished battles as local reports ([97deffd](https://github.com/arcadia-eternity/arcadia-eternity/commit/97deffdbd2819ca66e4435703e0d256a3fd499e3))
+
 ## [6.7.1](https://github.com/arcadia-eternity/arcadia-eternity/compare/arcadia-eternity-v6.7.0...arcadia-eternity-v6.7.1) (2026-12-03)
 
 
