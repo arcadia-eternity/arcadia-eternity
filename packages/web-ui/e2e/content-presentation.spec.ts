@@ -64,7 +64,7 @@ test('a real npm environment reuses verified image bytes and renders reactive bi
         h(ContentDescription, { namespace: 'skill', contentId: 'skill_tahuochongzhuang', id: 'official-status-description' }),
         h(ContentDescription, { namespace: 'mark', contentId: 'mark_liuxie', context: { mark: { stack: stack.value } }, id: 'official-mark-description' }),
         show.value ? h(PetIcon, { species, id: species.num, style: 'width:64px;height:64px', 'data-testid': 'custom-icon' }) : null,
-        h(PetSprite, { imageUrl: species.presentation.portrait }),
+        h(PetSprite, { presentation: species.presentation, imageOnly: true, class: 'pointer-events-none' }),
         h('button', { onClick: () => stack.value = 12 }, 'change stack'),
         h('button', { onClick: () => i18next.changeLanguage('en') }, 'English'),
         h('button', { onClick: () => show.value = !show.value }, 'toggle icon'),

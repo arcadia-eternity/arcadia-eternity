@@ -54,6 +54,7 @@
         "src/index.ts",
         "src/cli.ts",
         "src/mcp.ts",
+        "src/skin-mcp.ts",
         "src/testing.ts",
         "src/author-api.ts",
         "src/content-workspace.ts",
