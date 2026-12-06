@@ -5,7 +5,10 @@ import { fileURLToPath } from 'node:url'
 import { createSingleProcessApp } from '../../server/src/runtime/app'
 import { createNpmFixture } from '../../server/test/fixtures/npm'
 
-test('the encyclopedia loads one prepared catalog without Web Crypto on LAN HTTP', async ({ page, baseURL }) => {
+test('the encyclopedia loads the prepared catalog and skin manifest once without Web Crypto on LAN HTTP', async ({
+  page,
+  baseURL,
+}) => {
   await page.addInitScript(() => Object.defineProperty(window.crypto, 'subtle', { value: undefined }))
   const origin = new URL(baseURL!).origin
   await page.route('**/arcadia-client.json', route =>
@@ -21,7 +24,7 @@ test('the encyclopedia loads one prepared catalog without Web Crypto on LAN HTTP
   await expect(page.getByRole('heading', { name: '图鉴', exact: true })).toBeVisible()
   await expect(page.getByText(/共 [1-9][0-9]* 个/)).toBeVisible()
   await expect(page.getByRole('alert').filter({ hasText: '查看个人资料' })).toHaveCount(0)
-  expect(requests).toEqual(['/environment/catalog.json'])
+  await expect.poll(() => [...requests].sort()).toEqual(['/environment/catalog.json', '/environment/skins.json'])
 })
 
 test('a real npm environment reuses verified image bytes and renders reactive bilingual rich text', async ({

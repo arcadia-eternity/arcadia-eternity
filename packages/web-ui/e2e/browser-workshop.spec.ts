@@ -574,8 +574,9 @@ test('scopes optional skin archives to the installed environment after reload', 
     const i18n = '/src/i18n/serverContent.ts'
     const path = '/src/services/skins.ts'
     const { setServerContentText } = await import(i18n)
-    const { installedSkins, installSkins, removeSkins, selectedSkin } = await import(path)
+    const { installedSkins, loadSkins, installSkins, removeSkins, selectedSkin } = await import(path)
     const { acquireBrowserEnvironment, readBrowserInstallation, deleteBrowserEnvironment } = await import(library)
+    await loadSkins()
     const env = await acquireBrowserEnvironment(id)
     const current = () => installedSkins.value.map((row: { name: string }) => row.name)
     const before = current()
@@ -605,13 +606,14 @@ test('scopes optional skin archives to the installed environment after reload', 
     await deleteBrowserEnvironment(id, 'base')
     return { shared, before, active, override, restored, roomScale, after }
   }, id)
+  const base = '@arcadia-eternity/data-pack-base'
   expect(result).toEqual({
     shared: true,
-    before: [],
-    active: ['local', 'remote-skin'],
+    before: [base],
+    active: ['local', 'remote-skin', base],
     override: 0.7,
     restored: 1.2,
     roomScale: 1.2,
-    after: [],
+    after: [base],
   })
 })
