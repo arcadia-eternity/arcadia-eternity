@@ -1,5 +1,18 @@
 # Changelog
 
+## [6.9.0](https://github.com/arcadia-eternity/arcadia-eternity/compare/arcadia-eternity-v6.8.0...arcadia-eternity-v6.9.0) (2026-12-06)
+
+
+### ✨ Features
+
+* **battle:** add original mechanics to the 120 IV environment ([3626446](https://github.com/arcadia-eternity/arcadia-eternity/commit/36264466ab75a04dbd236316481cc0e3f683f69a))
+* **packs:** lock switch and move choices together in the official 120 IV environment ([ef95a17](https://github.com/arcadia-eternity/arcadia-eternity/commit/ef95a17e3b60b839d244fec7d1bbd1aeaa7d28a6))
+
+
+### 🐛 Bug Fixes
+
+* **battle:** separate skill recipients from hit targets and effect owners ([5b977a7](https://github.com/arcadia-eternity/arcadia-eternity/commit/5b977a7e8b94c8060071941803083aec13a4a7cf))
+
 ## [6.8.0](https://github.com/arcadia-eternity/arcadia-eternity/compare/arcadia-eternity-v6.7.1...arcadia-eternity-v6.8.0) (2026-12-06)
 
 
