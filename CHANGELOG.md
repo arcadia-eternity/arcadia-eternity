@@ -1,5 +1,12 @@
 # Changelog
 
+## [6.10.1](https://github.com/arcadia-eternity/arcadia-eternity/compare/arcadia-eternity-v6.10.0...arcadia-eternity-v6.10.1) (2026-12-06)
+
+
+### 🐛 Bug Fixes
+
+* **battle:** choose AI moves within projected rage after a knockout ([f7b15f8](https://github.com/arcadia-eternity/arcadia-eternity/commit/f7b15f86c2604f6edec421b4eee04d97e276220a))
+
 ## [6.10.0](https://github.com/arcadia-eternity/arcadia-eternity/compare/arcadia-eternity-v6.9.0...arcadia-eternity-v6.10.0) (2026-12-06)
 
 

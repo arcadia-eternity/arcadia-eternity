@@ -19,6 +19,48 @@ const run = (battle: Battle, resume = false) =>
     if (error.message !== 'Battle cancelled') throw error
   })
 
+it('casts an affordable locked skill after an AI replacement enters', async () => {
+  const teams = structuredClone(input.teams).map((team, index) => ({ ...team, id: String(index).repeat(21) }))
+  teams[0].team[0].skills = ['skill_paida', 'skill_qili']
+  teams[1].team[0].maxHp = 1
+  teams[1].team[1].skills = ['skill_paida', 'skill_dixiulazhinu']
+  const [a, b] = content.parsePlayers(teams, { aiPlayerIds: [teams[1].id] })
+  const battle = content.createBattle(a, b, {
+    simultaneousSwitchSkills: true,
+    rngSeed: 201,
+    timerConfig: { enabled: false },
+  })
+  b.currentRage = 100
+  const running = run(battle)
+  try {
+    await battle.waitForInputReady()
+    const move = battle.getAvailableSelection(a.id).find(action => action.type === 'use-skill')
+    expect(battle.setSelection(move!)).toBe(true)
+    await battle.waitForInputReady()
+    expect(battle.currentPhase).toBe(BattlePhase.SwitchPhase)
+    expect(b.activePet.isAlive).toBe(false)
+    const reserve = b.team[1]
+    expect(b.currentRage).toBe(100)
+    expect(b.selection).toMatchObject({ type: 'switch-skill', pet: reserve.id, skill: reserve.skills[0].id, rage: 80 })
+    const moves: string[] = []
+    battle.registerListener(message => {
+      if (message.type === BattleMessageType.SkillUse && message.data.user === reserve.id)
+        moves.push(message.data.skill)
+    })
+    const plan = battle
+      .getAvailableSelection(a.id)
+      .find(action => action.type === 'switch-skill' && action.skill === a.activePet.skills[1].id)
+    expect(battle.setSelection(plan!)).toBe(true)
+    await battle.waitForInputReady()
+    expect(b.activePet).toBe(reserve)
+    expect(battle.currentTurn).toBe(2)
+    expect(moves).toEqual([reserve.skills[0].id])
+  } finally {
+    await battle.cleanup()
+    await running
+  }
+})
+
 for (const [mark, initial, estimate, actual, succeeds] of [
   [undefined, 50, 40, 40, true],
   [undefined, 5, 4, 4, false],
