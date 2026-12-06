@@ -31,7 +31,12 @@ export function generateSdkReference(ts, dependencyAnchor) {
   host.resolveModuleNames = (names, containing) =>
     names.map(name => {
       const lookup = from => ts.resolveModuleName(name, from, options, host, cache).resolvedModule
-      return lookup(containing) ?? (name.startsWith('.') ? undefined : lookup(dependencyAnchor))
+      const resolved = lookup(containing) ?? (name.startsWith('.') ? undefined : lookup(dependencyAnchor))
+      // An unresolved type can silently remove members from the generated reference.
+      if (!resolved && !containing.includes('/node_modules/')) {
+        throw Error(`Cannot resolve ${name} imported by ${relative(packages, containing)}`)
+      }
+      return resolved
     })
   const program = ts.createProgram([entry], options, host)
   const checker = program.getTypeChecker()
