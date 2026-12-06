@@ -125,11 +125,6 @@
     kind: marks
     id: mark_zhengfa
   icon: mark:mark_zhengfa
-- id: marks.mark_mingshi
-  target:
-    kind: marks
-    id: mark_mingshi
-  icon: mark:default-inc
 - id: marks.mark_jiushu
   target:
     kind: marks

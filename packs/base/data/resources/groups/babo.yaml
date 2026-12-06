@@ -37,20 +37,20 @@
   sha256: ccdd42c9e31ad7c0e3d6a660d366dadd4508328803d3df4be7a53e628cacd8d7
 - id: mark:mark_baozi
   kind: image
-  source: https://seer2-resource.yuuinih.com/png/markImage/3353.png
-  sha256: a841f5daa5b9780e151e5a05b66a11102d32c61a3f9812d8708fbe5025325ff1
+  source: https://seer2-resource.yuuinih.com/png/markImage/baozi.png
+  sha256: 91291b792c675cab1548bb0842ce1f6eb73aba1baaa7f437445472a40f65316d
 - id: mark:mark_shunzi
   kind: image
-  source: https://seer2-resource.yuuinih.com/png/markImage/3354.png
-  sha256: a841f5daa5b9780e151e5a05b66a11102d32c61a3f9812d8708fbe5025325ff1
+  source: https://seer2-resource.yuuinih.com/png/markImage/shunzi.png
+  sha256: 0a925e63e3c5701738a2fd816bb3f0de8209deff08b5c968cd1ccf045cbe1b57
 - id: mark:mark_yidui
   kind: image
-  source: https://seer2-resource.yuuinih.com/png/markImage/3355.png
-  sha256: a841f5daa5b9780e151e5a05b66a11102d32c61a3f9812d8708fbe5025325ff1
+  source: https://seer2-resource.yuuinih.com/png/markImage/yidui.png
+  sha256: 2c08b60e00ca1b54f3f7d3edaada40a4e5cf3f4674a72bacce0b7c18cc984108
 - id: mark:mark_wudui
   kind: image
-  source: https://seer2-resource.yuuinih.com/png/markImage/3356.png
-  sha256: a841f5daa5b9780e151e5a05b66a11102d32c61a3f9812d8708fbe5025325ff1
+  source: https://seer2-resource.yuuinih.com/png/markImage/wudui.png
+  sha256: 483c3809a56af67f56117fa6d730b7e7234788d09125bcdf19266040473aaf08
 - id: mark:mark_tengfei
   kind: image
   source: https://seer2-resource.yuuinih.com/png/markImage/3369.png

@@ -126,7 +126,7 @@
   target:
     kind: marks
     id: mark_yinbopingzhang
-  icon: mark:default-inc
+  icon: mark:mark_yinbopingzhang
 - id: marks.mark_ability_yinwang
   target:
     kind: marks

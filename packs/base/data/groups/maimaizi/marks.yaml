@@ -90,4 +90,4 @@
     keepOnSwitchOut: true
   tags: [emblem]
   effect:
-    - effect_emblem_add_zhenjiu_duration_1
+    - effect_emblem_extend_mianyiyichang_duration_1

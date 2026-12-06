@@ -148,7 +148,7 @@
   ignoreShield: false
   tags: []
   effect:
-    - effect_skill_add_mark_self_mingshi
+    - effect_skill_add_mark_mianyiyichang
 - id: skill_shenpanguangchong
   element: Normal
   category: Special

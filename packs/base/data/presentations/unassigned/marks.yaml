@@ -109,18 +109,3 @@
     kind: marks
     id: mark_texiaochufalvshangsheng
   icon: mark:mark_texiaochufalvshangsheng
-- id: marks.mark_damage_counter
-  target:
-    kind: marks
-    id: mark_damage_counter
-  icon: mark:default-inc
-- id: marks.mark_ability_qingying
-  target:
-    kind: marks
-    id: mark_ability_qingying
-  icon: mark:default-inc
-- id: marks.mark_emblem_xinsuo
-  target:
-    kind: marks
-    id: mark_emblem_xinsuo
-  icon: mark:default-inc

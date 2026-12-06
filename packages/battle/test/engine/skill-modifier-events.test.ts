@@ -1,7 +1,7 @@
 import { BattleMessageType, DamageType, type DamageResult } from '@arcadia-eternity/const'
 import { executeTurnOperation, TurnContext, UseSkillContext } from '@arcadia-eternity/battle/engine'
 import { expect, it, vi } from 'vitest'
-import { petBattle, strike } from './original-pet-battle'
+import { petBattle, strike, waitTurn } from './original-pet-battle'
 
 it.each([
   ['pet_qingfeng', 'skill_fengwenzhike', 'skill_judafengci', 'mark_fengwen', 50],
@@ -174,6 +174,23 @@ it.each([
   })
   use(skill)
   expect(applications).toEqual([2])
+})
+
+it.each([
+  ['skill_zhenjiu', undefined, 'mark_mianyiyichang', 5],
+  ['skill_zhenjiu', 'mark_emblem_zhenjiu', 'mark_mianyiyichang', 6],
+  ['skill_shimingzhihuo', 'mark_emblem_zhenjiu', 'mark_mianyiyichang', 6],
+  ['skill_penxue', 'mark_emblem_zhenjiu', 'mark_mianyiyichang', 4],
+  ['skill_lieyanzhiqu', 'mark_emblem_zhenjiu', 'mark_mianyibuliang', 5],
+] as const)('麦麦迪使用 %s（纹章 %s）时 %s 持续 %i 回合', (skill, emblem, markId, turns) => {
+  const { battle, owner, use } = petBattle('pet_maimaidi', [skill], emblem)
+  use(skill)
+  const immunity = owner.activePet.marks.find(mark => mark.baseId === markId)
+  expect(immunity?.duration).toBe(turns)
+  for (let turn = 1; turn < turns; turn++) waitTurn(battle)
+  expect(immunity?.isActive).toBe(true)
+  waitTurn(battle)
+  expect(immunity?.isActive).toBe(false)
 })
 
 it('虚弱纹章修改同一次弱化的等级', () => {

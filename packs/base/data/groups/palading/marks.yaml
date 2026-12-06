@@ -60,17 +60,6 @@
   effect:
     - effect_mark_increase_damage_dealt_35_percent
     - effect_mark_heal_self_35_percent_damage_dealt
-- id: mark_mingshi
-  config:
-    duration: 5
-    persistent: false
-    maxStacks: 1
-    stackable: true
-    stackStrategy: refresh
-    destroyable: true
-    keepOnSwitchOut: true
-  effect:
-    - effect_mark_immune_exceptional
 - id: mark_jiushu
   config:
     duration: -1

@@ -81,7 +81,7 @@ mark_jingu:
   description: 无法使用物理技能
 mark_xuankong:
   name: 悬空
-  description: ''
+  description: 无法行动 不会闪避攻击性技能
 mark_lijie:
   name: 力竭
   description: 无法行动
@@ -186,7 +186,7 @@ mark_xuanyun:
   description: 速度值减少50点
 mark_yinghua:
   name: 硬化
-  description: 受到物攻伤害<damage>{stack}%</damage>
+  description: 受到物攻伤害减少<damage>{stack}%</damage>
 mark_rouhua:
   name: 柔化
   description: 受到特攻伤害<damage>{stack}%</damage>
@@ -757,9 +757,6 @@ mark_gongzheng:
 mark_zhengfa:
   name: 征伐
   description: 伤害增加<damage>35%</damage>并转化<heal>35%伤害为体力</heal>
-mark_mingshi:
-  name: 使命
-  description: 免疫异常状态
 mark_jiushu:
   name: 救赎
   description: 体力低于1/8时<heal>恢复100体力</heal> 恢复后消失
@@ -801,7 +798,6 @@ mark_qitiao:
   description: 闪避对手特攻
 mark_weizui:
   name: 微醉
-  description: 无效果
 mark_lanzui:
   name: 烂醉
   description: 结束时使自身<mark>mark_hunmi</mark>
@@ -1158,8 +1154,10 @@ mark_yuanqi:
   description: 每层<mark>mark_yuanqi</mark>使自身造成伤害增加<damage>5%</damage> 最多3层
 mark_wugongzhiming:
   name: 下一个物攻致命
+  description: 下一次使用物攻技能必定暴击
 mark_tegongzhiming:
   name: 下一个特攻致命
+  description: 下一次使用特攻技能必定暴击
 mark_yuanqidun:
   name: 元气盾
   description: 每层抵挡<shield>1点伤害</shield>
@@ -1174,6 +1172,7 @@ mark_ddang:
   description: 造成伤害增加<damage>20%</damage>
 mark_sdang:
   name: S档
+  description: 物攻技能附加<buff>先制+1</buff>效果
 mark_weixiao:
   name: 微笑
   description: 受到伤害不超过100点
@@ -1467,3 +1466,19 @@ mark_xuanpanzhe:
 mark_mingwangjuexing:
   name: 冥王觉醒
   description: 闪避率 暴击率增加10% 速度值增加300点
+mark_shixue:
+  name: 失血
+mark_shoudaowulishanghaijianshao:
+  name: 受到物理伤害减少
+mark_shoudaoteshushanghaijianban:
+  name: 受到特殊伤害减半
+mark_shanghaizhuanhua:
+  name: 伤害转化
+mark_dixiaowulishanghai:
+  name: 抵消物理伤害
+mark_huoxishanghaizengjia:
+  name: 火系伤害增加
+mark_zaochengshanghaijianshao:
+  name: 造成伤害减少
+mark_texiaochufalvshangsheng:
+  name: 特效触发率上升

@@ -281,6 +281,7 @@ function getMarkDescription(): string {
     return (
       i18next.t(`${mark.value.id}.description`, {
         ns: ['mark', 'mark_ability', 'mark_emblem', 'mark_global'],
+        defaultValue: '',
       }) || ''
     )
   } catch {
