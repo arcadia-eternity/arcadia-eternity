@@ -60,7 +60,7 @@ mark_emblem_quanzhi:
   description: 技能名中带有拳的技能伤害增加<damage>5%</damage>
 mark_emblem_zhenjiu:
   name: 针灸
-  description: 增加1回合针灸的持续时间
+  description: 自身获得的<mark>mark_mianyiyichang</mark>持续时间增加1回合
 mark_emblem_ganying:
   name: 感应
   description: 使希捷对手每次技能命中自身时也可以为自身增加5层<mark>mark_xukongtizhi</mark>

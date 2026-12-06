@@ -2938,7 +2938,7 @@ skill_rongyaodeshengzhan:
   description: <strong>必杀技</strong> 充满荣耀的圣战 <mark>mark_shensheng</mark>状态下<buff>提升物防或特防</buff>
 skill_shimingzhihuo:
   name: 使命之火
-  description: 使自己获得<mark>mark_mingshi</mark> 免疫异常状态 持续5回合
+  description: 使自己获得<mark>mark_mianyiyichang</mark> 持续5回合
 skill_shenpanguangchong:
   name: 审判光冲
   description: 最后审判的光芒 <mark>mark_shensheng</mark>状态下附带<damage>15%物攻值的伤害</damage> <guaranteedHit>必中</guaranteedHit>

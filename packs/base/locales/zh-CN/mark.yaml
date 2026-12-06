@@ -757,9 +757,6 @@ mark_gongzheng:
 mark_zhengfa:
   name: 征伐
   description: 伤害增加<damage>35%</damage>并转化<heal>35%伤害为体力</heal>
-mark_mingshi:
-  name: 使命
-  description: 免疫异常状态
 mark_jiushu:
   name: 救赎
   description: 体力低于1/8时<heal>恢复100体力</heal> 恢复后消失

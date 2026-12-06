@@ -53,19 +53,12 @@ export class MarkApplicationSettingsGeneratedEffects {
         when: conditions.all(conditions.ownerAddsMark, applyingMark('mark_xuanyun')),
         apply: actions.sequence(contexts.addMark.apply(ops.setMarkDuration(6))),
       },
-      effect_emblem_add_zhenjiu_duration_1: {
+      effect_emblem_extend_mianyiyichang_duration_1: {
         triggers: [EffectTrigger.OnBeforeAddMark],
         priority: 1,
-        when: conditions.all(conditions.ownerReceivesMark, applyingMark('mark_mianyibuliang')),
-        apply: actions.sequence(
-          contexts.addMark.apply(
-            ops.setMarkDuration(
-              contexts.addMark
-                .select(event => event.duration)
-                .all()
-                .map(items => items.map((n, index) => n + (index === 0 ? 1 : 0))),
-            ),
-          ),
+        when: conditions.all(conditions.ownerReceivesMark, applyingMark('mark_mianyiyichang')),
+        apply: contexts.addMark.apply(
+          ops.setMarkDuration(contexts.addMark.select(event => event.duration + 1).first()),
         ),
       },
       effect_emblem_dadiqiang_duration_boost_1: {

@@ -583,8 +583,8 @@ it('blocks opponent stat boosts with 公正 for three turns', async () => {
   expect(b.activePet.stat.atk).toBeGreaterThan(atk)
 })
 
-it('blocks abnormal states with 使命 for five turns', async () => {
-  async function run(withMingshi: boolean) {
+it('blocks abnormal states with 使命之火 for five turns', async () => {
+  async function run(useImmunity: boolean) {
     const { battle, a, b } = start(testData, [
       team('A', [paladinPet(palading, ['skill_shimingzhihuo', 'skill_chongzhuang'], { maxHp: 99999 })]),
       team('B', [pet('pet_dilan', ['skill_test_paralyze', 'skill_daqiliu'], { maxHp: 99999 })]),
@@ -595,10 +595,10 @@ it('blocks abnormal states with 使命 for five turns', async () => {
     await ready
     await runTurn(battle, () => {
       a.currentRage = 100
-      use(battle, a, withMingshi ? 'skill_shimingzhihuo' : 'skill_chongzhuang')
+      use(battle, a, useImmunity ? 'skill_shimingzhihuo' : 'skill_chongzhuang')
       use(battle, b, 'skill_daqiliu')
     })
-    expect(hasMark(a.activePet, 'mark_mingshi')).toBe(withMingshi)
+    expect(hasMark(a.activePet, 'mark_mianyiyichang')).toBe(useImmunity)
     const seen: boolean[] = []
     for (let turn = 2; turn <= 6; turn++) {
       await runTurn(battle, () => {
@@ -611,9 +611,7 @@ it('blocks abnormal states with 使命 for five turns', async () => {
     return seen
   }
 
-  // Control: without 使命 the first 异常状态 lands, which proves the test skill works.
   expect(await run(false)).toEqual([true, true, true, true, true])
-  // The 使命 mark is gone after its fifth turn, so the abnormal state lands on turn 6.
   expect(await run(true)).toEqual([false, false, false, false, true])
 })
 

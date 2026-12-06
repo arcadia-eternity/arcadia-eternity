@@ -70,7 +70,6 @@ export class PaladingEffects {
     const shengyou = requireMark(marks, 'mark_shengyou')
     const gongzheng = requireMark(marks, 'mark_gongzheng')
     const zhengfa = requireMark(marks, 'mark_zhengfa')
-    const mingshi = requireMark(marks, 'mark_mingshi')
     const jiushu = requireMark(marks, 'mark_jiushu')
 
     return defineEffects({
@@ -114,8 +113,6 @@ export class PaladingEffects {
         ),
         hasOwnerMark(SHENSHENG),
       ),
-      /** 使命之火: grant the 5-turn 使命 state (abnormal-state immunity lives on the mark). */
-      effect_skill_add_mark_self_mingshi: markOnHit(targets.ownerPet, mingshi),
       /** 审判光冲: while in the 神圣 state add 15% of the user's physical attack as flat damage. */
       effect_skill_add_damage_15_percent_atk_if_shensheng: {
         triggers: [EffectTrigger.OnBeforeCalculateDamage],
