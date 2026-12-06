@@ -326,14 +326,17 @@ export class AIPlayer extends Player {
   }
 
   public makeAIDecision(): PlayerSelection {
-    const availableActions = this.getAvailableSelection()
+    // Combined offers include unaffordable moves because entry effects can change rage.
+    const availableActions = this.getAvailableSelection().filter(action => {
+      if (action.type !== 'switch-skill' || action.skill === null) return true
+      return this.battle!.getSkillByID(action.skill).rage <= (action.rage ?? this.currentRage)
+    })
+    const combatActions = availableActions
+      .filter(action => action.type === 'use-skill' || action.type === 'switch-skill')
+      .filter(action => action.skill !== null)
 
     // Filter powerful skill actions (power > 80)
-    const powerfulSkills = availableActions.filter(action => {
-      if (action.type !== 'use-skill') return false
-      const skill = this.battle!.getSkillByID(action.skill)
-      return skill.power > 80
-    })
+    const powerfulSkills = combatActions.filter(action => this.battle!.getSkillByID(action.skill!).power > 80)
     if (powerfulSkills.length > 0) {
       return this.selectRandom(powerfulSkills)
     }
@@ -344,10 +347,7 @@ export class AIPlayer extends Player {
       return this.selectRandom(switchActions)
     }
 
-    // Filter out surrender and do-nothing for priority selection
-    const combatActions = availableActions.filter(a => a.type === 'use-skill')
-
-    return combatActions.length > 0 ? this.selectRandom(combatActions) : this.selectRandom(availableActions) // Fallback to any remaining action
+    return this.selectRandom(combatActions.length > 0 ? combatActions : availableActions)
   }
 
   private shouldEmergencySwitch(): boolean {
