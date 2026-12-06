@@ -23,6 +23,7 @@ export function generateSdkReference(ts, dependencyAnchor) {
       '@arcadia-eternity/battle/*': [resolve(packages, 'battle/*')],
       '@arcadia-eternity/const': [resolve(packages, 'const/index.ts')],
       '@arcadia-eternity/interface': [resolve(packages, 'interface/index.ts')],
+      '@arcadia-eternity/schema': [resolve(packages, 'schema/index.ts')],
     },
   }
   const host = ts.createCompilerHost(options)
