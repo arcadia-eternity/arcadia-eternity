@@ -314,6 +314,15 @@ it('late trial cleanup cannot replace a later room, reset, or local reload', asy
 })
 
 describe('native game metadata', () => {
+  it('keeps transformed species available for battles but out of team choices', async () => {
+    const store = useGameDataStore()
+    await store.initialize()
+    expect(store.getSpecies('pet_baozousadan')?.battleOnly).toBe(true)
+    const choices = store.teamSpeciesList.map(species => species.id)
+    expect(choices).toContain('pet_sadan')
+    expect(choices).not.toContain('pet_baozousadan')
+  })
+
   it('uses server-only metadata for a room and restores the prior local data when leaving', async () => {
     const store = useGameDataStore()
     await store.initialize()

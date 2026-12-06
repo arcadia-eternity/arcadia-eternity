@@ -31,7 +31,7 @@ export function startingSkills(data: ReturnType<typeof useGameDataStore>, specie
 
 export function createTeamPet(): PetSchemaType | undefined {
   const data = useGameDataStore()
-  const candidates = data.speciesList.filter(species => allowsTeamContent(data.rules, 'species', species.id))
+  const candidates = data.teamSpeciesList.filter(species => allowsTeamContent(data.rules, 'species', species.id))
   const species = candidates.find(species => species.id === 'pet_dilante') ?? candidates[0]
   if (!species) return
   const nature =

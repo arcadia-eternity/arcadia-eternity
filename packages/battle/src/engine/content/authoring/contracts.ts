@@ -403,6 +403,15 @@ export declare const ops: {
   }) => Operator<Pet | Player>
   /** Read a prototype once, then install a temporary priority-zero transformation preserving effects. */
   readonly transformSkill: (base: Value<BaseSkill, Presence>) => Operator<SkillInstance>
+  /** Change form for the rest of this battle, preserving existing mark contributions. */
+  readonly transformPet: (speciesId: string) => Operator<Pet>
+  /** Replace an equipped skill in place, including its effects, for the rest of this battle. */
+  readonly replaceSkill: (skillId: string) => Operator<SkillInstance>
+  /** Add the trained stat difference from sharing another stat's effort, without editing team data. */
+  readonly shareEffort: (
+    from: 'atk' | 'def' | 'spa' | 'spd' | 'spe',
+    to: 'atk' | 'def' | 'spa' | 'spd' | 'spe',
+  ) => Operator<Pet>
   /** Remove the latest transformation record through the existing lifecycle; older records can remain. */
   readonly removeSkillTransformation: () => Operator<SkillInstance>
   /** Sample amount then priority separately per target; source marks own cleanup. */
@@ -444,7 +453,7 @@ export declare const ops: {
   /** Read mark, stack, duration once, in that order. Missing mark skips; missing options use mark defaults. */
   readonly addMark: (
     mark: BaseMark | Value<BaseMark, Presence>,
-    options?: { stack?: DefaultedNumericInput; duration?: DefaultedNumericInput },
+    options?: { stack?: DefaultedNumericInput; duration?: DefaultedNumericInput; start?: 'nextRound' },
   ) => Operator<Pet | Battle>
   /** Read once per selected context; apply every number in order, with no rounding. */
   readonly addPower: (amount: PowerInput) => Operator<UseSkillContext>

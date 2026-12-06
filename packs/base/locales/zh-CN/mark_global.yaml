@@ -1,21 +1,24 @@
 mark_global_qingtian:
   name: 晴天
-  description: 草系和光系技能的威力提高35%
+  description: 草系和光系技能的威力提高<damage>35%</damage>
 mark_global_yutian:
   name: 雨天
-  description: 水系技能的威力提高35%
+  description: 水系技能的威力提高<damage>35%</damage>
 mark_global_yanre:
   name: 炎热
-  description: 火系技能的威力提高35%
+  description: 火系技能的威力提高<damage>35%</damage>
 mark_global_yemu:
   name: 夜幕
-  description: 暗影系 特质系技能伤害提高35%
+  description: 暗影系 特质系技能伤害提高<damage>35%</damage>
 mark_global_leibaotian:
   name: 雷暴天
-  description: 电系技能伤害提高35%
+  description: 电系技能伤害提高<damage>35%</damage>
 mark_global_chongqun:
   name: 虫群
-  description: 虫系技能伤害提高35%
+  description: 虫系技能伤害提高<damage>35%</damage>
 mark_global_guzhanchang:
   name: 古战场
-  description: 战斗系 龙系 上古系技能伤害提高35%
+  description: 战斗系 龙系 上古系技能伤害提高<damage>35%</damage>
+mark_global_baofengxue:
+  name: 暴风雪
+  description: 冰系精灵使用冰系技能时伤害增加<damage>35%</damage>

@@ -20,29 +20,41 @@ const root = resolve(import.meta.dirname, '../../../../../')
 const namespaces = /^(species|skill|mark(?:_ability|_emblem|_global)?)\.(json|ya?ml)$/
 function descriptions(
   directory: string,
-): Array<{ file: string; namespace: string; language: string; id: string; text: string }> {
+): Array<{ file: string; namespace: string; language: string; id: string; name: string; text: string }> {
   return readdirSync(directory, { withFileTypes: true }).flatMap(entry => {
     const file = join(directory, entry.name)
     if (entry.isDirectory()) return descriptions(file)
     const namespace = namespaces.exec(entry.name)?.[1]
     if (!namespace) return []
-    const rows = YAML.parse(readFileSync(file, 'utf8')) as Record<string, { description?: string }>
+    const rows = YAML.parse(readFileSync(file, 'utf8')) as Record<string, { name?: string; description?: string }>
     return Object.entries(rows).map(([id, row]) => ({
       file: relative(root, file),
       namespace,
       language: directory.split(/[\\/]/).at(-1)!,
       id,
+      name: row.name ?? id,
       text: row.description ?? '',
     }))
   })
 }
 const base = descriptions(join(root, 'packs/base/locales'))
 const template = descriptions(join(root, 'packages/content-dev/template/locales'))
-const official = (id: string) => base.find(row => row.id === id)!.text
+const chinese = base.filter(row => row.language === 'zh-CN')
+const official = (id: string) => chinese.find(row => row.id === id)!.text
+const { data } = JSON.parse(readFileSync(join(root, 'packs/base/dist/content.json'), 'utf8'))
+const markNames = new Map(chinese.filter(row => row.namespace.startsWith('mark')).map(row => [row.id, row.name]))
+const marks = data.marks.map(({ id, tags }: { id: string; tags?: string[] }) => ({
+  id,
+  tags,
+  name: markNames.get(id) ?? id,
+}))
+
+function preview(id: string, context: Record<string, unknown> = {}) {
+  return mount(AuthorDescription, { props: { text: official(id), language: 'zh-CN', context, marks } })
+}
 
 it('keeps repair-server annotations and unresolved numeric placeholders out of Chinese descriptions', () => {
-  const leaked = base.filter(row => {
-    if (row.language !== 'zh-CN') return false
+  const leaked = chinese.filter(row => {
     const text = row.text.replace(/<[^>]+>/g, '').normalize('NFKC')
     return /实际效果|设计效果|请勿购买|(?<![a-z])[xyn]\s*(?:%|点|层|次|级|倍|个|回合)/i.test(text)
   })
@@ -78,15 +90,45 @@ it.each([
   ['skill_xuehongyinji', 'markName', '血红印记'],
   ['skill_fangqing', 'markName', '晴天'],
   ['skill_lirendaoye', 'status', '流血'],
-  ['skill_chaozhongliangongji', 'status', '瘫痪'],
+  ['skill_chaozhongliangongji', 'markName', '瘫痪'],
   ['skill_wuxianbingjie', 'guaranteedHit', '必中'],
-])('preserves the semantic highlight of %s', (id, kind, text) => {
-  const wrapper = mount(AuthorDescription, {
-    props: { text: official(id), language: 'zh-CN', context: {} },
-  })
+  ['skill_fanjiangdaohai', 'guaranteedHit', '必中'],
+  ['skill_fanjiangdaohai', 'debuff', '弱化对手特防1级'],
+  ['skill_chaoshui', 'status', '溺水'],
+  ['skill_pensheshuiqiang', 'buff', '先制+1'],
+  ['skill_yinshui', 'heal', '恢复自身最大体力的1/4'],
+  ['skill_xishui', 'rage', '20点怒气'],
+  ['mark_zhifanghudun', 'shield', '{stack}点伤害'],
+  ['mark_ability_xushui', 'damage', '5%'],
+  ['mark_emblem_yeshi', 'markName', '必中'],
+  ['skill_bingzhao', 'markName', '冰妖'],
+  ['skill_kongbaishijie', 'markName', '环境'],
+])('preserves the %s highlight for %s', (id, kind, text) => {
+  const wrapper = preview(id)
   try {
     expect(wrapper.get(`[data-description-kind="${kind}"]`).text()).toBe(text)
     expect(wrapper.find('[role="status"]').exists()).toBe(false)
+  } finally {
+    wrapper.unmount()
+  }
+})
+
+it.each([
+  ['skill_xingjiu', ['mark_weizui', 'mark_lanzui', 'mark_huifu_1_16']],
+  ['skill_huixin', ['mark_huixin_crit_rate']],
+  ['skill_liuyang', ['mark_shuimang', 'mark_mingzhongxiajiang_5_rounds']],
+  ['mark_emblem_yingguang', ['mark_mingzhongxiajiang']],
+  ['skill_zhagen', ['mark_zhagen']],
+  ['skill_zhagen_huifu_1_8', ['mark_huifu']],
+  ['skill_yuzhi', ['mark_shanbi']],
+  ['skill_chaozhongliangongji', ['mark_tanhuan']],
+  ['skill_bingzhao', []],
+  ['skill_kongbaishijie', ['mark_ranliao']],
+])('links %s to the marks used by its effects', async (id, targets) => {
+  const wrapper = preview(id)
+  try {
+    for (const button of wrapper.findAll('button')) await button.trigger('click')
+    expect(wrapper.emitted('mark') ?? []).toEqual(targets.map(target => [target]))
   } finally {
     wrapper.unmount()
   }
@@ -99,7 +141,6 @@ it.each([
   expect(rows.length).toBeGreaterThan(0)
   const game = useGameDataStore(createPinia())
   if (rows === base) {
-    const { data } = JSON.parse(readFileSync(join(root, 'packs/base/dist/content.json'), 'utf8'))
     game.skillParameterCatalog = readSkillParameterCatalog(data)
   }
   const parameters = game.descriptionParameters
@@ -133,14 +174,13 @@ beforeEach(async () => {
 afterEach(() => setServerContentText(null))
 
 it('renders official skill thresholds and the power cap from the active profile', () => {
-  const { data } = JSON.parse(readFileSync(join(root, 'packs/base/dist/content.json'), 'utf8'))
   const game = useGameDataStore(createPinia())
   game.skillParameterCatalog = readSkillParameterCatalog(data)
   function text(id: string) {
-    const row = base.find(row => row.id === id && row.language === 'zh-CN')!
-    return formatRichDescription(row.text, row.language, descriptionValues(game.descriptionParameters.get(id)!)).join(
-      '',
-    )
+    const wrapper = preview(id, game.descriptionParameters.get(id))
+    const text = wrapper.text()
+    wrapper.unmount()
+    return text
   }
   expect(text('skill_yutubaibashi')).toContain('超过500的部分作为固定伤害')
   expect(text('skill_dongqipenshe')).toBe('附加自身最大体力超过500的部分作为威力')
@@ -154,7 +194,6 @@ it('renders official skill thresholds and the power cap from the active profile'
 
 it('resolves the shipped environment labels from locales with gameplay-only catalog records', () => {
   const dist = join(root, 'packs/base/dist')
-  const { data } = JSON.parse(readFileSync(join(dist, 'content.json'), 'utf8'))
   const manifest = JSON.parse(readFileSync(join(dist, 'presentation.json'), 'utf8'))
   const catalog = buildDisplayCatalog(data)
   const locales = buildDisplayLocales([{ namespace: '', manifest }], {}, catalog)
@@ -187,13 +226,12 @@ it('resolves the shipped environment labels from locales with gameplay-only cata
 })
 
 it('previews actual official skill styling and mark values in the workbench', async () => {
-  const wrapper = mount(AuthorDescription, {
-    props: { text: official('skill_ruodiangongji'), language: 'zh-CN', context: {} },
-  })
+  const wrapper = preview('skill_ruodiangongji')
   try {
     expect(wrapper.find('[role="status"]').exists()).toBe(false)
     expect(wrapper.text()).toBe('暴击率增加5% 使对手获得1个弱点记号')
-    expect(wrapper.find('span').exists()).toBe(true)
+    await wrapper.get('button').trigger('click')
+    expect(wrapper.emitted('mark')).toEqual([['mark_ruodianjihao']])
     await wrapper.setProps({ text: official('mark_liuxie'), context: { mark: { stack: 12 } } })
     expect(wrapper.text()).toBe('回合结束时受到12点伤害')
     await wrapper.setProps({ context: {} })
@@ -250,11 +288,14 @@ it.each([
   ['skill_shandiandashe', '每次连击10%', '10%使对手麻痹'],
   ['skill_tianleiji', '每次连击10%', '10%使对手昏迷'],
   ['skill_dianshanleiming', '每次连击10%', '10%使对手麻痹'],
-])('renders both multihit rules for %s', (id, segmented, combined) => {
-  const row = base.find(row => row.id === id && row.language === 'zh-CN')!
-  const text = (combineMultihitPower: boolean) =>
-    formatRichDescription(row.text, row.language, { combineMultihitPower }).join('')
-  expect(text(false)).toContain(segmented)
-  expect(text(true)).toContain(combined)
-  expect(text(true)).not.toContain('每次')
+])('renders both multihit rules for %s', async (id, segmented, combined) => {
+  const wrapper = preview(id, { combineMultihitPower: false })
+  try {
+    expect(wrapper.text()).toContain(segmented)
+    await wrapper.setProps({ context: { combineMultihitPower: true } })
+    expect(wrapper.text()).toContain(combined)
+    expect(wrapper.text()).not.toContain('每次')
+  } finally {
+    wrapper.unmount()
+  }
 })

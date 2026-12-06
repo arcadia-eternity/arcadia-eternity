@@ -299,11 +299,13 @@ export function useBattleLogFormatter() {
       }
       case BattleMessageType.Transform: {
         const data = msg.data as BattleMessageData[typeof BattleMessageType.Transform]
-        switch (data.targetType) {
-          case 'pet':
-            content = `${getPetName(data.target as petId)} 变身为 ${data.target}`
-            break
+        if (data.targetType === 'pet') {
+          const species = i18next.t(`${data.toBase}.name`, { ns: 'species', defaultValue: data.toBase })
+          content = `${getPetName(data.target as petId)}变身为${species}`
+        } else if (data.targetType === 'skill') {
+          content = `${getSkillName(data.fromBase as baseSkillId)}变为${getSkillName(data.toBase as baseSkillId)}`
         }
+        break
       }
       case BattleMessageType.TransformEnd: {
         const data = msg.data as BattleMessageData[typeof BattleMessageType.TransformEnd]

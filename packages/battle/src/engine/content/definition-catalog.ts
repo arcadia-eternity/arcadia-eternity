@@ -139,6 +139,14 @@ export function createContentCatalog(
     getSkill: id => required(skills, 'skill', id),
     getSpecies: id => required(species, 'species', id),
   } satisfies PrototypeLookup
+  const teamLookup = {
+    ...lookup,
+    getSpecies(id) {
+      const definition = lookup.getSpecies(id)
+      if (definition.battleOnly) throw new Error(`${id} 只能在战斗中变身获得`)
+      return definition
+    },
+  } satisfies PrototypeLookup
   for (const { definition } of markEntries) add(marks, 'mark', MarkParser.parse({ ...definition, effect: [] }, lookup))
   const skillIds = new Set<string>()
   for (const { definition } of skillEntries) {
@@ -260,7 +268,7 @@ export function createContentCatalog(
     skills: Object.freeze([...skills.values()]),
     species: Object.freeze([...species.values()]),
     parametersFor: (id: string) => effectParameters.get(id),
-    parsePlayer: (raw: unknown) => PlayerParser.parse(raw, lookup),
+    parsePlayer: (raw: unknown) => PlayerParser.parse(raw, teamLookup),
     /** Validate the whole creation batch before allocating any domain instances. */
     parsePlayers(
       raw: readonly unknown[],
@@ -275,13 +283,16 @@ export function createContentCatalog(
           if (options.enhancementActive === false) delete pet.enhancement
           else if (pet.enhancement) lookup.getEnhancement(pet.enhancement)
           lookup.getNature(pet.nature)
-          lookup.getSpecies(pet.species as Parameters<PrototypeLookup['getSpecies']>[0])
+          teamLookup.getSpecies(pet.species as Parameters<PrototypeLookup['getSpecies']>[0])
           for (const skill of pet.skills) lookup.getSkill(skill as Parameters<PrototypeLookup['getSkill']>[0])
           if (pet.ability) lookup.getMark(pet.ability as Parameters<PrototypeLookup['getMark']>[0])
           if (pet.emblem) lookup.getMark(pet.emblem as Parameters<PrototypeLookup['getMark']>[0])
         }
       return players.map(player =>
-        PlayerParser.parse(player, lookup, { ai: ai.has(player.id), individualValueMax: options.individualValueMax }),
+        PlayerParser.parse(player, teamLookup, {
+          ai: ai.has(player.id),
+          individualValueMax: options.individualValueMax,
+        }),
       )
     },
     createBattle(playerA: Player, playerB: Player, options?: BattleOptions): Battle {
@@ -304,6 +315,7 @@ export function createContentCatalog(
           config,
         )
         battle.lookupSkill = id => required(skills, 'skill', id)
+        battle.lookupSpecies = id => required(species, 'species', id)
         installed.set(battle, token)
         return battle
       } catch (error) {

@@ -569,6 +569,10 @@ groups:
     species:
       - pet_nangua
       - pet_nanguaguai
+  - id: sadan
+    species:
+      - pet_sadan
+      - pet_baozousadan
 relations:
   - from: pet_dilan
     to: pet_didilan

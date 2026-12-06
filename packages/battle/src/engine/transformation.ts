@@ -349,10 +349,11 @@ export class TransformationSystem {
   ): void {
     if (target instanceof Pet) {
       const petStrategy = strategy as TransformationStrategy<PetEntity, PetPrototype, EntityType.Pet>
-      currentHpRatio = target.stat.maxHp > 0 ? target.currentHp / target.stat.maxHp : 0
+      const previousMaxHp = target.stat.maxHp
+      currentHpRatio = previousMaxHp > 0 ? target.currentHp / previousMaxHp : 0
       petStrategy.performTransformation(target, newBase as PetPrototype, effectHandlingStrategy)
       // 恢复HP比例
-      if (currentHpRatio !== undefined) {
+      if (target.stat.maxHp !== previousMaxHp) {
         const newCurrentHp = Math.floor(target.stat.maxHp * currentHpRatio)
         target.currentHp = newCurrentHp
         if (newCurrentHp === 0) target.isAlive = false

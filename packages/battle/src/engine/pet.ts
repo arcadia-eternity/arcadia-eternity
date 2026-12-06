@@ -30,6 +30,7 @@ import type { Emitter } from 'mitt'
 export interface Species extends Prototype {
   id: speciesId //约定:id为原中文名的拼音拼写
   num: number //用于原游戏内的序号
+  battleOnly?: boolean
   element: Element
   baseStats: StatOutBattle
   genderRatio: [number, number] | null
@@ -141,13 +142,13 @@ export class Pet implements OwnedEntity, Instance {
     throw new Error('Invalid StatType')
   }
 
-  private calculateStatWithoutHp(type: StatTypeWithoutHp): number {
+  calculateStatWithoutHp(type: StatTypeWithoutHp, effort = this.evs[type]): number {
     return trainingStat(
       type,
       this.base.baseStats[type],
       this.level,
       this.ivs[type],
-      this.evs[type],
+      effort,
       (this.natureMultipliers ?? NatureMap[this.nature as Nature])[type],
       this.owner?.battle?.enhancementActive ? this.enhancementBonus?.[type] : 0,
     )

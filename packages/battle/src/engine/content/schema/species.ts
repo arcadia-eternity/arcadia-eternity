@@ -10,6 +10,7 @@ const LearnableSkillSchema = z.object({
 export const SpeciesSchema = z.object({
   id: z.string().min(1),
   num: z.number(),
+  battleOnly: z.boolean().optional(),
   element: ElementSchema,
   baseStats: z.object({
     hp: z.number(),

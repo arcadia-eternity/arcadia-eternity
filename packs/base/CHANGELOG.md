@@ -1,5 +1,18 @@
 # Changelog
 
+## [6.4.0](https://github.com/arcadia-eternity/arcadia-eternity/compare/data-pack-base-v6.3.0...data-pack-base-v6.4.0) (2026-12-06)
+
+
+### ✨ Features
+
+* **battle:** restore Satan and its battle-only berserk form ([1811540](https://github.com/arcadia-eternity/arcadia-eternity/commit/1811540e9b0d86e476e2b128a36b5104bf36b904))
+
+
+### 🐛 Bug Fixes
+
+* **base:** link specific marks in battle descriptions and reserve markName for generic terms ([0b0fab8](https://github.com/arcadia-eternity/arcadia-eternity/commit/0b0fab86bf1da87dfda5e2f3605d13d5a663112f))
+* **base:** unify rich text and mark references in Chinese battle descriptions ([9ad3a0d](https://github.com/arcadia-eternity/arcadia-eternity/commit/9ad3a0d791ddd3950655e3e03dc566c9d4d6fa10))
+
 ## [6.3.0](https://github.com/arcadia-eternity/arcadia-eternity/compare/data-pack-base-v6.2.1...data-pack-base-v6.3.0) (2026-12-06)
 
 

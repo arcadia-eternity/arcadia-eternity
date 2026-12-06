@@ -1,0 +1,133 @@
+# yaml-language-server: $schema=../../../../../packages/schema/schema/species.schema.json
+- id: pet_sadan
+  num: 496
+  element: Mystery
+  baseStats:
+    hp: 180
+    atk: 187
+    spa: 172
+    def: 160
+    spd: 160
+    spe: 171
+  genderRatio: [0, 10]
+  heightRange: [123, 128]
+  weightRange: [53, 58]
+  learnable_skills:
+    - skill_id: skill_shenpan_jiangtefang
+      level: 1
+      hidden: false
+    - skill_id: skill_daonian
+      level: 4
+      hidden: false
+    - skill_id: skill_moxin
+      level: 7
+      hidden: false
+    - skill_id: skill_siwangzhaohuan
+      level: 12
+      hidden: false
+    - skill_id: skill_yuwangzhiyi
+      level: 18
+      hidden: false
+    - skill_id: skill_baoshizhixin
+      level: 24
+      hidden: false
+    - skill_id: skill_tanlanzhiyi
+      level: 26
+      hidden: false
+    - skill_id: skill_xuruozhiyi
+      level: 31
+      hidden: false
+    - skill_id: skill_kuangbaozhiyi
+      level: 36
+      hidden: false
+    - skill_id: skill_dujizhiyi
+      level: 41
+      hidden: false
+    - skill_id: skill_aomanzhiyi
+      level: 46
+      hidden: false
+    - skill_id: skill_mingzhiyinian
+      level: 52
+      hidden: false
+    - skill_id: skill_liuyimotianshan
+      level: 60
+      hidden: false
+    - skill_id: skill_mingwangxuanpan
+      level: 60
+      hidden: true
+    - skill_id: skill_shenyuanchanhui
+      level: 60
+      hidden: true
+    - skill_id: skill_lianyuhaojie
+      level: 60
+      hidden: true
+    - skill_id: skill_mingwangmieshi
+      level: 60
+      hidden: true
+  ability: [mark_ability_shuangming]
+  emblem: [mark_emblem_mingbian]
+- id: pet_baozousadan
+  num: 497
+  battleOnly: true
+  element: Mystery
+  baseStats:
+    hp: 180
+    atk: 187
+    spa: 172
+    def: 160
+    spd: 160
+    spe: 171
+  genderRatio: [0, 10]
+  heightRange: [123, 128]
+  weightRange: [53, 58]
+  learnable_skills:
+    - skill_id: skill_shenpan_jiangtefang
+      level: 1
+      hidden: false
+    - skill_id: skill_daonian
+      level: 4
+      hidden: false
+    - skill_id: skill_moxin
+      level: 7
+      hidden: false
+    - skill_id: skill_siwangzhaohuan
+      level: 12
+      hidden: false
+    - skill_id: skill_yuwangzhiyi
+      level: 18
+      hidden: false
+    - skill_id: skill_baoshizhixin
+      level: 24
+      hidden: false
+    - skill_id: skill_tanlanzhiyi
+      level: 26
+      hidden: false
+    - skill_id: skill_xuruozhiyi
+      level: 31
+      hidden: false
+    - skill_id: skill_kuangbaozhiyi
+      level: 36
+      hidden: false
+    - skill_id: skill_dujizhiyi
+      level: 41
+      hidden: false
+    - skill_id: skill_aomanzhiyi
+      level: 46
+      hidden: false
+    - skill_id: skill_mingzhiyinian
+      level: 52
+      hidden: false
+    - skill_id: skill_liuyimotianshan
+      level: 60
+      hidden: false
+    - skill_id: skill_mingwangxuanpan
+      level: 60
+      hidden: true
+    - skill_id: skill_shenyuanchanhui
+      level: 60
+      hidden: true
+    - skill_id: skill_lianyuhaojie
+      level: 60
+      hidden: true
+  ability: [mark_ability_shuangming]
+  emblem: []

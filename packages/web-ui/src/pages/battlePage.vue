@@ -25,7 +25,7 @@ import { useBattleAnimations } from '@/composition/useBattleAnimations'
 import { waitForAnimationOperation } from '@/composition/animationTask'
 import { planAnimationMessages } from '@/composition/animationMessageBatch'
 import { AnimationController, type AnimationTask } from '@/composition/animationController'
-import { activeMediaCatalog, mediaEnvironment, peekMediaBytes, readMediaBytes } from '@/services/mediaLoader'
+import { activeMediaCatalog, mediaEnvironment, peekMediaBytes, readMediaBytes, warmMedia } from '@/services/mediaLoader'
 import { battleScene, createMediaPreloader, resetBattleScene } from '@/services/environmentMedia'
 import { useMediaImage } from '@/composition/useMediaImage'
 import { useMobile } from '@/composition/useMobile'
@@ -400,8 +400,7 @@ const opponentPlayer = computed(() => store.opponent)
 const globalMarks = computed(() => store.battleState?.marks ?? [])
 const currentTurn = computed(() => store.battleState?.currentTurn ?? 0)
 
-// 当前正在使用的技能ID跟踪（用于连击伤害累计）
-const currentActiveSkillId = ref<string | null>(null)
+const activeSkill = ref<{ id: string; side: 'left' | 'right'; nextSwfUrl?: string } | null>(null)
 
 const backgroundChoice = Math.random()
 const backgroundSource = computed(() => {
@@ -451,8 +450,14 @@ const rightActiveSpecies = computed(() => {
   return gameDataStore.getSpecies(activePet?.speciesID ?? '')
 })
 
-const leftPetSpriteAsset = computed(() => resolveSpeciesSpriteAsset(leftActiveSpecies.value))
-const rightPetSpriteAsset = computed(() => resolveSpeciesSpriteAsset(rightActiveSpecies.value))
+// A hit can change the caster's species. Keep its movie mounted until the attack finishes.
+type SpriteAsset = ReturnType<typeof resolveSpeciesSpriteAsset>
+const leftPetSpriteAsset = computed<SpriteAsset>(previous =>
+  activeSkill.value?.side === 'left' && previous ? previous : resolveSpeciesSpriteAsset(leftActiveSpecies.value),
+)
+const rightPetSpriteAsset = computed<SpriteAsset>(previous =>
+  activeSkill.value?.side === 'right' && previous ? previous : resolveSpeciesSpriteAsset(rightActiveSpecies.value),
+)
 
 // 侧栏精灵列表
 const leftPlayerPets = computed(() => currentPlayer.value?.team || [])
@@ -1471,15 +1476,25 @@ async function useSkillAnimate(messages: BattleMessage[]): Promise<void> {
   const useSkill = messages.filter(m => m.type === BattleMessageType.SkillUse)[0]
   if (!useSkill) return
 
-  // 设置当前活跃技能ID用于连击伤害跟踪
-  currentActiveSkillId.value = useSkill.data.skill
+  const side = getTargetSide(useSkill.data.user)
+  activeSkill.value = { id: useSkill.data.skill, side }
+
+  // Initialize the caster's next player while its current attack is still on screen.
+  for (const message of messages) {
+    if (message.type !== BattleMessageType.Transform || message.data.targetType !== 'pet') continue
+    const species = gameDataStore.getSpecies(message.data.toBase)
+    if (!species) continue
+    const asset = resolveSpeciesSpriteAsset(species)
+    const portrait = asset.customImageUrl || asset.fallbackImageUrl
+    if (portrait) void warmMedia(portrait, { kind: 'image', signal: execution.signal }).catch(() => {})
+    if (message.data.target === useSkill.data.user) activeSkill.value.nextSwfUrl = asset.customSwfUrl
+  }
 
   await applyAnimationDelta(useSkill, execution)
 
   const baseSkillId = useSkill.data.baseSkill
   const baseSkillData = gameDataStore.getSkill(baseSkillId)
   const category = baseSkillData?.category || Category.Physical
-  const side = getTargetSide(useSkill.data.user)
   let source = petSprites.value[side]
 
   if (!source) {
@@ -1633,6 +1648,11 @@ async function useSkillAnimate(messages: BattleMessage[]): Promise<void> {
 
     await animateCompletePromise
     assertExecution(execution)
+    const nextMovie = source?.nextMovieReady()
+    if (nextMovie) {
+      await waitForAnimationOperation(nextMovie, execution.signal, switchMovieWaitMs).catch(() => {})
+      assertExecution(execution)
+    }
   } finally {
     if (runningExecution === execution && source) source.$el.style.zIndex = ''
 
@@ -1646,7 +1666,7 @@ async function useSkillAnimate(messages: BattleMessage[]): Promise<void> {
     }
 
     // 清除当前活跃技能ID
-    if (runningExecution === execution) currentActiveSkillId.value = null
+    if (runningExecution === execution) activeSkill.value = null
   }
 }
 
@@ -1685,7 +1705,7 @@ async function handleCombatEventMessage(message: CombatEventMessageWithTarget, i
             damageData.damage,
             damageData.effectiveness > 1 ? 'up' : damageData.effectiveness < 1 ? 'down' : 'normal',
             damageData.isCrit,
-            currentActiveSkillId.value || undefined,
+            activeSkill.value?.id,
           )
           break
         }
@@ -1713,7 +1733,7 @@ async function handleCombatEventMessage(message: CombatEventMessageWithTarget, i
           damageData.damage,
           damageData.effectiveness > 1 ? 'up' : damageData.effectiveness < 1 ? 'down' : 'normal',
           damageData.isCrit,
-          currentActiveSkillId.value || undefined,
+          activeSkill.value?.id,
         )
       }
       break
@@ -1928,7 +1948,7 @@ const animatesubscribe = animationQueue
                   resetBattleEffects()
                   stopClimaxScreenShake()
                   restorePetContainers()
-                  currentActiveSkillId.value = null
+                  activeSkill.value = null
                 },
                 { once: true },
               )
@@ -1971,7 +1991,7 @@ const animatesubscribe = animationQueue
                 finalize(() => {
                   if (runningExecution === execution) {
                     restorePetContainers()
-                    currentActiveSkillId.value = null
+                    activeSkill.value = null
                     runningExecution = null
                     animating.value = false
                   }
@@ -2671,6 +2691,7 @@ watch(
                   :image-only="battleRenderer === 'image'"
                   :allow-recovery="!animating"
                   :swf-url="leftPetSpriteAsset.customSwfUrl"
+                  :next-swf-url="activeSkill?.side === 'left' ? activeSkill.nextSwfUrl : undefined"
                   :image-url="leftPetSpriteAsset.customImageUrl"
                   :fallback-image-url="leftPetSpriteAsset.fallbackImageUrl"
                   class="absolute left-0 top-1/2 -translate-y-1/2 pointer-events-none"
@@ -2686,6 +2707,7 @@ watch(
                   :image-only="battleRenderer === 'image'"
                   :allow-recovery="!animating"
                   :swf-url="rightPetSpriteAsset.customSwfUrl"
+                  :next-swf-url="activeSkill?.side === 'right' ? activeSkill.nextSwfUrl : undefined"
                   :image-url="rightPetSpriteAsset.customImageUrl"
                   :fallback-image-url="rightPetSpriteAsset.fallbackImageUrl"
                   :reverse="true"

@@ -877,3 +877,9 @@ pet_nangua:
 pet_nanguaguai:
   name: 南瓜怪
   description: 口中喷吐着邪恶的鬼火，是万圣节不可或缺的恐怖嘉宾。
+pet_sadan:
+  name: 撒旦
+  description: 撒旦就是冥王！
+pet_baozousadan:
+  name: 暴走撒旦
+  description: ''

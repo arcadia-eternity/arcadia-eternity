@@ -72,6 +72,12 @@ export const generatedInstantLiteralEffects = defineEffects({
     when: selfUsesSkill,
     apply: targets.ownerPet.apply(ops.addRage(25)),
   },
+  effect_skill_add_rage_30: {
+    triggers: [EffectTrigger.OnHit],
+    priority: 0,
+    when: selfUsesSkill,
+    apply: targets.ownerPet.apply(ops.addRage(30)),
+  },
   effect_skill_add_rage_30_hit_or_miss: {
     triggers: [EffectTrigger.OnHit, EffectTrigger.OnMiss],
     priority: 0,

@@ -10,6 +10,7 @@ import { z } from 'zod'
 const id = z.string().min(1).max(256)
 export interface LearnsetSpecies {
   id: string
+  battleOnly?: boolean
   learnable_skills: readonly { skill_id: string; level: number }[]
   enhancementBranches?: readonly string[]
   ability?: readonly (string | { id: string })[]
@@ -137,6 +138,7 @@ export function assertLearningChoices(
     assertNatureChoice(rules, pet.nature, natureById, species)
     const definition = species()
     if (!definition || !Array.isArray(definition.learnable_skills)) throw new Error('缺少物种学习表 ' + pet.species)
+    if (definition.battleOnly) throw new Error('该形态只能在战斗中变身获得')
     if (pet.enhancement && rules?.mechanics?.enhancement?.mode === 'active') {
       const stage = stageById(pet.enhancement) as { branch: string } | undefined
       if (!stage) throw new Error('缺少强化阶段 ' + pet.enhancement)

@@ -13,6 +13,7 @@ export const LearnableSkillSchema = z.object({
 export const SpeciesSchema = z.object({
   id: z.string().min(1),
   num: z.number().default(0),
+  battleOnly: z.boolean().optional(),
   presentation: ContentPresentationSchema.optional(),
   element: ElementSchema,
   baseStats: withUIHint(

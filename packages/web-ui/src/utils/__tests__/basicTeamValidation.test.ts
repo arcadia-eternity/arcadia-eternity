@@ -31,6 +31,14 @@ describe('basic friend-room team validation', () => {
     expect(validateBasicTeam([pet], content)).toEqual([])
     expect(pet).toEqual(original)
   })
+  it('rejects a saved battle-only form even when the environment allows the species', () => {
+    const errors = validateBasicTeam([pet], {
+      ...content,
+      rules: { schemaVersion: 2, allow: { species: [pet.species] } },
+      getSpecies: id => ({ ...content.getSpecies(id), battleOnly: true }),
+    })
+    expect(errors).toEqual([expect.stringContaining('只能在战斗中变身获得')])
+  })
   it('rejects empty, oversized or malformed teams', () => {
     expect(validateBasicTeam([])).not.toEqual([])
     expect(validateBasicTeam(Array.from({ length: 7 }, () => pet))).not.toEqual([])
