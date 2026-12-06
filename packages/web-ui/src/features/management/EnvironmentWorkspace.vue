@@ -789,6 +789,11 @@ function save() {
                   @update:model-value="value => setMechanics({ allowFaintSwitch: value })"
                 />
                 <EnvironmentBooleanField
+                  label="击破后换宠时选招"
+                  :model-value="document.rules.mechanics?.simultaneousSwitchSkills ?? false"
+                  @update:model-value="value => setMechanics({ simultaneousSwitchSkills: value })"
+                />
+                <EnvironmentBooleanField
                   label="队伍内精灵不重复"
                   :model-value="document.rules.team?.uniqueSpecies ?? false"
                   @update:model-value="setUniqueSpecies"

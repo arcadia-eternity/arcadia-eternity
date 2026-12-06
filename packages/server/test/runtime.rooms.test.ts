@@ -397,3 +397,88 @@ it('restores the authorized seat after reload and only treats the last socket di
   expect(reset.players.every(p => !p.isReady)).toBe(true)
   expect(reset.lastBattleResult?.winner).toBe(b.session.seatId)
 }, 20_000)
+
+it.each([true, false])(
+  'locks knockout actions privately through the room protocol (reward: %s)',
+  async reward => {
+    const {
+      app,
+      users: [a, b],
+    } = await setup()
+    const runtimeId = app.environments.descriptor().id
+    app.environments.setPublication(
+      [
+        {
+          runtimeId,
+          public: true,
+          matchmaking: true,
+          enabled: true,
+          rules: { schemaVersion: 2, mechanics: { simultaneousSwitchSkills: true, allowFaintSwitch: reward } },
+        },
+      ],
+      runtimeId,
+    )
+    const descriptor = app.environments.descriptor(runtimeId)
+    const environment = {
+      environmentId: runtimeId,
+      gameplayRevision: descriptor.gameplayRevision,
+      resourceRevision: descriptor.resourceRevision,
+      protocolVersion: PROTOCOL_VERSION,
+      resourcesReady: true,
+    }
+    const room = await success<{ roomCode: string }>(a.socket, 'createPrivateRoom', {
+      config: { timerConfig: { enabled: true, turnTimeLimit: 60 } },
+    })
+    await success(b.socket, 'joinPrivateRoom', { roomCode: room.roomCode })
+    const team = legalTeam.map(pet => ({ ...pet, skills: ['skill_paida'], level: 100 }))
+    const away = [{ ...team[0], level: 1 }, team[1]]
+    expect(
+      await ack(b.socket, 'togglePrivateRoomReady', {
+        team: away,
+        environment: { ...environment, protocolVersion: PROTOCOL_VERSION - 1 },
+      }),
+    ).toMatchObject({ code: 'CLIENT_PROTOCOL_MISMATCH' })
+    await success(b.socket, 'togglePrivateRoomReady', { team: away, environment })
+    await success(a.socket, 'startPrivateRoomBattle', { hostTeam: team, environment })
+    await success(a.socket, 'ready')
+    await success(b.socket, 'ready')
+    const choices = (socket: Socket) => success<PlayerSelection[]>(socket, 'getAvailableSelection')
+    const submit = (socket: Socket, selection: PlayerSelection, turn: number) =>
+      success(socket, 'submitPlayerSelection', {
+        ...selection,
+        expectedTurn: turn,
+        requestId: selection.player + '-' + turn,
+      })
+    for (const { socket } of [a, b])
+      await submit(
+        socket,
+        (await choices(socket)).find(option => option.type === 'use-skill')!,
+        0,
+      )
+    await expect.poll(async () => (await choices(b.socket))[0]?.type).toBe('switch-skill')
+    const state = await success<BattleState>(a.socket, 'getState')
+    const options = await choices(a.socket)
+    const remote = (await choices(b.socket)).find(option => option.type === 'switch-skill')!
+    expect(remote).toMatchObject({ rage: expect.any(Number) })
+    const lead = state.players[0].team!.find(pet => pet.id === state.players[0].activePet)!
+    const skill = lead.skills![0]
+    const home: PlayerSelection = reward
+      ? { type: 'use-skill', player: state.players[0].id, skill: skill.id, target: skill.target }
+      : options.find(action => action.type === 'switch-pet')!
+    const awayOptions = await choices(b.socket)
+    await submit(a.socket, home, 1)
+    expect(await choices(a.socket)).toEqual([])
+    expect(await choices(b.socket)).toEqual(awayOptions)
+    expect((await success<BattleState>(b.socket, 'getState')).players.map(p => p.activePet)).toEqual(
+      state.players.map(p => p.activePet),
+    )
+    await submit(b.socket, remote, 1)
+    await expect.poll(async () => (await success<BattleState>(a.socket, 'getState')).currentTurn).toBe(2)
+    const after = await success<BattleState>(a.socket, 'getState')
+    expect(after.players.map(p => p.activePet)).toEqual([
+      home.type === 'switch-pet' ? home.pet : lead.id,
+      remote.type === 'switch-skill' && remote.pet,
+    ])
+  },
+  30_000,
+)

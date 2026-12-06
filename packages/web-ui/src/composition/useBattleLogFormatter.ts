@@ -64,6 +64,13 @@ const RAGE_REASON_MAP: Record<string, string> = {
   'passive-effect': '被动效果',
 }
 
+const skillFailReasons: Record<BattleMessageData[BattleMessageType.SkillUseFail]['reason'], string> = {
+  no_rage: '怒气不足',
+  invalid_target: '目标无效',
+  faint: '精灵已倒下',
+  disabled: '技能受限',
+}
+
 // 未命中原因
 const MISS_REASON_MAP: Record<string, string> = {
   'accuracy-check': '命中判定失败',
@@ -209,7 +216,11 @@ export function useBattleLogFormatter() {
       }
       case BattleMessageType.SkillUseFail: {
         const data = msg.data as BattleMessageData[typeof BattleMessageType.SkillUseFail]
-        content = `${getPetName(data.user)} 无法使用技能：${i18next.t(`battle:skillFailReason.${data.reason}`, { defaultValue: data.reason })}`
+        const skill = battleStore.getSkillInfo(data.skill)
+        const reason = i18next.t(`battle:skillFailReason.${data.reason}`, {
+          defaultValue: skillFailReasons[data.reason],
+        })
+        content = `${getPetName(data.user)} 无法使用${skill ? getSkillName(skill.baseId) : '技能'}（${reason}）`
         break
       }
       case BattleMessageType.SkillUseEnd: {

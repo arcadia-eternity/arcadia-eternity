@@ -56,6 +56,7 @@ import {
   type TeamSelectionAction,
   BattlePhase,
   resolveTeamSelectionConfig,
+  staySkillAction,
   type petId,
   type playerId,
   type PetMessage,
@@ -321,7 +322,22 @@ const turnActions = computed(() =>
     : [],
 )
 const battleActionsReady = computed(() => turnActions.value.length > 0)
-const waitAction = computed(() => turnActions.value.find(action => action.type === 'do-nothing'))
+const switchSkills = computed(() => turnActions.value.filter(action => action.type === 'switch-skill'))
+const draftPet = ref<petId>()
+const plan = computed(() => switchSkills.value.find(action => action.pet === draftPet.value))
+const waitAction = computed(() =>
+  turnActions.value.find(
+    action =>
+      action.type === 'do-nothing' ||
+      (action.type === 'switch-skill' && action.pet === draftPet.value && action.skill === null),
+  ),
+)
+const skillAction = (id: string) =>
+  turnActions.value.find(
+    action =>
+      (action.type === 'use-skill' || (action.type === 'switch-skill' && action.pet === draftPet.value)) &&
+      action.skill === id,
+  )
 
 // 团队选择相关计算属性
 const currentPlayerTeam = computed(() => {
@@ -529,9 +545,9 @@ watch(
 )
 
 const availableSkills = computed<SkillMessage[]>(() => {
-  if (!currentPlayer.value?.activePet) return []
+  if (!currentPlayer.value?.activePet || (switchSkills.value.length && !plan.value)) return []
 
-  const petId = currentPlayer.value.activePet
+  const petId = draftPet.value ?? currentPlayer.value.activePet
   const skills = store.getPetById(petId)?.skills?.filter(skill => !skill.isUnknown) ?? []
 
   // 初始化或更新技能顺序缓存
@@ -660,12 +676,21 @@ const getTypeEffectiveness = (skill: SkillMessage) => {
 }
 
 const handleSkillClick = (skillId: string) => {
-  const action = turnActions.value.find(a => a.type === 'use-skill' && a.skill === skillId)
-  if (action) store.sendplayerSelection(action)
+  const action = skillAction(skillId)
+  if (action?.type === 'switch-skill' && currentPlayer.value) {
+    const activePet = store.getPetById(currentPlayer.value.activePet)
+    store.sendplayerSelection(staySkillAction(action, activePet) ?? action)
+  } else if (action) store.sendplayerSelection(action)
   panelState.value = PanelState.SKILLS
 }
 
 const handlePetSelect = (petId: string) => {
+  const choice = switchSkills.value.find(action => action.pet === petId)
+  if (choice) {
+    draftPet.value = choice.pet
+    panelState.value = PanelState.SKILLS
+    return
+  }
   // 优先尝试正常的精灵切换
   const switchAction = turnActions.value.find(a => a.type === 'switch-pet' && a.pet === petId)
   if (switchAction) {
@@ -827,11 +852,11 @@ const battleResult = computed(() => {
 })
 
 const isSkillAvailable = (skillId: skillId) => {
-  return turnActions.value.some(a => a.type === 'use-skill' && a.skill === skillId)
+  return !!skillAction(skillId)
 }
 
 const isPetSwitchable = (petId: petId) => {
-  return turnActions.value.some(a => a.type === 'switch-pet' && a.pet === petId)
+  return turnActions.value.some(a => (a.type === 'switch-pet' || a.type === 'switch-skill') && a.pet === petId)
 }
 
 // 检查精灵是否可以被选择（包括击破奖励回合的当前在场精灵）
@@ -862,6 +887,15 @@ const isSpectatorMode = computed(() => {
   if (spectateParam === 'true') return true
 
   return false
+})
+watch(switchSkills, choices => {
+  if (!choices.length) {
+    draftPet.value = undefined
+    return
+  }
+  if (choices.some(action => action.pet === draftPet.value)) return
+  draftPet.value = choices.find(action => action.pet === store.currentPlayer?.activePet)?.pet
+  panelState.value = draftPet.value ? PanelState.SKILLS : PanelState.PETS
 })
 
 const finishedReport = computed(() => {
@@ -2746,6 +2780,7 @@ watch(
           v-if="battlePresentationReady && !isReplayMode"
           :panel="panelState"
           :skills="availableSkills"
+          :switch-preview="plan && { name: store.getPetById(plan.pet)?.name ?? '', rage: plan.rage }"
           :pets="currentPlayer?.team || []"
           :waiting="isWaitingForOpponent"
           :spectator="isSpectatorMode"

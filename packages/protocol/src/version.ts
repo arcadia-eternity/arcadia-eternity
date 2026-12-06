@@ -1,2 +1,2 @@
 /** Compatibility of online sessions, room environments and their public content. */
-export const PROTOCOL_VERSION = 3
+export const PROTOCOL_VERSION = 4

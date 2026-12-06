@@ -16,6 +16,7 @@ import i18next from 'i18next'
 
 defineProps<{
   panel: 'skills' | 'pets'
+  switchPreview?: { name: string; rage?: number }
   skills: SkillMessage[]
   pets: PetMessage[]
   waiting: boolean
@@ -51,7 +52,13 @@ const settings = useGameSettingStore()
         <button class="battle-control" :aria-pressed="panel === 'pets'" @click="$emit('panel', 'pets')">
           <BattleGlyph name="switch" />{{ i18next.t('switch', { ns: 'battle' }) }}
         </button>
-        <span class="battle-dock__waiting" role="status">{{ waiting ? '已提交 · 等待对手' : '选择下一步行动' }}</span>
+        <span v-if="switchPreview && panel === 'skills'" class="battle-dock__waiting" role="status">
+          {{ switchPreview.name }} ·
+          {{ switchPreview.rage === undefined ? '怒气待结算' : `预计 ${switchPreview.rage} 怒气` }}
+        </span>
+        <span v-else class="battle-dock__waiting" role="status">{{
+          waiting ? '已提交 · 等待对手' : '选择下一步行动'
+        }}</span>
       </div>
       <span v-else class="battle-dock__waiting">观战模式</span>
       <div class="battle-dock__tools">

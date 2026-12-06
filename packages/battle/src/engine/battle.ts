@@ -9,11 +9,14 @@ import {
   EffectTrigger,
   type Events,
   type PlayerSelection,
+  type SwitchSkillSelection,
+  staySkillAction,
   type petId,
   type playerId,
   type skillId,
   type TimerConfig,
 } from '@arcadia-eternity/const'
+import type { KnockoutAction } from './phase/switchSkill'
 import { publicBattleMessage } from './messageVisibility'
 import { ExecutionBudget } from './execution/budget'
 import { GameRng, type BattleRandomSample } from './rng'
@@ -23,7 +26,7 @@ import { Context, DamageContext, UseSkillContext, type AllContext, type TriggerC
 import { type EffectContainer } from './effect'
 import { type MarkInstance } from './mark'
 import { Pet } from './pet'
-import { Player } from './player'
+import { Player, sameSelection } from './player'
 import { BaseSkill, SkillInstance } from './skill'
 import { AttributeSystem } from './attributeSystem'
 import * as jsondiffpatch from 'jsondiffpatch'
@@ -77,6 +80,10 @@ export class Battle extends Context {
   public readonly elementMultipliers?: Record<string, Record<string, number>>
   public readonly individualValueMax: number
   public readonly enhancementActive: boolean
+  public simultaneousSwitchSkills: boolean
+  /** Cached seat-private options for this particular knockout window. */
+  public switchSkillOptions?: KnockoutAction[]
+  public lockedSwitchSkills?: KnockoutAction[]
   public allowFaintSwitch: boolean
   public showHidden: boolean
 
@@ -145,6 +152,7 @@ export class Battle extends Context {
       elementMultipliers?: Record<string, Record<string, number>>
       individualValueMax?: number
       enhancementActive?: boolean
+      simultaneousSwitchSkills?: boolean
       allowFaintSwitch?: boolean
       rngSeed?: number | string
       rng?: BattleRng
@@ -162,6 +170,7 @@ export class Battle extends Context {
     this.elementMultipliers = options?.elementMultipliers
     this.individualValueMax = options?.individualValueMax ?? 31
     this.enhancementActive = options?.enhancementActive === true
+    this.simultaneousSwitchSkills = options?.simultaneousSwitchSkills ?? false
     this.allowFaintSwitch = options?.allowFaintSwitch ?? true
     this.showHidden = options?.showHidden ?? false
 
@@ -474,7 +483,7 @@ export class Battle extends Context {
         return false
       }
       const waiting = this.waitingResolvers.switchSelections
-      const required = [...this.pendingForcedSwitches, ...(this.pendingFaintSwitch ? [this.pendingFaintSwitch] : [])]
+      const required = this.switchDecisionPlayers()
       return (
         this.restoredSelection ||
         (!!waiting &&
@@ -484,6 +493,21 @@ export class Battle extends Context {
       )
     }
     return false
+  }
+
+  public canCommitTurnSwitch(player: Player): boolean {
+    return (
+      this.simultaneousSwitchSkills &&
+      !this.allowFaintSwitch &&
+      !this.lockedSwitchSkills &&
+      this.pendingForcedSwitches.length > 0 &&
+      player.activePet.isAlive
+    )
+  }
+
+  public switchDecisionPlayers(): Player[] {
+    if (this.switchSkillOptions) return [this.playerA, this.playerB]
+    return [...this.pendingForcedSwitches, ...(this.pendingFaintSwitch ? [this.pendingFaintSwitch] : [])]
   }
 
   /** Validate the settled switch wait independently of runtime promises before publishing a restored Battle. */
@@ -503,18 +527,65 @@ export class Battle extends Context {
       players.some(player => !player.team.includes(player.activePet) || !player.team.some(pet => pet.isAlive))
     )
       throw new Error('Invalid switch snapshot pending players')
-    const required = [...forced, ...(reward ? [reward] : [])]
+    if (this.simultaneousSwitchSkills && !this.switchSkillOptions && !this.lockedSwitchSkills)
+      throw new Error('Missing combined switch input')
+    if (
+      this.lockedSwitchSkills &&
+      (!this.simultaneousSwitchSkills ||
+        this.switchSkillOptions ||
+        !Array.isArray(this.lockedSwitchSkills) ||
+        this.lockedSwitchSkills.length !== players.length ||
+        players.some(
+          player =>
+            !this.lockedSwitchSkills!.some(
+              plan =>
+                plan.player === player.id &&
+                player.team.some(pet => pet.id === plan.pet) &&
+                (plan.type === 'switch-pet'
+                  ? !this.allowFaintSwitch
+                  : plan.type === 'switch-skill' && (plan.skill === null || this.skillMap.has(plan.skill))),
+            ),
+        ))
+    )
+      throw new Error('Invalid committed switch actions')
+    const required = this.switchDecisionPlayers()
     if (
       !required.length ||
       new Set(required).size !== required.length ||
       (!allowCompletedInput && required.every(player => !!player.selection))
     )
       throw new Error('Invalid switch snapshot input wait')
+    if (this.switchSkillOptions) {
+      const options = this.switchSkillOptions
+      if (
+        !this.simultaneousSwitchSkills ||
+        this.lockedSwitchSkills ||
+        !Array.isArray(options) ||
+        players.some(player => !options.some(option => option.player === player.id)) ||
+        options.some(option => {
+          const player = players.find(p => p.id === option.player)
+          const pet = player?.team.find(p => p.id === option.pet)
+          if (!player || !pet?.isAlive) return true
+          if (option.type === 'switch-pet') return pet === player.activePet || !this.canCommitTurnSwitch(player)
+          return (
+            option.type !== 'switch-skill' ||
+            (pet !== player.activePet && player !== reward && !forced.includes(player)) ||
+            (option.skill !== null && !pet.skills.some(s => s.id === option.skill)) ||
+            (option.rage !== undefined && (!Number.isSafeInteger(option.rage) || option.rage < 0))
+          )
+        })
+      )
+        throw new Error('Invalid combined switch options')
+    }
     for (const player of players) {
       const choice = player.selection
       if (!choice) continue
       if (!required.includes(player) || choice.player !== player.id)
         throw new Error('Invalid switch snapshot selection player')
+      if (this.switchSkillOptions) {
+        if (this.switchSkillOptions.some(option => sameSelection(option, choice))) continue
+        throw new Error('Invalid combined switch selection')
+      }
       if (choice.type === 'do-nothing' && player === reward && !forced.includes(player)) continue
       if (
         choice.type === 'switch-pet' &&
@@ -529,10 +600,7 @@ export class Battle extends Context {
 
   public getPendingSwitchPlayer(): Player | undefined {
     // 查找需要强制更换但还没有做出选择的玩家
-    return (
-      this.pendingForcedSwitches.find(player => !player.selection) ||
-      (this.pendingFaintSwitch && !this.pendingFaintSwitch.selection ? this.pendingFaintSwitch : undefined)
-    )
+    return this.switchDecisionPlayers().find(player => !player.selection)
   }
 
   public clearSelections() {
@@ -550,7 +618,29 @@ export class Battle extends Context {
     const phase = this.phaseManager.getCurrentPhase()
     if (phase instanceof SynchronousPhase) return false
     const player = [this.playerA, this.playerB].find(p => p.id === selection.player)
-    if (!player || !player.canSelect(selection)) return false
+    if (!player) return false
+    if (this.switchSkillOptions && player.selection) return false
+    if (
+      this.simultaneousSwitchSkills &&
+      this.currentPhase === BattlePhase.SwitchPhase &&
+      !this.switchSkillOptions &&
+      !this.lockedSwitchSkills
+    )
+      return false
+    if (this.switchSkillOptions && (selection.type === 'switch-skill' || selection.type === 'use-skill')) {
+      const { skill } = selection
+      const pet = selection.type === 'switch-skill' ? selection.pet : player.activePet.id
+      const option = this.switchSkillOptions.find(
+        (s): s is SwitchSkillSelection =>
+          s.type === 'switch-skill' && s.player === player.id && s.pet === pet && s.skill === skill,
+      )
+      if (!option) return false
+      if (selection.type === 'use-skill') {
+        const direct = staySkillAction(option, player.activePet)
+        if (!direct || selection.target !== direct.target) return false
+      }
+      selection = option
+    } else if (!player.canSelect(selection)) return false
     player.selection = { ...selection }
     this.actionLog.push({
       sequence: this.actionLog.length,
@@ -572,7 +662,14 @@ export class Battle extends Context {
 
   public getAvailableSelection(playerId: playerId): PlayerSelection[] {
     const player = [this.playerA, this.playerB].find(p => p.id === playerId)
-    if (!player) return []
+    if (!player || (this.switchSkillOptions && player.selection)) return []
+    if (
+      this.simultaneousSwitchSkills &&
+      this.currentPhase === BattlePhase.SwitchPhase &&
+      !this.switchSkillOptions &&
+      !this.lockedSwitchSkills
+    )
+      return []
     return player.getAvailableSelection()
   }
 
@@ -715,26 +812,17 @@ export class Battle extends Context {
     for (const resolve of resolvers ?? []) resolve()
   }
 
+  private switchSelectionsReady(players: Player[]): boolean {
+    return players.every(player => {
+      const type = player.selection?.type
+      if (this.switchSkillOptions) return type === 'switch-skill' || type === 'switch-pet'
+      return type === 'switch-pet' || (player === this.pendingFaintSwitch && type === 'do-nothing')
+    })
+  }
+
   public async waitForSwitchSelections(players: Player[]): Promise<void> {
     this.assertRunning()
-    // Check if already ready
-    // 对于强制更换，必须选择switch-pet
-    // 对于击破奖励更换，可以选择switch-pet或do-nothing
-    const allReady = players.every(player => {
-      if (!player.selection) return false
-
-      // 如果是强制更换的玩家，必须选择switch-pet
-      if (this.pendingForcedSwitches.includes(player)) {
-        return player.selection.type === 'switch-pet'
-      }
-
-      // 如果是击破奖励更换的玩家，可以选择switch-pet或do-nothing
-      if (this.pendingFaintSwitch === player) {
-        return player.selection.type === 'switch-pet' || player.selection.type === 'do-nothing'
-      }
-
-      return false
-    })
+    const allReady = this.switchSelectionsReady(players)
 
     if (allReady) {
       return
@@ -782,22 +870,7 @@ export class Battle extends Context {
     if (this.waitingResolvers.switchSelections) {
       const { players, resolve } = this.waitingResolvers.switchSelections
 
-      // 使用与waitForSwitchSelections相同的逻辑检查是否所有玩家都准备好了
-      const allReady = players.every(player => {
-        if (!player.selection) return false
-
-        // 如果是强制更换的玩家，必须选择switch-pet
-        if (this.pendingForcedSwitches.includes(player)) {
-          return player.selection.type === 'switch-pet'
-        }
-
-        // 如果是击破奖励更换的玩家，可以选择switch-pet或do-nothing
-        if (this.pendingFaintSwitch === player) {
-          return player.selection.type === 'switch-pet' || player.selection.type === 'do-nothing'
-        }
-
-        return false
-      })
+      const allReady = this.switchSelectionsReady(players)
 
       if (allReady) {
         this.waitingResolvers.switchSelections = undefined

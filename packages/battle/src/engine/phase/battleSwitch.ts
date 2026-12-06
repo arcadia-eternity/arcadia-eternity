@@ -1,8 +1,9 @@
-import { BattleMessageType, type SwitchPetSelection } from '@arcadia-eternity/const'
+import { BattleMessageType } from '@arcadia-eternity/const'
 import { InteractivePhase } from './base'
 import { SwitchPetContext, Context } from '../context'
 import { SwitchPetPhase } from './switch'
 import { DetermineSelectionsPhase } from './selection'
+import { prepareSwitchSkills } from './switchSkill'
 import type { Battle } from '../battle'
 
 /**
@@ -85,32 +86,34 @@ export class BattleSwitchPhase extends InteractivePhase<BattleSwitchContext> {
 
   private async handleInitialSwitchPhase(restored = false): Promise<void> {
     // 收集所有需要更换的玩家
-    const playersNeedingSwitch = [...this.battle.pendingForcedSwitches]
-    if (this.battle.pendingFaintSwitch) {
-      playersNeedingSwitch.push(this.battle.pendingFaintSwitch)
+    const battle = this.battle
+    const combined = battle.simultaneousSwitchSkills && !battle.lockedSwitchSkills
+    if (combined && !restored) {
+      battle.switchSkillOptions = prepareSwitchSkills(battle)
+      battle.assertRunning()
+      if (battle.isBattleEnded()) return
     }
-
-    // 如果没有玩家需要更换，直接返回
-    if (playersNeedingSwitch.length === 0) {
-      return
-    }
-
+    const playersNeedingSwitch = battle.switchDecisionPlayers()
     if (restored) this.battle.timerManager.activateRestoredState()
     else {
-      for (const player of playersNeedingSwitch) {
-        this.battle.phaseManager.run(new DetermineSelectionsPhase(this.battle, player))
-      }
+      if (!combined)
+        for (const player of playersNeedingSwitch) {
+          this.battle.phaseManager.run(new DetermineSelectionsPhase(this.battle, player))
+        }
       this.battle.timerManager.startSwitchPhase(playersNeedingSwitch.map(player => player.id))
     }
 
     // 发送更换请求消息
-    if (!restored && this.battle.pendingForcedSwitches.length > 0) {
+    if (!restored && combined) {
+      battle.emitMessage(BattleMessageType.TurnAction, { player: playersNeedingSwitch.map(player => player.id) })
+    }
+    if (!restored && !combined && this.battle.pendingForcedSwitches.length > 0) {
       this.battle.emitMessage(BattleMessageType.ForcedSwitch, {
         player: this.battle.pendingForcedSwitches.map(p => p.id),
       })
     }
 
-    if (!restored && this.battle.pendingFaintSwitch) {
+    if (!restored && !combined && this.battle.pendingFaintSwitch) {
       this.battle.emitMessage(BattleMessageType.FaintSwitch, {
         player: this.battle.pendingFaintSwitch.id,
       })
@@ -123,9 +126,25 @@ export class BattleSwitchPhase extends InteractivePhase<BattleSwitchContext> {
     if (this.battle.isBattleEnded()) return
     this.battle.timerManager.finishDecisionPhase()
     // 执行所有更换操作
-    for (const player of playersNeedingSwitch) {
-      if (player.selection?.type === 'switch-pet') {
-        const selectionPet = this.battle.getPetByID((player.selection as SwitchPetSelection).pet)
+    if (combined) {
+      battle.lockedSwitchSkills = playersNeedingSwitch.map(player => {
+        if (player.selection?.type !== 'switch-skill' && player.selection?.type !== 'switch-pet')
+          throw new Error('Missing committed switch action')
+        return player.selection
+      })
+      battle.switchSkillOptions = undefined
+    }
+    // Preserve the normal forced-before-reward replacement order.
+    const order = combined
+      ? [
+          ...battle.pendingForcedSwitches,
+          ...playersNeedingSwitch.filter(p => !battle.pendingForcedSwitches.includes(p)),
+        ]
+      : playersNeedingSwitch
+    for (const player of order) {
+      // A paid switch is scheduled as this player's action in TurnPhase.
+      if ((!combined && player.selection?.type === 'switch-pet') || player.selection?.type === 'switch-skill') {
+        const selectionPet = this.battle.getPetByID(player.selection.pet)
         this.battle.phaseManager.run(new SwitchPetPhase(new SwitchPetContext(this.battle, player, selectionPet)))
       }
       player.selection = null

@@ -432,3 +432,54 @@ test('consecutive browser battles reuse one Worker and start with independent ba
   expect(result.samples[3]).toMatchObject({ active: 1, preparing: 0, idle: 0, queued: 0, workers: 1 })
   expect(result.samples[4]).toMatchObject({ active: 0, preparing: 0, idle: 1, queued: 0, workers: 1 })
 })
+
+for (const [actor, petName, skillId, skillName] of [
+  ['lead', '休罗斯', 'skill_dixiulazhinu', '迪休拉之怒'],
+  ['reserve', '迪兰特', 'skill_wujindaxuanwo', '无尽大漩涡'],
+  ['paid switch', '迪兰特', null, null],
+] as const) {
+  test(`knockout switch resolves the committed action for the ${actor}`, async ({ page }) => {
+    test.setTimeout(90_000)
+    await prepareLocalBattle(page, 0, {
+      schemaVersion: 2,
+      mechanics: { simultaneousSwitchSkills: true, allowFaintSwitch: actor !== 'paid switch' },
+    })
+    await page.goto('/local-battle')
+    await page.getByPlaceholder('留空使用随机种子').fill('208')
+    await page.getByRole('button', { name: '开始本地对战', exact: true }).click()
+    const dock = page.getByTestId('battle-command-dock')
+    const attack = dock.getByTestId('skill-button').filter({ hasText: '奋力突破' })
+    await expect(attack).toBeEnabled()
+    await page.getByLabel('动效模式', { exact: true }).selectOption('reduced')
+    await page.getByRole('button', { name: '训练', exact: true }).click()
+    const hp = page.getByRole('slider', { name: '对手宠物血量' })
+    await expect(hp).toBeEnabled()
+    await hp.press('Home')
+    const meter = page.locator('[data-battle-status="right"]').getByRole('meter', { name: '生命值' })
+    await expect(meter).toHaveAttribute('aria-valuenow', '0')
+    await hp.press('ArrowRight')
+    await expect(meter).toHaveAttribute('aria-valuenow', '1')
+    await page.getByRole('button', { name: '关闭训练面板' }).click()
+    await attack.click()
+    await expect(dock.getByRole('status')).toContainText(/预计 \d+ 怒气/)
+    const active = page.locator('[data-battle-status="left"]')
+    await expect(active.getByText('休罗斯', { exact: true })).toBeVisible()
+    if (actor !== 'lead') {
+      await dock.locator('.battle-dock__tabs button').nth(1).click()
+      await dock.getByRole('button', { name: petName, exact: true }).click()
+    }
+    if (actor === 'paid switch') {
+      await expect(active.getByText(petName, { exact: true })).toBeVisible()
+      await expect(dock.getByRole('status')).not.toContainText('预计')
+      return
+    }
+    await expect(dock.getByRole('status')).toContainText(petName)
+    await expect(active.getByText('休罗斯', { exact: true })).toBeVisible()
+    const climax = dock.locator(`[data-skill-base-id="${skillId}"]`)
+    await expect(climax).toBeEnabled()
+    await climax.click()
+    await expect(dock.getByTestId('battle-log-list')).toContainText(`无法使用${skillName}（怒气不足）`)
+    await expect(active.getByText(petName, { exact: true })).toBeVisible()
+    await expect(dock.getByRole('status')).not.toContainText('预计')
+  })
+}

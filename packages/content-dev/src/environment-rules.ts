@@ -66,6 +66,7 @@ const capabilityFields = {
   'battle.type-chart.v1': (rules: EnvironmentRules) => rules.matchups,
   'battle.timer.v1': (rules: EnvironmentRules) => rules.mechanics?.timer,
   'battle.team-selection.v1': (rules: EnvironmentRules) => rules.mechanics?.teamSelection,
+  'battle.switch-skills.v1': (rules: EnvironmentRules) => rules.mechanics?.simultaneousSwitchSkills !== undefined,
   'battle.faint-switch.v1': (rules: EnvironmentRules) => rules.mechanics?.allowFaintSwitch !== undefined,
 }
 export const environmentCapabilities = Object.freeze(['rules.composition.v1', ...Object.keys(capabilityFields)])

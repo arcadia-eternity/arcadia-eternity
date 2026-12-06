@@ -4,6 +4,10 @@ import { ContextPhase } from './base'
 import { SwitchPetContext, TurnContext, RageContext } from '../context'
 import { MarkSwitchOutPhase } from './MarkSwitchOutPhase'
 
+export function baseRageAfterSwitch(rage: number): number {
+  return Number((BigInt(rage) * 4n) / 5n)
+}
+
 export class SwitchPetPhase extends ContextPhase<SwitchPetContext> {
   protected executeOperation(): void {
     const context = this.event
@@ -48,7 +52,7 @@ export class SwitchPetPhase extends ContextPhase<SwitchPetContext> {
 
     // Reduce rage to 80% after switching
     const rage = player.currentRage
-    const loss = rage - Number((BigInt(rage) * 4n) / 5n)
+    const loss = rage - baseRageAfterSwitch(rage)
     if (loss > 0) {
       changeRage(new RageContext(context, player, 'switch', 'reduce', loss))
     }

@@ -2,6 +2,7 @@ import { BattlePhase } from '@arcadia-eternity/const'
 import { InteractivePhase } from './base'
 import { BattleSwitchPhase } from './battleSwitch'
 import { SelectionPhase } from './selection'
+import { applyLockedSwitchSkills } from './switchSkill'
 import { TurnPhase } from './turn'
 import type { Battle } from '../battle'
 import type { Context } from '../context'
@@ -48,7 +49,11 @@ export class BattleLoopPhase extends InteractivePhase<Context> {
 
         // Phase 2: Collect player actions
         battle.currentPhase = BattlePhase.SelectionPhase
-        await battle.phaseManager.runAsync(new SelectionPhase(battle))
+        if (battle.lockedSwitchSkills) {
+          applyLockedSwitchSkills(battle, battle.lockedSwitchSkills)
+        } else {
+          await battle.phaseManager.runAsync(new SelectionPhase(battle))
+        }
 
         battle.assertRunning()
         if (battle.isBattleEnded()) break

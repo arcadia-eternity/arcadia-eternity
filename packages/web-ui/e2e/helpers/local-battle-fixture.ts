@@ -34,11 +34,25 @@ function mediaFixture(url: string) {
 }
 
 /** Keep runtime smoke tests independent of the remote scene CDN while exercising normal integrity checks. */
-export async function prepareLocalBattle(page: Page, portraitDelayMs = 0) {
+export async function prepareLocalBattle(
+  page: Page,
+  portraitDelayMs = 0,
+  rules?: import('@arcadia-eternity/protocol').EnvironmentRules,
+) {
   await page.addInitScript(() => localStorage.setItem('gameSetting.battleRenderer', '"image"'))
   await page.route('**/environment/catalog.json', async route => {
     const response = await route.fetch()
     const catalog = await response.json()
+    if (rules) {
+      const { digestJson, environmentVersion } = await import('@arcadia-eternity/pack-loader/native')
+      catalog.rules = rules
+      catalog.gameplayRevision = await digestJson({
+        runtime: catalog.runtimeIdentity,
+        material: catalog.runtimeRevision,
+        rules,
+      })
+      catalog.environmentVersion = environmentVersion(catalog.gameplayRevision, catalog.presentationRevision)
+    }
     for (const resource of catalog.resources) {
       if (cdnMedia.test(resource.source)) resource.sha256 = mediaFixture(resource.source).sha256
     }

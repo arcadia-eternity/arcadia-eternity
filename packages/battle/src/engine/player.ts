@@ -20,11 +20,13 @@ import * as jsondiffpatch from 'jsondiffpatch'
 import type { Emitter } from 'mitt'
 import { initializePlayerRelations } from './values/relations'
 
-function sameSelection(option: PlayerSelection, selection: PlayerSelection): boolean {
+export function sameSelection(option: PlayerSelection, selection: PlayerSelection): boolean {
   if (option.player !== selection.player || option.type !== selection.type) return false
   switch (option.type) {
     case 'use-skill':
       return selection.type === 'use-skill' && option.skill === selection.skill && option.target === selection.target
+    case 'switch-skill':
+      return selection.type === 'switch-skill' && option.pet === selection.pet && option.skill === selection.skill
     case 'switch-pet':
       return selection.type === 'switch-pet' && option.pet === selection.pet
     case 'team-selection':
@@ -135,6 +137,8 @@ export class Player {
   }
 
   public getAvailableSelection(): PlayerSelection[] {
+    if (this.battle?.switchSkillOptions)
+      return this.battle.switchSkillOptions.filter(option => option.player === this.id).map(option => ({ ...option }))
     const base = this.getSelectionCandidates()
     const disabled = this.disabledSelections
     if (!disabled?.length || !base.length) return base
@@ -171,6 +175,8 @@ export class Player {
         ]
       }
 
+      if (this.battle.canCommitTurnSwitch(this)) return this.getAvailableSwitch()
+
       // 如果在更换阶段但不需要更换，返回空数组（等待其他玩家完成更换）
       return []
     }
@@ -178,7 +184,8 @@ export class Player {
     if (this.battle.currentPhase !== BattlePhase.SelectionPhase) return []
 
     // 正常选择阶段：技能、换宠、投降
-    const skillSelection = this.getAvailableSkills()
+    // Committed moves check their real rage cost in SkillPhase, after faster actions and cost modifiers.
+    const skillSelection = this.getAvailableSkills(!!this.battle.lockedSwitchSkills)
     const switchSelection = this.getAvailableSwitch()
     const actions: PlayerSelection[] = [...skillSelection, ...switchSelection]
     if (skillSelection.length == 0)
@@ -193,11 +200,9 @@ export class Player {
     return actions
   }
 
-  public getAvailableSkills(): UseSkillSelection[] {
+  public getAvailableSkills(ignoreRage = false): UseSkillSelection[] {
     return this.activePet.skills
-      .filter(
-        skill => skill.rage <= this.currentRage, // 怒气足够
-      )
+      .filter(skill => ignoreRage || skill.rage <= this.currentRage)
       .map(
         skill =>
           ({
@@ -221,6 +226,10 @@ export class Player {
         pet: pet.id,
         player: this.id,
       }))
+  }
+
+  public isSelectionDisabled(selection: PlayerSelection): boolean {
+    return this.disabledSelections?.some(option => sameSelection(option, selection)) ?? false
   }
 
   public canSelect(selection: PlayerSelection): boolean {
@@ -273,7 +282,10 @@ export class AIPlayer extends Player {
   }
 
   private handleBattleMessage(message: BattleMessage) {
-    if (message.type === BattleMessageType.TurnAction && this.battle?.currentPhase === BattlePhase.SelectionPhase) {
+    if (
+      message.type === BattleMessageType.TurnAction &&
+      (this.battle?.currentPhase === BattlePhase.SelectionPhase || this.battle?.switchSkillOptions)
+    ) {
       this.decisionPending = true
       this.processAIDecision()
       return
