@@ -18,7 +18,7 @@ const timeFormat = new Intl.DateTimeFormat('zh-CN', {
 
 export const formatDate = (value?: string) => (value ? dateFormat.format(new Date(value)) : '')
 export const formatTime = (value?: string) => (value ? timeFormat.format(new Date(value)) : '')
-export const kindLabel = (kind: string) => (kind === 'environment' ? '环境' : '内容包')
+export const kindLabel = (kind: string) => (kind === 'environment' ? '环境' : kind === 'skin' ? '皮肤' : '内容包')
 /** `official` is shown as a badge, so it is not repeated as a tag. */
 export const visibleTags = (project: WorkshopProject) => project.tags.filter(tag => tag.toLowerCase() !== 'official')
 
@@ -50,7 +50,7 @@ export function workshopCoverPath(project: WorkshopProject) {
   return undefined
 }
 
-function releaseArtUrl(project: WorkshopProject, release: WorkshopVersion | undefined, file: string) {
+export function releaseArtUrl(project: WorkshopProject, release: WorkshopVersion | undefined, file: string) {
   if (!release || !isExactVersion(release.version)) return undefined
   const path = workshopCoverPath(project)
   if (!path) return undefined

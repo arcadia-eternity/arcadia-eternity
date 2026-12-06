@@ -1,10 +1,5 @@
 import { readResourceBytes } from '../packages/web-ui/src/services/resourceTransport.ts'
-import {
-  inspectMedia,
-  mediaKindForMime,
-  mediaMimeForFile,
-  mediaLimits,
-} from '../packages/web-ui/shared/media-formats.mjs'
+import { inspectMedia, mediaKindForMime, mediaMimeForFile, mediaLimits } from '@arcadia-eternity/schema'
 import { readContentSources } from '../packages/content-dev/src/lib/content.ts'
 import { createHash } from 'node:crypto'
 import { mkdir, readFile, rename, writeFile } from 'node:fs/promises'

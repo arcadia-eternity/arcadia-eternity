@@ -1,4 +1,4 @@
-import { mediaMimeForFile } from '../shared/media-formats.mjs'
+import { mediaMimeForFile } from '@arcadia-eternity/schema'
 import { app, BrowserWindow, Menu, shell, ipcMain, dialog, session, nativeImage } from 'electron'
 import type { ContextMenuParams, IpcMainInvokeEvent, MenuItemConstructorOptions, WebContents } from 'electron'
 import { createRequire } from 'node:module'
@@ -492,10 +492,10 @@ function getWorkshop() {
       listPackages: async () => (await getContentLibrary().list()).packages,
       updateOfficialPackage: version => updateOfficialContent({ expectedVersion: version }),
       installPackage: (spec, verify) => getContentLibrary().installNpm(spec, false, verify),
-      installEnvironment: (spec, environmentId, verify, verifyGraph) =>
+      installEnvironment: (spec, environmentId, verify, verifyGraph, verifySkin) =>
         getLocalEnvironments().installRecipe(
           { kind: 'npm', spec },
-          { ...(environmentId && { environmentId }), allowDownload: true, verify, verifyGraph },
+          { ...(environmentId && { environmentId }), allowDownload: true, verify, verifyGraph, verifySkin },
         ),
     },
   })
@@ -1149,7 +1149,10 @@ function setupIpcHandlers() {
                 title: '导入素材到当前内容包',
                 properties: ['openFile'],
                 filters: [
-                  { name: '图片、音频与动画', extensions: ['png', 'jpg', 'jpeg', 'webp', 'mp3', 'ogg', 'swf'] },
+                  {
+                    name: '图片、音频与动画',
+                    extensions: ['png', 'jpg', 'jpeg', 'webp', 'mp3', 'ogg', 'swf', 'bundle', 'unity3d', 'assetbundle'],
+                  },
                 ],
               })
               requireLocalBattleCaller(event)

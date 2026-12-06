@@ -19,7 +19,7 @@ export function requireClientRange(source) {
     throw Error('发行内容包必须在 package.json 的 engines.arcadia 声明有效的客户端版本范围')
 }
 
-export function releasePayload(source, included, presentation) {
+export function releasePayload(source, included, presentation, skins) {
   if (!source.arcadia?.projectId || !source.arcadia.namespace || !source.arcadia.content || !valid(source.version))
     throw Error('发行包需要有效版本、projectId、namespace 和内容入口')
   if (typeof source.license !== 'string' || !source.license.trim()) throw Error('请先设置 package.json 的 license')
@@ -32,6 +32,7 @@ export function releasePayload(source, included, presentation) {
     'type',
     'engines',
     'arcadia',
+    'arcadiaSkins',
     'dependencies',
     'optionalDependencies',
     'peerDependencies',
@@ -71,7 +72,11 @@ export function releasePayload(source, included, presentation) {
   )
   if (WORKSHOP_COVER_THUMB_FILE && files.has(WORKSHOP_COVER_FILE) && includedFiles.has(WORKSHOP_COVER_THUMB_FILE))
     files.add(WORKSHOP_COVER_THUMB_FILE)
+  if (source.arcadiaSkins !== undefined && (source.arcadiaSkins !== 'skins.json' || !skins))
+    throw Error('发行包缺少皮肤清单')
   for (const file of [
+    source.arcadiaSkins,
+    ...(skins?.resources ?? []).filter(resource => resource.kind === 'file').map(resource => resource.source),
     arcadia.content,
     arcadia.presentation,
     arcadia.catalog,

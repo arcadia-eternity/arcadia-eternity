@@ -1,4 +1,9 @@
-import type { ContentPresentation, PresentationManifest, ResourceReference } from '@arcadia-eternity/schema'
+import {
+  mapPresentationResources,
+  type ContentPresentation,
+  type PresentationManifest,
+  type ResourceReference,
+} from '@arcadia-eternity/schema'
 
 /** Join display metadata only at a UI boundary; gameplay records remain resource-free. */
 export function presentationIndex(manifests: readonly PresentationManifest[] = []) {
@@ -15,16 +20,7 @@ export function presentationIndex(manifests: readonly PresentationManifest[] = [
       const { id: _id, target, ...slots } = binding
       const key = `${target.kind}:${target.id}`
       if (result.has(key)) throw new Error(`Duplicate presentation target: ${key}`)
-      const presentation: ContentPresentation = {}
-      for (const slot of ['icon', 'portrait', 'cry', 'sfx', 'vfx', 'background', 'music'] as const)
-        if (slots[slot]) presentation[slot] = resolve(slots[slot])
-      if (slots.battle)
-        presentation.battle = {
-          renderer: slots.battle.renderer,
-          source: resolve(slots.battle.source),
-          ...(slots.battle.fallback ? { fallback: resolve(slots.battle.fallback) } : {}),
-        }
-      result.set(key, presentation)
+      result.set(key, mapPresentationResources(slots, resolve))
     }
   }
   return result

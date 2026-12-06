@@ -1,6 +1,7 @@
+import { SkinDependenciesSchema } from '@arcadia-eternity/schema'
+import { readStandaloneSkin, validateSkinRelease } from './skin-project.ts'
 import { lstat, mkdir, readFile, readdir, rm, writeFile } from 'node:fs/promises'
 import { join, posix } from 'node:path'
-import { Readable } from 'node:stream'
 import { execFile } from 'node:child_process'
 import { mkdtemp } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
@@ -18,7 +19,7 @@ import {
   type WorkshopVersionLister,
 } from '@arcadia-eternity/pack-loader/workshop'
 import { gitVersionLister, resolveNpmInvocation } from '@arcadia-eternity/pack-loader/node'
-import { tarFiles } from './managed-sources.ts'
+import { tarFileMap } from './managed-sources.ts'
 import { errorMessage, isRecord } from './types.ts'
 import { contentError } from './workspace-materials.ts'
 
@@ -26,7 +27,7 @@ const exec = promisify(execFile)
 const installScripts = ['preinstall', 'install', 'postinstall']
 // npm prepares Git dependencies: any of these makes it install devDependencies and build before packing.
 const gitPrepareScripts = [...installScripts, 'prepare', 'prepack', 'build']
-const projectGroups = { package: 'packages', environment: 'environments' } as const
+const projectGroups = { package: 'packages', environment: 'environments', skin: 'skins' } as const
 const groupNames = new Set<string>(Object.values(projectGroups))
 
 /** Repository path for a validated declaration submitted to the official registry. */
@@ -66,7 +67,7 @@ async function registryProjectFiles(directory: string) {
       if (entry.name.endsWith('.json')) files.push(path)
     }
   }
-  // Preserve the flat reader's lexicographic filename order across both kinds.
+  // Preserve the flat reader's lexicographic filename order across project kinds.
   return files.sort((left, right) => {
     const a = posix.basename(left)
     const b = posix.basename(right)
@@ -181,15 +182,27 @@ export function npmReleaseReader(registry = 'https://registry.npmjs.org/'): Rele
       })
       const archive = (await readdir(directory)).find(file => file.endsWith('.tgz'))
       if (!archive) throw contentError('WORKSHOP_RELEASE_MISSING')
-      const files = await tarFiles(Readable.from([await readFile(join(directory, archive))]), {
+      const files = await tarFileMap(join(directory, archive), {
         signal,
         maxBytes: 256 * 1024 * 1024,
         maxFiles: 50_000,
         timeoutMs: 120_000,
       })
-      const manifest = files.find(file => file.name === 'package/package.json')
+      const manifest = files.get('package/package.json')
       if (!manifest) throw contentError('WORKSHOP_RELEASE_INVALID', 'package.json is missing')
-      return JSON.parse(manifest.bytes.toString('utf8'))
+      const metadata = JSON.parse(manifest.toString('utf8'))
+      if (metadata.arcadiaSkins !== undefined) {
+        await validateSkinRelease(files, metadata, { name: project.name, version })
+      }
+      if (metadata.arcadiaSkinDependencies !== undefined) {
+        for (const [name, spec] of Object.entries(SkinDependenciesSchema.parse(metadata.arcadiaSkinDependencies))) {
+          if (!spec.startsWith('file:')) continue
+          const candidate = files.get('package/' + spec.slice(5))
+          if (!candidate) throw contentError('WORKSHOP_RELEASE_INVALID', 'Missing skin dependency: ' + name)
+          await readStandaloneSkin(candidate, name, signal)
+        }
+      }
+      return metadata
     } finally {
       await rm(directory, { recursive: true, force: true })
     }
@@ -212,7 +225,21 @@ export function checkReleaseManifest(
         ? 'Release commits cannot declare install or build scripts'
         : 'Releases cannot declare install scripts',
     )
-  if (project.kind === 'package') {
+  if (manifest.arcadiaSkins !== undefined && manifest.arcadiaSkins !== 'skins.json')
+    throw contentError('WORKSHOP_KIND_MISMATCH')
+  if (
+    manifest.arcadiaSkinDependencies !== undefined &&
+    (project.kind !== 'environment' || !SkinDependenciesSchema.safeParse(manifest.arcadiaSkinDependencies).success)
+  )
+    throw contentError('WORKSHOP_DEPENDENCY_INVALID', 'Invalid arcadiaSkinDependencies')
+  if (project.kind === 'skin') {
+    if (
+      manifest.arcadiaSkins !== 'skins.json' ||
+      manifest.arcadia !== undefined ||
+      manifest.arcadiaEnvironment !== undefined
+    )
+      throw contentError('WORKSHOP_KIND_MISMATCH', 'Skin packages require arcadiaSkins: skins.json')
+  } else if (project.kind === 'package') {
     if (!isRecord(manifest.arcadia) || manifest.arcadiaEnvironment !== undefined)
       throw contentError('WORKSHOP_KIND_MISMATCH', 'Content packages need an arcadia declaration')
     if (manifest.arcadia.effects && !manifest.arcadia.effectArtifact)

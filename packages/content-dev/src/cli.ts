@@ -16,6 +16,16 @@ function run(file: string, arguments_: string[]) {
     )
   })
 }
+async function checkSkins(manifest: Record<string, unknown>) {
+  if (manifest.arcadiaSkinDependencies !== undefined) {
+    const { SkinDependenciesSchema } = await import('@arcadia-eternity/schema')
+    SkinDependenciesSchema.parse(manifest.arcadiaSkinDependencies)
+  }
+  if (manifest.arcadiaSkins !== undefined) {
+    const { buildSkinProject } = await import('./skin-project.ts')
+    await buildSkinProject(process.cwd(), false)
+  }
+}
 async function data(check = false) {
   await run(process.execPath, [siblingModulePath('build-content'), ...(check ? ['--check'] : [])])
 }
@@ -36,6 +46,7 @@ async function build() {
 }
 try {
   if (!command || command === '--help' || command === '-h') console.log(help)
+  else if (command === 'skin') await (await import('./skin-project.ts')).skinCli(args)
   else if (command === 'commands') await commandsCli(args)
   else if (command === 'desktop') await (await import('./desktop-cli.ts')).desktopCli(args)
   else if (command === 'registry') await (await import('./registry-cli.ts')).registryCli(args)
@@ -68,9 +79,10 @@ try {
       await import('./demo.ts')
     } else if (command === 'preview') await (await import('./preview.ts')).previewCommand()
     else if (command === 'pack') {
-      const standalone = await checkStandaloneEnvironment(command)
+      const manifest = JSON.parse(await readFile('package.json', 'utf8'))
+      const standalone = await checkStandaloneEnvironment(command, manifest)
       const release = args[0] === '--release'
-      if (!standalone) await build()
+      if (!standalone && (manifest.arcadia || !manifest.arcadiaSkins)) await build()
       const { packBuiltProject, packEnvironmentProject } = await import('./pack-project.ts')
       const packed = standalone
         ? await packEnvironmentProject(process.cwd(), { release })
@@ -84,16 +96,17 @@ try {
     } else if (command === 'check') {
       await data(true)
       await types(true)
-    } else if (command === 'build') await build()
+    } else if (command === 'build') {
+      await build()
+    }
   }
 } catch (error) {
   console.error(errorMessage(error))
   process.exitCode = 1
 }
 
-async function checkStandaloneEnvironment(operation: string) {
-  const text = await readFile('package.json', 'utf8')
-  const manifest = JSON.parse(text)
+async function checkStandaloneEnvironment(operation: string, input?: Record<string, unknown>) {
+  const manifest = input ?? JSON.parse(await readFile('package.json', 'utf8'))
   if (manifest.arcadia || !Object.hasOwn(manifest, 'arcadiaEnvironment')) return false
   if (operation === 'pack') return true
   if (operation !== 'check')
@@ -105,5 +118,6 @@ async function checkStandaloneEnvironment(operation: string) {
   const document = environmentProjectDocument(manifest)
   assertEnvironmentRequirements(document.requires)
   previewEnvironmentRules(document.rules)
+  await checkSkins(manifest)
   return true
 }

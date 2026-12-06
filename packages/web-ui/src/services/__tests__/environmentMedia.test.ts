@@ -2,6 +2,7 @@ import { Blob as NodeBlob } from 'node:buffer'
 import { afterEach, expect, it, vi } from 'vitest'
 import { sha256Hex } from '@arcadia-eternity/const'
 import { setServerContentText } from '@/i18n/serverContent'
+import { registerPackageMedia } from '../mediaRegistry'
 import { registerOwnedResource } from '../resourceTransport'
 import {
   battleUiUrl,
@@ -26,6 +27,28 @@ afterEach(() => {
   vi.unstubAllGlobals()
   vi.restoreAllMocks()
 })
+it('resolves independent packages with different pins for one URL through the shared media cache', async () => {
+  const first = Uint8Array.of(31, 33, 35)
+  const second = Uint8Array.of(21, 23, 25)
+  const install = (scope: string, bytes: Uint8Array) =>
+    registerPackageMedia(scope, [{ id: 'sprite', kind: 'http', source: cdn, sha256: sha256Hex(bytes) }])
+  const a = install('spring', first)
+  const b = install('winter', second)
+  const request = vi.fn().mockResolvedValueOnce(new Response(first)).mockResolvedValueOnce(new Response(second))
+  vi.stubGlobal('fetch', request)
+  try {
+    expect(await readMediaBytes(a.urls.get('sprite')!)).toEqual(first)
+    expect(await readMediaBytes(b.urls.get('sprite')!)).toEqual(second)
+    expect(
+      await readMediaBytes(url, env('identical', [{ id: 'same', source: url, sha256: sha256Hex(first) }])),
+    ).toEqual(first)
+    expect(request).toHaveBeenCalledTimes(2)
+  } finally {
+    a.release()
+    b.release()
+  }
+})
+
 it('uses identical package bytes for another server and URL, and prevents stale capability reads', async () => {
   const bytes = Uint8Array.of(70, 87, 83)
   const sha256 = sha256Hex(bytes)

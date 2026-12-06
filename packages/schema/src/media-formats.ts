@@ -1,5 +1,11 @@
 // Shared by the renderer, Electron host and offline asset builder.
-export const mediaLimits = Object.freeze({ image: 64 * 1024 * 1024, audio: 16 * 1024 * 1024, swf: 16 * 1024 * 1024 })
+export type MediaKind = 'image' | 'audio' | 'swf' | 'unity'
+export const mediaLimits: Readonly<Record<MediaKind, number>> = Object.freeze({
+  image: 64 * 1024 * 1024,
+  audio: 16 * 1024 * 1024,
+  swf: 16 * 1024 * 1024,
+  unity: 16 * 1024 * 1024,
+})
 const maxExpandedSwf = 64 * 1024 * 1024
 const pngSignature = [137, 80, 78, 71, 13, 10, 26, 10]
 const fileTypes = new Map(
@@ -11,20 +17,35 @@ const fileTypes = new Map(
     mp3: 'audio/mpeg',
     ogg: 'audio/ogg',
     swf: 'application/x-shockwave-flash',
+    bundle: 'application/vnd.unity',
+    unity3d: 'application/vnd.unity',
+    assetbundle: 'application/vnd.unity',
   }),
 )
 const supportedTypes = new Set(fileTypes.values())
-export function mediaMimeForFile(file) {
-  const extension = /\.([^.\/]+)$/.exec(file.split(/[?#]/, 1)[0])?.[1]
-  return fileTypes.get(extension?.toLowerCase())
+export const mediaMimeTypes = [...supportedTypes]
+export function mediaMimeForFile(file: string) {
+  const extension = /\.([^./]+)$/.exec(file.split(/[?#]/, 1)[0])?.[1]
+  return fileTypes.get(extension?.toLowerCase() ?? '')
 }
-export function mediaKindForMime(mime) {
-  if (!supportedTypes.has(mime)) return undefined
+export function mediaKindForMime(mime?: string): MediaKind | undefined {
+  if (!mime || !supportedTypes.has(mime)) return undefined
+  if (mime === 'application/vnd.unity') return 'unity'
   if (mime === 'application/x-shockwave-flash') return 'swf'
   return mime.startsWith('image/') ? 'image' : 'audio'
 }
-export function mediaKindForResource({ kind, mime, source, tags }) {
-  if (kind === 'image' || kind === 'audio' || kind === 'swf') return kind
+export function mediaKindForResource({
+  kind,
+  mime,
+  source,
+  tags,
+}: {
+  kind?: string
+  mime?: string
+  source: string
+  tags?: readonly string[]
+}): MediaKind | undefined {
+  if (kind === 'image' || kind === 'audio' || kind === 'swf' || kind === 'unity') return kind
   return (
     mediaKindForMime(mime) ??
     (tags?.includes('music')
@@ -35,12 +56,12 @@ export function mediaKindForResource({ kind, mime, source, tags }) {
   )
 }
 /** Inspect image signatures and declared dimensions before handing bytes to the browser decoder. */
-function imageMime(bytes) {
+function imageMime(bytes: Uint8Array) {
   const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength)
   let width = 0,
     height = 0,
     mime = ''
-  const ascii = (start, length) => String.fromCharCode(...bytes.subarray(start, start + length))
+  const ascii = (start: number, length: number) => String.fromCharCode(...bytes.subarray(start, start + length))
   if (bytes.length >= 24 && pngSignature.every((byte, i) => bytes[i] === byte) && ascii(12, 4) === 'IHDR') {
     width = view.getUint32(16)
     height = view.getUint32(20)
@@ -99,7 +120,7 @@ function imageMime(bytes) {
   return mime
 }
 
-function audioMime(bytes) {
+function audioMime(bytes: Uint8Array) {
   const ogg = String.fromCharCode(...bytes.subarray(0, 4)) === 'OggS'
   const mp3 =
     String.fromCharCode(...bytes.subarray(0, 3)) === 'ID3' || (bytes[0] === 0xff && (bytes[1] & 0xe0) === 0xe0)
@@ -107,10 +128,28 @@ function audioMime(bytes) {
   return ogg ? 'audio/ogg' : 'audio/mpeg'
 }
 
-export function inspectMedia(kind, bytes) {
+export function inspectMedia(kind: MediaKind, bytes: Uint8Array) {
   if (!bytes.byteLength || bytes.byteLength > mediaLimits[kind]) throw new Error('资源大小超过限制')
   if (kind === 'image') return imageMime(bytes)
   if (kind === 'audio') return audioMime(bytes)
+  if (kind === 'unity') {
+    if (bytes.length < 48 || String.fromCharCode(...bytes.subarray(0, 8)) !== 'UnityFS\0')
+      throw Error('无效的 UnityFS 资源')
+    const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength)
+    let cursor = 12
+    for (let i = 0; i < 2; i++) {
+      const end = bytes.indexOf(0, cursor)
+      if (end < cursor || end > 256) throw Error('UnityFS 版本无效')
+      cursor = end + 1
+    }
+    if (
+      cursor + 20 > bytes.length ||
+      view.getBigUint64(cursor) !== BigInt(bytes.length) ||
+      view.getUint32(cursor + 12) > 4 * 1024 * 1024
+    )
+      throw Error('UnityFS 长度无效')
+    return 'application/vnd.unity'
+  }
   if (kind !== 'swf') throw new Error('不支持的媒体类型')
   if (bytes.byteLength < 8) throw new Error('SWF file exceeds playback limits')
   const signature = String.fromCharCode(...bytes.subarray(0, 3))
@@ -122,7 +161,7 @@ export function inspectMedia(kind, bytes) {
 }
 
 // Inspect the actual deflate stream before passing a movie to the player.
-export async function validateSwfFile(buffer) {
+export async function validateSwfFile(buffer: ArrayBuffer) {
   if (!(buffer instanceof ArrayBuffer)) throw new Error('Invalid SWF bytes')
   const bytes = new Uint8Array(buffer)
   inspectMedia('swf', bytes)
@@ -141,4 +180,11 @@ export async function validateSwfFile(buffer) {
     await reader.cancel()
   }
   if (size !== expected) throw new Error('SWF expanded size mismatch')
+}
+
+export async function checkPresentationMedia(mime: string, bytes: Uint8Array) {
+  const kind = mediaKindForMime(mime)
+  if (!kind) throw Error('不支持的资源类型：' + mime)
+  if (kind === 'swf') return validateSwfFile(Uint8Array.from(bytes).buffer)
+  if (inspectMedia(kind, bytes) !== mime) throw Error('素材与声明类型不符')
 }

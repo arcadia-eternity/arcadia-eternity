@@ -2,6 +2,7 @@ import { ElSelect, ElOption, ElSelectV2 } from 'element-plus'
 import { mount } from '@vue/test-utils'
 import { describe, expect, it } from 'vitest'
 import RecordForm from '../RecordForm.vue'
+import ChoicePicker from '../ChoicePicker.vue'
 import type { ContentRow, SharedField } from '../types'
 
 const shared = (path: (string | number)[], reason: SharedField['reason'] = 'alias'): SharedField => ({
@@ -187,4 +188,34 @@ it('distinguishes local and dependency references with the same ID and name', as
   } finally {
     wrapper.unmount()
   }
+})
+
+it('keeps the selected Flash adapter and lets Unity models bind a separate material', async () => {
+  const wrapper = form({ id: 'art', battle: { renderer: 'flash-timeline', source: 'old' } }, [], 'species')
+  await wrapper.setProps({
+    section: 'media',
+    assets: [
+      { id: 'movie', source: 'pet.swf', kind: 'swf' },
+      { id: 'mesh', source: 'mesh.bundle', kind: 'unity' },
+      { id: 'atlas', source: 'atlas.bundle', kind: 'unity' },
+    ],
+  })
+  async function choose(label: string, id: string) {
+    const slot = wrapper.findAll('.media-slot').find(row => row.get('strong').text() === label)!
+    await slot
+      .findAll('button')
+      .find(button => button.text().includes('选择已有资源'))!
+      .trigger('click')
+    const picker = slot.getComponent(ChoicePicker)
+    expect(picker.props('options').some(row => row.id === id)).toBe(true)
+    picker.vm.$emit('choose', id)
+    const result = wrapper.emitted('change')!.at(-1)![0] as ContentRow
+    await wrapper.setProps({ record: result })
+    return result.battle
+  }
+  expect(await choose('战斗素材', 'movie')).toEqual({ renderer: 'flash-timeline', source: 'movie' })
+  expect(await choose('战斗素材', 'mesh')).toEqual({ renderer: 'unity-mesh', source: 'mesh' })
+  expect(await choose('Unity 材质', 'atlas')).toEqual({ renderer: 'unity-mesh', source: 'mesh', materials: 'atlas' })
+  expect(await choose('战斗素材', 'movie')).toEqual({ renderer: 'seer2-swf', source: 'movie' })
+  wrapper.unmount()
 })

@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { Blob as NodeBlob } from 'node:buffer'
 import { readBundledRuffleFile, readResourceBytes, registerOwnedResource } from '../resourceTransport'
-import { inspectMedia } from '../../../shared/media-formats.mjs'
+import { inspectMedia } from '@arcadia-eternity/schema'
 
 const OriginalURL = globalThis.URL
 const revokeObjectURL = vi.fn()

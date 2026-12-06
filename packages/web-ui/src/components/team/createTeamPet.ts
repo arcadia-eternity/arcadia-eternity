@@ -3,7 +3,7 @@ import {
   resolveEnvironmentMechanics,
   resolveLearnset,
 } from '@arcadia-eternity/content-sdk/environment-rules'
-import { individualValueSpread, defaultEditorSkillSlots, Gender, Nature } from '@arcadia-eternity/const'
+import { trainingLimits, individualValueSpread, defaultEditorSkillSlots, Gender, Nature } from '@arcadia-eternity/const'
 import type { EnvironmentRules } from '@arcadia-eternity/protocol'
 import type { PetSchemaType, SpeciesSchemaType } from '@arcadia-eternity/schema'
 import { nanoid } from 'nanoid'
@@ -29,10 +29,10 @@ export function startingSkills(data: ReturnType<typeof useGameDataStore>, specie
   return normal.slice(0, slots.normalMax).concat(climax.slice(0, slots.climaxMax))
 }
 
-export function createTeamPet(): PetSchemaType | undefined {
+export function createTeamPet(requested?: string): PetSchemaType | undefined {
   const data = useGameDataStore()
   const candidates = data.teamSpeciesList.filter(species => allowsTeamContent(data.rules, 'species', species.id))
-  const species = candidates.find(species => species.id === 'pet_dilante') ?? candidates[0]
+  const species = requested ? candidates.find(row => row.id === requested) : candidates[0]
   if (!species) return
   const nature =
     data.natures.find(row => row.id === Nature.Modest && row.generation === 1) ??
@@ -41,15 +41,18 @@ export function createTeamPet(): PetSchemaType | undefined {
     )
   if (!nature) return
   const { defaultValue, max } = resolveEnvironmentMechanics(data.rules).individualValues
+  const { level, effort, effortStep, effortTotal } = trainingLimits
+  const focus = Math.floor(Math.min(effort, effortTotal / 2) / effortStep) * effortStep
+  const extra = Math.floor(Math.min(effort, effortTotal - 2 * focus) / effortStep) * effortStep
   return {
     id: nanoid(),
     name: i18next.t(species.id + '.name', { ns: 'species', nsSeparator: false, defaultValue: species.id }),
     species: species.id,
-    level: 100,
-    evs: { hp: 4, atk: 0, def: 0, spa: 252, spd: 0, spe: 252 },
+    level,
+    evs: { hp: extra, atk: 0, def: 0, spa: focus, spd: 0, spe: focus },
     ivs: individualValueSpread(defaultValue),
     ivMax: individualValueSpread(max),
-    skills: startingSkills(data, species, 100),
+    skills: startingSkills(data, species, level),
     gender: species.genderRatio?.[1] ? Gender.Male : species.genderRatio?.[0] ? Gender.Female : Gender.NoGender,
     nature: nature.id,
     ability: species.ability.find(id => allowsTeamContent(data.rules, 'marks', id)),

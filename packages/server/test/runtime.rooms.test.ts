@@ -87,7 +87,7 @@ async function setup(prepare?: (app: ReturnType<typeof createSingleProcessApp>) 
 }
 
 it('serves approved npm environments to code-free clients and pins rooms across updates and retirement', async () => {
-  const fixture = await createNpmFixture()
+  const fixture = await createNpmFixture({ presentation: true, renderer: 'flash-timeline' })
   try {
     let first!: import('@arcadia-eternity/protocol').ServerEnvironmentDescriptor
     const {
@@ -114,6 +114,10 @@ it('serves approved npm environments to code-free clients and pins rooms across 
       await fetch(`${url}/api/v1/environments/${first.id}/content`)
     ).json()) as ServerEnvironmentContent
     expect(display.skills.find(skill => skill.id === 'example-slow:strike')?.power).toBe(40)
+    expect(display.species.find(row => row.id === 'example-slow:pet')?.presentation).toMatchObject({
+      battle: { renderer: 'flash-timeline', source: 'animation', fallback: 'icon' },
+      skills: { 'example-slow:strike': { action: 'attack' } },
+    })
     const publicJson = JSON.stringify({ list, display })
     for (const privateValue of ['createEffects', 'behaviors', 'arcadia-admission', fixture.directory, 'filesDigest'])
       expect(publicJson).not.toContain(privateValue)

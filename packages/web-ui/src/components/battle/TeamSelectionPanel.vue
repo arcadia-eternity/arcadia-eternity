@@ -41,6 +41,7 @@
             @click="togglePetSelection(pet.id)"
           >
             <PetIcon
+              :skin-id="pet.skinId"
               :id="getPetSpeciesID(pet)"
               :species="gameDataStore.getSpecies(pet.speciesID)"
               :isUnknown="pet.isUnknown || false"
@@ -83,6 +84,7 @@
             :class="{ 'w-[100px] min-h-[120px] p-2': isMobile }"
           >
             <PetIcon
+              :skin-id="pet.skinId"
               :id="getPetSpeciesID(pet)"
               :species="gameDataStore.getSpecies(pet.speciesID)"
               :isUnknown="pet.isUnknown || false"

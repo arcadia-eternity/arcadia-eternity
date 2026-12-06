@@ -210,3 +210,34 @@ for (const corruption of [
     expect(() => directory.restore(saved)).toThrow()
     expect(AttributeSystem.getGlobalMemoryStats().totalInstances).toBe(count)
   })
+
+it('keeps cosmetic IDs out of initial combat inputs, hidden views and legacy snapshot requirements', async () => {
+  const make = (skinId?: string) => {
+    const directory = content()
+    const [a, b] = input.teams.map((row, index) =>
+      directory.parsePlayer(index === 0 && skinId ? { ...row, team: row.team.map(pet => ({ ...pet, skinId })) } : row),
+    )
+    const battle = directory.createBattle(a, b, { rngSeed: 201 })
+    battles.push(battle)
+    const system = new LocalBattleSystem(battle, directory)
+    systems.push(system)
+    return { system, a, b }
+  }
+  const key = '@artist/pack#spring'
+  const old = make(),
+    styled = make(key)
+  const legacy = await old.system.createRuntimeSnapshot()
+  expect(JSON.parse(legacy.payload)).not.toHaveProperty('appearances')
+  expect(await styled.system.getInitialFingerprint()).toEqual(await old.system.getInitialFingerprint())
+  const reserve = styled.a.team[1]
+  expect(reserve.toMessage(styled.b.id)).not.toHaveProperty('skinId')
+  expect(reserve.toMessage(styled.a.id).skinId).toBe(key)
+  expect(reserve.toMessage(undefined, true).skinId).toBe(key)
+  const saved = await styled.system.createRuntimeSnapshot()
+  expect(JSON.stringify(JSON.parse(saved.payload).battle)).not.toContain(key)
+  await old.system.cleanup()
+  await styled.system.restoreRuntimeSnapshot(legacy)
+  expect((await styled.system.createRuntimeSnapshot()).payload).not.toContain(key)
+  await styled.system.restoreRuntimeSnapshot(saved)
+  expect(JSON.parse((await styled.system.createRuntimeSnapshot()).payload).appearances[reserve.id]).toBe(key)
+})

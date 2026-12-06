@@ -1,7 +1,7 @@
 import { officialAssetUrl } from '@/utils/officialAssetUrl'
 // src/stores/Resource.ts
 import { defineStore } from 'pinia'
-import type { ContentPresentation, PresentationManifest } from '@arcadia-eternity/schema'
+import { battleMediaKinds, type ContentPresentation, type PresentationManifest } from '@arcadia-eternity/schema'
 import { PackMetadataLoader, presentationIndex } from '@arcadia-eternity/pack-loader/native'
 import { hasPreparedWebEnvironment, readPreparedWebCatalog } from '@/services/preparedWebEnvironment'
 import { applyRuntimeAssetBase, resolveRuntimePackRef } from '@/utils/packRef'
@@ -316,7 +316,8 @@ export const useResourceStore = defineStore('Resource', {
         const kind = key.slice(0, separator),
           id = key.slice(separator + 1)
         if (kind === 'species') {
-          if (presentation.battle?.renderer === 'seer2-swf') layer.petSwf[id] = String(presentation.battle.source)
+          if (presentation.battle && battleMediaKinds[presentation.battle.renderer] === 'swf')
+            layer.petSwf[id] = String(presentation.battle.source)
           if (presentation.cry) layer.petSound[id] = String(presentation.cry)
         } else if (kind === 'marks' && presentation.icon) layer.markImage[id] = String(presentation.icon)
         else if (kind === 'skills' && presentation.sfx) layer.skillSound[id] = String(presentation.sfx)

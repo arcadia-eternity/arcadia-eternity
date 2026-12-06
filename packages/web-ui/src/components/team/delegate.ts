@@ -8,7 +8,7 @@ export interface TeamEditorDelegate {
   name: Readonly<Ref<string>>
   ready: Readonly<Ref<boolean>>
   persist(): void
-  createPet(): PetSchemaType | undefined
+  createPet(species?: string): PetSchemaType | undefined
   removePet(id: string, onRemoved: () => void): void | Promise<void>
   removeLabel?: string
   subtitle?: Readonly<Ref<string>>

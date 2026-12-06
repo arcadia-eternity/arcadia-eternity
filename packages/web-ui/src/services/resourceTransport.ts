@@ -1,5 +1,5 @@
 /** Per-consumer transport. Limits apply to actual streamed bytes, never just HTTP headers. */
-import { mediaLimits } from '../../shared/media-formats.mjs'
+import { mediaLimits } from '@arcadia-eternity/schema'
 export const RESOURCE_MAX_BYTES = mediaLimits.image
 export class ResourceSizeError extends Error {
   constructor() {
@@ -43,6 +43,21 @@ export function registerOwnedResource(blob: Blob): { url: string; release(): voi
   }
 }
 
+export function acquirePackageAssets(assets: Map<string, Blob>) {
+  const owned = new Map<string, ReturnType<typeof registerOwnedResource>>()
+  const release = () => {
+    for (const value of owned.values()) value.release()
+    owned.clear()
+  }
+  try {
+    for (const [key, blob] of assets) owned.set(key, registerOwnedResource(blob))
+    return { resolve: (source: string) => owned.get(source)?.url ?? source, release }
+  } catch (error) {
+    release()
+    throw error
+  }
+}
+
 export function publicHttpUrl(value: string): URL {
   const url = new URL(value, globalThis.location?.href ?? 'http://localhost/')
   if (!['http:', 'https:'].includes(url.protocol) || url.username || url.password || url.hash)
@@ -82,6 +97,11 @@ export async function readResourceBytes(
 // This installed application asset is also available through Electron's local application protocol.
 // Pets show static images until the player is ready, so its files never outrank battle media.
 const playerReadOptions = { idleTimeoutMs: 5 * 60_000, cache: 'default', priority: 'low' } as const
+
+export function readTimelineContainer(signal: AbortSignal) {
+  const url = new URL('./swf/Timeline.swf', import.meta.url)
+  return readBytes(url, { ...playerReadOptions, signal, maxBytes: mediaLimits.swf }, fetch)
+}
 
 export function readBundledSwfContainer(signal: AbortSignal) {
   const url = new URL('../../node_modules/seer2-pet-animator/dist/assets/37f0cd22be23b7c7.swf', import.meta.url)

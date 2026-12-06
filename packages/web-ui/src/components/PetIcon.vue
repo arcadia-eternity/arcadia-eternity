@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { selectedSkin } from '@/services/skins'
 import unknownPet from '@/assets/images/unknown-pet.svg'
 import { officialAssetUrl } from '@/utils/officialAssetUrl'
 import { ref, computed, watch, onMounted } from 'vue'
@@ -7,6 +8,7 @@ import type { SpeciesSchemaType } from '@arcadia-eternity/schema'
 
 const props = withDefaults(
   defineProps<{
+    skinId?: string
     id?: number
     species?: Partial<SpeciesSchemaType>
     reverse?: boolean
@@ -21,10 +23,14 @@ const props = withDefaults(
 
 const imageFailed = ref(false)
 
+const override = computed(() => selectedSkin(props.species?.id, props.skinId)?.icon)
+const broken = ref('')
 const petIconUrl = computed(() =>
-  typeof props.species?.presentation?.icon === 'string'
-    ? officialAssetUrl(props.species.presentation.icon)
-    : unknownPet,
+  override.value && override.value !== broken.value
+    ? override.value
+    : typeof props.species?.presentation?.icon === 'string'
+      ? officialAssetUrl(props.species.presentation.icon)
+      : unknownPet,
 )
 
 const { url: sourceUrl, error: sourceError } = useMediaImage(
@@ -54,14 +60,16 @@ function checkImage() {
   }
   img.onerror = () => {
     if (sourceUrl.value !== expected) return
-    imageFailed.value = true
+    if (override.value && override.value === petIconUrl.value) broken.value = override.value
+    else imageFailed.value = true
   }
 }
 
 onMounted(checkImage)
 watch(sourceUrl, checkImage)
 watch(sourceError, error => {
-  if (error) imageFailed.value = true
+  if (error && override.value && petIconUrl.value === override.value) broken.value = override.value
+  else if (error) imageFailed.value = true
 })
 watch(() => props.isUnknown, checkImage)
 </script>

@@ -163,7 +163,7 @@ export const outputSchemas = {
     projects: z.array(
       z.object({
         id: z.string(),
-        kind: z.enum(['package', 'environment']),
+        kind: z.enum(['package', 'environment', 'skin']),
         name: z.string(),
         source: z.union([z.object({ type: z.literal('git'), url: z.string() }), z.object({ type: z.literal('npm') })]),
         title: z.string(),

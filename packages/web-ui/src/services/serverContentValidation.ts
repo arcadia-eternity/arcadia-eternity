@@ -11,6 +11,7 @@ import { toRaw } from 'vue'
 import { z } from 'zod'
 import {
   contentLocaleIds,
+  BattleRendererSchema,
   isContentLocaleField,
   contentLocaleCollection,
   LearnableSkillSchema,
@@ -248,7 +249,7 @@ export function validateEnvironmentContent(
       'description',
     ])
     for (const item of items) {
-      if (item?.presentation?.battle && !['image', 'seer2-swf'].includes(item.presentation.battle.renderer))
+      if (item?.presentation?.battle && !BattleRendererSchema.safeParse(item.presentation.battle.renderer).success)
         throw new Error('服务器展示能力不兼容')
       if (!item || !identifier(item.id) || seen.has(item.id) || !schema.safeParse(item).success) invalid()
       if (Object.keys(item).some(key => !allowed.has(key))) invalid()

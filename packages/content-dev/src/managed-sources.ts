@@ -157,6 +157,11 @@ async function readBounded(stream: Readable, expectedSize: number, options: Boun
     if (options.signal.aborted) abort()
   })
 }
+export async function tarFileMap(file: string | Readable, options: BoundedOptions) {
+  const files = await tarFiles(file, options)
+  return new Map(files.map(entry => [entry.name, entry.bytes]))
+}
+
 export async function tarFiles(file: string | Readable, options: BoundedOptions): Promise<SourceFile[]> {
   const output = boundedFiles(options)
   await new Promise<void>((resolve, reject) => {

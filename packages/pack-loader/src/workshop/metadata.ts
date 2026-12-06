@@ -3,7 +3,7 @@ import { fail } from './encoding'
 export const WORKSHOP_SPEC = 2
 export const INDEX_MAX_BYTES = 8 * 1024 * 1024
 
-export type WorkshopKind = 'package' | 'environment'
+export type WorkshopKind = 'package' | 'environment' | 'skin'
 
 /**
  * Where a project's versions come from. Git sources publish versions as `v<version>` tags on a release branch;
@@ -123,7 +123,8 @@ export function parseProject(value: unknown, path = 'project'): WorkshopProject 
     ['license', 'homepage'],
   )
   if (typeof item.id !== 'string' || !projectIdPattern.test(item.id)) fail('WORKSHOP_METADATA_INVALID', path + '.id')
-  if (item.kind !== 'package' && item.kind !== 'environment') fail('WORKSHOP_METADATA_INVALID', path + '.kind')
+  if (item.kind !== 'package' && item.kind !== 'environment' && item.kind !== 'skin')
+    fail('WORKSHOP_METADATA_INVALID', path + '.kind')
   if (!isNpmName(item.name)) fail('WORKSHOP_METADATA_INVALID', path + '.name')
   const tags = array(item.tags, path + '.tags', 12).map(tag => {
     if (typeof tag !== 'string' || !tagPattern.test(tag)) fail('WORKSHOP_METADATA_INVALID', path + '.tags')

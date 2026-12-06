@@ -1,44 +1,56 @@
 <script lang="ts">
-import type { SwfBytes, SwfPlayer } from '@/services/swf/protocol'
-export type MediaPreview = { kind: 'swf'; bytes: SwfBytes } | { kind: 'image' | 'audio'; blob: Blob }
+import type { AnimationModel, AnimationPlayer } from '@/services/animation/player'
+export type MediaPreview =
+  | { kind: 'animation'; model: AnimationModel; actions?: Record<string, string> }
+  | { kind: 'image' | 'audio'; blob: Blob }
 </script>
 <script setup lang="ts">
 import { ref, watch } from 'vue'
-import { createSwfPlayer } from '@/services/swf/adapter'
+import { createAnimationPlayer } from '@/services/animation/player'
 const props = defineProps<{ file: string; media: MediaPreview }>()
 const host = ref<HTMLElement>(),
   url = ref(''),
   error = ref(''),
   states = ref<string[]>([])
-let player: SwfPlayer | undefined
+let player: AnimationPlayer | undefined
 watch(
   [() => props.media, host],
   async ([media, element], _, cleanup) => {
     url.value = ''
     error.value = ''
     states.value = []
-    if (media.kind !== 'swf') {
+    if (media.kind !== 'animation') {
       const address = URL.createObjectURL(media.blob)
       url.value = address
       cleanup(() => URL.revokeObjectURL(address))
       return
     }
     if (!element) return
-    const current = createSwfPlayer(element, event => {
-      if (player === current && event.type === 'error') error.value = event.message
-    })
-    player = current
+    const controller = new AbortController()
+    const { signal } = controller
     cleanup(() => {
+      controller.abort()
+      player?.dispose()
       player = undefined
-      current.dispose()
     })
     try {
-      const next = await current.load(media.bytes)
-      if (player !== current) return
+      const current = await createAnimationPlayer({
+        model: media.model,
+        actions: media.actions,
+        layer: element,
+        signal,
+        emit: event => {
+          if (!signal.aborted && event.type === 'error') error.value = '动画加载失败'
+        },
+      })
+      if (signal.aborted) return current.dispose()
+      player = current
+      const next = await current.load()
+      if (signal.aborted) return
       states.value = next
       await current.setState('待机')
     } catch (cause) {
-      if (player === current) error.value = String(cause)
+      if (!signal.aborted) error.value = String(cause)
     }
   },
   { immediate: true, flush: 'post' },
@@ -46,7 +58,7 @@ watch(
 </script>
 <template>
   <div class="media-preview">
-    <div v-if="media.kind === 'swf'" ref="host" class="swf" />
+    <div v-if="media.kind === 'animation'" ref="host" class="swf" />
     <audio v-else-if="media.kind === 'audio' && url" :src="url" controls /><img
       v-else-if="url"
       :src="url"

@@ -6,7 +6,7 @@
 
 - `data/species/`、`data/skills/`、`data/marks/`：规则定义。
 - `data/presentations/`：表现定义。`id` 是稳定的表现记录标识；`target.kind` 为 `species | skills | marks`，`target.id` 是本包对象 ID。同一对象最多一个表现定义。
-- `data/resources/`：资源定义。`id` 是包内稳定标识，`kind` 为 `image | audio | swf`，`source` 为包根目录相对路径或 HTTP(S) URL，可选 `name` 为作者界面名称。可选 `tags` 中的 `background`、`music` 用于全局背景／音乐列表。
+- `data/resources/`：资源定义。`id` 是包内稳定标识，`kind` 为 `image | audio | swf | unity`（`unity` 用于模型和材质），`source` 为包根目录相对路径或 HTTP(S) URL，可选 `name` 为作者界面名称。可选 `tags` 中的 `background`、`music` 用于全局背景／音乐列表。
 - `locales/<language>/<namespace>.yaml`：名称与 ICU 描述，通过内容 ID 关联。
 
 以上分类内支持子目录、JSON/YAML、单记录和记录数组；不要求每个对象拆成三个文件。素材可以放在包内任意普通目录，`assets/` 是默认导入位置。禁止路径穿越、符号链接及依赖、构建、内部工作目录。
@@ -32,7 +32,40 @@ battle:
   source: assets/puni/portrait.png
 ```
 
-表现用途包含 `icon`、`portrait`、`cry`、`sfx`、`vfx`、`background`、`music`，以及 `battle.renderer/source/fallback`。`renderer` 显式为 `image` 或 `seer2-swf`；回退必须是图片。同一素材在资源表声明一次，任意多个对象、任意多个类型匹配的位置都可以引用它的 ID。例如头像和战斗备用图可以共用一张图片，多招技能也可以共用一个音效。跨包引用用 `{ namespace: other-pack, id: shared-icon }`，由安装后的 npm 依赖图验证可访问性。
+表现用途包含 `icon`、`portrait`、`cry`、`sfx`、`vfx`、`background`、`music`，以及战斗模型 `battle`。`battle.fallback` 引用图片。同一素材在资源表声明一次，任意多个对象、任意多个类型匹配的位置都可以引用它的 ID。例如头像和战斗备用图可以共用一张图片，多招技能也可以共用一个音效。跨包引用用 `{ namespace: other-pack, id: shared-icon }`，由安装后的 npm 依赖图验证可访问性。
+
+### 普通精灵的战斗模型
+
+默认表现和皮肤共用模型、动作、技能表现、缩放、偏移和锚点。普通精灵直接在 `data/presentations/` 声明，随数据包发布。皮肤只需填写要覆盖的字段。动作按动作名合并，技能按技能 ID 和字段合并。替换模型时，材质与模型一起切换。
+
+在 `data/resources/models.yaml` 声明文件类型。两种 SWF 都用 `swf`。
+
+```yaml
+- { id: classic, kind: swf, source: assets/classic.swf }
+- { id: legacy, kind: swf, source: assets/legacy.swf }
+- { id: mesh, kind: unity, source: assets/mesh.bundle }
+- { id: atlas, kind: unity, source: assets/materials.bundle }
+```
+
+在 `data/presentations/models.yaml` 指定播放器。`flash-timeline` 适用于赛尔号 1 的标签时间轴，`seer2-swf` 使用赛尔号 2 的战斗容器。`unity-mesh` 可通过 `battle.materials` 引用共享材质。下面的目标 ID 对应包内精灵。
+
+```yaml
+- id: classic-model
+  target: { kind: species, id: pet_a }
+  battle: { renderer: flash-timeline, source: classic }
+  actions: { 物理攻击: attack }
+- id: legacy-model
+  target: { kind: species, id: pet_b }
+  battle: { renderer: seer2-swf, source: legacy }
+- id: mesh-model
+  target: { kind: species, id: pet_c }
+  battle: { renderer: unity-mesh, source: mesh, materials: atlas }
+  scale: 0.9
+  offset: [0, -12]
+  anchor: [0.5, 1]
+```
+
+`skills` 中的本包技能可用局部 ID，跨包技能填写运行时完整 ID。每个条目可声明 `action`、`sfx`、`vfx`。工作台在「形象与声音」中选择战斗表现、素材和材质。关闭自定义皮肤时，默认模型及其动作仍然生效。
 
 ## 描述格式与检查
 
@@ -93,7 +126,7 @@ battle:
 
 包清单的 `arcadia.presentation` 指向该产物；npm 的 `files` 必须包含产物和全部已声明的本地素材。基础包通过 `pack.json.presentation` 引用同格式的产物，由基础包构建生成。
 
-加载器检查对象目标、重复关联、依赖可访问性、文件存在性和声明大小。浏览器获取服务器批准的表现目录，在 UI 边界解析资源 ID；实际图片、声音、SWF 由使用它的组件按需加载。固定环境保持自己的资源版本。
+加载器检查对象目标、重复关联、依赖可访问性、文件存在性和声明大小。浏览器获取服务器批准的表现目录，在 UI 边界解析资源 ID；实际图片、声音、SWF 和 Unity 素材由使用它的组件按需加载。固定环境保持自己的资源版本。
 
 ## 工作台与外部修改
 
@@ -102,3 +135,118 @@ battle:
 移动规则或资源定义文件时，ID 不变即可重新扫描定位。仅移动素材文件时会产生缺失诊断，作者在资源定义更新 `source` 后，原有对象关联继续有效。缺失引用保留，不猜测重绑。资源名、路径和内容哈希都不是身份。
 
 表现、资源、规则和语言共用文件版本检查、改动核对、部分保存结果和 YAML 锚点保护。外部修改不会自动覆盖未保存输入。基础包在工作台只读。
+
+## 皮肤
+
+玩家在「创意工坊 → 皮肤库」安装 `.tgz` 归档，也可以在工坊按「皮肤」筛选发行版本。选中精灵后打开「外观」，可切换战斗模型、立绘与动作。切换队伍和保存共享成员沿用仓库的草稿与副本规则。战斗中的「皮肤」开关控制本机显示。卸载后保留队伍里的选择，再安装同名、同 ID 的皮肤即可恢复。
+
+### 随包发行
+
+| 发行方式   | package.json 声明                      | 生效范围                       |
+| ---------- | -------------------------------------- | ------------------------------ |
+| 独立皮肤包 | `arcadiaSkins`                         | 安装到本机皮肤库，可跨环境使用 |
+| 数据包自带 | `arcadia` 和 `arcadiaSkins`            | 使用该数据包的已安装环境       |
+| 环境自带   | `arcadiaEnvironment` 和 `arcadiaSkins` | 当前安装的环境                 |
+
+三种方式都设置 `"arcadiaSkins": "skins.json"`。包名、版本和许可从 `package.json` 读取。混合发行沿用数据包或环境的工坊分类，安装和移除跟随环境。同名独立包优先，卸载独立包后恢复随环境安装的版本。
+
+环境还可用 `arcadiaSkinDependencies` 引用独立皮肤包，既能单独使用该字段，也能和自带皮肤搭配。值为精确 npm 版本或项目中 `candidates/` 下的归档。下面是 `package.json` 片段。
+
+```json
+{
+  "arcadiaSkinDependencies": {
+    "@artist/spring": "1.2.0",
+    "guest": "file:candidates/guest.tgz"
+  }
+}
+```
+
+打包会验证本地归档的身份与资源并带上原文件。安装环境时解析可选皮肤，离线缺包、撤销或校验失败时跳过该项。战斗依赖图、规则校验与 P2P 执行材料只使用战斗内容。联机各端按本机可用的皮肤解析队伍中的 `skinId`。
+
+### 制作与发行
+
+网页和 Electron 的「皮肤库」都能新建、打开、预览、安装和导出。选目标精灵或输入完整内容 ID，添加资源后将文件名去掉扩展名作为引用 ID，修改定义并点「校验并预览」。可在一个 `skins` 数组中加入多个变体。「导出皮肤包」生成可直接安装、重新编辑或通过 npm 发布的 .tgz 文件。
+
+SDK 的 `arcadia-content` 命令可以创建独立源码项目。在仓库里用 `node packages/content-dev/bin/arcadia-content.mjs` 代替已安装的命令。
+
+```sh
+arcadia-content skin init my-skins
+arcadia-content skin check my-skins
+arcadia-content skin build my-skins
+```
+
+`init` 提供只覆盖缩放和位移的示例。已有的数据包或环境可直接添加上述声明和 `skins.source.json`。资源在 `data/resources/` 声明一次。默认表现和皮肤可共用同一个 ID，打包时共享文件只收录一次。下面是 `data/resources/spring.yaml`。
+
+```yaml
+- { id: leaf, kind: image, source: assets/leaf.png }
+- { id: call, kind: audio, source: assets/call.ogg }
+- { id: movie, kind: unity, source: assets/model.bundle }
+- { id: mat, kind: unity, source: assets/materials.bundle }
+```
+
+`skins.source.json` 只写皮肤定义和资源 ID。`species` 和 `skills` 使用目标内容的完整 ID。皮肤专用资源只进入生成的 `skins.json`，与默认表现共用的资源也会进入 `dist/presentation.json`。
+
+```json
+{
+  "skins": [
+    {
+      "id": "portrait",
+      "species": "pet_xiuluosi",
+      "name": "春日",
+      "portrait": "leaf",
+      "icon": "leaf",
+      "cry": "call",
+      "scale": 1.1,
+      "anchor": [0.5, 1],
+      "offset": [0, -12]
+    },
+    {
+      "id": "mesh",
+      "species": "garden:bud",
+      "name": "新芽",
+      "battle": { "renderer": "unity-mesh", "source": "movie", "materials": "mat", "fallback": "leaf" },
+      "actions": { "物理攻击": "attack" },
+      "skills": { "garden:dash": { "action": "sa", "sfx": "call" } }
+    }
+  ]
+}
+```
+
+数据包的 `files` 需包含引用的素材目录，例如 `assets`。`skin build` 可单独生成 `skins.json` 表现清单，`pack` 也会从源码自动构建。与内容包一样，`source` 可以是 `assets/` 下的文件或 HTTP(S) 地址。本地资源的文件路径、字节数、MIME 和 SHA-256 写入清单，`pack --release` 只打包引用的原文件并复验归档。远程资源保留 URL，可声明 SHA-256，按需加载。单包最多 4096 款皮肤、4096 项资源，客户端限定清单 32 MiB、解压后归档 256 MiB。预览通过后，可在项目目录执行以下发行步骤，将示例文件名换成打包命令输出的归档名。请仅分发自己拥有授权的素材，示例的 `UNLICENSED` 表示保留权利。
+
+```sh
+arcadia-content pack --release
+npm publish ./my-arcadia-skins-1.0.0.tgz --ignore-scripts --access public
+arcadia-content workshop declare . --npm --id artist.spring
+arcadia-content workshop submit . --npm --id artist.spring --no-open
+```
+
+独立皮肤包的工坊声明类型为 `skin`，归档路径为 `projects/skins/<id>.json`。GitHub 来源使用现有 `release git` 流程发布带 `v<version>` 标签的发行分支。npm 来源复用工坊的精确版本归档下载和 SHA-512 校验。GitHub 来源通过 jsDelivr 读取指定提交或版本标签下的清单和文件。客户端检查撤销状态、项目身份和文件摘要后，原子替换本地安装。皮肤独立于环境锁、发布材料和代码执行策略。旧版工坊读取器会拒绝含未知项目类型的索引，部署新类型索引前应同步更新读取器。
+
+SDK 从 `@arcadia-eternity/content-sdk` 导出 `defineSkinPackage`、`SkinPackageSchema`、`SkinReleaseSchema` 及相关类型。AI 工具以 `arcadia-content-mcp ./my-skins --skins` 打开项目，`skin_read` 返回源码、修订号和项目资源目录，`resource_save` 按文件版本新建或修改共享资源，`skin_save` 校验修订号，`skin_check` 输出预览清单，`skin_build` 写入发行文件，`skin_declare` 生成 npm 工坊声明。加 `--read-only` 或 `--published` 可关闭写操作。图形预览使用皮肤库的「打开草稿」载入打包后的 .tgz。
+
+### 表现解析和动画适配
+
+每个精灵的既有 v2 表现就是默认皮肤。队伍的可选 `skinId` 形如 `@artist/spring#portrait`，没有这个字段的旧队伍沿用默认值。安装表按完整 ID 和目标物种查找。资源 ID 只在所属皮肤包中解析。图标、立绘、声音、战斗模型、动作映射、每个技能的动作和声音各自回退。坐标基于 1600 × 900 舞台，`anchor` 是 310 × 310 参考框内归一化的缩放锚点，`offset` 为像素位移，右侧水平镜像。静态模式使用战斗静图、备用图或立绘。
+
+| 渲染器           | 输入                                                    | 动作和特效                                           |
+| ---------------- | ------------------------------------------------------- | ---------------------------------------------------- |
+| `image`          | PNG、JPEG、静态 WebP                                    | 复用静态出招和受击效果                               |
+| `seer2-swf`      | 原有战斗容器支持的 SWF                                  | 原动作名，支持 `skills[技能 ID].vfx` 指向 SWF 特效   |
+| `flash-timeline` | 带标签和嵌套 MovieClip 的 FWS/CWS，优先使用导出类 `pet` | 由独立容器驱动子时间轴，命中标记为 `hit` 或 `damage` |
+| `unity-mesh`     | UnityFS 内的 `SwfClipAsset`、图集及可选共享材质包       | Worker 解码，PixiJS 绘制，按序列和帧标记回调         |
+
+传统样本的 `attack`、`sa`、`cp`、`hited` 分别对应物理、特殊、属性和受击。缺少待机时取攻击首帧。Unity 样本 `ppets_1` 与共享材质包来自 Unity 2022.3 的资源目录。两类素材可用 `actions` 指定逻辑动作对应的标签，`skills[技能 ID].action` 优先。没有命中事件时等到动作完成。新格式通过 `services/animation/player.ts` 的加载、配置、动作、事件和销毁接口接入，静态回退由 `PetSprite` 管理。资源继续经过现有的来源登记、媒体读取、缓存、预加载与重试机制。
+
+旧版工具中，[seer-player](https://github.com/plinian/seer-player) 可供核对 Flash 播放思路，[albi0](https://github.com/SeerAPI/albi0) 针对素材提取。运行时沿用项目已有的 [Ruffle](https://ruffle.rs/) 隔离播放器。Unity 使用 [seer-pet-viewer](https://github.com/Nattsu39/seer-pet-viewer) 的 MIT 包 `@seer-pet-anim/swf-bundle` 和 `@seer-pet-anim/swf-renderer` 0.3.2。该适配器读取网格动画，不覆盖通用 Unity 场景、Animator 或所有 AssetBundle。解析器授权与美术素材的使用权独立。仓库只包含自编的时间轴容器，第三方样本由测试者在本机提供。
+
+### 联机与验证
+
+可见成员的 `PetMessage` 可携带 `skinId`。隐藏队员和变身为其他物种时省略。主机用独立的快照字段保存选择，初始指纹、战斗对象的可枚举字段和环境资源清单保持原契约。客户端只按本机安装表解析标识。对端不能指示客户端下载媒体。回放、观战、P2P 和本地对战使用同一战斗视图。普通精灵的环境目录支持时间轴、Unity 模型、材质和技能表现。协议 6 客户端会拒绝这些目录，联机双方需使用协议 7。
+
+```sh
+pnpm build:package
+pnpm --filter @arcadia-eternity/web-ui exec playwright test e2e/skins.spec.ts
+```
+
+在运行前设置 `ARCADIA_FLASH_MOVIE`、`ARCADIA_UNITY_CLIP`、`ARCADIA_UNITY_MATERIALS` 三个本地文件路径即可启用实物混合对战用例。缺少任一文件时跳过该项。更新 `Timeline.as` 后使用 Apache Flex SDK 的 `mxmlc -static-link-runtime-shared-libraries=true -metadata.date=1970-01-01 packages/web-ui/src/services/swf/Timeline.as` 重新生成同名 SWF。

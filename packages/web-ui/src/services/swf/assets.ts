@@ -1,5 +1,5 @@
 import { sha256Hex } from '@arcadia-eternity/const'
-import { readBundledSwfContainer, readBundledRuffleFile } from '../resourceTransport'
+import { readTimelineContainer, readBundledSwfContainer, readBundledRuffleFile } from '../resourceTransport'
 import { startMediaPreload } from '../mediaPreloadProgress'
 import { withPreloadBackoff } from '../mediaPreloadRetry'
 import { waitForMediaPriority } from '../mediaPriority'
@@ -19,18 +19,20 @@ async function readPlayerFile(name: string, signal: AbortSignal) {
   return pending
     .get(name, name, async readSignal => {
       const bytes =
-        name === 'container'
-          ? await readBundledSwfContainer(readSignal)
-          : await readBundledRuffleFile(name, readSignal, reloadFiles.has(name) ? 'reload' : 'default')
+        name === 'timeline'
+          ? await readTimelineContainer(readSignal)
+          : name === 'container'
+            ? await readBundledSwfContainer(readSignal)
+            : await readBundledRuffleFile(name, readSignal, reloadFiles.has(name) ? 'reload' : 'default')
       readSignal.throwIfAborted()
-      if (name !== 'container' && sha256Hex(bytes) !== __RUFFLE_RUNTIME_SHA256__[name]) {
+      if (name !== 'container' && name !== 'timeline' && sha256Hex(bytes) !== __RUFFLE_RUNTIME_SHA256__[name]) {
         reloadFiles.add(name)
         throw new Error(`Bundled Ruffle file ${name} does not match this client build`)
       }
-      if (name !== 'container' && runtimeBytes + bytes.byteLength > 64 * 1024 * 1024)
+      if (name !== 'container' && name !== 'timeline' && runtimeBytes + bytes.byteLength > 64 * 1024 * 1024)
         throw new Error('Bundled runtime exceeds limit')
       const buffer = bytes.slice().buffer
-      if (name !== 'container') runtimeBytes += buffer.byteLength
+      if (name !== 'container' && name !== 'timeline') runtimeBytes += buffer.byteLength
       ready.set(name, buffer)
       reloadFiles.delete(name)
       return buffer
@@ -44,8 +46,8 @@ export async function prepareSwfEntry() {
 
 const hasNativePlayer = () => 'arcadiaSwf' in window && !!window.arcadiaSwf
 
-export async function readSwfContainer(signal: AbortSignal) {
-  return (await readPlayerFile('container', signal)).slice(0)
+export async function readSwfContainer(signal: AbortSignal, timeline = false) {
+  return (await readPlayerFile(timeline ? 'timeline' : 'container', signal)).slice(0)
 }
 
 export async function readSwfRuntime(signal: AbortSignal) {
@@ -55,11 +57,13 @@ export async function readSwfRuntime(signal: AbortSignal) {
   )
 }
 
-export async function preloadSwfPlayer(signal: AbortSignal) {
+export async function preloadSwfPlayer(signal: AbortSignal, timeline = false) {
   await withPreloadBackoff(signal, async () => {
     await waitForMediaPriority('deferred', signal)
     if (signal.aborted) return 0
-    const files = ['container', ...(hasNativePlayer() ? [] : runtimeFiles)].filter(name => !ready.has(name))
+    const files = ['container', ...(timeline ? ['timeline'] : []), ...(hasNativePlayer() ? [] : runtimeFiles)].filter(
+      name => !ready.has(name),
+    )
     if (!files.length) return 0
     const batch = startMediaPreload('动画播放器', files.length, signal)
     try {

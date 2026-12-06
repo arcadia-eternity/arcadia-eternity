@@ -45,6 +45,7 @@ export interface ArcadiaDesktopApi {
   openRemotePlay(input: { url: string; mode?: 'play' | 'management' }): Promise<unknown>
   listContentPackages?: () => Promise<import('./contentPackages').ContentLibrarySnapshot>
   prepareLocalContent?: (environmentId?: string) => Promise<{
+    skins?: import('../services/skins').ResolvedSkinMaterial[]
     packages?: { name: string; version: string }[]
     environmentVersion?: string
     gameplayRevision?: string

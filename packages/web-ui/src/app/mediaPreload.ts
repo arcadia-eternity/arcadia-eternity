@@ -1,3 +1,4 @@
+import { battleMediaKinds } from '@arcadia-eternity/schema'
 import { computed, watch, type App } from 'vue'
 import type { Pinia } from 'pinia'
 import { createMediaPreloader } from '@/services/environmentMedia'
@@ -10,7 +11,13 @@ export function preferredMediaTeam(storage: ReturnType<typeof usePetStorageStore
   const team =
     storage.teams.find(row => row.id === storage.lastMatchingConfig?.teamId) ?? storage.teams[storage.currentTeamIndex]
   return (
-    team?.pets.map(({ species, skills, ability, emblem }) => ({ species, skills: [...skills], ability, emblem })) ?? []
+    team?.pets.map(({ species, skinId, skills, ability, emblem }) => ({
+      species,
+      skinId,
+      skills: [...skills],
+      ability,
+      emblem,
+    })) ?? []
   )
 }
 
@@ -32,14 +39,19 @@ export function installMediaPreload(app: App, pinia: Pinia) {
   const stopPlayer = watch(
     () =>
       settings.battleRenderer !== 'image' &&
-      activeMediaCatalog()?.species.some(row => row.presentation?.battle?.renderer === 'seer2-swf')
+      activeMediaCatalog()?.species.some(
+        row => row.presentation?.battle && battleMediaKinds[row.presentation.battle.renderer] === 'swf',
+      )
         ? environment.value
         : null,
     (enabled, _, cleanup) => {
       if (!enabled) return
       const controller = new AbortController()
       cleanup(() => controller.abort())
-      void preloadSwfPlayer(controller.signal)
+      const timeline = activeMediaCatalog()?.species.some(
+        row => row.presentation?.battle?.renderer === 'flash-timeline',
+      )
+      void preloadSwfPlayer(controller.signal, timeline)
     },
     { immediate: true },
   )

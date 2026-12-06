@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import type { PetOrigin } from '@arcadia-eternity/local-profile'
 import UnresolvedSpecies from './UnresolvedSpecies.vue'
+import TeamSwitcher from './TeamSwitcher.vue'
 import TeamEditor from './TeamEditor.vue'
 import { usePersonalTeamEditor } from './personalDelegate'
 
@@ -19,10 +20,12 @@ const delegate = usePersonalTeamEditor(() => props.creationOrigin)
           <UnresolvedSpecies :species="pet.species" :origin="delegate.originFor?.(pet)" unavailable />
         </li>
       </ol>
+      <TeamSwitcher />
       <slot name="environment" />
       <el-button @click="delegate.exportTeam?.(delegate.team.value)">导出队伍</el-button>
     </el-card>
     <TeamEditor v-else :delegate="delegate" :environment-busy="environmentBusy">
+      <template #teams><TeamSwitcher /></template>
       <template #environment><slot name="environment" /></template>
     </TeamEditor>
   </div>

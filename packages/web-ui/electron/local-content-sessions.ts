@@ -1,6 +1,13 @@
 import { matchesWorkshopSource, parseLockedGit } from '@arcadia-eternity/pack-loader/workshop'
 import { randomUUID } from 'node:crypto'
-import { open } from 'node:fs/promises'
+import { open, readFile, lstat, realpath, readdir } from 'node:fs/promises'
+import { join } from 'node:path'
+import {
+  parseSkinRelease,
+  SKIN_MANIFEST_MAX_BYTES,
+  SkinReleaseSchema,
+  type SkinRelease,
+} from '@arcadia-eternity/schema'
 import type { SandboxEnvironment } from '@arcadia-eternity/battle/sandbox'
 import type {
   buildDisplayCatalog,
@@ -47,6 +54,52 @@ interface ContentSession {
   environment: SandboxEnvironment
   runtimeIdentity: NativeRuntimeIdentity
   packages: ServerEnvironmentDescriptor['packages']
+}
+
+async function readLocalSkins(
+  directory: string,
+  prepared: PreparedProject,
+  files: ContentSession['files'],
+  url: (hash: string) => string,
+) {
+  const materials: { pack: SkinRelease; urls: Record<string, string> }[] = []
+  const root = await realpath(directory)
+  async function json(path: string, limit: number) {
+    const stat = await lstat(path)
+    if (!stat.isFile() || stat.size > limit || (await realpath(path)) !== path) throw Error('Invalid package metadata')
+    return JSON.parse(await readFile(path, 'utf8'))
+  }
+  async function attach(path: string, pkg?: { name: string; version: string }) {
+    try {
+      const manifest = pkg && (await json(join(path, 'package.json'), 1024 * 1024))
+      if (pkg && manifest.arcadiaSkins !== 'skins.json') return
+      const value = await json(join(path, 'skins.json'), SKIN_MANIFEST_MAX_BYTES)
+      const pack = pkg ? parseSkinRelease(value, manifest, pkg) : SkinReleaseSchema.parse(value)
+      const urls: Record<string, string> = {}
+      const captured: ContentSession['files'] = new Map()
+      for (const row of pack.resources) {
+        if (row.kind !== 'file') continue
+        const file = join(path, row.source)
+        const stat = await lstat(file)
+        if (!stat.isFile() || stat.size !== row.bytes || (await realpath(file)) !== file) return
+        captured.set(row.sha256, { file, mime: row.mime })
+        urls[row.sha256] = url(row.sha256)
+      }
+      for (const [hash, entry] of captured) if (!files.has(hash)) files.set(hash, entry)
+      materials.push({ pack, urls })
+    } catch {
+      // Optional media is outside the server catalog and may be absent on this host.
+    }
+  }
+  const skinRoot = join(root, 'skins')
+  const dirs = await readdir(skinRoot, { withFileTypes: true }).catch(() => [])
+  for (const folder of dirs.sort((a, b) => a.name.localeCompare(b.name))) {
+    if (folder.isDirectory() && /^[0-9]+$/.test(folder.name)) await attach(join(skinRoot, folder.name))
+  }
+  for (const pkg of prepared.installation.packages) {
+    if (pkg.manifest || pkg.officialHost) await attach(join(root, pkg.location), pkg)
+  }
+  return materials
 }
 
 /** Static preparation only: author modules are compiled by the loader, never evaluated here. */
@@ -186,7 +239,11 @@ export function createLocalContentSessions({ library, load, assetUrl }: LocalCon
         await import('@arcadia-eternity/content-sdk/environment-rules')
       assertEnvironmentRequirements(lease.document?.requires)
       const { rules } = prepareRulesForContent(lease.document?.rules, prepared.data)
+      const skins = displayOnly
+        ? await readLocalSkins(lease.directory, prepared, files, hash => assetUrl(token, hash))
+        : []
       const result = {
+        ...(skins.length && { skins }),
         token,
         rules,
         environmentId: lease.document?.id,

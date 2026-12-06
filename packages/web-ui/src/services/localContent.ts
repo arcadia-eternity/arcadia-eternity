@@ -1,3 +1,4 @@
+import { registerEnvironmentSkins } from './skins'
 import { acquireBrowserEnvironment, listBrowserEnvironments } from './browserWorkshopLibrary'
 import type { ManagedEnvironmentInstallation } from '@arcadia-eternity/protocol'
 import { localMediaScope, registerMediaEnvironment } from './mediaLoader'
@@ -51,16 +52,24 @@ export async function acquireLocalContent(environmentId?: string, refresh = fals
   if (!api.prepareLocalContent || !api.releaseLocalContent) throw new Error('本地内容服务不可用，请重启客户端')
   const result = await api.prepareLocalContent(environmentId)
   let runtime: ReturnType<NonNullable<typeof api.readLocalRuntime>> | undefined
+  let releaseSkins: (() => void) | undefined
   let releaseMedia: (() => void) | undefined
   let released = false
   const release = async () => {
     if (released) return
     released = true
+    releaseSkins?.()
     releaseMedia?.()
     await api.releaseLocalContent!(result.token)
   }
   try {
     validateEnvironmentContent(result.content)
+    if (result.skins?.length)
+      releaseSkins = registerEnvironmentSkins(
+        result.content,
+        result.environmentName ?? result.environmentId ?? '本地',
+        result.skins,
+      )
     releaseMedia = registerMediaEnvironment(
       result.content,
       localMediaScope(

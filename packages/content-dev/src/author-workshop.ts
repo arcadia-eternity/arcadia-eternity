@@ -48,7 +48,8 @@ export function authorWorkshop(
       )
         throw contentError('INPUT_INVALID')
       const search = typeof input.search === 'string' ? input.search.trim().toLowerCase() : ''
-      const kind = input.kind === 'package' || input.kind === 'environment' ? input.kind : undefined
+      const kind =
+        input.kind === 'skin' || input.kind === 'package' || input.kind === 'environment' ? input.kind : undefined
       const current = await view(input.refresh === true, signal)
       const projects = current.index.projects
         .filter(project => !kind || project.kind === kind)

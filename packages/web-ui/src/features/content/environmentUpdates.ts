@@ -54,6 +54,7 @@ export async function findEnvironmentUpdates(
         signal.throwIfAborted()
         const member = members.find(item => item.name === project.name)
         if (
+          project.kind === 'skin' ||
           (project.kind !== 'package' && workshop.installTarget !== 'browser') ||
           !member ||
           checked.has(project.name)

@@ -78,9 +78,15 @@ export default defineConfig(async ({ mode }): Promise<UserConfig> => {
         },
       },
     },
+    worker: { format: 'es' },
     optimizeDeps: {
-      include: ['element-plus/es', ...elementPlusStyles],
-      exclude: ['seer2-pet-animator'],
+      include: [
+        'element-plus/es',
+        ...elementPlusStyles,
+        '@seer-pet-anim/swf-bundle',
+        '@seer-pet-anim/swf-bundle/parse',
+      ],
+      exclude: ['seer2-pet-animator', '@jimp/wasm-png', 'wasm-webp'],
     },
     build: {
       rolldownOptions: {

@@ -1,3 +1,5 @@
+import { SkinDependenciesSchema, presentationResourceDefinition, type SkinRelease } from '@arcadia-eternity/schema'
+import { validateSkinRelease, readStandaloneSkin } from './skin-project.ts'
 import { execFile } from 'node:child_process'
 import { createHash } from 'node:crypto'
 import { constants } from 'node:fs'
@@ -33,6 +35,8 @@ export type AuthorEnvironmentSource =
 type AcquireOptions = {
   /** Upper bound for the scratch Git repository, capped at the recipe archive limit. */
   maxGitBytes?: number
+  captureSkins?: boolean
+  verifySkin?: (name: string, version: string) => void | Promise<void>
   offline?: boolean
   cache?: string
   signal?: AbortSignal
@@ -306,6 +310,13 @@ function retainCandidate(spec: string, files: Map<string, Buffer>, retained: Map
   return bytes
 }
 
+function retainSkinFiles(pack: SkinRelease, files: Map<string, Buffer>, retained: Map<string, Buffer>, prefix: string) {
+  retained.set(prefix + 'skins.json', files.get('package/skins.json')!)
+  for (const row of pack.resources) {
+    if (row.kind === 'file') retained.set(prefix + row.source, files.get('package/' + row.source)!)
+  }
+}
+
 /** Capture the exact archive once. Only data fields and portable project inputs reach the new directory. */
 export async function acquireAuthorEnvironment(
   source: AuthorEnvironmentSource,
@@ -366,6 +377,50 @@ export async function acquireAuthorEnvironment(
     if (key !== 'package/' + path) throw contentError('TEAM_INVALID')
     retained.set(path, data)
   }
+  const skinDependencies = SkinDependenciesSchema.parse(manifest.arcadiaSkinDependencies ?? {})
+  if (manifest.arcadiaSkins !== undefined) {
+    const pack = await validateSkinRelease(files, manifest).catch(error => {
+      if (!options.captureSkins) throw error
+      return undefined
+    })
+    if (pack && options.captureSkins) retainSkinFiles(pack, files, retained, 'skins/0/')
+    else if (pack) {
+      retainSkinFiles(pack, files, retained, '')
+      const resources = pack.resources.map(presentationResourceDefinition)
+      retained.set('skins.source.json', Buffer.from(JSON.stringify({ skins: pack.skins }, null, 2)))
+      retained.set('data/resources/skins.json', Buffer.from(JSON.stringify(resources, null, 2)))
+    }
+  }
+  let remaining = maxBytes - [...retained.values()].reduce((size, row) => size + row.length, 0)
+  let index = 0
+  const deadline = AbortSignal.any([signal, AbortSignal.timeout(15000)])
+  for (const [skinName, spec] of Object.entries(skinDependencies)) {
+    const local = spec.startsWith('file:')
+    if (!options.captureSkins) {
+      if (local) retainCandidate(spec, files, retained)
+      continue
+    }
+    try {
+      deadline.throwIfAborted()
+      if (!local) await options.verifySkin?.(skinName, spec)
+      const bytes = local
+        ? files.get('package/' + spec.slice(5))
+        : await archiveBytes(exactPackage(skinName, spec), options, deadline)
+      if (!bytes) continue
+      const skin = await readStandaloneSkin(bytes, skinName, deadline, local ? undefined : spec)
+      if (local) await options.verifySkin?.(skinName, skin.pack.version)
+      const size = skin.pack.resources.reduce(
+        (n, row) => n + (row.kind === 'file' ? row.bytes : 0),
+        skin.files.get('package/skins.json')!.length,
+      )
+      if (size > remaining) continue
+      remaining -= size
+      retainSkinFiles(skin.pack, skin.files, retained, 'skins/' + ++index + '/')
+    } catch {
+      options.signal?.throwIfAborted()
+      // Optional cosmetics cannot block the rules installation.
+    }
+  }
   const recipe = {
     name,
     version,
@@ -374,6 +429,8 @@ export async function acquireAuthorEnvironment(
     ...(typeof manifest.description === 'string' && { description: manifest.description }),
     ...(range !== undefined && { engines: { arcadia: range } }),
     dependencies,
+    ...(!options.captureSkins && manifest.arcadiaSkins === 'skins.json' && { arcadiaSkins: 'skins.json' }),
+    ...(!options.captureSkins && Object.keys(skinDependencies).length && { arcadiaSkinDependencies: skinDependencies }),
     arcadiaEnvironment,
   }
   retained.set('package.json', Buffer.from(JSON.stringify(recipe, null, 2) + '\n'))

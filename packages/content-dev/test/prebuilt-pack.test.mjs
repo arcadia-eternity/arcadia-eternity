@@ -23,6 +23,9 @@ import {
 } from '@arcadia-eternity/pack-loader/workshop'
 import sdk from '../package.json' with { type: 'json' }
 import { packBuiltProject } from '../src/pack-project.ts'
+import { AuthorWorkspace } from '../src/workspace.ts'
+import { workshopDeclaration } from '../src/workshop-author.ts'
+import { checkReleaseManifest } from '../src/workshop-registry.ts'
 import { commitGitRelease } from '../src/release-branch.ts'
 import { invalidWorkshopCover, unrelatedWorkshopCover, workshopCover } from './fixtures/workshop-cover.mjs'
 
@@ -479,4 +482,91 @@ test('release integrity is independent of the platform npm compressor', async t 
   assert.deepEqual(await normalizeReleaseArchive(fast), await normalizeReleaseArchive(compact))
   assert.deepEqual(await readFile(fast), await readFile(compact))
   assert.deepEqual(gunzipSync(await readFile(fast)), payload)
+})
+
+test('uses one resource declaration and one archived file for default and alternate appearances', async t => {
+  const { project, original, cache, root } = await fixture(t, { files: ['dist', 'assets'] })
+  const manifest = JSON.parse(original)
+  manifest.arcadia.presentation = 'dist/presentation.json'
+  manifest.arcadiaSkins = 'skins.json'
+  manifest.license = 'MIT'
+  await writeFile(join(project, 'package.json'), JSON.stringify(manifest))
+  await writeFile(join(project, 'LICENSE'), 'MIT')
+  for (const dir of ['data/presentations', 'data/resources', 'data/species', 'assets'])
+    await mkdir(join(project, dir), { recursive: true })
+  await writeFile(
+    join(project, 'assets/icon.png'),
+    Buffer.from(
+      'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVQIW2P4z8DwHwAFAAH/q842AAAAAElFTkSuQmCC',
+      'base64',
+    ),
+  )
+  await writeFile(
+    join(project, 'data/resources/art.yaml'),
+    '- {id: shared, kind: image, source: assets/icon.png, tags: [test]}\n- {id: exclusive, kind: audio, source: https://example.org/cry.ogg}\n- {id: other, kind: image, source: https://example.org/other.png}\n',
+  )
+  await writeFile(
+    join(project, 'data/species/pet.json'),
+    JSON.stringify({
+      id: 'pet',
+      num: 1,
+      element: 'Normal',
+      baseStats: { hp: 100, atk: 100, def: 100, spa: 100, spd: 100, spe: 100 },
+      genderRatio: null,
+      heightRange: [1, 2],
+      weightRange: [1, 2],
+      ability: [],
+      emblem: [],
+      learnable_skills: [],
+    }),
+  )
+  await writeFile(
+    join(project, 'data/presentations/pet.json'),
+    JSON.stringify({ id: 'default', target: { kind: 'species', id: 'pet' }, icon: 'shared' }),
+  )
+  await writeFile(
+    join(project, 'skins.source.json'),
+    JSON.stringify({
+      skins: [{ id: 'day', name: '昼', species: 'prebuilt-pack:pet', portrait: 'shared', cry: 'exclusive' }],
+    }),
+  )
+  await exec(process.execPath, [fileURLToPath(new URL('../src/build-content.ts', import.meta.url))], { cwd: project })
+  const normal = JSON.parse(await readFile(join(project, 'dist/presentation.json'), 'utf8'))
+  assert.deepEqual(
+    normal.resources.map(row => row.id),
+    ['other', 'shared'],
+  )
+  const packed = await packBuiltProject(project, { cache, release: true })
+  assert.equal(packed.files.filter(row => row.path === 'assets/icon.png').length, 1)
+  await extract({ cwd: root, file: join(project, packed.filename) })
+  const read = async name => JSON.parse(await readFile(join(root, 'package', name), 'utf8'))
+  for (const [directory, published] of [
+    [project, false],
+    [join(root, 'package'), true],
+  ]) {
+    const workspace = await AuthorWorkspace.open(directory, { watch: false, published })
+    try {
+      const snapshot = await workspace.snapshot()
+      const refs = id =>
+        snapshot.assets
+          .find(asset => asset.id === id)
+          .references.map(ref => ref.kind)
+          .sort()
+      assert.deepEqual(refs('shared'), ['skins', 'species'])
+      assert.deepEqual(refs('exclusive'), ['skins'])
+    } finally {
+      await workspace.close()
+    }
+  }
+  const release = await read('package.json')
+  const declaration = workshopDeclaration(release, { id: 'test.mixed', npm: true })
+  assert.equal(declaration.kind, 'package')
+  checkReleaseManifest(declaration, release.version, release)
+  assert.equal(release.arcadia.effectArtifact, 'dist/arcadia-effects.json')
+  const skins = await read('skins.json')
+  assert.deepEqual(skins.resources.map(row => row.id).sort(), ['exclusive', 'shared'])
+  assert.deepEqual(
+    skins.resources.find(row => row.id === 'shared'),
+    normal.resources.find(row => row.id === 'shared'),
+  )
 })

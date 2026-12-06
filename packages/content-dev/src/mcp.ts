@@ -347,7 +347,7 @@ tool(
   {
     search: z.string().max(200).optional(),
     name: z.string().max(214).optional(),
-    kind: z.enum(['package', 'environment']).optional(),
+    kind: z.enum(['package', 'environment', 'skin']).optional(),
     refresh: z.boolean().optional(),
   },
   'workshop-list',

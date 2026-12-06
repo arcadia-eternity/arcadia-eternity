@@ -1,4 +1,4 @@
-import { readFile, readdir } from 'node:fs/promises'
+import { lstat, readFile, readdir } from 'node:fs/promises'
 import { extname, join, relative } from 'node:path'
 import type { Dirent } from 'node:fs'
 import YAML from 'yaml'
@@ -74,8 +74,24 @@ export async function readContentSources(root: string): Promise<ContentSource[]>
     )
       throw new Error(`Unknown content directory: data/${entry.name}`)
   }
+  return readSources(root, sourceKinds, base)
+}
+
+export async function readResourceSources(root: string) {
+  for (const name of ['data', 'data/resources']) {
+    const stat = await lstat(join(root, name)).catch((error: NodeJS.ErrnoException) => {
+      if (error.code !== 'ENOENT') throw error
+    })
+    if (!stat) return []
+    if (!stat.isDirectory()) throw Error('Expected an ordinary directory: ' + name)
+  }
+  return readSources(root, ['resources'])
+}
+
+async function readSources(root: string, kinds: readonly SourceKind[], base?: { data?: Record<string, unknown> }) {
+  const directory = join(root, 'data')
   const sources: ContentSource[] = []
-  for (const kind of sourceKinds) {
+  for (const kind of kinds) {
     const ids = new Map<string, string>()
     const baseFiles =
       base && (contentKinds as readonly string[]).includes(kind)

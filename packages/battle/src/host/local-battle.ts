@@ -1,4 +1,5 @@
 import {
+  skinIdPattern,
   BattleMessageType,
   BattlePhase,
   BattleStatus,
@@ -8,6 +9,7 @@ import {
   type Events,
 } from '@arcadia-eternity/const'
 import type { IBattleSystem, BattleRuntimeSnapshot } from '@arcadia-eternity/interface'
+import { assignSkin, petSkin } from '../engine/pet-appearance'
 import type { Battle } from '../engine/battle'
 import type { BattleSnapshot } from '../engine/snapshot'
 import { ReconnectGrace, readReconnectWindows, type ReconnectWindow } from './reconnect-grace'
@@ -327,12 +329,17 @@ export class LocalBattleSystem implements IBattleSystem {
   }
   async createRuntimeSnapshot(): Promise<BattleRuntimeSnapshot> {
     this.assertOpen()
+    const appearances = [...this.battle.playerA.team, ...this.battle.playerB.team].flatMap(pet => {
+      const skinId = petSkin(pet)
+      return skinId ? [[pet.id, skinId]] : []
+    })
     const teamSelection = this.preparation?.pending ? this.preparation.snapshot() : null
     return {
       format: 'arcadia.battle.native.v4',
       version: 3,
       payload: JSON.stringify({
         battle: this.content.snapshot(this.battle),
+        ...(appearances.length && { appearances: Object.fromEntries(appearances) }),
         reconnect: this.reconnect.snapshot(),
         teamSelection,
       }),
@@ -355,7 +362,7 @@ export class LocalBattleSystem implements IBattleSystem {
       !payload ||
       typeof payload !== 'object' ||
       Array.isArray(payload) ||
-      Object.keys(payload).length !== 3 ||
+      Object.keys(payload).length !== (Object.hasOwn(payload, 'appearances') ? 4 : 3) ||
       !Object.hasOwn(payload, 'battle') ||
       !Object.hasOwn(payload, 'reconnect') ||
       !Object.hasOwn(payload, 'teamSelection')
@@ -364,6 +371,10 @@ export class LocalBattleSystem implements IBattleSystem {
     const restored = this.content.restore(payload.battle)
     const previous = this.battle
     try {
+      for (const pet of [...restored.playerA.team, ...restored.playerB.team]) {
+        const id = payload.appearances?.[pet.id]
+        if (typeof id === 'string' && id.length <= 257 && skinIdPattern.test(id)) assignSkin(pet, id)
+      }
       if (payload.teamSelection === null && restored.currentPhase === BattlePhase.TeamSelectionPhase)
         throw new Error('Team selection runtime snapshot requires saved host choices')
       const preparation =

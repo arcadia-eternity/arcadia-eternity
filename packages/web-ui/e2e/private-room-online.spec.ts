@@ -1,3 +1,4 @@
+import { checkOpponentSkin, installOpponentSkin, selectUninstalledSkin } from './helpers/online-skin'
 import { expect, test, type BrowserContext, type Page } from 'playwright/test'
 
 test.setTimeout(180_000)
@@ -466,6 +467,7 @@ test('online p2p battle can submit actions and sync battle log', async ({ browse
 test('online p2p peer can reload battle page and rejoin active battle', async ({ browser }) => {
   const hostContext = await browser.newContext()
   const guestContext = await browser.newContext()
+  await selectUninstalledSkin(hostContext)
 
   const {
     page: hostPage,
@@ -478,6 +480,7 @@ test('online p2p peer can reload battle page and rejoin active battle', async ({
     debugConsole: guestDebug,
   } = await openFreshLobby(guestContext)
 
+  await installOpponentSkin(guestPage)
   const roomCode = await createPrivateRoom(hostPage)
   await joinPrivateRoom(guestPage, roomCode)
 
@@ -492,6 +495,7 @@ test('online p2p peer can reload battle page and rejoin active battle', async ({
       .toMatch(/\/battle\?.*privateRoom=true.*p2p=true/)
     await waitForBattleInteractionReady(guestPage, 90_000)
 
+    await checkOpponentSkin(hostPage, guestPage)
     const hostQiLiButton = firstEnabledSkillButton(hostPage)
     const guestQiLiButton = firstEnabledSkillButton(guestPage)
 

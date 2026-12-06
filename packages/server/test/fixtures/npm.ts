@@ -17,6 +17,7 @@ export const stageShippedCatalog = (root: string) => stageCatalogProject(root, s
 export async function createNpmFixture(
   options: {
     presentation?: boolean
+    renderer?: 'seer2-swf' | 'flash-timeline'
     remoteUrl?: string
     prebuilt?: boolean
     forbidHostExecution?: boolean
@@ -58,7 +59,8 @@ export async function createNpmFixture(
               target: { kind: 'species', id: 'pet' },
               icon: 'icon',
               portrait: 'icon',
-              battle: { renderer: 'seer2-swf', source: 'animation', fallback: 'icon' },
+              battle: { renderer: options.renderer ?? 'seer2-swf', source: 'animation', fallback: 'icon' },
+              skills: { strike: { action: 'attack' } },
             },
             { id: 'mark-display', target: { kind: 'marks', id: 'slow' }, icon: 'icon' },
           ],

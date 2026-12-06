@@ -1,3 +1,4 @@
+import { petSkin } from './pet-appearance'
 import { initializePetRelations } from './values/relations'
 import {
   Category,
@@ -453,6 +454,7 @@ export class Pet implements OwnedEntity, Instance {
 
     return {
       isUnknown: !shouldShowDetails,
+      ...(shouldShowDetails && this.species === this.originalSpecies && petSkin(this) && { skinId: petSkin(this) }),
       name: shouldShowDetails ? this.name : '',
       id: this.id,
       speciesID: shouldShowDetails ? this.species.id : ('' as speciesId),

@@ -134,7 +134,43 @@ async function prepare() {
     )
       throw new Error('环境包身份与工坊声明不符')
     if (manifest.arcadiaEnvironment.sources?.length) throw new Error('浏览器需要已发行、无需本地源码的环境')
-    release = { manifest: contentMetadata(manifest), resolved }
+    const files = ['package.json']
+    if (target.project.source.type === 'git' && !input.roomAcquisition) {
+      const keep = path => {
+        try {
+          checkedFile(recipe, path, 64 * 1024 * 1024)
+          files.push(path)
+        } catch {
+          // Leave missing optional files out of the read allowlist.
+        }
+      }
+      if (manifest.arcadiaSkins === 'skins.json') {
+        keep('skins.json')
+        let resources = []
+        if (files.includes('skins.json')) {
+          try {
+            const skins = JSON.parse(fs.readFileSync(checkedFile(recipe, 'skins.json'), 'utf8'))
+            if (Array.isArray(skins.resources) && skins.resources.length <= 4096) resources = skins.resources
+          } catch {
+            // A malformed appearance cannot block the recipe's battle dependencies.
+          }
+        }
+        for (const row of resources) {
+          if (
+            row?.kind === 'file' &&
+            typeof row.source === 'string' &&
+            row.source.startsWith('assets/') &&
+            !row.source.includes('\\') &&
+            row.source.split('/').every(part => part && !part.startsWith('.'))
+          )
+            keep(row.source)
+        }
+      }
+      for (const value of Object.values(manifest.arcadiaSkinDependencies ?? {}))
+        if (typeof value === 'string' && candidate.test(value) && fs.existsSync(join(recipe, value.slice(5))))
+          keep(value.slice(5))
+    }
+    release = { manifest: contentMetadata(manifest), resolved, files }
     for (const field of [...fields, 'peerDependenciesMeta', 'overrides'])
       if (manifest[field]) root[field] = { ...manifest[field] }
     for (const file of ['npm-shrinkwrap.json', 'package-lock.json']) {
@@ -216,8 +252,16 @@ async function prepare() {
   }
 }
 
-function contentMetadata({ name, version, engines, arcadia, arcadiaEnvironment }) {
-  return { name, version, engines, arcadia, arcadiaEnvironment }
+function contentMetadata({
+  name,
+  version,
+  engines,
+  arcadia,
+  arcadiaEnvironment,
+  arcadiaSkins,
+  arcadiaSkinDependencies,
+}) {
+  return { name, version, engines, arcadia, arcadiaEnvironment, arcadiaSkins, arcadiaSkinDependencies }
 }
 
 function install(locked, lockOnly = false) {

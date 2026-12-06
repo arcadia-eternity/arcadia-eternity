@@ -78,3 +78,36 @@ it('rejects locale entries that do not belong to the package content', async () 
   content.presentation!.locales = { 'zh-CN': { skill: { missing: { name: 'missing' } } } }
   await expect(preparePresentation('/unused', [content])).rejects.toThrow('LOCALE_REFERENCE')
 })
+
+it('checks dependency visibility and media types for materials and species-specific effects', async () => {
+  const consumer = pkg('consumer'),
+    provider = pkg('provider')
+  consumer.draft!.data.species.push({ id: 'pet' })
+  consumer.presentation!.resources.push({
+    id: 'model',
+    kind: 'http',
+    mime: 'application/vnd.unity',
+    source: 'https://example.test/model.bundle',
+  })
+  provider.presentation!.resources.push(
+    { id: 'atlas', kind: 'http', mime: 'application/vnd.unity', source: 'https://example.test/atlas.bundle' },
+    { id: 'effect', kind: 'http', mime: 'application/x-shockwave-flash', source: 'https://example.test/effect.swf' },
+  )
+  const materials = { namespace: 'provider', id: 'atlas' }
+  const vfx = { namespace: 'provider', id: 'effect' }
+  consumer.presentation!.bindings.push({
+    id: 'pet-art',
+    target: { kind: 'species', id: 'pet' },
+    battle: { renderer: 'unity-mesh', source: 'model', materials },
+    skills: { strike: { action: 'attack', vfx } },
+  })
+  const prepare = () => preparePresentation('/unused', [consumer, provider])
+  await expect(prepare()).rejects.toThrow('RESOURCE_REFERENCE')
+  consumer.dependencies.provider = provider.location
+  expect(await prepare()).toHaveLength(2)
+  vfx.id = 'atlas'
+  await expect(prepare()).rejects.toThrow('RESOURCE_TYPE')
+  vfx.id = 'effect'
+  materials.id = 'effect'
+  await expect(prepare()).rejects.toThrow('RESOURCE_TYPE')
+})

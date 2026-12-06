@@ -1,4 +1,4 @@
-import { mediaMimeForFile } from '../shared/media-formats.mjs'
+import { mediaMimeForFile } from '@arcadia-eternity/schema'
 import { protocol, type Session } from 'electron'
 import path from 'node:path'
 import { readFile, realpath } from 'node:fs/promises'

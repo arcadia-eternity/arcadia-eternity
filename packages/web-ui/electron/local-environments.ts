@@ -51,7 +51,12 @@ interface LocalEnvironmentOptions {
   acquireRecipe: (
     source: RecipeSource,
     destination: string,
-    options: { signal: AbortSignal; offline: boolean },
+    options: {
+      signal: AbortSignal
+      offline: boolean
+      captureSkins?: boolean
+      verifySkin?: (name: string, version: string) => void | Promise<void>
+    },
   ) => Promise<{ document: EnvironmentDocument; directory: string; integrity?: string }>
   resolvePackageChange: typeof resolveEnvironmentPackageChange
   baseRules?: EnvironmentDocument['rules']
@@ -378,7 +383,13 @@ export class LocalEnvironments {
   /** Install an environment recipe into a new environment id. */
   async installRecipe(
     source: RecipeSource,
-    input: { environmentId?: string; allowDownload?: boolean; verify?: RecipeCheck; verifyGraph?: GraphCheck },
+    input: {
+      environmentId?: string
+      allowDownload?: boolean
+      verify?: RecipeCheck
+      verifyGraph?: GraphCheck
+      verifySkin?: (name: string, version: string) => void
+    },
   ) {
     const workspace = await this.ready()
     return this.start('environment.install-recipe', async (signal, onProgress) => {
@@ -388,6 +399,8 @@ export class LocalEnvironments {
         const acquired = await this.acquireRecipe(source, staging, {
           signal,
           offline: input.allowDownload !== true,
+          captureSkins: true,
+          verifySkin: input.verifySkin,
         })
         await input.verify?.(acquired)
         const document = { ...acquired.document, id: input.environmentId ?? acquired.document.id }
@@ -508,6 +521,7 @@ export class LocalEnvironments {
             document,
             expectedRevision,
             projectDirectory: lease.directory,
+            seedDirectory: recipeDirectory ?? seed?.directory,
             signal,
             onProgress,
           },

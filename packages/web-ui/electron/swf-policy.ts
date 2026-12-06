@@ -1,4 +1,4 @@
-import { inspectMedia } from '../shared/media-formats.mjs'
+import { inspectMedia } from '@arcadia-eternity/schema'
 import type { SwfBounds, SwfCommand, SwfEvent } from '../src/services/swf/protocol.ts'
 
 export const PLAYER_URL = 'arcadia-swf://player/swf-player.html'
@@ -83,7 +83,12 @@ export function validCommand(x: unknown): x is SwfCommand {
     return x.runtime === undefined || validSwfRuntime(x.runtime)
   }
   if (x.type === 'play')
-    return typeof x.state === 'string' && STATES.includes(x.state) && (x.effect === undefined || validBytes(x.effect))
+    return (
+      (x.clip === undefined || (typeof x.clip === 'string' && x.clip.length <= 100)) &&
+      typeof x.state === 'string' &&
+      STATES.includes(x.state) &&
+      (x.effect === undefined || validBytes(x.effect))
+    )
   if (x.type === 'configure') {
     const bounds = x.bounds as Partial<Record<keyof SwfBounds, unknown>> | undefined
     return (

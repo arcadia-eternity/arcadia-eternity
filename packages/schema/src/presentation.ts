@@ -1,4 +1,6 @@
+import { sha256Hex } from '@arcadia-eternity/const'
 import { z } from 'zod'
+import { mediaKindForResource, mediaMimeTypes, type MediaKind } from './media-formats'
 
 const localeCollections = {
   species: 'species',
@@ -42,32 +44,56 @@ const tags = z.array(z.string()).optional()
 
 export const ResourceReferenceSchema = z.union([nonempty, z.strictObject({ namespace: nonempty, id: nonempty })])
 
-export const ContentPresentationSchema = z.strictObject({
-  icon: ResourceReferenceSchema.optional(),
-  portrait: ResourceReferenceSchema.optional(),
-  cry: ResourceReferenceSchema.optional(),
+export const BattleRendererSchema = z.enum(['image', 'seer2-swf', 'flash-timeline', 'unity-mesh'])
+export type BattleRenderer = z.infer<typeof BattleRendererSchema>
+export const battleMediaKinds = {
+  image: 'image',
+  'seer2-swf': 'swf',
+  'flash-timeline': 'swf',
+  'unity-mesh': 'unity',
+} as const satisfies Record<BattleRenderer, MediaKind>
+const label = z.string().trim().min(1).max(100)
+const pair = (min: number, max: number) => z.tuple([z.number().min(min).max(max), z.number().min(min).max(max)])
+
+// Packages reference local IDs or namespaced resources. Installed models use resolved URLs.
+export function speciesPresentationSchema<R extends z.ZodType>(reference: R) {
+  const battle = z
+    .strictObject({
+      renderer: BattleRendererSchema,
+      source: reference,
+      fallback: reference.optional(),
+      materials: reference.optional(),
+    })
+    .refine(model => model.materials === undefined || model.renderer === 'unity-mesh', {
+      message: '材质包仅适用于 Unity 网格',
+      path: ['materials'],
+    })
+  return z.strictObject({
+    icon: reference.optional(),
+    portrait: reference.optional(),
+    cry: reference.optional(),
+    battle: battle.optional(),
+    scale: z.number().min(0.1).max(5).optional(),
+    offset: pair(-2000, 2000).optional(),
+    anchor: pair(0, 1).optional(),
+    actions: z.record(label, label).optional(),
+    skills: z
+      .record(
+        z.string().regex(/^[a-zA-Z0-9][a-zA-Z0-9_.:/-]{0,255}$/),
+        z.strictObject({ action: label.optional(), sfx: reference.optional(), vfx: reference.optional() }),
+      )
+      .optional(),
+  })
+}
+export const ContentPresentationSchema = speciesPresentationSchema(ResourceReferenceSchema).extend({
   sfx: ResourceReferenceSchema.optional(),
   vfx: ResourceReferenceSchema.optional(),
   background: ResourceReferenceSchema.optional(),
   music: ResourceReferenceSchema.optional(),
-  battle: z
-    .strictObject({
-      renderer: z.enum(['image', 'seer2-swf']),
-      source: ResourceReferenceSchema,
-      fallback: ResourceReferenceSchema.optional(),
-    })
-    .optional(),
 })
+export type SpeciesPresentation = z.output<ReturnType<typeof speciesPresentationSchema<z.ZodString>>>
 
-const resourceMimeTypes: string[] = [
-  'image/png',
-  'image/jpeg',
-  'image/webp',
-  'audio/ogg',
-  'audio/mpeg',
-  'application/x-shockwave-flash',
-]
-const ResourceMimeSchema = z.enum(resourceMimeTypes)
+const ResourceMimeSchema = z.enum(mediaMimeTypes)
 export const PresentationResourceSchema = z.union([
   z.strictObject({
     kind: z.literal('file'),
@@ -93,7 +119,7 @@ export const PresentationResourceSchema = z.union([
 
 export const ResourceDefinitionSchema = z.strictObject({
   id: z.string().regex(/^[a-zA-Z0-9][a-zA-Z0-9_.:-]*$/),
-  kind: z.enum(['image', 'audio', 'swf']),
+  kind: z.enum(['image', 'audio', 'swf', 'unity']),
   sha256: sha256.optional(),
   source: nonempty,
   name: z.string().optional(),
@@ -118,3 +144,78 @@ export type ResourceReference = z.output<typeof ResourceReferenceSchema>
 export type ContentPresentation = z.output<typeof ContentPresentationSchema>
 export type PresentationResource = z.output<typeof PresentationResourceSchema>
 export type PresentationManifest = z.output<typeof PresentationManifestSchema>
+
+export function describePresentationFile(id: string, source: string, mime: string, bytes: Uint8Array) {
+  return { id, kind: 'file' as const, source, mime, bytes: bytes.byteLength, sha256: sha256Hex(bytes) }
+}
+
+export function verifyPresentationFile(resource: Extract<PresentationResource, { kind: 'file' }>, bytes: Uint8Array) {
+  if (bytes.byteLength !== resource.bytes || sha256Hex(bytes) !== resource.sha256)
+    throw new Error('资源校验失败：' + resource.id)
+}
+
+const mediaSlots = {
+  icon: 'image',
+  portrait: 'image',
+  cry: 'audio',
+  sfx: 'audio',
+  vfx: 'swf',
+  background: 'image',
+  music: 'audio',
+} as const
+
+/** Resolve only resource references, keeping action names and numeric pose data intact. */
+export function mapPresentationResources(
+  presentation: ContentPresentation,
+  resolve: (reference: ResourceReference, kind: MediaKind) => string,
+): SpeciesPresentation & Pick<ContentPresentation, 'sfx' | 'vfx' | 'background' | 'music'>
+export function mapPresentationResources(
+  presentation: ContentPresentation,
+  resolve: (reference: ResourceReference, kind: MediaKind) => ResourceReference,
+): ContentPresentation
+export function mapPresentationResources(
+  presentation: ContentPresentation,
+  resolve: (reference: ResourceReference, kind: MediaKind) => ResourceReference,
+): ContentPresentation {
+  const result = { ...presentation }
+  for (const key of Object.keys(mediaSlots) as (keyof typeof mediaSlots)[]) {
+    const ref = presentation[key]
+    if (ref !== undefined) result[key] = resolve(ref, mediaSlots[key])
+  }
+  const model = presentation.battle
+  if (model)
+    result.battle = {
+      renderer: model.renderer,
+      source: resolve(model.source, battleMediaKinds[model.renderer]),
+      ...(model.fallback !== undefined && { fallback: resolve(model.fallback, 'image') }),
+      ...(model.materials !== undefined && { materials: resolve(model.materials, 'unity') }),
+    }
+  if (presentation.skills)
+    result.skills = Object.fromEntries(
+      Object.entries(presentation.skills).map(([id, skill]) => [
+        id,
+        {
+          ...skill,
+          ...(skill.sfx !== undefined && { sfx: resolve(skill.sfx, 'audio') }),
+          ...(skill.vfx !== undefined && { vfx: resolve(skill.vfx, 'swf') }),
+        },
+      ]),
+    )
+  return result
+}
+
+export function presentationResources(presentation: ContentPresentation) {
+  const resources: { reference: ResourceReference; kind: MediaKind }[] = []
+  mapPresentationResources(presentation, (reference, kind) => {
+    resources.push({ reference, kind })
+    return reference
+  })
+  return resources
+}
+
+export function presentationResourceDefinition(resource: PresentationResource) {
+  const { id, source, tags } = resource
+  // Older HTTP entries may omit MIME and use extensionless URLs.
+  const kind = mediaKindForResource(resource) ?? 'swf'
+  return { id, kind, source, tags, ...(resource.kind === 'http' && { sha256: resource.sha256 }) }
+}

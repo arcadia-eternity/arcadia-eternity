@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-import { mkdir, rename, rm, writeFile } from 'node:fs/promises'
+import { mkdir, readFile, rename, rm, writeFile } from 'node:fs/promises'
 import { join, resolve } from 'node:path'
 import { readContentSources, assembleContent } from './lib/content.ts'
 import { buildPresentation } from './lib/presentation.ts'
@@ -9,7 +9,15 @@ if (args.length && (args.length !== 1 || args[0] !== '--check')) throw new Error
 const root = resolve('.')
 const sources = await readContentSources(root)
 const content = assembleContent(sources)
-const presentation = await buildPresentation(root, sources)
+const manifest = await readFile(join(root, 'package.json'), 'utf8').then(JSON.parse, (error: NodeJS.ErrnoException) => {
+  if (error.code !== 'ENOENT') throw error
+  return {}
+})
+const skins =
+  manifest.arcadiaSkins === undefined
+    ? undefined
+    : await (await import('./skin-project.ts')).compileSkinProject(root, manifest, sources)
+const presentation = await buildPresentation(root, sources, { skinResources: skins?.resources })
 if (!args.includes('--check')) {
   const directory = join(root, 'dist')
   await mkdir(directory, { recursive: true })

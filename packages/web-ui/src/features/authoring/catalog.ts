@@ -1,3 +1,4 @@
+import { PresentationBindingSchema, presentationResources } from '@arcadia-eternity/schema'
 import type { Json } from '@arcadia-eternity/pack-loader/native'
 import type { LocaleSource, SourceRecord } from './types'
 import { object } from './fields'
@@ -30,14 +31,6 @@ export function textSource(sources: LocaleSource[], row: SourceRecord, language:
   const matching = known.length === 1 ? candidates.filter(source => source.namespace === known[0]) : candidates
   return matching.length === 1 ? matching[0] : undefined
 }
-function resourcePaths(value: unknown): string[] {
-  if (typeof value === 'string') return [value]
-  if (Array.isArray(value)) return value.flatMap(resourcePaths)
-  if (!object(value) || Object.hasOwn(value, 'namespace')) return []
-  return Object.entries(value)
-    .filter(([key]) => !['renderer', 'mime', 'kind', 'id', 'target'].includes(key))
-    .flatMap(([, child]) => resourcePaths(child))
-}
 export function referenceTarget(
   value: Json | undefined,
   kind: string,
@@ -67,7 +60,11 @@ function references(row: SourceRecord, projectId: string) {
     const target = row.record.target
     if (object(target) && typeof target.kind === 'string' && typeof target.id === 'string')
       found.push({ kind: target.kind, id: target.id })
-    found.push(...resourcePaths(row.record).map(id => ({ kind: 'resources', id })))
+    const parsed = PresentationBindingSchema.safeParse(row.record)
+    if (parsed.success)
+      for (const { reference } of presentationResources(parsed.data)) {
+        if (typeof reference === 'string') found.push({ kind: 'resources', id: reference })
+      }
   }
   for (const [key, kind] of [
     ['learnable_skills', 'skills'],

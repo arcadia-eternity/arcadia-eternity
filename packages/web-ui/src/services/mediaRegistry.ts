@@ -39,6 +39,12 @@ export function registerMediaEnvironment(
   resources: MediaResource[] = [],
   local = false,
 ) {
+  const { environment, release } = createMediaEnvironment(scope, resources, local)
+  environments.set(toRaw(content), environment)
+  return release
+}
+
+function createMediaEnvironment(scope: string, resources: MediaResource[], local: boolean) {
   const hashes = new Map<string, string>()
   const leases: (() => void)[] = []
   for (const resource of resources) {
@@ -66,8 +72,34 @@ export function registerMediaEnvironment(
         })
       }
     }
-  environments.set(toRaw(content), { scope, resources, hashes })
-  return () => {
-    for (const release of leases) release()
+  return {
+    environment: { scope, resources, hashes },
+    release() {
+      for (const release of leases) release()
+    },
   }
+}
+
+// Keep independently installed packages scoped even when two releases point at the same HTTP URL.
+const packageSources = new Map<string, { url: string; environment: MediaEnvironment }>()
+export function registerPackageMedia(scope: string, resources: MediaResource[]) {
+  const { environment, release } = createMediaEnvironment(scope, resources, true)
+  const urls = new Map<string, string>()
+  for (const resource of resources) {
+    const url = officialAssetUrl(resource.source)
+    const key = resource.kind === 'file' ? url : 'arcadia-resource:remote/' + ++sequence
+    packageSources.set(key, { url, environment })
+    urls.set(resource.id, key)
+  }
+  return {
+    urls,
+    release() {
+      for (const key of urls.values()) packageSources.delete(key)
+      release()
+    },
+  }
+}
+
+export function resolvePackageMedia(url: string, environment: MediaEnvironment) {
+  return packageSources.get(url) ?? { url, environment }
 }

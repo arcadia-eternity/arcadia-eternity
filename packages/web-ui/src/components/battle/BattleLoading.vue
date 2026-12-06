@@ -57,7 +57,7 @@ const gears = [
 
 function petIcon(pet?: PetMessage) {
   const species = pet && !pet.isUnknown ? data.getSpecies(pet.speciesID) : undefined
-  return { id: species?.num ?? 0, species, isUnknown: !pet || pet.isUnknown }
+  return { id: species?.num ?? 0, species, skinId: pet?.skinId, isUnknown: !pet || pet.isUnknown }
 }
 
 const teams = computed(() =>

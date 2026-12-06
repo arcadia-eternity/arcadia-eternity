@@ -155,7 +155,9 @@
                 effectUrl = blob(effect, 'application/x-shockwave-flash')
                 player.armEffect(effectUrl)
               }
-              player.setState(current)
+              if (typeof x.clip === 'string' && x.clip.length <= 100 && typeof player.setClip === 'function')
+                player.setClip(current, x.clip)
+              else player.setState(current)
               return
             }
             if (x.type !== 'load') return

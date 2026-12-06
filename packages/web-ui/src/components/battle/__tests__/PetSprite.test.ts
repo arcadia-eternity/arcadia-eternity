@@ -6,6 +6,9 @@ import unknownPet from '@/assets/images/unknown-pet.svg'
 import { createSwfPlayer } from '@/services/swf/adapter'
 import { registerMediaEnvironment } from '@/services/mediaLoader'
 import { readResourceBytes } from '@/services/resourceTransport'
+function moviePresentation(source: string, fallback?: string) {
+  return { battle: { renderer: 'seer2-swf' as const, source, fallback } }
+}
 const pending = vi.hoisted(() => ({
   resolve: undefined as ((states: string[]) => void) | undefined,
   reject: undefined as ((error: Error) => void) | undefined,
@@ -40,8 +43,27 @@ afterEach(() => {
   vi.unstubAllGlobals()
 })
 describe('isolated PetSprite readiness', () => {
+  it('accepts a per-skill clip even when the movie lacks that category', async () => {
+    const skin = {
+      key: 'demo#swap',
+      id: 'swap',
+      species: 'pet_example',
+      name: '换招',
+      source: 'demo',
+      version: '1.0.0',
+      skills: { skill_example: { action: '物理攻击' } },
+    }
+    const sprite = mount(PetSprite, { props: { presentation: moviePresentation('/pet.swf'), skin } })
+    await flushPromises()
+    pending.resolve?.(['待机', '物理攻击'])
+    await sprite.vm.ready
+    const category = '特殊攻击' as Parameters<typeof sprite.vm.canPlaySkill>[0]
+    expect(sprite.vm.canPlaySkill(category, 'skill_example')).toBe(true)
+    expect(sprite.vm.canPlaySkill(category, 'skill_unknown')).toBe(false)
+    sprite.unmount()
+  })
   it('waits for bounded bytes and player readiness', async () => {
-    const sprite = mount(PetSprite, { props: { swfUrl: '/pet.swf' } })
+    const sprite = mount(PetSprite, { props: { presentation: moviePresentation('/pet.swf') } })
     await flushPromises()
     const ready = vi.fn()
     void sprite.vm.ready.then(ready)
@@ -55,7 +77,7 @@ describe('isolated PetSprite readiness', () => {
     expect(pending.dispose).toHaveBeenCalled()
   })
   it('defers recovered states until the battle task ends', async () => {
-    const sprite = mount(PetSprite, { props: { swfUrl: '/pet.swf', allowRecovery: false } })
+    const sprite = mount(PetSprite, { props: { presentation: moviePresentation('/pet.swf'), allowRecovery: false } })
     await flushPromises()
     pending.resolve?.(['待机'])
     await flushPromises()
@@ -65,18 +87,18 @@ describe('isolated PetSprite readiness', () => {
     sprite.unmount()
   })
   it('hands a completed attack directly to the prepared form even while recovery is locked', async () => {
-    const sprite = mount(PetSprite, { props: { swfUrl: '/normal.swf' } })
+    const sprite = mount(PetSprite, { props: { presentation: moviePresentation('/normal.swf') } })
     await flushPromises()
     pending.resolve?.(['待机', '合体攻击'])
     await sprite.vm.ready
-    await sprite.setProps({ allowRecovery: false, nextSwfUrl: '/awakened.swf' })
+    await sprite.setProps({ allowRecovery: false, nextPresentation: moviePresentation('/awakened.swf') })
     await flushPromises()
     expect(createSwfPlayer).toHaveBeenCalledTimes(2)
     pending.resolve?.(['待机', '必杀'])
     await flushPromises()
     expect(sprite.vm.availableState).toEqual(['待机', '合体攻击'])
     expect(pending.dispose).not.toHaveBeenCalled()
-    await sprite.setProps({ swfUrl: '/awakened.swf', nextSwfUrl: '' })
+    await sprite.setProps({ presentation: moviePresentation('/awakened.swf'), nextPresentation: undefined })
     expect(sprite.find('[data-testid="pet-static-fallback"]').exists()).toBe(false)
     expect(sprite.vm.availableState).toEqual(['待机', '必杀'])
     expect(pending.dispose).toHaveBeenCalledOnce()
@@ -85,16 +107,16 @@ describe('isolated PetSprite readiness', () => {
     expect(pending.dispose).toHaveBeenCalledTimes(2)
   })
   it('discards a cancelled transformation without forwarding events from the standby movie', async () => {
-    const sprite = mount(PetSprite, { props: { swfUrl: '/original.swf' } })
+    const sprite = mount(PetSprite, { props: { presentation: moviePresentation('/original.swf') } })
     await flushPromises()
     pending.resolve?.(['待机', '合体攻击'])
     await sprite.vm.ready
-    await sprite.setProps({ nextSwfUrl: '/cancelled.swf' })
+    await sprite.setProps({ nextPresentation: moviePresentation('/cancelled.swf') })
     await flushPromises()
     const standby = vi.mocked(createSwfPlayer).mock.calls[1]![1]
     standby({ v: 1, instance: 'standby', task: 1, seq: 1, type: 'complete', state: '合体攻击' })
     expect(sprite.emitted('animateComplete')).toBeUndefined()
-    await sprite.setProps({ nextSwfUrl: '' })
+    await sprite.setProps({ nextPresentation: undefined })
     pending.resolve?.(['待机', '必杀'])
     await flushPromises()
     expect(sprite.vm.availableState).toEqual(['待机', '合体攻击'])
@@ -103,17 +125,17 @@ describe('isolated PetSprite readiness', () => {
     sprite.unmount()
   })
   it('keeps the attack running if preparation fails and allows a normal load after transformation', async () => {
-    const sprite = mount(PetSprite, { props: { swfUrl: '/active.swf' } })
+    const sprite = mount(PetSprite, { props: { presentation: moviePresentation('/active.swf') } })
     await flushPromises()
     pending.resolve?.(['待机', '合体攻击'])
     await sprite.vm.ready
-    await sprite.setProps({ nextSwfUrl: '/retry.swf' })
+    await sprite.setProps({ nextPresentation: moviePresentation('/retry.swf') })
     await flushPromises()
     pending.reject?.(new Error('failed to prepare movie'))
     await flushPromises()
     expect(sprite.vm.availableState).toEqual(['待机', '合体攻击'])
     expect(sprite.vm.nextMovieReady()).toBeUndefined()
-    await sprite.setProps({ nextSwfUrl: '', swfUrl: '/retry.swf' })
+    await sprite.setProps({ nextPresentation: undefined, presentation: moviePresentation('/retry.swf') })
     await flushPromises()
     expect(createSwfPlayer).toHaveBeenCalledTimes(3)
     pending.resolve?.(['待机', '必杀'])
@@ -122,12 +144,12 @@ describe('isolated PetSprite readiness', () => {
     sprite.unmount()
   })
   it('shows a ready switch-in before entry while the current task still locks recovery', async () => {
-    const sprite = mount(PetSprite, { props: { swfUrl: '/outgoing.swf' } })
+    const sprite = mount(PetSprite, { props: { presentation: moviePresentation('/outgoing.swf') } })
     await flushPromises()
     pending.resolve?.(['待机'])
     await sprite.vm.ready
 
-    await sprite.setProps({ allowRecovery: false, swfUrl: '/incoming.swf' })
+    await sprite.setProps({ allowRecovery: false, presentation: moviePresentation('/incoming.swf') })
     await flushPromises()
     pending.resolve?.(['待机'])
     await sprite.vm.ready
@@ -141,7 +163,7 @@ describe('isolated PetSprite readiness', () => {
     sprite.unmount()
   })
   it('is ready on its fallback image while the movie keeps loading', async () => {
-    const sprite = mount(PetSprite, { props: { swfUrl: '/slow.swf', fallbackImageUrl: unknownPet } })
+    const sprite = mount(PetSprite, { props: { presentation: moviePresentation('/slow.swf', unknownPet) } })
     await flushPromises()
     const movie = vi.fn()
     void sprite.vm.movieReady.then(movie)
@@ -156,7 +178,7 @@ describe('isolated PetSprite readiness', () => {
     sprite.unmount()
   })
   it('settles readiness when the fallback portrait fails before the movie', async () => {
-    const sprite = mount(PetSprite, { props: { swfUrl: '/broken.swf', fallbackImageUrl: unknownPet } })
+    const sprite = mount(PetSprite, { props: { presentation: moviePresentation('/broken.swf', unknownPet) } })
     await flushPromises()
     await sprite.get('img').trigger('error')
     const failed = expect(sprite.vm.ready).rejects.toThrow('精灵图片加载失败')
@@ -167,10 +189,10 @@ describe('isolated PetSprite readiness', () => {
     sprite.unmount()
   })
   it('ignores readiness from a disposed source', async () => {
-    const sprite = mount(PetSprite, { props: { swfUrl: '/first.swf' } })
+    const sprite = mount(PetSprite, { props: { presentation: moviePresentation('/first.swf') } })
     await flushPromises()
     const old = pending.resolve
-    await sprite.setProps({ swfUrl: '/second.swf' })
+    await sprite.setProps({ presentation: moviePresentation('/second.swf') })
     await flushPromises()
     const ready = vi.fn()
     void sprite.vm.ready.then(ready)
@@ -183,7 +205,7 @@ describe('isolated PetSprite readiness', () => {
     sprite.unmount()
   })
   it('rejects a player failure', async () => {
-    const sprite = mount(PetSprite, { props: { swfUrl: '/pet.swf' } })
+    const sprite = mount(PetSprite, { props: { presentation: moviePresentation('/pet.swf') } })
     await flushPromises()
     const failed = expect(sprite.vm.ready).rejects.toThrow('broken SWF')
     pending.reject?.(new Error('broken SWF'))
@@ -191,7 +213,7 @@ describe('isolated PetSprite readiness', () => {
     sprite.unmount()
   })
   it('image mode requests no SWF player or bytes', async () => {
-    const sprite = mount(PetSprite, { props: { imageOnly: true } })
+    const sprite = mount(PetSprite, { props: { presentation: {}, imageOnly: true } })
     await flushPromises()
     expect(createSwfPlayer).not.toHaveBeenCalled()
     expect(readResourceBytes).not.toHaveBeenCalled()
@@ -205,7 +227,7 @@ describe('isolated PetSprite readiness', () => {
     registerMediaEnvironment(original, 'same-environment-version')
     registerMediaEnvironment(replacement, 'same-environment-version')
     setServerContentText(original)
-    const sprite = mount(PetSprite, { props: { imageOnly: true } })
+    const sprite = mount(PetSprite, { props: { presentation: {}, imageOnly: true } })
     await sprite.get('img').trigger('load')
     const ready = sprite.vm.ready
     await ready
@@ -216,7 +238,7 @@ describe('isolated PetSprite readiness', () => {
     sprite.unmount()
   })
   it('clears recovered states after a live player failure', async () => {
-    const sprite = mount(PetSprite, { props: { swfUrl: '/pet.swf' } })
+    const sprite = mount(PetSprite, { props: { presentation: moviePresentation('/pet.swf') } })
     await flushPromises()
     pending.resolve?.(['待机'])
     await flushPromises()
@@ -232,7 +254,7 @@ describe('isolated PetSprite readiness', () => {
   })
 
   it('uses the declared movie URL', async () => {
-    const sprite = mount(PetSprite, { props: { swfUrl: '/remote.swf' } })
+    const sprite = mount(PetSprite, { props: { presentation: moviePresentation('/remote.swf') } })
     await flushPromises()
     expect(readResourceBytes).toHaveBeenCalledWith(
       '/remote.swf',
@@ -244,7 +266,7 @@ describe('isolated PetSprite readiness', () => {
 
 it('never loads a same-number official movie or portrait for remote missing optional media', async () => {
   setServerContentText({ species: [], skills: [], marks: [] })
-  const sprite = mount(PetSprite, { props: {} })
+  const sprite = mount(PetSprite, { props: { presentation: {} } })
   await flushPromises()
   expect(createSwfPlayer).not.toHaveBeenCalled()
   expect(readResourceBytes).not.toHaveBeenCalled()

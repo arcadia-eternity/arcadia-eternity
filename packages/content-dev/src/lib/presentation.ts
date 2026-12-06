@@ -1,62 +1,34 @@
-import { sha256Hex } from '@arcadia-eternity/const'
-import { isContentLocaleField, contentLocaleCollection } from '@arcadia-eternity/schema'
+import {
+  type SkinRelease,
+  ResourceDefinitionSchema,
+  ContentPresentationSchema,
+  presentationResources,
+  mediaMimeForFile,
+  mediaKindForMime,
+  checkPresentationMedia,
+  describePresentationFile,
+  isContentLocaleField,
+  contentLocaleCollection,
+} from '@arcadia-eternity/schema'
 import { lstat, readdir, readFile } from 'node:fs/promises'
-import { join, relative, extname } from 'node:path'
+import { join, relative } from 'node:path'
 import YAML from 'yaml'
 import { errorCode, errorMessage, isRecord, type UnknownRecord } from '../types.ts'
 import type { ContentSource } from './content.ts'
 
 const maximumBytes = 64 * 1024 * 1024
-const mimeTypes: Record<string, string> = {
-  '.png': 'image/png',
-  '.jpg': 'image/jpeg',
-  '.jpeg': 'image/jpeg',
-  '.webp': 'image/webp',
-  '.ogg': 'audio/ogg',
-  '.mp3': 'audio/mpeg',
-  '.swf': 'application/x-shockwave-flash',
-}
 const compare = (a: string, b: string) => (a < b ? -1 : a > b ? 1 : 0)
 const remote = (value: string) => /^https?:\/\//.test(value)
-export function resourceReferences(presentation: unknown): unknown[] {
-  if (!presentation) return []
-  if (!isRecord(presentation)) throw new Error('presentation must be an object')
-  const keys = ['icon', 'portrait', 'cry', 'sfx', 'vfx', 'background', 'music', 'battle']
-  for (const key of Object.keys(presentation))
-    if (!keys.includes(key)) throw new Error(`Unknown presentation field: ${key}`)
-  const refs = keys
-    .filter(key => key !== 'battle')
-    .flatMap(key => (presentation[key] === undefined ? [] : [presentation[key]]))
-  if (presentation.battle) {
-    const battle = presentation.battle
-    if (
-      !isRecord(battle) ||
-      typeof battle.renderer !== 'string' ||
-      !['image', 'seer2-swf'].includes(battle.renderer) ||
-      !battle.source ||
-      Object.keys(battle).some(key => !['renderer', 'source', 'fallback'].includes(key))
-    )
-      throw new Error('Invalid battle presentation')
-    refs.push(battle.source)
-    if (battle.fallback !== undefined) refs.push(battle.fallback)
-  }
-  for (const ref of refs) {
-    if (typeof ref === 'string' && validResourceId(ref)) continue
-    if (
-      isRecord(ref) &&
-      typeof ref.namespace === 'string' &&
-      ref.namespace &&
-      typeof ref.id === 'string' &&
-      validResourceId(ref.id) &&
-      Object.keys(ref).every(key => ['namespace', 'id'].includes(key))
-    )
-      continue
-    throw new Error(`Invalid presentation resource: ${JSON.stringify(ref)}`)
+export function resourceReferences(presentation: unknown) {
+  const refs = presentationResources(ContentPresentationSchema.parse(presentation))
+  for (const { reference } of refs) {
+    if (!validResourceId(typeof reference === 'string' ? reference : reference.id))
+      throw new Error('Invalid presentation resource: ' + JSON.stringify(reference))
   }
   return refs
 }
 export const validResourceId = (value: unknown): value is string =>
-  typeof value === 'string' && /^[a-zA-Z0-9][a-zA-Z0-9_.:-]*$/.test(value)
+  ResourceDefinitionSchema.shape.id.safeParse(value).success
 export function validAssetPath(value: unknown) {
   return (
     typeof value === 'string' &&
@@ -110,85 +82,45 @@ function validateBinding(binding: unknown, sources: ContentSource[]) {
     throw new Error(`Missing presentation target: ${target.kind}/${target.id}`)
   return resourceReferences(bindingPresentation(binding))
 }
+export async function readPresentationFile(root: string, location: string, id: string) {
+  if (!validAssetPath(location)) throw new Error(`Invalid resource path: ${id}`)
+  let path = root
+  for (const part of location.split('/')) {
+    path = join(path, part)
+    if ((await lstat(path)).isSymbolicLink()) throw new Error(`Resource must not use symbolic links: ${id}`)
+  }
+  const info = await lstat(path)
+  if (!info.isFile() || !info.size || info.size > maximumBytes) throw new Error(`Resource size invalid: ${id}`)
+  const bytes = await readFile(path)
+  if (!bytes.length || bytes.length > maximumBytes) throw new Error(`Resource size invalid: ${id}`)
+  return bytes
+}
+export async function buildResource(root: string, record: ContentSource['records'][number], inspect = false) {
+  const parsed = ResourceDefinitionSchema.safeParse(record)
+  if (!parsed.success) throw new Error('Invalid resource definition ' + record.id)
+  const { id, source, kind, sha256, tags } = parsed.data
+  const url = remote(source) ? new URL(source) : undefined
+  if (sha256 && !url) throw new Error('Invalid HTTP resource SHA-256: ' + id)
+  if (url && (url.username || url.password)) throw new Error('Resource URL must not contain credentials: ' + id)
+  const mime = kind === 'unity' ? 'application/vnd.unity' : mediaMimeForFile(url?.pathname ?? source)
+  if (!mime || mediaKindForMime(mime) !== kind) throw new Error('Resource type does not match source: ' + id)
+  if (url) return { kind: 'http' as const, id, source, mime, ...(sha256 && { sha256 }), ...(tags && { tags }) }
+  const bytes = await readPresentationFile(root, source, id)
+  if (inspect || kind === 'unity') await checkPresentationMedia(mime, bytes)
+  return { ...describePresentationFile(id, source, mime, bytes), ...(tags && { tags }) }
+}
+
 /** Read only declared files. References are IDs; locations never become resource identities. */
 export async function buildPresentation(
   root: string,
   sources: ContentSource[],
-  { includeLocales = true }: { includeLocales?: boolean } = {},
+  {
+    includeLocales = true,
+    skinResources = [],
+  }: { includeLocales?: boolean; skinResources?: SkinRelease['resources'] } = {},
 ) {
-  const resources: Array<{
-    kind: 'http' | 'file'
-    id: string
-    source: string
-    sha256?: string
-    bytes?: number
-    mime?: string
-    tags?: unknown
-  }> = []
   const definitions = sources.filter(source => source.kind === 'resources')
-  for (const source of definitions)
-    for (const record of source.records) {
-      const { id, source: location, kind, name: _name } = record
-      if (
-        !validResourceId(id) ||
-        typeof kind !== 'string' ||
-        !['image', 'audio', 'swf'].includes(kind) ||
-        typeof location !== 'string' ||
-        Object.keys(record).some(key => !['id', 'source', 'kind', 'name', 'tags', 'sha256'].includes(key)) ||
-        (record.name !== undefined && typeof record.name !== 'string') ||
-        (record.tags !== undefined &&
-          (!Array.isArray(record.tags) || record.tags.some((tag: unknown) => typeof tag !== 'string')))
-      )
-        throw new Error(`${relative(root, source.file)}: Invalid resource definition ${id}`)
-      const url = remote(location) ? new URL(location) : undefined
-      if (
-        record.sha256 !== undefined &&
-        (!url || typeof record.sha256 !== 'string' || !/^[a-f0-9]{64}$/.test(record.sha256))
-      )
-        throw new Error(`Invalid HTTP resource SHA-256: ${id}`)
-      if (url && (url.username || url.password)) throw new Error(`Resource URL must not contain credentials: ${id}`)
-      const mime = mimeTypes[extname(url ? url.pathname : location).toLowerCase()]
-      if (
-        !mime ||
-        (kind === 'image'
-          ? !mime.startsWith('image/')
-          : kind === 'audio'
-            ? !mime.startsWith('audio/')
-            : mime !== 'application/x-shockwave-flash')
-      )
-        throw new Error(`Resource type does not match source: ${id}`)
-      if (url) {
-        resources.push({
-          kind: 'http',
-          id,
-          source: location,
-          mime,
-          ...(typeof record.sha256 === 'string' && { sha256: record.sha256 }),
-          ...(record.tags ? { tags: record.tags } : {}),
-        })
-        continue
-      }
-      if (!validAssetPath(location)) throw new Error(`Invalid resource path: ${id}`)
-      let path = root
-      for (const part of location.split('/')) {
-        path = join(path, part)
-        if ((await lstat(path)).isSymbolicLink()) throw new Error(`Resource must not use symbolic links: ${id}`)
-      }
-      const info = await lstat(path)
-      if (!info.isFile() || !info.size || info.size > maximumBytes) throw new Error(`Resource size invalid: ${id}`)
-      const bytes = await readFile(path)
-      if (!bytes.length || bytes.length > maximumBytes) throw new Error(`Resource size invalid: ${id}`)
-      resources.push({
-        kind: 'file',
-        id,
-        source: location,
-        sha256: sha256Hex(bytes),
-        bytes: bytes.length,
-        mime,
-        ...(record.tags ? { tags: record.tags } : {}),
-      })
-    }
-  const ids = new Set(resources.map(row => row.id))
+  const bound = new Set<string>()
   const kinds = new Map<string, unknown>(definitions.flatMap(source => source.records).map(row => [row.id, row.kind]))
   const bindings: Array<{ id: string } & Record<string, unknown>> = []
   const targets = new Set()
@@ -208,26 +140,27 @@ export async function buildPresentation(
         const target = JSON.stringify([targetFields.kind, targetFields.id])
         if (targets.has(target)) throw new Error(`Duplicate presentation target: ${target}`)
         targets.add(target)
-        for (const ref of refs) if (typeof ref === 'string' && !ids.has(ref)) throw new Error(`Missing resource ${ref}`)
-        const kindOf = (ref: unknown) => (typeof ref === 'string' ? kinds.get(ref) : undefined)
-        const presentation = bindingPresentation(record)
-        for (const [slot, ref] of Object.entries(presentation)) {
-          if (slot === 'battle') {
-            if (!isRecord(ref)) continue
-            if (kindOf(ref.source) && kindOf(ref.source) !== (ref.renderer === 'image' ? 'image' : 'swf'))
-              throw new Error('Battle resource type mismatch')
-            if (kindOf(ref.fallback) && kindOf(ref.fallback) !== 'image') throw new Error('Fallback must be an image')
-          } else if (
-            kindOf(ref) &&
-            kindOf(ref) !== (slot === 'vfx' ? 'swf' : ['sfx', 'cry', 'music'].includes(slot) ? 'audio' : 'image')
-          )
-            throw new Error(`Resource type mismatch: ${slot}`)
+        for (const { reference, kind } of refs) {
+          if (typeof reference !== 'string') continue
+          if (!kinds.has(reference)) throw new Error('Missing resource ' + reference)
+          if (kinds.get(reference) !== kind)
+            throw new Error('Resource type mismatch: ' + reference + ' requires ' + kind)
+          bound.add(reference)
         }
         bindings.push(record)
       } catch (error) {
         throw new Error(`${relative(root, source.file)}: ${errorMessage(error)}`, { cause: error })
       }
     }
+  const compiled = new Map(skinResources.map(resource => [resource.id, resource]))
+  const resources = []
+  for (const source of definitions) {
+    for (const record of source.records) {
+      const shared = compiled.get(record.id)
+      if (shared && !bound.has(record.id)) continue
+      resources.push(shared ?? (await buildResource(root, record)))
+    }
+  }
   const locales: Record<string, Record<string, unknown>> = {}
   for (const file of includeLocales ? await files(root, join(root, 'locales')) : []) {
     const path = relative(join(root, 'locales'), file).split('\\').join('/')

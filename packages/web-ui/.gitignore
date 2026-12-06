@@ -28,6 +28,7 @@ test-results
 *.njsproj
 *.sln
 *.sw?
+!src/services/swf/Timeline.swf
 
 *.tsbuildinfo
 

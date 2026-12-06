@@ -5,11 +5,12 @@ import { getServerContentText } from '@/i18n/serverContent'
 import { officialAssetUrl } from '@/utils/officialAssetUrl'
 import { hasOwnedResource, readResourceBytes, ResourceSizeError, RESOURCE_MAX_BYTES } from './resourceTransport'
 import { SharedReads } from './sharedRead'
-import { inspectMedia, mediaLimits, type MediaKind } from '../../shared/media-formats.mjs'
+import { inspectMedia, mediaLimits, type MediaKind } from '@arcadia-eternity/schema'
 import { readSwfContainer } from './swf/assets'
 import { fetchPriority, type MediaPriority } from './mediaPriority'
 
 import {
+  resolvePackageMedia,
   localMediaFiles,
   registeredMediaEnvironment,
   registerMediaEnvironment,
@@ -217,7 +218,9 @@ function mediaLease(url: string, digest?: string) {
 }
 
 export async function ensureMediaCached(url: string, options: MediaReadOptions, warm = false) {
-  const environment = options.environment ?? mediaEnvironment()
+  const source = resolvePackageMedia(url, options.environment ?? mediaEnvironment())
+  const environment = source.environment
+  url = source.url
   const { scope } = environment
   const digest = mediaDigest(environment, url)
   const lease = mediaLease(url, digest)
@@ -249,7 +252,11 @@ export async function ensureMediaCached(url: string, options: MediaReadOptions, 
 
 // Returns verified bytes already held in memory, without waiting for storage or the network.
 export function peekMediaBytes(url: string, kind: MediaKind, environment = mediaEnvironment()) {
-  if (mediaLease(url, mediaDigest(environment, url))) return
+  const source = resolvePackageMedia(url, environment)
+  url = source.url
+  environment = source.environment
+  const lease = mediaLease(url, mediaDigest(environment, url))
+  if (lease && (!url.startsWith('blob:') || !lease())) return
   const hash = mediaDigest(environment, url) ?? aliases.get(JSON.stringify([environment.scope, url]))
   const bytes = hash ? memory.get(hash) : undefined
   if (!bytes || bytes.byteLength > mediaLimits[kind]) return
@@ -266,7 +273,9 @@ export async function readMediaBytes(url: string, options?: MediaReadOptions) {
 }
 
 export async function warmMedia(url: string, options: MediaReadOptions = {}, missingFromStore = false) {
-  const environment = options.environment ?? mediaEnvironment()
+  const source = resolvePackageMedia(url, options.environment ?? mediaEnvironment())
+  const environment = source.environment
+  url = source.url
   const content = await acquireMediaBytes(url, { ...options, environment }, !options.background)
   const { scope } = environment
   const declaredHash = mediaDigest(environment, url)
@@ -448,7 +457,15 @@ function acquireDraftBytes(source: DraftMediaSource, kind: MediaKind, signal: Ab
     .join(signal)
 }
 
-type MediaSource = string | DraftMediaSource
+export type MediaSource = string | DraftMediaSource
+
+export async function readAnimationBytes(source: MediaSource, kind: 'swf' | 'unity', signal: AbortSignal) {
+  if (typeof source === 'string') return (await readMediaBytes(source, { kind, signal, priority: 'deferred' })).buffer
+  const bytes = await acquireDraftBytes(source, kind, signal)
+  signal.throwIfAborted()
+  inspectOwnedMedia(kind, bytes)
+  return bytes.slice().buffer
+}
 export function loadMedia(
   kind: 'swf',
   source: MediaSource,

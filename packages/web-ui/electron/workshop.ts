@@ -57,6 +57,7 @@ export interface WorkshopHost {
     environmentId: string | undefined,
     verify: (recipe: { directory: string }) => Promise<void>,
     verifyGraph: (graph: WorkshopGraphPackage[]) => void,
+    verifySkin: (name: string, version: string) => void,
   ): Promise<{ operationId: string }>
 }
 
@@ -391,6 +392,7 @@ export class DesktopWorkshop {
           throw new Error('WORKSHOP_VERSION_SOURCE_CHANGED')
         const checkers = await this.#checkers(view)
         // The spec names the declared source, so npm fetches the root from that repository or registry.
+        if (target.project.kind === 'skin') throw Error('WORKSHOP_KIND_MISMATCH')
         const spec = workshopPackageSpec(target.project, target.version)
         if (target.project.kind === 'package') {
           if (input.environmentId !== undefined) throw requestError()
@@ -416,6 +418,14 @@ export class DesktopWorkshop {
           },
           graph => {
             for (const checker of checkers) verifyWorkshopDependencies(checker, graph, { hostProvided })
+          },
+          (name, version) => {
+            for (const checker of checkers) {
+              assertGraphNotRevoked(checker, [{ name, version }])
+              const listed = checker.index.projects.find(item => item.name === name)
+              if (listed && (listed.kind !== 'skin' || listed.source.type !== 'npm'))
+                throw Error('WORKSHOP_SOURCE_MISMATCH')
+            }
           },
         )
       }

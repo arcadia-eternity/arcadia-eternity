@@ -1,0 +1,157 @@
+import {
+  mapPresentationResources,
+  SkinReleaseSchema,
+  type SkinRelease,
+  type SkinDefinition,
+} from '@arcadia-eternity/schema'
+import { computed, shallowRef, shallowReactive, toRaw, ref, watch } from 'vue'
+import { registerPackageMedia } from './mediaRegistry'
+import { activeMediaCatalog, localMediaScope } from './mediaLoader'
+import { acquirePackageAssets, publicHttpUrl } from './resourceTransport'
+import { readLocalData, writeLocalData } from './localStorage'
+
+export type InstalledSkin = SkinDefinition & { key: string; source: string; version: string }
+type Installation = {
+  license: string
+  name: string
+  version: string
+  origin: string
+  bundled?: boolean
+  skins: InstalledSkin[]
+  release: () => void
+}
+export type SkinMaterial = { pack: SkinRelease; assets: Map<string, Blob> }
+type Receipt = SkinMaterial & { name: string; origin: string }
+export const showSkins = ref(readLocalData('arcadia.showSkins') !== 'false')
+watch(showSkins, enabled => writeLocalData('arcadia.showSkins', String(enabled)))
+const standalone = shallowRef<Installation[]>([])
+const attached = shallowReactive(new WeakMap<object, Installation[]>())
+export const installedSkins = computed(() => {
+  const content = activeMediaCatalog()
+  const packs = new Map(standalone.value.map(row => [row.name, row]))
+  for (const row of (content && attached.get(toRaw(content))) || []) if (!packs.has(row.name)) packs.set(row.name, row)
+  return [...packs.values()]
+})
+export type ResolvedSkinMaterial = { pack: SkinRelease; urls: Record<string, string> }
+export function registerEnvironmentSkins(content: object, name: string, materials: ResolvedSkinMaterial[]) {
+  const entries: Installation[] = []
+  const key = toRaw(content)
+  for (const material of materials) {
+    try {
+      const entry = prepareSkins(material, '随环境安装 · ' + name)
+      entries.push({ ...entry, bundled: true })
+    } catch {
+      skinError.value = '无法读取皮肤包 ' + material.pack.name
+    }
+  }
+  attached.set(key, entries)
+  return () => {
+    if (attached.get(key) === entries) attached.delete(key)
+    for (const entry of entries) entry.release()
+  }
+}
+export const skinError = ref('')
+const byKey = computed(
+  () => new Map(installedSkins.value.flatMap(pack => pack.skins.map(skin => [skin.key, skin] as const))),
+)
+export function selectedSkin(species?: string, id?: string) {
+  if (!showSkins.value || !id || !species) return
+  const skin = byKey.value.get(id)
+  return skin?.species === species ? skin : undefined
+}
+export function prepareSkins(material: SkinMaterial | ResolvedSkinMaterial, origin: string): Installation {
+  const { pack } = material
+  const owned = 'assets' in material ? acquirePackageAssets(material.assets) : undefined
+  let media: ReturnType<typeof registerPackageMedia> | undefined
+  const release = () => {
+    media?.release()
+    owned?.release()
+  }
+  try {
+    const resources = pack.resources.map(row => {
+      if (row.kind === 'http') return { ...row, source: publicHttpUrl(row.source).href }
+      const source = 'urls' in material ? material.urls[row.sha256] : owned?.resolve('arcadia-resource:' + row.sha256)
+      if (!source || source.startsWith('arcadia-resource:')) throw Error('皮肤包缺少文件：' + row.source)
+      return { ...row, source }
+    })
+    const scope = localMediaScope(['skin'], [{ name: pack.name, version: pack.version }], pack.resources)
+    media = registerPackageMedia(scope, resources)
+    const { urls } = media
+    const skins = pack.skins.map(skin => ({
+      ...skin,
+      ...mapPresentationResources(skin, ref => {
+        const url = typeof ref === 'string' && urls.get(ref)
+        if (!url) throw Error('皮肤包缺少资源：' + (typeof ref === 'string' ? ref : ref.id))
+        return url
+      }),
+      key: pack.name + '#' + skin.id,
+      source: pack.name,
+      version: pack.version,
+    }))
+    return { name: pack.name, version: pack.version, license: pack.license, origin, skins, release }
+  } catch (error) {
+    release()
+    throw error
+  }
+}
+
+async function transact<T>(mode: IDBTransactionMode, run: (store: IDBObjectStore) => IDBRequest<T>) {
+  const db = await new Promise<IDBDatabase>((resolve, reject) => {
+    const request = indexedDB.open('arcadia.workshop.skins', 1)
+    request.onupgradeneeded = () => request.result.createObjectStore('packages', { keyPath: 'name' })
+    request.onsuccess = () => resolve(request.result)
+    request.onerror = () => reject(request.error)
+  })
+  try {
+    return await new Promise<T>((resolve, reject) => {
+      const tx = db.transaction('packages', mode)
+      const request = run(tx.objectStore('packages'))
+      tx.oncomplete = () => resolve(request.result)
+      tx.onabort = () => reject(tx.error ?? Error('皮肤库写入失败'))
+    })
+  } finally {
+    db.close()
+  }
+}
+function replace(name: string, next?: Installation) {
+  const old = standalone.value.find(pack => pack.name === name)
+  standalone.value = [...standalone.value.filter(pack => pack.name !== name), ...(next ? [next] : [])]
+  old?.release()
+}
+let loading: Promise<void> | undefined
+export function loadSkins() {
+  return (loading ??= transact('readonly', store => store.getAll() as IDBRequest<Receipt[]>)
+    .then(rows => {
+      for (const row of rows) {
+        try {
+          const pack = SkinReleaseSchema.parse(row.pack)
+          if (pack.name !== row.name) throw Error('皮肤包名称不一致')
+          replace(row.name, prepareSkins({ pack, assets: row.assets }, row.origin))
+        } catch {
+          skinError.value = '无法读取皮肤包 ' + row.name
+        }
+      }
+    })
+    .catch(() => {
+      loading = undefined
+      skinError.value = '无法读取本机皮肤库'
+    }))
+}
+export async function installSkins(input: SkinMaterial, origin: string) {
+  await loadSkins()
+  const receipt: Receipt = { ...input, name: input.pack.name, origin }
+  const entry = prepareSkins(receipt, origin)
+  try {
+    await transact('readwrite', store => store.put(receipt))
+    replace(entry.name, entry)
+    if (skinError.value === '无法读取皮肤包 ' + entry.name) skinError.value = ''
+  } catch (error) {
+    entry.release()
+    throw error
+  }
+}
+export async function removeSkins(name: string) {
+  await loadSkins()
+  await transact('readwrite', store => store.delete(name))
+  replace(name)
+}
