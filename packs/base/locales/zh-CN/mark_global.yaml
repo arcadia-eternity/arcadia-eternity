@@ -22,3 +22,23 @@ mark_global_guzhanchang:
 mark_global_baofengxue:
   name: 暴风雪
   description: 冰系精灵使用冰系技能时伤害增加<damage>35%</damage>
+mark_global_shachenbao:
+  name: 沙尘暴
+mark_global_dizhen:
+  name: 地震
+mark_global_jufeng:
+  name: 飓风
+mark_global_yikongjian:
+  name: 异空间
+mark_global_xingyi:
+  name: 星移
+mark_global_3jixingyi:
+  name: 3级星移
+mark_global_2jixingyi:
+  name: 2级星移
+mark_global_maxxingyi:
+  name: MAX星移
+mark_global_lieri:
+  name: 烈日
+mark_global_xingyu:
+  name: 星域

@@ -101,7 +101,7 @@
   target:
     kind: marks
     id: mark_tanxingzhifang
-  icon: mark:default-inc
+  icon: mark:mark_dixiaowulishanghai
 - id: marks.mark_ability_zhongya
   target:
     kind: marks

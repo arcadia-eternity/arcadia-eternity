@@ -52,6 +52,7 @@ const markDescription = computed(() => {
     return (
       i18next.t(`${props.markId}.description`, {
         ns: ['mark', 'mark_ability', 'mark_emblem', 'mark_global'],
+        defaultValue: '',
       }) || ''
     )
   } catch {

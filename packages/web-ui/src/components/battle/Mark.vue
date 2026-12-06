@@ -39,6 +39,7 @@ const description = computed(() =>
   i18next.t(`${props.mark.baseId}.description`, {
     mark: props.mark,
     ns: ['mark', 'mark_ability', 'mark_emblem', 'mark_global'],
+    defaultValue: '',
   }),
 )
 const duration = computed(() => props.mark.duration ?? -1)

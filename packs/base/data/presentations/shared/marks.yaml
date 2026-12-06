@@ -308,7 +308,7 @@
   target:
     kind: marks
     id: mark_yinghua
-  icon: mark:default-inc
+  icon: mark:mark_yinghua
 - id: marks.mark_shoudaoshanghaijianshao
   target:
     kind: marks
@@ -383,17 +383,17 @@
   target:
     kind: marks
     id: mark_global_baofengxue
-  icon: mark:default-inc
+  icon: mark:mark_global_baofengxue
 - id: marks.mark_global_shachenbao
   target:
     kind: marks
     id: mark_global_shachenbao
-  icon: mark:default-inc
+  icon: mark:mark_global_shachenbao
 - id: marks.mark_global_dizhen
   target:
     kind: marks
     id: mark_global_dizhen
-  icon: mark:default-inc
+  icon: mark:mark_global_dizhen
 - id: marks.mark_global_leibaotian
   target:
     kind: marks
@@ -403,7 +403,7 @@
   target:
     kind: marks
     id: mark_global_jufeng
-  icon: mark:default-inc
+  icon: mark:mark_global_jufeng
 - id: marks.mark_global_yemu
   target:
     kind: marks
@@ -413,7 +413,7 @@
   target:
     kind: marks
     id: mark_global_yikongjian
-  icon: mark:default-inc
+  icon: mark:mark_global_yikongjian
 - id: marks.mark_global_guzhanchang
   target:
     kind: marks
@@ -428,32 +428,32 @@
   target:
     kind: marks
     id: mark_global_xingyi
-  icon: mark:default-inc
+  icon: mark:mark_global_xingyi
 - id: marks.mark_global_3jixingyi
   target:
     kind: marks
     id: mark_global_3jixingyi
-  icon: mark:default-inc
+  icon: mark:mark_global_3jixingyi
 - id: marks.mark_global_2jixingyi
   target:
     kind: marks
     id: mark_global_2jixingyi
-  icon: mark:default-inc
+  icon: mark:mark_global_2jixingyi
 - id: marks.mark_global_maxxingyi
   target:
     kind: marks
     id: mark_global_maxxingyi
-  icon: mark:default-inc
+  icon: mark:mark_global_maxxingyi
 - id: marks.mark_global_lieri
   target:
     kind: marks
     id: mark_global_lieri
-  icon: mark:default-inc
+  icon: mark:mark_global_lieri
 - id: marks.mark_global_xingyu
   target:
     kind: marks
     id: mark_global_xingyu
-  icon: mark:default-inc
+  icon: mark:mark_global_xingyu
 - id: marks.mark_emeng
   target:
     kind: marks

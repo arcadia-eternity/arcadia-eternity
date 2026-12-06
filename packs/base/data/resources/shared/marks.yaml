@@ -331,10 +331,6 @@
   kind: image
   source: https://seer2-resource.yuuinih.com/png/markImage/3165.png
   sha256: 817d4bec8807f668ec6b990fbab6318337ed4f571810f5a82f56f2e2a7a2389c
-- id: mark:default-inc
-  kind: image
-  source: https://seer2-resource.yuuinih.com/png/traitMark/inc.png
-  sha256: ee84ec7e5a2ff7709dce960f084dda1ad677111346507f18ad96dbb52da72f12
 - id: mark:default-ability
   kind: image
   source: https://seer2-resource.yuuinih.com/png/markImage/ability.png
@@ -363,3 +359,51 @@
   kind: image
   source: https://seer2-resource.yuuinih.com/png/markImage/3351.png
   sha256: 326108eb2765035f5149644bf42d700c97dea8b4a2f797de1400b2047054181b
+- id: mark:mark_yinghua
+  kind: image
+  source: https://seer2-resource.yuuinih.com/png/markImage/yinghua.png
+  sha256: 712365960613a51d34190b25973a7c65e025fbdc65b4a5e502f45686a53b2979
+- id: mark:mark_global_baofengxue
+  kind: image
+  source: https://seer2-resource.yuuinih.com/png/markImage/20004.png
+  sha256: 8c16d6bfdb4fd9a16c725f7814d0cefa404c090debd011abd572de560abefba5
+- id: mark:mark_global_shachenbao
+  kind: image
+  source: https://seer2-resource.yuuinih.com/png/markImage/20005.png
+  sha256: 435d531c07498b1c6764217ab674f67ea1d751b434586b7cc6c91a99194d7f99
+- id: mark:mark_global_dizhen
+  kind: image
+  source: https://seer2-resource.yuuinih.com/png/markImage/20006.png
+  sha256: 0c4a61ed90dd0f65513b501894709de3d58493c81bb6f30d71a8d50805a46c59
+- id: mark:mark_global_jufeng
+  kind: image
+  source: https://seer2-resource.yuuinih.com/png/markImage/20008.png
+  sha256: 6b2acfa567689e7a48eb9a317b0917799923305ce4aaa7ccec7b2d2dbeb1a249
+- id: mark:mark_global_yikongjian
+  kind: image
+  source: https://seer2-resource.yuuinih.com/png/markImage/global_yikongjian.png
+  sha256: e18d908db8811a03ae2860bd7e8b6997944c53738acc3a36947e1e6fa427aa39
+- id: mark:mark_global_xingyi
+  kind: image
+  source: https://seer2-resource.yuuinih.com/png/markImage/global_xingyi.png
+  sha256: ac9cf31c05dbe0adab0fa9582fb80704839779d3fdaa5fe39fb6b7a50b59aee9
+- id: mark:mark_global_3jixingyi
+  kind: image
+  source: https://seer2-resource.yuuinih.com/png/markImage/global_3jixingyi.png
+  sha256: 84da9700bf65378400522ea1cc7b2c1e779f8802da22a54dba87d4c798410bb1
+- id: mark:mark_global_2jixingyi
+  kind: image
+  source: https://seer2-resource.yuuinih.com/png/markImage/global_2jixingyi.png
+  sha256: 152835a9a69287e0a83b0e5d18b6143712ef67a326fe16014a29ff5b886514b3
+- id: mark:mark_global_maxxingyi
+  kind: image
+  source: https://seer2-resource.yuuinih.com/png/markImage/global_maxxingyi.png
+  sha256: 6541fade9368fda4142bfe8dd004c799432996363a73eb566c971ef3066fd300
+- id: mark:mark_global_lieri
+  kind: image
+  source: https://seer2-resource.yuuinih.com/png/markImage/global_lieri.png
+  sha256: 6ab0bcb56e404ceadeff85371a0c01acea767e9f2c81180648935aecfe90ba6c
+- id: mark:mark_global_xingyu
+  kind: image
+  source: https://seer2-resource.yuuinih.com/png/markImage/global_xingyu.png
+  sha256: d59819e91455b12e94802618cce83e1de858af6e68ad8cbe9157e085b40afdec

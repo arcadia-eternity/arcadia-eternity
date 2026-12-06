@@ -222,6 +222,7 @@ function getMarkDescription(): string {
     return (
       i18next.t(`${props.item.id}.description`, {
         ns: ['mark', 'mark_ability', 'mark_emblem', 'mark_global'],
+        defaultValue: '',
       }) || ''
     )
   } catch {
