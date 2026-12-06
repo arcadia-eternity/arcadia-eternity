@@ -1,4 +1,5 @@
 import { officialAssetUrl } from '@/utils/officialAssetUrl'
+import { packageMediaTags } from '@/services/mediaRegistry'
 import unknownPet from '@/assets/images/unknown-pet.svg'
 import {
   mapPresentationResources,
@@ -46,6 +47,11 @@ export function mergeAppearance(base: SpeciesPresentation, skin?: SpeciesPresent
     skills,
   }
 }
+// Normalize the image itself before the battle stage mirrors the opponent's slot.
+export function portraitStyle(source: string) {
+  return packageMediaTags(source)?.includes('portrait:facing-left') ? { transform: 'scaleX(-1)' } : undefined
+}
+
 export function resolveSpeciesPortraitUrl(species: SpeciesSchemaType | undefined): string {
   return typeof species?.presentation?.portrait === 'string'
     ? officialAssetUrl(species.presentation.portrait)

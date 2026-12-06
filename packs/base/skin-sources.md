@@ -17,15 +17,17 @@
 
 后期形态优先采用 EvolvesFrom 与 NumbersID 一致的记录，结合图鉴、条件进化及 ChgMonId 核对例外。赫拉 587 对应凯瑟琳 193，火翼炎神 726 对应凯萨 234，圣翼雷神 770 和帝刃雷神 771 都对应雷伊 90。烈焰伊尔 640 的前身是休罗斯 6，条件表中指向礼花兽 648 的记录与精灵表及图鉴不符。圣光卡里、圣光卡里亚、魔光阿紫和魔光紫电 367 至 370 直接使用原作异色。小丑米咔 694 使用原作装扮形象，劳动节米咔 724 使用原作节日形象。
 
-赛尔号 1 按 [Flash 精灵配置备份](https://github.com/SeerAPI/config-sources/tree/701e7d111cfb890acba261106237b49919617270) 的名称和形态复核同源关系。资源通过 jsDelivr 按下表的固定提交加载。战斗时间轴使用 `fastly.jsdelivr.net`，头像、立绘和 Unity 网格使用 `cdn.jsdelivr.net`。
+赛尔号 1 按 [Flash 精灵配置备份](https://github.com/SeerAPI/config-sources/tree/701e7d111cfb890acba261106237b49919617270) 的名称和形态复核同源关系。资源固定到下表所列提交。战斗时间轴使用 `fastly.jsdelivr.net`，头像、立绘和 Unity 网格使用 `cdn.jsdelivr.net`。万霆神律·雷伊的 `ppets_4946` 为 24.1 MiB，超过 jsDelivr 的 20 MB 单文件上限，直接从 SeerAPI 的 GitHub 镜像读取。
 
-| 资源           | 原始编号                         | 社区镜像                                                                                                                                                               |
-| -------------- | -------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| 战斗时间轴     | 70、9999、1069、2887、4149、4150 | [Reseer](https://github.com/hex3f/Reseer/tree/29bf4ac9db970cec3e98cd1a64f233600c1ad162/gameres/root/resource/fightResource/pet/swf)                                    |
-| Unity 战斗网格 | ppets_2394                       | [SeerAPI PetAnimPackage](https://github.com/SeerAPI/seer-unity-assets-pet_anim_part/tree/911e637be43e228545c2536a626663b10389fcf4/newseer/assetbundles/PetAnimPackage) |
-| 头像和立绘     | 70、1069、2394、2887、4149、4150 | [SeerAPI head 和 body](https://github.com/SeerAPI/seer-unity-assets/tree/67d30e53c4c62fa62e9892a8c2a6a2320faebb37/newseer/assets/art/ui/assets/pet)                    |
+| 资源           | 原始编号                                                    | 社区镜像                                                                                                                                                               |
+| -------------- | ----------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 战斗时间轴     | 70、9999、1069、2887、4149、4150                            | [Reseer](https://github.com/hex3f/Reseer/tree/29bf4ac9db970cec3e98cd1a64f233600c1ad162/gameres/root/resource/fightResource/pet/swf)                                    |
+| Unity 战斗网格 | 2394、4757、4765、4946、1400726、1400875                    | [SeerAPI PetAnimPackage](https://github.com/SeerAPI/seer-unity-assets-pet_anim_part/tree/911e637be43e228545c2536a626663b10389fcf4/newseer/assetbundles/PetAnimPackage) |
+| 头像和立绘     | 70、1069、2394、2887、4149、4150、4757、4765、4946、1400726 | [SeerAPI head 和 body](https://github.com/SeerAPI/seer-unity-assets/tree/67d30e53c4c62fa62e9892a8c2a6a2320faebb37/newseer/assets/art/ui/assets/pet)                    |
 
 生翼雷伊 9999 是战斗资源号，静态图共用雷伊 70。两者待机相近，9999 在攻击中展开金银色羽翼，时间轴、攻击动作和时长均有差异。雷神雷伊 2394 使用镜像中可独立播放的 Unity 网格，普通战斗 SWF 目录缺该号。静态构建给无扩展名的网格文件补上 .bundle 后缀，用于格式和大小校验。
+
+宿命的对决·雷伊在原作中分别对应怒雷神裁·雷伊（1400726）和万霆神律·雷伊（1400875）。两者共用头像和立绘，必杀的第 31 至 88 帧网格位置有差异，保留两套战斗动画。同一模型的 `_small` 版本不另列。
 
 ## 排除和合并
 
@@ -45,7 +47,13 @@
 
 ## 播放核对
 
-六套 Flash 外观采用现有 flash-timeline，按 pet 导出符号和 attack、sa、cp、hited 标签解析动作。缺待机标签时使用攻击首帧。2394 采用现有 unity-mesh。两种渲染器共用战场定位、缩放和右侧镜像规则，进退场采用战场滑动。浏览器逐套检查待机、物理攻击、特殊攻击、属性攻击和受击的完成事件，并对照左右站位。战斗动画读取失败时先用可用立绘，皮肤图也失效时回到默认表现。
+六套 Flash 外观采用现有 flash-timeline，按 pet 导出符号和 attack、sa、cp、hited 标签解析动作。缺待机标签时使用攻击首帧。六套 Unity 外观采用 unity-mesh。两种渲染器共用战场定位、缩放和右侧镜像规则，进退场采用战场滑动。赛尔号 1 的十张立绘原图朝左，资源标签 `portrait:facing-left` 让预览和战斗备用图先朝右，再按站位镜像。战斗动画读取失败时先用可用立绘，皮肤图也失效时回到默认表现。
+
+雷伊 70、生翼雷伊 9999 和米咔 1069 的时间轴另有 `attack1`，分别映射到必杀技雷神天明闪和阿玛迪斯光。原客户端对雷神天明闪（10825）显式选择这个标签。米咔按本作必杀槽映射。2887、4149、4150 的 pet 时间轴和 2394 的 Unity 序列均未提供独立的第五技能动作。[原客户端动作选择](https://github.com/hex3f/Reseer/blob/29bf4ac9db970cec3e98cd1a64f233600c1ad162/front-end%20scripts/PetFightDLL%20scripts/com/robot/petFightModule/control/UseSkillController.as#L367-L376)
+
+怒雷神裁·雷伊 4765 和宿命的对决 1400726 的必杀使用 `moves_37908`，宿命的对决 1400875 使用 `moves_38538`。神裁·雷伊 4757 和万霆神律·雷伊 4946 只有常规攻击和个性出场等序列。新增五套动画均在浏览器核对过待机和攻击，三套独立必杀均可触发命中、完成并回到待机。
+
+首批七套外观在浏览器逐套检查待机、物理攻击、特殊攻击、属性攻击和受击的完成事件，并对照左右站位。三套 `attack1` 均核对了必杀的命中和完成事件。
 
 神迹米咔 939/940、神迹拂晓兔 946/947、神迹凯萨 950/951、神迹撒旦 955/956 的两阶段有清晰的武装、光环或形体变化。分别直接加载两阶段，连同 982、984、990、993 检查待机、特殊攻击和受击。每项都能独立进入常态。米咔、拂晓兔和凯萨的两个阶段可分别选择。神迹撒旦以 955 入场，变为暴走撒旦时使用 956。冥翼撒旦的两种形态通过 `inherit: true` 共用 703。
 

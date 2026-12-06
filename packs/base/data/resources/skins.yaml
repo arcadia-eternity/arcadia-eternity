@@ -964,6 +964,7 @@
   sha256: bd2d52ba2ad7adb32b7f31cc959bceb57bdec04b340770fa143e782de5d458dd
 - id: seer1:portrait:4149
   kind: image
+  tags: [portrait:facing-left]
   source: https://cdn.jsdelivr.net/gh/SeerAPI/seer-unity-assets@67d30e53c4c62fa62e9892a8c2a6a2320faebb37/newseer/assets/art/ui/assets/pet/body/4149.png
   sha256: 0d26fcc6505f2e47d2deebf554991f46c5cefb5401b99a23de638c6f2b988eca
 - id: seer1:battle:4149
@@ -976,6 +977,7 @@
   sha256: feae068d2f46c75ab6f61cb3111a3bc73f03ae0dc449d953b31047b8114d7c00
 - id: seer1:portrait:4150
   kind: image
+  tags: [portrait:facing-left]
   source: https://cdn.jsdelivr.net/gh/SeerAPI/seer-unity-assets@67d30e53c4c62fa62e9892a8c2a6a2320faebb37/newseer/assets/art/ui/assets/pet/body/4150.png
   sha256: 0a7bbd1b49a7af072cb3590f84101f183c56c19ab11b4e7a4f0a52771ed801b9
 - id: seer1:battle:4150
@@ -988,6 +990,7 @@
   sha256: d77a38dd47586f957d4b5ac89bb0a768e2f0460f58dcfc05c736e07f0559bd8f
 - id: seer1:portrait:70
   kind: image
+  tags: [portrait:facing-left]
   source: https://cdn.jsdelivr.net/gh/SeerAPI/seer-unity-assets@67d30e53c4c62fa62e9892a8c2a6a2320faebb37/newseer/assets/art/ui/assets/pet/body/70.png
   sha256: c4ad6db87bfb2c18665fd6c28fbc11be29896797f7b7eda388a7964ac0d5c56e
 - id: seer1:battle:70
@@ -1004,6 +1007,7 @@
   sha256: 42d35bf171a5993c4901d4783389a3c7560bd82207fdd3067579088669874cf1
 - id: seer1:portrait:2887
   kind: image
+  tags: [portrait:facing-left]
   source: https://cdn.jsdelivr.net/gh/SeerAPI/seer-unity-assets@67d30e53c4c62fa62e9892a8c2a6a2320faebb37/newseer/assets/art/ui/assets/pet/body/2887.png
   sha256: 14d86690e6a09fa7c0727862d355105f234fd16b6b50cceb5952d8b56bb6a177
 - id: seer1:battle:2887
@@ -1016,6 +1020,7 @@
   sha256: e54f1e2d94a5cf3428933b4ac9d3f7fa95682f0fe7c95e745ce5a1cda882f6df
 - id: seer1:portrait:1069
   kind: image
+  tags: [portrait:facing-left]
   source: https://cdn.jsdelivr.net/gh/SeerAPI/seer-unity-assets@67d30e53c4c62fa62e9892a8c2a6a2320faebb37/newseer/assets/art/ui/assets/pet/body/1069.png
   sha256: 0ca663c40d05d7d2fa78e776b4586120479bd69ec8e1869e57dacc777047f13b
 - id: seer1:battle:1069
@@ -1028,9 +1033,66 @@
   sha256: 3e8cfb337b247b94a40c126bdbdebaf7e016358a5c14005ad6b859ef4d3ef3f9
 - id: seer1:portrait:2394
   kind: image
+  tags: [portrait:facing-left]
   source: https://cdn.jsdelivr.net/gh/SeerAPI/seer-unity-assets@67d30e53c4c62fa62e9892a8c2a6a2320faebb37/newseer/assets/art/ui/assets/pet/body/2394.png
   sha256: ef6315f25889cb3aba34f301f9c03db65f815d55396ce5b97355eb4c4c4686d7
 - id: seer1:battle:2394
   kind: unity
   source: https://cdn.jsdelivr.net/gh/SeerAPI/seer-unity-assets-pet_anim_part@911e637be43e228545c2536a626663b10389fcf4/newseer/assetbundles/PetAnimPackage/ppets_2394
   sha256: 36f1feebcefdd160b172fb6b18ae6ad2a052fe71e3120ee878021e1736b679e6
+- id: seer1:icon:4757
+  kind: image
+  source: https://cdn.jsdelivr.net/gh/SeerAPI/seer-unity-assets@67d30e53c4c62fa62e9892a8c2a6a2320faebb37/newseer/assets/art/ui/assets/pet/head/4757.png
+  sha256: bf87a6456020ef87e239e5fab0bc1bcbbef553362f0a32a2777b3bf37d9b8e1e
+- id: seer1:portrait:4757
+  kind: image
+  tags: [portrait:facing-left]
+  source: https://cdn.jsdelivr.net/gh/SeerAPI/seer-unity-assets@67d30e53c4c62fa62e9892a8c2a6a2320faebb37/newseer/assets/art/ui/assets/pet/body/4757.png
+  sha256: fc63643c5bf3ee6574c30781f8fae2238e06be573d8c6f49308d6915774cb656
+- id: seer1:battle:4757
+  kind: unity
+  source: https://cdn.jsdelivr.net/gh/SeerAPI/seer-unity-assets-pet_anim_part@911e637be43e228545c2536a626663b10389fcf4/newseer/assetbundles/PetAnimPackage/ppets_4757
+  sha256: 76a6a1435154248f94ed2c026ad251b39cedbf4788a2c0533a5b6cead7c1a0c9
+- id: seer1:icon:4765
+  kind: image
+  source: https://cdn.jsdelivr.net/gh/SeerAPI/seer-unity-assets@67d30e53c4c62fa62e9892a8c2a6a2320faebb37/newseer/assets/art/ui/assets/pet/head/4765.png
+  sha256: ef8d446b966f9b36fb1f4f80c4ebff08cb8ece02231dd7f7667243d46fde8a75
+- id: seer1:portrait:4765
+  kind: image
+  tags: [portrait:facing-left]
+  source: https://cdn.jsdelivr.net/gh/SeerAPI/seer-unity-assets@67d30e53c4c62fa62e9892a8c2a6a2320faebb37/newseer/assets/art/ui/assets/pet/body/4765.png
+  sha256: 7ddf272b0feed0312f593fd334e5a0301a1fca24753a669103f89491dfb42875
+- id: seer1:battle:4765
+  kind: unity
+  source: https://cdn.jsdelivr.net/gh/SeerAPI/seer-unity-assets-pet_anim_part@911e637be43e228545c2536a626663b10389fcf4/newseer/assetbundles/PetAnimPackage/ppets_4765
+  sha256: d913ae4d5972b5f850ec70866841772ec18153734363c7149890bcc74eb67253
+- id: seer1:icon:4946
+  kind: image
+  source: https://cdn.jsdelivr.net/gh/SeerAPI/seer-unity-assets@67d30e53c4c62fa62e9892a8c2a6a2320faebb37/newseer/assets/art/ui/assets/pet/head/4946.png
+  sha256: 4dd39c316286071e6596bdcf1c7d979bd336fe44433ab1ec204ceb751609be3e
+- id: seer1:portrait:4946
+  kind: image
+  tags: [portrait:facing-left]
+  source: https://cdn.jsdelivr.net/gh/SeerAPI/seer-unity-assets@67d30e53c4c62fa62e9892a8c2a6a2320faebb37/newseer/assets/art/ui/assets/pet/body/4946.png
+  sha256: 7e05a4971fbdb393174eb09ac6c0fb88b7fce563d078b4e21a909fe9ffeb7d52
+- id: seer1:battle:4946
+  kind: unity
+  source: https://raw.githubusercontent.com/SeerAPI/seer-unity-assets-pet_anim_part/911e637be43e228545c2536a626663b10389fcf4/newseer/assetbundles/PetAnimPackage/ppets_4946
+  sha256: 2dc89b6e79b41fbe5d1267900e0c37afb927dc042801059bd26cb9013772255e
+- id: seer1:icon:1400726
+  kind: image
+  source: https://cdn.jsdelivr.net/gh/SeerAPI/seer-unity-assets@67d30e53c4c62fa62e9892a8c2a6a2320faebb37/newseer/assets/art/ui/assets/pet/head/1400726.png
+  sha256: f39613869bd3aef0fff37632f548490c41cc389ad978e328968156362b3b63f1
+- id: seer1:portrait:1400726
+  kind: image
+  tags: [portrait:facing-left]
+  source: https://cdn.jsdelivr.net/gh/SeerAPI/seer-unity-assets@67d30e53c4c62fa62e9892a8c2a6a2320faebb37/newseer/assets/art/ui/assets/pet/body/1400726.png
+  sha256: f0385aa657dd993a05e0e83ac62704efe782429d3975e782e32b03dde7a22824
+- id: seer1:battle:1400726
+  kind: unity
+  source: https://cdn.jsdelivr.net/gh/SeerAPI/seer-unity-assets-pet_anim_part@911e637be43e228545c2536a626663b10389fcf4/newseer/assetbundles/PetAnimPackage/ppets_1400726
+  sha256: e0a62349ef026328f9c10f4785a025698aa13007f4e3118c42a14fd97766b8bd
+- id: seer1:battle:1400875
+  kind: unity
+  source: https://cdn.jsdelivr.net/gh/SeerAPI/seer-unity-assets-pet_anim_part@911e637be43e228545c2536a626663b10389fcf4/newseer/assetbundles/PetAnimPackage/ppets_1400875
+  sha256: 1700abf85b5820340c58a7dfa97a9c8611533249e747f63c409bf8a3efa37ad6

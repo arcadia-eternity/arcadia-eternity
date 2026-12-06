@@ -15,6 +15,10 @@ const mirrors = [
     'https://cdn.jsdelivr.net/gh/SeerAPI/seer-unity-assets-pet_anim_part@911e637be43e228545c2536a626663b10389fcf4/newseer/assetbundles/PetAnimPackage/',
     'seer1/unity/',
   ],
+  [
+    'https://raw.githubusercontent.com/SeerAPI/seer-unity-assets-pet_anim_part/911e637be43e228545c2536a626663b10389fcf4/newseer/assetbundles/PetAnimPackage/',
+    'seer1/unity/',
+  ],
 ] as const
 
 export function officialAssetPath(url: string) {

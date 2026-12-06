@@ -4,7 +4,7 @@ import { ActionState } from 'seer2-pet-animator'
 import { computed, onUnmounted, ref, useTemplateRef, watch } from 'vue'
 import { useMediaImage } from '@/composition/useMediaImage'
 import { createAnimationPlayer, type AnimationPlayer } from '@/services/animation/player'
-import { mergeAppearance } from '@/utils/resourceResolver'
+import { mergeAppearance, portraitStyle } from '@/utils/resourceResolver'
 import type { SpeciesPresentation } from '@arcadia-eternity/schema'
 import type { InstalledSkin } from '@/services/skins'
 import { mediaEnvironment } from '@/services/mediaLoader'
@@ -372,6 +372,7 @@ defineExpose({ setState, getState, canPlaySkill, availableState, ready, movieRea
           v-if="!imageFailed && portraitUrl"
           :key="`${generation}-${portraitUrl}`"
           :src="portraitUrl"
+          :style="portraitStyle(portrait)"
           alt="精灵静态形象"
           @load="handleImageLoad"
           @error="handleImageError"
@@ -397,11 +398,10 @@ defineExpose({ setState, getState, canPlaySkill, availableState, ready, movieRea
   top: 260px;
   width: 310px;
   height: 310px;
-  display: grid;
-  place-items: center;
 }
 .battle-pet-fallback img,
 .battle-pet-fallback svg {
+  display: block;
   width: 100%;
   height: 100%;
   object-fit: contain;
