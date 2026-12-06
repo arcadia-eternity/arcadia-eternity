@@ -11,6 +11,7 @@ import { waitForMediaPriority } from '@/services/mediaPriority'
 const props = withDefaults(
   defineProps<{
     swfUrl?: string
+    nextSwfUrl?: string
     imageUrl?: string
     fallbackImageUrl?: string
     reverse?: boolean
@@ -19,6 +20,7 @@ const props = withDefaults(
   }>(),
   {
     swfUrl: '',
+    nextSwfUrl: '',
     imageUrl: '',
     fallbackImageUrl: '',
     reverse: false,
@@ -31,8 +33,17 @@ const emit = defineEmits<{
   animateComplete: [detail: { state: string; duration?: number; instanceId: string }]
 }>()
 const petRenderRef = useTemplateRef<HTMLDivElement>('pet-render')
-let player: SwfPlayer | undefined
-let loadAbort: AbortController | undefined
+type Movie = {
+  url: string
+  scope: string
+  layer: HTMLDivElement
+  player?: SwfPlayer
+  states?: ActionState[]
+  ready: Promise<ActionState[]>
+  dispose: () => void
+}
+let currentMovie: Movie | undefined
+let preparedMovie: Movie | undefined
 const loadedStates = ref<ActionState[]>([])
 const imageFailed = ref(false)
 const availableState = ref<ActionState[]>([])
@@ -52,16 +63,21 @@ let rejectReady: ((error: Error) => void) | undefined
 const movieReady = ref<Promise<void>>(Promise.resolve())
 let settleMovie: (() => void) | undefined
 
+function preparedFor(url: string) {
+  return preparedMovie?.url === url && preparedMovie.scope === mediaScope.value ? preparedMovie : undefined
+}
+
 watch(
   [() => props.swfUrl, () => props.imageUrl, () => props.imageOnly, () => props.fallbackImageUrl, mediaScope],
   () => {
     generation++
     rejectReady?.(new Error('精灵资源已切换'))
-    loadedStates.value = []
+    // Publish the prepared states before Vue decides whether to mount the static portrait.
+    loadedStates.value = preparedFor(originalSwfUrl.value)?.states ?? []
+    availableState.value = loadedStates.value
     imageFailed.value = false
     fallbackActive.value = false
     portraitLoaded.value = false
-    availableState.value = []
     ready.value = new Promise<void>((resolve, reject) => {
       resolveReady = resolve
       rejectReady = reject
@@ -76,55 +92,94 @@ watch(
   { immediate: true, flush: 'sync' },
 )
 
+function configureMovie(movie: Movie) {
+  movie.player?.configure({
+    reverse: props.reverse,
+    width: movie.layer.clientWidth || 1000,
+    height: movie.layer.clientHeight || 600,
+  })
+}
+
+// Keep each player in its own mounted layer. Moving a live iframe reloads its document.
+function loadMovie(url: string, host: HTMLDivElement): Movie {
+  const layer = document.createElement('div')
+  layer.style.cssText = 'position:absolute;inset:0;opacity:0'
+  host.append(layer)
+  const controller = new AbortController()
+  const { signal } = controller
+  const movie: Movie = {
+    url,
+    scope: mediaScope.value,
+    layer,
+    ready: load(),
+    dispose() {
+      controller.abort()
+      movie.player?.dispose()
+      layer.remove()
+    },
+  }
+  async function load() {
+    await waitForMediaPriority('deferred', signal)
+    signal.throwIfAborted()
+    const bytes = await loadMedia('swf', url, signal, 'deferred')
+    signal.throwIfAborted()
+    const renderer = createSwfPlayer(layer, event => {
+      if (signal.aborted) return
+      if (event.type === 'error' && preparedMovie === movie) {
+        preparedMovie = undefined
+        movie.dispose()
+        return
+      }
+      if (currentMovie !== movie) return
+      if (event.type === 'error') {
+        loadedStates.value = []
+        availableState.value = []
+        fallbackActive.value = true
+        return
+      }
+      if (!inited.value) return
+      if (event.type === 'hit') emit('hit', { state: event.state, instanceId: event.instance })
+      if (event.type === 'complete')
+        emit('animateComplete', {
+          state: event.state,
+          duration: event.duration,
+          instanceId: event.instance,
+        })
+    })
+    movie.player = renderer
+    const states = await renderer.load(bytes)
+    signal.throwIfAborted()
+    configureMovie(movie)
+    movie.states = states as ActionState[]
+    return movie.states
+  }
+  return movie
+}
+
 watch(
-  [originalSwfUrl, petRenderRef, () => props.imageUrl, () => props.imageOnly, mediaScope],
+  [originalSwfUrl, petRenderRef, () => props.imageUrl, () => props.imageOnly, () => props.fallbackImageUrl, mediaScope],
   async ([url, element]) => {
-    loadAbort?.abort()
-    player?.dispose()
-    player = undefined
-    if (!url || props.imageUrl || props.imageOnly) settleMovie?.()
-    if (!url || !element || props.imageUrl || props.imageOnly) return
+    currentMovie?.dispose()
+    currentMovie = undefined
+    if (!url) settleMovie?.()
+    if (!url || !element) return
     const current = generation
     const finish = resolveReady
     const fail = rejectReady
     const settled = settleMovie
-    const controller = new AbortController()
-    loadAbort = controller
+    const prepared = preparedFor(url)
+    if (prepared) preparedMovie = undefined
+    const movie = prepared ?? loadMovie(url, element)
+    currentMovie = movie
+    movie.layer.style.opacity = '1'
     try {
-      await waitForMediaPriority('deferred', controller.signal)
-      controller.signal.throwIfAborted()
-      const bytes = await loadMedia('swf', url, controller.signal, 'deferred')
-      if (current !== generation || controller.signal.aborted) return
-      const renderer = createSwfPlayer(element, event => {
-        if (current !== generation) return
-        if (event.type === 'error') {
-          loadedStates.value = []
-          availableState.value = []
-          fallbackActive.value = true
-          return
-        }
-        if (!inited.value) return
-        if (event.type === 'hit') emit('hit', { state: event.state, instanceId: event.instance })
-        if (event.type === 'complete')
-          emit('animateComplete', {
-            state: event.state,
-            duration: event.duration,
-            instanceId: event.instance,
-          })
-      })
-      player = renderer
-      const states = await renderer.load(bytes)
-      if (current !== generation || player !== renderer) return
-      renderer.configure({
-        reverse: props.reverse,
-        width: element.clientWidth || 1000,
-        height: element.clientHeight || 600,
-      })
-      loadedStates.value = states as ActionState[]
+      const states = await movie.ready
+      if (current !== generation) return
+      loadedStates.value = states
       finish?.()
       settled?.()
     } catch (error) {
-      if (current !== generation || controller.signal.aborted) return
+      if (current !== generation) return
       settled?.()
       if (props.fallbackImageUrl) {
         fallbackActive.value = true
@@ -136,10 +191,27 @@ watch(
   { flush: 'post' },
 )
 watch(
+  [() => props.nextSwfUrl, originalSwfUrl, petRenderRef, mediaScope],
+  ([next, url, host]) => {
+    if (preparedFor(url)) return
+    preparedMovie?.dispose()
+    preparedMovie = undefined
+    if (!host || !url || !next || next === url) return
+    const movie = loadMovie(next, host)
+    preparedMovie = movie
+    void movie.ready.catch(() => {
+      if (preparedMovie !== movie) return
+      preparedMovie = undefined
+      movie.dispose()
+    })
+  },
+  { flush: 'post' },
+)
+watch(
   () => props.reverse,
-  reverse => {
-    const element = petRenderRef.value
-    if (element) player?.configure({ reverse, width: element.clientWidth || 1000, height: element.clientHeight || 600 })
+  () => {
+    if (currentMovie) configureMovie(currentMovie)
+    if (preparedMovie) configureMovie(preparedMovie)
   },
 )
 
@@ -158,8 +230,8 @@ watch(
 
 onUnmounted(() => {
   generation++
-  loadAbort?.abort()
-  player?.dispose()
+  preparedMovie?.dispose()
+  currentMovie?.dispose()
   rejectReady?.(new Error('精灵组件已卸载'))
   settleMovie?.()
 })
@@ -178,10 +250,11 @@ watch(portraitLoadError, error => {
   if (error) handleImageError()
 })
 const setState = async (state: ActionState, effect?: ArrayBuffer) => {
-  if (inited.value) await player?.setState(state, effect)
+  if (inited.value) await currentMovie?.player?.setState(state, effect)
 }
-const getState = async () => (inited.value ? player?.getState() : ActionState.IDLE)
-defineExpose({ setState, getState, availableState, ready, movieReady, activateLoadedSwf })
+const getState = async () => (inited.value ? currentMovie?.player?.getState() : ActionState.IDLE)
+const nextMovieReady = () => preparedMovie?.ready
+defineExpose({ setState, getState, availableState, ready, movieReady, activateLoadedSwf, nextMovieReady })
 </script>
 <template>
   <div class="w-full h-full overflow-visible">
@@ -206,7 +279,7 @@ defineExpose({ setState, getState, availableState, ready, movieReady, activateLo
     </div>
     <div
       v-if="!imageOnly && !imageUrl"
-      class="overflow-visible pet-render w-full h-full"
+      class="relative overflow-visible pet-render w-full h-full"
       :style="{ opacity: inited ? 1 : 0 }"
       ref="pet-render"
     />

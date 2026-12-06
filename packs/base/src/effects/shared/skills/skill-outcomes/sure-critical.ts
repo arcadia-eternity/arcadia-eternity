@@ -6,6 +6,10 @@ import { afterSkillCheck } from '../skill-events'
 
 export function buildSureCritical() {
   return defineEffects({
+    effect_skill_sure_crit_if_target_full_hp: afterSkillCheck(
+      contexts.skillUse.apply(ops.setSureCrit(1)),
+      targets.skillTarget.condition((_, pets) => pets.some(pet => pet.currentHp === pet.stat.maxHp)),
+    ),
     effect_skill_set_sure_crit_if_hp_below_half: afterSkillCheck(
       contexts.skillUse.apply(ops.setSureCrit(1)),
       below(ownerPetValues.hp, ownerPetValues.maxHpTimes(0.5)),

@@ -1094,7 +1094,7 @@ const contentName = (id: string, ns: string | string[]) =>
 
 // 新的下拉框选项计算属性
 const speciesOptions = computed(() => {
-  const options = gameDataStore.speciesList.map(species => ({
+  const options = gameDataStore.teamSpeciesList.map(species => ({
     value: species.id,
     disabled: !allowsTeamContent(gameDataStore.rules, 'species', species.id),
     id: species.id,
@@ -1401,7 +1401,8 @@ function previewSpeciesChange(id: string) {
 const speciesCandidate = computed(() => {
   const current = selectedPet.value
   const species = speciesChoice.value && gameDataStore.getSpecies(speciesChoice.value)
-  if (!current || !species || !allowsTeamContent(gameDataStore.rules, 'species', species.id)) return
+  if (!current || !species || species.battleOnly || !allowsTeamContent(gameDataStore.rules, 'species', species.id))
+    return
   const pet = clone(current) as PetSchemaType
   pet.species = species.id
   pet.name = contentName(species.id, 'species')

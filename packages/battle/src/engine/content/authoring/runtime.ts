@@ -23,7 +23,7 @@ import {
   DamageType,
   type effectId,
   EffectTrigger,
-  type StatTypeWithoutHp,
+  StatTypeWithoutHp,
   type CleanStageStrategy,
   IgnoreStageStrategy,
 } from '@arcadia-eternity/const'
@@ -44,6 +44,7 @@ import {
   RemoveMarkContext,
 } from '../../context'
 import { Pet } from '../../pet'
+import { EffectHandlingStrategy } from '../../transformation'
 import { Player } from '../../player'
 import { changeRage } from '../../phase/rage'
 import { finiteMagnitude, settleMagnitude } from '../../modifierMath'
@@ -943,7 +944,7 @@ function skillOverride(
 function addAttributeModifier<T extends Pet | SkillInstance>(
   attribute: string,
   operation: C.AttributeModifierOperation,
-  amount: Parameters<typeof C.ops.addAttributeModifier>[2],
+  amount: number | C.Value<number, C.Presence>,
   priority: Parameters<typeof C.ops.addAttributeModifier>[3] = 0,
   lifetime: 'sourceMark' | 'sourceMarkOrTargetSkill' = 'sourceMark',
 ): C.Operator<T> {
@@ -1115,7 +1116,10 @@ const operatorFactories: OperatorFactories = {
           throw new Error('Expected finite numeric input')
       for (const target of selected) {
         validate(target)
-        addMark(new AddMarkContext(source, target, base, count as number | undefined, turns as number | undefined))
+        const event = new AddMarkContext(source, target, base, count as number | undefined, turns as number | undefined)
+        if (input.start === 'nextRound')
+          event.overrideConfig({ durationClock: { kind: 'globalRound', start: 'nextRound' } })
+        addMark(event)
       }
     }
   },
@@ -1551,6 +1555,43 @@ const operatorFactories: OperatorFactories = {
     }
     actionBindings.set(operator, [{ key: options.key, value: options.value }])
     return operator
+  },
+  shareEffort: (from, to) => (ctx, selected) => {
+    if (!Object.hasOwn(StatTypeWithoutHp, from) || !Object.hasOwn(StatTypeWithoutHp, to))
+      throw new Error('Expected two training stats')
+    const stat = StatTypeWithoutHp[to]
+    for (const pet of selected) {
+      assertWriteTarget(ctx, pet)
+      const effort = Math.min(255, pet.evs[to] + pet.evs[from])
+      const bonus = pet.calculateStatWithoutHp(stat, effort) - pet.calculateStatWithoutHp(stat)
+      if (bonus > 0) addAttributeModifier<Pet>(to, 'delta', bonus)(ctx, [pet])
+    }
+  },
+  transformPet: id => (ctx, selected) => {
+    const { battle, source } = engine(ctx)
+    const species = battle.lookupSpecies?.(id)
+    if (!species) throw new Error(`Unknown content species: ${id}`)
+    for (const pet of selected) {
+      assertWriteTarget(ctx, pet)
+      battle.transformationSystem.applyTransformation(pet, species, 'permanent', 0, source)
+    }
+  },
+  replaceSkill: id => (ctx, selected) => {
+    const { battle, source } = engine(ctx)
+    const skill = battle.lookupSkill?.(id)
+    if (!skill) throw new Error(`Unknown content skill: ${id}`)
+    for (const target of selected) {
+      assertWriteTarget(ctx, target)
+      battle.transformationSystem.applyTransformation(
+        target,
+        skill,
+        'permanent',
+        0,
+        source,
+        'clear_temporary',
+        EffectHandlingStrategy.Override,
+      )
+    }
   },
   transformSkill: base => (ctx, selected) => {
     for (const target of selected) assertWriteTarget(ctx, target)

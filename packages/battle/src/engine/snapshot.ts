@@ -290,7 +290,7 @@ const ledger = {
     fields:
       'type lastStateMessage id elementMultipliers individualValueMax enhancementActive multiplicativeDamageBonuses selfStatusUsesOpponentEvasion baseEvasion combineMultihitPower allowFaintSwitch simultaneousSwitchSkills switchSkillOptions lockedSwitchSkills showHidden configSystem actionLog status currentPhase currentTurn lastKiller marks victor pendingForcedSwitches pendingFaintSwitch isInitialSwitchPhase petMap skillMap eventSequence sequenceId playerA playerB',
     runtime:
-      'lookupSkill unequippedSkills executionBudget battle parent logger phaseManager timerManager transformationSystem emitter rng cancelled _isStarting messageCallbacks waitingResolvers restoredSelection cleanupPromise',
+      'lookupSkill lookupSpecies unequippedSkills executionBudget battle parent logger phaseManager timerManager transformationSystem emitter rng cancelled _isStarting messageCallbacks waitingResolvers restoredSelection cleanupPromise',
   },
   Player: {
     ctor: Player,
@@ -734,6 +734,7 @@ export function restoreBattle(input: unknown, catalog: SnapshotCatalog): Battle 
       logger: createChildLogger('Battle'),
       unequippedSkills: new Set([...battle.skillMap.values()].filter(skill => !skill.owner?.skills.includes(skill))),
       lookupSkill: (id: string) => catalog.resolveContent(`skill:${id}`),
+      lookupSpecies: (id: string) => catalog.resolveContent(`species:${id}`),
       rng: GameRng.fromState(data.rngState),
       phaseManager: new PhaseManager(battle),
       timerManager: new TimerManager(battle, data.timerConfig),

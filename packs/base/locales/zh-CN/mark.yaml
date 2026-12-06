@@ -1452,3 +1452,15 @@ mark_shuidun:
 mark_zhiyuzhiquan:
   name: 治愈之泉
   description: 每回合<heal>恢复自身最大体力的13%</heal>
+mark_siwangzhaohuan:
+  name: 死亡召唤
+  description: 击败对手时吸收对手剩余体力
+mark_xuanpan:
+  name: 宣判
+  description: 被撒旦或暴走撒旦击败时使对手获得<mark>mark_xuanpanzhe</mark>
+mark_xuanpanzhe:
+  name: 宣判者
+  description: 使对手下一只上场精灵失去最大体力的1/6
+mark_mingwangjuexing:
+  name: 冥王觉醒
+  description: 闪避率 暴击率增加10% 速度值增加300点

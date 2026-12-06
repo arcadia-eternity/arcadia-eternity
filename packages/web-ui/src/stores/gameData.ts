@@ -220,6 +220,9 @@ export const useGameDataStore = defineStore('gameData', {
 
   getters: {
     speciesList: state => state.species.allIds.map(id => state.species.byId[id]),
+    teamSpeciesList(): SpeciesSchemaType[] {
+      return this.speciesList.filter(species => !species.battleOnly)
+    },
     skillList: state => state.skills.allIds.map(id => state.skills.byId[id]),
     marksList: state => state.marks.allIds.map(id => state.marks.byId[id]),
     descriptionParameters(state): Map<string, Record<string, number>> {

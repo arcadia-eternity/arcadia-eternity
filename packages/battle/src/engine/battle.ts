@@ -25,7 +25,7 @@ import { ConfigSystem } from './config'
 import { Context, DamageContext, UseSkillContext, type AllContext, type TriggerContextMap } from './context'
 import { type EffectContainer } from './effect'
 import { type MarkInstance } from './mark'
-import { Pet } from './pet'
+import { Pet, type Species } from './pet'
 import { Player, sameSelection } from './player'
 import { BaseSkill, SkillInstance } from './skill'
 import { AttributeSystem } from './attributeSystem'
@@ -137,6 +137,7 @@ export class Battle extends Context {
   public readonly skillMap: Map<string, SkillInstance> = new Map() // ID -> Skill 实例
   /** Runtime content lookup, rebound by the catalog on create and restore. */
   public lookupSkill?: (id: string) => BaseSkill
+  public lookupSpecies?: (id: string) => Species
   private readonly unequippedSkills = new Set<SkillInstance>()
   private eventSequence = 0
   private sequenceId = 0

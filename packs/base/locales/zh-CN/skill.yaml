@@ -5924,3 +5924,54 @@ skill_zhagen_huifu_1_8:
 skill_xushuipao_drowning_20_percent:
   name: 蓄水炮
   description: 20%使对手<mark>mark_nishui</mark>
+skill_shenpan_jiangtefang:
+  name: 审判
+  description: 5%弱化对手特防1级
+skill_daonian:
+  name: 悼念
+  description: 5%弱化对手特攻1级
+skill_moxin:
+  name: 魔心
+  description: 强化自身速度1级
+skill_siwangzhaohuan:
+  name: 死亡召唤
+  description: 使自身获得<mark>mark_siwangzhaohuan</mark>
+skill_yuwangzhiyi:
+  name: 欲望之翼
+  description: 35%使对手<mark>mark_meihuo</mark>
+skill_baoshizhixin:
+  name: 暴食之心
+  description: 对手满体力时必定暴击
+skill_tanlanzhiyi:
+  name: 贪婪之翼
+  description: 消耗30点体力增加50点威力
+skill_xuruozhiyi:
+  name: 虚弱之翼
+  description: 弱化对手双防1级
+skill_kuangbaozhiyi:
+  name: 狂暴之翼
+  description: 恢复自身30点怒气
+skill_dujizhiyi:
+  name: 妒忌之翼
+  description: <guaranteedHit>必中</guaranteedHit> 强化＜对手时增加50点威力
+skill_aomanzhiyi:
+  name: 傲慢之翼
+  description: 强化＞对手时70%使对手<mark>mark_kongju</mark>
+skill_mingzhiyinian:
+  name: 冥之意念
+  description: 强化自身双攻1级
+skill_liuyimotianshan:
+  name: 六翼瀎天闪
+  description: <guaranteedHit>必中</guaranteedHit> 30%使对手下回合<mark>mark_hunluan</mark>
+skill_mingwangxuanpan:
+  name: 冥王宣判
+  description: 使对手获得<mark>mark_xuanpan</mark>
+skill_shenyuanchanhui:
+  name: 深渊忏悔
+  description: 转移自身弱化
+skill_lianyuhaojie:
+  name: 炼狱浩劫
+  description: 体力＜1/4且先出手时连击20次且<guaranteedHit>必中</guaranteedHit>
+skill_mingwangmieshi:
+  name: 冥王灭世
+  description: 变成暴走撒旦 必杀技变为六翼瀎天闪

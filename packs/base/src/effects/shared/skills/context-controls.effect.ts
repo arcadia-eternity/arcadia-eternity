@@ -28,6 +28,7 @@ export class ContextControlsGeneratedEffects {
       },
       effect_mark_confuse: afterSkillCheck(
         actions.sequence(contexts.skillUse.apply(ops.setActualTarget(targets.ownerPet.first()))),
+        conditions.markInCountingRound,
       ),
       effect_mark_prevent_damage: {
         triggers: [EffectTrigger.OnDamageReplacement],

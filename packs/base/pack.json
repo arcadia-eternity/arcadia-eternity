@@ -158,7 +158,8 @@
       "groups/laika/marks.yaml",
       "groups/xiaoma/marks.yaml",
       "groups/xiaoxiang/marks.yaml",
-      "groups/nangua/marks.yaml"
+      "groups/nangua/marks.yaml",
+      "groups/sadan/marks.yaml"
     ],
     "skills": [
       "shared/skills.yaml",
@@ -299,7 +300,8 @@
       "groups/laika/skills.yaml",
       "groups/xiaoma/skills.yaml",
       "groups/xiaoxiang/skills.yaml",
-      "groups/nangua/skills.yaml"
+      "groups/nangua/skills.yaml",
+      "groups/sadan/skills.yaml"
     ],
     "species": [
       "groups/dilan/species.0000.yaml",
@@ -439,7 +441,8 @@
       "groups/laika/species.0124.yaml",
       "groups/xiaoma/species.0125.yaml",
       "groups/xiaoxiang/species.0126.yaml",
-      "groups/nangua/species.0129.yaml"
+      "groups/nangua/species.0129.yaml",
+      "groups/sadan/species.0138.yaml"
     ]
   },
   "locales": {

@@ -6,6 +6,7 @@
     "properties": {
       "id": { "type": "string", "minLength": 1 },
       "num": { "default": 0, "type": "number" },
+      "battleOnly": { "type": "boolean" },
       "element": {
         "default": "Normal",
         "type": "string",

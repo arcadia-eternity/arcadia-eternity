@@ -415,3 +415,6 @@ mark_ability_chihong:
 mark_ability_qianzhi:
   name: 牵制
   description: 怒气＞对手时造成伤害增加10%
+mark_ability_shuangming:
+  name: 双冥
+  description: 自己将学习力分配到物攻的同时也会使特攻获得同样多的学习力

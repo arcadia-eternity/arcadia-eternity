@@ -412,3 +412,6 @@ mark_emblem_zhenguo:
 mark_emblem_shuixing:
   name: 水性
   description: 水系技能恢复自身<rage>5点怒气</rage>
+mark_emblem_mingbian:
+  name: 冥变
+  description: 暴走变身后恢复自身最大体力的30%

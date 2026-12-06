@@ -1,0 +1,51 @@
+# yaml-language-server: $schema=../../../../../packages/schema/schema/mark.schema.json
+- id: mark_siwangzhaohuan
+  effect:
+    - effect_mark_heal_defeated_opponent_hp_before_first_hit
+  config:
+    persistent: true
+    stackable: false
+    destroyable: true
+    keepOnSwitchOut: true
+- id: mark_xuanpan
+  effect:
+    - effect_mark_grant_xuanpanzhe_to_defeating_sadan
+  config:
+    persistent: true
+    stackable: false
+    destroyable: true
+    keepOnSwitchOut: true
+- id: mark_xuanpanzhe
+  effect:
+    - effect_mark_damage_next_opponent_on_entry_one_sixth_max_hp_then_remove
+  config:
+    persistent: true
+    stackable: false
+    destroyable: true
+    keepOnSwitchOut: true
+- id: mark_mingwangjuexing
+  effect:
+    - effect_mark_add_evasion_10_crit_rate_10_speed_300
+  config:
+    persistent: true
+    stackable: false
+    destroyable: true
+    keepOnSwitchOut: true
+- id: mark_ability_shuangming
+  effect:
+    - effect_ability_share_atk_effort_with_spa
+  config:
+    persistent: true
+    stackable: false
+    destroyable: false
+    keepOnSwitchOut: true
+  tags: [ability]
+- id: mark_emblem_mingbian
+  effect:
+    - effect_emblem_heal_30_percent_max_hp_after_transform_into_baozousadan
+  config:
+    persistent: true
+    stackable: false
+    destroyable: true
+    keepOnSwitchOut: true
+  tags: [emblem]
