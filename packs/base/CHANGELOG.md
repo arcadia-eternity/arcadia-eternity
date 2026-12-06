@@ -1,5 +1,12 @@
 # Changelog
 
+## [6.5.1](https://github.com/arcadia-eternity/arcadia-eternity/compare/data-pack-base-v6.5.0...data-pack-base-v6.5.1) (2026-12-06)
+
+
+### 🐛 Bug Fixes
+
+* **skins:** correct Seer 1 portraits, wire special moves and add five Ray skins ([0d008a5](https://github.com/arcadia-eternity/arcadia-eternity/commit/0d008a59a52f54f86d807306a0264b1b3c4ef16f))
+
 ## [6.5.0](https://github.com/arcadia-eternity/arcadia-eternity/compare/data-pack-base-v6.4.1...data-pack-base-v6.5.0) (2026-12-06)
 
 
