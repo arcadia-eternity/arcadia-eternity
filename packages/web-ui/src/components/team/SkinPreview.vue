@@ -5,7 +5,7 @@ import type { SpeciesSchemaType } from '@arcadia-eternity/schema'
 import { portraitStyle, resolveSpeciesPortraitUrl, resolveSpeciesSpriteAsset } from '@/utils/resourceResolver'
 import { useTranslation } from 'i18next-vue'
 import { useGameDataStore } from '@/stores/gameData'
-import { installedSkins, skinForForm, type InstalledSkin } from '@/services/skins'
+import { skinsForSpecies, skinForForm, type InstalledSkin } from '@/services/skins'
 import PetSprite from '../battle/PetSprite.vue'
 import ResourceImage from '../ResourceImage.vue'
 const props = defineProps<{ species?: SpeciesSchemaType; skin?: InstalledSkin }>()
@@ -19,10 +19,12 @@ const { i18next } = useTranslation()
 const owner = computed(() => props.skin?.species ?? props.species?.id)
 const formIds = computed(() => {
   const ids = new Set<string>()
-  if (owner.value) ids.add(owner.value)
-  for (const pack of installedSkins.value)
-    for (const skin of pack.skins)
-      if (skin.species === owner.value) for (const id of Object.keys(skin.forms ?? {})) ids.add(id)
+  if (owner.value) {
+    ids.add(owner.value)
+    for (const { skin } of skinsForSpecies(owner.value)) {
+      for (const id of Object.keys(skin.forms ?? {})) ids.add(id)
+    }
+  }
   for (const id of Object.keys(props.skin?.forms ?? {})) ids.add(id)
   return [...ids]
 })
@@ -84,7 +86,9 @@ watch([species, appearance], () => {
   border-radius: 10px;
 }
 .stage {
-  height: clamp(220px, 36vh, 410px);
+  width: 100%;
+  aspect-ratio: 610 / 530;
+  max-height: clamp(220px, 36vh, 410px);
   position: relative;
   overflow: hidden;
   display: grid;

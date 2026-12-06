@@ -1,5 +1,12 @@
 # Changelog
 
+## [6.12.0](https://github.com/arcadia-eternity/arcadia-eternity/compare/arcadia-eternity-v6.11.1...arcadia-eternity-v6.12.0) (2026-12-06)
+
+
+### ✨ Features
+
+* **web-ui:** preview animated models and skins in the species dex ([67d2133](https://github.com/arcadia-eternity/arcadia-eternity/commit/67d21330a9d60a2473b103f51636eb01fdf09ffd))
+
 ## [6.11.1](https://github.com/arcadia-eternity/arcadia-eternity/compare/arcadia-eternity-v6.11.0...arcadia-eternity-v6.11.1) (2026-12-06)
 
 
