@@ -1,5 +1,14 @@
 # Changelog
 
+## [6.11.1](https://github.com/arcadia-eternity/arcadia-eternity/compare/arcadia-eternity-v6.11.0...arcadia-eternity-v6.11.1) (2026-12-06)
+
+
+### 🐛 Bug Fixes
+
+* **docs:** fail on unresolved SDK imports and restore stat stage references ([3a15e1b](https://github.com/arcadia-eternity/arcadia-eternity/commit/3a15e1b96925b1fc639bbbee0b22e6670af58a7e))
+* **docs:** resolve schema exports and build creator docs in CI ([01d3802](https://github.com/arcadia-eternity/arcadia-eternity/commit/01d38020665242e665fff24b81cc0aaab467e4b6))
+* **skins:** correct Seer 1 portraits, wire special moves and add five Ray skins ([0d008a5](https://github.com/arcadia-eternity/arcadia-eternity/commit/0d008a59a52f54f86d807306a0264b1b3c4ef16f))
+
 ## [6.11.0](https://github.com/arcadia-eternity/arcadia-eternity/compare/arcadia-eternity-v6.10.2...arcadia-eternity-v6.11.0) (2026-12-06)
 
 
