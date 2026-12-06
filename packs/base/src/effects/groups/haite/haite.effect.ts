@@ -6,7 +6,6 @@ import { nonEffectStrikeDamage } from '../../shared/damage/damage-conditions'
 import { markOnHit } from '../../shared/marks/apply-mark'
 import { ownerHasActiveMark, requireMark } from '../../shared/marks/mark-queries'
 import { onSkillHit } from '../../shared/skills/skill-events'
-import { actualSkillTarget } from '../../shared/skills/skill-queries'
 
 const WIND_SPEED = 'mark_fengsu'
 const STILL_AIR = 'mark_global_wufeng'
@@ -48,7 +47,7 @@ export class HaiteEffects {
       effect_mark_deal_50_damage_on_special_skill_hit: {
         triggers: [EffectTrigger.OnHit],
         when: usesCategory(Category.Special),
-        apply: actualSkillTarget.apply(ops.dealDamage(50)),
+        apply: targets.skillTarget.apply(ops.dealDamage(50)),
       },
       effect_skill_add_damage_50_percent_with_fengsu: {
         triggers: [EffectTrigger.OnBeforeCalculateDamage],
@@ -111,7 +110,7 @@ export class HaiteEffects {
       effect_skill_add_mark_target_liuxie_50_without_fengsu: {
         triggers: [EffectTrigger.OnHit],
         when: skillWithoutWindSpeed,
-        apply: actualSkillTarget.apply(ops.addMark(bleed, { stack: 50 })),
+        apply: targets.skillTarget.apply(ops.addMark(bleed, { stack: 50 })),
       },
       effect_skill_add_rage_self_20_with_fengsu: {
         triggers: [EffectTrigger.OnHit],

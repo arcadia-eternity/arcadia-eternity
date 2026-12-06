@@ -186,7 +186,7 @@ export class FeideEffects {
       effect_mark_set_owner_rage_100_on_dodge: {
         triggers: [EffectTrigger.OnMiss],
         priority: 0,
-        when: conditions.all(conditions.ownerIsActive, conditions.ownerIsSkillTarget),
+        when: conditions.all(conditions.ownerIsActive, conditions.ownerIsHitTarget),
         apply: ownerPet.apply(ops.setRage(100)),
       },
     })

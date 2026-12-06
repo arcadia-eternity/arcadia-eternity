@@ -86,7 +86,7 @@ export class AtongtieEffects {
       effect_emblem_deal_opponent_fixed_damage_100_if_defeated_with_guozai: {
         triggers: [EffectTrigger.OnDefeat] as const,
         priority: 0,
-        when: conditions.all(conditions.ownerIsSkillTarget, ownerHasOverload),
+        when: conditions.all(conditions.ownerIsDefeated, ownerHasOverload),
         apply: targets.opponentActive.apply(ops.dealDamage(100)),
       },
       effect_skill_add_mark_opponent_wugongjianban_100_percent_on_apply: onSkillHit(secondaryOnHit(100, addAtkHalf)),

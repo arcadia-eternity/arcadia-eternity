@@ -16,7 +16,7 @@ import { changeDamagePercent } from '../../shared/damage/damage-actions'
 import { nonEffectStrikeDamage } from '../../shared/damage/damage-conditions'
 import { activeOwnerMarks, requireMark } from '../../shared/marks/mark-queries'
 import { afterSkillCheck, beforeSkillHit, onSkillHit } from '../../shared/skills/skill-events'
-import { actualSkillTarget, afterOpponentSkill } from '../../shared/skills/skill-queries'
+import { afterOpponentSkill } from '../../shared/skills/skill-queries'
 
 const guard = 'mark_kaiping'
 const suppression = 'mark_quezhiaige'
@@ -51,7 +51,7 @@ function hasPositiveStage(pet: Pet, defenseOnly = false) {
 export class GuardStanceEffects {
   static build({ marks }: Pick<EffectLoadingContext, 'marks'>) {
     const grantGuard = targets.ownerPet.apply(ops.addMark(requireMark(marks, guard)))
-    const lockOffense = actualSkillTarget.apply(ops.addMark(requireMark(marks, 'mark_yanzhan')))
+    const lockOffense = targets.skillTarget.apply(ops.addMark(requireMark(marks, 'mark_yanzhan')))
     const suppressOutput = requireMark(marks, suppression)
     const retaliation = requireMark(marks, 'mark_queling')
     const confusion = requireMark(marks, 'mark_hunluan')
@@ -99,8 +99,8 @@ export class GuardStanceEffects {
       },
       effect_skill_apply_offensive_stage_lock_to_target: onSkillHit(lockOffense),
       effect_skill_reduce_target_rage_15_if_defense_boosted: onSkillHit(
-        actualSkillTarget.apply(ops.reduceRage(15)),
-        actualSkillTarget.condition((_, pets) => pets.some(pet => hasPositiveStage(pet, true))),
+        targets.skillTarget.apply(ops.reduceRage(15)),
+        targets.skillTarget.condition((_, pets) => pets.some(pet => hasPositiveStage(pet, true))),
       ),
       effect_skill_add_self_rage_15_while_guarding: onSkillHit(targets.ownerPet.apply(ops.addRage(15)), guarding),
       effect_skill_raise_spd_1_stage_while_guarding: beforeSkillHit(
@@ -138,7 +138,7 @@ export class GuardStanceEffects {
         parameters: { chance: confusionChance },
         triggers: [EffectTrigger.OnHit],
         when: conditions.selfUsesSkill,
-        apply: actions.choose(conditions.chance(confusionChance), actualSkillTarget.apply(ops.addMark(confusion))),
+        apply: actions.choose(conditions.chance(confusionChance), targets.skillTarget.apply(ops.addMark(confusion))),
       },
       effect_skill_add_rage_5: onSkillHit(targets.ownerPet.apply(ops.addRage(5))),
       effect_skill_set_four_hits_while_guarding: afterSkillCheck(contexts.skillUse.apply(ops.setMultihit(4)), guarding),

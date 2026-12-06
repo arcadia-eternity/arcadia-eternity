@@ -1,3 +1,9 @@
+import {
+  EnvironmentRulesSchema,
+  resolveEnvironmentBattleOptions,
+  resolveSkillParameters,
+} from '@arcadia-eternity/const'
+import classic from '../../../packs/environment-training-120/package.json'
 import { PROTOCOL_VERSION } from '@arcadia-eternity/protocol'
 import { afterEach, expect, it } from 'vitest'
 import { EventEmitter } from 'node:events'
@@ -113,6 +119,12 @@ it('runs a published official environment in P2P when the clients accept its pee
   await success(b, 'joinPrivateRoom', created)
   expect(await ack(b, 'switchToSpectator')).toMatchObject({ code: 'P2P_SPECTATE_UNSUPPORTED' })
   expect(
+    await ack(b, 'togglePrivateRoomReady', {
+      team: team(1),
+      environment: { ...acceptance, protocolVersion: PROTOCOL_VERSION - 1 },
+    }),
+  ).toMatchObject({ code: 'CLIENT_PROTOCOL_MISMATCH' })
+  expect(
     await ack(b, 'togglePrivateRoomReady', { team: team(1), environment: { ...acceptance, peerRevision: 'stale' } }),
   ).toMatchObject({ code: 'CLIENT_PEER_ENVIRONMENT_MISMATCH' })
   await success(b, 'togglePrivateRoomReady', { team: team(1), environment: acceptance })
@@ -127,8 +139,9 @@ it('prepares the complete official base in the web P2P client', async () => {
     dir =>
       app.environments.prepareNpm(dir, { policy: { profile: 'official' } }, { effectPreparation: 'prebuilt-only' }),
   )
+  const rules = EnvironmentRulesSchema.parse(classic.arcadiaEnvironment.rules)
   app.environments.setPublication(
-    [{ runtimeId: id, enabled: true, public: true, matchmaking: true, executionPolicy: 'server' }],
+    [{ runtimeId: id, enabled: true, public: true, matchmaking: true, executionPolicy: 'server', rules }],
     id,
   )
   const [desc] = app.environments.list()
@@ -141,4 +154,13 @@ it('prepares the complete official base in the web P2P client', async () => {
   }
   const result = await preparePeerEnvironment('https://arcadia.test', desc, request)
   expect(result.acceptance.peerRevision).toBe(desc.peerRevision)
+  expect(resolveEnvironmentBattleOptions(desc.rules)).toMatchObject({
+    multiplicativeDamageBonuses: true,
+    selfStatusUsesOpponentEvasion: true,
+    baseEvasion: 5,
+    combineMultihitPower: true,
+    simultaneousSwitchSkills: true,
+  })
+  const params = resolveSkillParameters(result.content.skillParameters!, desc.rules?.skillParameters)
+  expect(params.find(row => row.skill === 'skill_yutubaibashi')).toMatchObject({ value: 589 })
 })

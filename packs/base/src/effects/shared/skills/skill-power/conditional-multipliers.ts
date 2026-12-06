@@ -10,7 +10,7 @@ import {
 } from '@arcadia-eternity/battle/authoring'
 import { above, atMost, below, equalTo } from '../../attributes/number-conditions'
 import { opponentActiveValues, ownerPetValues } from '../../attributes/pet-values'
-import { opponentHasMark, ownerHasMark, targetHasMark } from '../../marks/mark-queries'
+import { opponentHasMark, ownerHasMark, targetHasMark, skillTargetMarks } from '../../marks/mark-queries'
 import { repeatBonus } from '../consecutive-uses'
 import { addSkillPower, multiplySkillPower } from '../power'
 import { afterOpponentSkill } from '../skill-queries'
@@ -46,7 +46,7 @@ export function buildConditionalMultipliers() {
     effect_skill_power_2x_if_opponent_has_mark_mabi: multiplySkillPower(2, opponentHasMark('mark_mabi')),
     effect_skill_power_2x_if_opponent_has_shield: multiplySkillPower(
       2,
-      targets.opponentMarks.where(mark => mark.tags.includes('shield')).condition(checks.exists()),
+      skillTargetMarks.where(mark => mark.tags.includes('shield')).condition(checks.exists()),
     ),
     effect_skill_power_2x_if_opponent_hunluan: multiplySkillPower(2, opponentHasMark('mark_hunluan')),
     effect_skill_power_2x_if_opponent_is_bingdong: multiplySkillPower(2, opponentHasMark('mark_bingdong')),
@@ -54,7 +54,7 @@ export function buildConditionalMultipliers() {
     effect_skill_power_2x_if_opponent_shuimian: multiplySkillPower(2, opponentHasMark('mark_shuimian')),
     effect_skill_power_2x_if_opponent_shuimian_or_mabi: multiplySkillPower(
       2,
-      targets.opponentMarks
+      skillTargetMarks
         .where(mark => (['mark_shuimian', 'mark_mabi'] as string[]).includes(mark.baseId))
         .condition(checks.exists()),
     ),
@@ -102,7 +102,7 @@ export function buildConditionalMultipliers() {
     ),
     effect_skill_power2x_if_opponent_has_exceptional: multiplySkillPower(
       2,
-      targets.opponentMarks.where(mark => mark.tags.includes('exceptional')).condition(checks.exists()),
+      skillTargetMarks.where(mark => mark.tags.includes('exceptional')).condition(checks.exists()),
     ),
     effect_skill_power2x_if_opponent_has_tongjiling_and_below_half_hp: multiplySkillPower(
       2,

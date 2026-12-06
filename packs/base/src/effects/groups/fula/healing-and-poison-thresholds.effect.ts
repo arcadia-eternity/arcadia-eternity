@@ -5,7 +5,6 @@ import { nonEffectStrikeDamage, skillDamageBonus } from '../../shared/damage/dam
 import { markOnHit } from '../../shared/marks/apply-mark'
 import { activeOwnerMarks, requireMark } from '../../shared/marks/mark-queries'
 import { afterSkillCheck, onSkillHit } from '../../shared/skills/skill-events'
-import { actualSkillTarget } from '../../shared/skills/skill-queries'
 
 const RECOVERY_CHARGE = 'mark_liangyejinghua'
 const POISON_CHARGE = 'mark_duzhijinghua'
@@ -60,7 +59,7 @@ export class HealingAndPoisonThresholdEffects {
         ),
         apply: contexts.heal.apply(ops.modifyHeal({ percent: 20, delta: 0 })),
       },
-      effect_skill_add_mark_target_poison_charge_on_hit: markOnHit(actualSkillTarget, poisonCharge, { stack: 1 }),
+      effect_skill_add_mark_target_poison_charge_on_hit: markOnHit(targets.skillTarget, poisonCharge, { stack: 1 }),
       effect_mark_poison_charge_add_poison_at_2: {
         triggers: [EffectTrigger.OnStack],
         when: ctx => ctx.parent.existingMark === ctx.read(targets.sourceMark.first()) && reachedSecondStack(ctx),
@@ -82,8 +81,8 @@ export class HealingAndPoisonThresholdEffects {
         apply: contexts.heal.apply(ops.modifyHeal({ percent: -50, delta: 0 })),
       },
       effect_skill_add_mark_target_poison_expiry_burst_if_poisoned: onSkillHit(
-        actualSkillTarget.apply(ops.addMark(poisonBurst)),
-        actualSkillTarget.condition((_, pets) =>
+        targets.skillTarget.apply(ops.addMark(poisonBurst)),
+        targets.skillTarget.condition((_, pets) =>
           pets.some(pet => pet.marks.some(mark => mark.isActive && mark.baseId === POISON)),
         ),
       ),

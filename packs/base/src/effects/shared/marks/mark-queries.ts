@@ -19,9 +19,10 @@ export function ownerMarksById(id: string) {
   return targets.ownerMarks.where(mark => mark.baseId === id)
 }
 
-/** Uses the skill target when one exists, including when it differs from the opposing active pet. */
+export const skillTargetMarks = targets.skillTarget.flatMap(pet => pet.marks)
+
 export function targetMarksById(id: string) {
-  return targets.opponentMarks.where(mark => mark.baseId === id)
+  return skillTargetMarks.where(mark => mark.baseId === id)
 }
 
 export function fieldHasMark(id: string) {
@@ -54,7 +55,7 @@ export function targetHasMark(id: string) {
   return targetMarksById(id).condition(checks.exists())
 }
 
-export const opponentActiveMarks = targets.opponentActive.flatMap(pet => pet.marks)
+export const opponentActiveMarks = targets.opponentMarks
 
 export function opponentHasMark(id: string) {
   return opponentActiveMarks.where(mark => mark.baseId === id).condition(checks.exists())

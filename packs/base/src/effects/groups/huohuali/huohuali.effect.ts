@@ -83,7 +83,7 @@ export class HuohualiEffects {
         triggers: [EffectTrigger.AfterUseSkillCheck],
         priority: 0,
         when: conditions.all(
-          conditions.ownerIsSkillTarget,
+          conditions.ownerIsHitTarget,
           contexts.skillUse.condition((_, events) => events.some(event => event.skill.category !== 'Status')),
         ),
         apply: contexts.skillUse.apply(ops.setSureCrit()),

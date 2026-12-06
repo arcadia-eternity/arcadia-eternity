@@ -1,6 +1,6 @@
 {
   "name": "@arcadia-eternity/environment-training-120",
-  "version": "6.2.1",
+  "version": "6.3.0",
   "license": "MIT",
   "files": [
     "LICENSE"
@@ -11,11 +11,16 @@
   "arcadiaEnvironment": {
     "schemaVersion": 2,
     "id": "training-120",
-    "name": "120 资质 · 神魔化与二代",
+    "name": "120 资质 · 原作复刻",
     "sources": [],
     "rules": {
       "schemaVersion": 2,
       "mechanics": {
+        "multiplicativeDamageBonuses": true,
+        "selfStatusUsesOpponentEvasion": true,
+        "baseEvasion": 5,
+        "combineMultihitPower": true,
+        "simultaneousSwitchSkills": true,
         "individualValues": {
           "max": 120
         },

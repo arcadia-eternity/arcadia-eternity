@@ -62,15 +62,21 @@ export function settlePercentage(base: number, points: number): number {
 }
 
 /**
- * Event percentage points share one layer, followed by flat adjustments and bounds.
+ * By default all percentages share one layer. Damage may multiply positive bonuses separately.
+ * Flat adjustments and bounds follow the percentage calculation.
  * Terms arrive in declaration order. The last override supplies the base. All
  * bounds constrain the result, with the upper bound winning a conflicting floor.
  * Floor the exact decimal result after all terms. Keep finite out-of-range values
  * out of range so callers can still apply an external cap before settlement.
  */
-export function evaluateEventMagnitude(base: number, modifiers: readonly NumericModifierTerm[]): number {
+export function evaluateEventMagnitude(
+  base: number,
+  modifiers: readonly NumericModifierTerm[],
+  multiplicativeBonuses = false,
+): number {
   finiteMagnitude(base, 'event magnitude')
   if (!modifiers.length) return Math.floor(base)
+  let bonusFactor: BattleDecimal | undefined
   let percent = zero
   let delta = zero
   let lower = -Infinity
@@ -79,6 +85,10 @@ export function evaluateEventMagnitude(base: number, modifiers: readonly Numeric
     finiteMagnitude(value, 'event modifier')
     switch (type) {
       case 'percent':
+        if (multiplicativeBonuses && value > 0) {
+          bonusFactor = applyPercentage(bonusFactor ?? BattleDecimal.fromNumber(1), BattleDecimal.fromNumber(value))
+          break
+        }
         percent = percent.add(BattleDecimal.fromNumber(value))
         finiteMagnitude(percent.toNumber(), 'event percentage total')
         break
@@ -99,7 +109,9 @@ export function evaluateEventMagnitude(base: number, modifiers: readonly Numeric
         throw new Error(`Invalid event modifier operation: ${type}`)
     }
   }
-  const scaled = applyPercentage(BattleDecimal.fromNumber(base), percent)
+  // Only damage can opt into separate bonus factors. Reductions still share a layer.
+  const amount = BattleDecimal.fromNumber(base)
+  const scaled = applyPercentage(bonusFactor ? amount.multiply(bonusFactor) : amount, percent)
   finiteMagnitude(scaled.toNumber(), 'scaled event magnitude')
   let bounded = scaled.add(delta)
   finiteMagnitude(bounded.toNumber(), 'adjusted event magnitude')

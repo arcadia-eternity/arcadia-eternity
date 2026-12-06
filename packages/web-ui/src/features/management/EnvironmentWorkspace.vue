@@ -248,7 +248,7 @@ const ruleIssue = computed(() => {
     return rulePreviewIssue(error)
   }
 })
-function resetMechanic(key: 'individualValues' | 'individualValueDefault') {
+function resetMechanic(key: 'individualValues' | 'individualValueDefault' | 'baseEvasion') {
   if (!document.value?.rules.mechanics) return
   delete document.value.rules.mechanics[key]
   if (!Object.keys(document.value.rules.mechanics).length) delete document.value.rules.mechanics
@@ -759,6 +759,18 @@ function save() {
                 </ElFormItem>
               </div>
               <div class="field-row">
+                <ElFormItem label="基础闪避率（%）">
+                  <ElInputNumber
+                    :min="0"
+                    :max="100"
+                    controls-position="right"
+                    placeholder="0"
+                    :model-value="document.rules.mechanics?.baseEvasion"
+                    @update:model-value="
+                      value => (value == null ? resetMechanic('baseEvasion') : setMechanics({ baseEvasion: value }))
+                    "
+                  />
+                </ElFormItem>
                 <ElFormItem label="队伍最少数量">
                   <ElInputNumber
                     :min="1"
@@ -792,6 +804,21 @@ function save() {
                   label="击破后换宠时选招"
                   :model-value="document.rules.mechanics?.simultaneousSwitchSkills ?? false"
                   @update:model-value="value => setMechanics({ simultaneousSwitchSkills: value })"
+                />
+                <EnvironmentBooleanField
+                  label="百分比增伤乘算"
+                  :model-value="document.rules.mechanics?.multiplicativeDamageBonuses ?? false"
+                  @update:model-value="value => setMechanics({ multiplicativeDamageBonuses: value })"
+                />
+                <EnvironmentBooleanField
+                  label="自身属性技能受对手闪避影响"
+                  :model-value="document.rules.mechanics?.selfStatusUsesOpponentEvasion ?? false"
+                  @update:model-value="value => setMechanics({ selfStatusUsesOpponentEvasion: value })"
+                />
+                <EnvironmentBooleanField
+                  label="连击合并威力"
+                  :model-value="document.rules.mechanics?.combineMultihitPower ?? false"
+                  @update:model-value="value => setMechanics({ combineMultihitPower: value })"
                 />
                 <EnvironmentBooleanField
                   label="队伍内精灵不重复"

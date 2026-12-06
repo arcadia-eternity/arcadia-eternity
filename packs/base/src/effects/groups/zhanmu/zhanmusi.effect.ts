@@ -14,10 +14,14 @@ import { effectGroup, type EffectLoadingContext } from '@arcadia-eternity/battle
 import { changeDamagePercent } from '../../shared/damage/damage-actions'
 import { nonEffectStrikeDamage, skillDamageBonus } from '../../shared/damage/damage-conditions'
 import { markOnHit } from '../../shared/marks/apply-mark'
-import { activeOpponentMarks, requireMark, sourceMarkOnNextRound } from '../../shared/marks/mark-queries'
+import {
+  skillTargetMarks,
+  activeOpponentMarks,
+  requireMark,
+  sourceMarkOnNextRound,
+} from '../../shared/marks/mark-queries'
 import { addSkillPower } from '../../shared/skills/power'
 import { beforeSkillHit, onSkillHit } from '../../shared/skills/skill-events'
-import { actualSkillTarget } from '../../shared/skills/skill-queries'
 
 const suspectId = 'mark_huaidanfou'
 const villainId = 'mark_huaidan'
@@ -37,7 +41,7 @@ export class ZhanmusiEffects {
     const good = requireMark(marks, goodId)
     const frozen = requireMark(marks, 'mark_bingdong')
     const activeVillain = activeOpponentMarks(villainId).condition(checks.exists())
-    const opponentIsVillain = targets.opponentMarks
+    const opponentIsVillain = skillTargetMarks
       .where(mark => mark.baseId === villainId && mark.isActive)
       .condition(checks.exists())
     const ownSkillAgainstVillain = conditions.all(conditions.selfUsesSkill, opponentIsVillain)
@@ -65,7 +69,7 @@ export class ZhanmusiEffects {
         contexts.skillUse.condition((_, casts) => casts.some(cast => cast.skill.baseId === 'skill_shizudexiwang')),
       ),
       effect_skill_add_mark_opponent_huaidanfou: onSkillHit(
-        actualSkillTarget.apply(ops.addMark(suspect)),
+        targets.skillTarget.apply(ops.addMark(suspect)),
         conditions.not(opponentIsVillain),
       ),
       effect_mark_replace_self_with_huaidan_on_dealing_over_99_attack_hp_loss: {
@@ -83,7 +87,7 @@ export class ZhanmusiEffects {
       },
       effect_mark_make_incoming_attacks_sure_hit: {
         triggers: [EffectTrigger.AfterUseSkillCheck],
-        when: conditions.all(conditions.ownerIsSkillTarget, attacking),
+        when: conditions.all(conditions.ownerIsHitTarget, attacking),
         apply: contexts.skillUse.apply(ops.setSureHit()),
       },
       effect_skill_set_4_hits_if_target_has_huaidan: {
@@ -95,7 +99,7 @@ export class ZhanmusiEffects {
         triggers: [EffectTrigger.OnHit],
         parameters: { freezeChance },
         when: conditions.all(ownSkillAgainstVillain, conditions.chance(freezeChance)),
-        apply: actualSkillTarget.apply(ops.addMark(frozen)),
+        apply: targets.skillTarget.apply(ops.addMark(frozen)),
       },
       effect_skill_min_damage_100_if_opponent_has_huaidan: {
         triggers: [EffectTrigger.OnBeforeCalculateDamage],
@@ -119,10 +123,10 @@ export class ZhanmusiEffects {
       ),
       effect_skill_replace_target_huaidan_marks_with_haoren: onSkillHit(
         actions.sequence(
-          targets.opponentMarks
+          skillTargetMarks
             .where(mark => mark.baseId === villainId || mark.baseId === suspectId)
             .apply(ops.removeMark()),
-          actualSkillTarget.apply(ops.addMark(good)),
+          targets.skillTarget.apply(ops.addMark(good)),
         ),
       ),
       effect_mark_disable_attacking_skills_next_turn: {

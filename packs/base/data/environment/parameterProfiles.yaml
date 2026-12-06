@@ -1,3 +1,6 @@
 - id: base:120
   groups:
-    base:max-hp-excess-baseline: 576
+    base:max-hp-excess-baseline: 589
+    base:hp-power-baseline: 600
+    base:hp-power-cap: 65
+    base:attack-baseline: 589

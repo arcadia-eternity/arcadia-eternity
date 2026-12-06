@@ -723,3 +723,36 @@ it.each(['stay', 'switch', 'paid switch'] as const)(
   },
   30000,
 )
+
+it('projects base evasion and resolves a single combined 音波飞弹 in the Worker', async () => {
+  const { players, data } = fixture()
+  players[0].team[0].skills = ['skill_yinbofeidan']
+  players[1].team[0].skills = ['skill_qili']
+  const { system } = await createSandboxWebBattleSession(players[0], players[1], data, {
+    environment,
+    rngSeed: 201,
+    baseEvasion: 5,
+    combineMultihitPower: true,
+    timerConfig: { enabled: false },
+  })
+  peers.push(system)
+  const messages: BattleMessage[] = []
+  const off = system.BattleEvent(message => messages.push(message))
+  try {
+    await system.ready()
+    const state = await system.getState(undefined, true)
+    expect(state.players.flatMap(player => player.team?.map(pet => pet.stats?.evasion) ?? [])).toEqual([5, 5, 5, 5])
+    for (const player of players) {
+      const actions = await system.getAvailableSelection(player.id as playerId)
+      const selection = actions.find(action => action.type === 'use-skill')
+      expect(selection).toBeDefined()
+      await system.submitAction(selection!)
+    }
+    await vi.waitFor(() => expect(messages.some(m => m.type === BattleMessageType.TurnEnd)).toBe(true))
+    expect(messages.filter(m => m.type === BattleMessageType.Damage)).toHaveLength(1)
+    const after = await system.getState(undefined, true)
+    expect(after.players[1].team?.[0].marks.find(mark => mark.baseId === 'mark_yinbo')?.stack).toBe(50)
+  } finally {
+    off()
+  }
+}, 30_000)

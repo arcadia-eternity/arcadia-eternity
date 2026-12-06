@@ -53,7 +53,7 @@ export class TiaotiaoshuEffects {
         triggers: [EffectTrigger.AfterUseSkillCheck],
         priority: 0,
         when: conditions.all(
-          conditions.ownerIsSkillTarget,
+          conditions.ownerIsHitTarget,
           contexts.skillUse.condition((_, events) => events.some(event => event.category === 'Status')),
         ),
         apply: contexts.skillUse.apply(ops.addAccuracy(-10)),
@@ -129,7 +129,7 @@ export class TiaotiaoshuEffects {
         triggers: [EffectTrigger.AfterUseSkillCheck] as const,
         priority: 0,
         when: conditions.all(
-          conditions.ownerIsSkillTarget,
+          conditions.ownerIsHitTarget,
           contexts.skillUse.condition((_, events) => events.some(event => event.skill.category === 'Physical')),
         ),
         apply: contexts.skillUse.apply(ops.setSureMiss()),
@@ -138,7 +138,7 @@ export class TiaotiaoshuEffects {
         triggers: [EffectTrigger.AfterUseSkillCheck] as const,
         priority: 0,
         when: conditions.all(
-          conditions.ownerIsSkillTarget,
+          conditions.ownerIsHitTarget,
           contexts.skillUse.condition((_, events) => events.some(event => event.skill.category === 'Special')),
         ),
         apply: contexts.skillUse.apply(ops.setSureMiss()),

@@ -16,7 +16,7 @@ import { nonEffectStrikeDamage, specialDamage } from '../../shared/damage/damage
 import { markOnHit } from '../../shared/marks/apply-mark'
 import { activeOpponentMarks, activeOwnerMarks, requireMark } from '../../shared/marks/mark-queries'
 import { onSkillHit } from '../../shared/skills/skill-events'
-import { actualSkillTarget, afterOpponentSkill } from '../../shared/skills/skill-queries'
+import { afterOpponentSkill } from '../../shared/skills/skill-queries'
 
 const DEFENSE_CHARGE = 'mark_shuimang'
 const SPEED_CHARGE = 'mark_shuiwen'
@@ -94,11 +94,11 @@ export class SpecialDefenseChargeEffects {
       effect_skill_confuse_opponent_70_percent_if_first: {
         triggers: [EffectTrigger.OnHit],
         when: conditions.all(first, conditions.chance(70)),
-        apply: actualSkillTarget.apply(ops.addMark(confusion)),
+        apply: targets.skillTarget.apply(ops.addMark(confusion)),
       },
       effect_skill_replace_drowning_with_freeze_spending_defense_charges: onSkillHit(
         ctx => {
-          actualSkillTarget.apply(ops.addMark(freeze))(ctx)
+          targets.skillTarget.apply(ops.addMark(freeze))(ctx)
           if (!ctx.read(opponentFrozen.first())) return
           opponentDrowning.apply(ops.removeMark())(ctx)
           charge.apply(ops.removeMark())(ctx)
@@ -108,14 +108,14 @@ export class SpecialDefenseChargeEffects {
       effect_skill_reduce_opponent_def_1_stage_35_percent_if_first: {
         triggers: [EffectTrigger.BeforeHit],
         when: conditions.all(first, conditions.chance(35)),
-        apply: actualSkillTarget.apply(ops.changeStatStage('def', -1)),
+        apply: targets.skillTarget.apply(ops.changeStatStage('def', -1)),
       },
       effect_skill_spend_2_defense_charges_to_inflict_drowning: onSkillHit(ctx => {
         spendCharges(ctx)
-        if (!ctx.read(stacks)) actualSkillTarget.apply(ops.addMark(drowning))(ctx)
+        if (!ctx.read(stacks)) targets.skillTarget.apply(ops.addMark(drowning))(ctx)
       }, isCharged),
       effect_skill_inflict_special_vulnerability_with_2_defense_charges: onSkillHit(
-        actualSkillTarget.apply(ops.addMark(vulnerability)),
+        targets.skillTarget.apply(ops.addMark(vulnerability)),
         isCharged,
       ),
       effect_skill_transfer_negative_stages_and_copy_status_if_first: {
@@ -141,7 +141,7 @@ export class SpecialDefenseChargeEffects {
       effect_skill_reduce_opponent_accuracy_15_with_2_defense_charges_if_first: {
         triggers: [EffectTrigger.OnHit],
         when: conditions.all(first, isCharged),
-        apply: actualSkillTarget.apply(ops.addMark(accuracyPenalty, { stack: 15 })),
+        apply: targets.skillTarget.apply(ops.addMark(accuracyPenalty, { stack: 15 })),
       },
       effect_skill_heal_self_7_percent_max_hp_per_defense_charge: onSkillHit(healPerCharge(7), hasCharge),
       effect_skill_heal_self_17_percent_max_hp_if_first: {

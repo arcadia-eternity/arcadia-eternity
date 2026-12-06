@@ -80,6 +80,10 @@ export class Battle extends Context {
   public readonly elementMultipliers?: Record<string, Record<string, number>>
   public readonly individualValueMax: number
   public readonly enhancementActive: boolean
+  public readonly multiplicativeDamageBonuses: boolean
+  public readonly selfStatusUsesOpponentEvasion: boolean
+  public readonly baseEvasion: number
+  public readonly combineMultihitPower: boolean
   public simultaneousSwitchSkills: boolean
   /** Cached seat-private options for this particular knockout window. */
   public switchSkillOptions?: KnockoutAction[]
@@ -152,6 +156,10 @@ export class Battle extends Context {
       elementMultipliers?: Record<string, Record<string, number>>
       individualValueMax?: number
       enhancementActive?: boolean
+      multiplicativeDamageBonuses?: boolean
+      selfStatusUsesOpponentEvasion?: boolean
+      baseEvasion?: number
+      combineMultihitPower?: boolean
       simultaneousSwitchSkills?: boolean
       allowFaintSwitch?: boolean
       rngSeed?: number | string
@@ -170,6 +178,12 @@ export class Battle extends Context {
     this.elementMultipliers = options?.elementMultipliers
     this.individualValueMax = options?.individualValueMax ?? 31
     this.enhancementActive = options?.enhancementActive === true
+    this.multiplicativeDamageBonuses = options?.multiplicativeDamageBonuses === true
+    this.selfStatusUsesOpponentEvasion = options?.selfStatusUsesOpponentEvasion === true
+    this.baseEvasion = options?.baseEvasion ?? 0
+    if (!Number.isFinite(this.baseEvasion) || this.baseEvasion < 0 || this.baseEvasion > 100)
+      throw new RangeError('Base evasion must be between 0 and 100')
+    this.combineMultihitPower = options?.combineMultihitPower === true
     this.simultaneousSwitchSkills = options?.simultaneousSwitchSkills ?? false
     this.allowFaintSwitch = options?.allowFaintSwitch ?? true
     this.showHidden = options?.showHidden ?? false

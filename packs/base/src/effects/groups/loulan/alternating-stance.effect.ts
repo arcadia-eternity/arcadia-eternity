@@ -36,7 +36,7 @@ export class AlternatingStanceEffects {
     const weakenIncomingAttack = conditions.all(
       conditions.ownerIsActive,
       conditions.skillActorDiffersFromOwner,
-      conditions.ownerIsSkillTarget,
+      conditions.ownerIsHitTarget,
       nonStatusSkillUse,
     )
 

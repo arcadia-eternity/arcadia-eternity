@@ -2,7 +2,7 @@
   skill: skill_dongqipenshe
   useId: bonus
   parameter: baseline
-  group: base:max-hp-excess-baseline
+  group: base:hp-power-baseline
 - id: ice-burst-damage
   skill: skill_hanbingbaofa
   useId: bonus
@@ -13,8 +13,23 @@
   useId: bonus
   parameter: baseline
   group: base:max-hp-excess-baseline
-- id: reflect-shell-stacks
-  skill: skill_fansheguike
+- id: frost-jet-power-cap
+  skill: skill_dongqipenshe
+  useId: bonus
+  parameter: cap
+  group: base:hp-power-cap
+- id: priority-above-attack
+  skill: skill_yutuyishi
   useId: bonus
   parameter: baseline
-  group: base:max-hp-excess-baseline
+  group: base:attack-baseline
+- id: sure-hit-above-attack
+  skill: skill_yutulingshi
+  useId: bonus
+  parameter: baseline
+  group: base:attack-baseline
+- id: damage-from-attack-excess
+  skill: skill_yutubaibashi
+  useId: bonus
+  parameter: baseline
+  group: base:attack-baseline

@@ -16,7 +16,6 @@ import { ownerHasActiveMark, requireMark } from '../../shared/marks/mark-queries
 import { repeatedUse } from '../../shared/skills/consecutive-uses'
 import { addSkillPower } from '../../shared/skills/power'
 import { beforeSkillHit, onSkillHit } from '../../shared/skills/skill-events'
-import { actualSkillTarget } from '../../shared/skills/skill-queries'
 
 const statBonusMarks = {
   spe: 'mark_xunjiedou',
@@ -89,19 +88,19 @@ export class ExclusiveStatBonusEffects {
       },
       effect_skill_add_power_50_if_target_hp_below_quarter: addSkillPower(
         50,
-        actualSkillTarget.condition((_, pets) => pets.some(pet => pet.currentHp * 4 < pet.stat.maxHp)),
+        targets.skillTarget.condition((_, pets) => pets.some(pet => pet.currentHp * 4 < pet.stat.maxHp)),
       ),
       effect_skill_add_mark_target_confusion_10_percent: {
         triggers: [EffectTrigger.OnHit],
         parameters: { confusionChance },
         when: conditions.all(conditions.selfUsesSkill, conditions.chance(confusionChance)),
-        apply: actualSkillTarget.apply(ops.addMark(confusion)),
+        apply: targets.skillTarget.apply(ops.addMark(confusion)),
       },
-      effect_skill_reduce_opponent_rage_10: onSkillHit(actualSkillTarget.apply(ops.reduceRage(10))),
+      effect_skill_reduce_opponent_rage_10: onSkillHit(targets.skillTarget.apply(ops.reduceRage(10))),
       effect_skill_reduce_each_positive_target_stage_by_1: beforeSkillHit(
         actions.sequence(
           ...stages.map(stat =>
-            actualSkillTarget
+            targets.skillTarget
               .where(pet => pet.marks.some(mark => mark.isActive && mark.baseId === `stat_stage_${stat}_up`))
               .apply(ops.changeStatStage(stat, -1)),
           ),

@@ -102,7 +102,7 @@ export function buildMarkReactions(resolved: ReadonlyMap<string, BaseMark>) {
       triggers: [EffectTrigger.OnHit],
       priority: 0,
       when: conditions.all(
-        conditions.ownerIsSkillTarget,
+        conditions.ownerIsHitTarget,
         contexts.skillUse.condition((_ctx, events) => events[0]?.skill.baseId === 'skill_shandianluoyin'),
       ),
       apply: actions.sequence(
@@ -113,7 +113,7 @@ export function buildMarkReactions(resolved: ReadonlyMap<string, BaseMark>) {
     effect_mark_xukongtizhi_consume_on_evasion: {
       triggers: [EffectTrigger.OnMiss],
       priority: 0,
-      when: conditions.all(conditions.ownerIsSkillTarget, ownerHasMark('mark_xukongtizhi')),
+      when: conditions.all(conditions.ownerIsHitTarget, ownerHasMark('mark_xukongtizhi')),
       apply: actions.sequence(
         targets.ownerPet.apply(ops.addMark(resolved.get('mark_xukongganying')!)),
         targets.sourceMark.apply(ops.removeMark()),

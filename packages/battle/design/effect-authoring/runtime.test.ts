@@ -1042,7 +1042,7 @@ it('skill context queries resolve ancestry afresh while owner admission stays di
   expect(f.use.power).toBe(initial + 4)
 })
 
-it('opponent mark queries follow the direct skill target and requery after target changes', () => {
+it('opponent marks stay on the opposing active pet while skill selectors follow retargeting', () => {
   const f = fixture()
   const marks = [f.owner, f.b.activePet, f.b.team[1]].map((pet, index) => {
     const mark = new BaseMark(`target-${index}` as baseMarkId, []).createInstance({ stack: index + 1 })
@@ -1051,26 +1051,34 @@ it('opponent mark queries follow the direct skill target and requery after targe
     return mark
   })
   const amounts = targets.opponentMarks.select(mark => mark.stack).all()
+  const recipient = targets.skillTarget
+    .flatMap(pet => pet.marks)
+    .select(mark => mark.stack)
+    .all()
+  const hit = targets.hitTarget
+    .flatMap(pet => pet.marks)
+    .select(mark => mark.stack)
+    .all()
   const results: (readonly number[])[] = []
   const effect = compileEffect(
     defineEffect({
       id: 'test/opponent-mark-target',
       triggers: [EffectTrigger.BeforeHit, EffectTrigger.BeforeEffect],
       apply(ctx) {
-        results.push(ctx.read(amounts))
-        f.use.actualTarget = f.b.team[1]
+        results.push(ctx.read(amounts), ctx.read(recipient), ctx.read(hit))
+        f.use.setActualTarget(f.b.team[1])
         marks[2].stack = 5
-        results.push(ctx.read(amounts))
+        results.push(ctx.read(amounts), ctx.read(recipient), ctx.read(hit))
       },
     }),
   )
-  f.use.actualTarget = f.owner
+  f.use.setActualTarget(f.owner)
   f.battle.executionBudget.run(f.battle.currentTurn, () => applyEffect(effect, f.ctx))
-  expect(results).toEqual([[1], [5]])
+  expect(results).toEqual([[2], [1], [1], [2], [5], [5]])
   const nested = new EffectContext(f.ctx, EffectTrigger.BeforeEffect, f.skill)
   results.length = 0
   f.battle.executionBudget.run(f.battle.currentTurn, () => applyEffect(effect, nested))
-  expect(results).toEqual([[2], [2]])
+  expect(results).toEqual([[2], [5], [5], [2], [5], [5]])
 })
 
 it('skill-order searches ancestry for first and last use', () => {
@@ -1106,32 +1114,45 @@ it('skill-order searches ancestry for first and last use', () => {
   ])
 })
 
-it('player queries use the direct skill actor, requery ownership, then fall back in nested contexts', () => {
+it('keeps self and opponent relative to the effect owner while the skill actor stays fixed', () => {
   const f = fixture()
-  f.skill.setOwner(f.b.activePet)
-  const players = targets.selfPlayer.first()
-  const rounds = contexts.battle.select(battle => battle.currentTurn).first()
   const seen: unknown[] = []
   const effect = compileEffect(
     defineEffect({
       id: 'test/player-and-battle-queries',
       triggers: [EffectTrigger.BeforeHit, EffectTrigger.BeforeEffect],
       apply(ctx) {
-        seen.push(ctx.read(players)?.id, ctx.read(rounds))
-        f.owner.owner = f.b
-        f.battle.currentTurn = 7
-        seen.push(ctx.read(players)?.id, ctx.read(rounds))
+        for (const pet of [f.b.activePet, f.owner]) {
+          f.skill.setOwner(pet)
+          seen.push([
+            ctx.read(targets.selfPlayer.first())?.id,
+            ctx.read(targets.opponentPlayer.first())?.id,
+            ctx.read(targets.skillActor.first())?.id,
+            ctx.read(contexts.battle.select(battle => battle.currentTurn).first()),
+          ])
+          expect(ctx.read(targets.selfTeam.first())).toBe(pet.owner?.team[0])
+          expect(ctx.read(targets.selfSkills.first())).toBe(pet.skills[0])
+          expect(ctx.read(targets.selfAvailableSkills.first())).toBe(
+            pet.skills.find(skill => skill.rage <= pet.currentRage),
+          )
+          f.battle.currentTurn = 7
+        }
       },
     }),
   )
   f.battle.executionBudget.run(f.battle.currentTurn, () => applyEffect(effect, f.ctx))
-  expect(seen).toEqual([f.a.id, 0, f.b.id, 7])
+  expect(seen).toEqual([
+    [f.b.id, f.a.id, f.owner.id, 0],
+    [f.a.id, f.b.id, f.owner.id, 7],
+  ])
   seen.length = 0
-  f.owner.owner = f.a
   f.battle.executionBudget.run(f.battle.currentTurn, () =>
     applyEffect(effect, new EffectContext(f.ctx, EffectTrigger.BeforeEffect, f.skill)),
   )
-  expect(seen).toEqual([f.b.id, 7, f.b.id, 7])
+  expect(seen).toEqual([
+    [f.b.id, f.a.id, f.owner.id, 7],
+    [f.a.id, f.b.id, f.owner.id, 7],
+  ])
 })
 
 it('conditional power lists distinguish no branch from zero and read only the selected branch per action', () => {
@@ -1544,10 +1565,10 @@ it('target admission uses the direct skill actual target and follows it between 
     }),
   )
   const direct = new EffectContext(f.use, EffectTrigger.OnMiss, f.skill)
-  f.use.actualTarget = f.owner
+  f.use.setActualTarget(f.owner)
   expect(effect.condition!(direct)).toBe(true)
   expect(effect.condition!(new EffectContext(direct, EffectTrigger.BeforeEffect, f.skill))).toBe(false)
-  f.use.actualTarget = f.b.activePet
+  f.use.setActualTarget(f.b.activePet)
   expect(effect.condition!(direct)).toBe(false)
   f.skill.owner = f.b.activePet
   expect(effect.condition!(direct)).toBe(true)
@@ -1564,7 +1585,6 @@ it('target admission rejects non-pet sources when the actual target is missing',
       apply() {},
     }),
   )
-  f.use.actualTarget = undefined
   for (const owner of [f.battle, null, f.owner]) {
     mark.owner = owner
     expect(effect.condition!(new EffectContext(f.use, EffectTrigger.OnMiss, mark))).toBe(false)
@@ -1681,7 +1701,7 @@ it('switch queries requery nearest context while the outgoing predicate requires
   expect(results).toEqual(['A/reserve', 'A/lead'])
 })
 
-it('opponent player requery uses the direct target and source fallback in nested contexts', () => {
+it('opponent player follows the source owner independently of skill redirection', () => {
   const f = fixture()
   f.use.updateActualTarget()
   const query = targets.opponentPlayer.first()
@@ -1692,7 +1712,7 @@ it('opponent player requery uses the direct target and source fallback in nested
       triggers: [EffectTrigger.BeforeHit, EffectTrigger.BeforeEffect],
       apply(ctx) {
         seen.push(ctx.read(query)?.id)
-        f.use.actualTarget = f.a.activePet
+        f.use.setActualTarget(f.a.activePet)
         seen.push(ctx.read(query)?.id)
         f.skill.setOwner(f.b.activePet)
         seen.push(ctx.read(query)?.id)
@@ -1700,9 +1720,9 @@ it('opponent player requery uses the direct target and source fallback in nested
     }),
   )
   f.battle.executionBudget.run(0, () => applyEffect(effect, f.ctx))
-  expect(seen).toEqual([f.b.id, f.a.id, f.a.id])
+  expect(seen).toEqual([f.b.id, f.b.id, f.a.id])
   seen.length = 0
-  f.use.actualTarget = f.b.activePet
+  f.use.setActualTarget(f.b.activePet)
   f.battle.executionBudget.run(0, () =>
     applyEffect(effect, new EffectContext(f.ctx, EffectTrigger.BeforeEffect, f.skill)),
   )

@@ -1,9 +1,10 @@
-import { conditions, contexts, targets, type Pet, type Selector } from '@arcadia-eternity/battle/authoring'
+import { conditions, contexts, targets } from '@arcadia-eternity/battle/authoring'
 import type { Category, Element } from '@arcadia-eternity/const'
 
-export const actualSkillTarget: Selector<Pet> = contexts.skillUse.flatMap(cast =>
-  cast.actualTarget ? [cast.actualTarget] : [],
+export const combineMultihitPower = contexts.battle.condition((_, battles) =>
+  battles.some(battle => battle.combineMultihitPower),
 )
+
 export const nonStatusSkillUse = contexts.skillUse.condition((_, casts) =>
   casts.some(cast => cast.category !== 'Status'),
 )

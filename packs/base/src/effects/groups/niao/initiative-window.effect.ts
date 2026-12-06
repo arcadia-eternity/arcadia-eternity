@@ -17,7 +17,6 @@ import { nonEffectStrikeDamage, physicalDamage } from '../../shared/damage/damag
 import { markOnHit } from '../../shared/marks/apply-mark'
 import { ownerHasActiveMark, requireMark } from '../../shared/marks/mark-queries'
 import { afterSkillCheck, beforeSkillHit, onSkillHit } from '../../shared/skills/skill-events'
-import { actualSkillTarget } from '../../shared/skills/skill-queries'
 
 const WINDOW = 'mark_linghunchuqiao'
 const WARD = 'mark_xukongdun'
@@ -40,7 +39,7 @@ export class InitiativeWindowEffects {
       default: 50,
       tags: ['skill_effect_probability'],
     })
-    const drain = actualSkillTarget.apply(ops.dealDamage(50))
+    const drain = targets.skillTarget.apply(ops.dealDamage(50))
     const restore = owner.apply(ops.heal(damageHpLoss))
 
     return defineEffects({
@@ -70,7 +69,7 @@ export class InitiativeWindowEffects {
         apply: changeDamagePercent(25),
       },
       effect_skill_reduce_opponent_atk_1_stage_during_initiative_window: beforeSkillHit(
-        actualSkillTarget.apply(ops.changeStatStage('atk', -1)),
+        targets.skillTarget.apply(ops.changeStatStage('atk', -1)),
         inWindow,
       ),
       effect_skill_restore_20_rage_on_hit_during_initiative_window: onSkillHit(owner.apply(ops.addRage(20)), inWindow),
@@ -119,7 +118,7 @@ export class InitiativeWindowEffects {
         when: conditions.all(conditions.selfBeDamaged, physicalDamage, nonEffectStrikeDamage, inWindow),
         apply: changeDamagePercent(-50),
       },
-      effect_skill_add_mark_target_next_entry_damage_100: markOnHit(actualSkillTarget, entryDamage),
+      effect_skill_add_mark_target_next_entry_damage_100: markOnHit(targets.skillTarget, entryDamage),
       effect_mark_deal_100_damage_on_owner_switch_in_and_consume: {
         triggers: [EffectTrigger.OnOwnerSwitchIn],
         apply: actions.sequence(owner.apply(ops.dealDamage(100)), targets.sourceMark.apply(ops.removeMark())),
@@ -128,7 +127,7 @@ export class InitiativeWindowEffects {
         triggers: [EffectTrigger.OnHit],
         parameters: { confusionChance },
         when: conditions.all(conditions.selfUsesSkill, inWindow, conditions.chance(confusionChance)),
-        apply: actualSkillTarget.apply(ops.addMark(confusion)),
+        apply: targets.skillTarget.apply(ops.addMark(confusion)),
       },
       effect_skill_double_damage_during_initiative_window: {
         triggers: [EffectTrigger.OnBeforeCalculateDamage],

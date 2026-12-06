@@ -15,7 +15,6 @@ import { effectGroup, type EffectLoadingContext } from '@arcadia-eternity/battle
 import { nonEffectStrikeDamage } from '../../shared/damage/damage-conditions'
 import { activeOwnerMarks, ownerHasActiveMark, requireMark } from '../../shared/marks/mark-queries'
 import { afterSkillCheck, beforeSkillHit, onSkillHit } from '../../shared/skills/skill-events'
-import { actualSkillTarget } from '../../shared/skills/skill-queries'
 
 const low = 'mark_ldang'
 const drive = 'mark_ddang'
@@ -118,13 +117,13 @@ export class SitimuEffects {
         },
       },
       effect_skill_add_owner_20_rage_if_ldang: onSkillHit(owner.apply(ops.addRage(20)), hasLow),
-      effect_skill_reduce_target_rage_10_if_ldang: onSkillHit(actualSkillTarget.apply(ops.reduceRage(10)), hasLow),
+      effect_skill_reduce_target_rage_10_if_ldang: onSkillHit(targets.skillTarget.apply(ops.reduceRage(10)), hasLow),
       effect_skill_reduce_target_def_1_stage_if_ddang: beforeSkillHit(
-        actualSkillTarget.apply(ops.changeStatStage('def', -1)),
+        targets.skillTarget.apply(ops.changeStatStage('def', -1)),
         hasDrive,
       ),
       effect_skill_reduce_target_atk_1_stage_if_ddang: beforeSkillHit(
-        actualSkillTarget.apply(ops.changeStatStage('atk', -1)),
+        targets.skillTarget.apply(ops.changeStatStage('atk', -1)),
         hasDrive,
       ),
       effect_skill_add_2_multihit_if_sdang: {
@@ -135,13 +134,13 @@ export class SitimuEffects {
       effect_skill_sure_crit_if_sdang: afterSkillCheck(contexts.skillUse.apply(ops.setSureCrit()), hasSport),
       effect_skill_heal_owner_50_if_in_gear: onSkillHit(owner.apply(ops.heal(50)), hasGear),
       effect_skill_deal_target_fixed_damage_144_in_ldang_or_ddang_60_in_sdang: onSkillHit(
-        actualSkillTarget.apply(ops.dealDamage(values.choose(hasSport, 60, 144))),
+        targets.skillTarget.apply(ops.dealDamage(values.choose(hasSport, 60, 144))),
         hasGear,
       ),
       effect_skill_deal_75_fixed_damage_to_both_if_in_gear: {
         ...onSkillHit(
           actions.sequence(
-            actualSkillTarget.apply(ops.dealDamage(75)),
+            targets.skillTarget.apply(ops.dealDamage(75)),
             actions.choose(ctx => (ctx.read(selfDamage) ?? 0) > 0, owner.apply(ops.dealDamage(selfDamage))),
           ),
           hasGear,

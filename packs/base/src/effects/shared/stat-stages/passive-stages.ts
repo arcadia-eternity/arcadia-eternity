@@ -41,7 +41,7 @@ export function buildPassiveStages() {
     effect_ability_raise_spe_1_stage_when_dodge: {
       triggers: [EffectTrigger.OnMiss],
       priority: 0,
-      when: conditions.ownerIsSkillTarget,
+      when: conditions.ownerIsHitTarget,
       apply: targets.ownerPet.apply(ops.changeStatStage('spe', 1)),
     },
     effect_emblem_add_1_spd_stage_to_baonuan_20_percent: extraSpecialDefenseStage('skill_baonuan'),
@@ -49,13 +49,13 @@ export function buildPassiveStages() {
     effect_mark_reduce_opponent_atk_1_stage_when_fainted: {
       triggers: [EffectTrigger.OnDefeat],
       priority: 0,
-      when: conditions.ownerIsSkillTarget,
+      when: conditions.ownerIsDefeated,
       apply: targets.opponentActive.apply(ops.changeStatStage('atk', -1)),
     },
     effect_mark_reduce_opponent_spe_1_stage_when_fainted: {
       triggers: [EffectTrigger.OnDefeat],
       priority: 0,
-      when: conditions.ownerIsSkillTarget,
+      when: conditions.ownerIsDefeated,
       apply: targets.opponentActive.apply(ops.changeStatStage('spe', -1)),
     },
   })

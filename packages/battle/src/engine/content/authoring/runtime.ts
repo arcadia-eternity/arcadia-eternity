@@ -345,10 +345,17 @@ function directSkillEvent(ctx: Frame): UseSkillContext | undefined {
   const event = engines.get(ctx)?.parent
   return event instanceof UseSkillContext ? event : undefined
 }
-function skillActorOrOwner(ctx: Frame): Pet | undefined {
-  return directSkillEvent(ctx)?.pet ?? owner(ctx)
+function skillPet(field: 'pet' | 'actualTarget' | 'hitTarget') {
+  return selector(ctx => {
+    const pet = nearestContext(ctx, UseSkillContext)?.[field]
+    return pet ? [pet] : []
+  })
 }
+
 export const targets: typeof C.targets = {
+  skillActor: skillPet('pet'),
+  skillTarget: skillPet('actualTarget'),
+  hitTarget: skillPet('hitTarget'),
   sourceSkill: selector(ctx => {
     const source = scope(ctx).source
     return source instanceof SkillInstance ? [source] : []
@@ -359,10 +366,10 @@ export const targets: typeof C.targets = {
     const pet = petId && engine(ctx).battle.petMap.get(petId)
     return pet ? [pet] : []
   }),
-  selfTeam: selector(ctx => [...(directSkillEvent(ctx)?.pet.owner?.team ?? owner(ctx)?.owner?.team ?? [])]),
-  selfSkills: selector(ctx => [...(skillActorOrOwner(ctx)?.skills ?? [])]),
+  selfTeam: selector(ctx => [...(owner(ctx)?.owner?.team ?? [])]),
+  selfSkills: selector(ctx => [...(owner(ctx)?.skills ?? [])]),
   selfAvailableSkills: selector(ctx => {
-    const pet = skillActorOrOwner(ctx)
+    const pet = owner(ctx)
     return pet ? pet.skills.filter(skill => skill.rage <= pet.currentRage) : []
   }),
   ownerPet: selector(ctx => {
@@ -370,16 +377,10 @@ export const targets: typeof C.targets = {
     return pet ? [pet] : []
   }),
   selfPlayer: selector(ctx => {
-    const event = directSkillEvent(ctx)
-    const player = event ? event.pet.owner : owner(ctx)?.owner
+    const player = owner(ctx)?.owner
     return player ? [player] : []
   }),
   opponentPlayer: selector(ctx => {
-    const event = directSkillEvent(ctx)
-    if (event) {
-      const player = event.actualTarget?.owner
-      return player ? [player] : []
-    }
     const player = owner(ctx)?.owner
     return player ? [scope(ctx).battle.getOpponent(player)] : []
   }),
@@ -388,8 +389,6 @@ export const targets: typeof C.targets = {
     return player ? [scope(ctx).battle.getOpponent(player).activePet] : []
   }),
   opponentMarks: selector(ctx => {
-    const event = directSkillEvent(ctx)
-    if (event) return [...event.actualTarget!.marks]
     const player = owner(ctx)?.owner
     return player ? [...scope(ctx).battle.getOpponent(player).activePet.marks] : []
   }),
@@ -555,10 +554,14 @@ export const conditions: typeof C.conditions = {
     if (event instanceof ConsumeStackContext) return sourceOwner === event.mark.owner
     return false
   },
+  ownerIsDefeated: ctx => ctx.parent instanceof DefeatContext && owner(ctx) === ctx.parent.target,
   ownerIsSkillTarget: ctx => {
     const pet = owner(ctx)
-    if (ctx.parent instanceof DefeatContext) return pet === ctx.parent.target
-    return pet !== undefined && ctx.parent instanceof UseSkillContext && pet === ctx.parent.actualTarget
+    return pet !== undefined && pet === directSkillEvent(ctx)?.actualTarget
+  },
+  ownerIsHitTarget: ctx => {
+    const pet = owner(ctx)
+    return pet !== undefined && pet === directSkillEvent(ctx)?.hitTarget
   },
   ownerSwitchesIn: ctx => ctx.parent instanceof SwitchPetContext && owner(ctx) === ctx.parent.switchInPet,
   ownerLosesSwitchRage: ctx => {

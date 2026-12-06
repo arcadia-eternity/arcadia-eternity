@@ -116,8 +116,10 @@
   sureHit: false
   ignoreShield: false
   tags: [yutu]
-  effect:
-    - effect_skill_priority_plus_1_if_atk_over_500
+  behaviors:
+    - useId: bonus
+      definitionId: priority-above-attack
+      params: { baseline: 500 }
 - id: skill_yutulingshi
   element: Flying
   category: Physical
@@ -128,8 +130,10 @@
   sureHit: false
   ignoreShield: false
   tags: [yutu]
-  effect:
-    - effect_skill_sure_hit_if_atk_over_500
+  behaviors:
+    - useId: bonus
+      definitionId: sure-hit-above-attack
+      params: { baseline: 500 }
 - id: skill_yutubaibashi
   element: Flying
   category: Physical
@@ -140,5 +144,7 @@
   sureHit: false
   ignoreShield: false
   tags: [yutu]
-  effect:
-    - effect_skill_fixed_damage_with_qianggong_stack_if_atk_over_500
+  behaviors:
+    - useId: bonus
+      definitionId: damage-from-attack-excess
+      params: { baseline: 500 }

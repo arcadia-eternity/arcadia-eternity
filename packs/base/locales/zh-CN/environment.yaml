@@ -5,9 +5,18 @@ parameterGroups:
   base:max-hp-excess-baseline:
     name: 最大体力超额基准
     unit: HP
+  base:hp-power-baseline:
+    name: 体力转威力基准
+    unit: HP
+  base:hp-power-cap:
+    name: 体力转威力上限（0 为不限）
+    unit: 威力
+  base:attack-baseline:
+    name: 物攻超额基准
+    unit: 物攻
 parameterProfiles:
   base:120:
-    name: 120 资质实验
+    name: 120 资质 · 原作复刻
 ruleSets:
   base:classic:
     name: 基础养成

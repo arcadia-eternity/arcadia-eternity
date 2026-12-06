@@ -18,7 +18,6 @@ import { markOnHit } from '../../shared/marks/apply-mark'
 import { requireMark } from '../../shared/marks/mark-queries'
 import { repeatedUse } from '../../shared/skills/consecutive-uses'
 import { beforeSkillHit, onSkillHit } from '../../shared/skills/skill-events'
-import { actualSkillTarget } from '../../shared/skills/skill-queries'
 
 const aboveOpponent = above(ownerPetValues.hp, opponentActiveValues.hp)
 const belowOpponent = below(ownerPetValues.hp, opponentActiveValues.hp)
@@ -76,7 +75,7 @@ export class LaikaEffects {
           .apply(ops.assign(contexts.skillUse.select(cast => Math.max(0, cast.rage - 5)).first())),
       },
       effect_skill_deal_50_fixed_damage_if_hp_above_opponent: beforeSkillHit(
-        actualSkillTarget.apply(ops.dealDamage(50)),
+        targets.skillTarget.apply(ops.dealDamage(50)),
         aboveOpponent,
       ),
       effect_skill_add_power_50_if_hp_below_active_opponent: {
@@ -84,7 +83,7 @@ export class LaikaEffects {
         when: conditions.all(conditions.selfUsesSkill, belowOpponent),
         apply: contexts.skillUse.apply(ops.addPower(50)),
       },
-      effect_skill_apply_infectious_disease_on_hit: markOnHit(actualSkillTarget, disease),
+      effect_skill_apply_infectious_disease_on_hit: markOnHit(targets.skillTarget, disease),
       effect_mark_deal_15_damage_to_owner_at_turn_end: {
         ...atTurnEnd,
         apply: targets.ownerPet.apply(ops.dealDamage(15)),
@@ -95,7 +94,7 @@ export class LaikaEffects {
         apply: changeDamagePercent(25),
       },
       effect_skill_reduce_opponent_def_1_stage_50_percent_if_hp_above_opponent: beforeSkillHit(
-        actualSkillTarget.apply(ops.changeStatStage('def', -1)),
+        targets.skillTarget.apply(ops.changeStatStage('def', -1)),
         aboveOpponent,
         conditions.chance(50),
       ),
@@ -130,7 +129,7 @@ export class LaikaEffects {
       effect_skill_apply_strong_bleed_and_drink_blood_on_hit: {
         ...hit,
         apply: actions.sequence(
-          actualSkillTarget.apply(ops.addMark(bleed)),
+          targets.skillTarget.apply(ops.addMark(bleed)),
           targets.ownerPet.apply(ops.addMark(drinkBlood)),
         ),
       },
@@ -141,7 +140,7 @@ export class LaikaEffects {
       effect_skill_pay_50_hp_deal_75_fixed_damage: beforeSkillHit(
         actions.sequence(
           targets.ownerPet.property('currentHp').apply(ops.add(-50)),
-          actualSkillTarget.apply(ops.dealDamage(75)),
+          targets.skillTarget.apply(ops.dealDamage(75)),
         ),
         ctx => (ctx.read(ownerHealth) ?? 0) > 50,
       ),

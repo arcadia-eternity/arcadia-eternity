@@ -14,7 +14,6 @@ import { preventedBySourceMark } from '../../shared/damage/damage-result'
 import { markOnHit } from '../../shared/marks/apply-mark'
 import { ownerHasActiveMark, requireMark, sourceMarkOnLastTurn } from '../../shared/marks/mark-queries'
 import { afterSkillCheck, beforeSkillHit } from '../../shared/skills/skill-events'
-import { actualSkillTarget } from '../../shared/skills/skill-queries'
 
 const STONE_FORM = 'mark_shixiangxingtai'
 const DEMON_FORM = 'mark_mohuaxingtai'
@@ -62,7 +61,7 @@ export class ShixiangguiEffects {
         triggers: [EffectTrigger.OnHit],
         parameters: { petrification },
         when: conditions.all(conditions.selfUsesSkill, hasDemonForm, conditions.chance(petrification)),
-        apply: actualSkillTarget.apply(ops.addMark(petrified)),
+        apply: targets.skillTarget.apply(ops.addMark(petrified)),
       },
       effect_mark_reduce_incoming_attack_damage_25_percent: {
         triggers: [EffectTrigger.OnBeforeCalculateDamage],

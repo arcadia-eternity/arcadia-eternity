@@ -16,7 +16,6 @@ import { markOnHit } from '../../shared/marks/apply-mark'
 import { ownerHasActiveMark, requireMark } from '../../shared/marks/mark-queries'
 import { repeatedUse } from '../../shared/skills/consecutive-uses'
 import { onSkillHit } from '../../shared/skills/skill-events'
-import { actualSkillTarget } from '../../shared/skills/skill-queries'
 
 const foodDoctrineId = 'mark_meishizhuyi'
 const hasFoodDoctrine = ownerHasActiveMark(foodDoctrineId)
@@ -76,7 +75,7 @@ export class WeikeduoEffects {
         when: usesSkillWithFoodDoctrine,
         apply: targets.opponentActive.apply(ops.changeStatStage('spd', -1)),
       },
-      effect_skill_add_mark_opponent_reduce_next_special_damage_50_percent: markOnHit(actualSkillTarget, cloakDebuff),
+      effect_skill_add_mark_opponent_reduce_next_special_damage_50_percent: markOnHit(targets.skillTarget, cloakDebuff),
       effect_skill_heal_self_115_with_meishizhuyi: {
         triggers: [EffectTrigger.OnHit],
         when: usesSkillWithFoodDoctrine,
@@ -93,8 +92,8 @@ export class WeikeduoEffects {
       effect_skill_heal_both_100_and_double_next_attack_damage_taken_by_opponent: onSkillHit(
         actions.sequence(
           targets.ownerPet.apply(ops.heal(100)),
-          actualSkillTarget.apply(ops.heal(100)),
-          actualSkillTarget.apply(ops.addMark(doubleDamage)),
+          targets.skillTarget.apply(ops.heal(100)),
+          targets.skillTarget.apply(ops.addMark(doubleDamage)),
         ),
       ),
       effect_skill_add_mark_xishoupifeng: markOnHit(targets.ownerPet, absorptionCloak),

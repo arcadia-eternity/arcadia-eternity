@@ -27,6 +27,10 @@ export type NativeWebBattleConfig = Pick<
   | 'individualValueMax'
   | 'enhancementActive'
   | 'allowFaintSwitch'
+  | 'multiplicativeDamageBonuses'
+  | 'selfStatusUsesOpponentEvasion'
+  | 'baseEvasion'
+  | 'combineMultihitPower'
   | 'simultaneousSwitchSkills'
   | 'showHidden'
   | 'timerConfig'
@@ -81,6 +85,10 @@ export async function createSandboxWebBattleSession(
       matchups: options.matchups,
       individualValueMax: options.individualValueMax,
       enhancementActive: options.enhancementActive,
+      multiplicativeDamageBonuses: options.multiplicativeDamageBonuses,
+      selfStatusUsesOpponentEvasion: options.selfStatusUsesOpponentEvasion,
+      baseEvasion: options.baseEvasion,
+      combineMultihitPower: options.combineMultihitPower,
       simultaneousSwitchSkills: options.simultaneousSwitchSkills,
       allowFaintSwitch: options.allowFaintSwitch,
       showHidden: options.showHidden,

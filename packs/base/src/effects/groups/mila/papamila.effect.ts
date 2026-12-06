@@ -12,7 +12,6 @@ import { effectGroup, type EffectLoadingContext } from '@arcadia-eternity/battle
 import { changeDamagePercent } from '../../shared/damage/damage-actions'
 import { ownerHasActiveMark, requireMark } from '../../shared/marks/mark-queries'
 import { onSkillHit } from '../../shared/skills/skill-events'
-import { actualSkillTarget } from '../../shared/skills/skill-queries'
 
 const exposedRear = 'mark_touxi'
 const flanked = 'mark_tuci'
@@ -30,7 +29,7 @@ export class PapamilaEffects {
     const flankedMark = requireMark(marks, flanked)
     const dandruffMark = requireMark(marks, dandruff)
     const shampooedMark = requireMark(marks, shampooed)
-    const actualTargetRearMarks = actualSkillTarget
+    const actualTargetRearMarks = targets.skillTarget
       .flatMap(pet => pet.marks)
       .where(mark => mark.baseId === exposedRear && mark.isActive)
     const actualTargetExposed = actualTargetRearMarks.condition(checks.exists())
@@ -38,22 +37,22 @@ export class PapamilaEffects {
     const boostDamage = changeDamagePercent(50)
 
     return defineEffects({
-      effect_skill_add_mark_target_touxi: onSkillHit(actualSkillTarget.apply(ops.addMark(rearMark))),
+      effect_skill_add_mark_target_touxi: onSkillHit(targets.skillTarget.apply(ops.addMark(rearMark))),
       effect_skill_refresh_mark_target_touxi: {
-        ...onSkillHit(actualSkillTarget.apply(ops.addMark(rearMark))),
+        ...onSkillHit(targets.skillTarget.apply(ops.addMark(rearMark))),
         when: conditions.all(conditions.selfUsesSkill, actualTargetExposed),
       },
       effect_skill_replace_target_touxi_with_tuci: {
         ...onSkillHit(
           actions.sequence(
             actualTargetRearMarks.apply(ops.removeMark()),
-            actualSkillTarget.apply(ops.addMark(flankedMark)),
+            targets.skillTarget.apply(ops.addMark(flankedMark)),
           ),
         ),
         when: conditions.all(conditions.selfUsesSkill, actualTargetExposed),
       },
       effect_skill_add_mark_target_xiufagengchuzhong_unless_touxiequwuzong: {
-        ...onSkillHit(actualSkillTarget.apply(ops.addMark(dandruffMark))),
+        ...onSkillHit(targets.skillTarget.apply(ops.addMark(dandruffMark))),
         when: conditions.all(conditions.selfUsesSkill, conditions.not(ownerShampooed)),
       },
       effect_skill_add_mark_self_touxiequwuzong: onSkillHit(targets.ownerPet.apply(ops.addMark(shampooedMark))),

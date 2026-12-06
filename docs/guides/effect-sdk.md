@@ -40,17 +40,31 @@ export class HealOnHit {
 
 `context.parent` 提供当前触发事件的只读字段。多触发回调用 `context.trigger` 缩窄类型。条件收集与结算之间可能发生其他效果，需要最新目标或数值时，在执行操作时重新读取。伤害提交与结果的时机见[伤害结算](damage-resolution.md)。
 
-| 用途                         | SDK                                                                                              |
-| ---------------------------- | ------------------------------------------------------------------------------------------------ |
-| 确认本技能出招、取得实际目标 | `conditions.selfUsesSkill(context)`、`context.parent.actualTarget`                               |
-| 定量伤害与治疗               | `ops.dealDamage(amount)`、`ops.heal(amount)`                                                     |
-| 怒气变化                     | `ops.addRage(amount)`、`ops.reduceRage(amount)`                                                  |
-| 印记生命周期                 | `ops.addMark(mark)`、`ops.removeMark()`、`ops.consumeStacks(amount)`、`ops.transferMarks(marks)` |
-| 当前伤害提案                 | `context.ops.modifyDamage(event, { percent, delta })`                                            |
-| 防止伤害                     | `ops.preventDamagePoints(7)`、`ops.preventDamageFraction(0.5)`                                   |
-| 读取参数、抽样               | `context.read(params.amount)`、`context.read(values.randomInt(min, max))`                        |
+| 用途                       | SDK                                                                                              |
+| -------------------------- | ------------------------------------------------------------------------------------------------ |
+| 确认本技能出招、取得施法者 | `conditions.selfUsesSkill(context)`、`targets.skillActor`                                        |
+| 定量伤害与治疗             | `ops.dealDamage(amount)`、`ops.heal(amount)`                                                     |
+| 怒气变化                   | `ops.addRage(amount)`、`ops.reduceRage(amount)`                                                  |
+| 印记生命周期               | `ops.addMark(mark)`、`ops.removeMark()`、`ops.consumeStacks(amount)`、`ops.transferMarks(marks)` |
+| 当前伤害提案               | `context.ops.modifyDamage(event, { percent, delta })`                                            |
+| 防止伤害                   | `ops.preventDamagePoints(7)`、`ops.preventDamageFraction(0.5)`                                   |
+| 读取参数、抽样             | `context.read(params.amount)`、`context.read(values.randomInt(min, max))`                        |
 
 选择器可以直接执行操作，例如 `targets.ownerPet.apply(ops.heal(20))(context)`。已有目标时，可写 `ops.heal(20)(context, [target])`。随机整数使用本局 RNG，包含两个端点。
+
+### 技能目标与命中判定
+
+| 选择器                | 直接技能事件中的字段          | 用途                                                         |
+| --------------------- | ----------------------------- | ------------------------------------------------------------ |
+| `targets.skillActor`  | `context.parent.pet`          | 本次出招的精灵，例如接收转移的武者之心                       |
+| `targets.skillTarget` | `context.parent.actualTarget` | 改向后技能作用的精灵，例如判断属性技能是对自己还是对对手使用 |
+| `targets.hitTarget`   | `context.parent.hitTarget`    | 参与命中判定的精灵，例如结算闪避和被命中反应                 |
+
+这三个选择器用于事件回调，会沿上下文查找最近一次出招，每次读取时重新取值。没有对应精灵时，选择器返回空集合。`conditions.ownerIsSkillTarget` 和 `conditions.ownerIsHitTarget` 只检查直接技能事件。后者在判定前和未命中时也可成立，需要命中成功才触发的效果应使用 `BeforeHit` 或 `OnHit`。倒下事件用 `conditions.ownerIsDefeated`。
+
+以气力为例，两套环境的技能作用对象都是施法者。120 复刻环境下，命中判定对象是对手。对手闪避时强化失败，命中时施法者获得强化并可接收对手的武者之心。默认环境下气力没有命中判定对象，仍会检查技能自己的命中率。
+
+`targets.selfPlayer`、`targets.selfTeam`、`targets.selfSkills` 和 `targets.selfAvailableSkills` 均以效果持有者为基准，`targets.opponentActive`、`targets.opponentPlayer` 和 `targets.opponentMarks` 取该持有者的对方。需要读取技能作用对象的印记时，使用 `targets.skillTarget.flatMap(pet => pet.marks)`。
 
 ### 能力等级
 

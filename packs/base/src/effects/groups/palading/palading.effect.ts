@@ -220,7 +220,7 @@ export class PaladingEffects {
       effect_ability_prevent_incoming_crit_if_shensheng: {
         triggers: [EffectTrigger.AfterUseSkillCheck],
         priority: 0,
-        when: conditions.all(conditions.ownerIsSkillTarget, hasOwnerMark(SHENSHENG)),
+        when: conditions.all(conditions.ownerIsHitTarget, hasOwnerMark(SHENSHENG)),
         apply: contexts.skillUse.apply(ops.setSureNoCrit(99)),
       },
     })

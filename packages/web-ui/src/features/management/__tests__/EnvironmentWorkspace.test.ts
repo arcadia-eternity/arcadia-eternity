@@ -273,10 +273,14 @@ describe('shared environment workspace', () => {
         .find(field => field.find('label').text() === label)!
         .get('input')
     await numberField('单项资质上限').setValue('50')
+    await numberField('基础闪避率（%）').setValue('5')
+    await page.get('[aria-label="连击合并威力"] input[value="true"]').setValue()
     await numberField('队伍最少数量').setValue('2')
     await numberField('队伍最多数量').setValue('4')
     await page.get('[aria-label="击破奖励换宠"] input[value="false"]').setValue()
     await page.get('[aria-label="击破后换宠时选招"] input[value="true"]').setValue()
+    await page.get('[aria-label="百分比增伤乘算"] input[value="true"]').setValue()
+    await page.get('[aria-label="自身属性技能受对手闪避影响"] input[value="true"]').setValue()
     await page.get('[aria-label="队伍内精灵不重复"] input[value="true"]').setValue()
     await openTab(page, '内容限制')
     const denySpecies = limitField(page, '精灵', '禁止名单')
@@ -289,6 +293,10 @@ describe('shared environment workspace', () => {
     expect(saved.rules.mechanics).toEqual({
       individualValues: { max: 50 },
       allowFaintSwitch: false,
+      multiplicativeDamageBonuses: true,
+      selfStatusUsesOpponentEvasion: true,
+      baseEvasion: 5,
+      combineMultihitPower: true,
       simultaneousSwitchSkills: true,
     })
     expect(saved.rules.team).toEqual({ minSize: 2, maxSize: 4, uniqueSpecies: true })
@@ -371,8 +379,8 @@ it('previews group inheritance and a single exception and saves only explicit ch
   const address = { skill: 'frost:ice-burst', useId: 'bonus', parameter: 'baseline' }
   const catalog = {
     groups: [{ id: group, name: '最大体力超额基准', unit: 'HP' }],
-    profiles: [{ id: 'base:120', name: '120 资质', groups: { [group]: 576 } }],
-    members: [address, { ...address, skill: 'skill_dongqipenshe' }].map(row => ({ ...row, group, base: 500 })),
+    profiles: [{ id: 'base:120', name: '120 资质', groups: { [group]: 589 } }],
+    members: [address, { ...address, skill: 'skill_hanbingbaofa' }].map(row => ({ ...row, group, base: 500 })),
   }
   const { page } = open({ installations: [{ ...version(draft), skillParameters: catalog }] })
   await button(page, '编辑').trigger('click')
@@ -381,10 +389,10 @@ it('previews group inheritance and a single exception and saves only explicit ch
   const [profile, groups, targets] = section.findAllComponents(ElSelect)
   profile!.vm.$emit('update:modelValue', 'base:120')
   await flushPromises()
-  expect(section.text()).toContain('500 → 576（数值方案）')
+  expect(section.text()).toContain('500 → 589（数值方案）')
   targets!.vm.$emit('update:modelValue', skillParameterKey(address))
   await flushPromises()
-  expect(section.get('[role="status"]').text()).toContain('当前 576 · 跟随 120 资质')
+  expect(section.get('[role="status"]').text()).toContain('当前 589 · 跟随 120 资质')
   expect(section.findAllComponents(ElInputNumber)).toHaveLength(1)
   groups!.vm.$emit('update:modelValue', group)
   section.findAllComponents(ElInputNumber)[0]!.vm.$emit('update:modelValue', 580)
@@ -403,10 +411,10 @@ it('previews group inheritance and a single exception and saves only explicit ch
   expect(section.text()).toContain('500 → 550（单招例外）')
   expect(section.text()).toContain('500 → 580（参数组覆盖）')
   await button(page, '跟随方案').trigger('click')
-  expect(section.text()).toContain('500 → 576（数值方案）')
+  expect(section.text()).toContain('500 → 589（数值方案）')
   await button(page, '恢复跟随').trigger('click')
   expect(section.text()).not.toContain('500 → 550')
-  expect(section.get('[role="status"]').text()).toContain('当前 576 · 跟随 120 资质')
+  expect(section.get('[role="status"]').text()).toContain('当前 589 · 跟随 120 资质')
   await page.get('form.environment-editor').trigger('submit')
   const [saved] = page.emitted('save')![0]! as [ManagedEnvironment['document']]
   expect(saved.rules.skillParameters).toEqual({ profile: 'base:120' })

@@ -33,7 +33,7 @@ const defenseBoostChance = numberParam({ default: 10, tags: ['skill_effect_proba
 const desertDamage = contexts.damage.condition((_, events) => events.some(event => event.element === 'Desert'))
 
 const incomingAttack = conditions.all(conditions.selfBeDamaged, nonEffectStrikeDamage)
-const targetsMarkedPet = conditions.all(conditions.ownerIsSkillTarget, nonStatusSkillUse)
+const targetsMarkedPet = conditions.all(conditions.ownerIsHitTarget, nonStatusSkillUse)
 
 @effectGroup({ id: 'qiuding' })
 export class QiudingEffects {

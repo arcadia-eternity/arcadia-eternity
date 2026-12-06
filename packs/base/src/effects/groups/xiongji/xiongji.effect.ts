@@ -13,7 +13,6 @@ import { effectGroup, type EffectLoadingContext } from '@arcadia-eternity/battle
 import { changeDamagePercent } from '../../shared/damage/damage-actions'
 import { nonEffectStrikeDamage } from '../../shared/damage/damage-conditions'
 import { activeOwnerMarks, requireMark } from '../../shared/marks/mark-queries'
-import { actualSkillTarget } from '../../shared/skills/skill-queries'
 import { chanceToChangeStage } from '../../shared/stat-stages/chance-on-hit'
 
 const energyId = 'mark_yuanqi'
@@ -81,7 +80,7 @@ export class XiongjiEffects {
         triggers: [EffectTrigger.BeforeHit],
         parameters: { chance: thirtyPercent },
         when: conditions.all(selfUsesSkill, conditions.chance(thirtyPercent)),
-        apply: actualSkillTarget.apply(ops.changeStatStage('spa', -1)),
+        apply: targets.skillTarget.apply(ops.changeStatStage('spa', -1)),
       },
       effect_skill_add_damage_30_percent_per_yuanqi_stack: {
         triggers: [EffectTrigger.OnBeforeCalculateDamage],
@@ -98,7 +97,7 @@ export class XiongjiEffects {
       effect_skill_add_30_fixed_damage_per_yuanqi_stack: {
         triggers: [EffectTrigger.OnHit],
         when: selfUsesSkill,
-        apply: actualSkillTarget.apply(ops.dealDamage(energyStacks.map(stack => stack * 30))),
+        apply: targets.skillTarget.apply(ops.dealDamage(energyStacks.map(stack => stack * 30))),
       },
       effect_skill_add_power_40_per_yuanqi_stack: {
         triggers: [EffectTrigger.BeforeHit],
@@ -118,9 +117,9 @@ export class XiongjiEffects {
         when: conditions.all(
           selfUsesSkill,
           energyMarks.condition((_, present) => present.some(mark => mark.stack === 3)),
-          actualSkillTarget.condition((_, pets) => pets.some(pet => pet.currentHp < 125)),
+          targets.skillTarget.condition((_, pets) => pets.some(pet => pet.currentHp < 125)),
         ),
-        apply: actions.sequence(consumeEnergy, actualSkillTarget.apply(ops.executeKill())),
+        apply: actions.sequence(consumeEnergy, targets.skillTarget.apply(ops.executeKill())),
       },
       effect_skill_add_self_yuanqi_shield_100_or_150_if_has_yuanqi: {
         triggers: [EffectTrigger.OnHit],

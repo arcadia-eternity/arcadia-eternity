@@ -29,7 +29,10 @@ const ContentDescription = defineComponent({
     return () => {
       const value = serverText(props.namespace, props.contentId, 'description', contentLanguage.value) ?? props.fallback
       const values = descriptionValues(props.context)
-      if (props.namespace === 'skill') Object.assign(values, data.descriptionParameters?.get(props.contentId))
+      if (props.namespace === 'skill') {
+        Object.assign(values, data.descriptionParameters?.get(props.contentId))
+        values.combineMultihitPower = data.rules?.mechanics?.combineMultihitPower ?? false
+      }
       try {
         return h(
           'div',

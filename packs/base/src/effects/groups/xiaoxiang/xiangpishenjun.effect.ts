@@ -14,7 +14,7 @@ import { nonEffectStrikeDamage } from '../../shared/damage/damage-conditions'
 import { markOnHit } from '../../shared/marks/apply-mark'
 import { ownerHasActiveMark, requireMark } from '../../shared/marks/mark-queries'
 import { afterSkillCheck, beforeSkillHit, onSkillHit } from '../../shared/skills/skill-events'
-import { actualSkillTarget, afterOpponentSkill } from '../../shared/skills/skill-queries'
+import { afterOpponentSkill } from '../../shared/skills/skill-queries'
 
 const rubber = ownerHasActiveMark('mark_xiangjiao')
 const elastic = ownerHasActiveMark('mark_gaotan')
@@ -98,11 +98,11 @@ export class XiangpishenjunEffects {
         apply: targets.ownerPet.apply(ops.heal(skillHpLoss.map(loss => Math.max(0, 100 - loss)))),
       },
       effect_skill_clear_opponent_positive_stages_if_has_gaodan: beforeSkillHit(
-        actualSkillTarget.apply(ops.clearStatStages({ stats: [], strategy: 'positive' })),
+        targets.skillTarget.apply(ops.clearStatStages({ stats: [], strategy: 'positive' })),
         elastic,
       ),
       effect_skill_remove_opponent_shields: beforeSkillHit(
-        actualSkillTarget
+        targets.skillTarget
           .flatMap(pet => pet.marks)
           .where(mark => mark.config.isShield === true)
           .apply(ops.removeMark()),
@@ -124,7 +124,7 @@ export class XiangpishenjunEffects {
             .flatMap(battle => battle.marks)
             .where(mark => mark.baseId.startsWith('mark_global_'))
             .apply(ops.removeMark()),
-          actualSkillTarget
+          targets.skillTarget
             .flatMap(pet => pet.marks)
             .where(mark => mark.baseId === 'mark_ranliao')
             .apply(ops.removeMark()),

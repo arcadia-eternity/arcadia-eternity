@@ -150,7 +150,18 @@ export class UseSkillContext extends Context {
 
   available: boolean = true
 
-  actualTarget?: Pet = undefined
+  private resolvedTargets?: { recipient: Pet; hit: Pet | undefined }
+
+  /** Recipient of the skill's effects, after any redirection. */
+  get actualTarget(): Pet | undefined {
+    return this.resolvedTargets?.recipient
+  }
+
+  /** Pet checked for accuracy and hit/miss reactions. Uncontested self buffs have none. */
+  get hitTarget(): Pet | undefined {
+    return this.resolvedTargets?.hit
+  }
+
   readonly followUpCasts: TriggeredSkillCast[] = []
   private targetOverride?: Pet
   hitResult: boolean = false
@@ -220,11 +231,18 @@ export class UseSkillContext extends Context {
   }
 
   updateActualTarget() {
-    this.actualTarget =
+    const recipient =
       this.triggered?.target ??
       this.targetOverride ??
       (this.skill.target === AttackTargetOpinion.opponent ? this.battle.getOpponent(this.origin).activePet : this.pet)
-    this.evasion = this.actualTarget.stat.evasion
+    const selfStatus =
+      this.category === Category.Status && this.skill.target === AttackTargetOpinion.self && recipient === this.pet
+    let hit: Pet | undefined = recipient
+    if (selfStatus)
+      hit = this.battle.selfStatusUsesOpponentEvasion ? this.battle.getOpponent(this.origin).activePet : undefined
+    // Keep the two identities together through hit and miss, even if an effect switches the defender.
+    this.resolvedTargets = { recipient, hit }
+    this.evasion = hit?.stat.evasion ?? 0
   }
 
   updateMultihitResult() {
@@ -246,9 +264,9 @@ export class UseSkillContext extends Context {
     else if (this.skillSureHit) this.hitResult = true
     else {
       const chance = finiteMagnitude((this.accuracy / 100) * (this.petAccuracy / 100), 'hit probability')
-      const adjusted = this.actualTarget === this.skill.owner ? chance : chance * ((100 - this.evasion) / 100)
+      const adjusted = !this.hitTarget || this.hitTarget === this.pet ? chance : chance * ((100 - this.evasion) / 100)
       finiteMagnitude(adjusted, 'evasion-adjusted hit probability')
-      this.hitResult = this.battle.random() <= adjusted
+      this.hitResult = this.battle.random() <= adjusted && adjusted > 0
     }
   }
 

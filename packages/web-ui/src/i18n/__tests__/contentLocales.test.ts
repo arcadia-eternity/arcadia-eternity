@@ -132,6 +132,26 @@ beforeEach(async () => {
 })
 afterEach(() => setServerContentText(null))
 
+it('renders official skill thresholds and the power cap from the active profile', () => {
+  const { data } = JSON.parse(readFileSync(join(root, 'packs/base/dist/content.json'), 'utf8'))
+  const game = useGameDataStore(createPinia())
+  game.skillParameterCatalog = readSkillParameterCatalog(data)
+  function text(id: string) {
+    const row = base.find(row => row.id === id && row.language === 'zh-CN')!
+    return formatRichDescription(row.text, row.language, descriptionValues(game.descriptionParameters.get(id)!)).join(
+      '',
+    )
+  }
+  expect(text('skill_yutubaibashi')).toContain('超过500的部分作为固定伤害')
+  expect(text('skill_dongqipenshe')).toBe('附加自身最大体力超过500的部分作为威力')
+  game.rules = { schemaVersion: 2, skillParameters: { profile: 'base:120' } }
+  expect(text('skill_yutubaibashi')).toContain('超过589的部分作为固定伤害')
+  expect(text('skill_dongqipenshe')).toContain('超过600的部分作为威力，最多增加65点威力')
+  expect(text('skill_hanbingbaofa')).toContain('超过589')
+  expect(text('skill_hanbinghujia')).toContain('超过589一点，获得2层')
+  expect(text('skill_fansheguike')).toContain('超过500')
+})
+
 it('resolves the shipped environment labels from locales with gameplay-only catalog records', () => {
   const dist = join(root, 'packs/base/dist')
   const { data } = JSON.parse(readFileSync(join(dist, 'content.json'), 'utf8'))
@@ -221,4 +241,20 @@ it.each([false, true])('renders official descriptions in the game (locale overla
   } finally {
     wrapper.unmount()
   }
+})
+
+it.each([
+  ['skill_dafengche', '每次命中都有15%', '50%弱化对手物防1级'],
+  ['skill_yinbofeidan', '每次命中都能使对手获得10点音波值', '使对手获得50点音波值'],
+  ['skill_fushilianji', '每次命中附加25点固伤', '附加70点固伤'],
+  ['skill_shandiandashe', '每次连击10%', '10%使对手麻痹'],
+  ['skill_tianleiji', '每次连击10%', '10%使对手昏迷'],
+  ['skill_dianshanleiming', '每次连击10%', '10%使对手麻痹'],
+])('renders both multihit rules for %s', (id, segmented, combined) => {
+  const row = base.find(row => row.id === id && row.language === 'zh-CN')!
+  const text = (combineMultihitPower: boolean) =>
+    formatRichDescription(row.text, row.language, { combineMultihitPower }).join('')
+  expect(text(false)).toContain(segmented)
+  expect(text(true)).toContain(combined)
+  expect(text(true)).not.toContain('每次')
 })

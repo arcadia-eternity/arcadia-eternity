@@ -37,7 +37,7 @@ export class MarkRemovalsGeneratedEffects {
       effect_mark_yingfeng_destroy_on_hit_or_miss: {
         triggers: [EffectTrigger.OnHit, EffectTrigger.OnMiss],
         priority: -1,
-        when: conditions.all(conditions.skillActorDiffersFromOwner, conditions.ownerIsSkillTarget),
+        when: conditions.all(conditions.skillActorDiffersFromOwner, conditions.ownerIsHitTarget),
         apply: actions.sequence(targets.sourceMark.apply(ops.removeMark())),
       },
       effect_skill_clear_status: onSkillHit(

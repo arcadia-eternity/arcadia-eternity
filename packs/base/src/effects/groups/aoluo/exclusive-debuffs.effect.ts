@@ -15,13 +15,13 @@ import { changeDamageAmount } from '../../shared/damage/damage-actions'
 import { nonEffectStrikeDamage } from '../../shared/damage/damage-conditions'
 import { requireMark } from '../../shared/marks/mark-queries'
 import { onSkillHit } from '../../shared/skills/skill-events'
-import { actualSkillTarget, skillHasTag } from '../../shared/skills/skill-queries'
+import { skillHasTag } from '../../shared/skills/skill-queries'
 
 const vulnerabilities = ['mark_fengbaochongji', 'mark_xuanfengchongji', 'mark_fengyanchongji'] as const
 const guardedDamage = 'mark_fengbaohuti'
 const periodicRage = 'mark_xuanfenghuti'
 const periodicAttack = 'mark_wugongleijia'
-const activeVulnerabilities = actualSkillTarget
+const activeVulnerabilities = targets.skillTarget
   .flatMap(pet => pet.marks)
   .where(mark => mark.isActive && vulnerabilities.some(id => id === mark.baseId))
 const targetHasVulnerability = activeVulnerabilities.condition(checks.exists())
@@ -63,7 +63,7 @@ export class ExclusiveDebuffEffects {
       const removeOtherVulnerability = activeVulnerabilities
         .where(existing => existing.baseId !== mark.id)
         .apply(ops.removeMark())
-      return onSkillHit(actions.sequence(removeOtherVulnerability, actualSkillTarget.apply(ops.addMark(mark))))
+      return onSkillHit(actions.sequence(removeOtherVulnerability, targets.skillTarget.apply(ops.addMark(mark))))
     }
     const selfBuff = (id: string) => onSkillHit(targets.ownerPet.apply(ops.addMark(requireMark(marks, id))))
 
@@ -73,7 +73,7 @@ export class ExclusiveDebuffEffects {
       effect_skill_apply_exclusive_damage_dealt_minus_35: debuff(vulnerabilities[2]),
       effect_skill_deal_50_additional_damage_against_exclusive_debuff: withVulnerability(
         EffectTrigger.OnHit,
-        actualSkillTarget.apply(ops.dealDamage(50)),
+        targets.skillTarget.apply(ops.dealDamage(50)),
       ),
       effect_skill_gain_20_rage_against_exclusive_debuff: withVulnerability(
         EffectTrigger.OnHit,
@@ -94,7 +94,7 @@ export class ExclusiveDebuffEffects {
       ),
       effect_skill_consume_exclusive_debuff_to_lower_def_1_stage: withVulnerability(
         EffectTrigger.BeforeHit,
-        actions.sequence(removeVulnerability, actualSkillTarget.apply(ops.changeStatStage('def', -1))),
+        actions.sequence(removeVulnerability, targets.skillTarget.apply(ops.changeStatStage('def', -1))),
       ),
       effect_ability_heal_50_when_spending_exclusive_debuff: {
         triggers: [EffectTrigger.BeforeHit],

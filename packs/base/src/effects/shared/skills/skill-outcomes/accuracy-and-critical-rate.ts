@@ -6,12 +6,17 @@ import {
   EffectTrigger,
   numberParam,
   ops,
-  targets,
   values,
 } from '@arcadia-eternity/battle/authoring'
 import { above, below } from '../../attributes/number-conditions'
 import { opponentActiveValues, ownerPetValues } from '../../attributes/pet-values'
-import { opponentHasMark, ownerHasMark, ownerMarksById, targetMarksById } from '../../marks/mark-queries'
+import {
+  opponentHasMark,
+  ownerHasMark,
+  ownerMarksById,
+  targetMarksById,
+  skillTargetMarks,
+} from '../../marks/mark-queries'
 import { repeatBonus, repeatedUse } from '../consecutive-uses'
 import { afterSkillCheck } from '../skill-events'
 
@@ -114,9 +119,7 @@ export function buildAccuracyAndCriticalRate() {
     },
     effect_skill_consume_xinzhiyinji_sure_hit: afterSkillCheck(
       contexts.skillUse.apply(ops.setSureHit(2)),
-      targets.opponentMarks
-        .where(mark => mark.isActive && mark.tags.includes('xinzhiyinji_tag'))
-        .condition(checks.exists()),
+      skillTargetMarks.where(mark => mark.isActive && mark.tags.includes('xinzhiyinji_tag')).condition(checks.exists()),
     ),
     effect_skill_crit_if_first: afterSkillCheck(
       contexts.skillUse.apply(ops.setSureCrit(1)),

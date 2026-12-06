@@ -1271,7 +1271,7 @@ skill_yinbozhadan:
   description: 使对手获得35点音波值
 skill_dafengche:
   name: 大风车
-  description: 连击3~4次 每次命中都有15%弱化对手物防1级
+  description: 连击3~4次 {combineMultihitPower, select, true {50%弱化对手物防1级} other {每次命中都有15%弱化对手物防1级}}
 skill_yinbopingzhang:
   name: 音波屏障
   description: 【95】消耗对手的音波值使自身获得等值的音波屏障
@@ -1289,7 +1289,7 @@ skill_yinbao:
   description: 【95】消耗对手的音波值并使对手失去音波值2倍的体力
 skill_yinbofeidan:
   name: 音波飞弹
-  description: 连击4次 每次命中都能使对手获得10点音波值
+  description: 连击4次 {combineMultihitPower, select, true {使对手获得50点音波值} other {每次命中都能使对手获得10点音波值}}
 skill_yinzhiwang:
   name: 音之网
   description: 【95】使对手获得音之网
@@ -1770,7 +1770,7 @@ skill_julei:
   description: 强化自身特攻1级
 skill_shandiandashe:
   name: 闪电打击
-  description: 连击2~3次 每次连击10%使对手麻痹
+  description: 连击2~3次 {combineMultihitPower, select, true {10%使对手麻痹} other {每次连击10%使对手麻痹}}
 skill_dianguanghuoshi:
   name: 电光火石
   description: 先制+1 50%强化自身速度1级
@@ -1785,7 +1785,7 @@ skill_xudian:
   description: 使自身获得蓄电
 skill_tianleiji:
   name: 天雷击
-  description: 连击2~3次 每次连击10%使对手昏迷
+  description: 连击2~3次 {combineMultihitPower, select, true {10%使对手昏迷} other {每次连击10%使对手昏迷}}
 skill_shandianshoushu:
   name: 闪电守护
   description: 使自身获得闪电守护
@@ -1797,7 +1797,7 @@ skill_shandianzhongji:
   description: 对手麻痹时必中
 skill_dianshanleiming:
   name: 电闪雷鸣
-  description: 必中 连击3次 每次连击10%使对手麻痹 对手麻痹时50%使对手昏迷
+  description: 必中 连击3次 {combineMultihitPower, select, true {10%使对手麻痹} other {每次连击10%使对手麻痹}} 对手麻痹时50%使对手昏迷
 skill_shandianluoyin:
   name: 闪电烙印
   description: 30%使对手麻痹 失败时使对手获得闪电烙印
@@ -2020,13 +2020,13 @@ skill_gangduoyizhi:
   description: 强化自身物攻1级及其他1项能力1级
 skill_yutuyishi:
   name: 羽突一式
-  description: 自身物攻值＞500时先制+1
+  description: 自身物攻值＞{bonus_baseline}时先制+1
 skill_yutulingshi:
   name: 羽突零式
-  description: 自身物攻值＞500时<guaranteedHit>必中</guaranteedHit>
+  description: 自身物攻值＞{bonus_baseline}时<guaranteedHit>必中</guaranteedHit>
 skill_yutubaibashi:
   name: 羽突百八式
-  description: 自身物攻值>500时 附加强攻增加的攻击力的伤害
+  description: 附加自身物攻值超过{bonus_baseline}的部分作为固定伤害
 skill_ruili:
   name: 锐利
   description: 强化自身特攻1级
@@ -2404,7 +2404,7 @@ skill_fansheguike:
   description: 【95】自身最大体力每超过{bonus_baseline}一点，获得{bonus_scale}层反射龟壳
 skill_dongqipenshe:
   name: 冻气喷射
-  description: 附加自身最大体力超过{bonus_baseline}的部分作为威力
+  description: 附加自身最大体力超过{bonus_baseline}的部分作为威力{bonus_cap, plural, =0 {} other {，最多增加#点威力}}
 skill_wuxianbingjie:
   name: 无限冰洁
   description: '<guaranteedHit>必中</guaranteedHit> 10%使对手冰冻'
@@ -2629,7 +2629,7 @@ skill_chongqunzhixin:
   description: 强化自身特攻1级
 skill_fushilianji:
   name: 腐蚀连击
-  description: 连击2~3次 连击3次时每次命中附加25点固伤
+  description: 连击2~3次 连击3次时{combineMultihitPower, select, true {附加70点固伤} other {每次命中附加25点固伤}}
 skill_chongqunzhen:
   name: 虫群阵
   description: 必中 使自身获得虫群阵

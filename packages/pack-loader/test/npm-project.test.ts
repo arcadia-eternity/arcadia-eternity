@@ -1074,8 +1074,8 @@ it('prepares a community HP baseline with the official profile and restores scop
   )
   const catalog = readSkillParameterCatalog(prepared.sandbox.data)
   const values = resolveSkillParameters(catalog, { profile: 'base:120' })
-  expect(values.filter(row => row.group === group)).toHaveLength(5)
-  expect(values.find(row => row.skill === use.skill)).toMatchObject({ value: 576, source: 'profile' })
+  expect(values.find(row => row.skill === 'skill_hanbingbaofa')).toMatchObject({ group, value: 589 })
+  expect(values.find(row => row.skill === use.skill)).toMatchObject({ value: 589, source: 'profile' })
   const policy = { profile: 'base:120', overrides: [{ ...use, value: 550 }] }
   const vm = await prepareSandboxContent(prepared.sandbox, { skillParameters: policy })
   vm.beginSession()
@@ -1089,8 +1089,8 @@ it('prepares a community HP baseline with the official profile and restores scop
           ...player.team[0],
           ability: undefined,
           emblem: i === 0 ? 'frost:threshold-mark' : undefined,
-          maxHp: 600,
-          skills: ['skill_dongqipenshe', use.skill],
+          maxHp: 680,
+          skills: ['skill_dongqipenshe', use.skill, 'skill_hanbingbaofa'],
         },
       ],
     }))
@@ -1101,31 +1101,34 @@ it('prepares a community HP baseline with the official profile and restores scop
     function bonuses(current: Battle, seat: 'playerA' | 'playerB') {
       const owner = current[seat],
         pet = owner.activePet
-      const [jet, burst] = pet.skills.map(skill => {
+      const [jet, burst, iceBurst] = pet.skills.map(skill => {
         const use = new UseSkillContext(new TurnContext(current), owner, pet, AttackTargetOpinion.opponent, skill)
         use.updateActualTarget()
         return use
       })
       current.applyEffects(jet, EffectTrigger.BeforeHit)
-      const damage = new DamageContext(burst, pet, burst.actualTarget!, 100)
-      current.applyEffects(damage, EffectTrigger.OnBeforeCalculateDamage)
-      return [jet.power - 70, damage.modified[1]]
+      const extraDamage = (cast: UseSkillContext) => {
+        const damage = new DamageContext(cast, pet, cast.actualTarget!, 100)
+        current.applyEffects(damage, EffectTrigger.OnBeforeCalculateDamage)
+        return damage.modified[1]
+      }
+      return [jet.power - 70, extraDamage(burst), extraDamage(iceBurst)]
     }
-    expect(bonuses(battle, 'playerA')).toEqual([24, 40])
-    expect(bonuses(battle, 'playerB')).toEqual([24, 50])
+    expect(bonuses(battle, 'playerA')).toEqual([65, 120, 91])
+    expect(bonuses(battle, 'playerB')).toEqual([65, 130, 91])
     const saved = vm.content.snapshot(battle)
     await battle.cleanup()
     await running
     vm.endSession()
     vm.beginSession()
     battle = vm.content.restore(saved)
-    expect(bonuses(battle, 'playerA')).toEqual([24, 40])
+    expect(bonuses(battle, 'playerA')).toEqual([65, 120, 91])
     const pet = battle.playerA.activePet
     const mark = pet.marks.find(item => item.baseId === 'frost:threshold-mark')!
     removeMark(
       new RemoveMarkContext(new EffectContext(new TurnContext(battle), EffectTrigger.TurnEnd, pet.skills[0]), mark),
     )
-    expect(bonuses(battle, 'playerA')).toEqual([24, 50])
+    expect(bonuses(battle, 'playerA')).toEqual([65, 130, 91])
   } finally {
     await battle?.cleanup()
     await running

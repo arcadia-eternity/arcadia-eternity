@@ -17,7 +17,6 @@ import { markOnHit } from '../../shared/marks/apply-mark'
 import { activeOwnerMarks, ownerHasActiveMark, requireMark } from '../../shared/marks/mark-queries'
 import { legacyMultihit } from '../../shared/skills/legacy-multihit'
 import { beforeSkillHit, onSkillHit } from '../../shared/skills/skill-events'
-import { actualSkillTarget } from '../../shared/skills/skill-queries'
 
 const BLOOM = 'mark_shengfang'
 const BRILLIANCE = 'mark_xuanlan'
@@ -83,7 +82,7 @@ export class LumuEffects {
         ),
       },
       effect_skill_deal_damage_35_per_shengfang_stack_on_hit: onSkillHit(
-        actualSkillTarget.apply(ops.dealDamage(bloomDefense)),
+        targets.skillTarget.apply(ops.dealDamage(bloomDefense)),
         ownerHasActiveMark(BLOOM),
       ),
       effect_skill_add_one_hit_per_shengfang_stack: {
@@ -96,8 +95,8 @@ export class LumuEffects {
       ),
       effect_skill_reduce_opponent_atk_and_spd_1_stage: beforeSkillHit(
         actions.sequence(
-          actualSkillTarget.apply(ops.changeStatStage('atk', -1)),
-          actualSkillTarget.apply(ops.changeStatStage('spd', -1)),
+          targets.skillTarget.apply(ops.changeStatStage('atk', -1)),
+          targets.skillTarget.apply(ops.changeStatStage('spd', -1)),
         ),
       ),
       effect_skill_add_rage_self_15_on_hit: onSkillHit(ownerPet.apply(ops.addRage(15))),
@@ -129,7 +128,7 @@ export class LumuEffects {
         triggers: [EffectTrigger.OnBattleStart],
         apply: ownerPet.apply(ops.addTaggedParameterModifier(CLIMAX_DRAIN_TAG, 'delta', 10)),
       },
-      effect_skill_apply_diaoling_to_target_on_hit: markOnHit(actualSkillTarget, wither),
+      effect_skill_apply_diaoling_to_target_on_hit: markOnHit(targets.skillTarget, wither),
       effect_mark_deal_35_damage_at_turn_end_until_owner_below_half_hp: {
         triggers: [EffectTrigger.TurnEnd],
         when: conditions.ownerIsActive,

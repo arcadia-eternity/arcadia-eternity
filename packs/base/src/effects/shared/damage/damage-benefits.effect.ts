@@ -13,7 +13,7 @@ export const officialDamageBenefitEffects = defineEffects({
   },
   effect_mark_consume_on_incoming_attack_hit: {
     triggers: [EffectTrigger.BeforeHit],
-    when: conditions.all(conditions.ownerIsSkillTarget, nonStatusSkillUse),
+    when: conditions.all(conditions.ownerIsHitTarget, nonStatusSkillUse),
     apply: targets.sourceMark.apply(ops.removeMark()),
   },
   effect_mark_spend_half_rage_on_damage_prevention: {

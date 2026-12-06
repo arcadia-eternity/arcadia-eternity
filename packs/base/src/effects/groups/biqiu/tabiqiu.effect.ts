@@ -13,7 +13,7 @@ import { nonEffectStrikeDamage } from '../../shared/damage/damage-conditions'
 import { markOnHit } from '../../shared/marks/apply-mark'
 import { requireMark } from '../../shared/marks/mark-queries'
 import { onSkillHit } from '../../shared/skills/skill-events'
-import { actualSkillTarget, afterOpponentSkill } from '../../shared/skills/skill-queries'
+import { afterOpponentSkill } from '../../shared/skills/skill-queries'
 
 const firstMove = conditions.all(conditions.selfUsesSkill, conditions.firstSkillThisTurn)
 const lateMove = conditions.all(conditions.selfUsesSkill, afterOpponentSkill)
@@ -111,9 +111,9 @@ export class TabiqiuEffects {
       effect_skill_deal_100_effect_damage_after_opponent_skill_on_hit: {
         triggers: [EffectTrigger.OnHit],
         when: lateMove,
-        apply: actualSkillTarget.apply(ops.dealDamage(100)),
+        apply: targets.skillTarget.apply(ops.dealDamage(100)),
       },
-      effect_skill_add_mark_target_guoshixinjian: markOnHit(actualSkillTarget, expiredLetter),
+      effect_skill_add_mark_target_guoshixinjian: markOnHit(targets.skillTarget, expiredLetter),
       effect_mark_reduce_accuracy_25: {
         triggers: [EffectTrigger.OnMarkCreated],
         apply: targets.ownerPet.apply(ops.addAttributeModifier('accuracy', 'delta', -25)),

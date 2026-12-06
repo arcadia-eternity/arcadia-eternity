@@ -18,8 +18,8 @@ export class MarkTransfersEffects {
       effect_mark_transfer_to_opponent_on_hit: {
         triggers: [EffectTrigger.OnHit],
         priority: 0,
-        when: conditions.ownerIsSkillTarget,
-        apply: targets.opponentActive.apply(ops.transferMarks(targets.sourceMark.all(), { stackBonus: 1 })),
+        when: conditions.all(conditions.skillActorDiffersFromOwner, conditions.ownerIsHitTarget),
+        apply: targets.skillActor.apply(ops.transferMarks(targets.sourceMark.all(), { stackBonus: 1 })),
       },
     })
   }

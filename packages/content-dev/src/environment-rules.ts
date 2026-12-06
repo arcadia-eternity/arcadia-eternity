@@ -67,6 +67,11 @@ const capabilityFields = {
   'battle.timer.v1': (rules: EnvironmentRules) => rules.mechanics?.timer,
   'battle.team-selection.v1': (rules: EnvironmentRules) => rules.mechanics?.teamSelection,
   'battle.switch-skills.v1': (rules: EnvironmentRules) => rules.mechanics?.simultaneousSwitchSkills !== undefined,
+  'battle.base-evasion.v1': (rules: EnvironmentRules) => rules.mechanics?.baseEvasion !== undefined,
+  'battle.combine-multihit-power.v1': (rules: EnvironmentRules) => rules.mechanics?.combineMultihitPower !== undefined,
+  'battle.damage-bonuses.v1': (rules: EnvironmentRules) => rules.mechanics?.multiplicativeDamageBonuses !== undefined,
+  'battle.self-status-evasion.v1': (rules: EnvironmentRules) =>
+    rules.mechanics?.selfStatusUsesOpponentEvasion !== undefined,
   'battle.faint-switch.v1': (rules: EnvironmentRules) => rules.mechanics?.allowFaintSwitch !== undefined,
 }
 export const environmentCapabilities = Object.freeze(['rules.composition.v1', ...Object.keys(capabilityFields)])

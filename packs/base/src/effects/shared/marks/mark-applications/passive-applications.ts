@@ -155,7 +155,7 @@ export function buildPassiveApplications(resolved: ReadonlyMap<string, BaseMark>
     effect_mark_yingfeng_heal_50_on_evasion_in_yemu: {
       triggers: [EffectTrigger.OnMiss],
       priority: 0,
-      when: conditions.all(conditions.ownerIsSkillTarget, fieldHasMark('mark_global_yemu')),
+      when: conditions.all(conditions.ownerIsHitTarget, fieldHasMark('mark_global_yemu')),
       apply: targets.ownerPet.apply(ops.addMark(resolved.get('mark_huifu_50_per_turn')!, { duration: 3 })),
     },
   })
