@@ -159,6 +159,7 @@ it('prepares the complete official base in the web P2P client', async () => {
     selfStatusUsesOpponentEvasion: true,
     baseEvasion: 5,
     combineMultihitPower: true,
+    simultaneousSwitchSkills: true,
   })
   const params = resolveSkillParameters(result.content.skillParameters!, desc.rules?.skillParameters)
   expect(params.find(row => row.skill === 'skill_yutubaibashi')).toMatchObject({ value: 589 })
