@@ -14,12 +14,11 @@ import { reflectedHalfHpLoss } from '../../shared/damage/damage-result'
 import { markOnHit } from '../../shared/marks/apply-mark'
 import { requireMark } from '../../shared/marks/mark-queries'
 import { beforeSkillHit, onSkillHit } from '../../shared/skills/skill-events'
-import { actualSkillTarget } from '../../shared/skills/skill-queries'
 
 function hpGapAtMost(limit: number) {
   return (ctx: EffectFrame) => {
     const user = ctx.read(targets.ownerPet.first())
-    const target = ctx.read(actualSkillTarget.first())
+    const target = ctx.read(targets.skillTarget.first())
     return user !== undefined && target !== undefined && Math.abs(user.currentHp - target.currentHp) <= limit
   }
 }
@@ -70,7 +69,7 @@ export class HpGapStrikeEffects {
       effect_skill_sure_crit_if_hp_gap_at_most_110: guaranteeCrit(110),
       effect_skill_add_damage_45_if_hp_gap_at_most_80: skillDamageBonus(45, hpGapAtMost(80)),
       effect_skill_add_mark_nishui_if_hp_gap_at_most_50: beforeSkillHit(
-        actualSkillTarget.apply(ops.addMark(drowning)),
+        targets.skillTarget.apply(ops.addMark(drowning)),
         hpGapAtMost(50),
       ),
       effect_skill_gain_15_rage_if_hp_gap_at_most_100: beforeSkillHit(
@@ -89,7 +88,7 @@ export class HpGapStrikeEffects {
       },
       effect_skill_add_mark_regenerate_eighth_max_hp: markOnHit(targets.ownerPet, regeneration),
       effect_skill_add_mark_meihuo_5_percent: onSkillHit(
-        actualSkillTarget.apply(ops.addMark(immobilization)),
+        targets.skillTarget.apply(ops.addMark(immobilization)),
         conditions.chance(5),
       ),
     })

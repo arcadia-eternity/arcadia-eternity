@@ -6,7 +6,6 @@ import { nonEffectStrikeDamage, skillDamageBonus } from '../../shared/damage/dam
 import { activeOpponentMarks, activeOwnerMarks, requireMark } from '../../shared/marks/mark-queries'
 import { spendStacksThen } from '../../shared/marks/spend-stacks'
 import { beforeSkillHit, onSkillHit } from '../../shared/skills/skill-events'
-import { actualSkillTarget } from '../../shared/skills/skill-queries'
 
 const VAPOR = 'mark_shuizhengqi'
 const CONDENSATE = 'mark_zhengliushui'
@@ -20,7 +19,7 @@ export class CondensateExchangeEffects {
     const accuracyLoss = requireMark(marks, ACCURACY_LOSS)
     const ownCondensate = activeOwnerMarks(CONDENSATE)
     const opponentVapor = activeOpponentMarks(VAPOR)
-    const hitTargetVapor = actualSkillTarget
+    const hitTargetVapor = targets.hitTarget
       .flatMap(pet => pet.marks)
       .where(mark => mark.baseId === VAPOR && mark.isActive)
     const everyThirdTurn = contexts.battle.condition((_, battles) =>
@@ -57,8 +56,8 @@ export class CondensateExchangeEffects {
         when: conditions.all(conditions.selfUsesSkill, nonEffectStrikeDamage),
         apply: changeDamagePercent(sourceStack.map(stack => 10 * stack)),
       },
-      effect_skill_add_vapor_to_hit_target: onSkillHit(actualSkillTarget.apply(ops.addMark(vapor, { stack: 1 }))),
-      effect_skill_add_2_vapor_to_hit_target: onSkillHit(actualSkillTarget.apply(ops.addMark(vapor, { stack: 2 }))),
+      effect_skill_add_vapor_to_hit_target: onSkillHit(targets.hitTarget.apply(ops.addMark(vapor, { stack: 1 }))),
+      effect_skill_add_2_vapor_to_hit_target: onSkillHit(targets.hitTarget.apply(ops.addMark(vapor, { stack: 2 }))),
       effect_skill_exchange_hit_target_vapor_for_condensate: onSkillHit(transferVapor(1)),
       effect_skill_exchange_2_hit_target_vapor_for_condensate: onSkillHit(transferVapor(2)),
       effect_skill_spend_1_condensate_for_50_power: beforeSkillHit(spendForPower(1, 50)),
@@ -71,7 +70,7 @@ export class CondensateExchangeEffects {
         hitTargetVapor.condition((_, marks) => marks.length > 0),
       ),
       effect_skill_reduce_target_accuracy_15_for_5_turns: onSkillHit(
-        actualSkillTarget.apply(
+        targets.skillTarget.apply(
           ops.addMark(accuracyLoss, {
             stack: 15,
             duration: 5,

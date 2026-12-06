@@ -103,7 +103,7 @@ export class SkillPhase extends ContextPhase<UseSkillContext> {
         if (!context.hitResult) {
           battle.emitMessage(BattleMessageType.SkillMiss, {
             user: context.pet.id,
-            target: (context.evasionTarget ?? context.actualTarget).id,
+            target: (context.hitTarget ?? context.actualTarget).id,
             skill: context.skill.id,
             reason: 'accuracy',
           })

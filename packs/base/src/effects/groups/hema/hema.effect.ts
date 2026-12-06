@@ -54,14 +54,14 @@ export class HemaEffects {
       effect_mark_shiqutingjue_attack_sure_hit: {
         triggers: [EffectTrigger.AfterUseSkillCheck],
         priority: 0,
-        when: conditions.all(conditions.ownerIsSkillTarget, nonStatusSkillUse),
+        when: conditions.all(conditions.ownerIsHitTarget, nonStatusSkillUse),
         apply: contexts.skillUse.apply(ops.setSureHit(2)),
       },
       effect_mark_shiquweijue_status_skill_sure_hit: {
         triggers: [EffectTrigger.AfterUseSkillCheck],
         priority: 0,
         when: conditions.all(
-          conditions.ownerIsSkillTarget,
+          conditions.ownerIsHitTarget,
           contexts.skillUse.condition((_ctx, events) => events.some(event => event.category === 'Status')),
         ),
         apply: contexts.skillUse.apply(ops.setSureHit(2)),

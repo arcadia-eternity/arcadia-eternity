@@ -5,12 +5,11 @@ import {
   defineEffects,
   EffectTrigger,
   ops,
-  targets,
   values,
 } from '@arcadia-eternity/battle/authoring'
 import { atMost, equalTo } from '../../attributes/number-conditions'
 import { ownerPetValues } from '../../attributes/pet-values'
-import { ownerHasMark } from '../../marks/mark-queries'
+import { ownerHasMark, skillTargetMarks } from '../../marks/mark-queries'
 import { addSkillPower, multiplySkillPower } from '../power'
 
 export function buildMarkAndFieldMultipliers() {
@@ -20,7 +19,7 @@ export function buildMarkAndFieldMultipliers() {
         .select(event => event.power)
         .all()
         .map(items => items.map((n, index) => Math.floor(n * (index === 0 ? 1 : 0)))),
-      targets.opponentMarks.where(mark => mark.tags.includes('xinzhiyinji_tag')).condition(checks.exists()),
+      skillTargetMarks.where(mark => mark.tags.includes('xinzhiyinji_tag')).condition(checks.exists()),
     ),
     effect_skill_power_100_if_bingzhilingyu_200_if_bingshuanglingyu: addSkillPower(
       values.choose(

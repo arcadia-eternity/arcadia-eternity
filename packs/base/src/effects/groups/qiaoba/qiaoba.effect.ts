@@ -1,4 +1,3 @@
-import { ownerIsEvasionTarget } from '../../shared/skills/skill-queries'
 import {
   actions,
   conditions,
@@ -153,7 +152,7 @@ export class QiaobaEffects {
       effect_mark_evade_targeted_skill_after_check: {
         triggers: [EffectTrigger.AfterUseSkillCheck],
         priority: 0,
-        when: ownerIsEvasionTarget,
+        when: conditions.ownerIsHitTarget,
         apply: contexts.skillUse.apply(ops.setSureMiss()),
       },
     })

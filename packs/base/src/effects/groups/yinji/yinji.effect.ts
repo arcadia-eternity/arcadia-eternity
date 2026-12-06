@@ -77,7 +77,7 @@ export class YinjiEffects {
       effect_mark_make_targeted_skill_sure_hit_after_check: {
         triggers: [EffectTrigger.AfterUseSkillCheck],
         priority: 0,
-        when: conditions.ownerIsSkillTarget,
+        when: conditions.ownerIsHitTarget,
         apply: contexts.skillUse.apply(ops.setSureHit()),
       },
       effect_mark_deal_35_damage_to_attacker_70_percent_on_attack_damage: {

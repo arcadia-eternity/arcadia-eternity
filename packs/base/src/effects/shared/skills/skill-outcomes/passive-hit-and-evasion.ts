@@ -4,7 +4,7 @@ import { below } from '../../attributes/number-conditions'
 import { ownerPetValues } from '../../attributes/pet-values'
 import { fieldHasMark, opponentHasMark, ownerHasMark } from '../../marks/mark-queries'
 import { afterSkillCheck } from '../skill-events'
-import { ownerIsEvasionTarget, skillCategory, skillElement } from '../skill-queries'
+import { skillCategory, skillElement } from '../skill-queries'
 
 export function buildPassiveHitAndEvasion() {
   return defineEffects({
@@ -40,10 +40,10 @@ export function buildPassiveHitAndEvasion() {
       skillCategory('Status'),
     ),
     effect_emblem_immune_skill_bandao: {
-      triggers: [EffectTrigger.BeforeHit],
+      triggers: [EffectTrigger.AfterUseSkillCheck],
       priority: 0,
       when: conditions.all(
-        conditions.sourceOwnsEvent,
+        conditions.ownerIsHitTarget,
         contexts.skillUse.condition((_ctx, events) => events[0]?.skill.baseId === 'skill_bandao'),
       ),
       apply: contexts.skillUse.apply(ops.setSureMiss(-1)),
@@ -73,19 +73,23 @@ export function buildPassiveHitAndEvasion() {
     effect_mark_cant_evasion: {
       triggers: [EffectTrigger.BeforeUseSkillCheck],
       priority: 0,
-      when: conditions.sourceOwnsEvent,
+      when: conditions.ownerIsHitTarget,
       apply: contexts.skillUse.apply(ops.setSureHit(1)),
     },
     effect_mark_evade: {
       triggers: [EffectTrigger.AfterUseSkillCheck],
       priority: 0,
-      when: conditions.all(conditions.skillActorDiffersFromOwner, ownerIsEvasionTarget),
+      when: conditions.all(conditions.skillActorDiffersFromOwner, conditions.ownerIsHitTarget),
       apply: contexts.skillUse.apply(ops.setSureMiss(-1)),
     },
     effect_mark_evade_physical_attacks: {
       triggers: [EffectTrigger.BeforeUseSkillCheck],
       priority: 0,
-      when: conditions.all(conditions.skillActorDiffersFromOwner, skillCategory('Physical')),
+      when: conditions.all(
+        conditions.skillActorDiffersFromOwner,
+        conditions.ownerIsHitTarget,
+        skillCategory('Physical'),
+      ),
       apply: contexts.skillUse.apply(ops.setSureMiss(-1)),
     },
     effect_mark_evade_physical_with_stack: {
@@ -94,7 +98,7 @@ export function buildPassiveHitAndEvasion() {
       consumesStacks: 1,
       when: conditions.all(
         conditions.skillActorDiffersFromOwner,
-        conditions.ownerIsSkillTarget,
+        conditions.ownerIsHitTarget,
         skillCategory('Physical'),
       ),
       apply: contexts.skillUse.apply(ops.setSureMiss(-1)),
@@ -103,13 +107,17 @@ export function buildPassiveHitAndEvasion() {
       triggers: [EffectTrigger.AfterUseSkillCheck],
       priority: 0,
       consumesStacks: 1,
-      when: conditions.all(conditions.skillActorDiffersFromOwner, ownerIsEvasionTarget),
+      when: conditions.all(conditions.skillActorDiffersFromOwner, conditions.ownerIsHitTarget),
       apply: contexts.skillUse.apply(ops.setSureMiss(-1)),
     },
     effect_mark_evasion_special_attacks: {
       triggers: [EffectTrigger.BeforeUseSkillCheck],
       priority: 0,
-      when: conditions.all(conditions.skillActorDiffersFromOwner, skillCategory('Special')),
+      when: conditions.all(
+        conditions.skillActorDiffersFromOwner,
+        conditions.ownerIsHitTarget,
+        skillCategory('Special'),
+      ),
       apply: contexts.skillUse.apply(ops.setSureMiss(-1)),
     },
     effect_mark_skill_sure_hit: {

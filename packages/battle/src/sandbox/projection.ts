@@ -38,6 +38,7 @@ export const domainFields = [
   'pet',
   'skill',
   'actualTarget',
+  'hitTarget',
   'origin',
   'baseDamage',
   'modified',

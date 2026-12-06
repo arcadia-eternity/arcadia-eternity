@@ -33,7 +33,7 @@ export class MultihitGeneratedEffects {
         priority: 0,
         consumesStacks: 1,
         when: conditions.all(
-          conditions.ownerIsSkillTarget,
+          conditions.ownerIsHitTarget,
           contexts.skillUse.condition((_ctx, events) => events[0]?.skill.baseId === 'skill_shuangpozhan'),
         ),
         apply: actions.sequence(contexts.skillUse.apply(ops.addMultihitResult(2))),
@@ -43,7 +43,7 @@ export class MultihitGeneratedEffects {
         priority: 0,
         consumesStacks: 1,
         when: conditions.all(
-          conditions.ownerIsSkillTarget,
+          conditions.ownerIsHitTarget,
           contexts.skillUse.condition((_ctx, events) => events[0]?.skill.baseId === 'skill_shuangrenzhan'),
         ),
         apply: actions.sequence(contexts.skillUse.apply(ops.addMultihitResult(2))),

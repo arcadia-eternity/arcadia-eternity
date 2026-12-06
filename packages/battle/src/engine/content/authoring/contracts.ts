@@ -168,19 +168,25 @@ export declare function defineEffect<
 
 export declare const targets: {
   readonly ownerPet: Selector<Pet>
+  /** Caster of the nearest skill use, even for effects owned by another pet. */
+  readonly skillActor: Selector<Pet>
+  /** Recipient of the nearest skill use after redirection. */
+  readonly skillTarget: Selector<Pet>
+  /** Pet tested for a hit or miss. Empty for uncontested self buffs. */
+  readonly hitTarget: Selector<Pet>
   /** Original damage actor, including a caster currently on the bench. */
   readonly damageOriginPet: Selector<Pet>
   readonly selfTeam: Selector<Pet>
   readonly selfSkills: Selector<SkillInstance>
-  /** Direct skill actor's affordable skills; otherwise the source owner's affordable skills. */
+  /** Skills affordable by the source pet. */
   readonly selfAvailableSkills: Selector<SkillInstance>
   readonly sourceSkill: Selector<SkillInstance>
-  /** Direct skill actor owner; otherwise the source pet owner. */
+  /** Player controlling the source pet, independent of the skill actor. */
   readonly selfPlayer: Selector<Player>
-  /** Direct skill target owner; otherwise the source pet owner's opponent. Requeried on use. */
+  /** Opponent of the source pet's owner, independent of the skill target. */
   readonly opponentPlayer: Selector<Player>
   readonly opponentActive: Selector<Pet>
-  /** Direct skill target marks; otherwise the opposing active pet marks. Requeried on use. */
+  /** Marks on the source pet's opposing active pet, independent of the skill target. */
   readonly opponentMarks: Selector<MarkInstance>
   readonly ownerMarks: Selector<MarkInstance>
   readonly sourceMark: Selector<MarkInstance>
@@ -229,10 +235,12 @@ export declare const conditions: {
   readonly ownerReceivesDamageRage: Condition
   /** Legacy checkSelf: compare source ownership with the subject of the direct event. */
   readonly sourceOwnsEvent: Condition
-  /** Source pet is the actual target of a skill event or the victim of a confirmed defeat. */
+  /** Source pet is the victim of a confirmed defeat. */
+  readonly ownerIsDefeated: Condition
+  /** Owner is the direct skill event's effect recipient, independent of the hit check. */
   readonly ownerIsSkillTarget: Condition
-  /** Pet whose evasion is checked, including reactions to a missed cast. */
-  readonly ownerIsEvasionTarget: Condition
+  /** Owner is the direct skill event's hit target. Use OnHit or OnMiss to distinguish the result. */
+  readonly ownerIsHitTarget: Condition
   /** Source pet is the incoming pet of the direct switch context. */
   readonly ownerSwitchesIn: Condition
   /** Source pet is the outgoing pet of the direct switch context. */

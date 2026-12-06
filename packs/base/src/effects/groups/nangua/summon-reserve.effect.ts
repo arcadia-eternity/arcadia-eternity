@@ -16,7 +16,7 @@ import { nonEffectStrikeDamage, skillDamageBonus } from '../../shared/damage/dam
 import { markOnHit } from '../../shared/marks/apply-mark'
 import { activeOwnerMarks, ownerHasActiveMark, requireMark } from '../../shared/marks/mark-queries'
 import { afterSkillCheck, beforeSkillHit } from '../../shared/skills/skill-events'
-import { actualSkillTarget, nonStatusSkillUse } from '../../shared/skills/skill-queries'
+import { nonStatusSkillUse } from '../../shared/skills/skill-queries'
 
 type NumericInput = Parameters<typeof ops.addRage>[0]
 
@@ -37,7 +37,7 @@ const summonDamageBonus = defineEffectState({
 })
 
 function randomStage(delta: 1 | -1) {
-  const target = delta === 1 ? targets.ownerPet : actualSkillTarget
+  const target = delta === 1 ? targets.ownerPet : targets.skillTarget
   const modifyStage = stats.map(stat => target.apply(ops.changeStatStage(stat, delta)))
   return (ctx => {
     modifyStage[ctx.read(randomStat)]?.(ctx)
@@ -69,7 +69,7 @@ export class SummonReserveEffects {
       .apply(ops.removeMark())
     const raiseDefense = targets.ownerPet.apply(ops.changeStatStage('def', 1))
     const raiseSpecialDefense = targets.ownerPet.apply(ops.changeStatStage('spd', 1))
-    const applyFear = actualSkillTarget.apply(ops.addMark(fearMark))
+    const applyFear = targets.skillTarget.apply(ops.addMark(fearMark))
     const rollFear = conditions.chance(80)
 
     function summon(amount: NumericInput) {

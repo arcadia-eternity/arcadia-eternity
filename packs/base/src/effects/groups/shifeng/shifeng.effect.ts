@@ -13,7 +13,6 @@ import { effectGroup, type EffectLoadingContext } from '@arcadia-eternity/battle
 import { changeDamagePercent } from '../../shared/damage/damage-actions'
 import { physicalOrSpecialDamage } from '../../shared/damage/damage-conditions'
 import { activeOwnerMarks, requireMark } from '../../shared/marks/mark-queries'
-import { actualSkillTarget } from '../../shared/skills/skill-queries'
 
 const NEEDLES = 'mark_fenghuangzhen'
 const POISON = 'mark_zhongdu'
@@ -52,7 +51,7 @@ function powerWhen(gender: Condition, bonus: number) {
 }
 
 function drainWhen(gender: Condition, amount: number) {
-  const drain = actualSkillTarget.apply(ops.dealDamage(amount))
+  const drain = targets.skillTarget.apply(ops.dealDamage(amount))
   const restore = targets.ownerPet.apply(ops.heal(contexts.damageResult.select(result => result.hpLoss).first()))
   return {
     triggers: [EffectTrigger.OnHit, EffectTrigger.OnDamage] as const,

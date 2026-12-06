@@ -603,7 +603,7 @@ it.each(formats)(
     const use = cast(0)
     battle.phaseManager.run(new SkillPhase(use))
     expect(use.actualTarget).toBe(actor)
-    expect(use.evasionTarget).toBe(classicRules ? target : undefined)
+    expect(use.hitTarget).toBe(classicRules ? target : undefined)
     expect(actor.marks.some(mark => mark.baseId === 'stat_stage_spe_up')).toBe(false)
     expect(use.hitResult).toBe(!classicRules)
     expect(actor.marks.some(mark => mark.baseId === 'stat_stage_atk_up')).toBe(!classicRules)
@@ -635,6 +635,104 @@ it.each(formats)(
     expect(actor.marks.some(mark => mark.baseId === 'stat_stage_atk_up')).toBe(true)
   },
 )
+
+it.each(formats)(
+  'recomputes both targets when redirecting or replacing 气力 in $recipe.id',
+  async ({ recipe, classicRules }) => {
+    const { actor, target, cast } = await officialFixture(recipe, ['skill_qili', 'skill_paida'])
+    const use = cast(0)
+    use.setActualTarget(target)
+    expect(use.actualTarget).toBe(target)
+    expect(use.hitTarget).toBe(target)
+    use.setSkill(actor.skills[0], true)
+    expect(use.actualTarget).toBe(actor)
+    expect(use.hitTarget).toBe(classicRules ? target : undefined)
+    use.setSkill(actor.skills[1], true)
+    expect(use.actualTarget).toBe(target)
+    expect(use.hitTarget).toBe(target)
+  },
+)
+
+it.each(formats)(
+  'checks 灵巧 on the hit target but 回春 and 毒素 on the recipient in $recipe.id',
+  async ({ recipe, classicRules }) => {
+    const { battle, actor, target, cast, giveMark } = await officialFixture(recipe, ['skill_qili', 'skill_moguduci'])
+    vi.spyOn(battle, 'random').mockReturnValue(0)
+    actor.currentRage = 100
+    giveMark(actor, 'mark_ability_tiaotiaoshu')
+    giveMark(actor, 'mark_ability_dusu')
+    giveMark(actor, 'mark_emblem_huichun')
+    const self = cast(0)
+    battle.phaseManager.run(new SkillPhase(self))
+    expect(self.accuracy).toBe(100)
+    expect(actor.marks.some(mark => mark.baseId === 'mark_huichun')).toBe(true)
+    expect(actor.marks.some(mark => mark.baseId === 'mark_zhongdu')).toBe(false)
+    expect(target.marks.some(mark => mark.baseId === 'mark_zhongdu')).toBe(false)
+    giveMark(target, 'mark_ability_tiaotiaoshu')
+    const buff = cast(0)
+    battle.phaseManager.run(new SkillPhase(buff))
+    expect(buff.accuracy).toBe(classicRules ? 90 : 100)
+    const hostile = cast(1)
+    battle.phaseManager.run(new SkillPhase(hostile))
+    expect(hostile.accuracy).toBe(90)
+    expect(target.marks.some(mark => mark.baseId === 'mark_zhongdu')).toBe(true)
+  },
+)
+
+it.each(formats)('checks 音之网 and 绊倒 immunity on the defender in $recipe.id', async ({ recipe }) => {
+  const { battle, actor, target, cast, giveMark } = await officialFixture(recipe, ['skill_paida', 'skill_bandao'])
+  actor.currentRage = 100
+  vi.spyOn(battle, 'random').mockReturnValue(0)
+  const strike = (index: number) => {
+    const use = cast(index)
+    battle.phaseManager.run(new SkillPhase(use))
+    return use.hitResult
+  }
+  giveMark(actor, 'mark_emblem_zhongxin')
+  expect(strike(1)).toBe(true)
+  giveMark(target, 'mark_emblem_zhongxin')
+  const hp = target.currentHp
+  expect(strike(1)).toBe(false)
+  expect(target.currentHp).toBe(hp)
+  target.attributeSystem.updateBaseValue('evasion', 100)
+  giveMark(actor, 'mark_yinzhiwang')
+  expect(strike(0)).toBe(false)
+  giveMark(target, 'mark_yinzhiwang')
+  expect(strike(0)).toBe(true)
+})
+
+for (const heart of ['mark_wuzhezhixin', 'mark_renzhezhixin']) {
+  it.each(formats)(
+    `transfers the opponent's ${heart} only when 气力 hits them in $recipe.id`,
+    async ({ recipe, classicRules }) => {
+      const { battle, actor, target, cast, giveMark } = await officialFixture(recipe, ['skill_qili', 'skill_paida'])
+      const stacks = (pet: typeof actor) => pet.marks.find(mark => mark.baseId === heart)?.stack ?? 0
+      const use = (evasion: number) => {
+        target.attributeSystem.updateBaseValue('evasion', evasion)
+        const skill = cast(0)
+        battle.phaseManager.run(new SkillPhase(skill))
+        expect(skill.actualTarget).toBe(actor)
+        return skill.hitResult
+      }
+      actor.currentRage = 100
+      giveMark(target, heart)
+      expect(use(100)).toBe(!classicRules)
+      expect([stacks(actor), stacks(target)]).toEqual([0, 1])
+      expect(use(0)).toBe(true)
+      expect(actor.marks.some(mark => mark.baseId === 'stat_stage_atk_up')).toBe(true)
+      expect([stacks(actor), stacks(target)]).toEqual(classicRules ? [2, 0] : [0, 1])
+      if (!classicRules) {
+        const attack = cast(1)
+        attack.setSureHit(1)
+        battle.phaseManager.run(new SkillPhase(attack))
+      }
+      expect([stacks(actor), stacks(target)]).toEqual([2, 0])
+      // Self-buffs cannot send the caster's own heart back across the field.
+      expect(use(0)).toBe(true)
+      expect([stacks(actor), stacks(target)]).toEqual([2, 0])
+    },
+  )
+}
 
 it.each(formats)('uses the base evasion of every pet after restore in $recipe.id', async ({ recipe, classicRules }) => {
   const { battle, actor, target, cast } = await officialFixture(recipe, ['skill_paida', 'skill_qili'])

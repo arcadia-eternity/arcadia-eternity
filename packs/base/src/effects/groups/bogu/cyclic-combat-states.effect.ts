@@ -87,7 +87,7 @@ export class CyclicCombatStateEffects {
       effect_mark_evade_incoming_attacks_next_round_if_steady: {
         triggers: [EffectTrigger.AfterUseSkillCheck],
         when: conditions.all(
-          conditions.ownerIsSkillTarget,
+          conditions.ownerIsHitTarget,
           sourceMarkOnNextRound,
           hasSteady,
           contexts.skillUse.condition((_, uses) => uses.some(use => use.skill.base.category !== 'Status')),

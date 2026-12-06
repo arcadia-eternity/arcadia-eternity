@@ -16,7 +16,7 @@ import { effectGroup, type EffectLoadingContext } from '@arcadia-eternity/battle
 import { changeDamagePercent } from '../../shared/damage/damage-actions'
 import { requireMark } from '../../shared/marks/mark-queries'
 import { afterSkillCheck, onSkillHit } from '../../shared/skills/skill-events'
-import { actualSkillTarget, nonStatusSkillUse } from '../../shared/skills/skill-queries'
+import { nonStatusSkillUse } from '../../shared/skills/skill-queries'
 
 const typhoonIds = {
   6: 'mark_liujitaifeng',
@@ -42,7 +42,7 @@ const useTyphoon = contexts.skillUse.condition((_, casts) =>
   casts.some(cast => cast.skill.base.tags.includes('haikui_typhoon')),
 )
 const maxHpHeal = targets.ownerPet.first().map(pet => Math.floor(pet.stat.maxHp * 0.17))
-const targetWeight = actualSkillTarget.first().attribute('weight')
+const targetWeight = targets.skillTarget.first().attribute('weight')
 
 @effectGroup({ id: 'haixiaokui' })
 export class HaixiaokuiEffects {
@@ -75,7 +75,7 @@ export class HaixiaokuiEffects {
       effect_skill_deal_12_fixed_damage_if_typhoon_level_6: {
         triggers: [EffectTrigger.OnHit],
         when: withLevel(6),
-        apply: actualSkillTarget.apply(ops.dealDamage(12)),
+        apply: targets.skillTarget.apply(ops.dealDamage(12)),
       },
       effect_skill_increase_damage_50_percent_if_typhoon_level_8: {
         triggers: [EffectTrigger.OnBeforeCalculateDamage],
@@ -85,17 +85,17 @@ export class HaixiaokuiEffects {
       effect_skill_deal_19_fixed_damage_if_typhoon_level_8: {
         triggers: [EffectTrigger.OnHit],
         when: withLevel(8),
-        apply: actualSkillTarget.apply(ops.dealDamage(19)),
+        apply: targets.skillTarget.apply(ops.dealDamage(19)),
       },
       effect_skill_reduce_opponent_spe_1_stage_if_typhoon_level_10: {
         triggers: [EffectTrigger.BeforeHit],
         when: withLevel(10),
-        apply: actualSkillTarget.apply(ops.changeStatStage('spe', -1)),
+        apply: targets.skillTarget.apply(ops.changeStatStage('spe', -1)),
       },
       effect_skill_deal_26_fixed_damage_if_typhoon_level_10: {
         triggers: [EffectTrigger.OnHit],
         when: withLevel(10),
-        apply: actualSkillTarget.apply(ops.dealDamage(26)),
+        apply: targets.skillTarget.apply(ops.dealDamage(26)),
       },
       effect_skill_raise_spe_1_stage_if_typhoon_level_12: {
         triggers: [EffectTrigger.BeforeHit],
@@ -105,7 +105,7 @@ export class HaixiaokuiEffects {
       effect_skill_deal_34_fixed_damage_if_typhoon_level_12: {
         triggers: [EffectTrigger.OnHit],
         when: withLevel(12),
-        apply: actualSkillTarget.apply(ops.dealDamage(34)),
+        apply: targets.skillTarget.apply(ops.dealDamage(34)),
       },
       effect_skill_raise_priority_2_if_typhoon_level_14: {
         triggers: [EffectTrigger.BeforeSort],
@@ -115,18 +115,18 @@ export class HaixiaokuiEffects {
       effect_skill_deal_44_fixed_damage_if_typhoon_level_14: {
         triggers: [EffectTrigger.OnHit],
         when: withLevel(14),
-        apply: actualSkillTarget.apply(ops.dealDamage(44)),
+        apply: targets.skillTarget.apply(ops.dealDamage(44)),
       },
       effect_skill_deal_54_fixed_damage_if_typhoon_level_16_double_below_50kg: {
         triggers: [EffectTrigger.OnHit],
         when: withLevel(16),
-        apply: actualSkillTarget.apply(ops.dealDamage(targetWeight.map(weight => (weight < 50 ? 108 : 54)))),
+        apply: targets.skillTarget.apply(ops.dealDamage(targetWeight.map(weight => (weight < 50 ? 108 : 54)))),
       },
       effect_skill_deal_61_fixed_damage_and_refresh_typhoon_forecast_if_typhoon_level_18: {
         triggers: [EffectTrigger.OnHit],
         priority: -100,
         when: withLevel(18),
-        apply: actions.sequence(actualSkillTarget.apply(ops.dealDamage(61)), forecast),
+        apply: actions.sequence(targets.skillTarget.apply(ops.dealDamage(61)), forecast),
       },
       effect_skill_set_multihit_2_if_any_forecast_typhoon: afterSkillCheck(
         contexts.skillUse.apply(ops.setMultihit(2)),

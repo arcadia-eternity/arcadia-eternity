@@ -14,7 +14,7 @@ import { requireMark } from '../../shared/marks/mark-queries'
 import { addSkillPower, multiplySkillPower } from '../../shared/skills/power'
 import { previousMiss } from '../../shared/skills/previous-miss'
 import { afterSkillCheck, beforeSkillHit, onSkillHit } from '../../shared/skills/skill-events'
-import { actualSkillTarget, nonStatusSkillUse, skillHasTag } from '../../shared/skills/skill-queries'
+import { nonStatusSkillUse, skillHasTag } from '../../shared/skills/skill-queries'
 
 const HARDEN = 'mark_yinghua'
 const SURE_HIT = 'mark_bizhong'
@@ -53,7 +53,7 @@ export class MoumouEffects {
       },
       effect_skill_double_power_against_grass_water_desert_trait: multiplySkillPower(
         2,
-        actualSkillTarget.condition((_, pets) =>
+        targets.skillTarget.condition((_, pets) =>
           pets.some(
             ({ element }) => element === 'Grass' || element === 'Water' || element === 'Desert' || element === 'Trait',
           ),

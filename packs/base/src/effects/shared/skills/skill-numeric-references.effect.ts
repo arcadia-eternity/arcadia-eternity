@@ -11,7 +11,7 @@ export class SkillNumericReferencesGeneratedEffects {
       effect_ability_physical_evasion_boost_5_percent: {
         triggers: [EffectTrigger.AfterUseSkillCheck],
         priority: 0,
-        when: conditions.all(conditions.ownerIsSkillTarget, skillCategory('Physical')),
+        when: conditions.all(conditions.ownerIsHitTarget, skillCategory('Physical')),
         apply: actions.sequence(contexts.skillUse.property('evasion').apply(ops.add(5))),
       },
       effect_ability_reduce_climax_skill_rage_cost_5: {

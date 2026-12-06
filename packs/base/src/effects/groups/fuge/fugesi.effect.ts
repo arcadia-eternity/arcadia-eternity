@@ -10,7 +10,6 @@ import {
 } from '@arcadia-eternity/battle/authoring'
 import { effectGroup, type EffectLoadingContext } from '@arcadia-eternity/battle/effect-loading'
 import { ownerHasActiveMark, requireMark } from '../../shared/marks/mark-queries'
-import { actualSkillTarget } from '../../shared/skills/skill-queries'
 import { chanceToChangeStage } from '../../shared/stat-stages/chance-on-hit'
 
 const poison = 'mark_zhongdu'
@@ -27,7 +26,7 @@ export class FugesiEffects {
     const usingStatusSkill = conditions.all(selfUsesSkill, statusSkill)
     const hitsPoisonedTarget = conditions.all(
       selfUsesSkill,
-      actualSkillTarget
+      targets.skillTarget
         .flatMap(pet => pet.marks)
         .where(mark => mark.baseId === poison && mark.isActive)
         .condition(checks.exists()),
@@ -42,7 +41,7 @@ export class FugesiEffects {
         triggers: [EffectTrigger.OnHit],
         priority: 0,
         when: conditions.all(usingStatusSkill, conditions.not(conditions.ownerIsSkillTarget), conditions.chance(50)),
-        apply: actualSkillTarget.apply(ops.addMark(poisonMark)),
+        apply: targets.skillTarget.apply(ops.addMark(poisonMark)),
       },
       effect_emblem_add_self_huichun_50_percent_on_self_status_skill_hit: {
         triggers: [EffectTrigger.OnHit],
@@ -97,7 +96,7 @@ export class FugesiEffects {
         priority: 0,
         parameters: { chance: additionalStageChance },
         when: conditions.all(selfUsesSkill, conditions.chance(additionalStageChance)),
-        apply: actualSkillTarget.apply(ops.changeStatStage('spa', -1)),
+        apply: targets.skillTarget.apply(ops.changeStatStage('spa', -1)),
       },
       effect_skill_raise_spd_1_stage_50_percent: chanceToChangeStage(targets.ownerPet, 'spd', 1, additionalStageChance),
     })

@@ -315,6 +315,10 @@ it('projects damage results and preserves native healing after production minifi
       return [sdk.defineCodeEffect({id:id('heal'),sourceKind:'skill',triggers:[sdk.EffectTrigger.OnDamage,sdk.EffectTrigger.SkillUseEnd],apply(ctx){
         const pet=ctx.read(sdk.targets.ownerPet.first());if(!(pet instanceof sdk.Pet))throw Error('domain class identity');
         if(ctx.trigger===sdk.EffectTrigger.SkillUseEnd){
+          if(ctx.read(sdk.targets.skillActor.first())?.id!==ctx.parent.pet.id ||
+             ctx.read(sdk.targets.skillTarget.first())?.id!==ctx.parent.actualTarget.id ||
+             ctx.read(sdk.targets.hitTarget.first())?.id!==ctx.parent.hitTarget.id)
+            throw Error('inconsistent skill targets');
           const summary=ctx.parent.damageSummary;
           if(summary.hits.length!==1 || summary.hits[0].hpLoss!==summary.totalHpLoss || summary.totalHpLoss<=0)
             throw Error('invalid skill damage summary');

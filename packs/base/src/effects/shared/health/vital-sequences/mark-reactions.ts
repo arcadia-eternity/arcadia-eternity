@@ -14,7 +14,7 @@ import { atLeast } from '../../attributes/number-conditions'
 import { ownerPetValues } from '../../attributes/pet-values'
 import { damageHpLoss } from '../../damage/damage-result'
 import { specialDamage } from '../../damage/damage-conditions'
-import { targetHasMark } from '../../marks/mark-queries'
+import { opponentHasMark } from '../../marks/mark-queries'
 
 export function buildMarkReactions() {
   return defineEffects({
@@ -23,7 +23,7 @@ export function buildMarkReactions() {
       priority: 0,
       when: conditions.selfBeDamaged,
       apply: contexts.damage.apply(
-        ops.replaceDamageWithHeal(values.choose(targetHasMark('mark_kuihuazhongzi'), 0.5, 0.25), 1),
+        ops.replaceDamageWithHeal(values.choose(opponentHasMark('mark_kuihuazhongzi'), 0.5, 0.25), 1),
       ),
     },
     effect_mark_absorb_hp_to_opponent: {

@@ -15,7 +15,7 @@ import { effectGroup, type EffectLoadingContext } from '@arcadia-eternity/battle
 import { changeDamageAmount, changeDamagePercent } from '../../shared/damage/damage-actions'
 import { nonEffectStrikeDamage, skillDamageBonus } from '../../shared/damage/damage-conditions'
 import { ownerHasActiveMark, requireMark } from '../../shared/marks/mark-queries'
-import { actualSkillTarget, nonStatusSkillUse } from '../../shared/skills/skill-queries'
+import { nonStatusSkillUse } from '../../shared/skills/skill-queries'
 
 const PIGMENT = 'mark_ranliao'
 const INSPIRATION = 'mark_linggan'
@@ -24,7 +24,7 @@ const CLIMAX = 'skill_dazhanhongtu'
 const stageStats = ['atk', 'def', 'spa', 'spd', 'spe'] as const
 
 function copyRandomPositiveStages(count: 1 | 2): Action {
-  const candidates = actualSkillTarget
+  const candidates = targets.skillTarget
     .flatMap(pet => pet.marks)
     .flatMap(mark => {
       if (
@@ -66,7 +66,7 @@ export class ShenbimaliangEffects {
     const onHit = (condition?: Condition) => (condition ? conditions.all(selfHit, condition) : selfHit)
     const applyPigment = ownerPet.apply(ops.addMark(pigment))
     const applyInspiration = ownerPet.apply(ops.addMark(inspiration))
-    const opponentIsTarget = actualSkillTarget.condition((ctx, pets) =>
+    const opponentIsTarget = targets.skillTarget.condition((ctx, pets) =>
       pets.some(pet => pet.id !== ctx.read(ownerPet.first())?.id),
     )
     const ownerStatuses = ownerMarks
@@ -112,7 +112,7 @@ export class ShenbimaliangEffects {
         when: onHit(hasPigment),
         apply: ctx => {
           for (const mark of ctx.read(ownerStatuses)) {
-            actualSkillTarget.apply(
+            targets.skillTarget.apply(
               ops.addMark(selectFrom([mark.base]).first(), {
                 stack: 1,
                 duration: mark.duration,
@@ -140,7 +140,7 @@ export class ShenbimaliangEffects {
       effect_skill_reduce_target_def_1_stage_if_linggan: {
         triggers: [EffectTrigger.BeforeHit],
         when: onHit(hasInspiration),
-        apply: actualSkillTarget.apply(ops.changeStatStage('def', -1)),
+        apply: targets.skillTarget.apply(ops.changeStatStage('def', -1)),
       },
       effect_skill_add_mark_self_xunihudun_if_linggan: {
         triggers: [EffectTrigger.OnHit],
@@ -150,7 +150,7 @@ export class ShenbimaliangEffects {
       effect_skill_add_mark_target_qiangliliuxue_if_linggan: {
         triggers: [EffectTrigger.OnHit],
         when: onHit(hasInspiration),
-        apply: actualSkillTarget.apply(ops.addMark(strongBleed)),
+        apply: targets.skillTarget.apply(ops.addMark(strongBleed)),
       },
       effect_skill_add_mark_self_qianglifenshen_if_ranliao_and_linggan: {
         triggers: [EffectTrigger.OnHit],
@@ -175,7 +175,7 @@ export class ShenbimaliangEffects {
         triggers: [EffectTrigger.AfterUseSkillCheck],
         when: conditions.all(
           conditions.markInCountingRound,
-          conditions.ownerIsSkillTarget,
+          conditions.ownerIsHitTarget,
           conditions.not(conditions.ownerUsesSkill),
           nonStatusSkillUse,
         ),
