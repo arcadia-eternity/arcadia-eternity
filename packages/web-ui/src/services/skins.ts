@@ -39,6 +39,21 @@ export function skinsForCatalog(content?: object | null) {
   return [...packs.values()]
 }
 export const installedSkins = computed(() => skinsForCatalog(activeMediaCatalog()))
+
+export function skinsForSpecies(speciesId: string, { includeForms = false } = {}) {
+  const options: { skin: InstalledSkin; bundled?: boolean }[] = []
+  for (const { skins, bundled } of installedSkins.value) {
+    for (const skin of skins) {
+      if (skin.species === speciesId) options.push({ skin, bundled })
+      else if (includeForms && skin.forms?.[speciesId]) {
+        const form = skinForForm(skin, speciesId)
+        if (form) options.push({ skin: form, bundled })
+      }
+    }
+  }
+  return options
+}
+
 export type ResolvedSkinMaterial = { pack: SkinRelease; urls: Record<string, string> }
 export function registerEnvironmentSkins(content: object, name: string, materials: ResolvedSkinMaterial[]) {
   const entries: Installation[] = []

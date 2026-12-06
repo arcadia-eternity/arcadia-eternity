@@ -1,16 +1,12 @@
 <script setup lang="ts">
 import { computed } from 'vue'
 import type { PetSchemaType, SpeciesSchemaType } from '@arcadia-eternity/schema'
-import { installedSkins, showSkins, skinError } from '@/services/skins'
+import { skinsForSpecies, showSkins, skinError } from '@/services/skins'
 import SkinPreview from './SkinPreview.vue'
 import PetIcon from '../PetIcon.vue'
 const props = defineProps<{ pet: PetSchemaType; species?: SpeciesSchemaType }>()
 const emit = defineEmits<{ select: [key?: string] }>()
-const options = computed(() =>
-  installedSkins.value.flatMap(pack =>
-    pack.skins.filter(skin => skin.species === props.pet.species).map(skin => ({ skin, bundled: pack.bundled })),
-  ),
-)
+const options = computed(() => skinsForSpecies(props.pet.species))
 const selected = computed(() => options.value.find(({ skin }) => skin.key === props.pet.skinId)?.skin)
 </script>
 <template>

@@ -14,40 +14,35 @@
       </div>
 
       <!-- 精灵详情 -->
-      <div v-else-if="species" class="grid items-start gap-4 lg:grid-cols-[18rem_minmax(0,1fr)]">
+      <div v-else-if="species" class="grid items-start gap-4 lg:grid-cols-[22rem_minmax(0,1fr)]">
         <!-- 精灵头部信息 -->
-        <div class="rounded-lg border border-teal-200 bg-teal-50 p-5 lg:sticky lg:top-4">
-          <div class="flex flex-col items-center gap-4">
-            <!-- 精灵图标 -->
-            <div class="flex-shrink-0">
-              <ResourceImage
-                :src="resolveSpeciesPortraitUrl(species)"
-                class="w-32 h-32 object-contain"
-                :alt="getSpeciesName()"
-              />
-            </div>
-
-            <!-- 基本信息 -->
-            <div class="min-w-0 text-center">
-              <h1 class="text-3xl font-bold text-gray-800 mb-2">
-                {{ getSpeciesName() }}
-              </h1>
-              <div class="flex items-center justify-center md:justify-start space-x-4 mb-4">
-                <ElementIcon :element="species.element" class="w-8 h-8" />
-                <span class="text-gray-600">{{ getElementName() }}</span>
-              </div>
-              <div class="text-gray-500 text-sm">#{{ String(species.num).padStart(3, '0') }}</div>
-              <ContentDescription
-                class="mt-3 text-sm leading-relaxed text-slate-700 empty:hidden"
-                namespace="species"
-                :content-id="species.id"
-                :context="{ species }"
-                :fallback="
-                  i18next.t(`${species.id}.description`, { ns: 'species', nsSeparator: false, defaultValue: '' })
-                "
-              />
-            </div>
+        <div class="min-w-0 space-y-3 rounded-lg border border-teal-200 bg-teal-50 p-4 lg:sticky lg:top-4">
+          <div class="flex flex-wrap items-center gap-2">
+            <h1 class="text-2xl font-bold text-gray-800">{{ getSpeciesName() }}</h1>
+            <span class="text-sm text-gray-500">#{{ String(species.num).padStart(3, '0') }}</span>
+            <span class="ml-auto inline-flex items-center gap-1 text-gray-600">
+              <ElementIcon :element="species.element" class="size-6" />
+              {{ getElementName() }}
+            </span>
           </div>
+          <label v-if="skinOptions.length" class="flex items-center gap-3 text-sm text-slate-700">
+            皮肤
+            <select
+              v-model="skinKey"
+              class="min-w-0 flex-1 rounded-md border border-teal-200 bg-white px-2 py-2 focus:outline-teal-600"
+            >
+              <option value="">默认皮肤</option>
+              <option v-for="{ skin } in skinOptions" :key="skin.key" :value="skin.key">{{ skin.name }}</option>
+            </select>
+          </label>
+          <SkinPreview :species="species" :skin="previewSkin" />
+          <ContentDescription
+            class="text-sm leading-relaxed text-slate-700 empty:hidden"
+            namespace="species"
+            :content-id="species.id"
+            :context="{ species }"
+            :fallback="i18next.t(`${species.id}.description`, { ns: 'species', nsSeparator: false, defaultValue: '' })"
+          />
         </div>
 
         <div class="min-w-0 space-y-4">
@@ -215,12 +210,12 @@
 import DexBackLink from './DexBackLink.vue'
 import ContentDescription from '@/components/ContentDescription'
 import { gameplayName } from '@/i18n/environment'
-import { ref, computed, onMounted } from 'vue'
+import { ref, computed, onMounted, watch } from 'vue'
 import { useRoute } from 'vue-router'
 import { useGameDataStore } from '@/stores/gameData'
 import { useTranslation } from 'i18next-vue'
-import ResourceImage from '@/components/ResourceImage.vue'
-import { resolveSpeciesPortraitUrl } from '@/utils/resourceResolver'
+import SkinPreview from '@/components/team/SkinPreview.vue'
+import { skinsForSpecies } from '@/services/skins'
 import ElementIcon from '@/components/battle/ElementIcon.vue'
 import { ChevronRightIcon } from '@heroicons/vue/24/outline'
 
@@ -234,6 +229,12 @@ const error = ref<string | null>(null)
 const species = computed(() => {
   const id = route.params.id as string
   return gameDataStore.species.byId[id] || null
+})
+const skinKey = ref('')
+const skinOptions = computed(() => (species.value ? skinsForSpecies(species.value.id, { includeForms: true }) : []))
+const previewSkin = computed(() => skinOptions.value.find(({ skin }) => skin.key === skinKey.value)?.skin)
+watch(species, () => {
+  skinKey.value = ''
 })
 
 function getSpeciesName(): string {

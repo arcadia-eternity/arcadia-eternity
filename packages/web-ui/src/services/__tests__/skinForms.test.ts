@@ -2,7 +2,14 @@ import { expect, it, vi } from 'vitest'
 import { SkinDefinitionSchema, SkinReleaseSchema, skinResourceIds } from '@arcadia-eternity/schema'
 import { setServerContentText } from '@/i18n/serverContent'
 import { mergeAppearance } from '@/utils/resourceResolver'
-import { registerEnvironmentSkins, selectedSkin, showSkins, skinForForm, type InstalledSkin } from '../skins'
+import {
+  registerEnvironmentSkins,
+  selectedSkin,
+  showSkins,
+  skinForForm,
+  skinsForSpecies,
+  type InstalledSkin,
+} from '../skins'
 import { createMediaPreloader } from '../environmentMedia'
 
 const base: InstalledSkin = {
@@ -127,6 +134,9 @@ it.each([false, true])(
       )
       showSkins.value = false
       expect(selectedSkin('flower', base.key, base.species)).toBeUndefined()
+      expect(skinsForSpecies('flower')).toEqual([])
+      expect(skinsForSpecies('flower', { includeForms: true })).toEqual([{ skin: active, bundled: true }])
+      expect(skinsForSpecies('fruit', { includeForms: true })[0]?.skin.cry).toBe(normal?.cry)
     } finally {
       showSkins.value = true
       preloader.stop()
