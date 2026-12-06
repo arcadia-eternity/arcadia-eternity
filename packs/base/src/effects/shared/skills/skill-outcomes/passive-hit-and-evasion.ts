@@ -4,7 +4,7 @@ import { below } from '../../attributes/number-conditions'
 import { ownerPetValues } from '../../attributes/pet-values'
 import { fieldHasMark, opponentHasMark, ownerHasMark } from '../../marks/mark-queries'
 import { afterSkillCheck } from '../skill-events'
-import { skillCategory, skillElement } from '../skill-queries'
+import { ownerIsEvasionTarget, skillCategory, skillElement } from '../skill-queries'
 
 export function buildPassiveHitAndEvasion() {
   return defineEffects({
@@ -79,7 +79,7 @@ export function buildPassiveHitAndEvasion() {
     effect_mark_evade: {
       triggers: [EffectTrigger.AfterUseSkillCheck],
       priority: 0,
-      when: conditions.all(conditions.skillActorDiffersFromOwner, conditions.ownerIsSkillTarget),
+      when: conditions.all(conditions.skillActorDiffersFromOwner, ownerIsEvasionTarget),
       apply: contexts.skillUse.apply(ops.setSureMiss(-1)),
     },
     effect_mark_evade_physical_attacks: {
@@ -103,7 +103,7 @@ export function buildPassiveHitAndEvasion() {
       triggers: [EffectTrigger.AfterUseSkillCheck],
       priority: 0,
       consumesStacks: 1,
-      when: conditions.all(conditions.skillActorDiffersFromOwner, conditions.ownerIsSkillTarget),
+      when: conditions.all(conditions.skillActorDiffersFromOwner, ownerIsEvasionTarget),
       apply: contexts.skillUse.apply(ops.setSureMiss(-1)),
     },
     effect_mark_evasion_special_attacks: {

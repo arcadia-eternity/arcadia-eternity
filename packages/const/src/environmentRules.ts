@@ -94,6 +94,10 @@ export const EnvironmentRulesSchema = z
           .strict()
           .optional(),
         allowFaintSwitch: z.boolean().optional(),
+        multiplicativeDamageBonuses: z.boolean().optional(),
+        selfStatusUsesOpponentEvasion: z.boolean().optional(),
+        baseEvasion: z.number().min(0).max(100).optional(),
+        combineMultihitPower: z.boolean().optional(),
         simultaneousSwitchSkills: z.boolean().optional(),
         timer: z
           .object({
@@ -172,8 +176,19 @@ export type EnvironmentRules = z.infer<typeof EnvironmentRulesSchema>
 
 /** Only declared settings override the launcher's options. Each group inherits as a unit. */
 export function resolveEnvironmentBattleOptions(rules?: Pick<EnvironmentRules, 'mechanics'>) {
-  const { timer, teamSelection } = rules?.mechanics ?? {}
+  const {
+    timer,
+    teamSelection,
+    multiplicativeDamageBonuses,
+    selfStatusUsesOpponentEvasion,
+    baseEvasion,
+    combineMultihitPower,
+  } = rules?.mechanics ?? {}
   return {
+    ...(multiplicativeDamageBonuses !== undefined && { multiplicativeDamageBonuses }),
+    ...(selfStatusUsesOpponentEvasion !== undefined && { selfStatusUsesOpponentEvasion }),
+    ...(baseEvasion !== undefined && { baseEvasion }),
+    ...(combineMultihitPower !== undefined && { combineMultihitPower }),
     ...(rules?.mechanics?.simultaneousSwitchSkills && { simultaneousSwitchSkills: true }),
     ...(timer && { timerConfig: { ...DEFAULT_TIMER_CONFIG, ...timer } }),
     ...(teamSelection && {

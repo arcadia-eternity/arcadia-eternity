@@ -151,6 +151,8 @@ export class UseSkillContext extends Context {
   available: boolean = true
 
   actualTarget?: Pet = undefined
+  /** The opponent may contest a self buff without becoming its recipient. */
+  evasionTarget?: Pet
   readonly followUpCasts: TriggeredSkillCast[] = []
   private targetOverride?: Pet
   hitResult: boolean = false
@@ -224,7 +226,17 @@ export class UseSkillContext extends Context {
       this.triggered?.target ??
       this.targetOverride ??
       (this.skill.target === AttackTargetOpinion.opponent ? this.battle.getOpponent(this.origin).activePet : this.pet)
-    this.evasion = this.actualTarget.stat.evasion
+    const selfStatus =
+      this.category === Category.Status &&
+      this.skill.target === AttackTargetOpinion.self &&
+      this.actualTarget === this.pet
+    this.evasionTarget = this.actualTarget
+    if (selfStatus) {
+      this.evasionTarget = this.battle.selfStatusUsesOpponentEvasion
+        ? this.battle.getOpponent(this.origin).activePet
+        : undefined
+    }
+    this.evasion = this.evasionTarget?.stat.evasion ?? 0
   }
 
   updateMultihitResult() {
@@ -246,9 +258,10 @@ export class UseSkillContext extends Context {
     else if (this.skillSureHit) this.hitResult = true
     else {
       const chance = finiteMagnitude((this.accuracy / 100) * (this.petAccuracy / 100), 'hit probability')
-      const adjusted = this.actualTarget === this.skill.owner ? chance : chance * ((100 - this.evasion) / 100)
+      const adjusted =
+        !this.evasionTarget || this.evasionTarget === this.skill.owner ? chance : chance * ((100 - this.evasion) / 100)
       finiteMagnitude(adjusted, 'evasion-adjusted hit probability')
-      this.hitResult = this.battle.random() <= adjusted
+      this.hitResult = this.battle.random() <= adjusted && adjusted > 0
     }
   }
 

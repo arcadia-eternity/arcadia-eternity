@@ -1,3 +1,4 @@
+import { ownerIsEvasionTarget } from '../skills/skill-queries'
 import {
   defineEffects,
   conditions,
@@ -41,7 +42,7 @@ export function buildPassiveStages() {
     effect_ability_raise_spe_1_stage_when_dodge: {
       triggers: [EffectTrigger.OnMiss],
       priority: 0,
-      when: conditions.ownerIsSkillTarget,
+      when: ownerIsEvasionTarget,
       apply: targets.ownerPet.apply(ops.changeStatStage('spe', 1)),
     },
     effect_emblem_add_1_spd_stage_to_baonuan_20_percent: extraSpecialDefenseStage('skill_baonuan'),

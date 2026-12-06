@@ -14,7 +14,7 @@ import { physicalOrSpecialDamage } from '../../shared/damage/damage-conditions'
 import { markOnHit } from '../../shared/marks/apply-mark'
 import { activeOpponentMarks, requireMark, sourceMarkOnNextRound } from '../../shared/marks/mark-queries'
 import { onSkillHit } from '../../shared/skills/skill-events'
-import { afterOpponentSkill } from '../../shared/skills/skill-queries'
+import { ownerIsEvasionTarget, afterOpponentSkill } from '../../shared/skills/skill-queries'
 
 const TERROR = 'mark_kongju'
 const SILENCE = 'mark_chenmo'
@@ -186,7 +186,7 @@ export class FeideEffects {
       effect_mark_set_owner_rage_100_on_dodge: {
         triggers: [EffectTrigger.OnMiss],
         priority: 0,
-        when: conditions.all(conditions.ownerIsActive, conditions.ownerIsSkillTarget),
+        when: conditions.all(conditions.ownerIsActive, ownerIsEvasionTarget),
         apply: ownerPet.apply(ops.setRage(100)),
       },
     })

@@ -7,11 +7,11 @@ import {
   values,
 } from '@arcadia-eternity/battle/authoring'
 import { airStacks } from '../../../groups/anke/air'
-import { above, below, equalTo } from '../../attributes/number-conditions'
+import { below, equalTo } from '../../attributes/number-conditions'
 import { opponentActiveValues, ownerPetValues } from '../../attributes/pet-values'
-import { opponentHasMark, ownerHasMark, ownerMarksById } from '../../marks/mark-queries'
+import { opponentHasMark, ownerHasMark } from '../../marks/mark-queries'
 import { repeatBonus, repeatedUse } from '../../skills/consecutive-uses'
-import { afterOpponentSkill } from '../../skills/skill-queries'
+import { afterOpponentSkill, combineMultihitPower } from '../../skills/skill-queries'
 import { changeDamageAmount, changeDamagePercent } from '../damage-actions'
 
 export function buildSkillModifiers() {
@@ -81,7 +81,7 @@ export function buildSkillModifiers() {
         conditions.selfUsesSkill,
         equalTo(contexts.damageSkill.select(event => event.hits).first(), 3),
       ),
-      apply: changeDamageAmount(25),
+      apply: changeDamageAmount(values.choose(combineMultihitPower, 70, 25)),
     },
     effect_skill_add_fixed_damage_50: {
       triggers: [EffectTrigger.OnBeforeCalculateDamage],
@@ -208,21 +208,6 @@ export function buildSkillModifiers() {
       priority: 0,
       when: conditions.selfUsesSkill,
       apply: changeDamageAmount(opponentActiveValues.maxHpDividedBy(8)),
-    },
-    effect_skill_fixed_damage_with_qianggong_stack_if_atk_over_500: {
-      triggers: [EffectTrigger.OnBeforeCalculateDamage],
-      priority: 0,
-      when: conditions.all(
-        conditions.selfUsesSkill,
-        above(ownerPetValues.stat('atk'), 500),
-        ownerHasMark('mark_qianggong'),
-      ),
-      apply: changeDamageAmount(
-        ownerMarksById('mark_qianggong')
-          .select(mark => mark.stack)
-          .first()
-          .map(n => Math.floor(n * 35)),
-      ),
     },
     effect_skill_reduce_damage_on_consecutive_hits_10_percent_max_2: {
       triggers: [EffectTrigger.OnBeforeCalculateDamage],

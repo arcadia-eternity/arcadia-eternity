@@ -61,7 +61,7 @@ export async function runBattle(
       id => content.getMark(id as baseMarkId),
     )
   }
-  const { timerConfig, teamSelection, simultaneousSwitchSkills } = resolveEnvironmentBattleOptions(rules)
+  const { timerConfig, teamSelection, ...battleMechanics } = resolveEnvironmentBattleOptions(rules)
   const battleOptions = {
     rngSeed: spec.seed,
     showHidden: true,
@@ -69,7 +69,7 @@ export async function runBattle(
     matchups: rules.matchups,
     individualValueMax: resolveEnvironmentMechanics(rules).individualValues.max,
     enhancementActive: rules.mechanics?.enhancement?.mode === 'active',
-    simultaneousSwitchSkills,
+    ...battleMechanics,
     allowFaintSwitch: resolveEnvironmentMechanics(rules).allowFaintSwitch,
     timerConfig: timerConfig ?? { enabled: false },
   }

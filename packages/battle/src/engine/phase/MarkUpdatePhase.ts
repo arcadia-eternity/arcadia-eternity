@@ -109,7 +109,7 @@ export class MarkUpdatePhase extends SynchronousPhase<TurnContext> {
     const crit = formula.sureCrit || battle.random() * 100 < attacker.stat.critRate
     const hit = calculateSkillDamage(battle, attacker, target, {
       ...formula,
-      power,
+      power: power * (formula.combinedHits ?? 1),
       crit,
       stabMultiplier: 1.5,
       critMultiplier: 2,
@@ -125,7 +125,7 @@ export class MarkUpdatePhase extends SynchronousPhase<TurnContext> {
         skillCategory: formula.category,
         skillElement: formula.element,
         skillTags: formula.tags,
-        hitCount: 1,
+        hitCount: formula.combinedHits ?? 1,
         executorId: holder.id,
         holderId: holder.id,
         trigger: 'deferred',

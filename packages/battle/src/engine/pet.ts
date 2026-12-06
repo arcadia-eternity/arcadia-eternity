@@ -163,7 +163,7 @@ export class Pet implements OwnedEntity, Instance {
         base = this.baseCritRate
         break
       case 'evasion':
-        base = 0
+        base = this.owner?.battle?.baseEvasion ?? 0
         break
       case 'ragePerTurn':
         base = RAGE_PER_TURN

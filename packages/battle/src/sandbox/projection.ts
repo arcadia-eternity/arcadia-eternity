@@ -5,6 +5,7 @@ export const domainFields = [
   'player',
   'options',
   'individualValueMax',
+  'combineMultihitPower',
   'originalSpecies',
   'id',
   'baseId',

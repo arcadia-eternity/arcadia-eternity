@@ -484,3 +484,18 @@ test('battle clocks and team selection are independent environment rules and con
       code: 'ENVIRONMENT_RULES_INVALID',
     })
 })
+
+test('base evasion and combined multihit power are independent portable rules', () => {
+  const rule = mechanics => ({ schemaVersion: 2, mechanics })
+  for (const mechanics of [
+    { baseEvasion: 0 },
+    { baseEvasion: 5 },
+    { combineMultihitPower: true },
+    { combineMultihitPower: false },
+  ]) {
+    assert.deepEqual(validateEnvironmentRules(rule(mechanics)), rule(mechanics))
+  }
+  for (const mechanics of [{ baseEvasion: -1 }, { baseEvasion: 101 }, { combineMultihitPower: 1 }]) {
+    assert.throws(() => validateEnvironmentRules(rule(mechanics)), { code: 'ENVIRONMENT_RULES_INVALID' })
+  }
+})

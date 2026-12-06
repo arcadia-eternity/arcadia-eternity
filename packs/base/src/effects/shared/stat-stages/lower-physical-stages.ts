@@ -1,4 +1,5 @@
-import { defineEffects, ops, targets } from '@arcadia-eternity/battle/authoring'
+import { combineMultihitPower } from '../skills/skill-queries'
+import { conditions, defineEffects, numberParam, ops, targets, values } from '@arcadia-eternity/battle/authoring'
 import { EffectTrigger } from '@arcadia-eternity/const'
 import { below } from '../attributes/number-conditions'
 import { opponentActiveValues } from '../attributes/pet-values'
@@ -8,7 +9,15 @@ import { chanceToChangeStage } from './chance-on-hit'
 import { directSkillUse, stageProbabilities } from './probabilities'
 
 export function buildLowerPhysicalStages() {
+  const perHit = numberParam({ default: 15, tags: ['skill_effect_probability'] })
+  const combined = numberParam({ default: 50, tags: ['skill_effect_probability'] })
   return defineEffects({
+    effect_skill_reduce_opponent_def_1_stage_15_per_hit_or_50_combined: {
+      triggers: [EffectTrigger.BeforeHit],
+      parameters: { perHit, combined },
+      when: conditions.all(directSkillUse, conditions.chance(values.choose(combineMultihitPower, combined, perHit))),
+      apply: targets.opponentActive.apply(ops.changeStatStage('def', -1)),
+    },
     effect_skill_reduce_opponent_atk_1_stage: {
       priority: 0,
       triggers: [EffectTrigger.BeforeHit],

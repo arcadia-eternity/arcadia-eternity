@@ -231,6 +231,8 @@ export declare const conditions: {
   readonly sourceOwnsEvent: Condition
   /** Source pet is the actual target of a skill event or the victim of a confirmed defeat. */
   readonly ownerIsSkillTarget: Condition
+  /** Pet whose evasion is checked, including reactions to a missed cast. */
+  readonly ownerIsEvasionTarget: Condition
   /** Source pet is the incoming pet of the direct switch context. */
   readonly ownerSwitchesIn: Condition
   /** Source pet is the outgoing pet of the direct switch context. */

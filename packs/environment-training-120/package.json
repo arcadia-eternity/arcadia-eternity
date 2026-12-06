@@ -11,11 +11,15 @@
   "arcadiaEnvironment": {
     "schemaVersion": 2,
     "id": "training-120",
-    "name": "120 资质 · 神魔化与二代",
+    "name": "120 资质 · 原作复刻",
     "sources": [],
     "rules": {
       "schemaVersion": 2,
       "mechanics": {
+        "multiplicativeDamageBonuses": true,
+        "selfStatusUsesOpponentEvasion": true,
+        "baseEvasion": 5,
+        "combineMultihitPower": true,
         "individualValues": {
           "max": 120
         },

@@ -109,7 +109,7 @@
   multihit: [3, 4]
   tags: []
   effect:
-    - effect_skill_reduce_opponent_def_1_stage_15_percent
+    - effect_skill_reduce_opponent_def_1_stage_15_per_hit_or_50_combined
 - id: skill_yinbopingzhang
   element: Normal
   category: Status

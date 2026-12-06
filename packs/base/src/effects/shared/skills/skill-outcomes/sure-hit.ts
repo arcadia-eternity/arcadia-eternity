@@ -10,10 +10,6 @@ export function buildSureHit() {
       contexts.skillUse.apply(ops.setSureHit(2)),
       atMost(ownerPetValues.hp, ownerPetValues.maxHpDividedBy(4)),
     ),
-    effect_skill_sure_hit_if_atk_over_500: afterSkillCheck(
-      contexts.skillUse.apply(ops.setSureHit(2)),
-      above(ownerPetValues.stat('atk'), 500),
-    ),
     effect_skill_sure_hit_if_first: afterSkillCheck(
       contexts.skillUse.apply(ops.setSureHit(2)),
       conditions.firstSkillThisTurn,

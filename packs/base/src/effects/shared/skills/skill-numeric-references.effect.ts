@@ -1,6 +1,5 @@
 import { effectGroup } from '@arcadia-eternity/battle/effect-loading'
 import { above } from '../attributes/number-conditions'
-import { ownerPetValues } from '../attributes/pet-values'
 import { fieldHasMark, ownerHasMark } from '../marks/mark-queries'
 import { skillCategory, skillElement } from './skill-queries'
 // Reviewed native behavior; edit this TypeScript source directly.
@@ -47,12 +46,6 @@ export class SkillNumericReferencesGeneratedEffects {
         triggers: [EffectTrigger.BeforeSort],
         priority: 0,
         when: conditions.all(conditions.selfUsesSkill, ownerHasMark('mark_aideminyi')),
-        apply: actions.sequence(contexts.skillUse.property('priority').apply(ops.add(1))),
-      },
-      effect_skill_priority_plus_1_if_atk_over_500: {
-        triggers: [EffectTrigger.BeforeSort],
-        priority: 0,
-        when: conditions.all(conditions.selfUsesSkill, above(ownerPetValues.stat('atk'), 500)),
         apply: actions.sequence(contexts.skillUse.property('priority').apply(ops.add(1))),
       },
       effect_skill_priority_plus_2_if_has_mark_chaojipenti: {

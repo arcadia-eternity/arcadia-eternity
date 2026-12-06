@@ -1,5 +1,11 @@
 import {
   AIPlayer,
+  AddMarkContext,
+  EffectContext,
+  addMark,
+  DamageContext,
+  DamageType,
+  dealDamage,
   AttackTargetOpinion,
   SkillPhase,
   TurnContext,
@@ -18,6 +24,9 @@ import {
 import { LocalBattleSystem } from '@arcadia-eternity/battle/host'
 import { createOfficialContent, type OfficialPrototypeData } from '@arcadia-eternity/data-pack-base/effects'
 import { afterEach, beforeAll, beforeEach, expect, it, vi } from 'vitest'
+import { EnvironmentRulesSchema, resolveEnvironmentBattleOptions } from '@arcadia-eternity/const'
+import classic from '../../../../packs/environment-training-120/package.json'
+import standard from '../../../../packs/environment-default/package.json'
 import input from '../fixtures/official-switch.input.json'
 import { loadBasePrototypeData } from './base-metadata'
 
@@ -414,9 +423,9 @@ it.each([
 )
 
 it.each([
-  { hpEffort: 12, maxHp: 575, power: 70, damage: 82 },
-  { hpEffort: 16, maxHp: 576, power: 70, damage: 82 },
-  { hpEffort: 252, maxHp: 632, power: 126, damage: 148 },
+  { hpEffort: 112, maxHp: 599, power: 70, damage: 82 },
+  { hpEffort: 120, maxHp: 600, power: 70, damage: 82 },
+  { hpEffort: 252, maxHp: 632, power: 102, damage: 121 },
 ])(
   'Frozen Gas Jet settles a hit from the user’s trained max HP of $maxHp in the 120 format',
   async ({ hpEffort, maxHp, power, damage }) => {
@@ -466,10 +475,10 @@ it('reads the same per-use HP threshold for the Frozen Gas Jet trigger and power
   expect(new Set([base.revision, test.revision, exception.revision]).size).toBe(3)
   for (const [catalog, baseline] of [
     [base, 500],
-    [test, 576],
+    [test, 600],
     [exception, 550],
   ] as const) {
-    for (const maximum of [baseline - 1, baseline, baseline + 1, 600]) {
+    for (const maximum of [baseline - 1, baseline, baseline + 1, baseline + 80]) {
       const teams = input.teams.map(team => ({
         ...team,
         team: [
@@ -496,8 +505,201 @@ it('reads the same per-use HP threshold for the Frozen Gas Jet trigger and power
         )
         use.updateActualTarget()
         current.applyEffects(use, EffectTrigger.BeforeHit)
-        expect(use.power).toBe(70 + Math.max(0, maximum - baseline))
+        expect(use.power).toBe(70 + Math.min(catalog === base ? Infinity : 65, Math.max(0, maximum - baseline)))
       }
     }
   }
 })
+
+const formats = [
+  { recipe: standard.arcadiaEnvironment, threshold: 500, classicRules: false },
+  { recipe: classic.arcadiaEnvironment, threshold: 589, classicRules: true },
+]
+
+async function officialFixture(recipe: (typeof formats)[number]['recipe'], skills: string[]) {
+  const rules = EnvironmentRulesSchema.parse(recipe.rules)
+  const catalog = await content().withSkillParameters(rules.skillParameters)
+  const teams = input.teams.map(team => ({
+    ...team,
+    team: [{ ...team.team[0], ability: 'mark_ability_shasu', skills, maxHp: 700 }],
+  }))
+  const [first, second] = catalog.parsePlayers(teams)
+  const initial = catalog.createBattle(first, second, {
+    ...resolveEnvironmentBattleOptions(rules),
+    individualValueMax: rules.mechanics!.individualValues!.max,
+    rngSeed: 'official-mechanics',
+    timerConfig: { enabled: false },
+  })
+  battles.push(initial)
+  const snapshot = catalog.snapshot(initial)
+  await initial.cleanup()
+  const battle = catalog.restore(snapshot)
+  battles.push(battle)
+  const { playerA: a, playerB: b } = battle
+  const actor = a.activePet
+  const target = b.activePet
+  function cast(index: number) {
+    const skill = actor.skills[index]
+    const use = new UseSkillContext(new TurnContext(battle), a, actor, skill.target, skill)
+    use.updateActualTarget()
+    return use
+  }
+  function giveMark(recipient: typeof actor, id = 'mark_shanbi') {
+    const ctx = new EffectContext(new TurnContext(battle), EffectTrigger.TurnStart, recipient.skills[0])
+    addMark(new AddMarkContext(ctx, recipient, catalog.getMark(id as baseMarkId), 1))
+  }
+  return { battle, actor, target, cast, giveMark }
+}
+
+it.each(formats)(
+  'uses one attack threshold for priority, sure hit and excess damage without 强攻 at $threshold',
+  async ({ recipe, threshold }) => {
+    const { battle, actor, target, cast } = await officialFixture(recipe, [
+      'skill_yutuyishi',
+      'skill_yutulingshi',
+      'skill_yutubaibashi',
+    ])
+    for (const extra of [-1, 0, 1, 73]) {
+      actor.attributeSystem.updateBaseValue('atk', threshold + extra)
+      const priority = cast(0)
+      battle.applyEffects(priority, EffectTrigger.BeforeSort)
+      expect(priority.priority).toBe(extra > 0 ? 1 : 0)
+      const sure = cast(1)
+      sure.accuracy = 0
+      battle.applyEffects(sure, EffectTrigger.AfterUseSkillCheck)
+      sure.updateHitResult()
+      expect(sure.hitResult).toBe(extra > 0)
+      const strike = cast(2)
+      const damage = new DamageContext(strike, strike.skill, target, 100, DamageType.Physical)
+      dealDamage(damage)
+      expect(damage.result?.hpLoss).toBe(100 + Math.max(extra, 0))
+    }
+  },
+)
+
+it.each(formats)('applies the selected damage rule after restore in $recipe.id', async ({ recipe, classicRules }) => {
+  const { target, cast } = await officialFixture(recipe, ['skill_paida'])
+  const use = cast(0)
+  const damage = new DamageContext(use, use.skill, target, 101, DamageType.Physical)
+  damage.addModified(50, 7)
+  damage.addModified(50, 0)
+  damage.addModified(-20, 0)
+  damage.addModified(-10, 0)
+  dealDamage(damage)
+  expect(damage.result?.modifiedDamage).toBe(classicRules ? 166 : 178)
+  expect(damage.result?.trace[1].after).toBe(classicRules ? 234 : 209)
+})
+
+it.each(formats)(
+  'keeps 气力 on the caster and assigns evasion and 沙速 to the opponent in $recipe.id',
+  async ({ recipe, classicRules }) => {
+    const { battle, actor, target, cast, giveMark } = await officialFixture(recipe, ['skill_qili'])
+    const missed: BattleMessage[] = []
+    battle.registerListener(message => {
+      if (message.type === BattleMessageType.SkillMiss) missed.push(message)
+    })
+    actor.currentRage = 100
+    target.attributeSystem.updateBaseValue('evasion', 100)
+    const use = cast(0)
+    battle.phaseManager.run(new SkillPhase(use))
+    expect(use.actualTarget).toBe(actor)
+    expect(use.evasionTarget).toBe(classicRules ? target : undefined)
+    expect(actor.marks.some(mark => mark.baseId === 'stat_stage_spe_up')).toBe(false)
+    expect(use.hitResult).toBe(!classicRules)
+    expect(actor.marks.some(mark => mark.baseId === 'stat_stage_atk_up')).toBe(!classicRules)
+    expect(target.marks.some(mark => mark.baseId === 'stat_stage_spe_up')).toBe(classicRules)
+    expect(missed.map(m => m.data)).toEqual(
+      classicRules ? [expect.objectContaining({ user: actor.id, target: target.id })] : [],
+    )
+    target.attributeSystem.updateBaseValue('evasion', 0)
+    actor.attributeSystem.updateBaseValue('evasion', 100)
+    giveMark(actor)
+    const ownEvasion = cast(0)
+    battle.phaseManager.run(new SkillPhase(ownEvasion))
+    expect(ownEvasion.hitResult).toBe(true)
+    expect(ownEvasion.evasion).toBe(0)
+    expect(actor.marks.some(mark => mark.baseId === 'stat_stage_atk_up')).toBe(true)
+    expect(target.marks.some(mark => mark.baseId === 'stat_stage_atk_up')).toBe(false)
+    expect(actor.marks.some(mark => mark.baseId === 'mark_shanbi')).toBe(true)
+    giveMark(target)
+    actor.attributeSystem.updateBaseValue('evasion', 0)
+    const dodge = cast(0)
+    battle.phaseManager.run(new SkillPhase(dodge))
+    expect(dodge.hitResult).toBe(!classicRules)
+    expect(target.marks.some(mark => mark.baseId === 'mark_shanbi')).toBe(!classicRules)
+    const guaranteed = cast(0)
+    guaranteed.setSureHit(2)
+    target.attributeSystem.updateBaseValue('evasion', 100)
+    battle.phaseManager.run(new SkillPhase(guaranteed))
+    expect(guaranteed.hitResult).toBe(true)
+    expect(actor.marks.some(mark => mark.baseId === 'stat_stage_atk_up')).toBe(true)
+  },
+)
+
+it.each(formats)('uses the base evasion of every pet after restore in $recipe.id', async ({ recipe, classicRules }) => {
+  const { battle, actor, target, cast } = await officialFixture(recipe, ['skill_paida', 'skill_qili'])
+  for (const pet of [actor, target]) {
+    expect(pet.stat.evasion).toBe(classicRules ? 5 : 0)
+    expect(pet.getEffectiveStat(true).evasion).toBe(classicRules ? 5 : 0)
+  }
+  const roll = vi.spyOn(battle, 'random')
+  for (const index of [0, 1]) {
+    const use = cast(index)
+    use.accuracy = 100
+    roll.mockReturnValue(0.96)
+    use.updateHitResult()
+    expect(use.hitResult).toBe(!classicRules)
+    roll.mockReturnValue(0.94)
+    use.updateHitResult()
+    expect(use.hitResult).toBe(true)
+  }
+})
+
+it.each(formats)('settles 音波飞弹 and its stacks in $recipe.id', async ({ recipe, classicRules }) => {
+  const { actor, target, battle, cast } = await officialFixture(recipe, ['skill_yinbofeidan'])
+  actor.currentRage = 100
+  const use = cast(0)
+  use.setSureHit(1)
+  battle.phaseManager.run(new SkillPhase(use))
+  expect(use.power).toBe(classicRules ? 100 : 25)
+  expect(use.multihitResult).toBe(4)
+  expect(use.damageSummary?.hits.map(hit => hit.origin.hitCount)).toEqual(classicRules ? [4] : [4, 4, 4, 4])
+  expect(target.marks.find(mark => mark.baseId === 'mark_yinbo')?.stack).toBe(classicRules ? 50 : 40)
+  expect(use.skill.power).toBe(25)
+})
+
+it.each(formats)('resolves 大风车 once at 50% or per hit at 15% in $recipe.id', async ({ recipe, classicRules }) => {
+  const { actor, target, battle, cast } = await officialFixture(recipe, ['skill_dafengche'])
+  actor.currentRage = 100
+  const use = cast(0)
+  use.setSureHit(1)
+  use.multihit = 3
+  vi.spyOn(battle, 'random').mockReturnValue(0.3)
+  battle.phaseManager.run(new SkillPhase(use))
+  expect(target.marks.some(mark => mark.baseId === 'stat_stage_def_down')).toBe(classicRules)
+  expect(use.power).toBe(classicRules ? 90 : 30)
+})
+
+it.each(formats)(
+  'counts the extra hit from 连击 before resolving 腐蚀连击 in $recipe.id',
+  async ({ recipe, classicRules }) => {
+    const { actor, battle, cast, giveMark } = await officialFixture(recipe, ['skill_fushilianji'])
+    actor.currentRage = 100
+    for (const count of [2, 3]) {
+      if (count === 3) giveMark(actor, 'mark_lianji')
+      const use = cast(0)
+      use.multihit = 2
+      use.setSureHit(1)
+      battle.phaseManager.run(new SkillPhase(use))
+      expect(use.multihitResult).toBe(count)
+      expect(use.power).toBe(classicRules ? 35 * count : 35)
+      const hits = use.damageSummary!.hits
+      expect(hits).toHaveLength(classicRules ? 1 : count)
+      for (const hit of hits) {
+        expect(hit.origin.hitCount).toBe(count)
+        expect(hit.modifiedDamage - hit.originalDamage).toBe(count === 2 ? 0 : classicRules ? 70 : 25)
+      }
+      expect(actor.marks.some(mark => mark.baseId === 'mark_lianji')).toBe(false)
+    }
+  },
+)

@@ -22,6 +22,7 @@ export function makeDeferredScenario(
     capturePower?: boolean
     stackStrategy?: StackStrategy
     hits?: 1 | 2
+    combineMultihitPower?: boolean
   } = {},
 ) {
   const mark = new BaseMark('fixture/future-sight-mark' as baseMarkId, [], {
@@ -59,7 +60,16 @@ export function makeDeferredScenario(
     .setSureHit()
     .addEffect(effect)
     .build()
-  const scenario = makeScenario(207, undefined, false, undefined, undefined, undefined, skill)
+  const scenario = makeScenario(
+    207,
+    undefined,
+    false,
+    undefined,
+    undefined,
+    undefined,
+    skill,
+    options.combineMultihitPower,
+  )
   scenario.a.currentRage = scenario.a.maxRage
   return { ...scenario, mark, skill: scenario.a.activePet.skills[0] }
 }

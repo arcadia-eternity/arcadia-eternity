@@ -17,16 +17,20 @@ export class PowerFromMaxHPExcess {
     return sdk.defineNativeBehavior({
       id: id('power-from-max-hp-excess'),
       sourceKind: 'skill',
-      parameters: { baseline: baselineParameter },
+      parameters: {
+        baseline: baselineParameter,
+        cap: { kind: 'number', default: 0, minimum: 0, integer: true, static: true },
+      },
       build({ effectId, params }) {
         const { baseline, excess, when } = hpExcess(sdk, params.baseline as number)
+        const cap = params.cap as number
         return sdk.defineEffect({
           id: effectId,
           triggers: [sdk.EffectTrigger.BeforeHit],
           priority: 0,
-          parameters: { baseline },
+          parameters: { baseline, cap: sdk.numberParam({ default: cap }) },
           when,
-          apply: sdk.contexts.skillUse.apply(sdk.ops.addPower(excess)),
+          apply: sdk.contexts.skillUse.apply(sdk.ops.addPower(cap === 0 ? excess : excess.map(n => Math.min(n, cap)))),
         })
       },
     })

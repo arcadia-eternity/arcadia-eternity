@@ -105,14 +105,14 @@ it.each(['locales', 'inline'])(
 it('shows the local and pinned room baselines and restores the original skill description on exit', async () => {
   const store = useGameDataStore()
   const skill = 'skill_dongqipenshe'
-  const group = 'base:max-hp-excess-baseline'
+  const group = 'base:hp-power-baseline'
   const content = {
     species: [],
     skills: [],
     marks: [],
     skillParameters: {
       groups: [{ id: group, name: '最大体力超额基准', unit: 'HP' }],
-      profiles: [{ id: 'base:120', name: '120 资质', groups: { [group]: 576 } }],
+      profiles: [{ id: 'base:120', name: '120 资质', groups: { [group]: 600 } }],
       members: [{ skill, useId: 'bonus', parameter: 'baseline', base: 500, group }],
     },
   }
@@ -128,12 +128,35 @@ it('shows the local and pinned room baselines and restores the original skill de
       remote: true,
     })
     await flushPromises()
-    expect(wrapper.text()).toBe('超过576的部分')
+    expect(wrapper.text()).toBe('超过600的部分')
     leave()
     await flushPromises()
     expect(wrapper.text()).toBe('超过500的部分')
   } finally {
     wrapper.unmount()
     release()
+  }
+})
+
+it('switches multihit descriptions with the room rule independently of IVs and the parameter profile', async () => {
+  const store = useGameDataStore()
+  const wrapper = mount(ContentDescription, {
+    global: { plugins: [[I18NextVue, { i18next }]] },
+    props: {
+      namespace: 'skill',
+      contentId: 'demo:combo',
+      fallback: '{combineMultihitPower, select, true {合并} other {逐段}}',
+    },
+  })
+  try {
+    expect(wrapper.text()).toBe('逐段')
+    store.rules = { schemaVersion: 2, mechanics: { combineMultihitPower: true } }
+    await flushPromises()
+    expect(wrapper.text()).toBe('合并')
+    store.rules = { schemaVersion: 2, mechanics: { individualValues: { max: 120 } } }
+    await flushPromises()
+    expect(wrapper.text()).toBe('逐段')
+  } finally {
+    wrapper.unmount()
   }
 })

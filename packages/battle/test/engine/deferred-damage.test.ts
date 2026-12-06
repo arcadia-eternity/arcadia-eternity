@@ -380,3 +380,17 @@ it('restores a pending mark across a real selection checkpoint and produces the 
     await resumed
   }
 })
+
+it.each([false, true])('combines deferred power once (capturePower=%s)', capturePower => {
+  const delayed = fixture({ hits: 2, combineMultihitPower: true, capturePower })
+  const single = fixture({ capturePower })
+  single.skill.power = 80
+  for (const { battle } of [delayed, single]) {
+    advanceDeferredTurn(battle, 'cast')
+    expect(battle.marks).toHaveLength(1)
+    advanceDeferredTurn(battle)
+    advanceDeferredTurn(battle)
+  }
+  expect(delayed.damages()).toHaveLength(1)
+  expect(delayed.damages()[0].data.damage).toBe(single.damages()[0].data.damage)
+})

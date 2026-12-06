@@ -92,6 +92,9 @@ export class SkillPhase extends ContextPhase<UseSkillContext> {
       // Apply before multihit effects
       battle.applyEffects(context, EffectTrigger.BeforeMultiHit)
 
+      // Retain the rolled count for combo effects and damage provenance. Only the strike is merged.
+      const combined = battle.combineMultihitPower && context.category !== Category.Status && context.multihitResult > 1
+
       let landedHit = false
       // Execute multihit loop
       for (; context.currentHitCount <= context.multihitResult; context.currentHitCount++) {
@@ -100,7 +103,7 @@ export class SkillPhase extends ContextPhase<UseSkillContext> {
         if (!context.hitResult) {
           battle.emitMessage(BattleMessageType.SkillMiss, {
             user: context.pet.id,
-            target: context.actualTarget.id,
+            target: (context.evasionTarget ?? context.actualTarget).id,
             skill: context.skill.id,
             reason: 'accuracy',
           })
@@ -113,6 +116,7 @@ export class SkillPhase extends ContextPhase<UseSkillContext> {
 
           // Calculate damage for non-status moves
           if (context.category !== Category.Status && !context.damageDeferred) {
+            if (combined) context.amplifyPower(context.multihitResult)
             if (context.actualTarget)
               Object.assign(context, calculateSkillDamage(battle, context.pet, context.actualTarget, context))
 
@@ -126,6 +130,7 @@ export class SkillPhase extends ContextPhase<UseSkillContext> {
           }
 
           battle.applyEffects(context, EffectTrigger.OnHit) // Trigger hit effects
+          if (combined) context.currentHitCount = context.multihitResult
         }
       }
 
@@ -263,6 +268,7 @@ const descriptor = z
         tags: z.array(z.string()).readonly(),
         definitionPower: z.number().nonnegative(),
         capturedPower: z.number().nonnegative().optional(),
+        combinedHits: z.int().min(2).optional(),
         ignoreStageStrategy: z.enum(IgnoreStageStrategy),
         ignoreShield: z.boolean(),
         sureCrit: z.boolean(),
@@ -321,6 +327,7 @@ export function deferSkillDamage(
       element: cast.element,
       tags: cast.skill.tags,
       definitionPower: settleMagnitude(cast.skill.base.power, 'skill definition power'),
+      ...(cast.battle.combineMultihitPower && cast.multihitResult > 1 ? { combinedHits: cast.multihitResult } : {}),
       ...(capturePower ? { capturedPower: settleMagnitude(cast.power, 'captured skill power') } : {}),
       ignoreStageStrategy: cast.skill.base.ignoreOpponentStageStrategy,
       ignoreShield: cast.skill.ignoreShield,

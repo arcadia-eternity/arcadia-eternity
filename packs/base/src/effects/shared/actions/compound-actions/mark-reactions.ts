@@ -1,3 +1,4 @@
+import { ownerIsEvasionTarget } from '../../skills/skill-queries'
 import {
   actions,
   conditions,
@@ -113,7 +114,7 @@ export function buildMarkReactions(resolved: ReadonlyMap<string, BaseMark>) {
     effect_mark_xukongtizhi_consume_on_evasion: {
       triggers: [EffectTrigger.OnMiss],
       priority: 0,
-      when: conditions.all(conditions.ownerIsSkillTarget, ownerHasMark('mark_xukongtizhi')),
+      when: conditions.all(ownerIsEvasionTarget, ownerHasMark('mark_xukongtizhi')),
       apply: actions.sequence(
         targets.ownerPet.apply(ops.addMark(resolved.get('mark_xukongganying')!)),
         targets.sourceMark.apply(ops.removeMark()),

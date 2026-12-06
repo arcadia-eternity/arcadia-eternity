@@ -389,7 +389,9 @@ export function calculateDamageMagnitude(
   event: DamageContext,
   modifiers: readonly NumericModifierTerm[] = event.proposal.modifiers,
 ): number {
-  return damagePoints(evaluateEventMagnitude(randomizedDamage(event), modifiers))
+  return damagePoints(
+    evaluateEventMagnitude(randomizedDamage(event), modifiers, event.battle.multiplicativeDamageBonuses),
+  )
 }
 
 function belongsToBattle(event: DamageContext, mark: MarkInstance): boolean {

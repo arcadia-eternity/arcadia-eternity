@@ -56,6 +56,7 @@ export function makeScenario(
   config?: ConfigSystem,
   timerConfig?: Partial<TimerConfig>,
   leadSkill?: BaseSkill,
+  combineMultihitPower = false,
 ) {
   const counters = { created: 0, expired: 0, destroyed: 0, ticked: 0, hits: 0 }
   const debuff = new BaseMark(
@@ -192,7 +193,7 @@ export function makeScenario(
   const battle = createBattle(
     a,
     b,
-    { rngSeed: seed, rng, timerConfig: timerConfig ?? { enabled: false }, showHidden: true },
+    { rngSeed: seed, rng, combineMultihitPower, timerConfig: timerConfig ?? { enabled: false }, showHidden: true },
     config,
   )
   return { battle, a, b, counters, debuff }

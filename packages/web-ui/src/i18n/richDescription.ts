@@ -49,7 +49,11 @@ export function formatRichDescription(
   reference?: (id: string) => VNode,
 ): Array<string | VNode> {
   // Definitions have no live stack. Keep its placeholder in catalogs/previews instead of inventing a battle value.
-  const handlers: Record<string, PrimitiveType | VNode | FormatXMLElementFn<VNode>> = { stack: '{stack}', ...values }
+  const handlers: Record<string, PrimitiveType | VNode | FormatXMLElementFn<VNode>> = {
+    stack: '{stack}',
+    combineMultihitPower: false,
+    ...values,
+  }
   for (const [tag, className] of Object.entries(descriptionStyles))
     handlers[tag] = chunks => h('span', { class: className, 'data-description-kind': tag }, chunks)
   handlers.mark = chunks =>

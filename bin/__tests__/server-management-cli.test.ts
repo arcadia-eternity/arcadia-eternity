@@ -235,7 +235,7 @@ it('bootstraps playable builtin content once and preserves administrator removal
   expect(published120?.environmentId).toBe('training-120')
   expect(extended.document).toMatchObject({
     id: 'training-120',
-    name: '120 资质 · 神魔化与二代',
+    name: '120 资质 · 原作复刻',
     rules: {
       mechanics: { individualValues: { max: 120 }, enhancement: { mode: 'active' } },
     },

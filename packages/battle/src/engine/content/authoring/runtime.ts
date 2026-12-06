@@ -560,6 +560,10 @@ export const conditions: typeof C.conditions = {
     if (ctx.parent instanceof DefeatContext) return pet === ctx.parent.target
     return pet !== undefined && ctx.parent instanceof UseSkillContext && pet === ctx.parent.actualTarget
   },
+  ownerIsEvasionTarget: ctx => {
+    const pet = owner(ctx)
+    return pet !== undefined && ctx.parent instanceof UseSkillContext && pet === ctx.parent.evasionTarget
+  },
   ownerSwitchesIn: ctx => ctx.parent instanceof SwitchPetContext && owner(ctx) === ctx.parent.switchInPet,
   ownerLosesSwitchRage: ctx => {
     const pet = owner(ctx),
