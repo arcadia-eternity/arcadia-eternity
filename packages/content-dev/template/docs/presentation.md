@@ -8,7 +8,7 @@
 
 默认把素材放在 `assets/`；也可使用包内其他普通目录，但必须加入 `package.json.files` 并由表现资源定义引用，发布工具只复制实际引用的素材。不允许符号链接或路径穿越。`kind` 为 `image`、`audio`、`swf` 或 `unity`。
 
-默认精灵和皮肤共用表现字段。普通精灵在 `data/presentations/` 中选择 `battle.renderer`，`battle.source` 引用资源 ID。图片用 `image`。赛尔号 1 时间轴和赛尔号 2 动画都声明 `kind: swf`，分别使用 `flash-timeline` 和 `seer2-swf`。Unity 模型及可选材质都声明 `kind: unity`。
+默认精灵和皮肤共用表现字段。普通精灵在 `data/presentations/` 中选择 `battle.renderer`，`battle.source` 引用资源 ID。图片用 `image`。赛尔号 1 时间轴和赛尔号 2 动画都声明 `kind: swf`，分别使用 `flash-timeline` 和 `seer2-swf`。赛尔号 1 Unity 包统一用 `kind: unity` 和 `renderer: unity-mesh`，自动识别 SWF 网格和 Spine 骨骼。SWF 网格的可选共享材质也声明 `kind: unity`。
 
 ```yaml
 - id: pet-model

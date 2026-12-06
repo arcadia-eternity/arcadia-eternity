@@ -36,6 +36,7 @@ watch(
     try {
       const current = await createAnimationPlayer({
         model: media.model,
+        preview: 'asset',
         actions: media.actions,
         layer: element,
         signal,

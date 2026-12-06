@@ -5,7 +5,7 @@ import { gunzipSync } from 'node:zlib'
 import { unpackTar } from 'modern-tar'
 import { installSkin, skinArchive } from './helpers/install-skin'
 import { prepareLocalBattle } from './helpers/local-battle-fixture'
-import { expect, test } from 'playwright/test'
+import { expect, test, type Page } from 'playwright/test'
 import { readPersistedTeam } from './helpers/profile'
 import type { SkinRelease } from '@arcadia-eternity/schema'
 
@@ -291,7 +291,36 @@ test('install a skin-only Workshop release without choosing a rules environment'
 })
 
 test('default species play Flash and Unity together with skins disabled', async ({ page }) => {
-  test.skip(!movie || !clip || !materials, 'Supply locally authorized animation fixtures')
+  await playMixedBattle(page, 'flash-timeline', movie)
+})
+
+test('the same Unity renderer detects Spine and SWF and keeps 4000 near half stage width', async ({ page }) => {
+  await playMixedBattle(page, 'unity-mesh', process.env.ARCADIA_UNITY_SPINE)
+  // Measure the painted pose after both the WebGL camera and PetSprite's CSS transforms.
+  const width = await page.locator('canvas[data-unity-kind="spine"]').evaluate((canvas: HTMLCanvasElement) => {
+    const sample = document.createElement('canvas')
+    sample.width = 160
+    sample.height = 90
+    const context = sample.getContext('2d')!
+    context.drawImage(canvas, 0, 0, sample.width, sample.height)
+    const pixels = context.getImageData(0, 0, sample.width, sample.height).data
+    let left = sample.width
+    let right = -1
+    for (let i = 3; i < pixels.length; i += 4) {
+      if (pixels[i] <= 30) continue
+      const column = Math.floor(i / 4) % sample.width
+      left = Math.min(left, column)
+      right = Math.max(right, column)
+    }
+    const stage = canvas.closest('.battle-scenery')!.getBoundingClientRect()
+    return ((right - left + 1) / sample.width) * (canvas.getBoundingClientRect().width / stage.width)
+  })
+  expect(width).toBeGreaterThan(0.4)
+  expect(width).toBeLessThan(0.53)
+})
+
+async function playMixedBattle(page: Page, renderer: 'flash-timeline' | 'unity-mesh', file?: string) {
+  test.skip(!file || !clip || !materials, 'Supply locally authorized animation fixtures')
   test.setTimeout(120000)
   await page.addInitScript(() => {
     if (window === window.top) {
@@ -299,8 +328,15 @@ test('default species play Flash and Unity together with skins disabled', async 
       localStorage.setItem('arcadia.showSkins', 'false')
     }
   })
+  const spine = renderer === 'unity-mesh'
+  const sprite = spine ? 'canvas[data-unity-kind="spine"]' : 'iframe'
   const models = [
-    { id: 'movie', source: 'https://models.test/movie.swf', mime: 'application/x-shockwave-flash', file: movie! },
+    {
+      id: 'movie',
+      source: spine ? 'https://models.test/movie.bundle' : 'https://models.test/movie.swf',
+      mime: spine ? 'application/vnd.unity' : 'application/x-shockwave-flash',
+      file: file!,
+    },
     { id: 'mesh', source: 'https://models.test/mesh.bundle', mime: 'application/vnd.unity', file: clip! },
     { id: 'atlas', source: 'https://models.test/atlas.bundle', mime: 'application/vnd.unity', file: materials! },
   ]
@@ -318,17 +354,17 @@ test('default species play Flash and Unity together with skins disabled', async 
     for (const pet of catalog.content.species) {
       if (pet.id === 'pet_xiuluosi')
         pet.presentation.battle = { renderer: 'unity-mesh', source: models[1].source, materials: models[2].source }
-      if (pet.id === 'pet_dilante') pet.presentation.battle = { renderer: 'flash-timeline', source: models[0].source }
+      if (pet.id === 'pet_dilante') pet.presentation.battle = { renderer, source: models[0].source }
     }
     await route.fulfill({ response, json: catalog })
   })
   const button = (name: string) => page.getByRole('button', { name, exact: true })
   await page.goto('/team-builder')
   await button('外观').click()
-  await expect(page.locator('.preview canvas[data-animation="unity-mesh"]')).toBeVisible({ timeout: 30000 })
+  await expect(page.locator('.preview canvas[data-unity-kind="swf"]')).toBeVisible({ timeout: 30000 })
   const members = page.locator('.team-member')
   await members.nth(1).click()
-  await expect(page.locator('.preview iframe')).toBeVisible({ timeout: 30000 })
+  await expect(page.locator('.preview ' + sprite)).toBeVisible({ timeout: 30000 })
   await button('物理攻击').click()
   await button('复制队伍').click()
   await members.nth(1).getByTitle('设置为首发').click()
@@ -337,11 +373,13 @@ test('default species play Flash and Unity together with skins disabled', async 
   await expect.poll(async () => (await readPersistedTeam(page, 1))?.[0]?.species).toBe('pet_dilante')
   await page.goto('/local-battle')
   await button('开始本地对战').click()
-  await expect(page.locator('.pet-render canvas[data-animation="unity-mesh"]')).toBeVisible({ timeout: 30000 })
-  await expect(page.locator('.pet-render iframe')).toBeVisible({ timeout: 30000 })
+  await expect(page.locator('.pet-render canvas[data-unity-kind="swf"]')).toBeVisible({ timeout: 30000 })
+  await expect(page.locator('.pet-render ' + sprite)).toBeVisible({ timeout: 30000 })
   await expect(page.locator('[data-skin]')).toHaveCount(0)
   const move = page.getByRole('button', { name: /^弱点标记 ·/ })
   await move.click()
+  await expect(move).toBeDisabled()
   await expect(page.getByText(/迪兰特 使用 弱点标记/).first()).toBeVisible({ timeout: 20000 })
   await expect(move).toBeEnabled({ timeout: 30000 })
-})
+  await expect(page.locator('.pet-render ' + sprite)).toBeVisible()
+}

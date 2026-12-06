@@ -65,7 +65,7 @@ export function speciesPresentationSchema<R extends z.ZodType>(reference: R) {
       materials: reference.optional(),
     })
     .refine(model => model.materials === undefined || model.renderer === 'unity-mesh', {
-      message: '材质包仅适用于 Unity 网格',
+      message: '材质包仅适用于 Unity 动画',
       path: ['materials'],
     })
   return z.strictObject({

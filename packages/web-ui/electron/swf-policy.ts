@@ -78,8 +78,14 @@ export function validSwfRuntime(runtime: unknown): runtime is Record<string, Arr
 export function validCommand(x: unknown): x is SwfCommand {
   if (!validEnvelope(x)) return false
   if (x.type === 'load') {
-    const bytes = x.bytes as Partial<Record<'container' | 'movie', unknown>> | undefined
+    const bytes = x.bytes as Partial<Record<'container' | 'movie' | 'timeline', unknown>> | undefined
     if (!validBytes(bytes?.container) || !validBytes(bytes?.movie)) return false
+    const timeline = bytes.timeline
+    if (timeline !== undefined && timeline !== 'team' && timeline !== 'asset') {
+      if (!timeline || typeof timeline !== 'object') return false
+      const { x, y, scale } = timeline as Record<string, unknown>
+      if (![x, y, scale].every(Number.isFinite) || typeof scale !== 'number' || scale <= 0) return false
+    }
     return x.runtime === undefined || validSwfRuntime(x.runtime)
   }
   if (x.type === 'play')

@@ -47,7 +47,7 @@ battle:
 - { id: atlas, kind: unity, source: assets/materials.bundle }
 ```
 
-在 `data/presentations/models.yaml` 指定播放器。`flash-timeline` 适用于赛尔号 1 的标签时间轴，`seer2-swf` 使用赛尔号 2 的战斗容器。`unity-mesh` 可通过 `battle.materials` 引用共享材质。下面的目标 ID 对应包内精灵。
+在 `data/presentations/models.yaml` 指定播放器。`flash-timeline` 适用于赛尔号 1 的标签时间轴，`seer2-swf` 使用赛尔号 2 的战斗容器。赛尔号 1 的 Unity 动画统一用 `unity-mesh`，客户端读取包内对象自动识别 SWF 网格或 Spine 骨骼。需要共享材质的 SWF 网格可通过 `battle.materials` 引用材质包。下面的目标 ID 对应包内精灵。
 
 ```yaml
 - id: classic-model
@@ -229,16 +229,18 @@ SDK 从 `@arcadia-eternity/content-sdk` 导出 `defineSkinPackage`、`SkinPackag
 
 每个精灵的既有 v2 表现就是默认皮肤。队伍的可选 `skinId` 形如 `@artist/spring#portrait`，没有这个字段的旧队伍沿用默认值。安装表按完整 ID 和目标物种查找。资源 ID 只在所属皮肤包中解析。图标、立绘、声音、战斗模型、动作映射、每个技能的动作和声音各自回退。坐标基于 1600 × 900 舞台，`anchor` 是 310 × 310 参考框内归一化的缩放锚点，`offset` 为像素位移，右侧水平镜像。静态模式使用战斗静图、备用图或立绘。
 
-| 渲染器           | 输入                                                    | 动作和特效                                           |
-| ---------------- | ------------------------------------------------------- | ---------------------------------------------------- |
-| `image`          | PNG、JPEG、静态 WebP                                    | 复用静态出招和受击效果                               |
-| `seer2-swf`      | 原有战斗容器支持的 SWF                                  | 原动作名，支持 `skills[技能 ID].vfx` 指向 SWF 特效   |
-| `flash-timeline` | 带标签和嵌套 MovieClip 的 FWS/CWS，优先使用导出类 `pet` | 由独立容器驱动子时间轴，命中标记为 `hit` 或 `damage` |
-| `unity-mesh`     | UnityFS 内的 `SwfClipAsset`、图集及可选共享材质包       | Worker 解码，PixiJS 绘制，按序列和帧标记回调         |
+| 渲染器           | 输入                                                    | 动作和特效                                                    |
+| ---------------- | ------------------------------------------------------- | ------------------------------------------------------------- |
+| `image`          | PNG、JPEG、静态 WebP                                    | 复用静态出招和受击效果                                        |
+| `seer2-swf`      | 原有战斗容器支持的 SWF                                  | 原动作名，支持 `skills[技能 ID].vfx` 指向 SWF 特效            |
+| `flash-timeline` | 带标签和嵌套 MovieClip 的 FWS/CWS，优先使用导出类 `pet` | 由独立容器驱动子时间轴，命中标记为 `hit` 或 `damage`          |
+| `unity-mesh`     | UnityFS 内的 `SwfClipAsset` 或 `SkeletonDataAsset`      | Worker 识别和解码，PixiJS 或 Spine WebGL 播放，按动作标记回调 |
 
 传统样本的 `attack`、`sa`、`cp`、`hited` 分别对应物理、特殊、属性和受击。缺少待机时取攻击首帧。Unity 样本 `ppets_1` 与共享材质包来自 Unity 2022.3 的资源目录。两类素材可用 `actions` 指定逻辑动作对应的标签，`skills[技能 ID].action` 优先。没有命中事件时等到动作完成。新格式通过 `services/animation/player.ts` 的加载、配置、动作、事件和销毁接口接入，静态回退由 `PetSprite` 管理。资源继续经过现有的来源登记、媒体读取、缓存、预加载与重试机制。
 
-旧版工具中，[seer-player](https://github.com/plinian/seer-player) 可供核对 Flash 播放思路，[albi0](https://github.com/SeerAPI/albi0) 针对素材提取。运行时沿用项目已有的 [Ruffle](https://ruffle.rs/) 隔离播放器。Unity 使用 [seer-pet-viewer](https://github.com/Nattsu39/seer-pet-viewer) 的 MIT 包 `@seer-pet-anim/swf-bundle` 和 `@seer-pet-anim/swf-renderer` 0.3.2。该适配器读取网格动画，不覆盖通用 Unity 场景、Animator 或所有 AssetBundle。解析器授权与美术素材的使用权独立。仓库只包含自编的时间轴容器，第三方样本由测试者在本机提供。
+旧版工具中，[seer-player](https://github.com/plinian/seer-player) 可供核对 Flash 播放思路，[albi0](https://github.com/SeerAPI/albi0) 针对素材提取。运行时沿用项目已有的 [Ruffle](https://ruffle.rs/) 隔离播放器。Unity 使用 [seer-pet-viewer](https://github.com/Nattsu39/seer-pet-viewer) 的 SWF 和 Spine 解析器与播放器 0.3.2。Spine 样本 `pskilltimeline_spines_4000` 在同一个包里包含 4.0 骨骼和多页图集，配置 `battle: { renderer: unity-mesh, source: model }` 即可。Spine 运行时适用 [Spine Runtimes 许可](https://esotericsoftware.com/spine-runtimes-license)。解析器授权与美术素材的使用权独立。第三方样本由测试者在本机提供。
+
+皮肤的 `scale` 是相对战斗布局的倍率，默认值为 1。赛尔号 1 的 Flash 时间轴和 Unity SWF 按 `@seer-pet-anim/battle-layout` 上游倍率的 1.17 倍绘制。跨场特效的位置写在动画里，双方以战场中心对称站立，间距按 5000 号双向命中估算为 600 个 Flash 像素，随模型等比缩放。两侧画布都向对方延伸到 2048 像素宽，战斗视口固定为 1600 × 900。Flash 每 100 像素对应一个世界单位，Unity Spine 按资源内的 `SkeletonDataAsset.scale` 换算世界单位。队伍和素材预览按各自的窗口适配。
 
 ### 联机与验证
 
@@ -249,4 +251,4 @@ pnpm build:package
 pnpm --filter @arcadia-eternity/web-ui exec playwright test e2e/skins.spec.ts
 ```
 
-在运行前设置 `ARCADIA_FLASH_MOVIE`、`ARCADIA_UNITY_CLIP`、`ARCADIA_UNITY_MATERIALS` 三个本地文件路径即可启用实物混合对战用例。缺少任一文件时跳过该项。更新 `Timeline.as` 后使用 Apache Flex SDK 的 `mxmlc -static-link-runtime-shared-libraries=true -metadata.date=1970-01-01 packages/web-ui/src/services/swf/Timeline.as` 重新生成同名 SWF。
+设置 `ARCADIA_UNITY_CLIP` 和 `ARCADIA_UNITY_MATERIALS` 指向 Unity 网格包及共享材质。再将 `ARCADIA_UNITY_SPINE` 指向 4000 号骨骼包即可验证 Unity 双格式混战，将 `ARCADIA_FLASH_MOVIE` 指向 Flash 文件可验证 Flash 与 Unity 混战。缺少对应样本的用例会跳过。更新 `Timeline.as` 后使用 Apache Flex SDK 的 `mxmlc -static-link-runtime-shared-libraries=true -metadata.date=1970-01-01 packages/web-ui/src/services/swf/Timeline.as` 重新生成同名 SWF。

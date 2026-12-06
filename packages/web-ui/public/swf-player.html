@@ -207,6 +207,11 @@
             }
             if (disposed || task !== loadingTask) return
             const movie = blob(data.movie, 'application/x-shockwave-flash')
+            const timeline = data.timeline
+            const preview = timeline === 'team' || timeline === 'asset'
+            const placement = preview ? undefined : timeline
+            if (placement !== undefined && ![placement?.x, placement?.y, placement?.scale].every(Number.isFinite))
+              throw Error('Invalid timeline placement')
             player = window.RufflePlayer.newest().createPlayer()
             document.getElementById('player').append(player)
             window.addEventListener('message', cosmetic)
@@ -216,10 +221,11 @@
                 url: movie,
                 instanceId: owner,
                 scale: 'noscale',
-                offsetX: '275',
-                offsetY: '160',
-                scaleX: '1.1',
-                scaleY: '1.1',
+                offsetX: String(placement?.x ?? 275),
+                offsetY: String(placement?.y ?? 160),
+                scaleX: String(placement?.scale ?? 1.1),
+                scaleY: String(placement?.scale ?? 1.1),
+                preview: preview ? timeline : '',
                 forceHttps: 'false',
               },
               allowScriptAccess: true,

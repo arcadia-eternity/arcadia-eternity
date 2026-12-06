@@ -42,14 +42,27 @@ package {
         for(var key:String in labels) if(frames[labels[key]]) available.push(key);
         idleLabel = frames.standby ? "standby" : frames["await"] ? "await" : "attack";
         idle();
-        var box:Rectangle=symbol.getBounds(symbol);
-        var unit:Number=Math.min(3,245/Math.max(box.width,box.height));
-        symbol.scaleX=symbol.scaleY=unit;
-        symbol.x=415-(box.x+box.width/2)*unit;
-        symbol.y=440-(box.y+box.height/2)*unit;
+        placeSymbol();
         addEventListener(Event.ENTER_FRAME, tick);
       });
       loader.load(new URLRequest(loaderInfo.parameters.url));
+    }
+    private function placeSymbol():void {
+      var params:Object = loaderInfo.parameters;
+      if (!params.preview) {
+        symbol.scaleX=symbol.scaleY=Number(params.scaleX);
+        symbol.x=Number(params.offsetX);
+        symbol.y=Number(params.offsetY);
+        return;
+      }
+      var team:Boolean=params.preview=="team";
+      var box:Rectangle=symbol.getBounds(symbol);
+      var widthLimit:Number=team ? 560 : stage.stageWidth*0.9;
+      var heightLimit:Number=team ? 430 : stage.stageHeight*0.9;
+      var unit:Number=Math.min(widthLimit/Math.max(1,box.width),heightLimit/Math.max(1,box.height));
+      symbol.scaleX=symbol.scaleY=unit;
+      symbol.x=(team ? 415 : stage.stageWidth/2)-(box.x+box.width/2)*unit;
+      symbol.y=(team ? 420 : stage.stageHeight/2)-(box.y+box.height/2)*unit;
     }
     private function select(label:String):void {
       symbol.gotoAndStop(frames[label] || 1);

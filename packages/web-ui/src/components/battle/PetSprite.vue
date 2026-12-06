@@ -15,6 +15,7 @@ const props = withDefaults(
     skin?: InstalledSkin
     presentation: SpeciesPresentation
     nextPresentation?: SpeciesPresentation
+    preview?: boolean
     reverse?: boolean
     imageOnly?: boolean
     allowRecovery?: boolean
@@ -91,12 +92,7 @@ const fallbackUrl = computed(() => {
   )
 })
 const pose = computed(() => {
-  const { anchor = [0.5, 1], offset = [0, 0], scale: skinScale = 1 } = appearance.value
-  // These adapters fit the reference pose into 245 px. Keep the feet on the
-  // stage baseline and reserve the upper part of the slot for attack motion.
-  const renderer = model.value?.renderer
-  const fitted = inited.value && (renderer === 'flash-timeline' || renderer === 'unity-mesh')
-  const scale = skinScale * (fitted ? 180 / 245 : 1)
+  const { anchor = [0.5, 1], offset = [0, 0], scale = 1 } = appearance.value
   const x = 415 + (anchor[0] - 0.5) * 310
   const y = 570 + (anchor[1] - 1) * 310
   return {
@@ -200,6 +196,7 @@ function loadMovie(presentation: SpeciesPresentation, host: HTMLDivElement): Mov
     signal.throwIfAborted()
     const renderer = await createAnimationPlayer({
       model: presentation.battle!,
+      preview: props.preview ? 'team' : undefined,
       actions: presentation.actions,
       signal,
       layer,

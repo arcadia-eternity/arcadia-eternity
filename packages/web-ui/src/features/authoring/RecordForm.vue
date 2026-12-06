@@ -449,7 +449,7 @@ const media = computed(() =>
           <ElOption value="image" label="图片" />
           <ElOption value="seer2-swf" label="赛尔号 2 SWF" />
           <ElOption value="flash-timeline" label="Flash 时间轴（赛尔号 1）" />
-          <ElOption value="unity-mesh" label="Unity 网格" /> </ElSelect
+          <ElOption value="unity-mesh" label="Unity 动画" /> </ElSelect
       ></label>
       <section v-for="(label, key) in media" :key="key" class="media-slot">
         <header>

@@ -83,10 +83,15 @@ export default defineConfig(async ({ mode }): Promise<UserConfig> => {
       include: [
         'element-plus/es',
         ...elementPlusStyles,
+        '@esotericsoftware/spine-core',
+        '@seer-pet-anim/spine-bundle',
+        '@seer-pet-anim/spine-bundle/parse',
+        '@seer-pet-anim/spine-renderer',
         '@seer-pet-anim/swf-bundle',
         '@seer-pet-anim/swf-bundle/parse',
+        '@seer-pet-anim/swf-renderer',
       ],
-      exclude: ['seer2-pet-animator', '@jimp/wasm-png', 'wasm-webp'],
+      exclude: ['seer2-pet-animator', 'wasm-webp'],
     },
     build: {
       rolldownOptions: {
@@ -167,6 +172,16 @@ export default defineConfig(async ({ mode }): Promise<UserConfig> => {
       }),
       viteStaticCopy({
         targets: [
+          {
+            src: 'node_modules/@esotericsoftware/spine-core/LICENSE',
+            dest: 'licenses',
+            rename: { stripBase: true, name: 'spine-runtimes.txt' },
+          },
+          {
+            src: 'node_modules/@seer-pet-anim/spine-renderer/LICENSE',
+            dest: 'licenses',
+            rename: { stripBase: true, name: 'seer-pet-anim.txt' },
+          },
           ...mediaTargets.map(target => ({
             ...target,
             src: normalizePath(target.src),

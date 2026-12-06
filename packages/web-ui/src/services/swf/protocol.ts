@@ -19,6 +19,7 @@ export const SWF_STATES = [
 export interface SwfBytes {
   container: ArrayBuffer
   movie: ArrayBuffer
+  timeline?: 'team' | 'asset' | { x: number; y: number; scale: number }
 }
 export interface SwfBounds {
   reverse: boolean

@@ -1,4 +1,5 @@
 import { createSwfPlayer } from '../swf/adapter'
+import { flashBattleTransform, layoutSwfBattleLayer } from './seerLayout'
 import { loadMedia, readAnimationBytes, type MediaSource } from '../mediaLoader'
 import { readSwfContainer } from '../swf/assets'
 import { SWF_STATES, type SwfBounds } from '../swf/protocol'
@@ -21,6 +22,7 @@ export type AnimationModel = {
 }
 export type AnimationSource = {
   model: AnimationModel
+  preview?: 'team' | 'asset'
   actions?: SpeciesPresentation['actions']
   signal: AbortSignal
   layer: HTMLElement
@@ -35,11 +37,13 @@ export async function createAnimationPlayer(input: AnimationSource): Promise<Ani
     emit,
   } = input
   if (renderer === 'unity-mesh') {
-    const { createMeshPlayer } = await import('./unity')
+    const { createUnityPlayer } = await import('./unity')
     signal.throwIfAborted()
-    return createMeshPlayer(input)
+    return createUnityPlayer(input)
   }
   const timeline = renderer === 'flash-timeline'
+  const battleTimeline = timeline && !input.preview
+  if (battleTimeline) layoutSwfBattleLayer(layer)
   let logical = '',
     actual = ''
   const player = createSwfPlayer(layer, event => {
@@ -52,7 +56,7 @@ export async function createAnimationPlayer(input: AnimationSource): Promise<Ani
     async load() {
       const bytes = timeline
         ? await Promise.all([readAnimationBytes(source, 'swf', signal), readSwfContainer(signal, true)]).then(
-            ([movie, container]) => ({ movie, container }),
+            ([movie, container]) => ({ movie, container, timeline: input.preview ?? flashBattleTransform }),
           )
         : await loadMedia('swf', source, signal, 'deferred')
       signal.throwIfAborted()
@@ -72,7 +76,10 @@ export async function createAnimationPlayer(input: AnimationSource): Promise<Ani
       await player.setState(actual, effect, timeline ? target : undefined)
     },
     supportsClip: clip => timeline || supported.includes(clip),
-    configure: player.configure,
+    configure(bounds) {
+      if (battleTimeline) layoutSwfBattleLayer(layer, bounds.reverse)
+      player.configure(bounds)
+    },
     getState: () => (player.getState() === actual ? logical : player.getState()),
     dispose: player.dispose,
   }

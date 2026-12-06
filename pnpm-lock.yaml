@@ -98,6 +98,7 @@ pnpmfileChecksum: sha256-jj9yIhcdR0JVaeWAgUXw5Thvh5C4chjRcxE0RCEOJn0=
 patchedDependencies:
   '@arkntools/unity-js@5.3.0': 3e3d08723534a8fdf1d5f4586abbf97d3dfc9ad243f53168b7aeaf64213bf765
   '@electron/osx-sign@1.3.3': 15bb83a847b830f10144bbac674ad1535d2ebe22d8fe91859b7e9a025c8ff513
+  '@seer-pet-anim/spine-bundle@0.3.2': 7c76a18443097523b5fbae415898f4e18d5e2a0b98b62a0df03d8fa51d51a73b
   '@seer-pet-anim/swf-bundle@0.3.2': 0c892225a953c4de9358bff9c81f1c35090fd6762ce16d9a6f07da310e271f4c
 
 importers:
@@ -718,6 +719,9 @@ importers:
       '@element-plus/icons-vue':
         specifier: ^2.3.2
         version: 2.3.2(vue@3.5.45(typescript-native-bridge@6.0.3-bridge.19.tsgo.7.0.2))
+      '@esotericsoftware/spine-core':
+        specifier: 4.0.31
+        version: 4.0.31
       '@git-diff-view/vue':
         specifier: 0.1.8
         version: 0.1.8(vue@3.5.45(typescript-native-bridge@6.0.3-bridge.19.tsgo.7.0.2))
@@ -736,6 +740,15 @@ importers:
       '@ruffle-rs/ruffle':
         specifier: 0.7.1
         version: 0.7.1
+      '@seer-pet-anim/battle-layout':
+        specifier: 0.3.2
+        version: 0.3.2
+      '@seer-pet-anim/spine-bundle':
+        specifier: 0.3.2
+        version: 0.3.2(patch_hash=7c76a18443097523b5fbae415898f4e18d5e2a0b98b62a0df03d8fa51d51a73b)(supports-color@10.2.2)
+      '@seer-pet-anim/spine-renderer':
+        specifier: 0.3.2
+        version: 0.3.2(supports-color@10.2.2)
       '@seer-pet-anim/swf-bundle':
         specifier: 0.3.2
         version: 0.3.2(patch_hash=0c892225a953c4de9358bff9c81f1c35090fd6762ce16d9a6f07da310e271f4c)(supports-color@10.2.2)
@@ -1527,6 +1540,12 @@ packages:
   '@eslint/plugin-kit@0.7.3':
     resolution: {integrity: sha512-IkO+/KEUvwbVpiURZg+P7zF74z5Jxe0UgJxVni+RtoHQ6IZieXaO02kmadomap/q+l6bc/jdPGGqTjhuZnuz1Q==}
     engines: {node: ^20.19.0 || ^22.13.0 || >=24}
+
+  '@esotericsoftware/spine-core@4.0.31':
+    resolution: {integrity: sha512-SiP87Xudw8qfg6t1Gv4NVoqP+Tw0eaCj1ApS+GXLdCvb/i5FNQevqEt4RgEvD8j1vJy+WVriPLMJYQSdaSehgA==}
+
+  '@esotericsoftware/spine-webgl@4.0.31':
+    resolution: {integrity: sha512-G6j31+caQJck/4UN8TVaTKnU0RPysI7ECMkCxcXBGsTmv98m0O5Wx18YgeIf//Bg8KAO+mZ/DmwzeScwGG9HPA==}
 
   '@exodus/bytes@1.16.0':
     resolution: {integrity: sha512-IcpW84uEn3N7ETtNZMlxKhfl6Pec8rUNGOTBtWbK1FKhJxIFAptZyVrvVRVBimAJxJCgc3PxepxkdWWG4DVzfA==}
@@ -2513,6 +2532,14 @@ packages:
 
   '@seer-pet-anim/battle-layout@0.3.2':
     resolution: {integrity: sha512-MEEioZoy+ejCdpItdZ+wP5LXG0ZwBd4mol0VLbk5YKay12Vs/vsOOsd3b/Zr28anrd39iGPWlB8jACF9h8hQkA==}
+    engines: {node: '>=20'}
+
+  '@seer-pet-anim/spine-bundle@0.3.2':
+    resolution: {integrity: sha512-QKjgRXN+iz0RW1C37o7Zl9vHDXVUhPUx4W8D+C9OyzwgTUCV9k9yXSpbtfd8aEWn2997XixjaqYd0pXU5yv1zw==}
+    engines: {node: '>=20'}
+
+  '@seer-pet-anim/spine-renderer@0.3.2':
+    resolution: {integrity: sha512-E7KJg1+cli0eKzDcf9YBbv6wCgsKJXnVOe4J4+jKxNAnoObRDoZOre78rgEhpylLFlzomn8Uy1BT1X70doNlGQ==}
     engines: {node: '>=20'}
 
   '@seer-pet-anim/swf-bundle@0.3.2':
@@ -7896,6 +7923,12 @@ snapshots:
       '@eslint/core': 1.2.1
       levn: 0.4.1
 
+  '@esotericsoftware/spine-core@4.0.31': {}
+
+  '@esotericsoftware/spine-webgl@4.0.31':
+    dependencies:
+      '@esotericsoftware/spine-core': 4.0.31
+
   '@exodus/bytes@1.16.0(@noble/hashes@2.4.0)':
     optionalDependencies:
       '@noble/hashes': 2.4.0
@@ -8882,6 +8915,22 @@ snapshots:
       wasm-webp: 0.1.0
 
   '@seer-pet-anim/battle-layout@0.3.2': {}
+
+  '@seer-pet-anim/spine-bundle@0.3.2(patch_hash=7c76a18443097523b5fbae415898f4e18d5e2a0b98b62a0df03d8fa51d51a73b)(supports-color@10.2.2)':
+    dependencies:
+      '@arkntools/unity-js': 5.3.0(patch_hash=3e3d08723534a8fdf1d5f4586abbf97d3dfc9ad243f53168b7aeaf64213bf765)(supports-color@10.2.2)
+      buffer: 6.0.3
+    transitivePeerDependencies:
+      - supports-color
+
+  '@seer-pet-anim/spine-renderer@0.3.2(supports-color@10.2.2)':
+    dependencies:
+      '@esotericsoftware/spine-core': 4.0.31
+      '@esotericsoftware/spine-webgl': 4.0.31
+      '@seer-pet-anim/anim-export': 0.3.2
+      '@seer-pet-anim/spine-bundle': 0.3.2(patch_hash=7c76a18443097523b5fbae415898f4e18d5e2a0b98b62a0df03d8fa51d51a73b)(supports-color@10.2.2)
+    transitivePeerDependencies:
+      - supports-color
 
   '@seer-pet-anim/swf-bundle@0.3.2(patch_hash=0c892225a953c4de9358bff9c81f1c35090fd6762ce16d9a6f07da310e271f4c)(supports-color@10.2.2)':
     dependencies:

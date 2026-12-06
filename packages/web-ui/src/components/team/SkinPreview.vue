@@ -32,7 +32,7 @@ watch(
     </div>
     <div ref="stage" class="stage">
       <div v-if="model" class="scene" :style="{ transform: 'scale(' + zoom + ')' }">
-        <PetSprite ref="sprite" :presentation="original" :skin="skin" />
+        <PetSprite ref="sprite" :presentation="original" :skin="skin" preview />
       </div>
       <ResourceImage v-else :src="portrait" alt="精灵立绘" @error="broken = true" />
     </div>
