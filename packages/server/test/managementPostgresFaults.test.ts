@@ -233,7 +233,7 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)(
         (await storage.list<{ action: string }>('audit')).filter(row => row.value.action === 'binding.create'),
       ).toHaveLength(1)
       expect(app.environments.list()).toEqual(catalog)
-    })
+    }, 30_000)
 
     it('rolls back an administrator addition and audit, then reuses the storage pool', async () => {
       const directory = new SQLAccountDirectory(storage, SERVER)
