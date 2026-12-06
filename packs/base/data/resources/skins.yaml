@@ -960,77 +960,77 @@
   sha256: 29a7c7c820ae2f7e44908245a7d0a99c871fa8d10b0389e78e89c28907c0b829
 - id: seer1:icon:4149
   kind: image
-  source: https://raw.githubusercontent.com/SeerAPI/seer-unity-assets/67d30e53c4c62fa62e9892a8c2a6a2320faebb37/newseer/assets/art/ui/assets/pet/head/4149.png
+  source: https://cdn.jsdelivr.net/gh/SeerAPI/seer-unity-assets@67d30e53c4c62fa62e9892a8c2a6a2320faebb37/newseer/assets/art/ui/assets/pet/head/4149.png
   sha256: bd2d52ba2ad7adb32b7f31cc959bceb57bdec04b340770fa143e782de5d458dd
 - id: seer1:portrait:4149
   kind: image
-  source: https://raw.githubusercontent.com/SeerAPI/seer-unity-assets/67d30e53c4c62fa62e9892a8c2a6a2320faebb37/newseer/assets/art/ui/assets/pet/body/4149.png
+  source: https://cdn.jsdelivr.net/gh/SeerAPI/seer-unity-assets@67d30e53c4c62fa62e9892a8c2a6a2320faebb37/newseer/assets/art/ui/assets/pet/body/4149.png
   sha256: 0d26fcc6505f2e47d2deebf554991f46c5cefb5401b99a23de638c6f2b988eca
 - id: seer1:battle:4149
   kind: swf
-  source: https://raw.githubusercontent.com/hex3f/Reseer/29bf4ac9db970cec3e98cd1a64f233600c1ad162/gameres/root/resource/fightResource/pet/swf/4149.swf
+  source: https://fastly.jsdelivr.net/gh/hex3f/Reseer@29bf4ac9db970cec3e98cd1a64f233600c1ad162/gameres/root/resource/fightResource/pet/swf/4149.swf
   sha256: b6d432f54890b5878e66269f754b2f9f3b4fde49e75007fd403dd2544ea3cb46
 - id: seer1:icon:4150
   kind: image
-  source: https://raw.githubusercontent.com/SeerAPI/seer-unity-assets/67d30e53c4c62fa62e9892a8c2a6a2320faebb37/newseer/assets/art/ui/assets/pet/head/4150.png
+  source: https://cdn.jsdelivr.net/gh/SeerAPI/seer-unity-assets@67d30e53c4c62fa62e9892a8c2a6a2320faebb37/newseer/assets/art/ui/assets/pet/head/4150.png
   sha256: feae068d2f46c75ab6f61cb3111a3bc73f03ae0dc449d953b31047b8114d7c00
 - id: seer1:portrait:4150
   kind: image
-  source: https://raw.githubusercontent.com/SeerAPI/seer-unity-assets/67d30e53c4c62fa62e9892a8c2a6a2320faebb37/newseer/assets/art/ui/assets/pet/body/4150.png
+  source: https://cdn.jsdelivr.net/gh/SeerAPI/seer-unity-assets@67d30e53c4c62fa62e9892a8c2a6a2320faebb37/newseer/assets/art/ui/assets/pet/body/4150.png
   sha256: 0a7bbd1b49a7af072cb3590f84101f183c56c19ab11b4e7a4f0a52771ed801b9
 - id: seer1:battle:4150
   kind: swf
-  source: https://raw.githubusercontent.com/hex3f/Reseer/29bf4ac9db970cec3e98cd1a64f233600c1ad162/gameres/root/resource/fightResource/pet/swf/4150.swf
+  source: https://fastly.jsdelivr.net/gh/hex3f/Reseer@29bf4ac9db970cec3e98cd1a64f233600c1ad162/gameres/root/resource/fightResource/pet/swf/4150.swf
   sha256: 2204ed1ced0d99b844c26c7d3071b56ce6ea9225ca3a6eb99b8739b4943e8f8f
 - id: seer1:icon:70
   kind: image
-  source: https://raw.githubusercontent.com/SeerAPI/seer-unity-assets/67d30e53c4c62fa62e9892a8c2a6a2320faebb37/newseer/assets/art/ui/assets/pet/head/70.png
+  source: https://cdn.jsdelivr.net/gh/SeerAPI/seer-unity-assets@67d30e53c4c62fa62e9892a8c2a6a2320faebb37/newseer/assets/art/ui/assets/pet/head/70.png
   sha256: d77a38dd47586f957d4b5ac89bb0a768e2f0460f58dcfc05c736e07f0559bd8f
 - id: seer1:portrait:70
   kind: image
-  source: https://raw.githubusercontent.com/SeerAPI/seer-unity-assets/67d30e53c4c62fa62e9892a8c2a6a2320faebb37/newseer/assets/art/ui/assets/pet/body/70.png
+  source: https://cdn.jsdelivr.net/gh/SeerAPI/seer-unity-assets@67d30e53c4c62fa62e9892a8c2a6a2320faebb37/newseer/assets/art/ui/assets/pet/body/70.png
   sha256: c4ad6db87bfb2c18665fd6c28fbc11be29896797f7b7eda388a7964ac0d5c56e
 - id: seer1:battle:70
   kind: swf
-  source: https://raw.githubusercontent.com/hex3f/Reseer/29bf4ac9db970cec3e98cd1a64f233600c1ad162/gameres/root/resource/fightResource/pet/swf/70.swf
+  source: https://fastly.jsdelivr.net/gh/hex3f/Reseer@29bf4ac9db970cec3e98cd1a64f233600c1ad162/gameres/root/resource/fightResource/pet/swf/70.swf
   sha256: 43d20bfc7fdb5254743fcb5955684ce5a5805f6d159a73d30a204ac37d9390f9
 - id: seer1:battle:9999
   kind: swf
-  source: https://raw.githubusercontent.com/hex3f/Reseer/29bf4ac9db970cec3e98cd1a64f233600c1ad162/gameres/root/resource/fightResource/pet/swf/9999.swf
+  source: https://fastly.jsdelivr.net/gh/hex3f/Reseer@29bf4ac9db970cec3e98cd1a64f233600c1ad162/gameres/root/resource/fightResource/pet/swf/9999.swf
   sha256: 7c5246c4f73f883b1cd498e43835253cafd5b6c73fa51f6765c216120a4fc02a
 - id: seer1:icon:2887
   kind: image
-  source: https://raw.githubusercontent.com/SeerAPI/seer-unity-assets/67d30e53c4c62fa62e9892a8c2a6a2320faebb37/newseer/assets/art/ui/assets/pet/head/2887.png
+  source: https://cdn.jsdelivr.net/gh/SeerAPI/seer-unity-assets@67d30e53c4c62fa62e9892a8c2a6a2320faebb37/newseer/assets/art/ui/assets/pet/head/2887.png
   sha256: 42d35bf171a5993c4901d4783389a3c7560bd82207fdd3067579088669874cf1
 - id: seer1:portrait:2887
   kind: image
-  source: https://raw.githubusercontent.com/SeerAPI/seer-unity-assets/67d30e53c4c62fa62e9892a8c2a6a2320faebb37/newseer/assets/art/ui/assets/pet/body/2887.png
+  source: https://cdn.jsdelivr.net/gh/SeerAPI/seer-unity-assets@67d30e53c4c62fa62e9892a8c2a6a2320faebb37/newseer/assets/art/ui/assets/pet/body/2887.png
   sha256: 14d86690e6a09fa7c0727862d355105f234fd16b6b50cceb5952d8b56bb6a177
 - id: seer1:battle:2887
   kind: swf
-  source: https://raw.githubusercontent.com/hex3f/Reseer/29bf4ac9db970cec3e98cd1a64f233600c1ad162/gameres/root/resource/fightResource/pet/swf/2887.swf
+  source: https://fastly.jsdelivr.net/gh/hex3f/Reseer@29bf4ac9db970cec3e98cd1a64f233600c1ad162/gameres/root/resource/fightResource/pet/swf/2887.swf
   sha256: 3179d8935a6b7aad2c6401f6c29413fad0bb940b143f40025e8ef50586bee3e2
 - id: seer1:icon:1069
   kind: image
-  source: https://raw.githubusercontent.com/SeerAPI/seer-unity-assets/67d30e53c4c62fa62e9892a8c2a6a2320faebb37/newseer/assets/art/ui/assets/pet/head/1069.png
+  source: https://cdn.jsdelivr.net/gh/SeerAPI/seer-unity-assets@67d30e53c4c62fa62e9892a8c2a6a2320faebb37/newseer/assets/art/ui/assets/pet/head/1069.png
   sha256: e54f1e2d94a5cf3428933b4ac9d3f7fa95682f0fe7c95e745ce5a1cda882f6df
 - id: seer1:portrait:1069
   kind: image
-  source: https://raw.githubusercontent.com/SeerAPI/seer-unity-assets/67d30e53c4c62fa62e9892a8c2a6a2320faebb37/newseer/assets/art/ui/assets/pet/body/1069.png
+  source: https://cdn.jsdelivr.net/gh/SeerAPI/seer-unity-assets@67d30e53c4c62fa62e9892a8c2a6a2320faebb37/newseer/assets/art/ui/assets/pet/body/1069.png
   sha256: 0ca663c40d05d7d2fa78e776b4586120479bd69ec8e1869e57dacc777047f13b
 - id: seer1:battle:1069
   kind: swf
-  source: https://raw.githubusercontent.com/hex3f/Reseer/29bf4ac9db970cec3e98cd1a64f233600c1ad162/gameres/root/resource/fightResource/pet/swf/1069.swf
+  source: https://fastly.jsdelivr.net/gh/hex3f/Reseer@29bf4ac9db970cec3e98cd1a64f233600c1ad162/gameres/root/resource/fightResource/pet/swf/1069.swf
   sha256: 4e284c2a1c7ce259457e14beb5a63fb6de7860195588c81197980cbb21138ec6
 - id: seer1:icon:2394
   kind: image
-  source: https://raw.githubusercontent.com/SeerAPI/seer-unity-assets/67d30e53c4c62fa62e9892a8c2a6a2320faebb37/newseer/assets/art/ui/assets/pet/head/2394.png
+  source: https://cdn.jsdelivr.net/gh/SeerAPI/seer-unity-assets@67d30e53c4c62fa62e9892a8c2a6a2320faebb37/newseer/assets/art/ui/assets/pet/head/2394.png
   sha256: 3e8cfb337b247b94a40c126bdbdebaf7e016358a5c14005ad6b859ef4d3ef3f9
 - id: seer1:portrait:2394
   kind: image
-  source: https://raw.githubusercontent.com/SeerAPI/seer-unity-assets/67d30e53c4c62fa62e9892a8c2a6a2320faebb37/newseer/assets/art/ui/assets/pet/body/2394.png
+  source: https://cdn.jsdelivr.net/gh/SeerAPI/seer-unity-assets@67d30e53c4c62fa62e9892a8c2a6a2320faebb37/newseer/assets/art/ui/assets/pet/body/2394.png
   sha256: ef6315f25889cb3aba34f301f9c03db65f815d55396ce5b97355eb4c4c4686d7
 - id: seer1:battle:2394
   kind: unity
-  source: https://raw.githubusercontent.com/SeerAPI/seer-unity-assets-pet_anim_part/911e637be43e228545c2536a626663b10389fcf4/newseer/assetbundles/PetAnimPackage/ppets_2394
+  source: https://cdn.jsdelivr.net/gh/SeerAPI/seer-unity-assets-pet_anim_part@911e637be43e228545c2536a626663b10389fcf4/newseer/assetbundles/PetAnimPackage/ppets_2394
   sha256: 36f1feebcefdd160b172fb6b18ae6ad2a052fe71e3120ee878021e1736b679e6

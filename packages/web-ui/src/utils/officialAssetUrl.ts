@@ -4,15 +4,15 @@ const mirrors = [
   ['https://seer2-resource.yuuinih.com/', 'resource/'],
   ['https://seer2-pet-resource.yuuinih.com/', 'pet/'],
   [
-    'https://raw.githubusercontent.com/hex3f/Reseer/29bf4ac9db970cec3e98cd1a64f233600c1ad162/gameres/root/resource/fightResource/pet/swf/',
+    'https://fastly.jsdelivr.net/gh/hex3f/Reseer@29bf4ac9db970cec3e98cd1a64f233600c1ad162/gameres/root/resource/fightResource/pet/swf/',
     'seer1/swf/',
   ],
   [
-    'https://raw.githubusercontent.com/SeerAPI/seer-unity-assets/67d30e53c4c62fa62e9892a8c2a6a2320faebb37/newseer/assets/art/ui/assets/pet/',
+    'https://cdn.jsdelivr.net/gh/SeerAPI/seer-unity-assets@67d30e53c4c62fa62e9892a8c2a6a2320faebb37/newseer/assets/art/ui/assets/pet/',
     'seer1/',
   ],
   [
-    'https://raw.githubusercontent.com/SeerAPI/seer-unity-assets-pet_anim_part/911e637be43e228545c2536a626663b10389fcf4/newseer/assetbundles/PetAnimPackage/',
+    'https://cdn.jsdelivr.net/gh/SeerAPI/seer-unity-assets-pet_anim_part@911e637be43e228545c2536a626663b10389fcf4/newseer/assetbundles/PetAnimPackage/',
     'seer1/unity/',
   ],
 ] as const
