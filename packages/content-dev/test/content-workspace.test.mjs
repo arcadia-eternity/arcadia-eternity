@@ -537,3 +537,30 @@ test('a reader keeps consistent materials while the current project is replaced'
   }
   await assert.rejects(readFile(join(reader.directory, 'package.json')), { code: 'ENOENT' })
 })
+
+test('preserves recipe skins on prepare and drops them when the recipe is replaced', async t => {
+  const { open, root, project } = await fixture(t)
+  const workspace = await open()
+  const seedDirectory = join(root, 'recipe')
+  const file = 'skins/0/skins.json'
+  await mkdir(join(seedDirectory, 'skins/0'), { recursive: true })
+  await writeFile(join(seedDirectory, file), '{}')
+  const install = async (seedDirectory, expectedRevision) =>
+    workspace.prepareEnvironment(
+      { environmentId: document.id, expectedRevision, document, projectDirectory: project, seedDirectory },
+      prepare,
+    )
+  const first = await install(seedDirectory, null)
+  const second = await install(undefined, first.draftRevision)
+  const lease = await workspace.acquire(document.id)
+  try {
+    assert.equal(await readFile(join(lease.directory, file), 'utf8'), '{}')
+    assert.equal(first.environmentVersion, second.environmentVersion)
+    await rm(join(seedDirectory, 'skins'), { recursive: true })
+    const replaced = await install(seedDirectory, second.draftRevision)
+    await assert.rejects(readFile(join(replaced.directory, file)), { code: 'ENOENT' })
+    assert.equal(await readFile(join(lease.directory, file), 'utf8'), '{}')
+  } finally {
+    await lease.release()
+  }
+})

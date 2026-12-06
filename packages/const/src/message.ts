@@ -37,11 +37,16 @@ export interface SkillMessage {
   modifierState?: EntityModifierState // 技能修改器状态信息
 }
 
+export const skinIdPattern = /^(?:@[a-z0-9][a-z0-9._-]*\/)?[a-z0-9][a-z0-9._-]*#[a-zA-Z0-9][a-zA-Z0-9_.-]{0,95}$/
+
 export interface PetMessage {
   isUnknown: boolean
   name: string
   id: petId
   speciesID: speciesId
+  /** Equipment owner when a visible pet is wearing a skin in a different form. */
+  originalSpeciesID?: speciesId
+  skinId?: string
   element: Element
   level: number
   currentHp: number

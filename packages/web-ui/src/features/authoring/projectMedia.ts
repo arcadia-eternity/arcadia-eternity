@@ -1,4 +1,4 @@
-import { mediaKindForResource } from '../../../shared/media-formats.mjs'
+import { mediaKindForResource } from '@arcadia-eternity/schema'
 import type { DraftMediaSource } from '@/services/mediaLoader'
 import { authorCall, type ContentRow } from './types'
 

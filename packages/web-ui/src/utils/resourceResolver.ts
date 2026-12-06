@@ -1,6 +1,12 @@
 import { officialAssetUrl } from '@/utils/officialAssetUrl'
 import unknownPet from '@/assets/images/unknown-pet.svg'
-import type { MarkSchemaType, SkillSchemaType, SpeciesSchemaType } from '@arcadia-eternity/schema'
+import {
+  mapPresentationResources,
+  type SpeciesPresentation,
+  type MarkSchemaType,
+  type SkillSchemaType,
+  type SpeciesSchemaType,
+} from '@arcadia-eternity/schema'
 
 export function resolveMarkIconUrl(
   mark: Partial<MarkSchemaType> | undefined,
@@ -20,25 +26,25 @@ export function resolveSkillVfxUrl(skill: SkillSchemaType | undefined): string {
 export function resolveSpeciesSpriteAsset(
   species: SpeciesSchemaType | undefined,
   _getPetSwf?: (id: string) => string | null,
-): {
-  customSwfUrl?: string
-  customImageUrl?: string
-  fallbackImageUrl?: string
-} {
-  const battle = species?.presentation?.battle
-  if (battle && typeof battle.source === 'string')
-    return battle.renderer === 'seer2-swf'
-      ? {
-          customSwfUrl: officialAssetUrl(battle.source),
-          fallbackImageUrl:
-            typeof battle.fallback === 'string'
-              ? officialAssetUrl(battle.fallback)
-              : typeof species?.presentation?.portrait === 'string'
-                ? officialAssetUrl(species.presentation.portrait)
-                : undefined,
-        }
-      : { customImageUrl: officialAssetUrl(battle.source) }
-  return { customImageUrl: resolveSpeciesPortraitUrl(species) }
+): SpeciesPresentation {
+  const raw = species?.presentation
+  if (!raw) return { portrait: unknownPet }
+  return mapPresentationResources(raw, ref => {
+    if (typeof ref !== 'string') throw Error('未解析的精灵资源：' + ref.namespace + '/' + ref.id)
+    return officialAssetUrl(ref)
+  })
+}
+
+export function mergeAppearance(base: SpeciesPresentation, skin?: SpeciesPresentation): SpeciesPresentation {
+  if (!skin) return base
+  const skills = { ...base.skills }
+  for (const [id, slot] of Object.entries(skin.skills ?? {})) skills[id] = { ...skills[id], ...slot }
+  return {
+    ...base,
+    ...skin,
+    actions: { ...base.actions, ...skin.actions },
+    skills,
+  }
 }
 export function resolveSpeciesPortraitUrl(species: SpeciesSchemaType | undefined): string {
   return typeof species?.presentation?.portrait === 'string'

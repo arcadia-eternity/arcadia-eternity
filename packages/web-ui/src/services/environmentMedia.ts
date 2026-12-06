@@ -1,6 +1,14 @@
-import type { ContentPresentation } from '@arcadia-eternity/schema'
+import { equippedSkin, showSkins, skinsForCatalog } from './skins'
+import { resolvePackageMedia } from './mediaRegistry'
 import { officialAssetUrl } from '@/utils/officialAssetUrl'
-import { mediaKindForResource, type MediaKind } from '../../shared/media-formats.mjs'
+import {
+  battleMediaKinds,
+  presentationResources,
+  skinPresentations,
+  mediaKindForResource,
+  type MediaKind,
+  type ContentPresentation,
+} from '@arcadia-eternity/schema'
 import {
   battleUiUrl,
   mediaEnvironment,
@@ -17,6 +25,8 @@ import { beginMediaPriority, waitForMediaPriority, type MediaPriority } from './
 type Asset = { url: string; kind?: MediaKind; limit?: number; label?: string }
 export type MediaPet = {
   species: string
+  originalSpecies?: string
+  skinId?: string
   elements?: readonly string[]
   skills?: readonly string[]
   ability?: string
@@ -26,24 +36,9 @@ export type MediaPet = {
 function presentationAssets(row: { id: string; name?: string; presentation?: ContentPresentation }): Asset[] {
   const p = row.presentation
   if (!p) return []
-  const assets: Asset[] = []
-  const add = (url: unknown, label: string, kind: MediaKind = 'image') => {
-    if (typeof url === 'string' && url)
-      assets.push({ url: officialAssetUrl(url), kind, label: `${row.name || row.id} · ${label}` })
-  }
-  add(
-    p.battle?.source,
-    p.battle?.renderer === 'seer2-swf' ? 'SWF 动画' : '战斗图像',
-    p.battle?.renderer === 'seer2-swf' ? 'swf' : 'image',
+  return presentationResources(p).flatMap(({ reference, kind }) =>
+    typeof reference === 'string' ? [{ url: officialAssetUrl(reference), kind, label: row.name || row.id }] : [],
   )
-  add(p.icon, '图标')
-  add(p.battle?.fallback, '备用图像')
-  add(p.portrait, '立绘')
-  add(p.cry, '叫声', 'audio')
-  add(p.sfx, '音效', 'audio')
-  add(p.background, '背景')
-  add(p.music, '音乐', 'audio')
-  return assets
 }
 
 export function allEnvironmentAssets(content: MediaCatalog, environment: MediaEnvironment): Asset[] {
@@ -53,7 +48,17 @@ export function allEnvironmentAssets(content: MediaCatalog, environment: MediaEn
   const presentations = [content.species, content.skills, content.marks].flatMap(rows =>
     rows.flatMap(row => presentationAssets(row)),
   )
-  return [...presentations, ...declared]
+  const species = new Set<string>(content.species.map(row => row.id))
+  const skins = skinsForCatalog(content).flatMap(pack =>
+    pack.skins.flatMap(skin =>
+      species.has(skin.species)
+        ? skinPresentations(skin).flatMap(presentation =>
+            presentationAssets({ id: skin.key, name: skin.name, presentation }),
+          )
+        : [],
+    ),
+  )
+  return [...presentations, ...declared, ...skins]
 }
 
 export async function preloadMedia(
@@ -79,11 +84,15 @@ export async function preloadMedia(
   const unique = new Map<string, Asset>()
   const typeConflicts = new Set<string>()
   for (const item of assets) {
-    if (save && !canPersistMedia(environment, item.url)) continue
-    const previous = unique.get(item.url)
-    if (!previous) unique.set(item.url, { ...item })
+    const source = resolvePackageMedia(item.url, environment)
+    if (save && !canPersistMedia(source.environment, source.url)) continue
+    // A skin may reference a default asset through its own scoped URL.
+    const pin = source.environment.hashes.get(source.url)
+    const key = pin ? JSON.stringify([source.url, pin]) : item.url
+    const previous = unique.get(key)
+    if (!previous) unique.set(key, { ...item })
     else {
-      if (previous.kind && item.kind && previous.kind !== item.kind) typeConflicts.add(item.url)
+      if (previous.kind && item.kind && previous.kind !== item.kind) typeConflicts.add(previous.url)
       previous.kind ??= item.kind
       if (item.limit !== undefined) previous.limit = Math.min(previous.limit ?? item.limit, item.limit)
     }
@@ -189,17 +198,36 @@ function teamMediaAssets(
   const bySpecies = new Map(content.species.map(row => [row.id as string, row]))
   for (const pet of pets) {
     const row = bySpecies.get(pet.species)
-    const p = row?.presentation
-    if (!p) continue
-    const name = row.name || row.id
-    add(critical, p.icon, 'image', `${name} · 图标`)
-    // The battle sprite shows this image until its SWF animation is ready.
-    if (p.battle?.renderer === 'image') add(critical, p.battle.source, 'image', `${name} · 战斗图像`)
-    else if (p.battle?.renderer === 'seer2-swf') {
-      add(critical, p.battle.fallback ?? p.portrait, 'image', `${name} · 备用图像`)
-      if (animated) add(movies, p.battle.source, 'swf', `${name} · SWF 动画`)
-    } else add(critical, p.portrait, 'image', `${name} · 立绘`)
-    add(sounds, p.cry, 'audio', `${name} · 叫声`)
+    const skin = equippedSkin(pet.originalSpecies ?? pet.species, pet.skinId)
+    const variants = skin ? skinPresentations(skin) : []
+    const defaults = skin
+      ? [skin.species, ...Object.keys(skin.forms ?? {})]
+          .filter(id => id !== pet.species)
+          .map(id => bySpecies.get(id)?.presentation)
+      : []
+    for (const presentation of [row?.presentation, ...variants, ...defaults]) {
+      if (!presentation) continue
+      const primary = presentation === row?.presentation
+      const name = primary ? row?.name || pet.species : skin?.name || pet.species
+      const images = primary ? critical : movies
+      add(images, presentation.icon, 'image', name + ' · 图标')
+      add(sounds, presentation.cry, 'audio', name + ' · 叫声')
+      if (!primary) add(images, presentation.portrait, 'image', name + ' · 立绘')
+      const model = presentation.battle
+      if (model?.renderer === 'image') add(images, model.source, 'image', name + ' · 战斗图像')
+      else {
+        add(images, model?.fallback ?? presentation.portrait, 'image', name + ' · 备用图像')
+        if (animated && model) {
+          add(movies, model.source, battleMediaKinds[model.renderer], name + ' · 动画')
+          add(movies, model.materials, 'unity', name + ' · 材质')
+        }
+      }
+      for (const id of primary ? (pet.skills ?? []) : Object.keys(presentation.skills ?? {})) {
+        const slot = presentation.skills?.[id]
+        add(sounds, slot?.sfx, 'audio', name + ' · 音效')
+        if (animated) add(effects, slot?.vfx, 'swf', name + ' · 特效')
+      }
+    }
   }
   const skills = new Set(pets.flatMap(p => p.skills ?? []))
   for (const row of content.skills) {
@@ -255,8 +283,16 @@ export function createMediaPreloader(label: string, scope: 'team' | 'environment
       const environment = mediaEnvironment(content)
       const full = scope === 'environment'
       const key = full
-        ? ''
-        : JSON.stringify([pets, globalMarks, settings.battleRenderer, settings.background, settings.battleMusic])
+        ? JSON.stringify(skinsForCatalog(content).map(pack => pack.scope))
+        : JSON.stringify([
+            pets,
+            showSkins.value,
+            pets.map(pet => equippedSkin(pet.originalSpecies ?? pet.species, pet.skinId)?.version),
+            globalMarks,
+            settings.battleRenderer,
+            settings.background,
+            settings.battleMusic,
+          ])
       if (current?.environment === environment && current.key === key) return false
 
       const { critical, deferred, effects } = teamMediaAssets(content, environment, pets, settings, globalMarks)

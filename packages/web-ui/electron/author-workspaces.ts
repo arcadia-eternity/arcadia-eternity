@@ -654,9 +654,9 @@ export class AuthorWorkspaces {
       !info.isFile() ||
       info.isSymbolicLink() ||
       info.size > 64 * 1024 * 1024 ||
-      !/\.(png|jpe?g|webp|mp3|ogg|swf)$/i.test(source)
+      !/\.(png|jpe?g|webp|mp3|ogg|swf|bundle|unity3d|assetbundle)$/i.test(source)
     )
-      throw new Error('请选择不超过 64 MiB 的图片、音频或 SWF 文件')
+      throw new Error('请选择不超过 64 MiB 的图片、音频或动画文件')
     const file = `assets/imports/${randomUUID().slice(0, 8)}-${basename(source)}`
     const target = await session.workspace.path(file, { create: true })
     await mkdir(dirname(target), { recursive: true })

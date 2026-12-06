@@ -1,0 +1,1963 @@
+# 由 scripts/generate-base-skins.mjs 根据 content-groups.yaml 生成。
+- id: seer2-2-1
+  species: pet_didilan
+  name: 迪兰
+  icon: icon:pet_dilan
+  portrait: portrait:pet_dilan
+  battle:
+    renderer: seer2-swf
+    source: swf:pet_dilan
+    fallback: portrait:pet_dilan
+  cry: petSound:num:1
+- id: seer2-3-2
+  species: pet_dilante
+  name: 迪迪兰
+  icon: icon:pet_didilan
+  portrait: portrait:pet_didilan
+  battle:
+    renderer: seer2-swf
+    source: swf:pet_didilan
+    fallback: portrait:pet_didilan
+  cry: petSound:num:2
+- id: seer2-3-1
+  species: pet_dilante
+  name: 迪兰
+  icon: icon:pet_dilan
+  portrait: portrait:pet_dilan
+  battle:
+    renderer: seer2-swf
+    source: swf:pet_dilan
+    fallback: portrait:pet_dilan
+  cry: petSound:num:1
+- id: seer2-5-4
+  species: pet_xiuyier
+  name: 休咻
+  icon: icon:pet_xiuxiu
+  portrait: portrait:pet_xiuxiu
+  battle:
+    renderer: seer2-swf
+    source: swf:pet_xiuxiu
+    fallback: portrait:pet_xiuxiu
+  cry: petSound:num:4
+- id: seer2-6-5
+  species: pet_xiuluosi
+  name: 休伊尔
+  icon: icon:pet_xiuyier
+  portrait: portrait:pet_xiuyier
+  battle:
+    renderer: seer2-swf
+    source: swf:pet_xiuyier
+    fallback: portrait:pet_xiuyier
+  cry: petSound:num:5
+- id: seer2-6-4
+  species: pet_xiuluosi
+  name: 休咻
+  icon: icon:pet_xiuxiu
+  portrait: portrait:pet_xiuxiu
+  battle:
+    renderer: seer2-swf
+    source: swf:pet_xiuxiu
+    fallback: portrait:pet_xiuxiu
+  cry: petSound:num:4
+- id: seer2-8-7
+  species: pet_laaomiao
+  name: 拉奥
+  icon: icon:pet_laao
+  portrait: portrait:pet_laao
+  battle:
+    renderer: seer2-swf
+    source: swf:pet_laao
+    fallback: portrait:pet_laao
+  cry: petSound:num:7
+- id: seer2-9-8
+  species: pet_laaoye
+  name: 拉奥苗
+  icon: icon:pet_laaomiao
+  portrait: portrait:pet_laaomiao
+  battle:
+    renderer: seer2-swf
+    source: swf:pet_laaomiao
+    fallback: portrait:pet_laaomiao
+  cry: petSound:num:8
+- id: seer2-9-7
+  species: pet_laaoye
+  name: 拉奥
+  icon: icon:pet_laao
+  portrait: portrait:pet_laao
+  battle:
+    renderer: seer2-swf
+    source: swf:pet_laao
+    fallback: portrait:pet_laao
+  cry: petSound:num:7
+- id: seer2-11-10
+  species: pet_fana
+  name: 法拉
+  icon: icon:pet_fala
+  portrait: portrait:pet_fala
+  battle:
+    renderer: seer2-swf
+    source: swf:pet_fala
+    fallback: portrait:pet_fala
+  cry: petSound:num:10
+- id: seer2-12-11
+  species: pet_fayina
+  name: 法娜
+  icon: icon:pet_fana
+  portrait: portrait:pet_fana
+  battle:
+    renderer: seer2-swf
+    source: swf:pet_fana
+    fallback: portrait:pet_fana
+  cry: petSound:num:11
+- id: seer2-12-10
+  species: pet_fayina
+  name: 法拉
+  icon: icon:pet_fala
+  portrait: portrait:pet_fala
+  battle:
+    renderer: seer2-swf
+    source: swf:pet_fala
+    fallback: portrait:pet_fala
+  cry: petSound:num:10
+- id: seer2-14-13
+  species: pet_daidaokui
+  name: 小小葵
+  icon: icon:pet_xiaoxiaokui
+  portrait: portrait:pet_xiaoxiaokui
+  battle:
+    renderer: seer2-swf
+    source: swf:pet_xiaoxiaokui
+    fallback: portrait:pet_xiaoxiaokui
+  cry: petSound:num:13
+- id: seer2-15-14
+  species: pet_xiaoxiaokui_2
+  name: 呆呆葵
+  icon: icon:pet_daidaokui
+  portrait: portrait:pet_daidaokui
+  battle:
+    renderer: seer2-swf
+    source: swf:pet_daidaokui
+    fallback: portrait:pet_daidaokui
+  cry: petSound:num:14
+- id: seer2-15-13
+  species: pet_xiaoxiaokui_2
+  name: 小小葵
+  icon: icon:pet_xiaoxiaokui
+  portrait: portrait:pet_xiaoxiaokui
+  battle:
+    renderer: seer2-swf
+    source: swf:pet_xiaoxiaokui
+    fallback: portrait:pet_xiaoxiaokui
+  cry: petSound:num:13
+- id: seer2-17-16
+  species: pet_bulutuo
+  name: 布尔
+  icon: icon:pet_buer
+  portrait: portrait:pet_buer
+  battle:
+    renderer: seer2-swf
+    source: swf:pet_buer
+    fallback: portrait:pet_buer
+  cry: petSound:num:16
+  actions:
+    特殊攻击: 物理攻击
+- id: seer2-19-18
+  species: pet_shugenshizhe
+  name: 小树根
+  icon: icon:pet_xiaoshugen
+  portrait: portrait:pet_xiaoshugen
+  battle:
+    renderer: seer2-swf
+    source: swf:pet_xiaoshugen
+    fallback: portrait:pet_xiaoshugen
+  cry: petSound:num:18
+- id: seer2-21-20
+  species: pet_kuqilu
+  name: 奇鲁
+  icon: icon:pet_qilu
+  portrait: portrait:pet_qilu
+  battle:
+    renderer: seer2-swf
+    source: swf:pet_qilu
+    fallback: portrait:pet_qilu
+  cry: petSound:num:20
+- id: seer2-23-22
+  species: pet_gujialuo
+  name: 古斯
+  icon: icon:pet_gusi
+  portrait: portrait:pet_gusi
+  battle:
+    renderer: seer2-swf
+    source: swf:pet_gusi
+    fallback: portrait:pet_gusi
+  cry: petSound:num:22
+- id: seer2-24-23
+  species: pet_gujialuosi
+  name: 古加罗
+  icon: icon:pet_gujialuo
+  portrait: portrait:pet_gujialuo
+  battle:
+    renderer: seer2-swf
+    source: swf:pet_gujialuo
+    fallback: portrait:pet_gujialuo
+  cry: petSound:num:23
+- id: seer2-24-22
+  species: pet_gujialuosi
+  name: 古斯
+  icon: icon:pet_gusi
+  portrait: portrait:pet_gusi
+  battle:
+    renderer: seer2-swf
+    source: swf:pet_gusi
+    fallback: portrait:pet_gusi
+  cry: petSound:num:22
+- id: seer2-26-25
+  species: pet_anya
+  name: 安可
+  icon: icon:pet_anke
+  portrait: portrait:pet_anke
+  battle:
+    renderer: seer2-swf
+    source: swf:pet_anke
+    fallback: portrait:pet_anke
+  cry: petSound:num:25
+- id: seer2-27-26
+  species: pet_anmiya
+  name: 安亚
+  icon: icon:pet_anya
+  portrait: portrait:pet_anya
+  battle:
+    renderer: seer2-swf
+    source: swf:pet_anya
+    fallback: portrait:pet_anya
+  cry: petSound:num:26
+- id: seer2-27-25
+  species: pet_anmiya
+  name: 安可
+  icon: icon:pet_anke
+  portrait: portrait:pet_anke
+  battle:
+    renderer: seer2-swf
+    source: swf:pet_anke
+    fallback: portrait:pet_anke
+  cry: petSound:num:25
+- id: seer2-29-28
+  species: pet_lanhujing
+  name: 蓝喵
+  icon: icon:pet_lanmiao
+  portrait: portrait:pet_lanmiao
+  battle:
+    renderer: seer2-swf
+    source: swf:pet_lanmiao
+    fallback: portrait:pet_lanmiao
+  cry: petSound:num:28
+- id: seer2-31-30
+  species: pet_akanasi
+  name: 阿卡
+  icon: icon:pet_aka
+  portrait: portrait:pet_aka
+  battle:
+    renderer: seer2-swf
+    source: swf:pet_aka
+    fallback: portrait:pet_aka
+  cry: petSound:num:30
+- id: seer2-33-32
+  species: pet_qiaoni
+  name: 尤尼
+  icon: icon:pet_youni
+  portrait: portrait:pet_youni
+  battle:
+    renderer: seer2-swf
+    source: swf:pet_youni
+    fallback: portrait:pet_youni
+  cry: petSound:num:32
+- id: seer2-35-34
+  species: pet_dajiaoyanfu
+  name: 小岩浮
+  icon: icon:pet_xiaoyanfu
+  portrait: portrait:pet_xiaoyanfu
+  battle:
+    renderer: seer2-swf
+    source: swf:pet_xiaoyanfu
+    fallback: portrait:pet_xiaoyanfu
+  cry: petSound:num:34
+- id: seer2-36-35
+  species: pet_dajiangyanfu
+  name: 大角岩浮
+  icon: icon:pet_dajiaoyanfu
+  portrait: portrait:pet_dajiaoyanfu
+  battle:
+    renderer: seer2-swf
+    source: swf:pet_dajiaoyanfu
+    fallback: portrait:pet_dajiaoyanfu
+  cry: petSound:num:35
+- id: seer2-36-34
+  species: pet_dajiangyanfu
+  name: 小岩浮
+  icon: icon:pet_xiaoyanfu
+  portrait: portrait:pet_xiaoyanfu
+  battle:
+    renderer: seer2-swf
+    source: swf:pet_xiaoyanfu
+    fallback: portrait:pet_xiaoyanfu
+  cry: petSound:num:34
+- id: seer2-38-37
+  species: pet_huokenuer
+  name: 霍克
+  icon: icon:pet_huoke
+  portrait: portrait:pet_huoke
+  battle:
+    renderer: seer2-swf
+    source: swf:pet_huoke
+    fallback: portrait:pet_huoke
+  cry: petSound:num:37
+- id: seer2-40-39
+  species: pet_chiyanshou
+  name: 小赤豚
+  icon: icon:pet_xiaochitun
+  portrait: portrait:pet_xiaochitun
+  battle:
+    renderer: seer2-swf
+    source: swf:pet_xiaochitun
+    fallback: portrait:pet_xiaochitun
+  cry: petSound:num:39
+- id: seer2-42-41
+  species: pet_shuimofeima
+  name: 水墨点点
+  icon: icon:pet_shuimodian
+  portrait: portrait:pet_shuimodian
+  battle:
+    renderer: seer2-swf
+    source: swf:pet_shuimodian
+    fallback: portrait:pet_shuimodian
+  cry: petSound:num:41
+- id: seer2-44-43
+  species: pet_weiniqiujiu
+  name: 啾啾
+  icon: icon:pet_jiujiu
+  portrait: portrait:pet_jiujiu
+  battle:
+    renderer: seer2-swf
+    source: swf:pet_jiujiu
+    fallback: portrait:pet_jiujiu
+  cry: petSound:num:43
+- id: seer2-45-44
+  species: pet_kadunqiujiu
+  name: 维尼啾啾
+  icon: icon:pet_weiniqiujiu
+  portrait: portrait:pet_weiniqiujiu
+  battle:
+    renderer: seer2-swf
+    source: swf:pet_weiniqiujiu
+    fallback: portrait:pet_weiniqiujiu
+  cry: petSound:num:44
+- id: seer2-45-43
+  species: pet_kadunqiujiu
+  name: 啾啾
+  icon: icon:pet_jiujiu
+  portrait: portrait:pet_jiujiu
+  battle:
+    renderer: seer2-swf
+    source: swf:pet_jiujiu
+    fallback: portrait:pet_jiujiu
+  cry: petSound:num:43
+- id: seer2-47-46
+  species: pet_taini
+  name: 汤尼
+  icon: icon:pet_tangni
+  portrait: portrait:pet_tangni
+  battle:
+    renderer: seer2-swf
+    source: swf:pet_tangni
+    fallback: portrait:pet_tangni
+  cry: petSound:num:46
+- id: seer2-48-47
+  species: pet_luni
+  name: 泰尼
+  icon: icon:pet_taini
+  portrait: portrait:pet_taini
+  battle:
+    renderer: seer2-swf
+    source: swf:pet_taini
+    fallback: portrait:pet_taini
+  cry: petSound:num:46
+- id: seer2-48-46
+  species: pet_luni
+  name: 汤尼
+  icon: icon:pet_tangni
+  portrait: portrait:pet_tangni
+  battle:
+    renderer: seer2-swf
+    source: swf:pet_tangni
+    fallback: portrait:pet_tangni
+  cry: petSound:num:46
+- id: seer2-50-49
+  species: pet_duomosang
+  name: 多摩
+  icon: icon:pet_duomo
+  portrait: portrait:pet_duomo
+  battle:
+    renderer: seer2-swf
+    source: swf:pet_duomo
+    fallback: portrait:pet_duomo
+  cry: petSound:num:49
+- id: seer2-52-51
+  species: pet_acai
+  name: 阿宝
+  icon: icon:pet_abao
+  portrait: portrait:pet_abao
+  battle:
+    renderer: seer2-swf
+    source: swf:pet_abao
+    fallback: portrait:pet_abao
+  cry: petSound:num:51
+- id: seer2-54-53
+  species: pet_niudun
+  name: 牛牛
+  icon: icon:pet_niuniu
+  portrait: portrait:pet_niuniu
+  battle:
+    renderer: seer2-swf
+    source: swf:pet_niuniu
+    fallback: portrait:pet_niuniu
+  cry: petSound:num:53
+- id: seer2-56-55
+  species: pet_maimaitou
+  name: 麦麦籽
+  icon: icon:pet_maimaizi
+  portrait: portrait:pet_maimaizi
+  battle:
+    renderer: seer2-swf
+    source: swf:pet_maimaizi
+    fallback: portrait:pet_maimaizi
+  cry: petSound:num:55
+- id: seer2-57-56
+  species: pet_maimaidi
+  name: 麦麦头
+  icon: icon:pet_maimaitou
+  portrait: portrait:pet_maimaitou
+  battle:
+    renderer: seer2-swf
+    source: swf:pet_maimaitou
+    fallback: portrait:pet_maimaitou
+  cry: petSound:num:56
+- id: seer2-57-55
+  species: pet_maimaidi
+  name: 麦麦籽
+  icon: icon:pet_maimaizi
+  portrait: portrait:pet_maimaizi
+  battle:
+    renderer: seer2-swf
+    source: swf:pet_maimaizi
+    fallback: portrait:pet_maimaizi
+  cry: petSound:num:55
+- id: seer2-59-58
+  species: pet_quantaohou
+  name: 大耳猴
+  icon: icon:pet_daerhou
+  portrait: portrait:pet_daerhou
+  battle:
+    renderer: seer2-swf
+    source: swf:pet_daerhou
+    fallback: portrait:pet_daerhou
+  cry: petSound:num:58
+- id: seer2-60-59
+  species: pet_changbihou
+  name: 拳套猴
+  icon: icon:pet_quantaohou
+  portrait: portrait:pet_quantaohou
+  battle:
+    renderer: seer2-swf
+    source: swf:pet_quantaohou
+    fallback: portrait:pet_quantaohou
+  cry: petSound:num:59
+- id: seer2-60-58
+  species: pet_changbihou
+  name: 大耳猴
+  icon: icon:pet_daerhou
+  portrait: portrait:pet_daerhou
+  battle:
+    renderer: seer2-swf
+    source: swf:pet_daerhou
+    fallback: portrait:pet_daerhou
+  cry: petSound:num:58
+- id: seer2-62-61
+  species: pet_fuxiaotu
+  name: 晓月兔
+  icon: icon:pet_xiaoyuetu
+  portrait: portrait:pet_xiaoyuetu
+  battle:
+    renderer: seer2-swf
+    source: swf:pet_xiaoyuetu
+    fallback: portrait:pet_xiaoyuetu
+  cry: petSound:num:61
+- id: seer2-64-63
+  species: pet_geerxike
+  name: 格西克
+  icon: icon:pet_gexike
+  portrait: portrait:pet_gexike
+  battle:
+    renderer: seer2-swf
+    source: swf:pet_gexike
+    fallback: portrait:pet_gexike
+  cry: petSound:num:63
+- id: seer2-66-65
+  species: pet_huanli
+  name: 浣浣
+  icon: icon:pet_huanhuan
+  portrait: portrait:pet_huanhuan
+  battle:
+    renderer: seer2-swf
+    source: swf:pet_huanhuan
+    fallback: portrait:pet_huanhuan
+  cry: petSound:num:65
+- id: seer2-68-67
+  species: pet_kukejji
+  name: 稚壳鸡
+  icon: icon:pet_zhikejji
+  portrait: portrait:pet_zhikejji
+  battle:
+    renderer: seer2-swf
+    source: swf:pet_zhikejji
+    fallback: portrait:pet_zhikejji
+  cry: petSound:num:67
+- id: seer2-69-68
+  species: pet_dankejji
+  name: 酷壳鸡
+  icon: icon:pet_kukejji
+  portrait: portrait:pet_kukejji
+  battle:
+    renderer: seer2-swf
+    source: swf:pet_kukejji
+    fallback: portrait:pet_kukejji
+  cry: petSound:num:68
+- id: seer2-69-67
+  species: pet_dankejji
+  name: 稚壳鸡
+  icon: icon:pet_zhikejji
+  portrait: portrait:pet_zhikejji
+  battle:
+    renderer: seer2-swf
+    source: swf:pet_zhikejji
+    fallback: portrait:pet_zhikejji
+  cry: petSound:num:67
+- id: seer2-71-70
+  species: pet_kadundudu
+  name: 嘟嘟
+  icon: icon:pet_dudu
+  portrait: portrait:pet_dudu
+  battle:
+    renderer: seer2-swf
+    source: swf:pet_dudu
+    fallback: portrait:pet_dudu
+  cry: petSound:num:70
+- id: seer2-73-72
+  species: pet_wuguda
+  name: 乌达
+  icon: icon:pet_wuda
+  portrait: portrait:pet_wuda
+  battle:
+    renderer: seer2-swf
+    source: swf:pet_wuda
+    fallback: portrait:pet_wuda
+  cry: petSound:num:72
+- id: seer2-75-74
+  species: pet_dakeer
+  name: 达达
+  icon: icon:pet_dada
+  portrait: portrait:pet_dada
+  battle:
+    renderer: seer2-swf
+    source: swf:pet_dada
+    fallback: portrait:pet_dada
+  cry: petSound:num:74
+- id: seer2-76-75
+  species: pet_dakelaer
+  name: 达克尔
+  icon: icon:pet_dakeer
+  portrait: portrait:pet_dakeer
+  battle:
+    renderer: seer2-swf
+    source: swf:pet_dakeer
+    fallback: portrait:pet_dakeer
+  cry: petSound:num:75
+- id: seer2-76-74
+  species: pet_dakelaer
+  name: 达达
+  icon: icon:pet_dada
+  portrait: portrait:pet_dada
+  battle:
+    renderer: seer2-swf
+    source: swf:pet_dada
+    fallback: portrait:pet_dada
+  cry: petSound:num:74
+- id: seer2-78-77
+  species: pet_daimuchilunying
+  name: 齿轮鹰
+  icon: icon:pet_chilunying
+  portrait: portrait:pet_chilunying
+  battle:
+    renderer: seer2-swf
+    source: swf:pet_chilunying
+    fallback: portrait:pet_chilunying
+  cry: petSound:num:77
+- id: seer2-80-79
+  species: pet_juchuimogu
+  name: 莫古
+  icon: icon:pet_mogu
+  portrait: portrait:pet_mogu
+  battle:
+    renderer: seer2-swf
+    source: swf:pet_mogu
+    fallback: portrait:pet_mogu
+  cry: petSound:num:79
+- id: seer2-82-81
+  species: pet_shahuangniao
+  name: 沙之鹤
+  icon: icon:pet_shazhihe
+  portrait: portrait:pet_shazhihe
+  battle:
+    renderer: seer2-swf
+    source: swf:pet_shazhihe
+    fallback: portrait:pet_shazhihe
+  cry: petSound:num:81
+- id: seer2-84-83
+  species: pet_meihuatou
+  name: 扫把头
+  icon: icon:pet_saobatou
+  portrait: portrait:pet_saobatou
+  battle:
+    renderer: seer2-swf
+    source: swf:pet_saobatou
+    fallback: portrait:pet_saobatou
+  cry: petSound:num:83
+- id: seer2-85-84
+  species: pet_baozhatou
+  name: 梅花头
+  icon: icon:pet_meihuatou
+  portrait: portrait:pet_meihuatou
+  battle:
+    renderer: seer2-swf
+    source: swf:pet_meihuatou
+    fallback: portrait:pet_meihuatou
+  cry: petSound:num:84
+- id: seer2-85-83
+  species: pet_baozhatou
+  name: 扫把头
+  icon: icon:pet_saobatou
+  portrait: portrait:pet_saobatou
+  battle:
+    renderer: seer2-swf
+    source: swf:pet_saobatou
+    fallback: portrait:pet_saobatou
+  cry: petSound:num:83
+- id: seer2-87-86
+  species: pet_sanyanshixie
+  name: 三眼蝎
+  icon: icon:pet_sanyanxie
+  portrait: portrait:pet_sanyanxie
+  battle:
+    renderer: seer2-swf
+    source: swf:pet_sanyanxie
+    fallback: portrait:pet_sanyanxie
+  cry: petSound:num:86
+- id: seer2-89-88
+  species: pet_pipige
+  name: 皮格
+  icon: icon:pet_pige
+  portrait: portrait:pet_pige
+  battle:
+    renderer: seer2-swf
+    source: swf:pet_pige
+    fallback: portrait:pet_pige
+  cry: petSound:num:88
+- id: seer2-92-91
+  species: pet_fengyite
+  name: 伊特
+  icon: icon:pet_yite
+  portrait: portrait:pet_yite
+  battle:
+    renderer: seer2-swf
+    source: swf:pet_yite
+    fallback: portrait:pet_yite
+  cry: petSound:num:91
+- id: seer2-93-91
+  species: pet_dianyite
+  name: 伊特
+  icon: icon:pet_yite
+  portrait: portrait:pet_yite
+  battle:
+    renderer: seer2-swf
+    source: swf:pet_yite
+    fallback: portrait:pet_yite
+  cry: petSound:num:91
+- id: seer2-94-91
+  species: pet_bingyite
+  name: 伊特
+  icon: icon:pet_yite
+  portrait: portrait:pet_yite
+  battle:
+    renderer: seer2-swf
+    source: swf:pet_yite
+    fallback: portrait:pet_yite
+  cry: petSound:num:91
+- id: seer2-95-91
+  species: pet_anyite
+  name: 伊特
+  icon: icon:pet_yite
+  portrait: portrait:pet_yite
+  battle:
+    renderer: seer2-swf
+    source: swf:pet_yite
+    fallback: portrait:pet_yite
+  cry: petSound:num:91
+- id: seer2-96-91
+  species: pet_guangyite
+  name: 伊特
+  icon: icon:pet_yite
+  portrait: portrait:pet_yite
+  battle:
+    renderer: seer2-swf
+    source: swf:pet_yite
+    fallback: portrait:pet_yite
+  cry: petSound:num:91
+- id: seer2-97-91
+  species: pet_feiyite
+  name: 伊特
+  icon: icon:pet_yite
+  portrait: portrait:pet_yite
+  battle:
+    renderer: seer2-swf
+    source: swf:pet_yite
+    fallback: portrait:pet_yite
+  cry: petSound:num:91
+- id: seer2-98-91
+  species: pet_shayite
+  name: 伊特
+  icon: icon:pet_yite
+  portrait: portrait:pet_yite
+  battle:
+    renderer: seer2-swf
+    source: swf:pet_yite
+    fallback: portrait:pet_yite
+  cry: petSound:num:91
+- id: seer2-99-91
+  species: pet_chongyite
+  name: 伊特
+  icon: icon:pet_yite
+  portrait: portrait:pet_yite
+  battle:
+    renderer: seer2-swf
+    source: swf:pet_yite
+    fallback: portrait:pet_yite
+  cry: petSound:num:91
+- id: seer2-100-91
+  species: pet_zhanyite
+  name: 伊特
+  icon: icon:pet_yite
+  portrait: portrait:pet_yite
+  battle:
+    renderer: seer2-swf
+    source: swf:pet_yite
+    fallback: portrait:pet_yite
+  cry: petSound:num:91
+- id: seer2-110-109
+  species: pet_aikaweite
+  name: 埃卡
+  icon: icon:pet_aika
+  portrait: portrait:pet_aika
+  battle:
+    renderer: seer2-swf
+    source: swf:pet_aika
+    fallback: portrait:pet_aika
+  cry: petSound:num:109
+- id: seer2-112-111
+  species: pet_shajita
+  name: 砂砂
+  icon: icon:pet_shasha
+  portrait: portrait:pet_shasha
+  battle:
+    renderer: seer2-swf
+    source: swf:pet_shasha
+    fallback: portrait:pet_shasha
+  cry: petSound:num:111
+- id: seer2-114-113
+  species: pet_bengbengshu
+  name: 跳跳鼠
+  icon: icon:pet_tiaotiaoshu
+  portrait: portrait:pet_tiaotiaoshu
+  battle:
+    renderer: seer2-swf
+    source: swf:pet_tiaotiaoshu
+    fallback: portrait:pet_tiaotiaoshu
+  cry: petSound:num:113
+- id: seer2-116-115
+  species: pet_pangpangtuo
+  name: 胖胖
+  icon: icon:pet_pangpang
+  portrait: portrait:pet_pangpang
+  battle:
+    renderer: seer2-swf
+    source: swf:pet_pangpang
+    fallback: portrait:pet_pangpang
+  cry: petSound:num:115
+- id: seer2-118-117
+  species: pet_abubu
+  name: 阿布
+  icon: icon:pet_abu
+  portrait: portrait:pet_abu
+  battle:
+    renderer: seer2-swf
+    source: swf:pet_abu
+    fallback: portrait:pet_abu
+  cry: petSound:num:117
+- id: seer2-120-119
+  species: pet_binghutun
+  name: 豚豚
+  icon: bingchuantun:pet-tuntun-icon
+  portrait: bingchuantun:pet-tuntun-portrait
+  battle:
+    renderer: seer2-swf
+    source: bingchuantun:pet-tuntun-battle
+    fallback: bingchuantun:pet-tuntun-portrait
+  cry: bingchuantun:pet-tuntun-cry
+- id: seer2-121-120
+  species: pet_bingchuantun
+  name: 冰湖豚
+  icon: bingchuantun:pet-binghutun-icon
+  portrait: bingchuantun:pet-binghutun-portrait
+  battle:
+    renderer: seer2-swf
+    source: bingchuantun:pet-binghutun-battle
+    fallback: bingchuantun:pet-binghutun-portrait
+  cry: bingchuantun:pet-binghutun-cry
+- id: seer2-121-119
+  species: pet_bingchuantun
+  name: 豚豚
+  icon: bingchuantun:pet-tuntun-icon
+  portrait: bingchuantun:pet-tuntun-portrait
+  battle:
+    renderer: seer2-swf
+    source: bingchuantun:pet-tuntun-battle
+    fallback: bingchuantun:pet-tuntun-portrait
+  cry: bingchuantun:pet-tuntun-cry
+- id: seer2-123-122
+  species: pet_hanbinggui
+  name: 冻气龟
+  icon: icon:pet_dongqigui
+  portrait: portrait:pet_dongqigui
+  battle:
+    renderer: seer2-swf
+    source: swf:pet_dongqigui
+    fallback: portrait:pet_dongqigui
+  cry: petSound:num:122
+- id: seer2-125-124
+  species: pet_yiluxin
+  name: 伊露
+  icon: icon:pet_yilu
+  portrait: portrait:pet_yilu
+  battle:
+    renderer: seer2-swf
+    source: swf:pet_yilu
+    fallback: portrait:pet_yilu
+  cry: petSound:num:124
+- id: seer2-127-126
+  species: pet_kaniya
+  name: 尼娅
+  icon: icon:pet_niya
+  portrait: portrait:pet_niya
+  battle:
+    renderer: seer2-swf
+    source: swf:pet_niya
+    fallback: portrait:pet_niya
+  cry: petSound:num:126
+- id: seer2-129-128
+  species: pet_guaixiaoboli
+  name: 波利
+  icon: icon:pet_boli
+  portrait: portrait:pet_boli
+  battle:
+    renderer: seer2-swf
+    source: swf:pet_boli
+    fallback: portrait:pet_boli
+  cry: petSound:num:128
+- id: seer2-131-130
+  species: pet_huohuazai
+  name: 火花鲤
+  icon: icon:pet_huohuali
+  portrait: portrait:pet_huohuali
+  battle:
+    renderer: seer2-swf
+    source: swf:pet_huohuali
+    fallback: portrait:pet_huohuali
+  cry: petSound:num:130
+- id: seer2-132-131
+  species: pet_huohuashou
+  name: 火花仔
+  icon: icon:pet_huohuazai
+  portrait: portrait:pet_huohuazai
+  battle:
+    renderer: seer2-swf
+    source: swf:pet_huohuazai
+    fallback: portrait:pet_huohuazai
+  cry: petSound:num:131
+- id: seer2-132-130
+  species: pet_huohuashou
+  name: 火花鲤
+  icon: icon:pet_huohuali
+  portrait: portrait:pet_huohuali
+  battle:
+    renderer: seer2-swf
+    source: swf:pet_huohuali
+    fallback: portrait:pet_huohuali
+  cry: petSound:num:130
+- id: seer2-134-133
+  species: pet_daguan
+  name: 小结
+  icon: icon:pet_xiaojie
+  portrait: portrait:pet_xiaojie
+  battle:
+    renderer: seer2-swf
+    source: swf:pet_xiaojie
+    fallback: portrait:pet_xiaojie
+  cry: petSound:num:133
+- id: seer2-136-135
+  species: pet_luboli
+  name: 鲁鲁
+  icon: icon:pet_lulu
+  portrait: portrait:pet_lulu
+  battle:
+    renderer: seer2-swf
+    source: swf:pet_lulu
+    fallback: portrait:pet_lulu
+  cry: petSound:num:135
+- id: seer2-137-136
+  species: pet_lubohali
+  name: 鲁卜利
+  icon: icon:pet_luboli
+  portrait: portrait:pet_luboli
+  battle:
+    renderer: seer2-swf
+    source: swf:pet_luboli
+    fallback: portrait:pet_luboli
+  cry: petSound:num:136
+- id: seer2-137-135
+  species: pet_lubohali
+  name: 鲁鲁
+  icon: icon:pet_lulu
+  portrait: portrait:pet_lulu
+  battle:
+    renderer: seer2-swf
+    source: swf:pet_lulu
+    fallback: portrait:pet_lulu
+  cry: petSound:num:135
+- id: seer2-139-138
+  species: pet_duopuli
+  name: 多利
+  icon: icon:pet_duoli
+  portrait: portrait:pet_duoli
+  battle:
+    renderer: seer2-swf
+    source: swf:pet_duoli
+    fallback: portrait:pet_duoli
+  cry: petSound:num:138
+- id: seer2-141-140
+  species: pet_xijietie
+  name: 希捷
+  icon: icon:pet_xijie
+  portrait: portrait:pet_xijie
+  battle:
+    renderer: seer2-swf
+    source: swf:pet_xijie
+    fallback: portrait:pet_xijie
+  cry: petSound:num:140
+- id: seer2-143-142
+  species: pet_heyimi
+  name: 荷玛
+  icon: icon:pet_hema
+  portrait: portrait:pet_hema
+  battle:
+    renderer: seer2-swf
+    source: swf:pet_hema
+    fallback: portrait:pet_hema
+  cry: petSound:num:142
+- id: seer2-145-144
+  species: pet_tuoniqiaoba
+  name: 乔巴
+  icon: icon:pet_qiaoba
+  portrait: portrait:pet_qiaoba
+  battle:
+    renderer: seer2-swf
+    source: swf:pet_qiaoba
+    fallback: portrait:pet_qiaoba
+  cry: petSound:num:144
+- id: seer2-147-146
+  species: pet_yingkedujiao
+  name: 大眼独角
+  icon: icon:pet_dayandujiao
+  portrait: portrait:pet_dayandujiao
+  battle:
+    renderer: seer2-swf
+    source: swf:pet_dayandujiao
+    fallback: portrait:pet_dayandujiao
+  cry: petSound:num:146
+- id: seer2-148-147
+  species: pet_zhongjiadujiao
+  name: 硬壳独角
+  icon: icon:pet_yingkedujiao
+  portrait: portrait:pet_yingkedujiao
+  battle:
+    renderer: seer2-swf
+    source: swf:pet_yingkedujiao
+    fallback: portrait:pet_yingkedujiao
+  cry: petSound:num:147
+- id: seer2-148-146
+  species: pet_zhongjiadujiao
+  name: 大眼独角
+  icon: icon:pet_dayandujiao
+  portrait: portrait:pet_dayandujiao
+  battle:
+    renderer: seer2-swf
+    source: swf:pet_dayandujiao
+    fallback: portrait:pet_dayandujiao
+  cry: petSound:num:146
+- id: seer2-150-149
+  species: pet_batu
+  name: 小巴
+  icon: icon:pet_xiaoba
+  portrait: portrait:pet_xiaoba
+  battle:
+    renderer: seer2-swf
+    source: swf:pet_xiaoba
+    fallback: portrait:pet_xiaoba
+  cry: petSound:num:149
+- id: seer2-152-151
+  species: pet_youfeng
+  name: 蜂蛹
+  icon: icon:pet_fengyong
+  portrait: portrait:pet_fengyong
+  battle:
+    renderer: seer2-swf
+    source: swf:pet_fengyong
+    fallback: portrait:pet_fengyong
+  cry: petSound:num:151
+- id: seer2-153-152
+  species: pet_qingfeng
+  name: 幼蜂
+  icon: icon:pet_youfeng
+  portrait: portrait:pet_youfeng
+  battle:
+    renderer: seer2-swf
+    source: swf:pet_youfeng
+    fallback: portrait:pet_youfeng
+  cry: petSound:num:152
+- id: seer2-153-151
+  species: pet_qingfeng
+  name: 蜂蛹
+  icon: icon:pet_fengyong
+  portrait: portrait:pet_fengyong
+  battle:
+    renderer: seer2-swf
+    source: swf:pet_fengyong
+    fallback: portrait:pet_fengyong
+  cry: petSound:num:151
+- id: seer2-155-154
+  species: pet_zidian
+  name: 阿紫
+  icon: icon:pet_azi
+  portrait: portrait:pet_azi
+  battle:
+    renderer: seer2-swf
+    source: swf:pet_azi
+    fallback: portrait:pet_azi
+  cry: petSound:num:154
+- id: seer2-157-156
+  species: pet_feiyasi
+  name: 菲亚
+  icon: icon:pet_feiya
+  portrait: portrait:pet_feiya
+  battle:
+    renderer: seer2-swf
+    source: swf:pet_feiya
+    fallback: portrait:pet_feiya
+  cry: petSound:num:156
+- id: seer2-159-158
+  species: pet_yinjialuo
+  name: 因吉
+  icon: icon:pet_yinji
+  portrait: portrait:pet_yinji
+  battle:
+    renderer: seer2-swf
+    source: swf:pet_yinji
+    fallback: portrait:pet_yinji
+  cry: petSound:num:158
+- id: seer2-160-159
+  species: pet_yinkasite
+  name: 因加洛
+  icon: icon:pet_yinjialuo
+  portrait: portrait:pet_yinjialuo
+  battle:
+    renderer: seer2-swf
+    source: swf:pet_yinjialuo
+    fallback: portrait:pet_yinjialuo
+  cry: petSound:num:159
+- id: seer2-160-158
+  species: pet_yinkasite
+  name: 因吉
+  icon: icon:pet_yinji
+  portrait: portrait:pet_yinji
+  battle:
+    renderer: seer2-swf
+    source: swf:pet_yinji
+    fallback: portrait:pet_yinji
+  cry: petSound:num:158
+- id: seer2-162-161
+  species: pet_leikesi
+  name: 雷克
+  icon: icon:pet_leike
+  portrait: portrait:pet_leike
+  battle:
+    renderer: seer2-swf
+    source: swf:pet_leike
+    fallback: portrait:pet_leike
+  cry: petSound:num:161
+- id: seer2-163-162
+  species: pet_leikesasi
+  name: 雷克斯
+  icon: icon:pet_leikesi
+  portrait: portrait:pet_leikesi
+  battle:
+    renderer: seer2-swf
+    source: swf:pet_leikesi
+    fallback: portrait:pet_leikesi
+  cry: petSound:num:162
+- id: seer2-163-161
+  species: pet_leikesasi
+  name: 雷克
+  icon: icon:pet_leike
+  portrait: portrait:pet_leike
+  battle:
+    renderer: seer2-swf
+    source: swf:pet_leike
+    fallback: portrait:pet_leike
+  cry: petSound:num:161
+- id: seer2-165-164
+  species: pet_miqilin
+  name: 米米
+  icon: icon:pet_mimi
+  portrait: portrait:pet_mimi
+  battle:
+    renderer: seer2-swf
+    source: swf:pet_mimi
+    fallback: portrait:pet_mimi
+  cry: petSound:num:164
+- id: seer2-167-166
+  species: pet_leifen
+  name: 芬芬
+  icon: icon:pet_fenfen
+  portrait: portrait:pet_fenfen
+  battle:
+    renderer: seer2-swf
+    source: swf:pet_fenfen
+    fallback: portrait:pet_fenfen
+  cry: petSound:num:166
+- id: seer2-168-167
+  species: pet_geleifen
+  name: 蕾芬
+  icon: icon:pet_leifen
+  portrait: portrait:pet_leifen
+  battle:
+    renderer: seer2-swf
+    source: swf:pet_leifen
+    fallback: portrait:pet_leifen
+  cry: petSound:num:167
+- id: seer2-168-166
+  species: pet_geleifen
+  name: 芬芬
+  icon: icon:pet_fenfen
+  portrait: portrait:pet_fenfen
+  battle:
+    renderer: seer2-swf
+    source: swf:pet_fenfen
+    fallback: portrait:pet_fenfen
+  cry: petSound:num:166
+- id: seer2-170-169
+  species: pet_xiaoemo
+  name: 小小恶魔
+  icon: icon:pet_xiaoxiaoemo
+  portrait: portrait:pet_xiaoxiaoemo
+  battle:
+    renderer: seer2-swf
+    source: swf:pet_xiaoxiaoemo
+    fallback: portrait:pet_xiaoxiaoemo
+  cry: petSound:num:169
+- id: seer2-173-172
+  species: pet_atonggang
+  name: 阿童铁
+  icon: icon:pet_atongtie
+  portrait: portrait:pet_atongtie
+  battle:
+    renderer: seer2-swf
+    source: swf:pet_atongtie
+    fallback: portrait:pet_atongtie
+  cry: petSound:num:172
+- id: seer2-175-174
+  species: pet_kateluo
+  name: 卡特
+  icon: icon:pet_kate
+  portrait: portrait:pet_kate
+  battle:
+    renderer: seer2-swf
+    source: swf:pet_kate
+    fallback: portrait:pet_kate
+  cry: petSound:num:174
+- id: seer2-177-176
+  species: pet_kaluote
+  name: 卡罗
+  icon: icon:pet_kaluo
+  portrait: portrait:pet_kaluo
+  battle:
+    renderer: seer2-swf
+    source: swf:pet_kaluo
+    fallback: portrait:pet_kaluo
+  cry: petSound:num:176
+- id: seer2-180-179
+  species: pet_nilu
+  name: 尼古
+  icon: icon:pet_nigu
+  portrait: portrait:pet_nigu
+  battle:
+    renderer: seer2-swf
+    source: swf:pet_nigu
+    fallback: portrait:pet_nigu
+  cry: petSound:num:179
+- id: seer2-182-181
+  species: pet_sabo
+  name: 萨萨
+  icon: icon:pet_sasa
+  portrait: portrait:pet_sasa
+  battle:
+    renderer: seer2-swf
+    source: swf:pet_sasa
+    fallback: portrait:pet_sasa
+  cry: petSound:num:181
+- id: seer2-183-182
+  species: pet_saber
+  name: 萨伯
+  icon: icon:pet_sabo
+  portrait: portrait:pet_sabo
+  battle:
+    renderer: seer2-swf
+    source: swf:pet_sabo
+    fallback: portrait:pet_sabo
+  cry: petSound:num:182
+- id: seer2-183-181
+  species: pet_saber
+  name: 萨萨
+  icon: icon:pet_sasa
+  portrait: portrait:pet_sasa
+  battle:
+    renderer: seer2-swf
+    source: swf:pet_sasa
+    fallback: portrait:pet_sasa
+  cry: petSound:num:181
+- id: seer2-185-184
+  species: pet_qiuji
+  name: 丘丁
+  icon: icon:pet_qiuding
+  portrait: portrait:pet_qiuding
+  battle:
+    renderer: seer2-swf
+    source: swf:pet_qiuding
+    fallback: portrait:pet_qiuding
+  cry: petSound:num:184
+- id: seer2-187-186
+  species: pet_baduo
+  name: 巴度
+  icon: icon:pet_badu
+  portrait: portrait:pet_badu
+  battle:
+    renderer: seer2-swf
+    source: swf:pet_badu
+    fallback: portrait:pet_badu
+  cry: petSound:num:186
+- id: seer2-189-188
+  species: pet_feidetike
+  name: 费德
+  icon: icon:pet_feide
+  portrait: portrait:pet_feide
+  battle:
+    renderer: seer2-swf
+    source: swf:pet_feide
+    fallback: portrait:pet_feide
+  cry: petSound:num:188
+- id: seer2-191-190
+  species: pet_nuojibo
+  name: 诺基
+  icon: icon:pet_nuoji
+  portrait: portrait:pet_nuoji
+  battle:
+    renderer: seer2-swf
+    source: swf:pet_nuoji
+    fallback: portrait:pet_nuoji
+  cry: petSound:num:190
+- id: seer2-193-192
+  species: pet_kaiselin
+  name: 凯瑟
+  icon: icon:pet_kaise
+  portrait: portrait:pet_kaise
+  battle:
+    renderer: seer2-swf
+    source: swf:pet_kaise
+    fallback: portrait:pet_kaise
+  cry: petSound:num:192
+- id: seer2-195-194
+  species: pet_kelipute
+  name: 克里普
+  icon: icon:pet_kelipu
+  portrait: portrait:pet_kelipu
+  battle:
+    renderer: seer2-swf
+    source: swf:pet_kelipu
+    fallback: portrait:pet_kelipu
+  cry: petSound:num:194
+- id: seer2-197-196
+  species: pet_aisaka
+  name: 艾萨
+  icon: icon:pet_aisa
+  portrait: portrait:pet_aisa
+  battle:
+    renderer: seer2-swf
+    source: swf:pet_aisa
+    fallback: portrait:pet_aisa
+  cry: petSound:num:196
+- id: seer2-199-198
+  species: pet_taimuer
+  name: 泰姆
+  icon: icon:pet_taimu
+  portrait: portrait:pet_taimu
+  battle:
+    renderer: seer2-swf
+    source: swf:pet_taimu
+    fallback: portrait:pet_taimu
+  cry: petSound:num:198
+- id: seer2-201-200
+  species: pet_huancaidie
+  name: 荧光蝶
+  icon: icon:pet_yingguangdie
+  portrait: portrait:pet_yingguangdie
+  battle:
+    renderer: seer2-swf
+    source: swf:pet_yingguangdie
+    fallback: portrait:pet_yingguangdie
+  cry: petSound:num:200
+- id: seer2-203-202
+  species: pet_suijingfeng
+  name: 石蜂
+  icon: shifeng:pet-shifeng-icon
+  portrait: shifeng:pet-shifeng-portrait
+  battle:
+    renderer: seer2-swf
+    source: shifeng:pet-shifeng-battle
+    fallback: shifeng:pet-shifeng-portrait
+  cry: shifeng:pet-shifeng-cry
+- id: seer2-205-204
+  species: pet_fulalunsi
+  name: 芙拉
+  icon: icon:pet_fula
+  portrait: portrait:pet_fula
+  battle:
+    renderer: seer2-swf
+    source: swf:pet_fula
+    fallback: portrait:pet_fula
+  cry: petSound:num:204
+- id: seer2-207-206
+  species: pet_leijinnade
+  name: 雷金
+  icon: icon:pet_leijin
+  portrait: portrait:pet_leijin
+  battle:
+    renderer: seer2-swf
+    source: swf:pet_leijin
+    fallback: portrait:pet_leijin
+  cry: petSound:num:206
+- id: seer2-209-208
+  species: pet_anjilita
+  name: 安吉
+  icon: icon:pet_anji
+  portrait: portrait:pet_anji
+  battle:
+    renderer: seer2-swf
+    source: swf:pet_anji
+    fallback: portrait:pet_anji
+  cry: petSound:num:208
+- id: seer2-211-210
+  species: pet_fugesi
+  name: 弗格
+  icon: icon:pet_fuge
+  portrait: portrait:pet_fuge
+  battle:
+    renderer: seer2-swf
+    source: swf:pet_fuge
+    fallback: portrait:pet_fuge
+  cry: petSound:num:210
+- id: seer2-213-212
+  species: pet_shixiangmo
+  name: 石像鬼
+  icon: icon:pet_shixianggui
+  portrait: portrait:pet_shixianggui
+  battle:
+    renderer: seer2-swf
+    source: swf:pet_shixianggui
+    fallback: portrait:pet_shixianggui
+  cry: petSound:num:212
+- id: seer2-215-214
+  species: pet_ailixisi
+  name: 艾希
+  icon: icon:pet_aixi
+  portrait: portrait:pet_aixi
+  battle:
+    renderer: seer2-swf
+    source: swf:pet_aixi
+    fallback: portrait:pet_aixi
+  cry: petSound:num:214
+- id: seer2-217-216
+  species: pet_duyazhishou
+  name: 斯嘶
+  icon: icon:pet_sisi
+  portrait: portrait:pet_sisi
+  battle:
+    renderer: seer2-swf
+    source: swf:pet_sisi
+    fallback: portrait:pet_sisi
+  cry: petSound:num:216
+- id: seer2-219-218
+  species: pet_naiputulong
+  name: 耐普
+  icon: icon:pet_naipu
+  portrait: portrait:pet_naipu
+  battle:
+    renderer: seer2-swf
+    source: swf:pet_naipu
+    fallback: portrait:pet_naipu
+  cry: petSound:num:218
+- id: seer2-221-220
+  species: pet_ailudake
+  name: 埃鲁
+  icon: icon:pet_ailu
+  portrait: portrait:pet_ailu
+  battle:
+    renderer: seer2-swf
+    source: swf:pet_ailu
+    fallback: portrait:pet_ailu
+  cry: petSound:num:220
+- id: seer2-223-222
+  species: pet_weikeduo
+  name: 维维
+  icon: icon:pet_weiwei
+  portrait: portrait:pet_weiwei
+  battle:
+    renderer: seer2-swf
+    source: swf:pet_weiwei
+    fallback: portrait:pet_weiwei
+  cry: petSound:num:222
+- id: seer2-225-224
+  species: pet_katelinna
+  name: 琳娜
+  icon: icon:pet_linna
+  portrait: portrait:pet_linna
+  battle:
+    renderer: seer2-swf
+    source: swf:pet_linna
+    fallback: portrait:pet_linna
+  cry: petSound:num:224
+- id: seer2-227-226
+  species: pet_zhanmusi
+  name: 詹姆
+  icon: icon:pet_zhanmu
+  portrait: portrait:pet_zhanmu
+  battle:
+    renderer: seer2-swf
+    source: swf:pet_zhanmu
+    fallback: portrait:pet_zhanmu
+  cry: petSound:num:226
+- id: seer2-229-228
+  species: pet_minuonuo
+  name: 米诺
+  icon: icon:pet_minuo
+  portrait: portrait:pet_minuo
+  battle:
+    renderer: seer2-swf
+    source: swf:pet_minuo
+    fallback: portrait:pet_minuo
+  cry: petSound:num:228
+- id: seer2-230-229
+  species: pet_minuotaoer
+  name: 米诺诺
+  icon: icon:pet_minuonuo
+  portrait: portrait:pet_minuonuo
+  battle:
+    renderer: seer2-swf
+    source: swf:pet_minuonuo
+    fallback: portrait:pet_minuonuo
+  cry: petSound:num:229
+- id: seer2-230-228
+  species: pet_minuotaoer
+  name: 米诺
+  icon: icon:pet_minuo
+  portrait: portrait:pet_minuo
+  battle:
+    renderer: seer2-swf
+    source: swf:pet_minuo
+    fallback: portrait:pet_minuo
+  cry: petSound:num:228
+- id: seer2-232-231
+  species: pet_pamila
+  name: 米拉
+  icon: icon:pet_mila
+  portrait: portrait:pet_mila
+  battle:
+    renderer: seer2-swf
+    source: swf:pet_mila
+    fallback: portrait:pet_mila
+  cry: petSound:num:231
+- id: seer2-233-232
+  species: pet_papamila
+  name: 帕米拉
+  icon: icon:pet_pamila
+  portrait: portrait:pet_pamila
+  battle:
+    renderer: seer2-swf
+    source: swf:pet_pamila
+    fallback: portrait:pet_pamila
+  cry: petSound:num:232
+- id: seer2-233-231
+  species: pet_papamila
+  name: 米拉
+  icon: icon:pet_mila
+  portrait: portrait:pet_mila
+  battle:
+    renderer: seer2-swf
+    source: swf:pet_mila
+    fallback: portrait:pet_mila
+  cry: petSound:num:231
+- id: seer2-236-235
+  species: pet_salanguer
+  name: 萨兰
+  icon: icon:pet_salan
+  portrait: portrait:pet_salan
+  battle:
+    renderer: seer2-swf
+    source: swf:pet_salan
+    fallback: portrait:pet_salan
+  cry: petSound:num:235
+- id: seer2-238-237
+  species: pet_kalaer
+  name: 卡拉
+  icon: icon:pet_kala
+  portrait: portrait:pet_kala
+  battle:
+    renderer: seer2-swf
+    source: swf:pet_kala
+    fallback: portrait:pet_kala
+  cry: petSound:num:237
+- id: seer2-240-239
+  species: pet_haiteer
+  name: 海特
+  icon: icon:pet_haite
+  portrait: portrait:pet_haite
+  battle:
+    renderer: seer2-swf
+    source: swf:pet_haite
+    fallback: portrait:pet_haite
+  cry: petSound:num:239
+- id: seer2-242-241
+  species: pet_moumouwang
+  name: 哞哞
+  icon: icon:pet_moumou
+  portrait: portrait:pet_moumou
+  battle:
+    renderer: seer2-swf
+    source: swf:pet_moumou
+    fallback: portrait:pet_moumou
+  cry: petSound:num:241
+- id: seer2-244-243
+  species: pet_xiongwulang
+  name: 熊吉
+  icon: icon:pet_xiongji
+  portrait: portrait:pet_xiongji
+  battle:
+    renderer: seer2-swf
+    source: swf:pet_xiongji
+    fallback: portrait:pet_xiongji
+  cry: petSound:num:243
+- id: seer2-246-245
+  species: pet_sitimu
+  name: 缇姆
+  icon: icon:pet_timu
+  portrait: portrait:pet_timu
+  battle:
+    renderer: seer2-swf
+    source: swf:pet_timu
+    fallback: portrait:pet_timu
+  cry: petSound:num:245
+- id: seer2-248-247
+  species: pet_kaduosi
+  name: 卡多
+  icon: icon:pet_kaduo
+  portrait: portrait:pet_kaduo
+  battle:
+    renderer: seer2-swf
+    source: swf:pet_kaduo
+    fallback: portrait:pet_kaduo
+  cry: petSound:num:247
+- id: seer2-250-249
+  species: pet_palading
+  name: 帕拉
+  icon: icon:pet_pala
+  portrait: portrait:pet_pala
+  battle:
+    renderer: seer2-swf
+    source: swf:pet_pala
+    fallback: portrait:pet_pala
+  cry: petSound:num:249
+- id: seer2-252-251
+  species: pet_lilumu
+  name: 路姆
+  icon: icon:pet_lumu
+  portrait: portrait:pet_lumu
+  battle:
+    renderer: seer2-swf
+    source: swf:pet_lumu
+    fallback: portrait:pet_lumu
+  cry: petSound:num:251
+- id: seer2-254-253
+  species: pet_haikui
+  name: 海小葵
+  icon: icon:pet_haixiaokui
+  portrait: portrait:pet_haixiaokui
+  battle:
+    renderer: seer2-swf
+    source: swf:pet_haixiaokui
+    fallback: portrait:pet_haixiaokui
+  cry: petSound:num:253
+- id: seer2-256-255
+  species: pet_tabiqiu
+  name: 比丘
+  icon: icon:pet_biqiu
+  portrait: portrait:pet_biqiu
+  battle:
+    renderer: seer2-swf
+    source: swf:pet_biqiu
+    fallback: portrait:pet_biqiu
+  cry: petSound:num:255
+- id: seer2-258-257
+  species: pet_simoke
+  name: 莫克
+  icon: icon:pet_moke
+  portrait: portrait:pet_moke
+  battle:
+    renderer: seer2-swf
+    source: swf:pet_moke
+    fallback: portrait:pet_moke
+  cry: petSound:num:257
+- id: seer2-260-259
+  species: pet_yingfeidi
+  name: 英菲
+  icon: icon:pet_yingfei
+  portrait: portrait:pet_yingfei
+  battle:
+    renderer: seer2-swf
+    source: swf:pet_yingfei
+    fallback: portrait:pet_yingfei
+  cry: petSound:num:259
+- id: seer2-261-260
+  species: pet_yingfeinidi
+  name: 英菲迪
+  icon: icon:pet_yingfeidi
+  portrait: portrait:pet_yingfeidi
+  battle:
+    renderer: seer2-swf
+    source: swf:pet_yingfeidi
+    fallback: portrait:pet_yingfeidi
+  cry: petSound:num:260
+- id: seer2-261-259
+  species: pet_yingfeinidi
+  name: 英菲
+  icon: icon:pet_yingfei
+  portrait: portrait:pet_yingfei
+  battle:
+    renderer: seer2-swf
+    source: swf:pet_yingfei
+    fallback: portrait:pet_yingfei
+  cry: petSound:num:259
+- id: seer2-263-262
+  species: pet_boguta
+  name: 卜古
+  icon: icon:pet_bogu
+  portrait: portrait:pet_bogu
+  battle:
+    renderer: seer2-swf
+    source: swf:pet_bogu
+    fallback: portrait:pet_bogu
+  cry: petSound:num:262
+- id: seer2-265-264
+  species: pet_babosa
+  name: 巴博
+  icon: icon:pet_babo
+  portrait: portrait:pet_babo
+  battle:
+    renderer: seer2-swf
+    source: swf:pet_babo
+    fallback: portrait:pet_babo
+  cry: petSound:num:264
+- id: seer2-267-266
+  species: pet_aoluoer
+  name: 奥罗
+  icon: icon:pet_aoluo
+  portrait: portrait:pet_aoluo
+  battle:
+    renderer: seer2-swf
+    source: swf:pet_aoluo
+    fallback: portrait:pet_aoluo
+  cry: petSound:num:266
+- id: seer2-268-267
+  species: pet_aoluojier
+  name: 奥罗尔
+  icon: icon:pet_aoluoer
+  portrait: portrait:pet_aoluoer
+  battle:
+    renderer: seer2-swf
+    source: swf:pet_aoluoer
+    fallback: portrait:pet_aoluoer
+  cry: petSound:num:267
+- id: seer2-268-266
+  species: pet_aoluojier
+  name: 奥罗
+  icon: icon:pet_aoluo
+  portrait: portrait:pet_aoluo
+  battle:
+    renderer: seer2-swf
+    source: swf:pet_aoluo
+    fallback: portrait:pet_aoluo
+  cry: petSound:num:266
+- id: seer2-270-269
+  species: pet_laikasi
+  name: 莱卡
+  icon: icon:pet_laika
+  portrait: portrait:pet_laika
+  battle:
+    renderer: seer2-swf
+    source: swf:pet_laika
+    fallback: portrait:pet_laika
+  cry: petSound:num:269
+- id: seer2-271-270
+  species: pet_laikasiang
+  name: 莱卡斯
+  icon: icon:pet_laikasi
+  portrait: portrait:pet_laikasi
+  battle:
+    renderer: seer2-swf
+    source: swf:pet_laikasi
+    fallback: portrait:pet_laikasi
+  cry: petSound:num:270
+- id: seer2-271-269
+  species: pet_laikasiang
+  name: 莱卡
+  icon: icon:pet_laika
+  portrait: portrait:pet_laika
+  battle:
+    renderer: seer2-swf
+    source: swf:pet_laika
+    fallback: portrait:pet_laika
+  cry: petSound:num:269
+- id: seer2-273-272
+  species: pet_shenbimaliang
+  name: 小马
+  icon: icon:pet_xiaoma
+  portrait: portrait:pet_xiaoma
+  battle:
+    renderer: seer2-swf
+    source: swf:pet_xiaoma
+    fallback: portrait:pet_xiaoma
+  cry: petSound:num:272
+- id: seer2-275-274
+  species: pet_xiangpishenjun
+  name: 小橡
+  icon: icon:pet_xiaoxiang
+  portrait: portrait:pet_xiaoxiang
+  battle:
+    renderer: seer2-swf
+    source: swf:pet_xiaoxiang
+    fallback: portrait:pet_xiaoxiang
+  cry: petSound:num:274
+- id: seer2-277-276
+  species: pet_lanjier
+  name: 兰吉
+  icon: icon:pet_lanji
+  portrait: portrait:pet_lanji
+  battle:
+    renderer: seer2-swf
+    source: swf:pet_lanji
+    fallback: portrait:pet_lanji
+  cry: petSound:num:276
+- id: seer2-279-278
+  species: pet_kaliya
+  name: 卡里
+  icon: icon:pet_kali
+  portrait: portrait:pet_kali
+  battle:
+    renderer: seer2-swf
+    source: swf:pet_kali
+    fallback: portrait:pet_kali
+  cry: petSound:num:278
+- id: seer2-281-280
+  species: pet_nanguaguai
+  name: 南瓜
+  icon: icon:pet_nangua
+  portrait: portrait:pet_nangua
+  battle:
+    renderer: seer2-swf
+    source: swf:pet_nangua
+    fallback: portrait:pet_nangua
+  cry: petSound:num:280
+- id: seer2-283-282
+  species: pet_niaozu
+  name: 尼奥
+  icon: icon:pet_niao
+  portrait: portrait:pet_niao
+  battle:
+    renderer: seer2-swf
+    source: swf:pet_niao
+    fallback: portrait:pet_niao
+  cry: petSound:num:282
+- id: seer2-285-284
+  species: pet_ruikeke
+  name: 瑞克
+  icon: icon:pet_ruike
+  portrait: portrait:pet_ruike
+  battle:
+    renderer: seer2-swf
+    source: swf:pet_ruike
+    fallback: portrait:pet_ruike
+  cry: petSound:num:284
+- id: seer2-287-286
+  species: pet_loulansi
+  name: 楼兰
+  icon: icon:pet_loulan
+  portrait: portrait:pet_loulan
+  battle:
+    renderer: seer2-swf
+    source: swf:pet_loulan
+    fallback: portrait:pet_loulan
+  cry: petSound:num:286
+- id: seer2-289-288
+  species: pet_bifulai
+  name: 碧芙
+  icon: icon:pet_bifu
+  portrait: portrait:pet_bifu
+  battle:
+    renderer: seer2-swf
+    source: swf:pet_bifu
+    fallback: portrait:pet_bifu
+  cry: petSound:num:288
+- id: seer2-291-290
+  species: pet_fennisi
+  name: 芬尼
+  icon: icon:pet_fenni
+  portrait: portrait:pet_fenni
+  battle:
+    renderer: seer2-swf
+    source: swf:pet_fenni
+    fallback: portrait:pet_fenni
+  cry: petSound:num:290
+- id: seer2-292-291
+  species: pet_fennisidi
+  name: 芬尼斯
+  icon: icon:pet_fennisi
+  portrait: portrait:pet_fennisi
+  battle:
+    renderer: seer2-swf
+    source: swf:pet_fennisi
+    fallback: portrait:pet_fennisi
+  cry: petSound:num:291
+- id: seer2-292-290
+  species: pet_fennisidi
+  name: 芬尼
+  icon: icon:pet_fenni
+  portrait: portrait:pet_fenni
+  battle:
+    renderer: seer2-swf
+    source: swf:pet_fenni
+    fallback: portrait:pet_fenni
+  cry: petSound:num:290
+- id: seer2-295-294
+  species: pet_chirongwei
+  name: 红尾
+  icon: icon:pet_hongwei
+  portrait: portrait:pet_hongwei
+  battle:
+    renderer: seer2-swf
+    source: swf:pet_hongwei
+    fallback: portrait:pet_hongwei
+  cry: petSound:num:294
+- id: seer2-297-296
+  species: pet_weilangpu
+  name: 朗普
+  icon: icon:pet_langpu
+  portrait: portrait:pet_langpu
+  battle:
+    renderer: seer2-swf
+    source: swf:pet_langpu
+    fallback: portrait:pet_langpu
+  cry: petSound:num:296
+- id: seer2-299-298
+  species: pet_mashadi
+  name: 玛莎
+  icon: icon:pet_masha
+  portrait: portrait:pet_masha
+  battle:
+    renderer: seer2-swf
+    source: swf:pet_masha
+    fallback: portrait:pet_masha
+  cry: petSound:num:298
+- id: seer2-300-299
+  species: pet_mashaladi
+  name: 玛莎蒂
+  icon: icon:pet_mashadi
+  portrait: portrait:pet_mashadi
+  battle:
+    renderer: seer2-swf
+    source: swf:pet_mashadi
+    fallback: portrait:pet_mashadi
+  cry: petSound:num:299
+- id: seer2-300-298
+  species: pet_mashaladi
+  name: 玛莎
+  icon: icon:pet_masha
+  portrait: portrait:pet_masha
+  battle:
+    renderer: seer2-swf
+    source: swf:pet_masha
+    fallback: portrait:pet_masha
+  cry: petSound:num:298
+- id: seer2-366-180
+  species: pet_nigulasi
+  name: 尼禄
+  icon: icon:pet_nilu
+  portrait: portrait:pet_nilu
+  battle:
+    renderer: seer2-swf
+    source: swf:pet_nilu
+    fallback: portrait:pet_nilu
+  cry: petSound:num:180
+- id: seer2-366-179
+  species: pet_nigulasi
+  name: 尼古
+  icon: icon:pet_nigu
+  portrait: portrait:pet_nigu
+  battle:
+    renderer: seer2-swf
+    source: swf:pet_nigu
+    fallback: portrait:pet_nigu
+  cry: petSound:num:179

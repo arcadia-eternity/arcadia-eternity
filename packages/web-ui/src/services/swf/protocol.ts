@@ -19,6 +19,7 @@ export const SWF_STATES = [
 export interface SwfBytes {
   container: ArrayBuffer
   movie: ArrayBuffer
+  timeline?: 'team' | 'asset' | { x: number; y: number; scale: number }
 }
 export interface SwfBounds {
   reverse: boolean
@@ -40,7 +41,7 @@ export type SwfEvent = SwfEnvelope &
 export type SwfCommand = SwfEnvelope &
   (
     | { type: 'load'; bytes: SwfBytes; runtime?: Record<string, ArrayBuffer> }
-    | { type: 'play'; state: string; effect?: ArrayBuffer }
+    | { type: 'play'; state: string; effect?: ArrayBuffer; clip?: string }
     | { type: 'configure'; bounds: SwfBounds }
     | { type: 'stop' | 'dispose' }
   )
@@ -107,7 +108,7 @@ export function validSwfFrame(value: unknown): value is SwfFrame {
 export interface SwfPlayer {
   load(bytes: SwfBytes): Promise<string[]>
   /** `effect` is a skill VFX SWF started by this state's first hit. */
-  setState(state: string, effect?: ArrayBuffer): Promise<void>
+  setState(state: string, effect?: ArrayBuffer, clip?: string): Promise<void>
   getState(): string
   configure(bounds: SwfBounds): void
   stop(): void

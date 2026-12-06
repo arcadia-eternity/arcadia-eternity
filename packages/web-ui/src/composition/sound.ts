@@ -28,7 +28,13 @@ export function useSound() {
   })
   const activeMedia = new Set<() => void>()
   // A detached clip outlives the component that started it, such as the loader's closing cue.
-  const playOnce = async (source: string, prepared?: Blob, bundled?: string, detached = false) => {
+  const playOnce = async (
+    source: string,
+    prepared?: Blob,
+    bundled?: string,
+    detached = false,
+    fallback?: string,
+  ): Promise<void> => {
     if (selfMute.value || !source) return
     const controller = new AbortController()
     let url: string | undefined
@@ -59,18 +65,28 @@ export function useSound() {
       audio.muted = selfMute.value
       playing.add(audio)
       audio.addEventListener('ended', dispose, { once: true })
-      audio.addEventListener('error', dispose, { once: true })
+      audio.addEventListener(
+        'error',
+        () => {
+          if (!controller.signal.aborted && fallback) void playOnce(fallback)
+          dispose()
+        },
+        { once: true },
+      )
       await audio.play()
     } catch {
+      if (!controller.signal.aborted && fallback) void playOnce(fallback)
       dispose()
     }
   }
-  const playSkillSound = (id: baseSkillId) => {
-    void playOnce(resolveSkillSfxUrl(gameDataStore.getSkill(id)))
+  const playSkillSound = (id: baseSkillId, override?: string) => {
+    const original = resolveSkillSfxUrl(gameDataStore.getSkill(id))
+    void playOnce(override || original, undefined, undefined, false, override ? original : undefined)
   }
-  const playPetSound = (speciesId?: string) => {
+  const playPetSound = (speciesId?: string, override?: string) => {
     const cry = speciesId && gameDataStore.getSpecies(speciesId)?.presentation?.cry
-    if (typeof cry === 'string') void playOnce(officialAssetUrl(cry))
+    const original = typeof cry === 'string' ? officialAssetUrl(cry) : ''
+    void playOnce(override || original, undefined, undefined, false, override ? original : undefined)
   }
   const preload = new AbortController()
   const victorySource = () => battleUiUrl('ko', !isRemoteContentActive())

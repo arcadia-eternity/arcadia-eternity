@@ -1,3 +1,4 @@
+import { assignSkin } from '../../pet-appearance'
 import { BaseMark, Pet, type Species } from '../../index'
 import {
   Gender,
@@ -87,23 +88,26 @@ export class PetParser {
 
     const stage = validated.enhancement ? repository.getEnhancement?.(validated.enhancement) : undefined
     if (validated.enhancement && !stage) throw new Error('Unknown enhancement: ' + validated.enhancement)
-    return new Pet(
-      validated.name,
-      uid as petId,
-      species,
-      validated.level,
-      validated.evs,
-      scaledIndividualValues(validated, individualValueMax),
-      validated.nature,
-      skills,
-      ability,
-      emblem,
-      validated.weight ?? species.weightRange[1],
-      validated.height ?? species.heightRange[1],
-      validated.gender ?? gender,
-      validated.maxHp,
-      repository.getNature?.(validated.nature).multipliers,
-      stage?.bonus,
+    return assignSkin(
+      new Pet(
+        validated.name,
+        uid as petId,
+        species,
+        validated.level,
+        validated.evs,
+        scaledIndividualValues(validated, individualValueMax),
+        validated.nature,
+        skills,
+        ability,
+        emblem,
+        validated.weight ?? species.weightRange[1],
+        validated.height ?? species.heightRange[1],
+        validated.gender ?? gender,
+        validated.maxHp,
+        repository.getNature?.(validated.nature).multipliers,
+        stage?.bonus,
+      ),
+      validated.skinId,
     )
   }
 }

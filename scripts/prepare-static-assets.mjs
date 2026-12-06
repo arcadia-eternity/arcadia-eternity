@@ -1,10 +1,6 @@
+import { officialAssetPath } from '../packages/web-ui/src/utils/officialAssetUrl.ts'
 import { readResourceBytes } from '../packages/web-ui/src/services/resourceTransport.ts'
-import {
-  inspectMedia,
-  mediaKindForMime,
-  mediaMimeForFile,
-  mediaLimits,
-} from '../packages/web-ui/shared/media-formats.mjs'
+import { inspectMedia, mediaKindForMime, mediaMimeForFile, mediaLimits } from '@arcadia-eternity/schema'
 import { readContentSources } from '../packages/content-dev/src/lib/content.ts'
 import { createHash } from 'node:crypto'
 import { mkdir, readFile, rename, writeFile } from 'node:fs/promises'
@@ -12,14 +8,10 @@ import path from 'node:path'
 import { fileURLToPath, pathToFileURL } from 'node:url'
 
 const root = fileURLToPath(new URL('../', import.meta.url))
-const resourceOrigin = 'https://seer2-resource.yuuinih.com'
-const petOrigin = 'https://seer2-pet-resource.yuuinih.com'
-
 export function assetPath(url) {
-  const parsed = new URL(url)
-  const directory = parsed.origin === resourceOrigin ? 'resource' : parsed.origin === petOrigin ? 'pet' : null
-  if (!directory || parsed.search || parsed.hash) throw new Error(`Unsupported official asset URL: ${url}`)
-  return `${directory}${parsed.pathname}`
+  const relative = officialAssetPath(url)
+  if (!relative) throw new Error(`Unsupported official asset URL: ${url}`)
+  return relative
 }
 
 async function officialAssetHashes(repositoryRoot) {
@@ -43,7 +35,7 @@ export async function collectOfficialAssetUrls(repositoryRoot = root) {
 
 export function verifyAsset(bytes, url, sha256) {
   if (!bytes.length) throw new Error(`Empty official asset: ${url}`)
-  const mime = mediaMimeForFile(new URL(url).pathname)
+  const mime = mediaMimeForFile(assetPath(url))
   const kind = mediaKindForMime(mime)
   if (kind && inspectMedia(kind, bytes) !== mime) throw new Error(`Official asset format mismatch: ${url}`)
   if (sha256 && createHash('sha256').update(bytes).digest('hex') !== sha256)
@@ -54,7 +46,7 @@ export function verifyAsset(bytes, url, sha256) {
 async function download(url) {
   for (let attempt = 0; attempt < 3; attempt++) {
     try {
-      const kind = mediaKindForMime(mediaMimeForFile(url))
+      const kind = mediaKindForMime(mediaMimeForFile(assetPath(url)))
       return Buffer.from(await readResourceBytes(url, { maxBytes: kind && mediaLimits[kind], timeoutMs: 30_000 }))
     } catch (error) {
       if (attempt === 2) throw error

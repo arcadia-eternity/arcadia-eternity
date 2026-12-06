@@ -718,7 +718,7 @@ class ContentWorkspaceImplementation implements OwnedContentWorkspace {
     document: EnvironmentDocument,
     source: string,
     preparer: StaticPreparer,
-    input: Pick<PrepareEnvironmentInput, 'signal' | 'beforeCommit' | 'onProgress'> & {
+    input: Pick<PrepareEnvironmentInput, 'signal' | 'beforeCommit' | 'onProgress' | 'seedDirectory'> & {
       importId?: string
       expectedRevision?: string | null
       importing?: boolean
@@ -736,6 +736,12 @@ class ContentWorkspaceImplementation implements OwnedContentWorkspace {
       await input.onProgress?.({ stage: 'preparing' })
       const limits = { ...this.#options, signal }
       let materials = await materialFiles(source, limits)
+      // Recipe media belongs to the installation. npm only stages the battle dependency graph.
+      const seed = input.seedDirectory ?? (input.expectedRevision && !input.importing ? target : undefined)
+      if (seed && seed !== source && !materials.some(row => row.path.startsWith('skins/'))) {
+        const media = await materialFiles(seed, { ...limits, subtree: 'skins' })
+        materials.push(...media)
+      }
       if (input.importing) {
         const restored = await environmentShareMaterials(materials, document, limits)
         materials = restored.files

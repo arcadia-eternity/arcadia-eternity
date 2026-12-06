@@ -1,6 +1,8 @@
 import { StatType, type StatOutBattle } from './const'
 import { BattleDecimal } from './battleInteger'
 
+export const trainingLimits = Object.freeze({ level: 100, effort: 255, effortTotal: 510, effortStep: 4 })
+
 export function individualValueSpread(value: number): StatOutBattle {
   return { hp: value, atk: value, def: value, spa: value, spd: value, spe: value }
 }
@@ -68,7 +70,7 @@ export function trainingStatSteps(
   }
 }
 
-const quarter = BattleDecimal.fromNumber(0.25)
+const quarter = BattleDecimal.fromNumber(1 / trainingLimits.effortStep)
 const two = BattleDecimal.fromNumber(2)
 const hundredth = BattleDecimal.fromNumber(0.01)
 const five = BattleDecimal.fromNumber(5)

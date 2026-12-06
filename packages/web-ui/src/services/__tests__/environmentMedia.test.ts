@@ -2,6 +2,7 @@ import { Blob as NodeBlob } from 'node:buffer'
 import { afterEach, expect, it, vi } from 'vitest'
 import { sha256Hex } from '@arcadia-eternity/const'
 import { setServerContentText } from '@/i18n/serverContent'
+import { registerPackageMedia } from '../mediaRegistry'
 import { registerOwnedResource } from '../resourceTransport'
 import {
   battleUiUrl,
@@ -12,7 +13,8 @@ import {
   registerMediaEnvironment,
   type MediaResource,
 } from '../mediaLoader'
-import { createMediaPreloader, preloadMedia } from '../environmentMedia'
+import { registerEnvironmentSkins } from '../skins'
+import { allEnvironmentAssets, createMediaPreloader, preloadMedia } from '../environmentMedia'
 import { isMediaPreloading } from '../mediaPreloadProgress'
 
 const url = 'https://server.test/one.swf'
@@ -26,6 +28,28 @@ afterEach(() => {
   vi.unstubAllGlobals()
   vi.restoreAllMocks()
 })
+it('resolves independent packages with different pins for one URL through the shared media cache', async () => {
+  const first = Uint8Array.of(31, 33, 35)
+  const second = Uint8Array.of(21, 23, 25)
+  const install = (scope: string, bytes: Uint8Array) =>
+    registerPackageMedia(scope, [{ id: 'sprite', kind: 'http', source: cdn, sha256: sha256Hex(bytes) }])
+  const a = install('spring', first)
+  const b = install('winter', second)
+  const request = vi.fn().mockResolvedValueOnce(new Response(first)).mockResolvedValueOnce(new Response(second))
+  vi.stubGlobal('fetch', request)
+  try {
+    expect(await readMediaBytes(a.urls.get('sprite')!)).toEqual(first)
+    expect(await readMediaBytes(b.urls.get('sprite')!)).toEqual(second)
+    expect(
+      await readMediaBytes(url, env('identical', [{ id: 'same', source: url, sha256: sha256Hex(first) }])),
+    ).toEqual(first)
+    expect(request).toHaveBeenCalledTimes(2)
+  } finally {
+    a.release()
+    b.release()
+  }
+})
+
 it('uses identical package bytes for another server and URL, and prevents stale capability reads', async () => {
   const bytes = Uint8Array.of(70, 87, 83)
   const sha256 = sha256Hex(bytes)
@@ -143,6 +167,56 @@ function mockBrowserCache() {
   vi.stubGlobal('caches', storage)
   return { cachesByName, bodyRead, writes }
 }
+
+it('saves installed skin media with its environment, sharing default pins and skipping unrelated species', async () => {
+  const { cachesByName } = mockBrowserCache()
+  const catalog = { species: [{ id: 'pet' }], marks: [], skills: [] } as unknown as Parameters<
+    typeof allEnvironmentAssets
+  >[0]
+  const make = (id: string) => ({
+    kind: 'http' as const,
+    id,
+    source: 'https://cdn.test/' + id + '.ogg',
+    sha256: sha256Hex(new TextEncoder().encode('OggS' + id)),
+    mime: 'audio/ogg' as const,
+  })
+  const shared = make('shared')
+  const extra = make('style')
+  const other = make('unrelated')
+  const release = registerMediaEnvironment(catalog, 'skin-save', [shared])
+  const detach = registerEnvironmentSkins(catalog, 'local', [
+    {
+      urls: {},
+      pack: {
+        format: 'arcadia.skins.v2',
+        name: 'styles',
+        version: '1.0.0',
+        license: 'MIT',
+        resources: [shared, extra, other],
+        skins: [shared, extra, other].map(({ id }) => ({
+          id,
+          name: id,
+          species: id === other.id ? 'other' : 'pet',
+          ...(id === extra.id ? { forms: { active: { cry: id } } } : { cry: id }),
+        })),
+      },
+    },
+  ])
+  try {
+    const environment = mediaEnvironment(catalog)
+    const save = vi.fn()
+    const request = vi.fn(async (url: string) => new Response('OggS' + (url === extra.source ? extra.id : shared.id)))
+    vi.stubGlobal('fetch', request)
+    const assets = allEnvironmentAssets(catalog, environment)
+    expect(await preloadMedia(assets, environment, new AbortController().signal, { save })).toBe(0)
+    expect(save).toHaveBeenLastCalledWith(2, 2, 0)
+    expect(request).toHaveBeenCalledTimes(2)
+    expect(cachesByName.get('arcadia-environment-media-v1/skin-save')?.size).toBe(2)
+  } finally {
+    detach()
+    release()
+  }
+})
 
 it('reopens persisted bytes by hash after a cold start, including an originally unpinned URL', async () => {
   const { cachesByName } = mockBrowserCache()

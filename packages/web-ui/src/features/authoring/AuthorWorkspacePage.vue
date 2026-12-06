@@ -23,6 +23,7 @@ import LocaleFields from './LocaleFields.vue'
 import ChangeReview from './ChangeReview.vue'
 import SourceMediaPreview from './SourceMediaPreview.vue'
 import { contentTypes, objectType, initialRecord, localeFor } from './objects'
+import { mediaKindForResource, PresentationBindingSchema } from '@arcadia-eternity/schema'
 import { loadMedia } from '@/services/mediaLoader'
 import type { MediaPreview } from './SourceMediaPreview.vue'
 import { projectMedia } from './projectMedia'
@@ -444,6 +445,12 @@ const visibleAssets = computed(() =>
   ),
 )
 const assetRecord = computed(() => resourceRows.value.find(row => row.record.id === selectedAssetId.value))
+const skinUsers = computed(
+  () =>
+    snapshot.value?.assets
+      .find(asset => asset.id === selectedAssetId.value)
+      ?.references.filter(ref => ref.kind === 'skins') ?? [],
+)
 const assetUsers = computed(() => {
   if (!assetRecord.value) return []
   const owners = catalogIndex.value.consumers('resources', assetRecord.value.record.id).flatMap(row => {
@@ -1004,7 +1011,7 @@ async function importAsset() {
       record: {
         id,
         name: result.name,
-        kind: /\.swf$/i.test(result.file) ? 'swf' : /\.(mp3|ogg)$/i.test(result.file) ? 'audio' : 'image',
+        kind: mediaKindForResource({ source: result.file }) ?? 'image',
         source: result.file,
       },
     })
@@ -1103,6 +1110,23 @@ async function playPreview() {
   const job = await start('preview')
   autoOpenPreview.value = job.jobId
 }
+function animationPreview(kind: 'unity' | 'swf', source: ReturnType<typeof projectMedia>['source']): MediaPreview {
+  const id = selectedAssetId.value
+  const candidates = [currentMedia.value, ...catalogIndex.value.consumers('resources', id)]
+  for (const row of candidates) {
+    const binding = PresentationBindingSchema.safeParse(row.record).data
+    const model = binding?.battle
+    if (!model || model.source !== id || model.renderer === 'image') continue
+    const material = resourceRows.value.find(item => item.record.id === model.materials)?.record
+    if (model.materials && typeof material?.source !== 'string') throw Error('预览需要本地材质资源')
+    const materials =
+      typeof material?.source === 'string'
+        ? projectMedia(project.value?.id, material.source, material, fileVersions.value.get(material.source)).source
+        : undefined
+    return { kind: 'animation', model: { renderer: model.renderer, source, materials }, actions: binding?.actions }
+  }
+  return { kind: 'animation', model: { renderer: kind === 'unity' ? 'unity-mesh' : 'seer2-swf', source } }
+}
 async function readAsset(file: string, resourceId?: string) {
   selectedAssetId.value = resourceId ?? assets.value.find(row => row.source === file)?.id ?? ''
   if (tab.value === 'assets')
@@ -1124,8 +1148,8 @@ async function readAsset(file: string, resourceId?: string) {
     if (!kind) return
     const signal = mediaController.signal
     const preview: MediaPreview =
-      kind === 'swf'
-        ? { kind, bytes: await loadMedia(kind, source, signal) }
+      kind === 'swf' || kind === 'unity'
+        ? animationPreview(kind, source)
         : { kind, blob: await loadMedia(kind, source, signal) }
     if (!disposed && request === mediaEpoch && project.value?.id === id) asset.value = { file, preview }
   } catch (cause) {
@@ -1925,7 +1949,12 @@ onBeforeUnmount(() => {
               <button v-for="row in assetUsers" :key="recordKey(row)" @click="navigate(row.kind, row.record.id)">
                 {{ label(row) }} ↗
               </button>
-              <p v-if="!assetUsers.length" class="hint">目前没有静态引用。效果代码中的动态使用需在外部确认。</p>
+              <button v-for="skin in skinUsers" :key="skin.id" @click="attempt(() => external(skin.file))">
+                皮肤 · {{ skin.id }} ↗
+              </button>
+              <p v-if="!assetUsers.length && !skinUsers.length" class="hint">
+                目前没有静态引用。效果代码中的动态使用需在外部确认。
+              </p>
               <details class="source-details">
                 <summary>来源详情</summary>
                 <p>{{ asset.file }}</p>

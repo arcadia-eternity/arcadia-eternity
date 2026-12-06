@@ -43,7 +43,8 @@ try {
   await sdk('tar').x({ file: archive, cwd: built, strip: 1, strict: true })
   const source = await json(join(built, 'package.json'))
   const presentation = source.arcadia.presentation ? await json(join(built, source.arcadia.presentation)) : undefined
-  const manifest = releasePayload(source, receipt.files, presentation)
+  const skins = source.arcadiaSkins ? await json(join(built, 'skins.json')) : undefined
+  const manifest = releasePayload(source, receipt.files, presentation, skins)
   for (const file of manifest.files) {
     if (file === 'package.json') continue
     await mkdir(dirname(join(staged, file)), { recursive: true })

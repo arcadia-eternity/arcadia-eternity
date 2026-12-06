@@ -172,3 +172,53 @@ it('rejects non-HTTP core references and excessive metadata nesting before readi
   const invalid = { ...content, extra: nested }
   await expect(prepareServerEnvironment('https://server.test', descriptor, fake(bytes, invalid))).rejects.toThrow()
 })
+
+it('resolves default species models, shared materials and skill media from the server catalog', async () => {
+  const remoteResources = ['mesh', 'atlas', 'movie', 'sound'].map(id => ({
+    id,
+    projectId: 'sample-pack',
+    url: 'https://cdn.test/' + id,
+  }))
+  const species = [
+    {
+      ...content.species[0],
+      presentation: {
+        battle: { renderer: 'unity-mesh', source: 'mesh', materials: 'atlas' },
+        skills: { 'sample:strike': { action: 'attack', sfx: 'sound' } },
+      },
+    },
+    {
+      ...content.species[0],
+      id: 'sample:second',
+      presentation: {
+        battle: { renderer: 'flash-timeline', source: 'movie', fallback: 'icon' },
+        actions: { 待机: 'rest' },
+      },
+    },
+  ]
+  const result = await prepareServerEnvironment(
+    'https://server.test',
+    { ...descriptor, remoteResources },
+    fake(bytes, { ...content, species }),
+  )
+  expect(result.content.species[0].presentation).toMatchObject({
+    battle: { source: 'https://cdn.test/mesh', materials: 'https://cdn.test/atlas' },
+    skills: { 'sample:strike': { action: 'attack', sfx: 'https://cdn.test/sound' } },
+  })
+  expect(result.content.species[1].presentation).toMatchObject({
+    battle: { renderer: 'flash-timeline', source: 'https://cdn.test/movie' },
+    actions: { 待机: 'rest' },
+  })
+})
+
+it('rejects a previous-protocol server before loading its presentation catalog', async () => {
+  const request = fake()
+  await expect(
+    prepareServerEnvironment(
+      'https://server.test',
+      { ...descriptor, protocolVersion: PROTOCOL_VERSION - 1 } as ServerEnvironmentDescriptor,
+      request,
+    ),
+  ).rejects.toThrow()
+  expect(request).not.toHaveBeenCalled()
+})

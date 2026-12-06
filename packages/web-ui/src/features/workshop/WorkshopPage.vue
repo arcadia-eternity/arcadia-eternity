@@ -27,12 +27,13 @@ import {
   Grid,
   Link,
   Refresh,
+  Picture,
   Search,
   Shop,
   WarningFilled,
 } from '@element-plus/icons-vue'
 import { useEventListener, useMediaQuery } from '@vueuse/core'
-import { computed, onBeforeUnmount, onMounted, ref, shallowRef, watch } from 'vue'
+import { defineAsyncComponent, computed, onBeforeUnmount, onMounted, ref, shallowRef, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import type { WorkshopProject, WorkshopVersion } from '@arcadia-eternity/pack-loader/workshop'
 import {
@@ -59,6 +60,7 @@ import {
 import { createWorkshopSource, workshopError } from './workshopSource'
 import { useWorkshopPreviews } from './useWorkshopPreviews'
 
+const SkinStudio = defineAsyncComponent(() => import('./SkinStudio.vue'))
 const props = defineProps<{ source?: ReturnType<typeof createWorkshopSource> }>()
 const source = props.source ?? createWorkshopSource()
 const destination = source.installTarget === 'desktop' ? '本地客户端' : '此浏览器'
@@ -80,7 +82,8 @@ const requested = router.currentRoute?.value.query
 const requestedName = typeof requested?.package === 'string' ? requested.package : ''
 const requestedVersion = typeof requested?.version === 'string' ? requested.version : ''
 const query = ref(requestedName)
-const kind = ref<'all' | 'package' | 'environment'>('all')
+const kind = ref<'all' | WorkshopProject['kind']>('all')
+const studio = ref(requested?.skins === '1')
 const selectedId = ref('')
 const version = ref('')
 const versions = shallowRef<WorkshopVersion[]>([])
@@ -100,6 +103,7 @@ const kinds = [
   { value: 'all', label: '全部', icon: Shop },
   { value: 'package', label: '内容包', icon: Box },
   { value: 'environment', label: '环境', icon: Grid },
+  { value: 'skin', label: '皮肤', icon: Picture },
 ] as const
 const stageLabels: Record<string, string> = {
   resolving: '解析依赖',
@@ -125,12 +129,15 @@ const matching = computed(() => {
 })
 const counts = computed(() => ({
   all: matching.value.length,
+  skin: matching.value.filter(project => project.kind === 'skin').length,
   package: matching.value.filter(project => project.kind === 'package').length,
   environment: matching.value.filter(project => project.kind === 'environment').length,
 }))
 const projects = computed(() => matching.value.filter(project => kind.value === 'all' || project.kind === kind.value))
 const selected = computed(() => summary.value?.projects.find(project => project.id === selectedId.value))
-const gitBlocked = computed(() => selected.value?.source.type === 'git' && gitAvailable.value === false)
+const gitBlocked = computed(
+  () => selected.value?.kind !== 'skin' && selected.value?.source.type === 'git' && gitAvailable.value === false,
+)
 const selectedKey = computed(() => {
   const project = selected.value
   if (project) return JSON.stringify([summary.value?.registry, project.id, project.name, project.source])
@@ -252,6 +259,27 @@ async function install() {
   notice.value = ''
   stage.value = ''
   try {
+    if (project.kind === 'skin') {
+      const chosen = release.value
+      const key = selectedKey.value
+      stage.value = 'verifying'
+      const latest = await source.view(registry.value, true)
+      if (disposed || key !== selectedKey.value) return
+      summary.value = latest
+      if (latest.freshness !== 'fresh') throw Error('请刷新工坊索引')
+      if (key !== selectedKey.value || selected.value?.kind !== 'skin') throw Error('皮肤包来源已变更，请重新选择')
+      if (revoked(project.name, chosen.version)) throw Error('此版本已被撤销')
+      stage.value = 'installing'
+      const { confirmSkinInstall, fetchSkinRelease } = await import('./skinInstall')
+      const { material, origin } = await fetchSkinRelease(project, chosen)
+      if (disposed || key !== selectedKey.value || revoked(project.name, chosen.version)) return
+      if (await confirmSkinInstall(material, origin)) {
+        notice.value = project.title + ' ' + chosen.version + ' 已安装'
+        selectedId.value = ''
+        studio.value = true
+      }
+      return
+    }
     const target = environmentId.value.trim()
     const choice = project.kind === 'package' && packageTarget.value ? { ...packageTarget.value } : undefined
     if (project.kind === 'package' && !choice) throw new Error('请选择目标环境')
@@ -376,6 +404,8 @@ onBeforeUnmount(() => {
         <h1>创意工坊</h1>
       </div>
       <div class="heading-tools">
+        <ElButton :icon="Picture" @click="studio = true">皮肤库</ElButton>
+        <SkinStudio v-if="studio" @close="studio = false" />
         <ElSelect
           v-if="registries.length > 1"
           v-model="registry"
@@ -548,7 +578,7 @@ onBeforeUnmount(() => {
               <ElOption v-for="item in versions" :key="item.version" :value="item.version" :label="item.version" />
             </ElSelect>
             <ElButton
-              v-if="source.canInstall"
+              v-if="source.canInstall || selected.kind === 'skin'"
               type="primary"
               :icon="Download"
               :loading="installing"

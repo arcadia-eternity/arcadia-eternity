@@ -170,6 +170,7 @@ export async function authorReference({
         'This is the actual parser schema AFTER package linking, not a validator for unlinked source documents. JSON Schema cannot express every Zod refinement; run check and tests.',
         'Source IDs are local stable IDs. Package linking produces namespace:id runtime IDs. Official base references retain their existing IDs.',
         'Source relationship slots use {$ref:{projectId,kind,id}} for package content: species learnable_skills[].skill_id uses kind skill; ability/emblem use mark; skills/marks behaviors[].definitionId uses behavior. Declare dependencies and resolve actual IDs before writing.',
+        'For default species and skins, bind kind swf with battle.renderer flash-timeline (Seer 1) or seer2-swf (Seer 2). Use unity-mesh for Seer 1 Unity bundles (auto-detected SWF mesh or Spine). battle.source and optional shared SWF battle.materials both reference kind unity. Default models belong in data/presentations.',
         'Keep rules, data/presentations, data/resources and localized names/descriptions separate. Do not infer behavior from description text.',
         ...(topic === 'marks'
           ? [

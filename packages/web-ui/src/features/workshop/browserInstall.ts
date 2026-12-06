@@ -43,7 +43,8 @@ import {
   saveBrowserEnvironment,
 } from '@/services/browserWorkshopLibrary'
 import { readEnvironmentJson } from '@/services/serverEnvironment'
-import { publicHttpUrl } from '@/services/resourceTransport'
+import { captureBrowserSkins } from './skinMaterial'
+import { capturePackageResource } from './packageArchive'
 import { validateEnvironmentContent } from '@/services/serverContentValidation'
 import { baseName, withBrowserPackages, type BrowserInstallation } from './browserPackages'
 
@@ -69,6 +70,7 @@ export async function installBrowserProject(
         : !destination.id.startsWith('workshop:')))
   )
     throw new Error('目标环境无效')
+  if (target.project.kind === 'skin') throw Error('皮肤请安装到皮肤库')
   if (target.project.kind === 'package' && !destination) throw new Error('请选择目标环境')
   if (target.project.kind === 'environment' && destination) throw new Error('环境发行包需要独立安装')
   const prior = destination?.revision ? await readInstallInputs(destination.id, destination.revision) : undefined
@@ -150,7 +152,8 @@ async function prepareBrowserProject(
         alias,
         declaration,
       )
-      await saveBrowserEnvironment(info, material, destination?.revision ?? null)
+      const skins = await captureBrowserSkins(view, installation, material.assets)
+      await saveBrowserEnvironment(info, { ...material, skins }, destination?.revision ?? null)
       return { browserEnvironmentId: info.id }
     },
     additions,
@@ -235,15 +238,7 @@ async function assembleBrowserProject(
     for (const resource of presentation.resources) {
       const key = namespace + '/' + resource.id
       if (urls.has(key)) throw new Error('重复的资源标识：' + key)
-      let source: string
-      if (resource.kind === 'file') {
-        const bytes = await pkg.read(resource.source)
-        const hash = sha256Hex(bytes)
-        if (bytes.length !== resource.bytes || (resource.sha256 && hash !== resource.sha256))
-          throw new Error('资源校验失败：' + key)
-        source = 'arcadia-resource:' + hash
-        assets.set(source, new Blob([new Uint8Array(bytes)], { type: resource.mime }))
-      } else source = publicHttpUrl(resource.source).href
+      const source = await capturePackageResource(resource, path => pkg.read(path), assets)
       urls.set(key, source)
       resources.push({ ...resource, id: namespace + ':' + resource.id, source })
     }

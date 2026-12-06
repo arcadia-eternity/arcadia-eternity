@@ -2,7 +2,7 @@ import { createHash, randomUUID } from 'node:crypto'
 import { promises as fs } from 'node:fs'
 import path from 'node:path'
 
-import { mediaLimits } from '../shared/media-formats.mjs'
+import { mediaLimits } from '@arcadia-eternity/schema'
 
 const maxBytes = mediaLimits.image
 const hash = (value: string | Uint8Array) => createHash('sha256').update(value).digest('hex')

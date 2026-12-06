@@ -4,6 +4,7 @@ import { effectDiscoveryPlugin } from '@arcadia-eternity/pack-loader/node'
 import { bundledNotices } from './build-battle-environment.mjs'
 import { readContentSources } from '../packages/content-dev/src/lib/content.ts'
 import { buildPresentation } from '../packages/content-dev/src/lib/presentation.ts'
+import { compileSkinProject } from '../packages/content-dev/src/skin-project.ts'
 import { rolldown } from 'rolldown'
 import { mkdir, readFile, writeFile } from 'node:fs/promises'
 import { fileURLToPath, pathToFileURL } from 'node:url'
@@ -24,8 +25,17 @@ export function identifyBaseEnvironmentArtifact(code, core) {
 export async function buildBaseEnvironmentArtifact() {
   const root = fileURLToPath(new URL('../', import.meta.url))
   const dir = resolve(root, 'packs/base/dist')
-  const sources = await readContentSources(resolve(root, 'packs/base'))
-  const presentation = await buildPresentation(resolve(root, 'packs/base'), sources, { includeLocales: false })
+  const base = resolve(root, 'packs/base')
+  const sources = await readContentSources(base)
+  const pkg = JSON.parse(await readFile(resolve(base, 'package.json'), 'utf8'))
+  const skins = await compileSkinProject(base, pkg, sources)
+  const species = new Set(sources.filter(s => s.kind === 'species').flatMap(s => s.records.map(row => row.id)))
+  for (const skin of skins.skins) {
+    for (const target of [skin.species, ...Object.keys(skin.forms ?? {})]) {
+      if (!species.has(target)) throw new Error('Unknown official skin target: ' + target)
+    }
+  }
+  const presentation = await buildPresentation(base, sources, { includeLocales: false, skinResources: skins.resources })
   await mkdir(dir, { recursive: true })
   await writeFile(resolve(dir, 'presentation.json'), JSON.stringify(presentation, null, 2) + '\n')
   const core = JSON.parse(await readFile(resolve(root, 'packages/battle/dist/environment-build.json'), 'utf8'))
@@ -112,6 +122,7 @@ export async function buildBaseEnvironmentArtifact() {
       locales: localeFiles,
     }
     await Promise.all([
+      writeFile(resolve(base, pkg.arcadiaSkins), JSON.stringify(skins) + '\n'),
       writeFile(resolve(dir, 'content.json'), JSON.stringify({ data }) + '\n'),
       writeFile(resolve(dir, 'presentation.json'), JSON.stringify({ ...presentation, locales }) + '\n'),
       writeFile(resolve(dir, 'pack.json'), JSON.stringify(manifest, null, 2) + '\n'),

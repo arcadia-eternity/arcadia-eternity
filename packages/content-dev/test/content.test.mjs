@@ -1,4 +1,5 @@
 import { test } from 'node:test'
+import { PresentationManifestSchema, mapPresentationResources } from '@arcadia-eternity/schema'
 import assert from 'node:assert/strict'
 import { execFile } from 'node:child_process'
 import { access, mkdir, mkdtemp, readFile, rename, rm, writeFile } from 'node:fs/promises'
@@ -180,4 +181,57 @@ test('resource relocation changes display metadata only and inline legacy fields
   } finally {
     await rm(root, { recursive: true, force: true })
   }
+})
+
+test('ordinary species bind timeline and mesh models, materials and per-move media by resource ID', async t => {
+  const root = await fixture()
+  t.after(() => rm(root, { recursive: true, force: true }))
+  await mkdir(join(root, 'data/resources'))
+  await mkdir(join(root, 'data/presentations'))
+  await writeFile(join(root, 'data/species/second.json'), JSON.stringify({ id: 'second', num: 2 }))
+  const resources = [
+    { id: 'movie', kind: 'swf', source: 'https://example.test/movie.swf' },
+    { id: 'clip', kind: 'unity', source: 'https://example.test/clip.bundle' },
+    { id: 'atlas', kind: 'unity', source: 'https://example.test/atlas.bundle' },
+    { id: 'sound', kind: 'audio', source: 'https://example.test/call.ogg' },
+  ]
+  const bindings = [
+    {
+      id: 'pet-art',
+      target: { kind: 'species', id: 'pet' },
+      battle: { renderer: 'flash-timeline', source: 'movie' },
+      actions: { 待机: 'standby' },
+      scale: 0.75,
+      offset: [1, 2],
+      anchor: [0.5, 1],
+    },
+    {
+      id: 'second-art',
+      target: { kind: 'species', id: 'second' },
+      battle: { renderer: 'unity-mesh', source: 'clip', materials: 'atlas' },
+      skills: { strike: { action: 'attack', sfx: 'sound', vfx: 'movie' } },
+    },
+  ]
+  const file = join(root, 'data/presentations/animation.json')
+  await writeFile(join(root, 'data/resources/models.json'), JSON.stringify(resources))
+  await writeFile(file, JSON.stringify(bindings))
+  await build(root)
+  const result = PresentationManifestSchema.parse(
+    JSON.parse(await readFile(join(root, 'dist/presentation.json'), 'utf8')),
+  )
+  assert.deepEqual(result.bindings, bindings)
+  assert.equal(result.resources.find(row => row.id === 'clip').mime, 'application/vnd.unity')
+  const resolved = mapPresentationResources(result.bindings[1], id => resources.find(row => row.id === id).source)
+  assert.equal(resolved.battle.materials, 'https://example.test/atlas.bundle')
+  assert.deepEqual(resolved.skills.strike, {
+    action: 'attack',
+    sfx: 'https://example.test/call.ogg',
+    vfx: 'https://example.test/movie.swf',
+  })
+  bindings[1].battle.materials = 'movie'
+  await writeFile(file, JSON.stringify(bindings))
+  await assert.rejects(build(root), error => /movie requires unity/.test(error.stderr))
+  bindings[0].battle.materials = 'atlas'
+  await writeFile(file, JSON.stringify(bindings))
+  await assert.rejects(build(root), error => /材质包仅适用于 Unity/.test(error.stderr))
 })

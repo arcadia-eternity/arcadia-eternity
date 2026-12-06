@@ -3,6 +3,7 @@ import assert from 'node:assert/strict'
 import { mkdtemp, mkdir, readFile, writeFile, rm, realpath } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
+import { describePresentationFile } from '@arcadia-eternity/schema'
 import { Client } from '@modelcontextprotocol/sdk/client/index.js'
 import { StdioClientTransport } from '@modelcontextprotocol/sdk/client/stdio.js'
 import { AuthorWorkspaces } from '../../web-ui/electron/author-workspaces.ts'
@@ -100,11 +101,13 @@ test('installed browsing uses declared built rules, resources and locales and ne
   })
   await json('data/skills/hit.json', { id: 'hit', power: 999 })
   await json('dist/content.json', { data: { skills: [{ id: 'hit', power: 40 }], species: [], marks: [] } })
-  await writeFile(join(temporary, 'assets/hit.png'), 'image-bytes')
+  const image = Buffer.from('image-bytes')
+  await writeFile(join(temporary, 'assets/hit.png'), image)
   await json('dist/presentation.json', {
     version: 2,
+    defaultLocale: 'en',
     bindings: [{ id: 'hit-view', target: { kind: 'skills', id: 'hit' }, icon: 'hit-icon' }],
-    resources: [{ id: 'hit-icon', kind: 'file', source: 'assets/hit.png', mime: 'image/png' }],
+    resources: [describePresentationFile('hit-icon', 'assets/hit.png', 'image/png', image)],
     locales: { en: { skill: { hit: { name: 'Hit' } } } },
   })
   const session = await api.openAuthorSession(temporary, { published: true, watch: false })

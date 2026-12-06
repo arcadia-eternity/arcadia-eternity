@@ -3,26 +3,24 @@ import unknownPet from '@/assets/images/unknown-pet.svg'
 import { ActionState } from 'seer2-pet-animator'
 import { computed, onUnmounted, ref, useTemplateRef, watch } from 'vue'
 import { useMediaImage } from '@/composition/useMediaImage'
-import { createSwfPlayer } from '@/services/swf/adapter'
-import type { SwfPlayer } from '@/services/swf/protocol'
-import { mediaEnvironment, loadMedia } from '@/services/mediaLoader'
+import { createAnimationPlayer, type AnimationPlayer } from '@/services/animation/player'
+import { mergeAppearance } from '@/utils/resourceResolver'
+import type { SpeciesPresentation } from '@arcadia-eternity/schema'
+import type { InstalledSkin } from '@/services/skins'
+import { mediaEnvironment } from '@/services/mediaLoader'
 import { waitForMediaPriority } from '@/services/mediaPriority'
 
 const props = withDefaults(
   defineProps<{
-    swfUrl?: string
-    nextSwfUrl?: string
-    imageUrl?: string
-    fallbackImageUrl?: string
+    skin?: InstalledSkin
+    presentation: SpeciesPresentation
+    nextPresentation?: SpeciesPresentation
+    preview?: boolean
     reverse?: boolean
     imageOnly?: boolean
     allowRecovery?: boolean
   }>(),
   {
-    swfUrl: '',
-    nextSwfUrl: '',
-    imageUrl: '',
-    fallbackImageUrl: '',
     reverse: false,
     imageOnly: false,
     allowRecovery: true,
@@ -34,10 +32,10 @@ const emit = defineEmits<{
 }>()
 const petRenderRef = useTemplateRef<HTMLDivElement>('pet-render')
 type Movie = {
-  url: string
+  key: string
   scope: string
   layer: HTMLDivElement
-  player?: SwfPlayer
+  player?: AnimationPlayer
   states?: ActionState[]
   ready: Promise<ActionState[]>
   dispose: () => void
@@ -49,13 +47,82 @@ const imageFailed = ref(false)
 const availableState = ref<ActionState[]>([])
 const inited = computed(() => availableState.value.length > 0)
 const ready = ref<Promise<void>>(Promise.resolve())
-const originalSwfUrl = computed(() => (props.imageOnly || props.imageUrl ? '' : props.swfUrl))
 const mediaScope = computed(() => mediaEnvironment().scope)
-const usesPlaceholder = computed(() => !props.swfUrl && !props.imageUrl)
-const portrait = computed(() => props.imageUrl || props.fallbackImageUrl || unknownPet)
+const failedMovie = ref(false)
+const failedImages = ref(new Set<string>())
+watch(
+  [
+    mediaScope,
+    () => props.skin?.key,
+    () => props.skin?.version,
+    () => animationKey(props.skin ?? {}),
+    () => props.skin?.portrait,
+    () => props.skin?.battle?.fallback,
+  ],
+  () => {
+    failedMovie.value = false
+    failedImages.value.clear()
+  },
+  { flush: 'sync' },
+)
+function firstImage(...urls: (string | undefined)[]) {
+  return urls.find(url => url && !failedImages.value.has(url))
+}
+const skinFallback = computed(() => firstImage(props.skin?.battle?.fallback, props.skin?.portrait))
+const skin = computed(() => {
+  const selected = props.skin
+  if (!selected?.battle) return selected
+  const { battle, ...rest } = selected
+  const failed = battle.renderer === 'image' ? failedImages.value.has(battle.source) : failedMovie.value
+  if (!failed) return selected
+  if (skinFallback.value) return { ...rest, battle: { renderer: 'image' as const, source: skinFallback.value } }
+  return rest
+})
+const appearance = computed(() => mergeAppearance(props.presentation, skin.value))
+const model = computed(() => appearance.value.battle)
+const movieUrl = computed(() => (model.value && model.value.renderer !== 'image' ? model.value.source : ''))
+const imageUrl = computed(() => (model.value?.renderer === 'image' ? firstImage(model.value.source) : ''))
+const fallbackUrl = computed(() => {
+  const base = props.presentation
+  return firstImage(
+    skinFallback.value,
+    base.battle?.renderer === 'image' ? base.battle.source : undefined,
+    base.battle?.fallback,
+    base.portrait,
+  )
+})
+const pose = computed(() => {
+  const { anchor = [0.5, 1], offset = [0, 0], scale = 1 } = appearance.value
+  const x = 415 + (anchor[0] - 0.5) * 310
+  const y = 570 + (anchor[1] - 1) * 310
+  return {
+    transformOrigin: (props.reverse ? 'calc(100% - ' + x + 'px)' : x + 'px') + ' ' + y + 'px',
+    transform:
+      'translate(' +
+      (props.reverse ? -1 : 1) * (offset[0] + 415 - x) +
+      'px,' +
+      (offset[1] + 570 - y) +
+      'px) scale(' +
+      scale +
+      ')',
+  }
+})
+const animationUrl = computed(() => (props.imageOnly || imageUrl.value ? '' : movieUrl.value))
+const usesPlaceholder = computed(() => !movieUrl.value && !imageUrl.value && !fallbackUrl.value)
+const portrait = computed(() => imageUrl.value || fallbackUrl.value || unknownPet)
 const { url: portraitUrl, error: portraitLoadError } = useMediaImage(() => portrait.value)
 const fallbackActive = ref(false)
 const portraitLoaded = ref(false)
+// A failed poster must not restart an animation that is still loading.
+const staticPortrait = computed(() => (animationUrl.value ? undefined : portrait.value))
+watch(
+  portrait,
+  () => {
+    portraitLoaded.value = false
+    imageFailed.value = false
+  },
+  { flush: 'sync' },
+)
 let generation = 0
 let resolveReady: (() => void) | undefined
 let rejectReady: ((error: Error) => void) | undefined
@@ -63,17 +130,23 @@ let rejectReady: ((error: Error) => void) | undefined
 const movieReady = ref<Promise<void>>(Promise.resolve())
 let settleMovie: (() => void) | undefined
 
+function animationKey(p: SpeciesPresentation) {
+  return JSON.stringify([p.battle?.renderer, p.battle?.source, p.battle?.materials, p.actions])
+}
+const currentKey = computed(() => animationKey(appearance.value))
 function preparedFor(url: string) {
-  return preparedMovie?.url === url && preparedMovie.scope === mediaScope.value ? preparedMovie : undefined
+  return url && preparedMovie?.key === currentKey.value && preparedMovie.scope === mediaScope.value
+    ? preparedMovie
+    : undefined
 }
 
 watch(
-  [() => props.swfUrl, () => props.imageUrl, () => props.imageOnly, () => props.fallbackImageUrl, mediaScope],
+  [() => movieUrl.value, () => imageUrl.value, () => props.imageOnly, staticPortrait, mediaScope, currentKey],
   () => {
     generation++
     rejectReady?.(new Error('精灵资源已切换'))
     // Publish the prepared states before Vue decides whether to mount the static portrait.
-    loadedStates.value = preparedFor(originalSwfUrl.value)?.states ?? []
+    loadedStates.value = preparedFor(animationUrl.value)?.states ?? []
     availableState.value = loadedStates.value
     imageFailed.value = false
     fallbackActive.value = false
@@ -101,14 +174,14 @@ function configureMovie(movie: Movie) {
 }
 
 // Keep each player in its own mounted layer. Moving a live iframe reloads its document.
-function loadMovie(url: string, host: HTMLDivElement): Movie {
+function loadMovie(presentation: SpeciesPresentation, host: HTMLDivElement): Movie {
   const layer = document.createElement('div')
   layer.style.cssText = 'position:absolute;inset:0;opacity:0'
   host.append(layer)
   const controller = new AbortController()
   const { signal } = controller
   const movie: Movie = {
-    url,
+    key: animationKey(presentation),
     scope: mediaScope.value,
     layer,
     ready: load(),
@@ -121,33 +194,43 @@ function loadMovie(url: string, host: HTMLDivElement): Movie {
   async function load() {
     await waitForMediaPriority('deferred', signal)
     signal.throwIfAborted()
-    const bytes = await loadMedia('swf', url, signal, 'deferred')
-    signal.throwIfAborted()
-    const renderer = createSwfPlayer(layer, event => {
-      if (signal.aborted) return
-      if (event.type === 'error' && preparedMovie === movie) {
-        preparedMovie = undefined
-        movie.dispose()
-        return
-      }
-      if (currentMovie !== movie) return
-      if (event.type === 'error') {
-        loadedStates.value = []
-        availableState.value = []
-        fallbackActive.value = true
-        return
-      }
-      if (!inited.value) return
-      if (event.type === 'hit') emit('hit', { state: event.state, instanceId: event.instance })
-      if (event.type === 'complete')
-        emit('animateComplete', {
-          state: event.state,
-          duration: event.duration,
-          instanceId: event.instance,
-        })
+    const renderer = await createAnimationPlayer({
+      model: presentation.battle!,
+      preview: props.preview ? 'team' : undefined,
+      actions: presentation.actions,
+      signal,
+      layer,
+      emit: event => {
+        if (signal.aborted) return
+        if (event.type === 'error' && preparedMovie === movie) {
+          preparedMovie = undefined
+          movie.dispose()
+          return
+        }
+        if (currentMovie !== movie) return
+        if (event.type === 'error') {
+          loadedStates.value = []
+          availableState.value = []
+          fallbackActive.value = true
+          if (model.value && props.skin?.battle === model.value) failedMovie.value = true
+          return
+        }
+        if (!inited.value) return
+        if (event.type === 'hit') emit('hit', { state: event.state, instanceId: event.instance })
+        if (event.type === 'complete')
+          emit('animateComplete', {
+            state: event.state,
+            duration: event.duration,
+            instanceId: event.instance,
+          })
+      },
     })
+    if (signal.aborted) {
+      renderer.dispose()
+      signal.throwIfAborted()
+    }
     movie.player = renderer
-    const states = await renderer.load(bytes)
+    const states = await renderer.load()
     signal.throwIfAborted()
     configureMovie(movie)
     movie.states = states as ActionState[]
@@ -157,7 +240,7 @@ function loadMovie(url: string, host: HTMLDivElement): Movie {
 }
 
 watch(
-  [originalSwfUrl, petRenderRef, () => props.imageUrl, () => props.imageOnly, () => props.fallbackImageUrl, mediaScope],
+  [animationUrl, petRenderRef, () => imageUrl.value, () => props.imageOnly, staticPortrait, mediaScope, currentKey],
   async ([url, element]) => {
     currentMovie?.dispose()
     currentMovie = undefined
@@ -169,7 +252,7 @@ watch(
     const settled = settleMovie
     const prepared = preparedFor(url)
     if (prepared) preparedMovie = undefined
-    const movie = prepared ?? loadMovie(url, element)
+    const movie = prepared ?? loadMovie(appearance.value, element)
     currentMovie = movie
     movie.layer.style.opacity = '1'
     try {
@@ -181,7 +264,11 @@ watch(
     } catch (error) {
       if (current !== generation) return
       settled?.()
-      if (props.fallbackImageUrl) {
+      if (model.value && props.skin?.battle === model.value) {
+        failedMovie.value = true
+        return
+      }
+      if (fallbackUrl.value) {
         fallbackActive.value = true
         if (imageFailed.value || portraitLoadError.value) fail?.(new Error('精灵图片加载失败'))
         else if (portraitLoaded.value) finish?.()
@@ -191,12 +278,13 @@ watch(
   { flush: 'post' },
 )
 watch(
-  [() => props.nextSwfUrl, originalSwfUrl, petRenderRef, mediaScope],
+  [() => props.nextPresentation, animationUrl, petRenderRef, mediaScope, currentKey],
   ([next, url, host]) => {
     if (preparedFor(url)) return
     preparedMovie?.dispose()
     preparedMovie = undefined
-    if (!host || !url || !next || next === url) return
+    if (!host || !url || !next?.battle || next.battle.renderer === 'image' || animationKey(next) === currentKey.value)
+      return
     const movie = loadMovie(next, host)
     preparedMovie = movie
     void movie.ready.catch(() => {
@@ -238,51 +326,68 @@ onUnmounted(() => {
 // A declared fallback image makes the sprite ready; its SWF replaces it once loaded and recovery is allowed.
 const handleImageLoad = () => {
   portraitLoaded.value = true
-  if (props.imageOnly || props.imageUrl || props.fallbackImageUrl || fallbackActive.value || usesPlaceholder.value)
+  if (props.imageOnly || imageUrl.value || fallbackUrl.value || fallbackActive.value || usesPlaceholder.value)
     resolveReady?.()
 }
 const handleImageError = () => {
+  const failed = portrait.value
+  if (
+    failed !== unknownPet &&
+    (failed === props.skin?.battle?.source ||
+      failed === props.skin?.battle?.fallback ||
+      failed === props.skin?.portrait)
+  ) {
+    failedImages.value.add(failed)
+    if (portrait.value !== failed || movieUrl.value) return
+  }
   imageFailed.value = true
-  if (props.imageOnly || props.imageUrl || fallbackActive.value || usesPlaceholder.value)
-    rejectReady?.(new Error('精灵图片加载失败'))
+  if (props.imageOnly || !movieUrl.value || fallbackActive.value) rejectReady?.(new Error('精灵图片加载失败'))
 }
 watch(portraitLoadError, error => {
   if (error) handleImageError()
 })
-const setState = async (state: ActionState, effect?: ArrayBuffer) => {
-  if (inited.value) await currentMovie?.player?.setState(state, effect)
+function canPlaySkill(state: ActionState, skillId: string) {
+  if (!inited.value) return false
+  const override = appearance.value.skills?.[skillId]?.action
+  return availableState.value.includes(state) || !!(override && currentMovie?.player?.supportsClip(override))
+}
+const setState = async (state: ActionState, effect?: ArrayBuffer, skillId?: string) => {
+  if (skillId ? !canPlaySkill(state, skillId) : !availableState.value.includes(state)) return
+  await currentMovie?.player?.setState(state, effect, skillId ? appearance.value.skills?.[skillId]?.action : undefined)
 }
 const getState = async () => (inited.value ? currentMovie?.player?.getState() : ActionState.IDLE)
 const nextMovieReady = () => preparedMovie?.ready
-defineExpose({ setState, getState, availableState, ready, movieReady, activateLoadedSwf, nextMovieReady })
+defineExpose({ setState, getState, canPlaySkill, availableState, ready, movieReady, activateLoadedSwf, nextMovieReady })
 </script>
 <template>
   <div class="w-full h-full overflow-visible">
-    <div
-      v-if="!inited"
-      class="battle-pet-fallback"
-      :class="{ 'battle-pet-fallback--reverse': reverse }"
-      data-testid="pet-static-fallback"
-    >
-      <img
-        v-if="!imageFailed && portraitUrl"
-        :key="`${generation}-${portraitUrl}`"
-        :src="portraitUrl"
-        alt="精灵静态形象"
-        @load="handleImageLoad"
-        @error="handleImageError"
+    <div class="absolute inset-0" :style="pose" :data-skin="skin?.key">
+      <div
+        v-if="!inited"
+        class="battle-pet-fallback"
+        :class="{ 'battle-pet-fallback--reverse': reverse }"
+        data-testid="pet-static-fallback"
+      >
+        <img
+          v-if="!imageFailed && portraitUrl"
+          :key="`${generation}-${portraitUrl}`"
+          :src="portraitUrl"
+          alt="精灵静态形象"
+          @load="handleImageLoad"
+          @error="handleImageError"
+        />
+        <svg v-else viewBox="0 0 180 180" aria-label="精灵形象不可用" role="img">
+          <path d="M90 15 160 55v70l-70 40-70-40V55Z" fill="var(--battle-panel)" stroke="var(--battle-cyan)" />
+          <path d="M65 65q25-30 50 0t-25 35v16m0 12v8" fill="none" stroke="var(--battle-cyan)" stroke-width="8" />
+        </svg>
+      </div>
+      <div
+        v-if="!imageOnly && !imageUrl"
+        class="relative overflow-visible pet-render w-full h-full"
+        :style="{ opacity: inited ? 1 : 0 }"
+        ref="pet-render"
       />
-      <svg v-else viewBox="0 0 180 180" aria-label="精灵形象不可用" role="img">
-        <path d="M90 15 160 55v70l-70 40-70-40V55Z" fill="var(--battle-panel)" stroke="var(--battle-cyan)" />
-        <path d="M65 65q25-30 50 0t-25 35v16m0 12v8" fill="none" stroke="var(--battle-cyan)" stroke-width="8" />
-      </svg>
     </div>
-    <div
-      v-if="!imageOnly && !imageUrl"
-      class="relative overflow-visible pet-render w-full h-full"
-      :style="{ opacity: inited ? 1 : 0 }"
-      ref="pet-render"
-    />
   </div>
 </template>
 <style scoped>

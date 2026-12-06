@@ -7,9 +7,7 @@ import {
   SpeciesSchema,
   parseWithErrors,
   validateMark,
-  type ContentPresentation,
   type PresentationManifest,
-  type ResourceReference,
 } from '@arcadia-eternity/schema'
 import {
   readSkillParameterCatalog,
@@ -21,24 +19,7 @@ import { presentationIndex } from './presentation'
 
 type DisplayPackage = { namespace: string; manifest: PresentationManifest }
 
-export function mapPresentationResources(
-  presentation: ContentPresentation,
-  resolve: (reference: ResourceReference) => ResourceReference,
-): ContentPresentation {
-  const result = { ...presentation }
-  for (const key of ['icon', 'portrait', 'cry', 'sfx', 'vfx', 'background', 'music'] as const) {
-    const reference = presentation[key]
-    if (reference !== undefined) result[key] = resolve(reference)
-  }
-  const battle = presentation.battle
-  if (battle)
-    result.battle = {
-      renderer: battle.renderer,
-      source: resolve(battle.source),
-      ...(battle.fallback !== undefined && { fallback: resolve(battle.fallback) }),
-    }
-  return result
-}
+export { mapPresentationResources } from '@arcadia-eternity/schema'
 
 /** Project prepared rules to the fields a display client can consume. */
 export function buildDisplayCatalog(
@@ -80,9 +61,18 @@ export function buildDisplayCatalog(
     }),
   }
   const bindings = presentationIndex(manifests)
+  const skillIds = new Set<string>(result.skills.map(skill => skill.id))
   for (const { namespace, manifest } of packages)
     for (const { id: _id, target, ...presentation } of manifest.bindings) {
       const id = namespace ? `${namespace}:${target.id}` : target.id
+      if (namespace && presentation.skills) {
+        presentation.skills = Object.fromEntries(
+          Object.entries(presentation.skills).map(([skill, appearance]) => {
+            const local = namespace + ':' + skill
+            return [skillIds.has(local) ? local : skill, appearance]
+          }),
+        )
+      }
       bindings.set(`${target.kind}:${id}`, presentation)
     }
   for (const kind of ['species', 'skills', 'marks'] as const) {

@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { battleMediaKinds, BattleRendererSchema } from '@arcadia-eternity/schema'
 import { ElInput, ElSelect, ElOption } from 'element-plus'
 import type { AuthorEffectCatalog, DependencyReferenceCatalog } from '@arcadia-eternity/content-sdk/workspace'
 import { computed, ref } from 'vue'
@@ -45,6 +46,13 @@ function change(path: string, value: Json | undefined) {
   if (path === 'battle.source' && value === undefined) path = 'battle'
   if (locked(path)) return
   const record = clone(props.record)
+  if (path === 'battle.renderer' && value !== 'unity-mesh' && object(record.battle)) {
+    if (record.battle.materials !== undefined && locked('battle.materials')) {
+      selectionError.value = '请先在共享配置中移除 Unity 材质。'
+      return
+    }
+    delete record.battle.materials
+  }
   setField(record, path.split('.'), value)
   emit('change', record)
 }
@@ -201,15 +209,12 @@ function addReference(optionId: string) {
 }
 const mediaOptions = computed(() =>
   props.assets
-    .filter(asset =>
-      /cry|sfx/.test(mediaPick.value)
-        ? asset.kind === 'audio'
-        : mediaPick.value === 'battle.source'
-          ? ['image', 'swf'].includes(asset.kind)
-          : mediaPick.value === 'vfx'
-            ? asset.kind === 'swf'
-            : asset.kind === 'image',
-    )
+    .filter(asset => {
+      if (mediaPick.value === 'battle.source') return ['image', 'swf', 'unity'].includes(asset.kind)
+      if (mediaPick.value === 'battle.materials') return asset.kind === 'unity'
+      if (mediaPick.value === 'vfx') return asset.kind === 'swf'
+      return asset.kind === (/cry|sfx/.test(mediaPick.value) ? 'audio' : 'image')
+    })
     .map(asset => ({ id: asset.id, label: asset.name || asset.id, detail: asset.source })),
 )
 function chooseMedia(id: string) {
@@ -217,13 +222,26 @@ function chooseMedia(id: string) {
   if (locked(path)) return
   selectionError.value = ''
   if (path === 'battle.source') {
-    const renderer = props.assets.find(asset => asset.id === id)?.kind === 'swf' ? 'seer2-swf' : 'image'
-    if (locked('battle.renderer') && text('battle.renderer') !== renderer) {
+    const kind = props.assets.find(asset => asset.id === id)?.kind
+    const selected = BattleRendererSchema.safeParse(text('battle.renderer')).data
+    const renderer =
+      selected && battleMediaKinds[selected] === kind
+        ? selected
+        : kind === 'unity'
+          ? 'unity-mesh'
+          : kind === 'swf'
+            ? 'seer2-swf'
+            : 'image'
+    if (
+      (locked('battle.renderer') && text('battle.renderer') !== renderer) ||
+      (renderer !== 'unity-mesh' && get('battle.materials') !== undefined && locked('battle.materials'))
+    ) {
       selectionError.value = '此资源需要另一种战斗表现方式，但该设置来自共享配置，请在外部修改。'
       return
     }
     const record = clone(props.record)
     record.battle = { ...(object(record.battle) ? record.battle : {}), source: id, renderer }
+    if (renderer !== 'unity-mesh') delete record.battle.materials
     emit('change', record)
   } else change(path, id)
   mediaPick.value = ''
@@ -236,7 +254,14 @@ function learning(index: number, key: string, value: Json) {
 }
 const media = computed(() =>
   props.kind === 'species'
-    ? { icon: '图标', portrait: '肖像', 'battle.source': '战斗素材', 'battle.fallback': '备用图片', cry: '叫声' }
+    ? {
+        icon: '图标',
+        portrait: '肖像',
+        'battle.source': '战斗素材',
+        ...(text('battle.renderer') === 'unity-mesh' ? { 'battle.materials': 'Unity 材质' } : {}),
+        'battle.fallback': '备用图片',
+        cry: '叫声',
+      }
     : props.kind === 'skills'
       ? { sfx: '技能音效', vfx: '技能特效' }
       : { icon: '印记图标' },
@@ -422,7 +447,9 @@ const media = computed(() =>
         >
           <ElOption value="" label="请选择" />
           <ElOption value="image" label="图片" />
-          <ElOption value="seer2-swf" label="赛尔号 2 SWF" /> </ElSelect
+          <ElOption value="seer2-swf" label="赛尔号 2 SWF" />
+          <ElOption value="flash-timeline" label="Flash 时间轴（赛尔号 1）" />
+          <ElOption value="unity-mesh" label="Unity 动画" /> </ElSelect
       ></label>
       <section v-for="(label, key) in media" :key="key" class="media-slot">
         <header>

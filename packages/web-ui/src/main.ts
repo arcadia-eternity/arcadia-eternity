@@ -78,6 +78,7 @@ async function bootstrap() {
   }
 
   app.mount('#app')
+  if (!window.arcadiaAuthorPreview) void import('./services/skins').then(({ loadSkins }) => loadSkins())
 }
 
 void bootstrap().catch(error => {

@@ -8,32 +8,31 @@
   <div v-else ref="editorRoot" class="team-editor" :class="{ 'min-h-screen': !compact }">
     <!-- 头部信息栏 -->
     <header v-if="!compact" class="editor-header" :inert="environmentBusy">
-      <div class="max-w-7xl mx-auto px-4 py-3 flex flex-wrap items-center justify-between gap-3">
-        <div class="flex items-center gap-3 min-w-0">
-          <h1 class="text-xl font-semibold shrink-0">队伍编辑器</h1>
-          <el-tag class="truncate">{{
-            delegate.storageRoute ? currentTeamName : delegate.subtitle?.value || currentTeamName
-          }}</el-tag>
-        </div>
-        <div class="flex items-center">
-          <el-button v-if="delegate.clear" type="danger" plain :icon="Delete" @click="clearAllData">
-            {{ delegate.clearLabel || '清空队伍' }}
-          </el-button>
-          <el-button
-            v-if="delegate.storageRoute"
-            :tag="RouterLink"
-            :to="delegate.storageRoute"
-            type="primary"
-            :icon="Box"
+      <div class="head-inner">
+        <h1>队伍编辑器</h1>
+        <slot name="teams"
+          ><span>{{ delegate.subtitle?.value || currentTeamName }}</span></slot
+        >
+        <div class="ml-auto flex gap-1">
+          <el-button v-if="delegate.storageRoute" :tag="RouterLink" :to="delegate.storageRoute" text :icon="Box"
             >仓库管理</el-button
           >
+          <el-dropdown v-if="delegate.clear" trigger="click" @command="clearAllData">
+            <el-button text :icon="MoreFilled" aria-label="数据管理" />
+            <template #dropdown
+              ><el-dropdown-menu
+                ><el-dropdown-item command="clear">{{ delegate.clearLabel }}</el-dropdown-item></el-dropdown-menu
+              ></template
+            >
+          </el-dropdown>
         </div>
       </div>
     </header>
 
     <div
       v-if="!compact || !teamValidationResult.isValid || teamValidationResult.warnings.length"
-      class="max-w-7xl mx-auto px-2 sm:px-4 lg:px-6 pt-3"
+      class="check-line"
+      :class="{ valid: teamValidationResult.isValid && !teamValidationResult.warnings.length }"
     >
       <el-alert v-if="isValidating" type="info" title="正在验证队伍" show-icon :closable="false" />
       <el-alert
@@ -75,673 +74,711 @@
       </el-alert>
     </div>
 
-    <!-- 主要内容区域 -->
-    <main class="max-w-7xl mx-auto px-2 sm:px-4 lg:px-6 py-3 pb-36 md:pb-24">
-      <div class="grid grid-cols-1 lg:grid-cols-12 gap-3">
-        <!-- 队伍列表 - 移动端全宽，桌面端占3列 -->
-        <div class="lg:col-span-3">
+    <main
+      class="workbench"
+      :class="{ compact, 'browse-mode': section === 'library', 'appearance-mode': section === 'skin' }"
+    >
+      <aside class="roster">
+        <el-card shadow="never">
+          <template #header>
+            <div class="section-header">
+              <h2 class="font-medium">当前队伍</h2>
+              <el-text size="small">{{ currentTeam.length }}/{{ teamCapacity }} 只精灵</el-text>
+              <el-button text circle :icon="InfoFilled" aria-label="队伍操作帮助" @click="showHelp = true" />
+            </div>
+            <slot name="environment" />
+            <el-switch
+              v-if="currentTeam.length > 1"
+              v-model="sortLocked"
+              size="small"
+              active-text="锁定拖动"
+              aria-label="锁定顺序"
+            />
+          </template>
+          <div class="space-y-2" :inert="environmentBusy">
+            <Sortable
+              :list="currentTeam"
+              item-key="id"
+              :options="{
+                animation: 150,
+                delayOnTouchOnly: true,
+                delay: 260,
+                touchStartThreshold: 5,
+                handle: '.drag-handle',
+                disabled: sortLocked || currentTeam.length <= 1,
+                group: 'pets',
+                ghostClass: 'sortable-ghost',
+                chosenClass: 'sortable-chosen',
+                dragClass: 'sortable-drag',
+              }"
+              @start="onStart"
+              @end="handleDragEnd"
+              class="members"
+            >
+              <template #item="{ element: pet }">
+                <div
+                  :key="pet.id"
+                  class="team-member drag-handle"
+                  :aria-current="selectedPetId === pet.id"
+                  tabindex="0"
+                  @keydown.enter.self.prevent="selectMember(pet.id)"
+                  @keydown.space.self.prevent="selectMember(pet.id)"
+                  :class="{ 'is-selected': selectedPetId === pet.id }"
+                  @click="selectMember(pet.id)"
+                >
+                  <div class="flex items-center space-x-2">
+                    <div class="flex-shrink-0">
+                      <PetIcon
+                        :skin-id="pet.skinId"
+                        :id="gameDataStore.getSpecies(pet.species)?.num"
+                        :species="gameDataStore.getSpecies(pet.species)"
+                        :is-unknown="!gameDataStore.getSpecies(pet.species)"
+                        class="w-10 h-10"
+                      />
+                    </div>
+                    <div class="flex-1 min-w-0">
+                      <div class="flex items-center space-x-1">
+                        <ElementIcon
+                          v-if="gameDataStore.getSpecies(pet.species)?.element"
+                          :element="gameDataStore.getSpecies(pet.species)?.element"
+                          class="member-element w-3 h-3 flex-shrink-0"
+                        />
+                        <p class="text-xs font-medium text-(--el-text-color-primary) truncate">
+                          {{
+                            pet.skinId && gameDataStore.getSpecies(pet.species)
+                              ? contentName(pet.species, 'species')
+                              : pet.name
+                          }}
+                        </p>
+                      </div>
+                      <UnresolvedSpecies
+                        v-if="!gameDataStore.getSpecies(pet.species)"
+                        :species="pet.species"
+                        :origin="delegate.originFor?.(pet)"
+                      />
+                      <small v-else class="member-meta"
+                        >Lv.{{ pet.level }} · {{ pet.skills.length }}招
+                        <span v-if="currentTeam[0]?.id === pet.id">首发</span></small
+                      >
+                      <small v-if="invalidMembers.has(pet.id)" class="member-error">待调整</small>
+                    </div>
+                    <el-button
+                      class="member-tool"
+                      text
+                      circle
+                      size="small"
+                      :icon="Top"
+                      aria-label="设置为首发"
+                      title="设置为首发"
+                      @click.stop="setAsStarter(pet.id)"
+                    />
+                    <el-button
+                      class="member-tool"
+                      text
+                      circle
+                      size="small"
+                      type="danger"
+                      :icon="Delete"
+                      :aria-label="delegate.removeLabel || '移出队伍'"
+                      :title="delegate.removeLabel || '移出队伍'"
+                      @click.stop="handleDeletePet(pet.id)"
+                    />
+                  </div>
+                </div>
+              </template>
+            </Sortable>
+
+            <el-button class="w-full" :icon="Plus" :disabled="currentTeam.length >= teamCapacity" @click="addNewPet()"
+              >添加精灵</el-button
+            >
+          </div>
+        </el-card>
+      </aside>
+      <nav class="editor-nav" :inert="environmentBusy">
+        <button
+          v-if="!compact"
+          class="browse-toggle"
+          :aria-pressed="section === 'library'"
+          @click="section = 'library'"
+        >
+          精灵库
+        </button>
+        <button :aria-pressed="section === 'build'" @click="section = 'build'">战斗配置</button>
+        <button :aria-pressed="section === 'skin'" :disabled="!selectedPet" @click="section = 'skin'">外观</button>
+        <div v-if="selectedPet" class="ml-auto flex gap-1">
+          <el-button
+            text
+            :icon="ArrowLeft"
+            aria-label="前移一位"
+            :disabled="memberIndex <= 0"
+            @click="moveMember(-1)"
+          />
+          <el-button
+            text
+            :icon="ArrowRight"
+            aria-label="后移一位"
+            :disabled="memberIndex >= currentTeam.length - 1"
+            @click="moveMember(1)"
+          />
+        </div>
+        <div v-if="!compact" class="team-action-bar" :inert="environmentBusy">
+          <div v-if="delegate.stale?.value" class="team-save-impact" role="alert">
+            仓库成员或引用关系已变更。可先导出配法，再放弃草稿以载入当前队伍。
+          </div>
+          <div v-else-if="delegate.affected?.value.length" class="team-save-impact" role="status">
+            修改原精灵会同步到：{{ delegate.affected.value.join('、') }}
+          </div>
+          <div class="team-actions">
+            <el-button v-if="delegate.save" :disabled="delegate.stale?.value" type="primary" @click="saveCurrentTeam()">
+              {{ delegate.affected?.value.length ? '复制一只给本队' : delegate.saveLabel || '保存' }}
+            </el-button>
+            <el-button
+              v-if="delegate.affected?.value.length"
+              :disabled="delegate.stale?.value"
+              @click="saveCurrentTeam('original')"
+              >修改原精灵</el-button
+            >
+            <el-button
+              v-if="delegate.discardDraft && (delegate.affected?.value.length || delegate.stale?.value)"
+              text
+              @click="delegate.discardDraft()"
+              >放弃草稿</el-button
+            >
+            <el-dropdown v-if="isMobile" trigger="click" placement="bottom-end" @command="handleTeamAction">
+              <el-button text aria-label="更多操作">更多</el-button>
+              <template #dropdown>
+                <el-dropdown-menu>
+                  <el-dropdown-item v-if="delegate.exportTeam" command="export">导出</el-dropdown-item>
+                  <el-dropdown-item v-if="delegate.importTeam" command="import">导入</el-dropdown-item>
+                  <el-dropdown-item command="help">使用教程</el-dropdown-item>
+                </el-dropdown-menu>
+              </template>
+            </el-dropdown>
+            <template v-else>
+              <el-button v-if="delegate.exportTeam" text @click="handleExportTeamConfig">导出</el-button>
+              <el-button v-if="delegate.importTeam" text @click="importTeamConfig">导入</el-button>
+              <el-button text :icon="InfoFilled" aria-label="使用教程" title="使用教程" @click="showHelp = true" />
+            </template>
+          </div>
+        </div>
+      </nav>
+      <SpeciesLibrary
+        v-if="!compact"
+        :inert="environmentBusy"
+        :full="currentTeam.length >= teamCapacity"
+        :current="selectedPet?.species"
+        @add="addNewPet"
+        @replace="previewSpeciesChange"
+      />
+      <div class="configuration" :inert="environmentBusy" v-if="selectedPet">
+        <SkinPicker v-if="section === 'skin'" :pet="selectedPet" :species="currentSpecies" @select="selectAppearance">
+          <div class="flex flex-wrap items-center gap-x-4 gap-y-1 text-sm" data-testid="skin-combat-stats">
+            <strong>{{ contentName(selectedPet.species, 'species') }} · Lv.{{ selectedPet.level }}</strong>
+            <span v-for="stat in statList" :key="stat"
+              >{{ statChineseMap[stat] }} {{ computedStats[stat]?.total ?? '—' }}</span
+            >
+          </div>
+        </SkinPicker>
+        <div v-else class="build-sections">
+          <el-alert
+            v-if="otherMissingContent.length"
+            title="当前对局缺少内容"
+            type="warning"
+            show-icon
+            :closable="false"
+            data-testid="missing-team-content"
+          >
+            <p>此队伍暂时无法出战，仍可保存和导出原始配置。</p>
+            <ul class="text-sm mt-2 space-y-2">
+              <li v-for="item in otherMissingContent" :key="item.kind">
+                {{ item.message }}
+              </li>
+            </ul>
+          </el-alert>
           <el-card shadow="never">
             <template #header>
               <div class="section-header">
-                <h2 class="font-medium">当前队伍</h2>
-                <el-text size="small">{{ currentTeam.length }}/{{ teamCapacity }} 只精灵</el-text>
-                <el-button text circle :icon="InfoFilled" aria-label="队伍操作帮助" @click="showHelp = true" />
+                <div class="flex items-center flex-wrap gap-2">
+                  <h3 class="font-medium">基础信息</h3>
+                  <el-text v-if="delegate.storageRoute" size="small" type="info" :title="selectedPet.id">
+                    #{{ selectedPet.id.slice(-8) }}
+                  </el-text>
+                </div>
+                <div>
+                  <el-button size="small" :icon="StarFilled" @click="setAsStarter(selectedPet.id)">设置首发</el-button>
+                  <el-button size="small" type="danger" plain :icon="Delete" @click="handleDeletePet(selectedPet.id)">{{
+                    delegate.removeLabel || '移出队伍'
+                  }}</el-button>
+                </div>
               </div>
-              <slot name="environment" />
-              <el-alert
-                v-if="currentTeam.length > 1 && showDragTip"
-                class="mt-2"
-                type="info"
-                title="拖拽调整出战顺序，第一只为首发精灵"
-                @close="hideDragTip"
-              />
-              <el-switch
-                v-if="currentTeam.length > 1"
-                v-model="sortLocked"
-                size="small"
-                active-text="锁定顺序"
-                aria-label="锁定顺序"
-              />
             </template>
-            <div class="space-y-2" :inert="environmentBusy">
-              <Sortable
-                :list="currentTeam"
-                item-key="id"
-                :options="{
-                  animation: 150,
-                  handle: '.drag-handle',
-                  disabled: sortLocked || currentTeam.length <= 1,
-                  group: 'pets',
-                  ghostClass: 'sortable-ghost',
-                  chosenClass: 'sortable-chosen',
-                  dragClass: 'sortable-drag',
-                }"
-                @start="onStart"
-                @end="handleDragEnd"
-                class="space-y-3"
-                :class="{ 'touch-panning-y': sortLocked }"
-              >
-                <template #item="{ element: pet }">
-                  <div
-                    :key="pet.id"
-                    class="team-member drag-handle"
-                    tabindex="0"
-                    @keydown.enter.self.prevent="selectedPetId = pet.id"
-                    @keydown.space.self.prevent="selectedPetId = pet.id"
-                    :class="{ 'is-selected': selectedPetId === pet.id }"
-                    @click="selectedPetId = pet.id"
+            <el-form label-position="top" @submit.prevent>
+              <!-- 第一行：精灵名称和种族 -->
+              <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                <el-form-item label="精灵名称">
+                  <el-input v-model="selectedPet.name" aria-label="精灵名称" type="text" placeholder="输入精灵名称" />
+                </el-form-item>
+                <el-form-item label="种族">
+                  <el-select-v2
+                    :model-value="selectedPet.species"
+                    data-team-field="species"
+                    :options="speciesOptions"
+                    @update:model-value="previewSpeciesChange"
+                    placeholder="选择种族"
+                    filterable
+                    class="w-full"
+                    style="width: 100%"
                   >
-                    <div class="flex items-center space-x-2">
-                      <div class="flex-shrink-0">
-                        <PetIcon
-                          :id="gameDataStore.getSpecies(pet.species)?.num"
-                          :species="gameDataStore.getSpecies(pet.species)"
-                          :is-unknown="!gameDataStore.getSpecies(pet.species)"
-                          class="w-10 h-10"
-                        />
-                      </div>
-                      <div class="flex-1 min-w-0">
-                        <div class="flex items-center space-x-1">
-                          <ElementIcon
-                            v-if="gameDataStore.getSpecies(pet.species)?.element"
-                            :element="gameDataStore.getSpecies(pet.species)?.element"
-                            class="w-3 h-3 flex-shrink-0"
-                          />
-                          <p class="text-xs font-medium text-(--el-text-color-primary) truncate">{{ pet.name }}</p>
-                        </div>
-                        <UnresolvedSpecies
-                          v-if="!gameDataStore.getSpecies(pet.species)"
-                          :species="pet.species"
-                          :origin="delegate.originFor?.(pet)"
-                        />
-                        <p v-else class="text-xs text-(--el-text-color-secondary) truncate">
-                          {{ contentName(pet.species, 'species') }}
-                        </p>
-                        <div class="flex items-center space-x-1 mt-0.5">
-                          <el-tag size="small" type="info">Lv.{{ pet.level }}</el-tag>
-                          <el-tag v-if="!compact" size="small" effect="plain">#{{ pet.id.slice(-4) }}</el-tag>
+                    <template #default="{ item }">
+                      <div class="flex items-center space-x-2">
+                        <PetIcon :id="item.num" :species="item" class="w-6 h-6 flex-shrink-0" />
+                        <div class="flex-1 min-w-0">
+                          <div
+                            class="flex items-center space-x-1 text-xs font-medium text-(--el-text-color-primary) truncate"
+                          >
+                            <ElementIcon
+                              v-if="item.element"
+                              :element="item.element"
+                              class="member-element w-3 h-3 flex-shrink-0"
+                            />
+                            <span class="truncate">{{ item.label }}</span>
+                          </div>
+                          <div class="flex items-center space-x-1 text-xs text-(--el-text-color-secondary) truncate">
+                            <span>#{{ item.num }}</span>
+                            <span>{{ item.element || '未知' }}</span>
+                          </div>
                         </div>
                       </div>
-                      <el-button
-                        text
-                        circle
-                        size="small"
-                        :icon="Top"
-                        aria-label="设置为首发"
-                        title="设置为首发"
-                        @click.stop="setAsStarter(pet.id)"
-                      />
-                      <el-button
-                        text
-                        circle
-                        size="small"
-                        type="danger"
-                        :icon="Delete"
-                        :aria-label="delegate.removeLabel || '移出队伍'"
-                        :title="delegate.removeLabel || '移出队伍'"
-                        @click.stop="handleDeletePet(pet.id)"
-                      />
-                    </div>
-                  </div>
-                </template>
-              </Sortable>
+                    </template>
+                  </el-select-v2>
+                  <el-button v-if="canUndoSpecies" link type="primary" @click="restoreSpecies">撤销更换种族</el-button>
+                </el-form-item>
+              </div>
 
-              <el-button class="w-full" :icon="Plus" :disabled="currentTeam.length >= teamCapacity" @click="addNewPet"
-                >添加精灵</el-button
-              >
-            </div>
+              <!-- 第二行：基础属性 -->
+              <div class="basic-dimensions">
+                <el-form-item label="等级">
+                  <el-input-number
+                    controls-position="right"
+                    style="width: 100%"
+                    aria-label="等级"
+                    :model-value="selectedPet.level"
+                    @update:model-value="
+                      value => {
+                        if (selectedPet && value != null) selectedPet.level = value
+                      }
+                    "
+                    :min="1"
+                    :max="trainingLimits.level"
+                  />
+                </el-form-item>
+                <el-form-item label="性别">
+                  <el-select-v2
+                    v-model="selectedPet.gender"
+                    :options="genderOptions"
+                    :disabled="!currentSpecies?.genderRatio"
+                    placeholder="选择性别"
+                    class="w-full"
+                    style="width: 100%"
+                  >
+                    <template #default="{ item }">
+                      <div class="flex items-center space-x-1">
+                        <span class="text-sm">{{ item.icon }}</span>
+                        <span class="text-xs font-medium">{{ item.label }}</span>
+                      </div>
+                    </template>
+                  </el-select-v2>
+                </el-form-item>
+                <el-form-item label="身高">
+                  <el-input-number
+                    controls-position="right"
+                    style="width: 100%"
+                    aria-label="身高"
+                    :model-value="selectedPet.height"
+                    @update:model-value="
+                      value => {
+                        if (selectedPet && value != null) selectedPet.height = value
+                      }
+                    "
+                    :min="currentSpecies?.heightRange[0]"
+                    :max="currentSpecies?.heightRange[1]"
+                  />
+                </el-form-item>
+                <el-form-item label="体重">
+                  <el-input-number
+                    controls-position="right"
+                    style="width: 100%"
+                    aria-label="体重"
+                    :model-value="selectedPet.weight"
+                    @update:model-value="
+                      value => {
+                        if (selectedPet && value != null) selectedPet.weight = value
+                      }
+                    "
+                    :min="currentSpecies?.weightRange[0]"
+                    :max="currentSpecies?.weightRange[1]"
+                  />
+                </el-form-item>
+              </div>
+            </el-form>
           </el-card>
-        </div>
 
-        <!-- 配置区域 - 移动端全宽，桌面端占9列 -->
-        <div class="lg:col-span-9" :inert="environmentBusy" v-if="selectedPet">
-          <div class="space-y-3">
-            <el-alert
-              v-if="otherMissingContent.length"
-              title="当前对局缺少内容"
-              type="warning"
-              show-icon
-              :closable="false"
-              data-testid="missing-team-content"
-            >
-              <p>此队伍暂时无法出战，仍可保存和导出原始配置。</p>
-              <ul class="text-sm mt-2 space-y-2">
-                <li v-for="item in otherMissingContent" :key="item.kind">
-                  {{ item.message }}
-                </li>
-              </ul>
-            </el-alert>
-            <el-card shadow="never">
-              <template #header>
-                <div class="section-header">
-                  <div class="flex items-center flex-wrap gap-2">
-                    <h3 class="font-medium">基础信息</h3>
-                    <el-text v-if="delegate.storageRoute" size="small" type="info" :title="selectedPet.id">
-                      #{{ selectedPet.id.slice(-8) }}
-                    </el-text>
-                  </div>
-                  <div>
-                    <el-button size="small" :icon="StarFilled" @click="setAsStarter(selectedPet.id)"
-                      >设置首发</el-button
-                    >
-                    <el-button
-                      size="small"
-                      type="danger"
-                      plain
-                      :icon="Delete"
-                      @click="handleDeletePet(selectedPet.id)"
-                      >{{ delegate.removeLabel || '移出队伍' }}</el-button
-                    >
-                  </div>
-                </div>
-              </template>
-              <el-form label-position="top" @submit.prevent>
-                <!-- 第一行：精灵名称和种族 -->
-                <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
-                  <el-form-item label="精灵名称">
-                    <el-input v-model="selectedPet.name" aria-label="精灵名称" type="text" placeholder="输入精灵名称" />
-                  </el-form-item>
-                  <el-form-item label="种族">
-                    <el-select-v2
-                      :model-value="selectedPet.species"
-                      data-team-field="species"
-                      :options="speciesOptions"
-                      @update:model-value="previewSpeciesChange"
-                      placeholder="选择种族"
-                      filterable
-                      class="w-full"
-                      style="width: 100%"
-                    >
-                      <template #default="{ item }">
-                        <div class="flex items-center space-x-2">
-                          <PetIcon :id="item.num" :species="item" class="w-6 h-6 flex-shrink-0" />
-                          <div class="flex-1 min-w-0">
-                            <div
-                              class="flex items-center space-x-1 text-xs font-medium text-(--el-text-color-primary) truncate"
-                            >
-                              <ElementIcon v-if="item.element" :element="item.element" class="w-3 h-3 flex-shrink-0" />
-                              <span class="truncate">{{ item.label }}</span>
-                            </div>
-                            <div class="flex items-center space-x-1 text-xs text-(--el-text-color-secondary) truncate">
-                              <span>#{{ item.num }}</span>
-                              <span>{{ item.element || '未知' }}</span>
-                            </div>
-                          </div>
-                        </div>
-                      </template>
-                    </el-select-v2>
-                    <el-button v-if="canUndoSpecies" link type="primary" @click="restoreSpecies"
-                      >撤销更换种族</el-button
-                    >
-                  </el-form-item>
-                </div>
-
-                <!-- 第二行：基础属性 -->
-                <div class="grid grid-cols-2 md:grid-cols-4 gap-3">
-                  <el-form-item label="等级">
-                    <el-input-number
-                      controls-position="right"
-                      style="width: 100%"
-                      aria-label="等级"
-                      :model-value="selectedPet.level"
-                      @update:model-value="
-                        value => {
-                          if (selectedPet && value != null) selectedPet.level = value
-                        }
-                      "
-                      :min="1"
-                      :max="100"
-                    />
-                  </el-form-item>
-                  <el-form-item label="性别">
-                    <el-select-v2
-                      v-model="selectedPet.gender"
-                      :options="genderOptions"
-                      :disabled="!currentSpecies?.genderRatio"
-                      placeholder="选择性别"
-                      class="w-full"
-                      style="width: 100%"
-                    >
-                      <template #default="{ item }">
-                        <div class="flex items-center space-x-1">
-                          <span class="text-sm">{{ item.icon }}</span>
-                          <span class="text-xs font-medium">{{ item.label }}</span>
-                        </div>
-                      </template>
-                    </el-select-v2>
-                  </el-form-item>
-                  <el-form-item label="身高">
-                    <el-input-number
-                      controls-position="right"
-                      style="width: 100%"
-                      aria-label="身高"
-                      :model-value="selectedPet.height"
-                      @update:model-value="
-                        value => {
-                          if (selectedPet && value != null) selectedPet.height = value
-                        }
-                      "
-                      :min="currentSpecies?.heightRange[0]"
-                      :max="currentSpecies?.heightRange[1]"
-                    />
-                  </el-form-item>
-                  <el-form-item label="体重">
-                    <el-input-number
-                      controls-position="right"
-                      style="width: 100%"
-                      aria-label="体重"
-                      :model-value="selectedPet.weight"
-                      @update:model-value="
-                        value => {
-                          if (selectedPet && value != null) selectedPet.weight = value
-                        }
-                      "
-                      :min="currentSpecies?.weightRange[0]"
-                      :max="currentSpecies?.weightRange[1]"
-                    />
-                  </el-form-item>
-                </div>
-              </el-form>
-            </el-card>
-
-            <el-card shadow="never">
-              <template #header><h3 class="font-medium">技能配置</h3></template>
-              <div class="grid grid-cols-1 md:grid-cols-2 gap-3">
-                <!-- 特性选择 -->
-                <div>
-                  <label class="block text-xs font-medium text-(--el-text-color-regular) mb-1">特性</label>
-                  <el-select-v2
-                    v-model="selectedPet.ability"
-                    data-team-field="ability"
-                    :options="abilitySelectOptions"
-                    :disabled="!currentSpecies"
-                    placeholder="选择特性"
-                    clearable
-                    class="w-full"
-                    style="width: 100%"
-                    :height="300"
-                    :item-height="80"
-                  >
-                    <template #default="{ item }">
-                      <div class="flex flex-col space-y-1 p-3 min-w-0">
-                        <div class="text-sm font-medium text-(--el-text-color-primary) truncate">{{ item.label }}</div>
-                        <div
-                          class="text-xs text-(--el-text-color-secondary) leading-relaxed break-words whitespace-normal"
-                        >
-                          {{ item.description }}
-                        </div>
-                      </div>
-                    </template>
-                  </el-select-v2>
-                </div>
-
-                <!-- 纹章选择 -->
-                <div>
-                  <label class="block text-xs font-medium text-(--el-text-color-regular) mb-1">纹章</label>
-                  <el-select-v2
-                    v-model="selectedPet.emblem"
-                    data-team-field="emblem"
-                    :options="emblemSelectOptions"
-                    placeholder="选择纹章"
-                    clearable
-                    class="w-full"
-                    style="width: 100%"
-                    :height="300"
-                    :item-height="80"
-                  >
-                    <template #default="{ item }">
-                      <div class="flex flex-col space-y-1 p-3 min-w-0">
-                        <div class="text-sm font-medium text-(--el-text-color-primary) truncate">{{ item.label }}</div>
-                        <div
-                          class="text-xs text-(--el-text-color-secondary) leading-relaxed break-words whitespace-normal"
-                        >
-                          {{ item.description }}
-                        </div>
-                      </div>
-                    </template>
-                  </el-select-v2>
-                </div>
-              </div>
-              <div
-                v-if="selectedPet.inheritedSkill && !selectedPet.skills.includes(selectedPet.inheritedSkill)"
-                class="mb-3"
-              >
-                <el-tag
-                  closable
-                  type="info"
-                  data-team-field="inheritedSkill"
-                  @close="delete selectedPet.inheritedSkill"
+          <el-card shadow="never">
+            <template #header><h3 class="font-medium">技能配置</h3></template>
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-3">
+              <!-- 特性选择 -->
+              <div v-if="currentSpecies?.ability.length || selectedPet.ability">
+                <label class="block text-xs font-medium text-(--el-text-color-regular) mb-1">特性</label>
+                <el-select-v2
+                  v-model="selectedPet.ability"
+                  data-team-field="ability"
+                  :options="abilitySelectOptions"
+                  :disabled="!currentSpecies"
+                  placeholder="选择特性"
+                  clearable
+                  class="w-full"
+                  style="width: 100%"
+                  :height="300"
+                  :item-height="80"
                 >
-                  未装备的遗传技能 · {{ contentName(selectedPet.inheritedSkill, 'skill') }}
-                </el-tag>
-              </div>
-              <section v-for="group in skillGroups" :key="group.name" class="mt-4">
-                <h4 class="text-sm font-medium text-(--el-text-color-primary) mb-2">{{ group.name }}</h4>
-                <div class="grid grid-cols-1 lg:grid-cols-2 gap-3">
-                  <div v-for="slot in group.slots" :key="slot.category + '-' + slot.index">
-                    <div class="mb-1 flex items-center gap-2 text-xs text-(--el-text-color-regular)">
-                      <span>{{
-                        group.savedOrder
-                          ? `技能槽 ${slot.position + 1}`
-                          : `${skillCategoryLabel[slot.category]} ${slot.index + 1}`
-                      }}</span>
-                      <el-tag v-if="slot.id && slot.id === selectedPet.inheritedSkill" size="small">遗传</el-tag>
-                      <el-tag v-if="slot.overflow" size="small" type="danger">超出槽位</el-tag>
-                      <span v-else-if="slot.required">必选</span>
-                    </div>
-                    <div
-                      v-if="slot.category === 'missing'"
-                      :data-team-field="'skills.' + slot.position"
-                      class="flex items-center gap-2"
-                      data-testid="missing-skill-slot"
-                    >
-                      <el-text type="warning" class="break-all">缺失技能 · {{ slot.id }}</el-text>
-                      <el-button link :aria-label="`移除缺失技能 ${slot.id}`" @click="removeMissingSkill(slot.position)"
-                        >移除</el-button
+                  <template #default="{ item }">
+                    <div class="flex flex-col space-y-1 p-3 min-w-0">
+                      <div class="text-sm font-medium text-(--el-text-color-primary) truncate">{{ item.label }}</div>
+                      <div
+                        class="text-xs text-(--el-text-color-secondary) leading-relaxed break-words whitespace-normal"
                       >
+                        {{ item.description }}
+                      </div>
                     </div>
-                    <el-select-v2
-                      v-else
-                      :model-value="slot.id"
-                      :aria-label="skillCategoryLabel[slot.category] + ' ' + (slot.index + 1)"
-                      :data-testid="slot.category + '-skill-' + slot.index"
-                      :data-team-field="
-                        slot.id && slot.id === selectedPet.inheritedSkill ? 'inheritedSkill' : undefined
-                      "
-                      :options="skillOptions(slot.category === 'climax', slot.id)"
-                      :disabled="
-                        !slot.id &&
-                        (selectedPet.skills.length >= maxEquippedSkills ||
-                          !filteredSkills.some(skill => (skill.category === 'Climax') === (slot.category === 'climax')))
-                      "
-                      :placeholder="'选择' + skillCategoryLabel[slot.category]"
-                      filterable
-                      clearable
-                      class="w-full"
-                      :height="320"
-                      :item-height="90"
-                      @update:model-value="value => changeSkill(slot.position, value)"
-                    >
-                      <template #default="{ item }">
-                        <div class="flex flex-col gap-1 py-2 leading-normal">
-                          <div class="flex items-center gap-2">
-                            <ElementIcon :element="item.element" class="w-4 h-4" />
-                            <strong>{{ item.label }}</strong>
-                            <el-tag v-if="item.inherited" size="small" effect="plain">遗传</el-tag>
-                            <span v-if="item.reason" class="text-xs">{{ item.reason }}</span>
-                          </div>
-                          <span class="text-xs"
-                            >{{ item.category }} · 威力 {{ item.power }} · 怒气 {{ item.rage }} · 命中
-                            {{ item.accuracy }}%</span
-                          >
-                          <ContentDescription
-                            class="text-xs truncate"
-                            namespace="skill"
-                            :content-id="item.value"
-                            :fallback="item.description"
-                            :context="{ skill: gameDataStore.getSkill(item.value) }"
-                          />
-                        </div>
-                      </template>
-                    </el-select-v2>
-                  </div>
-                </div>
-              </section>
-            </el-card>
+                  </template> </el-select-v2
+                ><ContentDescription
+                  v-if="selectedPet.ability"
+                  class="move-summary"
+                  namespace="mark"
+                  :content-id="selectedPet.ability"
+                  :fallback="contentDescription(selectedPet.ability, ['mark', 'mark_ability', 'mark_emblem'])"
+                />
+              </div>
 
-            <el-card shadow="never">
-              <template #header>
-                <div class="section-header">
-                  <h3 class="font-medium">能力值配置</h3>
-                  <el-tag :type="currentEVTotal > 510 ? 'danger' : 'info'">学习力 {{ currentEVTotal }}/510</el-tag>
-                </div>
-              </template>
-              <div class="space-y-3">
-                <!-- 性格选择 -->
-                <div>
-                  <label class="block text-xs font-medium text-(--el-text-color-regular) mb-1">性格</label>
+              <!-- 纹章选择 -->
+              <div v-if="currentSpecies?.emblem.length || selectedPet.emblem">
+                <label class="block text-xs font-medium text-(--el-text-color-regular) mb-1">纹章</label>
+                <el-select-v2
+                  v-model="selectedPet.emblem"
+                  data-team-field="emblem"
+                  :options="emblemSelectOptions"
+                  placeholder="选择纹章"
+                  clearable
+                  class="w-full"
+                  style="width: 100%"
+                  :height="300"
+                  :item-height="80"
+                >
+                  <template #default="{ item }">
+                    <div class="flex flex-col space-y-1 p-3 min-w-0">
+                      <div class="text-sm font-medium text-(--el-text-color-primary) truncate">{{ item.label }}</div>
+                      <div
+                        class="text-xs text-(--el-text-color-secondary) leading-relaxed break-words whitespace-normal"
+                      >
+                        {{ item.description }}
+                      </div>
+                    </div>
+                  </template> </el-select-v2
+                ><ContentDescription
+                  v-if="selectedPet.emblem"
+                  class="move-summary"
+                  namespace="mark"
+                  :content-id="selectedPet.emblem"
+                  :fallback="contentDescription(selectedPet.emblem, ['mark', 'mark_ability', 'mark_emblem'])"
+                />
+              </div>
+            </div>
+            <div
+              v-if="selectedPet.inheritedSkill && !selectedPet.skills.includes(selectedPet.inheritedSkill)"
+              class="mb-3"
+            >
+              <el-tag closable type="info" data-team-field="inheritedSkill" @close="delete selectedPet.inheritedSkill">
+                未装备的遗传技能 · {{ contentName(selectedPet.inheritedSkill, 'skill') }}
+              </el-tag>
+            </div>
+            <section v-for="group in skillGroups" :key="group.name" class="mt-4">
+              <h4 class="text-sm font-medium text-(--el-text-color-primary) mb-2">{{ group.name }}</h4>
+              <div class="move-grid">
+                <div v-for="slot in group.slots" :key="slot.category + '-' + slot.index">
+                  <div class="mb-1 flex items-center gap-2 text-xs text-(--el-text-color-regular)">
+                    <span>{{
+                      group.savedOrder
+                        ? `技能槽 ${slot.position + 1}`
+                        : `${skillCategoryLabel[slot.category]} ${slot.index + 1}`
+                    }}</span>
+                    <el-tag v-if="slot.id && slot.id === selectedPet.inheritedSkill" size="small">遗传</el-tag>
+                    <el-tag v-if="slot.overflow" size="small" type="danger">超出槽位</el-tag>
+                    <span v-else-if="slot.required">必选</span>
+                  </div>
+                  <div
+                    v-if="slot.category === 'missing'"
+                    :data-team-field="'skills.' + slot.position"
+                    class="flex items-center gap-2"
+                    data-testid="missing-skill-slot"
+                  >
+                    <el-text type="warning" class="break-all">缺失技能 · {{ slot.id }}</el-text>
+                    <el-button link :aria-label="`移除缺失技能 ${slot.id}`" @click="removeMissingSkill(slot.position)"
+                      >移除</el-button
+                    >
+                  </div>
                   <el-select-v2
-                    v-model="selectedPet.nature"
-                    data-team-field="nature"
-                    :options="natureSelectOptions"
-                    placeholder="选择性格"
+                    v-else
+                    :model-value="slot.id"
+                    :aria-label="skillCategoryLabel[slot.category] + ' ' + (slot.index + 1)"
+                    :data-testid="slot.category + '-skill-' + slot.index"
+                    :data-team-field="slot.id && slot.id === selectedPet.inheritedSkill ? 'inheritedSkill' : undefined"
+                    :options="skillOptions(slot.category === 'climax', slot.id)"
+                    :disabled="
+                      !slot.id &&
+                      (selectedPet.skills.length >= maxEquippedSkills ||
+                        !filteredSkills.some(skill => (skill.category === 'Climax') === (slot.category === 'climax')))
+                    "
+                    :placeholder="'选择' + skillCategoryLabel[slot.category]"
+                    filterable
+                    clearable
                     class="w-full"
-                    style="width: 100%"
-                    :height="300"
-                    :item-height="100"
+                    :height="320"
+                    :item-height="90"
+                    @update:model-value="value => changeSkill(slot.position, value)"
                   >
                     <template #default="{ item }">
-                      <div class="flex flex-col space-y-2 p-3 min-w-0">
-                        <div class="text-sm font-medium text-(--el-text-color-primary) truncate">{{ item.label }}</div>
-                        <div class="flex flex-wrap gap-1">
-                          <el-tag
-                            v-for="(value, stat) in item.effects"
-                            :key="stat"
-                            size="small"
-                            :type="value > 1 ? 'success' : value < 1 ? 'danger' : 'info'"
-                          >
-                            {{ statChineseMap[stat as StatKey] }} {{ value }}x
-                          </el-tag>
+                      <div class="flex flex-col gap-1 py-2 leading-normal">
+                        <div class="flex items-center gap-2">
+                          <ElementIcon :element="item.element" class="w-4 h-4" />
+                          <strong>{{ item.label }}</strong>
+                          <el-tag v-if="item.inherited" size="small" effect="plain">遗传</el-tag>
+                          <span v-if="item.reason" class="text-xs">{{ item.reason }}</span>
                         </div>
+                        <span class="text-xs"
+                          >{{ item.category }} · 威力 {{ item.power }} · 怒气 {{ item.rage }} · 命中
+                          {{ item.accuracy }}%</span
+                        >
+                        <ContentDescription
+                          class="text-xs truncate"
+                          namespace="skill"
+                          :content-id="item.value"
+                          :fallback="item.description"
+                          :context="{ skill: gameDataStore.getSkill(item.value) }"
+                        />
                       </div>
                     </template>
                   </el-select-v2>
+                  <div v-if="slot.id && gameDataStore.getSkill(slot.id)" class="move-summary">
+                    <b
+                      >{{ gameDataStore.getSkill(slot.id)?.power }} 威力 ·
+                      {{ gameDataStore.getSkill(slot.id)?.rage }} 怒气 ·
+                      {{ gameDataStore.getSkill(slot.id)?.accuracy }}% 命中</b
+                    >
+                    <ContentDescription
+                      namespace="skill"
+                      :content-id="slot.id"
+                      :fallback="contentDescription(slot.id, 'skill')"
+                      :context="{ skill: gameDataStore.getSkill(slot.id) }"
+                    />
+                  </div>
                 </div>
-                <fieldset v-if="availableStages.length || selectedPet.enhancement" class="mt-3">
-                  <legend class="mb-1 text-xs font-medium text-(--el-text-color-regular)">神魔化</legend>
-                  <el-select
-                    data-team-field="enhancement"
-                    :model-value="selectedPet.enhancement"
-                    aria-label="强化阶段"
-                    placeholder="无"
-                    clearable
-                    @update:model-value="value => selectStage(value || '')"
+              </div>
+            </section>
+          </el-card>
+
+          <el-card shadow="never">
+            <template #header>
+              <div class="section-header">
+                <h3 class="font-medium">能力值配置</h3>
+                <el-tag :type="currentEVTotal > effortBudget ? 'danger' : 'info'"
+                  >学习力 {{ currentEVTotal }}/{{ effortBudget }}</el-tag
+                >
+              </div>
+            </template>
+            <div class="space-y-3">
+              <!-- 性格选择 -->
+              <div>
+                <label class="block text-xs font-medium text-(--el-text-color-regular) mb-1">性格</label>
+                <el-select-v2
+                  v-model="selectedPet.nature"
+                  data-team-field="nature"
+                  :options="natureSelectOptions"
+                  placeholder="选择性格"
+                  class="w-full"
+                  style="width: 100%"
+                  :height="300"
+                  :item-height="100"
+                >
+                  <template #default="{ item }">
+                    <div class="flex flex-col space-y-2 p-3 min-w-0">
+                      <div class="text-sm font-medium text-(--el-text-color-primary) truncate">{{ item.label }}</div>
+                      <div class="flex flex-wrap gap-1">
+                        <el-tag
+                          v-for="(value, stat) in item.effects"
+                          :key="stat"
+                          size="small"
+                          :type="value > 1 ? 'success' : value < 1 ? 'danger' : 'info'"
+                        >
+                          {{ statChineseMap[stat as StatKey] }} {{ value }}x
+                        </el-tag>
+                      </div>
+                    </div>
+                  </template>
+                </el-select-v2>
+              </div>
+              <fieldset v-if="availableStages.length || selectedPet.enhancement" class="mt-3">
+                <legend class="mb-1 text-xs font-medium text-(--el-text-color-regular)">神魔化</legend>
+                <el-select
+                  data-team-field="enhancement"
+                  :model-value="selectedPet.enhancement"
+                  aria-label="强化阶段"
+                  placeholder="无"
+                  clearable
+                  @update:model-value="value => selectStage(value || '')"
+                >
+                  <el-option
+                    v-if="selectedPet.enhancement && !availableStages.some(row => row.id === selectedPet?.enhancement)"
+                    :value="selectedPet.enhancement"
+                    disabled
+                    :label="
+                      getEnhancementName(selectedPet.enhancement) +
+                      (enhancementPolicy?.mode !== 'active' ? '（本局不生效）' : '（当前不可用）')
+                    "
+                  />
+                  <el-option-group
+                    v-for="(stages, branch) in stagesByBranch"
+                    :key="branch"
+                    :label="branch === 'divine' ? '神化／圣化' : branch === 'demonic' ? '魔化／冥化' : String(branch)"
                   >
                     <el-option
-                      v-if="
-                        selectedPet.enhancement && !availableStages.some(row => row.id === selectedPet?.enhancement)
-                      "
-                      :value="selectedPet.enhancement"
-                      disabled
-                      :label="
-                        getEnhancementName(selectedPet.enhancement) +
-                        (enhancementPolicy?.mode !== 'active' ? '（本局不生效）' : '（当前不可用）')
-                      "
+                      v-for="stage in stages"
+                      :key="stage.id"
+                      :label="gameplayName('enhancement', stage.id, stage.name)"
+                      :value="stage.id"
                     />
-                    <el-option-group
-                      v-for="(stages, branch) in stagesByBranch"
-                      :key="branch"
-                      :label="branch === 'divine' ? '神化／圣化' : branch === 'demonic' ? '魔化／冥化' : String(branch)"
-                    >
-                      <el-option
-                        v-for="stage in stages"
-                        :key="stage.id"
-                        :label="gameplayName('enhancement', stage.id, stage.name)"
-                        :value="stage.id"
-                      />
-                    </el-option-group>
-                  </el-select>
-                  <span v-if="activeStage" class="ml-2 text-xs">
-                    {{
-                      statList
-                        .filter(stat => activeStage!.bonus[stat])
-                        .map(stat => statChineseMap[stat] + ' +' + activeStage!.bonus[stat])
-                        .join('，')
-                    }}
-                  </span>
-                </fieldset>
-                <!-- 性格效果显示 -->
-                <div v-if="selectedPet.nature" class="mt-2">
-                  <p class="text-sm font-medium text-(--el-text-color-regular) mb-2">性格效果</p>
-                  <div class="flex flex-wrap gap-1">
-                    <el-tag
-                      v-for="(value, stat) in gameDataStore.getNature(selectedPet.nature)?.multipliers"
-                      :key="stat"
-                      size="small"
-                      :type="value > 1 ? 'success' : value < 1 ? 'danger' : 'info'"
-                    >
-                      {{ statChineseMap[stat as StatKey] }} {{ value }}x
-                    </el-tag>
-                  </div>
+                  </el-option-group>
+                </el-select>
+                <span v-if="activeStage" class="ml-2 text-xs">
+                  {{
+                    statList
+                      .filter(stat => activeStage!.bonus[stat])
+                      .map(stat => statChineseMap[stat] + ' +' + activeStage!.bonus[stat])
+                      .join('，')
+                  }}
+                </span>
+              </fieldset>
+              <div class="training-actions">
+                <el-button size="small" @click="resetTraining">清空学习力</el-button>
+                <el-button size="small" @click="maximizeIVs">资质拉满</el-button>
+              </div>
+              <div class="stat-grid">
+                <div class="stat-line stat-title">
+                  <span>能力</span><span>种族</span><span>学习力</span><span>资质</span><span>最终值</span>
                 </div>
-                <div class="stat-grid">
-                  <div v-for="stat in statList" :key="stat" class="stat-card">
-                    <!-- 能力值头部 -->
-                    <div class="flex items-center justify-between mb-2">
-                      <h4 class="text-xs font-medium text-(--el-text-color-primary)">{{ statChineseMap[stat] }}</h4>
-                      <div class="text-right">
-                        <output
-                          :aria-label="statChineseMap[stat] + '最终值'"
-                          class="text-sm font-bold text-(--el-text-color-primary)"
-                        >
-                          {{ computedStats[stat]?.total ?? '—' }}
-                        </output>
-                        <div class="text-xs text-(--el-text-color-secondary)">最终值</div>
-                      </div>
-                    </div>
-
-                    <details v-if="computedStats[stat]?.steps" class="mb-2 text-xs">
-                      <summary :aria-label="statChineseMap[stat] + '计算明细'">计算明细</summary>
-                      <div>学习力折算 ⌊{{ selectedPet.evs[stat] }} ÷ 4⌋ = {{ computedStats[stat]!.steps!.effort }}</div>
-                      <div>
-                        等级折算 ⌊(2 × {{ currentSpecies?.baseStats[stat] }} + {{ displayedIVs![stat] }} +
-                        {{ computedStats[stat]!.steps!.effort }}) × {{ selectedPet.level }} ÷ 100⌋ =
-                        {{ computedStats[stat]!.steps!.scaled }}
-                      </div>
-                      <div>
-                        性格 ({{ computedStats[stat]!.steps!.scaled }} + {{ computedStats[stat]!.steps!.levelBonus }}) ×
-                        {{ computedStats[stat]!.steps!.natureMultiplier }} =
-                        {{ statFormat.format(computedStats[stat]!.steps!.afterNature) }}
-                      </div>
-                      <div>阶段加成 +{{ computedStats[stat]!.steps!.stageBonus }}</div>
-                    </details>
-                    <!-- 学习力滑块 -->
-                    <div class="mb-3">
-                      <label class="block text-xs font-medium text-(--el-text-color-regular) mb-1">
-                        学习力: {{ selectedPet.evs[stat] }}
-                      </label>
+                <div v-for="stat in statList" :key="stat" class="stat-card">
+                  <div class="stat-line">
+                    <b
+                      :class="{
+                        boost: (getNatureMultiplier(selectedPet.nature, stat) ?? 1) > 1,
+                        drop: (getNatureMultiplier(selectedPet.nature, stat) ?? 1) < 1,
+                      }"
+                      >{{ statChineseMap[stat] }}</b
+                    >
+                    <span>{{ currentSpecies?.baseStats[stat] ?? '—' }}</span>
+                    <div class="effort">
                       <el-slider
                         :model-value="selectedPet.evs[stat]"
                         :aria-label="statChineseMap[stat] + '学习力'"
                         :min="0"
-                        :max="Math.max(252, selectedPet.evs[stat])"
-                        :step="4"
+                        :max="Math.max(effortMax, selectedPet.evs[stat])"
+                        :step="effortStep"
                         @update:model-value="
                           value => {
                             if (typeof value === 'number') handleEVUpdate(stat, value)
                           }
                         "
                       />
-                      <div class="flex justify-between text-xs text-(--el-text-color-secondary) mt-0.5">
-                        <span>0</span>
-                        <span>{{ Math.max(252, selectedPet.evs[stat]) }}</span>
-                      </div>
+                      <el-input-number
+                        :controls="false"
+                        size="small"
+                        :aria-label="statChineseMap[stat] + '学习力数值'"
+                        :model-value="selectedPet.evs[stat]"
+                        :min="0"
+                        :max="effortMax"
+                        :step="effortStep"
+                        @update:model-value="
+                          value => {
+                            if (value != null) handleEVUpdate(stat, value)
+                          }
+                        "
+                      />
                     </div>
-
-                    <!-- 详细数值 -->
-                    <div class="space-y-1">
-                      <div class="flex justify-between text-xs">
-                        <span class="text-(--el-text-color-regular)">种族值</span>
-                        <span class="font-medium">{{ currentSpecies?.baseStats[stat] ?? '—' }}</span>
-                      </div>
-                      <div class="flex justify-between text-xs">
-                        <span class="text-(--el-text-color-regular)">个体值</span>
-                        <el-input-number
-                          :controls="false"
-                          size="small"
-                          style="width: 4.5rem"
-                          :aria-label="statChineseMap[stat] + '个体值'"
-                          :data-team-field="'ivs.' + stat"
-                          :model-value="displayedIVs![stat]"
-                          :value-on-clear="displayedIVs![stat]"
-                          :precision="0"
-                          :min="0"
-                          :max="Math.max(displayedIVs![stat], individualMax)"
-                          @update:model-value="
-                            value => {
-                              if (value != null) editIndividualValue(stat, value)
-                            }
-                          "
-                        />
-                      </div>
-                      <div class="flex justify-between text-xs">
-                        <span class="text-(--el-text-color-regular)">性格修正</span>
-                        <span
-                          class="font-medium"
-                          :class="{
-                            'text-(--el-color-success)': (getNatureMultiplier(selectedPet.nature, stat) ?? 1) > 1,
-                            'text-(--el-color-danger)': (getNatureMultiplier(selectedPet.nature, stat) ?? 1) < 1,
-                            'text-(--el-text-color-regular)': getNatureMultiplier(selectedPet.nature, stat) === 1,
-                          }"
-                        >
-                          {{
-                            gameDataStore.getNature(selectedPet.nature)
-                              ? getNatureMultiplier(selectedPet.nature, stat) + 'x'
-                              : '—'
-                          }}
-                        </span>
-                      </div>
+                    <el-input-number
+                      :controls="false"
+                      size="small"
+                      :aria-label="statChineseMap[stat] + '个体值'"
+                      :data-team-field="'ivs.' + stat"
+                      :model-value="displayedIVs![stat]"
+                      :value-on-clear="displayedIVs![stat]"
+                      :precision="0"
+                      :min="0"
+                      :max="Math.max(displayedIVs![stat], individualMax)"
+                      @update:model-value="
+                        value => {
+                          if (value != null) editIndividualValue(stat, value)
+                        }
+                      "
+                    />
+                    <div>
+                      <output :aria-label="statChineseMap[stat] + '最终值'">{{
+                        computedStats[stat]?.total ?? '—'
+                      }}</output>
+                      <small
+                        v-if="statDelta(stat)"
+                        class="change"
+                        :class="statDelta(stat) > 0 ? 'boost' : 'drop'"
+                        title="相对本次选中时"
+                        >{{ statDelta(stat) > 0 ? '+' : '' }}{{ statDelta(stat) }}</small
+                      >
                     </div>
                   </div>
+                  <details v-if="computedStats[stat]?.steps" class="mb-2 text-xs">
+                    <summary :aria-label="statChineseMap[stat] + '计算明细'">计算明细</summary>
+                    <div>
+                      学习力折算 ⌊{{ selectedPet.evs[stat] }} ÷ {{ effortStep }}⌋ =
+                      {{ computedStats[stat]!.steps!.effort }}
+                    </div>
+                    <div>
+                      等级折算 ⌊(2 × {{ currentSpecies?.baseStats[stat] }} + {{ displayedIVs![stat] }} +
+                      {{ computedStats[stat]!.steps!.effort }}) × {{ selectedPet.level }} ÷ 100⌋ =
+                      {{ computedStats[stat]!.steps!.scaled }}
+                    </div>
+                    <div>
+                      性格 ({{ computedStats[stat]!.steps!.scaled }} + {{ computedStats[stat]!.steps!.levelBonus }}) ×
+                      {{ computedStats[stat]!.steps!.natureMultiplier }} =
+                      {{ statFormat.format(computedStats[stat]!.steps!.afterNature) }}
+                    </div>
+                    <div>阶段加成 +{{ computedStats[stat]!.steps!.stageBonus }}</div>
+                  </details>
                 </div>
               </div>
-            </el-card>
-          </div>
+            </div>
+          </el-card>
         </div>
-
-        <el-card v-else class="lg:col-span-9" :inert="environmentBusy" shadow="never">
-          <el-empty :description="currentTeam.length ? '请选择精灵' : '队伍为空'">
-            <template v-if="!currentTeam.length" #default>
-              <el-button type="primary" :icon="Plus" @click="addNewPet">添加新精灵</el-button>
-              <el-button v-if="delegate.storageRoute" :tag="RouterLink" :to="delegate.storageRoute" :icon="Box"
-                >前往仓库</el-button
-              >
-            </template>
-          </el-empty>
-        </el-card>
       </div>
+
+      <el-card v-else class="configuration" :inert="environmentBusy" shadow="never">
+        <el-empty :description="currentTeam.length ? '请选择精灵' : '队伍为空'">
+          <template v-if="!currentTeam.length" #default>
+            <el-button type="primary" :icon="Plus" @click="addNewPet()">添加新精灵</el-button>
+            <el-button v-if="delegate.storageRoute" :tag="RouterLink" :to="delegate.storageRoute" :icon="Box"
+              >前往仓库</el-button
+            >
+          </template>
+        </el-empty>
+      </el-card>
     </main>
 
-    <div v-if="!compact" class="team-action-bar" :inert="environmentBusy">
-      <div v-if="delegate.stale?.value" class="team-save-impact" role="alert">
-        仓库成员或引用关系已变更。可先导出配法，再放弃草稿以载入当前队伍。
-      </div>
-      <div v-else-if="delegate.affected?.value.length" class="team-save-impact" role="status">
-        修改原精灵会同步到：{{ delegate.affected.value.join('、') }}
-      </div>
-      <div class="team-actions">
-        <el-button v-if="delegate.save" :disabled="delegate.stale?.value" type="primary" @click="saveCurrentTeam()">
-          {{ delegate.affected?.value.length ? '复制一只给本队' : delegate.saveLabel || '保存' }}
-        </el-button>
-        <el-button
-          v-if="delegate.affected?.value.length"
-          :disabled="delegate.stale?.value"
-          @click="saveCurrentTeam('original')"
-          >修改原精灵</el-button
-        >
-        <el-button
-          v-if="delegate.discardDraft && (delegate.affected?.value.length || delegate.stale?.value)"
-          text
-          @click="delegate.discardDraft()"
-          >放弃草稿</el-button
-        >
-        <el-dropdown v-if="isMobile" trigger="click" placement="top-end" @command="handleTeamAction">
-          <el-button text aria-label="更多操作">更多</el-button>
-          <template #dropdown>
-            <el-dropdown-menu>
-              <el-dropdown-item v-if="delegate.exportTeam" command="export">导出</el-dropdown-item>
-              <el-dropdown-item v-if="delegate.importTeam" command="import">导入</el-dropdown-item>
-              <el-dropdown-item command="help">使用教程</el-dropdown-item>
-            </el-dropdown-menu>
-          </template>
-        </el-dropdown>
-        <template v-else>
-          <el-button v-if="delegate.exportTeam" text @click="handleExportTeamConfig">导出</el-button>
-          <el-button v-if="delegate.importTeam" text @click="importTeamConfig">导入</el-button>
-          <el-button text :icon="InfoFilled" aria-label="使用教程" title="使用教程" @click="showHelp = true" />
-        </template>
-      </div>
-    </div>
     <el-dialog
       :model-value="!!speciesCandidate"
       title="更换种族"
@@ -794,42 +831,448 @@
 .team-editor {
   background: var(--el-bg-color-page);
   color: var(--el-text-color-primary);
-  --el-card-padding: 16px;
+  font-variant-numeric: tabular-nums;
+  --el-card-padding: 14px;
+  --panel-line: var(--el-border-color-light);
+  --accent: var(--el-color-primary);
+  container-type: inline-size;
 }
 .editor-header {
   background: var(--el-bg-color);
-  border-bottom: 1px solid var(--el-border-color-light);
+  border-bottom: 1px solid var(--panel-line);
+}
+.head-inner,
+.check-line,
+.workbench {
+  max-width: 1720px;
+  margin: auto;
+  padding-inline: clamp(12px, 1.6vw, 28px);
+}
+.head-inner,
+.section-header,
+.editor-nav {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+.head-inner {
+  min-height: 64px;
+  padding-block: 10px;
+}
+.head-inner h1 {
+  font-size: 19px;
+  font-weight: 650;
+  margin-right: 10px;
+}
+.check-line {
+  padding-top: 10px;
+}
+.valid :deep(.el-alert--success) {
+  background: transparent;
+  padding: 0;
+}
+.valid :deep(.el-alert__title) {
+  font-size: 12px;
+}
+@container (min-width:1101px) {
+  .valid {
+    height: 0;
+    position: relative;
+    top: -42px;
+    display: flex;
+    justify-content: flex-end;
+    pointer-events: none;
+    padding: 0 clamp(200px, calc(50vw - 580px), 320px) 0 0;
+  }
+  .valid :deep(.el-alert) {
+    width: max-content;
+  }
+  .workbench .library {
+    height: clamp(575px, calc(100dvh - 158px), 1000px);
+  }
+}
+.check-line :deep(.el-alert) {
+  padding: 6px 12px;
+}
+.workbench {
+  display: grid;
+  grid-template-columns: 246px minmax(265px, 21%) minmax(0, 1fr);
+  grid-template-rows: auto 1fr;
+  grid-template-areas: 'roster library nav' 'roster library detail';
+  gap: 12px 14px;
+  align-items: start;
+  padding-block: 12px 24px;
+}
+.roster {
+  grid-area: roster;
+  min-width: 0;
   position: sticky;
-  top: 0;
-  z-index: 40;
+  top: 12px;
+}
+.library {
+  grid-area: library;
+  position: sticky;
+  top: 12px;
+  height: clamp(575px, calc(100dvh - 200px), 1000px);
+}
+.editor-nav {
+  grid-area: nav;
+  border-bottom: 1px solid var(--panel-line);
+  gap: 18px;
+}
+.editor-nav button:not(.el-button) {
+  min-height: 42px;
+  color: var(--el-text-color-regular);
+  font-weight: 600;
+  cursor: pointer;
+  border-bottom: 3px solid transparent;
+}
+.editor-nav button[aria-pressed='true'] {
+  color: var(--accent);
+  border-color: currentColor;
+}
+.editor-nav button:disabled {
+  cursor: default;
+  opacity: 0.55;
+}
+.editor-nav .el-button {
+  padding: 6px;
+  margin: 0;
+}
+.browse-toggle {
+  display: none;
+}
+.configuration {
+  grid-area: detail;
+  min-width: 0;
+  container-type: inline-size;
+}
+.build-sections {
+  display: grid;
+  gap: 12px;
+  grid-template-columns: minmax(0, 1fr);
+}
+.workbench :deep(.el-card) {
+  border-radius: 12px;
+  border-color: var(--panel-line);
+  --el-card-padding: 14px;
+}
+.workbench :deep(.el-card__header) {
+  padding: 11px 14px;
+  font-size: 15px;
+}
+.workbench :deep(.el-card__header h3),
+.roster h2 {
+  font-weight: 650;
 }
 .section-header {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
   justify-content: space-between;
-  gap: 8px;
+  gap: 6px;
 }
-.team-member,
-.stat-card {
-  padding: 12px;
-  border: 1px solid var(--el-border-color-lighter);
-  border-radius: var(--el-border-radius-base);
+.basic-dimensions,
+.move-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+.basic-dimensions {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+.configuration :deep(.el-form-item) {
+  margin-bottom: 10px;
+  min-width: 0;
+}
+.configuration :deep(.el-form-item__label) {
+  margin-bottom: 4px;
+  font-size: 12px;
+}
+.configuration :deep(.el-input-number.is-controls-right .el-input__wrapper) {
+  padding: 0 30px 0 6px;
+}
+.move-summary {
+  display: block;
+  line-height: 1.6;
+  color: var(--el-text-color-regular);
+  font-size: 12px;
+  margin-top: 6px;
+  overflow-wrap: anywhere;
+}
+.move-summary b {
+  display: block;
+  font-size: 11px;
+  font-weight: 500;
+}
+.members {
+  display: grid;
+  gap: 6px;
+  max-height: calc(100dvh - 400px);
+  min-height: 65px;
+  overflow: auto;
+  scrollbar-width: thin;
 }
 .team-member {
-  padding: 8px;
+  padding: 9px 6px;
+  border: 1px solid transparent;
+  border-radius: 8px;
+  min-width: 0;
+  cursor: pointer;
 }
 .team-member:hover {
   background: var(--el-fill-color-light);
 }
 .team-member.is-selected {
-  border-color: var(--el-color-primary);
+  border-color: var(--accent);
   background: var(--el-color-primary-light-9);
 }
-.stat-grid {
+.team-member .el-button {
+  margin: 0;
+  padding: 4px;
+}
+.team-member > div {
+  column-gap: 4px;
+}
+.team-member > div > * {
+  margin-inline: 0;
+}
+.member-meta,
+.member-error {
+  display: block;
+  font-size: 11px;
+  color: var(--el-text-color-regular);
+}
+.member-meta {
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+.member-meta span,
+.boost {
+  color: var(--accent);
+}
+.member-error,
+.drop {
+  color: var(--el-color-danger);
+}
+.stat-line {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 10rem), 1fr));
-  gap: 12px;
+  grid-template-columns: 44px 46px minmax(80px, 1fr) 60px 55px;
+  gap: 8px;
+  align-items: center;
+  text-align: center;
+  font-size: 13px;
+  min-height: 38px;
+}
+.stat-title {
+  color: var(--el-text-color-regular);
+  font-size: 12px;
+}
+.stat-card {
+  border-top: 1px solid var(--panel-line);
+}
+.stat-card details {
+  margin: 0 0 6px 6px;
+  color: var(--el-text-color-regular);
+}
+.stat-card summary {
+  cursor: pointer;
+  width: max-content;
+}
+.change {
+  display: block;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.1;
+  font-size: 11px;
+}
+.stat-line output {
+  font-size: 17px;
+  font-weight: 650;
+}
+.stat-line .el-input-number {
+  width: 100%;
+}
+.effort {
+  display: grid;
+  grid-template-columns: minmax(40px, 1fr) 54px;
+  align-items: center;
+  gap: 15px;
+  padding-left: 8px;
+}
+.effort :deep(.el-slider__button) {
+  width: 14px;
+  height: 14px;
+}
+.workbench.compact {
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-areas: 'roster' 'nav' 'detail';
+  padding: 0;
+}
+.compact .roster {
+  position: static;
+}
+@container (min-width:775px) {
+  .build-sections {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1.06fr);
+    align-items: start;
+  }
+  .build-sections > :not(.el-card),
+  .build-sections > .el-card:first-of-type {
+    grid-column: 1/-1;
+  }
+  .build-sections > .el-card:nth-last-child(3) {
+    grid-column: 1/-1;
+  }
+  .build-sections .move-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+@container (max-width:1100px) {
+  .workbench:not(.compact) {
+    grid-template-columns: 235px minmax(0, 1fr);
+    grid-template-areas: 'roster nav' 'roster detail';
+  }
+  .browse-toggle {
+    display: block;
+  }
+  .library {
+    display: none;
+    grid-area: detail;
+    height: clamp(580px, calc(100dvh - 195px), 820px);
+    position: static;
+  }
+  .browse-mode .library {
+    display: flex;
+  }
+  .browse-mode .configuration {
+    display: none;
+  }
+}
+@container (max-width:780px) {
+  .head-inner {
+    gap: 6px;
+  }
+  .head-inner :deep(.switcher) {
+    order: 3;
+    flex: 1 1 100%;
+  }
+  .head-inner :deep(.switcher .el-select) {
+    flex: 1;
+  }
+  .head-inner h1 {
+    font-size: 17px;
+  }
+  .workbench:not(.compact) {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-areas: 'roster' 'nav' 'detail';
+    gap: 8px;
+  }
+  .roster {
+    position: static;
+  }
+  .roster :deep(.el-card__header) {
+    padding: 8px 10px;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    flex-wrap: wrap;
+  }
+  .roster :deep(.environment-field) {
+    margin: 0;
+    min-width: 0;
+    flex: 1 1 210px;
+    flex-wrap: nowrap;
+  }
+  .roster :deep(.el-card__body) {
+    padding: 8px;
+  }
+  .roster :deep(.el-switch) {
+    margin-left: auto;
+  }
+  .members {
+    display: flex;
+    overflow: auto;
+    max-height: none;
+    gap: 4px;
+    scroll-snap-type: x proximity;
+    touch-action: pan-x pan-y;
+  }
+  .team-member {
+    flex: none;
+    width: 124px;
+    padding: 6px 4px;
+    scroll-snap-align: start;
+  }
+  .team-member .member-tool,
+  .team-member .member-element {
+    display: none;
+  }
+  .team-member > div {
+    gap: 4px;
+  }
+  .team-member > div > div {
+    margin: 0;
+  }
+  .members {
+    min-height: 56px;
+  }
+  .team-member .member-meta span {
+    display: none;
+  }
+  .valid :deep(.el-alert) {
+    height: 22px;
+  }
+  .head-inner {
+    padding-block: 4px;
+  }
+  .check-line {
+    padding-top: 5px;
+  }
+  .check-line :deep(.el-alert--success) {
+    padding-block: 2px;
+  }
+  .team-member .member-meta {
+    font-size: 10px;
+  }
+  .team-member :deep(.pet-icon) {
+    width: 32px;
+    height: 36px;
+  }
+  .editor-nav {
+    gap: 12px;
+    font-size: 14px;
+    position: sticky;
+    top: 0;
+    z-index: 5;
+    background: var(--el-bg-color-page);
+  }
+  .roster .section-header {
+    flex: 1 1 auto;
+  }
+}
+@container (max-width:490px) {
+  .basic-dimensions {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .move-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .stat-line {
+    grid-template-columns: 32px 32px minmax(62px, 1fr) 48px 42px;
+    gap: 5px;
+  }
+  .effort {
+    grid-template-columns: minmax(20px, 1fr) 45px;
+    gap: 9px;
+    padding-left: 4px;
+  }
+  .stat-line output {
+    font-size: 15px;
+  }
+  .stat-line :deep(.el-input__wrapper) {
+    padding: 0 3px;
+  }
+  .configuration :deep(.el-card__body) {
+    padding: 10px;
+  }
 }
 .validation-issue {
   white-space: normal;
@@ -837,18 +1280,33 @@
   text-align: start;
 }
 .team-action-bar {
-  position: fixed;
-  z-index: 50;
-  bottom: 0;
-  left: 50%;
-  transform: translateX(-50%);
-  width: max-content;
-  max-width: calc(100% - 1rem);
-  padding: 0.5rem;
-  background: var(--el-bg-color);
-  border: 1px solid var(--el-border-color);
-  border-radius: var(--el-border-radius-base);
-  box-shadow: var(--el-box-shadow-light);
+  max-width: 100%;
+  min-width: 0;
+}
+.editor-nav {
+  position: sticky;
+  top: 0;
+  background: var(--el-bg-color-page);
+  z-index: 6;
+  padding-block: 3px;
+}
+.editor-nav:has(.team-save-impact) .team-action-bar {
+  flex: 1 1 100%;
+}
+.editor-nav .team-actions {
+  justify-content: flex-end;
+}
+.configuration :deep(:is(input, button, select, summary, [tabindex])) {
+  scroll-margin-block: 120px 36px;
+}
+@container (max-width:780px) {
+  .editor-nav {
+    column-gap: 10px;
+    row-gap: 2px;
+  }
+  .editor-nav .team-actions :deep(.el-button) {
+    padding-inline: 8px;
+  }
 }
 .team-actions {
   display: flex;
@@ -867,10 +1325,6 @@
   overflow: auto;
   overflow-wrap: anywhere;
 }
-
-.touch-panning-y .drag-handle {
-  touch-action: pan-y;
-}
 </style>
 
 <script setup lang="ts">
@@ -887,6 +1341,7 @@ import { useTranslation } from 'i18next-vue'
 import {
   canUseEnhancementStage,
   Gender,
+  trainingLimits,
   individualValueSpread,
   scaledIndividualValues,
   resolveEnvironmentMechanics,
@@ -908,10 +1363,21 @@ import { clone } from 'jsondiffpatch'
 import { canonical } from '@arcadia-eternity/local-profile'
 import { RouterLink } from 'vue-router'
 import ContentDescription from '@/components/ContentDescription'
-import { Box, Delete, InfoFilled, Plus, StarFilled, Top } from '@element-plus/icons-vue'
+import {
+  ArrowLeft,
+  ArrowRight,
+  MoreFilled,
+  Box,
+  Delete,
+  InfoFilled,
+  Plus,
+  StarFilled,
+  Top,
+} from '@element-plus/icons-vue'
 import { ElMessage } from 'element-plus'
 import { useMobile } from '@/composition/useMobile'
-import { readLocalData, writeLocalData } from '@/services/localStorage'
+import SkinPicker from './SkinPicker.vue'
+import SpeciesLibrary from './SpeciesLibrary.vue'
 import { findMissingTeamContent, teamSkillGroups } from '@/utils/teamContent'
 
 const { i18next } = useTranslation()
@@ -927,7 +1393,25 @@ const { isMobile } = useMobile()
 
 // 响应式状态
 const selectedPetId = ref<string | null>(delegate.team.value[0]?.id ?? null)
-const showDragTip = ref(!props.compact && readLocalData('teamBuilderDragTipHidden') !== 'true') // 控制拖拽提示显示
+const section = ref<'build' | 'library' | 'skin'>('build')
+const invalidMembers = computed(() => new Set(teamValidationResult.value.errors.map(issue => issue.objectId)))
+const memberIndex = computed(() => currentTeam.value.findIndex(row => row.id === selectedPetId.value))
+function selectMember(id: string) {
+  selectedPetId.value = id
+  if (section.value === 'library') section.value = 'build'
+}
+function moveMember(delta: number) {
+  handleDragEnd({ oldIndex: memberIndex.value, newIndex: memberIndex.value + delta })
+}
+function selectAppearance(id?: string) {
+  const pet = selectedPet.value
+  if (!pet) return
+  if (id) pet.skinId = id
+  else delete pet.skinId
+}
+function contentDescription(id: string, ns: string | string[]) {
+  return i18next.t(id + '.description', { ns, nsSeparator: false, defaultValue: '' })
+}
 const showValidationDetails = ref(false) // 控制验证详情显示
 const showHelp = ref(false) // 控制帮助对话框显示
 
@@ -937,12 +1421,6 @@ const sortLocked = ref(isMobile.value)
 const drag = ref(false)
 
 void validationStore.initialize()
-
-// 关闭拖拽提示
-const hideDragTip = () => {
-  showDragTip.value = false
-  writeLocalData('teamBuilderDragTipHidden', 'true')
-}
 
 const onStart = () => {
   drag.value = true
@@ -1281,12 +1759,13 @@ function skillOptions(climax: boolean, slot: string) {
 }
 
 const teamCapacity = computed(() => validationStore.getRuleLimitations().teamSize.max)
-const addNewPet = () => {
+const addNewPet = (species?: string) => {
   if (currentTeam.value.length >= teamCapacity.value) return
-  const newPet = delegate.createPet()
-  if (!newPet) return
+  const newPet = delegate.createPet(species)
+  if (!newPet) return ElMessage.warning('当前环境没有可用的精灵或性格')
   currentTeam.value = [...currentTeam.value, newPet]
   selectedPetId.value = newPet.id
+  if (!species || section.value !== 'library') section.value = 'build'
   delegate.persist()
 }
 
@@ -1367,11 +1846,28 @@ const formatErrorContext = (context: Record<string, unknown>) => {
 }
 
 const editorRoot = ref<HTMLElement>()
+watch(
+  [memberIndex, selectedPetId],
+  async () => {
+    await nextTick()
+    const list = editorRoot.value?.querySelector<HTMLElement>('.members')
+    const card = list?.querySelector<HTMLElement>('[aria-current="true"]')
+    if (!list || !card) return
+    const item = card.getBoundingClientRect()
+    const bounds = list.getBoundingClientRect()
+    if (item.right > bounds.right) list.scrollLeft += item.right - bounds.right
+    else if (item.left < bounds.left) list.scrollLeft -= bounds.left - item.left
+    if (item.bottom > bounds.bottom) list.scrollTop += item.bottom - bounds.bottom
+    else if (item.top < bounds.top) list.scrollTop -= bounds.top - item.top
+  },
+  { flush: 'post' },
+)
 const handleErrorClick = async (error: ValidationError) => {
   // 如果错误关联到特定精灵，选中该精灵
   if (error.objectId) {
     const pet = currentTeam.value.find(p => p.id === error.objectId)
     if (pet) {
+      section.value = 'build'
       selectedPetId.value = pet.id
       await nextTick()
       if (error.field) {
@@ -1404,6 +1900,9 @@ const speciesCandidate = computed(() => {
   if (!current || !species || species.battleOnly || !allowsTeamContent(gameDataStore.rules, 'species', species.id))
     return
   const pet = clone(current) as PetSchemaType
+  delete pet.skinId
+  delete pet.inheritedSkill
+  delete pet.enhancement
   pet.species = species.id
   pet.name = contentName(species.id, 'species')
   pet.skills = startingSkills(gameDataStore, species, pet.level)
@@ -1438,6 +1937,7 @@ function applySpeciesChange() {
     before: clone(selectedPet.value) as PetSchemaType,
     after: structuredClone(speciesCandidate.value),
   }
+  section.value = 'build'
   applyPetBuild(speciesCandidate.value)
   speciesChoice.value = undefined
 }
@@ -1452,17 +1952,24 @@ const currentEVTotal = computed(() => {
   return Object.values(selectedPet.value.evs).reduce((a, b) => a + b, 0)
 })
 
+const { effortTotal: effortBudget, effortStep } = trainingLimits
+const effortMax = Math.floor(trainingLimits.effort / effortStep) * effortStep
+function resetTraining() {
+  if (selectedPet.value) for (const stat of statList) selectedPet.value.evs[stat] = 0
+}
+function maximizeIVs() {
+  for (const stat of statList) editIndividualValue(stat, individualMax.value)
+}
 const handleEVUpdate = (stat: StatKey, value: number) => {
   if (!selectedPet.value) return
 
   const currentStatEV = selectedPet.value.evs[stat]
   const otherEVSum = currentEVTotal.value - currentStatEV
-  let maxAllowed = Math.min(255, 510 - otherEVSum)
+  let maxAllowed = Math.max(0, Math.min(effortMax, effortBudget - otherEVSum))
 
-  // 确保maxAllowed是4的倍数
-  maxAllowed = Math.floor(maxAllowed / 4) * 4
+  maxAllowed = Math.floor(maxAllowed / effortStep) * effortStep
 
-  const roundedValue = Math.round(value / 4) * 4
+  const roundedValue = Math.round(value / effortStep) * effortStep
   const clampedValue = Math.min(Math.max(0, roundedValue), maxAllowed)
 
   selectedPet.value.evs[stat] = clampedValue
@@ -1480,6 +1987,15 @@ function editIndividualValue(stat: StatKey, value: number) {
 }
 
 const computedStats = computed(() => buildStatSteps(selectedPet.value, gameDataStore))
+const initialStats = ref(computedStats.value)
+watch([selectedPetId, () => selectedPet.value?.species, () => gameDataStore.rules], () => {
+  initialStats.value = computedStats.value
+})
+function statDelta(stat: StatKey) {
+  const before = initialStats.value[stat]?.total,
+    after = computedStats.value[stat]?.total
+  return before === undefined || after === undefined ? 0 : after - before
+}
 
 // 添加性格修正映射
 const getNatureMultiplier = (id: string, stat: StatKey) => gameDataStore.getNature(id)?.multipliers[stat]
@@ -1541,7 +2057,7 @@ function handleTeamAction(action: string) {
 .drag-handle {
   cursor: grab;
   user-select: none;
-  touch-action: none;
+  touch-action: manipulation;
 }
 
 .drag-handle:active {

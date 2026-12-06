@@ -16,6 +16,7 @@ import {
   PackMetadataLoader,
 } from '@arcadia-eternity/pack-loader/native'
 import { emptyNpmContentHost, prepareNpmProject } from '@arcadia-eternity/pack-loader/node'
+import { parseSkinRelease } from '@arcadia-eternity/schema'
 
 const basePackageRoot = fileURLToPath(
   new URL('.', import.meta.resolve('@arcadia-eternity/data-pack-base/package.json')),
@@ -84,6 +85,12 @@ export async function buildWebContent(root = basePackageRoot, projectDirectory) 
     const catalog = JSON.parse(files.get(file))
     files.set(file, JSON.stringify({ ...catalog, defaultEnvironment: defaultId, builtins }))
     files.set('environment/versions.json', JSON.stringify(builtins.map(doc => [doc.id, doc.environmentVersion])))
+    // Local client material, independent of the selected room and its gameplay revision.
+    if (pkg.arcadiaSkins === 'skins.json') {
+      const skins = parseSkinRelease(JSON.parse(await readFile(join(root, 'skins.json'), 'utf8')), pkg)
+      if (skins.resources.some(row => row.kind !== 'http')) throw Error('Base skins require mirrored media')
+      files.set('environment/skins.json', JSON.stringify(skins))
+    }
     const battleUi = await readBaseBattleUi(root)
     return {
       battleUi,

@@ -122,7 +122,7 @@ async function install() {
       <ElFormItem label="工坊项目">
         <select v-model="projectId" aria-label="工坊项目" :disabled="busy || !index">
           <option value="" disabled>选择项目</option>
-          <option v-for="item in index?.projects" :key="item.id" :value="item.id">
+          <option v-for="item in index?.projects.filter(row => row.kind !== 'skin')" :key="item.id" :value="item.id">
             {{ item.title }}（{{ item.name }}）
           </option>
         </select>

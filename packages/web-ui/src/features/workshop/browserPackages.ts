@@ -17,6 +17,8 @@ interface Manifest {
   version: string
   engines?: Json
   arcadia?: unknown
+  arcadiaSkins?: unknown
+  arcadiaSkinDependencies?: unknown
   arcadiaEnvironment?: { schemaVersion: number; rules?: unknown; requires?: unknown; sources: string[] }
 }
 interface PackageRow {
@@ -28,7 +30,7 @@ interface PackageRow {
   files: string[]
 }
 interface Inspection {
-  release?: { manifest: Manifest; resolved: string }
+  release?: { manifest: Manifest; resolved: string; files: string[] }
   packages: PackageRow[]
 }
 export interface BrowserPackage extends Omit<PackageRow, 'files'> {
@@ -38,6 +40,7 @@ export interface BrowserPackage extends Omit<PackageRow, 'files'> {
 export interface BrowserInstallation {
   lockfile: string
   root: Manifest
+  readRecipe?: (path: string) => Promise<Uint8Array>
   packages: Map<string, BrowserPackage>
   graph: WorkshopGraphPackage[]
 }
@@ -172,7 +175,15 @@ async function install<T>(
       )
     }
     const lockfile = await wc.fs.readFile('project/package-lock.json', 'utf8')
-    return { root, packages, graph, lockfile }
+    const recipeFiles = new Set(result.release?.files)
+    async function readRecipe(path: string) {
+      validatePackagePath(path)
+      const bytes = recipe?.files.get(path)
+      if (bytes) return bytes
+      if (!recipeFiles.has(path)) throw Error('环境包缺少文件：' + path)
+      return container.fs.readFile('recipe/' + path)
+    }
+    return { root, packages, graph, lockfile, ...(result.release && { readRecipe }) }
   }
   try {
     const installation = await Promise.race([

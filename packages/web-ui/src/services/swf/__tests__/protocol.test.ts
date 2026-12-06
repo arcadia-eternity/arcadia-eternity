@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { validSwfEvent } from '../protocol'
-import { inspectMedia, validateSwfFile } from '../../../../shared/media-formats.mjs'
+import { inspectMedia, validateSwfFile } from '@arcadia-eternity/schema'
 const base = { v: 1, instance: 'test', task: 1, seq: 1 }
 describe('bounded SWF cosmetic messages', () => {
   it('accepts finite state callbacks', () => expect(validSwfEvent({ ...base, type: 'hit', state: '待机' })).toBe(true))

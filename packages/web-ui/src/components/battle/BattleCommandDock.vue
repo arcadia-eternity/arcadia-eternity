@@ -6,6 +6,7 @@ import {
   type PetMessage,
   type AttributeModifierInfo,
 } from '@arcadia-eternity/const'
+import { showSkins } from '@/services/skins'
 import BattleGlyph from './BattleGlyph.vue'
 import SkillButton from './SkillButton.vue'
 import PetButton from './PetButton.vue'
@@ -72,10 +73,11 @@ const settings = useGameSettingStore()
         >
           <BattleGlyph name="log" />
         </button>
+        <label class="battle-motion"><input type="checkbox" v-model="showSkins" />皮肤</label>
         <label class="battle-motion">
           <span class="sr-only">精灵表现</span>
           <select v-model="settings.battleRenderer" aria-label="精灵表现">
-            <option value="swf">SWF 动画</option>
+            <option value="swf">动态模型</option>
             <option value="image">纯图片战斗</option>
           </select>
         </label>

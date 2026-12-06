@@ -1,4 +1,4 @@
-import { inspectMedia } from '../shared/media-formats.mjs'
+import { inspectMedia } from '@arcadia-eternity/schema'
 import type { SwfBounds, SwfCommand, SwfEvent } from '../src/services/swf/protocol.ts'
 
 export const PLAYER_URL = 'arcadia-swf://player/swf-player.html'
@@ -78,12 +78,23 @@ export function validSwfRuntime(runtime: unknown): runtime is Record<string, Arr
 export function validCommand(x: unknown): x is SwfCommand {
   if (!validEnvelope(x)) return false
   if (x.type === 'load') {
-    const bytes = x.bytes as Partial<Record<'container' | 'movie', unknown>> | undefined
+    const bytes = x.bytes as Partial<Record<'container' | 'movie' | 'timeline', unknown>> | undefined
     if (!validBytes(bytes?.container) || !validBytes(bytes?.movie)) return false
+    const timeline = bytes.timeline
+    if (timeline !== undefined && timeline !== 'team' && timeline !== 'asset') {
+      if (!timeline || typeof timeline !== 'object') return false
+      const { x, y, scale } = timeline as Record<string, unknown>
+      if (![x, y, scale].every(Number.isFinite) || typeof scale !== 'number' || scale <= 0) return false
+    }
     return x.runtime === undefined || validSwfRuntime(x.runtime)
   }
   if (x.type === 'play')
-    return typeof x.state === 'string' && STATES.includes(x.state) && (x.effect === undefined || validBytes(x.effect))
+    return (
+      (x.clip === undefined || (typeof x.clip === 'string' && x.clip.length <= 100)) &&
+      typeof x.state === 'string' &&
+      STATES.includes(x.state) &&
+      (x.effect === undefined || validBytes(x.effect))
+    )
   if (x.type === 'configure') {
     const bounds = x.bounds as Partial<Record<keyof SwfBounds, unknown>> | undefined
     return (

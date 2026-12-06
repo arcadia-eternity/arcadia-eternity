@@ -57,6 +57,7 @@ export interface WorkshopHost {
     environmentId: string | undefined,
     verify: (recipe: { directory: string }) => Promise<void>,
     verifyGraph: (graph: WorkshopGraphPackage[]) => void,
+    verifySkin: (name: string, version: string) => void,
   ): Promise<{ operationId: string }>
 }
 
@@ -113,6 +114,14 @@ function stringField(value: unknown, max = 256) {
   if (typeof value !== 'string' || !value || value.length > max) throw requestError()
   return value
 }
+function verifySkinSource(views: WorkshopView[], name: string, version: string) {
+  for (const view of views) {
+    assertGraphNotRevoked(view, [{ name, version }])
+    const listed = view.index.projects.find(item => item.name === name)
+    if (listed && (listed.kind !== 'skin' || listed.source.type !== 'npm')) throw Error('WORKSHOP_SOURCE_MISMATCH')
+  }
+}
+
 /**
  * Workshop indexes for the desktop client: the official index plus third-party indexes the user added. Versions come
  * live from each project's Git or npm source. Only a fresh index authorizes an install.
@@ -215,12 +224,8 @@ export class DesktopWorkshop {
     return official?.freshness === 'fresh' ? [view, official] : [view]
   }
 
-  /**
-   * Check a staged project before any environment commits it: no package version may be revoked by an added
-   * registry. Uses a fresh index when reachable within a short timeout, else the cache; a registry with neither is
-   * skipped. Local archives and development builds stay allowed.
-   */
-  async checkProject(directory: string, signal?: AbortSignal) {
+  /** Use fresh indexes when reachable, then cached indexes for offline installs. */
+  async #projectViews(signal?: AbortSignal) {
     const registries = [OFFICIAL_REGISTRY, ...Object.keys(await this.#load())]
     const views: WorkshopView[] = []
     for (const registry of registries) {
@@ -235,6 +240,19 @@ export class DesktopWorkshop {
         })
       if (view) views.push(view)
     }
+    return views
+  }
+
+  skinVerifier(signal: AbortSignal) {
+    let views: Promise<WorkshopView[]> | undefined
+    return async (name: string, version: string) => {
+      views ??= this.#projectViews(signal)
+      verifySkinSource(await views, name, version)
+    }
+  }
+
+  async checkProject(directory: string, signal?: AbortSignal) {
+    const views = await this.#projectViews(signal)
     if (!views.length) return
     // The validator that runs next checks this lock against the installed tree.
     const graph = await lockedPackages(directory)
@@ -391,6 +409,7 @@ export class DesktopWorkshop {
           throw new Error('WORKSHOP_VERSION_SOURCE_CHANGED')
         const checkers = await this.#checkers(view)
         // The spec names the declared source, so npm fetches the root from that repository or registry.
+        if (target.project.kind === 'skin') throw Error('WORKSHOP_KIND_MISMATCH')
         const spec = workshopPackageSpec(target.project, target.version)
         if (target.project.kind === 'package') {
           if (input.environmentId !== undefined) throw requestError()
@@ -417,6 +436,7 @@ export class DesktopWorkshop {
           graph => {
             for (const checker of checkers) verifyWorkshopDependencies(checker, graph, { hostProvided })
           },
+          (name, version) => verifySkinSource(checkers, name, version),
         )
       }
     }

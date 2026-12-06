@@ -19,7 +19,8 @@ test('the static mirror includes the base pack’s linked battle interface resou
     'https://seer2-resource.yuuinih.com/png/petElementIcon/2.png',
   ])
     assert.ok(urls.includes(url), `${url} must be available without its CDN`)
-  for (const url of urls) assert.ok(assetPath(url).startsWith('resource/') || assetPath(url).startsWith('pet/'))
+  for (const url of urls) assert.match(assetPath(url), /^(resource|pet|seer1)\//)
+  assert.ok(urls.some(url => assetPath(url) === 'seer1/swf/70.swf'))
 })
 
 test('the base pack declares each asset source once across all resource files', async () => {

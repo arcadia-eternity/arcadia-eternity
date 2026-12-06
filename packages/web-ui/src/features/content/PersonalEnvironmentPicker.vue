@@ -28,6 +28,7 @@ import {
 import { captureBrowserRoomEnvironment } from '@/services/browserRoomEnvironment'
 import { openInstaller } from '@/features/workshop/installNavigation'
 import { getDesktopApi } from '@/utils/env'
+import { attachRoomSkins } from '@/services/localContent'
 
 const props = defineProps<{
   selection?: string
@@ -181,6 +182,14 @@ async function prepare(
   let candidate: PreparedPersonalEnvironment | undefined
   try {
     candidate = await action(job.controller.signal, expected)
+    if (candidate.share?.installationVersion) {
+      const selected = personalChoices.value.find(row => row.key === selection)
+      const localId =
+        selection?.startsWith('desktop/') || selection?.startsWith('browser/')
+          ? selected?.id
+          : matchingInstallation.value?.id
+      await attachRoomSkins(candidate, job.controller.signal, localId)
+    }
     if (disposed || pending !== job || job.controller.signal.aborted || props.disabled) {
       candidate.release()
       candidate = undefined

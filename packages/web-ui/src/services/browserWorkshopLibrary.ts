@@ -5,9 +5,10 @@ import type {
   ServerEnvironmentContent,
 } from '@arcadia-eternity/protocol'
 import type { SandboxEnvironment } from '@arcadia-eternity/battle/sandbox'
-import type { PresentationManifest } from '@arcadia-eternity/schema'
+import type { SkinRelease, PresentationManifest } from '@arcadia-eternity/schema'
 import { mapPresentationResources } from '@arcadia-eternity/pack-loader/native'
-import { registerOwnedResource } from './resourceTransport'
+import { registerEnvironmentSkins } from './skins'
+import { acquirePackageAssets } from './resourceTransport'
 import { registerMediaEnvironment } from './mediaRegistry'
 import type { EffectMarkRelations } from './skillMarkRelationService'
 
@@ -27,6 +28,7 @@ export interface BrowserEnvironmentMaterial {
   presentationRevision?: string
   runtimeIdentity?: NativeRuntimeIdentity
   lockfile?: string
+  skins?: SkinRelease[]
   assets: Map<string, Blob>
   rules: EnvironmentRules
   resources: PresentationManifest['resources']
@@ -148,16 +150,16 @@ export async function listBrowserEnvironments(): Promise<BrowserEnvironmentInfo[
 
 export async function acquireBrowserEnvironment(id: string) {
   const { info: entry, material } = await readBrowserInstallation(id)
-  const owned = new Map<string, ReturnType<typeof registerOwnedResource>>()
+  const owned = acquirePackageAssets(material.assets)
   let unregister: (() => void) | undefined
+  let releaseSkins: (() => void) | undefined
   const release = async () => {
+    releaseSkins?.()
     unregister?.()
-    for (const value of owned.values()) value.release()
-    owned.clear()
+    owned.release()
   }
   try {
-    for (const [key, blob] of material.assets) owned.set(key, registerOwnedResource(blob))
-    const resolve = (source: string) => owned.get(source)?.url ?? source
+    const { resolve } = owned
     for (const kind of ['species', 'skills', 'marks'] as const)
       for (const row of material.content[kind])
         if (row.presentation)
@@ -167,6 +169,17 @@ export async function acquireBrowserEnvironment(id: string) {
           })
     for (const resource of material.resources) resource.source = resolve(resource.source)
     unregister = registerMediaEnvironment(material.content, entry.environmentVersion, material.resources, true)
+    if (material.skins?.length) {
+      const urls: Record<string, string> = {}
+      for (const pack of material.skins)
+        for (const row of pack.resources)
+          if (row.kind === 'file') urls[row.sha256] = resolve('arcadia-resource:' + row.sha256)
+      releaseSkins = registerEnvironmentSkins(
+        material.content,
+        entry.name,
+        material.skins.map(pack => ({ pack, urls })),
+      )
+    }
     return {
       environmentId: id,
       environmentName: entry.name,

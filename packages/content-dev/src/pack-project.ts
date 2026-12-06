@@ -31,13 +31,15 @@ import {
   WORKSHOP_COVER_MAX_BYTES,
   WORKSHOP_COVER_THUMB_FILE,
 } from '@arcadia-eternity/pack-loader/workshop'
-import type { PresentationManifest } from '@arcadia-eternity/schema'
+import { SkinDependenciesSchema, type PresentationManifest } from '@arcadia-eternity/schema'
 import { AuthorWorkspace, type PackageManifest } from './workspace.ts'
 import { ProjectTeams } from './project-teams.ts'
 import { environmentProjectDocument } from './debug-environments.ts'
 import { assertEnvironmentRequirements, previewEnvironmentRules } from './environment-rules.ts'
 import { releasePayload, normalizeReleaseArchive, requireClientRange } from '../release-payload.mjs'
 import { ManagedProjects } from './managed-projects.ts'
+import { compileSkinProject, readStandaloneSkin, validateSkinRelease } from './skin-project.ts'
+import { tarFileMap } from './managed-sources.ts'
 import { errorCode } from './types.ts'
 import { isDependencySpec } from './dependency-specs.ts'
 import { contentError } from './workspace-materials.ts'
@@ -213,6 +215,16 @@ const releaseRepository = (value: unknown) => {
   return { type: 'git', url: 'git+' + url.href }
 }
 
+async function verifyAttachedSkins(archive: string, manifest: PackageManifest) {
+  const files = await tarFileMap(archive, {
+    signal: AbortSignal.timeout(30000),
+    timeoutMs: 30000,
+    maxFiles: 50000,
+    maxBytes: 256 * 1024 * 1024,
+  })
+  await validateSkinRelease(files, manifest)
+}
+
 // Environment archives carry the declarative recipe and its portable inputs.
 export async function packEnvironmentProject(directory: string, { release = false }: { release?: boolean } = {}) {
   const workspace = await AuthorWorkspace.open(directory, { watch: false })
@@ -234,10 +246,15 @@ export async function packEnvironmentProject(directory: string, { release = fals
         if (!isDependencySpec(spec))
           fail(`发行环境的依赖须使用 npm 版本范围或带 #semver: 的 Git 地址，请先发布 ${name} 并改用其发行版本`)
     }
+    const skins = manifest.arcadiaSkins === undefined ? undefined : await compileSkinProject(workspace.root, manifest)
+    const skinDependencies = SkinDependenciesSchema.parse(manifest.arcadiaSkinDependencies ?? {})
     const teamLibrary = new ProjectTeams(workspace)
     const teams = await teamLibrary.list()
     const files = new Set(teams.map(team => teamLibrary.file(team.id)))
-    for (const spec of Object.values(dependencies)) {
+    if (skins) {
+      for (const row of skins.resources) if (row.kind === 'file') files.add(row.source)
+    }
+    for (const spec of [...Object.values(dependencies), ...Object.values(skinDependencies)]) {
       if (spec.startsWith('file:')) files.add(spec.slice(5))
     }
     if (release) {
@@ -249,7 +266,7 @@ export async function packEnvironmentProject(directory: string, { release = fals
     const payload = join(temporary, 'package')
     await mkdir(payload)
     const captured = new Map<string, CapturedSource>()
-    const coverFiles = await captureWorkshopCover(workspace.root, captured)
+    const stagedFiles = await captureWorkshopCover(workspace.root, captured)
     for (const file of files) {
       const source = await sourceFile(workspace.root, file)
       captured.set(source.path, source)
@@ -257,7 +274,8 @@ export async function packEnvironmentProject(directory: string, { release = fals
       await mkdir(dirname(target), { recursive: true })
       await copyFile(source.path, target)
     }
-    for (const [file, bytes] of coverFiles) {
+    if (skins) stagedFiles.set('skins.json', Buffer.from(JSON.stringify(skins)))
+    for (const [file, bytes] of stagedFiles) {
       files.add(file)
       await writeFile(join(payload, file), bytes)
     }
@@ -274,6 +292,8 @@ export async function packEnvironmentProject(directory: string, { release = fals
       ...(!release && { private: manifest.private }),
       files: [...files],
       dependencies,
+      ...(skins && { arcadiaSkins: 'skins.json' }),
+      ...(Object.keys(skinDependencies).length && { arcadiaSkinDependencies: skinDependencies }),
       arcadiaEnvironment,
     }
     await writeFile(join(payload, 'package.json'), JSON.stringify(recipe, null, 2) + '\n')
@@ -293,6 +313,11 @@ export async function packEnvironmentProject(directory: string, { release = fals
     const actual = new Set(packed.files.map(file => file.path))
     if (actual.size !== files.size + 1 || !actual.has('package.json') || [...files].some(file => !actual.has(file)))
       fail('Environment archive does not match the declared files')
+    if (skins) await verifyAttachedSkins(join(temporary, packed.filename), manifest)
+    for (const [name, spec] of Object.entries(skinDependencies)) {
+      if (spec.startsWith('file:'))
+        await readStandaloneSkin(await readFile(join(payload, spec.slice(5))), name, AbortSignal.timeout(30000))
+    }
     if (release) {
       Object.assign(packed, await normalizeReleaseArchive(join(temporary, packed.filename)))
       await verifyEnvironmentRelease(temporary, join(temporary, packed.filename))
@@ -318,9 +343,14 @@ export async function packBuiltProject(
   const root = await realpath(resolve(directory))
   const manifestText = await readFile(join(root, 'package.json'), 'utf8')
   const manifest = JSON.parse(manifestText) as PackageManifest & { name: string }
+  if (manifest.arcadiaEnvironment !== undefined || manifest.arcadiaSkinDependencies !== undefined)
+    fail('Use an environment project for environment declarations')
+  const skins = manifest.arcadiaSkins === undefined ? undefined : await compileSkinProject(root, manifest)
+  const skinOnly = !!skins && !manifest.arcadia
   if (!release && manifest.arcadia) requireClientRange(manifest)
   const sources = new Map<string, CapturedSource>()
-  const coverFiles = await captureWorkshopCover(root, sources)
+  const stagedFiles = await captureWorkshopCover(root, sources)
+  if (skins) stagedFiles.set('skins.json', Buffer.from(JSON.stringify(skins)))
   const preview = parseNpmPackOutput(
     String((await npm(root, ['pack', '--dry-run', '--ignore-scripts', '--json'], cache)).stdout),
   )[0]
@@ -328,7 +358,7 @@ export async function packBuiltProject(
   const included = new Set<string>(preview.files.map((file: { path: string }) => packagePath(file.path)))
   included.delete(WORKSHOP_COVER_FILE)
   for (const file of included) if (file.toLowerCase() === WORKSHOP_COVER_THUMB_FILE) included.delete(file)
-  for (const file of coverFiles.keys()) included.add(file)
+  for (const file of stagedFiles.keys()) included.add(file)
   if (!included.has('package.json')) fail('npm omitted the package manifest')
   let presentation: PresentationManifest | undefined
   try {
@@ -337,6 +367,7 @@ export async function packBuiltProject(
     if (errorCode(error) !== 'ENOENT') throw error
   }
   const required: string[] = []
+  if (skins) required.push('skins.json', ...skins.resources.filter(row => row.kind === 'file').map(row => row.source))
   const declaredAssets =
     manifest.arcadia?.assets && typeof manifest.arcadia.assets === 'object' && !Array.isArray(manifest.arcadia.assets)
       ? Object.values(manifest.arcadia.assets)
@@ -365,11 +396,22 @@ export async function packBuiltProject(
   for (const file of required) if (!included.has(file)) fail(`npm files omits required presentation file: ${file}`)
   const distributed = new Set<string>(['package.json'])
   for (const file of included)
-    if ((!release && file.startsWith('dist/')) || distributionMetadata.test(file)) distributed.add(file)
+    if ((!release && !skinOnly && file.startsWith('dist/')) || distributionMetadata.test(file)) distributed.add(file)
   for (const file of required) distributed.add(file)
-  for (const file of coverFiles.keys()) distributed.add(file)
+  for (const file of stagedFiles.keys()) distributed.add(file)
 
-  const releasePackage = release ? releasePayload(manifest, included, presentation) : undefined
+  const releasePackage: (PackageManifest & { files: string[] }) | undefined = skinOnly
+    ? {
+        name: manifest.name,
+        version: manifest.version,
+        license: manifest.license,
+        description: manifest.description,
+        arcadiaSkins: 'skins.json',
+        files: [...distributed].sort(),
+      }
+    : release
+      ? releasePayload(manifest, included, presentation, skins)
+      : undefined
   if (releasePackage) {
     distributed.clear()
     for (const file of releasePackage.files) {
@@ -385,7 +427,7 @@ export async function packBuiltProject(
     await mkdir(output)
     const staged = releasePackage ?? structuredClone(manifest)
     for (const file of distributed) {
-      const cover = coverFiles.get(file)
+      const cover = stagedFiles.get(file)
       if (cover) {
         await writeFile(join(payload, file), cover)
         continue
@@ -432,10 +474,10 @@ export async function packBuiltProject(
     for (const file of distributed) if (!actual.has(file)) fail(`npm omitted staged package file: ${file}`)
     for (const file of actual)
       if (!distributed.has(file) && !distributionMetadata.test(file)) fail(`npm included a non-artifact file: ${file}`)
-    if (release) {
-      Object.assign(packed, await normalizeReleaseArchive(join(output, packed.filename)))
-      await verifyRelease(temporary, join(output, packed.filename), manifest.name)
-    }
+    const archive = join(output, packed.filename)
+    if (release) Object.assign(packed, await normalizeReleaseArchive(archive))
+    if (skins) await verifyAttachedSkins(archive, manifest)
+    if (release && !skinOnly) await verifyRelease(temporary, archive, manifest.name)
     if ((await readFile(join(root, 'package.json'), 'utf8')) !== manifestText)
       fail('Package manifest changed during packaging')
     await verifyCapture(sources)

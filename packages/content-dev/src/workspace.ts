@@ -1,5 +1,14 @@
 import { sha256Hex, sha256StreamHex } from '@arcadia-eternity/const'
-import { isContentLocaleField, contentLocaleCollection } from '@arcadia-eternity/schema'
+import {
+  ResourceDefinitionSchema,
+  PresentationResourceSchema,
+  SkinPackageSchema,
+  parseSkinRelease,
+  presentationResourceDefinition,
+  skinResourceIds,
+  isContentLocaleField,
+  contentLocaleCollection,
+} from '@arcadia-eternity/schema'
 import { createReadStream } from 'node:fs'
 import { lstat, mkdir, readdir, readFile, realpath, unlink } from 'node:fs/promises'
 import { basename, dirname, extname, isAbsolute, join, relative, resolve, sep } from 'node:path'
@@ -11,7 +20,7 @@ import type { Document, LineCounter } from 'yaml'
 import chokidar from 'chokidar'
 import type { FSWatcher } from 'chokidar'
 import writeFileAtomic from 'write-file-atomic'
-import { resourceReferences, bindingPresentation, validResourceId, validAssetPath } from './lib/presentation.ts'
+import { resourceReferences, bindingPresentation, validAssetPath } from './lib/presentation.ts'
 import { yamlSharing, recordSharing, changedSharedField, sharingSignature } from './lib/yaml-sharing.ts'
 import type { NodePath, SharedField } from './lib/yaml-sharing.ts'
 import { withSourceLock } from './source-lock.ts'
@@ -163,6 +172,7 @@ export interface WorkspaceSnapshot {
 }
 
 export interface WorkspaceOptions {
+  allowSkinProject?: boolean
   watch?: boolean
   readOnly?: boolean
   published?: boolean
@@ -359,7 +369,7 @@ export class AuthorWorkspace extends EventEmitter {
   }
   static async open(
     directory: string,
-    { watch = true, readOnly = false, published = false }: WorkspaceOptions = {},
+    { watch = true, readOnly = false, published = false, allowSkinProject = false }: WorkspaceOptions = {},
   ): Promise<AuthorWorkspace> {
     const workspace = new AuthorWorkspace(await realpath(directory))
     const manifest = JSON.parse((await workspace.read('package.json')).text) as PackageManifest
@@ -375,6 +385,7 @@ export class AuthorWorkspace extends EventEmitter {
       workspace.readOnly ||= await isManagedEnvironment(workspace.root)
     } else if (
       !workspace.baseProject &&
+      !(allowSkinProject && manifest.arcadiaSkins === 'skins.json' && manifest.arcadia === undefined) &&
       (!object(manifest.arcadia) ||
         typeof manifest.arcadia.projectId !== 'string' ||
         typeof manifest.arcadia.namespace !== 'string')
@@ -606,18 +617,7 @@ export class AuthorWorkspace extends EventEmitter {
         if (Array.isArray(presentation.resources))
           for (const [index, resource] of presentation.resources.entries()) {
             if (!object(resource)) continue
-            const kind =
-              typeof resource.mime === 'string' && resource.mime.startsWith('image/')
-                ? 'image'
-                : typeof resource.mime === 'string' && resource.mime.startsWith('audio/')
-                  ? 'audio'
-                  : 'swf'
-            add(
-              'resources',
-              { id: resource.id, kind, source: resource.source, ...(resource.tags ? { tags: resource.tags } : {}) },
-              source,
-              index,
-            )
+            add('resources', presentationResourceDefinition(PresentationResourceSchema.parse(resource)), source, index)
           }
         if (object(presentation.locales))
           for (const [language, namespaces] of Object.entries(presentation.locales)) {
@@ -635,7 +635,8 @@ export class AuthorWorkspace extends EventEmitter {
           }
       }
     }
-    for (const entry of this.published || environmentProject ? [] : files) {
+    for (const entry of this.published ? [] : files) {
+      if (environmentProject && !(manifest.arcadiaSkins && entry.file.startsWith('data/resources/'))) continue
       if (entry.error) {
         diagnostics.push({ code: 'PATH_INVALID', severity: 'error', file: entry.file, message: entry.error })
         continue
@@ -724,6 +725,42 @@ export class AuthorWorkspace extends EventEmitter {
           message: '此对象仍使用旧资源格式，请将表现与资源迁移到 data/presentations 和 data/resources。',
         })
     }
+    const skinReferences: { file: string; id: string; resources: Set<string> }[] = []
+    if (manifest.arcadiaSkins === 'skins.json') {
+      const grouped = this.published ? [] : files.filter(entry => /^data\/skins\/.+\.ya?ml$/.test(entry.file))
+      const paths = grouped.length
+        ? grouped.map(entry => entry.file)
+        : [this.published ? 'skins.json' : 'skins.source.json']
+      for (const file of paths) {
+        try {
+          const source = await this.read(file)
+          const value = parse(source.text, file).value
+          const release = this.published ? parseSkinRelease(value, manifest) : undefined
+          const { skins } =
+            release ??
+            SkinPackageSchema.parse(
+              file.startsWith('data/skins/') ? { skins: Array.isArray(value) ? value : [value] } : value,
+            )
+          if (release) {
+            const known = new Set(records.filter(row => row.kind === 'resources').map(row => row.record.id))
+            for (const [index, resource] of release.resources.entries()) {
+              if (known.has(resource.id)) continue
+              records.push({
+                file,
+                version: source.version,
+                index,
+                sharedFields: [],
+                kind: 'resources',
+                record: presentationResourceDefinition(resource),
+              })
+            }
+          }
+          for (const skin of skins) skinReferences.push({ file, id: skin.id, resources: skinResourceIds([skin]) })
+        } catch (error) {
+          diagnostics.push({ ...diagnostic(error), file })
+        }
+      }
+    }
     const assets: WorkspaceAsset[] = records
       .filter(row => row.kind === 'resources')
       .map(row => ({
@@ -736,6 +773,19 @@ export class AuthorWorkspace extends EventEmitter {
         references: [],
       }))
     const byId = new Map(assets.map(row => [row.id, row]))
+    for (const skin of skinReferences) {
+      for (const id of skin.resources) {
+        const asset = byId.get(id)
+        if (asset) asset.references.push({ kind: 'skins', file: skin.file, id: skin.id })
+        else
+          diagnostics.push({
+            code: 'RESOURCE_MISSING',
+            severity: 'error',
+            file: skin.file,
+            message: '皮肤 ' + skin.id + ' 缺少资源 ' + id,
+          })
+      }
+    }
     const targets = new Set<string>()
     for (const source of records.filter(row => row.kind === 'presentations')) {
       try {
@@ -747,7 +797,7 @@ export class AuthorWorkspace extends EventEmitter {
         targets.add(key)
         if (!records.some(row => row.kind === targetKind && row.record.id === targetId))
           throw new Error(`表现关联的对象不存在：${key}`)
-        for (const ref of resourceReferences(bindingPresentation(source.record))) {
+        for (const { reference: ref } of resourceReferences(bindingPresentation(source.record))) {
           if (typeof ref !== 'string') continue
           const resource = byId.get(ref)
           if (resource) resource.references.push({ file: source.file, kind: targetKind!, id: targetId! })
@@ -962,7 +1012,16 @@ export class AuthorWorkspace extends EventEmitter {
     { fromForm = false }: { fromForm?: boolean } = {},
   ): Promise<{ results: SaveResult[]; complete: boolean }> {
     await this.assertWritable()
-    if (this.projectKind === 'environment') fail('PROJECT_INVALID', '资料包内容编辑只适用于资料包项目')
+    if (
+      this.projectKind === 'environment' &&
+      !(
+        Array.isArray(changes) &&
+        changes.length &&
+        changes.every(change => change?.file?.startsWith('data/resources/')) &&
+        JSON.parse((await this.read('package.json')).text).arcadiaSkins === 'skins.json'
+      )
+    )
+      fail('PROJECT_INVALID', '资料包内容编辑只适用于资料包项目')
     if (!Array.isArray(changes) || !changes.length || changes.length > 1000)
       fail('SOURCE_INVALID', '请选择 1–1000 项修改')
     const catalog = changes.some(change => ['locale', 'create-record'].includes(change?.kind))
@@ -1022,9 +1081,7 @@ export class AuthorWorkspace extends EventEmitter {
         const sourceKind = file.split('/')[1]
         if (sourceKind === 'resources') {
           if (
-            !validResourceId(record.id) ||
-            typeof record.kind !== 'string' ||
-            !['image', 'audio', 'swf'].includes(record.kind) ||
+            !ResourceDefinitionSchema.safeParse(record).success ||
             typeof record.source !== 'string' ||
             (!/^https?:\/\//.test(record.source) && !validAssetPath(record.source))
           )

@@ -12,7 +12,7 @@ export async function readJson<T = UnknownRecord>(file: string, limit = 4 * 1024
   return JSON.parse(await readFile(file, 'utf8')) as T
 }
 
-const materialRoots = new Set(['package.json', 'package-lock.json', 'node_modules', 'candidates'])
+const materialRoots = new Set(['package.json', 'package-lock.json', 'node_modules', 'candidates', 'skins'])
 const forbidden = new Set(['.git', '.env', '.npmrc', '.arcadia', '.bin'])
 function checkedMaterialPath(value: unknown): string {
   if (typeof value !== 'string' || !value || value.includes('\\') || value.includes('\0') || isAbsolute(value))
@@ -30,7 +30,8 @@ function checkedMaterialPath(value: unknown): string {
         /[. ]$/.test(part) ||
         /^(?:con|prn|aux|nul|com[1-9]|lpt[1-9])(?:\.|$)/i.test(part),
     ) ||
-    !materialRoots.has(parts[0])
+    !materialRoots.has(parts[0]) ||
+    (parts[0] === 'skins' && parts.length > 1 && !/^skins\/\d+(?:\/skins\.json|\/assets(?:\/.+)?)?$/.test(value))
   )
     throw contentError('MATERIAL_PATH_INVALID')
   return value

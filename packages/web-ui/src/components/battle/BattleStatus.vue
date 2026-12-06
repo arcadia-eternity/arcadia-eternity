@@ -220,6 +220,8 @@ const petStatsInfo = computed(() => {
           >
             <span class="battle-status__tint" :class="typeEffectivenessConfig.bgColor"></span>
             <PetIcon
+              :skin-id="activePet.skinId"
+              :original-species-id="activePet.originalSpeciesID"
               :id="gameDataStore.getSpecies(activePet.speciesID)?.num"
               :species="gameDataStore.getSpecies(activePet.speciesID)"
               class="battle-status__pet"

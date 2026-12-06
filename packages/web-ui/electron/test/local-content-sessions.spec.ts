@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest'
-import { readFile, writeFile } from 'node:fs/promises'
+import { mkdir, readFile, writeFile } from 'node:fs/promises'
 import { createHash } from 'node:crypto'
 import { join } from 'node:path'
 import { createLocalContentSessions } from '../local-content-sessions.ts'
@@ -60,6 +60,28 @@ it('captures real npm display and resources, preserves prepared recipes across e
     presentation.resources.push({ ...presentation.resources.at(-1), id: 'victory', tags: ['battle-ui:ko'] })
     await writeFile(join(fixture.installedDirectory, 'assets/theme.mp3'), music)
     await writeFile(manifest, JSON.stringify(presentation))
+    const packageFile = join(fixture.installedDirectory, 'package.json')
+    const metadata = JSON.parse(await readFile(packageFile, 'utf8'))
+    const pack = {
+      format: 'arcadia.skins.v2',
+      name: metadata.name,
+      version: metadata.version,
+      license: 'MIT',
+      skins: [{ id: 'day', species: 'example-slow:pet', name: '昼', icon: 'icon' }],
+      resources: [presentation.resources.find((row: { id: string }) => row.id === 'icon')],
+    }
+    await writeFile(packageFile, JSON.stringify({ ...metadata, license: pack.license, arcadiaSkins: 'skins.json' }))
+    await writeFile(join(fixture.installedDirectory, 'skins.json'), JSON.stringify(pack))
+    await mkdir(join(fixture.directory, 'skins/0'), { recursive: true })
+    await writeFile(
+      join(fixture.directory, 'skins/0/skins.json'),
+      JSON.stringify({
+        ...pack,
+        name: 'recipe',
+        resources: [],
+        skins: [{ id: 'night', species: 'example-slow:pet', name: '夜', scale: 1.2 }],
+      }),
+    )
     await sessions.prepareProject({ directory: fixture.directory })
     const first = await sessions.prepare()
     expect(first).toMatchObject({ environmentId: 'duel', environmentName: '双宠对战' })
@@ -69,6 +91,14 @@ it('captures real npm display and resources, preserves prepared recipes across e
     expect(first.content.locales.bundles['zh-CN'].species.pet_dilan.name).toBe('迪兰')
     const icon = first.content.species.find((row: { id: string }) => row.id === 'example-slow:pet').presentation.icon
     const hash = icon.split('/').at(-1)
+    const themed = await sessions.prepare(undefined, { displayOnly: true })
+    expect(first.skins).toBeUndefined()
+    expect(themed.environmentVersion).toBe(first.environmentVersion)
+    expect(themed.gameplayRevision).toBe(first.gameplayRevision)
+    expect(themed.skins?.map(row => row.pack.name)).toEqual(['recipe', metadata.name])
+    expect(themed.skins?.[1].urls[hash]).toBe('http://localhost/local-content/' + themed.token + '/' + hash)
+    expect(await readFile(sessions.assetFile(themed.token, hash).file)).toEqual(fixture.asset)
+    await sessions.release(themed.token)
     expect(first.resources).toEqual(
       expect.arrayContaining([
         expect.objectContaining({
@@ -160,7 +190,7 @@ it('captures real npm display and resources, preserves prepared recipes across e
     expect(sessions.assetFile(first.token, hash)).toBeUndefined()
     expect(sessions.assetFile(second.token, hash)).toBeDefined()
     await sessions.release(second.token)
-    expect(releases).toBe(4)
+    expect(releases).toBe(5)
     await expect(readFile(capturedFile)).rejects.toMatchObject({ code: 'ENOENT' })
   } finally {
     await sessions.close()

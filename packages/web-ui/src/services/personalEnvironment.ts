@@ -1,5 +1,4 @@
 import { PROTOCOL_VERSION } from '@arcadia-eternity/protocol'
-import { mediaKindForMime } from '../../shared/media-formats.mjs'
 import {
   readSkillParameterCatalog,
   resolveSkillParameters,
@@ -23,7 +22,13 @@ import {
   assertRuleContentReferences,
   validateEnvironmentRules,
 } from '@arcadia-eternity/content-sdk/environment-rules'
-import { PlayerSchema, SpeciesSchema, parseWithErrors, type PetSchemaType } from '@arcadia-eternity/schema'
+import {
+  mediaKindForMime,
+  PlayerSchema,
+  SpeciesSchema,
+  parseWithErrors,
+  type PetSchemaType,
+} from '@arcadia-eternity/schema'
 import { validatePeerMaterials } from './peerEnvironment'
 import { sha256Hex } from '@arcadia-eternity/const'
 import { registerMediaEnvironment, type MediaResource } from './mediaRegistry'

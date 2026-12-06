@@ -4,7 +4,10 @@ import {
   contentLocaleIds,
   ContentPresentationSchema,
   parseWithErrors,
-  type ContentPresentation,
+  presentationResources,
+  mediaKindForMime,
+  type MediaKind,
+  type ResourceReference,
 } from '@arcadia-eternity/schema'
 import type { InstalledNpmPackage } from './inspect'
 
@@ -48,19 +51,14 @@ export function validatePackagePresentations(packages: readonly InstalledNpmPack
             throw new Error(`LOCALE_FORMAT: ${language}/${namespace}/${id}`)
         }
       }
-    function check(ref: unknown, expected: 'image' | 'audio' | 'swf') {
-      const namespace = typeof ref === 'string' ? pkg.manifest!.namespace : (ref as { namespace: string }).namespace
-      const id = typeof ref === 'string' ? ref : (ref as { id: string }).id
+    function check(ref: ResourceReference, expected: MediaKind) {
+      const namespace = typeof ref === 'string' ? pkg.manifest!.namespace : ref.namespace
+      const id = typeof ref === 'string' ? ref : ref.id
       const provider = byNamespace.get(namespace)
       const resource = provider && resourcesByPackage.get(provider)?.get(id)
       if (!provider || !accessible.has(provider.location) || !resource)
         throw new Error(`RESOURCE_REFERENCE: ${pkg.manifest!.namespace} references unavailable ${namespace}/${id}`)
-      if (
-        resource.mime &&
-        !(expected === 'swf'
-          ? resource.mime === 'application/x-shockwave-flash'
-          : resource.mime.startsWith(`${expected}/`))
-      )
+      if (resource.mime && mediaKindForMime(resource.mime) !== expected)
         throw new Error(`RESOURCE_TYPE: ${id} cannot be used as ${expected}`)
     }
     for (const records of [pkg.draft.data.species, pkg.draft.data.skills, pkg.draft.data.marks])
@@ -76,13 +74,8 @@ export function validatePackagePresentations(packages: readonly InstalledNpmPack
       targets.add(key)
       bindingIds.add(id)
       if (!ids[target.kind].has(target.id)) throw new Error(`PRESENTATION_TARGET: ${key}`)
-      const presentation = parseWithErrors(ContentPresentationSchema, raw) as ContentPresentation
-      for (const [key, value] of Object.entries(presentation)) {
-        if (key === 'battle') {
-          check(presentation.battle!.source, presentation.battle!.renderer === 'image' ? 'image' : 'swf')
-          if (presentation.battle!.fallback) check(presentation.battle!.fallback, 'image')
-        } else check(value, key === 'vfx' ? 'swf' : ['sfx', 'cry', 'music'].includes(key) ? 'audio' : 'image')
-      }
+      const presentation = parseWithErrors(ContentPresentationSchema, raw)
+      for (const { reference, kind } of presentationResources(presentation)) check(reference, kind)
     }
   }
 }

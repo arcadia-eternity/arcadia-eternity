@@ -29,14 +29,30 @@ test('installs an npm environment atomically, then plays it after reload without
   const base = '@arcadia-eternity/data-pack-base'
   const consumer = {
     name: 'consumer',
+    license: 'MIT',
+    arcadiaSkins: 'skins.json',
     version,
     dependencies: { helper: '^1' },
     peerDependencies: { [base]: '*' },
     arcadia: { formatVersion: 1, projectId: 'consumer', namespace: 'consumer', content: 'content.json' },
     scripts: { postinstall: 'exit 1' },
   }
+  const skinFile = (name: string, version: string) =>
+    Buffer.from(
+      JSON.stringify({
+        name,
+        version,
+        license: 'MIT',
+        format: 'arcadia.skins.v2',
+        resources: [],
+        skins: [{ id: 'cup', species: 'pet_xiuluosi', name: '杯赛外观', scale: 0.75 }],
+      }),
+    )
   const archives = {
-    'candidates/consumer.tgz': await packageArchive(consumer, { 'content.json': Buffer.from('{}') }),
+    'candidates/consumer.tgz': await packageArchive(consumer, {
+      'content.json': Buffer.from('{}'),
+      'skins.json': skinFile('consumer', version),
+    }),
     'candidates/old.tgz': await packageArchive({ name: 'helper', version }),
     'candidates/new.tgz': await packageArchive({ name: 'helper', version: '2.0.0' }),
   }
@@ -66,6 +82,8 @@ test('installs an npm environment atomically, then plays it after reload without
     version,
     dependencies,
     optionalDependencies,
+    license: 'MIT',
+    arcadiaSkins: 'skins.json',
     arcadiaEnvironment: {
       schemaVersion: 2,
       id: 'cup',
@@ -77,6 +95,7 @@ test('installs an npm environment atomically, then plays it after reload without
   }
   const archive = await packageArchive(manifest, {
     ...archives,
+    'skins.json': skinFile(name, version),
     'npm-shrinkwrap.json': Buffer.from(JSON.stringify(lock)),
   })
   const nextVersion = '1.1.0'
@@ -84,6 +103,7 @@ test('installs an npm environment atomically, then plays it after reload without
     { ...manifest, version: nextVersion },
     {
       ...archives,
+      'skins.json': skinFile(name, nextVersion),
       'npm-shrinkwrap.json': Buffer.from(JSON.stringify(lock)),
     },
   )
@@ -217,12 +237,17 @@ test('installs an npm environment atomically, then plays it after reload without
         workshop: share.workshop,
         workshopLock: share.workshopLock,
       })
-      return { original: bundle.descriptor.id, received: downloaded.descriptor.id, locked: !!share.workshopLock }
+      return {
+        skins: material.skins.map((entry: { name: string }) => entry.name),
+        original: bundle.descriptor.id,
+        received: downloaded.descriptor.id,
+        locked: !!share.workshopLock,
+      }
     } finally {
       prepared.release()
     }
   }, recipe.id)
-  expect(rebuilt).toMatchObject({ received: rebuilt.original, locked: true })
+  expect(rebuilt).toMatchObject({ skins: [name, 'consumer'], received: rebuilt.original, locked: true })
   expect(await installed()).toHaveLength(1)
   await page.keyboard.press('Escape')
   await page.getByRole('button', { name: /基础内容/ }).click()
@@ -465,4 +490,130 @@ test('creates browser environments from the bundled base or a builtin copy witho
     ['内置环境副本', '我的双人环境', '我的双人环境 副本'].sort(),
   )
   expect(rows.some((row: { name: string }) => row.name === builtinName)).toBe(false)
+})
+
+test('scopes optional skin archives to the installed environment after reload', async ({ page }) => {
+  await prepareLocalBattle(page)
+  await page.goto('/environments', { waitUntil: 'domcontentloaded' })
+  const version = '1.0.0'
+  const icon = Buffer.from(
+    'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVQIW2P4z8DwHwAFAAH/q842AAAAAElFTkSuQmCC',
+    'base64',
+  )
+  const resource = {
+    kind: 'file',
+    id: 'art',
+    source: 'assets/icon.png',
+    mime: 'image/png',
+    bytes: icon.length,
+    sha256: createHash('sha256').update(icon).digest('hex'),
+  }
+  async function bundle(name: string) {
+    const metadata = { name, version, license: 'MIT' }
+    return packageArchive(
+      { ...metadata, arcadiaSkins: 'skins.json' },
+      {
+        'assets/icon.png': icon,
+        'skins.json': Buffer.from(
+          JSON.stringify({
+            ...metadata,
+            format: 'arcadia.skins.v2',
+            resources: [resource],
+            skins: [{ id: 'day', species: 'pet_xiuluosi', name: '晴日', icon: 'art', scale: 1.2 }],
+          }),
+        ),
+      },
+    )
+  }
+  const archive = await bundle('remote-skin')
+  const tarball = 'https://registry.npmjs.org/remote-skin/-/remote-skin-1.0.0.tgz'
+  await page.route('https://registry.npmjs.org/remote-skin/1.0.0', route =>
+    route.fulfill({ json: { name: 'remote-skin', version, dist: { integrity: sri(archive), tarball } } }),
+  )
+  await page.route(tarball, route => route.fulfill({ body: archive }))
+  const id = 'workshop:skin-demo'
+  await page.evaluate(
+    async ({ id, archive }) => {
+      const library = '/src/services/browserWorkshopLibrary.ts'
+      const path = '/src/features/workshop/skinMaterial.ts'
+      const { captureBrowserSkins } = await import(path)
+      const { saveBrowserEnvironment } = await import(library)
+      const assets = new Map()
+      const skins = await captureBrowserSkins(
+        { index: { projects: [], revocations: [{ name: 'revoked', version: '*' }] } },
+        {
+          packages: new Map(),
+          root: {
+            arcadiaEnvironment: {},
+            arcadiaSkinDependencies: {
+              invalid: '^1.0.0',
+              local: 'file:candidates/skin.tgz',
+              'remote-skin': '1.0.0',
+              revoked: '1.0.0',
+              missing: 'file:candidates/missing.tgz',
+            },
+          },
+          readRecipe: async (file: string) => {
+            if (file !== 'candidates/skin.tgz') throw Error(file)
+            return Uint8Array.from(archive)
+          },
+        },
+        assets,
+      )
+      await saveBrowserEnvironment(
+        { id, name: '杯赛', environmentVersion: 'base', gameplayRevision: 'rules', packages: [] },
+        { content: { species: [], marks: [], skills: [] }, assets, resources: [], skins },
+        null,
+      )
+    },
+    { id, archive: [...(await bundle('local'))] },
+  )
+  await page.reload({ waitUntil: 'domcontentloaded' })
+  const result = await page.evaluate(async id => {
+    const library = '/src/services/browserWorkshopLibrary.ts'
+    const i18n = '/src/i18n/serverContent.ts'
+    const path = '/src/services/skins.ts'
+    const { setServerContentText } = await import(i18n)
+    const { installedSkins, loadSkins, installSkins, removeSkins, selectedSkin } = await import(path)
+    const { acquireBrowserEnvironment, readBrowserInstallation, deleteBrowserEnvironment } = await import(library)
+    await loadSkins()
+    const env = await acquireBrowserEnvironment(id)
+    const current = () => installedSkins.value.map((row: { name: string }) => row.name)
+    const before = current()
+    setServerContentText(env.content, false)
+    const active = current()
+    const { material } = await readBrowserInstallation(id)
+    const local = { pack: material.skins[0], assets: material.assets }
+    const shared =
+      selectedSkin('pet_xiuluosi', 'local#day')?.icon === selectedSkin('pet_xiuluosi', 'remote-skin#day')?.icon &&
+      material.assets.size === 1
+    const scale = () => selectedSkin('pet_xiuluosi', 'local#day')?.scale
+    local.pack.skins[0].scale = 0.7
+    await installSkins(local, '本地')
+    const override = scale()
+    await removeSkins('local')
+    const restored = scale()
+    const localContent = '/src/services/localContent.ts'
+    const { attachRoomSkins } = await import(localContent)
+    const room = { content: structuredClone(env.content), share: { installationVersion: 'base' }, release() {} }
+    await attachRoomSkins(room, new AbortController().signal, id)
+    await env.release()
+    setServerContentText(room.content)
+    const roomScale = scale()
+    room.release()
+    const after = current()
+    setServerContentText(null)
+    await deleteBrowserEnvironment(id, 'base')
+    return { shared, before, active, override, restored, roomScale, after }
+  }, id)
+  const base = '@arcadia-eternity/data-pack-base'
+  expect(result).toEqual({
+    shared: true,
+    before: [base],
+    active: ['local', 'remote-skin', base],
+    override: 0.7,
+    restored: 1.2,
+    roomScale: 1.2,
+    after: [base],
+  })
 })

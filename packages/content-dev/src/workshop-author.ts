@@ -53,7 +53,8 @@ export function workshopDeclaration(manifest: unknown, input: WorkshopDeclaratio
   if (!isRecord(manifest) || typeof manifest.name !== 'string')
     throw contentError('WORKSHOP_DECLARATION_INVALID', 'package.json needs a name')
   const environment = isRecord(manifest.arcadiaEnvironment) ? manifest.arcadiaEnvironment : undefined
-  if (!environment && !isRecord(manifest.arcadia))
+  const skin = !environment && !manifest.arcadia && manifest.arcadiaSkins === 'skins.json'
+  if (!skin && !environment && !isRecord(manifest.arcadia))
     throw contentError('WORKSHOP_KIND_MISMATCH', 'package.json declares neither arcadia nor arcadiaEnvironment')
   if (manifest.name.startsWith('@arcadia-local/'))
     throw contentError('WORKSHOP_NAME_REQUIRED', 'Rename the package to a scope you own before publishing.')
@@ -63,7 +64,7 @@ export function workshopDeclaration(manifest: unknown, input: WorkshopDeclaratio
   const owner = repository ? new URL(repository).pathname.split('/')[1] : manifest.name.replace(/^@|\/.*$/g, '')
   const project = {
     id: input.id,
-    kind: environment ? 'environment' : 'package',
+    kind: skin ? 'skin' : environment ? 'environment' : 'package',
     name: manifest.name,
     source: repository ? { type: 'git', url: repository } : { type: 'npm' },
     title: title ?? manifest.name.replace(/^@[^/]+\//, ''),

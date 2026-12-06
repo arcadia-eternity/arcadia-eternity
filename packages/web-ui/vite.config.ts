@@ -53,6 +53,7 @@ export default defineConfig(async ({ mode }): Promise<UserConfig> => {
     base: process.env.VITE_STATIC_MODE === '1' ? './' : '/',
     define: {
       __BASE_BATTLE_UI__: JSON.stringify(battleUi),
+      __HAS_BASE_SKINS__: webContent.has('environment/skins.json'),
       __RUFFLE_RUNTIME_SHA256__: JSON.stringify(ruffleRuntimeHashes()),
       'import.meta.env.VITE_PREPARED_ENVIRONMENT': JSON.stringify('1'),
       'import.meta.env.VITE_MIRROR_OFFICIAL_MEDIA': JSON.stringify(environmentProject ? '0' : '1'),
@@ -78,9 +79,20 @@ export default defineConfig(async ({ mode }): Promise<UserConfig> => {
         },
       },
     },
+    worker: { format: 'es' },
     optimizeDeps: {
-      include: ['element-plus/es', ...elementPlusStyles],
-      exclude: ['seer2-pet-animator'],
+      include: [
+        'element-plus/es',
+        ...elementPlusStyles,
+        '@esotericsoftware/spine-core',
+        '@seer-pet-anim/spine-bundle',
+        '@seer-pet-anim/spine-bundle/parse',
+        '@seer-pet-anim/spine-renderer',
+        '@seer-pet-anim/swf-bundle',
+        '@seer-pet-anim/swf-bundle/parse',
+        '@seer-pet-anim/swf-renderer',
+      ],
+      exclude: ['seer2-pet-animator', 'wasm-webp'],
     },
     build: {
       rolldownOptions: {
@@ -161,6 +173,16 @@ export default defineConfig(async ({ mode }): Promise<UserConfig> => {
       }),
       viteStaticCopy({
         targets: [
+          {
+            src: 'node_modules/@esotericsoftware/spine-core/LICENSE',
+            dest: 'licenses',
+            rename: { stripBase: true, name: 'spine-runtimes.txt' },
+          },
+          {
+            src: 'node_modules/@seer-pet-anim/spine-renderer/LICENSE',
+            dest: 'licenses',
+            rename: { stripBase: true, name: 'seer-pet-anim.txt' },
+          },
           ...mediaTargets.map(target => ({
             ...target,
             src: normalizePath(target.src),

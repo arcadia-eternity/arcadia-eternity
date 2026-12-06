@@ -12,6 +12,12 @@ type Command = {
 
 const commands: Command[] = [
   {
+    name: 'skin',
+    arguments: '<init|check|build> [directory]',
+    target: 'sdk',
+    description: 'Create a skin project or build skins for a content package or environment.',
+  },
+  {
     name: 'commands',
     arguments: '--json',
     target: 'sdk',
@@ -58,8 +64,7 @@ const commands: Command[] = [
     name: 'pack',
     arguments: '[--release]',
     target: 'project',
-    description:
-      'Build a content pack or environment archive. --release verifies the release archive in a clean consumer.',
+    description: 'Build a content, skin or environment archive. --release verifies the release archive.',
   },
   {
     name: 'setup',

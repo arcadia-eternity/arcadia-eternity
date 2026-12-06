@@ -1,3 +1,5 @@
+import { linkEnvironmentSkins, registerEnvironmentSkins } from './skins'
+import type { PreparedPersonalEnvironment } from './personalEnvironment'
 import { acquireBrowserEnvironment, listBrowserEnvironments } from './browserWorkshopLibrary'
 import type { ManagedEnvironmentInstallation } from '@arcadia-eternity/protocol'
 import { localMediaScope, registerMediaEnvironment } from './mediaLoader'
@@ -51,16 +53,24 @@ export async function acquireLocalContent(environmentId?: string, refresh = fals
   if (!api.prepareLocalContent || !api.releaseLocalContent) throw new Error('本地内容服务不可用，请重启客户端')
   const result = await api.prepareLocalContent(environmentId)
   let runtime: ReturnType<NonNullable<typeof api.readLocalRuntime>> | undefined
+  let releaseSkins: (() => void) | undefined
   let releaseMedia: (() => void) | undefined
   let released = false
   const release = async () => {
     if (released) return
     released = true
+    releaseSkins?.()
     releaseMedia?.()
     await api.releaseLocalContent!(result.token)
   }
   try {
     validateEnvironmentContent(result.content)
+    if (result.skins?.length)
+      releaseSkins = registerEnvironmentSkins(
+        result.content,
+        result.environmentName ?? result.environmentId ?? '本地',
+        result.skins,
+      )
     releaseMedia = registerMediaEnvironment(
       result.content,
       localMediaScope(
@@ -96,6 +106,40 @@ export async function acquireLocalContent(environmentId?: string, refresh = fals
     await release()
     throw error
   }
+}
+
+/** Only the local lease owns the skin URLs. The portable bundle stays independent of them. */
+export async function attachRoomSkins(
+  prepared: PreparedPersonalEnvironment,
+  signal: AbortSignal,
+  environmentId?: string,
+) {
+  const version = prepared.share?.installationVersion
+  if (!version || signal.aborted) return
+  // The room picker also lists browser installations inside Electron.
+  const acquire = environmentId?.startsWith('workshop:') ? acquireBrowserEnvironment : acquireLocalContent
+  const local = await (environmentId ? acquire(environmentId) : acquireLocalContentVersion(version)).catch(
+    () => undefined,
+  )
+  if (!local) return
+  const unlink =
+    !signal.aborted && local.environmentVersion === version && linkEnvironmentSkins(local.content, prepared.content)
+  if (!unlink) {
+    await local.release().catch(console.error)
+    return
+  }
+  const release = prepared.release
+  let released = false
+  const dispose = () => {
+    if (released) return
+    released = true
+    signal.removeEventListener('abort', dispose)
+    unlink()
+    void local.release().catch(console.error)
+    release()
+  }
+  prepared.release = dispose
+  signal.addEventListener('abort', dispose, { once: true })
 }
 
 /** Resolve by version across installations, then verify the capture in case the installation changed. */

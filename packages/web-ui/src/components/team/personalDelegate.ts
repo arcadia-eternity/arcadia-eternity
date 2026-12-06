@@ -135,8 +135,8 @@ export function usePersonalTeamEditor(creationOrigin: () => PetOrigin | undefine
       if (!stale.value && !affected.value.length && dirty.value) commit()
     },
     originFor: pet => pet.origin ?? storage.storage.find(owned => owned.id === pet.id)?.origin,
-    createPet() {
-      const pet = createTeamPet()
+    createPet(species) {
+      const pet = createTeamPet(species)
       const origin = creationOrigin()
       return pet && origin ? { ...pet, origin } : pet
     },

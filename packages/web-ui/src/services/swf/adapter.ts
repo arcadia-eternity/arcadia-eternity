@@ -1,4 +1,4 @@
-import { validateSwfFile } from '../../../shared/media-formats.mjs'
+import { validateSwfFile } from '@arcadia-eternity/schema'
 import { readSwfRuntime } from './assets'
 import playerDocument from '../../../public/swf-player.html?raw'
 import {
@@ -283,7 +283,7 @@ export function createSwfPlayer(element: HTMLElement, onEvent: SwfEventHandler):
       }
       return ready
     },
-    async setState(state: string, effect?: ArrayBuffer) {
+    async setState(state: string, effect?: ArrayBuffer, clip?: string) {
       if (disposed || !SWF_STATES.includes(state as (typeof SWF_STATES)[number]))
         throw new Error('Invalid animation state')
       // An invalid optional VFX is dropped; the attack itself still plays.
@@ -294,7 +294,7 @@ export function createSwfPlayer(element: HTMLElement, onEvent: SwfEventHandler):
         )
       if (disposed) throw new Error('Playback disposed')
       current = state
-      send({ ...command({ type: 'play' }), state, ...(effect && { effect }) } as SwfCommand)
+      send({ ...command({ type: 'play' }), state, ...(clip && { clip }), ...(effect && { effect }) } as SwfCommand)
     },
     getState: () => current,
     configure(bounds: SwfBounds) {

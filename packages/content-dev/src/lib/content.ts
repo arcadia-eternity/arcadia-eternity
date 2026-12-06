@@ -1,4 +1,4 @@
-import { readFile, readdir } from 'node:fs/promises'
+import { lstat, readFile, readdir } from 'node:fs/promises'
 import { extname, join, relative } from 'node:path'
 import type { Dirent } from 'node:fs'
 import YAML from 'yaml'
@@ -20,7 +20,7 @@ const contentKinds = [
   'ruleSets',
   'matchupTables',
 ] as const
-const sourceKinds = [...contentKinds, 'presentations', 'resources'] as const
+const sourceKinds = [...contentKinds, 'presentations', 'resources', 'skins'] as const
 
 type SourceKind = (typeof sourceKinds)[number]
 
@@ -74,8 +74,32 @@ export async function readContentSources(root: string): Promise<ContentSource[]>
     )
       throw new Error(`Unknown content directory: data/${entry.name}`)
   }
+  return readSources(root, sourceKinds, base)
+}
+
+export async function readSkinSources(root: string) {
+  return readPresentationSources(root, 'skins')
+}
+
+export async function readResourceSources(root: string) {
+  return readPresentationSources(root, 'resources')
+}
+
+async function readPresentationSources(root: string, kind: 'resources' | 'skins') {
+  for (const name of ['data', 'data/' + kind]) {
+    const stat = await lstat(join(root, name)).catch((error: NodeJS.ErrnoException) => {
+      if (error.code !== 'ENOENT') throw error
+    })
+    if (!stat) return []
+    if (!stat.isDirectory()) throw Error('Expected an ordinary directory: ' + name)
+  }
+  return readSources(root, [kind])
+}
+
+async function readSources(root: string, kinds: readonly SourceKind[], base?: { data?: Record<string, unknown> }) {
+  const directory = join(root, 'data')
   const sources: ContentSource[] = []
-  for (const kind of sourceKinds) {
+  for (const kind of kinds) {
     const ids = new Map<string, string>()
     const baseFiles =
       base && (contentKinds as readonly string[]).includes(kind)
@@ -83,6 +107,7 @@ export async function readContentSources(root: string): Promise<ContentSource[]>
         : undefined
     for (const file of baseFiles ?? (await filesIn(join(directory, kind)))) {
       const name = relative(root, file)
+      if (kind === 'skins' && extname(file) === '.json') throw Error('Use YAML for skin declarations: ' + name)
       const text = await readFile(file, 'utf8')
       let document: Document | undefined, value: unknown
       try {

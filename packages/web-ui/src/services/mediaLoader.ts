@@ -5,11 +5,12 @@ import { getServerContentText } from '@/i18n/serverContent'
 import { officialAssetUrl } from '@/utils/officialAssetUrl'
 import { hasOwnedResource, readResourceBytes, ResourceSizeError, RESOURCE_MAX_BYTES } from './resourceTransport'
 import { SharedReads } from './sharedRead'
-import { inspectMedia, mediaLimits, type MediaKind } from '../../shared/media-formats.mjs'
+import { inspectMedia, mediaLimits, type MediaKind } from '@arcadia-eternity/schema'
 import { readSwfContainer } from './swf/assets'
 import { fetchPriority, type MediaPriority } from './mediaPriority'
 
 import {
+  resolvePackageMedia,
   localMediaFiles,
   registeredMediaEnvironment,
   registerMediaEnvironment,
@@ -217,9 +218,12 @@ function mediaLease(url: string, digest?: string) {
 }
 
 export async function ensureMediaCached(url: string, options: MediaReadOptions, warm = false) {
-  const environment = options.environment ?? mediaEnvironment()
-  const { scope } = environment
+  const source = resolvePackageMedia(url, options.environment ?? mediaEnvironment())
+  const environment = source.environment
+  url = source.url
   const digest = mediaDigest(environment, url)
+  // An explicit environment download owns its pinned assets, including independently scoped skins.
+  const scope = (options.requireSave && digest && options.environment?.scope) || environment.scope
   const lease = mediaLease(url, digest)
   const live = lease?.() ?? true
   const limit = mediaLimit(options.maxBytes, options.kind)
@@ -244,12 +248,16 @@ export async function ensureMediaCached(url: string, options: MediaReadOptions, 
   options.signal?.throwIfAborted()
   if (lease && live && !lease()) throw new Error('本地资源已释放')
   if (present && !warm && !clearing.has(scope)) return 'cached' as const
-  await warmMedia(url, { ...options, environment }, present === false)
+  await warmMedia(url, { ...options, environment }, present === false, scope)
 }
 
 // Returns verified bytes already held in memory, without waiting for storage or the network.
 export function peekMediaBytes(url: string, kind: MediaKind, environment = mediaEnvironment()) {
-  if (mediaLease(url, mediaDigest(environment, url))) return
+  const source = resolvePackageMedia(url, environment)
+  url = source.url
+  environment = source.environment
+  const lease = mediaLease(url, mediaDigest(environment, url))
+  if (lease && (!url.startsWith('blob:') || !lease())) return
   const hash = mediaDigest(environment, url) ?? aliases.get(JSON.stringify([environment.scope, url]))
   const bytes = hash ? memory.get(hash) : undefined
   if (!bytes || bytes.byteLength > mediaLimits[kind]) return
@@ -265,10 +273,17 @@ export async function readMediaBytes(url: string, options?: MediaReadOptions) {
   return (await warmMedia(url, options)).bytes.slice()
 }
 
-export async function warmMedia(url: string, options: MediaReadOptions = {}, missingFromStore = false) {
-  const environment = options.environment ?? mediaEnvironment()
+export async function warmMedia(
+  url: string,
+  options: MediaReadOptions = {},
+  missingFromStore = false,
+  saveScope?: string,
+) {
+  const source = resolvePackageMedia(url, options.environment ?? mediaEnvironment())
+  const environment = source.environment
+  url = source.url
   const content = await acquireMediaBytes(url, { ...options, environment }, !options.background)
-  const { scope } = environment
+  const scope = saveScope ?? environment.scope
   const declaredHash = mediaDigest(environment, url)
   if (!canPersistMedia(environment, url, declaredHash)) return content
   const pinned = !!declaredHash
@@ -448,7 +463,15 @@ function acquireDraftBytes(source: DraftMediaSource, kind: MediaKind, signal: Ab
     .join(signal)
 }
 
-type MediaSource = string | DraftMediaSource
+export type MediaSource = string | DraftMediaSource
+
+export async function readAnimationBytes(source: MediaSource, kind: 'swf' | 'unity', signal: AbortSignal) {
+  if (typeof source === 'string') return (await readMediaBytes(source, { kind, signal, priority: 'deferred' })).buffer
+  const bytes = await acquireDraftBytes(source, kind, signal)
+  signal.throwIfAborted()
+  inspectOwnedMedia(kind, bytes)
+  return bytes.slice().buffer
+}
 export function loadMedia(
   kind: 'swf',
   source: MediaSource,

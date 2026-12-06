@@ -1,4 +1,6 @@
 import {
+  type BattleState,
+  type PlayerSelection,
   EnvironmentRulesSchema,
   resolveEnvironmentBattleOptions,
   resolveSkillParameters,
@@ -78,7 +80,10 @@ it('lets the host keep a spectator seat, start two ready players and watch their
   })
   await success(a, 'joinPrivateRoom', room)
   await success(b, 'joinPrivateRoom', room)
-  await success(a, 'togglePrivateRoomReady', { team: team(0) })
+  const styled = team(0)
+  const skinId = '@arcadia-eternity/data-pack-base#seer2-2-1'
+  styled[0] = { ...styled[0], species: 'pet_didilan', skinId }
+  await success(a, 'togglePrivateRoomReady', { team: styled })
   expect(await ack(owner, 'startPrivateRoomBattle', {})).toMatchObject({ code: 'PLAYERS_NOT_READY' })
   await success(b, 'togglePrivateRoomReady', { team: team(1) })
   expect(await current(owner)).toMatchObject({ config: { hostPlayerId: hostId }, status: 'ready' })
@@ -87,8 +92,51 @@ it('lets the host keep a spectator seat, start two ready players and watch their
   await success(owner, 'joinSpectateBattle', { battleRoomId: battle.battleRoomId })
   await success(a, 'ready')
   await success(b, 'ready')
-  expect(await success(owner, 'getState')).toMatchObject({ players: expect.any(Array) })
+  expect(await success(owner, 'getState')).toMatchObject({
+    players: expect.arrayContaining([
+      expect.objectContaining({ team: [expect.objectContaining({ speciesID: 'pet_didilan', skinId })] }),
+    ]),
+  })
   expect(await ack(owner, 'getAvailableSelection')).toMatchObject({ code: 'NOT_BATTLE_PLAYER' })
+}, 30000)
+
+it('keeps the original skin owner visible to both players and spectators through a server transformation', async () => {
+  const app = await boot()
+  const [owner, a, b] = await Promise.all(['owner', 'a', 'b'].map(name => connect(app, name)))
+  const room = await createRoom(owner)
+  await success(owner, 'switchToSpectator')
+  const skinId = '@arcadia-eternity/data-pack-base#seer2-496-955'
+  for (const socket of [a, b]) {
+    await success(socket, 'joinPrivateRoom', room)
+    const pet = { ...team()[0], species: 'pet_sadan', level: 100, skills: ['skill_mingwangmieshi'], skinId }
+    await success(socket, 'togglePrivateRoomReady', { team: [pet] })
+  }
+  const battle = await success<{ battleRoomId: string }>(owner, 'startPrivateRoomBattle', {})
+  await success(owner, 'joinSpectateBattle', battle)
+  await success(a, 'ready')
+  await success(b, 'ready')
+  // With only the climax equipped, both players pass until they have enough rage.
+  for (let i = 0; i < 10; i++) {
+    const { currentTurn } = await success<BattleState>(owner, 'getState')
+    let cast = false
+    for (const socket of [a, b]) {
+      const choices = await success<PlayerSelection[]>(socket, 'getAvailableSelection')
+      const action = choices.find(choice => choice.type === 'use-skill' || choice.type === 'do-nothing')!
+      cast ||= action.type === 'use-skill'
+      await success(socket, 'submitPlayerSelection', {
+        ...action,
+        requestId: action.player + '-' + i,
+        expectedTurn: currentTurn,
+      })
+    }
+    if (cast) break
+  }
+  for (const socket of [a, b, owner]) {
+    const { players } = await success<BattleState>(socket, 'getState')
+    expect(players.flatMap(player => player.team)).toContainEqual(
+      expect.objectContaining({ speciesID: 'pet_baozousadan', originalSpeciesID: 'pet_sadan', skinId }),
+    )
+  }
 }, 30000)
 
 it('runs a published official environment in P2P when the clients accept its peer revision', async () => {

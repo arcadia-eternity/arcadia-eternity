@@ -1,3 +1,4 @@
+import { checkOpponentSkin, installOpponentSkin, selectUninstalledSkin } from './helpers/online-skin'
 import { expect, test, type Page, type WebSocketRoute } from 'playwright/test'
 import { prepareLocalBattle } from './helpers/local-battle-fixture'
 
@@ -82,11 +83,13 @@ async function identity(page: Page): Promise<{ profileId?: string; sessionId?: s
 test('two tabs with the same local UID obtain separate server seats and enter a server battle', async ({ browser }) => {
   const hostContext = await browser.newContext()
   const guestContext = await browser.newContext()
+  await selectUninstalledSkin(hostContext)
   try {
     const host = await hostContext.newPage()
     const guest = await guestContext.newPage()
     await openLobby(host, 'Host')
     await openLobby(guest, 'Guest')
+    await installOpponentSkin(guest)
     const hostIdentity = await identity(host)
     const guestIdentity = await identity(guest)
     expect(hostIdentity.profileId).toBe('same-local-profile')
@@ -139,6 +142,7 @@ test('two tabs with the same local UID obtain separate server seats and enter a 
     await expect.poll(() => identity(guest), { timeout: 30_000 }).toEqual(beforeReload)
     await expect.poll(() => guest.url(), { timeout: 30_000 }).toMatch(/\/battle\?.*privateRoom=true/)
     await expect(guest.getByRole('button', { name: '战斗', exact: true })).toBeVisible({ timeout: 45_000 })
+    await checkOpponentSkin(host, guest)
   } finally {
     await hostContext.close()
     await guestContext.close()
