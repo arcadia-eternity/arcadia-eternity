@@ -1,5 +1,13 @@
 # Changelog
 
+## [6.10.2](https://github.com/arcadia-eternity/arcadia-eternity/compare/arcadia-eternity-v6.10.1...arcadia-eternity-v6.10.2) (2026-12-06)
+
+
+### 🐛 Bug Fixes
+
+* **base:** restore mark icons and descriptions and remove unused marks ([997526c](https://github.com/arcadia-eternity/arcadia-eternity/commit/997526c04524dd43ad971315ea309595d2073fca))
+* **base:** share abnormal immunity for 使命之火 and extend it with 针灸纹章 ([b77152d](https://github.com/arcadia-eternity/arcadia-eternity/commit/b77152d03ff050e6a0b7e44515546c272ea62651))
+
 ## [6.10.1](https://github.com/arcadia-eternity/arcadia-eternity/compare/arcadia-eternity-v6.10.0...arcadia-eternity-v6.10.1) (2026-12-06)
 
 
