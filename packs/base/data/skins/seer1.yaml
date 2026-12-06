@@ -25,6 +25,8 @@
     renderer: flash-timeline
     source: seer1:battle:70
     fallback: seer1:portrait:70
+  actions:
+    必杀: attack1
 - id: seer1-90-9999
   species: pet_leiyi
   name: 赛尔号1 · 生翼雷伊
@@ -34,6 +36,8 @@
     renderer: flash-timeline
     source: seer1:battle:9999
     fallback: seer1:portrait:70
+  actions:
+    必杀: attack1
 - id: seer1-90-2394
   species: pet_leiyi
   name: 赛尔号1 · 雷神雷伊
@@ -52,6 +56,57 @@
     renderer: flash-timeline
     source: seer1:battle:2887
     fallback: seer1:portrait:2887
+- id: seer1-90-4757
+  species: pet_leiyi
+  name: 赛尔号1 · 神裁·雷伊
+  icon: seer1:icon:4757
+  portrait: seer1:portrait:4757
+  battle:
+    renderer: unity-mesh
+    source: seer1:battle:4757
+    fallback: seer1:portrait:4757
+- id: seer1-90-4765
+  species: pet_leiyi
+  name: 赛尔号1 · 怒雷神裁·雷伊
+  icon: seer1:icon:4765
+  portrait: seer1:portrait:4765
+  battle:
+    renderer: unity-mesh
+    source: seer1:battle:4765
+    fallback: seer1:portrait:4765
+  actions:
+    必杀: moves_37908
+- id: seer1-90-4946
+  species: pet_leiyi
+  name: 赛尔号1 · 万霆神律·雷伊
+  icon: seer1:icon:4946
+  portrait: seer1:portrait:4946
+  battle:
+    renderer: unity-mesh
+    source: seer1:battle:4946
+    fallback: seer1:portrait:4946
+- id: seer1-90-1400726
+  species: pet_leiyi
+  name: 赛尔号1 · 宿命的对决·雷伊（怒雷神裁）
+  icon: seer1:icon:1400726
+  portrait: seer1:portrait:1400726
+  battle:
+    renderer: unity-mesh
+    source: seer1:battle:1400726
+    fallback: seer1:portrait:1400726
+  actions:
+    必杀: moves_37908
+- id: seer1-90-1400875
+  species: pet_leiyi
+  name: 赛尔号1 · 宿命的对决·雷伊（万霆神律）
+  icon: seer1:icon:1400726
+  portrait: seer1:portrait:1400726
+  battle:
+    renderer: unity-mesh
+    source: seer1:battle:1400875
+    fallback: seer1:portrait:1400726
+  actions:
+    必杀: moves_38538
 - id: seer1-178-1069
   species: pet_mika
   name: 赛尔号1 · 米咔
@@ -61,3 +116,5 @@
     renderer: flash-timeline
     source: seer1:battle:1069
     fallback: seer1:portrait:1069
+  actions:
+    必杀: attack1

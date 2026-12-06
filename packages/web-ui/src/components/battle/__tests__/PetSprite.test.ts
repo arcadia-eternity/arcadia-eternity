@@ -1,4 +1,9 @@
 import { flushPromises, mount } from '@vue/test-utils'
+import { readFileSync } from 'node:fs'
+import { resolve } from 'node:path'
+import { sha256Hex } from '@arcadia-eternity/const'
+import { SkinReleaseSchema } from '@arcadia-eternity/schema'
+import { prepareSkins } from '@/services/skins'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import PetSprite from '../PetSprite.vue'
 import { setServerContentText } from '@/i18n/serverContent'
@@ -43,6 +48,57 @@ afterEach(() => {
   setServerContentText(null)
   vi.unstubAllGlobals()
 })
+describe('official Seer 1 skins', () => {
+  const pack = SkinReleaseSchema.parse(
+    JSON.parse(readFileSync(resolve(import.meta.dirname, '../../../../../../packs/base/skins.json'), 'utf8')),
+  )
+
+  it.each(['seer1-90-70', 'seer1-90-9999', 'seer1-178-1069'])(
+    'plays the extra attack for %s only on climax',
+    async id => {
+      const { actions, battle } = pack.skins.find(row => row.id === id)!
+      const sprite = mount(PetSprite, { props: { presentation: { actions, battle } } })
+      await flushPromises()
+      pending.resolve?.(['待机', '物理攻击'])
+      await sprite.vm.movieReady
+      expect(sprite.vm.availableState).toContain('必杀')
+      const player = vi.mocked(createSwfPlayer).mock.results[0]!.value
+      type State = Parameters<typeof sprite.vm.setState>[0]
+      await sprite.vm.setState('必杀' as State)
+      expect(player.setState).toHaveBeenCalledWith('必杀', undefined, 'attack1')
+      await sprite.vm.setState('物理攻击' as State)
+      expect(player.setState).toHaveBeenLastCalledWith('物理攻击', undefined, undefined)
+      sprite.unmount()
+    },
+  )
+
+  it('faces the opponent with a Seer 1 portrait and restores the default facing on fallback', async () => {
+    const png = new Uint8Array(24)
+    png.set([137, 80, 78, 71, 13, 10, 26, 10])
+    png.set([73, 72, 68, 82], 12)
+    png[19] = png[23] = 1
+    vi.mocked(readResourceBytes).mockResolvedValueOnce(png)
+    const fixture = structuredClone(pack)
+    fixture.resources.find(row => row.id === 'seer1:portrait:70')!.sha256 = sha256Hex(png)
+    const installation = prepareSkins({ pack: fixture, urls: {} }, 'test')
+    const skin = installation.skins.find(row => row.id === 'seer1-90-9999')!
+    const sprite = mount(PetSprite, { props: { presentation: { portrait: unknownPet }, skin, imageOnly: true } })
+    try {
+      await flushPromises()
+      expect(sprite.get('img').element.style.transform).toBe('scaleX(-1)')
+      await sprite.setProps({ reverse: true })
+      expect(sprite.get('.battle-pet-fallback').classes()).toContain('battle-pet-fallback--reverse')
+      expect(sprite.get('img').element.style.transform).toBe('scaleX(-1)')
+      await sprite.get('img').trigger('error')
+      expect(sprite.get('img').attributes('src')).toBe(unknownPet)
+      expect(sprite.get('img').element.style.transform).toBe('')
+    } finally {
+      sprite.unmount()
+      installation.release()
+    }
+  })
+})
+
 describe('isolated PetSprite readiness', () => {
   it('accepts a per-skill clip even when the movie lacks that category', async () => {
     const skin = {

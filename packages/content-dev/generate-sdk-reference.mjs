@@ -23,6 +23,7 @@ export function generateSdkReference(ts, dependencyAnchor) {
       '@arcadia-eternity/battle/*': [resolve(packages, 'battle/*')],
       '@arcadia-eternity/const': [resolve(packages, 'const/index.ts')],
       '@arcadia-eternity/interface': [resolve(packages, 'interface/index.ts')],
+      '@arcadia-eternity/schema': [resolve(packages, 'schema/index.ts')],
     },
   }
   const host = ts.createCompilerHost(options)
@@ -30,7 +31,12 @@ export function generateSdkReference(ts, dependencyAnchor) {
   host.resolveModuleNames = (names, containing) =>
     names.map(name => {
       const lookup = from => ts.resolveModuleName(name, from, options, host, cache).resolvedModule
-      return lookup(containing) ?? (name.startsWith('.') ? undefined : lookup(dependencyAnchor))
+      const resolved = lookup(containing) ?? (name.startsWith('.') ? undefined : lookup(dependencyAnchor))
+      // An unresolved type can silently remove members from the generated reference.
+      if (!resolved && !containing.includes('/node_modules/')) {
+        throw Error(`Cannot resolve ${name} imported by ${relative(packages, containing)}`)
+      }
+      return resolved
     })
   const program = ts.createProgram([entry], options, host)
   const checker = program.getTypeChecker()

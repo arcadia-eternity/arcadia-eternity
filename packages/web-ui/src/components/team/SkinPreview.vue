@@ -2,7 +2,7 @@
 import { computed, ref, watch } from 'vue'
 import { useElementSize } from '@vueuse/core'
 import type { SpeciesSchemaType } from '@arcadia-eternity/schema'
-import { resolveSpeciesPortraitUrl, resolveSpeciesSpriteAsset } from '@/utils/resourceResolver'
+import { portraitStyle, resolveSpeciesPortraitUrl, resolveSpeciesSpriteAsset } from '@/utils/resourceResolver'
 import { useTranslation } from 'i18next-vue'
 import { useGameDataStore } from '@/stores/gameData'
 import { installedSkins, skinForForm, type InstalledSkin } from '@/services/skins'
@@ -67,7 +67,7 @@ watch([species, appearance], () => {
       <div v-if="model" class="scene" :style="{ transform: 'scale(' + zoom + ')' }">
         <PetSprite ref="sprite" :presentation="original" :skin="appearance" preview />
       </div>
-      <ResourceImage v-else :src="portrait" alt="精灵立绘" @error="broken = true" />
+      <ResourceImage v-else :src="portrait" :style="portraitStyle(portrait)" alt="精灵立绘" @error="broken = true" />
     </div>
     <div v-if="model" class="flex flex-wrap gap-1 justify-center">
       <el-button v-for="state in sprite?.availableState" :key="state" size="small" @click="sprite?.setState(state)">{{

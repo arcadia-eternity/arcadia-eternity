@@ -4,7 +4,7 @@ export const mediaLimits: Readonly<Record<MediaKind, number>> = Object.freeze({
   image: 64 * 1024 * 1024,
   audio: 16 * 1024 * 1024,
   swf: 16 * 1024 * 1024,
-  unity: 16 * 1024 * 1024,
+  unity: 32 * 1024 * 1024,
 })
 const maxExpandedSwf = 64 * 1024 * 1024
 const pngSignature = [137, 80, 78, 71, 13, 10, 26, 10]
