@@ -1,4 +1,5 @@
-import { selectedSkin, showSkins } from './skins'
+import { selectedSkin, showSkins, skinsForCatalog } from './skins'
+import { resolvePackageMedia } from './mediaRegistry'
 import { officialAssetUrl } from '@/utils/officialAssetUrl'
 import {
   battleMediaKinds,
@@ -45,7 +46,13 @@ export function allEnvironmentAssets(content: MediaCatalog, environment: MediaEn
   const presentations = [content.species, content.skills, content.marks].flatMap(rows =>
     rows.flatMap(row => presentationAssets(row)),
   )
-  return [...presentations, ...declared]
+  const species = new Set<string>(content.species.map(row => row.id))
+  const skins = skinsForCatalog(content).flatMap(pack =>
+    pack.skins.flatMap(skin =>
+      species.has(skin.species) ? presentationAssets({ id: skin.key, name: skin.name, presentation: skin }) : [],
+    ),
+  )
+  return [...presentations, ...declared, ...skins]
 }
 
 export async function preloadMedia(
@@ -71,11 +78,15 @@ export async function preloadMedia(
   const unique = new Map<string, Asset>()
   const typeConflicts = new Set<string>()
   for (const item of assets) {
-    if (save && !canPersistMedia(environment, item.url)) continue
-    const previous = unique.get(item.url)
-    if (!previous) unique.set(item.url, { ...item })
+    const source = resolvePackageMedia(item.url, environment)
+    if (save && !canPersistMedia(source.environment, source.url)) continue
+    // A skin may reference a default asset through its own scoped URL.
+    const pin = source.environment.hashes.get(source.url)
+    const key = pin ? JSON.stringify([source.url, pin]) : item.url
+    const previous = unique.get(key)
+    if (!previous) unique.set(key, { ...item })
     else {
-      if (previous.kind && item.kind && previous.kind !== item.kind) typeConflicts.add(item.url)
+      if (previous.kind && item.kind && previous.kind !== item.kind) typeConflicts.add(previous.url)
       previous.kind ??= item.kind
       if (item.limit !== undefined) previous.limit = Math.min(previous.limit ?? item.limit, item.limit)
     }
@@ -258,7 +269,7 @@ export function createMediaPreloader(label: string, scope: 'team' | 'environment
       const environment = mediaEnvironment(content)
       const full = scope === 'environment'
       const key = full
-        ? ''
+        ? JSON.stringify(skinsForCatalog(content).map(pack => pack.scope))
         : JSON.stringify([
             pets,
             showSkins.value,

@@ -78,7 +78,10 @@ it('lets the host keep a spectator seat, start two ready players and watch their
   })
   await success(a, 'joinPrivateRoom', room)
   await success(b, 'joinPrivateRoom', room)
-  await success(a, 'togglePrivateRoomReady', { team: team(0) })
+  const styled = team(0)
+  const skinId = '@arcadia-eternity/data-pack-base#seer2-2-1'
+  styled[0] = { ...styled[0], species: 'pet_didilan', skinId }
+  await success(a, 'togglePrivateRoomReady', { team: styled })
   expect(await ack(owner, 'startPrivateRoomBattle', {})).toMatchObject({ code: 'PLAYERS_NOT_READY' })
   await success(b, 'togglePrivateRoomReady', { team: team(1) })
   expect(await current(owner)).toMatchObject({ config: { hostPlayerId: hostId }, status: 'ready' })
@@ -87,7 +90,11 @@ it('lets the host keep a spectator seat, start two ready players and watch their
   await success(owner, 'joinSpectateBattle', { battleRoomId: battle.battleRoomId })
   await success(a, 'ready')
   await success(b, 'ready')
-  expect(await success(owner, 'getState')).toMatchObject({ players: expect.any(Array) })
+  expect(await success(owner, 'getState')).toMatchObject({
+    players: expect.arrayContaining([
+      expect.objectContaining({ team: [expect.objectContaining({ speciesID: 'pet_didilan', skinId })] }),
+    ]),
+  })
   expect(await ack(owner, 'getAvailableSelection')).toMatchObject({ code: 'NOT_BATTLE_PLAYER' })
 }, 30000)
 

@@ -2,9 +2,10 @@ import { readFile, mkdir, lstat, realpath, writeFile } from 'node:fs/promises'
 import { Readable } from 'node:stream'
 import { readJson } from './workspace-materials.ts'
 import { tarFileMap } from './managed-sources.ts'
-import { join, resolve } from 'node:path'
+import YAML from 'yaml'
+import { join, relative, resolve } from 'node:path'
 import { buildResource } from './lib/presentation.ts'
-import { readResourceSources, type ContentSource } from './lib/content.ts'
+import { readSkinSources, readResourceSources, type ContentSource } from './lib/content.ts'
 import { withSourceLock } from './source-lock.ts'
 import writeAtomic from 'write-file-atomic'
 import {
@@ -19,7 +20,13 @@ import {
 } from '@arcadia-eternity/schema'
 import { sha256Hex } from '@arcadia-eternity/const'
 
-export async function readSkinSource(root: string) {
+export async function readSkinSource(root: string, sources?: ContentSource[]) {
+  const files = sources?.filter(source => source.kind === 'skins') ?? (await readSkinSources(root))
+  if (files.length) {
+    const skins = files.flatMap(file => file.records)
+    const revision = sha256Hex(JSON.stringify(files.map(file => [relative(root, file.file), file.text])))
+    return { source: { skins }, revision }
+  }
   const path = join(root, 'skins.source.json')
   const stat = await lstat(path)
   if (!stat.isFile() || stat.size > limit) throw Error('Invalid skins.source.json')
@@ -28,15 +35,18 @@ export async function readSkinSource(root: string) {
 }
 export async function saveSkinSource(root: string, source: unknown, revision: string) {
   const pack = SkinPackageSchema.parse(source)
-  const text = JSON.stringify(pack, null, 2) + '\n'
-  if (Buffer.byteLength(text) > limit) throw Error('Skin source exceeds 32 MiB')
   const directory = await realpath(root)
   return withSourceLock(directory, 'skins.source.json', async () => {
-    if ((await readSkinSource(directory)).revision !== revision)
+    const grouped = await readSkinSources(directory)
+    if (grouped.length > 1) throw Error('Edit grouped skins in their individual data/skins source files')
+    if ((await readSkinSource(directory, grouped)).revision !== revision)
       throw Error('Skin source changed, reload it before saving')
     await compileSkinSource(directory, pack, await readJson(join(directory, 'package.json'), 1024 * 1024))
-    await writeAtomic(join(directory, 'skins.source.json'), text)
-    return sha256Hex(Buffer.from(text))
+    const file = grouped[0]?.file ?? join(directory, 'skins.source.json')
+    const text = grouped.length ? YAML.stringify(pack.skins) : JSON.stringify(pack, null, 2) + '\n'
+    if (Buffer.byteLength(text) > limit) throw Error('Skin source exceeds 32 MiB')
+    await writeAtomic(file, text)
+    return (await readSkinSource(directory)).revision
   })
 }
 export async function validateSkinRelease(
@@ -72,7 +82,7 @@ export async function readStandaloneSkin(bytes: Buffer, name: string, signal: Ab
 }
 
 export async function compileSkinProject(root: string, manifest: Record<string, unknown>, sources?: ContentSource[]) {
-  const { source } = await readSkinSource(root)
+  const { source } = await readSkinSource(root, sources)
   return compileSkinSource(root, SkinPackageSchema.parse(source), manifest, sources)
 }
 
@@ -134,7 +144,8 @@ export async function skinCli(args: string[]) {
       files: ['skins.json', 'assets/**/*'],
     }
     await writeFile(join(root, 'package.json'), JSON.stringify(manifest, null, 2) + '\n', { flag: 'wx' })
-    await writeFile(join(root, 'skins.source.json'), JSON.stringify(pack, null, 2) + '\n', { flag: 'wx' })
+    await mkdir(join(root, 'data/skins'))
+    await writeFile(join(root, 'data/skins/main.yaml'), YAML.stringify(pack.skins), { flag: 'wx' })
   }
   console.log(JSON.stringify(await buildSkinProject(root, op === 'build')))
 }

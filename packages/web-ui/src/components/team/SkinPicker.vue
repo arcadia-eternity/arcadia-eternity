@@ -19,6 +19,7 @@ const selected = computed(() => options.value.find(skin => skin.key === props.pe
       <h3>外观</h3>
       <el-switch v-model="showSkins" active-text="对战显示自定义皮肤" />
     </header>
+    <slot />
     <el-alert v-if="skinError" :title="skinError" type="warning" />
     <el-alert v-if="pet.skinId && !selected" :title="'未安装 · ' + pet.skinId" type="warning" :closable="false" />
     <SkinPreview :species="species" :skin="selected" />

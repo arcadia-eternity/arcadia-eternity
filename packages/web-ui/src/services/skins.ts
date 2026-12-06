@@ -1,5 +1,6 @@
 import {
   mapPresentationResources,
+  SKIN_MANIFEST_MAX_BYTES,
   SkinReleaseSchema,
   type SkinRelease,
   type SkinDefinition,
@@ -7,11 +8,12 @@ import {
 import { computed, shallowRef, shallowReactive, toRaw, ref, watch } from 'vue'
 import { registerPackageMedia } from './mediaRegistry'
 import { activeMediaCatalog, localMediaScope } from './mediaLoader'
-import { acquirePackageAssets, publicHttpUrl } from './resourceTransport'
+import { acquirePackageAssets, publicHttpUrl, readResourceBytes } from './resourceTransport'
 import { readLocalData, writeLocalData } from './localStorage'
 
 export type InstalledSkin = SkinDefinition & { key: string; source: string; version: string }
 type Installation = {
+  scope: string
   license: string
   name: string
   version: string
@@ -25,13 +27,16 @@ type Receipt = SkinMaterial & { name: string; origin: string }
 export const showSkins = ref(readLocalData('arcadia.showSkins') !== 'false')
 watch(showSkins, enabled => writeLocalData('arcadia.showSkins', String(enabled)))
 const standalone = shallowRef<Installation[]>([])
+const bundledBase = shallowRef<Installation>()
 const attached = shallowReactive(new WeakMap<object, Installation[]>())
-export const installedSkins = computed(() => {
-  const content = activeMediaCatalog()
+export function skinsForCatalog(content?: object | null) {
   const packs = new Map(standalone.value.map(row => [row.name, row]))
   for (const row of (content && attached.get(toRaw(content))) || []) if (!packs.has(row.name)) packs.set(row.name, row)
+  const base = bundledBase.value
+  if (base && !packs.has(base.name)) packs.set(base.name, base)
   return [...packs.values()]
-})
+}
+export const installedSkins = computed(() => skinsForCatalog(activeMediaCatalog()))
 export type ResolvedSkinMaterial = { pack: SkinRelease; urls: Record<string, string> }
 export function registerEnvironmentSkins(content: object, name: string, materials: ResolvedSkinMaterial[]) {
   const entries: Installation[] = []
@@ -98,7 +103,7 @@ export function prepareSkins(material: SkinMaterial | ResolvedSkinMaterial, orig
       source: pack.name,
       version: pack.version,
     }))
-    return { name: pack.name, version: pack.version, license: pack.license, origin, skins, release }
+    return { name: pack.name, version: pack.version, license: pack.license, scope, origin, skins, release }
   } catch (error) {
     release()
     throw error
@@ -128,24 +133,41 @@ function replace(name: string, next?: Installation) {
   standalone.value = [...standalone.value.filter(pack => pack.name !== name), ...(next ? [next] : [])]
   old?.release()
 }
+async function loadBaseSkins() {
+  if (typeof __HAS_BASE_SKINS__ === 'undefined' || !__HAS_BASE_SKINS__ || bundledBase.value) return
+  const root = new URL(import.meta.env.BASE_URL, location.href)
+  const bytes = await readResourceBytes(new URL('environment/skins.json', root).href, {
+    bundledEnvironment: true,
+    maxBytes: SKIN_MANIFEST_MAX_BYTES,
+  })
+  const pack = SkinReleaseSchema.parse(JSON.parse(new TextDecoder().decode(bytes)))
+  bundledBase.value = { ...prepareSkins({ pack, urls: {} }, '基础包'), bundled: true }
+  if (skinError.value === '无法读取基础包皮肤') skinError.value = ''
+}
 let loading: Promise<void> | undefined
 export function loadSkins() {
-  return (loading ??= transact('readonly', store => store.getAll() as IDBRequest<Receipt[]>)
-    .then(rows => {
-      for (const row of rows) {
-        try {
-          const pack = SkinReleaseSchema.parse(row.pack)
-          if (pack.name !== row.name) throw Error('皮肤包名称不一致')
-          replace(row.name, prepareSkins({ pack, assets: row.assets }, row.origin))
-        } catch {
-          skinError.value = '无法读取皮肤包 ' + row.name
-        }
-      }
-    })
-    .catch(() => {
+  return (loading ??= Promise.all([
+    loadBaseSkins().catch(() => {
       loading = undefined
-      skinError.value = '无法读取本机皮肤库'
-    }))
+      skinError.value = '无法读取基础包皮肤'
+    }),
+    transact('readonly', store => store.getAll() as IDBRequest<Receipt[]>)
+      .then(rows => {
+        for (const row of rows) {
+          try {
+            const pack = SkinReleaseSchema.parse(row.pack)
+            if (pack.name !== row.name) throw Error('皮肤包名称不一致')
+            replace(row.name, prepareSkins({ pack, assets: row.assets }, row.origin))
+          } catch {
+            skinError.value = '无法读取皮肤包 ' + row.name
+          }
+        }
+      })
+      .catch(() => {
+        loading = undefined
+        skinError.value = '无法读取本机皮肤库'
+      }),
+  ]).then(() => {}))
 }
 export async function installSkins(input: SkinMaterial, origin: string) {
   await loadSkins()

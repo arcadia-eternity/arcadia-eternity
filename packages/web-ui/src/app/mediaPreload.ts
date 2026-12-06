@@ -4,6 +4,7 @@ import type { Pinia } from 'pinia'
 import { createMediaPreloader } from '@/services/environmentMedia'
 import { activeMediaCatalog, mediaEnvironment } from '@/services/mediaLoader'
 import { preloadSwfPlayer } from '@/services/swf/assets'
+import { installedSkins } from '@/services/skins'
 import { useGameSettingStore } from '@/stores/gameSetting'
 import { usePetStorageStore } from '@/stores/petStorage'
 
@@ -30,28 +31,26 @@ export function installMediaPreload(app: App, pinia: Pinia) {
     return catalog ? mediaEnvironment(catalog) : null
   })
   const stopEnvironment = watch(
-    environment,
+    [environment, installedSkins],
     () => {
       sweep.update(activeMediaCatalog(), preferredMediaTeam(storage), settings)
     },
     { immediate: true },
   )
   const stopPlayer = watch(
-    () =>
-      settings.battleRenderer !== 'image' &&
-      activeMediaCatalog()?.species.some(
-        row => row.presentation?.battle && battleMediaKinds[row.presentation.battle.renderer] === 'swf',
-      )
-        ? environment.value
-        : null,
+    () => {
+      const catalog = activeMediaCatalog()
+      if (!catalog || settings.battleRenderer === 'image') return
+      const renderers = new Set(catalog.species.map(row => row.presentation?.battle?.renderer))
+      for (const pack of installedSkins.value) for (const skin of pack.skins) renderers.add(skin.battle?.renderer)
+      if ([...renderers].some(renderer => renderer && battleMediaKinds[renderer] === 'swf'))
+        return renderers.has('flash-timeline') ? 'timeline' : 'swf'
+    },
     (enabled, _, cleanup) => {
       if (!enabled) return
       const controller = new AbortController()
       cleanup(() => controller.abort())
-      const timeline = activeMediaCatalog()?.species.some(
-        row => row.presentation?.battle?.renderer === 'flash-timeline',
-      )
-      void preloadSwfPlayer(controller.signal, timeline)
+      void preloadSwfPlayer(controller.signal, enabled === 'timeline')
     },
     { immediate: true },
   )

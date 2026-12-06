@@ -20,7 +20,7 @@ const contentKinds = [
   'ruleSets',
   'matchupTables',
 ] as const
-const sourceKinds = [...contentKinds, 'presentations', 'resources'] as const
+const sourceKinds = [...contentKinds, 'presentations', 'resources', 'skins'] as const
 
 type SourceKind = (typeof sourceKinds)[number]
 
@@ -77,15 +77,23 @@ export async function readContentSources(root: string): Promise<ContentSource[]>
   return readSources(root, sourceKinds, base)
 }
 
+export async function readSkinSources(root: string) {
+  return readPresentationSources(root, 'skins')
+}
+
 export async function readResourceSources(root: string) {
-  for (const name of ['data', 'data/resources']) {
+  return readPresentationSources(root, 'resources')
+}
+
+async function readPresentationSources(root: string, kind: 'resources' | 'skins') {
+  for (const name of ['data', 'data/' + kind]) {
     const stat = await lstat(join(root, name)).catch((error: NodeJS.ErrnoException) => {
       if (error.code !== 'ENOENT') throw error
     })
     if (!stat) return []
     if (!stat.isDirectory()) throw Error('Expected an ordinary directory: ' + name)
   }
-  return readSources(root, ['resources'])
+  return readSources(root, [kind])
 }
 
 async function readSources(root: string, kinds: readonly SourceKind[], base?: { data?: Record<string, unknown> }) {
@@ -99,6 +107,7 @@ async function readSources(root: string, kinds: readonly SourceKind[], base?: { 
         : undefined
     for (const file of baseFiles ?? (await filesIn(join(directory, kind)))) {
       const name = relative(root, file)
+      if (kind === 'skins' && extname(file) === '.json') throw Error('Use YAML for skin declarations: ' + name)
       const text = await readFile(file, 'utf8')
       let document: Document | undefined, value: unknown
       try {

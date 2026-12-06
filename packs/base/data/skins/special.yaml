@@ -1,0 +1,109 @@
+- id: seer2-90-2528
+  species: pet_leiyi
+  name: 圣甲雷鸣
+  icon: seer2:icon:2528
+  portrait: seer2:portrait:2528
+  battle:
+    renderer: seer2-swf
+    source: seer2:battle:2528
+    fallback: seer2:portrait:2528
+- id: seer2-90-630
+  species: pet_leiyi
+  name: 雷煞
+  icon: seer2:icon:630
+  portrait: seer2:portrait:630
+  battle:
+    renderer: seer2-swf
+    source: seer2:battle:630
+    fallback: seer2:portrait:630
+  cry: seer2:cry:630
+- id: seer2-154-369
+  species: pet_azi
+  name: 魔光阿紫
+  icon: seer2:icon:369
+  portrait: seer2:portrait:369
+  battle:
+    renderer: seer2-swf
+    source: seer2:battle:369
+    fallback: seer2:portrait:369
+  cry: petSound:num:154
+- id: seer2-155-370
+  species: pet_zidian
+  name: 魔光紫电
+  icon: seer2:icon:370
+  portrait: seer2:portrait:370
+  battle:
+    renderer: seer2-swf
+    source: seer2:battle:370
+    fallback: seer2:portrait:370
+  cry: petSound:num:155
+- id: seer2-178-694
+  species: pet_mika
+  name: 小丑米咔
+  icon: seer2:icon:694
+  portrait: seer2:portrait:694
+  battle:
+    renderer: seer2-swf
+    source: seer2:battle:694
+    fallback: seer2:portrait:694
+  cry: petSound:num:88
+- id: seer2-178-724
+  species: pet_mika
+  name: 劳动节米咔
+  icon: seer2:icon:724
+  portrait: seer2:portrait:724
+  battle:
+    renderer: seer2-swf
+    source: seer2:battle:724
+    fallback: seer2:portrait:724
+  cry: petSound:num:178
+- id: seer2-178-790
+  species: pet_mika
+  name: 帝王米咔
+  icon: seer2:icon:790
+  portrait: seer2:portrait:790
+  battle:
+    renderer: seer2-swf
+    source: seer2:battle:790
+    fallback: seer2:portrait:790
+  cry: petSound:num:178
+- id: seer2-178-981
+  species: pet_mika
+  name: 王者米咔
+  icon: seer2:icon:981
+  portrait: seer2:portrait:981
+  battle:
+    renderer: seer2-swf
+    source: seer2:battle:981
+    fallback: seer2:portrait:981
+  cry: seer2:cry:981
+- id: seer2-234-654
+  species: pet_kaisa
+  name: 炎煞
+  icon: seer2:icon:654
+  portrait: seer2:portrait:654
+  battle:
+    renderer: seer2-swf
+    source: seer2:battle:654
+    fallback: seer2:portrait:654
+  cry: seer2:cry:654
+- id: seer2-278-367
+  species: pet_kali
+  name: 圣光卡里
+  icon: seer2:icon:367
+  portrait: seer2:portrait:367
+  battle:
+    renderer: seer2-swf
+    source: seer2:battle:367
+    fallback: seer2:portrait:367
+  cry: petSound:num:278
+- id: seer2-279-368
+  species: pet_kaliya
+  name: 圣光卡里亚
+  icon: seer2:icon:368
+  portrait: seer2:portrait:368
+  battle:
+    renderer: seer2-swf
+    source: seer2:battle:368
+    fallback: seer2:portrait:368
+  cry: petSound:num:279

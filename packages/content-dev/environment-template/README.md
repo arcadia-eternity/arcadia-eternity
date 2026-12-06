@@ -11,12 +11,13 @@
 
 ## 随环境安装皮肤
 
-在 `package.json` 顶层添加 `"arcadiaSkins": "skins.json"`，设置包名、版本和 `license`。将素材放入 `assets/`，在 `data/resources/` 声明资源。根目录的 `skins.source.json` 使用这些资源 ID。以下示例引用杯赛头像。
+在 `package.json` 顶层添加 `"arcadiaSkins": "skins.json"`，设置包名、版本和 `license`。将素材放入 `assets/`，在 `data/resources/` 声明资源。`data/skins/main.yaml` 使用这些资源 ID。以下示例引用杯赛头像。
 
-```json
-{
-  "skins": [{ "id": "cup", "species": "pet_xiuluosi", "name": "杯赛", "icon": "cup-icon" }]
-}
+```yaml
+- id: cup
+  species: pet_xiuluosi
+  name: 杯赛
+  icon: cup-icon
 ```
 
 运行 `arcadia-content skin check` 校验资源，再用 `arcadia-content pack` 打包。环境也可以通过顶层 `"arcadiaSkinDependencies": { "@artist/spring": "1.2.0", "guest": "file:candidates/guest.tgz" }` 引用独立皮肤包。客户端跳过无法取得的可选皮肤。

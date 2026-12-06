@@ -1,0 +1,539 @@
+- id: seer2-3-632
+  species: pet_dilante
+  name: 迪兰特斯
+  icon: seer2:icon:632
+  portrait: seer2:portrait:632
+  battle:
+    renderer: seer2-swf
+    source: seer2:battle:632
+    fallback: seer2:portrait:632
+  cry: seer2:cry:632
+- id: seer2-3-990
+  species: pet_dilante
+  name: 神迹迪兰特
+  icon: seer2:icon:990
+  portrait: seer2:portrait:990
+  battle:
+    renderer: seer2-swf
+    source: seer2:battle:990
+    fallback: seer2:portrait:990
+  cry: seer2:cry:990
+- id: seer2-6-640
+  species: pet_xiuluosi
+  name: 烈焰伊尔
+  icon: seer2:icon:640
+  portrait: seer2:portrait:640
+  battle:
+    renderer: seer2-swf
+    source: seer2:battle:640
+    fallback: seer2:portrait:640
+  cry: seer2:cry:640
+- id: seer2-6-984
+  species: pet_xiuluosi
+  name: 神迹休罗斯
+  icon: seer2:icon:984
+  portrait: seer2:portrait:984
+  battle:
+    renderer: seer2-swf
+    source: seer2:battle:984
+    fallback: seer2:portrait:984
+  cry: seer2:cry:984
+- id: seer2-9-618
+  species: pet_laaoye
+  name: 拉奥兽
+  icon: seer2:icon:618
+  portrait: seer2:portrait:618
+  battle:
+    renderer: seer2-swf
+    source: seer2:battle:618
+    fallback: seer2:portrait:618
+  cry: seer2:cry:618
+- id: seer2-9-993
+  species: pet_laaoye
+  name: 神遁拉奥叶
+  icon: seer2:icon:993
+  portrait: seer2:portrait:993
+  battle:
+    renderer: seer2-swf
+    source: seer2:battle:993
+    fallback: seer2:portrait:993
+  cry: seer2:cry:993
+- id: seer2-12-608
+  species: pet_fayina
+  name: 魅魔伊娜
+  icon: seer2:icon:608
+  portrait: seer2:portrait:608
+  battle:
+    renderer: seer2-swf
+    source: seer2:battle:608
+    fallback: seer2:portrait:608
+  cry: seer2:cry:608
+- id: seer2-17-586
+  species: pet_bulutuo
+  name: 巨石托尔
+  icon: seer2:icon:586
+  portrait: seer2:portrait:586
+  battle:
+    renderer: seer2-swf
+    source: seer2:battle:586
+    fallback: seer2:portrait:586
+  cry: petSound:num:17
+- id: seer2-31-649
+  species: pet_akanasi
+  name: 海王纳斯
+  icon: seer2:icon:649
+  portrait: seer2:portrait:649
+  battle:
+    renderer: seer2-swf
+    source: seer2:battle:649
+    fallback: seer2:portrait:649
+  cry: seer2:cry:649
+- id: seer2-38-590
+  species: pet_huokenuer
+  name: 爆焰努尔
+  icon: seer2:icon:590
+  portrait: seer2:portrait:590
+  battle:
+    renderer: seer2-swf
+    source: seer2:battle:590
+    fallback: seer2:portrait:590
+  cry: seer2:cry:590
+- id: seer2-42-650
+  species: pet_shuimofeima
+  name: 水墨幻马
+  icon: seer2:icon:650
+  portrait: seer2:portrait:650
+  battle:
+    renderer: seer2-swf
+    source: seer2:battle:650
+    fallback: seer2:portrait:650
+  cry: seer2:cry:650
+- id: seer2-48-2594
+  species: pet_luni
+  name: 宾尼
+  icon: seer2:icon:2594
+  portrait: seer2:portrait:2594
+  battle:
+    renderer: seer2-swf
+    source: seer2:battle:2594
+    fallback: seer2:portrait:2594
+- id: seer2-52-716
+  species: pet_acai
+  name: 铃铛阿财
+  icon: seer2:icon:716
+  portrait: seer2:portrait:716
+  battle:
+    renderer: seer2-swf
+    source: seer2:battle:716
+    fallback: seer2:portrait:716
+  cry: seer2:cry:716
+- id: seer2-57-610
+  species: pet_maimaidi
+  name: 麦迪侠
+  icon: seer2:icon:610
+  portrait: seer2:portrait:610
+  battle:
+    renderer: seer2-swf
+    source: seer2:battle:610
+    fallback: seer2:portrait:610
+  cry: seer2:cry:610
+- id: seer2-60-2597
+  species: pet_changbihou
+  name: 长臂猴王
+  icon: seer2:icon:2597
+  portrait: seer2:portrait:2597
+  battle:
+    renderer: seer2-swf
+    source: seer2:battle:2597
+    fallback: seer2:portrait:2597
+- id: seer2-62-685
+  species: pet_fuxiaotu
+  name: 极影兔
+  icon: seer2:icon:685
+  portrait: seer2:portrait:685
+  battle:
+    renderer: seer2-swf
+    source: seer2:battle:685
+    fallback: seer2:portrait:685
+  cry: seer2:cry:685
+- id: seer2-62-946
+  species: pet_fuxiaotu
+  name: 神迹拂晓兔
+  icon: seer2:icon:946
+  portrait: seer2:portrait:946
+  battle:
+    renderer: seer2-swf
+    source: seer2:battle:946
+    fallback: seer2:portrait:946
+  cry: seer2:cry:946
+- id: seer2-62-947
+  species: pet_fuxiaotu
+  name: 神迹拂晓兔·变身
+  icon: seer2:icon:947
+  portrait: seer2:portrait:947
+  battle:
+    renderer: seer2-swf
+    source: seer2:battle:947
+    fallback: seer2:portrait:947
+  cry: seer2:cry:946
+- id: seer2-78-2595
+  species: pet_daimuchilunying
+  name: 锐目齿轮鹰
+  icon: seer2:icon:2595
+  portrait: seer2:portrait:2595
+  battle:
+    renderer: seer2-swf
+    source: seer2:battle:2595
+    fallback: seer2:portrait:2595
+- id: seer2-80-704
+  species: pet_juchuimogu
+  name: 黑岩莫古
+  icon: seer2:icon:704
+  portrait: seer2:portrait:704
+  battle:
+    renderer: seer2-swf
+    source: seer2:battle:704
+    fallback: seer2:portrait:704
+  cry: seer2:cry:704
+- id: seer2-82-749
+  species: pet_shahuangniao
+  name: 天翼沙皇
+  icon: seer2:icon:749
+  portrait: seer2:portrait:749
+  battle:
+    renderer: seer2-swf
+    source: seer2:battle:749
+    fallback: seer2:portrait:749
+  cry: seer2:cry:749
+- id: seer2-90-770
+  species: pet_leiyi
+  name: 圣翼雷神
+  icon: seer2:icon:770
+  portrait: seer2:portrait:770
+  battle:
+    renderer: seer2-swf
+    source: seer2:battle:770
+    fallback: seer2:portrait:770
+  cry: petSound:num:90
+- id: seer2-90-771
+  species: pet_leiyi
+  name: 帝刃雷神
+  icon: seer2:icon:771
+  portrait: seer2:portrait:771
+  battle:
+    renderer: seer2-swf
+    source: seer2:battle:771
+    fallback: seer2:portrait:771
+  cry: petSound:num:90
+- id: seer2-90-982
+  species: pet_leiyi
+  name: 神迹雷伊
+  icon: seer2:icon:982
+  portrait: seer2:portrait:982
+  battle:
+    renderer: seer2-swf
+    source: seer2:battle:982
+    fallback: seer2:portrait:982
+  cry: seer2:cry:982
+- id: seer2-90-2558
+  species: pet_leiyi
+  name: 雷神·雷伊
+  icon: seer2:icon:2558
+  portrait: seer2:portrait:2558
+  battle:
+    renderer: seer2-swf
+    source: seer2:battle:2558
+    fallback: seer2:portrait:2558
+- id: seer2-92-2553
+  species: pet_fengyite
+  name: 风暴伊特
+  icon: seer2:icon:2553
+  portrait: seer2:portrait:2553
+  battle:
+    renderer: seer2-swf
+    source: seer2:battle:2553
+    fallback: seer2:portrait:2553
+- id: seer2-94-2591
+  species: pet_bingyite
+  name: 寒冰伊特
+  icon: seer2:icon:2591
+  portrait: seer2:portrait:2591
+  battle:
+    renderer: seer2-swf
+    source: seer2:battle:2591
+    fallback: seer2:portrait:2591
+- id: seer2-95-2554
+  species: pet_anyite
+  name: 暗影伊特
+  icon: seer2:icon:2554
+  portrait: seer2:portrait:2554
+  battle:
+    renderer: seer2-swf
+    source: seer2:battle:2554
+    fallback: seer2:portrait:2554
+- id: seer2-96-2583
+  species: pet_guangyite
+  name: 耀光伊特
+  icon: seer2:icon:2583
+  portrait: seer2:portrait:2583
+  battle:
+    renderer: seer2-swf
+    source: seer2:battle:2583
+    fallback: seer2:portrait:2583
+- id: seer2-97-2556
+  species: pet_feiyite
+  name: 飞羽伊特
+  icon: seer2:icon:2556
+  portrait: seer2:portrait:2556
+  battle:
+    renderer: seer2-swf
+    source: seer2:battle:2556
+    fallback: seer2:portrait:2556
+- id: seer2-127-681
+  species: pet_kaniya
+  name: 暴雪女尼娅
+  icon: seer2:icon:681
+  portrait: seer2:portrait:681
+  battle:
+    renderer: seer2-swf
+    source: seer2:battle:681
+    fallback: seer2:portrait:681
+  cry: seer2:cry:681
+- id: seer2-145-599
+  species: pet_tuoniqiaoba
+  name: 圣翼乔巴
+  icon: seer2:icon:599
+  portrait: seer2:portrait:599
+  battle:
+    renderer: seer2-swf
+    source: seer2:battle:599
+    fallback: seer2:portrait:599
+  cry: seer2:cry:599
+- id: seer2-148-613
+  species: pet_zhongjiadujiao
+  name: 魔甲独角
+  icon: seer2:icon:613
+  portrait: seer2:portrait:613
+  battle:
+    renderer: seer2-swf
+    source: seer2:battle:613
+    fallback: seer2:portrait:613
+  cry: seer2:cry:613
+- id: seer2-150-578
+  species: pet_batu
+  name: 电魂巴图
+  icon: seer2:icon:578
+  portrait: seer2:portrait:578
+  battle:
+    renderer: seer2-swf
+    source: seer2:battle:578
+    fallback: seer2:portrait:578
+  cry: seer2:cry:578
+- id: seer2-153-736
+  species: pet_qingfeng
+  name: 青蜂侠
+  icon: seer2:icon:736
+  portrait: seer2:portrait:736
+  battle:
+    renderer: seer2-swf
+    source: seer2:battle:736
+    fallback: seer2:portrait:736
+  cry: seer2:cry:736
+- id: seer2-155-580
+  species: pet_zidian
+  name: 银脉紫煞
+  icon: seer2:icon:580
+  portrait: seer2:portrait:580
+  battle:
+    renderer: seer2-swf
+    source: seer2:battle:580
+    fallback: seer2:portrait:580
+  cry: seer2:cry:580
+- id: seer2-157-785
+  species: pet_feiyasi
+  name: 银翼亚斯
+  icon: seer2:icon:785
+  portrait: seer2:portrait:785
+  battle:
+    renderer: seer2-swf
+    source: seer2:battle:785
+    fallback: seer2:portrait:785
+  cry: seer2:cry:785
+- id: seer2-160-668
+  species: pet_yinkasite
+  name: 因卡帝斯
+  icon: seer2:icon:668
+  portrait: seer2:portrait:668
+  battle:
+    renderer: seer2-swf
+    source: seer2:battle:668
+    fallback: seer2:portrait:668
+  cry: seer2:cry:668
+- id: seer2-178-456
+  species: pet_mika
+  name: 米瑞尔
+  icon: seer2:icon:456
+  portrait: seer2:portrait:456
+  battle:
+    renderer: seer2-swf
+    source: seer2:battle:456
+    fallback: seer2:portrait:456
+  cry: seer2:cry:456
+- id: seer2-178-939
+  species: pet_mika
+  name: 神迹米咔
+  icon: seer2:icon:939
+  portrait: seer2:portrait:939
+  battle:
+    renderer: seer2-swf
+    source: seer2:battle:939
+    fallback: seer2:portrait:939
+  cry: seer2:cry:939
+- id: seer2-178-940
+  species: pet_mika
+  name: 神迹米咔·变身
+  icon: seer2:icon:940
+  portrait: seer2:portrait:940
+  battle:
+    renderer: seer2-swf
+    source: seer2:battle:940
+    fallback: seer2:portrait:940
+  cry: seer2:cry:940
+- id: seer2-193-587
+  species: pet_kaiselin
+  name: 赫拉
+  icon: seer2:icon:587
+  portrait: seer2:portrait:587
+  battle:
+    renderer: seer2-swf
+    source: seer2:battle:587
+    fallback: seer2:portrait:587
+  cry: seer2:cry:587
+- id: seer2-215-813
+  species: pet_ailixisi
+  name: 圣光希斯
+  icon: seer2:icon:813
+  portrait: seer2:portrait:813
+  battle:
+    renderer: seer2-swf
+    source: seer2:battle:813
+    fallback: seer2:portrait:813
+  cry: seer2:cry:813
+- id: seer2-223-577
+  species: pet_weikeduo
+  name: 维克多瑞
+  icon: seer2:icon:577
+  portrait: seer2:portrait:577
+  battle:
+    renderer: seer2-swf
+    source: seer2:battle:577
+    fallback: seer2:portrait:577
+  cry: seer2:cry:577
+- id: seer2-234-726
+  species: pet_kaisa
+  name: 火翼炎神
+  icon: seer2:icon:726
+  portrait: seer2:portrait:726
+  battle:
+    renderer: seer2-swf
+    source: seer2:battle:726
+    fallback: seer2:portrait:726
+  cry: seer2:cry:726
+- id: seer2-234-950
+  species: pet_kaisa
+  name: 神迹凯萨
+  icon: seer2:icon:950
+  portrait: seer2:portrait:950
+  battle:
+    renderer: seer2-swf
+    source: seer2:battle:950
+    fallback: seer2:portrait:950
+  cry: seer2:cry:950
+- id: seer2-234-951
+  species: pet_kaisa
+  name: 神迹凯萨·变身
+  icon: seer2:icon:951
+  portrait: seer2:portrait:951
+  battle:
+    renderer: seer2-swf
+    source: seer2:battle:951
+    fallback: seer2:portrait:951
+  cry: seer2:cry:950
+- id: seer2-234-2559
+  species: pet_kaisa
+  name: 炎帝·凯萨
+  icon: seer2:icon:2559
+  portrait: seer2:portrait:2559
+  battle:
+    renderer: seer2-swf
+    source: seer2:battle:2559
+    fallback: seer2:portrait:2559
+- id: seer2-248-887
+  species: pet_kaduosi
+  name: 风神卡多
+  icon: seer2:icon:887
+  portrait: seer2:portrait:887
+  battle:
+    renderer: seer2-swf
+    source: seer2:battle:887
+    fallback: seer2:portrait:887
+  cry: seer2:cry:887
+- id: seer2-271-560
+  species: pet_laikasiang
+  name: 莱曼萨尔
+  icon: seer2:icon:560
+  portrait: seer2:portrait:560
+  battle:
+    renderer: seer2-swf
+    source: seer2:battle:560
+    fallback: seer2:portrait:560
+  cry: seer2:cry:560
+- id: seer2-283-854
+  species: pet_niaozu
+  name: 万圣灵王
+  icon: seer2:icon:854
+  portrait: seer2:portrait:854
+  battle:
+    renderer: seer2-swf
+    source: seer2:battle:854
+    fallback: seer2:portrait:854
+  cry: seer2:cry:854
+- id: seer2-292-948
+  species: pet_fennisidi
+  name: 不灭炎凰
+  icon: seer2:icon:948
+  portrait: seer2:portrait:948
+  battle:
+    renderer: seer2-swf
+    source: seer2:battle:948
+    fallback: seer2:portrait:948
+  cry: seer2:cry:948
+- id: seer2-496-703
+  species: pet_sadan
+  name: 冥翼撒旦
+  icon: seer2:icon:703
+  portrait: seer2:portrait:703
+  battle:
+    renderer: seer2-swf
+    source: seer2:battle:703
+    fallback: seer2:portrait:703
+  cry: seer2:cry:703
+- id: seer2-496-955
+  species: pet_sadan
+  name: 神迹撒旦
+  icon: seer2:icon:955
+  portrait: seer2:portrait:955
+  battle:
+    renderer: seer2-swf
+    source: seer2:battle:955
+    fallback: seer2:portrait:955
+  cry: seer2:cry:955
+- id: seer2-496-956
+  species: pet_sadan
+  name: 神迹撒旦·变身
+  icon: seer2:icon:956
+  portrait: seer2:portrait:956
+  battle:
+    renderer: seer2-swf
+    source: seer2:battle:956
+    fallback: seer2:portrait:956

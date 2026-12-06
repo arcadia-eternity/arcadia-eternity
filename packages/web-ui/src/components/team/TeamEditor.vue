@@ -143,7 +143,13 @@
                           :element="gameDataStore.getSpecies(pet.species)?.element"
                           class="member-element w-3 h-3 flex-shrink-0"
                         />
-                        <p class="text-xs font-medium text-(--el-text-color-primary) truncate">{{ pet.name }}</p>
+                        <p class="text-xs font-medium text-(--el-text-color-primary) truncate">
+                          {{
+                            pet.skinId && gameDataStore.getSpecies(pet.species)
+                              ? contentName(pet.species, 'species')
+                              : pet.name
+                          }}
+                        </p>
                       </div>
                       <UnresolvedSpecies
                         v-if="!gameDataStore.getSpecies(pet.species)"
@@ -265,7 +271,14 @@
         @replace="previewSpeciesChange"
       />
       <div class="configuration" :inert="environmentBusy" v-if="selectedPet">
-        <SkinPicker v-if="section === 'skin'" :pet="selectedPet" :species="currentSpecies" @select="selectAppearance" />
+        <SkinPicker v-if="section === 'skin'" :pet="selectedPet" :species="currentSpecies" @select="selectAppearance">
+          <div class="flex flex-wrap items-center gap-x-4 gap-y-1 text-sm" data-testid="skin-combat-stats">
+            <strong>{{ contentName(selectedPet.species, 'species') }} · Lv.{{ selectedPet.level }}</strong>
+            <span v-for="stat in statList" :key="stat"
+              >{{ statChineseMap[stat] }} {{ computedStats[stat]?.total ?? '—' }}</span
+            >
+          </div>
+        </SkinPicker>
         <div v-else class="build-sections">
           <el-alert
             v-if="otherMissingContent.length"

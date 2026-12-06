@@ -175,7 +175,7 @@ arcadia-content skin check my-skins
 arcadia-content skin build my-skins
 ```
 
-`init` 提供只覆盖缩放和位移的示例。已有的数据包或环境可直接添加上述声明和 `skins.source.json`。资源在 `data/resources/` 声明一次。默认表现和皮肤可共用同一个 ID，打包时共享文件只收录一次。下面是 `data/resources/spring.yaml`。
+`init` 提供只覆盖缩放和位移的示例。已有的数据包或环境可直接添加上述声明和 `data/skins/main.yaml`。资源在 `data/resources/` 声明一次。默认表现和皮肤可共用同一个 ID，打包时共享文件只收录一次。下面是 `data/resources/spring.yaml`。
 
 ```yaml
 - { id: leaf, kind: image, source: assets/leaf.png }
@@ -184,32 +184,36 @@ arcadia-content skin build my-skins
 - { id: mat, kind: unity, source: assets/materials.bundle }
 ```
 
-`skins.source.json` 只写皮肤定义和资源 ID。`species` 和 `skills` 使用目标内容的完整 ID。皮肤专用资源只进入生成的 `skins.json`，与默认表现共用的资源也会进入 `dist/presentation.json`。
+`data/skins/` 下的 YAML 文件可分别维护，每个文件写一项皮肤或一组皮肤，ID 在包内唯一。`species` 和 `skills` 使用目标内容的完整 ID。皮肤专用资源只进入生成的 `skins.json`，与默认表现共用的资源也会进入 `dist/presentation.json`。
 
-```json
-{
-  "skins": [
-    {
-      "id": "portrait",
-      "species": "pet_xiuluosi",
-      "name": "春日",
-      "portrait": "leaf",
-      "icon": "leaf",
-      "cry": "call",
-      "scale": 1.1,
-      "anchor": [0.5, 1],
-      "offset": [0, -12]
-    },
-    {
-      "id": "mesh",
-      "species": "garden:bud",
-      "name": "新芽",
-      "battle": { "renderer": "unity-mesh", "source": "movie", "materials": "mat", "fallback": "leaf" },
-      "actions": { "物理攻击": "attack" },
-      "skills": { "garden:dash": { "action": "sa", "sfx": "call" } }
-    }
-  ]
-}
+```yaml
+- id: portrait
+  species: pet_xiuluosi
+  name: 春日
+  portrait: leaf
+  icon: leaf
+  cry: call
+  scale: 1.1
+  anchor:
+    - 0.5
+    - 1
+  offset:
+    - 0
+    - -12
+- id: mesh
+  species: garden:bud
+  name: 新芽
+  battle:
+    renderer: unity-mesh
+    source: movie
+    materials: mat
+    fallback: leaf
+  actions:
+    物理攻击: attack
+  skills:
+    garden:dash:
+      action: sa
+      sfx: call
 ```
 
 数据包的 `files` 需包含引用的素材目录，例如 `assets`。`skin build` 可单独生成 `skins.json` 表现清单，`pack` 也会从源码自动构建。与内容包一样，`source` 可以是 `assets/` 下的文件或 HTTP(S) 地址。本地资源的文件路径、字节数、MIME 和 SHA-256 写入清单，`pack --release` 只打包引用的原文件并复验归档。远程资源保留 URL，可声明 SHA-256，按需加载。单包最多 4096 款皮肤、4096 项资源，客户端限定清单 32 MiB、解压后归档 256 MiB。预览通过后，可在项目目录执行以下发行步骤，将示例文件名换成打包命令输出的归档名。请仅分发自己拥有授权的素材，示例的 `UNLICENSED` 表示保留权利。

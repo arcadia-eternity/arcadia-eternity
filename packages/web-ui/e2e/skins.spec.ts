@@ -1,3 +1,4 @@
+import { parse } from 'yaml'
 import { OFFICIAL_WORKSHOP_SITES } from '@arcadia-eternity/pack-loader/workshop'
 import { readFile } from 'node:fs/promises'
 import { createHash } from 'node:crypto'
@@ -17,6 +18,34 @@ const pack: SkinRelease = {
   resources: [],
   skins: [{ id: 'small', name: '小号', species: 'pet_xiuluosi', scale: 0.6 }],
 }
+
+test('official ancestor changes only appearance through team transfer and a local battle', async ({ page }) => {
+  test.setTimeout(90000)
+  await prepareLocalBattle(page)
+  const key = '@arcadia-eternity/data-pack-base#seer2-6-4'
+  const button = (name: string) => page.getByRole('button', { name, exact: true })
+  await page.goto('/team-builder')
+  await button('外观').click()
+  const stats = page.getByTestId('skin-combat-stats')
+  await expect(stats).toContainText('休罗斯')
+  const before = await stats.innerText()
+  await page.locator('.options button').filter({ hasText: '休咻' }).click()
+  await expect(stats).toHaveText(before, { useInnerText: true })
+  await expect(page.locator('.team-member').first()).toContainText('休罗斯')
+  await button('保存').click()
+  await expect.poll(async () => (await readPersistedTeam(page))?.[0]?.skinId).toBe(key)
+  const download = page.waitForEvent('download')
+  await button('导出').click()
+  const path = await (await download).path()
+  expect(parse(await readFile(path, 'utf8')).pets[0]).toMatchObject({ species: 'pet_xiuluosi', skinId: key })
+  const chooser = page.waitForEvent('filechooser')
+  await button('导入').click()
+  await (await chooser).setFiles({ name: 'team.yaml', mimeType: 'application/yaml', buffer: await readFile(path) })
+  await expect.poll(async () => (await readPersistedTeam(page, 1))?.[0]?.skinId).toBe(key)
+  await page.goto('/local-battle')
+  await button('开始本地对战').click()
+  await expect(page.locator('[data-skin="' + key + '"]').first()).toBeVisible({ timeout: 30000 })
+})
 
 test('mobile library adds a candidate, keeps the chosen skin through reload and falls back after removal', async ({
   page,
@@ -47,7 +76,7 @@ test('mobile library adds a candidate, keeps the chosen skin through reload and 
   await page.goto('/workshop?skins=1')
   await button('卸载').click()
   await page.locator('.el-message-box').getByRole('button', { name: '卸载' }).click()
-  await expect(page.locator('.studio article')).toHaveCount(0)
+  await expect(page.locator('.studio article').filter({ hasText: pack.name })).toHaveCount(0)
   await page.goto('/team-builder')
   await members.first().click()
   await button('外观').click()
@@ -124,7 +153,7 @@ test('creates, validates and exports an editable standalone package', async ({ p
     .locator('.studio input[type=file]')
     .first()
     .setInputFiles({ name: 'skin.tgz', mimeType: 'application/gzip', buffer })
-  await expect(page.locator('.studio article strong')).toContainText(value.name)
+  await expect(page.locator('.studio article strong').filter({ hasText: value.name })).toBeVisible()
 })
 
 test('rejects oversized Unity blocks before reading either skin model or materials', async ({ page }) => {
@@ -286,8 +315,9 @@ test('install a skin-only Workshop release without choosing a rules environment'
   await expect(page.getByText(/皮肤包的名称或版本与发行信息不一致/)).toBeVisible()
   mismatch = false
   await install.click()
-  await expect(page.locator('.studio article strong')).toContainText(pack.name)
-  await expect(page.locator('.studio article small')).toContainText(url)
+  const installed = page.locator('.studio article').filter({ hasText: pack.name })
+  await expect(installed.locator('strong')).toContainText(pack.name)
+  await expect(installed.locator('small')).toContainText(url)
 })
 
 test('default species play Flash and Unity together with skins disabled', async ({ page }) => {

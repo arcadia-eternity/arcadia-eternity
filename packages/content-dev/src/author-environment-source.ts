@@ -398,8 +398,8 @@ export async function acquireAuthorEnvironment(
     else if (pack) {
       retainSkinFiles(pack, files, retained, '')
       const resources = pack.resources.map(presentationResourceDefinition)
-      retained.set('skins.source.json', Buffer.from(JSON.stringify({ skins: pack.skins }, null, 2)))
-      retained.set('data/resources/skins.json', Buffer.from(JSON.stringify(resources, null, 2)))
+      retained.set('data/skins/main.yaml', Buffer.from(YAML.stringify(pack.skins)))
+      retained.set('data/resources/skins.yaml', Buffer.from(YAML.stringify(resources)))
     }
   }
   let remaining = maxBytes - [...retained.values()].reduce((size, row) => size + row.length, 0)

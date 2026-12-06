@@ -304,7 +304,7 @@ export async function stageDesktopRuntime({ output, online = false, allowIncompl
     await cp(npmRoot, join(runtime, 'runtime/npm'), { recursive: true, verbatimSymlinks: true })
     const pack = join(runtime, 'packs/base')
     await mkdir(pack, { recursive: true })
-    for (const entry of ['package.json', 'dist', 'LICENSE']) {
+    for (const entry of ['package.json', 'dist', 'skins.json', 'LICENSE']) {
       try {
         await cp(join(repo, 'packs/base', entry), join(pack, entry), { recursive: true, verbatimSymlinks: true })
       } catch (error) {

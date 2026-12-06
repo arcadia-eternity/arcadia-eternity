@@ -524,11 +524,14 @@ test('uses one resource declaration and one archived file for default and altern
     join(project, 'data/presentations/pet.json'),
     JSON.stringify({ id: 'default', target: { kind: 'species', id: 'pet' }, icon: 'shared' }),
   )
+  await mkdir(join(project, 'data/skins'))
   await writeFile(
-    join(project, 'skins.source.json'),
-    JSON.stringify({
-      skins: [{ id: 'day', name: '昼', species: 'prebuilt-pack:pet', portrait: 'shared', cry: 'exclusive' }],
-    }),
+    join(project, 'data/skins/day.yaml'),
+    '- {id: day, name: 昼, species: prebuilt-pack:pet, portrait: shared, cry: exclusive}\n',
+  )
+  await writeFile(
+    join(project, 'data/skins/night.yaml'),
+    'id: night\nname: 夜\nspecies: prebuilt-pack:pet\nicon: shared\n',
   )
   await exec(process.execPath, [fileURLToPath(new URL('../src/build-content.ts', import.meta.url))], { cwd: project })
   const normal = JSON.parse(await readFile(join(project, 'dist/presentation.json'), 'utf8'))
@@ -552,7 +555,7 @@ test('uses one resource declaration and one archived file for default and altern
           .find(asset => asset.id === id)
           .references.map(ref => ref.kind)
           .sort()
-      assert.deepEqual(refs('shared'), ['skins', 'species'])
+      assert.deepEqual(refs('shared'), ['skins', 'skins', 'species'])
       assert.deepEqual(refs('exclusive'), ['skins'])
     } finally {
       await workspace.close()
@@ -564,6 +567,10 @@ test('uses one resource declaration and one archived file for default and altern
   checkReleaseManifest(declaration, release.version, release)
   assert.equal(release.arcadia.effectArtifact, 'dist/arcadia-effects.json')
   const skins = await read('skins.json')
+  assert.deepEqual(
+    skins.skins.map(row => row.id),
+    ['day', 'night'],
+  )
   assert.deepEqual(skins.resources.map(row => row.id).sort(), ['exclusive', 'shared'])
   assert.deepEqual(
     skins.resources.find(row => row.id === 'shared'),

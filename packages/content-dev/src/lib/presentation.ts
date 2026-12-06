@@ -158,7 +158,8 @@ export async function buildPresentation(
     for (const record of source.records) {
       const shared = compiled.get(record.id)
       if (shared && !bound.has(record.id)) continue
-      resources.push(shared ?? (await buildResource(root, record)))
+      // Keep the default HTTP manifest byte-stable when a skin starts sharing a URL.
+      resources.push(shared?.kind === 'file' ? shared : await buildResource(root, record))
     }
   }
   const locales: Record<string, Record<string, unknown>> = {}

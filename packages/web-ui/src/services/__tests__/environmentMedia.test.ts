@@ -13,7 +13,8 @@ import {
   registerMediaEnvironment,
   type MediaResource,
 } from '../mediaLoader'
-import { createMediaPreloader, preloadMedia } from '../environmentMedia'
+import { registerEnvironmentSkins } from '../skins'
+import { allEnvironmentAssets, createMediaPreloader, preloadMedia } from '../environmentMedia'
 import { isMediaPreloading } from '../mediaPreloadProgress'
 
 const url = 'https://server.test/one.swf'
@@ -166,6 +167,56 @@ function mockBrowserCache() {
   vi.stubGlobal('caches', storage)
   return { cachesByName, bodyRead, writes }
 }
+
+it('saves installed skin media with its environment, sharing default pins and skipping unrelated species', async () => {
+  const { cachesByName } = mockBrowserCache()
+  const catalog = { species: [{ id: 'pet' }], marks: [], skills: [] } as unknown as Parameters<
+    typeof allEnvironmentAssets
+  >[0]
+  const make = (id: string) => ({
+    kind: 'http' as const,
+    id,
+    source: 'https://cdn.test/' + id + '.ogg',
+    sha256: sha256Hex(new TextEncoder().encode('OggS' + id)),
+    mime: 'audio/ogg' as const,
+  })
+  const shared = make('shared')
+  const extra = make('style')
+  const other = make('unrelated')
+  const release = registerMediaEnvironment(catalog, 'skin-save', [shared])
+  const detach = registerEnvironmentSkins(catalog, 'local', [
+    {
+      urls: {},
+      pack: {
+        format: 'arcadia.skins.v2',
+        name: 'styles',
+        version: '1.0.0',
+        license: 'MIT',
+        resources: [shared, extra, other],
+        skins: [shared, extra, other].map(({ id }) => ({
+          id,
+          name: id,
+          species: id === other.id ? 'other' : 'pet',
+          cry: id,
+        })),
+      },
+    },
+  ])
+  try {
+    const environment = mediaEnvironment(catalog)
+    const save = vi.fn()
+    const request = vi.fn(async (url: string) => new Response('OggS' + (url === extra.source ? extra.id : shared.id)))
+    vi.stubGlobal('fetch', request)
+    const assets = allEnvironmentAssets(catalog, environment)
+    expect(await preloadMedia(assets, environment, new AbortController().signal, { save })).toBe(0)
+    expect(save).toHaveBeenLastCalledWith(2, 2, 0)
+    expect(request).toHaveBeenCalledTimes(2)
+    expect(cachesByName.get('arcadia-environment-media-v1/skin-save')?.size).toBe(2)
+  } finally {
+    detach()
+    release()
+  }
+})
 
 it('reopens persisted bytes by hash after a cold start, including an originally unpinned URL', async () => {
   const { cachesByName } = mockBrowserCache()

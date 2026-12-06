@@ -31,12 +31,13 @@
 
 ## 皮肤
 
-本包的表现自动成为默认皮肤。在数据包或环境的 `package.json` 增加 `"arcadiaSkins": "skins.json"`，在项目根目录创建 `skins.source.json`。`icon` 等字段直接使用 `data/resources/` 中的资源 ID，可与默认表现共享。将有权分发的素材放在 `assets/`，远程素材可声明 HTTP(S) 地址。下面的示例使用已声明的 `leaf` 资源。
+本包的表现自动成为默认皮肤。在数据包或环境的 `package.json` 增加 `"arcadiaSkins": "skins.json"`，在 `data/skins/` 中创建 `main.yaml`。`icon` 等字段直接使用 `data/resources/` 中的资源 ID，可与默认表现共享。将有权分发的素材放在 `assets/`，远程素材可声明 HTTP(S) 地址。下面的示例使用已声明的 `leaf` 资源。
 
-```json
-{
-  "skins": [{ "id": "spring", "species": "pet_xiuluosi", "name": "春日", "icon": "leaf" }]
-}
+```yaml
+- id: spring
+  species: pet_xiuluosi
+  name: 春日
+  icon: leaf
 ```
 
 执行 `arcadia-content skin check` 和 `arcadia-content pack --release`。通过网页或桌面端的「创意工坊 → 皮肤库 → 打开草稿」预览归档，按原项目类型发布。

@@ -33,5 +33,5 @@ export async function installSkin(page: Page, source: SkinRelease, files: Fixtur
       mimeType: 'application/gzip',
       buffer: await skinArchive(source, files),
     })
-  await expect(page.locator('.studio article strong')).toContainText(source.name)
+  await expect(page.locator('.studio article strong').filter({ hasText: source.name })).toBeVisible()
 }

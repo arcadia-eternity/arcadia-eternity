@@ -221,8 +221,9 @@ export async function ensureMediaCached(url: string, options: MediaReadOptions, 
   const source = resolvePackageMedia(url, options.environment ?? mediaEnvironment())
   const environment = source.environment
   url = source.url
-  const { scope } = environment
   const digest = mediaDigest(environment, url)
+  // An explicit environment download owns its pinned assets, including independently scoped skins.
+  const scope = (options.requireSave && digest && options.environment?.scope) || environment.scope
   const lease = mediaLease(url, digest)
   const live = lease?.() ?? true
   const limit = mediaLimit(options.maxBytes, options.kind)
@@ -247,7 +248,7 @@ export async function ensureMediaCached(url: string, options: MediaReadOptions, 
   options.signal?.throwIfAborted()
   if (lease && live && !lease()) throw new Error('本地资源已释放')
   if (present && !warm && !clearing.has(scope)) return 'cached' as const
-  await warmMedia(url, { ...options, environment }, present === false)
+  await warmMedia(url, { ...options, environment }, present === false, scope)
 }
 
 // Returns verified bytes already held in memory, without waiting for storage or the network.
@@ -272,12 +273,17 @@ export async function readMediaBytes(url: string, options?: MediaReadOptions) {
   return (await warmMedia(url, options)).bytes.slice()
 }
 
-export async function warmMedia(url: string, options: MediaReadOptions = {}, missingFromStore = false) {
+export async function warmMedia(
+  url: string,
+  options: MediaReadOptions = {},
+  missingFromStore = false,
+  saveScope?: string,
+) {
   const source = resolvePackageMedia(url, options.environment ?? mediaEnvironment())
   const environment = source.environment
   url = source.url
   const content = await acquireMediaBytes(url, { ...options, environment }, !options.background)
-  const { scope } = environment
+  const scope = saveScope ?? environment.scope
   const declaredHash = mediaDigest(environment, url)
   if (!canPersistMedia(environment, url, declaredHash)) return content
   const pinned = !!declaredHash

@@ -727,29 +727,38 @@ export class AuthorWorkspace extends EventEmitter {
     }
     const skinReferences: { file: string; id: string; resources: Set<string> }[] = []
     if (manifest.arcadiaSkins === 'skins.json') {
-      const file = this.published ? 'skins.json' : 'skins.source.json'
-      try {
-        const source = await this.read(file)
-        const value = JSON.parse(source.text)
-        const release = this.published ? parseSkinRelease(value, manifest) : undefined
-        const { skins } = release ?? SkinPackageSchema.parse(value)
-        if (release) {
-          const known = new Set(records.filter(row => row.kind === 'resources').map(row => row.record.id))
-          for (const [index, resource] of release.resources.entries()) {
-            if (known.has(resource.id)) continue
-            records.push({
-              file,
-              version: source.version,
-              index,
-              sharedFields: [],
-              kind: 'resources',
-              record: presentationResourceDefinition(resource),
-            })
+      const grouped = this.published ? [] : files.filter(entry => /^data\/skins\/.+\.ya?ml$/.test(entry.file))
+      const paths = grouped.length
+        ? grouped.map(entry => entry.file)
+        : [this.published ? 'skins.json' : 'skins.source.json']
+      for (const file of paths) {
+        try {
+          const source = await this.read(file)
+          const value = parse(source.text, file).value
+          const release = this.published ? parseSkinRelease(value, manifest) : undefined
+          const { skins } =
+            release ??
+            SkinPackageSchema.parse(
+              file.startsWith('data/skins/') ? { skins: Array.isArray(value) ? value : [value] } : value,
+            )
+          if (release) {
+            const known = new Set(records.filter(row => row.kind === 'resources').map(row => row.record.id))
+            for (const [index, resource] of release.resources.entries()) {
+              if (known.has(resource.id)) continue
+              records.push({
+                file,
+                version: source.version,
+                index,
+                sharedFields: [],
+                kind: 'resources',
+                record: presentationResourceDefinition(resource),
+              })
+            }
           }
+          for (const skin of skins) skinReferences.push({ file, id: skin.id, resources: skinResourceIds([skin]) })
+        } catch (error) {
+          diagnostics.push({ ...diagnostic(error), file })
         }
-        for (const skin of skins) skinReferences.push({ file, id: skin.id, resources: skinResourceIds([skin]) })
-      } catch (error) {
-        diagnostics.push({ ...diagnostic(error), file })
       }
     }
     const assets: WorkspaceAsset[] = records

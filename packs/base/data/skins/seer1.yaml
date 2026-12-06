@@ -1,0 +1,63 @@
+- id: seer1-61-4149
+  species: pet_xiaoyuetu
+  name: 赛尔号1 · 晓月兔
+  icon: seer1:icon:4149
+  portrait: seer1:portrait:4149
+  battle:
+    renderer: flash-timeline
+    source: seer1:battle:4149
+    fallback: seer1:portrait:4149
+- id: seer1-62-4150
+  species: pet_fuxiaotu
+  name: 赛尔号1 · 拂晓兔
+  icon: seer1:icon:4150
+  portrait: seer1:portrait:4150
+  battle:
+    renderer: flash-timeline
+    source: seer1:battle:4150
+    fallback: seer1:portrait:4150
+- id: seer1-90-70
+  species: pet_leiyi
+  name: 赛尔号1 · 雷伊
+  icon: seer1:icon:70
+  portrait: seer1:portrait:70
+  battle:
+    renderer: flash-timeline
+    source: seer1:battle:70
+    fallback: seer1:portrait:70
+- id: seer1-90-9999
+  species: pet_leiyi
+  name: 赛尔号1 · 生翼雷伊
+  icon: seer1:icon:70
+  portrait: seer1:portrait:70
+  battle:
+    renderer: flash-timeline
+    source: seer1:battle:9999
+    fallback: seer1:portrait:70
+- id: seer1-90-2394
+  species: pet_leiyi
+  name: 赛尔号1 · 雷神雷伊
+  icon: seer1:icon:2394
+  portrait: seer1:portrait:2394
+  battle:
+    renderer: unity-mesh
+    source: seer1:battle:2394
+    fallback: seer1:portrait:2394
+- id: seer1-90-2887
+  species: pet_leiyi
+  name: 赛尔号1 · 雷神·雷伊
+  icon: seer1:icon:2887
+  portrait: seer1:portrait:2887
+  battle:
+    renderer: flash-timeline
+    source: seer1:battle:2887
+    fallback: seer1:portrait:2887
+- id: seer1-178-1069
+  species: pet_mika
+  name: 赛尔号1 · 米咔
+  icon: seer1:icon:1069
+  portrait: seer1:portrait:1069
+  battle:
+    renderer: flash-timeline
+    source: seer1:battle:1069
+    fallback: seer1:portrait:1069

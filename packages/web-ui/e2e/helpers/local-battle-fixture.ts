@@ -58,6 +58,14 @@ export async function prepareLocalBattle(
     }
     await route.fulfill({ response, json: catalog })
   })
+  await page.route('**/environment/skins.json', async route => {
+    const response = await route.fetch()
+    const skins = await response.json()
+    for (const resource of skins.resources) {
+      if (cdnMedia.test(resource.source)) resource.sha256 = mediaFixture(resource.source).sha256
+    }
+    await route.fulfill({ response, json: skins })
+  })
   await page.route(cdnMedia, async route => {
     const url = route.request().url()
     if (portraitDelayMs && portraitUrl.test(url)) await new Promise(resolve => setTimeout(resolve, portraitDelayMs))

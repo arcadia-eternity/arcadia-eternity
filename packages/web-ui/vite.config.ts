@@ -53,6 +53,7 @@ export default defineConfig(async ({ mode }): Promise<UserConfig> => {
     base: process.env.VITE_STATIC_MODE === '1' ? './' : '/',
     define: {
       __BASE_BATTLE_UI__: JSON.stringify(battleUi),
+      __HAS_BASE_SKINS__: webContent.has('environment/skins.json'),
       __RUFFLE_RUNTIME_SHA256__: JSON.stringify(ruffleRuntimeHashes()),
       'import.meta.env.VITE_PREPARED_ENVIRONMENT': JSON.stringify('1'),
       'import.meta.env.VITE_MIRROR_OFFICIAL_MEDIA': JSON.stringify(environmentProject ? '0' : '1'),
