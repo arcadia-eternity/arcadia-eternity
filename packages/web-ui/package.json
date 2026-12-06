@@ -1,7 +1,7 @@
 {
   "name": "@arcadia-eternity/web-ui",
   "license": "MIT",
-  "version": "6.10.2",
+  "version": "6.11.0",
   "private": true,
   "type": "module",
   "repository": {

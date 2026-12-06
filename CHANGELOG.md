@@ -1,5 +1,22 @@
 # Changelog
 
+## [6.11.0](https://github.com/arcadia-eternity/arcadia-eternity/compare/arcadia-eternity-v6.10.2...arcadia-eternity-v6.11.0) (2026-12-06)
+
+
+### ✨ Features
+
+* detect Spine and SWF Unity bundles and align Seer 1 battle animations ([665cd11](https://github.com/arcadia-eternity/arcadia-eternity/commit/665cd11f578f7e91a2f69e26fba271d86e9f4192))
+* ship 269 official skins with grouped YAML declarations and shared media caching ([87d3bb1](https://github.com/arcadia-eternity/arcadia-eternity/commit/87d3bb193b2cdc288f37b157ad758f513bd9abbc))
+* support form-specific skins and shared appearances across transformations ([a080796](https://github.com/arcadia-eternity/arcadia-eternity/commit/a080796d4aedeb2fdeab59c79592eeedb15024e9))
+* unify species and skin animations and redesign the team builder ([4fe349f](https://github.com/arcadia-eternity/arcadia-eternity/commit/4fe349fd65dd2f4912c839ebd7578fe1b088bdc2))
+
+
+### 🐛 Bug Fixes
+
+* bound Unity decoding and preserve optional skins across installs, rooms and playback ([c100d31](https://github.com/arcadia-eternity/arcadia-eternity/commit/c100d310a5232a4ede6199abcccddb2f74e1bec1))
+* honor Flash timeline hit flags and source frame rates ([2c7e712](https://github.com/arcadia-eternity/arcadia-eternity/commit/2c7e712589b4dd6c94dbb2d00705482bdd56183a))
+* serve pinned Seer 1 skin assets through jsDelivr ([4d0f52d](https://github.com/arcadia-eternity/arcadia-eternity/commit/4d0f52da2fe719e5dd6d9615335731d99b94a973))
+
 ## [6.10.2](https://github.com/arcadia-eternity/arcadia-eternity/compare/arcadia-eternity-v6.10.1...arcadia-eternity-v6.10.2) (2026-12-06)
 
 

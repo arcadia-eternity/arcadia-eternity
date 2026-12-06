@@ -1,5 +1,18 @@
 # Changelog
 
+## [6.5.0](https://github.com/arcadia-eternity/arcadia-eternity/compare/data-pack-base-v6.4.1...data-pack-base-v6.5.0) (2026-12-06)
+
+
+### ✨ Features
+
+* ship 269 official skins with grouped YAML declarations and shared media caching ([87d3bb1](https://github.com/arcadia-eternity/arcadia-eternity/commit/87d3bb193b2cdc288f37b157ad758f513bd9abbc))
+* support form-specific skins and shared appearances across transformations ([a080796](https://github.com/arcadia-eternity/arcadia-eternity/commit/a080796d4aedeb2fdeab59c79592eeedb15024e9))
+
+
+### 🐛 Bug Fixes
+
+* serve pinned Seer 1 skin assets through jsDelivr ([4d0f52d](https://github.com/arcadia-eternity/arcadia-eternity/commit/4d0f52da2fe719e5dd6d9615335731d99b94a973))
+
 ## [6.4.1](https://github.com/arcadia-eternity/arcadia-eternity/compare/data-pack-base-v6.4.0...data-pack-base-v6.4.1) (2026-12-06)
 
 
