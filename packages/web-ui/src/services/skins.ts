@@ -50,6 +50,16 @@ export function registerEnvironmentSkins(content: object, name: string, material
     for (const entry of entries) entry.release()
   }
 }
+/** Share the captured local installation for the lifetime of a separate room catalog. */
+export function linkEnvironmentSkins(source: object, target: object) {
+  const entries = attached.get(toRaw(source))
+  if (!entries?.length) return
+  const key = toRaw(target)
+  attached.set(key, entries)
+  return () => {
+    if (attached.get(key) === entries) attached.delete(key)
+  }
+}
 export const skinError = ref('')
 const byKey = computed(
   () => new Map(installedSkins.value.flatMap(pack => pack.skins.map(skin => [skin.key, skin] as const))),

@@ -6,6 +6,7 @@ import {
   SkinReleaseSchema,
   type SkinRelease,
   inspectMedia,
+  checkPresentationMedia,
   describePresentationFile,
   mediaKindForMime,
   mediaKindForResource,
@@ -154,6 +155,7 @@ function addFiles(event: Event) {
       const kind = mediaKindForResource({ source: file.name }) ?? 'unity'
       const bytes = new Uint8Array(await file.arrayBuffer())
       const mime = inspectMedia(kind, bytes)
+      if (kind === 'swf') await checkPresentationMedia(mime, bytes)
       const row = describePresentationFile(id, 'assets/' + file.name, mime, bytes)
       next.push(row)
       nextBlobs.set('arcadia-resource:' + row.sha256, new Blob([bytes], { type: mime }))

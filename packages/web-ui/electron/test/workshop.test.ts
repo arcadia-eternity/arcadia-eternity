@@ -376,6 +376,9 @@ test('rejects revoked versions in any staged project, using the cache when offli
   const missing = join(root, 'no-lock')
   await mkdir(missing, { recursive: true })
   await restarted.checkProject(missing)
+  const verifySkin = restarted.skinVerifier(new AbortController().signal)
+  await assert.rejects(verifySkin('@demo/base', '2.0.0'), /WORKSHOP_RELEASE_REVOKED/)
+  await verifySkin('unlisted-style', '1.0.0')
 })
 
 test('returns the shipped official base instead of reinstalling the same version', async () => {

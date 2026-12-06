@@ -44,12 +44,26 @@ const metadata = z.strictObject({
   skins: z.array(SkinDefinitionSchema).min(1).max(4096),
 })
 // Appearance dependencies never enter the npm graph used to assemble battle content.
+const maxSkinDependencies = 32
 export const SkinDependenciesSchema = z
   .record(
     metadata.shape.name,
     z.union([metadata.shape.version, z.string().regex(/^file:candidates\/[a-zA-Z0-9_-][a-zA-Z0-9_.-]*\.tgz$/)]),
   )
-  .refine(value => Object.keys(value).length <= 32, '最多 32 个可选皮肤包')
+  .refine(value => Object.keys(value).length <= maxSkinDependencies, '最多 32 个可选皮肤包')
+
+// Published declarations are strict. During installation, keep valid siblings of a broken optional entry.
+export function optionalSkinDependencies(value: unknown): Record<string, string> {
+  if (!value || typeof value !== 'object' || Array.isArray(value)) return {}
+  const valid = new Map<string, string>()
+  for (const [name, spec] of Object.entries(value)) {
+    if (valid.size === maxSkinDependencies) break
+    if (!SkinDependenciesSchema.keyType.safeParse(name).success) continue
+    const parsed = SkinDependenciesSchema.valueType.safeParse(spec)
+    if (parsed.success) valid.set(name, parsed.data)
+  }
+  return Object.fromEntries(valid)
+}
 
 export function skinResourceIds(skins: SkinDefinition[]) {
   const ids = new Set<string>()

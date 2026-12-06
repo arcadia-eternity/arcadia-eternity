@@ -211,6 +211,12 @@ test('recipe skins and optional archives survive authoring and stay outside the 
     ['missing', '1.0.0'],
   ])
   assert.equal((await json('package.json')).arcadiaSkinDependencies, undefined)
+  const battleOnly = await acquireAuthorEnvironment(source, join(root, 'battle-only'), { captureSkins: false })
+  const battleManifest = JSON.parse(await readFile(join(battleOnly.directory, 'package.json'), 'utf8'))
+  assert.equal(battleManifest.arcadiaSkins, undefined)
+  assert.equal(battleManifest.arcadiaSkinDependencies, undefined)
+  await assert.rejects(readFile(join(battleOnly.directory, 'skins.json')), { code: 'ENOENT' })
+  await assert.rejects(readFile(join(battleOnly.directory, 'candidates/guest.tgz')), { code: 'ENOENT' })
   const author = await acquireAuthorEnvironment(source, join(root, 'author'))
   assert.deepEqual(
     (await packEnvironmentProject(author.directory)).files.map(row => row.path),

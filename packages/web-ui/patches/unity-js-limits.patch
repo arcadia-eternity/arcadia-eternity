@@ -1,0 +1,86 @@
+diff --git a/dist/bundle.js b/dist/bundle.js
+--- a/dist/bundle.js
++++ b/dist/bundle.js
+@@ -140,6 +140,9 @@
+             if (align)
+                 r.move(align);
+         }
++        const maxDirectory = 4 * 1024 * 1024;
++        if (uncompressedBlocksInfoSize > maxDirectory || compressedBlocksInfoSize > maxDirectory)
++            throw new Error('UnityFS directory exceeds playback limits');
+         const blockInfoBuffer = r.readBuffer(compressedBlocksInfoSize);
+         const compressionType = flags & ArchiveFlags.COMPRESSION_TYPE_MASK;
+         const blockInfoUncompressedBuffer = this.decompressBuffer(blockInfoBuffer, compressionType, uncompressedBlocksInfoSize);
+@@ -148,14 +151,20 @@
+     readBlocksInfo(blockInfo) {
+         const r = new ArrayBufferReader(blockInfo);
+         r.move(16);
+-        loopEach(r.readInt32BE(), () => {
++        const blocks = r.readInt32BE();
++        if (blocks < 1 || blocks > 16384)
++            throw new Error('Invalid UnityFS block count');
++        loopEach(blocks, () => {
+             this.blockInfos.push({
+                 uncompressedSize: r.readUInt32BE(),
+                 compressedSize: r.readUInt32BE(),
+                 flags: r.readUInt16BE(),
+             });
+         });
+-        loopEach(r.readInt32BE(), () => {
++        const files = r.readInt32BE();
++        if (files < 1 || files > 4096)
++            throw new Error('Invalid UnityFS file count');
++        loopEach(files, () => {
+             this.nodes.push({
+                 offset: Number(r.readUInt64BE()),
+                 size: Number(r.readUInt64BE()),
+@@ -165,6 +174,12 @@
+         });
+     }
+     readBlocks(r) {
++        // readFiles copies each range, including overlapping ranges.
++        const limit = 128 * 1024 * 1024;
++        const expanded = this.blockInfos.reduce((sum, block) => sum + block.uncompressedSize, 0);
++        const copied = this.nodes.reduce((sum, node) => sum + node.size, 0);
++        if (expanded > limit || copied > limit || this.nodes.some(node => node.offset + node.size > expanded))
++            throw new Error('UnityFS data exceeds playback limits');
+         const results = [];
+         if (this.header.flags & ArchiveFlags.BLOCK_INFO_NEED_PADDING_AT_START)
+             r.align(16);
+@@ -189,8 +204,11 @@
+         return files;
+     }
+     decompressBuffer(data, type, uncompressedSize) {
+-        if (type === CompressionType.NONE)
++        if (type === CompressionType.NONE) {
++            if (data.byteLength !== uncompressedSize)
++                throw new Error('Invalid UnityFS uncompressed size');
+             return data;
++        }
+         if (!uncompressedSize)
+             throw new Error('Uncompressed size not provided');
+         switch (type) {
+diff --git a/dist/classes/base.js b/dist/classes/base.js
+--- a/dist/classes/base.js
++++ b/dist/classes/base.js
+@@ -112,6 +112,10 @@
+         this.name = r.readAlignedString();
+     }
+     getTypeTreeValue(nodes, r, ctx) {
++        // Bound nested arrays while reading the type tree, before building clip meshes.
++        this.bundle.remainingValues ??= 4000000;
++        if (--this.bundle.remainingValues < 0)
++            throw new Error('UnityFS object tree exceeds playback limits');
+         const node = nodes[ctx.index];
+         let align = (node.metaFlag & 0x4000) !== 0;
+         let value;
+@@ -184,6 +188,9 @@
+             }
+             case 'TypelessData': {
+                 const size = r.readInt32();
++                if (size < 0 || size > this.bundle.remainingValues)
++                    throw new Error('UnityFS data array exceeds playback limits');
++                this.bundle.remainingValues -= size;
+                 const data = r.readUInt8Slice(size);
+                 ctx.index += 2;
+                 value = Array.from(data);

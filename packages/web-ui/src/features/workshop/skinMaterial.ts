@@ -1,6 +1,6 @@
 import {
   type SkinRelease,
-  SkinDependenciesSchema,
+  optionalSkinDependencies,
   parseSkinRelease,
   SKIN_MANIFEST_MAX_BYTES,
   type SkinIdentity,
@@ -78,7 +78,7 @@ export async function captureBrowserSkins(
   if (readRecipe) await attach(root, readRecipe)
   for (const pkg of packages.values()) if (pkg.manifest.arcadia) await attach(pkg.manifest, pkg.read)
   if (!root.arcadiaEnvironment || !readRecipe) return packs
-  const dependencies = SkinDependenciesSchema.parse(root.arcadiaSkinDependencies ?? {})
+  const dependencies = optionalSkinDependencies(root.arcadiaSkinDependencies)
   const signal = AbortSignal.timeout(15000)
   let remaining = packageLimit
   for (const [name, version] of Object.entries(dependencies)) {

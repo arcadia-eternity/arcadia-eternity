@@ -42,6 +42,8 @@ minimumReleaseAgeExclude:
   - seer2-pet-animator@0.0.38
 # electron-builder loads the CJS signer. Bound binary probes and skip pnpm symlink aliases.
 patchedDependencies:
+  '@arkntools/unity-js@5.3.0': packages/web-ui/patches/unity-js-limits.patch
+  '@seer-pet-anim/swf-bundle@0.3.2': packages/web-ui/patches/swf-bundle-limits.patch
   '@electron/osx-sign@1.3.3': packages/web-ui/patches/electron-osx-sign.patch
 overrides:
   # Keep the classic TypeScript API surface while running type checks on tsgo.

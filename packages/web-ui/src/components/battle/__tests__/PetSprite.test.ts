@@ -23,6 +23,7 @@ vi.mock('@/services/swf/adapter', () => ({
         pending.reject = no
       }),
     configure: vi.fn(),
+    setState: vi.fn(),
     dispose: pending.dispose,
   })),
 }))
@@ -60,6 +61,38 @@ describe('isolated PetSprite readiness', () => {
     const category = '特殊攻击' as Parameters<typeof sprite.vm.canPlaySkill>[0]
     expect(sprite.vm.canPlaySkill(category, 'skill_example')).toBe(true)
     expect(sprite.vm.canPlaySkill(category, 'skill_unknown')).toBe(false)
+    const player = vi.mocked(createSwfPlayer).mock.results[0]!.value
+    await sprite.vm.setState('闪避' as typeof category)
+    expect(player.setState).not.toHaveBeenCalled()
+    await sprite.vm.setState(category, undefined, 'skill_example')
+    expect(player.setState).toHaveBeenCalledWith('物理攻击', undefined, undefined)
+    sprite.unmount()
+  })
+  it('retains pose and portrait after a failed poster and movie, even when the base is recomputed', async () => {
+    const skin = {
+      key: 'demo#layered',
+      id: 'layered',
+      species: 'pet_example',
+      name: '分层回退',
+      source: 'demo',
+      version: '1.0.0',
+      scale: 0.7,
+      portrait: unknownPet,
+      ...moviePresentation('/bad-movie.swf', '/bad-poster.png'),
+    }
+    const sprite = mount(PetSprite, { props: { presentation: moviePresentation('/base.swf'), skin } })
+    await flushPromises()
+    expect(sprite.get('img').attributes('src')).toBe(unknownPet)
+    expect(createSwfPlayer).toHaveBeenCalledOnce()
+    pending.reject?.(new Error('bad movie'))
+    await flushPromises()
+    await sprite.setProps({ presentation: moviePresentation('/base.swf') })
+    await flushPromises()
+    expect(createSwfPlayer).toHaveBeenCalledOnce()
+    expect(sprite.get('img').attributes('src')).toBe(unknownPet)
+    expect(sprite.get('[data-skin="demo#layered"]').attributes('style')).toContain('scale(0.7)')
+    await sprite.get('img').trigger('load')
+    await sprite.vm.ready
     sprite.unmount()
   })
   it('waits for bounded bytes and player readiness', async () => {

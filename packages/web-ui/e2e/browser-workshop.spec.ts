@@ -546,6 +546,7 @@ test('scopes optional skin archives to the installed environment after reload', 
           root: {
             arcadiaEnvironment: {},
             arcadiaSkinDependencies: {
+              invalid: '^1.0.0',
               local: 'file:candidates/skin.tgz',
               'remote-skin': '1.0.0',
               revoked: '1.0.0',
@@ -591,11 +592,18 @@ test('scopes optional skin archives to the installed environment after reload', 
     const override = scale()
     await removeSkins('local')
     const restored = scale()
+    const localContent = '/src/services/localContent.ts'
+    const { attachRoomSkins } = await import(localContent)
+    const room = { content: structuredClone(env.content), share: { installationVersion: 'base' }, release() {} }
+    await attachRoomSkins(room, new AbortController().signal, id)
     await env.release()
+    setServerContentText(room.content)
+    const roomScale = scale()
+    room.release()
     const after = current()
     setServerContentText(null)
     await deleteBrowserEnvironment(id, 'base')
-    return { shared, before, active, override, restored, after }
+    return { shared, before, active, override, restored, roomScale, after }
   }, id)
   expect(result).toEqual({
     shared: true,
@@ -603,6 +611,7 @@ test('scopes optional skin archives to the installed environment after reload', 
     active: ['local', 'remote-skin'],
     override: 0.7,
     restored: 1.2,
+    roomScale: 1.2,
     after: [],
   })
 })

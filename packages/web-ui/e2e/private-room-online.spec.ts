@@ -273,6 +273,25 @@ test('a browser host can create a room with an installed environment', async ({ 
   await editor.getByLabel('队伍最多数量').fill('2')
   await editor.getByRole('button', { name: '保存并应用' }).click()
   await expect(workspace.getByRole('heading', { name: '本地杯赛' })).toBeVisible()
+  // Only the Playwright-managed Vite server exposes source modules for this fixture.
+  const testBundledSkin = !process.env.PLAYWRIGHT_BASE_URL
+  if (testBundledSkin)
+    await manager.evaluate(async () => {
+      const path = '/src/services/browserWorkshopLibrary.ts'
+      const { readBrowserInstallation, saveBrowserEnvironment } = await import(path)
+      const { info, material } = await readBrowserInstallation('workshop:room-cup')
+      material.skins = [
+        {
+          format: 'arcadia.skins.v2',
+          name: 'cup-styles',
+          version: '1.0.0',
+          license: 'MIT',
+          resources: [],
+          skins: [{ id: 'small', species: 'pet_xiuluosi', name: '小号', scale: 0.7 }],
+        },
+      ]
+      await saveBrowserEnvironment(info, material, info.editRevision)
+    })
   // A newer snapshot database cannot be opened by this client. Its installation is still usable.
   await page.evaluate(async () => {
     await new Promise<void>((resolve, reject) => {
@@ -292,6 +311,16 @@ test('a browser host can create a room with an installed environment', async ({ 
   await dialog.getByTestId('confirm-create-private-room-button').click()
   await expect(page).toHaveURL(/\/room\/[^/?#]+$/)
   await expect(page.getByText('已接受此版本', { exact: true })).toBeVisible()
+  if (testBundledSkin)
+    await expect
+      .poll(() =>
+        page.evaluate(async () => {
+          const path = '/src/services/skins.ts'
+          const { selectedSkin } = await import(path)
+          return selectedSkin('pet_xiuluosi', 'cup-styles#small')?.scale
+        }),
+      )
+      .toBe(0.7)
 })
 
 test('online private room can be created and joined by two guests', async ({ browser }) => {

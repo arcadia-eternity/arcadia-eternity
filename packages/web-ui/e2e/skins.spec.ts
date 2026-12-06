@@ -71,7 +71,10 @@ test('a truncated model falls back to the original without clearing the choice',
   await page.getByRole('button', { name: '外观', exact: true }).click()
   await page.getByRole('button', { name: /小号/ }).click()
   await expect(page.locator('.options button[aria-pressed=true]')).toContainText('小号')
-  await expect(page.locator('[data-skin]')).toHaveCount(0)
+  await expect(page.locator('.preview [data-skin="test-appearance#small"]')).toHaveCSS(
+    'transform',
+    'matrix(0.6, 0, 0, 0.6, 0, 0)',
+  )
   await expect(page.locator('.preview .pet-render')).toBeAttached()
   await expect(page.locator('.preview img, .preview iframe').first()).toBeVisible()
 })
@@ -89,6 +92,12 @@ test('creates, validates and exports an editable standalone package', async ({ p
   value.skins[0].scale = 0.75
   await editor.fill(JSON.stringify(value))
   await page.getByRole('button', { name: '校验并预览' }).click()
+  const bad = Buffer.from([67, 87, 83, 9, 9, 0, 0, 0, 0])
+  await page
+    .locator('.add-file input')
+    .setInputFiles({ name: 'bad.swf', mimeType: 'application/x-shockwave-flash', buffer: bad })
+  await expect(page.locator('.studio .el-alert')).toBeVisible()
+  await expect(page.locator('.studio .el-tag')).toHaveCount(0)
   const png = await readFile(new URL('../public/favicon.png', import.meta.url))
   await page.locator('.add-file input').setInputFiles({ name: 'art.png', mimeType: 'image/png', buffer: png })
   await expect(page.locator('.studio .el-tag')).toContainText('art')
@@ -116,6 +125,52 @@ test('creates, validates and exports an editable standalone package', async ({ p
     .first()
     .setInputFiles({ name: 'skin.tgz', mimeType: 'application/gzip', buffer })
   await expect(page.locator('.studio article strong')).toContainText(value.name)
+})
+
+test('rejects oversized Unity blocks before reading either skin model or materials', async ({ page }) => {
+  await page.goto('/')
+  const errors = await page.evaluate(async () => {
+    // A valid uncompressed directory with two 65 MiB blocks and no payload.
+    // Reading a block before checking the total would instead report truncated input.
+    const directory = new DataView(new ArrayBuffer(66))
+    directory.setInt32(16, 2)
+    for (const offset of [20, 30]) {
+      directory.setUint32(offset, 65 * 1024 * 1024)
+      directory.setUint32(offset + 4, 1)
+      directory.setUint16(offset + 8, 2)
+    }
+    directory.setInt32(40, 1)
+    directory.setBigUint64(52, 1n)
+    directory.setUint8(64, 97)
+    const bytes = new Uint8Array(64 + directory.byteLength)
+    const header = new DataView(bytes.buffer)
+    const encoder = new TextEncoder()
+    bytes.set(encoder.encode('UnityFS\0'))
+    header.setUint32(8, 7)
+    const versions = encoder.encode('5.x.x\x002022.3.0f1\0')
+    bytes.set(versions, 12)
+    const size = 12 + versions.length
+    header.setBigUint64(size, BigInt(bytes.length))
+    header.setUint32(size + 8, directory.byteLength)
+    header.setUint32(size + 12, directory.byteLength)
+    bytes.set(new Uint8Array(directory.buffer), 64)
+    const path = '/src/services/animation/unity.worker.ts?worker'
+    const { default: MeshWorker } = await import(path)
+    async function decode(materials?: ArrayBuffer) {
+      const worker: Worker = new MeshWorker()
+      try {
+        return await new Promise<string>((resolve, reject) => {
+          worker.onmessage = event => resolve(event.data.error)
+          worker.onerror = event => reject(Error(event.message))
+          worker.postMessage({ movie: materials ? new ArrayBuffer(0) : bytes.buffer, materials })
+        })
+      } finally {
+        worker.terminate()
+      }
+    }
+    return [await decode(), await decode(bytes.buffer)]
+  })
+  for (const error of errors) expect(error).toContain('UnityFS data exceeds playback limits')
 })
 
 const { ARCADIA_FLASH_MOVIE: movie, ARCADIA_UNITY_CLIP: clip, ARCADIA_UNITY_MATERIALS: materials } = process.env

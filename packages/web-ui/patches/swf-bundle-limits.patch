@@ -1,0 +1,45 @@
+diff --git a/dist/parse.js b/dist/parse.js
+--- a/dist/parse.js
++++ b/dist/parse.js
+@@ -34,6 +34,29 @@
+     throw new Error("未找到 SwfClipAsset");
+ }
+ function buildSequences(tree, resolver) {
++    if (!tree.Sequences.length || tree.Sequences.length > 128 || !(tree.FrameRate > 0 && tree.FrameRate <= 120))
++        throw new Error('Invalid animation sequences or frame rate');
++    let frames = 0;
++    let vertices = 0;
++    let indices = 0;
++    for (const sequence of tree.Sequences) {
++        frames += sequence.Frames.length;
++        if (frames > 10000)
++            throw new Error('Animation frame limit exceeded');
++        for (const { MeshData: mesh } of sequence.Frames) {
++            const count = mesh.UVs.length * 2;
++            vertices += count;
++            if (mesh.UVs.length % 2 || count > 65536 || vertices > 1000000)
++                throw new Error('Animation vertex limit exceeded');
++            for (const { IndexCount, StartVertex } of mesh.SubMeshes) {
++                indices += IndexCount;
++                if (!Number.isSafeInteger(IndexCount) || IndexCount < 0 || IndexCount % 6 ||
++                    !Number.isSafeInteger(StartVertex) || StartVertex < 0 ||
++                    StartVertex + IndexCount / 6 * 4 > count || indices > 1500000)
++                    throw new Error('Invalid animation mesh indices');
++            }
++        }
++    }
+     return tree.Sequences.map((seq) => ({
+         name: seq.Name,
+         frames: seq.Frames.map((frame) => {
+diff --git a/dist/atlas-decode.js b/dist/atlas-decode.js
+--- a/dist/atlas-decode.js
++++ b/dist/atlas-decode.js
+@@ -60,6 +60,8 @@
+ }
+ /** 零解码读取纹理的宽高/格式/原始压缩数据 */
+ export function captureAtlasTextureSource(texture) {
++    if (!(texture.width > 0 && texture.width <= 8192 && texture.height > 0 && texture.height <= 8192))
++        throw new Error('Animation atlas exceeds playback limits');
+     const internals = texture
+         .image;
+     return {

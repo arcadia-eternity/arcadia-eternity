@@ -46,29 +46,50 @@ const imageFailed = ref(false)
 const availableState = ref<ActionState[]>([])
 const inited = computed(() => availableState.value.length > 0)
 const ready = ref<Promise<void>>(Promise.resolve())
-const failedSkin = ref(false)
-const failedPortrait = ref(false)
-const skin = computed(() => (failedSkin.value ? undefined : props.skin))
-const appearance = computed(() => mergeAppearance(props.presentation, skin.value))
-const model = computed(() => appearance.value.battle)
-const movieUrl = computed(() => (model.value && model.value.renderer !== 'image' ? model.value.source : ''))
-const imageUrl = computed(() => (model.value?.renderer === 'image' ? model.value.source : ''))
-const fallbackUrl = computed(
-  () =>
-    (!failedPortrait.value && (skin.value?.battle?.fallback || skin.value?.portrait)) ||
-    (props.presentation.battle?.renderer === 'image'
-      ? props.presentation.battle.source
-      : props.presentation.battle?.fallback) ||
-    props.presentation.portrait,
-)
+const mediaScope = computed(() => mediaEnvironment().scope)
+const failedMovie = ref(false)
+const failedImages = ref(new Set<string>())
 watch(
-  [() => props.skin, () => props.presentation],
+  [
+    mediaScope,
+    () => props.skin?.key,
+    () => props.skin?.version,
+    () => animationKey(props.skin ?? {}),
+    () => props.skin?.portrait,
+    () => props.skin?.battle?.fallback,
+  ],
   () => {
-    failedSkin.value = false
-    failedPortrait.value = false
+    failedMovie.value = false
+    failedImages.value.clear()
   },
   { flush: 'sync' },
 )
+function firstImage(...urls: (string | undefined)[]) {
+  return urls.find(url => url && !failedImages.value.has(url))
+}
+const skinFallback = computed(() => firstImage(props.skin?.battle?.fallback, props.skin?.portrait))
+const skin = computed(() => {
+  const selected = props.skin
+  if (!selected?.battle) return selected
+  const { battle, ...rest } = selected
+  const failed = battle.renderer === 'image' ? failedImages.value.has(battle.source) : failedMovie.value
+  if (!failed) return selected
+  if (skinFallback.value) return { ...rest, battle: { renderer: 'image' as const, source: skinFallback.value } }
+  return rest
+})
+const appearance = computed(() => mergeAppearance(props.presentation, skin.value))
+const model = computed(() => appearance.value.battle)
+const movieUrl = computed(() => (model.value && model.value.renderer !== 'image' ? model.value.source : ''))
+const imageUrl = computed(() => (model.value?.renderer === 'image' ? firstImage(model.value.source) : ''))
+const fallbackUrl = computed(() => {
+  const base = props.presentation
+  return firstImage(
+    skinFallback.value,
+    base.battle?.renderer === 'image' ? base.battle.source : undefined,
+    base.battle?.fallback,
+    base.portrait,
+  )
+})
 const pose = computed(() => {
   const { anchor = [0.5, 1], offset = [0, 0], scale: skinScale = 1 } = appearance.value
   // These adapters fit the reference pose into 245 px. Keep the feet on the
@@ -91,12 +112,21 @@ const pose = computed(() => {
   }
 })
 const animationUrl = computed(() => (props.imageOnly || imageUrl.value ? '' : movieUrl.value))
-const mediaScope = computed(() => mediaEnvironment().scope)
 const usesPlaceholder = computed(() => !movieUrl.value && !imageUrl.value && !fallbackUrl.value)
 const portrait = computed(() => imageUrl.value || fallbackUrl.value || unknownPet)
 const { url: portraitUrl, error: portraitLoadError } = useMediaImage(() => portrait.value)
 const fallbackActive = ref(false)
 const portraitLoaded = ref(false)
+// A failed poster must not restart an animation that is still loading.
+const staticPortrait = computed(() => (animationUrl.value ? undefined : portrait.value))
+watch(
+  portrait,
+  () => {
+    portraitLoaded.value = false
+    imageFailed.value = false
+  },
+  { flush: 'sync' },
+)
 let generation = 0
 let resolveReady: (() => void) | undefined
 let rejectReady: ((error: Error) => void) | undefined
@@ -115,7 +145,7 @@ function preparedFor(url: string) {
 }
 
 watch(
-  [() => movieUrl.value, () => imageUrl.value, () => props.imageOnly, () => fallbackUrl.value, mediaScope, currentKey],
+  [() => movieUrl.value, () => imageUrl.value, () => props.imageOnly, staticPortrait, mediaScope, currentKey],
   () => {
     generation++
     rejectReady?.(new Error('精灵资源已切换'))
@@ -185,7 +215,7 @@ function loadMovie(presentation: SpeciesPresentation, host: HTMLDivElement): Mov
           loadedStates.value = []
           availableState.value = []
           fallbackActive.value = true
-          if (skin.value?.battle) failedSkin.value = true
+          if (model.value && props.skin?.battle === model.value) failedMovie.value = true
           return
         }
         if (!inited.value) return
@@ -213,15 +243,7 @@ function loadMovie(presentation: SpeciesPresentation, host: HTMLDivElement): Mov
 }
 
 watch(
-  [
-    animationUrl,
-    petRenderRef,
-    () => imageUrl.value,
-    () => props.imageOnly,
-    () => fallbackUrl.value,
-    mediaScope,
-    currentKey,
-  ],
+  [animationUrl, petRenderRef, () => imageUrl.value, () => props.imageOnly, staticPortrait, mediaScope, currentKey],
   async ([url, element]) => {
     currentMovie?.dispose()
     currentMovie = undefined
@@ -245,8 +267,8 @@ watch(
     } catch (error) {
       if (current !== generation) return
       settled?.()
-      if (skin.value?.battle) {
-        failedSkin.value = true
+      if (model.value && props.skin?.battle === model.value) {
+        failedMovie.value = true
         return
       }
       if (fallbackUrl.value) {
@@ -311,13 +333,15 @@ const handleImageLoad = () => {
     resolveReady?.()
 }
 const handleImageError = () => {
-  if (skin.value?.battle?.renderer === 'image') {
-    failedSkin.value = true
-    return
-  }
-  if (!failedPortrait.value && (skin.value?.battle?.fallback || skin.value?.portrait)) {
-    failedPortrait.value = true
-    return
+  const failed = portrait.value
+  if (
+    failed !== unknownPet &&
+    (failed === props.skin?.battle?.source ||
+      failed === props.skin?.battle?.fallback ||
+      failed === props.skin?.portrait)
+  ) {
+    failedImages.value.add(failed)
+    if (portrait.value !== failed || movieUrl.value) return
   }
   imageFailed.value = true
   if (props.imageOnly || !movieUrl.value || fallbackActive.value) rejectReady?.(new Error('精灵图片加载失败'))
@@ -331,12 +355,8 @@ function canPlaySkill(state: ActionState, skillId: string) {
   return availableState.value.includes(state) || !!(override && currentMovie?.player?.supportsClip(override))
 }
 const setState = async (state: ActionState, effect?: ArrayBuffer, skillId?: string) => {
-  if (inited.value)
-    await currentMovie?.player?.setState(
-      state,
-      effect,
-      skillId ? appearance.value.skills?.[skillId]?.action : undefined,
-    )
+  if (skillId ? !canPlaySkill(state, skillId) : !availableState.value.includes(state)) return
+  await currentMovie?.player?.setState(state, effect, skillId ? appearance.value.skills?.[skillId]?.action : undefined)
 }
 const getState = async () => (inited.value ? currentMovie?.player?.getState() : ActionState.IDLE)
 const nextMovieReady = () => preparedMovie?.ready

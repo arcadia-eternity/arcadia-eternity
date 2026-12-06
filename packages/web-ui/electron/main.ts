@@ -519,6 +519,8 @@ function getLocalEnvironments() {
         destination,
         {
           ...options,
+          verifySkin:
+            options.verifySkin ?? (options.captureSkins ? getWorkshop().skinVerifier(options.signal) : undefined),
           clientVersion: app.isPackaged ? app.getVersion() : require('../package.json').version,
           cache: contentNpmCache(),
         },
@@ -1301,7 +1303,7 @@ function setupIpcHandlers() {
         ? await getLocalEnvironments().acquireRecipe(
             { kind: 'npm', spec: recipe.project.name + '@' + recipe.spec },
             path.join(staging, 'recipe'),
-            { signal, offline: false },
+            { signal, offline: false, captureSkins: false },
           )
         : undefined
       if (acquired) await getWorkshop().checkProject(acquired.directory, signal)

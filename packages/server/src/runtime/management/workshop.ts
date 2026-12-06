@@ -302,7 +302,13 @@ export class ServerWorkshop implements WorkshopGraphCheck {
               ...(spec !== target.version && { spec }),
             },
             directory,
-            { signal, offline: false, cache: this.#options.npm?.cache, registry: this.#options.npm?.registry },
+            {
+              signal,
+              offline: false,
+              captureSkins: false,
+              cache: this.#options.npm?.cache,
+              registry: this.#options.npm?.registry,
+            },
           )
       signal.throwIfAborted()
       if (

@@ -1,4 +1,9 @@
-import { SkinDependenciesSchema, presentationResourceDefinition, type SkinRelease } from '@arcadia-eternity/schema'
+import {
+  optionalSkinDependencies,
+  SkinDependenciesSchema,
+  presentationResourceDefinition,
+  type SkinRelease,
+} from '@arcadia-eternity/schema'
 import { validateSkinRelease, readStandaloneSkin } from './skin-project.ts'
 import { execFile } from 'node:child_process'
 import { createHash } from 'node:crypto'
@@ -35,6 +40,7 @@ export type AuthorEnvironmentSource =
 type AcquireOptions = {
   /** Upper bound for the scratch Git repository, capped at the recipe archive limit. */
   maxGitBytes?: number
+  /** Omit for editable sources, true for local play, false for battle-only consumers. */
   captureSkins?: boolean
   verifySkin?: (name: string, version: string) => void | Promise<void>
   offline?: boolean
@@ -377,8 +383,13 @@ export async function acquireAuthorEnvironment(
     if (key !== 'package/' + path) throw contentError('TEAM_INVALID')
     retained.set(path, data)
   }
-  const skinDependencies = SkinDependenciesSchema.parse(manifest.arcadiaSkinDependencies ?? {})
-  if (manifest.arcadiaSkins !== undefined) {
+  const skinDependencies =
+    options.captureSkins === undefined
+      ? SkinDependenciesSchema.parse(manifest.arcadiaSkinDependencies ?? {})
+      : options.captureSkins
+        ? optionalSkinDependencies(manifest.arcadiaSkinDependencies)
+        : {}
+  if (options.captureSkins !== false && manifest.arcadiaSkins !== undefined) {
     const pack = await validateSkinRelease(files, manifest).catch(error => {
       if (!options.captureSkins) throw error
       return undefined
@@ -429,7 +440,7 @@ export async function acquireAuthorEnvironment(
     ...(typeof manifest.description === 'string' && { description: manifest.description }),
     ...(range !== undefined && { engines: { arcadia: range } }),
     dependencies,
-    ...(!options.captureSkins && manifest.arcadiaSkins === 'skins.json' && { arcadiaSkins: 'skins.json' }),
+    ...(options.captureSkins === undefined && manifest.arcadiaSkins === 'skins.json' && { arcadiaSkins: 'skins.json' }),
     ...(!options.captureSkins && Object.keys(skinDependencies).length && { arcadiaSkinDependencies: skinDependencies }),
     arcadiaEnvironment,
   }
