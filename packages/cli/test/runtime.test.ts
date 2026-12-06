@@ -143,3 +143,44 @@ it('reports a native execution-budget fault as failed without a winner and still
   })
   expect(AttributeSystem.getGlobalMemoryStats().totalInstances).toBe(baseline)
 })
+
+it('replays combined knockout choices by roster and skill slot', async () => {
+  const { loaded, spec } = await fixture()
+  spec.rules = { schemaVersion: 2, mechanics: { simultaneousSwitchSkills: true, allowFaintSwitch: false } }
+  spec.teamSelection = false
+  const signal = new AbortController().signal
+  const original = await runBattle(loaded.content, spec, { signal, captureReplay: true })
+  expect(original.result.status).toBe('completed')
+  expect(original.inputs).toContainEqual(
+    expect.objectContaining({
+      type: 'switch-skill',
+      pet: expect.any(Number),
+      skill: expect.objectContaining({ slot: 0 }),
+    }),
+  )
+  const inputs = [...original.inputs]
+  // In this fixture the surviving starter stays on the first knockout and each pet has an opponent-targeting skill.
+  const index = inputs.findIndex(input => input.type === 'switch-skill' && input.pet === 0 && input.skill)
+  expect(index).toBeGreaterThanOrEqual(0)
+  const { seat, turn, phase, skill } = inputs[index]
+  inputs[index] = { seat, turn, phase, skill, type: 'use-skill', target: 'opponent' }
+  const replayed = await runBattle(loaded.content, spec, {
+    signal,
+    replay: { initial: original.initial!, inputs },
+  })
+  expect(replayed.result).toEqual(original.result)
+
+  const paid = { seat, turn, phase, type: 'switch-pet' as const, pet: 1 }
+  inputs[index] = paid
+  const paidReplay = await runBattle(
+    loaded.content,
+    { ...spec, maxTurns: turn + 1 },
+    {
+      signal,
+      replay: { initial: original.initial!, inputs: inputs.filter(input => input.turn <= turn) },
+    },
+  )
+  expect(paidReplay.inputs).toContainEqual(paid)
+  expect(paidReplay.result.players[seat].active).toBe(1)
+  expect(paidReplay.result.turns).toBe(turn + 1)
+}, 60_000)

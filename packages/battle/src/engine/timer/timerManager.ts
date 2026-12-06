@@ -101,10 +101,7 @@ export class TimerManager {
 
   public assertSwitchSnapshotSafe(): void {
     if (!this.config.enabled) return
-    const required = new Set([
-      ...this.battle.pendingForcedSwitches.map(player => player.id),
-      ...(this.battle.pendingFaintSwitch ? [this.battle.pendingFaintSwitch.id] : []),
-    ])
+    const required = new Set(this.battle.switchDecisionPlayers().map(player => player.id))
     const saved = this.exportRuntimeState()
     if (
       !saved.active ||
@@ -830,6 +827,8 @@ export class TimerManager {
     switch (selection.type) {
       case 'use-skill':
         return `使用技能 ${selection.skill}`
+      case 'switch-skill':
+        return '已选定出战精灵和行动'
       case 'switch-pet':
         return `切换精灵 ${selection.pet}`
       case 'do-nothing':

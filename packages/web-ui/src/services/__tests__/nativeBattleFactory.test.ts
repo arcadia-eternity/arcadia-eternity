@@ -4,6 +4,9 @@ import { fileURLToPath } from 'node:url'
 import { prepareShippedEnvironment } from '@arcadia-eternity/pack-loader/node'
 import { afterEach, beforeAll, beforeEach, expect, it, vi } from 'vitest'
 import { reactive, toRaw } from 'vue'
+import { createPinia } from 'pinia'
+import { useBattleStore } from '@/stores/battle'
+import { buildLocalBattleRecord } from '@/utils/buildLocalBattleRecord'
 import { nanoid } from 'nanoid'
 import { nativeBuildIdentity } from '@arcadia-eternity/data-pack-base/build'
 import { createOfficialContent } from '@arcadia-eternity/data-pack-base/effects'
@@ -190,6 +193,42 @@ it('forwards cancellation separately from cloned battle options to the Worker qu
   }
 })
 
+it('keeps startup events covered by a snapshot and saves a finished Worker battle for replay', async () => {
+  const { players, data } = fixture()
+  const { system } = await createSandboxWebBattleSession(players[0], players[1], data, {
+    environment,
+    rngSeed: 201,
+    ai: { enabled: true },
+    timerConfig: { enabled: false },
+  })
+  peers.push(system)
+  const store = useBattleStore(createPinia())
+  const player = players[0].id as playerId
+  await store.initBattle(system, player, 'local')
+  await store.ready()
+  // The P2P host installs this snapshot before the page starts consuming events.
+  store.installBattleSnapshot(await system.getState(player, false))
+  const sub = store._messageSubject.subscribe(message => void store.applyStateDelta(message))
+  const detach = store.attachBattlePage()
+  try {
+    const move = (await system.getAvailableSelection(player)).find(action => action.type === 'use-skill')!
+    await system.submitAction(move)
+    await vi.waitFor(() => expect(store.log.filter(msg => msg.type === BattleMessageType.TurnAction)).toHaveLength(2), {
+      timeout: 5000,
+    })
+    await system.submitAction({ type: 'surrender', player })
+    await vi.waitFor(() => expect(store.isBattleEnd).toBe(true))
+    const record = buildLocalBattleRecord(store.log, store.battleState, 'local', player)
+    expect(record).toMatchObject({ winner_id: players[1].id, end_reason: 'surrender' })
+    store.initReplayMode(record!.battle_messages, record!.final_state as BattleState, record!.player_a_id)
+    expect(store.replaySnapshots[0]).toMatchObject({ type: 'turnStart', turnNumber: 1 })
+    expect(store.replaySnapshots.at(-1)?.state).toEqual(record!.final_state)
+  } finally {
+    detach?.()
+    sub.unsubscribe()
+  }
+}, 60_000)
+
 it('rejects a sandbox checkpoint after captured metadata changes', async () => {
   const f = fixture(),
     first = await createSandboxWebBattleSession(f.players[0], f.players[1], f.data, { environment })
@@ -315,6 +354,20 @@ it.each(['petAction', 'playerAction'] as const)(
   },
 )
 
+async function connectBattlePeers(transports: InMemoryPeerTransport[], players: { id: string }[]) {
+  transports[0].pairWith(transports[1])
+  transports[1].pairWith(transports[0])
+  await transports[0].connect({ role: 'host', remotePeerId: players[1].id })
+  await transports[1].connect({ role: 'peer', remotePeerId: players[0].id })
+  return (transport: InMemoryPeerTransport) => ({
+    transport,
+    connect: async () => {},
+    close: async () => {},
+    handleSignal: async () => {},
+    sendMessage: async (type: string, payload: unknown) => transport.send({ type, payload }),
+  })
+}
+
 async function verifyDeferredPeerHit(durationClock?: MarkDurationClock) {
   const f = fixture(),
     transports = [new InMemoryPeerTransport(), new InMemoryPeerTransport()]
@@ -375,17 +428,7 @@ async function verifyDeferredPeerHit(durationClock?: MarkDurationClock) {
       },
     ],
   }
-  transports[0].pairWith(transports[1])
-  transports[1].pairWith(transports[0])
-  await transports[0].connect({ role: 'host', remotePeerId: f.players[1].id })
-  await transports[1].connect({ role: 'peer', remotePeerId: f.players[0].id })
-  const bridge = (transport: InMemoryPeerTransport) => ({
-      transport,
-      connect: async () => {},
-      close: async () => {},
-      handleSignal: async () => {},
-      sendMessage: async (type: string, payload: unknown) => transport.send({ type, payload }),
-    }),
+  const bridge = await connectBattlePeers(transports, f.players),
     a = f.players[0].id as playerId,
     b = f.players[1].id as playerId,
     host = await createP2PHostBattleSystem({
@@ -606,3 +649,77 @@ for (const invalid of ['schema', 'reference', 'same-player', 'team-config', 'rng
       ),
     ).rejects.toThrow()
   })
+
+it.each(['stay', 'switch', 'paid switch'] as const)(
+  'submits a private %s and move from the P2P peer after a knockout',
+  async mode => {
+    const f = fixture()
+    for (const player of f.players) for (const pet of player.team) pet.skills = ['skill_paida']
+    f.players[0].team[0].maxHp = mode === 'switch' ? 300 : 1
+    f.players[1].team[0].maxHp = mode === 'switch' ? 1 : 300
+    const transports = [new InMemoryPeerTransport(), new InMemoryPeerTransport()]
+    const bridge = await connectBattlePeers(transports, f.players)
+    const [a, b] = f.players.map(player => player.id as playerId)
+    const host = await createP2PHostBattleSystem({
+      localPlayerId: a,
+      remotePlayerId: b,
+      localPlayerName: 'A',
+      remotePlayerName: 'B',
+      localTeam: f.players[0].team,
+      remoteTeam: f.players[1].team,
+      dataStore: f.data,
+      transport: transports[0],
+      bridge: bridge(transports[0]),
+      battleConfig: {
+        environment,
+        simultaneousSwitchSkills: true,
+        allowFaintSwitch: mode !== 'paid switch',
+        rngSeed: 201,
+        timerConfig: { enabled: false },
+      },
+    })
+    const peer = new P2PPeerBattleSystem(b, bridge(transports[1]), transports[1])
+    peers.push(peer, host)
+    const events: BattleMessage[] = []
+    peer.BattleEvent(message => events.push(message))
+    await host.ready()
+    await peer.ready()
+    await vi.waitFor(async () => expect((await peer.getAvailableSelection())[0]?.type).toBe('use-skill'))
+    const direct = (await peer.getAvailableSelection()).find(action => action.type === 'use-skill')!
+    await peer.submitAction(direct)
+    await host.submitAction((await host.getAvailableSelection(a))[0])
+    await vi.waitFor(async () => expect((await peer.getAvailableSelection())[0]?.type).toBe('switch-skill'), {
+      timeout: 15000,
+    })
+    const initialLead = (await host.getState(a)).players[0].activePet
+    const choices = await peer.getAvailableSelection()
+    const remote =
+      mode === 'stay' ? direct : mode === 'paid switch' ? choices.find(o => o.type === 'switch-pet')! : choices[0]
+    const home = (await host.getAvailableSelection(a)).find(
+      option => option.type === 'switch-skill' && option.pet !== initialLead,
+    )!
+    await peer.submitAction(remote)
+    await vi.waitFor(async () => expect(await host.getAvailableSelection(b)).toEqual([]))
+    expect(events.filter(message => message.type === BattleMessageType.PetSwitch)).toHaveLength(0)
+    await host.submitAction(home)
+    await vi.waitFor(() =>
+      expect(events.filter(message => message.type === BattleMessageType.PetSwitch)).toHaveLength(
+        mode === 'stay' ? 1 : 2,
+      ),
+    )
+    const casting = mode === 'paid switch' ? home : remote
+    await vi.waitFor(() =>
+      expect(
+        events
+          .slice(events.findIndex(m => m.type === BattleMessageType.PetSwitch))
+          .some(
+            m =>
+              m.type === BattleMessageType.SkillUse &&
+              (casting.type === 'switch-skill' || casting.type === 'use-skill') &&
+              m.data.skill === casting.skill,
+          ),
+      ).toBe(true),
+    )
+  },
+  30000,
+)

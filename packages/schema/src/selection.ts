@@ -38,6 +38,13 @@ export const TeamSelectionSchema = z.strictObject({
 
 export const PlayerSelectionSchema = z.union([
   UseSkillSelectionSchema,
+  z.strictObject({
+    type: z.literal('switch-skill'),
+    player: RuntimeEntityIdSchema,
+    pet: RuntimeEntityIdSchema,
+    skill: z.string().nullable(),
+    rage: z.number().int().nonnegative().optional(),
+  }),
   SwitchPetSelectionSchema,
   DoNothingSelectionSchema,
   SurrenderSelectionSchema,

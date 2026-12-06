@@ -231,6 +231,8 @@ function getActionDisplayName(choice: TrainingState['choices'][number]) {
   switch (choice.type) {
     case 'use-skill':
       return `使用技能: ${i18next.t(`${choice.skillId}.name`, { ns: 'skill', defaultValue: choice.skillId })}`
+    case 'switch-skill':
+      return `${choice.petName} · ${choice.skillId ? i18next.t(`${choice.skillId}.name`, { ns: 'skill', defaultValue: choice.skillId }) : '待机'}`
     case 'switch-pet':
       return `切换宠物: ${choice.petName}`
     case 'surrender':

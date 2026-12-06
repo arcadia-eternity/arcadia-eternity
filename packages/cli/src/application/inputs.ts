@@ -10,11 +10,12 @@ export function inputCodec(initial: BattleState) {
     if (seat < 0) throw new CliError('INPUT_PLAYER', 'Unknown input player', 3)
     const pets = rosters[seat]
     const result: RecordedInput = { turn, phase, seat, type: action.type }
-    if (action.type === 'use-skill') {
+    if (action.type === 'switch-skill') result.pet = pets.findIndex(pet => pet.id === action.pet)
+    if (action.type === 'use-skill' || (action.type === 'switch-skill' && action.skill !== null)) {
       const pet = pets.findIndex(pet => (pet.skills ?? []).some(skill => skill?.id === action.skill))
       if (pet < 0) throw new CliError('INPUT_SKILL', 'Unknown runtime skill', 3)
       result.skill = { pet, slot: (pets[pet].skills ?? []).findIndex(skill => skill?.id === action.skill) }
-      result.target = action.target
+      if (action.type === 'use-skill') result.target = action.target
     } else if (action.type === 'switch-pet') result.pet = pets.findIndex(pet => pet.id === action.pet)
     else if (action.type === 'team-selection') {
       result.selectedPets = action.selectedPets.map(id => pets.findIndex(pet => pet.id === id))
@@ -36,6 +37,13 @@ export function inputCodec(initial: BattleState) {
         const skill = pets[input.skill!.pet].skills?.[input.skill!.slot]?.id as skillId | undefined
         if (!skill) throw new CliError('INPUT_SKILL', 'Invalid replay skill slot', 3)
         return { player, type: input.type, skill, target: input.target } as PlayerSelection
+      }
+      case 'switch-skill': {
+        const id = pet(input.pet)
+        const skill = input.skill && pets[input.pet!].skills?.[input.skill.slot]?.id
+        if (input.skill && (input.skill.pet !== input.pet || !skill))
+          throw new CliError('INPUT_SKILL', 'Invalid switch skill slot', 3)
+        return { player, type: input.type, pet: id, skill: skill ?? null }
       }
       case 'switch-pet':
         return { player, type: input.type, pet: pet(input.pet) }

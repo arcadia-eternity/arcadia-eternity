@@ -16,6 +16,7 @@ export type TrainingCommand =
   | { type: 'choose-ai'; key?: string }
 
 function actionKey(action: PlayerSelection) {
+  if (action.type === 'switch-skill') return JSON.stringify([action.pet, action.skill])
   if (action.type === 'use-skill') return action.skill
   if (action.type === 'switch-pet') return action.pet
   return action.type
@@ -29,7 +30,8 @@ function boundedValue(value: number, max: number) {
 export function runTrainingCommand(battle: Battle, command: TrainingCommand) {
   const editable =
     battle.status === BattleStatus.OnBattle &&
-    (battle.currentPhase === BattlePhase.SelectionPhase || battle.currentPhase === BattlePhase.SwitchPhase)
+    (battle.currentPhase === BattlePhase.SelectionPhase ||
+      (battle.currentPhase === BattlePhase.SwitchPhase && !battle.simultaneousSwitchSkills))
   if (command.type !== 'inspect' && !editable) throw new Error('请在回合选择阶段使用训练面板')
   const ai = battle.playerB instanceof AIPlayer ? battle.playerB : undefined
 
@@ -83,8 +85,12 @@ export function runTrainingCommand(battle: Battle, command: TrainingCommand) {
   const choices = (editable && ai ? ai.getAvailableSelection() : []).map(action => ({
     key: actionKey(action),
     type: action.type,
-    skillId: action.type === 'use-skill' ? battle.getSkillByID(action.skill).baseId : undefined,
-    petName: action.type === 'switch-pet' ? battle.getPetByID(action.pet).name : undefined,
+    skillId:
+      (action.type === 'use-skill' || action.type === 'switch-skill') && action.skill
+        ? battle.getSkillByID(action.skill).baseId
+        : undefined,
+    petName:
+      action.type === 'switch-pet' || action.type === 'switch-skill' ? battle.getPetByID(action.pet).name : undefined,
     selected: selectedKey === actionKey(action),
   }))
   return { seed: battle.rngSeed, editable, choices }

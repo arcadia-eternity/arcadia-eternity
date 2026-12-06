@@ -1,4 +1,5 @@
 import type { LocalBattleSystem } from '@arcadia-eternity/battle/host'
+import type { TimestampedBattleMessage } from '@/symbol/battlelog'
 import { defineStore } from 'pinia'
 import { Subject } from 'rxjs'
 import {
@@ -12,12 +13,14 @@ import {
   type TeamInfo,
 } from '@arcadia-eternity/const'
 import type { IBattleSystem } from '@arcadia-eternity/interface'
-import * as jsondiffpatch from 'jsondiffpatch'
+import { applyBattleStateDelta } from '@/utils/battleStateDelta'
 import { markRaw, toRaw } from 'vue'
 import { useCloned } from '@vueuse/core'
 import { withDeadline } from '@/composition/useBattlePreparation'
 import { BattleViewDelivery } from './battleViewDelivery'
 import { ReplayBattleInterface } from './replayBattleInterface'
+
+export type { TimestampedBattleMessage } from '@/symbol/battlelog'
 
 type BattleEventWithView = (
   callback: (message: BattleMessage) => void,
@@ -40,11 +43,6 @@ function isBattleUnavailableError(error: unknown): boolean {
     upper.includes('BATTLE_ALREADY_ENDED') ||
     upper.includes('BATTLE IS NOT ACTIVE')
   )
-}
-
-// 带时间戳的战斗消息类型
-export type TimestampedBattleMessage = BattleMessage & {
-  receivedAt: number // 消息接收时的时间戳
 }
 
 export const useBattleStore = defineStore('battle', {
@@ -201,7 +199,7 @@ export const useBattleStore = defineStore('battle', {
       this.isBattleEnd = state.status === 'Ended'
       if (this.teamSelectionActive && state.currentPhase !== BattlePhase.TeamSelectionPhase) this.endTeamSelection()
       this._snapshotApplied.next()
-      this._delivery?.snapshot(sequence)
+      this._delivery?.snapshot(sequence, message => this.log.push(message))
       return true
     },
 
@@ -281,7 +279,7 @@ export const useBattleStore = defineStore('battle', {
       this.teamSelectionTimeRemaining = timeRemaining
     },
 
-    async applyStateDelta(msg: BattleMessage, isCurrent: () => boolean = () => true) {
+    async applyStateDelta(msg: BattleMessage & { receivedAt?: number }, isCurrent: () => boolean = () => true) {
       if (!isCurrent()) return
       // 检查消息序号，避免重复处理（除非明确跳过检查）
       if (msg.sequenceId !== undefined && msg.sequenceId <= this.lastProcessedSequenceId) {
@@ -301,12 +299,7 @@ export const useBattleStore = defineStore('battle', {
       console.debug(`Applying state delta for ${msg.type} (${msg.sequenceId})`)
 
       try {
-        const delta = msg.stateDelta
-        const hasDelta =
-          delta !== undefined && !(typeof delta === 'object' && delta !== null && Object.keys(delta).length === 0)
-        if (hasDelta) {
-          jsondiffpatch.patch(this.battleState, delta)
-        }
+        applyBattleStateDelta(this.battleState, msg.stateDelta)
 
         // 调试：检查 modifier 信息
         if (import.meta.env.DEV && this.battleState.players) {
@@ -349,7 +342,7 @@ export const useBattleStore = defineStore('battle', {
       // 添加时间戳并推入日志（回放模式和正常模式都需要）
       const timestampedMsg: TimestampedBattleMessage = {
         ...msg,
-        receivedAt: Date.now(),
+        receivedAt: msg.receivedAt ?? Date.now(),
       }
       this.log.push(timestampedMsg)
 
@@ -672,7 +665,7 @@ export const useBattleStore = defineStore('battle', {
         // 应用消息的状态变化（使用和applyStateDelta相同的逻辑）
         if (msg.stateDelta) {
           try {
-            jsondiffpatch.patch(simulationState, msg.stateDelta)
+            applyBattleStateDelta(simulationState, msg.stateDelta)
 
             // 调试：检查状态更新
             if (i < 5 || msg.type === BattleMessageType.TurnStart) {

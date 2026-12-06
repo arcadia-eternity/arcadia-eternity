@@ -139,13 +139,14 @@ export async function createServerBattle(
     ...structuredClone(player),
     team: player.team.map(pet => ({ ...structuredClone(pet), id: nanoid() })),
   }))
-  const { timerConfig, teamSelection } = resolveEnvironmentBattleOptions(rules)
+  const { timerConfig, teamSelection, simultaneousSwitchSkills } = resolveEnvironmentBattleOptions(rules)
   const capturedOptions = {
     ...options,
     skillParameters: rules?.skillParameters,
     matchups: rules?.matchups,
     individualValueMax: resolveEnvironmentMechanics(rules).individualValues.max,
     enhancementActive: resolveEnvironmentMechanics(rules).enhancement.mode === 'active',
+    simultaneousSwitchSkills,
     allowFaintSwitch: rules?.mechanics?.allowFaintSwitch ?? options?.allowFaintSwitch ?? true,
     timerConfig: timerConfig ?? (options?.timerConfig && { ...options.timerConfig }),
   }

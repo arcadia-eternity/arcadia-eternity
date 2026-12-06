@@ -291,6 +291,7 @@ export class LocalBattleSystem implements IBattleSystem {
       phase: battle.currentPhase,
       turn: battle.currentTurn,
       allowFaintSwitch: battle.allowFaintSwitch,
+      ...(battle.simultaneousSwitchSkills && { simultaneousSwitchSkills: true }),
       showHidden: battle.showHidden,
       individualValueMax: battle.individualValueMax,
       rng: saved.battle.nodes[rng.ref],

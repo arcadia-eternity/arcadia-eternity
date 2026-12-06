@@ -59,7 +59,7 @@ export async function prepareContentPack(
   const { environment } = prepared
   const environmentRules = validateEnvironmentRules(prepared.effectiveRules)
   const { allowFaintSwitch, enhancement, individualValues } = resolveEnvironmentMechanics(environmentRules)
-  const { timerConfig, teamSelection } = resolveEnvironmentBattleOptions(environmentRules)
+  const { timerConfig, teamSelection, simultaneousSwitchSkills } = resolveEnvironmentBattleOptions(environmentRules)
   const enhancementActive = enhancement.mode === 'active'
   // Four automation sessions, one human preview, and room for their validated replacements.
   const workers = createNodeBattleWorkerManager({ maxBattles: 7 })
@@ -142,6 +142,7 @@ export async function prepareContentPack(
         effects.content.createBattle(players[0], players[1], {
           ...battleOptions,
           allowFaintSwitch,
+          simultaneousSwitchSkills,
           matchups: environmentRules.matchups,
           enhancementActive,
           rngSeed: seed,
@@ -192,6 +193,7 @@ export async function prepareContentPack(
       options: {
         ...battleOptions,
         allowFaintSwitch,
+        simultaneousSwitchSkills,
         individualValueMax: individualValues.max,
         enhancementActive,
         skillParameters: environmentRules.skillParameters,

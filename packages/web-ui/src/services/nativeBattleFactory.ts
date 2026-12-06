@@ -27,6 +27,7 @@ export type NativeWebBattleConfig = Pick<
   | 'individualValueMax'
   | 'enhancementActive'
   | 'allowFaintSwitch'
+  | 'simultaneousSwitchSkills'
   | 'showHidden'
   | 'timerConfig'
 > &
@@ -80,6 +81,7 @@ export async function createSandboxWebBattleSession(
       matchups: options.matchups,
       individualValueMax: options.individualValueMax,
       enhancementActive: options.enhancementActive,
+      simultaneousSwitchSkills: options.simultaneousSwitchSkills,
       allowFaintSwitch: options.allowFaintSwitch,
       showHidden: options.showHidden,
       timerConfig: options.timerConfig,

@@ -9,6 +9,7 @@ import { isDeepStrictEqual } from 'node:util'
 import {
   BattleMessageType,
   resolveEnvironmentBattleOptions,
+  staySkillAction,
   type BattleMessage,
   type BattleState,
   type PlayerSelection,
@@ -60,7 +61,7 @@ export async function runBattle(
       id => content.getMark(id as baseMarkId),
     )
   }
-  const { timerConfig, teamSelection } = resolveEnvironmentBattleOptions(rules)
+  const { timerConfig, teamSelection, simultaneousSwitchSkills } = resolveEnvironmentBattleOptions(rules)
   const battleOptions = {
     rngSeed: spec.seed,
     showHidden: true,
@@ -68,6 +69,7 @@ export async function runBattle(
     matchups: rules.matchups,
     individualValueMax: resolveEnvironmentMechanics(rules).individualValues.max,
     enhancementActive: rules.mechanics?.enhancement?.mode === 'active',
+    simultaneousSwitchSkills,
     allowFaintSwitch: resolveEnvironmentMechanics(rules).allowFaintSwitch,
     timerConfig: timerConfig ?? { enabled: false },
   }
@@ -192,7 +194,7 @@ export async function runBattle(
               `Missing input at action ${inputs.length}, turn ${outcome.turn}`,
               3,
             )
-          const choices = outcome.selections[input.seat]
+          let choices = outcome.selections[input.seat]
           if (input.turn !== outcome.turn || input.phase !== outcome.phase || !choices?.length)
             throw new CliError(
               'REPLAY_BOUNDARY',
@@ -200,7 +202,21 @@ export async function runBattle(
               3,
             )
           const action = codec.decode(input)
-          if (!choices.some(choice => isDeepStrictEqual(choice, action)))
+          if (action.type === 'use-skill' && choices.some(choice => choice.type === 'switch-skill')) {
+            const state = await runtime.getState(action.player)
+            const player = state.players.find(p => p.id === action.player)
+            const activePet = player?.team?.find(p => p.id === player.activePet)
+            choices = choices.map(choice =>
+              choice.type === 'switch-skill' ? (staySkillAction(choice, activePet) ?? choice) : choice,
+            )
+          }
+          if (
+            !choices.some(choice =>
+              choice.type === 'switch-skill' && action.type === 'switch-skill'
+                ? choice.player === action.player && choice.pet === action.pet && choice.skill === action.skill
+                : isDeepStrictEqual(choice, action),
+            )
+          )
             throw new CliError('REPLAY_ACTION', `Illegal input at action ${inputs.length}`, 3)
           await runtime.submitAction(action)
         } else {

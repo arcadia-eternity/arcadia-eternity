@@ -1,9 +1,10 @@
 import { shallowReactive } from 'vue'
+import type { TimestampedBattleMessage } from '@/symbol/battlelog'
 import type { BattleMessage } from '@arcadia-eternity/const'
 
 /** Retain live events across the snapshot read and until the battle page can consume them. */
 export class BattleViewDelivery {
-  private readonly pending = shallowReactive(new Map<number, BattleMessage>())
+  private readonly pending = shallowReactive(new Map<number, TimestampedBattleMessage>())
   private cursor: number | undefined
   private newest = -1
   private consumer?: (message: BattleMessage) => void
@@ -24,17 +25,21 @@ export class BattleViewDelivery {
       return
     }
     if (this.cursor !== undefined && sequence <= this.cursor) return
-    this.pending.set(sequence, message)
+    if (!this.pending.has(sequence)) this.pending.set(sequence, { ...message, receivedAt: Date.now() })
     this.newest = Math.max(sequence, this.newest)
     this.drain()
   }
 
-  snapshot(sequence: number) {
+  snapshot(sequence: number, logCovered: (message: TimestampedBattleMessage) => void) {
     this.cursor = sequence
-    if (this.invalidThrough !== undefined && sequence >= this.invalidThrough) this.invalidThrough = undefined
-    for (const id of this.pending.keys()) {
-      if (id <= sequence) this.pending.delete(id)
+    // P2P startup can install its first-turn snapshot before the page attaches.
+    // Keep events it covers in the log without playing their animations twice.
+    for (const id of [...this.pending.keys()].sort((a, b) => a - b)) {
+      if (id > sequence) break
+      if (this.invalidThrough === undefined) logCovered(this.pending.get(id)!)
+      this.pending.delete(id)
     }
+    if (this.invalidThrough !== undefined && sequence >= this.invalidThrough) this.invalidThrough = undefined
     this.drain()
   }
 

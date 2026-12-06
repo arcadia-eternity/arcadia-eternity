@@ -276,6 +276,7 @@ describe('shared environment workspace', () => {
     await numberField('队伍最少数量').setValue('2')
     await numberField('队伍最多数量').setValue('4')
     await page.get('[aria-label="击破奖励换宠"] input[value="false"]').setValue()
+    await page.get('[aria-label="击破后换宠时选招"] input[value="true"]').setValue()
     await page.get('[aria-label="队伍内精灵不重复"] input[value="true"]').setValue()
     await openTab(page, '内容限制')
     const denySpecies = limitField(page, '精灵', '禁止名单')
@@ -285,7 +286,11 @@ describe('shared environment workspace', () => {
     await page.vm.$nextTick()
     await page.get('form.environment-editor').trigger('submit')
     const saved = page.emitted('save')![0]![0] as ManagedEnvironment['document']
-    expect(saved.rules.mechanics).toEqual({ individualValues: { max: 50 }, allowFaintSwitch: false })
+    expect(saved.rules.mechanics).toEqual({
+      individualValues: { max: 50 },
+      allowFaintSwitch: false,
+      simultaneousSwitchSkills: true,
+    })
     expect(saved.rules.team).toEqual({ minSize: 2, maxSize: 4, uniqueSpecies: true })
     expect(saved.rules.deny?.species).toEqual(['base:boss', 'custom:pet'])
     expect(saved.rules.tier).toBe('standard')

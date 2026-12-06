@@ -94,6 +94,7 @@ export const EnvironmentRulesSchema = z
           .strict()
           .optional(),
         allowFaintSwitch: z.boolean().optional(),
+        simultaneousSwitchSkills: z.boolean().optional(),
         timer: z
           .object({
             enabled: z.boolean(),
@@ -173,6 +174,7 @@ export type EnvironmentRules = z.infer<typeof EnvironmentRulesSchema>
 export function resolveEnvironmentBattleOptions(rules?: Pick<EnvironmentRules, 'mechanics'>) {
   const { timer, teamSelection } = rules?.mechanics ?? {}
   return {
+    ...(rules?.mechanics?.simultaneousSwitchSkills && { simultaneousSwitchSkills: true }),
     ...(timer && { timerConfig: { ...DEFAULT_TIMER_CONFIG, ...timer } }),
     ...(teamSelection && {
       teamSelection: { enabled: teamSelection.enabled, config: resolveTeamSelectionConfig(teamSelection) },

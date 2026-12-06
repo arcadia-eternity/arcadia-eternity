@@ -454,7 +454,9 @@ export class ConsoleUI {
       case BattleMessageType.SkillUseFail: {
         const d = message.data
         const userName = this.getPetNameById(d.user)
-        console.log(`❌ ${userName} 的 ${d.skill} 使用失败！原因：${this.translateFailReason(d.reason)}`)
+        console.log(
+          `❌ ${userName} 的 ${this.getSkillNameById(d.skill)} 使用失败！原因：${this.translateFailReason(d.reason)}`,
+        )
         break
       }
 
@@ -646,6 +648,10 @@ export class ConsoleUI {
         'pet-fainted': '精灵已倒下',
         'invalid-target': '无效目标',
         'rage-not-enough': '怒气不足',
+        no_rage: '怒气不足',
+        invalid_target: '目标无效',
+        faint: '精灵已倒下',
+        disabled: '技能受限',
       }[reason] || reason
     )
   }
@@ -780,6 +786,9 @@ export class ConsoleUI {
           break
         }
 
+        case 'switch-skill':
+          console.log(`${index}. ${this.findPet(s.pet)?.name} · ${s.skill ? this.getSkillNameById(s.skill) : '待机'}`)
+          break
         case 'switch-pet': {
           const pet = this.findPet(s.pet)
           console.log(`${index}. [换宠] 更换为 ${pet?.name}`)

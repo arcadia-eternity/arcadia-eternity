@@ -1,5 +1,13 @@
 # Changelog
 
+## [6.8.0](https://github.com/arcadia-eternity/arcadia-eternity/compare/arcadia-eternity-v6.7.1...arcadia-eternity-v6.8.0) (2026-12-06)
+
+
+### ✨ Features
+
+* **battle:** lock switches and skill choices together after a knockout ([f18b1a4](https://github.com/arcadia-eternity/arcadia-eternity/commit/f18b1a4c584ae757d822a56d5e7b1a6da2f6b13d))
+* **web-ui:** save finished battles as local reports ([97deffd](https://github.com/arcadia-eternity/arcadia-eternity/commit/97deffdbd2819ca66e4435703e0d256a3fd499e3))
+
 ## [6.7.1](https://github.com/arcadia-eternity/arcadia-eternity/compare/arcadia-eternity-v6.7.0...arcadia-eternity-v6.7.1) (2026-12-03)
 
 

@@ -197,6 +197,7 @@ export function defaultSettings(): ProfileData['settings'] {
     battleMusic: 'random',
     visibleLogTypes: [
       BattleMessageType.SkillUse,
+      BattleMessageType.SkillUseFail,
       BattleMessageType.Damage,
       BattleMessageType.Heal,
       BattleMessageType.SkillMiss,
