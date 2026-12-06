@@ -29,6 +29,8 @@ package {
       ExternalInterface.addCallback("setClip", setClip);
       var loader:Loader = new Loader();
       loader.contentLoaderInfo.addEventListener(Event.COMPLETE, function(event:Event):void {
+        var sourceRate:Number = loader.contentLoaderInfo.frameRate;
+        if (sourceRate > 0) stage.frameRate = sourceRate;
         var domain:* = loader.contentLoaderInfo.applicationDomain;
         if (domain.hasDefinition("pet")) {
           var PetClass:Class = domain.getDefinition("pet") as Class;
@@ -43,7 +45,8 @@ package {
         idleLabel = frames.standby ? "standby" : frames["await"] ? "await" : "attack";
         idle();
         placeSymbol();
-        addEventListener(Event.ENTER_FRAME, tick);
+        // Frame scripts set the hit flag after ENTER_FRAME.
+        addEventListener(Event.EXIT_FRAME, tick);
       });
       loader.load(new URLRequest(loaderInfo.parameters.url));
     }
@@ -64,7 +67,12 @@ package {
       symbol.x=(team ? 415 : stage.stageWidth/2)-(box.x+box.width/2)*unit;
       symbol.y=(team ? 420 : stage.stageHeight/2)-(box.y+box.height/2)*unit;
     }
+    private function hasHitFlag():Boolean {
+      return clip && clip.hasOwnProperty("hit") && clip["hit"] === 1;
+    }
     private function select(label:String):void {
+      // A replay can reuse the same child, especially when attack doubles as idle.
+      if (hasHitFlag()) clip["hit"] = 0;
       symbol.gotoAndStop(frames[label] || 1);
       // Ruffle can expose the new depth before constructing its MovieClip.
       // Retry on the next frame instead of completing the action immediately.
@@ -106,7 +114,7 @@ package {
         waitingForChild=false;
       }
       if(state=="待机") return;
-      if (!hit && clip && (clip.currentFrameLabel=="hit" || clip.currentFrameLabel=="damage")) {
+      if (!hit && clip && (clip.currentFrameLabel=="hit" || clip.currentFrameLabel=="damage" || hasHitFlag())) {
         hit=true;
         report("hit");
       }

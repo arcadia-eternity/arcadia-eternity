@@ -233,7 +233,7 @@ SDK 从 `@arcadia-eternity/content-sdk` 导出 `defineSkinPackage`、`SkinPackag
 | ---------------- | ------------------------------------------------------- | ------------------------------------------------------------- |
 | `image`          | PNG、JPEG、静态 WebP                                    | 复用静态出招和受击效果                                        |
 | `seer2-swf`      | 原有战斗容器支持的 SWF                                  | 原动作名，支持 `skills[技能 ID].vfx` 指向 SWF 特效            |
-| `flash-timeline` | 带标签和嵌套 MovieClip 的 FWS/CWS，优先使用导出类 `pet` | 由独立容器驱动子时间轴，命中标记为 `hit` 或 `damage`          |
+| `flash-timeline` | 带标签和嵌套 MovieClip 的 FWS/CWS，优先使用导出类 `pet` | 按原帧率播放，识别子片段 `hit = 1` 和帧标签 `hit`、`damage`   |
 | `unity-mesh`     | UnityFS 内的 `SwfClipAsset` 或 `SkeletonDataAsset`      | Worker 识别和解码，PixiJS 或 Spine WebGL 播放，按动作标记回调 |
 
 传统样本的 `attack`、`sa`、`cp`、`hited` 分别对应物理、特殊、属性和受击。缺少待机时取攻击首帧。Unity 样本 `ppets_1` 与共享材质包来自 Unity 2022.3 的资源目录。两类素材可用 `actions` 指定逻辑动作对应的标签，`skills[技能 ID].action` 优先。没有命中事件时等到动作完成。新格式通过 `services/animation/player.ts` 的加载、配置、动作、事件和销毁接口接入，静态回退由 `PetSprite` 管理。资源继续经过现有的来源登记、媒体读取、缓存、预加载与重试机制。
