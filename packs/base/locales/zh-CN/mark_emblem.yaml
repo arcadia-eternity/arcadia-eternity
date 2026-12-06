@@ -1,87 +1,87 @@
 mark_emblem_zhuiji:
   name: 追击
-  description: 使弱点记号换场继承
+  description: 使<mark>mark_ruodianjihao</mark>换场继承
 mark_emblem_nuhuo:
   name: 怒火
-  description: 受击怒气增加20%
+  description: 受击怒气增加<rage>20%</rage>
 mark_emblem_zhiyu:
   name: 治愈
-  description: 20%恢复量翻倍
+  description: 20%<heal>恢复量翻倍</heal>
 mark_emblem_meihuo:
   name: 魅惑
-  description: 被对手魅惑时，在下一回合会自动解除魅惑
+  description: 被对手<mark>mark_meihuo</mark>时，在下一回合会自动解除<mark>mark_meihuo</mark>
 mark_emblem_kangdu:
   name: 抗毒
-  description: 减少1回合中毒持续时间
+  description: 减少1回合<mark>mark_zhongdu</mark>持续时间
 mark_emblem_zhongliang:
   name: 重量
   description: 体重增加10KG
 mark_emblem_shupi:
   name: 树皮
-  description: 减少1回合流血持续时间
+  description: 减少1回合<mark>mark_liuxie</mark>持续时间
 mark_emblem_shiming:
   name: 失明
-  description: 减少1回合失明持续时间
+  description: 减少1回合<mark>mark_shiming</mark>持续时间
 mark_emblem_duyao:
   name: 毒药
-  description: 使慢性毒药最大层数增加4层
+  description: 使<mark>mark_manxingduyao</mark>最大层数增加4层
 mark_emblem_zhixi:
   name: 窒息
-  description: 免疫窒息状态
+  description: 免疫<mark>mark_zhixi</mark>状态
 mark_emblem_xingzhi:
   name: 星之
-  description: 星之力的持续时间额外增加5回合
+  description: <mark>mark_xingzhili</mark>的持续时间额外增加5回合
 mark_emblem_zhenji:
   name: 震击
-  description: 水纹震击提升的致命几率再增加5%
+  description: <mark>mark_shuiwenzhenji</mark>提升的致命几率再增加5%
 mark_emblem_yiran:
   name: 易燃
-  description: 增加1回合烧伤持续时间
+  description: 增加1回合<mark>mark_shaoshang</mark>持续时间
 mark_emblem_xuanyun:
   name: 眩晕
-  description: 增加1回合眩晕持续时间
+  description: 增加1回合<mark>mark_xuanyun</mark>持续时间
 mark_emblem_weiyan:
   name: 威严
-  description: 免疫害怕状态
+  description: 免疫<mark>mark_haipa</mark>状态
 mark_emblem_yanhuo:
   name: 焰火
-  description: 增加1回合焰火的效果回合数
+  description: 增加1回合<mark>mark_yanhuo</mark>的效果回合数
 mark_emblem_xuruo:
   name: 虚弱
   description: 当弱化时，有10%概率使效果层数额外增加1层
 mark_emblem_yinji:
   name: 印记
-  description: 使用心之印记和血红印记技能时怒气消耗减少5
+  description: 使用心之印记和血红印记技能时怒气消耗减少<rage>5</rage>
 mark_emblem_aide:
   name: 爱的
-  description: 使自身获得爱的名义
+  description: 使自身获得<mark>mark_aideminyi</mark>
 mark_emblem_quanzhi:
   name: 拳之
-  description: 技能名中带有拳的技能伤害增加5%
+  description: 技能名中带有拳的技能伤害增加<damage>5%</damage>
 mark_emblem_zhenjiu:
   name: 针灸
   description: 增加1回合针灸的持续时间
 mark_emblem_ganying:
   name: 感应
-  description: 使希捷对手每次技能命中自身时也可以为自身增加5层虚空体质
+  description: 使希捷对手每次技能命中自身时也可以为自身增加5层<mark>mark_xukongtizhi</mark>
 mark_emblem_zhongji:
   name: 重击
-  description: 使重击技能造成的伤害增加35%
+  description: 使重击技能造成的伤害增加<damage>35%</damage>
 mark_emblem_fengbao:
   name: 风暴
-  description: 使风暴之星恢复的怒气增加5
+  description: 使风暴之星恢复的怒气增加<rage>5</rage>
 mark_emblem_dianhe:
   name: 电荷
-  description: 使每个电荷增加的致命几率提高5%
+  description: 使每个<mark>mark_dianhe</mark>增加的致命几率提高5%
 mark_emblem_shenjie:
   name: 深结
-  description: 使深结冰冻对手的几率提高5%
+  description: 使深结<mark>mark_bingdong</mark>对手的几率提高5%
 mark_emblem_anying:
   name: 恐惧
-  description: 使对手恐惧时不会提前清醒
+  description: 使对手<status>恐惧</status>时不会提前清醒
 mark_emblem_guangming:
   name: 光辉
-  description: 每回合结束时恢复20点体力
+  description: 每回合结束时<heal>恢复20点体力</heal>
 mark_emblem_huizhi:
   name: 辉之
   description: 使技能效果触发率提升5%
@@ -90,55 +90,55 @@ mark_emblem_yinbo:
   description: 叠加音波的效果额外增加5层
 mark_emblem_bipo:
   name: 必破
-  description: 使破防一击必中
+  description: 使破防一击<guaranteedHit>必中</guaranteedHit>
 mark_emblem_shahe:
   name: 沙鹤
-  description: 使沙鹤之光的威力增加10%
+  description: 使沙鹤之光的威力增加<damage>10%</damage>
 mark_emblem_dadi:
   name: 大地
   description: 使大地之墙的持续效果增加1回合
 mark_emblem_shamo:
   name: 沙漠
-  description: 沙之蛋壳可附加4层效果
+  description: <mark>mark_shazhidanke</mark>可附加4层效果
 mark_emblem_wuzhe:
   name: 武者
-  description: 当武者之心在自身身上时 每层所增加的伤害比率减少5%
+  description: 当<markName>武者之心</markName>在自身身上时 每层所增加的伤害比率减少5%
 mark_emblem_renzhe:
   name: 仁者
-  description: 当仁者之心在对手身上时 每层所减少的伤害比率减少5%
+  description: 当<markName>仁者之心</markName>在对手身上时 每层所减少的伤害比率减少5%
 mark_emblem_fenshen:
   name: 分身
-  description: 使分身术无视Miss使自身获得分身幻影
+  description: 使分身术无视Miss使自身获得<mark>mark_fenshenhying</mark>
 mark_emblem_lianfang:
   name: 联防
-  description: 自身替换上场时下一次受到的伤害减少25% 队友替换自身时受到伤害减少15%
+  description: 自身替换上场时下一次受到的伤害减少<damage>25%</damage> 队友替换自身时受到伤害减少<damage>15%</damage>
 mark_emblem_yingguang:
   name: 荧光
-  description: 技能给对手施加的命中下降额外增加5层
+  description: 技能给对手施加的<markName>命中下降</markName>额外增加5层
 mark_emblem_jihuo:
   name: 集火
-  description: 使火系技能必中
+  description: 使火系技能<guaranteedHit>必中</guaranteedHit>
 mark_emblem_dengxin:
   name: 灯芯
-  description: 每层黑暗物质使对手的命中率额外降低5%
+  description: 每层<markName>黑暗物质</markName>使对手的命中率额外降低5%
 mark_emblem_malui:
   name: 麻痹
-  description: 使技能所附带的麻痹几率提高5%
+  description: 使技能所附带的<mark>mark_mabi</mark>几率提高5%
 mark_emblem_jingsong:
   name: 惊悚
   description: 使惊悚之眼命中率增加5%
 mark_emblem_huashen:
   name: 化身
-  description: 减少5点化冰 化雪 化雾的怒气消耗
+  description: 减少<rage>5点</rage>化冰 化雪 化雾的怒气消耗
 mark_emblem_yaoling:
   name: 摇铃
-  description: 使招财进宝的回合数+1
+  description: 使<mark>mark_zhaocai</mark><mark>mark_jinbao</mark>的回合数+1
 mark_emblem_yeshi:
   name: 夜视
-  description: 使必中的回合数+5
+  description: 使<mark>mark_bizhong</mark>的回合数+5
 mark_emblem_yuren:
   name: 羽刃
-  description: 受到物攻技能时反弹50点伤害
+  description: 受到物攻技能时反弹<damage>50点伤害</damage>
 mark_emblem_xianzhi:
   name: 先致
   description: 先出手时暴击率增加5%
@@ -147,49 +147,49 @@ mark_emblem_zhongxin:
   description: 使绊倒技能无效
 mark_emblem_huoxin:
   name: 火心
-  description: 使达达火环之心的最大叠加数增加4
+  description: 使达达<mark>mark_huohuanzhixin</mark>的最大叠加数增加4
 mark_emblem_chaoshui:
   name: 潮水
-  description: 使潮水技能使对手中溺水的几率提升10%
+  description: 使潮水技能使对手中<mark>mark_nishui</mark>的几率提升10%
 mark_emblem_guangwu:
   name: 光武
-  description: 减少5点光系技能的怒气消耗
+  description: 减少<rage>5点</rage>光系技能的怒气消耗
 mark_emblem_anhun:
   name: 安魂
-  description: 必杀伤害增加10%
+  description: 必杀伤害增加<damage>10%</damage>
 mark_emblem_chuanliu:
   name: 川流
-  description: 顺流时每次技能命中对手可恢复5点怒气，逆流时自己造成的伤害增加10%
+  description: <mark>mark_shunliu</mark>时每次技能命中对手可恢复<rage>5点怒气</rage>，<mark>mark_niliu</mark>时自己造成的伤害增加<damage>10%</damage>
 mark_emblem_juexing:
   name: 觉醒
-  description: 使雷神觉醒回合数+1
+  description: 使<mark>mark_leishenjuexing</mark>回合数+1
 mark_emblem_yangyan:
   name: 阳炎
-  description: 炎热时所有技能必中
+  description: <mark>mark_global_yanre</mark>时所有技能<guaranteedHit>必中</guaranteedHit>
 mark_emblem_dongqi:
   name: 冻气
-  description: 具有冻气附体时暴击率增加5%
+  description: 具有<mark>mark_dongqifuti</mark>时暴击率增加5%
 mark_emblem_baonuan:
   name: 保暖
-  description: 使保暖有20%几率额外提升1级特防
+  description: 使保暖有20%几率额外<buff>提升1级特防</buff>
 mark_emblem_fasi:
   name: 发丝
   description: 使发丝技能不消耗怒气
 mark_emblem_zimian:
   name: 自眠
-  description: 使自我催眠技能先制+1
+  description: 使自我催眠技能<buff>先制+1</buff>
 mark_emblem_feixuan:
   name: 飞旋
-  description: 使飞旋之光+5点怒气恢复
+  description: 使飞旋之光+<rage>5点怒气</rage>恢复
 mark_emblem_shazhen:
   name: 沙阵
-  description: 使沙暴阵的闪避率+5%
+  description: 使<mark>mark_shabaozhen</mark>的闪避率+5%
 mark_emblem_chongqun:
   name: 虫群
-  description: 虫群环境下连击技能怒气消耗减少5点
+  description: <mark>mark_global_chongqun</mark>环境下连击技能怒气消耗减少<rage>5点</rage>
 mark_emblem_douhun:
   name: 斗魂
-  description: 使斗战之魂固伤增加50%
+  description: 使斗战之魂固伤增加<damage>50%</damage>
 mark_emblem_moshu:
   name: 魔术
   description: 戏法技能命中率增加5%
@@ -198,112 +198,112 @@ mark_emblem_wuxing:
   description: 使浣浣遇到无性别的精灵，属性攻击会随机产生2个中的一个效果
 mark_emblem_rouxing:
   name: 柔软
-  description: 20%额外提升一级特防
+  description: 20%额外<buff>提升一级特防</buff>
 mark_emblem_kaoda:
   name: 拷打
-  description: 使拷问者技能必中
+  description: 使拷问者技能<guaranteedHit>必中</guaranteedHit>
 mark_emblem_jina:
   name: 缉拿
-  description: 使通缉令技能必中
+  description: 使通缉令技能<guaranteedHit>必中</guaranteedHit>
 mark_emblem_bihu:
   name: 庇护
   description: 使庇护之火减少物理伤害变为减少所有伤害
 mark_emblem_hongxin:
   name: 红心
-  description: 使<markName>红心印记</markName>和<markName>桃红印记</markName>技能<guaranteedHit>必中</guaranteedHit>
+  description: 使<mark>mark_hongxinyinji</mark>和桃红印记技能<guaranteedHit>必中</guaranteedHit>
 mark_emblem_jianren:
   name: 坚韧
-  description: 具有<markName>寒冰坚韧</markName>时受到的伤害减少<shield>20</shield>点。
+  description: 具有<mark>mark_hanbingjianren</mark>时受到的伤害减少<shield>20</shield>点。
 mark_emblem_tingjue:
   name: 听觉纹章
-  description: 自身不会失去听觉。
+  description: 自身不会<markName>失去听觉</markName>。
 mark_emblem_zhenci:
   name: 针刺
-  description: 雄性造成的伤害增加5%，雌性受到的伤害减少5%。
+  description: 雄性造成的伤害增加<damage>5%</damage>，雌性受到的伤害减少<damage>5%</damage>。
 mark_emblem_tiaotiaoshu:
   name: 平衡纹章
-  description: 使弱化免疫的回合数+2
+  description: 使<markName>弱化免疫</markName>的回合数+2
 mark_emblem_pangpang:
   name: 烂醉纹章
-  description: 使烂醉的回合数+1
+  description: 使<mark>mark_lanzui</mark>的回合数+1
 mark_emblem_abu:
   name: 诅咒纹章
-  description: 使诅咒的回合数-1
+  description: 使<mark>mark_zuzhou</mark>的回合数-1
 mark_emblem_niya:
   name: 安抚纹章
-  description: 对手具有安抚时增加自身攻击技能10点威力
+  description: 对手具有<mark>mark_anfu</mark>时增加自身攻击技能<damage>10点威力</damage>
 mark_emblem_boli:
   name: 怪笑纹章
-  description: 使怪笑类技能必中
+  description: 使怪笑类技能<guaranteedHit>必中</guaranteedHit>
 mark_emblem_huohuali:
   name: 刻印纹章
   description: 使刻印类技能暴击率增加5%
 mark_emblem_xiaojie:
   name: 力士纹章
-  description: 使用架势后下个攻击技能伤害提升10%
+  description: 使用架势后下个攻击技能伤害提升<damage>10%</damage>
 mark_emblem_lulu:
   name: 分砂纹章
-  description: 每个砂分身使自身受到伤害减少5%
+  description: 每个<mark>mark_shafenshen_lulu</mark>使自身受到伤害减少<damage>5%</damage>
 mark_emblem_qiaoba:
   name: 暴走纹章
-  description: 使暴走的回合数+1
+  description: 使<mark>mark_baozou</mark>的回合数+1
 mark_emblem_dayandujiao:
   name: 吸取纹章
-  description: 恢复量增加5%
+  description: <heal>恢复量增加5%</heal>
 mark_emblem_fengyong:
   name: 蜂纹纹章
-  description: 对手具有蜂纹时恢复自身造成伤害10%的体力
+  description: 对手具有<mark>mark_fengwen</mark>时<heal>恢复自身造成伤害10%的体力</heal>
 mark_emblem_azi:
   name: 挑衅纹章
-  description: 使用挑衅恢复自身20点怒气
+  description: 使用挑衅恢复自身<rage>20点怒气</rage>
 mark_emblem_mimi:
   name: 崩坏纹章
-  description: 崩坏时减少25点自损伤害和受到伤害
+  description: <mark>mark_benghuai</mark>时减少25点自损伤害和受到伤害
 mark_emblem_xiaoxiaoemo:
   name: 还魂纹章
   description: 队友全部战败时受到暴击伤害减少<damage>20%</damage>
 mark_emblem_kadunjiujiu_171:
   name: 心锁纹章
-  description: 使心灵锁必中
+  description: 使心灵锁<guaranteedHit>必中</guaranteedHit>
 mark_emblem_atongtie:
   name: 超载纹章
-  description: 具有过载时被击败使对手受到100点固伤
+  description: 具有<mark>mark_guozai_atongtie</mark>时被击败使对手受到<damage>100点固伤</damage>
 mark_emblem_mika:
   name: 必杀纹章
   description: 必杀技的克制系数不低于1
 mark_emblem_qiuding:
   name: 甲壳纹章
-  description: 具有甲壳时受到伤害减少5%
+  description: 具有甲壳时受到伤害减少<damage>5%</damage>
 mark_emblem_badu:
   name: 灵柜纹章
-  description: 具有灵柜时受到伤害减少5%
+  description: 具有灵柜时受到伤害减少<damage>5%</damage>
 mark_emblem_feide:
   name: 灵魂纹章
-  description: 对手恐惧时自身技能必中
+  description: 对手<mark>mark_kongju</mark>时自身技能<guaranteedHit>必中</guaranteedHit>
 mark_emblem_nuoji:
   name: 东风纹章
-  description: 上场3回合获得东风
+  description: 上场3回合获得<mark>mark_nuoji_dongfeng</mark>
 mark_emblem_kaise:
   name: 高热纹章
-  description: 对手烧伤时自身造成伤害增加10%
+  description: 对手<mark>mark_shaoshang</mark>时自身造成伤害增加<damage>10%</damage>
 mark_emblem_kelipu:
   name: 储存纹章
-  description: 使储备箱上限+1
+  description: 使<mark>mark_chubeixiang</mark>上限+1
 mark_emblem_aisa:
   name: 炫光纹章
-  description: 具有彩霞之心时命中率提高5%
+  description: 具有<mark>mark_caixiazhixin</mark>时命中率提高5%
 mark_emblem_moumou:
   name: 震炮纹章
-  description: 增加震炮类技能10点威力
+  description: 增加震炮类技能<damage>10点威力</damage>
 mark_emblem_langpu:
   name: 冰魄纹章
-  description: 暴击伤害增加15%
+  description: 暴击伤害增加<damage>15%</damage>
 mark_emblem_jisha:
   name: 疾杀纹章
-  description: 先出手时造成的伤害提高25%
+  description: 先出手时造成的伤害提高<damage>25%</damage>
 mark_emblem_yuannu:
   name: 原怒
-  description: 减少5点原始怒火 金刚怒火的怒气消耗
+  description: 减少<rage>5点</rage>原始怒火 金刚怒火的怒气消耗
 mark_emblem_huichun:
   name: 回春
   description: 向自身使用属性技能时50%使自身获得<mark>mark_huichun</mark>
@@ -315,16 +315,16 @@ mark_emblem_menghui:
   description: 对手<mark>mark_shuimian</mark>时<heal>恢复自身最大体力的12.5%</heal>
 mark_emblem_pifeng:
   name: 披风
-  description: 使吸收披风<buff>先制+1</buff>
+  description: 使<mark>mark_xishoupifeng</mark><buff>先制+1</buff>
 mark_emblem_xiwang:
   name: 希望
-  description: 必杀增加10点威力
+  description: 必杀增加<damage>10点威力</damage>
 mark_emblem_xianjing:
   name: 陷阱
   description: 使用陷阱恢复自身<rage>15点怒气</rage>
 mark_emblem_quxie:
   name: 去屑
-  description: 减少5点头屑去无踪的怒气消耗
+  description: 减少<rage>5点</rage>头屑去无踪的怒气消耗
 mark_emblem_youxi:
   name: 游戏
   description: 使游戏技能<buff>先制+1</buff>
@@ -336,7 +336,7 @@ mark_emblem_liangye:
   description: 具有<mark>mark_liangyejinghua</mark>时<heal>恢复量增加20%</heal>
 mark_emblem_jiliu:
   name: 激流
-  description: 具有<mark>mark_liushuiquan</mark>时物攻伤害增加10%
+  description: 具有<mark>mark_liushuiquan</mark>时物攻伤害增加<damage>10%</damage>
 mark_emblem_dantian:
   name: 丹田
   description: 物攻暴击时不消耗<mark>mark_yuanqi</mark>
@@ -345,22 +345,22 @@ mark_emblem_mianbao:
   description: 免疫蒸汽爆炸的自损伤害
 mark_emblem_jingfeng:
   name: 劲风
-  description: 前4次造成伤害增加20%
+  description: 前4次造成伤害增加<damage>20%</damage>
 mark_emblem_shengming:
   name: 生命
-  description: 使必杀恢复自身造成伤害10%的体力
+  description: 使必杀<heal>恢复自身造成伤害10%的体力</heal>
 mark_emblem_fengsu_low_speed:
   name: 风速
   description: 速度＜对手时增加自身35点速度值
 mark_emblem_youchuo:
   name: 邮戳
-  description: 使邮戳造成伤害不低于65点
+  description: 使邮戳造成伤害不低于<damage>65点</damage>
 mark_emblem_zhengliu:
   name: 蒸馏
   description: 每3回合使自身获得1个<mark>mark_zhengliushui</mark>
 mark_emblem_yineng:
   name: 异能
-  description: 超能系伤害增加10%
+  description: 超能系伤害增加<damage>10%</damage>
 mark_emblem_xuanxie:
   name: 宣泄
   description: 使卜古塔之怒的<mark>mark_hunluan</mark>率提高5%
@@ -372,10 +372,10 @@ mark_emblem_chongji:
   description: 使用冲击技能<heal>恢复自身25点体力</heal>
 mark_emblem_xianxue:
   name: 鲜血
-  description: 减少5点愤怒之血的怒气消耗
+  description: 减少<rage>5点</rage>愤怒之血的怒气消耗
 mark_emblem_chuangyi:
   name: 创意
-  description: 必杀增加10点威力
+  description: 必杀增加<damage>10点威力</damage>
 mark_emblem_tanxing:
   name: 弹性
   description: 后出手时<heal>恢复20点体力</heal>
@@ -390,7 +390,7 @@ mark_emblem_zhaohuan:
   description: 使<mark>mark_youling</mark>获得数+1
 mark_emblem_huihun:
   name: 回魂
-  description: 具有特攻速度弱化时物攻伤害提升25%
+  description: 具有特攻速度弱化时物攻伤害提升<damage>25%</damage>
 mark_emblem_shuiwen:
   name: 水纹
   description: 后出手时使自身获得1层<mark>mark_shuiwen</mark>
@@ -414,4 +414,4 @@ mark_emblem_shuixing:
   description: 水系技能恢复自身<rage>5点怒气</rage>
 mark_emblem_mingbian:
   name: 冥变
-  description: 暴走变身后恢复自身最大体力的30%
+  description: 暴走变身后<heal>恢复自身最大体力的30%</heal>
