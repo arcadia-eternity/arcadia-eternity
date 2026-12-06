@@ -527,7 +527,7 @@ test('uses one resource declaration and one archived file for default and altern
   await mkdir(join(project, 'data/skins'))
   await writeFile(
     join(project, 'data/skins/day.yaml'),
-    '- {id: day, name: 昼, species: prebuilt-pack:pet, portrait: shared, cry: exclusive}\n',
+    '- {id: day, name: 昼, species: prebuilt-pack:pet, portrait: shared, forms: {prebuilt-pack:active: {cry: exclusive}}}\n',
   )
   await writeFile(
     join(project, 'data/skins/night.yaml'),

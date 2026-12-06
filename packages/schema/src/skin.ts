@@ -12,11 +12,19 @@ const localId = z.string().regex(/^[a-zA-Z0-9][a-zA-Z0-9_.-]{0,95}$/)
 const resourceId = ResourceDefinitionSchema.shape.id
 const contentId = z.string().regex(/^[a-zA-Z0-9][a-zA-Z0-9_.:/-]{0,255}$/)
 const label = z.string().trim().min(1).max(100)
-export const SkinDefinitionSchema = speciesPresentationSchema(resourceId).extend({
-  id: localId,
-  species: contentId,
-  name: label,
-})
+const appearance = speciesPresentationSchema(resourceId)
+const form = appearance.extend({ inherit: z.boolean().optional() })
+export const SkinDefinitionSchema = appearance
+  .extend({
+    id: localId,
+    species: contentId,
+    name: label,
+    forms: z.record(contentId, form).optional(),
+  })
+  .refine(skin => !skin.forms || !Object.hasOwn(skin.forms, skin.species), {
+    message: '初始形态的外观应写在皮肤顶层',
+    path: ['forms'],
+  })
 const assetPath = z
   .string()
   .regex(/^assets\/(?:[\p{L}\p{N}_-][\p{L}\p{N} _.()-]*\/)*[\p{L}\p{N}_-][\p{L}\p{N} _.()-]*\.[a-zA-Z0-9]+$/u)
@@ -65,10 +73,18 @@ export function optionalSkinDependencies(value: unknown): Record<string, string>
   return Object.fromEntries(valid)
 }
 
+export function skinPresentations(skin: SkinDefinition) {
+  return [skin, ...Object.values(skin.forms ?? {})]
+}
+
+function skinResources(skin: SkinDefinition) {
+  return skinPresentations(skin).flatMap(presentationResources)
+}
+
 export function skinResourceIds(skins: SkinDefinition[]) {
   const ids = new Set<string>()
   for (const skin of skins)
-    for (const { reference } of presentationResources(skin)) if (typeof reference === 'string') ids.add(reference)
+    for (const { reference } of skinResources(skin)) if (typeof reference === 'string') ids.add(reference)
   return ids
 }
 function validateSkins({ skins }: { skins: SkinDefinition[] }, ctx: z.RefinementCtx) {
@@ -83,7 +99,7 @@ export const SkinReleaseSchema = metadata
     const media = new Map(resources.map(row => [row.id, mediaKindForMime(row.mime)]))
     if (media.size !== resources.length) ctx.addIssue({ code: 'custom', message: '资源 ID 重复' })
     for (const skin of skins)
-      for (const { reference, kind } of presentationResources(skin)) {
+      for (const { reference, kind } of skinResources(skin)) {
         if (typeof reference === 'string' && media.get(reference) !== kind)
           ctx.addIssue({ code: 'custom', message: '找不到 ' + kind + ' 资源 ' + reference })
       }

@@ -229,6 +229,39 @@ arcadia-content workshop submit . --npm --id artist.spring --no-open
 
 SDK 从 `@arcadia-eternity/content-sdk` 导出 `defineSkinPackage`、`SkinPackageSchema`、`SkinReleaseSchema` 及相关类型。AI 工具以 `arcadia-content-mcp ./my-skins --skins` 打开项目，`skin_read` 返回源码、修订号和项目资源目录，`resource_save` 按文件版本新建或修改共享资源，`skin_save` 校验修订号，`skin_check` 输出预览清单，`skin_build` 写入发行文件，`skin_declare` 生成 npm 工坊声明。加 `--read-only` 或 `--published` 可关闭写操作。图形预览使用皮肤库的「打开草稿」载入打包后的 .tgz。
 
+### 变身精灵
+
+队伍只选一款皮肤。顶层 `species` 填编队时的精灵 ID，顶层表现用于初始形态。战斗变身后，客户端用当前 `speciesID` 精确查找 `forms` 下的完整物种 ID。变回原形时重新使用顶层表现。队伍编辑器和工坊可以切换预览已声明的形态。
+
+下面摘录了基础包中撒旦的两种写法，完整声明见 [later.yaml](../../packs/base/data/skins/later.yaml)。
+
+```yaml
+- id: seer2-496-703
+  species: pet_sadan
+  name: 冥翼撒旦
+  battle: { renderer: seer2-swf, source: seer2:battle:703, fallback: seer2:portrait:703 }
+  forms:
+    pet_baozousadan:
+      inherit: true
+- id: seer2-496-955
+  species: pet_sadan
+  name: 神迹撒旦
+  battle: { renderer: seer2-swf, source: seer2:battle:955, fallback: seer2:portrait:955 }
+  forms:
+    pet_baozousadan:
+      battle: { renderer: seer2-swf, source: seer2:battle:956, fallback: seer2:portrait:956 }
+```
+
+| 需要的效果     | 写法                                                          |
+| -------------- | ------------------------------------------------------------- |
+| 只换普通形态   | 只写顶层表现，变身后使用当前形态的默认外观                    |
+| 只换变身形态   | 顶层只写 `id`、`name`、`species`，把表现写进 `forms`          |
+| 各形态独立     | 每个形态单独声明，缺省项取该形态的默认表现                    |
+| 全部或部分共用 | 在目标形态写 `inherit: true`，再写需要替换的字段              |
+| 多阶段或分支   | 每个目标在 `forms` 下并列声明，未列出的目标显示自己的默认外观 |
+
+`inherit` 始终从顶层皮肤继承。动作按动作名合并，技能按技能 ID 逐字段合并。覆盖 `battle` 时整组替换模型、材质和备用图。复制、合体等改变物种的机制也按当前物种匹配。皮肤只引用已有的物种和表现资源，变身条件与技能切换由战斗内容定义。
+
 ### 表现解析和动画适配
 
 每个精灵的既有 v2 表现就是默认皮肤。队伍的可选 `skinId` 形如 `@artist/spring#portrait`，没有这个字段的旧队伍沿用默认值。安装表按完整 ID 和目标物种查找。资源 ID 只在所属皮肤包中解析。图标、立绘、声音、战斗模型、动作映射、每个技能的动作和声音各自回退。坐标基于 1600 × 900 舞台，`anchor` 是 310 × 310 参考框内归一化的缩放锚点，`offset` 为像素位移，右侧水平镜像。静态模式使用战斗静图、备用图或立绘。
@@ -248,7 +281,7 @@ SDK 从 `@arcadia-eternity/content-sdk` 导出 `defineSkinPackage`、`SkinPackag
 
 ### 联机与验证
 
-可见成员的 `PetMessage` 可携带 `skinId`。隐藏队员和变身为其他物种时省略。主机用独立的快照字段保存选择，初始指纹、战斗对象的可枚举字段和环境资源清单保持原契约。客户端只按本机安装表解析标识。对端不能指示客户端下载媒体。回放、观战、P2P 和本地对战使用同一战斗视图。普通精灵的环境目录支持时间轴、Unity 模型、材质和技能表现。协议 6 客户端会拒绝这些目录，联机双方需使用协议 7。
+可见成员的 `PetMessage` 可携带 `skinId`，已选皮肤的成员变身后同时携带可选的 `originalSpeciesID`。隐藏队员省略两者。旧端按当前物种匹配，旧服变身消息省略皮肤时客户端显示该形态的默认外观。主机用独立的快照字段保存选择，初始指纹、战斗对象的可枚举字段和环境资源清单保持原契约。客户端只按本机安装表解析标识。对端不能指示客户端下载媒体。回放、观战、P2P 和本地对战使用同一战斗视图。普通精灵的环境目录支持时间轴、Unity 模型、材质和技能表现。协议 6 客户端会拒绝这些目录，联机双方需使用协议 7。
 
 ```sh
 pnpm build:package

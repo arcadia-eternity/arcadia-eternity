@@ -2,10 +2,12 @@ import {
   mapPresentationResources,
   SKIN_MANIFEST_MAX_BYTES,
   SkinReleaseSchema,
+  type ResourceReference,
   type SkinRelease,
   type SkinDefinition,
 } from '@arcadia-eternity/schema'
 import { computed, shallowRef, shallowReactive, toRaw, ref, watch } from 'vue'
+import { mergeAppearance } from '../utils/resourceResolver'
 import { registerPackageMedia } from './mediaRegistry'
 import { activeMediaCatalog, localMediaScope } from './mediaLoader'
 import { acquirePackageAssets, publicHttpUrl, readResourceBytes } from './resourceTransport'
@@ -69,10 +71,28 @@ export const skinError = ref('')
 const byKey = computed(
   () => new Map(installedSkins.value.flatMap(pack => pack.skins.map(skin => [skin.key, skin] as const))),
 )
-export function selectedSkin(species?: string, id?: string) {
+
+export function equippedSkin(species?: string, id?: string) {
   if (!showSkins.value || !id || !species) return
   const skin = byKey.value.get(id)
   return skin?.species === species ? skin : undefined
+}
+
+/** Use only explicit mappings from the originally equipped skin, never the preceding form. */
+export function skinForForm(skin: InstalledSkin | undefined, species?: string): InstalledSkin | undefined {
+  if (!skin || !species) return
+  if (!skin.forms) return species === skin.species ? skin : undefined
+  const { id, key, name, source, version, species: owner, forms, ...base } = skin
+  if (species === owner) return Object.keys(base).length ? skin : undefined
+  if (!Object.hasOwn(forms, species)) return
+  const { inherit, ...override } = forms[species]!
+  if (!Object.keys(override).length && (!inherit || !Object.keys(base).length)) return
+  const appearance = inherit ? mergeAppearance(base, override) : override
+  return { ...appearance, id, key, name, source, version, species }
+}
+
+export function selectedSkin(species?: string, id?: string, originalSpecies = species) {
+  return skinForForm(equippedSkin(originalSpecies, id), species)
 }
 export function prepareSkins(material: SkinMaterial | ResolvedSkinMaterial, origin: string): Installation {
   const { pack } = material
@@ -92,13 +112,22 @@ export function prepareSkins(material: SkinMaterial | ResolvedSkinMaterial, orig
     const scope = localMediaScope(['skin'], [{ name: pack.name, version: pack.version }], pack.resources)
     media = registerPackageMedia(scope, resources)
     const { urls } = media
+    function resolve(ref: ResourceReference) {
+      const url = typeof ref === 'string' && urls.get(ref)
+      if (!url) throw Error('皮肤包缺少资源：' + (typeof ref === 'string' ? ref : ref.id))
+      return url
+    }
     const skins = pack.skins.map(skin => ({
       ...skin,
-      ...mapPresentationResources(skin, ref => {
-        const url = typeof ref === 'string' && urls.get(ref)
-        if (!url) throw Error('皮肤包缺少资源：' + (typeof ref === 'string' ? ref : ref.id))
-        return url
-      }),
+      ...mapPresentationResources(skin, resolve),
+      forms:
+        skin.forms &&
+        Object.fromEntries(
+          Object.entries(skin.forms).map(([species, form]) => [
+            species,
+            { ...form, ...mapPresentationResources(form, resolve) },
+          ]),
+        ),
       key: pack.name + '#' + skin.id,
       source: pack.name,
       version: pack.version,

@@ -518,6 +518,9 @@
     source: seer2:battle:703
     fallback: seer2:portrait:703
   cry: seer2:cry:703
+  forms:
+    pet_baozousadan:
+      inherit: true
 - id: seer2-496-955
   species: pet_sadan
   name: 神迹撒旦
@@ -528,12 +531,11 @@
     source: seer2:battle:955
     fallback: seer2:portrait:955
   cry: seer2:cry:955
-- id: seer2-496-956
-  species: pet_sadan
-  name: 神迹撒旦·变身
-  icon: seer2:icon:956
-  portrait: seer2:portrait:956
-  battle:
-    renderer: seer2-swf
-    source: seer2:battle:956
-    fallback: seer2:portrait:956
+  forms:
+    pet_baozousadan:
+      icon: seer2:icon:956
+      portrait: seer2:portrait:956
+      battle:
+        renderer: seer2-swf
+        source: seer2:battle:956
+        fallback: seer2:portrait:956

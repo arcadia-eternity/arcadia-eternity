@@ -42,6 +42,7 @@
           >
             <PetIcon
               :skin-id="pet.skinId"
+              :original-species-id="pet.originalSpeciesID"
               :id="getPetSpeciesID(pet)"
               :species="gameDataStore.getSpecies(pet.speciesID)"
               :isUnknown="pet.isUnknown || false"
@@ -85,6 +86,7 @@
           >
             <PetIcon
               :skin-id="pet.skinId"
+              :original-species-id="pet.originalSpeciesID"
               :id="getPetSpeciesID(pet)"
               :species="gameDataStore.getSpecies(pet.speciesID)"
               :isUnknown="pet.isUnknown || false"

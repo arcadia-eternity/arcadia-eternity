@@ -5,6 +5,7 @@ import { createHash } from 'node:crypto'
 import { gunzipSync } from 'node:zlib'
 import { unpackTar } from 'modern-tar'
 import { installSkin, skinArchive } from './helpers/install-skin'
+import { getDefaultTeam } from '../src/services/defaultTeam'
 import { prepareLocalBattle } from './helpers/local-battle-fixture'
 import { expect, test, type Page } from 'playwright/test'
 import { readPersistedTeam } from './helpers/profile'
@@ -45,6 +46,62 @@ test('official ancestor changes only appearance through team transfer and a loca
   await page.goto('/local-battle')
   await button('开始本地对战').click()
   await expect(page.locator('[data-skin="' + key + '"]').first()).toBeVisible({ timeout: 30000 })
+})
+
+test('Sadan previews both forms and switches to the equipped transformed portrait after the climax', async ({
+  page,
+}) => {
+  test.setTimeout(90000)
+  await prepareLocalBattle(page)
+  const team = getDefaultTeam()
+  Object.assign(team.pets[0], {
+    name: '撒旦',
+    species: 'pet_sadan',
+    ability: 'mark_ability_shuangming',
+    emblem: 'mark_emblem_mingbian',
+    skills: ['skill_mingwangmieshi', 'skill_moxin', 'skill_daonian', 'skill_siwangzhaohuan', 'skill_yuwangzhiyi'],
+    height: 125,
+    weight: 55,
+  })
+  await page.addInitScript(team => {
+    if (window === window.top && !localStorage.getItem('petStorage'))
+      localStorage.setItem(
+        'petStorage',
+        JSON.stringify({ storage: [], teams: [team], currentTeamIndex: 0, lastMatchingConfig: null }),
+      )
+  }, team)
+  const button = (name: string) => page.getByRole('button', { name, exact: true })
+  await page.goto('/team-builder')
+  await button('外观').click()
+  const preview = page.locator('.appearance .preview')
+  const options = page.locator('.appearance .options button')
+  await options.filter({ hasText: '冥翼撒旦' }).click()
+  await preview.getByText('暴走撒旦', { exact: true }).click()
+  await expect(preview.locator('[data-skin$="496-703"]')).toHaveCount(1)
+  await expect(options.filter({ hasText: '神迹撒旦' })).toHaveCount(1)
+  await options.filter({ hasText: '神迹撒旦' }).click()
+  await expect(preview.locator('[data-skin$="496-955"]')).toHaveCount(1)
+  await expect(page.getByTestId('skin-combat-stats')).toContainText('撒旦')
+  await button('保存').click()
+  await expect.poll(async () => (await readPersistedTeam(page))?.[0]?.skinId).toMatch(/#seer2-496-955$/)
+  await page.goto('/local-battle')
+  await page.getByPlaceholder('留空使用随机种子').fill('208')
+  await button('开始本地对战').click()
+  const dock = page.getByTestId('battle-command-dock')
+  const portrait = page.locator('[data-skin$="496-955"] img').first()
+  await expect(portrait).toBeVisible({ timeout: 30000 })
+  const initialWidth = await portrait.evaluate(image => (image as HTMLImageElement).naturalWidth)
+  expect(initialWidth).toBeGreaterThan(0)
+  await page.getByLabel('动效模式', { exact: true }).selectOption('reduced')
+  await button('训练').click()
+  await page.getByRole('slider', { name: '当前玩家怒气' }).press('End')
+  await button('关闭训练面板').click()
+  await dock.locator('[data-skill-base-id="skill_mingwangmieshi"]').click()
+  await expect(dock.locator('[data-skill-base-id="skill_liuyimotianshan"]')).toBeVisible()
+  await expect(portrait).toBeVisible()
+  await expect
+    .poll(() => portrait.evaluate(image => (image as HTMLImageElement).naturalWidth))
+    .toBeGreaterThan(initialWidth)
 })
 
 test('mobile library adds a candidate, keeps the chosen skin through reload and falls back after removal', async ({

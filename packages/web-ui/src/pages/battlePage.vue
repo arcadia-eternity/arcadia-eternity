@@ -42,7 +42,7 @@ import { useBattleViewStore } from '@/stores/battleView'
 import { useGameDataStore } from '@/stores/gameData'
 import { useGameSettingStore } from '@/stores/gameSetting'
 import { useResourceStore } from '@/stores/resource'
-import { resolveSkillVfxUrl, resolveSpeciesSpriteAsset } from '@/utils/resourceResolver'
+import { mergeAppearance, resolveSkillVfxUrl, resolveSpeciesSpriteAsset } from '@/utils/resourceResolver'
 import { officialAssetUrl } from '@/utils/officialAssetUrl'
 import { logMessagesKey } from '@/symbol/battlelog'
 import { battleTooltipPortalKey, battleTooltipsDisabledKey } from '@/symbol/battleTooltip'
@@ -454,7 +454,7 @@ const rightActiveSpecies = computed(() => {
 function activeAppearance(side: 'left' | 'right') {
   const player = side === 'left' ? currentPlayer.value : opponentPlayer.value
   const pet = player?.team?.find(member => member.id === player.activePet)
-  return selectedSkin(pet?.speciesID, pet?.skinId)
+  return selectedSkin(pet?.speciesID, pet?.skinId, pet?.originalSpeciesID)
 }
 const leftSkin = computed<ReturnType<typeof activeAppearance>>(previous =>
   activeSkill.value?.side === 'left' ? previous : activeAppearance('left'),
@@ -488,6 +488,7 @@ watchEffect(() => {
       const skills = pet.skills?.filter(skill => !skill.isUnknown) ?? []
       return {
         species: pet.speciesID,
+        originalSpecies: pet.originalSpeciesID,
         skinId: pet.skinId,
         elements: [pet.element, ...skills.map(skill => skill.element)],
         skills: skills.map(skill => skill.baseId),
@@ -1456,7 +1457,10 @@ async function switchPetAnimate(toPetId: petId, side: 'left' | 'right', petSwitc
     assertExecution(execution)
     const newPetInfo = store.getPetById(toPetId)
     if (newPetInfo) {
-      playPetSound(newPetInfo.speciesID, selectedSkin(newPetInfo.speciesID, newPetInfo.skinId)?.cry)
+      playPetSound(
+        newPetInfo.speciesID,
+        selectedSkin(newPetInfo.speciesID, newPetInfo.skinId, newPetInfo.originalSpeciesID)?.cry,
+      )
     }
     await playPetEntrance(newPetSprite, side, offScreenX, execution.signal)
     assertExecution(execution)
@@ -1497,7 +1501,9 @@ async function useSkillAnimate(messages: BattleMessage[]): Promise<void> {
     if (message.type !== BattleMessageType.Transform || message.data.targetType !== 'pet') continue
     const species = gameDataStore.getSpecies(message.data.toBase)
     if (!species) continue
-    const asset = resolveSpeciesSpriteAsset(species)
+    const pet = store.getPetById(message.data.target)
+    const nextSkin = selectedSkin(species.id, pet?.skinId, pet?.originalSpeciesID ?? pet?.speciesID)
+    const asset = mergeAppearance(resolveSpeciesSpriteAsset(species), nextSkin)
     const portrait =
       asset.battle?.renderer === 'image' ? asset.battle.source : (asset.battle?.fallback ?? asset.portrait)
     if (portrait) void warmMedia(portrait, { kind: 'image', signal: execution.signal }).catch(() => {})

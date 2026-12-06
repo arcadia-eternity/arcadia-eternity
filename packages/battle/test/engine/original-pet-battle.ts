@@ -58,7 +58,13 @@ export function createPetBattle(
   species: string,
   skills: string[],
   emblem?: string,
-  training?: { ivs: StatOutBattle; ivMax?: StatOutBattle; evs?: StatOutBattle; individualValueMax: number },
+  training?: {
+    skinId?: string
+    ivs: StatOutBattle
+    ivMax?: StatOutBattle
+    evs?: StatOutBattle
+    individualValueMax: number
+  },
   reserves: { species: string; skills: string[] }[] = [],
   opponentTeam = [{ species: 'pet_dilan', skills: ['skill_paida'] }],
 ) {
@@ -75,6 +81,7 @@ export function createPetBattle(
             species,
             skills,
             emblem,
+            skinId: training?.skinId,
             ivs: training?.ivs ?? stats,
             evs: training?.evs ?? stats,
             ivMax: training?.ivMax,

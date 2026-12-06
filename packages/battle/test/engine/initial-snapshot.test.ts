@@ -230,6 +230,9 @@ it('keeps cosmetic IDs out of initial combat inputs, hidden views and legacy sna
   expect(JSON.parse(legacy.payload)).not.toHaveProperty('appearances')
   expect(await styled.system.getInitialFingerprint()).toEqual(await old.system.getInitialFingerprint())
   const reserve = styled.a.team[1]
+  const originalSpeciesID = reserve.species.id
+  reserve.base = styled.a.team[0].species
+  expect(reserve.toMessage(styled.b.id)).not.toHaveProperty('originalSpeciesID')
   expect(reserve.toMessage(styled.b.id)).not.toHaveProperty('skinId')
   expect(reserve.toMessage(styled.a.id).skinId).toBe(key)
   expect(reserve.toMessage(undefined, true).skinId).toBe(key)
@@ -239,5 +242,7 @@ it('keeps cosmetic IDs out of initial combat inputs, hidden views and legacy sna
   await styled.system.restoreRuntimeSnapshot(legacy)
   expect((await styled.system.createRuntimeSnapshot()).payload).not.toContain(key)
   await styled.system.restoreRuntimeSnapshot(saved)
+  const view = await styled.system.getState(styled.a.id)
+  expect(view.players[0].team?.[1]).toMatchObject({ skinId: key, originalSpeciesID, speciesID: reserve.species.id })
   expect(JSON.parse((await styled.system.createRuntimeSnapshot()).payload).appearances[reserve.id]).toBe(key)
 })

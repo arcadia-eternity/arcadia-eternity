@@ -444,6 +444,7 @@ export class Pet implements OwnedEntity, Instance {
   toMessage(viewerId?: string, showHidden = false): PetMessage {
     const isSelf = viewerId === this.owner?.id
     const shouldShowDetails = this.appeared || isSelf || showHidden
+    const skinId = shouldShowDetails && petSkin(this)
 
     // 只有在显示详细信息且是自己的宠物或显示隐藏信息时才包含 modifier 状态
     const shouldShowModifiers = shouldShowDetails && (isSelf || showHidden)
@@ -454,7 +455,8 @@ export class Pet implements OwnedEntity, Instance {
 
     return {
       isUnknown: !shouldShowDetails,
-      ...(shouldShowDetails && this.species === this.originalSpecies && petSkin(this) && { skinId: petSkin(this) }),
+      ...(skinId && { skinId }),
+      ...(skinId && this.species !== this.originalSpecies && { originalSpeciesID: this.originalSpecies.id }),
       name: shouldShowDetails ? this.name : '',
       id: this.id,
       speciesID: shouldShowDetails ? this.species.id : ('' as speciesId),

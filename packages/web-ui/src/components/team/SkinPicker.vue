@@ -8,10 +8,10 @@ const props = defineProps<{ pet: PetSchemaType; species?: SpeciesSchemaType }>()
 const emit = defineEmits<{ select: [key?: string] }>()
 const options = computed(() =>
   installedSkins.value.flatMap(pack =>
-    pack.skins.filter(skin => skin.species === props.pet.species).map(skin => ({ ...skin, bundled: pack.bundled })),
+    pack.skins.filter(skin => skin.species === props.pet.species).map(skin => ({ skin, bundled: pack.bundled })),
   ),
 )
-const selected = computed(() => options.value.find(skin => skin.key === props.pet.skinId))
+const selected = computed(() => options.value.find(({ skin }) => skin.key === props.pet.skinId)?.skin)
 </script>
 <template>
   <section class="appearance">
@@ -30,15 +30,14 @@ const selected = computed(() => options.value.find(skin => skin.key === props.pe
         >
       </button>
       <button
-        v-for="item in options"
+        v-for="{ skin: item, bundled } in options"
         :key="item.key"
         type="button"
         :aria-pressed="item.key === pet.skinId"
         @click="emit('select', item.key)"
       >
         <PetIcon :species="species" :id="species?.num" :skin-id="item.key" class="size-12" /><span
-          >{{ item.name
-          }}<small>{{ item.bundled ? '随环境 · ' : '' }}{{ item.source }} · {{ item.version }}</small></span
+          >{{ item.name }}<small>{{ bundled ? '随环境 · ' : '' }}{{ item.source }} · {{ item.version }}</small></span
         >
       </button>
     </div>

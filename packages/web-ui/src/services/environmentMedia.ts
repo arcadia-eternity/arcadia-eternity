@@ -1,9 +1,10 @@
-import { selectedSkin, showSkins, skinsForCatalog } from './skins'
+import { equippedSkin, showSkins, skinsForCatalog } from './skins'
 import { resolvePackageMedia } from './mediaRegistry'
 import { officialAssetUrl } from '@/utils/officialAssetUrl'
 import {
   battleMediaKinds,
   presentationResources,
+  skinPresentations,
   mediaKindForResource,
   type MediaKind,
   type ContentPresentation,
@@ -24,6 +25,7 @@ import { beginMediaPriority, waitForMediaPriority, type MediaPriority } from './
 type Asset = { url: string; kind?: MediaKind; limit?: number; label?: string }
 export type MediaPet = {
   species: string
+  originalSpecies?: string
   skinId?: string
   elements?: readonly string[]
   skills?: readonly string[]
@@ -49,7 +51,11 @@ export function allEnvironmentAssets(content: MediaCatalog, environment: MediaEn
   const species = new Set<string>(content.species.map(row => row.id))
   const skins = skinsForCatalog(content).flatMap(pack =>
     pack.skins.flatMap(skin =>
-      species.has(skin.species) ? presentationAssets({ id: skin.key, name: skin.name, presentation: skin }) : [],
+      species.has(skin.species)
+        ? skinPresentations(skin).flatMap(presentation =>
+            presentationAssets({ id: skin.key, name: skin.name, presentation }),
+          )
+        : [],
     ),
   )
   return [...presentations, ...declared, ...skins]
@@ -192,13 +198,21 @@ function teamMediaAssets(
   const bySpecies = new Map(content.species.map(row => [row.id as string, row]))
   for (const pet of pets) {
     const row = bySpecies.get(pet.species)
-    const skin = selectedSkin(pet.species, pet.skinId)
-    for (const presentation of [row?.presentation, skin]) {
+    const skin = equippedSkin(pet.originalSpecies ?? pet.species, pet.skinId)
+    const variants = skin ? skinPresentations(skin) : []
+    const defaults = skin
+      ? [skin.species, ...Object.keys(skin.forms ?? {})]
+          .filter(id => id !== pet.species)
+          .map(id => bySpecies.get(id)?.presentation)
+      : []
+    for (const presentation of [row?.presentation, ...variants, ...defaults]) {
       if (!presentation) continue
-      const name = presentation === skin ? skin.name : row?.name || pet.species
-      const images = presentation === skin ? movies : critical
+      const primary = presentation === row?.presentation
+      const name = primary ? row?.name || pet.species : skin?.name || pet.species
+      const images = primary ? critical : movies
       add(images, presentation.icon, 'image', name + ' · 图标')
       add(sounds, presentation.cry, 'audio', name + ' · 叫声')
+      if (!primary) add(images, presentation.portrait, 'image', name + ' · 立绘')
       const model = presentation.battle
       if (model?.renderer === 'image') add(images, model.source, 'image', name + ' · 战斗图像')
       else {
@@ -208,7 +222,7 @@ function teamMediaAssets(
           add(movies, model.materials, 'unity', name + ' · 材质')
         }
       }
-      for (const id of pet.skills ?? []) {
+      for (const id of primary ? (pet.skills ?? []) : Object.keys(presentation.skills ?? {})) {
         const slot = presentation.skills?.[id]
         add(sounds, slot?.sfx, 'audio', name + ' · 音效')
         if (animated) add(effects, slot?.vfx, 'swf', name + ' · 特效')
@@ -273,7 +287,7 @@ export function createMediaPreloader(label: string, scope: 'team' | 'environment
         : JSON.stringify([
             pets,
             showSkins.value,
-            pets.map(pet => selectedSkin(pet.species, pet.skinId)?.version),
+            pets.map(pet => equippedSkin(pet.originalSpecies ?? pet.species, pet.skinId)?.version),
             globalMarks,
             settings.battleRenderer,
             settings.background,

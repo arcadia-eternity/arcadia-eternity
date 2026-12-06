@@ -29,6 +29,8 @@ function mediaFixture(url: string) {
   if (url.endsWith('.mp3')) return audio
   if (url.endsWith('/damageNumber/9.png')) return lastDigit
   if (url.includes('/damage')) return damage
+  // Give the transformed skin distinct bytes so a stale pre-transform portrait is detectable.
+  if (url.endsWith('/pet/956.png')) return damage
   if (portraitUrl.test(url)) return portrait
   return background
 }

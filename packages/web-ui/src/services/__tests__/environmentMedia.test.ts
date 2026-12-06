@@ -197,7 +197,7 @@ it('saves installed skin media with its environment, sharing default pins and sk
           id,
           name: id,
           species: id === other.id ? 'other' : 'pet',
-          cry: id,
+          ...(id === extra.id ? { forms: { active: { cry: id } } } : { cry: id }),
         })),
       },
     },

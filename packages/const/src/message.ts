@@ -44,6 +44,8 @@ export interface PetMessage {
   name: string
   id: petId
   speciesID: speciesId
+  /** Equipment owner when a visible pet is wearing a skin in a different form. */
+  originalSpeciesID?: speciesId
   skinId?: string
   element: Element
   level: number

@@ -1,4 +1,4 @@
-import { battleMediaKinds } from '@arcadia-eternity/schema'
+import { battleMediaKinds, skinPresentations } from '@arcadia-eternity/schema'
 import { computed, watch, type App } from 'vue'
 import type { Pinia } from 'pinia'
 import { createMediaPreloader } from '@/services/environmentMedia'
@@ -42,7 +42,8 @@ export function installMediaPreload(app: App, pinia: Pinia) {
       const catalog = activeMediaCatalog()
       if (!catalog || settings.battleRenderer === 'image') return
       const renderers = new Set(catalog.species.map(row => row.presentation?.battle?.renderer))
-      for (const pack of installedSkins.value) for (const skin of pack.skins) renderers.add(skin.battle?.renderer)
+      for (const pack of installedSkins.value)
+        for (const skin of pack.skins) for (const form of skinPresentations(skin)) renderers.add(form.battle?.renderer)
       if ([...renderers].some(renderer => renderer && battleMediaKinds[renderer] === 'swf'))
         return renderers.has('flash-timeline') ? 'timeline' : 'swf'
     },

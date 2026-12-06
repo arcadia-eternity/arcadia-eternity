@@ -70,11 +70,20 @@ for (const [file, category] of [
   ['special', '原作特殊外观'],
   ['seer1', '赛尔号1外观'],
 ]) {
-  for (const { species: target, battle, name, id } of await yaml('data/skins/' + file + '.yaml')) {
-    if (!species.has(target)) throw Error('Unknown official skin target ' + target)
-    const source = battle.source.split(':').at(-1)
-    if (!/^\d+$/.test(source) || id !== [file === 'seer1' ? 'seer1' : 'seer2', species.get(target), source].join('-'))
+  for (const { species: target, battle, name, id, forms = {} } of await yaml('data/skins/' + file + '.yaml')) {
+    for (const form of [target, ...Object.keys(forms)]) {
+      if (!species.has(form)) throw Error('Unknown official skin target ' + form)
+    }
+    const ids = [battle, ...Object.values(forms).map(form => form.battle)]
+      .filter(Boolean)
+      .map(model => model.source.split(':').at(-1))
+    if (
+      !ids.length ||
+      ids.some(value => !/^\d+$/.test(value)) ||
+      id !== [file === 'seer1' ? 'seer1' : 'seer2', species.get(target), ids[0]].join('-')
+    )
       throw Error('Check original model and target IDs for ' + id)
+    const source = ids.join(' → ')
     inventory.push({ category, target, source, name, id })
   }
 }
@@ -115,7 +124,12 @@ for (const [file, source] of [
 const pack = await compileSkinProject(root, JSON.parse(await readFile(root + '/package.json', 'utf8')))
 const appearances = new Set()
 for (const skin of pack.skins) {
-  const key = JSON.stringify([skin.species, skin.battle.source])
+  const forms = Object.entries(skin.forms ?? {}).sort(([a], [b]) => a.localeCompare(b))
+  const key = JSON.stringify([
+    skin.species,
+    skin.battle?.source,
+    forms.map(([target, form]) => [target, form.battle?.source ?? (form.inherit ? skin.battle?.source : undefined)]),
+  ])
   if (appearances.has(key)) throw Error('Duplicate battle model for ' + skin.id)
   appearances.add(key)
 }

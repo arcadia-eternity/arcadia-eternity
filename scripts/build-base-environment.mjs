@@ -31,7 +31,9 @@ export async function buildBaseEnvironmentArtifact() {
   const skins = await compileSkinProject(base, pkg, sources)
   const species = new Set(sources.filter(s => s.kind === 'species').flatMap(s => s.records.map(row => row.id)))
   for (const skin of skins.skins) {
-    if (!species.has(skin.species)) throw new Error('Unknown official skin target: ' + skin.species)
+    for (const target of [skin.species, ...Object.keys(skin.forms ?? {})]) {
+      if (!species.has(target)) throw new Error('Unknown official skin target: ' + target)
+    }
   }
   const presentation = await buildPresentation(base, sources, { includeLocales: false, skinResources: skins.resources })
   await mkdir(dir, { recursive: true })

@@ -286,6 +286,7 @@ const getSkillModifierInfo = (skill: SkillMessage, attributeName: string) => {
             <div class="relative">
               <PetIcon
                 :skin-id="pet.skinId"
+                :original-species-id="pet.originalSpeciesID"
                 :id="petIconId"
                 :species="speciesInfo ?? undefined"
                 :name="petDisplayName"

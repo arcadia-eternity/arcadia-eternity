@@ -9,6 +9,7 @@ import type { SpeciesSchemaType } from '@arcadia-eternity/schema'
 const props = withDefaults(
   defineProps<{
     skinId?: string
+    originalSpeciesId?: string
     id?: number
     species?: Partial<SpeciesSchemaType>
     reverse?: boolean
@@ -23,7 +24,7 @@ const props = withDefaults(
 
 const imageFailed = ref(false)
 
-const override = computed(() => selectedSkin(props.species?.id, props.skinId)?.icon)
+const override = computed(() => selectedSkin(props.species?.id, props.skinId, props.originalSpeciesId)?.icon)
 const broken = ref('')
 const petIconUrl = computed(() =>
   override.value && override.value !== broken.value

@@ -73,7 +73,9 @@ test('replay tooltips show durations, pet presence hints and final-tick dimming'
     version: '1.0.0',
     license: 'UNLICENSED',
     resources: [],
-    skins: [{ id: 'compact', species: 'pet_yixiu', name: '小号', scale: 0.8 }],
+    skins: [
+      { id: 'compact', species: 'pet_sadan', name: '小号', scale: 0.8, forms: { pet_baozousadan: { scale: 0.6 } } },
+    ],
   })
   const marksData = loadBaseMetadata('marks') as MarkSchemaType[]
   const radiantShadow = marksData.find(mark => mark.id === 'mark_guanghuizhiying')!
@@ -114,7 +116,7 @@ test('replay tooltips show durations, pet presence hints and final-tick dimming'
         {
           id: 'active-pet',
           name: '测试精灵',
-          speciesID: 'pet_yixiu',
+          speciesID: 'pet_sadan',
           skinId: 'replay-look#compact',
           element: 'Normal',
           level: 100,
@@ -142,7 +144,16 @@ test('replay tooltips show durations, pet presence hints and final-tick dimming'
           type: 'TURN_START',
           sequenceId: 1,
           data: { turn: 2 },
-          stateDelta: { currentTurn: [1, 2], marks: { _t: 'a', 0: { duration: [2, 1] } } },
+          stateDelta: {
+            currentTurn: [1, 2],
+            marks: { _t: 'a', 0: { duration: [2, 1] } },
+            players: {
+              _t: 'a',
+              0: {
+                team: { _t: 'a', 0: { speciesID: ['pet_sadan', 'pet_baozousadan'], originalSpeciesID: ['pet_sadan'] } },
+              },
+            },
+          },
         },
         {
           type: 'TURN_START',
@@ -173,7 +184,7 @@ test('replay tooltips show durations, pet presence hints and final-tick dimming'
   await expect(page.getByRole('button', { name: '播放', exact: true })).toBeEnabled({ timeout: 45000 })
   await expect(page.getByTestId('battle-loading-overlay')).toHaveCount(0)
   const appearance = page.locator('[data-skin="replay-look#compact"]')
-  await expect(appearance).toBeVisible()
+  await expect(appearance).toHaveCSS('transform', 'matrix(0.8, 0, 0, 0.8, 0, 0)')
   const marks = page.locator('.battle-hud__marks').getByRole('button')
   await expect(marks).toHaveCount(4)
   const radiantShadowButtons = page.getByRole('button', { name: '光辉之影印记详情', exact: true })
@@ -230,10 +241,12 @@ test('replay tooltips show durations, pet presence hints and final-tick dimming'
   await expect(marks.nth(0)).toHaveAccessibleDescription('剩余 初始目标方玩家行动 0 次')
   await expect(tooltip.getByText('剩余 初始目标方玩家行动 0 次', { exact: true })).toBeVisible()
   await progress.press('End')
-  await expect(appearance).toBeVisible()
+  await expect(appearance).toHaveCSS('transform', 'matrix(0.6, 0, 0, 0.6, 0, 0)')
   await expect(historicalButton).toHaveAccessibleDescription(`剩余 0 回合。${presenceHint}`)
   await expect(fullRoundButton).toHaveAccessibleDescription(`剩余 1 回合。${presenceHint}`)
   await marks.nth(1).hover()
   await expect(fieldTooltip.getByText('剩余 0 回合', { exact: true })).toBeVisible()
   await expect(marks.nth(1)).toHaveAccessibleDescription('剩余 0 回合')
+  await progress.press('Home')
+  await expect(appearance).toHaveCSS('transform', 'matrix(0.8, 0, 0, 0.8, 0, 0)')
 })

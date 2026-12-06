@@ -45,15 +45,18 @@ it('暴走撒旦不能直接编入初始队伍', () => {
 })
 
 it.each([true, false])('暴走后原槽换回六翼瀎天闪 冥变只在装备时回复一次 (%s)', equipped => {
+  const skinId = '@arcadia-eternity/data-pack-base#seer2-496-955'
   const { battle, owner, opponent, use } = petBattle(
     'pet_sadan',
     [transform],
     equipped ? 'mark_emblem_mingbian' : undefined,
-    training,
+    { ...training, skinId },
   )
   durableTarget(opponent)
   vi.spyOn(battle, 'random').mockReturnValue(0.5)
   const pet = owner.activePet
+  expect(pet.toMessage(owner.id)).toMatchObject({ speciesID: 'pet_sadan', skinId })
+  expect(pet.toMessage(owner.id)).not.toHaveProperty('originalSpeciesID')
   const slot = pet.skills[0]!.id
   const heals: number[] = []
   const changes: string[] = []
@@ -66,6 +69,9 @@ it.each([true, false])('暴走后原槽换回六翼瀎天闪 冥变只在装备�
   pet.currentHp = 118
   expect(use(transform).power).toBe(270)
   expect(pet.species.id).toBe('pet_baozousadan')
+  for (const view of [pet.toMessage(owner.id), pet.toMessage(opponent.id), pet.toMessage(undefined, true)]) {
+    expect(view).toMatchObject({ speciesID: 'pet_baozousadan', originalSpeciesID: 'pet_sadan', skinId })
+  }
   expect(pet.stat).toMatchObject({ spa: 412, spe: 647, critRate: 17, evasion: 10 })
   expect(pet.skills[0]).toMatchObject({ id: slot, baseId: climax, power: 170, sureHit: true })
   expect(use(climax).power).toBe(170)
