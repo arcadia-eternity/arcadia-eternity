@@ -78,7 +78,7 @@ mark_emblem_shenjie:
   description: 使深结<mark>mark_bingdong</mark>对手的几率提高5%
 mark_emblem_anying:
   name: 恐惧
-  description: 使对手<status>恐惧</status>时不会提前清醒
+  description: 使对手<mark>mark_kongju</mark>时不会提前清醒
 mark_emblem_guangming:
   name: 光辉
   description: 每回合结束时<heal>恢复20点体力</heal>
@@ -102,10 +102,10 @@ mark_emblem_shamo:
   description: <mark>mark_shazhidanke</mark>可附加4层效果
 mark_emblem_wuzhe:
   name: 武者
-  description: 当<markName>武者之心</markName>在自身身上时 每层所增加的伤害比率减少5%
+  description: 当<mark>mark_wuzhezhixin</mark>在自身身上时 每层所增加的伤害比率减少5%
 mark_emblem_renzhe:
   name: 仁者
-  description: 当<markName>仁者之心</markName>在对手身上时 每层所减少的伤害比率减少5%
+  description: 当<mark>mark_renzhezhixin</mark>在对手身上时 每层所减少的伤害比率减少5%
 mark_emblem_fenshen:
   name: 分身
   description: 使分身术无视Miss使自身获得<mark>mark_fenshenhying</mark>
@@ -114,13 +114,13 @@ mark_emblem_lianfang:
   description: 自身替换上场时下一次受到的伤害减少<damage>25%</damage> 队友替换自身时受到伤害减少<damage>15%</damage>
 mark_emblem_yingguang:
   name: 荧光
-  description: 技能给对手施加的<markName>命中下降</markName>额外增加5层
+  description: 技能给对手施加的<mark>mark_mingzhongxiajiang</mark>额外增加5层
 mark_emblem_jihuo:
   name: 集火
   description: 使火系技能<guaranteedHit>必中</guaranteedHit>
 mark_emblem_dengxin:
   name: 灯芯
-  description: 每层<markName>黑暗物质</markName>使对手的命中率额外降低5%
+  description: 每层<mark>mark_heianwuzhi</mark>使对手的命中率额外降低5%
 mark_emblem_malui:
   name: 麻痹
   description: 使技能所附带的<mark>mark_mabi</mark>几率提高5%
@@ -210,19 +210,19 @@ mark_emblem_bihu:
   description: 使庇护之火减少物理伤害变为减少所有伤害
 mark_emblem_hongxin:
   name: 红心
-  description: 使<mark>mark_hongxinyinji</mark>和桃红印记技能<guaranteedHit>必中</guaranteedHit>
+  description: 使红心印记和桃红印记技能<guaranteedHit>必中</guaranteedHit>
 mark_emblem_jianren:
   name: 坚韧
   description: 具有<mark>mark_hanbingjianren</mark>时受到的伤害减少<shield>20</shield>点。
 mark_emblem_tingjue:
   name: 听觉纹章
-  description: 自身不会<markName>失去听觉</markName>。
+  description: 自身不会<mark>mark_shiqutingjue</mark>。
 mark_emblem_zhenci:
   name: 针刺
   description: 雄性造成的伤害增加<damage>5%</damage>，雌性受到的伤害减少<damage>5%</damage>。
 mark_emblem_tiaotiaoshu:
   name: 平衡纹章
-  description: 使<markName>弱化免疫</markName>的回合数+2
+  description: 使<mark>mark_mianyiruohua</mark>的回合数+2
 mark_emblem_pangpang:
   name: 烂醉纹章
   description: 使<mark>mark_lanzui</mark>的回合数+1

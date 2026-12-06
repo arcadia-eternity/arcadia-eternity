@@ -199,6 +199,9 @@ mark_yanggong:
 mark_bizhong:
   name: 必中
   description: 所有技能<guaranteedHit>必中</guaranteedHit>
+mark_weilifanbei:
+  name: 威力翻倍
+  description: 下次攻击技能威力<damage>2倍</damage>
 mark_shanghaizengjia:
   name: 伤害增加
   description: 伤害增加<damage>{stack}%</damage>
@@ -228,7 +231,7 @@ mark_wulicao:
   description: 造成特攻伤害减半
 mark_xishoucao:
   name: 吸收草
-  description: 抵挡伤害并转化伤害的<heal>1/4为体力</heal> 对手具有<markName>葵花种子</markName>时效果2倍
+  description: 抵挡伤害并转化伤害的<heal>1/4为体力</heal> 对手具有<mark>mark_kuihuazhongzi</mark>时效果2倍
 mark_tanxingzhifang:
   name: 弹性脂肪
   description: 抵挡自身体重的物攻伤害 生效使自身获得<mark>mark_tizhongjiangdi</mark>
@@ -279,7 +282,7 @@ mark_xinzhiyinji:
   description: 使特定的技能 触发额外的效果
 mark_xuehongyinji:
   name: 血红印记
-  description: 视为<markName>心之印记</markName>且不消耗
+  description: 视为<mark>mark_xinzhiyinji</mark>且不消耗
 mark_houkongfan:
   name: 后空翻
   description: 闪避物攻 受到特攻伤害<damage>2倍</damage>
@@ -288,7 +291,7 @@ mark_xingzhihui:
   description: 技能触发率提升{stack}%
 mark_kongqichuliang:
   name: 空气储量
-  description: 剩余{stack}点<markName>空气值</markName>
+  description: 剩余{stack}点<mark>mark_kongqichuliang</mark>
 mark_yinbo:
   name: 音波值
   description: 达到100点时发生爆炸 造成额外的<damage>100点伤害</damage>
@@ -372,7 +375,7 @@ mark_first_turn_after_switch:
   description: 替换上场后的第一个回合 使特定技能触发额外的效果
 mark_xukongtizhi:
   name: 虚空体质
-  description: 增加{stack}%闪避率 成功闪避则消耗所有<markName>虚空体质</markName>并使自身获得<mark>mark_xukongganying</mark>
+  description: 增加{stack}%闪避率 成功闪避则消耗所有<mark>mark_xukongtizhi</mark>并使自身获得<mark>mark_xukongganying</mark>
 mark_xukongganying:
   name: 虚空感应
   description: 使特定的技能 触发额外的效果
@@ -417,7 +420,7 @@ mark_hanbingjia:
   description: 抵挡＜60点的伤害
 mark_kongjuzhinian:
   name: 恐惧之念
-  description: 3层时消耗所有<markName>恐惧之念</markName> 使自身<mark>mark_kongju</mark>
+  description: 3层时消耗所有<mark>mark_kongjuzhinian</mark> 使自身<mark>mark_kongju</mark>
 mark_anyingzhiguang:
   name: 暗影之光
   description: 下一个攻击技能威力不低于100点
@@ -534,7 +537,7 @@ mark_shandianshoushu:
   description: 抵挡<shield>150点伤害</shield>
 mark_shandianluoyin:
   name: 闪电烙印
-  description: 使下一个受到的<markName>闪电烙印</markName>会施加<mark>mark_mabi</mark>
+  description: 使下一个受到的<mark>mark_shandianluoyin</mark>会施加<mark>mark_mabi</mark>
 mark_xudian:
   name: 蓄电
   description: 使电系技能的威力增加<damage>70%</damage>
@@ -546,7 +549,7 @@ mark_huanxiang:
   description: 使特定的技能 触发额外的效果
 mark_zhenshihuanxiang:
   name: 真实幻想
-  description: 使<markName>幻想</markName>不会被技能的效果消耗
+  description: 使<mark>mark_huanxiang</mark>不会被技能的效果消耗
 mark_wanan:
   name: 晚安
   description: 每回合<heal>恢复40点体力</heal> 受击时消耗自身并获得<mark>mark_huixin</mark>
@@ -606,7 +609,7 @@ mark_guangwushentong:
   description: 记录受到伤害的50% 下个技能附加层数点伤害值并消耗该印记
 mark_guangwulingtong:
   name: 光武灵通
-  description: 记录受到伤害的50% 下回合使自身获得层数点<markName>光护盾</markName>
+  description: 记录受到伤害的50% 下回合使自身获得层数点<mark>mark_guanghudun</mark>
 mark_lingtongchuanda:
   name: 灵通传达
   description: 受到伤害＜75点时减少对手<rage>15点怒气</rage>
@@ -714,7 +717,7 @@ mark_zhandoulingyu:
   description: 造成伤害增加<damage>20%</damage> 受到伤害减少<damage>20%</damage>
 mark_xifamihuo:
   name: 戏法迷惑
-  description: 拥有两层<markName>戏法迷惑</markName>时，消耗所有<markName>戏法迷惑</markName>使自身<mark>mark_hunluan</mark>
+  description: 拥有两层<mark>mark_xifamihuo</mark>时，消耗所有<mark>mark_xifamihuo</mark>使自身<mark>mark_hunluan</mark>
 mark_zisun:
   name: 自损
   description: 下一次攻击自身承受<damage>50%的自损伤害</damage>
@@ -852,7 +855,7 @@ mark_jueduifangyu_lulu:
   description: 受到伤害减半
 mark_lanbo:
   name: 蓝波
-  description: 最多3个，达到3个时使自身获得<markName>暴走</markName>
+  description: 最多3个，达到3个时使自身获得<mark>mark_baozou</mark>
 mark_baozou:
   name: 暴走
   description: 造成伤害<damage>2倍</damage>，受到伤害增加<damage>50%</damage>，结束后清空<mark>mark_lanbo</mark>
@@ -864,25 +867,25 @@ mark_jiaodianfushi:
   description: <heal>恢复造成伤害25%的体力</heal>
 mark_fengwen:
   name: 蜂纹
-  description: 每层增加30点<status>中毒</status>伤害 最多3层
+  description: 每层增加30点<mark>mark_zhongdu</mark>伤害 最多3层
 mark_qingfengzhiwu:
   name: 青蜂之舞
   description: 闪避率增加50% 持续3回合
 mark_zhuiluo:
   name: 坠地
-  description: 速度降低45点，不与<markName>滞空</markName>共存
+  description: 速度降低45点，不与<mark>mark_zhikong</mark>共存
 mark_zhikong:
   name: 滞空
-  description: 无法闪避攻击，不与<markName>坠地</markName>共存
+  description: 无法闪避攻击，不与<mark>mark_zhuiluo</mark>共存
 mark_fangong:
   name: 反攻
   description: 对手攻击技能命中后会有70%概率受到<damage>35点伤害</damage>
 mark_tanli:
   name: 弹力
-  description: 每损失1点体力获得1点<markName>弹力</markName>，达到200时获得<markName>崩坏</markName>
+  description: 每损失1点体力获得1点<mark>mark_tanli</mark>，达到200时获得<mark>mark_benghuai</mark>
 mark_benghuai:
   name: 崩坏
-  description: 崩坏技能威力<damage>2倍</damage>且无法获得<markName>弹力</markName>
+  description: 崩坏技能威力<damage>2倍</damage>且无法获得<mark>mark_tanli</mark>
 mark_tanhuangtizhi:
   name: 弹力体质
   description: 5回合内受到攻击技能伤害时，向攻击者反弹<damage>30点固定伤害</damage>。
@@ -1152,7 +1155,7 @@ mark_touxiewuzong:
   description: 使必杀伤害增加<damage>50%</damage>
 mark_yuanqi:
   name: 元气
-  description: 每层<markName>元气</markName>使自身造成伤害增加<damage>5%</damage> 最多3层
+  description: 每层<mark>mark_yuanqi</mark>使自身造成伤害增加<damage>5%</damage> 最多3层
 mark_wugongzhiming:
   name: 下一个物攻致命
 mark_tegongzhiming:

@@ -90,7 +90,7 @@ it.each([
   ['skill_xuehongyinji', 'markName', '血红印记'],
   ['skill_fangqing', 'markName', '晴天'],
   ['skill_lirendaoye', 'status', '流血'],
-  ['skill_chaozhongliangongji', 'status', '瘫痪'],
+  ['skill_chaozhongliangongji', 'markName', '瘫痪'],
   ['skill_wuxianbingjie', 'guaranteedHit', '必中'],
   ['skill_fanjiangdaohai', 'guaranteedHit', '必中'],
   ['skill_fanjiangdaohai', 'debuff', '弱化对手特防1级'],
@@ -101,11 +101,34 @@ it.each([
   ['mark_zhifanghudun', 'shield', '{stack}点伤害'],
   ['mark_ability_xushui', 'damage', '5%'],
   ['mark_emblem_yeshi', 'markName', '必中'],
+  ['skill_bingzhao', 'markName', '冰妖'],
+  ['skill_kongbaishijie', 'markName', '环境'],
 ])('preserves the %s highlight for %s', (id, kind, text) => {
   const wrapper = preview(id)
   try {
     expect(wrapper.get(`[data-description-kind="${kind}"]`).text()).toBe(text)
     expect(wrapper.find('[role="status"]').exists()).toBe(false)
+  } finally {
+    wrapper.unmount()
+  }
+})
+
+it.each([
+  ['skill_xingjiu', ['mark_weizui', 'mark_lanzui', 'mark_huifu_1_16']],
+  ['skill_huixin', ['mark_huixin_crit_rate']],
+  ['skill_liuyang', ['mark_shuimang', 'mark_mingzhongxiajiang_5_rounds']],
+  ['mark_emblem_yingguang', ['mark_mingzhongxiajiang']],
+  ['skill_zhagen', ['mark_zhagen']],
+  ['skill_zhagen_huifu_1_8', ['mark_huifu']],
+  ['skill_yuzhi', ['mark_shanbi']],
+  ['skill_chaozhongliangongji', ['mark_tanhuan']],
+  ['skill_bingzhao', []],
+  ['skill_kongbaishijie', ['mark_ranliao']],
+])('links %s to the marks used by its effects', async (id, targets) => {
+  const wrapper = preview(id)
+  try {
+    for (const button of wrapper.findAll('button')) await button.trigger('click')
+    expect(wrapper.emitted('mark') ?? []).toEqual(targets.map(target => [target]))
   } finally {
     wrapper.unmount()
   }

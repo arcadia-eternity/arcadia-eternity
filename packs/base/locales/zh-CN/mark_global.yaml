@@ -19,3 +19,6 @@ mark_global_chongqun:
 mark_global_guzhanchang:
   name: 古战场
   description: 战斗系 龙系 上古系技能伤害提高<damage>35%</damage>
+mark_global_baofengxue:
+  name: 暴风雪
+  description: 冰系精灵使用冰系技能时伤害增加<damage>35%</damage>

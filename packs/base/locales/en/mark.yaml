@@ -3,3 +3,9 @@ mark_hanbingjianren:
   description:
     Physical damage taken is reduced by <shield>25%</shield> and special damage taken by <shield>15%</shield>.
     Consumed by Chill Charge, Rapid Ice Spike, Hail, or Frigid Strike.
+mark_dongshang:
+  name: Frostbite
+  description: Lose <damage>1/8 of max HP</damage> each turn and deal <damage>25%</damage> less special damage. Ice-type targets are immune.
+mark_mianyibuliang:
+  name: Status Immunity
+  description: Immune to adverse conditions.

@@ -30,13 +30,13 @@ mark_ability_duyao:
   description: 对手<mark>mark_manxingduyao</mark>时自身伤害增加<damage>10%</damage>
 mark_ability_kongqi:
   name: 空气
-  description: 具有<markName>空气值</markName>时伤害提升<damage>10%</damage>且水系技能命中率提高5%
+  description: 具有<mark>mark_kongqichuliang</mark>时伤害提升<damage>10%</damage>且水系技能命中率提高5%
 mark_ability_fengli:
   name: 锋利
   description: 普通系技能的威力增加<damage>50%</damage>
 mark_ability_chaoshi:
   name: 潮湿
-  description: <mark>mark_global_yutian</mark>时<markName>水纹屏障</markName>吸收量增加50%
+  description: <mark>mark_global_yutian</mark>时<mark>mark_shuiwenpingzhang</mark>吸收量增加50%
 mark_ability_ranshao:
   name: 燃烧
   description: 对手<mark>mark_shaoshang</mark>时自身伤害增加<damage>15%</damage>
@@ -312,7 +312,7 @@ mark_ability_dusu:
   description: 向对手使用属性技能时50%使对手<mark>mark_zhongdu</mark>
 mark_ability_moshi:
   name: 魔石
-  description: 具有<markName>魔像形态</markName>时可以触发石像形态技能的效果
+  description: 具有<mark>mark_mohuaxingtai</mark>时可以触发石像形态技能的效果
 mark_ability_chue:
   name: 除恶
   description: 对手是<mark>mark_huaidan</mark>时自身受到伤害减少<damage>15%</damage>
@@ -360,7 +360,7 @@ mark_ability_xinshi:
   description: 信件类 ✉️ 技能<heal>恢复自身30点体力</heal>
 mark_ability_zhengqi:
   name: 蒸汽
-  description: 每3回合使对手获得1层<markName>水蒸汽</markName>
+  description: 每3回合使对手获得1层<mark>mark_shuizhengqi</mark>
 mark_ability_fuchou:
   name: 复仇
   description: 对手满怒气时自身伤害增加<damage>25%</damage> ＞70点时增加<damage>15%</damage> ＞50点时增加<damage>10%</damage>
