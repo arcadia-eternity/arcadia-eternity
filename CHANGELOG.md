@@ -1,5 +1,22 @@
 # Changelog
 
+## [6.13.0](https://github.com/arcadia-eternity/arcadia-eternity/compare/arcadia-eternity-v6.12.0...arcadia-eternity-v6.13.0) (2026-12-07)
+
+
+### ✨ Features
+
+* **battle:** allow surrender during team selection, playback and pending decisions ([df8b878](https://github.com/arcadia-eternity/arcadia-eternity/commit/df8b8781a1ccf7e073af9d653431c73c08682efa))
+
+
+### 🐛 Bug Fixes
+
+* **matchmaking:** expire stalled battle startup ([65099a7](https://github.com/arcadia-eternity/arcadia-eternity/commit/65099a789db3016db49d13289f3681bddaf75a10))
+
+
+### 📚 Documentation
+
+* remove obsolete mark prerequisites index ([d7c9d1c](https://github.com/arcadia-eternity/arcadia-eternity/commit/d7c9d1ca96445b17e031e0685c4bb8a7751435e5))
+
 ## [6.12.0](https://github.com/arcadia-eternity/arcadia-eternity/compare/arcadia-eternity-v6.11.1...arcadia-eternity-v6.12.0) (2026-12-06)
 
 
