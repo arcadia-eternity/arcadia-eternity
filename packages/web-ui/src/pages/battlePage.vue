@@ -1230,6 +1230,11 @@ const navigateToHome = async () => {
   if (isFullscreen.value) {
     await exitFullscreen()
   }
+  if (route.query.privateRoom === 'true' || route.query.matchmaking === 'true') {
+    await usePrivateRoomStore()
+      .leaveRoom()
+      .catch(() => undefined)
+  }
   if (previewEndpoint.value) {
     if (window.arcadiaAuthorPreview) window.arcadiaAuthorPreview.returnToEditor()
     else await returnToPreviewSetup(router, previewEndpoint.value)

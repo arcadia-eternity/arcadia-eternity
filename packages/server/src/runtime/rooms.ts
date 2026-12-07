@@ -111,6 +111,7 @@ const closingPeerMessages = new Set([
   'p2p-battle-start-animation-result',
   'p2p-battle-end-animation',
 ])
+const MATCHMAKING_START_TIMEOUT_MS = 3 * 60_000
 type Member = PrivateRoomInfo['players'][number] & { connectionStatus: 'online' | 'offline' }
 type RoomEnvironment = EnvironmentLease | PersonalEnvironmentLease
 type WaitingPlayer = {
@@ -1632,10 +1633,21 @@ export class RoomRegistry {
     const expired = (room: Room) =>
       now - room.info.lastActivity >= this.limits.roomTtlMs ||
       now - room.info.createdAt >= this.limits.maxRoomLifetimeMs
+    const matchmakingStartTimedOut = (room: Room) =>
+      room.info.matchmaking === true &&
+      room.info.status === 'started' &&
+      room.info.config.battleMode === 'server' &&
+      room.ready.size < room.info.players.length &&
+      room.startedAt !== undefined &&
+      now - room.startedAt >= MATCHMAKING_START_TIMEOUT_MS
     await Promise.all(
       [...this.rooms.values()].map(room => {
         if (expired(room)) this.cancelLaunch(room)
         return this.enqueue(room, async () => {
+          if (matchmakingStartTimedOut(room)) {
+            await this.close(room, 'MATCHMAKING_START_TIMEOUT')
+            return
+          }
           if (expired(room)) {
             await this.close(room, 'ROOM_EXPIRED')
             return
