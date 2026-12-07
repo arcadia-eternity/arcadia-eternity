@@ -447,6 +447,7 @@ export class AttributeSystem<T extends AttributeData> {
 
   // Cross-object dependency tracking
   private static globalCalculationStack = new Map<string, Set<string>>()
+  private static activeCalculationKeys = new Set<string>()
   private objectId: string
 
   // Memory management
@@ -525,7 +526,7 @@ export class AttributeSystem<T extends AttributeData> {
     this.maxCalculationDepth = state.maxDepth
     this.dependencyGraph = new Map(state.dependencies)
     this.calculationDepthCounter = new Map(state.depths)
-    AttributeSystem.globalCalculationStack.delete(this.objectId)
+    this.clearCalculationStack()
     this.objectId = state.objectId
     AttributeSystem.globalCalculationStack.set(this.objectId, new Set())
     this.setBattleId(battleId)
@@ -557,42 +558,16 @@ export class AttributeSystem<T extends AttributeData> {
     return this.calculationStack.has(key) || this.wouldCreateCrossObjectCircularDependency(key)
   }
 
-  /**
-   * Check if calculating a specific attribute would create a cross-object circular dependency
-   */
   private wouldCreateCrossObjectCircularDependency(key: keyof T): boolean {
-    const globalKey = `${this.objectId}.${String(key)}`
-
-    // Check if this attribute is already being calculated in any object
-    for (const stack of AttributeSystem.globalCalculationStack.values()) {
-      if (stack.has(globalKey)) {
-        return true
-      }
-    }
-
-    return false
+    const active = AttributeSystem.activeCalculationKeys
+    return active.size > 0 && active.has(`${this.objectId}.${String(key)}`)
   }
 
-  /**
-   * Add attribute to global calculation stack for cross-object tracking
-   */
-  private addToGlobalCalculationStack(key: keyof T): void {
-    const globalKey = `${this.objectId}.${String(key)}`
+  private clearCalculationStack(): void {
     const stack = AttributeSystem.globalCalculationStack.get(this.objectId)
-    if (stack) {
-      stack.add(globalKey)
-    }
-  }
-
-  /**
-   * Remove attribute from global calculation stack
-   */
-  private removeFromGlobalCalculationStack(key: keyof T): void {
-    const globalKey = `${this.objectId}.${String(key)}`
-    const stack = AttributeSystem.globalCalculationStack.get(this.objectId)
-    if (stack) {
-      stack.delete(globalKey)
-    }
+    if (!stack) return
+    for (const key of stack) AttributeSystem.activeCalculationKeys.delete(key)
+    AttributeSystem.globalCalculationStack.delete(this.objectId)
   }
 
   /**
@@ -752,7 +727,12 @@ export class AttributeSystem<T extends AttributeData> {
 
     // Add to calculation stack (both local and global)
     this.calculationStack.add(key)
-    this.addToGlobalCalculationStack(key)
+    const globalKey = `${this.objectId}.${String(key)}`
+    const stack = AttributeSystem.globalCalculationStack.get(this.objectId)
+    if (stack) {
+      stack.add(globalKey)
+      AttributeSystem.activeCalculationKeys.add(globalKey)
+    }
 
     try {
       const result = this.evaluateModifiers(String(key), base, modifiers)
@@ -773,7 +753,7 @@ export class AttributeSystem<T extends AttributeData> {
     } finally {
       // Remove from calculation stack (both local and global)
       this.calculationStack.delete(key)
-      this.removeFromGlobalCalculationStack(key)
+      if (stack?.delete(globalKey)) AttributeSystem.activeCalculationKeys.delete(globalKey)
       // Reset calculation depth on successful completion
       this.resetCalculationDepth(key)
     }
@@ -1152,7 +1132,7 @@ export class AttributeSystem<T extends AttributeData> {
    * Get global calculation stack for debugging
    */
   static getGlobalCalculationStack(): Map<string, Set<string>> {
-    return new Map(AttributeSystem.globalCalculationStack)
+    return new Map([...AttributeSystem.globalCalculationStack].map(([id, stack]) => [id, new Set(stack)]))
   }
 
   /**
@@ -1160,6 +1140,7 @@ export class AttributeSystem<T extends AttributeData> {
    */
   static clearGlobalTracking(): void {
     AttributeSystem.globalCalculationStack.clear()
+    AttributeSystem.activeCalculationKeys.clear()
   }
 
   /**
@@ -1249,7 +1230,7 @@ export class AttributeSystem<T extends AttributeData> {
     this.calculationDepthCounter.clear()
 
     // Remove from global tracking
-    AttributeSystem.globalCalculationStack.delete(this.objectId)
+    this.clearCalculationStack()
 
     // Remove from instance registry
     AttributeSystem.instanceRegistry.delete(this)

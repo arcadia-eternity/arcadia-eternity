@@ -6,6 +6,12 @@ import { BattleWorkerManager, type BattleWorkerPolicy } from './src/sandbox/work
 export function createNodeBattleWorkerManager(policy?: Partial<BattleWorkerPolicy>): BattleWorkerManager {
   return new BattleWorkerManager(() => {
     const worker = new Worker(new URL('./sandbox-node-worker.js', import.meta.url))
+    const failureListeners = new Set<(message: string) => void>()
+    const notifyFailure = (message: string) => {
+      for (const handler of [...failureListeners]) handler(message)
+    }
+    worker.on('error', error => notifyFailure(error instanceof Error ? error.message : 'Battle Worker failed'))
+    worker.on('exit', code => notifyFailure(`Battle Worker exited (${code})`))
     return {
       endpoint: nodeEndpoint(worker),
       terminate: () => worker.terminate(),
@@ -14,13 +20,9 @@ export function createNodeBattleWorkerManager(policy?: Partial<BattleWorkerPolic
         else worker.ref()
       },
       onFailure(handler) {
-        const error = (value: Error) => handler(value.message),
-          exit = (code: number) => handler(`Battle Worker exited (${code})`)
-        worker.on('error', error)
-        worker.on('exit', exit)
+        failureListeners.add(handler)
         return () => {
-          worker.off('error', error)
-          worker.off('exit', exit)
+          failureListeners.delete(handler)
         }
       },
     }

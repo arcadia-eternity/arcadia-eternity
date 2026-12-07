@@ -166,9 +166,7 @@ export class BattleWorkerManager {
   private hasAvailableWorker(request: WorkerRequest): boolean {
     if (!this.policy.reuseWorkers) return false
     const environment = this.environmentFor(request)
-    return [...this.slots].some(
-      slot => !slot.termination && slot.environment === environment && slot.leases < this.policy.maxBattles,
-    )
+    return [...this.slots].some(slot => !slot.termination && slot.environment === environment)
   }
   private canLaunch(request: WorkerRequest): boolean {
     return (
@@ -178,9 +176,7 @@ export class BattleWorkerManager {
   }
   private async acquireSlot(environment: string, signal?: AbortSignal): Promise<WorkerSlot> {
     if (this.policy.reuseWorkers) {
-      const shared = [...this.slots].find(
-        slot => !slot.termination && slot.environment === environment && slot.leases < this.policy.maxBattles,
-      )
+      const shared = [...this.slots].find(slot => !slot.termination && slot.environment === environment)
       if (shared) {
         const idleIndex = this.idle.indexOf(shared)
         if (idleIndex >= 0) this.idle.splice(idleIndex, 1)
