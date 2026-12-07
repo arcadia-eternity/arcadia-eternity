@@ -634,6 +634,14 @@ export class Battle extends Context {
     if (phase instanceof SynchronousPhase) return false
     const player = [this.playerA, this.playerB].find(p => p.id === selection.player)
     if (!player) return false
+    // Surrender ends the battle even when this player has already committed a switch or has no switch to make.
+    if (selection.type === 'surrender') {
+      if (this.status !== BattleStatus.OnBattle) return false
+      if (this.currentPhase !== BattlePhase.SwitchPhase && !player.canSelect(selection)) return false
+      this.recordSelection(selection)
+      this.abandonPlayer(player.id)
+      return true
+    }
     if (this.switchSkillOptions && player.selection) return false
     if (
       this.simultaneousSwitchSkills &&
@@ -657,17 +665,21 @@ export class Battle extends Context {
       selection = option
     } else if (!player.canSelect(selection)) return false
     player.selection = { ...selection }
+    this.recordSelection(selection)
+    this.checkWaitingResolvers()
+
+    // 通知TimerManager玩家选择状态变化
+    this.timerManager.handlePlayerSelectionChange(selection.player, true)
+    return true
+  }
+
+  private recordSelection(selection: PlayerSelection) {
     this.actionLog.push({
       sequence: this.actionLog.length,
       turn: this.currentTurn,
       phase: this.currentPhase,
       selection: JSON.parse(JSON.stringify(selection)) as PlayerSelection,
     })
-    this.checkWaitingResolvers()
-
-    // 通知TimerManager玩家选择状态变化
-    this.timerManager.handlePlayerSelectionChange(selection.player, true)
-    return true
   }
 
   /** Inputs accepted through setSelection only; runtime IDs are local to this Battle. */
@@ -677,7 +689,7 @@ export class Battle extends Context {
 
   public getAvailableSelection(playerId: playerId): PlayerSelection[] {
     const player = [this.playerA, this.playerB].find(p => p.id === playerId)
-    if (!player || (this.switchSkillOptions && player.selection)) return []
+    if (!player || this.status === BattleStatus.Ended || (this.switchSkillOptions && player.selection)) return []
     if (
       this.simultaneousSwitchSkills &&
       this.currentPhase === BattlePhase.SwitchPhase &&
@@ -685,7 +697,11 @@ export class Battle extends Context {
       !this.lockedSwitchSkills
     )
       return []
-    return player.getAvailableSelection()
+    const choices = player.getAvailableSelection()
+    // An empty list still means the host has no decision to collect from this seat.
+    if (this.currentPhase === BattlePhase.SwitchPhase && choices.length)
+      choices.push({ type: 'surrender', player: playerId })
+    return choices
   }
 
   /**

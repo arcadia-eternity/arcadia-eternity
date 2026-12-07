@@ -19,6 +19,15 @@
         </div>
         <span class="text-lg font-mono">{{ formatTime(remainingTime) }}</span>
       </div>
+      <button
+        type="button"
+        class="battle-control battle-control--danger"
+        data-testid="surrender-button"
+        :disabled="!canSurrender"
+        @click="emit('surrender')"
+      >
+        <BattleGlyph name="flag" />{{ $t('surrunder', { ns: 'battle' }) }}
+      </button>
     </div>
 
     <!-- Team Selection Area -->
@@ -157,10 +166,12 @@ import { ref, computed, onMounted, onUnmounted } from 'vue'
 import { useMobile } from '@/composition/useMobile'
 import { useGameDataStore } from '@/stores/gameData'
 import PetIcon from '../PetIcon.vue'
+import BattleGlyph from './BattleGlyph.vue'
 import type { BattleTeamSelection, TeamSelectionConfig, PetMessage } from '@arcadia-eternity/const'
 import i18next from 'i18next'
 
 interface Props {
+  canSurrender: boolean
   fullTeam: PetMessage[]
   opponentTeam?: PetMessage[]
   config: TeamSelectionConfig
@@ -171,6 +182,7 @@ interface Props {
 }
 
 interface Emits {
+  (e: 'surrender'): void
   (e: 'selectionChange', selection: BattleTeamSelection): void
   (e: 'confirm', selection: BattleTeamSelection): void
   (e: 'timeout'): void

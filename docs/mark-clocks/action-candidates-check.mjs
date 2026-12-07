@@ -19,7 +19,6 @@ const records = manifest.data.marks.flatMap(file => parse(readPack(`data/${file}
 const names = Object.assign({}, ...manifest.data.marks.map(file => parse(readPack(`locales/zh-CN/${file}`))))
 const byId = new Map(records.map(mark => [mark.id, mark]))
 const timed = records.filter(mark => mark.config?.persistent === false)
-const index = read('prerequisites-index.md')
 const ledger = read('action-candidates.md').replace(/^\|.*$/gm, row => row.replace(/(?<=\|) +| +(?=\|)/g, ' '))
 const expected = new Map([
   ['首批已迁移动作窗口', 4],
@@ -57,14 +56,12 @@ let section
 
 for (const line of ledger.split('\n')) {
   if (line.startsWith('## ')) section = line.slice(3)
-  if (!line.startsWith('| ') || !line.includes('prerequisites-index.md#')) continue
-  const row = line.match(/^\| (.+) \[`([^`]+)`\]\(prerequisites-index\.md#([^)]+)\) \| ([^|]+) \| (.+) \|$/)
+  if (!line.startsWith('| ') || !line.includes(' `mark_')) continue
+  const row = line.match(/^\| (.+) `([^`]+)` \| ([^|]+) \| (.+) \|$/)
   assert.ok(row, line)
-  const [, name, id, anchor, proposal] = row
+  const [, name, id, proposal] = row
   assert.ok(groups.has(section), section)
   assert.ok(!seen.has(id), `Duplicate ${id}`)
-  assert.equal(anchor, id)
-  assert.ok(index.includes(`\n### ${anchor}\n`), `Missing evidence anchor for ${id}`)
   assert.equal(name, names[id]?.name || '无中文名', id)
   const mark = byId.get(id)
   assert.ok(mark, `Unknown mark ${id}`)

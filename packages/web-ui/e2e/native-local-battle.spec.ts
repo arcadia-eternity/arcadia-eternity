@@ -252,6 +252,30 @@ test('local rematches retain both team selections, the 120-IV environment and ba
   await expect120Battle(page)
 })
 
+for (const phase of ['team selection', 'skill playback'] as const) {
+  test(`can surrender during ${phase}`, async ({ page }) => {
+    test.setTimeout(60_000)
+    await prepareLocalBattle(page)
+    await page.goto('/local-battle')
+    if (phase === 'team selection') await page.getByRole('button', { name: '团队选择测试', exact: true }).click()
+    await page.getByPlaceholder('留空使用随机种子').fill('208')
+    await page.getByRole('button', { name: '开始本地对战', exact: true }).click()
+    if (phase === 'team selection') {
+      await expect(page.getByRole('heading', { name: '完整队伍', exact: true })).toBeVisible()
+    } else {
+      const attack = page.getByTestId('skill-button').filter({ hasText: '奋力突破' })
+      await attack.click()
+      await expect(attack).toBeDisabled()
+    }
+    await page.getByTestId('surrender-button').click()
+    if (phase === 'skill playback')
+      await expect(page.getByTestId('battle-actions-ready')).toHaveAttribute('data-ready', 'false')
+    await page.getByRole('button', { name: '投降', exact: true }).click()
+    await expect(page.getByTestId('battle-command-dock').getByTestId('surrender-button')).toBeDisabled()
+    await expect(page.getByRole('heading', { name: '失败...' })).toBeVisible()
+  })
+}
+
 test('the local team-selection preset confirms teams and enters the native battle', async ({ page }) => {
   await prepareLocalBattle(page)
   await page.goto('/local-battle')

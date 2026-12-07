@@ -54,6 +54,7 @@ export const useBattleStore = defineStore('battle', {
     availableActions: [] as PlayerSelection[],
     errorMessage: null as string | null,
     isBattleEnd: false,
+    battleEndReceived: false,
     victor: '' as string | null,
     playerId: '',
     // RxJS相关状态
@@ -125,6 +126,7 @@ export const useBattleStore = defineStore('battle', {
       this.waitingForResponse = false
       this.availableActions = []
       this.isBattleEnd = false
+      this.battleEndReceived = false
       this.victor = null
       this.errorMessage = null
       this.log.splice(0)
@@ -159,7 +161,10 @@ export const useBattleStore = defineStore('battle', {
         message => {
           if (!current()) return
           // A terminal snapshot has no winner field; preserve the result even if it covers this delta.
-          if (message.type === BattleMessageType.BattleEnd) this.victor = message.data.winner
+          if (message.type === BattleMessageType.BattleEnd) {
+            this.battleEndReceived = true
+            this.victor = message.data.winner
+          }
           delivery.receive(message)
         },
         { viewerId: player as playerId, showHidden: false },
@@ -232,6 +237,7 @@ export const useBattleStore = defineStore('battle', {
       const generation = this._initializationGeneration
       const system = this.battleInterface
       const isCurrent = () => generation === this._initializationGeneration && this.battleInterface === system
+      const surrenderWhileWaiting = selection.type === 'surrender' && this.waitingForResponse
       const availableActionsCache = useCloned(this.availableActions)
       this.availableActions = []
       this.waitingForResponse = true
@@ -247,6 +253,7 @@ export const useBattleStore = defineStore('battle', {
           return
         }
         this.errorMessage = (error as Error).message
+        if (surrenderWhileWaiting) return
         try {
           const actions = await this.fetchAvailableSelection(isCurrent)
           if (!isCurrent()) return
@@ -420,6 +427,7 @@ export const useBattleStore = defineStore('battle', {
 
       // 战斗结束处理（回放和正常模式都需要）
       if (msg.type === BattleMessageType.BattleEnd) {
+        if (this.teamSelectionActive) this.endTeamSelection()
         this.isBattleEnd = true
         this.victor = msg.data.winner
       }
@@ -443,7 +451,7 @@ export const useBattleStore = defineStore('battle', {
     },
 
     async resetBattle() {
-      if (!this.isBattleEnd && !this.isReplayMode) {
+      if (!this.isBattleEnd && !this.battleEndReceived && !this.isReplayMode) {
         this.sendplayerSelection({
           player: this.playerId as playerId,
           type: 'surrender',
@@ -486,6 +494,7 @@ export const useBattleStore = defineStore('battle', {
       this.battleInterface = null
       this.playerId = ''
       this.isBattleEnd = false
+      this.battleEndReceived = false
       this.victor = null
       this.errorMessage = null
       this.battleState = null

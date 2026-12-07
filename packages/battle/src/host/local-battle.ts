@@ -219,7 +219,6 @@ export class LocalBattleSystem implements IBattleSystem {
     const turn = this.battle.currentTurn,
       phase = this.battle.currentPhase
     if (!this.battle.setSelection(selection)) throw new Error('Invalid native battle selection')
-    if (selection.type === 'surrender') this.battle.abandonPlayer(selection.player)
     this.acceptInput(selection, turn, phase)
   }
   BattleEvent(callback: (message: BattleMessage) => void, options?: NativeMessageView, readOnly = false): () => void {
