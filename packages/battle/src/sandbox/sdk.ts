@@ -38,7 +38,7 @@ export class ArenaEffectSdk {
     this.reject(new SandboxFault('permission', 'sdk', 'Use SDK operations to modify battle state'))
   private count = 0
   private activeScope?: Scope
-  private session?: Scope & { callbacks: Fn[] }
+  private session?: Scope & { callbacks: Fn[]; users: number }
   constructor(
     private readonly arena: Arena,
     private readonly policy: SandboxPolicy,
@@ -46,11 +46,17 @@ export class ArenaEffectSdk {
     private readonly reject: (error: unknown) => never,
   ) {}
   beginSession(): void {
-    if (this.session || this.activeScope) throw new Error('Effect session already active')
-    this.session = { active: true, values: [], callbacks: [] }
+    if (this.activeScope) throw new Error('Effect callback is still active')
+    if (this.session) {
+      this.session.users++
+      return
+    }
+    this.session = { active: true, values: [], callbacks: [], users: 1 }
   }
   endSession(): void {
     if (!this.session || this.activeScope) throw new Error('Effect session is not idle')
+    this.session.users--
+    if (this.session.users) return
     this.session.active = false
     for (const value of this.session.values) {
       if (this.canonical.delete(value)) this.count--

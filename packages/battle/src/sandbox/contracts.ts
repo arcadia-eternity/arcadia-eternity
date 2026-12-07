@@ -39,8 +39,8 @@ export class SandboxFault extends Error {
 export interface PreparedEffectModule extends CodeEffectModule {
   readonly packageId: string
   readonly state: 'ready' | 'faulted' | 'disposed'
-  /** Lease the prepared logic to one battle; call before constructing its entities. */
-  beginSession(): void
+  /** Lease prepared logic to a battle session; concurrent leases share the immutable definitions. */
+  beginSession(maxConcurrentSessions?: number): void
   /** Release battle bridge references after native subscriptions and entities clean up. */
   endSession(): void
   assertHealthy(): void

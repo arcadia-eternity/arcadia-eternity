@@ -27,6 +27,7 @@ export interface SandboxRuntimeOptions {
   readonly sessionId: number
   readonly reuseContent: boolean
   readonly grouping: 'package' | 'environment'
+  readonly maxConcurrentSessions?: number
 }
 const timerEvents = [
   'timerStart',
@@ -68,6 +69,41 @@ const battleMethods = [
 ] as const
 export type BattleMethod = (typeof battleMethods)[number]
 
+class SandboxEnvironmentContentCache {
+  private key?: string
+  private loading?: Promise<SandboxContent>
+  private disposed = false
+
+  constructor(private readonly vmOptions: Pick<SandboxContentOptions, 'catalogMs' | 'policy'>) {}
+
+  load(
+    input: Pick<SandboxBattleInput, 'environment' | 'options'>,
+    grouping: SandboxRuntimeOptions['grouping'],
+  ): Promise<SandboxContent> {
+    if (this.disposed) throw new SandboxFault('disposed', 'battle', 'Environment worker disposed')
+    const key = JSON.stringify([input.environment, input.options?.skillParameters, grouping])
+    if (this.key && this.key !== key) throw new SandboxFault('artifact', 'battle', 'Worker environment mismatch')
+    this.key = key
+    return (this.loading ??= prepareSandboxContent(input.environment, {
+      skillParameters: input.options?.skillParameters,
+      grouping,
+      ...this.vmOptions,
+    }))
+  }
+
+  async assertHealthy(): Promise<void> {
+    if (this.disposed) throw new SandboxFault('disposed', 'battle', 'Environment worker disposed')
+    const content = await this.loading
+    content?.assertHealthy()
+  }
+
+  async dispose(): Promise<void> {
+    this.disposed = true
+    const content = await this.loading?.catch(() => undefined)
+    content?.dispose()
+  }
+}
+
 /** One active battle session. Healthy pooled workers retain their immutable executable content. */
 export class SandboxBattleRuntime {
   private effects?: SandboxContent
@@ -77,6 +113,9 @@ export class SandboxBattleRuntime {
   private initialized = false
   private sessionId = 0
   private reuseContent = false
+  private lifecycle = 0
+  private preparing = false
+  private effectsSessionActive = false
   private environment?: string
   private grouping?: SandboxRuntimeOptions['grouping']
   private ending = false
@@ -92,20 +131,30 @@ export class SandboxBattleRuntime {
   private emit?: (event: SandboxEvent) => Promise<void>
   private readonly battleSubscriptions = new Map<number, () => void>()
   private preparedSession?: number
-  constructor(private readonly vmOptions: Pick<SandboxContentOptions, 'catalogMs' | 'policy'> = {}) {}
+  private ownsEffects = false
+  constructor(
+    private readonly vmOptions: Pick<SandboxContentOptions, 'catalogMs' | 'policy'> = {},
+    private readonly environmentContent?: SandboxEnvironmentContentCache,
+  ) {}
   private async loadEnvironment(
     input: Pick<SandboxBattleInput, 'environment' | 'options'>,
     grouping: SandboxRuntimeOptions['grouping'],
+    reuseContent: boolean,
   ) {
-    const environment = JSON.stringify([input.environment, input.options?.skillParameters])
+    const environment = JSON.stringify([input.environment, input.options?.skillParameters, grouping])
     if (this.effects && (this.environment !== environment || this.grouping !== grouping))
       throw new SandboxFault('artifact', 'battle', 'Worker environment mismatch')
     if (!this.effects) {
-      this.effects = await prepareSandboxContent(input.environment, {
-        skillParameters: input.options?.skillParameters,
-        grouping,
-        ...this.vmOptions,
-      })
+      if (reuseContent && this.environmentContent) {
+        this.effects = await this.environmentContent.load(input, grouping)
+      } else {
+        this.effects = await prepareSandboxContent(input.environment, {
+          skillParameters: input.options?.skillParameters,
+          grouping,
+          ...this.vmOptions,
+        })
+        this.ownsEffects = true
+      }
       this.environment = environment
       this.grouping = grouping
     }
@@ -113,10 +162,18 @@ export class SandboxBattleRuntime {
   }
 
   async prepareEnvironment(input: Pick<SandboxBattleInput, 'environment' | 'options'>, options: SandboxRuntimeOptions) {
-    if (this.initialized || this.closed || this.ending || this.failure)
+    if (this.initialized || this.preparing || this.closed || this.ending || this.failure)
       throw new SandboxFault('worker', 'battle', 'Worker is unavailable')
-    await this.loadEnvironment(input, options.grouping)
-    this.preparedSession = options.sessionId
+    const lifecycle = this.lifecycle
+    this.preparing = true
+    try {
+      await this.loadEnvironment(input, options.grouping, options.reuseContent)
+      if (this.lifecycle !== lifecycle || this.closed || this.ending)
+        throw new SandboxFault('disposed', 'battle', 'Battle preparation cancelled')
+      this.preparedSession = options.sessionId
+    } finally {
+      if (this.lifecycle === lifecycle) this.preparing = false
+    }
   }
 
   async initialize(
@@ -130,9 +187,12 @@ export class SandboxBattleRuntime {
       !Number.isSafeInteger(options.sessionId) ||
       options.sessionId < 0 ||
       typeof options.reuseContent !== 'boolean' ||
+      (options.maxConcurrentSessions !== undefined &&
+        (!Number.isSafeInteger(options.maxConcurrentSessions) || options.maxConcurrentSessions <= 0)) ||
       !['package', 'environment'].includes(options.grouping)
     )
       throw new SandboxFault('artifact', 'battle', 'Invalid runtime options')
+    const lifecycle = this.lifecycle
     this.sessionId = options.sessionId
     this.reuseContent = options.reuseContent
     this.endingTask = undefined
@@ -150,10 +210,13 @@ export class SandboxBattleRuntime {
         throw new SandboxFault('artifact', 'battle', 'Invalid battle input')
       if (this.effects && !options.reuseContent && this.preparedSession !== options.sessionId)
         throw new SandboxFault('artifact', 'battle', 'Worker environment mismatch')
-      const effects = await this.loadEnvironment(input, options.grouping)
+      const effects = await this.loadEnvironment(input, options.grouping, options.reuseContent)
+      if (this.lifecycle !== lifecycle || this.closed || this.ending)
+        throw new SandboxFault('disposed', 'battle', 'Battle initialization cancelled')
       this.preparedSession = undefined
       this.revision = effects.content.revision
-      effects.beginSession()
+      effects.beginSession(options.maxConcurrentSessions ?? 1)
+      this.effectsSessionActive = true
       const { content } = effects
       this.health()
       const [first, second] = content.parsePlayers(input.players, {
@@ -304,7 +367,8 @@ export class SandboxBattleRuntime {
     if (sessionId !== undefined && sessionId !== this.sessionId)
       return Promise.reject(new SandboxFault('disposed', 'battle', 'Battle session expired'))
     if (this.endingTask) return this.endingTask
-    if (!this.initialized) return Promise.resolve()
+    if (!this.initialized && !this.preparing && !this.effectsSessionActive) return Promise.resolve()
+    this.lifecycle++
     this.ending = true
     return (this.endingTask = (async () => {
       for (const detach of this.battleSubscriptions.values()) detach()
@@ -312,8 +376,13 @@ export class SandboxBattleRuntime {
       for (const detach of this.subscriptions.splice(0)) detach()
       this.events.length = 0
       let failure: unknown = this.failure
+      let cleanupFailure: unknown
       try {
         this.effects?.assertHealthy()
+      } catch (error) {
+        cleanupFailure ??= error
+      }
+      try {
         this.battle?.executionBudget.assertActive()
       } catch (error) {
         failure ??= error
@@ -321,12 +390,23 @@ export class SandboxBattleRuntime {
       try {
         if (this.system) await this.system.cleanup()
         else await this.battle?.cleanup()
+      } catch (error) {
+        cleanupFailure ??= error
+      }
+      try {
         await this.delivery
         if (this.invocations) await new Promise<void>(resolve => this.drained.push(resolve))
-        this.effects?.assertHealthy()
-        this.effects?.endSession()
       } catch (error) {
-        failure ??= error
+        cleanupFailure ??= error
+      }
+      if (this.effectsSessionActive && !cleanupFailure) {
+        try {
+          this.effects?.assertHealthy()
+          this.effects?.endSession()
+          this.effectsSessionActive = false
+        } catch (error) {
+          cleanupFailure ??= error
+        }
       }
       this.system = undefined
       this.battle = undefined
@@ -335,9 +415,10 @@ export class SandboxBattleRuntime {
       if (this.emit) (this.emit as typeof this.emit & { [releaseProxy](): void })[releaseProxy]()
       this.emit = undefined
       this.initialized = false
+      this.preparing = false
       this.ending = false
       failure ??= this.failure
-      if (failure) {
+      if (failure && !this.failure) {
         this.failure =
           failure instanceof Error
             ? failure
@@ -346,11 +427,22 @@ export class SandboxBattleRuntime {
                 'battle',
                 typeof failure === 'string' ? failure : 'Battle session cleanup failed',
               )
+      }
+      if (cleanupFailure) {
+        this.failure =
+          cleanupFailure instanceof Error
+            ? cleanupFailure
+            : new SandboxFault(
+                'worker',
+                'battle',
+                typeof cleanupFailure === 'string' ? cleanupFailure : 'Battle session cleanup failed',
+              )
         throw this.failure
       }
       if (!this.reuseContent) {
-        this.effects?.dispose()
+        if (this.ownsEffects) this.effects?.dispose()
         this.effects = undefined
+        this.ownsEffects = false
         this.closed = true
       }
     })())
@@ -361,13 +453,122 @@ export class SandboxBattleRuntime {
     try {
       await this.endSession()
     } finally {
-      this.effects?.dispose()
+      if (this.ownsEffects) this.effects?.dispose()
       this.effects = undefined
+      this.ownsEffects = false
     }
   }
 }
+
+/** One environment worker routes concurrent battle sessions over one prepared content catalog. */
+export class SandboxBattleWorkerRuntime {
+  private readonly sessions = new Map<number, SandboxBattleRuntime>()
+  private readonly environmentContent: SandboxEnvironmentContentCache
+  private disposed = false
+
+  constructor(private readonly vmOptions: Pick<SandboxContentOptions, 'catalogMs' | 'policy'> = {}) {
+    this.environmentContent = new SandboxEnvironmentContentCache(vmOptions)
+  }
+
+  private session(sessionId: number, reuseContent: boolean): SandboxBattleRuntime {
+    if (this.disposed) throw new SandboxFault('disposed', 'battle', 'Environment worker disposed')
+    if (!Number.isSafeInteger(sessionId) || sessionId < 0)
+      throw new SandboxFault('artifact', 'battle', 'Invalid battle session')
+    let runtime = this.sessions.get(sessionId)
+    if (!runtime) {
+      runtime = new SandboxBattleRuntime(this.vmOptions, reuseContent ? this.environmentContent : undefined)
+      this.sessions.set(sessionId, runtime)
+    }
+    return runtime
+  }
+
+  async prepareEnvironment(
+    input: Pick<SandboxBattleInput, 'environment' | 'options'>,
+    options: SandboxRuntimeOptions,
+  ): Promise<void> {
+    const runtime = this.session(options.sessionId, options.reuseContent)
+    try {
+      await runtime.prepareEnvironment(input, options)
+    } catch (error) {
+      this.sessions.delete(options.sessionId)
+      await runtime.dispose()
+      throw error
+    }
+  }
+
+  async initialize(
+    input: SandboxBattleInput,
+    emit: (event: SandboxEvent) => Promise<void>,
+    options: SandboxRuntimeOptions,
+  ): Promise<void> {
+    const runtime = this.session(options.sessionId, options.reuseContent)
+    try {
+      await runtime.initialize(input, emit, options)
+    } catch (error) {
+      this.sessions.delete(options.sessionId)
+      await runtime.dispose()
+      if (options.reuseContent) {
+        try {
+          await this.environmentContent.assertHealthy()
+        } catch (cacheError) {
+          const detail =
+            cacheError instanceof Error ? cacheError.message : 'Shared environment content could not be prepared'
+          const failure = new SandboxFault(
+            'worker',
+            'battle',
+            `Shared environment worker initialization failed: ${detail}`,
+          )
+          Object.defineProperty(failure, 'name', { value: 'SandboxWorkerFatalFault' })
+          throw failure
+        }
+      }
+      throw error
+    }
+  }
+
+  health(sessionId: number): ReturnType<SandboxBattleRuntime['health']> {
+    const runtime = this.sessions.get(sessionId)
+    if (!runtime) throw new SandboxFault('disposed', 'battle', 'Battle session expired')
+    return runtime.health(sessionId)
+  }
+
+  invoke(method: BattleMethod, args: unknown[], sessionId: number): Promise<unknown> {
+    const runtime = this.sessions.get(sessionId)
+    if (!runtime) throw new SandboxFault('disposed', 'battle', 'Battle session expired')
+    return runtime.invoke(method, args, sessionId)
+  }
+
+  subscribeBattle(id: number, options: NativeMessageView | undefined, sessionId: number): void {
+    const runtime = this.sessions.get(sessionId)
+    if (!runtime) throw new SandboxFault('disposed', 'battle', 'Battle session expired')
+    runtime.subscribeBattle(id, options, sessionId)
+  }
+
+  unsubscribeBattle(id: number, sessionId: number): void {
+    const runtime = this.sessions.get(sessionId)
+    if (!runtime) throw new SandboxFault('disposed', 'battle', 'Battle session expired')
+    runtime.unsubscribeBattle(id, sessionId)
+  }
+
+  async endSession(sessionId: number): Promise<void> {
+    const runtime = this.sessions.get(sessionId)
+    if (!runtime) return
+    await runtime.endSession(sessionId)
+    this.sessions.delete(sessionId)
+  }
+
+  async dispose(): Promise<void> {
+    if (this.disposed) return
+    this.disposed = true
+    const sessions = [...this.sessions.values()]
+    this.sessions.clear()
+    await Promise.allSettled(sessions.map(runtime => runtime.dispose()))
+    await this.environmentContent.dispose()
+  }
+}
+
 export type SandboxWorkerRemote = Pick<
-  SandboxBattleRuntime,
+  SandboxBattleWorkerRuntime,
   | 'prepareEnvironment'
   | 'initialize'
   | 'health'

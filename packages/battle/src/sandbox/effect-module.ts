@@ -31,6 +31,8 @@ export class ArenaEffectModule implements PreparedEffectModule {
   private deadline = Infinity
   private rootCalls = 0
   private totalCalls = 0
+  private maxConcurrentSessions = 1
+  private activeSessions = 0
   private readonly authors = new Map<string, AuthorModule>()
   private session?: ArenaCheckpoint
   private adapter?: ArenaEffectSdk
@@ -188,8 +190,10 @@ export class ArenaEffectModule implements PreparedEffectModule {
     try {
       if (++this.rootCalls > this.policy.callsPerRoot)
         this.reject(new SandboxFault('budget', this.packageId, 'Effect call budget exceeded within one invocation'))
-      if (++this.totalCalls > this.policy.callsPerSession)
-        this.reject(new SandboxFault('budget', this.packageId, 'Effect call budget exceeded across this session'))
+      if (++this.totalCalls > this.policy.callsPerSession * this.maxConcurrentSessions)
+        this.reject(
+          new SandboxFault('budget', this.packageId, 'Effect call budget exceeded across shared battle sessions'),
+        )
       if (performance.now() > this.deadline)
         this.reject(new SandboxFault('budget', this.packageId, 'Effect call budget exceeded (deadline)'))
       const result = operation()
@@ -262,21 +266,31 @@ export class ArenaEffectModule implements PreparedEffectModule {
       return { effects, parameters }
     }, timeoutMs)
   }
-  beginSession(): void {
+  beginSession(maxConcurrentSessions = 1): void {
     this.assertHealthy()
-    if (this.session || this.depth)
-      throw new SandboxFault('permission', this.packageId, 'Effect session already active')
-    this.session = checkpointArena(this.arena!)
+    if (!Number.isSafeInteger(maxConcurrentSessions) || maxConcurrentSessions <= 0 || this.depth)
+      throw new SandboxFault('permission', this.packageId, 'Invalid concurrent effect session')
+    if (!this.activeSessions) {
+      this.session = checkpointArena(this.arena!)
+      this.totalCalls = 0
+      this.maxConcurrentSessions = maxConcurrentSessions
+    } else this.maxConcurrentSessions = Math.max(this.maxConcurrentSessions, maxConcurrentSessions)
     this.adapter!.beginSession()
-    this.totalCalls = 0
+    this.activeSessions++
   }
   endSession(): void {
     this.assertHealthy()
-    if (!this.session || this.depth) throw new SandboxFault('permission', this.packageId, 'Effect session is not idle')
+    if (!this.session || !this.activeSessions || this.depth)
+      throw new SandboxFault('permission', this.packageId, 'Effect session is not idle')
     try {
       this.adapter!.endSession()
-      releaseArenaSession(this.arena!, this.session)
-      this.session = undefined
+      this.activeSessions--
+      if (!this.activeSessions) {
+        releaseArenaSession(this.arena!, this.session)
+        this.session = undefined
+        this.maxConcurrentSessions = 1
+        this.totalCalls = 0
+      }
     } catch (error) {
       this.reject(error)
     }
