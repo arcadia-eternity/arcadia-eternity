@@ -328,6 +328,7 @@ export class AIPlayer extends Player {
   public makeAIDecision(): PlayerSelection {
     // Combined offers include unaffordable moves because entry effects can change rage.
     const availableActions = this.getAvailableSelection().filter(action => {
+      if (action.type === 'surrender') return false
       if (action.type !== 'switch-skill' || action.skill === null) return true
       return this.battle!.getSkillByID(action.skill).rage <= (action.rage ?? this.currentRage)
     })
