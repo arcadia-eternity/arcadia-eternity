@@ -650,8 +650,8 @@ for (const invalid of ['schema', 'reference', 'same-player', 'team-config', 'rng
     ).rejects.toThrow()
   })
 
-it.each(['stay', 'switch', 'paid switch'] as const)(
-  'submits a private %s and move from the P2P peer after a knockout',
+it.each(['stay', 'switch', 'paid switch', 'surrender'] as const)(
+  'handles a private %s from the P2P peer after a knockout',
   async mode => {
     const f = fixture()
     for (const player of f.players) for (const pet of player.team) pet.skills = ['skill_paida']
@@ -701,6 +701,16 @@ it.each(['stay', 'switch', 'paid switch'] as const)(
     await peer.submitAction(remote)
     await vi.waitFor(async () => expect(await host.getAvailableSelection(b)).toEqual([]))
     expect(events.filter(message => message.type === BattleMessageType.PetSwitch)).toHaveLength(0)
+    if (mode === 'surrender') {
+      await peer.submitAction({ type: 'surrender', player: b })
+      await vi.waitFor(() =>
+        expect(events.filter(message => message.type === BattleMessageType.BattleEnd)).toMatchObject([
+          { data: { winner: a, reason: 'surrender' } },
+        ]),
+      )
+      expect((await host.getState(a)).players[0].activePet).toBe(initialLead)
+      return
+    }
     await host.submitAction(home)
     await vi.waitFor(() =>
       expect(events.filter(message => message.type === BattleMessageType.PetSwitch)).toHaveLength(

@@ -314,6 +314,8 @@ const animating = ref(false)
 // Choices can arrive before buffered events are applied, and a skill can keep playing after its last delta.
 const turnActions = computed(() =>
   battleEntered.value &&
+  !store.isBattleEnd &&
+  !store.battleEndReceived &&
   !store.hasPendingBattleMessages &&
   !animating.value &&
   !isWaitingForOpponent.value &&
@@ -725,30 +727,43 @@ const handlePetSelect = (petId: string) => {
   }
 }
 
+const submittingSurrender = ref(false)
+const canSurrender = computed(() => {
+  const state = store.battleState
+  return (
+    !!store.battleInterface &&
+    !isReplayMode.value &&
+    !isSpectatorMode.value &&
+    !selfDisconnected.value &&
+    !submittingSurrender.value &&
+    !store.battleEndReceived &&
+    !store.isBattleEnd &&
+    !!state?.players.some(player => player.id === store.playerId) &&
+    (state.status === BattleStatusEnum.OnBattle || state.currentPhase === BattlePhase.TeamSelectionPhase)
+  )
+})
+
 const handleEscape = async () => {
-  if (isWaitingForOpponent.value || isSpectatorMode.value) return
-  const action = store.availableActions.find(a => a.type === 'surrender')
-  if (!action) return
+  if (!canSurrender.value || showCustomConfirm.value) return
+  const system = store.battleInterface
+  const player = store.playerId as playerId
+  const confirmed = await showCustomConfirmDialog(
+    i18next.t('surrender-confirm-title', {
+      ns: 'battle',
+      defaultValue: '确认投降',
+    }),
+    i18next.t('surrender-confirm-message', {
+      ns: 'battle',
+      defaultValue: '确定要投降吗？投降后将直接结束战斗。',
+    }),
+  )
 
+  if (!confirmed || !canSurrender.value || system !== store.battleInterface || player !== store.playerId) return
+  submittingSurrender.value = true
   try {
-    // 统一使用自定义确认对话框
-    const confirmed = await showCustomConfirmDialog(
-      i18next.t('surrender-confirm-title', {
-        ns: 'battle',
-        defaultValue: '确认投降',
-      }),
-      i18next.t('surrender-confirm-message', {
-        ns: 'battle',
-        defaultValue: '确定要投降吗？投降后将直接结束战斗。',
-      }),
-    )
-
-    // 用户确认投降，执行投降操作
-    if (confirmed) {
-      store.sendplayerSelection(action)
-    }
-  } catch {
-    // 用户取消投降，不执行任何操作
+    await store.sendplayerSelection({ type: 'surrender', player })
+  } finally {
+    submittingSurrender.value = false
   }
 }
 
@@ -906,6 +921,9 @@ const isSpectatorMode = computed(() => {
   if (spectateParam === 'true') return true
 
   return false
+})
+watch(canSurrender, allowed => {
+  if (!allowed && showCustomConfirm.value) handleCustomConfirm(false)
 })
 watch(switchSkills, choices => {
   if (!choices.length) {
@@ -2680,6 +2698,7 @@ watch(
               >
                 <TeamSelectionPanel
                   v-if="teamSelectionConfig"
+                  :can-surrender="canSurrender"
                   :fullTeam="currentPlayerTeam"
                   :opponentTeam="store.teamSelectionOpponent?.pets"
                   :config="teamSelectionConfig"
@@ -2689,6 +2708,7 @@ watch(
                   :opponentSelection="opponentTeamSelection || undefined"
                   @selectionChange="onTeamSelectionChange"
                   @confirm="onTeamSelectionConfirm"
+                  @surrender="handleEscape"
                   @timeout="onTeamSelectionTimeout"
                 />
               </div>
@@ -2821,7 +2841,7 @@ watch(
         </section>
 
         <BattleCommandDock
-          v-if="battlePresentationReady && !isReplayMode"
+          v-if="battlePresentationReady && !isReplayMode && (!showTeamSelectionPanel || isSpectatorMode)"
           :panel="panelState"
           :skills="availableSkills"
           :switch-preview="plan && { name: store.getPetById(plan.pet)?.name ?? '', rage: plan.rage }"
@@ -2830,7 +2850,7 @@ watch(
           :spectator="isSpectatorMode"
           :training="isTrainingMode"
           :can-wait="!!waitAction"
-          :can-surrender="battleEntered && !!store.availableActions.find(a => a.type === 'surrender')"
+          :can-surrender="canSurrender"
           :skill-available="isSkillAvailable"
           :pet-selectable="isPetSelectable"
           :modifier="getSkillModifierInfo"

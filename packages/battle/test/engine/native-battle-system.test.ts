@@ -2,6 +2,7 @@ import { afterEach, beforeAll, beforeEach, expect, it, vi } from 'vitest'
 import { LocalBattleSystem } from '@arcadia-eternity/battle/host'
 import {
   BattleMessageType,
+  BattlePhase,
   BattleStatus,
   AttributeSystem,
   snapshotBattle,
@@ -225,6 +226,36 @@ it('ends immediately on one surrender without waiting for a peer selection', asy
   expect(f.battle.getActionLog()).toMatchObject([{ selection: { type: 'surrender', player: f.a.id } }])
   await expect(f.system.submitAction({ type: 'surrender', player: f.b.id })).rejects.toThrow()
   expect(ended).toHaveBeenCalledTimes(1)
+})
+
+it.each(['forced', 'waiting', 'committed'] as const)('accepts surrender during a %s switch', async mode => {
+  const { system, battle, a, b } = fixture()
+  battle.simultaneousSwitchSkills = mode === 'committed'
+  battle.allowFaintSwitch = false
+  b.activePet.currentHp = 0
+  b.activePet.isAlive = false
+  const ended = vi.fn()
+  system.BattleEvent(message => {
+    if (message.type === BattleMessageType.BattleEnd) ended(message.data)
+  })
+  await system.ready()
+  const player = mode === 'waiting' ? a : b
+  const choices = await system.getAvailableSelection(player.id)
+  if (mode === 'waiting') expect(choices).toEqual([])
+  else expect(choices).toContainEqual({ type: 'surrender', player: player.id })
+  if (mode === 'committed') {
+    await system.submitAction(choices.find(choice => choice.type === 'switch-skill')!)
+    expect(await system.getAvailableSelection(player.id)).toEqual([])
+  }
+  const lead = b.activePet
+  const selection = { type: 'surrender', player: player.id } as const
+  await system.submitAction(selection)
+  await system.waitForCompletion()
+  expect(ended).toHaveBeenCalledExactlyOnceWith({ winner: battle.getOpponent(player).id, reason: 'surrender' })
+  expect(battle.getActionLog().at(-1)).toMatchObject({ phase: BattlePhase.SwitchPhase, selection })
+  expect(b.activePet).toBe(lead)
+  expect(await system.getAvailableSelection(a.id)).toEqual([])
+  await expect(system.submitAction(selection)).rejects.toThrow()
 })
 
 it('starts once, forwards view-filtered state and rejects invalid submissions', async () => {
