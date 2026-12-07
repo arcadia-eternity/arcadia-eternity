@@ -11,7 +11,7 @@ export interface SandboxContentOptions {
   readonly catalogMs?: number
   readonly policy?: SandboxPolicy
 }
-/** Prepared immutable logic, leased to one native battle at a time. */
+/** Prepared immutable logic shared by concurrent native battle sessions. */
 export async function prepareSandboxContent(environment: SandboxEnvironment, options: SandboxContentOptions = {}) {
   if (options.grouping !== undefined && !['package', 'environment'].includes(options.grouping))
     throw new SandboxFault('artifact', 'battle', 'Invalid VM grouping')
@@ -19,7 +19,7 @@ export async function prepareSandboxContent(environment: SandboxEnvironment, opt
     throw new SandboxFault('artifact', 'battle', 'Invalid packages')
   const modules: ArenaEffectModule[] = [],
     names = new Set<string>()
-  let active = false
+  let activeSessions = 0
   let disposed = false
   const healthy = () => {
     if (disposed) throw new SandboxFault('disposed', 'battle', 'Content disposed')
@@ -129,17 +129,27 @@ export async function prepareSandboxContent(environment: SandboxEnvironment, opt
       content,
       packageCount: environment.modules.length,
       vmCount: modules.length,
-      beginSession() {
+      beginSession(maxConcurrentSessions = 1) {
         healthy()
-        if (active) throw new SandboxFault('permission', 'battle', 'Content session already active')
-        for (const module of modules) module.beginSession()
-        active = true
+        if (!Number.isSafeInteger(maxConcurrentSessions) || maxConcurrentSessions <= 0)
+          throw new SandboxFault('artifact', 'battle', 'Invalid concurrent session limit')
+        const started: ArenaEffectModule[] = []
+        try {
+          for (const module of modules) {
+            module.beginSession(maxConcurrentSessions)
+            started.push(module)
+          }
+          activeSessions++
+        } catch (error) {
+          for (const module of started.reverse()) module.endSession()
+          throw error
+        }
       },
       endSession() {
         healthy()
-        if (!active) throw new SandboxFault('permission', 'battle', 'Content session is not active')
+        if (!activeSessions) throw new SandboxFault('permission', 'battle', 'Content session is not active')
         for (const module of modules) module.endSession()
-        active = false
+        activeSessions--
       },
       assertHealthy: healthy,
       dispose,

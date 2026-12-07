@@ -100,6 +100,7 @@ patchedDependencies:
   '@electron/osx-sign@1.3.3': 15bb83a847b830f10144bbac674ad1535d2ebe22d8fe91859b7e9a025c8ff513
   '@seer-pet-anim/spine-bundle@0.3.2': 7c76a18443097523b5fbae415898f4e18d5e2a0b98b62a0df03d8fa51d51a73b
   '@seer-pet-anim/swf-bundle@0.3.2': 0c892225a953c4de9358bff9c81f1c35090fd6762ce16d9a6f07da310e271f4c
+  quickjs-emscripten-sync@1.11.0: 978cbb15e563636d29c300e41cc219449d0e9f886078074c479a6921121d8d81
 
 importers:
 
@@ -255,7 +256,7 @@ importers:
         version: 0.32.0
       quickjs-emscripten-sync:
         specifier: 1.11.0
-        version: 1.11.0(quickjs-emscripten@0.32.0)
+        version: 1.11.0(patch_hash=978cbb15e563636d29c300e41cc219449d0e9f886078074c479a6921121d8d81)(quickjs-emscripten@0.32.0)
       type-fest:
         specifier: 'catalog:'
         version: 6.0.3
@@ -12767,7 +12768,7 @@ snapshots:
     dependencies:
       '@jitl/quickjs-ffi-types': 0.32.0
 
-  quickjs-emscripten-sync@1.11.0(quickjs-emscripten@0.32.0):
+  quickjs-emscripten-sync@1.11.0(patch_hash=978cbb15e563636d29c300e41cc219449d0e9f886078074c479a6921121d8d81)(quickjs-emscripten@0.32.0):
     dependencies:
       quickjs-emscripten: 0.32.0
 

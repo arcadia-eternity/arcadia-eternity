@@ -221,9 +221,8 @@ it.each([
   try {
     // Dynamic checks run before player allocation, after entering the dedicated Worker.
     await expect(workers.create({ environment: prepared.sandbox, players: [{}, {}] })).rejects.toThrow(message)
-    expect(
-      workers.status().every(entry => !['preparing', 'active'].includes(entry.state) && entry.cleanup === 'terminated'),
-    ).toBe(true)
+    expect(workers.poolStatus()).toMatchObject({ active: 0, preparing: 0, workers: 0 })
+    expect(workers.status()).toEqual([expect.objectContaining({ cleanup: 'graceful' })])
   } finally {
     await workers.dispose()
   }

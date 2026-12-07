@@ -1230,7 +1230,7 @@ const navigateToHome = async () => {
   if (isFullscreen.value) {
     await exitFullscreen()
   }
-  if (route.query.privateRoom === 'true' || route.query.matchmaking === 'true') {
+  if (route.query.matchmaking === 'true') {
     await usePrivateRoomStore()
       .leaveRoom()
       .catch(() => undefined)

@@ -36,13 +36,15 @@ destination = '/app/state'
 initial_size = '1gb'
 
 [[vm]]
-memory = '1gb'
+memory = '2gb'
 cpu_kind = 'shared'
 cpus = 1
 
 [env]
 SERVER_ID = 'arcadia-official'
 ACCOUNT_MODE = 'g3'
+ARCADIA_MAX_CONCURRENT_BATTLES = '16'
+ARCADIA_MAX_IDLE_WORKERS = '1'
 ARCADIA_DATA_DIR = '/app/state'
 PUBLIC_ORIGIN = 'https://battle.yuuinih.com'
 CORS_ORIGIN = 'https://battle.yuuinih.com'

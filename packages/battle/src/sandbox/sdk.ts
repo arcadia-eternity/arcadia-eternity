@@ -1,6 +1,6 @@
 import { domainFields, parameterMethods } from './projection'
 import { Arena } from 'quickjs-emscripten-sync'
-import { registerArenaProjection } from './arena-session'
+import { ArenaCallbackScopes, registerArenaProjection } from './arena-session'
 import * as sdk from '../../authoring'
 import { Battle } from '../engine/battle'
 import { getDamageEvaluation } from '../engine/phase/damage'
@@ -36,21 +36,30 @@ export class ArenaEffectSdk {
   // Arena marshals callbacks by identity. All projected writes reject through the same adapter.
   private readonly denyWrite = () =>
     this.reject(new SandboxFault('permission', 'sdk', 'Use SDK operations to modify battle state'))
+  private readonly callbackScopes: ArenaCallbackScopes
   private count = 0
   private activeScope?: Scope
-  private session?: Scope & { callbacks: Fn[] }
+  private session?: Scope & { callbacks: Fn[]; users: number }
   constructor(
     private readonly arena: Arena,
     private readonly policy: SandboxPolicy,
     private readonly run: <T>(operation: () => T) => T,
     private readonly reject: (error: unknown) => never,
-  ) {}
+  ) {
+    this.callbackScopes = new ArenaCallbackScopes(arena)
+  }
   beginSession(): void {
-    if (this.session || this.activeScope) throw new Error('Effect session already active')
-    this.session = { active: true, values: [], callbacks: [] }
+    if (this.activeScope) throw new Error('Effect callback is still active')
+    if (this.session) {
+      this.session.users++
+      return
+    }
+    this.session = { active: true, values: [], callbacks: [], users: 1 }
   }
   endSession(): void {
     if (!this.session || this.activeScope) throw new Error('Effect session is not idle')
+    this.session.users--
+    if (this.session.users) return
     this.session.active = false
     for (const value of this.session.values) {
       if (this.canonical.delete(value)) this.count--
@@ -63,11 +72,16 @@ export class ArenaEffectSdk {
   isCanonical(value: unknown): value is object {
     return !!value && (typeof value === 'object' || typeof value === 'function') && this.canonical.has(value)
   }
-  private register(original: object, view: object): void {
+  private register(original: object, view: object, scope?: Scope): void {
     if (++this.count > this.policy.retainedObjects) this.reject(new SandboxFault('budget', 'sdk', 'SDK object limit'))
-    registerArenaProjection(this.arena, original, view)
+    if (scope) {
+      registerArenaProjection(this.arena, original, view)
+      scope.values.push(original)
+    } else {
+      this.callbackScopes.preserve(() => registerArenaProjection(this.arena, original, view))
+      this.session?.values.push(original)
+    }
     this.canonical.add(original)
-    this.session?.values.push(original)
   }
   /** Guest records may contain canonical parameters/selectors. Preserve those identities when reading records. */
   private input(value: unknown, depth = 0): unknown {
@@ -78,33 +92,35 @@ export class ArenaEffectSdk {
       const fn = value as Fn
       let callback = this.callbacks.get(fn)
       if (!callback) {
+        this.callbackScopes.preserveGuestFunction(fn)
         const session = this.session
         callback = (...args) =>
-          this.run(() => {
-            if (session && !session.active)
-              return this.reject(new SandboxFault('permission', 'sdk', 'Expired effect session'))
-            const previous = this.activeScope
-            const scope: Scope = {
-              active: true,
-              values: [],
-            }
-            this.activeScope = scope
-            try {
-              for (const arg of args) this.output(arg, scope)
-              const result: unknown = fn(...args)
-              if (result && typeof Reflect.get(Object(result), 'then') === 'function')
-                this.reject(new SandboxFault('execution', 'sdk', 'Effect callbacks must be synchronous'))
-              return this.input(result)
-            } finally {
-              scope.active = false
-              this.activeScope = previous
-              for (const item of scope.values) {
-                this.arena.unregister(item)
-                this.canonical.delete(item)
-                this.count--
+          this.run(() =>
+            this.callbackScopes.run(() => {
+              if (session && !session.active)
+                return this.reject(new SandboxFault('permission', 'sdk', 'Expired effect session'))
+              const previous = this.activeScope
+              const scope: Scope = {
+                active: true,
+                values: [],
               }
-            }
-          })
+              this.activeScope = scope
+              try {
+                for (const arg of args) this.output(arg, scope)
+                const result: unknown = fn(...args)
+                if (result && typeof Reflect.get(Object(result), 'then') === 'function')
+                  this.reject(new SandboxFault('execution', 'sdk', 'Effect callbacks must be synchronous'))
+                return this.input(result)
+              } finally {
+                scope.active = false
+                this.activeScope = previous
+                for (const item of scope.values) {
+                  this.canonical.delete(item)
+                  this.count--
+                }
+              }
+            }),
+          )
         this.callbacks.set(fn, callback)
         this.session?.callbacks.push(fn)
       }
@@ -192,8 +208,7 @@ export class ArenaEffectSdk {
           return ephemeral ? this.output(result, scope, true) : this.output(result)
         })
       if (isClass) Object.defineProperty(callable, Symbol.hasInstance, { value: (item: unknown) => item instanceof fn })
-      this.register(fn, callable)
-      if (ephemeral) scope?.values.push(fn)
+      this.register(fn, callable, ephemeral ? scope : undefined)
       return value
     }
     const original = value as object
@@ -245,8 +260,7 @@ export class ArenaEffectSdk {
         set: this.denyWrite,
       })
     }
-    this.register(original, view)
-    if (temporary) scope?.values.push(original)
+    this.register(original, view, temporary ? scope : undefined)
     return value
   }
   expose(): void {

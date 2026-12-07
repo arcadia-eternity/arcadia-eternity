@@ -5,7 +5,12 @@ import { LocalBattleSystem } from '../../host'
 import { expect, it, vi } from 'vitest'
 import { getQuickJS } from 'quickjs-emscripten'
 import { Arena } from 'quickjs-emscripten-sync'
-import { checkpointArena, registerArenaProjection, releaseArenaSession } from '../../src/sandbox/arena-session'
+import {
+  checkpointArena,
+  registerArenaProjection,
+  ArenaCallbackScopes,
+  releaseArenaSession,
+} from '../../src/sandbox/arena-session'
 import { prepareSandboxContent } from '../../src/sandbox/content'
 import { ArenaEffectModule } from '../../src/sandbox/effect-module'
 import { sandboxPolicy } from '../../src/sandbox/contracts'
@@ -50,6 +55,49 @@ it('releases automatic marshalled views and explicit identities at each Arena se
     expect(collected.length).toBeGreaterThan(1)
     expect(Math.max(...collected)).toBeLessThanOrEqual(counts[0] + 32)
     expect(arena.evalCode('fixed.value')).toBe(7)
+  } finally {
+    arena.dispose()
+    context.dispose()
+  }
+})
+
+it('releases temporary Arena projections at nested callback boundaries and preserves session identities', async () => {
+  const context = (await getQuickJS()).newContext()
+  const arena = new Arena(context, { isMarshalable: true })
+  const scopes = new ArenaCallbackScopes(arena)
+  try {
+    arena.expose({ fixed: { value: 7 } })
+    const baseline = checkpointArena(arena)
+    const persistent = { hp: 9 }
+    const exposeCurrent = (name: string, hp: number) => {
+      const original = { hp }
+      registerArenaProjection(arena, original, {
+        get hp() {
+          return original.hp
+        },
+      })
+      arena.expose({ [name]: original })
+    }
+    scopes.run(() => scopes.run(() => scopes.preserve(() => registerArenaProjection(arena, persistent, persistent))))
+    arena.expose({ persistent })
+    const withPersistent = checkpointArena(arena)
+    for (let i = 0; i < 1200; i++) {
+      scopes.run(() => {
+        exposeCurrent('outer', 20 + i)
+        const outer = checkpointArena(arena)
+        scopes.run(() => {
+          exposeCurrent('inner', 3)
+          expect(arena.evalCode('inner.hp + outer.hp + fixed.value + persistent.hp')).toBe(39 + i)
+          arena.evalCode('delete globalThis.inner')
+        })
+        expect(checkpointArena(arena)).toEqual(outer)
+        arena.evalCode('delete globalThis.outer')
+      })
+      expect(checkpointArena(arena)).toEqual(withPersistent)
+    }
+    arena.evalCode('delete globalThis.persistent')
+    releaseArenaSession(arena, baseline)
+    expect(checkpointArena(arena)).toEqual(baseline)
   } finally {
     arena.dispose()
     context.dispose()

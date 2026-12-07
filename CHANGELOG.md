@@ -1,5 +1,14 @@
 # Changelog
 
+## [6.13.1](https://github.com/arcadia-eternity/arcadia-eternity/compare/arcadia-eternity-v6.13.0...arcadia-eternity-v6.13.1) (2026-12-07)
+
+
+### 🐛 Bug Fixes
+
+* **battle:** increase shared worker session capacity ([fe49373](https://github.com/arcadia-eternity/arcadia-eternity/commit/fe4937390cc2210c1da7f8161808e2f26c0d919b))
+* **battle:** share environment workers across sessions ([95e1104](https://github.com/arcadia-eternity/arcadia-eternity/commit/95e1104532b6cc7e02a2b13d28a6f218178aada8))
+* preserve AI and private room battle flows ([3672d54](https://github.com/arcadia-eternity/arcadia-eternity/commit/3672d54efb9a9f4209e50ab05c26ccaf4d39bb1d))
+
 ## [6.13.0](https://github.com/arcadia-eternity/arcadia-eternity/compare/arcadia-eternity-v6.12.0...arcadia-eternity-v6.13.0) (2026-12-07)
 
 

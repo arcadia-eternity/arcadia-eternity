@@ -90,14 +90,16 @@ interface WorkerSlot {
   readonly worker: BattleWorker
   readonly remote: Remote<SandboxWorkerRemote>
   readonly environment: string
+  leases: number
   detachIdleFailure?: () => void
   termination?: Promise<unknown>
 }
-/** Bounded worker ownership. Each lease is isolated; only healthy sequential sessions reuse content. */
+/** Bounded worker ownership. Concurrent leases for one environment share its immutable content runtime. */
 export class BattleWorkerManager {
   private nextId = 0
   private nextWorkerId = 0
-  private creating = 0
+  private creatingLeases = 0
+  private creatingWorkers = 0
   private readonly slots = new Set<WorkerSlot>()
   private readonly reservedEvictions = new Set<WorkerSlot>()
   private readonly idle: WorkerSlot[] = []
@@ -156,13 +158,85 @@ export class BattleWorkerManager {
     return slot.termination
   }
   private occupiedSlots(): number {
-    return this.slots.size + this.creating - this.reservedEvictions.size
+    return this.slots.size + this.creatingWorkers - this.reservedEvictions.size
   }
-  private canLaunch(): boolean {
+  private environmentFor(request: WorkerRequest): string {
+    return JSON.stringify([request.input.environment, request.input.options?.skillParameters])
+  }
+  private hasAvailableWorker(request: WorkerRequest): boolean {
+    if (!this.policy.reuseWorkers) return false
+    const environment = this.environmentFor(request)
+    return [...this.slots].some(slot => !slot.termination && slot.environment === environment)
+  }
+  private canLaunch(request: WorkerRequest): boolean {
     return (
-      this.active.size + this.creating < this.policy.maxBattles &&
-      (this.occupiedSlots() < this.policy.maxBattles || this.idle.length > 0)
+      this.active.size + this.creatingLeases < this.policy.maxBattles &&
+      (this.hasAvailableWorker(request) || this.occupiedSlots() < this.policy.maxBattles || this.idle.length > 0)
     )
+  }
+  private async acquireSlot(environment: string, signal?: AbortSignal): Promise<WorkerSlot> {
+    if (this.policy.reuseWorkers) {
+      const shared = [...this.slots].find(slot => !slot.termination && slot.environment === environment)
+      if (shared) {
+        const idleIndex = this.idle.indexOf(shared)
+        if (idleIndex >= 0) this.idle.splice(idleIndex, 1)
+        shared.detachIdleFailure?.()
+        shared.detachIdleFailure = undefined
+        shared.leases++
+        shared.worker.setIdle?.(false)
+        return shared
+      }
+    }
+    if (this.occupiedSlots() >= this.policy.maxBattles && this.idle.length) {
+      const victim = this.idle[0]
+      this.reservedEvictions.add(victim)
+      this.creatingWorkers++
+      try {
+        await this.terminate(victim)
+      } finally {
+        this.creatingWorkers--
+      }
+    }
+    if (this.closed) throw new BattleWorkerAdmissionError('disposed')
+    if (signal?.aborted) throw new BattleWorkerAdmissionError('cancelled')
+    if (this.occupiedSlots() >= this.policy.maxBattles)
+      throw new SandboxFault('budget', 'battle', 'Concurrent worker limit')
+    this.creatingWorkers++
+    let worker: BattleWorker
+    try {
+      worker = this.createWorker()
+    } finally {
+      this.creatingWorkers--
+    }
+    const slot: WorkerSlot = {
+      id: ++this.nextWorkerId,
+      worker,
+      remote: wrap<SandboxWorkerRemote>(worker.endpoint),
+      environment,
+      leases: 1,
+    }
+    this.slots.add(slot)
+    worker.setIdle?.(false)
+    return slot
+  }
+  private async releaseSlot(slot: WorkerSlot, reusable: boolean): Promise<void> {
+    if (slot.termination) return slot.termination.then(() => undefined)
+    slot.leases--
+    if (slot.leases < 0) throw new Error('Worker lease released more than once')
+    if (slot.leases && reusable) return
+    if (slot.leases && !reusable) {
+      await this.terminate(slot)
+      return
+    }
+    if (reusable && this.policy.reuseWorkers && !this.closed && this.idle.length < this.policy.maxIdleWorkers) {
+      slot.detachIdleFailure = slot.worker.onFailure(() => {
+        void this.terminate(slot).catch(() => {})
+      })
+      this.idle.push(slot)
+      slot.worker.setIdle?.(true)
+      return
+    }
+    await this.terminate(slot)
   }
   private detachQueued(entry: QueuedBattle): void {
     clearTimeout(entry.timer)
@@ -183,7 +257,7 @@ export class BattleWorkerManager {
     void task.then(entry.resolve, entry.reject).finally(() => this.launching.delete(task))
   }
   private schedule(): void {
-    while (!this.closed && this.queue.length && this.canLaunch()) {
+    while (!this.closed && this.queue.length && this.canLaunch(this.queue[0].request)) {
       this.start(this.queue.shift()!)
     }
   }
@@ -208,7 +282,7 @@ export class BattleWorkerManager {
         : { kind: 'preload', input: captureInput(request.input) }
     return new Promise<WorkerBattleSystem>((resolve, reject) => {
       const entry: QueuedBattle = { request: captured, signal, resolve, reject }
-      if (!this.queue.length && this.canLaunch()) {
+      if (!this.queue.length && this.canLaunch(captured)) {
         this.start(entry)
         return
       }
@@ -228,36 +302,16 @@ export class BattleWorkerManager {
     })
   }
   private async launch(request: WorkerRequest, signal?: AbortSignal): Promise<WorkerBattleSystem> {
-    const environment = JSON.stringify([request.input.environment, request.input.options?.skillParameters])
-    this.creating++
+    const environment = this.environmentFor(request)
+    this.creatingLeases++
     let slot: WorkerSlot | undefined
     let battle: WorkerBattleSystem | undefined
+    let promoted = false
     try {
-      const match = this.policy.reuseWorkers ? this.idle.findIndex(value => value.environment === environment) : -1
-      if (match >= 0) {
-        slot = this.idle.splice(match, 1)[0]
-        slot.detachIdleFailure?.()
-        slot.detachIdleFailure = undefined
-      } else {
-        // Reclaim another environment's idle slot before allocating beyond the bound.
-        // Creating leases reserve future slots, including while an eviction is awaiting termination.
-        if (this.occupiedSlots() > this.policy.maxBattles && this.idle.length) {
-          const victim = this.idle[0]
-          this.reservedEvictions.add(victim)
-          await this.terminate(victim)
-        }
-        if (this.slots.size >= this.policy.maxBattles)
-          throw new SandboxFault('budget', 'battle', 'Concurrent worker limit')
-        if (this.closed) throw new BattleWorkerAdmissionError('disposed')
-        if (signal?.aborted) throw new BattleWorkerAdmissionError('cancelled')
-        const worker = this.createWorker()
-        slot = { id: ++this.nextWorkerId, worker, remote: wrap<SandboxWorkerRemote>(worker.endpoint), environment }
-        this.slots.add(slot)
-      }
+      slot = await this.acquireSlot(environment, signal)
       if (this.closed) throw new BattleWorkerAdmissionError('disposed')
       if (signal?.aborted) throw new BattleWorkerAdmissionError('cancelled')
       const owned = slot
-      owned.worker.setIdle?.(false)
       const id = ++this.nextId
       battle = new WorkerBattleSystem(
         id,
@@ -270,25 +324,12 @@ export class BattleWorkerManager {
           this.schedule()
         },
         owned.remote,
-        async reusable => {
-          if (
-            reusable &&
-            this.policy.reuseWorkers &&
-            !this.closed &&
-            !owned.termination &&
-            this.idle.length < this.policy.maxIdleWorkers
-          ) {
-            owned.detachIdleFailure = owned.worker.onFailure(() => {
-              void this.terminate(owned).catch(() => {})
-            })
-            this.idle.push(owned)
-            owned.worker.setIdle?.(true)
-          } else await this.terminate(owned)
-        },
+        reusable => this.releaseSlot(owned, reusable),
         owned.id,
       )
       this.active.set(id, battle)
-      this.creating--
+      this.creatingLeases--
+      promoted = true
       const cancel = () => {
         void battle!.cancel()
       }
@@ -302,15 +343,10 @@ export class BattleWorkerManager {
       }
       return battle
     } catch (error) {
+      if (!promoted) this.creatingLeases--
       if (battle) await battle.cleanup()
-      else {
-        try {
-          if (slot) await this.terminate(slot)
-        } finally {
-          this.creating--
-          this.schedule()
-        }
-      }
+      else if (slot) await this.releaseSlot(slot, false)
+      this.schedule()
       throw error
     }
   }
@@ -318,7 +354,7 @@ export class BattleWorkerManager {
     const initializing = [...this.active.values()].filter(battle => battle.status().state === 'preparing').length
     return Object.freeze({
       active: this.active.size - initializing,
-      preparing: this.creating + initializing,
+      preparing: this.creatingLeases + initializing,
       idle: this.idle.length,
       queued: this.queue.length,
       workers: this.slots.size,
@@ -363,6 +399,7 @@ export class WorkerBattleSystem implements IBattleSystem {
   private readonly closedListeners: (() => void)[] = []
   private readonly pending = new Set<(error: Error) => void>()
   private readonly detachFailure: () => void
+  private workerFailed = false
   private terminalReported = false
   private termination?: Promise<unknown>
   private cleanupState?: BattleWorkerStatus['cleanup']
@@ -377,7 +414,7 @@ export class WorkerBattleSystem implements IBattleSystem {
     private readonly workerId?: number,
   ) {
     this.remote = remote ?? wrap<SandboxWorkerRemote>(worker.endpoint)
-    this.detachFailure = worker.onFailure(message => this.fail(new SandboxFault('worker', 'battle', message)))
+    this.detachFailure = worker.onFailure(message => this.fail(new SandboxFault('worker', 'battle', message), true))
   }
   status(): BattleWorkerStatus {
     return {
@@ -405,14 +442,20 @@ export class WorkerBattleSystem implements IBattleSystem {
       this.pending.add(reject)
       if (timeout)
         timer = setTimeout(
-          () => this.fail(new SandboxFault('worker', 'battle', 'Battle Worker deadline exceeded')),
+          () => this.fail(new SandboxFault('worker', 'battle', 'Battle Worker deadline exceeded'), true),
           timeout,
         )
     })
     try {
       return await Promise.race([operation(), terminal])
     } catch (error) {
-      if (error instanceof Error && ['SandboxFault', 'ExecutionBudgetExceeded'].includes(error.name)) this.fail(error)
+      const workerFailure =
+        error instanceof SandboxFault
+          ? error.code === 'worker'
+          : error instanceof Error && error.name === 'SandboxWorkerFatalFault'
+      if (error instanceof Error && workerFailure) this.fail(error, true)
+      else if (error instanceof Error && ['SandboxFault', 'ExecutionBudgetExceeded'].includes(error.name))
+        this.fail(error)
       throw error
     } finally {
       clearTimeout(timer)
@@ -426,6 +469,7 @@ export class WorkerBattleSystem implements IBattleSystem {
           sessionId: this.id,
           reuseContent: this.policy.reuseWorkers,
           grouping: this.policy.vmGrouping,
+          maxConcurrentSessions: this.policy.maxBattles,
         }),
       this.policy.initializeMs,
     )
@@ -467,7 +511,12 @@ export class WorkerBattleSystem implements IBattleSystem {
             else if (event.kind === 'input') for (const listener of this.inputListeners) listener(event.data)
             else this.fail(new SandboxFault('permission', 'battle', 'Unknown battle event'))
           }),
-          { sessionId: this.id, reuseContent: this.policy.reuseWorkers, grouping: this.policy.vmGrouping },
+          {
+            sessionId: this.id,
+            reuseContent: this.policy.reuseWorkers,
+            grouping: this.policy.vmGrouping,
+            maxConcurrentSessions: this.policy.maxBattles,
+          },
         ),
       this.policy.initializeMs,
     )
@@ -557,13 +606,18 @@ export class WorkerBattleSystem implements IBattleSystem {
   offTimerEvent<K extends keyof Events>(type: K, handler: (data: Events[K]) => void): void {
     this.timers.get(type)?.delete(handler as (data: Events[keyof Events]) => void)
   }
-  private fail(error: Error): void {
+  private fail(error: Error, workerFailed = false): void {
     if (this.failure || this.state === 'disposed') return
     this.failure = error
+    this.workerFailed = workerFailed
     this.state = 'faulted'
-    this.cleanupState = 'terminated'
     this.finish(error)
-    void this.terminate().catch(() => {})
+    if (workerFailed) {
+      this.cleanupState = 'terminated'
+      void this.terminate().catch(() => {})
+    } else {
+      void this.cleanup().catch(() => {})
+    }
   }
   private finish(error: Error): void {
     clearInterval(this.heartbeat)
@@ -592,14 +646,19 @@ export class WorkerBattleSystem implements IBattleSystem {
   }
   cleanup(): Promise<void> {
     if (this.cleanupTask) return this.cleanupTask
-    const healthy = this.state === 'active'
+    const sessionOpen = this.state === 'active' || this.state === 'preparing' || this.state === 'faulted'
     if (!this.failure) this.state = 'disposed'
     this.finish(this.failure ?? new SandboxFault('disposed', 'battle', 'Battle disposed'))
     this.cleanupTask = (async () => {
+      if (this.workerFailed) {
+        this.cleanupState = 'terminated'
+        await this.terminate()
+        return
+      }
       let timer: ReturnType<typeof setTimeout> | undefined
       try {
         this.cleanupState ??= 'terminated'
-        if (healthy) {
+        if (sessionOpen) {
           const graceful = await Promise.race([
             (this.policy.reuseWorkers ? this.remote.endSession(this.id) : this.remote.dispose()).then(() => true),
             new Promise<boolean>(resolve => {
@@ -618,7 +677,7 @@ export class WorkerBattleSystem implements IBattleSystem {
         } catch {
           /* Already disconnected. */
         }
-        await this.terminate(healthy && !this.failure && this.cleanupState === 'graceful')
+        await this.terminate(!this.workerFailed && this.cleanupState === 'graceful')
       }
     })()
     return this.cleanupTask

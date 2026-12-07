@@ -140,6 +140,25 @@ it('reuses prepared content for a new session while expiring all old battle hand
   expect(workers[0].threadId).toBe(-1)
 }, 20_000)
 
+it('shares one environment worker across concurrent battles and isolates session cancellation', async () => {
+  const { host, workers } = manager({ maxBattles: 2 })
+  const [first, second] = await Promise.all([host.create(input()), host.create(input())])
+  expect(workers).toHaveLength(1)
+  await Promise.all([first.ready(), second.ready()])
+  await first.waitForPendingDecision()
+  const secondDecision = await second.waitForPendingDecision()
+
+  await first.cancel()
+  expect(workers[0].threadId).not.toBe(-1)
+  expect(second.status().state).toBe('active')
+  await second.submitAction(secondDecision.selections[0].find(action => action.type === 'use-skill')!)
+  await second.submitAction(secondDecision.selections[1].find(action => action.type === 'use-skill')!)
+  expect(secondDecision.selections[0]).toContainEqual(expect.objectContaining({ type: 'use-skill' }))
+  expect((await second.waitForPendingDecision()).turn).toBeGreaterThan(secondDecision.turn)
+  await second.cleanup()
+  expect(workers).toHaveLength(1)
+}, 20_000)
+
 it('checks captured environment contents even when callers reuse a revision string', async () => {
   const { host, workers } = manager()
   const first = await host.create(input())
@@ -170,7 +189,7 @@ it('enforces active capacity, disposes active and idle workers, and keeps dedica
   expect(dedicated.workers).toHaveLength(2)
 })
 
-it('discards cancelled leases instead of returning them to the pool', async () => {
+it('cleans up a cancelled session and keeps its healthy shared worker', async () => {
   const { host, workers } = manager()
   const cancellation = new AbortController()
   const first = await host.create(input(), cancellation.signal)
@@ -179,9 +198,9 @@ it('discards cancelled leases instead of returning them to the pool', async () =
   cancellation.abort()
   await first.cleanup()
   expect(await pending).toBeInstanceOf(Error)
-  expect(workers[0].threadId).toBe(-1)
+  expect(workers[0].threadId).not.toBe(-1)
   await (await host.create(input())).cleanup()
-  expect(workers).toHaveLength(2)
+  expect(workers).toHaveLength(1)
 })
 
 it('continues the same turn when the browser services heartbeat and skill replies late', async () => {
@@ -283,15 +302,16 @@ it('terminates rather than pools a worker whose session cleanup never finishes',
   }
 })
 
-it('expands to active capacity while retaining only one idle worker after a burst', async () => {
+it('shares one environment worker across a burst and retains it when idle', async () => {
   const { host, workers } = manager({ maxBattles: 3, maxIdleWorkers: 1 })
   const burst = await Promise.all([host.create(input()), host.create(input()), host.create(input())])
-  expect(host.poolStatus()).toEqual({ active: 3, preparing: 0, idle: 0, queued: 0, workers: 3, maxWorkers: 3 })
+  expect(host.poolStatus()).toEqual({ active: 3, preparing: 0, idle: 0, queued: 0, workers: 1, maxWorkers: 3 })
   await Promise.all(burst.map(battle => battle.cleanup()))
   expect(host.poolStatus()).toEqual({ active: 0, preparing: 0, idle: 1, queued: 0, workers: 1, maxWorkers: 3 })
-  expect(workers.filter(worker => worker.threadId !== -1)).toHaveLength(1)
+  expect(workers).toHaveLength(1)
+  expect(workers[0].threadId).not.toBe(-1)
   const warm = await host.create(input())
-  expect(workers).toHaveLength(3)
+  expect(workers).toHaveLength(1)
   await warm.cleanup()
 })
 
@@ -481,11 +501,18 @@ it('stops the queue deadline when initialization starts', async () => {
 
 it('reserves each physical slot across concurrent environment evictions', async () => {
   const { host, workers } = manager({ maxBattles: 3, maxQueuedBattles: 1 })
-  const original = await Promise.all([host.create(input()), host.create(input()), host.create(input())])
+  const original = await Promise.all(
+    [1, 2, 3].map(index =>
+      host.create(input(`export function createEffects(){return []}; const original${index}=true`)),
+    ),
+  )
   await Promise.all(original.map(battle => battle.cleanup()))
   expect(host.poolStatus().idle).toBe(3)
-  const changed = input('export function createEffects(){return []}; const changed=true')
-  const replacements = await Promise.all([host.create(changed), host.create(changed), host.create(changed)])
+  const replacements = await Promise.all(
+    [1, 2, 3].map(index =>
+      host.create(input(`export function createEffects(){return []}; const changed${index}=true`)),
+    ),
+  )
   expect(host.poolStatus()).toMatchObject({ active: 3, idle: 0, workers: 3 })
   expect(workers.slice(0, 3).every(worker => worker.threadId === -1)).toBe(true)
   await Promise.all(replacements.map(battle => battle.cleanup()))
