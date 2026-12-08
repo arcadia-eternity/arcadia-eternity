@@ -706,6 +706,7 @@ test('prepares an unlocked npm workshop environment through UPM in a browser wor
     return route.abort()
   })
   await page.goto('/workshop')
+  await expect(page.getByRole('heading', { name: '创意工坊' })).toBeVisible()
   const install = () =>
     page.evaluate(
       async ({ project, version }) => {
