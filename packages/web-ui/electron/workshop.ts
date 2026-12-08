@@ -1,7 +1,7 @@
 import { execFile } from 'node:child_process'
 import { randomUUID } from 'node:crypto'
 import { mkdir, readFile, rename, rm, writeFile } from 'node:fs/promises'
-import { fileWorkshopCacheStore, gitVersionLister } from '@arcadia-eternity/pack-loader/node'
+import { fileWorkshopCacheStore, gitVersionLister, readWorkshopLockGraph } from '@arcadia-eternity/pack-loader/node'
 import { join } from 'node:path'
 import { promisify } from 'node:util'
 import {
@@ -59,24 +59,6 @@ export interface WorkshopHost {
     verifyGraph: (graph: WorkshopGraphPackage[]) => void,
     verifySkin: (name: string, version: string) => void,
   ): Promise<{ operationId: string }>
-}
-
-/** Packages pinned by a recipe lockfile; an environment without one resolves its ranges at apply time. */
-async function lockedPackages(directory: string): Promise<WorkshopGraphPackage[]> {
-  let lock: unknown
-  try {
-    lock = JSON.parse(await readFile(join(directory, 'package-lock.json'), 'utf8'))
-  } catch (error) {
-    if ((error as NodeJS.ErrnoException).code === 'ENOENT') return []
-    throw error
-  }
-  const packages = (lock as { packages?: Record<string, { version?: unknown; resolved?: unknown }> }).packages ?? {}
-  return Object.entries(packages).flatMap(([location, entry]) => {
-    const name = /(?:^|\/)node_modules\/((?:@[^/]+\/)?[^/]+)$/.exec(location)?.[1]
-    return name && typeof entry.version === 'string'
-      ? [{ name, version: entry.version, ...(typeof entry.resolved === 'string' && { resolved: entry.resolved }) }]
-      : []
-  })
 }
 
 const summary = (view: WorkshopView): Omit<WorkshopSummary, 'revokedInstalled' | 'official'> => ({
@@ -255,7 +237,7 @@ export class DesktopWorkshop {
     const views = await this.#projectViews(signal)
     if (!views.length) return
     // The validator that runs next checks this lock against the installed tree.
-    const graph = await lockedPackages(directory)
+    const graph = await readWorkshopLockGraph(directory)
     signal?.throwIfAborted()
     for (const view of views) assertGraphNotRevoked(view, graph)
   }
@@ -430,7 +412,7 @@ export class DesktopWorkshop {
           spec,
           input.environmentId,
           async recipe => {
-            const pinned = await lockedPackages(recipe.directory)
+            const pinned = await readWorkshopLockGraph(recipe.directory)
             for (const checker of checkers) verifyWorkshopDependencies(checker, pinned, { hostProvided })
           },
           graph => {

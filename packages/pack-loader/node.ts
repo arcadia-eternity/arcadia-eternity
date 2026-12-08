@@ -22,6 +22,7 @@ export { compileEffectModule } from './src/npm/effect-artifact'
 export { sandboxEnvironmentFor } from './src/effect-environment'
 export { fileWorkshopCacheStore } from './src/workshop/file-store'
 export { gitVersionLister, parseTagVersions } from './src/workshop/git-versions'
+export { readWorkshopLockGraph } from './src/workshop/node-lock'
 export { hasExactWorkshopCoverFile, validateWorkshopCoverPixels } from './src/workshop/node-cover'
 export { createWorkshopCoverThumbnail, validateWorkshopCoverThumbnail } from './src/workshop/node-cover-thumbnail'
 
