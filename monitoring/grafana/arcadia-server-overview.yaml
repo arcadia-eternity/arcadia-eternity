@@ -1,0 +1,587 @@
+apiVersion: dashboard.grafana.app/v2
+kind: Dashboard
+metadata:
+  name: arcadia-server-overview
+  annotations:
+    grafana.app/folder: arcadia
+spec:
+  title: Arcadia Server Overview
+  description: HTTP traffic, battle activity, and process health for the Arcadia Eternity server.
+  tags:
+    - arcadia
+    - server
+  editable: true
+  cursorSync: Off
+  liveNow: false
+  preload: false
+  annotations: []
+  links: []
+  variables: []
+  timeSettings:
+    from: now-6h
+    to: now
+    timezone: browser
+    autoRefresh: 1m
+    autoRefreshIntervals:
+      - 30s
+      - 1m
+      - 5m
+      - 15m
+  elements:
+    panel-rooms:
+      kind: Panel
+      spec:
+        id: 1
+        title: Rooms
+        description: Current rooms held by the server.
+        data:
+          kind: QueryGroup
+          spec:
+            queries:
+              - kind: PanelQuery
+                spec:
+                  refId: A
+                  hidden: false
+                  query:
+                    datasource:
+                      name: grafanacloud-prom
+                    group: prometheus
+                    kind: DataQuery
+                    version: v0
+                    spec:
+                      expr: arcadia_rooms
+                      instant: false
+                      range: true
+            queryOptions: {}
+            transformations: []
+        links: []
+        vizConfig:
+          kind: VizConfig
+          group: stat
+          version: 10.1.0
+          spec:
+            fieldConfig:
+              defaults:
+                unit: short
+                noValue: '0'
+                color:
+                  mode: thresholds
+                thresholds:
+                  mode: absolute
+                  steps:
+                    - color: green
+                      value: null
+                    - color: red
+                      value: 100
+              overrides: []
+            options:
+              colorMode: value
+              graphMode: area
+              reduceOptions:
+                calcs:
+                  - lastNotNull
+                fields: ''
+                values: false
+    panel-online-players:
+      kind: Panel
+      spec:
+        id: 2
+        title: Online players
+        description: Current connected players.
+        data:
+          kind: QueryGroup
+          spec:
+            queries:
+              - kind: PanelQuery
+                spec:
+                  refId: A
+                  hidden: false
+                  query:
+                    datasource:
+                      name: grafanacloud-prom
+                    group: prometheus
+                    kind: DataQuery
+                    version: v0
+                    spec:
+                      expr: arcadia_online_players
+                      instant: false
+                      range: true
+            queryOptions: {}
+            transformations: []
+        links: []
+        vizConfig:
+          kind: VizConfig
+          group: stat
+          version: 10.1.0
+          spec:
+            fieldConfig:
+              defaults:
+                unit: short
+                color:
+                  mode: fixed
+                  fixedColor: blue
+              overrides: []
+            options:
+              colorMode: value
+              graphMode: area
+              reduceOptions:
+                calcs:
+                  - lastNotNull
+                fields: ''
+                values: false
+    panel-active-battles:
+      kind: Panel
+      spec:
+        id: 3
+        title: Active battles
+        description: Current active battles.
+        data:
+          kind: QueryGroup
+          spec:
+            queries:
+              - kind: PanelQuery
+                spec:
+                  refId: A
+                  hidden: false
+                  query:
+                    datasource:
+                      name: grafanacloud-prom
+                    group: prometheus
+                    kind: DataQuery
+                    version: v0
+                    spec:
+                      expr: arcadia_active_battles
+                      instant: false
+                      range: true
+            queryOptions: {}
+            transformations: []
+        links: []
+        vizConfig:
+          kind: VizConfig
+          group: stat
+          version: 10.1.0
+          spec:
+            fieldConfig:
+              defaults:
+                unit: short
+                color:
+                  mode: fixed
+                  fixedColor: purple
+              overrides: []
+            options:
+              colorMode: value
+              graphMode: area
+              reduceOptions:
+                calcs:
+                  - lastNotNull
+                fields: ''
+                values: false
+    panel-queued-battles:
+      kind: Panel
+      spec:
+        id: 4
+        title: Queued battles
+        description: Current battles waiting for a worker.
+        data:
+          kind: QueryGroup
+          spec:
+            queries:
+              - kind: PanelQuery
+                spec:
+                  refId: A
+                  hidden: false
+                  query:
+                    datasource:
+                      name: grafanacloud-prom
+                    group: prometheus
+                    kind: DataQuery
+                    version: v0
+                    spec:
+                      expr: arcadia_queued_battles
+                      instant: false
+                      range: true
+            queryOptions: {}
+            transformations: []
+        links: []
+        vizConfig:
+          kind: VizConfig
+          group: stat
+          version: 10.1.0
+          spec:
+            fieldConfig:
+              defaults:
+                unit: short
+                color:
+                  mode: fixed
+                  fixedColor: orange
+              overrides: []
+            options:
+              colorMode: value
+              graphMode: area
+              reduceOptions:
+                calcs:
+                  - lastNotNull
+                fields: ''
+                values: false
+    panel-request-rate:
+      kind: Panel
+      spec:
+        id: 5
+        title: HTTP request rate
+        description: Requests per second by route and status code.
+        data:
+          kind: QueryGroup
+          spec:
+            queries:
+              - kind: PanelQuery
+                spec:
+                  refId: A
+                  hidden: false
+                  query:
+                    datasource:
+                      name: grafanacloud-prom
+                    group: prometheus
+                    kind: DataQuery
+                    version: v0
+                    spec:
+                      expr: sum by (http_route, http_response_status_code) (rate(arcadia_http_server_requests_total[5m]))
+                      legendFormat: '{{http_route}} {{http_response_status_code}}'
+                      instant: false
+                      range: true
+            queryOptions: {}
+            transformations: []
+        links: []
+        vizConfig:
+          kind: VizConfig
+          group: timeseries
+          version: 10.1.0
+          spec:
+            fieldConfig:
+              defaults:
+                unit: reqps
+                custom:
+                  drawStyle: line
+                  lineWidth: 2
+              overrides: []
+            options: {}
+    panel-server-errors:
+      kind: Panel
+      spec:
+        id: 6
+        title: HTTP 5xx requests (5m)
+        description: Number of server errors in the last 5 minutes.
+        data:
+          kind: QueryGroup
+          spec:
+            queries:
+              - kind: PanelQuery
+                spec:
+                  refId: A
+                  hidden: false
+                  query:
+                    datasource:
+                      name: grafanacloud-prom
+                    group: prometheus
+                    kind: DataQuery
+                    version: v0
+                    spec:
+                      expr: sum(increase(arcadia_http_server_requests_total{http_response_status_code=~"5.."}[5m])) or vector(0)
+                      instant: false
+                      range: true
+            queryOptions: {}
+            transformations: []
+        links: []
+        vizConfig:
+          kind: VizConfig
+          group: stat
+          version: 10.1.0
+          spec:
+            fieldConfig:
+              defaults:
+                unit: short
+                color:
+                  mode: thresholds
+                thresholds:
+                  mode: absolute
+                  steps:
+                    - color: green
+                      value: null
+                    - color: red
+                      value: 1
+              overrides: []
+            options:
+              colorMode: value
+              graphMode: none
+              reduceOptions:
+                calcs:
+                  - lastNotNull
+                fields: ''
+                values: false
+    panel-latency:
+      kind: Panel
+      spec:
+        id: 7
+        title: HTTP latency
+        description: 50th and 95th percentile request duration.
+        data:
+          kind: QueryGroup
+          spec:
+            queries:
+              - kind: PanelQuery
+                spec:
+                  refId: A
+                  hidden: false
+                  query:
+                    datasource:
+                      name: grafanacloud-prom
+                    group: prometheus
+                    kind: DataQuery
+                    version: v0
+                    spec:
+                      expr: histogram_quantile(0.50, sum by (le) (rate(arcadia_http_server_request_duration_seconds_bucket[5m])))
+                      legendFormat: p50
+                      instant: false
+                      range: true
+              - kind: PanelQuery
+                spec:
+                  refId: B
+                  hidden: false
+                  query:
+                    datasource:
+                      name: grafanacloud-prom
+                    group: prometheus
+                    kind: DataQuery
+                    version: v0
+                    spec:
+                      expr: histogram_quantile(0.95, sum by (le) (rate(arcadia_http_server_request_duration_seconds_bucket[5m])))
+                      legendFormat: p95
+                      instant: false
+                      range: true
+            queryOptions: {}
+            transformations: []
+        links: []
+        vizConfig:
+          kind: VizConfig
+          group: timeseries
+          version: 10.1.0
+          spec:
+            fieldConfig:
+              defaults:
+                unit: s
+                custom:
+                  drawStyle: line
+                  lineWidth: 2
+              overrides: []
+            options: {}
+    panel-process-memory:
+      kind: Panel
+      spec:
+        id: 8
+        title: Process memory
+        description: Resident memory and JavaScript heap in use.
+        data:
+          kind: QueryGroup
+          spec:
+            queries:
+              - kind: PanelQuery
+                spec:
+                  refId: A
+                  hidden: false
+                  query:
+                    datasource:
+                      name: grafanacloud-prom
+                    group: prometheus
+                    kind: DataQuery
+                    version: v0
+                    spec:
+                      expr: arcadia_process_resident_memory_bytes
+                      legendFormat: Resident memory
+                      instant: false
+                      range: true
+              - kind: PanelQuery
+                spec:
+                  refId: B
+                  hidden: false
+                  query:
+                    datasource:
+                      name: grafanacloud-prom
+                    group: prometheus
+                    kind: DataQuery
+                    version: v0
+                    spec:
+                      expr: arcadia_process_heap_used_bytes
+                      legendFormat: Heap used
+                      instant: false
+                      range: true
+            queryOptions: {}
+            transformations: []
+        links: []
+        vizConfig:
+          kind: VizConfig
+          group: timeseries
+          version: 10.1.0
+          spec:
+            fieldConfig:
+              defaults:
+                unit: bytes
+                custom:
+                  drawStyle: line
+                  lineWidth: 2
+              overrides: []
+            options: {}
+    panel-uptime:
+      kind: Panel
+      spec:
+        id: 9
+        title: Process uptime
+        description: Time since the server process started.
+        data:
+          kind: QueryGroup
+          spec:
+            queries:
+              - kind: PanelQuery
+                spec:
+                  refId: A
+                  hidden: false
+                  query:
+                    datasource:
+                      name: grafanacloud-prom
+                    group: prometheus
+                    kind: DataQuery
+                    version: v0
+                    spec:
+                      expr: arcadia_process_uptime_seconds
+                      instant: false
+                      range: true
+            queryOptions: {}
+            transformations: []
+        links: []
+        vizConfig:
+          kind: VizConfig
+          group: stat
+          version: 10.1.0
+          spec:
+            fieldConfig:
+              defaults:
+                unit: s
+                color:
+                  mode: fixed
+                  fixedColor: blue
+              overrides: []
+            options:
+              colorMode: value
+              graphMode: area
+              reduceOptions:
+                calcs:
+                  - lastNotNull
+                fields: ''
+                values: false
+  layout:
+    kind: RowsLayout
+    spec:
+      rows:
+        - kind: RowsLayoutRow
+          spec:
+            title: Server state
+            collapse: false
+            layout:
+              kind: GridLayout
+              spec:
+                items:
+                  - kind: GridLayoutItem
+                    spec:
+                      element:
+                        kind: ElementReference
+                        name: panel-rooms
+                      x: 0
+                      y: 0
+                      width: 6
+                      height: 6
+                  - kind: GridLayoutItem
+                    spec:
+                      element:
+                        kind: ElementReference
+                        name: panel-online-players
+                      x: 6
+                      y: 0
+                      width: 6
+                      height: 6
+                  - kind: GridLayoutItem
+                    spec:
+                      element:
+                        kind: ElementReference
+                        name: panel-active-battles
+                      x: 12
+                      y: 0
+                      width: 6
+                      height: 6
+                  - kind: GridLayoutItem
+                    spec:
+                      element:
+                        kind: ElementReference
+                        name: panel-queued-battles
+                      x: 18
+                      y: 0
+                      width: 6
+                      height: 6
+        - kind: RowsLayoutRow
+          spec:
+            title: HTTP service
+            collapse: false
+            layout:
+              kind: GridLayout
+              spec:
+                items:
+                  - kind: GridLayoutItem
+                    spec:
+                      element:
+                        kind: ElementReference
+                        name: panel-request-rate
+                      x: 0
+                      y: 0
+                      width: 12
+                      height: 10
+                  - kind: GridLayoutItem
+                    spec:
+                      element:
+                        kind: ElementReference
+                        name: panel-server-errors
+                      x: 12
+                      y: 0
+                      width: 12
+                      height: 10
+                  - kind: GridLayoutItem
+                    spec:
+                      element:
+                        kind: ElementReference
+                        name: panel-latency
+                      x: 0
+                      y: 10
+                      width: 12
+                      height: 10
+                  - kind: GridLayoutItem
+                    spec:
+                      element:
+                        kind: ElementReference
+                        name: panel-uptime
+                      x: 12
+                      y: 10
+                      width: 12
+                      height: 10
+        - kind: RowsLayoutRow
+          spec:
+            title: Process resources
+            collapse: false
+            layout:
+              kind: GridLayout
+              spec:
+                items:
+                  - kind: GridLayoutItem
+                    spec:
+                      element:
+                        kind: ElementReference
+                        name: panel-process-memory
+                      x: 0
+                      y: 0
+                      width: 24
+                      height: 10
