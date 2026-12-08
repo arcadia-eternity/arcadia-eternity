@@ -29,7 +29,7 @@
         },
         "secondGenerationNatures": "species",
         "enhancement": {
-          "mode": "active",
+          "mode": "forbidden",
           "minLevel": 100,
           "defaultBranches": [
             "divine",
