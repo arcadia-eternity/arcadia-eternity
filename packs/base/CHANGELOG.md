@@ -1,5 +1,12 @@
 # Changelog
 
+## [6.5.2](https://github.com/arcadia-eternity/arcadia-eternity/compare/data-pack-base-v6.5.1...data-pack-base-v6.5.2) (2026-12-08)
+
+
+### 🐛 Bug Fixes
+
+* **environment:** disable enhancement in 120 rules ([eda18c6](https://github.com/arcadia-eternity/arcadia-eternity/commit/eda18c6879342583cfa62c10075a3a54ca4fdff0))
+
 ## [6.5.1](https://github.com/arcadia-eternity/arcadia-eternity/compare/data-pack-base-v6.5.0...data-pack-base-v6.5.1) (2026-12-06)
 
 
