@@ -26,7 +26,7 @@ import {
   type BrowserEnvironmentInfo,
 } from '@/services/browserWorkshopLibrary'
 import { captureBrowserRoomEnvironment } from '@/services/browserRoomEnvironment'
-import { openInstaller } from '@/features/workshop/installNavigation'
+import { prepareBrowserWorkshopRoom } from '@/features/workshop/workshopSource'
 import { getDesktopApi } from '@/utils/env'
 import { attachRoomSkins } from '@/services/localContent'
 
@@ -332,7 +332,7 @@ function acquireRoom() {
               signal,
             )
           : (
-              await openInstaller({
+              await prepareBrowserWorkshopRoom({
                 reference: JSON.parse(JSON.stringify(expected)),
                 workshop: pins,
                 workshopLock: props.share?.workshopLock,

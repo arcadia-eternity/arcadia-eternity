@@ -27,7 +27,8 @@ import {
 } from '@arcadia-eternity/pack-loader/browser-install'
 import { roomWorkshopLock } from '@arcadia-eternity/pack-loader/workshop'
 import { captureBrowserRoomEnvironment } from '@/services/browserRoomEnvironment'
-import type { RoomWorkshopRequest, BrowserEditRequest } from './installNavigation'
+import type { PersonalEnvironmentReference, RoomEnvironmentShare } from '@arcadia-eternity/protocol'
+import type { ManagedEnvironmentDocument } from '@/types/management'
 import type { IndependentEnvironmentRules } from '@arcadia-eternity/const'
 import type { PackageEnvironmentTarget } from '../content/packageTarget'
 import {
@@ -47,6 +48,18 @@ import { captureBrowserSkins } from './skinMaterial'
 import { capturePackageResource } from './packageArchive'
 import { validateEnvironmentContent } from '@/services/serverContentValidation'
 import { baseName, withBrowserPackages, type BrowserInstallation } from './browserPackages'
+
+export interface BrowserEditRequest {
+  document: ManagedEnvironmentDocument
+  expectedRevision: string | null
+  copyFrom?: { id: string; revision: string }
+}
+
+export interface RoomWorkshopRequest {
+  workshopLock?: string
+  workshop: NonNullable<RoomEnvironmentShare['workshop']>
+  reference: PersonalEnvironmentReference
+}
 
 async function readInstallInputs(id: string, revision: string) {
   const { info, material } = await readBrowserInstallation(id)

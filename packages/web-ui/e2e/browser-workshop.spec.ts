@@ -125,7 +125,6 @@ test('installs an npm environment atomically, then plays it after reload without
   const catalog = await (await page.request.get('/environment/catalog.json')).json()
   const hostVersion: string = catalog.packages.find((pkg: { name: string }) => pkg.name === base).version
   const hostProject = { ...project, kind: 'package', id: 'demo.base', name: base, title: '基础内容' }
-  let cancelFirst = true
   let valid = false
   let registryOffline = false
   await prepareLocalBattle(page)
@@ -159,10 +158,7 @@ test('installs an npm environment atomically, then plays it after reload without
           dist: { tarball: tarball.replace(version, nextVersion), integrity: sri(nextArchive) },
         },
       })
-    if (url === tarball) {
-      if (cancelFirst) return
-      return route.fulfill({ body: archive })
-    }
+    if (url === tarball) return route.fulfill({ body: archive })
     if (url.endsWith('/' + version))
       return route.fulfill({
         json: { name, version, dist: { tarball, integrity: valid ? integrity : 'sha512-invalid' } },
@@ -177,27 +173,10 @@ test('installs an npm environment atomically, then plays it after reload without
     if (frame === page.mainFrame()) workshopNavigations.push(frame.url())
   })
   const install = page.getByRole('button', { name: '安装到此浏览器', exact: true })
-  // Browsers may block a popup or open it in a new tab. Neither should navigate the workshop.
+  // The workshop can install even when the browser blocks new windows.
   await page.evaluate(() => {
-    const original = window.open
-    window.open = () => {
-      window.open = original
-      return null
-    }
+    window.open = () => null
   })
-  await install.click()
-  await expect(page.getByRole('alert').filter({ hasText: '允许此站点打开弹出窗口' })).toBeVisible()
-
-  const openPopup = async () => {
-    const [popup] = await Promise.all([context.waitForEvent('page'), install.click()])
-    await popup.waitForURL(/workshop-install/)
-    return popup
-  }
-  const canceled = await openPopup()
-  await expect(canceled.getByRole('status').first()).toContainText('浏览器杯赛')
-  await canceled.close()
-  cancelFirst = false
-  await expect(page.getByRole('alert').filter({ hasText: '安装窗口已关闭' })).toBeVisible()
 
   await install.click()
   await expect(page.getByRole('alert').filter({ hasText: 'npm 归档校验失败' })).toBeVisible()
@@ -208,31 +187,29 @@ test('installs an npm environment atomically, then plays it after reload without
     })
   expect(await installed()).toHaveLength(0)
   valid = true
-  const popup = await openPopup()
-  expect(await popup.evaluate(() => window.crossOriginIsolated)).toBe(false)
+  await install.click()
   await expect(page).toHaveURL(/\/workshop$/)
   const battle = page.getByRole('button', { name: '本地对战', exact: true })
   const failure = page.getByRole('alert').filter({ hasNotText: 'npm 归档校验失败' })
   // Let the installer's own three-minute timeout reach the workshop as an actionable error.
   await battle.or(failure).first().waitFor({ state: 'visible', timeout: 190_000 })
   if (await failure.count()) throw new Error(await failure.first().innerText())
-  await expect.poll(() => popup.isClosed()).toBe(true)
   expect(workshopNavigations).toEqual([])
   await expect(page.getByText('浏览器杯赛 1.0.0 已安装到此浏览器', { exact: true })).toBeVisible()
   const [recipe] = await installed()
-  // Rebuild this exact room in the installer without adding another library entry.
+  // Rebuild this exact room from its workshop pins without adding another library entry.
   const rebuilt = await page.evaluate(async (id: string) => {
     const library = '/src/services/browserWorkshopLibrary.ts'
     const capture = '/src/services/browserRoomEnvironment.ts'
-    const navigation = '/src/features/workshop/installNavigation.ts'
+    const workshopSource = '/src/features/workshop/workshopSource.ts'
     const personal = '/src/services/personalEnvironment.ts'
     const { info, material } = await (await import(library)).readBrowserInstallation(id)
     const { bundle, share } = await (await import(capture)).captureBrowserRoomEnvironment(info, material)
     const prepared = await (await import(personal)).parsePersonalEnvironmentBundle(bundle)
     try {
       const { bundle: downloaded } = await (
-        await import(navigation)
-      ).openInstaller({
+        await import(workshopSource)
+      ).prepareBrowserWorkshopRoom({
         reference: prepared.reference,
         workshop: share.workshop,
         workshopLock: share.workshopLock,
@@ -732,16 +709,15 @@ test('prepares an unlocked npm workshop environment through UPM in a browser wor
   const install = () =>
     page.evaluate(
       async ({ project, version }) => {
-        const navigation = '/src/features/workshop/installNavigation.ts'
-        return (await import(navigation)).openInstaller({
+        const workshopSource = '/src/features/workshop/workshopSource.ts'
+        return (await import(workshopSource)).installSelectedBrowserProject({
           input: { action: 'install', name: project.name, version },
           project,
         })
       },
       { project, version },
     )
-  const [popup, first] = await Promise.all([context.waitForEvent('page'), install()])
-  await expect.poll(() => popup.isClosed()).toBe(true)
+  const first = await install()
   const installed = await page.evaluate(async (id: string) => {
     const path = '/src/services/browserWorkshopLibrary.ts'
     const { info, material } = await (await import(path)).readBrowserInstallation(id)
@@ -773,15 +749,15 @@ test('prepares an unlocked npm workshop environment through UPM in a browser wor
   const rebuilt = await page.evaluate(async (id: string) => {
     const library = '/src/services/browserWorkshopLibrary.ts'
     const capture = '/src/services/browserRoomEnvironment.ts'
-    const installer = '/src/features/workshop/installNavigation.ts'
+    const workshopSource = '/src/features/workshop/workshopSource.ts'
     const personal = '/src/services/personalEnvironment.ts'
     const { info, material } = await (await import(library)).readBrowserInstallation(id)
     const { bundle, share } = await (await import(capture)).captureBrowserRoomEnvironment(info, material)
     const prepared = await (await import(personal)).parsePersonalEnvironmentBundle(bundle)
     try {
       const { bundle: restored } = await (
-        await import(installer)
-      ).openInstaller({
+        await import(workshopSource)
+      ).prepareBrowserWorkshopRoom({
         reference: prepared.reference,
         workshop: share.workshop,
         workshopLock: share.workshopLock,
@@ -874,11 +850,11 @@ test('installs a GitHub workshop package and saves its commit in the npm lock', 
   await page.goto('/workshop')
   const pin = await page.evaluate(
     async ({ project, version }) => {
-      const navigation = '/src/features/workshop/installNavigation.ts'
+      const workshopSource = '/src/features/workshop/workshopSource.ts'
       const library = '/src/services/browserWorkshopLibrary.ts'
       const result = await (
-        await import(navigation)
-      ).openInstaller({
+        await import(workshopSource)
+      ).installSelectedBrowserProject({
         input: { action: 'install', name: project.name, version },
         project,
         destination: { id: 'github-fixture', name: project.title, revision: null },

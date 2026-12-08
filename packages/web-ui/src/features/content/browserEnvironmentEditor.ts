@@ -19,7 +19,7 @@ import {
   readPreparedWebCatalog,
   readPreparedWebRuntime,
 } from '@/services/preparedWebEnvironment'
-import { openInstaller } from '../workshop/installNavigation'
+import { applyBrowserPackageEdit } from '../workshop/workshopSource'
 
 const baseName = '@arcadia-eternity/data-pack-base'
 type Builtin = NonNullable<Awaited<ReturnType<typeof readPreparedWebCatalog>>['builtins']>[number]
@@ -116,12 +116,11 @@ export async function saveBrowserWorkspaceDocument(
   }
   if (Object.hasOwn(document.packages, baseName)) throw new Error('此浏览器使用网页内置的基础包')
   const installed = entry && !('material' in entry) ? entry : undefined
-  // The popup must open during the original save click. Resolve packages and commit the complete graph there.
   if (
     Object.keys(document.packages).length &&
     (!samePackages || (installed && !sameRules && !source?.material?.runtimeIdentity))
   ) {
-    const result = await openInstaller({
+    const result = await applyBrowserPackageEdit({
       document: { ...document, name, id: expectedRevision === null ? document.id : id },
       expectedRevision,
       ...(expectedRevision === null &&

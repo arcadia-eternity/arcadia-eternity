@@ -23,9 +23,6 @@ export function mountPairedWebsite(app: Express, directory: string, autoConnect 
     res.setHeader('Content-Security-Policy', "frame-src 'none'")
     next()
   })
-  app.get(['/workshop-install.html', '/workshop-install'], (_req, res) => {
-    res.sendFile('workshop-install.html', { root, cacheControl: false, lastModified: false })
-  })
   app.get('/arcadia-client.json', (_req, res) =>
     res.set('Cache-Control', 'no-store').json({ schemaVersion: 1, backendOrigin: '/', autoConnect }),
   )

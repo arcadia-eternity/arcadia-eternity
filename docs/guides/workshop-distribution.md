@@ -69,7 +69,7 @@ GitHub Release 附件等 HTTPS `.tgz` 地址也可作为依赖写法，锁文件
 
 网页支持公开 npm 包、允许跨域读取的 HTTPS 归档、环境包内的 `file:candidates/*.tgz` 和公开 GitHub 发行。GitHub 发行按标签解析到提交，锁文件记录提交。安装期间只读取发行资料和预构建文件，生命周期脚本和作者模块均不执行。准备完成后，玩法、预构建 Effect 和包内媒体一起写入 IndexedDB。本地对战由 Battle Worker 加载已保存的 Effect。
 
-安装在同源窗口 `workshop-install.html` 中运行。网页需要 HTTPS，开发可用 localhost。安装结果会回到原工坊页，安装窗口随后关闭。
+网页安装需要 HTTPS，开发可用 localhost。
 
 ## 提交收录申请
 

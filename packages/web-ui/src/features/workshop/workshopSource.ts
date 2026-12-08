@@ -1,4 +1,5 @@
-import { openInstaller, type BrowserEditRequest, type BrowserInstallRequest } from './installNavigation'
+import type { BrowserEditRequest, RoomWorkshopRequest } from './browserInstall'
+import type { PackageEnvironmentTarget } from '../content/packageTarget'
 import { listBrowserEnvironments } from '@/services/browserWorkshopLibrary'
 import { hasPreparedWebEnvironment } from '@/services/preparedWebEnvironment'
 import {
@@ -10,6 +11,7 @@ import {
   jsdelivrGitVersionLister,
   npmVersionLister,
   workshopVersionLister,
+  type WorkshopProject,
   type WorkshopCache,
   type WorkshopCacheStore,
   type WorkshopVersion,
@@ -52,6 +54,12 @@ export function workshopError(error: unknown) {
   return messages[code] ?? (typeof detail?.message === 'string' && detail.message ? detail.message : '工坊操作失败')
 }
 
+interface BrowserInstallRequest {
+  input: Extract<WorkshopRequest, { action: 'install' }>
+  destination?: PackageEnvironmentTarget
+  project: WorkshopProject
+}
+
 export interface WorkshopSource {
   installTarget: 'browser' | 'desktop'
   canInstall: boolean
@@ -66,7 +74,7 @@ export interface WorkshopSource {
   removeRegistry(registry: string): Promise<void>
   install(
     input: Extract<WorkshopRequest, { action: 'install' }>,
-    destination?: BrowserInstallRequest['destination'],
+    destination?: PackageEnvironmentTarget,
   ): Promise<WorkshopInstallResult | { browserEnvironmentId: string }>
   updateOfficial?(version: string): Promise<{ packageId: string }>
 }
@@ -118,7 +126,7 @@ export function browserCacheStore(storage: Storage = window.localStorage): Works
   }
 }
 
-export function browserClient() {
+function browserClient() {
   return new WorkshopClient({
     sites: OFFICIAL_WORKSHOP_SITES,
     registry: 'official',
@@ -127,7 +135,7 @@ export function browserClient() {
 }
 
 export async function installSelectedBrowserProject({ project, input, destination }: BrowserInstallRequest) {
-  const view = await browserClient().refresh()
+  const view = await refreshBrowserInstallIndex()
   const target = resolveWorkshopTarget(view, input.name, input.version)
   if (
     project.id !== target.project.id ||
@@ -140,9 +148,20 @@ export async function installSelectedBrowserProject({ project, input, destinatio
 }
 
 export async function applyBrowserPackageEdit(request: BrowserEditRequest) {
-  const view = await browserClient().refresh()
+  const view = await refreshBrowserInstallIndex()
   const { rebuildBrowserProject } = await import('./browserInstall')
   return rebuildBrowserProject(view, request)
+}
+
+export async function prepareBrowserWorkshopRoom(request: RoomWorkshopRequest) {
+  const view = await refreshBrowserInstallIndex()
+  const { prepareRoomWorkshop } = await import('./browserInstall')
+  return prepareRoomWorkshop(view, request)
+}
+
+function refreshBrowserInstallIndex() {
+  if (!window.isSecureContext) throw new Error('网页工坊安装需要 HTTPS 或 localhost。')
+  return browserClient().refresh()
 }
 
 function browserSource(): WorkshopSource {
@@ -200,7 +219,7 @@ function browserSource(): WorkshopSource {
     async install(input, destination) {
       const selected = current?.index.projects.find(project => project.name === input.name)
       if (!selected) throw new Error('WORKSHOP_PROJECT_UNKNOWN')
-      return openInstaller({ project: selected, input, destination })
+      return installSelectedBrowserProject({ project: selected, input, destination })
     },
   }
 }

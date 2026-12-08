@@ -94,12 +94,6 @@ export default defineConfig(async ({ mode }): Promise<UserConfig> => {
       exclude: ['seer2-pet-animator', 'wasm-webp'],
     },
     build: {
-      rolldownOptions: {
-        input: {
-          main: path.resolve(configDir, 'index.html'),
-          workshopInstaller: path.resolve(configDir, 'workshop-install.html'),
-        },
-      },
       assetsInlineLimit: (filePath, content) => {
         // 对于SWF文件，永远不内联
         if (filePath.endsWith('.swf')) {
