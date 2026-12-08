@@ -61,8 +61,9 @@ it('serves config and deep links while missing service/resource paths remain err
   }
   for (const path of ['/workshop-install', '/workshop-install.html']) {
     const response = await fetch(base + path)
-    expect(response.headers.get('cross-origin-opener-policy')).toBe('same-origin')
-    expect(response.headers.get('cross-origin-embedder-policy')).toBe('credentialless')
+    expect(response.headers.get('cross-origin-opener-policy')).toBeNull()
+    expect(response.headers.get('cross-origin-embedder-policy')).toBeNull()
+    expect(response.headers.get('content-security-policy')).toBe("frame-src 'none'")
     expect(await response.text()).toContain('installer')
   }
   for (const path of [

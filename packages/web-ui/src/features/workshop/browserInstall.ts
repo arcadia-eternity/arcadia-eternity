@@ -386,5 +386,6 @@ export async function prepareRoomWorkshop(view: WorkshopView, request: RoomWorks
     targets.filter(item => item !== seed),
     request.workshopLock ? roomWorkshopLock(request.workshopLock, view) : undefined,
     true,
+    new Map(workshop.map(({ name, resolved }) => [name, resolved])),
   )
 }

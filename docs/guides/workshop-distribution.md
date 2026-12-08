@@ -65,22 +65,11 @@ GitHub Release 附件等 HTTPS `.tgz` 地址也可作为依赖写法，锁文件
 
 桌面工坊和资源库从本地客户端的可编辑环境中选择目标，也可新建环境。要安装到连接的服务器，管理员在「环境」的服务器环境库中选择「安装到服务器」，确认目标服务器、项目和发行版本。内容包可加入指定的未发布环境，或随新环境一起创建。环境发行包在服务器上按配方创建独立环境。准备好的环境可由管理员另行发布。连接旧版服务器时，内容包只能加入服务器上已有的可编辑环境。
 
-点击安装时，网页按需下载 npm 工具包，在临时 WebContainer 内运行与桌面端相同版本的 npm。环境发行包附带 `npm-shrinkwrap.json` 或 `package-lock.json` 时使用 `npm ci`，缺少锁文件时使用 `npm install`。npm 处理间接依赖、peer、可选依赖、去重和嵌套版本。普通依赖可同时安装多个版本；同一个 Arcadia 内容包、项目 ID 或命名空间在一个对战环境中只能注册一次。官方基础包使用网页自带的版本，须满足发行声明。
+网页按 `npm-shrinkwrap.json`、`package-lock.json` 的顺序读取环境发行包的 npm 锁。安装器按锁定的包版本、来源和 `node_modules` 位置重放，并校验归档完整性。遇到无锁依赖时，浏览器在 Worker 中用 UPM 解析，校验依赖布局后将结果保存为 npm 格式的锁，供环境编辑和房间重建使用。普通依赖可以有多个版本，Arcadia 内容包、项目 ID 或命名空间在同一对战环境中各只能注册一次。官方基础包使用网页内置版本，须满足发行声明。
 
-公开 npm 包、HTTPS 归档、环境包内的 `file:candidates/*.tgz` 和公开 HTTPS Git 依赖均可进入解析。WebContainer 内通过 isomorphic-git 向 npm 提供 Git 引用和检出能力；npm 选择满足 `#semver:` 的发行标签，并把提交写入锁文件。需要 SSH 凭据、Git 子模块或安装时源码构建的项目请使用相应的创作工具生成可移植发行包。
+网页支持公开 npm 包、允许跨域读取的 HTTPS 归档、环境包内的 `file:candidates/*.tgz` 和公开 GitHub 发行。GitHub 发行按标签解析到提交，锁文件记录提交。安装期间只读取发行资料和预构建文件，生命周期脚本和作者模块均不执行。准备完成后，玩法、预构建 Effect 和包内媒体一起写入 IndexedDB。本地对战由 Battle Worker 加载已保存的 Effect。
 
-安装时禁用 npm 生命周期脚本和扩展。工坊检查索引来源、撤销记录、实际安装树和内容文件，准备完成后将玩法、预构建 Effect 和包内媒体一起写入 IndexedDB。之后启动本地对战时，由 Battle Worker 加载已保存的 Effect。
-
-点击安装后，浏览器打开同源的独立安装窗口 `workshop-install.html`。原工坊页保留所选项目并显示安装结果，结束时安装窗口自动关闭。浏览器拦截弹窗时可允许本站弹窗后重试。安装页需要 HTTPS（开发可用 localhost），并能连接 StackBlitz。它的 HTML 响应需要以下响应头。游戏主页、工坊列表、登录、对战和素材继续使用各自的策略。
-
-```http
-Cross-Origin-Opener-Policy: same-origin
-Cross-Origin-Embedder-Policy: credentialless
-```
-
-Cloudflare Pages 和 Workers Static Assets 的静态部署可直接使用构建目录中的 `_headers`。规则同时匹配 `/workshop-install.html` 和 Pages 规范化后的 `/workshop-install`。若站点挂在 `/game/`，请给两个规则加上 `/game` 前缀。使用 Pages Functions、SSR 或自定义 Worker 返回安装页时，须在该响应上设置这两个头，或让静态资源服务直接处理该路径。若另外配置了站点 CSP，安装页的 `frame-src` 需要允许 `https://stackblitz.com/headless`。可在浏览器开发者工具中检查，安装页的 `crossOriginIsolated` 应为 `true`，普通游戏页应为 `false`。[Pages 响应头](https://developers.cloudflare.com/pages/configuration/headers/) · [Pages 路径规则](https://developers.cloudflare.com/pages/configuration/serving-pages/) · [Workers Static Assets 响应头](https://developers.cloudflare.com/workers/static-assets/headers/) · [WebContainer 部署配置](https://webcontainers.io/guides/configuring-headers)
-
-商业营利生产部署需要取得 WebContainer API 授权。[WebContainer 授权说明](https://webcontainers.io/enterprise)
+安装在同源窗口 `workshop-install.html` 中运行。网页需要 HTTPS，开发可用 localhost。安装结果会回到原工坊页，安装窗口随后关闭。
 
 ## 提交收录申请
 

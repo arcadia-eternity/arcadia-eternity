@@ -53,7 +53,7 @@ export async function openInstaller(request: InstallerRequest): Promise<Result |
       throw new Error('请允许此站点打开弹出窗口，然后重新安装。')
     }
     await receive<'ready'>(channel, 30_000)
-    // COOP severs the popup handle. Closing the window releases its exclusive lock.
+    // Closing the installer releases its exclusive lock.
     const closed = navigator.locks.request(channel.name, () => {
       throw new Error('安装窗口已关闭，可重新安装。')
     })

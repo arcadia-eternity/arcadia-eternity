@@ -34,11 +34,15 @@ export async function fetchRegistryArchive(
   )
     throw new Error('npm 发行信息无效：' + name)
   const compressed = new Uint8Array(await download(tarball, compressedLimit))
-  const hash = new Uint8Array(await crypto.subtle.digest('SHA-512', compressed))
-  if ('sha512-' + btoa(String.fromCharCode(...hash)) !== integrity) throw new Error('npm 归档校验失败：' + name)
+  if ((await archiveIntegrity(compressed)) !== integrity) throw new Error('npm 归档校验失败：' + name)
 
   return { compressed, resolved: tarball }
 }
+export async function archiveIntegrity(bytes: Uint8Array<ArrayBuffer>) {
+  const hash = new Uint8Array(await crypto.subtle.digest('SHA-512', bytes))
+  return 'sha512-' + btoa(String.fromCharCode(...hash))
+}
+
 export async function unpackPackageArchive(compressed: Uint8Array<ArrayBuffer>, limit = packageLimit) {
   if (compressed.byteLength > limit) throw Error('工坊归档过大')
   let expanded = 0

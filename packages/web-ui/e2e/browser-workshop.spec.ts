@@ -209,7 +209,7 @@ test('installs an npm environment atomically, then plays it after reload without
   expect(await installed()).toHaveLength(0)
   valid = true
   const popup = await openPopup()
-  expect(await popup.evaluate(() => window.crossOriginIsolated && window.opener === null)).toBe(true)
+  expect(await popup.evaluate(() => window.crossOriginIsolated)).toBe(false)
   await expect(page).toHaveURL(/\/workshop$/)
   const battle = page.getByRole('button', { name: '本地对战', exact: true })
   const failure = page.getByRole('alert').filter({ hasNotText: 'npm 归档校验失败' })
@@ -220,7 +220,7 @@ test('installs an npm environment atomically, then plays it after reload without
   expect(workshopNavigations).toEqual([])
   await expect(page.getByText('浏览器杯赛 1.0.0 已安装到此浏览器', { exact: true })).toBeVisible()
   const [recipe] = await installed()
-  // Rebuild this exact room in the isolated installer without adding another library entry.
+  // Rebuild this exact room in the installer without adding another library entry.
   const rebuilt = await page.evaluate(async (id: string) => {
     const library = '/src/services/browserWorkshopLibrary.ts'
     const capture = '/src/services/browserRoomEnvironment.ts'
@@ -616,4 +616,277 @@ test('scopes optional skin archives to the installed environment after reload', 
     roomScale: 1.2,
     after: [base],
   })
+})
+
+test('prepares an unlocked npm workshop environment through UPM in a browser worker', async ({ page, context }) => {
+  test.setTimeout(120_000)
+  const base = '@arcadia-eternity/data-pack-base'
+  const name = '@demo/upm-cup'
+  const version = '1.0.0'
+  const consumer = 'upm-cup-consumer'
+  const helper = 'upm-cup-helper'
+  const helperArchive = await packageArchive({ name: helper, version })
+  const npm = 'https://registry.npmjs.org/'
+  const tarball = `${npm}${name}/-/upm-cup-${version}.tgz`
+  const helperUrl = `${npm}${helper}/-/${helper}-${version}.tgz`
+  const helperManifest = { name: helper, version, dist: { tarball: helperUrl, integrity: sri(helperArchive) } }
+  const consumerArchive = await packageArchive(
+    {
+      name: consumer,
+      version,
+      license: 'MIT',
+      dependencies: { [helper]: '^1' },
+      peerDependencies: { [base]: '*' },
+      scripts: { postinstall: 'exit 1' },
+      arcadia: { formatVersion: 1, projectId: consumer, namespace: consumer, content: 'content.json' },
+      arcadiaSkins: 'skins.json',
+    },
+    {
+      'content.json': Buffer.from('{}'),
+      'skins.json': Buffer.from(
+        JSON.stringify({
+          name: consumer,
+          version,
+          license: 'MIT',
+          format: 'arcadia.skins.v2',
+          resources: [],
+          skins: [{ id: 'cup', species: 'pet_xiuluosi', name: 'UPM 杯赛外观', scale: 0.75 }],
+        }),
+      ),
+    },
+  )
+  const archive = await packageArchive(
+    {
+      name,
+      version,
+      dependencies: { [base]: '*', [consumer]: 'file:candidates/consumer.tgz' },
+      arcadiaEnvironment: {
+        schemaVersion: 2,
+        id: 'upm-cup',
+        name: 'UPM 杯赛',
+        sources: [],
+        requires: {},
+        rules: { schemaVersion: 1 },
+      },
+    },
+    { 'candidates/consumer.tgz': consumerArchive },
+  )
+  const project = {
+    id: 'demo.upm-cup',
+    kind: 'environment',
+    title: 'UPM 杯赛',
+    name,
+    source: { type: 'npm' },
+    summary: '',
+    authors: ['demo'],
+    tags: [],
+    official: false,
+    featured: false,
+  }
+  await prepareLocalBattle(page)
+  for (const site of OFFICIAL_WORKSHOP_SITES) {
+    await context.route(site + 'index.json', route =>
+      route.fulfill({
+        json: {
+          type: 'index',
+          spec: 2,
+          registry: 'official',
+          generatedAt: '2026-01-01T00:00:00.000Z',
+          projects: [project],
+          revocations: [],
+        },
+      }),
+    )
+    await context.route(site + 'previews.json', route => route.fulfill({ status: 404 }))
+  }
+  let registryOffline = false
+  let helperDownloads = 0
+  await context.route('https://registry.npmjs.org/**', async route => {
+    if (registryOffline) return route.abort()
+    const url = decodeURIComponent(route.request().url())
+    if (url === tarball) return route.fulfill({ body: archive })
+    if (url === npm + name + '/' + version)
+      return route.fulfill({ json: { name, version, dist: { tarball, integrity: sri(archive) } } })
+    if (url === helperUrl) {
+      helperDownloads++
+      return route.fulfill({ body: helperArchive })
+    }
+    if (url === npm + helper + '/' + version) return route.fulfill({ json: helperManifest })
+    if (url === npm + helper)
+      return route.fulfill({
+        json: {
+          name: helper,
+          'dist-tags': { latest: version },
+          versions: { [version]: helperManifest },
+        },
+      })
+    if (url === npm + name) return route.fulfill({ json: { versions: { [version]: {} } } })
+    return route.fulfill({ status: 404 })
+  })
+  const webContainerRequests: string[] = []
+  await context.route(/workshop-runtime[^/]*\.bin\.gz/, route => {
+    webContainerRequests.push(route.request().url())
+    return route.abort()
+  })
+  await page.goto('/workshop')
+  const install = () =>
+    page.evaluate(
+      async ({ project, version }) => {
+        const navigation = '/src/features/workshop/installNavigation.ts'
+        return (await import(navigation)).openInstaller({
+          input: { action: 'install', name: project.name, version },
+          project,
+        })
+      },
+      { project, version },
+    )
+  const [popup, first] = await Promise.all([context.waitForEvent('page'), install()])
+  await expect.poll(() => popup.isClosed()).toBe(true)
+  const installed = await page.evaluate(async (id: string) => {
+    const path = '/src/services/browserWorkshopLibrary.ts'
+    const { info, material } = await (await import(path)).readBrowserInstallation(id)
+    return { packages: info.packages, skins: material.skins, lockfile: JSON.parse(material.lockfile) }
+  }, first.browserEnvironmentId)
+  expect(installed.packages).toEqual(
+    expect.arrayContaining([
+      expect.objectContaining({
+        name: consumer,
+        version,
+        resolved: 'file:candidates/consumer.tgz',
+        projectId: consumer,
+      }),
+      expect.objectContaining({ name: helper, version, resolved: helperUrl }),
+    ]),
+  )
+  expect(installed.lockfile).toMatchObject({
+    lockfileVersion: 3,
+    packages: {
+      ['node_modules/' + consumer]: { resolved: 'file:candidates/consumer.tgz', integrity: sri(consumerArchive) },
+      ['node_modules/' + helper]: { resolved: helperUrl, integrity: sri(helperArchive) },
+    },
+  })
+  expect(installed.skins).toEqual([expect.objectContaining({ name: consumer, version })])
+  expect(webContainerRequests).toEqual([])
+  expect(helperDownloads).toBe(1)
+  const second = await install()
+  expect(helperDownloads).toBe(1)
+  const rebuilt = await page.evaluate(async (id: string) => {
+    const library = '/src/services/browserWorkshopLibrary.ts'
+    const capture = '/src/services/browserRoomEnvironment.ts'
+    const installer = '/src/features/workshop/installNavigation.ts'
+    const personal = '/src/services/personalEnvironment.ts'
+    const { info, material } = await (await import(library)).readBrowserInstallation(id)
+    const { bundle, share } = await (await import(capture)).captureBrowserRoomEnvironment(info, material)
+    const prepared = await (await import(personal)).parsePersonalEnvironmentBundle(bundle)
+    try {
+      const { bundle: restored } = await (
+        await import(installer)
+      ).openInstaller({
+        reference: prepared.reference,
+        workshop: share.workshop,
+        workshopLock: share.workshopLock,
+      })
+      return { same: bundle.descriptor.id === restored.descriptor.id, lock: !!share.workshopLock }
+    } finally {
+      prepared.release()
+    }
+  }, second.browserEnvironmentId)
+  expect(rebuilt).toEqual({ same: true, lock: true })
+  registryOffline = true
+  await page.goto('/local-battle?environment=' + encodeURIComponent(second.browserEnvironmentId))
+  await page.getByRole('button', { name: '开始本地对战', exact: true }).click()
+  await expect(page.getByRole('button', { name: /^气力 ·/ })).toBeEnabled({ timeout: 30_000 })
+})
+
+test('installs a GitHub workshop package and saves its commit in the npm lock', async ({ page, context }) => {
+  const name = 'github-workshop-fixture'
+  const version = '1.0.0'
+  const repository = 'demo/workshop-fixture'
+  const commit = 'a'.repeat(40)
+  const tag = 'b'.repeat(40)
+  const source = `https://github.com/${repository}`
+  const project = {
+    id: 'demo.github-fixture',
+    kind: 'package',
+    title: 'GitHub 工坊包',
+    name,
+    source: { type: 'git', url: source },
+    summary: '',
+    authors: ['demo'],
+    tags: [],
+    official: false,
+    featured: false,
+  }
+  const files = {
+    'package.json': Buffer.from(
+      JSON.stringify({
+        name,
+        version,
+        arcadia: {
+          formatVersion: 1,
+          projectId: name,
+          namespace: name,
+          content: 'content.json',
+        },
+      }),
+    ),
+    'content.json': Buffer.from('{}'),
+  }
+  for (const site of OFFICIAL_WORKSHOP_SITES) {
+    await context.route(site + 'index.json', route =>
+      route.fulfill({
+        json: {
+          type: 'index',
+          spec: 2,
+          registry: 'official',
+          generatedAt: '2026-01-01T00:00:00.000Z',
+          projects: [project],
+          revocations: [],
+        },
+      }),
+    )
+  }
+  const api = `https://api.github.com/repos/${repository}/git/`
+  await context.route(api + 'ref/tags/v' + version, route =>
+    route.fulfill({ json: { object: { type: 'tag', sha: tag } } }),
+  )
+  await context.route(api + 'tags/' + tag, route =>
+    route.fulfill({ json: { object: { type: 'commit', sha: commit } } }),
+  )
+  await context.route(api + 'trees/' + commit + '?recursive=1', route =>
+    route.fulfill({
+      json: {
+        truncated: false,
+        tree: Object.entries(files).map(([path, bytes]) => ({
+          path,
+          type: 'blob',
+          mode: '100644',
+          size: bytes.length,
+          sha: createHash('sha1').update(`blob ${bytes.length}\0`).update(bytes).digest('hex'),
+        })),
+      },
+    }),
+  )
+  for (const [path, body] of Object.entries(files))
+    await context.route(`https://raw.githubusercontent.com/${repository}/${commit}/${path}`, route =>
+      route.fulfill({ body }),
+    )
+  await page.goto('/workshop')
+  const pin = await page.evaluate(
+    async ({ project, version }) => {
+      const navigation = '/src/features/workshop/installNavigation.ts'
+      const library = '/src/services/browserWorkshopLibrary.ts'
+      const result = await (
+        await import(navigation)
+      ).openInstaller({
+        input: { action: 'install', name: project.name, version },
+        project,
+        destination: { id: 'github-fixture', name: project.title, revision: null },
+      })
+      const { material } = await (await import(library)).readBrowserInstallation(result.browserEnvironmentId)
+      return JSON.parse(material.lockfile).packages['node_modules/' + project.name]
+    },
+    { project, version },
+  )
+  expect(pin).toMatchObject({ version, resolved: `git+${source}.git#${commit}` })
 })
