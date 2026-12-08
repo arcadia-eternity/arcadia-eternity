@@ -1,5 +1,13 @@
 # Changelog
 
+## [6.15.0](https://github.com/arcadia-eternity/arcadia-eternity/compare/arcadia-eternity-v6.14.0...arcadia-eternity-v6.15.0) (2026-12-08)
+
+
+### ✨ Features
+
+* **monitoring:** add Grafana server overview dashboard ([af774fe](https://github.com/arcadia-eternity/arcadia-eternity/commit/af774fe5d0a3dc63eedba1c58918ea70b9b98452))
+* **web-ui:** improve matchmaking and training presets ([6b06df5](https://github.com/arcadia-eternity/arcadia-eternity/commit/6b06df5a1a2261984d7db8e19bc51e229cca97a6))
+
 ## [6.14.0](https://github.com/arcadia-eternity/arcadia-eternity/compare/arcadia-eternity-v6.13.1...arcadia-eternity-v6.14.0) (2026-12-08)
 
 
