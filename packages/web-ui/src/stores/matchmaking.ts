@@ -41,6 +41,9 @@ export const useMatchmakingStore = defineStore('matchmaking', () => {
   const joining = ref(false)
   const canceling = ref(false)
   const error = ref('')
+  const startedAt = ref<number | null>(null)
+  const environmentLabel = ref('')
+  const targetEnvironmentId = ref('')
   const searching = computed(() => client.currentState.matchmaking === 'searching')
   const waiting = computed(() => joining.value || searching.value || canceling.value)
   const blocksOtherBattles = computed(() => waiting.value || !!rooms.currentRoom?.matchmaking)
@@ -53,15 +56,23 @@ export const useMatchmakingStore = defineStore('matchmaking', () => {
   })
   let generation = 0
 
-  async function start(team: PetSchemaType[], environmentId: string) {
+  async function start(team: PetSchemaType[], environmentId: string, targetEnvironmentLabel = environmentId) {
     if (waiting.value || unavailable.value) return
     const attempt = ++generation
     joining.value = true
     error.value = ''
+    startedAt.value = Date.now()
+    environmentLabel.value = targetEnvironmentLabel
+    targetEnvironmentId.value = environmentId
     try {
       await rooms.joinMatchmaking(team, environmentId)
     } catch (cause) {
-      if (attempt === generation && !canceling.value) error.value = matchmakingErrorMessage(cause)
+      if (attempt === generation && !canceling.value) {
+        error.value = matchmakingErrorMessage(cause)
+        startedAt.value = null
+        environmentLabel.value = ''
+        targetEnvironmentId.value = ''
+      }
     } finally {
       if (attempt === generation) joining.value = false
     }
@@ -78,6 +89,9 @@ export const useMatchmakingStore = defineStore('matchmaking', () => {
       ++generation
       joining.value = false
       canceling.value = false
+      startedAt.value = null
+      environmentLabel.value = ''
+      targetEnvironmentId.value = ''
     } catch (cause) {
       if (attempt !== generation) return
       canceling.value = false
@@ -87,6 +101,9 @@ export const useMatchmakingStore = defineStore('matchmaking', () => {
 
   client.on('matchmakingError', (response: ErrorResponse) => {
     rooms.stopQueueMedia()
+    startedAt.value = null
+    environmentLabel.value = ''
+    targetEnvironmentId.value = ''
     if (response.code !== 'MATCHMAKING_CANCELED') error.value = matchmakingErrorMessage(response.code)
   })
 
@@ -97,6 +114,9 @@ export const useMatchmakingStore = defineStore('matchmaking', () => {
       joining.value = false
       canceling.value = false
       error.value = ''
+      startedAt.value = null
+      environmentLabel.value = ''
+      targetEnvironmentId.value = ''
     },
   )
   watch(
@@ -106,10 +126,25 @@ export const useMatchmakingStore = defineStore('matchmaking', () => {
       ++generation
       joining.value = false
       canceling.value = false
+      startedAt.value = null
+      environmentLabel.value = ''
+      targetEnvironmentId.value = ''
       error.value = '连接已断开，请重新连接后匹配'
       void rooms.cancelMatchmaking().catch(() => undefined)
     },
   )
 
-  return { waiting, blocksOtherBattles, canceling, unavailable, statusLabel, error, start, cancel }
+  return {
+    waiting,
+    blocksOtherBattles,
+    canceling,
+    unavailable,
+    statusLabel,
+    error,
+    startedAt,
+    environmentLabel,
+    environmentId: targetEnvironmentId,
+    start,
+    cancel,
+  }
 })

@@ -23,6 +23,8 @@ const initialLibrary = () => migrateEmbeddedLibrary({ storage: [], teams: [getDe
 interface LastMatchingConfig {
   teamId: string
   ruleSetId: string
+  environmentId?: string
+  serverUrl?: string
   timestamp: number
 }
 
@@ -73,7 +75,13 @@ export const usePetStorageStore = defineStore('petStorage', {
           const teamId = last?.teamId ?? this.library.teams[last?.teamIndex]?.id
           this.lastMatchingConfig =
             last && teamId && this.library.teams.some(team => team.id === teamId)
-              ? { teamId, ruleSetId: last.ruleSetId, timestamp: last.timestamp }
+              ? {
+                  teamId,
+                  ruleSetId: last.ruleSetId,
+                  ...(typeof last.environmentId === 'string' && { environmentId: last.environmentId }),
+                  ...(typeof last.serverUrl === 'string' && { serverUrl: last.serverUrl }),
+                  timestamp: last.timestamp,
+                }
               : null
         } catch (error) {
           this.loadFailed = true
@@ -205,8 +213,14 @@ export const usePetStorageStore = defineStore('petStorage', {
         this.saveToLocal()
       }
     },
-    saveLastMatchingConfig(teamId: string, ruleSetId: string) {
-      this.lastMatchingConfig = { teamId, ruleSetId, timestamp: Date.now() }
+    saveLastMatchingConfig(teamId: string, ruleSetId: string, environmentId?: string, serverUrl?: string) {
+      this.lastMatchingConfig = {
+        teamId,
+        ruleSetId,
+        ...(environmentId && { environmentId }),
+        ...(serverUrl && { serverUrl }),
+        timestamp: Date.now(),
+      }
       this.saveToLocal()
     },
     getLastMatchingConfig() {

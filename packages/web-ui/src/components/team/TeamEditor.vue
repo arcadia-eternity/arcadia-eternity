@@ -626,6 +626,18 @@
                   </template>
                 </el-select-v2>
               </div>
+              <div class="flex flex-wrap gap-2" aria-label="常用能力值与性格分配">
+                <el-button
+                  v-for="preset in trainingPresets"
+                  :key="preset.id"
+                  size="small"
+                  :disabled="!preset.natureId"
+                  :data-testid="'training-preset-' + preset.id"
+                  @click="applyTrainingPreset(preset)"
+                >
+                  {{ preset.label }}
+                </el-button>
+              </div>
               <fieldset v-if="availableStages.length || selectedPet.enhancement" class="mt-3">
                 <legend class="mb-1 text-xs font-medium text-(--el-text-color-regular)">神魔化</legend>
                 <el-select
@@ -1690,6 +1702,7 @@ function selectStage(id: string) {
 }
 
 const natureSelectOptions = computed(() => {
+  const preferredNatures = ['Adamant', 'Jolly', 'Modest', 'Timid', 'Bold', 'Calm', 'Impish', 'Careful']
   const choices = gameDataStore.natures
     .filter(
       nature =>
@@ -1697,6 +1710,13 @@ const natureSelectOptions = computed(() => {
         (currentSpecies.value &&
           isEligible(currentSpecies.value, gameDataStore.rules?.mechanics?.secondGenerationNatures)),
     )
+    .sort((left, right) => {
+      const leftIndex = preferredNatures.indexOf(left.id)
+      const rightIndex = preferredNatures.indexOf(right.id)
+      return (
+        (leftIndex < 0 ? Number.MAX_SAFE_INTEGER : leftIndex) - (rightIndex < 0 ? Number.MAX_SAFE_INTEGER : rightIndex)
+      )
+    })
     .map(nature => ({
       value: nature.id,
       label: (nature.generation === 2 ? '二代 · ' : '') + getNatureName(nature.id),
@@ -1954,6 +1974,60 @@ const currentEVTotal = computed(() => {
 
 const { effortTotal: effortBudget, effortStep } = trainingLimits
 const effortMax = Math.floor(trainingLimits.effort / effortStep) * effortStep
+const trainingPresets = computed(() => {
+  const distributions: Array<{
+    id: string
+    label: string
+    natureId: string
+    evs: Record<StatKey, number>
+  }> = [
+    {
+      id: 'physical-power',
+      label: '物攻强攻',
+      natureId: 'Adamant',
+      evs: { hp: 4, atk: 252, def: 0, spa: 0, spd: 0, spe: 252 },
+    },
+    {
+      id: 'physical-speed',
+      label: '物攻高速',
+      natureId: 'Jolly',
+      evs: { hp: 4, atk: 252, def: 0, spa: 0, spd: 0, spe: 252 },
+    },
+    {
+      id: 'special-power',
+      label: '特攻强攻',
+      natureId: 'Modest',
+      evs: { hp: 4, atk: 0, def: 0, spa: 252, spd: 0, spe: 252 },
+    },
+    {
+      id: 'special-speed',
+      label: '特攻高速',
+      natureId: 'Timid',
+      evs: { hp: 4, atk: 0, def: 0, spa: 252, spd: 0, spe: 252 },
+    },
+    {
+      id: 'physical-wall',
+      label: '物防耐久',
+      natureId: 'Bold',
+      evs: { hp: 252, atk: 0, def: 252, spa: 0, spd: 4, spe: 0 },
+    },
+    {
+      id: 'special-wall',
+      label: '特防耐久',
+      natureId: 'Calm',
+      evs: { hp: 252, atk: 0, def: 4, spa: 0, spd: 252, spe: 0 },
+    },
+  ]
+  return distributions.map(preset => ({
+    ...preset,
+    natureId: natureSelectOptions.value.some(option => option.value === preset.natureId) ? preset.natureId : '',
+  }))
+})
+function applyTrainingPreset(preset: (typeof trainingPresets.value)[number]) {
+  if (!selectedPet.value || !preset.natureId) return
+  for (const stat of statList) selectedPet.value.evs[stat] = preset.evs[stat]
+  selectedPet.value.nature = preset.natureId
+}
 function resetTraining() {
   if (selectedPet.value) for (const stat of statList) selectedPet.value.evs[stat] = 0
 }

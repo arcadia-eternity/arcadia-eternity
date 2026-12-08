@@ -13,6 +13,7 @@ import type {
   UpdatePrivateRoomConfigRequest,
   ServerEnvironmentAcceptance,
   MatchmakingRequest,
+  ServerState,
   SubmitPrivateRoomTeamRequest,
 } from '@arcadia-eternity/protocol'
 import { defineStore } from 'pinia'
@@ -488,6 +489,11 @@ export const useBattleClientStore = defineStore('battleClient', () => {
     return (await _instance.value.getCurrentPrivateRoom()) as PrivateRoomInfo | null
   }
 
+  const getServerState = async (): Promise<ServerState> => {
+    if (!_instance.value) throw new Error('BattleClient not initialized')
+    return _instance.value.getServerState()
+  }
+
   const updatePrivateRoomRuleSet = async (data: { ruleSetId: string }): Promise<void> => {
     if (!_instance.value) {
       throw new Error('BattleClient not initialized')
@@ -615,6 +621,7 @@ export const useBattleClientStore = defineStore('battleClient', () => {
     switchToPlayer,
     getPrivateRoomInfo,
     getCurrentPrivateRoom,
+    getServerState,
     updatePrivateRoomRuleSet,
     updatePrivateRoomConfig,
     transferPrivateRoomHost,

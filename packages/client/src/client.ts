@@ -22,6 +22,7 @@ import {
   type JoinPrivateRoomSpectatorRequest,
   type ServerEnvironmentAcceptance,
   type MatchmakingRequest,
+  type ServerState,
   type SubmitPrivateRoomTeamRequest,
   type SendPrivateRoomPeerSignalRequest,
 } from '@arcadia-eternity/protocol'
@@ -392,6 +393,18 @@ export class BattleClient {
         } else {
           reject(this.parseError(response))
         }
+      })
+    })
+  }
+
+  getServerState(): Promise<ServerState> {
+    if (!this.socket.connected) return Promise.reject(new Error('BattleClient not connected'))
+    return new Promise((resolve, reject) => {
+      const timeout = setTimeout(() => reject(new Error('Server state request timed out')), this.options.actionTimeout)
+      this.socket.emit('getServerState', response => {
+        clearTimeout(timeout)
+        if (response.status === 'SUCCESS') resolve(response.data)
+        else reject(new Error(response.code))
       })
     })
   }

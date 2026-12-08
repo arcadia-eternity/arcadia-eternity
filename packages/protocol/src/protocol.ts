@@ -40,6 +40,7 @@ export type SubmitPlayerSelectionRequest = PlayerSelectionSchemaType & {
 export type ServerState = {
   onlinePlayers: number
   matchmakingQueue: number
+  matchmakingQueueByEnvironment?: Record<string, number>
   rooms: number
   playersInRooms: number
 }
