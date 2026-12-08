@@ -28,15 +28,20 @@
   "author": "yuuinih",
   "license": "MIT",
   "dependencies": {
-    "@noble/hashes": "catalog:",
     "@arcadia-eternity/battle": "workspace:^",
     "@arcadia-eternity/const": "workspace:^",
     "@arcadia-eternity/content-sdk": "workspace:^",
     "@arcadia-eternity/data-pack-base": "workspace:^",
     "@arcadia-eternity/database": "workspace:^",
+    "@arcadia-eternity/environment-default": "workspace:*",
+    "@arcadia-eternity/environment-training-120": "workspace:*",
     "@arcadia-eternity/pack-loader": "workspace:^",
     "@arcadia-eternity/protocol": "workspace:^",
     "@arcadia-eternity/schema": "workspace:^",
+    "@noble/hashes": "catalog:",
+    "@opentelemetry/exporter-metrics-otlp-http": "^0.302.0",
+    "@opentelemetry/resources": "^3.1.2",
+    "@opentelemetry/sdk-metrics": "^3.1.2",
     "@simplewebauthn/server": "14.1.0",
     "better-auth": "1.7.19",
     "cors": "^2.8.6",
@@ -45,9 +50,7 @@
     "nodemailer": "^10.4.0",
     "openid-client": "^6.8.9",
     "pg": "^8.23.1",
-    "socket.io": "^4.8.4",
-    "@arcadia-eternity/environment-default": "workspace:*",
-    "@arcadia-eternity/environment-training-120": "workspace:*"
+    "socket.io": "^4.8.4"
   },
   "devDependencies": {
     "@types/cors": "^2.8.19",

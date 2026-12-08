@@ -449,12 +449,34 @@ export async function runServerCli(args: string[]): Promise<number> {
       options.desktopManagedNetwork && defaultBuiltinId
         ? { kind: 'builtin' as const, environmentId: defaultBuiltinId }
         : undefined
+    const grafanaMetricsValues = [
+      process.env.GRAFANA_CLOUD_OTLP_ENDPOINT,
+      process.env.GRAFANA_CLOUD_INSTANCE_ID,
+      process.env.GRAFANA_CLOUD_API_TOKEN,
+    ]
+    const grafanaMetricsConfigured = grafanaMetricsValues.some(value => !!value?.trim())
+    if (grafanaMetricsConfigured && grafanaMetricsValues.some(value => !value?.trim()))
+      throw new Error('Grafana Cloud metrics require an OTLP endpoint, instance ID, and API token')
+    const grafanaCloudMetrics = grafanaMetricsConfigured
+      ? {
+          endpoint: process.env.GRAFANA_CLOUD_OTLP_ENDPOINT!.trim(),
+          instanceId: process.env.GRAFANA_CLOUD_INSTANCE_ID!.trim(),
+          apiToken: process.env.GRAFANA_CLOUD_API_TOKEN!.trim(),
+          serviceName: process.env.GRAFANA_CLOUD_SERVICE_NAME?.trim() || undefined,
+        }
+      : undefined
+    if (grafanaCloudMetrics) {
+      const endpoint = new URL(grafanaCloudMetrics.endpoint)
+      if (endpoint.protocol !== 'https:' || !endpoint.pathname.endsWith('/v1/metrics'))
+        throw new Error('Grafana Cloud OTLP endpoint must be HTTPS and end with /v1/metrics')
+    }
     server = createSingleProcessApp({
       officialBase,
       knowsOfficialMaterial:
         desktopWorkspace?.knowsOfficialMaterial ??
         (await serverOfficialMaterials(config.dataDirectory, bundledPackageRoot)),
       ...battleCapacity,
+      grafanaCloudMetrics,
       webRoot,
       webAutoConnect: options.webAutoConnect === 'true',
       desktopLocal: desktopControl && options.host === '127.0.0.1' && !webRoot,
