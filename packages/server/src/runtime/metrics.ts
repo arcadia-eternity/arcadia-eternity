@@ -1,0 +1,91 @@
+import { OTLPMetricExporter } from '@opentelemetry/exporter-metrics-otlp-http'
+import { resourceFromAttributes } from '@opentelemetry/resources'
+import { MeterProvider, PeriodicExportingMetricReader } from '@opentelemetry/sdk-metrics'
+
+export interface GrafanaCloudMetricsOptions {
+  endpoint: string
+  instanceId: string
+  apiToken: string
+  serviceName?: string
+}
+
+export interface RuntimeMetricState {
+  rooms: number
+  onlinePlayers: number
+  activeBattles: number
+  queuedBattles: number
+}
+
+export interface RuntimeMetrics {
+  observeHttpRequest(method: string, route: string, statusCode: number, durationSeconds: number): void
+  shutdown(): Promise<void>
+}
+
+export function createRuntimeMetrics(
+  options: GrafanaCloudMetricsOptions,
+  readState: () => RuntimeMetricState,
+): RuntimeMetrics {
+  const exporter = new OTLPMetricExporter({
+    url: options.endpoint,
+    headers: {
+      Authorization: `Basic ${Buffer.from(`${options.instanceId}:${options.apiToken}`).toString('base64')}`,
+    },
+  })
+  const meterProvider = new MeterProvider({
+    resource: resourceFromAttributes({
+      'service.name': options.serviceName ?? 'arcadia-eternity-server',
+    }),
+    readers: [new PeriodicExportingMetricReader({ exporter, exportIntervalMillis: 30_000 })],
+  })
+  const meter = meterProvider.getMeter('arcadia-eternity-server')
+  const requests = meter.createCounter('arcadia_http_server_requests_total', {
+    description: 'Completed HTTP requests',
+  })
+  const duration = meter.createHistogram('arcadia_http_server_request_duration_seconds', {
+    description: 'HTTP request duration in seconds',
+    unit: 's',
+  })
+  meter
+    .createObservableGauge('arcadia_rooms', { description: 'Current number of rooms' })
+    .addCallback(observable => observable.observe(readState().rooms))
+  meter
+    .createObservableGauge('arcadia_online_players', { description: 'Current number of connected players' })
+    .addCallback(observable => observable.observe(readState().onlinePlayers))
+  meter
+    .createObservableGauge('arcadia_active_battles', { description: 'Current number of active battles' })
+    .addCallback(observable => observable.observe(readState().activeBattles))
+  meter
+    .createObservableGauge('arcadia_queued_battles', { description: 'Current number of queued battles' })
+    .addCallback(observable => observable.observe(readState().queuedBattles))
+  meter
+    .createObservableGauge('arcadia_process_resident_memory_bytes', {
+      description: 'Node.js process resident memory in bytes',
+      unit: 'By',
+    })
+    .addCallback(observable => observable.observe(process.memoryUsage().rss))
+  meter
+    .createObservableGauge('arcadia_process_heap_used_bytes', {
+      description: 'Node.js heap memory in use in bytes',
+      unit: 'By',
+    })
+    .addCallback(observable => observable.observe(process.memoryUsage().heapUsed))
+  meter
+    .createObservableGauge('arcadia_process_uptime_seconds', {
+      description: 'Node.js process uptime in seconds',
+      unit: 's',
+    })
+    .addCallback(observable => observable.observe(process.uptime()))
+
+  return {
+    observeHttpRequest(method, route, statusCode, durationSeconds) {
+      const attributes = {
+        'http.request.method': method,
+        'http.route': route,
+        'http.response.status_code': statusCode,
+      }
+      requests.add(1, attributes)
+      duration.record(durationSeconds, attributes)
+    },
+    shutdown: () => meterProvider.shutdown(),
+  }
+}

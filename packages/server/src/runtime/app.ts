@@ -23,6 +23,7 @@ import { ServerEnvironmentRegistry, EnvironmentError } from './environments'
 import { DevelopmentWorkspace, DevelopmentError } from './dev-workspace'
 import { AccountDirectoryError, type AccountDirectory, type VerifiedIdentity } from './accounts/directory'
 import { ProviderError, type AuthIntent, type EmailCodeVerifier, type GithubAppVerifier } from './providers'
+import { createRuntimeMetrics, type GrafanaCloudMetricsOptions } from './metrics'
 
 export interface G3AccountServices {
   directory: AccountDirectory
@@ -33,6 +34,8 @@ export interface G3AccountServices {
 }
 
 export interface SingleProcessAppOptions extends RoomOptions {
+  /** Optional direct OTLP/HTTP export to Grafana Cloud. */
+  grafanaCloudMetrics?: GrafanaCloudMetricsOptions
   /** Trusted, immutable official catalog prepared by the host before startup. */
   officialBase?: ConstructorParameters<typeof ServerEnvironmentRegistry>[0]
   knowsOfficialMaterial?: ConstructorParameters<typeof ServerEnvironmentRegistry>[1]
@@ -227,6 +230,29 @@ export function createSingleProcessApp(options: SingleProcessAppOptions = {}): S
         accountCallbackOrigins: options.accounts?.github.callbackOrigins,
       },
     })
+  const metrics = options.grafanaCloudMetrics
+    ? createRuntimeMetrics(options.grafanaCloudMetrics, () => ({
+        rooms: rooms.size,
+        onlinePlayers: rooms.onlinePlayers,
+        activeBattles: rooms.managementStatus.activeBattles,
+        queuedBattles: rooms.managementStatus.queued,
+      }))
+    : undefined
+  if (metrics) {
+    app.use((req, res, next) => {
+      const startedAt = process.hrtime.bigint()
+      res.once('finish', () => {
+        const routeName = req.route ? `${req.baseUrl}${req.route.path}` : 'unmatched'
+        metrics.observeHttpRequest(
+          req.method,
+          routeName,
+          res.statusCode,
+          Number(process.hrtime.bigint() - startedAt) / 1_000_000_000,
+        )
+      })
+      next()
+    })
+  }
   if (management)
     mountManagementApi(app, management, {
       secureCookies: options.management?.secureCookies,
@@ -744,6 +770,7 @@ export function createSingleProcessApp(options: SingleProcessAppOptions = {}): S
         await rooms.stop()
         await environments.stop()
         await management?.close()
+        await metrics?.shutdown()
         await new Promise<void>(resolve => io.close(() => resolve()))
         if (httpServer.listening)
           await new Promise<void>((resolve, reject) => httpServer.close(error => (error ? reject(error) : resolve())))

@@ -154,7 +154,7 @@ pnpm --filter @arcadia-eternity/web-ui exec vitest run src/services/__tests__/se
 以下为仓库中的部署配置，实际 Machine 状态仍需部署时核对：
 
 1. `fly.toml` 删除 Redis、邮件、gRPC 和集群环境变量；配置稳定 `SERVER_ID=arcadia-official`。
-2. 仅保留 `/health` 健康检查，移除旧 `/metrics` 检查；设置 `auto_stop_machines='off'`、`min_machines_running=1`、`kill_signal='SIGTERM'`。
+2. `/health` 用于平台健康检查；应用指标可选通过 Grafana Cloud OTLP/HTTP 上报。Fly secrets 中配置 `GRAFANA_CLOUD_OTLP_ENDPOINT`、`GRAFANA_CLOUD_INSTANCE_ID` 和 `GRAFANA_CLOUD_API_TOKEN` 后生效。设置 `auto_stop_machines='off'`、`min_machines_running=1`、`kill_signal='SIGTERM'`。
 3. 使用 `rolling` 替换单个 Machine，允许该实例在更新时不可用。每次部署按约定丢弃房间。
 4. 部署工作流在发现多个存量 Machine 时失败，由管理员安排维护窗口调整规模；加 `--ha=false` 避免创建备用实例。不会通过修改配置自动删除已有机器。
 
