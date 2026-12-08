@@ -1,0 +1,7 @@
+apiVersion: folder.grafana.app/v1
+kind: Folder
+metadata:
+  name: arcadia
+spec:
+  title: Arcadia
+  description: Arcadia Eternity server monitoring

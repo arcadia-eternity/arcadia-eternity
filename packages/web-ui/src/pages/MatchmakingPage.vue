@@ -16,6 +16,20 @@
     </ul>
 
     <section class="bg-white rounded-lg shadow-sm border border-gray-200 p-4 md:p-6">
+      <dl class="mb-4 grid grid-cols-1 gap-2 text-sm text-gray-600 sm:grid-cols-3">
+        <div>
+          <dt class="font-medium text-gray-800">目标环境</dt>
+          <dd data-testid="matchmaking-target-environment">{{ displayedEnvironmentLabel }}</dd>
+        </div>
+        <div>
+          <dt class="font-medium text-gray-800">已等待</dt>
+          <dd data-testid="matchmaking-elapsed">{{ elapsedLabel }}</dd>
+        </div>
+        <div>
+          <dt class="font-medium text-gray-800">该环境队列</dt>
+          <dd data-testid="matchmaking-queue-count">{{ environmentQueueCount }}</dd>
+        </div>
+      </dl>
       <template v-if="matchmaking.waiting">
         <h2 class="text-lg font-medium" role="status" data-testid="matchmaking-waiting">
           {{ matchmaking.statusLabel }}
@@ -109,17 +123,31 @@ import { useBattleClientStore } from '@/stores/battleClient'
 import { usePetStorageStore } from '@/stores/petStorage'
 import { matchmakingErrorMessage, useMatchmakingStore } from '@/stores/matchmaking'
 import { useGameDataStore } from '@/stores/gameData'
+import { useServerStateStore } from '@/stores/serverState'
 
 const rooms = usePrivateRoomStore()
 const client = useBattleClientStore()
 const storage = usePetStorageStore()
 const matchmaking = useMatchmakingStore()
+const serverState = useServerStateStore()
 const gameData = useGameDataStore()
 const loading = ref(false)
 const configurationError = ref('')
 const environmentId = ref('')
 const queueEnvironments = computed(() => rooms.environments.filter(item => item.matchmakingEnabled !== false))
 const selectedEnvironment = computed(() => queueEnvironments.value.find(item => item.id === environmentId.value))
+const selectedEnvironmentLabel = computed(() =>
+  selectedEnvironment.value ? environmentLabel(selectedEnvironment.value) : '—',
+)
+const displayedEnvironmentLabel = computed(() =>
+  matchmaking.waiting ? matchmaking.environmentLabel || selectedEnvironmentLabel.value : selectedEnvironmentLabel.value,
+)
+const trackedEnvironmentId = computed(() => (matchmaking.waiting ? matchmaking.environmentId : environmentId.value))
+const environmentQueueCount = computed(() => {
+  const environmentCounts = serverState.serverState.matchmakingQueueByEnvironment
+  const count = trackedEnvironmentId.value ? environmentCounts?.[trackedEnvironmentId.value] : undefined
+  return count === undefined ? '暂无数据' : `${count} 人`
+})
 const selectedTeamId = ref<string>()
 const team = computed<{ id?: string; name: string; pets: unknown[] } | null>({
   get: () => storage.teams.find(candidate => candidate.id === selectedTeamId.value) ?? null,
@@ -133,7 +161,49 @@ const preview = shallowRef<ServerEnvironmentContent>()
 const previewMedia = createMediaPreloader('匹配预览')
 const settings = useGameSettingStore()
 watchEffect(() => previewMedia.update(preview.value ?? null, (team.value?.pets ?? []) as PetSchemaType[], settings))
+const now = ref(Date.now())
+const elapsedLabel = computed(() => {
+  const startedAt = matchmaking.startedAt
+  if (startedAt === null) return '00:00'
+  const seconds = Math.floor(Math.max(0, now.value - startedAt) / 1000)
+  const hours = Math.floor(seconds / 3600)
+  const minutes = Math.floor((seconds % 3600) / 60)
+  const remainder = seconds % 60
+  return hours > 0
+    ? `${String(hours).padStart(2, '0')}:${String(minutes).padStart(2, '0')}:${String(remainder).padStart(2, '0')}`
+    : `${String(minutes).padStart(2, '0')}:${String(remainder).padStart(2, '0')}`
+})
+const clock = window.setInterval(() => {
+  now.value = Date.now()
+}, 1000)
+watch(
+  () => [matchmaking.waiting, trackedEnvironmentId.value, client.isConnected] as const,
+  ([, targetEnvironmentId, isConnected], _previous, onCleanup) => {
+    if (!targetEnvironmentId || !isConnected) return
+    let interval: number | undefined
+    let active = true
+    const refreshQueue = async () => {
+      await serverState.refreshServerState()
+      if (active) interval = window.setTimeout(() => void refreshQueue(), 5000)
+    }
+    void refreshQueue()
+    onCleanup(() => {
+      active = false
+      if (interval !== undefined) window.clearTimeout(interval)
+    })
+  },
+  { immediate: true },
+)
 let generation = 0
+
+function environmentLabel(environment: (typeof queueEnvironments.value)[number]) {
+  const name =
+    environment.environmentName ||
+    (environment.packages.length
+      ? environment.packages.map(pack => `${pack.name} ${pack.version}`).join('、')
+      : '官方内容')
+  return `${name}${environment.executionPolicy === 'peer' ? ' · 玩家主机' : ' · 服务器'}`
+}
 
 async function prepareEnvironment() {
   preview.value = undefined
@@ -172,7 +242,13 @@ async function loadEnvironments() {
   try {
     await rooms.refreshEnvironments()
     if (attempt !== generation) return
+    const last = storage.getLastMatchingConfig()
+    const rememberedEnvironment =
+      last?.serverUrl === client.serverUrl
+        ? queueEnvironments.value.find(item => item.id === last.environmentId)
+        : undefined
     environmentId.value =
+      rememberedEnvironment?.id ??
       selectedEnvironment.value?.id ??
       queueEnvironments.value.find(item => item.isDefault)?.id ??
       queueEnvironments.value[0]?.id ??
@@ -181,7 +257,6 @@ async function loadEnvironments() {
       loading.value = false
       return
     }
-    const last = storage.getLastMatchingConfig()
     team.value =
       storage.teams.find(candidate => candidate.id === last?.teamId) ?? storage.teams[storage.currentTeamIndex] ?? null
     await prepareEnvironment()
@@ -195,8 +270,12 @@ async function loadEnvironments() {
 
 function start() {
   if (!selectedEnvironment.value || !team.value || !valid.value || !environmentReady.value || loading.value) return
-  if (team.value.id) storage.saveLastMatchingConfig(team.value.id, 'standard')
-  void matchmaking.start(team.value.pets as PetSchemaType[], environmentId.value)
+  if (team.value.id) storage.saveLastMatchingConfig(team.value.id, 'standard', environmentId.value, client.serverUrl)
+  void matchmaking.start(
+    team.value.pets as PetSchemaType[],
+    environmentId.value,
+    environmentLabel(selectedEnvironment.value),
+  )
 }
 
 watch(
@@ -215,6 +294,7 @@ watch(
   { immediate: true },
 )
 onBeforeUnmount(() => {
+  window.clearInterval(clock)
   previewMedia.stop()
   ++generation
   if (loading.value && !matchmaking.waiting) rooms.cancelMatchmakingPreparation()

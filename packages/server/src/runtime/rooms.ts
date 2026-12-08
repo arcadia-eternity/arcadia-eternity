@@ -1142,6 +1142,14 @@ export class RoomRegistry {
       () => ({
         onlinePlayers: this.onlinePlayers,
         matchmakingQueue: [...this.matchmaking.values()].filter(player => player.team && !player.pairing).length,
+        matchmakingQueueByEnvironment: Object.fromEntries(
+          [...this.matchmaking.values()].reduce((counts, player) => {
+            const environmentId = player.environment?.descriptor.id
+            if (player.team && !player.pairing && environmentId)
+              counts.set(environmentId, (counts.get(environmentId) ?? 0) + 1)
+            return counts
+          }, new Map<string, number>()),
+        ),
         rooms: this.size,
         playersInRooms: this.playersInRooms,
       }),
