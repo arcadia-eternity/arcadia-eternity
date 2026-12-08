@@ -18,7 +18,6 @@
       "mechanics": {
         "multiplicativeDamageBonuses": true,
         "selfStatusUsesOpponentEvasion": true,
-        "baseEvasion": 5,
         "combineMultihitPower": true,
         "simultaneousSwitchSkills": true,
         "individualValues": {
