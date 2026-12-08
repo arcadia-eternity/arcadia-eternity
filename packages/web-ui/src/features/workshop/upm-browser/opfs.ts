@@ -8,17 +8,25 @@ export async function createOpfsBackend(): Promise<StoreBackend | undefined> {
   if (!root) return undefined
 
   const directories = new Map<string, Promise<FileSystemDirectoryHandle>>()
+  const directory = (path: string): Promise<FileSystemDirectoryHandle> => {
+    const existing = directories.get(path)
+    if (existing) return existing
+
+    const separator = path.lastIndexOf('/')
+    const parentPath = separator < 0 ? '' : path.slice(0, separator)
+    const name = separator < 0 ? path : path.slice(separator + 1)
+    const parent = parentPath ? directory(parentPath) : Promise.resolve(root)
+    const result = parent.then(parentDirectory => parentDirectory.getDirectoryHandle(name, { create: true }))
+    directories.set(path, result)
+    return result
+  }
   const location = async (key: string) => {
-    const separator = key.indexOf('/')
-    if (separator < 1) throw new Error('UPM store key is invalid')
-    const directoryName = key.slice(0, separator)
-    const fileName = key.slice(separator + 1)
-    let directory = directories.get(directoryName)
-    if (!directory) {
-      directory = root.getDirectoryHandle(directoryName, { create: true })
-      directories.set(directoryName, directory)
-    }
-    return { directory: await directory, fileName }
+    const segments = key.split('/')
+    if (segments.length < 2 || segments.some(segment => !segment || segment === '.' || segment === '..'))
+      throw new Error('UPM store key is invalid')
+    const fileName = segments.pop()!
+    const directoryPath = segments.join('/')
+    return { directory: await directory(directoryPath), fileName }
   }
   const read = async (key: string) => {
     const { directory, fileName } = await location(key)
