@@ -1,5 +1,12 @@
 # Changelog
 
+## [6.5.3](https://github.com/arcadia-eternity/arcadia-eternity/compare/data-pack-base-v6.5.2...data-pack-base-v6.5.3) (2026-12-09)
+
+
+### 🐛 Bug Fixes
+
+* **environment:** remove base evasion from 120 ([fcce35f](https://github.com/arcadia-eternity/arcadia-eternity/commit/fcce35fd770d7dceb9a91de3809bdd5e3f61e065))
+
 ## [6.5.2](https://github.com/arcadia-eternity/arcadia-eternity/compare/data-pack-base-v6.5.1...data-pack-base-v6.5.2) (2026-12-08)
 
 
