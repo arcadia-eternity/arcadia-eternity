@@ -56,5 +56,13 @@ export function managedLocation(
     installation?.status === 'ready' && installation.draftRevision === environment.revision
       ? installation.environmentVersion
       : undefined
-  return { id, name, environmentVersion, source, key: prefix + '/' + id, editable: !environment.builtin, environment }
+  return {
+    id,
+    name,
+    environmentVersion,
+    source,
+    key: prefix + '/' + id,
+    editable: !environment.builtin && !environment.readOnly,
+    environment,
+  }
 }

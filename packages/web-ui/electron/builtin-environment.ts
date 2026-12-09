@@ -67,8 +67,8 @@ export async function openBuiltinEnvironment({
       workspace,
       catalog,
       previousEnvironmentId ? { [catalog.defaultEnvironment]: previousEnvironmentId } : {},
-      async (document, expectedRevision) => {
-        const input = { environmentId: document.id, document, expectedRevision }
+      async (document, expectedRevision, environmentPackage) => {
+        const input = { environmentId: document.id, document, expectedRevision, environmentPackage }
         if (
           Object.keys(document.packages).length === 1 &&
           Object.hasOwn(document.packages, base) &&

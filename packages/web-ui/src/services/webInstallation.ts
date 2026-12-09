@@ -69,16 +69,32 @@ async function install() {
         const cached = source === 'history' ? await readArchiveRecord<Installed>([url.href, version]) : previous
         const release = source === 'history' ? cached?.release : source
         if (!release) continue
-        const result = await prepare(release, cached)
+        let result = await prepare(release, cached)
+        try {
+          const signal = AbortSignal.timeout(12_000)
+          const catalog = await officialEnvironmentCatalog(release.version, name =>
+            registryJson(
+              readPackageSources().npmRegistry + encodeURIComponent(name) + '/latest',
+              'application/json',
+              signal,
+            ),
+          )
+          const updatedRelease = { ...release, ...catalog }
+          if (JSON.stringify(updatedRelease) !== JSON.stringify(release))
+            result = await prepare(updatedRelease, { release: updatedRelease, archive: result.archive })
+        } catch {
+          // Keep the last installed catalog when the registry is unavailable or incompatible.
+        }
         result.catalog.shippedRevision = shipped && sha256Hex(JSON.stringify(shipped))
-        if (JSON.stringify(previous?.release) !== JSON.stringify(release)) {
+        if (JSON.stringify(previous?.release) !== JSON.stringify(result.release)) {
           const saved = await saveArchive(
             url.href,
-            { release, archive: result.archive },
+            { release: result.release, archive: result.archive },
             previous?.release,
             result.assets,
           )
-          if (saved && JSON.stringify(saved.release) !== JSON.stringify(release)) return prepare(saved.release, saved)
+          if (saved && JSON.stringify(saved.release) !== JSON.stringify(result.release))
+            return prepare(saved.release, saved)
         }
         return result
       } catch (error) {
@@ -293,7 +309,7 @@ export async function activateWebCatalog(target: WorkshopInstallTarget) {
   const [{ compressed }, catalog] = await Promise.all([
     fetchRegistryArchive(target, signal, undefined, npmRegistry),
     officialEnvironmentCatalog(target.version, name =>
-      registryJson(npmRegistry + encodeURIComponent(name) + '/' + target.version, 'application/json', signal),
+      registryJson(npmRegistry + encodeURIComponent(name) + '/latest', 'application/json', signal),
     ),
   ])
   const files = await unpackPackageArchive(compressed)

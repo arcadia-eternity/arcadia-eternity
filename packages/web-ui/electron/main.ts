@@ -45,6 +45,7 @@ type RuntimeModules = {
   '@arcadia-eternity/local-profile/node': typeof import('@arcadia-eternity/local-profile/node')
   '@arcadia-eternity/content-sdk/managed-projects': typeof import('@arcadia-eternity/content-sdk/managed-projects')
   '@arcadia-eternity/content-sdk/management-workspace': typeof import('@arcadia-eternity/content-sdk/management-workspace')
+  '@arcadia-eternity/content-sdk/registry-releases': typeof import('@arcadia-eternity/content-sdk/registry-releases')
   '@arcadia-eternity/pack-loader/node': typeof import('@arcadia-eternity/pack-loader/node')
   '@arcadia-eternity/pack-loader/native': typeof import('@arcadia-eternity/pack-loader/native')
   '@arcadia-eternity/server': typeof import('@arcadia-eternity/server')
@@ -521,7 +522,8 @@ function getLocalEnvironments() {
       await getManagementWorkspaceOwner().ready()
       return builtinEnvironment
     },
-    baseRules: runtimeRequire('@arcadia-eternity/environment-default/package.json').arcadiaEnvironment.rules,
+    baseRules: async workspace =>
+      (await workspace.listDrafts()).find(draft => draft.document.id === 'builtin-server')?.document.rules,
     library: getContentLibrary(),
     acquireRecipe: async (source, destination, options) => {
       const { acquireAuthorEnvironment, parseAuthorEnvironmentNpmSpec } = await loadRuntimeModule(
@@ -587,7 +589,19 @@ async function refreshDesktopEnvironments(workspace: OwnedContentWorkspace) {
   const { synchronizeShippedEnvironments } = await loadRuntimeModule(
     '@arcadia-eternity/content-sdk/management-workspace',
   )
-  const catalog = await library.officialEnvironmentCatalog()
+  let catalog = await library.officialEnvironmentCatalog()
+  try {
+    const baseManifest = JSON.parse(await fs.readFile(path.join(library.officialPackageRoot!, 'package.json'), 'utf8'))
+    const { officialEnvironmentCatalog, registryJson } = await loadRuntimeModule(
+      '@arcadia-eternity/content-sdk/registry-releases',
+    )
+    const signal = AbortSignal.timeout(12_000)
+    catalog = await officialEnvironmentCatalog(baseManifest.version, name =>
+      registryJson('https://registry.npmjs.org/' + encodeURIComponent(name) + '/latest', 'application/json', signal),
+    )
+  } catch (error) {
+    console.warn('Using shipped official environments because the update check failed', error)
+  }
   const previousEnvironmentId = await readLocalBuiltinEnvironmentId(
     localServerStateDirectory,
     workspace.workspaceId,

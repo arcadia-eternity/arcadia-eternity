@@ -67,6 +67,10 @@ const messageError = (error: unknown) => {
   return { code: detail?.code ?? 'WORKSPACE_FAILED', message: detail?.message ?? '工作区操作失败' }
 }
 const methods = new Set<keyof ContentWorkspace>([
+  'isExternalEnvironment',
+  'listExternalEnvironmentIds',
+  'registerExternalEnvironment',
+  'unregisterExternalEnvironment',
   'listDrafts',
   'getDraft',
   'saveDraft',

@@ -51,6 +51,8 @@ export type ManagementWorkspace = Pick<
   | 'workspaceId'
   | 'builtinEnvironmentIds'
   | 'builtinEnvironmentAliases'
+  | 'listExternalEnvironmentIds'
+  | 'isExternalEnvironment'
   | 'listDrafts'
   | 'saveDraft'
   | 'deleteDraft'
@@ -332,6 +334,12 @@ export class ManagementService {
     if (initialization?.kind === 'builtin') ids.add(initialization.environmentId)
     return ids
   }
+  private async readOnlyEnvironmentIds() {
+    return new Set([
+      ...(await this.builtinEnvironmentIds()),
+      ...(await this.options.workspace.listExternalEnvironmentIds()),
+    ])
+  }
   get serverScope(): ManagementScope {
     return { kind: 'server', id: this.options.serverId }
   }
@@ -391,7 +399,7 @@ export class ManagementService {
     return this.options.storage.list<Binding>('bindings', managementScopeKey(this.serverScope))
   }
   private async authorizeEnvironmentUpdate(actor: ManagementActor, environmentId: string) {
-    if ((await this.builtinEnvironmentIds()).has(environmentId)) fail('BUILTIN_ENVIRONMENT_READ_ONLY', 409)
+    if ((await this.readOnlyEnvironmentIds()).has(environmentId)) fail('ENVIRONMENT_READ_ONLY', 409)
     const bindings = (await this.options.storage.list<Binding>('bindings')).filter(
       row => row.value.workspaceId === this.options.workspace.workspaceId && row.value.environmentId === environmentId,
     )
@@ -400,7 +408,7 @@ export class ManagementService {
   }
   /** Workshop installs only change drafts; a published environment changes through an explicit apply. */
   private async requireUnpublishedEnvironment(environmentId: string) {
-    if ((await this.builtinEnvironmentIds()).has(environmentId)) fail('BUILTIN_ENVIRONMENT_READ_ONLY', 409)
+    if ((await this.readOnlyEnvironmentIds()).has(environmentId)) fail('ENVIRONMENT_READ_ONLY', 409)
     const bindings = await this.options.storage.list<Binding>('bindings')
     if (
       bindings.some(
@@ -1220,18 +1228,22 @@ export class ManagementService {
         if (method === 'GET' && parts.length === 3) {
           await this.auth.authorize(actor)
           const builtinIds = await this.builtinEnvironmentIds()
+          const externalIds = new Set(await this.options.workspace.listExternalEnvironmentIds())
           return ok({
-            environments: (await this.options.workspace.listDrafts()).map(draft =>
-              builtinIds.has(draft.document.id)
-                ? { ...draft, builtin: true, requiredPackages: Object.keys(draft.document.packages) }
-                : draft,
-            ),
+            environments: (await this.options.workspace.listDrafts()).map(draft => ({
+              ...draft,
+              ...(builtinIds.has(draft.document.id) && {
+                builtin: true,
+                requiredPackages: Object.keys(draft.document.packages),
+              }),
+              ...(externalIds.has(draft.document.id) && { readOnly: true }),
+            })),
             installations: (await this.options.workspace.listInstallations()).map(safeInstallation),
           })
         }
         if (method === 'DELETE' && parts.length === 4) {
           await this.auth.authorize(actor)
-          if ((await this.builtinEnvironmentIds()).has(parts[3])) fail('BUILTIN_ENVIRONMENT_REQUIRED', 409)
+          if ((await this.readOnlyEnvironmentIds()).has(parts[3])) fail('ENVIRONMENT_READ_ONLY', 409)
           if ((await this.bindings()).some(row => row.value.environmentId === parts[3])) fail('ENVIRONMENT_IN_USE', 409)
           await this.options.workspace.deleteDraft({
             environmentId: parts[3],
@@ -1323,8 +1335,7 @@ export class ManagementService {
       if (parts[2] === 'installations' && parts.length === 4 && method === 'DELETE') {
         await this.auth.authorize(actor)
         const installation = await this.options.workspace.getInstallation(parts[3])
-        if ((await this.builtinEnvironmentIds()).has(installation.environmentId))
-          fail('BUILTIN_ENVIRONMENT_REQUIRED', 409)
+        if ((await this.readOnlyEnvironmentIds()).has(installation.environmentId)) fail('ENVIRONMENT_READ_ONLY', 409)
         await this.options.workspace.clearInstallation(parts[3])
         return ok({ deleted: true })
       }

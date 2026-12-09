@@ -17,15 +17,16 @@ async function officialBaseVersion(root: string) {
   return manifest.version
 }
 
-function bundledManifestReader(resolve: (specifier: string) => string) {
+function bundledManifestReader(resolve: (specifier: string) => string, baseVersion: string) {
   return async (name: string) => {
     const manifest = JSON.parse(await readFile(resolve(name + '/package.json'), 'utf8'))
-    return resolveOfficialWorkspaceManifest(manifest)
+    return resolveOfficialWorkspaceManifest(manifest, baseVersion)
   }
 }
 
 export async function readOfficialEnvironments(root: string, resolve: (specifier: string) => string) {
-  return officialEnvironmentCatalog(await officialBaseVersion(root), bundledManifestReader(resolve))
+  const version = await officialBaseVersion(root)
+  return officialEnvironmentCatalog(version, bundledManifestReader(resolve, version))
 }
 
 export async function readInstalledOfficialEnvironments(base: string, release: string) {
@@ -48,8 +49,9 @@ export async function stageOfficialEnvironmentPackages(
   const manifests = new Map<string, unknown>()
   const catalog = await officialEnvironmentCatalog(version, async name => {
     const manifest = await read(name)
-    manifests.set(name, manifest)
-    return manifest
+    const resolved = resolveOfficialWorkspaceManifest(manifest, version)
+    manifests.set(name, resolved)
+    return resolved
   })
   for (const [name, manifest] of manifests) {
     const file = join(officialEnvironmentPackagesDirectory(release), name, 'package.json')
@@ -64,5 +66,5 @@ export function stageBundledOfficialEnvironmentPackages(
   release: string,
   resolve: (specifier: string) => string,
 ) {
-  return stageOfficialEnvironmentPackages(version, release, bundledManifestReader(resolve))
+  return stageOfficialEnvironmentPackages(version, release, bundledManifestReader(resolve, version))
 }

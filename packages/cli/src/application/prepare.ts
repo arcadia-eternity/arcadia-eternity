@@ -1,4 +1,8 @@
 import { readInstalledEnvironmentDocument } from '@arcadia-eternity/content-sdk/prepared-document'
+import {
+  readInstalledOfficialEnvironments,
+  readOfficialEnvironments,
+} from '@arcadia-eternity/content-sdk/management-workspace'
 import { prepareRulesForContent, assertEnvironmentRequirements } from '@arcadia-eternity/content-sdk/environment-rules'
 import type { EnvironmentRules } from '@arcadia-eternity/protocol'
 import { readFile, stat } from 'node:fs/promises'
@@ -32,6 +36,24 @@ function prepareShippedContent() {
   return prepareShippedEnvironment(
     fileURLToPath(new URL('.', import.meta.resolve('@arcadia-eternity/data-pack-base/package.json'))),
   )
+}
+
+async function shippedDefaultRules() {
+  const baseRoot = fileURLToPath(new URL('.', import.meta.resolve('@arcadia-eternity/data-pack-base/package.json')))
+  const releaseRoot = resolve(fileURLToPath(new URL('.', import.meta.url)), 'official-content')
+  let catalog
+  try {
+    catalog = await readInstalledOfficialEnvironments(baseRoot, releaseRoot)
+  } catch (error) {
+    if (!(error instanceof Error) || !('code' in error) || error.code !== 'OFFICIAL_ENVIRONMENT_PACKAGES_MISSING')
+      throw error
+    catalog = await readOfficialEnvironments(baseRoot, name =>
+      resolve(process.cwd(), 'packs', name.slice('@arcadia-eternity/'.length)),
+    )
+  }
+  const environment = catalog.environments.find(item => item.id === 'builtin-server')
+  if (!environment) throw new Error('OFFICIAL_DEFAULT_ENVIRONMENT_MISSING')
+  return environment.rules
 }
 
 export async function createLoader() {
@@ -173,12 +195,7 @@ export async function prepareContent(
       (ref === 'builtin:base' || ref === 'builtin:workspace')
     ) {
       const content = await toCliContent(await prepareShippedContent())
-      const declaration = JSON.parse(
-        await readFile(
-          fileURLToPath(import.meta.resolve('@arcadia-eternity/environment-default/package.json')),
-          'utf8',
-        ),
-      ).arcadiaEnvironment.rules
+      const declaration = await shippedDefaultRules()
       return { ...content, rules: prepareRulesForContent(declaration, content.data).rules }
     }
     const loader = await createLoader()

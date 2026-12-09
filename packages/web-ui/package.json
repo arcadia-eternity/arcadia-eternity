@@ -105,8 +105,6 @@
     "vue-router": "^5.4.0",
     "yaml": "catalog:",
     "@arcadia-eternity/local-profile": "workspace:^",
-    "@arcadia-eternity/environment-default": "workspace:*",
-    "@arcadia-eternity/environment-training-120": "workspace:*",
     "zod": "catalog:"
   },
   "devDependencies": {

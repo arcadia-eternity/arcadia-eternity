@@ -13,6 +13,7 @@ export type Release = {
     requires?: unknown
     rules?: IndependentEnvironmentRules
   }[]
+  packages?: { id: string; name: string; version: string }[]
 }
 export type Installed = { release: Release; archive: Uint8Array<ArrayBuffer> }
 

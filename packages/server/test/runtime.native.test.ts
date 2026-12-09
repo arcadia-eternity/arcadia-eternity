@@ -142,7 +142,7 @@ it('allows each new breeding family to inherit from the other under the official
   const { readFile } = await import('node:fs/promises')
   const { prepareEnvironmentRules } = await import('@arcadia-eternity/content-sdk/environment-rules')
   const declaration = JSON.parse(
-    await readFile(new URL(import.meta.resolve('@arcadia-eternity/environment-default/package.json')), 'utf8'),
+    await readFile(new URL('../../../packs/environment-default/package.json', import.meta.url), 'utf8'),
   ).arcadiaEnvironment.rules
   expect(declaration).toEqual(shipped.environments.find(env => env.id === shipped.defaultEnvironment)?.rules)
   const { rules } = prepareEnvironmentRules(declaration)
@@ -165,7 +165,7 @@ it('applies the 120 test environment’s selected nature and stage to all six ba
   const { readFile } = await import('node:fs/promises')
   const { prepareEnvironmentRules } = await import('@arcadia-eternity/content-sdk/environment-rules')
   const declaration = JSON.parse(
-    await readFile(new URL(import.meta.resolve('@arcadia-eternity/environment-training-120/package.json')), 'utf8'),
+    await readFile(new URL('../../../packs/environment-training-120/package.json', import.meta.url), 'utf8'),
   ).arcadiaEnvironment.rules
   expect(declaration).toEqual(shipped.environments.find(env => env.id === 'training-120')?.rules)
   const { rules } = prepareEnvironmentRules(declaration)

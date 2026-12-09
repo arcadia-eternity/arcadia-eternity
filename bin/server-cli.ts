@@ -3,6 +3,7 @@ import { Command, CommanderError, InvalidArgumentError, Option } from 'commander
 import nodemailer from 'nodemailer'
 import { SQLAccountDirectory, type DurableStorage } from '@arcadia-eternity/database'
 import { ContentWorkspace, synchronizeShippedEnvironments } from '@arcadia-eternity/content-sdk/management-workspace'
+import { officialEnvironmentCatalog, registryJson } from '@arcadia-eternity/content-sdk/registry-releases'
 import {
   ManagedProjects,
   startAutomaticContentUpdates,
@@ -416,7 +417,20 @@ export async function runServerCli(args: string[]): Promise<number> {
           effectPreparation: options.allowThirdPartyExecution ? 'compile' : 'prebuilt-only',
         })
       synchronizeOfficial = async (directory, signal) => {
-        const catalog = await serverOfficialEnvironments(directory)
+        let catalog = await serverOfficialEnvironments(directory)
+        try {
+          const baseManifest = JSON.parse(await readFile(join(directory, 'package.json'), 'utf8'))
+          const registry = options.npmRegistry ?? 'https://registry.npmjs.org/'
+          const updateSignal = signal
+            ? AbortSignal.any([signal, AbortSignal.timeout(12_000)])
+            : AbortSignal.timeout(12_000)
+          catalog = await officialEnvironmentCatalog(baseManifest.version, name =>
+            registryJson(registry + encodeURIComponent(name) + '/latest', 'application/json', updateSignal),
+          )
+        } catch (error) {
+          signal?.throwIfAborted()
+          console.warn('Using shipped official environments because the update check failed', error)
+        }
         await ownedWorkspace.refreshBuiltinRules(catalog.environments)
         const key = catalog.defaultEnvironment
         const previous = (await storage!.get<ManagedServer>('servers', serverId))?.value.initialization

@@ -60,6 +60,7 @@ export interface ManagedEnvironment {
   document: ManagedEnvironmentDocument
   revision: string
   builtin?: boolean
+  readOnly?: boolean
   requiredPackages?: string[]
 }
 export interface ManagedReadyEnvironmentInstallation {

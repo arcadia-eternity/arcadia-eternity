@@ -188,7 +188,7 @@ const relatedHostId = computed(
   () => entries.value.find(entry => entry.key === navigation.value.selected)?.hostEnvironmentId,
 )
 const viewingHosted = computed(() => navigation.value.selected.startsWith('host/'))
-const editableEnvironments = computed(() => snapshot.value.environments.filter(item => !item.builtin))
+const editableEnvironments = computed(() => snapshot.value.environments.filter(item => !item.builtin && !item.readOnly))
 const targetEnvironment = computed(() =>
   editableEnvironments.value.find(item => item.document.id === packageEnvironmentId.value),
 )
@@ -404,7 +404,7 @@ async function applyUpdates(environment: ManagedEnvironment, updates: Dependency
   const saved = await run(async () => {
     const document = await updatedEnvironmentDocument(environment, updates, createWorkshopSource())
     await refreshMaterials()
-    if (!environment.builtin) await applyDocument(document, environment.revision)
+    if (!environment.builtin && !environment.readOnly) await applyDocument(document, environment.revision)
   }, '环境依赖已更新。')
   return saved
 }

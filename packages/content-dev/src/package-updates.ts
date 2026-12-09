@@ -59,7 +59,7 @@ async function acquireOfficial(candidate: PackageUpdate, destination: string, si
     throw new Error('INVALID_OFFICIAL_PACKAGE')
   const catalog = await stageOfficialEnvironmentPackages(candidate.version, destination, name =>
     registryJson(
-      (candidate.registry ?? 'https://registry.npmjs.org/') + encodeURIComponent(name) + '/' + candidate.version,
+      (candidate.registry ?? 'https://registry.npmjs.org/') + encodeURIComponent(name) + '/latest',
       'application/json',
       signal,
     ),

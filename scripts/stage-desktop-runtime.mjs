@@ -21,6 +21,7 @@ import { dirname, isAbsolute, join, relative, resolve, sep } from 'node:path'
 import { fileURLToPath, pathToFileURL } from 'node:url'
 import { promisify } from 'node:util'
 import YAML from 'yaml'
+import semver from 'semver'
 import { stageBundledOfficialEnvironmentPackages } from '@arcadia-eternity/content-sdk/management-workspace'
 import { withShippedCatalogArchive } from '@arcadia-eternity/pack-loader/node'
 import { collectDesktopLicenses } from './desktop-runtime-licenses.mjs'
@@ -88,7 +89,7 @@ export async function verifyDesktopRuntime(
       const packageManifest = JSON.parse(await readFile(file, 'utf8'))
       if (
         packageManifest.name !== `@arcadia-eternity/${packageName}` ||
-        packageManifest.version !== officialContent.baseVersion ||
+        semver.valid(packageManifest.version) !== packageManifest.version ||
         packageManifest.dependencies?.['@arcadia-eternity/data-pack-base'] !== officialContent.baseVersion
       )
         throw new Error(`Invalid official environment package ${packageName}`)
@@ -349,10 +350,8 @@ export async function stageDesktopRuntime({ output, online = false, allowIncompl
     const baseManifest = JSON.parse(await readFile(join(pack, 'package.json'), 'utf8'))
     const npmCli = join(npmRoot, 'bin/npm-cli.js')
     await withShippedCatalogArchive(pack, npmCli, archive => cp(archive, join(officialContent, 'data-pack-base.tgz')))
-    await stageBundledOfficialEnvironmentPackages(
-      baseManifest.version,
-      officialContent,
-      createRequire(join(repo, 'package.json')).resolve,
+    await stageBundledOfficialEnvironmentPackages(baseManifest.version, officialContent, specifier =>
+      join(repo, 'packs', specifier.slice('@arcadia-eternity/'.length)),
     )
     // This absolute build-machine store path is not needed by Node and is not relocatable.
     await rm(join(runtime, 'node_modules/.modules.yaml'), { force: true })

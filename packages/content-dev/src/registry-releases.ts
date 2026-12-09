@@ -141,18 +141,52 @@ export async function registryJson(url: string, accept: string, signal?: AbortSi
   return JSON.parse(new TextDecoder('utf-8', { fatal: true }).decode(bytes))
 }
 
-export type OfficialEnvironmentCatalog = { defaultEnvironment: string; environments: EnvironmentDocumentV2[] }
+export type OfficialEnvironmentCatalog = {
+  defaultEnvironment: string
+  environments: EnvironmentDocumentV2[]
+  packages: {
+    id: string
+    name: string
+    version: string
+    dependencies: Record<string, string>
+    resolved?: string
+    integrity?: string
+  }[]
+}
 
 export async function officialEnvironmentCatalog(
   baseVersion: string,
   read: (name: string) => Promise<unknown>,
 ): Promise<OfficialEnvironmentCatalog> {
-  const environments = await Promise.all(
+  const entries = await Promise.all(
     Object.entries(officialEnvironmentPackages).map(async ([id, name]) => {
       const manifest = await read(name)
-      if (!isRecord(manifest) || manifest.name !== name || manifest.version !== baseVersion)
+      if (
+        !isRecord(manifest) ||
+        manifest.name !== name ||
+        typeof manifest.version !== 'string' ||
+        !semver.valid(manifest.version)
+      )
         throw new Error('OFFICIAL_ENVIRONMENT_PACKAGE_MISMATCH: ' + name)
-      const document = environmentManifestDocument(manifest)
+      const dependencies = isRecord(manifest.dependencies) ? manifest.dependencies : {}
+      const dist = isRecord(manifest.dist) ? manifest.dist : {}
+      const resolved = typeof dist.tarball === 'string' ? dist.tarball : undefined
+      const integrity = typeof dist.integrity === 'string' ? dist.integrity : undefined
+      if (
+        (resolved !== undefined && !resolved.startsWith('https://')) ||
+        (integrity !== undefined && !/^sha512-[A-Za-z0-9+/]{86}==$/.test(integrity))
+      )
+        throw new Error('OFFICIAL_ENVIRONMENT_PACKAGE_MISMATCH: ' + name)
+      const baseRange = dependencies[officialBasePackage]
+      if (
+        typeof baseRange !== 'string' ||
+        (baseRange !== 'workspace:*' && (!semver.validRange(baseRange) || !semver.satisfies(baseVersion, baseRange)))
+      )
+        throw new Error('OFFICIAL_ENVIRONMENT_PACKAGE_MISMATCH: ' + name)
+      const document = environmentManifestDocument({
+        ...manifest,
+        dependencies: { ...dependencies, [officialBasePackage]: baseVersion },
+      })
       if (
         document.id !== id ||
         document.sources.length ||
@@ -160,8 +194,24 @@ export async function officialEnvironmentCatalog(
         document.packages[officialBasePackage] !== baseVersion
       )
         throw new Error('OFFICIAL_ENVIRONMENT_PACKAGE_MISMATCH: ' + name)
-      return document
+      return {
+        document,
+        package: {
+          id,
+          name,
+          version: manifest.version,
+          dependencies: Object.fromEntries(
+            Object.entries(dependencies).filter((entry): entry is [string, string] => typeof entry[1] === 'string'),
+          ),
+          ...(resolved && { resolved }),
+          ...(integrity && { integrity }),
+        },
+      }
     }),
   )
-  return { defaultEnvironment: 'builtin-server', environments }
+  return {
+    defaultEnvironment: 'builtin-server',
+    environments: entries.map(entry => entry.document),
+    packages: entries.map(entry => entry.package),
+  }
 }

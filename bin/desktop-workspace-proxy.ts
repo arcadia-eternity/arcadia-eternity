@@ -294,6 +294,10 @@ export async function createDesktopWorkspaceProxy(
         return descriptor.workspaceId
       },
       bootId: descriptor.bootId,
+      isExternalEnvironment: id => request('isExternalEnvironment', [id]),
+      listExternalEnvironmentIds: () => request('listExternalEnvironmentIds'),
+      registerExternalEnvironment: input => request('registerExternalEnvironment', [input]),
+      unregisterExternalEnvironment: name => request('unregisterExternalEnvironment', [name]),
       listDrafts: () => request('listDrafts'),
       getDraft: id => request('getDraft', [id]),
       saveDraft: input => request('saveDraft', [input]),

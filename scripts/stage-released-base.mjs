@@ -19,7 +19,7 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
   const { packs: version } = JSON.parse(readFileSync('.release-please-manifest.json', 'utf8'))
   const tag = officialContentTag(version)
   const ref = 'refs/tags/' + tag
-  const directories = ['packs/base', 'packs/environment-default', 'packs/environment-training-120']
+  const directories = ['packs/base']
   for (const directory of directories) {
     const path = directory + '/package.json'
     const source = ref + ':' + path
@@ -27,7 +27,7 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
     assertOfficialContentPackage(pkg, directory, version, source)
   }
   execFileSync('git', ['restore', '--source=' + ref, '--worktree', '--', ...directories], { stdio: 'inherit' })
-  console.log('Bundling official base and environments from ' + tag)
+  console.log('Bundling official base from ' + tag)
   if (process.env.GITHUB_STEP_SUMMARY)
     appendFileSync(process.env.GITHUB_STEP_SUMMARY, 'Bundled official content: `' + tag + '`\n')
 }
