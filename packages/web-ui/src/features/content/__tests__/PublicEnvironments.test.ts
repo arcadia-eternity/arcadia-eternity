@@ -10,6 +10,7 @@ const { list, read, readBuiltin, readCatalog } = vi.hoisted(() => ({
 vi.mock('@/bootstrap/deployment', () => ({ getBackendOrigin: () => 'https://paired.example' }))
 vi.mock('@/services/serverEnvironment', () => ({ listServerEnvironments: list, readServerEnvironmentContent: read }))
 vi.mock('@/services/preparedWebEnvironment', () => ({
+  hasPreparedWebEnvironment: () => false,
   readBuiltinWebEnvironment: readBuiltin,
   readPreparedWebCatalog: readCatalog,
 }))

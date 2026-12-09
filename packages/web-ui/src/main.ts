@@ -15,7 +15,7 @@ import i18next from 'i18next'
 import { useAuthStore } from './stores/auth'
 import { usePrivateRoomStore } from './stores/privateRoom'
 import { prepareSwfEntry } from './services/swf/assets'
-import { isStaticMode } from './utils/env'
+import { isDesktop, isStaticMode } from './utils/env'
 import { localDataStorage } from './services/localStorage'
 import { initializeProfile } from './services/profile'
 
@@ -78,6 +78,30 @@ async function bootstrap() {
   }
 
   app.mount('#app')
+  if (!isDesktop && !window.arcadiaAuthorPreview)
+    window.addEventListener('arcadia-web-content-updated', async () => {
+      const { useGameDataStore } = await import('./stores/gameData')
+      await useGameDataStore(pinia).refreshInstalledCatalog()
+    })
+  if (
+    import.meta.env.PROD &&
+    !window.arcadiaAuthorPreview &&
+    (isDesktop ||
+      ((await import('./services/preparedWebEnvironment')).hasPreparedWebEnvironment() &&
+        import.meta.env.VITE_WEB_INSTALLATION === '1'))
+  ) {
+    const [{ startAutomaticContentUpdates }, { updateShippedPackages }] = await Promise.all([
+      import('@arcadia-eternity/content-sdk/registry-releases'),
+      import('./features/content/environmentUpdates'),
+    ])
+    const stop = startAutomaticContentUpdates(
+      ({ signal }) => updateShippedPackages(signal),
+      error => console.warn('Automatic content update failed', error),
+    )
+    app.onUnmount(() => {
+      void stop()
+    })
+  }
   if (!window.arcadiaAuthorPreview) void import('./services/skins').then(({ loadSkins }) => loadSkins())
 }
 

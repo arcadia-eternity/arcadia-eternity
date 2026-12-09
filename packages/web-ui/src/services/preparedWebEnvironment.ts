@@ -29,6 +29,7 @@ type BuiltinWebEnvironment = {
 }
 
 export type PreparedCatalog = {
+  shippedRevision?: string
   releaseRevision?: string
   presentationRevision?: string
   packages?: { name: string; version: string }[]
@@ -58,6 +59,12 @@ const webRoot = () => new URL(import.meta.env.BASE_URL, window.location.href)
 const mediaReleases = new Map<string, () => void>()
 const catalogs = new Map<string, { promise: Promise<PreparedCatalog>; ready: boolean }>()
 let runtime: SandboxEnvironment | undefined
+
+if (typeof window !== 'undefined')
+  window.addEventListener('arcadia-web-content-updated', () => {
+    catalogs.clear()
+    runtime = undefined
+  })
 
 /** Stores share the decoded catalog for this bundled environment. */
 export function readPreparedWebCatalog(refresh = false): Promise<PreparedCatalog> {

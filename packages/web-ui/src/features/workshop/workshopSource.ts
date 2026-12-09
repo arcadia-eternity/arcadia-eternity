@@ -77,7 +77,6 @@ export interface WorkshopSource {
     input: Extract<WorkshopRequest, { action: 'install' }>,
     destination?: PackageEnvironmentTarget,
   ): Promise<WorkshopInstallResult | { browserEnvironmentId: string }>
-  updateOfficial?(version: string): Promise<{ packageId: string }>
 }
 
 function desktopSource(api: NonNullable<NonNullable<typeof window.arcadiaDesktop>['workshop']>): WorkshopSource {
@@ -111,7 +110,6 @@ function desktopSource(api: NonNullable<NonNullable<typeof window.arcadiaDesktop
       await call({ action: 'remove-registry', registry: id })
     },
     install: input => call({ ...input, packageSources: readPackageSources() }),
-    updateOfficial: version => call({ action: 'update-official', version, packageSources: readPackageSources() }),
   }
 }
 
@@ -146,6 +144,14 @@ export async function installSelectedBrowserProject({ project, input, destinatio
     workshopVersionSource(project.source) !== workshopVersionSource(target.project.source)
   )
     throw new Error('WORKSHOP_VERSION_SOURCE_CHANGED')
+  if (project.name === '@arcadia-eternity/data-pack-base') {
+    if (view.registry !== 'official' || project.kind !== 'package') throw Error('WORKSHOP_SOURCE_MISMATCH')
+    const { usesWebInstallation, activateWebCatalog } = await import('@/services/webInstallation')
+    if (usesWebInstallation) {
+      await activateWebCatalog(target)
+      if (!destination) return { packageId: project.name }
+    }
+  }
   const { installBrowserProject } = await import('./browserInstall')
   return installBrowserProject(view, target, input.environmentId, destination)
 }

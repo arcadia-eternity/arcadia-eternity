@@ -400,11 +400,11 @@ async function applyDocument(document: ManagedEnvironmentDocument, expectedRevis
     () => !disposed,
   )
 }
-async function applyUpdates(environment: ManagedEnvironment, updates: DependencyUpdate[], baseVersion?: string) {
+async function applyUpdates(environment: ManagedEnvironment, updates: DependencyUpdate[]) {
   const saved = await run(async () => {
-    const document = await updatedEnvironmentDocument(environment, updates, createWorkshopSource(), baseVersion)
+    const document = await updatedEnvironmentDocument(environment, updates, createWorkshopSource())
     await refreshMaterials()
-    await applyDocument(document, environment.revision)
+    if (!environment.builtin) await applyDocument(document, environment.revision)
   }, '环境依赖已更新。')
   return saved
 }

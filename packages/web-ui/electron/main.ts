@@ -28,11 +28,7 @@ import { CreatorGitHub, creatorAction, type CreatorActionInput } from './creator
 import { AuthorWorkspaces, type AuthorApi, type AuthorJob, type AuthorSession } from './author-workspaces.ts'
 import { createLocalContentSessions, type LocalContentRuntime } from './local-content-sessions.ts'
 import { bindLocalContentOwner } from './local-content-owner.ts'
-import {
-  activateOfficialEnvironments,
-  createOfficialContentUpdater,
-  openBuiltinEnvironment,
-} from './builtin-environment.ts'
+import { activateOfficialEnvironments, createContentUpdater, openBuiltinEnvironment } from './builtin-environment.ts'
 import { LocalEnvironments } from './local-environments.ts'
 import { DesktopWorkshop, parsePackageSources, type WorkshopRequest } from './workshop.ts'
 import { DesktopWorkspaceOwner } from './desktop-workspace-owner.ts'
@@ -495,9 +491,13 @@ function getWorkshop() {
     directory: path.join(app.getPath('userData'), 'workshop'),
     host: {
       listPackages: async () => (await getContentLibrary().list()).packages,
-      updateOfficialPackage: version => updateOfficialContent({ expectedVersion: version }),
-      installPackage: (spec, verify, packageSources) =>
-        getContentLibrary().installNpm(spec, false, verify, packageSources),
+      installPackage: async (spec, verify, packageSources) => {
+        const library = getContentLibrary()
+        const id = await library.installNpm(spec, false, verify, packageSources)
+        if (id && id === library.pendingOfficialUpdateId)
+          await synchronizeDesktopEnvironments(await getManagementWorkspaceOwner().ready(), true)
+        return id
+      },
       installEnvironment: (spec, environmentId, verify, verifyGraph, verifySkin, packageSources) =>
         getLocalEnvironments().installRecipe(
           { kind: 'npm', spec },
@@ -571,10 +571,7 @@ function getLocalEnvironments() {
 }
 
 let builtinSync = Promise.resolve()
-let updateOfficialContent: ReturnType<typeof createOfficialContentUpdater>
-let stopAutomaticContentUpdates:
-  | ReturnType<RuntimeModules['@arcadia-eternity/content-sdk/managed-projects']['startAutomaticContentUpdates']>
-  | undefined
+let updateContentPackage: ReturnType<typeof createContentUpdater>
 function synchronizeDesktopEnvironments(workspace: OwnedContentWorkspace, reportFailure = false) {
   const current = builtinSync.then(async () => {
     const library = getContentLibrary()
@@ -978,7 +975,7 @@ function setupIpcHandlers() {
   })
   handle('desktop:workshop', async (event, input: WorkshopRequest) => {
     try {
-      if (input?.action === 'update-official') requireLocalBattleCaller(event)
+      if (input?.action === 'install') requireLocalBattleCaller(event)
       return { result: await getWorkshop().request(input) }
     } catch (error) {
       const problem = error as DesktopError
@@ -1394,13 +1391,16 @@ function setupIpcHandlers() {
     if (!input || typeof input.action !== 'string') throw new Error('内容包操作无效')
     const library = getContentLibrary()
     if (input.action === 'check-update') {
-      const candidate = await library.checkPackageUpdate(input.packageId)
+      const candidate = await library.checkPackageUpdate(
+        input.packageId,
+        undefined,
+        parsePackageSources(input.packageSources),
+      )
       return candidate?.version ?? null
     }
     if (input.action === 'apply-update') {
       if (typeof input.version !== 'string') throw new Error('请选择要更新的版本')
-      if (library.isOfficialPackage(input.packageId)) return updateOfficialContent({ expectedVersion: input.version })
-      return library.updatePackage(input.packageId, input.version)
+      return updateContentPackage(input.packageId, input.version, parsePackageSources(input.packageSources))
     }
     if (input.action === 'install-remote') return library.installRemote(input.source)
     if (input.action === 'cancel-install') {
@@ -1580,7 +1580,6 @@ app.on('before-quit', event => {
     const playerLibrary = playerLibraryBridge
     playerLibraryBridge = undefined
     if (playerLibrary) await stopForQuit([() => playerLibrary.close()], { timeoutMs: 3000 })
-    if (stopAutomaticContentUpdates) await stopForQuit([stopAutomaticContentUpdates], { timeoutMs: 3000 })
     await stopForQuit(
       [
         () => swfHost.dispose(),
@@ -1628,7 +1627,7 @@ app
 
     await getContentLibrary().resume()
     const workspace = await getManagementWorkspaceOwner().ready()
-    updateOfficialContent = createOfficialContentUpdater(getContentLibrary(), () =>
+    updateContentPackage = createContentUpdater(getContentLibrary(), () =>
       synchronizeDesktopEnvironments(workspace, true),
     )
     await getLocalEnvironments().ready()
@@ -1661,12 +1660,6 @@ app
     } catch (error) {
       const problem = error as DesktopError
       console.warn('Player library CLI connection unavailable:', problem.code ?? problem.message)
-    }
-    if (app.isPackaged) {
-      const { startAutomaticContentUpdates } = await loadPackageUpdates()
-      stopAutomaticContentUpdates = startAutomaticContentUpdates(updateOfficialContent, error =>
-        console.warn('Automatic official content update failed', error),
-      )
     }
     app.on('activate', () => {
       if (BrowserWindow.getAllWindows().length === 0) {

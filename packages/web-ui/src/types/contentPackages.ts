@@ -1,3 +1,4 @@
+import type { WorkshopPackageSources } from './workshop'
 import type { ManagedReadyEnvironmentInstallation } from '@arcadia-eternity/protocol'
 import type { LocalBattleHostStatus } from './desktop'
 
@@ -62,5 +63,6 @@ export type ContentPackageAction =
   | { action: 'install-remote'; source: RemotePackageSource }
   | { action: 'cancel-install' | 'retry-install'; operationId: string }
   | { action: 'clear-install-tasks' }
-  | { action: 'check-update' | 'uninstall'; packageId: string }
-  | { action: 'apply-update'; packageId: string; version: string }
+  | { action: 'uninstall'; packageId: string }
+  | { action: 'check-update'; packageId: string; packageSources?: WorkshopPackageSources }
+  | { action: 'apply-update'; packageId: string; version: string; packageSources?: WorkshopPackageSources }

@@ -183,7 +183,9 @@ async function prepareBrowserProject(
       return { browserEnvironmentId: info.id }
     },
     additions,
-    reuseLock ? prior?.lockfile : undefined,
+    reuseLock && prior?.info.packages.some(pkg => pkg.name === baseName && pkg.version === baseVersion)
+      ? prior.lockfile
+      : undefined,
   )
 }
 

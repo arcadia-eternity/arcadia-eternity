@@ -1,5 +1,9 @@
+import semver from 'semver'
+import { officialEnvironmentCatalog, registryJson } from '@arcadia-eternity/content-sdk/registry-releases'
+import type { WorkshopInstallTarget } from '@arcadia-eternity/pack-loader/workshop'
+import { readPackageSources } from './packageSources'
 import { sha256Hex } from '@arcadia-eternity/const'
-import type { IndependentEnvironmentRules } from '@arcadia-eternity/const'
+import { saveArchive, readArchiveRecord, historyVersions, type Installed, type Release } from './webInstallationStore'
 import type {
   BehaviorDefinition,
   ContentPrototypeData,
@@ -20,7 +24,7 @@ import {
   mapPresentationResources,
 } from '@arcadia-eternity/pack-loader/native'
 import { PresentationManifestSchema, verifyPresentationFile } from '@arcadia-eternity/schema'
-import { unpackPackageArchive } from '@/features/workshop/packageArchive'
+import { fetchRegistryArchive, unpackPackageArchive } from '@/features/workshop/packageArchive'
 import { readSkinPackage } from '@/features/workshop/skinMaterial'
 import { validateEnvironmentContent } from './serverContentValidation'
 import { readResourceBytes } from './resourceTransport'
@@ -30,66 +34,59 @@ import type { EffectMarkRelations } from './skillMarkRelationService'
 export const usesWebInstallation = import.meta.env.VITE_WEB_INSTALLATION === '1'
 const baseName = '@arcadia-eternity/data-pack-base'
 const releaseUrl = () => new URL(import.meta.env.BASE_URL + 'official-content/release.json', location.href)
-type Release = {
-  schemaVersion: number
-  version: string
-  sha256: string
-  defaultEnvironment: string
-  environments: {
-    id: string
-    name: string
-    packages: Record<string, string>
-    sources: unknown[]
-    requires?: unknown
-    rules?: IndependentEnvironmentRules
-  }[]
-}
-type Installed = { release: Release; archive: Uint8Array<ArrayBuffer> }
-
-async function stored(key: string, installation?: Installed) {
-  const db = await new Promise<IDBDatabase>((resolve, reject) => {
-    const open = indexedDB.open('arcadia.official-content', 1)
-    open.onupgradeneeded = () => open.result.createObjectStore('releases')
-    open.onsuccess = () => resolve(open.result)
-    open.onerror = () => reject(open.error)
-  })
-  try {
-    return await new Promise<Installed | undefined>((resolve, reject) => {
-      const tx = db.transaction('releases', installation ? 'readwrite' : 'readonly')
-      const store = tx.objectStore('releases')
-      const request = installation ? store.put(installation, key) : store.get(key)
-      tx.oncomplete = () => resolve(installation ?? request.result)
-      tx.onabort = () => reject(tx.error)
-    })
-  } finally {
-    db.close()
-  }
-}
-
 async function install() {
   const url = releaseUrl()
-  const previous = await stored(url.href)
-  let release: Release
+  const previous = await readArchiveRecord<Installed>(url.href)
+  let shipped: Release | undefined
+  let failure: unknown
   try {
     const bytes = await readResourceBytes(url.href, {
       maxBytes: 128 * 1024,
       bundledEnvironment: true,
       cache: 'no-cache',
     })
-    release = JSON.parse(new TextDecoder().decode(bytes))
+    const manifest: Release = JSON.parse(new TextDecoder().decode(bytes))
+    if (!semver.valid(manifest.version)) throw Error('网页内容发行清单无效')
+    shipped = manifest
   } catch (error) {
-    if (!previous) throw error
-    release = previous.release
+    failure = error
   }
-  try {
-    const result = await prepare(release, previous)
-    if (JSON.stringify(previous?.release) !== JSON.stringify(release))
-      await stored(url.href, { release, archive: result.archive })
-    return result
-  } catch (error) {
-    if (!previous || release === previous.release) throw error
-    return prepare(previous.release, previous)
+  // Prefer shipped materials on equal versions and fall back to older compatible installations offline.
+  const history = await historyVersions(url.href)
+  const versions = [
+    ...new Set(
+      [shipped?.version, previous?.release.version, ...history].filter((v): v is string => !!v && !!semver.valid(v)),
+    ),
+  ].sort(semver.rcompare)
+  for (const version of versions) {
+    const candidates = [
+      shipped?.version === version ? shipped : undefined,
+      previous?.release.version === version ? previous.release : undefined,
+    ]
+    for (const source of [...candidates, ...(history.includes(version) ? ['history' as const] : [])]) {
+      if (!source) continue
+      try {
+        const cached = source === 'history' ? await readArchiveRecord<Installed>([url.href, version]) : previous
+        const release = source === 'history' ? cached?.release : source
+        if (!release) continue
+        const result = await prepare(release, cached)
+        result.catalog.shippedRevision = shipped && sha256Hex(JSON.stringify(shipped))
+        if (JSON.stringify(previous?.release) !== JSON.stringify(release)) {
+          const saved = await saveArchive(
+            url.href,
+            { release, archive: result.archive },
+            previous?.release,
+            result.assets,
+          )
+          if (saved && JSON.stringify(saved.release) !== JSON.stringify(release)) return prepare(saved.release, saved)
+        }
+        return result
+      } catch (error) {
+        failure = error
+      }
+    }
   }
+  throw failure ?? Error('没有可用的基础包')
 }
 
 async function prepare(release: Release, previous?: Installed) {
@@ -112,7 +109,13 @@ async function prepare(release: Release, previous?: Installed) {
     return JSON.parse(new TextDecoder('utf-8', { fatal: true }).decode(bytes))
   }
   const pkg = json('package.json')
-  if (pkg.name !== baseName || pkg.version !== release.version) throw Error('基础包版本与环境清单不符')
+  if (
+    pkg.name !== baseName ||
+    pkg.version !== release.version ||
+    pkg.arcadia?.projectId !== 'base' ||
+    pkg.arcadia.namespace !== 'base'
+  )
+    throw Error('基础包版本与环境清单不符')
   checkArcadiaVersion(pkg.name, pkg.engines)
   const { arcadia } = pkg
   const authoring: {
@@ -154,11 +157,13 @@ async function prepare(release: Release, previous?: Installed) {
     async (_pkg, _hash, path) => files.get(path)!,
   )
   const presentation = PresentationManifestSchema.parse(json(arcadia.presentation))
+  const assets = new Map<string, Uint8Array>()
   for (const resource of presentation.resources) {
     if (resource.kind === 'file') {
       const bytes = files.get(resource.source)
       if (!bytes) throw Error('基础包缺少文件：' + resource.source)
       verifyPresentationFile(resource, bytes)
+      assets.set(resource.sha256, bytes)
     }
   }
   const presentations = [{ namespace: '', manifest: presentation }]
@@ -256,6 +261,8 @@ async function prepare(release: Release, previous?: Installed) {
       )
     : undefined
   return {
+    release,
+    assets,
     archive,
     files,
     locales,
@@ -273,4 +280,41 @@ export function readWebInstallation() {
     installation = undefined
     throw error
   }))
+}
+
+/** Use the same verified npm transport as workshop recipes and packages. Commit both presets with their base. */
+export async function activateWebCatalog(target: WorkshopInstallTarget) {
+  const current = await readWebInstallation()
+  if (target.project.name !== baseName || target.project.source.type !== 'npm') throw Error('WORKSHOP_SOURCE_MISMATCH')
+  if (target.version === current.release.version) return
+  if (!semver.gt(target.version, current.release.version)) throw Error('所选版本低于已安装版本')
+  const signal = AbortSignal.timeout(120_000)
+  const { npmRegistry } = readPackageSources()
+  const [{ compressed }, catalog] = await Promise.all([
+    fetchRegistryArchive(target, signal, undefined, npmRegistry),
+    officialEnvironmentCatalog(target.version, name =>
+      registryJson(npmRegistry + encodeURIComponent(name) + '/' + target.version, 'application/json', signal),
+    ),
+  ])
+  const files = await unpackPackageArchive(compressed)
+  const manifest = JSON.parse(new TextDecoder().decode(files.get('package.json')))
+  if (manifest.version !== target.version || !manifest.engines?.arcadia) throw Error('基础包版本声明无效')
+  checkArcadiaVersion(baseName, manifest.engines)
+  // The installed host supplies engine dependencies. UPM receives a content-only package just as on desktop.
+  const { name, version, arcadia, engines, arcadiaEternityPack, arcadiaSkins, license } = manifest
+  files.set(
+    'package.json',
+    new TextEncoder().encode(
+      JSON.stringify({ name, version, arcadia, engines, arcadiaEternityPack, arcadiaSkins, license }),
+    ),
+  )
+  const { packPackageFiles } = await import('@/features/workshop/upm-browser/github')
+  const archive = await packPackageFiles(files)
+  const release = { schemaVersion: 1, version, sha256: sha256Hex(archive), ...catalog }
+  const next = await prepare(release, { release, archive })
+  next.catalog.shippedRevision = current.catalog.shippedRevision
+  const saved = await saveArchive(releaseUrl().href, { release, archive }, current.release, next.assets)
+  if (!saved || JSON.stringify(saved.release) !== JSON.stringify(release)) throw Error('基础包已变更，请重新检查更新')
+  installation = Promise.resolve(next)
+  window.dispatchEvent(new Event('arcadia-web-content-updated'))
 }

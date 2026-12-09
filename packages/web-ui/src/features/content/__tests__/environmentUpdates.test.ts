@@ -109,11 +109,7 @@ it('opens the environment update picker and submits only explicitly checked rele
     await flushPromises()
     confirm.click()
     await flushPromises()
-    expect(apply).toHaveBeenCalledWith(
-      draft,
-      [expect.objectContaining({ current: '1.0.0', version: '1.1.0' })],
-      undefined,
-    )
+    expect(apply).toHaveBeenCalledWith(draft, [expect.objectContaining({ current: '1.0.0', version: '1.1.0' })])
   } finally {
     page.unmount()
     vi.unstubAllGlobals()
@@ -121,14 +117,7 @@ it('opens the environment update picker and submits only explicitly checked rele
 })
 it('checks only direct dependencies from matching sources and retains all unselected environment settings', async () => {
   const workshop = fixture()
-  const { updates, errors } = await findEnvironmentUpdates(
-    draft,
-    installed,
-    workshop,
-    undefined,
-    vi.fn(),
-    new AbortController().signal,
-  )
+  const { updates, errors } = await findEnvironmentUpdates(draft, installed, workshop, new AbortController().signal)
   expect(errors).toEqual([])
   expect(updates.map(item => [item.project.name, item.version])).toEqual([
     ['ice', '1.1.0'],
@@ -152,14 +141,7 @@ it('checks only direct dependencies from matching sources and retains all unsele
 })
 it('does not produce a changed environment when acquiring a later selected release fails', async () => {
   const workshop = fixture()
-  const { updates } = await findEnvironmentUpdates(
-    draft,
-    installed,
-    workshop,
-    undefined,
-    vi.fn(),
-    new AbortController().signal,
-  )
+  const { updates } = await findEnvironmentUpdates(draft, installed, workshop, new AbortController().signal)
   vi.mocked(workshop.install).mockResolvedValueOnce({ packageId: 'ice' }).mockRejectedValueOnce(new Error('offline'))
   await expect(updatedEnvironmentDocument(draft, updates, workshop)).rejects.toThrow('offline')
   expect(draft.document.packages).toEqual({ ice: '^1', fork: '^1' })
@@ -174,8 +156,6 @@ it('offers a newer browser environment recipe from its installed source', async 
       draft,
       { ...installed, members: [member(recipe.name, true, resolved)] },
       source,
-      undefined,
-      vi.fn(),
       new AbortController().signal,
     )
   const browser = { ...workshop, installTarget: 'browser' as const }

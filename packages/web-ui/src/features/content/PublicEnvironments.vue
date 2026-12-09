@@ -181,9 +181,11 @@ async function refresh(background = false) {
       }))
     if (!request.signal.aborted) {
       versions =
-        props.bundled && baseCatalog.value?.releaseRevision
-          ? JSON.stringify([['release', baseCatalog.value.releaseRevision]])
-          : JSON.stringify(result.filter(row => !row.installedRevision).map(row => [row.id, row.environmentVersion]))
+        props.bundled && baseCatalog.value?.shippedRevision
+          ? JSON.stringify([['release', baseCatalog.value.shippedRevision]])
+          : props.bundled && baseCatalog.value?.releaseRevision
+            ? JSON.stringify([['release', baseCatalog.value.releaseRevision]])
+            : JSON.stringify(result.filter(row => !row.installedRevision).map(row => [row.id, row.environmentVersion]))
       error.value = ''
       environments.value = result
     }
@@ -201,6 +203,11 @@ async function refreshManually() {
   await refresh()
   if (props.bundled && !controller?.signal.aborted) await checkVersions()
 }
+const contentUpdated = () => {
+  if (props.bundled) void refresh(true)
+}
+onMounted(() => window.addEventListener('arcadia-web-content-updated', contentUpdated))
+onBeforeUnmount(() => window.removeEventListener('arcadia-web-content-updated', contentUpdated))
 onMounted(refreshManually)
 onBeforeUnmount(() => controller?.abort())
 </script>

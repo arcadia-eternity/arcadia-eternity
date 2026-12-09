@@ -245,6 +245,23 @@ export const useGameDataStore = defineStore('gameData', {
   },
 
   actions: {
+    async refreshInstalledCatalog() {
+      const { content, defaultEnvironment, builtins, rules, environmentVersion, gameplayRevision } =
+        await readPreparedWebCatalog()
+      const catalog = this.buildDisplayCatalog(content, {
+        environmentId: defaultEnvironment,
+        environmentVersion,
+        rules,
+      })
+      this.defaultEnvironmentName = builtins?.find(item => item.id === defaultEnvironment)?.name ?? defaultEnvironment
+      this.defaultGameplayRevision = gameplayRevision
+      const displaysForStore = displays.get(this)
+      if (displaysForStore) {
+        displaysForStore.base = catalog
+        this.serverFallback = catalog
+      }
+      if (!displaysForStore?.active) showCatalog(this, catalog)
+    },
     useLocalBattleContent(
       content: ServerEnvironmentContent,
       options: DisplayOptions & { pinned?: boolean } = {},

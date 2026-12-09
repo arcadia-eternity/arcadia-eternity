@@ -204,7 +204,7 @@ test(
   { timeout: 120000 },
   async t => {
     const { withOfficialUpdateArchive } = await import('@arcadia-eternity/content-sdk/managed-projects')
-    const { activateOfficialEnvironments, createOfficialContentUpdater, openBuiltinEnvironment } =
+    const { activateOfficialEnvironments, createContentUpdater, openBuiltinEnvironment } =
       await import('../builtin-environment.ts')
     const {
       synchronizeShippedEnvironments,
@@ -377,15 +377,13 @@ test(
         validateWorkspaceProject,
       )
       const locked = await workspace.acquire(prior.installationId)
-      const update = createOfficialContentUpdater(library, () =>
-        activateOfficialEnvironments(library, synchronize, true),
-      )
+      const update = createContentUpdater(library, () => activateOfficialEnvironments(library, synchronize, true))
       try {
-        await assert.rejects(update(), /registry offline/)
+        await assert.rejects(update(previous.id), /registry offline/)
         assert.equal(archiveRequests, 0)
         assert.deepEqual(await liveVersions(), [previous.version, previous.version])
         offline = false
-        await assert.rejects(update(), /SOURCE_INTEGRITY_MISMATCH/)
+        await assert.rejects(update(previous.id), /SOURCE_INTEGRITY_MISMATCH/)
         assert.equal((await library.list()).packages[0].id, previous.id)
         damaged = false
         const previousBase = library.officialPackageRoot
@@ -427,9 +425,9 @@ test(
         )
         assert.equal((await workspace.getInstallation(envId)).document.packages[name], previous.version)
         assert.equal((await library.list()).packages[0].id, previous.id)
-        const [updatedId, manualId] = await Promise.all([update(), update({ expectedVersion: candidate.version })])
+        const [updatedId, manualId] = await Promise.all([update(previous.id), update(previous.id, candidate.version)])
         assert.equal(manualId, updatedId)
-        assert.equal(await update(), null)
+        assert.equal(await update(updatedId), null)
         assert.equal(archiveRequests, 3)
         assert.deepEqual(await liveVersions(), [candidate.version, candidate.version])
         await host.stop()

@@ -1,39 +1,12 @@
 import { lstat, mkdir, readFile, writeFile } from 'node:fs/promises'
 import { dirname, join } from 'node:path'
 import { valid } from 'semver'
-import { environmentManifestDocument, type EnvironmentDocumentV2 } from './debug-environments.ts'
-import {
-  officialBasePackage,
-  officialEnvironmentPackages,
-  resolveOfficialWorkspaceManifest,
-} from './official-environment-packages.ts'
-import { errorCode, isRecord } from './types.ts'
+import { officialBasePackage, resolveOfficialWorkspaceManifest } from './official-environment-packages.ts'
+import { errorCode } from './types.ts'
 import { contentError, readJson } from './workspace-materials.ts'
 
-export type OfficialEnvironmentCatalog = { defaultEnvironment: string; environments: EnvironmentDocumentV2[] }
-
-async function officialEnvironmentCatalog(
-  baseVersion: string,
-  read: (name: string) => Promise<unknown>,
-): Promise<OfficialEnvironmentCatalog> {
-  const environments = await Promise.all(
-    Object.entries(officialEnvironmentPackages).map(async ([id, name]) => {
-      const manifest = await read(name)
-      if (!isRecord(manifest) || manifest.name !== name || manifest.version !== baseVersion)
-        throw new Error('OFFICIAL_ENVIRONMENT_PACKAGE_MISMATCH: ' + name)
-      const document = environmentManifestDocument(manifest)
-      if (
-        document.id !== id ||
-        document.sources.length ||
-        Object.keys(document.packages).length !== 1 ||
-        document.packages[officialBasePackage] !== baseVersion
-      )
-        throw new Error('OFFICIAL_ENVIRONMENT_PACKAGE_MISMATCH: ' + name)
-      return document
-    }),
-  )
-  return { defaultEnvironment: 'builtin-server', environments }
-}
+import { officialEnvironmentCatalog } from './registry-releases.ts'
+export type { OfficialEnvironmentCatalog } from './registry-releases.ts'
 
 export const officialEnvironmentPackagesDirectory = (release: string) => join(release, 'environment-packages')
 

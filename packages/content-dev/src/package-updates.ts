@@ -6,134 +6,21 @@ import {
   stageOfficialEnvironmentPackages,
 } from './official-environments.ts'
 import semver from 'semver'
+import { matchesWorkshopSource } from '@arcadia-eternity/pack-loader/workshop'
 import { mkdir, mkdtemp, readFile, readdir, rename, rm, writeFile } from 'node:fs/promises'
 import { dirname, join } from 'node:path'
 import { tmpdir } from 'node:os'
 import { acquireSource } from './managed-sources.ts'
-import { errorCode, isRecord } from './types.ts'
+import { errorCode } from './types.ts'
 
-export const officialPackage = '@arcadia-eternity/data-pack-base'
-
-export interface PackageUpdate {
-  name: string
-  version: string
-  range: string
-  url: string
-  integrity: string
-}
-
-export function startAutomaticContentUpdates(
-  update: (options: { signal: AbortSignal }) => Promise<unknown>,
-  onError: (error: unknown) => void,
-) {
-  const controller = new AbortController()
-  let running: Promise<void> | undefined
-  let timer: NodeJS.Timeout
-  function schedule(delay: number) {
-    timer = setTimeout(() => {
-      running = check()
-    }, delay)
-    timer.unref()
-  }
-  async function check() {
-    let delay = 6 * 60 * 60 * 1000
-    try {
-      await update({ signal: controller.signal })
-    } catch (error) {
-      if (controller.signal.aborted) return
-      onError(error)
-      delay = 15 * 60 * 1000
-    }
-    if (!controller.signal.aborted) schedule(delay)
-  }
-  schedule(3000)
-  return () => {
-    controller.abort()
-    clearTimeout(timer)
-    return running
-  }
-}
-
-export function selectPackageUpdate(
-  metadata: unknown,
-  name: string,
-  current: string,
-  client: string,
-): PackageUpdate | null {
-  if (
-    !isRecord(metadata) ||
-    metadata.name !== name ||
-    !isRecord(metadata.versions) ||
-    !isRecord(metadata['dist-tags']) ||
-    typeof metadata['dist-tags'].latest !== 'string' ||
-    !semver.valid(metadata['dist-tags'].latest)
-  )
-    throw new Error('npm 返回了无效的包版本清单')
-  const latest = metadata['dist-tags'].latest
-  const candidates = Object.keys(metadata.versions)
-    .filter(
-      version =>
-        semver.valid(version) &&
-        !semver.prerelease(version) &&
-        semver.gt(version, current) &&
-        semver.lte(version, latest),
-    )
-    .sort(semver.rcompare)
-  for (const version of candidates) {
-    const pkg = metadata.versions[version]
-    if (!isRecord(pkg)) throw new Error('npm 返回了无效的包版本清单')
-    const range = isRecord(pkg.engines) && pkg.engines.arcadia
-    if (
-      pkg.deprecated ||
-      typeof range !== 'string' ||
-      !range.trim() ||
-      range.length > 256 ||
-      !semver.satisfies(client, range)
-    )
-      continue
-    const expected = `https://registry.npmjs.org/${name}/-/${name.split('/').at(-1)}-${version}.tgz`
-    if (
-      pkg.version !== version ||
-      !isRecord(pkg.dist) ||
-      pkg.dist.tarball !== expected ||
-      typeof pkg.dist.integrity !== 'string' ||
-      !/^sha512-[A-Za-z0-9+/]{86}==$/.test(pkg.dist.integrity)
-    )
-      throw new Error('npm 返回了无效的发行归档')
-    return { name, version, range, url: expected, integrity: pkg.dist.integrity }
-  }
-  return null
-}
-
-export async function findPackageUpdate(name: string, current: string, client: string, signal?: AbortSignal) {
-  const url = 'https://registry.npmjs.org/' + encodeURIComponent(name)
-  const metadata = await registryJson(url, 'application/vnd.npm.install-v1+json', signal)
-  return selectPackageUpdate(metadata, name, current, client)
-}
-
-async function registryJson(url: string, accept: string, signal?: AbortSignal): Promise<unknown> {
-  const timeout = AbortSignal.timeout(20000)
-  const response = await fetch(url, {
-    headers: { Accept: accept },
-    redirect: 'error',
-    signal: signal ? AbortSignal.any([signal, timeout]) : timeout,
-  })
-  if (!response.ok) throw new Error('无法检查 npm 包更新（HTTP ' + response.status + '）')
-  // The full version history is needed to find a compatible release below latest.
-  const limit = 8 * 1024 * 1024
-  if (!response.body || Number(response.headers.get('content-length')) > limit) {
-    await response.body?.cancel()
-    throw new Error('npm 版本清单过大或为空')
-  }
-  const chunks = []
-  let size = 0
-  for await (const chunk of response.body) {
-    size += chunk.length
-    if (size > limit) throw new Error('npm 版本清单过大')
-    chunks.push(chunk)
-  }
-  return JSON.parse(Buffer.concat(chunks).toString('utf8'))
-}
+import { officialPackage, registryJson, type PackageUpdate } from './registry-releases.ts'
+export {
+  officialPackage,
+  selectPackageUpdate,
+  findPackageUpdate,
+  startAutomaticContentUpdates,
+  type PackageUpdate,
+} from './registry-releases.ts'
 
 async function acquireOfficial(candidate: PackageUpdate, destination: string, signal: AbortSignal) {
   if (
@@ -143,12 +30,22 @@ async function acquireOfficial(candidate: PackageUpdate, destination: string, si
     !candidate.range.trim() ||
     candidate.range.length > 256 ||
     !semver.validRange(candidate.range) ||
-    candidate.url !== `https://registry.npmjs.org/${officialPackage}/-/data-pack-base-${candidate.version}.tgz` ||
+    !matchesWorkshopSource({ name: candidate.name, source: { type: 'npm' } }, candidate.url, {
+      version: candidate.version,
+      npmRegistry: candidate.registry,
+    }) ||
     !/^sha512-[A-Za-z0-9+/]{86}==$/.test(candidate.integrity)
   )
     throw new Error('INVALID_OFFICIAL_PACKAGE')
   const { directory } = await acquireSource(
-    { kind: 'url', url: candidate.url, integrity: candidate.integrity },
+    {
+      kind: 'url',
+      url:
+        candidate.registry === 'https://registry.npmmirror.com/'
+          ? candidate.url.replace('https://registry.npmjs.org/', candidate.registry)
+          : candidate.url,
+      integrity: candidate.integrity,
+    },
     { destination, signal },
   )
   const manifest = JSON.parse(await readFile(join(directory, 'package.json'), 'utf8'))
@@ -162,7 +59,7 @@ async function acquireOfficial(candidate: PackageUpdate, destination: string, si
     throw new Error('INVALID_OFFICIAL_PACKAGE')
   const catalog = await stageOfficialEnvironmentPackages(candidate.version, destination, name =>
     registryJson(
-      'https://registry.npmjs.org/' + encodeURIComponent(name) + '/' + candidate.version,
+      (candidate.registry ?? 'https://registry.npmjs.org/') + encodeURIComponent(name) + '/' + candidate.version,
       'application/json',
       signal,
     ),

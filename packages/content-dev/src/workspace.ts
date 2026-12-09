@@ -1,3 +1,5 @@
+import { WorkspaceError } from './types.ts'
+export { WorkspaceError } from './types.ts'
 import { sha256Hex, sha256StreamHex } from '@arcadia-eternity/const'
 import {
   ResourceDefinitionSchema,
@@ -256,16 +258,6 @@ async function isManagedEnvironment(root: string): Promise<boolean> {
   } catch (error) {
     if (errorCode(error) === 'ENOENT') return false
     throw error
-  }
-}
-
-export class WorkspaceError extends Error {
-  code: string
-  file?: string
-  constructor(code: string, message: string, file?: string) {
-    super(message)
-    this.code = code
-    this.file = file
   }
 }
 

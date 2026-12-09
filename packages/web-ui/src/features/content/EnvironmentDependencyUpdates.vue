@@ -3,7 +3,6 @@ import { computed, onBeforeUnmount, onMounted, ref, shallowRef } from 'vue'
 import { ElButton, ElCheckbox, ElCheckboxGroup, ElDialog } from 'element-plus'
 import type { ManagedEnvironment } from '@/types/management'
 import { createWorkshopSource, workshopError } from '../workshop/workshopSource'
-import { createLocalContentLibraryClient } from './contentLibraryClient'
 import { findEnvironmentUpdates, type DependencyUpdate, type UpdateInstallation } from './environmentUpdates'
 
 const props = defineProps<{
@@ -11,17 +10,15 @@ const props = defineProps<{
   installation: UpdateInstallation
   busy: boolean
   applyError: string
-  apply: (environment: ManagedEnvironment, updates: DependencyUpdate[], baseVersion?: string) => Promise<boolean>
+  apply: (environment: ManagedEnvironment, updates: DependencyUpdate[]) => Promise<boolean>
 }>()
 const workshop = createWorkshopSource()
-const library = createLocalContentLibraryClient(window.arcadiaDesktop)
 const updates = shallowRef<DependencyUpdate[]>([])
 const errors = ref<string[]>([])
 const selected = ref<string[]>([])
 const checked = ref(false)
 const checking = ref(false)
 const open = ref(false)
-const baseVersion = ref<string>()
 const chosen = computed(() => updates.value.filter(item => selected.value.includes(item.project.name)))
 const allSelected = computed({
   get: () => updates.value.length > 0 && chosen.value.length === updates.value.length,
@@ -39,16 +36,7 @@ async function check() {
   updates.value = []
   selected.value = []
   try {
-    const base = (await library?.list())?.packages.find(pkg => pkg.bundled && !pkg.error)
-    baseVersion.value = base?.version
-    const result = await findEnvironmentUpdates(
-      props.environment,
-      props.installation,
-      workshop,
-      base,
-      async id => library?.action({ action: 'check-update', packageId: id }),
-      lifetime.signal,
-    )
+    const result = await findEnvironmentUpdates(props.environment, props.installation, workshop, lifetime.signal)
     if (lifetime.signal.aborted) return
     updates.value = result.updates
     errors.value = result.errors
@@ -61,7 +49,7 @@ async function check() {
 }
 async function applySelected() {
   if (!chosen.value.length || props.busy) return
-  if (await props.apply(props.environment, chosen.value, baseVersion.value)) open.value = false
+  if (await props.apply(props.environment, chosen.value)) open.value = false
 }
 function showUpdates() {
   open.value = true
@@ -100,9 +88,7 @@ onMounted(check)
       </div>
     </ElCheckboxGroup>
     <p v-if="applyError" role="alert">{{ applyError }}</p>
-    <p v-if="chosen.some(row => row.officialBase && row.version !== baseVersion)">
-      基础包更新也会更新本机的官方预设环境。
-    </p>
+    <p v-if="chosen.some(row => row.officialBase)">基础包更新也会更新本机的官方预设环境。</p>
     <template #footer>
       <ElButton :loading="checking" :disabled="busy" @click="check">重新检查</ElButton>
       <ElButton type="primary" :disabled="!chosen.length || checking" :loading="busy" @click="applySelected">

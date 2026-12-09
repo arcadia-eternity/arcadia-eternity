@@ -163,11 +163,6 @@ interface LibraryOptions {
   ) => boolean | Promise<boolean>
 }
 
-export interface OfficialContentUpdateOptions {
-  expectedVersion?: string
-  signal?: AbortSignal
-}
-
 interface ProjectPreparationOptions {
   signal?: AbortSignal
   offline?: boolean
@@ -738,7 +733,7 @@ export class ContentLibrary {
       this.#state?.officialHistory?.some(item => item.id === id)
     )
   }
-  async checkPackageUpdate(id: string, signal = this.#controller.signal) {
+  async checkPackageUpdate(id: string, signal = this.#controller.signal, packageSources?: WorkshopPackageSources) {
     await this.#load()
     const entry = this.#entry(id)
     if (entry.name === officialPackage && !entry.bundled) throw new Error('请选择官方基础包')
@@ -749,30 +744,43 @@ export class ContentLibrary {
       .filter(item => item.name === entry.name && (entry.bundled ? item.bundled : item.source.kind === 'npm'))
       .map(item => item.version)
       .sort(semver.rcompare)[0]
-    return this.packageUpdates.find(entry.name, current, this.packageUpdates.clientVersion, signal)
+    return this.packageUpdates.find(
+      entry.name,
+      current,
+      this.packageUpdates.clientVersion,
+      signal,
+      packageSources?.npmRegistry,
+    )
   }
-  async updatePackage(id: string, version: string) {
-    if (typeof version !== 'string') throw new Error('请选择要更新的版本')
+  async updatePackage(
+    id: string,
+    version?: string,
+    packageSources?: WorkshopPackageSources,
+    verify?: GraphCheck,
+  ): Promise<string | null> {
     await this.#load()
-    if (this.isOfficialPackage(id)) return this.updateOfficialPackage({ expectedVersion: version })
-    const candidate = await this.checkPackageUpdate(id)
-    if (!candidate || candidate.version !== version) throw new Error('可用版本已变更，请重新检查更新')
-    return this.installNpm(candidate.name + '@' + version)
-  }
-  async updateOfficialPackage({ expectedVersion, signal }: OfficialContentUpdateOptions = {}) {
-    await this.#load()
-    const old = this.#state.installed.find(item => item.bundled)
-    if (!old || old.name !== officialPackage) throw new Error('未找到官方基础包')
-    const updateSignal = signal ? AbortSignal.any([signal, this.#controller.signal]) : this.#controller.signal
-    updateSignal.throwIfAborted()
-    if (old.version === expectedVersion) return old.id
-    const available = await this.checkPackageUpdate(old.id, updateSignal)
-    if (expectedVersion !== undefined && available?.version !== expectedVersion)
-      throw new Error('可用版本已变更，请重新检查更新')
+    const old = this.isOfficialPackage(id) ? this.#state.installed.find(entry => entry.bundled)! : this.#entry(id)
+    if (old.version === version || old.activationPending) return old.id
+    const available = await this.checkPackageUpdate(old.id, this.#controller.signal, packageSources)
+    if (version !== undefined && available?.version !== version) throw new Error('可用版本已变更，请重新检查更新')
     if (!available) return null
-    if (old.activationPending) return old.id
     const candidate = available as PackageUpdate
+    if (verify)
+      await verify([
+        {
+          name: old.name,
+          version: candidate.version,
+          integrity: candidate.integrity,
+          resolved: candidate.url,
+          dependencies: {},
+        },
+      ])
+    if (!old.bundled) return this.installNpm(old.name + '@' + available.version, false, undefined, packageSources)
+    return this.#stageCatalogUpdate(old, candidate)
+  }
+  async #stageCatalogUpdate(old: LibraryEntry, candidate: PackageUpdate) {
     const updates = this.packageUpdates!
+    const updateSignal = this.#controller.signal
     // Existing environments can still acquire read leases during the network download.
     return updates.withArchive(candidate, updateSignal, (file, environmentPackages) =>
       this.#exclusive(async () => {
@@ -1201,7 +1209,23 @@ export class ContentLibrary {
   async installFile(file: string, offline = false) {
     return this.#installTask(basename(file), signal => this.#stageFile(file, offline, signal))
   }
-  async installNpm(spec: unknown, offline = false, verify?: GraphCheck, packageSources?: WorkshopPackageSources) {
+  async installNpm(
+    spec: unknown,
+    offline = false,
+    verify?: GraphCheck,
+    packageSources?: WorkshopPackageSources,
+  ): Promise<string> {
+    if (typeof spec === 'string' && spec.startsWith(officialPackage + '@') && isExactPackageSpec(spec)) {
+      await this.#load()
+      const entry = this.#state.installed.find(item => item.bundled)
+      if (!entry) throw new Error('未找到官方基础包')
+      const version = spec.slice(officialPackage.length + 1)
+      if (entry.version === version) return entry.id
+      if (offline) throw new Error('离线安装缺少所选版本')
+      const id = await this.updatePackage(entry.id, version, packageSources, verify)
+      if (!id) throw new Error('未找到可用的基础包更新')
+      return id
+    }
     return this.#installTask(String(spec), signal => this.#stageNpm(spec, offline, signal, verify, packageSources))
   }
   async installRemote(descriptor: RemotePackageSource) {

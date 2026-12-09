@@ -1,4 +1,5 @@
 import semver from 'semver'
+import host from '../../package.json' with { type: 'json' }
 import { fail, parseJsonBytes, WorkshopError } from './encoding'
 import { INDEX_MAX_BYTES, parseIndex, revocationFor, type WorkshopIndex, type WorkshopProject } from './metadata'
 import { matchesWorkshopSource } from './specs'
@@ -232,6 +233,7 @@ export function verifyWorkshopDependencies(
 
 /** A published version and, for Git sources, the commit its tag points to. */
 export interface WorkshopVersion {
+  updateEligible?: false
   version: string
   commit?: string
 }
@@ -250,10 +252,23 @@ export function npmVersionLister(
     if (project.source.type !== 'npm') fail('WORKSHOP_SOURCE_UNSUPPORTED')
     const bytes = await fetch(base + escapedName(project.name), 32 * 1024 * 1024, signal)
     if (!bytes) return []
-    const value = parseJsonBytes(bytes, 32 * 1024 * 1024) as { versions?: Record<string, unknown> }
+    const value = parseJsonBytes(bytes, 32 * 1024 * 1024) as {
+      versions?: Record<string, { engines?: { arcadia?: string }; deprecated?: string }>
+      'dist-tags'?: { latest?: string }
+    }
     return Object.keys(value?.versions ?? {})
       .filter(version => semver.valid(version))
-      .map(version => ({ version }))
+      .map(version => {
+        const pkg = value.versions?.[version]
+        const range = pkg?.engines?.arcadia
+        const latest = value['dist-tags']?.latest
+        const eligible =
+          !pkg?.deprecated &&
+          (!range || semver.satisfies(host.version, range)) &&
+          (!latest || (semver.valid(latest) && semver.lte(version, latest))) &&
+          (project.name !== '@arcadia-eternity/data-pack-base' || !!range)
+        return eligible ? { version } : { version, updateEligible: false as const }
+      })
       .sort(byVersion)
   }
 }

@@ -381,13 +381,24 @@ test('rejects revoked versions in any staged project, using the cache when offli
   await verifySkin('unlisted-style', '1.0.0')
 })
 
-test('returns the shipped official base instead of reinstalling the same version', async () => {
+test('sends the shipped base through the package installer', async () => {
   const base = '@arcadia-eternity/data-pack-base'
   const r = registry([], { projects: [project('official.base', 'package', base, { type: 'npm' })] })
   const shipped = host({ installed: [[{ name: base, version: '5.1.0' }]] })
-  const workshop = new DesktopWorkshop({ directory: join(root, 'shipped'), host: shipped.host, ...r, now: () => now })
+  const workshop = new DesktopWorkshop({
+    directory: join(root, 'shipped'),
+    host: {
+      ...shipped.host,
+      installPackage: async spec => {
+        shipped.calls.push(spec)
+        return 'p0'
+      },
+    },
+    ...r,
+    now: () => now,
+  })
   assert.deepEqual(await workshop.request({ action: 'install', name: base, version: '5.1.0' }), { packageId: 'p0' })
-  assert.deepEqual(shipped.calls, [])
+  assert.deepEqual(shipped.calls, [base + '@5.1.0'])
 })
 
 test('environment dependency updates recheck source and revocations before acquiring selected releases', async () => {
@@ -404,8 +415,8 @@ test('environment dependency updates recheck source and revocations before acqui
     ...r,
     host: {
       ...host().host,
-      async updateOfficialPackage(version) {
-        calls.push(version)
+      async installPackage(spec) {
+        calls.push(spec)
         return 'bundled'
       },
     },
@@ -414,9 +425,14 @@ test('environment dependency updates recheck source and revocations before acqui
     workshop.request({ action: 'install', name: '@demo/pets', version: '1.0.0', expectedSource: 'npm' }),
     /WORKSHOP_VERSION_SOURCE_CHANGED/,
   )
-  await assert.rejects(workshop.request({ action: 'update-official', version: '2.0.0' }), /WORKSHOP_RELEASE_REVOKED/)
-  assert.deepEqual(await workshop.request({ action: 'update-official', version: '2.1.0' }), { packageId: 'bundled' })
+  await assert.rejects(
+    workshop.request({ action: 'install', name: base, version: '2.0.0' }),
+    /WORKSHOP_RELEASE_REVOKED/,
+  )
+  assert.deepEqual(await workshop.request({ action: 'install', name: base, version: '2.1.0' }), {
+    packageId: 'bundled',
+  })
   r.setOnline(false)
-  await assert.rejects(workshop.request({ action: 'update-official', version: '2.2.0' }), /WORKSHOP_INDEX_STALE/)
-  assert.deepEqual(calls, ['2.1.0'])
+  await assert.rejects(workshop.request({ action: 'install', name: base, version: '2.2.0' }), /WORKSHOP_INDEX_STALE/)
+  assert.deepEqual(calls, [base + '@2.1.0'])
 })

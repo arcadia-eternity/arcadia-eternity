@@ -15,3 +15,13 @@ export function errorMessage(error: unknown): string {
   if (isRecord(error) && typeof error.message === 'string') return error.message
   return JSON.stringify(error) ?? 'Unknown error'
 }
+
+export class WorkspaceError extends Error {
+  code: string
+  file?: string
+  constructor(code: string, message: string, file?: string) {
+    super(message)
+    this.code = code
+    this.file = file
+  }
+}

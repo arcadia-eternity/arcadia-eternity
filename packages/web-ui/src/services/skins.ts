@@ -197,6 +197,14 @@ async function loadBaseSkins() {
   if (skinError.value === '无法读取基础包皮肤') skinError.value = ''
 }
 let loading: Promise<void> | undefined
+if (typeof window !== 'undefined')
+  window.addEventListener('arcadia-web-content-updated', async () => {
+    const { skin } = await readWebInstallation()
+    const previous = bundledBase.value
+    bundledBase.value = skin ? { ...prepareSkins(skin, '基础包'), bundled: true } : undefined
+    previous?.release()
+  })
+
 export function loadSkins() {
   return (loading ??= Promise.all([
     loadBaseSkins().catch(() => {

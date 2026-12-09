@@ -51,7 +51,6 @@ interface InstalledPackage {
 }
 export interface WorkshopHost {
   listPackages(): Promise<InstalledPackage[]>
-  updateOfficialPackage?(version: string): Promise<string | null>
   installPackage(
     spec: string,
     verify: (graph: WorkshopGraphPackage[]) => void,
@@ -412,16 +411,6 @@ export class DesktopWorkshop {
         const versions = await list(project, AbortSignal.timeout(60_000))
         return { versions: availableVersions(view.index, project, versions) }
       }
-      case 'update-official': {
-        exactKeys(input, ['action', 'version', 'packageSources'])
-        const version = stringField(input.version)
-        const view = await (await this.#client(OFFICIAL_REGISTRY, parsePackageSources(input.packageSources))).refresh()
-        const { project } = resolveWorkshopTarget(view, '@arcadia-eternity/data-pack-base', version)
-        if (project.kind !== 'package' || project.source.type !== 'npm') throw new Error('WORKSHOP_SOURCE_MISMATCH')
-        const packageId = await this.#host.updateOfficialPackage?.(version)
-        if (!packageId) throw new Error('未找到可用的基础包更新')
-        return { packageId }
-      }
       case 'install': {
         exactKeys(input, ['action', 'registry', 'name', 'version', 'environmentId', 'expectedSource', 'packageSources'])
         const name = stringField(input.name, 214)
@@ -436,10 +425,7 @@ export class DesktopWorkshop {
           throw requestError()
         const view = await (await this.#client(registryField(input.registry), sources)).refresh()
         const target = resolveWorkshopTarget(view, name, version)
-        if (
-          input.expectedSource !== undefined &&
-          (target.project.kind !== 'package' || input.expectedSource !== workshopVersionSource(target.project.source))
-        )
+        if (input.expectedSource !== undefined && input.expectedSource !== workshopVersionSource(target.project.source))
           throw new Error('WORKSHOP_VERSION_SOURCE_CHANGED')
         const checkers = await this.#checkers(view, sources)
         // The spec names the declared source, so npm fetches the root from that repository or registry.
@@ -447,12 +433,11 @@ export class DesktopWorkshop {
         const spec = workshopPackageSpec(target.project, target.version)
         if (target.project.kind === 'package') {
           if (input.environmentId !== undefined) throw requestError()
-          if (hostProvided(target.project)) {
-            const shipped = (await this.#host.listPackages()).find(
-              item => item.name === target.project.name && item.version === target.version,
-            )
-            if (shipped) return { packageId: shipped.id }
-          }
+          if (
+            hostProvided(target.project) &&
+            (view.registry !== OFFICIAL_REGISTRY || target.project.source.type !== 'npm')
+          )
+            throw new Error('WORKSHOP_SOURCE_MISMATCH')
           return {
             packageId: await this.#host.installPackage(
               spec,

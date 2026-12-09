@@ -1,0 +1,167 @@
+import semver from 'semver'
+import { matchesWorkshopSource } from '@arcadia-eternity/pack-loader/workshop'
+import { isRecord } from './types.ts'
+import { officialBasePackage, officialEnvironmentPackages } from './official-environment-packages.ts'
+import { environmentManifestDocument, type EnvironmentDocumentV2 } from './debug-environments.ts'
+
+export { officialBasePackage as officialPackage } from './official-environment-packages.ts'
+
+export interface PackageUpdate {
+  name: string
+  version: string
+  range: string
+  url: string
+  integrity: string
+  registry?: string
+}
+
+export function startAutomaticContentUpdates(
+  update: (options: { signal: AbortSignal }) => Promise<unknown>,
+  onError: (error: unknown) => void,
+) {
+  const controller = new AbortController()
+  let running: Promise<void> | undefined
+  let timer: NodeJS.Timeout
+  function schedule(delay: number) {
+    timer = setTimeout(() => {
+      running = check()
+    }, delay)
+    timer.unref?.()
+  }
+  async function check() {
+    let delay = 6 * 60 * 60 * 1000
+    try {
+      await update({ signal: controller.signal })
+    } catch (error) {
+      if (controller.signal.aborted) return
+      onError(error)
+      delay = 15 * 60 * 1000
+    }
+    if (!controller.signal.aborted) schedule(delay)
+  }
+  schedule(3000)
+  return () => {
+    controller.abort()
+    clearTimeout(timer)
+    return running
+  }
+}
+
+export function selectPackageUpdate(
+  metadata: unknown,
+  name: string,
+  current: string,
+  client: string,
+  registry = 'https://registry.npmjs.org/',
+): PackageUpdate | null {
+  if (
+    !isRecord(metadata) ||
+    metadata.name !== name ||
+    !isRecord(metadata.versions) ||
+    !isRecord(metadata['dist-tags']) ||
+    typeof metadata['dist-tags'].latest !== 'string' ||
+    !semver.valid(metadata['dist-tags'].latest)
+  )
+    throw new Error('npm 返回了无效的包版本清单')
+  const latest = metadata['dist-tags'].latest
+  const candidates = Object.keys(metadata.versions)
+    .filter(
+      version =>
+        semver.valid(version) &&
+        !semver.prerelease(version) &&
+        semver.gt(version, current) &&
+        semver.lte(version, latest),
+    )
+    .sort(semver.rcompare)
+  for (const version of candidates) {
+    const pkg = metadata.versions[version]
+    if (!isRecord(pkg)) throw new Error('npm 返回了无效的包版本清单')
+    const range = isRecord(pkg.engines) && pkg.engines.arcadia
+    if (
+      pkg.deprecated ||
+      typeof range !== 'string' ||
+      !range.trim() ||
+      range.length > 256 ||
+      !semver.satisfies(client, range)
+    )
+      continue
+    if (
+      pkg.version !== version ||
+      !isRecord(pkg.dist) ||
+      typeof pkg.dist.tarball !== 'string' ||
+      !matchesWorkshopSource({ name, source: { type: 'npm' } }, pkg.dist.tarball, { version, npmRegistry: registry }) ||
+      typeof pkg.dist.integrity !== 'string' ||
+      !/^sha512-[A-Za-z0-9+/]{86}==$/.test(pkg.dist.integrity)
+    )
+      throw new Error('npm 返回了无效的发行归档')
+    return { name, version, range, url: pkg.dist.tarball, integrity: pkg.dist.integrity, registry }
+  }
+  return null
+}
+
+export async function findPackageUpdate(
+  name: string,
+  current: string,
+  client: string,
+  signal?: AbortSignal,
+  registry = 'https://registry.npmjs.org/',
+) {
+  const url = registry + encodeURIComponent(name)
+  const metadata = await registryJson(url, 'application/vnd.npm.install-v1+json', signal)
+  return selectPackageUpdate(metadata, name, current, client, registry)
+}
+
+export async function registryJson(url: string, accept: string, signal?: AbortSignal): Promise<unknown> {
+  const timeout = AbortSignal.timeout(20000)
+  const response = await fetch(url, {
+    headers: { Accept: accept },
+    redirect: 'error',
+    signal: signal ? AbortSignal.any([signal, timeout]) : timeout,
+  })
+  if (!response.ok) throw new Error('无法检查 npm 包更新（HTTP ' + response.status + '）')
+  // The full version history is needed to find a compatible release below latest.
+  const limit = 8 * 1024 * 1024
+  if (!response.body || Number(response.headers.get('content-length')) > limit) {
+    await response.body?.cancel()
+    throw new Error('npm 版本清单过大或为空')
+  }
+  const chunks = []
+  let size = 0
+  for await (const chunk of response.body) {
+    size += chunk.length
+    if (size > limit) throw new Error('npm 版本清单过大')
+    chunks.push(chunk)
+  }
+  const bytes = new Uint8Array(size)
+  let offset = 0
+  for (const chunk of chunks) {
+    bytes.set(chunk, offset)
+    offset += chunk.length
+  }
+  return JSON.parse(new TextDecoder('utf-8', { fatal: true }).decode(bytes))
+}
+
+export type OfficialEnvironmentCatalog = { defaultEnvironment: string; environments: EnvironmentDocumentV2[] }
+
+export async function officialEnvironmentCatalog(
+  baseVersion: string,
+  read: (name: string) => Promise<unknown>,
+): Promise<OfficialEnvironmentCatalog> {
+  const environments = await Promise.all(
+    Object.entries(officialEnvironmentPackages).map(async ([id, name]) => {
+      const manifest = await read(name)
+      if (!isRecord(manifest) || manifest.name !== name || manifest.version !== baseVersion)
+        throw new Error('OFFICIAL_ENVIRONMENT_PACKAGE_MISMATCH: ' + name)
+      const document = environmentManifestDocument(manifest)
+      if (
+        document.id !== id ||
+        document.sources.length ||
+        Object.keys(document.packages).length !== 1 ||
+        document.packages[officialBasePackage] !== baseVersion
+      )
+        throw new Error('OFFICIAL_ENVIRONMENT_PACKAGE_MISMATCH: ' + name)
+      return document
+    }),
+  )
+  return { defaultEnvironment: 'builtin-server', environments }
+}

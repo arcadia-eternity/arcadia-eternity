@@ -75,6 +75,7 @@ export async function patchOfficialContent(
   if (rules) release.environments.find((doc: { id: string }) => doc.id === release.defaultEnvironment).rules = rules
   await page.route('**/official-content/release.json', route => route.fulfill({ json: release }))
   await page.route('**/official-content/' + release.sha256 + '.tgz', route => route.fulfill({ body: archive }))
+  return { archive, release }
 }
 
 /** Keep runtime smoke tests independent of the remote scene CDN while exercising normal integrity checks. */

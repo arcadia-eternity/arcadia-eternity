@@ -39,6 +39,7 @@
       "import": "./dist/managed-projects.js",
       "default": "./dist/managed-projects.js"
     },
+    "./registry-releases": "./dist/registry-releases.js",
     "./environment-rules": {
       "types": "./dist/environment-rules.d.ts",
       "import": "./dist/environment-rules.js",

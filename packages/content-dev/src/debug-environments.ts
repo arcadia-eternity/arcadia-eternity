@@ -4,9 +4,9 @@ export {
   EnvironmentRulesSchema,
   type EnvironmentRules,
 } from '@arcadia-eternity/const'
-import { WorkspaceError, type AuthorWorkspace } from './workspace.ts'
+import type { AuthorWorkspace } from './workspace.ts'
 import { officialBasePackage, resolveOfficialWorkspaceManifest } from './official-environment-packages.ts'
-import { isRecord } from './types.ts'
+import { WorkspaceError, isRecord } from './types.ts'
 import { isInstallSpec } from './dependency-specs.ts'
 import { z } from 'zod'
 const idPattern = /^[a-z0-9][a-z0-9_-]{0,79}$/
