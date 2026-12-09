@@ -306,6 +306,7 @@ export class ManagementService {
         directory: options.transferDirectory,
         validate: this.validator,
         beforeImport: (actor, environmentId) => this.authorizeEnvironmentUpdate(actor, environmentId),
+        beforeCommitImport: (actor, environmentId) => this.authorizeEnvironmentUpdate(actor, environmentId, false),
         onImported: () => this.reconcile(),
       })
     if (options.transferDirectory && options.createServerBackup)
@@ -408,8 +409,9 @@ export class ManagementService {
       await this.auth.authorize(actor, { kind: 'server', id: serverId })
   }
   /** Workshop installs only change drafts; a published environment changes through an explicit apply. */
-  private async requireUnpublishedEnvironment(environmentId: string) {
-    if ((await this.readOnlyEnvironmentIds()).has(environmentId)) fail('ENVIRONMENT_READ_ONLY', 409)
+  private async requireUnpublishedEnvironment(environmentId: string, checkExternal = true) {
+    const readOnly = checkExternal ? await this.readOnlyEnvironmentIds() : await this.builtinEnvironmentIds()
+    if (readOnly.has(environmentId)) fail('ENVIRONMENT_READ_ONLY', 409)
     const bindings = await this.options.storage.list<Binding>('bindings')
     if (
       bindings.some(
@@ -968,7 +970,7 @@ export class ManagementService {
       const authorize = async (id: string) => {
         await ctx.checkCurrent()
         await this.auth.authorize(actor)
-        await this.requireUnpublishedEnvironment(id)
+        await this.requireUnpublishedEnvironment(id, false)
       }
       await ctx.progress({ stage: 'resolving' })
       const resolved = await workshop.resolve(input.target, ctx.signal)

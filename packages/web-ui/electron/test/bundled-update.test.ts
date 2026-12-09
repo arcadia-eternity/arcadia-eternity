@@ -176,12 +176,14 @@ test(
       await active.release()
       const customWorkspace = await local.ready()
       const beforeEdit = await customWorkspace.getDraft('with-helper')
-      const edit = await local.request({
-        action: 'apply',
-        expectedRevision: beforeEdit.revision,
-        document: { ...beforeEdit.document, name: 'Renamed after upgrade' },
-      })
-      await finish(local, edit.operationId)
+      await assert.rejects(
+        local.request({
+          action: 'apply',
+          expectedRevision: beforeEdit.revision,
+          document: { ...beforeEdit.document, name: 'Renamed after upgrade' },
+        }),
+        { code: 'ENVIRONMENT_READ_ONLY' },
+      )
       const edited = await customWorkspace.getInstallation('with-helper')
       assert.equal(
         JSON.parse(await readFile(join(edited.directory, 'node_modules', base, 'package.json'))).version,

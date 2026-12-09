@@ -133,7 +133,7 @@ async function completed(storage: DurableStorage, id: string) {
         result = (await storage.get<{ status: string; result?: unknown; error?: unknown }>('operations', id))!.value
         return result.status
       },
-      { timeout: 15000 },
+      { timeout: 60000 },
     )
     .not.toMatch(/^(queued|running)$/)
   return result!

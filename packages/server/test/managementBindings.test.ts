@@ -434,7 +434,7 @@ it('protects the builtin environment and installation even when no server bindin
         path: `${workspacePath}/${path}`,
         headers: { 'if-match': current.revision },
       }),
-    ).rejects.toMatchObject({ code: 'BUILTIN_ENVIRONMENT_REQUIRED', status: 409 })
+    ).rejects.toMatchObject({ code: 'ENVIRONMENT_READ_ONLY', status: 409 })
   }
   for (const [path, body] of [
     [
@@ -447,7 +447,7 @@ it('protects the builtin environment and installation even when no server bindin
     ],
   ] as const)
     await expect(f.service.request(f.owner.actor, { method: 'POST', path, body })).rejects.toMatchObject({
-      code: 'BUILTIN_ENVIRONMENT_READ_ONLY',
+      code: 'ENVIRONMENT_READ_ONLY',
       status: 409,
     })
   expect(listed.environments[0].builtin).toBe(true)

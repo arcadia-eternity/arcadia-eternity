@@ -26,6 +26,7 @@ import {
 import { PresentationManifestSchema, verifyPresentationFile } from '@arcadia-eternity/schema'
 import { fetchRegistryArchive, unpackPackageArchive } from '@/features/workshop/packageArchive'
 import { readSkinPackage } from '@/features/workshop/skinMaterial'
+import { isStaticMode } from '@/utils/env'
 import { validateEnvironmentContent } from './serverContentValidation'
 import { readResourceBytes } from './resourceTransport'
 import type { PreparedCatalog } from './preparedWebEnvironment'
@@ -70,18 +71,20 @@ async function install() {
         const release = source === 'history' ? cached?.release : source
         if (!release) continue
         let result = await prepare(release, cached)
-        try {
-          const signal = AbortSignal.timeout(12_000)
-          const catalog = await fetchOfficialEnvironmentCatalog(
-            release.version,
-            readPackageSources().npmRegistry,
-            signal,
-          )
-          const updatedRelease = { ...release, ...catalog }
-          if (JSON.stringify(updatedRelease) !== JSON.stringify(release))
-            result = await prepare(updatedRelease, { release: updatedRelease, archive: result.archive })
-        } catch {
-          // Keep the last installed catalog when the registry is unavailable or incompatible.
+        if (!isStaticMode) {
+          try {
+            const signal = AbortSignal.timeout(12_000)
+            const catalog = await fetchOfficialEnvironmentCatalog(
+              release.version,
+              readPackageSources().npmRegistry,
+              signal,
+            )
+            const updatedRelease = { ...release, ...catalog }
+            if (JSON.stringify(updatedRelease) !== JSON.stringify(release))
+              result = await prepare(updatedRelease, { release: updatedRelease, archive: result.archive })
+          } catch {
+            // Keep the last installed catalog when the registry is unavailable or incompatible.
+          }
         }
         result.catalog.shippedRevision = shipped && sha256Hex(JSON.stringify(shipped))
         if (JSON.stringify(previous?.release) !== JSON.stringify(result.release)) {
