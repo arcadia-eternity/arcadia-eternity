@@ -380,10 +380,13 @@
 
           <el-tab-pane label="下载源" name="sources">
             <el-form :label-width="isMobile ? '100px' : '150px'" :class="isMobile ? 'mobile-form' : ''">
-              <el-form-item label="npm 源" :error="packageSourcesError">
+              <el-form-item label="使用镜像源">
+                <el-switch v-model="packageSourcesDraft.useMirrors" aria-label="使用镜像源" />
+              </el-form-item>
+              <el-form-item v-if="packageSourcesDraft.useMirrors" label="npm 源" :error="packageSourcesError">
                 <el-input v-model.trim="packageSourcesDraft.npmRegistry" autocomplete="url" />
               </el-form-item>
-              <el-form-item v-if="isDesktop" label="npm Git 镜像">
+              <el-form-item v-if="isDesktop && packageSourcesDraft.useMirrors" label="npm Git 镜像">
                 <el-input v-model.trim="packageSourcesDraft.githubGitMirror" autocomplete="url" />
               </el-form-item>
             </el-form>
@@ -519,7 +522,7 @@ import LocalServerStatus from '@/features/servers/LocalServerStatus.vue'
 import { localStorageUnavailable } from '@/services/localStorage'
 import { profileStatus, profileFailure, profileSwitching } from '@/services/profile'
 import OfflineResources from '@/components/OfflineResources.vue'
-import { readPackageSources, savePackageSources, type PackageSources } from '@/services/packageSources'
+import { readPackageSourceSettings, savePackageSources, type PackageSources } from '@/services/packageSources'
 
 import { useAuthStore } from '@/stores/auth'
 import { useManagementAccessStore } from '@/stores/managementAccess'
@@ -866,11 +869,11 @@ const musicOptions = computed(() => {
 })
 
 const showEditDialog = ref(false)
-const packageSourcesDraft = ref<PackageSources>(readPackageSources())
+const packageSourcesDraft = ref<PackageSources>(readPackageSourceSettings())
 const packageSourcesError = ref('')
 watch(showEditDialog, visible => {
   if (visible) {
-    packageSourcesDraft.value = readPackageSources()
+    packageSourcesDraft.value = readPackageSourceSettings()
     packageSourcesError.value = ''
   }
 })

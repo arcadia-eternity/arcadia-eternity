@@ -2,9 +2,9 @@ import type { BrowserEditRequest, RoomWorkshopRequest } from './browserInstall'
 import type { PackageEnvironmentTarget } from '../content/packageTarget'
 import { listBrowserEnvironments } from '@/services/browserWorkshopLibrary'
 import { hasPreparedWebEnvironment } from '@/services/preparedWebEnvironment'
-import { readPackageSources } from '@/services/packageSources'
+import { readPackageSources, usePackageMirrors } from '@/services/packageSources'
 import {
-  OFFICIAL_WORKSHOP_SITES,
+  officialWorkshopSite,
   WorkshopClient,
   availableVersions,
   resolveWorkshopTarget,
@@ -93,11 +93,13 @@ function desktopSource(api: NonNullable<NonNullable<typeof window.arcadiaDesktop
     canManageRegistries: true,
     checkGit: async () => (await call<{ gitAvailable: boolean }>({ action: 'git-status' })).gitAvailable,
     registries: async () => (await call<{ registries: WorkshopRegistryEntry[] }>({ action: 'registries' })).registries,
-    view: (id, refresh) => call({ action: refresh ? 'refresh' : 'view', ...registry(id) }),
+    view: (id, refresh) =>
+      call({ action: refresh ? 'refresh' : 'view', ...registry(id), packageSources: readPackageSources() }),
     versions: async (id, name, expectedSource) =>
       (
         await call<{ versions: WorkshopVersion[] }>({
           action: 'versions',
+          packageSources: readPackageSources(),
           ...registry(id),
           name,
           ...(expectedSource !== undefined && { expectedSource }),
@@ -109,7 +111,7 @@ function desktopSource(api: NonNullable<NonNullable<typeof window.arcadiaDesktop
       await call({ action: 'remove-registry', registry: id })
     },
     install: input => call({ ...input, packageSources: readPackageSources() }),
-    updateOfficial: version => call({ action: 'update-official', version }),
+    updateOfficial: version => call({ action: 'update-official', version, packageSources: readPackageSources() }),
   }
 }
 
@@ -129,7 +131,7 @@ export function browserCacheStore(storage: Storage = window.localStorage): Works
 
 function browserClient() {
   return new WorkshopClient({
-    sites: OFFICIAL_WORKSHOP_SITES,
+    sites: [officialWorkshopSite(usePackageMirrors())],
     registry: 'official',
     store: browserCacheStore(),
   })
@@ -166,10 +168,13 @@ function refreshBrowserInstallIndex() {
 }
 
 function browserSource(): WorkshopSource {
-  const client = browserClient()
-  // GitHub smart HTTP has no CORS headers; jsDelivr serves tag lists for github.com repositories.
   const versions = workshopVersionLister({
-    git: jsdelivrGitVersionLister(),
+    git: async (project, signal) => {
+      if (usePackageMirrors()) return jsdelivrGitVersionLister()(project, signal)
+      if (project.source.type !== 'git') throw new Error('WORKSHOP_SOURCE_UNSUPPORTED')
+      const { githubVersions } = await import('./upm-browser/github')
+      return githubVersions(project.source.url, signal)
+    },
     npm: (project, signal) => npmVersionLister(readPackageSources().npmRegistry)(project, signal),
   })
   let current: WorkshopView | undefined
@@ -196,9 +201,10 @@ function browserSource(): WorkshopSource {
     installTarget: 'browser',
     canInstall: hasPreparedWebEnvironment() && typeof indexedDB !== 'undefined',
     canManageRegistries: false,
-    registries: async () => [{ id: 'official', site: OFFICIAL_WORKSHOP_SITES[0], official: true }],
+    registries: async () => [{ id: 'official', site: officialWorkshopSite(usePackageMirrors()), official: true }],
     view: async (_id, refresh) => {
       try {
+        const client = browserClient()
         current = (!refresh && (await client.cached())) || (await client.refresh())
         return summarize(current)
       } catch (error) {
@@ -207,6 +213,7 @@ function browserSource(): WorkshopSource {
     },
     versions: async (_id, name, expectedSource) => {
       try {
+        const client = browserClient()
         const view = (current ??= (await client.cached()) ?? (await client.refresh()))
         const project = view.index.projects.find(item => item.name === name)
         if (!project) return fail({ code: 'WORKSHOP_PROJECT_UNKNOWN' })

@@ -64,8 +64,8 @@ export async function runContentCommand(
         env: {
           ...workerEnvironment(cache, runtime.npmCliPath, runtime.packsDirectory),
           ...(runtime.npmCacheDirectory ? { npm_config_cache: runtime.npmCacheDirectory } : {}),
-          ...(packageSources && {
-            npm_config_registry: packageSources.npmRegistry,
+          ...(packageSources && { npm_config_registry: packageSources.npmRegistry }),
+          ...(packageSources?.githubGitMirror && {
             GIT_CONFIG_COUNT: '1',
             GIT_CONFIG_KEY_0: `url.${packageSources.githubGitMirror}.insteadOf`,
             GIT_CONFIG_VALUE_0: 'https://github.com/',

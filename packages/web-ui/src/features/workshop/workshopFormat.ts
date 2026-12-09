@@ -7,6 +7,7 @@ import {
   type WorkshopRevocation,
   type WorkshopVersion,
 } from '@arcadia-eternity/pack-loader/workshop'
+import { usePackageMirrors } from '@/services/packageSources'
 
 const dateFormat = new Intl.DateTimeFormat('zh-CN', { year: 'numeric', month: 'long', day: 'numeric' })
 const timeFormat = new Intl.DateTimeFormat('zh-CN', {
@@ -60,7 +61,10 @@ export function releaseArtUrl(project: WorkshopProject, release: WorkshopVersion
       : release.commit && /^[a-f0-9]{40}$/i.test(release.commit)
         ? release.commit.toLowerCase()
         : `v${release.version}`
-  return `https://cdn.jsdelivr.net/${path}@${encodeURIComponent(revision)}/${file}`
+  if (usePackageMirrors()) return `https://cdn.jsdelivr.net/${path}@${encodeURIComponent(revision)}/${file}`
+  if (project.source.type === 'git')
+    return `https://raw.githubusercontent.com/${path.slice(3)}/${encodeURIComponent(revision)}/${file}`
+  return undefined
 }
 
 export const workshopCoverUrl = (project: WorkshopProject, release?: WorkshopVersion) =>

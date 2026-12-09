@@ -48,7 +48,10 @@ type RecipeSource = { kind: 'archive'; file: string } | { kind: 'npm'; spec: str
 interface LocalEnvironmentOptions {
   openWorkspace: () => Promise<ContentWorkspace>
   library: EnvironmentLibrary
-  validate: StaticPreparer
+  validate: (
+    input: Parameters<StaticPreparer>[0],
+    packageSources?: WorkshopPackageSources,
+  ) => ReturnType<StaticPreparer>
   acquireRecipe: (
     source: RecipeSource,
     destination: string,
@@ -536,7 +539,7 @@ export class LocalEnvironments {
             signal,
             onProgress,
           },
-          this.validate,
+          input => this.validate(input, packageSources),
         ),
       )
     } finally {

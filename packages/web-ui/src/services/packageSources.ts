@@ -1,4 +1,5 @@
 import { readLocalData, writeLocalData } from '@/services/localStorage'
+import type { WorkshopPackageSources } from '@/types/workshop'
 
 export const DEFAULT_NPM_REGISTRY = 'https://registry.npmmirror.com/'
 const PUBLIC_NPM_REGISTRY = 'https://registry.npmjs.org/'
@@ -12,6 +13,8 @@ export function browserWorkshopLockRegistry(registry = readPackageSources().npmR
 }
 
 export function browserNpmArchiveUrl(source: string, registry = readPackageSources().npmRegistry) {
+  if (registry === PUBLIC_NPM_REGISTRY && source.startsWith(DEFAULT_NPM_REGISTRY))
+    return PUBLIC_NPM_REGISTRY + source.slice(DEFAULT_NPM_REGISTRY.length)
   const prefix = source.startsWith(DEFAULT_NPM_REGISTRY) ? DEFAULT_NPM_REGISTRY : PUBLIC_NPM_REGISTRY
   if (!source.startsWith(prefix) || (prefix === PUBLIC_NPM_REGISTRY && registry !== DEFAULT_NPM_REGISTRY)) return source
   const pathInRegistry = source.slice(prefix.length).replace(/%2f/i, '/')
@@ -24,12 +27,18 @@ export function browserNpmArchiveUrl(source: string, registry = readPackageSourc
 }
 
 export interface PackageSources {
+  useMirrors: boolean
   npmRegistry: string
   githubGitMirror: string
 }
 
 const npmRegistryKey = 'arcadia.package-sources.npm-registry'
 const githubGitMirrorKey = 'arcadia.package-sources.github-git-mirror'
+const useMirrorsKey = 'arcadia.package-sources.use-mirrors'
+
+export function usePackageMirrors() {
+  return readLocalData(useMirrorsKey) !== 'false'
+}
 
 function httpsUrl(value: string, label: string) {
   let url: URL
@@ -54,19 +63,29 @@ export function normalizeGitHubGitMirror(value: string) {
   return url
 }
 
-export function readPackageSources(): PackageSources {
+export function readPackageSourceSettings(): PackageSources {
   const npmRegistry = readLocalData(npmRegistryKey) || DEFAULT_NPM_REGISTRY
   const githubGitMirror = readLocalData(githubGitMirrorKey) || DEFAULT_GITHUB_GIT_MIRROR
   return {
+    useMirrors: usePackageMirrors(),
     npmRegistry: tryNormalize(npmRegistry, normalizeNpmRegistry, DEFAULT_NPM_REGISTRY),
     githubGitMirror: tryNormalize(githubGitMirror, normalizeGitHubGitMirror, DEFAULT_GITHUB_GIT_MIRROR),
   }
 }
 
+export function readPackageSources(): WorkshopPackageSources {
+  const { useMirrors, npmRegistry, githubGitMirror } = readPackageSourceSettings()
+  return useMirrors ? { npmRegistry, githubGitMirror } : { npmRegistry: PUBLIC_NPM_REGISTRY }
+}
+
 export function savePackageSources(sources: PackageSources) {
-  if (!writeLocalData(npmRegistryKey, normalizeNpmRegistry(sources.npmRegistry))) throw new Error('无法保存下载源')
-  if (!writeLocalData(githubGitMirrorKey, normalizeGitHubGitMirror(sources.githubGitMirror)))
-    throw new Error('无法保存下载源')
+  if (sources.useMirrors) {
+    const registry = normalizeNpmRegistry(sources.npmRegistry)
+    const git = normalizeGitHubGitMirror(sources.githubGitMirror)
+    if (!writeLocalData(npmRegistryKey, registry) || !writeLocalData(githubGitMirrorKey, git))
+      throw new Error('无法保存下载源')
+  }
+  if (!writeLocalData(useMirrorsKey, String(sources.useMirrors))) throw new Error('无法保存下载源')
 }
 
 function tryNormalize(value: string, normalize: (input: string) => string, fallback: string) {

@@ -129,6 +129,10 @@ it('filters projects, lists live versions, and installs a package from its Git s
   await page.get('.workshop-card').trigger('click')
   await flushPromises()
   expect(workshop).toHaveBeenCalledWith({
+    packageSources: {
+      npmRegistry: 'https://registry.npmmirror.com/',
+      githubGitMirror: 'https://gitclone.com/github.com/',
+    },
     action: 'versions',
     name: '@demo/forest',
     expectedSource: 'https://github.com/demo/forest',
@@ -141,6 +145,10 @@ it('filters projects, lists live versions, and installs a package from its Git s
   bodyButton('加入环境').click()
   await flushPromises()
   expect(workshop).toHaveBeenCalledWith({
+    packageSources: {
+      npmRegistry: 'https://registry.npmmirror.com/',
+      githubGitMirror: 'https://gitclone.com/github.com/',
+    },
     action: 'install',
     name: '@demo/forest',
     version: '1.0.0',
@@ -225,6 +233,10 @@ it('waits for the environment operation and blocks installs from a stale index',
   bodyButton('安装到本地客户端').click()
   await flushPromises()
   expect(workshop).toHaveBeenCalledWith({
+    packageSources: {
+      npmRegistry: 'https://registry.npmmirror.com/',
+      githubGitMirror: 'https://gitclone.com/github.com/',
+    },
     action: 'install',
     name: '@demo/environment-cup',
     version: '2.0.0',
@@ -273,8 +285,8 @@ it('adds and switches to a third-party registry, refreshing its stale view befor
   bodyButton('添加').click()
   await flushPromises()
   expect(workshop).toHaveBeenCalledWith({ action: 'add-registry', site: 'https://community.example/', id: 'community' })
-  expect(workshop).toHaveBeenCalledWith({ action: 'view', registry: 'community' })
-  expect(workshop).toHaveBeenCalledWith({ action: 'refresh', registry: 'community' })
+  expect(workshop).toHaveBeenCalledWith(expect.objectContaining({ action: 'view', registry: 'community' }))
+  expect(workshop).toHaveBeenCalledWith(expect.objectContaining({ action: 'refresh', registry: 'community' }))
   await page.findAll('.workshop-card')[1]!.trigger('click')
   await flushPromises()
   await chooseCup()
@@ -300,7 +312,7 @@ it.each(['resolve', 'reject'] as const)('ignores a late registry view that will 
   const page = mount(WorkshopPage, { props: { source: createWorkshopSource() }, attachTo: document.body })
   try {
     await flushPromises()
-    expect(workshop).toHaveBeenCalledWith({ action: 'view' })
+    expect(workshop).toHaveBeenCalledWith(expect.objectContaining({ action: 'view' }))
     await page.getComponent({ name: 'ElSelect' }).vm.$emit('update:modelValue', 'community')
     await flushPromises()
     const assertCommunity = () => {
@@ -312,7 +324,7 @@ it.each(['resolve', 'reject'] as const)('ignores a late registry view that will 
     else pending.reject(new Error('WORKSHOP_INDEX_UNAVAILABLE'))
     await flushPromises()
     assertCommunity()
-    expect(workshop).not.toHaveBeenCalledWith({ action: 'refresh', registry: 'community' })
+    expect(workshop).not.toHaveBeenCalledWith(expect.objectContaining({ action: 'refresh', registry: 'community' }))
   } finally {
     page.unmount()
   }

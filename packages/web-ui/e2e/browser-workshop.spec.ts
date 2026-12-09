@@ -789,126 +789,190 @@ test('prepares an unlocked npm workshop environment through UPM in a browser wor
   await expect(page.getByRole('button', { name: /^气力 ·/ })).toBeEnabled({ timeout: 30_000 })
 })
 
-test('installs a GitHub workshop package and rebuilds it from the locked commit without GitHub API', async ({
-  page,
-  context,
-}) => {
-  test.setTimeout(120_000)
-  const name = 'github-workshop-fixture'
-  const version = '1.0.0'
-  const repository = 'demo/workshop-fixture'
-  const commit = 'a'.repeat(40)
-  const source = `https://github.com/${repository}`
-  const project = {
-    id: 'demo.github-fixture',
-    kind: 'package',
-    title: 'GitHub 工坊包',
-    name,
-    source: { type: 'git', url: source },
-    summary: '',
-    authors: ['demo'],
-    tags: [],
-    official: false,
-    featured: false,
-  }
-  const files = {
-    'package.json': Buffer.from(
-      JSON.stringify({
-        name,
-        version,
-        arcadia: {
-          formatVersion: 1,
-          projectId: name,
-          namespace: name,
-          content: 'content.json',
-        },
-      }),
-    ),
-    'content.json': Buffer.from('{}'),
-  }
-  for (const site of OFFICIAL_WORKSHOP_SITES) {
-    await context.route(site + 'index.json', route =>
+for (const mirror of [true, false])
+  test(`installs and rebuilds a locked GitHub package via ${mirror ? 'mirrors' : 'GitHub directly'}`, async ({
+    page,
+    context,
+  }) => {
+    test.setTimeout(120_000)
+    const name = 'github-workshop-fixture'
+    const version = '1.0.0'
+    const repository = 'demo/workshop-fixture'
+    const commit = 'a'.repeat(40)
+    const source = `https://github.com/${repository}`
+    const project = {
+      id: 'demo.github-fixture',
+      kind: 'package',
+      title: 'GitHub 工坊包',
+      name,
+      source: { type: 'git', url: source },
+      summary: '',
+      authors: ['demo'],
+      tags: [],
+      official: false,
+      featured: false,
+    }
+    const files = {
+      'package.json': Buffer.from(
+        JSON.stringify({
+          name,
+          version,
+          arcadia: {
+            formatVersion: 1,
+            projectId: name,
+            namespace: name,
+            content: 'content.json',
+          },
+        }),
+      ),
+      'content.json': Buffer.from('{}'),
+    }
+    for (const site of OFFICIAL_WORKSHOP_SITES) {
+      await context.route(site + 'index.json', route =>
+        route.fulfill({
+          json: {
+            type: 'index',
+            spec: 2,
+            registry: 'official',
+            generatedAt: '2026-01-01T00:00:00.000Z',
+            projects: [project],
+            revocations: [],
+          },
+        }),
+      )
+    }
+    const unexpected: string[] = []
+    const tag = 'b'.repeat(40)
+    let tagRequests = 0
+    let rawRequests = 0
+    const blocked = mirror
+      ? /^https:\/\/(?:api\.github\.com|github\.com|raw\.githubusercontent\.com|arcadia-eternity\.github\.io)\//
+      : /^https:\/\/(?:data\.jsdelivr\.com|cdn\.jsdelivr\.net|gh-proxy\.org)\//
+    const versionList = `https://data.jsdelivr.com/v1/packages/gh/${repository}`
+    await context.route(versionList, route => route.fulfill({ json: { versions: [{ version }] } }))
+    if (!mirror) {
+      const api = `https://api.github.com/repos/${repository}`
+      await context.route(`${api}/tags?per_page=100&page=1`, route =>
+        route.fulfill({ json: [{ name: version, commit: { sha: commit } }] }),
+      )
+      await context.route(`${api}/git/ref/tags/v${version}`, route => route.fulfill({ status: 404 }))
+      await context.route(`${api}/git/ref/tags/${version}`, route => {
+        tagRequests++
+        return route.fulfill({ json: { object: { type: 'tag', sha: tag } } })
+      })
+      await context.route(`${api}/git/tags/${tag}`, route =>
+        route.fulfill({ json: { object: { type: 'commit', sha: commit } } }),
+      )
+      await context.route(`${api}/git/trees/${commit}?recursive=1`, route =>
+        route.fulfill({
+          json: {
+            truncated: false,
+            tree: Object.entries(files).map(([path, body]) => ({
+              path,
+              mode: '100644',
+              type: 'blob',
+              size: body.length,
+              sha: createHash('sha1').update(`blob ${body.length}\0`).update(body).digest('hex'),
+            })),
+          },
+        }),
+      )
+      for (const [path, body] of Object.entries(files))
+        await context.route(`https://raw.githubusercontent.com/${repository}/${commit}/${path}`, route => {
+          rawRequests++
+          return route.fulfill({ body })
+        })
+    }
+    const comment = `52 comment=${commit}\n`
+    const tagArchive = gzipSync(
+      await packTar([
+        { header: { name: 'pax_global_header', type: 'pax-global-header', size: comment.length }, body: comment },
+        { header: { name: 'workshop-fixture-1.0.0/', type: 'directory', size: 0 } },
+      ]),
+    )
+    await context.route(`https://gh-proxy.org/${source}/archive/refs/tags/v${version}.tar.gz`, route => {
+      tagRequests++
+      return route.fulfill({ body: tagArchive })
+    })
+    await context.route(`https://data.jsdelivr.com/v1/packages/gh/${repository}@${commit}?structure=flat`, route =>
       route.fulfill({
         json: {
-          type: 'index',
-          spec: 2,
-          registry: 'official',
-          generatedAt: '2026-01-01T00:00:00.000Z',
-          projects: [project],
-          revocations: [],
+          version: commit,
+          files: Object.entries(files).map(([path, bytes]) => ({
+            name: '/' + path,
+            size: bytes.length,
+            hash: createHash('sha256').update(bytes).digest('base64'),
+          })),
         },
       }),
     )
-  }
-  const apiRequests: string[] = []
-  await context.route('https://api.github.com/**', route => {
-    apiRequests.push(route.request().url())
-    return route.abort()
-  })
-  const comment = `52 comment=${commit}\n`
-  const tagArchive = gzipSync(
-    await packTar([
-      { header: { name: 'pax_global_header', type: 'pax-global-header', size: comment.length }, body: comment },
-      { header: { name: 'workshop-fixture-1.0.0/', type: 'directory', size: 0 } },
-    ]),
-  )
-  let tagRequests = 0
-  await context.route(`https://gh-proxy.org/${source}/archive/refs/tags/v${version}.tar.gz`, route => {
-    tagRequests++
-    return route.fulfill({ body: tagArchive })
-  })
-  await context.route(`https://data.jsdelivr.com/v1/packages/gh/${repository}@${commit}?structure=flat`, route =>
-    route.fulfill({
-      json: {
-        version: commit,
-        files: Object.entries(files).map(([path, bytes]) => ({
-          name: '/' + path,
-          size: bytes.length,
-          hash: createHash('sha256').update(bytes).digest('base64'),
-        })),
-      },
-    }),
-  )
-  for (const [path, body] of Object.entries(files))
-    await context.route(`https://cdn.jsdelivr.net/gh/${repository}@${commit}/${path}`, route => route.fulfill({ body }))
-  await prepareLocalBattle(page)
-  await page.goto('/workshop')
-  await expect(page.getByRole('heading', { name: '创意工坊' })).toBeVisible()
-  const result = await page.evaluate(
-    async ({ project, version }) => {
-      const workshopSource = '/src/features/workshop/workshopSource.ts'
-      const library = '/src/services/browserWorkshopLibrary.ts'
-      const capture = '/src/services/browserRoomEnvironment.ts'
-      const personal = '/src/services/personalEnvironment.ts'
-      const { installSelectedBrowserProject, prepareBrowserWorkshopRoom } = await import(workshopSource)
-      const result = await installSelectedBrowserProject({
-        input: { action: 'install', name: project.name, version },
-        project,
-        destination: { id: 'github-fixture', name: project.title, revision: null },
-      })
-      const { info, material } = await (await import(library)).readBrowserInstallation(result.browserEnvironmentId)
-      const { bundle, share } = await (await import(capture)).captureBrowserRoomEnvironment(info, material)
-      const prepared = await (await import(personal)).parsePersonalEnvironmentBundle(bundle)
-      try {
-        const { bundle: rebuilt } = await prepareBrowserWorkshopRoom({
-          reference: prepared.reference,
-          workshop: share.workshop,
-          workshopLock: share.workshopLock,
+    for (const [path, body] of Object.entries(files))
+      await context.route(`https://cdn.jsdelivr.net/gh/${repository}@${commit}/${path}`, route =>
+        path === 'content.json' ? route.abort() : route.fulfill({ body }),
+      )
+    await context.route(
+      `https://gh-proxy.org/https://raw.githubusercontent.com/${repository}/${commit}/content.json`,
+      route => route.fulfill({ body: files['content.json'] }),
+    )
+    await prepareLocalBattle(page)
+    if (!mirror) {
+      await page.goto('/environments')
+      await page.getByRole('button', { name: '设置', exact: true }).click()
+      await page.getByRole('tab', { name: '下载源' }).click()
+      const toggle = page.getByRole('switch', { name: '使用镜像源' })
+      await expect(toggle).toBeChecked()
+      await toggle.press('Space')
+      await expect(page.getByRole('textbox', { name: 'npm 源' })).toBeHidden()
+      await page.getByRole('button', { name: '保存更改' }).click()
+      await page.reload()
+    }
+    await context.route(blocked, route => {
+      unexpected.push(route.request().url())
+      return route.abort()
+    })
+    await page.goto('/workshop')
+    await expect(page.getByRole('heading', { name: '创意工坊' })).toBeVisible()
+    const result = await page.evaluate(
+      async ({ project, version }) => {
+        const workshopSource = '/src/features/workshop/workshopSource.ts'
+        const library = '/src/services/browserWorkshopLibrary.ts'
+        const capture = '/src/services/browserRoomEnvironment.ts'
+        const personal = '/src/services/personalEnvironment.ts'
+        const { createWorkshopSource, installSelectedBrowserProject, prepareBrowserWorkshopRoom } = await import(
+          workshopSource
+        )
+        const versions = await createWorkshopSource().versions('official', project.name)
+        const result = await installSelectedBrowserProject({
+          input: { action: 'install', name: project.name, version },
+          project,
+          destination: { id: 'github-fixture', name: project.title, revision: null },
         })
-        return {
-          pin: JSON.parse(material.lockfile).packages['node_modules/' + project.name],
-          sameRoom: rebuilt.descriptor.id === bundle.descriptor.id,
+        const { info, material } = await (await import(library)).readBrowserInstallation(result.browserEnvironmentId)
+        const { bundle, share } = await (await import(capture)).captureBrowserRoomEnvironment(info, material)
+        const prepared = await (await import(personal)).parsePersonalEnvironmentBundle(bundle)
+        try {
+          const { bundle: rebuilt } = await prepareBrowserWorkshopRoom({
+            reference: prepared.reference,
+            workshop: share.workshop,
+            workshopLock: share.workshopLock,
+          })
+          return {
+            versions,
+            pin: JSON.parse(material.lockfile).packages['node_modules/' + project.name],
+            sameRoom: rebuilt.descriptor.id === bundle.descriptor.id,
+          }
+        } finally {
+          prepared.release()
         }
-      } finally {
-        prepared.release()
-      }
-    },
-    { project, version },
-  )
-  expect(result).toMatchObject({
-    pin: { version, resolved: `git+${source}.git#${commit}` },
-    sameRoom: true,
+      },
+      { project, version },
+    )
+    expect(result).toMatchObject({
+      versions: [{ version }],
+      pin: { version, resolved: `git+${source}.git#${commit}` },
+      sameRoom: true,
+    })
+    expect(tagRequests).toBe(1)
+    expect(unexpected).toEqual([])
+    if (!mirror) expect(rawRequests).toBeGreaterThan(0)
   })
-  expect(tagRequests).toBe(1)
-  expect(apiRequests).toEqual([])
-})

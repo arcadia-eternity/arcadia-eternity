@@ -42,7 +42,10 @@ export async function fetchRegistryArchive(
   const compressed = new Uint8Array(await download(browserNpmArchiveUrl(tarball, registry), compressedLimit))
   if ((await archiveIntegrity(compressed)) !== integrity) throw new Error('npm 归档校验失败：' + name)
 
-  return { compressed, resolved: browserWorkshopLockRegistry(registry) + tarball.slice(registry.length) }
+  const resolved = tarball.startsWith(registry)
+    ? browserWorkshopLockRegistry(registry) + tarball.slice(registry.length)
+    : tarball
+  return { compressed, resolved }
 }
 export async function archiveIntegrity(bytes: Uint8Array<ArrayBuffer>) {
   const hash = new Uint8Array(await crypto.subtle.digest('SHA-512', bytes))

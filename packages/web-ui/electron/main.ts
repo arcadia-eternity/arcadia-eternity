@@ -34,7 +34,7 @@ import {
   openBuiltinEnvironment,
 } from './builtin-environment.ts'
 import { LocalEnvironments } from './local-environments.ts'
-import { DesktopWorkshop, type WorkshopRequest } from './workshop.ts'
+import { DesktopWorkshop, parsePackageSources, type WorkshopRequest } from './workshop.ts'
 import { DesktopWorkspaceOwner } from './desktop-workspace-owner.ts'
 import { protectStandardStreams } from './stdio.ts'
 import type { ArcadiaDesktopApi, ContentProjectAction } from '../src/types/desktop.d.ts'
@@ -557,8 +557,8 @@ function getLocalEnvironments() {
         retentions: { list: async () => [] },
       })
     },
-    validate: async input => {
-      await getWorkshop().checkProject(input.directory, input.signal)
+    validate: async (input, packageSources) => {
+      await getWorkshop().checkProject(input.directory, input.signal, packageSources)
       const { validateWorkspaceProject } = await loadRuntimeModule('@arcadia-eternity/server')
       return validateWorkspaceProject(input)
     },
@@ -1302,7 +1302,8 @@ function setupIpcHandlers() {
   handle('desktop:capture-workshop-room', async (event, input: DesktopInput<'captureWorkshopRoom'>) => {
     requireLocalBattleCaller(event)
     const signal = AbortSignal.timeout(180_000)
-    const { sources, verify } = await getWorkshop().roomSources(input.workshop, signal)
+    const packageSources = parsePackageSources(input.packageSources)
+    const { sources, verify } = await getWorkshop().roomSources(input.workshop, signal, packageSources)
     const recipes = sources.filter(item => item.project.kind === 'environment')
     if (
       recipes.length > 1 ||
@@ -1316,10 +1317,10 @@ function setupIpcHandlers() {
         ? await getLocalEnvironments().acquireRecipe(
             { kind: 'npm', spec: recipe.project.name + '@' + recipe.spec },
             path.join(staging, 'recipe'),
-            { signal, offline: false, captureSkins: false },
+            { signal, offline: false, captureSkins: false, packageSources },
           )
         : undefined
-      if (acquired) await getWorkshop().checkProject(acquired.directory, signal)
+      if (acquired) await getWorkshop().checkProject(acquired.directory, signal, packageSources)
       const document: EnvironmentDocument = acquired?.document ?? {
         schemaVersion: 2,
         name: '好友房环境',
@@ -1336,6 +1337,7 @@ function setupIpcHandlers() {
       requireLocalBattleCaller(event)
       const lease = await getContentLibrary().prepareEnvironmentProject(document, {
         projectDirectory: acquired?.directory ?? staging,
+        packageSources,
         signal,
         verify,
       })

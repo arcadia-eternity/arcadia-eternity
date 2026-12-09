@@ -1,5 +1,6 @@
 import { computed, onScopeDispose, ref, shallowReactive, shallowRef, watch, type ObjectDirective, type Ref } from 'vue'
-import { OFFICIAL_WORKSHOP_SITES } from '@arcadia-eternity/pack-loader/workshop'
+import { OFFICIAL_WORKSHOP_SITES, officialWorkshopSite } from '@arcadia-eternity/pack-loader/workshop'
+import { usePackageMirrors } from '@/services/packageSources'
 import type { WorkshopRegistryEntry, WorkshopSummary } from '@/types/workshop'
 import { fetchWorkshopPreviews, fetchWorkshopThumbnail, previewThumbnail } from './workshopPreviews'
 
@@ -32,7 +33,7 @@ export function useWorkshopPreviews(
     const [registry, site] = JSON.parse(key) as [string, string]
     const sites =
       registry === 'official' && OFFICIAL_WORKSHOP_SITES.includes(site)
-        ? [...new Set([site, ...OFFICIAL_WORKSHOP_SITES])]
+        ? [officialWorkshopSite(usePackageMirrors())]
         : [site]
     const request = new AbortController()
     let timer: ReturnType<typeof setTimeout> | undefined

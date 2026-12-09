@@ -131,7 +131,12 @@ export function matchesWorkshopSource(
   if (project.source.type === 'git') return parseLockedGit(resolved)?.repository === project.source.url
   if (typeof resolved !== 'string') return false
   const url = URL.parse(resolved)
-  const registry = URL.parse(npmRegistry)
+  // Published npm locks keep the canonical tarball even when the installer downloads via npmmirror.
+  const registry = URL.parse(
+    npmRegistry === 'https://registry.npmmirror.com/' && url?.origin === 'https://registry.npmjs.org'
+      ? url.origin
+      : npmRegistry,
+  )
   const safe = (value: URL | null): value is URL =>
     !!value && ['http:', 'https:'].includes(value.protocol) && !value.username && !value.password && !value.hash
   if (!safe(url) || !safe(registry) || registry.search || url.origin !== registry.origin) return false

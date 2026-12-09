@@ -30,7 +30,9 @@ export function parseTagVersions(output: string): WorkshopVersion[] {
  * Versions of Git sources read with the local `git`. Only HTTPS is allowed, without hooks, credentials, prompts
  * or redirects to other hosts. Hosts without Git report `GIT_REQUIRED` so the user can install it.
  */
-export function gitVersionLister(options: { timeoutMs?: number } = {}): WorkshopVersionLister {
+export function gitVersionLister(
+  options: { timeoutMs?: number; githubGitMirror?: string } = {},
+): WorkshopVersionLister {
   return async (project, signal) => {
     if (project.source.type !== 'git') fail('WORKSHOP_SOURCE_UNSUPPORTED')
     try {
@@ -45,6 +47,7 @@ export function gitVersionLister(options: { timeoutMs?: number } = {}): Workshop
           'credential.helper=',
           '-c',
           'http.followRedirects=false',
+          ...(options.githubGitMirror ? ['-c', `url.${options.githubGitMirror}.insteadOf=https://github.com/`] : []),
           'ls-remote',
           '--tags',
           '--',
