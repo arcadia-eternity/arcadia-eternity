@@ -83,6 +83,9 @@ export default defineConfig(async ({ mode }): Promise<UserConfig> => {
       include: [
         'element-plus/es',
         ...elementPlusStyles,
+        // The workshop worker imports UPM after installing its browser filesystem shim.
+        'upm',
+        'upm/resolver',
         '@esotericsoftware/spine-core',
         '@seer-pet-anim/spine-bundle',
         '@seer-pet-anim/spine-bundle/parse',

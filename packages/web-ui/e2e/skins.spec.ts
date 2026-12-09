@@ -348,6 +348,7 @@ test('install a skin-only Workshop release without choosing a rules environment'
     )
     await page.route(site + 'previews.json', route => route.fulfill({ status: 404 }))
   }
+  await page.addInitScript(() => localStorage.setItem('arcadia.package-sources.use-mirrors', 'false'))
   const url = 'https://registry.npmjs.org/' + pack.name + '/-/' + pack.name + '-' + pack.version + '.tgz'
   let mismatch = true
   const valid = await skinArchive(pack)
