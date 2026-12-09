@@ -1,3 +1,4 @@
+import { readPersistedTeam } from './helpers/profile'
 import { expect, test, type BrowserContext, type Page } from 'playwright/test'
 
 async function useStaticRules(page: Page, rules: import('@arcadia-eternity/protocol').EnvironmentRules) {
@@ -308,6 +309,7 @@ test('the web team editor selects shipped environments without a server and rest
   const defense = page.getByRole('spinbutton', { name: '防御个体值', exact: true })
   await defense.fill('59')
   await defense.blur()
+  await expect.poll(async () => (await readPersistedTeam(page))?.[0]?.ivs.def).toBe(59)
   const stage = page.locator('[data-team-field="enhancement"]')
   const hp = page.getByLabel('体力最终值', { exact: true })
   await expect(stage).toHaveCount(0)
