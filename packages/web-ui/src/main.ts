@@ -90,12 +90,12 @@ async function bootstrap() {
       ((await import('./services/preparedWebEnvironment')).hasPreparedWebEnvironment() &&
         import.meta.env.VITE_WEB_INSTALLATION === '1'))
   ) {
-    const [{ startAutomaticContentUpdates }, { updateShippedPackages }] = await Promise.all([
+    const [{ startAutomaticContentUpdates }, { updateOfficialEnvironments }] = await Promise.all([
       import('@arcadia-eternity/content-sdk/registry-releases'),
       import('./features/content/environmentUpdates'),
     ])
     const stop = startAutomaticContentUpdates(
-      ({ signal }) => updateShippedPackages(signal),
+      ({ signal }) => updateOfficialEnvironments(signal),
       error => console.warn('Automatic content update failed', error),
     )
     app.onUnmount(() => {

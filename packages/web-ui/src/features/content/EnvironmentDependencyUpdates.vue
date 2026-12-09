@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onBeforeUnmount, onMounted, ref, shallowRef } from 'vue'
+import { computed, onBeforeUnmount, ref, shallowRef } from 'vue'
 import { ElButton, ElCheckbox, ElCheckboxGroup, ElDialog } from 'element-plus'
 import type { ManagedEnvironment } from '@/types/management'
 import { createWorkshopSource, workshopError } from '../workshop/workshopSource'
@@ -55,7 +55,6 @@ function showUpdates() {
   open.value = true
   if (!checked.value && !checking.value) void check()
 }
-onMounted(check)
 </script>
 <template>
   <ElButton :disabled="busy" @click="showUpdates">

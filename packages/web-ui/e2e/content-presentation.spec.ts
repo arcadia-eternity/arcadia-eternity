@@ -119,7 +119,7 @@ test('upgrades the installed base and keeps the last valid release through a fai
   const update = () =>
     page.evaluate(async () => {
       const path = '/src/features/content/environmentUpdates.ts'
-      await (await import(path)).updateShippedPackages(new AbortController().signal)
+      await (await import(path)).updateOfficialEnvironments(new AbortController().signal)
     })
   await expect(update()).rejects.toThrow(/校验/)
   expect(await version()).toBe(original)

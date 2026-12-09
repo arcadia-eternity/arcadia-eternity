@@ -29,7 +29,7 @@ export function startAutomaticContentUpdates(
     timer.unref?.()
   }
   async function check() {
-    let delay = 6 * 60 * 60 * 1000
+    let delay = 30 * 60 * 1000
     try {
       await update({ signal: controller.signal })
     } catch (error) {

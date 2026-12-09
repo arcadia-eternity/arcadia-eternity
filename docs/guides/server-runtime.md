@@ -51,11 +51,13 @@ Node 宿主可向 `createSingleProcessApp` 注入 `matchmakingPolicy: Matchmakin
 
 持久评分还需要服务器范围内的账号身份、可信战斗结果与幂等结算，继续归 #233；旧 ELO 查询／榜单 HTTP 路由和数据库实现没有重新启用。这里保留接入边界，不宣称评分、排行榜或历史数据迁移已经完成。
 
-## 独立更新官方基础包
+## 官方环境同步与基础包更新
 
-独立服先使用本机兼容版本接待玩家，随后在后台检查公共 npm。检查或更新成功后，每 6 小时再查一次；检查、下载、验证或应用失败时，15 分钟后重试。服务端校验基础包归档的 SHA-512，并从 npm 读取和验证两个同版官方环境包的声明后，热切换默认环境和 120 资质环境。进行中的房间继续使用原修订，新开的房间使用新修订。
+服务启动后会读取官方环境发行清单，并在联网时每 30 分钟重新检查。检查成功后，服务会准备上游发布的环境并刷新对应绑定；已有房间继续使用原修订。检查失败会在 15 分钟后重试。Web 和 Electron 客户端也会自动同步官方环境。
 
-`--no-base-pack-auto-update` 或 `ARCADIA_BASE_PACK_AUTO_UPDATE=0` 关闭后台更新。`--offline-content`、固定基础包版本和桌面托管模式也会跳过独立服的后台检查。手动执行 `server base-pack check` 可查看可用版本，`server base-pack update` 可预下载到持久目录。两条命令均需使用服务的 `--data-dir` 或 `ARCADIA_DATA_DIR`。
+基础内容包和其他内容包不会自动检查或安装更新。用户可手动执行 `server base-pack check` 查看官方基础包版本，再执行 `server base-pack update` 下载并验证发行包。两条命令均需使用服务的 `--data-dir` 或 `ARCADIA_DATA_DIR`。Web 和 Electron 中的包更新也由用户手动发起。
+
+`--no-base-pack-auto-update` 或 `ARCADIA_BASE_PACK_AUTO_UPDATE=0` 关闭服务端后台官方环境同步。`--offline-content` 关闭定时在线检查，但启动时仍会尝试读取官方环境清单，失败后使用可用的随附清单。指定 `--base-pack-version` 时，官方环境更新仍以该基础包版本进行兼容性校验。
 
 回滚时，在启动参数中指定 `--base-pack-version <已安装版本>`，或通过 `ARCADIA_BASE_PACK_VERSION=bundled` 使用安装包自带的版本。使用 Compose 调整环境变量后，执行 `docker compose up -d` 以应用新配置。数据盘会保留已安装的版本。桌面托管的本机服务器通过桌面内容库选择基础包。
 

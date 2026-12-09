@@ -138,8 +138,8 @@ export async function updatedEnvironmentDocument(
   return document
 }
 
-/** Shipped content opts in to automatic updates. Use the same workshop releases and installer as a manual update. */
-export async function updateShippedPackages(signal: AbortSignal) {
+/** Refresh the official environment catalog and prepare any new upstream environment releases. */
+export async function updateOfficialEnvironments(signal: AbortSignal) {
   signal.throwIfAborted()
   if (isDesktop) {
     await window.arcadiaDesktop!.refreshOfficialEnvironments!()
@@ -148,30 +148,4 @@ export async function updateShippedPackages(signal: AbortSignal) {
     if (usesWebInstallation) await refreshWebInstallation()
   }
   signal.throwIfAborted()
-  const { createWorkshopSource } = await import('../workshop/workshopSource')
-  const workshop = createWorkshopSource()
-  let packages: { name: string; version: string }[]
-  if (workshop.installTarget === 'desktop') {
-    packages = (await window.arcadiaDesktop!.listContentPackages!()).packages.filter(pkg => pkg.bundled)
-  } else {
-    const { readPreparedWebCatalog } = await import('@/services/preparedWebEnvironment')
-    packages = (await readPreparedWebCatalog()).packages ?? []
-  }
-  const view = await workshop.view('official', true)
-  if (view.freshness !== 'fresh') throw Error('索引未刷新')
-  for (const pkg of packages) {
-    signal.throwIfAborted()
-    const project = view.projects.find(row => row.name === pkg.name)
-    if (!project || project.source.type !== 'npm') continue
-    const version = await newestWorkshopUpdate(workshop, view.registry, project, pkg.version)
-    signal.throwIfAborted()
-    if (version)
-      await workshop.install({
-        action: 'install',
-        registry: view.registry,
-        name: pkg.name,
-        version,
-        expectedSource: workshopVersionSource(project.source),
-      })
-  }
 }
