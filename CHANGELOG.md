@@ -1,5 +1,27 @@
 # Changelog
 
+## [6.16.0](https://github.com/arcadia-eternity/arcadia-eternity/compare/arcadia-eternity-v6.15.0...arcadia-eternity-v6.16.0) (2026-12-09)
+
+
+### ✨ Features
+
+* **workshop:** let players switch between mirrors and direct sources ([35322c5](https://github.com/arcadia-eternity/arcadia-eternity/commit/35322c5783ef340dc752852735d1ec2991ecf9c2))
+* **workshop:** replace browser WebContainer installer with UPM ([519cc37](https://github.com/arcadia-eternity/arcadia-eternity/commit/519cc37afff1c7026cfffbcab4f53bb02c24ce05))
+* **workshop:** support package mirrors and resolve Git releases without the GitHub API ([8c5aa9e](https://github.com/arcadia-eternity/arcadia-eternity/commit/8c5aa9e339e339830183fb8cf32d2fda7733b995))
+
+
+### 🐛 Bug Fixes
+
+* **ci:** stabilize workshop startup and test current environment rules ([f9eda31](https://github.com/arcadia-eternity/arcadia-eternity/commit/f9eda3148032c49c823145e73b36589dbc97a392))
+* **environment:** remove base evasion from 120 ([fcce35f](https://github.com/arcadia-eternity/arcadia-eternity/commit/fcce35fd770d7dceb9a91de3809bdd5e3f61e065))
+* **workshop:** support nested OPFS cache keys ([01d0851](https://github.com/arcadia-eternity/arcadia-eternity/commit/01d085199c912a948602fe78f0b50ade24d62c9c))
+
+
+### ♻️ Code Refactoring
+
+* **workshop:** remove standalone browser installer page ([f79ef13](https://github.com/arcadia-eternity/arcadia-eternity/commit/f79ef13223252a13d2dd02a2f4cf8ed43872f9e7))
+* **workshop:** share lock graph reader ([fb45b78](https://github.com/arcadia-eternity/arcadia-eternity/commit/fb45b784d3fe4d8f3bcf9e0f2245fb5fdb047ab0))
+
 ## [6.15.0](https://github.com/arcadia-eternity/arcadia-eternity/compare/arcadia-eternity-v6.14.0...arcadia-eternity-v6.15.0) (2026-12-08)
 
 
