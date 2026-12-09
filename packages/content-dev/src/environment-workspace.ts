@@ -267,11 +267,3 @@ export async function unregisterExternalEnvironment(root: string, name: string) 
   await writeFileAtomic(lockPath, json({ ...lock, packages }), { mode: 0o600 })
   await writeFileAtomic(manifestPath, json({ ...manifest, dependencies }), { mode: 0o600 })
 }
-
-export async function readEnvironmentWorkspacePackage(root: string, name: string) {
-  const { manifest, lock } = await ensureWorkspaceFiles(root)
-  const spec = manifest.dependencies[name]
-  const entry = lock.packages[packageLocation(name)]
-  if (!spec || !isRecord(entry) || typeof entry.version !== 'string') return undefined
-  return { spec, version: entry.version, resolved: entry.resolved, integrity: entry.integrity }
-}

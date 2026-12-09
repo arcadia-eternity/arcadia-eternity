@@ -1,7 +1,7 @@
 import { afterAll, beforeAll, expect, it, vi } from 'vitest'
 import { execFile, spawn } from 'node:child_process'
 import { promisify } from 'node:util'
-import { cp, mkdir, mkdtemp, readFile, writeFile, rm } from 'node:fs/promises'
+import { cp, mkdir, mkdtemp, readFile, symlink, writeFile, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
 import type { RunResult, Replay } from '../src/application/types'
@@ -77,11 +77,43 @@ beforeAll(async () => {
   for (const file of ['package.json', 'pack.json', 'dist'])
     await cp(join(root, 'packs/base', file), join(installedBase, file), { recursive: true })
   for (const name of ['environment-default', 'environment-training-120']) {
+    const bundled = join(temporary, 'packs', name)
+    await mkdir(bundled, { recursive: true })
+    await cp(join(root, 'packs', name, 'package.json'), join(bundled, 'package.json'))
     const installed = join(runtime, 'node_modules/@arcadia-eternity', name)
     await mkdir(installed, { recursive: true })
     await cp(join(root, 'packs', name, 'package.json'), join(installed, 'package.json'))
   }
   await writeFile(join(runtime, 'package.json'), '{"type":"module"}')
+  const contentSdk = join(runtime, 'node_modules/@arcadia-eternity/content-sdk')
+  await mkdir(contentSdk, { recursive: true })
+  const sdkManifest = JSON.parse(await readFile(join(root, 'packages/content-dev/package.json'), 'utf8'))
+  await writeFile(join(contentSdk, 'package.json'), JSON.stringify(sdkManifest))
+  await cp(join(root, 'packages/content-dev/dist'), join(contentSdk, 'dist'), { recursive: true })
+  for (const name of ['battle', 'const', 'pack-loader', 'schema']) {
+    const packageRoot = join(root, 'packages', name)
+    const installedPackage = join(runtime, 'node_modules/@arcadia-eternity', name)
+    await mkdir(installedPackage, { recursive: true })
+    const manifest = JSON.parse(await readFile(join(packageRoot, 'package.json'), 'utf8'))
+    await writeFile(join(installedPackage, 'package.json'), JSON.stringify(manifest))
+    await cp(join(packageRoot, 'dist'), join(installedPackage, 'dist'), { recursive: true })
+    for (const dependency of Object.keys(manifest.dependencies ?? {}).filter(
+      dependency => !dependency.startsWith('@arcadia-eternity/'),
+    )) {
+      const dependencyPath = join(runtime, 'node_modules', dependency)
+      await mkdir(join(dependencyPath, '..'), { recursive: true })
+      await symlink(join(packageRoot, 'node_modules', dependency), dependencyPath, 'junction').catch(error => {
+        if (error.code !== 'EEXIST') throw error
+      })
+    }
+  }
+  for (const name of Object.keys(sdkManifest.dependencies).filter(name => !name.startsWith('@arcadia-eternity/'))) {
+    const dependencyPath = join(runtime, 'node_modules', name)
+    await mkdir(join(dependencyPath, '..'), { recursive: true })
+    await symlink(join(root, 'packages/content-dev/node_modules', name), dependencyPath, 'junction').catch(error => {
+      if (error.code !== 'EEXIST') throw error
+    })
+  }
   cli = join(runtime, 'dist/cli.js')
   guard = join(temporary, 'offline.mjs')
   await writeFile(

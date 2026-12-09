@@ -21,7 +21,6 @@ import { dirname, isAbsolute, join, relative, resolve, sep } from 'node:path'
 import { fileURLToPath, pathToFileURL } from 'node:url'
 import { promisify } from 'node:util'
 import YAML from 'yaml'
-import semver from 'semver'
 import { stageBundledOfficialEnvironmentPackages } from '@arcadia-eternity/content-sdk/management-workspace'
 import { withShippedCatalogArchive } from '@arcadia-eternity/pack-loader/node'
 import { collectDesktopLicenses } from './desktop-runtime-licenses.mjs'
@@ -35,6 +34,7 @@ import { materializeLinklessModules } from './desktop-linkless-modules.mjs'
 const exec = promisify(execFile)
 const repo = fileURLToPath(new URL('../', import.meta.url))
 const require = createRequire(import.meta.url)
+const semver = createRequire(new URL('../packages/pack-loader/package.json', import.meta.url))('semver')
 const pnpmVersion = '11.21.0'
 
 function inside(root, target) {

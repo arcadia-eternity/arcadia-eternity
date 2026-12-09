@@ -1,4 +1,3 @@
-import { createRequire } from 'node:module'
 import { Command, CommanderError } from 'commander'
 import { dirname, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -39,7 +38,9 @@ export async function serverOfficialMaterials(dataDirectory: string, selected: s
 
 export function serverOfficialEnvironments(directory: string) {
   return directory === shippedBaseRoot()
-    ? readOfficialEnvironments(directory, createRequire(import.meta.url).resolve)
+    ? readOfficialEnvironments(directory, specifier =>
+        join(dirname(directory), specifier.slice('@arcadia-eternity/'.length)),
+      )
     : readInstalledOfficialEnvironments(directory, dirname(directory))
 }
 
@@ -97,10 +98,11 @@ export async function runServerBasePackCli(args: string[]) {
     const candidate = await findPackageUpdate(officialPackage, current.version, host.version)
     if (action === 'update' && candidate)
       await installServerBaseUpdate(store(dataDirectory), candidate, host.version, validateBase)
+    const installedVersion = action === 'update' && candidate ? candidate.version : current.version
     console.log(
       JSON.stringify({
-        installedVersion: action === 'update' && candidate ? candidate.version : current.version,
-        availableVersion: candidate?.version ?? null,
+        installedVersion,
+        availableVersion: installedVersion === candidate?.version ? null : (candidate?.version ?? null),
         hostVersion: host.version,
       }),
     )

@@ -58,7 +58,7 @@ async function acquireOfficial(candidate: PackageUpdate, destination: string, si
   )
     throw new Error('INVALID_OFFICIAL_PACKAGE')
   const catalog = await stageOfficialEnvironmentPackages(candidate.version, destination, name =>
-    fetchOfficialEnvironmentPackage(name, candidate.registry, signal),
+    fetchOfficialEnvironmentPackage(name, candidate.version, candidate.registry, signal),
   )
   return { directory, catalog }
 }

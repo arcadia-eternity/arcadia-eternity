@@ -361,6 +361,13 @@ function activeBaseRoot() {
 function loadPackageUpdates() {
   return loadRuntimeModule('@arcadia-eternity/content-sdk/managed-projects')
 }
+function resolveShippedEnvironmentPackage(specifier: string) {
+  const packagePath = specifier.slice('@arcadia-eternity/'.length)
+  const root = app.isPackaged
+    ? path.join(process.resourcesPath, 'arcadia-server', 'official-content', 'environment-packages')
+    : path.resolve(projectRoot, '../..', 'packs')
+  return path.join(root, packagePath)
+}
 const contentNpmCache = () => path.join(app.getPath('userData'), 'content-packages', 'acquisition', 'npm-cache')
 function getContentLibrary() {
   if (contentLibrary) return contentLibrary
@@ -378,11 +385,11 @@ function getContentLibrary() {
       shippedRoot,
       shippedCatalog: async () => {
         const { readOfficialEnvironments } = await loadWorkspace()
-        return readOfficialEnvironments(shippedRoot, runtimeRequire.resolve)
+        return readOfficialEnvironments(shippedRoot, resolveShippedEnvironmentPackage)
       },
       stageShippedEnvironments: async (directory, version) => {
         const { stageBundledOfficialEnvironmentPackages } = await loadWorkspace()
-        return stageBundledOfficialEnvironmentPackages(version, directory, runtimeRequire.resolve)
+        return stageBundledOfficialEnvironmentPackages(version, directory, resolveShippedEnvironmentPackage)
       },
       readEnvironments: async directory => {
         const { readInstalledOfficialEnvironments } = await loadWorkspace()

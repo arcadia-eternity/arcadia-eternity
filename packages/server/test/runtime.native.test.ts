@@ -1,5 +1,6 @@
-import { createRequire } from 'node:module'
 import { afterEach, beforeAll, beforeEach, expect, it, vi } from 'vitest'
+import { dirname, join } from 'node:path'
+import { fileURLToPath } from 'node:url'
 import { AttributeSystem, BattleMessageType, BattleStatus, setGlobalLogger } from '@arcadia-eternity/battle/engine'
 import type { BattleMessage, MarkDurationClock } from '@arcadia-eternity/const'
 import type { BattleHost } from '@arcadia-eternity/battle/host'
@@ -13,11 +14,10 @@ import {
   validateServerTeam,
 } from '../src/runtime/native'
 import { readOfficialEnvironments } from '@arcadia-eternity/content-sdk/management-workspace'
-import { fileURLToPath } from 'node:url'
 
-const shipped = await readOfficialEnvironments(
-  fileURLToPath(new URL('.', import.meta.resolve('@arcadia-eternity/data-pack-base/package.json'))),
-  createRequire(import.meta.url).resolve,
+const shippedBaseRoot = dirname(fileURLToPath(import.meta.resolve('@arcadia-eternity/data-pack-base/package.json')))
+const shipped = await readOfficialEnvironments(shippedBaseRoot, specifier =>
+  join(dirname(shippedBaseRoot), specifier.slice('@arcadia-eternity/'.length)),
 )
 import input from '../../battle/test/fixtures/official-switch.input.json'
 

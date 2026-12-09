@@ -1,7 +1,7 @@
 import { createHash } from 'node:crypto'
 import { readFile, readdir } from 'node:fs/promises'
-import { createRequire } from 'node:module'
-import { dirname, join, relative } from 'node:path'
+import { dirname, join, relative, resolve as resolvePath } from 'node:path'
+import { fileURLToPath } from 'node:url'
 import { gzipSync, gunzipSync } from 'node:zlib'
 import { parseSkinRelease, verifyPresentationFile } from '@arcadia-eternity/schema'
 import { validatePackagePath } from '@arcadia-eternity/pack-loader/browser-install'
@@ -11,10 +11,14 @@ import { readOfficialEnvironments } from '@arcadia-eternity/content-sdk/manageme
 
 /** Stage a relocatable content-only npm archive, including the package's client locales and skins. */
 export async function buildWebInstallation() {
-  const resolve = createRequire(import.meta.url).resolve
-  const root = dirname(resolve('@arcadia-eternity/data-pack-base/package.json'))
+  const repository = resolvePath(dirname(fileURLToPath(import.meta.url)), '../../..')
+  const root = join(repository, 'packs/base')
   const pkg = JSON.parse(await readFile(join(root, 'package.json'), 'utf8'))
-  const definitions = await readOfficialEnvironments(root, resolve)
+  const definitions = await readOfficialEnvironments(root, specifier => {
+    const packageName = specifier.slice('@arcadia-eternity/'.length).split('/')[0]
+    const directory = packageName === 'data-pack-base' ? 'base' : packageName
+    return join(repository, 'packs', directory, specifier.slice(packageName.length + '@arcadia-eternity/'.length))
+  })
   const files = new Map()
   await withShippedEnvironmentProject(root, async project => {
     const installed = join(project, 'node_modules', pkg.name)

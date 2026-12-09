@@ -10,6 +10,38 @@ import { join } from 'node:path'
 import { create } from 'tar'
 import { ContentWorkspace } from '../src/content-workspace.ts'
 import { ManagedProjects } from '../src/managed-projects.ts'
+import { fetchOfficialEnvironmentPackage, officialEnvironmentCatalog } from '../src/registry-releases.ts'
+
+test('official environment metadata is fetched at the matching base release version', async t => {
+  let requested
+  t.mock.method(globalThis, 'fetch', async url => {
+    requested = String(url)
+    return Response.json({ name: '@arcadia-eternity/environment-default', version: '6.5.3' })
+  })
+
+  const manifest = await fetchOfficialEnvironmentPackage(
+    '@arcadia-eternity/environment-default',
+    '6.5.3',
+    'https://registry.example.test/',
+  )
+
+  assert.equal(requested, 'https://registry.example.test/%40arcadia-eternity%2Fenvironment-default/6.5.3')
+  assert.equal(manifest.version, '6.5.3')
+})
+
+test('official environment catalogs reject manifests from a different base release', async () => {
+  const manifests = new Map()
+  for (const suffix of ['default', 'training-120']) {
+    const path = new URL(`../../../packs/environment-${suffix}/package.json`, import.meta.url)
+    manifests.set(`@arcadia-eternity/environment-${suffix}`, JSON.parse(await readFile(path, 'utf8')))
+  }
+  manifests.get('@arcadia-eternity/environment-training-120').version = '6.5.2'
+
+  await assert.rejects(
+    officialEnvironmentCatalog('6.5.3', async name => manifests.get(name)),
+    /OFFICIAL_ENVIRONMENT_PACKAGE_MISMATCH/,
+  )
+})
 
 test('editing dependencies updates the persistent npm project and its lockfile', { timeout: 60000 }, async t => {
   const root = await mkdtemp(join(tmpdir(), 'arcadia-managed-registry-'))

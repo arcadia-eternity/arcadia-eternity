@@ -14,11 +14,7 @@
       "entry": ["scripts/*.{ts,mjs}", "examples/*.ts"],
       "project": ["bin/**/*.ts", "scripts/**/*.{ts,mjs}", "examples/**/*.ts", "*.{js,mjs,ts}"],
       // The host resolves the two official recipe manifests through the SDK.
-      "ignoreDependencies": [
-        "@typescript/native",
-        "@arcadia-eternity/local-profile",
-        "@arcadia-eternity/environment-training-120",
-      ],
+      "ignoreDependencies": ["@typescript/native", "@arcadia-eternity/local-profile"],
     },
     "packages/web-ui": {
       "entry": [
@@ -31,6 +27,7 @@
         "src/features/workshop/installerEntry.ts",
         "src/styles.css",
         "scripts/build-web-content.d.mts",
+        "scripts/web-installation.d.mts",
         "vitest.config.{ts,mjs}",
         "vite.config.ts",
       ],
@@ -38,12 +35,7 @@
       "vitest": {
         "config": [],
       },
-      "ignoreDependencies": [
-        "@ruffle-rs/ruffle",
-        "@electron/rebuild",
-        "@arcadia-eternity/environment-default",
-        "@arcadia-eternity/environment-training-120",
-      ],
+      "ignoreDependencies": ["@ruffle-rs/ruffle", "@electron/rebuild"],
       "ignoreUnresolved": ["/src/services/swf/adapter.ts"],
       "vite": {
         "config": [],
@@ -112,6 +104,7 @@
   },
   "$schema": "https://unpkg.com/knip@6/schema.json",
   "ignoreIssues": {
+    "scripts/stage-desktop-runtime.mjs": ["unlisted"],
     "scripts/desktop-sqlite-native.mjs": ["unlisted"],
     "scripts/verify-desktop-pack.mjs": ["unlisted"],
     "scripts/package-desktop-installers.mjs": ["unlisted"],

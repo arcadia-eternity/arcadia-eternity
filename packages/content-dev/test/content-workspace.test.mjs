@@ -368,7 +368,7 @@ test('shipped definitions migrate 4.8 workspace and snapshot identities and acce
     requires: {},
     rules: { schemaVersion: 2 },
   }))
-  const catalog = { defaultEnvironment: 'classic', environments: definitions }
+  const catalog = { defaultEnvironment: 'classic', environments: definitions, packages: [] }
   for (const owner of [reopened, restored]) {
     const prepared = []
     const synchronize = () =>

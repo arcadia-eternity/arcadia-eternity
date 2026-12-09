@@ -117,15 +117,18 @@ test('upgrades the installed base and keeps the last valid release through a fai
     })
   })
   const update = () =>
-    page.evaluate(async () => {
-      const path = '/src/features/content/environmentUpdates.ts'
-      await (await import(path)).updateOfficialEnvironments(new AbortController().signal)
-    })
+    page.evaluate(
+      async ({ project, next }) => {
+        const path = '/src/services/webInstallation.ts'
+        await (await import(path)).activateWebCatalog({ registry: 'official', project, version: next })
+      },
+      { project, next },
+    )
   await expect(update()).rejects.toThrow(/校验/)
   expect(await version()).toBe(original)
   damaged = false
   invalidPreset = true
-  await expect(update()).rejects.toThrow(/MISMATCH/)
+  await expect(update()).rejects.toThrow(/OFFICIAL_ENVIRONMENT_PACKAGE_MISMATCH/)
   expect(await version()).toBe(original)
   invalidPreset = false
   await update()

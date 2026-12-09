@@ -165,6 +165,7 @@ export async function officialEnvironmentCatalog(
         !isRecord(manifest) ||
         manifest.name !== name ||
         typeof manifest.version !== 'string' ||
+        manifest.version !== baseVersion ||
         !semver.valid(manifest.version)
       )
         throw new Error('OFFICIAL_ENVIRONMENT_PACKAGE_MISMATCH: ' + name)
@@ -221,14 +222,21 @@ export function fetchOfficialEnvironmentCatalog(
   registry = 'https://registry.npmjs.org/',
   signal?: AbortSignal,
 ) {
-  return officialEnvironmentCatalog(baseVersion, name => fetchOfficialEnvironmentPackage(name, registry, signal))
+  return officialEnvironmentCatalog(baseVersion, name =>
+    fetchOfficialEnvironmentPackage(name, baseVersion, registry, signal),
+  )
 }
 
 export function fetchOfficialEnvironmentPackage(
   name: string,
+  version: string,
   registry = 'https://registry.npmjs.org/',
   signal?: AbortSignal,
 ) {
   const normalizedRegistry = registry.endsWith('/') ? registry : registry + '/'
-  return registryJson(normalizedRegistry + encodeURIComponent(name) + '/latest', 'application/json', signal)
+  return registryJson(
+    normalizedRegistry + encodeURIComponent(name) + '/' + encodeURIComponent(version),
+    'application/json',
+    signal,
+  )
 }
