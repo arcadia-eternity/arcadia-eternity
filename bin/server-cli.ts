@@ -603,6 +603,7 @@ export async function runServerCli(args: string[]): Promise<number> {
       const synchronize = synchronizeOfficial
       stopContentUpdates = startAutomaticContentUpdates(
         async ({ signal }) => {
+          await synchronize(active.directory, signal)
           active = await updateRunningServerBase(
             config.dataDirectory,
             active,

@@ -1299,6 +1299,10 @@ function setupIpcHandlers() {
     requireLocalBattleCaller(event)
     return getContentLibrary().list()
   })
+  handle('desktop:refresh-official-environments', async event => {
+    requireLocalBattleCaller(event)
+    await synchronizeDesktopEnvironments(await getManagementWorkspaceOwner().ready(), true)
+  })
   function validateLocalEnvironmentId(environmentId: unknown): asserts environmentId is string | undefined {
     if (
       environmentId !== undefined &&

@@ -137,7 +137,7 @@ function remove(environment: ManagedEnvironment) {
       <template #toolbar><slot name="toolbar" /></template>
       <template #members>
         <EnvironmentDependencyUpdates
-          v-if="updates?.members.length && snapshot && (material || snapshot.environment.builtin)"
+          v-if="updates?.members.length && snapshot && material && !snapshot.environment.builtin"
           :key="snapshot.environment.revision"
           :environment="snapshot.environment"
           :installation="updates"

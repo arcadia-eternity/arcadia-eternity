@@ -298,6 +298,20 @@ export function readWebInstallation() {
   }))
 }
 
+export async function refreshWebInstallation() {
+  const previous = await readWebInstallation()
+  installation = undefined
+  try {
+    const updated = await readWebInstallation()
+    if (JSON.stringify(previous.release) !== JSON.stringify(updated.release))
+      window.dispatchEvent(new Event('arcadia-web-content-updated'))
+    return updated
+  } catch (error) {
+    installation = Promise.resolve(previous)
+    throw error
+  }
+}
+
 /** Use the same verified npm transport as workshop recipes and packages. Commit both presets with their base. */
 export async function activateWebCatalog(target: WorkshopInstallTarget) {
   const current = await readWebInstallation()

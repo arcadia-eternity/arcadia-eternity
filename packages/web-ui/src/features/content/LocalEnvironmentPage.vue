@@ -593,7 +593,7 @@ onBeforeUnmount(() => {
       </template>
       <template #dependency-updates="{ environment, installation }">
         <EnvironmentDependencyUpdates
-          v-if="library && hasWorkshop"
+          v-if="library && hasWorkshop && !environment.builtin && !environment.readOnly"
           :key="environment.document.id + ':' + environment.revision"
           :environment="environment"
           :installation="installation"

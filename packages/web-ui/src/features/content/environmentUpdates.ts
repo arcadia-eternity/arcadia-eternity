@@ -9,6 +9,7 @@ import {
 import { browserWorkshopLockRegistry, readPackageSources } from '@/services/packageSources'
 import type { ManagedEnvironment, ManagedEnvironmentInstallation } from '@/types/management'
 import { workshopVersionSource } from '@/types/workshop'
+import { isDesktop } from '@/utils/env'
 import { workshopError, type WorkshopSource } from '../workshop/workshopSource'
 import { revocation } from '../workshop/workshopFormat'
 
@@ -139,6 +140,14 @@ export async function updatedEnvironmentDocument(
 
 /** Shipped content opts in to automatic updates. Use the same workshop releases and installer as a manual update. */
 export async function updateShippedPackages(signal: AbortSignal) {
+  signal.throwIfAborted()
+  if (isDesktop) {
+    await window.arcadiaDesktop!.refreshOfficialEnvironments!()
+  } else {
+    const { refreshWebInstallation, usesWebInstallation } = await import('@/services/webInstallation')
+    if (usesWebInstallation) await refreshWebInstallation()
+  }
+  signal.throwIfAborted()
   const { createWorkshopSource } = await import('../workshop/workshopSource')
   const workshop = createWorkshopSource()
   let packages: { name: string; version: string }[]
