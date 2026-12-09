@@ -1,7 +1,7 @@
 import { officialAssetPath } from '../packages/web-ui/src/utils/officialAssetUrl.ts'
 import { readResourceBytes } from '../packages/web-ui/src/services/resourceTransport.ts'
 import { inspectMedia, mediaKindForMime, mediaMimeForFile, mediaLimits } from '@arcadia-eternity/schema'
-import { readContentSources } from '../packages/content-dev/src/lib/content.ts'
+import { packageMedia } from '../packages/web-ui/scripts/web-installation.mjs'
 import { createHash } from 'node:crypto'
 import { mkdir, readFile, rename, writeFile } from 'node:fs/promises'
 import path from 'node:path'
@@ -14,23 +14,16 @@ export function assetPath(url) {
   return relative
 }
 
-async function officialAssetHashes(repositoryRoot) {
+export async function officialAssetHashes(archive) {
   const assets = new Map()
-  for (const source of await readContentSources(path.join(repositoryRoot, 'packs/base'))) {
-    if (source.kind !== 'resources') continue
-    for (const row of source.records) {
-      if (!/^https?:/.test(row.source)) continue
-      if (!/^[a-f0-9]{64}$/.test(row.sha256)) throw new Error(`Missing official asset hash: ${row.source}`)
-      if (assets.has(row.source) && assets.get(row.source) !== row.sha256)
-        throw new Error(`Conflicting official asset hashes: ${row.source}`)
-      assets.set(row.source, row.sha256)
-    }
+  for (const row of await packageMedia(archive)) {
+    if (row.kind !== 'http') continue
+    if (!/^[a-f0-9]{64}$/.test(row.sha256)) throw new Error(`Missing official asset hash: ${row.source}`)
+    if (assets.has(row.source) && assets.get(row.source) !== row.sha256)
+      throw new Error(`Conflicting official asset hashes: ${row.source}`)
+    assets.set(row.source, row.sha256)
   }
   return assets
-}
-
-export async function collectOfficialAssetUrls(repositoryRoot = root) {
-  return [...(await officialAssetHashes(repositoryRoot)).keys()].sort()
 }
 
 export function verifyAsset(bytes, url, sha256) {
@@ -59,7 +52,12 @@ export async function prepareStaticAssets({
   output = path.join(repositoryRoot, 'packages/web-ui/dist/official-assets'),
   cache = path.join(repositoryRoot, 'packages/web-ui/.static-assets-cache'),
 } = {}) {
-  const hashes = await officialAssetHashes(repositoryRoot)
+  const directory = path.join(repositoryRoot, 'packages/web-ui/dist/official-content')
+  const { sha256 } = JSON.parse(await readFile(path.join(directory, 'release.json'), 'utf8'))
+  if (!/^[a-f0-9]{64}$/.test(sha256)) throw Error('Invalid web content release')
+  const archive = await readFile(path.join(directory, sha256 + '.tgz'))
+  if (createHash('sha256').update(archive).digest('hex') !== sha256) throw Error('Invalid web content archive')
+  const hashes = await officialAssetHashes(archive)
   const urls = [...hashes.keys()]
   const errors = []
   let cursor = 0

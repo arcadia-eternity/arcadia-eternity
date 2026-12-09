@@ -3,24 +3,11 @@ import { readPersistedTeam } from './helpers/profile'
 import { expect, test, type BrowserContext, type Page } from 'playwright/test'
 
 async function useStaticRules(page: Page, rules: import('@arcadia-eternity/protocol').EnvironmentRules) {
-  await page.route('**/environment/catalog.json', async route => {
+  await page.route('**/official-content/release.json', async route => {
     const response = await route.fetch()
-    const catalog = await response.json()
-    const { digestJson, environmentVersion } = await import('@arcadia-eternity/pack-loader/native')
-    const gameplayRevision = await digestJson({
-      runtime: catalog.runtimeIdentity,
-      material: catalog.runtimeRevision,
-      rules,
-    })
-    await route.fulfill({
-      response,
-      json: {
-        ...catalog,
-        rules,
-        gameplayRevision,
-        environmentVersion: environmentVersion(gameplayRevision, catalog.presentationRevision),
-      },
-    })
+    const release = await response.json()
+    release.environments.find((doc: { id: string }) => doc.id === release.defaultEnvironment).rules = rules
+    await route.fulfill({ response, json: release })
   })
 }
 

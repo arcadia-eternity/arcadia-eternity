@@ -1,11 +1,12 @@
 import { expect, test } from 'playwright/test'
+import { patchOfficialContent } from './helpers/local-battle-fixture'
 import { mkdir, writeFile, rm } from 'node:fs/promises'
 import { dirname } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { createSingleProcessApp } from '../../server/src/runtime/app'
 import { createNpmFixture } from '../../server/test/fixtures/npm'
 
-test('the encyclopedia loads the prepared catalog and skin manifest once without Web Crypto on LAN HTTP', async ({
+test('the encyclopedia loads the official installation archive once without Web Crypto on LAN HTTP', async ({
   page,
   baseURL,
 }) => {
@@ -17,14 +18,46 @@ test('the encyclopedia loads the prepared catalog and skin manifest once without
   const requests: string[] = []
   page.on('request', request => {
     const url = new URL(request.url())
-    if (url.origin === origin && /^(?:\/environment\/|\/data\/|\/pack(?:\.json|-lock\.yaml))/.test(url.pathname))
+    if (
+      url.origin === origin &&
+      /^(?:\/official-content\/|\/environment\/|\/data\/|\/pack(?:\.json|-lock\.yaml))/.test(url.pathname)
+    )
       requests.push(url.pathname)
   })
   await page.goto('/dex', { waitUntil: 'domcontentloaded' })
   await expect(page.getByRole('heading', { name: '图鉴', exact: true })).toBeVisible()
   await expect(page.getByText(/共 [1-9][0-9]* 个/)).toBeVisible()
   await expect(page.getByRole('alert').filter({ hasText: '查看个人资料' })).toHaveCount(0)
-  await expect.poll(() => [...requests].sort()).toEqual(['/environment/catalog.json', '/environment/skins.json'])
+  expect(requests).toEqual([
+    '/official-content/release.json',
+    expect.stringMatching(/^\/official-content\/[0-9a-f]{64}\.tgz$/),
+  ])
+  requests.length = 0
+  await page.reload({ waitUntil: 'domcontentloaded' })
+  await expect(page.getByText(/共 [1-9][0-9]* 个/)).toBeVisible()
+  expect(requests).toEqual(['/official-content/release.json'])
+})
+
+test('upgrades the installed base and keeps the last valid release through a failed update', async ({ page }) => {
+  test.setTimeout(120_000)
+  await page.goto('/dex')
+  const version = () =>
+    page.evaluate(async () => {
+      const path = '/src/services/preparedWebEnvironment.ts'
+      return (await (await import(path)).readPreparedWebCatalog()).packages[0].version
+    })
+  const original = await version()
+  const next = original + '-test.1'
+  await patchOfficialContent(page, () => {}, undefined, next)
+  await page.reload({ waitUntil: 'domcontentloaded' })
+  expect(await version()).toBe(next)
+  await patchOfficialContent(page, () => {}, undefined, original + '-test.2')
+  await page.route('**/official-content/*.tgz', route => route.fulfill({ body: 'incomplete' }))
+  await page.reload({ waitUntil: 'domcontentloaded' })
+  expect(await version()).toBe(next)
+  await page.route('**/official-content/release.json', route => route.abort())
+  await page.reload({ waitUntil: 'domcontentloaded' })
+  expect(await version()).toBe(next)
 })
 
 test('a real npm environment reuses verified image bytes and renders reactive bilingual rich text', async ({

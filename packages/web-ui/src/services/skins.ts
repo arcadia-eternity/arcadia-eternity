@@ -1,3 +1,4 @@
+import { readWebInstallation, usesWebInstallation } from './webInstallation'
 import {
   mapPresentationResources,
   SKIN_MANIFEST_MAX_BYTES,
@@ -178,6 +179,13 @@ function replace(name: string, next?: Installation) {
   old?.release()
 }
 async function loadBaseSkins() {
+  if (usesWebInstallation) {
+    if (bundledBase.value) return
+    const { skin } = await readWebInstallation()
+    if (skin) bundledBase.value = { ...prepareSkins(skin, '基础包'), bundled: true }
+    if (skinError.value === '无法读取基础包皮肤') skinError.value = ''
+    return
+  }
   if (typeof __HAS_BASE_SKINS__ === 'undefined' || !__HAS_BASE_SKINS__ || bundledBase.value) return
   const root = new URL(import.meta.env.BASE_URL, location.href)
   const bytes = await readResourceBytes(new URL('environment/skins.json', root).href, {

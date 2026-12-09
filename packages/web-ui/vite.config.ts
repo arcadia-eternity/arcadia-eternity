@@ -4,7 +4,7 @@ import { fileURLToPath, URL } from 'node:url'
 import { defineConfig, loadEnv, normalizePath, type UserConfig } from 'vite'
 import vue from '@vitejs/plugin-vue'
 import vueDevTools from 'vite-plugin-vue-devtools'
-import path from 'node:path'
+import { buildWebInstallation } from './scripts/web-installation.mjs'
 import AutoImport from 'unplugin-auto-import/vite'
 import Components from 'unplugin-vue-components/vite'
 import { viteStaticCopy } from 'vite-plugin-static-copy'
@@ -14,8 +14,6 @@ import { execSync } from 'node:child_process'
 import { existsSync, readdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { buildWebContent } from './scripts/build-web-content.mjs'
 import { ruffleRuntimeHashes } from './scripts/ruffle-runtime.ts'
-
-const configDir = import.meta.dirname
 
 // Auto-imported styles are injected after Vite's initial dependency scan.
 const elementPlusComponents = new URL('./components/', import.meta.resolve('element-plus'))
@@ -38,7 +36,11 @@ function buildCommitHash(): string {
 export default defineConfig(async ({ mode }): Promise<UserConfig> => {
   const env = loadEnv(mode, process.cwd())
   const environmentProject = process.env.ARCADIA_WEB_ENVIRONMENT_PROJECT?.trim() || undefined
-  const { files: webContent, mediaTargets, battleUi, dispose } = await buildWebContent(undefined, environmentProject)
+  const {
+    files: webContent,
+    mediaTargets,
+    dispose,
+  } = environmentProject ? await buildWebContent(environmentProject) : await buildWebInstallation()
   const backendOrigin = process.env.VITE_BACKEND_ORIGIN ?? env.VITE_BACKEND_ORIGIN ?? '/'
   const autoConnect = process.env.VITE_AUTO_CONNECT ?? env.VITE_AUTO_CONNECT ?? 'true'
   if (!['true', 'false'].includes(autoConnect)) throw new Error('VITE_AUTO_CONNECT must be true or false')
@@ -51,7 +53,7 @@ export default defineConfig(async ({ mode }): Promise<UserConfig> => {
   return {
     base: process.env.VITE_STATIC_MODE === '1' ? './' : '/',
     define: {
-      __BASE_BATTLE_UI__: JSON.stringify(battleUi),
+      'import.meta.env.VITE_WEB_INSTALLATION': JSON.stringify(environmentProject ? '0' : '1'),
       __HAS_BASE_SKINS__: webContent.has('environment/skins.json'),
       __RUFFLE_RUNTIME_SHA256__: JSON.stringify(ruffleRuntimeHashes()),
       'import.meta.env.VITE_PREPARED_ENVIRONMENT': JSON.stringify('1'),
@@ -122,6 +124,7 @@ export default defineConfig(async ({ mode }): Promise<UserConfig> => {
             if (content === undefined) return next()
             res.setHeader('Cache-Control', 'no-store')
             res.setHeader('Content-Type', path.endsWith('.json') ? 'application/json' : 'application/yaml')
+            if (path.endsWith('.tgz')) res.setHeader('Content-Type', 'application/gzip')
             res.end(req.method === 'HEAD' ? undefined : content)
           })
         },
@@ -205,8 +208,6 @@ export default defineConfig(async ({ mode }): Promise<UserConfig> => {
     resolve: {
       alias: {
         '@': fileURLToPath(new URL('./src', import.meta.url)),
-        '@data': path.resolve(configDir, '../../packs/base/data'),
-        '@locales': path.resolve(configDir, '../../packs/base/locales'),
       },
     },
   }

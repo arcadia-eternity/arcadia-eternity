@@ -16,7 +16,6 @@ export type MediaEnvironment = {
   scope: string
   resources: MediaResource[]
   hashes: Map<string, string>
-  battleUi?: Map<string, string>
   promote?: (url: string, priority?: MediaPriority) => void
 }
 const environments = shallowReactive(new WeakMap<object, MediaEnvironment>())

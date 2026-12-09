@@ -225,10 +225,25 @@ export function validateEnvironmentContent(
           'enhancements',
           'elements',
           'matchupTables',
+          'effectIds',
+          'effectMarkRelations',
         ].includes(key),
     )
   )
     invalid()
+  if (content.effectIds !== undefined && (!Array.isArray(content.effectIds) || !content.effectIds.every(identifier)))
+    invalid()
+  if (content.effectMarkRelations !== undefined) {
+    const relations = content.effectMarkRelations
+    if (!relations || typeof relations !== 'object' || Array.isArray(relations)) invalid()
+    for (const [id, rows] of Object.entries(relations))
+      if (
+        !identifier(id) ||
+        !Array.isArray(rows) ||
+        rows.some(row => !row || !identifier(row.markId) || !['adds', 'removes', 'consumes'].includes(row.relationType))
+      )
+        invalid()
+  }
   if (content.skillParameters !== undefined)
     resolveSkillParameters(skillParameterCatalogSchema.parse(content.skillParameters))
   readEnhancementStages(content.enhancements)

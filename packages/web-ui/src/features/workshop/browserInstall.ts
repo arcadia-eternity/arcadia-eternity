@@ -1,3 +1,4 @@
+import { readWebInstallation, usesWebInstallation } from '@/services/webInstallation'
 import type { EnvironmentBuildIdentity } from '@arcadia-eternity/battle/engine'
 import { sha256Hex } from '@arcadia-eternity/const'
 import {
@@ -205,8 +206,9 @@ async function assembleBrowserProject(
       throw new Error('浏览器需要已发行、无需本地源码的环境')
     assertEnvironmentRequirements(recipe.requires)
   }
+  const official = usesWebInstallation ? await readWebInstallation() : undefined
   const installed: InstalledNpmPackage[] = [
-    {
+    official?.hostPackage ?? {
       name: baseName,
       version: baseVersion,
       location: 'node_modules/' + baseName,
@@ -271,11 +273,12 @@ async function assembleBrowserProject(
   const byLocation = new Map(installed.map(pkg => [pkg.location, pkg]))
   validatePackagePresentations(installed)
   const [runtime, authoring] = await Promise.all([
-    readPreparedWebRuntime(undefined, 'environment', base.runtimeRevision),
-    readEnvironmentJson<{ build: EnvironmentBuildIdentity; effectIds: string[] }>(
-      new URL(import.meta.env.BASE_URL + 'dist/catalog.json', document.baseURI).href,
-      fetch,
-    ),
+    official?.runtime ?? readPreparedWebRuntime(undefined, 'environment', base.runtimeRevision),
+    official?.authoring ??
+      readEnvironmentJson<{ build: EnvironmentBuildIdentity; effectIds: string[] }>(
+        new URL(import.meta.env.BASE_URL + 'dist/catalog.json', document.baseURI).href,
+        fetch,
+      ),
   ])
   const assembled = await assembleInstallation(
     {

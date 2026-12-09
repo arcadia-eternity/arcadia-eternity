@@ -27,6 +27,8 @@ const descriptor: ServerEnvironmentDescriptor = {
 }
 const { effect: _effect, ...skill } = parseWithErrors(SkillSchema, { id: 'sample:strike' })
 const content = {
+  effectIds: ['sample:strike'],
+  effectMarkRelations: { 'sample:strike': [{ markId: 'sample:slow', relationType: 'adds' }] },
   species: [parseWithErrors(SpeciesSchema, { id: 'sample:pet', presentation: { icon: 'icon' } })],
   skills: [skill],
   marks: [],

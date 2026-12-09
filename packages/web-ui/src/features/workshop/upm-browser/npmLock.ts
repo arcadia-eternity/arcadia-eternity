@@ -173,7 +173,7 @@ function compatible(values: string[] | undefined, current: string) {
 export async function replayNpmLock(
   lock: NpmLock,
   manifest: Partial<Manifest>,
-  host: { version: string; integrity: string },
+  host: { version: string; integrity: string; files?: Map<string, Uint8Array<ArrayBuffer>> },
   recipe: ReadonlyMap<string, Uint8Array<ArrayBuffer>> | undefined,
   signal: AbortSignal,
   provided?: ReadonlyMap<string, Map<string, Uint8Array>>,
@@ -222,11 +222,13 @@ export async function replayNpmLock(
       if (pin && pin.version !== host.version) throw new Error('锁定的基础包与网页内置版本不符')
       const row: BrowserPackage = {
         location,
-        manifest: { name: baseName, version: host.version },
+        manifest: host.files
+          ? packageManifest(host.files.get('package.json'))
+          : { name: baseName, version: host.version },
         resolved: hostArchive,
-        integrity: pin?.resolved === hostArchive ? pin.integrity : host.integrity,
+        integrity: host.integrity,
         dependencies: {},
-        ...packageReader(new Map()),
+        ...packageReader(host.files ?? new Map()),
       }
       packages.set(location, row)
       return row

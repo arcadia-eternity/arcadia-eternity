@@ -1,0 +1,79 @@
+import { createHash } from 'node:crypto'
+import { readFile, readdir } from 'node:fs/promises'
+import { createRequire } from 'node:module'
+import { dirname, join, relative } from 'node:path'
+import { gzipSync, gunzipSync } from 'node:zlib'
+import { parseSkinRelease, verifyPresentationFile } from '@arcadia-eternity/schema'
+import { validatePackagePath } from '@arcadia-eternity/pack-loader/browser-install'
+import { packTar, unpackTar } from 'modern-tar'
+import { withShippedEnvironmentProject } from '@arcadia-eternity/pack-loader/node'
+import { readOfficialEnvironments } from '@arcadia-eternity/content-sdk/management-workspace'
+
+/** Stage a relocatable content-only npm archive, including the package's client locales and skins. */
+export async function buildWebInstallation() {
+  const resolve = createRequire(import.meta.url).resolve
+  const root = dirname(resolve('@arcadia-eternity/data-pack-base/package.json'))
+  const pkg = JSON.parse(await readFile(join(root, 'package.json'), 'utf8'))
+  const definitions = await readOfficialEnvironments(root, resolve)
+  const files = new Map()
+  await withShippedEnvironmentProject(root, async project => {
+    const installed = join(project, 'node_modules', pkg.name)
+    const material = new Map([
+      ['LICENSE', await readFile(join(root, 'LICENSE'))],
+      ['dist/THIRD_PARTY_NOTICES.md', await readFile(join(root, 'dist/THIRD_PARTY_NOTICES.md'))],
+    ])
+    for (const entry of await readdir(installed, { recursive: true, withFileTypes: true })) {
+      if (!entry.isFile()) continue
+      const path = join(entry.parentPath, entry.name)
+      material.set(relative(installed, path).split('\\').join('/'), await readFile(path))
+    }
+    const manifest = JSON.parse(material.get('package.json'))
+    const pack = JSON.parse(material.get(manifest.arcadiaEternityPack))
+    for (const group of pack.locales)
+      for (const name of group.files) {
+        const path = join(dirname(manifest.arcadiaEternityPack), pack.paths.localesDir, name).split('\\').join('/')
+        material.set(path, await readFile(join(root, path)))
+      }
+    manifest.license = pkg.license
+    if (pkg.arcadiaSkins) {
+      material.set(pkg.arcadiaSkins, await readFile(join(root, pkg.arcadiaSkins)))
+      const skins = parseSkinRelease(JSON.parse(material.get(pkg.arcadiaSkins)), pkg)
+      for (const resource of skins.resources.filter(row => row.kind === 'file')) {
+        validatePackagePath(resource.source)
+        const bytes = await readFile(join(root, resource.source))
+        verifyPresentationFile(resource, bytes)
+        material.set(resource.source, bytes)
+      }
+      manifest.arcadiaSkins = pkg.arcadiaSkins
+    }
+    material.set('package.json', Buffer.from(JSON.stringify(manifest)))
+    const presentation = JSON.parse(material.get(manifest.arcadia.presentation))
+    for (const resource of presentation.resources.filter(row => row.kind === 'file'))
+      files.set('pack-assets/' + resource.sha256, material.get(resource.source))
+    const archive = gzipSync(
+      await packTar(
+        [...material.keys()].sort().map(path => ({
+          header: { type: 'file', name: 'package/' + path, size: material.get(path).length, mtime: new Date(0) },
+          body: material.get(path),
+        })),
+      ),
+    )
+    const sha256 = createHash('sha256').update(archive).digest('hex')
+    files.set('official-content/' + sha256 + '.tgz', archive)
+    const release = JSON.stringify({ schemaVersion: 1, version: pkg.version, sha256, ...definitions })
+    files.set('official-content/release.json', release)
+    files.set(
+      'environment/versions.json',
+      JSON.stringify([['release', createHash('sha256').update(release).digest('hex')]]),
+    )
+  })
+  return { files, mediaTargets: [], dispose() {} }
+}
+
+export async function packageMedia(archive) {
+  const entries = await unpackTar(gunzipSync(archive))
+  const files = new Map(entries.map(entry => [entry.header.name, entry.data]))
+  const json = path => JSON.parse(new TextDecoder().decode(files.get('package/' + path)))
+  const pkg = json('package.json')
+  return [...json(pkg.arcadia.presentation).resources, ...(pkg.arcadiaSkins ? json(pkg.arcadiaSkins).resources : [])]
+}

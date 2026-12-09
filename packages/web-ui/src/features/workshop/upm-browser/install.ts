@@ -1,3 +1,4 @@
+import { readWebInstallation, usesWebInstallation } from '@/services/webInstallation'
 import type { RootManifest } from 'upm/resolver'
 import {
   matchesWorkshopSource,
@@ -88,15 +89,24 @@ export async function installWorkshopPackages(
   }
   for (const field of dependencyFields) delete root[field]?.[baseName]
   root.dependencies![baseName] = hostArchive
-  const hostBytes = await packPackageFiles(
-    new Map([['package.json', new TextEncoder().encode(JSON.stringify({ name: baseName, version: baseVersion }))]]),
-  )
-  const host = { version: baseVersion, integrity: await archiveIntegrity(hostBytes) }
+  const installedBase = usesWebInstallation ? await readWebInstallation() : undefined
+  const legacyHostArchive = () =>
+    packPackageFiles(
+      new Map([['package.json', new TextEncoder().encode(JSON.stringify({ name: baseName, version: baseVersion }))]]),
+    )
+  const hostBytes = installedBase?.archive ?? (await legacyHostArchive())
+  const host = { version: baseVersion, integrity: await archiveIntegrity(hostBytes), files: installedBase?.files }
   const saved = previousLock && readNpmLock(previousLock)
   if (saved && saved.packages[baseLocation]?.resolved !== hostArchive) throw new Error('环境锁缺少内置基础包')
   if (roomAcquisition && saved && !sameDependencies(saved.packages[''], root))
     throw new Error('工坊配方与房间锁文件不匹配')
   const locked = saved || published
+  const basePin = locked?.packages[baseLocation]
+  if (installedBase && basePin?.resolved === hostArchive && basePin.integrity !== host.integrity) {
+    // Older browser receipts pinned an archive containing just the host name and version.
+    if (basePin.version !== baseVersion || basePin.integrity !== (await archiveIntegrity(await legacyHostArchive())))
+      throw Error('锁定的基础包与已安装归档不符')
+  }
   const pins = locked?.packages
   const changed: RootManifest = {
     dependencies: Object.create(null),

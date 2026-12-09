@@ -23,17 +23,27 @@ const MEMORY_LIMIT = 96 * 1024 * 1024
 export type { MediaCatalog, MediaEnvironment, MediaResource } from './mediaRegistry'
 export { registerMediaEnvironment } from './mediaRegistry'
 // The package declares the roles and their defaults. Old catalogs can still resolve the same resource IDs.
-const baseUi = __BASE_BATTLE_UI__
-const baseRoles = new Map<string, string[]>()
-for (const [role, { id }] of Object.entries(baseUi)) {
-  baseRoles.set(id, [...(baseRoles.get(id) ?? []), role])
+const baseUi = shallowRef<Record<string, MediaResource>>({})
+const baseRoles = computed(() => {
+  const roles = new Map<string, string[]>()
+  for (const [role, { id }] of Object.entries(baseUi.value)) roles.set(id, [...(roles.get(id) ?? []), role])
+  return roles
+})
+let battleIndexes = new WeakMap<MediaEnvironment, Map<string, string>>()
+export function setBaseBattleUi(resources: MediaResource[]) {
+  battleIndexes = new WeakMap()
+  baseUi.value = Object.fromEntries(
+    resources.flatMap(row => (row.tags ?? []).filter(tag => tag.startsWith('battle-ui:')).map(tag => [tag, row])),
+  )
 }
-const baseHashes = computed(() => new Map(Object.values(baseUi).map(row => [officialAssetUrl(row.source), row.sha256])))
+const baseHashes = computed(
+  () => new Map(Object.values(baseUi.value).map(row => [officialAssetUrl(row.source), row.sha256])),
+)
 function indexBattleUi(resources: MediaResource[]) {
   const battleUi = new Map<string, string>()
   const overrides = new Map<string, string>()
   for (const row of resources) {
-    const defaults = baseRoles.get(row.id.replace(/^base:/, '')) ?? []
+    const defaults = baseRoles.value.get(row.id.replace(/^base:/, '')) ?? []
     const url = officialAssetUrl(row.source)
     for (const tag of defaults) battleUi.set(tag, url)
     for (const tag of row.tags ?? [])
@@ -43,9 +53,13 @@ function indexBattleUi(resources: MediaResource[]) {
 }
 export function battleUiUrl(role: string, allowDefault = true, environment = mediaEnvironment()) {
   const tag = 'battle-ui:' + role
-  environment.battleUi ??= indexBattleUi(environment.resources)
-  const active = environment.battleUi.get(tag)
-  const fallback = allowDefault && baseUi[tag]
+  let roles = battleIndexes.get(environment)
+  if (!roles) {
+    roles = indexBattleUi(environment.resources)
+    battleIndexes.set(environment, roles)
+  }
+  const active = roles.get(tag)
+  const fallback = allowDefault && baseUi.value[tag]
   return active ?? (fallback ? officialAssetUrl(fallback.source) : '')
 }
 const fallback = shallowRef<MediaEnvironment>({ scope: 'client', resources: [], hashes: new Map() })

@@ -6,7 +6,7 @@ import { gunzipSync } from 'node:zlib'
 import { unpackTar } from 'modern-tar'
 import { installSkin, skinArchive } from './helpers/install-skin'
 import { getDefaultTeam } from '../src/services/defaultTeam'
-import { prepareLocalBattle } from './helpers/local-battle-fixture'
+import { patchOfficialContent, prepareLocalBattle } from './helpers/local-battle-fixture'
 import { expect, test, type Page } from 'playwright/test'
 import { readPersistedTeam } from './helpers/profile'
 import type { SkinRelease } from '@arcadia-eternity/schema'
@@ -435,16 +435,14 @@ async function playMixedBattle(page: Page, renderer: 'flash-timeline' | 'unity-m
       return { ...row, kind: 'http', sha256: createHash('sha256').update(body).digest('hex') }
     }),
   )
-  await page.route('**/environment/catalog.json', async route => {
-    const response = await route.fetch()
-    const catalog = await response.json()
-    catalog.resources.push(...resources)
-    for (const pet of catalog.content.species) {
-      if (pet.id === 'pet_xiuluosi')
-        pet.presentation.battle = { renderer: 'unity-mesh', source: models[1].source, materials: models[2].source }
-      if (pet.id === 'pet_dilante') pet.presentation.battle = { renderer, source: models[0].source }
+  await patchOfficialContent(page, presentation => {
+    presentation.resources.push(...resources.map(resource => ({ ...resource, kind: 'http' as const })))
+    for (const binding of presentation.bindings) {
+      if (binding.target.kind !== 'species') continue
+      if (binding.target.id === 'pet_xiuluosi')
+        binding.battle = { renderer: 'unity-mesh', source: 'mesh', materials: 'atlas' }
+      if (binding.target.id === 'pet_dilante') binding.battle = { renderer, source: 'movie' }
     }
-    await route.fulfill({ response, json: catalog })
   })
   const button = (name: string) => page.getByRole('button', { name, exact: true })
   await page.goto('/team-builder')

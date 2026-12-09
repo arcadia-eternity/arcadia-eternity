@@ -3,10 +3,13 @@ import { test } from 'node:test'
 import { fileURLToPath } from 'node:url'
 import { readContentSources } from '../packages/content-dev/src/lib/content.ts'
 import { buildPresentation } from '../packages/content-dev/src/lib/presentation.ts'
-import { assetPath, collectOfficialAssetUrls, verifyAsset } from './prepare-static-assets.mjs'
+import { buildWebInstallation } from '../packages/web-ui/scripts/web-installation.mjs'
+import { assetPath, officialAssetHashes, verifyAsset } from './prepare-static-assets.mjs'
 
 test('the static mirror includes the base pack’s linked battle interface resources', async () => {
-  const urls = await collectOfficialAssetUrls()
+  const { files } = await buildWebInstallation()
+  const { sha256 } = JSON.parse(files.get('official-content/release.json'))
+  const urls = [...(await officialAssetHashes(files.get('official-content/' + sha256 + '.tgz'))).keys()]
   assert.equal(new Set(urls).size, urls.length)
   for (const url of [
     'https://seer2-pet-resource.yuuinih.com/public/fight/3.swf',

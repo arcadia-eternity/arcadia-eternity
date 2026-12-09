@@ -457,6 +457,10 @@ function getContentLibrary() {
       return hasInstalledClosure(...args)
     },
     withDefaultArchive: async use => {
+      if (app.isPackaged) {
+        const officialContent = path.join(process.resourcesPath, 'arcadia-server', 'official-content')
+        return use(path.join(officialContent, 'data-pack-base.tgz'), path.join(officialContent, 'environment-packages'))
+      }
       const { withShippedCatalogArchive } = await loadRuntimeModule('@arcadia-eternity/pack-loader/node')
       return withShippedCatalogArchive(shippedRoot, localBattleHost.npmCliPath, use)
     },

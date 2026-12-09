@@ -147,7 +147,7 @@ interface LibraryOptions {
     status: () => ContentLibrarySnapshot['serviceStatus']
     retainedProjectDirectories?: () => Promise<string[]>
   }
-  withDefaultArchive?: (use: (file: string) => Promise<void>) => Promise<void>
+  withDefaultArchive?: (use: (file: string, environmentPackages?: string) => Promise<void>) => Promise<void>
   packageUpdates?: PackageUpdates
   sources?: unknown
   createManagedProjects?: (root: string, options: ManagedProjectsOptions) => ManagedProjects | Promise<ManagedProjects>
@@ -657,7 +657,7 @@ export class ContentLibrary {
     throw lastError ?? new Error('没有与当前 Arcadia 兼容的已安装基础包')
   }
   async #installShipped(state: LibraryState, active?: LibraryEntry) {
-    await this.withDefaultArchive!(async file => {
+    await this.withDefaultArchive!(async (file, environmentPackages) => {
       const digest = bytesToHex(sha256(await readFile(file)))
       if (active && !this.packageUpdates?.shippedRoot && !active.registryUpdate && state.bundledDigest === digest)
         return
@@ -676,7 +676,14 @@ export class ContentLibrary {
           this.#controller.signal,
         )
         const directory = await this.#directory(plan.project)
-        const catalog = await this.packageUpdates?.stageShippedEnvironments?.(directory, plan.entry.version)
+        let catalog
+        if (environmentPackages) {
+          const target = join(directory, 'environment-packages')
+          await cp(environmentPackages, target, { recursive: true, force: false, errorOnExist: true })
+          catalog = await this.packageUpdates?.readEnvironments(directory)
+        } else {
+          catalog = await this.packageUpdates?.stageShippedEnvironments?.(directory, plan.entry.version)
+        }
         await this.packageUpdates?.validate?.(directory, this.#controller.signal, catalog!)
         const entry = {
           ...plan.entry,

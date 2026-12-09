@@ -1,3 +1,5 @@
+import { existsSync } from 'node:fs'
+import { createHash } from 'node:crypto'
 import { PROTOCOL_VERSION } from '../packages/protocol/src/version.ts'
 import { cp, mkdir, readFile, writeFile, rm, access, readdir } from 'node:fs/promises'
 import { resolve, join } from 'node:path'
@@ -5,6 +7,17 @@ import { fileURLToPath } from 'node:url'
 
 /** Verify the published pack URLs before replacing the staged website. */
 export async function verifyPairedWebsite(root) {
+  const release = new URL('official-content/release.json', root)
+  if (existsSync(release)) {
+    const { schemaVersion, sha256 } = JSON.parse(await readFile(release, 'utf8'))
+    if (schemaVersion !== 1 || !/^[a-f0-9]{64}$/.test(sha256)) throw Error('Invalid web content release')
+    const path = 'official-content/' + sha256 + '.tgz'
+    const bytes = await readFile(new URL(path, root))
+    if (createHash('sha256').update(bytes).digest('hex') !== sha256) throw Error('Invalid web content archive')
+    const paths = ['index.html', 'environment/versions.json', 'official-content/release.json', path]
+    await Promise.all(paths.map(file => access(new URL(file, root))))
+    return paths
+  }
   const pack = JSON.parse(await readFile(new URL('pack.json', root), 'utf8'))
   const presentation = JSON.parse(await readFile(new URL(pack.presentation, root), 'utf8'))
   const paths = ['index.html', pack.presentation]

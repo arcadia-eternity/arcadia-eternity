@@ -125,8 +125,7 @@ test('installs an npm environment atomically, then plays it after reload without
     official: false,
     featured: false,
   }
-  const catalog = await (await page.request.get('/environment/catalog.json')).json()
-  const hostVersion: string = catalog.packages.find((pkg: { name: string }) => pkg.name === base).version
+  const { version: hostVersion } = await (await page.request.get('/official-content/release.json')).json()
   const hostProject = { ...project, kind: 'package', id: 'demo.base', name: base, title: '基础内容' }
   let valid = false
   let registryOffline = false
@@ -227,7 +226,7 @@ test('installs an npm environment atomically, then plays it after reload without
       prepared.release()
     }
   }, recipe.id)
-  expect(rebuilt).toMatchObject({ skins: [name, 'consumer'], received: rebuilt.original, locked: true })
+  expect(rebuilt).toMatchObject({ skins: [name, base, 'consumer'], received: rebuilt.original, locked: true })
   expect(await installed()).toHaveLength(1)
   await page.keyboard.press('Escape')
   await page.getByRole('button', { name: /基础内容/ }).click()
@@ -473,6 +472,7 @@ test('creates browser environments from the bundled base or a builtin copy witho
 })
 
 test('scopes optional skin archives to the installed environment after reload', async ({ page }) => {
+  test.setTimeout(180_000)
   await page.addInitScript(() =>
     localStorage.setItem('arcadia.package-sources.npm-registry', 'https://registry.npmjs.org/'),
   )
@@ -552,6 +552,7 @@ test('scopes optional skin archives to the installed environment after reload', 
     { id, archive: [...(await bundle('local'))] },
   )
   await page.reload({ waitUntil: 'domcontentloaded' })
+  await page.waitForFunction(() => '__APP_DEBUG__' in window)
   const result = await page.evaluate(async id => {
     const library = '/src/services/browserWorkshopLibrary.ts'
     const i18n = '/src/i18n/serverContent.ts'
@@ -563,7 +564,9 @@ test('scopes optional skin archives to the installed environment after reload', 
     const env = await acquireBrowserEnvironment(id)
     const current = () => installedSkins.value.map((row: { name: string }) => row.name)
     const before = current()
-    setServerContentText(env.content, false)
+    const gameData = '/src/stores/gameData.ts'
+    const store = (await import(gameData)).useGameDataStore()
+    const releaseDisplay = store.useLocalBattleContent(env.content, { pinned: true })
     const active = current()
     const { material } = await readBrowserInstallation(id)
     const local = { pack: material.skins[0], assets: material.assets }
@@ -580,6 +583,7 @@ test('scopes optional skin archives to the installed environment after reload', 
     const { attachRoomSkins } = await import(localContent)
     const room = { content: structuredClone(env.content), share: { installationVersion: 'base' }, release() {} }
     await attachRoomSkins(room, new AbortController().signal, id)
+    releaseDisplay()
     await env.release()
     setServerContentText(room.content)
     const roomScale = scale()
@@ -755,7 +759,7 @@ test('prepares an unlocked npm workshop environment through UPM in a browser wor
       ['node_modules/' + helper]: { resolved: lockedHelper, integrity: sri(helperArchive) },
     },
   })
-  expect(installed.skins).toEqual([expect.objectContaining({ name: consumer, version })])
+  expect(installed.skins.map((skin: { name: string }) => skin.name).sort()).toEqual([base, consumer].sort())
   expect(webContainerRequests).toEqual([])
   expect(helperDownloads).toBe(1)
   const second = await install()

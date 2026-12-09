@@ -89,7 +89,9 @@ export async function readResourceBytes(
     !candidate.password &&
     !candidate.search &&
     !candidate.hash &&
-    /^\/environment\/(catalog|runtime|skins)\.json$/.test(candidate.pathname)
+    /^(?:\/environment\/(?:catalog|runtime|skins)\.json|\/official-content\/(?:release\.json|[a-f0-9]{64}\.tgz))$/.test(
+      candidate.pathname,
+    )
   const url = owned || bundled ? candidate : publicHttpUrl(value)
   return readBytes(url, options, request, owned)
 }

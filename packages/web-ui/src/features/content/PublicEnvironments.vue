@@ -180,9 +180,10 @@ async function refresh(background = false) {
         installedRevision: undefined,
       }))
     if (!request.signal.aborted) {
-      versions = JSON.stringify(
-        result.filter(row => !row.installedRevision).map(row => [row.id, row.environmentVersion]),
-      )
+      versions =
+        props.bundled && baseCatalog.value?.releaseRevision
+          ? JSON.stringify([['release', baseCatalog.value.releaseRevision]])
+          : JSON.stringify(result.filter(row => !row.installedRevision).map(row => [row.id, row.environmentVersion]))
       error.value = ''
       environments.value = result
     }
