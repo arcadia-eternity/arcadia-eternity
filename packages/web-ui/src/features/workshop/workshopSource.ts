@@ -2,6 +2,7 @@ import type { BrowserEditRequest, RoomWorkshopRequest } from './browserInstall'
 import type { PackageEnvironmentTarget } from '../content/packageTarget'
 import { listBrowserEnvironments } from '@/services/browserWorkshopLibrary'
 import { hasPreparedWebEnvironment } from '@/services/preparedWebEnvironment'
+import { readPackageSources } from '@/services/packageSources'
 import {
   OFFICIAL_WORKSHOP_SITES,
   WorkshopClient,
@@ -107,7 +108,7 @@ function desktopSource(api: NonNullable<NonNullable<typeof window.arcadiaDesktop
     removeRegistry: async id => {
       await call({ action: 'remove-registry', registry: id })
     },
-    install: input => call(input),
+    install: input => call({ ...input, packageSources: readPackageSources() }),
     updateOfficial: version => call({ action: 'update-official', version }),
   }
 }
@@ -167,7 +168,10 @@ function refreshBrowserInstallIndex() {
 function browserSource(): WorkshopSource {
   const client = browserClient()
   // GitHub smart HTTP has no CORS headers; jsDelivr serves tag lists for github.com repositories.
-  const versions = workshopVersionLister({ git: jsdelivrGitVersionLister(), npm: npmVersionLister() })
+  const versions = workshopVersionLister({
+    git: jsdelivrGitVersionLister(),
+    npm: (project, signal) => npmVersionLister(readPackageSources().npmRegistry)(project, signal),
+  })
   let current: WorkshopView | undefined
   const summarize = async (view: WorkshopView): Promise<WorkshopSummary> => ({
     registry: view.registry,

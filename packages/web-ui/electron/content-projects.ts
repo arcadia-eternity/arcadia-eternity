@@ -6,6 +6,7 @@ import { basename, dirname, isAbsolute, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import type { NpmProjectInspection } from '@arcadia-eternity/pack-loader/node'
 import type { ContentProjectSummary } from '../src/types/desktop.d.ts'
+import type { WorkshopPackageSources } from '../src/types/workshop'
 import { workerEnvironment } from './local-battle-host.ts'
 
 interface CommandRuntime {
@@ -19,7 +20,11 @@ interface CommandResult {
   format: string
   diagnostics?: { code?: string; message?: string }[]
 }
-export type RunContentCommand = (args: string[], signal?: AbortSignal) => Promise<CommandResult>
+export type RunContentCommand = (
+  args: string[],
+  signal?: AbortSignal,
+  packageSources?: WorkshopPackageSources,
+) => Promise<CommandResult>
 
 type ProjectEntry = Pick<ContentProjectSummary, 'id' | 'name' | 'directory'>
 type ProjectManifest = Pick<ContentProjectSummary, 'dependencies'> & {
@@ -44,7 +49,12 @@ async function exists(file: string) {
 }
 
 /** Fixed CLI arguments are built by the main process; renderer input never becomes a command. */
-export async function runContentCommand(runtime: CommandRuntime, args: string[], signal?: AbortSignal) {
+export async function runContentCommand(
+  runtime: CommandRuntime,
+  args: string[],
+  signal?: AbortSignal,
+  packageSources?: WorkshopPackageSources,
+) {
   if (signal?.aborted) throw new Error('内容操作已取消')
   const cache = await mkdtemp(join(tmpdir(), 'arcadia-content-manager-'))
   try {
@@ -54,6 +64,12 @@ export async function runContentCommand(runtime: CommandRuntime, args: string[],
         env: {
           ...workerEnvironment(cache, runtime.npmCliPath, runtime.packsDirectory),
           ...(runtime.npmCacheDirectory ? { npm_config_cache: runtime.npmCacheDirectory } : {}),
+          ...(packageSources && {
+            npm_config_registry: packageSources.npmRegistry,
+            GIT_CONFIG_COUNT: '1',
+            GIT_CONFIG_KEY_0: `url.${packageSources.githubGitMirror}.insteadOf`,
+            GIT_CONFIG_VALUE_0: 'https://github.com/',
+          }),
         },
         stdio: ['ignore', 'pipe', 'pipe', 'ipc'],
         windowsHide: true,

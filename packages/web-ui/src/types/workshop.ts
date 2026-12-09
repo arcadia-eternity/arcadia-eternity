@@ -1,5 +1,10 @@
 import type { WorkshopProject, WorkshopRevocation, WorkshopVersion } from '@arcadia-eternity/pack-loader/workshop'
 
+export interface WorkshopPackageSources {
+  npmRegistry: string
+  githubGitMirror: string
+}
+
 /** Omitting `registry` selects the official registry. */
 export type WorkshopRequest =
   | { action: 'git-status' }
@@ -16,6 +21,7 @@ export type WorkshopRequest =
       version: string
       environmentId?: string
       expectedSource?: string
+      packageSources?: WorkshopPackageSources
     }
   | { action: 'update-official'; version: string }
 

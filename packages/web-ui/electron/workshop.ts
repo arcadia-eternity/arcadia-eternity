@@ -51,13 +51,18 @@ interface InstalledPackage {
 export interface WorkshopHost {
   listPackages(): Promise<InstalledPackage[]>
   updateOfficialPackage?(version: string): Promise<string | null>
-  installPackage(spec: string, verify: (graph: WorkshopGraphPackage[]) => void): Promise<string>
+  installPackage(
+    spec: string,
+    verify: (graph: WorkshopGraphPackage[]) => void,
+    packageSources: { npmRegistry: string; githubGitMirror: string },
+  ): Promise<string>
   installEnvironment(
     spec: string,
     environmentId: string | undefined,
     verify: (recipe: { directory: string }) => Promise<void>,
     verifyGraph: (graph: WorkshopGraphPackage[]) => void,
     verifySkin: (name: string, version: string) => void,
+    packageSources: { npmRegistry: string; githubGitMirror: string },
   ): Promise<{ operationId: string }>
 }
 
@@ -80,6 +85,33 @@ interface StoredRegistry {
 }
 const environmentIdPattern = /^[a-z0-9][a-z0-9_-]{0,79}$/
 const requestError = () => new Error('WORKSHOP_REQUEST_INVALID')
+const defaultPackageSources = {
+  npmRegistry: 'https://registry.npmmirror.com/',
+  githubGitMirror: 'https://gitclone.com/github.com/',
+}
+
+function packageSources(value: unknown) {
+  if (value === undefined) return defaultPackageSources
+  if (
+    !value ||
+    typeof value !== 'object' ||
+    Array.isArray(value) ||
+    Object.keys(value).some(key => !['npmRegistry', 'githubGitMirror'].includes(key))
+  )
+    throw requestError()
+  const sources = value as { npmRegistry?: unknown; githubGitMirror?: unknown }
+  const npmRegistry = sourceUrl(sources.npmRegistry)
+  const githubGitMirror = sourceUrl(sources.githubGitMirror)
+  if (!githubGitMirror.endsWith('/github.com/')) throw requestError()
+  return { npmRegistry, githubGitMirror }
+}
+
+function sourceUrl(value: unknown) {
+  if (typeof value !== 'string' || value.length > 2048) throw requestError()
+  const url = URL.parse(value)
+  if (!url || url.protocol !== 'https:' || url.username || url.password || url.search || url.hash) throw requestError()
+  return url.href.endsWith('/') ? url.href : url.href + '/'
+}
 function exactKeys(input: object, allowed: string[]) {
   if (Object.keys(input).some(key => !allowed.includes(key))) throw requestError()
 }
@@ -372,9 +404,10 @@ export class DesktopWorkshop {
         return { packageId }
       }
       case 'install': {
-        exactKeys(input, ['action', 'registry', 'name', 'version', 'environmentId', 'expectedSource'])
+        exactKeys(input, ['action', 'registry', 'name', 'version', 'environmentId', 'expectedSource', 'packageSources'])
         const name = stringField(input.name, 214)
         const version = stringField(input.version)
+        const sources = packageSources(input.packageSources)
         if (
           input.environmentId !== undefined &&
           (typeof input.environmentId !== 'string' ||
@@ -402,10 +435,15 @@ export class DesktopWorkshop {
             if (shipped) return { packageId: shipped.id }
           }
           return {
-            packageId: await this.#host.installPackage(spec, graph => {
-              verifyWorkshopGraph(view, target, graph)
-              for (const other of checkers.slice(1)) verifyWorkshopDependencies(other, graph)
-            }),
+            packageId: await this.#host.installPackage(
+              spec,
+              graph => {
+                verifyWorkshopGraph(view, target, graph, { npmRegistry: sources.npmRegistry })
+                for (const other of checkers.slice(1))
+                  verifyWorkshopDependencies(other, graph, { npmRegistry: sources.npmRegistry })
+              },
+              sources,
+            ),
           }
         }
         return this.#host.installEnvironment(
@@ -413,12 +451,15 @@ export class DesktopWorkshop {
           input.environmentId,
           async recipe => {
             const pinned = await readWorkshopLockGraph(recipe.directory)
-            for (const checker of checkers) verifyWorkshopDependencies(checker, pinned, { hostProvided })
+            for (const checker of checkers)
+              verifyWorkshopDependencies(checker, pinned, { hostProvided, npmRegistry: sources.npmRegistry })
           },
           graph => {
-            for (const checker of checkers) verifyWorkshopDependencies(checker, graph, { hostProvided })
+            for (const checker of checkers)
+              verifyWorkshopDependencies(checker, graph, { hostProvided, npmRegistry: sources.npmRegistry })
           },
           (name, version) => verifySkinSource(checkers, name, version),
+          sources,
         )
       }
     }

@@ -24,6 +24,9 @@ test('installs an npm environment atomically, then plays it after reload without
   context,
 }) => {
   test.setTimeout(720_000)
+  await page.addInitScript(() =>
+    localStorage.setItem('arcadia.package-sources.npm-registry', 'https://registry.npmjs.org/'),
+  )
   const name = '@demo/rules'
   const version = '1.0.0'
   const base = '@arcadia-eternity/data-pack-base'
@@ -470,6 +473,9 @@ test('creates browser environments from the bundled base or a builtin copy witho
 })
 
 test('scopes optional skin archives to the installed environment after reload', async ({ page }) => {
+  await page.addInitScript(() =>
+    localStorage.setItem('arcadia.package-sources.npm-registry', 'https://registry.npmjs.org/'),
+  )
   await prepareLocalBattle(page)
   await page.goto('/environments', { waitUntil: 'domcontentloaded' })
   const version = '1.0.0'
@@ -603,9 +609,11 @@ test('prepares an unlocked npm workshop environment through UPM in a browser wor
   const consumer = 'upm-cup-consumer'
   const helper = 'upm-cup-helper'
   const helperArchive = await packageArchive({ name: helper, version })
-  const npm = 'https://registry.npmjs.org/'
+  const npm = 'https://registry.npmmirror.com/'
   const tarball = `${npm}${name}/-/upm-cup-${version}.tgz`
   const helperUrl = `${npm}${helper}/-/${helper}-${version}.tgz`
+  const lockedHelper = `https://registry.npmjs.org/${helper}/-/${helper}-${version}.tgz`
+  const cdn = 'https://cdn.npmmirror.com/packages/'
   const helperManifest = { name: helper, version, dist: { tarball: helperUrl, integrity: sri(helperArchive) } }
   const consumerArchive = await packageArchive(
     {
@@ -678,16 +686,21 @@ test('prepares an unlocked npm workshop environment through UPM in a browser wor
   }
   let registryOffline = false
   let helperDownloads = 0
-  await context.route('https://registry.npmjs.org/**', async route => {
+  await context.route(`${cdn}**`, route => {
     if (registryOffline) return route.abort()
-    const url = decodeURIComponent(route.request().url())
-    if (url === tarball) return route.fulfill({ body: archive })
-    if (url === npm + name + '/' + version)
-      return route.fulfill({ json: { name, version, dist: { tarball, integrity: sri(archive) } } })
-    if (url === helperUrl) {
+    const url = route.request().url()
+    if (url === `${cdn}%40demo/upm-cup/${version}/upm-cup-${version}.tgz`) return route.fulfill({ body: archive })
+    if (url === `${cdn}${helper}/${version}/${helper}-${version}.tgz`) {
       helperDownloads++
       return route.fulfill({ body: helperArchive })
     }
+    return route.fulfill({ status: 404 })
+  })
+  await context.route(`${npm}**`, route => {
+    if (registryOffline) return route.abort()
+    const url = decodeURIComponent(route.request().url())
+    if (url === npm + name + '/' + version)
+      return route.fulfill({ json: { name, version, dist: { tarball, integrity: sri(archive) } } })
     if (url === npm + helper + '/' + version) return route.fulfill({ json: helperManifest })
     if (url === npm + helper)
       return route.fulfill({
@@ -732,14 +745,14 @@ test('prepares an unlocked npm workshop environment through UPM in a browser wor
         resolved: 'file:candidates/consumer.tgz',
         projectId: consumer,
       }),
-      expect.objectContaining({ name: helper, version, resolved: helperUrl }),
+      expect.objectContaining({ name: helper, version, resolved: lockedHelper }),
     ]),
   )
   expect(installed.lockfile).toMatchObject({
     lockfileVersion: 3,
     packages: {
       ['node_modules/' + consumer]: { resolved: 'file:candidates/consumer.tgz', integrity: sri(consumerArchive) },
-      ['node_modules/' + helper]: { resolved: helperUrl, integrity: sri(helperArchive) },
+      ['node_modules/' + helper]: { resolved: lockedHelper, integrity: sri(helperArchive) },
     },
   })
   expect(installed.skins).toEqual([expect.objectContaining({ name: consumer, version })])
@@ -769,18 +782,22 @@ test('prepares an unlocked npm workshop environment through UPM in a browser wor
     }
   }, second.browserEnvironmentId)
   expect(rebuilt).toEqual({ same: true, lock: true })
+  expect(helperDownloads).toBe(2)
   registryOffline = true
   await page.goto('/local-battle?environment=' + encodeURIComponent(second.browserEnvironmentId))
   await page.getByRole('button', { name: '开始本地对战', exact: true }).click()
   await expect(page.getByRole('button', { name: /^气力 ·/ })).toBeEnabled({ timeout: 30_000 })
 })
 
-test('installs a GitHub workshop package and saves its commit in the npm lock', async ({ page, context }) => {
+test('installs a GitHub workshop package and rebuilds it from the locked commit without GitHub API', async ({
+  page,
+  context,
+}) => {
+  test.setTimeout(120_000)
   const name = 'github-workshop-fixture'
   const version = '1.0.0'
   const repository = 'demo/workshop-fixture'
   const commit = 'a'.repeat(40)
-  const tag = 'b'.repeat(40)
   const source = `https://github.com/${repository}`
   const project = {
     id: 'demo.github-fixture',
@@ -823,47 +840,75 @@ test('installs a GitHub workshop package and saves its commit in the npm lock', 
       }),
     )
   }
-  const api = `https://api.github.com/repos/${repository}/git/`
-  await context.route(api + 'ref/tags/v' + version, route =>
-    route.fulfill({ json: { object: { type: 'tag', sha: tag } } }),
+  const apiRequests: string[] = []
+  await context.route('https://api.github.com/**', route => {
+    apiRequests.push(route.request().url())
+    return route.abort()
+  })
+  const comment = `52 comment=${commit}\n`
+  const tagArchive = gzipSync(
+    await packTar([
+      { header: { name: 'pax_global_header', type: 'pax-global-header', size: comment.length }, body: comment },
+      { header: { name: 'workshop-fixture-1.0.0/', type: 'directory', size: 0 } },
+    ]),
   )
-  await context.route(api + 'tags/' + tag, route =>
-    route.fulfill({ json: { object: { type: 'commit', sha: commit } } }),
-  )
-  await context.route(api + 'trees/' + commit + '?recursive=1', route =>
+  let tagRequests = 0
+  await context.route(`https://gh-proxy.org/${source}/archive/refs/tags/v${version}.tar.gz`, route => {
+    tagRequests++
+    return route.fulfill({ body: tagArchive })
+  })
+  await context.route(`https://data.jsdelivr.com/v1/packages/gh/${repository}@${commit}?structure=flat`, route =>
     route.fulfill({
       json: {
-        truncated: false,
-        tree: Object.entries(files).map(([path, bytes]) => ({
-          path,
-          type: 'blob',
-          mode: '100644',
+        version: commit,
+        files: Object.entries(files).map(([path, bytes]) => ({
+          name: '/' + path,
           size: bytes.length,
-          sha: createHash('sha1').update(`blob ${bytes.length}\0`).update(bytes).digest('hex'),
+          hash: createHash('sha256').update(bytes).digest('base64'),
         })),
       },
     }),
   )
   for (const [path, body] of Object.entries(files))
-    await context.route(`https://raw.githubusercontent.com/${repository}/${commit}/${path}`, route =>
-      route.fulfill({ body }),
-    )
+    await context.route(`https://cdn.jsdelivr.net/gh/${repository}@${commit}/${path}`, route => route.fulfill({ body }))
+  await prepareLocalBattle(page)
   await page.goto('/workshop')
-  const pin = await page.evaluate(
+  await expect(page.getByRole('heading', { name: '创意工坊' })).toBeVisible()
+  const result = await page.evaluate(
     async ({ project, version }) => {
       const workshopSource = '/src/features/workshop/workshopSource.ts'
       const library = '/src/services/browserWorkshopLibrary.ts'
-      const result = await (
-        await import(workshopSource)
-      ).installSelectedBrowserProject({
+      const capture = '/src/services/browserRoomEnvironment.ts'
+      const personal = '/src/services/personalEnvironment.ts'
+      const { installSelectedBrowserProject, prepareBrowserWorkshopRoom } = await import(workshopSource)
+      const result = await installSelectedBrowserProject({
         input: { action: 'install', name: project.name, version },
         project,
         destination: { id: 'github-fixture', name: project.title, revision: null },
       })
-      const { material } = await (await import(library)).readBrowserInstallation(result.browserEnvironmentId)
-      return JSON.parse(material.lockfile).packages['node_modules/' + project.name]
+      const { info, material } = await (await import(library)).readBrowserInstallation(result.browserEnvironmentId)
+      const { bundle, share } = await (await import(capture)).captureBrowserRoomEnvironment(info, material)
+      const prepared = await (await import(personal)).parsePersonalEnvironmentBundle(bundle)
+      try {
+        const { bundle: rebuilt } = await prepareBrowserWorkshopRoom({
+          reference: prepared.reference,
+          workshop: share.workshop,
+          workshopLock: share.workshopLock,
+        })
+        return {
+          pin: JSON.parse(material.lockfile).packages['node_modules/' + project.name],
+          sameRoom: rebuilt.descriptor.id === bundle.descriptor.id,
+        }
+      } finally {
+        prepared.release()
+      }
     },
     { project, version },
   )
-  expect(pin).toMatchObject({ version, resolved: `git+${source}.git#${commit}` })
+  expect(result).toMatchObject({
+    pin: { version, resolved: `git+${source}.git#${commit}` },
+    sameRoom: true,
+  })
+  expect(tagRequests).toBe(1)
+  expect(apiRequests).toEqual([])
 })

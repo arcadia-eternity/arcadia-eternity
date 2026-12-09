@@ -48,6 +48,7 @@ import { captureBrowserSkins } from './skinMaterial'
 import { capturePackageResource } from './packageArchive'
 import { validateEnvironmentContent } from '@/services/serverContentValidation'
 import { baseName, withBrowserPackages, type BrowserInstallation } from './browserPackages'
+import { browserWorkshopLockRegistry } from '@/services/packageSources'
 
 export interface BrowserEditRequest {
   document: ManagedEnvironmentDocument
@@ -129,7 +130,14 @@ async function prepareBrowserProject(
   const targets = requested.map(({ name, version }) => {
     const target = resolveWorkshopTarget(view, name, version)
     const old = direct.find(row => row.name === name)
-    if (old && name !== baseName && !matchesWorkshopSource(target.project, old.resolved, { version: old.version }))
+    if (
+      old &&
+      name !== baseName &&
+      !matchesWorkshopSource(target.project, old.resolved, {
+        version: old.version,
+        npmRegistry: browserWorkshopLockRegistry(),
+      })
+    )
       throw new Error('环境依赖的来源已更改：' + name)
     return target
   })
@@ -372,7 +380,13 @@ export async function prepareRoomWorkshop(view: WorkshopView, request: RoomWorks
   if (!baseVersion || base.packages?.length !== 1) throw new Error('此网页缺少独立基础包')
   const targets = workshop.map(({ name, version, resolved }) => {
     const target = resolveWorkshopTarget(view, name, version)
-    if (!matchesWorkshopSource(target.project, resolved, { version })) throw new Error('WORKSHOP_SOURCE_MISMATCH')
+    if (
+      !matchesWorkshopSource(target.project, resolved, {
+        version,
+        npmRegistry: browserWorkshopLockRegistry(),
+      })
+    )
+      throw new Error('WORKSHOP_SOURCE_MISMATCH')
     return target
   })
   const seed = targets.find(item => item.project.kind === 'environment') ?? targets[0]

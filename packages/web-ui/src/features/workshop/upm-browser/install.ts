@@ -32,6 +32,7 @@ import {
 } from './npmLock'
 import { projectNpmLock } from './projectNpmLock'
 import type { UpmInput, UpmResult } from './worker'
+import { browserWorkshopLockRegistry, readPackageSources } from '@/services/packageSources'
 
 const text = new TextDecoder('utf-8', { fatal: true })
 
@@ -171,11 +172,17 @@ export async function installWorkshopPackages(
         continue
       if (
         pin.version &&
-        matchesWorkshopSource({ name, source: { type: 'npm' } }, pin.resolved, { version: pin.version })
+        matchesWorkshopSource({ name, source: { type: 'npm' } }, pin.resolved, {
+          version: pin.version,
+          npmRegistry: browserWorkshopLockRegistry(),
+        })
       )
         changed[entry.optional ? 'optionalDependencies' : 'dependencies']![name] ??= pin.version
     }
-    const installed = await runWorker({ manifest: changed, archives }, signal)
+    const installed = await runWorker(
+      { manifest: changed, archives, npmRegistry: readPackageSources().npmRegistry },
+      signal,
+    )
     const lock = projectNpmLock(root, locked || undefined, installed, provenance, changedNames)
     for (const row of installed.packages) {
       const resolved = provenance.get(row.resolved) ?? row.resolved
@@ -208,7 +215,10 @@ export async function installWorkshopPackages(
         ...(manifest.name !== baseName && { resolved }),
       })),
   ]
-  const options = { hostProvided: (item: WorkshopGraphPackage) => item.name === baseName }
+  const options = {
+    hostProvided: (item: WorkshopGraphPackage) => item.name === baseName,
+    npmRegistry: browserWorkshopLockRegistry(),
+  }
   verifyWorkshopGraph(view, target, graph, options)
   for (const item of additions) {
     const row = packages.get(direct[item.project.name])

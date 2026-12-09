@@ -2,10 +2,12 @@ import type { RootManifest } from 'upm/resolver'
 import { validatePackagePath } from '@arcadia-eternity/pack-loader/browser-install'
 import { fs, installShim, walk } from './node'
 import { createOpfsBackend } from './opfs'
+import { browserNpmArchiveUrl, browserWorkshopLockRegistry, DEFAULT_NPM_REGISTRY } from '@/services/packageSources'
 
 export type UpmInput = {
   manifest: RootManifest
   archives: Map<string, Uint8Array>
+  npmRegistry: string
 }
 
 export type UpmPackage = {
@@ -27,7 +29,6 @@ export type UpmResult = InstalledTree | { error: string }
 
 const project = '/project'
 const modules = `${project}/node_modules`
-const registry = 'https://registry.npmjs.org'
 const limit = 128 * 1024 * 1024
 
 // The shim and its filesystem live only for the lifetime of this worker.
@@ -43,7 +44,7 @@ self.onmessage = ({ data }: MessageEvent<UpmInput>) => {
   )
 }
 
-async function run({ manifest, archives }: UpmInput): Promise<InstalledTree> {
+async function run({ manifest, archives, npmRegistry = DEFAULT_NPM_REGISTRY }: UpmInput): Promise<InstalledTree> {
   if (!installShim({ cwd: project })) throw new Error('无法启动 UPM 文件系统')
   const [{ install }, { fromLockfile, parseLockfile }] = await Promise.all([import('upm'), import('upm/resolver')])
   fs.mkdirSync(`${project}/candidates`, { recursive: true })
@@ -57,13 +58,16 @@ async function run({ manifest, archives }: UpmInput): Promise<InstalledTree> {
     const url = new URL(input instanceof Request ? input.url : input)
     if (
       url.protocol !== 'https:' ||
-      (url.origin !== registry && !url.pathname.endsWith('.tgz')) ||
+      (url.origin !== new URL(npmRegistry).origin && !url.pathname.endsWith('.tgz')) ||
       url.username ||
       url.password ||
       url.hash
     )
       throw new Error('工坊依赖下载地址无效')
-    const response = await fetchPackage(input, { ...init, credentials: 'omit', redirect: 'error' })
+    const archiveUrl = browserNpmArchiveUrl(url.href, npmRegistry)
+    const request =
+      archiveUrl === url.href ? input : input instanceof Request ? new Request(archiveUrl, input) : archiveUrl
+    const response = await fetchPackage(request, { ...init, credentials: 'omit', redirect: 'error' })
     if (!response.body) return response
     const body = response.body.pipeThrough(
       new TransformStream<Uint8Array, Uint8Array>({
@@ -79,14 +83,15 @@ async function run({ manifest, archives }: UpmInput): Promise<InstalledTree> {
   await install({
     dir: project,
     store: '/store',
-    registry,
+    registry: npmRegistry,
     minReleaseAge: 0,
     production: true,
     storeBackend: await createOpfsBackend(),
     experimental: { resolvePool: 0, linkPool: { size: 0 } },
   })
 
-  const tree = fromLockfile(parseLockfile(readText(`${project}/upm.lock`)))
+  const lockRegistry = browserWorkshopLockRegistry(npmRegistry).replace(/\/$/, '')
+  const tree = fromLockfile(parseLockfile(readText(`${project}/upm.lock`)), () => lockRegistry)
   const rows = new Map<string, UpmPackage>()
   let files = 0
   let bytes = 0

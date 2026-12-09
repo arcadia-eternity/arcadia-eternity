@@ -24,6 +24,7 @@ import { matchesArchiveIntegrity, tarFiles } from './managed-sources.ts'
 import { teamDocument } from './project-teams.ts'
 import { isRecord } from './types.ts'
 import { contentError } from './workspace-materials.ts'
+import { gitMirrorArguments, normalizeGitHubGitMirror } from './git-mirror.ts'
 import { isDependencySpec, isPinnedSource, satisfiesSpec } from './dependency-specs.ts'
 import {
   parseDependencySpec,
@@ -49,6 +50,7 @@ type AcquireOptions = {
   clientVersion?: string
   /** HTTPS npm registry for npm sources; defaults to the public registry. */
   registry?: string
+  githubGitMirror?: string
 }
 const npmName = /^(?:@[a-z0-9_.-]+\/)?[a-z0-9][a-z0-9_.-]*$/
 const candidate = /^file:candidates\/[a-zA-Z0-9_.-]+\.tgz$/
@@ -130,7 +132,9 @@ async function gitArchive(
   version: string | undefined,
   signal: AbortSignal,
   budget: number,
+  githubGitMirror?: string,
 ) {
+  const mirrorArguments = gitMirrorArguments(githubGitMirror)
   signal.throwIfAborted()
   const directory = await mkdtemp(join(tmpdir(), 'arcadia-environment-git-'))
   const nullFile = process.platform === 'win32' ? 'NUL' : '/dev/null'
@@ -159,6 +163,7 @@ async function gitArchive(
       'credential.helper=',
       '-c',
       'http.followRedirects=false',
+      ...mirrorArguments,
       ...args,
     ]
     if (!network)
@@ -241,7 +246,7 @@ async function archiveBytes(source: AuthorEnvironmentSource, options: AcquireOpt
       : parsed.repository + '.git'
     const budget = options.maxGitBytes ?? maxBytes
     if (!Number.isSafeInteger(budget) || budget < 1 || budget > maxBytes) throw contentError('INSTALL_LIMIT_INVALID')
-    return gitArchive(url, parsed, source.version, signal, budget)
+    return gitArchive(url, parsed, source.version, signal, budget, normalizeGitHubGitMirror(options.githubGitMirror))
   }
   const { tarball } = (await import('pacote')).default
   const cache = options.cache ?? process.env.npm_config_cache

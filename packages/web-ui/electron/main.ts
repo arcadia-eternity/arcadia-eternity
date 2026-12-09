@@ -469,7 +469,7 @@ function getContentLibrary() {
         },
       })
     },
-    run: (args, signal) =>
+    run: (args, signal, packageSources) =>
       runContentCommand(
         {
           ...localBattleHost,
@@ -479,6 +479,7 @@ function getContentLibrary() {
         },
         args,
         signal,
+        packageSources,
       ),
   })
   return contentLibrary
@@ -491,11 +492,19 @@ function getWorkshop() {
     host: {
       listPackages: async () => (await getContentLibrary().list()).packages,
       updateOfficialPackage: version => updateOfficialContent({ expectedVersion: version }),
-      installPackage: (spec, verify) => getContentLibrary().installNpm(spec, false, verify),
-      installEnvironment: (spec, environmentId, verify, verifyGraph, verifySkin) =>
+      installPackage: (spec, verify, packageSources) =>
+        getContentLibrary().installNpm(spec, false, verify, packageSources),
+      installEnvironment: (spec, environmentId, verify, verifyGraph, verifySkin, packageSources) =>
         getLocalEnvironments().installRecipe(
           { kind: 'npm', spec },
-          { ...(environmentId && { environmentId }), allowDownload: true, verify, verifyGraph, verifySkin },
+          {
+            ...(environmentId && { environmentId }),
+            allowDownload: true,
+            verify,
+            verifyGraph,
+            verifySkin,
+            packageSources,
+          },
         ),
     },
   })
@@ -523,6 +532,10 @@ function getLocalEnvironments() {
             options.verifySkin ?? (options.captureSkins ? getWorkshop().skinVerifier(options.signal) : undefined),
           clientVersion: app.isPackaged ? app.getVersion() : require('../package.json').version,
           cache: contentNpmCache(),
+          ...(options.packageSources && {
+            registry: options.packageSources.npmRegistry,
+            githubGitMirror: options.packageSources.githubGitMirror,
+          }),
         },
       )
     },

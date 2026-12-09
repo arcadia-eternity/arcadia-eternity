@@ -20,6 +20,7 @@ import {
 import { fileURLToPath } from 'node:url'
 import { basename, dirname, isAbsolute, join } from 'node:path'
 import type { NpmProjectInspection } from '@arcadia-eternity/pack-loader/node'
+import type { WorkshopPackageSources } from '../src/types/workshop'
 import {
   isDependencySpec,
   parseDependencySpec,
@@ -172,6 +173,7 @@ interface ProjectPreparationOptions {
   offline?: boolean
   onProgress?: PrepareEnvironmentInput['onProgress']
   projectDirectory?: string
+  packageSources?: WorkshopPackageSources
   /** Rejects the installed dependency graph before the environment uses it. */
   verify?: GraphCheck
 }
@@ -1086,7 +1088,12 @@ export class ContentLibrary {
     if (plan.revision !== this.#state.revision) throw new Error('内容包列表已变化，请重新准备操作')
     return plan
   }
-  async #createProject(sources: ProjectSource[], offline = false, signal = this.#controller.signal) {
+  async #createProject(
+    sources: ProjectSource[],
+    offline = false,
+    signal = this.#controller.signal,
+    packageSources?: WorkshopPackageSources,
+  ) {
     const id = randomUUID(),
       directory = join(this.root, 'projects', storageName(id))
     await mkdir(directory)
@@ -1117,6 +1124,7 @@ export class ContentLibrary {
             ...(inputs.length ? ['--package', ...inputs] : []),
           ],
           signal,
+          packageSources,
         ),
       )
       return { id, directory, inspection }
@@ -1186,8 +1194,8 @@ export class ContentLibrary {
   async installFile(file: string, offline = false) {
     return this.#installTask(basename(file), signal => this.#stageFile(file, offline, signal))
   }
-  async installNpm(spec: unknown, offline = false, verify?: GraphCheck) {
-    return this.#installTask(String(spec), signal => this.#stageNpm(spec, offline, signal, verify))
+  async installNpm(spec: unknown, offline = false, verify?: GraphCheck, packageSources?: WorkshopPackageSources) {
+    return this.#installTask(String(spec), signal => this.#stageNpm(spec, offline, signal, verify, packageSources))
   }
   async installRemote(descriptor: RemotePackageSource) {
     if (!descriptor || !['url', 'git'].includes(descriptor.kind)) throw sourceError('SOURCE_KIND_UNSUPPORTED')
@@ -1307,10 +1315,22 @@ export class ContentLibrary {
     }
     return id
   }
-  async #stageNpm(spec: unknown, offline = false, signal = this.#controller.signal, verify?: GraphCheck) {
+  async #stageNpm(
+    spec: unknown,
+    offline = false,
+    signal = this.#controller.signal,
+    verify?: GraphCheck,
+    packageSources?: WorkshopPackageSources,
+  ) {
     return this.#exclusive(async () => {
       if (!isExactPackageSpec(spec)) throw new Error('请输入 npm 包名和明确版本，例如 @author/pets@1.0.0')
-      return this.#stageInstall({ kind: 'npm', spec, label: spec, ...(verify && { verify }) }, offline, signal)
+      return this.#stageInstall(
+        { kind: 'npm', spec, label: spec, ...(verify && { verify }) },
+        offline,
+        signal,
+        this.#state,
+        packageSources,
+      )
     })
   }
   async #stageInstall(
@@ -1318,9 +1338,10 @@ export class ContentLibrary {
     offline: boolean,
     signal: AbortSignal,
     state = this.#state,
+    packageSources?: WorkshopPackageSources,
   ) {
     if (this.#plans.size >= 8) throw new Error('请先完成或取消已有操作')
-    const project = await this.#createProject([source], offline, signal)
+    const project = await this.#createProject([source], offline, signal, packageSources)
     return this.#recordInstall(source, project, state, signal)
   }
   async saveEnvironmentMember(directory: string, name: string, signal: AbortSignal) {
@@ -1478,7 +1499,7 @@ export class ContentLibrary {
    */
   async prepareEnvironmentProject(
     document: EnvironmentDocument,
-    { signal, offline = false, onProgress, projectDirectory, verify }: ProjectPreparationOptions = {},
+    { signal, offline = false, onProgress, projectDirectory, verify, packageSources }: ProjectPreparationOptions = {},
   ) {
     return this.#exclusive(async () => {
       if (!document || typeof document.packages !== 'object' || !document.packages || Array.isArray(document.packages))
@@ -1562,6 +1583,10 @@ export class ContentLibrary {
           if ((await realpath(acquisition)) !== acquisition) throw sourceError('INSTALL_ROOT_INVALID')
           const installer = await this.#createManagedProjects(acquisition, {
             sources: selectedSources,
+            ...(packageSources && {
+              registry: packageSources.npmRegistry,
+              githubGitMirror: packageSources.githubGitMirror,
+            }),
             resolveBaseVersion: async version => {
               for (const ref of this.#state.officialHistory ?? []) {
                 if (ref.version !== version) continue

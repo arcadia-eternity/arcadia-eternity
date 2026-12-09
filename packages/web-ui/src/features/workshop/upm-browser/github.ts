@@ -1,10 +1,16 @@
-import { satisfies, rcompare } from 'semver'
-import { defaultWorkshopFetch, parseLockedGit } from '@arcadia-eternity/pack-loader/workshop'
+import { satisfies } from 'semver'
+import { defaultWorkshopFetch, isExactVersion, parseLockedGit } from '@arcadia-eternity/pack-loader/workshop'
 import { validatePackagePath } from '@arcadia-eternity/pack-loader/browser-install'
-import { packTar } from 'modern-tar'
+import { createTarDecoder, packTar } from 'modern-tar'
+import {
+  BROWSER_GITHUB_ARCHIVE_MIRROR,
+  DEFAULT_BROWSER_GITHUB_CDN,
+  JSDELIVR_PACKAGE_API,
+} from '@/services/packageSources'
 
 const shaPattern = /^[0-9a-f]{40}$/
 const maxBytes = 128 * 1024 * 1024
+const text = new TextDecoder('utf-8', { fatal: true })
 
 function githubRepo(repository: string) {
   const repo = /^https:\/\/github\.com\/([\w.-]+\/[\w.-]+)$/.exec(repository)?.[1]
@@ -12,70 +18,97 @@ function githubRepo(repository: string) {
   return repo
 }
 
-async function githubJson<T>(path: string, signal: AbortSignal): Promise<T | undefined> {
-  const bytes = await defaultWorkshopFetch('https://api.github.com/repos/' + path, 8 * 1024 * 1024, signal)
-  return bytes ? JSON.parse(new TextDecoder('utf-8', { fatal: true }).decode(bytes)) : undefined
+async function archivedCommit(repository: string, tag: string, signal: AbortSignal) {
+  const url = `${BROWSER_GITHUB_ARCHIVE_MIRROR}${repository}/archive/refs/tags/${encodeURIComponent(tag)}.tar.gz`
+  const response = await fetch(url, {
+    credentials: 'omit',
+    redirect: 'error',
+    cache: 'no-store',
+    signal: AbortSignal.any([signal, AbortSignal.timeout(20_000)]),
+  })
+  if (!response.ok || !response.body) {
+    await response.body?.cancel()
+    if (response.status === 404) return undefined
+    throw new Error('无法读取 Git 发行归档：' + repository + '#' + tag)
+  }
+  // Git archives record the commit in the global PAX comment, before the tracked files.
+  let expanded = 0
+  const reader = response.body
+    .pipeThrough(new DecompressionStream('gzip'))
+    .pipeThrough(
+      new TransformStream<Uint8Array, Uint8Array>({
+        transform(chunk, controller) {
+          expanded += chunk.byteLength
+          if (expanded > 2 * 1024 * 1024) throw new Error('Git 发行归档头过大')
+          controller.enqueue(chunk)
+        },
+      }),
+    )
+    .pipeThrough(createTarDecoder({ strict: true }))
+    .getReader()
+  try {
+    const { value } = await reader.read()
+    const commit = value?.header.pax?.comment
+    if (commit && shaPattern.test(commit)) return commit
+    throw new Error('Git 发行归档缺少提交：' + repository + '#' + tag)
+  } finally {
+    await reader.cancel().catch(() => {})
+    reader.releaseLock()
+  }
 }
 
-type GitObject = { sha: string; type: string }
 export async function githubRelease(repository: string, range: string, signal: AbortSignal) {
   const repo = githubRepo(repository)
-  let tag = 'v' + range
-  if (!/^v\d+\.\d+\.\d+(?:[-+][\w.+-]+)?$/.test(tag)) {
-    const versions = []
-    for (let page = 1; page <= 10; page++) {
-      const tags = await githubJson<{ name: string }[]>(`${repo}/tags?per_page=100&page=${page}`, signal)
-      if (!tags) break
-      versions.push(...tags.map(entry => entry.name).filter(name => satisfies(name, range)))
-      if (tags.length < 100) break
-      if (page === 10) throw new Error('GitHub 标签过多，请指定发行版本：' + repository)
-    }
-    tag = versions.sort(rcompare)[0] ?? ''
+  let version: unknown = range.replace(/^v/, '')
+  if (!isExactVersion(version)) {
+    const metadata = await defaultWorkshopFetch(
+      `${JSDELIVR_PACKAGE_API}${repo}/resolved?specifier=${encodeURIComponent(range)}`,
+      64 * 1024,
+      signal,
+    )
+    version = metadata && JSON.parse(text.decode(metadata))?.version
   }
-  let object =
-    tag && (await githubJson<{ object: GitObject }>(repo + '/git/ref/tags/' + encodeURIComponent(tag), signal))?.object
-  for (let depth = 0; object && object.type === 'tag' && shaPattern.test(object.sha) && depth < 8; depth++)
-    object = (await githubJson<{ object: GitObject }>(repo + '/git/tags/' + object.sha, signal))?.object
-  if (!object || object.type !== 'commit' || !shaPattern.test(object.sha))
-    throw new Error('找不到工坊发行标签：' + repository + '#' + range)
-  return `git+${repository}.git#${object.sha}`
+  if (isExactVersion(version) && satisfies(version, range)) {
+    const commit =
+      (await archivedCommit(repository, 'v' + version, signal)) ?? (await archivedCommit(repository, version, signal))
+    if (commit) return `git+${repository}.git#${commit}`
+  }
+  throw new Error('找不到工坊发行标签：' + repository + '#' + range)
 }
 
 export async function fetchGitFiles(resolved: string, signal: AbortSignal) {
   const pin = parseLockedGit(resolved)
   if (!pin) throw new Error('Git 提交锁无效：' + resolved)
   const repo = githubRepo(pin.repository)
-  const value = await githubJson<{
-    truncated: boolean
-    tree: { path: string; mode: string; type: string; sha: string; size?: number }[]
-  }>(`${repo}/git/trees/${pin.commit}?recursive=1`, signal)
-  if (!value || value.truncated || !Array.isArray(value.tree) || value.tree.length > 8192)
+  const metadata = await defaultWorkshopFetch(
+    JSDELIVR_PACKAGE_API + repo + '@' + pin.commit + '?structure=flat',
+    8 * 1024 * 1024,
+    signal,
+  )
+  const value = metadata
+    ? (JSON.parse(text.decode(metadata)) as {
+        version?: string
+        files?: { name: string; hash: string; size: number }[]
+      })
+    : undefined
+  if (value?.version !== pin.commit || !Array.isArray(value.files) || value.files.length > 8192)
     throw new Error('Git 发行文件列表缺失或过大：' + repo)
   const files = new Map<string, Uint8Array<ArrayBuffer>>()
   let size = 0
-  for (const row of value.tree) {
-    if (row.type === 'tree') continue
-    validatePackagePath(row.path)
-    if (
-      row.type !== 'blob' ||
-      !['100644', '100755'].includes(row.mode) ||
-      !shaPattern.test(row.sha) ||
-      !Number.isSafeInteger(row.size) ||
-      row.size! < 0
-    )
-      throw new Error('Git 发行包含不支持的文件类型：' + row.path)
-    if ((size += row.size!) > maxBytes || files.has(row.path)) throw new Error('Git 发行过大或路径重复：' + row.path)
-    const url = `https://raw.githubusercontent.com/${repo}/${pin.commit}/${row.path.split('/').map(encodeURIComponent).join('/')}`
+  for (const row of value.files) {
+    const path = row.name.replace(/^\/+/, '')
+    validatePackagePath(path)
+    if (!/^[A-Za-z0-9+/]{43}=$/.test(row.hash) || !Number.isSafeInteger(row.size) || row.size! < 0)
+      throw new Error('Git 发行包含无效文件：' + path)
+    if ((size += row.size) > maxBytes || files.has(path)) throw new Error('Git 发行过大或路径重复：' + path)
+    const url =
+      DEFAULT_BROWSER_GITHUB_CDN + repo + '@' + pin.commit + '/' + path.split('/').map(encodeURIComponent).join('/')
     const bytes = await defaultWorkshopFetch(url, Math.min(row.size!, 32 * 1024 * 1024), signal)
-    if (!bytes || bytes.byteLength !== row.size) throw new Error('Git 发行文件大小不符：' + row.path)
-    const header = new TextEncoder().encode(`blob ${bytes.byteLength}\0`)
-    const blob = new Uint8Array(header.byteLength + bytes.byteLength)
-    blob.set(header)
-    blob.set(bytes, header.byteLength)
-    const hash = new Uint8Array(await crypto.subtle.digest('SHA-1', blob))
-    if (Array.from(hash, byte => byte.toString(16).padStart(2, '0')).join('') !== row.sha)
-      throw new Error('Git 发行文件校验失败：' + row.path)
-    files.set(row.path, bytes)
+    if (!bytes || bytes.byteLength !== row.size) throw new Error('Git 发行文件大小不符：' + path)
+    const digest = await crypto.subtle.digest('SHA-256', bytes)
+    if (btoa(String.fromCharCode(...new Uint8Array(digest))) !== row.hash)
+      throw new Error('Git 发行文件校验失败：' + path)
+    files.set(path, bytes)
   }
   return files
 }

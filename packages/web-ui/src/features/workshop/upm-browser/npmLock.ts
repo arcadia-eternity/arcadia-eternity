@@ -8,6 +8,7 @@ import {
   satisfiesSpec,
 } from '@arcadia-eternity/pack-loader/workshop'
 import { validatePackagePath } from '@arcadia-eternity/pack-loader/browser-install'
+import { browserNpmArchiveUrl } from '@/services/packageSources'
 import {
   baseLocation,
   baseName,
@@ -192,7 +193,7 @@ export async function replayNpmLock(
     if (!files) {
       const archive = candidateArchive.test(source)
         ? recipe?.get(source.slice(5))
-        : await defaultWorkshopFetch(source, Math.min(remaining, archiveLimit), signal)
+        : await defaultWorkshopFetch(browserNpmArchiveUrl(source), Math.min(remaining, archiveLimit), signal)
       if (!archive || archive.byteLength > archiveLimit) throw new Error('工坊归档缺失或过大：' + source)
       if ((await archiveIntegrity(archive)) !== pin.integrity) throw new Error('工坊归档校验失败：' + source)
       remaining -= archive.byteLength
