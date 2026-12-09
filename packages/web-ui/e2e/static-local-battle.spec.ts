@@ -1,3 +1,4 @@
+import { browserSandboxStartup } from '@arcadia-eternity/battle/sandbox'
 import { readPersistedTeam } from './helpers/profile'
 import { expect, test, type BrowserContext, type Page } from 'playwright/test'
 
@@ -54,7 +55,9 @@ async function observeStaticOnly(context: BrowserContext, page: Page, baseURL: s
 }
 
 async function configureSinglePetBattle(page: Page) {
-  await expect(page.getByRole('button', { name: '开始本地对战', exact: true })).toBeEnabled()
+  await expect(page.getByRole('button', { name: '开始本地对战', exact: true })).toBeEnabled({
+    timeout: browserSandboxStartup.initializeMs,
+  })
   await page.getByRole('button', { name: '团队选择测试', exact: true }).click()
   await page.getByRole('spinbutton', { name: '最多出战数量', exact: true }).fill('1')
 
