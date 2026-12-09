@@ -25,6 +25,7 @@ export interface BrowserEnvironmentMaterial {
   runtime: SandboxEnvironment
   content: ServerEnvironmentContent
   declaration?: ManagedEnvironmentDocument['rules']
+  effectIds?: string[]
   presentationRevision?: string
   runtimeIdentity?: NativeRuntimeIdentity
   lockfile?: string

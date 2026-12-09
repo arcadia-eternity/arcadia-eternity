@@ -34,12 +34,13 @@ type PreparedCatalog = {
   builtins?: BuiltinWebEnvironment[]
   rules?: EnvironmentRules
   content: ServerEnvironmentContent
+  effectIds?: string[]
+  effectMarkRelations?: EffectMarkRelations
   resources: PresentationManifest['resources']
   environmentVersion?: string
   gameplayRevision: string
   runtimeIdentity?: NativeRuntimeIdentity
   runtimeRevision: string
-  effectMarkRelations?: EffectMarkRelations
 }
 
 export function hasPreparedWebEnvironment(): boolean {

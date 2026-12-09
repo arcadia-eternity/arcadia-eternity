@@ -1,7 +1,8 @@
 import type { SkillSchemaType, MarkSchemaType } from '@arcadia-eternity/schema'
-import type { EffectMarkRelation } from '@arcadia-eternity/data-pack-base/effects'
 
-export type EffectMarkRelations = Readonly<Record<string, readonly EffectMarkRelation[]>>
+export type EffectMarkRelations = Readonly<
+  Record<string, readonly { markId: string; relationType: 'adds' | 'removes' | 'consumes' }[]>
+>
 
 export interface SkillMarkRelation {
   markId: string

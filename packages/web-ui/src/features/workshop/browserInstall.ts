@@ -27,7 +27,11 @@ import {
 } from '@arcadia-eternity/pack-loader/browser-install'
 import { roomWorkshopLock } from '@arcadia-eternity/pack-loader/workshop'
 import { captureBrowserRoomEnvironment } from '@/services/browserRoomEnvironment'
-import type { PersonalEnvironmentReference, RoomEnvironmentShare } from '@arcadia-eternity/protocol'
+import type {
+  PersonalEnvironmentReference,
+  RoomEnvironmentShare,
+  ServerEnvironmentContent,
+} from '@arcadia-eternity/protocol'
 import type { ManagedEnvironmentDocument } from '@/types/management'
 import type { IndependentEnvironmentRules } from '@arcadia-eternity/const'
 import type { PackageEnvironmentTarget } from '../content/packageTarget'
@@ -325,7 +329,9 @@ async function assembleBrowserProject(
     }
   }
   const locales = buildDisplayLocales(presentations, base.content.locales?.bundles ?? {}, assembled.data)
-  const content = { ...display, locales }
+  const content: ServerEnvironmentContent = { ...display, locales }
+  content.effectIds = base.effectIds ?? []
+  content.effectMarkRelations = base.effectMarkRelations ?? {}
   validateEnvironmentContent(content, { includeRuleDetails: true })
   const declaration = overrideRules ?? (recipe ? recipe.rules : base.rules)
   const { rules } = prepareRulesForContent(declaration, assembled.data)
@@ -367,6 +373,7 @@ async function assembleBrowserProject(
       runtimeIdentity,
       presentationRevision,
       declaration: validateEnvironmentRuleDeclaration(declaration ?? rules),
+      effectIds: base.effectIds ?? [],
       rules,
       effectMarkRelations: base.effectMarkRelations,
     },

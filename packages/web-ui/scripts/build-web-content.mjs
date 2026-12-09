@@ -148,6 +148,8 @@ export async function buildWebContent(root = basePackageRoot, projectDirectory) 
       rules: entries[0].rules,
       content,
       resources,
+      effectIds: prepared.authoring?.effectIds ?? [],
+      effectMarkRelations: prepared.authoring?.effectMarkRelations ?? {},
       runtimeRevision: sandbox.revision,
       runtimeIdentity,
       presentationRevision: prepared.presentationRevision,

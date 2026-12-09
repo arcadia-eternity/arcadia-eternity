@@ -1,4 +1,3 @@
-import { officialEffectIds, officialEffectMarkRelations } from '@arcadia-eternity/data-pack-base/metadata'
 import {
   readSkillParameterCatalog,
   resolveSkillParameters,
@@ -72,6 +71,7 @@ interface DisplayOptions {
   environmentVersion?: string
   rules?: EnvironmentRules
   remote?: boolean
+  effectIds?: readonly string[]
   effectMarkRelations?: EffectMarkRelations
 }
 type ServerDisplay = 'room' | 'matchmaking'
@@ -301,8 +301,8 @@ export const useGameDataStore = defineStore('gameData', {
         elementCatalog: readElementCatalog(content),
         enhancements: readEnhancementStages(content.enhancements),
         natures: readNatureCatalog(content.natures),
-        nativeEffectIds: [],
-        effectMarkRelations: options.effectMarkRelations ?? {},
+        nativeEffectIds: [...(options.effectIds ?? content.effectIds ?? [])],
+        effectMarkRelations: options.effectMarkRelations ?? content.effectMarkRelations ?? {},
         loaded: true,
         gameDataLoaded: true,
         error: null,
@@ -400,8 +400,8 @@ export const useGameDataStore = defineStore('gameData', {
             this.species = this.normalizeData(captured.content.species.map(raw => parseWithErrors(SpeciesSchema, raw)))
             this.skills = this.normalizeData(captured.content.skills.map(raw => parseWithErrors(SkillSchema, raw)))
             this.marks = this.normalizeData(captured.content.marks.map(raw => parseWithErrors(MarkSchema, raw)))
-            this.nativeEffectIds = []
-            this.effectMarkRelations = {}
+            this.nativeEffectIds = [...(captured.content.effectIds ?? [])]
+            this.effectMarkRelations = captured.content.effectMarkRelations ?? {}
             this.skillParameterCatalog = captured.content.skillParameters
             this.elementCatalog = readElementCatalog(captured.content)
             this.enhancements = readEnhancementStages(captured.content.enhancements)
@@ -425,6 +425,7 @@ export const useGameDataStore = defineStore('gameData', {
               content,
               rules,
               effectMarkRelations,
+              effectIds,
               gameplayRevision,
               environmentVersion,
               builtins,
@@ -444,7 +445,8 @@ export const useGameDataStore = defineStore('gameData', {
             this.defaultEnvironmentName =
               builtins?.find(doc => doc.id === defaultEnvironment)?.name ?? defaultEnvironment
             this.defaultGameplayRevision = gameplayRevision
-            this.effectMarkRelations = effectMarkRelations ?? {}
+            this.nativeEffectIds = [...(effectIds ?? content.effectIds ?? [])]
+            this.effectMarkRelations = effectMarkRelations ?? content.effectMarkRelations ?? {}
             setServerContentText(content, false)
             this.loaded = this.gameDataLoaded = true
             this.error = null
@@ -542,8 +544,14 @@ export const useGameDataStore = defineStore('gameData', {
           presentation: presentations.get(`marks:${parseWithErrors(MarkSchema, raw).id}`),
         })),
       )
-      this.refreshNativeEffectReferences()
-
+      this.nativeEffectIds = [
+        ...new Set(
+          [...Object.values(this.skills.byId), ...Object.values(this.marks.byId)].flatMap(item =>
+            Array.isArray(item.effect) ? item.effect : [],
+          ),
+        ),
+      ]
+      this.effectMarkRelations = {}
       this.validateDataIntegrity()
 
       const media = result.presentation?.flatMap(manifest => manifest.resources) ?? []
@@ -579,11 +587,6 @@ export const useGameDataStore = defineStore('gameData', {
         ),
         allIds: items.map(item => item.id),
       }
-    },
-
-    refreshNativeEffectReferences() {
-      this.nativeEffectIds = [...officialEffectIds]
-      this.effectMarkRelations = officialEffectMarkRelations
     },
 
     validateDataIntegrity() {

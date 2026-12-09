@@ -17,7 +17,11 @@ import type {
   mapPresentationResources,
 } from '@arcadia-eternity/pack-loader/native'
 import type { NpmContentHost, prepareNpmProject } from '@arcadia-eternity/pack-loader/node'
-import type { NativeRuntimeIdentity, ServerEnvironmentDescriptor } from '@arcadia-eternity/protocol'
+import type {
+  NativeRuntimeIdentity,
+  ServerEnvironmentContent,
+  ServerEnvironmentDescriptor,
+} from '@arcadia-eternity/protocol'
 import type { PresentationResource, ResourceReference } from '@arcadia-eternity/schema'
 
 export interface LocalContentRuntime {
@@ -44,7 +48,10 @@ interface LocalContentOptions {
 }
 
 type PreparedProject = Awaited<ReturnType<typeof prepareNpmProject>>
-type DisplayCatalog = ReturnType<typeof buildDisplayCatalog> & { locales: ReturnType<typeof buildDisplayLocales> }
+type DisplayCatalog = ReturnType<typeof buildDisplayCatalog> &
+  Pick<ServerEnvironmentContent, 'effectIds' | 'effectMarkRelations'> & {
+    locales: ReturnType<typeof buildDisplayLocales>
+  }
 
 interface ContentSession {
   files: Map<string, { file: string; mime: string }>
@@ -213,7 +220,12 @@ export function createLocalContentSessions({ library, load, assetUrl }: LocalCon
       let catalog = catalogs.get(prepared)
       if (!catalog) {
         const display = runtime.buildDisplayCatalog(prepared.data, [], prepared.presentation)
-        catalog = { ...display, locales: runtime.buildDisplayLocales(prepared.presentation, {}, display) }
+        catalog = {
+          ...display,
+          locales: runtime.buildDisplayLocales(prepared.presentation, {}, display),
+          effectIds: prepared.authoring?.effectIds ?? [],
+          effectMarkRelations: prepared.authoring?.effectMarkRelations ?? {},
+        }
         catalogs.set(prepared, catalog)
       }
       const content = structuredClone(catalog)
