@@ -3,7 +3,7 @@ import { Command, CommanderError, InvalidArgumentError, Option } from 'commander
 import nodemailer from 'nodemailer'
 import { SQLAccountDirectory, type DurableStorage } from '@arcadia-eternity/database'
 import { ContentWorkspace, synchronizeShippedEnvironments } from '@arcadia-eternity/content-sdk/management-workspace'
-import { officialEnvironmentCatalog, registryJson } from '@arcadia-eternity/content-sdk/registry-releases'
+import { fetchOfficialEnvironmentCatalog } from '@arcadia-eternity/content-sdk/registry-releases'
 import {
   ManagedProjects,
   startAutomaticContentUpdates,
@@ -423,9 +423,7 @@ export async function runServerCli(args: string[]): Promise<number> {
           const updateSignal = signal
             ? AbortSignal.any([signal, AbortSignal.timeout(12_000)])
             : AbortSignal.timeout(12_000)
-          catalog = await officialEnvironmentCatalog(baseManifest.version, name =>
-            registryJson(registry + encodeURIComponent(name) + '/latest', 'application/json', updateSignal),
-          )
+          catalog = await fetchOfficialEnvironmentCatalog(baseManifest.version, registry, updateSignal)
         } catch (error) {
           signal?.throwIfAborted()
           console.warn('Using shipped official environments because the update check failed', error)

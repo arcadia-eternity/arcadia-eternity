@@ -1,5 +1,5 @@
 import semver from 'semver'
-import { officialEnvironmentCatalog, registryJson } from '@arcadia-eternity/content-sdk/registry-releases'
+import { fetchOfficialEnvironmentCatalog } from '@arcadia-eternity/content-sdk/registry-releases'
 import type { WorkshopInstallTarget } from '@arcadia-eternity/pack-loader/workshop'
 import { readPackageSources } from './packageSources'
 import { sha256Hex } from '@arcadia-eternity/const'
@@ -72,12 +72,10 @@ async function install() {
         let result = await prepare(release, cached)
         try {
           const signal = AbortSignal.timeout(12_000)
-          const catalog = await officialEnvironmentCatalog(release.version, name =>
-            registryJson(
-              readPackageSources().npmRegistry + encodeURIComponent(name) + '/latest',
-              'application/json',
-              signal,
-            ),
+          const catalog = await fetchOfficialEnvironmentCatalog(
+            release.version,
+            readPackageSources().npmRegistry,
+            signal,
           )
           const updatedRelease = { ...release, ...catalog }
           if (JSON.stringify(updatedRelease) !== JSON.stringify(release))
@@ -322,9 +320,7 @@ export async function activateWebCatalog(target: WorkshopInstallTarget) {
   const { npmRegistry } = readPackageSources()
   const [{ compressed }, catalog] = await Promise.all([
     fetchRegistryArchive(target, signal, undefined, npmRegistry),
-    officialEnvironmentCatalog(target.version, name =>
-      registryJson(npmRegistry + encodeURIComponent(name) + '/latest', 'application/json', signal),
-    ),
+    fetchOfficialEnvironmentCatalog(target.version, npmRegistry, signal),
   ])
   const files = await unpackPackageArchive(compressed)
   const manifest = JSON.parse(new TextDecoder().decode(files.get('package.json')))

@@ -13,7 +13,7 @@ import { tmpdir } from 'node:os'
 import { acquireSource } from './managed-sources.ts'
 import { errorCode } from './types.ts'
 
-import { officialPackage, registryJson, type PackageUpdate } from './registry-releases.ts'
+import { fetchOfficialEnvironmentPackage, officialPackage, type PackageUpdate } from './registry-releases.ts'
 export {
   officialPackage,
   selectPackageUpdate,
@@ -58,11 +58,7 @@ async function acquireOfficial(candidate: PackageUpdate, destination: string, si
   )
     throw new Error('INVALID_OFFICIAL_PACKAGE')
   const catalog = await stageOfficialEnvironmentPackages(candidate.version, destination, name =>
-    registryJson(
-      (candidate.registry ?? 'https://registry.npmjs.org/') + encodeURIComponent(name) + '/latest',
-      'application/json',
-      signal,
-    ),
+    fetchOfficialEnvironmentPackage(name, candidate.registry, signal),
   )
   return { directory, catalog }
 }

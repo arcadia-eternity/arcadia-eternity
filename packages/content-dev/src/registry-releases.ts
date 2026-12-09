@@ -215,3 +215,20 @@ export async function officialEnvironmentCatalog(
     packages: entries.map(entry => entry.package),
   }
 }
+
+export function fetchOfficialEnvironmentCatalog(
+  baseVersion: string,
+  registry = 'https://registry.npmjs.org/',
+  signal?: AbortSignal,
+) {
+  return officialEnvironmentCatalog(baseVersion, name => fetchOfficialEnvironmentPackage(name, registry, signal))
+}
+
+export function fetchOfficialEnvironmentPackage(
+  name: string,
+  registry = 'https://registry.npmjs.org/',
+  signal?: AbortSignal,
+) {
+  const normalizedRegistry = registry.endsWith('/') ? registry : registry + '/'
+  return registryJson(normalizedRegistry + encodeURIComponent(name) + '/latest', 'application/json', signal)
+}
