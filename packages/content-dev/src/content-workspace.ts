@@ -743,6 +743,8 @@ class ContentWorkspaceImplementation implements OwnedContentWorkspace {
       if ((draft?.revision ?? null) !== input.expectedRevision) throw contentError('REVISION_CONFLICT')
       const document = normalizeEnvironmentDocument(input.document ?? draft?.document)
       if (document.id !== input.environmentId) throw contentError('ENVIRONMENT_ID_MISMATCH')
+      if (!input.environmentPackage && (await isExternalEnvironment(this.root, document.id)))
+        throw contentError('ENVIRONMENT_READ_ONLY')
       assertBaseRetained(draft?.document, document)
       const source =
         input.projectDirectory ??

@@ -437,10 +437,19 @@ export async function runServerCli(args: string[]): Promise<number> {
           ownedWorkspace,
           catalog,
           adopted,
-          (document, expectedRevision) =>
+          (document, expectedRevision, environmentPackage) =>
             manager.prepareEnvironment(
               ownedWorkspace,
-              { environmentId: document.id, document, expectedRevision, useSelectedBase: true, signal },
+              {
+                environmentId: document.id,
+                document,
+                expectedRevision,
+                useSelectedBase: true,
+                ...(environmentPackage && {
+                  environmentPackage: { name: environmentPackage.name, version: environmentPackage.version },
+                }),
+                signal,
+              },
               validate,
               directory,
             ),

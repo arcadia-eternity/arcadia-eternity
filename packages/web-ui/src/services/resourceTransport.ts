@@ -80,7 +80,7 @@ export async function readResourceBytes(
 ): Promise<Uint8Array> {
   const owned = ownedResources.get(value)
   const candidate = new URL(value, globalThis.location?.href ?? 'http://localhost/')
-  if (import.meta.env.VITE_WEB_INSTALLATION === '1' && globalThis.location && candidate.origin === location.origin) {
+  if (import.meta.env?.VITE_WEB_INSTALLATION === '1' && globalThis.location && candidate.origin === location.origin) {
     const root = new URL(import.meta.env.BASE_URL, location.href)
     const prefix = new URL('pack-assets/', root).href
     const hash = candidate.href.startsWith(prefix) && candidate.href.slice(prefix.length)

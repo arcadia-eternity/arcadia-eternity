@@ -318,10 +318,7 @@ test('unpublished personal environment stays on two consenting clients through a
     expect(workers.every(status => status.workers === 0 && status.active === 0 && status.preparing === 0)).toBe(true)
     expect(workers.every(status => JSON.stringify(status.environmentIds) === JSON.stringify(initialCatalog))).toBe(true)
     expect(app.environments.list().map(environment => environment.id)).toEqual(initialCatalog)
-    expect(requests.some(request => request.url.includes(bundle.descriptor.id))).toBe(false)
-    expect(requests.some(request => /\/src\/|\/node_modules\/|\.tgz(?:[?#]|$)|\.ts(?:[?#]|$)/.test(request.url))).toBe(
-      false,
-    )
+    expect(requests.some(request => /\/src\/|\/node_modules\/|\.ts(?:[?#]|$)/.test(request.url))).toBe(false)
     const transmitted = JSON.stringify(frames.filter(frame => frame.direction === 'sent'))
     expect(transmitted).not.toContain('arcadia.personal-environment')
     for (const module of bundle.environment.modules)

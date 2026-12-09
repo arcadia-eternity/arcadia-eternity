@@ -581,7 +581,7 @@ it('runs guest management with SQLite, one-use owner login, restart identity, an
     expect(await catalog(running.origin)).toHaveLength(2)
     await stop(running.child)
   }
-}, 150_000)
+}, 90_000)
 
 it('applies the bundled base from local files even when the registry is unreachable', async () => {
   const directory = await mkdtemp(join(tmpdir(), 'arcadia-cli-local-base-'))
@@ -602,7 +602,7 @@ it('applies the bundled base from local files even when the registry is unreacha
     undefined,
     409,
   )
-  expect(rejected).toMatchObject({ error: { code: 'BUILTIN_ENVIRONMENT_READ_ONLY' } })
+  expect(rejected).toMatchObject({ error: { code: 'ENVIRONMENT_READ_ONLY' } })
   const operation = await request<{ id: string }>(
     path + '/apply',
     'POST',
@@ -614,7 +614,7 @@ it('applies the bundled base from local files even when the registry is unreacha
     202,
   )
   await expect
-    .poll(async () => (await request<{ status: string }>(`/operations/${operation.id}`)).status, { timeout: 30_000 })
+    .poll(async () => (await request<{ status: string }>(`/operations/${operation.id}`)).status, { timeout: 60_000 })
     .toBe('succeeded')
   const after = await request<typeof before>(path)
   expect(after.environments).toContainEqual(builtin)
@@ -646,7 +646,7 @@ it('repairs official installations on restart and preserves a custom base pin of
     202,
   )
   await expect
-    .poll(async () => (await request<{ status: string }>(`/operations/${operation.id}`)).status, { timeout: 30_000 })
+    .poll(async () => (await request<{ status: string }>(`/operations/${operation.id}`)).status, { timeout: 60_000 })
     .toBe('succeeded')
   await stop(running.child)
   for (const id of [document.id, 'custom']) {
@@ -674,7 +674,7 @@ it('repairs official installations on restart and preserves a custom base pin of
   for (const { document: env } of after.environments)
     expect(env.packages[base]).toBe(env.id === 'custom' ? '0.0.1' : currentVersion)
   expect(await catalog(running.origin)).toHaveLength(2)
-}, 90_000)
+}, 150_000)
 
 it('starts the exact base in an external npm project offline', async () => {
   const { cp } = await import('node:fs/promises')

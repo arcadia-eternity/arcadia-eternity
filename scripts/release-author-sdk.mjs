@@ -6,7 +6,6 @@ import { execFileSync } from 'node:child_process'
 import { copyFile, mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
-import { createRequire } from 'node:module'
 import { fileURLToPath } from 'node:url'
 import { assertArcadiaEngineRange } from './check-arcadia-engine-ranges.mjs'
 
@@ -51,7 +50,7 @@ if (baseOnly) {
         repository: { ...basePackage.manifest.repository, directory: path },
         publishConfig: basePackage.manifest.publishConfig,
         engines: basePackage.manifest.engines,
-        dependencies: { [basePackage.manifest.name]: '^' + version },
+        dependencies: { [basePackage.manifest.name]: version },
       },
     })
   }
@@ -152,7 +151,12 @@ if (command === 'pack' || command === 'pack-base') {
   const records = []
   if (baseOnly) {
     const { readOfficialEnvironments } = await import('@arcadia-eternity/content-sdk/management-workspace')
-    const catalog = await readOfficialEnvironments(basePackage.directory, createRequire(import.meta.url).resolve)
+    const catalog = await readOfficialEnvironments(basePackage.directory, specifier => {
+      const [, name, file] = specifier.match(/^@arcadia-eternity\/([^/]+)\/(.+)$/) ?? []
+      if (!name || !file) throw new Error(`Unsupported official environment package path: ${specifier}`)
+      const directory = name === 'data-pack-base' ? 'base' : name
+      return join(root, 'packs', directory, file)
+    })
     assert.deepEqual(
       catalog.environments,
       packages

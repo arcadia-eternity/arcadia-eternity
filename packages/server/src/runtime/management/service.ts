@@ -398,8 +398,9 @@ export class ManagementService {
   private async bindings() {
     return this.options.storage.list<Binding>('bindings', managementScopeKey(this.serverScope))
   }
-  private async authorizeEnvironmentUpdate(actor: ManagementActor, environmentId: string) {
-    if ((await this.readOnlyEnvironmentIds()).has(environmentId)) fail('ENVIRONMENT_READ_ONLY', 409)
+  private async authorizeEnvironmentUpdate(actor: ManagementActor, environmentId: string, checkExternal = true) {
+    const readOnly = checkExternal ? await this.readOnlyEnvironmentIds() : await this.builtinEnvironmentIds()
+    if (readOnly.has(environmentId)) fail('ENVIRONMENT_READ_ONLY', 409)
     const bindings = (await this.options.storage.list<Binding>('bindings')).filter(
       row => row.value.workspaceId === this.options.workspace.workspaceId && row.value.environmentId === environmentId,
     )
@@ -924,7 +925,7 @@ export class ManagementService {
         const authorize = async () => {
           await ctx.checkCurrent()
           await this.auth.authorize(actor)
-          await this.authorizeEnvironmentUpdate(actor, document.id)
+          await this.authorizeEnvironmentUpdate(actor, document.id, false)
         }
         await authorize()
         const prepare =
