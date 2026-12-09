@@ -6,6 +6,7 @@ import {
   workshopDependencySpec,
   type WorkshopProject,
 } from '@arcadia-eternity/pack-loader/workshop'
+import { browserWorkshopLockRegistry, readPackageSources } from '@/services/packageSources'
 import type { ManagedEnvironment, ManagedEnvironmentInstallation } from '@/types/management'
 import type { InstalledContentPackage } from '@/types/contentPackages'
 import { workshopVersionSource } from '@/types/workshop'
@@ -64,7 +65,13 @@ export async function findEnvironmentUpdates(
         const officialBase = project.name === '@arcadia-eternity/data-pack-base'
         if (officialBase) {
           if (!registry.official || project.source.type !== 'npm' || !base) continue
-        } else if (!matchesWorkshopSource(project, member.resolved, { version: member.version })) {
+        } else if (
+          !matchesWorkshopSource(project, member.resolved, {
+            version: member.version,
+            npmRegistry:
+              workshop.installTarget === 'browser' ? browserWorkshopLockRegistry() : readPackageSources().npmRegistry,
+          })
+        ) {
           // An offline preparation can lock a local copy of the declared npm or Git dependency.
           if (workshop.installTarget === 'browser' || (member.resolved && !member.resolved.startsWith('file:')))
             continue

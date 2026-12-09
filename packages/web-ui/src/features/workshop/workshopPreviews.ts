@@ -130,11 +130,15 @@ function boundedPng(bytes: Uint8Array) {
 export async function fetchWorkshopThumbnail(url: string, outer: AbortSignal) {
   const address = URL.parse(url)
   if (
-    address?.origin !== 'https://cdn.jsdelivr.net' ||
+    !address ||
     !address.href.startsWith(`${address.origin}/`) ||
     address.search ||
     address.hash ||
-    !/^\/(?:gh|npm)\//.test(address.pathname) ||
+    !(
+      (address.origin === 'https://cdn.jsdelivr.net' && /^\/(?:gh|npm)\//.test(address.pathname)) ||
+      (address.origin === 'https://raw.githubusercontent.com' &&
+        /^\/[\w.-]+\/[\w.-]+\/[a-f0-9]{40}\//.test(address.pathname))
+    ) ||
     !address.pathname.endsWith(`/${WORKSHOP_COVER_THUMB_FILE}`)
   )
     return undefined

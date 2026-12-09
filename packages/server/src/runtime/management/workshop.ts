@@ -1,8 +1,8 @@
 import { randomUUID } from 'node:crypto'
-import { mkdir, readFile, rm } from 'node:fs/promises'
+import { mkdir, rm } from 'node:fs/promises'
 import { isAbsolute, join } from 'node:path'
 import { acquireAuthorEnvironment } from '@arcadia-eternity/content-sdk/management-workspace'
-import { fileWorkshopCacheStore, inspectNpmProject } from '@arcadia-eternity/pack-loader/node'
+import { fileWorkshopCacheStore, inspectNpmProject, readWorkshopLockGraph } from '@arcadia-eternity/pack-loader/node'
 import {
   OFFICIAL_REGISTRY,
   OFFICIAL_WORKSHOP_SITES,
@@ -59,24 +59,6 @@ const BASE_PACKAGE = '@arcadia-eternity/data-pack-base'
 const hostProvided = (item: { name: string }) => item.name === BASE_PACKAGE
 const failure = (code: string, status = 422, message?: string): never => {
   throw Object.assign(new Error(message ?? code), { code, status })
-}
-
-/** Packages pinned by a recipe lockfile; a recipe without one resolves its ranges at apply time. */
-async function lockedPackages(directory: string): Promise<WorkshopGraphPackage[]> {
-  let lock: unknown
-  try {
-    lock = JSON.parse(await readFile(join(directory, 'package-lock.json'), 'utf8'))
-  } catch (error) {
-    if ((error as NodeJS.ErrnoException).code === 'ENOENT') return []
-    throw error
-  }
-  const packages = (lock as { packages?: Record<string, { version?: unknown; resolved?: unknown }> }).packages ?? {}
-  return Object.entries(packages).flatMap(([location, entry]) => {
-    const name = /(?:^|\/)node_modules\/((?:@[^/]+\/)?[^/]+)$/.exec(location)?.[1]
-    return name && typeof entry.version === 'string'
-      ? [{ name, version: entry.version, ...(typeof entry.resolved === 'string' && { resolved: entry.resolved }) }]
-      : []
-  })
 }
 
 /**
@@ -316,7 +298,7 @@ export class ServerWorkshop implements WorkshopGraphCheck {
         (acquired.version !== undefined && acquired.version !== target.version)
       )
         failure('WORKSHOP_SOURCE_MISMATCH')
-      const pinned = await lockedPackages(acquired.directory)
+      const pinned = await readWorkshopLockGraph(acquired.directory)
       for (const host of new Set(pinned.flatMap(item => parseLockedGit(item.resolved)?.repository ?? [])))
         await this.#options.checkHost(new URL(host).hostname)
       const options = { hostProvided, npmRegistry: this.#options.npm?.registry }

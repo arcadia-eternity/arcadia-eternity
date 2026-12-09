@@ -1,5 +1,10 @@
 import type { WorkshopProject, WorkshopRevocation, WorkshopVersion } from '@arcadia-eternity/pack-loader/workshop'
 
+export interface WorkshopPackageSources {
+  npmRegistry: string
+  githubGitMirror?: string
+}
+
 /** Omitting `registry` selects the official registry. */
 export type WorkshopRequest =
   | { action: 'git-status' }
@@ -7,8 +12,14 @@ export type WorkshopRequest =
   | { action: 'preview-registry'; site: string }
   | { action: 'add-registry'; site: string; id: string }
   | { action: 'remove-registry'; registry: string }
-  | { action: 'view' | 'refresh'; registry?: string }
-  | { action: 'versions'; registry?: string; name: string; expectedSource?: string }
+  | { action: 'view' | 'refresh'; packageSources?: WorkshopPackageSources; registry?: string }
+  | {
+      action: 'versions'
+      packageSources?: WorkshopPackageSources
+      registry?: string
+      name: string
+      expectedSource?: string
+    }
   | {
       action: 'install'
       registry?: string
@@ -16,8 +27,9 @@ export type WorkshopRequest =
       version: string
       environmentId?: string
       expectedSource?: string
+      packageSources?: WorkshopPackageSources
     }
-  | { action: 'update-official'; version: string }
+  | { action: 'update-official'; version: string; packageSources?: WorkshopPackageSources }
 
 export interface WorkshopRevokedInstall {
   packageId: string

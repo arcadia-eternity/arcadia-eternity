@@ -12,11 +12,3 @@
 
 /ruffle/*
   Cache-Control: public, max-age=31536000, immutable
-
-/workshop-install.html
-  Cross-Origin-Opener-Policy: same-origin
-  Cross-Origin-Embedder-Policy: credentialless
-
-/workshop-install
-  Cross-Origin-Opener-Policy: same-origin
-  Cross-Origin-Embedder-Policy: credentialless

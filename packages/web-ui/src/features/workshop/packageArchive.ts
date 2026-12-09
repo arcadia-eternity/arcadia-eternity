@@ -7,6 +7,7 @@ import {
 } from '@arcadia-eternity/pack-loader/workshop'
 import { verifyPresentationFile, type PresentationResource } from '@arcadia-eternity/schema'
 import { publicHttpUrl } from '@/services/resourceTransport'
+import { browserNpmArchiveUrl, browserWorkshopLockRegistry, readPackageSources } from '@/services/packageSources'
 
 export const packageLimit = 256 * 1024 * 1024
 export async function fetchRegistryArchive(
@@ -16,29 +17,41 @@ export async function fetchRegistryArchive(
 ) {
   const { name } = target.project
   const { version } = target
+  const registry = readPackageSources().npmRegistry
   const download = async (url: string, limit = 32 * 1024 * 1024) => {
     const bytes = await defaultWorkshopFetch(url, limit, signal)
     if (!bytes) throw new Error('无法获取发行文件：' + url)
     return bytes
   }
   const metadata = JSON.parse(
-    new TextDecoder().decode(await download('https://registry.npmjs.org/' + name + '/' + version)),
+    new TextDecoder().decode(
+      await download(
+        registry + (name.startsWith('@') ? '@' + encodeURIComponent(name.slice(1)) : name) + '/' + version,
+      ),
+    ),
   )
   const { tarball, integrity } = metadata.dist ?? {}
   if (
     metadata.name !== name ||
     metadata.version !== version ||
-    !matchesWorkshopSource(target.project, tarball, { version }) ||
+    !matchesWorkshopSource(target.project, tarball, { version, npmRegistry: registry }) ||
     typeof integrity !== 'string' ||
     !integrity.startsWith('sha512-')
   )
     throw new Error('npm 发行信息无效：' + name)
-  const compressed = new Uint8Array(await download(tarball, compressedLimit))
-  const hash = new Uint8Array(await crypto.subtle.digest('SHA-512', compressed))
-  if ('sha512-' + btoa(String.fromCharCode(...hash)) !== integrity) throw new Error('npm 归档校验失败：' + name)
+  const compressed = new Uint8Array(await download(browserNpmArchiveUrl(tarball, registry), compressedLimit))
+  if ((await archiveIntegrity(compressed)) !== integrity) throw new Error('npm 归档校验失败：' + name)
 
-  return { compressed, resolved: tarball }
+  const resolved = tarball.startsWith(registry)
+    ? browserWorkshopLockRegistry(registry) + tarball.slice(registry.length)
+    : tarball
+  return { compressed, resolved }
 }
+export async function archiveIntegrity(bytes: Uint8Array<ArrayBuffer>) {
+  const hash = new Uint8Array(await crypto.subtle.digest('SHA-512', bytes))
+  return 'sha512-' + btoa(String.fromCharCode(...hash))
+}
+
 export async function unpackPackageArchive(compressed: Uint8Array<ArrayBuffer>, limit = packageLimit) {
   if (compressed.byteLength > limit) throw Error('工坊归档过大')
   let expanded = 0

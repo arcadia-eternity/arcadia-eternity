@@ -6,6 +6,9 @@ export const OFFICIAL_WORKSHOP_SITES = [
   'https://arcadia-eternity.github.io/arcadia-workshop/',
   'https://cdn.jsdelivr.net/gh/arcadia-eternity/arcadia-workshop@site/',
 ]
+export function officialWorkshopSite(useMirrors: boolean) {
+  return OFFICIAL_WORKSHOP_SITES[useMirrors ? 1 : 0]
+}
 export const OFFICIAL_WORKSHOP_REPOSITORY = 'arcadia-eternity/arcadia-workshop'
 
 // Bound the encoded URL for browser and platform handling. The same form accepts pasted JSON.

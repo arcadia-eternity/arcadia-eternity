@@ -236,9 +236,6 @@ it('bootstraps playable builtin content once and preserves administrator removal
   expect(extended.document).toMatchObject({
     id: 'training-120',
     name: '120 资质 · 原作复刻',
-    rules: {
-      mechanics: { individualValues: { max: 120 }, enhancement: { mode: 'active' } },
-    },
   })
   await request(draftsPath + '/' + extended.document.id, 'DELETE', undefined, extended.revision, 409)
   const draftPath = `${draftsPath}/${draft.document.id}`
@@ -311,14 +308,10 @@ it('bootstraps playable builtin content once and preserves administrator removal
   const extra = (await getBindings(request, server)).find(item => item.environmentId === extended.document.id)!
   expect(restartedEnvironments.find(item => item.environmentId === extra.environmentId)).toMatchObject({
     matchmakingEnabled: true,
-    rules: {
-      mechanics: {
-        individualValues: { max: 120 },
-        enhancement: { mode: 'active' },
-        secondGenerationNatures: 'species',
-      },
-    },
   })
+  expect(restartedEnvironments.find(item => item.environmentId === extra.environmentId)?.rules).toEqual(
+    published120?.rules,
+  )
   await request(`/servers/${server.id}/bindings/${extra.id}`, 'DELETE', undefined, extra.revision)
   await request(`/servers/${server.id}`, 'PATCH', { defaultBindingId: null }, server.revision)
   await stop(running.child)

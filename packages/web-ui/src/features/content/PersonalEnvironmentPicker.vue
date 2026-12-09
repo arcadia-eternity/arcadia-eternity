@@ -26,7 +26,8 @@ import {
   type BrowserEnvironmentInfo,
 } from '@/services/browserWorkshopLibrary'
 import { captureBrowserRoomEnvironment } from '@/services/browserRoomEnvironment'
-import { openInstaller } from '@/features/workshop/installNavigation'
+import { readPackageSources } from '@/services/packageSources'
+import { prepareBrowserWorkshopRoom } from '@/features/workshop/workshopSource'
 import { getDesktopApi } from '@/utils/env'
 import { attachRoomSkins } from '@/services/localContent'
 
@@ -326,13 +327,14 @@ function acquireRoom() {
           ? await createPersonalEnvironmentBundle(
               await desktop.captureWorkshopRoom({
                 workshop: pins,
+                packageSources: readPackageSources(),
                 baseVersion: expected.descriptor.packages.find(pkg => pkg.namespace === 'base')?.version,
               }),
               expected.rules,
               signal,
             )
           : (
-              await openInstaller({
+              await prepareBrowserWorkshopRoom({
                 reference: JSON.parse(JSON.stringify(expected)),
                 workshop: pins,
                 workshopLock: props.share?.workshopLock,

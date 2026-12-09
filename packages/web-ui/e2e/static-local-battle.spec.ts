@@ -1,3 +1,4 @@
+import { browserSandboxStartup } from '@arcadia-eternity/battle/sandbox'
 import { readPersistedTeam } from './helpers/profile'
 import { expect, test, type BrowserContext, type Page } from 'playwright/test'
 
@@ -54,7 +55,9 @@ async function observeStaticOnly(context: BrowserContext, page: Page, baseURL: s
 }
 
 async function configureSinglePetBattle(page: Page) {
-  await expect(page.getByRole('button', { name: '开始本地对战', exact: true })).toBeEnabled()
+  await expect(page.getByRole('button', { name: '开始本地对战', exact: true })).toBeEnabled({
+    timeout: browserSandboxStartup.initializeMs,
+  })
   await page.getByRole('button', { name: '团队选择测试', exact: true }).click()
   await page.getByRole('spinbutton', { name: '最多出战数量', exact: true }).fill('1')
 
@@ -309,31 +312,21 @@ test('the web team editor selects shipped environments without a server and rest
   const defense = page.getByRole('spinbutton', { name: '防御个体值', exact: true })
   await defense.fill('59')
   await defense.blur()
+  await expect.poll(async () => (await readPersistedTeam(page))?.[0]?.ivs.def).toBe(59)
   const stage = page.locator('[data-team-field="enhancement"]')
-  const level = page.getByRole('spinbutton', { name: '等级', exact: true })
-  await level.fill('99')
-  await level.blur()
-  await expect(stage).toHaveCount(0)
-  await level.fill('100')
-  await level.blur()
   const hp = page.getByLabel('体力最终值', { exact: true })
-  const startingHp = Number(await hp.innerText())
-  await stage.click()
-  await expect(page.getByRole('option', { name: '魔化一星', exact: true })).toBeVisible()
-  await page.getByRole('option', { name: '神化一星', exact: true }).click()
-  await expect(hp).toHaveText(String(startingHp + 30))
-  await expect.poll(async () => (await readPersistedTeam(page))?.[0]?.enhancement).toBe('base:evolve-1')
+  await expect(stage).toHaveCount(0)
   await page.reload()
   await page.locator('.team-member').first().click()
   await expect(iv).toHaveValue('120')
   await expect(attack).toHaveValue('58')
   await expect(speed).toHaveValue('0')
   await expect(defense).toHaveValue('59')
-  await expect(stage).toContainText('神化一星')
+  await expect(stage).toHaveCount(0)
   await picker.click()
   await environment('默认环境').click()
   await expect(iv).toHaveAttribute('max', '31')
-  await expect(stage).toContainText('本局不生效')
+  await expect(stage).toHaveCount(0)
   await expect(iv).toHaveValue('31')
   await expect(attack).toHaveValue('15')
   await expect(speed).toHaveValue('0')

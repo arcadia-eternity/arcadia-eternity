@@ -35,11 +35,13 @@ import type {
 } from './content-workspace.ts'
 import type { ManagedSource } from './managed-sources.ts'
 import { errorCode, isRecord, type UnknownRecord } from './types.ts'
+import { writeGitMirrorConfig } from './git-mirror.ts'
 
 export interface ManagedProjectsOptions {
   bundledPackageRoot?: string
   resolveBaseVersion?: (version: string) => Promise<string | undefined>
   registry?: string
+  githubGitMirror?: string
   offline?: boolean
   /** Host permission to acquire metadata/materials; never grants authority to execute them. */
   allowThirdPartyContent?: boolean
@@ -116,7 +118,11 @@ function rootDeclarations(manifest: UnknownRecord) {
   return declarations
 }
 /** No inherited npm configuration, loader hooks, or author script can alter install behavior. */
-export function installationEnvironment(cache: string, configuration: string): Record<string, string> {
+export function installationEnvironment(
+  cache: string,
+  configuration: string,
+  gitConfiguration?: string,
+): Record<string, string> {
   const result: Record<string, string> = {}
   for (const key of ['PATH', 'Path', 'SystemRoot', 'WINDIR', 'TEMP', 'TMP', 'TMPDIR', 'HOME', 'USERPROFILE', 'LANG'])
     if (process.env[key]) result[key] = process.env[key]
@@ -136,6 +142,10 @@ export function installationEnvironment(cache: string, configuration: string): R
     npm_config_legacy_peer_deps: 'false',
     npm_config_audit: 'false',
     npm_config_fund: 'false',
+    ...(gitConfiguration && {
+      GIT_CONFIG_NOSYSTEM: '1',
+      GIT_CONFIG_GLOBAL: gitConfiguration,
+    }),
   }
 }
 
@@ -186,11 +196,13 @@ export class ManagedProjects {
     const invocation = await resolveNpmInvocation(args)
     const cache = join(this.root, 'npm-cache')
     const configuration = this.#options.npmUserConfig ?? join(this.root, 'empty.npmrc')
+    const gitConfiguration = this.#options.githubGitMirror ? join(this.root, 'github-git.npmrc') : undefined
     await mkdir(cache, { recursive: true, mode: 0o700 })
     if (!this.#options.npmUserConfig) {
       await writeFile(configuration, '', { mode: 0o600 })
       await writeFile(configuration + '.global', '', { mode: 0o600 })
     }
+    if (gitConfiguration) await writeGitMirrorConfig(gitConfiguration, this.#options.githubGitMirror)
     try {
       const { stdout } = await execute(invocation.file, invocation.args, {
         cwd,
@@ -200,7 +212,7 @@ export class ManagedProjects {
         maxBuffer: 2 * 1024 * 1024,
         windowsHide: true,
         env: npmProcessEnvironment(
-          installationEnvironment(cache, configuration),
+          installationEnvironment(cache, configuration, gitConfiguration),
           this.#options.offline || args.includes('--offline'),
         ),
       })

@@ -17,6 +17,7 @@ import type {
   UnavailableInstallation,
 } from '@arcadia-eternity/content-sdk/management-workspace'
 import type { ContentLibrary } from './content-library.ts'
+import type { WorkshopPackageSources } from '../src/types/workshop'
 
 const fail = (code: string, message = code) => Object.assign(new Error(message), { code })
 function safeInstallation(
@@ -47,7 +48,10 @@ type RecipeSource = { kind: 'archive'; file: string } | { kind: 'npm'; spec: str
 interface LocalEnvironmentOptions {
   openWorkspace: () => Promise<ContentWorkspace>
   library: EnvironmentLibrary
-  validate: StaticPreparer
+  validate: (
+    input: Parameters<StaticPreparer>[0],
+    packageSources?: WorkshopPackageSources,
+  ) => ReturnType<StaticPreparer>
   acquireRecipe: (
     source: RecipeSource,
     destination: string,
@@ -56,6 +60,7 @@ interface LocalEnvironmentOptions {
       offline: boolean
       captureSkins?: boolean
       verifySkin?: (name: string, version: string) => void | Promise<void>
+      packageSources?: WorkshopPackageSources
     },
   ) => Promise<{ document: EnvironmentDocument; directory: string; integrity?: string }>
   resolvePackageChange: typeof resolveEnvironmentPackageChange
@@ -87,6 +92,7 @@ interface ApplyOptions {
   copyFrom?: string
   allowDownload?: boolean
   verifyGraph?: GraphCheck
+  packageSources?: WorkshopPackageSources
 }
 
 /** Rejects an acquired recipe before it is applied, for example against a signed workshop index. */
@@ -389,6 +395,7 @@ export class LocalEnvironments {
       verify?: RecipeCheck
       verifyGraph?: GraphCheck
       verifySkin?: (name: string, version: string) => void
+      packageSources?: WorkshopPackageSources
     },
   ) {
     const workspace = await this.ready()
@@ -401,6 +408,7 @@ export class LocalEnvironments {
           offline: input.allowDownload !== true,
           captureSkins: true,
           verifySkin: input.verifySkin,
+          packageSources: input.packageSources,
         })
         await input.verify?.(acquired)
         const document = { ...acquired.document, id: input.environmentId ?? acquired.document.id }
@@ -415,7 +423,12 @@ export class LocalEnvironments {
         return await this.#apply(
           workspace,
           document,
-          { expectedRevision: null, allowDownload: input.allowDownload, verifyGraph: input.verifyGraph },
+          {
+            expectedRevision: null,
+            allowDownload: input.allowDownload,
+            verifyGraph: input.verifyGraph,
+            packageSources: input.packageSources,
+          },
           signal,
           onProgress,
           acquired.directory,
@@ -473,7 +486,7 @@ export class LocalEnvironments {
   async #apply(
     workspace: ContentWorkspace,
     document: EnvironmentDocument,
-    { expectedRevision, copyFrom, allowDownload, verifyGraph }: ApplyOptions,
+    { expectedRevision, copyFrom, allowDownload, verifyGraph, packageSources }: ApplyOptions,
     signal: AbortSignal,
     onProgress: (event: OperationProgress) => void,
     recipeDirectory?: string,
@@ -512,6 +525,7 @@ export class LocalEnvironments {
         signal,
         offline: allowDownload !== true,
         onProgress,
+        packageSources,
         ...(verifyGraph && { verify: verifyGraph }),
       })
       return safeInstallation(
@@ -525,7 +539,7 @@ export class LocalEnvironments {
             signal,
             onProgress,
           },
-          this.validate,
+          input => this.validate(input, packageSources),
         ),
       )
     } finally {

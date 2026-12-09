@@ -1,8 +1,10 @@
-import { openInstaller, type BrowserEditRequest, type BrowserInstallRequest } from './installNavigation'
+import type { BrowserEditRequest, RoomWorkshopRequest } from './browserInstall'
+import type { PackageEnvironmentTarget } from '../content/packageTarget'
 import { listBrowserEnvironments } from '@/services/browserWorkshopLibrary'
 import { hasPreparedWebEnvironment } from '@/services/preparedWebEnvironment'
+import { readPackageSources, usePackageMirrors } from '@/services/packageSources'
 import {
-  OFFICIAL_WORKSHOP_SITES,
+  officialWorkshopSite,
   WorkshopClient,
   availableVersions,
   resolveWorkshopTarget,
@@ -10,6 +12,7 @@ import {
   jsdelivrGitVersionLister,
   npmVersionLister,
   workshopVersionLister,
+  type WorkshopProject,
   type WorkshopCache,
   type WorkshopCacheStore,
   type WorkshopVersion,
@@ -52,6 +55,12 @@ export function workshopError(error: unknown) {
   return messages[code] ?? (typeof detail?.message === 'string' && detail.message ? detail.message : '工坊操作失败')
 }
 
+interface BrowserInstallRequest {
+  input: Extract<WorkshopRequest, { action: 'install' }>
+  destination?: PackageEnvironmentTarget
+  project: WorkshopProject
+}
+
 export interface WorkshopSource {
   installTarget: 'browser' | 'desktop'
   canInstall: boolean
@@ -66,7 +75,7 @@ export interface WorkshopSource {
   removeRegistry(registry: string): Promise<void>
   install(
     input: Extract<WorkshopRequest, { action: 'install' }>,
-    destination?: BrowserInstallRequest['destination'],
+    destination?: PackageEnvironmentTarget,
   ): Promise<WorkshopInstallResult | { browserEnvironmentId: string }>
   updateOfficial?(version: string): Promise<{ packageId: string }>
 }
@@ -84,11 +93,13 @@ function desktopSource(api: NonNullable<NonNullable<typeof window.arcadiaDesktop
     canManageRegistries: true,
     checkGit: async () => (await call<{ gitAvailable: boolean }>({ action: 'git-status' })).gitAvailable,
     registries: async () => (await call<{ registries: WorkshopRegistryEntry[] }>({ action: 'registries' })).registries,
-    view: (id, refresh) => call({ action: refresh ? 'refresh' : 'view', ...registry(id) }),
+    view: (id, refresh) =>
+      call({ action: refresh ? 'refresh' : 'view', ...registry(id), packageSources: readPackageSources() }),
     versions: async (id, name, expectedSource) =>
       (
         await call<{ versions: WorkshopVersion[] }>({
           action: 'versions',
+          packageSources: readPackageSources(),
           ...registry(id),
           name,
           ...(expectedSource !== undefined && { expectedSource }),
@@ -99,8 +110,8 @@ function desktopSource(api: NonNullable<NonNullable<typeof window.arcadiaDesktop
     removeRegistry: async id => {
       await call({ action: 'remove-registry', registry: id })
     },
-    install: input => call(input),
-    updateOfficial: version => call({ action: 'update-official', version }),
+    install: input => call({ ...input, packageSources: readPackageSources() }),
+    updateOfficial: version => call({ action: 'update-official', version, packageSources: readPackageSources() }),
   }
 }
 
@@ -118,16 +129,16 @@ export function browserCacheStore(storage: Storage = window.localStorage): Works
   }
 }
 
-export function browserClient() {
+function browserClient() {
   return new WorkshopClient({
-    sites: OFFICIAL_WORKSHOP_SITES,
+    sites: [officialWorkshopSite(usePackageMirrors())],
     registry: 'official',
     store: browserCacheStore(),
   })
 }
 
 export async function installSelectedBrowserProject({ project, input, destination }: BrowserInstallRequest) {
-  const view = await browserClient().refresh()
+  const view = await refreshBrowserInstallIndex()
   const target = resolveWorkshopTarget(view, input.name, input.version)
   if (
     project.id !== target.project.id ||
@@ -140,15 +151,32 @@ export async function installSelectedBrowserProject({ project, input, destinatio
 }
 
 export async function applyBrowserPackageEdit(request: BrowserEditRequest) {
-  const view = await browserClient().refresh()
+  const view = await refreshBrowserInstallIndex()
   const { rebuildBrowserProject } = await import('./browserInstall')
   return rebuildBrowserProject(view, request)
 }
 
+export async function prepareBrowserWorkshopRoom(request: RoomWorkshopRequest) {
+  const view = await refreshBrowserInstallIndex()
+  const { prepareRoomWorkshop } = await import('./browserInstall')
+  return prepareRoomWorkshop(view, request)
+}
+
+function refreshBrowserInstallIndex() {
+  if (!window.isSecureContext) throw new Error('网页工坊安装需要 HTTPS 或 localhost。')
+  return browserClient().refresh()
+}
+
 function browserSource(): WorkshopSource {
-  const client = browserClient()
-  // GitHub smart HTTP has no CORS headers; jsDelivr serves tag lists for github.com repositories.
-  const versions = workshopVersionLister({ git: jsdelivrGitVersionLister(), npm: npmVersionLister() })
+  const versions = workshopVersionLister({
+    git: async (project, signal) => {
+      if (usePackageMirrors()) return jsdelivrGitVersionLister()(project, signal)
+      if (project.source.type !== 'git') throw new Error('WORKSHOP_SOURCE_UNSUPPORTED')
+      const { githubVersions } = await import('./upm-browser/github')
+      return githubVersions(project.source.url, signal)
+    },
+    npm: (project, signal) => npmVersionLister(readPackageSources().npmRegistry)(project, signal),
+  })
   let current: WorkshopView | undefined
   const summarize = async (view: WorkshopView): Promise<WorkshopSummary> => ({
     registry: view.registry,
@@ -173,9 +201,10 @@ function browserSource(): WorkshopSource {
     installTarget: 'browser',
     canInstall: hasPreparedWebEnvironment() && typeof indexedDB !== 'undefined',
     canManageRegistries: false,
-    registries: async () => [{ id: 'official', site: OFFICIAL_WORKSHOP_SITES[0], official: true }],
+    registries: async () => [{ id: 'official', site: officialWorkshopSite(usePackageMirrors()), official: true }],
     view: async (_id, refresh) => {
       try {
+        const client = browserClient()
         current = (!refresh && (await client.cached())) || (await client.refresh())
         return summarize(current)
       } catch (error) {
@@ -184,6 +213,7 @@ function browserSource(): WorkshopSource {
     },
     versions: async (_id, name, expectedSource) => {
       try {
+        const client = browserClient()
         const view = (current ??= (await client.cached()) ?? (await client.refresh()))
         const project = view.index.projects.find(item => item.name === name)
         if (!project) return fail({ code: 'WORKSHOP_PROJECT_UNKNOWN' })
@@ -200,7 +230,7 @@ function browserSource(): WorkshopSource {
     async install(input, destination) {
       const selected = current?.index.projects.find(project => project.name === input.name)
       if (!selected) throw new Error('WORKSHOP_PROJECT_UNKNOWN')
-      return openInstaller({ project: selected, input, destination })
+      return installSelectedBrowserProject({ project: selected, input, destination })
     },
   }
 }

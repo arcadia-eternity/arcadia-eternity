@@ -1,12 +1,12 @@
 import { execFile } from 'node:child_process'
 import { randomUUID } from 'node:crypto'
 import { mkdir, readFile, rename, rm, writeFile } from 'node:fs/promises'
-import { fileWorkshopCacheStore, gitVersionLister } from '@arcadia-eternity/pack-loader/node'
+import { fileWorkshopCacheStore, gitVersionLister, readWorkshopLockGraph } from '@arcadia-eternity/pack-loader/node'
 import { join } from 'node:path'
 import { promisify } from 'node:util'
 import {
   OFFICIAL_REGISTRY,
-  OFFICIAL_WORKSHOP_SITES,
+  officialWorkshopSite,
   WorkshopClient,
   assertGraphNotRevoked,
   availableVersions,
@@ -30,6 +30,7 @@ import {
 } from '@arcadia-eternity/pack-loader/workshop'
 import {
   workshopVersionSource,
+  type WorkshopPackageSources,
   type WorkshopRequest,
   type WorkshopResult,
   type WorkshopSummary,
@@ -51,32 +52,19 @@ interface InstalledPackage {
 export interface WorkshopHost {
   listPackages(): Promise<InstalledPackage[]>
   updateOfficialPackage?(version: string): Promise<string | null>
-  installPackage(spec: string, verify: (graph: WorkshopGraphPackage[]) => void): Promise<string>
+  installPackage(
+    spec: string,
+    verify: (graph: WorkshopGraphPackage[]) => void,
+    packageSources: WorkshopPackageSources,
+  ): Promise<string>
   installEnvironment(
     spec: string,
     environmentId: string | undefined,
     verify: (recipe: { directory: string }) => Promise<void>,
     verifyGraph: (graph: WorkshopGraphPackage[]) => void,
     verifySkin: (name: string, version: string) => void,
+    packageSources: WorkshopPackageSources,
   ): Promise<{ operationId: string }>
-}
-
-/** Packages pinned by a recipe lockfile; an environment without one resolves its ranges at apply time. */
-async function lockedPackages(directory: string): Promise<WorkshopGraphPackage[]> {
-  let lock: unknown
-  try {
-    lock = JSON.parse(await readFile(join(directory, 'package-lock.json'), 'utf8'))
-  } catch (error) {
-    if ((error as NodeJS.ErrnoException).code === 'ENOENT') return []
-    throw error
-  }
-  const packages = (lock as { packages?: Record<string, { version?: unknown; resolved?: unknown }> }).packages ?? {}
-  return Object.entries(packages).flatMap(([location, entry]) => {
-    const name = /(?:^|\/)node_modules\/((?:@[^/]+\/)?[^/]+)$/.exec(location)?.[1]
-    return name && typeof entry.version === 'string'
-      ? [{ name, version: entry.version, ...(typeof entry.resolved === 'string' && { resolved: entry.resolved }) }]
-      : []
-  })
 }
 
 const summary = (view: WorkshopView): Omit<WorkshopSummary, 'revokedInstalled' | 'official'> => ({
@@ -98,6 +86,34 @@ interface StoredRegistry {
 }
 const environmentIdPattern = /^[a-z0-9][a-z0-9_-]{0,79}$/
 const requestError = () => new Error('WORKSHOP_REQUEST_INVALID')
+const defaultPackageSources = {
+  npmRegistry: 'https://registry.npmmirror.com/',
+  githubGitMirror: 'https://gitclone.com/github.com/',
+}
+
+export function parsePackageSources(value: unknown): WorkshopPackageSources {
+  if (value === undefined) return defaultPackageSources
+  if (
+    !value ||
+    typeof value !== 'object' ||
+    Array.isArray(value) ||
+    Object.keys(value).some(key => !['npmRegistry', 'githubGitMirror'].includes(key))
+  )
+    throw requestError()
+  const sources = value as { npmRegistry?: unknown; githubGitMirror?: unknown }
+  const npmRegistry = sourceUrl(sources.npmRegistry)
+  if (sources.githubGitMirror === undefined) return { npmRegistry }
+  const githubGitMirror = sourceUrl(sources.githubGitMirror)
+  if (!githubGitMirror.endsWith('/github.com/')) throw requestError()
+  return { npmRegistry, githubGitMirror }
+}
+
+function sourceUrl(value: unknown) {
+  if (typeof value !== 'string' || value.length > 2048) throw requestError()
+  const url = URL.parse(value)
+  if (!url || url.protocol !== 'https:' || url.username || url.password || url.search || url.hash) throw requestError()
+  return url.href.endsWith('/') ? url.href : url.href + '/'
+}
 function exactKeys(input: object, allowed: string[]) {
   if (Object.keys(input).some(key => !allowed.includes(key))) throw requestError()
 }
@@ -132,8 +148,8 @@ export class DesktopWorkshop {
   readonly #store: WorkshopCacheStore
   readonly #fetch: WorkshopFetch | undefined
   readonly #now: (() => number) | undefined
-  readonly #officialSites: string[]
-  readonly #versions: WorkshopVersionLister
+  readonly #officialSites: string[] | undefined
+  readonly #versions?: WorkshopVersionLister
   readonly #clients = new Map<string, WorkshopClient>()
   #registries?: Promise<Record<string, StoredRegistry>>
   #tail = Promise.resolve()
@@ -151,10 +167,8 @@ export class DesktopWorkshop {
     this.#store = fileWorkshopCacheStore(join(options.directory, 'index'))
     this.#fetch = options.fetch
     this.#now = options.now
-    this.#officialSites = options.officialSites ?? OFFICIAL_WORKSHOP_SITES
-    this.#versions =
-      options.versions ??
-      workshopVersionLister({ git: gitVersionLister(), npm: npmVersionLister(undefined, options.fetch) })
+    this.#officialSites = options.officialSites
+    this.#versions = options.versions
   }
 
   get #file() {
@@ -191,10 +205,13 @@ export class DesktopWorkshop {
     return next
   }
 
-  async #client(registry: string) {
-    let client = this.#clients.get(registry)
+  async #client(registry: string, sources: WorkshopPackageSources = defaultPackageSources) {
+    const officialSite = officialWorkshopSite(!!sources.githubGitMirror)
+    const key = registry === OFFICIAL_REGISTRY ? officialSite : registry
+    let client = this.#clients.get(key)
     if (client) return client
-    const sites = registry === OFFICIAL_REGISTRY ? this.#officialSites : [(await this.#load())[registry]?.site]
+    const sites =
+      registry === OFFICIAL_REGISTRY ? (this.#officialSites ?? [officialSite]) : [(await this.#load())[registry]?.site]
     if (!sites[0]) throw new Error('WORKSHOP_REGISTRY_UNKNOWN')
     client = new WorkshopClient({
       sites: sites as string[],
@@ -203,7 +220,7 @@ export class DesktopWorkshop {
       fetch: this.#fetch,
       now: this.#now,
     })
-    this.#clients.set(registry, client)
+    this.#clients.set(key, client)
     return client
   }
 
@@ -218,19 +235,19 @@ export class DesktopWorkshop {
   }
 
   /** Fresh views of the target registry and, for third-party installs, the official one when it is reachable. */
-  async #checkers(view: WorkshopView) {
+  async #checkers(view: WorkshopView, sources: WorkshopPackageSources) {
     if (view.registry === OFFICIAL_REGISTRY) return [view]
-    const official = await (await this.#client(OFFICIAL_REGISTRY)).refresh().catch(() => undefined)
+    const official = await (await this.#client(OFFICIAL_REGISTRY, sources)).refresh().catch(() => undefined)
     return official?.freshness === 'fresh' ? [view, official] : [view]
   }
 
   /** Use fresh indexes when reachable, then cached indexes for offline installs. */
-  async #projectViews(signal?: AbortSignal) {
+  async #projectViews(signal?: AbortSignal, sources?: WorkshopPackageSources) {
     const registries = [OFFICIAL_REGISTRY, ...Object.keys(await this.#load())]
     const views: WorkshopView[] = []
     for (const registry of registries) {
       // A registry removed while this check runs is no longer consulted.
-      const client = await this.#client(registry).catch(() => undefined)
+      const client = await this.#client(registry, sources).catch(() => undefined)
       if (!client) continue
       const view = await client
         .refresh(AbortSignal.any([AbortSignal.timeout(10_000), ...(signal ? [signal] : [])]))
@@ -251,21 +268,30 @@ export class DesktopWorkshop {
     }
   }
 
-  async checkProject(directory: string, signal?: AbortSignal) {
-    const views = await this.#projectViews(signal)
+  async checkProject(directory: string, signal?: AbortSignal, sources?: WorkshopPackageSources) {
+    const views = await this.#projectViews(signal, sources)
     if (!views.length) return
     // The validator that runs next checks this lock against the installed tree.
-    const graph = await lockedPackages(directory)
+    const graph = await readWorkshopLockGraph(directory)
     signal?.throwIfAborted()
     for (const view of views) assertGraphNotRevoked(view, graph)
   }
 
-  async roomSources(pins: { name: string; version: string; resolved: string }[], signal: AbortSignal) {
+  async roomSources(
+    pins: { name: string; version: string; resolved: string }[],
+    signal: AbortSignal,
+    settings: WorkshopPackageSources = defaultPackageSources,
+  ) {
     if (!Array.isArray(pins) || !pins.length || pins.length > 32) throw requestError()
-    const view = await (await this.#client(OFFICIAL_REGISTRY)).refresh(signal)
+    const view = await (await this.#client(OFFICIAL_REGISTRY, settings)).refresh(signal)
     const sources = pins.map(pin => {
       const target = resolveWorkshopTarget(view, stringField(pin.name, 214), stringField(pin.version))
-      if (!matchesWorkshopSource(target.project, stringField(pin.resolved, 2048), { version: target.version }))
+      if (
+        !matchesWorkshopSource(target.project, stringField(pin.resolved, 2048), {
+          version: target.version,
+          npmRegistry: settings.npmRegistry,
+        })
+      )
         throw new Error('WORKSHOP_SOURCE_MISMATCH')
       const git = parseLockedGit(pin.resolved)
       return {
@@ -277,7 +303,7 @@ export class DesktopWorkshop {
     return {
       sources,
       verify(graph: WorkshopGraphPackage[]) {
-        verifyWorkshopDependencies(view, graph, { hostProvided })
+        verifyWorkshopDependencies(view, graph, { hostProvided, npmRegistry: settings.npmRegistry })
         for (const item of sources.filter(item => item.project.kind === 'package')) {
           if (
             !graph.some(
@@ -313,7 +339,7 @@ export class DesktopWorkshop {
         const stored = await this.#load()
         return {
           registries: [
-            { id: OFFICIAL_REGISTRY, site: this.#officialSites[0], official: true },
+            { id: OFFICIAL_REGISTRY, site: this.#officialSites?.[0] ?? officialWorkshopSite(false), official: true },
             ...Object.entries(stored).map(([id, entry]) => ({
               id,
               site: entry.site,
@@ -357,8 +383,8 @@ export class DesktopWorkshop {
       }
       case 'view':
       case 'refresh': {
-        exactKeys(input, ['action', 'registry'])
-        const client = await this.#client(registryField(input.registry))
+        exactKeys(input, ['action', 'registry', 'packageSources'])
+        const client = await this.#client(registryField(input.registry), parsePackageSources(input.packageSources))
         const view =
           input.action === 'view' ? ((await client.cached()) ?? (await client.refresh())) : await client.refresh()
         return {
@@ -368,21 +394,28 @@ export class DesktopWorkshop {
         }
       }
       case 'versions': {
-        exactKeys(input, ['action', 'registry', 'name', 'expectedSource'])
+        exactKeys(input, ['action', 'registry', 'name', 'expectedSource', 'packageSources'])
         const name = stringField(input.name, 214)
-        const client = await this.#client(registryField(input.registry))
+        const sources = parsePackageSources(input.packageSources)
+        const client = await this.#client(registryField(input.registry), sources)
         const view = (await client.cached()) ?? (await client.refresh())
         const project = view.index.projects.find(item => item.name === name)
         if (!project) throw new Error('WORKSHOP_PROJECT_UNKNOWN')
         if (input.expectedSource !== undefined && input.expectedSource !== workshopVersionSource(project.source))
           throw new Error('WORKSHOP_VERSION_SOURCE_CHANGED')
-        const versions = await this.#versions(project, AbortSignal.timeout(60_000))
+        const list =
+          this.#versions ??
+          workshopVersionLister({
+            git: gitVersionLister({ githubGitMirror: sources.githubGitMirror }),
+            npm: npmVersionLister(sources.npmRegistry, this.#fetch),
+          })
+        const versions = await list(project, AbortSignal.timeout(60_000))
         return { versions: availableVersions(view.index, project, versions) }
       }
       case 'update-official': {
-        exactKeys(input, ['action', 'version'])
+        exactKeys(input, ['action', 'version', 'packageSources'])
         const version = stringField(input.version)
-        const view = await (await this.#client(OFFICIAL_REGISTRY)).refresh()
+        const view = await (await this.#client(OFFICIAL_REGISTRY, parsePackageSources(input.packageSources))).refresh()
         const { project } = resolveWorkshopTarget(view, '@arcadia-eternity/data-pack-base', version)
         if (project.kind !== 'package' || project.source.type !== 'npm') throw new Error('WORKSHOP_SOURCE_MISMATCH')
         const packageId = await this.#host.updateOfficialPackage?.(version)
@@ -390,9 +423,10 @@ export class DesktopWorkshop {
         return { packageId }
       }
       case 'install': {
-        exactKeys(input, ['action', 'registry', 'name', 'version', 'environmentId', 'expectedSource'])
+        exactKeys(input, ['action', 'registry', 'name', 'version', 'environmentId', 'expectedSource', 'packageSources'])
         const name = stringField(input.name, 214)
         const version = stringField(input.version)
+        const sources = parsePackageSources(input.packageSources)
         if (
           input.environmentId !== undefined &&
           (typeof input.environmentId !== 'string' ||
@@ -400,14 +434,14 @@ export class DesktopWorkshop {
             input.environmentId === 'default')
         )
           throw requestError()
-        const view = await (await this.#client(registryField(input.registry))).refresh()
+        const view = await (await this.#client(registryField(input.registry), sources)).refresh()
         const target = resolveWorkshopTarget(view, name, version)
         if (
           input.expectedSource !== undefined &&
           (target.project.kind !== 'package' || input.expectedSource !== workshopVersionSource(target.project.source))
         )
           throw new Error('WORKSHOP_VERSION_SOURCE_CHANGED')
-        const checkers = await this.#checkers(view)
+        const checkers = await this.#checkers(view, sources)
         // The spec names the declared source, so npm fetches the root from that repository or registry.
         if (target.project.kind === 'skin') throw Error('WORKSHOP_KIND_MISMATCH')
         const spec = workshopPackageSpec(target.project, target.version)
@@ -420,23 +454,31 @@ export class DesktopWorkshop {
             if (shipped) return { packageId: shipped.id }
           }
           return {
-            packageId: await this.#host.installPackage(spec, graph => {
-              verifyWorkshopGraph(view, target, graph)
-              for (const other of checkers.slice(1)) verifyWorkshopDependencies(other, graph)
-            }),
+            packageId: await this.#host.installPackage(
+              spec,
+              graph => {
+                verifyWorkshopGraph(view, target, graph, { npmRegistry: sources.npmRegistry })
+                for (const other of checkers.slice(1))
+                  verifyWorkshopDependencies(other, graph, { npmRegistry: sources.npmRegistry })
+              },
+              sources,
+            ),
           }
         }
         return this.#host.installEnvironment(
           spec,
           input.environmentId,
           async recipe => {
-            const pinned = await lockedPackages(recipe.directory)
-            for (const checker of checkers) verifyWorkshopDependencies(checker, pinned, { hostProvided })
+            const pinned = await readWorkshopLockGraph(recipe.directory)
+            for (const checker of checkers)
+              verifyWorkshopDependencies(checker, pinned, { hostProvided, npmRegistry: sources.npmRegistry })
           },
           graph => {
-            for (const checker of checkers) verifyWorkshopDependencies(checker, graph, { hostProvided })
+            for (const checker of checkers)
+              verifyWorkshopDependencies(checker, graph, { hostProvided, npmRegistry: sources.npmRegistry })
           },
           (name, version) => verifySkinSource(checkers, name, version),
+          sources,
         )
       }
     }

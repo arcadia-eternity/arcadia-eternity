@@ -734,11 +734,13 @@ for (const heart of ['mark_wuzhezhixin', 'mark_renzhezhixin']) {
   )
 }
 
-it.each(formats)('uses the base evasion of every pet after restore in $recipe.id', async ({ recipe, classicRules }) => {
+it.each([0, 5])('restores a configured base evasion of %i for every pet', async baseEvasion => {
+  const base = classic.arcadiaEnvironment
+  const recipe = { ...base, rules: { ...base.rules, mechanics: { ...base.rules.mechanics, baseEvasion } } }
   const { battle, actor, target, cast } = await officialFixture(recipe, ['skill_paida', 'skill_qili'])
   for (const pet of [actor, target]) {
-    expect(pet.stat.evasion).toBe(classicRules ? 5 : 0)
-    expect(pet.getEffectiveStat(true).evasion).toBe(classicRules ? 5 : 0)
+    expect(pet.stat.evasion).toBe(baseEvasion)
+    expect(pet.getEffectiveStat(true).evasion).toBe(baseEvasion)
   }
   const roll = vi.spyOn(battle, 'random')
   for (const index of [0, 1]) {
@@ -746,7 +748,7 @@ it.each(formats)('uses the base evasion of every pet after restore in $recipe.id
     use.accuracy = 100
     roll.mockReturnValue(0.96)
     use.updateHitResult()
-    expect(use.hitResult).toBe(!classicRules)
+    expect(use.hitResult).toBe(baseEvasion === 0)
     roll.mockReturnValue(0.94)
     use.updateHitResult()
     expect(use.hitResult).toBe(true)

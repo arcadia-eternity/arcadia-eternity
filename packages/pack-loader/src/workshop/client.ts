@@ -53,7 +53,9 @@ export async function defaultWorkshopFetch(url: string, maxBytes: number, signal
     await response.body?.cancel()
     fail('WORKSHOP_FETCH_FAILED', `HTTP ${response.status}`)
   }
-  if (Number(response.headers.get('content-length') ?? 0) > maxBytes) {
+  // A content-encoded response can have a larger wire size than its decoded body.
+  const encoding = response.headers.get('content-encoding')
+  if ((!encoding || encoding === 'identity') && Number(response.headers.get('content-length') ?? 0) > maxBytes) {
     await response.body.cancel()
     fail('WORKSHOP_LIMIT')
   }

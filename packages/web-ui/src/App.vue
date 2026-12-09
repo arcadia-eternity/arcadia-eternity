@@ -378,6 +378,20 @@
             </el-form>
           </el-tab-pane>
 
+          <el-tab-pane label="下载源" name="sources">
+            <el-form :label-width="isMobile ? '100px' : '150px'" :class="isMobile ? 'mobile-form' : ''">
+              <el-form-item label="使用镜像源">
+                <el-switch v-model="packageSourcesDraft.useMirrors" aria-label="使用镜像源" />
+              </el-form-item>
+              <el-form-item v-if="packageSourcesDraft.useMirrors" label="npm 源" :error="packageSourcesError">
+                <el-input v-model.trim="packageSourcesDraft.npmRegistry" autocomplete="url" />
+              </el-form-item>
+              <el-form-item v-if="isDesktop && packageSourcesDraft.useMirrors" label="npm Git 镜像">
+                <el-input v-model.trim="packageSourcesDraft.githubGitMirror" autocomplete="url" />
+              </el-form-item>
+            </el-form>
+          </el-tab-pane>
+
           <!-- 战斗日志设置标签页 -->
           <el-tab-pane label="日志" name="battlelog">
             <el-form :label-width="isMobile ? '70px' : '80px'" :class="isMobile ? 'mobile-form' : ''">
@@ -503,11 +517,12 @@ import { createAppBootstrap } from '@/app/bootstrap'
 import { connectAndResumeOnlineRoom } from '@/app/onlineSession'
 import { useBattleStore } from './stores/battle'
 import { BattleClient, RemoteBattleSystem } from '@arcadia-eternity/client'
-import { isStaticMode } from '@/utils/env'
+import { isDesktop, isStaticMode } from '@/utils/env'
 import LocalServerStatus from '@/features/servers/LocalServerStatus.vue'
 import { localStorageUnavailable } from '@/services/localStorage'
 import { profileStatus, profileFailure, profileSwitching } from '@/services/profile'
 import OfflineResources from '@/components/OfflineResources.vue'
+import { readPackageSourceSettings, savePackageSources, type PackageSources } from '@/services/packageSources'
 
 import { useAuthStore } from '@/stores/auth'
 import { useManagementAccessStore } from '@/stores/managementAccess'
@@ -854,15 +869,30 @@ const musicOptions = computed(() => {
 })
 
 const showEditDialog = ref(false)
+const packageSourcesDraft = ref<PackageSources>(readPackageSourceSettings())
+const packageSourcesError = ref('')
+watch(showEditDialog, visible => {
+  if (visible) {
+    packageSourcesDraft.value = readPackageSourceSettings()
+    packageSourcesError.value = ''
+  }
+})
 
 const activeSettingTab = ref('game') // 默认显示游戏设置标签页
 const activeLogCategories = ref(['战斗流程', '技能相关']) // 默认展开前两个分类
 
 // 处理保存
 const handleSave = () => {
-  // gameSettingStore.saveToLocal() // 如果有保存到本地的逻辑
+  try {
+    savePackageSources(packageSourcesDraft.value)
+    packageSourcesError.value = ''
+  } catch (error) {
+    packageSourcesError.value = error instanceof Error ? error.message : '下载源无效'
+    activeSettingTab.value = 'sources'
+    return
+  }
   showEditDialog.value = false
-  ElMessage.success('游戏设置已应用')
+  ElMessage.success('设置已保存')
 }
 
 // 导航到账户页面
