@@ -1,4 +1,5 @@
 import { PROTOCOL_VERSION } from '@arcadia-eternity/protocol'
+import { LocalizedPackageNameSchema } from '@arcadia-eternity/schema'
 import { digestJson } from '@arcadia-eternity/pack-loader/native'
 import { validateEnvironmentRules } from '@arcadia-eternity/content-sdk/environment-rules'
 import { PlayerSchema, parseWithErrors } from '@arcadia-eternity/schema'
@@ -75,11 +76,12 @@ export async function acquirePersonalEnvironment(value: unknown): Promise<Person
   for (const pkg of d.packages) {
     if (
       !record(pkg) ||
-      !exact(pkg, ['name', 'version', 'projectId', 'namespace']) ||
+      !exact(pkg, ['name', 'version', 'projectId', 'namespace', 'displayName']) ||
       !identifier(pkg.name) ||
       !identifier(pkg.version) ||
       !identifier(pkg.projectId) ||
       !identifier(pkg.namespace) ||
+      (pkg.displayName !== undefined && !LocalizedPackageNameSchema.safeParse(pkg.displayName).success) ||
       projects.has(pkg.projectId) ||
       namespaces.has(pkg.namespace)
     )

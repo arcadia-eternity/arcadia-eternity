@@ -79,10 +79,12 @@ export async function buildWebContent(projectDirectory, root = basePackageRoot) 
       coreBuildId: prepared.build.coreBuildId,
       registryBuildId: prepared.build.registryBuildId,
     }
-    const packages = prepared.installation.packages.map(({ name, version, manifest, officialHost }) => ({
+    const packages = prepared.installation.members.map(({ name, version, namespace, projectId, displayName }) => ({
       name,
       version,
-      namespace: manifest?.namespace ?? (officialHost ? '' : undefined),
+      namespace,
+      projectId,
+      displayName,
     }))
     assertEnvironmentRequirements(doc?.requires)
     const { rules } = prepareRulesForContent(doc?.rules, sandbox.data)
@@ -130,15 +132,7 @@ export async function buildWebContent(projectDirectory, root = basePackageRoot) 
     writeJson('dist/catalog.json', authoring)
     for (const [locale, namespaces] of Object.entries(locales))
       for (const [namespace, value] of Object.entries(namespaces)) {
-        // Older web clients request the element names from the battle namespace.
-        const bundle =
-          namespace === 'battle' && namespaces.element && !value.element
-            ? {
-                ...value,
-                element: Object.fromEntries(Object.entries(namespaces.element).map(([id, row]) => [id, row.name])),
-              }
-            : value
-        writeJson(`${localesDir}/${locale}/${namespace}.json`, bundle)
+        writeJson(`${localesDir}/${locale}/${namespace}.json`, value)
       }
 
     const webPresentation = {

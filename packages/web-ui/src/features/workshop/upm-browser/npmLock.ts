@@ -28,6 +28,7 @@ export interface Manifest extends RootManifest {
   version: string
   engines?: Json
   arcadia?: unknown
+  arcadiaDisplayName?: unknown
   arcadiaSkins?: unknown
   arcadiaSkinDependencies?: unknown
   arcadiaEnvironment?: { schemaVersion: number; rules?: unknown; requires?: unknown; sources: string[] }

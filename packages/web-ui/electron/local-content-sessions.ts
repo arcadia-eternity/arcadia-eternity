@@ -276,11 +276,12 @@ export function createLocalContentSessions({ library, load, assetUrl }: LocalCon
         ? runtime.environmentVersion(gameplayRevision, prepared.presentationRevision)
         : undefined
       const members = prepared.installation.members
-      const packages = members.map(({ name, version, projectId, namespace }) => ({
+      const packages = members.map(({ name, version, projectId, namespace, displayName }) => ({
         name,
         version,
         projectId,
         namespace,
+        ...(displayOnly && displayName && { displayName }),
       }))
       sessions.set(token, { files, prepared, lease, owner, environment: prepared.sandbox, runtimeIdentity, packages })
       // Acquiring a fixed old configuration must not change the library's current selection.

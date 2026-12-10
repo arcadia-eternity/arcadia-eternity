@@ -8,7 +8,12 @@ import {
   mapPresentationResources,
 } from '@arcadia-eternity/pack-loader/native'
 import { validateEnvironmentRules } from '@arcadia-eternity/content-sdk/environment-rules'
-import type { EnvironmentRules, NativeRuntimeIdentity, ServerEnvironmentContent } from '@arcadia-eternity/protocol'
+import type {
+  ContentPackageSummary,
+  EnvironmentRules,
+  NativeRuntimeIdentity,
+  ServerEnvironmentContent,
+} from '@arcadia-eternity/protocol'
 import type { PresentationManifest } from '@arcadia-eternity/schema'
 import { isDesktop } from '@/utils/env'
 import { publicHttpUrl, readResourceBytes } from './resourceTransport'
@@ -18,7 +23,7 @@ import type { EffectMarkRelations } from './skillMarkRelationService'
 
 export type PreparedCatalog = {
   presentationRevision?: string
-  packages?: { name: string; version: string }[]
+  packages?: ContentPackageSummary[]
   project?: { id: string; name: string }
   rules?: EnvironmentRules
   content: ServerEnvironmentContent

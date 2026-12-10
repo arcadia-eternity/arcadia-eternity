@@ -1,4 +1,5 @@
 import type {
+  ContentPackageSummary,
   EnvironmentRules,
   NativeRuntimeIdentity,
   ManagedEnvironmentDocument,
@@ -27,7 +28,7 @@ export interface BrowserEnvironmentInfo {
   environmentPackage?: { name: string; version: string; resolved?: string }
   direct?: BrowserEnvironmentInfo['packages']
   dependencySpecs?: Record<string, string>
-  packages: { name: string; version: string; resolved?: string; namespace?: string; projectId?: string }[]
+  packages: (ContentPackageSummary & { resolved?: string })[]
 }
 export interface BrowserEnvironmentMaterial {
   runtime: SandboxEnvironment
@@ -345,6 +346,7 @@ export async function acquireBrowserEnvironment(id: string) {
       environmentVersion: entry.environmentVersion,
       gameplayRevision: entry.gameplayRevision,
       draftRevision: undefined,
+      packages: entry.packages,
       rules: material.rules,
       content: material.content,
       resources: material.resources,

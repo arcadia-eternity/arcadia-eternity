@@ -60,7 +60,10 @@ function signalEvent(socket: Socket) {
     socket.on('privateRoomPeerSignal', receive)
   })
 }
-async function reference(revision = 'personal-content-1'): Promise<PersonalEnvironmentReference> {
+async function reference(
+  revision = 'personal-content-1',
+  packages: PersonalEnvironmentReference['descriptor']['packages'] = [],
+): Promise<PersonalEnvironmentReference> {
   const runtime = {
     kind: 'native-v4' as const,
     contentRevision: revision,
@@ -70,7 +73,6 @@ async function reference(revision = 'personal-content-1'): Promise<PersonalEnvir
   const peerRevision = `${revision}/effects:${'b'.repeat(64)}`
   const resourceRevision = 'a'.repeat(64)
   const rules = { schemaVersion: 1 as const }
-  const packages: PersonalEnvironmentReference['descriptor']['packages'] = []
   return {
     kind: 'personal',
     protocolVersion: PROTOCOL_VERSION,
@@ -140,6 +142,23 @@ async function fixture() {
 }
 
 describe('personal fixed-environment private room signaling', () => {
+  it('accepts package-owned display names in personal environment descriptors', async () => {
+    const { room } = await fixture()
+    const localized = await reference('personal-content-1', [
+      {
+        name: '@arcadia-eternity/sample-pack',
+        version: '1.0.0',
+        projectId: 'sample',
+        namespace: 'sample',
+        displayName: { defaultLocale: 'zh-CN', names: { 'zh-CN': '样例包', en: 'Sample Pack' } },
+      },
+    ])
+    const { a } = await room(localized)
+    await expect(success<PrivateRoomInfo>(a.socket, 'getCurrentPrivateRoom')).resolves.toMatchObject({
+      environment: { packages: [{ displayName: localized.descriptor.packages[0].displayName }] },
+    })
+  })
+
   it('isolates lobby transfers from battle signaling and rejects obsolete offers', async () => {
     const { room } = await fixture()
     const { a, b, created } = await room(undefined, true)

@@ -74,6 +74,7 @@ export async function acquireLocalContent(environmentId?: string) {
       environmentVersion: result.environmentVersion,
       gameplayRevision: result.gameplayRevision,
       draftRevision: result.draftRevision,
+      packages: result.packages,
       content: result.content,
       rules: result.rules,
       effectMarkRelations: result.content.effectMarkRelations,

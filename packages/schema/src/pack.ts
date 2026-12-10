@@ -3,6 +3,20 @@ import { z } from 'zod'
 const nonempty = z.string().min(1)
 const strings = z.array(nonempty)
 
+const packageNameLocale = z
+  .string()
+  .regex(/^[A-Za-z]{2,8}(?:-[A-Za-z0-9]{1,8})*$/)
+  .max(64)
+
+export const LocalizedPackageNameSchema = z
+  .strictObject({
+    defaultLocale: packageNameLocale,
+    names: z.record(packageNameLocale, z.string().trim().min(1).max(128)),
+  })
+  .refine(value => Object.keys(value.names).length <= 32 && Object.hasOwn(value.names, value.defaultLocale))
+
+export type LocalizedPackageName = z.output<typeof LocalizedPackageNameSchema>
+
 export const PackEngineSchema = z.literal('seer2-v2')
 
 export const PackDependencySchema = z.object({

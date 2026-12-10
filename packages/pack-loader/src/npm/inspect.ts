@@ -16,7 +16,13 @@ import {
   type WorkDraft,
 } from '../works/model'
 import { linkWorkRuleSets, verifyAssets } from '../works/compiler'
-import { PresentationManifestSchema, parseWithErrors, type PresentationManifest } from '@arcadia-eternity/schema'
+import {
+  LocalizedPackageNameSchema,
+  PresentationManifestSchema,
+  parseWithErrors,
+  type LocalizedPackageName,
+  type PresentationManifest,
+} from '@arcadia-eternity/schema'
 import { readEnvironmentRuleSets, sha256Hex } from '@arcadia-eternity/const'
 import { resolveNpmInvocation } from './runner'
 
@@ -40,6 +46,7 @@ export interface InstalledNpmPackage {
   location: string
   name: string
   version: string
+  displayName?: LocalizedPackageName
   integrity?: string
   /** Lockfile source: a registry or archive URL, or a Git URL with the locked commit. */
   resolved?: string
@@ -55,6 +62,7 @@ export interface InstalledNpmPackage {
 interface NpmContentMember {
   name: string
   version: string
+  displayName?: LocalizedPackageName
   projectId: string
   namespace: string
   direct: boolean
@@ -341,6 +349,8 @@ export async function inspectNpmProject(
       entry.manifest = manifest
       entry.draft = draft
     }
+    if ((entry.manifest || entry.officialHost) && pkg.arcadiaDisplayName !== undefined)
+      entry.displayName = parseWithErrors(LocalizedPackageNameSchema, pkg.arcadiaDisplayName)
     packages.push(entry)
   }
   const byLocation = new Map(packages.map(pkg => [pkg.location, pkg]))
@@ -353,6 +363,7 @@ export async function inspectNpmProject(
       return {
         name: pkg.name,
         version: pkg.version,
+        ...(pkg.displayName && { displayName: pkg.displayName }),
         projectId: pkg.manifest?.projectId ?? 'base',
         namespace: pkg.manifest?.namespace ?? 'base',
         ...(pkg.resolved && { resolved: pkg.resolved }),
@@ -380,7 +391,8 @@ export async function inspectNpmProject(
     }
   }
   const identity = packages.map(
-    ({ integrity: _integrity, resolved: _resolved, dependencyRanges: _ranges, ...pkg }) => pkg,
+    ({ integrity: _integrity, resolved: _resolved, dependencyRanges: _ranges, displayName: _displayName, ...pkg }) =>
+      pkg,
   )
   return freeze({
     format: 'arcadia.npm-installation',

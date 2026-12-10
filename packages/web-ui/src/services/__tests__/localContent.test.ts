@@ -24,6 +24,7 @@ it.each([false, true])(
       environmentVersion: entry.environmentVersion,
       gameplayRevision: entry.gameplayRevision,
       draftRevision: undefined,
+      packages: [],
       rules: { schemaVersion: 1 as const },
       content: { species: [], skills: [], marks: [] },
       resources: [],

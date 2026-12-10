@@ -1,7 +1,21 @@
-import type { MarkSchemaType, SkillSchemaType, SpeciesSchemaType, ContentPresentation } from '@arcadia-eternity/schema'
+import type {
+  MarkSchemaType,
+  SkillSchemaType,
+  SpeciesSchemaType,
+  ContentPresentation,
+  LocalizedPackageName,
+} from '@arcadia-eternity/schema'
 import type { NativeRuntimeIdentity } from './session'
 import type { PROTOCOL_VERSION } from './version'
 export type EnvironmentRules = import('@arcadia-eternity/const').EnvironmentRules
+
+export interface ContentPackageSummary {
+  name: string
+  version: string
+  projectId?: string
+  namespace?: string
+  displayName?: LocalizedPackageName
+}
 
 /** A fixed, player-owned recipe. The signaling server never acquires or executes its materials. */
 export interface PersonalEnvironmentReference {
@@ -30,7 +44,7 @@ export interface ServerEnvironmentDescriptor {
   /** Captured sandbox revision required before a client can acknowledge peer execution readiness. */
   peerRevision?: string
   runtime: NativeRuntimeIdentity
-  packages: { name: string; version: string; projectId: string; namespace: string }[]
+  packages: (ContentPackageSummary & { projectId: string; namespace: string })[]
   resourceRevision: string
   /** Identity of the captured gameplay materials and rules, independent of the publication binding. */
   gameplayRevision?: string

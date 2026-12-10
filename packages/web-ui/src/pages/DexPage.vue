@@ -6,8 +6,37 @@
         <h1 class="border-l-4 border-teal-700 pl-3 text-2xl font-bold tracking-tight sm:text-3xl">
           {{ i18next.t('dex.title', { ns: 'webui' }) }}
         </h1>
-        <DexNavigation v-model:activeTab="activeTab" />
+        <DexNavigation v-model:activeTab="activeTab" :counts="counts" />
       </header>
+
+      <div class="mb-4 flex flex-wrap items-end gap-3">
+        <div class="grid w-full gap-1 text-sm font-medium sm:w-64">
+          <span>{{ i18next.t('dex.environment', { ns: 'webui' }) }}</span>
+          <el-select
+            :model-value="selectedEnvironment || 'default'"
+            :aria-label="i18next.t('dex.environment', { ns: 'webui' })"
+            filterable
+            @change="selectEnvironment"
+          >
+            <el-option value="default" :label="i18next.t('dex.defaultEnvironment', { ns: 'webui' })" />
+            <el-option v-for="option in environments" :key="option.value" v-bind="option" />
+          </el-select>
+        </div>
+        <div v-if="activeTab !== 'typeChart'" class="grid w-full gap-1 text-sm font-medium sm:w-64">
+          <span>{{ i18next.t('dex.contentPackage', { ns: 'webui' }) }}</span>
+          <el-select
+            :model-value="selectedPackage || '*'"
+            :aria-label="i18next.t('dex.contentPackage', { ns: 'webui' })"
+            filterable
+            :disabled="loading || !!error"
+            @change="selectPackage"
+          >
+            <el-option value="*" :label="i18next.t('dex.allPackages', { ns: 'webui' })" />
+            <el-option v-if="selectedPackage && !packages.has(selectedPackage)" :value="selectedPackage" disabled />
+            <el-option v-for="[key, pkg] in packages" :key="key" :value="key" :label="packageLabel(key, pkg)" />
+          </el-select>
+        </div>
+      </div>
 
       <!-- 搜索和筛选 (非属性克制表时显示) -->
       <DexSearch
@@ -21,8 +50,13 @@
       <!-- 内容区域 -->
       <div class="mt-4 sm:mt-6 flex-1 min-h-0">
         <!-- 属性克制表 -->
-        <div v-if="gameDataStore.error" role="alert" class="py-8 text-red-800">{{ gameDataStore.error }}</div>
-        <div v-else-if="!gameDataStore.loaded" role="status" class="py-8 text-slate-600">加载中…</div>
+        <div v-if="error" class="py-8">
+          <p role="alert" class="mb-3 text-red-800">{{ error }}</p>
+          <el-button @click="retry">{{ i18next.t('dex.retry', { ns: 'webui' }) }}</el-button>
+        </div>
+        <div v-else-if="loading" role="status" class="py-8 text-slate-600">
+          {{ i18next.t('dex.loading', { ns: 'webui' }) }}
+        </div>
         <TypeChart v-else-if="activeTab === 'typeChart'" />
 
         <!-- 其他标签页的内容 -->
@@ -74,7 +108,7 @@
 </template>
 
 <script setup lang="ts">
-import { ref, computed, watch, onMounted } from 'vue'
+import { ref, computed, inject, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { useGameDataStore } from '@/stores/gameData'
 import { useTranslation } from 'i18next-vue'
@@ -83,11 +117,23 @@ import DexNavigation from '@/components/dex/DexNavigation.vue'
 import DexSearch from '@/components/dex/DexSearch.vue'
 import DexCard from '@/components/dex/DexCard.vue'
 import TypeChart from '@/components/dex/TypeChart.vue'
+import { dexEnvironmentKey } from '@/components/dex/dexEnvironment'
+import { contentIdNamespace } from '@/features/content/environmentPackagePreview'
+import { contentPackageName } from '@/i18n/contentPackage'
+import type { ContentPackageSummary } from '@arcadia-eternity/protocol'
 
 const { i18next } = useTranslation()
 const router = useRouter()
 const route = useRoute()
 const gameDataStore = useGameDataStore()
+const { environments, packages, loading, error, retry } = inject(dexEnvironmentKey)!
+const selectedEnvironment = computed(() => (typeof route.query.environment === 'string' ? route.query.environment : ''))
+const selectedPackage = computed(() => (typeof route.query.pack === 'string' ? route.query.pack : ''))
+
+function packageLabel(namespace: string, pkg: ContentPackageSummary) {
+  const name = contentPackageName(pkg, namespace)
+  return pkg.version ? `${name} · ${pkg.version}` : name
+}
 
 // 响应式数据
 type DexTab = 'species' | 'skills' | 'marks' | 'typeChart'
@@ -98,20 +144,30 @@ const selectedCategory = ref('all')
 const currentPage = ref(1)
 const pageSize = 20
 
-// 计算属性
-const allItems = computed(() => {
-  switch (activeTab.value) {
-    case 'species':
-      return Object.values(gameDataStore.species.byId).sort((a, b) => a.num - b.num)
-    case 'skills':
-      return Object.values(gameDataStore.skills.byId)
-    case 'marks':
-      return Object.values(gameDataStore.marks.byId)
-    case 'typeChart':
-      return [] // 属性克制表不需要列表项
-    default:
-      return []
+const packageItems = computed(() => {
+  function filter<T extends { id: string }>(items: Record<string, T>) {
+    if (loading.value || error.value) return []
+    const rows = Object.values(items)
+    return selectedPackage.value
+      ? rows.filter(row => (contentIdNamespace(row.id) || 'base') === selectedPackage.value)
+      : rows
   }
+  return {
+    species: filter(gameDataStore.species.byId),
+    skills: filter(gameDataStore.skills.byId),
+    marks: filter(gameDataStore.marks.byId),
+  }
+})
+const counts = computed(() => ({
+  species: packageItems.value.species.length,
+  skills: packageItems.value.skills.length,
+  marks: packageItems.value.marks.length,
+  typeChart: loading.value || error.value ? 0 : gameDataStore.elementCatalog.elements.length,
+}))
+const allItems = computed(() => {
+  if (activeTab.value === 'typeChart') return []
+  if (activeTab.value === 'species') return [...packageItems.value.species].sort((a, b) => a.num - b.num)
+  return packageItems.value[activeTab.value]
 })
 
 const filteredItems = computed(() => {
@@ -174,38 +230,43 @@ function getItemName(item: DexItem): string {
   }
 }
 
+function indexQuery() {
+  return {
+    environment: selectedEnvironment.value || undefined,
+    pack: selectedPackage.value || undefined,
+    tab: activeTab.value,
+    q: searchQuery.value || undefined,
+    element: selectedElement.value === 'all' ? undefined : selectedElement.value,
+    category: selectedCategory.value === 'all' ? undefined : selectedCategory.value,
+    page: currentPage.value > 1 ? currentPage.value : undefined,
+  }
+}
+
+function selectEnvironment(environment: string) {
+  void router.replace({
+    name: 'Dex',
+    query: {
+      ...indexQuery(),
+      environment: environment === 'default' ? undefined : environment,
+      pack: undefined,
+      page: undefined,
+    },
+  })
+}
+
+function selectPackage(pack: string) {
+  void router.replace({
+    name: 'Dex',
+    query: { ...indexQuery(), pack: pack === '*' ? undefined : pack, page: undefined },
+  })
+}
+
 async function handleItemClick(item: DexItem) {
-  if (activeTab.value === 'typeChart') {
-    // 属性克制表直接跳转到专门页面
-    router.push({ name: 'TypeChart' })
-    return
-  }
-
-  // 正确的路由名称映射
-  const routeNameMap: Record<string, string> = {
-    species: 'SpeciesDetail',
-    skills: 'SkillDetail',
-    marks: 'MarkDetail',
-  }
-
-  const routeName = routeNameMap[activeTab.value]
-  if (routeName) {
-    await router.replace({
-      name: 'Dex',
-      query: {
-        tab: activeTab.value,
-        q: searchQuery.value || undefined,
-        element: selectedElement.value === 'all' ? undefined : selectedElement.value,
-        category: selectedCategory.value === 'all' ? undefined : selectedCategory.value,
-        page: currentPage.value > 1 ? currentPage.value : undefined,
-      },
-    })
-    await router.push({
-      name: routeName,
-      params: { id: item.id },
-      state: { dexIndex: route.fullPath },
-    })
-  }
+  if (activeTab.value === 'typeChart') return
+  const name = { species: 'SpeciesDetail', skills: 'SkillDetail', marks: 'MarkDetail' }[activeTab.value]
+  const query = indexQuery()
+  await router.replace({ name: 'Dex', query })
+  await router.push({ name, params: { id: item.id }, query })
 }
 
 // 监听标签切换，重置分页
@@ -245,19 +306,12 @@ watch(
 )
 
 watch(
-  [currentPage, totalPages, () => gameDataStore.loaded],
-  ([page, pages, loaded]) => {
-    if (loaded && page > Math.max(1, pages)) currentPage.value = Math.max(1, pages)
+  [currentPage, totalPages, loading, error],
+  ([page, pages, busy, failed]) => {
+    if (!busy && !failed && page > Math.max(1, pages)) currentPage.value = Math.max(1, pages)
   },
   { immediate: true },
 )
-
-// 初始化
-onMounted(async () => {
-  if (!gameDataStore.loaded) {
-    await gameDataStore.initialize()
-  }
-})
 </script>
 
 <style scoped>

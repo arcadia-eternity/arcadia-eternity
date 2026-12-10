@@ -195,7 +195,12 @@ it('serves approved npm environments to code-free clients and pins rooms across 
     app.environments.selectDefault(second.id)
     const officialLease = app.environments.acquire(undefined, true)
     expect(officialLease.descriptor.packages).toEqual([
-      expect.objectContaining({ name: '@arcadia-eternity/data-pack-base', projectId: 'base', namespace: 'base' }),
+      expect.objectContaining({
+        name: '@arcadia-eternity/data-pack-base',
+        projectId: 'base',
+        namespace: 'base',
+        displayName: { defaultLocale: 'zh-CN', names: { 'zh-CN': '基础包', en: 'Base Pack' } },
+      }),
     ])
     await expect(app.environments.retire(officialLease.descriptor.id)).rejects.toThrow('DEFAULT_ENVIRONMENT_REQUIRED')
     await officialLease.release()

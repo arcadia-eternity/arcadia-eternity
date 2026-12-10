@@ -47,7 +47,7 @@ export interface ArcadiaDesktopApi {
   refreshOfficialEnvironments?: () => Promise<void>
   prepareLocalContent?: (environmentId?: string) => Promise<{
     skins?: import('../services/skins').ResolvedSkinMaterial[]
-    packages?: { name: string; version: string }[]
+    packages?: import('@arcadia-eternity/protocol').ServerEnvironmentDescriptor['packages']
     environmentVersion?: string
     gameplayRevision?: string
     environmentId?: string

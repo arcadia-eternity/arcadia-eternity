@@ -30,6 +30,10 @@ SDK API 兼容版本由 `arcadia.sdkApi` 声明，当前为 `6`。API 版本表�
   "version": "1.0.0",
   "type": "module",
   "files": ["dist", "assets"],
+  "arcadiaDisplayName": {
+    "defaultLocale": "zh-CN",
+    "names": { "zh-CN": "迟缓内容包", "en": "Slow Content Pack" }
+  },
   "arcadia": {
     "formatVersion": 1,
     "projectId": "my-slow-pack",
@@ -44,6 +48,8 @@ SDK API 兼容版本由 `arcadia.sdkApi` 声明，当前为 `6`。API 版本表�
 ```
 
 `package.json` above is the authoring manifest. `arcadia-content pack` reads it, compiles effects, and publishes a separate staged manifest: `effectSources` and `effects` are removed, `effectArtifact` remains, and `files` is reduced to `package.json`, `dist/**`, referenced media, and license/readme metadata. Authoring `data/`, `locales/`, `src/`, tests, and configuration files are never copied into the npm archive. Keep YAML and TypeScript in the source project; distribute only compiled artifacts.
+
+`arcadiaDisplayName` 是可选的发行包名称。图鉴和队伍编辑器按当前语言选择译名，再回退到语言主标签和 `defaultLocale`。历史包使用 npm 包名。`defaultLocale` 必须在 `names` 中声明，包名只接受纯文本。
 
 `content.json` 使用现有草稿数据结构；可以仅提供 `data` 和 `assets`，项目身份由元信息补齐，也可以显式保存完整草稿。显式身份必须匹配包声明。被内容引用的代码效果由宿主生成内部行为定义，作者无需再写效果元数据或参数 Schema。对象中的引用继续使用 `$ref { projectId, kind, id }`，官方内容直接使用其现有 ID。
 

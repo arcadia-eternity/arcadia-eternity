@@ -13,6 +13,8 @@ import ElementIcon from '../battle/ElementIcon.vue'
 import ResourceImage from '../ResourceImage.vue'
 import { resolveSpeciesPortraitUrl } from '@/utils/resourceResolver'
 import { gameplayName } from '@/i18n/environment'
+import { contentPackageName } from '@/i18n/contentPackage'
+import { contentIdNamespace, contentPackageNamespace } from '@/features/content/environmentPackagePreview'
 const props = defineProps<{ current?: string; full: boolean }>()
 defineEmits<{ add: [id: string]; replace: [id: string] }>()
 const data = useGameDataStore()
@@ -25,25 +27,36 @@ const search = ref(''),
 function title(id: string, ns: string | string[] = 'species') {
   return i18next.t(id + '.name', { ns, nsSeparator: false, defaultValue: id })
 }
+const packageLabels = computed(
+  () =>
+    new Map(
+      (data.packages ?? []).flatMap(pkg => {
+        const namespace = contentPackageNamespace(pkg)
+        return namespace === undefined ? [] : [[namespace || 'base', contentPackageName(pkg, namespace)] as const]
+      }),
+    ),
+)
 const entries = computed(() =>
   data.teamSpeciesList.map(species => {
     const { id, num, baseStats } = species
     const name = title(id)
-    const source = id.includes(':') ? id.split(':')[0] : 'base'
+    const source = contentIdNamespace(id) || 'base'
+    const sourceName = packageLabels.value.get(source) ?? source
     const total = Object.values(baseStats).reduce((a, b) => a + b, 0)
     return {
       id,
       num,
       name,
       source,
+      sourceName,
       species,
       total,
-      query: [name, id, num, source].join(' ').toLowerCase(),
+      query: [name, id, num, source, sourceName].join(' ').toLowerCase(),
       disabled: !allowsTeamContent(data.rules, 'species', id),
     }
   }),
 )
-const packages = computed(() => [...new Set(entries.value.map(row => row.source))])
+const packages = computed(() => new Map(entries.value.map(row => [row.source, row.sourceName])))
 const elements = computed(() => [...new Set(entries.value.map(row => row.species.element))])
 const results = computed(() => {
   const term = search.value.trim().toLowerCase()
@@ -103,7 +116,7 @@ const moves = computed(() => {
     <div class="filters">
       <select v-model="pack" aria-label="内容包">
         <option value="">全部包</option>
-        <option v-for="item in packages" :key="item" :value="item">{{ item === 'base' ? '基础包' : item }}</option>
+        <option v-for="[id, name] in packages" :key="id" :value="id">{{ name }}</option>
       </select>
       <select v-model="element" aria-label="属性">
         <option value="">全属性</option>
@@ -123,7 +136,7 @@ const moves = computed(() => {
             <PetIcon :species="row.species" :id="row.num" class="size-10 shrink-0" />
             <span
               ><b>{{ row.name }}</b
-              ><small>#{{ row.num }} · {{ row.source === 'base' ? '基础包' : row.source }}</small></span
+              ><small>#{{ row.num }} · {{ row.sourceName }}</small></span
             >
             <ElementIcon :element="row.species.element" class="size-5 shrink-0" />
           </button>

@@ -140,6 +140,7 @@ beforeAll(async () => {
       files: ['content.json', 'effects.js', 'install.cjs'],
       dependencies: { 'arcadia-test-library': `file:${library}` },
       scripts: { install: 'node install.cjs' },
+      arcadiaDisplayName: { defaultLocale: 'zh-CN', names: { 'zh-CN': '迟缓包', en: 'Slow Pack' } },
       arcadia: {
         formatVersion: 1,
         projectId: 'slow-pack',
@@ -270,6 +271,10 @@ it('installs standard tarballs without lifecycle execution and inspects without 
   const installation = await inspectNpmProject(environment)
   expect(installation.packages.map(pkg => pkg.name).sort()).toEqual(['@arcadia-test/slow', 'arcadia-test-library'])
   expect(installation.packages.every(pkg => pkg.integrity?.startsWith('sha512-'))).toBe(true)
+  expect(installation.members[0].displayName).toEqual({
+    defaultLocale: 'zh-CN',
+    names: { 'zh-CN': '迟缓包', en: 'Slow Pack' },
+  })
   expect(process.env.ARCADIA_NPM_TEST_LOADED).toBeUndefined()
   await expect(readFile(join(environment, 'node_modules/@arcadia-test/slow/lifecycle-ran'))).rejects.toThrow()
   expect(installation.packages.every(pkg => !('filesDigest' in pkg))).toBe(true)

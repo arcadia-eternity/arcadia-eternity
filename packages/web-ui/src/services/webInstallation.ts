@@ -26,7 +26,11 @@ import {
   gameplayRevision,
   mapPresentationResources,
 } from '@arcadia-eternity/pack-loader/native'
-import { PresentationManifestSchema, verifyPresentationFile } from '@arcadia-eternity/schema'
+import {
+  LocalizedPackageNameSchema,
+  PresentationManifestSchema,
+  verifyPresentationFile,
+} from '@arcadia-eternity/schema'
 import { fetchRegistryArchive, unpackPackageArchive } from '@/features/workshop/packageArchive'
 import { readSkinPackage } from '@/features/workshop/skinMaterial'
 import { validateEnvironmentContent } from './serverContentValidation'
@@ -125,6 +129,7 @@ async function prepare(release: Release, previous?: Installed) {
     throw Error('基础包版本与环境清单不符')
   checkArcadiaVersion(pkg.name, pkg.engines)
   const { arcadia } = pkg
+  const displayName = LocalizedPackageNameSchema.optional().parse(pkg.arcadiaDisplayName)
   const authoring: {
     build: EnvironmentBuildIdentity
     effectIds: string[]
@@ -207,7 +212,7 @@ async function prepare(release: Release, previous?: Installed) {
     coreBuildId: assembled.build.coreBuildId,
     registryBuildId: assembled.build.registryBuildId,
   }
-  const packages = [{ name: baseName, version: release.version, namespace: '' }]
+  const packages = [{ name: baseName, version: release.version, namespace: '', ...(displayName && { displayName }) }]
   const rules = { schemaVersion: 2 as const }
   const revision = await gameplayRevision(runtimeIdentity, assembled.sandbox.revision, rules)
   const catalog: PreparedCatalog = {
@@ -258,7 +263,7 @@ async function prepare(release: Release, previous?: Installed) {
     skin,
     catalog,
     runtime: assembled.sandbox,
-    hostPackage: { ...entry, presentation },
+    hostPackage: { ...entry, presentation, ...(displayName && { displayName }) },
     authoring: { ...authoring, build: assembled.build },
   }
 }

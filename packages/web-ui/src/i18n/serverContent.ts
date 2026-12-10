@@ -7,7 +7,8 @@ const text = shallowRef(new Map<string, string>())
 const activeContent = shallowRef<ServerEnvironmentContent | null>(null)
 const remoteContent = shallowRef(false)
 export const isRemoteContentActive = () => remoteContent.value
-const contentNamespaces = new Set(['species', 'skill', 'mark', 'mark_ability', 'mark_emblem', 'mark_global'])
+const markNamespaces = ['mark', 'mark_ability', 'mark_emblem', 'mark_global']
+const contentNamespaces = new Set(['species', 'skill', ...markNamespaces])
 export const contentLanguage = shallowRef(i18next.language || 'zh-CN')
 i18next.on('languageChanged', language => {
   contentLanguage.value = language
@@ -39,8 +40,11 @@ export function environmentLocaleText(
 ): string | undefined {
   const locales = activeContent.value?.locales
   const languages = [...new Set([language, language.split('-')[0], locales?.defaultLocale ?? 'zh-CN'])]
+  const namespaces = markNamespaces.includes(namespace)
+    ? [namespace, ...markNamespaces.filter(ns => ns !== namespace)]
+    : [namespace]
   for (const locale of languages) {
-    for (const ns of namespace === 'mark' ? ['mark', 'mark_ability', 'mark_emblem', 'mark_global'] : [namespace]) {
+    for (const ns of namespaces) {
       const entry = locales?.bundles[locale]?.[ns]?.[id]
       if (entry && typeof entry === 'object' && typeof Reflect.get(entry, field) === 'string')
         return Reflect.get(entry, field)
