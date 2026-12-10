@@ -28,4 +28,23 @@ describe('officialAssetUrl', () => {
     expect(officialAssetUrl('blob:https://example.test/custom')).toBe('blob:https://example.test/custom')
     expect(officialAssetUrl('/assets/custom.png')).toBe('/assets/custom.png')
   })
+
+  it('mirrors the pinned official resource revision in its own static directory', () => {
+    vi.stubEnv('VITE_STATIC_MODE', '1')
+    vi.stubEnv('BASE_URL', './')
+    vi.stubGlobal('document', { baseURI: 'https://example.test/game/#/battle' })
+    const revision = 'cbb11821d06a780a2d55fb12c6155bc8a7155a50'
+    const source = `https://cdn.jsdelivr.net/gh/arcadia-eternity/seer2-resource@${revision}/png/markImage/3465.png`
+    expect(officialAssetUrl(source)).toBe(
+      `https://example.test/game/official-assets/resource/revisions/${revision}/png/markImage/3465.png`,
+    )
+    for (const url of [
+      source.replace(revision, 'main'),
+      source.replace('arcadia-eternity/', 'creator/'),
+      `${source}?version=2`,
+      source.replace('png/markImage/', 'png/../'),
+    ]) {
+      expect(officialAssetUrl(url)).toBe(url)
+    }
+  })
 })

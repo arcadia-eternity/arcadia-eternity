@@ -4,6 +4,10 @@ const mirrors = [
   ['https://seer2-resource.yuuinih.com/', 'resource/'],
   ['https://seer2-pet-resource.yuuinih.com/', 'pet/'],
   [
+    'https://cdn.jsdelivr.net/gh/arcadia-eternity/seer2-resource@cbb11821d06a780a2d55fb12c6155bc8a7155a50/',
+    'resource/revisions/cbb11821d06a780a2d55fb12c6155bc8a7155a50/',
+  ],
+  [
     'https://fastly.jsdelivr.net/gh/hex3f/Reseer@29bf4ac9db970cec3e98cd1a64f233600c1ad162/gameres/root/resource/fightResource/pet/swf/',
     'seer1/swf/',
   ],
