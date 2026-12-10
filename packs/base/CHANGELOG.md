@@ -1,5 +1,13 @@
 # Changelog
 
+## [6.6.2](https://github.com/arcadia-eternity/arcadia-eternity/compare/data-pack-base-v6.6.1...data-pack-base-v6.6.2) (2026-12-10)
+
+
+### 🐛 Bug Fixes
+
+* complete mark descriptions and reuse the accuracy boost mark ([182e071](https://github.com/arcadia-eternity/arcadia-eternity/commit/182e071ae080f8679041d868a8aed86996c6c5a4))
+* use the Seer 2 resource host for the ice fang mark ([debf4fe](https://github.com/arcadia-eternity/arcadia-eternity/commit/debf4fe25e4ef66490c80067ab5d65004fb499a0))
+
 ## [6.6.1](https://github.com/arcadia-eternity/arcadia-eternity/compare/data-pack-base-v6.6.0...data-pack-base-v6.6.1) (2026-12-10)
 
 
