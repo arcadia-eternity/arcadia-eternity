@@ -54,6 +54,13 @@ async function success<T = unknown>(socket: Socket, event: string, data?: unknow
   expect(result.status, JSON.stringify(result)).toBe('SUCCESS')
   return (result as { data: T }).data
 }
+async function startedMatch(socket: Socket) {
+  let room: PrivateRoomInfo
+  await expect
+    .poll(async () => (room = await success<PrivateRoomInfo>(socket, 'getCurrentPrivateRoom')), { timeout: 30000 })
+    .toMatchObject({ matchmaking: true, status: 'started' })
+  return room!
+}
 const team = input.teams[1].team.map(({ maxHp: _maxHp, ...pet }) => ({
   ...pet,
   skills: ['skill_paida', 'skill_shuipao'],
@@ -68,7 +75,7 @@ it('automatically pairs two guests into a playable authoritative battle and supp
   await success(a.socket, 'joinMatchmaking', request())
   expect(await success(a.socket, 'getServerState')).toMatchObject({ matchmakingQueue: 1 })
   await success(b.socket, 'joinMatchmaking', request())
-  const room = await success<PrivateRoomInfo>(a.socket, 'getCurrentPrivateRoom')
+  const room = await startedMatch(a.socket)
   expect(room).toMatchObject({ matchmaking: true, status: 'started', config: { battleMode: 'server' } })
   expect(room.players.map(player => player.playerId)).toEqual([a.session.seatId, b.session.seatId])
   expect(room.players[1].team).toBeUndefined()
@@ -96,7 +103,7 @@ it('automatically pairs two guests into a playable authoritative battle and supp
   await success(a.socket, 'leavePrivateRoom')
   await success(a.socket, 'joinMatchmaking', request())
   await success(b.socket, 'joinMatchmaking', request())
-  expect((await success<PrivateRoomInfo>(b.socket, 'getCurrentPrivateRoom')).battleRoomId).not.toBe(room.battleRoomId)
+  expect((await startedMatch(b.socket)).battleRoomId).not.toBe(room.battleRoomId)
   expect(app.rooms.size).toBe(1)
 }, 60000)
 
@@ -187,7 +194,7 @@ it('allows a trusted namespace/rule policy to reconsider players after waiting w
     .toMatchObject({ status: 'started' })
 }, 40000)
 
-it('never publishes a canceled pair when an asynchronous trusted selector finishes late', async () => {
+it('acknowledges admission before pairing and never publishes a pair canceled during selection', async () => {
   let finish!: (pair: readonly [string, string]) => void
   const { app, user } = await boot({
     cleanupIntervalMs: 10000,
@@ -200,11 +207,15 @@ it('never publishes a canceled pair when an asynchronous trusted selector finish
   })
   const [a, b] = await Promise.all([user(), user()])
   await success(a.socket, 'joinMatchmaking', request())
-  const joining = ack(b.socket, 'joinMatchmaking', request())
+  let admission: Reply | Error | undefined
+  const recordAdmission = (reply: Reply | Error) => {
+    admission = reply
+  }
+  void ack(b.socket, 'joinMatchmaking', request()).then(recordAdmission, recordAdmission)
   await expect.poll(() => typeof finish).toBe('function')
+  await expect.poll(() => admission, { timeout: 1500 }).toEqual({ status: 'SUCCESS', data: { status: 'QUEUED' } })
   await success(a.socket, 'cancelMatchmaking')
   finish([a.session.seatId, b.session.seatId])
-  await joining
   expect(app.rooms.size).toBe(0)
   expect(await success(b.socket, 'getServerState')).toMatchObject({ matchmakingQueue: 1 })
 }, 20000)
@@ -214,11 +225,14 @@ it('rolls back both queue seats when room capacity is exhausted and allows a ret
   const [owner, a, b] = await Promise.all([user(), user(), user()])
   await success(owner.socket, 'createPrivateRoom', { config: {} })
   await success(a.socket, 'joinMatchmaking', request())
-  expect(await ack(b.socket, 'joinMatchmaking', request())).toMatchObject({ status: 'ERROR', code: 'ROOM_CAPACITY' })
+  const rejected = [a, b].map(({ socket }) => new Promise(resolve => socket.once('matchmakingError', resolve)))
+  await success(b.socket, 'joinMatchmaking', request())
+  expect(await Promise.all(rejected)).toEqual(Array(2).fill({ status: 'ERROR', code: 'ROOM_CAPACITY' }))
   expect(await success(a.socket, 'getServerState')).toMatchObject({ matchmakingQueue: 0, rooms: 1, playersInRooms: 1 })
   await success(owner.socket, 'leavePrivateRoom')
   await success(a.socket, 'joinMatchmaking', request())
   await success(b.socket, 'joinMatchmaking', request())
+  await startedMatch(b.socket)
   expect(app.rooms.size).toBe(1)
 }, 20000)
 
@@ -305,11 +319,13 @@ it('bounds a stuck rating policy and recovers on a later admission', async () =>
   })
   const [a, b, c] = await Promise.all([user(), user(), user()])
   await success(a.socket, 'joinMatchmaking', request())
-  expect(await ack(b.socket, 'joinMatchmaking', request())).toMatchObject({
+  const rejected = new Promise(resolve => b.socket.once('matchmakingError', resolve))
+  await success(b.socket, 'joinMatchmaking', request())
+  expect(await rejected).toMatchObject({
     status: 'ERROR',
     code: 'MATCHMAKING_POLICY_TIMEOUT',
   })
   expect(signal?.aborted).toBe(true)
   await success(c.socket, 'joinMatchmaking', request())
-  expect(await success(c.socket, 'getCurrentPrivateRoom')).toMatchObject({ status: 'started' })
+  await startedMatch(c.socket)
 }, 20000)

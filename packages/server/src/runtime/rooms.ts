@@ -119,7 +119,6 @@ type WaitingPlayer = {
   environment?: EnvironmentLease
   team?: Member['team']
   pairing: boolean
-  failure?: string
   joinedAt: number
 }
 type Room = {
@@ -932,10 +931,18 @@ export class RoomRegistry {
         object(input.playerSchema ?? input).team,
       )
       if (!this.queued(player)) fail('MATCHMAKING_CANCELED')
-      const pending = this.matching.catch(() => undefined).then(() => this.pairWaitingPlayers())
-      this.matching = pending
-      await pending
-      if (player.failure) fail(player.failure)
+      // Acknowledge the queue before pairing can wait for a battle worker.
+      this.matching = this.matching
+        .catch(() => undefined)
+        .then(() => this.pairWaitingPlayers())
+        .catch(async error => {
+          if (this.matchmaking.get(session.seatId) !== player) return
+          const cancellation = this.cancelQueued(session.seatId)
+          const code = error instanceof RoomError || error instanceof EnvironmentError ? error.code : 'INVALID_REQUEST'
+          this.emitSeat(session.seatId, 'matchmakingError', { status: 'ERROR', code })
+          await cancellation
+        })
+      void this.matching.catch(() => undefined)
       return { status: 'QUEUED' }
     } catch (error) {
       if (this.matchmaking.get(session.seatId) === player) await this.cancelQueued(session.seatId)
@@ -1065,7 +1072,6 @@ export class RoomRegistry {
         for (const player of pair) {
           if (this.matchmaking.get(player.session.seatId) !== player) continue
           this.matchmaking.delete(player.session.seatId)
-          player.failure = code
           this.emitSeat(player.session.seatId, 'matchmakingError', { status: 'ERROR', code })
         }
       } finally {
