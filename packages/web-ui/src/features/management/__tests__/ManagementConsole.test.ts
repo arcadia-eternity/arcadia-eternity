@@ -5,6 +5,7 @@ import LocalEnvironmentPage from '@/features/content/LocalEnvironmentPage.vue'
 import { useLocalServerStore } from '@/stores/localServer'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { flushPromises, mount, RouterLinkStub, type VueWrapper } from '@vue/test-utils'
+import { reactive } from 'vue'
 import ManagementEnvironments from '../ManagementEnvironments.vue'
 import ManagementPermissions from '../ManagementPermissions.vue'
 import ServerEnvironmentPanel from '@/features/content/ServerEnvironmentPanel.vue'
@@ -14,8 +15,13 @@ import type { ManagedEnvironment, ManagedEnvironmentInstallation } from '@/types
 
 vi.mock('@/bootstrap/deployment', () => ({ getBackendOrigin: () => 'https://paired.example' }))
 vi.mock('@/stores/auth', () => ({
-  useAuthStore: () => ({ session: null, serverUrl: 'https://paired.example', isAccount: false }),
+  useAuthStore: () => authStore,
 }))
+const authStore = reactive({
+  session: null as { token: string } | null,
+  serverUrl: 'https://paired.example',
+  isAccount: false,
+})
 
 const pages: VueWrapper[] = []
 const button = (page: VueWrapper, text: string) =>
@@ -121,13 +127,51 @@ async function openEnvironment(request = bridge()) {
   await flushPromises()
   return { page, request }
 }
-beforeEach(() => vi.stubGlobal('arcadiaDesktop', undefined))
+beforeEach(() => {
+  authStore.session = null
+  authStore.isAccount = false
+  vi.stubGlobal('arcadiaDesktop', undefined)
+})
 afterEach(() => {
   pages.splice(0).forEach(page => page.unmount())
   vi.unstubAllGlobals()
 })
 
 describe('shared management console', () => {
+  it('uses the player account when its proof arrives during anonymous management initialization', async () => {
+    const denied = () =>
+      new Response(JSON.stringify({ error: { code: 'MANAGEMENT_UNAUTHENTICATED' } }), { status: 401 })
+    let finishDeviceCheck!: (result: Response) => void
+    const deviceCheck = new Promise<Response>(resolve => {
+      finishDeviceCheck = resolve
+    })
+    let authenticated = false
+    const fetchMock = vi.fn(async (url: string, options: RequestInit) => {
+      const path = url.replace('https://paired.example/api/management/v1', '')
+      if (path === '/session/refresh') return deviceCheck
+      if (path === '/session/account') {
+        expect(options.headers).toHaveProperty('Authorization', 'Bearer player-proof')
+        authenticated = true
+        return Response.json(response('/session', 'remote'))
+      }
+      if (path === '/session' && !authenticated) return denied()
+      return Response.json(response(path, 'remote', !authenticated))
+    })
+    vi.stubGlobal('fetch', fetchMock)
+    const page = mount(ManagementConsole, { global: { stubs: { RouterLink: RouterLinkStub } } })
+    pages.push(page)
+    await flushPromises()
+    expect(fetchMock.mock.calls.map(([url]) => url)).toContain(
+      'https://paired.example/api/management/v1/session/refresh',
+    )
+    authStore.isAccount = true
+    authStore.session = { token: 'player-proof' }
+    await flushPromises()
+    finishDeviceCheck(denied())
+    await flushPromises()
+    expect(page.text()).toContain('服务器 remote')
+  })
+
   it.each([
     ['package', false],
     ['package', true],
@@ -707,12 +751,22 @@ describe('shared management console', () => {
       fetchMock.mock.calls.every(([url]) => String(url).startsWith('https://paired.example/api/management/v1/')),
     ).toBe(true)
   })
-  it('returns to public browsing after remote authority expires without touching the desktop bridge', async () => {
+  it('keeps an open environment draft through renewal and returns to public browsing when renewal fails', async () => {
     let expired = false
+    let finishRenewal!: () => void
+    const renewal = new Promise<void>(resolve => {
+      finishRenewal = resolve
+    })
+    let renewable = true
     const local = bridge()
     vi.stubGlobal('arcadiaDesktop', { managementRequest: local })
     const fetchMock = vi.fn(async (url: string | URL | Request) => {
       const path = String(url).replace('https://paired.example/api/management/v1', '')
+      if (expired && renewable && path === '/session/refresh') {
+        await renewal
+        expired = false
+        return Response.json(response('/session', 'remote'))
+      }
       if (expired)
         return new Response(JSON.stringify({ error: { code: 'MANAGEMENT_UNAUTHENTICATED', message: '登录已过期' } }), {
           status: 401,
@@ -735,7 +789,19 @@ describe('shared management console', () => {
     pages.push(page)
     await flushPromises()
     expect(page.text()).toContain('好友环境 remote')
-    expect(button(page, '编辑')).toBeDefined()
+    await button(page, '编辑').trigger('click')
+    await page.get('form.environment-editor').findAll('input')[0]!.setValue('未保存的环境名称')
+    expired = true
+    await button(page, '刷新').trigger('click')
+    await flushPromises()
+    const draftDuringRenewal = page.find<HTMLInputElement>('form.environment-editor input')
+    const nameDuringRenewal = draftDuringRenewal.exists() ? draftDuringRenewal.element.value : undefined
+    finishRenewal()
+    await flushPromises()
+    expect(nameDuringRenewal).toBe('未保存的环境名称')
+    expect(page.get<HTMLInputElement>('form.environment-editor input').element.value).toBe('未保存的环境名称')
+
+    renewable = false
     expired = true
     await button(page, '刷新').trigger('click')
     await flushPromises()

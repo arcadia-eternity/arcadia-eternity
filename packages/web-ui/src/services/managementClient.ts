@@ -266,12 +266,14 @@ function client(
   transport: (request: ManagementIpcRequest, signal?: AbortSignal) => Promise<ManagementIpcResponse>,
 ): ManagementClient {
   let csrf: string | undefined
+  let csrfVersion = 0
   return Object.freeze({
     context,
     setCsrfToken(token?: string) {
       if (token !== undefined && (typeof token !== 'string' || token.length > 4096 || /[\r\n]/.test(token)))
         invalid('管理会话验证信息无效')
       csrf = token || undefined
+      csrfVersion++
     },
     async request<T>(method: ManagementMethod, path: string, options: ManagementRequestOptions = {}): Promise<T> {
       if (options.signal?.aborted) throw abortReason(options.signal)
@@ -291,6 +293,7 @@ function client(
         body: snapshotBody(options.body, requestLimit(method, requestPath)),
         headers: headersFor(method, options, csrf),
       }
+      const requestCsrfVersion = csrfVersion
       let response: ManagementIpcResponse
       try {
         response = await abortable(transport(request, options.signal), options.signal)
@@ -302,7 +305,7 @@ function client(
       if (!Number.isInteger(response.status) || response.status < 100 || response.status > 599)
         throw new ManagementError('INVALID_RESPONSE', '管理服务器响应状态无效')
       if (response.status < 200 || response.status >= 300) {
-        if (response.status === 401) csrf = undefined
+        if (response.status === 401 && requestCsrfVersion === csrfVersion) csrf = undefined
         throw responseError(response.status, response.body)
       }
       if (

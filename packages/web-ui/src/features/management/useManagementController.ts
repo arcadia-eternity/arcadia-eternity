@@ -33,8 +33,11 @@ export function useManagementController(
   emit: (event: 'navigate', value: { target: 'local' | 'server'; tab: ManagementTab }) => void,
   connected: () => boolean = () => true,
 ) {
-  const state = useManagementConsole(props.scope)
   const auth = useAuthStore()
+  function readAccountProof(endpoint: string) {
+    return auth.isAccount && auth.serverUrl === endpoint ? auth.session?.token : undefined
+  }
+  const state = useManagementConsole(props.scope, readAccountProof)
   const {
     client,
     capabilities,
@@ -234,7 +237,7 @@ export function useManagementController(
           }),
         )
       }
-      await state.restoreSession(accountLoginAvailable.value ? auth.session?.token : undefined)
+      await state.restoreSession()
       if (generation !== targetGeneration || disposed) return
       if (loginRequired.value && client.value) {
         try {
@@ -297,11 +300,11 @@ export function useManagementController(
     }
   }
   watch(
-    () => auth.session?.token,
+    () => (accountLoginAvailable.value && client.value ? readAccountProof(client.value.context.endpoint) : undefined),
     async token => {
-      if (!token || !loginRequired.value || !accountLoginAvailable.value) return
-      await state.restoreSession(token)
-      if (!disposed) await state.refresh()
+      if (!token || !loginRequired.value || busy.value || disposed) return
+      const generation = targetGeneration
+      if ((await state.restoreSession()) && generation === targetGeneration) await state.refresh()
     },
   )
   watch(

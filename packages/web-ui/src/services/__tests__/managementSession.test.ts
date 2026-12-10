@@ -15,9 +15,8 @@ const unauthenticated = () => {
 describe('automatic management entry', () => {
   it('restores a valid session without asking for another account login', async () => {
     const current = client('https://restore.test', async () => session)
-    await restoreManagementSession(current, 'player')
+    await expect(restoreManagementSession(current, () => 'player')).resolves.toEqual(session)
     expect(current.request).toHaveBeenCalledExactlyOnceWith('GET', '/session')
-    expect(current.setCsrfToken).toHaveBeenCalledWith('csrf')
   })
   it('deduplicates remembered-device rotation for navigation and panel', async () => {
     const current = client('https://remember.test', async (_method, path) =>
@@ -32,12 +31,12 @@ describe('automatic management entry', () => {
     const current = client(endpoint, async (_method, path) =>
       path === '/session/account' ? session : unauthenticated(),
     )
-    await restoreManagementSession(current, 'player')
+    await restoreManagementSession(current, () => 'player')
     expect(current.request).toHaveBeenLastCalledWith('POST', '/session/account', { accountProof: 'player', body: {} })
     suppressManagementAccount(endpoint)
-    await expect(restoreManagementSession(current, 'player')).rejects.toMatchObject({ status: 401 })
+    await expect(restoreManagementSession(current, () => 'player')).rejects.toMatchObject({ status: 401 })
     allowManagementAccount(endpoint)
-    await expect(restoreManagementSession(current, 'player')).resolves.toEqual(session)
+    await expect(restoreManagementSession(current, () => 'player')).resolves.toEqual(session)
   })
   it('uses an account proof that arrives while an anonymous restore is pending', async () => {
     let release!: () => void
@@ -50,7 +49,7 @@ describe('automatic management entry', () => {
       return unauthenticated()
     })
     const anonymous = restoreManagementSession(current).catch(error => error)
-    const account = restoreManagementSession(current, 'new-player')
+    const account = restoreManagementSession(current, () => 'new-player')
     release()
     expect(await anonymous).toMatchObject({ status: 401 })
     await expect(account).resolves.toEqual(session)
@@ -61,7 +60,7 @@ describe('automatic management entry', () => {
     const current = client('https://failure.test', async () => {
       throw new ManagementError('OFFLINE', 'offline', 503)
     })
-    await expect(restoreManagementSession(current, 'player')).rejects.toMatchObject({ status: 503 })
+    await expect(restoreManagementSession(current, () => 'player')).rejects.toMatchObject({ status: 503 })
     expect(current.request).toHaveBeenCalledTimes(1)
   })
 })

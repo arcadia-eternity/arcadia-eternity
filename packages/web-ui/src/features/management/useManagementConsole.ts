@@ -53,7 +53,10 @@ export function serverBackupDownload(operation: ManagementOperation) {
 }
 
 /** Each async operation captures a client; results cannot cross a management target switch. */
-export function useManagementConsole(scope: 'server' | 'content' = 'server') {
+export function useManagementConsole(
+  scope: 'server' | 'content' = 'server',
+  readAccountProof?: (endpoint: string) => string | undefined,
+) {
   const client = shallowRef<ManagementClient>()
   const capabilities = ref<ManagementCapabilities>()
   const servers = ref<ManagedServer[]>([])
@@ -74,7 +77,6 @@ export function useManagementConsole(scope: 'server' | 'content' = 'server') {
     error = ref(''),
     notice = ref('')
   const managementPrincipalId = ref('')
-  let accountProof: string | undefined
   let generation = 0
   let refreshSequence = 0
   let accountPages = 1
@@ -119,34 +121,53 @@ export function useManagementConsole(scope: 'server' | 'content' = 'server') {
     notice.value = ''
     pendingKeys.clear()
     observedIdentity = undefined
-    accountProof = undefined
   }
-  function failure(cause: unknown) {
+  function failure(cause: unknown, requireLogin = false) {
     const initialLogin =
       !capabilities.value && cause instanceof ManagementError && cause.code === 'MANAGEMENT_UNAUTHENTICATED'
-    if (cause instanceof ManagementError && (cause.status === 401 || cause.code === 'MANAGEMENT_FORBIDDEN')) {
+    if (
+      requireLogin ||
+      (cause instanceof ManagementError && (cause.status === 401 || cause.code === 'MANAGEMENT_FORBIDDEN'))
+    ) {
       loginRequired.value = true
       clear()
     }
     error.value = initialLogin ? '' : cause instanceof Error ? cause.message : '无法完成管理操作'
   }
-  async function restoreSession(proof = accountProof) {
+  async function restoreSession() {
     const current = client.value,
       epoch = generation
-    if (!current || current.context.transport === 'ipc') return
-    accountProof = proof
+    if (!current || current.context.transport === 'ipc') return false
     try {
-      const session = await restoreManagementSession(current, proof)
-      if (epoch !== generation) return
+      const session = await restoreManagementSession(current, () =>
+        epoch === generation ? readAccountProof?.(current.context.endpoint) : undefined,
+      )
+      if (epoch !== generation) return false
       current.setCsrfToken(session.csrfToken)
+      if (managementPrincipalId.value && managementPrincipalId.value !== session.principalId) {
+        clear()
+        pendingKeys.clear()
+        notice.value = ''
+      }
       managementPrincipalId.value = session.principalId
       loginRequired.value = false
+      rememberManagementDiscovery(current.context.endpoint)
+      return true
     } catch (cause) {
-      if (epoch === generation) {
-        failure(cause)
-        loginRequired.value = true
-      }
+      if (epoch === generation) failure(cause, true)
+      return false
     }
+  }
+  function canRestoreSession(current: ManagementClient, cause: unknown) {
+    return current.context.transport === 'http' && cause instanceof ManagementError && cause.status === 401
+  }
+  async function resourceFailure(current: ManagementClient, epoch: number, cause: unknown) {
+    if (epoch !== generation) return
+    if (!canRestoreSession(current, cause)) {
+      failure(cause)
+      return
+    }
+    if ((await restoreSession()) && epoch === generation) error.value = '请重试此操作'
   }
   const refresh = () => refreshCurrent(true)
   async function refreshCurrent(recoverSession: boolean) {
@@ -276,16 +297,9 @@ export function useManagementConsole(scope: 'server' | 'content' = 'server') {
       error.value = ''
     } catch (cause) {
       if (valid()) {
-        failure(cause)
-        if (
-          recoverSession &&
-          cause instanceof ManagementError &&
-          cause.status === 401 &&
-          current.context.transport === 'http'
-        ) {
-          await restoreSession()
-          if (valid() && !loginRequired.value) await refreshCurrent(false)
-        }
+        if (recoverSession && canRestoreSession(current, cause)) {
+          if ((await restoreSession()) && valid()) await refreshCurrent(false)
+        } else failure(cause)
       }
     } finally {
       if (valid()) loading.value = false
@@ -336,7 +350,7 @@ export function useManagementConsole(scope: 'server' | 'content' = 'server') {
       accountCursor.value = result.nextCursor
       accountPages++
     } catch (cause) {
-      if (epoch === generation) failure(cause)
+      await resourceFailure(current, epoch, cause)
     } finally {
       if (epoch === generation) busy.value = false
     }
@@ -368,7 +382,7 @@ export function useManagementConsole(scope: 'server' | 'content' = 'server') {
       const result = await current.request<T>('GET', path)
       return epoch === generation ? result : undefined
     } catch (cause) {
-      if (epoch === generation) failure(cause)
+      await resourceFailure(current, epoch, cause)
       return undefined
     }
   }
@@ -398,7 +412,7 @@ export function useManagementConsole(scope: 'server' | 'content' = 'server') {
       await refresh()
       return true
     } catch (cause) {
-      if (epoch === generation) failure(cause)
+      await resourceFailure(current, epoch, cause)
       return false
     } finally {
       if (epoch === generation) busy.value = false

@@ -77,12 +77,17 @@ function stubClient(serverId: string, handler?: Handler) {
 }
 
 describe('management console target isolation', () => {
-  it('renews an expired session during refresh without a login screen', async () => {
+  it('keeps the loaded console mounted while renewing the same session', async () => {
     let expired = false
+    const renewal = deferred()
     const a = stubClient('renew', async (_method, path) => {
       if (path === '/capabilities' && expired) throw new ManagementError('MANAGEMENT_UNAUTHENTICATED', 'expired', 401)
-      if (path === '/session') throw new ManagementError('MANAGEMENT_UNAUTHENTICATED', 'expired', 401)
+      if (path === '/session') {
+        if (expired) throw new ManagementError('MANAGEMENT_UNAUTHENTICATED', 'expired', 401)
+        return { csrfToken: 'initial', principalId: 'owner' }
+      }
       if (path === '/session/refresh') {
+        await renewal.promise
         expired = false
         return { csrfToken: 'renewed', principalId: 'owner' }
       }
@@ -90,9 +95,19 @@ describe('management console target isolation', () => {
     })
     const state = useManagementConsole()
     state.setClient(a.client)
+    await state.restoreSession()
     await state.refresh()
     expired = true
-    await state.refresh()
+    const refresh = state.refresh()
+    await vi.waitFor(() => expect(a.request).toHaveBeenCalledWith('POST', '/session/refresh', { body: {} }))
+    const duringRenewal = {
+      loginRequired: state.loginRequired.value,
+      serverId: state.capabilities.value?.serverId,
+      environments: state.environments.value.length,
+    }
+    renewal.resolve(undefined)
+    await refresh
+    expect(duringRenewal).toEqual({ loginRequired: false, serverId: 'renew', environments: 1 })
     expect(state.loginRequired.value).toBe(false)
     expect(state.capabilities.value?.serverId).toBe('renew')
     expect(a.setCsrfToken).toHaveBeenCalledWith('renewed')
@@ -298,6 +313,25 @@ describe('management console authentication and mutations', () => {
     expect(mutations[0]![2]?.idempotencyKey).toBeTruthy()
     expect(mutations[1]![2]?.idempotencyKey).toBe(mutations[0]![2]?.idempotencyKey)
     expect(mutations[2]![2]?.idempotencyKey).not.toBe(mutations[1]![2]?.idempotencyKey)
+  })
+
+  it('keeps loaded data when a save returns 401 and the same administrator session can be restored', async () => {
+    const session = { csrfToken: 'current', principalId: 'owner' }
+    const path = '/workspaces/workspace-save/environments/apply'
+    const a = stubClient('save', async (method, route) => {
+      if (route === '/session') return session
+      if (method === 'POST' && route === path) throw new ManagementError('MANAGEMENT_UNAUTHENTICATED', 'expired', 401)
+      return rows('save', route)
+    })
+    const console = useManagementConsole('content')
+    console.setClient(a.client)
+    await console.restoreSession()
+    await console.refresh()
+    expect(await console.mutate('POST', path, {})).toBe(false)
+    expect(console.loginRequired.value).toBe(false)
+    expect(console.environments.value).toHaveLength(1)
+    expect(a.request.mock.calls.filter(([method]) => method === 'POST')).toHaveLength(1)
+    expect(a.request.mock.calls.filter(([, route]) => route === '/session')).toHaveLength(2)
   })
 
   it('does not fetch server or environment resources for a non-administrator', async () => {
