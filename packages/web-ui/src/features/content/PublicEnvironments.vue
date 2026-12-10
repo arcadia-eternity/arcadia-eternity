@@ -1,7 +1,12 @@
 <script setup lang="ts">
-import { computed, onBeforeUnmount, onMounted, ref, shallowRef, watch } from 'vue'
-import BrowserEnvironmentWorkspace from './BrowserEnvironmentWorkspace.vue'
-import { browserEditorSnapshot, type BrowserWorkspaceEntry } from './browserEnvironmentEditor'
+import { computed, onBeforeUnmount, onMounted, ref, shallowRef, toRaw, watch } from 'vue'
+import EnvironmentWorkspace from '../management/EnvironmentWorkspace.vue'
+import type { ManagedEnvironment, ManagedEnvironmentDocument } from '@/types/management'
+import {
+  browserWorkspaceSnapshot,
+  deleteBrowserEnvironment,
+  type BrowserEnvironmentInfo as BrowserWorkspaceEntry,
+} from '@/services/browserWorkshopLibrary'
 import EnvironmentLayout from './EnvironmentLayout.vue'
 import EnvironmentDirectory from './EnvironmentDirectory.vue'
 import EnvironmentPanel from './EnvironmentPanel.vue'
@@ -25,7 +30,7 @@ import { readPreparedWebCatalog } from '@/services/preparedWebEnvironment'
 import type { EnvironmentLocation } from './environmentGroups'
 import { indexPackagePreviews, packagePreview } from './environmentPackagePreview'
 import EnvironmentReleaseUpdates, { type EnvironmentReleaseTarget } from './EnvironmentReleaseUpdates.vue'
-import { createWorkshopSource } from '../workshop/workshopSource'
+import { createWorkshopSource, applyBrowserPackageEdit, workshopError } from '../workshop/workshopSource'
 const props = defineProps<{ bundled?: boolean; installedOnly?: boolean; selection?: string | null }>()
 const emit = defineEmits<{
   select: [id: string]
@@ -46,7 +51,7 @@ const baseCatalog = shallowRef<Awaited<ReturnType<typeof readPreparedWebCatalog>
 const baseInstallation = computed(() => {
   const base = baseCatalog.value
   if (base?.packages?.length !== 1 || base.packages[0]?.name !== '@arcadia-eternity/data-pack-base') return
-  return browserEditorSnapshot(
+  return browserWorkspaceSnapshot(
     {
       id: 'workshop:base',
       name: '基础内容包',
@@ -111,6 +116,58 @@ const releaseTargets = computed<EnvironmentReleaseTarget[]>(() =>
   }),
 )
 const material = shallowRef<BrowserEnvironmentMaterial>()
+const workspace = computed(
+  () => selected.value?.entry && browserWorkspaceSnapshot(selected.value.entry, material.value, content.value),
+)
+const saveSequence = ref(0)
+const applyError = ref('')
+async function applyChange(action: () => Promise<{ browserEnvironmentId?: string }>) {
+  if (busy.value) return false
+  setBusy(true)
+  applyError.value = ''
+  try {
+    const result = await action()
+    await refreshBrowser(result.browserEnvironmentId)
+    saveSequence.value++
+    return true
+  } catch (cause) {
+    applyError.value = workshopError(cause)
+    return false
+  } finally {
+    setBusy(false)
+  }
+}
+function save(document: ManagedEnvironmentDocument, expectedRevision: string | null, copyFrom?: string) {
+  return applyChange(() =>
+    applyBrowserPackageEdit({
+      document: toRaw(document),
+      expectedRevision,
+      ...(copyFrom &&
+        selected.value?.entry &&
+        workspace.value && {
+          copyFrom: { id: selected.value.entry.id, revision: workspace.value.environment.revision },
+        }),
+    }),
+  )
+}
+function updateDependencies(environment: ManagedEnvironment) {
+  return applyChange(() =>
+    applyBrowserPackageEdit({
+      document: toRaw(environment.document),
+      expectedRevision: environment.revision,
+      updateDependencies: true,
+    }),
+  )
+}
+function remove(environment: ManagedEnvironment) {
+  const entry = selected.value?.entry
+  if (entry)
+    void applyChange(async () => {
+      await deleteBrowserEnvironment(entry.id, environment.revision)
+      return {}
+    })
+}
+
 watch(selected, async (environment, _, onCleanup) => {
   material.value = undefined
   content.value = undefined
@@ -231,7 +288,10 @@ const contentUpdated = () => {
 onMounted(() => window.addEventListener('arcadia-web-content-updated', contentUpdated))
 onBeforeUnmount(() => window.removeEventListener('arcadia-web-content-updated', contentUpdated))
 onMounted(() => void refresh())
-onBeforeUnmount(() => controller?.abort())
+onBeforeUnmount(() => {
+  controller?.abort()
+  if (busy.value) emit('busy', false)
+})
 </script>
 <template>
   <section v-if="selection !== null" :aria-label="heading" class="public-environments">
@@ -244,16 +304,27 @@ onBeforeUnmount(() => controller?.abort())
           @select="selectedId = $event"
         />
       </template>
-      <BrowserEnvironmentWorkspace
+      <EnvironmentWorkspace
         v-if="bundled && initialized && !error"
         :key="selected?.id"
-        :entry="selected?.entry"
-        :material="material"
-        :content="content"
-        :base-installation="baseInstallation"
-        :refresh="refreshBrowser"
+        aria-label="浏览器环境详情"
+        browser-installation
+        hide-navigation
+        heading="浏览器环境"
         v-model:edit-requested="editRequested"
-        @busy="setBusy"
+        :environments="workspace ? [workspace.environment] : []"
+        :installations="workspace ? [workspace.installation] : []"
+        :default-installation="baseInstallation"
+        :can-edit="true"
+        :can-edit-selected="!selected?.entry || !!material"
+        :can-prepare="true"
+        :can-delete="true"
+        :show-use-actions="false"
+        :save-sequence="saveSequence"
+        :busy="busy"
+        :update-dependencies="material ? updateDependencies : undefined"
+        @save="save"
+        @delete-draft="remove"
       >
         <template #status><ElTag v-if="selected?.isDefault" size="small">默认</ElTag></template>
         <template #toolbar
@@ -266,14 +337,19 @@ onBeforeUnmount(() => controller?.abort())
             @busy="setBusy"
           /><ElButton :disabled="busy" :loading="loading" :icon="Refresh" @click="refresh()">刷新</ElButton></template
         >
-        <EnvironmentPackageList
-          v-if="selected"
-          :id="selected.id"
-          :packages="packages"
-          :loading="previewLoading"
-          :error="previewError"
-        />
-      </BrowserEnvironmentWorkspace>
+        <template #error>
+          <ElAlert v-if="applyError" type="error" role="alert" :closable="false" :title="applyError" />
+        </template>
+        <template #members>
+          <EnvironmentPackageList
+            v-if="selected"
+            :id="selected.id"
+            :packages="packages"
+            :loading="previewLoading"
+            :error="previewError"
+          />
+        </template>
+      </EnvironmentWorkspace>
       <EnvironmentPanel v-else :heading="heading">
         <template #tools>
           <ElButton :loading="loading" :icon="Refresh" @click="refresh()">刷新</ElButton>

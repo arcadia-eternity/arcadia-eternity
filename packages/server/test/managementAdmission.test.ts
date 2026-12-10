@@ -343,13 +343,15 @@ it('matches published UGC peer environments into peer rooms without allocating s
     expect(app.rooms.managementStatus.queued).toBe(0)
     await success(a.socket, 'joinMatchmaking', request)
     await success(b.socket, 'joinMatchmaking', request)
-    expect(await success<PrivateRoomInfo>(a.socket, 'getCurrentPrivateRoom')).toMatchObject({
-      matchmaking: true,
-      status: 'started',
-      config: { battleMode: 'p2p' },
-      environment: { id: environment.id },
-      battleHost: { playerId: a.session.seatId },
-    })
+    await expect
+      .poll(() => success<PrivateRoomInfo>(a.socket, 'getCurrentPrivateRoom'))
+      .toMatchObject({
+        matchmaking: true,
+        status: 'started',
+        config: { battleMode: 'p2p' },
+        environment: { id: environment.id },
+        battleHost: { playerId: a.session.seatId },
+      })
     expect(app.rooms.battleWorkerStats).toMatchObject({ active: 0, queued: 0, workers: 0 })
     await expect(access(marker)).rejects.toThrow()
     expect(
@@ -386,12 +388,11 @@ it('partitions queued players by captured execution policy during publication ch
   expect(app.rooms.managementStatus).toMatchObject({ rooms: 0, queued: 2 })
   app.environments.setPublication([{ ...publication, executionPolicy: 'peer' }], id)
   await success(c.socket, 'joinMatchmaking', request)
+  await expect
+    .poll(() => success<PrivateRoomInfo>(a.socket, 'getCurrentPrivateRoom'))
+    .toMatchObject({ config: { battleMode: 'p2p' }, status: 'started' })
   expect(app.rooms.managementStatus).toMatchObject({ rooms: 1, queued: 1 })
   expect(await success(b.socket, 'getCurrentPrivateRoom')).toBeNull()
-  expect(await success<PrivateRoomInfo>(a.socket, 'getCurrentPrivateRoom')).toMatchObject({
-    config: { battleMode: 'p2p' },
-    status: 'started',
-  })
   expect(app.rooms.battleWorkerStats.workers).toBe(0)
 })
 
@@ -438,9 +439,11 @@ it('does not match queues captured before and after a rule-only publication chan
   expect(app.rooms.managementStatus).toMatchObject({ rooms: 0, queued: 2 })
   app.environments.setPublication([publication], id)
   await success(c.socket, 'joinMatchmaking', request)
+  await expect
+    .poll(() => success<PrivateRoomInfo>(a.socket, 'getCurrentPrivateRoom'))
+    .toMatchObject({ status: 'started' })
   expect(app.rooms.managementStatus).toMatchObject({ rooms: 1, queued: 1 })
   expect(await success(b.socket, 'getCurrentPrivateRoom')).toBeNull()
-  expect((await success<PrivateRoomInfo>(a.socket, 'getCurrentPrivateRoom')).status).toBe('started')
   expect(app.rooms.battleWorkerStats.workers).toBe(0)
 })
 

@@ -8,7 +8,7 @@ import {
 } from '@arcadia-eternity/schema'
 import { assertGraphNotRevoked, type WorkshopView } from '@arcadia-eternity/pack-loader/workshop'
 import type { SkinMaterial } from '@/services/skins'
-import type { BrowserInstallation } from './browserPackages'
+import type { BrowserInstallation } from './upm-browser/npmLock'
 import { capturePackageResource, fetchRegistryArchive, packageLimit, unpackPackageArchive } from './packageArchive'
 
 export async function readSkinPackage(

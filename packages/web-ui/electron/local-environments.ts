@@ -93,6 +93,7 @@ interface ApplyOptions {
   copyFrom?: string
   copyFromRevision?: string
   allowDownload?: boolean
+  updateDependencies?: boolean
   verifyGraph?: GraphCheck
   packageSources?: WorkshopPackageSources
   environmentPackage?: { name: string; version: string }
@@ -638,6 +639,7 @@ export class LocalEnvironments {
       verifyGraph,
       packageSources,
       environmentPackage,
+      updateDependencies,
     }: ApplyOptions,
     signal: AbortSignal,
     onProgress: (event: OperationProgress) => void,
@@ -655,30 +657,14 @@ export class LocalEnvironments {
     let lease
     try {
       if (copyFromRevision !== undefined && seed?.draftRevision !== copyFromRevision) throw fail('REVISION_CONFLICT')
-      let projectDirectory = seed?.directory ?? recipeDirectory ?? join(workspace.root, 'environments', environmentId)
-      const baseName = '@arcadia-eternity/data-pack-base'
-      const base = seed?.members?.find(member => member.name === baseName)
-      // A shipped base-only seed can reference its private archive. A new environment can use the
-      // host's exact base version directly, including when merging an offline Git package's lock.
-      if (
-        seed &&
-        base &&
-        this.#builtin?.workspace === origin?.workspace &&
-        Object.keys(seed.document.packages).every(name => name === baseName) &&
-        !seed.document.sources.length &&
-        base.resolved?.startsWith('file:candidates/') &&
-        (document.packages[baseName] === base.resolved || document.packages[baseName] === base.version) &&
-        Object.keys(document.packages).some(name => name !== baseName)
-      ) {
-        document = { ...document, packages: { ...document.packages, [baseName]: base.version } }
-        projectDirectory = join(workspace.root, 'environments', environmentId)
-      }
       lease = await this.library.prepareEnvironmentProject(document, {
-        projectDirectory,
+        projectDirectory: seed?.directory ?? recipeDirectory ?? join(workspace.root, 'environments', environmentId),
         signal,
-        offline: allowDownload !== true,
+        offline: !updateDependencies && allowDownload !== true,
         onProgress,
         packageSources,
+        updateDependencies,
+        baseRoots: await this.#baseRoots(workspace),
         ...(verifyGraph && { verify: verifyGraph }),
       })
       return safeInstallation(
@@ -700,6 +686,13 @@ export class LocalEnvironments {
       await lease?.release()
       await seed?.release()
     }
+  }
+  /** Base releases other environments already installed, so a declaration can reuse them offline. */
+  async #baseRoots(workspace: ContentWorkspace) {
+    const roots: string[] = []
+    for (const { document } of await workspace.listDrafts())
+      roots.push(join(workspace.root, 'environments', document.id, 'node_modules', '@arcadia-eternity/data-pack-base'))
+    return roots
   }
   async request(input: RecipeRequest, options?: RequestOptions): Promise<{ operationId: string } | null>
   async request(input: unknown, options?: RequestOptions): Promise<RequestResult>
@@ -733,7 +726,8 @@ export class LocalEnvironments {
     const target = targets[input.action]
     if (
       target &&
-      (this.#source(workspace, target).workspace !== workspace || (await workspace.isExternalEnvironment(target)))
+      (this.#source(workspace, target).workspace !== workspace ||
+        (input.action !== 'delete-draft' && (await workspace.isExternalEnvironment(target))))
     )
       throw fail('ENVIRONMENT_READ_ONLY', '环境为只读')
     switch (input.action) {

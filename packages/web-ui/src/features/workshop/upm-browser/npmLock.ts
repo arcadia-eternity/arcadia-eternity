@@ -9,17 +9,46 @@ import {
 } from '@arcadia-eternity/pack-loader/workshop'
 import { validatePackagePath } from '@arcadia-eternity/pack-loader/browser-install'
 import { browserNpmArchiveUrl } from '@/services/packageSources'
-import {
-  baseLocation,
-  baseName,
-  candidateArchive,
-  dependencyFields,
-  hostArchive,
-  type BrowserPackage,
-  type Manifest,
-} from '../browserPackages'
+import type { readWebInstallation } from '@/services/webInstallation'
+import type { RootManifest } from 'upm/resolver'
+import type { Json } from '@arcadia-eternity/pack-loader/native'
+import type { WorkshopGraphPackage, WorkshopInstallTarget } from '@arcadia-eternity/pack-loader/workshop'
 import { archiveIntegrity, unpackPackageArchive } from '../packageArchive'
 import { fetchGitFiles } from './github'
+
+export const baseName = '@arcadia-eternity/data-pack-base'
+export const baseLocation = 'node_modules/' + baseName
+export const hostArchive = 'file:host-base.tgz'
+export const candidateArchive = /^file:candidates\/[\w.-]+\.tgz$/
+export const dependencyFields = ['dependencies', 'optionalDependencies', 'peerDependencies'] as const
+export type BrowserPackageTarget = WorkshopInstallTarget & { dependencySpec?: string }
+
+export interface Manifest extends RootManifest {
+  name: string
+  version: string
+  engines?: Json
+  arcadia?: unknown
+  arcadiaSkins?: unknown
+  arcadiaSkinDependencies?: unknown
+  arcadiaEnvironment?: { schemaVersion: number; rules?: unknown; requires?: unknown; sources: string[] }
+}
+export interface BrowserPackage {
+  location: string
+  manifest: Manifest
+  resolved: string
+  integrity?: string
+  dependencies: Record<string, string>
+  read(path: string): Promise<Uint8Array>
+  readJson(path: string): Promise<unknown>
+}
+export interface BrowserInstallation {
+  base?: Awaited<ReturnType<typeof readWebInstallation>>
+  lockfile?: string
+  root: Manifest
+  readRecipe?: (path: string) => Promise<Uint8Array>
+  packages: Map<string, BrowserPackage>
+  graph: WorkshopGraphPackage[]
+}
 
 export const installLimit = 128 * 1024 * 1024
 export const archiveLimit = 32 * 1024 * 1024

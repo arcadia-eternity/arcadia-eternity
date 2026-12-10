@@ -1,7 +1,9 @@
 import { afterEach, expect, it, vi } from 'vitest'
 import { mount, flushPromises } from '@vue/test-utils'
 import PublicEnvironments from '../PublicEnvironments.vue'
-const { list, read, readCatalog } = vi.hoisted(() => ({
+import EnvironmentWorkspace from '../../management/EnvironmentWorkspace.vue'
+const { list, read, readCatalog, applyEdit } = vi.hoisted(() => ({
+  applyEdit: vi.fn(),
   list: vi.fn(),
   read: vi.fn(),
   readCatalog: vi.fn(),
@@ -11,6 +13,10 @@ vi.mock('@/services/serverEnvironment', () => ({ listServerEnvironments: list, r
 vi.mock('@/services/preparedWebEnvironment', () => ({
   hasPreparedWebEnvironment: () => false,
   readPreparedWebCatalog: readCatalog,
+}))
+vi.mock('../../workshop/workshopSource', async original => ({
+  ...(await original<typeof import('../../workshop/workshopSource')>()),
+  applyBrowserPackageEdit: applyEdit,
 }))
 let page: ReturnType<typeof mount> | undefined
 afterEach(() => {
@@ -203,5 +209,54 @@ it('offers editing and uninstall for a locally installed browser environment', a
     )
   } finally {
     listing.mockRestore()
+  }
+})
+
+it('declares an earlier browser receipt as npm ranges and updates it through the shared workspace', async () => {
+  const library = await import('@/services/browserWorkshopLibrary')
+  const base = { name: '@arcadia-eternity/data-pack-base', version: '6.2.0' }
+  const recipe = { name: '@demo/environment', version: '1.0.0' }
+  const entry = {
+    id: 'workshop:custom',
+    name: '自建环境',
+    external: false,
+    environmentVersion: 'environment-1',
+    gameplayRevision: 'gameplay-1',
+    editRevision: 'edit-1',
+    environmentPackage: recipe,
+    packages: [recipe, base],
+    direct: [recipe],
+  }
+  const listing = vi.spyOn(library, 'listBrowserEnvironments').mockResolvedValue([entry])
+  const installation = vi.spyOn(library, 'readBrowserInstallation').mockResolvedValue({
+    info: entry,
+    material: {
+      runtime: { data: { species: [], skills: [], marks: [] } },
+      content: { species: [], skills: [], marks: [] },
+      rules: { schemaVersion: 2 },
+    } as never,
+  })
+  applyEdit.mockResolvedValue({ browserEnvironmentId: entry.id })
+  try {
+    page = mount(PublicEnvironments, { props: { bundled: true, selection: entry.id } })
+    await flushPromises()
+    const workspace = page.getComponent(EnvironmentWorkspace)
+    expect(workspace.props('environments')[0].document.packages).toEqual({
+      [recipe.name]: recipe.version,
+      [base.name]: '^6.2.0',
+    })
+    await page
+      .findAll('button')
+      .find(item => item.text() === '更新依赖')!
+      .trigger('click')
+    await flushPromises()
+    expect(applyEdit).toHaveBeenCalledWith(
+      expect.objectContaining({ expectedRevision: 'edit-1', updateDependencies: true }),
+    )
+    const pinned = library.browserWorkspaceSnapshot({ ...entry, dependencySpecs: { [base.name]: '6.2.0' } })
+    expect(pinned.environment.document.packages[base.name]).toBe('6.2.0')
+  } finally {
+    listing.mockRestore()
+    installation.mockRestore()
   }
 })

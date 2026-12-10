@@ -27,7 +27,6 @@ import {
   validatePrebuiltEffectModule,
   type InstalledNpmPackage,
 } from '@arcadia-eternity/pack-loader/browser-install'
-import { roomWorkshopLock } from '@arcadia-eternity/pack-loader/workshop'
 import { captureBrowserRoomEnvironment } from '@/services/browserRoomEnvironment'
 import type {
   PersonalEnvironmentReference,
@@ -36,17 +35,25 @@ import type {
 } from '@arcadia-eternity/protocol'
 import type { ManagedEnvironmentDocument } from '@/types/management'
 import type { IndependentEnvironmentRules } from '@arcadia-eternity/const'
-import { planPackageJoin, type PackageEnvironmentTarget } from '../content/packageTarget'
+import { libraryDependencySpec, planPackageJoin, type PackageEnvironmentTarget } from '../content/packageTarget'
 import {
+  availableVersions,
   matchesWorkshopSource,
+  npmVersionLister,
+  parseDependencySpec,
   resolveWorkshopTarget,
+  roomWorkshopLock,
+  satisfiesSpec,
+  workshopDependencySpec,
   type WorkshopView,
   type WorkshopInstallTarget,
 } from '@arcadia-eternity/pack-loader/workshop'
 import { readPreparedWebCatalog, readPreparedWebRuntime, resolveWebCatalog } from '@/services/preparedWebEnvironment'
 import {
+  browserDeclarations,
   browserDirectPackages,
   isExternalBrowserEnvironment,
+  listBrowserEnvironments,
   readBrowserInstallation,
   saveBrowserEnvironment,
   updateBrowserEnvironmentRelease,
@@ -55,8 +62,10 @@ import { readEnvironmentJson } from '@/services/serverEnvironment'
 import { captureBrowserSkins } from './skinMaterial'
 import { capturePackageResource } from './packageArchive'
 import { validateEnvironmentContent } from '@/services/serverContentValidation'
-import { baseName, withBrowserPackages, type BrowserInstallation } from './browserPackages'
-import { browserWorkshopLockRegistry } from '@/services/packageSources'
+import { baseName, readNpmLock, type BrowserInstallation, type BrowserPackageTarget } from './upm-browser/npmLock'
+import { installWorkshopPackages } from './upm-browser/install'
+import { browserWorkshopLockRegistry, readPackageSources } from '@/services/packageSources'
+import semver, { validRange } from 'semver'
 
 const newEnvironmentId = customAlphabet('0123456789abcdefghijklmnopqrstuvwxyz', 21)
 
@@ -64,6 +73,8 @@ export interface BrowserEditRequest {
   document: ManagedEnvironmentDocument
   expectedRevision: string | null
   copyFrom?: { id: string; revision: string }
+  /** Resolve every declaration again instead of replaying the environment's lock. */
+  updateDependencies?: boolean
 }
 
 export interface RoomWorkshopRequest {
@@ -117,11 +128,21 @@ export async function installBrowserProject(
       revision: prior.info.editRevision ?? prior.info.environmentVersion,
       copyOnJoin: isExternalBrowserEnvironment(prior.info),
     }).destination
-  const direct = prior ? browserDirectPackages(prior.info) : []
-  const requested = [
-    ...direct.filter(row => row.name !== target.project.name),
-    { name: target.project.name, version: target.version },
-  ]
+  const joined = workshopDependencySpec(target.project, target.version)
+  const declared = prior ? { ...browserDeclarations(prior.info) } : {}
+  // A release update follows the base its recipe locks.
+  if (updatingRelease) delete declared[baseName]
+  const requested = Object.entries({
+    ...declared,
+    [target.project.name]:
+      target.project.kind === 'package'
+        ? libraryDependencySpec({
+            name: target.project.name,
+            version: target.version,
+            source: { kind: 'npm', spec: target.project.name + '@' + joined },
+          })
+        : joined,
+  }).map(([name, spec]) => ({ name, spec }))
   const followsRecipe = prior?.recipeDeclaration && canonical(prior.declaration) === canonical(prior.recipeDeclaration)
   return prepareBrowserProject(
     view,
@@ -136,51 +157,99 @@ export async function installBrowserProject(
 
 export async function rebuildBrowserProject(
   view: WorkshopView,
-  { document, expectedRevision, copyFrom }: BrowserEditRequest,
+  { document, expectedRevision, copyFrom, updateDependencies = false }: BrowserEditRequest,
 ) {
+  const id = document.id.replace(/^workshop:/, '')
   const prior =
     expectedRevision !== null
-      ? await readInstallInputs(document.id, expectedRevision)
+      ? await readInstallInputs('workshop:' + id, expectedRevision)
       : copyFrom && (await readInstallInputs(copyFrom.id, copyFrom.revision))
-  const requested = Object.entries(document.packages).map(([name, version]) => ({ name, version }))
   if (expectedRevision !== null && prior && isExternalBrowserEnvironment(prior.info))
     throw new Error('环境为只读，请先复制环境')
   return prepareBrowserProject(
     view,
-    requested,
+    Object.entries(document.packages).map(([name, spec]) => ({ name, spec })),
     prior,
-    { id: document.id, name: document.name, revision: expectedRevision },
+    { id: expectedRevision === null ? id : 'workshop:' + id, name: document.name, revision: expectedRevision },
     undefined,
     document.rules,
+    false,
+    updateDependencies,
   )
+}
+
+/** Newest client-compatible base release in range, preferring one this browser already holds. */
+async function resolveBrowserBase(
+  view: WorkshopView,
+  range: string,
+  installed: string | undefined,
+  update: boolean,
+): Promise<string> {
+  if (!update && installed && semver.satisfies(installed, range)) return installed
+  const catalog = await readPreparedWebCatalog()
+  const local = [
+    ...(catalog.packages ?? []).filter(pkg => pkg.name === baseName).map(pkg => pkg.version),
+    ...(await listBrowserEnvironments()).flatMap(env =>
+      env.packages.filter(pkg => pkg.name === baseName).map(pkg => pkg.version),
+    ),
+  ]
+  const held = semver.maxSatisfying(local, range)
+  if (held && !update) return held
+  const project = view.index.projects.find(item => item.name === baseName)
+  if (!project) throw new Error('工坊索引缺少基础包')
+  const published = availableVersions(
+    view.index,
+    project,
+    await npmVersionLister(readPackageSources().npmRegistry)(project, AbortSignal.timeout(30_000)),
+  )
+    .filter(row => row.updateEligible !== false)
+    .map(row => row.version)
+  const newest = semver.maxSatisfying([...published, ...(held ? [held] : [])], range)
+  if (!newest) throw new Error('没有满足 ' + range + ' 的基础包版本')
+  return newest
 }
 
 async function prepareBrowserProject(
   view: WorkshopView,
-  requested: { name: string; version: string }[],
+  requested: { name: string; spec: string }[],
   prior: Awaited<ReturnType<typeof readInstallInputs>> | undefined,
   destination?: PackageEnvironmentTarget,
   alias?: string,
   declaration?: IndependentEnvironmentRules,
   updatingRelease = false,
+  updateDependencies = false,
 ) {
   const base = await readPreparedWebCatalog()
-  const baseVersion = base.packages?.find(pkg => pkg.name === baseName)?.version
-  if (!baseVersion || base.packages?.length !== 1) throw new Error('此网页发行版缺少独立的基础包')
+  const webBaseVersion = base.packages?.find(pkg => pkg.name === baseName)?.version
+  if (!webBaseVersion || base.packages?.length !== 1) throw new Error('此网页发行版缺少独立的基础包')
+  const priorBaseVersion = prior?.info.packages.find(pkg => pkg.name === baseName)?.version
+  const baseSpec = requested.find(row => row.name === baseName)?.spec
+  const baseVersion = baseSpec
+    ? await resolveBrowserBase(view, validRange(baseSpec) ?? '*', priorBaseVersion, updateDependencies)
+    : (priorBaseVersion ?? webBaseVersion)
   const direct = prior ? browserDirectPackages(prior.info) : []
-  const targets = requested.map(({ name, version }) => {
-    const target = resolveWorkshopTarget(view, name, version)
+  const targets: BrowserPackageTarget[] = requested.map(({ name, spec: dependencySpec }) => {
+    if (name === baseName) return resolveWorkshopTarget(view, name, baseVersion)
+    const spec = parseDependencySpec(dependencySpec)
+    if (!spec) throw new Error('环境依赖来源无效：' + name)
+    const range = spec.type === 'range' || spec.type === 'git' ? spec.range : undefined
+    const current = prior?.info.packages.find(pkg => pkg.name === name)?.version
+    // Identify the project before UPM resolves the declaration to a release.
+    const version =
+      current && (!range || semver.satisfies(current, range)) ? current : range && semver.minVersion(range)?.version
+    const target = resolveWorkshopTarget(view, name, version ?? current ?? '0.0.0')
+    if (spec.type === 'git' && (target.project.source.type !== 'git' || target.project.source.url !== spec.repository))
+      throw new Error('环境依赖的来源已更改：' + name)
     const old = direct.find(row => row.name === name)
     if (
       old &&
-      name !== baseName &&
       !matchesWorkshopSource(target.project, old.resolved, {
         version: old.version,
         npmRegistry: browserWorkshopLockRegistry(),
       })
     )
       throw new Error('环境依赖的来源已更改：' + name)
-    return target
+    return { ...target, dependencySpec }
   })
   if (!targets.length || targets.filter(item => item.project.kind === 'environment').length > 1)
     throw new Error('请选择内容包，且最多保留一个环境配方')
@@ -192,43 +261,43 @@ async function prepareBrowserProject(
     ? previousRecipe.name === seed.project.name && previousRecipe.version === seed.version
     : seed.project.kind !== 'environment'
   const additions = targets.filter(item => item !== seed)
-  const priorBaseVersion = prior?.info.packages.find(pkg => pkg.name === baseName)?.version
-  const requestedBase = targets.find(item => item.project.name === baseName)
-  return withBrowserPackages(
+  const installation = await installWorkshopPackages(
     view,
     seed,
-    priorBaseVersion ?? baseVersion,
-    async installation => {
-      const originalSeed = direct.find(row => row.name === seed.project.name && row.version === seed.version)
-      if (
-        seed.project.kind === 'environment' &&
-        originalSeed?.resolved &&
-        installation.graph[0]?.resolved !== originalSeed.resolved
-      )
-        throw new Error('环境配方的发行来源已更改：' + seed.project.name)
-      const { info, material } = await assembleBrowserProject(
-        base,
-        seed,
-        installation,
-        targets,
-        destination,
-        alias,
-        declaration,
-      )
-      const skins = await captureBrowserSkins(view, installation, material.assets)
-      if (updatingRelease && destination?.revision)
-        await updateBrowserEnvironmentRelease(info, { ...material, skins }, destination.revision)
-      else
-        await saveBrowserEnvironment(
-          { ...info, external: !destination && !!info.environmentPackage },
-          { ...material, skins },
-          destination?.revision ?? null,
-        )
-      return { browserEnvironmentId: info.id }
-    },
+    baseVersion,
     additions,
-    reuseLock && (!requestedBase || requestedBase.version === priorBaseVersion) ? prior?.lockfile : undefined,
+    reuseLock && !updateDependencies && baseVersion === priorBaseVersion ? prior?.lockfile : undefined,
   )
+  const originalSeed = direct.find(row => row.name === seed.project.name && row.version === seed.version)
+  if (
+    seed.project.kind === 'environment' &&
+    originalSeed?.resolved &&
+    installation.graph[0]?.resolved !== originalSeed.resolved
+  )
+    throw new Error('环境配方的发行来源已更改：' + seed.project.name)
+  const { info, material } = await assembleBrowserProject(
+    base,
+    seed,
+    installation,
+    targets,
+    destination,
+    alias,
+    declaration,
+  )
+  const skins = await captureBrowserSkins(view, installation, material.assets)
+  if (updatingRelease && destination?.revision)
+    await updateBrowserEnvironmentRelease(info, { ...material, skins }, destination.revision)
+  else
+    await saveBrowserEnvironment(
+      {
+        ...info,
+        dependencySpecs: Object.fromEntries(requested.map(row => [row.name, row.spec])),
+        external: !destination && !!info.environmentPackage,
+      },
+      { ...material, skins },
+      destination?.revision ?? null,
+    )
+  return { browserEnvironmentId: info.id }
 }
 
 async function assembleBrowserProject(
@@ -419,7 +488,7 @@ async function assembleBrowserProject(
       packages: receipt,
       editRevision: nanoid(),
       ...(environmentPackage && { environmentPackage }),
-      direct: targets.map(item => receipt.find(row => row.name === item.project.name && row.version === item.version)!),
+      direct: targets.map(item => receipt.find(row => row.name === item.project.name)!),
     },
     material: {
       content,
@@ -443,6 +512,9 @@ export async function prepareRoomWorkshop(view: WorkshopView, request: RoomWorks
   const base = await readPreparedWebCatalog()
   const baseVersion = base.packages?.find(pkg => pkg.name === baseName)?.version
   if (!baseVersion || base.packages?.length !== 1) throw new Error('此网页缺少独立基础包')
+  const lockfile = request.workshopLock ? roomWorkshopLock(request.workshopLock, view) : undefined
+  const declaration = lockfile ? readNpmLock(lockfile).packages[''].dependencies : undefined
+  const lockedDependencies = new Map(Object.entries(declaration ?? {}))
   const targets = workshop.map(({ name, version, resolved }) => {
     const target = resolveWorkshopTarget(view, name, version)
     if (
@@ -452,32 +524,36 @@ export async function prepareRoomWorkshop(view: WorkshopView, request: RoomWorks
       })
     )
       throw new Error('WORKSHOP_SOURCE_MISMATCH')
+    // A room pin identifies the installed release. Its declaration can contain a version range.
+    const dependencySpec = lockedDependencies.get(name)
+    if (dependencySpec && target.project.kind === 'package' && name !== baseName) {
+      if (!satisfiesSpec(version, dependencySpec, resolved)) throw new Error('WORKSHOP_SOURCE_MISMATCH')
+      return { ...target, dependencySpec }
+    }
     return target
   })
   const seed = targets.find(item => item.project.kind === 'environment') ?? targets[0]
   if (!seed) throw new Error('房间缺少工坊来源')
-  return withBrowserPackages(
+  const installation = await installWorkshopPackages(
     view,
     seed,
     baseVersion,
-    async installation => {
-      for (const pin of workshop) {
-        if (
-          !installation.graph.some(
-            row => row.name === pin.name && row.version === pin.version && row.resolved === pin.resolved,
-          )
-        )
-          throw new Error('工坊发行来源或版本已变化，请从房主获取')
-      }
-      const { info, material } = await assembleBrowserProject(base, seed, installation, targets)
-      material.rules = reference.rules ?? material.rules
-      const { bundle } = await captureBrowserRoomEnvironment(info, material)
-      if (bundle.descriptor.id !== reference.descriptor.id) throw new Error('工坊材料与本房版本不一致，请从房主获取')
-      return { bundle }
-    },
     targets.filter(item => item !== seed),
-    request.workshopLock ? roomWorkshopLock(request.workshopLock, view) : undefined,
+    lockfile,
     true,
     new Map(workshop.map(({ name, resolved }) => [name, resolved])),
   )
+  for (const pin of workshop) {
+    if (
+      !installation.graph.some(
+        row => row.name === pin.name && row.version === pin.version && row.resolved === pin.resolved,
+      )
+    )
+      throw new Error('工坊发行来源或版本已变化，请从房主获取')
+  }
+  const { info, material } = await assembleBrowserProject(base, seed, installation, targets)
+  material.rules = reference.rules ?? material.rules
+  const { bundle } = await captureBrowserRoomEnvironment(info, material)
+  if (bundle.descriptor.id !== reference.descriptor.id) throw new Error('工坊材料与本房版本不一致，请从房主获取')
+  return { bundle }
 }

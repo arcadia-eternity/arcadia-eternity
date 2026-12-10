@@ -114,6 +114,14 @@ describe('shared environment workspace', () => {
     await button(page, '确认删除环境').trigger('click')
     expect(page.emitted('deleteDraft')).toHaveLength(1)
   })
+  it('allows unsubscribing a readonly external environment', async () => {
+    const external = { ...environment(), readOnly: true }
+    const { page } = open({ environments: [external] })
+    expect(page.findAll('button').some(item => item.text() === '编辑')).toBe(false)
+    await button(page, '取消订阅').trigger('click')
+    await button(page, '确认取消订阅').trigger('click')
+    expect(page.emitted('deleteDraft')).toEqual([[external]])
+  })
   it('saves a copy of the builtin with a new ID and editable rules', async () => {
     const builtin = { ...environment(), builtin: true }
     const { page } = open({ environments: [builtin] })
@@ -167,21 +175,43 @@ describe('shared environment workspace', () => {
     expect((page.emitted('save')![0]![0] as ManagedEnvironment['document']).id).toBe('new-env')
   })
 
-  it('keeps the base source when clearing optional sources in a new environment', async () => {
-    const { page } = open()
+  it('declares the base as an ordinary npm range in a new environment', async () => {
+    const base = '@arcadia-eternity/data-pack-base'
+    const draft = environment()
+    const installed = {
+      ...version(draft),
+      members: [
+        {
+          name: base,
+          version: '6.6.2',
+          projectId: 'base',
+          namespace: '',
+          direct: true,
+          dependencies: [],
+          requiredBy: [],
+        },
+      ],
+    }
+    const { page } = open({ installations: [installed] })
     await button(page, '新建环境').trigger('click')
-    const sourceList = page.getComponent({ name: 'EnvironmentIdList' })
-    expect(sourceList.props('modelValue')).toEqual([])
-    sourceList.vm.$emit('update:modelValue', ['@test/local'])
-    await page.vm.$nextTick()
-    sourceList.vm.$emit('update:modelValue', [])
-    await page.vm.$nextTick()
+    await page.get('input[placeholder="friends"]').setValue('new-env')
+    await page.get('form.environment-editor').findAll('input')[0]!.setValue('新环境')
     await page.get('form.environment-editor').trigger('submit')
     const saved = page.emitted('save')![0]![0] as ManagedEnvironment['document']
-    expect(saved.sources).toEqual(['@arcadia-eternity/data-pack-base'])
+    expect(saved.packages).toEqual({ [base]: '^6.6.2' })
+    expect(saved.sources).toEqual([])
   })
 
-  it.each(['编辑', '复制环境'])('locks the pinned base package during %s', async action => {
+  it('updates the dependencies of only the selected maintained environment', async () => {
+    const updateDependencies = vi.fn()
+    const external = { ...environment(), document: { ...environment().document, id: 'external' }, readOnly: true }
+    const { page, draft } = open({ updateDependencies, environments: [reactive(environment()), external] })
+    await button(page, '更新依赖').trigger('click')
+    expect(updateDependencies).toHaveBeenCalledTimes(1)
+    expect(updateDependencies.mock.calls[0]![0].document.id).toBe(draft.document.id)
+  })
+
+  it.each(['编辑', '复制环境'])('keeps the base package and its editable version during %s', async action => {
     const draft = environment()
     const base = '@arcadia-eternity/data-pack-base'
     draft.document.packages[base] = '1.0.0'
@@ -191,10 +221,11 @@ describe('shared environment workspace', () => {
     expect((row.get('input[readonly]').element as HTMLInputElement).value).toBe(base)
     expect(row.text()).toContain('环境必需')
     expect(row.find('button').exists()).toBe(false)
+    await row.get('input[aria-label="版本范围"]').setValue('^1.1.0')
     await button(page, '移出环境').trigger('click')
     await page.get('form.environment-editor').trigger('submit')
     const saved = page.emitted('save')![0]![0] as ManagedEnvironment['document']
-    expect(saved.packages).toEqual({ [base]: '1.0.0' })
+    expect(saved.packages).toEqual({ [base]: '^1.1.0' })
   })
 
   it('disables edits, preparation and version use for a viewer, while keeping version details readable', async () => {

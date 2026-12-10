@@ -1,5 +1,14 @@
 # Changelog
 
+## [6.20.3](https://github.com/arcadia-eternity/arcadia-eternity/compare/arcadia-eternity-v6.20.2...arcadia-eternity-v6.20.3) (2026-12-10)
+
+
+### 🐛 Bug Fixes
+
+* **matchmaking:** acknowledge queue before starting battle ([5b2a0a7](https://github.com/arcadia-eternity/arcadia-eternity/commit/5b2a0a7ed8cb0902d936b8c1314b9ff1e572bfcd))
+* restore environment regression checks ([9c12c2c](https://github.com/arcadia-eternity/arcadia-eternity/commit/9c12c2c5a06a4e590d10b2c824868024e20c3596))
+* unify environment editing and dependency updates ([9b76ff8](https://github.com/arcadia-eternity/arcadia-eternity/commit/9b76ff8b1be7ef920e611056a15ddd98e71a7d96))
+
 ## [6.20.2](https://github.com/arcadia-eternity/arcadia-eternity/compare/arcadia-eternity-v6.20.1...arcadia-eternity-v6.20.2) (2026-12-10)
 
 

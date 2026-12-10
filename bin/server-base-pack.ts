@@ -7,6 +7,7 @@ import {
   installServerBaseUpdate,
   officialPackage,
   selectServerBase,
+  selectServerBaseInRange,
 } from '@arcadia-eternity/content-sdk/managed-projects'
 import { catalogMaterialDigest, withShippedEnvironmentProject } from '@arcadia-eternity/pack-loader/node'
 import {
@@ -21,6 +22,10 @@ export const shippedBaseRoot = () =>
 const store = (dataDirectory: string) => join(dataDirectory, 'official-base', 'releases')
 export const serverBase = (dataDirectory: string, pin?: string) =>
   selectServerBase(store(dataDirectory), shippedBaseRoot(), host.version, pin, validateBase)
+
+/** Newest base release already on this server that satisfies an environment declaration. */
+export const serverBaseInRange = async (dataDirectory: string, range: string) =>
+  (await selectServerBaseInRange(store(dataDirectory), shippedBaseRoot(), host.version, range, validateBase))?.directory
 
 /** Remember host-selected materials so pinned environments survive a later server upgrade. */
 export async function serverOfficialMaterials(dataDirectory: string, selected: string) {

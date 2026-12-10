@@ -331,6 +331,34 @@ test('one apply action creates and updates the installation without saving a dra
   assert.deepEqual((await api.snapshot()).environments[0], original)
 })
 
+test("updating dependencies re-resolves only the requested environment and may reuse other environments' base", async t => {
+  const f = await fixture(t)
+  const api = f.open()
+  for (const id of ['friends', 'other']) {
+    const created = await api.request({ action: 'apply', document: { ...document, id }, expectedRevision: null })
+    assert.equal((await complete(api, created.operationId)).status, 'succeeded')
+  }
+  const [friends, other] = (await api.snapshot()).environments
+  f.requests.length = 0
+  const updated = await api.request({
+    action: 'apply',
+    document: friends.document,
+    expectedRevision: friends.revision,
+    updateDependencies: true,
+  })
+  assert.equal((await complete(api, updated.operationId)).status, 'succeeded')
+  assert.equal(f.requests.length, 1)
+  const [{ doc, options }] = f.requests
+  assert.deepEqual(doc, friends.document)
+  assert.equal(options.updateDependencies, true)
+  assert.equal(options.offline, false)
+  assert.ok(options.baseRoots.some(path => path.includes(join('environments', 'other', 'node_modules'))))
+  assert.deepEqual(
+    (await api.snapshot()).environments.find(item => item.document.id === 'other'),
+    other,
+  )
+})
+
 test('migrates the working local selection once and preserves selected environments and live leases', async t => {
   const f = await fixture(t)
   let migrations = 0

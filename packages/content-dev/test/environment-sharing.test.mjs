@@ -155,7 +155,7 @@ test('both exports omit all sender base materials and both old formats import us
       { environmentId: 'copy-' + index, allowDownload: false },
       validate,
     )
-    assert.equal(result.document.packages[name], hostVersion)
+    assert.equal(result.document.packages[name], '^' + hostVersion)
     assert.equal(result.contentRevision, hostVersion)
     const lock = JSON.parse(await readFile(join(result.directory, 'package-lock.json')))
     assert.equal(lock.packages[location].version, hostVersion)

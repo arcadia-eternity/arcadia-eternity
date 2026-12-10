@@ -1,3 +1,4 @@
+import { satisfies } from 'semver'
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { mkdtemp, mkdir, readFile, writeFile, readdir, rm, access } from 'node:fs/promises'
@@ -338,85 +339,73 @@ test('a missing bundled base never falls back to the registry', async t => {
   assert.deepEqual(await workspace.listDrafts(), [])
 })
 
-test('explicit migration synchronizes base bytes and old declarations offline while preserving third-party installations', async t => {
+test('base updates are explicit, stay within each declaration and keep exact pins', async t => {
   const { cp } = await import('node:fs/promises')
   const { fileURLToPath } = await import('node:url')
   const root = await mkdtemp(join(tmpdir(), 'bundled-update-'))
   t.after(() => rm(root, { recursive: true, force: true }))
-  const bundled = join(root, 'base')
-  await cp(fileURLToPath(new URL('../../../packs/base/', import.meta.url)), bundled, {
-    recursive: true,
-    filter: path => !path.includes('/node_modules'),
-  })
-  const base = JSON.parse(await readFile(join(bundled, 'package.json'), 'utf8'))
-  base.version = '1.0.0'
-  await writeFile(join(bundled, 'package.json'), JSON.stringify(base))
-  const helper = join(root, 'helper')
-  await mkdir(helper)
-  await writeFile(
-    join(helper, 'package.json'),
-    JSON.stringify({ name: 'helper', version: '1.0.0', peerDependencies: { [base.name]: '*' } }),
-  )
+  const release = async version => {
+    const directory = join(root, 'base-' + version)
+    await cp(fileURLToPath(new URL('../../../packs/base/', import.meta.url)), directory, {
+      recursive: true,
+      filter: path => !path.includes('/node_modules'),
+    })
+    const manifest = JSON.parse(await readFile(join(directory, 'package.json'), 'utf8'))
+    await writeFile(join(directory, 'package.json'), JSON.stringify({ ...manifest, version }))
+    return directory
+  }
+  const releases = { '1.0.0': await release('1.0.0'), '1.1.0': await release('1.1.0') }
+  const bundled = join(root, 'bundled')
+  await cp(releases['1.0.0'], bundled, { recursive: true })
+  const name = '@arcadia-eternity/data-pack-base'
   const { workspace, projects } = await fixture(t, {
     bundledPackageRoot: bundled,
     registry: 'https://127.0.0.1:1',
     offline: true,
-    allowThirdPartyContent: true,
-    sources: { helper: { kind: 'directory', directory: helper } },
+    resolveBaseVersion: async (range, { latest }) =>
+      latest
+        ? Object.entries(releases)
+            .reverse()
+            .find(([version]) => satisfies(version, range))?.[1]
+        : undefined,
   })
   const validate = async () => ({ contentRevision: 'test', packages: [] })
-  for (const id of ['base-only', 'mixed'])
+  const declarations = {
+    ranged: { packages: { [name]: '^1.0.0' }, sources: [] },
+    pinned: { packages: { [name]: '1.0.0' }, sources: [] },
+    open: { packages: { [name]: '*' }, sources: [] },
+  }
+  for (const [id, declaration] of Object.entries(declarations))
     await projects.prepareEnvironment(
       workspace,
-      {
-        environmentId: id,
-        expectedRevision: null,
-        document: { ...document, id, packages: { [base.name]: '1.0.0' }, sources: id === 'mixed' ? ['helper'] : [] },
-      },
+      { environmentId: id, expectedRevision: null, document: { ...document, id, ...declaration } },
       validate,
     )
+  const installed = async id =>
+    JSON.parse(await readFile(join(workspace.root, 'environments', id, 'node_modules', name, 'package.json'), 'utf8'))
+      .version
+  await rm(bundled, { recursive: true })
+  await cp(releases['1.1.0'], bundled, { recursive: true })
+  const ranged = await workspace.getDraft('ranged')
   await projects.prepareEnvironment(
     workspace,
-    { environmentId: 'empty', document: { ...document, id: 'empty' }, expectedRevision: null },
+    { environmentId: 'ranged', document: ranged.document, expectedRevision: ranged.revision },
     validate,
   )
-  const empty = await workspace.getInstallation('empty')
-  const helperBefore = await readFile(join(workspace.root, 'environments/mixed/node_modules/helper/package.json'))
-  await rm(helper, { recursive: true })
-  base.version = '2.0.0'
-  await writeFile(join(bundled, 'package.json'), JSON.stringify(base))
-  const original = await workspace.getDraft('base-only')
-  await assert.rejects(
-    projects.synchronizeBundledBase(workspace, async () => {
-      throw new Error('reject update')
-    }),
-    /reject update/,
-  )
-  assert.deepEqual(await workspace.getDraft('base-only'), original)
-  await projects.synchronizeBundledBase(workspace, validate)
-  for (const id of ['base-only', 'mixed']) {
+  assert.equal(await installed('ranged'), '1.0.0')
+  for (const id of Object.keys(declarations)) {
     const draft = await workspace.getDraft(id)
-    assert.equal(draft.document.packages[base.name], '2.0.0')
-    assert.equal(
-      JSON.parse(
-        await readFile(join(workspace.root, 'environments', id, 'node_modules', base.name, 'package.json'), 'utf8'),
-      ).version,
-      '2.0.0',
+    await projects.prepareEnvironment(
+      workspace,
+      { environmentId: id, document: draft.document, expectedRevision: draft.revision, updateDependencies: true },
+      validate,
     )
+    const updated = await workspace.getDraft(id)
+    assert.deepEqual(updated.document.packages, declarations[id].packages)
+    assert.deepEqual(updated.document.sources, declarations[id].sources)
   }
   assert.deepEqual(
-    await readFile(join(workspace.root, 'environments/mixed/node_modules/helper/package.json')),
-    helperBefore,
-  )
-  assert.equal((await workspace.getInstallation('empty')).createdAt, empty.createdAt)
-  const unchanged = await workspace.getInstallation('mixed')
-  await projects.synchronizeBundledBase(workspace, validate)
-  assert.equal((await workspace.getInstallation('mixed')).createdAt, unchanged.createdAt)
-  const artifact = base.arcadia.effectArtifact
-  await writeFile(join(bundled, artifact), (await readFile(join(bundled, artifact), 'utf8')) + '\n')
-  await projects.synchronizeBundledBase(workspace, validate)
-  assert.deepEqual(
-    await readFile(join(workspace.root, 'environments/mixed/node_modules', base.name, artifact)),
-    await readFile(join(bundled, artifact)),
+    [await installed('ranged'), await installed('pinned'), await installed('open')],
+    ['1.1.0', '1.0.0', '1.1.0'],
   )
 })

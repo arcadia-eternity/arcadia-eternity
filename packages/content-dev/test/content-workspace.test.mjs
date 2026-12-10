@@ -108,6 +108,43 @@ test('saving or applying a replacement must retain the base package across both 
   assert.equal((await workspace.getDraft(document.id)).revision, pinned.revision)
 })
 
+test('opening an older workspace declares host-recorded base releases as npm ranges once', async t => {
+  const { open, location } = await fixture(t)
+  const name = '@arcadia-eternity/data-pack-base'
+  const environment = async (id, dependencies, sources) => {
+    const directory = join(location, 'environments', id)
+    await mkdir(join(directory, 'node_modules', name), { recursive: true })
+    await writeFile(join(directory, 'node_modules', name, 'package.json'), JSON.stringify({ name, version: '6.2.1' }))
+    await writeFile(
+      join(directory, 'package.json'),
+      JSON.stringify({
+        name: 'arcadia-environment-' + id,
+        version: '1.0.0',
+        private: true,
+        dependencies,
+        arcadiaEnvironment: { ...document, id, packages: undefined, sources },
+      }),
+    )
+  }
+  await environment('archived', { [name]: 'file:candidates/base-a.tgz', sample: '1.0.0' }, [])
+  await environment('exact', { [name]: '6.2.1' }, [])
+  await environment('hosted', {}, [name])
+  await environment('ranged', { [name]: '>=6 <7' }, [])
+  const workspace = await open()
+  const declared = async id => (await workspace.getDraft(id)).document
+  assert.deepEqual((await declared('archived')).packages, { [name]: '^6.2.1', sample: '1.0.0' })
+  assert.deepEqual((await declared('exact')).packages, { [name]: '^6.2.1' })
+  assert.deepEqual(await declared('hosted').then(doc => [doc.packages, doc.sources]), [{ [name]: '^6.2.1' }, []])
+  assert.deepEqual((await declared('ranged')).packages, { [name]: '>=6 <7' })
+  const pinned = await workspace.getDraft('exact')
+  const saved = await workspace.saveDraft({
+    document: { ...pinned.document, packages: { [name]: '6.2.1' } },
+    expectedRevision: pinned.revision,
+  })
+  await workspace.close()
+  assert.deepEqual((await (await open()).getDraft('exact')).revision, saved.revision)
+})
+
 test('preparing updates one installation instead of creating selectable snapshots', async t => {
   const { open, project, location } = await fixture(t)
   const workspace = await open()
@@ -150,12 +187,6 @@ test('external package environments stay read-only and can seed editable copies'
   await assert.rejects(workspace.saveDraft({ document: renamed, expectedRevision: current.revision }), {
     code: 'ENVIRONMENT_READ_ONLY',
   })
-  await assert.rejects(
-    workspace.deleteDraft({ environmentId: externalDocument.id, expectedRevision: current.revision }),
-    {
-      code: 'ENVIRONMENT_READ_ONLY',
-    },
-  )
   const copy = await workspace.prepareEnvironment(
     {
       environmentId: 'external-copy',
@@ -170,6 +201,9 @@ test('external package environments stay read-only and can seed editable copies'
   assert.deepEqual(await reopened.listExternalEnvironmentIds(), [externalDocument.id])
   await reopened.saveDraft({ document: { ...copy.document, name: 'My Copy' }, expectedRevision: copy.draftRevision })
   assert.deepEqual(await reopened.getDraft(externalDocument.id), current)
+  await reopened.deleteDraft({ environmentId: externalDocument.id, expectedRevision: current.revision })
+  assert.deepEqual(await reopened.listExternalEnvironmentIds(), [])
+  assert.equal((await reopened.getDraft('external-copy')).document.name, 'My Copy')
 })
 
 test('one live owner and environment references prevent destructive deletion', async t => {

@@ -12,6 +12,7 @@ import {
 import { prepareShippedEnvironment } from '@arcadia-eternity/pack-loader/node'
 import {
   serverBase,
+  serverBaseInRange,
   serverOfficialMaterials,
   serverOfficialEnvironments,
   shippedBaseRoot,
@@ -400,7 +401,7 @@ export async function runServerCli(args: string[]): Promise<number> {
         get bundledPackageRoot() {
           return bundledPackageRoot
         },
-        resolveBaseVersion: async version => (await serverBase(config.dataDirectory, version)).directory,
+        resolveBaseVersion: range => serverBaseInRange(config.dataDirectory, range),
         allowThirdPartyContent: options.allowThirdPartyContent || options.allowThirdPartyExecution,
         registry: options.npmRegistry,
         offline: options.offlineContent,
@@ -417,16 +418,18 @@ export async function runServerCli(args: string[]): Promise<number> {
         })
       synchronizeOfficial = async (directory, signal) => {
         let catalog = await serverOfficialEnvironments(directory)
-        try {
-          const baseManifest = JSON.parse(await readFile(join(directory, 'package.json'), 'utf8'))
-          const registry = options.npmRegistry ?? 'https://registry.npmjs.org/'
-          const updateSignal = signal
-            ? AbortSignal.any([signal, AbortSignal.timeout(12_000)])
-            : AbortSignal.timeout(12_000)
-          catalog = await fetchOfficialEnvironmentCatalog(baseManifest.version, registry, updateSignal)
-        } catch (error) {
-          signal?.throwIfAborted()
-          console.warn('Using shipped official environments because the update check failed', error)
+        if (!options.offlineContent) {
+          try {
+            const baseManifest = JSON.parse(await readFile(join(directory, 'package.json'), 'utf8'))
+            const registry = options.npmRegistry ?? 'https://registry.npmjs.org/'
+            const updateSignal = signal
+              ? AbortSignal.any([signal, AbortSignal.timeout(12_000)])
+              : AbortSignal.timeout(12_000)
+            catalog = await fetchOfficialEnvironmentCatalog(baseManifest.version, registry, updateSignal)
+          } catch (error) {
+            signal?.throwIfAborted()
+            console.warn('Using shipped official environments because the update check failed', error)
+          }
         }
         await ownedWorkspace.refreshBuiltinRules(catalog.environments)
         const key = catalog.defaultEnvironment

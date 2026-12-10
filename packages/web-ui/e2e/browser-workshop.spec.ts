@@ -297,6 +297,7 @@ test('installs an npm environment atomically, then plays it after reload without
   context,
 }) => {
   test.setTimeout(720_000)
+  page.setDefaultTimeout(30_000)
   await page.addInitScript(() =>
     localStorage.setItem('arcadia.package-sources.npm-registry', 'https://registry.npmjs.org/'),
   )
@@ -554,28 +555,30 @@ test('installs an npm environment atomically, then plays it after reload without
       expect.objectContaining({ name: 'consumer', version, projectId: 'consumer', namespace: 'consumer' }),
     ]),
   )
+  registryOffline = false
   await page.goto('/environments')
   await page
     .getByRole('navigation', { name: '选择环境' })
-    .getByRole('button', { name: /浏览器杯赛/ })
+    .getByRole('button', { name: /^浏览器杯赛 1\.0\.0\b/ })
     .click()
-  const detail = page.getByRole('article', { name: '浏览器环境详情' })
+  const detail = page.getByRole('region', { name: '浏览器环境详情' })
   const editor = page.getByRole('form', { name: '编辑环境' })
   // Removing the recipe also removes its transitive packages from the prepared material.
+  await expect(detail.getByRole('heading', { name: edited.name, exact: true })).toBeVisible()
   await detail.getByRole('button', { name: '编辑', exact: true }).click()
   await editor.getByRole('button', { name: '移出环境' }).click()
   await editor.getByRole('button', { name: '保存并应用' }).click()
+  await expect(editor).toBeHidden()
   await expect(detail).not.toContainText('consumer')
   await expect(detail).toContainText(base)
-  registryOffline = false
   await detail.getByRole('button', { name: '编辑', exact: true }).click()
   await editor.getByRole('button', { name: '添加内容包' }).click()
   await editor.getByPlaceholder('@author/package').fill(name)
-  await editor.getByRole('textbox', { name: '工坊发行版本' }).fill(version)
+  await editor.getByRole('textbox', { name: '版本范围' }).last().fill(version)
   await editor.getByRole('button', { name: '保存并应用' }).click()
   await expect(detail).toContainText('consumer', { timeout: 190_000 })
   const reinstalled = (await installed()).find((row: { id: string }) => row.id === edited.id)
-  expect(reinstalled.direct.map((pkg: { name: string }) => pkg.name)).toEqual([name])
+  expect(reinstalled.direct.map((pkg: { name: string }) => pkg.name)).toEqual([base, name])
   offerUpdate = true
   await detail.getByRole('button', { name: '检查环境版本' }).click({ timeout: 15_000 })
   const updates = page.getByRole('dialog', { name: '环境版本更新' })
@@ -593,11 +596,11 @@ test('installs an npm environment atomically, then plays it after reload without
   await editor.getByLabel('标识', { exact: true }).fill('custom-cup')
   await editor.getByRole('button', { name: '添加内容包' }).click()
   await editor.getByPlaceholder('@author/package').fill(name)
-  await editor.getByRole('textbox', { name: '工坊发行版本' }).fill(version)
+  await editor.getByRole('textbox', { name: '版本范围' }).last().fill(version)
   await editor.getByRole('button', { name: '保存并应用' }).click()
   await expect(detail.getByRole('heading', { name: '独立杯赛' })).toBeVisible({ timeout: 190_000 })
   const created = (await installed()).find((row: { id: string }) => row.id === 'workshop:custom-cup')
-  expect(created.direct).toEqual([expect.objectContaining({ name, version })])
+  expect(created.direct).toEqual([expect.objectContaining({ name: base }), expect.objectContaining({ name, version })])
 })
 
 test('edits and uninstalls one browser copy without changing its identical sibling', async ({ page }) => {
@@ -634,7 +637,7 @@ test('edits and uninstalls one browser copy without changing its identical sibli
     }
   })
   await page.reload({ waitUntil: 'domcontentloaded' })
-  const detail = page.getByRole('article', { name: '浏览器环境详情' })
+  const detail = page.getByRole('region', { name: '浏览器环境详情' })
   await page
     .getByRole('navigation', { name: '选择环境' })
     .getByRole('button', { name: /^one\b/ })
@@ -702,7 +705,7 @@ test('creates and copies environments from the browser workspace without visitin
   test.setTimeout(120_000)
   await prepareLocalBattle(page)
   await page.goto('/environments')
-  const detail = page.getByRole('article', { name: '浏览器环境详情' })
+  const detail = page.getByRole('region', { name: '浏览器环境详情' })
   const editor = detail.getByRole('form', { name: '编辑环境' })
   await expect(detail.getByText('只读', { exact: true })).toBeVisible()
   await expect(detail.getByRole('button', { name: '编辑', exact: true })).toHaveCount(0)
@@ -713,7 +716,22 @@ test('creates and copies environments from the browser workspace without visitin
   await editor.getByLabel('标识', { exact: true }).fill('builtin-copy')
   await editor.getByRole('button', { name: '保存并应用' }).click()
   await expect(detail.getByRole('heading', { name: '内置环境副本' })).toBeVisible()
-  await expect(detail.locator('.fingerprint-value code')).toHaveText(shippedVersion!)
+  const { original, copy } = await page.evaluate(async () => {
+    const path = '/src/services/browserWorkshopLibrary.ts'
+    const { readBrowserInstallation } = await import(path)
+    const [original, copy] = await Promise.all(
+      ['workshop:builtin-server', 'workshop:builtin-copy'].map(async id => {
+        const { info, material } = await readBrowserInstallation(id)
+        return { version: info.environmentVersion, rules: material.rules, packages: info.packages }
+      }),
+    )
+    return { original, copy }
+  })
+  expect(original.version).toBe(shippedVersion)
+  expect(copy.rules).toEqual(original.rules)
+  expect(copy.packages.map(({ name, version }: { name: string; version: string }) => ({ name, version }))).toEqual(
+    original.packages.map(({ name, version }: { name: string; version: string }) => ({ name, version })),
+  )
   await expect(detail.getByRole('button', { name: '编辑', exact: true })).toBeEnabled()
 
   await detail.getByRole('button', { name: '新建环境' }).click()
@@ -1135,27 +1153,25 @@ for (const mirror of [true, false])
       )
     }
     const unexpected: string[] = []
-    const tag = 'b'.repeat(40)
     let tagRequests = 0
+    let versionRequests = 0
     let rawRequests = 0
     const blocked = mirror
       ? /^https:\/\/(?:api\.github\.com|github\.com|raw\.githubusercontent\.com|arcadia-eternity\.github\.io)\//
       : /^https:\/\/(?:data\.jsdelivr\.com|cdn\.jsdelivr\.net|gh-proxy\.org)\//
     const versionList = `https://data.jsdelivr.com/v1/packages/gh/${repository}`
     await context.route(versionList, route => route.fulfill({ json: { versions: [{ version }] } }))
-    if (!mirror) {
-      const api = `https://api.github.com/repos/${repository}`
-      await context.route(`${api}/tags?per_page=100&page=1`, route =>
-        route.fulfill({ json: [{ name: version, commit: { sha: commit } }] }),
-      )
-      await context.route(`${api}/git/ref/tags/v${version}`, route => route.fulfill({ status: 404 }))
-      await context.route(`${api}/git/ref/tags/${version}`, route => {
-        tagRequests++
-        return route.fulfill({ json: { object: { type: 'tag', sha: tag } } })
+    if (mirror) {
+      await context.route(`${versionList}/resolved?specifier=${encodeURIComponent('^' + version)}`, route => {
+        versionRequests++
+        return route.fulfill({ json: { version } })
       })
-      await context.route(`${api}/git/tags/${tag}`, route =>
-        route.fulfill({ json: { object: { type: 'commit', sha: commit } } }),
-      )
+    } else {
+      const api = `https://api.github.com/repos/${repository}`
+      await context.route(`${api}/tags?per_page=100&page=1`, route => {
+        versionRequests++
+        return route.fulfill({ json: [{ name: version, commit: { sha: commit } }] })
+      })
       await context.route(`${api}/git/trees/${commit}?recursive=1`, route =>
         route.fulfill({
           json: {
@@ -1247,15 +1263,26 @@ for (const mirror of [true, false])
         const { bundle, share } = await (await import(capture)).captureBrowserRoomEnvironment(info, material)
         const prepared = await (await import(personal)).parsePersonalEnvironmentBundle(bundle)
         try {
-          const { bundle: rebuilt } = await prepareBrowserWorkshopRoom({
+          const request = {
             reference: prepared.reference,
             workshop: share.workshop,
             workshopLock: share.workshopLock,
+          }
+          const { bundle: rebuilt } = await prepareBrowserWorkshopRoom(request)
+          const lock = JSON.parse(share.workshopLock)
+          const root = lock.packages[''].dependencies
+          const declared = root[project.name]
+          root[project.name] = declared.replace('#semver:^', '#semver:')
+          const { bundle: rebuiltExact } = await prepareBrowserWorkshopRoom({
+            ...request,
+            workshopLock: JSON.stringify(lock),
           })
           return {
             versions,
             pin: JSON.parse(material.lockfile).packages['node_modules/' + project.name],
+            declared,
             sameRoom: rebuilt.descriptor.id === bundle.descriptor.id,
+            sameExactRoom: rebuiltExact.descriptor.id === bundle.descriptor.id,
           }
         } finally {
           prepared.release()
@@ -1266,9 +1293,12 @@ for (const mirror of [true, false])
     expect(result).toMatchObject({
       versions: [{ version }],
       pin: { version, resolved: `git+${source}.git#${commit}` },
+      declared: `git+${source}.git#semver:^${version}`,
       sameRoom: true,
+      sameExactRoom: true,
     })
-    expect(tagRequests).toBe(1)
+    expect(versionRequests).toBe(mirror ? 1 : 2)
+    expect(tagRequests).toBe(mirror ? 1 : 0)
     expect(unexpected).toEqual([])
     if (!mirror) expect(rawRequests).toBeGreaterThan(0)
   })

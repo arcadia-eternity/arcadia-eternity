@@ -5,13 +5,16 @@ import type {
   ServerEnvironmentContent,
 } from '@arcadia-eternity/protocol'
 import type { SandboxEnvironment } from '@arcadia-eternity/battle/sandbox'
-import { nanoid } from 'nanoid'
+import { readElementCatalog, readSkillParameterCatalog } from '@arcadia-eternity/const'
+import type { ManagedEnvironment, ManagedReadyEnvironmentInstallation } from '@arcadia-eternity/protocol'
 import type { SkinRelease, PresentationManifest } from '@arcadia-eternity/schema'
 import { mapPresentationResources } from '@arcadia-eternity/pack-loader/native'
 import { registerEnvironmentSkins } from './skins'
 import { acquirePackageAssets } from './resourceTransport'
 import { registerMediaEnvironment } from './mediaRegistry'
 import type { EffectMarkRelations } from './skillMarkRelationService'
+
+const baseName = '@arcadia-eternity/data-pack-base'
 
 export interface BrowserEnvironmentInfo {
   id: string
@@ -23,6 +26,7 @@ export interface BrowserEnvironmentInfo {
   external?: boolean
   environmentPackage?: { name: string; version: string; resolved?: string }
   direct?: BrowserEnvironmentInfo['packages']
+  dependencySpecs?: Record<string, string>
   packages: { name: string; version: string; resolved?: string; namespace?: string; projectId?: string }[]
 }
 export interface BrowserEnvironmentMaterial {
@@ -194,6 +198,16 @@ export function browserDirectPackages(info: BrowserEnvironmentInfo) {
   return info.direct ?? info.packages.slice(0, 1)
 }
 
+/** Declared dependencies. Earlier receipts only kept the installed releases. */
+export function browserDeclarations(info: BrowserEnvironmentInfo): Record<string, string> {
+  if (info.dependencySpecs) return info.dependencySpecs
+  const base = info.packages.find(pkg => pkg.name === baseName)
+  return {
+    ...Object.fromEntries(browserDirectPackages(info).map(pkg => [pkg.name, pkg.version])),
+    ...(base && { [baseName]: '^' + base.version }),
+  }
+}
+
 export function isExternalBrowserEnvironment(info: BrowserEnvironmentInfo) {
   return info.external ?? !!info.environmentPackage
 }
@@ -202,7 +216,7 @@ async function changeBrowserInstallation(
   id: string,
   expectedRevision: string,
   change: (tx: IDBTransaction, info: BrowserEnvironmentInfo) => void,
-  updateRelease = false,
+  allowReadOnly = false,
 ) {
   if (!id.startsWith('workshop:')) throw new Error('请选择此浏览器安装的环境')
   let readOnly = false
@@ -211,7 +225,7 @@ async function changeBrowserInstallation(
     request.onsuccess = () => {
       const info = request.result as BrowserEnvironmentInfo | undefined
       if (!info || installationRevision(info) !== expectedRevision) tx.abort()
-      else if (!updateRelease && isExternalBrowserEnvironment(info)) {
+      else if (!allowReadOnly && isExternalBrowserEnvironment(info)) {
         readOnly = true
         tx.abort()
       } else change(tx, info)
@@ -241,16 +255,15 @@ export function updateBrowserEnvironmentRelease(
 }
 
 export function deleteBrowserEnvironment(id: string, expectedRevision: string) {
-  return changeBrowserInstallation(id, expectedRevision, tx => {
-    tx.objectStore('environments').delete(id)
-    tx.objectStore('materials').delete(id)
-  })
-}
-
-export function renameBrowserEnvironment(id: string, expectedRevision: string, name: string) {
-  return changeBrowserInstallation(id, expectedRevision, (tx, info) => {
-    tx.objectStore('environments').put({ ...info, name, editRevision: nanoid() })
-  })
+  return changeBrowserInstallation(
+    id,
+    expectedRevision,
+    tx => {
+      tx.objectStore('environments').delete(id)
+      tx.objectStore('materials').delete(id)
+    },
+    true,
+  )
 }
 
 export async function saveBrowserEnvironment(
@@ -347,4 +360,59 @@ export async function acquireBrowserEnvironment(id: string) {
     await release()
     throw error
   }
+}
+
+export function browserWorkspaceSnapshot(
+  entry: BrowserEnvironmentInfo,
+  material?: BrowserEnvironmentMaterial,
+  content: ServerEnvironmentContent | undefined = material?.content,
+) {
+  const direct = browserDirectPackages(entry)
+  const revision = entry.editRevision ?? entry.environmentVersion
+  const document: ManagedEnvironmentDocument = {
+    schemaVersion: 2,
+    id: entry.id.slice('workshop:'.length),
+    name: entry.name,
+    packages: browserDeclarations(entry),
+    sources: [],
+    requires: {},
+    rules: material?.declaration ?? material?.rules ?? { schemaVersion: 2 },
+  }
+  const environment: ManagedEnvironment = {
+    document,
+    revision,
+    builtin: false,
+    readOnly: isExternalBrowserEnvironment(entry),
+  }
+  const installation: ManagedReadyEnvironmentInstallation = {
+    installationId: entry.id,
+    workspaceId: 'browser',
+    environmentId: document.id,
+    document,
+    draftRevision: revision,
+    environmentVersion: entry.environmentVersion,
+    contentRevision: material?.runtime.revision ?? entry.gameplayRevision,
+    status: 'ready',
+    createdAt: 0,
+    packages: entry.packages,
+    members: entry.packages.map(pkg => ({
+      ...pkg,
+      projectId: pkg.projectId ?? '',
+      namespace: pkg.namespace ?? '',
+      direct: direct.some(item => item.name === pkg.name),
+      dependencies: [],
+      requiredBy: [],
+    })),
+    ...(content && {
+      contentCatalog: {
+        species: content.species,
+        skills: content.skills,
+        marks: content.marks,
+        stages: content.enhancements ?? [],
+      },
+      elementCatalog: readElementCatalog(material?.runtime.data ?? content),
+      skillParameters: material ? readSkillParameterCatalog(material.runtime.data) : content.skillParameters,
+    }),
+  }
+  return { installation, environment }
 }

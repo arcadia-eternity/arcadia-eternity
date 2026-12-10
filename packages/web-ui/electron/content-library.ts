@@ -171,6 +171,10 @@ interface ProjectPreparationOptions {
   packageSources?: WorkshopPackageSources
   /** Rejects the installed dependency graph before the environment uses it. */
   verify?: GraphCheck
+  /** Resolve every declaration again, including the base, instead of reusing the lock. */
+  updateDependencies?: boolean
+  /** Base releases installed for other environments, reused before downloading. */
+  baseRoots?: string[]
 }
 
 interface PackageManifest {
@@ -1530,7 +1534,16 @@ export class ContentLibrary {
    */
   async prepareEnvironmentProject(
     document: EnvironmentDocument,
-    { signal, offline = false, onProgress, projectDirectory, verify, packageSources }: ProjectPreparationOptions = {},
+    {
+      signal,
+      offline = false,
+      onProgress,
+      projectDirectory,
+      verify,
+      packageSources,
+      updateDependencies,
+      baseRoots = [],
+    }: ProjectPreparationOptions = {},
   ) {
     return this.#exclusive(async () => {
       if (!document || typeof document.packages !== 'object' || !document.packages || Array.isArray(document.packages))
@@ -1612,30 +1625,57 @@ export class ContentLibrary {
           const acquisition = join(this.root, 'acquisition')
           await mkdir(acquisition, { recursive: true })
           if ((await realpath(acquisition)) !== acquisition) throw sourceError('INSTALL_ROOT_INVALID')
+          const seeds: string[] = []
           const installer = await this.#createManagedProjects(acquisition, {
             sources: selectedSources,
             ...(packageSources && {
               registry: packageSources.npmRegistry,
               githubGitMirror: packageSources.githubGitMirror,
             }),
-            resolveBaseVersion: async version => {
-              for (const ref of this.#state.officialHistory ?? []) {
-                if (ref.version !== version) continue
-                const entry = await this.#readOfficial(ref)
+            resolveBaseVersion: async (range, { latest }) => {
+              const client = this.packageUpdates?.clientVersion
+              let best: { root: string; version: string } | undefined
+              const consider = async (root: string) => {
+                const manifest = await readJson<{ name?: string; version?: string; engines?: { arcadia?: string } }>(
+                  join(root, 'package.json'),
+                ).catch(() => undefined)
                 if (
-                  entry.engines?.arcadia &&
-                  (this.packageUpdates?.clientVersion === undefined ||
-                    !semver.satisfies(this.packageUpdates.clientVersion, entry.engines.arcadia))
+                  manifest?.name !== officialPackage ||
+                  !manifest.version ||
+                  !semver.satisfies(manifest.version, range) ||
+                  (manifest.engines?.arcadia &&
+                    (client === undefined || !semver.satisfies(client, manifest.engines.arcadia))) ||
+                  (best && !semver.gt(manifest.version, best.version))
                 )
-                  continue
-                if (entry.materialDigest && entry.materialDigest !== (await this.#digestEntry(entry))) continue
-                return join(await this.#directory(entry.id), 'node_modules', officialPackage)
+                  return
+                best = { root, version: manifest.version }
               }
+              for (const ref of this.#state.officialHistory ?? []) {
+                if (!semver.satisfies(ref.version, range) || (best && !semver.gt(ref.version, best.version))) continue
+                const entry = await this.#readOfficial(ref)
+                if (entry.materialDigest && entry.materialDigest !== (await this.#digestEntry(entry))) continue
+                await consider(join(await this.#directory(entry.id), 'node_modules', officialPackage))
+              }
+              for (const root of baseRoots) await consider(root)
+              if (!latest || offline || !this.packageUpdates) return best?.root
+              const candidate = await this.packageUpdates.find(
+                officialPackage,
+                best?.version ?? '0.0.0-0',
+                this.packageUpdates.clientVersion,
+                combined,
+                packageSources?.npmRegistry,
+                range,
+              )
+              if (!candidate) return best?.root
+              return this.packageUpdates.withArchive(candidate, combined, async file => {
+                const project = await this.#createProject([{ kind: 'file', file }], true, combined, packageSources)
+                seeds.push(project.directory)
+                return join(project.directory, 'node_modules', officialPackage)
+              })
             },
             offline,
             allowThirdPartyContent: true,
           })
-          const seeds = []
           try {
             for (const [name, entry] of savedMembers) {
               const merged = await mkdtemp(join(acquisition, 'member-'))
@@ -1731,7 +1771,7 @@ export class ContentLibrary {
                   ...Object.keys(selectedSources),
                 ],
               },
-              { signal: combined, onProgress, projectDirectory },
+              { signal: combined, onProgress, projectDirectory, updateDependencies },
               async staged => {
                 combined.throwIfAborted()
                 const id = randomUUID(),
