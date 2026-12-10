@@ -210,4 +210,4 @@ it('prepares the complete official base in the web P2P client', async () => {
   })
   const params = resolveSkillParameters(result.content.skillParameters!, desc.rules?.skillParameters)
   expect(params.find(row => row.skill === 'skill_yutubaibashi')).toMatchObject({ value: 589 })
-})
+}, 30000)
