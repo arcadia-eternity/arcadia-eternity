@@ -36,12 +36,19 @@ export async function serverOfficialMaterials(dataDirectory: string, selected: s
   }
 }
 
-export function serverOfficialEnvironments(directory: string) {
-  return directory === shippedBaseRoot()
-    ? readOfficialEnvironments(directory, specifier =>
-        join(dirname(directory), specifier.slice('@arcadia-eternity/'.length)),
-      )
-    : readInstalledOfficialEnvironments(directory, dirname(directory))
+export async function serverOfficialEnvironments(directory: string) {
+  if (directory !== shippedBaseRoot()) return readInstalledOfficialEnvironments(directory, dirname(directory))
+
+  const releaseRoot = fileURLToPath(new URL('./official-content', import.meta.url))
+  try {
+    return await readInstalledOfficialEnvironments(directory, releaseRoot)
+  } catch (error) {
+    if (!(error instanceof Error) || !('code' in error) || error.code !== 'OFFICIAL_ENVIRONMENT_PACKAGES_MISSING')
+      throw error
+  }
+  return readOfficialEnvironments(directory, specifier =>
+    join(dirname(directory), specifier.slice('@arcadia-eternity/'.length)),
+  )
 }
 
 async function validateBase(directory: string, signal?: AbortSignal) {
