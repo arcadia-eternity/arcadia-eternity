@@ -27,7 +27,6 @@ import {
   validatePrebuiltEffectModule,
   type InstalledNpmPackage,
 } from '@arcadia-eternity/pack-loader/browser-install'
-import { roomWorkshopLock } from '@arcadia-eternity/pack-loader/workshop'
 import { captureBrowserRoomEnvironment } from '@/services/browserRoomEnvironment'
 import type {
   PersonalEnvironmentReference,
@@ -43,6 +42,8 @@ import {
   npmVersionLister,
   parseDependencySpec,
   resolveWorkshopTarget,
+  roomWorkshopLock,
+  satisfiesSpec,
   workshopDependencySpec,
   type WorkshopView,
   type WorkshopInstallTarget,
@@ -61,7 +62,7 @@ import { readEnvironmentJson } from '@/services/serverEnvironment'
 import { captureBrowserSkins } from './skinMaterial'
 import { capturePackageResource } from './packageArchive'
 import { validateEnvironmentContent } from '@/services/serverContentValidation'
-import { baseName, type BrowserInstallation, type BrowserPackageTarget } from './upm-browser/npmLock'
+import { baseName, readNpmLock, type BrowserInstallation, type BrowserPackageTarget } from './upm-browser/npmLock'
 import { installWorkshopPackages } from './upm-browser/install'
 import { browserWorkshopLockRegistry, readPackageSources } from '@/services/packageSources'
 import semver, { validRange } from 'semver'
@@ -511,6 +512,9 @@ export async function prepareRoomWorkshop(view: WorkshopView, request: RoomWorks
   const base = await readPreparedWebCatalog()
   const baseVersion = base.packages?.find(pkg => pkg.name === baseName)?.version
   if (!baseVersion || base.packages?.length !== 1) throw new Error('此网页缺少独立基础包')
+  const lockfile = request.workshopLock ? roomWorkshopLock(request.workshopLock, view) : undefined
+  const declaration = lockfile ? readNpmLock(lockfile).packages[''].dependencies : undefined
+  const lockedDependencies = new Map(Object.entries(declaration ?? {}))
   const targets = workshop.map(({ name, version, resolved }) => {
     const target = resolveWorkshopTarget(view, name, version)
     if (
@@ -520,6 +524,12 @@ export async function prepareRoomWorkshop(view: WorkshopView, request: RoomWorks
       })
     )
       throw new Error('WORKSHOP_SOURCE_MISMATCH')
+    // A room pin identifies the installed release. Its declaration can contain a version range.
+    const dependencySpec = lockedDependencies.get(name)
+    if (dependencySpec && target.project.kind === 'package' && name !== baseName) {
+      if (!satisfiesSpec(version, dependencySpec, resolved)) throw new Error('WORKSHOP_SOURCE_MISMATCH')
+      return { ...target, dependencySpec }
+    }
     return target
   })
   const seed = targets.find(item => item.project.kind === 'environment') ?? targets[0]
@@ -529,7 +539,7 @@ export async function prepareRoomWorkshop(view: WorkshopView, request: RoomWorks
     seed,
     baseVersion,
     targets.filter(item => item !== seed),
-    request.workshopLock ? roomWorkshopLock(request.workshopLock, view) : undefined,
+    lockfile,
     true,
     new Map(workshop.map(({ name, resolved }) => [name, resolved])),
   )

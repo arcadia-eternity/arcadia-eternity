@@ -337,8 +337,10 @@ onBeforeUnmount(() => {
             @busy="setBusy"
           /><ElButton :disabled="busy" :loading="loading" :icon="Refresh" @click="refresh()">刷新</ElButton></template
         >
-        <template #members>
+        <template #error>
           <ElAlert v-if="applyError" type="error" role="alert" :closable="false" :title="applyError" />
+        </template>
+        <template #members>
           <EnvironmentPackageList
             v-if="selected"
             :id="selected.id"

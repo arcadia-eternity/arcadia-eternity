@@ -463,6 +463,7 @@ function save() {
           >
         </template>
         <ElAlert v-if="!canEdit" type="info" title="无编辑权限。" :closable="false" show-icon />
+        <slot name="error" />
         <ElEmpty v-if="!entries.length && !editing" :image-size="64" description="暂无环境" />
         <p v-if="navigation?.selected && !selectedEnvironment && !editing" role="status">此来源的环境已不可用。</p>
         <template v-if="selectedEnvironment && !editing">

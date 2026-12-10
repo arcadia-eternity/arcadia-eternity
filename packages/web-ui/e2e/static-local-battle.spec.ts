@@ -326,7 +326,7 @@ test('the web team editor selects shipped environments without a server and rest
   const workspace = page.getByRole('navigation', { name: '选择环境' })
   await expect(workspace.getByRole('button')).toHaveCount(2)
   await workspace.getByRole('button', { name: /120 资质/ }).click()
-  await expect(page.getByRole('article', { name: '浏览器环境详情' })).toContainText('@arcadia-eternity/data-pack-base')
+  await expect(page.getByRole('region', { name: '浏览器环境详情' })).toContainText('@arcadia-eternity/data-pack-base')
   expect(errors).toEqual([])
   expect(forbiddenRequests.filter(url => /\/(?:api|socket\.io)\//.test(url))).toEqual([])
 })

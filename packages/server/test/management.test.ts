@@ -547,7 +547,7 @@ it('adds a new package through the API and rejects obsolete or conflicting reque
   const result = await completed(env.storage, added.body.id)
   expect(result.status, JSON.stringify(result.error)).toBe('succeeded')
   const current = await env.workspace.getDraft('membership')
-  expect(current.document.packages[name]).toBe(manifest.dependencies[name])
+  expect(current.document.packages[name]).toBe(body.version)
   const installation = await env.workspace.getInstallation('membership')
   expect(installation.members?.find(member => member.name === name)?.version).toBe(pkg.version)
   const stale = await env.request(path + '/packages/remove', 'POST', { expectedRevision: draft.revision, name })
