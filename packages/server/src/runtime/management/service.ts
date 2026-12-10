@@ -412,10 +412,12 @@ export class ManagementService {
       const manifest = JSON.parse(await readFile(join(directory, 'package.json'), 'utf8')) as {
         name?: unknown
         version?: unknown
+        arcadiaExternalEnvironment?: unknown
         arcadiaEnvironment?: { id?: unknown }
       }
       if (
         manifest.arcadiaEnvironment?.id !== environmentId ||
+        manifest.arcadiaExternalEnvironment === false ||
         typeof manifest.name !== 'string' ||
         typeof manifest.version !== 'string'
       )
@@ -424,11 +426,12 @@ export class ManagementService {
         packages?: Record<string, { name?: unknown; version?: unknown; resolved?: unknown }>
       }
       const root = lock.packages?.['']
-      if (root?.name !== manifest.name || root.version !== manifest.version) return undefined
+      const matchesRoot = root?.name === manifest.name && root.version === manifest.version
+      if (!matchesRoot && manifest.arcadiaExternalEnvironment !== true) return undefined
       return {
         name: manifest.name,
         version: manifest.version,
-        ...(typeof root.resolved === 'string' && { resolved: root.resolved }),
+        ...(matchesRoot && typeof root.resolved === 'string' && { resolved: root.resolved }),
       }
     } catch {
       return undefined
@@ -1000,7 +1003,8 @@ export class ManagementService {
     if (!workshop.installEnabled) fail('WORKSHOP_INSTALL_DISABLED', 403)
     const environmentId = input.environmentId
     await this.auth.authorize(actor)
-    if (environmentId) await this.authorizeEnvironmentUpdate(actor, environmentId)
+    if (environmentId)
+      await this.authorizeEnvironmentUpdate(actor, environmentId, typeof input.expectedRevision !== 'string')
     return this.startOperation(actor, request, 'workshop.install', this.workspaceScope, input, async ctx => {
       const authorize = async (id: string, updatingEnvironment = false) => {
         await ctx.checkCurrent()
@@ -1023,6 +1027,7 @@ export class ManagementService {
       if (resolved.target.project.kind === 'package') {
         if (!environmentId) fail('WORKSHOP_ENVIRONMENT_REQUIRED')
         await authorize(environmentId!)
+        if (await this.options.workspace.isExternalEnvironment(environmentId!)) fail('ENVIRONMENT_READ_ONLY', 409)
         const pkg = resolved.target.project.name
         const create = input.newEnvironmentName !== undefined
         if (create ? input.expectedRevision !== null : !input.expectedRevision) fail('WORKSHOP_ENVIRONMENT_REQUIRED')
@@ -1075,23 +1080,22 @@ export class ManagementService {
           await seed?.release()
         }
       }
-      if (
-        input.newEnvironmentName !== undefined ||
-        (input.expectedRevision !== undefined && input.expectedRevision !== null)
-      )
-        fail('INVALID_REQUEST')
+      if (input.newEnvironmentName !== undefined || (updatingEnvironment && !environmentId)) fail('INVALID_REQUEST')
       await ctx.progress({ stage: 'acquiring' })
       const recipe = await workshop.acquireEnvironment(resolved, ctx.signal)
       try {
         const updating = updatingEnvironment
-        if (updating && (!environmentId || input.newEnvironmentName !== undefined)) fail('INVALID_REQUEST')
         const existing = updating
           ? (await this.options.workspace.listDrafts()).find(draft => draft.document.id === environmentId)
           : undefined
         if (updating && (!existing || existing.revision !== input.expectedRevision)) fail('REVISION_CONFLICT', 409)
         if (updating) {
           const installedPackage = await this.environmentPackage(environmentId!)
-          if (!installedPackage || installedPackage.name !== resolved.target.project.name)
+          if (
+            !installedPackage ||
+            installedPackage.name !== resolved.target.project.name ||
+            !(await this.options.workspace.isExternalEnvironment(environmentId!))
+          )
             fail('WORKSHOP_ENVIRONMENT_MISMATCH', 409)
         }
         const document = normalizeEnvironmentDocument({
@@ -1105,6 +1109,7 @@ export class ManagementService {
             environmentId: document.id,
             document,
             expectedRevision: existing?.revision ?? null,
+            environmentPackage: { name: resolved.target.project.name, version: resolved.target.version },
             seedDirectory: recipe.directory,
             signal: ctx.signal,
             onProgress: progress => ctx.progress(progress),

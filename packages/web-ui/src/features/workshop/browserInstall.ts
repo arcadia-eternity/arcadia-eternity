@@ -36,7 +36,7 @@ import type {
 } from '@arcadia-eternity/protocol'
 import type { ManagedEnvironmentDocument } from '@/types/management'
 import type { IndependentEnvironmentRules } from '@arcadia-eternity/const'
-import type { PackageEnvironmentTarget } from '../content/packageTarget'
+import { planPackageJoin, type PackageEnvironmentTarget } from '../content/packageTarget'
 import {
   matchesWorkshopSource,
   resolveWorkshopTarget,
@@ -46,8 +46,10 @@ import {
 import { readPreparedWebCatalog, readPreparedWebRuntime, resolveWebCatalog } from '@/services/preparedWebEnvironment'
 import {
   browserDirectPackages,
+  isExternalBrowserEnvironment,
   readBrowserInstallation,
   saveBrowserEnvironment,
+  updateBrowserEnvironmentRelease,
 } from '@/services/browserWorkshopLibrary'
 import { readEnvironmentJson } from '@/services/serverEnvironment'
 import { captureBrowserSkins } from './skinMaterial'
@@ -102,6 +104,19 @@ export async function installBrowserProject(
   if (target.project.kind === 'environment' && destination && !destination.revision)
     throw new Error('环境发行包需要独立安装')
   const prior = destination?.revision ? await readInstallInputs(destination.id, destination.revision) : undefined
+  const updatingRelease = target.project.kind === 'environment' && !!prior
+  if (
+    updatingRelease &&
+    (!isExternalBrowserEnvironment(prior.info) || prior.info.environmentPackage?.name !== target.project.name)
+  )
+    throw new Error('更新版本必须属于同一环境项目')
+  if (target.project.kind === 'package' && destination && prior)
+    destination = planPackageJoin(destination, {
+      id: prior.info.id,
+      name: prior.info.name,
+      revision: prior.info.editRevision ?? prior.info.environmentVersion,
+      copyOnJoin: isExternalBrowserEnvironment(prior.info),
+    }).destination
   const direct = prior ? browserDirectPackages(prior.info) : []
   const requested = [
     ...direct.filter(row => row.name !== target.project.name),
@@ -115,6 +130,7 @@ export async function installBrowserProject(
     destination,
     alias,
     followsRecipe ? undefined : prior?.declaration,
+    updatingRelease,
   )
 }
 
@@ -127,6 +143,8 @@ export async function rebuildBrowserProject(
       ? await readInstallInputs(document.id, expectedRevision)
       : copyFrom && (await readInstallInputs(copyFrom.id, copyFrom.revision))
   const requested = Object.entries(document.packages).map(([name, version]) => ({ name, version }))
+  if (expectedRevision !== null && prior && isExternalBrowserEnvironment(prior.info))
+    throw new Error('环境为只读，请先复制环境')
   return prepareBrowserProject(
     view,
     requested,
@@ -144,6 +162,7 @@ async function prepareBrowserProject(
   destination?: PackageEnvironmentTarget,
   alias?: string,
   declaration?: IndependentEnvironmentRules,
+  updatingRelease = false,
 ) {
   const base = await readPreparedWebCatalog()
   const baseVersion = base.packages?.find(pkg => pkg.name === baseName)?.version
@@ -197,7 +216,14 @@ async function prepareBrowserProject(
         declaration,
       )
       const skins = await captureBrowserSkins(view, installation, material.assets)
-      await saveBrowserEnvironment(info, { ...material, skins }, destination?.revision ?? null)
+      if (updatingRelease && destination?.revision)
+        await updateBrowserEnvironmentRelease(info, { ...material, skins }, destination.revision)
+      else
+        await saveBrowserEnvironment(
+          { ...info, external: !destination && !!info.environmentPackage },
+          { ...material, skins },
+          destination?.revision ?? null,
+        )
       return { browserEnvironmentId: info.id }
     },
     additions,

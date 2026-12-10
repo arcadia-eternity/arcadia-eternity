@@ -9,7 +9,7 @@ import type { ManagedEnvironment, ManagedEnvironmentInstallation } from '@/types
 import { contentTaskError } from '@/utils/contentTaskMessages'
 import { installProjectBuild, localEnvironmentRequest } from './localEnvironmentPackages'
 
-import { packageJoinRequest } from './packageTarget'
+import { packageJoinRequest, planPackageJoin } from './packageTarget'
 
 const props = defineProps<{ installed?: InstalledContentPackage; project?: SourceProject }>()
 interface EnvironmentSnapshot {
@@ -19,7 +19,7 @@ interface EnvironmentSnapshot {
   operations: { id: string; status: string; error?: { code?: string; message: string } }[]
 }
 const snapshot = shallowRef<EnvironmentSnapshot>()
-const targets = computed(() => snapshot.value?.environments.filter(item => !item.builtin && !item.readOnly) ?? [])
+const targets = computed(() => snapshot.value?.environments ?? [])
 const base = computed(() => snapshot.value?.environments.find(item => item.builtin))
 const gameData = useGameDataStore()
 const pendingId = ref('')
@@ -66,8 +66,13 @@ const rows = computed(() =>
 async function add(target?: ManagedEnvironment) {
   if (pendingId.value || (!target && (!base.value || !newName.value.trim()))) return
   const id = target?.document.id ?? 'local-' + crypto.randomUUID()
-  const name = target?.document.name ?? newName.value.trim()
-  const seed = base.value
+  const { destination, copyFrom } = planPackageJoin({
+    id,
+    name: target?.document.name ?? newName.value.trim(),
+    revision: target?.revision ?? null,
+    copyOnJoin: target?.builtin || target?.readOnly,
+  })
+  const seed = copyFrom ? target : base.value
   pendingId.value = id
   completedId.value = ''
   error.value = ''
@@ -76,7 +81,7 @@ async function add(target?: ManagedEnvironment) {
     const pkg = props.project ? await installProjectBuild(props.project.id) : props.installed
     if (!pkg) throw new Error('找不到本地内容包')
     phase.value = '正在加入'
-    const input = packageJoinRequest({ id, name, revision: target?.revision ?? null }, pkg, seed?.document)
+    const input = packageJoinRequest(destination, pkg, seed?.document, copyFrom?.revision)
     const { operationId } = await localEnvironmentRequest<{ operationId: string }>({
       ...input,
       allowDownload: allowDownload.value,
@@ -85,10 +90,10 @@ async function add(target?: ManagedEnvironment) {
       const state = await refresh()
       const operation = state.operations.find(job => job.id === operationId)
       if (operation?.status === 'succeeded') {
-        completedId.value = id
+        completedId.value = destination.id
         creating.value = false
         newName.value = ''
-        if (state.selectedEnvironmentId === id && !isRemoteContentActive()) await gameData.reload()
+        if (state.selectedEnvironmentId === destination.id && !isRemoteContentActive()) await gameData.reload()
         break
       }
       if (!operation || !['running', 'queued'].includes(operation.status)) {
@@ -129,7 +134,13 @@ async function add(target?: ManagedEnvironment) {
         <span v-if="pendingId === target.document.id" role="status">{{ phase }}…</span>
         <span v-else-if="included || completedId === target.document.id" class="success" role="status">已加入</span>
         <ElButton v-else size="small" :disabled="!!pendingId" @click="add(target)">{{
-          project ? '构建并加入' : member ? '使用 ' + installed?.version : '加入'
+          target.builtin || target.readOnly
+            ? '复制并加入'
+            : project
+              ? '构建并加入'
+              : member
+                ? '使用 ' + installed?.version
+                : '加入'
         }}</ElButton>
       </li>
     </ul>

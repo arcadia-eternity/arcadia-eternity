@@ -3,7 +3,7 @@ import { computed, ref, watch } from 'vue'
 import { customAlphabet } from 'nanoid'
 import type { ManagedEnvironment } from '@/types/management'
 import { localEnvironmentRequest } from './localEnvironmentPackages'
-import { listBrowserEnvironments } from '@/services/browserWorkshopLibrary'
+import { isExternalBrowserEnvironment, listBrowserEnvironments } from '@/services/browserWorkshopLibrary'
 import type { PackageEnvironmentTarget } from './packageTarget'
 
 const props = defineProps<{
@@ -31,15 +31,21 @@ async function load() {
   try {
     loaded.value =
       props.location === 'desktop'
-        ? (await localEnvironmentRequest<{ environments: ManagedEnvironment[] }>({ action: 'snapshot' })).environments
-            .filter(e => !e.builtin && !e.readOnly)
-            .map(e => ({ id: e.document.id, name: e.document.name, revision: e.revision }))
+        ? (
+            await localEnvironmentRequest<{ environments: ManagedEnvironment[] }>({ action: 'snapshot' })
+          ).environments.map(e => ({
+            id: e.document.id,
+            name: e.document.name,
+            revision: e.revision,
+            copyOnJoin: e.builtin || e.readOnly,
+          }))
         : (await listBrowserEnvironments()).map(e => ({
             id: e.id,
             name: e.name,
             revision: e.editRevision ?? e.environmentVersion,
+            copyOnJoin: isExternalBrowserEnvironment(e),
           }))
-    if (!loaded.value.length) selected.value = '+'
+    if (!props.existingOnly && !loaded.value.some(item => !item.copyOnJoin)) selected.value = '+'
   } catch (cause) {
     error.value = cause instanceof Error ? cause.message : '无法读取环境'
   } finally {

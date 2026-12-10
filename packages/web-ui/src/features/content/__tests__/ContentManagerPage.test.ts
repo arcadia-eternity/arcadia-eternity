@@ -292,12 +292,13 @@ it('adds a local version in the package detail, reports a failed apply and retri
   const page = open()
   await flushPromises()
   const targets = page.get('[aria-label="加入本地环境"]')
-  expect(targets.text()).not.toContain('default')
+  const friend = () => targets.findAll('li').find(item => item.text().startsWith('friends'))!
+  expect(targets.text()).toContain('default 当前使用复制并加入')
   expect(targets.text()).toContain('practice 已加入')
-  await targets.get('li button').trigger('click')
+  await friend().get('button').trigger('click')
   await flushPromises()
   expect(targets.get('[role="alert"]').text()).toContain('环境草稿已更改')
-  await targets.get('li button').trigger('click')
+  await friend().get('button').trigger('click')
   await flushPromises()
   expect(localEnvironment).toHaveBeenCalledWith({
     action: 'add-package',
@@ -307,5 +308,5 @@ it('adds a local version in the package detail, reports a failed apply and retri
     version: pkg.version,
     allowDownload: false,
   })
-  expect(targets.get('li').text()).toContain('已加入')
+  expect(friend().text()).toContain('已加入')
 })

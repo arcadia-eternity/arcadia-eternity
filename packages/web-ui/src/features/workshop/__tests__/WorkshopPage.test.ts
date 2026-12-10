@@ -160,6 +160,52 @@ it('filters projects, lists live versions, and installs a package from its Git s
   page.unmount()
 })
 
+it('copies a read-only desktop environment before joining a workshop package', async () => {
+  const { workshop } = desktop(input => {
+    if (input.action === 'registries') return { registries: [{ id: 'official', site: 'x', official: true }] }
+    if (input.action === 'view') return summary()
+    if (input.action === 'install') return { packageId: 'pkg-1' }
+  })
+  const source = {
+    readOnly: true,
+    revision: 'v1',
+    document: { id: 'cup', name: '杯赛', packages: { existing: '2.0.0' }, rules: { schemaVersion: 2 }, sources: [] },
+  }
+  const request = vi.fn(async ({ action }: Record<string, unknown>) => ({
+    result:
+      action === 'snapshot'
+        ? { environments: [source], operations: [{ id: 'op', status: 'succeeded' }] }
+        : { operationId: 'op' },
+  }))
+  window.arcadiaDesktop!.localEnvironment = request
+  const page = mount(WorkshopPage, { props: { source: createWorkshopSource() }, attachTo: document.body })
+  try {
+    await flushPromises()
+    await page.findAll('.workshop-card')[1]!.trigger('click')
+    await flushPromises()
+    await chooseCup()
+    bodyButton('复制并加入').click()
+    await flushPromises()
+    expect(workshop).toHaveBeenCalledWith(expect.objectContaining({ action: 'install', name: '@demo/forest' }))
+    expect(request).toHaveBeenCalledWith({
+      action: 'apply',
+      copyFrom: 'cup',
+      copyFromRevision: 'v1',
+      expectedRevision: null,
+      allowDownload: false,
+      document: {
+        ...source.document,
+        id: expect.stringMatching(/^cup-copy-/),
+        name: '杯赛 副本',
+        packages: { existing: '2.0.0', '@demo/forest': '1.0.0' },
+      },
+    })
+    expect(document.body.textContent).toContain('森林 已加入本地客户端环境「杯赛 副本」')
+  } finally {
+    page.unmount()
+  }
+})
+
 it('guides blocked Git installs and restores the current project when the user returns', async () => {
   let gitAvailable = false
   const { workshop } = desktop(input => {
@@ -240,6 +286,7 @@ it('waits for the environment operation and blocks installs from a stale index',
     action: 'install',
     name: '@demo/environment-cup',
     version: '2.0.0',
+    expectedSource: 'npm',
     environmentId: 'cup',
   })
   expect(localEnvironment).toHaveBeenCalledWith({ action: 'snapshot' })

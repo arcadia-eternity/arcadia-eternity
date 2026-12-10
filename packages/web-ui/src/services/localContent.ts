@@ -1,6 +1,10 @@
 import { linkEnvironmentSkins, registerEnvironmentSkins } from './skins'
 import type { PreparedPersonalEnvironment } from './personalEnvironment'
-import { acquireBrowserEnvironment, listBrowserEnvironments } from './browserWorkshopLibrary'
+import {
+  acquireBrowserEnvironment,
+  isExternalBrowserEnvironment,
+  listBrowserEnvironments,
+} from './browserWorkshopLibrary'
 import type { ManagedEnvironmentInstallation } from '@arcadia-eternity/protocol'
 import { localMediaScope, registerMediaEnvironment } from './mediaLoader'
 import { getDesktopApi } from '@/utils/env'
@@ -12,8 +16,11 @@ export async function listPlayableBrowserEnvironments() {
   return {
     entries,
     defaultId:
-      entries.find(entry => entry.environmentPackage?.name === '@arcadia-eternity/environment-default')?.id ??
-      entries[0]?.id,
+      entries.find(
+        entry =>
+          isExternalBrowserEnvironment(entry) &&
+          entry.environmentPackage?.name === '@arcadia-eternity/environment-default',
+      )?.id ?? entries[0]?.id,
   }
 }
 

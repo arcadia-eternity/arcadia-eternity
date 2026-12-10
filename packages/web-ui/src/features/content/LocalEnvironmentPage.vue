@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import PackageTargetPicker from './PackageTargetPicker.vue'
-import type { PackageEnvironmentTarget } from './packageTarget'
+import { planPackageJoin, type PackageEnvironmentTarget } from './packageTarget'
 import {
   ElAlert,
   ElButton,
@@ -243,9 +243,14 @@ watch([entries, drafts.open, busy, () => host?.busy.value], ([rows, editing, wri
 const transferMember = ref<{ environmentId: string; name: string; integrity: string }>()
 const memberTarget = ref<PackageEnvironmentTarget>()
 const memberTargets = computed(() =>
-  editableEnvironments.value
+  snapshot.value.environments
     .filter(env => env.document.id !== transferMember.value?.environmentId)
-    .map(env => ({ id: env.document.id, name: env.document.name, revision: env.revision })),
+    .map(env => ({
+      id: env.document.id,
+      name: env.document.name,
+      revision: env.revision,
+      copyOnJoin: env.builtin || env.readOnly,
+    })),
 )
 function chooseTarget(environmentId: string, name: string, integrity: string) {
   memberTarget.value = undefined
@@ -259,14 +264,16 @@ async function memberAction(input: Record<string, unknown>) {
 }
 async function useMember() {
   const target = memberTarget.value
-  if (target && transferMember.value)
-    await memberAction({
-      action: 'use-member',
-      ...transferMember.value,
-      targetId: target.id,
-      ...(target.revision === null && { newEnvironmentName: target.name }),
-      expectedRevision: target.revision,
-    })
+  if (!target || !transferMember.value) return
+  const { destination, copyFrom } = planPackageJoin(target)
+  await memberAction({
+    action: 'use-member',
+    ...transferMember.value,
+    targetId: destination.id,
+    ...(destination.revision === null && { newEnvironmentName: destination.name }),
+    ...(copyFrom && { copyFrom: copyFrom.id, copyFromRevision: copyFrom.revision }),
+    expectedRevision: destination.revision,
+  })
 }
 const canManageHost = computed(() => !!host?.isAdministrator.value && !!host.server.value)
 const importingToHost = ref(false)
@@ -392,17 +399,19 @@ async function addCandidate() {
   const target = packageTarget.value
   if (!target || busy.value || preparing.value) return
   const project = sourceProject.value
+  let joinedId: string | undefined
   if (
     (await run(async () => {
       const pkg = project ? await installProjectBuild(project.id) : candidate.value
       if (!pkg) throw new Error('找不到本地内容包')
-      await joinLocalPackage(target, pkg, allowDownload.value)
+      joinedId = (await joinLocalPackage(target, pkg, allowDownload.value)).id
     }, '')) &&
-    !disposed
+    !disposed &&
+    joinedId
   ) {
     if (project) await refreshMaterials()
     acceptPackage()
-    select('local/' + target.id)
+    select('local/' + joinedId)
     tasksOpen.value = true
   }
 }
@@ -553,7 +562,15 @@ onBeforeUnmount(() => {
       <strong>{{ candidate ? candidate.name + ' ' + candidate.version : sourceProject?.name }}</strong>
       <PackageTargetPicker location="desktop" v-model="packageTarget" :disabled="busy || preparing" />
       <ElButton native-type="submit" type="primary" :loading="busy" :disabled="!packageTarget || busy || preparing">
-        {{ packageTarget?.revision === null ? '创建并加入' : sourceProject ? '构建并加入环境' : '加入环境' }}
+        {{
+          packageTarget?.copyOnJoin
+            ? '复制并加入'
+            : packageTarget?.revision === null
+              ? '创建并加入'
+              : sourceProject
+                ? '构建并加入环境'
+                : '加入环境'
+        }}
       </ElButton>
       <ElButton v-if="candidate" :disabled="!targetEnvironment || busy" @click="useCandidate">编辑环境依赖</ElButton>
       <ElButton :disabled="busy" @click="acceptPackage">取消</ElButton>
@@ -688,7 +705,7 @@ onBeforeUnmount(() => {
       <template #footer>
         <ElButton @click="transferMember = undefined">取消</ElButton>
         <ElButton type="primary" :disabled="busy || !memberTarget" @click="useMember">{{
-          memberTarget?.revision === null ? '创建并加入' : '加入环境'
+          memberTarget?.copyOnJoin ? '复制并加入' : memberTarget?.revision === null ? '创建并加入' : '加入环境'
         }}</ElButton>
       </template>
     </ElDialog>

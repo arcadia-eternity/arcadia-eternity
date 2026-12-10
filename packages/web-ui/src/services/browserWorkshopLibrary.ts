@@ -20,6 +20,7 @@ export interface BrowserEnvironmentInfo {
   gameplayRevision: string
   editRevision?: string
   previousEnvironmentVersions?: string[]
+  external?: boolean
   environmentPackage?: { name: string; version: string; resolved?: string }
   direct?: BrowserEnvironmentInfo['packages']
   packages: { name: string; version: string; resolved?: string; namespace?: string; projectId?: string }[]
@@ -108,7 +109,7 @@ async function initializeBrowserWorkspace() {
       if (!previous || installationRevision(previous.info) !== installationRevision(info)) continue
       try {
         const next = await updateShippedInstallation(previous, incoming)
-        await saveBrowserEnvironment(next.info, next.material, installationRevision(info))
+        await updateBrowserEnvironmentRelease(next.info, next.material, installationRevision(info))
       } catch (error) {
         // Keep the previous revision if its rules cannot be prepared, or it changed in another tab.
         console.warn('无法自动更新浏览器环境', info.id, error)
@@ -138,7 +139,9 @@ function importMissingShippedEnvironments(
             existing.result.some(
               row =>
                 row.id === info.id ||
-                (info.environmentPackage && row.environmentPackage?.name === info.environmentPackage.name),
+                (info.environmentPackage &&
+                  isExternalBrowserEnvironment(row) &&
+                  row.environmentPackage?.name === info.environmentPackage.name),
             )
           )
             continue
@@ -191,24 +194,50 @@ export function browserDirectPackages(info: BrowserEnvironmentInfo) {
   return info.direct ?? info.packages.slice(0, 1)
 }
 
+export function isExternalBrowserEnvironment(info: BrowserEnvironmentInfo) {
+  return info.external ?? !!info.environmentPackage
+}
+
 async function changeBrowserInstallation(
   id: string,
   expectedRevision: string,
   change: (tx: IDBTransaction, info: BrowserEnvironmentInfo) => void,
+  updateRelease = false,
 ) {
   if (!id.startsWith('workshop:')) throw new Error('请选择此浏览器安装的环境')
+  let readOnly = false
   await transact('readwrite', tx => {
     const request = tx.objectStore('environments').get(id)
     request.onsuccess = () => {
       const info = request.result as BrowserEnvironmentInfo | undefined
       if (!info || installationRevision(info) !== expectedRevision) tx.abort()
-      else change(tx, info)
+      else if (!updateRelease && isExternalBrowserEnvironment(info)) {
+        readOnly = true
+        tx.abort()
+      } else change(tx, info)
     }
     return request
   }).catch(error => {
+    if (readOnly) throw new Error('环境为只读，请先复制环境')
     if (error?.name === 'AbortError') throw new Error('环境已更改，请刷新后重试。')
     throw error
   })
+}
+
+export function updateBrowserEnvironmentRelease(
+  info: BrowserEnvironmentInfo,
+  material: BrowserEnvironmentMaterial,
+  expectedRevision: string,
+) {
+  return changeBrowserInstallation(
+    info.id,
+    expectedRevision,
+    (tx, current) => {
+      tx.objectStore('environments').put({ ...info, external: isExternalBrowserEnvironment(current) })
+      tx.objectStore('materials').put(material, info.id)
+    },
+    true,
+  )
 }
 
 export function deleteBrowserEnvironment(id: string, expectedRevision: string) {

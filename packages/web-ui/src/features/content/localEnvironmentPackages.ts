@@ -4,7 +4,7 @@ import type { PackageEnvironmentTarget } from './packageTarget'
 import { authorCall, type AuthorJob } from '@/features/authoring/types'
 import { contentTaskError } from '@/utils/contentTaskMessages'
 import { createLocalContentLibraryClient } from './contentLibraryClient'
-import { packageJoinRequest } from './packageTarget'
+import { packageJoinRequest, planPackageJoin } from './packageTarget'
 export { libraryDependencySpec } from './packageTarget'
 import type { InstalledContentPackage } from '@/types/contentPackages'
 
@@ -42,17 +42,28 @@ export async function joinLocalPackage(
   allowDownload = false,
 ) {
   const snapshot =
-    target.revision === null
+    target.revision === null || target.copyOnJoin
       ? await localEnvironmentRequest<{
           environments: ManagedEnvironment[]
           builtinEnvironmentAliases?: Record<string, string>
         }>({ action: 'snapshot' })
       : undefined
-  const seed =
+  const origin = snapshot?.environments.find(item => item.document.id === target.id)
+  if (target.copyOnJoin && !origin) throw new Error('找不到来源环境')
+  const { destination, copyFrom } = planPackageJoin(
+    target,
+    origin && {
+      id: origin.document.id,
+      name: origin.document.name,
+      revision: origin.revision,
+      copyOnJoin: origin.builtin || origin.readOnly,
+    },
+  )
+  const base =
     snapshot?.environments.find(
       item => item.builtin && item.document.id === snapshot.builtinEnvironmentAliases?.default,
     ) ?? snapshot?.environments.find(item => item.builtin)
-  const input = packageJoinRequest(target, pkg, seed?.document)
+  const input = packageJoinRequest(destination, pkg, (copyFrom ? origin : base)?.document, copyFrom?.revision)
   const { operationId } = await localEnvironmentRequest<{ operationId: string }>({ ...input, allowDownload })
   let selectedEnvironmentId: string | undefined
   await waitForEnvironmentApply(
@@ -66,5 +77,5 @@ export async function joinLocalPackage(
     },
     () => true,
   )
-  return selectedEnvironmentId === target.id
+  return { ...destination, selected: selectedEnvironmentId === destination.id }
 }

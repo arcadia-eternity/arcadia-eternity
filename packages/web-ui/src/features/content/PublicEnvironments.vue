@@ -16,6 +16,7 @@ import { listServerEnvironments, readServerEnvironmentContent } from '@/services
 import type { ServerEnvironmentContent, ServerEnvironmentDescriptor } from '@arcadia-eternity/protocol'
 import {
   listBrowserEnvironments,
+  isExternalBrowserEnvironment,
   readBrowserInstallation,
   browserDirectPackages,
   type BrowserEnvironmentMaterial,
@@ -97,7 +98,7 @@ const workshopSource = createWorkshopSource()
 const releaseTargets = computed<EnvironmentReleaseTarget[]>(() =>
   environments.value.flatMap(row => {
     const entry = row.entry
-    if (!row.installedRevision || !entry) return []
+    if (!row.installedRevision || !entry || !isExternalBrowserEnvironment(entry)) return []
     const packages = entry.environmentPackage ? [entry.environmentPackage] : browserDirectPackages(entry)
     return packages.map(pkg => ({
       id: entry.id,
@@ -147,7 +148,7 @@ const entries = computed(() =>
     environmentVersion: row.environmentVersion,
     name: name(row),
     key: sourceKey(row),
-    editable: !!row.installedRevision,
+    editable: !!row.installedRevision && !!row.entry && !isExternalBrowserEnvironment(row.entry),
     source: props.bundled ? '此浏览器' : '服务器',
   })),
 )
@@ -181,7 +182,8 @@ async function refresh(background = false) {
         ...doc,
         entry: doc,
         environmentName: doc.name,
-        isDefault: doc.environmentPackage?.name === '@arcadia-eternity/environment-default',
+        isDefault:
+          isExternalBrowserEnvironment(doc) && doc.environmentPackage?.name === '@arcadia-eternity/environment-default',
         installedRevision: doc.editRevision ?? doc.environmentVersion,
       }))
     } else

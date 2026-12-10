@@ -3,10 +3,14 @@ import { isRemoteContentActive } from '@/i18n/serverContent'
 import { useGameDataStore } from '@/stores/gameData'
 import semver from 'semver'
 import PackageTargetPicker from '../content/PackageTargetPicker.vue'
-import type { PackageEnvironmentTarget } from '../content/packageTarget'
+import { environmentCopyName, type PackageEnvironmentTarget } from '../content/packageTarget'
 import { joinLocalPackage } from '../content/localEnvironmentPackages'
 import { createLocalContentLibraryClient } from '../content/contentLibraryClient'
-import { browserDirectPackages, listBrowserEnvironments } from '@/services/browserWorkshopLibrary'
+import {
+  browserDirectPackages,
+  isExternalBrowserEnvironment,
+  listBrowserEnvironments,
+} from '@/services/browserWorkshopLibrary'
 import { browserWorkshopLockRegistry, readPackageSources } from '@/services/packageSources'
 import '@/features/management/managementStyles'
 import {
@@ -255,6 +259,7 @@ async function loadInstalledEnvironments(project: WorkshopProject): Promise<Inst
   }
   const environments = await listBrowserEnvironments()
   return environments.flatMap(environment => {
+    if (!isExternalBrowserEnvironment(environment)) return []
     const pkg =
       environment.environmentPackage ?? browserDirectPackages(environment).find(item => item.name === project.name)
     return pkg?.name === project.name
@@ -390,8 +395,9 @@ async function install() {
         item => item.id === result.packageId && !item.error,
       )
       if (!pkg) throw new Error('找不到已获取的内容包')
-      if ((await joinLocalPackage(choice, pkg)) && !isRemoteContentActive()) await useGameDataStore().reload()
-      installed.value = { environmentId: choice.id }
+      const joined = await joinLocalPackage(choice, pkg)
+      if (joined.selected && !isRemoteContentActive()) await useGameDataStore().reload()
+      installed.value = { environmentId: joined.id }
     } else {
       type Job = {
         id: string
@@ -416,7 +422,7 @@ async function install() {
     if (project.kind === 'environment') installedEnvironments.value = await loadInstalledEnvironments(project)
     if (choice) pickerGeneration.value++
     notice.value = choice
-      ? `${project.title} 已加入${destination}环境「${choice.name}」`
+      ? `${project.title} 已加入${destination}环境「${choice.copyOnJoin ? environmentCopyName(choice.name) : choice.name}」`
       : `${project.title} ${release.value.version} 已安装到${destination}`
   } catch (cause) {
     if (!disposed) installError.value = workshopError(cause)
@@ -754,9 +760,11 @@ onBeforeUnmount(() => {
                 installing
                   ? stageLabels[stage] || '安装中'
                   : selected.kind === 'package'
-                    ? packageTarget?.revision === null
-                      ? '创建并加入'
-                      : '加入环境'
+                    ? packageTarget?.copyOnJoin
+                      ? '复制并加入'
+                      : packageTarget?.revision === null
+                        ? '创建并加入'
+                        : '加入环境'
                     : '安装到' + destination
               }}
             </ElButton>

@@ -5,7 +5,6 @@ export interface EnvironmentNavigation {
 }
 </script>
 <script setup lang="ts">
-import { customAlphabet } from 'nanoid'
 import type {
   EnvironmentExportPreview,
   EnvironmentExportSelection,
@@ -41,6 +40,7 @@ import EnvironmentBattleFields from './EnvironmentBattleFields.vue'
 import EnvironmentLearningFields from './EnvironmentLearningFields.vue'
 import { registerEnvironmentDraft, discardEnvironmentChanges } from '@/features/content/unsavedEnvironment'
 import { libraryDependencySpec } from '@/features/content/localEnvironmentPackages'
+import { newEnvironmentCopy } from '@/features/content/packageTarget'
 import {
   ElAlert,
   ElButton,
@@ -260,12 +260,12 @@ function removePackage(name: string, cascade = false) {
   removingPackage.value = ''
   emit('removePackage', selectedEnvironment.value, name, cascade)
 }
-const environmentSuffix = customAlphabet('0123456789abcdef')
 async function duplicate(environment: ManagedEnvironment) {
   if (!(await edit(environment, true))) return
+  const { id, name } = newEnvironmentCopy(environment.document)
   revision.value = null
-  document.value!.id = `${environment.document.id.slice(0, 60)}-copy-${environmentSuffix(6)}`
-  document.value!.name += ' 副本'
+  document.value!.id = id
+  document.value!.name = name
 }
 function deleteDraft(environment: ManagedEnvironment) {
   if (environment.builtin || environment.readOnly) return
@@ -323,7 +323,7 @@ function setTeamSize(key: 'minSize' | 'maxSize', value: number | null | undefine
 const clone = (value: ManagedEnvironmentDocument): ManagedEnvironmentDocument => JSON.parse(JSON.stringify(value))
 
 async function edit(environment?: ManagedEnvironment, duplicate = false) {
-  if (environment?.builtin && !duplicate) return false
+  if ((environment?.builtin || environment?.readOnly) && !duplicate) return false
   if (dirty.value && !(await discardEnvironmentChanges())) return false
   if (environment) {
     const entry = entries.value.find(item => item.environment === environment)
@@ -461,7 +461,7 @@ function save() {
         <template v-if="selectedEnvironment && !editing">
           <EnvironmentDetailHeading
             :name="selectedEnvironment.document.name"
-            :readonly="selectedEnvironment.builtin"
+            :readonly="selectedEnvironment.builtin || selectedEnvironment.readOnly"
             :environment-version="currentVersion?.environmentVersion"
           >
             <template #status>

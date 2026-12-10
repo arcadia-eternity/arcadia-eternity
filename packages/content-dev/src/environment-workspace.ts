@@ -126,6 +126,7 @@ export async function migrateEnvironmentWorkspace(root: string) {
     if (
       !isRecord(environmentManifest) ||
       declaration?.id !== id ||
+      environmentManifest.arcadiaExternalEnvironment === false ||
       typeof environmentManifest.name !== 'string' ||
       typeof environmentManifest.version !== 'string' ||
       !semver.valid(environmentManifest.version) ||
@@ -164,18 +165,25 @@ export async function migrateEnvironmentWorkspace(root: string) {
   await writeFileAtomic(manifestPath, json(nextManifest), { mode: 0o600 })
 }
 
-export async function isExternalEnvironment(root: string, environmentId: string) {
-  const { manifest, lock } = await ensureWorkspaceFiles(root)
+async function hasExternalSource(
+  root: string,
+  environmentId: string,
+  { manifest, lock }: Awaited<ReturnType<typeof ensureWorkspaceFiles>>,
+) {
   const environmentManifest = await readJson(join(root, 'environments', environmentId, 'package.json')).catch(error => {
     if (errorCode(error) === 'ENOENT') return undefined
     throw error
   })
   if (
     !isRecord(environmentManifest) ||
+    !isRecord(environmentManifest.arcadiaEnvironment) ||
+    environmentManifest.arcadiaEnvironment.id !== environmentId ||
     typeof environmentManifest.name !== 'string' ||
     typeof environmentManifest.version !== 'string'
   )
     return false
+  if (typeof environmentManifest.arcadiaExternalEnvironment === 'boolean')
+    return environmentManifest.arcadiaExternalEnvironment
   const name = environmentManifest.name
   const locked = lock.packages[packageLocation(name)]
   const spec = manifest.dependencies[name]
@@ -187,32 +195,15 @@ export async function isExternalEnvironment(root: string, environmentId: string)
   )
 }
 
+export async function isExternalEnvironment(root: string, environmentId: string) {
+  return hasExternalSource(root, environmentId, await ensureWorkspaceFiles(root))
+}
+
 export async function listExternalEnvironmentIds(root: string) {
-  const { manifest, lock } = await ensureWorkspaceFiles(root)
+  const workspace = await ensureWorkspaceFiles(root)
   const result: string[] = []
-  for (const [name, spec] of Object.entries(manifest.dependencies)) {
-    const entry = lock.packages[packageLocation(name)]
-    if (!lockEntryMatches(spec, entry)) continue
-    for (const id of await readdir(join(root, 'environments'))) {
-      const environmentManifest = await readJson(join(root, 'environments', id, 'package.json')).catch(error => {
-        if (errorCode(error) === 'ENOENT') return undefined
-        throw error
-      })
-      const declaration = isRecord(environmentManifest?.arcadiaEnvironment)
-        ? environmentManifest.arcadiaEnvironment
-        : undefined
-      if (
-        isRecord(environmentManifest) &&
-        environmentManifest.name === name &&
-        isRecord(entry) &&
-        environmentManifest.version === entry.version &&
-        declaration?.id === id
-      ) {
-        result.push(id)
-        break
-      }
-    }
-  }
+  for (const id of await readdir(join(root, 'environments')))
+    if (await hasExternalSource(root, id, workspace)) result.push(id)
   return result
 }
 

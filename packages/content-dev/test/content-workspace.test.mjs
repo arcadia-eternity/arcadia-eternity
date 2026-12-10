@@ -127,27 +127,49 @@ test('preparing updates one installation instead of creating selectable snapshot
   assert.equal((await reopened.getInstallation('main')).contentRevision, next.contentRevision)
 })
 
-test('external package environments stay read-only during preparation', async t => {
+test('external package environments stay read-only and can seed editable copies', async t => {
   const { open } = await fixture(t)
   const workspace = await open()
   const externalDocument = { ...document, id: 'external' }
-  const draft = await workspace.saveDraft({ document: externalDocument, expectedRevision: null })
   const installed = await workspace.prepareEnvironment(
-    { environmentId: externalDocument.id, expectedRevision: draft.revision },
+    {
+      environmentId: externalDocument.id,
+      expectedRevision: null,
+      document: externalDocument,
+      environmentPackage: { name: '@arcadia-example/external', version: '1.0.0' },
+    },
     prepare,
   )
-  const manifestPath = join(installed.directory, 'package.json')
-  const manifest = JSON.parse(await readFile(manifestPath, 'utf8'))
-  manifest.name = '@arcadia-example/external'
-  manifest.version = '1.0.0'
-  await writeFile(manifestPath, JSON.stringify(manifest))
-  await workspace.registerExternalEnvironment({ name: manifest.name, version: manifest.version })
 
   const current = await workspace.getDraft(externalDocument.id)
   await assert.rejects(
     workspace.prepareEnvironment({ environmentId: externalDocument.id, expectedRevision: current.revision }, prepare),
     { code: 'ENVIRONMENT_READ_ONLY' },
   )
+  const renamed = { ...externalDocument, name: 'Renamed' }
+  await assert.rejects(workspace.saveDraft({ document: renamed, expectedRevision: current.revision }), {
+    code: 'ENVIRONMENT_READ_ONLY',
+  })
+  await assert.rejects(
+    workspace.deleteDraft({ environmentId: externalDocument.id, expectedRevision: current.revision }),
+    {
+      code: 'ENVIRONMENT_READ_ONLY',
+    },
+  )
+  const copy = await workspace.prepareEnvironment(
+    {
+      environmentId: 'external-copy',
+      expectedRevision: null,
+      document: { ...externalDocument, id: 'external-copy' },
+      seedDirectory: installed.directory,
+    },
+    prepare,
+  )
+  await workspace.close()
+  const reopened = await open()
+  assert.deepEqual(await reopened.listExternalEnvironmentIds(), [externalDocument.id])
+  await reopened.saveDraft({ document: { ...copy.document, name: 'My Copy' }, expectedRevision: copy.draftRevision })
+  assert.deepEqual(await reopened.getDraft(externalDocument.id), current)
 })
 
 test('one live owner and environment references prevent destructive deletion', async t => {

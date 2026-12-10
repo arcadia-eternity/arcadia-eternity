@@ -187,10 +187,39 @@ test('installs a recipe into a new persistent environment without replacing pack
   assert.deepEqual(acquisitions.at(-1).source, npm.source)
   assert.equal(acquisitions.at(-1).offline, false)
   assert.equal(f.requests.at(-1).options.offline, false)
+  const league = (await api.snapshot()).environments.find(item => item.document.id === 'league')
+  assert.equal(league.readOnly, true)
+  await assert.rejects(
+    api.request({
+      action: 'add-package',
+      environmentId: 'league',
+      expectedRevision: league.revision,
+      name: 'sample',
+      version: '1.0.0',
+    }),
+    { code: 'ENVIRONMENT_READ_ONLY' },
+  )
+  const copy = {
+    action: 'apply',
+    copyFrom: 'league',
+    copyFromRevision: league.revision,
+    expectedRevision: null,
+    document: { ...league.document, id: 'league-copy', name: '联赛副本' },
+  }
+  const stale = await api.request({ ...copy, copyFromRevision: 'stale' })
+  assert.equal((await complete(api, stale.operationId)).error.code, 'REVISION_CONFLICT')
+  const copied = await api.request(copy)
+  assert.equal((await complete(api, copied.operationId)).status, 'succeeded')
+  const snapshot = await api.snapshot()
+  assert.deepEqual(
+    snapshot.environments.find(item => item.document.id === 'league'),
+    league,
+  )
+  assert.equal(snapshot.environments.find(item => item.document.id === 'league-copy').readOnly, undefined)
   assert.deepEqual(await readdir(join(f.root, 'workspace/staging')), [])
   await api.close()
   const restored = await f.open().snapshot()
-  assert.deepEqual(restored.installations.map(i => i.environmentId).sort(), ['friends', 'league'])
+  assert.deepEqual(restored.installations.map(i => i.environmentId).sort(), ['friends', 'league', 'league-copy'])
   assert.deepEqual(restored.environments.find(d => d.document.id === 'friends').document, document)
   assert.equal(restored.selectedEnvironmentId, undefined)
 })
