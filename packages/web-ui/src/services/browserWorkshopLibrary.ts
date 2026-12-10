@@ -5,6 +5,7 @@ import type {
   ServerEnvironmentContent,
 } from '@arcadia-eternity/protocol'
 import type { SandboxEnvironment } from '@arcadia-eternity/battle/sandbox'
+import { nanoid } from 'nanoid'
 import type { SkinRelease, PresentationManifest } from '@arcadia-eternity/schema'
 import { mapPresentationResources } from '@arcadia-eternity/pack-loader/native'
 import { registerEnvironmentSkins } from './skins'
@@ -18,6 +19,7 @@ export interface BrowserEnvironmentInfo {
   environmentVersion: string
   gameplayRevision: string
   editRevision?: string
+  previousEnvironmentVersions?: string[]
   environmentPackage?: { name: string; version: string; resolved?: string }
   direct?: BrowserEnvironmentInfo['packages']
   packages: { name: string; version: string; resolved?: string; namespace?: string; projectId?: string }[]
@@ -26,6 +28,7 @@ export interface BrowserEnvironmentMaterial {
   runtime: SandboxEnvironment
   content: ServerEnvironmentContent
   declaration?: ManagedEnvironmentDocument['rules']
+  recipeDeclaration?: ManagedEnvironmentDocument['rules']
   effectIds?: string[]
   presentationRevision?: string
   runtimeIdentity?: NativeRuntimeIdentity
@@ -38,10 +41,13 @@ export interface BrowserEnvironmentMaterial {
 }
 
 async function openLibrary() {
-  const open = indexedDB.open('arcadia.workshop.environments', 1)
-  open.onupgradeneeded = () => {
-    open.result.createObjectStore('environments', { keyPath: 'id' })
-    open.result.createObjectStore('materials')
+  const open = indexedDB.open('arcadia.workshop.environments', 2)
+  open.onupgradeneeded = event => {
+    if (event.oldVersion === 0) {
+      open.result.createObjectStore('environments', { keyPath: 'id' })
+      open.result.createObjectStore('materials')
+    }
+    open.result.createObjectStore('initialization')
   }
   return new Promise<IDBDatabase>((resolve, reject) => {
     open.onsuccess = () => resolve(open.result)
@@ -70,14 +76,114 @@ async function transact<T>(mode: IDBTransactionMode, run: (tx: IDBTransaction) =
   }
 }
 
-export async function readBrowserInstallation(id: string) {
+let initialization: Promise<void> | undefined
+
+async function initializeBrowserWorkspace() {
+  const { hasPreparedWebEnvironment } = await import('./preparedWebEnvironment')
+  if (!hasPreparedWebEnvironment()) return
+  const db = await openLibrary()
+  try {
+    const initialized = await new Promise<boolean>((resolve, reject) => {
+      const request = db.transaction('initialization').objectStore('initialization').get('shipped')
+      request.onsuccess = () => resolve(request.result === true)
+      request.onerror = () => reject(request.error)
+    })
+    const { readWebInstallation, usesWebInstallation } = await import('./webInstallation')
+    if (initialized && !usesWebInstallation) return
+    const shipped = usesWebInstallation ? (await readWebInstallation()).shipped : undefined
+    const { newerShippedRecipe, shippedBrowserInstallations, updateShippedInstallation } =
+      await import('./shippedBrowserInstallations')
+    const existing: BrowserEnvironmentInfo[] = await transact('readonly', tx => tx.objectStore('environments').getAll())
+    const updates = existing.flatMap(info => {
+      const receipt = newerShippedRecipe(info, shipped?.packages ?? [])
+      return receipt ? [{ info, recipe: receipt.name }] : []
+    })
+    if (initialized && !updates.length) return
+    const installations = await shippedBrowserInstallations(shipped)
+    if (!initialized) await importMissingShippedEnvironments(db, installations)
+    for (const { info, recipe } of updates) {
+      const incoming = installations.find(item => item.info.environmentPackage?.name === recipe)
+      if (!incoming) continue
+      const previous = await readInstallation(info.id)
+      if (!previous || installationRevision(previous.info) !== installationRevision(info)) continue
+      try {
+        const next = await updateShippedInstallation(previous, incoming)
+        await saveBrowserEnvironment(next.info, next.material, installationRevision(info))
+      } catch (error) {
+        // Keep the previous revision if its rules cannot be prepared, or it changed in another tab.
+        console.warn('无法自动更新浏览器环境', info.id, error)
+      }
+    }
+  } finally {
+    db.close()
+  }
+}
+
+function importMissingShippedEnvironments(
+  db: IDBDatabase,
+  installations: { info: BrowserEnvironmentInfo; material: BrowserEnvironmentMaterial }[],
+) {
+  return new Promise<void>((resolve, reject) => {
+    const tx = db.transaction(['initialization', 'environments', 'materials'], 'readwrite')
+    const marker = tx.objectStore('initialization')
+    const environments = tx.objectStore('environments')
+    const materials = tx.objectStore('materials')
+    const check = marker.get('shipped')
+    check.onsuccess = () => {
+      if (check.result) return
+      const existing = environments.getAll()
+      existing.onsuccess = () => {
+        for (const { info, material } of installations) {
+          if (
+            existing.result.some(
+              row =>
+                row.id === info.id ||
+                (info.environmentPackage && row.environmentPackage?.name === info.environmentPackage.name),
+            )
+          )
+            continue
+          environments.add(info)
+          materials.put(material, info.id)
+        }
+        marker.put(true, 'shipped')
+      }
+    }
+    tx.oncomplete = () => resolve()
+    tx.onabort = () => reject(tx.error)
+  })
+}
+
+function ensureBrowserWorkspace() {
+  return (initialization ??= initializeBrowserWorkspace().catch(error => {
+    initialization = undefined
+    throw error
+  }))
+}
+
+async function readInstallation(id: string) {
   let info!: IDBRequest<BrowserEnvironmentInfo | undefined>
   const material: BrowserEnvironmentMaterial | undefined = await transact('readonly', tx => {
     info = tx.objectStore('environments').get(id)
     return tx.objectStore('materials').get(id)
   })
-  if (!info.result || !material) throw new Error('找不到浏览器环境')
-  return { info: info.result, material }
+  if (info.result && material) return { info: info.result, material }
+}
+
+export async function readBrowserInstallation(id: string) {
+  try {
+    await ensureBrowserWorkspace()
+  } catch (error) {
+    const existing = await readInstallation(id)
+    if (existing) return existing
+    throw error
+  }
+  const installed = await readInstallation(id)
+  if (!installed) throw new Error('找不到浏览器环境')
+  return installed
+}
+
+function installationRevision(info: BrowserEnvironmentInfo) {
+  return info.editRevision ?? info.environmentVersion
 }
 
 export function browserDirectPackages(info: BrowserEnvironmentInfo) {
@@ -95,7 +201,7 @@ async function changeBrowserInstallation(
     const request = tx.objectStore('environments').get(id)
     request.onsuccess = () => {
       const info = request.result as BrowserEnvironmentInfo | undefined
-      if (!info || (info.editRevision ?? info.environmentVersion) !== expectedRevision) tx.abort()
+      if (!info || installationRevision(info) !== expectedRevision) tx.abort()
       else change(tx, info)
     }
     return request
@@ -114,7 +220,7 @@ export function deleteBrowserEnvironment(id: string, expectedRevision: string) {
 
 export function renameBrowserEnvironment(id: string, expectedRevision: string, name: string) {
   return changeBrowserInstallation(id, expectedRevision, (tx, info) => {
-    tx.objectStore('environments').put({ ...info, name, editRevision: crypto.randomUUID() })
+    tx.objectStore('environments').put({ ...info, name, editRevision: nanoid() })
   })
 }
 
@@ -141,6 +247,15 @@ export async function saveBrowserEnvironment(
 export async function listBrowserEnvironments(): Promise<BrowserEnvironmentInfo[]> {
   if (typeof indexedDB === 'undefined') return []
   try {
+    try {
+      await ensureBrowserWorkspace()
+    } catch (error) {
+      const existing: BrowserEnvironmentInfo[] = await transact('readonly', tx =>
+        tx.objectStore('environments').getAll(),
+      )
+      if (!existing.length) throw error
+      return existing
+    }
     return await transact('readonly', tx => tx.objectStore('environments').getAll())
   } catch (error) {
     // Browsers can expose IndexedDB while disallowing persistent storage for this origin.
@@ -191,6 +306,7 @@ export async function acquireBrowserEnvironment(id: string) {
       rules: material.rules,
       content: material.content,
       resources: material.resources,
+      effectIds: material.effectIds,
       effectMarkRelations: material.effectMarkRelations,
       readRuntime: async (signal?: AbortSignal) => {
         signal?.throwIfAborted()

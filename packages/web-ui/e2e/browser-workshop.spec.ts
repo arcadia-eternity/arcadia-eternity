@@ -3,7 +3,8 @@ import { createHash } from 'node:crypto'
 import { gzipSync } from 'node:zlib'
 import { packTar } from 'modern-tar'
 import { OFFICIAL_WORKSHOP_SITES } from '@arcadia-eternity/pack-loader/workshop'
-import { prepareLocalBattle } from './helpers/local-battle-fixture'
+import { patchOfficialContent, prepareLocalBattle } from './helpers/local-battle-fixture'
+import { inc } from 'semver'
 
 async function packageArchive(manifest: Record<string, unknown>, extra: Record<string, Uint8Array> = {}) {
   const entries = Object.entries({ 'package.json': Buffer.from(JSON.stringify(manifest)), ...extra })
@@ -18,6 +19,233 @@ async function packageArchive(manifest: Record<string, unknown>, extra: Record<s
 }
 
 const sri = (bytes: Uint8Array) => 'sha512-' + createHash('sha512').update(bytes).digest('base64')
+
+test('updates workspace environments from a newer website release without contacting npm', async ({ page }) => {
+  test.setTimeout(180_000)
+  const id = 'workshop:builtin-server'
+  const trainingId = 'workshop:training-120'
+  const { version: old } = await (await page.request.get('/official-content/release.json')).json()
+  const next = inc(old, 'patch')!
+  const shipped = await patchOfficialContent(page, () => {}, undefined, next)
+  await page.unroute('**/official-content/release.json')
+  const npmRequests: string[] = []
+  await page.route('https://registry.npmjs.org/**', route => {
+    npmRequests.push(route.request().url())
+    return route.abort()
+  })
+
+  // Open an existing v1 workspace on the same origin before loading the migrated website.
+  await page.route('**/workspace-fixture', route =>
+    route.fulfill({ contentType: 'text/html', body: '<!doctype html><title>Workspace fixture</title>' }),
+  )
+  await page.goto('/workspace-fixture')
+  await page.evaluate(
+    () =>
+      new Promise<void>((resolve, reject) => {
+        const open = indexedDB.open('arcadia.workshop.environments', 1)
+        open.onupgradeneeded = () => {
+          open.result.createObjectStore('environments', { keyPath: 'id' })
+          open.result.createObjectStore('materials')
+        }
+        open.onsuccess = () => {
+          open.result.close()
+          resolve()
+        }
+        open.onerror = () => reject(open.error)
+      }),
+  )
+
+  const directory = page.getByRole('navigation', { name: '选择环境' })
+  await page.goto('/environments')
+  await expect(directory.getByRole('button', { name: /默认环境.*此浏览器/ })).toBeVisible()
+  await expect(directory.getByRole('button', { name: /120 资质.*此浏览器/ })).toBeVisible()
+  const read = () =>
+    page.evaluate(
+      async ids => {
+        const path = '/src/services/browserWorkshopLibrary.ts'
+        const library = await import(path)
+        const rows = await library.listBrowserEnvironments()
+        return Promise.all(
+          rows
+            .filter((info: { id: string }) => ids.includes(info.id))
+            .map(async (info: { id: string }) => {
+              const { material } = await library.readBrowserInstallation(info.id)
+              return { info, max: material.rules.mechanics.individualValues.max, teamMax: material.rules.team?.maxSize }
+            }),
+        )
+      },
+      [id, trainingId],
+    )
+
+  await page.getByRole('button', { name: '编辑', exact: true }).click()
+  const editor = page.getByRole('form', { name: '编辑环境' })
+  await editor.getByLabel('名称', { exact: true }).fill('我的默认环境')
+  await editor.getByRole('tab', { name: '基础规则' }).click()
+  await editor.getByLabel('队伍最多数量').fill('2')
+  await editor.getByRole('button', { name: '保存并应用' }).click()
+  await expect(page.getByRole('heading', { name: '我的默认环境', exact: true })).toBeVisible()
+  const [before, trainingBefore] = await read()
+  expect(before.info.environmentPackage.version).toBe(old)
+  expect(before.teamMax).toBe(2)
+  for (const doc of shipped.release.environments) {
+    const max = doc.id === shipped.release.defaultEnvironment ? 90 : 100
+    doc.rules.mechanics.individualValues.max = max
+  }
+  await page.route('**/official-content/release.json', route => route.fulfill({ json: shipped.release }))
+  await page.reload()
+  await expect.poll(async () => (await read())[0]?.info.environmentPackage.version).toBe(next)
+  const [updated, training] = await read()
+  expect(updated.info).toMatchObject({
+    id,
+    name: '我的默认环境',
+    previousEnvironmentVersions: [before.info.environmentVersion],
+  })
+  expect(updated.max).toBe(before.max)
+  expect(updated.teamMax).toBe(2)
+  expect(training.info.environmentPackage.version).toBe(next)
+  expect(training.info.id).toBe(trainingId)
+  expect(training.max).toBe(100)
+  expect(training.info.environmentVersion).not.toBe(trainingBefore.info.environmentVersion)
+
+  await directory.getByRole('button', { name: /120 资质/ }).click()
+  await page.getByRole('button', { name: '删除环境' }).click()
+  await page.getByRole('button', { name: '确认删除环境' }).click()
+  await expect(directory.getByRole('button', { name: /120 资质/ })).toHaveCount(0)
+  await page.unroute('**/official-content/release.json')
+  await page.reload()
+  await expect(directory.getByRole('button', { name: /我的默认环境/ })).toBeVisible()
+  expect(await read()).toEqual([updated])
+  expect(npmRequests).toEqual([])
+})
+
+test('updates the shipped default through both workspace and workshop while preserving the captured environment', async ({
+  page,
+}) => {
+  test.setTimeout(180_000)
+  const baseName = '@arcadia-eternity/data-pack-base'
+  const recipeName = '@arcadia-eternity/environment-default'
+  const id = 'workshop:builtin-server'
+  const registry = 'https://registry.npmjs.org/'
+  const { version: old } = await (await page.request.get('/official-content/release.json')).json()
+  const next = inc(old, 'patch')!
+  const newer = inc(next, 'patch')!
+  const { archive: baseArchive, release } = await patchOfficialContent(page, () => {}, undefined, next)
+  await page.unroute('**/official-content/release.json')
+  await page.addInitScript(() => {
+    Object.defineProperty(window.crypto, 'randomUUID', { value: undefined })
+    localStorage.setItem('arcadia.package-sources.use-mirrors', 'false')
+  })
+  const defaultDoc = release.environments.find((doc: { id: string }) => doc.id === release.defaultEnvironment)
+  const project = (name: string, kind: 'package' | 'environment', title: string) => ({
+    id: name.split('/')[1],
+    name,
+    kind,
+    title,
+    source: { type: 'npm' },
+    official: true,
+    featured: true,
+    summary: title,
+    tags: [],
+    authors: [],
+    license: 'MIT',
+  })
+  for (const site of OFFICIAL_WORKSHOP_SITES)
+    await page.route(site + 'index.json', route =>
+      route.fulfill({
+        json: {
+          type: 'index',
+          spec: 2,
+          registry: 'official',
+          generatedAt: new Date().toISOString(),
+          projects: [project(baseName, 'package', '基础内容包'), project(recipeName, 'environment', '默认环境')],
+          revocations: [],
+        },
+      }),
+    )
+  const recipe = async (version: string, max: number) =>
+    packageArchive({
+      name: recipeName,
+      version,
+      engines: { arcadia: '*' },
+      dependencies: { [baseName]: next },
+      arcadiaEnvironment: {
+        schemaVersion: 2,
+        sources: [],
+        rules: {
+          ...defaultDoc.rules,
+          mechanics: { ...defaultDoc.rules.mechanics, individualValues: { max } },
+        },
+      },
+    })
+  const archives = new Map([
+    [baseName + '/' + next, baseArchive],
+    [recipeName + '/' + next, await recipe(next, 90)],
+    [recipeName + '/' + newer, await recipe(newer, 100)],
+  ])
+  let latest = next
+  await page.route(registry + '**', route => {
+    const path = decodeURIComponent(route.request().url().slice(registry.length))
+    if (path === recipeName || path === baseName) {
+      const version = path === recipeName ? latest : next
+      return route.fulfill({
+        json: { name: path, versions: { [version]: { engines: { arcadia: '*' } } }, 'dist-tags': { latest: version } },
+      })
+    }
+    for (const [key, archive] of archives) {
+      const slash = key.lastIndexOf('/')
+      const name = key.slice(0, slash)
+      const version = key.slice(slash + 1)
+      const tarball = name + '/-/' + name.split('/')[1] + '-' + version + '.tgz'
+      if (path === tarball) return route.fulfill({ body: archive })
+      if (path === key)
+        return route.fulfill({
+          json: { name, version, dist: { tarball: registry + tarball, integrity: sri(archive) } },
+        })
+    }
+    return route.abort()
+  })
+  const readInstallation = (environmentId = id) =>
+    page.evaluate(async id => {
+      const module = '/src/services/browserWorkshopLibrary.ts'
+      const { info, material } = await (await import(module)).readBrowserInstallation(id)
+      return { info, max: material.rules.mechanics?.individualValues?.max }
+    }, environmentId)
+  await page.goto('/environments')
+  const directory = page.getByRole('navigation', { name: '选择环境' })
+  await expect(directory.getByRole('button', { name: /默认环境.*此浏览器/ })).toHaveCount(1)
+  const before = await readInstallation()
+  const training = await readInstallation('workshop:training-120')
+  expect(before.info.environmentPackage.version).toBe(old)
+  await page.evaluate(async id => {
+    const module = '/src/services/localContent.ts'
+    Reflect.set(window, 'capturedForTest', await (await import(module)).acquireLocalContent(id))
+  }, id)
+  await page.getByRole('button', { name: '检查环境版本' }).click()
+  const dialog = page.getByRole('dialog', { name: '环境版本更新' })
+  await expect(dialog.getByRole('button', { name: '更新', exact: true })).toBeVisible()
+  await dialog.getByRole('button', { name: '更新', exact: true }).click()
+  await expect.poll(async () => (await readInstallation()).max).toBe(90)
+  expect((await readInstallation()).info.environmentPackage.version).toBe(next)
+  expect(await readInstallation('workshop:training-120')).toEqual(training)
+  expect(await page.evaluate(() => Reflect.get(window, 'capturedForTest').rules.mechanics.individualValues.max)).toBe(
+    before.max,
+  )
+
+  latest = newer
+  await page.goto('/workshop?package=' + encodeURIComponent(recipeName))
+  await expect(page.getByRole('button', { name: '更新到 ' + newer, exact: true })).toBeVisible()
+  await page.getByRole('button', { name: '更新到 ' + newer, exact: true }).click()
+  await expect.poll(async () => (await readInstallation()).max).toBe(100)
+  await page.goto('/environments')
+  await expect(directory.getByRole('button', { name: /默认环境.*此浏览器/ })).toHaveCount(1)
+  expect((await readInstallation()).info.environmentPackage.version).toBe(newer)
+  await page.getByRole('button', { name: '删除环境' }).click()
+  await page.getByRole('button', { name: '确认删除环境' }).click()
+  await expect(directory.getByRole('button', { name: /默认环境/ })).toHaveCount(0)
+  await page.reload()
+  await expect(directory.getByRole('button', { name: /120 资质/ })).toBeVisible()
+  await expect(directory.getByRole('button', { name: /默认环境/ })).toHaveCount(0)
+})
 
 test('installs an npm environment atomically, then plays it after reload without the registry', async ({
   page,
@@ -185,7 +413,10 @@ test('installs an npm environment atomically, then plays it after reload without
   const installed = () =>
     page.evaluate(async () => {
       const path = '/src/services/browserWorkshopLibrary.ts'
-      return (await import(path)).listBrowserEnvironments()
+      const rows = await (await import(path)).listBrowserEnvironments()
+      return rows.filter(
+        (row: { id: string }) => !['workshop:builtin-server', 'workshop:training-120'].includes(row.id),
+      )
     })
   expect(await installed()).toHaveLength(0)
   valid = true
@@ -299,13 +530,12 @@ test('installs an npm environment atomically, then plays it after reload without
   const reinstalled = (await installed()).find((row: { id: string }) => row.id === recipe.id)
   expect(reinstalled.direct.map((pkg: { name: string }) => pkg.name)).toEqual([name])
   offerUpdate = true
-  await detail.getByRole('button', { name: /检查依赖更新|可更新依赖/ }).click()
-  const updates = page.getByRole('dialog', { name: /依赖更新/ })
-  await updates.getByRole('button', { name: '重新检查' }).click()
-  await updates.getByText('浏览器杯赛 · 1.0.0 升至 1.1.0').click()
-  await expect(updates.getByRole('checkbox', { name: /1.0.0 升至 1.1.0/ })).toBeChecked()
-  await updates.getByRole('button', { name: '应用所选更新' }).click()
-  await expect(updates).toBeHidden({ timeout: 190_000 })
+  await detail.getByRole('button', { name: '检查环境版本' }).click({ timeout: 15_000 })
+  const updates = page.getByRole('dialog', { name: '环境版本更新' })
+  await updates.getByRole('button', { name: '更新', exact: true }).click({ timeout: 15_000 })
+  await expect(updates.getByRole('status')).toHaveText('所有环境均为最新版本。', { timeout: 30_000 })
+  await page.keyboard.press('Escape')
+  await expect(updates).toBeHidden()
   const updated = (await installed()).find((row: { id: string }) => row.id === recipe.id)
   expect(updated.direct).toEqual([expect.objectContaining({ name, version: nextVersion })])
   expect(updated.name).toBe(reinstalled.name)
@@ -347,7 +577,7 @@ test('edits and uninstalls one browser copy without changing its identical sibli
           id: 'workshop:' + id,
           name: id,
           packages: catalog.packages,
-          environmentVersion: catalog.environmentVersion,
+          environmentVersion: 'e'.repeat(64),
           gameplayRevision: catalog.gameplayRevision,
         },
         material,
@@ -357,6 +587,10 @@ test('edits and uninstalls one browser copy without changing its identical sibli
   })
   await page.reload({ waitUntil: 'domcontentloaded' })
   const detail = page.getByRole('article', { name: '浏览器环境详情' })
+  await page
+    .getByRole('navigation', { name: '选择环境' })
+    .getByRole('button', { name: /^one\b/ })
+    .click()
   await expect(detail.getByRole('heading', { name: 'one', exact: true })).toBeVisible()
   await page.getByRole('button', { name: '编辑此浏览器副本 · two' }).click()
   const editor = page.getByRole('form', { name: '编辑环境' })
@@ -376,18 +610,20 @@ test('edits and uninstalls one browser copy without changing its identical sibli
       const { listBrowserEnvironments, acquireBrowserEnvironment } = await import(path)
       const rows = await listBrowserEnvironments()
       return Promise.all(
-        rows.map(async ({ id }: { id: string }) => {
-          const capture = await acquireBrowserEnvironment(id)
-          try {
-            return {
-              name: capture.environmentName,
-              version: capture.environmentVersion,
-              maxSize: capture.rules.team?.maxSize,
+        rows
+          .filter(({ id }: { id: string }) => ['workshop:one', 'workshop:two'].includes(id))
+          .map(async ({ id }: { id: string }) => {
+            const capture = await acquireBrowserEnvironment(id)
+            try {
+              return {
+                name: capture.environmentName,
+                version: capture.environmentVersion,
+                maxSize: capture.rules.team?.maxSize,
+              }
+            } finally {
+              await capture.release()
             }
-          } finally {
-            await capture.release()
-          }
-        }),
+          }),
       )
     })
   const [one, two] = await stored()
@@ -414,23 +650,21 @@ test('edits and uninstalls one browser copy without changing its identical sibli
   await expect(page.getByRole('navigation', { name: '选择环境' })).not.toContainText('双人练习')
 })
 
-test('creates browser environments from the bundled base or a builtin copy without visiting the workshop', async ({
-  page,
-}) => {
+test('creates and copies environments from the browser workspace without visiting the workshop', async ({ page }) => {
   test.setTimeout(120_000)
   await prepareLocalBattle(page)
   await page.goto('/environments')
   const detail = page.getByRole('article', { name: '浏览器环境详情' })
   const editor = detail.getByRole('form', { name: '编辑环境' })
-  await expect(detail).toContainText('只读')
-  const builtinName = await detail.getByRole('heading', { level: 3 }).innerText()
-  const builtinVersion = await detail.locator('.fingerprint-value code').textContent()
+  await expect(detail.getByRole('button', { name: '编辑', exact: true })).toBeVisible()
+  const shippedName = await detail.getByRole('heading', { level: 3 }).innerText()
+  const shippedVersion = await detail.locator('.fingerprint-value code').textContent()
   await detail.getByRole('button', { name: '复制环境' }).click()
   await editor.getByLabel('名称', { exact: true }).fill('内置环境副本')
   await editor.getByLabel('标识', { exact: true }).fill('builtin-copy')
   await editor.getByRole('button', { name: '保存并应用' }).click()
   await expect(detail.getByRole('heading', { name: '内置环境副本' })).toBeVisible()
-  await expect(detail.locator('.fingerprint-value code')).toHaveText(builtinVersion!)
+  await expect(detail.locator('.fingerprint-value code')).toHaveText(shippedVersion!)
 
   await detail.getByRole('button', { name: '新建环境' }).click()
   await editor.getByLabel('名称', { exact: true }).fill('我的双人环境')
@@ -466,9 +700,9 @@ test('creates browser environments from the bundled base or a builtin copy witho
     return (await import(path)).listBrowserEnvironments()
   })
   expect(rows.map((row: { name: string }) => row.name).sort()).toEqual(
-    ['内置环境副本', '我的双人环境', '我的双人环境 副本'].sort(),
+    expect.arrayContaining(['内置环境副本', '我的双人环境', '我的双人环境 副本']),
   )
-  expect(rows.some((row: { name: string }) => row.name === builtinName)).toBe(false)
+  expect(rows.some((row: { name: string }) => row.name === shippedName)).toBe(true)
 })
 
 test('scopes optional skin archives to the installed environment after reload', async ({ page }) => {

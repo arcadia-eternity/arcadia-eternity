@@ -1,10 +1,12 @@
-import { readWebInstallation, usesWebInstallation } from '@/services/webInstallation'
+import { valid } from 'semver'
+import { readWebBase, usesWebInstallation } from '@/services/webInstallation'
 import type { RootManifest } from 'upm/resolver'
 import {
   matchesWorkshopSource,
   parseDependencySpec,
   parseLockedGit,
   verifyWorkshopGraph,
+  resolveWorkshopTarget,
   workshopDependencySpec,
   type WorkshopGraphPackage,
   type WorkshopInstallTarget,
@@ -48,13 +50,6 @@ export async function installWorkshopPackages(
 ): Promise<BrowserInstallation> {
   const signal = AbortSignal.timeout(180_000)
   const targets = [target, ...additions]
-  for (const item of targets) {
-    if (
-      item.project.name === baseName &&
-      (item.project.kind !== 'package' || item.project.source.type !== 'npm' || item.version !== baseVersion)
-    )
-      throw new Error('工坊版本或来源与网页内置基础包不符')
-  }
   const recipe =
     target.project.kind === 'environment'
       ? await fetchRecipe(target, roomPins.get(target.project.name), signal)
@@ -69,6 +64,22 @@ export async function installWorkshopPackages(
       release.arcadiaEnvironment.sources?.length)
   )
     throw new Error('环境包身份与工坊声明不符')
+  const lockedBase = dependencyFields.map(field => release?.[field]?.[baseName]).find(spec => spec && valid(spec))
+  const explicitBase = targets.find(item => item.project.name === baseName)
+  const selectedBaseVersion = explicitBase?.version ?? (usesWebInstallation && lockedBase ? lockedBase : baseVersion)
+  if (selectedBaseVersion !== baseVersion) {
+    const project = resolveWorkshopTarget(view, baseName, selectedBaseVersion).project
+    if (!usesWebInstallation || view.registry !== 'official' || !project.official || project.source.type !== 'npm')
+      throw new Error('工坊环境需要其他版本的基础包')
+  }
+  baseVersion = selectedBaseVersion
+  for (const item of targets) {
+    if (
+      item.project.name === baseName &&
+      (item.project.kind !== 'package' || item.project.source.type !== 'npm' || item.version !== baseVersion)
+    )
+      throw new Error('工坊版本或来源与已安装的基础包不符')
+  }
   if (release) checkBase(release, baseVersion)
   const root: RootManifest = {
     dependencies: Object.assign(Object.create(null), release?.dependencies),
@@ -89,7 +100,7 @@ export async function installWorkshopPackages(
   }
   for (const field of dependencyFields) delete root[field]?.[baseName]
   root.dependencies![baseName] = hostArchive
-  const installedBase = usesWebInstallation ? await readWebInstallation() : undefined
+  const installedBase = usesWebInstallation ? await readWebBase(baseVersion, signal) : undefined
   const legacyHostArchive = () =>
     packPackageFiles(
       new Map([['package.json', new TextEncoder().encode(JSON.stringify({ name: baseName, version: baseVersion }))]]),
@@ -241,7 +252,14 @@ export async function installWorkshopPackages(
       options,
     )
   }
-  return { root: manifest, packages, graph, lockfile, ...(recipe && { readRecipe: packageReader(recipe.files).read }) }
+  return {
+    base: installedBase,
+    root: manifest,
+    packages,
+    graph,
+    lockfile,
+    ...(recipe && { readRecipe: packageReader(recipe.files).read }),
+  }
 }
 
 async function fetchRecipe(target: WorkshopInstallTarget, pinned: string | undefined, signal: AbortSignal) {

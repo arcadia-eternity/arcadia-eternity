@@ -5,7 +5,12 @@ import { afterEach, expect, it, vi } from 'vitest'
 import type { EnvironmentPreference } from '@arcadia-eternity/local-profile'
 import PersonalEnvironmentView from '../team/PersonalEnvironmentView.vue'
 
-const { list, prepare, capture } = vi.hoisted(() => ({ list: vi.fn(), prepare: vi.fn(), capture: vi.fn() }))
+const { list, prepare, capture, listBrowser } = vi.hoisted(() => ({
+  list: vi.fn(),
+  prepare: vi.fn(),
+  capture: vi.fn(),
+  listBrowser: vi.fn(),
+}))
 const team = reactive<{ environmentPreference?: EnvironmentPreference }>({})
 const client = reactive({ serverUrl: 'https://paired.example', isConnected: true })
 vi.mock('@/stores/auth', () => ({ useAuthStore: () => ({ serverInfo: { serverId: 'remote' } }) }))
@@ -24,13 +29,46 @@ vi.mock('@/stores/petStorage', () => ({
   }),
 }))
 vi.mock('@/services/serverEnvironment', () => ({ listServerEnvironments: list, prepareServerEnvironment: prepare }))
-vi.mock('@/services/localContent', () => ({ acquireLocalContent: capture }))
+vi.mock('@/services/localContent', () => ({
+  acquireLocalContent: capture,
+  listPlayableBrowserEnvironments: listBrowser,
+}))
 const slot = { template: '<div><slot name="environment" /></div>' }
 afterEach(() => {
   vi.unstubAllGlobals()
   vi.clearAllMocks()
   team.environmentPreference = undefined
   client.isConnected = true
+})
+
+it('keeps the selected browser installation after its shipped release is updated', async () => {
+  const id = 'workshop:builtin-server'
+  client.isConnected = false
+  team.environmentPreference = { source: 'web', environmentId: id, environmentVersion: 'old-version' }
+  listBrowser.mockResolvedValueOnce({
+    defaultId: id,
+    entries: [
+      {
+        id,
+        name: '默认环境',
+        gameplayRevision: 'new-gameplay',
+        environmentVersion: 'new-version',
+        previousEnvironmentVersions: ['old-version'],
+      },
+    ],
+  })
+  capture.mockResolvedValueOnce({ environmentVersion: 'new-version', content: {}, release: async () => {} })
+  const page = mount(PersonalEnvironmentView, {
+    props: { warehouse: false },
+    global: { plugins: [ElementPlus], stubs: { PersonalTeamEditor: slot, StorageManager: slot } },
+  })
+  try {
+    await flushPromises()
+    expect(team.environmentPreference).toEqual({ source: 'web', environmentId: id, environmentVersion: 'new-version' })
+    expect(capture).toHaveBeenCalledWith(id)
+  } finally {
+    page.unmount()
+  }
 })
 
 it.each([true, false])(
@@ -95,7 +133,7 @@ it.each([true, false])(
       await flushPromises()
       expect(options()).toHaveLength(equal ? 1 : 2)
       expect(activeTag().exists() ? activeTag().text() : undefined).toBe(equal ? '本机' : undefined)
-      if (equal) expect(capture).toHaveBeenCalledWith('training-120', false)
+      if (equal) expect(capture).toHaveBeenCalledWith('training-120')
       else expect(capture).not.toHaveBeenCalled()
       expect(team.environmentPreference).toEqual({
         source: 'server:remote',
@@ -107,7 +145,7 @@ it.each([true, false])(
       client.isConnected = true
       await flushPromises()
       expect(activeTag().exists() ? activeTag().text() : undefined).toBe(equal ? '本机' : undefined)
-      if (equal) expect(capture).toHaveBeenCalledWith('training-120', false)
+      if (equal) expect(capture).toHaveBeenCalledWith('training-120')
       else expect(capture).not.toHaveBeenCalled()
       if (equal) expect(page.find('[role="alert"]').exists()).toBe(false)
       await page.setProps({ warehouse: false })

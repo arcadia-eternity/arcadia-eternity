@@ -5,51 +5,30 @@ import type { ManagedEnvironmentInstallation } from '@arcadia-eternity/protocol'
 import { localMediaScope, registerMediaEnvironment } from './mediaLoader'
 import { getDesktopApi } from '@/utils/env'
 import { validateEnvironmentContent } from './serverContentValidation'
-import {
-  hasPreparedWebEnvironment,
-  readBuiltinWebEnvironment,
-  readPreparedWebCatalog,
-  readPreparedWebRuntime,
-} from './preparedWebEnvironment'
+import { hasPreparedWebEnvironment } from './preparedWebEnvironment'
 
-export async function listPlayableBrowserEnvironments(refresh = false) {
-  const [bundled, installed] = await Promise.allSettled([
-    hasPreparedWebEnvironment() ? readPreparedWebCatalog(refresh) : undefined,
-    listBrowserEnvironments(),
-  ])
-  const catalog = bundled.status === 'fulfilled' ? bundled.value : undefined
-  const entries = [...(catalog?.builtins ?? []), ...(installed.status === 'fulfilled' ? installed.value : [])]
-  if (!entries.length) {
-    if (bundled.status === 'rejected') throw bundled.reason
-    if (installed.status === 'rejected') throw installed.reason
+export async function listPlayableBrowserEnvironments() {
+  const entries = await listBrowserEnvironments()
+  return {
+    entries,
+    defaultId:
+      entries.find(entry => entry.environmentPackage?.name === '@arcadia-eternity/environment-default')?.id ??
+      entries[0]?.id,
   }
-  return { entries, defaultId: catalog?.defaultEnvironment }
 }
 
 /** A captured local selection. Each consumer owns its own resource lifetime. */
-export async function acquireLocalContent(environmentId?: string, refresh = false) {
+export async function acquireLocalContent(environmentId?: string) {
   const api = getDesktopApi()
   if (!api) {
-    if (environmentId?.startsWith('workshop:')) return acquireBrowserEnvironment(environmentId)
+    if (environmentId)
+      return acquireBrowserEnvironment(
+        environmentId.startsWith('workshop:') ? environmentId : 'workshop:' + environmentId,
+      )
     if (!hasPreparedWebEnvironment()) return undefined
-    const selected = environmentId ? await readBuiltinWebEnvironment(environmentId, refresh) : undefined
-    const catalog = selected ?? (await readPreparedWebCatalog(refresh))
-    const selectedId = environmentId ?? catalog.defaultEnvironment
-    return {
-      environmentId: selectedId,
-      environmentName: selected?.environmentName ?? catalog.builtins?.find(doc => doc.id === selectedId)?.name,
-      environmentVersion: catalog.environmentVersion,
-      gameplayRevision: catalog.gameplayRevision,
-      draftRevision: undefined,
-      content: catalog.content,
-      rules: catalog.rules,
-      effectIds: catalog.effectIds,
-      effectMarkRelations: catalog.effectMarkRelations,
-      resources: catalog.resources,
-      readRuntime: (signal?: AbortSignal) =>
-        readPreparedWebRuntime(signal, selected?.material, catalog.runtimeRevision),
-      release: async () => {},
-    }
+    const { defaultId } = await listPlayableBrowserEnvironments()
+    if (!defaultId) throw new Error('请选择已安装的环境')
+    return acquireBrowserEnvironment(defaultId)
   }
   if (!api.prepareLocalContent || !api.releaseLocalContent) throw new Error('本地内容服务不可用，请重启客户端')
   const result = await api.prepareLocalContent(environmentId)

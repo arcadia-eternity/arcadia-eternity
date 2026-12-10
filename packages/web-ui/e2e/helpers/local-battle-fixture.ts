@@ -58,6 +58,10 @@ export async function patchOfficialContent(
   if (version) {
     release.version = pkg.version = skins.version = version
     for (const doc of release.environments) doc.packages[pkg.name] = version
+    for (const recipe of release.packages) {
+      recipe.version = version
+      recipe.dependencies[pkg.name] = version
+    }
     files.set('package/package.json', Buffer.from(JSON.stringify(pkg)))
   }
   edit(presentation, skins)

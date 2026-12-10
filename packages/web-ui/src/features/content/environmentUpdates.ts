@@ -141,11 +141,6 @@ export async function updatedEnvironmentDocument(
 /** Refresh the official environment catalog and prepare any new upstream environment releases. */
 export async function updateOfficialEnvironments(signal: AbortSignal) {
   signal.throwIfAborted()
-  if (isDesktop) {
-    await window.arcadiaDesktop!.refreshOfficialEnvironments!()
-  } else {
-    const { refreshWebInstallation, usesWebInstallation } = await import('@/services/webInstallation')
-    if (usesWebInstallation) await refreshWebInstallation()
-  }
+  if (isDesktop) await window.arcadiaDesktop!.refreshOfficialEnvironments!()
   signal.throwIfAborted()
 }

@@ -83,13 +83,7 @@ async function bootstrap() {
       const { useGameDataStore } = await import('./stores/gameData')
       await useGameDataStore(pinia).refreshInstalledCatalog()
     })
-  if (
-    import.meta.env.PROD &&
-    !window.arcadiaAuthorPreview &&
-    (isDesktop ||
-      ((await import('./services/preparedWebEnvironment')).hasPreparedWebEnvironment() &&
-        import.meta.env.VITE_WEB_INSTALLATION === '1'))
-  ) {
+  if (import.meta.env.PROD && !window.arcadiaAuthorPreview && isDesktop) {
     const [{ startAutomaticContentUpdates }, { updateOfficialEnvironments }] = await Promise.all([
       import('@arcadia-eternity/content-sdk/registry-releases'),
       import('./features/content/environmentUpdates'),

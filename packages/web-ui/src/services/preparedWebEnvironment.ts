@@ -16,25 +16,10 @@ import { readEnvironmentJson } from './serverEnvironment'
 import { validateEnvironmentContent } from './serverContentValidation'
 import type { EffectMarkRelations } from './skillMarkRelationService'
 
-type PreparedWebPackage = { name: string; version: string; namespace?: string }
-
-type BuiltinWebEnvironment = {
-  id: string
-  name: string
-  material: string
-  packages: PreparedWebPackage[]
-  rules: EnvironmentRules
-  environmentVersion?: string
-  gameplayRevision: string
-}
-
 export type PreparedCatalog = {
-  shippedRevision?: string
-  releaseRevision?: string
   presentationRevision?: string
   packages?: { name: string; version: string }[]
-  defaultEnvironment?: string
-  builtins?: BuiltinWebEnvironment[]
+  project?: { id: string; name: string }
   rules?: EnvironmentRules
   content: ServerEnvironmentContent
   effectIds?: string[]
@@ -56,31 +41,25 @@ export function hasPreparedWebEnvironment(): boolean {
 }
 
 const webRoot = () => new URL(import.meta.env.BASE_URL, window.location.href)
-const mediaReleases = new Map<string, () => void>()
-const catalogs = new Map<string, { promise: Promise<PreparedCatalog>; ready: boolean }>()
+let releaseMedia: (() => void) | undefined
+let catalog: { promise: Promise<PreparedCatalog>; ready: boolean } | undefined
 let runtime: SandboxEnvironment | undefined
 
 if (typeof window !== 'undefined')
   window.addEventListener('arcadia-web-content-updated', () => {
-    catalogs.clear()
+    catalog = undefined
     runtime = undefined
   })
 
-/** Stores share the decoded catalog for this bundled environment. */
 export function readPreparedWebCatalog(refresh = false): Promise<PreparedCatalog> {
-  if (refresh) runtime = undefined
-  return readMaterialCatalog('environment', refresh)
-}
-
-function readMaterialCatalog(material: string, refresh = false): Promise<PreparedCatalog> {
-  const catalog = catalogs.get(material)
   if (catalog && (!refresh || !catalog.ready)) return catalog.promise
+  if (refresh) runtime = undefined
   const root = webRoot()
   const entry = {
     ready: false,
     promise: (usesWebInstallation
-      ? readWebInstallation().then(value => structuredClone(value.catalog))
-      : readEnvironmentJson<PreparedCatalog>(new URL(material + '/catalog.json', root).href, fetch, undefined, true)
+      ? readWebInstallation().then(value => resolveWebCatalog(value.catalog))
+      : readEnvironmentJson<PreparedCatalog>(new URL('environment/catalog.json', root).href, fetch, undefined, true)
     ).then(async value => {
       const rules = validateEnvironmentRules(value?.rules)
       validateEnvironmentContent(value?.content, { includeRuleDetails: true })
@@ -122,110 +101,83 @@ function readMaterialCatalog(material: string, refresh = false): Promise<Prepare
       } else {
         value.gameplayRevision = 'legacy:' + (await digestJson({ material: value.runtimeRevision, rules }))
       }
-      const resolve = (source: string) => {
-        const path = source.startsWith('pack-assets/') ? source.split('/').map(encodeURIComponent).join('/') : source
-        return publicHttpUrl(new URL(path, root).href).href
-      }
-      for (const kind of ['species', 'skills', 'marks'] as const)
-        for (const row of value.content[kind])
-          if (row.presentation)
-            row.presentation = mapPresentationResources(row.presentation, reference => {
-              if (typeof reference !== 'string') throw new Error('本机展示资源引用无效')
-              return resolve(reference)
-            })
-      for (const resource of value.resources) resource.source = resolve(resource.source)
-      if (value.builtins !== undefined) {
-        if (
-          !Array.isArray(value.builtins) ||
-          new Set(value.builtins.map(doc => doc.id)).size !== value.builtins.length ||
-          !value.builtins.some(doc => doc.id === value.defaultEnvironment) ||
-          value.builtins.some(doc => !doc.name || !/^environment(?:\/[a-z0-9][a-z0-9_-]{0,79})?$/.test(doc.material))
-        )
-          throw new Error('网页内置环境清单无效')
-      }
-      mediaReleases.get(material)?.()
-      mediaReleases.set(
-        material,
-        registerMediaEnvironment(
-          value.content,
-          localMediaScope(
-            [root.href, material, value.environmentVersion ?? value.gameplayRevision],
-            value.packages,
-            value.resources,
-          ),
+      if (!usesWebInstallation) value = resolveWebCatalog(value)
+      releaseMedia?.()
+      releaseMedia = registerMediaEnvironment(
+        value.content,
+        localMediaScope(
+          [root.href, value.environmentVersion ?? value.gameplayRevision],
+          value.packages,
           value.resources,
-          true,
         ),
+        value.resources,
+        true,
       )
       entry.ready = true
       return value
     }),
   }
-  catalogs.set(material, entry)
+  catalog = entry
   void entry.promise.catch(() => {
-    if (catalogs.get(material) === entry) catalogs.delete(material)
+    if (catalog === entry) catalog = undefined
   })
   return entry.promise
 }
 
-export async function readBuiltinWebEnvironment(id: string, refresh = false) {
-  const catalog = await readPreparedWebCatalog(refresh)
-  const definition = catalog.builtins?.find(doc => doc.id === id)
-  if (!definition) throw new Error('找不到所选的网页内置环境')
-  const material =
-    definition.material === 'environment' ? catalog : await readMaterialCatalog(definition.material, refresh)
-  const rules = validateEnvironmentRules(definition.rules)
-  if (
-    !material.runtimeIdentity ||
-    (await gameplayRevision(material.runtimeIdentity, material.runtimeRevision, rules)) !==
-      definition.gameplayRevision ||
-    (definition.environmentVersion !== undefined &&
-      (!material.presentationRevision ||
-        environmentVersion(definition.gameplayRevision, material.presentationRevision) !==
-          definition.environmentVersion))
-  )
-    throw new Error('网页环境的规则或材料与玩法版本不符')
-  return {
-    ...material,
-    rules,
-    environmentName: definition.name,
-    gameplayRevision: definition.gameplayRevision,
-    environmentVersion: definition.environmentVersion,
-    material: definition.material,
-  }
+export function resolveWebCatalog(catalog: PreparedCatalog): PreparedCatalog {
+  const value = structuredClone(catalog)
+  const root = webRoot()
+  const resolve = (source: string) => publicHttpUrl(new URL(source, root).href).href
+  for (const kind of ['species', 'skills', 'marks'] as const)
+    for (const row of value.content[kind])
+      if (row.presentation)
+        row.presentation = mapPresentationResources(row.presentation, reference => {
+          if (typeof reference !== 'string') throw new Error('本机展示资源引用无效')
+          return resolve(reference)
+        })
+  for (const resource of value.resources) resource.source = resolve(resource.source)
+  return value
 }
 
-/** The shipped environment carries its own executable recipe alongside its display catalog. */
+/** Read the runtime used to import a shipped installation or assemble a package. */
 export async function readPreparedWebRuntime(
   signal?: AbortSignal,
-  material = 'environment',
   capturedRevision?: string,
 ): Promise<SandboxEnvironment> {
   signal?.throwIfAborted()
-  const explicit = capturedRevision === undefined && import.meta.env.VITE_RUNTIME_REF?.trim()
-  if (!explicit && !hasPreparedWebEnvironment()) throw new Error('当前环境缺少本地对战运行材料')
-  const expected = explicit ? undefined : (capturedRevision ?? (await readMaterialCatalog(material)).runtimeRevision)
+  if (!hasPreparedWebEnvironment()) throw new Error('当前环境缺少本地对战运行材料')
+  const expected = capturedRevision ?? (await readPreparedWebCatalog()).runtimeRevision
   signal?.throwIfAborted()
-  if (runtime && expected === runtime.revision) return runtime
-  const url = explicit || new URL(material + '/runtime.json', webRoot()).href
-  const value: SandboxEnvironment =
-    usesWebInstallation && !explicit
-      ? (await readWebInstallation()).runtime
-      : JSON.parse(
-          new TextDecoder('utf-8', { fatal: true }).decode(
-            await readResourceBytes(url, { signal, bundledEnvironment: !explicit, idleTimeoutMs: 60_000 }),
-          ),
-        )
+  if (expected === runtime?.revision) return runtime
+  const value = usesWebInstallation
+    ? (await readWebInstallation()).runtime
+    : await fetchWebRuntime(new URL('environment/runtime.json', webRoot()).href, true, signal)
   signal?.throwIfAborted()
+  if (value?.revision !== expected) throw new Error('本地对战运行材料无效')
+  return (runtime = validateWebRuntime(value))
+}
+
+export async function readExplicitWebRuntime(signal?: AbortSignal): Promise<SandboxEnvironment> {
+  const url = import.meta.env.VITE_RUNTIME_REF?.trim()
+  if (!url) throw new Error('当前环境缺少本地对战运行材料')
+  return validateWebRuntime(await fetchWebRuntime(url, false, signal))
+}
+
+async function fetchWebRuntime(url: string, bundledEnvironment: boolean, signal?: AbortSignal) {
+  signal?.throwIfAborted()
+  const bytes = await readResourceBytes(url, { signal, bundledEnvironment, idleTimeoutMs: 60_000 })
+  signal?.throwIfAborted()
+  return JSON.parse(new TextDecoder('utf-8', { fatal: true }).decode(bytes)) as SandboxEnvironment
+}
+
+function validateWebRuntime(value: SandboxEnvironment) {
   if (
     typeof value?.revision !== 'string' ||
-    (expected !== undefined && value.revision !== expected) ||
     !Array.isArray(value.modules) ||
     !Array.isArray(value.data?.species) ||
     !Array.isArray(value.data.skills) ||
     !Array.isArray(value.data.marks)
   )
     throw new Error('本地对战运行材料无效')
-  if (expected !== undefined) runtime = value
   return value
 }

@@ -1,4 +1,5 @@
 import { readElementCatalog, readSkillParameterCatalog } from '@arcadia-eternity/const'
+import { nanoid } from 'nanoid'
 import { prepareRulesForContent } from '@arcadia-eternity/content-sdk/environment-rules'
 import { canonical, digestJson, environmentVersion, gameplayRevision } from '@arcadia-eternity/pack-loader/native'
 import type {
@@ -14,35 +15,29 @@ import {
   type BrowserEnvironmentInfo,
   type BrowserEnvironmentMaterial,
 } from '@/services/browserWorkshopLibrary'
-import {
-  readBuiltinWebEnvironment,
-  readPreparedWebCatalog,
-  readPreparedWebRuntime,
-} from '@/services/preparedWebEnvironment'
+import { readPreparedWebCatalog, readPreparedWebRuntime } from '@/services/preparedWebEnvironment'
 import { applyBrowserPackageEdit } from '../workshop/workshopSource'
 
 const baseName = '@arcadia-eternity/data-pack-base'
-type Builtin = NonNullable<Awaited<ReturnType<typeof readPreparedWebCatalog>>['builtins']>[number]
-export type BrowserWorkspaceEntry = Builtin | BrowserEnvironmentInfo
+export type BrowserWorkspaceEntry = BrowserEnvironmentInfo
 
 export function browserEditorSnapshot(
   entry: BrowserWorkspaceEntry,
   material?: BrowserEnvironmentMaterial,
   content: ServerEnvironmentContent | undefined = material?.content,
 ) {
-  const builtin = 'material' in entry
-  const direct = builtin ? entry.packages : browserDirectPackages(entry)
-  const revision = (!builtin && entry.editRevision) || entry.environmentVersion || entry.gameplayRevision
+  const direct = browserDirectPackages(entry)
+  const revision = entry.editRevision ?? entry.environmentVersion
   const document: ManagedEnvironmentDocument = {
     schemaVersion: 2,
-    id: builtin ? entry.id : entry.id.slice('workshop:'.length),
+    id: entry.id.slice('workshop:'.length),
     name: entry.name,
     packages: Object.fromEntries(direct.filter(pkg => pkg.name !== baseName).map(pkg => [pkg.name, pkg.version])),
     sources: [baseName],
     requires: {},
-    rules: builtin ? entry.rules : (material?.declaration ?? material?.rules ?? { schemaVersion: 2 }),
+    rules: material?.declaration ?? material?.rules ?? { schemaVersion: 2 },
   }
-  const environment: ManagedEnvironment = { document, revision, builtin }
+  const environment: ManagedEnvironment = { document, revision, builtin: false }
   const installation: ManagedReadyEnvironmentInstallation = {
     installationId: entry.id,
     workspaceId: 'browser',
@@ -68,20 +63,17 @@ export function browserEditorSnapshot(
   return { installation, environment }
 }
 
-async function readBundledInstallation(id?: string) {
-  const base = id ? await readBuiltinWebEnvironment(id) : await readPreparedWebCatalog()
+async function readBundledInstallation() {
+  const base = await readPreparedWebCatalog()
   if (
     !base.runtimeIdentity ||
     !base.packages?.length ||
-    (!id && (base.packages.length !== 1 || base.packages[0]?.name !== baseName))
+    base.packages.length !== 1 ||
+    base.packages[0]?.name !== baseName
   )
     throw new Error('此网页发行版缺少创建环境所需的基础包')
   const material: BrowserEnvironmentMaterial = {
-    runtime: await readPreparedWebRuntime(
-      undefined,
-      'material' in base ? String(base.material) : 'environment',
-      base.runtimeRevision,
-    ),
+    runtime: await readPreparedWebRuntime(undefined, base.runtimeRevision),
     runtimeIdentity: base.runtimeIdentity,
     presentationRevision: base.presentationRevision,
     resources: base.resources,
@@ -103,10 +95,7 @@ export async function saveBrowserWorkspaceDocument(
     throw new Error('请输入有效的环境名称和标识')
   const id = 'workshop:' + document.id
   const entry = source?.entry
-  if (
-    expectedRevision !== null &&
-    (!entry || 'material' in entry || id !== entry.id || expectedRevision !== source?.environment.revision)
-  )
+  if (expectedRevision !== null && (!entry || id !== entry.id || expectedRevision !== source?.environment.revision))
     throw new Error('环境已更改，请刷新后重试。')
   const samePackages = canonical(document.packages) === canonical(source?.environment.document.packages ?? {})
   const sameRules = source && canonical(document.rules) === canonical(source.environment.document.rules)
@@ -114,8 +103,8 @@ export async function saveBrowserWorkspaceDocument(
     await renameBrowserEnvironment(id, expectedRevision, name)
     return id
   }
-  if (Object.hasOwn(document.packages, baseName)) throw new Error('此浏览器使用网页内置的基础包')
-  const installed = entry && !('material' in entry) ? entry : undefined
+  if (Object.hasOwn(document.packages, baseName)) throw new Error('此浏览器使用已安装的基础包')
+  const installed = entry
   if (
     Object.keys(document.packages).length &&
     (!samePackages || (installed && !sameRules && !source?.material?.runtimeIdentity))
@@ -133,8 +122,7 @@ export async function saveBrowserWorkspaceDocument(
   let direct = installed ? browserDirectPackages(installed) : packages.filter(pkg => pkg.name !== baseName)
   let material = samePackages ? source?.material : undefined
   if (!material || (!material.runtimeIdentity && !sameRules)) {
-    const builtinId = samePackages && entry && 'material' in entry ? entry.id : undefined
-    const bundled = await readBundledInstallation(builtinId)
+    const bundled = await readBundledInstallation()
     if (
       samePackages &&
       installed &&
@@ -143,7 +131,7 @@ export async function saveBrowserWorkspaceDocument(
       throw new Error('已安装的基础包与网页版本不同，请重新安装此环境')
     material = bundled.material
     packages = bundled.packages
-    if (!builtinId) direct = []
+    direct = []
   }
   let gameplay = entry?.gameplayRevision
   let version = entry?.environmentVersion
@@ -160,9 +148,10 @@ export async function saveBrowserWorkspaceDocument(
     {
       id,
       name,
-      editRevision: crypto.randomUUID(),
+      editRevision: nanoid(),
       packages,
       direct,
+      ...(samePackages && entry?.environmentPackage && { environmentPackage: entry.environmentPackage }),
       gameplayRevision: gameplay,
       environmentVersion: version,
     },

@@ -66,7 +66,7 @@ export function checkBase(manifest: Partial<Manifest>, version: string) {
   for (const field of dependencyFields) {
     const spec = manifest[field]?.[baseName]
     if (spec !== undefined && (!validRange(spec) || !satisfies(version, spec)))
-      throw new Error('工坊版本或来源与网页内置基础包不符')
+      throw new Error('工坊版本或来源与已安装的基础包不符')
   }
 }
 
@@ -219,7 +219,7 @@ export async function replayNpmLock(
     if (existing) return existing
     if (location === baseLocation) {
       const pin = lock.packages[location]
-      if (pin && pin.version !== host.version) throw new Error('锁定的基础包与网页内置版本不符')
+      if (pin && pin.version !== host.version) throw new Error('锁定的基础包与已安装版本不符')
       const row: BrowserPackage = {
         location,
         manifest: host.files

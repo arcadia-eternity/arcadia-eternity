@@ -66,10 +66,6 @@ export async function buildWebInstallation() {
     files.set('official-content/' + sha256 + '.tgz', archive)
     const release = JSON.stringify({ schemaVersion: 1, version: pkg.version, sha256, ...definitions })
     files.set('official-content/release.json', release)
-    files.set(
-      'environment/versions.json',
-      JSON.stringify([['release', createHash('sha256').update(release).digest('hex')]]),
-    )
   })
   return { files, mediaTargets: [], dispose() {} }
 }
