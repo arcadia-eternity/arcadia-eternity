@@ -1,5 +1,5 @@
 import type { RootManifest } from 'upm/resolver'
-import { baseLocation, baseName, dependencyFields } from '../browserPackages'
+import { baseLocation, baseName, dependencyFields } from './npmLock'
 import { dependencyEntries, packageManifest, type NpmLock } from './npmLock'
 import type { UpmPackage } from './worker'
 

@@ -77,6 +77,7 @@ const props = withDefaults(
     installations: ManagedEnvironmentInstallation[]
     canEdit: boolean
     canPrepare: boolean
+    updateDependencies?: (environment: ManagedEnvironment) => unknown
     previewExport?: (id: string) => Promise<EnvironmentExportPreview>
     canExport?: boolean
     canDelete?: boolean
@@ -122,6 +123,12 @@ watch(
 const revision = ref<string | null>(null)
 const document = ref<ManagedEnvironmentDocument>()
 const basePackageName = '@arcadia-eternity/data-pack-base'
+const baseDeclaration = computed(() => {
+  const version = [props.defaultInstallation, ...props.installations]
+    .flatMap(item => (item?.status === 'ready' ? (item.members ?? []) : []))
+    .find(pkg => pkg.name === basePackageName)?.version
+  return version ? '^' + version : '*'
+})
 const packageRows = ref<{ name: string; version: string; required?: boolean }[]>([])
 function requiredPackage(name: string) {
   return name === basePackageName || !!selectedEnvironment.value?.requiredPackages?.includes(name)
@@ -268,7 +275,7 @@ async function duplicate(environment: ManagedEnvironment) {
   document.value!.name = name
 }
 function deleteDraft(environment: ManagedEnvironment) {
-  if (environment.builtin || environment.readOnly) return
+  if (environment.builtin) return
   deletingDraft.value = ''
   emit('deleteDraft', environment)
 }
@@ -341,8 +348,8 @@ async function edit(environment?: ManagedEnvironment, duplicate = false) {
         schemaVersion: 2,
         id: '',
         name: '',
-        packages: {},
-        sources: [basePackageName],
+        packages: { [basePackageName]: baseDeclaration.value },
+        sources: [],
         rules: { schemaVersion: 2, mechanics: { timer: { enabled: false }, teamSelection: { enabled: false } } },
         requires: {},
       }
@@ -477,13 +484,20 @@ function save() {
               >编辑</ElButton
             >
             <ElButton
+              v-if="updateDependencies && !selectedEnvironment.builtin && !selectedEnvironment.readOnly"
+              :disabled="!canPrepare || !canEditSelected || busy"
+              @click="updateDependencies(selectedEnvironment)"
+              native-type="button"
+              >更新依赖</ElButton
+            >
+            <ElButton
               :disabled="!canEdit || !canEditSelected || busy"
               @click="duplicate(selectedEnvironment)"
               native-type="button"
               >复制环境</ElButton
             >
             <ElButton
-              v-if="canDelete && !selectedEnvironment.builtin && !selectedEnvironment.readOnly"
+              v-if="canDelete && !selectedEnvironment.builtin"
               :disabled="busy || selectedEnvironment.document.id === currentEnvironmentId"
               :title="selectedEnvironment.document.id === currentEnvironmentId ? '请先切换本地使用的环境' : undefined"
               text
@@ -491,22 +505,22 @@ function save() {
               @click="deletingDraft = selectedEnvironment.document.id"
               native-type="button"
             >
-              删除环境
+              {{ selectedEnvironment.readOnly ? '取消订阅' : '删除环境' }}
             </ElButton>
           </EnvironmentDetailHeading>
           <div
-            v-if="
-              !selectedEnvironment.builtin &&
-              !selectedEnvironment.readOnly &&
-              deletingDraft === selectedEnvironment.document.id
-            "
+            v-if="!selectedEnvironment.builtin && deletingDraft === selectedEnvironment.document.id"
             role="group"
             aria-label="删除环境确认"
           >
-            <p>删除后将移除此环境及其安装文件。</p>
-            <ElButton :disabled="busy" @click="deleteDraft(selectedEnvironment)" native-type="button"
-              >确认删除环境</ElButton
-            >
+            <p>
+              {{
+                selectedEnvironment.readOnly ? '取消订阅后将移除此环境的本机副本。' : '删除后将移除此环境及其安装文件。'
+              }}
+            </p>
+            <ElButton :disabled="busy" @click="deleteDraft(selectedEnvironment)" native-type="button">{{
+              selectedEnvironment.readOnly ? '确认取消订阅' : '确认删除环境'
+            }}</ElButton>
             <ElButton @click="deletingDraft = ''" native-type="button">取消</ElButton>
           </div>
           <slot v-if="$slots.members" name="members" />
@@ -533,12 +547,6 @@ function save() {
             </template>
             <template v-if="preparedPackages">
               <h4>{{ currentVersion ? '环境内的内容包' : '上次应用的内容包' }}</h4>
-              <slot
-                v-if="currentVersion"
-                name="dependency-updates"
-                :environment="selectedEnvironment"
-                :installation="currentVersion"
-              />
               <p v-if="!currentVersion" class="hint">依赖已更改，请重新准备。</p>
               <ElEmpty v-if="!preparedPackages.length" :image-size="48" description="暂无内容包" />
               <EnvironmentPackageRow
@@ -686,15 +694,11 @@ function save() {
                       aria-required="true"
                     />
                   </ElFormItem>
-                  <ElFormItem
-                    :label="browserInstallation ? '工坊发行版本' : '版本范围'"
-                    class="version-field"
-                    :error="packageIssue(index, 'version')"
-                  >
+                  <ElFormItem label="版本范围" class="version-field" :error="packageIssue(index, 'version')">
                     <ElInput
                       v-model="row.version"
-                      :aria-label="browserInstallation ? '工坊发行版本' : '版本范围'"
-                      :placeholder="browserInstallation ? '1.0.0' : '^1.0.0 或 >=1.5 <2'"
+                      aria-label="版本范围"
+                      placeholder="^1.0.0 或 >=1.5 <2"
                       aria-required="true"
                     >
                     </ElInput>

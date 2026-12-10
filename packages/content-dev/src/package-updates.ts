@@ -79,6 +79,26 @@ export async function withOfficialUpdateDirectory<T>(
 }
 
 /** Only completed version directories are eligible. Offline startup never contacts the registry. */
+/** Newest stored or shipped base release satisfying an environment declaration. */
+export async function selectServerBaseInRange(
+  store: string,
+  shipped: string,
+  host: string,
+  range: string,
+  validate?: (directory: string) => Promise<void>,
+) {
+  const bundled = JSON.parse(await readFile(join(shipped, 'package.json'), 'utf8'))
+  const stored = await readdir(store).catch(error => {
+    if (errorCode(error) === 'ENOENT') return [] as string[]
+    throw error
+  })
+  const version = semver.maxSatisfying([...stored.filter(name => semver.valid(name) === name), bundled.version], range)
+  if (!version) return undefined
+  return selectServerBase(store, shipped, host, version === bundled.version ? 'bundled' : version, validate).catch(
+    () => undefined,
+  )
+}
+
 export async function selectServerBase(
   store: string,
   shipped: string,

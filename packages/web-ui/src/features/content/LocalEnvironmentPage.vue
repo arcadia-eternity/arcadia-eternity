@@ -24,12 +24,10 @@ import 'element-plus/theme-chalk/el-radio-group.css'
 import 'element-plus/theme-chalk/el-radio-button.css'
 import { waitForEnvironmentApply } from './waitForEnvironmentApply'
 import { contentTaskError } from '@/utils/contentTaskMessages'
-import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
+import { computed, onBeforeUnmount, onMounted, ref, toRaw, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { createLocalContentLibraryClient } from './contentLibraryClient'
-import EnvironmentDependencyUpdates from './EnvironmentDependencyUpdates.vue'
 import EnvironmentReleaseUpdates, { type EnvironmentReleaseTarget } from './EnvironmentReleaseUpdates.vue'
-import { updatedEnvironmentDocument, type DependencyUpdate } from './environmentUpdates'
 import { createWorkshopSource } from '../workshop/workshopSource'
 import { installProjectBuild, joinLocalPackage, localEnvironmentRequest as call } from './localEnvironmentPackages'
 import { authorCall, type SourceProject } from '@/features/authoring/types'
@@ -415,26 +413,30 @@ async function addCandidate() {
     tasksOpen.value = true
   }
 }
-async function applyDocument(document: ManagedEnvironmentDocument, expectedRevision: string | null, copyFrom?: string) {
+async function applyDocument(
+  document: ManagedEnvironmentDocument,
+  expectedRevision: string | null,
+  copyFrom?: string,
+  updateDependencies?: boolean,
+) {
   const { operationId } = await call<{ operationId: string }>({
     action: 'apply',
     document,
     expectedRevision,
     ...(copyFrom && { copyFrom }),
     allowDownload: allowDownload.value,
+    ...(updateDependencies && { updateDependencies }),
   })
   await waitForEnvironmentApply(
     async () => (await call<Snapshot>({ action: 'snapshot' })).operations.find(job => job.id === operationId),
     () => !disposed,
   )
 }
-async function applyUpdates(environment: ManagedEnvironment, updates: DependencyUpdate[]) {
-  const saved = await run(async () => {
-    const document = await updatedEnvironmentDocument(environment, updates, createWorkshopSource())
+function updateDependencies(environment: ManagedEnvironment) {
+  return run(async () => {
+    await applyDocument(toRaw(environment.document), environment.revision, undefined, true)
     await refreshMaterials()
-    if (!environment.builtin && !environment.readOnly) await applyDocument(document, environment.revision)
-  }, '环境依赖已更新。')
-  return saved
+  }, '依赖已更新。')
 }
 async function applyEnvironmentReleaseUpdate(
   target: EnvironmentReleaseTarget,
@@ -622,6 +624,7 @@ onBeforeUnmount(() => {
       @use="version => run({ action: 'select', environmentId: version.environmentId }, '')"
       :can-edit="true"
       :can-prepare="true"
+      :update-dependencies="updateDependencies"
       :can-delete="true"
       :can-use="!preparing"
       :busy="busy || !!host?.busy.value"
@@ -655,17 +658,6 @@ onBeforeUnmount(() => {
           v-if="host?.server.value && relatedHostId"
           :controller="host"
           :environment-id="relatedHostId"
-        />
-      </template>
-      <template #dependency-updates="{ environment, installation }">
-        <EnvironmentDependencyUpdates
-          v-if="library && hasWorkshop && !environment.builtin && !environment.readOnly"
-          :key="environment.document.id + ':' + environment.revision"
-          :environment="environment"
-          :installation="installation"
-          :busy="busy || preparing"
-          :apply="applyUpdates"
-          :apply-error="error"
         />
       </template>
       <template #member-actions="{ environment, packageName: name, integrity }">

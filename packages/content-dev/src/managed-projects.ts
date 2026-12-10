@@ -9,10 +9,11 @@ export {
   selectPackageUpdate,
   startAutomaticContentUpdates,
   selectServerBase,
+  selectServerBaseInRange,
   installServerBaseUpdate,
 } from './package-updates.ts'
 import { isDeepStrictEqual, promisify } from 'node:util'
-import { satisfies, valid } from 'semver'
+import { gt, satisfies, valid, validRange } from 'semver'
 import { candidateSpec, isCustomRegistry, isInstallSpec, isPinnedSource, matchesDirectPin } from './dependency-specs.ts'
 import { parseDependencySpec, parseLockedGit } from '@arcadia-eternity/pack-loader/workshop'
 import {
@@ -39,7 +40,11 @@ import { writeGitMirrorConfig } from './git-mirror.ts'
 
 export interface ManagedProjectsOptions {
   bundledPackageRoot?: string
-  resolveBaseVersion?: (version: string) => Promise<string | undefined>
+  /**
+   * Root of the newest client-compatible base release satisfying a range. Without `latest`, only
+   * releases already on this host qualify; with it the host may acquire a newer release.
+   */
+  resolveBaseVersion?: (range: string, options: { latest: boolean; signal: AbortSignal }) => Promise<string | undefined>
   registry?: string
   githubGitMirror?: string
   offline?: boolean
@@ -329,6 +334,7 @@ export class ManagedProjects {
       environmentId: string
       seedDirectory?: string
       useSelectedBase?: boolean
+      updateDependencies?: boolean
       expectedRevision: string | null
       document?: PrepareEnvironmentInput['document']
       environmentPackage?: PrepareEnvironmentInput['environmentPackage']
@@ -360,109 +366,15 @@ export class ManagedProjects {
       ),
     )
   }
-  /** Refresh only shipped bytes, without resolving or downloading third-party dependencies. */
-  async synchronizeBundledBase(workspace: ContentWorkspace, validate: StaticPreparer): Promise<void> {
-    for (const draft of await workspace.listDrafts()) {
-      if (await workspace.isExternalEnvironment(draft.document.id)) continue
-      await this.synchronizeProject(
-        join(workspace.root, 'environments', draft.document.id),
-        async (directory, version) => {
-          const name = '@arcadia-eternity/data-pack-base'
-          await workspace.prepareEnvironment(
-            {
-              environmentId: draft.document.id,
-              expectedRevision: draft.revision,
-              document: {
-                ...draft.document,
-                packages: { ...draft.document.packages, [name]: version },
-                sources: draft.document.sources.filter(source => source !== name),
-              },
-              projectDirectory: directory,
-              signal: this.#controller.signal,
-            },
-            validate,
-          )
-        },
-      )
-    }
-  }
-  synchronizeProject<T>(
-    project: string,
-    consume: (directory: string, version: string) => Promise<T>,
-  ): Promise<T | undefined> {
-    return this.#track(this.#synchronizeProject(project, consume))
-  }
-  async #synchronizeProject<T>(
-    project: string,
-    consume: (directory: string, version: string) => Promise<T>,
-  ): Promise<T | undefined> {
-    const signal = this.#controller.signal
-    signal.throwIfAborted()
-    const base = '@arcadia-eternity/data-pack-base'
-    const manifest = JSON.parse(await readFile(join(project, 'package.json'), 'utf8'))
-    const installed = join('node_modules', base).replaceAll('\\', '/')
-    const lock = JSON.parse(
-      await readFile(join(project, 'package-lock.json'), 'utf8').catch(error => {
-        if (errorCode(error) !== 'ENOENT') throw error
-        return JSON.stringify({ lockfileVersion: 3, packages: { '': { dependencies: manifest.dependencies ?? {} } } })
-      }),
-    )
-    if (
-      !Object.hasOwn(manifest.dependencies ?? {}, base) &&
-      !lock.packages?.[installed] &&
-      !manifest.arcadiaEnvironment?.sources?.includes(base)
-    )
-      return
-    if (!this.#options.bundledPackageRoot) throw contentError('BUNDLED_PACKAGE_UNAVAILABLE')
-    return withShippedEnvironmentProject(this.#options.bundledPackageRoot, async shipped => {
-      const fresh = await materialFiles(shipped, { signal })
-      const current = await materialFiles(project, { allowMissingLock: true, signal })
-      const baseFiles = fresh.filter(file => file.path.startsWith(installed + '/'))
-      const version = JSON.parse(baseFiles.find(file => file.path === installed + '/package.json')!.bytes.toString())
-        .version as string
-      const previous = new Map(
-        current.filter(file => file.path.startsWith(installed + '/')).map(file => [file.path, file.bytes]),
-      )
-      if (
-        manifest.dependencies?.[base] === version &&
-        previous.size === baseFiles.length &&
-        baseFiles.every(file => previous.get(file.path)?.equals(file.bytes))
-      )
-        return
-      await mkdir(this.root, { recursive: true })
-      const directory = await mkdtemp(join(this.root, 'sync-base-'))
-      try {
-        manifest.dependencies = { ...manifest.dependencies, [base]: version }
-        if (manifest.arcadiaManagedSources) delete manifest.arcadiaManagedSources[base]
-        lock.packages[''] = { ...lock.packages[''], dependencies: manifest.dependencies }
-        for (const key of Object.keys(lock.packages))
-          if (key === installed || key.startsWith(installed + '/')) delete lock.packages[key]
-        lock.packages[installed] = { name: base, version }
-        const files = current.filter(
-          file =>
-            !file.path.startsWith(installed + '/') &&
-            file.path !== 'node_modules/.package-lock.json' &&
-            file.path !== 'package.json' &&
-            file.path !== 'package-lock.json',
-        )
-        await writeMaterials(directory, [
-          ...files,
-          ...baseFiles,
-          { path: 'package.json', bytes: Buffer.from(JSON.stringify(manifest)) },
-          { path: 'package-lock.json', bytes: Buffer.from(JSON.stringify(lock)) },
-        ])
-        await inspectNpmProject(directory)
-        signal.throwIfAborted()
-        return await consume(directory, version)
-      } finally {
-        await rm(directory, { recursive: true, force: true })
-      }
-    })
-  }
   /** Transfer an installed project to the host's existing library without a second copy. */
   prepareProject<T>(
     document: unknown,
-    input: { signal?: AbortSignal; onProgress?: PrepareEnvironmentInput['onProgress']; projectDirectory?: string },
+    input: {
+      signal?: AbortSignal
+      onProgress?: PrepareEnvironmentInput['onProgress']
+      projectDirectory?: string
+      updateDependencies?: boolean
+    },
     consume: (directory: string, signal: AbortSignal) => Promise<T>,
   ): Promise<T> {
     return this.#track(this.#prepare(async () => document, input ?? {}, consume))
@@ -481,6 +393,7 @@ export class ManagedProjects {
       officialBaseRoot?: string
       environmentPackage?: PrepareEnvironmentInput['environmentPackage']
       useSelectedBase?: boolean
+      updateDependencies?: boolean
     },
     consume: (directory: string, signal: AbortSignal, document: PrepareEnvironmentInput['document']) => Promise<T>,
   ): Promise<T> {
@@ -511,40 +424,45 @@ export class ManagedProjects {
         throw contentError('INSTALL_DUPLICATE_PACKAGE')
       let baseRoot = input.officialBaseRoot ?? this.#options.bundledPackageRoot
       if (includesBase && !baseRoot) throw contentError('BUNDLED_PACKAGE_UNAVAILABLE')
+      let baseVersion = ''
       if (includesBase) {
-        let range = dependencies[baseName]
-        if (!input.useSelectedBase && input.projectDirectory && range) {
+        // Older hosts recorded their staged archive or exact version; the declaration stays authoritative.
+        const declared = dependencies[baseName]
+        const range = declared && validRange(declared) ? declared : '*'
+        const usable = async (root: string | undefined) => {
+          if (!root) return undefined
+          const manifest = JSON.parse(await readFile(join(root, 'package.json'), 'utf8'))
+          if (manifest.name !== baseName) throw contentError('BUNDLED_PACKAGE_INVALID')
+          return satisfies(manifest.version, range) ? { root, version: manifest.version as string } : undefined
+        }
+        let selected: { root: string; version: string } | undefined
+        if (!input.updateDependencies && !input.useSelectedBase && input.projectDirectory) {
           const seed = join(input.projectDirectory, 'node_modules', baseName)
           const resolved = await realpath(seed).catch(error => {
             if (errorCode(error) !== 'ENOENT') throw error
+            return undefined
           })
-          if (resolved) {
-            if (resolved !== join(await realpath(input.projectDirectory), 'node_modules', baseName))
-              throw contentError('MATERIAL_PATH_ESCAPE')
-            const pinned = JSON.parse(await readFile(join(seed, 'package.json'), 'utf8'))
-            if (range.startsWith('file:')) {
-              const lock = JSON.parse(await readFile(join(input.projectDirectory, 'package-lock.json'), 'utf8'))
-              const member = lock.packages?.['node_modules/' + baseName]
-              if (member?.resolved !== range || member.version !== pinned.version)
-                throw contentError('BASE_PACK_VERSION_UNAVAILABLE')
-              range = member.version
-            }
-            if (pinned.name === baseName && satisfies(pinned.version, range)) baseRoot = resolved
-          }
+          if (resolved && resolved !== join(await realpath(input.projectDirectory), 'node_modules', baseName))
+            throw contentError('MATERIAL_PATH_ESCAPE')
+          selected = await usable(resolved)
         }
-        let baseManifest = JSON.parse(await readFile(join(baseRoot!, 'package.json'), 'utf8'))
-        if (range && !satisfies(baseManifest.version, range)) {
-          const cached = valid(range) && (await this.#options.resolveBaseVersion?.(range))
-          if (!cached) throw contentError('BASE_PACK_VERSION_UNAVAILABLE', '本机缺少环境所需的基础包 ' + range)
-          baseRoot = cached
-          baseManifest = JSON.parse(await readFile(join(cached, 'package.json'), 'utf8'))
-          if (!satisfies(baseManifest.version, range)) throw contentError('BASE_PACK_VERSION_UNAVAILABLE')
+        const newer = (a?: { version: string }, b?: { version: string }) =>
+          b && (!a || gt(b.version, a.version)) ? b : a
+        if (input.useSelectedBase) selected = await usable(baseRoot)
+        else if (!selected) {
+          const resolve = (latest: boolean) => this.#options.resolveBaseVersion?.(range, { latest, signal })
+          selected = newer(await usable(baseRoot), await usable(await resolve(false))) as typeof selected
+          if (input.updateDependencies || !selected)
+            selected = newer(selected, await usable(await resolve(true))) as typeof selected
         }
-        if (baseManifest.name !== baseName) throw contentError('BUNDLED_PACKAGE_INVALID')
-        dependencies[baseName] = baseManifest.version
-        document.packages[baseName] = baseManifest.version
-        document.sources = document.sources.filter(name => name !== baseName)
-        if (Object.keys(dependencies).every(name => name === baseName) && document.sources.length === 0) {
+        if (!selected) throw contentError('BASE_PACK_VERSION_UNAVAILABLE', '本机缺少环境所需的基础包 ' + range)
+        baseRoot = selected.root
+        baseVersion = selected.version
+        dependencies[baseName] = baseVersion
+        if (
+          Object.keys(dependencies).every(name => name === baseName) &&
+          document.sources.every(name => name === baseName)
+        ) {
           await input.onProgress?.({ stage: 'preparing' })
           return await withShippedEnvironmentProject(baseRoot!, async staged => {
             const manifest = JSON.parse(await readFile(join(staged, 'package.json'), 'utf8'))
@@ -560,7 +478,7 @@ export class ManagedProjects {
               ...manifest,
               ...saved,
               dependencies: {
-                [baseName]: baseManifest.version,
+                [baseName]: baseVersion,
               },
             }
             const lock = JSON.parse(await readFile(join(staged, 'package-lock.json'), 'utf8'))
@@ -624,12 +542,14 @@ export class ManagedProjects {
           ) as UnknownRecord)
         : {}
       const seedDirectory = input.projectDirectory
-      const lock = input.projectDirectory
-        ? await readFile(join(input.projectDirectory, 'package-lock.json')).catch(error => {
-            if (errorCode(error) !== 'ENOENT') throw error
-            return undefined
-          })
-        : undefined
+      // An update lets npm resolve every declaration again. Exact pins resolve to themselves.
+      const lock =
+        input.projectDirectory && !input.updateDependencies
+          ? await readFile(join(input.projectDirectory, 'package-lock.json')).catch(error => {
+              if (errorCode(error) !== 'ENOENT') throw error
+              return undefined
+            })
+          : undefined
       const locked = lock ? JSON.parse(lock.toString()) : undefined
       if (locked) checkLock(locked, true)
       const manifest = {
@@ -830,13 +750,12 @@ export class ManagedProjects {
           await withShippedEnvironmentProject(baseRoot!, async staged => {
             const location = `node_modules/${baseName}`
             const previous = locked.packages[location]
-            if (previous && previous.version !== document.packages[baseName])
-              throw contentError('ENVIRONMENT_DEPENDENCY_CONFLICT')
+            if (previous && previous.version !== baseVersion) throw contentError('ENVIRONMENT_DEPENDENCY_CONFLICT')
             for (let i = captured.length - 1; i >= 0; i--)
               if (captured[i].path.startsWith(location + '/')) captured.splice(i, 1)
             captured.push(...(await materialFiles(staged, { ...limits, subtree: location })))
-            locked.packages[location] = { name: baseName, version: document.packages[baseName] }
-            dependencies[baseName] = document.packages[baseName]
+            locked.packages[location] = { name: baseName, version: baseVersion }
+            dependencies[baseName] = baseVersion
           })
         }
         const { arcadiaManagedSources: _provenance, ...rootLock } = manifest

@@ -37,7 +37,7 @@ import {
   exportDependencies,
   type ArchiveReference,
 } from './environment-sharing.ts'
-import { environmentShareMaterials, hostBaseName } from './environment-host-base.ts'
+import { environmentShareMaterials, hostBaseName, migrateHostBaseDeclarations } from './environment-host-base.ts'
 export {
   copyEnvironmentMember,
   copyGitEnvironmentMember,
@@ -465,7 +465,9 @@ class ContentWorkspaceImplementation implements OwnedContentWorkspace {
       }
       workspace.builtinEnvironmentAliases = readBuiltinEnvironmentAliases(metadata ?? {})
       workspace.builtinEnvironmentIds = readBuiltinEnvironmentIds(metadata ?? {})
-      if (!metadata || 'builtin120EnvironmentId' in metadata) await workspace.#saveMetadata()
+      if (metadata?.hostBaseDeclarations !== 1) await migrateHostBaseDeclarations(root)
+      if (!metadata || 'builtin120EnvironmentId' in metadata || metadata.hostBaseDeclarations !== 1)
+        await workspace.#saveMetadata()
       // Recover an interrupted directory replacement before exposing projects.
       for (const name of await readdir(join(root, 'staging'))) {
         if (!name.startsWith('replaced-') || !envId.test(name.slice(9))) continue
@@ -555,6 +557,7 @@ class ContentWorkspaceImplementation implements OwnedContentWorkspace {
       json({
         format: 'arcadia.content-workspace/2',
         workspaceId: this.workspaceId,
+        hostBaseDeclarations: 1,
         builtinEnvironmentIds: ids,
         ...(Object.keys(aliases).length && { builtinEnvironmentAliases: aliases }),
       }),
@@ -665,7 +668,6 @@ class ContentWorkspaceImplementation implements OwnedContentWorkspace {
     return this.#exclusive(async () => {
       const current = await this.#draft(input.environmentId)
       if (current.revision !== input.expectedRevision) throw contentError('REVISION_CONFLICT')
-      if (await isExternalEnvironment(this.root, input.environmentId)) throw contentError('ENVIRONMENT_READ_ONLY')
       const references = await this.#references(input.environmentId)
       if (references.length) throw Object.assign(contentError('ENVIRONMENT_IN_USE'), { references })
       await rm(this.#directory(input.environmentId), { recursive: true })
@@ -796,25 +798,21 @@ class ContentWorkspaceImplementation implements OwnedContentWorkspace {
       }
       await writeMaterials(staging, materials, limits)
       const manifest = await readJson(join(staging, 'package.json'))
-      if (hasHostBase(document)) {
-        const installed = await readJson(join(staging, 'node_modules', hostBaseName, 'package.json'))
-        if (typeof installed.version !== 'string') throw contentError('BUNDLED_PACKAGE_INVALID')
-        document = {
-          ...document,
-          packages: { ...document.packages, [hostBaseName]: installed.version },
-          sources: document.sources.filter(name => name !== hostBaseName),
-        }
-      }
       const environmentManifest = this.#manifest(document, manifest)
+      const dependencies = { ...(isRecord(manifest.dependencies) ? manifest.dependencies : {}), ...document.packages }
       environmentManifest.arcadiaExternalEnvironment = !!input.environmentPackage
       if (input.environmentPackage) {
         environmentManifest.name = input.environmentPackage.name
         environmentManifest.version = input.environmentPackage.version
       }
-      await writeFile(
-        join(staging, 'package.json'),
-        json({ ...environmentManifest, dependencies: manifest.dependencies ?? {} }),
-      )
+      // package.json keeps declarations, while npm locked the host-staged base archive.
+      await writeFile(join(staging, 'package.json'), json({ ...environmentManifest, dependencies }))
+      const lockFile = join(staging, 'package-lock.json')
+      const lock = await readJson(lockFile)
+      if (!isRecord(lock.packages) || !isRecord(lock.packages['']))
+        throw contentError('ENVIRONMENT_INSTALLATION_INVALID')
+      lock.packages[''].dependencies = dependencies
+      await writeFile(lockFile, json(lock))
       const result = await checkedPreparation(
         await preparer({ directory: staging, draft: document, signal }),
         document,

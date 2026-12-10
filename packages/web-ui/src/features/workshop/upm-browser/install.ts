@@ -8,6 +8,7 @@ import {
   verifyWorkshopGraph,
   resolveWorkshopTarget,
   workshopDependencySpec,
+  satisfiesSpec,
   type WorkshopGraphPackage,
   type WorkshopInstallTarget,
   type WorkshopView,
@@ -19,7 +20,8 @@ import {
   dependencyFields,
   hostArchive,
   type BrowserInstallation,
-} from '../browserPackages'
+  type BrowserPackageTarget,
+} from './npmLock'
 import { fetchRegistryRecipe } from '../browserRecipe'
 import { archiveIntegrity } from '../packageArchive'
 import { fetchGitFiles, githubRelease, packPackageFiles } from './github'
@@ -41,13 +43,14 @@ const text = new TextDecoder('utf-8', { fatal: true })
 
 export async function installWorkshopPackages(
   view: WorkshopView,
-  target: WorkshopInstallTarget,
+  target: BrowserPackageTarget,
   baseVersion: string,
-  additions: WorkshopInstallTarget[],
+  additions: BrowserPackageTarget[],
   previousLock?: string,
   roomAcquisition = false,
   roomPins: ReadonlyMap<string, string> = new Map(),
 ): Promise<BrowserInstallation> {
+  if (!window.isSecureContext) throw new Error('网页工坊安装需要 HTTPS 或 localhost。')
   const signal = AbortSignal.timeout(180_000)
   const targets = [target, ...additions]
   const recipe =
@@ -96,7 +99,7 @@ export async function installWorkshopPackages(
     const name = item.project.name
     delete root.optionalDependencies![name]
     delete root.peerDependencies![name]
-    root.dependencies![name] = workshopDependencySpec(item.project, item.version)
+    root.dependencies![name] = item.dependencySpec ?? workshopDependencySpec(item.project, item.version)
   }
   for (const field of dependencyFields) delete root[field]?.[baseName]
   root.dependencies![baseName] = hostArchive
@@ -122,7 +125,9 @@ export async function installWorkshopPackages(
   const changed: RootManifest = {
     dependencies: Object.create(null),
     optionalDependencies: Object.create(null),
-    overrides: release?.overrides,
+    // The host provides the base at the top level. UPM must not resolve another release for any dependent;
+    // the npm layout and `checkBase` still hold every declared range against the host release.
+    overrides: { ...(release?.overrides as Record<string, unknown> | undefined), [baseName]: '-' },
   }
   const recorded = new Map(dependencyEntries(locked ? locked.packages[''] : {}).map(entry => [entry.name, entry]))
   const currentEntries = dependencyEntries(root)
@@ -146,7 +151,7 @@ export async function installWorkshopPackages(
       signal,
     )
   } else {
-    const archives = new Map<string, Uint8Array<ArrayBuffer>>([[hostArchive.slice(5), hostBytes]])
+    const archives = new Map<string, Uint8Array<ArrayBuffer>>()
     const provenance = new Map<string, string>()
     const provided = new Map<string, Map<string, Uint8Array>>()
     const gitFiles = new Map<string, Map<string, Uint8Array<ArrayBuffer>>>()
@@ -179,7 +184,6 @@ export async function installWorkshopPackages(
         changed[field]![name] = 'file:' + path
       }
     }
-    changed.dependencies![baseName] = hostArchive
     // Give UPM the unchanged top-level registry versions for peer settlement. The npm lock
     // remains authoritative for the existing branch and its nested edges.
     for (const [name, entry] of recorded) {
@@ -220,8 +224,7 @@ export async function installWorkshopPackages(
   const { packages, direct, lockfile } = installation
   const rootPackage = packages.get(direct[target.project.name])
   const manifest = release ?? rootPackage?.manifest
-  if (!manifest || manifest.name !== target.project.name || manifest.version !== target.version)
-    throw new Error('工坊项目版本不符')
+  if (!manifest || manifest.name !== target.project.name) throw new Error('工坊项目版本不符')
   const graph: WorkshopGraphPackage[] = [
     {
       name: manifest.name,
@@ -240,14 +243,22 @@ export async function installWorkshopPackages(
     hostProvided: (item: WorkshopGraphPackage) => item.name === baseName,
     npmRegistry: browserWorkshopLockRegistry(),
   }
-  verifyWorkshopGraph(view, target, graph, options)
-  for (const item of additions) {
+  for (const item of targets) {
+    if (item === target && release) {
+      verifyWorkshopGraph(view, target, graph, options)
+      continue
+    }
     const row = packages.get(direct[item.project.name])
-    if (!row || (!row.manifest.arcadia && row.manifest.name !== baseName) || row.manifest.version !== item.version)
+    const spec = item.dependencySpec ?? workshopDependencySpec(item.project, item.version)
+    if (
+      !row ||
+      (!row.manifest.arcadia && row.manifest.name !== baseName) ||
+      !satisfiesSpec(row.manifest.version, spec, row.resolved)
+    )
       throw new Error('内容包身份不匹配：' + item.project.name)
     verifyWorkshopGraph(
       view,
-      item,
+      { ...item, version: row.manifest.version },
       [{ name: row.manifest.name, version: row.manifest.version, resolved: row.resolved }, ...graph],
       options,
     )

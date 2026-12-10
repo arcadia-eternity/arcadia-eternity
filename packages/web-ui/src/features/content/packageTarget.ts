@@ -1,3 +1,4 @@
+import semver from 'semver'
 import { parseExactPackageSpec } from '@arcadia-eternity/pack-loader/workshop'
 import type { ManagedEnvironmentDocument } from '@arcadia-eternity/protocol'
 import { customAlphabet } from 'nanoid'
@@ -30,14 +31,21 @@ export function planPackageJoin(target: PackageEnvironmentTarget, current: Packa
   return { destination: newEnvironmentCopy(current), copyFrom: current }
 }
 
-/** Use the source selected in the library when declaring a package in an environment. */
+/** Declare a joined release the way `npm install` does, so later updates stay within its major version. */
 export function libraryDependencySpec(pkg: {
   name: string
   version: string
   source?: { kind: string; spec?: string }
 }) {
-  const parsed = pkg.source?.kind === 'npm' ? parseExactPackageSpec(pkg.source.spec) : undefined
-  return parsed?.name === pkg.name && parsed.version === pkg.version ? (parsed.source ?? pkg.version) : pkg.version
+  // Local archives and builds are matched to library entries by their exact version.
+  if (pkg.source?.kind !== 'npm') return pkg.version
+  const parsed = parseExactPackageSpec(pkg.source.spec)
+  const spec =
+    parsed?.name === pkg.name && parsed.version === pkg.version ? (parsed.source ?? pkg.version) : pkg.version
+  if (semver.valid(spec)) return '^' + spec
+  return spec.replace(/#semver:([^#]+)$/, (match, version: string) =>
+    semver.valid(version) ? '#semver:^' + version : match,
+  )
 }
 
 export function packageJoinRequest(

@@ -53,6 +53,7 @@ export function selectPackageUpdate(
   current: string,
   client: string,
   registry = 'https://registry.npmjs.org/',
+  allowed = '*',
 ): PackageUpdate | null {
   if (
     !isRecord(metadata) ||
@@ -70,6 +71,7 @@ export function selectPackageUpdate(
         semver.valid(version) &&
         !semver.prerelease(version) &&
         semver.gt(version, current) &&
+        semver.satisfies(version, allowed) &&
         semver.lte(version, latest),
     )
     .sort(semver.rcompare)
@@ -105,10 +107,11 @@ export async function findPackageUpdate(
   client: string,
   signal?: AbortSignal,
   registry = 'https://registry.npmjs.org/',
+  allowed = '*',
 ) {
   const url = registry + encodeURIComponent(name)
   const metadata = await registryJson(url, 'application/vnd.npm.install-v1+json', signal)
-  return selectPackageUpdate(metadata, name, current, client, registry)
+  return selectPackageUpdate(metadata, name, current, client, registry, allowed)
 }
 
 export async function registryJson(url: string, accept: string, signal?: AbortSignal): Promise<unknown> {

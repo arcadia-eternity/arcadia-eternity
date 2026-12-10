@@ -1,9 +1,14 @@
 import { sha256Hex } from '@arcadia-eternity/const'
 import { createHash } from 'node:crypto'
-import { readFile } from 'node:fs/promises'
+import { readFile, readdir } from 'node:fs/promises'
+import { join } from 'node:path'
+import semver from 'semver'
+import writeFileAtomic from 'write-file-atomic'
 import { withShippedEnvironmentProject, withShippedCatalogArchive } from '@arcadia-eternity/pack-loader/node'
 import type { EnvironmentDocumentV2 } from './debug-environments.ts'
-import { contentError, materialFiles } from './workspace-materials.ts'
+import { contentError, materialFiles, readJson } from './workspace-materials.ts'
+import { isExternalEnvironment } from './environment-workspace.ts'
+import { errorCode, isRecord } from './types.ts'
 
 export const hostBaseName = '@arcadia-eternity/data-pack-base'
 const baseLocation = 'node_modules/' + hostBaseName
@@ -90,7 +95,71 @@ export async function environmentShareMaterials(files: Material[], document: Env
   )
   return {
     files: materials,
-    document: { ...document, packages: { ...document.packages, [hostBaseName]: version }, sources },
+    document: {
+      ...document,
+      packages: {
+        ...document.packages,
+        [hostBaseName]: version === '*' ? version : '^' + version,
+      },
+      sources,
+    },
     usesBase: true,
+  }
+}
+
+/**
+ * Earlier hosts managed the base themselves and recorded it as `sources` or as the exact version or
+ * archive they staged. Declare the installed release as an ordinary npm range once, so the environment's
+ * maintainer updates it like every other dependency.
+ */
+export async function migrateHostBaseDeclarations(root: string) {
+  for (const id of await readdir(join(root, 'environments'))) {
+    if (await isExternalEnvironment(root, id)) continue
+    const directory = join(root, 'environments', id)
+    const text = await readFile(join(directory, 'package.json'), 'utf8').catch(error => {
+      if (errorCode(error) !== 'ENOENT' && errorCode(error) !== 'ENOTDIR') throw error
+    })
+    if (!text) continue
+    const manifest = JSON.parse(text)
+    const declaration = manifest.arcadiaEnvironment
+    if (manifest.arcadiaExternalEnvironment === true || !isRecord(declaration) || !Array.isArray(declaration.sources))
+      continue
+    const spec = isRecord(manifest.dependencies) ? manifest.dependencies[hostBaseName] : undefined
+    const hosted = declaration.sources.includes(hostBaseName)
+    if (!hosted && !(typeof spec === 'string' && (spec.startsWith('file:') || semver.valid(spec)))) continue
+    const installed = await readJson(join(directory, baseLocation, 'package.json')).catch(error => {
+      if (errorCode(error) !== 'ENOENT') throw error
+    })
+    const version = typeof installed?.version === 'string' ? installed.version : semver.valid(spec)
+    if (!version) continue
+    manifest.dependencies = { ...manifest.dependencies, [hostBaseName]: '^' + version }
+    declaration.sources = declaration.sources.filter((name: unknown) => name !== hostBaseName)
+    if (isRecord(manifest.arcadiaManagedSources)) delete manifest.arcadiaManagedSources[hostBaseName]
+    const next = JSON.stringify(manifest, null, 2) + '\n'
+    await writeFileAtomic(join(directory, 'package.json'), next)
+    const lockFile = join(directory, 'package-lock.json')
+    const lock = await readJson(lockFile, 16 * 1024 * 1024).catch(error => {
+      if (errorCode(error) !== 'ENOENT') throw error
+    })
+    if (isRecord(lock?.packages) && isRecord(lock.packages[''])) {
+      lock.packages[''].dependencies = manifest.dependencies
+      await writeFileAtomic(lockFile, JSON.stringify(lock, null, 2) + '\n')
+    }
+    // The installed content is unchanged, so the prepared receipt moves to the new declaration.
+    const receiptFile = join(directory, '.arcadia-prepared.json')
+    const receipt = await readJson(receiptFile, 16 * 1024 * 1024).catch(error => {
+      if (errorCode(error) !== 'ENOENT') throw error
+    })
+    if (receipt?.draftRevision === sha256Hex(text)) {
+      if (
+        isRecord(receipt.document) &&
+        isRecord(receipt.document.packages) &&
+        Array.isArray(receipt.document.sources)
+      ) {
+        receipt.document.packages[hostBaseName] = '^' + version
+        receipt.document.sources = receipt.document.sources.filter((name: unknown) => name !== hostBaseName)
+      }
+      await writeFileAtomic(receiptFile, JSON.stringify({ ...receipt, draftRevision: sha256Hex(next) }, null, 2) + '\n')
+    }
   }
 }

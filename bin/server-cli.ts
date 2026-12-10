@@ -12,6 +12,7 @@ import {
 import { prepareShippedEnvironment } from '@arcadia-eternity/pack-loader/node'
 import {
   serverBase,
+  serverBaseInRange,
   serverOfficialMaterials,
   serverOfficialEnvironments,
   shippedBaseRoot,
@@ -400,7 +401,7 @@ export async function runServerCli(args: string[]): Promise<number> {
         get bundledPackageRoot() {
           return bundledPackageRoot
         },
-        resolveBaseVersion: async version => (await serverBase(config.dataDirectory, version)).directory,
+        resolveBaseVersion: range => serverBaseInRange(config.dataDirectory, range),
         allowThirdPartyContent: options.allowThirdPartyContent || options.allowThirdPartyExecution,
         registry: options.npmRegistry,
         offline: options.offlineContent,
