@@ -4,7 +4,7 @@ import { readFile } from 'node:fs/promises'
 import { createRequire } from 'node:module'
 import { resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { assertOfficialContentPackage, officialContentTag } from './stage-released-base.mjs'
+import { assertOfficialContentPackage, officialContentDirectories, officialContentTag } from './stage-released-base.mjs'
 
 const root = fileURLToPath(new URL('../', import.meta.url))
 const requireFromSdk = createRequire(new URL('../packages/content-dev/package.json', import.meta.url))
@@ -69,6 +69,12 @@ async function checkRanges(directory, baseCommit) {
   const source = contentChanged ? baseManifest : `${ref}:${baseManifest}`
   const selected = contentChanged ? base : readGitJson(directory, source)
   assertOfficialContentPackage(selected, baseDirectory, candidate.packs, source)
+  for (const presetDirectory of officialContentDirectories.slice(1)) {
+    const path = `${presetDirectory}/package.json`
+    const source = contentChanged ? path : `${ref}:${path}`
+    const preset = contentChanged ? await readJson(path) : readGitJson(directory, source)
+    assertOfficialContentPackage(preset, presetDirectory, candidate.packs, source)
+  }
   const range = selected.engines?.arcadia
   assertArcadiaEngineRange(version, range, source)
   console.log(`Production base ${tag}: Arcadia ${version} satisfies ${range}`)

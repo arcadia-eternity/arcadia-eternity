@@ -3,6 +3,8 @@ import { execFileSync } from 'node:child_process'
 import { appendFileSync, readFileSync } from 'node:fs'
 import { pathToFileURL } from 'node:url'
 
+export const officialContentDirectories = ['packs/base', 'packs/environment-default', 'packs/environment-training-120']
+
 export function officialContentTag(version) {
   if (typeof version !== 'string' || !/^\d+\.\d+\.\d+$/.test(version))
     throw new Error('Invalid released official content version')
@@ -19,15 +21,16 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
   const { packs: version } = JSON.parse(readFileSync('.release-please-manifest.json', 'utf8'))
   const tag = officialContentTag(version)
   const ref = 'refs/tags/' + tag
-  const directories = ['packs/base']
-  for (const directory of directories) {
+  for (const directory of officialContentDirectories) {
     const path = directory + '/package.json'
     const source = ref + ':' + path
     const pkg = JSON.parse(execFileSync('git', ['show', source], { encoding: 'utf8' }))
     assertOfficialContentPackage(pkg, directory, version, source)
   }
-  execFileSync('git', ['restore', '--source=' + ref, '--worktree', '--', ...directories], { stdio: 'inherit' })
-  console.log('Bundling official base from ' + tag)
+  execFileSync('git', ['restore', '--source=' + ref, '--worktree', '--', ...officialContentDirectories], {
+    stdio: 'inherit',
+  })
+  console.log('Bundling official content from ' + tag)
   if (process.env.GITHUB_STEP_SUMMARY)
     appendFileSync(process.env.GITHUB_STEP_SUMMARY, 'Bundled official content: `' + tag + '`\n')
 }

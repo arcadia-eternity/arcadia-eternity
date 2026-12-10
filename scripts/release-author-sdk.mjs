@@ -33,7 +33,7 @@ const { name: releaseName, version: sdkVersion } = JSON.parse(await readFile(joi
 const output = resolve(process.argv[3] ?? join(root, 'dist', 'ugc-release'))
 const version = baseOnly ? packages[0].manifest.version : sdkVersion
 
-// The base release supplies the dependency pin, while each environment keeps its own version.
+// The official content release publishes all three packages at the same version.
 const basePackage = workspace.find(pkg => pkg.manifest.name === '@arcadia-eternity/data-pack-base')
 if (baseOnly) {
   for (const directory of ['environment-default', 'environment-training-120']) {
