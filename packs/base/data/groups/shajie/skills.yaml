@@ -1,0 +1,152 @@
+# yaml-language-server: $schema=../../../../../packages/schema/schema/skill.schema.json
+- id: skill_shayan
+  element: Desert
+  category: Special
+  power: 60
+  rage: 10
+  accuracy: 100
+  target: opponent
+  sureHit: false
+  effect:
+    - effect_skill_raise_spa_1_stage_5_percent
+- id: skill_lieyangsha
+  element: Dragon
+  category: Special
+  power: 70
+  rage: 15
+  accuracy: 95
+  target: opponent
+  sureHit: false
+  effect:
+    - effect_skill_double_power_if_target_hp_even
+- id: skill_shazhishouhe
+  element: Desert
+  category: Status
+  power: 0
+  rage: 15
+  accuracy: 100
+  target: self
+  sureHit: false
+  effect:
+    - effect_skill_add_mark_self_shazhishouhe
+- id: skill_zhixishabao
+  element: Desert
+  category: Physical
+  power: 80
+  rage: 25
+  accuracy: 95
+  target: opponent
+  sureHit: false
+  effect:
+    - effect_skill_petrify_30_percent_if_target_hp_odd
+- id: skill_shazhishunxi
+  element: Dragon
+  category: Physical
+  power: 90
+  rage: 20
+  accuracy: 95
+  target: opponent
+  sureHit: false
+  effect:
+    - effect_skill_heal_25_percent_damage_dealt
+- id: skill_guanweixuexi
+  element: Dragon
+  category: Physical
+  power: 95
+  rage: 20
+  accuracy: 95
+  target: opponent
+  sureHit: false
+  effect:
+    - effect_skill_inflict_strong_bleeding_if_target_hp_units_digit_above_5
+- id: skill_jinjunzhiqiang
+  element: Desert
+  category: Status
+  power: 0
+  rage: 10
+  accuracy: 100
+  target: opponent
+  sureHit: false
+  effect:
+    - effect_skill_reduce_target_accuracy_15_for_5_turns
+- id: skill_shazhici
+  element: Dragon
+  category: Special
+  power: 85
+  rage: 15
+  accuracy: 95
+  target: opponent
+  sureHit: false
+  effect:
+    - effect_skill_gain_30_rage_if_target_hp_units_digit_below_5
+- id: skill_shayinchuanji
+  element: Normal
+  category: Special
+  power: 90
+  rage: 20
+  accuracy: 95
+  target: opponent
+  sureHit: false
+  effect:
+    - effect_skill_sure_crit_if_target_hp_units_digit_7_or_9
+- id: skill_jifengshaying
+  element: Normal
+  category: Special
+  power: 100
+  rage: 20
+  accuracy: 100
+  target: opponent
+  sureHit: false
+  effect:
+    - effect_skill_sure_hit_if_target_hp_units_digit_0_2_or_4
+- id: skill_xingxiniweiliusha
+  element: Dragon
+  category: Climax
+  power: 165
+  rage: 100
+  accuracy: 100
+  target: opponent
+  sureHit: true
+  effect:
+    - effect_skill_inflict_fear_if_target_hp_units_digit_zero
+- id: skill_shayinzhixi
+  element: Dragon
+  category: Status
+  power: 0
+  rage: 20
+  accuracy: 100
+  target: self
+  sureHit: false
+  effect:
+    - effect_skill_raise_spa_1_stage
+    - effect_skill_raise_def_1_stage
+- id: skill_guanweishanci
+  element: Desert
+  category: Special
+  power: 80
+  rage: 25
+  accuracy: 95
+  target: opponent
+  sureHit: false
+  effect:
+    - effect_skill_raise_spe_1_stage_if_target_hp_units_digit_5
+- id: skill_shayindexiezou
+  element: Desert
+  category: Special
+  power: 80
+  rage: 20
+  accuracy: 95
+  target: opponent
+  sureHit: false
+  effect:
+    - effect_skill_double_power_if_target_hp_units_digit_1_3_or_5
+- id: skill_shayindeninu
+  element: Desert
+  category: Physical
+  power: 95
+  rage: 25
+  accuracy: 95
+  target: opponent
+  sureHit: false
+  effect:
+    - effect_skill_sure_crit_if_target_hp_units_digit_4_6_or_8

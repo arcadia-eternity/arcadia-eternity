@@ -573,6 +573,110 @@ groups:
     species:
       - pet_sadan
       - pet_baozousadan
+  - id: xiushi
+    species:
+      - pet_xiuxiu_344
+      - pet_xiuzhao
+      - pet_xiushi
+  - id: yuandan
+    species:
+      - pet_yuandan
+      - pet_qilin
+      - pet_shandianqilin
+  - id: safu
+    species:
+      - pet_safu
+      - pet_safula
+  - id: nana
+    species:
+      - pet_nana
+      - pet_lifunajia
+  - id: kaka
+    species:
+      - pet_kaka
+      - pet_kasiqi
+  - id: lanbo
+    species:
+      - pet_lanbo
+      - pet_lanboni
+      - pet_lanbojini
+  - id: jinli
+    species:
+      - pet_jinli
+      - pet_liyuwang
+  - id: gulu
+    species:
+      - pet_gulu
+      - pet_gulumu
+  - id: pade
+    species:
+      - pet_pade
+      - pet_leiaopade
+  - id: yide
+    species:
+      - pet_yide
+      - pet_foluoyide
+  - id: tana
+    species:
+      - pet_tana
+      - pet_tanatuosi
+  - id: shajie
+    species:
+      - pet_shajie
+      - pet_baojie
+      - pet_baoshijie
+  - id: aodaili
+    species:
+      - pet_aodaili
+  - id: heben
+    species:
+      - pet_heben
+  - id: shuiyuansu
+    species:
+      - pet_shuiyuansu
+  - id: bajiaohou
+    species:
+      - pet_bajiaohou
+      - pet_huobaohou
+  - id: huoyuansu
+    species:
+      - pet_huoyuansu
+  - id: xingxiaopiao
+    species:
+      - pet_xingxiaopiao
+      - pet_qixingpiao
+  - id: caoyuansu
+    species:
+      - pet_caoyuansu
+  - id: yuemi
+    species:
+      - pet_yuemi
+      - pet_yuemiya
+  - id: semi
+    species:
+      - pet_semi
+      - pet_semiya
+  - id: huayan
+    species:
+      - pet_huayan
+      - pet_yanhuayan
+  - id: dimu
+    species:
+      - pet_dimu
+      - pet_dimusen
+  - id: youming
+    species:
+      - pet_youming
+      - pet_chiyiyouming
+      - pet_huanyiyouming
+  - id: hetong
+    species:
+      - pet_hetong
+      - pet_lvwenhetong
+  - id: balusi
+    species:
+      - pet_balusi
+      - pet_balujinsi
 relations:
   - from: pet_dilan
     to: pet_didilan
@@ -1092,4 +1196,85 @@ relations:
     kind: evolution
   - from: pet_nangua
     to: pet_nanguaguai
+    kind: evolution
+  - from: pet_xiuxiu_344
+    to: pet_xiuzhao
+    kind: evolution
+  - from: pet_xiuzhao
+    to: pet_xiushi
+    kind: evolution
+  - from: pet_yuandan
+    to: pet_qilin
+    kind: evolution
+  - from: pet_qilin
+    to: pet_shandianqilin
+    kind: evolution
+  - from: pet_safu
+    to: pet_safula
+    kind: evolution
+  - from: pet_nana
+    to: pet_lifunajia
+    kind: evolution
+  - from: pet_kaka
+    to: pet_kasiqi
+    kind: evolution
+  - from: pet_lanbo
+    to: pet_lanboni
+    kind: evolution
+  - from: pet_lanboni
+    to: pet_lanbojini
+    kind: evolution
+  - from: pet_jinli
+    to: pet_liyuwang
+    kind: evolution
+  - from: pet_gulu
+    to: pet_gulumu
+    kind: evolution
+  - from: pet_pade
+    to: pet_leiaopade
+    kind: evolution
+  - from: pet_yide
+    to: pet_foluoyide
+    kind: evolution
+  - from: pet_tana
+    to: pet_tanatuosi
+    kind: evolution
+  - from: pet_shajie
+    to: pet_baojie
+    kind: evolution
+  - from: pet_baojie
+    to: pet_baoshijie
+    kind: evolution
+  - from: pet_bajiaohou
+    to: pet_huobaohou
+    kind: evolution
+  - from: pet_xingxiaopiao
+    to: pet_qixingpiao
+    kind: evolution
+  - from: pet_yuemi
+    to: pet_yuemiya
+    kind: evolution
+  - from: pet_semi
+    to: pet_semiya
+    kind: evolution
+  - from: pet_huayan
+    to: pet_yanhuayan
+    kind: evolution
+  - from: pet_dimu
+    to: pet_dimusen
+    kind: evolution
+  - from: pet_youming
+    to: pet_chiyiyouming
+    kind: evolution
+  - from: pet_chiyiyouming
+    to: pet_huanyiyouming
+    kind: evolution
+  - from: pet_hetong
+    to: pet_lvwenhetong
+    kind: evolution
+  - from: pet_balusi
+    to: pet_balujinsi
+    kind: evolution
+  - from: pet_aodaili
+    to: pet_heben
     kind: evolution

@@ -1,0 +1,170 @@
+# yaml-language-server: $schema=../../../../../packages/schema/schema/presentation.schema.json
+- id: species.pet_youming
+  target:
+    kind: species
+    id: pet_youming
+  icon: icon:pet_youming
+  portrait: portrait:pet_youming
+  cry: petSound:num:431
+  battle:
+    renderer: seer2-swf
+    source: swf:pet_youming
+    fallback: portrait:pet_youming
+  skills:
+    skill_chongzhuang:
+      sfx: skillSound:01_1_002
+      vfx: skillVfx:01_1_010
+    skill_zhongji:
+      sfx: skillSound:01_1_003
+      vfx: skillVfx:01_1_010
+- id: species.pet_chiyiyouming
+  target:
+    kind: species
+    id: pet_chiyiyouming
+  icon: icon:pet_chiyiyouming
+  portrait: portrait:pet_chiyiyouming
+  cry: petSound:num:432
+  battle:
+    renderer: seer2-swf
+    source: swf:pet_chiyiyouming
+    fallback: portrait:pet_chiyiyouming
+  skills:
+    skill_chongzhuang:
+      sfx: skillSound:01_1_002
+      vfx: skillVfx:01_1_010
+    skill_zhongji:
+      sfx: skillSound:01_1_003
+      vfx: skillVfx:01_1_010
+- id: species.pet_huanyiyouming
+  target:
+    kind: species
+    id: pet_huanyiyouming
+  icon: icon:pet_huanyiyouming
+  portrait: portrait:pet_huanyiyouming
+  cry: petSound:num:433
+  battle:
+    renderer: seer2-swf
+    source: swf:pet_huanyiyouming
+    fallback: portrait:pet_huanyiyouming
+  skills:
+    skill_chongzhuang:
+      sfx: skillSound:01_1_002
+      vfx: skillVfx:01_1_010
+    skill_zhongji:
+      sfx: skillSound:01_1_003
+      vfx: skillVfx:01_1_010
+- id: skills.skill_mingyan
+  target:
+    kind: skills
+    id: skill_mingyan
+  sfx: skillSound:01_3_001
+  vfx: skillVfx:13_3_018
+- id: skills.skill_youzhua
+  target:
+    kind: skills
+    id: skill_youzhua
+  sfx: skillSound:01_1_002
+  vfx: skillVfx:01_1_010
+- id: skills.skill_shizizhan
+  target:
+    kind: skills
+    id: skill_shizizhan
+  sfx: skillSound:01_1_003
+  vfx: skillVfx:13_1_013
+- id: skills.skill_shunbusha
+  target:
+    kind: skills
+    id: skill_shunbusha
+  sfx: skillSound:01_1_001
+  vfx: skillVfx:01_1_010
+- id: skills.skill_yinfuzhua
+  target:
+    kind: skills
+    id: skill_yinfuzhua
+  sfx: skillSound:01_2_002
+  vfx: skillVfx:13_2_007
+- id: skills.skill_jinuyouming
+  target:
+    kind: skills
+    id: skill_jinuyouming
+  sfx: skillSound:01_1_003
+  vfx: skillVfx:13_1_013
+- id: skills.skill_qihei
+  target:
+    kind: skills
+    id: skill_qihei
+  sfx: skillSound:01_3_002
+  vfx: skillVfx:13_3_018
+- id: skills.skill_jixuesiyao
+  target:
+    kind: skills
+    id: skill_jixuesiyao
+  sfx: skillSound:01_1_002
+  vfx: skillVfx:13_1_013
+- id: skills.skill_xuanyizuan
+  target:
+    kind: skills
+    id: skill_xuanyizuan
+  sfx: skillSound:01_1_001
+  vfx: skillVfx:13_1_013
+- id: skills.skill_yingzhiren
+  target:
+    kind: skills
+    id: skill_yingzhiren
+  sfx: skillSound:01_1_003
+  vfx: skillVfx:13_1_013
+- id: skills.skill_huanyinganyesha
+  target:
+    kind: skills
+    id: skill_huanyinganyesha
+  sfx: skillSound:13086_1
+  vfx: skillVfx:04_2_002
+- id: skills.skill_huanyinglizhua
+  target:
+    kind: skills
+    id: skill_huanyinglizhua
+  sfx: skillSound:01_1_002
+  vfx: skillVfx:13_1_013
+- id: skills.skill_nizhuanqiankun
+  target:
+    kind: skills
+    id: skill_nizhuanqiankun
+  sfx: skillSound:01_3_003
+  vfx: skillVfx:13_3_018
+- id: skills.skill_huanyingshouge
+  target:
+    kind: skills
+    id: skill_huanyingshouge
+  sfx: skillSound:01_1_002
+  vfx: skillVfx:01_1_010
+- id: skills.skill_youmingliansha
+  target:
+    kind: skills
+    id: skill_youmingliansha
+  sfx: skillSound:01_1_001
+  vfx: skillVfx:13_1_013
+- id: marks.mark_yingzhiren
+  target:
+    kind: marks
+    id: mark_yingzhiren
+  icon: mark:mark_yingzhiren
+- id: marks.mark_huanying
+  target:
+    kind: marks
+    id: mark_huanying
+  icon: mark:mark_huanying
+- id: marks.mark_huanyingshouge
+  target:
+    kind: marks
+    id: mark_huanyingshouge
+  icon: mark:mark_huanyingshouge
+- id: marks.mark_ability_youhun
+  target:
+    kind: marks
+    id: mark_ability_youhun
+  icon: mark:default-ability
+- id: marks.mark_emblem_youling
+  target:
+    kind: marks
+    id: mark_emblem_youling
+  icon: mark:default-emblem

@@ -1,0 +1,59 @@
+# yaml-language-server: $schema=../../../../../packages/schema/schema/mark.schema.json
+- id: mark_zhuiji
+  config:
+    persistent: true
+    stackable: false
+    keepOnSwitchOut: false
+    destroyable: true
+  effect:
+    - effect_mark_increase_attack_damage_15_percent_if_first
+- id: mark_shaqi
+  config:
+    persistent: true
+    stackable: true
+    keepOnSwitchOut: false
+    destroyable: true
+    maxStacks: 6
+    stackStrategy: stack
+- id: mark_xunji
+  config:
+    persistent: false
+    stackable: true
+    keepOnSwitchOut: false
+    destroyable: true
+    stackStrategy: refresh
+    maxStacks: 1
+    duration: 1
+    durationClock:
+      kind: globalRound
+      start: nextRound
+  effect:
+    - effect_mark_raise_skill_priority_1_next_round
+- id: mark_jianshang
+  config:
+    persistent: true
+    stackable: false
+    keepOnSwitchOut: false
+    destroyable: true
+  effect:
+    - effect_mark_reduce_next_incoming_attack_damage_35_percent_if_opponent_dealt_strike
+- id: mark_ability_shaqi
+  config:
+    persistent: true
+    stackable: false
+    keepOnSwitchOut: true
+    destroyable: false
+  effect:
+    - effect_ability_gain_shaqi_on_attack_hit_if_zhuiji
+  tags:
+    - ability
+- id: mark_emblem_zhuipo
+  config:
+    persistent: true
+    stackable: false
+    keepOnSwitchOut: true
+    destroyable: true
+  effect:
+    - effect_emblem_add_zhuiji_on_battle_start_if_active
+  tags:
+    - emblem

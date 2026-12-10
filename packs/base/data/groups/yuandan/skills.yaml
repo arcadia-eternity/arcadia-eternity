@@ -1,0 +1,149 @@
+# yaml-language-server: $schema=../../../../../packages/schema/schema/skill.schema.json
+- id: skill_xushi
+  element: Electric
+  category: Status
+  power: 0
+  rage: 10
+  accuracy: 100
+  target: self
+  sureHit: false
+  effect:
+    - effect_skill_raise_spa_1_stage
+- id: skill_dianji
+  element: Electric
+  category: Special
+  power: 70
+  rage: 10
+  accuracy: 95
+  target: opponent
+  sureHit: false
+  effect:
+    - effect_skill_randomize_both_pets_polarities
+- id: skill_diancimaichong
+  element: Electric
+  category: Special
+  power: 75
+  rage: 15
+  accuracy: 95
+  target: opponent
+  sureHit: false
+  effect:
+    - effect_skill_double_power_if_both_polarities_positive
+- id: skill_diancixiyin
+  element: Electric
+  category: Physical
+  power: 85
+  rage: 15
+  accuracy: 95
+  target: opponent
+  sureHit: false
+  effect:
+    - effect_skill_increase_priority_1_if_negative_polarity
+- id: skill_diancijixu
+  element: Electric
+  category: Status
+  power: 0
+  rage: 10
+  accuracy: 100
+  target: self
+  sureHit: false
+  effect:
+    - effect_skill_raise_spa_if_matching_polarities_otherwise_restore_40_rage
+- id: skill_dianguangchuanji
+  element: Electric
+  category: Physical
+  power: 90
+  rage: 20
+  accuracy: 95
+  target: opponent
+  sureHit: false
+  effect:
+    - effect_skill_minimum_100_attack_damage_if_both_polarities_negative
+- id: skill_dianguangshandong
+  element: Electric
+  category: Status
+  power: 0
+  rage: 10
+  accuracy: 100
+  target: opponent
+  sureHit: false
+  effect:
+    - effect_skill_reduce_target_spe_if_matching_polarities_otherwise_spd
+- id: skill_dianguangwaiyi
+  element: Electric
+  category: Status
+  power: 0
+  rage: 15
+  accuracy: 100
+  target: self
+  sureHit: false
+  effect:
+    - effect_skill_apply_three_turn_attack_damage_cap_100
+- id: skill_diancinuhou
+  element: Electric
+  category: Special
+  power: 95
+  rage: 25
+  accuracy: 95
+  target: opponent
+  sureHit: false
+  effect:
+    - effect_skill_reduce_target_rage_10_if_opposite_polarities
+- id: skill_dianguangzhao
+  element: Normal
+  category: Physical
+  power: 100
+  rage: 20
+  accuracy: 100
+  target: opponent
+  sureHit: true
+- id: skill_qilinjingleiyan
+  element: Electric
+  category: Climax
+  power: 165
+  rage: 100
+  accuracy: 100
+  target: opponent
+  sureHit: true
+  effect:
+    - effect_skill_add_mark_opponent_mabi_10_percent
+- id: skill_diancishansha
+  element: Electric
+  category: Physical
+  power: 95
+  rage: 25
+  accuracy: 95
+  target: opponent
+  sureHit: false
+  effect:
+    - effect_skill_heal_13_percent_if_negative_attacks_positive
+- id: skill_dianguangbaopo
+  element: Electric
+  category: Special
+  power: 80
+  rage: 30
+  accuracy: 95
+  target: opponent
+  sureHit: false
+  effect:
+    - effect_skill_double_power_if_matching_polarities
+- id: skill_diancihexin
+  element: Electric
+  category: Status
+  power: 0
+  rage: 15
+  accuracy: 100
+  target: self
+  sureHit: false
+  effect:
+    - effect_skill_raise_atk_1_and_restore_30_rage_if_spa_raised
+- id: skill_diancifengbao
+  element: Electric
+  category: Special
+  power: 80
+  rage: 30
+  accuracy: 100
+  target: opponent
+  sureHit: false
+  effect:
+    - effect_skill_paralyze_if_positive_attacks_negative

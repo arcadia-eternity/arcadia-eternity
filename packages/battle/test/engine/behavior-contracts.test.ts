@@ -380,6 +380,11 @@ it('rejects unknown definitions, mismatched sources and unregistered native impl
   expect(() => normalizeBehaviorDefinitions([recovery(), recovery()])).toThrow(BehaviorCompilationError)
 })
 
+it('accepts a combined behavior catalog with more than 256 definitions', () => {
+  const definitions = Array.from({ length: 300 }, (_, index) => ({ ...recovery(), id: `pack/behavior-${index}` }))
+  expect(normalizeBehaviorDefinitions(definitions)).toEqual(definitions)
+})
+
 it('rejects native legacy aliases and attempts to widen the registered public contract', () => {
   const use = { useId: 'checked', definitionId: 'ugc/recovery', params: { amount: 10 } }
   expect(

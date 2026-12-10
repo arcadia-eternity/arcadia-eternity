@@ -1,0 +1,118 @@
+# yaml-language-server: $schema=../../../../../packages/schema/schema/species.schema.json
+- id: pet_yide
+  num: 375
+  element: Flying
+  baseStats:
+    hp: 91
+    atk: 120
+    def: 117
+    spa: 128
+    spd: 118
+    spe: 109
+  genderRatio:
+    - 3
+    - 7
+  heightRange:
+    - 20
+    - 25
+  weightRange:
+    - 22
+    - 27
+  learnable_skills:
+    - skill_id: skill_chongzhuang
+      level: 1
+      hidden: false
+    - skill_id: skill_zhongji
+      level: 5
+      hidden: false
+    - skill_id: skill_cifu
+      level: 10
+      hidden: false
+    - skill_id: skill_rimu
+      level: 14
+      hidden: false
+    - skill_id: skill_yuehuoshu
+      level: 19
+      hidden: false
+    - skill_id: skill_xingyuechengjie
+      level: 24
+      hidden: false
+  ability:
+    - mark_ability_riyue
+  emblem:
+    - mark_emblem_xingrun
+- id: pet_foluoyide
+  num: 376
+  element: Flying
+  baseStats:
+    hp: 181
+    atk: 165
+    def: 167
+    spa: 178
+    spd: 163
+    spe: 154
+  genderRatio:
+    - 3
+    - 7
+  heightRange:
+    - 71
+    - 76
+  weightRange:
+    - 60
+    - 65
+  learnable_skills:
+    - skill_id: skill_chongzhuang
+      level: 1
+      hidden: false
+    - skill_id: skill_zhongji
+      level: 5
+      hidden: false
+    - skill_id: skill_cifu
+      level: 10
+      hidden: false
+    - skill_id: skill_rimu
+      level: 14
+      hidden: false
+    - skill_id: skill_yuehuoshu
+      level: 19
+      hidden: false
+    - skill_id: skill_xingyuechengjie
+      level: 24
+      hidden: false
+    - skill_id: skill_xingyong
+      level: 29
+      hidden: false
+    - skill_id: skill_shurenchanrao
+      level: 34
+      hidden: false
+    - skill_id: skill_yuemushu
+      level: 39
+      hidden: false
+    - skill_id: skill_xingluozhan
+      level: 44
+      hidden: false
+    - skill_id: skill_aoshufengbao
+      level: 49
+      hidden: false
+    - skill_id: skill_yinxingzhan
+      level: 54
+      hidden: false
+    - skill_id: skill_riyuetonghui
+      level: 60
+      hidden: false
+    - skill_id: skill_ziranmianyi
+      level: 60
+      hidden: true
+    - skill_id: skill_aoshuxinghuo
+      level: 60
+      hidden: true
+    - skill_id: skill_yanyue
+      level: 60
+      hidden: true
+    - skill_id: skill_xingrunshu
+      level: 60
+      hidden: true
+  ability:
+    - mark_ability_riyue
+  emblem:
+    - mark_emblem_xingrun

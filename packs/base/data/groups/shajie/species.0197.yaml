@@ -1,0 +1,166 @@
+# yaml-language-server: $schema=../../../../../packages/schema/schema/species.schema.json
+- id: pet_shajie
+  num: 392
+  element: Dragon
+  baseStats:
+    hp: 83
+    atk: 115
+    def: 113
+    spa: 120
+    spd: 110
+    spe: 108
+  genderRatio:
+    - 0
+    - 10
+  heightRange:
+    - 20
+    - 25
+  weightRange:
+    - 13
+    - 18
+  learnable_skills:
+    - skill_id: skill_chongzhuang
+      level: 1
+      hidden: false
+    - skill_id: skill_nuzhua
+      level: 5
+      hidden: false
+    - skill_id: skill_shayan
+      level: 10
+      hidden: false
+    - skill_id: skill_lieyangsha
+      level: 14
+      hidden: false
+    - skill_id: skill_shazhishouhe
+      level: 21
+      hidden: false
+  ability:
+    - mark_ability_shabao
+  emblem:
+    - mark_emblem_shaying
+- id: pet_baojie
+  num: 393
+  element: Dragon
+  baseStats:
+    hp: 123
+    atk: 145
+    def: 138
+    spa: 150
+    spd: 135
+    spe: 133
+  genderRatio:
+    - 0
+    - 10
+  heightRange:
+    - 30
+    - 35
+  weightRange:
+    - 52
+    - 57
+  learnable_skills:
+    - skill_id: skill_chongzhuang
+      level: 1
+      hidden: false
+    - skill_id: skill_nuzhua
+      level: 5
+      hidden: false
+    - skill_id: skill_shayan
+      level: 10
+      hidden: false
+    - skill_id: skill_lieyangsha
+      level: 14
+      hidden: false
+    - skill_id: skill_shazhishouhe
+      level: 21
+      hidden: false
+    - skill_id: skill_zhixishabao
+      level: 26
+      hidden: false
+    - skill_id: skill_shazhishunxi
+      level: 31
+      hidden: false
+    - skill_id: skill_guanweixuexi
+      level: 36
+      hidden: false
+    - skill_id: skill_jinjunzhiqiang
+      level: 41
+      hidden: false
+  ability:
+    - mark_ability_shabao
+  emblem:
+    - mark_emblem_shaying
+- id: pet_baoshijie
+  num: 394
+  element: Dragon
+  baseStats:
+    hp: 183
+    atk: 175
+    def: 163
+    spa: 180
+    spd: 160
+    spe: 158
+  genderRatio:
+    - 0
+    - 10
+  heightRange:
+    - 80
+    - 85
+  weightRange:
+    - 91
+    - 96
+  learnable_skills:
+    - skill_id: skill_chongzhuang
+      level: 1
+      hidden: false
+    - skill_id: skill_nuzhua
+      level: 5
+      hidden: false
+    - skill_id: skill_shayan
+      level: 10
+      hidden: false
+    - skill_id: skill_lieyangsha
+      level: 14
+      hidden: false
+    - skill_id: skill_shazhishouhe
+      level: 21
+      hidden: false
+    - skill_id: skill_zhixishabao
+      level: 26
+      hidden: false
+    - skill_id: skill_shazhishunxi
+      level: 31
+      hidden: false
+    - skill_id: skill_guanweixuexi
+      level: 36
+      hidden: false
+    - skill_id: skill_jinjunzhiqiang
+      level: 41
+      hidden: false
+    - skill_id: skill_shazhici
+      level: 46
+      hidden: false
+    - skill_id: skill_shayinchuanji
+      level: 51
+      hidden: false
+    - skill_id: skill_jifengshaying
+      level: 56
+      hidden: false
+    - skill_id: skill_xingxiniweiliusha
+      level: 60
+      hidden: false
+    - skill_id: skill_shayinzhixi
+      level: 60
+      hidden: true
+    - skill_id: skill_guanweishanci
+      level: 60
+      hidden: true
+    - skill_id: skill_shayindexiezou
+      level: 60
+      hidden: true
+    - skill_id: skill_shayindeninu
+      level: 60
+      hidden: true
+  ability:
+    - mark_ability_shabao
+  emblem:
+    - mark_emblem_shaying

@@ -1,0 +1,166 @@
+# yaml-language-server: $schema=../../../../../packages/schema/schema/skill.schema.json
+- id: skill_huanji
+  element: Psychic
+  category: Special
+  power: 60
+  rage: 5
+  accuracy: 100
+  target: opponent
+  sureHit: false
+  effect:
+    - effect_skill_reduce_opponent_spd_1_stage_5_percent
+- id: skill_lengxue
+  element: Ice
+  category: Status
+  power: 0
+  rage: 10
+  accuracy: 100
+  target: self
+  sureHit: false
+  effect:
+    - effect_skill_raise_atk_1_stage
+- id: skill_cigubingya
+  element: Ice
+  category: Physical
+  power: 75
+  rage: 10
+  accuracy: 95
+  target: opponent
+  sureHit: false
+  effect:
+    - effect_skill_add_mark_target_cigubingya
+- id: skill_hanbingzhichu
+  element: Psychic
+  category: Special
+  power: 75
+  rage: 15
+  accuracy: 95
+  target: opponent
+  sureHit: false
+  effect:
+    - effect_skill_add_power_50_if_target_has_cigubingya
+- id: skill_ruihuabingjing
+  element: Ice
+  category: Status
+  power: 0
+  rage: 10
+  accuracy: 100
+  target: self
+  sureHit: false
+  effect:
+    - effect_skill_raise_spa_1_stage
+    - effect_skill_raise_atk_1_stage_if_opponent_has_cigubingya
+- id: skill_hanbingfanji
+  element: Ice
+  category: Physical
+  power: 85
+  rage: 15
+  accuracy: 95
+  target: opponent
+  sureHit: false
+  effect:
+    - effect_skill_sure_hit_if_after_opponent_skill
+    - effect_skill_add_power_40_if_last
+- id: skill_zhimingchanrao
+  element: Psychic
+  category: Special
+  power: 85
+  rage: 15
+  accuracy: 95
+  target: opponent
+  sureHit: false
+  effect:
+    - effect_skill_lower_target_spe_1_stage_on_critical_hit
+- id: skill_binglingjing
+  element: Ice
+  category: Status
+  power: 0
+  rage: 25
+  accuracy: 100
+  target: self
+  sureHit: false
+  effect:
+    - effect_skill_heal_self_quarter
+    - effect_skill_add_mark_self_binglingjing
+- id: skill_qiannianbingjing
+  element: Ice
+  category: Physical
+  power: 90
+  rage: 20
+  accuracy: 95
+  target: opponent
+  sureHit: false
+  effect:
+    - effect_skill_freeze_target_30_percent_if_has_cigubingya
+- id: skill_binglingzhici
+  element: Psychic
+  category: Special
+  power: 95
+  rage: 20
+  accuracy: 95
+  target: opponent
+  sureHit: false
+  effect:
+    - effect_skill_add_crit_rate_25_if_target_frostbitten_or_frozen
+- id: skill_hanbinghuti
+  element: Ice
+  category: Status
+  power: 0
+  rage: 20
+  accuracy: 100
+  target: self
+  sureHit: false
+  effect:
+    - effect_skill_clear_status
+    - effect_skill_add_mark_mianyiyichang
+- id: skill_qianshemeiyingzhao
+  element: Ice
+  category: Climax
+  power: 170
+  rage: 100
+  accuracy: 100
+  target: opponent
+  sureHit: true
+  effect:
+    - effect_skill_frostbite_fire_fighting_dragon_or_elfking_target
+- id: skill_zhimingsheying
+  element: Ice
+  category: Physical
+  power: 100
+  rage: 30
+  accuracy: 95
+  target: opponent
+  sureHit: false
+  effect:
+    - effect_skill_sure_crit_if_target_hp_below_100
+- id: skill_hanbingtuibian
+  element: Psychic
+  category: Special
+  power: 105
+  rage: 30
+  accuracy: 95
+  target: opponent
+  sureHit: false
+  effect:
+    - effect_skill_clear_self_negative_stage
+- id: skill_binglingjia
+  element: Ice
+  category: Status
+  power: 0
+  rage: 20
+  accuracy: 100
+  target: self
+  sureHit: false
+  effect:
+    - effect_skill_raise_def_and_spd_1_stage
+- id: skill_hanbinglizhua
+  element: Normal
+  category: Physical
+  power: 75
+  rage: 15
+  accuracy: 100
+  target: opponent
+  sureHit: false
+  priority: 1
+  effect:
+    - effect_skill_raise_spd_1_stage

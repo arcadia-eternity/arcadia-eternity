@@ -1,0 +1,56 @@
+# yaml-language-server: $schema=../../../../../packages/schema/schema/mark.schema.json
+- id: mark_qingtang
+  config:
+    persistent: true
+    stackable: false
+    keepOnSwitchOut: true
+    mutexGroup: gulu-broth
+  effect:
+    - effect_mark_replace_qingtang_with_mala_after_spicy_skill
+- id: mark_mala
+  config:
+    persistent: true
+    stackable: false
+    keepOnSwitchOut: true
+    mutexGroup: gulu-broth
+- id: mark_dahuandan
+  config:
+    persistent: true
+    stackable: false
+    keepOnSwitchOut: true
+- id: mark_tangshang
+  config:
+    persistent: false
+    stackable: true
+    stackStrategy: refresh
+    destroyable: true
+    duration: 3
+    keepOnSwitchOut: false
+    durationClock:
+      kind: globalRound
+  tags:
+    - status
+  effect:
+    - effect_mark_lose_13_percent_max_hp_after_special_attack
+- id: mark_ability_mala
+  config:
+    persistent: true
+    stackable: false
+    stackStrategy: extend
+    destroyable: false
+    keepOnSwitchOut: true
+  tags:
+    - ability
+  effect:
+    - effect_ability_heal_55_on_defeat_with_mala_doubled_by_dahuandan
+- id: mark_emblem_qingtang
+  config:
+    persistent: true
+    stackable: false
+    stackStrategy: extend
+    destroyable: true
+    keepOnSwitchOut: true
+  tags:
+    - emblem
+  effect:
+    - effect_emblem_damage_killer_55_with_qingtang_doubled_by_dahuandan

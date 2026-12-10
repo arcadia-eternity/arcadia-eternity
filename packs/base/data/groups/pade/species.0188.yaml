@@ -1,0 +1,118 @@
+# yaml-language-server: $schema=../../../../../packages/schema/schema/species.schema.json
+- id: pet_pade
+  num: 373
+  element: Fighting
+  baseStats:
+    hp: 90
+    atk: 118
+    spa: 128
+    def: 120
+    spd: 120
+    spe: 110
+  genderRatio:
+    - 3
+    - 7
+  heightRange:
+    - 20
+    - 25
+  weightRange:
+    - 22
+    - 27
+  learnable_skills:
+    - skill_id: skill_chongzhuang
+      level: 1
+      hidden: false
+    - skill_id: skill_zhongji
+      level: 5
+      hidden: false
+    - skill_id: skill_kuangben
+      level: 10
+      hidden: false
+    - skill_id: skill_fengkuangzhuiji
+      level: 14
+      hidden: false
+    - skill_id: skill_jingzhunsiyao
+      level: 19
+      hidden: false
+    - skill_id: skill_huawenweizhuang
+      level: 24
+      hidden: false
+  ability:
+    - mark_ability_shaqi
+  emblem:
+    - mark_emblem_zhuipo
+- id: pet_leiaopade
+  num: 374
+  element: Fighting
+  baseStats:
+    hp: 180
+    atk: 168
+    spa: 178
+    def: 165
+    spd: 165
+    spe: 161
+  genderRatio:
+    - 3
+    - 7
+  heightRange:
+    - 71
+    - 76
+  weightRange:
+    - 60
+    - 65
+  learnable_skills:
+    - skill_id: skill_chongzhuang
+      level: 1
+      hidden: false
+    - skill_id: skill_zhongji
+      level: 5
+      hidden: false
+    - skill_id: skill_kuangben
+      level: 10
+      hidden: false
+    - skill_id: skill_fengkuangzhuiji
+      level: 14
+      hidden: false
+    - skill_id: skill_jingzhunsiyao
+      level: 19
+      hidden: false
+    - skill_id: skill_huawenweizhuang
+      level: 24
+      hidden: false
+    - skill_id: skill_weisheshaqi
+      level: 29
+      hidden: false
+    - skill_id: skill_minjieceji
+      level: 34
+      hidden: false
+    - skill_id: skill_shaqinvexi
+      level: 39
+      hidden: false
+    - skill_id: skill_jiyingxunji
+      level: 44
+      hidden: false
+    - skill_id: skill_jiyingzhao
+      level: 49
+      hidden: false
+    - skill_id: skill_jikui
+      level: 54
+      hidden: false
+    - skill_id: skill_baofengjiyingzhao
+      level: 60
+      hidden: false
+    - skill_id: skill_douzhanzhili
+      level: 60
+      hidden: true
+    - skill_id: skill_douzhanzhiyi
+      level: 60
+      hidden: true
+    - skill_id: skill_douzhanzhinu
+      level: 60
+      hidden: true
+    - skill_id: skill_shayibaofa
+      level: 60
+      hidden: true
+  ability:
+    - mark_ability_shaqi
+  emblem:
+    - mark_emblem_zhuipo

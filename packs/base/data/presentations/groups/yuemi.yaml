@@ -1,0 +1,146 @@
+# yaml-language-server: $schema=../../../../../packages/schema/schema/presentation.schema.json
+- id: species.pet_yuemi
+  target:
+    kind: species
+    id: pet_yuemi
+  icon: icon:pet_yuemi
+  portrait: portrait:pet_yuemi
+  cry: petSound:num:420
+  battle:
+    renderer: seer2-swf
+    source: swf:pet_yuemi
+    fallback: portrait:pet_yuemi
+  skills:
+    skill_chongzhuang:
+      sfx: skillSound:12_1_003
+      vfx: skillVfx:01_1_002
+    skill_fuchong:
+      sfx: skillSound:12_1_002
+      vfx: skillVfx:01_1_002
+- id: species.pet_yuemiya
+  target:
+    kind: species
+    id: pet_yuemiya
+  icon: icon:pet_yuemiya
+  portrait: portrait:pet_yuemiya
+  cry: petSound:num:421
+  battle:
+    renderer: seer2-swf
+    source: swf:pet_yuemiya
+    fallback: portrait:pet_yuemiya
+  skills:
+    skill_chongzhuang:
+      sfx: skillSound:12_1_003
+      vfx: skillVfx:01_1_002
+    skill_fuchong:
+      sfx: skillSound:12_1_002
+      vfx: skillVfx:01_1_002
+- id: skills.skill_guangqi
+  target:
+    kind: skills
+    id: skill_guangqi
+  vfx: skillVfx:12_3_008
+- id: skills.skill_yueseyinji
+  target:
+    kind: skills
+    id: skill_yueseyinji
+  sfx: skillSound:12_3_002
+  vfx: skillVfx:12_2_009
+- id: skills.skill_guangzhizuji
+  target:
+    kind: skills
+    id: skill_guangzhizuji
+  sfx: skillSound:12_3_001
+  vfx: skillVfx:12_2_009
+- id: skills.skill_guangzhiyinxiang
+  target:
+    kind: skills
+    id: skill_guangzhiyinxiang
+  sfx: skillSound:12_3_002
+  vfx: skillVfx:12_2_009
+- id: skills.skill_guangyingmoshu
+  target:
+    kind: skills
+    id: skill_guangyingmoshu
+  sfx: skillSound:12_2_001
+  vfx: skillVfx:12_2_009
+- id: skills.skill_shunguangyaoban
+  target:
+    kind: skills
+    id: skill_shunguangyaoban
+  sfx: skillSound:12_2_001
+  vfx: skillVfx:12_2_009
+- id: skills.skill_jiguangshanying
+  target:
+    kind: skills
+    id: skill_jiguangshanying
+  sfx: skillSound:12_3_002
+  vfx: skillVfx:12_3_008
+- id: skills.skill_guangbochong
+  target:
+    kind: skills
+    id: skill_guangbochong
+  sfx: skillSound:12_2_002
+  vfx: skillVfx:12_2_009
+- id: skills.skill_yonghengjinian
+  target:
+    kind: skills
+    id: skill_yonghengjinian
+  sfx: skillSound:12_1_002
+  vfx: skillVfx:12_1_010
+- id: skills.skill_guangshunbo
+  target:
+    kind: skills
+    id: skill_guangshunbo
+  sfx: skillSound:12_2_003
+  vfx: skillVfx:12_2_009
+- id: skills.skill_shiguangyongheng
+  target:
+    kind: skills
+    id: skill_shiguangyongheng
+  sfx: skillSound:12952
+  vfx: skillVfx:12_3_001
+- id: skills.skill_shiguangchendian
+  target:
+    kind: skills
+    id: skill_shiguangchendian
+  sfx: skillSound:12_3_002
+  vfx: skillVfx:12_3_008
+- id: skills.skill_yinjiguangbo
+  target:
+    kind: skills
+    id: skill_yinjiguangbo
+  sfx: skillSound:12_1_003
+  vfx: skillVfx:12_1_010
+- id: skills.skill_shiguangfeishi
+  target:
+    kind: skills
+    id: skill_shiguangfeishi
+  sfx: skillSound:12_2_001
+  vfx: skillVfx:12_2_009
+- id: skills.skill_niguang
+  target:
+    kind: skills
+    id: skill_niguang
+  sfx: skillSound:12_2_003
+  vfx: skillVfx:12_2_009
+- id: marks.mark_yueseyinji
+  target:
+    kind: marks
+    id: mark_yueseyinji
+  icon: mark:mark_yueseyinji
+- id: marks.mark_jinian
+  target:
+    kind: marks
+    id: mark_jinian
+  icon: mark:mark_jinian
+- id: marks.mark_ability_jinian
+  target:
+    kind: marks
+    id: mark_ability_jinian
+  icon: mark:default-ability
+- id: marks.mark_emblem_yinhen
+  target:
+    kind: marks
+    id: mark_emblem_yinhen
+  icon: mark:default-emblem

@@ -1,0 +1,118 @@
+# yaml-language-server: $schema=../../../../../packages/schema/schema/species.schema.json
+- id: pet_nana
+  num: 354
+  element: Ice
+  baseStats:
+    hp: 90
+    atk: 126
+    spa: 127
+    def: 119
+    spd: 115
+    spe: 113
+  genderRatio:
+    - 10
+    - 0
+  heightRange:
+    - 15
+    - 20
+  weightRange:
+    - 10
+    - 15
+  learnable_skills:
+    - skill_id: skill_zhuangji
+      level: 1
+      hidden: false
+    - skill_id: skill_huanji
+      level: 5
+      hidden: false
+    - skill_id: skill_lengxue
+      level: 10
+      hidden: false
+    - skill_id: skill_cigubingya
+      level: 14
+      hidden: false
+    - skill_id: skill_hanbingzhichu
+      level: 19
+      hidden: false
+    - skill_id: skill_ruihuabingjing
+      level: 24
+      hidden: false
+  ability:
+    - mark_ability_huanhua
+  emblem:
+    - mark_emblem_tuibian
+- id: pet_lifunajia
+  num: 355
+  element: Ice
+  baseStats:
+    hp: 180
+    atk: 176
+    spa: 177
+    def: 164
+    spd: 160
+    spe: 163
+  genderRatio:
+    - 10
+    - 0
+  heightRange:
+    - 83
+    - 88
+  weightRange:
+    - 71
+    - 76
+  learnable_skills:
+    - skill_id: skill_zhuangji
+      level: 1
+      hidden: false
+    - skill_id: skill_huanji
+      level: 5
+      hidden: false
+    - skill_id: skill_lengxue
+      level: 10
+      hidden: false
+    - skill_id: skill_cigubingya
+      level: 14
+      hidden: false
+    - skill_id: skill_hanbingzhichu
+      level: 19
+      hidden: false
+    - skill_id: skill_ruihuabingjing
+      level: 24
+      hidden: false
+    - skill_id: skill_hanbingfanji
+      level: 29
+      hidden: false
+    - skill_id: skill_zhimingchanrao
+      level: 34
+      hidden: false
+    - skill_id: skill_binglingjing
+      level: 39
+      hidden: false
+    - skill_id: skill_qiannianbingjing
+      level: 44
+      hidden: false
+    - skill_id: skill_binglingzhici
+      level: 49
+      hidden: false
+    - skill_id: skill_hanbinghuti
+      level: 54
+      hidden: false
+    - skill_id: skill_qianshemeiyingzhao
+      level: 60
+      hidden: false
+    - skill_id: skill_zhimingsheying
+      level: 60
+      hidden: true
+    - skill_id: skill_hanbingtuibian
+      level: 60
+      hidden: true
+    - skill_id: skill_binglingjia
+      level: 60
+      hidden: true
+    - skill_id: skill_hanbinglizhua
+      level: 60
+      hidden: true
+  ability:
+    - mark_ability_huanhua
+  emblem:
+    - mark_emblem_tuibian

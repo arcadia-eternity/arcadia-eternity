@@ -1,0 +1,78 @@
+# yaml-language-server: $schema=../../../../../packages/schema/schema/mark.schema.json
+- id: mark_xingban
+  config:
+    duration: -1
+    persistent: true
+    stackable: true
+    stackStrategy: stack
+    maxStacks: 7
+    defaultStacks: 1
+    keepOnSwitchOut: true
+  effect:
+    - effect_mark_gain_xingban_at_turn_end_and_when_switching
+- id: mark_xingyaoshanguang
+  config:
+    duration: 3
+    persistent: false
+    stackable: false
+    stackStrategy: refresh
+    maxStacks: 1
+    defaultStacks: 1
+    keepOnSwitchOut: false
+    durationClock:
+      kind: globalRound
+  effect:
+    - effect_mark_heal_twelfth_hp_or_eighth_at_3_xingban
+- id: mark_xingyaolaixi
+  config:
+    duration: 3
+    persistent: false
+    stackable: false
+    stackStrategy: refresh
+    maxStacks: 1
+    defaultStacks: 1
+    keepOnSwitchOut: true
+    durationClock:
+      kind: globalRound
+  effect:
+    - effect_mark_raise_special_defense_by_105
+    - effect_mark_remove_timed_mark_on_owner_switch_out
+- id: mark_zaishengfusu
+  config:
+    duration: -1
+    persistent: true
+    stackable: false
+    stackStrategy: refresh
+    maxStacks: 1
+    defaultStacks: 1
+    keepOnSwitchOut: true
+  effect:
+    - effect_mark_heal_quarter_hp_and_consume_on_next_entry
+- id: mark_ability_xingnian
+  config:
+    duration: -1
+    persistent: true
+    stackable: false
+    stackStrategy: refresh
+    maxStacks: 1
+    defaultStacks: 1
+    keepOnSwitchOut: true
+    destroyable: false
+  effect:
+    - effect_ability_heal_quarter_hp_when_xingban_reaches_7
+  tags:
+    - ability
+- id: mark_emblem_xingban
+  config:
+    duration: -1
+    persistent: true
+    stackable: false
+    stackStrategy: refresh
+    maxStacks: 1
+    defaultStacks: 1
+    keepOnSwitchOut: true
+    destroyable: true
+  effect:
+    - effect_emblem_keep_xingyaolaixi_until_battle_end
+  tags:
+    - emblem

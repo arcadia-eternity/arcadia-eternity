@@ -1,0 +1,83 @@
+# yaml-language-server: $schema=../../../../../packages/schema/schema/mark.schema.json
+- id: mark_shunbu
+  config:
+    persistent: true
+    stackable: false
+    stackStrategy: refresh
+    destroyable: true
+    keepOnSwitchOut: false
+    maxStacks: 1
+    duration: -1
+  effect:
+    - effect_mark_add_two_priority_to_next_skill
+    - effect_mark_spend_next_skill_priority_after_use
+- id: mark_sishenbiaoji
+  config:
+    persistent: false
+    stackable: true
+    stackStrategy: max
+    destroyable: true
+    keepOnSwitchOut: true
+    maxStacks: 1
+    duration: 3
+  effect:
+    - effect_mark_increase_shadow_strike_damage_taken_50_percent
+- id: mark_tiansuozhanyue
+  config:
+    persistent: true
+    stackable: false
+    stackStrategy: refresh
+    destroyable: true
+    keepOnSwitchOut: true
+    maxStacks: 1
+    duration: -1
+  effect:
+    - effect_mark_increase_five_stats_by_35
+- id: mark_tisu
+  config:
+    persistent: false
+    stackable: true
+    stackStrategy: max
+    destroyable: true
+    keepOnSwitchOut: false
+    maxStacks: 999
+    duration: 1
+  effect:
+    - effect_mark_increase_speed_by_stack
+- id: mark_ability_lianzhan
+  config:
+    persistent: true
+    stackable: false
+    stackStrategy: refresh
+    destroyable: false
+    keepOnSwitchOut: true
+    maxStacks: 1
+    duration: -1
+  effect:
+    - effect_ability_preserve_next_skill_priority_on_defeat
+  tags:
+    - ability
+- id: mark_emblem_yongxu
+  config:
+    persistent: true
+    stackable: false
+    stackStrategy: refresh
+    destroyable: true
+    keepOnSwitchOut: true
+    maxStacks: 1
+    duration: -1
+  effect:
+    - effect_emblem_extend_death_mark_until_battle_end
+  tags:
+    - emblem
+- id: mark_mingzhongtisheng_5_rounds
+  effect:
+    - effect_mark_increase_accuracy_stack
+  config:
+    duration: 5
+    persistent: false
+    stackable: true
+    stackStrategy: max
+    maxStacks: 100
+    keepOnSwitchOut: true
+    destroyable: true

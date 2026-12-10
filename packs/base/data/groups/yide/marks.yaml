@@ -1,0 +1,51 @@
+# yaml-language-server: $schema=../../../../../packages/schema/schema/mark.schema.json
+- id: mark_rishi
+  config:
+    persistent: true
+    stackable: false
+    stackStrategy: refresh
+    destroyable: true
+    keepOnSwitchOut: true
+- id: mark_yueshi
+  config:
+    persistent: true
+    stackable: false
+    stackStrategy: refresh
+    destroyable: true
+    keepOnSwitchOut: true
+- id: mark_xingyong
+  config:
+    persistent: false
+    stackable: true
+    stackStrategy: refresh
+    destroyable: true
+    keepOnSwitchOut: false
+    durationClock:
+      kind: globalRound
+      start: nextRound
+    duration: 1
+  effect:
+    - effect_mark_reduce_incoming_damage_35_percent_next_round
+- id: mark_ability_riyue
+  config:
+    persistent: true
+    stackable: false
+    stackStrategy: refresh
+    destroyable: false
+    keepOnSwitchOut: true
+  effect:
+    - effect_ability_grant_solar_eclipse_on_first_entry
+    - effect_ability_select_eclipse_by_round_damage_balance
+  tags:
+    - ability
+- id: mark_emblem_xingrun
+  config:
+    persistent: true
+    stackable: false
+    stackStrategy: refresh
+    destroyable: true
+    keepOnSwitchOut: true
+  effect:
+    - effect_emblem_reduce_xingrunshu_rage_cost_5
+  tags:
+    - emblem

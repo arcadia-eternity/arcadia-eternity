@@ -1,0 +1,175 @@
+# yaml-language-server: $schema=../../../../../packages/schema/schema/skill.schema.json
+# @metaType skill
+# @version 1.0.0
+- id: skill_yinlibo
+  element: Psychic
+  category: Special
+  power: 60
+  rage: 15
+  accuracy: 100
+  target: opponent
+  sureHit: false
+  effect:
+    - effect_skill_reduce_opponent_def_1_stage_5_percent
+- id: skill_ningjubo
+  element: Psychic
+  category: Status
+  power: 0
+  rage: 20
+  accuracy: 100
+  target: self
+  sureHit: false
+  effect:
+    - effect_skill_raise_spa_1_stage
+- id: skill_erweikongzhi
+  element: Psychic
+  category: Status
+  power: 0
+  rage: 20
+  accuracy: 100
+  target: opponent
+  sureHit: false
+  tags:
+    - dimension_2
+  effect:
+    - effect_skill_clear_two_random_positive_opponent_stages
+- id: skill_sanweiqielie
+  element: Psychic
+  category: Special
+  power: 75
+  rage: 15
+  accuracy: 95
+  target: opponent
+  sureHit: false
+  tags:
+    - dimension_3
+  effect:
+    - effect_skill_apply_strong_bleed
+- id: skill_siweichuanji
+  element: Psychic
+  category: Physical
+  power: 85
+  rage: 20
+  accuracy: 95
+  target: opponent
+  sureHit: false
+  tags:
+    - dimension_4
+  effect:
+    - effect_skill_apply_heal_block_4_turns
+- id: skill_liuweicaokong
+  element: Psychic
+  category: Status
+  power: 0
+  rage: 25
+  accuracy: 95
+  target: opponent
+  sureHit: false
+  tags:
+    - dimension_6
+  effect:
+    - effect_skill_record_consecutive_attempts
+    - effect_skill_confuse_30_percent_or_60_percent_on_repeat
+- id: skill_jiuweichaodu
+  element: Psychic
+  category: Special
+  power: 30
+  rage: 30
+  accuracy: 100
+  target: opponent
+  sureHit: false
+  tags:
+    - dimension_9
+  effect:
+    - effect_skill_set_hits_from_both_pets_absolute_stat_stages
+- id: skill_yiweichuanci
+  element: Psychic
+  category: Special
+  power: 55
+  rage: 20
+  accuracy: 100
+  target: opponent
+  sureHit: true
+  priority: 1
+  tags:
+    - dimension_1
+- id: skill_lingweidasan
+  element: Psychic
+  category: Status
+  power: 0
+  rage: 25
+  accuracy: 100
+  target: self
+  sureHit: false
+  tags:
+    - dimension_0
+  effect:
+    - effect_skill_gain_two_damage_blocks_at_30_percent
+- id: skill_jiasuzixuan
+  element: Psychic
+  category: Physical
+  power: 95
+  rage: 20
+  accuracy: 95
+  target: opponent
+  sureHit: false
+  effect:
+    - effect_skill_raise_spe_1_stage_35_percent
+- id: skill_liangzibaozha
+  element: Psychic
+  category: Special
+  power: 100
+  rage: 20
+  accuracy: 100
+  target: opponent
+  sureHit: true
+- id: skill_yiweidabaofa
+  element: Psychic
+  category: Climax
+  power: 165
+  rage: 100
+  accuracy: 100
+  target: opponent
+  sureHit: true
+  effect:
+    - effect_skill_apply_confusion_5_percent
+- id: skill_nianlizhendong
+  element: Normal
+  category: Special
+  power: 115
+  rage: 30
+  accuracy: 95
+  target: opponent
+  sureHit: false
+  effect:
+    - effect_skill_clear_status
+- id: skill_hundun
+  element: Psychic
+  category: Status
+  power: 0
+  rage: 25
+  accuracy: 100
+  target: opponent
+  sureHit: false
+  effect:
+    - effect_skill_reduce_opponent_atk_and_spd_1_stage
+- id: skill_zixuanzhiguang
+  element: Psychic
+  category: Physical
+  power: 95
+  rage: 20
+  accuracy: 95
+  target: opponent
+  sureHit: false
+  effect:
+    - effect_skill_raise_spa_1_stage_based_on_rage
+- id: skill_yinzibaozha
+  element: Psychic
+  category: Status
+  power: 0
+  rage: 15
+  accuracy: 100
+  target: self
+  sureHit: false
+  effect:
+    - effect_skill_raise_random_stage_spend_40_rage_for_extra_stage

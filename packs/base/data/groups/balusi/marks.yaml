@@ -1,0 +1,45 @@
+- id: mark_daocao
+  config:
+    persistent: true
+    maxStacks: 10
+    defaultStacks: 1
+    stackable: true
+    stackStrategy: stack
+    keepOnSwitchOut: false
+  effect:
+    - effect_mark_consume_1_stack_at_active_turn_end
+- id: mark_hushendaocao
+  config:
+    durationClock:
+      kind: globalRound
+      start: nextRound
+    duration: 1
+    stackable: true
+    stackStrategy: refresh
+    keepOnSwitchOut: false
+    maxStacks: 1
+    persistent: false
+  effect:
+    - effect_mark_reduce_incoming_attack_damage_30_percent_next_round
+- id: mark_ability_wudun
+  tags:
+    - ability
+  config:
+    persistent: true
+    stackable: false
+    stackStrategy: extend
+    destroyable: false
+    keepOnSwitchOut: true
+  effect:
+    - effect_ability_reduce_incoming_physical_damage_20_percent_if_straw_above_5
+- id: mark_emblem_tedun
+  tags:
+    - emblem
+  config:
+    persistent: true
+    stackable: false
+    stackStrategy: extend
+    destroyable: true
+    keepOnSwitchOut: true
+  effect:
+    - effect_emblem_reduce_incoming_special_damage_20_percent_if_straw_below_5

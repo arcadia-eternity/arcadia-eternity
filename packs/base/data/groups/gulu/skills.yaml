@@ -1,0 +1,151 @@
+# yaml-language-server: $schema=../../../../../packages/schema/schema/skill.schema.json
+- id: skill_reqi
+  element: Fire
+  category: Status
+  power: 0
+  rage: 10
+  accuracy: 100
+  target: self
+  effect:
+    - effect_skill_raise_spa_1_stage
+- id: skill_qingtanghuoguo
+  element: Fire
+  category: Special
+  power: 65
+  rage: 20
+  accuracy: 95
+  target: opponent
+  effect:
+    - effect_skill_add_mark_self_qingtang
+- id: skill_gaowenzhengqi
+  element: Fire
+  category: Physical
+  power: 75
+  rage: 15
+  accuracy: 95
+  target: opponent
+  effect:
+    - effect_skill_add_mark_tangshang_if_owner_has_qingtang
+- id: skill_malatang
+  element: Fire
+  category: Special
+  power: 80
+  rage: 15
+  accuracy: 95
+  target: opponent
+  tags:
+    - spicy
+  effect:
+    - effect_skill_restore_20_rage_if_owner_has_qingtang
+- id: skill_mianyilajiao
+  element: Fire
+  category: Status
+  power: 0
+  rage: 15
+  accuracy: 100
+  target: self
+  tags:
+    - spicy
+  effect:
+    - effect_skill_add_mark_mianyibuliang
+- id: skill_zhuoretanhuo
+  element: Fire
+  category: Special
+  power: 85
+  rage: 20
+  accuracy: 95
+  target: opponent
+  effect:
+    - effect_skill_add_mark_shaoshang_if_owner_has_mala
+- id: skill_guntanggaotang
+  element: Fire
+  category: Special
+  power: 90
+  rage: 20
+  accuracy: 95
+  target: opponent
+  effect:
+    - effect_skill_add_35_damage_if_target_has_tangshang
+- id: skill_lajiaoyou
+  element: Fire
+  category: Special
+  power: 80
+  rage: 15
+  accuracy: 100
+  target: opponent
+  tags:
+    - spicy
+  effect:
+    - effect_skill_add_40_damage_if_owner_has_qingtang
+- id: skill_laxuanfeng
+  element: Normal
+  category: Physical
+  power: 95
+  rage: 20
+  accuracy: 100
+  target: opponent
+  sureHit: true
+  tags:
+    - spicy
+- id: skill_lajiaojiang
+  element: Fire
+  category: Special
+  power: 90
+  rage: 20
+  accuracy: 100
+  target: opponent
+  tags:
+    - spicy
+  effect:
+    - effect_skill_add_45_power_if_target_has_shaoshang
+- id: skill_malafengbao
+  element: Fire
+  category: Climax
+  power: 165
+  rage: 100
+  accuracy: 100
+  target: opponent
+  sureHit: true
+  tags:
+    - spicy
+  effect:
+    - effect_skill_raise_spa_1_stage_20_percent
+- id: skill_relazhengqi
+  element: Fire
+  category: Physical
+  power: 75
+  rage: 15
+  accuracy: 95
+  target: opponent
+  tags:
+    - spicy
+  effect:
+    - effect_skill_raise_priority_1_if_owner_has_mala
+- id: skill_baozougaotang
+  element: Fire
+  category: Status
+  power: 0
+  rage: 20
+  accuracy: 100
+  target: self
+  effect:
+    - effect_skill_raise_atk_spa_1_stage
+- id: skill_huolagaotang
+  element: Fire
+  category: Special
+  power: 95
+  rage: 20
+  accuracy: 95
+  target: opponent
+  ignoreShield: true
+  tags:
+    - spicy
+- id: skill_zibudahuandan
+  element: Fire
+  category: Status
+  power: 0
+  rage: 20
+  accuracy: 100
+  target: self
+  effect:
+    - effect_skill_add_mark_self_dahuandan

@@ -1,0 +1,118 @@
+# yaml-language-server: $schema=../../../../../packages/schema/schema/species.schema.json
+- id: pet_xingxiaopiao
+  num: 413
+  element: Bug
+  baseStats:
+    hp: 94
+    atk: 121
+    def: 123
+    spa: 114
+    spd: 121
+    spe: 111
+  heightRange:
+    - 10
+    - 15
+  weightRange:
+    - 22
+    - 27
+  learnable_skills:
+    - skill_id: skill_chongzhuang
+      level: 1
+      hidden: false
+    - skill_id: skill_zhongji
+      level: 5
+      hidden: false
+    - skill_id: skill_chongjia
+      level: 10
+      hidden: false
+    - skill_id: skill_xingban
+      level: 15
+      hidden: false
+    - skill_id: skill_xingyaosiche
+      level: 20
+      hidden: false
+    - skill_id: skill_xingyaodue
+      level: 25
+      hidden: false
+  ability:
+    - mark_ability_xingnian
+  emblem:
+    - mark_emblem_xingban
+  genderRatio:
+    - 5
+    - 5
+- id: pet_qixingpiao
+  num: 414
+  element: Bug
+  baseStats:
+    hp: 184
+    atk: 166
+    def: 173
+    spa: 159
+    spd: 171
+    spe: 156
+  heightRange:
+    - 58
+    - 64
+  weightRange:
+    - 59
+    - 65
+  learnable_skills:
+    - skill_id: skill_chongzhuang
+      level: 1
+      hidden: false
+    - skill_id: skill_zhongji
+      level: 5
+      hidden: false
+    - skill_id: skill_chongjia
+      level: 10
+      hidden: false
+    - skill_id: skill_xingban
+      level: 15
+      hidden: false
+    - skill_id: skill_xingyaosiche
+      level: 20
+      hidden: false
+    - skill_id: skill_xingyaodue
+      level: 25
+      hidden: false
+    - skill_id: skill_xingyaoshanguang
+      level: 30
+      hidden: false
+    - skill_id: skill_xingyaotuci
+      level: 35
+      hidden: false
+    - skill_id: skill_xingyaolaixi
+      level: 40
+      hidden: false
+    - skill_id: skill_xingyaoyueji
+      level: 45
+      hidden: false
+    - skill_id: skill_qixinglianzhu
+      level: 50
+      hidden: false
+    - skill_id: skill_chongmian
+      level: 55
+      hidden: false
+    - skill_id: skill_xingguanglieposhan
+      level: 60
+      hidden: false
+    - skill_id: skill_xingnian
+      level: 60
+      hidden: true
+    - skill_id: skill_yaonian
+      level: 60
+      hidden: true
+    - skill_id: skill_zaishengfusu
+      level: 60
+      hidden: true
+    - skill_id: skill_xingshan
+      level: 60
+      hidden: true
+  ability:
+    - mark_ability_xingnian
+  emblem:
+    - mark_emblem_xingban
+  genderRatio:
+    - 5
+    - 5
