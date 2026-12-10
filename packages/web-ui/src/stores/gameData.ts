@@ -246,15 +246,8 @@ export const useGameDataStore = defineStore('gameData', {
 
   actions: {
     async refreshInstalledCatalog() {
-      const { content, defaultEnvironment, builtins, rules, environmentVersion, gameplayRevision } =
-        await readPreparedWebCatalog()
-      const catalog = this.buildDisplayCatalog(content, {
-        environmentId: defaultEnvironment,
-        environmentVersion,
-        rules,
-      })
-      this.defaultEnvironmentName = builtins?.find(item => item.id === defaultEnvironment)?.name ?? defaultEnvironment
-      this.defaultGameplayRevision = gameplayRevision
+      const { content } = await readPreparedWebCatalog()
+      const catalog = this.buildDisplayCatalog(content, {})
       const displaysForStore = displays.get(this)
       if (displaysForStore) {
         displaysForStore.base = catalog
@@ -438,16 +431,8 @@ export const useGameDataStore = defineStore('gameData', {
             return
           }
           if (hasPreparedWebEnvironment()) {
-            const {
-              content,
-              rules,
-              effectMarkRelations,
-              effectIds,
-              gameplayRevision,
-              environmentVersion,
-              builtins,
-              defaultEnvironment,
-            } = await readPreparedWebCatalog(forceReload)
+            const { content, rules, effectMarkRelations, effectIds, gameplayRevision, environmentVersion } =
+              await readPreparedWebCatalog(forceReload)
             if (!isCurrent()) return
             this.species = this.normalizeData(content.species.map(raw => parseWithErrors(SpeciesSchema, raw)))
             this.skills = this.normalizeData(content.skills.map(raw => parseWithErrors(SkillSchema, raw)))
@@ -457,10 +442,7 @@ export const useGameDataStore = defineStore('gameData', {
             this.enhancements = readEnhancementStages(content.enhancements)
             this.natures = readNatureCatalog(content.natures)
             this.rules = rules
-            this.environmentId = defaultEnvironment
             this.environmentVersion = environmentVersion
-            this.defaultEnvironmentName =
-              builtins?.find(doc => doc.id === defaultEnvironment)?.name ?? defaultEnvironment
             this.defaultGameplayRevision = gameplayRevision
             this.nativeEffectIds = [...(effectIds ?? content.effectIds ?? [])]
             this.effectMarkRelations = effectMarkRelations ?? content.effectMarkRelations ?? {}

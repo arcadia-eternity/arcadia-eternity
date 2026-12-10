@@ -13,7 +13,7 @@ import {
 } from './nativeBattleFactory'
 import type { SandboxEnvironment, WorkerBattleSystem } from '@arcadia-eternity/battle/sandbox'
 import { getBattleWorkers } from './sandboxBattleWorkers'
-import { readPreparedWebRuntime } from './preparedWebEnvironment'
+import { readExplicitWebRuntime } from './preparedWebEnvironment'
 import { acquireLocalContent } from './localContent'
 
 type SessionState = 'configuring' | 'starting' | 'routing' | 'active' | 'disposed'
@@ -90,7 +90,7 @@ export class LocalBattleSession {
     if (this.#preparedWorker?.status().state === 'preparing') return
     const { signal } = this.#configurationAbort
     signal.throwIfAborted()
-    const environment = this.#runtime ?? (await (this.#content?.readRuntime(signal) ?? readPreparedWebRuntime(signal)))
+    const environment = this.#runtime ?? (await (this.#content?.readRuntime(signal) ?? readExplicitWebRuntime(signal)))
     signal.throwIfAborted()
     this.#runtime = environment
     const worker = await getBattleWorkers().prepareEnvironment(

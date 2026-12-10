@@ -20,7 +20,7 @@ import {
   browserDirectPackages,
   type BrowserEnvironmentMaterial,
 } from '@/services/browserWorkshopLibrary'
-import { readBuiltinWebEnvironment, readPreparedWebCatalog } from '@/services/preparedWebEnvironment'
+import { readPreparedWebCatalog } from '@/services/preparedWebEnvironment'
 import type { EnvironmentLocation } from './environmentGroups'
 import { indexPackagePreviews, packagePreview } from './environmentPackagePreview'
 import EnvironmentReleaseUpdates, { type EnvironmentReleaseTarget } from './EnvironmentReleaseUpdates.vue'
@@ -30,7 +30,6 @@ const emit = defineEmits<{
   select: [id: string]
   busy: [value: boolean]
   catalog: [rows: EnvironmentLocation[]]
-  webUpdate: [available: boolean]
 }>()
 const heading = computed(() => (props.bundled ? '浏览器环境' : '公开环境'))
 type EnvironmentRow = Pick<
@@ -45,13 +44,19 @@ const environments = shallowRef<EnvironmentRow[]>([])
 const baseCatalog = shallowRef<Awaited<ReturnType<typeof readPreparedWebCatalog>>>()
 const baseInstallation = computed(() => {
   const base = baseCatalog.value
-  const preset = base?.builtins?.find(
-    entry =>
-      entry.material === 'environment' &&
-      entry.packages.length === 1 &&
-      entry.packages[0]?.name === '@arcadia-eternity/data-pack-base',
-  )
-  return preset && browserEditorSnapshot(preset, undefined, base?.content).installation
+  if (base?.packages?.length !== 1 || base.packages[0]?.name !== '@arcadia-eternity/data-pack-base') return
+  return browserEditorSnapshot(
+    {
+      id: 'workshop:base',
+      name: '基础内容包',
+      packages: base.packages,
+      environmentVersion: base.environmentVersion ?? base.gameplayRevision,
+      gameplayRevision: base.gameplayRevision,
+      direct: [],
+    },
+    undefined,
+    base.content,
+  ).installation
 })
 const selectedId = ref('')
 const logicalId = (row: EnvironmentRow) => row.environmentId ?? row.id
@@ -88,10 +93,11 @@ const previews = computed(() => indexPackagePreviews(content.value))
 const packages = computed(
   () => selected.value?.packages.map(pkg => ({ ...pkg, preview: packagePreview(previews.value, pkg) })) ?? [],
 )
+const workshopSource = createWorkshopSource()
 const releaseTargets = computed<EnvironmentReleaseTarget[]>(() =>
   environments.value.flatMap(row => {
     const entry = row.entry
-    if (!row.installedRevision || !entry || 'material' in entry) return []
+    if (!row.installedRevision || !entry) return []
     const packages = entry.environmentPackage ? [entry.environmentPackage] : browserDirectPackages(entry)
     return packages.map(pkg => ({
       id: entry.id,
@@ -125,9 +131,7 @@ watch(selected, async (environment, _, onCleanup) => {
       content.value = captured.material.content
       return
     }
-    const catalog = props.bundled
-      ? (await readBuiltinWebEnvironment(environment.id)).content
-      : await readServerEnvironmentContent(getBackendOrigin(), environment.id, fetch, signal)
+    const catalog = await readServerEnvironmentContent(getBackendOrigin(), environment.id, fetch, signal)
     if (!signal.aborted) content.value = catalog
   } catch {
     if (!signal.aborted) previewError.value = true
@@ -144,21 +148,17 @@ const entries = computed(() =>
     name: name(row),
     key: sourceKey(row),
     editable: !!row.installedRevision,
-    source: !props.bundled ? '服务器' : row.installedRevision ? '此浏览器' : '网页内置',
+    source: props.bundled ? '此浏览器' : '服务器',
   })),
 )
 watch(entries, rows => emit('catalog', rows), { immediate: true })
 let controller: AbortController | undefined
 let versions: string | undefined
-const checkVersions = useEnvironmentVersionCheck(
-  () =>
-    props.bundled
-      ? new URL(import.meta.env.BASE_URL + 'environment/versions.json', window.location.href).href
-      : getBackendOrigin() + environmentPaths.versions,
-  () => (props.installedOnly || loading.value ? undefined : (versions ?? (error.value ? '' : undefined))),
+useEnvironmentVersionCheck(
+  () => getBackendOrigin() + environmentPaths.versions,
+  () => (props.bundled || loading.value ? undefined : (versions ?? (error.value ? '' : undefined))),
   async changed => {
-    if (error.value || (!props.bundled && changed)) await refresh(true)
-    else if (props.bundled) emit('webUpdate', changed)
+    if (error.value || changed) await refresh(true)
   },
 )
 async function refresh(background = false) {
@@ -176,34 +176,21 @@ async function refresh(background = false) {
       ])
       if (workshop.status === 'rejected') throw workshop.reason
       if (catalog.status === 'rejected' && !workshop.value.length) throw catalog.reason
-      const builtin = catalog.status === 'fulfilled' ? catalog.value : undefined
-      if (!request.signal.aborted) baseCatalog.value = builtin
-      result = [
-        ...(builtin?.builtins ?? []).map(doc => ({
-          ...doc,
-          entry: doc,
-          environmentName: doc.name,
-          isDefault: doc.id === builtin?.defaultEnvironment,
-        })),
-        ...workshop.value.map(doc => ({
-          ...doc,
-          entry: doc,
-          environmentName: doc.name,
-          installedRevision: doc.editRevision ?? doc.environmentVersion,
-        })),
-      ]
+      if (!request.signal.aborted) baseCatalog.value = catalog.status === 'fulfilled' ? catalog.value : undefined
+      result = workshop.value.map(doc => ({
+        ...doc,
+        entry: doc,
+        environmentName: doc.name,
+        isDefault: doc.environmentPackage?.name === '@arcadia-eternity/environment-default',
+        installedRevision: doc.editRevision ?? doc.environmentVersion,
+      }))
     } else
       result = (await listServerEnvironments(getBackendOrigin(), fetch, request.signal)).map(row => ({
         ...row,
         installedRevision: undefined,
       }))
     if (!request.signal.aborted) {
-      versions =
-        props.bundled && baseCatalog.value?.shippedRevision
-          ? JSON.stringify([['release', baseCatalog.value.shippedRevision]])
-          : props.bundled && baseCatalog.value?.releaseRevision
-            ? JSON.stringify([['release', baseCatalog.value.releaseRevision]])
-            : JSON.stringify(result.filter(row => !row.installedRevision).map(row => [row.id, row.environmentVersion]))
+      if (!props.bundled) versions = JSON.stringify(result.map(row => [row.id, row.environmentVersion]))
       error.value = ''
       environments.value = result
     }
@@ -217,17 +204,13 @@ async function refresh(background = false) {
     }
   }
 }
-async function refreshManually() {
-  await refresh()
-  if (props.bundled && !controller?.signal.aborted) await checkVersions()
-}
 async function applyEnvironmentUpdate(
   target: EnvironmentReleaseTarget,
   version: string,
   registry: string,
   expectedSource: string,
 ) {
-  const result = await createWorkshopSource().install(
+  const result = await workshopSource.install(
     {
       action: 'install',
       registry,
@@ -238,14 +221,14 @@ async function applyEnvironmentUpdate(
     { id: target.id, name: target.name, revision: target.revision },
   )
   if (!('browserEnvironmentId' in result)) throw new Error('工坊未返回更新后的环境')
-  await refreshBrowser(result.browserEnvironmentId)
+  await refreshBrowser()
 }
 const contentUpdated = () => {
   if (props.bundled) void refresh(true)
 }
 onMounted(() => window.addEventListener('arcadia-web-content-updated', contentUpdated))
 onBeforeUnmount(() => window.removeEventListener('arcadia-web-content-updated', contentUpdated))
-onMounted(refreshManually)
+onMounted(() => void refresh())
 onBeforeUnmount(() => controller?.abort())
 </script>
 <template>
@@ -275,12 +258,11 @@ onBeforeUnmount(() => controller?.abort())
           ><EnvironmentReleaseUpdates
             v-if="releaseTargets.length"
             :targets="releaseTargets"
+            :source="workshopSource"
             :busy="busy || loading"
             :apply="applyEnvironmentUpdate"
             @busy="setBusy"
-          /><ElButton :disabled="busy" :loading="loading" :icon="Refresh" @click="refreshManually"
-            >刷新</ElButton
-          ></template
+          /><ElButton :disabled="busy" :loading="loading" :icon="Refresh" @click="refresh()">刷新</ElButton></template
         >
         <EnvironmentPackageList
           v-if="selected"
@@ -292,7 +274,7 @@ onBeforeUnmount(() => controller?.abort())
       </BrowserEnvironmentWorkspace>
       <EnvironmentPanel v-else :heading="heading">
         <template #tools>
-          <ElButton :loading="loading" :icon="Refresh" @click="refreshManually">刷新</ElButton>
+          <ElButton :loading="loading" :icon="Refresh" @click="refresh()">刷新</ElButton>
         </template>
         <ElSkeleton v-if="!initialized" :rows="6" animated :aria-label="'正在加载' + heading" />
         <ElAlert v-else-if="error" type="error" role="alert" :title="error" show-icon :closable="false" />

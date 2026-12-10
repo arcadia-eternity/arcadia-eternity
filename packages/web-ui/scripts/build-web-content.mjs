@@ -32,12 +32,7 @@ export async function buildWebContent(projectDirectory, root = basePackageRoot) 
     while (cleanup.length) await cleanup.pop()()
   }
   try {
-    const builtins = await exportMaterial(projectDirectory, [], 'environment')
-    const defaultId = builtins[0].id
-    const file = 'environment/catalog.json'
-    const catalog = JSON.parse(files.get(file))
-    files.set(file, JSON.stringify({ ...catalog, defaultEnvironment: defaultId, builtins }))
-    files.set('environment/versions.json', JSON.stringify(builtins.map(doc => [doc.id, doc.environmentVersion])))
+    await exportMaterial(projectDirectory)
     // Local client material, independent of the selected room and its gameplay revision.
     if (pkg.arcadiaSkins === 'skins.json') {
       const skins = parseSkinRelease(JSON.parse(await readFile(join(root, 'skins.json'), 'utf8')), pkg)
@@ -63,7 +58,7 @@ export async function buildWebContent(projectDirectory, root = basePackageRoot) 
     throw error
   }
 
-  async function exportMaterial(directory, definitions, material) {
+  async function exportMaterial(directory) {
     const prepared = await prepareNpmProject(
       directory,
       emptyNpmContentHost,
@@ -76,7 +71,8 @@ export async function buildWebContent(projectDirectory, root = basePackageRoot) 
     const content = buildDisplayCatalog(data, [], prepared.presentation, { includeRuleDetails: true })
     const resources = stageEnvironmentMedia(content, prepared.presentation, media)
     content.locales = buildDisplayLocales(prepared.presentation, {}, content)
-    if (!definitions.length) definitions = [await readInstalledEnvironmentDocument(directory, prepared.revision)]
+    const doc = await readInstalledEnvironmentDocument(directory, prepared.revision)
+    const project = { id: doc?.id ?? 'default', name: doc?.name ?? '网页默认环境' }
     const runtimeIdentity = {
       kind: 'native-v4',
       contentRevision: prepared.revision,
@@ -88,24 +84,14 @@ export async function buildWebContent(projectDirectory, root = basePackageRoot) 
       version,
       namespace: manifest?.namespace ?? (officialHost ? '' : undefined),
     }))
-    const entries = []
-    for (const doc of definitions) {
-      assertEnvironmentRequirements(doc?.requires)
-      const { rules } = prepareRulesForContent(doc?.rules, sandbox.data)
-      const revision = await gameplayRevision(runtimeIdentity, sandbox.revision, rules)
-      entries.push({
-        id: doc?.id ?? 'default',
-        name: doc?.name ?? '网页默认环境',
-        material,
-        packages,
-        rules,
-        gameplayRevision: revision,
-        environmentVersion: environmentVersion(revision, prepared.presentationRevision),
-      })
-    }
-    writeJson(material + '/catalog.json', {
-      packages: packages.map(({ name, version }) => ({ name, version })),
-      rules: entries[0].rules,
+    assertEnvironmentRequirements(doc?.requires)
+    const { rules } = prepareRulesForContent(doc?.rules, sandbox.data)
+    const revision = await gameplayRevision(runtimeIdentity, sandbox.revision, rules)
+    const fingerprint = environmentVersion(revision, prepared.presentationRevision)
+    writeJson('environment/catalog.json', {
+      project,
+      packages,
+      rules,
       content,
       resources,
       effectIds: prepared.authoring?.effectIds ?? [],
@@ -113,12 +99,11 @@ export async function buildWebContent(projectDirectory, root = basePackageRoot) 
       runtimeRevision: sandbox.revision,
       runtimeIdentity,
       presentationRevision: prepared.presentationRevision,
-      environmentVersion: entries[0].environmentVersion,
-      gameplayRevision: entries[0].gameplayRevision,
+      environmentVersion: fingerprint,
+      gameplayRevision: revision,
     })
-    writeJson(material + '/runtime.json', sandbox)
-    if (material === 'environment') writeDefaultPack(prepared, content, resources)
-    return entries
+    writeJson('environment/runtime.json', sandbox)
+    writeDefaultPack(prepared, content, resources)
   }
   function writeDefaultPack(prepared, content, resources) {
     const { locales, pack } = metadata

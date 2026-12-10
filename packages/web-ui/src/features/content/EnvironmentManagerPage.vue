@@ -2,7 +2,7 @@
 import { Grid } from '@element-plus/icons-vue'
 import EnvironmentMediaCache from './EnvironmentMediaCache.vue'
 import EnvironmentLayout from './EnvironmentLayout.vue'
-import { ElButton, ElIcon } from 'element-plus'
+import { ElIcon } from 'element-plus'
 import { computed, ref, watch, onMounted, onBeforeUnmount } from 'vue'
 import { useRoute, onBeforeRouteLeave } from 'vue-router'
 import { usePrivateRoomStore } from '@/stores/privateRoom'
@@ -69,8 +69,6 @@ const webEdit = ref(false)
 const webBusy = ref(false)
 const localEdit = ref(false)
 const serverEdit = ref(false)
-const webUpdate = ref(false)
-const reloadWeb = () => window.location.reload()
 function choose(row: CatalogEntry, startEdit = false) {
   chosen.value = { id: row.id, environmentVersion: row.environmentVersion, location: row.location, key: row.sourceKey }
   webEdit.value = startEdit && row.location === 'web'
@@ -141,7 +139,6 @@ function selection(location: Location) {
         <ElIcon><Grid /></ElIcon>
         <h1>环境</h1>
       </div>
-      <ElButton v-if="webUpdate" type="primary" plain @click="reloadWeb">重新加载新版网页</ElButton>
       <EnvironmentMediaCache
         v-if="chosen"
         :key="JSON.stringify([selected, chosen.environmentVersion])"
@@ -168,7 +165,6 @@ function selection(location: Location) {
           :selection="selection('web')"
           @catalog="catalogs.web = $event"
           @select="key => selectWorkspaceEntry('web', key)"
-          @web-update="webUpdate = $event"
         />
         <LocalEnvironmentPage
           v-if="local"

@@ -150,7 +150,6 @@ const usingPreviousVersion = computed(() => {
   const capturedDraft = environment.value?.draftRevision
   return !!capturedDraft && capturedDraft === choice?.appliedDraftRevision && capturedDraft !== choice.draftRevision
 })
-let defaultWebEnvironment: string | undefined
 const localSession = shallowRef<LocalBattleSession>()
 onBeforeUnmount(() => {
   const session = localSession.value
@@ -281,7 +280,7 @@ const loadPreset = (presetName: keyof typeof presets) => {
   if (!environmentTimer.value) Object.assign(timerConfig.value, timer)
 }
 
-async function readEnvironmentChoices(refresh: boolean) {
+async function readEnvironmentChoices() {
   if (desktop?.localEnvironment) {
     const snapshot = await localEnvironmentRequest<{
       selectedEnvironmentId?: string
@@ -304,7 +303,7 @@ async function readEnvironmentChoices(refresh: boolean) {
     return { choices, defaultId: snapshot.selectedEnvironmentId ?? choices.find(choice => choice.available)?.id }
   }
   if (!desktop) {
-    const { entries, defaultId } = await listPlayableBrowserEnvironments(refresh)
+    const { entries, defaultId } = await listPlayableBrowserEnvironments()
     return {
       choices: entries.map(({ id, name }) => ({
         id,
@@ -339,11 +338,14 @@ async function prepareConfiguration({ discover = false, autoStart = false } = {}
   void previous?.dispose().catch(error => console.warn('本地对战清理失败', error))
   try {
     if (discover && hasEnvironmentLibrary) {
-      const selection = await readEnvironmentChoices(!!previous)
+      const selection = await readEnvironmentChoices()
       if (!isCurrent()) return
       environmentChoices.value = selection.choices
+      if (!desktop && selectedEnvironmentId.value) {
+        const workspaceId = 'workshop:' + selectedEnvironmentId.value
+        if (selection.choices.some(choice => choice.id === workspaceId)) selectedEnvironmentId.value = workspaceId
+      }
       selectedEnvironmentId.value ??= selection.defaultId
-      if (bundledWeb) defaultWebEnvironment = selection.defaultId
       discovering.value = false
     }
     const id = selectedEnvironmentId.value
@@ -356,10 +358,7 @@ async function prepareConfiguration({ discover = false, autoStart = false } = {}
     if (desktop || bundledWeb || id) await dataStore.whenReady().catch(() => {})
     else await dataStore.whenReady()
     if (!isCurrent()) return
-    const captured = await session.prepareContent(
-      dataStore,
-      bundledWeb && id === defaultWebEnvironment ? undefined : id,
-    )
+    const captured = await session.prepareContent(dataStore, id)
     if (!isCurrent()) return
     await playerStore.initializePlayer()
     if (!isCurrent()) return

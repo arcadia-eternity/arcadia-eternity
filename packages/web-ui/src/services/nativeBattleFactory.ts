@@ -4,7 +4,7 @@ import type { PetSchemaType } from '@arcadia-eternity/schema'
 import type { ContentPrototypeData } from '@arcadia-eternity/battle/engine'
 import { nanoid } from 'nanoid'
 import { toRaw } from 'vue'
-import { readPreparedWebRuntime } from './preparedWebEnvironment'
+import { readExplicitWebRuntime } from './preparedWebEnvironment'
 import type { IBattleSystem } from '@arcadia-eternity/interface'
 import type { SandboxBattleInput, SandboxEnvironment, WorkerBattleSystem } from '@arcadia-eternity/battle/sandbox'
 import { getBattleWorkers } from './sandboxBattleWorkers'
@@ -73,7 +73,7 @@ export async function createSandboxWebBattleSession(
   const options = structuredClone(toRaw(config))
   if (options.rngSeed !== undefined) new GameRng(options.rngSeed)
   const ai = new Set(options.ai?.enabled ? (options.ai.players ?? ['playerB']) : [])
-  const environment = options.environment ?? (await readPreparedWebRuntime(signal))
+  const environment = options.environment ?? (await readExplicitWebRuntime(signal))
   const data = environment.data
   const input: SandboxBattleInput = {
     environment,

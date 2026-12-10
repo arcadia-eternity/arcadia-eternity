@@ -11,7 +11,7 @@ import { useGameDataStore } from '@/stores/gameData'
 import { usePetStorageStore } from '@/stores/petStorage'
 import { environmentGroupKey } from '@/features/content/environmentGroups'
 import { acquireLocalContent, listPlayableBrowserEnvironments } from '@/services/localContent'
-import { hasPreparedWebEnvironment, readPreparedWebCatalog } from '@/services/preparedWebEnvironment'
+import { hasPreparedWebEnvironment } from '@/services/preparedWebEnvironment'
 import { listServerEnvironments, prepareServerEnvironment } from '@/services/serverEnvironment'
 import { getDesktopApi } from '@/utils/env'
 import PersonalTeamEditor from './PersonalTeamEditor.vue'
@@ -30,6 +30,7 @@ type Choice = {
   revision: string
   preference: EnvironmentPreference
   previousEnvironmentIds?: string[]
+  previousEnvironmentVersions?: string[]
   server?: ServerEnvironmentDescriptor
 }
 const local = shallowRef<Choice[]>([])
@@ -38,12 +39,20 @@ const choices = computed(() => [...local.value, ...published.value])
 const groupKey = (pref: EnvironmentPreference) =>
   environmentGroupKey({ key: key(pref), environmentVersion: pref.environmentVersion })
 watch([choices, preference], ([available, saved]) => {
-  if (!saved || saved.environmentVersion) return
+  if (!saved) return
+  const sameLocation = available.find(choice => key(choice.preference) === key(saved))
   const original =
-    available.find(choice => key(choice.preference) === key(saved)) ??
+    (sameLocation &&
+    (!saved.environmentVersion || sameLocation.previousEnvironmentVersions?.includes(saved.environmentVersion))
+      ? sameLocation
+      : undefined) ??
     available.find(
       choice =>
-        choice.preference.source === saved.source && choice.previousEnvironmentIds?.includes(saved.environmentId),
+        choice.preference.source === saved.source &&
+        choice.previousEnvironmentIds?.includes(saved.environmentId) &&
+        (!saved.environmentVersion ||
+          choice.preference.environmentVersion === saved.environmentVersion ||
+          choice.previousEnvironmentVersions?.includes(saved.environmentVersion)),
     )
   if (original && (original.preference.environmentVersion || key(original.preference) !== key(saved)))
     storage.setEnvironmentPreference(storage.currentTeamIndex, original.preference)
@@ -139,10 +148,12 @@ watch(
         listPlayableBrowserEnvironments().then(({ entries, defaultId }) => {
           if (controller.signal.aborted) return
           currentId.value = defaultId
-          defaultName.value = entries.find(doc => doc.id === defaultId)?.name ?? '网页默认环境'
+          defaultName.value = entries.find(doc => doc.id === defaultId)?.name ?? '此浏览器'
           local.value = entries.map(doc => ({
             name: doc.name,
             revision: doc.gameplayRevision,
+            previousEnvironmentIds: [doc.id.slice('workshop:'.length)],
+            previousEnvironmentVersions: doc.previousEnvironmentVersions,
             preference: { source: 'web', environmentId: doc.id, environmentVersion: doc.environmentVersion },
           }))
         }),
@@ -224,8 +235,8 @@ watch(
           disposeDisplay?.()
           disposeDisplay = undefined
         }
-        if (choice || (desktop && data.serverFallback)) {
-          const captured = await acquireLocalContent(choice?.preference.environmentId, forceRefresh)
+        if (choice || hasPreparedWebEnvironment() || (desktop && data.serverFallback)) {
+          const captured = await acquireLocalContent(choice?.preference.environmentId)
           if (!captured) throw new Error('本地环境不可用')
           try {
             controller.signal.throwIfAborted()
@@ -251,18 +262,6 @@ watch(
             await captured.release()
             throw cause
           }
-        } else if (data.serverFallback && hasPreparedWebEnvironment()) {
-          const catalog = await readPreparedWebCatalog(forceRefresh)
-          controller.signal.throwIfAborted()
-          disposeDisplay = data.useLocalBattleContent(catalog.content, {
-            environmentId: catalog.defaultEnvironment,
-            environmentVersion: catalog.environmentVersion,
-            rules: catalog.rules,
-            effectMarkRelations: catalog.effectMarkRelations,
-          })
-          name =
-            catalog.builtins?.find(doc => doc.id === catalog.defaultEnvironment)?.name ?? catalog.defaultEnvironment
-          version.value = catalog.environmentVersion ?? catalog.gameplayRevision
         } else {
           if (forceRefresh || data.serverFallback) await data.reload()
           else if (!data.loaded) await data.whenReady()
@@ -296,7 +295,7 @@ const currentGroup = computed(() => {
   return current ? groupKey(current.preference) : '@current'
 })
 const groupId = computed(() => (preference.value ? groupKey(preference.value) : currentGroup.value))
-const defaultSource = desktop ? '本机' : hasPreparedWebEnvironment() ? '网页内置' : '网页内容包'
+const defaultSource = desktop ? '本机' : hasPreparedWebEnvironment() ? '此浏览器' : '网页内容包'
 const sourceName = (choice: Choice) => {
   if (choice.server) return '服务器'
   if (choice.preference.source === 'web' && choice.preference.environmentId.startsWith('workshop:')) return '此浏览器'

@@ -14,7 +14,7 @@ export async function verifyPairedWebsite(root) {
     const path = 'official-content/' + sha256 + '.tgz'
     const bytes = await readFile(new URL(path, root))
     if (createHash('sha256').update(bytes).digest('hex') !== sha256) throw Error('Invalid web content archive')
-    const paths = ['index.html', 'environment/versions.json', 'official-content/release.json', path]
+    const paths = ['index.html', 'official-content/release.json', path]
     await Promise.all(paths.map(file => access(new URL(file, root))))
     return paths
   }

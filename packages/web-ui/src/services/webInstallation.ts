@@ -1,15 +1,19 @@
 import semver from 'semver'
-import { fetchOfficialEnvironmentCatalog } from '@arcadia-eternity/content-sdk/registry-releases'
 import type { WorkshopInstallTarget } from '@arcadia-eternity/pack-loader/workshop'
-import { readPackageSources } from './packageSources'
 import { sha256Hex } from '@arcadia-eternity/const'
-import { saveArchive, readArchiveRecord, historyVersions, type Installed, type Release } from './webInstallationStore'
+import {
+  saveArchive,
+  cacheArchive,
+  readArchiveRecord,
+  historyVersions,
+  type Installed,
+  type Release,
+} from './webInstallationStore'
 import type {
   BehaviorDefinition,
   ContentPrototypeData,
   EnvironmentBuildIdentity,
 } from '@arcadia-eternity/battle/engine'
-import { assertEnvironmentRequirements, prepareRulesForContent } from '@arcadia-eternity/content-sdk/environment-rules'
 import {
   assembleInstallation,
   checkArcadiaVersion,
@@ -19,14 +23,12 @@ import {
   buildDisplayCatalog,
   buildDisplayLocales,
   digestJson,
-  environmentVersion,
   gameplayRevision,
   mapPresentationResources,
 } from '@arcadia-eternity/pack-loader/native'
 import { PresentationManifestSchema, verifyPresentationFile } from '@arcadia-eternity/schema'
 import { fetchRegistryArchive, unpackPackageArchive } from '@/features/workshop/packageArchive'
 import { readSkinPackage } from '@/features/workshop/skinMaterial'
-import { isStaticMode } from '@/utils/env'
 import { validateEnvironmentContent } from './serverContentValidation'
 import { readResourceBytes } from './resourceTransport'
 import type { PreparedCatalog } from './preparedWebEnvironment'
@@ -70,23 +72,8 @@ async function install() {
         const cached = source === 'history' ? await readArchiveRecord<Installed>([url.href, version]) : previous
         const release = source === 'history' ? cached?.release : source
         if (!release) continue
-        let result = await prepare(release, cached)
-        if (!isStaticMode) {
-          try {
-            const signal = AbortSignal.timeout(12_000)
-            const catalog = await fetchOfficialEnvironmentCatalog(
-              release.version,
-              readPackageSources().npmRegistry,
-              signal,
-            )
-            const updatedRelease = { ...release, ...catalog }
-            if (JSON.stringify(updatedRelease) !== JSON.stringify(release))
-              result = await prepare(updatedRelease, { release: updatedRelease, archive: result.archive })
-          } catch {
-            // Keep the last installed catalog when the registry is unavailable or incompatible.
-          }
-        }
-        result.catalog.shippedRevision = shipped && sha256Hex(JSON.stringify(shipped))
+        const result = await prepare(release, cached)
+        result.shipped = shipped ?? (release.environments ? release : undefined)
         if (JSON.stringify(previous?.release) !== JSON.stringify(result.release)) {
           const saved = await saveArchive(
             url.href,
@@ -94,8 +81,11 @@ async function install() {
             previous?.release,
             result.assets,
           )
-          if (saved && JSON.stringify(saved.release) !== JSON.stringify(result.release))
-            return prepare(saved.release, saved)
+          if (saved && JSON.stringify(saved.release) !== JSON.stringify(result.release)) {
+            const stored = await prepare(saved.release, saved)
+            stored.shipped = result.shipped
+            return stored
+          }
         }
         return result
       } catch (error) {
@@ -218,31 +208,12 @@ async function prepare(release: Release, previous?: Installed) {
     registryBuildId: assembled.build.registryBuildId,
   }
   const packages = [{ name: baseName, version: release.version, namespace: '' }]
-  const builtins = await Promise.all(
-    release.environments.map(async doc => {
-      if (doc.sources.length || Object.keys(doc.packages).length !== 1 || doc.packages[baseName] !== pkg.version)
-        throw Error('官方环境依赖无效')
-      assertEnvironmentRequirements(doc.requires)
-      const { rules } = prepareRulesForContent(doc.rules, assembled.sandbox.data)
-      const revision = await gameplayRevision(runtimeIdentity, assembled.sandbox.revision, rules)
-      return {
-        id: doc.id,
-        name: doc.name,
-        packages,
-        material: 'environment',
-        rules,
-        gameplayRevision: revision,
-        environmentVersion: environmentVersion(revision, presentationRevision),
-      }
-    }),
-  )
-  const primary = builtins.find(doc => doc.id === release.defaultEnvironment)
-  if (!primary || new Set(builtins.map(doc => doc.id)).size !== builtins.length) throw Error('官方默认环境清单无效')
+  const rules = { schemaVersion: 2 as const }
+  const revision = await gameplayRevision(runtimeIdentity, assembled.sandbox.revision, rules)
   const catalog: PreparedCatalog = {
-    releaseRevision: sha256Hex(JSON.stringify(release)),
-    ...primary,
-    builtins,
-    defaultEnvironment: primary.id,
+    packages,
+    gameplayRevision: revision,
+    rules,
     content,
     resources,
     effectIds: authoring.effectIds,
@@ -279,6 +250,7 @@ async function prepare(release: Release, previous?: Installed) {
     : undefined
   return {
     release,
+    shipped: undefined as Release | undefined,
     assets,
     archive,
     files,
@@ -299,38 +271,18 @@ export function readWebInstallation() {
   }))
 }
 
-export async function refreshWebInstallation() {
-  const previous = await readWebInstallation()
-  installation = undefined
-  try {
-    const updated = await readWebInstallation()
-    if (JSON.stringify(previous.release) !== JSON.stringify(updated.release))
-      window.dispatchEvent(new Event('arcadia-web-content-updated'))
-    return updated
-  } catch (error) {
-    installation = Promise.resolve(previous)
-    throw error
-  }
-}
-
-/** Use the same verified npm transport as workshop recipes and packages. Commit both presets with their base. */
-export async function activateWebCatalog(target: WorkshopInstallTarget) {
-  const current = await readWebInstallation()
-  if (target.project.name !== baseName || target.project.source.type !== 'npm') throw Error('WORKSHOP_SOURCE_MISMATCH')
-  if (target.version === current.release.version) return
-  if (!semver.gt(target.version, current.release.version)) throw Error('所选版本低于已安装版本')
-  const signal = AbortSignal.timeout(120_000)
-  const { npmRegistry } = readPackageSources()
-  const [{ compressed }, catalog] = await Promise.all([
-    fetchRegistryArchive(target, signal, undefined, npmRegistry),
-    fetchOfficialEnvironmentCatalog(target.version, npmRegistry, signal),
-  ])
+async function downloadBase(version: string, signal: AbortSignal) {
+  const { compressed } = await fetchRegistryArchive(
+    { project: { name: baseName, source: { type: 'npm' } }, version },
+    signal,
+  )
   const files = await unpackPackageArchive(compressed)
   const manifest = JSON.parse(new TextDecoder().decode(files.get('package.json')))
-  if (manifest.version !== target.version || !manifest.engines?.arcadia) throw Error('基础包版本声明无效')
+  if (manifest.name !== baseName || manifest.version !== version || !manifest.engines?.arcadia)
+    throw Error('基础包版本声明无效')
   checkArcadiaVersion(baseName, manifest.engines)
-  // The installed host supplies engine dependencies. UPM receives a content-only package just as on desktop.
-  const { name, version, arcadia, engines, arcadiaEternityPack, arcadiaSkins, license } = manifest
+  // UPM receives the same content-only host package shipped with the webpage.
+  const { name, arcadia, engines, arcadiaEternityPack, arcadiaSkins, license } = manifest
   files.set(
     'package.json',
     new TextEncoder().encode(
@@ -339,11 +291,40 @@ export async function activateWebCatalog(target: WorkshopInstallTarget) {
   )
   const { packPackageFiles } = await import('@/features/workshop/upm-browser/github')
   const archive = await packPackageFiles(files)
-  const release = { schemaVersion: 1, version, sha256: sha256Hex(archive), ...catalog }
-  const next = await prepare(release, { release, archive })
-  next.catalog.shippedRevision = current.catalog.shippedRevision
-  const saved = await saveArchive(releaseUrl().href, { release, archive }, current.release, next.assets)
-  if (!saved || JSON.stringify(saved.release) !== JSON.stringify(release)) throw Error('基础包已变更，请重新检查更新')
+  const release: Release = { schemaVersion: 1, version, sha256: sha256Hex(archive) }
+  return prepare(release, { release, archive })
+}
+
+/** Resolve a workspace dependency without changing the webpage's active base. */
+export async function readWebBase(version: string, signal: AbortSignal) {
+  const current = await readWebInstallation()
+  if (current.release.version === version) return current
+  const url = releaseUrl().href
+  const cached =
+    (await readArchiveRecord<Installed>([url, 'dependency', version])) ??
+    (await readArchiveRecord<Installed>([url, version]))
+  if (!cached && current.shipped?.version === version) return prepare(current.shipped)
+  if (cached) return prepare(cached.release, cached)
+  const next = await downloadBase(version, signal)
+  await cacheArchive(url, { release: next.release, archive: next.archive }, next.assets)
+  return next
+}
+
+export async function activateWebCatalog(target: WorkshopInstallTarget) {
+  const current = await readWebInstallation()
+  if (target.project.name !== baseName || target.project.source.type !== 'npm') throw Error('WORKSHOP_SOURCE_MISMATCH')
+  if (target.version === current.release.version) return
+  if (!semver.gt(target.version, current.release.version)) throw Error('所选版本低于已安装版本')
+  const next = await readWebBase(target.version, AbortSignal.timeout(120_000))
+  next.shipped = current.shipped
+  const saved = await saveArchive(
+    releaseUrl().href,
+    { release: next.release, archive: next.archive },
+    current.release,
+    next.assets,
+  )
+  if (!saved || JSON.stringify(saved.release) !== JSON.stringify(next.release))
+    throw Error('基础包已变更，请重新检查更新')
   installation = Promise.resolve(next)
   window.dispatchEvent(new Event('arcadia-web-content-updated'))
 }

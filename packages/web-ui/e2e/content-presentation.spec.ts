@@ -64,7 +64,7 @@ test('upgrades the installed base and keeps the last valid release through a fai
     })
   const original = await version()
   const next = inc(original, 'patch')!
-  const { archive, release } = await patchOfficialContent(page, () => {}, undefined, next)
+  const { archive } = await patchOfficialContent(page, () => {}, undefined, next)
   await page.unroute('**/official-content/release.json')
   const project = {
     name,
@@ -94,7 +94,6 @@ test('upgrades the installed base and keeps the last valid release through a fai
   const tarball = registry + name + '/-/data-pack-base-' + next + '.tgz'
   const integrity = 'sha512-' + createHash('sha512').update(archive).digest('base64')
   let damaged = true
-  let invalidPreset = false
   await page.route(registry + '**', route => {
     const url = decodeURIComponent(route.request().url())
     if (url === tarball) return route.fulfill({ body: damaged ? Buffer.from('incomplete') : archive })
@@ -104,17 +103,7 @@ test('upgrades the installed base and keeps the last valid release through a fai
       })
     if (url === registry + name + '/' + next)
       return route.fulfill({ json: { name, version: next, dist: { tarball, integrity } } })
-    const recipeName = url.slice(registry.length, -(next.length + 1))
-    const id = recipeName.endsWith('environment-default') ? 'builtin-server' : 'training-120'
-    const { packages, ...arcadiaEnvironment } = release.environments.find((doc: { id: string }) => doc.id === id)
-    return route.fulfill({
-      json: {
-        name: recipeName,
-        version: invalidPreset && id === 'training-120' ? original : next,
-        dependencies: packages,
-        arcadiaEnvironment,
-      },
-    })
+    return route.abort()
   })
   const update = () =>
     page.evaluate(
@@ -127,10 +116,6 @@ test('upgrades the installed base and keeps the last valid release through a fai
   await expect(update()).rejects.toThrow(/校验/)
   expect(await version()).toBe(original)
   damaged = false
-  invalidPreset = true
-  await expect(update()).rejects.toThrow(/OFFICIAL_ENVIRONMENT_PACKAGE_MISMATCH/)
-  expect(await version()).toBe(original)
-  invalidPreset = false
   await update()
   expect(await version()).toBe(next)
   await page.reload({ waitUntil: 'domcontentloaded' })

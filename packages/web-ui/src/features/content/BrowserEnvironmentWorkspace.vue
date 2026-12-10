@@ -29,7 +29,7 @@ const props = defineProps<{
 const emit = defineEmits<{ busy: [value: boolean] }>()
 const edit = defineModel<boolean>('editRequested', { default: false })
 const snapshot = computed(() => props.entry && browserEditorSnapshot(props.entry, props.material, props.content))
-const installed = computed(() => (props.entry && !('material' in props.entry) ? props.entry : undefined))
+const installed = computed(() => props.entry)
 const updates = computed(
   () =>
     props.entry &&
@@ -38,9 +38,13 @@ const updates = computed(
       draftRevision: snapshot.value.environment.revision,
       members: [
         ...(installed.value
-          ? browserDirectPackages(installed.value).filter(pkg => pkg.name !== '@arcadia-eternity/data-pack-base')
+          ? browserDirectPackages(installed.value).filter(
+              pkg =>
+                pkg.name !== '@arcadia-eternity/data-pack-base' &&
+                pkg.name !== installed.value?.environmentPackage?.name,
+            )
           : []),
-        ...(usesWebInstallation
+        ...(usesWebInstallation && !installed.value?.environmentPackage
           ? props.entry.packages.filter(pkg => pkg.name === '@arcadia-eternity/data-pack-base')
           : []),
       ].map(pkg => ({ ...pkg, direct: true })),
@@ -94,7 +98,6 @@ function applyUpdates(environment: ManagedEnvironment, changes: DependencyUpdate
         })
       document.packages[project.name] = version
     }
-    if (environment.builtin) return environment.document.id
     const { applyBrowserPackageEdit } = await import('../workshop/workshopSource')
     const result = await applyBrowserPackageEdit({
       document: { ...document, id: installed.value!.id },
@@ -137,7 +140,7 @@ function remove(environment: ManagedEnvironment) {
       <template #toolbar><slot name="toolbar" /></template>
       <template #members>
         <EnvironmentDependencyUpdates
-          v-if="updates?.members.length && snapshot && material && !snapshot.environment.builtin"
+          v-if="updates?.members.length && snapshot && material"
           :key="snapshot.environment.revision"
           :environment="snapshot.environment"
           :installation="updates"

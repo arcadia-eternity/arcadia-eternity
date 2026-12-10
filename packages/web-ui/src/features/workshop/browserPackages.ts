@@ -1,3 +1,4 @@
+import type { readWebInstallation } from '@/services/webInstallation'
 import type { RootManifest } from 'upm/resolver'
 import type { Json } from '@arcadia-eternity/pack-loader/native'
 import type { WorkshopGraphPackage, WorkshopInstallTarget, WorkshopView } from '@arcadia-eternity/pack-loader/workshop'
@@ -28,6 +29,7 @@ export interface BrowserPackage {
   readJson(path: string): Promise<unknown>
 }
 export interface BrowserInstallation {
+  base?: Awaited<ReturnType<typeof readWebInstallation>>
   lockfile?: string
   root: Manifest
   readRecipe?: (path: string) => Promise<Uint8Array>

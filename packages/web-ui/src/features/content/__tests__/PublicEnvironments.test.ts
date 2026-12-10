@@ -1,23 +1,21 @@
 import { afterEach, expect, it, vi } from 'vitest'
 import { mount, flushPromises } from '@vue/test-utils'
 import PublicEnvironments from '../PublicEnvironments.vue'
-const { list, read, readBuiltin, readCatalog } = vi.hoisted(() => ({
+const { list, read, readCatalog } = vi.hoisted(() => ({
   list: vi.fn(),
   read: vi.fn(),
-  readBuiltin: vi.fn(),
   readCatalog: vi.fn(),
 }))
 vi.mock('@/bootstrap/deployment', () => ({ getBackendOrigin: () => 'https://paired.example' }))
 vi.mock('@/services/serverEnvironment', () => ({ listServerEnvironments: list, readServerEnvironmentContent: read }))
 vi.mock('@/services/preparedWebEnvironment', () => ({
   hasPreparedWebEnvironment: () => false,
-  readBuiltinWebEnvironment: readBuiltin,
   readPreparedWebCatalog: readCatalog,
 }))
 let page: ReturnType<typeof mount> | undefined
 afterEach(() => {
   page?.unmount()
-  for (const mock of [list, read, readBuiltin, readCatalog]) mock.mockReset()
+  for (const mock of [list, read, readCatalog]) mock.mockReset()
 })
 it('lists published environments and shows only the selected recipe packages', async () => {
   read.mockResolvedValue({ species: [], skills: [], marks: [] })
@@ -81,33 +79,40 @@ it('shows the portable fingerprint and keeps the preview matched to the selected
   expect(detail().text()).not.toContain('旧精灵')
 })
 
-it('uses bundled material for previews and keeps package versions when the preview is unavailable', async () => {
-  const builtins = [
-    {
-      id: 'training',
-      material: 'environment',
-      rules: { schemaVersion: 2 },
-      name: '训练环境',
-      environmentVersion: 'f'.repeat(64),
-      packages: [{ name: '@arcadia-eternity/data-pack-base', version: '4.0.0' }],
-    },
-  ]
-  readCatalog.mockResolvedValue({ defaultEnvironment: 'training', builtins })
-  readBuiltin.mockResolvedValueOnce({ content: { species: [{ id: 'pet', name: '精灵甲' }], skills: [], marks: [] } })
-  page = mount(PublicEnvironments, { props: { bundled: true, selection: 'training' } })
-  await flushPromises()
-  expect(readBuiltin).toHaveBeenCalledWith('training')
-  expect(read).not.toHaveBeenCalled()
-  expect(page.get('.package-preview dl').text()).toContain('精灵甲')
-  readBuiltin.mockRejectedValueOnce(new Error('offline'))
-  await page
-    .findAll('button')
-    .find(button => button.text() === '刷新')!
-    .trigger('click')
-  await flushPromises()
-  expect(page.get('[role="status"]').text()).toBe('无法读取内容预览')
-  expect(page.get('.package-entry').text()).toContain('4.0.0')
-  expect(page.find('.package-preview').exists()).toBe(false)
+it('uses workspace material for previews and keeps package versions when the preview is unavailable', async () => {
+  const library = await import('@/services/browserWorkshopLibrary')
+  const info = {
+    id: 'workshop:training',
+    name: '训练环境',
+    gameplayRevision: 'g1',
+    environmentVersion: 'f'.repeat(64),
+    packages: [{ name: '@arcadia-eternity/data-pack-base', version: '4.0.0' }],
+  }
+  const content = { species: [{ id: 'pet', name: '精灵甲' }], skills: [], marks: [] }
+  vi.spyOn(library, 'listBrowserEnvironments').mockResolvedValue([info])
+  const installation = vi.spyOn(library, 'readBrowserInstallation')
+  installation.mockResolvedValueOnce({
+    info,
+    material: { content, runtime: { revision: 'g1', data: { species: [], skills: [], marks: [] } } } as never,
+  })
+  try {
+    page = mount(PublicEnvironments, { props: { bundled: true, selection: info.id } })
+    await flushPromises()
+    expect(installation).toHaveBeenCalledWith(info.id)
+    expect(read).not.toHaveBeenCalled()
+    expect(page.get('.package-preview dl').text()).toContain('精灵甲')
+    installation.mockRejectedValueOnce(new Error('offline'))
+    await page
+      .findAll('button')
+      .find(button => button.text() === '刷新')!
+      .trigger('click')
+    await flushPromises()
+    expect(page.get('[role="status"]').text()).toBe('无法读取内容预览')
+    expect(page.get('.package-entry').text()).toContain('4.0.0')
+  } finally {
+    vi.mocked(library.listBrowserEnvironments).mockRestore()
+    installation.mockRestore()
+  }
 })
 it('reloads the public catalog only when the visible tab detects a new publication', async () => {
   vi.useFakeTimers()
@@ -139,29 +144,6 @@ it('reloads the public catalog only when the visible tab detects a new publicati
     hidden.mockRestore()
     vi.unstubAllGlobals()
     vi.useRealTimers()
-  }
-})
-
-it('offers a page reload while retaining the currently loaded browser environment', async () => {
-  const installed = {
-    id: 'builtin-server',
-    material: 'environment',
-    rules: { schemaVersion: 2 },
-    name: '默认环境',
-    environmentVersion: 'old',
-    packages: [],
-  }
-  readCatalog.mockResolvedValue({ defaultEnvironment: installed.id, builtins: [installed] })
-  vi.stubGlobal('fetch', vi.fn().mockResolvedValue(Response.json([[installed.id, 'new']])))
-  const hidden = vi.spyOn(document, 'hidden', 'get').mockReturnValue(false)
-  try {
-    page = mount(PublicEnvironments, { props: { bundled: true } })
-    await flushPromises()
-    expect(page.emitted('webUpdate')).toEqual([[true]])
-    expect(page.get('.fingerprint-value code').text()).toBe('old')
-  } finally {
-    hidden.mockRestore()
-    vi.unstubAllGlobals()
   }
 })
 

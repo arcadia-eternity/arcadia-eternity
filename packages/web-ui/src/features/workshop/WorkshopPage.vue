@@ -159,25 +159,22 @@ const release = computed(() => versions.value.find(item => item.version === vers
 const newestEnvironmentVersion = computed(
   () => versions.value.find(item => item.updateEligible !== false && semver.valid(item.version))?.version,
 )
-const environmentUpdates = computed(() => {
+const matchingInstallations = computed(() => {
   const project = selected.value
+  if (!project || project.kind !== 'environment') return []
   const newest = newestEnvironmentVersion.value
-  if (!project || project.kind !== 'environment' || !newest) return []
   const npmRegistry =
     source.installTarget === 'browser' ? browserWorkshopLockRegistry() : readPackageSources().npmRegistry
   return installedEnvironments.value.flatMap(environment => {
-    if (
-      environment.version === newest ||
-      !semver.valid(environment.version) ||
-      !semver.gt(newest, environment.version) ||
-      (semver.prerelease(newest) && !semver.prerelease(environment.version)) ||
-      !matchesWorkshopSource(project, environment.resolved, {
-        version: environment.version,
-        npmRegistry,
-      })
-    )
-      return []
-    return [{ ...environment, nextVersion: newest }]
+    if (!matchesWorkshopSource(project, environment.resolved, { version: environment.version, npmRegistry })) return []
+    const nextVersion =
+      newest &&
+      semver.valid(environment.version) &&
+      semver.gt(newest, environment.version) &&
+      (!semver.prerelease(newest) || semver.prerelease(environment.version))
+        ? newest
+        : undefined
+    return [{ ...environment, nextVersion }]
   })
 })
 const releaseRevoked = computed(() =>
@@ -190,7 +187,8 @@ const stale = computed(() => summary.value?.freshness === 'stale')
 const environmentIdInvalid = computed(
   () =>
     !!environmentId.value.trim() &&
-    (!/^[a-z0-9][a-z0-9_-]{0,79}$/.test(environmentId.value.trim()) || environmentId.value.trim() === 'default'),
+    (!/^[a-z0-9][a-z0-9_-]{0,79}$/.test(environmentId.value.trim()) ||
+      (source.installTarget === 'desktop' && environmentId.value.trim() === 'default')),
 )
 const drawerOpen = computed({
   get: () => !!selected.value,
@@ -428,9 +426,9 @@ async function install() {
   }
 }
 
-async function updateInstalledEnvironment(environment: InstalledEnvironment, nextVersion: string) {
+async function updateInstalledEnvironment(environment: InstalledEnvironment, nextVersion?: string) {
   const project = selected.value
-  if (!project || project.kind !== 'environment' || installing.value) return
+  if (!project || project.kind !== 'environment' || installing.value || !nextVersion) return
   installing.value = true
   installError.value = ''
   notice.value = ''
@@ -711,10 +709,11 @@ onBeforeUnmount(() => {
             :location="source.installTarget"
             :disabled="installing"
           />
-          <ul v-if="selected.kind === 'environment' && environmentUpdates.length" class="installed-environments">
-            <li v-for="environment in environmentUpdates" :key="environment.id">
+          <ul v-if="selected.kind === 'environment' && matchingInstallations.length" class="installed-environments">
+            <li v-for="environment in matchingInstallations" :key="environment.id">
               <span>已安装 · {{ environment.name }} · {{ environment.version }}</span>
               <ElButton
+                v-if="environment.nextVersion"
                 size="small"
                 type="primary"
                 :loading="installing"
@@ -773,7 +772,11 @@ onBeforeUnmount(() => {
             :disabled="installing"
           />
           <p v-if="!gitBlocked && environmentIdInvalid" role="alert" class="field-error">
-            {{ environmentId.trim() === 'default' ? 'default 已被内置环境使用' : '小写字母或数字开头，可含 - 和 _' }}
+            {{
+              source.installTarget === 'desktop' && environmentId.trim() === 'default'
+                ? 'default 已被内置环境使用'
+                : '小写字母或数字开头，可含 - 和 _'
+            }}
           </p>
           <ElAlert
             v-if="stale && source.canInstall && !error && !loading"

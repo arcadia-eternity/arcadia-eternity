@@ -27,14 +27,15 @@ it.each([false, true])(
       rules: { schemaVersion: 1 as const },
       content: { species: [], skills: [], marks: [] },
       resources: [],
+      effectIds: undefined,
       effectMarkRelations: undefined,
       readRuntime: vi.fn(),
       release: vi.fn(),
     }
     const acquire = vi.spyOn(library, 'acquireBrowserEnvironment').mockResolvedValue(installation)
-    expect(await listPlayableBrowserEnvironments()).toEqual({ entries: [entry], defaultId: undefined })
+    expect(await listPlayableBrowserEnvironments()).toEqual({ entries: [entry], defaultId: entry.id })
     expect(await acquireLocalContentVersion('cup-1')).toBe(installation)
     expect(acquire).toHaveBeenCalledExactlyOnceWith('workshop:cup')
-    expect(catalog).toHaveBeenCalledTimes(configured ? 2 : 0)
+    expect(catalog).toHaveBeenCalledTimes(0)
   },
 )

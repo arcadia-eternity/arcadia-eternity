@@ -4,8 +4,8 @@ export type Release = {
   schemaVersion: number
   version: string
   sha256: string
-  defaultEnvironment: string
-  environments: {
+  defaultEnvironment?: string
+  environments?: {
     id: string
     name: string
     packages: Record<string, string>
@@ -13,7 +13,7 @@ export type Release = {
     requires?: unknown
     rules?: IndependentEnvironmentRules
   }[]
-  packages?: { id: string; name: string; version: string }[]
+  packages?: { id: string; name: string; version: string; resolved?: string }[]
 }
 export type Installed = { release: Release; archive: Uint8Array<ArrayBuffer> }
 
@@ -85,6 +85,22 @@ export async function saveArchive(
         }
       }
       tx.oncomplete = () => resolve(result)
+      tx.onabort = () => reject(tx.error)
+    })
+  } finally {
+    db.close()
+  }
+}
+
+export async function cacheArchive(key: string, installation: Installed, assets: Map<string, Uint8Array>) {
+  const db = await database()
+  try {
+    await new Promise<void>((resolve, reject) => {
+      const tx = db.transaction('releases', 'readwrite')
+      const store = tx.objectStore('releases')
+      for (const [hash, bytes] of assets) store.put(bytes, [key, 'asset', hash])
+      store.put(installation, [key, 'dependency', installation.release.version])
+      tx.oncomplete = () => resolve()
       tx.onabort = () => reject(tx.error)
     })
   } finally {

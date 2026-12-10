@@ -383,15 +383,16 @@ test('consecutive browser battles reuse one Worker and start with independent ba
     const factoryPath = '/src/services/nativeBattleFactory.ts'
     const poolPath = '/src/services/sandboxBattleWorkers.ts'
     const dataPath = '/src/stores/gameData.ts'
-    const [{ createSandboxWebBattleSession }, { getBattleWorkers }, { useGameDataStore }] = await Promise.all([
-      import(factoryPath),
-      import(poolPath),
-      import(dataPath),
-    ])
+    const contentPath = '/src/services/localContent.ts'
+    const [{ createSandboxWebBattleSession }, { getBattleWorkers }, { useGameDataStore }, { acquireLocalContent }] =
+      await Promise.all([import(factoryPath), import(poolPath), import(dataPath), import(contentPath)])
     const data = useGameDataStore()
     await data.whenReady()
     const manager = getBattleWorkers()
-    const options = { rngSeed: 'browser-pool-reuse', timerConfig: { enabled: false } }
+    const content = await acquireLocalContent()
+    const environment = await content.readRuntime()
+    await content.release()
+    const options = { environment, rngSeed: 'browser-pool-reuse', timerConfig: { enabled: false } }
     const samples = [manager.poolStatus()]
     const first = (await createSandboxWebBattleSession(teams[0], teams[1], data, options)).system
     let second: typeof first | undefined
