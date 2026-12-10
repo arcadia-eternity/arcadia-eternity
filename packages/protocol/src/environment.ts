@@ -63,6 +63,11 @@ export interface ServerContentLocales {
 }
 
 export interface ServerEnvironmentContent {
+  /** Effect references and presentation relations supplied by the installed packages. */
+  effectIds?: string[]
+  effectMarkRelations?: Readonly<
+    Record<string, readonly { markId: string; relationType: 'adds' | 'removes' | 'consumes' }[]>
+  >
   skillParameters?: import('@arcadia-eternity/const').SkillParameterCatalog
   elements?: import('@arcadia-eternity/const').ElementDefinition[]
   matchupTables?: import('@arcadia-eternity/const').MatchupTable[]

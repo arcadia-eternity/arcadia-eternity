@@ -1,5 +1,6 @@
-import { createRequire } from 'node:module'
 import { afterEach, beforeAll, beforeEach, expect, it, vi } from 'vitest'
+import { dirname, join } from 'node:path'
+import { fileURLToPath } from 'node:url'
 import { AttributeSystem, BattleMessageType, BattleStatus, setGlobalLogger } from '@arcadia-eternity/battle/engine'
 import type { BattleMessage, MarkDurationClock } from '@arcadia-eternity/const'
 import type { BattleHost } from '@arcadia-eternity/battle/host'
@@ -13,11 +14,10 @@ import {
   validateServerTeam,
 } from '../src/runtime/native'
 import { readOfficialEnvironments } from '@arcadia-eternity/content-sdk/management-workspace'
-import { fileURLToPath } from 'node:url'
 
-const shipped = await readOfficialEnvironments(
-  fileURLToPath(new URL('.', import.meta.resolve('@arcadia-eternity/data-pack-base/package.json'))),
-  createRequire(import.meta.url).resolve,
+const shippedBaseRoot = dirname(fileURLToPath(import.meta.resolve('@arcadia-eternity/data-pack-base/package.json')))
+const shipped = await readOfficialEnvironments(shippedBaseRoot, specifier =>
+  join(dirname(shippedBaseRoot), specifier.slice('@arcadia-eternity/'.length)),
 )
 import input from '../../battle/test/fixtures/official-switch.input.json'
 
@@ -142,7 +142,7 @@ it('allows each new breeding family to inherit from the other under the official
   const { readFile } = await import('node:fs/promises')
   const { prepareEnvironmentRules } = await import('@arcadia-eternity/content-sdk/environment-rules')
   const declaration = JSON.parse(
-    await readFile(new URL(import.meta.resolve('@arcadia-eternity/environment-default/package.json')), 'utf8'),
+    await readFile(new URL('../../../packs/environment-default/package.json', import.meta.url), 'utf8'),
   ).arcadiaEnvironment.rules
   expect(declaration).toEqual(shipped.environments.find(env => env.id === shipped.defaultEnvironment)?.rules)
   const { rules } = prepareEnvironmentRules(declaration)
@@ -165,7 +165,7 @@ it('applies the 120 test environment’s selected nature and stage to all six ba
   const { readFile } = await import('node:fs/promises')
   const { prepareEnvironmentRules } = await import('@arcadia-eternity/content-sdk/environment-rules')
   const declaration = JSON.parse(
-    await readFile(new URL(import.meta.resolve('@arcadia-eternity/environment-training-120/package.json')), 'utf8'),
+    await readFile(new URL('../../../packs/environment-training-120/package.json', import.meta.url), 'utf8'),
   ).arcadiaEnvironment.rules
   expect(declaration).toEqual(shipped.environments.find(env => env.id === 'training-120')?.rules)
   const { rules } = prepareEnvironmentRules(declaration)

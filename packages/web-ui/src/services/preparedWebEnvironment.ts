@@ -1,3 +1,4 @@
+import { usesWebInstallation, readWebInstallation } from './webInstallation'
 import { localMediaScope, registerMediaEnvironment } from './mediaLoader'
 import type { SandboxEnvironment } from '@arcadia-eternity/battle/sandbox'
 import {
@@ -27,19 +28,22 @@ type BuiltinWebEnvironment = {
   gameplayRevision: string
 }
 
-type PreparedCatalog = {
+export type PreparedCatalog = {
+  shippedRevision?: string
+  releaseRevision?: string
   presentationRevision?: string
   packages?: { name: string; version: string }[]
   defaultEnvironment?: string
   builtins?: BuiltinWebEnvironment[]
   rules?: EnvironmentRules
   content: ServerEnvironmentContent
+  effectIds?: string[]
+  effectMarkRelations?: EffectMarkRelations
   resources: PresentationManifest['resources']
   environmentVersion?: string
   gameplayRevision: string
   runtimeIdentity?: NativeRuntimeIdentity
   runtimeRevision: string
-  effectMarkRelations?: EffectMarkRelations
 }
 
 export function hasPreparedWebEnvironment(): boolean {
@@ -56,6 +60,12 @@ const mediaReleases = new Map<string, () => void>()
 const catalogs = new Map<string, { promise: Promise<PreparedCatalog>; ready: boolean }>()
 let runtime: SandboxEnvironment | undefined
 
+if (typeof window !== 'undefined')
+  window.addEventListener('arcadia-web-content-updated', () => {
+    catalogs.clear()
+    runtime = undefined
+  })
+
 /** Stores share the decoded catalog for this bundled environment. */
 export function readPreparedWebCatalog(refresh = false): Promise<PreparedCatalog> {
   if (refresh) runtime = undefined
@@ -68,11 +78,9 @@ function readMaterialCatalog(material: string, refresh = false): Promise<Prepare
   const root = webRoot()
   const entry = {
     ready: false,
-    promise: readEnvironmentJson<PreparedCatalog>(
-      new URL(material + '/catalog.json', root).href,
-      fetch,
-      undefined,
-      true,
+    promise: (usesWebInstallation
+      ? readWebInstallation().then(value => structuredClone(value.catalog))
+      : readEnvironmentJson<PreparedCatalog>(new URL(material + '/catalog.json', root).href, fetch, undefined, true)
     ).then(async value => {
       const rules = validateEnvironmentRules(value?.rules)
       validateEnvironmentContent(value?.content, { includeRuleDetails: true })
@@ -200,8 +208,15 @@ export async function readPreparedWebRuntime(
   signal?.throwIfAborted()
   if (runtime && expected === runtime.revision) return runtime
   const url = explicit || new URL(material + '/runtime.json', webRoot()).href
-  const bytes = await readResourceBytes(url, { signal, bundledEnvironment: !explicit, idleTimeoutMs: 60_000 })
-  const value = JSON.parse(new TextDecoder('utf-8', { fatal: true }).decode(bytes)) as SandboxEnvironment
+  const value: SandboxEnvironment =
+    usesWebInstallation && !explicit
+      ? (await readWebInstallation()).runtime
+      : JSON.parse(
+          new TextDecoder('utf-8', { fatal: true }).decode(
+            await readResourceBytes(url, { signal, bundledEnvironment: !explicit, idleTimeoutMs: 60_000 }),
+          ),
+        )
+  signal?.throwIfAborted()
   if (
     typeof value?.revision !== 'string' ||
     (expected !== undefined && value.revision !== expected) ||

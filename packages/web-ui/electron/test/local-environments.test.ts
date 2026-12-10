@@ -1,9 +1,10 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { mkdtemp, mkdir, writeFile, rm, realpath, copyFile, readFile, readdir, cp } from 'node:fs/promises'
+import { mkdtemp, mkdir, writeFile, rm, realpath, copyFile, readFile, readdir, cp, symlink } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { randomUUID } from 'node:crypto'
-import { join } from 'node:path'
+import { createRequire } from 'node:module'
+import { dirname, join } from 'node:path'
 import { pathToFileURL } from 'node:url'
 import { ContentWorkspace, resolveEnvironmentPackageChange } from '../../../content-dev/src/content-workspace.ts'
 import { LocalEnvironments } from '../local-environments.ts'
@@ -141,19 +142,24 @@ test('installs a recipe into a new persistent environment without replacing pack
   const api = f.open({
     acquireRecipe: async (source, staging, { signal, offline }) => {
       signal.throwIfAborted()
-      await mkdir(staging)
+      await mkdir(staging, { recursive: true })
+      await writeFile(
+        join(staging, 'package.json'),
+        JSON.stringify({ name: '@fixture/environment', version: '1.2.3', dependencies: {} }),
+      )
       acquisitions.push({ source, offline, staging })
-      return { document, directory: staging }
+      return { document, directory: staging, integrity: 'sha512-' + 'A'.repeat(86) + '==' }
     },
   })
   const file = { action: 'install-recipe', source: { kind: 'file' } }
   const selected = join(f.root, 'friends.tgz')
+  await writeFile(selected, 'fixture archive')
   const chooser = { chooseRecipeArchive: async () => selected }
   assert.equal(await api.request(file, { chooseRecipeArchive: async () => null }), null)
   await assert.rejects(api.request({ ...file, source: { kind: 'file', file: selected } }, chooser), {
     code: 'INVALID_REQUEST',
   })
-  await assert.rejects(api.request({ ...file, environmentId: '../escape' }, chooser), { code: 'INVALID_REQUEST' })
+  await assert.rejects(api.request({ ...file, environmentId: '../escape' }, chooser), { code: 'RESOURCE_ID_INVALID' })
   const result = await complete(api, (await api.request(file, chooser)).operationId)
   assert.equal(result.kind, 'environment.install-recipe')
   assert.equal(result.status, 'succeeded', JSON.stringify(result.error))
@@ -257,10 +263,14 @@ test('failed captured tasks can be retried, report real stages and clear termina
 test('relocated desktop environment module loads without workspace packages and delegates package state', async t => {
   const root = await mkdtemp(join(tmpdir(), 'relocated-environments-'))
   t.after(() => rm(root, { recursive: true, force: true }))
+  const webRequire = createRequire(new URL('../../package.json', import.meta.url))
+  const semverEntry = webRequire.resolve('semver')
+  await mkdir(join(root, 'node_modules'), { recursive: true })
+  await symlink(dirname(semverEntry), join(root, 'node_modules/semver'), 'dir')
   const file = join(root, 'local-environments.ts')
   await copyFile(new URL('../local-environments.ts', import.meta.url), file)
   const { LocalEnvironments: Relocated } = await import(pathToFileURL(file).href)
-  const workspace = { root, close: async () => {} }
+  const workspace = { root, close: async () => {}, isExternalEnvironment: async () => false }
   const input = { action: 'remove-package', environmentId: 'friends', name: 'sample', expectedRevision: 'current' }
   const api = new Relocated({
     openWorkspace: async () => workspace,
@@ -459,9 +469,9 @@ test('migrates the generated default to the shared installation, preserves edits
       { action: 'use-member', targetId: target },
       { action: 'import', bundle, environmentId: target },
     ])
-      await assert.rejects(api.request(request), { code: 'BUILTIN_ENVIRONMENT_READ_ONLY' })
+      await assert.rejects(api.request(request), { code: 'ENVIRONMENT_READ_ONLY' })
   }
-  await assert.rejects(api.request({ action: 'import', bundle }), { code: 'BUILTIN_ENVIRONMENT_READ_ONLY' })
+  await assert.rejects(api.request({ action: 'import', bundle }), { code: 'ENVIRONMENT_READ_ONLY' })
   const sameIdRecipe = await api.request({ action: 'install-recipe', source: { kind: 'npm', spec: 'official@1.0.0' } })
   assert.equal((await complete(api, sameIdRecipe.operationId)).error.code, 'BUILTIN_ENVIRONMENT_READ_ONLY')
   const copy = await api.request({

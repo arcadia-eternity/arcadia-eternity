@@ -31,6 +31,7 @@ export interface ManagementTransfersOptions {
   directory: string
   validate: StaticPreparer
   beforeImport?: (actor: ManagementActor, environmentId: string) => Promise<void>
+  beforeCommitImport?: (actor: ManagementActor, environmentId: string) => Promise<void>
   onImported?: () => Promise<void>
   maxBytes?: number
   ttlMs?: number
@@ -240,6 +241,8 @@ export class ManagementTransfers {
       return fail('ENVIRONMENT_EXPORT_INVALID')
     }
     if (bytes.length > this.maxBytes) fail('TRANSFER_TOO_LARGE', 413)
+    const targetEnvironmentId = input.environmentId ?? (bundle as EnvironmentExport).document?.id
+    if (targetEnvironmentId) await this.options.beforeImport?.(actor, targetEnvironmentId)
     const bundleDigest = sha256Hex(bytes)
     const uploadId = sha256Hex(`${this.options.operations.ownerId}\0${managementScopeKey(this.scope)}\0${bundleDigest}`)
     const name = `upload-${uploadId}.json`
@@ -280,7 +283,7 @@ export class ManagementTransfers {
                 expectedRevision: input.expectedRevision ?? null,
                 signal: context.signal,
                 beforeCommit: async () => {
-                  await this.options.beforeImport?.(actor, input.environmentId ?? parsed.document.id)
+                  await this.options.beforeCommitImport?.(actor, input.environmentId ?? parsed.document.id)
                   // This is the cancellation boundary: after durable intent, file commit
                   // may fail but can no longer be represented as a cancelled/no-op import.
                   await context.commit(

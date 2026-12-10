@@ -32,7 +32,7 @@ async function load() {
     loaded.value =
       props.location === 'desktop'
         ? (await localEnvironmentRequest<{ environments: ManagedEnvironment[] }>({ action: 'snapshot' })).environments
-            .filter(e => !e.builtin)
+            .filter(e => !e.builtin && !e.readOnly)
             .map(e => ({ id: e.document.id, name: e.document.name, revision: e.revision }))
         : (await listBrowserEnvironments()).map(e => ({
             id: e.id,

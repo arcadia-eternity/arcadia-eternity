@@ -21,6 +21,8 @@ import { dirname, isAbsolute, join, relative, resolve, sep } from 'node:path'
 import { fileURLToPath, pathToFileURL } from 'node:url'
 import { promisify } from 'node:util'
 import YAML from 'yaml'
+import { stageBundledOfficialEnvironmentPackages } from '@arcadia-eternity/content-sdk/management-workspace'
+import { withShippedCatalogArchive } from '@arcadia-eternity/pack-loader/node'
 import { collectDesktopLicenses } from './desktop-runtime-licenses.mjs'
 import { verifyDesktopProductionDependencies } from './desktop-production-dependencies.mjs'
 import { locateDesktopSqliteBinary, stageDesktopSqlite, loadElectronRebuild } from './desktop-sqlite-native.mjs'
@@ -32,6 +34,7 @@ import { materializeLinklessModules } from './desktop-linkless-modules.mjs'
 const exec = promisify(execFile)
 const repo = fileURLToPath(new URL('../', import.meta.url))
 const require = createRequire(import.meta.url)
+const semver = createRequire(new URL('../packages/pack-loader/package.json', import.meta.url))('semver')
 const pnpmVersion = '11.21.0'
 
 function inside(root, target) {
@@ -71,6 +74,27 @@ export async function verifyDesktopRuntime(
     manifest.releaseReady !== (notices.missing.length === 0)
   )
     throw new Error('Invalid desktop runtime manifest or license inventory')
+  const officialContent = manifest.officialContent
+  if (officialContent !== undefined) {
+    if (
+      officialContent.baseArchive !== 'official-content/data-pack-base.tgz' ||
+      typeof officialContent.baseVersion !== 'string' ||
+      officialContent.environmentPackages !== 'official-content/environment-packages'
+    )
+      throw new Error('Invalid official content package declaration')
+    const archive = await stat(join(root, officialContent.baseArchive))
+    if (!archive.isFile() || archive.size === 0) throw new Error('Official base package archive is missing')
+    for (const packageName of ['environment-default', 'environment-training-120']) {
+      const file = join(root, officialContent.environmentPackages, '@arcadia-eternity', packageName, 'package.json')
+      const packageManifest = JSON.parse(await readFile(file, 'utf8'))
+      if (
+        packageManifest.name !== `@arcadia-eternity/${packageName}` ||
+        semver.valid(packageManifest.version) !== packageManifest.version ||
+        packageManifest.dependencies?.['@arcadia-eternity/data-pack-base'] !== officialContent.baseVersion
+      )
+        throw new Error(`Invalid official environment package ${packageName}`)
+    }
+  }
   if (!manifest.releaseReady && !allowIncompleteNotices)
     throw new Error(`Strict license check failed: ${notices.missing.length} license notices require review`)
   await validateDesktopRuntimeFiles(root)
@@ -321,6 +345,14 @@ export async function stageDesktopRuntime({ output, online = false, allowIncompl
     }
     if (hasLocalAssets)
       await cp(join(repo, 'packs/base/assets'), join(pack, 'assets'), { recursive: true, verbatimSymlinks: true })
+    const officialContent = join(runtime, 'official-content')
+    await mkdir(officialContent, { recursive: true })
+    const baseManifest = JSON.parse(await readFile(join(pack, 'package.json'), 'utf8'))
+    const npmCli = join(npmRoot, 'bin/npm-cli.js')
+    await withShippedCatalogArchive(pack, npmCli, archive => cp(archive, join(officialContent, 'data-pack-base.tgz')))
+    await stageBundledOfficialEnvironmentPackages(baseManifest.version, officialContent, specifier =>
+      join(repo, 'packs', specifier.slice('@arcadia-eternity/'.length)),
+    )
     // This absolute build-machine store path is not needed by Node and is not relocatable.
     await rm(join(runtime, 'node_modules/.modules.yaml'), { force: true })
     await verifyDesktopProductionDependencies(runtime)
@@ -364,6 +396,11 @@ export async function stageDesktopRuntime({ output, online = false, allowIncompl
       pnpm: pnpmVersion,
       nativeModules: [sqlite],
       workspacePackages,
+      officialContent: {
+        baseArchive: 'official-content/data-pack-base.tgz',
+        baseVersion: baseManifest.version,
+        environmentPackages: 'official-content/environment-packages',
+      },
       ...(dependencyLayout ? { dependencyLayout } : {}),
     }
     await writeFile(join(runtime, 'arcadia-desktop-runtime.json'), JSON.stringify(manifest, null, 2) + '\n')

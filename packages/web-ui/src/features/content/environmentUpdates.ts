@@ -8,8 +8,8 @@ import {
 } from '@arcadia-eternity/pack-loader/workshop'
 import { browserWorkshopLockRegistry, readPackageSources } from '@/services/packageSources'
 import type { ManagedEnvironment, ManagedEnvironmentInstallation } from '@/types/management'
-import type { InstalledContentPackage } from '@/types/contentPackages'
 import { workshopVersionSource } from '@/types/workshop'
+import { isDesktop } from '@/utils/env'
 import { workshopError, type WorkshopSource } from '../workshop/workshopSource'
 import { revocation } from '../workshop/workshopFormat'
 
@@ -18,7 +18,6 @@ export interface DependencyUpdate {
   registry: string
   current: string
   version: string
-  // The bundled package has a separate compatibility and activation workflow.
   officialBase: boolean
 }
 
@@ -27,12 +26,28 @@ export type UpdateInstallation = Pick<Ready, 'environmentId' | 'draftRevision'> 
   members?: Pick<NonNullable<Ready['members']>[number], 'name' | 'version' | 'direct' | 'resolved'>[]
 }
 
+export async function newestWorkshopUpdate(
+  workshop: WorkshopSource,
+  registry: string,
+  project: WorkshopProject,
+  current: string,
+  revoked: (version: string) => boolean = () => false,
+) {
+  const versions = await workshop.versions(registry, project.name, workshopVersionSource(project.source))
+  return versions.find(
+    row =>
+      !revoked(row.version) &&
+      row.updateEligible !== false &&
+      semver.valid(row.version) &&
+      semver.gt(row.version, current) &&
+      (!semver.prerelease(row.version) || semver.prerelease(current)),
+  )?.version
+}
+
 export async function findEnvironmentUpdates(
   environment: ManagedEnvironment,
   installation: UpdateInstallation,
   workshop: WorkshopSource,
-  base: InstalledContentPackage | undefined,
-  checkOfficial: (id: string) => Promise<unknown>,
   signal: AbortSignal,
 ) {
   const updates: DependencyUpdate[] = []
@@ -40,7 +55,6 @@ export async function findEnvironmentUpdates(
   const checked = new Set<string>()
   const members = installation.members?.filter(member => member.direct && semver.valid(member.version)) ?? []
   if (
-    environment.builtin ||
     installation.draftRevision !== environment.revision ||
     installation.environmentId !== environment.document.id ||
     !members.length
@@ -64,7 +78,7 @@ export async function findEnvironmentUpdates(
         const spec = parseDependencySpec(environment.document.packages[project.name])
         const officialBase = project.name === '@arcadia-eternity/data-pack-base'
         if (officialBase) {
-          if (!registry.official || project.source.type !== 'npm' || !base) continue
+          if (!registry.official || project.source.type !== 'npm') continue
         } else if (
           !matchesWorkshopSource(project, member.resolved, {
             version: member.version,
@@ -82,21 +96,12 @@ export async function findEnvironmentUpdates(
             continue
         }
         try {
-          let candidates: string[]
-          if (officialBase && base) {
-            const newer = await checkOfficial(base.id)
-            candidates = [typeof newer === 'string' ? newer : base.version, base.version]
-          } else {
-            candidates = (
-              await workshop.versions(registry.id, project.name, workshopVersionSource(project.source))
-            ).map(item => item.version)
-          }
-          const version = candidates.find(
-            value =>
-              semver.valid(value) &&
-              semver.gt(value, member.version) &&
-              (!semver.prerelease(value) || semver.prerelease(member.version)) &&
-              !revocation(view.revocations, project.name, value),
+          const version = await newestWorkshopUpdate(
+            workshop,
+            registry.id,
+            project,
+            member.version,
+            value => !!revocation(view.revocations, project.name, value),
           )
           if (version) updates.push({ project, registry: registry.id, current: member.version, version, officialBase })
           checked.add(project.name)
@@ -117,24 +122,30 @@ export async function updatedEnvironmentDocument(
   environment: ManagedEnvironment,
   updates: DependencyUpdate[],
   workshop: WorkshopSource,
-  bundledVersion?: string,
 ) {
   const document = structuredClone(toRaw(environment.document))
-  for (const { project, registry, version, officialBase } of updates) {
-    if (officialBase && bundledVersion !== version) {
-      if (!workshop.updateOfficial) throw new Error('此客户端不支持基础包更新')
-      await workshop.updateOfficial(version)
-    } else {
-      await workshop.install({
-        action: 'install',
-        registry,
-        name: project.name,
-        version,
-        expectedSource: workshopVersionSource(project.source),
-      })
-    }
+  for (const { project, registry, version } of updates) {
+    await workshop.install({
+      action: 'install',
+      registry,
+      name: project.name,
+      version,
+      expectedSource: workshopVersionSource(project.source),
+    })
     document.packages[project.name] = workshopDependencySpec(project, version)
   }
   document.sources = document.sources.filter(name => !updates.some(update => update.project.name === name))
   return document
+}
+
+/** Refresh the official environment catalog and prepare any new upstream environment releases. */
+export async function updateOfficialEnvironments(signal: AbortSignal) {
+  signal.throwIfAborted()
+  if (isDesktop) {
+    await window.arcadiaDesktop!.refreshOfficialEnvironments!()
+  } else {
+    const { refreshWebInstallation, usesWebInstallation } = await import('@/services/webInstallation')
+    if (usesWebInstallation) await refreshWebInstallation()
+  }
+  signal.throwIfAborted()
 }

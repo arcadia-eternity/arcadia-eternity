@@ -33,8 +33,6 @@
     "@arcadia-eternity/content-sdk": "workspace:^",
     "@arcadia-eternity/data-pack-base": "workspace:^",
     "@arcadia-eternity/database": "workspace:^",
-    "@arcadia-eternity/environment-default": "workspace:*",
-    "@arcadia-eternity/environment-training-120": "workspace:*",
     "@arcadia-eternity/pack-loader": "workspace:^",
     "@arcadia-eternity/protocol": "workspace:^",
     "@arcadia-eternity/schema": "workspace:^",

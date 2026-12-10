@@ -1,4 +1,3 @@
-import { readFile } from 'node:fs/promises'
 import { EnvironmentRuleDeclarationSchema } from '@arcadia-eternity/const'
 import { readInstalledEnvironmentDocument } from '@arcadia-eternity/content-sdk/prepared-document'
 import { randomUUID } from 'node:crypto'
@@ -36,11 +35,11 @@ export async function initializeHostEnvironment({
     validateWorkspaceProject(input, {
       effectPreparation: management.options.allowThirdPartyExecution ? 'compile' : 'prebuilt-only',
     })
-  const baseRules = () =>
-    readFile(new URL(import.meta.resolve('@arcadia-eternity/environment-default/package.json')), 'utf8').then(raw =>
-      EnvironmentRuleDeclarationSchema.parse(JSON.parse(raw).arcadiaEnvironment.rules),
-    )
-  const shipped = Object.values(workspace.builtinEnvironmentIds ?? {}).includes(environmentId)
+  const baseRules = async () => {
+    const builtin = await workspace.getDraft('builtin-server').catch(() => undefined)
+    return EnvironmentRuleDeclarationSchema.parse(builtin?.document.rules ?? { schemaVersion: 1 })
+  }
+  const shipped = await workspace.isExternalEnvironment(environmentId)
   if (
     projectDirectory &&
     !shipped &&

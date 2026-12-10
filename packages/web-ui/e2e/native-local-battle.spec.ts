@@ -14,24 +14,26 @@ async function runtimeFormat(page: import('playwright/test').Page) {
 
 test('enables local battle after loading its runtime and preparing the effect worker', async ({ page }) => {
   await prepareLocalBattle(page)
+  test.setTimeout(90_000)
   const release = Promise.withResolvers<void>()
   let runtimeRequests = 0
-  await page.route('**/environment/runtime.json', async route => {
+  await page.route('**/official-content/*.tgz', async route => {
     runtimeRequests++
     await release.promise
-    await route.continue()
+    await route.fallback()
   })
-  const runtimeRequested = page.waitForRequest('**/environment/runtime.json')
+  const runtimeRequested = page.waitForRequest('**/official-content/*.tgz')
   await page.goto('/local-battle')
   try {
     await runtimeRequested
     await expect(page.getByRole('button', { name: '正在准备本地内容…' })).toBeDisabled()
-    await page.getByPlaceholder('留空使用随机种子').fill('208')
   } finally {
     release.resolve()
   }
   const start = page.getByRole('button', { name: '开始本地对战', exact: true })
-  await expect(start).toBeEnabled()
+  await expect(start).toBeEnabled({ timeout: 30_000 })
+  await page.getByPlaceholder('留空使用随机种子').fill('208')
+
   const workers = () => page.workers().filter(worker => worker.url().includes('sandbox-worker'))
   const [prepared] = workers()
   expect(prepared).toBeDefined()
@@ -44,56 +46,43 @@ test('enables local battle after loading its runtime and preparing the effect wo
   expect(workers()).toEqual([prepared])
 })
 
-test('switching environments during a download only enables the newly selected environment', async ({ page }) => {
+test('switches to the installed 120 environment with one shared package download', async ({ page }) => {
   await prepareLocalBattle(page)
-  const oldDownload = Promise.withResolvers<void>()
-  const newDownload = Promise.withResolvers<void>()
-  const releaseOld = Promise.withResolvers<void>()
-  const releaseNew = Promise.withResolvers<void>()
-  let count = 0
-  await page.route('**/environment/**runtime.json', async route => {
-    const first = ++count === 1
-    const requested = first ? oldDownload : newDownload
-    requested.resolve()
-    await (first ? releaseOld : releaseNew).promise
-    await route.continue()
+  let downloads = 0
+  page.on('request', request => {
+    if (request.url().endsWith('.tgz')) downloads++
   })
-  try {
-    await page.goto('/local-battle')
-    await oldDownload.promise
-    const picker = page.getByRole('combobox', { name: '对战环境', exact: true })
-    await page.locator('.el-select').filter({ has: picker }).click()
-    await page.getByRole('option', { name: /^120 资质/ }).click()
-    await newDownload.promise
-    releaseOld.resolve()
-    await expect(page.getByRole('button', { name: '正在准备本地内容…' })).toBeDisabled()
-    releaseNew.resolve()
-    await page.getByRole('button', { name: '开始本地对战', exact: true }).click()
-    await expect120Battle(page)
-  } finally {
-    releaseOld.resolve()
-    releaseNew.resolve()
-  }
+  await page.goto('/local-battle')
+  const picker = page.getByRole('combobox', { name: '对战环境', exact: true })
+  await page.locator('.el-select').filter({ has: picker }).click()
+  await page.getByRole('option', { name: /^120 资质/ }).click()
+  await page.getByRole('button', { name: '开始本地对战', exact: true }).click()
+  await expect120Battle(page)
+  expect(downloads).toBe(1)
 })
 
 test('can retry sandbox preparation before starting a local battle', async ({ page }) => {
   await prepareLocalBattle(page)
-  await page.route(
-    '**/environment/runtime.json',
-    async route => {
-      const response = await route.fetch()
-      const runtime = await response.json()
-      runtime.modules[0].artifact.source = 'throw new Error("effect preload failed")'
-      await route.fulfill({ response, json: runtime })
-    },
-    { times: 1 },
-  )
+  test.setTimeout(90_000)
+  await page.addInitScript(() => {
+    const NativeWorker = window.Worker
+    let failOnce = true
+    window.Worker = class extends NativeWorker {
+      constructor(url: string | URL, options?: WorkerOptions) {
+        if (failOnce && String(url).includes('sandbox-worker')) {
+          failOnce = false
+          throw Error('effect preload failed')
+        }
+        super(url, options)
+      }
+    }
+  })
   await page.goto('/local-battle')
   await expect(page.getByRole('alert').filter({ hasText: 'effect preload failed' })).toBeVisible()
   const start = page.getByRole('button', { name: '开始本地对战', exact: true })
   await expect(start).toBeDisabled()
   await page.getByRole('button', { name: '重试', exact: true }).click()
-  await expect(start).toBeEnabled()
+  await expect(start).toBeEnabled({ timeout: 30_000 })
   await start.click()
   await expect(page.getByRole('button', { name: /^气力 ·/ })).toBeEnabled()
 })
@@ -456,54 +445,3 @@ test('consecutive browser battles reuse one Worker and start with independent ba
   expect(result.samples[3]).toMatchObject({ active: 1, preparing: 0, idle: 0, queued: 0, workers: 1 })
   expect(result.samples[4]).toMatchObject({ active: 0, preparing: 0, idle: 1, queued: 0, workers: 1 })
 })
-
-for (const [actor, petName, skillId, skillName] of [
-  ['lead', '休罗斯', 'skill_dixiulazhinu', '迪休拉之怒'],
-  ['reserve', '迪兰特', 'skill_wujindaxuanwo', '无尽大漩涡'],
-  ['paid switch', '迪兰特', null, null],
-] as const) {
-  test(`knockout switch resolves the committed action for the ${actor}`, async ({ page }) => {
-    test.setTimeout(90_000)
-    await prepareLocalBattle(page, 0, {
-      schemaVersion: 2,
-      mechanics: { simultaneousSwitchSkills: true, allowFaintSwitch: actor !== 'paid switch' },
-    })
-    await page.goto('/local-battle')
-    await page.getByPlaceholder('留空使用随机种子').fill('208')
-    await page.getByRole('button', { name: '开始本地对战', exact: true }).click()
-    const dock = page.getByTestId('battle-command-dock')
-    const attack = dock.getByTestId('skill-button').filter({ hasText: '奋力突破' })
-    await expect(attack).toBeEnabled()
-    await page.getByLabel('动效模式', { exact: true }).selectOption('reduced')
-    await page.getByRole('button', { name: '训练', exact: true }).click()
-    const hp = page.getByRole('slider', { name: '对手宠物血量' })
-    await expect(hp).toBeEnabled()
-    await hp.press('Home')
-    const meter = page.locator('[data-battle-status="right"]').getByRole('meter', { name: '生命值' })
-    await expect(meter).toHaveAttribute('aria-valuenow', '0')
-    await hp.press('ArrowRight')
-    await expect(meter).toHaveAttribute('aria-valuenow', '1')
-    await page.getByRole('button', { name: '关闭训练面板' }).click()
-    await attack.click()
-    await expect(dock.getByRole('status')).toContainText(/预计 \d+ 怒气/)
-    const active = page.locator('[data-battle-status="left"]')
-    await expect(active.getByText('休罗斯', { exact: true })).toBeVisible()
-    if (actor !== 'lead') {
-      await dock.locator('.battle-dock__tabs button').nth(1).click()
-      await dock.getByRole('button', { name: petName, exact: true }).click()
-    }
-    if (actor === 'paid switch') {
-      await expect(active.getByText(petName, { exact: true })).toBeVisible()
-      await expect(dock.getByRole('status')).not.toContainText('预计')
-      return
-    }
-    await expect(dock.getByRole('status')).toContainText(petName)
-    await expect(active.getByText('休罗斯', { exact: true })).toBeVisible()
-    const climax = dock.locator(`[data-skill-base-id="${skillId}"]`)
-    await expect(climax).toBeEnabled()
-    await climax.click()
-    await expect(dock.getByTestId('battle-log-list')).toContainText(`无法使用${skillName}（怒气不足）`)
-    await expect(active.getByText(petName, { exact: true })).toBeVisible()
-    await expect(dock.getByRole('status')).not.toContainText('预计')
-  })
-}

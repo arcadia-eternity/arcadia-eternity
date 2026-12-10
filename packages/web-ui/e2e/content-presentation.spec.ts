@@ -1,11 +1,15 @@
+import { createHash } from 'node:crypto'
+import { inc } from 'semver'
+import { OFFICIAL_WORKSHOP_SITES } from '@arcadia-eternity/pack-loader/workshop'
 import { expect, test } from 'playwright/test'
+import { patchOfficialContent } from './helpers/local-battle-fixture'
 import { mkdir, writeFile, rm } from 'node:fs/promises'
 import { dirname } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { createSingleProcessApp } from '../../server/src/runtime/app'
 import { createNpmFixture } from '../../server/test/fixtures/npm'
 
-test('the encyclopedia loads the prepared catalog and skin manifest once without Web Crypto on LAN HTTP', async ({
+test('the encyclopedia loads the official installation archive once without Web Crypto on LAN HTTP', async ({
   page,
   baseURL,
 }) => {
@@ -17,14 +21,124 @@ test('the encyclopedia loads the prepared catalog and skin manifest once without
   const requests: string[] = []
   page.on('request', request => {
     const url = new URL(request.url())
-    if (url.origin === origin && /^(?:\/environment\/|\/data\/|\/pack(?:\.json|-lock\.yaml))/.test(url.pathname))
+    if (
+      url.origin === origin &&
+      /^(?:\/official-content\/|\/environment\/|\/data\/|\/pack(?:\.json|-lock\.yaml))/.test(url.pathname)
+    )
       requests.push(url.pathname)
   })
   await page.goto('/dex', { waitUntil: 'domcontentloaded' })
   await expect(page.getByRole('heading', { name: '图鉴', exact: true })).toBeVisible()
   await expect(page.getByText(/共 [1-9][0-9]* 个/)).toBeVisible()
   await expect(page.getByRole('alert').filter({ hasText: '查看个人资料' })).toHaveCount(0)
-  await expect.poll(() => [...requests].sort()).toEqual(['/environment/catalog.json', '/environment/skins.json'])
+  expect(requests).toEqual([
+    '/official-content/release.json',
+    expect.stringMatching(/^\/official-content\/[0-9a-f]{64}\.tgz$/),
+  ])
+  requests.length = 0
+  await page.reload({ waitUntil: 'domcontentloaded' })
+  await expect(page.getByText(/共 [1-9][0-9]* 个/)).toBeVisible()
+  expect(requests).toEqual(['/official-content/release.json'])
+})
+
+test('upgrades the installed base and keeps the last valid release through a failed update', async ({ page }) => {
+  test.setTimeout(300_000)
+  const registry = 'https://packages.example.test/npm/'
+  const name = '@arcadia-eternity/data-pack-base'
+  await page.addInitScript(registry => localStorage.setItem('arcadia.package-sources.npm-registry', registry), registry)
+  let publicRequests = 0
+  await page.route('https://registry.npmjs.org/**', route => {
+    publicRequests++
+    return route.abort()
+  })
+  await page.route('**/installation-test', route =>
+    route.fulfill({ contentType: 'text/html', body: '<!doctype html><title>Environment installation</title>' }),
+  )
+  await page.goto('/installation-test', { waitUntil: 'domcontentloaded' })
+  const version = () =>
+    page.evaluate(async () => {
+      const client = '/@vite/client'
+      await import(client)
+      const path = '/src/services/preparedWebEnvironment.ts'
+      return (await (await import(path)).readPreparedWebCatalog()).packages[0].version
+    })
+  const original = await version()
+  const next = inc(original, 'patch')!
+  const { archive, release } = await patchOfficialContent(page, () => {}, undefined, next)
+  await page.unroute('**/official-content/release.json')
+  const project = {
+    name,
+    id: 'demo.base',
+    title: '基础包',
+    kind: 'package',
+    source: { type: 'npm' },
+    official: true,
+    featured: false,
+    tags: [],
+    authors: [],
+    summary: '',
+  }
+  for (const site of OFFICIAL_WORKSHOP_SITES)
+    await page.route(site + 'index.json', route =>
+      route.fulfill({
+        json: {
+          type: 'index',
+          spec: 2,
+          registry: 'official',
+          generatedAt: new Date().toISOString(),
+          projects: [project],
+          revocations: [],
+        },
+      }),
+    )
+  const tarball = registry + name + '/-/data-pack-base-' + next + '.tgz'
+  const integrity = 'sha512-' + createHash('sha512').update(archive).digest('base64')
+  let damaged = true
+  let invalidPreset = false
+  await page.route(registry + '**', route => {
+    const url = decodeURIComponent(route.request().url())
+    if (url === tarball) return route.fulfill({ body: damaged ? Buffer.from('incomplete') : archive })
+    if (url === registry + name)
+      return route.fulfill({
+        json: { name, versions: { [next]: { engines: { arcadia: '*' } } }, 'dist-tags': { latest: next } },
+      })
+    if (url === registry + name + '/' + next)
+      return route.fulfill({ json: { name, version: next, dist: { tarball, integrity } } })
+    const recipeName = url.slice(registry.length, -(next.length + 1))
+    const id = recipeName.endsWith('environment-default') ? 'builtin-server' : 'training-120'
+    const { packages, ...arcadiaEnvironment } = release.environments.find((doc: { id: string }) => doc.id === id)
+    return route.fulfill({
+      json: {
+        name: recipeName,
+        version: invalidPreset && id === 'training-120' ? original : next,
+        dependencies: packages,
+        arcadiaEnvironment,
+      },
+    })
+  })
+  const update = () =>
+    page.evaluate(
+      async ({ project, next }) => {
+        const path = '/src/services/webInstallation.ts'
+        await (await import(path)).activateWebCatalog({ registry: 'official', project, version: next })
+      },
+      { project, next },
+    )
+  await expect(update()).rejects.toThrow(/校验/)
+  expect(await version()).toBe(original)
+  damaged = false
+  invalidPreset = true
+  await expect(update()).rejects.toThrow(/OFFICIAL_ENVIRONMENT_PACKAGE_MISMATCH/)
+  expect(await version()).toBe(original)
+  invalidPreset = false
+  await update()
+  expect(await version()).toBe(next)
+  await page.reload({ waitUntil: 'domcontentloaded' })
+  expect(await version()).toBe(next)
+  await page.route('**/official-content/release.json', route => route.abort())
+  await page.reload({ waitUntil: 'domcontentloaded' })
+  expect(await version()).toBe(next)
+  expect(publicRequests).toBe(0)
 })
 
 test('a real npm environment reuses verified image bytes and renders reactive bilingual rich text', async ({

@@ -331,6 +331,7 @@ export class ManagedProjects {
       useSelectedBase?: boolean
       expectedRevision: string | null
       document?: PrepareEnvironmentInput['document']
+      environmentPackage?: PrepareEnvironmentInput['environmentPackage']
       signal?: AbortSignal
       beforeCommit?: () => Promise<void>
     },
@@ -362,6 +363,7 @@ export class ManagedProjects {
   /** Refresh only shipped bytes, without resolving or downloading third-party dependencies. */
   async synchronizeBundledBase(workspace: ContentWorkspace, validate: StaticPreparer): Promise<void> {
     for (const draft of await workspace.listDrafts()) {
+      if (await workspace.isExternalEnvironment(draft.document.id)) continue
       await this.synchronizeProject(
         join(workspace.root, 'environments', draft.document.id),
         async (directory, version) => {
@@ -477,6 +479,7 @@ export class ManagedProjects {
       onProgress?: PrepareEnvironmentInput['onProgress']
       projectDirectory?: string
       officialBaseRoot?: string
+      environmentPackage?: PrepareEnvironmentInput['environmentPackage']
       useSelectedBase?: boolean
     },
     consume: (directory: string, signal: AbortSignal, document: PrepareEnvironmentInput['document']) => Promise<T>,

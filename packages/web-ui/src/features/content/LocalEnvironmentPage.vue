@@ -188,7 +188,7 @@ const relatedHostId = computed(
   () => entries.value.find(entry => entry.key === navigation.value.selected)?.hostEnvironmentId,
 )
 const viewingHosted = computed(() => navigation.value.selected.startsWith('host/'))
-const editableEnvironments = computed(() => snapshot.value.environments.filter(item => !item.builtin))
+const editableEnvironments = computed(() => snapshot.value.environments.filter(item => !item.builtin && !item.readOnly))
 const targetEnvironment = computed(() =>
   editableEnvironments.value.find(item => item.document.id === packageEnvironmentId.value),
 )
@@ -400,11 +400,11 @@ async function applyDocument(document: ManagedEnvironmentDocument, expectedRevis
     () => !disposed,
   )
 }
-async function applyUpdates(environment: ManagedEnvironment, updates: DependencyUpdate[], baseVersion?: string) {
+async function applyUpdates(environment: ManagedEnvironment, updates: DependencyUpdate[]) {
   const saved = await run(async () => {
-    const document = await updatedEnvironmentDocument(environment, updates, createWorkshopSource(), baseVersion)
+    const document = await updatedEnvironmentDocument(environment, updates, createWorkshopSource())
     await refreshMaterials()
-    await applyDocument(document, environment.revision)
+    if (!environment.builtin && !environment.readOnly) await applyDocument(document, environment.revision)
   }, '环境依赖已更新。')
   return saved
 }
@@ -593,7 +593,7 @@ onBeforeUnmount(() => {
       </template>
       <template #dependency-updates="{ environment, installation }">
         <EnvironmentDependencyUpdates
-          v-if="library && hasWorkshop"
+          v-if="library && hasWorkshop && !environment.builtin && !environment.readOnly"
           :key="environment.document.id + ':' + environment.revision"
           :environment="environment"
           :installation="installation"

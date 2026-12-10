@@ -45,6 +45,13 @@ export {
   hasInstalledClosure,
 } from './environment-member-transfer.ts'
 import { parseManifestDraft, preparedDocument } from './prepared-document.ts'
+import {
+  isExternalEnvironment,
+  listExternalEnvironmentIds,
+  migrateEnvironmentWorkspace,
+  registerExternalEnvironment,
+  unregisterExternalEnvironment,
+} from './environment-workspace.ts'
 export { readInstalledEnvironmentDocument } from './prepared-document.ts'
 export { normalizeEnvironmentDocument } from './debug-environments.ts'
 export type { EnvironmentRules } from './debug-environments.ts'
@@ -113,6 +120,7 @@ export interface UnavailableInstallation {
   reason: string
 }
 export interface PrepareEnvironmentInput {
+  environmentPackage?: { name: string; version: string }
   onProgress?: (progress: { stage: string; completed?: number; total?: number }) => void | Promise<void>
   environmentId: string
   expectedRevision: string | null
@@ -207,6 +215,17 @@ export interface ContentWorkspace {
   readonly bootId: string
   readonly builtinEnvironmentAliases?: Readonly<Record<string, string>>
   readonly builtinEnvironmentIds?: Readonly<Record<string, string>>
+  isExternalEnvironment(environmentId: string): Promise<boolean>
+  listExternalEnvironmentIds(): Promise<string[]>
+  registerExternalEnvironment(input: {
+    name: string
+    version: string
+    spec?: string
+    resolved?: string
+    integrity?: string
+    dependencies?: Record<string, string>
+  }): Promise<void>
+  unregisterExternalEnvironment(name: string): Promise<void>
   listDrafts(): Promise<EnvironmentDraft[]>
   getDraft(environmentId: string): Promise<EnvironmentDraft>
   saveDraft(input: { document: unknown; expectedRevision: string | null }): Promise<EnvironmentDraft>
@@ -398,6 +417,25 @@ class ContentWorkspaceImplementation implements OwnedContentWorkspace {
     this.root = root
     this.#options = options
   }
+  isExternalEnvironment(id: string) {
+    return this.#exclusive(() => isExternalEnvironment(this.root, checkId(id, envId)))
+  }
+  listExternalEnvironmentIds() {
+    return this.#exclusive(() => listExternalEnvironmentIds(this.root))
+  }
+  registerExternalEnvironment(input: {
+    name: string
+    version: string
+    spec?: string
+    resolved?: string
+    integrity?: string
+    dependencies?: Record<string, string>
+  }) {
+    return this.#exclusive(() => registerExternalEnvironment(this.root, input), true)
+  }
+  unregisterExternalEnvironment(name: string) {
+    return this.#exclusive(() => unregisterExternalEnvironment(this.root, name), true)
+  }
   static async open(directory: string, options: ContentWorkspaceOptions = {}): Promise<OwnedContentWorkspace> {
     await regularDirectory(resolve(directory))
     const root = await realpath(directory)
@@ -413,6 +451,7 @@ class ContentWorkspaceImplementation implements OwnedContentWorkspace {
     })
     try {
       for (const name of ['environments', 'staging', 'imports']) await regularDirectory(join(root, name))
+      await migrateEnvironmentWorkspace(root)
       const file = join(root, 'workspace.json')
       const metadata = await readJson(file).catch(error => {
         if (errorCode(error) !== 'ENOENT') throw error
@@ -704,6 +743,8 @@ class ContentWorkspaceImplementation implements OwnedContentWorkspace {
       if ((draft?.revision ?? null) !== input.expectedRevision) throw contentError('REVISION_CONFLICT')
       const document = normalizeEnvironmentDocument(input.document ?? draft?.document)
       if (document.id !== input.environmentId) throw contentError('ENVIRONMENT_ID_MISMATCH')
+      if (!input.environmentPackage && (await isExternalEnvironment(this.root, document.id)))
+        throw contentError('ENVIRONMENT_READ_ONLY')
       assertBaseRetained(draft?.document, document)
       const source =
         input.projectDirectory ??
@@ -718,7 +759,10 @@ class ContentWorkspaceImplementation implements OwnedContentWorkspace {
     document: EnvironmentDocument,
     source: string,
     preparer: StaticPreparer,
-    input: Pick<PrepareEnvironmentInput, 'signal' | 'beforeCommit' | 'onProgress' | 'seedDirectory'> & {
+    input: Pick<
+      PrepareEnvironmentInput,
+      'signal' | 'beforeCommit' | 'onProgress' | 'seedDirectory' | 'environmentPackage'
+    > & {
       importId?: string
       expectedRevision?: string | null
       importing?: boolean
@@ -758,9 +802,14 @@ class ContentWorkspaceImplementation implements OwnedContentWorkspace {
           sources: document.sources.filter(name => name !== hostBaseName),
         }
       }
+      const environmentManifest = this.#manifest(document, manifest)
+      if (input.environmentPackage) {
+        environmentManifest.name = input.environmentPackage.name
+        environmentManifest.version = input.environmentPackage.version
+      }
       await writeFile(
         join(staging, 'package.json'),
-        json({ ...this.#manifest(document, manifest), dependencies: manifest.dependencies ?? {} }),
+        json({ ...environmentManifest, dependencies: manifest.dependencies ?? {} }),
       )
       const result = await checkedPreparation(
         await preparer({ directory: staging, draft: document, signal }),
@@ -1361,7 +1410,17 @@ export async function synchronizeShippedEnvironments(
   workspace: OwnedContentWorkspace,
   catalog: OfficialEnvironmentCatalog,
   adopted: Record<string, string>,
-  prepare: (document: EnvironmentDocument, expectedRevision: string | null) => Promise<unknown>,
+  prepare: (
+    document: EnvironmentDocument,
+    expectedRevision: string | null,
+    environmentPackage?: {
+      name: string
+      version: string
+      dependencies: Record<string, string>
+      resolved?: string
+      integrity?: string
+    },
+  ) => Promise<unknown>,
   officialBaseRoot?: string,
 ) {
   await workspace.registerBuiltinEnvironments(
@@ -1372,22 +1431,61 @@ export async function synchronizeShippedEnvironments(
   const drafts = await workspace.listDrafts()
   for (const document of catalog.environments) {
     const id = document.id
+    const environmentPackage = catalog.packages.find(pkg => pkg.id === id)
     const current = drafts.find(item => item.document.id === id)
+    const packageManifest = await readJson(join(workspace.root, 'environments', id, 'package.json')).catch(error => {
+      if (errorCode(error) === 'ENOENT') return undefined
+      throw error
+    })
+    const packageChanged =
+      environmentPackage &&
+      (!isRecord(packageManifest) ||
+        packageManifest.name !== environmentPackage.name ||
+        packageManifest.version !== environmentPackage.version)
     if (current && isDeepStrictEqual(current.document, document)) {
       const [installed] = await workspace.listInstallations(id)
       if (
+        !packageChanged &&
         installed?.status === 'ready' &&
         (!officialBaseRoot || installed.environmentVersion) &&
         installed.draftRevision === current.revision
       ) {
-        if (!selectedDigest || !Object.hasOwn(document.packages, hostBaseName)) continue
+        if (!selectedDigest || !Object.hasOwn(document.packages, hostBaseName)) {
+          if (environmentPackage)
+            await workspace.registerExternalEnvironment({
+              name: environmentPackage.name,
+              version: environmentPackage.version,
+              dependencies: environmentPackage.dependencies,
+              ...(environmentPackage.resolved && { resolved: environmentPackage.resolved }),
+              ...(environmentPackage.integrity && { integrity: environmentPackage.integrity }),
+            })
+          continue
+        }
         const digest = await catalogMaterialDigest(join(installed.directory, 'node_modules', hostBaseName)).catch(
           () => null,
         )
-        if (digest === selectedDigest) continue
+        if (digest === selectedDigest) {
+          if (environmentPackage)
+            await workspace.registerExternalEnvironment({
+              name: environmentPackage.name,
+              version: environmentPackage.version,
+              dependencies: environmentPackage.dependencies,
+              ...(environmentPackage.resolved && { resolved: environmentPackage.resolved }),
+              ...(environmentPackage.integrity && { integrity: environmentPackage.integrity }),
+            })
+          continue
+        }
       }
     }
-    await prepare(document, current?.revision ?? null)
+    await prepare(document, current?.revision ?? null, environmentPackage)
+    if (environmentPackage)
+      await workspace.registerExternalEnvironment({
+        name: environmentPackage.name,
+        version: environmentPackage.version,
+        dependencies: environmentPackage.dependencies,
+        ...(environmentPackage.resolved && { resolved: environmentPackage.resolved }),
+        ...(environmentPackage.integrity && { integrity: environmentPackage.integrity }),
+      })
   }
   return catalog.defaultEnvironment
 }

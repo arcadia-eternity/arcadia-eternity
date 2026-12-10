@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, ref, toRaw, watch } from 'vue'
 import type { ManagedReadyEnvironmentInstallation, ServerEnvironmentContent } from '@arcadia-eternity/protocol'
+import { usesWebInstallation } from '@/services/webInstallation'
 import { ElAlert } from 'element-plus'
 import type { ManagedEnvironment, ManagedEnvironmentDocument } from '@/types/management'
 import {
@@ -9,7 +10,7 @@ import {
   type BrowserEnvironmentMaterial,
 } from '@/services/browserWorkshopLibrary'
 import EnvironmentWorkspace from '../management/EnvironmentWorkspace.vue'
-import { workshopError } from '../workshop/workshopSource'
+import { createWorkshopSource, workshopError } from '../workshop/workshopSource'
 import EnvironmentDependencyUpdates from './EnvironmentDependencyUpdates.vue'
 import type { DependencyUpdate } from './environmentUpdates'
 import {
@@ -31,13 +32,18 @@ const snapshot = computed(() => props.entry && browserEditorSnapshot(props.entry
 const installed = computed(() => (props.entry && !('material' in props.entry) ? props.entry : undefined))
 const updates = computed(
   () =>
-    installed.value &&
+    props.entry &&
     snapshot.value && {
       environmentId: snapshot.value.environment.document.id,
       draftRevision: snapshot.value.environment.revision,
-      members: browserDirectPackages(installed.value)
-        .filter(pkg => pkg.name !== '@arcadia-eternity/data-pack-base')
-        .map(pkg => ({ ...pkg, direct: true })),
+      members: [
+        ...(installed.value
+          ? browserDirectPackages(installed.value).filter(pkg => pkg.name !== '@arcadia-eternity/data-pack-base')
+          : []),
+        ...(usesWebInstallation
+          ? props.entry.packages.filter(pkg => pkg.name === '@arcadia-eternity/data-pack-base')
+          : []),
+      ].map(pkg => ({ ...pkg, direct: true })),
     },
 )
 const error = ref('')
@@ -75,9 +81,27 @@ function save(document: ManagedEnvironmentDocument, revision: string | null, cop
   return run(() => saveBrowserWorkspaceDocument(document, revision, source))
 }
 function applyUpdates(environment: ManagedEnvironment, changes: DependencyUpdate[]) {
-  const document = structuredClone(toRaw(environment.document))
-  for (const { project, version } of changes) document.packages[project.name] = version
-  return save(document, environment.revision)
+  return run(async () => {
+    const document = structuredClone(toRaw(environment.document))
+    for (const { project, version, registry, officialBase } of changes) {
+      if (officialBase)
+        await createWorkshopSource().install({
+          action: 'install',
+          registry,
+          name: project.name,
+          version,
+          expectedSource: 'npm',
+        })
+      document.packages[project.name] = version
+    }
+    if (environment.builtin) return environment.document.id
+    const { applyBrowserPackageEdit } = await import('../workshop/workshopSource')
+    const result = await applyBrowserPackageEdit({
+      document: { ...document, id: installed.value!.id },
+      expectedRevision: environment.revision,
+    })
+    return result.browserEnvironmentId
+  })
 }
 function remove(environment: ManagedEnvironment) {
   const entry = installed.value
@@ -113,7 +137,7 @@ function remove(environment: ManagedEnvironment) {
       <template #toolbar><slot name="toolbar" /></template>
       <template #members>
         <EnvironmentDependencyUpdates
-          v-if="updates?.members.length && snapshot && material"
+          v-if="updates?.members.length && snapshot && material && !snapshot.environment.builtin"
           :key="snapshot.environment.revision"
           :environment="snapshot.environment"
           :installation="updates"

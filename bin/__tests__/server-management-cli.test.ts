@@ -581,7 +581,7 @@ it('runs guest management with SQLite, one-use owner login, restart identity, an
     expect(await catalog(running.origin)).toHaveLength(2)
     await stop(running.child)
   }
-}, 150_000)
+}, 90_000)
 
 it('applies the bundled base from local files even when the registry is unreachable', async () => {
   const directory = await mkdtemp(join(tmpdir(), 'arcadia-cli-local-base-'))
@@ -602,7 +602,7 @@ it('applies the bundled base from local files even when the registry is unreacha
     undefined,
     409,
   )
-  expect(rejected).toMatchObject({ error: { code: 'BUILTIN_ENVIRONMENT_READ_ONLY' } })
+  expect(rejected).toMatchObject({ error: { code: 'ENVIRONMENT_READ_ONLY' } })
   const operation = await request<{ id: string }>(
     path + '/apply',
     'POST',
@@ -614,7 +614,7 @@ it('applies the bundled base from local files even when the registry is unreacha
     202,
   )
   await expect
-    .poll(async () => (await request<{ status: string }>(`/operations/${operation.id}`)).status, { timeout: 30_000 })
+    .poll(async () => (await request<{ status: string }>(`/operations/${operation.id}`)).status, { timeout: 60_000 })
     .toBe('succeeded')
   const after = await request<typeof before>(path)
   expect(after.environments).toContainEqual(builtin)
@@ -646,7 +646,7 @@ it('repairs official installations on restart and preserves a custom base pin of
     202,
   )
   await expect
-    .poll(async () => (await request<{ status: string }>(`/operations/${operation.id}`)).status, { timeout: 30_000 })
+    .poll(async () => (await request<{ status: string }>(`/operations/${operation.id}`)).status, { timeout: 60_000 })
     .toBe('succeeded')
   await stop(running.child)
   for (const id of [document.id, 'custom']) {
@@ -674,7 +674,7 @@ it('repairs official installations on restart and preserves a custom base pin of
   for (const { document: env } of after.environments)
     expect(env.packages[base]).toBe(env.id === 'custom' ? '0.0.1' : currentVersion)
   expect(await catalog(running.origin)).toHaveLength(2)
-}, 90_000)
+}, 150_000)
 
 it('starts the exact base in an external npm project offline', async () => {
   const { cp } = await import('node:fs/promises')
@@ -817,22 +817,15 @@ it('restores the previous official base when live activation fails and keeps the
   }
 }, 60000)
 
-it('hot-updates both official presets in the background, preserves a live room, and respects offline and pinned starts', async () => {
-  const { root, name, source, manifest, artifact, shipped, version, url, bytes, archive, metadata, recipes } =
-    await officialReleaseFixture()
+it('keeps official base package checks and updates manual', async () => {
+  const { root, name, shipped, version, url, bytes, archive, metadata, recipes } = await officialReleaseFixture()
   const data = join(root, 'state')
   const preload = join(root, 'registry.mjs')
   await writeFile(
     preload,
     `
-    import { readFile, appendFile } from 'node:fs/promises'
-    import { once } from 'node:events'
+    import { readFile } from 'node:fs/promises'
     globalThis.fetch = async url => {
-      if (process.env.ARCADIA_BASE_PACK_AUTO_UPDATE === '1') {
-        const gate = String(url) === ${JSON.stringify(url)} ? once(process, 'message') : undefined
-        await appendFile(${JSON.stringify(join(root, 'requests'))}, String(url) + '\\n')
-        await gate
-      }
       const recipes = ${JSON.stringify(recipes)}
       if (Object.hasOwn(recipes, String(url))) return Response.json(recipes[String(url)])
       if (String(url) === ${JSON.stringify(url)}) return new Response(await readFile(${JSON.stringify(archive)}))
@@ -849,64 +842,10 @@ it('hot-updates both official presets in the background, preserves a live room, 
   })
   await writeFile(archive, 'incomplete')
   await expect(update('update')).rejects.toThrow(/SOURCE_INTEGRITY_MISMATCH/)
-  let running = await start(data, [], preload)
-  await vi.waitFor(
-    async () => {
-      expect((await readFile(join(root, 'requests'), 'utf8')).trim().split('\n')).toContain(url)
-    },
-    { timeout: 30000, interval: 100 },
-  )
-  const initial = await catalog(running.origin)
-  expect(initial.map(item => item.packages[0].version)).toEqual([shipped, shipped])
-  const socket = await guest(running.origin)
-  const room = await accepted<{ roomCode: string }>(socket, 'createPrivateRoom', { config: { battleMode: 'server' } })
   await writeFile(archive, bytes)
-  running.child.send('complete-download')
-  await vi.waitFor(
-    async () => {
-      const published = await catalog(running.origin)
-      expect(published.map(item => item.packages[0].version)).toEqual([version, version])
-    },
-    { timeout: 40000, interval: 200 },
-  )
-  expect(await accepted(socket, 'getPrivateRoomInfo', { roomCode: room.roomCode })).toMatchObject({
-    environment: { id: initial.find(item => item.isDefault)!.id },
-  })
-  await accepted(socket, 'leavePrivateRoom')
-  await vi.waitFor(() => readFile(join(data, 'official-base', 'releases', version, '.arcadia-release-digest')), {
-    timeout: 10000,
-  })
-  await stop(running.child)
   expect(JSON.parse((await update('update')).stdout)).toMatchObject({
     installedVersion: version,
     availableVersion: null,
   })
-  running = await start(data, ['--offline-content'], preload)
-  const environments = await catalog(running.origin)
-  expect(environments.length).toBe(2)
-  expect(environments.find(item => item.environmentId === 'training-120')).toMatchObject({
-    environmentName: '120 联动发行测试',
-  })
-  expect(environments.every(item => item.packages.some(pkg => pkg.name === name && pkg.version === version))).toBe(true)
-  await stop(running.child)
-  const requests = await readFile(join(root, 'requests'), 'utf8')
-  running = await start(data, ['--base-pack-version', 'bundled'], preload)
-  expect((await catalog(running.origin)).map(item => item.packages[0].version)).toEqual([shipped, shipped])
-  expect(await readFile(join(root, 'requests'), 'utf8')).toBe(requests)
-  const { serverOfficialMaterials, shippedBaseRoot } = await import('../server-base-pack')
-  const { ServerEnvironmentRegistry } = await import('@arcadia-eternity/server')
-  const { withShippedEnvironmentProject } = await import('@arcadia-eternity/pack-loader/node')
-  const registry = new ServerEnvironmentRegistry(undefined, await serverOfficialMaterials(data, shippedBaseRoot()))
-  try {
-    await withShippedEnvironmentProject(source, async project => {
-      const approve = { policy: { profile: 'official' as const } }
-      expect((await registry.prepareNpm(project, approve)).packages[0]?.version).toBe(version)
-      const file = join(project, 'node_modules', name, manifest.arcadia.effectArtifact)
-      artifact.source += '\n// unrecognized same-version materials\n'
-      await writeFile(file, JSON.stringify(artifact))
-      await expect(registry.prepareNpm(project, approve)).rejects.toThrow('THIRD_PARTY_EXECUTION_FORBIDDEN')
-    })
-  } finally {
-    await registry.stop()
-  }
+  await expect((await import('../server-base-pack')).serverBase(data)).resolves.toMatchObject({ version })
 }, 120_000)

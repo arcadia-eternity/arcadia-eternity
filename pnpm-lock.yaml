@@ -127,12 +127,6 @@ importers:
       '@arcadia-eternity/database':
         specifier: workspace:^
         version: link:packages/database
-      '@arcadia-eternity/environment-default':
-        specifier: workspace:*
-        version: link:packs/environment-default
-      '@arcadia-eternity/environment-training-120':
-        specifier: workspace:*
-        version: link:packs/environment-training-120
       '@arcadia-eternity/local-profile':
         specifier: workspace:^
         version: link:packages/local-profile
@@ -288,12 +282,6 @@ importers:
       '@arcadia-eternity/data-pack-base':
         specifier: workspace:^
         version: link:../../packs/base
-      '@arcadia-eternity/environment-default':
-        specifier: workspace:*
-        version: link:../../packs/environment-default
-      '@arcadia-eternity/environment-training-120':
-        specifier: workspace:*
-        version: link:../../packs/environment-training-120
       '@arcadia-eternity/interface':
         specifier: workspace:^
         version: link:../interface
@@ -611,12 +599,6 @@ importers:
       '@arcadia-eternity/database':
         specifier: workspace:^
         version: link:../database
-      '@arcadia-eternity/environment-default':
-        specifier: workspace:*
-        version: link:../../packs/environment-default
-      '@arcadia-eternity/environment-training-120':
-        specifier: workspace:*
-        version: link:../../packs/environment-training-120
       '@arcadia-eternity/pack-loader':
         specifier: workspace:^
         version: link:../pack-loader
@@ -702,12 +684,6 @@ importers:
       '@arcadia-eternity/data-pack-base':
         specifier: workspace:^
         version: link:../../packs/base
-      '@arcadia-eternity/environment-default':
-        specifier: workspace:*
-        version: link:../../packs/environment-default
-      '@arcadia-eternity/environment-training-120':
-        specifier: workspace:*
-        version: link:../../packs/environment-training-120
       '@arcadia-eternity/interface':
         specifier: workspace:^
         version: link:../interface

@@ -6,6 +6,7 @@ import { registerPackageMedia } from '../mediaRegistry'
 import { registerOwnedResource } from '../resourceTransport'
 import {
   battleUiUrl,
+  setBaseBattleUi,
   loadMedia,
   mediaEnvironment,
   peekMediaBytes,
@@ -600,6 +601,7 @@ it('uses pinned base URLs by role, accepts old IDs and lets the active environme
     registerMediaEnvironment(catalog, 'default-ui', [])
     setServerContentText(catalog)
     const baseUrl = 'https://seer2-resource.yuuinih.com/png/petElementIcon/3.png'
+    setBaseBattleUi([{ id: legacyId, source: baseUrl, tags: ['battle-ui:' + role], sha256: '1'.repeat(64) }])
     expect(battleUiUrl(role)).toBe(baseUrl)
     vi.stubGlobal(
       'fetch',
@@ -613,6 +615,7 @@ it('uses pinned base URLs by role, accepts old IDs and lets the active environme
     registerMediaEnvironment(catalog, 'custom-ui', [replacement, { ...original, tags: replacement.tags }])
     expect(battleUiUrl(role)).toBe(replacement.source)
   } finally {
+    setBaseBattleUi([])
     setServerContentText(null)
   }
 })

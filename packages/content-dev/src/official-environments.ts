@@ -1,39 +1,12 @@
 import { lstat, mkdir, readFile, writeFile } from 'node:fs/promises'
 import { dirname, join } from 'node:path'
 import { valid } from 'semver'
-import { environmentManifestDocument, type EnvironmentDocumentV2 } from './debug-environments.ts'
-import {
-  officialBasePackage,
-  officialEnvironmentPackages,
-  resolveOfficialWorkspaceManifest,
-} from './official-environment-packages.ts'
-import { errorCode, isRecord } from './types.ts'
+import { officialBasePackage, resolveOfficialWorkspaceManifest } from './official-environment-packages.ts'
+import { errorCode } from './types.ts'
 import { contentError, readJson } from './workspace-materials.ts'
 
-export type OfficialEnvironmentCatalog = { defaultEnvironment: string; environments: EnvironmentDocumentV2[] }
-
-async function officialEnvironmentCatalog(
-  baseVersion: string,
-  read: (name: string) => Promise<unknown>,
-): Promise<OfficialEnvironmentCatalog> {
-  const environments = await Promise.all(
-    Object.entries(officialEnvironmentPackages).map(async ([id, name]) => {
-      const manifest = await read(name)
-      if (!isRecord(manifest) || manifest.name !== name || manifest.version !== baseVersion)
-        throw new Error('OFFICIAL_ENVIRONMENT_PACKAGE_MISMATCH: ' + name)
-      const document = environmentManifestDocument(manifest)
-      if (
-        document.id !== id ||
-        document.sources.length ||
-        Object.keys(document.packages).length !== 1 ||
-        document.packages[officialBasePackage] !== baseVersion
-      )
-        throw new Error('OFFICIAL_ENVIRONMENT_PACKAGE_MISMATCH: ' + name)
-      return document
-    }),
-  )
-  return { defaultEnvironment: 'builtin-server', environments }
-}
+import { officialEnvironmentCatalog } from './registry-releases.ts'
+export type { OfficialEnvironmentCatalog } from './registry-releases.ts'
 
 export const officialEnvironmentPackagesDirectory = (release: string) => join(release, 'environment-packages')
 
@@ -44,15 +17,16 @@ async function officialBaseVersion(root: string) {
   return manifest.version
 }
 
-function bundledManifestReader(resolve: (specifier: string) => string) {
+function bundledManifestReader(resolve: (specifier: string) => string, baseVersion: string) {
   return async (name: string) => {
     const manifest = JSON.parse(await readFile(resolve(name + '/package.json'), 'utf8'))
-    return resolveOfficialWorkspaceManifest(manifest)
+    return resolveOfficialWorkspaceManifest(manifest, baseVersion)
   }
 }
 
 export async function readOfficialEnvironments(root: string, resolve: (specifier: string) => string) {
-  return officialEnvironmentCatalog(await officialBaseVersion(root), bundledManifestReader(resolve))
+  const version = await officialBaseVersion(root)
+  return officialEnvironmentCatalog(version, bundledManifestReader(resolve, version))
 }
 
 export async function readInstalledOfficialEnvironments(base: string, release: string) {
@@ -75,8 +49,9 @@ export async function stageOfficialEnvironmentPackages(
   const manifests = new Map<string, unknown>()
   const catalog = await officialEnvironmentCatalog(version, async name => {
     const manifest = await read(name)
-    manifests.set(name, manifest)
-    return manifest
+    const resolved = resolveOfficialWorkspaceManifest(manifest, version)
+    manifests.set(name, resolved)
+    return resolved
   })
   for (const [name, manifest] of manifests) {
     const file = join(officialEnvironmentPackagesDirectory(release), name, 'package.json')
@@ -91,5 +66,5 @@ export function stageBundledOfficialEnvironmentPackages(
   release: string,
   resolve: (specifier: string) => string,
 ) {
-  return stageOfficialEnvironmentPackages(version, release, bundledManifestReader(resolve))
+  return stageOfficialEnvironmentPackages(version, release, bundledManifestReader(resolve, version))
 }

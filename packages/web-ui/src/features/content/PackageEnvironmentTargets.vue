@@ -19,7 +19,7 @@ interface EnvironmentSnapshot {
   operations: { id: string; status: string; error?: { code?: string; message: string } }[]
 }
 const snapshot = shallowRef<EnvironmentSnapshot>()
-const targets = computed(() => snapshot.value?.environments.filter(item => !item.builtin) ?? [])
+const targets = computed(() => snapshot.value?.environments.filter(item => !item.builtin && !item.readOnly) ?? [])
 const base = computed(() => snapshot.value?.environments.find(item => item.builtin))
 const gameData = useGameDataStore()
 const pendingId = ref('')

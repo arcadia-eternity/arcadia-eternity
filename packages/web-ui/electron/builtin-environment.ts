@@ -3,7 +3,7 @@ import type {
   synchronizeShippedEnvironments as synchronize,
   StaticPreparer,
 } from '@arcadia-eternity/content-sdk/management-workspace'
-import type { ContentLibrary, OfficialContentUpdateOptions } from './content-library.ts'
+import type { ContentLibrary } from './content-library.ts'
 
 const base = '@arcadia-eternity/data-pack-base'
 type Synchronize = () => Promise<unknown>
@@ -17,16 +17,14 @@ type BuiltinEnvironmentInput = {
 }
 
 // Keep manual and scheduled requests in order through activation and rollback.
-export function createOfficialContentUpdater(
-  library: Pick<ContentLibrary, 'pendingOfficialUpdateId' | 'updateOfficialPackage'>,
+export function createContentUpdater(
+  library: Pick<ContentLibrary, 'pendingOfficialUpdateId' | 'updatePackage'>,
   synchronize: Synchronize,
 ) {
   let previous: Promise<unknown> = Promise.resolve()
-  return (options?: OfficialContentUpdateOptions) => {
+  return (...args: Parameters<ContentLibrary['updatePackage']>) => {
     const current = previous.then(async () => {
-      options?.signal?.throwIfAborted()
-      const id = await library.updateOfficialPackage(options)
-      options?.signal?.throwIfAborted()
+      const id = await library.updatePackage(...args)
       if (id && id === library.pendingOfficialUpdateId) await synchronize()
       return id
     })
@@ -69,8 +67,8 @@ export async function openBuiltinEnvironment({
       workspace,
       catalog,
       previousEnvironmentId ? { [catalog.defaultEnvironment]: previousEnvironmentId } : {},
-      async (document, expectedRevision) => {
-        const input = { environmentId: document.id, document, expectedRevision }
+      async (document, expectedRevision, environmentPackage) => {
+        const input = { environmentId: document.id, document, expectedRevision, environmentPackage }
         if (
           Object.keys(document.packages).length === 1 &&
           Object.hasOwn(document.packages, base) &&

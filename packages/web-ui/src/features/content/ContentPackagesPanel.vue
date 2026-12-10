@@ -23,6 +23,9 @@ import EnvironmentFingerprint from './EnvironmentFingerprint.vue'
 import EnvironmentPackagePreview from './EnvironmentPackagePreview.vue'
 import { indexPackagePreviews, packagePreview, type PackagePreview } from './environmentPackagePreview'
 import { createLocalContentLibraryClient } from './contentLibraryClient'
+import { createWorkshopSource } from '@/features/workshop/workshopSource'
+import { workshopVersionSource } from '@/types/workshop'
+import { newestWorkshopUpdate } from './environmentUpdates'
 import { authorCall, type AuthorJob, type SourceProject } from '@/features/authoring/types'
 import { computed, onBeforeUnmount, onMounted, ref, shallowRef, watch } from 'vue'
 import { useGameDataStore } from '@/stores/gameData'
@@ -413,15 +416,30 @@ async function checkPackageUpdate() {
   const pkg = selected.value?.local
   if (!pkg || !libraryClient) return
   await run(async () => {
-    const version = await libraryClient.action({ action: 'check-update', packageId: pkg.id })
+    const workshop = createWorkshopSource()
+    const view = await workshop.view('official', true)
+    if (view.freshness !== 'fresh') throw new Error('索引未刷新')
+    const project = view.projects.find(item => item.name === pkg.name)
+    if (!project || project.kind !== 'package' || project.source.type !== 'npm')
+      throw new Error('工坊中没有可更新的 npm 包')
+    const version = await newestWorkshopUpdate(workshop, view.registry, project, pkg.version)
     if (!version) {
       ElMessage.info('当前已安装最新兼容版本')
       return
     }
+    const install = async () => {
+      const result = await workshop.install({
+        action: 'install',
+        registry: view.registry,
+        name: project.name,
+        version,
+        expectedSource: workshopVersionSource(project.source),
+      })
+      if (!('packageId' in result)) throw new Error('客户端安装未返回内容包')
+      return result.packageId
+    }
     if (!pkg.bundled) {
-      chooseJoin(pkg.name + ' ' + version, () =>
-        libraryClient.action({ action: 'apply-update', packageId: pkg.id, version }),
-      )
+      chooseJoin(pkg.name + ' ' + version, install)
       return
     }
     const confirmed = await ElMessageBox.confirm(`${pkg.name}  ${pkg.version} → ${version}`, '数据包更新', {
@@ -432,7 +450,7 @@ async function checkPackageUpdate() {
       () => false,
     )
     if (!confirmed) return
-    const id = await libraryClient.action({ action: 'apply-update', packageId: pkg.id, version })
+    const id = await install()
     if (id) selectedId.value = id
     await refresh()
     ElMessage.success('官方环境已更新')

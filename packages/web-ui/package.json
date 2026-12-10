@@ -1,7 +1,7 @@
 {
   "name": "@arcadia-eternity/web-ui",
   "license": "MIT",
-  "version": "6.16.0",
+  "version": "6.17.0",
   "private": true,
   "type": "module",
   "repository": {
@@ -105,8 +105,6 @@
     "vue-router": "^5.4.0",
     "yaml": "catalog:",
     "@arcadia-eternity/local-profile": "workspace:^",
-    "@arcadia-eternity/environment-default": "workspace:*",
-    "@arcadia-eternity/environment-training-120": "workspace:*",
     "zod": "catalog:"
   },
   "devDependencies": {

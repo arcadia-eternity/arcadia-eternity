@@ -176,7 +176,7 @@ const entries = computed(
     props.environments.map(environment => ({
       ...managedLocation(environment, '', props.heading ?? '', props.installations),
       key: environment.document.id,
-      editable: props.canEdit && !environment.builtin,
+      editable: props.canEdit && !environment.builtin && !environment.readOnly,
       current: environment.document.id === props.currentEnvironmentId,
     })),
 )
@@ -268,7 +268,7 @@ async function duplicate(environment: ManagedEnvironment) {
   document.value!.name += ' 副本'
 }
 function deleteDraft(environment: ManagedEnvironment) {
-  if (environment.builtin) return
+  if (environment.builtin || environment.readOnly) return
   deletingDraft.value = ''
   emit('deleteDraft', environment)
 }
@@ -470,7 +470,7 @@ function save() {
               <ElTag v-else type="warning" size="small">待应用</ElTag>
             </template>
             <ElButton
-              v-if="!selectedEnvironment.builtin"
+              v-if="!selectedEnvironment.builtin && !selectedEnvironment.readOnly"
               :disabled="!canEdit || !canEditSelected || busy"
               @click="edit(selectedEnvironment)"
               native-type="button"
@@ -483,7 +483,7 @@ function save() {
               >复制环境</ElButton
             >
             <ElButton
-              v-if="canDelete && !selectedEnvironment.builtin"
+              v-if="canDelete && !selectedEnvironment.builtin && !selectedEnvironment.readOnly"
               :disabled="busy || selectedEnvironment.document.id === currentEnvironmentId"
               :title="selectedEnvironment.document.id === currentEnvironmentId ? '请先切换本地使用的环境' : undefined"
               text
@@ -495,7 +495,11 @@ function save() {
             </ElButton>
           </EnvironmentDetailHeading>
           <div
-            v-if="!selectedEnvironment.builtin && deletingDraft === selectedEnvironment.document.id"
+            v-if="
+              !selectedEnvironment.builtin &&
+              !selectedEnvironment.readOnly &&
+              deletingDraft === selectedEnvironment.document.id
+            "
             role="group"
             aria-label="删除环境确认"
           >
@@ -530,7 +534,7 @@ function save() {
             <template v-if="preparedPackages">
               <h4>{{ currentVersion ? '环境内的内容包' : '上次应用的内容包' }}</h4>
               <slot
-                v-if="currentVersion && !selectedEnvironment.builtin"
+                v-if="currentVersion"
                 name="dependency-updates"
                 :environment="selectedEnvironment"
                 :installation="currentVersion"
@@ -550,7 +554,9 @@ function save() {
                 <EnvironmentPackagePreview v-if="member.preview" :preview="member.preview" />
                 <template #actions>
                   <ElButton
-                    v-if="!selectedEnvironment.builtin && !requiredPackage(member.name)"
+                    v-if="
+                      !selectedEnvironment.builtin && !selectedEnvironment.readOnly && !requiredPackage(member.name)
+                    "
                     :disabled="busy || !canEdit || !canPrepare"
                     link
                     @click="removingPackage = member.name"
@@ -621,7 +627,7 @@ function save() {
             v-if="
               revision === null &&
               (allowServerCreation || createOnServer) &&
-              (!editingFromId || selectedEnvironment?.builtin)
+              (!editingFromId || selectedEnvironment?.builtin || selectedEnvironment?.readOnly)
             "
             v-model="createOnServer"
             >保存到本机服务器</ElCheckbox

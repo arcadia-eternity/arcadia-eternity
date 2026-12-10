@@ -22,6 +22,7 @@ const desktopApi = {
   openServerWebsite: input => ipcRenderer.invoke('desktop:open-server-website', input),
   openRemotePlay: input => ipcRenderer.invoke('desktop:open-remote-play', input),
   listContentPackages: () => ipcRenderer.invoke('desktop:list-content-packages'),
+  refreshOfficialEnvironments: () => ipcRenderer.invoke('desktop:refresh-official-environments'),
   prepareLocalContent: environmentId => ipcRenderer.invoke('desktop:prepare-local-content', environmentId),
   readLocalRuntime: token => ipcRenderer.invoke('desktop:read-local-runtime', token),
   captureWorkshopRoom: input => ipcRenderer.invoke('desktop:capture-workshop-room', input),

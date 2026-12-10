@@ -21,7 +21,7 @@ test('retries recover the missing paired output and the client stages the tagged
   const client = 'arcadia-eternity-v' + versions['.']
   const content = 'data-pack-base-v' + versions.packs
   writeFileSync(join(cwd, manifestPath), JSON.stringify(versions))
-  for (const dir of ['base', 'environment-default', 'environment-training-120']) {
+  for (const dir of ['base']) {
     mkdirSync(join(cwd, 'packs', dir), { recursive: true })
     writeFileSync(
       join(cwd, 'packs', dir, 'package.json'),

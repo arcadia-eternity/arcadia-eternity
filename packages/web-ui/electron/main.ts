@@ -28,11 +28,7 @@ import { CreatorGitHub, creatorAction, type CreatorActionInput } from './creator
 import { AuthorWorkspaces, type AuthorApi, type AuthorJob, type AuthorSession } from './author-workspaces.ts'
 import { createLocalContentSessions, type LocalContentRuntime } from './local-content-sessions.ts'
 import { bindLocalContentOwner } from './local-content-owner.ts'
-import {
-  activateOfficialEnvironments,
-  createOfficialContentUpdater,
-  openBuiltinEnvironment,
-} from './builtin-environment.ts'
+import { activateOfficialEnvironments, createContentUpdater, openBuiltinEnvironment } from './builtin-environment.ts'
 import { LocalEnvironments } from './local-environments.ts'
 import { DesktopWorkshop, parsePackageSources, type WorkshopRequest } from './workshop.ts'
 import { DesktopWorkspaceOwner } from './desktop-workspace-owner.ts'
@@ -49,6 +45,7 @@ type RuntimeModules = {
   '@arcadia-eternity/local-profile/node': typeof import('@arcadia-eternity/local-profile/node')
   '@arcadia-eternity/content-sdk/managed-projects': typeof import('@arcadia-eternity/content-sdk/managed-projects')
   '@arcadia-eternity/content-sdk/management-workspace': typeof import('@arcadia-eternity/content-sdk/management-workspace')
+  '@arcadia-eternity/content-sdk/registry-releases': typeof import('@arcadia-eternity/content-sdk/registry-releases')
   '@arcadia-eternity/pack-loader/node': typeof import('@arcadia-eternity/pack-loader/node')
   '@arcadia-eternity/pack-loader/native': typeof import('@arcadia-eternity/pack-loader/native')
   '@arcadia-eternity/server': typeof import('@arcadia-eternity/server')
@@ -364,6 +361,13 @@ function activeBaseRoot() {
 function loadPackageUpdates() {
   return loadRuntimeModule('@arcadia-eternity/content-sdk/managed-projects')
 }
+function resolveShippedEnvironmentPackage(specifier: string) {
+  const packagePath = specifier.slice('@arcadia-eternity/'.length)
+  const root = app.isPackaged
+    ? path.join(process.resourcesPath, 'arcadia-server', 'official-content', 'environment-packages')
+    : path.resolve(projectRoot, '../..', 'packs')
+  return path.join(root, packagePath)
+}
 const contentNpmCache = () => path.join(app.getPath('userData'), 'content-packages', 'acquisition', 'npm-cache')
 function getContentLibrary() {
   if (contentLibrary) return contentLibrary
@@ -381,11 +385,11 @@ function getContentLibrary() {
       shippedRoot,
       shippedCatalog: async () => {
         const { readOfficialEnvironments } = await loadWorkspace()
-        return readOfficialEnvironments(shippedRoot, runtimeRequire.resolve)
+        return readOfficialEnvironments(shippedRoot, resolveShippedEnvironmentPackage)
       },
       stageShippedEnvironments: async (directory, version) => {
         const { stageBundledOfficialEnvironmentPackages } = await loadWorkspace()
-        return stageBundledOfficialEnvironmentPackages(version, directory, runtimeRequire.resolve)
+        return stageBundledOfficialEnvironmentPackages(version, directory, resolveShippedEnvironmentPackage)
       },
       readEnvironments: async directory => {
         const { readInstalledOfficialEnvironments } = await loadWorkspace()
@@ -457,6 +461,10 @@ function getContentLibrary() {
       return hasInstalledClosure(...args)
     },
     withDefaultArchive: async use => {
+      if (app.isPackaged) {
+        const officialContent = path.join(process.resourcesPath, 'arcadia-server', 'official-content')
+        return use(path.join(officialContent, 'data-pack-base.tgz'), path.join(officialContent, 'environment-packages'))
+      }
       const { withShippedCatalogArchive } = await loadRuntimeModule('@arcadia-eternity/pack-loader/node')
       return withShippedCatalogArchive(shippedRoot, localBattleHost.npmCliPath, use)
     },
@@ -491,9 +499,13 @@ function getWorkshop() {
     directory: path.join(app.getPath('userData'), 'workshop'),
     host: {
       listPackages: async () => (await getContentLibrary().list()).packages,
-      updateOfficialPackage: version => updateOfficialContent({ expectedVersion: version }),
-      installPackage: (spec, verify, packageSources) =>
-        getContentLibrary().installNpm(spec, false, verify, packageSources),
+      installPackage: async (spec, verify, packageSources) => {
+        const library = getContentLibrary()
+        const id = await library.installNpm(spec, false, verify, packageSources)
+        if (id && id === library.pendingOfficialUpdateId)
+          await synchronizeDesktopEnvironments(await getManagementWorkspaceOwner().ready(), true)
+        return id
+      },
       installEnvironment: (spec, environmentId, verify, verifyGraph, verifySkin, packageSources) =>
         getLocalEnvironments().installRecipe(
           { kind: 'npm', spec },
@@ -517,7 +529,8 @@ function getLocalEnvironments() {
       await getManagementWorkspaceOwner().ready()
       return builtinEnvironment
     },
-    baseRules: runtimeRequire('@arcadia-eternity/environment-default/package.json').arcadiaEnvironment.rules,
+    baseRules: async workspace =>
+      (await workspace.listDrafts()).find(draft => draft.document.id === 'builtin-server')?.document.rules,
     library: getContentLibrary(),
     acquireRecipe: async (source, destination, options) => {
       const { acquireAuthorEnvironment, parseAuthorEnvironmentNpmSpec } = await loadRuntimeModule(
@@ -567,10 +580,7 @@ function getLocalEnvironments() {
 }
 
 let builtinSync = Promise.resolve()
-let updateOfficialContent: ReturnType<typeof createOfficialContentUpdater>
-let stopAutomaticContentUpdates:
-  | ReturnType<RuntimeModules['@arcadia-eternity/content-sdk/managed-projects']['startAutomaticContentUpdates']>
-  | undefined
+let updateContentPackage: ReturnType<typeof createContentUpdater>
 function synchronizeDesktopEnvironments(workspace: OwnedContentWorkspace, reportFailure = false) {
   const current = builtinSync.then(async () => {
     const library = getContentLibrary()
@@ -586,7 +596,17 @@ async function refreshDesktopEnvironments(workspace: OwnedContentWorkspace) {
   const { synchronizeShippedEnvironments } = await loadRuntimeModule(
     '@arcadia-eternity/content-sdk/management-workspace',
   )
-  const catalog = await library.officialEnvironmentCatalog()
+  let catalog = await library.officialEnvironmentCatalog()
+  try {
+    const baseManifest = JSON.parse(await fs.readFile(path.join(library.officialPackageRoot!, 'package.json'), 'utf8'))
+    const { fetchOfficialEnvironmentCatalog } = await loadRuntimeModule(
+      '@arcadia-eternity/content-sdk/registry-releases',
+    )
+    const signal = AbortSignal.timeout(12_000)
+    catalog = await fetchOfficialEnvironmentCatalog(baseManifest.version, 'https://registry.npmjs.org/', signal)
+  } catch (error) {
+    console.warn('Using shipped official environments because the update check failed', error)
+  }
   const previousEnvironmentId = await readLocalBuiltinEnvironmentId(
     localServerStateDirectory,
     workspace.workspaceId,
@@ -974,7 +994,7 @@ function setupIpcHandlers() {
   })
   handle('desktop:workshop', async (event, input: WorkshopRequest) => {
     try {
-      if (input?.action === 'update-official') requireLocalBattleCaller(event)
+      if (input?.action === 'install') requireLocalBattleCaller(event)
       return { result: await getWorkshop().request(input) }
     } catch (error) {
       const problem = error as DesktopError
@@ -1284,6 +1304,10 @@ function setupIpcHandlers() {
     requireLocalBattleCaller(event)
     return getContentLibrary().list()
   })
+  handle('desktop:refresh-official-environments', async event => {
+    requireLocalBattleCaller(event)
+    await synchronizeDesktopEnvironments(await getManagementWorkspaceOwner().ready(), true)
+  })
   function validateLocalEnvironmentId(environmentId: unknown): asserts environmentId is string | undefined {
     if (
       environmentId !== undefined &&
@@ -1390,13 +1414,16 @@ function setupIpcHandlers() {
     if (!input || typeof input.action !== 'string') throw new Error('内容包操作无效')
     const library = getContentLibrary()
     if (input.action === 'check-update') {
-      const candidate = await library.checkPackageUpdate(input.packageId)
+      const candidate = await library.checkPackageUpdate(
+        input.packageId,
+        undefined,
+        parsePackageSources(input.packageSources),
+      )
       return candidate?.version ?? null
     }
     if (input.action === 'apply-update') {
       if (typeof input.version !== 'string') throw new Error('请选择要更新的版本')
-      if (library.isOfficialPackage(input.packageId)) return updateOfficialContent({ expectedVersion: input.version })
-      return library.updatePackage(input.packageId, input.version)
+      return updateContentPackage(input.packageId, input.version, parsePackageSources(input.packageSources))
     }
     if (input.action === 'install-remote') return library.installRemote(input.source)
     if (input.action === 'cancel-install') {
@@ -1576,7 +1603,6 @@ app.on('before-quit', event => {
     const playerLibrary = playerLibraryBridge
     playerLibraryBridge = undefined
     if (playerLibrary) await stopForQuit([() => playerLibrary.close()], { timeoutMs: 3000 })
-    if (stopAutomaticContentUpdates) await stopForQuit([stopAutomaticContentUpdates], { timeoutMs: 3000 })
     await stopForQuit(
       [
         () => swfHost.dispose(),
@@ -1624,7 +1650,7 @@ app
 
     await getContentLibrary().resume()
     const workspace = await getManagementWorkspaceOwner().ready()
-    updateOfficialContent = createOfficialContentUpdater(getContentLibrary(), () =>
+    updateContentPackage = createContentUpdater(getContentLibrary(), () =>
       synchronizeDesktopEnvironments(workspace, true),
     )
     await getLocalEnvironments().ready()
@@ -1657,12 +1683,6 @@ app
     } catch (error) {
       const problem = error as DesktopError
       console.warn('Player library CLI connection unavailable:', problem.code ?? problem.message)
-    }
-    if (app.isPackaged) {
-      const { startAutomaticContentUpdates } = await loadPackageUpdates()
-      stopAutomaticContentUpdates = startAutomaticContentUpdates(updateOfficialContent, error =>
-        console.warn('Automatic official content update failed', error),
-      )
     }
     app.on('activate', () => {
       if (BrowserWindow.getAllWindows().length === 0) {

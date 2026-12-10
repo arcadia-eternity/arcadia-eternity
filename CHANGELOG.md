@@ -1,5 +1,29 @@
 # Changelog
 
+## [6.17.0](https://github.com/arcadia-eternity/arcadia-eternity/compare/arcadia-eternity-v6.16.0...arcadia-eternity-v6.17.0) (2026-12-09)
+
+
+### ✨ Features
+
+* **content:** install official environments from external packages ([b01b755](https://github.com/arcadia-eternity/arcadia-eternity/commit/b01b755ed8f10d7e98e5a310174b285af56467cf))
+* **content:** unify base package updates ([e07d132](https://github.com/arcadia-eternity/arcadia-eternity/commit/e07d13257d6771efcd46517c98f0f59721c12c9d))
+* manage official environments as packages ([00cac10](https://github.com/arcadia-eternity/arcadia-eternity/commit/00cac10e453c2e8cdd16c136721f8b1cc970f7ae))
+
+
+### 🐛 Bug Fixes
+
+* avoid workspace update authorization deadlocks ([850d44f](https://github.com/arcadia-eternity/arcadia-eternity/commit/850d44fd8038dc597a8f9726909a17afdd3cbe3e))
+* make package update checks manual ([1bee36e](https://github.com/arcadia-eternity/arcadia-eternity/commit/1bee36e4f18fb9178ff9d6d883575bf1b4bda8a6))
+* refresh official environments before package updates ([1939bb3](https://github.com/arcadia-eternity/arcadia-eternity/commit/1939bb34b5c200c90b48628a4169fa7d3b7f7dc4))
+* repair CI environment workflows ([b063ca9](https://github.com/arcadia-eternity/arcadia-eternity/commit/b063ca9bce5a8bf838c9e92ad4ce621b0ffb71c0))
+* resolve shipped environment packages from releases ([fdc123d](https://github.com/arcadia-eternity/arcadia-eternity/commit/fdc123dc390ce001153d4964abdebf20cd0916ab))
+
+
+### ♻️ Code Refactoring
+
+* centralize official environment updates ([7bb9c3f](https://github.com/arcadia-eternity/arcadia-eternity/commit/7bb9c3f000097d934e0d1c8e39dd0c05cb61ca0e))
+* **web:** load effect metadata from environments ([c93a3e7](https://github.com/arcadia-eternity/arcadia-eternity/commit/c93a3e766454475a9bf087b4594704c4ce82ecdd))
+
 ## [6.16.0](https://github.com/arcadia-eternity/arcadia-eternity/compare/arcadia-eternity-v6.15.0...arcadia-eternity-v6.16.0) (2026-12-09)
 
 

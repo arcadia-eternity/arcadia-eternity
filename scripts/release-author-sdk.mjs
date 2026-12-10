@@ -6,7 +6,6 @@ import { execFileSync } from 'node:child_process'
 import { copyFile, mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
-import { createRequire } from 'node:module'
 import { fileURLToPath } from 'node:url'
 import { assertArcadiaEngineRange } from './check-arcadia-engine-ranges.mjs'
 
@@ -34,14 +33,14 @@ const { name: releaseName, version: sdkVersion } = JSON.parse(await readFile(joi
 const output = resolve(process.argv[3] ?? join(root, 'dist', 'ugc-release'))
 const version = baseOnly ? packages[0].manifest.version : sdkVersion
 
-// The base component owns the versions of all three npm archives.
+// The base release supplies the dependency pin, while each environment keeps its own version.
 const basePackage = workspace.find(pkg => pkg.manifest.name === '@arcadia-eternity/data-pack-base')
 if (baseOnly) {
   for (const directory of ['environment-default', 'environment-training-120']) {
     const path = 'packs/' + directory
     const manifest = JSON.parse(await readFile(join(root, path, 'package.json'), 'utf8'))
     assert.equal(manifest.name, '@arcadia-eternity/' + directory)
-    assert.deepEqual(manifest.dependencies, { [basePackage.manifest.name]: 'workspace:*' })
+    assert.equal(typeof manifest.dependencies?.[basePackage.manifest.name], 'string')
     packageNames.add(manifest.name)
     packages.push({
       presetId: manifest.arcadiaEnvironment.id,
@@ -152,7 +151,12 @@ if (command === 'pack' || command === 'pack-base') {
   const records = []
   if (baseOnly) {
     const { readOfficialEnvironments } = await import('@arcadia-eternity/content-sdk/management-workspace')
-    const catalog = await readOfficialEnvironments(basePackage.directory, createRequire(import.meta.url).resolve)
+    const catalog = await readOfficialEnvironments(basePackage.directory, specifier => {
+      const [, name, file] = specifier.match(/^@arcadia-eternity\/([^/]+)\/(.+)$/) ?? []
+      if (!name || !file) throw new Error(`Unsupported official environment package path: ${specifier}`)
+      const directory = name === 'data-pack-base' ? 'base' : name
+      return join(root, 'packs', directory, file)
+    })
     assert.deepEqual(
       catalog.environments,
       packages
@@ -173,7 +177,7 @@ if (command === 'pack' || command === 'pack-base') {
     const packed = JSON.parse(run('tar', ['-xOzf', archive, 'package/package.json'], root, true))
     assert.ok(files.includes('package/LICENSE'), `${manifest.name}: license missing`)
     assert.equal(packed.name, manifest.name)
-    assert.equal(packed.version, version)
+    assert.equal(packed.version, manifest.version)
     for (const section of dependencySections) {
       for (const [name, spec] of Object.entries(packed[section] ?? {})) {
         assert.ok(!/^(workspace:|catalog:|file:|link:)/.test(spec), `${name}: unresolved ${spec}`)
@@ -181,7 +185,11 @@ if (command === 'pack' || command === 'pack-base') {
           assert.ok(packageNames.has(name), `Unreleased dependency: ${name}`)
           assert.equal(
             spec,
-            name === basePackage.manifest.name ? basePackage.manifest.version : sdkVersion,
+            name === basePackage.manifest.name
+              ? basePackage.manifest.version
+              : packageNames.has(name) && name.startsWith('@arcadia-eternity/environment-')
+                ? spec
+                : sdkVersion,
             `${name}: incorrect release dependency`,
           )
         }
@@ -246,7 +254,7 @@ if (command === 'pack' || command === 'pack-base') {
     }
     records.push({
       name: manifest.name,
-      version,
+      version: manifest.version,
       filename,
       integrity: `sha512-${createHash('sha512')
         .update(await readFile(archive))
@@ -271,7 +279,7 @@ if (command === 'pack' || command === 'pack-base') {
   // Inspect all existing versions before uploading anything. A retry can reuse the verified archives.
   const unpublished = []
   for (const pkg of release.packages) {
-    const url = `${registry}/${encodeURIComponent(pkg.name)}/${version}`
+    const url = `${registry}/${encodeURIComponent(pkg.name)}/${pkg.version}`
     const response = await fetch(url, { signal: AbortSignal.timeout(30_000) })
     if (response.status === 404) {
       unpublished.push(pkg)
@@ -279,8 +287,8 @@ if (command === 'pack' || command === 'pack-base') {
     }
     assert.ok(response.ok, `${pkg.name}: registry returned HTTP ${response.status}`)
     const { dist } = await response.json()
-    assert.equal(dist?.integrity, pkg.integrity, `${pkg.name}@${version}: registry already has different bytes`)
-    console.log(`Already published: ${pkg.name}@${version}`)
+    assert.equal(dist?.integrity, pkg.integrity, `${pkg.name}@${pkg.version}: registry already has different bytes`)
+    console.log(`Already published: ${pkg.name}@${pkg.version}`)
   }
   // The implicit latest tag lets npm reject a manual replay older than a published stable release.
   for (const pkg of unpublished) {

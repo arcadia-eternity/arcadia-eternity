@@ -14,10 +14,10 @@ export async function fetchRegistryArchive(
   target: { project: Pick<WorkshopInstallTarget['project'], 'name' | 'source'>; version: string },
   signal: AbortSignal,
   compressedLimit = 32 * 1024 * 1024,
+  registry = readPackageSources().npmRegistry,
 ) {
   const { name } = target.project
   const { version } = target
-  const registry = readPackageSources().npmRegistry
   const download = async (url: string, limit = 32 * 1024 * 1024) => {
     const bytes = await defaultWorkshopFetch(url, limit, signal)
     if (!bytes) throw new Error('无法获取发行文件：' + url)
@@ -48,7 +48,9 @@ export async function fetchRegistryArchive(
   return { compressed, resolved }
 }
 export async function archiveIntegrity(bytes: Uint8Array<ArrayBuffer>) {
-  const hash = new Uint8Array(await crypto.subtle.digest('SHA-512', bytes))
+  const hash = crypto.subtle
+    ? new Uint8Array(await crypto.subtle.digest('SHA-512', bytes))
+    : (await import('@noble/hashes/sha2.js')).sha512(bytes)
   return 'sha512-' + btoa(String.fromCharCode(...hash))
 }
 

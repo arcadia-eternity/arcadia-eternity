@@ -1,3 +1,4 @@
+import { readWebInstallation, usesWebInstallation } from '@/services/webInstallation'
 import type { EnvironmentBuildIdentity } from '@arcadia-eternity/battle/engine'
 import { sha256Hex } from '@arcadia-eternity/const'
 import {
@@ -27,7 +28,11 @@ import {
 } from '@arcadia-eternity/pack-loader/browser-install'
 import { roomWorkshopLock } from '@arcadia-eternity/pack-loader/workshop'
 import { captureBrowserRoomEnvironment } from '@/services/browserRoomEnvironment'
-import type { PersonalEnvironmentReference, RoomEnvironmentShare } from '@arcadia-eternity/protocol'
+import type {
+  PersonalEnvironmentReference,
+  RoomEnvironmentShare,
+  ServerEnvironmentContent,
+} from '@arcadia-eternity/protocol'
 import type { ManagedEnvironmentDocument } from '@/types/management'
 import type { IndependentEnvironmentRules } from '@arcadia-eternity/const'
 import type { PackageEnvironmentTarget } from '../content/packageTarget'
@@ -178,7 +183,9 @@ async function prepareBrowserProject(
       return { browserEnvironmentId: info.id }
     },
     additions,
-    reuseLock ? prior?.lockfile : undefined,
+    reuseLock && prior?.info.packages.some(pkg => pkg.name === baseName && pkg.version === baseVersion)
+      ? prior.lockfile
+      : undefined,
   )
 }
 
@@ -201,8 +208,9 @@ async function assembleBrowserProject(
       throw new Error('浏览器需要已发行、无需本地源码的环境')
     assertEnvironmentRequirements(recipe.requires)
   }
+  const official = usesWebInstallation ? await readWebInstallation() : undefined
   const installed: InstalledNpmPackage[] = [
-    {
+    official?.hostPackage ?? {
       name: baseName,
       version: baseVersion,
       location: 'node_modules/' + baseName,
@@ -267,11 +275,12 @@ async function assembleBrowserProject(
   const byLocation = new Map(installed.map(pkg => [pkg.location, pkg]))
   validatePackagePresentations(installed)
   const [runtime, authoring] = await Promise.all([
-    readPreparedWebRuntime(undefined, 'environment', base.runtimeRevision),
-    readEnvironmentJson<{ build: EnvironmentBuildIdentity; effectIds: string[] }>(
-      new URL(import.meta.env.BASE_URL + 'dist/catalog.json', document.baseURI).href,
-      fetch,
-    ),
+    official?.runtime ?? readPreparedWebRuntime(undefined, 'environment', base.runtimeRevision),
+    official?.authoring ??
+      readEnvironmentJson<{ build: EnvironmentBuildIdentity; effectIds: string[] }>(
+        new URL(import.meta.env.BASE_URL + 'dist/catalog.json', document.baseURI).href,
+        fetch,
+      ),
   ])
   const assembled = await assembleInstallation(
     {
@@ -325,7 +334,9 @@ async function assembleBrowserProject(
     }
   }
   const locales = buildDisplayLocales(presentations, base.content.locales?.bundles ?? {}, assembled.data)
-  const content = { ...display, locales }
+  const content: ServerEnvironmentContent = { ...display, locales }
+  content.effectIds = base.effectIds ?? []
+  content.effectMarkRelations = base.effectMarkRelations ?? {}
   validateEnvironmentContent(content, { includeRuleDetails: true })
   const declaration = overrideRules ?? (recipe ? recipe.rules : base.rules)
   const { rules } = prepareRulesForContent(declaration, assembled.data)
@@ -367,6 +378,7 @@ async function assembleBrowserProject(
       runtimeIdentity,
       presentationRevision,
       declaration: validateEnvironmentRuleDeclaration(declaration ?? rules),
+      effectIds: base.effectIds ?? [],
       rules,
       effectMarkRelations: base.effectMarkRelations,
     },

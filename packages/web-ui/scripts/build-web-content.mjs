@@ -1,10 +1,6 @@
-import { createRequire } from 'node:module'
-import { mkdtemp, readFile, rm } from 'node:fs/promises'
-import { tmpdir } from 'node:os'
+import { readFile } from 'node:fs/promises'
 import { basename, dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { ManagedProjects } from '@arcadia-eternity/content-sdk/managed-projects'
-import { readOfficialEnvironments } from '@arcadia-eternity/content-sdk/management-workspace'
 import { readInstalledEnvironmentDocument } from '@arcadia-eternity/content-sdk/prepared-document'
 import { assertEnvironmentRequirements, prepareRulesForContent } from '@arcadia-eternity/content-sdk/environment-rules'
 import {
@@ -22,22 +18,8 @@ const basePackageRoot = fileURLToPath(
   new URL('.', import.meta.resolve('@arcadia-eternity/data-pack-base/package.json')),
 )
 
-// Resolve interface defaults even when the active environment has no tagged resources.
-export async function readBaseBattleUi(root = basePackageRoot) {
-  const pkg = JSON.parse(await readFile(join(root, 'package.json'), 'utf8'))
-  if (!pkg.arcadia?.presentation) return {}
-  const manifest = JSON.parse(await readFile(join(root, pkg.arcadia.presentation), 'utf8'))
-  const roles = {}
-  for (const resource of manifest.resources) {
-    const tags = resource.tags?.filter(tag => tag.startsWith('battle-ui:')) ?? []
-    if (!tags.length || resource.kind !== 'http') continue
-    for (const tag of tags) roles[tag] = { id: resource.id, source: resource.source, sha256: resource.sha256 }
-  }
-  return roles
-}
-
-/** Export the distribution's environments and share identical installed materials between them. */
-export async function buildWebContent(root = basePackageRoot, projectDirectory) {
+/** Prepare the explicitly selected custom website project. */
+export async function buildWebContent(projectDirectory, root = basePackageRoot) {
   const pkg = JSON.parse(await readFile(join(root, 'package.json'), 'utf8'))
   const manifestPath = join(root, pkg.arcadiaEternityPack ?? 'pack.json')
   const metadata = await new PackMetadataLoader().loadMetadata(manifestPath, {
@@ -50,37 +32,8 @@ export async function buildWebContent(root = basePackageRoot, projectDirectory) 
     while (cleanup.length) await cleanup.pop()()
   }
   try {
-    let builtins = []
-    let defaultId
-    if (projectDirectory) {
-      builtins = await exportMaterial(projectDirectory, [], 'environment')
-      defaultId = builtins[0].id
-    } else {
-      const { environments, defaultEnvironment } = await readOfficialEnvironments(
-        root,
-        createRequire(import.meta.url).resolve,
-      )
-      const directory = await mkdtemp(join(tmpdir(), 'arcadia-web-environments-'))
-      cleanup.push(() => rm(directory, { recursive: true, force: true }))
-      const manager = new ManagedProjects(directory, { bundledPackageRoot: root })
-      cleanup.push(() => manager.close())
-      const groups = new Map()
-      for (const doc of environments) {
-        const key = JSON.stringify([doc.packages, doc.sources])
-        if (!groups.has(key)) groups.set(key, [])
-        groups.get(key).push(doc)
-      }
-      defaultId = defaultEnvironment
-      for (const docs of groups.values()) {
-        const primary = docs.find(doc => doc.id === defaultEnvironment) ?? docs[0]
-        const material = primary.id === defaultEnvironment ? 'environment' : 'environment/' + primary.id
-        const group = [primary, ...docs.filter(doc => doc !== primary)]
-        const entries = await manager.prepareProject(primary, {}, installed =>
-          exportMaterial(installed, group, material),
-        )
-        builtins.push(...entries)
-      }
-    }
+    const builtins = await exportMaterial(projectDirectory, [], 'environment')
+    const defaultId = builtins[0].id
     const file = 'environment/catalog.json'
     const catalog = JSON.parse(files.get(file))
     files.set(file, JSON.stringify({ ...catalog, defaultEnvironment: defaultId, builtins }))
@@ -91,9 +44,16 @@ export async function buildWebContent(root = basePackageRoot, projectDirectory) 
       if (skins.resources.some(row => row.kind !== 'http')) throw Error('Base skins require mirrored media')
       files.set('environment/skins.json', JSON.stringify(skins))
     }
-    const battleUi = await readBaseBattleUi(root)
+    const presentation = JSON.parse(await readFile(join(root, pkg.arcadia.presentation), 'utf8'))
+    files.set(
+      'environment/battle-ui.json',
+      JSON.stringify(
+        presentation.resources.filter(
+          resource => resource.kind === 'http' && resource.tags?.some(tag => tag.startsWith('battle-ui:')),
+        ),
+      ),
+    )
     return {
-      battleUi,
       files,
       mediaTargets: Array.from(media, ([path, src]) => ({ src, dest: dirname(path) })),
       dispose,
@@ -148,12 +108,13 @@ export async function buildWebContent(root = basePackageRoot, projectDirectory) 
       rules: entries[0].rules,
       content,
       resources,
+      effectIds: prepared.authoring?.effectIds ?? [],
+      effectMarkRelations: prepared.authoring?.effectMarkRelations ?? {},
       runtimeRevision: sandbox.revision,
       runtimeIdentity,
       presentationRevision: prepared.presentationRevision,
       environmentVersion: entries[0].environmentVersion,
       gameplayRevision: entries[0].gameplayRevision,
-      effectMarkRelations: prepared.authoring?.effectMarkRelations ?? {},
     })
     writeJson(material + '/runtime.json', sandbox)
     if (material === 'environment') writeDefaultPack(prepared, content, resources)

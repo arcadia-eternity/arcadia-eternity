@@ -43,6 +43,7 @@ export async function acquireLocalContent(environmentId?: string, refresh = fals
       draftRevision: undefined,
       content: catalog.content,
       rules: catalog.rules,
+      effectIds: catalog.effectIds,
       effectMarkRelations: catalog.effectMarkRelations,
       resources: catalog.resources,
       readRuntime: (signal?: AbortSignal) =>
@@ -89,7 +90,8 @@ export async function acquireLocalContent(environmentId?: string, refresh = fals
       draftRevision: result.draftRevision,
       content: result.content,
       rules: result.rules,
-      effectMarkRelations: undefined,
+      effectMarkRelations: result.content.effectMarkRelations,
+      effectIds: result.content.effectIds,
       resources: result.resources ?? [],
       async readRuntime() {
         if (released) throw new Error('本地内容会话已释放')

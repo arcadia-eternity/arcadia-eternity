@@ -195,6 +195,8 @@ export class ServerEnvironmentRegistry {
       prepared.presentation.flatMap(pkg => pkg.resources.map(asset => [asset.sha256, asset.file] as const)),
     )
     const content: ServerEnvironmentContent = buildDisplayCatalog(prepared.data, [], prepared.presentation)
+    content.effectIds = prepared.authoring?.effectIds ?? []
+    content.effectMarkRelations = prepared.authoring?.effectMarkRelations ?? {}
     content.locales = buildDisplayLocales(prepared.presentation, {}, content)
     const descriptor: ServerEnvironmentDescriptor = {
       id,

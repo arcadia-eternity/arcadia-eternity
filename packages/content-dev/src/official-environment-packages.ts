@@ -7,8 +7,8 @@ export const officialEnvironmentPackages = {
   'training-120': '@arcadia-eternity/environment-training-120',
 }
 
-// These recipes and the base package share a release version. pnpm pins workspace:* to it when packing.
-export function resolveOfficialWorkspaceManifest(manifest: unknown): unknown {
+// Official environment package versions advance independently. Bundled manifests pin the compatible base at staging time.
+export function resolveOfficialWorkspaceManifest(manifest: unknown, baseVersion?: string): unknown {
   if (
     !isRecord(manifest) ||
     typeof manifest.name !== 'string' ||
@@ -19,5 +19,11 @@ export function resolveOfficialWorkspaceManifest(manifest: unknown): unknown {
     manifest.dependencies[officialBasePackage] !== 'workspace:*'
   )
     return manifest
-  return { ...manifest, dependencies: { ...manifest.dependencies, [officialBasePackage]: manifest.version } }
+  return {
+    ...manifest,
+    dependencies: {
+      ...manifest.dependencies,
+      [officialBasePackage]: baseVersion ?? manifest.version,
+    },
+  }
 }

@@ -3,6 +3,7 @@ import { Command, CommanderError, InvalidArgumentError, Option } from 'commander
 import nodemailer from 'nodemailer'
 import { SQLAccountDirectory, type DurableStorage } from '@arcadia-eternity/database'
 import { ContentWorkspace, synchronizeShippedEnvironments } from '@arcadia-eternity/content-sdk/management-workspace'
+import { fetchOfficialEnvironmentCatalog } from '@arcadia-eternity/content-sdk/registry-releases'
 import {
   ManagedProjects,
   startAutomaticContentUpdates,
@@ -15,7 +16,6 @@ import {
   serverOfficialEnvironments,
   shippedBaseRoot,
   runServerBasePackCli,
-  updateRunningServerBase,
 } from './server-base-pack'
 import { readFile, stat } from 'node:fs/promises'
 import { openServerStorage, workspaceRetentions } from './server-persistence'
@@ -80,7 +80,7 @@ export async function runServerCli(args: string[]): Promise<number> {
     )
     .option(
       '--no-base-pack-auto-update',
-      'Disable automatic official base and environment updates',
+      'Disable automatic official environment synchronization',
       process.env.ARCADIA_BASE_PACK_AUTO_UPDATE !== '0',
     )
     .addOption(new Option('--desktop-base-root <directory>').hideHelp())
@@ -366,7 +366,7 @@ export async function runServerCli(args: string[]): Promise<number> {
           version: undefined,
         }
       : await serverBase(config.dataDirectory, options.basePackVersion)
-    let bundledPackageRoot = selected.directory
+    const bundledPackageRoot = selected.directory
     if (selected.cached) officialBase = await prepareShippedEnvironment(bundledPackageRoot)
     const allowShareDownloads =
       !options.offlineContent && !!(options.allowThirdPartyContent || options.allowThirdPartyExecution)
@@ -416,7 +416,18 @@ export async function runServerCli(args: string[]): Promise<number> {
           effectPreparation: options.allowThirdPartyExecution ? 'compile' : 'prebuilt-only',
         })
       synchronizeOfficial = async (directory, signal) => {
-        const catalog = await serverOfficialEnvironments(directory)
+        let catalog = await serverOfficialEnvironments(directory)
+        try {
+          const baseManifest = JSON.parse(await readFile(join(directory, 'package.json'), 'utf8'))
+          const registry = options.npmRegistry ?? 'https://registry.npmjs.org/'
+          const updateSignal = signal
+            ? AbortSignal.any([signal, AbortSignal.timeout(12_000)])
+            : AbortSignal.timeout(12_000)
+          catalog = await fetchOfficialEnvironmentCatalog(baseManifest.version, registry, updateSignal)
+        } catch (error) {
+          signal?.throwIfAborted()
+          console.warn('Using shipped official environments because the update check failed', error)
+        }
         await ownedWorkspace.refreshBuiltinRules(catalog.environments)
         const key = catalog.defaultEnvironment
         const previous = (await storage!.get<ManagedServer>('servers', serverId))?.value.initialization
@@ -426,10 +437,19 @@ export async function runServerCli(args: string[]): Promise<number> {
           ownedWorkspace,
           catalog,
           adopted,
-          (document, expectedRevision) =>
+          (document, expectedRevision, environmentPackage) =>
             manager.prepareEnvironment(
               ownedWorkspace,
-              { environmentId: document.id, document, expectedRevision, useSelectedBase: true, signal },
+              {
+                environmentId: document.id,
+                document,
+                expectedRevision,
+                useSelectedBase: true,
+                ...(environmentPackage && {
+                  environmentPackage: { name: environmentPackage.name, version: environmentPackage.version },
+                }),
+                signal,
+              },
               validate,
               directory,
             ),
@@ -578,30 +598,15 @@ export async function runServerCli(args: string[]): Promise<number> {
         )
       : undefined
     const runningServer = server
-    if (
-      selected.version &&
-      synchronizeOfficial &&
-      options.basePackAutoUpdate &&
-      !options.offlineContent &&
-      !options.basePackVersion
-    ) {
-      let active = { version: selected.version, directory: bundledPackageRoot }
-      const synchronize = synchronizeOfficial
+    if (selected.version && synchronizeOfficial && options.basePackAutoUpdate && !options.offlineContent) {
+      const directory = bundledPackageRoot
       stopContentUpdates = startAutomaticContentUpdates(
-        async ({ signal }) => {
-          active = await updateRunningServerBase(
-            config.dataDirectory,
-            active,
-            (directory, signal) =>
-              runningServer.management!.refreshBuiltinBindings(async () => {
-                await synchronize(directory, signal)
-                signal?.throwIfAborted()
-              }),
-            signal,
-          )
-          bundledPackageRoot = active.directory
-        },
-        error => console.warn('Automatic official content update failed:', error),
+        async ({ signal }) =>
+          runningServer.management!.refreshBuiltinBindings(async () => {
+            await synchronizeOfficial(directory, signal)
+            signal.throwIfAborted()
+          }),
+        error => console.warn('Automatic official environment update failed:', error),
       )
     }
     let closing = false

@@ -29,7 +29,6 @@ export type WorkshopRequest =
       expectedSource?: string
       packageSources?: WorkshopPackageSources
     }
-  | { action: 'update-official'; version: string; packageSources?: WorkshopPackageSources }
 
 export interface WorkshopRevokedInstall {
   packageId: string

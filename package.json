@@ -2,7 +2,7 @@
   "license": "MIT",
   "name": "arcadia-eternity",
   "private": true,
-  "version": "6.16.0",
+  "version": "6.17.0",
   "type": "module",
   "repository": {
     "type": "git",
@@ -86,9 +86,7 @@
     "nodemailer": "^10.4.0",
     "pg": "^8.23.1",
     "yaml": "catalog:",
-    "@arcadia-eternity/local-profile": "workspace:^",
-    "@arcadia-eternity/environment-default": "workspace:*",
-    "@arcadia-eternity/environment-training-120": "workspace:*"
+    "@arcadia-eternity/local-profile": "workspace:^"
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",

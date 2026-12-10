@@ -1,7 +1,8 @@
 import type { SkillSchemaType, MarkSchemaType } from '@arcadia-eternity/schema'
-import type { EffectMarkRelation } from '@arcadia-eternity/data-pack-base/effects'
 
-export type EffectMarkRelations = Readonly<Record<string, readonly EffectMarkRelation[]>>
+export type EffectMarkRelations = Readonly<
+  Record<string, readonly { markId: string; relationType: 'adds' | 'removes' | 'consumes' }[]>
+>
 
 export interface SkillMarkRelation {
   markId: string
@@ -25,11 +26,14 @@ export class SkillMarkRelationService {
   // 缓存分析结果
   private analysisCache = new Map<string, SkillMarkAnalysis>()
 
+  private nativeEffectRelations: EffectMarkRelations
+
   constructor(
     skillsData: Record<string, SkillSchemaType>,
     marksData: Record<string, MarkSchemaType>,
-    private nativeEffectRelations: EffectMarkRelations = {},
+    nativeEffectRelations: EffectMarkRelations = {},
   ) {
+    this.nativeEffectRelations = nativeEffectRelations
     this.skillsData = skillsData
     this.marksData = marksData
   }

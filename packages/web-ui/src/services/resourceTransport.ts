@@ -80,6 +80,24 @@ export async function readResourceBytes(
 ): Promise<Uint8Array> {
   const owned = ownedResources.get(value)
   const candidate = new URL(value, globalThis.location?.href ?? 'http://localhost/')
+  if (import.meta.env?.VITE_WEB_INSTALLATION === '1' && globalThis.location && candidate.origin === location.origin) {
+    const root = new URL(import.meta.env.BASE_URL, location.href)
+    const prefix = new URL('pack-assets/', root).href
+    const hash = candidate.href.startsWith(prefix) && candidate.href.slice(prefix.length)
+    if (hash && /^[a-f0-9]{64}$/.test(hash)) {
+      const { readArchiveRecord } = await import('./webInstallationStore')
+      const bytes = await readArchiveRecord<Uint8Array>([
+        new URL('official-content/release.json', root).href,
+        'asset',
+        hash,
+      ])
+      if (bytes) {
+        options.signal?.throwIfAborted()
+        if (bytes.length > (options.maxBytes ?? RESOURCE_MAX_BYTES)) throw new ResourceSizeError()
+        return bytes
+      }
+    }
+  }
   const bundled =
     options.bundledEnvironment &&
     globalThis.location?.protocol === 'arcadia-client:' &&
@@ -89,7 +107,9 @@ export async function readResourceBytes(
     !candidate.password &&
     !candidate.search &&
     !candidate.hash &&
-    /^\/environment\/(catalog|runtime|skins)\.json$/.test(candidate.pathname)
+    /^(?:\/environment\/(?:catalog|runtime|skins)\.json|\/official-content\/(?:release\.json|[a-f0-9]{64}\.tgz))$/.test(
+      candidate.pathname,
+    )
   const url = owned || bundled ? candidate : publicHttpUrl(value)
   return readBytes(url, options, request, owned)
 }

@@ -1,5 +1,7 @@
 import { createHash } from 'node:crypto'
 import { readFileSync } from 'node:fs'
+import { gzipSync, gunzipSync } from 'node:zlib'
+import { packTar, unpackTar } from 'modern-tar'
 import type { Page } from 'playwright/test'
 
 function fixture(body: Buffer) {
@@ -35,6 +37,47 @@ function mediaFixture(url: string) {
   return background
 }
 
+export async function patchOfficialContent(
+  page: Page,
+  edit: (
+    presentation: import('@arcadia-eternity/schema').PresentationManifest,
+    skins: import('@arcadia-eternity/schema').SkinRelease,
+  ) => void,
+  rules?: import('@arcadia-eternity/protocol').EnvironmentRules,
+  version?: string,
+) {
+  const response = await page.request.get('/official-content/release.json')
+  const release = await response.json()
+  const bytes = await (await page.request.get('/official-content/' + release.sha256 + '.tgz')).body()
+  const entries = await unpackTar(gunzipSync(bytes))
+  const files = new Map(entries.map(entry => [entry.header.name, entry.data!]))
+  const json = (path: string) => JSON.parse(new TextDecoder().decode(files.get('package/' + path)))
+  const pkg = json('package.json')
+  const presentation = json(pkg.arcadia.presentation)
+  const skins = json(pkg.arcadiaSkins)
+  if (version) {
+    release.version = pkg.version = skins.version = version
+    for (const doc of release.environments) doc.packages[pkg.name] = version
+    files.set('package/package.json', Buffer.from(JSON.stringify(pkg)))
+  }
+  edit(presentation, skins)
+  files.set('package/' + pkg.arcadia.presentation, Buffer.from(JSON.stringify(presentation)))
+  files.set('package/' + pkg.arcadiaSkins, Buffer.from(JSON.stringify(skins)))
+  const archive = gzipSync(
+    await packTar(
+      [...files].map(([name, body]) => ({
+        header: { type: 'file', name, size: body.byteLength, mtime: new Date(0) },
+        body,
+      })),
+    ),
+  )
+  release.sha256 = createHash('sha256').update(archive).digest('hex')
+  if (rules) release.environments.find((doc: { id: string }) => doc.id === release.defaultEnvironment).rules = rules
+  await page.route('**/official-content/release.json', route => route.fulfill({ json: release }))
+  await page.route('**/official-content/' + release.sha256 + '.tgz', route => route.fulfill({ body: archive }))
+  return { archive, release }
+}
+
 /** Keep runtime smoke tests independent of the remote scene CDN while exercising normal integrity checks. */
 export async function prepareLocalBattle(
   page: Page,
@@ -42,32 +85,15 @@ export async function prepareLocalBattle(
   rules?: import('@arcadia-eternity/protocol').EnvironmentRules,
 ) {
   await page.addInitScript(() => localStorage.setItem('gameSetting.battleRenderer', '"image"'))
-  await page.route('**/environment/catalog.json', async route => {
-    const response = await route.fetch()
-    const catalog = await response.json()
-    if (rules) {
-      const { digestJson, environmentVersion } = await import('@arcadia-eternity/pack-loader/native')
-      catalog.rules = rules
-      catalog.gameplayRevision = await digestJson({
-        runtime: catalog.runtimeIdentity,
-        material: catalog.runtimeRevision,
-        rules,
-      })
-      catalog.environmentVersion = environmentVersion(catalog.gameplayRevision, catalog.presentationRevision)
-    }
-    for (const resource of catalog.resources) {
-      if (cdnMedia.test(resource.source)) resource.sha256 = mediaFixture(resource.source).sha256
-    }
-    await route.fulfill({ response, json: catalog })
-  })
-  await page.route('**/environment/skins.json', async route => {
-    const response = await route.fetch()
-    const skins = await response.json()
-    for (const resource of skins.resources) {
-      if (cdnMedia.test(resource.source)) resource.sha256 = mediaFixture(resource.source).sha256
-    }
-    await route.fulfill({ response, json: skins })
-  })
+  await patchOfficialContent(
+    page,
+    (presentation, skins) => {
+      for (const resource of [...presentation.resources, ...skins.resources]) {
+        if (cdnMedia.test(resource.source)) resource.sha256 = mediaFixture(resource.source).sha256
+      }
+    },
+    rules,
+  )
   await page.route(cdnMedia, async route => {
     const url = route.request().url()
     if (portraitDelayMs && portraitUrl.test(url)) await new Promise(resolve => setTimeout(resolve, portraitDelayMs))

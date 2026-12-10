@@ -1,7 +1,8 @@
 import { isDeepStrictEqual } from 'node:util'
 import { join } from 'node:path'
 import { randomUUID } from 'node:crypto'
-import { lstat, mkdir, readFile, writeFile, rename, rm } from 'node:fs/promises'
+import { copyFile, lstat, mkdir, readFile, writeFile, rename, rm } from 'node:fs/promises'
+import semver from 'semver'
 import type {
   ContentWorkspace,
   EnvironmentDocument,
@@ -64,7 +65,7 @@ interface LocalEnvironmentOptions {
     },
   ) => Promise<{ document: EnvironmentDocument; directory: string; integrity?: string }>
   resolvePackageChange: typeof resolveEnvironmentPackageChange
-  baseRules?: EnvironmentDocument['rules']
+  baseRules?: (workspace: ContentWorkspace) => Promise<EnvironmentDocument['rules'] | undefined>
   openBuiltin?: () => Promise<BuiltinEnvironment | undefined>
 }
 
@@ -200,7 +201,13 @@ export class LocalEnvironments {
         try {
           this.#builtin = await this.openBuiltin?.()
           this.#builtinIds = this.#builtin
-            ? [...new Set([this.#builtin.id, ...Object.values(this.#builtin.workspace.builtinEnvironmentIds ?? {})])]
+            ? [
+                ...new Set([
+                  this.#builtin.id,
+                  ...(await this.#builtin.workspace.listExternalEnvironmentIds()),
+                  ...Object.values(this.#builtin.workspace.builtinEnvironmentIds ?? {}),
+                ]),
+              ]
             : []
           const file = join(workspace.root, 'local-selection.json')
           const saved = await readFile(file, 'utf8').catch(error => {
@@ -286,7 +293,7 @@ export class LocalEnvironments {
                   packages: Object.fromEntries(lease.packages.map(pkg => [pkg.name, pkg.version])),
                   sources: [],
                   rules: (lease.packages.some(pkg => pkg.name === '@arcadia-eternity/data-pack-base') &&
-                    this.baseRules) || { schemaVersion: 1 },
+                    (await this.baseRules?.(workspace))) || { schemaVersion: 1 },
                   requires: {},
                 }
                 await workspace.prepareEnvironment(
@@ -368,10 +375,26 @@ export class LocalEnvironments {
       environments: [
         ...(builtinWorkspace
           ? await Promise.all(
-              this.#builtinIds.map(async id => ({ ...(await builtinWorkspace.getDraft(id)), builtin: true })),
+              this.#builtinIds.map(async id => {
+                const draft = await builtinWorkspace.getDraft(id)
+                const builtin =
+                  id === this.#builtin?.id || Object.values(builtinWorkspace.builtinEnvironmentIds ?? {}).includes(id)
+                return {
+                  ...draft,
+                  ...(builtin && { builtin: true }),
+                  ...((await builtinWorkspace.isExternalEnvironment(id)) && { readOnly: true }),
+                }
+              }),
             )
           : []),
-        ...(await workspace.listDrafts()).filter(d => this.#source(workspace, d.document.id).workspace === workspace),
+        ...(await Promise.all(
+          (await workspace.listDrafts())
+            .filter(d => this.#source(workspace, d.document.id).workspace === workspace)
+            .map(async draft => ({
+              ...draft,
+              ...((await workspace.isExternalEnvironment(draft.document.id)) && { readOnly: true }),
+            })),
+        )),
       ],
       installations: [
         ...(builtinWorkspace
@@ -420,19 +443,66 @@ export class LocalEnvironments {
           if (!hasErrorCode(error, 'ENOENT')) throw error
         })
         if (exists) throw fail('ENVIRONMENT_ALREADY_EXISTS', '环境标识已存在，请指定新的环境标识')
-        return await this.#apply(
-          workspace,
-          document,
-          {
-            expectedRevision: null,
-            allowDownload: input.allowDownload,
-            verifyGraph: input.verifyGraph,
-            packageSources: input.packageSources,
-          },
-          signal,
-          onProgress,
-          acquired.directory,
+        const manifest = JSON.parse(await readFile(join(acquired.directory, 'package.json'), 'utf8'))
+        if (
+          !manifest ||
+          typeof manifest.name !== 'string' ||
+          typeof manifest.version !== 'string' ||
+          !acquired.integrity
         )
+          throw fail('ENVIRONMENT_PACKAGE_INVALID')
+        const archivePath =
+          source.kind === 'archive'
+            ? join(
+                workspace.root,
+                'environment-packages',
+                manifest.name.replace('/', '-') + '-' + manifest.version + '-' + randomUUID() + '.tgz',
+              )
+            : undefined
+        if (archivePath && source.kind === 'archive') {
+          await mkdir(join(workspace.root, 'environment-packages'), { recursive: true, mode: 0o700 })
+          await copyFile(source.file, archivePath)
+        }
+        const packageSource = archivePath
+          ? 'file:' + archivePath.slice(workspace.root.length + 1)
+          : source.kind === 'npm' &&
+              source.spec !== manifest.name + '@' + manifest.version &&
+              !source.spec.startsWith(manifest.name + '@')
+            ? source.spec
+            : manifest.version
+        try {
+          await workspace.registerExternalEnvironment({
+            name: manifest.name,
+            version: manifest.version,
+            spec: packageSource,
+            dependencies:
+              manifest.dependencies && typeof manifest.dependencies === 'object' ? manifest.dependencies : {},
+            ...(archivePath || !semver.validRange(packageSource) ? { resolved: packageSource } : {}),
+            integrity: acquired.integrity,
+          })
+        } catch (error) {
+          if (archivePath) await rm(archivePath, { force: true })
+          throw error
+        }
+        try {
+          return await this.#apply(
+            workspace,
+            document,
+            {
+              expectedRevision: null,
+              allowDownload: input.allowDownload,
+              verifyGraph: input.verifyGraph,
+              packageSources: input.packageSources,
+            },
+            signal,
+            onProgress,
+            acquired.directory,
+          )
+        } catch (error) {
+          await workspace.unregisterExternalEnvironment(manifest.name)
+          if (archivePath) await rm(archivePath, { force: true })
+          throw error
+        }
       } finally {
         await rm(staging, { recursive: true, force: true })
       }
@@ -577,8 +647,11 @@ export class LocalEnvironments {
       import: fields.environmentId || fields.bundle?.document?.id,
     }
     const target = targets[input.action]
-    if (target && this.#source(workspace, target).workspace !== workspace)
-      throw fail('BUILTIN_ENVIRONMENT_READ_ONLY', '内置环境为只读')
+    if (
+      target &&
+      (this.#source(workspace, target).workspace !== workspace || (await workspace.isExternalEnvironment(target)))
+    )
+      throw fail('ENVIRONMENT_READ_ONLY', '环境为只读')
     switch (input.action) {
       case 'select': {
         return this.start('environment.select', async signal => {
@@ -685,7 +758,7 @@ export class LocalEnvironments {
                 schemaVersion: 2,
                 id: input.targetId,
                 name: target?.document.name ?? input.newEnvironmentName!,
-                rules: base?.rules ?? this.baseRules ?? { schemaVersion: 1 },
+                rules: base?.rules ?? (await this.baseRules?.(workspace)) ?? { schemaVersion: 1 },
                 requires: base?.requires ?? {},
                 packages: { ...base?.packages, [input.name]: 'file:' + archive },
                 sources: (base?.sources ?? []).filter(name => name !== input.name),
