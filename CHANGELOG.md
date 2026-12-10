@@ -1,5 +1,12 @@
 # Changelog
 
+## [6.20.1](https://github.com/arcadia-eternity/arcadia-eternity/compare/arcadia-eternity-v6.20.0...arcadia-eternity-v6.20.1) (2026-12-10)
+
+
+### 🐛 Bug Fixes
+
+* release official environment packages with the base pack ([4125a19](https://github.com/arcadia-eternity/arcadia-eternity/commit/4125a19c9ae6727a261d6e796adf7904f549eb6a))
+
 ## [6.20.0](https://github.com/arcadia-eternity/arcadia-eternity/compare/arcadia-eternity-v6.19.1...arcadia-eternity-v6.20.0) (2026-12-10)
 
 

@@ -8,7 +8,11 @@ import test from 'node:test'
 import { publishedTags } from './resolve-release-tags.mjs'
 
 const manifestPath = '.release-please-manifest.json'
-const basePath = 'packs/base/package.json'
+const contentPackages = [
+  ['base', 'data-pack-base'],
+  ['environment-default', 'environment-default'],
+  ['environment-training-120', 'environment-training-120'],
+]
 const versions = { '.': '4.17.0', packs: '4.14.0' }
 
 test('retries recover the missing paired output and the client stages the tagged content', t => {
@@ -21,12 +25,12 @@ test('retries recover the missing paired output and the client stages the tagged
   const client = 'arcadia-eternity-v' + versions['.']
   const content = 'data-pack-base-v' + versions.packs
   writeFileSync(join(cwd, manifestPath), JSON.stringify(versions))
-  for (const dir of ['base']) {
+  for (const [dir, name] of contentPackages) {
     mkdirSync(join(cwd, 'packs', dir), { recursive: true })
     writeFileSync(
       join(cwd, 'packs', dir, 'package.json'),
       JSON.stringify({
-        name: '@arcadia-eternity/' + (dir === 'base' ? 'data-pack-base' : dir),
+        name: '@arcadia-eternity/' + name,
         version: versions.packs,
       }),
     )
@@ -38,9 +42,14 @@ test('retries recover the missing paired output and the client stages the tagged
   git('tag', content)
   assert.deepEqual(publishedTags('', content, cwd), { client, content })
   assert.deepEqual(publishedTags(client, '', cwd), { client, content })
-  writeFileSync(join(cwd, basePath), '{}')
+  for (const [dir] of contentPackages) writeFileSync(join(cwd, 'packs', dir, 'package.json'), '{}')
   execFileSync(process.execPath, [fileURLToPath(new URL('./stage-released-base.mjs', import.meta.url))], { cwd })
-  assert.equal(JSON.parse(readFileSync(join(cwd, basePath))).version, versions.packs)
+  for (const [dir, name] of contentPackages) {
+    assert.deepEqual(JSON.parse(readFileSync(join(cwd, 'packs', dir, 'package.json'))), {
+      name: '@arcadia-eternity/' + name,
+      version: versions.packs,
+    })
+  }
   const later = 'arcadia-eternity-v4.17.1'
   git('commit', '--allow-empty', '-qm', 'later client')
   git('tag', later)

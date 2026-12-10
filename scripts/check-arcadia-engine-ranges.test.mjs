@@ -10,6 +10,7 @@ const script = fileURLToPath(new URL('./check-arcadia-engine-ranges.mjs', import
 const base = 'packs/base/package.json'
 const slow = 'examples/ugc/slow/package.json'
 const releaseManifest = '.release-please-manifest.json'
+const environmentDirectories = ['environment-default', 'environment-training-120']
 
 const readSource = path => readFile(new URL(`../${path}`, import.meta.url), 'utf8')
 
@@ -19,8 +20,7 @@ test('release configuration assigns Arcadia ranges, SDK pins and content version
   const content = config.packages.packs
   const contentManifests = [
     'base/package.json',
-    'environment-default/package.json',
-    'environment-training-120/package.json',
+    ...environmentDirectories.map(directory => `${directory}/package.json`),
   ]
   const managedManifests = [slow, ...contentManifests.map(path => `packs/${path}`)]
   assert.ok(client['exclude-paths'].includes('packs/**'))
@@ -162,6 +162,8 @@ async function runReleaseCheck(
     taggedContent = publishedContent,
     tagVersion = taggedContent,
     baseVersion = content,
+    presetVersion = content,
+    taggedPresetVersion = taggedContent,
     rootVersion = client,
   } = {},
 ) {
@@ -172,10 +174,16 @@ async function runReleaseCheck(
     version,
     engines: { arcadia },
   })
+  const presets = version =>
+    environmentDirectories.map(directory => [
+      `packs/${directory}/package.json`,
+      { name: `@arcadia-eternity/${directory}`, version },
+    ])
   git('init', '--quiet')
   await writeManifests(directory, [
     [releaseManifest, { '.': publishedClient, packs: publishedContent }],
     [base, basePackage(tagVersion, tagRange)],
+    ...presets(taggedPresetVersion),
   ])
   git('add', '.')
   git('-c', 'user.name=Release test', '-c', 'user.email=release@example.test', 'commit', '-qm', 'PR base')
@@ -187,6 +195,7 @@ async function runReleaseCheck(
     ['package.json', { version: rootVersion }],
     [base, candidateBase],
     [slow, { engines: { arcadia: range } }],
+    ...presets(presetVersion),
   ])
   const result = runGuard(directory, baseCommit)
   assert.deepEqual(JSON.parse(await readFile(join(directory, base), 'utf8')), candidateBase)
@@ -236,6 +245,24 @@ test('rejects a candidate base package version that disagrees with the content r
   const result = await runReleaseCheck(t, { content: '5.2.2', baseVersion: publishedContent })
   assert.equal(result.status, 1)
   assert.equal(result.stderr.trim(), `${base} must declare @arcadia-eternity/data-pack-base@5.2.2`)
+})
+
+test('rejects a release with official environment packages left at the previous version', async t => {
+  const result = await runReleaseCheck(t, { content: '5.2.2', presetVersion: publishedContent })
+  assert.equal(result.status, 1)
+  assert.equal(
+    result.stderr.trim(),
+    'packs/environment-default/package.json must declare @arcadia-eternity/environment-default@5.2.2',
+  )
+})
+
+test('rejects a client-only release when its tagged environment packages have the wrong version', async t => {
+  const result = await runReleaseCheck(t, { client: '5.10.0', tagRange: '^5.0.0', taggedPresetVersion: '5.2.0' })
+  assert.equal(result.status, 1)
+  assert.equal(
+    result.stderr.trim(),
+    `refs/tags/data-pack-base-v${publishedContent}:packs/environment-default/package.json must declare @arcadia-eternity/environment-default@${publishedContent}`,
+  )
 })
 
 test('rejects a new content version when its production tag already exists', async t => {

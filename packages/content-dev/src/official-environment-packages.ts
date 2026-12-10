@@ -7,7 +7,7 @@ export const officialEnvironmentPackages = {
   'training-120': '@arcadia-eternity/environment-training-120',
 }
 
-// Official environment package versions advance independently. Bundled manifests pin the compatible base at staging time.
+// Bundled manifests pin the base version at staging time.
 export function resolveOfficialWorkspaceManifest(manifest: unknown, baseVersion?: string): unknown {
   if (
     !isRecord(manifest) ||
