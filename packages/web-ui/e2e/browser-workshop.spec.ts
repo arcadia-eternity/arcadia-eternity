@@ -704,7 +704,8 @@ test('creates and copies environments from the browser workspace without visitin
   await page.goto('/environments')
   const detail = page.getByRole('article', { name: '浏览器环境详情' })
   const editor = detail.getByRole('form', { name: '编辑环境' })
-  await expect(detail.getByRole('button', { name: '编辑', exact: true })).toBeVisible()
+  await expect(detail.getByText('只读', { exact: true })).toBeVisible()
+  await expect(detail.getByRole('button', { name: '编辑', exact: true })).toHaveCount(0)
   const shippedName = await detail.getByRole('heading', { level: 3 }).innerText()
   const shippedVersion = await detail.locator('.fingerprint-value code').textContent()
   await detail.getByRole('button', { name: '复制环境' }).click()
@@ -713,6 +714,7 @@ test('creates and copies environments from the browser workspace without visitin
   await editor.getByRole('button', { name: '保存并应用' }).click()
   await expect(detail.getByRole('heading', { name: '内置环境副本' })).toBeVisible()
   await expect(detail.locator('.fingerprint-value code')).toHaveText(shippedVersion!)
+  await expect(detail.getByRole('button', { name: '编辑', exact: true })).toBeEnabled()
 
   await detail.getByRole('button', { name: '新建环境' }).click()
   await editor.getByLabel('名称', { exact: true }).fill('我的双人环境')
