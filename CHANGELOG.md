@@ -1,5 +1,17 @@
 # Changelog
 
+## [6.20.0](https://github.com/arcadia-eternity/arcadia-eternity/compare/arcadia-eternity-v6.19.1...arcadia-eternity-v6.20.0) (2026-12-10)
+
+
+### ✨ Features
+
+* add Seer 2 roster packs and effects ([d96dfc5](https://github.com/arcadia-eternity/arcadia-eternity/commit/d96dfc5b19ae6a3c976fbd56ccbb237f25dfcc58))
+
+
+### 🐛 Bug Fixes
+
+* mirror pinned official resource assets ([196abb2](https://github.com/arcadia-eternity/arcadia-eternity/commit/196abb29e5a6feb4e13896dd60d51090d3fe01e7))
+
 ## [6.19.1](https://github.com/arcadia-eternity/arcadia-eternity/compare/arcadia-eternity-v6.19.0...arcadia-eternity-v6.19.1) (2026-12-10)
 
 

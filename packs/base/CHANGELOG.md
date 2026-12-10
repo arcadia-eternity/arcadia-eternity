@@ -1,5 +1,17 @@
 # Changelog
 
+## [6.6.0](https://github.com/arcadia-eternity/arcadia-eternity/compare/data-pack-base-v6.5.3...data-pack-base-v6.6.0) (2026-12-10)
+
+
+### ✨ Features
+
+* add Seer 2 roster packs and effects ([d96dfc5](https://github.com/arcadia-eternity/arcadia-eternity/commit/d96dfc5b19ae6a3c976fbd56ccbb237f25dfcc58))
+
+
+### 🐛 Bug Fixes
+
+* use supported content description tags ([d1710cd](https://github.com/arcadia-eternity/arcadia-eternity/commit/d1710cd63086c217565e48dd9248c648bbffe043))
+
 ## [6.5.3](https://github.com/arcadia-eternity/arcadia-eternity/compare/data-pack-base-v6.5.2...data-pack-base-v6.5.3) (2026-12-09)
 
 
