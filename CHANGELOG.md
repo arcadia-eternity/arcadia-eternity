@@ -1,5 +1,12 @@
 # Changelog
 
+## [6.18.0](https://github.com/arcadia-eternity/arcadia-eternity/compare/arcadia-eternity-v6.17.0...arcadia-eternity-v6.18.0) (2026-12-10)
+
+
+### ✨ Features
+
+* unify workshop environment updates ([a2aabe0](https://github.com/arcadia-eternity/arcadia-eternity/commit/a2aabe0397c717dd61ade681229e987d72525955))
+
 ## [6.17.0](https://github.com/arcadia-eternity/arcadia-eternity/compare/arcadia-eternity-v6.16.0...arcadia-eternity-v6.17.0) (2026-12-09)
 
 
