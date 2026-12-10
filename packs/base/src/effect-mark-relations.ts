@@ -525,6 +525,12 @@ export const officialEffectMarkRelations: Readonly<Record<string, readonly Effec
       relationType: 'adds',
     },
   ],
+  effect_skill_grant_15_accuracy_for_five_rounds: [
+    {
+      markId: 'mark_mingzhongtisheng',
+      relationType: 'adds',
+    },
+  ],
   effect_skill_add_mark_weilibianhua_50: [
     {
       markId: 'mark_weilibianhua',

@@ -51,7 +51,7 @@ export class DeathMarkEffects {
       ),
       effect_skill_guarantee_hit_against_death_mark: afterSkillCheck(contexts.skillUse.apply(ops.setSureHit()), marked),
       effect_skill_grant_15_accuracy_for_five_rounds: onSkillHit(
-        owner.apply(ops.addMark(mark('mark_mingzhongtisheng_5_rounds'), { stack: 15, duration: 5 })),
+        owner.apply(ops.addMark(mark('mark_mingzhongtisheng'), { stack: 15, duration: 5 })),
       ),
       effect_skill_grant_priority_to_next_skill: onSkillHit(owner.apply(ops.addMark(mark(quickStep)))),
       effect_mark_add_two_priority_to_next_skill: {
