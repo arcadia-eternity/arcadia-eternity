@@ -1,4 +1,5 @@
 import { readFile } from 'node:fs/promises'
+import { buildDisplayCatalog } from '@arcadia-eternity/pack-loader/native'
 import { parse } from 'yaml'
 import { readPersistedProfile, readPersistedTeam } from './helpers/profile'
 import { expect, test } from 'playwright/test'
@@ -327,6 +328,8 @@ test('blocks a parked draft from overwriting a newer shared warehouse member', a
 
 test('keeps the active environment through warehouse visits and releases a superseded selection', async ({ page }) => {
   await seedUnresolvedTeam(page)
+  const { data } = JSON.parse(await readFile(new URL('../../../packs/base/dist/content.json', import.meta.url), 'utf8'))
+  const defaultContent = buildDisplayCatalog(data)
   let started = 0
   let unavailable = false
   const releases: string[] = []
@@ -334,25 +337,22 @@ test('keeps the active environment through warehouse visits and releases a super
   const pending = new Promise<void>(resolve => {
     finish = resolve
   })
-  await page.exposeFunction('captureTeamTestEnvironment', async (id: string) => {
+  await page.exposeFunction('captureTeamTestEnvironment', async (id: string | null) => {
+    if (id == null) return { token: 'current', content: defaultContent, resources: [] }
     started++
     if (unavailable) throw new Error('环境暂不可用')
     if (id === 'slow') await pending
-    return { token: id, content: { species: [], skills: [], marks: [] } }
+    return { token: id, content: { species: [], skills: [], marks: [] }, resources: [] }
   })
   await page.exposeFunction('releaseTeamTestEnvironment', (id: string) => {
-    releases.push(id)
+    if (id !== 'current') releases.push(id)
   })
-  await page.goto('/')
-  const editorLink = page.getByRole('link', { name: '队伍编辑', exact: true }).last()
-  await editorLink.click()
-  await expect(page.getByRole('heading', { name: '基础信息' })).toBeVisible()
-  await page.goBack()
-  await page.evaluate(() => {
+  await page.addInitScript(() => {
     const bridge = window as unknown as Record<string, unknown>
     Object.defineProperty(window, 'arcadiaDesktop', {
-      configurable: true,
       value: {
+        getBackendConfig: async () => ({ schemaVersion: 1, backendOrigin: location.origin, autoConnect: false }),
+        getAppVersion: async () => 'test',
         localEnvironment: async () => ({
           result: {
             workspaceId: 'test',
@@ -370,7 +370,7 @@ test('keeps the active environment through warehouse visits and releases a super
       },
     })
   })
-  await editorLink.click()
+  await page.goto('/team-builder')
   const environment = page.getByRole('combobox', { name: '对战环境', exact: true })
   const choose = async (name: string) => {
     await page.locator('.el-select').filter({ has: environment }).click()
@@ -381,6 +381,7 @@ test('keeps the active environment through warehouse visits and releases a super
       .click()
   }
   await expect(page.locator('.el-card__header').filter({ hasText: '当前队伍' }).getByRole('combobox')).toBeVisible()
+  await expect(page.getByTestId('normal-skill-0')).toBeVisible()
   await page.getByRole('button', { name: '添加精灵', exact: true }).click()
   await expect.poll(async () => (await readPersistedTeam(page))?.length).toBe(2)
   await page.getByText('保留精灵', { exact: true }).click()
