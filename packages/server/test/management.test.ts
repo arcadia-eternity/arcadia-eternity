@@ -668,6 +668,7 @@ describe('workshop installs through management', () => {
       mode: 'available',
       install: options.install,
       directory: state,
+      versions: async () => [{ version: recipe.version }],
       allowThirdPartyContent: options.thirdParty ?? true,
       officialSites: official.sites,
       registries: options.community ? parseHostRegistries([{ id: 'community', site: community.site }]) : [],
@@ -948,8 +949,12 @@ describe('workshop installs through management', () => {
       { name, version, environmentId: 'target', expectedRevision: draft.revision },
       { 'Idempotency-Key': 'published' },
     )
-    expect(started.response.status).toBe(409)
-    expect(started.body.error.code).toBe('WORKSHOP_ENVIRONMENT_PUBLISHED')
+    expect(started.response.status).toBe(202)
+    const result = await completed(env.storage, started.body.id)
+    expect(result).toMatchObject({
+      status: 'failed',
+      error: { code: 'WORKSHOP_ENVIRONMENT_PUBLISHED' },
+    })
     expect((await env.workspace.getDraft('target')).revision).toBe(draft.revision)
   }, 60000)
 

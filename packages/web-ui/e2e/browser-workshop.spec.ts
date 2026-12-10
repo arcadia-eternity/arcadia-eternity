@@ -728,10 +728,15 @@ test('prepares an unlocked npm workshop environment through UPM in a browser wor
     page.evaluate(
       async ({ project, version }) => {
         const workshopSource = '/src/features/workshop/workshopSource.ts'
-        return (await import(workshopSource)).installSelectedBrowserProject({
-          input: { action: 'install', name: project.name, version },
-          project,
-        })
+        const { createWorkshopSource, installSelectedBrowserProject } = await import(workshopSource)
+        const source = createWorkshopSource()
+        return installSelectedBrowserProject(
+          {
+            input: { action: 'install', name: project.name, version },
+            project,
+          },
+          target => source.versions('official', target.name),
+        )
       },
       { project, version },
     )
@@ -946,11 +951,14 @@ for (const mirror of [true, false])
           workshopSource
         )
         const versions = await createWorkshopSource().versions('official', project.name)
-        const result = await installSelectedBrowserProject({
-          input: { action: 'install', name: project.name, version },
-          project,
-          destination: { id: 'github-fixture', name: project.title, revision: null },
-        })
+        const result = await installSelectedBrowserProject(
+          {
+            input: { action: 'install', name: project.name, version },
+            project,
+            destination: { id: 'github-fixture', name: project.title, revision: null },
+          },
+          async () => versions,
+        )
         const { info, material } = await (await import(library)).readBrowserInstallation(result.browserEnvironmentId)
         const { bundle, share } = await (await import(capture)).captureBrowserRoomEnvironment(info, material)
         const prepared = await (await import(personal)).parsePersonalEnvironmentBundle(bundle)

@@ -28,6 +28,7 @@ import {
   type WorkshopGraphPackage,
   type WorkshopInstallTarget,
   type WorkshopVersion,
+  type WorkshopVersionLister,
   type WorkshopView,
 } from '@arcadia-eternity/pack-loader/workshop'
 import type { EnvironmentDocument } from '@arcadia-eternity/content-sdk/management-workspace'
@@ -143,6 +144,7 @@ export class ServerWorkshop implements WorkshopGraphCheck {
   }
   readonly #clients = new Map<string, WorkshopClient>()
   readonly #sites = new Map<string, string>()
+  readonly #versionListerOverride?: WorkshopVersionLister
 
   constructor(options: {
     mode: WorkshopCheckMode
@@ -161,6 +163,8 @@ export class ServerWorkshop implements WorkshopGraphCheck {
     now?: () => number
     /** npm registry and cache used to download environment recipes. */
     npm?: { registry?: string; cache?: string }
+    /** Replaces live release lookup when a host has its own version source. */
+    versions?: WorkshopVersionLister
     /** Replaces the download of an environment recipe, for hosts with their own acquisition. */
     acquire?: (
       target: WorkshopInstallTarget,
@@ -173,6 +177,7 @@ export class ServerWorkshop implements WorkshopGraphCheck {
   }) {
     if (!isAbsolute(options.directory)) throw new Error('WORKSHOP_DIRECTORY_INVALID')
     this.#options = { ...options, install: options.install ?? true, checkHost: options.checkHost ?? assertPublicHost }
+    this.#versionListerOverride = options.versions
     const store = fileWorkshopCacheStore(join(options.directory, 'index'))
     const fetch = options.fetch ?? publicWorkshopFetch
     const entries: [string, string[]][] = [
@@ -203,10 +208,12 @@ export class ServerWorkshop implements WorkshopGraphCheck {
   async #versions(view: WorkshopView, projectName: string, signal?: AbortSignal): Promise<WorkshopVersion[]> {
     const project = view.index.projects.find(item => item.name === projectName)
     if (!project) return failure('WORKSHOP_PROJECT_UNKNOWN', 404)
-    const list = workshopVersionLister({
-      git: gitVersionLister(),
-      npm: npmVersionLister(this.#options.npm?.registry, this.#options.fetch),
-    })
+    const list =
+      this.#versionListerOverride ??
+      workshopVersionLister({
+        git: gitVersionLister(),
+        npm: npmVersionLister(this.#options.npm?.registry, this.#options.fetch),
+      })
     return availableVersions(view.index, project, await list(project, signal ?? AbortSignal.timeout(60_000)))
   }
 
