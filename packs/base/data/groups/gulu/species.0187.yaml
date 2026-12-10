@@ -1,0 +1,118 @@
+# yaml-language-server: $schema=../../../../../packages/schema/schema/species.schema.json
+- id: pet_gulu
+  num: 371
+  element: Fire
+  baseStats:
+    hp: 88
+    atk: 117
+    def: 118
+    spa: 128
+    spd: 119
+    spe: 114
+  heightRange:
+    - 15
+    - 20
+  weightRange:
+    - 35
+    - 40
+  learnable_skills:
+    - skill_id: skill_zhuangji
+      level: 1
+      hidden: false
+    - skill_id: skill_zhongji
+      level: 5
+      hidden: false
+    - skill_id: skill_reqi
+      level: 10
+      hidden: false
+    - skill_id: skill_qingtanghuoguo
+      level: 14
+      hidden: false
+    - skill_id: skill_gaowenzhengqi
+      level: 19
+      hidden: false
+    - skill_id: skill_malatang
+      level: 24
+      hidden: false
+  ability:
+    - mark_ability_mala
+  emblem:
+    - mark_emblem_qingtang
+  genderRatio:
+    - 5
+    - 5
+- id: pet_gulumu
+  num: 372
+  element: Fire
+  baseStats:
+    hp: 178
+    atk: 167
+    def: 181
+    spa: 178
+    spd: 164
+    spe: 159
+  heightRange:
+    - 66
+    - 71
+  weightRange:
+    - 99
+    - 104
+  learnable_skills:
+    - skill_id: skill_zhuangji
+      level: 1
+      hidden: false
+    - skill_id: skill_zhongji
+      level: 5
+      hidden: false
+    - skill_id: skill_reqi
+      level: 10
+      hidden: false
+    - skill_id: skill_qingtanghuoguo
+      level: 14
+      hidden: false
+    - skill_id: skill_gaowenzhengqi
+      level: 19
+      hidden: false
+    - skill_id: skill_malatang
+      level: 24
+      hidden: false
+    - skill_id: skill_mianyilajiao
+      level: 29
+      hidden: false
+    - skill_id: skill_zhuoretanhuo
+      level: 34
+      hidden: false
+    - skill_id: skill_guntanggaotang
+      level: 39
+      hidden: false
+    - skill_id: skill_lajiaoyou
+      level: 44
+      hidden: false
+    - skill_id: skill_laxuanfeng
+      level: 49
+      hidden: false
+    - skill_id: skill_lajiaojiang
+      level: 54
+      hidden: false
+    - skill_id: skill_malafengbao
+      level: 60
+      hidden: false
+    - skill_id: skill_relazhengqi
+      level: 60
+      hidden: true
+    - skill_id: skill_baozougaotang
+      level: 60
+      hidden: true
+    - skill_id: skill_huolagaotang
+      level: 60
+      hidden: true
+    - skill_id: skill_zibudahuandan
+      level: 60
+      hidden: true
+  ability:
+    - mark_ability_mala
+  emblem:
+    - mark_emblem_qingtang
+  genderRatio:
+    - 5
+    - 5

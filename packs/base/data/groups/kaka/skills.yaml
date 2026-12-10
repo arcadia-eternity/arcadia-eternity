@@ -1,0 +1,135 @@
+- id: skill_shejing
+  element: Ice
+  category: Status
+  power: 0
+  rage: 10
+  accuracy: 100
+  target: self
+  effect:
+    - effect_skill_raise_spa_1_stage
+- id: skill_binglengduya
+  element: Ice
+  category: Physical
+  power: 65
+  rage: 10
+  accuracy: 95
+  target: opponent
+  effect:
+    - effect_skill_apply_duya_to_target_on_hit
+- id: skill_qianghuaduye
+  element: Ice
+  category: Special
+  power: 75
+  rage: 15
+  accuracy: 95
+  target: opponent
+  effect:
+    - effect_skill_poison_target_with_duya_on_hit
+- id: skill_duyegongji
+  element: Ice
+  category: Physical
+  power: 85
+  rage: 15
+  accuracy: 95
+  target: opponent
+  effect:
+    - effect_skill_increase_damage_40_percent_if_target_poisoned
+- id: skill_jisusheying
+  element: Ice
+  category: Status
+  power: 0
+  rage: 10
+  accuracy: 100
+  target: self
+  effect:
+    - effect_skill_raise_spe_1_stage
+- id: skill_duyeqiangxi
+  element: Ice
+  category: Physical
+  power: 80
+  rage: 15
+  accuracy: 95
+  target: opponent
+  effect:
+    - effect_skill_add_power_40_if_target_has_duya
+- id: skill_chanraozhongji
+  element: Ice
+  category: Special
+  power: 90
+  rage: 20
+  accuracy: 100
+  target: opponent
+  sureHit: true
+- id: skill_bainianbingjing
+  element: Ice
+  category: Status
+  power: 0
+  rage: 15
+  accuracy: 100
+  target: self
+  effect:
+    - effect_skill_raise_atk_1_stage
+    - effect_skill_raise_spd_1_stage_if_opponent_has_duya
+- id: skill_zhimingduxin
+  element: Ice
+  category: Special
+  power: 55
+  rage: 15
+  accuracy: 95
+  target: opponent
+  priority: 1
+- id: skill_jihanyaxi
+  element: Ice
+  category: Special
+  power: 85
+  rage: 25
+  accuracy: 95
+  target: opponent
+  effect:
+    - effect_skill_reduce_opponent_spd_1_stage_if_poisoned
+- id: skill_baishehanbingya
+  element: Ice
+  category: Climax
+  power: 160
+  rage: 100
+  accuracy: 100
+  target: opponent
+  sureHit: true
+  effect:
+    - effect_skill_raise_spe_1_stage_20_percent
+- id: skill_hanbingshefu
+  element: Ice
+  category: Status
+  power: 0
+  rage: 20
+  accuracy: 100
+  target: self
+  effect:
+    - effect_skill_add_mark_mianyiruohua
+- id: skill_duomingtuxi
+  element: Ice
+  category: Physical
+  power: 100
+  rage: 35
+  accuracy: 95
+  target: opponent
+  effect:
+    - effect_skill_add_power_60_if_target_has_duya_and_poison
+- id: skill_duomingshewu
+  element: Ice
+  category: Physical
+  power: 90
+  rage: 25
+  accuracy: 95
+  target: opponent
+  effect:
+    - effect_skill_add_crit_rate_35_if_hp_below_100
+- id: skill_bainiantuibian
+  element: Normal
+  category: Special
+  power: 95
+  rage: 25
+  accuracy: 95
+  target: opponent
+  effect:
+    - effect_skill_clear_status

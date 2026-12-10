@@ -1,0 +1,149 @@
+- id: skill_qishi
+  element: Normal
+  category: Status
+  power: 0
+  rage: 10
+  accuracy: 100
+  target: self
+  sureHit: false
+  effect:
+    - effect_skill_raise_spa_1_stage
+- id: skill_xingshi
+  element: Fire
+  category: Special
+  power: 65
+  rage: 10
+  accuracy: 95
+  target: opponent
+  sureHit: false
+  effect:
+    - effect_skill_add_self_xingshi_3449_on_hit
+- id: skill_yijin
+  element: Fire
+  category: Special
+  power: 75
+  rage: 10
+  accuracy: 95
+  target: opponent
+  sureHit: false
+  effect:
+    - effect_skill_add_power_40_if_last
+- id: skill_lieyantengchong
+  element: Fire
+  category: Physical
+  power: 75
+  rage: 15
+  accuracy: 95
+  target: opponent
+  sureHit: false
+  effect:
+    - effect_skill_add_power_40_if_first
+- id: skill_weiyan
+  element: Fire
+  category: Status
+  power: 0
+  rage: 25
+  accuracy: 95
+  target: opponent
+  sureHit: false
+  effect:
+    - effect_skill_add_mark_opponent_haipa_40_percent
+- id: skill_shuishi
+  element: Fire
+  category: Special
+  power: 75
+  rage: 15
+  accuracy: 95
+  target: opponent
+  sureHit: false
+  effect:
+    - effect_skill_add_self_shuishi_on_hit
+- id: skill_mengcuan
+  element: Normal
+  category: Status
+  power: 0
+  rage: 10
+  accuracy: 100
+  target: self
+  sureHit: false
+  effect:
+    - effect_skill_raise_atk_1_stage
+- id: skill_jingyue
+  element: Normal
+  category: Special
+  power: 85
+  rage: 20
+  accuracy: 95
+  target: opponent
+  sureHit: false
+  effect:
+    - effect_skill_add_power_50_if_target_has_haipa
+- id: skill_caiqing
+  element: Normal
+  category: Physical
+  power: 85
+  rage: 20
+  accuracy: 95
+  target: opponent
+  sureHit: false
+  effect:
+    - effect_skill_add_power_50_if_target_has_haipa
+- id: skill_dieluohan
+  element: Fire
+  category: Physical
+  power: 45
+  rage: 25
+  accuracy: 95
+  target: opponent
+  sureHit: false
+  effect:
+    - effect_skill_set_2_to_3_hits_if_owner_has_shuishi
+- id: skill_huoshibaoxi
+  element: Fire
+  category: Climax
+  power: 170
+  rage: 100
+  accuracy: 100
+  target: opponent
+  sureHit: true
+  effect:
+    - effect_skill_raise_spd_1_stage_20_percent
+- id: skill_huoyanningju
+  element: Normal
+  category: Status
+  power: 0
+  rage: 25
+  accuracy: 100
+  target: self
+  sureHit: false
+  effect:
+    - effect_skill_raise_atk_spa_1_stage
+- id: skill_meihuazhuang
+  element: Normal
+  category: Status
+  power: 0
+  rage: 20
+  accuracy: 100
+  target: self
+  sureHit: false
+  priority: 1
+  effect:
+    - effect_skill_add_self_houzhi_on_hit
+- id: skill_fenghuozhuaji
+  element: Fire
+  category: Special
+  power: 45
+  rage: 25
+  accuracy: 95
+  target: opponent
+  sureHit: false
+  effect:
+    - effect_skill_set_2_to_3_hits_if_owner_has_xingshi_3449
+- id: skill_tahuozhipu
+  element: Fire
+  category: Special
+  power: 115
+  rage: 30
+  accuracy: 100
+  target: opponent
+  sureHit: true

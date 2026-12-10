@@ -1,0 +1,162 @@
+# yaml-language-server: $schema=../../../../../packages/schema/schema/species.schema.json
+# @metaType species
+# @version 1.0.0
+- id: pet_youming
+  num: 431
+  element: Shadow
+  baseStats:
+    hp: 80
+    atk: 131
+    spa: 126
+    def: 122
+    spd: 121
+    spe: 116
+  genderRatio:
+    - 0
+    - 10
+  heightRange:
+    - 28
+    - 33
+  weightRange:
+    - 4
+    - 9
+  learnable_skills:
+    - skill_id: skill_chongzhuang
+      level: 1
+      hidden: false
+    - skill_id: skill_zhongji
+      level: 5
+      hidden: false
+    - skill_id: skill_mingyan
+      level: 9
+      hidden: false
+    - skill_id: skill_youzhua
+      level: 13
+      hidden: false
+  ability:
+    - mark_ability_youhun
+  emblem:
+    - mark_emblem_youling
+- id: pet_chiyiyouming
+  num: 432
+  element: Shadow
+  baseStats:
+    hp: 120
+    atk: 156
+    spa: 146
+    def: 142
+    spd: 141
+    spe: 141
+  genderRatio:
+    - 0
+    - 10
+  heightRange:
+    - 68
+    - 73
+  weightRange:
+    - 21
+    - 26
+  learnable_skills:
+    - skill_id: skill_chongzhuang
+      level: 1
+      hidden: false
+    - skill_id: skill_zhongji
+      level: 5
+      hidden: false
+    - skill_id: skill_mingyan
+      level: 9
+      hidden: false
+    - skill_id: skill_youzhua
+      level: 13
+      hidden: false
+    - skill_id: skill_shizizhan
+      level: 18
+      hidden: false
+    - skill_id: skill_shunbusha
+      level: 23
+      hidden: false
+    - skill_id: skill_yinfuzhua
+      level: 28
+      hidden: false
+    - skill_id: skill_jinuyouming
+      level: 33
+      hidden: false
+  ability:
+    - mark_ability_youhun
+  emblem:
+    - mark_emblem_youling
+- id: pet_huanyiyouming
+  num: 433
+  element: Shadow
+  baseStats:
+    hp: 180
+    atk: 181
+    spa: 166
+    def: 162
+    spd: 161
+    spe: 166
+  genderRatio:
+    - 0
+    - 10
+  heightRange:
+    - 105
+    - 110
+  weightRange:
+    - 58
+    - 63
+  learnable_skills:
+    - skill_id: skill_chongzhuang
+      level: 1
+      hidden: false
+    - skill_id: skill_zhongji
+      level: 5
+      hidden: false
+    - skill_id: skill_mingyan
+      level: 9
+      hidden: false
+    - skill_id: skill_youzhua
+      level: 13
+      hidden: false
+    - skill_id: skill_shizizhan
+      level: 18
+      hidden: false
+    - skill_id: skill_shunbusha
+      level: 23
+      hidden: false
+    - skill_id: skill_yinfuzhua
+      level: 28
+      hidden: false
+    - skill_id: skill_jinuyouming
+      level: 33
+      hidden: false
+    - skill_id: skill_qihei
+      level: 38
+      hidden: false
+    - skill_id: skill_jixuesiyao
+      level: 43
+      hidden: false
+    - skill_id: skill_xuanyizuan
+      level: 48
+      hidden: false
+    - skill_id: skill_yingzhiren
+      level: 53
+      hidden: false
+    - skill_id: skill_huanyinganyesha
+      level: 60
+      hidden: false
+    - skill_id: skill_huanyinglizhua
+      level: 60
+      hidden: true
+    - skill_id: skill_nizhuanqiankun
+      level: 60
+      hidden: true
+    - skill_id: skill_huanyingshouge
+      level: 60
+      hidden: true
+    - skill_id: skill_youmingliansha
+      level: 60
+      hidden: true
+  ability:
+    - mark_ability_youhun
+  emblem:
+    - mark_emblem_youling

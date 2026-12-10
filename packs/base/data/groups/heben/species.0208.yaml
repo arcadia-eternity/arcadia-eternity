@@ -1,0 +1,76 @@
+# yaml-language-server: $schema=../../../../../packages/schema/schema/species.schema.json
+- id: pet_heben
+  num: 412
+  element: Mystery
+  baseStats:
+    hp: 182
+    atk: 175
+    def: 165
+    spa: 164
+    spd: 165
+    spe: 164
+  genderRatio:
+    - 10
+    - 0
+  heightRange:
+    - 101
+    - 106
+  weightRange:
+    - 97
+    - 102
+  learnable_skills:
+    - skill_id: skill_qianggong
+      level: 1
+      hidden: false
+    - skill_id: skill_huansha
+      level: 4
+      hidden: false
+    - skill_id: skill_mingnian
+      level: 7
+      hidden: false
+    - skill_id: skill_duohun
+      level: 12
+      hidden: false
+    - skill_id: skill_xuanyuzhiren
+      level: 18
+      hidden: false
+    - skill_id: skill_baiyujifeng
+      level: 24
+      hidden: false
+    - skill_id: skill_yinengkongjian
+      level: 26
+      hidden: false
+    - skill_id: skill_baiyufengbao
+      level: 31
+      hidden: false
+    - skill_id: skill_fuchouyuci
+      level: 36
+      hidden: false
+    - skill_id: skill_baiyushengguang
+      level: 41
+      hidden: false
+    - skill_id: skill_mingwangqianghua
+      level: 46
+      hidden: false
+    - skill_id: skill_baiyutuci
+      level: 52
+      hidden: false
+    - skill_id: skill_jiushuzhiyi
+      level: 60
+      hidden: false
+    - skill_id: skill_mingzhou
+      level: 60
+      hidden: true
+    - skill_id: skill_mingxiang
+      level: 60
+      hidden: true
+    - skill_id: skill_xiangweizhuanyi
+      level: 60
+      hidden: true
+    - skill_id: skill_baiyuchengjie
+      level: 60
+      hidden: true
+  ability:
+    - mark_ability_mingnu
+  emblem:
+    - mark_emblem_mingsha

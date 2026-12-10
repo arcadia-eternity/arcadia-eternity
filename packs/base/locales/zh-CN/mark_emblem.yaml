@@ -415,3 +415,81 @@ mark_emblem_shuixing:
 mark_emblem_mingbian:
   name: 冥变
   description: 暴走变身后<heal>恢复自身最大体力的30%</heal>
+mark_emblem_mianju:
+  name: 面具
+  description: 增加威炎10%的<mark>mark_haipa</mark>率
+mark_emblem_zhengfu:
+  name: 正负
+  description: 具有<mark>mark_zhengdianji</mark>时造成伤害增加<damage>15点</damage> <mark>mark_fudianji</mark>时受到伤害减少<damage>15点</damage>
+mark_emblem_rongshi:
+  name: 熔石
+  description: 对手<mark>mark_shaoshang</mark>时火系技能暴击率增加<buff>5%</buff>
+mark_emblem_tuibian:
+  name: 蜕变纹章
+  description: 特攻技能<guaranteedHit>必中</guaranteedHit>
+mark_emblem_shexing:
+  name: 蛇形
+  description: 具有速度强化时命中率增加10%
+mark_emblem_leidian:
+  name: 雷电
+  description: 使电系技能附加<damage>15点伤害</damage>
+mark_emblem_quanshui:
+  name: 泉水
+  description: 具有<mark>mark_quanshui</mark>时伤害增加<damage>10%</damage>
+mark_emblem_qingtang:
+  name: 清汤
+  description: 具有<mark>mark_qingtang</mark>时被击败减少对手<damage>55点体力</damage>
+mark_emblem_zhuipo:
+  name: 追迫
+  description: 首发出场时获得<mark>mark_zhuiji</mark>
+mark_emblem_xingrun:
+  name: 星润
+  description: 减少<rage>5点</rage><skill>skill_xingrunshu</skill>的怒气消耗
+mark_emblem_yongxu:
+  name: 永续
+  description: 使<mark>mark_sishenbiaoji</mark>永续
+mark_emblem_shaying:
+  name: 沙影
+  description: 使用沙漠系技能获得5点<mark>mark_shabao</mark>
+mark_emblem_tongming:
+  name: 通冥
+  description: 被击败时使对手获得<mark>mark_dailizhiying</mark>
+mark_emblem_nishui:
+  name: 溺水
+  description: 战败后使对手<mark>mark_nishui</mark>
+mark_emblem_ninu:
+  name: 逆怒
+  description: 怒气＜30时受到伤害减少<damage>15%</damage>
+mark_emblem_dianran:
+  name: 点燃
+  description: 使灼日风暴使对手<mark>mark_ranshao</mark>
+mark_emblem_xingban:
+  name: 星斑
+  description: 使<mark>mark_xingyaolaixi</mark>持续到战斗结束
+mark_emblem_feiye:
+  name: 飞叶
+  description: <mark>mark_global_qingtian</mark>时攻击技能附加<damage>25点固伤</damage>
+mark_emblem_yinhen:
+  name: 印痕
+  description: 使<mark>mark_yueseyinji</mark>效果增加50%
+mark_emblem_mohuan:
+  name: 魔幻
+  description: 造成伤害＞100点时使自身获得25点<mark>mark_mohuan</mark>
+mark_emblem_huoyao:
+  name: 火药
+  description: 火系技能使对手<mark>mark_ranshao</mark>
+mark_emblem_xuewei:
+  name: 血维
+  description: 恢复维度技能维度数4倍的<heal>体力</heal>
+mark_emblem_youling:
+  name: 幽灵
+  description: 换场时恢复<rage>10点怒气</rage>
+mark_emblem_yulu:
+  name: 雨露
+  description: 使用求雨使自身获得<mark>mark_xushui</mark>
+mark_emblem_tedun:
+  name: 特盾
+  description: <mark>mark_daocao</mark>＜5根时受到特攻伤害减少<damage>20%</damage>
+mark_emblem_mingsha:
+  name: 冥煞
+  description: 被击败时使对手获得<mark>mark_hebenzhiling</mark>

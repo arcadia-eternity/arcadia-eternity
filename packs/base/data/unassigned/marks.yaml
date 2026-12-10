@@ -6,9 +6,10 @@
 - id: mark_jinbi
 - id: mark_shixiao
 - id: mark_pibei
-- id: mark_tangshang
 - id: mark_chanrao
-- id: mark_ranshao
+  tags: [status]
+  effect:
+    - effect_mark_lose_35_hp_at_turn_end_at_or_below_half_hp
 - id: mark_ganlie
   effect:
     - effect_mark_require_non_wind_target

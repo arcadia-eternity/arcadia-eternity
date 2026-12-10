@@ -1,0 +1,76 @@
+# yaml-language-server: $schema=../../../../../packages/schema/schema/species.schema.json
+- id: pet_huoyuansu
+  num: 411
+  element: Fire
+  baseStats:
+    hp: 180
+    atk: 167
+    def: 163
+    spa: 180
+    spd: 162
+    spe: 163
+  heightRange:
+    - 35
+    - 40
+  weightRange:
+    - 17
+    - 22
+  learnable_skills:
+    - skill_id: skill_zhuangji
+      level: 1
+      hidden: false
+    - skill_id: skill_zhongji
+      level: 5
+      hidden: false
+    - skill_id: skill_huoyanhuanrao
+      level: 10
+      hidden: false
+    - skill_id: skill_huoyanzhizhu
+      level: 15
+      hidden: false
+    - skill_id: skill_huoyanlaoyin
+      level: 20
+      hidden: false
+    - skill_id: skill_huoyanranshao
+      level: 25
+      hidden: false
+    - skill_id: skill_nuhuozhaqu
+      level: 30
+      hidden: false
+    - skill_id: skill_lieyanchongfeng
+      level: 35
+      hidden: false
+    - skill_id: skill_zhuorifengbao
+      level: 40
+      hidden: false
+    - skill_id: skill_zhiminghuoyan
+      level: 45
+      hidden: false
+    - skill_id: skill_lieyanshan
+      level: 50
+      hidden: false
+    - skill_id: skill_yehuoliaoyuan_ranshaobizhong
+      level: 55
+      hidden: false
+    - skill_id: skill_lieyanyanhuopo
+      level: 60
+      hidden: false
+    - skill_id: skill_lieyanhuanrao
+      level: 60
+      hidden: true
+    - skill_id: skill_zhiminglieyan
+      level: 60
+      hidden: true
+    - skill_id: skill_yanyangzhishao
+      level: 60
+      hidden: true
+    - skill_id: skill_lieyanfengbao
+      level: 60
+      hidden: true
+  ability:
+    - mark_ability_lieyan
+  emblem:
+    - mark_emblem_dianran
+  genderRatio:
+    - 10
+    - 0

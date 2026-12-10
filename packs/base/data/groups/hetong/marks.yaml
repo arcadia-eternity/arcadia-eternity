@@ -1,0 +1,71 @@
+# yaml-language-server: $schema=../../../../../packages/schema/schema/mark.schema.json
+# @metaType mark
+# @version 1.0.0
+- id: mark_kele
+  effect:
+    - effect_mark_heal_half_next_attack_hp_loss
+  config:
+    persistent: true
+    stackable: true
+    stackStrategy: refresh
+    destroyable: true
+    keepOnSwitchOut: false
+    maxStacks: 1
+- id: mark_liejiu
+  effect:
+    - effect_mark_next_non_status_skill_sure_crit
+  config:
+    persistent: true
+    stackable: true
+    stackStrategy: refresh
+    destroyable: true
+    keepOnSwitchOut: false
+    maxStacks: 1
+- id: mark_xushui
+  effect:
+    - effect_mark_heal_owner_30_at_turn_end
+  config:
+    persistent: false
+    stackable: true
+    stackStrategy: refresh
+    destroyable: true
+    keepOnSwitchOut: false
+    maxStacks: 1
+    duration: 5
+    durationClock:
+      kind: globalRound
+- id: mark_yuyi
+  effect:
+    - effect_mark_cap_damage_120_per_round
+  config:
+    persistent: false
+    stackable: true
+    stackStrategy: refresh
+    destroyable: true
+    keepOnSwitchOut: false
+    maxStacks: 1
+    duration: 2
+    durationClock:
+      kind: globalRound
+- id: mark_ability_yuling
+  effect:
+    - effect_ability_heal_quarter_max_hp_when_field_changes_to_rain
+  config:
+    persistent: true
+    stackable: false
+    stackStrategy: extend
+    destroyable: false
+    keepOnSwitchOut: true
+  tags:
+    - ability
+- id: mark_emblem_yulu
+  effect:
+    - effect_emblem_apply_xushui_after_rain_prayer
+  config:
+    persistent: true
+    stackable: false
+    stackStrategy: extend
+    destroyable: true
+    keepOnSwitchOut: true
+  tags:
+    - emblem

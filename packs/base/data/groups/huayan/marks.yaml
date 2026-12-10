@@ -1,0 +1,30 @@
+# yaml-language-server: $schema=../../../../../packages/schema/schema/mark.schema.json
+- id: mark_ability_yanhuo_huoxizengshang
+  config:
+    persistent: true
+    stackable: false
+    maxStacks: 1
+    keepOnSwitchOut: true
+    destroyable: false
+  effect:
+    - effect_ability_amplify_outgoing_fire_attack_damage_10_percent
+  tags:
+    - ability
+- id: mark_emblem_huoyao
+  config:
+    persistent: true
+    stackable: false
+    maxStacks: 1
+    keepOnSwitchOut: true
+    destroyable: true
+  effect:
+    - effect_emblem_apply_ranshao_on_fire_skill_hit
+  tags:
+    - emblem
+- id: mark_huoyao
+  config:
+    persistent: true
+    stackable: false
+    maxStacks: 1
+  effect:
+    - effect_mark_apply_ranshao_to_self_on_fire_skill_hit

@@ -1,0 +1,48 @@
+# yaml-language-server: $schema=../../../../../packages/schema/schema/mark.schema.json
+- id: mark_ability_mingshi
+  effect:
+    - effect_ability_heal_17_percent_max_hp_after_defeating_opponent
+  tags:
+    - ability
+  config:
+    persistent: true
+    stackable: false
+    destroyable: false
+    keepOnSwitchOut: true
+- id: mark_emblem_tongming
+  effect:
+    - effect_emblem_grant_dailizhiying_to_defeating_opponent
+  tags:
+    - emblem
+  config:
+    persistent: true
+    stackable: false
+    destroyable: true
+    keepOnSwitchOut: true
+- id: mark_fengyin
+  effect:
+    - effect_mark_cap_positive_stat_stage_at_3
+  config:
+    persistent: true
+    stackable: false
+    keepOnSwitchOut: false
+    destroyable: true
+- id: mark_shengguangzuzhou
+  effect:
+    - effect_mark_halve_outgoing_skill_damage_per_charge
+  config:
+    persistent: true
+    stackable: true
+    keepOnSwitchOut: false
+    destroyable: true
+    defaultStacks: 2
+    maxStacks: 2
+    stackStrategy: max
+- id: mark_dailizhiying
+  effect:
+    - effect_mark_raise_random_defense_on_next_opponent_entry_and_refill_satan_rage
+  config:
+    persistent: true
+    stackable: false
+    keepOnSwitchOut: true
+    destroyable: true

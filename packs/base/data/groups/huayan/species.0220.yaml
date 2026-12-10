@@ -1,0 +1,118 @@
+# yaml-language-server: $schema=../../../../../packages/schema/schema/species.schema.json
+- id: pet_huayan
+  num: 427
+  element: Fire
+  baseStats:
+    hp: 90
+    atk: 115
+    def: 117
+    spa: 129
+    spd: 120
+    spe: 119
+  heightRange:
+    - 16
+    - 21
+  weightRange:
+    - 15
+    - 19
+  learnable_skills:
+    - skill_id: skill_zhuangji
+      level: 1
+      hidden: false
+    - skill_id: skill_zhongji
+      level: 5
+      hidden: false
+    - skill_id: skill_dianhuo
+      level: 10
+      hidden: false
+    - skill_id: skill_sahuoyao
+      level: 15
+      hidden: false
+    - skill_id: skill_dikongyanhua
+      level: 20
+      hidden: false
+    - skill_id: skill_jianshehuoxin
+      level: 25
+      hidden: false
+  ability:
+    - mark_ability_yanhuo_huoxizengshang
+  emblem:
+    - mark_emblem_huoyao
+  genderRatio:
+    - 5
+    - 5
+- id: pet_yanhuayan
+  num: 428
+  element: Fire
+  baseStats:
+    hp: 180
+    atk: 160
+    def: 162
+    spa: 179
+    spd: 165
+    spe: 164
+  heightRange:
+    - 58
+    - 63
+  weightRange:
+    - 45
+    - 50
+  learnable_skills:
+    - skill_id: skill_zhuangji
+      level: 1
+      hidden: false
+    - skill_id: skill_zhongji
+      level: 5
+      hidden: false
+    - skill_id: skill_dianhuo
+      level: 10
+      hidden: false
+    - skill_id: skill_sahuoyao
+      level: 15
+      hidden: false
+    - skill_id: skill_dikongyanhua
+      level: 20
+      hidden: false
+    - skill_id: skill_jianshehuoxin
+      level: 25
+      hidden: false
+    - skill_id: skill_yanzhuo
+      level: 30
+      hidden: false
+    - skill_id: skill_gaokongyanhua
+      level: 35
+      hidden: false
+    - skill_id: skill_yanhuobengteng
+      level: 40
+      hidden: false
+    - skill_id: skill_huohuasishe
+      level: 45
+      hidden: false
+    - skill_id: skill_zhuanshunjishi
+      level: 50
+      hidden: false
+    - skill_id: skill_huoshuyinhua
+      level: 55
+      hidden: false
+    - skill_id: skill_zhanfangzhishi
+      level: 60
+      hidden: false
+    - skill_id: skill_canlanduomu
+      level: 60
+      hidden: true
+    - skill_id: skill_lengyanhuo
+      level: 60
+      hidden: true
+    - skill_id: skill_huoyaobuchong
+      level: 60
+      hidden: true
+    - skill_id: skill_yanhuolianzhu
+      level: 60
+      hidden: true
+  ability:
+    - mark_ability_yanhuo_huoxizengshang
+  emblem:
+    - mark_emblem_huoyao
+  genderRatio:
+    - 5
+    - 5

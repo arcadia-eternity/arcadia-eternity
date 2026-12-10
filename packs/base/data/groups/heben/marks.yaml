@@ -1,0 +1,43 @@
+# yaml-language-server: $schema=../../../../../packages/schema/schema/mark.schema.json
+- id: mark_ability_mingnu
+  effect:
+    - effect_ability_gain_30_rage_after_defeating_opponent
+  tags:
+    - ability
+  config:
+    persistent: true
+    stackable: false
+    destroyable: false
+    keepOnSwitchOut: true
+- id: mark_emblem_mingsha
+  effect:
+    - effect_emblem_grant_hebenzhiling_to_defeating_opponent
+  tags:
+    - emblem
+  config:
+    persistent: true
+    stackable: false
+    destroyable: true
+    keepOnSwitchOut: true
+- id: mark_hebenzhiling
+  effect:
+    - effect_mark_raise_random_attack_on_next_opponent_entry_and_heal_satan_half_max_hp
+  config:
+    persistent: true
+    stackable: false
+    keepOnSwitchOut: true
+    destroyable: true
+- id: mark_duohun
+  config:
+    persistent: false
+    duration: 1
+    durationClock:
+      kind: globalRound
+      start: nextRound
+    stackable: true
+    stackStrategy: refresh
+    maxStacks: 1
+    destroyable: true
+    keepOnSwitchOut: false
+  effect:
+    - effect_mark_clear_owner_positive_stages_on_voluntary_switch_out

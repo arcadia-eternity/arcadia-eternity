@@ -1,0 +1,45 @@
+# yaml-language-server: $schema=../../../../../packages/schema/schema/mark.schema.json
+# @metaType mark
+# @version 1.0.0
+- id: mark_lingweidasan
+  effect:
+    - effect_mark_block_damage_at_30_percent_twice
+  config:
+    persistent: true
+    stackable: true
+    maxStacks: 2
+    stackStrategy: max
+    keepOnSwitchOut: false
+- id: mark_siweikongjian
+  effect:
+    - effect_mark_prevent_owner_healing
+  config:
+    persistent: false
+    duration: 4
+    durationClock:
+      kind: globalRound
+    stackable: false
+    stackStrategy: refresh
+    keepOnSwitchOut: false
+- id: mark_ability_nuwei
+  effect:
+    - effect_ability_gain_twice_dimension_in_rage
+  config:
+    persistent: true
+    stackable: false
+    stackStrategy: extend
+    destroyable: false
+    keepOnSwitchOut: true
+  tags:
+    - ability
+- id: mark_emblem_xuewei
+  effect:
+    - effect_emblem_heal_four_times_dimension
+  config:
+    persistent: true
+    stackable: false
+    stackStrategy: extend
+    destroyable: true
+    keepOnSwitchOut: true
+  tags:
+    - emblem

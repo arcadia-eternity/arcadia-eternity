@@ -1,0 +1,166 @@
+# yaml-language-server: $schema=../../../../../packages/schema/schema/species.schema.json
+- id: pet_lanbo
+  num: 358
+  element: Dragon
+  baseStats:
+    hp: 82
+    atk: 115
+    def: 114
+    spa: 119
+    spd: 111
+    spe: 108
+  heightRange:
+    - 20
+    - 25
+  weightRange:
+    - 13
+    - 18
+  learnable_skills:
+    - skill_id: skill_chongzhuang
+      level: 1
+      hidden: false
+    - skill_id: skill_nuzhua
+      level: 5
+      hidden: false
+    - skill_id: skill_chaodian
+      level: 10
+      hidden: false
+    - skill_id: skill_leilongzhan
+      level: 14
+      hidden: false
+    - skill_id: skill_leiguangpingzhang
+      level: 21
+      hidden: false
+  ability:
+    - mark_ability_weishe
+  emblem:
+    - mark_emblem_leidian
+  genderRatio:
+    - 0
+    - 10
+- id: pet_lanboni
+  num: 359
+  element: Dragon
+  baseStats:
+    hp: 122
+    atk: 145
+    def: 139
+    spa: 149
+    spd: 136
+    spe: 133
+  heightRange:
+    - 30
+    - 35
+  weightRange:
+    - 52
+    - 57
+  learnable_skills:
+    - skill_id: skill_chongzhuang
+      level: 1
+      hidden: false
+    - skill_id: skill_nuzhua
+      level: 5
+      hidden: false
+    - skill_id: skill_chaodian
+      level: 10
+      hidden: false
+    - skill_id: skill_leilongzhan
+      level: 14
+      hidden: false
+    - skill_id: skill_leiguangpingzhang
+      level: 21
+      hidden: false
+    - skill_id: skill_chaodianleiguang
+      level: 26
+      hidden: false
+    - skill_id: skill_leilongzhixi
+      level: 31
+      hidden: false
+    - skill_id: skill_leilongdianqiu
+      level: 36
+      hidden: false
+    - skill_id: skill_leiguangsuoding
+      level: 41
+      hidden: false
+  ability:
+    - mark_ability_weishe
+  emblem:
+    - mark_emblem_leidian
+  genderRatio:
+    - 0
+    - 10
+- id: pet_lanbojini
+  num: 360
+  element: Dragon
+  baseStats:
+    hp: 182
+    atk: 175
+    def: 164
+    spa: 179
+    spd: 161
+    spe: 158
+  heightRange:
+    - 80
+    - 85
+  weightRange:
+    - 91
+    - 96
+  learnable_skills:
+    - skill_id: skill_chongzhuang
+      level: 1
+      hidden: false
+    - skill_id: skill_nuzhua
+      level: 5
+      hidden: false
+    - skill_id: skill_chaodian
+      level: 10
+      hidden: false
+    - skill_id: skill_leilongzhan
+      level: 14
+      hidden: false
+    - skill_id: skill_leiguangpingzhang
+      level: 21
+      hidden: false
+    - skill_id: skill_chaodianleiguang
+      level: 26
+      hidden: false
+    - skill_id: skill_leilongzhixi
+      level: 31
+      hidden: false
+    - skill_id: skill_leilongdianqiu
+      level: 36
+      hidden: false
+    - skill_id: skill_leiguangsuoding
+      level: 41
+      hidden: false
+    - skill_id: skill_leilongzhinu
+      level: 46
+      hidden: false
+    - skill_id: skill_zhenfengxiangdui
+      level: 51
+      hidden: false
+    - skill_id: skill_shandianxunji
+      level: 56
+      hidden: false
+    - skill_id: skill_jidianlongleibao
+      level: 60
+      hidden: false
+    - skill_id: skill_leilongyibian
+      level: 60
+      hidden: true
+    - skill_id: skill_leilongshunyi
+      level: 60
+      hidden: true
+    - skill_id: skill_leilongdedianlin
+      level: 60
+      hidden: true
+    - skill_id: skill_leilongdejuexing
+      level: 60
+      hidden: true
+  ability:
+    - mark_ability_weishe
+  emblem:
+    - mark_emblem_leidian
+  genderRatio:
+    - 0
+    - 10

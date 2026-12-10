@@ -1,0 +1,116 @@
+# yaml-language-server: $schema=../../../../../packages/schema/schema/species.schema.json
+# @metaType species
+# @version 1.0.0
+- id: pet_hetong
+  num: 443
+  element: Water
+  baseStats:
+    hp: 91
+    atk: 136
+    spa: 113
+    def: 117
+    spd: 119
+    spe: 113
+  genderRatio: null
+  heightRange:
+    - 16
+    - 21
+  weightRange:
+    - 11
+    - 15
+  learnable_skills:
+    - skill_id: skill_zhuangji
+      level: 1
+      hidden: false
+    - skill_id: skill_zhongji
+      level: 5
+      hidden: false
+    - skill_id: skill_jiangshui
+      level: 10
+      hidden: false
+    - skill_id: skill_xushui
+      level: 15
+      hidden: false
+    - skill_id: skill_hetongjiaoli
+      level: 20
+      hidden: false
+    - skill_id: skill_hetongmanti
+      level: 25
+      hidden: false
+  ability:
+    - mark_ability_yuling
+  emblem:
+    - mark_emblem_yulu
+- id: pet_lvwenhetong
+  num: 444
+  element: Water
+  baseStats:
+    hp: 181
+    atk: 181
+    spa: 163
+    def: 162
+    spd: 164
+    spe: 158
+  genderRatio: null
+  heightRange:
+    - 51
+    - 56
+  weightRange:
+    - 46
+    - 51
+  learnable_skills:
+    - skill_id: skill_zhuangji
+      level: 1
+      hidden: false
+    - skill_id: skill_zhongji
+      level: 5
+      hidden: false
+    - skill_id: skill_jiangshui
+      level: 10
+      hidden: false
+    - skill_id: skill_xushui
+      level: 15
+      hidden: false
+    - skill_id: skill_hetongjiaoli
+      level: 20
+      hidden: false
+    - skill_id: skill_hetongmanti
+      level: 25
+      hidden: false
+    - skill_id: skill_hetongfeichuai
+      level: 30
+      hidden: false
+    - skill_id: skill_cuimiantongkong
+      level: 35
+      hidden: false
+    - skill_id: skill_qiuyu
+      level: 40
+      hidden: false
+    - skill_id: skill_fengkuangzhuixi
+      level: 45
+      hidden: false
+    - skill_id: skill_zhaohuanhongshui
+      level: 50
+      hidden: false
+    - skill_id: skill_hetongpaopaoquan
+      level: 55
+      hidden: false
+    - skill_id: skill_canghaijiaolongbo
+      level: 60
+      hidden: false
+    - skill_id: skill_kele
+      level: 60
+      hidden: true
+    - skill_id: skill_liejiu
+      level: 60
+      hidden: true
+    - skill_id: skill_yuyi
+      level: 60
+      hidden: true
+    - skill_id: skill_lianti
+      level: 60
+      hidden: true
+  ability:
+    - mark_ability_yuling
+  emblem:
+    - mark_emblem_yulu
