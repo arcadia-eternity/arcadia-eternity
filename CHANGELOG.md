@@ -1,5 +1,13 @@
 # Changelog
 
+## [6.20.2](https://github.com/arcadia-eternity/arcadia-eternity/compare/arcadia-eternity-v6.20.1...arcadia-eternity-v6.20.2) (2026-12-10)
+
+
+### 🐛 Bug Fixes
+
+* complete mark descriptions and reuse the accuracy boost mark ([182e071](https://github.com/arcadia-eternity/arcadia-eternity/commit/182e071ae080f8679041d868a8aed86996c6c5a4))
+* keep externally installed environments read-only ([bcf9eae](https://github.com/arcadia-eternity/arcadia-eternity/commit/bcf9eae43b35b23ae31c00f5e6366bfa4349c2b7))
+
 ## [6.20.1](https://github.com/arcadia-eternity/arcadia-eternity/compare/arcadia-eternity-v6.20.0...arcadia-eternity-v6.20.1) (2026-12-10)
 
 
