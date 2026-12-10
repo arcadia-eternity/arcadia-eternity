@@ -28,6 +28,7 @@ import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { createLocalContentLibraryClient } from './contentLibraryClient'
 import EnvironmentDependencyUpdates from './EnvironmentDependencyUpdates.vue'
+import EnvironmentReleaseUpdates, { type EnvironmentReleaseTarget } from './EnvironmentReleaseUpdates.vue'
 import { updatedEnvironmentDocument, type DependencyUpdate } from './environmentUpdates'
 import { createWorkshopSource } from '../workshop/workshopSource'
 import { installProjectBuild, joinLocalPackage, localEnvironmentRequest as call } from './localEnvironmentPackages'
@@ -107,7 +108,9 @@ interface Job {
 interface Snapshot {
   selectedEnvironmentId?: string
   workspaceId: string
-  environments: ManagedEnvironment[]
+  environments: (ManagedEnvironment & {
+    environmentPackage?: { name: string; version: string; resolved?: string }
+  })[]
   installations: ManagedEnvironmentInstallation[]
   operations: Job[]
 }
@@ -174,6 +177,22 @@ const entries = computed<LocalEntry[]>(() => {
   })
   return [...personal, ...hosted.filter(entry => !shared.has(entry.key))]
 })
+const releaseTargets = computed<EnvironmentReleaseTarget[]>(() =>
+  snapshot.value.environments.flatMap(environment => {
+    const pkg = environment.environmentPackage
+    if (!environment.readOnly || environment.builtin || !pkg) return []
+    return [
+      {
+        id: environment.document.id,
+        name: environment.document.name,
+        packageName: pkg.name,
+        version: pkg.version,
+        revision: environment.revision,
+        ...(pkg.resolved && { resolved: pkg.resolved }),
+      },
+    ]
+  }),
+)
 const navigation = computed<EnvironmentNavigation>(() => ({
   entries: entries.value,
   selected: props.selection || selectedKey.value || entries.value[0]?.key || '',
@@ -408,6 +427,30 @@ async function applyUpdates(environment: ManagedEnvironment, updates: Dependency
   }, '环境依赖已更新。')
   return saved
 }
+async function applyEnvironmentReleaseUpdate(
+  target: EnvironmentReleaseTarget,
+  version: string,
+  registry: string,
+  expectedSource: string,
+) {
+  const succeeded = await run(async () => {
+    const result = await createWorkshopSource().install({
+      action: 'install',
+      registry,
+      name: target.packageName,
+      version,
+      environmentId: target.id,
+      expectedRevision: target.revision,
+      expectedSource,
+    })
+    if (!('operationId' in result)) throw new Error('工坊未返回环境更新任务')
+    await waitForEnvironmentApply(
+      async () => (await call<Snapshot>({ action: 'snapshot' })).operations.find(job => job.id === result.operationId),
+      () => !disposed,
+    )
+  }, '环境版本已更新。')
+  if (!succeeded) throw new Error(error.value || '环境版本更新失败')
+}
 async function save(document: ManagedEnvironmentDocument, expectedRevision: string | null, copyFrom?: string) {
   const saved = await run(() => applyDocument(document, expectedRevision, copyFrom), '环境已保存并应用。')
   if (saved && !disposed) saveSequence.value++
@@ -526,6 +569,12 @@ onBeforeUnmount(() => {
       @navigate="select"
     >
       <template #toolbar>
+        <EnvironmentReleaseUpdates
+          v-if="hasWorkshop && releaseTargets.length"
+          :targets="releaseTargets"
+          :busy="busy || preparing"
+          :apply="applyEnvironmentReleaseUpdate"
+        />
         <ElButton v-if="library || canAuthor" @click="router.push({ name: 'Creation' })">创作</ElButton>
         <ElButton @click="tasksOpen = true">任务</ElButton>
       </template>

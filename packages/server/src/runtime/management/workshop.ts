@@ -2,12 +2,19 @@ import { randomUUID } from 'node:crypto'
 import { mkdir, rm } from 'node:fs/promises'
 import { isAbsolute, join } from 'node:path'
 import { acquireAuthorEnvironment } from '@arcadia-eternity/content-sdk/management-workspace'
-import { fileWorkshopCacheStore, inspectNpmProject, readWorkshopLockGraph } from '@arcadia-eternity/pack-loader/node'
+import {
+  fileWorkshopCacheStore,
+  gitVersionLister,
+  inspectNpmProject,
+  readWorkshopLockGraph,
+} from '@arcadia-eternity/pack-loader/node'
 import {
   OFFICIAL_REGISTRY,
   OFFICIAL_WORKSHOP_SITES,
   WorkshopClient,
   assertGraphNotRevoked,
+  availableVersions,
+  npmVersionLister,
   parseLockedGit,
   registryIdPattern,
   resolveWorkshopTarget,
@@ -16,9 +23,11 @@ import {
   verifyWorkshopGraph,
   workshopDependencySpec,
   workshopSite,
+  workshopVersionLister,
   type WorkshopFetch,
   type WorkshopGraphPackage,
   type WorkshopInstallTarget,
+  type WorkshopVersion,
   type WorkshopView,
 } from '@arcadia-eternity/pack-loader/workshop'
 import type { EnvironmentDocument } from '@arcadia-eternity/content-sdk/management-workspace'
@@ -41,6 +50,7 @@ export interface WorkshopTarget {
   registry: string
   name: string
   version: string
+  expectedSource?: string
 }
 
 export interface WorkshopRecipe {
@@ -122,6 +132,7 @@ export class ServerWorkshop implements WorkshopGraphCheck {
     offline?: boolean
     allowThirdPartyContent?: boolean
     npm?: { registry?: string; cache?: string }
+    fetch?: WorkshopFetch
     acquire?: (
       target: WorkshopInstallTarget,
       destination: string,
@@ -189,6 +200,16 @@ export class ServerWorkshop implements WorkshopGraphCheck {
     return client!
   }
 
+  async #versions(view: WorkshopView, projectName: string, signal?: AbortSignal): Promise<WorkshopVersion[]> {
+    const project = view.index.projects.find(item => item.name === projectName)
+    if (!project) return failure('WORKSHOP_PROJECT_UNKNOWN', 404)
+    const list = workshopVersionLister({
+      git: gitVersionLister(),
+      npm: npmVersionLister(this.#options.npm?.registry, this.#options.fetch),
+    })
+    return availableVersions(view.index, project, await list(project, signal ?? AbortSignal.timeout(60_000)))
+  }
+
   /** Cached view when one exists and `refresh` is false; otherwise the latest view. */
   async view(registry: string, refresh: boolean, signal?: AbortSignal): Promise<WorkshopView> {
     const client = this.#client(registry)
@@ -198,6 +219,15 @@ export class ServerWorkshop implements WorkshopGraphCheck {
       if (cached) return cached
     }
     return client.refresh(signal)
+  }
+
+  async versions(registry: string, name: string, expectedSource?: string, signal?: AbortSignal) {
+    const view = await this.view(registry, true, signal)
+    const project = view.index.projects.find(item => item.name === name)
+    if (!project) return failure('WORKSHOP_PROJECT_UNKNOWN', 404)
+    const source = project.source.type === 'git' ? project.source.url : project.source.type
+    if (expectedSource !== undefined && expectedSource !== source) failure('WORKSHOP_VERSION_SOURCE_CHANGED', 409)
+    return this.#versions(view, name, signal)
   }
 
   /** Views for the host graph check: every index, following the configured mode. */
@@ -241,6 +271,13 @@ export class ServerWorkshop implements WorkshopGraphCheck {
     const view = await this.#client(target.registry).refresh(signal)
     if (view.freshness !== 'fresh') failure('WORKSHOP_INDEX_STALE', 409, view.error?.code)
     const resolved = resolveWorkshopTarget(view, target.name, target.version)
+    const source = resolved.project.source.type === 'git' ? resolved.project.source.url : resolved.project.source.type
+    if (target.expectedSource !== undefined && target.expectedSource !== source)
+      failure('WORKSHOP_VERSION_SOURCE_CHANGED', 409)
+    if (resolved.project.kind === 'environment') {
+      const latest = (await this.#versions(view, target.name, signal)).find(item => item.updateEligible !== false)
+      if (!latest || latest.version !== resolved.version) failure('WORKSHOP_ENVIRONMENT_LATEST_REQUIRED', 409)
+    }
     if (hostProvided(resolved.project)) failure('WORKSHOP_HOST_PROVIDED', 409)
     // Official projects come only from the official index.
     const official = view.registry === OFFICIAL_REGISTRY && resolved.project.official

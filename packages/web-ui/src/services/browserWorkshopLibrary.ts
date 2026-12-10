@@ -18,6 +18,7 @@ export interface BrowserEnvironmentInfo {
   environmentVersion: string
   gameplayRevision: string
   editRevision?: string
+  environmentPackage?: { name: string; version: string; resolved?: string }
   direct?: BrowserEnvironmentInfo['packages']
   packages: { name: string; version: string; resolved?: string; namespace?: string; projectId?: string }[]
 }

@@ -59,6 +59,7 @@ export interface ManagedEnvironmentDocument {
 export interface ManagedEnvironment {
   document: ManagedEnvironmentDocument
   revision: string
+  environmentPackage?: { name: string; version: string; resolved?: string }
   builtin?: boolean
   readOnly?: boolean
   requiredPackages?: string[]

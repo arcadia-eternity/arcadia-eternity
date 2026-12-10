@@ -94,6 +94,7 @@ interface ApplyOptions {
   allowDownload?: boolean
   verifyGraph?: GraphCheck
   packageSources?: WorkshopPackageSources
+  environmentPackage?: { name: string; version: string }
 }
 
 /** Rejects an acquired recipe before it is applied, for example against a signed workshop index. */
@@ -104,6 +105,7 @@ interface RecipeRequest {
   action: 'install-recipe'
   source: { kind: 'file' } | Extract<RecipeSource, { kind: 'npm' }>
   environmentId?: string
+  expectedRevision?: string
   allowDownload?: boolean
 }
 
@@ -368,6 +370,34 @@ export class LocalEnvironments {
   async snapshot() {
     const workspace = await this.ready()
     const builtinWorkspace = this.#builtin?.workspace
+    const withEnvironmentPackage = async (
+      root: string,
+      draft: Awaited<ReturnType<ContentWorkspace['getDraft']>>,
+      external: boolean,
+    ) => {
+      if (!external) return draft
+      const manifest = await readFile(join(root, 'environments', draft.document.id, 'package.json'), 'utf8')
+        .then(text => JSON.parse(text) as { name?: unknown; version?: unknown })
+        .catch(() => undefined)
+      const lock = await readFile(join(root, 'package-lock.json'), 'utf8')
+        .then(text => JSON.parse(text) as { packages?: Record<string, { version?: unknown; resolved?: unknown }> })
+        .catch(() => undefined)
+      const entry = typeof manifest?.name === 'string' ? lock?.packages?.['node_modules/' + manifest.name] : undefined
+      if (
+        typeof manifest?.name !== 'string' ||
+        typeof manifest.version !== 'string' ||
+        entry?.version !== manifest.version
+      )
+        return draft
+      return {
+        ...draft,
+        environmentPackage: {
+          name: manifest.name,
+          version: manifest.version,
+          ...(typeof entry.resolved === 'string' && { resolved: entry.resolved }),
+        },
+      }
+    }
     return {
       workspaceId: workspace.workspaceId,
       selectedEnvironmentId: this.#selectedId,
@@ -377,12 +407,13 @@ export class LocalEnvironments {
           ? await Promise.all(
               this.#builtinIds.map(async id => {
                 const draft = await builtinWorkspace.getDraft(id)
+                const external = await builtinWorkspace.isExternalEnvironment(id)
                 const builtin =
                   id === this.#builtin?.id || Object.values(builtinWorkspace.builtinEnvironmentIds ?? {}).includes(id)
                 return {
-                  ...draft,
+                  ...(await withEnvironmentPackage(builtinWorkspace.root, draft, external)),
                   ...(builtin && { builtin: true }),
-                  ...((await builtinWorkspace.isExternalEnvironment(id)) && { readOnly: true }),
+                  ...(external && { readOnly: true }),
                 }
               }),
             )
@@ -390,10 +421,13 @@ export class LocalEnvironments {
         ...(await Promise.all(
           (await workspace.listDrafts())
             .filter(d => this.#source(workspace, d.document.id).workspace === workspace)
-            .map(async draft => ({
-              ...draft,
-              ...((await workspace.isExternalEnvironment(draft.document.id)) && { readOnly: true }),
-            })),
+            .map(async draft => {
+              const external = await workspace.isExternalEnvironment(draft.document.id)
+              return {
+                ...(await withEnvironmentPackage(workspace.root, draft, external)),
+                ...(external && { readOnly: true }),
+              }
+            }),
         )),
       ],
       installations: [
@@ -414,6 +448,7 @@ export class LocalEnvironments {
     source: RecipeSource,
     input: {
       environmentId?: string
+      expectedRevision?: string
       allowDownload?: boolean
       verify?: RecipeCheck
       verifyGraph?: GraphCheck
@@ -438,11 +473,24 @@ export class LocalEnvironments {
         signal.throwIfAborted()
         if (this.#source(workspace, document.id).workspace !== workspace)
           throw fail('BUILTIN_ENVIRONMENT_READ_ONLY', '内置环境为只读，请指定新的环境标识')
+        const existing = input.expectedRevision
+          ? await workspace.getDraft(document.id).catch(error => {
+              if (!hasErrorCode(error, 'ENOENT')) throw error
+              return undefined
+            })
+          : undefined
+        if (
+          input.expectedRevision &&
+          (!existing ||
+            existing.revision !== input.expectedRevision ||
+            !(await workspace.isExternalEnvironment(document.id)))
+        )
+          throw fail('REVISION_CONFLICT', '环境已更改，请刷新后重试')
         // A partial installation can have materials even when its draft is missing.
         const exists = await lstat(join(workspace.root, 'environments', document.id)).catch(error => {
           if (!hasErrorCode(error, 'ENOENT')) throw error
         })
-        if (exists) throw fail('ENVIRONMENT_ALREADY_EXISTS', '环境标识已存在，请指定新的环境标识')
+        if (exists && !existing) throw fail('ENVIRONMENT_ALREADY_EXISTS', '环境标识已存在，请指定新的环境标识')
         const manifest = JSON.parse(await readFile(join(acquired.directory, 'package.json'), 'utf8'))
         if (
           !manifest ||
@@ -451,6 +499,13 @@ export class LocalEnvironments {
           !acquired.integrity
         )
           throw fail('ENVIRONMENT_PACKAGE_INVALID')
+        if (existing) {
+          const previous = JSON.parse(
+            await readFile(join(workspace.root, 'environments', document.id, 'package.json'), 'utf8'),
+          )
+          if (previous.name !== manifest.name || document.id !== existing.document.id)
+            throw fail('ENVIRONMENT_PACKAGE_MISMATCH', '更新版本必须属于同一环境项目')
+        }
         const archivePath =
           source.kind === 'archive'
             ? join(
@@ -465,21 +520,35 @@ export class LocalEnvironments {
         }
         const packageSource = archivePath
           ? 'file:' + archivePath.slice(workspace.root.length + 1)
-          : source.kind === 'npm' &&
-              source.spec !== manifest.name + '@' + manifest.version &&
-              !source.spec.startsWith(manifest.name + '@')
-            ? source.spec
-            : manifest.version
-        try {
-          await workspace.registerExternalEnvironment({
+          : source.kind === 'npm' && source.spec.startsWith(manifest.name + '@')
+            ? source.spec.slice(manifest.name.length + 1)
+            : source.kind === 'npm'
+              ? source.spec
+              : manifest.version
+        const nextEnvironmentPackage = {
+          name: manifest.name,
+          version: manifest.version,
+          spec: packageSource,
+          dependencies: manifest.dependencies && typeof manifest.dependencies === 'object' ? manifest.dependencies : {},
+          ...(archivePath || !semver.validRange(packageSource) ? { resolved: packageSource } : {}),
+          integrity: acquired.integrity,
+        }
+        let previousEnvironmentPackage: Parameters<ContentWorkspace['registerExternalEnvironment']>[0] | undefined
+        if (existing) {
+          const rootManifest = JSON.parse(await readFile(join(workspace.root, 'package.json'), 'utf8'))
+          const rootLock = JSON.parse(await readFile(join(workspace.root, 'package-lock.json'), 'utf8'))
+          const previousEntry = rootLock.packages?.['node_modules/' + manifest.name]
+          previousEnvironmentPackage = {
             name: manifest.name,
-            version: manifest.version,
-            spec: packageSource,
-            dependencies:
-              manifest.dependencies && typeof manifest.dependencies === 'object' ? manifest.dependencies : {},
-            ...(archivePath || !semver.validRange(packageSource) ? { resolved: packageSource } : {}),
-            integrity: acquired.integrity,
-          })
+            version: previousEntry?.version ?? manifest.version,
+            spec: rootManifest.dependencies?.[manifest.name] ?? manifest.version,
+            ...(previousEntry?.resolved && { resolved: previousEntry.resolved }),
+            ...(previousEntry?.integrity && { integrity: previousEntry.integrity }),
+            ...(previousEntry?.dependencies && { dependencies: previousEntry.dependencies }),
+          }
+        }
+        try {
+          await workspace.registerExternalEnvironment(nextEnvironmentPackage)
         } catch (error) {
           if (archivePath) await rm(archivePath, { force: true })
           throw error
@@ -489,17 +558,19 @@ export class LocalEnvironments {
             workspace,
             document,
             {
-              expectedRevision: null,
+              expectedRevision: existing?.revision ?? null,
               allowDownload: input.allowDownload,
               verifyGraph: input.verifyGraph,
               packageSources: input.packageSources,
+              environmentPackage: { name: manifest.name, version: manifest.version },
             },
             signal,
             onProgress,
             acquired.directory,
           )
         } catch (error) {
-          await workspace.unregisterExternalEnvironment(manifest.name)
+          if (previousEnvironmentPackage) await workspace.registerExternalEnvironment(previousEnvironmentPackage)
+          else await workspace.unregisterExternalEnvironment(manifest.name)
           if (archivePath) await rm(archivePath, { force: true })
           throw error
         }
@@ -556,7 +627,7 @@ export class LocalEnvironments {
   async #apply(
     workspace: ContentWorkspace,
     document: EnvironmentDocument,
-    { expectedRevision, copyFrom, allowDownload, verifyGraph, packageSources }: ApplyOptions,
+    { expectedRevision, copyFrom, allowDownload, verifyGraph, packageSources, environmentPackage }: ApplyOptions,
     signal: AbortSignal,
     onProgress: (event: OperationProgress) => void,
     recipeDirectory?: string,
@@ -606,6 +677,7 @@ export class LocalEnvironments {
             expectedRevision,
             projectDirectory: lease.directory,
             seedDirectory: recipeDirectory ?? seed?.directory,
+            ...(environmentPackage && { environmentPackage }),
             signal,
             onProgress,
           },
@@ -669,8 +741,12 @@ export class LocalEnvironments {
         return this.snapshot()
       case 'install-recipe': {
         if (
-          Object.keys(input).some(key => !['action', 'source', 'allowDownload', 'environmentId'].includes(key)) ||
+          Object.keys(input).some(
+            key => !['action', 'source', 'allowDownload', 'environmentId', 'expectedRevision'].includes(key),
+          ) ||
           (input.allowDownload !== undefined && typeof input.allowDownload !== 'boolean') ||
+          (input.expectedRevision !== undefined &&
+            (typeof input.expectedRevision !== 'string' || !input.expectedRevision)) ||
           (input.environmentId !== undefined &&
             (typeof input.environmentId !== 'string' ||
               !/^[a-z0-9][a-z0-9_-]{0,79}$/.test(input.environmentId) ||

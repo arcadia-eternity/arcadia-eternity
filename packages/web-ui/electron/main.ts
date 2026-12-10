@@ -506,11 +506,12 @@ function getWorkshop() {
           await synchronizeDesktopEnvironments(await getManagementWorkspaceOwner().ready(), true)
         return id
       },
-      installEnvironment: (spec, environmentId, verify, verifyGraph, verifySkin, packageSources) =>
+      installEnvironment: (spec, environmentId, verify, verifyGraph, verifySkin, packageSources, expectedRevision) =>
         getLocalEnvironments().installRecipe(
           { kind: 'npm', spec },
           {
             ...(environmentId && { environmentId }),
+            ...(expectedRevision && { expectedRevision }),
             allowDownload: true,
             verify,
             verifyGraph,

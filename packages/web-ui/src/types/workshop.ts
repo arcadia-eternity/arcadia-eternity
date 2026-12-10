@@ -26,6 +26,7 @@ export type WorkshopRequest =
       name: string
       version: string
       environmentId?: string
+      expectedRevision?: string
       expectedSource?: string
       packageSources?: WorkshopPackageSources
     }

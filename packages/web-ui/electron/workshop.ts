@@ -4,6 +4,7 @@ import { mkdir, readFile, rename, rm, writeFile } from 'node:fs/promises'
 import { fileWorkshopCacheStore, gitVersionLister, readWorkshopLockGraph } from '@arcadia-eternity/pack-loader/node'
 import { join } from 'node:path'
 import { promisify } from 'node:util'
+import semver from 'semver'
 import {
   OFFICIAL_REGISTRY,
   officialWorkshopSite,
@@ -63,6 +64,7 @@ export interface WorkshopHost {
     verifyGraph: (graph: WorkshopGraphPackage[]) => void,
     verifySkin: (name: string, version: string) => void,
     packageSources: WorkshopPackageSources,
+    expectedRevision?: string,
   ): Promise<{ operationId: string }>
 }
 
@@ -221,6 +223,23 @@ export class DesktopWorkshop {
     })
     this.#clients.set(key, client)
     return client
+  }
+
+  #versionLister(sources: WorkshopPackageSources): WorkshopVersionLister {
+    return (
+      this.#versions ??
+      workshopVersionLister({
+        git: gitVersionLister({ githubGitMirror: sources.githubGitMirror }),
+        npm: npmVersionLister(sources.npmRegistry, this.#fetch),
+      })
+    )
+  }
+
+  async #versionsFor(view: WorkshopView, projectName: string, sources: WorkshopPackageSources) {
+    const project = view.index.projects.find(item => item.name === projectName)
+    if (!project) throw new Error('WORKSHOP_PROJECT_UNKNOWN')
+    const listed = await this.#versionLister(sources)(project, AbortSignal.timeout(60_000))
+    return availableVersions(view.index, project, listed)
   }
 
   async #installed(view: WorkshopView) {
@@ -402,17 +421,19 @@ export class DesktopWorkshop {
         if (!project) throw new Error('WORKSHOP_PROJECT_UNKNOWN')
         if (input.expectedSource !== undefined && input.expectedSource !== workshopVersionSource(project.source))
           throw new Error('WORKSHOP_VERSION_SOURCE_CHANGED')
-        const list =
-          this.#versions ??
-          workshopVersionLister({
-            git: gitVersionLister({ githubGitMirror: sources.githubGitMirror }),
-            npm: npmVersionLister(sources.npmRegistry, this.#fetch),
-          })
-        const versions = await list(project, AbortSignal.timeout(60_000))
-        return { versions: availableVersions(view.index, project, versions) }
+        return { versions: await this.#versionsFor(view, name, sources) }
       }
       case 'install': {
-        exactKeys(input, ['action', 'registry', 'name', 'version', 'environmentId', 'expectedSource', 'packageSources'])
+        exactKeys(input, [
+          'action',
+          'registry',
+          'name',
+          'version',
+          'environmentId',
+          'expectedRevision',
+          'expectedSource',
+          'packageSources',
+        ])
         const name = stringField(input.name, 214)
         const version = stringField(input.version)
         const sources = parsePackageSources(input.packageSources)
@@ -423,10 +444,23 @@ export class DesktopWorkshop {
             input.environmentId === 'default')
         )
           throw requestError()
+        if (
+          input.expectedRevision !== undefined &&
+          (typeof input.expectedRevision !== 'string' ||
+            !input.expectedRevision ||
+            typeof input.environmentId !== 'string')
+        )
+          throw requestError()
         const view = await (await this.#client(registryField(input.registry), sources)).refresh()
         const target = resolveWorkshopTarget(view, name, version)
         if (input.expectedSource !== undefined && input.expectedSource !== workshopVersionSource(target.project.source))
           throw new Error('WORKSHOP_VERSION_SOURCE_CHANGED')
+        if (target.project.kind === 'environment') {
+          const latest = (await this.#versionsFor(view, name, sources)).find(
+            item => item.updateEligible !== false && semver.valid(item.version),
+          )
+          if (!latest || target.version !== latest.version) throw new Error('WORKSHOP_ENVIRONMENT_LATEST_REQUIRED')
+        }
         const checkers = await this.#checkers(view, sources)
         // The spec names the declared source, so npm fetches the root from that repository or registry.
         if (target.project.kind === 'skin') throw Error('WORKSHOP_KIND_MISMATCH')
@@ -464,6 +498,7 @@ export class DesktopWorkshop {
           },
           (name, version) => verifySkinSource(checkers, name, version),
           sources,
+          input.expectedRevision,
         )
       }
     }

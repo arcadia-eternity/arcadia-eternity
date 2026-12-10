@@ -1,10 +1,13 @@
 <script setup lang="ts">
 import { isRemoteContentActive } from '@/i18n/serverContent'
 import { useGameDataStore } from '@/stores/gameData'
+import semver from 'semver'
 import PackageTargetPicker from '../content/PackageTargetPicker.vue'
 import type { PackageEnvironmentTarget } from '../content/packageTarget'
 import { joinLocalPackage } from '../content/localEnvironmentPackages'
 import { createLocalContentLibraryClient } from '../content/contentLibraryClient'
+import { browserDirectPackages, listBrowserEnvironments } from '@/services/browserWorkshopLibrary'
+import { browserWorkshopLockRegistry, readPackageSources } from '@/services/packageSources'
 import '@/features/management/managementStyles'
 import {
   ElAlert,
@@ -36,6 +39,7 @@ import { useEventListener, useMediaQuery } from '@vueuse/core'
 import { defineAsyncComponent, computed, onBeforeUnmount, onMounted, ref, shallowRef, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import type { WorkshopProject, WorkshopVersion } from '@arcadia-eternity/pack-loader/workshop'
+import { matchesWorkshopSource } from '@arcadia-eternity/pack-loader/workshop'
 import {
   workshopVersionSource,
   type WorkshopRegistryEntry,
@@ -96,6 +100,14 @@ const pickerGeneration = ref(0)
 const installing = ref(false)
 const stage = ref('')
 const installed = ref<{ environmentId?: string; browserEnvironmentId?: string }>()
+interface InstalledEnvironment {
+  id: string
+  name: string
+  version: string
+  revision: string
+  resolved?: string
+}
+const installedEnvironments = shallowRef<InstalledEnvironment[]>([])
 let disposed = false
 let loadToken = 0
 
@@ -144,6 +156,30 @@ const selectedKey = computed(() => {
   return undefined
 })
 const release = computed(() => versions.value.find(item => item.version === version.value))
+const newestEnvironmentVersion = computed(
+  () => versions.value.find(item => item.updateEligible !== false && semver.valid(item.version))?.version,
+)
+const environmentUpdates = computed(() => {
+  const project = selected.value
+  const newest = newestEnvironmentVersion.value
+  if (!project || project.kind !== 'environment' || !newest) return []
+  const npmRegistry =
+    source.installTarget === 'browser' ? browserWorkshopLockRegistry() : readPackageSources().npmRegistry
+  return installedEnvironments.value.flatMap(environment => {
+    if (
+      environment.version === newest ||
+      !semver.valid(environment.version) ||
+      !semver.gt(newest, environment.version) ||
+      (semver.prerelease(newest) && !semver.prerelease(environment.version)) ||
+      !matchesWorkshopSource(project, environment.resolved, {
+        version: environment.version,
+        npmRegistry,
+      })
+    )
+      return []
+    return [{ ...environment, nextVersion: newest }]
+  })
+})
 const releaseRevoked = computed(() =>
   selected.value && release.value ? revoked(selected.value.name, release.value.version) : undefined,
 )
@@ -172,16 +208,69 @@ async function loadVersions(view: WorkshopSummary, project: WorkshopProject, key
     const found = await source.versions(view.registry, project.name, workshopVersionSource(project.source))
     if (disposed || token !== versionsToken || view !== summary.value || key !== selectedKey.value) return
     const available = found.filter(item => !revocation(view.revocations, project.name, item.version))
-    versions.value = available
+    const installable =
+      project.kind === 'environment'
+        ? available.filter(item => item.updateEligible !== false && semver.valid(item.version)).slice(0, 1)
+        : available
+    if (project.kind === 'environment') {
+      const installed = await loadInstalledEnvironments(project)
+      if (disposed || token !== versionsToken || view !== summary.value || key !== selectedKey.value) return
+      installedEnvironments.value = installed
+    }
+    versions.value = installable
     if (requestedVersion && requestedName === project.name && !version.value) {
-      if (available.some(item => item.version === requestedVersion)) version.value = requestedVersion
+      if (project.kind === 'environment' && installable[0]?.version !== requestedVersion)
+        versionsError.value = '环境发行包只能安装最新版本'
+      else if (installable.some(item => item.version === requestedVersion)) version.value = requestedVersion
       else versionsError.value = '工坊中没有可安装的房间版本 ' + requestedVersion
-    } else if (!available.some(item => item.version === version.value)) version.value = available[0]?.version ?? ''
+    } else if (!installable.some(item => item.version === version.value)) version.value = installable[0]?.version ?? ''
   } catch (cause) {
     if (!disposed && token === versionsToken && view === summary.value) versionsError.value = workshopError(cause)
   } finally {
     if (token === versionsToken) versionsLoading.value = false
   }
+}
+
+async function loadInstalledEnvironments(project: WorkshopProject): Promise<InstalledEnvironment[]> {
+  if (source.installTarget === 'desktop') {
+    const snapshot = await localEnvironmentRequest<{
+      environments: {
+        document: { id: string; name: string }
+        revision: string
+        environmentPackage?: { name: string; version: string; resolved?: string }
+      }[]
+    }>({ action: 'snapshot' })
+    return snapshot.environments.flatMap(environment => {
+      const pkg = environment.environmentPackage
+      return pkg?.name === project.name
+        ? [
+            {
+              id: environment.document.id,
+              name: environment.document.name,
+              version: pkg.version,
+              revision: environment.revision,
+              ...(pkg.resolved && { resolved: pkg.resolved }),
+            },
+          ]
+        : []
+    })
+  }
+  const environments = await listBrowserEnvironments()
+  return environments.flatMap(environment => {
+    const pkg =
+      environment.environmentPackage ?? browserDirectPackages(environment).find(item => item.name === project.name)
+    return pkg?.name === project.name
+      ? [
+          {
+            id: environment.id,
+            name: environment.name,
+            version: pkg.version,
+            revision: environment.editRevision ?? environment.environmentVersion,
+            ...(pkg.resolved && { resolved: pkg.resolved }),
+          },
+        ]
+      : []
+  })
 }
 watch([selectedKey, summary, gitBlocked], ([key, view, blocked], [previousKey]) => {
   if (key !== previousKey || blocked) {
@@ -195,6 +284,7 @@ watch([selectedKey, summary, gitBlocked], ([key, view, blocked], [previousKey]) 
     gitFeedback.value = ''
     environmentId.value = ''
     installed.value = undefined
+    installedEnvironments.value = []
     notice.value = ''
   }
   if (key && view && selected.value && !blocked) void loadVersions(view, selected.value, key)
@@ -289,7 +379,7 @@ async function install() {
         ...(registry.value !== 'official' && { registry: registry.value }),
         name: project.name,
         version: release.value.version,
-        ...(project.kind === 'package' && { expectedSource: workshopVersionSource(project.source) }),
+        expectedSource: workshopVersionSource(project.source),
         ...(project.kind === 'environment' && target && { environmentId: target }),
       },
       choice,
@@ -325,10 +415,65 @@ async function install() {
       installed.value = { environmentId: job?.result?.environmentId }
     }
     if (disposed) return
+    if (project.kind === 'environment') installedEnvironments.value = await loadInstalledEnvironments(project)
     if (choice) pickerGeneration.value++
     notice.value = choice
       ? `${project.title} 已加入${destination}环境「${choice.name}」`
       : `${project.title} ${release.value.version} 已安装到${destination}`
+  } catch (cause) {
+    if (!disposed) installError.value = workshopError(cause)
+  } finally {
+    installing.value = false
+    stage.value = ''
+  }
+}
+
+async function updateInstalledEnvironment(environment: InstalledEnvironment, nextVersion: string) {
+  const project = selected.value
+  if (!project || project.kind !== 'environment' || installing.value) return
+  installing.value = true
+  installError.value = ''
+  notice.value = ''
+  stage.value = 'resolving'
+  try {
+    const result = await source.install(
+      {
+        action: 'install',
+        ...(registry.value !== 'official' && { registry: registry.value }),
+        name: project.name,
+        version: nextVersion,
+        environmentId: environment.id,
+        expectedRevision: environment.revision,
+        expectedSource: workshopVersionSource(project.source),
+      },
+      source.installTarget === 'browser'
+        ? { id: environment.id, name: environment.name, revision: environment.revision }
+        : undefined,
+    )
+    if ('browserEnvironmentId' in result) {
+      installed.value = result
+    } else if ('operationId' in result) {
+      type Job = {
+        id: string
+        status: string
+        error?: unknown
+        progress?: { stage: string }
+      }
+      await waitForEnvironmentApply(
+        async () => {
+          const snapshot = await localEnvironmentRequest<{ operations: Job[] }>({ action: 'snapshot' })
+          const current = snapshot.operations.find(item => item.id === result.operationId)
+          if (current?.progress?.stage) stage.value = current.progress.stage
+          return current
+        },
+        () => !disposed,
+      )
+      installed.value = { environmentId: environment.id }
+    } else {
+      throw new Error('工坊未返回环境更新任务')
+    }
+    installedEnvironments.value = await loadInstalledEnvironments(project)
+    notice.value = `${environment.name} 已更新到 ${nextVersion}`
   } catch (cause) {
     if (!disposed) installError.value = workshopError(cause)
   } finally {
@@ -566,6 +711,20 @@ onBeforeUnmount(() => {
             :location="source.installTarget"
             :disabled="installing"
           />
+          <ul v-if="selected.kind === 'environment' && environmentUpdates.length" class="installed-environments">
+            <li v-for="environment in environmentUpdates" :key="environment.id">
+              <span>已安装 · {{ environment.name }} · {{ environment.version }}</span>
+              <ElButton
+                size="small"
+                type="primary"
+                :loading="installing"
+                :disabled="installing || stale"
+                @click="updateInstalledEnvironment(environment, environment.nextVersion)"
+              >
+                更新到 {{ environment.nextVersion }}
+              </ElButton>
+            </li>
+          </ul>
           <div v-if="!gitBlocked" class="install-row">
             <ElSelect
               v-model="version"
@@ -1015,6 +1174,19 @@ onBeforeUnmount(() => {
 .install-row {
   display: flex;
   gap: 8px;
+}
+.installed-environments {
+  display: grid;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.installed-environments li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
 }
 .version-select {
   flex: 1;

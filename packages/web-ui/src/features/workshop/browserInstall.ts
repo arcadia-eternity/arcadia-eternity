@@ -91,7 +91,8 @@ export async function installBrowserProject(
     throw new Error('目标环境无效')
   if (target.project.kind === 'skin') throw Error('皮肤请安装到皮肤库')
   if (target.project.kind === 'package' && !destination) throw new Error('请选择目标环境')
-  if (target.project.kind === 'environment' && destination) throw new Error('环境发行包需要独立安装')
+  if (target.project.kind === 'environment' && destination && !destination.revision)
+    throw new Error('环境发行包需要独立安装')
   const prior = destination?.revision ? await readInstallInputs(destination.id, destination.revision) : undefined
   const direct = prior ? browserDirectPackages(prior.info) : []
   const requested = [
@@ -359,6 +360,14 @@ async function assembleBrowserProject(
     const manifest = installed.find(pkg => pkg.name === item.name)?.manifest
     return manifest ? { ...item, namespace: manifest.namespace, projectId: manifest.projectId } : item
   })
+  const environmentRoot = recipe ? graph.find(item => item.name === root.name) : undefined
+  const environmentPackage = recipe
+    ? {
+        name: root.name,
+        version: root.version,
+        ...(environmentRoot?.resolved && { resolved: environmentRoot.resolved }),
+      }
+    : undefined
   return {
     info: {
       id,
@@ -367,6 +376,7 @@ async function assembleBrowserProject(
       gameplayRevision: revision,
       packages: receipt,
       editRevision: crypto.randomUUID(),
+      ...(environmentPackage && { environmentPackage }),
       direct: targets.map(item => receipt.find(row => row.name === item.project.name && row.version === item.version)!),
     },
     material: {
