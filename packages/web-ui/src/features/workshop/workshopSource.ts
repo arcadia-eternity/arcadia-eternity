@@ -1,5 +1,6 @@
 import type { BrowserEditRequest, RoomWorkshopRequest } from './browserInstall'
 import type { PackageEnvironmentTarget } from '../content/packageTarget'
+import semver from 'semver'
 import { listBrowserEnvironments } from '@/services/browserWorkshopLibrary'
 import { hasPreparedWebEnvironment } from '@/services/preparedWebEnvironment'
 import { readPackageSources, usePackageMirrors } from '@/services/packageSources'
@@ -31,6 +32,8 @@ const messages: Record<string, string> = {
   WORKSHOP_INDEX_STALE: '索引已过期，请刷新后再安装。',
   WORKSHOP_RELEASE_REVOKED: '此版本已被撤销。',
   WORKSHOP_VERSION_INVALID: '请选择明确的版本。',
+  WORKSHOP_ENVIRONMENT_LATEST_REQUIRED: '环境发行包只能安装最新版本。',
+  WORKSHOP_ENVIRONMENT_MISMATCH: '只能更新原工坊项目安装的环境。',
   WORKSHOP_PROJECT_UNKNOWN: '索引中没有此项目。',
   WORKSHOP_SOURCE_MISMATCH: '安装内容不是来自项目声明的仓库，已停止安装。',
   WORKSHOP_VERSION_SOURCE_CHANGED: '项目来源已更改，请刷新后重试。',
@@ -135,7 +138,10 @@ function browserClient() {
   })
 }
 
-export async function installSelectedBrowserProject({ project, input, destination }: BrowserInstallRequest) {
+export async function installSelectedBrowserProject(
+  { project, input, destination }: BrowserInstallRequest,
+  listVersions: (project: WorkshopProject, signal: AbortSignal) => Promise<WorkshopVersion[]>,
+) {
   const view = await refreshBrowserInstallIndex()
   const target = resolveWorkshopTarget(view, input.name, input.version)
   if (
@@ -144,6 +150,14 @@ export async function installSelectedBrowserProject({ project, input, destinatio
     workshopVersionSource(project.source) !== workshopVersionSource(target.project.source)
   )
     throw new Error('WORKSHOP_VERSION_SOURCE_CHANGED')
+  if (target.project.kind === 'environment') {
+    const latest = availableVersions(
+      view.index,
+      target.project,
+      await listVersions(target.project, AbortSignal.timeout(30_000)),
+    ).find(item => item.updateEligible !== false && semver.valid(item.version))
+    if (!latest || target.version !== latest.version) throw new Error('WORKSHOP_ENVIRONMENT_LATEST_REQUIRED')
+  }
   if (project.name === '@arcadia-eternity/data-pack-base') {
     if (view.registry !== 'official' || project.kind !== 'package') throw Error('WORKSHOP_SOURCE_MISMATCH')
     const { usesWebInstallation, activateWebCatalog } = await import('@/services/webInstallation')
@@ -236,7 +250,7 @@ function browserSource(): WorkshopSource {
     async install(input, destination) {
       const selected = current?.index.projects.find(project => project.name === input.name)
       if (!selected) throw new Error('WORKSHOP_PROJECT_UNKNOWN')
-      return installSelectedBrowserProject({ project: selected, input, destination })
+      return installSelectedBrowserProject({ project: selected, input, destination }, versions)
     },
   }
 }

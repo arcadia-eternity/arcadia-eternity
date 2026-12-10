@@ -7,6 +7,10 @@ import ManagementEnvironments from '@/features/management/ManagementEnvironments
 import ManagementTasks from '@/features/management/ManagementTasks.vue'
 import PublicEnvironments from './PublicEnvironments.vue'
 import EnvironmentServerUsage from '@/features/management/EnvironmentServerUsage.vue'
+import EnvironmentReleaseUpdates, { type EnvironmentReleaseTarget } from './EnvironmentReleaseUpdates.vue'
+import type { WorkshopSource } from '../workshop/workshopSource'
+import type { ManagementOperation } from '@/types/management'
+import { waitForEnvironmentApply } from './waitForEnvironmentApply'
 import '@/features/management/managementStyles'
 import '@/features/management/management.css'
 import { managedLocation, type EnvironmentLocation } from './environmentGroups'
@@ -35,6 +39,90 @@ const managedEntries = computed(() =>
     serverId: controller.server.value?.id,
   })),
 )
+const releaseTargets = computed<EnvironmentReleaseTarget[]>(() => {
+  if (
+    controller.target.value !== 'server' ||
+    !isAdministrator.value ||
+    !controller.supported('workspace.workshop.install')
+  )
+    return []
+  return controller.environments.value.flatMap(environment => {
+    const pkg = environment.environmentPackage
+    if (!pkg || environment.builtin || environment.readOnly) return []
+    return [
+      {
+        id: environment.document.id,
+        name: environment.document.name,
+        packageName: pkg.name,
+        version: pkg.version,
+        revision: environment.revision,
+        ...(pkg.resolved && { resolved: pkg.resolved }),
+      },
+    ]
+  })
+})
+const serverWorkshopSource: Pick<WorkshopSource, 'registries' | 'view' | 'versions'> = {
+  async registries() {
+    const current = controller.client.value
+    if (!current) throw new Error('管理连接已断开')
+    const result = await current.request<{ registries: Awaited<ReturnType<WorkshopSource['registries']>> }>(
+      'GET',
+      controller.workspacePath.value + '/workshop/registries',
+    )
+    return result.registries
+  },
+  async view(registry, refresh) {
+    const current = controller.client.value
+    if (!current) throw new Error('管理连接已断开')
+    return current.request(
+      'GET',
+      controller.workspacePath.value +
+        '/workshop/registries/' +
+        encodeURIComponent(registry) +
+        (refresh ? '?refresh=1' : ''),
+    )
+  },
+  async versions(registry, name, expectedSource) {
+    const current = controller.client.value
+    if (!current) throw new Error('管理连接已断开')
+    const query = new URLSearchParams({ name })
+    if (expectedSource) query.set('expectedSource', expectedSource)
+    const result = await current.request<{ versions: Awaited<ReturnType<WorkshopSource['versions']>> }>(
+      'GET',
+      `${controller.workspacePath.value}/workshop/registries/${encodeURIComponent(registry)}/versions?${query}`,
+    )
+    return result.versions
+  },
+}
+async function applyServerEnvironmentUpdate(
+  target: EnvironmentReleaseTarget,
+  version: string,
+  registry: string,
+  expectedSource: string,
+) {
+  const current = controller.client.value
+  if (!current) throw new Error('管理连接已断开')
+  const submitted = await state.mutate<ManagementOperation>(
+    'POST',
+    controller.workspacePath.value + '/workshop/install',
+    {
+      registry,
+      name: target.packageName,
+      version,
+      environmentId: target.id,
+      expectedRevision: target.revision,
+      expectedSource,
+    },
+    undefined,
+    async operation => {
+      await waitForEnvironmentApply(
+        () => current.request<ManagementOperation>('GET', `/operations/${encodeURIComponent(operation.id)}`),
+        () => controller.client.value === current,
+      )
+    },
+  )
+  if (!submitted) throw new Error(state.error.value || '环境更新失败')
+}
 watch(
   () => (managed.value ? managedEntries.value : publicRows.value),
   rows => emit('catalog', rows),
@@ -72,6 +160,13 @@ watch(tab, value => {
         <template #toolbar>
           <ElButton @click="tasksOpen = true">任务{{ activeOperations ? `（${activeOperations}）` : '' }}</ElButton>
           <ElButton :icon="Refresh" :disabled="busy" :loading="loading" @click="state.refresh">刷新</ElButton>
+          <EnvironmentReleaseUpdates
+            v-if="releaseTargets.length"
+            :targets="releaseTargets"
+            :busy="busy"
+            :source="serverWorkshopSource"
+            :apply="applyServerEnvironmentUpdate"
+          />
         </template>
       </ManagementEnvironments>
       <ElDrawer v-if="!bindingsOnly" v-model="tasksOpen" title="环境任务" size="min(860px, 100vw)" append-to-body

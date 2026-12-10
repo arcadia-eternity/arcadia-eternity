@@ -10,6 +10,7 @@ import type {
 } from '@arcadia-eternity/protocol'
 import { randomUUID } from 'node:crypto'
 import { readFile } from 'node:fs/promises'
+import { join } from 'node:path'
 import { assertEnvironmentRequirements } from '@arcadia-eternity/content-sdk/environment-rules'
 import type {
   ContentWorkspace,
@@ -69,7 +70,7 @@ export type ManagementWorkspace = Pick<
   | 'importEnvironment'
   | 'recoverImport'
   | 'forgetImport'
->
+> & { root?: string }
 export interface Binding {
   serverId: string
   workspaceId: string
@@ -170,7 +171,12 @@ interface WorkshopInstallInput {
 const workshopInput = (value: Record<string, unknown>): WorkshopInstallInput => {
   const target = object(value.target)
   return {
-    target: { registry: text(target.registry, 64), name: text(target.name, 214), version: text(target.version, 256) },
+    target: {
+      registry: text(target.registry, 64),
+      name: text(target.name, 214),
+      version: text(target.version, 256),
+      ...(target.expectedSource !== undefined && { expectedSource: text(target.expectedSource, 2048) }),
+    },
     ...(value.newEnvironmentName !== undefined && { newEnvironmentName: text(value.newEnvironmentName, 80) }),
     ...(value.environmentId !== undefined && { environmentId: text(value.environmentId, 80) }),
     ...(value.expectedRevision !== undefined && {
@@ -398,6 +404,35 @@ export class ManagementService {
   }
   private async bindings() {
     return this.options.storage.list<Binding>('bindings', managementScopeKey(this.serverScope))
+  }
+  private async environmentPackage(environmentId: string) {
+    if (!this.options.workspace.root) return undefined
+    try {
+      const directory = join(this.options.workspace.root, 'environments', environmentId)
+      const manifest = JSON.parse(await readFile(join(directory, 'package.json'), 'utf8')) as {
+        name?: unknown
+        version?: unknown
+        arcadiaEnvironment?: { id?: unknown }
+      }
+      if (
+        manifest.arcadiaEnvironment?.id !== environmentId ||
+        typeof manifest.name !== 'string' ||
+        typeof manifest.version !== 'string'
+      )
+        return undefined
+      const lock = JSON.parse(await readFile(join(directory, 'package-lock.json'), 'utf8')) as {
+        packages?: Record<string, { name?: unknown; version?: unknown; resolved?: unknown }>
+      }
+      const root = lock.packages?.['']
+      if (root?.name !== manifest.name || root.version !== manifest.version) return undefined
+      return {
+        name: manifest.name,
+        version: manifest.version,
+        ...(typeof root.resolved === 'string' && { resolved: root.resolved }),
+      }
+    } catch {
+      return undefined
+    }
   }
   private async authorizeEnvironmentUpdate(actor: ManagementActor, environmentId: string, checkExternal = true) {
     const readOnly = checkExternal ? await this.readOnlyEnvironmentIds() : await this.builtinEnvironmentIds()
@@ -965,15 +1000,20 @@ export class ManagementService {
     if (!workshop.installEnabled) fail('WORKSHOP_INSTALL_DISABLED', 403)
     const environmentId = input.environmentId
     await this.auth.authorize(actor)
-    if (environmentId) await this.requireUnpublishedEnvironment(environmentId)
+    if (environmentId) await this.authorizeEnvironmentUpdate(actor, environmentId)
     return this.startOperation(actor, request, 'workshop.install', this.workspaceScope, input, async ctx => {
-      const authorize = async (id: string) => {
+      const authorize = async (id: string, updatingEnvironment = false) => {
         await ctx.checkCurrent()
         await this.auth.authorize(actor)
-        await this.requireUnpublishedEnvironment(id, false)
+        if (updatingEnvironment) await this.authorizeEnvironmentUpdate(actor, id, false)
+        else await this.requireUnpublishedEnvironment(id, false)
       }
       await ctx.progress({ stage: 'resolving' })
       const resolved = await workshop.resolve(input.target, ctx.signal)
+      const updatingEnvironment =
+        resolved.target.project.kind === 'environment' &&
+        input.expectedRevision !== undefined &&
+        input.expectedRevision !== null
       const verify: StaticPreparer = async materials => {
         await workshop.verifyInstalled(input.target, materials.directory, materials.signal)
         return this.validator(materials)
@@ -1043,17 +1083,32 @@ export class ManagementService {
       await ctx.progress({ stage: 'acquiring' })
       const recipe = await workshop.acquireEnvironment(resolved, ctx.signal)
       try {
-        const document = normalizeEnvironmentDocument({ ...recipe.document, id: environmentId ?? recipe.document.id })
-        await authorize(document.id)
+        const updating = updatingEnvironment
+        if (updating && (!environmentId || input.newEnvironmentName !== undefined)) fail('INVALID_REQUEST')
+        const existing = updating
+          ? (await this.options.workspace.listDrafts()).find(draft => draft.document.id === environmentId)
+          : undefined
+        if (updating && (!existing || existing.revision !== input.expectedRevision)) fail('REVISION_CONFLICT', 409)
+        if (updating) {
+          const installedPackage = await this.environmentPackage(environmentId!)
+          if (!installedPackage || installedPackage.name !== resolved.target.project.name)
+            fail('WORKSHOP_ENVIRONMENT_MISMATCH', 409)
+        }
+        const document = normalizeEnvironmentDocument({
+          ...recipe.document,
+          id: environmentId ?? recipe.document.id,
+          ...(existing && { name: existing.document.name }),
+        })
+        await authorize(document.id, updating)
         const installation = await prepare(
           {
             environmentId: document.id,
             document,
-            expectedRevision: null,
+            expectedRevision: existing?.revision ?? null,
             seedDirectory: recipe.directory,
             signal: ctx.signal,
             onProgress: progress => ctx.progress(progress),
-            beforeCommit: () => authorize(document.id),
+            beforeCommit: () => authorize(document.id, updating),
           },
           verify,
         )
@@ -1233,14 +1288,20 @@ export class ManagementService {
           const builtinIds = await this.builtinEnvironmentIds()
           const externalIds = new Set(await this.options.workspace.listExternalEnvironmentIds())
           return ok({
-            environments: (await this.options.workspace.listDrafts()).map(draft => ({
-              ...draft,
-              ...(builtinIds.has(draft.document.id) && {
-                builtin: true,
-                requiredPackages: Object.keys(draft.document.packages),
+            environments: await Promise.all(
+              (await this.options.workspace.listDrafts()).map(async draft => {
+                const environmentPackage = await this.environmentPackage(draft.document.id)
+                return {
+                  ...draft,
+                  ...(environmentPackage && { environmentPackage }),
+                  ...(builtinIds.has(draft.document.id) && {
+                    builtin: true,
+                    requiredPackages: Object.keys(draft.document.packages),
+                  }),
+                  ...(externalIds.has(draft.document.id) && { readOnly: true }),
+                }
               }),
-              ...(externalIds.has(draft.document.id) && { readOnly: true }),
-            })),
+            ),
             installations: (await this.options.workspace.listInstallations()).map(safeInstallation),
           })
         }
@@ -1296,6 +1357,16 @@ export class ManagementService {
           await this.auth.authorize(actor)
           return ok({ registries: this.options.workshop.registries() })
         }
+        if (method === 'GET' && parts.length === 6 && parts[3] === 'registries' && parts[5] === 'versions') {
+          await this.auth.authorize(actor)
+          const query = new URL(request.path, 'http://management.local').searchParams
+          const versions = await this.options.workshop.versions(
+            parts[4]!,
+            text(query.get('name'), 214),
+            query.has('expectedSource') ? text(query.get('expectedSource'), 2048) : undefined,
+          )
+          return ok({ versions })
+        }
         if (method === 'GET' && parts.length === 5 && parts[3] === 'registries') {
           await this.auth.authorize(actor)
           const refresh = new URL(request.path, 'http://management.local').searchParams.get('refresh') === '1'
@@ -1319,13 +1390,24 @@ export class ManagementService {
           })
         }
         if (method === 'POST' && parts.length === 4 && parts[3] === 'install') {
-          const allowed = ['registry', 'name', 'version', 'environmentId', 'expectedRevision', 'newEnvironmentName']
+          const allowed = [
+            'registry',
+            'name',
+            'version',
+            'environmentId',
+            'expectedRevision',
+            'newEnvironmentName',
+            'expectedSource',
+          ]
           if (Object.keys(input).some(key => !allowed.includes(key))) fail('INVALID_REQUEST')
           return this.installWorkshop(actor, request, {
             target: {
               registry: input.registry === undefined ? 'official' : text(input.registry, 64),
               name: text(input.name, 214),
               version: text(input.version, 256),
+              ...(input.expectedSource !== undefined && {
+                expectedSource: text(input.expectedSource, 2048),
+              }),
             },
             ...(input.environmentId !== undefined && { environmentId: text(input.environmentId, 80) }),
             ...(input.newEnvironmentName !== undefined && { newEnvironmentName: text(input.newEnvironmentName, 80) }),

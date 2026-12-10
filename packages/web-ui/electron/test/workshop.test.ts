@@ -232,7 +232,13 @@ test('checks the sources an environment locks and resolves at apply time', async
     },
   }
   const ok = host({ lock })
-  const workshop = new DesktopWorkshop({ directory: join(root, 'c'), host: ok.host, ...r, now: () => now })
+  const workshop = new DesktopWorkshop({
+    directory: join(root, 'c'),
+    host: ok.host,
+    ...r,
+    versions,
+    now: () => now,
+  })
   assert.deepEqual(
     await workshop.request({ action: 'install', name: '@demo/env', version: '1.0.0', environmentId: 'friends' }),
     { operationId: 'op' },
@@ -244,7 +250,13 @@ test('checks the sources an environment locks and resolves at apply time', async
     }),
     host({ prepared: [{ name: '@demo/pets', version: '1.0.0', resolved: npmResolved('@demo/pets', '1.0.0') }] }),
   ]) {
-    const client = new DesktopWorkshop({ directory: join(root, 'd'), host: bad.host, ...r, now: () => now })
+    const client = new DesktopWorkshop({
+      directory: join(root, 'd'),
+      host: bad.host,
+      ...r,
+      versions,
+      now: () => now,
+    })
     await assert.rejects(
       client.request({ action: 'install', name: '@demo/env', version: '1.0.0' }),
       /WORKSHOP_SOURCE_MISMATCH/,

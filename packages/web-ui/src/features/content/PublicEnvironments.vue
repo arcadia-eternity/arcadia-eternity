@@ -17,11 +17,14 @@ import type { ServerEnvironmentContent, ServerEnvironmentDescriptor } from '@arc
 import {
   listBrowserEnvironments,
   readBrowserInstallation,
+  browserDirectPackages,
   type BrowserEnvironmentMaterial,
 } from '@/services/browserWorkshopLibrary'
 import { readBuiltinWebEnvironment, readPreparedWebCatalog } from '@/services/preparedWebEnvironment'
 import type { EnvironmentLocation } from './environmentGroups'
 import { indexPackagePreviews, packagePreview } from './environmentPackagePreview'
+import EnvironmentReleaseUpdates, { type EnvironmentReleaseTarget } from './EnvironmentReleaseUpdates.vue'
+import { createWorkshopSource } from '../workshop/workshopSource'
 const props = defineProps<{ bundled?: boolean; installedOnly?: boolean; selection?: string | null }>()
 const emit = defineEmits<{
   select: [id: string]
@@ -84,6 +87,21 @@ const previewError = ref(false)
 const previews = computed(() => indexPackagePreviews(content.value))
 const packages = computed(
   () => selected.value?.packages.map(pkg => ({ ...pkg, preview: packagePreview(previews.value, pkg) })) ?? [],
+)
+const releaseTargets = computed<EnvironmentReleaseTarget[]>(() =>
+  environments.value.flatMap(row => {
+    const entry = row.entry
+    if (!row.installedRevision || !entry || 'material' in entry) return []
+    const packages = entry.environmentPackage ? [entry.environmentPackage] : browserDirectPackages(entry)
+    return packages.map(pkg => ({
+      id: entry.id,
+      name: entry.name,
+      packageName: pkg.name,
+      version: pkg.version,
+      revision: row.installedRevision!,
+      ...(pkg.resolved && { resolved: pkg.resolved }),
+    }))
+  }),
 )
 const material = shallowRef<BrowserEnvironmentMaterial>()
 watch(selected, async (environment, _, onCleanup) => {
@@ -203,6 +221,25 @@ async function refreshManually() {
   await refresh()
   if (props.bundled && !controller?.signal.aborted) await checkVersions()
 }
+async function applyEnvironmentUpdate(
+  target: EnvironmentReleaseTarget,
+  version: string,
+  registry: string,
+  expectedSource: string,
+) {
+  const result = await createWorkshopSource().install(
+    {
+      action: 'install',
+      registry,
+      name: target.packageName,
+      version,
+      expectedSource,
+    },
+    { id: target.id, name: target.name, revision: target.revision },
+  )
+  if (!('browserEnvironmentId' in result)) throw new Error('工坊未返回更新后的环境')
+  await refreshBrowser(result.browserEnvironmentId)
+}
 const contentUpdated = () => {
   if (props.bundled) void refresh(true)
 }
@@ -235,7 +272,13 @@ onBeforeUnmount(() => controller?.abort())
       >
         <template #status><ElTag v-if="selected?.isDefault" size="small">默认</ElTag></template>
         <template #toolbar
-          ><ElButton :disabled="busy" :loading="loading" :icon="Refresh" @click="refreshManually"
+          ><EnvironmentReleaseUpdates
+            v-if="releaseTargets.length"
+            :targets="releaseTargets"
+            :busy="busy || loading"
+            :apply="applyEnvironmentUpdate"
+            @busy="setBusy"
+          /><ElButton :disabled="busy" :loading="loading" :icon="Refresh" @click="refreshManually"
             >刷新</ElButton
           ></template
         >

@@ -27,7 +27,7 @@ export type UpdateInstallation = Pick<Ready, 'environmentId' | 'draftRevision'> 
 }
 
 export async function newestWorkshopUpdate(
-  workshop: WorkshopSource,
+  workshop: Pick<WorkshopSource, 'versions'>,
   registry: string,
   project: WorkshopProject,
   current: string,
