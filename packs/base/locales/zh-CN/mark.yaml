@@ -1635,6 +1635,9 @@ mark_lingweidasan:
 mark_siweikongjian:
   name: 四维空间
   description: 无法恢复
+mark_yingzhiren:
+  name: 影之刃
+  description: 主动换下后 影之刃<buff>连击次数增加1次</buff>
 mark_huanying:
   name: 幻影
   description: 抵挡非必杀伤害

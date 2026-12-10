@@ -155,8 +155,3 @@
     kind: marks
     id: mark_emblem_yongxu
   icon: mark:default-emblem
-- id: marks.mark_mingzhongtisheng_5_rounds
-  target:
-    kind: marks
-    id: mark_mingzhongtisheng_5_rounds
-  icon: mark:mark_mingzhongtisheng

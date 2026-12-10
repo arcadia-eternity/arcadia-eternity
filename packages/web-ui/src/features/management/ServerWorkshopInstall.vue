@@ -21,7 +21,10 @@ const error = ref('')
 const project = computed(() => index.value?.projects.find(item => item.id === projectId.value))
 const eligible = computed(() =>
   environments.value
-    .filter(env => !env.builtin && !bindings.value.some(binding => binding.environmentId === env.document.id))
+    .filter(
+      env =>
+        !env.builtin && !env.readOnly && !bindings.value.some(binding => binding.environmentId === env.document.id),
+    )
     .map(env => ({ id: env.document.id, name: env.document.name, revision: env.revision })),
 )
 const revoked = computed(

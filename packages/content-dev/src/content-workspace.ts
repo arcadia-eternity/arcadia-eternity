@@ -643,6 +643,8 @@ class ContentWorkspaceImplementation implements OwnedContentWorkspace {
       })
       if ((previous === null ? null : sha256Hex(previous)) !== input.expectedRevision)
         throw contentError('REVISION_CONFLICT')
+      if (previous !== null && (await isExternalEnvironment(this.root, document.id)))
+        throw contentError('ENVIRONMENT_READ_ONLY')
       if (previous !== null) assertBaseRetained(parseManifestDraft(previous).document, document)
       await regularDirectory(directory)
       await this.#archiveRemovedDeclarations(document.id)
@@ -663,6 +665,7 @@ class ContentWorkspaceImplementation implements OwnedContentWorkspace {
     return this.#exclusive(async () => {
       const current = await this.#draft(input.environmentId)
       if (current.revision !== input.expectedRevision) throw contentError('REVISION_CONFLICT')
+      if (await isExternalEnvironment(this.root, input.environmentId)) throw contentError('ENVIRONMENT_READ_ONLY')
       const references = await this.#references(input.environmentId)
       if (references.length) throw Object.assign(contentError('ENVIRONMENT_IN_USE'), { references })
       await rm(this.#directory(input.environmentId), { recursive: true })
@@ -803,6 +806,7 @@ class ContentWorkspaceImplementation implements OwnedContentWorkspace {
         }
       }
       const environmentManifest = this.#manifest(document, manifest)
+      environmentManifest.arcadiaExternalEnvironment = !!input.environmentPackage
       if (input.environmentPackage) {
         environmentManifest.name = input.environmentPackage.name
         environmentManifest.version = input.environmentPackage.version
@@ -920,6 +924,7 @@ class ContentWorkspaceImplementation implements OwnedContentWorkspace {
     return this.#exclusive(async () => {
       const references = await this.#references(id)
       if (references.length) throw Object.assign(contentError('ENVIRONMENT_IN_USE'), { references })
+      if (await isExternalEnvironment(this.root, id)) throw contentError('ENVIRONMENT_READ_ONLY')
       const directory = this.#directory(id)
       await rm(join(directory, 'node_modules'), { recursive: true, force: true })
       await rm(join(directory, '.arcadia-prepared.json'), { force: true })
@@ -1165,6 +1170,7 @@ class ContentWorkspaceImplementation implements OwnedContentWorkspace {
         return undefined
       })
       if ((previous?.revision ?? null) !== (input.expectedRevision ?? null)) throw contentError('REVISION_CONFLICT')
+      if (previous && (await isExternalEnvironment(this.root, document.id))) throw contentError('ENVIRONMENT_READ_ONLY')
       assertBaseRetained(previous?.document, document)
       const staging = join(this.root, 'staging', `import-${randomUUID()}`)
       await mkdir(staging)
@@ -1221,6 +1227,7 @@ class ContentWorkspaceImplementation implements OwnedContentWorkspace {
       return undefined
     })
     if ((current?.revision ?? null) !== receipt.expectedRevision) throw contentError('REVISION_CONFLICT')
+    if (current && (await isExternalEnvironment(this.root, environmentId))) throw contentError('ENVIRONMENT_READ_ONLY')
     const staging = join(this.root, 'staging', receipt.staging)
     const prepared = await readJson(join(staging, '.arcadia-prepared.json'))
     if (prepared.importId !== id || prepared.installationId !== environmentId)

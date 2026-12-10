@@ -7,6 +7,7 @@ import { readPreparedWebCatalog, readPreparedWebRuntime, resolveWebCatalog } fro
 import { readWebInstallation, readWebBase, usesWebInstallation } from './webInstallation'
 import {
   browserDirectPackages,
+  isExternalBrowserEnvironment,
   type BrowserEnvironmentInfo,
   type BrowserEnvironmentMaterial,
 } from './browserWorkshopLibrary'
@@ -17,7 +18,7 @@ const baseName = '@arcadia-eternity/data-pack-base'
 
 export function newerShippedRecipe(info: BrowserEnvironmentInfo, receipts: NonNullable<Release['packages']>) {
   const installed = info.environmentPackage
-  if (!installed || !semver.valid(installed.version)) return
+  if (!isExternalBrowserEnvironment(info) || !installed || !semver.valid(installed.version)) return
   const receipt = receipts.find(pkg => pkg.name === installed.name)
   if (
     !receipt ||
@@ -83,6 +84,7 @@ export async function shippedBrowserInstallations(shipped?: Release): Promise<In
           environmentVersion: catalog.environmentVersion,
           gameplayRevision: catalog.gameplayRevision,
           editRevision: nanoid(),
+          external: true,
           packages: catalog.packages ?? [],
           direct: [],
         },
@@ -135,6 +137,7 @@ export async function shippedBrowserInstallations(shipped?: Release): Promise<In
           environmentVersion: environmentVersion(revision, presentationRevision),
           gameplayRevision: revision,
           editRevision: nanoid(),
+          external: true,
           packages: [environmentPackage, ...(catalog.packages ?? [])],
           direct: [environmentPackage],
           environmentPackage,

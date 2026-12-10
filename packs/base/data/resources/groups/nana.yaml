@@ -37,8 +37,8 @@
   sha256: 882644c66fc8393f74058b9d5d3bdc0575480aa94d02d91519e6bf4053a1c04e
 - id: mark:mark_cigubingya
   kind: image
-  source: https://cdn.jsdelivr.net/gh/arcadia-eternity/seer2-resource@cbb11821d06a780a2d55fb12c6155bc8a7155a50/png/markImage/3465.png
-  sha256: 5503b4390a4e1c834422c6f4d44a09792b994faf383a17c0a64ec807be84583b
+  source: https://seer2-resource.yuuinih.com/png/markImage/3465.png
+  sha256: 121d57098efd5fb20f8e3b5e4c49df8205a3bacab9f1e6bdad0109c919ace2cc
 - id: mark:mark_binglingjing
   kind: image
   source: https://seer2-resource.yuuinih.com/png/markImage/3464.png

@@ -70,14 +70,3 @@
     - effect_emblem_extend_death_mark_until_battle_end
   tags:
     - emblem
-- id: mark_mingzhongtisheng_5_rounds
-  effect:
-    - effect_mark_increase_accuracy_stack
-  config:
-    duration: 5
-    persistent: false
-    stackable: true
-    stackStrategy: max
-    maxStacks: 100
-    keepOnSwitchOut: true
-    destroyable: true

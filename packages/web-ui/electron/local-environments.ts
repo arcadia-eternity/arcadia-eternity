@@ -91,6 +91,7 @@ interface LocalEnvironmentJob {
 interface ApplyOptions {
   expectedRevision: string | null
   copyFrom?: string
+  copyFromRevision?: string
   allowDownload?: boolean
   verifyGraph?: GraphCheck
   packageSources?: WorkshopPackageSources
@@ -129,6 +130,8 @@ type LocalEnvironmentRequest =
       integrity: string
       targetId: string
       newEnvironmentName?: string
+      copyFrom?: string
+      copyFromRevision?: string
       expectedRevision: string | null
     }
   | { action: 'import'; environmentId?: string; bundle: EnvironmentExport; allowDownload?: boolean }
@@ -627,7 +630,15 @@ export class LocalEnvironments {
   async #apply(
     workspace: ContentWorkspace,
     document: EnvironmentDocument,
-    { expectedRevision, copyFrom, allowDownload, verifyGraph, packageSources, environmentPackage }: ApplyOptions,
+    {
+      expectedRevision,
+      copyFrom,
+      copyFromRevision,
+      allowDownload,
+      verifyGraph,
+      packageSources,
+      environmentPackage,
+    }: ApplyOptions,
     signal: AbortSignal,
     onProgress: (event: OperationProgress) => void,
     recipeDirectory?: string,
@@ -643,6 +654,7 @@ export class LocalEnvironments {
       origin && expectedRevision === null ? await origin.workspace.acquire(origin.id, 'copy-environment') : undefined
     let lease
     try {
+      if (copyFromRevision !== undefined && seed?.draftRevision !== copyFromRevision) throw fail('REVISION_CONFLICT')
       let projectDirectory = seed?.directory ?? recipeDirectory ?? join(workspace.root, 'environments', environmentId)
       const baseName = '@arcadia-eternity/data-pack-base'
       const base = seed?.members?.find(member => member.name === baseName)
@@ -781,6 +793,7 @@ export class LocalEnvironments {
         return this.request({ action: 'apply', ...change, allowDownload: input.allowDownload })
       }
       case 'apply': {
+        if (input.environmentPackage) throw fail('INVALID_REQUEST')
         const document = structuredClone(input.document)
         return this.start('environment.apply', (signal, onProgress) =>
           this.#apply(workspace, document, input, signal, onProgress),
@@ -809,17 +822,19 @@ export class LocalEnvironments {
             const create = input.expectedRevision === null
             if (
               !/^[a-z0-9][a-z0-9_-]{0,79}$/.test(input.targetId) ||
-              (create && (!input.newEnvironmentName?.trim() || input.newEnvironmentName.length > 80))
+              (create && (!input.newEnvironmentName?.trim() || input.newEnvironmentName.length > 80)) ||
+              (input.copyFrom && (!create || typeof input.copyFromRevision !== 'string'))
             )
               throw fail('INVALID_REQUEST')
             const target = create ? undefined : await workspace.getDraft(input.targetId)
             if (!create && target?.revision !== input.expectedRevision) throw fail('REVISION_CONFLICT')
             const directory = join(workspace.root, 'staging', 'member-' + randomUUID())
-            const seed =
-              create && this.#builtin
-                ? await this.#builtin.workspace.acquire(this.#builtin.id, 'copy-environment')
-                : undefined
+            const originTarget = create && (input.copyFrom ? this.#source(workspace, input.copyFrom) : this.#builtin)
+            const seed = originTarget
+              ? await originTarget.workspace.acquire(originTarget.id, 'copy-environment')
+              : undefined
             try {
+              if (input.copyFrom && seed?.draftRevision !== input.copyFromRevision) throw fail('REVISION_CONFLICT')
               await mkdir(directory)
               const targetDirectory = create ? seed?.directory : join(workspace.root, 'environments', input.targetId)
               const { archive } = await this.library.copyMember(

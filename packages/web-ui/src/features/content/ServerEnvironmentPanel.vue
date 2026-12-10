@@ -48,7 +48,7 @@ const releaseTargets = computed<EnvironmentReleaseTarget[]>(() => {
     return []
   return controller.environments.value.flatMap(environment => {
     const pkg = environment.environmentPackage
-    if (!pkg || environment.builtin || environment.readOnly) return []
+    if (!pkg || environment.builtin) return []
     return [
       {
         id: environment.document.id,

@@ -398,11 +398,12 @@
     - effect_mark_heal_self_1_8_turnEnd
 - id: mark_mingzhongtisheng
   config:
-    duration: 1
-    persistent: true
-    maxStacks: 1
+    duration: -1
+    persistent: false
+    defaultStacks: 1
+    maxStacks: 100
     stackable: true
-    stackStrategy: extend
+    stackStrategy: replace
     destroyable: true
     keepOnSwitchOut: true
   effect:

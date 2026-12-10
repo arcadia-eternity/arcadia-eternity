@@ -176,19 +176,17 @@ test(
       await active.release()
       const customWorkspace = await local.ready()
       const beforeEdit = await customWorkspace.getDraft('with-helper')
-      await assert.rejects(
-        local.request({
-          action: 'apply',
-          expectedRevision: beforeEdit.revision,
-          document: { ...beforeEdit.document, name: 'Renamed after upgrade' },
-        }),
-        { code: 'ENVIRONMENT_READ_ONLY' },
-      )
+      const renamed = { ...beforeEdit.document, name: 'Renamed after upgrade' }
+      const change = await local.request({ action: 'apply', expectedRevision: beforeEdit.revision, document: renamed })
+      await finish(local, change.operationId)
       const edited = await customWorkspace.getInstallation('with-helper')
-      assert.equal(
-        JSON.parse(await readFile(join(edited.directory, 'node_modules', base, 'package.json'))).version,
-        '1.0.0',
-      )
+      assert.equal(edited.document.name, renamed.name)
+      assert.deepEqual(Object.keys(edited.document.packages).sort(), [base, 'helper'])
+      for (const name of [base, 'helper'])
+        assert.equal(
+          JSON.parse(await readFile(join(edited.directory, 'node_modules', name, 'package.json'))).version,
+          '1.0.0',
+        )
       await library.close()
       library = makeLibrary()
       rejectApproval = true

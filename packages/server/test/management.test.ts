@@ -649,6 +649,7 @@ describe('workshop installs through management', () => {
       await writeFile(path, JSON.stringify(current))
     }
     const recipe = { name: '@test/recipe', version: '1.0.0' }
+    let latestRecipe = recipe.version
     const listed = [...(options.unlisted ? [] : [{ name }]), { name: recipe.name, kind: 'environment' as const }]
     const revocations = options.revoked ? [{ name, version: locked.version, reason: 'malicious' }] : []
     const official = await createWorkshopFixture(options.community ? [] : listed, options.community ? [] : revocations)
@@ -668,7 +669,7 @@ describe('workshop installs through management', () => {
       mode: 'available',
       install: options.install,
       directory: state,
-      versions: async () => [{ version: recipe.version }],
+      versions: async () => [{ version: latestRecipe }],
       allowThirdPartyContent: options.thirdParty ?? true,
       officialSites: official.sites,
       registries: options.community ? parseHostRegistries([{ id: 'community', site: community.site }]) : [],
@@ -691,7 +692,17 @@ describe('workshop installs through management', () => {
       expect(started.response.status, JSON.stringify(started.body)).toBe(202)
       return completed(env.storage, started.body.id)
     }
-    return { env, base, name, version: locked.version, recipe, install, official, community }
+    return {
+      env,
+      base,
+      name,
+      version: locked.version,
+      recipe,
+      install,
+      official,
+      community,
+      publishRecipe: (version: string) => (latestRecipe = version),
+    }
   }
   const emptyDraft = (env: Awaited<ReturnType<typeof setup>>) =>
     env.workspace.saveDraft({
@@ -848,10 +859,37 @@ describe('workshop installs through management', () => {
   )
 
   it('creates an environment from a recipe and rejects a version range', async () => {
-    const { env, recipe, install, name } = await prepare()
+    const { env, recipe, install, name, publishRecipe } = await prepare()
     const result = await install({ name: recipe.name, version: recipe.version })
     expect(result.status, JSON.stringify(result.error)).toBe('succeeded')
     expect((await env.workspace.getInstallation('recipe-env')).members?.some(m => m.name === name)).toBe(true)
+    const draft = await env.workspace.getDraft('recipe-env')
+    const path = `/workspaces/${env.workspace.workspaceId}/environments`
+    expect((await env.request(path)).body.environments).toContainEqual(
+      expect.objectContaining({ document: draft.document, readOnly: true }),
+    )
+    const edit = await env.request(path + '/recipe-env/packages/add', 'POST', {
+      expectedRevision: draft.revision,
+      name,
+      version: '1.0.0',
+    })
+    expect(edit.response.status).toBe(409)
+    expect(await env.workspace.getDraft('recipe-env')).toEqual(draft)
+    publishRecipe('1.1.0')
+    const updated = await install({
+      name: recipe.name,
+      version: '1.1.0',
+      environmentId: 'recipe-env',
+      expectedRevision: draft.revision,
+    })
+    expect(updated.status, JSON.stringify(updated.error)).toBe('succeeded')
+    expect((await env.request(path)).body.environments).toContainEqual(
+      expect.objectContaining({
+        document: draft.document,
+        readOnly: true,
+        environmentPackage: expect.objectContaining({ name: recipe.name, version: '1.1.0' }),
+      }),
+    )
     const range = await install({ name: recipe.name, version: '^1.0.0', environmentId: 'other' })
     expect((range.error as { code?: string }).code).toBe('WORKSHOP_VERSION_INVALID')
   }, 60000)

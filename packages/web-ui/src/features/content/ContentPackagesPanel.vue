@@ -395,7 +395,8 @@ async function installSource(source: () => Promise<string | null>) {
     if (!id) return
     const pkg = (await libraryClient!.list()).packages.find(item => item.id === id && !item.error)
     if (!pkg) throw new Error('找不到已获取的内容包')
-    if ((await joinLocalPackage(target, pkg, !offline.value)) && !isRemoteContentActive()) await gameData.reload()
+    const joined = await joinLocalPackage(target, pkg, !offline.value)
+    if (joined.selected && !isRemoteContentActive()) await gameData.reload()
     if (disposed) return
     await refresh()
     adding.value = false
@@ -403,7 +404,7 @@ async function installSource(source: () => Promise<string | null>) {
     query.value = ''
     selectedId.value = id
     detailOpen.value = true
-    notice.value = `已加入本地客户端环境「${target.name}」`
+    notice.value = `已加入本地客户端环境「${joined.name}」`
   })
 }
 async function inspectFile() {
@@ -891,7 +892,9 @@ onBeforeUnmount(() => {
             type="primary"
             :loading="busy"
             :disabled="(!pendingJoin && !canInstall) || !installTarget"
-            >{{ installTarget?.revision === null ? '创建并加入' : '加入环境' }}</ElButton
+            >{{
+              installTarget?.copyOnJoin ? '复制并加入' : installTarget?.revision === null ? '创建并加入' : '加入环境'
+            }}</ElButton
           >
         </div>
       </form>

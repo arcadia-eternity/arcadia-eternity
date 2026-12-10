@@ -47,6 +47,32 @@ function round(battle: Battle, a?: string, b?: string) {
   executeTurnOperation(new TurnContext(battle), battle)
 }
 
+it('魂反 grants the shared accuracy mark for five rounds and keeps permanent applications permanent', () => {
+  const cast = 'skill_hunfan'
+  const id = 'mark_mingzhongtisheng'
+  const { battle, owner, use } = petBattle('pet_tanatuosi', [cast])
+  const pet = owner.activePet
+  const accuracy = pet.stat.accuracy
+  const event = new EffectContext(new TurnContext(battle), EffectTrigger.TurnStart, pet.skills[0])
+
+  use(cast)
+  expect(pet.marks.filter(mark => mark.baseId === id)).toHaveLength(1)
+  for (const remaining of [5, 4, 3, 2, 1]) {
+    expect(lingering(owner, id)).toMatchObject({ stack: 15, duration: remaining })
+    expect(pet.stat.accuracy).toBe(accuracy + 15)
+    waitTurn(battle)
+  }
+  expect(lingering(owner, id)).toBeUndefined()
+  expect(pet.stat.accuracy).toBe(accuracy)
+
+  addMark(new AddMarkContext(event, pet, officialMark(id), 10))
+  expect(lingering(owner, id)).toMatchObject({ stack: 10, duration: -1 })
+  expect(pet.stat.accuracy).toBe(accuracy + 10)
+  for (let turn = 0; turn < 6; turn++) waitTurn(battle)
+  expect(lingering(owner, id)).toMatchObject({ stack: 10, duration: -1 })
+  expect(pet.stat.accuracy).toBe(accuracy + 10)
+})
+
 it.each([
   [true, false],
   [true, true],

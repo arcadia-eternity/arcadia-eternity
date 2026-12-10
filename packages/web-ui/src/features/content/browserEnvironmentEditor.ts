@@ -10,6 +10,7 @@ import type {
 } from '@arcadia-eternity/protocol'
 import {
   browserDirectPackages,
+  isExternalBrowserEnvironment,
   renameBrowserEnvironment,
   saveBrowserEnvironment,
   type BrowserEnvironmentInfo,
@@ -37,7 +38,12 @@ export function browserEditorSnapshot(
     requires: {},
     rules: material?.declaration ?? material?.rules ?? { schemaVersion: 2 },
   }
-  const environment: ManagedEnvironment = { document, revision, builtin: false }
+  const environment: ManagedEnvironment = {
+    document,
+    revision,
+    builtin: false,
+    readOnly: isExternalBrowserEnvironment(entry),
+  }
   const installation: ManagedReadyEnvironmentInstallation = {
     installationId: entry.id,
     workspaceId: 'browser',
@@ -97,6 +103,8 @@ export async function saveBrowserWorkspaceDocument(
   const entry = source?.entry
   if (expectedRevision !== null && (!entry || id !== entry.id || expectedRevision !== source?.environment.revision))
     throw new Error('环境已更改，请刷新后重试。')
+  if (expectedRevision !== null && entry && isExternalBrowserEnvironment(entry))
+    throw new Error('环境为只读，请先复制环境')
   const samePackages = canonical(document.packages) === canonical(source?.environment.document.packages ?? {})
   const sameRules = source && canonical(document.rules) === canonical(source.environment.document.rules)
   if (expectedRevision !== null && samePackages && sameRules) {
@@ -148,6 +156,7 @@ export async function saveBrowserWorkspaceDocument(
     {
       id,
       name,
+      external: false,
       editRevision: nanoid(),
       packages,
       direct,

@@ -77,16 +77,18 @@ test('updates workspace environments from a newer website release without contac
       [id, trainingId],
     )
 
-  await page.getByRole('button', { name: '编辑', exact: true }).click()
+  await expect(page.getByText('只读', { exact: true })).toBeVisible()
+  await expect(page.getByRole('button', { name: '编辑', exact: true })).toHaveCount(0)
+  const [before, trainingBefore] = await read()
+  await page.getByRole('button', { name: '复制环境', exact: true }).click()
   const editor = page.getByRole('form', { name: '编辑环境' })
   await editor.getByLabel('名称', { exact: true }).fill('我的默认环境')
   await editor.getByRole('tab', { name: '基础规则' }).click()
   await editor.getByLabel('队伍最多数量').fill('2')
   await editor.getByRole('button', { name: '保存并应用' }).click()
   await expect(page.getByRole('heading', { name: '我的默认环境', exact: true })).toBeVisible()
-  const [before, trainingBefore] = await read()
+  expect((await read())[0]).toEqual(before)
   expect(before.info.environmentPackage.version).toBe(old)
-  expect(before.teamMax).toBe(2)
   for (const doc of shipped.release.environments) {
     const max = doc.id === shipped.release.defaultEnvironment ? 90 : 100
     doc.rules.mechanics.individualValues.max = max
@@ -97,24 +99,24 @@ test('updates workspace environments from a newer website release without contac
   const [updated, training] = await read()
   expect(updated.info).toMatchObject({
     id,
-    name: '我的默认环境',
+    name: before.info.name,
     previousEnvironmentVersions: [before.info.environmentVersion],
   })
-  expect(updated.max).toBe(before.max)
-  expect(updated.teamMax).toBe(2)
+  expect(updated.max).toBe(90)
+  expect(updated.teamMax).toBe(before.teamMax)
   expect(training.info.environmentPackage.version).toBe(next)
   expect(training.info.id).toBe(trainingId)
   expect(training.max).toBe(100)
   expect(training.info.environmentVersion).not.toBe(trainingBefore.info.environmentVersion)
 
-  await directory.getByRole('button', { name: /120 资质/ }).click()
+  await directory.getByRole('button', { name: /我的默认环境/ }).click()
   await page.getByRole('button', { name: '删除环境' }).click()
   await page.getByRole('button', { name: '确认删除环境' }).click()
-  await expect(directory.getByRole('button', { name: /120 资质/ })).toHaveCount(0)
+  await expect(directory.getByRole('button', { name: /我的默认环境/ })).toHaveCount(0)
   await page.unroute('**/official-content/release.json')
   await page.reload()
-  await expect(directory.getByRole('button', { name: /我的默认环境/ })).toBeVisible()
-  expect(await read()).toEqual([updated])
+  await expect(directory.getByRole('button', { name: /默认环境/ })).toBeVisible()
+  expect(await read()).toEqual([updated, training])
   expect(npmRequests).toEqual([])
 })
 
@@ -124,6 +126,8 @@ test('updates the shipped default through both workspace and workshop while pres
   test.setTimeout(180_000)
   const baseName = '@arcadia-eternity/data-pack-base'
   const recipeName = '@arcadia-eternity/environment-default'
+  const addonName = '@demo/bonus'
+  const addonVersion = '1.0.0'
   const id = 'workshop:builtin-server'
   const registry = 'https://registry.npmjs.org/'
   const { version: old } = await (await page.request.get('/official-content/release.json')).json()
@@ -157,7 +161,11 @@ test('updates the shipped default through both workspace and workshop while pres
           spec: 2,
           registry: 'official',
           generatedAt: new Date().toISOString(),
-          projects: [project(baseName, 'package', '基础内容包'), project(recipeName, 'environment', '默认环境')],
+          projects: [
+            project(baseName, 'package', '基础内容包'),
+            project(recipeName, 'environment', '默认环境'),
+            { ...project(addonName, 'package', '社区内容'), official: false },
+          ],
           revocations: [],
         },
       }),
@@ -181,14 +189,33 @@ test('updates the shipped default through both workspace and workshop while pres
     [baseName + '/' + next, baseArchive],
     [recipeName + '/' + next, await recipe(next, 90)],
     [recipeName + '/' + newer, await recipe(newer, 100)],
+    [
+      addonName + '/' + addonVersion,
+      await packageArchive(
+        {
+          name: addonName,
+          version: addonVersion,
+          arcadia: { formatVersion: 1, projectId: 'bonus', namespace: 'bonus', content: 'content.json' },
+        },
+        { 'content.json': Buffer.from('{}') },
+      ),
+    ],
   ])
   let latest = next
   await page.route(registry + '**', route => {
     const path = decodeURIComponent(route.request().url().slice(registry.length))
-    if (path === recipeName || path === baseName) {
-      const version = path === recipeName ? latest : next
+    if ([recipeName, baseName, addonName].includes(path)) {
+      const version = path === recipeName ? latest : path === baseName ? next : addonVersion
+      const archive = archives.get(path + '/' + version)!
+      const tarball = `${registry}${path}/-/${path.split('/').at(-1)}-${version}.tgz`
       return route.fulfill({
-        json: { name: path, versions: { [version]: { engines: { arcadia: '*' } } }, 'dist-tags': { latest: version } },
+        json: {
+          name: path,
+          versions: {
+            [version]: { name: path, version, engines: { arcadia: '*' }, dist: { tarball, integrity: sri(archive) } },
+          },
+          'dist-tags': { latest: version },
+        },
       })
     }
     for (const [key, archive] of archives) {
@@ -239,12 +266,30 @@ test('updates the shipped default through both workspace and workshop while pres
   await page.goto('/environments')
   await expect(directory.getByRole('button', { name: /默认环境.*此浏览器/ })).toHaveCount(1)
   expect((await readInstallation()).info.environmentPackage.version).toBe(newer)
-  await page.getByRole('button', { name: '删除环境' }).click()
-  await page.getByRole('button', { name: '确认删除环境' }).click()
-  await expect(directory.getByRole('button', { name: /默认环境/ })).toHaveCount(0)
+  await expect(page.getByRole('button', { name: '删除环境' })).toHaveCount(0)
   await page.reload()
   await expect(directory.getByRole('button', { name: /120 资质/ })).toBeVisible()
-  await expect(directory.getByRole('button', { name: /默认环境/ })).toHaveCount(0)
+  await expect(directory.getByRole('button', { name: /默认环境/ })).toHaveCount(1)
+
+  const original = await readInstallation()
+  await page.goto('/workshop?package=' + encodeURIComponent(addonName))
+  await page.getByRole('combobox', { name: '目标环境' }).selectOption(id)
+  await page.getByRole('button', { name: '复制并加入' }).click()
+  const joined = page.getByText(`社区内容 已加入此浏览器环境「${original.info.name} 副本」`, { exact: true })
+  const installError = page.getByRole('region', { name: '安装' }).getByRole('alert')
+  await expect(joined.or(installError)).toBeVisible({ timeout: 90_000 })
+  if (await installError.count()) throw new Error(await installError.innerText())
+  const copy = await page.evaluate(async baseId => {
+    const path = '/src/services/browserWorkshopLibrary.ts'
+    const library = await import(path)
+    return (await library.listBrowserEnvironments()).find((row: { id: string }) => row.id.startsWith(baseId + '-copy-'))
+  }, id)
+  expect(copy).toMatchObject({
+    external: false,
+    direct: expect.arrayContaining([expect.objectContaining({ name: addonName, version: addonVersion })]),
+  })
+  expect((await readInstallation(copy.id)).max).toBe(original.max)
+  expect(await readInstallation()).toEqual(original)
 })
 
 test('installs an npm environment atomically, then plays it after reload without the registry', async ({
@@ -475,9 +520,11 @@ test('installs an npm environment atomically, then plays it after reload without
   await checkedJoin('创建并加入', '基础内容 已加入此浏览器环境「练习」')
   expect(await installed()).toHaveLength(2)
   await select.selectOption(recipe.id)
-  await checkedJoin('加入环境', '基础内容 已加入此浏览器环境「' + recipe.name + '」')
-  const edited = (await installed()).find((row: { id: string }) => row.id === recipe.id)
-  expect(edited.editRevision).not.toBe(recipe.editRevision)
+  await checkedJoin('复制并加入', '基础内容 已加入此浏览器环境「' + recipe.name + ' 副本」')
+  expect((await installed()).find((row: { id: string }) => row.id === recipe.id)).toEqual(recipe)
+  const edited = (await installed()).find((row: { name: string }) => row.name === recipe.name + ' 副本')
+  expect(edited.id).not.toBe(recipe.id)
+  expect(edited.external).toBe(false)
   expect(edited.direct.map((pkg: { name: string }) => pkg.name)).toEqual([name, base])
   expect(edited.gameplayRevision).toBe(recipe.gameplayRevision)
   await expect(
@@ -490,7 +537,7 @@ test('installs an npm environment atomically, then plays it after reload without
       },
       { id: recipe.id, revision: recipe.editRevision },
     ),
-  ).rejects.toThrow('环境已更改')
+  ).rejects.toThrow('环境为只读')
   await battle.click()
   await page.waitForURL(/local-battle\?environment=/)
   expect(await page.evaluate(() => window.crossOriginIsolated)).toBe(false)
@@ -499,7 +546,7 @@ test('installs an npm environment atomically, then plays it after reload without
   await page.getByRole('button', { name: '开始本地对战', exact: true }).click()
   await expect(page.getByRole('button', { name: /^气力 ·/ })).toBeEnabled({ timeout: 30_000 })
   const environments = await installed()
-  expect(environments).toHaveLength(2)
+  expect(environments).toHaveLength(3)
   expect(environments.find((row: { id: string }) => row.id === recipe.id).packages).toEqual(
     expect.arrayContaining([
       expect.objectContaining({ name: 'helper', version: '1.0.0' }),
@@ -527,7 +574,7 @@ test('installs an npm environment atomically, then plays it after reload without
   await editor.getByRole('textbox', { name: '工坊发行版本' }).fill(version)
   await editor.getByRole('button', { name: '保存并应用' }).click()
   await expect(detail).toContainText('consumer', { timeout: 190_000 })
-  const reinstalled = (await installed()).find((row: { id: string }) => row.id === recipe.id)
+  const reinstalled = (await installed()).find((row: { id: string }) => row.id === edited.id)
   expect(reinstalled.direct.map((pkg: { name: string }) => pkg.name)).toEqual([name])
   offerUpdate = true
   await detail.getByRole('button', { name: '检查环境版本' }).click({ timeout: 15_000 })
@@ -538,7 +585,8 @@ test('installs an npm environment atomically, then plays it after reload without
   await expect(updates).toBeHidden()
   const updated = (await installed()).find((row: { id: string }) => row.id === recipe.id)
   expect(updated.direct).toEqual([expect.objectContaining({ name, version: nextVersion })])
-  expect(updated.name).toBe(reinstalled.name)
+  expect(updated.name).toBe(recipe.name)
+  expect((await installed()).find((row: { id: string }) => row.id === edited.id)).toEqual(reinstalled)
 
   await detail.getByRole('button', { name: '新建环境' }).click()
   await editor.getByLabel('名称', { exact: true }).fill('独立杯赛')
@@ -656,7 +704,8 @@ test('creates and copies environments from the browser workspace without visitin
   await page.goto('/environments')
   const detail = page.getByRole('article', { name: '浏览器环境详情' })
   const editor = detail.getByRole('form', { name: '编辑环境' })
-  await expect(detail.getByRole('button', { name: '编辑', exact: true })).toBeVisible()
+  await expect(detail.getByText('只读', { exact: true })).toBeVisible()
+  await expect(detail.getByRole('button', { name: '编辑', exact: true })).toHaveCount(0)
   const shippedName = await detail.getByRole('heading', { level: 3 }).innerText()
   const shippedVersion = await detail.locator('.fingerprint-value code').textContent()
   await detail.getByRole('button', { name: '复制环境' }).click()
@@ -665,6 +714,7 @@ test('creates and copies environments from the browser workspace without visitin
   await editor.getByRole('button', { name: '保存并应用' }).click()
   await expect(detail.getByRole('heading', { name: '内置环境副本' })).toBeVisible()
   await expect(detail.locator('.fingerprint-value code')).toHaveText(shippedVersion!)
+  await expect(detail.getByRole('button', { name: '编辑', exact: true })).toBeEnabled()
 
   await detail.getByRole('button', { name: '新建环境' }).click()
   await editor.getByLabel('名称', { exact: true }).fill('我的双人环境')
