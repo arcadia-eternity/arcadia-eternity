@@ -296,6 +296,23 @@ describe('shared IPC/HTTP command contract', () => {
     expect(fetchImpl.mock.calls[1]![1]?.headers).not.toHaveProperty('X-CSRF-Token')
   })
 
+  it('keeps a renewed CSRF token when an older request returns 401', async () => {
+    let complete!: (result: Response) => void
+    const oldRequest = new Promise<Response>(resolve => {
+      complete = resolve
+    })
+    const fetchImpl = vi.fn(async (_url: RequestInfo | URL, _init?: RequestInit) => response({}))
+    fetchImpl.mockReturnValueOnce(oldRequest)
+    const api = createHttpManagementClient(httpContext(), fetchImpl)
+    api.setCsrfToken('old')
+    const failure = expect(api.request('GET', '/operations')).rejects.toMatchObject({ status: 401 })
+    api.setCsrfToken('renewed')
+    complete(response({ code: 'MANAGEMENT_UNAUTHENTICATED' }, 401))
+    await failure
+    await api.request('POST', '/servers/a/drain')
+    expect(fetchImpl.mock.calls[1]![1]?.headers).toHaveProperty('X-CSRF-Token', 'renewed')
+  })
+
   it('keeps HTTP CSRF state separate for each management target', async () => {
     const fetchImpl = vi.fn(async (_url: RequestInfo | URL, _init?: RequestInit) => response({ ok: true }))
     const a = createHttpManagementClient(httpContext(), fetchImpl)

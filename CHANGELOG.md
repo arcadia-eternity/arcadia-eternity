@@ -1,5 +1,13 @@
 # Changelog
 
+## [6.19.1](https://github.com/arcadia-eternity/arcadia-eternity/compare/arcadia-eternity-v6.19.0...arcadia-eternity-v6.19.1) (2026-12-10)
+
+
+### 🐛 Bug Fixes
+
+* load bundled environment manifests from the desktop runtime ([2103759](https://github.com/arcadia-eternity/arcadia-eternity/commit/21037594d53194678cfc31fae5403c66be9a082a))
+* preserve management state during session recovery ([5430820](https://github.com/arcadia-eternity/arcadia-eternity/commit/5430820e74102a6af97a3c5c7fb131b0795dfa21))
+
 ## [6.19.0](https://github.com/arcadia-eternity/arcadia-eternity/compare/arcadia-eternity-v6.18.0...arcadia-eternity-v6.19.0) (2026-12-10)
 
 
