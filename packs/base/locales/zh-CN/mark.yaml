@@ -1640,7 +1640,7 @@ mark_huanying:
   description: 抵挡非必杀伤害
 mark_huanyingshouge:
   name: 幻影收割
-  description: 使<skill>skill_huanyingshouge</skill>每层增加40点威力 最多120点
+  description: 使幻影收割每层增加<damage>40点威力</damage> 最多120点
 mark_kele:
   name: 可乐
   description: 使自己下一次攻击时能够<heal>恢复造成伤害50%的体力</heal>

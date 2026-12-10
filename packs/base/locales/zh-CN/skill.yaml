@@ -6793,16 +6793,16 @@ skill_yueseyinji:
   description: 使自身获得<mark>mark_yueseyinji</mark>
 skill_guangzhizuji:
   name: 光之足迹
-  description: 具有<mark>mark_yueseyinji</mark>时增加<power>45点威力</power>
+  description: 具有<mark>mark_yueseyinji</mark>时增加<damage>45点威力</damage>
 skill_guangzhiyinxiang:
   name: 光之印象
-  description: <priority>后制-1</priority> 后出手时造成伤害不低于对手
+  description: <debuff>后制-1</debuff> 后出手时造成伤害不低于对手
 skill_guangyingmoshu:
   name: 光影魔术
   description: 转移自身不良
 skill_shunguangyaoban:
   name: 瞬光耀斑
-  description: 先出手时增加<power>40点威力</power>
+  description: 先出手时增加<damage>40点威力</damage>
 skill_jiguangshanying:
   name: 极光闪影
   description: <buff>强化自身速度1级</buff>
@@ -6814,7 +6814,7 @@ skill_yonghengjinian:
   description: 恢复造成伤害的体力
 skill_guangshunbo:
   name: 光瞬波
-  description: <priority>先制+2</priority>
+  description: <buff>先制+2</buff>
 skill_shiguangyongheng:
   name: 时光永恒
   description: <guaranteedHit>必中</guaranteedHit> 5%使对手<mark>mark_tanhuan</mark>

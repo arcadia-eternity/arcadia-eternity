@@ -444,7 +444,7 @@ mark_emblem_zhuipo:
   description: 首发出场时获得<mark>mark_zhuiji</mark>
 mark_emblem_xingrun:
   name: 星润
-  description: 减少<rage>5点</rage><skill>skill_xingrunshu</skill>的怒气消耗
+  description: 减少<rage>5点</rage>星润术的怒气消耗
 mark_emblem_yongxu:
   name: 永续
   description: 使<mark>mark_sishenbiaoji</mark>永续
