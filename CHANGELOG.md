@@ -1,5 +1,12 @@
 # Changelog
 
+## [6.19.0](https://github.com/arcadia-eternity/arcadia-eternity/compare/arcadia-eternity-v6.18.0...arcadia-eternity-v6.19.0) (2026-12-10)
+
+
+### ✨ Features
+
+* migrate shipped web environments to the browser workspace ([9f7dbb0](https://github.com/arcadia-eternity/arcadia-eternity/commit/9f7dbb0d8ce63af8f159f84e076f3f925510c751))
+
 ## [6.18.0](https://github.com/arcadia-eternity/arcadia-eternity/compare/arcadia-eternity-v6.17.0...arcadia-eternity-v6.18.0) (2026-12-10)
 
 
