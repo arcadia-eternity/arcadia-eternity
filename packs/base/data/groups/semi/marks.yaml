@@ -1,0 +1,70 @@
+# yaml-language-server: $schema=../../../../../packages/schema/schema/mark.schema.json
+- id: mark_niuqu
+  effect:
+    - effect_mark_disable_next_status_skill
+  config:
+    persistent: false
+    maxStacks: 1
+    stackable: true
+    stackStrategy: none
+    destroyable: true
+    keepOnSwitchOut: false
+    duration: -1
+- id: mark_fanxingliaoluan
+  effect:
+    - effect_mark_reduce_next_incoming_attack_damage_35_percent
+  config:
+    persistent: true
+    maxStacks: 1
+    stackable: true
+    stackStrategy: refresh
+    destroyable: true
+    keepOnSwitchOut: false
+- id: mark_mohuankongjian
+  effect:
+    - effect_mark_double_non_climax_attack_power
+  config:
+    persistent: false
+    maxStacks: 1
+    stackable: true
+    stackStrategy: refresh
+    destroyable: true
+    keepOnSwitchOut: false
+    duration: 5
+    durationClock:
+      kind: globalRound
+- id: mark_mohuan
+  effect:
+    - effect_mark_amplify_outgoing_attack_by_stack_percent_in_counting_round
+  config:
+    persistent: false
+    maxStacks: 25
+    stackable: true
+    stackStrategy: refresh
+    destroyable: true
+    keepOnSwitchOut: false
+    duration: 1
+    durationClock:
+      kind: globalRound
+- id: mark_ability_sinian
+  config:
+    persistent: true
+    stackable: false
+    stackStrategy: extend
+    destroyable: false
+    keepOnSwitchOut: true
+  tags:
+    - ability
+  effect:
+    - effect_ability_raise_def_1_stage_40_percent_if_damage_below_100
+- id: mark_emblem_mohuan
+  config:
+    persistent: true
+    stackable: false
+    stackStrategy: extend
+    destroyable: true
+    keepOnSwitchOut: true
+  tags:
+    - emblem
+  effect:
+    - effect_emblem_add_mark_self_mohuan_next_round_if_damage_over_100

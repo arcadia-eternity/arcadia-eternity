@@ -199,7 +199,7 @@ function normalizeDefinition(input: unknown): BehaviorDefinition {
 export function normalizeBehaviorDefinitions(input: unknown): readonly BehaviorDefinition[] {
   try {
     checkSize(input)
-    if (!Array.isArray(input) || input.length > 256) throw new Error('Expected at most 256 behavior definitions')
+    if (!Array.isArray(input)) throw new Error('Expected an array of behavior definitions')
     const seen = new Set<string>()
     return freezeContent(
       input.map(raw => {

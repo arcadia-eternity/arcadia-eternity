@@ -1,0 +1,140 @@
+# yaml-language-server: $schema=../../../../../packages/schema/schema/skill.schema.json
+- id: skill_chongjia
+  element: Bug
+  category: Status
+  power: 0
+  rage: 10
+  accuracy: 100
+  target: self
+  effect:
+    - effect_skill_raise_def_1_stage
+- id: skill_xingban
+  element: Bug
+  category: Status
+  power: 0
+  rage: 10
+  accuracy: 100
+  target: self
+  effect:
+    - effect_skill_add_mark_self_xingban
+- id: skill_xingyaosiche
+  element: Bug
+  category: Physical
+  power: 65
+  rage: 15
+  accuracy: 95
+  target: opponent
+  effect:
+    - effect_skill_add_power_40_if_owner_has_xingban
+- id: skill_xingyaodue
+  element: Bug
+  category: Special
+  power: 75
+  rage: 15
+  accuracy: 95
+  target: opponent
+  effect:
+    - effect_skill_poison_target_at_2_xingban
+- id: skill_xingyaoshanguang
+  element: Bug
+  category: Status
+  power: 0
+  rage: 20
+  accuracy: 95
+  target: self
+  effect:
+    - effect_skill_add_mark_self_xingyaoshanguang
+- id: skill_xingyaotuci
+  element: Bug
+  category: Physical
+  power: 90
+  rage: 20
+  accuracy: 95
+  target: opponent
+  effect:
+    - effect_skill_heal_quarter_damage_at_4_xingban
+- id: skill_xingyaolaixi
+  element: Bug
+  category: Special
+  power: 85
+  rage: 20
+  accuracy: 95
+  target: opponent
+  effect:
+    - effect_skill_add_mark_self_xingyaolaixi_at_5_xingban
+- id: skill_xingyaoyueji
+  element: Bug
+  category: Physical
+  power: 115
+  rage: 25
+  accuracy: 95
+  target: opponent
+  effect:
+    - effect_skill_guarantee_hit_at_6_xingban
+- id: skill_qixinglianzhu
+  element: Bug
+  category: Physical
+  power: 95
+  rage: 20
+  accuracy: 95
+  target: opponent
+  effect:
+    - effect_skill_add_quarter_owner_defense_damage_at_7_xingban
+- id: skill_chongmian
+  element: Bug
+  category: Physical
+  power: 100
+  rage: 20
+  accuracy: 95
+  target: opponent
+  effect:
+    - effect_skill_add_mark_mianyiyichang
+- id: skill_xingguanglieposhan
+  element: Bug
+  category: Climax
+  power: 165
+  rage: 100
+  accuracy: 100
+  target: opponent
+  sureHit: true
+  effect:
+    - effect_skill_reduce_opponent_def_1_stage_10_percent
+- id: skill_xingnian
+  element: Bug
+  category: Status
+  power: 0
+  rage: 20
+  accuracy: 100
+  target: opponent
+  effect:
+    - effect_skill_reduce_opponent_atk_1_stage
+    - effect_skill_reduce_target_spa_1_stage_if_owner_has_xingban
+- id: skill_yaonian
+  element: Bug
+  category: Status
+  power: 0
+  rage: 20
+  accuracy: 100
+  target: opponent
+  effect:
+    - effect_skill_reduce_opponent_def_1_stage
+    - effect_skill_reduce_target_spd_1_stage_if_owner_has_xingban
+- id: skill_zaishengfusu
+  element: Bug
+  category: Status
+  power: 0
+  rage: 20
+  accuracy: 100
+  target: self
+  effect:
+    - effect_skill_add_mark_self_zaishengfusu
+- id: skill_xingshan
+  element: Bug
+  category: Status
+  power: 0
+  rage: 20
+  accuracy: 100
+  target: self
+  priority: 1
+  effect:
+    - effect_skill_add_mark_shanbi

@@ -418,3 +418,81 @@ mark_ability_qianzhi:
 mark_ability_shuangming:
   name: 双冥
   description: 自己将学习力分配到物攻的同时也会使特攻获得同样多的学习力
+mark_ability_xiuqiu:
+  name: 绣球
+  description: 攻击技能10%<debuff>弱化对手双防中的1级</debuff>
+mark_ability_dianji:
+  name: 电极
+  description: 双方电极不同时恢复自身<rage>5点怒气</rage> 相同时自身造成伤害增加<damage>10%</damage>
+mark_ability_jire:
+  name: 极热
+  description: 使用属性技能时有50%使对手<mark>mark_shaoshang</mark>
+mark_ability_huanhua:
+  name: 幻化
+  description: 特攻技能暴击率增加25%
+mark_ability_duya:
+  name: 毒牙
+  description: 对手具有<mark>mark_duya</mark>时自身攻击技能威力增加<damage>5点</damage>
+mark_ability_weishe:
+  name: 威慑
+  description: 怒气＜对手时造成伤害增加<damage>10%</damage>
+mark_ability_yushui:
+  name: 雨水
+  description: <mark>mark_global_yutian</mark>时受到伤害减少<damage>10%</damage>
+mark_ability_mala:
+  name: 麻辣
+  description: 具有<mark>mark_mala</mark>时击败对手<heal>恢复自身55点体力</heal>
+mark_ability_shaqi:
+  name: 杀气
+  description: 具有<mark>mark_zhuiji</mark>时每次攻击命中使自身获得1层<mark>mark_shaqi</mark>
+mark_ability_riyue:
+  name: 日月
+  description: 首次出场获得<mark>mark_rishi</mark> 造成伤害＜对手时变为<mark>mark_yueshi</mark> ＞对手时变为<mark>mark_rishi</mark>
+mark_ability_lianzhan:
+  name: 连斩
+  description: 击败对手时不消耗<mark>mark_shunbu</mark>
+mark_ability_shabao:
+  name: 沙暴
+  description: 上场自带<mark>mark_shabao</mark>
+mark_ability_mingshi:
+  name: 冥噬
+  description: 击败对手时恢复自身最大体力的17%
+mark_ability_buji:
+  name: 补给
+  description: <mark>mark_global_yutian</mark>时每回合<heal>恢复30点体力</heal>
+mark_ability_nujie:
+  name: 怒劫
+  description: 怒气＞30点时造成伤害增加<damage>5%</damage>
+mark_ability_lieyan:
+  name: 烈焰
+  description: 火系技能伤害增加5%
+mark_ability_xingnian:
+  name: 星念
+  description: <mark>mark_xingban</mark>达到7颗时<heal>恢复自身最大体力的25%</heal>
+mark_ability_shengfang:
+  name: 盛放
+  description: <mark>mark_global_qingtian</mark>时对微弱系造成伤害增加<damage>10%</damage>
+mark_ability_jinian:
+  name: 纪念
+  description: 被击败使下只上场精灵获得<mark>mark_jinian</mark>
+mark_ability_sinian:
+  name: 思念
+  description: 造成伤害＜100点时40%<buff>强化自身物防1级</buff>
+mark_ability_yanhuo_huoxizengshang:
+  name: 烟火
+  description: 火系技能伤害增加10%
+mark_ability_nuwei:
+  name: 怒维
+  description: 恢复维度技能维度数2倍的<rage>怒气</rage>
+mark_ability_youhun:
+  name: 幽魂
+  description: 受到必杀时恢复<rage>20点怒气</rage>
+mark_ability_yuling:
+  name: 雨灵
+  description: 环境变为<mark>mark_global_yutian</mark>时<heal>恢复自身最大体力的25%</heal>
+mark_ability_wudun:
+  name: 物盾
+  description: <mark>mark_daocao</mark>＞5根时自身受到物攻伤害减少<damage>20%</damage>
+mark_ability_mingnu:
+  name: 冥怒
+  description: 击败对手时恢复自身30点怒气

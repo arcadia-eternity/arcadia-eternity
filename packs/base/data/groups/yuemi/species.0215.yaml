@@ -1,0 +1,118 @@
+# yaml-language-server: $schema=../../../../../packages/schema/schema/species.schema.json
+- id: pet_yuemi
+  num: 420
+  element: Light
+  baseStats:
+    hp: 90
+    atk: 115
+    spa: 134
+    def: 117
+    spd: 118
+    spe: 121
+  genderRatio:
+    - 5
+    - 5
+  heightRange:
+    - 15
+    - 20
+  weightRange:
+    - 12
+    - 16
+  learnable_skills:
+    - skill_id: skill_chongzhuang
+      level: 1
+      hidden: false
+    - skill_id: skill_fuchong
+      level: 5
+      hidden: false
+    - skill_id: skill_guangqi
+      level: 10
+      hidden: false
+    - skill_id: skill_yueseyinji
+      level: 14
+      hidden: false
+    - skill_id: skill_guangzhizuji
+      level: 19
+      hidden: false
+    - skill_id: skill_guangzhiyinxiang
+      level: 24
+      hidden: false
+  ability:
+    - mark_ability_jinian
+  emblem:
+    - mark_emblem_yinhen
+- id: pet_yuemiya
+  num: 421
+  element: Light
+  baseStats:
+    hp: 180
+    atk: 160
+    spa: 184
+    def: 162
+    spd: 163
+    spe: 166
+  genderRatio:
+    - 5
+    - 5
+  heightRange:
+    - 50
+    - 55
+  weightRange:
+    - 47
+    - 52
+  learnable_skills:
+    - skill_id: skill_chongzhuang
+      level: 1
+      hidden: false
+    - skill_id: skill_fuchong
+      level: 5
+      hidden: false
+    - skill_id: skill_guangqi
+      level: 10
+      hidden: false
+    - skill_id: skill_yueseyinji
+      level: 14
+      hidden: false
+    - skill_id: skill_guangzhizuji
+      level: 19
+      hidden: false
+    - skill_id: skill_guangzhiyinxiang
+      level: 24
+      hidden: false
+    - skill_id: skill_guangyingmoshu
+      level: 29
+      hidden: false
+    - skill_id: skill_shunguangyaoban
+      level: 34
+      hidden: false
+    - skill_id: skill_jiguangshanying
+      level: 39
+      hidden: false
+    - skill_id: skill_guangbochong
+      level: 44
+      hidden: false
+    - skill_id: skill_yonghengjinian
+      level: 49
+      hidden: false
+    - skill_id: skill_guangshunbo
+      level: 54
+      hidden: false
+    - skill_id: skill_shiguangyongheng
+      level: 60
+      hidden: false
+    - skill_id: skill_shiguangchendian
+      level: 60
+      hidden: true
+    - skill_id: skill_yinjiguangbo
+      level: 60
+      hidden: true
+    - skill_id: skill_shiguangfeishi
+      level: 60
+      hidden: true
+    - skill_id: skill_niguang
+      level: 60
+      hidden: true
+  ability:
+    - mark_ability_jinian
+  emblem:
+    - mark_emblem_yinhen

@@ -1,0 +1,141 @@
+- id: skill_yinghuabianzhi
+  element: Grass
+  category: Status
+  target: self
+  power: 0
+  rage: 10
+  accuracy: 100
+  effect:
+    - effect_skill_raise_spa_1_stage
+- id: skill_yikundaocao
+  element: Grass
+  category: Special
+  target: opponent
+  power: 75
+  rage: 15
+  accuracy: 95
+  effect:
+    - effect_skill_gain_10_straw
+- id: skill_jiancidaocao
+  element: Grass
+  category: Special
+  target: opponent
+  power: 75
+  rage: 15
+  accuracy: 95
+  effect:
+    - effect_skill_add_10_fixed_damage_per_straw
+    - effect_skill_gain_1_straw
+- id: skill_gaoweidaocao
+  element: Grass
+  category: Special
+  target: opponent
+  power: 75
+  rage: 20
+  accuracy: 95
+  effect:
+    - effect_skill_add_5_power_per_missing_straw
+- id: skill_gudandaocao
+  element: Grass
+  category: Special
+  target: opponent
+  power: 70
+  rage: 20
+  accuracy: 95
+  effect:
+    - effect_skill_sure_crit_if_no_straw
+    - effect_skill_gain_6_straw_if_empty
+- id: skill_wuzhuangbianzhi
+  element: Grass
+  category: Status
+  target: self
+  power: 0
+  rage: 20
+  accuracy: 100
+  effect:
+    - effect_skill_raise_def_and_spd_1_stage
+    - effect_skill_gain_1_straw
+- id: skill_daoci
+  element: Grass
+  category: Physical
+  target: opponent
+  power: 95
+  rage: 20
+  accuracy: 95
+  effect:
+    - effect_skill_inflict_50_bleeding_if_straw_above_5
+- id: skill_zhimingjianci
+  element: Grass
+  category: Special
+  target: opponent
+  power: 100
+  rage: 25
+  accuracy: 100
+  sureHit: true
+- id: skill_xuanfengci
+  element: Grass
+  category: Physical
+  target: opponent
+  power: 55
+  rage: 20
+  accuracy: 95
+  priority: 1
+  effect:
+    - effect_skill_sure_hit_if_straw_below_5
+- id: skill_cimu
+  element: Grass
+  category: Special
+  target: opponent
+  power: 85
+  rage: 20
+  accuracy: 95
+  effect:
+    - effect_skill_inflict_blindness_65_percent_if_straw_below_3
+- id: skill_hundunfengbao
+  element: Grass
+  category: Climax
+  target: opponent
+  power: 165
+  rage: 100
+  accuracy: 100
+  sureHit: true
+  effect:
+    - effect_skill_add_50_crit_rate_if_no_straw
+    - effect_skill_gain_10_straw_on_critical_hit
+- id: skill_tuicao
+  element: Grass
+  category: Status
+  target: self
+  power: 0
+  rage: 10
+  accuracy: 100
+  effect:
+    - effect_skill_clear_self_negative_stage
+    - effect_skill_consume_1_straw
+- id: skill_daocaolianxi
+  element: Grass
+  category: Special
+  target: opponent
+  power: 45
+  rage: 10
+  accuracy: 100
+  effect:
+    - effect_skill_add_1_hit_per_3_straw
+- id: skill_hushendaocao
+  element: Grass
+  category: Special
+  target: opponent
+  power: 100
+  rage: 20
+  accuracy: 95
+  effect:
+    - effect_skill_gain_3_straw_and_next_round_guard_if_straw_at_most_7
+- id: skill_jiumingdaocao
+  element: Grass
+  category: Physical
+  target: opponent
+  power: 85
+  rage: 20
+  accuracy: 95
+  effect:
+    - effect_skill_heal_10_percent_damage_per_missing_straw

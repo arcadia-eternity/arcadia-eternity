@@ -1,0 +1,74 @@
+# yaml-language-server: $schema=../../../../../packages/schema/schema/species.schema.json
+- id: pet_caoyuansu
+  num: 419
+  element: Grass
+  baseStats:
+    hp: 182
+    atk: 181
+    def: 167
+    spa: 168
+    spd: 166
+    spe: 151
+  heightRange:
+    - 36
+    - 41
+  weightRange:
+    - 19
+    - 24
+  learnable_skills:
+    - skill_id: skill_zhuangji
+      level: 1
+      hidden: false
+    - skill_id: skill_zhongji
+      level: 5
+      hidden: false
+    - skill_id: skill_yuansujinghua
+      level: 10
+      hidden: false
+    - skill_id: skill_fangqing
+      level: 15
+      hidden: false
+    - skill_id: skill_feiyeqiege
+      level: 20
+      hidden: false
+    - skill_id: skill_youducao
+      level: 25
+      hidden: false
+    - skill_id: skill_feiyefengbao
+      level: 30
+      hidden: false
+    - skill_id: skill_lianxuqiege
+      level: 35
+      hidden: false
+    - skill_id: skill_kuangbaozhixin
+      level: 40
+      hidden: false
+    - skill_id: skill_yuansuboduo
+      level: 45
+      hidden: false
+    - skill_id: skill_gaosuqiege
+      level: 50
+      hidden: false
+    - skill_id: skill_feiyenixi
+      level: 55
+      hidden: false
+    - skill_id: skill_feiyepodishan
+      level: 60
+      hidden: false
+    - skill_id: skill_yelvsu
+      level: 60
+      hidden: true
+    - skill_id: skill_yuansushengfang
+      level: 60
+      hidden: true
+    - skill_id: skill_feiyezangbao
+      level: 60
+      hidden: true
+    - skill_id: skill_yuansuzhufu
+      level: 60
+      hidden: true
+  ability:
+    - mark_ability_shengfang
+  emblem:
+    - mark_emblem_feiye
+  genderRatio: null

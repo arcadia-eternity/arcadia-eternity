@@ -1,0 +1,118 @@
+# yaml-language-server: $schema=../../../../../packages/schema/schema/species.schema.json
+- id: pet_semi
+  num: 422
+  element: Psychic
+  baseStats:
+    hp: 90
+    atk: 128
+    spa: 119
+    def: 120
+    spd: 118
+    spe: 115
+  genderRatio:
+    - 5
+    - 5
+  heightRange:
+    - 16
+    - 21
+  weightRange:
+    - 11
+    - 15
+  learnable_skills:
+    - skill_id: skill_zhuangji_bizhong
+      level: 1
+      hidden: false
+    - skill_id: skill_zhongji
+      level: 5
+      hidden: false
+    - skill_id: skill_juneng
+      level: 10
+      hidden: false
+    - skill_id: skill_zhiyuzhiyuan
+      level: 14
+      hidden: false
+    - skill_id: skill_tongshi
+      level: 19
+      hidden: false
+    - skill_id: skill_jingshenqiege
+      level: 24
+      hidden: false
+  ability:
+    - mark_ability_sinian
+  emblem:
+    - mark_emblem_mohuan
+- id: pet_semiya
+  num: 423
+  element: Psychic
+  baseStats:
+    hp: 180
+    atk: 178
+    spa: 164
+    def: 170
+    spd: 163
+    spe: 160
+  genderRatio:
+    - 5
+    - 5
+  heightRange:
+    - 51
+    - 56
+  weightRange:
+    - 46
+    - 51
+  learnable_skills:
+    - skill_id: skill_zhuangji_bizhong
+      level: 1
+      hidden: false
+    - skill_id: skill_zhongji
+      level: 5
+      hidden: false
+    - skill_id: skill_juneng
+      level: 10
+      hidden: false
+    - skill_id: skill_zhiyuzhiyuan
+      level: 14
+      hidden: false
+    - skill_id: skill_tongshi
+      level: 19
+      hidden: false
+    - skill_id: skill_jingshenqiege
+      level: 24
+      hidden: false
+    - skill_id: skill_xinlingyapo
+      level: 29
+      hidden: false
+    - skill_id: skill_zhimingtouchui
+      level: 34
+      hidden: false
+    - skill_id: skill_niuqu
+      level: 39
+      hidden: false
+    - skill_id: skill_qipiankongjian
+      level: 44
+      hidden: false
+    - skill_id: skill_gaosuchongci
+      level: 49
+      hidden: false
+    - skill_id: skill_shenxi
+      level: 54
+      hidden: false
+    - skill_id: skill_fanxingliaoluan
+      level: 60
+      hidden: false
+    - skill_id: skill_zhiyubodong
+      level: 60
+      hidden: true
+    - skill_id: skill_shendukuishi
+      level: 60
+      hidden: true
+    - skill_id: skill_siniantouchui
+      level: 60
+      hidden: true
+    - skill_id: skill_mohuankongjian
+      level: 60
+      hidden: true
+  ability:
+    - mark_ability_sinian
+  emblem:
+    - mark_emblem_mohuan

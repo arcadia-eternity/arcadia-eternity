@@ -1,0 +1,113 @@
+- id: pet_balusi
+  num: 454
+  element: Grass
+  baseStats:
+    hp: 90
+    atk: 122
+    spa: 128
+    def: 120
+    spd: 120
+    spe: 115
+  genderRatio: null
+  heightRange:
+    - 9
+    - 14
+  weightRange:
+    - 12
+    - 17
+  learnable_skills:
+    - skill_id: skill_chongzhuang
+      level: 1
+      hidden: false
+    - skill_id: skill_zhongji
+      level: 5
+      hidden: false
+    - skill_id: skill_yinghuabianzhi
+      level: 10
+      hidden: false
+    - skill_id: skill_yikundaocao
+      level: 15
+      hidden: false
+    - skill_id: skill_jiancidaocao
+      level: 20
+      hidden: false
+    - skill_id: skill_gaoweidaocao
+      level: 25
+      hidden: false
+  ability:
+    - mark_ability_wudun
+  emblem:
+    - mark_emblem_tedun
+- id: pet_balujinsi
+  num: 455
+  element: Grass
+  baseStats:
+    hp: 180
+    atk: 167
+    spa: 178
+    def: 165
+    spd: 165
+    spe: 160
+  genderRatio: null
+  heightRange:
+    - 50
+    - 55
+  weightRange:
+    - 60
+    - 65
+  learnable_skills:
+    - skill_id: skill_chongzhuang
+      level: 1
+      hidden: false
+    - skill_id: skill_zhongji
+      level: 5
+      hidden: false
+    - skill_id: skill_yinghuabianzhi
+      level: 10
+      hidden: false
+    - skill_id: skill_yikundaocao
+      level: 15
+      hidden: false
+    - skill_id: skill_jiancidaocao
+      level: 20
+      hidden: false
+    - skill_id: skill_gaoweidaocao
+      level: 25
+      hidden: false
+    - skill_id: skill_gudandaocao
+      level: 30
+      hidden: false
+    - skill_id: skill_wuzhuangbianzhi
+      level: 35
+      hidden: false
+    - skill_id: skill_daoci
+      level: 40
+      hidden: false
+    - skill_id: skill_zhimingjianci
+      level: 45
+      hidden: false
+    - skill_id: skill_xuanfengci
+      level: 50
+      hidden: false
+    - skill_id: skill_cimu
+      level: 55
+      hidden: false
+    - skill_id: skill_hundunfengbao
+      level: 60
+      hidden: false
+    - skill_id: skill_tuicao
+      level: 60
+      hidden: true
+    - skill_id: skill_daocaolianxi
+      level: 60
+      hidden: true
+    - skill_id: skill_hushendaocao
+      level: 60
+      hidden: true
+    - skill_id: skill_jiumingdaocao
+      level: 60
+      hidden: true
+  ability:
+    - mark_ability_wudun
+  emblem:
+    - mark_emblem_tedun

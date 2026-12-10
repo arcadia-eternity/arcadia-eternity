@@ -1,0 +1,47 @@
+# yaml-language-server: $schema=../../../../../packages/schema/schema/mark.schema.json
+- id: mark_quanshui
+  config:
+    duration: -1
+    persistent: true
+    destroyable: true
+    maxStacks: 1
+    stackable: true
+    stackStrategy: refresh
+    keepOnSwitchOut: false
+  effect:
+    - effect_mark_refund_special_skill_rage_on_hit
+- id: mark_jushuidun
+  config:
+    duration: 5
+    persistent: false
+    destroyable: true
+    maxStacks: 1
+    stackable: true
+    stackStrategy: refresh
+    keepOnSwitchOut: false
+    durationClock:
+      kind: globalRound
+  effect:
+    - effect_mark_halve_incoming_physical_damage_unless_shield_ignored
+- id: mark_ability_yushui
+  config:
+    persistent: true
+    stackable: false
+    stackStrategy: extend
+    destroyable: false
+    keepOnSwitchOut: true
+  tags:
+    - ability
+  effect:
+    - effect_ability_reduce_incoming_damage_10_percent_in_rain
+- id: mark_emblem_quanshui
+  config:
+    persistent: true
+    stackable: false
+    stackStrategy: extend
+    destroyable: true
+    keepOnSwitchOut: true
+  tags:
+    - emblem
+  effect:
+    - effect_emblem_increase_damage_10_percent_with_rage_refund_mark

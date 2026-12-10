@@ -1,0 +1,61 @@
+# yaml-language-server: $schema=../../../../../packages/schema/schema/mark.schema.json
+- id: mark_huoyanpucong
+  config:
+    persistent: false
+    stackable: true
+    maxStacks: 1
+    stackStrategy: refresh
+    destroyable: true
+    keepOnSwitchOut: false
+    durationClock:
+      kind: globalRound
+    duration: 5
+  effect:
+    - effect_mark_amplify_outgoing_fire_attack_damage_50_percent
+- id: mark_lieyanzhizi
+  config:
+    persistent: true
+    stackable: true
+    maxStacks: 1
+    stackStrategy: refresh
+    destroyable: true
+    keepOnSwitchOut: false
+  effect:
+    - effect_mark_add_100_damage_to_next_attack_hit
+- id: mark_shitilieyan
+  config:
+    persistent: false
+    stackable: true
+    maxStacks: 1
+    stackStrategy: refresh
+    destroyable: true
+    keepOnSwitchOut: false
+    durationClock:
+      kind: globalRound
+    duration: 5
+  effect:
+    - effect_mark_reflect_35_damage_to_attacker_on_strike
+- id: mark_ability_jire
+  config:
+    persistent: true
+    stackable: false
+    maxStacks: 1
+    stackStrategy: refresh
+    destroyable: false
+    keepOnSwitchOut: true
+  effect:
+    - effect_ability_burn_opponent_50_percent_on_status_skill_use
+  tags:
+    - ability
+- id: mark_emblem_rongshi
+  config:
+    persistent: true
+    stackable: false
+    maxStacks: 1
+    stackStrategy: refresh
+    destroyable: true
+    keepOnSwitchOut: true
+  effect:
+    - effect_emblem_add_fire_crit_rate_5_percent_if_opponent_burned
+  tags:
+    - emblem

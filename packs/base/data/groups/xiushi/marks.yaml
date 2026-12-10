@@ -1,0 +1,68 @@
+- id: mark_xingshi_3449
+  effect:
+    - effect_mark_amplify_outgoing_fire_attack_damage_25_percent
+  config:
+    persistent: true
+    stackable: false
+    keepOnSwitchOut: false
+    mutexGroup: lion-dance-stance
+- id: mark_shuishi
+  effect:
+    - effect_mark_reflect_quarter_attack_damage_capped_at_owner_max_hp
+  config:
+    persistent: true
+    stackable: false
+    keepOnSwitchOut: false
+    mutexGroup: lion-dance-stance
+- id: mark_houzhi
+  effect:
+    - effect_mark_reduce_incoming_attack_damage_50_percent_before_last_turn
+    - effect_mark_reduce_priority_1_during_counting_round
+    - effect_mark_add_self_xianzhi_on_duration_end
+  config:
+    duration: 1
+    durationClock:
+      kind: globalRound
+      start: nextRound
+    persistent: false
+    maxStacks: 1
+    stackable: true
+    stackStrategy: refresh
+    keepOnSwitchOut: false
+    mutexGroup: lion-dance-priority
+- id: mark_xianzhi
+  effect:
+    - effect_mark_add_priority_1_during_counting_round
+  config:
+    duration: 1
+    durationClock:
+      kind: globalRound
+      start: nextRound
+    persistent: false
+    maxStacks: 1
+    stackable: true
+    stackStrategy: refresh
+    keepOnSwitchOut: false
+    mutexGroup: lion-dance-priority
+- id: mark_ability_xiuqiu
+  effect:
+    - effect_ability_reduce_one_random_opponent_defense_stage_10_percent_on_attack_hit
+  config:
+    persistent: true
+    stackable: false
+    stackStrategy: extend
+    destroyable: false
+    keepOnSwitchOut: true
+  tags:
+    - ability
+- id: mark_emblem_mianju
+  effect:
+    - effect_emblem_increase_weiyan_fear_chance_10_percentage_points
+  config:
+    persistent: true
+    stackable: false
+    stackStrategy: extend
+    destroyable: true
+    keepOnSwitchOut: true
+  tags:
+    - emblem

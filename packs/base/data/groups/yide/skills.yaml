@@ -1,0 +1,152 @@
+# yaml-language-server: $schema=../../../../../packages/schema/schema/skill.schema.json
+- id: skill_cifu
+  element: Flying
+  category: Status
+  power: 0
+  rage: 10
+  accuracy: 100
+  target: self
+  sureHit: false
+  effect:
+    - effect_skill_raise_spa_1_stage
+- id: skill_rimu
+  element: Flying
+  category: Physical
+  power: 65
+  rage: 10
+  accuracy: 95
+  target: opponent
+  sureHit: false
+  effect:
+    - effect_skill_heal_self_17_percent_max_hp_in_solar_eclipse
+- id: skill_yuehuoshu
+  element: Flying
+  category: Special
+  power: 75
+  rage: 15
+  accuracy: 95
+  target: opponent
+  sureHit: false
+  effect:
+    - effect_skill_add_power_50_in_lunar_eclipse
+- id: skill_xingyuechengjie
+  element: Flying
+  category: Status
+  power: 0
+  rage: 10
+  accuracy: 100
+  target: opponent
+  sureHit: false
+  effect:
+    - effect_skill_reduce_opponent_spd_1_stage
+- id: skill_xingyong
+  element: Flying
+  category: Physical
+  power: 85
+  rage: 15
+  accuracy: 95
+  target: opponent
+  sureHit: false
+  effect:
+    - effect_skill_grant_next_round_damage_reduction_in_solar_eclipse
+- id: skill_shurenchanrao
+  element: Flying
+  category: Status
+  power: 0
+  rage: 15
+  accuracy: 95
+  target: opponent
+  sureHit: false
+  effect:
+    - effect_skill_add_mark_target_chanrao
+- id: skill_yuemushu
+  element: Flying
+  category: Special
+  power: 90
+  rage: 25
+  accuracy: 95
+  target: opponent
+  sureHit: false
+  effect:
+    - effect_skill_floor_damage_120_in_lunar_eclipse
+- id: skill_xingluozhan
+  element: Flying
+  category: Physical
+  power: 60
+  rage: 15
+  accuracy: 95
+  target: opponent
+  sureHit: false
+  effect:
+    - effect_skill_raise_priority_1_in_solar_eclipse
+- id: skill_aoshufengbao
+  element: Normal
+  category: Special
+  power: 100
+  rage: 20
+  accuracy: 95
+  target: opponent
+  sureHit: false
+  effect: []
+  ignoreShield: true
+- id: skill_yinxingzhan
+  element: Flying
+  category: Special
+  power: 130
+  rage: 25
+  accuracy: 95
+  target: opponent
+  sureHit: false
+  effect:
+    - effect_skill_sure_hit_in_lunar_eclipse
+- id: skill_riyuetonghui
+  element: Flying
+  category: Climax
+  power: 165
+  rage: 100
+  accuracy: 100
+  target: opponent
+  sureHit: true
+  effect:
+    - effect_skill_raise_def_in_solar_or_spa_in_lunar_eclipse_20_percent
+- id: skill_ziranmianyi
+  element: Flying
+  category: Status
+  power: 0
+  rage: 15
+  accuracy: 100
+  target: self
+  sureHit: false
+  effect:
+    - effect_skill_add_mark_mianyibuliang
+- id: skill_aoshuxinghuo
+  element: Flying
+  category: Physical
+  power: 80
+  rage: 15
+  accuracy: 95
+  target: opponent
+  sureHit: false
+  effect:
+    - effect_skill_raise_spa_1_stage_in_solar_eclipse_45_percent
+- id: skill_yanyue
+  element: Flying
+  category: Status
+  power: 0
+  rage: 10
+  accuracy: 100
+  target: self
+  sureHit: false
+  effect:
+    - effect_skill_raise_def_1_stage
+    - effect_skill_add_self_rage_20_in_lunar_eclipse
+- id: skill_xingrunshu
+  element: Flying
+  category: Special
+  power: 75
+  rage: 35
+  accuracy: 95
+  target: opponent
+  sureHit: false
+  effect:
+    - effect_skill_sure_crit_in_lunar_eclipse

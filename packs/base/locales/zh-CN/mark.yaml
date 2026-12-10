@@ -177,7 +177,7 @@ mark_zengzhong:
   description: 每层增加自身体重50KG 最多2层
 mark_fantan:
   name: 反弹
-  description: 反弹受到伤害的<damage>25%</damage>
+  description: 反弹受到伤害的<damage>25%</damage> 上限<damage>145点</damage>
 mark_shuiwenzhenji:
   name: 水纹震击
   description: 暴击率提升5%
@@ -1482,3 +1482,186 @@ mark_zaochengshanghaijianshao:
   name: 造成伤害减少
 mark_texiaochufalvshangsheng:
   name: 特效触发率上升
+mark_xingshi_3449:
+  name: 醒狮
+  description: 火系<damage>伤害提高25%</damage> 不与<mark>mark_shuishi</mark>共存
+mark_shuishi:
+  name: 睡狮
+  description: 反弹受到伤害的<damage>25%</damage> 不超过自身体力上限 不与<mark>mark_xingshi_3449</mark>共存
+mark_houzhi:
+  name: 后制
+  description: <debuff>后制+1</debuff>
+mark_xianzhi:
+  name: 先制
+  description: <buff>先制+1</buff>
+mark_zhengdianji:
+  name: 正电极
+  description: ''
+mark_fudianji:
+  name: 负电极
+  description: ''
+mark_dianguangwaiyi:
+  name: 电光外衣
+  description: 受到伤害不超过<damage>100点</damage>
+mark_huoyanpucong:
+  name: 火焰仆从
+  description: 火系伤害增加<damage>50%</damage>
+mark_lieyanzhizi:
+  name: 烈焰之子
+  description: 附加<damage>100点伤害</damage>
+mark_shitilieyan:
+  name: 噬体烈焰【🛡️】
+  description: 受到伤害反弹<damage>35点伤害</damage>
+mark_cigubingya:
+  name: 刺骨冰牙
+  description: 受到暴击伤害增加<damage>25%</damage>
+mark_binglingjing:
+  name: 冰凌镜
+  description: 受到暴击时使对手<mark>mark_dongshang</mark>
+mark_duya:
+  name: 毒牙
+  description: 受到物攻伤害增加<damage>25%</damage>
+mark_quanshui:
+  name: 泉水
+  description: 特攻技能命中后返还所消耗的怒气
+mark_jushuidun:
+  name: 聚水盾
+  description: 受到物攻伤害减半
+mark_qingtang:
+  name: 清汤
+  description: 使用1次带辣字技能后变为<mark>mark_mala</mark>
+mark_mala:
+  name: 麻辣
+  description: 无效果
+mark_dahuandan:
+  name: 大还丹
+  description: 使特性效果2倍
+mark_zhuiji:
+  name: 追击
+  description: 先出手时伤害增加<damage>15%</damage>
+mark_shaqi:
+  name: 杀气
+  description: 最多6层
+mark_xunji:
+  name: 迅疾
+  description: 下回合获得<buff>先制+1</buff>
+mark_jianshang:
+  name: 减伤
+  description: 对手下一次造成的伤害减少<damage>35%</damage>
+mark_rishi:
+  name: 日蚀
+  description: 无效果
+mark_yueshi:
+  name: 月蚀
+  description: 无效果
+mark_xingyong:
+  name: 星涌
+  description: 下回合受到伤害减少<damage>35%</damage>
+mark_shunbu:
+  name: 瞬步
+  description: 下1个技能先制+2
+mark_sishenbiaoji:
+  name: 死神标记
+  description: 受到暗影系伤害增加<damage>50%</damage>
+mark_tiansuozhanyue:
+  name: 天锁斩月
+  description: 全能力值提升35点
+mark_tisu:
+  name: 提速
+  description: 速度值增加35点1回合
+mark_shazhishouhe:
+  name: 沙之守鹤
+  description: 反弹受到物攻伤害的50% 无上限
+mark_shabao:
+  name: 沙暴
+  description: 每回合增加自身等于对手当前体力尾数的特攻值 最多100点
+mark_fengyin:
+  name: 封印
+  description: 能力提升不超过3级
+mark_shengguangzuzhou:
+  name: 圣光诅咒
+  description: 下2次造成的伤害减半
+mark_dailizhiying:
+  name: 黛丽之影
+  description: 强化对手下只出战精灵双防中的1级 撒旦时额外回满怒气
+mark_jiqushuifen:
+  name: 汲取水分
+  description: 每回合结束后吸取对手<damage>5点体力</damage>补充给自己
+mark_shuiyuanhudun:
+  name: 水源护盾【🛡️】
+  description: 抵挡<shield>{stack}点伤害</shield>
+mark_zhandoukuangnu:
+  name: 战斗狂怒
+  description: 使自己每回合额外增加<rage>10点怒气</rage>
+mark_xingban:
+  name: 星斑
+  description: 每回合增加1颗 最多7颗 当精灵被换下或换上时也会增加<mark>mark_xingban</mark>颗数
+mark_xingyaoshanguang:
+  name: 星耀闪光
+  description: 每回合<heal>回复1/12体力</heal> 如果有<mark>mark_xingban</mark>状态层数大于等于3 则调整成每回合<heal>回复12.5%体力</heal>
+mark_xingyaolaixi:
+  name: 星耀来袭
+  description: 额外<buff>增加105点特防值</buff>
+mark_zaishengfusu:
+  name: 再生复苏
+  description: 当自己再次上场时<heal>回复其25%体力</heal>
+mark_yelvsu:
+  name: 叶绿素
+  description: 每回合恢复<rage>10点怒气</rage>
+mark_yueseyinji:
+  name: 约瑟印记
+  description: 免疫弱化
+mark_jinian:
+  name: 纪念
+  description: 抵挡＜<damage>180点</damage>的伤害
+mark_niuqu:
+  name: 扭曲
+  description: 下次释放的属性技能无效
+mark_fanxingliaoluan:
+  name: 繁星缭乱
+  description: 下一次受到伤害减少<damage>35%</damage>
+mark_mohuankongjian:
+  name: 魔幻空间
+  description: 5回合内非必杀的攻击技能威力<damage>2倍</damage>
+mark_mohuan:
+  name: 魔幻
+  description: 下回合造成伤害增加<damage>25%</damage>
+mark_huoyao:
+  name: 火药
+  description: 被火系技能命中后会使<mark>mark_ranshao</mark>
+mark_lingweidasan:
+  name: 零维打散
+  description: 30%抵挡伤害 并使吸收显示为Miss 生效2次失效{stack, plural, =2 { 已生效0次} =1 { 已生效1次} other {}}
+mark_siweikongjian:
+  name: 四维空间
+  description: 无法恢复
+mark_huanying:
+  name: 幻影
+  description: 抵挡非必杀伤害
+mark_huanyingshouge:
+  name: 幻影收割
+  description: 使幻影收割每层增加<damage>40点威力</damage> 最多120点
+mark_kele:
+  name: 可乐
+  description: 使自己下一次攻击时能够<heal>恢复造成伤害50%的体力</heal>
+mark_liejiu:
+  name: 烈酒
+  description: 使自己下一次攻击<buff>必定暴击</buff>
+mark_xushui:
+  name: 蓄水
+  description: 使自己每回合<heal>恢复30点体力</heal>
+mark_yuyi:
+  name: 雨衣
+  description: 受到伤害不超过<damage>120点</damage>
+mark_daocao:
+  name: 稻草
+  description: 最多10根 最少0根
+mark_hushendaocao:
+  name: 护身稻草
+  description: 受到伤害减少<damage>30%</damage>
+mark_hebenzhiling:
+  name: 赫本之灵
+  description: 强化对手下只出战精灵双攻中的1级 撒旦时额外恢复50%体力
+mark_duohun:
+  name: 夺魂
+  description: 主动换场将损失所有能力提升状态

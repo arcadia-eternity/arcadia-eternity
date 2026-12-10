@@ -104,6 +104,13 @@ export function buildMarkReactions() {
       when: conditions.selfBeDamaged,
       apply: actions.sequence(targets.damageOriginPet.apply(ops.dealDamage(damageHpLoss.map(n => Math.floor(n / 4))))),
     },
+    effect_mark_reflect_quarter_hp_loss_capped_at_145: {
+      triggers: [EffectTrigger.OnDamage],
+      when: conditions.selfBeDamaged,
+      apply: targets.damageOriginPet.apply(
+        ops.dealDamage(damageHpLoss.map(loss => Math.min(145, Math.floor(loss / 4)))),
+      ),
+    },
     effect_mark_reflect_special_damage_50_percent: {
       triggers: [EffectTrigger.OnDamage],
       priority: 0,

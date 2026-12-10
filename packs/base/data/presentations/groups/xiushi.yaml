@@ -1,0 +1,173 @@
+# yaml-language-server: $schema=../../../../../packages/schema/schema/presentation.schema.json
+- id: skills.skill_qishi
+  target:
+    kind: skills
+    id: skill_qishi
+  sfx: skillSound:04_2_001
+  vfx: skillVfx:01_3_009
+- id: skills.skill_xingshi
+  target:
+    kind: skills
+    id: skill_xingshi
+  sfx: skillSound:04_2_002
+  vfx: skillVfx:04_2_003
+- id: skills.skill_yijin
+  target:
+    kind: skills
+    id: skill_yijin
+  sfx: skillSound:04_2_003
+  vfx: skillVfx:04_2_003
+- id: species.pet_xiuxiu_344
+  target:
+    kind: species
+    id: pet_xiuxiu_344
+  icon: icon:pet_xiuxiu_344
+  portrait: portrait:pet_xiuxiu_344
+  cry: petSound:num:344
+  battle:
+    renderer: seer2-swf
+    source: swf:pet_xiuxiu_344
+    fallback: portrait:pet_xiuxiu_344
+  skills:
+    skill_zhuangji:
+      sfx: skillSound:04_1_002
+      vfx: skillVfx:01_1_001
+    skill_zhongji:
+      sfx: skillSound:04_1_003
+      vfx: skillVfx:01_1_001
+- id: skills.skill_lieyantengchong
+  target:
+    kind: skills
+    id: skill_lieyantengchong
+  sfx: skillSound:04_1_003
+  vfx: skillVfx:04_1_002
+- id: skills.skill_weiyan
+  target:
+    kind: skills
+    id: skill_weiyan
+  sfx: skillSound:04_3_002
+  vfx: skillVfx:04_3_011
+- id: skills.skill_shuishi
+  target:
+    kind: skills
+    id: skill_shuishi
+  sfx: skillSound:04_2_003
+  vfx: skillVfx:04_2_003
+- id: skills.skill_mengcuan
+  target:
+    kind: skills
+    id: skill_mengcuan
+  sfx: skillSound:04_3_001
+  vfx: skillVfx:01_3_008
+- id: species.pet_xiuzhao
+  target:
+    kind: species
+    id: pet_xiuzhao
+  icon: icon:pet_xiuzhao
+  portrait: portrait:pet_xiuzhao
+  cry: petSound:num:345
+  battle:
+    renderer: seer2-swf
+    source: swf:pet_xiuzhao
+    fallback: portrait:pet_xiuzhao
+  skills:
+    skill_zhuangji:
+      sfx: skillSound:04_1_002
+      vfx: skillVfx:01_1_001
+    skill_zhongji:
+      sfx: skillSound:04_1_003
+      vfx: skillVfx:01_1_001
+- id: skills.skill_jingyue
+  target:
+    kind: skills
+    id: skill_jingyue
+  sfx: skillSound:04_2_001
+  vfx: skillVfx:01_2_013
+- id: skills.skill_caiqing
+  target:
+    kind: skills
+    id: skill_caiqing
+  sfx: skillSound:04_1_001
+  vfx: skillVfx:01_1_001
+- id: skills.skill_dieluohan
+  target:
+    kind: skills
+    id: skill_dieluohan
+  sfx: skillSound:04_1_002
+  vfx: skillVfx:04_1_002
+- id: skills.skill_huoshibaoxi
+  target:
+    kind: skills
+    id: skill_huoshibaoxi
+  sfx: skillSound:12096
+  vfx: skillVfx:04_2_002
+- id: skills.skill_huoyanningju
+  target:
+    kind: skills
+    id: skill_huoyanningju
+  vfx: skillVfx:04_1_002
+- id: skills.skill_meihuazhuang
+  target:
+    kind: skills
+    id: skill_meihuazhuang
+  vfx: skillVfx:04_1_002
+- id: skills.skill_fenghuozhuaji
+  target:
+    kind: skills
+    id: skill_fenghuozhuaji
+  sfx: skillSound:04_2_002
+  vfx: skillVfx:04_2_003
+- id: skills.skill_tahuozhipu
+  target:
+    kind: skills
+    id: skill_tahuozhipu
+  sfx: skillSound:04_2_003
+  vfx: skillVfx:04_2_003
+- id: species.pet_xiushi
+  target:
+    kind: species
+    id: pet_xiushi
+  icon: icon:pet_xiushi
+  portrait: portrait:pet_xiushi
+  cry: petSound:num:346
+  battle:
+    renderer: seer2-swf
+    source: swf:pet_xiushi
+    fallback: portrait:pet_xiushi
+  skills:
+    skill_zhuangji:
+      sfx: skillSound:04_1_002
+      vfx: skillVfx:01_1_001
+    skill_zhongji:
+      sfx: skillSound:04_1_003
+      vfx: skillVfx:01_1_001
+- id: marks.mark_ability_xiuqiu
+  target:
+    kind: marks
+    id: mark_ability_xiuqiu
+  icon: mark:default-ability
+- id: marks.mark_emblem_mianju
+  target:
+    kind: marks
+    id: mark_emblem_mianju
+  icon: mark:default-emblem
+- id: marks.mark_xingshi_3449
+  target:
+    kind: marks
+    id: mark_xingshi_3449
+  icon: mark:mark_xingshi_3449
+- id: marks.mark_shuishi
+  target:
+    kind: marks
+    id: mark_shuishi
+  icon: mark:mark_shuishi
+- id: marks.mark_houzhi
+  target:
+    kind: marks
+    id: mark_houzhi
+  icon: mark:mark_houzhi
+- id: marks.mark_xianzhi
+  target:
+    kind: marks
+    id: mark_xianzhi
+  icon: mark:mark_xianzhi

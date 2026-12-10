@@ -883,3 +883,159 @@ pet_sadan:
 pet_baozousadan:
   name: 暴走撒旦
   description: ''
+pet_xiuxiu_344:
+  name: 绣绣
+  description: 绣绣最喜欢把一个绒球挂在自己的尾巴上面
+pet_xiuzhao:
+  name: 绣爪
+  description: 绣爪看起来很严肃 因为他觉得这种雄狮一样的威严比较符合自己的气质
+pet_xiushi:
+  name: 绣狮
+  description: 绣狮有着自己的独门绝技 叠罗汉 跳梅花桩对他来说都是轻而易举
+pet_yuandan:
+  name: 元蛋
+  description: 赏金猎人[金]带来的神秘元蛋 究竟会孵化成什么还是个迷
+pet_qilin:
+  name: 麒麟
+  description: 火红色的麒麟 浑身被电光环绕 一般精灵根本无法与之近身
+pet_shandianqilin:
+  name: 闪电麒麟
+  description: 人们看到闪电麒麟那火红的身体都以为它是一只火系的精灵 但其实电系才是它真正的属性
+pet_safu:
+  name: 萨弗
+  description: 萨弗很烫 当你走进它的时候就会感觉到一种让人焦灼的高温
+pet_safula:
+  name: 萨弗拉
+  description: 萨弗拉是火之元素领主 它能够轻而易举将任何东西融化掉
+pet_nana:
+  name: 娜娜
+  description: 原本是一只冰蛇的娜娜经过千年的修炼已经可以幻化成了人型
+pet_lifunajia:
+  name: 丽芙娜迦
+  description: 丽芙娜迦除了拥有强大的冰霜技能外 还会使用超强的超能系技能
+pet_kaka:
+  name: 咔咔
+  description: 咔咔的小冰牙闪亮亮的很好看
+pet_kasiqi:
+  name: 咔斯奇
+  description: 咔斯奇周围的两块冰晶是经过百年修炼获得的 究竟有着怎样的魔力谁也说不清楚
+pet_lanbo:
+  name: 兰博
+  description: 兰博从小就与众不同 浑身被电光环绕
+pet_lanboni:
+  name: 兰博尼
+  description: 兰博尼是雷神与龙的化身 生来就被电光环绕
+pet_lanbojini:
+  name: 兰博基尼
+  description: 兰博基尼就像雷云中的一道闪电 拥有超电的利爪能给对手造成致命一击
+pet_jinli:
+  name: 锦鲤
+  description: 火红色的锦鲤最擅长的就是吐泡泡
+pet_liyuwang:
+  name: 鲤鱼王
+  description: 鲤鱼王头顶上有着一个像王冠一样的须角 这让它总是有种王者风范
+pet_gulu:
+  name: 咕噜
+  description: 人们管这只外形酷似火锅的精灵叫咕噜 很像火锅沸腾时候的声音
+pet_gulumu:
+  name: 咕噜姆
+  description: 长大后咕噜姆更像火锅了 然后它给自己起了一个更响亮的名字咕噜姆
+pet_pade:
+  name: 帕德
+  description: 帕德看起来很小很可爱 但是它有着一颗永不服输的好强之心
+pet_leiaopade:
+  name: 雷奥帕德
+  description: 雷奥帕德身着坚硬的战甲 只有最强的训练师才能够得到它的认可
+pet_yide:
+  name: 伊德
+  description: 伊德是一种神奇的生物 就像是枭和熊的融合
+pet_foluoyide:
+  name: 佛洛依德
+  description: 佛洛依德喜欢假扮成神秘伊特引起人们的注意 虽然他看起来一点也不像
+pet_tana:
+  name: 塔纳
+  description: 塔纳喜欢吐着一个舌头 它天真的认为这样别人就会怕它
+pet_tanatuosi:
+  name: 塔纳托斯
+  description: 塔纳托斯是冥王撒旦手下的一员暗月大将
+pet_shajie:
+  name: 沙捷
+  description: 沙捷是沙漠中的龙系精灵
+pet_baojie:
+  name: 暴捷
+  description: 暴捷常常隐藏在风沙之中
+pet_baoshijie:
+  name: 保时捷
+  description: 遇到对手后保时捷会在对手毫无准备的情况下击败对手
+pet_aodaili:
+  name: 奥黛丽
+  description: 奥黛丽是撒旦的坐骑 与撒旦有着深厚的羁绊
+pet_shuiyuansu:
+  name: 水元素
+  description: 水元素是水之精华 拥有能够操控水源的能力
+pet_bajiaohou:
+  name: 芭蕉猴
+  description: 因为太喜欢吃芭蕉所以索性就把一大把芭蕉放在头上 方便随时品尝
+pet_huobaohou:
+  name: 火爆猴
+  description: 火爆猴手中的大香蕉既是食物又是最强的武器
+pet_huoyuansu:
+  name: 火元素
+  description: 火元素是火之精华 拥有能够操控火焰的能力
+pet_xingxiaopiao:
+  name: 星小瓢
+  description: 星小瓢身上只有4颗星斑 每点亮一个星斑他就会多获得一项能力
+pet_qixingpiao:
+  name: 七星瓢
+  description: 七星瓢身上有7颗星斑 当星斑全部点亮时它的防御能力最强
+pet_caoyuansu:
+  name: 草元素
+  description: 草元素是木制精华 拥有召唤草木的能力
+pet_yuemi:
+  name: 约咪
+  description: 咪娅身上有着与约瑟一样的印记
+pet_yuemiya:
+  name: 约咪娅
+  description: 当约咪娅身上的印记点亮后 它将不会受到任何能力下降效果的影响
+pet_semi:
+  name: 瑟咪
+  description: 瑟咪与咪娅虽然互不相识 但是他们身上有着共同的约瑟标记
+pet_semiya:
+  name: 瑟咪娅
+  description: 瑟咪娅金色的头发格外抢眼
+pet_huayan:
+  name: 花焰
+  description: 每逢节日庆典都能够见到花焰的身影
+pet_yanhuayan:
+  name: 烟花焰
+  description: 烟花焰的火药能够让任何物体燃烧
+pet_dimu:
+  name: 蒂姆
+  description: 蒂姆来自一个异维空间
+pet_dimusen:
+  name: 蒂姆森
+  description: 蒂姆森能够将对手带进多维空间中
+pet_youming:
+  name: 幽冥
+  description: 对于从小就没有家园的幽冥来说 被关爱是一种从来没有体会过的感受
+pet_chiyiyouming:
+  name: 翅翼幽冥
+  description: 翅翼幽冥常常在黑暗中不由自主的哀叫
+pet_huanyiyouming:
+  name: 幻翼幽冥
+  description: 幻翼幽冥嗜血的本性使它每战胜一个对手就会变得更加强大
+pet_hetong:
+  name: 河童
+  description: 传说中记载河童是一种古老的精灵
+pet_lvwenhetong:
+  name: 绿纹河童
+  description: 当河童的头顶灌满水时 它将力大无穷
+pet_balusi:
+  name: 巴鲁斯
+  description: 巴鲁斯孤独地站在旷野上面 眺望着自己的梦想
+pet_balujinsi:
+  name: 巴鲁金斯
+  description: 巴鲁金斯一言不发 梦想仍然在干枯的内心熊熊燃烧
+pet_heben:
+  name: 赫本
+  description: 赫本是奥黛丽的坐骑 与撒旦有着深厚的羁绊

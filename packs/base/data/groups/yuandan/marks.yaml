@@ -1,0 +1,54 @@
+# yaml-language-server: $schema=../../../../../packages/schema/schema/mark.schema.json
+- id: mark_zhengdianji
+  config:
+    persistent: true
+    stackable: false
+    keepOnSwitchOut: false
+    duration: -1
+    maxStacks: 1
+    destroyable: true
+    mutexGroup: electrical-polarity
+- id: mark_fudianji
+  config:
+    persistent: true
+    stackable: false
+    keepOnSwitchOut: false
+    duration: -1
+    maxStacks: 1
+    destroyable: true
+    mutexGroup: electrical-polarity
+- id: mark_dianguangwaiyi
+  config:
+    duration: 3
+    persistent: false
+    stackable: true
+    maxStacks: 1
+    stackStrategy: refresh
+    destroyable: true
+    keepOnSwitchOut: false
+  effect:
+    - effect_mark_cap_attack_damage_at_100
+- id: mark_ability_dianji
+  config:
+    persistent: true
+    stackable: false
+    stackStrategy: extend
+    destroyable: false
+    keepOnSwitchOut: true
+  tags:
+    - ability
+  effect:
+    - effect_ability_add_turn_rage_5_if_opposite_polarities
+    - effect_ability_increase_attack_damage_10_percent_if_matching_polarities
+- id: mark_emblem_zhengfu
+  config:
+    persistent: true
+    stackable: false
+    stackStrategy: extend
+    destroyable: true
+    keepOnSwitchOut: true
+  tags:
+    - emblem
+  effect:
+    - effect_emblem_add_15_attack_damage_if_positive_polarity
+    - effect_emblem_reduce_attack_damage_taken_by_15_if_negative_polarity

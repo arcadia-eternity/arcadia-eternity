@@ -1,0 +1,76 @@
+# yaml-language-server: $schema=../../../../../packages/schema/schema/species.schema.json
+- id: pet_aodaili
+  num: 395
+  element: Mystery
+  baseStats:
+    hp: 182
+    atk: 164
+    def: 165
+    spa: 175
+    spd: 165
+    spe: 164
+  genderRatio:
+    - 10
+    - 0
+  heightRange:
+    - 101
+    - 106
+  weightRange:
+    - 97
+    - 102
+  learnable_skills:
+    - skill_id: skill_qianggong
+      level: 1
+      hidden: false
+    - skill_id: skill_huansha
+      level: 5
+      hidden: false
+    - skill_id: skill_mingli
+      level: 10
+      hidden: false
+    - skill_id: skill_fengyin
+      level: 14
+      hidden: false
+    - skill_id: skill_qielie
+      level: 18
+      hidden: false
+    - skill_id: skill_siguang
+      level: 23
+      hidden: false
+    - skill_id: skill_shengguangchanrao
+      level: 28
+      hidden: false
+    - skill_id: skill_mingjieniguang
+      level: 33
+      hidden: false
+    - skill_id: skill_chaoying
+      level: 38
+      hidden: false
+    - skill_id: skill_mingjienixi
+      level: 43
+      hidden: false
+    - skill_id: skill_shengguangzuzhou
+      level: 48
+      hidden: false
+    - skill_id: skill_mingjietongji
+      level: 53
+      hidden: false
+    - skill_id: skill_siwangzhiyi
+      level: 60
+      hidden: false
+    - skill_id: skill_tongmingzhizhou
+      level: 60
+      hidden: true
+    - skill_id: skill_shengguangzhili
+      level: 60
+      hidden: true
+    - skill_id: skill_shenglingzhiyi
+      level: 60
+      hidden: true
+    - skill_id: skill_yuyiqianzhan
+      level: 60
+      hidden: true
+  ability:
+    - mark_ability_mingshi
+  emblem:
+    - mark_emblem_tongming

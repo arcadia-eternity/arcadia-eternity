@@ -348,7 +348,7 @@
     destroyable: true
     keepOnSwitchOut: false
   effect:
-    - effect_mark_reflect_damage_1_4
+    - effect_mark_reflect_quarter_hp_loss_capped_at_145
 - id: mark_xuanyun
   config:
     durationClock: { kind: globalRound }

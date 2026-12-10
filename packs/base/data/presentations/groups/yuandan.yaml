@@ -1,0 +1,170 @@
+# yaml-language-server: $schema=../../../../../packages/schema/schema/presentation.schema.json
+- id: skills.skill_xushi
+  target:
+    kind: skills
+    id: skill_xushi
+  sfx: skillSound:08_3_002
+  vfx: skillVfx:08_3_016
+- id: skills.skill_dianji
+  target:
+    kind: skills
+    id: skill_dianji
+  sfx: skillSound:08_2_003
+  vfx: skillVfx:08_2_003
+- id: species.pet_yuandan
+  target:
+    kind: species
+    id: pet_yuandan
+  skills:
+    skill_chongzhuang:
+      sfx: skillSound:08_1_001
+      vfx: skillVfx:01_1_008
+    skill_zhongji:
+      sfx: skillSound:08_2_002
+      vfx: skillVfx:01_2_007
+  icon: icon:pet_yuandan
+  portrait: portrait:pet_yuandan
+  cry: petSound:num:347
+  battle:
+    renderer: seer2-swf
+    source: swf:pet_yuandan
+    fallback: portrait:pet_yuandan
+- id: skills.skill_diancimaichong
+  target:
+    kind: skills
+    id: skill_diancimaichong
+  sfx: skillSound:08_2_001
+  vfx: skillVfx:08_2_005
+- id: skills.skill_diancixiyin
+  target:
+    kind: skills
+    id: skill_diancixiyin
+  sfx: skillSound:08_1_002
+  vfx: skillVfx:08_1_011
+- id: skills.skill_diancijixu
+  target:
+    kind: skills
+    id: skill_diancijixu
+  sfx: skillSound:08_3_003
+  vfx: skillVfx:08_3_001
+- id: skills.skill_dianguangchuanji
+  target:
+    kind: skills
+    id: skill_dianguangchuanji
+  sfx: skillSound:08_1_003
+  vfx: skillVfx:08_1_011
+- id: species.pet_qilin
+  target:
+    kind: species
+    id: pet_qilin
+  skills:
+    skill_chongzhuang:
+      sfx: skillSound:08_1_001
+      vfx: skillVfx:01_1_008
+    skill_zhongji:
+      sfx: skillSound:08_2_002
+      vfx: skillVfx:01_2_007
+  icon: icon:pet_qilin
+  portrait: portrait:pet_qilin
+  cry: petSound:num:348
+  battle:
+    renderer: seer2-swf
+    source: swf:pet_qilin
+    fallback: portrait:pet_qilin
+- id: skills.skill_dianguangshandong
+  target:
+    kind: skills
+    id: skill_dianguangshandong
+  sfx: skillSound:08_3_002
+  vfx: skillVfx:08_3_001
+- id: skills.skill_dianguangwaiyi
+  target:
+    kind: skills
+    id: skill_dianguangwaiyi
+  sfx: skillSound:08_3_001
+  vfx: skillVfx:08_3_001
+- id: skills.skill_diancinuhou
+  target:
+    kind: skills
+    id: skill_diancinuhou
+  sfx: skillSound:08_2_003
+  vfx: skillVfx:08_2_005
+- id: skills.skill_dianguangzhao
+  target:
+    kind: skills
+    id: skill_dianguangzhao
+  sfx: skillSound:08_1_003
+  vfx: skillVfx:01_1_010
+- id: skills.skill_qilinjingleiyan
+  target:
+    kind: skills
+    id: skill_qilinjingleiyan
+  sfx: skillSound:12255
+  vfx: skillVfx:04_2_002
+- id: skills.skill_diancishansha
+  target:
+    kind: skills
+    id: skill_diancishansha
+  sfx: skillSound:08_1_002
+  vfx: skillVfx:08_1_011
+- id: skills.skill_dianguangbaopo
+  target:
+    kind: skills
+    id: skill_dianguangbaopo
+  sfx: skillSound:08_2_003
+  vfx: skillVfx:08_2_005
+- id: skills.skill_diancihexin
+  target:
+    kind: skills
+    id: skill_diancihexin
+  sfx: skillSound:08_3_002
+  vfx: skillVfx:08_3_001
+- id: skills.skill_diancifengbao
+  target:
+    kind: skills
+    id: skill_diancifengbao
+  sfx: skillSound:08_2_001
+  vfx: skillVfx:08_2_005
+- id: species.pet_shandianqilin
+  target:
+    kind: species
+    id: pet_shandianqilin
+  skills:
+    skill_chongzhuang:
+      sfx: skillSound:08_1_001
+      vfx: skillVfx:01_1_008
+    skill_zhongji:
+      sfx: skillSound:08_2_002
+      vfx: skillVfx:01_2_007
+  icon: icon:pet_shandianqilin
+  portrait: portrait:pet_shandianqilin
+  cry: petSound:num:349
+  battle:
+    renderer: seer2-swf
+    source: swf:pet_shandianqilin
+    fallback: portrait:pet_shandianqilin
+- id: marks.mark_zhengdianji
+  target:
+    kind: marks
+    id: mark_zhengdianji
+  icon: mark:mark_zhengdianji
+- id: marks.mark_fudianji
+  target:
+    kind: marks
+    id: mark_fudianji
+  icon: mark:mark_fudianji
+- id: marks.mark_dianguangwaiyi
+  target:
+    kind: marks
+    id: mark_dianguangwaiyi
+  icon: mark:mark_dianguangwaiyi
+- id: marks.mark_ability_dianji
+  target:
+    kind: marks
+    id: mark_ability_dianji
+  icon: mark:default-ability
+- id: marks.mark_emblem_zhengfu
+  target:
+    kind: marks
+    id: mark_emblem_zhengfu
+  icon: mark:default-emblem

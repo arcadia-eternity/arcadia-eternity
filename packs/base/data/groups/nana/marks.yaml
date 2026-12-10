@@ -1,0 +1,42 @@
+# yaml-language-server: $schema=../../../../../packages/schema/schema/mark.schema.json
+- id: mark_cigubingya
+  config:
+    persistent: true
+    stackable: false
+    destroyable: true
+    keepOnSwitchOut: false
+  effect:
+    - effect_mark_increase_incoming_critical_attack_damage_25_percent
+- id: mark_binglingjing
+  config:
+    durationClock:
+      kind: globalRound
+    duration: 5
+    persistent: false
+    stackable: true
+    maxStacks: 1
+    stackStrategy: refresh
+    destroyable: true
+    keepOnSwitchOut: true
+  effect:
+    - effect_mark_frostbite_attacker_after_taking_critical_attack_damage
+- id: mark_ability_huanhua
+  config:
+    persistent: true
+    stackable: false
+    destroyable: false
+    keepOnSwitchOut: true
+  effect:
+    - effect_ability_add_special_skill_crit_rate_25
+  tags:
+    - ability
+- id: mark_emblem_tuibian
+  config:
+    persistent: true
+    stackable: false
+    destroyable: true
+    keepOnSwitchOut: true
+  effect:
+    - effect_emblem_special_skill_sure_hit
+  tags:
+    - emblem
