@@ -1,6 +1,8 @@
 # 桌面更新
 
-生产客户端启动后自动检查，也可在「版本信息」中手动检查。客户端从最近 30 条 GitHub Releases 中选择匹配平台与架构的最高版本，支持带项目名前缀的发行标签。稳定版跳过预发行版。Windows 使用 `latest.yml` 和 NSIS blockmap，Linux 使用 `latest-linux.yml` 和 AppImage 的内嵌 blockmap。Windows 更新器从旧版发行定位旧 blockmap，旧 blockmap 或安装包缓存不可用时可回退到完整安装包。
+生产客户端启动后自动检查，也可在「版本信息」中手动检查。稳定版跳过预发行版。Windows 使用 `latest.yml` 和 NSIS blockmap，Linux 使用 `latest-linux.yml` 和 AppImage 的内嵌 blockmap。Windows 更新器从旧版发行定位旧 blockmap，旧 blockmap 或安装包缓存不可用时可回退到完整安装包。
+
+配置 R2 后，客户端优先从 R2 查询发行索引，并从同一来源下载对应安装包和差分数据。下载页将 R2 放在首位。客户端回退到 GitHub 时，从最近 30 条 GitHub Releases 中选择匹配平台与架构的最高版本，支持带项目名前缀的发行标签。
 
 安装离线资源后继续使用同一客户端和差分更新。首次配置离线资源时，从对应发行下载 `Arcadia-Eternity-Offline-Media-<version>.tar`，在客户端「环境」中选择「导入资源缓存」。从旧离线安装器迁移时，安装共享客户端并导入一次资源包。程序更新会保留已经导入的缓存。使用新版本官方内容新增或更换的媒体离线游玩时，可以导入新版资源包。
 

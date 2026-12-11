@@ -14,6 +14,7 @@ import { execSync } from 'node:child_process'
 import { existsSync, readdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { buildWebContent } from './scripts/build-web-content.mjs'
 import { ruffleRuntimeHashes } from './scripts/ruffle-runtime.ts'
+import { desktopMirrorBase } from './src/config/desktopReleaseMirror.ts'
 
 // Auto-imported styles are injected after Vite's initial dependency scan.
 const elementPlusComponents = new URL('./components/', import.meta.resolve('element-plus'))
@@ -64,6 +65,7 @@ export default defineConfig(async ({ mode }): Promise<UserConfig> => {
       // 下载源配置
       'import.meta.env.VITE_DOWNLOAD_SOURCES': JSON.stringify(process.env.VITE_DOWNLOAD_SOURCES || 'github'),
       'import.meta.env.VITE_CDN_BASE_URL': JSON.stringify(process.env.VITE_CDN_BASE_URL || ''),
+      'import.meta.env.VITE_DESKTOP_R2_BASE_URL': JSON.stringify(desktopMirrorBase(env.VITE_DESKTOP_R2_BASE_URL) ?? ''),
     },
     server: {
       watch: {

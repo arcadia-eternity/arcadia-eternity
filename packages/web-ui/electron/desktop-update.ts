@@ -1,4 +1,10 @@
 import { compare, gt, prerelease, valid } from 'semver'
+import {
+  desktopMirrorBase,
+  desktopMirrorIndexFile,
+  desktopMirrorVersionPath,
+  readDesktopMirrorIndex,
+} from '../src/config/desktopReleaseMirror.ts'
 
 const releases = 'https://github.com/arcadia-eternity/arcadia-eternity/releases'
 const api = 'https://api.github.com/repos/arcadia-eternity/arcadia-eternity/releases?per_page=30'
@@ -45,7 +51,31 @@ export async function findDesktopUpdate(
   current: string,
   target: ReturnType<typeof desktopUpdateTarget>,
   request: (url: string, options: RequestInit) => Promise<Response> = fetch,
+  mirrorUrl?: string,
 ) {
+  const mirror = desktopMirrorBase(mirrorUrl)
+  if (mirror) {
+    try {
+      const response = await request(`${mirror}/${desktopMirrorIndexFile}`, {
+        cache: 'no-store',
+        signal: AbortSignal.timeout(5000),
+      })
+      if (!response.ok) throw new Error(`Desktop release mirror lookup failed: ${response.status}`)
+      const { stable, preview } = readDesktopMirrorIndex(await response.json())
+      const version = prerelease(current) && preview && (!stable || gt(preview, stable)) ? preview : stable
+      if (version) {
+        if (!gt(version, current)) return undefined
+        return {
+          version,
+          name: target.artifact(version),
+          base: `${mirror}/${desktopMirrorVersionPath(version)}`,
+          previousBase: `${mirror}/${desktopMirrorVersionPath(current)}`,
+        }
+      }
+    } catch (error) {
+      console.warn('Desktop release mirror unavailable, checking GitHub Releases', error)
+    }
+  }
   const response = await request(api, {
     headers: { Accept: 'application/vnd.github+json' },
     signal: AbortSignal.timeout(15000),

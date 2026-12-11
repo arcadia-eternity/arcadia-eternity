@@ -929,7 +929,12 @@ async function checkForUpdates() {
   // configuration is an error in production, not evidence of being up to date.
   if (autoUpdater) await fs.access(path.join(process.resourcesPath, 'app-update.yml'))
   const target = desktopUpdateTarget(process.platform, process.arch)
-  const latest = await findDesktopUpdate(app.getVersion(), target, (url, options) => electronNet.fetch(url, options))
+  const latest = await findDesktopUpdate(
+    app.getVersion(),
+    target,
+    (url, options) => electronNet.fetch(url, options),
+    process.env.VITE_DESKTOP_R2_BASE_URL,
+  )
   if (!latest) return { hasUpdate: false }
   if (!autoUpdater) {
     manualUpdateUrl = `${latest.base}/${latest.name}`

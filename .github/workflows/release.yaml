@@ -172,6 +172,8 @@ jobs:
               if (target !== process.env.SOURCE_COMMIT) throw new Error('Draft release targets a different source commit')
             }
             core.setOutput('id', release.id)
+            core.setOutput('draft', release.draft)
+            core.setOutput('prerelease', release.prerelease)
             core.info(`Uploading assets to release ${release.id} (${release.tag_name}); draft=${release.draft}`)
       - name: Check existing assets before any upload
         uses: actions/github-script@v9.0.0
@@ -200,6 +202,18 @@ jobs:
               core.info(`Keeping identical existing asset: ${name}`)
             }
             fs.writeFileSync('release-upload-plan.json', JSON.stringify(pending) + '\n', { flag: 'wx' })
+      - name: Publish verified public release assets to Cloudflare R2
+        id: r2
+        if: steps.release.outputs.draft == 'false' && vars.DESKTOP_R2_PUBLIC_URL != ''
+        continue-on-error: true
+        env:
+          DESKTOP_R2_PUBLIC_URL: ${{ vars.DESKTOP_R2_PUBLIC_URL }}
+          DESKTOP_R2_ENDPOINT: ${{ vars.DESKTOP_R2_ENDPOINT }}
+          DESKTOP_R2_BUCKET: ${{ vars.DESKTOP_R2_BUCKET }}
+          AWS_ACCESS_KEY_ID: ${{ secrets.DESKTOP_R2_ACCESS_KEY_ID }}
+          AWS_SECRET_ACCESS_KEY: ${{ secrets.DESKTOP_R2_SECRET_ACCESS_KEY }}
+          RELEASE_PRERELEASE: ${{ steps.release.outputs.prerelease }}
+        run: node scripts/publish-desktop-r2.mjs release-assets "$RELEASE_VERSION" "$RELEASE_PRERELEASE"
       - name: Upload missing binaries before update manifests
         env:
           RELEASE_ID: ${{ steps.release.outputs.id }}
@@ -222,6 +236,11 @@ jobs:
             execFileSync('gh', ['release', 'upload', tag, '--repo', repository, ...files], { stdio: 'inherit' })
           }
           NODE
+      - name: Report incomplete R2 publication
+        if: always() && steps.r2.outcome == 'failure'
+        run: |
+          echo 'R2 publication failed. Retry this job to complete the mirror.'
+          exit 1
 
   notify:
     needs: publish-desktop

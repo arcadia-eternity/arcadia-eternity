@@ -102,3 +102,16 @@ it('allows switching from a configured mirror to the official release', async ()
   expect(downloadLinks()).toEqual(assets)
   expect(wrapper.get('a[href$=".tar"]').attributes('href')).toBe(offlineMedia)
 })
+
+it('prefers configured R2 for both installers and offline media', async () => {
+  vi.stubEnv('VITE_DESKTOP_R2_BASE_URL', 'https://downloads.example/releases/')
+  const wrapper = await page('Unknown')
+  const official = `${release}/download/arcadia-eternity-v${version}`
+  const bucket = `https://downloads.example/releases/v${version}`
+  expect(wrapper.findAll('.platform-card a').map(a => a.attributes('href'))).toEqual(
+    assets.map(url => url.replace(official, bucket)),
+  )
+  expect(wrapper.get('a[href$=".tar"]').attributes('href')).toBe(offlineMedia.replace(official, bucket))
+  await wrapper.get('select').setValue(official)
+  expect(wrapper.get('a[href$=".tar"]').attributes('href')).toBe(offlineMedia)
+})
