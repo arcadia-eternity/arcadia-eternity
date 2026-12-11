@@ -960,13 +960,13 @@ importers:
   packs/environment-default:
     dependencies:
       '@arcadia-eternity/data-pack-base':
-        specifier: workspace:*
+        specifier: ^6.7.0
         version: link:../base
 
   packs/environment-training-120:
     dependencies:
       '@arcadia-eternity/data-pack-base':
-        specifier: workspace:*
+        specifier: ^6.7.0
         version: link:../base
 
 packages:
