@@ -225,7 +225,10 @@ jobs:
           fi
           cp "$artifact" packages/web-ui/release/
           if [[ "$EXPECTED_PLATFORM" == win32 ]]; then
-            cp "$ARTIFACT_BASE.exe" packages/web-ui/release/
+            cp "$ARTIFACT_BASE.exe" "$ARTIFACT_BASE.exe.blockmap" packages/web-ui/release/
+            cp packages/web-ui/release-offline/latest.yml packages/web-ui/release/offline.yml
+          elif [[ "$EXPECTED_PLATFORM" == linux ]]; then
+            cp packages/web-ui/release-offline/latest-linux.yml packages/web-ui/release/offline-linux.yml
           fi
       - name: Preserve startup diagnostics
         if: failure()
