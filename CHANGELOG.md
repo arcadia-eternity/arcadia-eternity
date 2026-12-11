@@ -1,5 +1,12 @@
 # Changelog
 
+## [6.21.2](https://github.com/arcadia-eternity/arcadia-eternity/compare/arcadia-eternity-v6.21.1...arcadia-eternity-v6.21.2) (2026-12-11)
+
+
+### 🐛 Bug Fixes
+
+* **desktop:** restore platform- and variant-aware client updates ([283ea0c](https://github.com/arcadia-eternity/arcadia-eternity/commit/283ea0c13f68398c0d1c1a563080b1681eee864e))
+
 ## [6.21.1](https://github.com/arcadia-eternity/arcadia-eternity/compare/arcadia-eternity-v6.21.0...arcadia-eternity-v6.21.1) (2026-12-11)
 
 
