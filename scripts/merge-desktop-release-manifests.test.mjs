@@ -76,27 +76,11 @@ async function fixture(t, version = '4.1.0') {
     const manifestText =
       manifest && `# original ${target.platform}/${target.arch} metadata\n${YAML.stringify(manifest)}`
     if (target.manifest) await writeFile(join(directory, target.manifest), manifestText)
-    for (const extension of target.extensions) {
-      const name = `Arcadia-Eternity-Offline-${version.replaceAll('+', '-')}-${target.os}-${target.arch}.${extension}`
-      const content = Buffer.from(`offline ${target.platform}/${target.arch} ${extension} fixture\n`)
+    if (target.platform === 'linux') {
+      const name = `Arcadia-Eternity-Offline-Media-${version.replaceAll('+', '-')}.tar`
+      const content = Buffer.from('shared offline media fixture\n')
       await writeFile(join(directory, name), content)
       assets.push({ name, content })
-    }
-    const offlineInstaller = assets.find(asset => asset.name.startsWith('Arcadia-Eternity-Offline-'))
-    if (target.platform === 'win32') {
-      const name = `${offlineInstaller.name}.blockmap`
-      const content = Buffer.from(`blockmap for ${offlineInstaller.name}\n`)
-      await writeFile(join(directory, name), content)
-      assets.push({ name, content })
-    }
-    if (manifest) {
-      const offlineManifest = structuredClone(manifest)
-      offlineManifest.files[0].url = offlineInstaller.name
-      offlineManifest.files[0].sha512 = sha512(offlineInstaller.content)
-      offlineManifest.files[0].size = offlineInstaller.content.length
-      offlineManifest.path = offlineInstaller.name
-      offlineManifest.sha512 = sha512(offlineInstaller.content)
-      await writeFile(join(directory, target.manifest.replace('latest', 'offline')), YAML.stringify(offlineManifest))
     }
     sources.push(source)
     builds.push({
@@ -186,8 +170,6 @@ test('merging preserves both Mac DMGs, every source ID, and the Windows and Linu
     ...f.builds.flatMap(build => build.assets.map(asset => asset.name)),
     'latest.yml',
     'latest-linux.yml',
-    'offline.yml',
-    'offline-linux.yml',
     'desktop-release-provenance.json',
   ]
   assert.deepEqual((await readdir(f.output)).sort(), expected.sort())
@@ -416,6 +398,16 @@ test('Mac artifacts require one architecture-matched DMG per build receipt', asy
 })
 
 test('unexpected files, missing required Windows ZIP, and linked assets are rejected without output', async t => {
+  await t.test('missing shared offline media archive', async t => {
+    const f = await fixture(t)
+    await rm(join(f.builds[3].directory, `Arcadia-Eternity-Offline-Media-${f.version}.tar`))
+    await rejectBeforeOutput(f, /unexpected or missing asset in linux/)
+  })
+  await t.test('obsolete offline Windows blockmap', async t => {
+    const f = await fixture(t)
+    await writeFile(join(f.builds[2].directory, `Arcadia-Eternity-Offline-${f.version}-win-x64.exe.blockmap`), 'old')
+    await rejectBeforeOutput(f, /unexpected or missing asset in win32/)
+  })
   await t.test('unexpected binary', async t => {
     const f = await fixture(t)
     await writeFile(join(f.builds[0].directory, 'unverified.zip'), 'unverified')
@@ -456,19 +448,4 @@ test('an existing output directory and its contents are never overwritten', asyn
   await assert.rejects(mergeDesktopReleaseManifests(f), { code: 'EEXIST' })
   assert.deepEqual(await readdir(f.output), ['previous-release'])
   assert.equal(await readFile(join(f.output, 'previous-release'), 'utf8'), 'preserve me')
-})
-
-test('offline manifests cannot point to ordinary installers', async t => {
-  const f = await fixture(t)
-  const win = f.builds[2]
-  await writeFile(join(win.directory, 'offline.yml'), win.manifestText)
-  await rejectBeforeOutput(f, /does not match its artifact/)
-})
-
-test('offline Windows blockmap is required', async t => {
-  const f = await fixture(t)
-  const win = f.builds[2]
-  const sidecar = win.assets.find(asset => asset.name.startsWith('Arcadia-Eternity-Offline-') && asset.name.endsWith('.blockmap'))
-  await rm(join(win.directory, sidecar.name))
-  await rejectBeforeOutput(f, /missing differential update blockmap/)
 })

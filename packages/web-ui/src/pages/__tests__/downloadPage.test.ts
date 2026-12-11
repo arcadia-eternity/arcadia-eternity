@@ -7,6 +7,7 @@ const release = 'https://github.com/arcadia-eternity/arcadia-eternity/releases'
 const assetUrl = (suffix: string) =>
   `${release}/download/arcadia-eternity-v${version}/Arcadia-Eternity-${version.replaceAll('+', '-')}-${suffix}`
 const assets = ['win-x64.exe', 'win-x64.zip', 'mac-arm64.dmg', 'mac-x64.dmg', 'linux-x64.AppImage'].map(assetUrl)
+const offlineMedia = `${release}/download/arcadia-eternity-v${version}/Arcadia-Eternity-Offline-Media-${version.replaceAll('+', '-')}.tar`
 const mac = 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 Version/18.0 Safari/605.1.15'
 const win =
   'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/145.0.0.0 Safari/537.36'
@@ -31,7 +32,7 @@ it('offers only published desktop files and keeps manual selection for an unknow
       .map(a => a.attributes('href'))
       .filter(url => url?.includes('/download/'))
       .sort(),
-  ).toEqual([...assets].sort())
+  ).toEqual([...assets, offlineMedia].sort())
   expect(wrapper.text()).not.toContain('推荐下载')
 })
 
@@ -75,17 +76,15 @@ it('keeps direct links usable when the GitHub API is unavailable', async () => {
   const fetch = vi.fn().mockRejectedValue(new Error('offline'))
   vi.stubGlobal('fetch', fetch)
   const wrapper = await page(win)
-  expect(wrapper.findAll('a').map(a => a.attributes('href'))).toEqual([...assets, release])
+  expect(wrapper.findAll('a').map(a => a.attributes('href'))).toEqual([...assets, offlineMedia, release])
   expect(fetch).not.toHaveBeenCalled()
 })
 
-it('switches the recommended and manual installers to the offline edition', async () => {
+it('offers one cross-platform media archive alongside the shared installers', async () => {
   const wrapper = await page(win, 0, { getHighEntropyValues: async () => ({ architecture: 'x86', bitness: '64' }) })
-  await wrapper.get('select').setValue('true')
-  const offlineAsset = (url: string) =>
-    url.replace(`/Arcadia-Eternity-${version}`, `/Arcadia-Eternity-Offline-${version}`)
-  expect(wrapper.get('.recommended-download a').attributes('href')).toBe(offlineAsset(assetUrl('win-x64.exe')))
-  expect(wrapper.findAll('.platform-card a').map(a => a.attributes('href'))).toEqual(assets.map(offlineAsset))
+  expect(wrapper.get('.recommended-download a').attributes('href')).toBe(assetUrl('win-x64.exe'))
+  expect(wrapper.findAll('.platform-card a').map(a => a.attributes('href'))).toEqual(assets)
+  expect(wrapper.findAll('a').filter(a => a.attributes('href') === offlineMedia)).toHaveLength(1)
 })
 
 it('allows switching from a configured mirror to the official release', async () => {
@@ -96,6 +95,10 @@ it('allows switching from a configured mirror to the official release', async ()
   expect(downloadLinks()).toEqual(
     assets.map(url => url.replace(`${release}/download/arcadia-eternity-v`, 'https://mirror.example/releases/v')),
   )
+  expect(wrapper.get('a[href$=".tar"]').attributes('href')).toBe(
+    offlineMedia.replace(`${release}/download/arcadia-eternity-v`, 'https://mirror.example/releases/v'),
+  )
   await wrapper.get('select').setValue(`${release}/download/arcadia-eternity-v${version}`)
   expect(downloadLinks()).toEqual(assets)
+  expect(wrapper.get('a[href$=".tar"]').attributes('href')).toBe(offlineMedia)
 })

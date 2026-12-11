@@ -39,10 +39,12 @@ export async function buildWebInstallation() {
         material.set(path, await readFile(join(root, path)))
       }
     manifest.license = pkg.license
+    let skinResources = []
     if (pkg.arcadiaSkins) {
       material.set(pkg.arcadiaSkins, await readFile(join(root, pkg.arcadiaSkins)))
       const skins = parseSkinRelease(JSON.parse(material.get(pkg.arcadiaSkins)), pkg)
-      for (const resource of skins.resources.filter(row => row.kind === 'file')) {
+      skinResources = skins.resources
+      for (const resource of skinResources.filter(row => row.kind === 'file')) {
         validatePackagePath(resource.source)
         const bytes = await readFile(join(root, resource.source))
         verifyPresentationFile(resource, bytes)
@@ -54,6 +56,8 @@ export async function buildWebInstallation() {
     const presentation = JSON.parse(material.get(manifest.arcadia.presentation))
     for (const resource of presentation.resources.filter(row => row.kind === 'file'))
       files.set('pack-assets/' + resource.sha256, material.get(resource.source))
+    const mediaSources = officialMediaSources([...presentation.resources, ...skinResources])
+    files.set('official-content/media.json', JSON.stringify(Object.fromEntries(mediaSources)))
     const archive = gzipSync(
       await packTar(
         [...material.keys()].sort().map(path => ({
@@ -76,4 +80,16 @@ export async function packageMedia(archive) {
   const json = path => JSON.parse(new TextDecoder().decode(files.get('package/' + path)))
   const pkg = json('package.json')
   return [...json(pkg.arcadia.presentation).resources, ...(pkg.arcadiaSkins ? json(pkg.arcadiaSkins).resources : [])]
+}
+
+export function officialMediaSources(resources) {
+  const sources = new Map()
+  for (const row of resources) {
+    if (row.kind !== 'http') continue
+    if (!/^[a-f0-9]{64}$/.test(row.sha256)) throw new Error(`Missing official asset hash: ${row.source}`)
+    if (sources.has(row.source) && sources.get(row.source) !== row.sha256)
+      throw new Error(`Conflicting official asset hashes: ${row.source}`)
+    sources.set(row.source, row.sha256)
+  }
+  return sources
 }

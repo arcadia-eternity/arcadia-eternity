@@ -121,30 +121,20 @@ export async function mergeDesktopReleaseManifests({ input, output, version: req
     )
       fail(`build receipt does not match ${targetKey(target)}`)
     // '+' is valid SemVer but not an electron-builder GitHub asset filename.
-    const prefix = `Arcadia-Eternity-${version.replaceAll('+', '-')}-${target.os}-${target.arch}`
-    const offlinePrefix = prefix.replace('Arcadia-Eternity-', 'Arcadia-Eternity-Offline-')
-    const required = target.extensions.flatMap(extension => [`${prefix}.${extension}`, `${offlinePrefix}.${extension}`])
+    const fileVersion = version.replaceAll('+', '-')
+    const prefix = `Arcadia-Eternity-${fileVersion}-${target.os}-${target.arch}`
+    const required = target.extensions.map(extension => `${prefix}.${extension}`)
+    const expectedUpdate = target.updateExtension && `${prefix}.${target.updateExtension}`
+    if (target.platform === 'linux') required.push(`Arcadia-Eternity-Offline-Media-${fileVersion}.tar`)
+    if (target.platform === 'win32') required.push(`${expectedUpdate}.blockmap`)
     const allowed = new Set([...required, 'desktop-build.json'])
-    const variants = target.manifest
-      ? [
-          { manifest: target.manifest, prefix },
-          { manifest: target.manifest.replace('latest', 'offline'), prefix: offlinePrefix },
-        ]
-      : []
-    for (const variant of variants) {
-      allowed.add(variant.manifest)
-      for (const extension of target.extensions) allowed.add(`${variant.prefix}.${extension}.blockmap`)
-    }
+    if (target.manifest) allowed.add(target.manifest)
     const entries = await readdir(directory)
-    if (target.platform === 'win32')
-      for (const variant of variants) {
-        const expectedUpdate = `${variant.prefix}.${target.updateExtension}`
-        if (!entries.includes(`${expectedUpdate}.blockmap`))
-          fail('missing differential update blockmap for ' + expectedUpdate)
-      }
+    if (target.platform === 'win32' && !entries.includes(`${expectedUpdate}.blockmap`))
+      fail('missing differential update blockmap for ' + expectedUpdate)
     if (entries.some(name => !allowed.has(name)) || required.some(name => !entries.includes(name)))
       fail(`unexpected or missing asset in ${targetKey(target)}`)
-    for (const name of entries.filter(name => required.includes(name) || name.endsWith('.blockmap'))) {
+    for (const name of required) {
       if (assets.has(name)) fail(`duplicate asset: ${name}`)
       const file = join(directory, name)
       const info = await regularFile(file)
@@ -152,29 +142,27 @@ export async function mergeDesktopReleaseManifests({ input, output, version: req
       assets.set(name, { file, size: info.size, sha512: await hashFile(file), sourceId: source.artifactId })
     }
     receipts.push({ ...source, build: receipt })
-    for (const variant of variants) {
-      const expectedUpdate = `${variant.prefix}.${target.updateExtension}`
-      const text = await smallFile(join(directory, variant.manifest))
-      const manifest = YAML.parse(text)
-      if (!manifest || typeof manifest !== 'object' || Array.isArray(manifest) || manifest.version !== version)
-        fail(`manifest version does not match ${targetKey(target)}`)
-      if (!Array.isArray(manifest.files) || manifest.files.length !== 1)
-        fail('each native update manifest must describe one installer')
-      const entry = manifest.files[0]
-      const asset = assets.get(expectedUpdate)
-      if (!entry || entry.url !== expectedUpdate || entry.sha512 !== asset.sha512 || entry.size !== asset.size)
-        fail(`update manifest does not match its artifact: ${targetKey(target)}`)
-      if (
-        target.platform === 'linux' &&
-        (!Number.isSafeInteger(entry.blockMapSize) || entry.blockMapSize < 1 || entry.blockMapSize + 4 >= entry.size)
-      )
-        fail('missing or invalid embedded AppImage blockmap size')
-      if (manifest.path !== entry.url || manifest.sha512 !== entry.sha512)
-        fail('legacy update path/hash does not match the installer')
-      if (typeof manifest.releaseDate !== 'string' || !Number.isFinite(Date.parse(manifest.releaseDate)))
-        fail('invalid manifest release date')
-      manifests.set(variant.manifest, text)
-    }
+    if (!target.manifest) continue
+    const text = await smallFile(join(directory, target.manifest))
+    const manifest = YAML.parse(text)
+    if (!manifest || typeof manifest !== 'object' || Array.isArray(manifest) || manifest.version !== version)
+      fail(`manifest version does not match ${targetKey(target)}`)
+    if (!Array.isArray(manifest.files) || manifest.files.length !== 1)
+      fail('each native update manifest must describe one installer')
+    const entry = manifest.files[0]
+    const asset = assets.get(expectedUpdate)
+    if (!entry || entry.url !== expectedUpdate || entry.sha512 !== asset.sha512 || entry.size !== asset.size)
+      fail(`update manifest does not match its artifact: ${targetKey(target)}`)
+    if (
+      target.platform === 'linux' &&
+      (!Number.isSafeInteger(entry.blockMapSize) || entry.blockMapSize < 1 || entry.blockMapSize + 4 >= entry.size)
+    )
+      fail('missing or invalid embedded AppImage blockmap size')
+    if (manifest.path !== entry.url || manifest.sha512 !== entry.sha512)
+      fail('legacy update path/hash does not match the installer')
+    if (typeof manifest.releaseDate !== 'string' || !Number.isFinite(Date.parse(manifest.releaseDate)))
+      fail('invalid manifest release date')
+    manifests.set(target.manifest, text)
   }
   // Validate every source before creating an output that a publisher could use.
   await mkdir(output)

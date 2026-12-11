@@ -119,43 +119,61 @@ export async function verifyInstalledDesktop(
         JSON.stringify(reply),
       )
       if (offlineMedia) {
-        const { sources } = JSON.parse(
-          await readFile(join(identity.resourcesPath, 'official-media/index.json'), 'utf8'),
-        )
+        const sources = await page.evaluate(async () => {
+          const reply = await fetch('/official-content/media.json')
+          if (!reply.ok) throw new Error('Missing the official media index')
+          return reply.json()
+        })
         const samples = [
           'https://seer2-resource.yuuinih.com/png/petIcon/3.png',
           'https://seer2-pet-resource.yuuinih.com/public/fight/3.swf',
           'https://seer2-resource.yuuinih.com/music/battle/BGM_1002.mp3',
           Object.keys(sources).find(url => url.includes('/PetAnimPackage/')),
         ]
+        await app.evaluate(({ dialog }, archive) => {
+          dialog.showOpenDialog = async () => ({ canceled: false, filePaths: [archive] })
+        }, offlineMedia)
+        const imported = await bounded(
+          page.evaluate(() => window.arcadiaDesktop.importMediaCache()),
+          120000,
+          'Official media import timed out',
+        )
+        assert.equal(imported.files, new Set(Object.values(sources)).size)
         for (const url of samples) {
           const expected = sources[url]
           assert.match(expected, /^[a-f0-9]{64}$/)
-          const bytes = await page.evaluate(
+          const [pinned, byUrl] = await page.evaluate(
             async ({ digest, source }) => {
               const cache = window.arcadiaDesktop
               const address = 'https://arcadia-media.invalid/sha256/' + digest
-              if (await cache.hasMediaCache('offline-startup', address, 32 * 1024 * 1024, true))
-                throw new Error('Acceptance requires a fresh cache')
-              return Array.from(await cache.readMediaCache('offline-startup', address, 32 * 1024 * 1024, source))
+              const limit = 32 * 1024 * 1024
+              if (
+                !(await cache.hasMediaCache('offline-startup', address, limit)) ||
+                (await cache.hasMediaCache('offline-startup', address, limit, true))
+              )
+                throw new Error('Expected media in the imported shared cache')
+              return Promise.all(
+                [address, source].map(async url => {
+                  const bytes = await cache.readMediaCache('offline-startup', url, limit, source)
+                  if (!bytes) throw new Error(`Missing imported media: ${url}`)
+                  const hash = new Uint8Array(await crypto.subtle.digest('SHA-256', bytes))
+                  return Array.from(hash, byte => byte.toString(16).padStart(2, '0')).join('')
+                }),
+              )
             },
             { digest: expected, source: url },
           )
-          assert.equal(sha256Hex(Uint8Array.from(bytes)), expected)
+          assert.equal(pinned, expected)
+          assert.equal(byUrl, expected)
         }
         const local = await page.evaluate(async () => {
           const api = window.arcadiaDesktop
           const prepared = await api.prepareLocalContent()
           await api.releaseLocalContent(prepared.token)
-          return {
-            species: prepared.content.species.length,
-            bundledMedia: api.bundledOfficialMedia,
-            autoConnect: (await api.getBackendConfig()).autoConnect,
-          }
+          return prepared.content.species.length
         })
-        assert.ok(local.species > 0)
-        assert.equal(local.bundledMedia, true)
-        assert.equal(local.autoConnect, false)
+        assert.ok(local > 0)
+        externalRequests.length = 0
         await page.goto('arcadia-client://app/local-battle')
         const start = page.getByRole('button', { name: '开始本地对战' })
         await expect(start).toBeEnabled({ timeout: 90000 })
@@ -163,11 +181,11 @@ export async function verifyInstalledDesktop(
         await page.waitForURL(/\/battle\?dev=true/)
         await expect(page.getByRole('button', { name: '战斗', exact: true })).toBeVisible({ timeout: 90000 })
         assert.deepEqual(
-          externalRequests.filter(request => request.origin.includes('seer2-') || mediaMimeForFile(request.path)),
+          externalRequests.filter(request => sources[request.origin + request.path] || mediaMimeForFile(request.path)),
           [],
           'offline battle does not fetch remote media',
         )
-        console.log(`Verified ${samples.length} bundled media types and started a battle offline.`)
+        console.log(`Verified ${samples.length} imported media types and started a battle offline.`)
       }
       console.log(`Started ${identity.name} ${identity.version} from ${identity.appPath}, workshop IPC ready.`)
       return identity
@@ -491,10 +509,10 @@ export async function verifyDesktopInstallationReplacement({ artifact, evidenceD
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(resolve(process.argv[1])).href) {
-  const [first, second, third, fourth] = process.argv.slice(2)
+  const [first, second, third, fourth, fifth, ...rest] = process.argv.slice(2)
   if (first === '--startup') {
-    if (!second || !third || (fourth && fourth !== '--offline-media'))
-      throw new Error('Expected --startup <installer> <evidence-directory> [--offline-media]')
+    if (!second || !third || rest.length || (fourth && (fourth !== '--offline-media' || !fifth)))
+      throw new Error('Expected --startup <installer> <evidence-directory> [--offline-media <archive.tar>]')
     const artifact = resolve(second)
     const { build } = require('./package.json')
     const product = build.productName
@@ -514,7 +532,7 @@ if (process.argv[1] && import.meta.url === pathToFileURL(resolve(process.argv[1]
             evidenceDirectory: resolve(third),
             label: 'startup',
             startupOnly: true,
-            offlineMedia: fourth === '--offline-media',
+            offlineMedia: fifth && resolve(fifth),
           }),
       })
     } finally {

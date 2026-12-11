@@ -18,7 +18,8 @@ it('distributes byte identities offline without transferring URL aliases or envi
   const root = await mkdtemp(join(tmpdir(), 'arcadia-media-transfer-'))
   t.after(() => rm(root, { recursive: true, force: true }))
   const sender = desktopMediaCache(join(root, 'sender'))
-  const receiver = desktopMediaCache(join(root, 'receiver'))
+  const receiverProfile = join(root, 'receiver')
+  const receiver = desktopMediaCache(receiverProfile)
   const tar = join(root, 'cache.tar')
   await sender.write('arbitrary-source', mutable, image)
   await sender.write('another-source', address(digest), image)
@@ -31,6 +32,16 @@ it('distributes byte identities offline without transferring URL aliases or envi
   await receiver.clear('new-env')
   assert.deepEqual(await receiver.read('new-env', address(digest), 256), image)
   assert.deepEqual(await exportMediaCache(receiver, join(root, 'reexport.tar')), total)
+  const restarted = desktopMediaCache(
+    receiverProfile,
+    undefined,
+    undefined,
+    undefined,
+    Promise.resolve(new Map([[mutable, digest]])),
+  )
+  assert.deepEqual(await restarted.read('new-env', mutable, 256), image)
+  assert.equal(await restarted.has('new-env', mutable, 256), true)
+  assert.equal(await restarted.has('new-env', mutable, 256, true), false)
 })
 
 it('attaches only the selected cached digests to environment and package payloads', async t => {

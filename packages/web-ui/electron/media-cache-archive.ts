@@ -33,7 +33,7 @@ function supportedMedia(bytes: Uint8Array) {
 }
 
 export async function exportMediaCache(
-  cache: Cache,
+  cache: Pick<Cache, 'share'>,
   destination: string,
   { hashes, attachment }: { hashes?: string[]; attachment?: Attachment } = {},
 ) {
@@ -47,7 +47,7 @@ export async function exportMediaCache(
   let files = 0
   let total = 0
   async function add(name: string, bytes: Uint8Array) {
-    const writer = controller.add({ name, size: bytes.length }).getWriter()
+    const writer = controller.add({ name, size: bytes.length, mtime: new Date(0) }).getWriter()
     try {
       await writer.write(bytes)
       await writer.close()

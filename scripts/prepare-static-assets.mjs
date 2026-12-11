@@ -1,7 +1,7 @@
 import { officialAssetPath } from '../packages/web-ui/src/utils/officialAssetUrl.ts'
 import { readResourceBytes } from '../packages/web-ui/src/services/resourceTransport.ts'
 import { inspectMedia, mediaKindForMime, mediaMimeForFile, mediaLimits } from '@arcadia-eternity/schema'
-import { packageMedia } from '../packages/web-ui/scripts/web-installation.mjs'
+import { officialMediaSources, packageMedia } from '../packages/web-ui/scripts/web-installation.mjs'
 import { createHash, randomUUID } from 'node:crypto'
 import { mkdir, mkdtemp, readFile, rename, rm, writeFile } from 'node:fs/promises'
 import path from 'node:path'
@@ -15,15 +15,7 @@ export function assetPath(url) {
 }
 
 export async function officialAssetHashes(archive) {
-  const assets = new Map()
-  for (const row of await packageMedia(archive)) {
-    if (row.kind !== 'http') continue
-    if (!/^[a-f0-9]{64}$/.test(row.sha256)) throw new Error(`Missing official asset hash: ${row.source}`)
-    if (assets.has(row.source) && assets.get(row.source) !== row.sha256)
-      throw new Error(`Conflicting official asset hashes: ${row.source}`)
-    assets.set(row.source, row.sha256)
-  }
-  return assets
+  return officialMediaSources(await packageMedia(archive))
 }
 
 export function verifyAsset(bytes, url, sha256) {
