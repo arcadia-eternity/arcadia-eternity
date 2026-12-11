@@ -22,9 +22,9 @@ const targets = [
   { platform: 'linux', architecture: 'x64', format: 'AppImage' },
 ] as const
 
-export function getDesktopDownloads(version: string, base: string): DesktopDownload[] {
+export function getDesktopDownloads(version: string, base: string, offline = false): DesktopDownload[] {
   const os = { windows: 'win', macos: 'mac', linux: 'linux' }
-  const prefix = `Arcadia-Eternity-${version.replaceAll('+', '-')}`
+  const prefix = `Arcadia-Eternity-${offline ? 'Offline-' : ''}${version.replaceAll('+', '-')}`
   return targets.map(target => ({
     ...target,
     url: `${base}/${prefix}-${os[target.platform]}-${target.architecture}.${target.format}`,

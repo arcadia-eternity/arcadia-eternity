@@ -1,7 +1,7 @@
 import { sha256Bytes } from '@arcadia-eternity/const'
 import { sha256 } from '@noble/hashes/sha2.js'
 import { bytesToHex } from '@noble/hashes/utils.js'
-import { lstat, readdir } from 'node:fs/promises'
+import { lstat, readFile, readdir, realpath } from 'node:fs/promises'
 import { join } from 'node:path'
 import { Readable } from 'node:stream'
 import { matchesArchiveIntegrity, tarFiles } from './managed-sources.ts'
@@ -205,6 +205,31 @@ async function registryTarball(source: NonNullable<ReturnType<typeof sourceFor>>
       code: 'PACKAGE_ARCHIVE_REQUIRED',
     })
   }
+}
+
+/** Read the original package selected by the lock, using the local npm cache for registry installs. */
+export async function readInstalledPackageArchive(
+  directory: string,
+  name: string,
+  cache: string,
+  signal?: AbortSignal,
+) {
+  const maxBytes = 64 * 1024 * 1024
+  const lock = await readJson(join(directory, 'package-lock.json'), 16 * 1024 * 1024)
+  const source = sourceFor(lock, 'node_modules/' + name)
+  if (!source) throw contentError('ENVIRONMENT_SOURCE_MISSING', `找不到 ${name} 的锁定归档`)
+  let bytes: Buffer
+  if (source.resolved.startsWith('file:')) {
+    const file = join(await realpath(directory), source.resolved.slice(5))
+    const info = await lstat(file)
+    if ((await realpath(file)) !== file || !info.isFile() || info.size > maxBytes) throw contentError('MATERIAL_LIMIT')
+    bytes = await readFile(file, { signal })
+  } else {
+    bytes = await registryTarball(source, name, { offline: true, cache, maxBytes, signal })
+  }
+  if (bytes.length > maxBytes) throw contentError('MATERIAL_LIMIT')
+  verifyArchive(bytes, source.integrity)
+  return bytes
 }
 
 function matchingFiles(ref: ArchiveReference, available: Map<string, Buffer>) {

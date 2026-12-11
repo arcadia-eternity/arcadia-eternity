@@ -122,12 +122,13 @@ export async function mergeDesktopReleaseManifests({ input, output, version: req
       fail(`build receipt does not match ${targetKey(target)}`)
     // '+' is valid SemVer but not an electron-builder GitHub asset filename.
     const prefix = `Arcadia-Eternity-${version.replaceAll('+', '-')}-${target.os}-${target.arch}`
-    const required = target.extensions.map(extension => `${prefix}.${extension}`)
+    const offlinePrefix = prefix.replace('Arcadia-Eternity-', 'Arcadia-Eternity-Offline-')
+    const required = target.extensions.flatMap(extension => [`${prefix}.${extension}`, `${offlinePrefix}.${extension}`])
     const allowed = new Set([...required, 'desktop-build.json'])
     const expectedUpdate = target.updateExtension && `${prefix}.${target.updateExtension}`
     if (target.manifest) {
       allowed.add(target.manifest)
-      for (const name of required) allowed.add(`${name}.blockmap`)
+      for (const extension of target.extensions) allowed.add(`${prefix}.${extension}.blockmap`)
     }
     const entries = await readdir(directory)
     if (target.platform === 'win32' && !entries.includes(`${expectedUpdate}.blockmap`))
@@ -138,7 +139,7 @@ export async function mergeDesktopReleaseManifests({ input, output, version: req
       if (assets.has(name)) fail(`duplicate asset: ${name}`)
       const file = join(directory, name)
       const info = await regularFile(file)
-      if (target.platform === 'darwin' && info.size === 0) fail(`empty Mac disk image: ${name}`)
+      if (info.size === 0) fail(`empty release asset: ${name}`)
       assets.set(name, { file, size: info.size, sha512: await hashFile(file), sourceId: source.artifactId })
     }
     receipts.push({ ...source, build: receipt })

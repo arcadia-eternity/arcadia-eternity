@@ -410,6 +410,15 @@ async function installSource(source: () => Promise<string | null>) {
 async function inspectFile() {
   await installSource(() => libraryClient!.installFile({ offline: offline.value }))
 }
+const exportPackageWithMedia = window.arcadiaDesktop?.exportPackageWithMedia
+async function exportPackage() {
+  const pkg = selected.value?.local
+  if (!pkg || !exportPackageWithMedia) return
+  await run(async () => {
+    const result = await exportPackageWithMedia(pkg.id)
+    if (result) notice.value = `内容包已导出，附带 ${result.files} 个缓存资源`
+  })
+}
 async function inspectNpm() {
   await installSource(() => libraryClient!.installNpm({ spec: npmSpec.value.trim(), offline: offline.value }))
 }
@@ -734,6 +743,9 @@ onBeforeUnmount(() => {
                     >
                   </dl>
                   <p v-if="selected.error" class="problem">{{ selected.error }}</p>
+                  <div v-if="!readonly && selected.local && exportPackageWithMedia" class="detail-actions">
+                    <button :disabled="busy || !!selected.error" @click="exportPackage">导出内容包和缓存资源</button>
+                  </div>
                   <details>
                     <summary>包标识与版本信息</summary>
                     <p>{{ selected.name }} {{ selected.version }}</p>

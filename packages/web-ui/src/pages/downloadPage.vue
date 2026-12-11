@@ -16,6 +16,13 @@
           <option v-for="item in sources" :key="item.base" :value="item.base">{{ item.name }}</option>
         </select>
       </label>
+      <label class="mb-6 flex items-center justify-center gap-2">
+        {{ $t('download.edition', '版本类型') }}
+        <select v-model="offline">
+          <option :value="false">{{ $t('download.standardEdition', '标准版') }}</option>
+          <option :value="true">{{ $t('download.offlineEdition', '离线版（含全部官方资源）') }}</option>
+        </select>
+      </label>
       <section v-if="recommended" class="recommended-download mx-auto mb-12 max-w-md">
         <h2 class="text-2xl font-semibold mb-6 text-center">{{ $t('download.recommended', '推荐下载') }}</h2>
         <DownloadButton :href="recommended.url">
@@ -98,7 +105,7 @@ import WindowsIcon from '@/components/icons/WindowsIcon.vue'
 import MacOSIcon from '@/components/icons/MacOSIcon.vue'
 import LinuxIcon from '@/components/icons/LinuxIcon.vue'
 
-const { version, sources, source, downloads, recommended, platform } = useSmartDownload()
+const { version, sources, source, offline, downloads, recommended, platform } = useSmartDownload()
 const platforms = {
   windows: { name: 'Windows', icon: WindowsIcon },
   macos: { name: 'macOS', icon: MacOSIcon },

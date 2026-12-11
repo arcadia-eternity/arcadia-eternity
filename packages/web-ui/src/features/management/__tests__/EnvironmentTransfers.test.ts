@@ -65,9 +65,27 @@ afterEach(() => {
   dismissedExportRecords.clear()
   pages.splice(0).forEach(page => page.unmount())
   vi.restoreAllMocks()
+  vi.unstubAllGlobals()
 })
 
 describe('environment transfers', () => {
+  it('previews a portable environment archive and forwards its media receipt on confirmation', async () => {
+    const sha256 = 'f'.repeat(64)
+    const preview = vi.fn().mockResolvedValue({ json: JSON.stringify(bundle()), sha256 })
+    vi.stubGlobal('arcadiaDesktop', { previewEnvironmentMediaArchive: preview })
+    const page = open({ canImportMedia: true })
+    const file = new File(['fixture'], 'environment.tar')
+    const input = page.get('input[type="file"]')
+    Object.defineProperty(input.element, 'files', { configurable: true, value: [file] })
+    await input.trigger('change')
+    await flushPromises()
+    expect(preview).toHaveBeenCalledWith(file)
+    expect(page.emitted('import')).toBeUndefined()
+    await page.get('form[aria-label="导入环境"]').trigger('submit')
+    expect(page.emitted('import')).toEqual([
+      [{ bundle: bundle(), expectedRevision: null, mediaArchive: { file, sha256 } }],
+    ])
+  })
   it('previews the captured file and waits for explicit confirmation, always creating a new draft', async () => {
     const page = open()
     await choose(page)

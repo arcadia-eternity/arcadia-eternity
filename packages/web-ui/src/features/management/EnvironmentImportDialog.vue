@@ -3,6 +3,7 @@ import type { EnvironmentImportProbe } from '@arcadia-eternity/content-sdk/manag
 import { ref } from 'vue'
 import { ElDialog, ElButton } from 'element-plus'
 import EnvironmentTransfers from './EnvironmentTransfers.vue'
+import type { EnvironmentMediaImport } from '@/types/mediaCacheArchive'
 import './managementStyles'
 const props = defineProps<{
   target?: string
@@ -11,10 +12,19 @@ const props = defineProps<{
   checkArchives?: (probe: EnvironmentImportProbe) => Promise<string[]>
   error?: string
   allowDownload?: boolean
+  canImportMedia?: boolean
 }>()
 const emit = defineEmits<{
   'update:modelValue': [value: boolean]
-  import: [input: { bundle: unknown; environmentId?: string; expectedRevision: null; allowDownload?: boolean }]
+  import: [
+    input: {
+      bundle: unknown
+      environmentId?: string
+      expectedRevision: null
+      allowDownload?: boolean
+      mediaArchive?: EnvironmentMediaImport
+    },
+  ]
 }>()
 const transfer = ref<InstanceType<typeof EnvironmentTransfers>>()
 function close(done: () => void) {
@@ -48,6 +58,7 @@ function close(done: () => void) {
         :operations="[]"
         :busy="busy"
         :can-import="true"
+        :can-import-media="canImportMedia"
         :can-export="false"
         @import="emit('import', $event)"
       />

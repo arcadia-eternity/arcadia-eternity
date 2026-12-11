@@ -80,6 +80,7 @@ const props = withDefaults(
     updateDependencies?: (environment: ManagedEnvironment) => unknown
     previewExport?: (id: string) => Promise<EnvironmentExportPreview>
     canExport?: boolean
+    canAttachMedia?: boolean
     canDelete?: boolean
     canUse?: boolean
     showUseActions?: boolean
@@ -99,7 +100,7 @@ const emit = defineEmits<{
   removePackage: [environment: ManagedEnvironment, name: string, cascade: boolean]
   save: [document: ManagedEnvironmentDocument, expectedRevision: string | null, copyFrom?: string]
   use: [version: ManagedEnvironmentInstallation, executionPolicy?: 'server' | 'peer']
-  export: [version: ManagedEnvironmentInstallation, selection: EnvironmentExportSelection]
+  export: [version: ManagedEnvironmentInstallation, selection: EnvironmentExportSelection, includeMedia?: boolean]
   delete: [version: ManagedEnvironmentInstallation]
   deleteDraft: [environment: ManagedEnvironment]
 }>()
@@ -904,7 +905,8 @@ function save() {
             :version="latestVersion"
             :preview="previewExport"
             :busy="busy"
-            @export="(version, selection) => emit('export', version, selection)"
+            :can-attach-media="canAttachMedia"
+            @export="(version, selection, includeMedia) => emit('export', version, selection, includeMedia)"
           />
           <ElButton
             v-if="showUseActions !== false"

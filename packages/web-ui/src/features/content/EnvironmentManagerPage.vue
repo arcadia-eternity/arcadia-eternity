@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { Grid } from '@element-plus/icons-vue'
 import EnvironmentMediaCache from './EnvironmentMediaCache.vue'
+import MediaCacheTransfer from './MediaCacheTransfer.vue'
 import EnvironmentLayout from './EnvironmentLayout.vue'
 import { ElIcon } from 'element-plus'
 import { computed, ref, watch, onMounted, onBeforeUnmount } from 'vue'
@@ -144,6 +145,7 @@ function selection(location: Location) {
         :key="JSON.stringify([selected, chosen.environmentVersion])"
         :selection="chosen"
       />
+      <MediaCacheTransfer />
     </header>
     <div class="hub-body">
       <EnvironmentLayout class="hub-layout">

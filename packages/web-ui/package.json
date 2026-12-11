@@ -34,14 +34,17 @@
     "dev:desktop:web": "vite --host localhost --port 5173 --strictPort",
     "electron:dev": "wait-on http://localhost:5173 && cross-env ARCADIA_ELECTRON_DEV_SERVER_URL=http://localhost:5173 electron ./electron/main.ts --remote-debugging-port=9222",
     "build:desktop": "run-s build build:desktop:runtime:deps stage:desktop-runtime electron:pack",
+    "build:desktop:offline": "run-s build build:desktop:runtime:deps stage:desktop-runtime stage:desktop-media electron:pack:offline",
     "build:desktop:preview": "run-s build build:desktop:runtime:deps stage:desktop-runtime:preview electron:pack:preview",
     "electron:pack": "electron-builder --publish never",
+    "electron:pack:offline": "electron-builder --config electron/offline-builder.mjs --publish never",
     "electron:pack:preview": "node ../../scripts/verify-desktop-pack.mjs --preview",
     "electron:pack:publish": "node ../../scripts/verify-desktop-pack.mjs && electron-builder --publish always",
     "build:static": "run-s build:deps build:static-only",
     "build:static-only": "cross-env VITE_STATIC_MODE=1 vite build && node ../../scripts/prepare-static-assets.mjs && node scripts/build-offline.mjs",
     "test:e2e:static": "playwright test --config playwright.static.config.ts",
     "stage:desktop-runtime": "node ../../scripts/stage-desktop-runtime.mjs --output dist/arcadia-server",
+    "stage:desktop-media": "node ../../scripts/prepare-static-assets.mjs --desktop",
     "stage:desktop-runtime:preview": "node ../../scripts/stage-desktop-runtime.mjs --output dist/arcadia-server",
     "build:desktop:runtime:deps": "pnpm --filter @arcadia-eternity/server... run build",
     "typecheck": "pnpm run type-check",
@@ -155,7 +158,8 @@
         "to": "dist",
         "filter": [
           "**/*",
-          "!arcadia-server/**"
+          "!arcadia-server/**",
+          "!.official-media*/**"
         ]
       },
       {

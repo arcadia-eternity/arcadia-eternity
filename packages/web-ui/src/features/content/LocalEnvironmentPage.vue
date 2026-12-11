@@ -32,6 +32,7 @@ import { createWorkshopSource } from '../workshop/workshopSource'
 import { installProjectBuild, joinLocalPackage, localEnvironmentRequest as call } from './localEnvironmentPackages'
 import { authorCall, type SourceProject } from '@/features/authoring/types'
 import type { InstalledContentPackage } from '@/types/contentPackages'
+import type { EnvironmentMediaImport } from '@/types/mediaCacheArchive'
 import { useGameDataStore } from '@/stores/gameData'
 import { isRemoteContentActive } from '@/i18n/serverContent'
 import EnvironmentImportDialog from '@/features/management/EnvironmentImportDialog.vue'
@@ -50,6 +51,7 @@ import {
   type EnvironmentLocation,
 } from './environmentGroups'
 const editRequested = defineModel<boolean>('editRequested', { default: false })
+const windowDesktop = window.arcadiaDesktop
 const props = defineProps<{ selection?: string | null }>()
 const emit = defineEmits<{ catalog: [rows: EnvironmentLocation[]]; select: [key: string]; busy: [value: boolean] }>()
 const drafts = useEnvironmentDrafts()
@@ -472,12 +474,31 @@ function previewExport(installationId: string) {
 function checkArchives(probe: EnvironmentImportProbe) {
   return call<string[]>({ action: 'import-preview', probe })
 }
-async function exportEnvironment(version: ManagedEnvironmentInstallation, mode: EnvironmentExportSelection) {
-  if (busy.value) return
+async function exportEnvironment(
+  version: ManagedEnvironmentInstallation,
+  mode: EnvironmentExportSelection,
+  includeMedia?: boolean,
+) {
+  if (busy.value || version.status !== 'ready') return
   busy.value = true
   error.value = ''
   let url: string | undefined
   try {
+    const desktop = window.arcadiaDesktop
+    if (includeMedia && desktop?.exportEnvironmentWithMedia && desktop.prepareLocalContent) {
+      const prepared = await desktop.prepareLocalContent(version.environmentId)
+      try {
+        if (version.environmentVersion && prepared.environmentVersion !== version.environmentVersion)
+          throw new Error('环境版本已变更，请重新导出')
+        const resources = [...prepared.resources, ...(prepared.skins?.flatMap(({ pack }) => pack.resources) ?? [])]
+        const hashes = [...new Set(resources.flatMap(({ sha256 }) => (sha256 ? [sha256] : [])))]
+        const result = await desktop.exportEnvironmentWithMedia(version.installationId, mode, hashes)
+        if (result && !disposed) notice.value = `环境已导出，附带 ${result.files} 个缓存资源。`
+      } finally {
+        await desktop.releaseLocalContent?.(prepared.token)
+      }
+      return
+    }
     const bundle = await call({ action: 'export', installationId: version.installationId, mode })
     if (disposed) return
     url = URL.createObjectURL(new Blob([JSON.stringify(bundle)], { type: 'application/json' }))
@@ -493,7 +514,15 @@ async function exportEnvironment(version: ManagedEnvironmentInstallation, mode: 
     if (!disposed) busy.value = false
   }
 }
-async function importEnvironment(input: { bundle: unknown; environmentId?: string }) {
+async function importEnvironment({
+  mediaArchive,
+  ...input
+}: {
+  bundle: unknown
+  environmentId?: string
+  allowDownload?: boolean
+  mediaArchive?: EnvironmentMediaImport
+}) {
   if (importingToHost.value) {
     if (!host || !canManageHost.value) {
       error.value = '本机服务器未运行'
@@ -502,7 +531,20 @@ async function importEnvironment(input: { bundle: unknown; environmentId?: strin
     if (await host.importEnvironment(input)) importing.value = false
     return
   }
-  if (await run({ action: 'import', allowDownload: allowDownload.value, ...input }, '正在导入环境。')) {
+  const request = { action: 'import', allowDownload: allowDownload.value, ...input }
+  const action = mediaArchive
+    ? async () => {
+        const result = await call<{ operationId: string }>(request)
+        await waitForEnvironmentApply(
+          async () =>
+            (await call<Snapshot>({ action: 'snapshot' })).operations.find(job => job.id === result.operationId),
+          () => !disposed,
+        )
+        if (!disposed)
+          await window.arcadiaDesktop?.importEnvironmentMediaArchive?.(mediaArchive.file, mediaArchive.sha256)
+      }
+    : request
+  if (await run(action, mediaArchive ? '环境和缓存资源已导入。' : '正在导入环境。')) {
     importing.value = false
     tasksOpen.value = true
   }
@@ -615,6 +657,7 @@ onBeforeUnmount(() => {
       :environments="snapshot.environments"
       :installations="snapshot.installations"
       :can-export="true"
+      :can-attach-media="!!(windowDesktop?.exportEnvironmentWithMedia && windowDesktop?.prepareLocalContent)"
       :preview-export="previewExport"
       @export="exportEnvironment"
       :show-use-actions="true"
@@ -753,6 +796,7 @@ onBeforeUnmount(() => {
       :target="importingToHost ? 'host' : 'local'"
       :check-archives="importingToHost ? host?.checkArchives : checkArchives"
       :allow-download="allowDownload"
+      :can-import-media="!importingToHost && !!windowDesktop?.previewEnvironmentMediaArchive"
       v-model="importing"
       :busy="busy || preparing || !!host?.busy.value"
       :error="(importingToHost && host?.error.value) || error"
