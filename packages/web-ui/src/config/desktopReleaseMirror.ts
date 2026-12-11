@@ -29,6 +29,9 @@ export function readDesktopMirrorIndex(value: unknown) {
   return { format, stable, preview }
 }
 
+/**
+ * @public Used by the R2 publisher, which imports this module from the release source checkout.
+ */
 export function advanceDesktopMirrorIndex(
   index: ReturnType<typeof readDesktopMirrorIndex>,
   version: string,
