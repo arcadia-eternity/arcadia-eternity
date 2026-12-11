@@ -272,6 +272,9 @@ async function prepareBrowserProject(
     baseVersion,
     additions,
     reuseLock && !updateDependencies && baseVersion === priorBaseVersion ? prior?.lockfile : undefined,
+    false,
+    new Map(),
+    updateDependencies,
   )
   const originalSeed = direct.find(row => row.name === seed.project.name && row.version === seed.version)
   if (

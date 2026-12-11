@@ -204,15 +204,17 @@ export function browserDeclarations(info: BrowserEnvironmentInfo): Record<string
   if (info.dependencySpecs) {
     const declarations = { ...info.dependencySpecs }
     const upstream = info.environmentPackage
-    if (upstream && semver.valid(upstream.version) && declarations[upstream.name] === upstream.version)
+    if (upstream && declarations[upstream.name] === upstream.version)
       declarations[upstream.name] = '^' + upstream.version
     return declarations
   }
   const base = info.packages.find(pkg => pkg.name === baseName)
-  const direct = browserDirectPackages(info)
   return {
     ...Object.fromEntries(
-      direct.map(pkg => [pkg.name, pkg.name === info.environmentPackage?.name ? '^' + pkg.version : pkg.version]),
+      browserDirectPackages(info).map(pkg => [
+        pkg.name,
+        pkg.name === info.environmentPackage?.name ? '^' + pkg.version : pkg.version,
+      ]),
     ),
     ...(base && { [baseName]: '^' + base.version }),
   }
