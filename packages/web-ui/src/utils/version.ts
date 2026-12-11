@@ -114,7 +114,13 @@ export async function getDetailedVersionStringAsync(): Promise<string> {
 async function handleUpdateInstallation(version: string): Promise<void> {
   const api = getDesktopApi()
   if (!api?.downloadAndInstallUpdate) {
-    throw new Error('当前环境不支持自动更新')
+    if (!api?.openManualUpdate) throw new Error('当前环境不支持客户端更新')
+    await ElMessageBox.confirm(`发现客户端新版本 ${version}，请下载并手动安装新版。`, '更新提示', {
+      confirmButtonText: '下载更新',
+      cancelButtonText: '稍后更新',
+      type: 'info',
+    })
+    return api.openManualUpdate()
   }
 
   const installation = api.downloadUpdate ? '下载后将在退出时安装。' : '下载后将立即重启安装。'

@@ -1,5 +1,6 @@
 import { mediaMimeForFile } from '@arcadia-eternity/schema'
-import { app, BrowserWindow, Menu, shell, ipcMain, dialog, session, nativeImage } from 'electron'
+import { app, BrowserWindow, Menu, shell, ipcMain, dialog, session, nativeImage, net as electronNet } from 'electron'
+import { desktopUpdateTarget, findDesktopUpdate } from './desktop-update.ts'
 import type { ContextMenuParams, IpcMainInvokeEvent, MenuItemConstructorOptions, WebContents } from 'electron'
 import { createRequire } from 'node:module'
 import { isDeepStrictEqual } from 'node:util'
@@ -119,7 +120,9 @@ const runtimeRequire = app.isPackaged
   : require
 const offlineMedia = app.isPackaged ? bundledMedia(path.join(process.resourcesPath, 'official-media')) : undefined
 const autoUpdater: typeof import('electron-updater').autoUpdater | undefined =
-  process.platform === 'darwin' || offlineMedia?.enabled ? undefined : require('electron-updater').autoUpdater
+  process.platform === 'darwin' ? undefined : require('electron-updater').autoUpdater
+let manualUpdateUrl: string | undefined
+let verifiedUpdate = false
 
 const __filename = fileURLToPath(import.meta.url)
 const __dirname = path.dirname(__filename)
@@ -919,22 +922,34 @@ async function stopLocalServer() {
 }
 
 async function checkForUpdates() {
-  if (!autoUpdater || !app.isPackaged) {
-    return { hasUpdate: false }
+  if (!app.isPackaged) return { hasUpdate: false }
+  verifiedUpdate = false
+  manualUpdateUrl = undefined
+  // Native installation needs the generated builder configuration. Missing
+  // configuration is an error in production, not evidence of being up to date.
+  if (autoUpdater) await fs.access(path.join(process.resourcesPath, 'app-update.yml'))
+  const target = desktopUpdateTarget(process.platform, process.arch, !!offlineMedia?.enabled)
+  const latest = await findDesktopUpdate(app.getVersion(), target, (url, options) => electronNet.fetch(url, options))
+  if (!latest) return { hasUpdate: false }
+  if (!autoUpdater) {
+    manualUpdateUrl = `${latest.base}/${latest.name}`
+    return { hasUpdate: true, version: latest.version }
   }
-
-  try {
-    await fs.access(path.join(process.resourcesPath, 'app-update.yml'))
-  } catch (error) {
-    if ((error as NodeJS.ErrnoException).code === 'ENOENT') return { hasUpdate: false }
-    throw error
-  }
-
+  // GitHub's desktop tags can have a package-name prefix. Select the exact
+  // release and variant ourselves rather than asking its provider to infer it.
+  autoUpdater.setFeedURL({ provider: 'generic', url: latest.base, channel: target.channel })
+  autoUpdater.previousBlockmapBaseUrlOverride = latest.previousBase
   const result = await autoUpdater.checkForUpdates()
-  const version = result?.updateInfo?.version
-  const hasUpdate = result?.isUpdateAvailable === true && typeof version === 'string'
-
-  return hasUpdate ? { hasUpdate: true, version } : { hasUpdate: false }
+  if (
+    !result?.isUpdateAvailable ||
+    result.updateInfo.version !== latest.version ||
+    result.updateInfo.files.length !== 1 ||
+    result.updateInfo.files[0]?.url !== latest.name ||
+    result.updateInfo.path !== latest.name
+  )
+    throw new Error('Desktop update manifest does not match the selected installer')
+  verifiedUpdate = true
+  return { hasUpdate: true, version: latest.version }
 }
 
 function setupIpcHandlers() {
@@ -1599,20 +1614,20 @@ function setupIpcHandlers() {
   })
 
   handle('desktop:get-app-version', () => app.getVersion())
+  handle('desktop:check-for-updates', () => checkForUpdates())
   if (autoUpdater) {
-    handle('desktop:check-for-updates', () => checkForUpdates())
     handle('desktop:download-update', async () => {
-      if (!app.isPackaged) throw new Error('仅在打包版本支持自动更新')
+      if (!app.isPackaged || !verifiedUpdate) throw new Error('请先检查并验证客户端更新')
       await autoUpdater.downloadUpdate()
     })
     handle('desktop:download-and-install-update', async () => {
-      if (!app.isPackaged) throw new Error('仅在打包版本支持自动更新')
+      if (!app.isPackaged || !verifiedUpdate) throw new Error('请先检查并验证客户端更新')
       await autoUpdater.downloadUpdate()
       autoUpdater.quitAndInstall()
     })
   } else {
     handle('desktop:open-manual-update', () =>
-      shell.openExternal('https://github.com/arcadia-eternity/arcadia-eternity/releases'),
+      shell.openExternal(manualUpdateUrl ?? 'https://github.com/arcadia-eternity/arcadia-eternity/releases'),
     )
   }
 

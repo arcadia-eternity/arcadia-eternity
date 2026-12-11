@@ -51,13 +51,13 @@
 
         <div v-if="desktopApi?.openManualUpdate || desktopApi?.checkForUpdates" class="pt-3 border-t">
           <el-button
-            v-if="desktopApi.openManualUpdate"
+            v-if="desktopApi.openManualUpdate && !desktopApi.checkForUpdates"
             @click="openManualUpdate"
             type="primary"
             size="small"
             class="w-full"
           >
-            下载 macOS 更新（DMG）
+            打开客户端下载页面
           </el-button>
           <el-button
             v-else
