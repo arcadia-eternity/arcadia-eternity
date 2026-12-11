@@ -49,6 +49,7 @@ export async function installWorkshopPackages(
   previousLock?: string,
   roomAcquisition = false,
   roomPins: ReadonlyMap<string, string> = new Map(),
+  freshInstall = false,
 ): Promise<BrowserInstallation> {
   if (!window.isSecureContext) throw new Error('网页工坊安装需要 HTTPS 或 localhost。')
   const signal = AbortSignal.timeout(180_000)
@@ -92,7 +93,7 @@ export async function installWorkshopPackages(
   }
   if (release) dependencyEntries(release)
   const recipeLock = recipe?.files.get('npm-shrinkwrap.json') ?? recipe?.files.get('package-lock.json')
-  const published = recipeLock && readNpmLock(text.decode(recipeLock))
+  const published = !freshInstall && recipeLock ? readNpmLock(text.decode(recipeLock)) : undefined
   if (published && !sameDependencies(root, published.packages[''])) throw new Error('环境依赖与 npm 锁文件不一致')
   for (const item of release ? additions : targets) {
     if (item.project.name === baseName) continue
@@ -110,7 +111,7 @@ export async function installWorkshopPackages(
     )
   const hostBytes = installedBase?.archive ?? (await legacyHostArchive())
   const host = { version: baseVersion, integrity: await archiveIntegrity(hostBytes), files: installedBase?.files }
-  const saved = previousLock && readNpmLock(previousLock)
+  const saved = !freshInstall && previousLock ? readNpmLock(previousLock) : undefined
   if (saved && saved.packages[baseLocation]?.resolved !== hostArchive) throw new Error('环境锁缺少内置基础包')
   if (roomAcquisition && saved && !sameDependencies(saved.packages[''], root))
     throw new Error('工坊配方与房间锁文件不匹配')
