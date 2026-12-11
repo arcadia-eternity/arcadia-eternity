@@ -134,7 +134,7 @@
               class="border-b border-slate-200 py-3 last:border-b-0"
             >
               <RouterLink
-                :to="{ name: 'SkillDetail', params: { id: entry.id } }"
+                :to="{ name: 'SkillDetail', params: { id: entry.id }, query: route.query }"
                 class="inline-flex items-center gap-2 font-semibold text-teal-800 hover:underline"
               >
                 <span v-if="entry.level !== undefined" class="text-sm font-normal tabular-nums text-slate-600"
@@ -179,7 +179,7 @@
               <h2 class="mb-4 text-xl font-bold">{{ i18next.t(`dex.speciesDetail.${group.key}`, { ns: 'webui' }) }}</h2>
               <div v-for="id in group.ids" :key="id" class="mb-3 last:mb-0">
                 <RouterLink
-                  :to="{ name: 'MarkDetail', params: { id } }"
+                  :to="{ name: 'MarkDetail', params: { id }, query: route.query }"
                   class="font-semibold text-teal-800 hover:underline"
                   >{{ getMarkName(id) }}</RouterLink
                 >

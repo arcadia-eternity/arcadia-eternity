@@ -1,4 +1,5 @@
 import type { DebugEnvironmentBridge } from '@/features/authoring/debugEnvironment'
+import type { EnvironmentMediaArchive, MediaCacheArchiveResult } from './mediaCacheArchive'
 
 interface DesktopUpdateCheckResult {
   hasUpdate: boolean
@@ -40,14 +41,15 @@ export interface ArcadiaDesktopApi {
     input: Record<string, unknown>,
   ) => Promise<{ result?: unknown; error?: { code: string; message: string; file?: string } }>
   onAuthorChanged?: (callback: (event: { id: string; file?: string; type: string }) => void) => () => void
-  getBackendConfig(): Promise<{ schemaVersion: 1; backendOrigin: string }>
+  getBackendConfig(): Promise<{ schemaVersion: 1; backendOrigin: string; autoConnect?: boolean }>
+  bundledOfficialMedia?: boolean
   openServerWebsite(input: { url: string }): Promise<void>
   openRemotePlay(input: { url: string; mode?: 'play' | 'management' }): Promise<unknown>
   listContentPackages?: () => Promise<import('./contentPackages').ContentLibrarySnapshot>
   refreshOfficialEnvironments?: () => Promise<void>
   prepareLocalContent?: (environmentId?: string) => Promise<{
     skins?: import('../services/skins').ResolvedSkinMaterial[]
-    packages?: { name: string; version: string }[]
+    packages?: import('@arcadia-eternity/protocol').ServerEnvironmentDescriptor['packages']
     environmentVersion?: string
     gameplayRevision?: string
     environmentId?: string
@@ -89,6 +91,16 @@ export interface ArcadiaDesktopApi {
   writeMediaCache?: (scope: string, url: string, bytes: Uint8Array) => Promise<void>
   clearMediaCache?: (scope: string) => Promise<void>
   mediaCacheUsage?: (scope: string) => Promise<{ files: number; bytes: number }>
+  exportMediaCache?: () => Promise<MediaCacheArchiveResult | null>
+  importMediaCache?: () => Promise<MediaCacheArchiveResult | null>
+  exportEnvironmentWithMedia?: (
+    id: string,
+    mode: import('@arcadia-eternity/content-sdk/management-workspace').EnvironmentExportSelection,
+    hashes: string[],
+  ) => Promise<MediaCacheArchiveResult | null>
+  previewEnvironmentMediaArchive?: (file: File) => Promise<EnvironmentMediaArchive>
+  importEnvironmentMediaArchive?: (file: File, sha256: string) => Promise<null>
+  exportPackageWithMedia?: (id: string) => Promise<MediaCacheArchiveResult | null>
   getAppVersion: () => Promise<string>
   openManualUpdate?: () => Promise<void>
   checkForUpdates?: () => Promise<DesktopUpdateCheckResult>

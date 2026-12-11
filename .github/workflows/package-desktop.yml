@@ -53,7 +53,7 @@ jobs:
             config: linux
             args: '--linux AppImage --x64'
     runs-on: ${{ matrix.runner }}
-    timeout-minutes: 60
+    timeout-minutes: 90
     defaults:
       run:
         shell: bash
@@ -184,6 +184,48 @@ jobs:
             xvfb-run --auto-servernum "${command[@]}"
           else
             "${command[@]}"
+          fi
+      - name: Restore verified official media downloads
+        uses: actions/cache@v6.1.0
+        with:
+          path: packages/web-ui/.static-assets-cache
+          key: official-desktop-media-${{ hashFiles('packs/base/data/resources/**/*.yaml') }}
+          restore-keys: official-desktop-media-
+          enableCrossOsArchive: true
+      - name: Bundle all official media
+        run: pnpm --filter @arcadia-eternity/web-ui stage:desktop-media
+      - name: Build the offline installers
+        env:
+          ARTIFACT_NAME: Arcadia-Eternity-Offline-${{ steps.metadata.outputs.artifact_version }}-${{ matrix.os }}-${{ matrix.arch }}.${ext}
+        run: |
+          hook="$(node -p "require('node:path').resolve('scripts/verify-desktop-pack.mjs')")"
+          pnpm --filter @arcadia-eternity/web-ui electron:pack:offline ${{ matrix.args }} \
+            --config.beforePack="$hook" --config.afterPack="$hook" \
+            --config.electronDist="$ARCADIA_ELECTRON_DIST" \
+            --config.extraMetadata.version="$RELEASE_VERSION" \
+            --config.${{ matrix.config }}.artifactName="$ARTIFACT_NAME"
+      - name: Verify offline startup and read bundled media
+        timeout-minutes: 10
+        env:
+          ARTIFACT_BASE: packages/web-ui/release-offline/Arcadia-Eternity-Offline-${{ steps.metadata.outputs.artifact_version }}-${{ matrix.os }}-${{ matrix.arch }}
+        run: |
+          case "$EXPECTED_PLATFORM" in
+            darwin)
+              artifact="$ARTIFACT_BASE.dmg"
+              hdiutil verify "$artifact"
+              ;;
+            win32) artifact="$ARTIFACT_BASE.zip" ;;
+            linux) artifact="$ARTIFACT_BASE.AppImage" ;;
+          esac
+          command=(node scripts/verify-desktop-installation.mjs --startup "$artifact" .artifacts/desktop-startup/offline --offline-media)
+          if [[ "$EXPECTED_PLATFORM" == linux ]]; then
+            xvfb-run --auto-servernum "${command[@]}"
+          else
+            "${command[@]}"
+          fi
+          cp "$artifact" packages/web-ui/release/
+          if [[ "$EXPECTED_PLATFORM" == win32 ]]; then
+            cp "$ARTIFACT_BASE.exe" packages/web-ui/release/
           fi
       - name: Preserve startup diagnostics
         if: failure()

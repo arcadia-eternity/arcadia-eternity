@@ -44,6 +44,7 @@ export {
   inspectInstalledProject,
   hasInstalledClosure,
 } from './environment-member-transfer.ts'
+export { readInstalledPackageArchive } from './environment-sharing.ts'
 import { parseManifestDraft, preparedDocument } from './prepared-document.ts'
 import {
   isExternalEnvironment,

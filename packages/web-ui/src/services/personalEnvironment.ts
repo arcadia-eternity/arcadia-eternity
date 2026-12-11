@@ -188,7 +188,8 @@ async function checkedDescriptor(value: unknown, rules: PersonalRules): Promise<
       'registryBuildId',
     ]) ||
     descriptor.packages.some(
-      pkg => !exact(pkg as unknown as Record<string, unknown>, ['name', 'version', 'projectId', 'namespace']),
+      pkg =>
+        !exact(pkg as unknown as Record<string, unknown>, ['name', 'version', 'projectId', 'namespace', 'displayName']),
     ) ||
     descriptor.id !== (await digestJson(descriptorIdentity(descriptor, rules)))
   )

@@ -32,6 +32,7 @@ export function releasePayload(source, included, presentation, skins) {
     'type',
     'engines',
     'arcadia',
+    'arcadiaDisplayName',
     'arcadiaSkins',
     'dependencies',
     'optionalDependencies',

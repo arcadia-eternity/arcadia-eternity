@@ -32,6 +32,10 @@ GitHub 为基础包保留发行草稿，玩家通过 npm 收到稳定版，GitHu
 
 独立打包时，在 Actions 中选择 **Package Desktop Client → Run workflow**。安装包使用所选提交的客户端版本和内容，保存在该次运行的 Artifacts 中。
 
+各平台同时提供标准版和 `Arcadia-Eternity-Offline-*` 离线版。离线版随包分发该版本官方内容清单里的全部媒体资源，首次启动即可用于本地环境。本地打包可运行 `pnpm --filter @arcadia-eternity/web-ui build:desktop:offline`，产物位于 `packages/web-ui/release-offline/`。离线版通过下载新版离线安装包更新。
+
+桌面客户端的环境页提供独立的「导入资源缓存」「导出资源缓存」入口。缓存包按 SHA-256 保存资源，安装后所有引用相同哈希的环境和内容包都能复用。导出环境时选中「附带已缓存的资源」，或在已安装内容包详情中选择「导出内容包和缓存资源」，可将清单引用且已缓存的资源一同打入 `.tar` 文件。接收者可以从对应的环境或内容包导入入口打开该文件。
+
 正式桌面发行和生产服务端构建从该次提交的版本清单选择基础包标签，将该标签下的基础包和两个环境包作为离线初始内容。切换到独立环境包布局时，先发布包含三个目录的数据标签，再构建正式客户端或服务端。日常开发仍使用工作区源码。
 
 基础包和 Slow 示例的 `engines.arcadia` 默认使用 `^N.0.0`。根组件的 Release Please `generic` 条目读取两个 `package.json` 中的顶层 `x-release-please-start-major` 和 `x-release-please-end` 标记，只更新两者之间 `engines.arcadia` 的主版本号。客户端从 5.x 升至 6.0.0 时，两处范围都会变为 `^6.0.0`。同一主版本内发版时范围保持原值。Slow 示例的 SDK 依赖仍由根组件更新为完整客户端版本。`packs` 组件负责基础包和两个环境包的 npm 版本，单独发内容时保持客户端兼容范围。

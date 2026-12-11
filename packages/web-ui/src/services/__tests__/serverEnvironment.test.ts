@@ -67,6 +67,23 @@ describe('server environment display readiness', () => {
     )
     await expect(listServerEnvironments('https://server-a.test', invalidPolicy)).rejects.toThrow('格式不正确')
   })
+  it('reads optional package display names while accepting a catalog from an older server', async () => {
+    const localized = structuredClone(descriptor)
+    localized.packages[0].displayName = { defaultLocale: 'zh-CN', names: { 'zh-CN': '样例包', en: 'Sample Pack' } }
+    const request = vi.fn(async () =>
+      Response.json({
+        protocolVersion: PROTOCOL_VERSION,
+        environments: [localized, descriptor].map((row, index) => ({
+          ...row,
+          id: index === 0 ? row.id : 'b'.repeat(64),
+          resources: [],
+        })),
+      }),
+    )
+    const [current, legacy] = await listServerEnvironments('https://server-a.test', request)
+    expect(current.packages[0].displayName).toEqual(localized.packages[0].displayName)
+    expect(legacy.packages[0]).toEqual(descriptor.packages[0])
+  })
   it('reads each server catalog independently without downloading display assets', async () => {
     const request = fake()
     expect(environmentServerUrl('wss://server-a.test/')).toBe('https://server-a.test')

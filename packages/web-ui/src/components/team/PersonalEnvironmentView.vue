@@ -226,6 +226,7 @@ watch(
           environmentId: choice.preference.environmentId,
           environmentVersion: choice.server.environmentVersion,
           rules: choice.server.rules,
+          packages: choice.server.packages,
           remote: true,
         })
         previousDisplay?.()
@@ -249,6 +250,7 @@ watch(
               environmentId: captured.environmentId,
               environmentVersion: captured.environmentVersion,
               rules: captured.rules,
+              packages: captured.packages,
               effectMarkRelations: captured.effectMarkRelations,
             })
             disposeDisplay?.()

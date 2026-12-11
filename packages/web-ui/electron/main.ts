@@ -11,6 +11,8 @@ import path from 'node:path'
 import { fileURLToPath, pathToFileURL } from 'node:url'
 import { promises as fs } from 'node:fs'
 import { desktopMediaCache } from './media-cache.ts'
+import { exportMediaCache, withMediaArchive } from './media-cache-archive.ts'
+import { bundledMedia } from './bundled-media.ts'
 import { LocalBattleHost } from './local-battle-host.ts'
 import { LocalServerController } from './local-server-controller.ts'
 import { readLocalBuiltinEnvironmentId } from './local-server-profile.ts'
@@ -37,7 +39,11 @@ import type { ArcadiaDesktopApi, ContentProjectAction } from '../src/types/deskt
 import type { ContentPackageAction } from '../src/types/contentPackages.ts'
 import type { AuthorWorkshopRequest } from '../src/types/authorWorkshop.ts'
 import type { AuthorCoverRequest } from '../src/types/authorCover.ts'
-import type { EnvironmentDocument, OwnedContentWorkspace } from '@arcadia-eternity/content-sdk/management-workspace'
+import type {
+  EnvironmentDocument,
+  EnvironmentExportSelection,
+  OwnedContentWorkspace,
+} from '@arcadia-eternity/content-sdk/management-workspace'
 
 type RuntimeModules = {
   '@arcadia-eternity/content-sdk/workspace': AuthorApi
@@ -111,8 +117,9 @@ const require = createRequire(import.meta.url)
 const runtimeRequire = app.isPackaged
   ? createRequire(path.join(process.resourcesPath, 'arcadia-server/package.json'))
   : require
+const offlineMedia = app.isPackaged ? bundledMedia(path.join(process.resourcesPath, 'official-media')) : undefined
 const autoUpdater: typeof import('electron-updater').autoUpdater | undefined =
-  process.platform === 'darwin' ? undefined : require('electron-updater').autoUpdater
+  process.platform === 'darwin' || offlineMedia?.enabled ? undefined : require('electron-updater').autoUpdater
 
 const __filename = fileURLToPath(import.meta.url)
 const __dirname = path.dirname(__filename)
@@ -598,15 +605,19 @@ async function refreshDesktopEnvironments(workspace: OwnedContentWorkspace) {
     '@arcadia-eternity/content-sdk/management-workspace',
   )
   let catalog = await library.officialEnvironmentCatalog()
-  try {
-    const baseManifest = JSON.parse(await fs.readFile(path.join(library.officialPackageRoot!, 'package.json'), 'utf8'))
-    const { fetchOfficialEnvironmentCatalog } = await loadRuntimeModule(
-      '@arcadia-eternity/content-sdk/registry-releases',
-    )
-    const signal = AbortSignal.timeout(12_000)
-    catalog = await fetchOfficialEnvironmentCatalog(baseManifest.version, 'https://registry.npmjs.org/', signal)
-  } catch (error) {
-    console.warn('Using shipped official environments because the update check failed', error)
+  if (!offlineMedia?.enabled) {
+    try {
+      const baseManifest = JSON.parse(
+        await fs.readFile(path.join(library.officialPackageRoot!, 'package.json'), 'utf8'),
+      )
+      const { fetchOfficialEnvironmentCatalog } = await loadRuntimeModule(
+        '@arcadia-eternity/content-sdk/registry-releases',
+      )
+      const signal = AbortSignal.timeout(12_000)
+      catalog = await fetchOfficialEnvironmentCatalog(baseManifest.version, 'https://registry.npmjs.org/', signal)
+    } catch (error) {
+      console.warn('Using shipped official environments because the update check failed', error)
+    }
   }
   const previousEnvironmentId = await readLocalBuiltinEnvironmentId(
     localServerStateDirectory,
@@ -1071,7 +1082,11 @@ function setupIpcHandlers() {
   handle('desktop:open-remote-play', (_event, input: DesktopInput<'openRemotePlay'>) =>
     remotePlay.open(input?.url, { mode: input?.mode }),
   )
-  handle('desktop:get-backend-config', () => ({ schemaVersion: 1, backendOrigin: 'https://test-battle.fly.dev' }))
+  handle('desktop:get-backend-config', () => ({
+    schemaVersion: 1,
+    backendOrigin: 'https://test-battle.fly.dev',
+    ...(offlineMedia?.enabled && { autoConnect: false }),
+  }))
   function requireLocalBattleCaller(event: IpcMainInvokeEvent) {
     if (!isTrustedDesktopRequest(event, mainWindow?.webContents, rendererUrl))
       throw new Error('Unauthorized desktop frame')
@@ -1400,11 +1415,21 @@ function setupIpcHandlers() {
     const selected = await dialog.showOpenDialog(mainWindow!, {
       title: '安装内容包',
       properties: ['openFile'],
-      filters: [{ name: '内容包', extensions: ['tgz', 'zip'] }],
+      filters: [{ name: '内容包', extensions: ['tgz', 'zip', 'tar'] }],
     })
     requireLocalBattleCaller(event)
     if (selected.canceled || !selected.filePaths[0]) return null
-    return getContentLibrary().installFile(selected.filePaths[0], options?.offline === true)
+    const file = selected.filePaths[0]
+    const library = getContentLibrary()
+    if (!/\.tar$/i.test(file)) return library.installFile(file, options?.offline === true)
+    return library.installTransfer(file, options?.offline === true, (stage, signal) =>
+      withMediaArchive(file, async archive => {
+        signal.throwIfAborted()
+        if (archive.attachment?.name !== 'package.tgz') throw new Error('归档中没有内容包')
+        await archive.install(media)
+        return stage(archive.attachment.file)
+      }),
+    )
   })
   handle('desktop:install-npm-content-package', (event, options: DesktopInput<'installNpmContentPackage'>) => {
     requireLocalBattleCaller(event)
@@ -1485,8 +1510,11 @@ function setupIpcHandlers() {
 
   const media = desktopMediaCache(
     app.getPath('userData'),
-    (digest, limit) => getContentLibrary().installedMedia(digest, limit),
-    (digest, limit) => getContentLibrary().hasInstalledMedia(digest, limit),
+    async (digest, limit) =>
+      (await offlineMedia?.read(digest, limit)) ?? getContentLibrary().installedMedia(digest, limit),
+    async (digest, limit) =>
+      (await offlineMedia?.has(digest, limit)) || getContentLibrary().hasInstalledMedia(digest, limit),
+    offlineMedia?.readSource,
   )
   function registerMedia<Args extends unknown[]>(
     operation: keyof typeof media,
@@ -1504,6 +1532,71 @@ function setupIpcHandlers() {
   registerMedia('write', media.write)
   registerMedia('clear', media.clear)
   registerMedia('usage', media.usage)
+  const cacheFilters = [{ name: 'Arcadia 资源归档', extensions: ['tar'] }]
+  async function mediaDestination(event: IpcMainInvokeEvent, title: string, defaultPath: string) {
+    const { canceled, filePath } = await dialog.showSaveDialog(mainWindow!, {
+      title,
+      defaultPath,
+      filters: cacheFilters,
+    })
+    requireLocalBattleCaller(event)
+    return canceled ? undefined : filePath
+  }
+  handle('desktop:media-export', async event => {
+    const file = await mediaDestination(event, '导出资源缓存', 'arcadia-media-cache.tar')
+    return file ? exportMediaCache(media, file) : null
+  })
+  handle('desktop:media-import', async event => {
+    const { canceled, filePaths } = await dialog.showOpenDialog(mainWindow!, {
+      title: '导入资源缓存',
+      properties: ['openFile'],
+      filters: cacheFilters,
+    })
+    requireLocalBattleCaller(event)
+    if (canceled || !filePaths[0]) return null
+    return withMediaArchive(filePaths[0], archive => archive.install(media))
+  })
+  handle(
+    'desktop:export-environment-with-media',
+    async (event, installationId: string, mode: EnvironmentExportSelection, hashes: string[]) => {
+      const file = await mediaDestination(event, '导出环境和缓存资源', 'arcadia-environment.tar')
+      if (!file) return null
+      const bundle = await getLocalEnvironments().request({ action: 'export', installationId, mode })
+      return exportMediaCache(media, file, {
+        hashes,
+        attachment: { name: 'environment.json', bytes: Buffer.from(JSON.stringify(bundle)) },
+      })
+    },
+  )
+  handle('desktop:read-environment-media-archive', (_event, file: string, expected?: string) => {
+    if (typeof file !== 'string' || !/\.tar$/i.test(file)) throw new Error('请选择环境资源归档')
+    return withMediaArchive(file, async archive => {
+      if (archive.attachment?.name !== 'environment.json') throw new Error('归档中没有环境文件')
+      if (expected !== undefined) {
+        if (archive.sha256 !== expected) throw new Error('环境归档已变更，请重新选择')
+        await archive.install(media)
+        return null
+      }
+      return { json: await fs.readFile(archive.attachment.file, 'utf8'), sha256: archive.sha256 }
+    })
+  })
+  handle('desktop:export-package-with-media', async (event, id: string) => {
+    const file = await mediaDestination(event, '导出内容包和缓存资源', 'arcadia-package.tar')
+    if (!file) return null
+    const { readInstalledPackageArchive } = await loadRuntimeModule(
+      '@arcadia-eternity/content-sdk/management-workspace',
+    )
+    return getContentLibrary().withPackageTransfer(
+      id,
+      contentNpmCache(),
+      readInstalledPackageArchive,
+      (bytes, hashes) =>
+        exportMediaCache(media, file, {
+          hashes,
+          attachment: { name: 'package.tgz', bytes },
+        }),
+    )
+  })
 
   handle('desktop:get-app-version', () => app.getVersion())
   if (autoUpdater) {
@@ -1543,6 +1636,7 @@ function createMainWindow() {
     minHeight: 700,
     webPreferences: {
       preload: preloadPath,
+      additionalArguments: offlineMedia?.enabled ? ['--arcadia-bundled-media'] : [],
       contextIsolation: true,
       nodeIntegration: false,
       sandbox: true,

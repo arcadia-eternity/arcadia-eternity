@@ -1,6 +1,8 @@
-const { contextBridge, ipcRenderer } = require('electron')
+const { contextBridge, ipcRenderer, webUtils } = require('electron')
+const bundledOfficialMedia = process.argv.includes('--arcadia-bundled-media')
 
 const desktopApi = {
+  bundledOfficialMedia,
   setTeamDraftPending: pending => ipcRenderer.send('team-draft:pending', pending),
   profile: input => ipcRenderer.invoke('desktop:profile', input),
   onProfileChanged: callback => {
@@ -44,8 +46,17 @@ const desktopApi = {
   writeMediaCache: (scope, url, bytes) => ipcRenderer.invoke('desktop:media-write', scope, url, bytes),
   clearMediaCache: scope => ipcRenderer.invoke('desktop:media-clear', scope),
   mediaCacheUsage: scope => ipcRenderer.invoke('desktop:media-usage', scope),
+  exportMediaCache: () => ipcRenderer.invoke('desktop:media-export'),
+  importMediaCache: () => ipcRenderer.invoke('desktop:media-import'),
+  exportEnvironmentWithMedia: (id, mode, hashes) =>
+    ipcRenderer.invoke('desktop:export-environment-with-media', id, mode, hashes),
+  previewEnvironmentMediaArchive: file =>
+    ipcRenderer.invoke('desktop:read-environment-media-archive', webUtils.getPathForFile(file)),
+  importEnvironmentMediaArchive: (file, digest) =>
+    ipcRenderer.invoke('desktop:read-environment-media-archive', webUtils.getPathForFile(file), digest),
+  exportPackageWithMedia: id => ipcRenderer.invoke('desktop:export-package-with-media', id),
   getAppVersion: () => ipcRenderer.invoke('desktop:get-app-version'),
-  ...(process.platform === 'darwin'
+  ...(process.platform === 'darwin' || bundledOfficialMedia
     ? { openManualUpdate: () => ipcRenderer.invoke('desktop:open-manual-update') }
     : {
         checkForUpdates: () => ipcRenderer.invoke('desktop:check-for-updates'),

@@ -15,6 +15,7 @@ import {
   isContentLocaleField,
   contentLocaleCollection,
   LearnableSkillSchema,
+  LocalizedPackageNameSchema,
   SpeciesSchema,
   SkillSchema,
   MarkConfigSchema,
@@ -163,6 +164,7 @@ export function validateEnvironmentDescriptor(value: unknown): asserts value is 
       !identifier(pkg.namespace) ||
       !identifier(pkg.name) ||
       !identifier(pkg.version) ||
+      (pkg.displayName !== undefined && !LocalizedPackageNameSchema.safeParse(pkg.displayName).success) ||
       projects.has(pkg.projectId) ||
       namespaces.has(pkg.namespace)
     )

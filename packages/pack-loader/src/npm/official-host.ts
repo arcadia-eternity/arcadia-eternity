@@ -104,7 +104,10 @@ export function withShippedCatalogArchive<T>(
 }
 
 async function catalogMaterials(root: string) {
-  const { name, version, arcadia, arcadiaEternityPack, engines } = await readPackageJson(root, 'package.json')
+  const { name, version, arcadia, arcadiaEternityPack, arcadiaDisplayName, engines } = await readPackageJson(
+    root,
+    'package.json',
+  )
   if (!/^(?:@[a-z0-9._-]+\/)?[a-z0-9][a-z0-9._-]*$/.test(name) || !arcadia?.catalog)
     fail('NPM_METADATA', root, 'Expected a compiled catalog package with a valid npm name')
   const presentation = parseWithErrors(PresentationManifestSchema, await readPackageJson(root, arcadia.presentation))
@@ -116,7 +119,14 @@ async function catalogMaterials(root: string) {
     arcadia.catalog,
     ...presentation.resources.filter(resource => resource.kind === 'file').map(resource => resource.source),
   ])
-  const manifest = { name, version, arcadia, arcadiaEternityPack, ...(engines ? { engines } : {}) }
+  const manifest = {
+    name,
+    version,
+    arcadia,
+    arcadiaEternityPack,
+    ...(arcadiaDisplayName !== undefined && { arcadiaDisplayName }),
+    ...(engines ? { engines } : {}),
+  }
   return { manifest, paths: [...paths].sort() }
 }
 

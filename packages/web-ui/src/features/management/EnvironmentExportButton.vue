@@ -11,12 +11,16 @@ const props = defineProps<{
   version: ManagedEnvironmentInstallation
   preview: (id: string) => Promise<EnvironmentExportPreview>
   busy: boolean
+  canAttachMedia?: boolean
 }>()
-const emit = defineEmits<{ export: [version: ManagedEnvironmentInstallation, selection: EnvironmentExportSelection] }>()
+const emit = defineEmits<{
+  export: [version: ManagedEnvironmentInstallation, selection: EnvironmentExportSelection, includeMedia?: boolean]
+}>()
 const options = ref<EnvironmentExportPreview>()
 const publicPackages = computed(() => options.value?.dependencies.filter(pkg => !pkg.manual) ?? [])
 const privatePackages = computed(() => options.value?.dependencies.filter(pkg => pkg.manual) ?? [])
 const includePublic = ref(false)
+const includeMedia = ref(false)
 const selectedPrivate = ref<string[]>([])
 const loading = ref(false)
 const error = ref('')
@@ -31,11 +35,12 @@ async function start() {
   try {
     const result = await props.preview(props.version.installationId)
     if (disposed) return
-    if (!result.dependencies.length) {
+    if (!result.dependencies.length && !props.canAttachMedia) {
       emit('export', props.version, { revision: result.revision, locations: [] })
       return
     }
     includePublic.value = false
+    includeMedia.value = false
     selectedPrivate.value = []
     options.value = result
   } catch (cause) {
@@ -46,13 +51,18 @@ async function start() {
 }
 function confirm() {
   if (!options.value || props.busy) return
-  emit('export', props.version, {
-    revision: options.value.revision,
-    locations: [
-      ...(includePublic.value ? publicPackages.value.map(pkg => pkg.location) : []),
-      ...selectedPrivate.value,
-    ],
-  })
+  emit(
+    'export',
+    props.version,
+    {
+      revision: options.value.revision,
+      locations: [
+        ...(includePublic.value ? publicPackages.value.map(pkg => pkg.location) : []),
+        ...selectedPrivate.value,
+      ],
+    },
+    includeMedia.value || undefined,
+  )
   options.value = undefined
 }
 function size(bytes: number) {
@@ -70,6 +80,7 @@ function size(bytes: number) {
     append-to-body
     @close="options = undefined"
   >
+    <ElCheckbox v-if="canAttachMedia" v-model="includeMedia">附带已缓存的资源</ElCheckbox>
     <ElCheckbox v-if="publicPackages.length" v-model="includePublic"
       >随文件附上公共依赖（{{ publicPackages.length }} 个，约
       {{ size(publicPackages.reduce((sum, pkg) => sum + pkg.bytes, 0)) }}）</ElCheckbox

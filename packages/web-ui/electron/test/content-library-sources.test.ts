@@ -11,6 +11,9 @@ import { ManagedProjects } from '../../../content-dev/src/managed-projects.ts'
 import { packBuiltProject } from '../../../content-dev/src/pack-project.ts'
 import { nativeBuildIdentity } from '@arcadia-eternity/battle/build'
 import { inspectNpmProject, prepareNpmProject, resolveNpmInvocation } from '@arcadia-eternity/pack-loader/node'
+import { readInstalledPackageArchive } from '../../../content-dev/src/environment-sharing.ts'
+import { desktopMediaCache } from '../media-cache.ts'
+import { exportMediaCache, withMediaArchive } from '../media-cache-archive.ts'
 
 const exec = promisify(execFile)
 const environment = sources => ({
@@ -210,6 +213,30 @@ const selection = snapshot => ({
   revision: snapshot.revision,
   activeIds: snapshot.activeIds,
   desiredIds: snapshot.desiredIds,
+})
+
+test('an installed package archive can be exported and installed through the portable resource archive', async t => {
+  const sender = await fixture(t, { reviewInstall: () => true })
+  const receiver = await fixture(t, { reviewInstall: () => true })
+  const id = await sender.library.installFile(sender.source.archive, true)
+  const transfer = join(sender.root, 'package.tar')
+  const media = desktopMediaCache(sender.root)
+  await sender.library.withPackageTransfer(
+    id,
+    join(sender.root, 'local-npm-cache'),
+    readInstalledPackageArchive,
+    async (bytes, hashes) => {
+      assert.deepEqual(bytes, await readFile(sender.source.archive))
+      await exportMediaCache(media, transfer, { hashes, attachment: { name: 'package.tgz', bytes } })
+    },
+  )
+  const installed = await receiver.library.installTransfer(transfer, true, stage =>
+    withMediaArchive(transfer, archive => {
+      assert.equal(archive.attachment?.name, 'package.tgz')
+      return stage(archive.attachment.file)
+    }),
+  )
+  assert.equal((await receiver.library.list()).packages.find(pkg => pkg.id === installed)?.name, sender.source.name)
 })
 
 for (const kind of ['archive', 'directory', 'zip']) {

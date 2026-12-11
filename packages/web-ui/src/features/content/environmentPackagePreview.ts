@@ -13,14 +13,24 @@ const localeNamespaces = {
   marks: ['mark', 'mark_ability', 'mark_emblem', 'mark_global'],
 }
 
+export function contentIdNamespace(id: string) {
+  const separator = id.indexOf(':')
+  return separator < 0 ? '' : id.slice(0, separator)
+}
+
+export function contentPackageNamespace(pkg: { name: string; namespace?: string; projectId?: string }) {
+  // Older bundled catalogs label the official base package by name only.
+  if (pkg.projectId === 'base' || pkg.namespace === 'base' || pkg.name === '@arcadia-eternity/data-pack-base') return ''
+  return pkg.namespace
+}
+
 export function indexPackagePreviews(catalog?: PreviewCatalog) {
   if (!catalog) return
   const byNamespace = new Map<string, PackagePreview>()
   const locales = catalog.locales?.bundles[catalog.locales.defaultLocale]
   for (const kind of contentKinds) {
     for (const { id, name } of catalog[kind]) {
-      const separator = id.indexOf(':')
-      const namespace = separator < 0 ? '' : id.slice(0, separator)
+      const namespace = contentIdNamespace(id)
       let preview = byNamespace.get(namespace)
       if (!preview) {
         preview = emptyPackagePreview()
@@ -47,11 +57,7 @@ export function packagePreview(
   previews: ReturnType<typeof indexPackagePreviews>,
   pkg: { name: string; namespace?: string; projectId?: string },
 ) {
-  // Older bundled catalogs label the official base package by name only.
-  const namespace =
-    pkg.projectId === 'base'
-      ? ''
-      : (pkg.namespace ?? (pkg.name === '@arcadia-eternity/data-pack-base' ? '' : undefined))
+  const namespace = contentPackageNamespace(pkg)
   if (previews && namespace !== undefined) return previews.get(namespace) ?? emptyPackagePreview()
 }
 

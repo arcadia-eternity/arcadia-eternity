@@ -376,12 +376,14 @@ it('displays active server names and descriptions without modifying official loc
   store.applyServerEnvironment({
     species: [{ ...species, name: '作者名称', description: '威力 <damage>{power}</damage>' }],
     skills: [{ ...data.skills[0], id: 'ugc:skill', name: '技能名称' }],
-    marks: [{ id: 'ugc:mark', description: '印记说明' }],
+    marks: [{ id: 'ugc:mark', description: '印记说明', tags: ['ability'] }],
+    locales: { defaultLocale: 'zh-CN', bundles: { 'zh-CN': { mark: { 'ugc:mark': { name: '王者' } } } } },
   })
   expect(name.value).toBe('作者名称')
   expect(i18n.t('ugc:pet.description', { ns: 'species' })).toBe('威力 <damage>{power}</damage>')
   expect(i18n.t('ugc:skill.name', { ns: 'skill' })).toBe('技能名称')
   expect(i18n.t('ugc:mark.description', { ns: ['mark', 'mark_ability'] })).toBe('印记说明')
+  expect(i18n.t('ugc:mark.name', { ns: ['mark_ability', 'mark'], nsSeparator: false })).toBe('王者')
   store.applyServerEnvironment({ species: [{ ...species, name: '另一个服务器' }], skills: [], marks: [] })
   expect(name.value).toBe('另一个服务器')
   expect(i18n.t('ugc:mark.description', { ns: 'mark', defaultValue: 'missing' })).toBe('')

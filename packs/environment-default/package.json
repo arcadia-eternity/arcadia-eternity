@@ -1,6 +1,6 @@
 {
   "name": "@arcadia-eternity/environment-default",
-  "version": "6.6.2",
+  "version": "6.7.0",
   "license": "MIT",
   "files": [
     "LICENSE"
@@ -22,7 +22,11 @@
         "inheritance": {
           "eligible": "species"
         },
-        "secondGenerationNatures": "species"
+        "secondGenerationNatures": "species",
+        "skillSlots": {
+          "normalMax": 4,
+          "climaxMax": 1
+        }
       }
     },
     "requires": {}

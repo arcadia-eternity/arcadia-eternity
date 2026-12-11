@@ -170,6 +170,20 @@ describe('personal environment files', () => {
     expect(changed.descriptor.peerRevision).toBe(first.descriptor.peerRevision)
   })
 
+  it('preserves package-owned translated names in portable environments', async () => {
+    const original = await capture()
+    const displayName = { defaultLocale: 'zh-CN', names: { 'zh-CN': '样例包', en: 'Sample Pack' } }
+    const localized = {
+      ...original,
+      packages: [{ ...original.packages[0], displayName }],
+    }
+    const bundle = await createPersonalEnvironmentBundle(localized)
+    expect(bundle.descriptor.packages[0].displayName).toEqual(displayName)
+    await expect(parsePersonalEnvironmentBundle(bundle)).resolves.toMatchObject({
+      content: { species: [{ id: 'sample:pet' }] },
+    })
+  })
+
   it('rejects a capture containing more than 32 content packages', async () => {
     const original = await capture()
     const packages = Array.from({ length: 33 }, (_, index) => ({

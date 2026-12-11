@@ -40,6 +40,7 @@ import type {
   EnvironmentDocument,
   PrepareEnvironmentInput,
   readOfficialEnvironments,
+  readInstalledPackageArchive,
 } from '@arcadia-eternity/content-sdk/management-workspace'
 import type {
   ContentIds,
@@ -1096,6 +1097,34 @@ export class ContentLibrary {
     if (resolved !== directory) throw new Error('安装内容目录已改变')
     return { id, name: entry.name, directory: resolved, readOnly: true, published: true }
   }
+  async withPackageTransfer<T>(
+    id: string,
+    cache: string,
+    readArchive: typeof readInstalledPackageArchive,
+    use: (bytes: Uint8Array, hashes: string[]) => Promise<T>,
+  ) {
+    const { entry, lease } = await this.#exclusive(async () => {
+      const entry = this.#entry(id)
+      return { entry, lease: await this.#leaseProject(id) }
+    })
+    try {
+      const directory = lease.directory!
+      const root = join(directory, 'node_modules', entry.name)
+      const pkg = await readJson<PackageManifest & { arcadiaSkins?: string }>(join(root, 'package.json'))
+      const hashes = new Set<string>()
+      for (const manifest of [pkg.arcadia?.presentation, pkg.arcadiaSkins]) {
+        if (!manifest || isAbsolute(manifest) || manifest.split(/[\\/]/).some(part => !part || part === '..')) continue
+        const filename = join(root, manifest)
+        if ((await realpath(filename)) !== filename) throw new Error('安装内容目录已改变')
+        const { resources } = await readJson<{ resources?: { sha256: string }[] }>(filename)
+        for (const { sha256 } of resources ?? []) if (/^[a-f0-9]{64}$/.test(sha256)) hashes.add(sha256)
+      }
+      const bytes = await readArchive(directory, entry.name, cache, this.#controller.signal)
+      return await use(bytes, [...hashes])
+    } finally {
+      await lease.release()
+    }
+  }
   #entry(id: string) {
     const entry = this.#state.installed.find(item => item.id === id)
     if (!entry) throw new Error('未安装此内容包')
@@ -1212,6 +1241,15 @@ export class ContentLibrary {
   }
   async installFile(file: string, offline = false) {
     return this.#installTask(basename(file), signal => this.#stageFile(file, offline, signal))
+  }
+  installTransfer(
+    file: string,
+    offline: boolean,
+    open: (stage: (archive: string) => Promise<InstallPreview>, signal: AbortSignal) => Promise<InstallPreview>,
+  ) {
+    return this.#installTask(basename(file), signal =>
+      open(archive => this.#stageFile(archive, offline, signal), signal),
+    )
   }
   async installNpm(
     spec: unknown,

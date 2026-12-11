@@ -1,6 +1,6 @@
 {
   "name": "@arcadia-eternity/environment-training-120",
-  "version": "6.6.2",
+  "version": "6.7.0",
   "license": "MIT",
   "files": [
     "LICENSE"
@@ -27,6 +27,10 @@
           "eligible": "species"
         },
         "secondGenerationNatures": "species",
+        "skillSlots": {
+          "normalMax": 4,
+          "climaxMax": 1
+        },
         "enhancement": {
           "mode": "forbidden",
           "minLevel": 100,

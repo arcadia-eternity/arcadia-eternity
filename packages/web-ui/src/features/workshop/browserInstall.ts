@@ -6,7 +6,12 @@ import {
   prepareRulesForContent,
   validateEnvironmentRuleDeclaration,
 } from '@arcadia-eternity/content-sdk/environment-rules'
-import { PresentationManifestSchema, parseWithErrors, type PresentationManifest } from '@arcadia-eternity/schema'
+import {
+  LocalizedPackageNameSchema,
+  PresentationManifestSchema,
+  parseWithErrors,
+  type PresentationManifest,
+} from '@arcadia-eternity/schema'
 import {
   buildDisplayCatalog,
   canonical,
@@ -319,12 +324,13 @@ async function assembleBrowserProject(
     assertEnvironmentRequirements(recipe.requires)
   }
   if (official) base = resolveWebCatalog(official.catalog)
-  const baseVersion = base.packages?.find(pkg => pkg.name === baseName)?.version
-  if (!baseVersion) throw new Error('此网页发行版缺少独立的基础包')
+  const basePackage = base.packages?.find(pkg => pkg.name === baseName)
+  if (!basePackage) throw new Error('此网页发行版缺少独立的基础包')
   const installed: InstalledNpmPackage[] = [
     official?.hostPackage ?? {
       name: baseName,
-      version: baseVersion,
+      version: basePackage.version,
+      displayName: basePackage.displayName,
       location: 'node_modules/' + baseName,
       officialHost: 'base',
       dependencies: {},
@@ -356,6 +362,8 @@ async function assembleBrowserProject(
     if (names.has(name)) throw new Error('环境中存在多份同名内容包：' + name)
     names.add(name)
     const manifest = readManifest(raw.arcadia)
+    if (raw.arcadiaDisplayName !== undefined)
+      entry.displayName = parseWithErrors(LocalizedPackageNameSchema, raw.arcadiaDisplayName)
     const { projectId, namespace } = manifest
     if (projects.has(projectId) || namespaces.has(namespace)) throw new Error('重复的工坊包身份：' + name)
     projects.add(projectId)
@@ -468,8 +476,12 @@ async function assembleBrowserProject(
     : 'workshop:' + (alias ?? newEnvironmentId())
   const name = destination?.name ?? (alias ?? target.project.title) + ' ' + target.version
   const receipt = graph.map(item => {
-    const manifest = installed.find(pkg => pkg.name === item.name)?.manifest
-    return manifest ? { ...item, namespace: manifest.namespace, projectId: manifest.projectId } : item
+    const pkg = installed.find(pkg => pkg.name === item.name)
+    return {
+      ...item,
+      ...(pkg?.manifest && { namespace: pkg.manifest.namespace, projectId: pkg.manifest.projectId }),
+      ...(pkg?.displayName && { displayName: pkg.displayName }),
+    }
   })
   const environmentRoot = recipe ? graph.find(item => item.name === root.name) : undefined
   const environmentPackage = recipe

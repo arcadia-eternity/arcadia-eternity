@@ -31,6 +31,7 @@ declare module 'vue' {
     DexBackLink: typeof import('./src/components/dex/DexBackLink.vue')['default']
     DexCard: typeof import('./src/components/dex/DexCard.vue')['default']
     DexNavigation: typeof import('./src/components/dex/DexNavigation.vue')['default']
+    DexScope: typeof import('./src/components/dex/DexScope.vue')['default']
     DexSearch: typeof import('./src/components/dex/DexSearch.vue')['default']
     DownloadButton: typeof import('./src/components/DownloadButton.vue')['default']
     ElAlert: typeof import('element-plus/es')['ElAlert']

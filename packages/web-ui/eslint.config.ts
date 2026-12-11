@@ -23,7 +23,14 @@ export default defineConfigWithVueTs(
 
   {
     name: 'app/files-to-ignore',
-    ignores: ['**/dist/**', '**/dist-ssr/**', '**/coverage/**', '**/release/**', '**/release-preview/**'],
+    ignores: [
+      '**/dist/**',
+      '**/dist-ssr/**',
+      '**/coverage/**',
+      '**/release/**',
+      '**/release-preview/**',
+      '**/release-offline/**',
+    ],
   },
   autoImportFlatConfig,
 

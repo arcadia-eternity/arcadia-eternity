@@ -76,6 +76,12 @@ async function fixture(t, version = '4.1.0') {
     const manifestText =
       manifest && `# original ${target.platform}/${target.arch} metadata\n${YAML.stringify(manifest)}`
     if (target.manifest) await writeFile(join(directory, target.manifest), manifestText)
+    for (const extension of target.extensions) {
+      const name = `Arcadia-Eternity-Offline-${version.replaceAll('+', '-')}-${target.os}-${target.arch}.${extension}`
+      const content = Buffer.from(`offline ${target.platform}/${target.arch} ${extension} fixture\n`)
+      await writeFile(join(directory, name), content)
+      assets.push({ name, content })
+    }
     sources.push(source)
     builds.push({
       ...target,
@@ -377,7 +383,7 @@ test('Mac artifacts require one architecture-matched DMG per build receipt', asy
     const f = await fixture(t)
     const build = f.builds[0]
     await writeFile(join(build.directory, build.assets[0].name), '')
-    await rejectBeforeOutput(f, /empty Mac disk image/)
+    await rejectBeforeOutput(f, /empty release asset/)
   })
   for (const filename of [
     'Arcadia-Eternity-4.1.0-mac-x64.zip',

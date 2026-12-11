@@ -56,6 +56,12 @@ dex:
   total: 共 {{count}} 个
   viewDetail: 查看详情
   backToDex: 返回图鉴
+  environment: 对战环境
+  defaultEnvironment: 默认环境
+  contentPackage: 内容包
+  allPackages: 全部内容包
+  loading: 加载中…
+  retry: 重试
 
   # 属性克制表
   typeChartDetail:

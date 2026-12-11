@@ -17,7 +17,7 @@ const require = createRequire(new URL('../packages/web-ui/package.json', import.
  * module nor ELECTRON_RUN_AS_NODE is used for GUI acceptance. */
 export async function verifyInstalledDesktop(
   installation,
-  { evidenceDirectory, label, baseline, sourceProof, startupOnly = false } = {},
+  { evidenceDirectory, label, baseline, sourceProof, startupOnly = false, offlineMedia = false } = {},
 ) {
   const { _electron, expect } = require('playwright/test')
   await mkdir(evidenceDirectory, { recursive: true })
@@ -60,7 +60,11 @@ export async function verifyInstalledDesktop(
     }
     app = await _electron.launch({
       executablePath: installation.executable,
-      args: [...(installation.argsPrefix ?? []), `--user-data-dir=${installation.profileDir}`],
+      args: [
+        ...(installation.argsPrefix ?? []),
+        `--user-data-dir=${installation.profileDir}`,
+        ...(offlineMedia ? ['--no-proxy-server', '--host-resolver-rules=MAP * ~NOTFOUND, EXCLUDE localhost'] : []),
+      ],
       cwd: installation.installedRoot,
       env,
       timeout: 60000,
@@ -114,6 +118,57 @@ export async function verifyInstalledDesktop(
         reply.result?.registries.some(registry => registry.official),
         JSON.stringify(reply),
       )
+      if (offlineMedia) {
+        const { sources } = JSON.parse(
+          await readFile(join(identity.resourcesPath, 'official-media/index.json'), 'utf8'),
+        )
+        const samples = [
+          'https://seer2-resource.yuuinih.com/png/petIcon/3.png',
+          'https://seer2-pet-resource.yuuinih.com/public/fight/3.swf',
+          'https://seer2-resource.yuuinih.com/music/battle/BGM_1002.mp3',
+          Object.keys(sources).find(url => url.includes('/PetAnimPackage/')),
+        ]
+        for (const url of samples) {
+          const expected = sources[url]
+          assert.match(expected, /^[a-f0-9]{64}$/)
+          const bytes = await page.evaluate(
+            async ({ digest, source }) => {
+              const cache = window.arcadiaDesktop
+              const address = 'https://arcadia-media.invalid/sha256/' + digest
+              if (await cache.hasMediaCache('offline-startup', address, 32 * 1024 * 1024, true))
+                throw new Error('Acceptance requires a fresh cache')
+              return Array.from(await cache.readMediaCache('offline-startup', address, 32 * 1024 * 1024, source))
+            },
+            { digest: expected, source: url },
+          )
+          assert.equal(sha256Hex(Uint8Array.from(bytes)), expected)
+        }
+        const local = await page.evaluate(async () => {
+          const api = window.arcadiaDesktop
+          const prepared = await api.prepareLocalContent()
+          await api.releaseLocalContent(prepared.token)
+          return {
+            species: prepared.content.species.length,
+            bundledMedia: api.bundledOfficialMedia,
+            autoConnect: (await api.getBackendConfig()).autoConnect,
+          }
+        })
+        assert.ok(local.species > 0)
+        assert.equal(local.bundledMedia, true)
+        assert.equal(local.autoConnect, false)
+        await page.goto('arcadia-client://app/local-battle')
+        const start = page.getByRole('button', { name: '开始本地对战' })
+        await expect(start).toBeEnabled({ timeout: 90000 })
+        await start.click()
+        await page.waitForURL(/\/battle\?dev=true/)
+        await expect(page.getByRole('button', { name: '战斗', exact: true })).toBeVisible({ timeout: 90000 })
+        assert.deepEqual(
+          externalRequests.filter(request => request.origin.includes('seer2-') || mediaMimeForFile(request.path)),
+          [],
+          'offline battle does not fetch remote media',
+        )
+        console.log(`Verified ${samples.length} bundled media types and started a battle offline.`)
+      }
       console.log(`Started ${identity.name} ${identity.version} from ${identity.appPath}, workshop IPC ready.`)
       return identity
     }
@@ -436,9 +491,10 @@ export async function verifyDesktopInstallationReplacement({ artifact, evidenceD
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(resolve(process.argv[1])).href) {
-  const [first, second, third] = process.argv.slice(2)
+  const [first, second, third, fourth] = process.argv.slice(2)
   if (first === '--startup') {
-    if (!second || !third) throw new Error('Expected --startup <installer> <evidence-directory>')
+    if (!second || !third || (fourth && fourth !== '--offline-media'))
+      throw new Error('Expected --startup <installer> <evidence-directory> [--offline-media]')
     const artifact = resolve(second)
     const { build } = require('./package.json')
     const product = build.productName
@@ -458,6 +514,7 @@ if (process.argv[1] && import.meta.url === pathToFileURL(resolve(process.argv[1]
             evidenceDirectory: resolve(third),
             label: 'startup',
             startupOnly: true,
+            offlineMedia: fourth === '--offline-media',
           }),
       })
     } finally {

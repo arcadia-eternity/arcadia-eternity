@@ -79,6 +79,15 @@ it('keeps direct links usable when the GitHub API is unavailable', async () => {
   expect(fetch).not.toHaveBeenCalled()
 })
 
+it('switches the recommended and manual installers to the offline edition', async () => {
+  const wrapper = await page(win, 0, { getHighEntropyValues: async () => ({ architecture: 'x86', bitness: '64' }) })
+  await wrapper.get('select').setValue('true')
+  const offlineAsset = (url: string) =>
+    url.replace(`/Arcadia-Eternity-${version}`, `/Arcadia-Eternity-Offline-${version}`)
+  expect(wrapper.get('.recommended-download a').attributes('href')).toBe(offlineAsset(assetUrl('win-x64.exe')))
+  expect(wrapper.findAll('.platform-card a').map(a => a.attributes('href'))).toEqual(assets.map(offlineAsset))
+})
+
 it('allows switching from a configured mirror to the official release', async () => {
   vi.stubEnv('VITE_DOWNLOAD_SOURCES', 'custom-cdn,github')
   vi.stubEnv('VITE_CDN_BASE_URL', 'https://mirror.example/releases/')

@@ -15,6 +15,7 @@ import { PackMetadataLoader, presentationIndex } from '@arcadia-eternity/pack-lo
 import { SpeciesSchema, SkillSchema, MarkSchema, parseWithErrors } from '@arcadia-eternity/schema'
 import type { SpeciesSchemaType, SkillSchemaType, MarkSchemaType } from '@arcadia-eternity/schema'
 import type {
+  ContentPackageSummary,
   EnvironmentRules,
   ManagedEnvironmentInstallation,
   ServerEnvironmentContent,
@@ -38,6 +39,7 @@ interface GameDataState {
   defaultEnvironmentName?: string
   defaultGameplayRevision?: string
   rules?: EnvironmentRules
+  packages: readonly ContentPackageSummary[]
   skillParameterCatalog?: SkillParameterCatalog
   elementCatalog: ReturnType<typeof readElementCatalog>
   enhancements: EnhancementStage[]
@@ -70,6 +72,7 @@ interface DisplayOptions {
   environmentId?: string
   environmentVersion?: string
   rules?: EnvironmentRules
+  packages?: readonly ContentPackageSummary[]
   remote?: boolean
   effectIds?: readonly string[]
   effectMarkRelations?: EffectMarkRelations
@@ -102,6 +105,7 @@ function attachDisplay(state: GameDataState, source: DisplaySource) {
       environmentId: state.environmentId,
       environmentVersion: state.environmentVersion,
       rules: state.rules,
+      packages: state.packages,
       skillParameterCatalog: state.skillParameterCatalog,
       elementCatalog: state.elementCatalog,
       enhancements: state.enhancements,
@@ -130,13 +134,14 @@ function attachDisplay(state: GameDataState, source: DisplaySource) {
     }
   }
   sources.entries.push(source)
-  // A server refresh can add a source to a live local battle without changing its pinned revision.
+  // Background server refreshes must leave a pinned view on its selected revision.
   if (
     active?.owner === 'view' &&
-    !active.catalog.remoteText &&
     source.owner !== 'view' &&
     (active.pinned ||
-      (!!active.catalog.environmentVersion && active.catalog.environmentVersion === source.catalog.environmentVersion))
+      (!active.catalog.remoteText &&
+        !!active.catalog.environmentVersion &&
+        active.catalog.environmentVersion === source.catalog.environmentVersion))
   )
     return
   sources.active = source
@@ -194,6 +199,7 @@ export const useGameDataStore = defineStore('gameData', {
     defaultEnvironmentName: undefined,
     defaultGameplayRevision: undefined,
     rules: undefined,
+    packages: [],
     skillParameterCatalog: undefined,
     elementCatalog: readElementCatalog({}),
     enhancements: [],
@@ -246,8 +252,8 @@ export const useGameDataStore = defineStore('gameData', {
 
   actions: {
     async refreshInstalledCatalog() {
-      const { content } = await readPreparedWebCatalog()
-      const catalog = this.buildDisplayCatalog(content, {})
+      const { content, packages } = await readPreparedWebCatalog()
+      const catalog = this.buildDisplayCatalog(content, { packages })
       const displaysForStore = displays.get(this)
       if (displaysForStore) {
         displaysForStore.base = catalog
@@ -284,6 +290,7 @@ export const useGameDataStore = defineStore('gameData', {
       invalidateMetadata(this)
       setServerContentText(null)
       this.rules = undefined
+      this.packages = []
       this.skillParameterCatalog = undefined
       this.elementCatalog = readElementCatalog({})
       this.enhancements = []
@@ -304,6 +311,7 @@ export const useGameDataStore = defineStore('gameData', {
         environmentId: options.environmentId,
         environmentVersion: options.environmentVersion,
         rules: options.rules,
+        packages: options.packages ?? [],
         species: this.normalizeData(content.species.map(raw => parseWithErrors(SpeciesSchema, raw))),
         skills: this.normalizeData(content.skills.map(raw => parseWithErrors(SkillSchema, raw))),
         marks: this.normalizeData(content.marks.map(raw => parseWithErrors(MarkSchema, raw))),
@@ -375,6 +383,7 @@ export const useGameDataStore = defineStore('gameData', {
             environmentId: local.environmentId,
             environmentVersion: version,
             rules: local.rules,
+            packages: local.packages,
             effectMarkRelations: local.effectMarkRelations,
           })
           attachDisplay(this, { owner: 'installed', catalog, release: local.release })
@@ -417,6 +426,7 @@ export const useGameDataStore = defineStore('gameData', {
             this.enhancements = readEnhancementStages(captured.content.enhancements)
             this.natures = readNatureCatalog(captured.content.natures)
             this.rules = captured.rules
+            this.packages = captured.packages ?? []
             this.serverFallback = null
             this.loaded = this.gameDataLoaded = true
             this.error = null
@@ -431,7 +441,7 @@ export const useGameDataStore = defineStore('gameData', {
             return
           }
           if (hasPreparedWebEnvironment()) {
-            const { content, rules, effectMarkRelations, effectIds, gameplayRevision, environmentVersion } =
+            const { content, rules, packages, effectMarkRelations, effectIds, gameplayRevision, environmentVersion } =
               await readPreparedWebCatalog(forceReload)
             if (!isCurrent()) return
             this.species = this.normalizeData(content.species.map(raw => parseWithErrors(SpeciesSchema, raw)))
@@ -442,6 +452,7 @@ export const useGameDataStore = defineStore('gameData', {
             this.enhancements = readEnhancementStages(content.enhancements)
             this.natures = readNatureCatalog(content.natures)
             this.rules = rules
+            this.packages = packages ?? []
             this.environmentVersion = environmentVersion
             this.defaultGameplayRevision = gameplayRevision
             this.nativeEffectIds = [...(effectIds ?? content.effectIds ?? [])]

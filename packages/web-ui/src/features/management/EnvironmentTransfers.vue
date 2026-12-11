@@ -4,6 +4,7 @@ import { ElForm, ElFormItem, ElSelect, ElOption, ElButton, ElInput, ElCheckbox }
 import { computed, onBeforeUnmount, onMounted, ref, shallowRef, watch } from 'vue'
 import { dismissedExportRecords } from './exportRecords'
 import type { ManagedEnvironmentInstallation, ManagementOperation } from '@/types/management'
+import type { EnvironmentMediaImport } from '@/types/mediaCacheArchive'
 
 const props = defineProps<{
   checkArchives?: (probe: EnvironmentImportProbe) => Promise<string[]>
@@ -15,9 +16,18 @@ const props = defineProps<{
   busy: boolean
   canImport: boolean
   canExport: boolean
+  canImportMedia?: boolean
 }>()
 const emit = defineEmits<{
-  import: [input: { bundle: unknown; environmentId?: string; expectedRevision: null; allowDownload?: boolean }]
+  import: [
+    input: {
+      bundle: unknown
+      environmentId?: string
+      expectedRevision: null
+      allowDownload?: boolean
+      mediaArchive?: EnvironmentMediaImport
+    },
+  ]
   export: [version: ManagedEnvironmentInstallation]
   download: [operation: ManagementOperation]
 }>()
@@ -64,6 +74,7 @@ async function supplyArchive(event: Event, dependency: ExternalArchive) {
   }
 }
 const bundle = shallowRef<unknown>()
+const mediaArchive = shallowRef<EnvironmentMediaImport>()
 const preview = ref<{ name: string; id: string; contentRevision: string; packageCount: number; fileCount: number }>()
 const validation = ref('')
 const reading = ref(false)
@@ -122,6 +133,7 @@ function clearFile(resetInput = true) {
   reader = undefined
   reading.value = false
   bundle.value = undefined
+  mediaArchive.value = undefined
   preview.value = undefined
   supplied.value = {}
   external.value = []
@@ -137,7 +149,9 @@ async function chooseFile(event: Event) {
   const file = (event.target as HTMLInputElement).files?.[0]
   clearFile(false)
   if (!file || !props.canImport || props.busy) return
-  if (file.size > maxBytes) {
+  const previewArchive =
+    props.canImportMedia && /\.tar$/i.test(file.name) && window.arcadiaDesktop?.previewEnvironmentMediaArchive
+  if (!previewArchive && file.size > maxBytes) {
     validation.value = '环境文件超过 128 MiB，请缩小导出内容后重试。'
     return
   }
@@ -146,12 +160,15 @@ async function chooseFile(event: Event) {
   reader = currentReader
   reading.value = true
   try {
-    const contents = await new Promise<string>((resolve, reject) => {
-      currentReader.onload = () => resolve(String(currentReader.result))
-      currentReader.onerror = () => reject(new Error('无法读取此文件。'))
-      currentReader.onabort = () => reject(new Error('读取已取消。'))
-      currentReader.readAsText(file)
-    })
+    const attached = previewArchive ? await previewArchive(file) : undefined
+    const contents =
+      attached?.json ??
+      (await new Promise<string>((resolve, reject) => {
+        currentReader.onload = () => resolve(String(currentReader.result))
+        currentReader.onerror = () => reject(new Error('无法读取此文件。'))
+        currentReader.onabort = () => reject(new Error('读取已取消。'))
+        currentReader.readAsText(file)
+      }))
     if (generation !== readGeneration || !props.canImport) return
     const parsed: unknown = JSON.parse(contents)
     if (
@@ -216,8 +233,9 @@ async function chooseFile(event: Event) {
       } else external.value = [...items.values()]
     }
     bundle.value = parsed
+    if (attached) mediaArchive.value = { file, sha256: attached.sha256 }
     selectedFile.value = file.name
-    fileBytes.value = file.size
+    fileBytes.value = attached ? new TextEncoder().encode(contents).length : file.size
     preview.value = {
       name: parsed.document.name,
       id: parsed.document.id,
@@ -262,6 +280,7 @@ function importEnvironment() {
     bundle: complete,
     ...(hasReferences.value ? { allowDownload: publicMissing.value.length > 0 && downloadMissing.value } : {}),
     ...(environmentId ? { environmentId } : {}),
+    ...(mediaArchive.value ? { mediaArchive: mediaArchive.value } : {}),
     expectedRevision: null,
   })
 }
@@ -340,12 +359,12 @@ defineExpose({
       </ElForm>
       <ElForm aria-label="导入环境" @submit.prevent="importEnvironment" label-position="top">
         <h3 v-if="!dialog">导入环境文件</h3>
-        <ElFormItem label="环境 JSON 文件">
+        <ElFormItem :label="canImportMedia ? '环境文件' : '环境 JSON 文件'">
           <input
             hidden
             ref="fileInput"
             type="file"
-            accept=".json,application/json"
+            :accept="canImportMedia ? '.json,.tar,application/json' : '.json,application/json'"
             :disabled="busy || !canImport || reading"
             @change="chooseFile"
           />
@@ -354,13 +373,13 @@ defineExpose({
           }}</ElButton>
           <span v-if="selectedFile" class="selected-file">{{ selectedFile }}</span>
         </ElFormItem>
-        <p class="hint">文件上限 128 MiB。导入需要唯一的环境标识。</p>
+        <p class="hint">环境 JSON 上限 128 MiB。导入需要唯一的环境标识。</p>
         <p v-if="!canImport" class="hint">导入需要此工作区的编辑和准备权限。</p>
         <p v-if="reading" role="status">正在读取环境文件…</p>
         <p v-if="validation" role="alert" class="error">{{ validation }}</p>
         <div v-if="preview" class="import-preview">
           <h4>确认导入内容</h4>
-          <p>{{ selectedFile }} · {{ formatBytes(fileBytes) }}</p>
+          <p>{{ selectedFile }} · {{ formatBytes(mediaArchive?.file.size ?? fileBytes) }}</p>
           <dl>
             <dt>环境</dt>
             <dd>{{ preview.name }}（{{ preview.id }}）</dd>

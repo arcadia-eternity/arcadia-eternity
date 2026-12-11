@@ -216,11 +216,12 @@ export class ServerEnvironmentRegistry {
           })),
       ),
       resourceRevision: digest({ content, resources, presentation: prepared.presentation.map(pkg => pkg.manifest) }),
-      packages: prepared.installation.members.map(({ name, version, projectId, namespace }) => ({
+      packages: prepared.installation.members.map(({ name, version, projectId, namespace, displayName }) => ({
         name,
         version,
         projectId,
         namespace,
+        ...(displayName && { displayName }),
       })),
     }
     this.publish({

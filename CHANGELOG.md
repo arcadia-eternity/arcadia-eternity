@@ -1,5 +1,18 @@
 # Changelog
 
+## [6.21.0](https://github.com/arcadia-eternity/arcadia-eternity/compare/arcadia-eternity-v6.20.3...arcadia-eternity-v6.21.0) (2026-12-11)
+
+
+### ✨ Features
+
+* **desktop:** ship offline media and share cached resources ([ec8f1b8](https://github.com/arcadia-eternity/arcadia-eternity/commit/ec8f1b853b03e669ebda08191e0379cf141b7966))
+* **dex:** browse installed environments and packages ([75be313](https://github.com/arcadia-eternity/arcadia-eternity/commit/75be313bd2351d9b24c13897b61754f0afafde7b))
+
+
+### 🐛 Bug Fixes
+
+* **ci:** register the offline Electron builder as a Knip entry ([a5e59e3](https://github.com/arcadia-eternity/arcadia-eternity/commit/a5e59e3e203bd1e32a6d63f129a7d406a19e3b75))
+
 ## [6.20.3](https://github.com/arcadia-eternity/arcadia-eternity/compare/arcadia-eternity-v6.20.2...arcadia-eternity-v6.20.3) (2026-12-10)
 
 

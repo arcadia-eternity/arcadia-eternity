@@ -2,8 +2,8 @@ import { officialAssetPath } from '../packages/web-ui/src/utils/officialAssetUrl
 import { readResourceBytes } from '../packages/web-ui/src/services/resourceTransport.ts'
 import { inspectMedia, mediaKindForMime, mediaMimeForFile, mediaLimits } from '@arcadia-eternity/schema'
 import { packageMedia } from '../packages/web-ui/scripts/web-installation.mjs'
-import { createHash } from 'node:crypto'
-import { mkdir, readFile, rename, writeFile } from 'node:fs/promises'
+import { createHash, randomUUID } from 'node:crypto'
+import { mkdir, mkdtemp, readFile, rename, rm, writeFile } from 'node:fs/promises'
 import path from 'node:path'
 import { fileURLToPath, pathToFileURL } from 'node:url'
 
@@ -51,6 +51,7 @@ export async function prepareStaticAssets({
   repositoryRoot = root,
   output = path.join(repositoryRoot, 'packages/web-ui/dist/official-assets'),
   cache = path.join(repositoryRoot, 'packages/web-ui/.static-assets-cache'),
+  desktop = false,
 } = {}) {
   const directory = path.join(repositoryRoot, 'packages/web-ui/dist/official-content')
   const { sha256 } = JSON.parse(await readFile(path.join(directory, 'release.json'), 'utf8'))
@@ -68,23 +69,33 @@ export async function prepareStaticAssets({
       while (cursor < urls.length) {
         const url = urls[cursor++]
         const relative = assetPath(url)
+        const digest = hashes.get(url)
         const cachedPath = path.join(cache, relative)
         try {
           let bytes
           try {
             bytes = await readFile(cachedPath)
-            verifyAsset(bytes, url, hashes.get(url))
+            verifyAsset(bytes, url, digest)
           } catch {
             bytes = await download(url)
-            verifyAsset(bytes, url, hashes.get(url))
+            verifyAsset(bytes, url, digest)
             await mkdir(path.dirname(cachedPath), { recursive: true })
-            await writeFile(`${cachedPath}.tmp`, bytes)
-            await rename(`${cachedPath}.tmp`, cachedPath)
+            const temporary = `${cachedPath}.${randomUUID()}.tmp`
+            try {
+              await writeFile(temporary, bytes)
+              await rename(temporary, cachedPath)
+            } finally {
+              await rm(temporary, { force: true })
+            }
           }
-          const target = path.join(output, relative)
+          const target = path.join(output, desktop ? digest : relative)
           await mkdir(path.dirname(target), { recursive: true })
-          await writeFile(target, bytes)
-          totalBytes += bytes.length
+          try {
+            await writeFile(target, bytes, desktop ? { flag: 'wx' } : undefined)
+            totalBytes += bytes.length
+          } catch (error) {
+            if (!desktop || error.code !== 'EEXIST') throw error
+          }
         } catch (error) {
           errors.push(`${url}: ${error.message}`)
         }
@@ -95,11 +106,29 @@ export async function prepareStaticAssets({
   )
   if (errors.length)
     throw new Error(`Official static assets are incomplete (${errors.length} failures):\n${errors.join('\n')}`)
-  console.log(`Official assets ready: ${urls.length} files, ${(totalBytes / 1024 / 1024).toFixed(1)} MiB`)
-  return { files: urls.length, bytes: totalBytes }
+  const files = desktop ? new Set(hashes.values()).size : urls.length
+  if (desktop)
+    await writeFile(path.join(output, 'index.json'), JSON.stringify({ format: 1, sources: Object.fromEntries(hashes) }))
+  console.log(`Official assets ready: ${files} files, ${(totalBytes / 1024 / 1024).toFixed(1)} MiB`)
+  return { files, bytes: totalBytes }
+}
+
+async function prepareDesktopAssets() {
+  const dist = path.join(root, 'packages/web-ui/dist')
+  const output = path.join(dist, '.official-media')
+  const staging = await mkdtemp(path.join(dist, '.official-media-'))
+  try {
+    await prepareStaticAssets({ output: staging, desktop: true })
+    await rm(output, { recursive: true, force: true })
+    await rename(staging, output)
+  } finally {
+    await rm(staging, { recursive: true, force: true })
+  }
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(path.resolve(process.argv[1])).href) {
-  if (process.argv.length > 2) throw new Error('prepare-static-assets does not accept arguments')
-  if (!process.env.ARCADIA_WEB_ENVIRONMENT_PROJECT?.trim()) await prepareStaticAssets()
+  const args = process.argv.slice(2)
+  if (args.length === 1 && args[0] === '--desktop') await prepareDesktopAssets()
+  else if (args.length) throw new Error('Usage: prepare-static-assets [--desktop]')
+  else if (!process.env.ARCADIA_WEB_ENVIRONMENT_PROJECT?.trim()) await prepareStaticAssets()
 }

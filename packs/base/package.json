@@ -1,9 +1,16 @@
 {
   "name": "@arcadia-eternity/data-pack-base",
-  "version": "6.6.2",
+  "version": "6.7.0",
   "license": "MIT",
   "type": "module",
   "description": "Arcadia Eternity base content and effects",
+  "arcadiaDisplayName": {
+    "defaultLocale": "zh-CN",
+    "names": {
+      "zh-CN": "基础包",
+      "en": "Base Pack"
+    }
+  },
   "arcadiaEternityPack": "dist/pack.json",
   "arcadiaSkins": "skins.json",
   "arcadia": {
