@@ -1,5 +1,17 @@
 # Changelog
 
+## [6.22.0](https://github.com/arcadia-eternity/arcadia-eternity/compare/arcadia-eternity-v6.21.2...arcadia-eternity-v6.22.0) (2026-12-11)
+
+
+### ✨ Features
+
+* **desktop:** prefer Cloudflare R2 for desktop releases ([0e79cbb](https://github.com/arcadia-eternity/arcadia-eternity/commit/0e79cbb3c724a2c142972fc65abe8f628fadf809))
+
+
+### 🐛 Bug Fixes
+
+* **desktop:** share differential updates with offline media installs ([e8cccdf](https://github.com/arcadia-eternity/arcadia-eternity/commit/e8cccdf84c67b5aa6950194967bc0dff24f29fef))
+
 ## [6.21.2](https://github.com/arcadia-eternity/arcadia-eternity/compare/arcadia-eternity-v6.21.1...arcadia-eternity-v6.21.2) (2026-12-11)
 
 
