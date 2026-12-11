@@ -22,7 +22,11 @@
         "inheritance": {
           "eligible": "species"
         },
-        "secondGenerationNatures": "species"
+        "secondGenerationNatures": "species",
+        "skillSlots": {
+          "normalMax": 4,
+          "climaxMax": 1
+        }
       }
     },
     "requires": {}
