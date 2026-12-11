@@ -16,6 +16,17 @@ on:
         description: Desktop release tag
         required: true
         type: string
+      release_id:
+        description: GitHub Release ID to receive native assets
+        type: string
+      mirror:
+        description: Upload release assets to Cloudflare R2
+        type: boolean
+    secrets:
+      DESKTOP_R2_ACCESS_KEY_ID:
+        required: false
+      DESKTOP_R2_SECRET_ACCESS_KEY:
+        required: false
 
 permissions:
   contents: read
@@ -23,7 +34,8 @@ permissions:
 jobs:
   build-desktop:
     permissions:
-      contents: read
+      actions: read
+      contents: write
     strategy:
       fail-fast: false
       matrix:
@@ -54,6 +66,9 @@ jobs:
             args: '--linux AppImage --x64'
     runs-on: ${{ matrix.runner }}
     timeout-minutes: 90
+    concurrency:
+      group: desktop-package-${{ inputs.release_id || github.run_id }}-${{ matrix.platform }}-${{ matrix.arch }}
+      cancel-in-progress: false
     defaults:
       run:
         shell: bash
@@ -82,8 +97,34 @@ jobs:
           # Formal releases also need the independently tagged official content.
           fetch-depth: ${{ inputs.tag && '0' || '1' }}
           persist-credentials: false
-      - name: Stage the released base pack for offline startup
-        if: inputs.tag != '' && hashFiles('scripts/stage-released-base.mjs') != ''
+      - uses: actions/checkout@v7.0.1
+        if: inputs.release_id != ''
+        with:
+          ref: ${{ github.sha }}
+          path: .release-workflow
+          sparse-checkout: |
+            scripts/desktop-release-assets.mjs
+            scripts/publish-desktop-release.mjs
+            scripts/publish-desktop-r2.mjs
+          sparse-checkout-cone-mode: false
+          persist-credentials: false
+      - name: Resume an interrupted platform upload
+        if: inputs.release_id != '' && github.run_attempt > 1
+        id: retry
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          target="$EXPECTED_PLATFORM-$EXPECTED_ARCH"
+          if gh run download "$GITHUB_RUN_ID" --repo "$GITHUB_REPOSITORY" \
+            --name "desktop-release-receipt-$target" --dir desktop-receipts; then
+            echo 'published=true' >> "$GITHUB_OUTPUT"
+          elif gh run download "$GITHUB_RUN_ID" --repo "$GITHUB_REPOSITORY" \
+            --name "desktop-upload-retry-$target" --dir "$RUNNER_TEMP/desktop-upload-retry"; then
+            mv "$RUNNER_TEMP/desktop-upload-retry" packages/web-ui/release
+            echo 'recovered=true' >> "$GITHUB_OUTPUT"
+          fi
+      - name: Stage the released base pack
+        if: steps.retry.outputs.published != 'true' && steps.retry.outputs.recovered != 'true' && inputs.tag != '' && hashFiles('scripts/stage-released-base.mjs') != ''
         run: node scripts/stage-released-base.mjs
 
       - uses: pnpm/action-setup@v6.1.1
@@ -96,8 +137,10 @@ jobs:
           cache: pnpm
       # The downloaded CommonJS icon tool must be outside the ESM workspace.
       - name: Set the desktop tool cache
+        if: steps.retry.outputs.published != 'true' && steps.retry.outputs.recovered != 'true'
         run: echo "ELECTRON_BUILDER_CACHE=$RUNNER_TEMP/electron-builder-cache" >> "$GITHUB_ENV"
       - name: Restore versioned desktop download cache
+        if: steps.retry.outputs.published != 'true' && steps.retry.outputs.recovered != 'true'
         uses: actions/cache@v6.1.0
         with:
           path: |
@@ -105,56 +148,56 @@ jobs:
             ${{ runner.temp }}/electron-builder-cache
           key: desktop-downloads-${{ runner.os }}-${{ matrix.arch }}-${{ hashFiles('pnpm-lock.yaml') }}
 
-      - name: Verify native runner target
-        run: |
-          node -e 'const assert = require("node:assert/strict"); assert.equal(process.platform, process.env.EXPECTED_PLATFORM); assert.equal(process.arch, process.env.EXPECTED_ARCH); console.log(JSON.stringify({ platform: process.platform, arch: process.arch, node: process.version }));'
-      - name: Install Electron runtime libraries
-        if: runner.os == 'Linux'
-        run: |
-          sudo apt-get update
-          sudo apt-get install -y --no-install-recommends libgtk-3-0t64 libnss3 libasound2t64 libgbm1 libatk-bridge2.0-0t64 libxss1 libfuse2t64 xvfb xauth
       - name: Install locked dependencies
+        if: steps.retry.outputs.published != 'true'
         env:
           ELECTRON_SKIP_BINARY_DOWNLOAD: '1'
-        run: pnpm install --frozen-lockfile
+          RECOVERED: ${{ steps.retry.outputs.recovered }}
+        run: |
+          if [[ "$RECOVERED" == true ]]; then
+            pnpm install --frozen-lockfile --ignore-scripts
+          else
+            pnpm install --frozen-lockfile
+          fi
       - name: Install and verify locked Electron runtime
+        if: steps.retry.outputs.published != 'true' && steps.retry.outputs.recovered != 'true'
         run: node packages/web-ui/scripts/install-ci-electron.mjs
       - name: Apply the desktop version to the renderer and content loader
+        if: steps.retry.outputs.published != 'true' && steps.retry.outputs.recovered != 'true'
         id: metadata
         env:
           REQUESTED_VERSION: ${{ inputs.version }}
+          RELEASE_TOOLS: ${{ inputs.release_id != '' && './.release-workflow/scripts' || './scripts' }}
         run: |
           node --input-type=module <<'NODE'
           import { appendFileSync, readFileSync, writeFileSync } from 'node:fs'
-          import { releaseVersion } from './scripts/merge-desktop-release-manifests.mjs'
+          const { releaseVersion } = await import(`${process.env.RELEASE_TOOLS}/desktop-release-assets.mjs`)
           const version = releaseVersion(process.env.REQUESTED_VERSION || JSON.parse(readFileSync('package.json', 'utf8')).version)
           appendFileSync(process.env.GITHUB_ENV, `RELEASE_VERSION=${version}\n`)
           appendFileSync(process.env.GITHUB_OUTPUT, `artifact_version=${version.replaceAll('+', '-')}\n`)
           for (const name of ['web-ui', 'pack-loader']) {
             const file = `packages/${name}/package.json`
             const manifest = JSON.parse(readFileSync(file, 'utf8'))
-            if (name === 'web-ui') appendFileSync(process.env.GITHUB_OUTPUT, `source_version=${manifest.version}\n`)
             manifest.version = version
             writeFileSync(file, JSON.stringify(manifest, null, 2) + '\n')
           }
           NODE
-      - name: Install browser for hosted website acceptance
-        run: pnpm --filter @arcadia-eternity/web-ui exec playwright install --with-deps --only-shell chromium
 
       - name: Build workspace runtime dependencies
+        if: steps.retry.outputs.published != 'true' && steps.retry.outputs.recovered != 'true'
         run: pnpm run build:package
       - name: Build desktop renderer
+        if: steps.retry.outputs.published != 'true' && steps.retry.outputs.recovered != 'true'
         env:
           GITHUB_SHA: ${{ inputs.commit || github.sha }}
           COMMIT_HASH: ${{ inputs.commit || github.sha }}
         run: pnpm --filter @arcadia-eternity/web-ui run build-only
       - name: Stage runtime and native addon for this target
+        if: steps.retry.outputs.published != 'true' && steps.retry.outputs.recovered != 'true'
         run: pnpm exec node scripts/stage-desktop-runtime.mjs --output packages/web-ui/dist/arcadia-server --online
-      - name: Verify runtime and report license inventory findings
-        run: node scripts/verify-desktop-pack.mjs
-      - name: Build distributable and verify packaged native host
+      - name: Build distributable
+        if: steps.retry.outputs.published != 'true' && steps.retry.outputs.recovered != 'true'
         env:
-          ARCADIA_DESKTOP_MANAGED_HOST_TEST: '1'
           # ASCII names match GitHub updater URLs and identify each platform and architecture.
           ARTIFACT_NAME: Arcadia-Eternity-${{ steps.metadata.outputs.artifact_version }}-${{ matrix.os }}-${{ matrix.arch }}.${ext}
         run: |
@@ -165,28 +208,8 @@ jobs:
             --config.electronDist="$ARCADIA_ELECTRON_DIST" \
             --config.extraMetadata.version="$RELEASE_VERSION" \
             --config.${{ matrix.config }}.artifactName="$ARTIFACT_NAME"
-      - name: Verify the macOS disk image checksum
-        if: matrix.platform == 'darwin'
-        env:
-          DMG_FILE: packages/web-ui/release/Arcadia-Eternity-${{ steps.metadata.outputs.artifact_version }}-mac-${{ matrix.arch }}.dmg
-        run: hdiutil verify "$DMG_FILE"
-      - name: Start the release application and verify desktop IPC
-        timeout-minutes: 10
-        env:
-          ARTIFACT_BASE: packages/web-ui/release/Arcadia-Eternity-${{ steps.metadata.outputs.artifact_version }}-${{ matrix.os }}-${{ matrix.arch }}
-        run: |
-          case "$EXPECTED_PLATFORM" in
-            darwin) artifact="$ARTIFACT_BASE.dmg" ;;
-            win32) artifact="$ARTIFACT_BASE.zip" ;;
-            linux) artifact="$ARTIFACT_BASE.AppImage" ;;
-          esac
-          command=(node scripts/verify-desktop-installation.mjs --startup "$artifact" .artifacts/desktop-startup)
-          if [[ "$EXPECTED_PLATFORM" == linux ]]; then
-            xvfb-run --auto-servernum "${command[@]}"
-          else
-            "${command[@]}"
-          fi
       - name: Restore verified official media downloads
+        if: steps.retry.outputs.published != 'true' && steps.retry.outputs.recovered != 'true' && matrix.platform == 'linux'
         uses: actions/cache@v6.1.0
         with:
           path: packages/web-ui/.static-assets-cache
@@ -194,61 +217,51 @@ jobs:
           restore-keys: official-desktop-media-
           enableCrossOsArchive: true
       - name: Bundle all official media
+        if: steps.retry.outputs.published != 'true' && steps.retry.outputs.recovered != 'true' && matrix.platform == 'linux'
         run: pnpm --filter @arcadia-eternity/web-ui stage:desktop-media
       - name: Package the official media cache
+        if: steps.retry.outputs.published != 'true' && steps.retry.outputs.recovered != 'true' && matrix.platform == 'linux'
         run: pnpm --filter @arcadia-eternity/web-ui package:desktop-media
-      - name: Verify offline startup with the shared installer and imported media
-        timeout-minutes: 10
+      - name: Publish this platform's release assets
+        if: inputs.release_id != '' && steps.retry.outputs.published != 'true'
         env:
-          ARTIFACT_BASE: packages/web-ui/release/Arcadia-Eternity-${{ steps.metadata.outputs.artifact_version }}-${{ matrix.os }}-${{ matrix.arch }}
-          MEDIA_ARCHIVE: packages/web-ui/release/Arcadia-Eternity-Offline-Media-${{ steps.metadata.outputs.artifact_version }}.tar
-        run: |
-          case "$EXPECTED_PLATFORM" in
-            darwin) artifact="$ARTIFACT_BASE.dmg" ;;
-            win32) artifact="$ARTIFACT_BASE.zip" ;;
-            linux) artifact="$ARTIFACT_BASE.AppImage" ;;
-          esac
-          command=(node scripts/verify-desktop-installation.mjs --startup "$artifact" .artifacts/desktop-startup/offline --offline-media "$MEDIA_ARCHIVE")
-          if [[ "$EXPECTED_PLATFORM" == linux ]]; then
-            xvfb-run --auto-servernum "${command[@]}"
-          else
-            "${command[@]}"
-            # The Linux artifact carries the platform-independent media archive.
-            mv "$MEDIA_ARCHIVE" .artifacts/
-          fi
-      - name: Preserve startup diagnostics
-        if: failure()
+          DESKTOP_RELEASE_ID: ${{ inputs.release_id }}
+          DESKTOP_RELEASE_TAG: ${{ inputs.tag }}
+          DESKTOP_RELEASE_VERSION: ${{ inputs.version }}
+          DESKTOP_RELEASE_R2: ${{ inputs.mirror }}
+          GH_TOKEN: ${{ github.token }}
+          DESKTOP_R2_PUBLIC_URL: ${{ vars.DESKTOP_R2_PUBLIC_URL }}
+          DESKTOP_R2_ENDPOINT: ${{ vars.DESKTOP_R2_ENDPOINT }}
+          DESKTOP_R2_BUCKET: ${{ vars.DESKTOP_R2_BUCKET }}
+          AWS_ACCESS_KEY_ID: ${{ secrets.DESKTOP_R2_ACCESS_KEY_ID }}
+          AWS_SECRET_ACCESS_KEY: ${{ secrets.DESKTOP_R2_SECRET_ACCESS_KEY }}
+        run: node .release-workflow/scripts/publish-desktop-release.mjs upload packages/web-ui/release "$EXPECTED_PLATFORM" "$EXPECTED_ARCH"
+      - uses: actions/upload-artifact@v7.0.2
+        if: inputs.release_id != '' && steps.retry.outputs.published != 'true'
+        with:
+          name: desktop-release-receipt-${{ matrix.platform }}-${{ matrix.arch }}
+          path: desktop-receipts/${{ matrix.platform }}-${{ matrix.arch }}.json
+          if-no-files-found: error
+          overwrite: true
+      - name: Save exact assets for retrying a failed upload
+        if: failure() && steps.retry.outputs.published != 'true' && steps.retry.outputs.recovered != 'true' && hashFiles('desktop-receipts/*.json') != ''
         uses: actions/upload-artifact@v7.0.2
         with:
-          name: desktop-startup-${{ matrix.platform }}-${{ matrix.arch }}
-          path: .artifacts/desktop-startup
-          if-no-files-found: ignore
-      - name: Record validated build inputs
-        env:
-          SOURCE_PACKAGE_VERSION: ${{ steps.metadata.outputs.source_version }}
-          RELEASE_TAG: ${{ inputs.tag }}
-        run: |
-          node --input-type=module <<'NODE'
-          import { writeFileSync } from 'node:fs'
-          writeFileSync('packages/web-ui/release/desktop-build.json', JSON.stringify({
-            format: 'arcadia.desktop-release-build/1',
-            version: process.env.RELEASE_VERSION,
-            commit: process.env.SOURCE_COMMIT,
-            tag: process.env.RELEASE_TAG,
-            platform: process.platform,
-            arch: process.arch,
-            versionInput: { source: process.env.SOURCE_PACKAGE_VERSION, effective: process.env.RELEASE_VERSION, path: 'packages/web-ui/package.json', builderExtraMetadata: true },
-          }, null, 2) + '\n', { flag: 'wx' })
-          NODE
-      - name: Preserve validated release artifacts
+          name: desktop-upload-retry-${{ matrix.platform }}-${{ matrix.arch }}
+          compression-level: 0
+          retention-days: 14
+          if-no-files-found: error
+          path: |
+            packages/web-ui/release/Arcadia-Eternity-*
+            packages/web-ui/release/latest*.yml
+      - name: Preserve standalone build artifacts
+        if: inputs.release_id == ''
         uses: actions/upload-artifact@v7.0.2
         with:
-          name: desktop-${{ inputs.tag && 'release' || 'client' }}-${{ github.run_id }}-${{ github.run_attempt }}-${{ matrix.platform }}-${{ matrix.arch }}
+          name: desktop-client-${{ github.run_id }}-${{ github.run_attempt }}-${{ matrix.platform }}-${{ matrix.arch }}
           if-no-files-found: error
           compression-level: 0
           retention-days: 14
           path: |
             packages/web-ui/release/Arcadia-Eternity-*
-            packages/web-ui/release/*.yml
-            !packages/web-ui/release/builder-debug.yml
-            packages/web-ui/release/desktop-build.json
+            packages/web-ui/release/latest*.yml

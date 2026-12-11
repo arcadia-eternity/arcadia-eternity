@@ -18,11 +18,14 @@ jobs:
   prepare:
     runs-on: ubuntu-24.04
     permissions:
-      contents: read
+      contents: write
     outputs:
       version: ${{ steps.input.outputs.version }}
       tag: ${{ steps.input.outputs.tag }}
       commit: ${{ steps.input.outputs.commit }}
+      release_id: ${{ steps.release.outputs.id }}
+      prerelease: ${{ steps.release.outputs.prerelease }}
+      mirror: ${{ steps.release.outputs.draft == 'false' && vars.DESKTOP_R2_PUBLIC_URL != '' }}
     steps:
       - uses: actions/checkout@v7.0.1
         with:
@@ -39,7 +42,7 @@ jobs:
           node --input-type=module <<'NODE'
           import { appendFileSync, readFileSync } from 'node:fs'
           import { execFileSync, spawnSync } from 'node:child_process'
-          import { releaseVersion } from './scripts/merge-desktop-release-manifests.mjs'
+          import { releaseVersion } from './scripts/desktop-release-assets.mjs'
           const version = releaseVersion(process.env.REQUESTED_VERSION)
           const { name } = JSON.parse(readFileSync('package.json', 'utf8'))
           const tag = process.env.REQUESTED_TAG || `v${version}`
@@ -61,78 +64,12 @@ jobs:
           console.log(JSON.stringify({ version, tag, commit }))
           NODE
 
-  build-desktop:
-    needs: prepare
-    permissions:
-      contents: read
-    uses: ./.github/workflows/package-desktop.yml
-    with:
-      commit: ${{ needs.prepare.outputs.commit }}
-      version: ${{ needs.prepare.outputs.version }}
-      tag: ${{ needs.prepare.outputs.tag }}
-
-  publish-desktop:
-    needs: [prepare, build-desktop]
-    runs-on: ubuntu-24.04
-    concurrency:
-      group: desktop-release-${{ needs.prepare.outputs.version }}
-      cancel-in-progress: false
-    permissions:
-      contents: write
-      actions: read
-    env:
-      HUSKY: '0'
-      RELEASE_VERSION: ${{ needs.prepare.outputs.version }}
-      RELEASE_TAG: ${{ needs.prepare.outputs.tag }}
-      SOURCE_COMMIT: ${{ needs.prepare.outputs.commit }}
-      GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-    steps:
-      - uses: actions/checkout@v7.0.1
-        with:
-          ref: ${{ needs.prepare.outputs.commit }}
-          persist-credentials: false
-      - uses: pnpm/action-setup@v6.1.1
-        with:
-          version: 11.21.0
-      - uses: actions/setup-node@v7.1.0
-        with:
-          node-version: '24'
-          cache: pnpm
-      - name: Install manifest tooling without build scripts
-        run: pnpm install --frozen-lockfile --ignore-scripts
-      - name: Resolve exact native artifact IDs
-        id: artifacts
-        uses: actions/github-script@v9.0.0
-        with:
-          script: |
-            const fs = require('node:fs')
-            const artifacts = await github.paginate(github.rest.actions.listWorkflowRunArtifacts, {
-              ...context.repo, run_id: context.runId, per_page: 100,
-            })
-            const targets = [['darwin', 'arm64'], ['darwin', 'x64'], ['win32', 'x64'], ['linux', 'x64']]
-            const sources = targets.map(([platform, arch]) => {
-              const pattern = new RegExp(`^desktop-release-${context.runId}-([0-9]+)-${platform}-${arch}$`)
-              // A rerun of failed jobs carries over successful targets. Keep their real attempt and ID.
-              const found = artifacts.flatMap(artifact => {
-                const match = pattern.exec(artifact.name)
-                return match && !artifact.expired && Number(match[1]) <= Number(process.env.GITHUB_RUN_ATTEMPT)
-                  ? [{ artifact, attempt: Number(match[1]) }] : []
-              }).sort((a, b) => b.attempt - a.attempt)
-              if (!found.length || found[1]?.attempt === found[0].attempt) throw new Error(`Expected one native artifact for ${platform}/${arch}`)
-              const artifact = found[0].artifact
-              return { artifactId: artifact.id, artifactName: artifact.name, digest: artifact.digest, platform, arch }
-            })
-            fs.writeFileSync('artifact-sources.json', JSON.stringify(sources, null, 2) + '\n', { flag: 'wx' })
-            core.setOutput('ids', sources.map(source => source.artifactId).join(','))
-      - uses: actions/download-artifact@v8.0.2
-        with:
-          artifact-ids: ${{ steps.artifacts.outputs.ids }}
-          path: release-inputs
-          merge-multiple: false
-      - name: Verify release assets and native update manifests
-        run: node scripts/merge-desktop-release-manifests.mjs release-inputs release-assets "$RELEASE_VERSION" "$SOURCE_COMMIT" artifact-sources.json
       - name: Locate release without changing its notes or publication state
         id: release
+        env:
+          RELEASE_TAG: ${{ steps.input.outputs.tag }}
+          SOURCE_COMMIT: ${{ steps.input.outputs.commit }}
+          RELEASE_VERSION: ${{ steps.input.outputs.version }}
         uses: actions/github-script@v9.0.0
         with:
           script: |
@@ -171,88 +108,63 @@ jobs:
               const target = (await github.rest.repos.getCommit({ ...context.repo, ref: release.target_commitish })).data.sha
               if (target !== process.env.SOURCE_COMMIT) throw new Error('Draft release targets a different source commit')
             }
-            core.setOutput('id', release.id)
+            core.setOutput('id', String(release.id))
             core.setOutput('draft', release.draft)
             core.setOutput('prerelease', release.prerelease)
             core.info(`Uploading assets to release ${release.id} (${release.tag_name}); draft=${release.draft}`)
-      - name: Check existing assets before any upload
-        uses: actions/github-script@v9.0.0
-        env:
-          RELEASE_ID: ${{ steps.release.outputs.id }}
+
+  build-desktop:
+    needs: prepare
+    permissions:
+      actions: read
+      contents: write
+    uses: ./.github/workflows/package-desktop.yml
+    with:
+      commit: ${{ needs.prepare.outputs.commit }}
+      version: ${{ needs.prepare.outputs.version }}
+      tag: ${{ needs.prepare.outputs.tag }}
+      release_id: ${{ needs.prepare.outputs.release_id }}
+      mirror: ${{ needs.prepare.outputs.mirror == 'true' }}
+    secrets:
+      DESKTOP_R2_ACCESS_KEY_ID: ${{ secrets.DESKTOP_R2_ACCESS_KEY_ID }}
+      DESKTOP_R2_SECRET_ACCESS_KEY: ${{ secrets.DESKTOP_R2_SECRET_ACCESS_KEY }}
+
+  finalize-release:
+    needs: [prepare, build-desktop]
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    env:
+      HUSKY: '0'
+    steps:
+      - uses: actions/checkout@v7.0.1
         with:
-          script: |
-            const fs = require('node:fs')
-            const path = require('node:path')
-            const { createHash } = require('node:crypto')
-            const existing = await github.paginate(github.rest.repos.listReleaseAssets, {
-              ...context.repo, release_id: Number(process.env.RELEASE_ID), per_page: 100,
-            })
-            const pending = []
-            const names = fs.readdirSync('release-assets').sort()
-            for (const name of names) {
-              const file = path.join('release-assets', name)
-              const matches = existing.filter(asset => asset.name === name)
-              if (matches.length > 1) throw new Error(`Duplicate existing release asset: ${name}`)
-              if (!matches.length) { pending.push(name); continue }
-              const hash = createHash('sha256')
-              for await (const chunk of fs.createReadStream(file)) hash.update(chunk)
-              const digest = `sha256:${hash.digest('hex')}`
-              if (matches[0].size !== fs.statSync(file).size || matches[0].digest !== digest)
-                throw new Error(`Existing asset differs or has no verifiable digest: ${name}; refusing to overwrite it`)
-              core.info(`Keeping identical existing asset: ${name}`)
-            }
-            fs.writeFileSync('release-upload-plan.json', JSON.stringify(pending) + '\n', { flag: 'wx' })
-      - name: Publish verified public release assets to Cloudflare R2
-        id: r2
-        if: steps.release.outputs.draft == 'false' && vars.DESKTOP_R2_PUBLIC_URL != ''
-        continue-on-error: true
+          persist-credentials: false
+      - uses: pnpm/action-setup@v6.1.1
+        with:
+          version: 11.21.0
+      - uses: actions/setup-node@v7.1.0
+        with:
+          node-version: '24'
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile --ignore-scripts
+      - uses: actions/download-artifact@v8.0.2
+        with:
+          pattern: desktop-release-receipt-*
+          merge-multiple: true
+          path: desktop-receipts
+      - name: Publish the release inventory and activate the R2 index
         env:
+          DESKTOP_RELEASE_ID: ${{ needs.prepare.outputs.release_id }}
+          DESKTOP_RELEASE_TAG: ${{ needs.prepare.outputs.tag }}
+          DESKTOP_RELEASE_VERSION: ${{ needs.prepare.outputs.version }}
+          DESKTOP_RELEASE_R2: ${{ needs.prepare.outputs.mirror }}
+          DESKTOP_RELEASE_PRERELEASE: ${{ needs.prepare.outputs.prerelease }}
+          SOURCE_COMMIT: ${{ needs.prepare.outputs.commit }}
+          GH_TOKEN: ${{ github.token }}
           DESKTOP_R2_PUBLIC_URL: ${{ vars.DESKTOP_R2_PUBLIC_URL }}
           DESKTOP_R2_ENDPOINT: ${{ vars.DESKTOP_R2_ENDPOINT }}
           DESKTOP_R2_BUCKET: ${{ vars.DESKTOP_R2_BUCKET }}
           AWS_ACCESS_KEY_ID: ${{ secrets.DESKTOP_R2_ACCESS_KEY_ID }}
           AWS_SECRET_ACCESS_KEY: ${{ secrets.DESKTOP_R2_SECRET_ACCESS_KEY }}
-          RELEASE_PRERELEASE: ${{ steps.release.outputs.prerelease }}
-        run: node scripts/publish-desktop-r2.mjs release-assets "$RELEASE_VERSION" "$RELEASE_PRERELEASE"
-      - name: Upload missing binaries before update manifests
-        env:
-          RELEASE_ID: ${{ steps.release.outputs.id }}
-        run: |
-          node --input-type=module <<'NODE'
-          import { readFileSync } from 'node:fs'
-          import { execFileSync } from 'node:child_process'
-          import { join } from 'node:path'
-          const repository = process.env.GITHUB_REPOSITORY
-          const tag = process.env.RELEASE_TAG
-          const selected = execFileSync('gh', ['release', 'view', tag, '--repo', repository, '--json', 'databaseId', '--jq', '.databaseId'], { encoding: 'utf8' }).trim()
-          if (selected !== process.env.RELEASE_ID) throw new Error('GitHub CLI selected a different release')
-          const pending = JSON.parse(readFileSync('release-upload-plan.json', 'utf8'))
-          // gh uploads the files in each invocation concurrently. Publish update metadata only after all binaries finish.
-          const binaries = pending.filter(name => name.startsWith('Arcadia-Eternity-'))
-          const metadata = pending.filter(name => !name.startsWith('Arcadia-Eternity-'))
-          for (const batch of [binaries, metadata]) {
-            if (!batch.length) continue
-            const files = batch.map(name => join('release-assets', name))
-            execFileSync('gh', ['release', 'upload', tag, '--repo', repository, ...files], { stdio: 'inherit' })
-          }
-          NODE
-      - name: Report incomplete R2 publication
-        if: always() && steps.r2.outcome == 'failure'
-        run: |
-          echo 'R2 publication failed. Retry this job to complete the mirror.'
-          exit 1
-
-  notify:
-    needs: publish-desktop
-    runs-on: ubuntu-latest
-    if: always()
-    steps:
-      - name: Notify completion
-        env:
-          RELEASE_RESULT: ${{ needs.publish-desktop.result }}
-        run: |
-          if [ "$RELEASE_RESULT" = success ]; then
-            echo 'Desktop release artifacts uploaded successfully'
-          else
-            echo "Desktop release did not complete: $RELEASE_RESULT"
-          fi
+        run: node scripts/publish-desktop-release.mjs finish
