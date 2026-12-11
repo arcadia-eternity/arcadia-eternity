@@ -357,16 +357,24 @@ it('refreshes stale builtin content after a release without changing administrat
   let binding = (await getBindings(request, server)).find(item => item.id === server.defaultBindingId)!
   expect(binding.condition).toBe('available')
   const previousVersionId = binding.environmentId
+  const previousRules = (await catalog(running.origin)).find(item => item.isDefault)!.rules
   await stop(running.child)
 
-  const manifestFile = join(directory, 'workspace', 'environments', binding.environmentId, 'package.json')
+  const baseName = '@arcadia-eternity/data-pack-base'
+  const originalManifests = []
   for (const id of [binding.environmentId, 'training-120']) {
     const project = join(directory, 'workspace', 'environments', id)
-    const manifest = JSON.parse(await readFile(join(project, 'package.json'), 'utf8'))
+    const file = join(project, 'package.json')
+    const manifest = JSON.parse(await readFile(file, 'utf8'))
+    originalManifests.push({
+      file,
+      rules: manifest.arcadiaEnvironment.rules,
+      baseVersion: manifest.dependencies[baseName],
+    })
     const receipt = JSON.parse(await readFile(join(project, '.arcadia-prepared.json'), 'utf8'))
     manifest.arcadiaEnvironment.rules = receipt.document.rules = { schemaVersion: 2, include: ['base:classic'] }
-    manifest.dependencies['@arcadia-eternity/data-pack-base'] = '0.0.0-stale'
-    await writeFile(join(project, 'package.json'), JSON.stringify(manifest, null, 2) + '\n')
+    manifest.dependencies[baseName] = '0.0.0-stale'
+    await writeFile(file, JSON.stringify(manifest, null, 2) + '\n')
     await writeFile(join(project, '.arcadia-prepared.json'), JSON.stringify(receipt))
   }
 
@@ -376,16 +384,14 @@ it('refreshes stale builtin content after a release without changing administrat
   const info = (await (await fetch(running.origin + '/api/v1/server-info')).json()) as {
     runtime: { contentRevision: string }
   }
-  expect(environments.find(item => item.isDefault)!.runtime.contentRevision).toBe(info.runtime.contentRevision)
-  expect(environments.find(item => item.isDefault)!.rules?.mechanics?.inheritance?.eligible).toBe('species')
-  expect(JSON.parse(await readFile(manifestFile, 'utf8')).arcadiaEnvironment.rules).toEqual({
-    schemaVersion: 2,
-    mechanics: {
-      individualValues: { max: 31 },
-      inheritance: { eligible: 'species' },
-      secondGenerationNatures: 'species',
-    },
-  })
+  const published = environments.find(item => item.isDefault)!
+  expect(published.runtime.contentRevision).toBe(info.runtime.contentRevision)
+  expect(published.rules).toEqual(previousRules)
+  for (const { file, rules, baseVersion } of originalManifests) {
+    const manifest = JSON.parse(await readFile(file, 'utf8'))
+    expect(manifest.arcadiaEnvironment.rules, file).toEqual(rules)
+    expect(manifest.dependencies[baseName], file).toBe(baseVersion)
+  }
 
   request = await administrator(running.origin, directory)
   server = (await request<{ servers: Server[] }>('/servers')).servers[0]

@@ -1,9 +1,10 @@
-import { expect, test } from 'playwright/test'
+import { expect, test, type Page } from 'playwright/test'
 import { createHash } from 'node:crypto'
 import { gzipSync } from 'node:zlib'
 import { packTar } from 'modern-tar'
-import { OFFICIAL_WORKSHOP_SITES } from '@arcadia-eternity/pack-loader/workshop'
+import { OFFICIAL_WORKSHOP_SITES, type WorkshopProject } from '@arcadia-eternity/pack-loader/workshop'
 import { patchOfficialContent, prepareLocalBattle } from './helpers/local-battle-fixture'
+import type { Release } from '../src/services/webInstallationStore'
 import { inc } from 'semver'
 
 async function packageArchive(manifest: Record<string, unknown>, extra: Record<string, Uint8Array> = {}) {
@@ -20,19 +21,80 @@ async function packageArchive(manifest: Record<string, unknown>, extra: Record<s
 
 const sri = (bytes: Uint8Array) => 'sha512-' + createHash('sha512').update(bytes).digest('base64')
 
+function npmProject(name: string, kind: 'package' | 'environment', title: string): WorkshopProject {
+  return {
+    id: name.split('/')[1]!,
+    name,
+    kind,
+    title,
+    source: { type: 'npm' },
+    official: true,
+    featured: true,
+    summary: title,
+    tags: [],
+    authors: [],
+    license: 'MIT',
+  }
+}
+
+async function routeWorkshopIndex(page: Page, projects: WorkshopProject[]) {
+  for (const site of OFFICIAL_WORKSHOP_SITES)
+    await page.route(site + 'index.json', route =>
+      route.fulfill({
+        json: {
+          type: 'index',
+          spec: 2,
+          registry: 'official',
+          generatedAt: new Date().toISOString(),
+          projects,
+          revocations: [],
+        },
+      }),
+    )
+}
+
+async function routeShippedDefaultRecipe(page: Page) {
+  const release: Release = await (await page.request.get('/official-content/release.json')).json()
+  const document = release.environments?.find(doc => doc.id === release.defaultEnvironment)
+  const recipe = release.packages?.find(pkg => pkg.id === release.defaultEnvironment)
+  if (!document || !recipe) throw new Error('Test website is missing the shipped default environment')
+  const { name, version } = recipe
+  const registry = 'https://registry.npmjs.org/'
+  const tarball = `${registry}${name}/-/${name.split('/').at(-1)}-${version}.tgz`
+  const archive = await packageArchive({
+    name,
+    version,
+    dependencies: document.packages,
+    arcadiaEnvironment: {
+      schemaVersion: 2,
+      sources: document.sources,
+      requires: document.requires,
+      rules: document.rules,
+    },
+  })
+  await page.addInitScript(() => localStorage.setItem('arcadia.package-sources.use-mirrors', 'false'))
+  await routeWorkshopIndex(page, [
+    npmProject('@arcadia-eternity/data-pack-base', 'package', '基础内容包'),
+    npmProject(name, 'environment', document.name),
+  ])
+  await page.route(registry + '**', route => {
+    const url = route.request().url()
+    if (url === tarball) return route.fulfill({ body: archive })
+    if (decodeURIComponent(new URL(url).pathname) === `/${name}/${version}`)
+      return route.fulfill({ json: { name, version, dist: { tarball, integrity: sri(archive) } } })
+    return route.abort()
+  })
+  return release
+}
+
 test('updates workspace environments from a newer website release without contacting npm', async ({ page }) => {
   test.setTimeout(180_000)
   const id = 'workshop:builtin-server'
   const trainingId = 'workshop:training-120'
-  const { version: old } = await (await page.request.get('/official-content/release.json')).json()
+  const { version: old } = await routeShippedDefaultRecipe(page)
   const next = inc(old, 'patch')!
   const shipped = await patchOfficialContent(page, () => {}, undefined, next)
   await page.unroute('**/official-content/release.json')
-  const npmRequests: string[] = []
-  await page.route('https://registry.npmjs.org/**', route => {
-    npmRequests.push(route.request().url())
-    return route.abort()
-  })
 
   // Open an existing v1 workspace on the same origin before loading the migrated website.
   await page.route('**/workspace-fixture', route =>
@@ -89,6 +151,11 @@ test('updates workspace environments from a newer website release without contac
   await expect(page.getByRole('heading', { name: '我的默认环境', exact: true })).toBeVisible()
   expect((await read())[0]).toEqual(before)
   expect(before.info.environmentPackage.version).toBe(old)
+  const npmRequests: string[] = []
+  await page.route(/^https:\/\/registry\.(?:npmjs\.org|npmmirror\.com)\//, route => {
+    npmRequests.push(route.request().url())
+    return route.abort()
+  })
   for (const doc of shipped.release.environments) {
     const max = doc.id === shipped.release.defaultEnvironment ? 90 : 100
     doc.rules.mechanics.individualValues.max = max
@@ -140,36 +207,11 @@ test('updates the shipped default through both workspace and workshop while pres
     localStorage.setItem('arcadia.package-sources.use-mirrors', 'false')
   })
   const defaultDoc = release.environments.find((doc: { id: string }) => doc.id === release.defaultEnvironment)
-  const project = (name: string, kind: 'package' | 'environment', title: string) => ({
-    id: name.split('/')[1],
-    name,
-    kind,
-    title,
-    source: { type: 'npm' },
-    official: true,
-    featured: true,
-    summary: title,
-    tags: [],
-    authors: [],
-    license: 'MIT',
-  })
-  for (const site of OFFICIAL_WORKSHOP_SITES)
-    await page.route(site + 'index.json', route =>
-      route.fulfill({
-        json: {
-          type: 'index',
-          spec: 2,
-          registry: 'official',
-          generatedAt: new Date().toISOString(),
-          projects: [
-            project(baseName, 'package', '基础内容包'),
-            project(recipeName, 'environment', '默认环境'),
-            { ...project(addonName, 'package', '社区内容'), official: false },
-          ],
-          revocations: [],
-        },
-      }),
-    )
+  await routeWorkshopIndex(page, [
+    npmProject(baseName, 'package', '基础内容包'),
+    npmProject(recipeName, 'environment', '默认环境'),
+    { ...npmProject(addonName, 'package', '社区内容'), official: false },
+  ])
   const recipe = async (version: string, max: number) =>
     packageArchive({
       name: recipeName,
@@ -704,6 +746,7 @@ test('edits and uninstalls one browser copy without changing its identical sibli
 test('creates and copies environments from the browser workspace without visiting the workshop', async ({ page }) => {
   test.setTimeout(120_000)
   await prepareLocalBattle(page)
+  await routeShippedDefaultRecipe(page)
   await page.goto('/environments')
   const detail = page.getByRole('region', { name: '浏览器环境详情' })
   const editor = detail.getByRole('form', { name: '编辑环境' })
