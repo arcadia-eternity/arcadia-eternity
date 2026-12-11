@@ -1,5 +1,12 @@
 # Changelog
 
+## [6.7.0](https://github.com/arcadia-eternity/arcadia-eternity/compare/data-pack-base-v6.6.2...data-pack-base-v6.7.0) (2026-12-11)
+
+
+### ✨ Features
+
+* **dex:** browse installed environments and packages ([75be313](https://github.com/arcadia-eternity/arcadia-eternity/commit/75be313bd2351d9b24c13897b61754f0afafde7b))
+
 ## [6.6.2](https://github.com/arcadia-eternity/arcadia-eternity/compare/data-pack-base-v6.6.1...data-pack-base-v6.6.2) (2026-12-10)
 
 
