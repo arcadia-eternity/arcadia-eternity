@@ -1,5 +1,12 @@
 # Changelog
 
+## [6.7.1](https://github.com/arcadia-eternity/arcadia-eternity/compare/data-pack-base-v6.7.0...data-pack-base-v6.7.1) (2026-12-11)
+
+
+### 🐛 Bug Fixes
+
+* **packs:** allow environments to use compatible base versions ([6e931ca](https://github.com/arcadia-eternity/arcadia-eternity/commit/6e931ca8cb60abd95b5ad1e2694a214f1ca1ed25))
+
 ## [6.7.0](https://github.com/arcadia-eternity/arcadia-eternity/compare/data-pack-base-v6.6.2...data-pack-base-v6.7.0) (2026-12-11)
 
 
