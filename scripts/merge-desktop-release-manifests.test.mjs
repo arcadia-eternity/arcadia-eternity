@@ -82,6 +82,22 @@ async function fixture(t, version = '4.1.0') {
       await writeFile(join(directory, name), content)
       assets.push({ name, content })
     }
+    const offlineInstaller = assets.find(asset => asset.name.startsWith('Arcadia-Eternity-Offline-'))
+    if (target.platform === 'win32') {
+      const name = `${offlineInstaller.name}.blockmap`
+      const content = Buffer.from(`blockmap for ${offlineInstaller.name}\n`)
+      await writeFile(join(directory, name), content)
+      assets.push({ name, content })
+    }
+    if (manifest) {
+      const offlineManifest = structuredClone(manifest)
+      offlineManifest.files[0].url = offlineInstaller.name
+      offlineManifest.files[0].sha512 = sha512(offlineInstaller.content)
+      offlineManifest.files[0].size = offlineInstaller.content.length
+      offlineManifest.path = offlineInstaller.name
+      offlineManifest.sha512 = sha512(offlineInstaller.content)
+      await writeFile(join(directory, target.manifest.replace('latest', 'offline')), YAML.stringify(offlineManifest))
+    }
     sources.push(source)
     builds.push({
       ...target,
@@ -170,6 +186,8 @@ test('merging preserves both Mac DMGs, every source ID, and the Windows and Linu
     ...f.builds.flatMap(build => build.assets.map(asset => asset.name)),
     'latest.yml',
     'latest-linux.yml',
+    'offline.yml',
+    'offline-linux.yml',
     'desktop-release-provenance.json',
   ]
   assert.deepEqual((await readdir(f.output)).sort(), expected.sort())
@@ -438,4 +456,19 @@ test('an existing output directory and its contents are never overwritten', asyn
   await assert.rejects(mergeDesktopReleaseManifests(f), { code: 'EEXIST' })
   assert.deepEqual(await readdir(f.output), ['previous-release'])
   assert.equal(await readFile(join(f.output, 'previous-release'), 'utf8'), 'preserve me')
+})
+
+test('offline manifests cannot point to ordinary installers', async t => {
+  const f = await fixture(t)
+  const win = f.builds[2]
+  await writeFile(join(win.directory, 'offline.yml'), win.manifestText)
+  await rejectBeforeOutput(f, /does not match its artifact/)
+})
+
+test('offline Windows blockmap is required', async t => {
+  const f = await fixture(t)
+  const win = f.builds[2]
+  const sidecar = win.assets.find(asset => asset.name.startsWith('Arcadia-Eternity-Offline-') && asset.name.endsWith('.blockmap'))
+  await rm(join(win.directory, sidecar.name))
+  await rejectBeforeOutput(f, /missing differential update blockmap/)
 })

@@ -9,11 +9,9 @@ const base = pkg.build
 
 export default {
   ...base,
-  publish: null,
   directories: { output: 'release-offline' },
   extraResources: [...base.extraResources, { from: fileURLToPath(media), to: 'official-media' }],
   mac: { ...base.mac, artifactName },
   win: { ...base.win, artifactName },
-  nsis: { differentialPackage: false },
   linux: { ...base.linux, artifactName },
 }

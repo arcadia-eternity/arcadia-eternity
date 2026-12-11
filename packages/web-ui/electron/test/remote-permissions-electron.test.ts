@@ -138,7 +138,7 @@ test(
         ]
       })
       if (process.platform === 'darwin') {
-        assert.deepEqual(updateMethods, ['function', 'undefined', 'undefined', 'undefined'])
+        assert.deepEqual(updateMethods, ['function', 'function', 'undefined', 'undefined'])
         await manager.evaluate(() => window.arcadiaDesktop.openManualUpdate())
         assert.deepEqual(await app.evaluate(() => globalThis.testWebsiteUrls), [
           'https://player.example.com',
@@ -212,7 +212,7 @@ test(
           /^desktop:(check-for-updates|download-update|download-and-install-update|open-manual-update)$/.test(name),
         ),
         process.platform === 'darwin'
-          ? ['desktop:open-manual-update']
+          ? ['desktop:check-for-updates', 'desktop:open-manual-update']
           : ['desktop:check-for-updates', 'desktop:download-update', 'desktop:download-and-install-update'],
       )
       for (const channel of [

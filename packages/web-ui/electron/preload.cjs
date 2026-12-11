@@ -56,10 +56,10 @@ const desktopApi = {
     ipcRenderer.invoke('desktop:read-environment-media-archive', webUtils.getPathForFile(file), digest),
   exportPackageWithMedia: id => ipcRenderer.invoke('desktop:export-package-with-media', id),
   getAppVersion: () => ipcRenderer.invoke('desktop:get-app-version'),
-  ...(process.platform === 'darwin' || bundledOfficialMedia
+  checkForUpdates: () => ipcRenderer.invoke('desktop:check-for-updates'),
+  ...(process.platform === 'darwin'
     ? { openManualUpdate: () => ipcRenderer.invoke('desktop:open-manual-update') }
     : {
-        checkForUpdates: () => ipcRenderer.invoke('desktop:check-for-updates'),
         downloadUpdate: () => ipcRenderer.invoke('desktop:download-update'),
         downloadAndInstallUpdate: () => ipcRenderer.invoke('desktop:download-and-install-update'),
       }),
