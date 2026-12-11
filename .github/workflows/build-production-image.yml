@@ -81,6 +81,7 @@ jobs:
             VERSION=${{ steps.version.outputs.version }}
             GITHUB_SHA=${{ steps.version.outputs.source_commit }}
             COMMIT_HASH=${{ steps.version.outputs.source_commit }}
+            VITE_DESKTOP_R2_BASE_URL=${{ vars.DESKTOP_R2_PUBLIC_URL }}
 
       - name: Image build summary
         run: |

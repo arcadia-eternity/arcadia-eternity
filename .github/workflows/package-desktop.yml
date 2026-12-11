@@ -71,6 +71,7 @@ jobs:
       NODE_OPTIONS: --max-old-space-size=4096
       electron_config_cache: ${{ github.workspace }}/.artifacts/electron-cache
       VITE_DESKTOP_RELEASE_TAG: ${{ inputs.tag }}
+      VITE_DESKTOP_R2_BASE_URL: ${{ vars.DESKTOP_R2_PUBLIC_URL }}
       EXPECTED_PLATFORM: ${{ matrix.platform }}
       EXPECTED_ARCH: ${{ matrix.arch }}
       SOURCE_COMMIT: ${{ inputs.commit || github.sha }}
@@ -194,41 +195,26 @@ jobs:
           enableCrossOsArchive: true
       - name: Bundle all official media
         run: pnpm --filter @arcadia-eternity/web-ui stage:desktop-media
-      - name: Build the offline installers
-        env:
-          ARTIFACT_NAME: Arcadia-Eternity-Offline-${{ steps.metadata.outputs.artifact_version }}-${{ matrix.os }}-${{ matrix.arch }}.${ext}
-        run: |
-          hook="$(node -p "require('node:path').resolve('scripts/verify-desktop-pack.mjs')")"
-          pnpm --filter @arcadia-eternity/web-ui electron:pack:offline ${{ matrix.args }} \
-            --config.beforePack="$hook" --config.afterPack="$hook" \
-            --config.electronDist="$ARCADIA_ELECTRON_DIST" \
-            --config.extraMetadata.version="$RELEASE_VERSION" \
-            --config.${{ matrix.config }}.artifactName="$ARTIFACT_NAME"
-      - name: Verify offline startup and read bundled media
+      - name: Package the official media cache
+        run: pnpm --filter @arcadia-eternity/web-ui package:desktop-media
+      - name: Verify offline startup with the shared installer and imported media
         timeout-minutes: 10
         env:
-          ARTIFACT_BASE: packages/web-ui/release-offline/Arcadia-Eternity-Offline-${{ steps.metadata.outputs.artifact_version }}-${{ matrix.os }}-${{ matrix.arch }}
+          ARTIFACT_BASE: packages/web-ui/release/Arcadia-Eternity-${{ steps.metadata.outputs.artifact_version }}-${{ matrix.os }}-${{ matrix.arch }}
+          MEDIA_ARCHIVE: packages/web-ui/release/Arcadia-Eternity-Offline-Media-${{ steps.metadata.outputs.artifact_version }}.tar
         run: |
           case "$EXPECTED_PLATFORM" in
-            darwin)
-              artifact="$ARTIFACT_BASE.dmg"
-              hdiutil verify "$artifact"
-              ;;
+            darwin) artifact="$ARTIFACT_BASE.dmg" ;;
             win32) artifact="$ARTIFACT_BASE.zip" ;;
             linux) artifact="$ARTIFACT_BASE.AppImage" ;;
           esac
-          command=(node scripts/verify-desktop-installation.mjs --startup "$artifact" .artifacts/desktop-startup/offline --offline-media)
+          command=(node scripts/verify-desktop-installation.mjs --startup "$artifact" .artifacts/desktop-startup/offline --offline-media "$MEDIA_ARCHIVE")
           if [[ "$EXPECTED_PLATFORM" == linux ]]; then
             xvfb-run --auto-servernum "${command[@]}"
           else
             "${command[@]}"
-          fi
-          cp "$artifact" packages/web-ui/release/
-          if [[ "$EXPECTED_PLATFORM" == win32 ]]; then
-            cp "$ARTIFACT_BASE.exe" "$ARTIFACT_BASE.exe.blockmap" packages/web-ui/release/
-            cp packages/web-ui/release-offline/latest.yml packages/web-ui/release/offline.yml
-          elif [[ "$EXPECTED_PLATFORM" == linux ]]; then
-            cp packages/web-ui/release-offline/latest-linux.yml packages/web-ui/release/offline-linux.yml
+            # The Linux artifact carries the platform-independent media archive.
+            mv "$MEDIA_ARCHIVE" .artifacts/
           fi
       - name: Preserve startup diagnostics
         if: failure()

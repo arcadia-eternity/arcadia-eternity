@@ -2,6 +2,7 @@ import { fileURLToPath } from 'node:url'
 import { join } from 'node:path'
 import { rolldown } from 'rolldown'
 import webPackage from '../packages/web-ui/package.json' with { type: 'json' }
+import { desktopMirrorBase } from '../packages/web-ui/src/config/desktopReleaseMirror.ts'
 
 const externalPackages = ['electron', ...Object.keys(webPackage.dependencies)]
 const electron = fileURLToPath(new URL('../packages/web-ui/electron/', import.meta.url))
@@ -12,6 +13,13 @@ export async function buildDesktopMain(output = join(electron, 'dist')) {
     cwd: electron,
     input: { main: './main.ts', 'local-battle-worker': './local-battle-worker.mjs' },
     platform: 'node',
+    transform: {
+      define: {
+        'process.env.VITE_DESKTOP_R2_BASE_URL': JSON.stringify(
+          desktopMirrorBase(process.env.VITE_DESKTOP_R2_BASE_URL) ?? '',
+        ),
+      },
+    },
     tsconfig: join(electron, '../tsconfig.electron.json'),
     external: id => externalPackages.some(name => id === name || id.startsWith(name + '/')),
     onwarn(warning, warn) {

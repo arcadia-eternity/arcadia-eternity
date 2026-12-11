@@ -16,6 +16,7 @@ export function desktopMediaCache(
   installedMedia: (digest: string, limit: number) => Promise<Uint8Array | null> = async () => null,
   hasInstalledMedia: (digest: string, limit: number) => Promise<boolean> = async () => false,
   bundledSource: (url: string, limit: number) => Promise<Uint8Array | null> = async () => null,
+  officialSources?: Promise<ReadonlyMap<string, string>>,
 ) {
   const mediaRoot = path.join(userData, 'media')
   const sharedRoot = path.join(userData, 'shared-media')
@@ -114,6 +115,10 @@ export function desktopMediaCache(
     }
     return null
   }
+  async function officialAddress(url: string) {
+    const digest = (await officialSources)?.get(url)
+    if (digest && digestPattern.test(digest)) return digestPrefix + digest
+  }
   return {
     async *share(hashes?: ReadonlySet<string>) {
       if (hashes) {
@@ -165,7 +170,14 @@ export function desktopMediaCache(
       const digest = digestAddress.exec(url)?.[1]
       const shared = !!digest && !ownScope
       for await (const target of candidates(scope, url, shared)) if (await fits(target, limit)) return true
-      return shared && (await hasInstalledMedia(digest, limit))
+      if (shared) return hasInstalledMedia(digest, limit)
+      if (!ownScope) {
+        const address = await officialAddress(url)
+        if (address) {
+          for await (const target of candidates(scope, address, true)) if (await fits(target, limit)) return true
+        }
+      }
+      return false
     },
     async read(scope: unknown, url: string, limit: unknown, originalUrl = url) {
       validateLimit(limit)
@@ -178,6 +190,11 @@ export function desktopMediaCache(
       } else {
         const bundled = await bundledSource(url, limit)
         if (bundled) return bundled
+        const address = await officialAddress(url)
+        if (address) {
+          const imported = await readCached(scope, address, limit)
+          if (imported) return imported
+        }
       }
       const legacy = (digest || originalUrl === url) && legacyMovie.exec(originalUrl)
       const migrate = async (source: string) => {

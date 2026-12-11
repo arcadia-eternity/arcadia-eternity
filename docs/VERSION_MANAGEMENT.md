@@ -32,7 +32,15 @@ GitHub 为基础包保留发行草稿，玩家通过 npm 收到稳定版，GitHu
 
 独立打包时，在 Actions 中选择 **Package Desktop Client → Run workflow**。安装包使用所选提交的客户端版本和内容，保存在该次运行的 Artifacts 中。
 
-各平台同时提供标准版和 `Arcadia-Eternity-Offline-*` 离线版。离线版随包分发该版本官方内容清单里的全部媒体资源，首次启动即可用于本地环境。本地打包可运行 `pnpm --filter @arcadia-eternity/web-ui build:desktop:offline`，产物位于 `packages/web-ui/release-offline/`。离线版通过下载新版离线安装包更新。
+每个平台和架构发布同一套客户端安装文件，每次发行另附一个跨平台的 `Arcadia-Eternity-Offline-Media-<version>.tar`，包含该版官方内容清单中的媒体。离线使用时，先安装对应平台的客户端，再在「环境」中导入资源缓存。缓存保存在用户数据目录，客户端升级时可继续使用。本地打包可运行 `pnpm --filter @arcadia-eternity/web-ui build:desktop:offline`，安装文件和资源包都位于 `packages/web-ui/release/`。
+
+### Cloudflare R2 桌面发行
+
+给发行 bucket 绑定公开的 HTTPS 自定义域名。在 GitHub Actions 的仓库 Variables 中设置 `DESKTOP_R2_PUBLIC_URL`、`DESKTOP_R2_ENDPOINT` 和 `DESKTOP_R2_BUCKET`。`DESKTOP_R2_PUBLIC_URL` 是用户访问的基地址，可以包含对象前缀，例如 `https://downloads.example.com/desktop`。`DESKTOP_R2_ENDPOINT` 使用 R2 控制台提供的 S3 API 地址。给发行 bucket 创建具备 Object Read & Write 权限的 R2 密钥，用仓库 Secrets `DESKTOP_R2_ACCESS_KEY_ID` 和 `DESKTOP_R2_SECRET_ACCESS_KEY` 保存两项凭据。
+
+工作流优先将已经校验过的文件写入 R2 的 `v<version>/`。公开链接通过大小和差分 Range 验证后，工作流才更新 `desktop-releases.json`。为索引保留源站的 `Cache-Control: no-store`，版本目录可长期缓存。GitHub 发行资产随后发布。R2 上传失败时 GitHub 仍继续发布，可重跑同一次工作流的 `publish-desktop` 作业补传 R2。手动发布 GitHub 草稿后也可重跑该作业。
+
+桌面打包和生产镜像读取 `DESKTOP_R2_PUBLIC_URL`。单独部署的 Cloudflare Pages 网站使用相同地址设置构建变量 `VITE_DESKTOP_R2_BASE_URL`，然后重新部署。启用前已经安装的客户端通过 GitHub 接收首次升级。
 
 桌面客户端的环境页提供独立的「导入资源缓存」「导出资源缓存」入口。缓存包按 SHA-256 保存资源，安装后所有引用相同哈希的环境和内容包都能复用。导出环境时选中「附带已缓存的资源」，或在已安装内容包详情中选择「导出内容包和缓存资源」，可将清单引用且已缓存的资源一同打入 `.tar` 文件。接收者可以从对应的环境或内容包导入入口打开该文件。
 

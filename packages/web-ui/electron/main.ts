@@ -928,16 +928,20 @@ async function checkForUpdates() {
   // Native installation needs the generated builder configuration. Missing
   // configuration is an error in production, not evidence of being up to date.
   if (autoUpdater) await fs.access(path.join(process.resourcesPath, 'app-update.yml'))
-  const target = desktopUpdateTarget(process.platform, process.arch, !!offlineMedia?.enabled)
-  const latest = await findDesktopUpdate(app.getVersion(), target, (url, options) => electronNet.fetch(url, options))
+  const target = desktopUpdateTarget(process.platform, process.arch)
+  const latest = await findDesktopUpdate(
+    app.getVersion(),
+    target,
+    (url, options) => electronNet.fetch(url, options),
+    process.env.VITE_DESKTOP_R2_BASE_URL,
+  )
   if (!latest) return { hasUpdate: false }
   if (!autoUpdater) {
     manualUpdateUrl = `${latest.base}/${latest.name}`
     return { hasUpdate: true, version: latest.version }
   }
-  // GitHub's desktop tags can have a package-name prefix. Select the exact
-  // release and variant ourselves rather than asking its provider to infer it.
-  autoUpdater.setFeedURL({ provider: 'generic', url: latest.base, channel: target.channel })
+  // Use the exact GitHub release tag chosen by the compatibility check.
+  autoUpdater.setFeedURL({ provider: 'generic', url: latest.base, channel: 'latest', useMultipleRangeRequest: false })
   autoUpdater.previousBlockmapBaseUrlOverride = latest.previousBase
   const result = await autoUpdater.checkForUpdates()
   if (
@@ -1523,6 +1527,13 @@ function setupIpcHandlers() {
 
   handle('desktop:get-local-server-port', () => localServerPort)
 
+  const officialSources = fs
+    .readFile(path.join(rendererDistDir, 'official-content/media.json'), 'utf8')
+    .then(text => new Map<string, string>(Object.entries(JSON.parse(text))))
+    .catch(error => {
+      if (error.code !== 'ENOENT') console.warn('Could not read the shipped official media index', error)
+      return new Map<string, string>()
+    })
   const media = desktopMediaCache(
     app.getPath('userData'),
     async (digest, limit) =>
@@ -1530,6 +1541,7 @@ function setupIpcHandlers() {
     async (digest, limit) =>
       (await offlineMedia?.has(digest, limit)) || getContentLibrary().hasInstalledMedia(digest, limit),
     offlineMedia?.readSource,
+    officialSources,
   )
   function registerMedia<Args extends unknown[]>(
     operation: keyof typeof media,
