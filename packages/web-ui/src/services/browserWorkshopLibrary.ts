@@ -201,10 +201,19 @@ export function browserDirectPackages(info: BrowserEnvironmentInfo) {
 
 /** Declared dependencies. Earlier receipts only kept the installed releases. */
 export function browserDeclarations(info: BrowserEnvironmentInfo): Record<string, string> {
-  if (info.dependencySpecs) return info.dependencySpecs
+  if (info.dependencySpecs) {
+    const declarations = { ...info.dependencySpecs }
+    const upstream = info.environmentPackage
+    if (upstream && semver.valid(upstream.version) && declarations[upstream.name] === upstream.version)
+      declarations[upstream.name] = '^' + upstream.version
+    return declarations
+  }
   const base = info.packages.find(pkg => pkg.name === baseName)
+  const direct = browserDirectPackages(info)
   return {
-    ...Object.fromEntries(browserDirectPackages(info).map(pkg => [pkg.name, pkg.version])),
+    ...Object.fromEntries(
+      direct.map(pkg => [pkg.name, pkg.name === info.environmentPackage?.name ? '^' + pkg.version : pkg.version]),
+    ),
     ...(base && { [baseName]: '^' + base.version }),
   }
 }

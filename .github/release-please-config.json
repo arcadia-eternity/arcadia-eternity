@@ -90,7 +90,7 @@
         }
       ],
       "component": "data-pack-base",
-      "draft": true,
+      "draft": false,
       "force-tag-creation": true
     }
   },
