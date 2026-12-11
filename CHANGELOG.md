@@ -1,5 +1,14 @@
 # Changelog
 
+## [6.21.1](https://github.com/arcadia-eternity/arcadia-eternity/compare/arcadia-eternity-v6.21.0...arcadia-eternity-v6.21.1) (2026-12-11)
+
+
+### 🐛 Bug Fixes
+
+* **ci:** stabilize environment release regression checks ([5421ac4](https://github.com/arcadia-eternity/arcadia-eternity/commit/5421ac462880ae2b5f55c08f74f28c929fba0648))
+* **packs:** allow environments to use compatible base versions ([6e931ca](https://github.com/arcadia-eternity/arcadia-eternity/commit/6e931ca8cb60abd95b5ad1e2694a214f1ca1ed25))
+* **web:** refresh copied environment dependencies ([d6c0cb9](https://github.com/arcadia-eternity/arcadia-eternity/commit/d6c0cb94807a6720de4e5976f2098a601c4815c9))
+
 ## [6.21.0](https://github.com/arcadia-eternity/arcadia-eternity/compare/arcadia-eternity-v6.20.3...arcadia-eternity-v6.21.0) (2026-12-11)
 
 
