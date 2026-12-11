@@ -938,10 +938,15 @@ async function checkForUpdates() {
   // GitHub's desktop tags can have a package-name prefix. Select the exact
   // release and variant ourselves rather than asking its provider to infer it.
   autoUpdater.setFeedURL({ provider: 'generic', url: latest.base, channel: target.channel })
+  autoUpdater.previousBlockmapBaseUrlOverride = latest.previousBase
   const result = await autoUpdater.checkForUpdates()
-  if (!result?.isUpdateAvailable || result.updateInfo.version !== latest.version ||
-      result.updateInfo.files.length !== 1 || result.updateInfo.files[0]?.url !== latest.name ||
-      result.updateInfo.path !== latest.name)
+  if (
+    !result?.isUpdateAvailable ||
+    result.updateInfo.version !== latest.version ||
+    result.updateInfo.files.length !== 1 ||
+    result.updateInfo.files[0]?.url !== latest.name ||
+    result.updateInfo.path !== latest.name
+  )
     throw new Error('Desktop update manifest does not match the selected installer')
   verifiedUpdate = true
   return { hasUpdate: true, version: latest.version }

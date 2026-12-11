@@ -125,10 +125,12 @@ export async function mergeDesktopReleaseManifests({ input, output, version: req
     const offlinePrefix = prefix.replace('Arcadia-Eternity-', 'Arcadia-Eternity-Offline-')
     const required = target.extensions.flatMap(extension => [`${prefix}.${extension}`, `${offlinePrefix}.${extension}`])
     const allowed = new Set([...required, 'desktop-build.json'])
-    const variants = target.manifest ? [
-      { manifest: target.manifest, prefix },
-      { manifest: target.manifest.replace('latest', 'offline'), prefix: offlinePrefix },
-    ] : []
+    const variants = target.manifest
+      ? [
+          { manifest: target.manifest, prefix },
+          { manifest: target.manifest.replace('latest', 'offline'), prefix: offlinePrefix },
+        ]
+      : []
     for (const variant of variants) {
       allowed.add(variant.manifest)
       for (const extension of target.extensions) allowed.add(`${variant.prefix}.${extension}.blockmap`)

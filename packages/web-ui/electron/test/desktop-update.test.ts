@@ -14,6 +14,12 @@ test('Windows offline never selects ordinary or macOS artifacts', () => {
   const correct = release('4.2.0', [name, name + '.blockmap', 'offline.yml'])
   const ordinary = release('4.3.0', ['Arcadia-Eternity-4.3.0-win-x64.exe', 'latest.yml'])
   assert.equal(selectDesktopRelease([ordinary, correct], '4.1.0', target)?.name, name)
+  const oldName = target.artifact('4.1.0')
+  const old = release('4.1.0', [oldName, oldName + '.blockmap', 'offline.yml'])
+  assert.equal(
+    selectDesktopRelease([correct, old], '4.1.0', target)?.previousBase,
+    'https://github.com/arcadia-eternity/arcadia-eternity/releases/download/arcadia-eternity-v4.1.0',
+  )
   assert.equal(selectDesktopRelease([correct], '4.2.0', target), undefined)
   assert.throws(() => selectDesktopRelease([ordinary], '4.1.0', target), /No compatible/)
 })

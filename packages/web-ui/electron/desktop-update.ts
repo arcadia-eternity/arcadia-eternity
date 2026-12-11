@@ -28,7 +28,7 @@ export function selectDesktopRelease(
     if (!item || item.draft !== false || typeof item.tag_name !== 'string' || !Array.isArray(item.assets)) return []
     const tag = item.tag_name as string
     const version = tag.replace(/^(?:arcadia-eternity-)?v/, '')
-    if (!valid(version) || ![ `v${version}`, `arcadia-eternity-v${version}` ].includes(tag)) return []
+    if (!valid(version) || ![`v${version}`, `arcadia-eternity-v${version}`].includes(tag)) return []
     if (!prerelease(current) && (item.prerelease || prerelease(version))) return []
     const name = target.artifact(version)
     const names = new Set(item.assets.map((asset: { name?: unknown }) => asset?.name))
@@ -38,13 +38,14 @@ export function selectDesktopRelease(
   }).sort((a, b) => compare(b.version, a.version))
   if (!candidates.length) throw new Error('No compatible desktop release artifacts found')
   const latest = candidates[0]
-  return gt(latest.version, current) ? latest : undefined
+  const previous = candidates.find(candidate => candidate.version === current)
+  return gt(latest.version, current) ? { ...latest, previousBase: previous?.base ?? null } : undefined
 }
 
 export async function findDesktopUpdate(
   current: string,
   target: ReturnType<typeof desktopUpdateTarget>,
-  request: typeof fetch = fetch,
+  request: (url: string, options: RequestInit) => Promise<Response> = fetch,
 ) {
   const response = await request(api, {
     headers: { Accept: 'application/vnd.github+json' },

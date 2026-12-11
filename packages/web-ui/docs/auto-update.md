@@ -1,6 +1,6 @@
 # 桌面更新
 
-客户端程序更新按平台、架构与发行类型区分：所有生产客户端启动后自动检查，也可在「版本信息」中手动检查。Windows 与 Linux 使用对应安装包自动下载、退出安装；普通版使用 latest.yml / latest-linux.yml，离线版使用 offline.yml / offline-linux.yml，不允许跨类型升级。更新器优先使用差分下载；旧 blockmap 或缓存不可用时回退到完整安装包。客户端选择最近 30 条 GitHub Releases 中版本最高且具有匹配产物的兼容发行，支持带项目名前缀的发行标签。稳定版不会升级到预发行版。
+客户端程序更新按平台、架构与发行类型区分：所有生产客户端启动后自动检查，也可在「版本信息」中手动检查。Windows 与 Linux 使用对应安装包自动下载、退出安装；普通版使用 latest.yml / latest-linux.yml，离线版使用 offline.yml / offline-linux.yml，不允许跨类型升级。更新器优先使用差分下载；Windows 更新器从旧版对应发行定位旧 blockmap；旧 blockmap 或缓存不可用时回退到完整安装包。客户端选择最近 30 条 GitHub Releases 中版本最高且具有匹配产物的兼容发行，支持带项目名前缀的发行标签。稳定版不会升级到预发行版。
 
 macOS 仅发布 DMG，不使用 Electron 自动安装器，也不会生成 macOS 更新清单或 ZIP。发现更新时提供与当前架构及普通/离线类型匹配的 DMG 下载。打开 DMG，将应用拖到“应用程序”文件夹；手动升级前退出客户端，再用新版替换原应用。当前 macOS 发行物使用 ad-hoc 签名，尚无 Developer ID 签名及公证。
 
