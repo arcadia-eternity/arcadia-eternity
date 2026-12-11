@@ -20,6 +20,7 @@
       "entry": [
         "src/main.ts",
         "electron/*preload.cjs",
+        "electron/offline-builder.mjs",
         "scripts/*.mjs",
         "workshop-runtime/*.mjs",
         "playwright*.config.ts",
