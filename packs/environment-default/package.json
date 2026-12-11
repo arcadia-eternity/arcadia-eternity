@@ -6,7 +6,7 @@
     "LICENSE"
   ],
   "dependencies": {
-    "@arcadia-eternity/data-pack-base": "^6.7.0"
+    "@arcadia-eternity/data-pack-base": "workspace:*"
   },
   "arcadiaEnvironment": {
     "schemaVersion": 2,
