@@ -57,10 +57,13 @@ test('the official random pool resolves complete builds and treats universal att
   assert.deepEqual(validateEnvironmentRules(rules), rules)
   const pool = rules.team.randomPool
   assert.ok(pool.length >= 6)
+  const species = new Map(data.species.map(pet => [pet.id, pet]))
   for (const entry of pool) {
     assert.ok(entry.sets.length)
     assert.ok(!entry.presets)
     for (const set of entry.sets) {
+      assert.ok(species.get(entry.species).emblem.includes(set.emblem), set.preset)
+      assert.notEqual(set.emblem, 'mark_emblem_zhongji', set.preset)
       assert.equal(set.skills.length, 5)
       assert.deepEqual(set.ivs, { hp: 120, atk: 120, def: 120, spa: 120, spd: 120, spe: 120 })
       assert.equal(

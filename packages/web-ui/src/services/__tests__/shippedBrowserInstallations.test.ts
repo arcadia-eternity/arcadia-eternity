@@ -1,0 +1,40 @@
+import { expect, it } from 'vitest'
+import { newerShippedRecipe } from '../shippedBrowserInstallations'
+
+it('updates an official random environment across community releases while leaving copies and other sources alone', () => {
+  const name = '@arcadia-eternity/environment-random-battle'
+  const version = '6.9.0'
+  const installed = {
+    name,
+    version,
+    resolved: `https://registry.npmjs.org/${name}/-/environment-random-battle-${version}.tgz`,
+  }
+  const community = (pack: string, release: string) => ({
+    name: `@arcadia-eternity/${pack}-community`,
+    version: release,
+    resolved: `https://github.com/arcadia-eternity/${pack}-community-pack/releases/download/v${release}/arcadia-eternity-${pack}-community-${release}.tgz`,
+  })
+  const info = {
+    id: 'workshop:random-battle',
+    name: '随机对战',
+    external: true,
+    environmentPackage: installed,
+    environmentVersion: 'previous',
+    gameplayRevision: 'previous',
+    direct: [installed],
+    packages: [
+      installed,
+      { name: '@arcadia-eternity/data-pack-base', version },
+      community('golden-zodiac', '0.1.3'),
+      community('seven-purgatories', '0.1.3'),
+      community('celestial-guardians', '0.1.4'),
+    ],
+  }
+  const next = { id: 'random-battle', name, version: '6.9.1' }
+  expect(newerShippedRecipe(info, [next])).toEqual(next)
+  expect(newerShippedRecipe({ ...info, external: false }, [next])).toBeUndefined()
+  const packages = info.packages.map(pkg =>
+    pkg.name.endsWith('golden-zodiac-community') ? { ...pkg, resolved: 'https://example.org/pack.tgz' } : pkg,
+  )
+  expect(newerShippedRecipe({ ...info, packages }, [next])).toBeUndefined()
+})
