@@ -1,7 +1,6 @@
 <script setup lang="ts">
 import { getNumericAttributeModifier } from '@/utils/modifierStyles'
-import { computed, ref, useTemplateRef, watch } from 'vue'
-import { onClickOutside } from '@vueuse/core'
+import { computed, ref, watch } from 'vue'
 import statusChrome from '@/assets/battle/status-chrome.svg'
 import HealthRageBar from './HealthRageBar.vue'
 import PetIcon from '../PetIcon.vue'
@@ -28,24 +27,12 @@ const activePet = computed(() => {
 })
 
 const statsOpen = ref(false)
-const statsHovered = ref(false)
-const portraitButton = useTemplateRef('portraitButton')
-const showStats = computed(() => statsOpen.value || statsHovered.value)
-function closeStats() {
-  statsOpen.value = false
-  statsHovered.value = false
-}
-onClickOutside(portraitButton, closeStats)
-watch(() => props.player.activePet, closeStats)
-
-function updatePortraitHover(event: PointerEvent, hovered: boolean) {
-  if (event.pointerType === 'mouse' || event.pointerType === 'pen') statsHovered.value = hovered
-}
-
-function toggleStats() {
-  statsOpen.value = !statsOpen.value
-  if (!statsOpen.value) statsHovered.value = false
-}
+watch(
+  () => props.player.activePet,
+  () => {
+    statsOpen.value = false
+  },
+)
 
 const markCapacity = 12
 const visibleMarkCount = computed(() => {
@@ -196,27 +183,18 @@ const petStatsInfo = computed(() => {
     <div class="battle-status__panel">
       <img :src="statusChrome" class="battle-status__chrome" alt="" />
       <Tooltip
-        :show="showStats"
-        @update:show="
-          visible => {
-            if (!visible) closeStats()
-          }
-        "
+        v-model:show="statsOpen"
         portal
         :position="side === 'right' ? 'left' : 'right'"
-        trigger="click"
         class="battle-status__portrait-anchor"
       >
         <template #trigger>
           <button
-            ref="portraitButton"
             type="button"
             class="battle-status__portrait"
             :aria-label="`${activePet.name} ${i18next.t('stats.title', { ns: 'webui' })}`"
-            :aria-expanded="showStats"
-            @pointerenter="updatePortraitHover($event, true)"
-            @pointerleave="updatePortraitHover($event, false)"
-            @click="toggleStats"
+            :aria-expanded="statsOpen"
+            @click="statsOpen = !statsOpen"
           >
             <span class="battle-status__tint" :class="typeEffectivenessConfig.bgColor"></span>
             <PetIcon

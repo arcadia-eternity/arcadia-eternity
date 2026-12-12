@@ -71,14 +71,7 @@ const durationDescription = computed(() =>
 <template>
   <div ref="rootEl" class="relative inline-block overflow-visible group" data-tooltip-parent>
     <span :id="durationDescriptionId" class="sr-only">{{ durationDescription }}</span>
-    <Tooltip
-      interactive
-      portal
-      v-model:show="showTooltip"
-      position="bottom"
-      v-if="rootEl"
-      :trigger="showTooltip ? 'click' : 'hover'"
-    >
+    <Tooltip interactive portal v-model:show="showTooltip" position="bottom" v-if="rootEl">
       <template #trigger>
         <button
           type="button"

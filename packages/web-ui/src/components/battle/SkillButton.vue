@@ -8,8 +8,7 @@ import BattleMarkInfo from './BattleMarkInfo.vue'
 import { Z_INDEX } from '@/constants/zIndex'
 import ContentDescription from '@/components/ContentDescription'
 import i18next from 'i18next'
-import { computed, ref, useTemplateRef } from 'vue'
-import { onClickOutside, useMediaQuery } from '@vueuse/core'
+import { computed, ref } from 'vue'
 import { useBattleStore } from '@/stores/battle'
 import { useGameDataStore } from '@/stores/gameData'
 import { SkillMarkRelationService } from '@/services/skillMarkRelationService'
@@ -31,14 +30,14 @@ const props = defineProps<{
 }>()
 
 const showDetails = ref(false)
-const canHover = useMediaQuery('(hover: hover) and (pointer: fine)')
-const infoButton = useTemplateRef('infoButton')
-onClickOutside(infoButton, () => {
-  if (!canHover.value) showDetails.value = false
-})
 const emit = defineEmits<{
   (e: 'click', id: string): void
 }>()
+
+function selectSkill() {
+  showDetails.value = false
+  emit('click', props.skill.id)
+}
 
 const category = computed(() =>
   i18next.t(`category.${props.skill.category}`, {
@@ -159,13 +158,7 @@ const skillMarkRelations = computed(() => {
 
 <template>
   <div class="battle-skill-slot">
-    <Tooltip
-      :interactive="canHover"
-      portal
-      position="top"
-      v-model:show="showDetails"
-      :trigger="showDetails || !canHover ? 'click' : 'hover'"
-    >
+    <Tooltip interactive portal position="top" v-model:show="showDetails">
       <template #trigger>
         <div class="battle-skill__trigger">
           <button
@@ -175,7 +168,7 @@ const skillMarkRelations = computed(() => {
             :data-skill-base-id="skill.baseId"
             :disabled="disabled"
             :aria-label="`${name} · ${category} · 威力 ${skill.power} · 怒气 ${skill.rage} · 命中 ${skill.accuracy}`"
-            @click="emit('click', skill.id)"
+            @click="selectSkill"
           >
             <BattleFrame variant="skill" />
             <img v-if="isClimax" :src="climaxEmblem" class="battle-skill__emblem" alt="" aria-hidden="true" />
@@ -208,7 +201,6 @@ const skillMarkRelations = computed(() => {
             </div>
           </button>
           <button
-            ref="infoButton"
             class="battle-skill__info"
             type="button"
             :aria-label="`${name}详情`"

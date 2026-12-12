@@ -201,7 +201,7 @@ test('environment team selection opens before battle and keeps the starter selec
   await expect(team).toBeVisible()
   const rosterPet = page.locator('.battle-roster--left').getByRole('button', { name: '休罗斯', exact: true })
   // Model an enter event queued while the loading/team overlay was taking control.
-  await rosterPet.locator('..').dispatchEvent('mouseenter')
+  await rosterPet.locator('..').dispatchEvent('pointerenter', { pointerType: 'mouse' })
   await expect(page.getByRole('tooltip')).toHaveCount(0)
   await team.getByText('休罗斯', { exact: true }).click()
   await page.getByRole('button', { name: '确认', exact: true }).click()

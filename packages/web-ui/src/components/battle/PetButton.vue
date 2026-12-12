@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { getNumericAttributeModifier } from '@/utils/modifierStyles'
-import { computed, ref } from 'vue'
+import { computed } from 'vue'
 import PetIcon from '../PetIcon.vue'
 import ElementIcon from './ElementIcon.vue'
 import Tooltip from './Tooltip.vue'
@@ -31,16 +31,6 @@ const props = withDefaults(defineProps<Props>(), {
 const emit = defineEmits<{
   (e: 'click', id: string): void
 }>()
-
-const showTooltip = ref(false)
-
-function handleMouseEnter() {
-  showTooltip.value = true
-}
-
-function handleMouseLeave() {
-  showTooltip.value = false
-}
 
 const canClick = computed(() => {
   // 侧边模式：己方（left）可以点击，敌方（right）不可点击
@@ -249,7 +239,8 @@ const getSkillModifierInfo = (skill: SkillMessage, attributeName: string) => {
     <Tooltip
       interactive
       portal
-      :show="showTooltip"
+      :preview-on-tap="!canClick"
+      :content-class="processedSkills.length > 3 ? 'w-[580px]' : ''"
       :position="position === 'left' ? 'right' : position === 'right' ? 'left' : 'top'"
     >
       <template #trigger>
@@ -278,8 +269,6 @@ const getSkillModifierInfo = (skill: SkillMessage, attributeName: string) => {
             position === 'right' || !canClick ? 'cursor-default' : '',
           ]"
           @click="handleClick"
-          @mouseenter="handleMouseEnter"
-          @mouseleave="handleMouseLeave"
         >
           <div class="pet-icon flex flex-col">
             <!-- 图标容器 -->
@@ -361,8 +350,14 @@ const getSkillModifierInfo = (skill: SkillMessage, attributeName: string) => {
         </div>
 
         <!-- 技能信息 -->
-        <div v-if="processedSkills.length > 0" class="space-y-2">
-          <h4 class="text-yellow-300 font-medium">{{ i18next.t('skills', { ns: 'webui' }) || '技能' }}</h4>
+        <div
+          v-if="processedSkills.length > 0"
+          class="grid gap-2"
+          :class="{ 'grid-cols-2 gap-x-5': processedSkills.length > 3 }"
+        >
+          <h4 class="col-span-full text-yellow-300 font-medium">
+            {{ i18next.t('skills', { ns: 'webui' }) || '技能' }}
+          </h4>
           <div v-for="skill in processedSkills" :key="skill.id" class="space-y-1">
             <!-- 技能名称、属性图标和类别 -->
             <div class="flex items-center gap-2">
