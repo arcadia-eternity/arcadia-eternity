@@ -1,5 +1,18 @@
 # Changelog
 
+## [6.26.0](https://github.com/arcadia-eternity/arcadia-eternity/compare/arcadia-eternity-v6.25.0...arcadia-eternity-v6.26.0) (2026-12-12)
+
+
+### ✨ Features
+
+* **content:** bundle three verified community releases with the official random battle environment ([d454751](https://github.com/arcadia-eternity/arcadia-eternity/commit/d4547519cd74ec051f8049ec3ffd1685c028a2a7))
+
+
+### 🐛 Bug Fixes
+
+* **content:** align shipped random battle preparation across web, CLI and server ([1ac9f3f](https://github.com/arcadia-eternity/arcadia-eternity/commit/1ac9f3fbece29838f5280e928a77e542df816a3f))
+* **web:** validate published presets in peer environments and refresh browser fixtures ([37860df](https://github.com/arcadia-eternity/arcadia-eternity/commit/37860df15b1c462894f8341941a6234f24f39958))
+
 ## [6.25.0](https://github.com/arcadia-eternity/arcadia-eternity/compare/arcadia-eternity-v6.24.0...arcadia-eternity-v6.25.0) (2026-12-12)
 
 
