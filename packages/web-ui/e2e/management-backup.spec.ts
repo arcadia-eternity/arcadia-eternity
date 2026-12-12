@@ -150,7 +150,10 @@ test('paired production management backs up, revokes service credentials and ret
     const identity = await login(page, directory, server.origin)
     expect(identity.serverId).toBe(server.serverId)
     checks.push('host one-use code claimed through paired production UI')
-    await expect(page.getByRole('navigation', { name: '选择环境' }).getByRole('button')).toHaveCount(2)
+    const environments = page.getByRole('navigation', { name: '选择环境' })
+    for (const name of ['默认环境', '120 资质', '随机对战']) {
+      await expect(environments.getByRole('button', { name })).toBeVisible()
+    }
     await page.goto(server.origin + '/management?target=server&tab=server')
     await expect(page.locator('.overview-stats')).toContainText('活跃对战')
     await page.screenshot({ path: testInfo.outputPath('server-overview.png'), fullPage: true })

@@ -1474,7 +1474,7 @@ test('scopes optional skin archives to the installed environment after reload', 
       )
       await saveBrowserEnvironment(
         { id, name: '杯赛', environmentVersion: 'base', gameplayRevision: 'rules', packages: [] },
-        { content: { species: [], marks: [], skills: [] }, assets, resources: [], skins },
+        { content: { species: [], marks: [], skills: [] }, rules: { schemaVersion: 2 }, assets, resources: [], skins },
         null,
       )
     },

@@ -11,7 +11,7 @@ import {
   readEnhancementStages,
   readNatureCatalog,
 } from '@arcadia-eternity/const'
-import { MarkSchema, SkillSchema, SpeciesSchema } from '@arcadia-eternity/schema'
+import { MarkSchema, PublishedPetPresetSchema, SkillSchema, SpeciesSchema } from '@arcadia-eternity/schema'
 import { environmentServerUrl, prepareServerEnvironment } from './serverEnvironment'
 import { readResourceBytes, RESOURCE_MAX_BYTES } from './resourceTransport'
 import { validateEnvironmentDescriptor, validateMetadataTree } from './serverContentValidation'
@@ -73,6 +73,7 @@ export async function validatePeerMaterials(
       'parameterProfiles',
       'parameterBindings',
       'ruleSets',
+      'presets',
       'matchupTables',
     ]) ||
     !Array.isArray(environment.modules) ||
@@ -85,8 +86,10 @@ export async function validatePeerMaterials(
     ['species', SpeciesSchema],
     ['skills', SkillSchema],
     ['marks', MarkSchema],
+    ['presets', PublishedPetPresetSchema],
   ] as const) {
     const rows = data[kind]
+    if (kind === 'presets' && rows === undefined) continue
     if (!Array.isArray(rows)) invalid()
     const ids = new Set<string>()
     for (const row of rows) {
