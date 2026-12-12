@@ -11,6 +11,41 @@ import { bindEffectEnvironment } from '../effect-environment'
 import type { InstalledNpmPackage, NpmProjectInspection } from './inspect'
 import type { NpmContentHost } from './prepare'
 
+export function installationDigest(packages: readonly InstalledNpmPackage[]) {
+  return digestJson(
+    packages.map(
+      ({
+        integrity: _integrity,
+        resolved: _resolved,
+        dependencyRanges: _ranges,
+        displayName: _displayName,
+        presentation,
+        ...pkg
+      }) => ({
+        ...pkg,
+        ...(!pkg.officialHost && presentation && { presentation }),
+      }),
+    ),
+  )
+}
+
+export function installationPresentationDigest(packages: readonly InstalledNpmPackage[]) {
+  return digestJson(
+    packages.flatMap(pkg =>
+      pkg.presentation
+        ? [
+            {
+              projectId: pkg.manifest?.projectId ?? 'base',
+              namespace: pkg.manifest?.namespace ?? '',
+              manifest: pkg.presentation,
+              files: pkg.presentation.resources.filter(row => row.kind === 'file').map(row => row.sha256),
+            },
+          ]
+        : [],
+    ),
+  )
+}
+
 export async function assembleInstallation(
   host: NpmContentHost,
   installation: Pick<NpmProjectInspection, 'packages' | 'digest'> & {

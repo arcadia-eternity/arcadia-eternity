@@ -733,6 +733,7 @@ test('updates workspace environments from a newer website release without contac
     return route.abort()
   })
   for (const doc of shipped.release.environments) {
+    if (doc.id === 'random-battle') continue
     const max = doc.id === shipped.release.defaultEnvironment ? 90 : 100
     doc.rules.mechanics.individualValues.max = max
   }
