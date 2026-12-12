@@ -1,4 +1,5 @@
 import { computed, ref } from 'vue'
+import gsap from 'gsap'
 import { afterEach, describe, expect, it } from 'vitest'
 import { Category } from '@arcadia-eternity/const'
 import { useBattleAnimations } from '../useBattleAnimations'
@@ -24,6 +25,20 @@ afterEach(() => {
 })
 
 describe('image skill playback', () => {
+  it('releases the strike wait and restores the target when a combo is interrupted', async () => {
+    const { root, effects } = scene()
+    const sprite = document.createElement('div')
+    root.append(sprite)
+    effects.playStrikeRecoil(sprite, 'right', { offsetMs: 0, holdMs: 50, finisher: true })
+    const recoil = effects.waitForRecoil()
+    const delay = effects.waitForStrike(10000)
+    gsap.getTweensOf(sprite)[0].progress(1)
+    expect(gsap.getProperty(sprite, 'x')).toBe(35)
+    effects.reset()
+    await Promise.all([delay, recoil])
+    expect(gsap.getProperty(sprite, 'x')).toBe(0)
+  })
+
   it.each(['left', 'right'] as const)('lands an attack before finishing and removes the wave (%s)', async side => {
     const { root, effects } = scene()
     const playback = effects.playImageSkill(side, Category.Physical)

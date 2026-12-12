@@ -1,7 +1,12 @@
-import { BattleMessageType, type BattleMessage, type SkillUseMessage } from '@arcadia-eternity/const'
+import { BattleMessageType, DamageType, type BattleMessage, type SkillUseMessage } from '@arcadia-eternity/const'
 import { firstValueFrom, of } from 'rxjs'
 import { expect, it } from 'vitest'
-import { collectSkillMessages, planAnimationMessages } from '../animationMessageBatch'
+import {
+  collectSkillMessages,
+  planAnimationMessages,
+  planSkillReactions,
+  planSkillStrikes,
+} from '../animationMessageBatch'
 
 it.each([
   { hits: 1, source: 'skill', missed: false },
@@ -17,6 +22,76 @@ it.each([
   const events = source ? [miss, damage, miss] : [miss]
   const group = await firstValueFrom(collectSkillMessages(of(...events, end, start, damage), start))
   expect(group).toEqual({ messages: [start, ...events], missedEntirely: missed })
+})
+
+it('cues each cast once and reacts to the first damaging strike even when surrounded by misses', async () => {
+  const start = { type: BattleMessageType.SkillUse, data: { user: 'pet', skill: 'skill' } } as SkillUseMessage
+  const miss = { type: BattleMessageType.SkillMiss, data: { skill: 'skill', target: 'foe' } } as BattleMessage
+  const hit = {
+    type: BattleMessageType.Damage,
+    data: { source: 'skill', target: 'foe', damage: 10, damageType: DamageType.Physical, isCrit: false },
+  } as const
+  const crit = { ...hit, data: { ...hit.data, isCrit: true } } as BattleMessage
+  const blocked = { type: BattleMessageType.DamageFail, data: { source: 'skill', target: 'foe' } } as BattleMessage
+  const end = { type: BattleMessageType.SkillUseEnd, data: { user: 'pet', landedHitCount: 3 } } as BattleMessage
+  const events = [miss, blocked, hit as BattleMessage, miss, crit, miss]
+  const group = await firstValueFrom(collectSkillMessages(of(...events, end), start))
+  expect(group.missedEntirely).toBe(false)
+  expect(group.messages).toEqual([start, ...events])
+  expect([...planSkillReactions(group.messages, group.missedEntirely)]).toEqual([hit])
+  expect([...planSkillReactions([start, crit, hit as BattleMessage], false)]).toEqual([crit])
+})
+
+it('dodges once for a fully missed cast and never dodges a partial miss with deferred damage', async () => {
+  const start = { type: BattleMessageType.SkillUse, data: { user: 'pet', skill: 'skill' } } as SkillUseMessage
+  const miss = { type: BattleMessageType.SkillMiss, data: { skill: 'skill', target: 'foe' } } as BattleMessage
+  const end = { type: BattleMessageType.SkillUseEnd, data: { user: 'pet', landedHitCount: 0 } } as BattleMessage
+  const group = await firstValueFrom(collectSkillMessages(of(miss, { ...miss }, end), start))
+  expect(group.missedEntirely).toBe(true)
+  expect([...planSkillReactions(group.messages, group.missedEntirely)]).toEqual([miss])
+  expect(planSkillReactions([start, miss], false).size).toBe(0)
+})
+
+it('keeps separate target reactions and lets direct damage take priority over incidental damage', () => {
+  const effect = {
+    type: BattleMessageType.Damage,
+    data: { source: 'mark', target: 'foe', damage: 5, damageType: DamageType.Effect },
+  } as BattleMessage
+  const hit = {
+    type: BattleMessageType.Damage,
+    data: { source: 'skill', target: 'foe', damage: 20, damageType: DamageType.Special },
+  } as BattleMessage
+  const reflected = {
+    type: BattleMessageType.Damage,
+    data: { source: 'mark', target: 'pet', damage: 4, damageType: DamageType.Effect },
+  } as BattleMessage
+  const reactions = planSkillReactions([effect, hit, reflected, { ...hit }, { ...reflected }], false)
+  expect([...reactions]).toEqual([hit, reflected])
+})
+
+it('paces only direct strikes, holds critical hits and finishes before a trailing miss', () => {
+  const skill = 'skill' as SkillUseMessage['data']['skill']
+  const damage = { source: skill, target: 'foe', damage: 10, damageType: DamageType.Physical }
+  const hit = { type: BattleMessageType.Damage, data: damage } as BattleMessage
+  const crit = { type: BattleMessageType.Damage, data: { ...damage, isCrit: true } } as BattleMessage
+  const miss = { type: BattleMessageType.SkillMiss, data: { skill, target: 'foe' } } as BattleMessage
+  const fixed = { type: BattleMessageType.Damage, data: { ...damage, damageType: DamageType.Effect } } as BattleMessage
+  const reflected = { type: BattleMessageType.Damage, data: { ...damage, source: 'mark' } } as BattleMessage
+  const last = { ...miss }
+  const cues = planSkillStrikes([miss, crit, fixed, reflected, hit, last], skill)
+  expect([...cues]).toEqual([
+    [miss, { offsetMs: 0, holdMs: 0, finisher: false }],
+    [crit, { offsetMs: 100, holdMs: 50, finisher: false }],
+    [hit, { offsetMs: 250, holdMs: 0, finisher: true }],
+    [last, { offsetMs: 350, holdMs: 0, finisher: false }],
+  ])
+  expect(planSkillStrikes([hit, fixed, reflected], skill).size).toBe(0)
+  const long = Array.from({ length: 20 }, () => ({ ...crit }))
+  const compressed = [...planSkillStrikes(long, skill).values()]
+  expect(compressed).toHaveLength(20)
+  const final = compressed.at(-1)!
+  expect(final.offsetMs + final.holdMs).toBeCloseTo(800)
+  expect(final.finisher).toBe(true)
 })
 
 it('a snapshot inside a skill group preserves later damage without replaying the covered skill start', () => {

@@ -117,6 +117,36 @@ describe('floating effects canvas coordinates', () => {
     effects.cleanup()
     expect(root.children).toHaveLength(0)
   })
+  it('shows later critical damage without replaying the camera impact', () => {
+    const root = document.createElement('div')
+    const camera = document.createElement('div')
+    camera.append(root)
+    document.body.append(camera)
+    const effects = useBattleAnimations(
+      ref(root),
+      {} as ReturnType<typeof useBattleStore>,
+      computed(() => null),
+      computed(() => null),
+      computed(() => 1),
+      undefined,
+      undefined,
+      computed(() => 'standard'),
+      ref(camera),
+    )
+    effects.showDamageMessage('left', 20)
+    effects.showDamageMessage('left', 40, 'normal', true, 'none')
+    expect(root.querySelector('[aria-label="伤害 20"]')).not.toBeNull()
+    expect(root.querySelector('[aria-label="伤害 40"]')).not.toBeNull()
+    expect(cameraTo.mock.calls.filter(([target, vars]) => target === camera && vars.repeat === 5)).toHaveLength(1)
+    effects.showDamageMessage('left', 60, 'normal', false, 'strike')
+    effects.showDamageMessage('left', 80, 'normal', true, 'finisher')
+    const quickShakes = cameraTo.mock.calls.filter(([target, vars]) => target === camera && vars.repeat === 1)
+    expect(quickShakes.map(([, vars]) => vars.x)).toEqual([-2, -14])
+    const numbers = [...root.querySelectorAll<HTMLElement>('[data-battle-effect="damage"] > div')]
+    expect(numbers).toHaveLength(3)
+    expect(new Set(numbers.map(number => number.style.top)).size).toBe(3)
+    effects.cleanup()
+  })
   it.each(['standard', 'simple', 'reduced'] as const)('shakes the whole camera only in standard mode (%s)', motion => {
     const root = document.createElement('div')
     const camera = document.createElement('div')
