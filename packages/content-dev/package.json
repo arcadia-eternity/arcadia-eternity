@@ -40,6 +40,7 @@
       "default": "./dist/managed-projects.js"
     },
     "./registry-releases": "./dist/registry-releases.js",
+    "./environment-transfer": "./dist/environment-transfer.js",
     "./environment-rules": {
       "types": "./dist/environment-rules.d.ts",
       "import": "./dist/environment-rules.js",

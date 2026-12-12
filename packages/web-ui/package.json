@@ -80,6 +80,7 @@
     "@vueuse/core": "^15.0.0",
     "electron-updater": "^6.8.11",
     "element-plus": "^2.14.8",
+    "fflate": "0.8.3",
     "gsap": "^3.15.1",
     "howler": "^2.2.4",
     "i18next": "catalog:",

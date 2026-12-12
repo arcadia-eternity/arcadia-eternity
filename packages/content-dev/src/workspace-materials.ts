@@ -2,6 +2,12 @@ import { lstat, mkdir, readFile, readdir, realpath, writeFile } from 'node:fs/pr
 import type { Stats } from 'node:fs'
 import { dirname, isAbsolute, join, relative } from 'node:path'
 import { errorCode, isRecord, type UnknownRecord } from './types.ts'
+import {
+  forbiddenMaterialNames,
+  hasArchiveCredentials,
+  materialRoots,
+  validMaterialPath,
+} from './environment-transfer.ts'
 
 export function contentError(code: string, message: string = code) {
   return Object.assign(new Error(message), { code })
@@ -12,28 +18,8 @@ export async function readJson<T = UnknownRecord>(file: string, limit = 4 * 1024
   return JSON.parse(await readFile(file, 'utf8')) as T
 }
 
-const materialRoots = new Set(['package.json', 'package-lock.json', 'node_modules', 'candidates', 'skins'])
-const forbidden = new Set(['.git', '.env', '.npmrc', '.arcadia', '.bin'])
 function checkedMaterialPath(value: unknown): string {
-  if (typeof value !== 'string' || !value || value.includes('\\') || value.includes('\0') || isAbsolute(value))
-    throw contentError('MATERIAL_PATH_INVALID')
-  const parts = value.split('/')
-  if (
-    parts.some(
-      part =>
-        !part ||
-        part === '.' ||
-        part === '..' ||
-        forbidden.has(part) ||
-        /[<>:"|?*]/.test(part) ||
-        [...part].some(character => (character.codePointAt(0) ?? 0) < 32) ||
-        /[. ]$/.test(part) ||
-        /^(?:con|prn|aux|nul|com[1-9]|lpt[1-9])(?:\.|$)/i.test(part),
-    ) ||
-    !materialRoots.has(parts[0]) ||
-    (parts[0] === 'skins' && parts.length > 1 && !/^skins\/\d+(?:\/skins\.json|\/assets(?:\/.+)?)?$/.test(value))
-  )
-    throw contentError('MATERIAL_PATH_INVALID')
+  if (!validMaterialPath(value)) throw contentError('MATERIAL_PATH_INVALID')
   return value
 }
 
@@ -72,7 +58,7 @@ export async function materialFiles(
       if (ancestors.has(actual)) throw contentError('MATERIAL_PATH_CYCLE')
       const next = new Set(ancestors).add(actual)
       for (const child of (await readdir(actual)).sort()) {
-        if (forbidden.has(child)) continue
+        if (forbiddenMaterialNames.has(child)) continue
         await walk(join(actual, child), name ? `${name}/${child}` : child, next)
       }
       const after = await lstat(actual)
@@ -181,15 +167,8 @@ export async function writeMaterials(
     if (!isRecord(pkgValue)) throw contentError('MATERIAL_LOCK_INVALID')
     const pkg = pkgValue
     if (pkg.link === true) throw contentError('MATERIAL_LOCK_NOT_PORTABLE')
-    if (typeof pkg.resolved === 'string' && /^https?:/.test(pkg.resolved)) {
-      const url = new URL(pkg.resolved)
-      if (
-        url.username ||
-        url.password ||
-        [...url.searchParams.keys()].some(key => /token|secret|password|credential|authorization/i.test(key))
-      )
-        throw contentError('MATERIAL_LOCK_CREDENTIALS')
-    }
+    if (typeof pkg.resolved === 'string' && /^https?:/.test(pkg.resolved) && hasArchiveCredentials(pkg.resolved))
+      throw contentError('MATERIAL_LOCK_CREDENTIALS')
     if (typeof pkg.resolved === 'string' && pkg.resolved.startsWith('file:')) {
       const path = pkg.resolved.slice(5)
       if (!path.startsWith('candidates/')) throw contentError('MATERIAL_LOCK_NOT_PORTABLE')

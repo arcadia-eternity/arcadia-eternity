@@ -49,6 +49,7 @@ export interface BrowserInstallation {
   root: Manifest
   readRecipe?: (path: string) => Promise<Uint8Array>
   packages: Map<string, BrowserPackage>
+  transferFiles?: Map<string, Uint8Array>
   graph: WorkshopGraphPackage[]
 }
 
@@ -204,23 +205,24 @@ function compatible(values: string[] | undefined, current: string) {
 export async function replayNpmLock(
   lock: NpmLock,
   manifest: Partial<Manifest>,
-  host: { version: string; integrity: string; files?: Map<string, Uint8Array<ArrayBuffer>> },
+  host: { version: string; integrity: string; files?: Map<string, Uint8Array<ArrayBuffer>> } | undefined,
   recipe: ReadonlyMap<string, Uint8Array<ArrayBuffer>> | undefined,
   signal: AbortSignal,
-  provided?: ReadonlyMap<string, Map<string, Uint8Array>>,
+  provided?: ReadonlyMap<string, Map<string, Uint8Array>> | ((location: string) => Map<string, Uint8Array>),
   report?: ReportProgress,
 ) {
   const packages = new Map<string, BrowserPackage>()
+  const transferFiles = new Map<string, Uint8Array>()
   const direct: Record<string, string> = Object.create(null)
   const downloaded = new Map<string, Map<string, Uint8Array>>()
   let remaining = installLimit
   let count = 0
-  async function readFiles(pin: Pin) {
+  async function readFiles(pin: Pin, location: string) {
     const source = pin.resolved!
-    const key = source + '\n' + (pin.integrity ?? '')
+    const key = typeof provided === 'function' ? location : source + '\n' + (pin.integrity ?? '')
     const held = downloaded.get(key)
     if (held) return held
-    let files = provided?.get(key)
+    let files = typeof provided === 'function' ? provided(location) : provided?.get(key)
     if (!files && parseLockedGit(source)) files = await fetchGitFiles(source, signal)
     if (!files) {
       const archive = candidateArchive.test(source)
@@ -250,6 +252,7 @@ export async function replayNpmLock(
     const existing = packages.get(location)
     if (existing) return existing
     if (location === baseLocation) {
+      if (!host) return undefined
       const pin = lock.packages[location]
       if (pin && pin.version !== host.version) throw new Error('锁定的基础包与已安装版本不符')
       const row: BrowserPackage = {
@@ -273,7 +276,15 @@ export async function replayNpmLock(
     }
     if (packages.size >= 300) throw new Error('工坊包过多')
     report?.({ stage: 'acquiring', name: location.split('node_modules/').at(-1) })
-    const files = await readFiles(pin)
+    const files = await readFiles(pin, location)
+    for (const [path, bytes] of files) transferFiles.set(location + '/' + path, bytes)
+    if (pin.resolved && candidateArchive.test(pin.resolved)) {
+      const path = pin.resolved.slice(5)
+      const bytes = recipe?.get(path)
+      if (!bytes || (await archiveIntegrity(bytes)) !== pin.integrity)
+        throw Error('本地依赖归档与锁定摘要不符：' + path)
+      transferFiles.set(path, bytes)
+    }
     const raw = packageManifest(files.get('package.json'))
     const name = location.split(/(?:^|\/)node_modules\//).at(-1)
     if (
@@ -283,7 +294,7 @@ export async function replayNpmLock(
       !sameDependencies(raw, pin)
     )
       throw new Error('包身份或依赖与 npm 锁文件不一致：' + location)
-    checkBase(raw, host.version)
+    if (host) checkBase(raw, host.version)
     const row: BrowserPackage = {
       location,
       manifest: raw,
@@ -308,15 +319,15 @@ export async function replayNpmLock(
       output[name] = actual.location
     }
   }
-  await visit(baseLocation)
+  if (host) await visit(baseLocation)
   await edges('', manifest, direct)
   const selected: NpmLock = { lockfileVersion: 3, packages: { '': manifest } }
   const ordered = new Map([...packages].sort(([a], [b]) => (a < b ? -1 : 1)))
   for (const [location, row] of ordered) {
     selected.packages[location] =
-      location === baseLocation
+      location === baseLocation && host
         ? { version: host.version, resolved: hostArchive, integrity: row.integrity }
         : lock.packages[location]
   }
-  return { packages: ordered, direct, lockfile: JSON.stringify(selected) }
+  return { packages: ordered, direct, lockfile: JSON.stringify(selected), transferFiles }
 }

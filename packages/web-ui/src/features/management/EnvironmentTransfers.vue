@@ -150,8 +150,7 @@ async function chooseFile(event: Event) {
   const file = (event.target as HTMLInputElement).files?.[0]
   clearFile(false)
   if (!file || !props.canImport || props.busy) return
-  const previewArchive =
-    props.canImportMedia && /\.tar$/i.test(file.name) && window.arcadiaDesktop?.previewEnvironmentMediaArchive
+  const previewArchive = props.canImportMedia && /\.tar$/i.test(file.name)
   if (!previewArchive && file.size > maxBytes) {
     validation.value = '环境文件超过 128 MiB，请缩小导出内容后重试。'
     return
@@ -161,7 +160,12 @@ async function chooseFile(event: Event) {
   reader = currentReader
   reading.value = true
   try {
-    const attached = previewArchive ? await previewArchive(file) : undefined
+    const attached = previewArchive
+      ? await (
+          window.arcadiaDesktop?.previewEnvironmentMediaArchive ??
+          (await import('@/services/browserMediaArchive')).previewBrowserMedia
+        )(file)
+      : undefined
     const contents =
       attached?.json ??
       (await new Promise<string>((resolve, reject) => {

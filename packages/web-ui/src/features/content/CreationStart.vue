@@ -56,6 +56,7 @@ async function copyStarter() {
   <section class="creation-start" aria-labelledby="creation-title">
     <header>
       <h1 id="creation-title">创作</h1>
+      <RouterLink v-if="!isDesktop" to="/packages">浏览器包库</RouterLink>
       <CreatorDocsLink @error="message => (error = message)" />
     </header>
     <section class="assistant-start" aria-labelledby="assistant-start-title">

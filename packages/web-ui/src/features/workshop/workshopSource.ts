@@ -2,7 +2,7 @@ import type { BrowserEditRequest, RoomWorkshopRequest } from './browserInstall'
 import type { ReportProgress } from '../content/installProgress'
 import type { DependencyPreview } from '../content/environmentUpdates'
 import type { PackageEnvironmentTarget } from '../content/packageTarget'
-import { listBrowserEnvironments } from '@/services/browserWorkshopLibrary'
+import { listBrowserEnvironments, saveBrowserPackage } from '@/services/browserWorkshopLibrary'
 import { hasPreparedWebEnvironment } from '@/services/preparedWebEnvironment'
 import { readPackageSources, usePackageMirrors } from '@/services/packageSources'
 import {
@@ -177,6 +177,11 @@ export async function installSelectedBrowserProject(
       await activateWebCatalog(target)
       return { packageId: project.name }
     }
+  } else if (project.kind === 'package' && !destination) {
+    const { prepareWorkshopPackage } = await import('./browserPackageLibrary')
+    const { pkg, tree } = await prepareWorkshopPackage(view, target, report)
+    report?.({ stage: 'committing' })
+    return { packageId: await saveBrowserPackage(pkg, tree) }
   }
   const { installBrowserProject } = await import('./browserInstall')
   return installBrowserProject(
@@ -191,8 +196,15 @@ export async function installSelectedBrowserProject(
 
 export async function applyBrowserPackageEdit(request: BrowserEditRequest) {
   request.report?.({ stage: 'checking' })
+  const { rebuildBrowserProject, editTransferredEnvironment } = await import('./browserInstall')
+  const edited = await editTransferredEnvironment(request)
+  if (edited) return { ...edited, plan: undefined }
+  if (!request.versions && !request.updateDependencies) {
+    const { editLibraryEnvironment } = await import('./browserPackageLibrary')
+    const saved = await editLibraryEnvironment(request)
+    if (saved) return { ...saved, plan: undefined }
+  }
   const view = await refreshBrowserInstallIndex()
-  const { rebuildBrowserProject } = await import('./browserInstall')
   return rebuildBrowserProject(view, request)
 }
 

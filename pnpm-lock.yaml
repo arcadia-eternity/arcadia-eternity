@@ -759,6 +759,9 @@ importers:
       element-plus:
         specifier: ^2.14.8
         version: 2.14.8(vue@3.5.45(typescript-native-bridge@6.0.3-bridge.19.tsgo.7.0.2))
+      fflate:
+        specifier: 0.8.3
+        version: 0.8.3
       gsap:
         specifier: ^3.15.1
         version: 3.15.1

@@ -46,7 +46,7 @@ export async function openSkinArchive(bytes: Uint8Array<ArrayBuffer>, expected?:
 }
 
 export async function captureBrowserSkins(
-  view: WorkshopView,
+  view: WorkshopView | undefined,
   { root, packages, readRecipe }: BrowserInstallation,
   assets: Map<string, Blob>,
 ) {
@@ -77,7 +77,7 @@ export async function captureBrowserSkins(
   }
   if (readRecipe) await attach(root, readRecipe)
   for (const pkg of packages.values()) if (pkg.manifest.arcadia) await attach(pkg.manifest, pkg.read)
-  if (!root.arcadiaEnvironment || !readRecipe) return packs
+  if (!root.arcadiaEnvironment || !readRecipe || !view) return packs
   const dependencies = optionalSkinDependencies(root.arcadiaSkinDependencies)
   const signal = AbortSignal.timeout(15000)
   let remaining = packageLimit

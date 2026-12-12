@@ -24,6 +24,7 @@ defineProps<{
     <template v-if="pkg.preview" #default>
       <EnvironmentPackagePreview :preview="pkg.preview" />
     </template>
+    <template v-if="$slots.actions" #actions><slot name="actions" :pkg="pkg" /></template>
   </EnvironmentPackageRow>
   <ElEmpty v-if="!packages.length" :image-size="48" description="暂无内容包" />
   <details class="environment-identifier">

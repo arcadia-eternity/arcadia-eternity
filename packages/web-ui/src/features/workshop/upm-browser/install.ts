@@ -281,6 +281,7 @@ export async function installWorkshopPackages(
     base: installedBase,
     root: manifest,
     packages,
+    transferFiles: installation.transferFiles,
     graph,
     lockfile,
     ...(recipe && { readRecipe: packageReader(recipe.files).read }),
@@ -294,7 +295,7 @@ async function fetchRecipe(target: WorkshopInstallTarget, pinned: string | undef
   return { files: await fetchGitFiles(resolved, signal), resolved }
 }
 
-async function runWorker(input: UpmInput, signal: AbortSignal, report?: ReportProgress) {
+export async function runWorker(input: UpmInput, signal: AbortSignal, report?: ReportProgress) {
   signal.throwIfAborted()
   const worker = new Worker(new URL('./worker.ts', import.meta.url), { type: 'module' })
   let abort: () => void = () => {}

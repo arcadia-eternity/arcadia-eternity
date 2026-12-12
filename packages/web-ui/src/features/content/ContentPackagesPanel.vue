@@ -23,6 +23,8 @@ import EnvironmentFingerprint from './EnvironmentFingerprint.vue'
 import EnvironmentPackagePreview from './EnvironmentPackagePreview.vue'
 import { indexPackagePreviews, packagePreview, type PackagePreview } from './environmentPackagePreview'
 import { createLocalContentLibraryClient } from './contentLibraryClient'
+import { listBrowserPackages, readBrowserPackage, deleteBrowserPackage } from '@/services/browserWorkshopLibrary'
+import type { BrowserPackageInput } from '../workshop/browserPackageSource'
 import { createWorkshopSource } from '@/features/workshop/workshopSource'
 import { workshopVersionSource } from '@/types/workshop'
 import {
@@ -71,7 +73,7 @@ interface PackageView {
   error?: string
 }
 const props = defineProps<{
-  location?: 'local' | 'server' | 'room'
+  location?: 'local' | 'browser' | 'server' | 'room'
   projects?: SourceProject[]
   projectsLoading?: boolean
 }>()
@@ -84,13 +86,14 @@ async function browsePackage(id: string) {
 }
 const api = !props.location || props.location === 'local' ? window.arcadiaDesktop : undefined
 const libraryClient = createLocalContentLibraryClient(api)
-const local = !!libraryClient
+const browser = props.location === 'browser'
+const local = browser || !!libraryClient
 const gameData = useGameDataStore()
 const rooms = usePrivateRoomStore()
 const battle = useBattleClientStore()
 const pets = usePetStorageStore()
 const room = computed(() => rooms.currentRoom)
-const snapshot = ref<ContentLibrarySnapshot>()
+const snapshot = ref<Pick<ContentLibrarySnapshot, 'operations' | 'packages'>>()
 const mode = ref<'installed' | 'issues' | 'server' | 'room'>(
   props.location === 'server'
     ? 'server'
@@ -198,7 +201,7 @@ async function installSelected() {
           commit: commit.value.trim(),
           artifactPath: artifactPath.value.trim() || undefined,
         }
-  return installSource(() => libraryClient!.action({ action: 'install-remote', source }))
+  return installSource(() => (browser ? acquire(source) : libraryClient!.action({ action: 'install-remote', source })))
 }
 let disposed = false
 let refreshRequest = 0
@@ -358,7 +361,7 @@ function changeMode(value: typeof mode.value) {
 async function refresh() {
   if (!local) return
   const request = ++refreshRequest
-  const result = await libraryClient!.list()
+  const result = browser ? { packages: await listBrowserPackages() } : await libraryClient!.list()
   if (disposed || request !== refreshRequest) return
   snapshot.value = result
 }
@@ -372,7 +375,7 @@ async function poll() {
   } catch (cause) {
     if (!disposed) error.value = cause instanceof Error ? cause.message : '无法读取内容状态'
   } finally {
-    if (!disposed) pollTimer = setTimeout(poll, 1500)
+    if (!disposed && !browser) pollTimer = setTimeout(poll, 1500)
   }
 }
 async function run(action: () => Promise<void>) {
@@ -392,6 +395,7 @@ async function run(action: () => Promise<void>) {
 const pendingJoin = shallowRef<{ label: string; acquire: () => Promise<string | null> }>()
 function chooseJoin(label: string, acquire: () => Promise<string | null>) {
   installTarget.value = undefined
+  libraryOnly.value = false
   pendingJoin.value = { label, acquire }
   adding.value = true
 }
@@ -402,6 +406,21 @@ watch(adding, visible => {
   }
 })
 const installTarget = ref<PackageEnvironmentTarget>()
+async function acquire(input: BrowserPackageInput) {
+  const { installBrowserPackage } = await import('../workshop/browserPackageLibrary')
+  const { id, warning } = await installBrowserPackage(input, report)
+  if (warning) ElMessage.warning(warning)
+  return id
+}
+async function join(target: PackageEnvironmentTarget, pkg: InstalledContentPackage) {
+  if (browser) {
+    const { joinBrowserPackage } = await import('../workshop/browserPackageLibrary')
+    return joinBrowserPackage(target, { pkg, tree: await readBrowserPackage(pkg.id) }, report)
+  }
+  const result = await joinLocalPackage(target, pkg, !offline.value, report)
+  if (result.selected && !isRemoteContentActive()) await gameData.reload()
+  return result
+}
 async function installSource(source: () => Promise<string | null>) {
   const target = libraryOnly.value ? undefined : installTarget.value
   if (!local || (!libraryOnly.value && !target)) return
@@ -409,21 +428,33 @@ async function installSource(source: () => Promise<string | null>) {
     report({ stage: 'acquiring', name: pendingJoin.value?.label ?? target?.name })
     const id = await source()
     if (!id) return
-    const pkg = (await libraryClient!.list()).packages.find(item => item.id === id && !item.error)
-    if (!pkg) throw new Error('找不到已获取的内容包')
-    const joined = target ? await joinLocalPackage(target, pkg, !offline.value, report) : undefined
-    if (joined?.selected && !isRemoteContentActive()) await gameData.reload()
-    if (disposed) return
     await refresh()
+    const pkg = snapshot.value?.packages.find(item => item.id === id && !item.error)
+    if (!pkg) throw new Error('找不到已获取的内容包')
+    const joined = target ? await join(target, pkg) : undefined
+    if (disposed) return
     adding.value = false
     filter.value = 'all'
     query.value = ''
     selectedId.value = id
     detailOpen.value = true
-    notice.value = joined ? `已加入本地客户端环境「${joined.name}」` : `${pkg.name} ${pkg.version} 已加入包库`
+    notice.value = joined
+      ? `已加入${browser ? '浏览器' : '本地客户端'}环境「${joined.name}」`
+      : `${pkg.name} ${pkg.version} 已加入包库`
   })
 }
 async function inspectFile() {
+  if (browser) {
+    const input = document.createElement('input')
+    input.type = 'file'
+    input.accept = '.tgz,.tar.gz,.zip,.tar'
+    input.onchange = () => {
+      const file = input.files?.[0]
+      if (file) void installSource(() => acquire(file))
+    }
+    input.click()
+    return
+  }
   await installSource(() => libraryClient!.installFile({ offline: offline.value }))
 }
 const exportPackageWithMedia = window.arcadiaDesktop?.exportPackageWithMedia
@@ -449,6 +480,11 @@ async function inspectNpm() {
         { ...target },
         report,
       )
+      if ('browserEnvironmentId' in result) {
+        adding.value = false
+        notice.value = '已加入环境'
+        return
+      }
       if (!('operationId' in result)) throw new Error('找不到环境任务')
       let active: string | undefined
       const completed = await waitForEnvironmentApply(
@@ -470,11 +506,18 @@ async function inspectNpm() {
     })
     return
   }
-  await installSource(() => libraryClient!.installNpm({ spec: npmSpec.value.trim(), offline: offline.value }))
+  await installSource(async () => {
+    const spec = npmSpec.value.trim()
+    if (!browser) return libraryClient!.installNpm({ spec, offline: offline.value })
+    if (!offline.value) return acquire({ kind: 'npm', spec })
+    const pkg = (await listBrowserPackages()).find(item => item.source.kind === 'npm' && item.source.spec === spec)
+    if (!pkg) throw Error('包库中没有此版本')
+    return pkg.id
+  })
 }
 async function checkPackageUpdate() {
   const pkg = selected.value?.local
-  if (!pkg || !libraryClient) return
+  if (!pkg || !local) return
   await run(async () => {
     report({ stage: 'checking', name: pkg.name })
     const workshop = createWorkshopSource()
@@ -565,7 +608,8 @@ async function uninstall() {
   const pkg = selected.value
   if (!local || !pkg?.local) return
   await run(async () => {
-    await libraryClient!.action({ action: 'uninstall', packageId: pkg.id })
+    if (browser) await deleteBrowserPackage(pkg.id)
+    else await libraryClient!.action({ action: 'uninstall', packageId: pkg.id })
     await refresh()
     selectedId.value = ''
     notice.value = '内容包已卸载'
@@ -650,7 +694,7 @@ onBeforeUnmount(() => {
 <template>
   <section
     class="content-page"
-    :class="{ 'detail-open': detailOpen && selected, 'remote-packages': props.location && props.location !== 'local' }"
+    :class="{ 'detail-open': detailOpen && selected, 'remote-packages': props.location && !local }"
   >
     <span v-if="readonly" class="scope">只读</span>
     <EnvironmentFingerprint
@@ -664,7 +708,8 @@ onBeforeUnmount(() => {
     <div class="workspace">
       <section class="package-workspace" aria-label="内容包管理">
         <div class="toolbar">
-          <label v-if="projects" class="package-filter"
+          <h1 v-if="browser">浏览器包库</h1>
+          <label v-else-if="projects" class="package-filter"
             >类型
             <select v-model="filter" aria-label="内容包类型" @change="detailOpen = false">
               <option value="all">全部</option>
@@ -703,9 +748,9 @@ onBeforeUnmount(() => {
           />
           <template v-if="local && !readonly"
             ><button class="primary" :disabled="busy" @click="adding = true">
-              {{ projects ? '安装内容包' : '添加内容包' }}</button
+              {{ projects || browser ? '安装内容包' : '添加内容包' }}</button
             ><button :disabled="busy" @click="refreshLists">刷新</button>
-            <button @click="tasksOpen = true">
+            <button v-if="!browser" @click="tasksOpen = true">
               下载与安装
               {{ snapshot?.operations?.filter(job => ['queued', 'running'].includes(job.status)).length || '' }}
             </button></template
@@ -805,6 +850,14 @@ onBeforeUnmount(() => {
               :project="selected.project"
               :installed="selected.local"
             />
+            <button
+              v-if="browser"
+              class="primary"
+              :disabled="busy"
+              @click="chooseJoin(`${selected.name} ${selected.version}`, async () => selected!.id)"
+            >
+              加入环境
+            </button>
             <template v-if="!selected.project">
               <ElTabs v-model="detailTab" aria-label="包详情">
                 <ElTabPane label="简介" name="overview"
@@ -955,7 +1008,7 @@ onBeforeUnmount(() => {
             >安装来源<select aria-label="安装来源" v-model="installKind">
               <option value="npm">npm 注册表</option>
               <option value="url">HTTPS 发行归档</option>
-              <option value="git">Git 固定提交</option>
+              <option value="git">{{ browser ? 'GitHub 固定提交' : 'Git 固定提交' }}</option>
               <option v-if="canAuthor" value="project">本机项目构建</option>
             </select></label
           >
@@ -982,15 +1035,17 @@ onBeforeUnmount(() => {
           <label v-if="installKind === 'npm'"
             >npm 包名与版本<ElInput v-model="npmSpec" placeholder="@author/pets@1.0.0" clearable :disabled="busy"
           /></label>
-          <ElCheckbox v-if="installKind === 'npm'" v-model="offline" :disabled="busy"
-            >仅使用本机已有的 npm 缓存</ElCheckbox
-          >
+          <ElCheckbox v-if="installKind === 'npm'" v-model="offline" :disabled="busy">{{
+            browser ? '仅使用包库已有版本' : '仅使用本机已有的 npm 缓存'
+          }}</ElCheckbox>
         </template>
-        <ElCheckbox v-model="libraryOnly" :disabled="busy">仅加入包库</ElCheckbox>
+        <ElCheckbox v-if="props.location !== 'browser' || !pendingJoin" v-model="libraryOnly" :disabled="busy"
+          >仅加入包库</ElCheckbox
+        >
         <PackageTargetPicker
           v-if="adding && !libraryOnly"
           v-model="installTarget"
-          location="desktop"
+          :location="props.location === 'browser' ? 'browser' : 'desktop'"
           :disabled="busy"
         />
         <InstallProgress :value="progress" />

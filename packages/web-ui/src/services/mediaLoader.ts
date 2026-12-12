@@ -102,7 +102,8 @@ const mediaDigest = (environment: MediaEnvironment, url: string) =>
   environment.hashes.get(url) ?? baseHashes.value.get(url)
 export const canPersistMedia = (environment: MediaEnvironment, url: string, digest = mediaDigest(environment, url)) =>
   !!digest || (!environment.scope.startsWith('session/') && /^https?:\/\//.test(url) && !localContentUrl.test(url))
-const cacheName = (scope: string) => 'arcadia-environment-media-v1/' + scope
+export const mediaCachePrefix = 'arcadia-environment-media-v1/'
+const cacheName = (scope: string) => mediaCachePrefix + scope
 const memory = new LRUCache<string, Uint8Array>({ maxSize: MEMORY_LIMIT, sizeCalculation: bytes => bytes.byteLength })
 // A URL without a declared hash is an alias only inside its environment revision.
 const aliases = new LRUCache<string, string>({ max: 8192 })
@@ -113,7 +114,7 @@ function remember(bytes: Uint8Array, digest: string, alias?: string) {
 type MediaContent = { bytes: Uint8Array; hash: string }
 const pending = new SharedReads<MediaContent, { url: string; maxBytes: number }>()
 
-const digestPrefix = 'https://arcadia-media.invalid/sha256/'
+export const digestPrefix = 'https://arcadia-media.invalid/sha256/'
 const digestUrl = (digest: string) => digestPrefix + digest
 // Receipts follow the lifetime of the verified bytes, without keeping evicted media alive.
 let storedKeys = new WeakMap<Uint8Array, Set<string>>()
