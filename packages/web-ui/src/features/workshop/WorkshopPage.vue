@@ -16,6 +16,7 @@ import '@/features/management/managementStyles'
 import {
   ElAlert,
   ElButton,
+  ElCheckbox,
   ElDialog,
   ElDrawer,
   ElEmpty,
@@ -106,6 +107,7 @@ const versionsError = ref('')
 let versionsToken = 0
 const environmentId = ref('')
 const packageTarget = ref<PackageEnvironmentTarget>()
+const libraryOnly = ref(false)
 const pickerGeneration = ref(0)
 const installing = ref(false)
 const { progress, report } = useInstallProgress()
@@ -276,6 +278,7 @@ watch([selectedKey, summary, gitBlocked], ([key, view, blocked], [previousKey]) 
     versionsError.value = ''
   }
   if (key !== previousKey) {
+    libraryOnly.value = false
     packageTarget.value = undefined
     installError.value = ''
     gitFeedback.value = ''
@@ -369,8 +372,9 @@ async function install() {
       return
     }
     const target = environmentId.value.trim()
-    const choice = project.kind === 'package' && packageTarget.value ? { ...packageTarget.value } : undefined
-    if (project.kind === 'package' && !choice) throw new Error('请选择目标环境')
+    const choice =
+      project.kind === 'package' && !libraryOnly.value && packageTarget.value ? { ...packageTarget.value } : undefined
+    if (project.kind === 'package' && !choice && !libraryOnly.value) throw new Error('请选择目标环境')
     const result = await source.install(
       {
         action: 'install',
@@ -386,6 +390,11 @@ async function install() {
     if ('browserEnvironmentId' in result) {
       installed.value = result
     } else if ('packageId' in result) {
+      if (libraryOnly.value) {
+        installed.value = undefined
+        notice.value = `${project.title} ${release.value.version} 已加入包库`
+        return
+      }
       if (!choice) throw new Error('请选择目标环境')
       const pkg = (await createLocalContentLibraryClient(window.arcadiaDesktop)?.list())?.packages.find(
         item => item.id === result.packageId && !item.error,
@@ -692,8 +701,19 @@ onBeforeUnmount(() => {
             :feedback="gitFeedback"
             @retry="checkGit(true)"
           />
+          <ElCheckbox
+            v-if="
+              source.installTarget === 'browser' &&
+              selected.kind === 'package' &&
+              selected.name !== '@arcadia-eternity/data-pack-base' &&
+              source.canInstall
+            "
+            v-model="libraryOnly"
+            :disabled="installing"
+            >仅加入包库</ElCheckbox
+          >
           <PackageTargetPicker
-            v-if="selected.kind === 'package' && source.canInstall && !gitBlocked"
+            v-if="selected.kind === 'package' && source.canInstall && !gitBlocked && !libraryOnly"
             :key="selected.id + pickerGeneration"
             v-model="packageTarget"
             :location="source.installTarget"
@@ -735,7 +755,7 @@ onBeforeUnmount(() => {
                 !!releaseRevoked ||
                 stale ||
                 environmentIdInvalid ||
-                (selected.kind === 'package' && !packageTarget)
+                (selected.kind === 'package' && !packageTarget && !libraryOnly)
               "
               class="install-button"
               @click="install"
@@ -744,11 +764,13 @@ onBeforeUnmount(() => {
                 installing
                   ? stageLabels[progress?.stage ?? ''] || '安装中'
                   : selected.kind === 'package'
-                    ? packageTarget?.copyOnJoin
-                      ? '复制并加入'
-                      : packageTarget?.revision === null
-                        ? '创建并加入'
-                        : '加入环境'
+                    ? libraryOnly
+                      ? '加入包库'
+                      : packageTarget?.copyOnJoin
+                        ? '复制并加入'
+                        : packageTarget?.revision === null
+                          ? '创建并加入'
+                          : '加入环境'
                     : '安装到' + destination
               }}
             </ElButton>

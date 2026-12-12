@@ -2,10 +2,16 @@ import { expect, test, type Page } from 'playwright/test'
 import { createHash } from 'node:crypto'
 import { gzipSync } from 'node:zlib'
 import { packTar } from 'modern-tar'
+import { zipSync } from 'fflate'
 import { OFFICIAL_WORKSHOP_SITES, type WorkshopProject } from '@arcadia-eternity/pack-loader/workshop'
 import { patchOfficialContent, prepareLocalBattle } from './helpers/local-battle-fixture'
 import type { Release } from '../src/services/webInstallationStore'
 import { inc } from 'semver'
+import { readFile } from 'node:fs/promises'
+import { exportMediaCache, withMediaArchive } from '../electron/media-cache-archive'
+import { ContentWorkspace } from '@arcadia-eternity/content-sdk/management-workspace'
+import { inspectNpmProject } from '@arcadia-eternity/pack-loader/node'
+import { fileURLToPath } from 'node:url'
 
 async function packageArchive(manifest: Record<string, unknown>, extra: Record<string, Uint8Array> = {}) {
   const entries = Object.entries({ 'package.json': Buffer.from(JSON.stringify(manifest)), ...extra })
@@ -86,6 +92,409 @@ async function routeShippedDefaultRecipe(page: Page) {
   })
   return release
 }
+
+test('keeps browser library versions independent of read-only and reused environments', async ({ page }, testInfo) => {
+  test.setTimeout(120000)
+  await prepareLocalBattle(page)
+  const name = '@demo/forest'
+  const manifest = (version: string) => ({
+    name,
+    version,
+    arcadia: { formatVersion: 1, projectId: 'forest', namespace: 'forest', content: 'content.json' },
+  })
+  const archive = await packageArchive(manifest('1.0.0'), { 'content.json': Buffer.from('{}') })
+  const zip = zipSync({
+    'forest/package.json': Buffer.from(JSON.stringify(manifest('2.0.0'))),
+    'forest/content.json': Buffer.from('{}'),
+  })
+  const button = (name: string) => page.getByRole('button', { name, exact: true })
+  const image = await (await page.request.get('/favicon.png')).body()
+  const digest = createHash('sha256').update(image).digest('hex')
+  const transfer = testInfo.outputPath('package.tar')
+  await exportMediaCache(
+    {
+      async *share() {
+        yield { digest, bytes: image }
+      },
+    },
+    transfer,
+    { attachment: { name: 'package.tgz', bytes: archive } },
+  )
+  await page.goto('/environments')
+  await button('浏览器包库').click()
+  const dialog = page.getByRole('dialog', { name: '安装内容包' })
+  for (const [filename, bytes] of [
+    ['forest.tgz', archive],
+    ['forest.tar', await readFile(transfer)],
+    ['forest.zip', zip],
+  ] as const) {
+    await button('安装内容包').click()
+    await dialog.getByText('仅加入包库').click()
+    const picker = page.waitForEvent('filechooser')
+    await dialog.getByRole('button', { name: '选择归档', exact: true }).click()
+    await (await picker).setFiles({ name: filename, mimeType: 'application/octet-stream', buffer: Buffer.from(bytes) })
+    await expect(dialog).toBeHidden()
+  }
+  expect(
+    await page.evaluate(
+      async digest => !!(await caches.match('https://arcadia-media.invalid/sha256/' + digest)),
+      digest,
+    ),
+  ).toBe(true)
+  await page.reload()
+  await expect(page.locator('.package-select')).toHaveCount(2)
+  await page.locator('.package-select').filter({ hasText: '1.0.0' }).click()
+  await button('加入环境').click()
+  await dialog.getByLabel('目标环境').selectOption('workshop:builtin-server')
+  await button('复制并加入').click()
+  await expect(dialog).toBeHidden()
+  await button('卸载此版本').click()
+  await expect(page.locator('.package-select')).toHaveCount(1)
+  const copy = await page.evaluate(async () => {
+    const path = '/src/services/browserWorkshopLibrary.ts'
+    const { listBrowserEnvironments } = await import(path)
+    return listBrowserEnvironments()
+  })
+  expect(copy.find((entry: { id: string }) => entry.id === 'workshop:builtin-server').packages).not.toContainEqual(
+    expect.objectContaining({ name }),
+  )
+  const created = copy.find((entry: { id: string }) => entry.id.startsWith('workshop:builtin-server-copy-'))
+  expect(created.external).toBe(false)
+  expect(created.packages).toContainEqual(expect.objectContaining({ name, version: '1.0.0' }))
+  await button('环境').click()
+  await page.getByRole('navigation', { name: '选择环境' }).getByText(created.name, { exact: true }).click()
+  await button('保存到包库').click()
+  await expect(page.getByText(/forest 1.0.0 已加入包库/)).toBeVisible()
+  await button('用于其他环境').click()
+  const reuse = page.getByRole('dialog', { name: '用于其他环境' })
+  await reuse.getByLabel('目标环境').selectOption('+')
+  await reuse.getByLabel('新环境名称').fill('森林练习')
+  await reuse.getByRole('button', { name: '创建并加入' }).click()
+  await expect(reuse).toBeHidden()
+  await expect(page.getByRole('heading', { name: '森林练习' })).toBeVisible()
+  const result = await page.evaluate(async (source: { id: string; editRevision: string }) => {
+    const path = '/src/services/browserWorkshopLibrary.ts'
+    const library = await import(path)
+    await library.deleteBrowserEnvironment(source.id, source.editRevision)
+    const target = (await library.listBrowserEnvironments()).find((row: { name: string }) => row.name === '森林练习')
+    const { material } = await library.readBrowserInstallation(target.id)
+    return {
+      versions: (await library.listBrowserPackages()).map((pkg: { version: string }) => pkg.version).sort(),
+      paths: [...material.transferFiles.keys()],
+    }
+  }, created)
+  expect(result.versions).toEqual(['1.0.0', '2.0.0'])
+  expect(result.paths).toContain('node_modules/@demo/forest/content.json')
+  expect(result.paths).toContainEqual(expect.stringMatching(/^candidates\/.+\.tgz$/))
+  const detail = page.getByRole('region', { name: '浏览器环境详情' })
+  await detail.getByRole('button', { name: '编辑', exact: true }).click()
+  const editor = detail.getByRole('form', { name: '编辑环境' })
+  await editor.getByLabel('选择已有包版本').click()
+  await page.getByRole('option', { name: '@demo/forest 2.0.0' }).click()
+  await editor.getByRole('button', { name: '保存并应用' }).click()
+  await expect(editor).toBeHidden()
+  await expect(detail.locator('.package-entry').filter({ hasText: name })).toContainText('2.0.0')
+})
+
+test('verifies browser library sources and replays a full dependency tree offline', async ({ page, context }) => {
+  test.setTimeout(120000)
+  await prepareLocalBattle(page)
+  await page.addInitScript(() => localStorage.setItem('arcadia.package-sources.use-mirrors', 'false'))
+  const npm = 'https://registry.npmjs.org/'
+  const version = '1.0.0'
+  const name = '@demo/forest'
+  const helper = 'forest-helper'
+  const helperUrl = `${npm}${helper}/-/${helper}-${version}.tgz`
+  const dependency = await packageArchive({ name: helper, version })
+  const helperManifest = { name: helper, version, dist: { tarball: helperUrl, integrity: sri(dependency) } }
+  const tarball = `${npm}${name}/-/forest-${version}.tgz`
+  const manifest = {
+    name,
+    version,
+    arcadia: { formatVersion: 1, projectId: 'forest', namespace: 'forest', content: 'content.json' },
+  }
+  const archive = await packageArchive(
+    { ...manifest, dependencies: { [helper]: '^1' }, scripts: { postinstall: 'exit 1' } },
+    { 'content.json': Buffer.from('{}') },
+  )
+  await context.route(npm + '**', route => {
+    const url = decodeURIComponent(route.request().url())
+    if (url === helperUrl) return route.fulfill({ body: dependency })
+    if (url === tarball) return route.fulfill({ body: archive })
+    if (url === npm + name + '/' + version)
+      return route.fulfill({ json: { name, version, dist: { tarball, integrity: sri(archive) } } })
+    if (url === npm + helper)
+      return route.fulfill({
+        json: { name: helper, versions: { [version]: helperManifest }, 'dist-tags': { latest: version } },
+      })
+    return route.fulfill({ status: 404 })
+  })
+  const url = 'https://example.org/forest.tgz'
+  const second = await packageArchive({ ...manifest, version: '2.0.0' }, { 'content.json': Buffer.from('{}') })
+  await context.route(url, route => route.fulfill({ body: second }))
+  const commit = 'a'.repeat(40)
+  const files = {
+    'dist/package.json': Buffer.from(JSON.stringify({ ...manifest, version: '3.0.0' })),
+    'dist/content.json': Buffer.from('{}'),
+  }
+  await context.route(`https://api.github.com/repos/demo/forest/git/trees/${commit}?recursive=1`, route =>
+    route.fulfill({
+      json: {
+        truncated: false,
+        tree: Object.entries(files).map(([path, body]) => ({
+          path,
+          mode: '100644',
+          type: 'blob',
+          size: body.length,
+          sha: createHash('sha1').update(`blob ${body.length}\0`).update(body).digest('hex'),
+        })),
+      },
+    }),
+  )
+  for (const [path, body] of Object.entries(files))
+    await context.route(`https://raw.githubusercontent.com/demo/forest/${commit}/${path}`, route =>
+      route.fulfill({ body }),
+    )
+  await page.goto('/packages')
+  const button = (name: string) => page.getByRole('button', { name, exact: true })
+  const dialog = page.getByRole('dialog', { name: '安装内容包' })
+  for (const kind of ['npm', 'url', 'git']) {
+    await button('安装内容包').click()
+    await dialog.getByText('仅加入包库').click()
+    await dialog.getByLabel('安装来源').selectOption(kind)
+    if (kind === 'npm') await dialog.getByLabel('npm 包名与版本').fill(name + '@' + version)
+    if (kind === 'url') {
+      await dialog.getByLabel('发行归档地址').fill(url)
+      await dialog.getByLabel('完整性校验').fill(sri(archive))
+      await button('加入包库').click()
+      await expect(dialog.getByRole('alert')).toContainText('完整性校验失败')
+      await dialog.getByLabel('完整性校验').fill(sri(second))
+    }
+    if (kind === 'git') {
+      await dialog.getByLabel('HTTPS 仓库地址').fill('https://github.com/demo/forest')
+      await dialog.getByLabel('完整提交 SHA').fill(commit)
+      await dialog.getByLabel('预构建包目录').fill('dist')
+    }
+    await button('加入包库').click()
+    await expect(dialog).toBeHidden()
+  }
+  await expect(page.locator('.package-select')).toHaveCount(3)
+  await page.locator('.package-select').filter({ hasText: version }).click()
+  await button('加入环境').click()
+  await dialog.getByLabel('目标环境').selectOption('+')
+  await dialog.getByLabel('新环境名称').fill('离线森林')
+  await context.setOffline(true)
+  await button('创建并加入').click()
+  await expect(dialog).toBeHidden()
+  const lock = await page.evaluate(async () => {
+    const path = '/src/services/browserWorkshopLibrary.ts'
+    const library = await import(path)
+    const row = (await library.listBrowserEnvironments()).find((entry: { name: string }) => entry.name === '离线森林')
+    return JSON.parse((await library.readBrowserInstallation(row.id)).material.lockfile).packages
+  })
+  expect(lock['node_modules/' + name].resolved).toBe(tarball)
+  expect(lock['node_modules/' + helper].integrity).toBe(sri(dependency))
+  await context.setOffline(false)
+  const conflict = await packageArchive({ ...manifest, author: 'other' }, { 'content.json': Buffer.from('{}') })
+  await button('安装内容包').click()
+  await dialog.getByText('仅加入包库').click()
+  const picker = page.waitForEvent('filechooser')
+  await dialog.getByRole('button', { name: '选择归档', exact: true }).click()
+  await (await picker).setFiles({ name: 'other.tgz', mimeType: 'application/gzip', buffer: conflict })
+  await expect(dialog.getByRole('alert')).toContainText('此包版本已有不同材料')
+  await expect(page.locator('.package-select')).toHaveCount(3)
+})
+
+test('round-trips a browser environment and verified media without overwriting the original', async ({ page }) => {
+  test.setTimeout(90000)
+  await prepareLocalBattle(page)
+  await page.goto('/environments')
+  const button = (name: string) => page.getByRole('button', { name, exact: true })
+  await expect(button('导出环境')).toBeVisible()
+  const fingerprint = await page.locator('.environment-fingerprint summary code').innerText()
+  const digest = await page.evaluate(async () => {
+    const image = await (await fetch('/favicon.png')).arrayBuffer()
+    const hash = [...new Uint8Array(await crypto.subtle.digest('SHA-256', image))]
+      .map(byte => byte.toString(16).padStart(2, '0'))
+      .join('')
+    const cache = await caches.open('arcadia-environment-media-v1/test')
+    await cache.put('https://arcadia-media.invalid/sha256/' + hash, new Response(image))
+    await cache.put('https://example.invalid/alias', new Response(image))
+    return hash
+  })
+  await button('导出环境').click()
+  await page.getByText('附带已缓存的资源', { exact: true }).click()
+  const download = page.waitForEvent('download')
+  await button('导出').click()
+  const tar = await download
+  const path = await tar.path()
+  const bundle = await withMediaArchive(path, async archive => {
+    expect(archive.attachment?.name).toBe('environment.json')
+    return JSON.parse(await readFile(archive.attachment!.file, 'utf8'))
+  })
+  expect(bundle.format).toBe('arcadia.environment-export/4')
+  expect(bundle.files.map((file: { path: string }) => file.path).sort()).toEqual(['package-lock.json', 'package.json'])
+  await page.evaluate(() => caches.delete('arcadia-environment-media-v1/test'))
+  await button('导入环境').click()
+  const dialog = page.getByRole('dialog', { name: '导入环境' })
+  await dialog
+    .locator('input[type=file]')
+    .setInputFiles({ name: 'environment.tar', mimeType: 'application/x-tar', buffer: await readFile(path) })
+  await button('确认导入新环境').click()
+  await expect(dialog.getByRole('alert')).toContainText('环境标识已存在')
+  const hasMedia = () =>
+    page.evaluate(async hash => {
+      const cache = await caches.open('arcadia-environment-media-v1/shared')
+      return !!(await cache.match('https://arcadia-media.invalid/sha256/' + hash))
+    }, digest)
+  await expect.poll(hasMedia).toBe(false)
+  await dialog.getByPlaceholder(bundle.document.id).fill('imported')
+  await button('确认导入新环境').click()
+  await expect(dialog).toBeHidden()
+  await expect.poll(hasMedia).toBe(true)
+  const cacheDownload = page.waitForEvent('download')
+  await button('导出资源缓存').click()
+  const cacheFile = await readFile(await (await cacheDownload).path())
+  await page.evaluate(() => caches.delete('arcadia-environment-media-v1/shared'))
+  const picker = page.locator('input[accept=".tar"]')
+  const damaged = Buffer.from(cacheFile)
+  const offset = damaged.indexOf(Buffer.from('89504e470d0a1a0a', 'hex'))
+  expect(offset).toBeGreaterThan(0)
+  damaged[offset] = 0
+  await picker.setInputFiles({ name: 'corrupt.tar', mimeType: 'application/x-tar', buffer: damaged })
+  await expect(page.getByText('缓存包资源哈希不匹配')).toBeVisible()
+  expect(await hasMedia()).toBe(false)
+  await picker.setInputFiles({ name: 'cache.tar', mimeType: 'application/x-tar', buffer: cacheFile })
+  await expect.poll(hasMedia).toBe(true)
+  await expect(page.locator('.environment-fingerprint summary code')).toHaveText(fingerprint)
+  await button('编辑').click()
+  await page.getByLabel('名称', { exact: true }).fill('导入副本')
+  await button('保存并应用').click()
+  await expect(page.getByRole('heading', { name: '导入副本' })).toBeVisible()
+  await page.reload()
+  await expect(page.getByRole('heading', { name: '导入副本' })).toBeVisible()
+})
+
+for (const useBase of [true, false])
+  test(`exchanges locked dependencies with the desktop workspace ${useBase ? 'with' : 'without'} base and reuses them offline`, async ({
+    page,
+  }, testInfo) => {
+    test.setTimeout(90000)
+    const base = '@arcadia-eternity/data-pack-base'
+    const name = '@demo/forest'
+    const version = '1.0.0'
+    const manifest = {
+      name,
+      version,
+      arcadia: { formatVersion: 1, projectId: 'forest', namespace: 'forest', content: 'content.json' },
+    }
+    const archive = await packageArchive(manifest, { 'content.json': Buffer.from('{}') })
+    const resolved = 'https://registry.npmjs.org/@demo/forest/-/forest-1.0.0.tgz'
+    const dependencies: Record<string, string> = { [name]: '^1.0.0' }
+    if (useBase) dependencies[base] = '*'
+    const lock = {
+      lockfileVersion: 3,
+      packages: {
+        '': { dependencies },
+        ['node_modules/' + name]: { version, resolved, integrity: sri(archive) },
+      },
+    }
+    const file = (path: string, value: unknown) => ({
+      path,
+      data: Buffer.from(JSON.stringify(value)).toString('base64'),
+    })
+    const workspace = await ContentWorkspace.open(testInfo.outputPath('desktop'), {
+      bundledPackageRoot: fileURLToPath(new URL('../../../packs/base/', import.meta.url)),
+    })
+    const validate = async ({ directory }: { directory: string }) => ({
+      contentRevision: (await inspectNpmProject(directory)).digest,
+    })
+    try {
+      await workspace.importEnvironment(
+        {
+          format: 'arcadia.environment-export/4',
+          archives: [],
+          contentRevision: 'source',
+          document: {
+            schemaVersion: 2,
+            id: 'forest',
+            name: '森林',
+            rules: { schemaVersion: 2 },
+            requires: {},
+            packages: dependencies,
+            sources: [],
+          },
+          files: [
+            file('package.json', { name: 'forest-cup', version, dependencies }),
+            file('package-lock.json', lock),
+            file('node_modules/' + name + '/package.json', manifest),
+            file('node_modules/' + name + '/content.json', {}),
+          ],
+        },
+        {},
+        validate,
+      )
+      const compact = await workspace.exportEnvironment('forest')
+      expect(compact.archives).toHaveLength(1)
+      const downloads: string[] = []
+      await page.route(resolved, route => {
+        downloads.push(route.request().url())
+        return route.abort()
+      })
+      await page.goto('/environments')
+      const button = (name: string) => page.getByRole('button', { name, exact: true })
+      const dialog = page.getByRole('dialog', { name: '导入环境' })
+      async function select(data: unknown) {
+        await button('导入环境').click()
+        await dialog
+          .locator('input[type=file]')
+          .first()
+          .setInputFiles({
+            name: 'forest.json',
+            mimeType: 'application/json',
+            buffer: Buffer.from(JSON.stringify(data)),
+          })
+        await expect(dialog.getByText('确认导入内容')).toBeVisible()
+      }
+      await select(compact)
+      await expect(button('确认导入新环境')).toBeDisabled()
+      await dialog.getByLabel('补充 ' + name).setInputFiles({
+        name: 'wrong.tgz',
+        mimeType: 'application/gzip',
+        buffer: Buffer.from('invalid'),
+      })
+      await button('确认导入新环境').click()
+      await expect(dialog.getByRole('alert')).toContainText('内容包归档与锁定摘要不符')
+      await dialog
+        .getByLabel('补充 ' + name)
+        .setInputFiles({ name: 'forest.tgz', mimeType: 'application/gzip', buffer: archive })
+      await button('确认导入新环境').click()
+      await expect(dialog).toBeHidden()
+      await expect(page.getByRole('heading', { name: '森林' })).toBeVisible()
+      async function download(include: boolean) {
+        await button('导出环境').click()
+        if (include) await page.getByText(/随文件附上公共依赖/).click()
+        const pending = page.waitForEvent('download')
+        await button('导出').click()
+        return JSON.parse(await readFile(await (await pending).path(), 'utf8'))
+      }
+      const shared = await download(false)
+      expect(shared.archives).toEqual(compact.archives)
+      await select(shared)
+      await dialog.getByPlaceholder('forest').fill('offline-copy')
+      await expect(dialog.getByLabel('补充 ' + name)).toHaveCount(0)
+      await button('确认导入新环境').click()
+      await expect(dialog).toBeHidden()
+      expect(downloads).toEqual([])
+      const offline = await download(true)
+      expect(offline.archives).toEqual([])
+      const restored = await workspace.importEnvironment(offline, {}, validate)
+      expect(restored.document.packages[name]).toEqual('^1.0.0')
+      expect(Object.hasOwn(restored.document.packages, base)).toBe(useBase)
+    } finally {
+      await workspace.close()
+    }
+  })
 
 test('previews an isolated base update and commits exactly the prepared browser installation', async ({ page }) => {
   test.setTimeout(120_000)
@@ -1523,4 +1932,24 @@ for (const mirror of [true, false])
     expect(tagRequests).toBe(1)
     expect(unexpected).toEqual([])
     if (!mirror) expect(rawRequests).toBeGreaterThan(0)
+    const saved = await page.evaluate(
+      async ({ project, version }) => {
+        const sourcePath = '/src/features/workshop/workshopSource.ts'
+        const storagePath = '/src/services/browserWorkshopLibrary.ts'
+        const { installSelectedBrowserProject } = await import(sourcePath)
+        const { listBrowserPackages, listBrowserEnvironments } = await import(storagePath)
+        const before = await listBrowserEnvironments()
+        const { packageId } = await installSelectedBrowserProject(
+          { input: { action: 'install', name: project.name, version }, project },
+          async () => [{ version }],
+        )
+        const stored = (await listBrowserPackages()).find((pkg: { id: string }) => pkg.id === packageId)
+        return {
+          source: stored.source.spec,
+          unchanged: JSON.stringify(before) === JSON.stringify(await listBrowserEnvironments()),
+        }
+      },
+      { project, version },
+    )
+    expect(saved).toEqual({ source: `${name}@git+${source}.git#semver:${version}`, unchanged: true })
   })

@@ -1,7 +1,13 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, onMounted, ref, shallowRef, toRaw, watch } from 'vue'
 import EnvironmentWorkspace from '../management/EnvironmentWorkspace.vue'
-import type { ManagedEnvironment, ManagedEnvironmentDocument } from '@/types/management'
+import EnvironmentImportDialog from '../management/EnvironmentImportDialog.vue'
+import type { ManagedEnvironment, ManagedEnvironmentDocument, ManagedEnvironmentInstallation } from '@/types/management'
+import type {
+  EnvironmentExportSelection,
+  EnvironmentImportProbe,
+} from '@arcadia-eternity/content-sdk/management-workspace'
+import type { BrowserImport } from '../workshop/browserEnvironmentTransfer'
 import {
   browserWorkspaceSnapshot,
   deleteBrowserEnvironment,
@@ -12,8 +18,12 @@ import EnvironmentDirectory from './EnvironmentDirectory.vue'
 import EnvironmentPanel from './EnvironmentPanel.vue'
 import EnvironmentDetailHeading from './EnvironmentDetailHeading.vue'
 import EnvironmentPackageList from './EnvironmentPackageList.vue'
+import PackageTargetPicker from './PackageTargetPicker.vue'
+import type { PackageEnvironmentTarget } from './packageTarget'
+import type { InstalledContentPackage } from '@/types/contentPackages'
+import { listBrowserPackages, saveBrowserPackage } from '@/services/browserWorkshopLibrary'
 import { Refresh } from '@element-plus/icons-vue'
-import { ElButton, ElTag, ElSkeleton, ElAlert, ElEmpty } from 'element-plus'
+import { ElButton, ElDialog, ElTag, ElSkeleton, ElAlert, ElEmpty, ElMessage } from 'element-plus'
 import { environmentPaths } from '@arcadia-eternity/protocol'
 import { useEnvironmentVersionCheck } from './useEnvironmentVersionCheck'
 import { getBackendOrigin } from '@/bootstrap/deployment'
@@ -35,6 +45,8 @@ import InstallProgress from './InstallProgress.vue'
 import { useInstallProgress, type ReportProgress } from './installProgress'
 import type { PreviewDependencies } from './environmentUpdates'
 import { provideUpdateStatus } from './updateStatus'
+import { useEnvironmentDrafts } from './unsavedEnvironment'
+const drafts = useEnvironmentDrafts()
 const updateStatus = provideUpdateStatus()
 import { createWorkshopSource, applyBrowserPackageEdit, workshopError } from '../workshop/workshopSource'
 const props = defineProps<{ bundled?: boolean; installedOnly?: boolean; selection?: string | null }>()
@@ -128,6 +140,80 @@ const workspace = computed(
 )
 const saveSequence = ref(0)
 const applyError = ref('')
+const importing = ref(false)
+const library = shallowRef<InstalledContentPackage[]>([])
+const member = ref('')
+const memberTarget = ref<PackageEnvironmentTarget>()
+const destinations = computed(() =>
+  environments.value.flatMap(row =>
+    row.entry && row.installedRevision && row.id !== selected.value?.id
+      ? [
+          {
+            id: row.id,
+            name: row.entry.name,
+            revision: row.installedRevision,
+            copyOnJoin: isExternalBrowserEnvironment(row.entry),
+          },
+        ]
+      : [],
+  ),
+)
+function chooseMember(name: string) {
+  memberTarget.value = undefined
+  applyError.value = ''
+  member.value = name
+}
+async function reuseMember(name: string, target?: PackageEnvironmentTarget) {
+  const row = selected.value
+  if (!row?.installedRevision || !name || drafts.open()) return
+  const success = await applyChange(async () => {
+    const { browserMember, joinBrowserPackage } = await import('../workshop/browserPackageLibrary')
+    const entry = await browserMember(row.id, row.installedRevision!, name)
+    if (target) return joinBrowserPackage(target, entry, report)
+    await saveBrowserPackage(entry.pkg, entry.tree)
+    ElMessage.success(`${name} ${entry.pkg.version} 已加入包库`)
+    return {}
+  })
+  if (success) member.value = ''
+}
+const canAttachMedia = !!globalThis.caches && !window.arcadiaRemotePlay
+function openImport() {
+  applyError.value = ''
+  importing.value = true
+}
+async function previewExport(id: string) {
+  return (await import('../workshop/browserEnvironmentTransfer')).previewBrowserExport(id)
+}
+async function checkArchives(probe: EnvironmentImportProbe) {
+  return (await import('../workshop/environmentMaterials')).missingBrowserArchives(probe)
+}
+async function exportEnvironment(
+  version: ManagedEnvironmentInstallation,
+  mode: EnvironmentExportSelection,
+  media?: boolean,
+) {
+  if (busy.value || version.status !== 'ready') return
+  setBusy(true)
+  applyError.value = ''
+  try {
+    const { exportBrowserEnvironment } = await import('../workshop/browserEnvironmentTransfer')
+    const result = await exportBrowserEnvironment(version.installationId, mode, media)
+    if (result) ElMessage.success(`已附带 ${result.files} 个缓存资源`)
+  } catch (cause) {
+    applyError.value = workshopError(cause)
+  } finally {
+    setBusy(false)
+  }
+}
+async function importEnvironment(input: BrowserImport) {
+  const success = await applyChange(async () => {
+    const { importBrowserEnvironment } = await import('../workshop/browserEnvironmentTransfer')
+    const result = await importBrowserEnvironment(input, report)
+    if (result.warning) ElMessage.warning(result.warning)
+    return result
+  })
+  if (success) importing.value = false
+}
 async function applyChange(action: () => Promise<{ browserEnvironmentId?: string }>) {
   if (busy.value) return false
   setBusy(true)
@@ -250,10 +336,12 @@ async function refresh(background = false) {
   try {
     let result: EnvironmentRow[]
     if (props.bundled) {
-      const [catalog, workshop] = await Promise.allSettled([
+      const [catalog, workshop, packages] = await Promise.allSettled([
         props.installedOnly ? undefined : readPreparedWebCatalog(),
         listBrowserEnvironments(),
+        typeof indexedDB === 'undefined' ? [] : listBrowserPackages(),
       ])
+      if (!request.signal.aborted && packages.status === 'fulfilled') library.value = packages.value
       if (workshop.status === 'rejected') throw workshop.reason
       if (catalog.status === 'rejected' && !workshop.value.length) throw catalog.reason
       if (!request.signal.aborted) baseCatalog.value = catalog.status === 'fulfilled' ? catalog.value : undefined
@@ -347,10 +435,15 @@ onBeforeUnmount(() => {
         :environments="workspace ? [workspace.environment] : []"
         :installations="workspace ? [workspace.installation] : []"
         :default-installation="baseInstallation"
+        :available-packages="library"
         :can-edit="true"
         :can-edit-selected="!selected?.entry || !!material"
         :can-prepare="true"
         :can-delete="true"
+        :can-export="!!material"
+        :can-attach-media="canAttachMedia"
+        :preview-export="previewExport"
+        @export="exportEnvironment"
         :show-use-actions="false"
         :save-sequence="saveSequence"
         :busy="busy"
@@ -370,6 +463,8 @@ onBeforeUnmount(() => {
           />
         </template>
         <template #toolbar>
+          <ElButton :disabled="busy || drafts.open()" @click="$router.push('/packages')">浏览器包库</ElButton>
+          <ElButton :disabled="busy || drafts.open()" @click="openImport">导入环境</ElButton>
           <EnvironmentReleaseUpdates
             v-if="releaseTargets.length"
             all
@@ -381,7 +476,7 @@ onBeforeUnmount(() => {
           />
           <ElButton :disabled="busy" :loading="loading" :icon="Refresh" @click="refresh()">刷新</ElButton>
         </template>
-        <template #error>
+        <template v-if="!importing" #error>
           <InstallProgress :value="progress" />
           <ElAlert v-if="applyError" type="error" role="alert" :closable="false" :title="applyError" />
         </template>
@@ -392,7 +487,24 @@ onBeforeUnmount(() => {
             :packages="packages"
             :loading="previewLoading"
             :error="previewError"
-          />
+          >
+            <template #actions="{ pkg }">
+              <template
+                v-if="
+                  material?.lockfile &&
+                  pkg.name !== '@arcadia-eternity/data-pack-base' &&
+                  selected.entry?.packages.some(item => item.name === pkg.name && item.namespace)
+                "
+              >
+                <ElButton link type="primary" :disabled="busy || drafts.open()" @click="reuseMember(pkg.name)"
+                  >保存到包库</ElButton
+                >
+                <ElButton link type="primary" :disabled="busy || drafts.open()" @click="chooseMember(pkg.name)"
+                  >用于其他环境</ElButton
+                >
+              </template>
+            </template>
+          </EnvironmentPackageList>
         </template>
       </EnvironmentWorkspace>
       <EnvironmentPanel v-else :heading="heading">
@@ -425,5 +537,42 @@ onBeforeUnmount(() => {
         <ElEmpty v-else role="status" :image-size="64" description="此来源的环境已不可用。" />
       </EnvironmentPanel>
     </EnvironmentLayout>
+    <ElDialog
+      :model-value="!!member"
+      title="用于其他环境"
+      width="min(460px, 94vw)"
+      :show-close="!busy"
+      :close-on-click-modal="!busy"
+      :close-on-press-escape="!busy"
+      @close="member = ''"
+    >
+      <p>{{ member }}</p>
+      <PackageTargetPicker
+        v-if="member"
+        v-model="memberTarget"
+        location="browser"
+        :options="destinations"
+        :disabled="busy"
+      />
+      <InstallProgress :value="progress" />
+      <ElAlert v-if="applyError" :title="applyError" type="error" :closable="false" />
+      <template #footer>
+        <ElButton :disabled="busy" @click="member = ''">取消</ElButton>
+        <ElButton type="primary" :loading="busy" :disabled="!memberTarget" @click="reuseMember(member, memberTarget)">{{
+          memberTarget?.copyOnJoin ? '复制并加入' : memberTarget?.revision === null ? '创建并加入' : '加入环境'
+        }}</ElButton>
+      </template>
+    </ElDialog>
+    <EnvironmentImportDialog
+      v-if="bundled"
+      v-model="importing"
+      :busy="busy"
+      :check-archives="checkArchives"
+      :can-import-media="canAttachMedia"
+      :error="applyError"
+      @import="importEnvironment"
+    >
+      <InstallProgress :value="progress" />
+    </EnvironmentImportDialog>
   </section>
 </template>

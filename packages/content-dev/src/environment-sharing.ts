@@ -1,6 +1,12 @@
-import { sha256Bytes } from '@arcadia-eternity/const'
-import { sha256 } from '@noble/hashes/sha2.js'
-import { bytesToHex } from '@noble/hashes/utils.js'
+import {
+  externalDependency,
+  fileDigest,
+  packageLocation,
+  publicTarball,
+  sourceFor,
+  type ArchiveReference,
+} from './environment-transfer.ts'
+export { packageLocation, type ArchiveReference } from './environment-transfer.ts'
 import { lstat, readFile, readdir, realpath } from 'node:fs/promises'
 import { join } from 'node:path'
 import { Readable } from 'node:stream'
@@ -10,45 +16,7 @@ import { contentError, materialFiles, readJson } from './workspace-materials.ts'
 import { errorCode, isRecord } from './types.ts'
 
 type Material = { path: string; bytes: Buffer }
-export type ArchiveReference = {
-  location: string
-  paths: string[]
-  digest: string
-  bundledBase?: true
-  external?: { name: string; version: string; integrity: string; manual: boolean }
-}
 type Limits = { maxBytes?: number; maxFiles?: number; signal?: AbortSignal }
-const candidate = /^file:candidates\/[a-zA-Z0-9_.-]+\.tgz$/
-const publicTarball =
-  /^https:\/\/registry\.npmjs\.org\/(?:@[a-z0-9_.-]+\/)?[a-z0-9][a-z0-9_.-]*\/-\/[a-zA-Z0-9_.+-]+\.tgz$/
-const locationPattern =
-  /^(?:node_modules\/(?:@[a-z0-9_.-]+\/)?[a-z0-9][a-z0-9_.-]*\/)*node_modules\/(?:@[a-z0-9_.-]+\/)?[a-z0-9][a-z0-9_.-]*$/
-
-function sourceFor(lock: unknown, location: string) {
-  if (!locationPattern.test(location) || !isRecord(lock) || !isRecord(lock.packages)) return
-  const pkg = lock.packages[location]
-  if (
-    !isRecord(pkg) ||
-    typeof pkg.version !== 'string' ||
-    typeof pkg.resolved !== 'string' ||
-    typeof pkg.integrity !== 'string' ||
-    !/^sha(?:256|384|512)-[A-Za-z0-9+/]+={0,2}$/.test(pkg.integrity)
-  )
-    return
-  if (candidate.test(pkg.resolved) || /^https:\/\//.test(pkg.resolved))
-    return { resolved: pkg.resolved, integrity: pkg.integrity, version: pkg.version }
-}
-export function packageLocation(path: string) {
-  const start = path.lastIndexOf('node_modules/')
-  if (start < 0 || (start && path[start - 1] !== '/')) return ''
-  const parts = path.slice(start + 13).split('/')
-  return path.slice(0, start + 13) + parts.slice(0, parts[0].startsWith('@') ? 2 : 1).join('/')
-}
-function fileDigest(files: Material[]) {
-  const digest = sha256.create()
-  for (const file of files) digest.update(Buffer.from(file.path + '\0')).update(sha256Bytes(file.bytes))
-  return bytesToHex(digest.digest())
-}
 export function verifyArchive(bytes: Buffer, integrity: string) {
   if (!matchesArchiveIntegrity(bytes, integrity))
     throw contentError('SOURCE_INTEGRITY_MISMATCH', '内容包归档与锁定摘要不符')
@@ -63,16 +31,6 @@ export async function readArchiveFiles(bytes: Buffer, limits: Limits) {
   // npm strips the first directory component, including in older non-package/ tarballs.
   return new Map(files.map(file => [file.name.slice(file.name.indexOf('/') + 1), file.bytes]))
 }
-function externalDependency(source: NonNullable<ReturnType<typeof sourceFor>>, location: string) {
-  if (!source.resolved.startsWith('https:')) return
-  return {
-    name: location.slice(location.lastIndexOf('node_modules/') + 13),
-    version: source.version,
-    integrity: source.integrity,
-    manual: !publicTarball.test(source.resolved),
-  }
-}
-
 export function exportDependencies(materials: Material[]) {
   const lock = JSON.parse(materials.find(file => file.path === 'package-lock.json')!.bytes.toString())
   return [...Map.groupBy(materials, file => packageLocation(file.path))].flatMap(([location, files]) => {

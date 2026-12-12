@@ -1,4 +1,5 @@
 import type { EnvironmentBuildIdentity } from '@arcadia-eternity/battle/engine'
+import { nativeBuildIdentity } from '@arcadia-eternity/battle/build'
 import { customAlphabet, nanoid } from 'nanoid'
 import { sha256Hex } from '@arcadia-eternity/const'
 import {
@@ -67,6 +68,7 @@ import {
   readBrowserInstallation,
   saveBrowserEnvironment,
   updateBrowserEnvironmentRelease,
+  type BrowserEnvironmentMaterial,
 } from '@/services/browserWorkshopLibrary'
 import { readEnvironmentJson } from '@/services/serverEnvironment'
 import { captureBrowserSkins } from './skinMaterial'
@@ -78,6 +80,25 @@ import { browserWorkshopLockRegistry, readPackageSources } from '@/services/pack
 import semver, { validRange } from 'semver'
 
 const newEnvironmentId = customAlphabet('0123456789abcdefghijklmnopqrstuvwxyz', 21)
+
+export async function applyLocalRules(material: BrowserEnvironmentMaterial, document: ManagedEnvironmentDocument) {
+  const { runtimeIdentity, presentationRevision, runtime } = material
+  if (!runtimeIdentity || !presentationRevision) throw Error('环境缺少运行材料')
+  assertEnvironmentRequirements(document.requires)
+  const declaration = validateEnvironmentRuleDeclaration(document.rules)
+  const { rules } = prepareRulesForContent(declaration, runtime.data)
+  const revision = await gameplayRevision(runtimeIdentity, runtime.revision, rules)
+  return {
+    info: {
+      id: 'workshop:' + document.id,
+      name: document.name,
+      editRevision: nanoid(),
+      gameplayRevision: revision,
+      environmentVersion: environmentVersion(revision, presentationRevision),
+    },
+    material: { ...material, requires: document.requires, declaration, rules },
+  }
+}
 
 export interface BrowserEditRequest {
   report?: ReportProgress
@@ -95,6 +116,20 @@ export interface RoomWorkshopRequest {
   reference: PersonalEnvironmentReference
 }
 
+export async function editTransferredEnvironment(request: BrowserEditRequest) {
+  const { document, expectedRevision, copyFrom } = request
+  const id = expectedRevision ? 'workshop:' + document.id : copyFrom?.id
+  if (!id || request.updateDependencies || request.versions) return
+  const { info, material } = await readBrowserInstallation(id)
+  if (!material.imported || canonical(document.packages) !== canonical(browserDeclarations(info))) return
+  if ((info.editRevision ?? info.environmentVersion) !== (expectedRevision ?? copyFrom?.revision))
+    throw Error('环境已修改，请刷新后重试')
+  const { EnvironmentDocumentV2Schema } = await import('@arcadia-eternity/content-sdk/environment-transfer')
+  const next = await applyLocalRules(material, EnvironmentDocumentV2Schema.parse(document))
+  await saveBrowserEnvironment({ ...info, ...next.info }, next.material, expectedRevision)
+  return { browserEnvironmentId: next.info.id }
+}
+
 async function readInstallInputs(id: string, revision: string) {
   const { info, material } = await readBrowserInstallation(id)
   if ((info.editRevision ?? info.environmentVersion) !== revision) throw new Error('环境已更改，请重新选择。')
@@ -104,6 +139,7 @@ async function readInstallInputs(id: string, revision: string) {
     rules: material.rules,
     recipeDeclaration: material.recipeDeclaration,
     lockfile: material.lockfile,
+    imported: material.imported,
   }
 }
 
@@ -130,6 +166,13 @@ export async function installBrowserProject(
   if (target.project.kind === 'environment' && destination && !destination.revision)
     throw new Error('环境发行包需要独立安装')
   const prior = destination?.revision ? await readInstallInputs(destination.id, destination.revision) : undefined
+  if (prior?.imported && destination && target.project.kind === 'package' && target.project.name !== baseName) {
+    const { prepareWorkshopPackage, joinBrowserPackage } = await import('./browserPackageLibrary')
+    const version = prior.info.packages.find(pkg => pkg.name === baseName)?.version
+    const entry = await prepareWorkshopPackage(view, target, report, version)
+    const result = await joinBrowserPackage(destination, entry, report)
+    return { browserEnvironmentId: result.browserEnvironmentId, plan: undefined }
+  }
   const updatingRelease = target.project.kind === 'environment' && !!prior
   if (
     updatingRelease &&
@@ -398,14 +441,38 @@ async function prepareBrowserProject(
 async function assembleBrowserProject(
   base: Awaited<ReturnType<typeof readPreparedWebCatalog>>,
   target: WorkshopInstallTarget,
-  { base: official, root, packages, graph, lockfile }: BrowserInstallation,
+  installation: BrowserInstallation,
   targets: WorkshopInstallTarget[],
   destination?: PackageEnvironmentTarget,
   alias?: string,
   overrideRules?: IndependentEnvironmentRules,
 ) {
-  if ((target.project.kind === 'environment') !== !!root.arcadiaEnvironment)
+  if ((target.project.kind === 'environment') !== !!installation.root.arcadiaEnvironment)
     throw new Error('工坊项目类型与发行内容不符')
+  const id = destination
+    ? destination.revision === null
+      ? 'workshop:' + destination.id
+      : destination.id
+    : 'workshop:' + (alias ?? newEnvironmentId())
+  const name = destination?.name ?? (alias ?? target.project.title) + ' ' + target.version
+  return assembleBrowserInstallation(base, installation, {
+    id,
+    name,
+    direct: targets.map(item => item.project.name),
+    rules: overrideRules,
+  })
+}
+
+export async function assembleBrowserInstallation(
+  base: Awaited<ReturnType<typeof readPreparedWebCatalog>> | undefined,
+  { base: official, root, packages, graph, lockfile, transferFiles }: BrowserInstallation,
+  {
+    id,
+    name,
+    direct,
+    rules: overrideRules,
+  }: { id: string; name: string; direct: string[]; rules?: IndependentEnvironmentRules },
+) {
   const recipe = root.arcadiaEnvironment
   if (recipe) {
     checkArcadiaVersion(root.name, root.engines)
@@ -414,21 +481,24 @@ async function assembleBrowserProject(
     assertEnvironmentRequirements(recipe.requires)
   }
   if (official) base = resolveWebCatalog(official.catalog)
-  const basePackage = base.packages?.find(pkg => pkg.name === baseName)
-  if (!basePackage) throw new Error('此网页发行版缺少独立的基础包')
-  const installed: InstalledNpmPackage[] = [
-    official?.hostPackage ?? {
-      name: baseName,
-      version: basePackage.version,
-      displayName: basePackage.displayName,
-      location: 'node_modules/' + baseName,
-      officialHost: 'base',
-      dependencies: {},
-      presentation: { version: 2, defaultLocale: 'zh-CN', bindings: [], locales: {}, resources: base.resources },
-    },
-  ]
+  const installed: InstalledNpmPackage[] = []
+  if (base) {
+    const basePackage = base.packages?.find(pkg => pkg.name === baseName)
+    if (!basePackage) throw new Error('此网页发行版缺少独立的基础包')
+    installed.push(
+      official?.hostPackage ?? {
+        name: baseName,
+        version: basePackage.version,
+        displayName: basePackage.displayName,
+        location: 'node_modules/' + baseName,
+        officialHost: 'base',
+        dependencies: {},
+        presentation: { version: 2, defaultLocale: 'zh-CN', bindings: [], locales: {}, resources: base.resources },
+      },
+    )
+  }
   const presentations: { namespace: string; manifest: PresentationManifest }[] = []
-  const resources = [...base.resources]
+  const resources = [...(base?.resources ?? [])]
   const urls = new Map(resources.map(item => ['base/' + item.id, item.source]))
   const assets = new Map<string, Blob>()
   const namespaces = new Set(['base']),
@@ -484,21 +554,23 @@ async function assembleBrowserProject(
   }
   const byLocation = new Map(installed.map(pkg => [pkg.location, pkg]))
   validatePackagePresentations(installed)
-  const [runtime, authoring] = await Promise.all([
-    official?.runtime ?? readPreparedWebRuntime(undefined, base.runtimeRevision),
-    official?.authoring ??
-      readEnvironmentJson<{ build: EnvironmentBuildIdentity; effectIds: string[] }>(
-        new URL(import.meta.env.BASE_URL + 'dist/catalog.json', document.baseURI).href,
-        fetch,
-      ),
-  ])
+  const [runtime, authoring] = base
+    ? await Promise.all([
+        official?.runtime ?? readPreparedWebRuntime(undefined, base.runtimeRevision),
+        official?.authoring ??
+          readEnvironmentJson<{ build: EnvironmentBuildIdentity; effectIds: string[] }>(
+            new URL(import.meta.env.BASE_URL + 'dist/catalog.json', document.baseURI).href,
+            fetch,
+          ),
+      ])
+    : [undefined, undefined]
   const assembled = await assembleInstallation(
     {
-      build: authoring.build,
-      base: runtime.data,
+      build: authoring?.build ?? nativeBuildIdentity,
+      base: runtime?.data ?? { species: [], skills: [], marks: [] },
       templates: [],
-      effectIds: authoring.effectIds,
-      effectModules: runtime.modules,
+      effectIds: authoring?.effectIds,
+      effectModules: runtime?.modules,
     },
     {
       packages: installed,
@@ -529,7 +601,7 @@ async function assembleBrowserProject(
   )
   const display = buildDisplayCatalog(assembled.data, [], presentations, { includeRuleDetails: true })
   for (const kind of ['species', 'skills', 'marks'] as const) {
-    const baseRows = new Map(base.content[kind].map(row => [row.id, row.presentation]))
+    const baseRows = new Map(base?.content[kind].map(row => [row.id, row.presentation]))
     for (const row of display[kind]) {
       if (baseRows.has(row.id)) {
         const presentation = baseRows.get(row.id)
@@ -543,12 +615,12 @@ async function assembleBrowserProject(
         })
     }
   }
-  const locales = buildDisplayLocales(presentations, base.content.locales?.bundles ?? {}, assembled.data)
+  const locales = buildDisplayLocales(presentations, base?.content.locales?.bundles ?? {}, assembled.data)
   const content: ServerEnvironmentContent = { ...display, locales }
-  content.effectIds = base.effectIds ?? []
-  content.effectMarkRelations = base.effectMarkRelations ?? {}
+  content.effectIds = base?.effectIds ?? []
+  content.effectMarkRelations = base?.effectMarkRelations ?? {}
   validateEnvironmentContent(content, { includeRuleDetails: true })
-  const declaration = overrideRules ?? (recipe ? recipe.rules : base.rules)
+  const declaration = overrideRules ?? (recipe ? recipe.rules : base?.rules)
   const { rules } = prepareRulesForContent(declaration, assembled.data)
   const runtimeIdentity = {
     kind: 'native-v4' as const,
@@ -559,12 +631,6 @@ async function assembleBrowserProject(
   const revision = await gameplayRevision(runtimeIdentity, assembled.sandbox.revision, rules)
   const presentationRevision = await digestJson({ content, resources })
   const version = environmentVersion(revision, presentationRevision)
-  const id = destination
-    ? destination.revision === null
-      ? 'workshop:' + destination.id
-      : destination.id
-    : 'workshop:' + (alias ?? newEnvironmentId())
-  const name = destination?.name ?? (alias ?? target.project.title) + ' ' + target.version
   const receipt = graph.map(item => {
     const pkg = installed.find(pkg => pkg.name === item.name)
     return {
@@ -590,21 +656,22 @@ async function assembleBrowserProject(
       packages: receipt,
       editRevision: nanoid(),
       ...(environmentPackage && { environmentPackage }),
-      direct: targets.map(item => receipt.find(row => row.name === item.project.name)!),
+      direct: direct.map(name => receipt.find(row => row.name === name)!),
     },
     material: {
       content,
       resources,
       assets,
       lockfile,
+      transferFiles,
       runtime: assembled.sandbox,
       runtimeIdentity,
       presentationRevision,
       declaration: validateEnvironmentRuleDeclaration(declaration ?? rules),
       ...(recipe && { recipeDeclaration: validateEnvironmentRuleDeclaration(recipe.rules ?? { schemaVersion: 2 }) }),
-      effectIds: base.effectIds ?? [],
+      effectIds: base?.effectIds ?? [],
       rules,
-      effectMarkRelations: base.effectMarkRelations,
+      effectMarkRelations: base?.effectMarkRelations,
     },
   }
 }

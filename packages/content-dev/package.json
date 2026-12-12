@@ -1,6 +1,6 @@
 {
   "name": "@arcadia-eternity/content-sdk",
-  "version": "6.23.0",
+  "version": "6.24.0",
   "license": "MIT",
   "type": "module",
   "engines": {
@@ -40,6 +40,7 @@
       "default": "./dist/managed-projects.js"
     },
     "./registry-releases": "./dist/registry-releases.js",
+    "./environment-transfer": "./dist/environment-transfer.js",
     "./environment-rules": {
       "types": "./dist/environment-rules.d.ts",
       "import": "./dist/environment-rules.js",

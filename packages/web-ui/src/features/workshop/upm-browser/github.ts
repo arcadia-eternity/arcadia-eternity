@@ -169,22 +169,24 @@ async function gitBlobHash(bytes: Uint8Array<ArrayBuffer>) {
   return Array.from(new Uint8Array(digest), byte => byte.toString(16).padStart(2, '0')).join('')
 }
 
-export async function fetchGitFiles(resolved: string, signal: AbortSignal) {
+export async function fetchGitFiles(resolved: string, signal: AbortSignal, directory?: string) {
   const pin = parseLockedGit(resolved)
   if (!pin) throw new Error('Git 提交锁无效：' + resolved)
   const repo = githubRepo(pin.repository)
+  if (directory) validatePackagePath(directory)
   const mirror = usePackageMirrors()
   const rows = await (mirror ? mirrorFiles : directFiles)(repo, pin.commit, signal)
   const files = new Map<string, Uint8Array<ArrayBuffer>>()
   let total = 0
   for (const { path, size, hash } of rows) {
+    if (directory && !path.startsWith(directory + '/')) continue
     validatePackagePath(path)
     if (
       !Number.isSafeInteger(size) ||
       size < 0 ||
       size > 32 * 1024 * 1024 ||
       (total += size) > maxBytes ||
-      files.has(path)
+      files.has(directory ? path.slice(directory.length + 1) : path)
     )
       throw new Error('Git 发行文件大小无效或路径重复：' + path)
     const encoded = path.split('/').map(encodeURIComponent).join('/')
@@ -208,7 +210,7 @@ export async function fetchGitFiles(resolved: string, signal: AbortSignal) {
       ? btoa(String.fromCharCode(...new Uint8Array(await crypto.subtle.digest('SHA-256', bytes))))
       : await gitBlobHash(bytes)
     if (actual !== hash) throw new Error('Git 发行文件校验失败：' + path)
-    files.set(path, bytes)
+    files.set(directory ? path.slice(directory.length + 1) : path, bytes)
   }
   return files
 }

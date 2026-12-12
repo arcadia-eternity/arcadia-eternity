@@ -15,6 +15,8 @@ import { registerEnvironmentSkins } from './skins'
 import { acquirePackageAssets } from './resourceTransport'
 import { registerMediaEnvironment } from './mediaRegistry'
 import type { EffectMarkRelations } from './skillMarkRelationService'
+import type { InstalledContentPackage } from '@/types/contentPackages'
+import type { UpmPackage } from '@/features/workshop/upm-browser/worker'
 
 const baseName = '@arcadia-eternity/data-pack-base'
 
@@ -40,6 +42,9 @@ export interface BrowserEnvironmentMaterial {
   presentationRevision?: string
   runtimeIdentity?: NativeRuntimeIdentity
   lockfile?: string
+  transferFiles?: Map<string, Uint8Array>
+  imported?: boolean
+  requires?: ManagedEnvironmentDocument['requires']
   skins?: SkinRelease[]
   assets: Map<string, Blob>
   rules: EnvironmentRules
@@ -48,13 +53,17 @@ export interface BrowserEnvironmentMaterial {
 }
 
 async function openLibrary() {
-  const open = indexedDB.open('arcadia.workshop.environments', 2)
+  const open = indexedDB.open('arcadia.workshop.environments', 3)
   open.onupgradeneeded = event => {
     if (event.oldVersion === 0) {
       open.result.createObjectStore('environments', { keyPath: 'id' })
       open.result.createObjectStore('materials')
     }
-    open.result.createObjectStore('initialization')
+    if (event.oldVersion < 2) open.result.createObjectStore('initialization')
+    open.result
+      .createObjectStore('packages', { keyPath: 'id' })
+      .createIndex('release', ['name', 'version'], { unique: true })
+    open.result.createObjectStore('packageFiles')
   }
   return new Promise<IDBDatabase>((resolve, reject) => {
     open.onsuccess = () => resolve(open.result)
@@ -62,11 +71,15 @@ async function openLibrary() {
   })
 }
 
-async function transact<T>(mode: IDBTransactionMode, run: (tx: IDBTransaction) => IDBRequest<T>) {
+async function transact<T>(
+  mode: IDBTransactionMode,
+  run: (tx: IDBTransaction) => IDBRequest<T>,
+  stores = ['environments', 'materials'],
+) {
   const db = await openLibrary()
   try {
     return await new Promise<T>((resolve, reject) => {
-      const tx = db.transaction(['environments', 'materials'], mode)
+      const tx = db.transaction(stores, mode)
       tx.onabort = () => reject(tx.error ?? new DOMException('工坊存储写入中止', 'AbortError'))
       let result: IDBRequest<T>
       try {
@@ -81,6 +94,60 @@ async function transact<T>(mode: IDBTransactionMode, run: (tx: IDBTransaction) =
   } finally {
     db.close()
   }
+}
+
+export interface BrowserPackageFiles {
+  packages: UpmPackage[]
+  direct: Record<string, string>
+  archives: Map<string, Uint8Array<ArrayBuffer>>
+}
+
+const packageStores = ['packages', 'packageFiles']
+
+export function listBrowserPackages(): Promise<InstalledContentPackage[]> {
+  return transact('readonly', tx => tx.objectStore('packages').getAll(), ['packages'])
+}
+
+export async function readBrowserPackage(id: string) {
+  const files: BrowserPackageFiles | undefined = await transact(
+    'readonly',
+    tx => tx.objectStore('packageFiles').get(id),
+    ['packageFiles'],
+  )
+  if (!files) throw Error('找不到此版本，请刷新包库')
+  return files
+}
+
+export async function saveBrowserPackage(pkg: InstalledContentPackage, files: BrowserPackageFiles) {
+  await transact(
+    'readwrite',
+    tx => {
+      const store = tx.objectStore('packages')
+      const request = store.getKey(pkg.id)
+      request.onsuccess = () => {
+        if (request.result !== undefined) return
+        store.add(pkg)
+        tx.objectStore('packageFiles').add(files, pkg.id)
+      }
+      return request
+    },
+    packageStores,
+  ).catch(error => {
+    if (error?.name === 'ConstraintError') throw Error('此包版本已有不同材料，请使用新的版本号')
+    throw error
+  })
+  return pkg.id
+}
+
+export function deleteBrowserPackage(id: string) {
+  return transact(
+    'readwrite',
+    tx => {
+      tx.objectStore('packages').delete(id)
+      return tx.objectStore('packageFiles').delete(id)
+    },
+    packageStores,
+  )
 }
 
 let initialization: Promise<void> | undefined
@@ -386,7 +453,7 @@ export function browserWorkspaceSnapshot(
     name: entry.name,
     packages: browserDeclarations(entry),
     sources: [],
-    requires: {},
+    requires: material?.requires ?? {},
     rules: material?.declaration ?? material?.rules ?? { schemaVersion: 2 },
   }
   const environment: ManagedEnvironment = {
