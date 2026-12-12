@@ -1,6 +1,11 @@
-import { afterEach, beforeAll, expect, it } from 'vitest'
+import { afterEach, beforeAll, expect, it, vi } from 'vitest'
 import {
   EffectTrigger,
+  BaseSkill,
+  BattleMessageType,
+  Category,
+  Element,
+  type baseSkillId,
   TurnContext,
   UseSkillContext,
   SkillPhase,
@@ -24,8 +29,8 @@ const cases = [
   { name: 'extend', total: 2, hits: [1, 2, 3], misses: [], cursor: 4, resolved: 3 },
   { name: 'shorten-second', total: 4, hits: [1, 2], misses: [], cursor: 3, resolved: 2 },
   { name: 'cursor-write', total: 3, hits: [1, 3], misses: [], cursor: 4, resolved: 3 },
-  { name: 'initial-miss', total: 3, hits: [], misses: [1], cursor: 1, resolved: 3 },
-  { name: 'late-miss', total: 3, hits: [1], misses: [2], cursor: 2, resolved: 3 },
+  { name: 'initial-miss', total: 3, hits: [], misses: [1, 2, 3], cursor: 4, resolved: 3 },
+  { name: 'late-miss', total: 3, hits: [1], misses: [2, 3], cursor: 4, resolved: 3 },
   { name: 'disabled', total: 3, hits: [], misses: [], cursor: 1, resolved: 1 },
 ]
 for (const spec of cases)
@@ -63,7 +68,7 @@ for (const spec of cases)
             if (spec.name === 'extend' && u.currentHitCount === 1) u.multihitResult++
             if (spec.name === 'shorten-second' && u.currentHitCount === 2) u.multihitResult = 2
             if (spec.name === 'cursor-write' && u.currentHitCount === 1) u.currentHitCount = 2
-            if (spec.name === 'late-miss') u.hitResult = false
+            if (spec.name === 'late-miss') u.setSureMiss(1001)
           }
         },
       }),
@@ -142,4 +147,51 @@ it('rejects an invalid cursor supplied by a native hit hook', () => {
   expect(failure).toBeInstanceOf(RangeError)
   expect(use.currentHitCount).toBe(2)
   expect(use.multihitResult).toBe(1)
+})
+
+it('rolls each strike independently and reports cast-level success even when the final strike misses', () => {
+  const lead = new BaseSkill(
+    'fixture/mixed-hits' as baseSkillId,
+    Category.Physical,
+    Element.Normal,
+    1,
+    50,
+    0,
+    0,
+    AttackTargetOpinion.opponent,
+    4,
+    false,
+  )
+  const { battle, a } = makeScenario(241, undefined, false, undefined, undefined, undefined, lead)
+  battles.push(battle)
+  const skill = a.activePet.skills[0]
+  const use = new UseSkillContext(new TurnContext(battle), a, a.activePet, skill.target, skill)
+  use.critRate = 50
+  const random = vi.spyOn(battle, 'random').mockReturnValue(0.5)
+  const rollHit = use.updateHitResult.bind(use)
+  const rollCrit = use.updateCritResult.bind(use)
+  const hits = vi.spyOn(use, 'updateHitResult').mockImplementation(() => {
+    random.mockReturnValueOnce([0.9, 0.1, 0.1, 0.9][use.currentHitCount - 1])
+    rollHit()
+  })
+  const crits = vi.spyOn(use, 'updateCritResult').mockImplementation(() => {
+    random.mockReturnValueOnce([0.1, 0.1, 0.9, 0.1][use.currentHitCount - 1])
+    rollCrit()
+  })
+  const damage: boolean[] = []
+  let misses = 0
+  battle.registerListener(message => {
+    if (message.type === BattleMessageType.Damage) damage.push(message.data.isCrit)
+    if (message.type === BattleMessageType.SkillMiss) misses++
+  })
+
+  expect(battle.phaseManager.run(new SkillPhase(use)).success).toBe(true)
+  expect(hits).toHaveBeenCalledTimes(4)
+  expect(crits).toHaveBeenCalledTimes(4)
+  expect(damage).toEqual([true, false])
+  expect(misses).toBe(2)
+  expect(use.damageSummary?.hits).toHaveLength(2)
+  expect(use.hitResult).toBe(true)
+  expect(use.crit).toBe(true)
+  expect(use.currentHitCount).toBe(5)
 })
