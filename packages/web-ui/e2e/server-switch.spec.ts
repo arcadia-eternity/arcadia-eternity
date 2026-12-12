@@ -18,6 +18,7 @@ test('standalone web switches in place, preserves a queue on cancel and returns 
       route.fulfill({ json: { schemaVersion: 1, backendOrigin: initial, allowServerSelection: true } }),
     )
     await page.goto('/matchmaking')
+    await expect(page).toHaveURL(/\/$/)
     const connection = page.getByTestId('server-connection')
     const picker = connection.getByRole('link', { name: '切换服务器' })
     const submit = page.getByRole('button', { name: '连接并切换' })
@@ -34,7 +35,7 @@ test('standalone web switches in place, preserves a queue on cancel and returns 
     await expect(page.getByTestId('background-matchmaking')).toContainText('寻找对手')
     await submit.click()
     await page.getByRole('button', { name: '确认切换' }).click()
-    await expect(page).toHaveURL(/\/matchmaking$/)
+    await expect(page).toHaveURL(/\/lobby$/)
     await expect(connection).toContainText(next)
     await expect(page.getByTestId('start-matchmaking-button')).toBeEnabled()
     await connection.getByRole('link', { name: /游客/ }).click()

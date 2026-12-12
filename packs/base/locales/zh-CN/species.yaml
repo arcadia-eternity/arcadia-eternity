@@ -1087,3 +1087,12 @@ pet_baoxinzong:
 pet_dayanzai:
   name: 大眼仔
   description: 大眼仔最擅长的就是让对手放松警惕后给予对手致命一击
+pet_maoguai:
+  name: 毛怪
+  description: 毛怪能够让对手惊吓过度
+pet_caoyite:
+  name: 草伊特
+  description: 在深幽沼泽被神奇的光唤醒的强力草系精灵
+pet_huoyite:
+  name: 火伊特
+  description: 伊特家族最后诞生的精灵拥有强大的火系技能

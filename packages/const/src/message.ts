@@ -288,8 +288,9 @@ export interface BattleMessageData {
     target: petId
     skill: skillId
     reason: 'accuracy' | 'dodge' | 'immune'
+    strike?: number
   }
-  [BattleMessageType.SkillUseEnd]: { user: petId }
+  [BattleMessageType.SkillUseEnd]: { user: petId; landedHitCount?: number }
   [BattleMessageType.Damage]: {
     maxHp: number
     currentHp: number

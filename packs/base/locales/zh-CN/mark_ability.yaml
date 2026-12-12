@@ -162,7 +162,7 @@ mark_ability_gugao:
   description: 对手不会获得攻击怒气
 mark_ability_liuzhuan:
   name: 流转
-  description: 物攻使自身获得1层<mark>mark_shunliu</mark>，特攻使自身获得1层<mark>mark_niliu</mark>
+  description: 命中后、伤害结算前，物攻获得1层<mark>mark_shunliu</mark>，特攻获得1层<mark>mark_niliu</mark>
 mark_ability_leishen:
   name: 雷神
   description: 出场时使环境变为<mark>mark_global_leibaotian</mark>
@@ -529,3 +529,12 @@ mark_ability_zongye:
 mark_ability_dayan:
   name: 大眼
   description: 对手具有放松警惕时使用属性技能恢复30点体力
+mark_ability_changmao:
+  name: 长毛
+  description: 15%先制+1
+mark_ability_caomu:
+  name: 草目
+  description: 受到伤害减少10%
+mark_ability_guore:
+  name: 过热
+  description: 被连击时使对手烧伤

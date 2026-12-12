@@ -24,6 +24,9 @@ export function resolveOfficialWorkspaceManifest(manifest: unknown, baseVersion?
     ...manifest,
     dependencies: {
       ...manifest.dependencies,
+      ...(manifest.name === officialEnvironmentPackages['random-battle'] &&
+        isRecord(manifest.arcadiaShippedDependencies) &&
+        manifest.arcadiaShippedDependencies),
       [officialBasePackage]: baseVersion ?? manifest.version,
     },
   }

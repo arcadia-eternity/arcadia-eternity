@@ -55,7 +55,7 @@ export class YoumingEffects {
             const boost = conditions.chance(speedChance)(ctx)
             ctx.ops.setEffectState(speedRolled, boost)
             if (!boost) contexts.skillUse.property('priority').apply(ops.add(1))(ctx)
-          } else if (ctx.getEffectState(speedRolled) && ctx.parent.currentHitCount === 1) {
+          } else if (ctx.getEffectState(speedRolled) && ctx.parent.landedHitCount === 1) {
             targets.ownerPet.apply(ops.changeStatStage('spe', 1))(ctx)
           }
         },

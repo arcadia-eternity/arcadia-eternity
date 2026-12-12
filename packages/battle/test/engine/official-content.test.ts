@@ -28,6 +28,7 @@ import { createOfficialContent, type OfficialPrototypeData } from '@arcadia-eter
 import { afterEach, beforeAll, beforeEach, expect, it, vi } from 'vitest'
 import { EnvironmentRulesSchema, resolveEnvironmentBattleOptions } from '@arcadia-eternity/const'
 import classic from '../../../../packs/environment-training-120/package.json'
+import randomBattle from '../../../../packs/environment-random-battle/package.json'
 import standard from '../../../../packs/environment-default/package.json'
 import input from '../fixtures/official-switch.input.json'
 import { loadBasePrototypeData } from './base-metadata'
@@ -913,34 +914,193 @@ it.each([0, 5])('restores a configured base evasion of %i for every pet', async 
   }
 })
 
-it.each(formats)('settles 音波飞弹 and its stacks in $recipe.id', async ({ recipe, classicRules }) => {
+const officialFormats = [...formats, { recipe: randomBattle.arcadiaEnvironment }]
+
+it.each(officialFormats)('rolls each 音波飞弹 strike independently in $recipe.id', async ({ recipe }) => {
+  const { actor, target, battle, cast } = await officialFixture(recipe, ['skill_yinbofeidan'])
+  actor.currentRage = 50
+  const use = cast(0)
+  use.accuracy = 50
+  use.critRate = 50
+  const rolls = [0.9, 0.1, 0.1, 0.1, 0.5, 0.1, 0.9, 0.5, 0.9, 0.1]
+  const draw = vi.spyOn(battle, 'random').mockImplementation(() => rolls.shift()!)
+  const strikes: string[] = []
+  battle.registerListener(message => {
+    if (message.type === BattleMessageType.SkillMiss) strikes.push(`miss ${message.data.strike}`)
+    if (message.type === BattleMessageType.Damage) strikes.push(message.data.isCrit ? 'crit' : 'hit')
+    if (message.type === BattleMessageType.SkillUseEnd) strikes.push(`end ${message.data.landedHitCount}`)
+  })
+  battle.phaseManager.run(new SkillPhase(use))
+  expect(draw).toHaveBeenCalledTimes(10)
+  expect(strikes).toEqual(['miss 1', 'crit', 'hit', 'miss 4', 'end 2'])
+  expect(use.currentHitCount).toBe(5)
+  expect(use.hitResult).toBe(true)
+  expect(use.crit).toBe(true)
+  expect(use.damageSummary?.hits).toHaveLength(2)
+  expect(target.marks.find(mark => mark.baseId === 'mark_yinbo')?.stack).toBe(20)
+  expect(actor.currentRage).toBe(50 - 20 + 15)
+})
+
+const base = classic.arcadiaEnvironment
+it('replays mixed strikes from the same snapshot with identical damage and remaining RNG', async () => {
+  const { battle, catalog, actor } = await officialFixture(base, ['skill_yinbofeidan'])
+  actor.currentRage = 50
+  const saved = catalog.snapshot(battle)
+  function play(current: Battle) {
+    const owner = current.playerA
+    const pet = owner.activePet
+    const skill = pet.skills[0]
+    const use = new UseSkillContext(new TurnContext(current), owner, pet, skill.target, skill)
+    use.accuracy = 50
+    use.critRate = 50
+    const strikes: string[] = []
+    current.registerListener(message => {
+      if (message.type === BattleMessageType.SkillMiss) strikes.push('miss')
+      if (message.type === BattleMessageType.Damage) strikes.push(message.data.isCrit ? 'crit' : 'hit')
+    })
+    expect(current.phaseManager.run(new SkillPhase(use)).success).toBe(true)
+    return { strikes, summary: use.damageSummary, rage: owner.currentRage, next: current.random() }
+  }
+  const original = play(battle)
+  expect(original.strikes).toEqual(['miss', 'hit', 'crit', 'miss'])
+  await battle.cleanup()
+  const restored = catalog.restore(saved)
+  battles.push(restored)
+  expect(play(restored)).toEqual(original)
+})
+
+it('uses weakness stacks before 海啸连击 and refunds 泉水 once on the first landed strike', async () => {
+  const { actor, target, battle, cast, giveMark } = await officialFixture(base, ['skill_haixiaolianji'])
+  actor.currentRage = 50
+  giveMark(actor, 'mark_quanshui')
+  giveMark(target, 'mark_ruodianjihao', 2)
+  const use = cast(0)
+  use.accuracy = 50
+  use.setSureNoCrit()
+  vi.spyOn(battle, 'random').mockReturnValueOnce(0.9).mockReturnValue(0.1)
+  expect(battle.phaseManager.run(new SkillPhase(use)).success).toBe(true)
+  expect(use.multihitResult).toBe(3)
+  expect(use.landedHitCount).toBe(2)
+  expect(target.marks.some(mark => mark.baseId === 'mark_ruodianjihao')).toBe(false)
+  expect(actor.currentRage).toBe(65)
+})
+
+it('applies the first-move crit bonus before the first strike without stacking it per hit', async () => {
+  const { actor, battle, cast, giveMark } = await officialFixture(base, ['skill_yinbofeidan'])
+  actor.currentRage = 50
+  giveMark(actor, 'mark_emblem_xianzhi')
+  const use = cast(0)
+  use.critRate = 0
+  use.setSureHit()
+  vi.spyOn(battle, 'random').mockReturnValueOnce(0.04).mockReturnValue(0.06)
+  expect(battle.phaseManager.run(new SkillPhase(use)).success).toBe(true)
+  expect(use.critRate).toBe(5)
+  expect(use.damageSummary?.hits.map(hit => hit.intent.crit)).toEqual([true, false, false, false])
+})
+
+it.each(['skill_heicilianji', 'skill_dugulianji', 'skill_xixuelianji', 'skill_fushilianji'])(
+  'resolves three-strike effects of %s only on landed strikes',
+  async skill => {
+    const { actor, target, battle, cast } = await officialFixture(base, [skill])
+    actor.currentRage = 100
+    actor.currentHp = 100
+    const failed = cast(0)
+    failed.multihit = 3
+    failed.setSureMiss()
+    expect(battle.phaseManager.run(new SkillPhase(failed)).success).toBe(true)
+    expect(target.marks.some(mark => mark.baseId === 'mark_zhongdu')).toBe(false)
+    expect(actor.marks.some(mark => mark.baseId === 'stat_stage_spa_up')).toBe(false)
+    expect(actor.currentHp).toBe(100)
+    const use = cast(0)
+    use.multihit = 3
+    use.accuracy = 50
+    use.setSureNoCrit()
+    vi.spyOn(battle, 'random').mockReturnValueOnce(0.9).mockReturnValue(0.1)
+    expect(battle.phaseManager.run(new SkillPhase(use)).success).toBe(true)
+    const hits = use.damageSummary!.hits
+    expect(hits).toHaveLength(2)
+    expect(hits.map(hit => hit.origin.hitCount)).toEqual([3, 3])
+    if (skill === 'skill_heicilianji')
+      expect(actor.marks.find(mark => mark.baseId === 'stat_stage_spa_up')?.stack).toBe(1)
+    if (skill === 'skill_dugulianji') expect(target.marks.find(mark => mark.baseId === 'mark_zhongdu')?.stack).toBe(1)
+    if (skill === 'skill_xixuelianji')
+      expect(actor.currentHp).toBe(100 + hits.reduce((sum, hit) => sum + Math.floor(hit.hpLoss / 2), 0))
+    if (skill === 'skill_fushilianji')
+      expect(hits.map(hit => hit.modifiedDamage - hit.originalDamage)).toEqual([25, 25])
+  },
+)
+
+const multihitFormats = [
+  ...officialFormats.map(({ recipe }) => ({ recipe, combined: false })),
+  {
+    recipe: {
+      ...base,
+      id: 'custom-combined',
+      rules: { ...base.rules, mechanics: { ...base.rules.mechanics, combineMultihitPower: true } },
+    },
+    combined: true,
+  },
+]
+
+it.each(multihitFormats)(
+  'awards no hit rage or critical hits if every strike misses in $recipe.id',
+  async ({ recipe, combined }) => {
+    const { actor, battle, cast } = await officialFixture(recipe, ['skill_yinbofeidan'])
+    actor.currentRage = 50
+    const use = cast(0)
+    use.setSureMiss()
+    use.setSureCrit()
+    const misses: number[] = []
+    battle.registerListener(message => {
+      if (message.type === BattleMessageType.SkillMiss) misses.push(use.currentHitCount)
+    })
+    battle.phaseManager.run(new SkillPhase(use))
+    expect(misses).toEqual(combined ? [1] : [1, 2, 3, 4])
+    expect(use.currentHitCount).toBe(5)
+    expect(use.landedHitCount).toBe(0)
+    expect(use.hitResult).toBe(false)
+    expect(use.crit).toBe(false)
+    expect(use.damageSummary?.hits).toHaveLength(0)
+    expect(actor.currentRage).toBe(50 - 20)
+  },
+)
+
+it.each(multihitFormats)('settles 音波飞弹 and its stacks in $recipe.id', async ({ recipe, combined }) => {
   const { actor, target, battle, cast } = await officialFixture(recipe, ['skill_yinbofeidan'])
   actor.currentRage = 100
   const use = cast(0)
   use.setSureHit(1)
+  use.setSureCrit(1)
+  const draw = vi.spyOn(battle, 'random').mockReturnValue(0.5)
   battle.phaseManager.run(new SkillPhase(use))
-  expect(use.power).toBe(classicRules ? 100 : 25)
+  expect(draw).toHaveBeenCalledTimes(combined ? 1 : 4)
+  expect(use.crit).toBe(true)
+  expect(use.landedHitCount).toBe(combined ? 1 : 4)
+  expect(use.power).toBe(combined ? 100 : 25)
   expect(use.multihitResult).toBe(4)
-  expect(use.damageSummary?.hits.map(hit => hit.origin.hitCount)).toEqual(classicRules ? [4] : [4, 4, 4, 4])
-  expect(target.marks.find(mark => mark.baseId === 'mark_yinbo')?.stack).toBe(classicRules ? 50 : 40)
+  expect(use.damageSummary?.hits.map(hit => hit.origin.hitCount)).toEqual(combined ? [4] : [4, 4, 4, 4])
+  expect(target.marks.find(mark => mark.baseId === 'mark_yinbo')?.stack).toBe(combined ? 50 : 40)
   expect(use.skill.power).toBe(25)
 })
 
-it.each(formats)('resolves 大风车 once at 50% or per hit at 15% in $recipe.id', async ({ recipe, classicRules }) => {
-  const { actor, target, battle, cast } = await officialFixture(recipe, ['skill_dafengche'])
-  actor.currentRage = 100
-  const use = cast(0)
-  use.setSureHit(1)
-  use.multihit = 3
-  vi.spyOn(battle, 'random').mockReturnValue(0.3)
-  battle.phaseManager.run(new SkillPhase(use))
-  expect(target.marks.some(mark => mark.baseId === 'stat_stage_def_down')).toBe(classicRules)
-  expect(use.power).toBe(classicRules ? 90 : 30)
-})
+it.each(multihitFormats)(
+  'resolves 大风车 once at 50% or per hit at 15% in $recipe.id',
+  async ({ recipe, combined }) => {
+    const { actor, target, battle, cast } = await officialFixture(recipe, ['skill_dafengche'])
+    actor.currentRage = 100
+    const use = cast(0)
+    use.setSureHit(1)
+    use.multihit = 3
+    vi.spyOn(battle, 'random').mockReturnValue(0.3)
+    battle.phaseManager.run(new SkillPhase(use))
+    expect(target.marks.some(mark => mark.baseId === 'stat_stage_def_down')).toBe(combined)
+    expect(use.power).toBe(combined ? 90 : 30)
+  },
+)
 
-it.each(formats)(
+it.each(multihitFormats)(
   'counts the extra hit from 连击 before resolving 腐蚀连击 in $recipe.id',
-  async ({ recipe, classicRules }) => {
+  async ({ recipe, combined }) => {
     const { actor, battle, cast, giveMark } = await officialFixture(recipe, ['skill_fushilianji'])
     actor.currentRage = 100
     for (const count of [2, 3]) {
@@ -950,12 +1110,12 @@ it.each(formats)(
       use.setSureHit(1)
       battle.phaseManager.run(new SkillPhase(use))
       expect(use.multihitResult).toBe(count)
-      expect(use.power).toBe(classicRules ? 35 * count : 35)
+      expect(use.power).toBe(combined ? 35 * count : 35)
       const hits = use.damageSummary!.hits
-      expect(hits).toHaveLength(classicRules ? 1 : count)
+      expect(hits).toHaveLength(combined ? 1 : count)
       for (const hit of hits) {
         expect(hit.origin.hitCount).toBe(count)
-        expect(hit.modifiedDamage - hit.originalDamage).toBe(count === 2 ? 0 : classicRules ? 70 : 25)
+        expect(hit.modifiedDamage - hit.originalDamage).toBe(count === 2 ? 0 : combined ? 70 : 25)
       }
       expect(actor.marks.some(mark => mark.baseId === 'mark_lianji')).toBe(false)
     }

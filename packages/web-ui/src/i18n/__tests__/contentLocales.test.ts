@@ -285,9 +285,9 @@ it.each([
   ['skill_dafengche', '每次命中都有15%', '50%弱化对手物防1级'],
   ['skill_yinbofeidan', '每次命中都能使对手获得10点音波值', '使对手获得50点音波值'],
   ['skill_fushilianji', '每次命中附加25点固伤', '附加70点固伤'],
-  ['skill_shandiandashe', '每次连击10%', '10%使对手麻痹'],
-  ['skill_tianleiji', '每次连击10%', '10%使对手昏迷'],
-  ['skill_dianshanleiming', '每次连击10%', '10%使对手麻痹'],
+  ['skill_shandiandashe', '每次命中有10%概率使对手麻痹', '10%使对手麻痹'],
+  ['skill_tianleiji', '每次命中有10%概率使对手昏迷', '10%使对手昏迷'],
+  ['skill_dianshanleiming', '每次命中有10%概率使对手麻痹', '10%使对手麻痹'],
 ])('renders both multihit rules for %s', async (id, segmented, combined) => {
   const wrapper = preview(id, { combineMultihitPower: false })
   try {

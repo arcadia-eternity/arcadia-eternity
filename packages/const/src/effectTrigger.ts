@@ -14,7 +14,7 @@ export enum EffectTrigger {
   BeforeUseSkillCheck = 'BeforeUseSkillCheck',
   /** 通过出招检查并支付怒气后触发，随后判定命中、连击次数和暴击。 */
   AfterUseSkillCheck = 'AfterUseSkillCheck',
-  /** 已完成命中和连击判定，即将进入逐段结算的循环。 */
+  /** 已判定首段命中、连击次数和首段暴击，可在逐段结算前调整总次数。 */
   BeforeMultiHit = 'BeforeMultiHit',
   /** 每段通过命中判定时触发，早于该段伤害计算。 */
   BeforeHit = 'BeforeHit',
@@ -24,7 +24,7 @@ export enum EffectTrigger {
   PreDamage = 'PreDamage',
   /** 每段技能命中后触发。普通攻击在该段伤害处理后到达这里，变化技能也能触发。霜击用 source 与本次 skill 比较，确认命中来自自身。 */
   OnHit = 'OnHit',
-  /** 命中判定失败时触发，技能随后退出本次连击循环。 */
+  /** 当前段未命中时触发，后续段继续独立判定。 */
   OnMiss = 'OnMiss',
   /** 每次出招的逐段循环正常结束后触发一次，早于命中奖励；未通过使用检查时不触发。 */
   AfterSkillHits = 'AfterSkillHits',

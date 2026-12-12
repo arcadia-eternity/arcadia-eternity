@@ -199,6 +199,16 @@ it('starts a shipped random match offline and exposes only the receiving seat’
   directories.push(directory)
   const { origin } = await start(directory, ['--offline-content'])
   const random = (await catalog(origin)).find(item => item.environmentId === 'random-battle')!
+  expect(random.matchmakingPriority).toBeGreaterThan(0)
+  expect(random.rules).toMatchObject({
+    mechanics: {
+      combineMultihitPower: false,
+      individualValues: { max: 120 },
+      simultaneousSwitchSkills: true,
+      teamSelection: { enabled: false },
+    },
+    skillParameters: { profile: 'base:120' },
+  })
   const players = await Promise.all([guest(origin), guest(origin)])
   for (const socket of players) {
     await accepted(socket, 'joinMatchmaking', {
@@ -225,6 +235,7 @@ it('starts a shipped random match offline and exposes only the receiving seat’
     expect(team).toHaveLength(6)
     expect(new Set(team.map(pet => pet.species)).size).toBe(6)
     expect(team.every(pet => pet.skills.length === 5)).toBe(true)
+    for (const pet of team) expect(pet.ivs).toEqual({ hp: 120, atk: 120, def: 120, spa: 120, spd: 120, spe: 120 })
     expect((await current()).players.find(player => player.team)?.team).toEqual(team)
   }
   expect(seats.size).toBe(2)
@@ -566,7 +577,7 @@ it('runs guest management with SQLite, one-use owner login, restart identity, an
   const root = await mkdtemp(join(tmpdir(), 'arcadia-management-cli-'))
   directories.push(root)
   const directory = join(root, 'server')
-  const first = await start(directory)
+  const first = await start(directory, ['--offline-content'])
   const identity = JSON.parse(await readFile(join(directory, 'identity.json'), 'utf8')).serverId
   expect((await (await fetch(first.origin + '/api/v1/server-info')).json()).serverId).toBe(identity)
   expect((await fetch(first.origin + '/api/management/v1/servers')).status).toBe(401)
@@ -583,7 +594,14 @@ it('runs guest management with SQLite, one-use owner login, restart identity, an
   expect(response.headers.get('set-cookie')).toContain('HttpOnly')
   expect((await exchange()).status).toBe(401)
   await stop(first.child)
-  const second = await start(directory)
+  const second = await start(directory, ['--offline-content', '--matchmaking-order', 'training-120,builtin-server'])
+  const published = await catalog(second.origin)
+  expect(published.find(item => item.environmentId === 'training-120')?.matchmakingPriority).toBe(2)
+  expect(published.find(item => item.isDefault)).toMatchObject({
+    environmentId: 'builtin-server',
+    matchmakingPriority: 1,
+  })
+  expect(published.find(item => item.environmentId === 'random-battle')?.matchmakingPriority).toBeUndefined()
   expect((await (await fetch(second.origin + '/api/v1/server-info')).json()).serverId).toBe(identity)
   const originalRequest = await administrator(second.origin, directory)
   const originalServer = (await originalRequest<{ servers: Server[] }>('/servers')).servers[0]
@@ -613,7 +631,7 @@ it('runs guest management with SQLite, one-use owner login, restart identity, an
     ['restored', restored],
   ] as const) {
     const target = join(root, mode)
-    const running = await start(target)
+    const running = await start(target, ['--offline-content'])
     const request = await administrator(running.origin, target)
     const server = (await request<{ servers: Server[] }>('/servers')).servers[0]
     const bindings = (await request<{ bindings: Binding[] }>(`/servers/${server.id}/bindings`)).bindings
@@ -639,7 +657,7 @@ it('runs guest management with SQLite, one-use owner login, restart identity, an
     expect(await catalog(running.origin)).toHaveLength(3)
     await stop(running.child)
   }
-}, 90_000)
+}, 150_000)
 
 it('applies the bundled base from local files even when the registry is unreachable', async () => {
   const directory = await mkdtemp(join(tmpdir(), 'arcadia-cli-local-base-'))
@@ -765,7 +783,7 @@ async function officialReleaseFixture() {
   const root = await mkdtemp(join(tmpdir(), 'arcadia-server-pack-update-'))
   directories.push(root)
   const name = '@arcadia-eternity/data-pack-base'
-  const version = '90.0.0'
+  const version = '6.9999.0'
   const url = 'https://registry.npmjs.org/' + name + '/-/data-pack-base-' + version + '.tgz'
   const source = join(root, 'source')
   await withShippedEnvironmentProject(resolve('packs/base'), project =>
@@ -780,7 +798,7 @@ async function officialReleaseFixture() {
   for (const suffix of ['default', 'training-120', 'random-battle']) {
     const recipe = JSON.parse(await readFile(resolve('packs/environment-' + suffix, 'package.json'), 'utf8'))
     recipe.version = version
-    recipe.dependencies = { [name]: version }
+    recipe.dependencies = { [name]: version, ...recipe.arcadiaShippedDependencies }
     if (suffix === 'training-120') recipe.arcadiaEnvironment.name = '120 联动发行测试'
     recipes['https://registry.npmjs.org/' + encodeURIComponent(recipe.name) + '/' + version] = recipe
   }

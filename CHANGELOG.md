@@ -1,5 +1,24 @@
 # Changelog
 
+## [6.26.0](https://github.com/arcadia-eternity/arcadia-eternity/compare/arcadia-eternity-v6.25.0...arcadia-eternity-v6.26.0) (2026-12-12)
+
+
+### ✨ Features
+
+* **base:** add Maoguai and the grass and fire Yite evolutions ([b5ce6eb](https://github.com/arcadia-eternity/arcadia-eternity/commit/b5ce6eb24b0d64cb6b1650246b56d780fbd31bc7))
+* **battle:** resolve multihit strikes independently and align random battles with 120 rules ([5a19baf](https://github.com/arcadia-eternity/arcadia-eternity/commit/5a19bafa5c1fbde26f2f9809c4d72be930f0d346))
+* **content:** bundle three verified community releases with the official random battle environment ([d454751](https://github.com/arcadia-eternity/arcadia-eternity/commit/d4547519cd74ec051f8049ec3ffd1685c028a2a7))
+* **web:** match from the lobby using server-configured environment preferences ([68b2265](https://github.com/arcadia-eternity/arcadia-eternity/commit/68b2265c19690a8bf2ba7eb758bd57c06b046a7a))
+* **web:** pace multihit feedback and play one skill sound per cast ([2e4d5c8](https://github.com/arcadia-eternity/arcadia-eternity/commit/2e4d5c81fe751af9280b2d54dabb19a933d1d785))
+
+
+### 🐛 Bug Fixes
+
+* **base:** apply flow marks before resolving the triggering hit ([b848043](https://github.com/arcadia-eternity/arcadia-eternity/commit/b848043bdd6a368f96c3adcc4903e582290a0947))
+* **content:** align shipped random battle preparation across web, CLI and server ([1ac9f3f](https://github.com/arcadia-eternity/arcadia-eternity/commit/1ac9f3fbece29838f5280e928a77e542df816a3f))
+* **web:** defer reserve portraits during local battle startup ([0029e5d](https://github.com/arcadia-eternity/arcadia-eternity/commit/0029e5d9db32f0a3b07396fd244647b9972306a2))
+* **web:** validate published presets in peer environments and refresh browser fixtures ([37860df](https://github.com/arcadia-eternity/arcadia-eternity/commit/37860df15b1c462894f8341941a6234f24f39958))
+
 ## [6.25.0](https://github.com/arcadia-eternity/arcadia-eternity/compare/arcadia-eternity-v6.24.0...arcadia-eternity-v6.25.0) (2026-12-12)
 
 

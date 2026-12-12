@@ -1,0 +1,60 @@
+import { sha512 } from '@noble/hashes/sha2.js'
+import { gunzipSync } from 'fflate/browser'
+import { unpackTar } from 'modern-tar'
+import { validatePackagePath } from './manifest'
+import { digestJson } from '../works/model'
+import lock from './shipped/lock.json' with { type: 'json' }
+
+const pins = lock.packages
+const base = '@arcadia-eternity/data-pack-base'
+const archives: Record<string, () => Promise<{ default: string }>> = {
+  'golden-zodiac-community': () => import('./shipped/golden-zodiac.tgz'),
+  'seven-purgatories-community': () => import('./shipped/seven-purgatories.tgz'),
+  'celestial-guardians-community': () => import('./shipped/celestial-guardians.tgz'),
+}
+
+export function matchesShippedPacks(dependencies: Record<string, string>) {
+  return (
+    Object.keys(dependencies).length === pins.length + 1 &&
+    Object.hasOwn(dependencies, base) &&
+    pins.every(pin => dependencies[pin.name] === pin.resolved)
+  )
+}
+
+export async function matchesShippedRecipe(document: { packages: Record<string, string> }) {
+  return (
+    matchesShippedPacks(document.packages) &&
+    (await digestJson({ ...document, packages: { ...document.packages, [base]: 'workspace:*' } })) === lock.recipe
+  )
+}
+
+export async function readShippedPacks(dependencies: Record<string, string>) {
+  if (!matchesShippedPacks(dependencies)) throw Error('SHIPPED_DEPENDENCY_MISMATCH')
+  return Promise.all(
+    pins.map(async pin => {
+      const encoded = (await archives[pin.namespace]()).default
+      const bytes = Uint8Array.from(atob(encoded), char => char.charCodeAt(0))
+      if ('sha512-' + btoa(String.fromCharCode(...sha512(bytes))) !== pin.integrity)
+        throw Error('SHIPPED_INTEGRITY_MISMATCH: ' + pin.name)
+      const files = new Map<string, Uint8Array>()
+      for (const { header, data } of await unpackTar(gunzipSync(bytes), { strict: true })) {
+        const path = header.name.slice('package/'.length)
+        if (header.type !== 'file' || !data || !header.name.startsWith('package/') || files.has(path))
+          throw Error('SHIPPED_ARCHIVE_INVALID: ' + pin.name)
+        validatePackagePath(path)
+        files.set(path, data)
+      }
+      const manifest = JSON.parse(new TextDecoder().decode(files.get('package.json')))
+      if (
+        manifest.name !== pin.name ||
+        manifest.version !== pin.version ||
+        !manifest.arcadia?.effectArtifact ||
+        manifest.arcadia.namespace !== pin.namespace ||
+        Object.keys(manifest.dependencies).length !== 1 ||
+        !manifest.dependencies[base]
+      )
+        throw Error('SHIPPED_MANIFEST_INVALID: ' + pin.name)
+      return { ...pin, files, dependencies: manifest.dependencies as Record<string, string> }
+    }),
+  )
+}

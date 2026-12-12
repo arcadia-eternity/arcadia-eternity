@@ -1,0 +1,76 @@
+# yaml-language-server: $schema=../../../../../packages/schema/schema/species.schema.json
+- id: pet_maoguai
+  num: 458
+  element: Fighting
+  baseStats:
+    hp: 180
+    atk: 186
+    def: 163
+    spa: 163
+    spd: 162
+    spe: 160
+  genderRatio:
+    - 0
+    - 0
+  heightRange:
+    - 119
+    - 124
+  weightRange:
+    - 59
+    - 64
+  learnable_skills:
+    - skill_id: skill_chongzhuang
+      level: 1
+      hidden: false
+    - skill_id: skill_zhongji
+      level: 5
+      hidden: false
+    - skill_id: skill_dunzu_wugong
+      level: 10
+      hidden: false
+    - skill_id: skill_turanjingxia
+      level: 15
+      hidden: false
+    - skill_id: skill_hengchongmanzhuang
+      level: 20
+      hidden: false
+    - skill_id: skill_juzhuakonghe
+      level: 25
+      hidden: false
+    - skill_id: skill_mopagunda
+      level: 30
+      hidden: false
+    - skill_id: skill_maofazengqiang
+      level: 35
+      hidden: false
+    - skill_id: skill_neixinkongjushu
+      level: 40
+      hidden: false
+    - skill_id: skill_hengsaoqianren
+      level: 45
+      hidden: false
+    - skill_id: skill_jushouqianghua
+      level: 50
+      hidden: false
+    - skill_id: skill_kuaida
+      level: 55
+      hidden: false
+    - skill_id: skill_kongbudakaxiu
+      level: 60
+      hidden: false
+    - skill_id: skill_julizhang
+      level: 60
+      hidden: true
+    - skill_id: skill_xulizhang
+      level: 60
+      hidden: true
+    - skill_id: skill_xunfengzhang
+      level: 60
+      hidden: true
+    - skill_id: skill_xuanfengduyandan
+      level: 60
+      hidden: true
+  ability:
+    - mark_ability_changmao
+  emblem:
+    - mark_emblem_huoban

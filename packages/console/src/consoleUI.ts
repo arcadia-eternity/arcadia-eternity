@@ -324,7 +324,7 @@ export class ConsoleUI {
         const d = message.data
         const userName = this.getPetNameById(d.user)
         console.log(
-          `❌ ${userName} 的 ${this.getSkillNameById(d.skill)} 未命中！ (${this.translateMissReason(d.reason)})`,
+          `❌ ${userName} 的 ${this.getSkillNameById(d.skill)} ${d.strike ? `第${d.strike}段` : ''}未命中！ (${this.translateMissReason(d.reason)})`,
         )
         break
       }

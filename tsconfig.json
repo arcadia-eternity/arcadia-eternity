@@ -20,6 +20,6 @@
     "types": ["node"],
     "skipLibCheck": true
   },
-  "include": ["./bin/**/*", "./packages/cli/src/**/*.ts"],
+  "include": ["./bin/**/*", "./bin/matchmaking-order.json", "./packages/cli/src/**/*.ts"],
   "exclude": ["./node_modules", "./dist"]
 }

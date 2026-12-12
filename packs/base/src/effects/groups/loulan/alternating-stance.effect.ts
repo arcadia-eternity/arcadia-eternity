@@ -45,7 +45,7 @@ export class AlternatingStanceEffects {
         triggers: [EffectTrigger.OnHit],
         when: conditions.all(
           conditions.selfUsesSkill,
-          contexts.skillUse.condition((_, casts) => casts.some(cast => cast.currentHitCount === 1)),
+          contexts.skillUse.condition((_, casts) => casts.some(cast => cast.landedHitCount === 1)),
         ),
         apply(ctx) {
           if (isBraced(ctx)) {

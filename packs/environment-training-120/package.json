@@ -1,6 +1,6 @@
 {
   "name": "@arcadia-eternity/environment-training-120",
-  "version": "6.8.0",
+  "version": "6.9.0",
   "license": "MIT",
   "files": [
     "LICENSE"
@@ -18,7 +18,7 @@
       "mechanics": {
         "multiplicativeDamageBonuses": true,
         "selfStatusUsesOpponentEvasion": true,
-        "combineMultihitPower": true,
+        "combineMultihitPower": false,
         "simultaneousSwitchSkills": true,
         "individualValues": {
           "max": 120

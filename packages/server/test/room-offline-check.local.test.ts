@@ -205,7 +205,7 @@ it('prepares the complete official base in the web P2P client', async () => {
   expect(resolveEnvironmentBattleOptions(desc.rules)).toMatchObject({
     multiplicativeDamageBonuses: true,
     selfStatusUsesOpponentEvasion: true,
-    combineMultihitPower: true,
+    combineMultihitPower: false,
     simultaneousSwitchSkills: true,
   })
   const params = resolveSkillParameters(result.content.skillParameters!, desc.rules?.skillParameters)

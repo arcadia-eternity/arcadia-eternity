@@ -1,5 +1,5 @@
 import { DamageType, SwitchPetContext, SwitchPetPhase, TurnContext, type Pet } from '@arcadia-eternity/battle/engine'
-import { expect, it } from 'vitest'
+import { expect, it, vi } from 'vitest'
 import { petBattle, strike, waitTurn } from './original-pet-battle'
 
 function stacks(pet: Pet, id: string) {
@@ -12,6 +12,8 @@ it.each([
   ['shenyite', 'shenzhilingyu', 'shenjinglingyu'],
   ['teyite', 'tezhilingyu', 'tezhilingyu_advanced'],
   ['shuiyite', 'shuizhilingyu', 'shuitaolingyu'],
+  ['caoyite', 'caozhilingyu', 'caomulingyu'],
+  ['huoyite', 'huozhilingyu', 'huoyanlingyu'],
 ])('%s upgrades its own area without stacking the two tiers', (species, basic, upgraded) => {
   const skill = `skill_${basic}`
   const { owner, use } = petBattle(`pet_${species}`, ['skill_yitelingyu', skill])
@@ -22,6 +24,61 @@ it.each([
   use(skill)
   expect(stacks(owner.activePet, `mark_${basic}`)).toBeUndefined()
   expect(stacks(owner.activePet, `mark_${upgraded}`)).toBe(1)
+})
+
+it.each(['pet_caoyite', 'pet_shuiyite', 'pet_huoyite'])('%s 的元素三芒阵必中且固定打出三次85威力攻击', species => {
+  const skill = 'skill_yuansusanmangzhen'
+  const { battle, owner, opponent, use } = petBattle(species, [skill])
+  vi.spyOn(battle, 'random').mockReturnValue(0.99)
+  opponent.activePet.attributeSystem.updateBaseValue('maxHp', 5000)
+  opponent.activePet.currentHp = opponent.activePet.stat.maxHp
+  expect(owner.activePet.skills[0]!.sureHit).toBe(true)
+  expect(use(skill, owner, null)).toMatchObject({ power: 85, rage: 100, multihitResult: 3, landedHitCount: 3 })
+})
+
+it('草目领域提升回复和减伤并使荆棘乱舞按实际扣血吸取体力', () => {
+  const { battle, owner, opponent, use } = petBattle('pet_caoyite', [
+    'skill_caozhilingyu',
+    'skill_yitelingyu',
+    'skill_jingjiluanwu',
+  ])
+  const pet = owner.activePet
+  const target = opponent.activePet
+  expect(strike(battle, target, pet, 100).hpLoss).toBe(90)
+  use('skill_caozhilingyu')
+  expect(strike(battle, target, pet, 100).hpLoss).toBe(80)
+  pet.currentHp = 100
+  expect(use('skill_jingjiluanwu').power).toBe(100)
+  expect(pet.currentHp).toBe(100)
+  use('skill_yitelingyu')
+  use('skill_caozhilingyu')
+  expect(strike(battle, target, pet, 100).hpLoss).toBe(70)
+  target.currentHp = 50
+  expect(use('skill_jingjiluanwu').power).toBe(100)
+  expect(pet.currentHp).toBe(44)
+})
+
+it('火系领域每回合转移5或10怒气 只有火焰领域的穿梭清除强化', () => {
+  const { battle, owner, opponent, use } = petBattle(
+    'pet_huoyite',
+    ['skill_huozhilingyu', 'skill_yitelingyu', 'skill_huoyanchuansuo'],
+    undefined,
+    undefined,
+    [],
+    [{ species: 'pet_luni', skills: ['skill_jiasu'] }],
+  )
+  use('skill_jiasu', opponent)
+  for (const amount of [5, 10]) {
+    if (amount === 10) use('skill_yitelingyu')
+    use('skill_huozhilingyu')
+    owner.currentRage = opponent.currentRage = 40
+    waitTurn(battle)
+    expect(owner.currentRage).toBe(40 + owner.activePet.stat.ragePerTurn + amount)
+    expect(opponent.currentRage).toBe(40 + opponent.activePet.stat.ragePerTurn - amount)
+    opponent.activePet.currentHp = opponent.activePet.stat.maxHp
+    expect(use('skill_huoyanchuansuo').power).toBe(100)
+    expect(stacks(opponent.activePet, 'stat_stage_spe_up')).toBe(amount === 5 ? 1 : undefined)
+  }
 })
 
 it('changes special damage in both directions in the ground area', () => {

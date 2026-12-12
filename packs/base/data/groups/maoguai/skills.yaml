@@ -1,0 +1,133 @@
+# yaml-language-server: $schema=../../../../../packages/schema/schema/skill.schema.json
+- id: skill_dunzu_wugong
+  element: Fighting
+  category: Status
+  power: 0
+  rage: 10
+  accuracy: 100
+  target: self
+  effect:
+    - effect_skill_raise_atk_1_stage
+- id: skill_turanjingxia
+  element: Fighting
+  category: Physical
+  power: 75
+  rage: 15
+  accuracy: 95
+  target: opponent
+  effect:
+    - effect_skill_add_mark_opponent_jingxiaguodu
+- id: skill_hengchongmanzhuang
+  element: Fighting
+  category: Physical
+  power: 75
+  rage: 15
+  accuracy: 95
+  target: opponent
+  effect:
+    - effect_skill_add_40_power_if_frightened
+    - effect_skill_sure_hit_if_relaxed
+- id: skill_juzhuakonghe
+  element: Fighting
+  category: Special
+  power: 95
+  rage: 20
+  accuracy: 95
+  target: opponent
+  effect:
+    - effect_skill_frighten_5_or_30_if_frightened
+- id: skill_mopagunda
+  element: Fighting
+  category: Physical
+  power: 85
+  rage: 20
+  accuracy: 95
+  target: opponent
+  effect:
+    - effect_skill_record_consecutive_attempts
+    - effect_skill_sure_crit_every_third_consecutive_use
+- id: skill_maofazengqiang
+  element: Fighting
+  category: Status
+  power: 0
+  rage: 10
+  accuracy: 100
+  target: self
+  effect:
+    - effect_skill_raise_def_1_stage
+- id: skill_neixinkongjushu
+  element: Fighting
+  category: Physical
+  power: 100
+  rage: 20
+  accuracy: 95
+  target: opponent
+  effect:
+    - effect_skill_lower_def_every_third_use
+- id: skill_hengsaoqianren
+  element: Fighting
+  category: Special
+  power: 105
+  rage: 25
+  accuracy: 95
+  target: opponent
+  effect:
+    - effect_skill_add_50_damage_every_second_use
+    - effect_skill_gain_15_crit_if_relaxed
+- id: skill_jushouqianghua
+  element: Fighting
+  category: Status
+  power: 0
+  rage: 15
+  accuracy: 100
+  target: self
+  effect:
+    - effect_skill_raise_atk_1_stage
+    - effect_skill_raise_spd_every_second_use
+- id: skill_kuaida
+  element: Fighting
+  category: Special
+  power: 55
+  rage: 15
+  accuracy: 95
+  target: opponent
+  priority: 1
+  effect:
+    - effect_skill_sure_hit_if_relaxed
+- id: skill_kongbudakaxiu
+  element: Fighting
+  category: Climax
+  power: 170
+  rage: 100
+  accuracy: 100
+  target: opponent
+  sureHit: true
+  effect:
+    - effect_skill_add_mark_opponent_haipa_5_percent
+    - effect_skill_add_40_damage_if_relaxed
+- id: skill_julizhang
+  element: Fighting
+  category: Physical
+  power: 105
+  rage: 20
+  accuracy: 100
+  target: opponent
+  sureHit: true
+- id: skill_xulizhang
+  element: Fighting
+  category: Physical
+  power: 95
+  rage: 20
+  accuracy: 100
+  target: opponent
+  effect:
+    - effect_skill_raise_atk_every_second_use
+- id: skill_xunfengzhang
+  element: Normal
+  category: Physical
+  power: 95
+  rage: 20
+  accuracy: 95
+  target: opponent
+  effect:
+    - effect_skill_raise_priority_1_every_third_use

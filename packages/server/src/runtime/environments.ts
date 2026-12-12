@@ -12,6 +12,7 @@ import { resolve } from 'node:path'
 import {
   catalogMaterialDigest,
   emptyNpmContentHost,
+  matchesShippedRecipe,
   prepareNpmProject,
   readNpmAdmission,
   type PreparedNpmEnvironment,
@@ -74,6 +75,7 @@ export class ServerEnvironmentRegistry {
   constructor(
     private readonly officialBase?: Readonly<PreparedNpmEnvironment>,
     private readonly knowsOfficialMaterial?: (digest: string) => Promise<boolean>,
+    private readonly matchmakingOrder: readonly string[] = [],
   ) {}
 
   private readonly entries = new Map<string, PublishedEnvironment>()
@@ -116,13 +118,23 @@ export class ServerEnvironmentRegistry {
   async prepareNpm(
     directory: string,
     approvalFile: string | Awaited<ReturnType<typeof readNpmAdmission>> = resolve(directory, 'arcadia-admission.json'),
-    preparation: { effectPreparation?: 'compile' | 'prebuilt-only' } = {},
+    preparation: {
+      effectPreparation?: 'compile' | 'prebuilt-only'
+      document?: { packages: Record<string, string> }
+    } = {},
   ): Promise<ServerEnvironmentDescriptor> {
     if (this.closed) throw new EnvironmentError('SERVER_STOPPED')
     const approval = typeof approvalFile === 'string' ? await readNpmAdmission(approvalFile) : approvalFile
     const prepared = await prepareNpmProject(directory, emptyNpmContentHost, approval, preparation)
     try {
-      const thirdParty = prepared.installation.packages.some(pkg => pkg.manifest)
+      const verified = prepared.verifiedShippedBase
+      const approved =
+        verified &&
+        preparation.document &&
+        preparation.document.packages['@arcadia-eternity/data-pack-base'] === verified.version &&
+        (await matchesShippedRecipe(preparation.document)) &&
+        (await this.knowsOfficialMaterial?.(verified.digest))
+      const thirdParty = !approved && prepared.installation.packages.some(pkg => pkg.manifest)
       let bundled = false
       const installedBase = prepared.installation.packages.find(pkg => pkg.officialHost)
       if (installedBase) {
@@ -138,8 +150,8 @@ export class ServerEnvironmentRegistry {
             kind => digest(prepared.data[kind]) === digest(shipped.data[kind]),
           ),
         )
-        let trustedCode = sameCode
-        if (!bundled && this.knowsOfficialMaterial && (!sameCode || !thirdParty)) {
+        let trustedCode = approved || sameCode
+        if (!approved && !bundled && this.knowsOfficialMaterial && (!sameCode || !thirdParty)) {
           const known = await this.knowsOfficialMaterial(
             await catalogMaterialDigest(resolve(directory, installedBase.location)),
           )
@@ -299,11 +311,17 @@ export class ServerEnvironmentRegistry {
     })
   }
   list(): ServerEnvironmentDescriptor[] {
-    return this.publicEntries().map(entry => ({
-      ...this.publicDescriptor(entry),
-      matchmakingEnabled: this.publication?.get(entry.descriptor.id)?.matchmaking ?? true,
-      ...(entry.descriptor.id === this.defaultId && { isDefault: true }),
-    }))
+    return this.publicEntries().map(entry => {
+      const descriptor = this.publicDescriptor(entry)
+      const matchmakingEnabled = this.publication?.get(descriptor.id)?.matchmaking ?? true
+      const index = this.matchmakingOrder.indexOf(descriptor.environmentId ?? descriptor.id)
+      return {
+        ...descriptor,
+        matchmakingEnabled,
+        ...(matchmakingEnabled && index >= 0 && { matchmakingPriority: this.matchmakingOrder.length - index }),
+        ...(descriptor.id === this.defaultId && { isDefault: true }),
+      }
+    })
   }
   versionsForRules(id: string, rules: EnvironmentAdmissionRules) {
     const entry = this.entry(id)

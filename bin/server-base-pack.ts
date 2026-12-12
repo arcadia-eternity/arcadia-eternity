@@ -87,10 +87,13 @@ async function validateDependency(directory: string, signal?: AbortSignal) {
 
 async function validateBase(directory: string, signal?: AbortSignal) {
   const catalog = await serverOfficialEnvironments(directory)
-  await withShippedEnvironmentProject(directory, async project => {
-    for (const draft of catalog.environments)
-      await validateWorkspaceProject({ directory: project, draft, signal }, { effectPreparation: 'prebuilt-only' })
-  })
+  for (const draft of catalog.environments)
+    await withShippedEnvironmentProject(
+      directory,
+      project =>
+        validateWorkspaceProject({ directory: project, draft, signal }, { effectPreparation: 'prebuilt-only' }),
+      draft.packages,
+    )
 }
 
 export async function updateRunningServerBase(

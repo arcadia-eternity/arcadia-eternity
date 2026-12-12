@@ -32,13 +32,11 @@ const selectable = canSelectBackend()
 const desktop = ref(isDesktop)
 const defaultServer = getBackendOrigin()
 const destination = computed(() => {
-  if (route.query.returnTo === 'matchmaking') return '/matchmaking'
   if (route.query.returnTo === 'account') return '/account'
   return '/lobby'
 })
 const currentAction = computed(() => {
   if (!client.isConnected) return client.connectionError ? '重试连接' : '连接服务器'
-  if (destination.value === '/matchmaking') return '返回匹配'
   if (destination.value === '/account') return '返回账号'
   return '进入大厅'
 })

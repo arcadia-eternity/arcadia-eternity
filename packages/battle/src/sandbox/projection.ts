@@ -82,6 +82,7 @@ export const domainFields = [
   'effects',
   'damageType',
   'currentHitCount',
+  'landedHitCount',
   'hitResult',
   'multihit',
   'accuracy',

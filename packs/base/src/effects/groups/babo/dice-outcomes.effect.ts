@@ -41,7 +41,7 @@ export class DiceOutcomeEffects {
     const setTriple = markOutcome(TRIPLE)
     const firstHit = conditions.all(
       conditions.selfUsesSkill,
-      contexts.skillUse.condition((_, casts) => casts.some(cast => cast.currentHitCount === 1)),
+      contexts.skillUse.condition((_, casts) => casts.some(cast => cast.landedHitCount === 1)),
     )
 
     // Of the 216 ordered three-die rolls, 90 are pairs, 24 straights, 96 unmatched and 6 triples.

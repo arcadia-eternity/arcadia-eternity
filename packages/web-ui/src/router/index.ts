@@ -90,7 +90,6 @@ const routes: RouteRecordRaw[] = [
     name: 'Lobby',
     beforeEnter: route => {
       if (route.query.entry === 'management') return { path: '/management', query: { target: 'server' } }
-      if (route.query.startMatching === 'true') return { name: 'Matchmaking' }
       return true
     },
     component: LobbyView,
@@ -101,9 +100,7 @@ const routes: RouteRecordRaw[] = [
   },
   {
     path: '/matchmaking',
-    name: 'Matchmaking',
-    component: () => import('@/pages/MatchmakingPage.vue'),
-    meta: { title: '普通匹配', requiresServer: true },
+    redirect: { name: 'Lobby' },
   },
   {
     path: '/battle',

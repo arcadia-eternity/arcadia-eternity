@@ -118,6 +118,27 @@ describe('fixed peer environment acquisition', () => {
     )
   })
 
+  it('preserves published presets and rejects invalid or repeated preset IDs', async () => {
+    const { descriptor, materials } = await fixture()
+    const preset = {
+      format: 'arcadia.pet-preset',
+      version: 1,
+      id: 'sample:fast',
+      name: '高速',
+      species: 'sample:pet',
+      fields: { nature: 'Timid' },
+    }
+    const validate = (presets: unknown) =>
+      validatePeerMaterials(
+        { ...materials, environment: { ...materials.environment, data: { ...materials.environment.data, presets } } },
+        descriptor,
+      )
+    await expect(validate([preset])).resolves.toMatchObject({ data: { presets: [preset] } })
+    await expect(validate({})).rejects.toThrow()
+    await expect(validate([{ ...preset, fields: {} }])).rejects.toThrow()
+    await expect(validate([preset, preset])).rejects.toThrow()
+  })
+
   it('prepares published skills with the same parameter catalog used by the peer runtime', async () => {
     const { descriptor, materials } = await fixture()
     const groups = [{ id: 'power' }]

@@ -9,11 +9,20 @@ async function lobby(page: Page, name: string) {
     localStorage.setItem('gameSetting.battleRenderer', '"image"')
   }, name)
   await page.goto('/')
-  await expect(page.getByTestId('open-matchmaking-button')).toBeEnabled({ timeout: 30_000 })
+  await expect(page.getByTestId('start-matchmaking-button')).toBeEnabled({ timeout: 30_000 })
 }
-async function queue(page: Page) {
-  await page.getByTestId('open-matchmaking-button').click()
-  await expect(page).toHaveURL(/\/matchmaking$/)
+async function queue(page: Page, firstVisit: boolean) {
+  await expect(page.getByRole('heading', { name: '对战大厅' })).toBeVisible()
+  const environment = page.getByTestId('matchmaking-environment-select')
+  if (firstVisit) {
+    await expect(environment).toContainText('随机对战', { timeout: 30_000 })
+    await expect(page.getByTestId('start-matchmaking-button')).toBeEnabled({ timeout: 30_000 })
+    await expect(page.getByTestId('matchmaking-team-selector')).toHaveCount(0)
+    await environment.click()
+    await expect(page.getByRole('option').first()).toHaveText('随机对战')
+    await page.getByRole('option', { name: '默认环境', exact: true }).click()
+  }
+  await expect(environment).toContainText('默认环境')
   await expect(page.getByTestId('matchmaking-team-selector').getByTestId('team-option-0')).toBeVisible({
     timeout: 30_000,
   })
@@ -28,25 +37,24 @@ test('two fresh guests cancel, automatically match, play, reconnect, finish and 
   try {
     await Promise.all(pages.map((page, index) => lobby(page, `Player ${index}`)))
     const [a, b] = pages
-    await queue(a)
+    await queue(a, true)
     await expect(a.getByTestId('matchmaking-waiting')).toContainText('寻找对手')
-    await a.getByRole('link', { name: '返回对战大厅' }).click()
     await a.getByRole('link', { name: '队伍编辑', exact: true }).click()
     const background = a.getByTestId('background-matchmaking')
     await expect(background).toContainText('寻找对手')
     await background.getByRole('link', { name: '查看匹配' }).click()
     await expect(a.getByTestId('matchmaking-waiting')).toContainText('寻找对手')
-    await a.getByRole('link', { name: '返回对战大厅' }).click()
+    await a.getByRole('link', { name: '队伍编辑', exact: true }).click()
     await background.getByRole('button', { name: '取消匹配' }).click()
     await expect(background).toHaveCount(0)
+    await a.getByRole('button', { name: '对战大厅', exact: true }).click()
 
-    await queue(a)
+    await queue(a, false)
     await expect(a.getByTestId('matchmaking-waiting')).toContainText('寻找对手')
-    await a.getByRole('link', { name: '返回对战大厅' }).click()
     await a.getByRole('link', { name: '队伍编辑', exact: true }).click()
     await expect(a).toHaveURL(/\/team-builder$/)
     await expect(background).toContainText('寻找对手')
-    await queue(b)
+    await queue(b, true)
     for (const page of pages) {
       await expect(page).toHaveURL(/\/battle\?.*matchmaking=true/, { timeout: 45_000 })
       await expect(page.getByRole('button', { name: '战斗', exact: true })).toBeVisible({ timeout: 45_000 })
@@ -96,6 +104,7 @@ test('two fresh guests cancel, automatically match, play, reconnect, finish and 
       .toBeNull()
     for (const page of pages) {
       await page.getByRole('button', { name: '重新匹配', exact: true }).click()
+      await expect(page.getByTestId('matchmaking-environment-select')).toContainText('默认环境', { timeout: 30_000 })
       await expect(page.getByTestId('start-matchmaking-button')).toBeEnabled({ timeout: 30_000 })
       await page.getByTestId('start-matchmaking-button').click()
     }

@@ -219,6 +219,7 @@
     - effect_mark_require_non_fire_target
     - effect_mark_turn_damage
     - effect_mark_decrease_atk
+    - effect_mark_waive_opposing_free_against_burn_skill_cost
 - id: mark_dongshang
   config: *status_config_turn_3
   tags:

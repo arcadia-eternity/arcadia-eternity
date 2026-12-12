@@ -6,11 +6,12 @@ import { createHash } from 'node:crypto'
 import { createServer } from 'node:https'
 import { promisify } from 'node:util'
 import { tmpdir } from 'node:os'
-import { afterEach, describe, expect, it } from 'vitest'
+import { afterEach, beforeAll, describe, expect, it } from 'vitest'
 import { openStorage, type DurableStorage } from '@arcadia-eternity/database'
 import { ContentWorkspace } from '@arcadia-eternity/content-sdk/management-workspace'
 import { ManagedProjects } from '@arcadia-eternity/content-sdk/managed-projects'
 import { createSingleProcessApp } from '../src/runtime/app'
+import { loadServerBase } from '../src/runtime/native'
 import { createNpmFixture, shippedCatalogMembers, shippedCatalogRoot, stageShippedCatalog } from './fixtures/npm'
 import type { Binding } from '../src/runtime/management/service'
 import { workspaceRetentions } from '../../../bin/server-persistence'
@@ -18,6 +19,9 @@ import { ServerWorkshop, createWorkshopGraphCheck, parseHostRegistries } from '.
 import { createWorkshopFixture } from './fixtures/workshop'
 
 const cleanups: (() => Promise<unknown>)[] = []
+beforeAll(async () => {
+  await loadServerBase()
+}, 60_000)
 afterEach(async () => {
   for (const cleanup of cleanups.splice(0).reverse()) await cleanup()
 })
@@ -77,10 +81,10 @@ async function setup(
       },
     })
   let app = make()
-  await app.start()
   cleanups.push(async () => {
     await app.stop()
   })
+  await app.start()
   let url = `http://127.0.0.1:${app.address!.port}/api/management/v1`
   let cookie = '',
     csrf = ''

@@ -173,11 +173,11 @@ export function useBattleLogFormatter() {
         break
       }
       case BattleMessageType.SkillMiss: {
-        const data = msg.data as { user: string; skill: string; reason: string }
+        const data = msg.data as BattleMessageData[BattleMessageType.SkillMiss]
         const skillInfo = battleStore.getSkillInfo(data.skill)
         content = `${getPetName(data.user as petId)} 的 ${
           skillInfo ? getSkillName(skillInfo.baseId) : data.skill
-        } 未命中！ (${MISS_REASON_MAP[data.reason] || data.reason})`
+        } ${data.strike ? `第${data.strike}段` : ''}未命中！ (${MISS_REASON_MAP[data.reason] || data.reason})`
         break
       }
       case BattleMessageType.PetDefeated: {

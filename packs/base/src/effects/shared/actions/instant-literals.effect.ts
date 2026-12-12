@@ -11,7 +11,17 @@ import {
 
 const selfUsesSkill = conditions.all(ctx => ctx.parent instanceof UseSkillContext, conditions.selfUsesSkill)
 
+function reduceOpponentRagePerTurn(amount: number) {
+  return {
+    triggers: [EffectTrigger.TurnEnd] as const,
+    when: conditions.ownerIsActive,
+    apply: targets.opponentActive.apply(ops.reduceRage(amount)),
+  }
+}
+
 export const generatedInstantLiteralEffects = defineEffects({
+  effect_mark_reduce_opponent_rage_5_per_turn: reduceOpponentRagePerTurn(5),
+  effect_mark_reduce_opponent_rage_10_per_turn: reduceOpponentRagePerTurn(10),
   effect_emblem_guangming_heal_20_per_turn: {
     triggers: [EffectTrigger.TurnEnd],
     priority: 0,

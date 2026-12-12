@@ -733,6 +733,7 @@ test('updates workspace environments from a newer website release without contac
     return route.abort()
   })
   for (const doc of shipped.release.environments) {
+    if (doc.id === 'random-battle') continue
     const max = doc.id === shipped.release.defaultEnvironment ? 90 : 100
     doc.rules.mechanics.individualValues.max = max
   }
@@ -1157,8 +1158,8 @@ test('installs an npm environment atomically, then plays it after reload without
       async ({ id, revision }) => {
         const path = '/src/services/browserWorkshopLibrary.ts'
         const library = await import(path)
-        const current = (await library.listBrowserEnvironments()).find((row: { id: string }) => row.id === id)
-        await library.saveBrowserEnvironment({ ...current, name: '过期修改' }, {}, revision)
+        const { info, material } = await library.readBrowserInstallation(id)
+        await library.saveBrowserEnvironment({ ...info, name: '过期修改' }, material, revision)
       },
       { id: recipe.id, revision: recipe.editRevision },
     ),
@@ -1474,7 +1475,7 @@ test('scopes optional skin archives to the installed environment after reload', 
       )
       await saveBrowserEnvironment(
         { id, name: '杯赛', environmentVersion: 'base', gameplayRevision: 'rules', packages: [] },
-        { content: { species: [], marks: [], skills: [] }, assets, resources: [], skins },
+        { content: { species: [], marks: [], skills: [] }, rules: { schemaVersion: 2 }, assets, resources: [], skins },
         null,
       )
     },

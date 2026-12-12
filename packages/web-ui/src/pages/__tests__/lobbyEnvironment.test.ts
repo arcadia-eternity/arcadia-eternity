@@ -84,6 +84,7 @@ function preparedPersonalEnvironment(): PreparedPersonalEnvironment {
 let personalEnvironment: PreparedPersonalEnvironment
 
 const stubs = {
+  MatchmakingPanel: true,
   RouterLink: { template: '<a><slot /></a>' },
   ElIcon: { template: '<i><slot /></i>' },
   ElButton: {

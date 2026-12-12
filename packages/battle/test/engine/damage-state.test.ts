@@ -167,6 +167,44 @@ it('settles a skill-end heal from direct HP loss across a shield, recoil damage 
   expect(Object.isFrozen(use.damageSummary?.hits)).toBe(true)
 })
 
+it('keeps recoil and a free follow-up outside a partially missed cast', () => {
+  const { battle, a, actor, target, skill, turn } = fixture()
+  const use = new UseSkillContext(turn, a, actor, skill.target, skill)
+  use.category = Category.Physical
+  use.power = 1
+  use.multihit = 3
+  use.followUpCasts.push({ skill, freeRage: true })
+  const before = actor.currentHp
+  const events: string[] = []
+  battle.registerListener(message => {
+    if (message.type === BattleMessageType.SkillUse) events.push(`cost ${message.data.rage}`)
+    if (message.type === BattleMessageType.SkillMiss) events.push(`miss ${message.data.strike}`)
+    if (message.type === BattleMessageType.SkillUseEnd) events.push(`landed ${message.data.landedHitCount}`)
+  })
+  skill.effects.push(
+    defineNativeEffect({
+      id: 'fixture/skip-middle' as effectId,
+      triggers: [EffectTrigger.OnHit, EffectTrigger.OnMiss],
+      apply({ parent, trigger }) {
+        if (parent !== use) return
+        if (trigger === EffectTrigger.OnHit) parent.setSureMiss(1)
+        else parent.setSureHit(2)
+      },
+    }),
+    defineNativeEffect({
+      id: 'fixture/partial-reflect' as effectId,
+      triggers: [EffectTrigger.OnDamage],
+      when: ctx => ctx.parent.target === target,
+      apply: ctx => dealDamage(new DamageContext(ctx, target, actor, 3)),
+    }),
+  )
+  expect(battle.phaseManager.run(new SkillPhase(use)).success).toBe(true)
+  expect(events).toEqual(['cost 5', 'miss 2', 'landed 2', 'cost 0', 'landed 1'])
+  expect(actor.currentHp).toBe(before - 6)
+  expect(use.damageSummary?.hits).toHaveLength(2)
+  expect(use.damageSummary?.totalHpLoss).toBe(target.stat.maxHp - target.currentHp)
+})
+
 it('redirects the first damage event without retargeting the next hit of the skill', () => {
   const { battle, a, actor, target, skill, turn } = fixture()
   const use = new UseSkillContext(turn, a, actor, skill.target, skill)

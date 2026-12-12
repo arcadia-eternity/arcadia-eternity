@@ -34,6 +34,7 @@ export function buildConditionalMultipliers() {
       2,
       below(ownerPetValues.hp, ownerPetValues.maxHpTimes(0.5)),
     ),
+    effect_skill_power_2x_if_hp_lt_opponent: multiplySkillPower(2, below(ownerPetValues.hp, opponentActiveValues.hp)),
     effect_skill_power_2x_if_last: multiplySkillPower(2, afterOpponentSkill),
     effect_skill_power_2x_if_oppoent_has_yinzhiwang: multiplySkillPower(2, opponentHasMark('mark_yinzhiwang')),
     effect_skill_power_2x_if_opponent_has_mark_haipa: multiplySkillPower(2, opponentHasMark('mark_haipa')),

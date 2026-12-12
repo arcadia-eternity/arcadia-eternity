@@ -57,6 +57,24 @@ export const useMatchmakingStore = defineStore('matchmaking', () => {
     return searching.value ? '正在寻找对手…' : '正在准备匹配…'
   })
   let generation = 0
+  const preferenceKey = () => JSON.stringify(['matchmaking', client.serverUrl, client.playerId])
+  const selections = new Map<string, string>()
+  function lastEnvironment() {
+    const key = preferenceKey()
+    try {
+      return selections.get(key) ?? sessionStorage.getItem(key)
+    } catch {
+      return selections.get(key)
+    }
+  }
+  function rememberEnvironment(key: string, environmentId: string) {
+    selections.set(key, environmentId)
+    try {
+      sessionStorage.setItem(key, environmentId)
+    } catch {
+      return
+    }
+  }
 
   async function start(team: PetSchemaType[], environmentId: string, targetEnvironmentLabel = environmentId) {
     if (waiting.value || unavailable.value) return
@@ -66,8 +84,10 @@ export const useMatchmakingStore = defineStore('matchmaking', () => {
     startedAt.value = Date.now()
     environmentLabel.value = targetEnvironmentLabel
     targetEnvironmentId.value = environmentId
+    const key = preferenceKey()
     try {
       await rooms.joinMatchmaking(team, environmentId)
+      rememberEnvironment(key, environmentId)
     } catch (cause) {
       if (attempt === generation && !canceling.value) {
         error.value = matchmakingErrorMessage(cause)
@@ -146,6 +166,7 @@ export const useMatchmakingStore = defineStore('matchmaking', () => {
     startedAt,
     environmentLabel,
     environmentId: targetEnvironmentId,
+    lastEnvironment,
     start,
     cancel,
   }

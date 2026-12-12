@@ -12,7 +12,7 @@ import { captureNpmProject } from './capture'
 import { preparePresentation, type PreparedPresentation } from './resources'
 import { compileEffectModule } from './effect-artifact'
 import { readPrebuiltEffectModule } from './prebuilt-artifact'
-import { installedOfficialHost, withShippedEnvironmentProject } from './official-host'
+import { installedOfficialHost, verifiedShippedBase, withShippedEnvironmentProject } from './official-host'
 
 export interface NpmContentHost extends Omit<WorkHost<ContentIndex>, 'createContent'> {
   readonly effectModules?: SandboxEnvironment['modules']
@@ -30,6 +30,7 @@ export interface NpmPreparationOptions {
 export type PreparedNpmEnvironment = Awaited<ReturnType<typeof prepareWorkEnvironment<ContentIndex>>> & {
   readonly installation: NpmProjectInspection
   readonly sandbox: SandboxEnvironment
+  readonly verifiedShippedBase?: { digest: string; version: string }
   readonly authoring?: Awaited<ReturnType<typeof installedOfficialHost>>['authoring']
   presentationRevision: string
   presentation: PreparedPresentation[]
@@ -39,9 +40,11 @@ export type PreparedNpmEnvironment = Awaited<ReturnType<typeof prepareWorkEnviro
 }
 
 /** The default preset acquires one local package, then prepares an ordinary locked installation. */
-export function prepareShippedEnvironment(root: string) {
-  return withShippedEnvironmentProject(root, directory =>
-    prepareNpmProject(directory, emptyNpmContentHost, { policy: { profile: 'official' } }),
+export function prepareShippedEnvironment(root: string, dependencies?: Record<string, string>) {
+  return withShippedEnvironmentProject(
+    root,
+    directory => prepareNpmProject(directory, emptyNpmContentHost, { policy: { profile: 'official' } }),
+    dependencies,
   )
 }
 
@@ -76,6 +79,9 @@ export async function prepareNpmProject(
     const presentation = await preparePresentation(captured.root, selected.presentationPackages)
     return Object.freeze({
       ...(await compileInstallation(captured.root, selected.host, installation, approval.policy, preparation)),
+      ...(approval.policy.profile === 'official' && {
+        verifiedShippedBase: await verifiedShippedBase(captured.root, installation),
+      }),
       authoring: selected.authoring,
       presentation,
       presentationRevision: await digestJson(

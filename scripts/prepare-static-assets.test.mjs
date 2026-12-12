@@ -8,8 +8,10 @@ import { assetPath, officialAssetHashes, verifyAsset } from './prepare-static-as
 
 test('the static mirror includes the base pack’s linked battle interface resources', async () => {
   const { files } = await buildWebInstallation()
-  const { sha256 } = JSON.parse(files.get('official-content/release.json'))
-  const urls = [...(await officialAssetHashes(files.get('official-content/' + sha256 + '.tgz'))).keys()]
+  const release = JSON.parse(files.get('official-content/release.json'))
+  const hashes = await officialAssetHashes(files.get('official-content/' + release.sha256 + '.tgz'), release)
+  assert.deepEqual(Object.fromEntries(hashes), JSON.parse(files.get('official-content/media.json')))
+  const urls = [...hashes.keys()]
   assert.equal(new Set(urls).size, urls.length)
   for (const url of [
     'https://seer2-pet-resource.yuuinih.com/public/fight/3.swf',

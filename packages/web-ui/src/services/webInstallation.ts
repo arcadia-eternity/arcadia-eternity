@@ -18,12 +18,13 @@ import type {
 import {
   assembleInstallation,
   checkArcadiaVersion,
+  installationDigest,
+  installationPresentationDigest,
   validatePrebuiltEffectModule,
 } from '@arcadia-eternity/pack-loader/browser-install'
 import {
   buildDisplayCatalog,
   buildDisplayLocales,
-  digestJson,
   gameplayRevision,
   mapPresentationResources,
 } from '@arcadia-eternity/pack-loader/native'
@@ -162,15 +163,16 @@ async function prepare(release: Release, previous?: Installed, report?: ReportPr
       marks: data.marks.map(recordId),
     },
   }
+  const shippedHost = {
+    build: authoring.build,
+    templates: authoring.templates,
+    effectIds: authoring.effectIds,
+    base: data,
+    effectModules: [{ artifact, namespace: '', role: 'catalog' as const }],
+  }
   const assembled = await assembleInstallation(
-    {
-      build: authoring.build,
-      templates: authoring.templates,
-      effectIds: authoring.effectIds,
-      base: data,
-      effectModules: [{ artifact, namespace: '', role: 'catalog' }],
-    },
-    { packages: [entry], members: [{ name: baseName, dependencies: [] }], digest: await digestJson([entry]) },
+    shippedHost,
+    { packages: [entry], members: [{ name: baseName, dependencies: [] }], digest: await installationDigest([entry]) },
     {},
     async () => artifact,
     async (_pkg, _hash, path) => files.get(path)!,
@@ -205,14 +207,8 @@ async function prepare(release: Release, previous?: Installed, report?: ReportPr
     effectIds: authoring.effectIds,
     effectMarkRelations: authoring.effectMarkRelations ?? {},
   }
-  const presentationRevision = await digestJson([
-    {
-      projectId: 'base',
-      namespace: '',
-      manifest: presentation,
-      files: presentation.resources.filter(row => row.kind === 'file').map(row => row.sha256),
-    },
-  ])
+  const hostPackage = { ...entry, presentation, ...(displayName && { displayName }) }
+  const presentationRevision = await installationPresentationDigest([hostPackage])
   const runtimeIdentity = {
     kind: 'native-v4' as const,
     contentRevision: assembled.revision,
@@ -270,7 +266,8 @@ async function prepare(release: Release, previous?: Installed, report?: ReportPr
     skin,
     catalog,
     runtime: assembled.sandbox,
-    hostPackage: { ...entry, presentation, ...(displayName && { displayName }) },
+    hostPackage,
+    shippedHost,
     authoring: { ...authoring, build: assembled.build },
   }
 }

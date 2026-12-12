@@ -1,4 +1,6 @@
 import {
+  actions,
+  checks,
   conditions,
   contexts,
   defineEffects,
@@ -8,12 +10,27 @@ import {
   type BaseMark,
 } from '@arcadia-eternity/battle/authoring'
 import { physicalDamage } from '../../damage/damage-conditions'
-import { onSkillHit } from '../../skills/skill-events'
+import { beforeSkillHit, onSkillHit } from '../../skills/skill-events'
 import { skillCategory, skillHasTag } from '../../skills/skill-queries'
 import { markOnHit } from '../apply-mark'
-import { fieldHasMark } from '../mark-queries'
+import { activeOwnerMarks, fieldHasMark } from '../mark-queries'
 
 export function buildPassiveApplications(resolved: ReadonlyMap<string, BaseMark>) {
+  function gainCurrent(category: 'Physical' | 'Special', id: 'mark_shunliu' | 'mark_niliu') {
+    const current = activeOwnerMarks(id)
+    return {
+      ...beforeSkillHit(
+        actions.choose(
+          current.condition(checks.exists()),
+          current.apply(ops.addStacks(1)),
+          targets.ownerPet.apply(ops.addMark(resolved.get(id)!, { stack: 1 })),
+        ),
+        skillCategory(category),
+      ),
+      priority: 1,
+    }
+  }
+
   return defineEffects({
     effect_ability_add_mark_buxieanguang_on_switch: {
       triggers: [EffectTrigger.OnSwitchIn],
@@ -46,10 +63,7 @@ export function buildPassiveApplications(resolved: ReadonlyMap<string, BaseMark>
       when: conditions.all(conditions.selfUsesSkill, skillCategory('Physical')),
       apply: targets.ownerPet.apply(ops.addMark(resolved.get('mark_shabaozhili')!, { stack: 1 })),
     },
-    effect_ability_atk_skill_add_shunliu_1: onSkillHit(
-      targets.ownerPet.apply(ops.addMark(resolved.get('mark_shunliu')!, { stack: 1 })),
-      skillCategory('Physical'),
-    ),
+    effect_ability_atk_skill_add_shunliu_1: gainCurrent('Physical', 'mark_shunliu'),
     effect_ability_set_field_leibaotian_on_lead: {
       triggers: [EffectTrigger.OnBattleStart],
       priority: 0,
@@ -78,10 +92,7 @@ export function buildPassiveApplications(resolved: ReadonlyMap<string, BaseMark>
       when: conditions.all(conditions.selfUsesSkill, skillCategory('Special')),
       apply: targets.ownerPet.apply(ops.addMark(resolved.get('mark_dadizhiyou')!, { stack: 1 })),
     },
-    effect_ability_spa_skill_add_niliu_1: onSkillHit(
-      targets.ownerPet.apply(ops.addMark(resolved.get('mark_niliu')!, { stack: 1 })),
-      skillCategory('Special'),
-    ),
+    effect_ability_spa_skill_add_niliu_1: gainCurrent('Special', 'mark_niliu'),
     effect_emblem_add_mark_aideminyi: {
       triggers: [EffectTrigger.OnBattleStart],
       priority: 0,

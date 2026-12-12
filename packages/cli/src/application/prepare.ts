@@ -32,13 +32,14 @@ import { CliError, message } from '../reporting/errors'
 import { readTeam } from '../io/files'
 import type { PlayerLibraryEnvironment, RunSpec } from './types'
 
-function prepareShippedContent() {
+function prepareShippedContent(packages?: Record<string, string>) {
   return prepareShippedEnvironment(
     fileURLToPath(new URL('.', import.meta.resolve('@arcadia-eternity/data-pack-base/package.json'))),
+    packages,
   )
 }
 
-async function shippedRules(id: string) {
+async function shippedEnvironment(id: string) {
   const baseRoot = fileURLToPath(new URL('.', import.meta.resolve('@arcadia-eternity/data-pack-base/package.json')))
   const releaseRoot = resolve(fileURLToPath(new URL('.', import.meta.url)), 'official-content')
   let catalog
@@ -53,7 +54,7 @@ async function shippedRules(id: string) {
   }
   const environment = catalog.environments.find(item => item.id === id)
   if (!environment) throw new Error('OFFICIAL_DEFAULT_ENVIRONMENT_MISSING')
-  return environment.rules
+  return environment
 }
 
 export async function createLoader() {
@@ -194,9 +195,10 @@ export async function prepareContent(
       !process.env.ARCADIA_PACKS_DIR?.trim() &&
       (ref === 'builtin:base' || ref === 'builtin:workspace' || ref === 'builtin:random-battle')
     ) {
-      const content = await toCliContent(await prepareShippedContent())
-      const declaration = await shippedRules(ref === 'builtin:random-battle' ? 'random-battle' : 'builtin-server')
-      return { ...content, rules: prepareRulesForContent(declaration, content.data).rules }
+      const document = await shippedEnvironment(ref === 'builtin:random-battle' ? 'random-battle' : 'builtin-server')
+      assertEnvironmentRequirements(document.requires)
+      const content = await toCliContent(await prepareShippedContent(document.packages))
+      return { ...content, rules: prepareRulesForContent(document.rules, content.data).rules }
     }
     const loader = await createLoader()
     const loaded = await loader.load(ref, { source: 'node-fs' })

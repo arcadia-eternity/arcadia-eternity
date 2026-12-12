@@ -18,6 +18,7 @@ import { candidateSpec, isCustomRegistry, isInstallSpec, isPinnedSource, matches
 import { parseDependencySpec, parseLockedGit, pinDependencyUpdates } from '@arcadia-eternity/pack-loader/workshop'
 import {
   inspectNpmProject,
+  matchesShippedPacks,
   npmProcessEnvironment,
   resolveNpmInvocation,
   withShippedEnvironmentProject,
@@ -475,36 +476,38 @@ export class ManagedProjects {
         baseVersion = selected.version
         dependencies[baseName] = baseVersion
         if (
-          Object.keys(dependencies).every(name => name === baseName) &&
+          (Object.keys(dependencies).every(name => name === baseName) || matchesShippedPacks(dependencies)) &&
           document.sources.every(name => name === baseName)
         ) {
           await input.onProgress?.({ stage: 'preparing' })
-          return await withShippedEnvironmentProject(baseRoot!, async staged => {
-            const manifest = JSON.parse(await readFile(join(staged, 'package.json'), 'utf8'))
-            const saved = input.projectDirectory
-              ? JSON.parse(
-                  await readFile(join(input.projectDirectory, 'package.json'), 'utf8').catch(error => {
-                    if (errorCode(error) !== 'ENOENT') throw error
-                    return '{}'
-                  }),
-                )
-              : {}
-            const project = {
-              ...manifest,
-              ...saved,
-              dependencies: {
-                [baseName]: baseVersion,
-              },
-            }
-            const lock = JSON.parse(await readFile(join(staged, 'package-lock.json'), 'utf8'))
-            lock.name = project.name
-            lock.version = project.version
-            lock.packages[''] = { name: project.name, version: project.version, dependencies: project.dependencies }
-            await writeFile(join(staged, 'package.json'), JSON.stringify(project))
-            await writeFile(join(staged, 'package-lock.json'), JSON.stringify(lock))
-            signal.throwIfAborted()
-            return consume(staged, signal, document)
-          })
+          return await withShippedEnvironmentProject(
+            baseRoot!,
+            async staged => {
+              const manifest = JSON.parse(await readFile(join(staged, 'package.json'), 'utf8'))
+              const saved = input.projectDirectory
+                ? JSON.parse(
+                    await readFile(join(input.projectDirectory, 'package.json'), 'utf8').catch(error => {
+                      if (errorCode(error) !== 'ENOENT') throw error
+                      return '{}'
+                    }),
+                  )
+                : {}
+              const project = {
+                ...manifest,
+                ...saved,
+                dependencies: manifest.dependencies,
+              }
+              const lock = JSON.parse(await readFile(join(staged, 'package-lock.json'), 'utf8'))
+              lock.name = project.name
+              lock.version = project.version
+              lock.packages[''] = { name: project.name, version: project.version, dependencies: project.dependencies }
+              await writeFile(join(staged, 'package.json'), JSON.stringify(project))
+              await writeFile(join(staged, 'package-lock.json'), JSON.stringify(lock))
+              signal.throwIfAborted()
+              return consume(staged, signal, document)
+            },
+            dependencies,
+          )
         }
       }
       // Acquisition approval is separate from any runtime execution policy. This
