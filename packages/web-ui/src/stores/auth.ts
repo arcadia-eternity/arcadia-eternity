@@ -1,5 +1,6 @@
 import { defineStore } from 'pinia'
 import { toRaw } from 'vue'
+import { isDesktop, isStaticMode } from '@/utils/env'
 import type {
   AccountIdentity,
   AccountIntent,
@@ -106,7 +107,7 @@ export const useAuthStore = defineStore('auth', {
       const generation = this.serverGeneration
       const client = new ServerSessionClient(baseUrl, sessionStorage, fetch, reason => {
         if (clients.get(key) !== client || this.serverGeneration !== generation) return
-        this.session = null
+        this.session = client.session
         this.identities = []
         this.invalidationReason = reason
         window.dispatchEvent(new CustomEvent('server-session-invalidated', { detail: { reason } }))
@@ -140,6 +141,14 @@ export const useAuthStore = defineStore('auth', {
     },
     async ensureSession(profile: LocalProfile): Promise<ServerSession> {
       return this.withClient(client => client.ensure(profile))
+    },
+    /** Management can open before the lobby, or after the server forgot its in-memory seats. */
+    async restoreAccountProof(endpoint: string, rejected?: string): Promise<string | undefined> {
+      if (this.serverUrl !== endpoint || isStaticMode) return
+      if (this.isAccount && this.session?.token !== rejected) return this.session?.token
+      if (this.session?.principal.kind === 'guest' || (isDesktop && !this.hasSelectedServer && !this.isAccount)) return
+      await this.withClient(client => client.refresh())
+      if (this.serverUrl === endpoint && this.isAccount) return this.session?.token
     },
     async refreshAccountContext(): Promise<void> {
       await this.withClient(

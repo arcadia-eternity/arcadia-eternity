@@ -77,6 +77,41 @@ function stubClient(serverId: string, handler?: Handler) {
 }
 
 describe('management console target isolation', () => {
+  it('retries session discovery on the next poll after a deployment outage without requiring login', async () => {
+    const a = stubClient('reboot', async (_method, path) =>
+      path === '/session' ? { principalId: 'owner', csrfToken: 'new' } : rows('reboot', path),
+    )
+    a.request.mockRejectedValueOnce(new ManagementError('HTTP_503', 'restarting', 503))
+    const state = useManagementConsole()
+    state.setClient(a.client)
+    expect(await state.restoreSession()).toBe(false)
+    expect(state.loginRequired.value).toBe(false)
+    expect(state.capabilities.value).toBeUndefined()
+    await state.refresh()
+    expect(a.request.mock.calls.slice(0, 2)).toEqual([
+      ['GET', '/session'],
+      ['GET', '/session'],
+    ])
+    expect(a.setCsrfToken).toHaveBeenCalledWith('new')
+    expect(state.isAdministrator.value).toBe(true)
+  })
+
+  it('does not exchange a recovered account after changing the console target', async () => {
+    const proof = deferred<string>()
+    const read = vi.fn(() => proof.promise)
+    const state = useManagementConsole('server', read)
+    const a = stubClient('old', async () => {
+      throw new ManagementError('MANAGEMENT_UNAUTHENTICATED', 'login', 401)
+    })
+    state.setClient(a.client)
+    const pending = state.restoreSession()
+    await vi.waitFor(() => expect(read).toHaveBeenCalledOnce())
+    state.setClient(stubClient('new').client)
+    proof.resolve('old-proof')
+    expect(await pending).toBe(false)
+    expect(a.request).toHaveBeenCalledTimes(2)
+  })
+
   it('keeps the loaded console mounted while renewing the same session', async () => {
     let expired = false
     const renewal = deferred()

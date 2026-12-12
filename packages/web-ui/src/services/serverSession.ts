@@ -265,14 +265,44 @@ export class ServerSessionClient {
     return task
   }
 
-  private async restore(epoch: number): Promise<ServerSession | null> {
-    const assertCurrent = () => {
-      if (epoch !== this.identityEpoch) throw new Error('会话操作已取消')
-    }
-    // Network failures propagate without discarding any existing identity.
+  private assertCurrent(epoch: number): void {
+    if (epoch !== this.identityEpoch) throw new Error('会话操作已取消')
+  }
+
+  private async fetchInfo(epoch: number): Promise<ServerInfo> {
     const info = await this.call<ServerInfo>('/server-info')
-    assertCurrent()
+    this.assertCurrent(epoch)
     if (info.protocolVersion !== PROTOCOL_VERSION) throw new Error('服务器协议版本不兼容')
+    return info
+  }
+
+  /** Discovery and the credential exchange can straddle a restart. Never replay the exchange. */
+  private async confirmBoot(session: ServerSession, epoch: number): Promise<void> {
+    if (!this.info || session.serverId !== this.info.serverId) throw new Error('服务器返回了不匹配的会话')
+    if (session.bootId === this.info.bootId) return
+    const info = await this.fetchInfo(epoch)
+    if (session.serverId !== info.serverId || session.bootId !== info.bootId)
+      throw new Error('服务器返回了不匹配的会话')
+    this.info = info
+  }
+
+  private async saveRestored(session: ServerSession, epoch: number): Promise<ServerSession> {
+    await this.confirmBoot(session, epoch)
+    this.assertCurrent(epoch)
+    const previous = this.session
+    // Replace the credential before notifying room listeners. A failed restore must leave it retryable.
+    this.save(session)
+    if (previous && previous.bootId !== session.bootId) {
+      this.onInvalidated('服务器已重启，账号已恢复，原房间已失效')
+    } else if (previous && previous.seatId !== session.seatId) {
+      this.onInvalidated('账号已恢复，请重新加入房间')
+    }
+    return session
+  }
+
+  private async restore(epoch: number): Promise<ServerSession | null> {
+    const info = await this.fetchInfo(epoch)
+    this.assertCurrent(epoch)
     if (this.info && this.info.serverId !== info.serverId) this.invalidate('服务器身份已更换，原房间已失效')
     this.info = info
     if (!this.session) {
@@ -286,39 +316,39 @@ export class ServerSessionClient {
     if (this.session?.bootId !== info.bootId && this.session && this.session.principal.kind !== 'account') {
       this.invalidate('服务器已重启，原房间已失效，请重新创建或加入房间')
     }
-    if (this.browserLogin && this.session?.principal.kind !== 'guest') {
-      const previous = this.session
-      const { session } = await this.call<{ session: ServerSession | null }>('/auth/browser-session', {
-        method: 'POST',
-        headers: previous ? { Authorization: `Bearer ${previous.token}` } : undefined,
-        body: '{}',
-      })
-      assertCurrent()
-      if (session === null) {
-        if (previous) this.invalidate('账号登录已过期，请重新登录')
-        return null
-      }
-      if (session?.principal?.kind !== 'account') throw new Error('服务器未返回账号会话')
-      if (previous && previous.seatId !== session.seatId) this.invalidate('账号已恢复，请重新加入房间')
-      return this.save(session)
-    }
-    if (this.session) {
+    if (this.session && (!this.browserLogin || this.session.principal.kind === 'guest')) {
       try {
         const resumed = await this.call<ServerSession>('/session', {
           headers: { Authorization: `Bearer ${this.session.token}` },
         })
-        assertCurrent()
-        if (this.session && this.session.bootId !== resumed.bootId) {
-          this.invalidate('服务器已重启，账号已恢复，原房间已失效')
-        }
-        return this.save(resumed)
+        this.assertCurrent(epoch)
+        return this.saveRestored(resumed, epoch)
       } catch (error) {
-        assertCurrent()
+        this.assertCurrent(epoch)
         if (!(error instanceof SessionRequestError) || ![401, 403, 410].includes(error.status)) throw error
+        // A proxy denial or maintenance page is not evidence that the player logged out.
+        if (
+          this.session?.principal.kind === 'account' &&
+          !['INVALID_SESSION', 'SESSION_EXPIRED', 'ACCOUNT_DEACTIVATED'].includes(error.code ?? '')
+        )
+          throw error
         this.invalidate('原会话已失效，无法继续原席位，请重新创建或加入房间')
       }
     }
-    return null
+    if (!this.browserLogin) return null
+    const previous = this.session
+    const { session } = await this.call<{ session: ServerSession | null }>('/auth/browser-session', {
+      method: 'POST',
+      headers: previous ? { Authorization: `Bearer ${previous.token}` } : undefined,
+      body: '{}',
+    })
+    this.assertCurrent(epoch)
+    if (session === null) {
+      if (previous) this.invalidate('账号登录已过期，请重新登录')
+      return null
+    }
+    if (session?.principal?.kind !== 'account') throw new Error('服务器未返回账号会话')
+    return this.saveRestored(session, epoch)
   }
 
   private async resumeOrCreate(profile: LocalProfile, epoch: number): Promise<ServerSession> {
@@ -349,17 +379,9 @@ export class ServerSessionClient {
 
   private async adoptAccountSession(next: ServerSession): Promise<ServerSession> {
     if (next.principal.kind !== 'account') throw new Error('服务器未返回账号会话')
-    if (!this.info || next.serverId !== this.info.serverId) {
-      throw new Error('服务器返回了不匹配的账号会话')
-    }
-    if (next.bootId !== this.info.bootId) {
-      // A restart can happen after the last pre-flight refresh but before the one-time proof is
-      // exchanged. Refresh once before rejecting the just-issued account credential.
-      const { info } = await this.refresh()
-      if (next.serverId !== info.serverId || next.bootId !== info.bootId) {
-        throw new Error('服务器返回了不匹配的账号会话')
-      }
-    }
+    const epoch = this.identityEpoch
+    await this.confirmBoot(next, epoch)
+    this.assertCurrent(epoch)
     this.identityEpoch += 1
     const previous = this.session
     if (previous) {
@@ -488,10 +510,34 @@ export class ServerSessionClient {
   }
 
   async listIdentities(): Promise<AccountIdentity[]> {
-    const response = await this.call<AccountIdentityListResponse>('/account/identities', {
-      headers: this.accountHeaders(),
-    })
-    return response.identities
+    const previous = this.session
+    const read = async () => {
+      const response = await this.call<AccountIdentityListResponse>('/account/identities', {
+        headers: this.accountHeaders(),
+      })
+      return response.identities
+    }
+    try {
+      return await read()
+    } catch (error) {
+      // A restart after recovery can empty the in-memory registry before the account page reads its identities.
+      if (
+        !(error instanceof SessionRequestError) ||
+        error.status !== 401 ||
+        error.code !== 'INVALID_SESSION' ||
+        previous?.principal.kind !== 'account' ||
+        this.session !== previous
+      )
+        throw error
+      const { session } = await this.refresh()
+      if (
+        session?.principal.kind !== 'account' ||
+        session.serverId !== previous.serverId ||
+        session.principal.accountId !== previous.principal.accountId
+      )
+        throw error
+      return read()
+    }
   }
 
   async unlinkIdentity(identity: AccountIdentity): Promise<void> {

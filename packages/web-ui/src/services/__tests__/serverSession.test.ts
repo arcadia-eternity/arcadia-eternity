@@ -179,6 +179,67 @@ describe('server session identity boundaries', () => {
     }
   })
 
+  it.each(['browser', 'bearer'])(
+    'confirms a restart between discovery and %s recovery before replacing the seat',
+    async mode => {
+      const origin = 'https://game.example'
+      const base = origin + '/api/v1'
+      const browser = mode === 'browser'
+      const first = browser ? { ...info, browserLoginOrigin: origin } : info
+      const old = makeSession('old', { principal: { kind: 'account', accountId: 'a1' } })
+      const next = { ...old, bootId: 'boot-2', seatId: 'new', sessionId: 'new-session' }
+      const recovered = (session: ServerSession) => json(browser ? { session } : session)
+      const store = storage()
+      const invalidated = vi.fn()
+      const request = requester()
+        .mockResolvedValueOnce(json(first))
+        .mockResolvedValueOnce(recovered(old))
+        .mockResolvedValueOnce(json(first))
+        .mockResolvedValueOnce(recovered(next))
+        .mockResolvedValueOnce(json({ ...first, bootId: next.bootId }))
+      vi.stubGlobal('location', new URL(origin))
+      try {
+        const client = new ServerSessionClient(base, store, request, invalidated)
+        await client.ensure(profile)
+        await expect(client.ensure(profile)).resolves.toEqual(next)
+        expect(client.info?.bootId).toBe(next.bootId)
+        expect(invalidated).toHaveBeenCalledOnce()
+        expect(request.mock.calls.slice(2).map(([url]) => url)).toEqual([
+          base + '/server-info',
+          base + (browser ? '/auth/browser-session' : '/session'),
+          base + '/server-info',
+        ])
+        expect(request.mock.calls[3][1]?.headers).toMatchObject({ Authorization: 'Bearer ' + old.token })
+        expect(JSON.parse(store.getItem('server-session:' + encodeURIComponent(base) + ':server-a')!)).toEqual(next)
+      } finally {
+        vi.unstubAllGlobals()
+      }
+    },
+  )
+
+  it('keeps the saved account if the new boot cannot be confirmed, including across a page reload', async () => {
+    const base = 'https://game.example/api/v1'
+    const old = makeSession('old', { principal: { kind: 'account', accountId: 'a1' } })
+    const next = { ...old, bootId: 'boot-2', seatId: 'new' }
+    const store = storage()
+    const invalidated = vi.fn()
+    const request = requester()
+      .mockResolvedValueOnce(json(info))
+      .mockResolvedValueOnce(json(old))
+      .mockResolvedValueOnce(json(info))
+      .mockResolvedValueOnce(json(next))
+      .mockResolvedValueOnce(json({}, 503))
+      .mockResolvedValueOnce(json({ ...info, bootId: next.bootId }))
+      .mockResolvedValueOnce(json(next))
+    const client = new ServerSessionClient(base, store, request, invalidated)
+    await client.ensure(profile)
+    await expect(client.refresh()).rejects.toMatchObject({ status: 503 })
+    expect(client.session).toEqual(old)
+    expect(invalidated).not.toHaveBeenCalled()
+    await expect(new ServerSessionClient(base, store, request).ensure(profile)).resolves.toEqual(next)
+    expect(request.mock.calls.at(-1)?.[1]?.headers).toMatchObject({ Authorization: 'Bearer ' + old.token })
+  })
+
   it('invalidates rooms on boot change before acquiring an unrelated guest seat', async () => {
     const request = requester()
       .mockResolvedValueOnce(json(info))
@@ -225,6 +286,68 @@ describe('server session identity boundaries', () => {
     await expect(client.ensure(profile)).rejects.toThrow('503')
     expect(client.session).toEqual(account)
     expect(invalidated).not.toHaveBeenCalled()
+  })
+
+  it('preserves a saved account on a proxy denial but honors an explicit invalid session', async () => {
+    const account = makeSession('old', { principal: { kind: 'account', accountId: 'a1' } })
+    const request = requester()
+      .mockResolvedValueOnce(json(info))
+      .mockResolvedValueOnce(json(account))
+      .mockResolvedValueOnce(json(info))
+      .mockResolvedValueOnce(new Response('Forbidden', { status: 403 }))
+      .mockResolvedValueOnce(json(info))
+      .mockResolvedValueOnce(json({ code: 'INVALID_SESSION' }, 401))
+    const client = new ServerSessionClient('https://game.example/api/v1', storage(), request)
+    await client.ensure(profile)
+    await expect(client.ensure(profile)).rejects.toMatchObject({ status: 403 })
+    expect(client.session).toEqual(account)
+    expect((await client.refresh()).session).toBeNull()
+    expect(client.session).toBeNull()
+  })
+
+  it('checks the browser login before replacing an expired guest with another guest', async () => {
+    const origin = 'https://game.example'
+    const browserInfo = { ...info, browserLoginOrigin: origin }
+    const account = makeSession('account', { principal: { kind: 'account', accountId: 'a1' } })
+    const request = requester()
+      .mockResolvedValueOnce(json(browserInfo))
+      .mockResolvedValueOnce(json({ session: null }))
+      .mockResolvedValueOnce(json(makeSession('guest')))
+      .mockResolvedValueOnce(json(browserInfo))
+      .mockResolvedValueOnce(json({ code: 'INVALID_SESSION' }, 401))
+      .mockResolvedValueOnce(json({ session: account }))
+    vi.stubGlobal('location', new URL(origin))
+    try {
+      const client = new ServerSessionClient(origin + '/api/v1', storage(), request)
+      await client.ensure(profile)
+      await expect(client.ensure(profile)).resolves.toEqual(account)
+      expect(request.mock.calls.at(-1)?.[0]).toBe(origin + '/api/v1/auth/browser-session')
+    } finally {
+      vi.unstubAllGlobals()
+    }
+  })
+
+  it('recovers once if the server restarts just before the identity list is read', async () => {
+    const old = makeSession('old', { principal: { kind: 'account', accountId: 'a1' } })
+    const next = { ...old, bootId: 'boot-2', seatId: 'new' }
+    const identities = [{ providerId: 'github', issuer: 'https://github.com', subject: '123' }]
+    const request = requester()
+      .mockResolvedValueOnce(json(info))
+      .mockResolvedValueOnce(json(old))
+      .mockResolvedValueOnce(json({ code: 'INVALID_SESSION' }, 401))
+      .mockResolvedValueOnce(json({ ...info, bootId: next.bootId }))
+      .mockResolvedValueOnce(json(next))
+      .mockResolvedValueOnce(json({ identities }))
+    const client = new ServerSessionClient('https://game.example/api/v1', storage(), request)
+    await client.ensure(profile)
+    expect(await client.listIdentities()).toEqual(identities)
+    expect(client.session).toEqual(next)
+    expect(request.mock.calls.slice(2).map(([url]) => String(url).split('/v1').at(-1))).toEqual([
+      '/account/identities',
+      '/server-info',
+      '/session',
+      '/account/identities',
+    ])
   })
 
   it('requires confirmed server revocation before forgetting a credential', async () => {

@@ -535,13 +535,13 @@ import { getBackendOrigin } from '@/bootstrap/deployment'
 const managementAuth = useAuthStore()
 const managementAccess = useManagementAccessStore()
 function checkManagementAccess() {
-  const endpoint = getBackendOrigin()
-  void managementAccess.check(
-    endpoint,
-    managementAuth.isAccount && managementAuth.serverUrl === endpoint ? managementAuth.session?.token : undefined,
-  )
+  void managementAccess.check(getBackendOrigin(), managementAuth)
 }
-watch(() => [managementAuth.session?.token, managementAuth.serverUrl], checkManagementAccess, { immediate: true })
+watch(
+  [() => managementAuth.session?.token, () => managementAuth.session?.bootId, () => managementAuth.serverUrl],
+  checkManagementAccess,
+  { immediate: true },
+)
 onMounted(() => window.addEventListener('management-session-changed', checkManagementAccess))
 onUnmounted(() => window.removeEventListener('management-session-changed', checkManagementAccess))
 const router = useRouter()
