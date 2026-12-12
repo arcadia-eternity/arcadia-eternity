@@ -23,7 +23,11 @@ import {
   readOfficialEnvironments,
 } from '../../../content-dev/src/content-workspace.ts'
 import { buildEffects } from '@arcadia-eternity/content-sdk/build'
-import { parseNpmPackOutput, withShippedCatalogArchive } from '@arcadia-eternity/pack-loader/node'
+import {
+  parseNpmPackOutput,
+  withShippedCatalogArchive,
+  withShippedEnvironmentProject,
+} from '@arcadia-eternity/pack-loader/node'
 import { locateDesktopSqliteBinary } from '../../../../scripts/desktop-sqlite-native.mjs'
 
 const exec = promisify(execFile)
@@ -97,6 +101,7 @@ test(
         builtin = await openBuiltinEnvironment({
           workspace,
           library,
+          withShippedEnvironmentProject,
           validate: validateWorkspaceProject,
           catalog: await readOfficialEnvironments(
             dirname(runtimeRequire.resolve('@arcadia-eternity/data-pack-base/package.json')),
@@ -375,6 +380,7 @@ test(
         builtin = await openBuiltinEnvironment({
           workspace,
           library,
+          withShippedEnvironmentProject,
           validate: validateWorkspaceProject,
           catalog: await readOfficialEnvironments(
             dirname(runtimeRequire.resolve('@arcadia-eternity/data-pack-base/package.json')),

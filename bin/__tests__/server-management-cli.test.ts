@@ -765,7 +765,7 @@ async function officialReleaseFixture() {
   const root = await mkdtemp(join(tmpdir(), 'arcadia-server-pack-update-'))
   directories.push(root)
   const name = '@arcadia-eternity/data-pack-base'
-  const version = '90.0.0'
+  const version = '6.9999.0'
   const url = 'https://registry.npmjs.org/' + name + '/-/data-pack-base-' + version + '.tgz'
   const source = join(root, 'source')
   await withShippedEnvironmentProject(resolve('packs/base'), project =>
@@ -780,7 +780,7 @@ async function officialReleaseFixture() {
   for (const suffix of ['default', 'training-120', 'random-battle']) {
     const recipe = JSON.parse(await readFile(resolve('packs/environment-' + suffix, 'package.json'), 'utf8'))
     recipe.version = version
-    recipe.dependencies = { [name]: version }
+    recipe.dependencies = { [name]: version, ...recipe.arcadiaShippedDependencies }
     if (suffix === 'training-120') recipe.arcadiaEnvironment.name = '120 联动发行测试'
     recipes['https://registry.npmjs.org/' + encodeURIComponent(recipe.name) + '/' + version] = recipe
   }

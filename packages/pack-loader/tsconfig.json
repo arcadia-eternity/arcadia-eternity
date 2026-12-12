@@ -21,6 +21,7 @@
   },
   "include": [
     "./src/**/*",
+    "./src/npm/shipped/lock.json",
     "./native.ts",
     "./browser-install.ts",
     "./node.ts",

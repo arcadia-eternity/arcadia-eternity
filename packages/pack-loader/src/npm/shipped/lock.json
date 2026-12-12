@@ -1,0 +1,29 @@
+{
+  "recipe": "3b960a69964fffcff9c9e773e20b6046e80b61413759dfac2fce76a96300c576",
+  "packages": [
+    {
+      "name": "@arcadia-eternity/golden-zodiac-community",
+      "namespace": "golden-zodiac-community",
+      "version": "0.1.3",
+      "commit": "4cf435deb9185cd135397b684fea3910a7e6e023",
+      "resolved": "https://github.com/arcadia-eternity/golden-zodiac-community-pack/releases/download/v0.1.3/arcadia-eternity-golden-zodiac-community-0.1.3.tgz",
+      "integrity": "sha512-iPsl5+I/wQjWZ8K2zP1Xl1GW1UKGxQQSVwDtKYGoV7apAGCM/1g+MXWoRSg6YpU5Fc0d5FLLsOctgf1yiWSb4A=="
+    },
+    {
+      "name": "@arcadia-eternity/seven-purgatories-community",
+      "namespace": "seven-purgatories-community",
+      "version": "0.1.3",
+      "commit": "1e357da7de7d17fcf336d91f61ba9614293b9e9e",
+      "resolved": "https://github.com/arcadia-eternity/seven-purgatories-community-pack/releases/download/v0.1.3/arcadia-eternity-seven-purgatories-community-0.1.3.tgz",
+      "integrity": "sha512-vyzr4W3Xrs8o4N67aqoPVAFCd9R9KXTlhmoO7IREOXIjMXIKt0wZLyzjmx6uvm8ozeUVnooJaRXZjDhfQ2p6eg=="
+    },
+    {
+      "name": "@arcadia-eternity/celestial-guardians-community",
+      "namespace": "celestial-guardians-community",
+      "version": "0.1.4",
+      "commit": "4485534a35d2388afd42aa66f8040f2a0853cff1",
+      "resolved": "https://github.com/arcadia-eternity/celestial-guardians-community-pack/releases/download/v0.1.4/arcadia-eternity-celestial-guardians-community-0.1.4.tgz",
+      "integrity": "sha512-WXQTgVSO+2oGVleeQJmVoWYJXwLtBGf2sbPA0oasZzD6R87dAvn8nnknkFyE0JUJ9842+rywYwnHNXWuBK5fLA=="
+    }
+  ]
+}
