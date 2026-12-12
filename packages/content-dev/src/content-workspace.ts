@@ -14,10 +14,11 @@ export {
 import { randomUUID } from 'node:crypto'
 import { isDeepStrictEqual } from 'node:util'
 import { lstat, mkdir, readFile, readdir, realpath, rename, rm, writeFile } from 'node:fs/promises'
-import { join, resolve } from 'node:path'
+import { basename, join, resolve } from 'node:path'
 import writeFileAtomic from 'write-file-atomic'
 import semver from 'semver'
 import { catalogMaterialDigest, inspectNpmProject } from '@arcadia-eternity/pack-loader/node'
+import { pinDependencyUpdates, ruleChanges } from '@arcadia-eternity/pack-loader/workshop'
 import {
   normalizeEnvironmentDocument,
   EnvironmentDocumentV2Schema,
@@ -94,6 +95,11 @@ type EnvironmentContentCatalog = z.infer<typeof contentCatalogSchema>
 export type PreparedRuleComposition = z.infer<typeof compositionSchema>
 
 export interface EnvironmentInstallation {
+  updatePreview?: {
+    token: string
+    changes: { name: string; before?: string; after?: string }[]
+    rules?: ReturnType<typeof ruleChanges>
+  }
   format: 'arcadia.environment-installation/1'
   installationId: string
   workspaceId: string
@@ -121,7 +127,10 @@ export interface UnavailableInstallation {
   reason: string
 }
 export interface PrepareEnvironmentInput {
-  environmentPackage?: { name: string; version: string }
+  releaseUpdate?:
+    { preview: true; registration?: Parameters<typeof registerExternalEnvironment>[1] } | { token: string }
+  dependencyUpdate?: { versions: Record<string, string> } | { token: string }
+  environmentPackage?: { name: string; version: string; spec?: string }
   onProgress?: (progress: { stage: string; completed?: number; total?: number }) => void | Promise<void>
   environmentId: string
   expectedRevision: string | null
@@ -412,6 +421,23 @@ class ContentWorkspaceImplementation implements OwnedContentWorkspace {
   #controller = new AbortController()
   #options: ContentWorkspaceOptions
   #leases = new Map<string, { installationId: string; owner: string }>()
+  #updates = new Map<
+    string,
+    {
+      directory: string
+      id: string
+      previous: string
+      lock: string
+      contentRevision: string
+      draftRevision: string
+      timer: NodeJS.Timeout
+      release?: {
+        document: EnvironmentDocument
+        pkg: { name: string; version: string }
+        registration?: Parameters<typeof registerExternalEnvironment>[1]
+      }
+    }
+  >()
   #snapshotGeneration = 0
   #snapshotFingerprint?: string
   constructor(root: string, options: ContentWorkspaceOptions = {}) {
@@ -674,8 +700,7 @@ class ContentWorkspaceImplementation implements OwnedContentWorkspace {
       await rm(this.#directory(input.environmentId), { recursive: true })
     }, true)
   }
-  async #installation(id: string): Promise<EnvironmentInstallation> {
-    const directory = this.#directory(id)
+  async #installation(id: string, directory = this.#directory(id)): Promise<EnvironmentInstallation> {
     const lock = await readJson(join(directory, 'package-lock.json'), 16 * 1024 * 1024)
     await lstat(join(directory, 'node_modules'))
     const metadata = await readJson(join(directory, '.arcadia-prepared.json'))
@@ -741,25 +766,73 @@ class ContentWorkspaceImplementation implements OwnedContentWorkspace {
     return results
   }
   prepareEnvironment(input: PrepareEnvironmentInput, preparer: StaticPreparer) {
-    return this.#exclusive(async () => {
-      const draft = await this.#draft(input.environmentId).catch(error => {
-        if (errorCode(error) !== 'ENOENT') throw error
-        return undefined
-      })
-      if ((draft?.revision ?? null) !== input.expectedRevision) throw contentError('REVISION_CONFLICT')
-      const document = normalizeEnvironmentDocument(input.document ?? draft?.document)
-      if (document.id !== input.environmentId) throw contentError('ENVIRONMENT_ID_MISMATCH')
-      if (!input.environmentPackage && (await isExternalEnvironment(this.root, document.id)))
-        throw contentError('ENVIRONMENT_READ_ONLY')
-      assertBaseRetained(draft?.document, document)
-      const source =
-        input.projectDirectory ??
-        input.directory ??
-        input.seedDirectory ??
-        (await this.#options.resolveProject?.(input.environmentId)) ??
-        this.#directory(input.environmentId)
-      return this.#install(document, source, preparer, input)
-    }, true)
+    const update = input.dependencyUpdate ?? input.releaseUpdate
+    return this.#exclusive(
+      async () => {
+        const draft = await this.#draft(input.environmentId).catch(error => {
+          if (errorCode(error) !== 'ENOENT') throw error
+          return undefined
+        })
+        if ((draft?.revision ?? null) !== input.expectedRevision) throw contentError('REVISION_CONFLICT')
+        const document = normalizeEnvironmentDocument(input.document ?? draft?.document)
+        if (document.id !== input.environmentId) throw contentError('ENVIRONMENT_ID_MISMATCH')
+        if (!input.environmentPackage && (await isExternalEnvironment(this.root, document.id)))
+          throw contentError('ENVIRONMENT_READ_ONLY')
+        assertBaseRetained(draft?.document, document)
+        if (update) {
+          if (!draft || (input.releaseUpdate && input.dependencyUpdate)) throw contentError('REVISION_CONFLICT')
+          if (input.releaseUpdate) {
+            const manifest = await readJson(join(this.#directory(document.id), 'package.json'))
+            if (
+              !input.environmentPackage ||
+              manifest.name !== input.environmentPackage.name ||
+              !(await isExternalEnvironment(this.root, document.id)) ||
+              typeof manifest.version !== 'string' ||
+              !semver.gt(input.environmentPackage.version, manifest.version)
+            )
+              throw contentError('REVISION_CONFLICT')
+          } else if (input.environmentPackage || !isDeepStrictEqual(draft.document, document))
+            throw contentError('REVISION_CONFLICT')
+          if ('token' in update) {
+            const plan = this.#updates.get(update.token)
+            if (!plan || plan.id !== document.id || !isDeepStrictEqual(plan.release?.pkg, input.environmentPackage))
+              throw contentError('UPDATE_PREVIEW_EXPIRED')
+            const previous = await readFile(join(this.#directory(document.id), 'package-lock.json'))
+            if (draft.revision !== plan.draftRevision || sha256Hex(previous) !== plan.previous)
+              throw contentError('REVISION_CONFLICT')
+            try {
+              return await this.#install(plan.release?.document ?? document, plan.directory, preparer, {
+                ...input,
+                dependencyUpdate: undefined,
+                releaseUpdate: undefined,
+                expectedLock: plan.lock,
+                expectedContent: plan.contentRevision,
+                registration: plan.release?.registration,
+                seedDirectory: plan.directory,
+              })
+            } finally {
+              await this.#discardUpdate(update.token)
+            }
+          }
+          if ('versions' in update) pinDependencyUpdates(document.packages, update.versions)
+        }
+        const source =
+          input.projectDirectory ??
+          input.directory ??
+          input.seedDirectory ??
+          (await this.#options.resolveProject?.(input.environmentId)) ??
+          this.#directory(input.environmentId)
+        return this.#install(document, source, preparer, input)
+      },
+      !update || 'token' in update,
+    )
+  }
+  async #discardUpdate(token: string) {
+    const plan = this.#updates.get(token)
+    if (!plan) return
+    this.#updates.delete(token)
+    clearTimeout(plan.timer)
+    await rm(plan.directory, { recursive: true, force: true })
   }
   async #install(
     document: EnvironmentDocument,
@@ -767,8 +840,17 @@ class ContentWorkspaceImplementation implements OwnedContentWorkspace {
     preparer: StaticPreparer,
     input: Pick<
       PrepareEnvironmentInput,
-      'signal' | 'beforeCommit' | 'onProgress' | 'seedDirectory' | 'environmentPackage'
+      | 'signal'
+      | 'beforeCommit'
+      | 'onProgress'
+      | 'seedDirectory'
+      | 'environmentPackage'
+      | 'dependencyUpdate'
+      | 'releaseUpdate'
     > & {
+      registration?: Parameters<typeof registerExternalEnvironment>[1]
+      expectedLock?: string
+      expectedContent?: string
       importId?: string
       expectedRevision?: string | null
       importing?: boolean
@@ -781,7 +863,7 @@ class ContentWorkspaceImplementation implements OwnedContentWorkspace {
     const previous = join(this.root, 'staging', `replaced-${document.id}`)
     await mkdir(staging)
     let moved = false
-    let journaled = false
+    let retainStaging = false
     try {
       await input.onProgress?.({ stage: 'preparing' })
       const limits = { ...this.#options, signal }
@@ -805,6 +887,7 @@ class ContentWorkspaceImplementation implements OwnedContentWorkspace {
       if (input.environmentPackage) {
         environmentManifest.name = input.environmentPackage.name
         environmentManifest.version = input.environmentPackage.version
+        if (input.environmentPackage.spec) environmentManifest.arcadiaEnvironmentSource = input.environmentPackage.spec
       }
       // package.json keeps declarations, while npm locked the host-staged base archive.
       await writeFile(join(staging, 'package.json'), json({ ...environmentManifest, dependencies }))
@@ -814,11 +897,14 @@ class ContentWorkspaceImplementation implements OwnedContentWorkspace {
         throw contentError('ENVIRONMENT_INSTALLATION_INVALID')
       lock.packages[''].dependencies = dependencies
       await writeFile(lockFile, json(lock))
+      if (input.expectedLock && sha256Hex(json(lock)) !== input.expectedLock) throw contentError('REVISION_CONFLICT')
       const result = await checkedPreparation(
         await preparer({ directory: staging, draft: document, signal }),
         document,
         staging,
       )
+      if (input.expectedContent && result.contentRevision !== input.expectedContent)
+        throw contentError('REVISION_CONFLICT')
       const text = await readFile(join(staging, 'package.json'), 'utf8')
       await writeFile(
         join(staging, '.arcadia-prepared.json'),
@@ -853,9 +939,78 @@ class ContentWorkspaceImplementation implements OwnedContentWorkspace {
           }),
           { flag: 'wx' },
         )
-        journaled = true
+        retainStaging = true
       }
       await input.beforeCommit?.()
+      signal.throwIfAborted()
+      if (
+        (input.dependencyUpdate && 'versions' in input.dependencyUpdate) ||
+        (input.releaseUpdate && 'preview' in input.releaseUpdate)
+      ) {
+        const previous = await readFile(join(target, 'package-lock.json'))
+        const oldPins = JSON.parse(previous.toString()).packages
+        const pins = lock.packages
+        const selected =
+          input.dependencyUpdate && 'versions' in input.dependencyUpdate ? input.dependencyUpdate.versions : {}
+        for (const [name, version] of Object.entries(selected)) {
+          const location = 'node_modules/' + name
+          const pin = pins[location]
+          if (
+            !isRecord(pin) ||
+            pin.version !== version ||
+            !semver.valid(oldPins[location]?.version) ||
+            !semver.gt(version, oldPins[location].version)
+          )
+            throw contentError('REVISION_CONFLICT')
+        }
+        if (input.dependencyUpdate)
+          for (const name of [...Object.keys(document.packages), ...document.sources]) {
+            if (Object.hasOwn(selected, name)) continue
+            const location = 'node_modules/' + name
+            const pin = pins[location]
+            const old = oldPins[location]
+            if (
+              !isRecord(pin) ||
+              !old ||
+              pin.version !== old.version ||
+              (old.integrity && pin.integrity !== old.integrity) ||
+              (old.resolved?.startsWith('git+') && old.resolved !== pin.resolved)
+            )
+              throw contentError('REVISION_CONFLICT')
+          }
+        const release =
+          input.releaseUpdate && 'preview' in input.releaseUpdate && input.environmentPackage
+            ? { document, pkg: input.environmentPackage, registration: input.releaseUpdate.registration }
+            : undefined
+        const rules = release ? ruleChanges((await this.#draft(document.id)).document.rules, document.rules) : undefined
+        const changes = [...new Set([...Object.keys(oldPins), ...Object.keys(pins)])].flatMap(location => {
+          const before = oldPins[location]?.version
+          const pin = pins[location]
+          const after = isRecord(pin) && typeof pin.version === 'string' ? pin.version : undefined
+          return location && before !== after ? [{ name: location.slice('node_modules/'.length), before, after }] : []
+        })
+        const preview = await this.#installation(document.id, staging)
+        for (const [key, saved] of this.#updates)
+          if (saved.id === document.id || this.#updates.size >= 8) await this.#discardUpdate(key)
+        const token = randomUUID()
+        const timer = setTimeout(() => {
+          void this.#exclusive(() => this.#discardUpdate(token)).catch(() => {})
+        }, 10 * 60_000)
+        timer.unref()
+        this.#updates.set(token, {
+          id: document.id,
+          directory: staging,
+          previous: sha256Hex(previous),
+          lock: sha256Hex(json(lock)),
+          draftRevision: input.expectedRevision!,
+          contentRevision: result.contentRevision,
+          timer,
+          release,
+        })
+        retainStaging = true
+        return { ...preview, updatePreview: { token, changes, rules } }
+      }
+      await input.onProgress?.({ stage: 'committing' })
       signal.throwIfAborted()
       await this.#archiveRemovedDeclarations(document.id)
       if (input.importId) return this.#finishImport(input.importId)
@@ -867,6 +1022,14 @@ class ContentWorkspaceImplementation implements OwnedContentWorkspace {
       }
       try {
         await rename(staging, target)
+        if (input.registration) {
+          try {
+            await registerExternalEnvironment(this.root, input.registration)
+          } catch (error) {
+            await rename(target, staging)
+            throw error
+          }
+        }
       } catch (error) {
         if (moved) await rename(previous, target)
         throw error
@@ -874,7 +1037,7 @@ class ContentWorkspaceImplementation implements OwnedContentWorkspace {
       await rm(previous, { recursive: true, force: true })
       return this.#installation(document.id)
     } finally {
-      if (!journaled) await rm(staging, { recursive: true, force: true })
+      if (!retainStaging) await rm(staging, { recursive: true, force: true })
     }
   }
   acquire(id: string, owner = 'runtime') {
@@ -1281,6 +1444,7 @@ class ContentWorkspaceImplementation implements OwnedContentWorkspace {
   cleanupStaging() {
     return this.#exclusive(async () => {
       const retained = new Set<string>()
+      for (const plan of this.#updates.values()) retained.add(basename(plan.directory))
       for (const file of await readdir(join(this.root, 'imports'))) {
         const receipt = await readJson(join(this.root, 'imports', file))
         if (!receipt.completed && typeof receipt.staging === 'string') retained.add(receipt.staging)
@@ -1306,6 +1470,7 @@ class ContentWorkspaceImplementation implements OwnedContentWorkspace {
     this.#controller.abort()
     await this.#queue
     this.#closed = true
+    for (const token of this.#updates.keys()) await this.#discardUpdate(token)
     await withSourceLock(this.root, 'workspace-owner', async () => {
       const file = join(this.root, 'workspace-owner.json')
       const owner = await readJson(file).catch(() => undefined)

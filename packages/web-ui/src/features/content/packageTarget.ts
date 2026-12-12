@@ -55,6 +55,7 @@ export function packageJoinRequest(
   copyFromRevision?: string | null,
 ) {
   const version = libraryDependencySpec(pkg)
+  const selection = version === pkg.version ? {} : { selectedPackage: { name: pkg.name, version: pkg.version } }
   if (target.revision !== null)
     return {
       action: 'add-package',
@@ -62,10 +63,12 @@ export function packageJoinRequest(
       expectedRevision: target.revision,
       name: pkg.name,
       version,
+      ...selection,
     }
   if (!seed) throw new Error('找不到内置基础环境')
   return {
     action: 'apply',
+    ...selection,
     copyFrom: seed.id,
     ...(copyFromRevision && { copyFromRevision }),
     expectedRevision: null,

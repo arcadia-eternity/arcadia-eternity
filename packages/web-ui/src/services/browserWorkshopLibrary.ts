@@ -1,3 +1,4 @@
+import { automaticInstallation } from '@/features/content/installProgress'
 import type {
   ContentPackageSummary,
   EnvironmentRules,
@@ -88,6 +89,7 @@ async function initializeBrowserWorkspace() {
   const { hasPreparedWebEnvironment } = await import('./preparedWebEnvironment')
   if (!hasPreparedWebEnvironment()) return
   const db = await openLibrary()
+  let report: ReturnType<typeof automaticInstallation> | undefined
   try {
     const initialized = await new Promise<boolean>((resolve, reject) => {
       const request = db.transaction('initialization').objectStore('initialization').get('shipped')
@@ -105,9 +107,11 @@ async function initializeBrowserWorkspace() {
       return receipt ? [{ info, recipe: receipt.name }] : []
     })
     if (initialized && !updates.length) return
+    report = automaticInstallation({ stage: 'preparing', name: '官方环境' })
     const installations = await shippedBrowserInstallations(shipped)
     if (!initialized) await importMissingShippedEnvironments(db, installations)
-    for (const { info, recipe } of updates) {
+    for (const [index, { info, recipe }] of updates.entries()) {
+      report({ stage: 'committing', name: info.name, completed: index, total: updates.length })
       const incoming = installations.find(item => item.info.environmentPackage?.name === recipe)
       if (!incoming) continue
       const previous = await readInstallation(info.id)
@@ -121,6 +125,7 @@ async function initializeBrowserWorkspace() {
       }
     }
   } finally {
+    report?.()
     db.close()
   }
 }
@@ -201,23 +206,16 @@ export function browserDirectPackages(info: BrowserEnvironmentInfo) {
 
 /** Declared dependencies. Earlier receipts only kept the installed releases. */
 export function browserDeclarations(info: BrowserEnvironmentInfo): Record<string, string> {
-  if (info.dependencySpecs) {
-    const declarations = { ...info.dependencySpecs }
-    const upstream = info.environmentPackage
-    if (upstream && declarations[upstream.name] === upstream.version)
-      declarations[upstream.name] = '^' + upstream.version
-    return declarations
-  }
   const base = info.packages.find(pkg => pkg.name === baseName)
-  return {
-    ...Object.fromEntries(
-      browserDirectPackages(info).map(pkg => [
-        pkg.name,
-        pkg.name === info.environmentPackage?.name ? '^' + pkg.version : pkg.version,
-      ]),
-    ),
-    ...(base && { [baseName]: '^' + base.version }),
-  }
+  const declarations = info.dependencySpecs
+    ? { ...info.dependencySpecs }
+    : Object.fromEntries(
+        browserDirectPackages(info)
+          .filter(pkg => pkg.name !== baseName)
+          .map(pkg => [pkg.name, pkg.version]),
+      )
+  if (base && !Object.hasOwn(declarations, baseName)) declarations[baseName] = '^' + base.version
+  return declarations
 }
 
 export function isExternalBrowserEnvironment(info: BrowserEnvironmentInfo) {

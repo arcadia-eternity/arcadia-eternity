@@ -793,6 +793,29 @@ it('requires both same-version environment manifests and restarts from the compl
   }
 }, 60000)
 
+it('caches an environment base for offline reuse without changing server startup', async () => {
+  const { root, shipped, version, url, bytes, metadata, recipes } = await officialReleaseFixture()
+  const { serverBaseInRange, serverBase } = await import('../server-base-pack')
+  const data = join(root, 'state')
+  const registry = vi
+    .spyOn(globalThis, 'fetch')
+    .mockImplementation(async input =>
+      String(input) === url ? new Response(new Uint8Array(bytes)) : Response.json(recipes[String(input)] ?? metadata),
+    )
+  try {
+    expect(await serverBaseInRange(data, version)).toBeUndefined()
+    expect(registry).not.toHaveBeenCalled()
+    const directory = await serverBaseInRange(data, version, { signal: AbortSignal.timeout(60000) })
+    expect(directory).toBeDefined()
+    registry.mockClear().mockRejectedValue(new Error('registry offline'))
+    expect(await serverBaseInRange(data, version)).toBe(directory)
+    expect((await serverBase(data)).version).toBe(shipped)
+    expect(registry).not.toHaveBeenCalled()
+  } finally {
+    registry.mockRestore()
+  }
+}, 60000)
+
 it('restores the previous official base when live activation fails and keeps the failed version out of startup selection', async () => {
   const { root, shipped, version, url, bytes, metadata, recipes } = await officialReleaseFixture()
   const { serverBase, shippedBaseRoot, updateRunningServerBase } = await import('../server-base-pack')

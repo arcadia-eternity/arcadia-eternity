@@ -21,6 +21,7 @@ import {
   ElEmpty,
   ElIcon,
   ElInput,
+  ElMessageBox,
   ElOption,
   ElSelect,
   ElSkeleton,
@@ -40,10 +41,11 @@ import {
   WarningFilled,
 } from '@element-plus/icons-vue'
 import { useEventListener, useMediaQuery } from '@vueuse/core'
-import { defineAsyncComponent, computed, onBeforeUnmount, onMounted, ref, shallowRef, watch } from 'vue'
+import { defineAsyncComponent, computed, h, onBeforeUnmount, onMounted, ref, shallowRef, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import type { WorkshopProject, WorkshopVersion } from '@arcadia-eternity/pack-loader/workshop'
-import { matchesWorkshopSource } from '@arcadia-eternity/pack-loader/workshop'
+import { eligibleUpdate } from '@arcadia-eternity/pack-loader/workshop'
+import { matchesEnvironmentSource } from '../content/environmentUpdates'
 import {
   workshopVersionSource,
   type WorkshopRegistryEntry,
@@ -52,6 +54,10 @@ import {
 } from '@/types/workshop'
 import { localEnvironmentRequest } from '@/features/content/localEnvironmentPackages'
 import { waitForEnvironmentApply } from '@/features/content/waitForEnvironmentApply'
+import InstallProgress from '../content/InstallProgress.vue'
+import ReleaseChanges from '../content/ReleaseChanges.vue'
+import { workshopRelease } from '../content/workshopRelease'
+import { stageLabels, useInstallProgress } from '../content/installProgress'
 import WorkshopCover from './WorkshopCover.vue'
 import WorkshopGitNotice from './WorkshopGitNotice.vue'
 import {
@@ -102,7 +108,7 @@ const environmentId = ref('')
 const packageTarget = ref<PackageEnvironmentTarget>()
 const pickerGeneration = ref(0)
 const installing = ref(false)
-const stage = ref('')
+const { progress, report } = useInstallProgress()
 const installed = ref<{ environmentId?: string; browserEnvironmentId?: string }>()
 interface InstalledEnvironment {
   id: string
@@ -121,14 +127,6 @@ const kinds = [
   { value: 'environment', label: '环境', icon: Grid },
   { value: 'skin', label: '皮肤', icon: Picture },
 ] as const
-const stageLabels: Record<string, string> = {
-  resolving: '解析依赖',
-  acquiring: '获取来源',
-  installing: '下载中',
-  verifying: '校验中',
-  capturing: '保存材料',
-  preparing: '准备环境',
-}
 
 const revoked = (name: string, release: string) => revocation(summary.value?.revocations ?? [], name, release)
 const matching = computed(() => {
@@ -160,9 +158,7 @@ const selectedKey = computed(() => {
   return undefined
 })
 const release = computed(() => versions.value.find(item => item.version === version.value))
-const newestEnvironmentVersion = computed(
-  () => versions.value.find(item => item.updateEligible !== false && semver.valid(item.version))?.version,
-)
+const newestEnvironmentVersion = computed(() => eligibleUpdate(versions.value, ''))
 const matchingInstallations = computed(() => {
   const project = selected.value
   if (!project || project.kind !== 'environment') return []
@@ -170,7 +166,7 @@ const matchingInstallations = computed(() => {
   const npmRegistry =
     source.installTarget === 'browser' ? browserWorkshopLockRegistry() : readPackageSources().npmRegistry
   return installedEnvironments.value.flatMap(environment => {
-    if (!matchesWorkshopSource(project, environment.resolved, { version: environment.version, npmRegistry })) return []
+    if (!matchesEnvironmentSource(project, environment, npmRegistry)) return []
     const nextVersion =
       newest &&
       semver.valid(environment.version) &&
@@ -210,10 +206,8 @@ async function loadVersions(view: WorkshopSummary, project: WorkshopProject, key
     const found = await source.versions(view.registry, project.name, workshopVersionSource(project.source))
     if (disposed || token !== versionsToken || view !== summary.value || key !== selectedKey.value) return
     const available = found.filter(item => !revocation(view.revocations, project.name, item.version))
-    const installable =
-      project.kind === 'environment'
-        ? available.filter(item => item.updateEligible !== false && semver.valid(item.version)).slice(0, 1)
-        : available
+    const latest = eligibleUpdate(available, '')
+    const installable = project.kind === 'environment' ? available.filter(item => item.version === latest) : available
     if (project.kind === 'environment') {
       const installed = await loadInstalledEnvironments(project)
       if (disposed || token !== versionsToken || view !== summary.value || key !== selectedKey.value) return
@@ -350,21 +344,22 @@ async function install() {
   installError.value = ''
   error.value = ''
   notice.value = ''
-  stage.value = ''
+  report({ stage: 'acquiring', name: project.title })
   try {
     if (project.kind === 'skin') {
       const chosen = release.value
       const key = selectedKey.value
-      stage.value = 'verifying'
+      report({ stage: 'checking', name: project.title })
       const latest = await source.view(registry.value, true)
       if (disposed || key !== selectedKey.value) return
       summary.value = latest
       if (latest.freshness !== 'fresh') throw Error('请刷新工坊索引')
       if (key !== selectedKey.value || selected.value?.kind !== 'skin') throw Error('皮肤包来源已变更，请重新选择')
       if (revoked(project.name, chosen.version)) throw Error('此版本已被撤销')
-      stage.value = 'installing'
+      report({ stage: 'acquiring', name: project.title })
       const { confirmSkinInstall, fetchSkinRelease } = await import('./skinInstall')
       const { material, origin } = await fetchSkinRelease(project, chosen)
+      report({ stage: 'verifying', name: project.title })
       if (disposed || key !== selectedKey.value || revoked(project.name, chosen.version)) return
       if (await confirmSkinInstall(material, origin)) {
         notice.value = project.title + ' ' + chosen.version + ' 已安装'
@@ -386,6 +381,7 @@ async function install() {
         ...(project.kind === 'environment' && target && { environmentId: target }),
       },
       choice,
+      report,
     )
     if ('browserEnvironmentId' in result) {
       installed.value = result
@@ -395,7 +391,7 @@ async function install() {
         item => item.id === result.packageId && !item.error,
       )
       if (!pkg) throw new Error('找不到已获取的内容包')
-      const joined = await joinLocalPackage(choice, pkg)
+      const joined = await joinLocalPackage(choice, pkg, false, report)
       if (joined.selected && !isRemoteContentActive()) await useGameDataStore().reload()
       installed.value = { environmentId: joined.id }
     } else {
@@ -409,11 +405,10 @@ async function install() {
       const job = await waitForEnvironmentApply(
         async () => {
           const snapshot = await localEnvironmentRequest<{ operations: Job[] }>({ action: 'snapshot' })
-          const current = snapshot.operations.find(item => item.id === result.operationId)
-          if (current?.progress?.stage) stage.value = current.progress.stage
-          return current
+          return snapshot.operations.find(item => item.id === result.operationId)
         },
         () => !disposed,
+        report,
       )
       if (disposed) return
       installed.value = { environmentId: job?.result?.environmentId }
@@ -428,7 +423,7 @@ async function install() {
     if (!disposed) installError.value = workshopError(cause)
   } finally {
     installing.value = false
-    stage.value = ''
+    progress.value = undefined
   }
 }
 
@@ -438,51 +433,40 @@ async function updateInstalledEnvironment(environment: InstalledEnvironment, nex
   installing.value = true
   installError.value = ''
   notice.value = ''
-  stage.value = 'resolving'
+  report({ stage: 'resolving', name: environment.name })
   try {
-    const result = await source.install(
-      {
-        action: 'install',
-        ...(registry.value !== 'official' && { registry: registry.value }),
-        name: project.name,
-        version: nextVersion,
-        environmentId: environment.id,
-        expectedRevision: environment.revision,
-        expectedSource: workshopVersionSource(project.source),
-      },
-      source.installTarget === 'browser'
-        ? { id: environment.id, name: environment.name, revision: environment.revision }
-        : undefined,
+    const plan = await workshopRelease(
+      source,
+      { ...environment, packageName: project.name },
+      nextVersion,
+      registry.value,
+      workshopVersionSource(project.source),
+      report,
+      true,
+      () => !disposed,
     )
-    if ('browserEnvironmentId' in result) {
-      installed.value = result
-    } else if ('operationId' in result) {
-      type Job = {
-        id: string
-        status: string
-        error?: unknown
-        progress?: { stage: string }
-      }
-      await waitForEnvironmentApply(
-        async () => {
-          const snapshot = await localEnvironmentRequest<{ operations: Job[] }>({ action: 'snapshot' })
-          const current = snapshot.operations.find(item => item.id === result.operationId)
-          if (current?.progress?.stage) stage.value = current.progress.stage
-          return current
-        },
-        () => !disposed,
-      )
-      installed.value = { environmentId: environment.id }
-    } else {
-      throw new Error('工坊未返回环境更新任务')
-    }
+    if (!plan || disposed) return
+    progress.value = undefined
+    const confirmed = await ElMessageBox.confirm(
+      h(ReleaseChanges, { plan, packageName: project.name }),
+      `${environment.name} · ${environment.version} → ${nextVersion}`,
+      { confirmButtonText: '应用更新', cancelButtonText: '取消' },
+    ).then(
+      () => true,
+      () => false,
+    )
+    if (!confirmed || disposed) return
+    await plan.apply(report)
+    if (disposed) return
+    installed.value =
+      source.installTarget === 'browser' ? { browserEnvironmentId: environment.id } : { environmentId: environment.id }
     installedEnvironments.value = await loadInstalledEnvironments(project)
     notice.value = `${environment.name} 已更新到 ${nextVersion}`
   } catch (cause) {
     if (!disposed) installError.value = workshopError(cause)
   } finally {
     installing.value = false
-    stage.value = ''
+    progress.value = undefined
   }
 }
 
@@ -758,7 +742,7 @@ onBeforeUnmount(() => {
             >
               {{
                 installing
-                  ? stageLabels[stage] || '安装中'
+                  ? stageLabels[progress?.stage ?? ''] || '安装中'
                   : selected.kind === 'package'
                     ? packageTarget?.copyOnJoin
                       ? '复制并加入'
@@ -793,6 +777,7 @@ onBeforeUnmount(() => {
             :closable="false"
             show-icon
           />
+          <InstallProgress :value="progress" />
           <ElAlert v-if="versionsError" type="error" :title="versionsError" role="alert" :closable="false" show-icon />
           <ElAlert v-if="error" type="error" :title="error" role="alert" :closable="false" show-icon />
           <ElAlert v-if="installError" type="error" :title="installError" role="alert" :closable="false" show-icon />

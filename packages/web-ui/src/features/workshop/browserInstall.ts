@@ -39,6 +39,8 @@ import type {
   ServerEnvironmentContent,
 } from '@arcadia-eternity/protocol'
 import type { ManagedEnvironmentDocument } from '@/types/management'
+import type { ReportProgress } from '../content/installProgress'
+import type { DependencyPreview } from '../content/environmentUpdates'
 import type { IndependentEnvironmentRules } from '@arcadia-eternity/const'
 import { libraryDependencySpec, planPackageJoin, type PackageEnvironmentTarget } from '../content/packageTarget'
 import {
@@ -46,6 +48,9 @@ import {
   matchesWorkshopSource,
   npmVersionLister,
   parseDependencySpec,
+  pinDependencyUpdates,
+  ruleChanges,
+  verifyWorkshopDependencies,
   resolveWorkshopTarget,
   roomWorkshopLock,
   satisfiesSpec,
@@ -75,6 +80,8 @@ import semver, { validRange } from 'semver'
 const newEnvironmentId = customAlphabet('0123456789abcdefghijklmnopqrstuvwxyz', 21)
 
 export interface BrowserEditRequest {
+  report?: ReportProgress
+  versions?: Record<string, string>
   document: ManagedEnvironmentDocument
   expectedRevision: string | null
   copyFrom?: { id: string; revision: string }
@@ -94,6 +101,7 @@ async function readInstallInputs(id: string, revision: string) {
   return {
     info,
     declaration: material.declaration,
+    rules: material.rules,
     recipeDeclaration: material.recipeDeclaration,
     lockfile: material.lockfile,
   }
@@ -104,6 +112,8 @@ export async function installBrowserProject(
   target: WorkshopInstallTarget,
   alias?: string,
   destination?: PackageEnvironmentTarget,
+  report?: ReportProgress,
+  preview = false,
 ) {
   if (!destination && alias && !/^[a-z0-9][a-z0-9_-]{0,79}$/.test(alias)) throw new Error('环境标识无效')
   if (
@@ -157,12 +167,18 @@ export async function installBrowserProject(
     alias,
     followsRecipe ? undefined : prior?.declaration,
     updatingRelease,
+    false,
+    {
+      report,
+      preview,
+      selected: target.project.kind === 'package' ? { [target.project.name]: target.version } : undefined,
+    },
   )
 }
 
 export async function rebuildBrowserProject(
   view: WorkshopView,
-  { document, expectedRevision, copyFrom, updateDependencies = false }: BrowserEditRequest,
+  { document, expectedRevision, copyFrom, updateDependencies = false, report, versions }: BrowserEditRequest,
 ) {
   const id = document.id.replace(/^workshop:/, '')
   const prior =
@@ -171,6 +187,15 @@ export async function rebuildBrowserProject(
       : copyFrom && (await readInstallInputs(copyFrom.id, copyFrom.revision))
   if (expectedRevision !== null && prior && isExternalBrowserEnvironment(prior.info))
     throw new Error('环境为只读，请先复制环境')
+  if (versions) {
+    if (
+      !prior ||
+      expectedRevision === null ||
+      canonical(browserDeclarations(prior.info)) !== canonical(document.packages)
+    )
+      throw new Error('环境已更改，请重新检查。')
+    pinDependencyUpdates(document.packages, versions)
+  }
   return prepareBrowserProject(
     view,
     Object.entries(document.packages).map(([name, spec]) => ({ name, spec })),
@@ -180,6 +205,7 @@ export async function rebuildBrowserProject(
     document.rules,
     false,
     updateDependencies,
+    { report, selected: versions, preview: !!versions },
   )
 }
 
@@ -223,15 +249,19 @@ async function prepareBrowserProject(
   declaration?: IndependentEnvironmentRules,
   updatingRelease = false,
   updateDependencies = false,
+  { report, selected, preview }: { report?: ReportProgress; selected?: Record<string, string>; preview?: boolean } = {},
 ) {
+  report?.({ stage: 'resolving' })
   const base = await readPreparedWebCatalog()
   const webBaseVersion = base.packages?.find(pkg => pkg.name === baseName)?.version
   if (!webBaseVersion || base.packages?.length !== 1) throw new Error('此网页发行版缺少独立的基础包')
   const priorBaseVersion = prior?.info.packages.find(pkg => pkg.name === baseName)?.version
   const baseSpec = requested.find(row => row.name === baseName)?.spec
-  const baseVersion = baseSpec
-    ? await resolveBrowserBase(view, validRange(baseSpec) ?? '*', priorBaseVersion, updateDependencies)
-    : (priorBaseVersion ?? webBaseVersion)
+  const baseVersion =
+    selected?.[baseName] ??
+    (baseSpec
+      ? await resolveBrowserBase(view, validRange(baseSpec) ?? '*', priorBaseVersion, updateDependencies)
+      : (priorBaseVersion ?? webBaseVersion))
   const direct = prior ? browserDirectPackages(prior.info) : []
   const targets: BrowserPackageTarget[] = requested.map(({ name, spec: dependencySpec }) => {
     if (name === baseName) return resolveWorkshopTarget(view, name, baseVersion)
@@ -241,7 +271,8 @@ async function prepareBrowserProject(
     const current = prior?.info.packages.find(pkg => pkg.name === name)?.version
     // Identify the project before UPM resolves the declaration to a release.
     const version =
-      current && (!range || semver.satisfies(current, range)) ? current : range && semver.minVersion(range)?.version
+      selected?.[name] ??
+      (current && (!range || semver.satisfies(current, range)) ? current : range && semver.minVersion(range)?.version)
     const target = resolveWorkshopTarget(view, name, version ?? current ?? '0.0.0')
     if (spec.type === 'git' && (target.project.source.type !== 'git' || target.project.source.url !== spec.repository))
       throw new Error('环境依赖的来源已更改：' + name)
@@ -266,15 +297,21 @@ async function prepareBrowserProject(
     ? previousRecipe.name === seed.project.name && previousRecipe.version === seed.version
     : seed.project.kind !== 'environment'
   const additions = targets.filter(item => item !== seed)
+  const pins = Object.fromEntries(
+    targets.flatMap(item =>
+      selected?.[item.project.name] ? [[item.project.name, workshopDependencySpec(item.project, item.version)]] : [],
+    ),
+  )
   const installation = await installWorkshopPackages(
     view,
     seed,
     baseVersion,
     additions,
-    reuseLock && !updateDependencies && baseVersion === priorBaseVersion ? prior?.lockfile : undefined,
+    reuseLock && !updateDependencies ? prior?.lockfile : undefined,
     false,
     new Map(),
     updateDependencies,
+    { report, pins, changeBase: baseVersion !== priorBaseVersion },
   )
   const originalSeed = direct.find(row => row.name === seed.project.name && row.version === seed.version)
   if (
@@ -283,6 +320,7 @@ async function prepareBrowserProject(
     installation.graph[0]?.resolved !== originalSeed.resolved
   )
     throw new Error('环境配方的发行来源已更改：' + seed.project.name)
+  report?.({ stage: 'preparing' })
   const { info, material } = await assembleBrowserProject(
     base,
     seed,
@@ -293,19 +331,68 @@ async function prepareBrowserProject(
     declaration,
   )
   const skins = await captureBrowserSkins(view, installation, material.assets)
-  if (updatingRelease && destination?.revision)
-    await updateBrowserEnvironmentRelease(info, { ...material, skins }, destination.revision)
-  else
-    await saveBrowserEnvironment(
-      {
-        ...info,
-        dependencySpecs: Object.fromEntries(requested.map(row => [row.name, row.spec])),
-        external: !destination && !!info.environmentPackage,
-      },
-      { ...material, skins },
-      destination?.revision ?? null,
+  const commit = async (notify = report) => {
+    notify?.({ stage: 'committing' })
+    if (updatingRelease && destination?.revision)
+      await updateBrowserEnvironmentRelease(info, { ...material, skins }, destination.revision)
+    else
+      await saveBrowserEnvironment(
+        {
+          ...info,
+          dependencySpecs: Object.fromEntries(requested.map(row => [row.name, row.spec])),
+          external: !destination && !!info.environmentPackage,
+        },
+        { ...material, skins },
+        destination?.revision ?? null,
+      )
+  }
+  let plan: DependencyPreview | undefined
+  if (preview && prior && (selected || updatingRelease)) {
+    const versions = (lock?: string) =>
+      new Map(
+        Object.entries(lock ? readNpmLock(lock).packages : {})
+          .filter(([location]) => location)
+          .map(([location, pkg]) => [location.slice('node_modules/'.length), pkg.version]),
+      )
+    const before = versions(prior.lockfile)
+    const after = versions(material.lockfile)
+    for (const pkg of prior.info.packages) if (!before.has(pkg.name)) before.set(pkg.name, pkg.version)
+    for (const pkg of info.packages) if (!after.has(pkg.name)) after.set(pkg.name, pkg.version)
+    for (const [name, version] of Object.entries(selected ?? {}))
+      if (after.get(name) !== version || !semver.gt(version, before.get(name)!))
+        throw new Error('版本已变更，请重新检查。')
+    if (selected)
+      for (const { name } of requested) {
+        if (!Object.hasOwn(selected, name) && before.get(name) !== after.get(name))
+          throw new Error('未选择的依赖发生变化：' + name)
+      }
+    const changes = [...new Set([...before.keys(), ...after.keys()])].flatMap(name =>
+      before.get(name) === after.get(name) ? [] : [{ name, before: before.get(name), after: after.get(name) }],
     )
-  return { browserEnvironmentId: info.id }
+    const expires = Date.now() + 10 * 60_000
+    plan = {
+      changes,
+      ...(updatingRelease && { rules: ruleChanges(prior.rules, material.rules) }),
+      async apply(notify) {
+        if (Date.now() >= expires) throw new Error('预览已过期，请重新检查。')
+        notify({ stage: 'verifying' })
+        const { refreshBrowserInstallIndex } = await import('./workshopSource')
+        const fresh = await refreshBrowserInstallIndex()
+        if (fresh.freshness !== 'fresh') throw new Error('索引已过期，请重新检查。')
+        for (const item of targets) {
+          const project = resolveWorkshopTarget(fresh, item.project.name, item.version).project
+          if (project.id !== item.project.id || canonical(project.source) !== canonical(item.project.source))
+            throw new Error('环境依赖的来源已更改：' + item.project.name)
+        }
+        verifyWorkshopDependencies(fresh, installation.graph, {
+          hostProvided: row => row.name === baseName,
+          npmRegistry: browserWorkshopLockRegistry(),
+        })
+        await commit(notify)
+      },
+    }
+  } else await commit()
+  return { browserEnvironmentId: info.id, ...(plan && { plan }) }
 }
 
 async function assembleBrowserProject(

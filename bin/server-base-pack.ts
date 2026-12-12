@@ -23,9 +23,29 @@ const store = (dataDirectory: string) => join(dataDirectory, 'official-base', 'r
 export const serverBase = (dataDirectory: string, pin?: string) =>
   selectServerBase(store(dataDirectory), shippedBaseRoot(), host.version, pin, validateBase)
 
-/** Newest base release already on this server that satisfies an environment declaration. */
-export const serverBaseInRange = async (dataDirectory: string, range: string) =>
-  (await selectServerBaseInRange(store(dataDirectory), shippedBaseRoot(), host.version, range, validateBase))?.directory
+/** Environment downloads must never enter the server's automatic startup selection. */
+export async function serverBaseInRange(
+  dataDirectory: string,
+  range: string,
+  acquire?: { signal: AbortSignal; registry?: string },
+) {
+  const cache = join(dataDirectory, 'official-base', 'environment-releases')
+  const select = (directory: string) =>
+    selectServerBaseInRange(directory, shippedBaseRoot(), host.version, range, validateBase)
+  const installed = (await select(store(dataDirectory))) ?? (await select(cache))
+  if (installed || !acquire) return installed?.directory
+  const candidate = await findPackageUpdate(
+    officialPackage,
+    '0.0.0-0',
+    host.version,
+    acquire.signal,
+    acquire.registry?.replace(/\/?$/, '/'),
+    range,
+  )
+  if (!candidate) return
+  await installServerBaseUpdate(cache, candidate, host.version, validateBase, { signal: acquire.signal })
+  return join(cache, candidate.version, 'package')
+}
 
 /** Remember host-selected materials so pinned environments survive a later server upgrade. */
 export async function serverOfficialMaterials(dataDirectory: string, selected: string) {

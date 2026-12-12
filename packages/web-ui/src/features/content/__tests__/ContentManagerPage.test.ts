@@ -221,6 +221,31 @@ it('keeps package installation separate from local environment selection', async
   expect(page.text()).toContain('已安装')
   expect(action).not.toHaveBeenCalled()
 })
+it('can acquire a package without choosing or modifying an environment', async () => {
+  const { install } = bridge()
+  const localEnvironment = vi.fn(async () => ({ result: { environments: [], installations: [], operations: [] } }))
+  window.arcadiaDesktop!.localEnvironment = localEnvironment
+  const page = open()
+  await flushPromises()
+  await button(page, '添加内容包').trigger('click')
+  await flushPromises()
+  const dialog = new DOMWrapper(document.body).get('[role=dialog][aria-label="安装内容包"]')
+  await dialog
+    .findAll('label')
+    .find(label => label.text() === '仅加入包库')!
+    .get('input')
+    .setValue(true)
+  await dialog
+    .findAll('button')
+    .find(item => item.text() === '选择归档')!
+    .trigger('click')
+  await flushPromises()
+  expect(install).toHaveBeenCalledOnce()
+  expect(page.text()).toContain(`${pkg.name} ${pkg.version} 已加入包库`)
+  expect(localEnvironment).not.toHaveBeenCalledWith(
+    expect.objectContaining({ action: expect.stringMatching(/^(apply|add-package|select)$/) }),
+  )
+})
 it('chooses the environment before acquiring an archive and waits for the join', async () => {
   const { install } = bridge()
   const localEnvironment = vi.fn(async ({ action }: Record<string, unknown>) => ({

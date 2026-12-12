@@ -140,6 +140,23 @@ async function completed(storage: DurableStorage, id: string) {
 }
 
 describe('unified management HTTP and durable environment publication', () => {
+  it('limits desktop-assisted dependency previews to the trusted local session', async () => {
+    const env = await setup()
+    const service = env.app.management!
+    service.options.desktopWorkspace = true
+    const local = await service.localRequest({ method: 'GET', path: '/capabilities' })
+    expect(local.body).toMatchObject({ supportedFeatures: expect.arrayContaining(['workspace.dependency-preview']) })
+    expect((await env.request('/capabilities')).body.supportedFeatures).not.toContain('workspace.dependency-preview')
+    const response = await env.request(
+      `/workspaces/${env.workspace.workspaceId}/environments/demo/dependency-update`,
+      'POST',
+      {
+        expectedRevision: 'demo',
+        versions: { sample: '1.1.0' },
+      },
+    )
+    expect(response.response.status).toBe(404)
+  })
   it('keeps operational metadata behind separate permissions and reports the actual listening port', async () => {
     const env = await setup()
     const servers = await env.request('/servers')
@@ -876,11 +893,24 @@ describe('workshop installs through management', () => {
     expect(edit.response.status).toBe(409)
     expect(await env.workspace.getDraft('recipe-env')).toEqual(draft)
     publishRecipe('1.1.0')
+    const preview = await install({
+      name: recipe.name,
+      version: '1.1.0',
+      environmentId: 'recipe-env',
+      expectedRevision: draft.revision,
+      releaseUpdate: 'preview',
+    })
+    expect(preview.status, JSON.stringify(preview.error)).toBe('succeeded')
+    expect(preview.result).toMatchObject({ token: expect.any(String), changes: expect.any(Array) })
+    expect((await env.request(path)).body.environments).toContainEqual(
+      expect.objectContaining({ environmentPackage: expect.objectContaining({ version: '1.0.0' }) }),
+    )
     const updated = await install({
       name: recipe.name,
       version: '1.1.0',
       environmentId: 'recipe-env',
       expectedRevision: draft.revision,
+      releaseUpdate: { token: (preview.result as { token: string }).token },
     })
     expect(updated.status, JSON.stringify(updated.error)).toBe('succeeded')
     expect((await env.request(path)).body.environments).toContainEqual(

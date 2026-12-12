@@ -51,7 +51,12 @@ interface WorkspaceOwnerOptions {
     knowsOfficialMaterial: (digest: string) => Promise<boolean>
     prepareEnvironmentProject: (
       document: EnvironmentDocument,
-      options: { projectDirectory: string; signal: AbortSignal; onProgress?: Progress },
+      options: {
+        projectDirectory: string
+        signal: AbortSignal
+        onProgress?: Progress
+        dependencyUpdate?: PrepareEnvironmentInput['dependencyUpdate']
+      },
     ) => Promise<ContentProjectLease>
   }
   synchronize?: (workspace: OwnedContentWorkspace) => void | Promise<void>
@@ -276,7 +281,11 @@ export class DesktopWorkspaceOwner {
           delete input.hasBeforeCommit
           if (input.hasProgress) input.onProgress = progress => callback('progress', progress, id)
           delete input.hasProgress
-          if (!input.projectDirectory && !input.directory) {
+          if (
+            !input.projectDirectory &&
+            !input.directory &&
+            !(input.dependencyUpdate && 'token' in input.dependencyUpdate)
+          ) {
             const draft = await workspace.getDraft(input.environmentId).catch(error => {
               if ((error as NodeJS.ErrnoException).code !== 'ENOENT') throw error
               return undefined
@@ -286,6 +295,7 @@ export class DesktopWorkspaceOwner {
               projectDirectory: input.seedDirectory ?? join(workspace.root, 'environments', input.environmentId),
               signal: controller.signal,
               onProgress: input.onProgress,
+              dependencyUpdate: input.dependencyUpdate,
             })
             input.directory = projectLease.directory
           }

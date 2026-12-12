@@ -208,6 +208,7 @@ export function createSingleProcessApp(options: SingleProcessAppOptions = {}): S
     options.management &&
     new ManagementService({
       ...options.management,
+      desktopWorkspace: !!(options.desktopLocal || options.desktopManaged),
       serverId: sessions.getServerInfo().serverId,
       environments,
       rooms,

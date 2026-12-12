@@ -3,6 +3,7 @@ import type { EnvironmentImportProbe } from '@arcadia-eternity/content-sdk/manag
 import { ElForm, ElFormItem, ElSelect, ElOption, ElButton, ElInput, ElCheckbox } from 'element-plus'
 import { computed, onBeforeUnmount, onMounted, ref, shallowRef, watch } from 'vue'
 import { dismissedExportRecords } from './exportRecords'
+import InstallProgress from '../content/InstallProgress.vue'
 import type { ManagedEnvironmentInstallation, ManagementOperation } from '@/types/management'
 import type { EnvironmentMediaImport } from '@/types/mediaCacheArchive'
 
@@ -375,7 +376,7 @@ defineExpose({
         </ElFormItem>
         <p class="hint">环境 JSON 上限 128 MiB。导入需要唯一的环境标识。</p>
         <p v-if="!canImport" class="hint">导入需要此工作区的编辑和准备权限。</p>
-        <p v-if="reading" role="status">正在读取环境文件…</p>
+        <InstallProgress v-if="reading" :value="{ stage: 'importing', message: '正在读取环境文件…' }" />
         <p v-if="validation" role="alert" class="error">{{ validation }}</p>
         <div v-if="preview" class="import-preview">
           <h4>确认导入内容</h4>

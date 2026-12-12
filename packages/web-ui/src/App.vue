@@ -133,6 +133,9 @@
         </div>
       </div>
     </header>
+    <aside v-if="automaticProgress" class="automatic-install">
+      <InstallProgress :value="automaticProgress" />
+    </aside>
 
     <LocalServerStatus v-if="$route.name !== 'Management'" />
     <aside
@@ -511,6 +514,8 @@ import { activeMediaCatalog } from '@/services/mediaLoader'
 import { createMediaPreloader } from '@/services/environmentMedia'
 import { preferredMediaTeam } from '@/app/mediaPreload'
 import MediaPreloadIndicator from '@/components/MediaPreloadIndicator.vue'
+import InstallProgress from '@/features/content/InstallProgress.vue'
+import { automaticProgress } from '@/features/content/installProgress'
 import { useConnectionSettingsStore } from '@/stores/connectionSettings'
 import { autoCheckForUpdates } from '@/utils/version'
 import { createAppBootstrap } from '@/app/bootstrap'
@@ -1324,6 +1329,25 @@ main {
 </style>
 
 <style scoped>
+.automatic-install {
+  position: fixed;
+  z-index: 41;
+  inset-block-start: calc(var(--site-navigation-height) + 8px);
+  inset-inline-end: 12px;
+  inline-size: min(300px, calc(100vw - 24px));
+  padding-inline: 14px;
+  background: var(--el-bg-color, white);
+  border: 1px solid var(--el-border-color-light, #ddd);
+  border-radius: 8px;
+  box-shadow: var(--el-box-shadow-light);
+  pointer-events: none;
+  animation: show-install 0.15s 0.45s backwards;
+}
+@keyframes show-install {
+  from {
+    opacity: 0;
+  }
+}
 .desktop-navigation .el-button + .el-button {
   margin-left: 0;
 }

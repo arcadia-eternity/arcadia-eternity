@@ -13,6 +13,8 @@ import {
 } from '@arcadia-eternity/schema'
 import { useGameDataStore } from '@/stores/gameData'
 import { installedSkins, prepareSkins, removeSkins, skinError, type SkinMaterial } from '@/services/skins'
+import InstallProgress from '../content/InstallProgress.vue'
+import { useInstallProgress } from '../content/installProgress'
 import SkinPreview from '@/components/team/SkinPreview.vue'
 import { packageLimit } from './packageArchive'
 import { openSkinArchive } from './skinMaterial'
@@ -52,6 +54,7 @@ const manifest = ref('')
 const assets = shallowRef<SkinRelease['resources']>([])
 const error = ref('')
 const busy = ref(false)
+const { progress, report: reportInstall } = useInstallProgress()
 const filePicker = ref<HTMLInputElement>()
 const mode = ref<'install' | 'edit'>('install')
 
@@ -111,9 +114,11 @@ async function run(action: () => Promise<void>) {
     report(cause)
   } finally {
     busy.value = false
+    progress.value = undefined
   }
 }
 async function install(input: SkinMaterial) {
+  reportInstall({ stage: 'installing', name: input.pack.name })
   if (await confirmSkinInstall(input, '本地文件')) {
     selected.value = ''
     creating.value = false
@@ -127,6 +132,7 @@ function open(event: Event) {
   if (file)
     void run(async () => {
       if (file.size > packageLimit) throw Error('工坊归档过大')
+      reportInstall({ stage: 'verifying', name: file.name })
       const source = await openSkinArchive(new Uint8Array(await file.arrayBuffer()), undefined, mode.value === 'edit')
       if (mode.value === 'edit') edit(source)
       else await install(source)
@@ -187,6 +193,7 @@ async function download() {
 <template>
   <el-drawer title="皮肤库" :model-value="true" size="min(980px,100%)" append-to-body @closed="$emit('close')">
     <div class="studio">
+      <InstallProgress :value="progress" />
       <div class="tools">
         <input ref="filePicker" type="file" hidden accept=".tgz,.tar.gz" @change="open" />
         <el-button type="primary" :disabled="busy" @click="choose('install')">安装皮肤包</el-button>

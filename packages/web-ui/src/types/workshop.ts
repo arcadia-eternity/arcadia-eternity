@@ -22,6 +22,8 @@ export type WorkshopRequest =
     }
   | {
       action: 'install'
+      releaseUpdate?: 'preview' | { token: string }
+      baseDestination?: { id: string; name: string; revision: string | null; copyOnJoin?: boolean }
       registry?: string
       name: string
       version: string

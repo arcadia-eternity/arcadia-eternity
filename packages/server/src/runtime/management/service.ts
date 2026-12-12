@@ -123,6 +123,8 @@ export interface ManagementOptions {
   listenAddress?: () => { host: string; port: number } | undefined
   settingsConstraints?: ServerSettingsConstraints
   builtinEnvironmentId?: string
+  /** The trusted desktop bridge can resolve updates through its own package library. */
+  desktopWorkspace?: boolean
   clientEnvironments?: {
     listClientEnvironmentIds(): Promise<string[]>
     acquireClientEnvironment: ContentWorkspace['acquire']
@@ -163,6 +165,7 @@ const text = (value: unknown, max = 128): string => {
   return value as string
 }
 interface WorkshopInstallInput {
+  releaseUpdate?: 'preview' | { token: string }
   target: WorkshopTarget
   newEnvironmentName?: string
   environmentId?: string
@@ -171,6 +174,10 @@ interface WorkshopInstallInput {
 const workshopInput = (value: Record<string, unknown>): WorkshopInstallInput => {
   const target = object(value.target)
   return {
+    ...(value.releaseUpdate !== undefined && {
+      releaseUpdate:
+        value.releaseUpdate === 'preview' ? 'preview' : { token: text(object(value.releaseUpdate).token, 64) },
+    }),
     target: {
       registry: text(target.registry, 64),
       name: text(target.name, 214),
@@ -413,6 +420,7 @@ export class ManagementService {
         name?: unknown
         version?: unknown
         arcadiaExternalEnvironment?: unknown
+        arcadiaEnvironmentSource?: unknown
         arcadiaEnvironment?: { id?: unknown }
       }
       if (
@@ -431,7 +439,9 @@ export class ManagementService {
       return {
         name: manifest.name,
         version: manifest.version,
-        ...(matchesRoot && typeof root.resolved === 'string' && { resolved: root.resolved }),
+        ...(typeof manifest.arcadiaEnvironmentSource === 'string'
+          ? { resolved: manifest.arcadiaEnvironmentSource }
+          : matchesRoot && typeof root.resolved === 'string' && { resolved: root.resolved }),
       }
     } catch {
       return undefined
@@ -877,6 +887,12 @@ export class ManagementService {
       observedBootId: this.bootId,
     })
   }
+  private canPreviewDependencies(actor?: ManagementActor) {
+    return !!(
+      (this.options.prepareEnvironment && this.options.workshop?.installEnabled) ||
+      (this.options.desktopWorkspace && actor && actor === this.localSession?.actor)
+    )
+  }
   async capabilities(actor?: ManagementActor): Promise<ManagementCapabilities> {
     return {
       serverId: this.options.serverId,
@@ -884,6 +900,10 @@ export class ManagementService {
       supportedFeatures: [
         'workspace.environments',
         'workspace.environment-dependencies',
+        ...(this.canPreviewDependencies(actor) ? ['workspace.dependency-preview'] : []),
+        ...(this.options.prepareEnvironment && this.options.workshop?.installEnabled
+          ? ['workspace.release-preview']
+          : []),
         'server.bindings',
         'server.players',
         'server.battles',
@@ -950,6 +970,7 @@ export class ManagementService {
     value: unknown,
     expectedRevision: string | null,
     copyFrom?: string,
+    dependencyUpdate?: PrepareEnvironmentInput['dependencyUpdate'],
   ) {
     if (copyFrom && expectedRevision !== null) fail('INVALID_REQUEST')
     const document = normalizeEnvironmentDocument(value)
@@ -958,9 +979,9 @@ export class ManagementService {
     return this.startOperation(
       actor,
       request,
-      'environment.apply',
+      dependencyUpdate ? 'environment.update' : 'environment.apply',
       this.workspaceScope,
-      { document, expectedRevision, ...(copyFrom && { copyFrom }) },
+      { document, expectedRevision, ...(copyFrom && { copyFrom }), ...(dependencyUpdate && { dependencyUpdate }) },
       async ctx => {
         const authorize = async () => {
           await ctx.checkCurrent()
@@ -977,6 +998,7 @@ export class ManagementService {
               environmentId: document.id,
               document,
               expectedRevision,
+              dependencyUpdate,
               projectDirectory: seed ? undefined : await this.options.resolveProject?.(document.id),
               seedDirectory: seed?.directory,
               signal: ctx.signal,
@@ -985,6 +1007,7 @@ export class ManagementService {
             },
             this.validator,
           )
+          if (installation.updatePreview) return installation.updatePreview
           await this.reconcile()
           return safeInstallation(installation)
         } finally {
@@ -1018,6 +1041,7 @@ export class ManagementService {
         resolved.target.project.kind === 'environment' &&
         input.expectedRevision !== undefined &&
         input.expectedRevision !== null
+      if (input.releaseUpdate && (!updatingEnvironment || !environmentId)) fail('INVALID_REQUEST')
       const verify: StaticPreparer = async materials => {
         await workshop.verifyInstalled(input.target, materials.directory, materials.signal)
         return this.validator(materials)
@@ -1081,6 +1105,27 @@ export class ManagementService {
         }
       }
       if (input.newEnvironmentName !== undefined || (updatingEnvironment && !environmentId)) fail('INVALID_REQUEST')
+      if (input.releaseUpdate && input.releaseUpdate !== 'preview') {
+        await authorize(environmentId!, true)
+        const installation = await prepare(
+          {
+            environmentId: environmentId!,
+            expectedRevision: input.expectedRevision!,
+            environmentPackage: {
+              name: resolved.target.project.name,
+              version: resolved.target.version,
+              spec: resolved.spec,
+            },
+            releaseUpdate: input.releaseUpdate,
+            signal: ctx.signal,
+            onProgress: progress => ctx.progress(progress),
+            beforeCommit: () => authorize(environmentId!, true),
+          },
+          verify,
+        )
+        await this.reconcile()
+        return safeInstallation(installation)
+      }
       await ctx.progress({ stage: 'acquiring' })
       const recipe = await workshop.acquireEnvironment(resolved, ctx.signal)
       try {
@@ -1109,7 +1154,12 @@ export class ManagementService {
             environmentId: document.id,
             document,
             expectedRevision: existing?.revision ?? null,
-            environmentPackage: { name: resolved.target.project.name, version: resolved.target.version },
+            environmentPackage: {
+              name: resolved.target.project.name,
+              version: resolved.target.version,
+              spec: resolved.spec,
+            },
+            ...(input.releaseUpdate === 'preview' && { releaseUpdate: { preview: true as const } }),
             seedDirectory: recipe.directory,
             signal: ctx.signal,
             onProgress: progress => ctx.progress(progress),
@@ -1117,6 +1167,7 @@ export class ManagementService {
           },
           verify,
         )
+        if (installation.updatePreview) return installation.updatePreview
         await this.reconcile()
         return safeInstallation(installation)
       } finally {
@@ -1280,6 +1331,24 @@ export class ManagementService {
           )
       }
       if (parts[2] === 'environments') {
+        if (method === 'POST' && parts.length === 5 && parts[4] === 'dependency-update') {
+          if (!this.canPreviewDependencies(actor)) fail('WORKSHOP_UNAVAILABLE', 404)
+          await this.auth.authorize(actor)
+          const draft =
+            (await this.options.workspace.listDrafts()).find(item => item.document.id === parts[3]) ??
+            fail('ENVIRONMENT_NOT_FOUND', 404)
+          const expected = text(input.expectedRevision)
+          if (draft.revision !== expected) fail('REVISION_CONFLICT', 409)
+          const update =
+            input.token !== undefined
+              ? { token: text(input.token, 64) }
+              : {
+                  versions: Object.fromEntries(
+                    Object.entries(object(input.versions)).map(([name, version]) => [name, text(version, 256)]),
+                  ),
+                }
+          return this.applyEnvironment(actor, request, draft.document, expected, undefined, update)
+        }
         if (method === 'POST' && parts.length === 4 && parts[3] === 'apply')
           return this.applyEnvironment(
             actor,
@@ -1403,9 +1472,14 @@ export class ManagementService {
             'expectedRevision',
             'newEnvironmentName',
             'expectedSource',
+            'releaseUpdate',
           ]
           if (Object.keys(input).some(key => !allowed.includes(key))) fail('INVALID_REQUEST')
           return this.installWorkshop(actor, request, {
+            ...(input.releaseUpdate !== undefined && {
+              releaseUpdate:
+                input.releaseUpdate === 'preview' ? 'preview' : { token: text(object(input.releaseUpdate).token, 64) },
+            }),
             target: {
               registry: input.registry === undefined ? 'official' : text(input.registry, 64),
               name: text(input.name, 214),
@@ -1706,7 +1780,8 @@ export class ManagementService {
           if (!this.backups) fail('BACKUP_NOT_SUPPORTED', 409)
           await this.backups!.authorize(actor)
         } else if (op.kind === 'battle.terminate') await this.auth.authorize(actor)
-        else if (['environment.apply', 'environment.import'].includes(op.kind)) await this.auth.authorize(actor)
+        else if (['environment.apply', 'environment.import', 'environment.update'].includes(op.kind))
+          await this.auth.authorize(actor)
         else if (op.kind === 'environment.export') await this.auth.authorize(actor)
         else {
           await this.auth.authorize(actor)

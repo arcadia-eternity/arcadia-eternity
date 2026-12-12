@@ -25,7 +25,7 @@ type InstalledTree = {
   direct: Record<string, string>
 }
 
-export type UpmResult = InstalledTree | { error: string }
+export type UpmResult = InstalledTree | { error: string } | { downloaded: number }
 
 const project = '/project'
 const modules = `${project}/node_modules`
@@ -54,6 +54,7 @@ async function run({ manifest, archives, npmRegistry = DEFAULT_NPM_REGISTRY }: U
   // UPM uses global fetch. Allow public registry metadata and HTTPS archives with a byte limit.
   const fetchPackage = globalThis.fetch.bind(globalThis)
   let downloaded = 0
+  let reported = 0
   globalThis.fetch = async (input, init) => {
     const url = new URL(input instanceof Request ? input.url : input)
     if (
@@ -74,6 +75,10 @@ async function run({ manifest, archives, npmRegistry = DEFAULT_NPM_REGISTRY }: U
         transform(chunk, controller) {
           downloaded += chunk.byteLength
           if (downloaded > limit) throw new Error('工坊下载内容过大')
+          if (!reported || downloaded - reported >= 256 * 1024) {
+            self.postMessage({ downloaded } satisfies UpmResult)
+            reported = downloaded
+          }
           controller.enqueue(chunk)
         },
       }),

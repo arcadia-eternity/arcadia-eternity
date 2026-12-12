@@ -14,6 +14,7 @@ import {
   WorkshopClient,
   assertGraphNotRevoked,
   availableVersions,
+  eligibleUpdate,
   npmVersionLister,
   parseLockedGit,
   registryIdPattern,
@@ -282,8 +283,8 @@ export class ServerWorkshop implements WorkshopGraphCheck {
     if (target.expectedSource !== undefined && target.expectedSource !== source)
       failure('WORKSHOP_VERSION_SOURCE_CHANGED', 409)
     if (resolved.project.kind === 'environment') {
-      const latest = (await this.#versions(view, target.name, signal)).find(item => item.updateEligible !== false)
-      if (!latest || latest.version !== resolved.version) failure('WORKSHOP_ENVIRONMENT_LATEST_REQUIRED', 409)
+      const latest = eligibleUpdate(await this.#versions(view, target.name, signal), '')
+      if (!latest || latest !== resolved.version) failure('WORKSHOP_ENVIRONMENT_LATEST_REQUIRED', 409)
     }
     if (hostProvided(resolved.project)) failure('WORKSHOP_HOST_PROVIDED', 409)
     // Official projects come only from the official index.

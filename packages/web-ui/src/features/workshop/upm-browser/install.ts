@@ -1,4 +1,5 @@
 import { valid } from 'semver'
+import type { ReportProgress } from '../../content/installProgress'
 import { readWebBase, usesWebInstallation } from '@/services/webInstallation'
 import type { RootManifest } from 'upm/resolver'
 import {
@@ -50,10 +51,13 @@ export async function installWorkshopPackages(
   roomAcquisition = false,
   roomPins: ReadonlyMap<string, string> = new Map(),
   freshInstall = false,
+  options: { report?: ReportProgress; pins?: Record<string, string>; changeBase?: boolean } = {},
 ): Promise<BrowserInstallation> {
   if (!window.isSecureContext) throw new Error('网页工坊安装需要 HTTPS 或 localhost。')
   const signal = AbortSignal.timeout(180_000)
   const targets = [target, ...additions]
+  const { report } = options
+  report?.({ stage: 'acquiring', name: target.project.name })
   const recipe =
     target.project.kind === 'environment'
       ? await fetchRecipe(target, roomPins.get(target.project.name), signal)
@@ -113,6 +117,8 @@ export async function installWorkshopPackages(
   const host = { version: baseVersion, integrity: await archiveIntegrity(hostBytes), files: installedBase?.files }
   const saved = !freshInstall && previousLock ? readNpmLock(previousLock) : undefined
   if (saved && saved.packages[baseLocation]?.resolved !== hostArchive) throw new Error('环境锁缺少内置基础包')
+  if (saved && options.changeBase)
+    saved.packages[baseLocation] = { version: baseVersion, resolved: hostArchive, integrity: host.integrity }
   if (roomAcquisition && saved && !sameDependencies(saved.packages[''], root))
     throw new Error('工坊配方与房间锁文件不匹配')
   const locked = saved || published
@@ -135,21 +141,25 @@ export async function installWorkshopPackages(
   const changedNames = new Set<string>()
   for (const entry of currentEntries) {
     const prior = recorded.get(entry.name)
-    if (entry.name !== baseName && (prior?.spec !== entry.spec || prior.optional !== entry.optional)) {
+    const pin = options.pins?.[entry.name]
+    if (entry.name !== baseName && (pin || prior?.spec !== entry.spec || prior.optional !== entry.optional)) {
       changedNames.add(entry.name)
       const field = entry.optional ? 'optionalDependencies' : 'dependencies'
-      changed[field]![entry.name] = entry.spec
+      changed[field]![entry.name] = pin ?? entry.spec
     }
   }
 
   let installation
   if (!changedNames.size) {
+    report?.({ stage: 'verifying' })
     installation = await replayNpmLock(
       locked || { lockfileVersion: 3, packages: { '': root } },
       root,
       host,
       recipe?.files,
       signal,
+      undefined,
+      report,
     )
   } else {
     const archives = new Map<string, Uint8Array<ArrayBuffer>>()
@@ -205,16 +215,19 @@ export async function installWorkshopPackages(
       )
         changed[entry.optional ? 'optionalDependencies' : 'dependencies']![name] ??= pin.version
     }
+    report?.({ stage: 'resolving' })
     const installed = await runWorker(
       { manifest: changed, archives, npmRegistry: readPackageSources().npmRegistry },
       signal,
+      report,
     )
+    report?.({ stage: 'verifying' })
     const lock = projectNpmLock(root, locked || undefined, installed, provenance, changedNames)
     for (const row of installed.packages) {
       const resolved = provenance.get(row.resolved) ?? row.resolved
       provided.set(resolved + '\n' + row.integrity, row.files)
     }
-    installation = await replayNpmLock(lock, root, host, recipe?.files, signal, provided)
+    installation = await replayNpmLock(lock, root, host, recipe?.files, signal, provided, report)
     for (const [location, edges] of lock.edges) {
       const actual = installation.packages.get(location)
       if (actual && Object.entries(edges).some(([name, edge]) => actual.dependencies[name] !== edge))
@@ -240,13 +253,13 @@ export async function installWorkshopPackages(
         ...(manifest.name !== baseName && { resolved }),
       })),
   ]
-  const options = {
+  const verification = {
     hostProvided: (item: WorkshopGraphPackage) => item.name === baseName,
     npmRegistry: browserWorkshopLockRegistry(),
   }
   for (const item of targets) {
     if (item === target && release) {
-      verifyWorkshopGraph(view, target, graph, options)
+      verifyWorkshopGraph(view, target, graph, verification)
       continue
     }
     const row = packages.get(direct[item.project.name])
@@ -261,7 +274,7 @@ export async function installWorkshopPackages(
       view,
       { ...item, version: row.manifest.version },
       [{ name: row.manifest.name, version: row.manifest.version, resolved: row.resolved }, ...graph],
-      options,
+      verification,
     )
   }
   return {
@@ -281,7 +294,7 @@ async function fetchRecipe(target: WorkshopInstallTarget, pinned: string | undef
   return { files: await fetchGitFiles(resolved, signal), resolved }
 }
 
-async function runWorker(input: UpmInput, signal: AbortSignal) {
+async function runWorker(input: UpmInput, signal: AbortSignal, report?: ReportProgress) {
   signal.throwIfAborted()
   const worker = new Worker(new URL('./worker.ts', import.meta.url), { type: 'module' })
   let abort: () => void = () => {}
@@ -290,7 +303,8 @@ async function runWorker(input: UpmInput, signal: AbortSignal) {
       abort = () => reject(signal.reason)
       signal.addEventListener('abort', abort, { once: true })
       worker.onmessage = ({ data }: MessageEvent<UpmResult>) => {
-        if ('error' in data) reject(new Error(data.error))
+        if ('downloaded' in data) report?.({ stage: 'installing', bytes: data.downloaded })
+        else if ('error' in data) reject(new Error(data.error))
         else resolve(data)
       }
       worker.onerror = event => reject(new Error(event.message || 'UPM 浏览器安装器启动失败'))

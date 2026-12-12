@@ -236,7 +236,8 @@ it('declares an earlier browser receipt as npm ranges and updates it through the
       rules: { schemaVersion: 2 },
     } as never,
   })
-  applyEdit.mockResolvedValue({ browserEnvironmentId: entry.id })
+  const apply = vi.fn()
+  applyEdit.mockResolvedValue({ browserEnvironmentId: entry.id, plan: { changes: [], apply } })
   try {
     page = mount(PublicEnvironments, { props: { bundled: true, selection: entry.id } })
     await flushPromises()
@@ -245,14 +246,18 @@ it('declares an earlier browser receipt as npm ranges and updates it through the
       [recipe.name]: recipe.version,
       [base.name]: '^6.2.0',
     })
-    await page
-      .findAll('button')
-      .find(item => item.text() === '更新依赖')!
-      .trigger('click')
-    await flushPromises()
-    expect(applyEdit).toHaveBeenCalledWith(
-      expect.objectContaining({ expectedRevision: 'edit-1', updateDependencies: true }),
+    const notify = vi.fn()
+    const plan = await workspace.props('updateDependencies')!(
+      workspace.props('environments')[0]!,
+      { [base.name]: '6.2.1' },
+      notify,
     )
+    expect(applyEdit).toHaveBeenCalledWith(
+      expect.objectContaining({ expectedRevision: 'edit-1', versions: { [base.name]: '6.2.1' } }),
+    )
+    expect(apply).not.toHaveBeenCalled()
+    await plan.apply(notify)
+    expect(apply).toHaveBeenCalledOnce()
     const pinned = library.browserWorkspaceSnapshot({ ...entry, dependencySpecs: { [base.name]: '6.2.0' } })
     expect(pinned.environment.document.packages[base.name]).toBe('6.2.0')
   } finally {

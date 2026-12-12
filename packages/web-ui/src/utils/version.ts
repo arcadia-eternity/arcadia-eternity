@@ -1,6 +1,7 @@
 import { ElMessage, ElMessageBox } from 'element-plus'
 import packageJson from '../../package.json'
 import { getDesktopApi, isDesktop } from './env'
+import { automaticInstallation } from '@/features/content/installProgress'
 
 export interface VersionInfo {
   version: string
@@ -130,10 +131,21 @@ async function handleUpdateInstallation(version: string): Promise<void> {
     type: 'info',
   })
 
-  ElMessage.info('开始下载更新...')
-  if (!api.downloadUpdate) return api.downloadAndInstallUpdate()
-  await api.downloadUpdate()
-  ElMessage.success('客户端更新已下载，退出时安装')
+  const download = { stage: 'acquiring', message: '下载客户端', name: version }
+  const report = automaticInstallation(download)
+  let unsubscribe: (() => void) | undefined
+  try {
+    unsubscribe = api.onUpdateProgress?.(({ transferred, total }) =>
+      report({ ...download, bytes: transferred, totalBytes: total > 0 ? total : undefined }),
+    )
+    if (api.downloadUpdate) {
+      await api.downloadUpdate()
+      ElMessage.success('客户端更新已下载，退出时安装')
+    } else await api.downloadAndInstallUpdate()
+  } finally {
+    unsubscribe?.()
+    report()
+  }
 }
 
 export async function checkForUpdates(
@@ -185,7 +197,10 @@ export async function checkForUpdates(
         try {
           await handleUpdateInstallation(update.version)
         } catch (error) {
-          if (error !== 'cancel' && error !== 'close') throw error
+          if (error !== 'cancel' && error !== 'close') {
+            onError?.(error)
+            ElMessage.error('客户端下载失败，请稍后重试')
+          }
         }
       }
     } else {

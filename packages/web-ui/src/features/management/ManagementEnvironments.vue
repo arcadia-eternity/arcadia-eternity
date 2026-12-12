@@ -1,5 +1,7 @@
 <script setup lang="ts">
 import { ref } from 'vue'
+import type { UpdateSource } from '../content/environmentUpdates'
+import InstallProgress from '../content/InstallProgress.vue'
 import { ElButton } from 'element-plus'
 import type { ManagementController } from './useManagementController'
 import EnvironmentWorkspace, { type EnvironmentNavigation } from './EnvironmentWorkspace.vue'
@@ -7,7 +9,8 @@ import ServerWorkshopInstall from './ServerWorkshopInstall.vue'
 import EnvironmentTransfers from './EnvironmentTransfers.vue'
 import EnvironmentServerUsage from './EnvironmentServerUsage.vue'
 import EnvironmentImportDialog from './EnvironmentImportDialog.vue'
-const { controller, navigation, hideNavigation } = defineProps<{
+const { controller, navigation, hideNavigation, updateSource } = defineProps<{
+  updateSource?: UpdateSource
   controller: ManagementController
   hideNavigation?: boolean
   navigation?: EnvironmentNavigation
@@ -59,6 +62,12 @@ function openImport() {
     @export="exportEnvironment"
     :can-edit="isAdministrator"
     :can-prepare="isAdministrator"
+    :update-dependencies="
+      isAdministrator && updateSource && supported('workspace.dependency-preview')
+        ? controller.previewDependencies
+        : undefined
+    "
+    :update-source="updateSource"
     :can-use="false"
     :show-use-actions="false"
     :can-delete="isAdministrator"
@@ -77,6 +86,8 @@ function openImport() {
     @use="useEnvironment"
     @delete="version => state.mutate('DELETE', `${workspacePath}/installations/${encode(version.installationId)}`)"
   >
+    <template #error><InstallProgress :value="controller.environmentProgress.value" /></template>
+    <template #release="{ environment }"><slot name="release" :environment="environment" /></template>
     <template #toolbar>
       <slot name="toolbar" />
       <ServerWorkshopInstall
@@ -106,7 +117,9 @@ function openImport() {
         if (await importEnvironment(input)) importing = false
       }
     "
-  />
+  >
+    <InstallProgress :value="controller.environmentProgress.value" />
+  </EnvironmentImportDialog>
   <EnvironmentTransfers
     v-if="supported('workspace.transfers')"
     :key="client?.context.endpoint"

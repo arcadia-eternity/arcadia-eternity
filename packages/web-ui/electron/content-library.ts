@@ -25,6 +25,7 @@ import {
   isDependencySpec,
   parseDependencySpec,
   parseExactPackageSpec,
+  pinDependencyUpdates,
   satisfiesSpec,
 } from '@arcadia-eternity/pack-loader/workshop'
 import type {
@@ -174,6 +175,7 @@ interface ProjectPreparationOptions {
   verify?: GraphCheck
   /** Resolve every declaration again, including the base, instead of reusing the lock. */
   updateDependencies?: boolean
+  dependencyUpdate?: PrepareEnvironmentInput['dependencyUpdate']
   /** Base releases installed for other environments, reused before downloading. */
   baseRoots?: string[]
 }
@@ -1580,6 +1582,7 @@ export class ContentLibrary {
       verify,
       packageSources,
       updateDependencies,
+      dependencyUpdate,
       baseRoots = [],
     }: ProjectPreparationOptions = {},
   ) {
@@ -1734,7 +1737,11 @@ export class ContentLibrary {
               projectDirectory = merged
             }
             if (offline) {
-              for (const [name, spec] of Object.entries(packages)) {
+              const selected =
+                dependencyUpdate && 'versions' in dependencyUpdate
+                  ? pinDependencyUpdates(packages, dependencyUpdate.versions)
+                  : packages
+              for (const [name, spec] of Object.entries(selected)) {
                 if (parseDependencySpec(spec)?.type !== 'git') continue
                 const lock = projectDirectory
                   ? await readJson<{
@@ -1809,7 +1816,7 @@ export class ContentLibrary {
                   ...Object.keys(selectedSources),
                 ],
               },
-              { signal: combined, onProgress, projectDirectory, updateDependencies },
+              { signal: combined, onProgress, projectDirectory, updateDependencies, dependencyUpdate },
               async staged => {
                 combined.throwIfAborted()
                 const id = randomUUID(),

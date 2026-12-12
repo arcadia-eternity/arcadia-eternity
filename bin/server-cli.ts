@@ -401,7 +401,14 @@ export async function runServerCli(args: string[]): Promise<number> {
         get bundledPackageRoot() {
           return bundledPackageRoot
         },
-        resolveBaseVersion: range => serverBaseInRange(config.dataDirectory, range),
+        resolveBaseVersion: (range, { latest, signal }) =>
+          serverBaseInRange(
+            config.dataDirectory,
+            range,
+            latest && !options.offlineContent && options.workshopInstall === 'on'
+              ? { signal, registry: options.npmRegistry }
+              : undefined,
+          ),
         allowThirdPartyContent: options.allowThirdPartyContent || options.allowThirdPartyExecution,
         registry: options.npmRegistry,
         offline: options.offlineContent,

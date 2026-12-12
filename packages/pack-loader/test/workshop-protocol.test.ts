@@ -5,6 +5,9 @@ import { join } from 'node:path'
 import {
   WorkshopClient,
   availableVersions,
+  dependencyUpdateRange,
+  eligibleUpdate,
+  pinDependencyUpdates,
   isDependencySpec,
   jsdelivrGitVersionLister,
   matchesWorkshopSource,
@@ -24,6 +27,32 @@ import {
 import { fileWorkshopCacheStore, parseTagVersions } from '../node'
 
 const commit = 'a'.repeat(40)
+it('selects eligible updates within npm and Git ranges, preserving pins and sources', () => {
+  const versions = ['2.0.0', '1.9.0-beta.1', '1.8.0', '1.5.0', '1.4.0'].map(version => ({ version }))
+  expect(eligibleUpdate(versions, '1.3.0', '^1.3', version => version === '1.8.0')).toBe('1.5.0')
+  expect(eligibleUpdate([{ version: '1.2.0', updateEligible: false }], '1.1.0')).toBeUndefined()
+  expect(eligibleUpdate(versions, '1.5.0', '~1.5')).toBeUndefined()
+  const git = 'github:demo/pets#semver:'
+  const packages = { pets: git + '^1', pinned: '1.0.0', local: 'file:candidates/old.tgz' }
+  expect(pinDependencyUpdates(packages, { pets: '1.5.0' })).toEqual({ ...packages, pets: git + '1.5.0' })
+  expect(packages.pets).toBe(git + '^1')
+  for (const spec of [
+    '1.0.0',
+    '= 1.0.0',
+    git + '1.2.3',
+    `github:demo/pets#${commit}`,
+    packages.local,
+    'https://example.com/p.tgz',
+  ])
+    expect(dependencyUpdateRange(spec)).toBeUndefined()
+  for (const [name, version] of [
+    ['pets', '2.0.0'],
+    ['pinned', '1.0.1'],
+    ['local', '1.1.0'],
+    ['missing', '1.1.0'],
+  ])
+    expect(() => pinDependencyUpdates(packages, { [name]: version })).toThrow()
+})
 const index = (revocations: WorkshopIndex['revocations'] = []): WorkshopIndex => ({
   type: 'index',
   spec: 2,

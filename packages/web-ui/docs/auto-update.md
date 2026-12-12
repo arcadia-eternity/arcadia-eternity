@@ -23,4 +23,4 @@
 
 正在对战的房间持有原修订直到租约结束。官方预设切换期间保留旧材料。离线选择只读本机内容。
 
-开发环境通过 `pnpm --filter @arcadia-eternity/web-ui run dev:desktop` 启动桌面壳。验证程序更新需使用生产构建和已发布的更新清单。可通过 `node --test scripts/merge-desktop-release-manifests.test.mjs` 检查各平台的清单和差分文件要求。
+开发环境通过 `pnpm --filter @arcadia-eternity/web-ui run dev:desktop` 启动桌面壳。验证程序更新需使用生产构建和已发布的更新清单。可通过 `node --test scripts/desktop-release-assets.test.mjs` 检查各平台的清单和差分文件要求。

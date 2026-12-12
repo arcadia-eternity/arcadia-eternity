@@ -1,5 +1,8 @@
 <script setup lang="ts">
 import PackageTargetPicker from '../content/PackageTargetPicker.vue'
+import InstallProgress from '../content/InstallProgress.vue'
+import { useInstallProgress } from '../content/installProgress'
+import type { ManagementOperation } from '@/types/management'
 import type { PackageEnvironmentTarget } from '../content/packageTarget'
 import { computed, ref, shallowRef, watch } from 'vue'
 import { ElAlert, ElButton, ElDialog, ElForm, ElFormItem, ElInput } from 'element-plus'
@@ -11,6 +14,7 @@ import type { ManagementController } from './useManagementController'
 const { controller } = defineProps<{ controller: ManagementController }>()
 const { client, server, workspacePath, environments, bindings, busy, state } = controller
 const open = ref(false)
+const { progress, report } = useInstallProgress()
 const registry = ref('')
 const registries = shallowRef<WorkshopRegistryEntry[]>([])
 const index = shallowRef<WorkshopSummary>()
@@ -92,19 +96,29 @@ async function install() {
   if (!ready.value || !project.value) return
   const owner = client.value
   const serverName = destination.value
-  const submitted = await state.mutate('POST', workspacePath.value + '/workshop/install', {
-    registry: registry.value,
-    name: project.value.name,
-    version: version.value,
-    ...(project.value.kind === 'package' &&
-      target.value && {
-        environmentId: target.value.id,
-        ...(target.value.revision === null && { newEnvironmentName: target.value.name }),
-        expectedRevision: target.value.revision,
-      }),
-  })
+  report({ stage: 'acquiring', name: project.value.name })
+  const submitted = await state.mutate<ManagementOperation>(
+    'POST',
+    workspacePath.value + '/workshop/install',
+    {
+      registry: registry.value,
+      name: project.value.name,
+      version: version.value,
+      ...(project.value.kind === 'package' &&
+        target.value && {
+          environmentId: target.value.id,
+          ...(target.value.revision === null && { newEnvironmentName: target.value.name }),
+          expectedRevision: target.value.revision,
+        }),
+    },
+    undefined,
+    async operation => {
+      await controller.followOperation(operation, report)
+    },
+  )
+  progress.value = undefined
   if (submitted && owner === client.value) {
-    state.notice.value = `已向「${serverName}」提交安装任务`
+    state.notice.value = `已安装到「${serverName}」`
     open.value = false
   }
 }
@@ -112,7 +126,15 @@ async function install() {
 
 <template>
   <ElButton :disabled="busy" @click="open = true">安装到服务器</ElButton>
-  <ElDialog v-model="open" append-to-body title="安装到服务器" width="min(30rem, 94vw)">
+  <ElDialog
+    v-model="open"
+    append-to-body
+    title="安装到服务器"
+    width="min(30rem, 94vw)"
+    :show-close="!busy"
+    :close-on-click-modal="!busy"
+    :close-on-press-escape="!busy"
+  >
     <ElForm label-position="top" @submit.prevent="install">
       <ElFormItem label="目标服务器">{{ destination }}</ElFormItem>
       <ElFormItem v-if="registries.length > 1" label="工坊源">
@@ -152,6 +174,7 @@ async function install() {
         :closable="false"
         role="alert"
       />
+      <InstallProgress :value="progress" />
       <ElButton type="primary" native-type="submit" :disabled="!ready" :loading="busy">{{
         project?.kind === 'package'
           ? target?.revision === null

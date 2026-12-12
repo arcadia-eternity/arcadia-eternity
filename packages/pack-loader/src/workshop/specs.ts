@@ -57,6 +57,62 @@ export function parseDependencySpec(spec: unknown): DependencySpec | undefined {
 
 export const isDependencySpec = (spec: unknown): spec is string => parseDependencySpec(spec) !== undefined
 
+export function dependencyUpdateRange(spec: string) {
+  const parsed = parseDependencySpec(spec)
+  const range = parsed && parsed.type !== 'tarball' ? parsed.range : undefined
+  return range && !semver.valid(semver.validRange(range)) ? range : undefined
+}
+
+export function pinDependencyUpdates(declarations: Record<string, string>, versions: Record<string, string>) {
+  const result = { ...declarations }
+  if (!versions || typeof versions !== 'object' || Array.isArray(versions) || !Object.keys(versions).length)
+    fail('INSTALL_VERSION_INVALID')
+  for (const [name, version] of Object.entries(versions)) {
+    const spec = declarations[name]
+    const range = Object.hasOwn(declarations, name) && dependencyUpdateRange(spec)
+    if (!range || !isExactVersion(version) || !semver.satisfies(version, range)) fail('INSTALL_VERSION_INVALID', name)
+    result[name] = spec === range ? version : spec.slice(0, -range.length) + version
+  }
+  return result
+}
+
+export function eligibleUpdate(
+  versions: readonly { version: string; updateEligible?: false }[],
+  current: string,
+  range?: string,
+  revoked: (version: string) => boolean = () => false,
+) {
+  return versions.find(
+    ({ version, updateEligible }) =>
+      updateEligible !== false &&
+      semver.valid(version) &&
+      !revoked(version) &&
+      (!current || (semver.valid(current) && semver.gt(version, current))) &&
+      (!semver.prerelease(version) || (current && semver.prerelease(current))) &&
+      (!range || semver.satisfies(version, range)),
+  )?.version
+}
+
+/** Leaf changes keep review useful even for a large nested rules document. */
+export function ruleChanges(before: unknown, after: unknown) {
+  const changes: { name: string; before?: string; after?: string }[] = []
+  const record = (value: unknown): value is Record<string, unknown> =>
+    !!value && typeof value === 'object' && !Array.isArray(value)
+  function compare(left: unknown, right: unknown, path: string) {
+    if (left === right) return
+    if ((record(left) || left === undefined) && (record(right) || right === undefined)) {
+      for (const key of new Set([...Object.keys(left ?? {}), ...Object.keys(right ?? {})]))
+        compare(left?.[key], right?.[key], path ? `${path}.${key}` : key)
+      return
+    }
+    const a = JSON.stringify(left),
+      b = JSON.stringify(right)
+    if (a !== b) changes.push({ name: path, before: a, after: b })
+  }
+  compare(before, after, '')
+  return changes
+}
+
 /** The commit npm locked for a Git dependency, from a lockfile `resolved` value such as `git+ssh://git@host/a/b.git#sha`. */
 export function parseLockedGit(resolved: unknown): { repository: string; commit: string } | undefined {
   if (typeof resolved !== 'string') return undefined
