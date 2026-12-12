@@ -178,7 +178,7 @@ export class UseSkillContext extends Context {
 
   private hitCursor = 1
 
-  /** One-based loop cursor; advances past the resolved total on completion, but not on a miss. */
+  /** One-based attempt cursor; unmerged misses advance it just like landed strikes. */
   get currentHitCount(): number {
     return this.hitCursor
   }
