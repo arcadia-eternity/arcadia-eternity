@@ -1,5 +1,19 @@
 # Changelog
 
+## [6.9.0](https://github.com/arcadia-eternity/arcadia-eternity/compare/data-pack-base-v6.8.0...data-pack-base-v6.9.0) (2026-12-12)
+
+
+### ✨ Features
+
+* **base:** add Maoguai and the grass and fire Yite evolutions ([b5ce6eb](https://github.com/arcadia-eternity/arcadia-eternity/commit/b5ce6eb24b0d64cb6b1650246b56d780fbd31bc7))
+* **battle:** resolve multihit strikes independently and align random battles with 120 rules ([5a19baf](https://github.com/arcadia-eternity/arcadia-eternity/commit/5a19bafa5c1fbde26f2f9809c4d72be930f0d346))
+* **content:** bundle three verified community releases with the official random battle environment ([d454751](https://github.com/arcadia-eternity/arcadia-eternity/commit/d4547519cd74ec051f8049ec3ffd1685c028a2a7))
+
+
+### 🐛 Bug Fixes
+
+* **base:** apply flow marks before resolving the triggering hit ([b848043](https://github.com/arcadia-eternity/arcadia-eternity/commit/b848043bdd6a368f96c3adcc4903e582290a0947))
+
 ## [6.8.0](https://github.com/arcadia-eternity/arcadia-eternity/compare/data-pack-base-v6.7.1...data-pack-base-v6.8.0) (2026-12-12)
 
 
