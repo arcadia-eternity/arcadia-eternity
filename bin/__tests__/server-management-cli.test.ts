@@ -199,6 +199,7 @@ it('starts a shipped random match offline and exposes only the receiving seat’
   directories.push(directory)
   const { origin } = await start(directory, ['--offline-content'])
   const random = (await catalog(origin)).find(item => item.environmentId === 'random-battle')!
+  expect(random.matchmakingPriority).toBeGreaterThan(0)
   const players = await Promise.all([guest(origin), guest(origin)])
   for (const socket of players) {
     await accepted(socket, 'joinMatchmaking', {
@@ -566,7 +567,7 @@ it('runs guest management with SQLite, one-use owner login, restart identity, an
   const root = await mkdtemp(join(tmpdir(), 'arcadia-management-cli-'))
   directories.push(root)
   const directory = join(root, 'server')
-  const first = await start(directory)
+  const first = await start(directory, ['--offline-content'])
   const identity = JSON.parse(await readFile(join(directory, 'identity.json'), 'utf8')).serverId
   expect((await (await fetch(first.origin + '/api/v1/server-info')).json()).serverId).toBe(identity)
   expect((await fetch(first.origin + '/api/management/v1/servers')).status).toBe(401)
@@ -583,7 +584,14 @@ it('runs guest management with SQLite, one-use owner login, restart identity, an
   expect(response.headers.get('set-cookie')).toContain('HttpOnly')
   expect((await exchange()).status).toBe(401)
   await stop(first.child)
-  const second = await start(directory)
+  const second = await start(directory, ['--offline-content', '--matchmaking-order', 'training-120,builtin-server'])
+  const published = await catalog(second.origin)
+  expect(published.find(item => item.environmentId === 'training-120')?.matchmakingPriority).toBe(2)
+  expect(published.find(item => item.isDefault)).toMatchObject({
+    environmentId: 'builtin-server',
+    matchmakingPriority: 1,
+  })
+  expect(published.find(item => item.environmentId === 'random-battle')?.matchmakingPriority).toBeUndefined()
   expect((await (await fetch(second.origin + '/api/v1/server-info')).json()).serverId).toBe(identity)
   const originalRequest = await administrator(second.origin, directory)
   const originalServer = (await originalRequest<{ servers: Server[] }>('/servers')).servers[0]
@@ -613,7 +621,7 @@ it('runs guest management with SQLite, one-use owner login, restart identity, an
     ['restored', restored],
   ] as const) {
     const target = join(root, mode)
-    const running = await start(target)
+    const running = await start(target, ['--offline-content'])
     const request = await administrator(running.origin, target)
     const server = (await request<{ servers: Server[] }>('/servers')).servers[0]
     const bindings = (await request<{ bindings: Binding[] }>(`/servers/${server.id}/bindings`)).bindings
@@ -639,7 +647,7 @@ it('runs guest management with SQLite, one-use owner login, restart identity, an
     expect(await catalog(running.origin)).toHaveLength(3)
     await stop(running.child)
   }
-}, 90_000)
+}, 150_000)
 
 it('applies the bundled base from local files even when the registry is unreachable', async () => {
   const directory = await mkdtemp(join(tmpdir(), 'arcadia-cli-local-base-'))

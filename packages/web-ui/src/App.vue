@@ -24,14 +24,6 @@
           </div>
         </div>
         <div class="compact-navigation-actions flex items-center gap-2">
-          <router-link
-            v-if="!isStaticMode"
-            :to="{ name: 'Matchmaking' }"
-            class="matchmaking-nav matchmaking-nav--compact"
-            aria-label="普通匹配"
-          >
-            匹配
-          </router-link>
           <ConnectionStatus v-if="!isStaticMode" />
           <span v-if="!isStaticMode && battleClientStore.isConnected" class="hidden min-[400px]:inline-flex">
             <el-tag type="info" effect="dark" class="text-xs" size="small">
@@ -68,10 +60,6 @@
           >
             对战大厅
           </el-button>
-          <router-link v-if="!isStaticMode" :to="{ name: 'Matchmaking' }" class="matchmaking-nav">
-            <Search class="h-4 w-4" aria-hidden="true" />
-            普通匹配
-          </router-link>
           <el-button
             type="warning"
             icon="Edit"
@@ -139,13 +127,13 @@
 
     <LocalServerStatus v-if="$route.name !== 'Management'" />
     <aside
-      v-if="matchmaking?.waiting && $route.name !== 'Matchmaking'"
+      v-if="matchmaking?.waiting && $route.name !== 'Lobby'"
       class="flex shrink-0 flex-wrap items-center justify-center gap-x-4 gap-y-1 bg-blue-50 px-4 py-2 text-sm text-blue-900"
       aria-label="普通匹配"
       data-testid="background-matchmaking"
     >
       <span role="status">{{ matchmaking.statusLabel }}</span>
-      <router-link :to="{ name: 'Matchmaking' }" class="text-blue-700 underline">查看匹配</router-link>
+      <router-link :to="{ name: 'Lobby' }" class="text-blue-700 underline">查看匹配</router-link>
       <el-button size="small" :disabled="matchmaking.canceling" @click="matchmaking.cancel">取消匹配</el-button>
     </aside>
 
@@ -507,7 +495,7 @@ import { useGameSettingStore } from './stores/gameSetting'
 import { usePrivateRoomStore } from './stores/privateRoom'
 import { useMatchmakingStore } from './stores/matchmaking'
 import { BattleMessageType, type BattleState } from '@arcadia-eternity/const'
-import { Menu, Close, House, Edit, MagicStick, Box, User, Setting, FolderOpened, Search } from '@element-plus/icons-vue'
+import { Menu, Close, House, Edit, MagicStick, Box, User, Setting, FolderOpened } from '@element-plus/icons-vue'
 import VersionInfo from '@/components/VersionInfo.vue'
 import ConnectionStatus from '@/components/ConnectionStatus.vue'
 import { activeMediaCatalog } from '@/services/mediaLoader'
@@ -592,7 +580,7 @@ const matchmaking = isStaticMode ? null : useMatchmakingStore()
 watch(
   () => matchmaking?.error,
   error => {
-    if (error && router.currentRoute.value.name !== 'Matchmaking') ElMessage.warning(error)
+    if (error && router.currentRoute.value.name !== 'Lobby') ElMessage.warning(error)
   },
 )
 
@@ -1349,39 +1337,6 @@ main {
 }
 .desktop-navigation .el-button + .el-button {
   margin-left: 0;
-}
-
-.matchmaking-nav {
-  display: inline-flex;
-  flex: none;
-  min-height: 32px;
-  align-items: center;
-  gap: 0.375rem;
-  padding: 0 0.75rem;
-  border: 1px solid #60a5fa;
-  border-radius: 0.375rem;
-  background: #1d4ed8;
-  color: #fff;
-  font-size: 0.875rem;
-  font-weight: 600;
-  text-decoration: none;
-  white-space: nowrap;
-}
-
-.matchmaking-nav:hover {
-  background: #1e40af;
-}
-
-.matchmaking-nav[aria-current='page'],
-.matchmaking-nav:focus-visible {
-  outline: 2px solid #bfdbfe;
-  outline-offset: 2px;
-}
-
-.matchmaking-nav--compact {
-  min-height: 44px;
-  padding: 0 0.625rem;
-  font-size: 0.75rem;
 }
 
 @media (max-width: 399px) {

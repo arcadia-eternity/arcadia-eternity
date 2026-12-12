@@ -4,15 +4,19 @@ import { createPinia, setActivePinia } from 'pinia'
 import { defineComponent } from 'vue'
 import { useMatchmakingStore } from '@/stores/matchmaking'
 import { useServerStateStore } from '@/stores/serverState'
-import MatchmakingPage from '../MatchmakingPage.vue'
+import MatchmakingPanel from '../MatchmakingPanel.vue'
 
 const mocks = vi.hoisted(() => ({
+  getLastMatchingConfig: vi.fn(),
   rooms: {
     environments: [{ id: 'official', packages: [] }] as Array<{
       id: string
+      environmentId?: string
+      environmentName?: string
       packages: { name: string; version: string }[]
       rules?: import('@arcadia-eternity/protocol').EnvironmentRules
       matchmakingEnabled?: boolean
+      matchmakingPriority?: number
       isDefault?: boolean
       executionPolicy?: 'server' | 'peer'
     }>,
@@ -42,7 +46,7 @@ vi.mock('@/stores/petStorage', () => ({
   usePetStorageStore: () => ({
     teams: [{ name: '测试队伍', pets: [] }],
     currentTeamIndex: 0,
-    getLastMatchingConfig: () => null,
+    getLastMatchingConfig: mocks.getLastMatchingConfig,
     saveLastMatchingConfig: vi.fn(),
   }),
 }))
@@ -62,6 +66,7 @@ const stubs = {
 }
 beforeEach(() => {
   vi.resetAllMocks()
+  sessionStorage.clear()
   setActivePinia(createPinia())
   mocks.rooms.environments = [{ id: 'official', packages: [] }]
   mocks.rooms.cancelMatchmaking.mockResolvedValue(undefined)
@@ -79,7 +84,7 @@ it('offers peer matchmaking and waits for fixed execution materials before readi
         finish = () => resolve(prepared)
       }),
   )
-  const panel = mount(MatchmakingPage, { global: { stubs } })
+  const panel = mount(MatchmakingPanel, { global: { stubs } })
   await flushPromises()
   expect(mocks.rooms.prepareMatchmakingEnvironment).toHaveBeenCalledWith('peer-env')
   expect(panel.text()).toContain('@community/game 1.0.0 · 玩家主机')
@@ -98,7 +103,7 @@ it('does not start a late content preparation after leaving while loading the ca
         finish = resolve
       }),
   )
-  const panel = mount(MatchmakingPage, { global: { stubs } })
+  const panel = mount(MatchmakingPanel, { global: { stubs } })
   panel.unmount()
   finish()
   await flushPromises()
@@ -114,7 +119,7 @@ it('invalidates store preparation when unmounted while content is loading', asyn
         finish = () => resolve(prepared)
       }),
   )
-  const panel = mount(MatchmakingPage, { global: { stubs } })
+  const panel = mount(MatchmakingPanel, { global: { stubs } })
   await flushPromises()
   expect(mocks.rooms.prepareMatchmakingEnvironment).toHaveBeenCalledOnce()
   panel.unmount()
@@ -133,7 +138,7 @@ it('keeps joining after leaving the page and supports cancellation while prepara
         finish = resolve
       }),
   )
-  const panel = mount(MatchmakingPage, { global: { stubs } })
+  const panel = mount(MatchmakingPanel, { global: { stubs } })
   await flushPromises()
   await panel.get('[data-testid="start-matchmaking-button"]').trigger('click')
   const matchmaking = useMatchmakingStore()
@@ -156,7 +161,7 @@ it('keeps closed environments out of the queue even when the default is closed',
     { id: 'open', packages: [], matchmakingEnabled: true },
   ]
   mocks.rooms.prepareMatchmakingEnvironment.mockResolvedValue(prepared)
-  const panel = mount(MatchmakingPage, { global: { stubs } })
+  const panel = mount(MatchmakingPanel, { global: { stubs } })
   await flushPromises()
   expect(mocks.rooms.prepareMatchmakingEnvironment).toHaveBeenCalledWith('open')
   expect(panel.find('[data-testid="matchmaking-environment-select"]').exists()).toBe(false)
@@ -172,11 +177,65 @@ it('keeps closed environments out of the queue even when the default is closed',
   panel.unmount()
 })
 
+it.each([
+  [undefined, 'random-revision'],
+  ['http://other-server', 'random-revision'],
+  ['http://localhost', 'standard'],
+] as const)('uses the server order and respects a choice saved for %s', async (serverUrl, expected) => {
+  const randomPool = Array.from({ length: 6 }, (_, index) => ({
+    species: `species-${index}`,
+    presets: [{ preset: `preset-${index}`, weight: 1 }],
+  }))
+  mocks.rooms.environments = [
+    { id: 'standard', environmentName: '默认环境', packages: [], isDefault: true },
+    {
+      id: 'custom',
+      environmentName: '自定义',
+      matchmakingPriority: 1,
+      packages: [],
+      rules: { schemaVersion: 2, team: { randomPool } },
+    },
+    {
+      id: 'random-revision',
+      environmentId: 'featured',
+      environmentName: '推荐',
+      matchmakingPriority: 2,
+      packages: [],
+      rules: { schemaVersion: 2, team: { randomPool } },
+    },
+  ]
+  if (serverUrl) mocks.getLastMatchingConfig.mockReturnValue({ serverUrl, environmentId: 'standard' })
+  mocks.rooms.prepareMatchmakingEnvironment.mockResolvedValue(prepared)
+  const panel = mount(MatchmakingPanel, { global: { stubs } })
+  await flushPromises()
+  expect(panel.get('[data-testid="matchmaking-environment-select"]').text()).toBe('推荐自定义默认环境')
+  expect(mocks.rooms.prepareMatchmakingEnvironment).toHaveBeenCalledWith(expected)
+  expect(panel.find('[data-testid="matchmaking-team-selector"]').exists()).toBe(expected === 'standard')
+  panel.unmount()
+})
+
+it('falls back to the server default when the random pool cannot form a team', async () => {
+  mocks.rooms.environments = [
+    {
+      id: 'random-battle',
+      matchmakingPriority: 1,
+      packages: [],
+      rules: { schemaVersion: 2, team: { randomPool: [] } },
+    },
+    { id: 'standard', packages: [], isDefault: true },
+  ]
+  mocks.rooms.prepareMatchmakingEnvironment.mockResolvedValue(prepared)
+  const panel = mount(MatchmakingPanel, { global: { stubs } })
+  await flushPromises()
+  expect(mocks.rooms.prepareMatchmakingEnvironment).toHaveBeenCalledWith('standard')
+  panel.unmount()
+})
+
 it('shows the empty random pool in place of the team picker and blocks queue entry', async () => {
   const rules = { schemaVersion: 2 as const, team: { randomPool: [] } }
   mocks.rooms.environments = [{ id: 'random-battle', packages: [], rules }]
   mocks.rooms.prepareMatchmakingEnvironment.mockResolvedValue({ ...prepared, descriptor: { rules } })
-  const panel = mount(MatchmakingPage, { global: { stubs } })
+  const panel = mount(MatchmakingPanel, { global: { stubs } })
   await flushPromises()
   expect(panel.get('[role="status"]').text()).toBe('随机精灵池为空')
   expect(panel.find('[data-testid="matchmaking-team-selector"]').exists()).toBe(false)
@@ -186,7 +245,7 @@ it('shows the empty random pool in place of the team picker and blocks queue ent
 
 it('disables the queue and skips preparation when no environments offer matchmaking', async () => {
   mocks.rooms.environments = [{ id: 'friends', packages: [], matchmakingEnabled: false }]
-  const panel = mount(MatchmakingPage, { global: { stubs } })
+  const panel = mount(MatchmakingPanel, { global: { stubs } })
   await flushPromises()
   expect(panel.find('[data-testid="start-matchmaking-button"]').exists()).toBe(false)
   expect(panel.get('[role="status"]').text()).toContain('没有开放匹配的环境')

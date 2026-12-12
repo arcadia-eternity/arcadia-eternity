@@ -7,7 +7,7 @@ import { useBattleClientStore } from '@/stores/battleClient'
 import { useLocalServerStore } from '@/stores/localServer'
 import { usePrivateRoomStore } from '@/stores/privateRoom'
 
-const props = defineProps<{ page: 'lobby' | 'matchmaking' | 'servers' }>()
+const props = defineProps<{ page: 'lobby' | 'servers' }>()
 const client = useBattleClientStore()
 const auth = useAuthStore()
 const local = useLocalServerStore()
@@ -72,7 +72,7 @@ const status = computed(() => {
             {{ client.connectionError ? '重试连接' : '连接服务器' }}
           </el-button>
           <RouterLink
-            :to="page === 'matchmaking' ? '/servers?returnTo=matchmaking' : '/servers'"
+            to="/servers"
             class="inline-flex min-h-10 items-center text-sm font-medium text-blue-700 hover:underline"
           >
             {{ canSelectBackend() ? '切换服务器' : '服务器详情' }}

@@ -26,6 +26,7 @@ import { resolve, dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { attachDesktopContentControl } from './desktop-content-control'
 import { initializeHostEnvironment } from './host-environment-initialize'
+import matchmakingOrder from './matchmaking-order.json' with { type: 'json' }
 import { parseDesktopLaunch, saveDesktopLaunch } from './desktop-launch'
 import {
   createSingleProcessApp,
@@ -74,6 +75,11 @@ export async function runServerCli(args: string[]): Promise<number> {
     .option('--server-id <id>', 'Stable identity (generated once when omitted)', process.env.SERVER_ID)
     .option('--data-dir <directory>', 'Persistent server data directory', process.env.ARCADIA_DATA_DIR)
     .option('--workspace-root <directory>', 'Content workspace root', process.env.ARCADIA_WORKSPACE_ROOT)
+    .option(
+      '--matchmaking-order <ids>',
+      'Preferred matchmaking environment IDs, separated by commas',
+      process.env.ARCADIA_MATCHMAKING_ORDER,
+    )
     .option(
       '--base-pack-version <version>',
       'Official base version to use (installed version or bundled)',
@@ -156,6 +162,7 @@ export async function runServerCli(args: string[]): Promise<number> {
       serverId?: string
       dataDir?: string
       workspaceRoot?: string
+      matchmakingOrder?: string
       desktopClientEnvironments?: boolean
       basePackVersion?: string
       basePackAutoUpdate: boolean
@@ -507,6 +514,11 @@ export async function runServerCli(args: string[]): Promise<number> {
     }
     server = createSingleProcessApp({
       officialBase,
+      matchmakingOrder:
+        options.matchmakingOrder
+          ?.split(',')
+          .map(id => id.trim())
+          .filter(Boolean) ?? matchmakingOrder,
       knowsOfficialMaterial:
         desktopWorkspace?.knowsOfficialMaterial ??
         (await serverOfficialMaterials(config.dataDirectory, bundledPackageRoot)),

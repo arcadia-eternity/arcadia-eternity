@@ -75,6 +75,7 @@ export class ServerEnvironmentRegistry {
   constructor(
     private readonly officialBase?: Readonly<PreparedNpmEnvironment>,
     private readonly knowsOfficialMaterial?: (digest: string) => Promise<boolean>,
+    private readonly matchmakingOrder: readonly string[] = [],
   ) {}
 
   private readonly entries = new Map<string, PublishedEnvironment>()
@@ -310,11 +311,17 @@ export class ServerEnvironmentRegistry {
     })
   }
   list(): ServerEnvironmentDescriptor[] {
-    return this.publicEntries().map(entry => ({
-      ...this.publicDescriptor(entry),
-      matchmakingEnabled: this.publication?.get(entry.descriptor.id)?.matchmaking ?? true,
-      ...(entry.descriptor.id === this.defaultId && { isDefault: true }),
-    }))
+    return this.publicEntries().map(entry => {
+      const descriptor = this.publicDescriptor(entry)
+      const matchmakingEnabled = this.publication?.get(descriptor.id)?.matchmaking ?? true
+      const index = this.matchmakingOrder.indexOf(descriptor.environmentId ?? descriptor.id)
+      return {
+        ...descriptor,
+        matchmakingEnabled,
+        ...(matchmakingEnabled && index >= 0 && { matchmakingPriority: this.matchmakingOrder.length - index }),
+        ...(descriptor.id === this.defaultId && { isDefault: true }),
+      }
+    })
   }
   versionsForRules(id: string, rules: EnvironmentAdmissionRules) {
     const entry = this.entry(id)

@@ -34,6 +34,7 @@ export interface G3AccountServices {
 }
 
 export interface SingleProcessAppOptions extends RoomOptions {
+  matchmakingOrder?: readonly string[]
   /** Optional direct OTLP/HTTP export to Grafana Cloud. */
   grafanaCloudMetrics?: GrafanaCloudMetricsOptions
   /** Trusted, immutable official catalog prepared by the host before startup. */
@@ -202,7 +203,11 @@ export function createSingleProcessApp(options: SingleProcessAppOptions = {}): S
     pingTimeout: 20_000,
     allowRequest: (req, callback) => callback(null, acceptsOrigin(req)),
   })
-  const environments = new ServerEnvironmentRegistry(options.officialBase, options.knowsOfficialMaterial)
+  const environments = new ServerEnvironmentRegistry(
+    options.officialBase,
+    options.knowsOfficialMaterial,
+    options.matchmakingOrder,
+  )
   const rooms = new RoomRegistry(io, sessions, { ...options, ...battleCapacity }, environments)
   const management =
     options.management &&

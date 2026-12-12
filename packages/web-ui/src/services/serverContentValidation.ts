@@ -135,6 +135,11 @@ export function validateEnvironmentDescriptor(value: unknown): asserts value is 
   if (descriptor.gameplayRevision !== undefined && !HASH.test(descriptor.gameplayRevision)) invalid()
   if (descriptor.rules !== undefined) validateEnvironmentRules(toRaw(descriptor.rules))
   if (descriptor.matchmakingEnabled !== undefined && typeof descriptor.matchmakingEnabled !== 'boolean') invalid()
+  if (
+    descriptor.matchmakingPriority !== undefined &&
+    (!Number.isSafeInteger(descriptor.matchmakingPriority) || descriptor.matchmakingPriority < 0)
+  )
+    invalid()
   if (descriptor.isDefault !== undefined && typeof descriptor.isDefault !== 'boolean') invalid()
   if (descriptor.executionPolicy !== undefined && !['server', 'peer'].includes(descriptor.executionPolicy)) invalid()
   if (descriptor.peerRevision !== undefined && !identifier(descriptor.peerRevision)) invalid()
