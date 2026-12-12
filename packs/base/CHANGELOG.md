@@ -1,5 +1,12 @@
 # Changelog
 
+## [6.9.1](https://github.com/arcadia-eternity/arcadia-eternity/compare/data-pack-base-v6.9.0...data-pack-base-v6.9.1) (2026-12-12)
+
+
+### 🐛 Bug Fixes
+
+* **content:** equip random battle emblems and upgrade bundled community packs ([8cffc9e](https://github.com/arcadia-eternity/arcadia-eternity/commit/8cffc9e4874cb65d6fe6d3aa104cbe5d42caa7ca))
+
 ## [6.9.0](https://github.com/arcadia-eternity/arcadia-eternity/compare/data-pack-base-v6.8.0...data-pack-base-v6.9.0) (2026-12-12)
 
 
