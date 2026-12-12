@@ -1,5 +1,12 @@
 # Changelog
 
+## [6.23.0](https://github.com/arcadia-eternity/arcadia-eternity/compare/arcadia-eternity-v6.22.0...arcadia-eternity-v6.23.0) (2026-12-12)
+
+
+### ✨ Features
+
+* **content:** preview environment and package updates and show installation progress ([7e1f950](https://github.com/arcadia-eternity/arcadia-eternity/commit/7e1f95044701a9f0cfd75a71e3bfe20232a41520))
+
 ## [6.22.0](https://github.com/arcadia-eternity/arcadia-eternity/compare/arcadia-eternity-v6.21.2...arcadia-eternity-v6.22.0) (2026-12-11)
 
 
