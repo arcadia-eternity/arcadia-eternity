@@ -59,7 +59,7 @@ export class ConditionalStrikesEffects {
           targets.ownerPet.property('currentHp').apply(ops.add(-30)),
           contexts.skillUse.apply(ops.addPower(50)),
         ),
-        ctx => ctx.parent.currentHitCount === 1 && ctx.parent.pet.currentHp > 30,
+        ctx => ctx.parent.landedHitCount === 1 && ctx.parent.pet.currentHp > 30,
       ),
       effect_skill_add_power_50_if_target_has_more_positive_stages: addSkillPower(
         50,

@@ -734,6 +734,65 @@ it.each(['stay', 'switch', 'paid switch', 'surrender'] as const)(
   30000,
 )
 
+it.each([30, 700])(
+  'delivers partial misses and the landed count to a P2P peer with %i HP',
+  async maxHp => {
+    const { players, data } = fixture()
+    players[0].team[0].skills = ['skill_yinbofeidan']
+    players[1].team[0].skills = ['skill_qili']
+    players[1].team[0].maxHp = maxHp
+    const transports = [new InMemoryPeerTransport(), new InMemoryPeerTransport()]
+    const bridge = await connectBattlePeers(transports, players)
+    const [local, remote] = players.map(player => player.id as playerId)
+    const host = await createP2PHostBattleSystem({
+      localPlayerId: local,
+      remotePlayerId: remote,
+      localPlayerName: 'A',
+      remotePlayerName: 'B',
+      localTeam: players[0].team,
+      remoteTeam: players[1].team,
+      dataStore: data,
+      transport: transports[0],
+      bridge: bridge(transports[0]),
+      battleConfig: { environment, rngSeed: 'official-mechanics', baseEvasion: 50, timerConfig: { enabled: false } },
+    })
+    const peer = new P2PPeerBattleSystem(remote, bridge(transports[1]), transports[1])
+    peers.push(peer, host)
+    const events: BattleMessage[] = []
+    peer.BattleEvent(message => events.push(message))
+    await host.ready()
+    await peer.ready()
+    await vi.waitFor(async () => expect((await peer.getAvailableSelection())[0]?.type).toBe('use-skill'))
+    await peer.submitAction((await peer.getAvailableSelection())[0])
+    await host.submitAction((await host.getAvailableSelection(local))[0])
+    await vi.waitFor(() => expect(events.some(message => message.type === BattleMessageType.TurnEnd)).toBe(true))
+    const cast = events.find(
+      message => message.type === BattleMessageType.SkillUse && message.data.baseSkill === 'skill_yinbofeidan',
+    )
+    if (cast?.type !== BattleMessageType.SkillUse) throw Error('Missing 音波飞弹')
+    const misses = events.filter(
+      message => message.type === BattleMessageType.SkillMiss && message.data.skill === cast.data.skill,
+    )
+    const hits = events.filter(
+      message => message.type === BattleMessageType.Damage && message.data.source === cast.data.skill,
+    )
+    expect(misses.length).toBeGreaterThan(0)
+    expect(hits.length).toBeGreaterThan(0)
+    expect(misses.length + hits.length).toBe(maxHp === 30 ? 3 : 4)
+    expect(events.some(event => event.type === BattleMessageType.PetDefeated)).toBe(maxHp === 30)
+    expect(events).toContainEqual(
+      expect.objectContaining({
+        type: BattleMessageType.SkillUseEnd,
+        data: { user: cast.data.user, landedHitCount: hits.length },
+      }),
+    )
+    await vi.waitFor(async () =>
+      expect((await peer.getAvailableSelection())[0]?.type).toBe(maxHp === 30 ? 'switch-pet' : 'use-skill'),
+    )
+  },
+  30_000,
+)
+
 it('projects base evasion and resolves a single combined 音波飞弹 in the Worker', async () => {
   const { players, data } = fixture()
   players[0].team[0].skills = ['skill_yinbofeidan']

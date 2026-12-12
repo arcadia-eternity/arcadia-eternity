@@ -62,6 +62,7 @@ test('the official random pool resolves complete builds and treats universal att
     assert.ok(!entry.presets)
     for (const set of entry.sets) {
       assert.equal(set.skills.length, 5)
+      assert.deepEqual(set.ivs, { hp: 120, atk: 120, def: 120, spa: 120, spd: 120, spe: 120 })
       assert.equal(
         Object.values(set.evs).reduce((sum, value) => sum + value),
         508,
@@ -116,7 +117,7 @@ test('official source recipes resolve to the same rules and exact base dependenc
   for (const [directory, id, max] of [
     ['environment-default', 'builtin-server', 31],
     ['environment-training-120', 'training-120', 120],
-    ['environment-random-battle', 'random-battle', 31],
+    ['environment-random-battle', 'random-battle', 120],
   ]) {
     const source = JSON.parse(await readFile(new URL(`../../../packs/${directory}/package.json`, import.meta.url)))
     const document = environmentProjectDocument(source)

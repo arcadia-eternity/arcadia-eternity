@@ -24,7 +24,7 @@ import { useMusic } from '@/composition/music'
 import { useSound } from '@/composition/sound'
 import { useBattleAnimations } from '@/composition/useBattleAnimations'
 import { waitForAnimationOperation } from '@/composition/animationTask'
-import { planAnimationMessages } from '@/composition/animationMessageBatch'
+import { collectSkillMessages, planAnimationMessages } from '@/composition/animationMessageBatch'
 import { AnimationController, type AnimationTask } from '@/composition/animationController'
 import { activeMediaCatalog, mediaEnvironment, peekMediaBytes, readMediaBytes, warmMedia } from '@/services/mediaLoader'
 import { battleScene, createMediaPreloader, resetBattleScene } from '@/services/environmentMedia'
@@ -65,27 +65,12 @@ import {
   type skillId,
   type baseSkillId,
   type SkillMessage,
-  type SkillUseEndMessage,
 } from '@arcadia-eternity/const'
 import { DArrowLeft, DArrowRight, Film, VideoPause, VideoPlay, Warning } from '@element-plus/icons-vue'
 import gsap from 'gsap'
 import i18next from 'i18next'
 import mitt from 'mitt'
-import {
-  catchError,
-  concatMap,
-  defer,
-  filter,
-  finalize,
-  from,
-  mergeMap,
-  of,
-  startWith,
-  switchMap,
-  take,
-  takeUntil,
-  toArray,
-} from 'rxjs'
+import { catchError, concatMap, defer, finalize, from, mergeMap, of, startWith, switchMap } from 'rxjs'
 import { ActionState } from 'seer2-pet-animator'
 import type { Delta } from 'jsondiffpatch'
 import {
@@ -1510,7 +1495,7 @@ const spriteWaits = new Set<() => void>()
 function cancelSpriteWaits() {
   for (const finish of [...spriteWaits]) finish()
 }
-async function useSkillAnimate(messages: BattleMessage[]): Promise<void> {
+async function useSkillAnimate(messages: BattleMessage[], missedEntirely: boolean): Promise<void> {
   const execution = runningExecution
   assertExecution(execution)
   const useSkill = messages.filter(m => m.type === BattleMessageType.SkillUse)[0]
@@ -1633,7 +1618,7 @@ async function useSkillAnimate(messages: BattleMessage[]): Promise<void> {
           climaxEffectRef.value!.play()
         })
       }
-      playSkillSound(baseSkillId, appearance?.sfx)
+      if (!missedEntirely) playSkillSound(baseSkillId, appearance?.sfx)
     }
     assertExecution(execution)
     // Register before playback. Missing hit markers fall back to completion, never an early timer.
@@ -1646,9 +1631,7 @@ async function useSkillAnimate(messages: BattleMessage[]): Promise<void> {
     const animateCompletePromise = animationWait.complete
     if (!useImageEffect && source) {
       // VFX is cosmetic: play it only when the bytes are already in memory, and fetch them for a later cast.
-      const vfxUrl = messages.some(msg => msg.type === BattleMessageType.SkillMiss)
-        ? ''
-        : (appearance?.vfx ?? resolveSkillVfxUrl(baseSkillData))
+      const vfxUrl = missedEntirely ? '' : (appearance?.vfx ?? resolveSkillVfxUrl(baseSkillData))
       const prepared = vfxUrl ? peekMediaBytes(vfxUrl, 'swf') : undefined
       const vfx =
         prepared ?? (vfxUrl && appearance?.vfx ? peekMediaBytes(resolveSkillVfxUrl(baseSkillData), 'swf') : undefined)
@@ -1667,10 +1650,7 @@ async function useSkillAnimate(messages: BattleMessage[]): Promise<void> {
 
     await hitPromise
     assertExecution(execution)
-    if (
-      (category !== Category.Climax || useImageEffect) &&
-      !messages.some(msg => msg.type === BattleMessageType.SkillMiss)
-    )
+    if ((category !== Category.Climax || useImageEffect) && !missedEntirely)
       playSkillSound(baseSkillId, appearance?.sfx)
 
     for (const msg of messages) {
@@ -2186,19 +2166,8 @@ const setupMessageSubscription = async () => {
     store._messageSubject.pipe(
       concatMap(msg => {
         if (msg.type === BattleMessageType.SkillUse) {
-          return store._messageSubject.pipe(
-            startWith(msg),
-            takeUntil(
-              store._messageSubject.pipe(
-                filter(
-                  (endMsg): endMsg is SkillUseEndMessage =>
-                    endMsg.type === BattleMessageType.SkillUseEnd && endMsg.data.user === msg.data.user,
-                ),
-                take(1),
-              ),
-            ),
-            toArray(),
-            mergeMap(messages => {
+          return collectSkillMessages(store._messageSubject, msg).pipe(
+            mergeMap(({ messages, missedEntirely }) => {
               const task = async () => {
                 const execution = runningExecution
                 assertExecution(execution)
@@ -2210,7 +2179,7 @@ const setupMessageSubscription = async () => {
                     await applyAnimationDelta(m, execution)
                   }
                 } else {
-                  await useSkillAnimate(messages)
+                  await useSkillAnimate(messages, missedEntirely)
                 }
                 assertExecution(execution)
               }

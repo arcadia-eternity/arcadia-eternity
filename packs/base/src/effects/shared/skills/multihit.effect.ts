@@ -48,17 +48,17 @@ export class MultihitGeneratedEffects {
         ),
         apply: actions.sequence(contexts.skillUse.apply(ops.addMultihitResult(2))),
       },
-      effect_skill_add_hit_result_ruodian: afterSkillCheck(
-        actions.sequence(
-          contexts.skillUse.apply(
-            legacyMultihit.addMultihitResult(
-              targetMarksById('mark_ruodianjihao')
-                .select(mark => mark.stack)
-                .all(),
-            ),
+      effect_skill_add_hit_result_ruodian: {
+        triggers: [EffectTrigger.BeforeMultiHit],
+        when: conditions.selfUsesSkill,
+        apply: contexts.skillUse.apply(
+          legacyMultihit.addMultihitResult(
+            targetMarksById('mark_ruodianjihao')
+              .select(mark => mark.stack)
+              .all(),
           ),
         ),
-      ),
+      },
       effect_skill_add_multihit_opponent_has_mark_kuihuazhongzi: {
         triggers: [EffectTrigger.BeforeMultiHit],
         priority: 0,

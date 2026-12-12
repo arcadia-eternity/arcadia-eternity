@@ -45,6 +45,29 @@ function fixture(options?: Parameters<typeof makeDeferredScenario>[0]) {
   return { ...f, messages, damages }
 }
 
+it('schedules one delayed attack when only the second strike lands', () => {
+  const { battle, skill, messages, damages } = fixture({ hits: 2 })
+  skill.effects.push(
+    defineNativeEffect({
+      id: 'fixture/delayed-second-hit' as effectId,
+      triggers: [EffectTrigger.AfterUseSkillCheck, EffectTrigger.OnMiss],
+      apply({ parent, trigger }) {
+        if (trigger === EffectTrigger.AfterUseSkillCheck) parent.setSureMiss()
+        else parent.setSureHit()
+      },
+    }),
+  )
+  advanceDeferredTurn(battle, 'cast')
+  expect(messages.find(message => message.type === BattleMessageType.SkillMiss)?.data.strike).toBe(1)
+  expect(messages.find(message => message.type === BattleMessageType.SkillUseEnd)?.data.landedHitCount).toBe(1)
+  expect(battle.marks).toHaveLength(1)
+  expect(damages()).toHaveLength(0)
+  advanceDeferredTurn(battle)
+  advanceDeferredTurn(battle)
+  expect(damages()).toHaveLength(1)
+  expect(damages()[0].data.result?.origin.trigger).toBe('deferred')
+})
+
 it('pays once, waits for the end of the third turn, and hits the new occupant from the original benched caster', () => {
   const { battle, a, b, skill, mark, damages, messages } = fixture({ hits: 2 })
   const caster = a.activePet

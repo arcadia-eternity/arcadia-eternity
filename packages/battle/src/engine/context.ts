@@ -122,6 +122,9 @@ export class UseSkillContext extends Context {
   rage: number = 0
   evasion: number = 0
   critRate: number = 7
+  private actorAccuracy: number
+  private actorCritRate: number
+  private targetEvasion = 0
   ignoreShield = false
   ignoreStageStrategy: IgnoreStageStrategy = IgnoreStageStrategy.none
 
@@ -164,8 +167,10 @@ export class UseSkillContext extends Context {
 
   readonly followUpCasts: TriggeredSkillCast[] = []
   private targetOverride?: Pet
+  /** Current strike during resolution, any landed hit / critical hit from AfterSkillHits onward. */
   hitResult: boolean = false
   crit: boolean = false
+  landedHitCount = 0
   private resolvedHitCount = 1
 
   get multihitResult(): number {
@@ -178,7 +183,7 @@ export class UseSkillContext extends Context {
 
   private hitCursor = 1
 
-  /** One-based loop cursor; advances past the resolved total on completion, but not on a miss. */
+  /** One-based strike cursor. Each attempted strike advances it, including misses. */
   get currentHitCount(): number {
     return this.hitCursor
   }
@@ -221,9 +226,9 @@ export class UseSkillContext extends Context {
     this.multihit = skill.multihit
     this.power = skill.power
     this.accuracy = skill.accuracy
-    this.petAccuracy = skill.owner?.stat.accuracy || 100
+    this.actorAccuracy = this.petAccuracy = pet.stat.accuracy
     this.rage = triggered?.freeRage ? 0 : skill.rage
-    this.critRate = pet.stat.critRate
+    this.actorCritRate = this.critRate = pet.stat.critRate
     this.skillSureHit = skill.sureHit
     this.skillSureCrit = skill.sureCrit
     this.ignoreStageStrategy = skill.base.ignoreOpponentStageStrategy
@@ -242,7 +247,7 @@ export class UseSkillContext extends Context {
       hit = this.battle.selfStatusUsesOpponentEvasion ? this.battle.getOpponent(this.origin).activePet : undefined
     // Keep the two identities together through hit and miss, even if an effect switches the defender.
     this.resolvedTargets = { recipient, hit }
-    this.evasion = hit?.stat.evasion ?? 0
+    this.targetEvasion = this.evasion = hit?.stat.evasion ?? 0
   }
 
   updateMultihitResult() {
@@ -259,6 +264,12 @@ export class UseSkillContext extends Context {
   }
 
   updateHitResult() {
+    const accuracy = this.pet.stat.accuracy
+    const evasion = this.hitTarget?.stat.evasion ?? 0
+    this.petAccuracy += accuracy - this.actorAccuracy
+    this.evasion += evasion - this.targetEvasion
+    this.actorAccuracy = accuracy
+    this.targetEvasion = evasion
     if (this.hitOverrides.length > 0)
       this.hitResult = this.hitOverrides.reduce((a, b) => (a.priority > b.priority ? a : b)).willHit
     else if (this.skillSureHit) this.hitResult = true
@@ -271,11 +282,14 @@ export class UseSkillContext extends Context {
   }
 
   updateCritResult() {
+    const rate = this.pet.stat.critRate
+    this.critRate += rate - this.actorCritRate
+    this.actorCritRate = rate
     if (this.critOverrides.length > 0)
       this.crit = this.critOverrides.reduce((a, b) => (a.priority > b.priority ? a : b)).willCrit
     else {
-      const rate = finiteMagnitude(this.critRate, 'critical hit rate')
-      this.crit = this.skillSureCrit || this.battle.random() * 100 < rate
+      const chance = finiteMagnitude(this.critRate, 'critical hit rate')
+      this.crit = this.skillSureCrit || this.battle.random() * 100 < chance
     }
     this.logger.debug('critrate', this.critRate)
   }

@@ -1770,7 +1770,7 @@ skill_julei:
   description: <buff>强化自身特攻1级</buff>
 skill_shandiandashe:
   name: 闪电打击
-  description: 连击2~3次 {combineMultihitPower, select, true {10%使对手<mark>mark_mabi</mark>} other {每次连击10%使对手<mark>mark_mabi</mark>}}
+  description: 连击2~3次 {combineMultihitPower, select, true {10%使对手<mark>mark_mabi</mark>} other {每次命中有10%概率使对手<mark>mark_mabi</mark>}}
 skill_dianguanghuoshi:
   name: 电光火石
   description: <buff>先制+1</buff> 50%<buff>强化自身速度1级</buff>
@@ -1785,7 +1785,7 @@ skill_xudian:
   description: 使自身获得<mark>mark_xudian</mark>
 skill_tianleiji:
   name: 天雷击
-  description: 连击2~3次 {combineMultihitPower, select, true {10%使对手<mark>mark_hunmi</mark>} other {每次连击10%使对手<mark>mark_hunmi</mark>}}
+  description: 连击2~3次 {combineMultihitPower, select, true {10%使对手<mark>mark_hunmi</mark>} other {每次命中有10%概率使对手<mark>mark_hunmi</mark>}}
 skill_shandianshoushu:
   name: 闪电守护
   description: 使自身获得<mark>mark_shandianshoushu</mark>
@@ -1797,7 +1797,7 @@ skill_shandianzhongji:
   description: 对手<mark>mark_mabi</mark>时<guaranteedHit>必中</guaranteedHit>
 skill_dianshanleiming:
   name: 电闪雷鸣
-  description: <guaranteedHit>必中</guaranteedHit> 连击3次 {combineMultihitPower, select, true {10%使对手<mark>mark_mabi</mark>} other {每次连击10%使对手<mark>mark_mabi</mark>}} 对手<mark>mark_mabi</mark>时50%使对手<mark>mark_hunmi</mark>
+  description: <guaranteedHit>必中</guaranteedHit> 连击3次 {combineMultihitPower, select, true {10%使对手<mark>mark_mabi</mark>} other {每次命中有10%概率使对手<mark>mark_mabi</mark>}} 对手<mark>mark_mabi</mark>时50%使对手<mark>mark_hunmi</mark>
 skill_shandianluoyin:
   name: 闪电烙印
   description: 30%使对手<mark>mark_mabi</mark> 失败时使对手获得<mark>mark_shandianluoyin</mark>
@@ -2620,22 +2620,22 @@ skill_mizongbu:
   description: <buff>强化自身物攻1级</buff> 使对手获得15点<mark>mark_mingzhongxiajiang</mark>
 skill_heicilianji:
   name: 黑刺连击
-  description: 连击2~3次 连击3次时<buff>强化自身特攻1级</buff>
+  description: 连击2~3次 判定为3连击时，首次命中<buff>强化自身特攻1级</buff>
 skill_xixuelianji:
   name: 吸血连击
-  description: 连击2~3次 连击3次时<heal>恢复造成伤害1/2的体力</heal>
+  description: 连击2~3次 判定为3连击时，按每段实际扣除体力的1/2<heal>恢复自身体力</heal>
 skill_chongqunzhixin:
   name: 虫群之心
   description: <buff>强化自身特攻1级</buff>
 skill_fushilianji:
   name: 腐蚀连击
-  description: 连击2~3次 连击3次时{combineMultihitPower, select, true {附加<damage>70点固伤</damage>} other {每次命中附加<damage>25点固伤</damage>}}
+  description: 连击2~3次 判定为3连击时，{combineMultihitPower, select, true {附加<damage>70点固伤</damage>} other {每次命中附加<damage>25点固伤</damage>}}
 skill_chongqunzhen:
   name: 虫群阵
   description: <guaranteedHit>必中</guaranteedHit> 使自身获得<mark>mark_chongqunzhen</mark>
 skill_dugulianji:
   name: 毒蛊连击
-  description: 连击2~3次 连击3次时使对手<mark>mark_zhongdu</mark>
+  description: 连击2~3次 判定为3连击时，首次命中使对手<mark>mark_zhongdu</mark>
 skill_yalianbengxici:
   name: 牙连崩袭刺
   description: <guaranteedHit>必中</guaranteedHit> 使自身获得<mark>mark_lianji</mark>

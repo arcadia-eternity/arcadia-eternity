@@ -77,6 +77,7 @@ export class SkillPhase extends ContextPhase<UseSkillContext> {
 
     const directDamage: DamageContext[] = []
     let totalHpLoss = 0
+    context.landedHitCount = 0
     try {
       // Consume rage
       if (!context.triggered?.freeRage) changeRage(new RageContext(context, context.origin, 'skill', 'reduce', rage))
@@ -84,34 +85,38 @@ export class SkillPhase extends ContextPhase<UseSkillContext> {
       // Apply after skill check effects
       battle.applyEffects(context, EffectTrigger.AfterUseSkillCheck)
 
-      // Update hit, multihit, and crit results
+      // BeforeMultiHit effects can inspect the first strike. Preserve its RNG order.
       context.updateHitResult()
       context.updateMultihitResult()
       context.updateCritResult()
+      if (!context.hitResult) context.crit = false
 
-      // Apply before multihit effects
       battle.applyEffects(context, EffectTrigger.BeforeMultiHit)
 
       // Retain the rolled count for combo effects and damage provenance. Only the strike is merged.
       const combined = battle.combineMultihitPower && context.category !== Category.Status && context.multihitResult > 1
 
-      let landedHit = false
-      // Execute multihit loop
+      let firstStrike = true
+      let landedCrit = false
       for (; context.currentHitCount <= context.multihitResult; context.currentHitCount++) {
         if (!context.pet.isAlive || !context.actualTarget.isAlive) break
-        // Hit check
+        if (!firstStrike) {
+          context.updateHitResult()
+          context.updateCritResult()
+        }
+        firstStrike = false
         if (!context.hitResult) {
+          context.crit = false
           battle.emitMessage(BattleMessageType.SkillMiss, {
             user: context.pet.id,
             target: (context.hitTarget ?? context.actualTarget).id,
             skill: context.skill.id,
             reason: 'accuracy',
+            ...(!combined && context.multihitResult > 1 && { strike: context.currentHitCount }),
           })
           battle.applyEffects(context, EffectTrigger.OnMiss)
-          // All subsequent hits will miss, no need to continue
-          break
         } else {
-          landedHit = true
+          context.landedHitCount++
           battle.applyEffects(context, EffectTrigger.BeforeHit)
 
           // Calculate damage for non-status moves
@@ -129,11 +134,16 @@ export class SkillPhase extends ContextPhase<UseSkillContext> {
             totalHpLoss = requireBattleInteger(totalHpLoss + damageContext.result!.hpLoss, 'Total skill HP loss', 0)
           }
 
-          battle.applyEffects(context, EffectTrigger.OnHit) // Trigger hit effects
-          if (combined) context.currentHitCount = context.multihitResult
+          landedCrit ||= context.crit
+          battle.applyEffects(context, EffectTrigger.OnHit)
         }
+        if (combined) context.currentHitCount = context.multihitResult
       }
 
+      // Cast-wide hooks must not mistake a trailing miss for a wholly missed skill.
+      const landedHit = context.landedHitCount > 0
+      context.hitResult = landedHit
+      context.crit = landedCrit
       battle.applyEffects(context, EffectTrigger.AfterSkillHits)
 
       // Hit reward rage for non-status moves
@@ -152,6 +162,7 @@ export class SkillPhase extends ContextPhase<UseSkillContext> {
 
       battle.emitMessage(BattleMessageType.SkillUseEnd, {
         user: context.pet.id,
+        landedHitCount: context.landedHitCount,
       })
     }
 

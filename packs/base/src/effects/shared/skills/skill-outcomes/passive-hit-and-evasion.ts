@@ -49,7 +49,7 @@ export function buildPassiveHitAndEvasion() {
       apply: contexts.skillUse.apply(ops.setSureMiss(-1)),
     },
     effect_emblem_increase_crit_rate_when_dongqifuti: {
-      triggers: [EffectTrigger.BeforeHit],
+      triggers: [EffectTrigger.AfterUseSkillCheck],
       priority: 0,
       when: conditions.all(conditions.sourceOwnsEvent, ownerHasMark('mark_dongqifuti')),
       apply: contexts.skillUse.apply(ops.addCritRate(5)),
@@ -59,7 +59,7 @@ export function buildPassiveHitAndEvasion() {
       fieldHasMark('mark_global_yanre'),
     ),
     effect_emblem_xianzhi_crit_rate_5_percent_if_first: {
-      triggers: [EffectTrigger.BeforeHit],
+      triggers: [EffectTrigger.AfterUseSkillCheck],
       priority: 0,
       when: conditions.all(conditions.sourceOwnsEvent, conditions.firstSkillThisTurn),
       apply: contexts.skillUse.apply(ops.addCritRate(5)),

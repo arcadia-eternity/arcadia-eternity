@@ -1,6 +1,5 @@
 import {
   conditions,
-  contexts,
   defineEffects,
   EffectTrigger,
   numberParam,
@@ -8,7 +7,6 @@ import {
   targets,
   type BaseMark,
 } from '@arcadia-eternity/battle/authoring'
-import { equalTo } from '../../attributes/number-conditions'
 import { evenUse } from '../../skills/consecutive-uses'
 import { onSkillHit } from '../../skills/skill-events'
 import { chanceToMarkOnHit, markOnHit } from '../apply-mark'
@@ -98,15 +96,10 @@ export function buildOpponentYToZ(resolved: ReadonlyMap<string, BaseMark>) {
       ),
       opponentHasMark('mark_zhongdu'),
     ),
-    effect_skill_add_mark_opponent_zhongdu_if_3_hits: {
-      triggers: [EffectTrigger.BeforeMultiHit],
-      priority: 0,
-      when: conditions.all(
-        conditions.selfUsesSkill,
-        equalTo(contexts.skillUse.select(event => event.multihitResult).first(), 3),
-      ),
-      apply: targets.opponentActive.apply(ops.addMark(resolved.get('mark_zhongdu')!)),
-    },
+    effect_skill_add_mark_opponent_zhongdu_if_3_hits: onSkillHit(
+      targets.skillTarget.apply(ops.addMark(resolved.get('mark_zhongdu')!)),
+      ctx => ctx.parent.multihitResult === 3 && ctx.parent.landedHitCount === 1,
+    ),
     effect_skill_add_mark_opponent_zisun: markOnHit(targets.opponentActive, resolved.get('mark_zisun')!),
   })
 }
