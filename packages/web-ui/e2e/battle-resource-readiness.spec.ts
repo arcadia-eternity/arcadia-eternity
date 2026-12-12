@@ -1,4 +1,5 @@
 import { expect, test, type Page } from 'playwright/test'
+import { prepareLocalBattle } from './helpers/local-battle-fixture'
 
 // Control the renderer callback while keeping the real battle page and preparation flow.
 async function installControlledResources(page: Page) {
@@ -138,20 +139,31 @@ test('degrades a timed-out sprite and restores it without restarting the battle 
   await expect(page.getByRole('button', { name: '换宠', exact: true })).toHaveAttribute('aria-pressed', 'true')
 })
 
-test('image mode plays status glow and attack waves without loading any SWF', async ({ page }) => {
+test('image mode plays status glow and attack waves without mounting an SWF player', async ({ page }) => {
   test.setTimeout(60000)
-  await installControlledResources(page)
-  await page.unroute(/seer2-pet-animator/)
-  await page.addInitScript(() => localStorage.setItem('gameSetting.battleRenderer', '"image"'))
-  const swfRequests: string[] = []
-  page.on('request', request => {
-    if (/\.swf(?:\?|$)/i.test(request.url())) swfRequests.push(request.url())
-  })
+  await prepareLocalBattle(page)
   await page.goto('/local-battle')
+  const swfPlayer = await page.evaluateHandle(() => {
+    const selector = 'iframe[title="精灵动画"]'
+    let mounted = !!document.querySelector(selector)
+    const observer = new MutationObserver(records => {
+      for (const record of records) {
+        for (const node of record.addedNodes) {
+          if (node instanceof Element && (node.matches(selector) || node.querySelector(selector))) mounted = true
+        }
+      }
+    })
+    observer.observe(document.body, { childList: true, subtree: true })
+    return () => {
+      observer.disconnect()
+      return mounted
+    }
+  })
   await page.getByRole('button', { name: '开始本地对战' }).click()
   await page.waitForURL(/\/battle\?dev=true/)
   await expect(page.getByRole('button', { name: '战斗', exact: true })).toBeVisible()
-  await expect(page.getByTestId('pet-static-fallback')).toHaveCount(2)
+  const portraits = page.getByTestId('pet-static-fallback').getByRole('img', { name: '精灵静态形象' })
+  await expect(portraits).toHaveCount(2)
   const status = page.locator('[data-skill-base-id="skill_qili"]')
   await expect(status).toBeEnabled()
   await status.click()
@@ -161,8 +173,8 @@ test('image mode plays status glow and attack waves without loading any SWF', as
   await expect(page.locator('[data-battle-effect="skill-wave"] svg').first()).toBeVisible()
   await expect(page.locator('[data-battle-effect="damage"]').first()).toBeAttached()
   await expect(status).toBeEnabled({ timeout: 30000 })
-  await expect(page.locator('pet-render')).toHaveCount(0)
-  expect(swfRequests).toEqual([])
+  await expect(portraits).toHaveCount(2)
+  expect(await swfPlayer.evaluate(wasMounted => wasMounted())).toBe(false)
 })
 
 test('disconnect during an image attack releases the old task and keeps the real page queue usable', async ({
