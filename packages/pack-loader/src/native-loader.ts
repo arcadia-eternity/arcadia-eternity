@@ -178,6 +178,7 @@ export class PackMetadataLoader extends PackTransport {
       parameterProfiles?: unknown[]
       parameterBindings?: unknown[]
       ruleSets?: unknown[]
+      presets?: unknown[]
       behaviors?: unknown[]
       elements?: unknown[]
       matchupTables?: unknown[]
@@ -219,6 +220,7 @@ export class PackMetadataLoader extends PackTransport {
         'parameterProfiles',
         'parameterBindings',
         'ruleSets',
+        'presets',
         'matchupTables',
       ] as const) {
         const rows = compiled?.[kind]

@@ -3,6 +3,7 @@ import { ElementSchema } from './element'
 import { withUIHint } from './uiMetadata'
 import { ContentPresentationSchema } from './presentation'
 import { uniqueStrings } from './constraints'
+import { PublishedPetPresetSchema } from './teamPreset'
 
 export const LearnableSkillSchema = z.object({
   skill_id: z.string(),
@@ -15,6 +16,7 @@ export const SpeciesSchema = z.object({
   num: z.number().default(0),
   battleOnly: z.boolean().optional(),
   presentation: ContentPresentationSchema.optional(),
+  presets: z.array(PublishedPetPresetSchema).optional(),
   element: ElementSchema,
   baseStats: withUIHint(
     z
@@ -49,7 +51,7 @@ export type LearnableSkill = z.output<typeof LearnableSkillSchema>
 export type SpeciesSchemaType = z.output<typeof SpeciesSchema>
 
 /** Editable rules exclude display metadata; runtime UI schemas above accept the resolved view. */
-export const SpeciesDefinitionSchema = SpeciesSchema.omit({ presentation: true })
+export const SpeciesDefinitionSchema = SpeciesSchema.omit({ presentation: true, presets: true })
 export const SpeciesDataSetSchema = z.array(SpeciesDefinitionSchema)
 
 export type SpeciesDataSet = z.output<typeof SpeciesDataSetSchema>

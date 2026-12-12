@@ -8,13 +8,16 @@ import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { assertArcadiaEngineRange } from './check-arcadia-engine-ranges.mjs'
+import { officialContentDirectories } from './stage-released-base.mjs'
 
 const root = fileURLToPath(new URL('../', import.meta.url))
 const registry = 'https://registry.npmjs.org'
 const dependencySections = ['dependencies', 'optionalDependencies', 'peerDependencies', 'devDependencies']
 // Dependency order; only these packages are part of the author SDK release.
 const command = process.argv[2]
-const baseOnly = ['pack-base', 'publish-base'].includes(command)
+const randomOnly = ['pack-random', 'publish-random'].includes(command)
+const combined = ['pack-content', 'publish-content'].includes(command)
+const contentRelease = combined || randomOnly || ['pack-base', 'publish-base'].includes(command)
 const directories = [
   ...['const', 'schema', 'protocol', 'interface', 'battle', 'pack-loader', 'content-dev'].map(
     name => `packages/${name}`,
@@ -27,30 +30,40 @@ const workspace = await Promise.all(
     manifest: JSON.parse(await readFile(join(root, directory, 'package.json'), 'utf8')),
   })),
 )
-const packages = workspace.filter(({ manifest }) => (manifest.name === '@arcadia-eternity/data-pack-base') === baseOnly)
+const packages = workspace.filter(
+  ({ manifest }) => (manifest.name === '@arcadia-eternity/data-pack-base') === contentRelease,
+)
 const packageNames = new Set(workspace.map(({ manifest }) => manifest.name))
 const { name: releaseName, version: sdkVersion } = JSON.parse(await readFile(join(root, 'package.json'), 'utf8'))
 const output = resolve(process.argv[3] ?? join(root, 'dist', 'ugc-release'))
-const version = baseOnly ? packages[0].manifest.version : sdkVersion
-
-// The official content release publishes all three packages at the same version.
 const basePackage = workspace.find(pkg => pkg.manifest.name === '@arcadia-eternity/data-pack-base')
-if (baseOnly) {
-  for (const directory of ['environment-default', 'environment-training-120']) {
-    const path = 'packs/' + directory
+const version = randomOnly
+  ? process.env.RANDOM_BATTLE_VERSION
+  : contentRelease
+    ? basePackage.manifest.version
+    : sdkVersion
+if (randomOnly) {
+  assert.match(version ?? '', /^(?:0|[1-9]\d*)\.(?:0|[1-9]\d*)\.(?:0|[1-9]\d*)$/)
+  packages.length = 0
+}
+if (combined || randomOnly) {
+  const recipes = randomOnly ? ['packs/environment-random-battle'] : officialContentDirectories().slice(1)
+  for (const path of recipes) {
+    const directory = path.slice('packs/'.length)
     const manifest = JSON.parse(await readFile(join(root, path, 'package.json'), 'utf8'))
     assert.equal(manifest.name, '@arcadia-eternity/' + directory)
-    assert.equal(typeof manifest.dependencies?.[basePackage.manifest.name], 'string')
+    assert.deepEqual(manifest.dependencies, { [basePackage.manifest.name]: 'workspace:*' })
     packageNames.add(manifest.name)
     packages.push({
       presetId: manifest.arcadiaEnvironment.id,
       manifest: {
         ...manifest,
+        version: randomOnly ? version : manifest.version,
         description: manifest.arcadiaEnvironment.name,
         repository: { ...basePackage.manifest.repository, directory: path },
         publishConfig: basePackage.manifest.publishConfig,
         engines: basePackage.manifest.engines,
-        dependencies: { [basePackage.manifest.name]: version },
+        dependencies: { [basePackage.manifest.name]: basePackage.manifest.version },
       },
     })
   }
@@ -115,8 +128,8 @@ function paths(value) {
   return []
 }
 
-function archiveName(name) {
-  return `${name.slice(1).replace('/', '-')}-${version}.tgz`
+function archiveName(name, packageVersion) {
+  return `${name.slice(1).replace('/', '-')}-${packageVersion}.tgz`
 }
 
 async function readRelease() {
@@ -126,7 +139,7 @@ async function readRelease() {
   assert.equal(release.tag, 'latest')
   assert.deepEqual(
     release.packages.map(pkg => [pkg.name, pkg.version, pkg.filename]),
-    packages.map(({ manifest }) => [manifest.name, version, archiveName(manifest.name)]),
+    packages.map(({ manifest }) => [manifest.name, manifest.version, archiveName(manifest.name, manifest.version)]),
   )
   for (const pkg of release.packages) {
     const bytes = await readFile(join(output, pkg.filename))
@@ -136,7 +149,7 @@ async function readRelease() {
   return release
 }
 
-if (command === 'pack' || command === 'pack-base') {
+if (['pack', 'pack-base', 'pack-content', 'pack-random'].includes(command)) {
   for (const { manifest } of packages) {
     assert.equal(manifest.version, version, `${manifest.name}: expected release version ${version}`)
     assert.notEqual(manifest.private, true)
@@ -149,7 +162,7 @@ if (command === 'pack' || command === 'pack-base') {
   }
   await mkdir(output, { recursive: true })
   const records = []
-  if (baseOnly) {
+  if (combined || randomOnly) {
     const { readOfficialEnvironments } = await import('@arcadia-eternity/content-sdk/management-workspace')
     const catalog = await readOfficialEnvironments(basePackage.directory, specifier => {
       const [, name, file] = specifier.match(/^@arcadia-eternity\/([^/]+)\/(.+)$/) ?? []
@@ -158,7 +171,7 @@ if (command === 'pack' || command === 'pack-base') {
       return join(root, 'packs', directory, file)
     })
     assert.deepEqual(
-      catalog.environments,
+      catalog.environments.filter(doc => !randomOnly || doc.id === 'random-battle'),
       packages
         .filter(pkg => pkg.presetId)
         .map(({ manifest }) => ({
@@ -166,11 +179,15 @@ if (command === 'pack' || command === 'pack-base') {
           packages: manifest.dependencies,
         })),
     )
+    const { prepareRulesForContent } = await import('@arcadia-eternity/content-sdk/environment-rules')
+    const { data } = JSON.parse(await readFile(join(basePackage.directory, 'dist/content.json'), 'utf8'))
+    for (const doc of catalog.environments)
+      if (!randomOnly || doc.id === 'random-battle') prepareRulesForContent(doc.rules, data)
   }
   for (const { directory, manifest, presetId } of packages) {
-    const filename = archiveName(manifest.name)
+    const filename = archiveName(manifest.name, manifest.version)
     if (presetId) await packPreset(manifest)
-    else if (baseOnly) await packBase(directory, filename)
+    else if (contentRelease) await packBase(directory, filename)
     else run('pnpm', ['pack', '--pack-destination', output], directory)
     const archive = join(output, filename)
     const files = run('tar', ['-tzf', archive], root, true).trim().split('\n')
@@ -204,11 +221,14 @@ if (command === 'pack' || command === 'pack-base') {
           assert.ok(files.includes(`package/${packed.arcadia[field]}`), `${packed.name}: missing ${field} artifact`)
     if (presetId) {
       assert.deepEqual(packed.arcadiaEnvironment, manifest.arcadiaEnvironment)
-      assert.deepEqual(packed.dependencies, { [basePackage.manifest.name]: version })
+      assert.deepEqual(packed.dependencies, { [basePackage.manifest.name]: basePackage.manifest.version })
       assert.deepEqual(packed.engines, basePackage.manifest.engines)
       assert.deepEqual(files.sort(), ['package/LICENSE', 'package/package.json'])
     }
     if (manifest.name === '@arcadia-eternity/data-pack-base') {
+      assert.equal(packed.arcadiaEnvironments, undefined)
+      assert.equal(packed.arcadiaEnvironment, undefined)
+      assert.ok(!Object.keys(packed.dependencies ?? {}).some(name => name.startsWith('@arcadia-eternity/environment-')))
       assert.equal(packed.arcadia.environments, undefined)
       assert.ok(
         !files.some(file => /^package\/(?:dist\/)?environment\//.test(file)),
@@ -268,10 +288,10 @@ if (command === 'pack' || command === 'pack-base') {
     JSON.stringify({ version, registry, tag: 'latest', build, packages: records }, null, 2) + '\n',
   )
   console.log(`Packed ${records.length} UGC packages at ${output}`)
-} else if (command === 'publish' || command === 'publish-base') {
+} else if (['publish', 'publish-base', 'publish-content', 'publish-random'].includes(command)) {
   assert.equal(
     process.env.RELEASE_TAG,
-    `${baseOnly ? 'data-pack-base' : releaseName}-v${version}`,
+    `${randomOnly ? 'environment-random-battle' : contentRelease ? 'data-pack-base' : releaseName}-v${version}`,
     'Release tag does not match the selected package version',
   )
   const release = await readRelease()
@@ -299,5 +319,7 @@ if (command === 'pack' || command === 'pack-base') {
     )
   }
 } else {
-  throw new Error('Usage: node scripts/release-author-sdk.mjs <pack|publish|pack-base|publish-base> [output-directory]')
+  throw new Error(
+    'Usage: node scripts/release-author-sdk.mjs <pack|publish>[-base|-content|-random] [output-directory]',
+  )
 }

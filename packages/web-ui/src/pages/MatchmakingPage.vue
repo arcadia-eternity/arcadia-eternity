@@ -78,8 +78,9 @@
         </div>
         <p v-if="loading" role="status">正在加载对战内容…</p>
         <p v-else-if="!configurationError && !queueEnvironments.length" role="status">当前服务器没有开放匹配的环境。</p>
+        <p v-else-if="environmentReady && poolIssue" role="status">{{ poolIssue }}</p>
         <TeamSelector
-          v-else-if="environmentReady && selectedEnvironment"
+          v-else-if="environmentReady && selectedEnvironment && !randomTeams"
           v-model="team"
           data-testid="matchmaking-team-selector"
           @update:is-valid="valid = $event"
@@ -96,7 +97,7 @@
             size="large"
             :icon="Search"
             data-testid="start-matchmaking-button"
-            :disabled="loading || !selectedEnvironment || !environmentReady || !valid"
+            :disabled="loading || !selectedEnvironment || !environmentReady || !teamReady"
             @click="start"
           >
             开始匹配
@@ -111,6 +112,7 @@
 </template>
 
 <script setup lang="ts">
+import { randomBattlePoolIssue } from '@arcadia-eternity/const'
 import { createMediaPreloader } from '@/services/environmentMedia'
 import { useGameSettingStore } from '@/stores/gameSetting'
 import type { ServerEnvironmentContent } from '@arcadia-eternity/protocol'
@@ -156,6 +158,9 @@ const team = computed<{ id?: string; name: string; pets: unknown[] } | null>({
   },
 })
 const valid = ref(false)
+const randomTeams = computed(() => selectedEnvironment.value?.rules?.team?.randomPool !== undefined)
+const poolIssue = computed(() => randomBattlePoolIssue(selectedEnvironment.value?.rules?.team))
+const teamReady = computed(() => (randomTeams.value ? !poolIssue.value : !!team.value && valid.value))
 const environmentReady = ref(false)
 const preview = shallowRef<ServerEnvironmentContent>()
 const previewMedia = createMediaPreloader('匹配预览')
@@ -269,10 +274,11 @@ async function loadEnvironments() {
 }
 
 function start() {
-  if (!selectedEnvironment.value || !team.value || !valid.value || !environmentReady.value || loading.value) return
-  if (team.value.id) storage.saveLastMatchingConfig(team.value.id, 'standard', environmentId.value, client.serverUrl)
+  if (!selectedEnvironment.value || !teamReady.value || !environmentReady.value || loading.value) return
+  if (!randomTeams.value && team.value?.id)
+    storage.saveLastMatchingConfig(team.value.id, 'standard', environmentId.value, client.serverUrl)
   void matchmaking.start(
-    team.value.pets as PetSchemaType[],
+    randomTeams.value ? [] : (team.value!.pets as PetSchemaType[]),
     environmentId.value,
     environmentLabel(selectedEnvironment.value),
   )

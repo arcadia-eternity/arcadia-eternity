@@ -13,12 +13,14 @@ import type { Server, Socket } from 'socket.io'
 import {
   BattleMessageType,
   DEFAULT_TIMER_CONFIG,
+  randomBattlePoolIssue,
   resolveEnvironmentBattleOptions,
   type Events,
   type PlayerSelection,
   type playerId,
   type TimerConfig,
 } from '@arcadia-eternity/const'
+import { drawRandomBattleTeams } from '@arcadia-eternity/battle/engine'
 import type { BattleHost } from '@arcadia-eternity/battle/host'
 import { createNodeBattleWorkerManager, BattleWorkerAdmissionError } from '@arcadia-eternity/battle/sandbox/node'
 import { PlayerSelectionSchema, parseWithErrors } from '@arcadia-eternity/schema'
@@ -117,6 +119,7 @@ type RoomEnvironment = EnvironmentLease | PersonalEnvironmentLease
 type WaitingPlayer = {
   session: ServerSession
   environment?: EnvironmentLease
+  prepared?: boolean
   team?: Member['team']
   pairing: boolean
   joinedAt: number
@@ -490,6 +493,12 @@ export class RoomRegistry {
     if (requiresPeerRevision && (!descriptor.peerRevision || accepted.peerRevision !== descriptor.peerRevision))
       fail('CLIENT_PEER_ENVIRONMENT_MISMATCH')
   }
+  private async submittedTeam(room: Pick<Room, 'environment'>, team: unknown) {
+    const policy = room.environment.rules?.team
+    if (!policy?.randomPool) return this.validateTeam(room, team)
+    if (randomBattlePoolIssue(policy)) fail('RANDOM_BATTLE_POOL_INSUFFICIENT')
+    return undefined
+  }
   private async validateTeam(room: Pick<Room, 'environment'>, team: unknown) {
     try {
       const validated =
@@ -590,6 +599,7 @@ export class RoomRegistry {
       if (object(input.config).allowFaintSwitch !== undefined && config.allowFaintSwitch !== reward)
         fail('ENVIRONMENT_FIXED')
       config.allowFaintSwitch = reward
+      if (environment.rules?.team?.randomPool) config.showHidden = false
       const { timerConfig } = resolveEnvironmentBattleOptions(environment.rules)
       if (timerConfig) config.timerConfig = timerConfig
       this.checkRuntime(input, environment)
@@ -786,20 +796,30 @@ export class RoomRegistry {
     let preparing = false
     try {
       const requested = object(input).hostTeam
-      if (requested !== undefined) {
+      const rules = room.environment.rules
+      if (!rules?.team?.randomPool && requested !== undefined) {
         this.player(room, session)
         room.members.get(session.seatId)!.team = await this.validateTeam(room, requested)
       }
-      if (room.info.players.some(p => !p.team || (p.playerId !== session.seatId && !p.isReady)))
+      if (
+        room.info.players.some(
+          p => (!rules?.team?.randomPool && !p.team) || (p.playerId !== session.seatId && !p.isReady),
+        )
+      )
         fail('PLAYERS_NOT_READY')
       await this.disposeBattle(room)
       preparing = true
       const [a, b] = room.info.players
+      let teams = [a.team!, b.team!]
+      if (rules?.team?.randomPool) {
+        if (randomBattlePoolIssue(rules.team)) fail('RANDOM_BATTLE_POOL_INSUFFICIENT')
+        teams = await Promise.all(drawRandomBattleTeams(rules).map(team => this.validateTeam(room, team)))
+      }
       if (room.info.config.battleMode === 'server') {
         if ('personal' in room.environment) fail('ENVIRONMENT_EXECUTION_POLICY')
         room.battle = await createServerBattle(
-          { id: a.playerId, name: a.playerName, team: a.team! },
-          { id: b.playerId, name: b.playerName, team: b.team! },
+          { id: a.playerId, name: a.playerName, team: teams[0] },
+          { id: b.playerId, name: b.playerName, team: teams[1] },
           {
             allowFaintSwitch: room.info.config.allowFaintSwitch,
             showHidden: room.info.config.showHidden,
@@ -821,6 +841,7 @@ export class RoomRegistry {
       }
       if (room.info.players.some(player => !this.sockets.get(player.playerId)?.size)) fail('PLAYER_OFFLINE')
       commit?.()
+      if (rules?.team?.randomPool) [a.team, b.team] = teams
       room.startedAt = Date.now()
       room.turn = undefined
       room.info.status = 'started'
@@ -926,10 +947,11 @@ export class RoomRegistry {
       this.checkClientEnvironment({ environment: player.environment }, input.environment)
       // For explicit environments, including the official environment, require resource acceptance.
       if (input.environmentId !== undefined && input.environment === undefined) fail('CLIENT_ENVIRONMENT_REQUIRED')
-      player.team = await this.validateTeam(
+      player.team = await this.submittedTeam(
         { environment: player.environment },
         object(input.playerSchema ?? input).team,
       )
+      player.prepared = true
       if (!this.queued(player)) fail('MATCHMAKING_CANCELED')
       // Acknowledge the queue before pairing can wait for a battle worker.
       this.matching = this.matching
@@ -953,7 +975,7 @@ export class RoomRegistry {
   }
   private async pairWaitingPlayers() {
     for (;;) {
-      const waiting = [...this.matchmaking.values()].filter(player => player.team && !player.pairing)
+      const waiting = [...this.matchmaking.values()].filter(player => player.prepared && !player.pairing)
       for (const player of waiting) {
         if (!this.queued(player)) await this.cancelQueued(player.session.seatId)
       }
@@ -1147,11 +1169,11 @@ export class RoomRegistry {
       'getServerState',
       () => ({
         onlinePlayers: this.onlinePlayers,
-        matchmakingQueue: [...this.matchmaking.values()].filter(player => player.team && !player.pairing).length,
+        matchmakingQueue: [...this.matchmaking.values()].filter(player => player.prepared && !player.pairing).length,
         matchmakingQueueByEnvironment: Object.fromEntries(
           [...this.matchmaking.values()].reduce((counts, player) => {
             const environmentId = player.environment?.descriptor.id
-            if (player.team && !player.pairing && environmentId)
+            if (player.prepared && !player.pairing && environmentId)
               counts.set(environmentId, (counts.get(environmentId) ?? 0) + 1)
             return counts
           }, new Map<string, number>()),
@@ -1208,6 +1230,7 @@ export class RoomRegistry {
         if (input.roomId !== room.info.id || input.seatId !== session.seatId) fail('ROOM_CONTEXT_MISMATCH')
         if (!input.environment) fail('CLIENT_ENVIRONMENT_REQUIRED')
         this.checkClientEnvironment(room, input.environment)
+        if (room.environment.rules?.team?.randomPool) fail('RANDOM_BATTLE_TEAM_ASSIGNED')
         const team = await this.validateTeam(room, input.team)
         const player = room.info.players.find(member => member.playerId === session.seatId)!
         player.team = team
@@ -1225,7 +1248,7 @@ export class RoomRegistry {
         if (player.isReady) player.isReady = false
         else {
           this.checkClientEnvironment(room, object(data).environment)
-          player.team = await this.validateTeam(room, object(data).team)
+          player.team = await this.submittedTeam(room, object(data).team)
           player.isReady = true
         }
         this.update(room)
@@ -1254,6 +1277,7 @@ export class RoomRegistry {
             fail('ENVIRONMENT_FIXED')
         }
         const config = this.config(fixedTimer ? { ...input, timerConfig: undefined } : input, room.info.config)
+        if (room.environment.rules?.team?.randomPool && config.showHidden) fail('ENVIRONMENT_FIXED')
         const password = config.isPrivate
           ? input.password === undefined
             ? room.password
@@ -1343,7 +1367,7 @@ export class RoomRegistry {
         if (!room.info.spectators.some(p => p.playerId === session.seatId)) fail('SPECTATOR_NOT_FOUND')
         if (room.info.players.length >= 2) fail('ROOM_FULL')
         const member = room.members.get(session.seatId)!
-        member.team = await this.validateTeam(room, object(data).team)
+        member.team = await this.submittedTeam(room, object(data).team)
         room.info.spectators = room.info.spectators.filter(p => p.playerId !== session.seatId)
         room.info.players.push(member)
         this.update(room)

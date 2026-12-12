@@ -30,9 +30,9 @@ export async function serverBaseInRange(
   acquire?: { signal: AbortSignal; registry?: string },
 ) {
   const cache = join(dataDirectory, 'official-base', 'environment-releases')
-  const select = (directory: string) =>
-    selectServerBaseInRange(directory, shippedBaseRoot(), host.version, range, validateBase)
-  const installed = (await select(store(dataDirectory))) ?? (await select(cache))
+  const installed =
+    (await selectServerBaseInRange(store(dataDirectory), shippedBaseRoot(), host.version, range, validateBase)) ??
+    (await selectServerBaseInRange(cache, shippedBaseRoot(), host.version, range, validateDependency, true))
   if (installed || !acquire) return installed?.directory
   const candidate = await findPackageUpdate(
     officialPackage,
@@ -43,7 +43,10 @@ export async function serverBaseInRange(
     range,
   )
   if (!candidate) return
-  await installServerBaseUpdate(cache, candidate, host.version, validateBase, { signal: acquire.signal })
+  await installServerBaseUpdate(cache, candidate, host.version, validateDependency, {
+    signal: acquire.signal,
+    dependencyOnly: true,
+  })
   return join(cache, candidate.version, 'package')
 }
 
@@ -76,6 +79,12 @@ export async function serverOfficialEnvironments(directory: string) {
   )
 }
 
+async function validateDependency(directory: string, signal?: AbortSignal) {
+  await withShippedEnvironmentProject(directory, async project => {
+    await validateWorkspaceProject({ directory: project, signal }, { effectPreparation: 'prebuilt-only' })
+  })
+}
+
 async function validateBase(directory: string, signal?: AbortSignal) {
   const catalog = await serverOfficialEnvironments(directory)
   await withShippedEnvironmentProject(directory, async project => {
@@ -84,7 +93,6 @@ async function validateBase(directory: string, signal?: AbortSignal) {
   })
 }
 
-/** Only promote the staged directory to the offline startup cache after both presets are usable. */
 export async function updateRunningServerBase(
   dataDirectory: string,
   current: { directory: string; version: string },

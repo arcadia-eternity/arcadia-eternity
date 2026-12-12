@@ -5,6 +5,8 @@ import {
   contentLocaleIds,
   SkillSchema,
   SpeciesSchema,
+  PublishedPetPresetSchema,
+  type PublishedPetPreset,
   parseWithErrors,
   validateMark,
   type PresentationManifest,
@@ -36,6 +38,16 @@ export function buildDisplayCatalog(
     }
   }
   const skillParameters = readSkillParameterCatalog(data)
+  const presets = new Map<string, PublishedPetPreset[]>()
+  const seen = new Set<string>()
+  for (const raw of data.presets ?? []) {
+    const preset = PublishedPetPresetSchema.parse(raw)
+    if (seen.has(preset.id)) throw new Error(`DUPLICATE_PET_PRESET: ${preset.id}`)
+    seen.add(preset.id)
+    const group = presets.get(preset.species) ?? []
+    group.push(preset)
+    presets.set(preset.species, group)
+  }
   const result = {
     ...(skillParameters.members.length || skillParameters.groups.length || skillParameters.profiles.length
       ? { skillParameters }
@@ -43,7 +55,12 @@ export function buildDisplayCatalog(
     ...((data.elements !== undefined || data.matchupTables !== undefined) && readElementCatalog(data)),
     ...(data.enhancements !== undefined && { enhancements: readEnhancementStages(data.enhancements) }),
     ...(data.natures !== undefined && { natures: readNatureCatalog(data.natures) }),
-    species: data.species.map(raw => ({ ...parseWithErrors(SpeciesSchema, raw), ...text(raw) })),
+    species: data.species.map(raw => {
+      const species = parseWithErrors(SpeciesSchema, raw)
+      const group = presets.get(species.id)
+      if (group) species.presets = group
+      return { ...species, ...text(raw) }
+    }),
     skills: data.skills.map(raw => {
       const { effect: _effect, ...display } = parseWithErrors(SkillSchema, raw)
       return { ...display, ...(includeRuleDetails && _effect && { effect: _effect }), ...text(raw) }

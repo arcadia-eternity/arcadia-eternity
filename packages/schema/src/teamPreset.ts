@@ -39,3 +39,26 @@ export const TeamPetPresetSchema = z.strictObject({
 })
 
 export type TeamPetPreset = z.output<typeof TeamPetPresetSchema>
+
+export const PublishedPetPresetSchema = TeamPetPresetSchema.extend({
+  id,
+  role: id.optional(),
+  tags: uniqueStrings(z.array(id).max(32)).optional(),
+})
+export type PublishedPetPreset = z.output<typeof PublishedPetPresetSchema>
+
+export function applyPetPreset(pet: z.output<typeof PetSchema>, fields: TeamPetPreset['fields']) {
+  const candidate = {
+    ...pet,
+    ...(fields.nature && { nature: fields.nature }),
+    ...(fields.skills && { skills: [...fields.skills] }),
+    evs: { ...pet.evs, ...fields.evs },
+    ivs: { ...pet.ivs, ...fields.ivs },
+  }
+  for (const field of ['inheritedSkill', 'ability', 'emblem', 'enhancement'] as const) {
+    const selected = fields[field]
+    if (selected === null) delete candidate[field]
+    else if (selected !== undefined) candidate[field] = selected
+  }
+  return candidate
+}

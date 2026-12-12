@@ -1,7 +1,11 @@
 import { lstat, mkdir, readFile, writeFile } from 'node:fs/promises'
 import { dirname, join } from 'node:path'
 import { valid } from 'semver'
-import { officialBasePackage, resolveOfficialWorkspaceManifest } from './official-environment-packages.ts'
+import {
+  officialBasePackage,
+  officialEnvironmentPackages,
+  resolveOfficialWorkspaceManifest,
+} from './official-environment-packages.ts'
 import { errorCode } from './types.ts'
 import { contentError, readJson } from './workspace-materials.ts'
 
@@ -10,11 +14,22 @@ export type { OfficialEnvironmentCatalog } from './registry-releases.ts'
 
 export const officialEnvironmentPackagesDirectory = (release: string) => join(release, 'environment-packages')
 
-async function officialBaseVersion(root: string) {
+async function officialBaseRelease(root: string) {
   const manifest = await readJson(join(root, 'package.json'))
   if (manifest.name !== officialBasePackage || typeof manifest.version !== 'string' || !valid(manifest.version))
     throw contentError('BUNDLED_PACKAGE_INVALID')
   return manifest.version
+}
+
+async function bundledSelection(resolve: (specifier: string) => string) {
+  const random = officialEnvironmentPackages['random-battle']
+  try {
+    const manifest = JSON.parse(await readFile(resolve(random + '/package.json'), 'utf8'))
+    return ['builtin-server', 'training-120', { id: 'random-battle', version: manifest.version }]
+  } catch (error) {
+    if (errorCode(error) !== 'ENOENT') throw error
+    return ['builtin-server', 'training-120']
+  }
 }
 
 function bundledManifestReader(resolve: (specifier: string) => string, baseVersion: string) {
@@ -25,8 +40,8 @@ function bundledManifestReader(resolve: (specifier: string) => string, baseVersi
 }
 
 export async function readOfficialEnvironments(root: string, resolve: (specifier: string) => string) {
-  const version = await officialBaseVersion(root)
-  return officialEnvironmentCatalog(version, bundledManifestReader(resolve, version))
+  const version = await officialBaseRelease(root)
+  return officialEnvironmentCatalog(version, bundledManifestReader(resolve, version), await bundledSelection(resolve))
 }
 
 export async function readInstalledOfficialEnvironments(base: string, release: string) {
@@ -36,35 +51,54 @@ export async function readInstalledOfficialEnvironments(base: string, release: s
     throw error
   })
   if (!info.isDirectory()) throw contentError('OFFICIAL_ENVIRONMENT_PACKAGES_INVALID')
-  return officialEnvironmentCatalog(await officialBaseVersion(base), name =>
-    readJson(join(packages, name, 'package.json')),
+  const version = await officialBaseRelease(base)
+  const selection = await readFile(join(packages, 'selection.json'), 'utf8').then(
+    text => JSON.parse(text),
+    error => {
+      if (errorCode(error) !== 'ENOENT') throw error
+      return ['builtin-server', 'training-120']
+    },
   )
+  return officialEnvironmentCatalog(version, name => readJson(join(packages, name, 'package.json')), selection)
 }
 
 export async function stageOfficialEnvironmentPackages(
   version: string,
   release: string,
-  read: (name: string) => Promise<unknown>,
+  read: (name: string, version: string) => Promise<unknown>,
+  selection?: unknown,
 ) {
   const manifests = new Map<string, unknown>()
-  const catalog = await officialEnvironmentCatalog(version, async name => {
-    const manifest = await read(name)
-    const resolved = resolveOfficialWorkspaceManifest(manifest, version)
-    manifests.set(name, resolved)
-    return resolved
-  })
+  const catalog = await officialEnvironmentCatalog(
+    version,
+    async (name, recipeVersion) => {
+      const manifest = await read(name, recipeVersion)
+      manifests.set(name, manifest)
+      return manifest
+    },
+    selection,
+  )
   for (const [name, manifest] of manifests) {
     const file = join(officialEnvironmentPackagesDirectory(release), name, 'package.json')
     await mkdir(dirname(file), { recursive: true })
     await writeFile(file, JSON.stringify(manifest), { flag: 'wx' })
   }
+  const selected = catalog.packages.map(({ id, version }) => ({ id, version }))
+  await writeFile(join(officialEnvironmentPackagesDirectory(release), 'selection.json'), JSON.stringify(selected), {
+    flag: 'wx',
+  })
   return catalog
 }
 
-export function stageBundledOfficialEnvironmentPackages(
+export async function stageBundledOfficialEnvironmentPackages(
   version: string,
   release: string,
   resolve: (specifier: string) => string,
 ) {
-  return stageOfficialEnvironmentPackages(version, release, bundledManifestReader(resolve, version))
+  return stageOfficialEnvironmentPackages(
+    version,
+    release,
+    bundledManifestReader(resolve, version),
+    await bundledSelection(resolve),
+  )
 }

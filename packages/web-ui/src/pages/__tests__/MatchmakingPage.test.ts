@@ -10,6 +10,7 @@ const mocks = vi.hoisted(() => ({
     environments: [{ id: 'official', packages: [] }] as Array<{
       id: string
       packages: { name: string; version: string }[]
+      rules?: import('@arcadia-eternity/protocol').EnvironmentRules
       matchmakingEnabled?: boolean
       isDefault?: boolean
       executionPolicy?: 'server' | 'peer'
@@ -157,6 +158,18 @@ it('keeps closed environments out of the queue even when the default is closed',
   await flushPromises()
   expect(mocks.rooms.prepareMatchmakingEnvironment).toHaveBeenCalledWith('open')
   expect(panel.get('[data-testid="matchmaking-environment-select"]').findAll('span')).toHaveLength(1)
+  panel.unmount()
+})
+
+it('shows the empty random pool in place of the team picker and blocks queue entry', async () => {
+  const rules = { schemaVersion: 2 as const, team: { randomPool: [] } }
+  mocks.rooms.environments = [{ id: 'random-battle', packages: [], rules }]
+  mocks.rooms.prepareMatchmakingEnvironment.mockResolvedValue({ ...prepared, descriptor: { rules } })
+  const panel = mount(MatchmakingPage, { global: { stubs } })
+  await flushPromises()
+  expect(panel.get('[role="status"]').text()).toBe('随机精灵池为空')
+  expect(panel.find('[data-testid="matchmaking-team-selector"]').exists()).toBe(false)
+  expect(panel.get('[data-testid="start-matchmaking-button"]').attributes('disabled')).toBeDefined()
   panel.unmount()
 })
 

@@ -280,6 +280,17 @@
           </div>
         </SkinPicker>
         <div v-else class="build-sections">
+          <BuildRecommendations
+            v-if="currentSpecies?.presets?.length"
+            :pet="selectedPet"
+            :team="currentTeam"
+            :presets="currentSpecies.presets"
+            :format="formatBuildValue"
+            @apply="applyConfiguration"
+          />
+          <div v-if="canUndoConfiguration && !configurationUndo?.training" class="flex justify-end">
+            <el-button link type="primary" @click="undoConfiguration">撤销配置</el-button>
+          </div>
           <el-alert
             v-if="otherMissingContent.length"
             title="当前对局缺少内容"
@@ -626,17 +637,28 @@
                   </template>
                 </el-select-v2>
               </div>
-              <div class="flex flex-wrap gap-2" aria-label="常用能力值与性格分配">
+              <div class="grid gap-2" aria-label="常用能力值与性格分配">
+                <div v-for="group in trainingPresets" :key="group.label" class="training-group">
+                  <span>{{ group.label }}</span>
+                  <button
+                    v-for="preset in group.options"
+                    :key="preset.id"
+                    type="button"
+                    :disabled="!preset.natureId"
+                    :aria-pressed="preset.active"
+                    :data-testid="'training-preset-' + preset.id"
+                    @click="applyTrainingPreset(preset)"
+                  >
+                    {{ preset.label }} <small>{{ preset.natureId ? getNatureName(preset.natureId) : '不可用' }}</small>
+                  </button>
+                </div>
                 <el-button
-                  v-for="preset in trainingPresets"
-                  :key="preset.id"
-                  size="small"
-                  :disabled="!preset.natureId"
-                  :data-testid="'training-preset-' + preset.id"
-                  @click="applyTrainingPreset(preset)"
+                  v-if="canUndoConfiguration && configurationUndo?.training"
+                  link
+                  type="primary"
+                  @click="undoConfiguration"
+                  >撤销培养</el-button
                 >
-                  {{ preset.label }}
-                </el-button>
               </div>
               <fieldset v-if="availableStages.length || selectedPet.enhancement" class="mt-3">
                 <legend class="mb-1 text-xs font-medium text-(--el-text-color-regular)">神魔化</legend>
@@ -964,6 +986,32 @@
   display: grid;
   gap: 12px;
   grid-template-columns: minmax(0, 1fr);
+}
+.training-group {
+  display: grid;
+  grid-template-columns: auto repeat(2, minmax(0, 1fr));
+  gap: 8px;
+  align-items: center;
+  font-size: 13px;
+}
+.training-group button {
+  border: 1px solid var(--el-border-color);
+  border-radius: 8px;
+  padding: 6px 2px;
+  cursor: pointer;
+}
+.training-group button:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+.training-group button:enabled:hover,
+.training-group button[aria-pressed='true'] {
+  border-color: var(--el-color-primary);
+  background: var(--el-color-primary-light-9);
+  color: var(--el-color-primary);
+}
+.training-group small {
+  display: block;
 }
 .workbench :deep(.el-card) {
   border-radius: 12px;
@@ -1361,6 +1409,7 @@ import {
 } from '@arcadia-eternity/const'
 import { Sortable } from 'sortablejs-vue3'
 import UnresolvedSpecies from './UnresolvedSpecies.vue'
+import BuildRecommendations from './BuildRecommendations.vue'
 import PetIcon from '@/components/PetIcon.vue'
 import ElementIcon from '@/components/battle/ElementIcon.vue'
 import { allowsTeamContent, startingSkills } from './createTeamPet'
@@ -1902,12 +1951,35 @@ const handleErrorClick = async (error: ValidationError) => {
 }
 
 const speciesChoice = ref<string>()
+const configurationUndo = ref<{ before: PetSchemaType; after: string; training: boolean }>()
+const canUndoConfiguration = computed(
+  () => !!configurationUndo.value && canonical(selectedPet.value) === configurationUndo.value.after,
+)
+function applyConfiguration(candidate: PetSchemaType, training = false) {
+  const pet = selectedPet.value
+  if (!pet || candidate.id !== pet.id || candidate.species !== pet.species || canonical(candidate) === canonical(pet))
+    return
+  configurationUndo.value = { before: clone(pet) as PetSchemaType, after: canonical(candidate), training }
+  applyPetBuild(candidate)
+}
+function undoConfiguration() {
+  if (!canUndoConfiguration.value || !configurationUndo.value) return
+  applyPetBuild(configurationUndo.value.before)
+  configurationUndo.value = undefined
+}
 const speciesUndo = ref<{ before: PetSchemaType; after: PetSchemaType }>()
 watch(
-  [selectedPetId, () => gameDataStore.species, () => gameDataStore.rules],
+  [
+    selectedPetId,
+    () => gameDataStore.species,
+    () => gameDataStore.rules,
+    () => gameDataStore.environmentVersion,
+    delegate.name,
+  ],
   () => {
     speciesChoice.value = undefined
     speciesUndo.value = undefined
+    configurationUndo.value = undefined
   },
   { flush: 'sync' },
 )
@@ -1936,16 +2008,20 @@ const speciesCandidate = computed(() => {
   pet.weight = species.weightRange[1]
   return pet
 })
+const formatBuildValue: Parameters<typeof buildDifferences>[2] = (key, id) => {
+  if (id === '无') return id
+  if (key === 'nature') return getNatureName(id)
+  if (key === 'enhancement') return getEnhancementName(id)
+  if (key === 'species') return contentName(id, 'species')
+  if (key === 'skills' || key === 'inheritedSkill') return contentName(id, 'skill')
+  if (key === 'ability' || key === 'emblem')
+    return contentName(id, ['mark', 'mark_ability', 'mark_emblem', 'mark_global'])
+  if (key === 'gender') return genderChineseMap[id as Gender] ?? id
+  return id
+}
 const speciesChanges = computed(() =>
   selectedPet.value && speciesCandidate.value
-    ? buildDifferences(selectedPet.value, speciesCandidate.value, (key, id) => {
-        if (key === 'species') return contentName(id, 'species')
-        if (key === 'skills') return contentName(id, 'skill')
-        if (key === 'ability' || key === 'emblem')
-          return contentName(id, ['mark', 'mark_ability', 'mark_emblem', 'mark_global'])
-        if (key === 'gender') return genderChineseMap[id as Gender] ?? id
-        return id
-      })
+    ? buildDifferences(selectedPet.value, speciesCandidate.value, formatBuildValue)
     : [],
 )
 const canUndoSpecies = computed(
@@ -2018,15 +2094,20 @@ const trainingPresets = computed(() => {
       evs: { hp: 252, atk: 0, def: 4, spa: 0, spd: 252, spe: 0 },
     },
   ]
-  return distributions.map(preset => ({
+  const options = distributions.map(preset => ({
     ...preset,
-    natureId: natureSelectOptions.value.some(option => option.value === preset.natureId) ? preset.natureId : '',
+    active:
+      selectedPet.value?.nature === preset.natureId &&
+      statList.every(stat => selectedPet.value?.evs[stat] === preset.evs[stat]),
+    natureId: natureSelectOptions.value.some(option => !option.disabled && option.value === preset.natureId)
+      ? preset.natureId
+      : '',
   }))
+  return ['物攻', '特攻', '耐久'].map((label, index) => ({ label, options: options.slice(index * 2, index * 2 + 2) }))
 })
-function applyTrainingPreset(preset: (typeof trainingPresets.value)[number]) {
+function applyTrainingPreset(preset: (typeof trainingPresets.value)[number]['options'][number]) {
   if (!selectedPet.value || !preset.natureId) return
-  for (const stat of statList) selectedPet.value.evs[stat] = preset.evs[stat]
-  selectedPet.value.nature = preset.natureId
+  applyConfiguration({ ...selectedPet.value, evs: { ...preset.evs }, nature: preset.natureId }, true)
 }
 function resetTraining() {
   if (selectedPet.value) for (const stat of statList) selectedPet.value.evs[stat] = 0

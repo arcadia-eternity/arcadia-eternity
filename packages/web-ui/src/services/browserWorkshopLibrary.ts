@@ -21,6 +21,7 @@ import type { UpmPackage } from '@/features/workshop/upm-browser/worker'
 const baseName = '@arcadia-eternity/data-pack-base'
 
 export interface BrowserEnvironmentInfo {
+  randomTeams?: boolean
   id: string
   name: string
   environmentVersion: string
@@ -158,13 +159,13 @@ async function initializeBrowserWorkspace() {
   const db = await openLibrary()
   let report: ReturnType<typeof automaticInstallation> | undefined
   try {
-    const initialized = await new Promise<boolean>((resolve, reject) => {
+    const imported = await new Promise<string[]>((resolve, reject) => {
       const request = db.transaction('initialization').objectStore('initialization').get('shipped')
-      request.onsuccess = () => resolve(request.result === true)
+      request.onsuccess = () => resolve(importedRecipes(request.result))
       request.onerror = () => reject(request.error)
     })
     const { readWebInstallation, usesWebInstallation } = await import('./webInstallation')
-    if (initialized && !usesWebInstallation) return
+    if (imported.length && !usesWebInstallation) return
     const shipped = usesWebInstallation ? (await readWebInstallation()).shipped : undefined
     const { newerShippedRecipe, shippedBrowserInstallations, updateShippedInstallation } =
       await import('./shippedBrowserInstallations')
@@ -173,10 +174,11 @@ async function initializeBrowserWorkspace() {
       const receipt = newerShippedRecipe(info, shipped?.packages ?? [])
       return receipt ? [{ info, recipe: receipt.name }] : []
     })
-    if (initialized && !updates.length) return
+    const missing = !imported.length || shipped?.environments?.some(doc => !imported.includes('workshop:' + doc.id))
+    if (!missing && !updates.length) return
     report = automaticInstallation({ stage: 'preparing', name: '官方环境' })
     const installations = await shippedBrowserInstallations(shipped)
-    if (!initialized) await importMissingShippedEnvironments(db, installations)
+    if (missing) await importMissingShippedEnvironments(db, installations)
     for (const [index, { info, recipe }] of updates.entries()) {
       report({ stage: 'committing', name: info.name, completed: index, total: updates.length })
       const incoming = installations.find(item => item.info.environmentPackage?.name === recipe)
@@ -197,6 +199,11 @@ async function initializeBrowserWorkspace() {
   }
 }
 
+function importedRecipes(value: unknown): string[] {
+  if (value === true) return ['workshop:builtin-server', 'workshop:training-120']
+  return Array.isArray(value) ? value : []
+}
+
 function importMissingShippedEnvironments(
   db: IDBDatabase,
   installations: { info: BrowserEnvironmentInfo; material: BrowserEnvironmentMaterial }[],
@@ -208,10 +215,12 @@ function importMissingShippedEnvironments(
     const materials = tx.objectStore('materials')
     const check = marker.get('shipped')
     check.onsuccess = () => {
-      if (check.result) return
+      const imported = new Set(importedRecipes(check.result))
       const existing = environments.getAll()
       existing.onsuccess = () => {
         for (const { info, material } of installations) {
+          if (imported.has(info.id)) continue
+          imported.add(info.id)
           if (
             existing.result.some(
               row =>
@@ -225,7 +234,7 @@ function importMissingShippedEnvironments(
           environments.add(info)
           materials.put(material, info.id)
         }
-        marker.put(true, 'shipped')
+        marker.put([...imported], 'shipped')
       }
     }
     tx.oncomplete = () => resolve()
@@ -324,7 +333,11 @@ export function updateBrowserEnvironmentRelease(
     info.id,
     expectedRevision,
     (tx, current) => {
-      tx.objectStore('environments').put({ ...info, external: isExternalBrowserEnvironment(current) })
+      tx.objectStore('environments').put({
+        ...info,
+        randomTeams: material.rules.team?.randomPool !== undefined,
+        external: isExternalBrowserEnvironment(current),
+      })
       tx.objectStore('materials').put(material, info.id)
     },
     true,
@@ -348,6 +361,7 @@ export async function saveBrowserEnvironment(
   material: BrowserEnvironmentMaterial,
   expectedRevision: string | null,
 ) {
+  info = { ...info, randomTeams: material.rules.team?.randomPool !== undefined }
   if (expectedRevision !== null) {
     return changeBrowserInstallation(info.id, expectedRevision, tx => {
       tx.objectStore('environments').put(info)

@@ -35,6 +35,7 @@ export const PackDataFilesSchema = z.object({
   parameterGroups: strings.optional(),
   parameterProfiles: strings.optional(),
   ruleSets: strings.optional(),
+  presets: strings.optional(),
   parameterBindings: strings.optional(),
   elements: strings.optional(),
   matchupTables: strings.optional(),

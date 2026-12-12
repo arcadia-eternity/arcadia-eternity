@@ -8,6 +8,7 @@
     "localesDir": "locales"
   },
   "data": {
+    "presets": ["presets/recommended.yaml"],
     "effects": [],
     "parameterGroups": ["environment/parameterGroups.yaml"],
     "parameterProfiles": ["environment/parameterProfiles.yaml"],

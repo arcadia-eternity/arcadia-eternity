@@ -5,6 +5,7 @@ export const officialBasePackage = '@arcadia-eternity/data-pack-base'
 export const officialEnvironmentPackages = {
   'builtin-server': '@arcadia-eternity/environment-default',
   'training-120': '@arcadia-eternity/environment-training-120',
+  'random-battle': '@arcadia-eternity/environment-random-battle',
 }
 
 // Bundled manifests pin the base version at staging time.

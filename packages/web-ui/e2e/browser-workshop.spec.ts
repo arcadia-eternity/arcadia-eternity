@@ -1084,7 +1084,8 @@ test('installs an npm environment atomically, then plays it after reload without
       const path = '/src/services/browserWorkshopLibrary.ts'
       const rows = await (await import(path)).listBrowserEnvironments()
       return rows.filter(
-        (row: { id: string }) => !['workshop:builtin-server', 'workshop:training-120'].includes(row.id),
+        (row: { id: string }) =>
+          !['workshop:builtin-server', 'workshop:training-120', 'workshop:random-battle'].includes(row.id),
       )
     })
   expect(await installed()).toHaveLength(0)

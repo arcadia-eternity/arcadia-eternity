@@ -159,59 +159,65 @@ export type OfficialEnvironmentCatalog = {
 
 export async function officialEnvironmentCatalog(
   baseVersion: string,
-  read: (name: string) => Promise<unknown>,
+  read: (name: string, version: string) => Promise<unknown>,
+  selection: unknown = Object.keys(officialEnvironmentPackages),
 ): Promise<OfficialEnvironmentCatalog> {
+  const versions = officialRecipeVersions(baseVersion, selection)
   const entries = await Promise.all(
-    Object.entries(officialEnvironmentPackages).map(async ([id, name]) => {
-      const manifest = await read(name)
-      if (
-        !isRecord(manifest) ||
-        manifest.name !== name ||
-        typeof manifest.version !== 'string' ||
-        manifest.version !== baseVersion ||
-        !semver.valid(manifest.version)
-      )
-        throw new Error('OFFICIAL_ENVIRONMENT_PACKAGE_MISMATCH: ' + name)
-      const dependencies = isRecord(manifest.dependencies) ? manifest.dependencies : {}
-      const dist = isRecord(manifest.dist) ? manifest.dist : {}
-      const resolved = typeof dist.tarball === 'string' ? dist.tarball : undefined
-      const integrity = typeof dist.integrity === 'string' ? dist.integrity : undefined
-      if (
-        (resolved !== undefined && !resolved.startsWith('https://')) ||
-        (integrity !== undefined && !/^sha512-[A-Za-z0-9+/]{86}==$/.test(integrity))
-      )
-        throw new Error('OFFICIAL_ENVIRONMENT_PACKAGE_MISMATCH: ' + name)
-      const baseRange = dependencies[officialBasePackage]
-      if (
-        typeof baseRange !== 'string' ||
-        (baseRange !== 'workspace:*' && (!semver.validRange(baseRange) || !semver.satisfies(baseVersion, baseRange)))
-      )
-        throw new Error('OFFICIAL_ENVIRONMENT_PACKAGE_MISMATCH: ' + name)
-      const document = environmentManifestDocument({
-        ...manifest,
-        dependencies: { ...dependencies, [officialBasePackage]: baseVersion },
-      })
-      if (
-        document.id !== id ||
-        document.sources.length ||
-        Object.keys(document.packages).length !== 1 ||
-        document.packages[officialBasePackage] !== baseVersion
-      )
-        throw new Error('OFFICIAL_ENVIRONMENT_PACKAGE_MISMATCH: ' + name)
-      return {
-        document,
-        package: {
-          id,
-          name,
-          version: manifest.version,
-          dependencies: Object.fromEntries(
-            Object.entries(dependencies).filter((entry): entry is [string, string] => typeof entry[1] === 'string'),
-          ),
-          ...(resolved && { resolved }),
-          ...(integrity && { integrity }),
-        },
-      }
-    }),
+    Object.entries(officialEnvironmentPackages)
+      .filter(([id]) => versions.has(id))
+      .map(async ([id, name]) => {
+        const version = versions.get(id)!
+        const manifest = await read(name, version)
+        if (
+          !isRecord(manifest) ||
+          manifest.name !== name ||
+          typeof manifest.version !== 'string' ||
+          manifest.version !== version ||
+          !semver.valid(manifest.version)
+        )
+          throw new Error('OFFICIAL_ENVIRONMENT_PACKAGE_MISMATCH: ' + name)
+        const dependencies = isRecord(manifest.dependencies) ? manifest.dependencies : {}
+        const dist = isRecord(manifest.dist) ? manifest.dist : {}
+        const resolved = typeof dist.tarball === 'string' ? dist.tarball : undefined
+        const integrity = typeof dist.integrity === 'string' ? dist.integrity : undefined
+        if (
+          (resolved !== undefined && !resolved.startsWith('https://')) ||
+          (integrity !== undefined && !/^sha512-[A-Za-z0-9+/]{86}==$/.test(integrity))
+        )
+          throw new Error('OFFICIAL_ENVIRONMENT_PACKAGE_MISMATCH: ' + name)
+        const baseRange = dependencies[officialBasePackage]
+        if (
+          typeof baseRange !== 'string' ||
+          (id === 'random-battle' && baseRange !== baseVersion) ||
+          (baseRange !== 'workspace:*' && (!semver.validRange(baseRange) || !semver.satisfies(baseVersion, baseRange)))
+        )
+          throw new Error('OFFICIAL_ENVIRONMENT_PACKAGE_MISMATCH: ' + name)
+        const document = environmentManifestDocument({
+          ...manifest,
+          dependencies: { ...dependencies, [officialBasePackage]: baseVersion },
+        })
+        if (
+          document.id !== id ||
+          document.sources.length ||
+          Object.keys(document.packages).length !== 1 ||
+          document.packages[officialBasePackage] !== baseVersion
+        )
+          throw new Error('OFFICIAL_ENVIRONMENT_PACKAGE_MISMATCH: ' + name)
+        return {
+          document,
+          package: {
+            id,
+            name,
+            version: manifest.version,
+            dependencies: Object.fromEntries(
+              Object.entries(dependencies).filter((entry): entry is [string, string] => typeof entry[1] === 'string'),
+            ),
+            ...(resolved && { resolved }),
+            ...(integrity && { integrity }),
+          },
+        }
+      }),
   )
   return {
     defaultEnvironment: 'builtin-server',
@@ -220,13 +226,38 @@ export async function officialEnvironmentCatalog(
   }
 }
 
+function officialRecipeVersions(baseVersion: string, selection: unknown) {
+  const versions = new Map<string, string>()
+  if (!Array.isArray(selection)) throw new Error('OFFICIAL_ENVIRONMENT_LIST_INVALID')
+  for (const item of selection) {
+    const id = isRecord(item) ? item.id : item
+    const version = isRecord(item) ? item.version : baseVersion
+    if (
+      typeof id !== 'string' ||
+      !Object.hasOwn(officialEnvironmentPackages, id) ||
+      versions.has(id) ||
+      typeof version !== 'string' ||
+      semver.valid(version) !== version ||
+      (id !== 'random-battle' && version !== baseVersion)
+    )
+      throw new Error('OFFICIAL_ENVIRONMENT_LIST_INVALID')
+    versions.set(id, version)
+  }
+  if (!versions.has('builtin-server') || !versions.has('training-120'))
+    throw new Error('OFFICIAL_ENVIRONMENT_LIST_INVALID')
+  return versions
+}
+
 export function fetchOfficialEnvironmentCatalog(
   baseVersion: string,
   registry = 'https://registry.npmjs.org/',
   signal?: AbortSignal,
+  selection?: unknown,
 ) {
-  return officialEnvironmentCatalog(baseVersion, name =>
-    fetchOfficialEnvironmentPackage(name, baseVersion, registry, signal),
+  return officialEnvironmentCatalog(
+    baseVersion,
+    (name, version) => fetchOfficialEnvironmentPackage(name, version, registry, signal),
+    selection,
   )
 }
 

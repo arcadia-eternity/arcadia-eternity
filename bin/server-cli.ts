@@ -432,7 +432,12 @@ export async function runServerCli(args: string[]): Promise<number> {
             const updateSignal = signal
               ? AbortSignal.any([signal, AbortSignal.timeout(12_000)])
               : AbortSignal.timeout(12_000)
-            catalog = await fetchOfficialEnvironmentCatalog(baseManifest.version, registry, updateSignal)
+            catalog = await fetchOfficialEnvironmentCatalog(
+              baseManifest.version,
+              registry,
+              updateSignal,
+              catalog.packages,
+            )
           } catch (error) {
             signal?.throwIfAborted()
             console.warn('Using shipped official environments because the update check failed', error)

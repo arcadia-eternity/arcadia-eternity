@@ -1,5 +1,6 @@
 import { resolveEnvironmentBattleOptions } from '@arcadia-eternity/const'
 import { toRaw } from 'vue'
+import { drawRandomBattleTeams } from '@arcadia-eternity/battle/engine'
 import { assertPlayableTeam, resolveEnvironmentMechanics } from '@arcadia-eternity/content-sdk/environment-rules'
 import { isNavigationFailure, type NavigationFailure } from 'vue-router'
 import type { IBattleSystem } from '@arcadia-eternity/interface'
@@ -136,6 +137,10 @@ export class LocalBattleSession {
         await this.prepareContent(target.data)
         launch.signal.throwIfAborted()
         const rules = this.#content?.rules
+        if (rules?.team?.randomPool) {
+          options.showHidden = false
+          ;[firstInput.team, secondInput.team] = drawRandomBattleTeams(rules, options.rngSeed)
+        }
         const { data } = target
         for (const [player, label] of [
           [firstInput, '玩家1'],

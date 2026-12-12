@@ -24,9 +24,11 @@ Release Please 根据改动路径维护一个发行 PR，客户端和官方内�
 | 客户端       | 在桌面端提交 `fix(desktop): 修复退出时更新`                               | 创建 `arcadia-eternity-vX.Y.Z`，发布桌面安装包、差分清单、同版 SDK 和生产镜像                                   |
 | 官方基础包   | 在 `packs/base/` 提交 `fix(base): 修正技能威力` 或 `feat(base): 添加精灵` | 更新基础包版本和 changelog，创建 `data-pack-base-vX.Y.Z` 并发布 `@arcadia-eternity/data-pack-base@X.Y.Z` 到 npm |
 
-默认环境 `@arcadia-eternity/environment-default` 和 120 资质环境 `@arcadia-eternity/environment-training-120` 与基础包共用一个版本、发行 PR 和 `data-pack-base-vX.Y.Z` 标签。只改环境规则也走这条发行线。一个任务校验三份归档，按基础包、环境包的顺序发布。每个环境包的 npm 依赖精确指定同版基础包，`engines.arcadia` 来自该版基础包。
+基础包只发布内容和推荐方案。默认环境 `@arcadia-eternity/environment-default`、120 资质环境 `@arcadia-eternity/environment-training-120` 和随机对战环境 `@arcadia-eternity/environment-random-battle` 各自发布 npm 归档，单向依赖精确版本的基础包。宿主维护随附名单。常规内容发行使用 `data-pack-base-vX.Y.Z` 协调整批版本，`pack-content` 校验四份独立归档，`publish-content` 先发布基础包，再发布各环境包。
 
-创作 SDK、基础包和两个环境包在 npm 上都信任 `arcadia-eternity/arcadia-eternity` 的 `release-please.yml`。自动发布和手动重试均从这个工作流进入。客户端单独发版时使用清单里已发布的内容标签。[npm Trusted Publishing](https://docs.npmjs.com/trusted-publishers/)
+`node scripts/release-author-sdk.mjs pack-base /tmp/base` 只打包基础包。`RANDOM_BATTLE_VERSION=X.Y.Z node scripts/release-author-sdk.mjs pack-random /tmp/random` 可单独打包平衡修订，必须在已有对应正式内容的提交上构建，另选未使用的版本。独立归档仍锁定构建时的基础包版本。`publish-random` 校验 `environment-random-battle-vX.Y.Z` 标签。当前自动化只处理常规整批发行，独立打包不会更改宿主已选版本。
+
+创作 SDK、基础包和各环境包须分别配置 npm 对 `arcadia-eternity/arcadia-eternity` 的 `release-please.yml` 的信任。自动发布和手动重试均从这个工作流进入。客户端单独发版时使用清单里已发布的内容标签。[npm Trusted Publishing](https://docs.npmjs.com/trusted-publishers/)
 
 GitHub 为基础包保留发行草稿，玩家通过 npm 收到稳定版，GitHub 的公开桌面更新入口继续指向客户端。如果部分包已发布，优先在原 Actions run 中重跑失败任务。手动重试时，在 “Release Please” 的 `npm_tag` 填相同标签和首轮归档所在的 `verified_run_id`。工作流校验来源仓库、发行工作流、标签提交和归档哈希，再补发缺失的包。
 
@@ -44,9 +46,9 @@ GitHub 为基础包保留发行草稿，玩家通过 npm 收到稳定版，GitHu
 
 桌面客户端的环境页提供独立的「导入资源缓存」「导出资源缓存」入口。缓存包按 SHA-256 保存资源，安装后所有引用相同哈希的环境和内容包都能复用。导出环境时选中「附带已缓存的资源」，或在已安装内容包详情中选择「导出内容包和缓存资源」，可将清单引用且已缓存的资源一同打入 `.tar` 文件。接收者可以从对应的环境或内容包导入入口打开该文件。
 
-正式桌面发行和生产服务端构建从该次提交的版本清单选择基础包标签，将该标签下的基础包和两个环境包作为离线初始内容。切换到独立环境包布局时，先发布包含三个目录的数据标签，再构建正式客户端或服务端。日常开发仍使用工作区源码。
+正式桌面发行和生产服务端构建从该次提交的版本清单选择内容标签，分别暂存基础包和该标签包含的官方环境包。旧版两环境标签不混入工作区中的随机环境。日常开发使用工作区源码。
 
-基础包和 Slow 示例的 `engines.arcadia` 默认使用 `^N.0.0`。根组件的 Release Please `generic` 条目读取两个 `package.json` 中的顶层 `x-release-please-start-major` 和 `x-release-please-end` 标记，只更新两者之间 `engines.arcadia` 的主版本号。客户端从 5.x 升至 6.0.0 时，两处范围都会变为 `^6.0.0`。同一主版本内发版时范围保持原值。Slow 示例的 SDK 依赖仍由根组件更新为完整客户端版本。`packs` 组件负责基础包和两个环境包的 npm 版本，单独发内容时保持客户端兼容范围。
+基础包和 Slow 示例的 `engines.arcadia` 默认使用 `^N.0.0`。根组件的 Release Please `generic` 条目读取两个 `package.json` 中的顶层 `x-release-please-start-major` 和 `x-release-please-end` 标记，只更新两者之间 `engines.arcadia` 的主版本号。客户端从 5.x 升至 6.0.0 时，两处范围都会变为 `^6.0.0`。同一主版本内发版时范围保持原值。Slow 示例的 SDK 依赖仍由根组件更新为完整客户端版本。`packs` 组件负责基础包和三个环境包的常规 npm 版本，单独发内容时保持客户端兼容范围。
 
 内容需要指定最低客户端版本（如 `^6.2.0`）或同时支持多个主版本（如 `^5.9.0 || ^6.0.0`）时，在对应文件中删除两个标记并手动维护范围。恢复跟随客户端主版本的 `^N.0.0` 范围时，将两个标记放回 `engines` 对象两侧。
 

@@ -72,6 +72,7 @@ export async function buildBaseEnvironmentArtifact() {
         'parameterProfiles',
         'parameterBindings',
         'ruleSets',
+        'presets',
         'matchupTables',
       ].map(kind => [kind, sources.filter(source => source.kind === kind).flatMap(source => source.records)]),
     )

@@ -1,11 +1,23 @@
 import { PROTOCOL_VERSION } from '@arcadia-eternity/protocol'
-import { afterEach, expect, it } from 'vitest'
+import { afterAll, afterEach, beforeAll, expect, it } from 'vitest'
+import { emptyNpmContentHost, prepareNpmProject } from '@arcadia-eternity/pack-loader/node'
 import { io, type Socket } from 'socket.io-client'
-import type { BattleState, PlayerSelection } from '@arcadia-eternity/const'
+import type { BattleState, EnvironmentRules, PlayerSelection } from '@arcadia-eternity/const'
 import type { PrivateRoomInfo, ServerSession } from '@arcadia-eternity/protocol'
 import { createSingleProcessApp, type SingleProcessAppOptions } from '../src/runtime/app'
 import { createNpmFixture } from './fixtures/npm'
 import input from '../../battle/test/fixtures/official-switch.input.json'
+
+let fixture: Awaited<ReturnType<typeof createNpmFixture>>
+let base: Awaited<ReturnType<typeof prepareNpmProject>>
+beforeAll(async () => {
+  fixture = await createNpmFixture()
+  base = await prepareNpmProject(fixture.directory, emptyNpmContentHost, { policy: { profile: 'local-development' } })
+}, 180000)
+afterAll(async () => {
+  await base?.dispose()
+  await fixture?.dispose()
+})
 
 const apps: ReturnType<typeof createSingleProcessApp>[] = []
 const sockets: Socket[] = []
@@ -18,7 +30,7 @@ async function boot(options: SingleProcessAppOptions = {}) {
     port: 0,
     host: '127.0.0.1',
     corsOrigins: [],
-    cleanupIntervalMs: 20,
+    officialBase: base,
     ...options,
   })
   apps.push(app)
@@ -63,7 +75,8 @@ async function startedMatch(socket: Socket) {
 }
 const team = input.teams[1].team.map(({ maxHp: _maxHp, ...pet }) => ({
   ...pet,
-  skills: ['skill_paida', 'skill_shuipao'],
+  species: 'example-slow:pet',
+  skills: ['example-slow:strike'],
 }))
 const request = () => ({ playerSchema: { id: 'untrusted-profile', name: 'Ignored', team } })
 
@@ -105,6 +118,59 @@ it('automatically pairs two guests into a playable authoritative battle and supp
   await success(b.socket, 'joinMatchmaking', request())
   expect((await startedMatch(b.socket)).battleRoomId).not.toBe(room.battleRoomId)
   expect(app.rooms.size).toBe(1)
+}, 60000)
+
+it('assigns both random teams at launch and refuses the empty pool before queuing', async () => {
+  const { app, user } = await boot()
+  const [a, b] = await Promise.all([user(), user()])
+  const id = app.environments.list()[0].id
+  const publish = (randomPool: NonNullable<EnvironmentRules['team']>['randomPool']) => {
+    app.environments.setPublication(
+      [
+        {
+          runtimeId: id,
+          enabled: true,
+          public: true,
+          matchmaking: true,
+          rules: { schemaVersion: 2, team: { maxSize: 1, randomPool } },
+        },
+      ],
+      id,
+    )
+    const descriptor = app.environments.list()[0]
+    return {
+      environmentId: id,
+      environment: {
+        environmentId: id,
+        resourcesReady: true,
+        protocolVersion: PROTOCOL_VERSION,
+        gameplayRevision: descriptor.gameplayRevision,
+        resourceRevision: descriptor.resourceRevision,
+      },
+    }
+  }
+  const empty = publish([])
+  expect(await ack(a.socket, 'joinMatchmaking', empty)).toMatchObject({ code: 'RANDOM_BATTLE_POOL_INSUFFICIENT' })
+  expect(await success(a.socket, 'getServerState')).toMatchObject({ matchmakingQueue: 0 })
+  const match = publish([
+    { species: 'example-slow:pet', sets: [{ name: 'Drawn', nature: 'Hardy', skills: ['example-slow:strike'] }] },
+  ])
+  expect(
+    await ack(a.socket, 'joinMatchmaking', {
+      ...match,
+      environment: { ...match.environment, protocolVersion: PROTOCOL_VERSION - 1 },
+    }),
+  ).toMatchObject({ code: 'CLIENT_PROTOCOL_MISMATCH' })
+  await success(a.socket, 'joinMatchmaking', match)
+  await success(b.socket, 'joinMatchmaking', { ...match, playerSchema: { team: [{ species: 'invalid' }] } })
+  for (const { socket, session } of [a, b]) {
+    const room = await startedMatch(socket)
+    expect(room.config.showHidden).toBe(false)
+    expect(room.players.find(p => p.playerId === session.seatId)?.team).toMatchObject([
+      { name: 'Drawn', species: 'example-slow:pet' },
+    ])
+    expect(room.players.find(p => p.playerId !== session.seatId)?.team).toBeUndefined()
+  }
 }, 60000)
 
 it('cancels without a late pairing, excludes duplicate sockets, and clears a disconnected waiting seat', async () => {
@@ -174,13 +240,14 @@ it('clears admissions when cancellation races an enqueue and when a session is r
 it('allows a trusted namespace/rule policy to reconsider players after waiting without new arrivals', async () => {
   const observed: string[] = []
   const { app, user } = await boot({
+    cleanupIntervalMs: 20,
     matchmakingPolicy: {
       ratingScope: () => ({ namespace: 'official', ruleId: 'casual' }),
       findMatch: (candidates, context) => {
         expect(context.ratingScope).toEqual({ namespace: 'official', ruleId: 'casual' })
         expect(candidates.every(candidate => candidate.principal.kind === 'guest')).toBe(true)
         observed.push(context.environment.id)
-        return context.now - candidates[1].joinedAt >= 80 ? [candidates[0].seatId, candidates[1].seatId] : null
+        return observed.length > 1 ? [candidates[0].seatId, candidates[1].seatId] : null
       },
     },
   })
@@ -237,47 +304,30 @@ it('rolls back both queue seats when room capacity is exhausted and allows a ret
 }, 20000)
 
 it('isolates exact environments and releases retired waiting environments after refusing new matches', async () => {
-  const fixture = await createNpmFixture()
-  try {
-    const { app, user } = await boot()
-    const environment = await app.environments.prepareNpm(fixture.directory)
-    const [a, b] = await Promise.all([user(), user()])
-    const custom = {
-      playerSchema: {
-        id: 'ignored',
-        name: 'Ignored',
-        team: [
-          {
-            ...team[0],
-            species: 'example-slow:pet',
-            skills: ['example-slow:strike'],
-            ability: undefined,
-            emblem: undefined,
-          },
-        ],
-      },
+  const { app, user } = await boot()
+  const environment = await app.environments.prepareNpm(fixture.directory)
+  const [a, b] = await Promise.all([user(), user()])
+  const custom = {
+    ...request(),
+    environmentId: environment.id,
+    environment: {
       environmentId: environment.id,
-      environment: {
-        environmentId: environment.id,
-        protocolVersion: PROTOCOL_VERSION,
-        resourceRevision: environment.resourceRevision,
-        resourcesReady: true,
-      },
-    }
-    await success(a.socket, 'joinMatchmaking', request())
-    await success(b.socket, 'joinMatchmaking', custom)
-    expect(await success(a.socket, 'getServerState')).toMatchObject({ matchmakingQueue: 2, rooms: 0 })
-    await app.environments.retire(environment.id)
-    await success(b.socket, 'cancelMatchmaking')
-    expect(() => app.environments.descriptor(environment.id)).toThrow('ENVIRONMENT_NOT_FOUND')
-    expect(await ack(b.socket, 'joinMatchmaking', custom)).toMatchObject({
-      status: 'ERROR',
-      code: 'ENVIRONMENT_NOT_FOUND',
-    })
-    expect(await success(a.socket, 'getServerState')).toMatchObject({ matchmakingQueue: 1, rooms: 0 })
-  } finally {
-    await fixture.dispose()
+      protocolVersion: PROTOCOL_VERSION,
+      resourceRevision: environment.resourceRevision,
+      resourcesReady: true,
+    },
   }
+  await success(a.socket, 'joinMatchmaking', request())
+  await success(b.socket, 'joinMatchmaking', custom)
+  expect(await success(a.socket, 'getServerState')).toMatchObject({ matchmakingQueue: 2, rooms: 0 })
+  await app.environments.retire(environment.id)
+  await success(b.socket, 'cancelMatchmaking')
+  expect(() => app.environments.descriptor(environment.id)).toThrow('ENVIRONMENT_NOT_FOUND')
+  expect(await ack(b.socket, 'joinMatchmaking', custom)).toMatchObject({
+    status: 'ERROR',
+    code: 'ENVIRONMENT_NOT_FOUND',
+  })
+  expect(await success(a.socket, 'getServerState')).toMatchObject({ matchmakingQueue: 1, rooms: 0 })
 }, 30000)
 
 it('keeps a seat queued until its last socket disconnects and notifies every socket when canceled', async () => {

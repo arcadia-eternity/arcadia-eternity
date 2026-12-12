@@ -27,6 +27,7 @@ const preference = computed(() => storage.library.teams[storage.currentTeamIndex
 const key = (value?: EnvironmentPreference) => (value ? JSON.stringify([value.source, value.environmentId]) : 'current')
 type Choice = {
   name: string
+  randomTeams: boolean
   revision: string
   preference: EnvironmentPreference
   previousEnvironmentIds?: string[]
@@ -35,11 +36,37 @@ type Choice = {
 }
 const local = shallowRef<Choice[]>([])
 const published = shallowRef<Choice[]>([])
-const choices = computed(() => [...local.value, ...published.value])
+const currentId = ref<string>()
+const allChoices = computed(() => [...local.value, ...published.value])
+const choices = computed(() => allChoices.value.filter(choice => !choice.randomTeams))
+const assigned = computed(() =>
+  local.value.some(choice => choice.randomTeams && choice.preference.environmentId === currentId.value),
+)
+const editorDefault = computed(() => {
+  const editable = local.value.filter(choice => !choice.randomTeams)
+  return (
+    editable.find(choice => ['builtin-server', 'workshop:builtin-server'].includes(choice.preference.environmentId)) ??
+    editable[0]
+  )
+})
 const groupKey = (pref: EnvironmentPreference) =>
   environmentGroupKey({ key: key(pref), environmentVersion: pref.environmentVersion })
-watch([choices, preference], ([available, saved]) => {
+watch([allChoices, preference], ([available, saved]) => {
   if (!saved) return
+  if (
+    available.some(
+      choice =>
+        choice.randomTeams &&
+        ((saved.environmentVersion && saved.environmentVersion === choice.preference.environmentVersion) ||
+          (choice.preference.source === saved.source &&
+            (choice.preference.environmentId === saved.environmentId ||
+              choice.previousEnvironmentIds?.includes(saved.environmentId)) &&
+            (!saved.environmentVersion || choice.previousEnvironmentVersions?.includes(saved.environmentVersion)))),
+    )
+  ) {
+    storage.setEnvironmentPreference(storage.currentTeamIndex, undefined)
+    return
+  }
   const sameLocation = available.find(choice => key(choice.preference) === key(saved))
   const original =
     (sameLocation &&
@@ -66,7 +93,7 @@ const choiceKey = (choice: Choice) =>
   ])
 const candidates = computed(() => {
   const saved = preference.value
-  if (!saved) return []
+  if (!saved) return assigned.value && editorDefault.value ? [editorDefault.value] : []
   const matching = choices.value.filter(choice =>
     saved.environmentVersion
       ? choice.preference.environmentVersion === saved.environmentVersion
@@ -85,7 +112,6 @@ watch(candidates, rows => {
   const available = new Set(rows.map(choiceKey))
   for (const failed of failures.value.keys()) if (!available.has(failed)) failures.value.delete(failed)
 })
-const currentId = ref<string>()
 const defaultName = ref(desktop ? '本机当前环境' : '网页默认环境')
 const [DefinePicker, EnvironmentPicker] = createReusableTemplate()
 const pickerOpen = ref(false)
@@ -96,7 +122,7 @@ const serverSource = computed(() => 'server:' + (auth.serverInfo?.serverId || cl
 
 watch(
   [
-    () => pickerOpen.value || !!preference.value,
+    () => !!desktop?.localEnvironment || hasPreparedWebEnvironment() || pickerOpen.value || !!preference.value,
     refresh,
     () => client.serverUrl,
     () => client.isConnected,
@@ -128,6 +154,7 @@ watch(
               ? [
                   {
                     name: item.document.name,
+                    randomTeams: (item.ruleComposition?.rules ?? item.document.rules)?.team?.randomPool !== undefined,
                     previousEnvironmentIds: Object.entries(snapshot.builtinEnvironmentAliases ?? {})
                       .filter(([, id]) => id === item.environmentId)
                       .map(([oldId]) => oldId),
@@ -151,6 +178,7 @@ watch(
           defaultName.value = entries.find(doc => doc.id === defaultId)?.name ?? '此浏览器'
           local.value = entries.map(doc => ({
             name: doc.name,
+            randomTeams: !!doc.randomTeams,
             revision: doc.gameplayRevision,
             previousEnvironmentIds: [doc.id.slice('workshop:'.length)],
             previousEnvironmentVersions: doc.previousEnvironmentVersions,
@@ -164,6 +192,7 @@ watch(
         listServerEnvironments(client.serverUrl, fetch, controller.signal).then(items => {
           if (controller.signal.aborted) return
           published.value = items.map(server => ({
+            randomTeams: server.rules?.team?.randomPool !== undefined,
             name: server.environmentName ?? (server.packages.map(pkg => pkg.name).join('、') || server.id.slice(0, 12)),
             revision: server.id,
             previousEnvironmentIds: [
@@ -198,7 +227,7 @@ const creationOrigin = ref<PetOrigin>()
 let disposeDisplay: (() => void) | undefined
 onScopeDispose(() => disposeDisplay?.())
 const target = computed(() => {
-  if (!preference.value) return 'current'
+  if (!preference.value && !assigned.value) return discovering.value && !local.value.length ? 'discovering' : 'current'
   const choice = selected.value
   if (!choice) return discovering.value ? 'discovering' : 'missing'
   return choiceKey(choice)
@@ -216,7 +245,7 @@ watch(
     const choice = selected.value
     let name = choice?.name
     try {
-      if (preference.value && !choice)
+      if ((preference.value || assigned.value) && !choice)
         throw new Error(failures.value.values().next().value ?? '所选环境不可用，请重试或选择其他环境')
       if (choice?.server) {
         const prepared = await prepareServerEnvironment(client.serverUrl, choice.server, fetch, controller.signal)
@@ -293,6 +322,7 @@ watch(
 )
 
 const currentGroup = computed(() => {
+  if (assigned.value && editorDefault.value) return groupKey(editorDefault.value.preference)
   const current = local.value.find(choice => choice.preference.environmentId === currentId.value)
   return current ? groupKey(current.preference) : '@current'
 })
@@ -310,7 +340,11 @@ const activeSource = computed(() => {
 type PickerOption = { name: string; detail?: string; sources: Set<string> }
 const options = computed(() => {
   const groups = new Map<string, PickerOption>()
-  groups.set(currentGroup.value, { name: defaultName.value, sources: new Set([defaultSource]) })
+  if (!assigned.value || editorDefault.value)
+    groups.set(currentGroup.value, {
+      name: assigned.value ? editorDefault.value!.name : defaultName.value,
+      sources: new Set([defaultSource]),
+    })
   for (const choice of choices.value) {
     const id = groupKey(choice.preference)
     const row = groups.get(id) ?? { name: choice.name, sources: new Set<string>() }

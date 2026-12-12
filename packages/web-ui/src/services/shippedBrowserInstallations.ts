@@ -57,6 +57,7 @@ export async function updateShippedInstallation(current: Installation, incoming:
   return {
     info: {
       ...incoming.info,
+      randomTeams: rules.team?.randomPool !== undefined,
       id: current.info.id,
       name: current.info.name,
       editRevision: nanoid(),
@@ -80,6 +81,7 @@ export async function shippedBrowserInstallations(shipped?: Release): Promise<In
       {
         info: {
           id: 'workshop:' + catalog.project.id,
+          randomTeams: catalog.rules.team?.randomPool !== undefined,
           name: catalog.project.name,
           environmentVersion: catalog.environmentVersion,
           gameplayRevision: catalog.gameplayRevision,
@@ -133,6 +135,7 @@ export async function shippedBrowserInstallations(shipped?: Release): Promise<In
       return {
         info: {
           id: 'workshop:' + doc.id,
+          randomTeams: rules.team?.randomPool !== undefined,
           name: doc.name,
           environmentVersion: environmentVersion(revision, presentationRevision),
           gameplayRevision: revision,

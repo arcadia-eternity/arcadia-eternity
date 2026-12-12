@@ -128,6 +128,7 @@ tool(
         'parameterProfiles',
         'parameterBindings',
         'ruleSets',
+        'presets',
         'matchupTables',
         'presentations',
         'resources',
