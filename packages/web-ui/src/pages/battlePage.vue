@@ -1223,7 +1223,7 @@ const navigateToMatchmaking = async () => {
     await returnToPreviewSetup(router, previewEndpoint.value)
     return
   }
-  router.push(isLocalBattle.value ? '/local-battle' : { name: 'Matchmaking' })
+  router.push(isLocalBattle.value ? '/local-battle' : { name: 'Lobby' })
 }
 
 const navigateToHome = async () => {

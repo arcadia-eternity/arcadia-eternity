@@ -1,26 +1,14 @@
 <template>
-  <div class="max-w-4xl mx-auto px-4 py-6 md:px-6 md:py-8">
-    <router-link
-      :to="{ name: 'Lobby' }"
-      class="inline-flex items-center gap-1 text-sm text-blue-600"
-      aria-label="返回对战大厅"
-    >
-      <ArrowLeft class="h-4 w-4" aria-hidden="true" />
-      对战大厅
-    </router-link>
-    <h1 class="text-2xl md:text-3xl font-bold text-gray-800 mt-3 mb-2">普通匹配</h1>
-    <ul class="mb-6 flex flex-wrap gap-x-4 gap-y-1 text-sm text-gray-600">
-      <li>每回合 30 秒</li>
-      <li>总计 25 分钟</li>
-      <li>不计排名</li>
-    </ul>
-
-    <ServerConnection page="matchmaking" class="rounded-xl border border-slate-200 bg-slate-50 p-4 md:p-5" />
-    <div v-if="rooms.currentRoom" class="mt-5 flex flex-wrap items-center justify-between gap-3">
-      <p role="status">退出当前房间后才能匹配。</p>
-      <router-link class="text-blue-700" :to="`/room/${rooms.currentRoom.config.roomCode}`">回到房间</router-link>
+  <section class="mt-4 border-t border-slate-200 pt-4 text-left" aria-label="普通匹配">
+    <div class="flex flex-wrap items-center justify-between gap-x-4 gap-y-1">
+      <h2 class="text-lg font-semibold text-gray-800">普通匹配</h2>
+      <ul class="flex flex-wrap gap-x-4 gap-y-1 text-sm text-gray-600">
+        <li>每回合 30 秒</li>
+        <li>总计 25 分钟</li>
+        <li>不计排名</li>
+      </ul>
     </div>
-    <section v-else-if="!matchmaking.unavailable" class="mt-6 space-y-5">
+    <div class="mt-3 space-y-3">
       <div v-if="matchmaking.waiting || selectedEnvironment" class="flex flex-wrap items-center gap-x-5 gap-y-2">
         <template v-if="!matchmaking.waiting && queueEnvironments.length > 1">
           <label for="matchmaking-environment" class="font-semibold text-slate-800">对战环境</label>
@@ -30,7 +18,7 @@
             size="large"
             :disabled="loading"
             data-testid="matchmaking-environment-select"
-            class="min-w-0 sm:flex-1"
+            class="min-w-0 flex-1"
             @change="prepareEnvironment"
           >
             <el-option
@@ -59,13 +47,12 @@
           @update:is-valid="valid = $event"
         />
       </template>
-      <div v-else class="py-5 text-center">
-        <h2 class="text-xl font-semibold text-blue-800" role="status" data-testid="matchmaking-waiting">
+      <div v-else>
+        <p class="font-semibold text-blue-800" role="status" data-testid="matchmaking-waiting">
           {{ matchmaking.statusLabel }}
-        </h2>
-        <p class="text-sm text-slate-600 mt-2">离开此页后仍会继续匹配，找到对手后自动进入对战。</p>
+        </p>
       </div>
-      <div class="flex flex-wrap items-center justify-between gap-4 border-t border-slate-200 pt-5">
+      <div class="flex flex-wrap items-center justify-between gap-3">
         <dl v-if="trackedEnvironmentId" class="flex flex-wrap gap-x-6 gap-y-2 text-sm text-slate-600">
           <div class="flex items-baseline gap-2">
             <dt>当前环境排队</dt>
@@ -110,11 +97,11 @@
           </el-button>
         </div>
       </div>
-    </section>
+    </div>
     <p v-if="configurationError || matchmaking.error" role="alert" class="text-sm text-red-700 mt-3">
       {{ configurationError || matchmaking.error }}
     </p>
-  </div>
+  </section>
 </template>
 
 <script setup lang="ts">
@@ -123,8 +110,7 @@ import { createMediaPreloader } from '@/services/environmentMedia'
 import { useGameSettingStore } from '@/stores/gameSetting'
 import type { ServerEnvironmentContent } from '@arcadia-eternity/protocol'
 import { computed, onBeforeUnmount, ref, shallowRef, watch, watchEffect } from 'vue'
-import { ArrowLeft, Search } from '@element-plus/icons-vue'
-import ServerConnection from '@/features/servers/ServerConnection.vue'
+import { Search } from '@element-plus/icons-vue'
 import type { PetSchemaType } from '@arcadia-eternity/schema'
 import TeamSelector from '@/components/TeamSelector.vue'
 import { usePrivateRoomStore } from '@/stores/privateRoom'
@@ -143,7 +129,11 @@ const gameData = useGameDataStore()
 const loading = ref(false)
 const configurationError = ref('')
 const environmentId = ref('')
-const queueEnvironments = computed(() => rooms.environments.filter(item => item.matchmakingEnabled !== false))
+const queueEnvironments = computed(() =>
+  rooms.environments
+    .filter(item => item.matchmakingEnabled !== false)
+    .sort((left, right) => (right.matchmakingPriority ?? 0) - (left.matchmakingPriority ?? 0)),
+)
 const selectedEnvironment = computed(() => queueEnvironments.value.find(item => item.id === environmentId.value))
 const selectedEnvironmentLabel = computed(() =>
   selectedEnvironment.value ? environmentLabel(selectedEnvironment.value) : '—',
@@ -172,7 +162,13 @@ const environmentReady = ref(false)
 const preview = shallowRef<ServerEnvironmentContent>()
 const previewMedia = createMediaPreloader('匹配预览')
 const settings = useGameSettingStore()
-watchEffect(() => previewMedia.update(preview.value ?? null, (team.value?.pets ?? []) as PetSchemaType[], settings))
+watchEffect(() =>
+  previewMedia.update(
+    preview.value ?? null,
+    randomTeams.value ? [] : ((team.value?.pets ?? []) as PetSchemaType[]),
+    settings,
+  ),
+)
 const now = ref(Date.now())
 const elapsedLabel = computed(() => {
   const startedAt = matchmaking.startedAt
@@ -255,14 +251,15 @@ async function loadEnvironments() {
     await rooms.refreshEnvironments()
     if (attempt !== generation) return
     const last = storage.getLastMatchingConfig()
-    const rememberedEnvironment =
-      last?.serverUrl === client.serverUrl
-        ? queueEnvironments.value.find(item => item.id === last.environmentId)
-        : undefined
+    const available = queueEnvironments.value.filter(item => !randomBattlePoolIssue(item.rules?.team))
+    const rememberedId =
+      matchmaking.lastEnvironment() ?? (last?.serverUrl === client.serverUrl ? last.environmentId : undefined)
     environmentId.value =
-      rememberedEnvironment?.id ??
-      selectedEnvironment.value?.id ??
-      queueEnvironments.value.find(item => item.isDefault)?.id ??
+      available.find(item => item.id === rememberedId)?.id ??
+      available.find(item => item.id === environmentId.value)?.id ??
+      available.find(item => item.matchmakingPriority)?.id ??
+      available.find(item => item.isDefault)?.id ??
+      available[0]?.id ??
       queueEnvironments.value[0]?.id ??
       ''
     if (!environmentId.value) {

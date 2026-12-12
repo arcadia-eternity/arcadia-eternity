@@ -13,10 +13,7 @@
 
     <section class="rounded-xl border border-slate-200 bg-slate-50 p-4 md:p-5" aria-label="联机对战">
       <ServerConnection page="lobby" />
-      <router-link :to="{ name: 'Matchmaking' }" class="matchmaking-entry" data-testid="open-matchmaking-button">
-        <Search class="h-5 w-5" aria-hidden="true" />
-        <span>{{ matchmaking.waiting ? '查看匹配' : '普通匹配' }}</span>
-      </router-link>
+      <MatchmakingPanel v-if="!matchmaking.unavailable && !showCreateRoomDialog" />
     </section>
 
     <section class="border-b border-slate-200 py-6" aria-label="私人房间">
@@ -169,6 +166,7 @@ import { computed, ref, shallowRef, watch } from 'vue'
 import { environmentGroupKey, groupEnvironments, type EnvironmentLocation } from '@/features/content/environmentGroups'
 import CreatorDocsLink from '@/features/authoring/CreatorDocsLink.vue'
 import ServerConnection from '@/features/servers/ServerConnection.vue'
+import MatchmakingPanel from '@/components/MatchmakingPanel.vue'
 import PersonalEnvironmentPicker from '@/features/content/PersonalEnvironmentPicker.vue'
 import type { PreparedPersonalEnvironment } from '@/services/personalEnvironment'
 import { useRouter } from 'vue-router'
@@ -184,7 +182,6 @@ import {
   FolderOpened,
   Monitor,
   Reading,
-  Search,
   Setting,
   Shop,
   User,
@@ -437,26 +434,6 @@ const joinAsSpectator = async () => {
 </script>
 
 <style scoped>
-.matchmaking-entry {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 0.625rem;
-  min-height: 44px;
-  margin-top: 1rem;
-  padding: 0.625rem 1rem;
-  border-radius: 0.5rem;
-  background: #1d4ed8;
-  color: #fff;
-  font-weight: 600;
-  text-decoration: none;
-}
-
-.matchmaking-entry:hover,
-.matchmaking-entry:focus-visible {
-  background: #1e40af;
-}
-
 .lobby-links {
   display: grid;
   grid-template-columns: repeat(5, minmax(0, 1fr));

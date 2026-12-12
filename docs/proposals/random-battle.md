@@ -4,7 +4,9 @@
 
 玩家选「随机对战」即可匹配。双方各得到六只精灵，有完整配招、培养和随机首发。开局只能看见己方全队和对面首发。每局换队，断线重连保留原队。玩家无需建队、订阅工坊或手动安装包。
 
-沿用 `random-battle` 和 `@arcadia-eternity/environment-random-battle`，与默认环境、120 资质环境并列，默认选择仍为 `builtin-server`。随机池由赛制维护者按表选编。基础包和补充包提供精灵及战斗能力，安装包不会自动扩大随机池。
+沿用 `random-battle` 和 `@arcadia-eternity/environment-random-battle`。大厅直接提供普通匹配。服务器按[随附顺序](../../bin/matchmaking-order.json)推荐环境，管理员可用 `--matchmaking-order` 或 `ARCADIA_MATCHMAKING_ORDER` 指定逗号分隔的环境 ID 列表。首次进入时优先选中首个可用的推荐环境，默认推荐随机对战。同一服务器有有效的上次匹配记录时沿用上次选择。没有可用推荐时沿用服务器默认环境。建房仍沿用服务器默认设置。
+
+随机池由赛制维护者按表选编。基础包和补充包提供精灵及战斗能力，安装包不会自动扩大随机池。
 
 ## 入池范围
 

@@ -39,6 +39,7 @@ export interface ServerEnvironmentDescriptor {
   isDefault?: boolean
   /** Omitted by older servers that do not advertise queue availability. */
   matchmakingEnabled?: boolean
+  matchmakingPriority?: number
   /** Omitted by older servers. A peer-only listing must never be submitted for server execution. */
   executionPolicy?: 'server' | 'peer'
   /** Captured sandbox revision required before a client can acknowledge peer execution readiness. */
