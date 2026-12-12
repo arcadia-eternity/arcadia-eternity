@@ -1,29 +1,29 @@
 {
-  "recipe": "0e9be9c3dfe4c719c292d3e91847438859e9ae681c80ed7cabce7f4cf35c5c32",
+  "recipe": "2d6d0e0c23066857a7c4e01f723da80548494370115ccacf4102c48482263da1",
   "packages": [
     {
       "name": "@arcadia-eternity/golden-zodiac-community",
       "namespace": "golden-zodiac-community",
-      "version": "0.1.3",
-      "commit": "4cf435deb9185cd135397b684fea3910a7e6e023",
-      "resolved": "https://github.com/arcadia-eternity/golden-zodiac-community-pack/releases/download/v0.1.3/arcadia-eternity-golden-zodiac-community-0.1.3.tgz",
-      "integrity": "sha512-iPsl5+I/wQjWZ8K2zP1Xl1GW1UKGxQQSVwDtKYGoV7apAGCM/1g+MXWoRSg6YpU5Fc0d5FLLsOctgf1yiWSb4A=="
+      "version": "0.1.4",
+      "commit": "d6bd852539dddc34c6f7e48cddb28194b85e88c0",
+      "resolved": "https://github.com/arcadia-eternity/golden-zodiac-community-pack/releases/download/v0.1.4/arcadia-eternity-golden-zodiac-community-0.1.4.tgz",
+      "integrity": "sha512-pP6CTh3q0hHDH2q/9salFjH8XH2fH92cR7PaV9KAQpmo5B8nGnmQqPNin8W9eszRgOP7JBk3NTROC7oHL0n5RQ=="
     },
     {
       "name": "@arcadia-eternity/seven-purgatories-community",
       "namespace": "seven-purgatories-community",
-      "version": "0.1.3",
-      "commit": "1e357da7de7d17fcf336d91f61ba9614293b9e9e",
-      "resolved": "https://github.com/arcadia-eternity/seven-purgatories-community-pack/releases/download/v0.1.3/arcadia-eternity-seven-purgatories-community-0.1.3.tgz",
-      "integrity": "sha512-vyzr4W3Xrs8o4N67aqoPVAFCd9R9KXTlhmoO7IREOXIjMXIKt0wZLyzjmx6uvm8ozeUVnooJaRXZjDhfQ2p6eg=="
+      "version": "0.1.4",
+      "commit": "8d51d9b75f2aad78b3e3bf1e04218dbc33b6359a",
+      "resolved": "https://github.com/arcadia-eternity/seven-purgatories-community-pack/releases/download/v0.1.4/arcadia-eternity-seven-purgatories-community-0.1.4.tgz",
+      "integrity": "sha512-WRTklPRayC0cp6+qQrJo4eJ81FEl9WH5o11XaVI4AnIFku5Dhltw9eUeIJBi/ZYcQT/DCnWHwF65ZO4HJIIwSw=="
     },
     {
       "name": "@arcadia-eternity/celestial-guardians-community",
       "namespace": "celestial-guardians-community",
-      "version": "0.1.4",
-      "commit": "4485534a35d2388afd42aa66f8040f2a0853cff1",
-      "resolved": "https://github.com/arcadia-eternity/celestial-guardians-community-pack/releases/download/v0.1.4/arcadia-eternity-celestial-guardians-community-0.1.4.tgz",
-      "integrity": "sha512-WXQTgVSO+2oGVleeQJmVoWYJXwLtBGf2sbPA0oasZzD6R87dAvn8nnknkFyE0JUJ9842+rywYwnHNXWuBK5fLA=="
+      "version": "0.1.5",
+      "commit": "a60a06ec21b8232ef3e841ed0716b4fd7605edff",
+      "resolved": "https://github.com/arcadia-eternity/celestial-guardians-community-pack/releases/download/v0.1.5/arcadia-eternity-celestial-guardians-community-0.1.5.tgz",
+      "integrity": "sha512-GJQWQK6VMAKv53c+8oKflcKQuAlffdqG1mxFam5h64WcaZG9Miml+hm3t7CofKzZ99ApNiLOMjB5s61VOD+P8Q=="
     }
   ]
 }
