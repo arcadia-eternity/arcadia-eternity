@@ -19,7 +19,7 @@
 
 计划与派发使用 UseSkillContext priority。相同优先级、速度下保持 A 后 B 派发，计划 pop 视图相反。`contexts` 按 pop 顺序保存计划，`contextQueue` 在派发前移除当前项；`appledContexts` 在 Skill/Switch wrapper 的钩子前登记尝试，包含随后失败的尝试。first/last 查询递归查找最近技能与回合，跳过换宠条目。
 
-多段命中的 `currentHitCount` 从 1 开始，循环条件为 `<= multihitResult`，后者表示总数。命中后游标递增，miss 不递增，同一上下文再次执行不重置游标。
+多段命中的 `currentHitCount` 从 1 开始，循环条件为 `<= multihitResult`，后者表示总数。未合并的每段独立判定命中和暴击，命中或未命中均递增游标。整招结束时 hitResult 和 crit 分别表示是否有任一段命中和命中且暴击。同一上下文再次执行不重置游标。
 
 ## 内容行为
 
