@@ -496,3 +496,36 @@ mark_ability_wudun:
 mark_ability_mingnu:
   name: 冥怒
   description: 击败对手时恢复自身30点怒气
+mark_ability_podi:
+  name: 破地
+  description: 特防能力变化等级＜对手时受到特攻伤害减少15%
+mark_ability_baolong:
+  name: 爆龙
+  description: 怒气＞对手时暴击率增加20%
+mark_ability_mijing:
+  name: 秘境
+  description: 体力＞对手时暴击率提升10%
+mark_ability_heidong:
+  name: 黑洞
+  description: 自身护盾被击破时使对手获得50点流血
+mark_ability_shuiliu:
+  name: 水流
+  description: 受到暴击时使对手溺水
+mark_ability_hongqiu:
+  name: 红球
+  description: 仅有红色水球时水系伤害增加20%
+mark_ability_jinu:
+  name: 激怒
+  description: 体重＞对手时10%造成伤害2倍
+mark_ability_jifeng:
+  name: 疾风
+  description: 上场获得疾风 每回合结束时按自身体力尾数增加速度 最多100点
+mark_ability_wuai:
+  name: 无爱
+  description: 具有恨的执念时受到伤害减少10%
+mark_ability_zongye:
+  name: 粽叶
+  description: 具有甜心粽/咸心粽时受到伤害减少5%
+mark_ability_dayan:
+  name: 大眼
+  description: 对手具有放松警惕时使用属性技能恢复30点体力

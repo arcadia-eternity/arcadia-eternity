@@ -1,0 +1,111 @@
+# yaml-language-server: $schema=../../../../../packages/schema/schema/presentation.schema.json
+- id: marks.mark_ability_baolong
+  target:
+    kind: marks
+    id: mark_ability_baolong
+  icon: mark:default-ability
+- id: marks.mark_emblem_longxi
+  target:
+    kind: marks
+    id: mark_emblem_longxi
+  icon: mark:default-emblem
+- id: marks.mark_longzhilingyu
+  target:
+    kind: marks
+    id: mark_longzhilingyu
+  icon: mark:mark_longzhilingyu
+- id: marks.mark_longxilingyu
+  target:
+    kind: marks
+    id: mark_longxilingyu
+  icon: mark:mark_longxilingyu
+- id: skills.skill_longxi
+  target:
+    kind: skills
+    id: skill_longxi
+  sfx: skillSound:01_2_001
+  vfx: skillVfx:15_2_019
+- id: skills.skill_baolongzhijiao
+  target:
+    kind: skills
+    id: skill_baolongzhijiao
+  sfx: skillSound:01_1_003
+  vfx: skillVfx:15_1_011
+- id: skills.skill_longyin
+  target:
+    kind: skills
+    id: skill_longyin
+  sfx: skillSound:01_2_001
+  vfx: skillVfx:15_2_019
+- id: skills.skill_baolongtu
+  target:
+    kind: skills
+    id: skill_baolongtu
+  sfx: skillSound:01_1_003
+  vfx: skillVfx:15_1_011
+- id: skills.skill_longzhiqixi
+  target:
+    kind: skills
+    id: skill_longzhiqixi
+  sfx: skillSound:01_3_002
+  vfx: skillVfx:15_3_004
+- id: skills.skill_lielongzhua
+  target:
+    kind: skills
+    id: skill_lielongzhua
+  sfx: skillSound:01_1_003
+  vfx: skillVfx:15_1_011
+- id: skills.skill_tenglongxiaotianbo
+  target:
+    kind: skills
+    id: skill_tenglongxiaotianbo
+  sfx: skillSound:12342
+  vfx: skillVfx:01_1_001
+- id: skills.skill_longzhilingyu
+  target:
+    kind: skills
+    id: skill_longzhilingyu
+  sfx: skillSound:01_3_002
+  vfx: skillVfx:15_3_004
+- id: skills.skill_tenglongzhixi
+  target:
+    kind: skills
+    id: skill_tenglongzhixi
+  sfx: skillSound:01_2_003
+  vfx: skillVfx:01_1_001
+- id: skills.skill_longzhipaoxiao
+  target:
+    kind: skills
+    id: skill_longzhipaoxiao
+  sfx: skillSound:01_3_003
+  vfx: skillVfx:15_3_004
+- id: species.pet_longyite
+  target:
+    kind: species
+    id: pet_longyite
+  icon: icon:pet_longyite
+  portrait: portrait:pet_longyite
+  cry: petSound:num:102
+  battle:
+    renderer: seer2-swf
+    source: swf:pet_longyite
+    fallback: portrait:pet_longyite
+  skills:
+    skill_zhuangji:
+      sfx: skillSound:01_1_001
+      vfx: skillVfx:01_1_003
+    skill_zhongji:
+      sfx: skillSound:01_1_002
+      vfx: skillVfx:01_1_001
+    skill_tisu:
+      sfx: skillSound:01_3_003
+      vfx: skillVfx:01_3_003
+    skill_yitelingyu:
+      sfx: skillSound:01_3_002
+      vfx: skillVfx:01_3_002
+    skill_yiteguanghuan:
+      sfx: skillSound:01_2_003
+      vfx: skillVfx:01_2_002
+    skill_yitejieji:
+      sfx: skillSound:01_1_002
+      vfx: skillVfx:01_1_002

@@ -1,0 +1,110 @@
+# yaml-language-server: $schema=../../../../../packages/schema/schema/skill.schema.json
+- id: skill_dihebo
+  element: Ground
+  category: Special
+  power: 70
+  rage: 15
+  accuracy: 95
+  target: opponent
+  effect:
+    - effect_skill_add_rage_30
+- id: skill_dihezhihu
+  element: Ground
+  category: Status
+  power: 0
+  rage: 15
+  accuracy: 100
+  target: self
+  effect:
+    - effect_skill_add_mark_self_dihezhihu
+- id: skill_suishipo
+  element: Ground
+  category: Physical
+  power: 85
+  rage: 15
+  accuracy: 100
+  target: opponent
+  effect:
+    - effect_skill_double_power_if_target_def_boosted
+- id: skill_dundi
+  element: Ground
+  category: Status
+  power: 0
+  rage: 25
+  accuracy: 100
+  target: self
+  priority: 1
+  effect:
+    - effect_skill_add_mark_self_dundi
+- id: skill_podizhan
+  element: Ground
+  category: Special
+  power: 100
+  rage: 20
+  accuracy: 95
+  target: opponent
+  sureHit: true
+  effect:
+    - effect_skill_record_consecutive_attempts
+    - effect_skill_gain_damage_cap_unless_repeated
+- id: skill_dizhuashunxi
+  element: Ground
+  category: Physical
+  power: 70
+  rage: 15
+  accuracy: 95
+  target: opponent
+  priority: 1
+- id: skill_baoliezhendibo
+  element: Ground
+  category: Climax
+  power: 170
+  rage: 100
+  accuracy: 100
+  target: opponent
+  sureHit: true
+  effect:
+    - effect_skill_reduce_opponent_spd_1_stage_20_percent
+- id: skill_dizhilingyu
+  element: Ground
+  category: Status
+  power: 0
+  rage: 10
+  accuracy: 100
+  target: self
+  effect:
+    - effect_skill_add_ground_area_or_upgrade
+- id: skill_didongshanyao_lingyu
+  element: Ground
+  category: Special
+  power: 50
+  rage: 20
+  accuracy: 100
+  target: opponent
+  effect:
+    - effect_skill_double_power_in_ground_area
+    - effect_skill_raise_spd_1_in_core_area
+- id: skill_dizhenbo
+  element: Ground
+  category: Status
+  power: 0
+  rage: 20
+  accuracy: 100
+  target: self
+  effect:
+    - effect_skill_raise_spa_1_stage
+    - effect_skill_heal_self_17_percent_max_hp_on_hit
+- id: skill_podibaolongzhan
+  element: Normal
+  category: Climax
+  power: 125
+  rage: 100
+  accuracy: 100
+  target: opponent
+  sureHit: true
+  tags:
+    - combination
+  multihit: 2
+  effect:
+    - effect_skill_raise_atk_1_stage_20_percent
+    - effect_skill_raise_def_1_stage_20_percent

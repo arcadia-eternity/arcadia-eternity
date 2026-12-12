@@ -1,0 +1,157 @@
+# yaml-language-server: $schema=../../../../../packages/schema/schema/skill.schema.json
+- id: skill_yingtang
+  element: Normal
+  category: Physical
+  power: 50
+  rage: 0
+  accuracy: 100
+  target: opponent
+  effect:
+    - effect_skill_clear_opponent_atk_spa_stage
+- id: skill_xiangjiaopi
+  element: Normal
+  category: Special
+  power: 55
+  rage: 0
+  accuracy: 100
+  target: opponent
+  effect:
+    - effect_skill_clear_opponent_spe_stage
+- id: skill_kukafei
+  element: Normal
+  category: Special
+  power: 55
+  rage: 0
+  accuracy: 100
+  target: opponent
+  effect:
+    - effect_skill_clear_opponent_def_spd_stage
+- id: skill_hendezhinian
+  element: Psychic
+  category: Physical
+  power: 65
+  rage: 10
+  accuracy: 100
+  target: opponent
+  effect:
+    - effect_skill_gain_hatred
+- id: skill_fennu_qiangwugong
+  element: Normal
+  category: Status
+  power: 0
+  rage: 10
+  accuracy: 100
+  target: self
+  effect:
+    - effect_skill_raise_atk_1_stage
+    - effect_skill_raise_spd_with_hatred
+- id: skill_xinwupangwu
+  element: Psychic
+  category: Physical
+  power: 75
+  rage: 15
+  accuracy: 80
+  target: opponent
+  effect:
+    - effect_skill_add_50_power_with_hatred
+- id: skill_weibeishiyue
+  element: Psychic
+  category: Status
+  power: 0
+  rage: 20
+  accuracy: 100
+  target: opponent
+  effect:
+    - effect_skill_punish_next_status_skill
+    - effect_skill_heal_50_with_hatred
+- id: skill_anyuezhishi
+  element: Normal
+  category: Special
+  power: 105
+  rage: 20
+  accuracy: 95
+  target: opponent
+  effect:
+    - effect_skill_gain_125_damage_cap_with_hatred
+- id: skill_anzhiguhuo
+  element: Normal
+  category: Status
+  power: 0
+  rage: 0
+  accuracy: 100
+  target: opponent
+  effect:
+    - effect_skill_block_healing_4_turns
+- id: skill_fengbixinmen
+  element: Psychic
+  category: Special
+  power: 65
+  rage: 15
+  accuracy: 95
+  target: opponent
+  effect:
+    - effect_skill_gain_priority_with_hatred
+- id: skill_yidaoliangduan
+  element: Normal
+  category: Status
+  power: 0
+  rage: 20
+  accuracy: 100
+  target: self
+  effect:
+    - effect_skill_add_mark_mianyiruohua
+- id: skill_shunxiwanbian
+  element: Psychic
+  category: Physical
+  power: 115
+  rage: 25
+  accuracy: 95
+  target: opponent
+  effect:
+    - effect_skill_add_12_percent_max_hp_damage_capped_at_115
+- id: skill_bomuzhike
+  element: Psychic
+  category: Climax
+  power: 165
+  rage: 100
+  accuracy: 100
+  target: opponent
+  sureHit: true
+  effect:
+    - effect_skill_halve_target_next_attack
+- id: skill_xinlingfenli
+  element: Psychic
+  category: Status
+  power: 0
+  rage: 25
+  accuracy: 95
+  target: self
+  effect:
+    - effect_skill_gain_attack_and_defense_if_last
+- id: skill_xinlingsanman
+  element: Psychic
+  category: Status
+  power: 0
+  rage: 0
+  accuracy: 95
+  target: self
+  effect:
+    - effect_skill_gain_conditional_healing_for_8_turns
+- id: skill_xinlingfuzhi
+  element: Psychic
+  category: Status
+  power: 0
+  rage: 20
+  accuracy: 100
+  target: opponent
+  effect:
+    - effect_skill_copy_positive_stages_capped_at_2
+- id: skill_xinlingfanshe
+  element: Psychic
+  category: Status
+  power: 0
+  rage: 20
+  accuracy: 100
+  target: self
+  effect:
+    - effect_skill_gain_negative_mark_reflection

@@ -1,0 +1,128 @@
+# yaml-language-server: $schema=../../../../../packages/schema/schema/skill.schema.json
+- id: skill_gongshi
+  element: Water
+  category: Status
+  power: 0
+  rage: 10
+  accuracy: 100
+  target: self
+  effect:
+    - effect_skill_raise_spa_1_stage
+- id: skill_secainingju
+  element: Water
+  category: Special
+  power: 65
+  rage: 10
+  accuracy: 95
+  target: opponent
+  effect:
+    - effect_skill_gain_two_blue_orbs_and_one_red
+- id: skill_lanselanghua
+  element: Water
+  category: Special
+  power: 75
+  rage: 15
+  accuracy: 95
+  target: opponent
+  effect:
+    - effect_skill_spend_blue_orb_for_40_power
+- id: skill_tianlanshuimai
+  element: Water
+  category: Special
+  power: 85
+  rage: 20
+  accuracy: 95
+  target: opponent
+  effect:
+    - effect_skill_spend_two_blue_orbs_for_40_damage
+- id: skill_lianyidun
+  element: Water
+  category: Status
+  power: 0
+  rage: 20
+  accuracy: 100
+  target: self
+  effect:
+    - effect_skill_add_mark_self_lianyidun
+- id: skill_hongsechuanji
+  element: Normal
+  category: Physical
+  power: 85
+  rage: 25
+  accuracy: 95
+  target: opponent
+  effect:
+    - effect_skill_spend_red_orb_for_double_power
+- id: skill_huanchong
+  element: Water
+  category: Status
+  power: 0
+  rage: 10
+  accuracy: 100
+  target: self
+  effect:
+    - effect_skill_raise_spd_1_stage
+- id: skill_anhongmaichong
+  element: Water
+  category: Physical
+  power: 95
+  rage: 25
+  accuracy: 95
+  target: opponent
+  effect:
+    - effect_skill_spend_red_orb_for_80_damage
+- id: skill_shenyuanjiya
+  element: Water
+  category: Special
+  power: 90
+  rage: 20
+  accuracy: 100
+  target: opponent
+  sureHit: true
+  effect:
+    - effect_skill_reduce_opponent_def_1_stage_15_percent
+- id: skill_jijin
+  element: Water
+  category: Status
+  power: 0
+  rage: 10
+  accuracy: 100
+  target: opponent
+  effect:
+    - effect_skill_reduce_opponent_def_1_stage
+- id: skill_shenyuanzhendangbo
+  element: Water
+  category: Climax
+  power: 170
+  rage: 100
+  accuracy: 100
+  target: opponent
+  sureHit: true
+  effect:
+    - effect_skill_raise_atk_1_stage_25_percent
+- id: skill_shenhongzhendang
+  element: Water
+  category: Physical
+  power: 105
+  rage: 25
+  accuracy: 95
+  target: opponent
+  effect:
+    - effect_skill_spend_red_orb_for_priority
+- id: skill_shenlanjulang
+  element: Water
+  category: Special
+  power: 95
+  rage: 25
+  accuracy: 95
+  target: opponent
+  effect:
+    - effect_skill_spend_blue_orb_to_heal_16_percent
+- id: skill_guanchuanchongji
+  element: Water
+  category: Physical
+  power: 95
+  rage: 20
+  accuracy: 100
+  target: opponent
+  ignoreOpponentStageStrategy: positive

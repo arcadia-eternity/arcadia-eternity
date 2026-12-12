@@ -1,0 +1,139 @@
+# yaml-language-server: $schema=../../../../../packages/schema/schema/skill.schema.json
+- id: skill_qiangshi
+  element: Normal
+  category: Status
+  power: 0
+  rage: 10
+  accuracy: 100
+  target: self
+  effect:
+    - effect_skill_raise_atk_1_stage
+- id: skill_roubo
+  element: Normal
+  category: Physical
+  power: 65
+  rage: 10
+  accuracy: 95
+  target: opponent
+  effect:
+    - effect_skill_minimum_65_damage_if_heavier
+- id: skill_baonu
+  element: Normal
+  category: Special
+  power: 75
+  rage: 15
+  accuracy: 100
+  target: opponent
+  sureHit: true
+  effect:
+    - effect_skill_add_rage_15
+- id: skill_podannuhou
+  element: Normal
+  category: Status
+  power: 0
+  rage: 10
+  accuracy: 95
+  target: opponent
+  effect:
+    - effect_skill_reduce_opponent_def_1_stage
+- id: skill_sisui_wushifangyu
+  element: Normal
+  category: Physical
+  power: 105
+  rage: 25
+  accuracy: 95
+  target: opponent
+  ignoreOpponentStageStrategy: positive
+- id: skill_zhongya
+  element: Normal
+  category: Physical
+  power: 85
+  rage: 20
+  accuracy: 95
+  target: opponent
+  effect:
+    - effect_skill_add_50_damage_if_heavier
+- id: skill_nuqipaoxiao
+  element: Normal
+  category: Special
+  power: 120
+  rage: 30
+  accuracy: 70
+  target: opponent
+  effect:
+    - effect_skill_sure_hit_if_heavier
+- id: skill_silie
+  element: Normal
+  category: Physical
+  power: 75
+  rage: 20
+  accuracy: 95
+  target: opponent
+  effect:
+    - effect_skill_add_mark_target_qiangliliuxie
+- id: skill_zhuisha
+  element: Normal
+  category: Physical
+  power: 85
+  rage: 20
+  accuracy: 95
+  target: opponent
+  effect:
+    - effect_skill_heal_self_25_percent_max_hp_on_defeat_opponent
+- id: skill_zhanxiongyizhi
+  element: Normal
+  category: Status
+  power: 0
+  rage: 20
+  accuracy: 100
+  target: self
+  effect:
+    - effect_skill_raise_atk_1_stage
+    - effect_skill_raise_def_1_stage
+- id: skill_hongtiannuxiongzhang
+  element: Normal
+  category: Climax
+  power: 170
+  rage: 100
+  accuracy: 100
+  target: opponent
+  sureHit: true
+  effect:
+    - effect_skill_add_rage_30
+- id: skill_kuangnuzhuisha
+  element: Normal
+  category: Physical
+  power: 85
+  rage: 20
+  accuracy: 100
+  target: opponent
+  effect:
+    - effect_skill_heal_self_25_percent_max_hp_on_defeat_opponent
+    - effect_skill_gain_20_rage_if_target_survives
+- id: skill_shaluroubo
+  element: Normal
+  category: Physical
+  power: 95
+  rage: 20
+  accuracy: 100
+  target: opponent
+  effect:
+    - effect_skill_minimum_95_damage_if_heavier
+- id: skill_juchilizhua
+  element: Normal
+  category: Physical
+  power: 90
+  rage: 20
+  accuracy: 95
+  target: opponent
+  effect:
+    - effect_skill_add_50_damage_if_strong_bleeding
+- id: skill_shalutongji
+  element: Normal
+  category: Physical
+  power: 130
+  rage: 40
+  accuracy: 70
+  target: opponent
+  effect:
+    - effect_skill_sure_hit_if_heavier

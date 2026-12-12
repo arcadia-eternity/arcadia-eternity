@@ -21,6 +21,10 @@
     source: swf:pet_taini
     fallback: portrait:pet_taini
   cry: petSound:num:47
+  skills:
+    skill_jiasu:
+      sfx: skillSound:01_3_003
+      vfx: skillVfx:01_3_002
 - id: species.pet_luni
   target:
     kind: species
@@ -32,6 +36,10 @@
     source: swf:pet_luni
     fallback: portrait:pet_luni
   cry: petSound:num:48
+  skills:
+    skill_jiasu:
+      sfx: skillSound:01_3_003
+      vfx: skillVfx:01_3_002
 - id: skills.skill_liuxingquan
   target:
     kind: skills

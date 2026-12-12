@@ -1039,3 +1039,51 @@ pet_balujinsi:
 pet_heben:
   name: 赫本
   description: 赫本是奥黛丽的坐骑 与撒旦有着深厚的羁绊
+pet_diyite:
+  name: 地伊特
+  description: 继承了大地元素的力量 变得坚韧和灵活 它能够潜入大地也能够撼动大地
+pet_longyite:
+  name: 龙伊特
+  description: 拥有龙系的特质 变得强大而威严
+pet_shenyite:
+  name: 神伊特
+  description: 神秘伊特和超伊特都是拥有特意功能的伊特
+pet_teyite:
+  name: 特伊特
+  description: 金黄色的伊特 是伊特家族中最为罕见的伊特
+pet_shuiyite:
+  name: 水伊特
+  description: 被怒海娜迦唤醒的水系精灵 拥有强大的水系力量
+pet_ailisi:
+  name: 爱丽斯
+  description: 爱丽斯还有一个伙伴叫做耐普图隆
+pet_kangkang:
+  name: 康康
+  description: 康康是一只雪白色的小熊 贪玩的它手中总是拿着一个雪球
+pet_kangte:
+  name: 康特
+  description: 在康特睡觉的时候千万不要吵醒它 否则后果很严重！
+pet_lafa:
+  name: 拉法
+  description: 拉法在飓风中出生 具有风一般的极速
+pet_lali:
+  name: 拉利
+  description: 拉利常常在暴风中栖息 像是在风中的影子一般
+pet_falali:
+  name: 法拉利
+  description: 暴风中突然一个飞影闪过 那一定就是法拉利藏在风中的身影
+pet_anyuetu:
+  name: 暗月兔
+  description: 大家见到它时都以为是被晒黑了的晓月兔 但其实它叫暗月兔
+pet_bomutu:
+  name: 薄暮兔
+  description: 薄暮兔有着跟拂晓兔一样的外形 但是内心却与充满爱的拂晓兔截然相反
+pet_baoxiaozong:
+  name: 包小粽
+  description: 包小粽总喜欢躲在一片竹叶里面
+pet_baoxinzong:
+  name: 包芯粽
+  description: 包芯粽香喷喷的味道总会吸引很多人
+pet_dayanzai:
+  name: 大眼仔
+  description: 大眼仔最擅长的就是让对手放松警惕后给予对手致命一击

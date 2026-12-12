@@ -5398,3 +5398,3447 @@
     ability: mark_ability_ganjue
     emblem: null
     inheritedSkill: skill_mizhenlianshe
+- id: preset_kateluo_atk_hp_zhanyigaozhang_yingzhidouqi_wuzhezhixin_kongyazhan_shensu
+  format: arcadia.pet-preset
+  version: 1
+  name: 物攻耐久 · 空牙斩 · 神速
+  species: pet_kateluo
+  role: kateluo_atk_hp_zhanyigaozhang_yingzhidouqi_wuzhezhixin
+  fields:
+    nature: Adamant
+    evs:
+      hp: 252
+      atk: 252
+      def: 0
+      spa: 0
+      spd: 4
+      spe: 0
+    skills:
+      - skill_shensu
+      - skill_yingzhidouqi
+      - skill_wuzhezhixin
+      - skill_kongyazhan
+      - skill_heiyalianbozhan
+    ability: mark_ability_wudou
+    emblem: mark_emblem_wuzhe
+    inheritedSkill: null
+- id: preset_kateluo_atk_hp_zhanyigaozhang_yingzhidouqi_wuzhezhixin_gongshoujianbei_shensu
+  format: arcadia.pet-preset
+  version: 1
+  name: 物攻耐久 · 攻守兼备 · 神速
+  species: pet_kateluo
+  role: kateluo_atk_hp_zhanyigaozhang_yingzhidouqi_wuzhezhixin
+  fields:
+    nature: Adamant
+    evs:
+      hp: 252
+      atk: 252
+      def: 0
+      spa: 0
+      spd: 4
+      spe: 0
+    skills:
+      - skill_shensu
+      - skill_yingzhidouqi
+      - skill_wuzhezhixin
+      - skill_gongshoujianbei
+      - skill_heiyalianbozhan
+    ability: mark_ability_wudou
+    emblem: mark_emblem_wuzhe
+    inheritedSkill: null
+- id: preset_liyuwang_spa_hp_shuibo_ruyudeshui_kuangbaoxuanwo_qianghuayuwei_shuipaochongji
+  format: arcadia.pet-preset
+  version: 1
+  name: rp输出流 · 水炮冲击
+  species: pet_liyuwang
+  role: liyuwang_spa_hp_shuibo_ruyudeshui_kuangbaoxuanwo_qianghuayuwei
+  fields:
+    nature: Modest
+    evs:
+      hp: 252
+      atk: 0
+      def: 0
+      spa: 252
+      spd: 4
+      spe: 0
+    skills:
+      - skill_shuibo
+      - skill_ruyudeshui
+      - skill_kuangbaoxuanwo
+      - skill_shuipaochongji
+      - skill_kuangbaoshuitao
+    ability: mark_ability_yushui
+    emblem: mark_emblem_quanshui
+    inheritedSkill: null
+- id: preset_shuiyuansu_spa_spe_bushui_huanyu_julang_shuiliupenshe_shuijianpao
+  format: arcadia.pet-preset
+  version: 1
+  name: 特攻高速 · 水箭炮
+  species: pet_shuiyuansu
+  role: shuiyuansu_spa_spe_bushui_huanyu_julang_shuiliupenshe
+  fields:
+    nature: Timid
+    evs:
+      hp: 4
+      atk: 0
+      def: 0
+      spa: 252
+      spd: 0
+      spe: 252
+    skills:
+      - skill_bushui
+      - skill_huanyu
+      - skill_julang
+      - skill_shuijianpao
+      - skill_yuansushuipao
+    ability: mark_ability_buji
+    emblem: mark_emblem_nishui
+    inheritedSkill: null
+- id: preset_shuiyuansu_spa_hp_huanyu_yuansujiasu_julang_bushui_shuijianpao
+  format: arcadia.pet-preset
+  version: 1
+  name: 特攻耐久 · 水箭炮
+  species: pet_shuiyuansu
+  role: shuiyuansu_spa_hp_huanyu_yuansujiasu_julang
+  fields:
+    nature: Modest
+    evs:
+      hp: 252
+      atk: 0
+      def: 0
+      spa: 252
+      spd: 4
+      spe: 0
+    skills:
+      - skill_huanyu
+      - skill_yuansujiasu
+      - skill_julang
+      - skill_shuijianpao
+      - skill_yuansushuipao
+    ability: mark_ability_buji
+    emblem: mark_emblem_nishui
+    inheritedSkill: null
+- id: preset_shajita_spd_hp_shaduzhixue_shaduzhihong_shaduchuanci_dengmu_rouruan
+  format: arcadia.pet-preset
+  version: 1
+  name: 一代消耗流 · 柔软
+  species: pet_shajita
+  role: shajita_spd_hp_shaduzhixue_shaduzhihong_shaduchuanci_dengmu
+  fields:
+    nature: Calm
+    evs:
+      hp: 252
+      atk: 0
+      def: 4
+      spa: 0
+      spd: 252
+      spe: 0
+    skills:
+      - skill_shaduzhixue
+      - skill_shaduzhihong
+      - skill_rouruan
+      - skill_dengmu
+      - skill_qunsheluanwu
+    ability: mark_ability_rouxing
+    emblem: null
+    inheritedSkill: null
+- id: preset_heben_atk_spe_mingwangqianghua_baiyuchengjie_yinengkongjian_xiangweizhuanyi_baiyutuci
+  format: arcadia.pet-preset
+  version: 1
+  name: 物攻高速 · 白羽突刺
+  species: pet_heben
+  role: heben_atk_spe_mingwangqianghua_baiyuchengjie_yinengkongjian_xiangweizhuanyi
+  fields:
+    nature: Jolly
+    evs:
+      hp: 4
+      atk: 252
+      def: 0
+      spa: 0
+      spd: 0
+      spe: 252
+    skills:
+      - skill_mingwangqianghua
+      - skill_baiyuchengjie
+      - skill_yinengkongjian
+      - skill_baiyutuci
+      - skill_jiushuzhiyi
+    ability: mark_ability_mingnu
+    emblem: mark_emblem_mingsha
+    inheritedSkill: null
+- id: preset_kaluote_spa_spe_shanguangboji_renzhezhixin_zhanyigaoang_baiyapo
+  format: arcadia.pet-preset
+  version: 1
+  name: 仁者之心
+  species: pet_kaluote
+  role: kaluote_spa_spe_shanguangboji_renzhezhixin_zhanyigaoang_baiyapo
+  fields:
+    nature: Timid
+    evs:
+      hp: 4
+      atk: 0
+      def: 0
+      spa: 252
+      spd: 0
+      spe: 252
+    skills:
+      - skill_shanguangboji
+      - skill_renzhezhixin
+      - skill_zhanyigaoang
+      - skill_baiyapo
+      - skill_baiyalianbozhan
+    ability: mark_ability_renyi
+    emblem: null
+    inheritedSkill: null
+- id: preset_teluyi_atk_spe_shengsenlincifu_senzhinu_zhagen_huifu_1_8_chanrao
+  format: arcadia.pet-preset
+  version: 1
+  name: 物攻高速 · 缠绕
+  species: pet_teluyi
+  role: teluyi_atk_spe_shengsenlincifu_senzhinu_zhagen_huifu_1_8
+  fields:
+    nature: Adamant
+    evs: &id001
+      hp: 4
+      atk: 252
+      def: 0
+      spa: 0
+      spd: 0
+      spe: 252
+    skills:
+      - skill_shengsenlincifu
+      - skill_senzhinu
+      - skill_zhagen_huifu_1_8
+      - skill_chanrao
+      - skill_senlindehuhuan
+    ability: mark_ability_senlin
+    emblem: mark_emblem_zhufu
+    inheritedSkill: null
+- id: preset_teluyi_atk_spe_shengsenlincifu_senzhinu_zhagen_huifu_1_8_senyuanzhili
+  format: arcadia.pet-preset
+  version: 1
+  name: 物攻高速 · 森源之力
+  species: pet_teluyi
+  role: teluyi_atk_spe_shengsenlincifu_senzhinu_zhagen_huifu_1_8
+  fields:
+    nature: Adamant
+    evs: *id001
+    skills:
+      - skill_shengsenlincifu
+      - skill_senzhinu
+      - skill_zhagen_huifu_1_8
+      - skill_senyuanzhili
+      - skill_senlindehuhuan
+    ability: mark_ability_senlin
+    emblem: mark_emblem_zhufu
+    inheritedSkill: null
+- id: preset_salanguer_hp_atk_gangduoyizhi_yutuyishi_yutubaibashi_yutubashi
+  format: arcadia.pet-preset
+  version: 1
+  name: 耐久物攻 · 羽突八式
+  species: pet_salanguer
+  role: salanguer_hp_atk_gangduoyizhi_yutuyishi_yutubaibashi
+  fields:
+    nature: Adamant
+    evs: &id002
+      hp: 252
+      atk: 252
+      def: 0
+      spa: 0
+      spd: 4
+      spe: 0
+    skills:
+      - skill_gangduoyizhi
+      - skill_yutuyishi
+      - skill_yutubaibashi
+      - skill_yutubashi
+      - skill_salangulerjian
+    ability: mark_ability_yuren
+    emblem: mark_emblem_yuren
+    inheritedSkill: null
+- id: preset_salanguer_hp_atk_gangduoyizhi_yutuyishi_yutubaibashi_yutushiliushi
+  format: arcadia.pet-preset
+  version: 1
+  name: 耐久物攻 · 羽突十六式
+  species: pet_salanguer
+  role: salanguer_hp_atk_gangduoyizhi_yutuyishi_yutubaibashi
+  fields:
+    nature: Adamant
+    evs: *id002
+    skills:
+      - skill_gangduoyizhi
+      - skill_yutuyishi
+      - skill_yutubaibashi
+      - skill_yutushiliushi
+      - skill_salangulerjian
+    ability: mark_ability_yuren
+    emblem: mark_emblem_yuren
+    inheritedSkill: null
+- id: preset_lilumu_hp_def_chanrao_jiyu_kuwei_zhagen
+  format: arcadia.pet-preset
+  version: 1
+  name: 耐久物防
+  species: pet_lilumu
+  role: lilumu_hp_def_chanrao_jiyu_kuwei_zhagen
+  fields:
+    nature: Bold
+    evs:
+      hp: 252
+      atk: 0
+      def: 252
+      spa: 0
+      spd: 4
+      spe: 0
+    skills:
+      - skill_chanrao
+      - skill_jiyu
+      - skill_kuwei
+      - skill_zhagen
+      - skill_shengmingdelizan
+    ability: mark_ability_renxing
+    emblem: mark_emblem_shengming
+    inheritedSkill: null
+- id: preset_lilumu_hp_spa_fanmao_jiyu_kuwei_zhagen
+  format: arcadia.pet-preset
+  version: 1
+  name: 双刀耐久
+  species: pet_lilumu
+  role: lilumu_hp_spa_fanmao_jiyu_kuwei_zhagen
+  fields:
+    nature: Brave
+    evs:
+      hp: 244
+      atk: 96
+      def: 0
+      spa: 168
+      spd: 0
+      spe: 0
+    skills:
+      - skill_fanmao
+      - skill_jiyu
+      - skill_kuwei
+      - skill_zhagen
+      - skill_shengmingdelizan
+    ability: mark_ability_renxing
+    emblem: mark_emblem_shengming
+    inheritedSkill: null
+- id: preset_qingfeng_hp_def_qunfengjijie_judufengzhen_fengwenzhike_qingchaoerchu
+  format: arcadia.pet-preset
+  version: 1
+  name: 耐久物防
+  species: pet_qingfeng
+  role: qingfeng_hp_def_qunfengjijie_judufengzhen_fengwenzhike_qingchaoerchu
+  fields:
+    nature: Bold
+    evs:
+      hp: 252
+      atk: 0
+      def: 252
+      spa: 0
+      spd: 4
+      spe: 0
+    skills:
+      - skill_qunfengjijie
+      - skill_judufengzhen
+      - skill_fengwenzhike
+      - skill_qingchaoerchu
+      - skill_qingfengduomingci
+    ability: mark_ability_fengyong
+    emblem: mark_emblem_fengyong
+    inheritedSkill: null
+- id: preset_qingfeng_spa_spe_qunfengjijie_judufengzhen_fengwenzhike_qingchaoerchu
+  format: arcadia.pet-preset
+  version: 1
+  name: 特攻高速
+  species: pet_qingfeng
+  role: qingfeng_spa_spe_qunfengjijie_judufengzhen_fengwenzhike_qingchaoerchu
+  fields:
+    nature: Timid
+    evs:
+      hp: 4
+      atk: 0
+      def: 0
+      spa: 252
+      spd: 0
+      spe: 252
+    skills:
+      - skill_qunfengjijie
+      - skill_judufengzhen
+      - skill_fengwenzhike
+      - skill_qingchaoerchu
+      - skill_qingfengduomingci
+    ability: mark_ability_fengyong
+    emblem: mark_emblem_fengyong
+    inheritedSkill: null
+- id: preset_shuiyite_spa_spe_jiliuqianghua_shuimaibo_tianshuiyimai_botaoxiongyong
+  format: arcadia.pet-preset
+  version: 1
+  name: 特攻高速
+  species: pet_shuiyite
+  role: shuiyite_spa_spe_jiliuqianghua_shuimaibo_tianshuiyimai_botaoxiongyong
+  fields:
+    nature: Timid
+    evs:
+      hp: 4
+      atk: 0
+      def: 0
+      spa: 252
+      spd: 0
+      spe: 252
+    skills:
+      - skill_jiliuqianghua
+      - skill_shuimaibo
+      - skill_tianshuiyimai
+      - skill_botaoxiongyong
+      - skill_lingcailianyizhen
+    ability: mark_ability_shuiliu
+    emblem: mark_emblem_qingxi
+    inheritedSkill: null
+- id: preset_shuiyite_hp_spa_jiliuqianghua_shuimaibo_tianshuiyimai_tisu
+  format: arcadia.pet-preset
+  version: 1
+  name: 耐久特攻
+  species: pet_shuiyite
+  role: shuiyite_hp_spa_jiliuqianghua_shuimaibo_tianshuiyimai_tisu
+  fields:
+    nature: Modest
+    evs:
+      hp: 252
+      atk: 0
+      def: 0
+      spa: 252
+      spd: 4
+      spe: 0
+    skills:
+      - skill_jiliuqianghua
+      - skill_shuimaibo
+      - skill_tianshuiyimai
+      - skill_tisu
+      - skill_lingcailianyizhen
+    ability: mark_ability_shuiliu
+    emblem: mark_emblem_qingxi
+    inheritedSkill: null
+- id: preset_mashaladi_hp_spd_zhiyuzhiquan_longzhicangqiong_meilongzhuiji_shuilongdenutao
+  format: arcadia.pet-preset
+  version: 1
+  name: 耐久特防
+  species: pet_mashaladi
+  role: mashaladi_hp_spd_zhiyuzhiquan_longzhicangqiong_meilongzhuiji_shuilongdenutao
+  fields:
+    nature: Calm
+    evs:
+      hp: 252
+      atk: 0
+      def: 0
+      spa: 4
+      spd: 252
+      spe: 0
+    skills:
+      - skill_zhiyuzhiquan
+      - skill_longzhicangqiong
+      - skill_meilongzhuiji
+      - skill_shuilongdenutao
+      - skill_canglanmeilongjuan
+    ability: mark_ability_qianzhi
+    emblem: mark_emblem_shuixing
+    inheritedSkill: null
+- id: preset_laaoye_hp_def_spd_zhiyu_jinghuazhiye_xueruo_zhongzinengliang
+  format: arcadia.pet-preset
+  version: 1
+  name: 耐久物防特防 · 种子能量
+  species: pet_laaoye
+  role: laaoye_hp_def_spd_zhiyu_jinghuazhiye_xueruo
+  fields:
+    nature: Calm
+    evs: &id003
+      hp: 252
+      atk: 0
+      def: 128
+      spa: 0
+      spd: 128
+      spe: 0
+    skills:
+      - skill_zhiyu
+      - skill_jinghuazhiye
+      - skill_xueruo
+      - skill_zhongzinengliang
+      - skill_laaodehuhuan
+    ability: mark_ability_jianren
+    emblem: mark_emblem_zhiyu
+    inheritedSkill: null
+- id: preset_laaoye_hp_def_spd_zhiyu_jinghuazhiye_xueruo_ganrao
+  format: arcadia.pet-preset
+  version: 1
+  name: 耐久物防特防 · 干扰
+  species: pet_laaoye
+  role: laaoye_hp_def_spd_zhiyu_jinghuazhiye_xueruo
+  fields:
+    nature: Calm
+    evs: *id003
+    skills:
+      - skill_zhiyu
+      - skill_jinghuazhiye
+      - skill_xueruo
+      - skill_ganrao
+      - skill_laaodehuhuan
+    ability: mark_ability_jianren
+    emblem: mark_emblem_zhiyu
+    inheritedSkill: null
+- id: preset_laaoye_hp_def_spd_zhiyu_jinghuazhiye_xueruo_jishengzhongzi
+  format: arcadia.pet-preset
+  version: 1
+  name: 耐久物防特防 · 寄生种子
+  species: pet_laaoye
+  role: laaoye_hp_def_spd_zhiyu_jinghuazhiye_xueruo
+  fields:
+    nature: Calm
+    evs: *id003
+    skills:
+      - skill_zhiyu
+      - skill_jinghuazhiye
+      - skill_xueruo
+      - skill_jishengzhongzi
+      - skill_laaodehuhuan
+    ability: mark_ability_jianren
+    emblem: mark_emblem_zhiyu
+    inheritedSkill: null
+- id: preset_bomutu_hp_spe_fennu_qiangwugong_yingtang_shunxiwanbian_yidaoliangduan
+  format: arcadia.pet-preset
+  version: 1
+  name: 耐久高速 · 一刀两断
+  species: pet_bomutu
+  role: bomutu_hp_spe_fennu_qiangwugong_yingtang_shunxiwanbian
+  fields:
+    nature: Jolly
+    evs: &id004
+      hp: 252
+      atk: 0
+      def: 0
+      spa: 0
+      spd: 4
+      spe: 252
+    skills:
+      - skill_fennu_qiangwugong
+      - skill_yingtang
+      - skill_shunxiwanbian
+      - skill_yidaoliangduan
+      - skill_bomuzhike
+    ability: mark_ability_wuai
+    emblem: mark_emblem_hende
+    inheritedSkill: null
+- id: preset_bomutu_hp_spe_fennu_qiangwugong_yingtang_shunxiwanbian_anzhiguhuo
+  format: arcadia.pet-preset
+  version: 1
+  name: 耐久高速 · 暗之蛊惑
+  species: pet_bomutu
+  role: bomutu_hp_spe_fennu_qiangwugong_yingtang_shunxiwanbian
+  fields:
+    nature: Jolly
+    evs: *id004
+    skills:
+      - skill_fennu_qiangwugong
+      - skill_yingtang
+      - skill_shunxiwanbian
+      - skill_anzhiguhuo
+      - skill_bomuzhike
+    ability: mark_ability_wuai
+    emblem: mark_emblem_hende
+    inheritedSkill: null
+- id: preset_chongyite_hp_spa_tisu_chongqunzhen_chongqunzhixin_dugulianji
+  format: arcadia.pet-preset
+  version: 1
+  name: 标配流
+  species: pet_chongyite
+  role: chongyite_hp_spa_tisu_chongqunzhen_chongqunzhixin_dugulianji
+  fields:
+    nature: Modest
+    evs:
+      hp: 252
+      atk: 0
+      def: 0
+      spa: 252
+      spd: 4
+      spe: 0
+    skills:
+      - skill_tisu
+      - skill_chongqunzhen
+      - skill_chongqunzhixin
+      - skill_dugulianji
+      - skill_yalianbengxici
+    ability: mark_ability_lianxie
+    emblem: mark_emblem_zhongji
+    inheritedSkill: null
+- id: preset_chongyite_hp_spa_tisu_chongqunzhen_heicilianji_dugulianji
+  format: arcadia.pet-preset
+  version: 1
+  name: rp流
+  species: pet_chongyite
+  role: chongyite_hp_spa_tisu_chongqunzhen_heicilianji_dugulianji
+  fields:
+    nature: Modest
+    evs:
+      hp: 252
+      atk: 0
+      def: 0
+      spa: 252
+      spd: 4
+      spe: 0
+    skills:
+      - skill_tisu
+      - skill_chongqunzhen
+      - skill_heicilianji
+      - skill_dugulianji
+      - skill_yalianbengxici
+    ability: mark_ability_lianxie
+    emblem: mark_emblem_zhongji
+    inheritedSkill: null
+- id: preset_chongyite_hp_spa_tisu_yitelingyu_chongqunzhixin_dugulianji
+  format: arcadia.pet-preset
+  version: 1
+  name: 伊特领域
+  species: pet_chongyite
+  role: chongyite_hp_spa_tisu_yitelingyu_chongqunzhixin_dugulianji
+  fields:
+    nature: Modest
+    evs:
+      hp: 252
+      atk: 0
+      def: 0
+      spa: 252
+      spd: 4
+      spe: 0
+    skills:
+      - skill_tisu
+      - skill_yitelingyu
+      - skill_chongqunzhixin
+      - skill_dugulianji
+      - skill_yalianbengxici
+    ability: mark_ability_lianxie
+    emblem: mark_emblem_zhongji
+    inheritedSkill: null
+- id: preset_chongyite_hp_spa_tisu_chongqundajun_dugulianji_chongqunzhixin
+  format: arcadia.pet-preset
+  version: 1
+  name: 天气流 · 虫群之心
+  species: pet_chongyite
+  role: chongyite_hp_spa_tisu_chongqundajun_dugulianji
+  fields:
+    nature: Modest
+    evs: &id005
+      hp: 252
+      atk: 0
+      def: 0
+      spa: 252
+      spd: 4
+      spe: 0
+    skills:
+      - skill_tisu
+      - skill_chongqundajun
+      - skill_dugulianji
+      - skill_chongqunzhixin
+      - skill_yalianbengxici
+    ability: mark_ability_lianxie
+    emblem: mark_emblem_zhongji
+    inheritedSkill: null
+- id: preset_chongyite_hp_spa_tisu_chongqundajun_dugulianji_yitelingyu
+  format: arcadia.pet-preset
+  version: 1
+  name: 天气流 · 伊特领域
+  species: pet_chongyite
+  role: chongyite_hp_spa_tisu_chongqundajun_dugulianji
+  fields:
+    nature: Modest
+    evs: *id005
+    skills:
+      - skill_tisu
+      - skill_chongqundajun
+      - skill_dugulianji
+      - skill_yitelingyu
+      - skill_yalianbengxici
+    ability: mark_ability_lianxie
+    emblem: mark_emblem_zhongji
+    inheritedSkill: null
+- id: preset_kuqilu_spa_spe_niliu_hunzhuoshuiyu_xuruoshuixian_chuantoushuipao
+  format: arcadia.pet-preset
+  version: 1
+  name: 特攻高速
+  species: pet_kuqilu
+  role: kuqilu_spa_spe_niliu_hunzhuoshuiyu_xuruoshuixian_chuantoushuipao
+  fields:
+    nature: Modest
+    evs:
+      hp: 4
+      atk: 0
+      def: 0
+      spa: 252
+      spd: 0
+      spe: 252
+    skills:
+      - skill_niliu
+      - skill_hunzhuoshuiyu
+      - skill_xuruoshuixian
+      - skill_chuantoushuipao
+      - skill_junengshuiguangpao
+    ability: mark_ability_liushui
+    emblem: null
+    inheritedSkill: null
+- id: preset_dankejji_spa_spe_shuairuo_jianren_shazhidanke_shachendanke
+  format: arcadia.pet-preset
+  version: 1
+  name: 特攻高速
+  species: pet_dankejji
+  role: dankejji_spa_spe_shuairuo_jianren_shazhidanke_shachendanke
+  fields:
+    nature: Modest
+    evs:
+      hp: 4
+      atk: 0
+      def: 0
+      spa: 252
+      spd: 0
+      spe: 252
+    skills:
+      - skill_shuairuo
+      - skill_jianren
+      - skill_shazhidanke
+      - skill_shachendanke
+      - skill_shabaoqixuan
+    ability: mark_ability_danke
+    emblem: null
+    inheritedSkill: null
+- id: preset_dankejji_hp_def_spd_shuairuo_ningjudongqi_shazhidanke_jianren
+  format: arcadia.pet-preset
+  version: 1
+  name: 耐久物防特防
+  species: pet_dankejji
+  role: dankejji_hp_def_spd_shuairuo_ningjudongqi_shazhidanke_jianren
+  fields:
+    nature: base:nature-30
+    evs:
+      hp: 252
+      atk: 0
+      def: 128
+      spa: 0
+      spd: 128
+      spe: 0
+    skills:
+      - skill_shuairuo
+      - skill_ningjudongqi
+      - skill_shazhidanke
+      - skill_jianren
+      - skill_shabaoqixuan
+    ability: mark_ability_danke
+    emblem: null
+    inheritedSkill: skill_ningjudongqi
+- id: preset_dankejji_atk_spd_shuairuo_ningjudongqi_jianren_shazhijiao
+  format: arcadia.pet-preset
+  version: 1
+  name: 物攻特防 · 沙之脚
+  species: pet_dankejji
+  role: dankejji_atk_spd_shuairuo_ningjudongqi_jianren
+  fields:
+    nature: base:nature-27
+    evs: &id006
+      hp: 4
+      atk: 252
+      def: 0
+      spa: 0
+      spd: 252
+      spe: 0
+    skills:
+      - skill_shuairuo
+      - skill_ningjudongqi
+      - skill_jianren
+      - skill_shazhijiao
+      - skill_shabaoqixuan
+    ability: mark_ability_danke
+    emblem: null
+    inheritedSkill: skill_ningjudongqi
+- id: preset_dankejji_atk_spd_shuairuo_ningjudongqi_jianren_shalianjiao
+  format: arcadia.pet-preset
+  version: 1
+  name: 物攻特防 · 沙连脚
+  species: pet_dankejji
+  role: dankejji_atk_spd_shuairuo_ningjudongqi_jianren
+  fields:
+    nature: base:nature-27
+    evs: *id006
+    skills:
+      - skill_shuairuo
+      - skill_ningjudongqi
+      - skill_jianren
+      - skill_shalianjiao
+      - skill_shabaoqixuan
+    ability: mark_ability_danke
+    emblem: null
+    inheritedSkill: skill_ningjudongqi
+- id: preset_dankejji_hp_atk_spd_shuairuo_ningjudongqi_jianren_shazhidanke
+  format: arcadia.pet-preset
+  version: 1
+  name: 双刀耐久 · 沙之蛋壳
+  species: pet_dankejji
+  role: dankejji_hp_atk_spd_shuairuo_ningjudongqi_jianren
+  fields:
+    nature: Sassy
+    evs: &id007
+      hp: 176
+      atk: 152
+      def: 0
+      spa: 0
+      spd: 180
+      spe: 0
+    skills:
+      - skill_shuairuo
+      - skill_ningjudongqi
+      - skill_jianren
+      - skill_shazhidanke
+      - skill_shabaoqixuan
+    ability: mark_ability_danke
+    emblem: null
+    inheritedSkill: skill_ningjudongqi
+- id: preset_dankejji_hp_atk_spd_shuairuo_ningjudongqi_jianren_shazhijiao
+  format: arcadia.pet-preset
+  version: 1
+  name: 双刀耐久 · 沙之脚
+  species: pet_dankejji
+  role: dankejji_hp_atk_spd_shuairuo_ningjudongqi_jianren
+  fields:
+    nature: Sassy
+    evs: *id007
+    skills:
+      - skill_shuairuo
+      - skill_ningjudongqi
+      - skill_jianren
+      - skill_shazhijiao
+      - skill_shabaoqixuan
+    ability: mark_ability_danke
+    emblem: null
+    inheritedSkill: skill_ningjudongqi
+- id: preset_dankejji_hp_atk_shuairuo_dongqiguanchuan_jianren_shazhidanke
+  format: arcadia.pet-preset
+  version: 1
+  name: 耐久物攻 · 沙之蛋壳
+  species: pet_dankejji
+  role: dankejji_hp_atk_shuairuo_dongqiguanchuan_jianren
+  fields:
+    nature: Adamant
+    evs: &id008
+      hp: 252
+      atk: 252
+      def: 0
+      spa: 0
+      spd: 4
+      spe: 0
+    skills:
+      - skill_shuairuo
+      - skill_shazhidanke
+      - skill_dongqiguanchuan
+      - skill_jianren
+      - skill_shabaoqixuan
+    ability: mark_ability_danke
+    emblem: null
+    inheritedSkill: skill_dongqiguanchuan
+- id: preset_dankejji_hp_atk_shuairuo_dongqiguanchuan_jianren_shazhijiao
+  format: arcadia.pet-preset
+  version: 1
+  name: 耐久物攻 · 沙之脚
+  species: pet_dankejji
+  role: dankejji_hp_atk_shuairuo_dongqiguanchuan_jianren
+  fields:
+    nature: Adamant
+    evs: *id008
+    skills:
+      - skill_shuairuo
+      - skill_shazhijiao
+      - skill_dongqiguanchuan
+      - skill_jianren
+      - skill_shabaoqixuan
+    ability: mark_ability_danke
+    emblem: null
+    inheritedSkill: skill_dongqiguanchuan
+- id: preset_guangyite_atk_spe_tisu_shanguangqie_baiguangqie_juguang
+  format: arcadia.pet-preset
+  version: 1
+  name: 固执双切
+  species: pet_guangyite
+  role: guangyite_atk_spe_tisu_shanguangqie_baiguangqie_juguang
+  fields:
+    nature: Adamant
+    evs:
+      hp: 4
+      atk: 252
+      def: 0
+      spa: 0
+      spd: 0
+      spe: 252
+    skills:
+      - skill_tisu
+      - skill_shanguangqie
+      - skill_baiguangqie
+      - skill_juguang
+      - skill_zhongjishanguangpao
+    ability: mark_ability_guangming
+    emblem: mark_emblem_guangming
+    inheritedSkill: null
+- id: preset_kangte_hp_atk_zhanxiongyizhi_silie_sisui_wushifangyu_shalutongji
+  format: arcadia.pet-preset
+  version: 1
+  name: 耐久物攻 · 杀戮痛击
+  species: pet_kangte
+  role: kangte_hp_atk_zhanxiongyizhi_silie_sisui_wushifangyu
+  fields:
+    nature: Adamant
+    evs: &id009
+      hp: 252
+      atk: 252
+      def: 0
+      spa: 0
+      spd: 4
+      spe: 0
+    skills:
+      - skill_zhanxiongyizhi
+      - skill_silie
+      - skill_sisui_wushifangyu
+      - skill_shalutongji
+      - skill_hongtiannuxiongzhang
+    ability: mark_ability_jinu
+    emblem: null
+    inheritedSkill: null
+- id: preset_kangte_hp_atk_zhanxiongyizhi_silie_sisui_wushifangyu_kuangnuzhuisha
+  format: arcadia.pet-preset
+  version: 1
+  name: 耐久物攻 · 狂怒追杀
+  species: pet_kangte
+  role: kangte_hp_atk_zhanxiongyizhi_silie_sisui_wushifangyu
+  fields:
+    nature: Adamant
+    evs: *id009
+    skills:
+      - skill_zhanxiongyizhi
+      - skill_silie
+      - skill_sisui_wushifangyu
+      - skill_kuangnuzhuisha
+      - skill_hongtiannuxiongzhang
+    ability: mark_ability_jinu
+    emblem: null
+    inheritedSkill: null
+- id: preset_palading_hp_spd_shengguangzhiming_gongzhengguangchong_zhengyizhihuo_bihuzhihuo
+  format: arcadia.pet-preset
+  version: 1
+  name: 耐久特防 · 庇护之火
+  species: pet_palading
+  role: palading_hp_spd_shengguangzhiming_gongzhengguangchong_zhengyizhihuo
+  fields:
+    nature: Calm
+    evs: &id010
+      hp: 252
+      atk: 0
+      def: 4
+      spa: 0
+      spd: 252
+      spe: 0
+    skills:
+      - skill_shengguangzhiming
+      - skill_gongzhengguangchong
+      - skill_zhengyizhihuo
+      - skill_bihuzhihuo
+      - skill_rongyaodeshengzhan
+    ability: mark_ability_shensheng
+    emblem: mark_emblem_bihu
+    inheritedSkill: null
+- id: preset_palading_hp_spd_shengguangzhiming_gongzhengguangchong_zhengyizhihuo_shengyouzhihuo
+  format: arcadia.pet-preset
+  version: 1
+  name: 耐久特防 · 圣佑之火
+  species: pet_palading
+  role: palading_hp_spd_shengguangzhiming_gongzhengguangchong_zhengyizhihuo
+  fields:
+    nature: Calm
+    evs: *id010
+    skills:
+      - skill_shengguangzhiming
+      - skill_gongzhengguangchong
+      - skill_zhengyizhihuo
+      - skill_shengyouzhihuo
+      - skill_rongyaodeshengzhan
+    ability: mark_ability_shensheng
+    emblem: mark_emblem_bihu
+    inheritedSkill: null
+- id: preset_palading_hp_def_spd_shengguangzhiming_gongzhengguangchong_zhengyizhihuo_bihuzhihuo
+  format: arcadia.pet-preset
+  version: 1
+  name: 耐久物防特防 · 庇护之火
+  species: pet_palading
+  role: palading_hp_def_spd_shengguangzhiming_gongzhengguangchong_zhengyizhihuo
+  fields:
+    nature: Calm
+    evs: &id011
+      hp: 252
+      atk: 0
+      def: 128
+      spa: 0
+      spd: 128
+      spe: 0
+    skills:
+      - skill_shengguangzhiming
+      - skill_gongzhengguangchong
+      - skill_zhengyizhihuo
+      - skill_bihuzhihuo
+      - skill_rongyaodeshengzhan
+    ability: mark_ability_shensheng
+    emblem: mark_emblem_bihu
+    inheritedSkill: null
+- id: preset_palading_hp_def_spd_shengguangzhiming_gongzhengguangchong_zhengyizhihuo_shengyouzhihuo
+  format: arcadia.pet-preset
+  version: 1
+  name: 耐久物防特防 · 圣佑之火
+  species: pet_palading
+  role: palading_hp_def_spd_shengguangzhiming_gongzhengguangchong_zhengyizhihuo
+  fields:
+    nature: Calm
+    evs: *id011
+    skills:
+      - skill_shengguangzhiming
+      - skill_gongzhengguangchong
+      - skill_zhengyizhihuo
+      - skill_shengyouzhihuo
+      - skill_rongyaodeshengzhan
+    ability: mark_ability_shensheng
+    emblem: mark_emblem_bihu
+    inheritedSkill: null
+- id: preset_longyite_atk_spa_tisu_lielongzhua_longyin_longzhipaoxiao
+  format: arcadia.pet-preset
+  version: 1
+  name: 双刀耐久 · 龙之咆哮
+  species: pet_longyite
+  role: longyite_atk_spa_tisu_lielongzhua_longyin
+  fields:
+    nature: Quiet
+    evs: &id012
+      hp: 64
+      atk: 252
+      def: 0
+      spa: 192
+      spd: 0
+      spe: 0
+    skills:
+      - skill_tisu
+      - skill_lielongzhua
+      - skill_longyin
+      - skill_longzhipaoxiao
+      - skill_tenglongxiaotianbo
+    ability: mark_ability_baolong
+    emblem: mark_emblem_longxi
+    inheritedSkill: null
+- id: preset_longyite_atk_spa_tisu_lielongzhua_longyin_baolongtu
+  format: arcadia.pet-preset
+  version: 1
+  name: 双刀耐久 · 爆龙突
+  species: pet_longyite
+  role: longyite_atk_spa_tisu_lielongzhua_longyin
+  fields:
+    nature: Quiet
+    evs: *id012
+    skills:
+      - skill_tisu
+      - skill_lielongzhua
+      - skill_longyin
+      - skill_baolongtu
+      - skill_tenglongxiaotianbo
+    ability: mark_ability_baolong
+    emblem: mark_emblem_longxi
+    inheritedSkill: null
+- id: preset_liyuwang_hp_spa_shuibo_qianghuayuwei_yuyuelongmen_zhiyuzhiquan_yutianbimingzhong
+  format: arcadia.pet-preset
+  version: 1
+  name: 普通流 · 治愈之泉
+  species: pet_liyuwang
+  role: liyuwang_hp_spa_shuibo_qianghuayuwei_yuyuelongmen
+  fields:
+    nature: Modest
+    evs: &id013
+      hp: 252
+      atk: 0
+      def: 0
+      spa: 252
+      spd: 4
+      spe: 0
+    skills:
+      - skill_shuibo
+      - skill_qianghuayuwei
+      - skill_yuyuelongmen
+      - skill_zhiyuzhiquan_yutianbimingzhong
+      - skill_kuangbaoshuitao
+    ability: mark_ability_yushui
+    emblem: mark_emblem_quanshui
+    inheritedSkill: null
+- id: preset_liyuwang_hp_spa_shuibo_qianghuayuwei_yuyuelongmen_shuipaochongji
+  format: arcadia.pet-preset
+  version: 1
+  name: 普通流 · 水炮冲击
+  species: pet_liyuwang
+  role: liyuwang_hp_spa_shuibo_qianghuayuwei_yuyuelongmen
+  fields:
+    nature: Modest
+    evs: *id013
+    skills:
+      - skill_shuibo
+      - skill_qianghuayuwei
+      - skill_yuyuelongmen
+      - skill_shuipaochongji
+      - skill_kuangbaoshuitao
+    ability: mark_ability_yushui
+    emblem: mark_emblem_quanshui
+    inheritedSkill: null
+- id: preset_liyuwang_hp_spa_shuibo_qianghuayuwei_yuyuelongmen_jushuidun
+  format: arcadia.pet-preset
+  version: 1
+  name: 普通流 · 聚水盾
+  species: pet_liyuwang
+  role: liyuwang_hp_spa_shuibo_qianghuayuwei_yuyuelongmen
+  fields:
+    nature: Modest
+    evs: *id013
+    skills:
+      - skill_shuibo
+      - skill_qianghuayuwei
+      - skill_yuyuelongmen
+      - skill_jushuidun
+      - skill_kuangbaoshuitao
+    ability: mark_ability_yushui
+    emblem: mark_emblem_quanshui
+    inheritedSkill: null
+- id: preset_nanguaguai_hp_def_ezuoju_yanhuizhongjie_wanshengnanguazhuang_wanshengweilingqu
+  format: arcadia.pet-preset
+  version: 1
+  name: 物防耐久
+  species: pet_nanguaguai
+  role: nanguaguai_hp_def_ezuoju_yanhuizhongjie_wanshengnanguazhuang_wanshengweilingqu
+  fields:
+    nature: Bold
+    evs:
+      hp: 248
+      atk: 0
+      def: 252
+      spa: 0
+      spd: 0
+      spe: 8
+    skills:
+      - skill_ezuoju
+      - skill_yanhuizhongjie
+      - skill_wanshengnanguazhuang
+      - skill_wanshengweilingqu
+      - skill_wanshengkuanghuanyan
+    ability: mark_ability_kuanghuan
+    emblem: mark_emblem_zhaohuan
+    inheritedSkill: null
+- id: preset_nanguaguai_hp_spa_ezuoju_yanhuizhongjie_wanshengjinghunye_wanshengweilingqu
+  format: arcadia.pet-preset
+  version: 1
+  name: 特攻耐久
+  species: pet_nanguaguai
+  role: nanguaguai_hp_spa_ezuoju_yanhuizhongjie_wanshengjinghunye_wanshengweilingqu
+  fields:
+    nature: Modest
+    evs:
+      hp: 248
+      atk: 0
+      def: 0
+      spa: 252
+      spd: 0
+      spe: 8
+    skills:
+      - skill_ezuoju
+      - skill_yanhuizhongjie
+      - skill_wanshengjinghunye
+      - skill_wanshengweilingqu
+      - skill_wanshengkuanghuanyan
+    ability: mark_ability_kuanghuan
+    emblem: mark_emblem_zhaohuan
+    inheritedSkill: null
+- id: preset_nanguaguai_hp_atk_yanhuizhongjie_guiyinanguadeng_wanshengweilingqu_wanshengjinghunye
+  format: arcadia.pet-preset
+  version: 1
+  name: 双刀耐久
+  species: pet_nanguaguai
+  role: nanguaguai_hp_atk_yanhuizhongjie_guiyinanguadeng_wanshengweilingqu_wanshengjinghunye
+  fields:
+    nature: Quiet
+    evs:
+      hp: 244
+      atk: 248
+      def: 0
+      spa: 16
+      spd: 0
+      spe: 0
+    skills:
+      - skill_yanhuizhongjie
+      - skill_guiyinanguadeng
+      - skill_wanshengweilingqu
+      - skill_wanshengjinghunye
+      - skill_wanshengkuanghuanyan
+    ability: mark_ability_kuanghuan
+    emblem: mark_emblem_zhaohuan
+    inheritedSkill: null
+- id: preset_aisaka_atk_spe_xiangyunzhishu_caixiazhixin_xuancaishexian_fuchongzhuangji
+  format: arcadia.pet-preset
+  version: 1
+  name: 双刀高速
+  species: pet_aisaka
+  role: aisaka_atk_spe_xiangyunzhishu_caixiazhixin_xuancaishexian_fuchongzhuangji
+  fields:
+    nature: Naive
+    evs:
+      hp: 0
+      atk: 188
+      def: 0
+      spa: 68
+      spd: 0
+      spe: 252
+    skills:
+      - skill_xiangyunzhishu
+      - skill_caixiazhixin
+      - skill_xuancaishexian
+      - skill_fuchongzhuangji
+      - skill_huancaiguangyun
+    ability: mark_ability_aisa
+    emblem: mark_emblem_aisa
+    inheritedSkill: null
+- id: preset_dayanzai_spa_spe_tanliqianghua_fangsongjingti_kuaiji_xuguangyan
+  format: arcadia.pet-preset
+  version: 1
+  name: 特攻高速 · 蓄光眼
+  species: pet_dayanzai
+  role: dayanzai_spa_spe_tanliqianghua_fangsongjingti_kuaiji
+  fields:
+    nature: Timid
+    evs: &id014
+      hp: 4
+      atk: 0
+      def: 0
+      spa: 252
+      spd: 0
+      spe: 252
+    skills:
+      - skill_tanliqianghua
+      - skill_fangsongjingti
+      - skill_xuguangyan
+      - skill_kuaiji
+      - skill_yiguangchaonengbo
+    ability: mark_ability_dayan
+    emblem: null
+    inheritedSkill: null
+- id: preset_dayanzai_spa_spe_tanliqianghua_fangsongjingti_kuaiji_xinlingmabishu
+  format: arcadia.pet-preset
+  version: 1
+  name: 特攻高速 · 心灵麻痹术
+  species: pet_dayanzai
+  role: dayanzai_spa_spe_tanliqianghua_fangsongjingti_kuaiji
+  fields:
+    nature: Timid
+    evs: *id014
+    skills:
+      - skill_tanliqianghua
+      - skill_fangsongjingti
+      - skill_xinlingmabishu
+      - skill_kuaiji
+      - skill_yiguangchaonengbo
+    ability: mark_ability_dayan
+    emblem: null
+    inheritedSkill: null
+- id: preset_lvwenhetong_hp_atk_qiuyu_yuyi_hetongpaopaoquan_zhaohuanhongshui
+  format: arcadia.pet-preset
+  version: 1
+  name: 限伤流
+  species: pet_lvwenhetong
+  role: lvwenhetong_hp_atk_qiuyu_yuyi_hetongpaopaoquan_zhaohuanhongshui
+  fields:
+    nature: Adamant
+    evs:
+      hp: 252
+      atk: 200
+      def: 0
+      spa: 0
+      spd: 0
+      spe: 56
+    skills:
+      - skill_qiuyu
+      - skill_yuyi
+      - skill_hetongpaopaoquan
+      - skill_zhaohuanhongshui
+      - skill_canghaijiaolongbo
+    ability: mark_ability_yuling
+    emblem: mark_emblem_yulu
+    inheritedSkill: null
+- id: preset_bingchuantun_hp_spa_xuruo_bingzhuiyu_bingdongchongzhuang_jianren
+  format: arcadia.pet-preset
+  version: 1
+  name: 耐久特攻 · 坚韧
+  species: pet_bingchuantun
+  role: bingchuantun_hp_spa_xuruo_bingzhuiyu_bingdongchongzhuang
+  fields:
+    nature: Quiet
+    evs: &id015
+      hp: 252
+      atk: 0
+      def: 0
+      spa: 252
+      spd: 4
+      spe: 0
+    skills:
+      - skill_xuruo
+      - skill_jianren
+      - skill_bingzhuiyu
+      - skill_bingdongchongzhuang
+      - skill_bingheshidai
+    ability: mark_ability_houjin
+    emblem: mark_emblem_jianren
+    inheritedSkill: null
+- id: preset_bingchuantun_hp_spa_xuruo_bingzhuiyu_bingdongchongzhuang_binglengpifu
+  format: arcadia.pet-preset
+  version: 1
+  name: 耐久特攻 · 冰冷皮肤
+  species: pet_bingchuantun
+  role: bingchuantun_hp_spa_xuruo_bingzhuiyu_bingdongchongzhuang
+  fields:
+    nature: Quiet
+    evs: *id015
+    skills:
+      - skill_xuruo
+      - skill_binglengpifu
+      - skill_bingzhuiyu
+      - skill_bingdongchongzhuang
+      - skill_bingheshidai
+    ability: mark_ability_houjin
+    emblem: mark_emblem_jianren
+    inheritedSkill: null
+- id: preset_fugesi_hp_def_spd_jianrenpifu_mogufenmo_juduzhanji_dusubaolie
+  format: arcadia.pet-preset
+  version: 1
+  name: 耐久物防特防
+  species: pet_fugesi
+  role: fugesi_hp_def_spd_jianrenpifu_mogufenmo_juduzhanji_dusubaolie
+  fields:
+    nature: Calm
+    evs:
+      hp: 252
+      atk: 0
+      def: 128
+      spa: 0
+      spd: 128
+      spe: 0
+    skills:
+      - skill_jianrenpifu
+      - skill_mogufenmo
+      - skill_juduzhanji
+      - skill_dusubaolie
+      - skill_kuangyeducigu
+    ability: mark_ability_dusu
+    emblem: mark_emblem_huichun
+    inheritedSkill: null
+- id: preset_fugesi_hp_def_jianrenpifu_mogufenmo_juduzhanji_dusubaolie
+  format: arcadia.pet-preset
+  version: 1
+  name: 耐久物防
+  species: pet_fugesi
+  role: fugesi_hp_def_jianrenpifu_mogufenmo_juduzhanji_dusubaolie
+  fields:
+    nature: Bold
+    evs:
+      hp: 252
+      atk: 0
+      def: 252
+      spa: 0
+      spd: 4
+      spe: 0
+    skills:
+      - skill_jianrenpifu
+      - skill_mogufenmo
+      - skill_juduzhanji
+      - skill_dusubaolie
+      - skill_kuangyeducigu
+    ability: mark_ability_dusu
+    emblem: mark_emblem_huichun
+    inheritedSkill: null
+- id: preset_miqilin_hp_spa_benghuaizhongquan_benghuaizhinu_benghuaiyanmie_benghuaituji
+  format: arcadia.pet-preset
+  version: 1
+  name: 耐久特攻
+  species: pet_miqilin
+  role: miqilin_hp_spa_benghuaizhongquan_benghuaizhinu_benghuaiyanmie_benghuaituji
+  fields:
+    nature: Modest
+    evs:
+      hp: 252
+      atk: 0
+      def: 0
+      spa: 252
+      spd: 4
+      spe: 0
+    skills:
+      - skill_benghuaizhongquan
+      - skill_benghuaizhinu
+      - skill_benghuaiyanmie
+      - skill_benghuaituji
+      - skill_tanhuangdiyu
+    ability: mark_ability_mimi
+    emblem: mark_emblem_mimi
+    inheritedSkill: null
+- id: preset_lanhujing_atk_spe_fengli_sisui_yongbuyanbai_talangchongji
+  format: arcadia.pet-preset
+  version: 1
+  name: 物攻高速 · 踏浪冲击
+  species: pet_lanhujing
+  role: lanhujing_atk_spe_fengli_sisui_yongbuyanbai
+  fields:
+    nature: Naughty
+    evs: &id016
+      hp: 4
+      atk: 252
+      def: 0
+      spa: 0
+      spd: 0
+      spe: 252
+    skills:
+      - skill_fengli
+      - skill_sisui
+      - skill_yongbuyanbai
+      - skill_talangchongji
+      - skill_nuhailiantao
+    ability: mark_ability_fengli
+    emblem: null
+    inheritedSkill: null
+- id: preset_lanhujing_atk_spe_fengli_sisui_yongbuyanbai_fengkuanglianchong
+  format: arcadia.pet-preset
+  version: 1
+  name: 物攻高速 · 疯狂连冲
+  species: pet_lanhujing
+  role: lanhujing_atk_spe_fengli_sisui_yongbuyanbai
+  fields:
+    nature: Naughty
+    evs: *id016
+    skills:
+      - skill_fengli
+      - skill_sisui
+      - skill_yongbuyanbai
+      - skill_fengkuanglianchong
+      - skill_nuhailiantao
+    ability: mark_ability_fengli
+    emblem: null
+    inheritedSkill: null
+- id: preset_diyite_hp_spa_spd_tisu_dizhenbo_podizhan_dihebo
+  format: arcadia.pet-preset
+  version: 1
+  name: 耐久特攻特防
+  species: pet_diyite
+  role: diyite_hp_spa_spd_tisu_dizhenbo_podizhan_dihebo
+  fields:
+    nature: Calm
+    evs:
+      hp: 252
+      atk: 0
+      def: 0
+      spa: 128
+      spd: 128
+      spe: 0
+    skills:
+      - skill_tisu
+      - skill_dizhenbo
+      - skill_podizhan
+      - skill_dihebo
+      - skill_baoliezhendibo
+    ability: mark_ability_podi
+    emblem: mark_emblem_dihe
+    inheritedSkill: null
+- id: preset_shenyite_hp_spa_xuruoshenzhou_shenzhixinxing_shenzhiyinxi_tisu
+  format: arcadia.pet-preset
+  version: 1
+  name: 普通弱化输出流 · 提速
+  species: pet_shenyite
+  role: shenyite_hp_spa_xuruoshenzhou_shenzhixinxing_shenzhiyinxi
+  fields:
+    nature: Modest
+    evs: &id017
+      hp: 252
+      atk: 0
+      def: 0
+      spa: 252
+      spd: 4
+      spe: 0
+    skills:
+      - skill_xuruoshenzhou
+      - skill_shenzhixinxing
+      - skill_shenzhiyinxi
+      - skill_tisu
+      - skill_shenzhihuanyingbo
+    ability: mark_ability_mijing
+    emblem: null
+    inheritedSkill: null
+- id: preset_shenyite_hp_spa_xuruoshenzhou_shenzhixinxing_shenzhiyinxi_shenzhishunji
+  format: arcadia.pet-preset
+  version: 1
+  name: 普通弱化输出流 · 神之瞬击
+  species: pet_shenyite
+  role: shenyite_hp_spa_xuruoshenzhou_shenzhixinxing_shenzhiyinxi
+  fields:
+    nature: Modest
+    evs: *id017
+    skills:
+      - skill_xuruoshenzhou
+      - skill_shenzhixinxing
+      - skill_shenzhiyinxi
+      - skill_shenzhishunji
+      - skill_shenzhihuanyingbo
+    ability: mark_ability_mijing
+    emblem: null
+    inheritedSkill: null
+- id: preset_shenyite_hp_spa_xuruoshenzhou_shenzhixinxing_shenzhilingyu_guiyituxi
+  format: arcadia.pet-preset
+  version: 1
+  name: 弱化领域暴击流
+  species: pet_shenyite
+  role: shenyite_hp_spa_xuruoshenzhou_shenzhixinxing_shenzhilingyu_guiyituxi
+  fields:
+    nature: Modest
+    evs:
+      hp: 252
+      atk: 0
+      def: 0
+      spa: 252
+      spd: 4
+      spe: 0
+    skills:
+      - skill_xuruoshenzhou
+      - skill_shenzhixinxing
+      - skill_shenzhilingyu
+      - skill_guiyituxi
+      - skill_shenzhihuanyingbo
+    ability: mark_ability_mijing
+    emblem: null
+    inheritedSkill: null
+- id: preset_shenyite_hp_spa_yitelingyu_shenzhilingyu_guiyituxi_shenzhixinxing
+  format: arcadia.pet-preset
+  version: 1
+  name: 耐久特攻 · 神之新星
+  species: pet_shenyite
+  role: shenyite_hp_spa_yitelingyu_shenzhilingyu_guiyituxi
+  fields:
+    nature: Modest
+    evs: &id018
+      hp: 252
+      atk: 0
+      def: 0
+      spa: 252
+      spd: 4
+      spe: 0
+    skills:
+      - skill_yitelingyu
+      - skill_shenzhixinxing
+      - skill_shenzhilingyu
+      - skill_guiyituxi
+      - skill_shenzhihuanyingbo
+    ability: mark_ability_mijing
+    emblem: null
+    inheritedSkill: null
+- id: preset_shenyite_hp_spa_yitelingyu_shenzhilingyu_guiyituxi_tisu
+  format: arcadia.pet-preset
+  version: 1
+  name: 耐久特攻 · 提速
+  species: pet_shenyite
+  role: shenyite_hp_spa_yitelingyu_shenzhilingyu_guiyituxi
+  fields:
+    nature: Modest
+    evs: *id018
+    skills:
+      - skill_yitelingyu
+      - skill_tisu
+      - skill_shenzhilingyu
+      - skill_guiyituxi
+      - skill_shenzhihuanyingbo
+    ability: mark_ability_mijing
+    emblem: null
+    inheritedSkill: null
+- id: preset_simoke_hp_spd_spe_shuiqiguantong_shuiqihushen_zhengqifengbao_zhengqibaofa
+  format: arcadia.pet-preset
+  version: 1
+  name: 高速耐久特防
+  species: pet_simoke
+  role: simoke_hp_spd_spe_shuiqiguantong_shuiqihushen_zhengqifengbao_zhengqibaofa
+  fields:
+    nature: Calm
+    evs:
+      hp: 136
+      atk: 0
+      def: 0
+      spa: 0
+      spd: 132
+      spe: 240
+    skills:
+      - skill_shuiqiguantong
+      - skill_shuiqihushen
+      - skill_zhengqifengbao
+      - skill_zhengqibaofa
+      - skill_mokeqibao
+    ability: mark_ability_zhengqi
+    emblem: mark_emblem_zhengliu
+    inheritedSkill: null
+- id: preset_zhanyite_hp_def_spd_juezhanzhidi_zhandouzhiqi_douzhanzhihun_zhandoudaren
+  format: arcadia.pet-preset
+  version: 1
+  name: 古战场环境流 · 战斗达人
+  species: pet_zhanyite
+  role: zhanyite_hp_def_spd_juezhanzhidi_zhandouzhiqi_douzhanzhihun
+  fields:
+    nature: Careful
+    evs: &id019
+      hp: 240
+      atk: 12
+      def: 128
+      spa: 0
+      spd: 128
+      spe: 0
+    skills:
+      - skill_juezhanzhidi
+      - skill_zhandouzhiqi
+      - skill_douzhanzhihun
+      - skill_zhandoudaren
+      - skill_zhankuangshankongpo
+    ability: mark_ability_haozhan
+    emblem: mark_emblem_douhun
+    inheritedSkill: null
+- id: preset_zhanyite_hp_def_spd_juezhanzhidi_zhandouzhiqi_douzhanzhihun_yitelingyu
+  format: arcadia.pet-preset
+  version: 1
+  name: 古战场环境流 · 伊特领域
+  species: pet_zhanyite
+  role: zhanyite_hp_def_spd_juezhanzhidi_zhandouzhiqi_douzhanzhihun
+  fields:
+    nature: Careful
+    evs: *id019
+    skills:
+      - skill_juezhanzhidi
+      - skill_zhandouzhiqi
+      - skill_douzhanzhihun
+      - skill_yitelingyu
+      - skill_zhankuangshankongpo
+    ability: mark_ability_haozhan
+    emblem: mark_emblem_douhun
+    inheritedSkill: null
+- id: preset_daguan_hp_spa_lanzu_chaojibailietui_dunjushi_chenshoushi
+  format: arcadia.pet-preset
+  version: 1
+  name: 耐久特攻 · 尘手势
+  species: pet_daguan
+  role: daguan_hp_spa_lanzu_chaojibailietui_dunjushi
+  fields:
+    nature: Modest
+    evs: &id020
+      hp: 252
+      atk: 0
+      def: 0
+      spa: 252
+      spd: 4
+      spe: 0
+    skills:
+      - skill_lanzu
+      - skill_chaojibailietui
+      - skill_dunjushi
+      - skill_chenshoushi
+      - skill_guiwushuang
+    ability: mark_ability_xiaojie
+    emblem: mark_emblem_xiaojie
+    inheritedSkill: null
+- id: preset_daguan_hp_spa_lanzu_chaojibailietui_dunjushi_wushuangshi
+  format: arcadia.pet-preset
+  version: 1
+  name: 耐久特攻 · 无双势
+  species: pet_daguan
+  role: daguan_hp_spa_lanzu_chaojibailietui_dunjushi
+  fields:
+    nature: Modest
+    evs: *id020
+    skills:
+      - skill_lanzu
+      - skill_chaojibailietui
+      - skill_dunjushi
+      - skill_wushuangshi
+      - skill_guiwushuang
+    ability: mark_ability_xiaojie
+    emblem: mark_emblem_xiaojie
+    inheritedSkill: null
+- id: preset_ailixisi_atk_spa_guangzhili_guangzhiquan_shenguangyuandan_guangwushentong
+  format: arcadia.pet-preset
+  version: 1
+  name: 双刀流 · 神光源弹 · 光武神通
+  species: pet_ailixisi
+  role: ailixisi_atk_spa_guangzhili_guangzhiquan
+  fields:
+    nature: Hardy
+    evs: &id021
+      hp: 4
+      atk: 252
+      def: 0
+      spa: 252
+      spd: 0
+      spe: 0
+    skills:
+      - skill_guangzhili
+      - skill_guangzhiquan
+      - skill_shenguangyuandan
+      - skill_guangwushentong
+      - skill_guangwushenlingtong
+    ability: mark_ability_shenguang
+    emblem: mark_emblem_guangwu
+    inheritedSkill: null
+- id: preset_ailixisi_atk_spa_guangzhili_guangzhiquan_shenguangyuandan_guangwulingtong
+  format: arcadia.pet-preset
+  version: 1
+  name: 双刀流 · 神光源弹 · 光武灵通
+  species: pet_ailixisi
+  role: ailixisi_atk_spa_guangzhili_guangzhiquan
+  fields:
+    nature: Hardy
+    evs: *id021
+    skills:
+      - skill_guangzhili
+      - skill_guangzhiquan
+      - skill_shenguangyuandan
+      - skill_guangwulingtong
+      - skill_guangwushenlingtong
+    ability: mark_ability_shenguang
+    emblem: mark_emblem_guangwu
+    inheritedSkill: null
+- id: preset_ailixisi_atk_spa_guangzhili_guangzhiquan_shenguangliechong_guangwushentong
+  format: arcadia.pet-preset
+  version: 1
+  name: 双刀流 · 神光烈冲 · 光武神通
+  species: pet_ailixisi
+  role: ailixisi_atk_spa_guangzhili_guangzhiquan
+  fields:
+    nature: Hardy
+    evs: *id021
+    skills:
+      - skill_guangzhili
+      - skill_guangzhiquan
+      - skill_shenguangliechong
+      - skill_guangwushentong
+      - skill_guangwushenlingtong
+    ability: mark_ability_shenguang
+    emblem: mark_emblem_guangwu
+    inheritedSkill: null
+- id: preset_ailixisi_atk_spa_guangzhili_guangzhiquan_shenguangliechong_guangwulingtong
+  format: arcadia.pet-preset
+  version: 1
+  name: 双刀流 · 神光烈冲 · 光武灵通
+  species: pet_ailixisi
+  role: ailixisi_atk_spa_guangzhili_guangzhiquan
+  fields:
+    nature: Hardy
+    evs: *id021
+    skills:
+      - skill_guangzhili
+      - skill_guangzhiquan
+      - skill_shenguangliechong
+      - skill_guangwulingtong
+      - skill_guangwushenlingtong
+    ability: mark_ability_shenguang
+    emblem: mark_emblem_guangwu
+    inheritedSkill: null
+- id: preset_shajita_hp_def_spd_shaduzhihong_rouruan_ningjudongqi_dengmu
+  format: arcadia.pet-preset
+  version: 1
+  name: 二代盾流 · 瞪目
+  species: pet_shajita
+  role: shajita_hp_def_spd_shaduzhihong_rouruan_ningjudongqi
+  fields:
+    nature: base:nature-30
+    evs: &id022
+      hp: 252
+      atk: 0
+      def: 128
+      spa: 0
+      spd: 128
+      spe: 0
+    skills:
+      - skill_shaduzhihong
+      - skill_rouruan
+      - skill_dengmu
+      - skill_ningjudongqi
+      - skill_qunsheluanwu
+    ability: mark_ability_rouxing
+    emblem: mark_emblem_rouxing
+    inheritedSkill: skill_ningjudongqi
+- id: preset_shajita_hp_def_spd_shaduzhihong_rouruan_ningjudongqi_shaduzhixue
+  format: arcadia.pet-preset
+  version: 1
+  name: 二代盾流 · 砂毒之血
+  species: pet_shajita
+  role: shajita_hp_def_spd_shaduzhihong_rouruan_ningjudongqi
+  fields:
+    nature: base:nature-30
+    evs: *id022
+    skills:
+      - skill_shaduzhihong
+      - skill_rouruan
+      - skill_shaduzhixue
+      - skill_ningjudongqi
+      - skill_qunsheluanwu
+    ability: mark_ability_rouxing
+    emblem: mark_emblem_rouxing
+    inheritedSkill: skill_ningjudongqi
+- id: preset_taimuer_spa_spe_shijianfaze_shiguanghudun_shiguangdaoliu_shijianzhadan
+  format: arcadia.pet-preset
+  version: 1
+  name: 特攻高速 · 时间炸弹
+  species: pet_taimuer
+  role: taimuer_spa_spe_shijianfaze_shiguanghudun_shiguangdaoliu
+  fields:
+    nature: Timid
+    evs: &id023
+      hp: 4
+      atk: 0
+      def: 0
+      spa: 252
+      spd: 0
+      spe: 252
+    skills:
+      - skill_shijianfaze
+      - skill_shiguanghudun
+      - skill_shiguangdaoliu
+      - skill_shijianzhadan
+      - skill_shiguangzhongcai
+    ability: mark_ability_shiguang
+    emblem: mark_emblem_xianzhi
+    inheritedSkill: null
+- id: preset_taimuer_spa_spe_shijianfaze_shiguanghudun_shiguangdaoliu_shiguanghongliu
+  format: arcadia.pet-preset
+  version: 1
+  name: 特攻高速 · 时光洪流
+  species: pet_taimuer
+  role: taimuer_spa_spe_shijianfaze_shiguanghudun_shiguangdaoliu
+  fields:
+    nature: Timid
+    evs: *id023
+    skills:
+      - skill_shijianfaze
+      - skill_shiguanghudun
+      - skill_shiguangdaoliu
+      - skill_shiguanghongliu
+      - skill_shiguangzhongcai
+    ability: mark_ability_shiguang
+    emblem: mark_emblem_xianzhi
+    inheritedSkill: null
+- id: preset_falali_hp_atk_fenglongzhixi_baofenglongzhua_longzhixunying_fenglongdeyiren
+  format: arcadia.pet-preset
+  version: 1
+  name: 耐久物攻
+  species: pet_falali
+  role: falali_hp_atk_fenglongzhixi_baofenglongzhua_longzhixunying_fenglongdeyiren
+  fields:
+    nature: Adamant
+    evs:
+      hp: 252
+      atk: 252
+      def: 0
+      spa: 0
+      spd: 4
+      spe: 0
+    skills:
+      - skill_fenglongzhixi
+      - skill_baofenglongzhua
+      - skill_longzhixunying
+      - skill_fenglongdeyiren
+      - skill_baoshalongjuanfeng
+    ability: mark_ability_jifeng
+    emblem: null
+    inheritedSkill: null
+- id: preset_gujialuosi_hp_def_spd_fengkuanghuida_yidugongdu_juduyeti_shuaitui
+  format: arcadia.pet-preset
+  version: 1
+  name: 耐久物防特防 · 衰退
+  species: pet_gujialuosi
+  role: gujialuosi_hp_def_spd_fengkuanghuida_yidugongdu_juduyeti
+  fields:
+    nature: Relaxed
+    evs: &id024
+      hp: 252
+      atk: 0
+      def: 128
+      spa: 0
+      spd: 128
+      spe: 0
+    skills:
+      - skill_shuaitui
+      - skill_fengkuanghuida
+      - skill_yidugongdu
+      - skill_juduyeti
+      - skill_duqigongxin
+    ability: mark_ability_duyao
+    emblem: mark_emblem_duyao
+    inheritedSkill: null
+- id: preset_gujialuosi_hp_def_spd_fengkuanghuida_yidugongdu_juduyeti_tuihuaye
+  format: arcadia.pet-preset
+  version: 1
+  name: 耐久物防特防 · 退化液
+  species: pet_gujialuosi
+  role: gujialuosi_hp_def_spd_fengkuanghuida_yidugongdu_juduyeti
+  fields:
+    nature: Relaxed
+    evs: *id024
+    skills:
+      - skill_tuihuaye
+      - skill_fengkuanghuida
+      - skill_yidugongdu
+      - skill_juduyeti
+      - skill_duqigongxin
+    ability: mark_ability_duyao
+    emblem: mark_emblem_duyao
+    inheritedSkill: null
+- id: preset_anjilita_hp_spa_liushuilingyu_jiasu_liushuijupao_jisushuipao
+  format: arcadia.pet-preset
+  version: 1
+  name: 耐久特攻
+  species: pet_anjilita
+  role: anjilita_hp_spa_liushuilingyu_jiasu_liushuijupao_jisushuipao
+  fields:
+    nature: Modest
+    evs:
+      hp: 252
+      atk: 0
+      def: 0
+      spa: 252
+      spd: 4
+      spe: 0
+    skills:
+      - skill_liushuilingyu
+      - skill_jiasu
+      - skill_liushuijupao
+      - skill_jisushuipao
+      - skill_jiliupo
+    ability: mark_ability_liushui_spa_damage
+    emblem: null
+    inheritedSkill: null
+- id: preset_qiuji_hp_atk_jiagu_daocijiaqiao_jiancichongzhuang_shazhili
+  format: arcadia.pet-preset
+  version: 1
+  name: 地沙联防流
+  species: pet_qiuji
+  role: qiuji_hp_atk_jiagu_daocijiaqiao_jiancichongzhuang_shazhili
+  fields:
+    nature: Naughty
+    evs:
+      hp: 252
+      atk: 252
+      def: 0
+      spa: 0
+      spd: 4
+      spe: 0
+    skills:
+      - skill_jiagu
+      - skill_daocijiaqiao
+      - skill_jiancichongzhuang
+      - skill_shazhili
+      - skill_didongshanyao
+    ability: mark_ability_qiuding
+    emblem: mark_emblem_qiuding
+    inheritedSkill: null
+- id: preset_qiuji_hp_def_spa_jiagu_daocijiaqiao_jiancijiaqiao_jiancibaofa
+  format: arcadia.pet-preset
+  version: 1
+  name: 特攻致命流
+  species: pet_qiuji
+  role: qiuji_hp_def_spa_jiagu_daocijiaqiao_jiancijiaqiao_jiancibaofa
+  fields:
+    nature: Modest
+    evs:
+      hp: 128
+      atk: 0
+      def: 128
+      spa: 252
+      spd: 0
+      spe: 0
+    skills:
+      - skill_jiagu
+      - skill_daocijiaqiao
+      - skill_jiancijiaqiao
+      - skill_jiancibaofa
+      - skill_didongshanyao
+    ability: mark_ability_qiuding
+    emblem: mark_emblem_qiuding
+    inheritedSkill: null
+- id: preset_shuimofeima_spa_spe_nongsuoshuimo_niliu_xueruoshuipao_xuanzhuanshuiqiang
+  format: arcadia.pet-preset
+  version: 1
+  name: 特攻高速 · 旋转水枪
+  species: pet_shuimofeima
+  role: shuimofeima_spa_spe_nongsuoshuimo_niliu_xueruoshuipao
+  fields:
+    nature: Modest
+    evs: &id025
+      hp: 4
+      atk: 0
+      def: 0
+      spa: 252
+      spd: 0
+      spe: 252
+    skills:
+      - skill_nongsuoshuimo
+      - skill_niliu
+      - skill_xueruoshuipao
+      - skill_xuanzhuanshuiqiang
+      - skill_chaoliupo
+    ability: mark_ability_guanghua
+    emblem: mark_emblem_xuruo
+    inheritedSkill: null
+- id: preset_shuimofeima_spa_spe_nongsuoshuimo_niliu_xueruoshuipao_xuruoshuipao
+  format: arcadia.pet-preset
+  version: 1
+  name: 特攻高速 · 虚弱水泡
+  species: pet_shuimofeima
+  role: shuimofeima_spa_spe_nongsuoshuimo_niliu_xueruoshuipao
+  fields:
+    nature: Modest
+    evs: *id025
+    skills:
+      - skill_nongsuoshuimo
+      - skill_niliu
+      - skill_xueruoshuipao
+      - skill_xuruoshuipao
+      - skill_chaoliupo
+    ability: mark_ability_guanghua
+    emblem: mark_emblem_xuruo
+    inheritedSkill: null
+- id: preset_luni_hp_spa_jiasu_xiaoruo_luoxuanguangpao_houkongfan
+  format: arcadia.pet-preset
+  version: 1
+  name: 特刀流
+  species: pet_luni
+  role: luni_hp_spa_jiasu_xiaoruo_luoxuanguangpao_houkongfan
+  fields:
+    nature: Modest
+    evs:
+      hp: 252
+      atk: 0
+      def: 0
+      spa: 252
+      spd: 4
+      spe: 0
+    skills:
+      - skill_jiasu
+      - skill_xiaoruo
+      - skill_luoxuanguangpao
+      - skill_houkongfan
+      - skill_xingchensuiquan
+    ability: mark_ability_pianxie
+    emblem: null
+    inheritedSkill: null
+- id: preset_luni_hp_atk_jiasu_xiaoruo_xingzhihui_suixingquan
+  format: arcadia.pet-preset
+  version: 1
+  name: 物刀rp流 · 碎星拳
+  species: pet_luni
+  role: luni_hp_atk_jiasu_xiaoruo_xingzhihui
+  fields:
+    nature: Adamant
+    evs: &id026
+      hp: 252
+      atk: 252
+      def: 0
+      spa: 0
+      spd: 4
+      spe: 0
+    skills:
+      - skill_jiasu
+      - skill_xiaoruo
+      - skill_xingzhihui
+      - skill_suixingquan
+      - skill_xingchensuiquan
+    ability: mark_ability_pianxie
+    emblem: mark_emblem_huizhi
+    inheritedSkill: null
+- id: preset_luni_hp_atk_jiasu_xiaoruo_xingzhihui_zhuixingquan
+  format: arcadia.pet-preset
+  version: 1
+  name: 物刀rp流 · 坠星拳
+  species: pet_luni
+  role: luni_hp_atk_jiasu_xiaoruo_xingzhihui
+  fields:
+    nature: Adamant
+    evs: *id026
+    skills:
+      - skill_jiasu
+      - skill_xiaoruo
+      - skill_xingzhihui
+      - skill_zhuixingquan
+      - skill_xingchensuiquan
+    ability: mark_ability_pianxie
+    emblem: mark_emblem_huizhi
+    inheritedSkill: null
+- id: preset_fulalunsi_hp_def_spd_tiemuhuichun_zhiyucao_qicaihuazhi_duzhijieji
+  format: arcadia.pet-preset
+  version: 1
+  name: 耐久物防特防
+  species: pet_fulalunsi
+  role: fulalunsi_hp_def_spd_tiemuhuichun_zhiyucao_qicaihuazhi_duzhijieji
+  fields:
+    nature: Sassy
+    evs:
+      hp: 252
+      atk: 0
+      def: 128
+      spa: 0
+      spd: 128
+      spe: 0
+    skills:
+      - skill_tiemuhuichun
+      - skill_zhiyucao
+      - skill_qicaihuazhi
+      - skill_duzhijieji
+      - skill_caihongluoxiaji
+    ability: mark_ability_duzhi
+    emblem: null
+    inheritedSkill: null
+- id: preset_caoyuansu_hp_atk_fangqing_yuansushengfang_feiyezangbao_gaosuqiege
+  format: arcadia.pet-preset
+  version: 1
+  name: 耐久物攻
+  species: pet_caoyuansu
+  role: caoyuansu_hp_atk_fangqing_yuansushengfang_feiyezangbao_gaosuqiege
+  fields:
+    nature: Adamant
+    evs:
+      hp: 252
+      atk: 252
+      def: 0
+      spa: 0
+      spd: 4
+      spe: 0
+    skills:
+      - skill_fangqing
+      - skill_yuansushengfang
+      - skill_feiyezangbao
+      - skill_gaosuqiege
+      - skill_feiyepodishan
+    ability: mark_ability_shengfang
+    emblem: mark_emblem_feiye
+    inheritedSkill: null
+- id: preset_yiluxin_atk_spa_spe_jianding_huanxiangshijie_huanxiangzhiying_huawu
+  format: arcadia.pet-preset
+  version: 1
+  name: 双刀高速
+  species: pet_yiluxin
+  role: yiluxin_atk_spa_spe_jianding_huanxiangshijie_huanxiangzhiying_huawu
+  fields:
+    nature: Naive
+    evs:
+      hp: 0
+      atk: 108
+      def: 0
+      spa: 148
+      spd: 0
+      spe: 252
+    skills:
+      - skill_jianding
+      - skill_huanxiangshijie
+      - skill_huanxiangzhiying
+      - skill_huawu
+      - skill_zhenjiabinglengjiang
+    ability: mark_ability_huanxiang
+    emblem: null
+    inheritedSkill: null
+- id: preset_hanbinggui_hp_def_spd_ningjudongqi_dengmu_dongqisilie_dongqishenjie
+  format: arcadia.pet-preset
+  version: 1
+  name: 双防弱化流
+  species: pet_hanbinggui
+  role: hanbinggui_hp_def_spd_ningjudongqi_dengmu_dongqisilie_dongqishenjie
+  fields:
+    nature: base:nature-30
+    evs:
+      hp: 252
+      atk: 0
+      def: 128
+      spa: 0
+      spd: 128
+      spe: 0
+    skills:
+      - skill_ningjudongqi
+      - skill_dengmu
+      - skill_dongqisilie
+      - skill_dongqishenjie
+      - skill_wuxianbingjie
+    ability: mark_ability_binggu
+    emblem: null
+    inheritedSkill: skill_dengmu
+- id: preset_geerxike_hp_atk_kuangbaoxuli_pofangchongzhuang_yexingchongzhuang_dadihuifu
+  format: arcadia.pet-preset
+  version: 1
+  name: 输出流
+  species: pet_geerxike
+  role: geerxike_hp_atk_kuangbaoxuli_pofangchongzhuang_yexingchongzhuang_dadihuifu
+  fields:
+    nature: Adamant
+    evs:
+      hp: 252
+      atk: 252
+      def: 0
+      spa: 0
+      spd: 4
+      spe: 0
+    skills:
+      - skill_kuangbaoxuli
+      - skill_pofangchongzhuang
+      - skill_yexingchongzhuang
+      - skill_dadihuifu
+      - skill_kuangyebenteng
+    ability: mark_ability_jianggu
+    emblem: null
+    inheritedSkill: null
+- id: preset_geerxike_hp_def_jianren_dadizhiqiang_dadihuifu_yexingchongzhuang
+  format: arcadia.pet-preset
+  version: 1
+  name: 盾流
+  species: pet_geerxike
+  role: geerxike_hp_def_jianren_dadizhiqiang_dadihuifu_yexingchongzhuang
+  fields:
+    nature: Naughty
+    evs:
+      hp: 252
+      atk: 0
+      def: 252
+      spa: 0
+      spd: 4
+      spe: 0
+    skills:
+      - skill_jianren
+      - skill_dadizhiqiang
+      - skill_dadihuifu
+      - skill_yexingchongzhuang
+      - skill_kuangyebenteng
+    ability: mark_ability_jianggu
+    emblem: mark_emblem_dadi
+    inheritedSkill: null
+- id: preset_geerxike_hp_spa_kuangbaoxuli_pofangchongzhuang_yexingchongzhuang_zhendangdadi
+  format: arcadia.pet-preset
+  version: 1
+  name: 耐久特攻
+  species: pet_geerxike
+  role: geerxike_hp_spa_kuangbaoxuli_pofangchongzhuang_yexingchongzhuang_zhendangdadi
+  fields:
+    nature: Modest
+    evs:
+      hp: 252
+      atk: 0
+      def: 0
+      spa: 252
+      spd: 4
+      spe: 0
+    skills:
+      - skill_kuangbaoxuli
+      - skill_pofangchongzhuang
+      - skill_yexingchongzhuang
+      - skill_zhendangdadi
+      - skill_kuangyebenteng
+    ability: mark_ability_jianggu
+    emblem: null
+    inheritedSkill: null
+- id: preset_yuemiya_spa_spe_guangqi_yinjiguangbo_shunguangyaoban_guangyingmoshu
+  format: arcadia.pet-preset
+  version: 1
+  name: 印记光波
+  species: pet_yuemiya
+  role: yuemiya_spa_spe_guangqi_yinjiguangbo_shunguangyaoban_guangyingmoshu
+  fields:
+    nature: Timid
+    evs:
+      hp: 4
+      atk: 0
+      def: 0
+      spa: 252
+      spd: 0
+      spe: 252
+    skills:
+      - skill_guangqi
+      - skill_yinjiguangbo
+      - skill_shunguangyaoban
+      - skill_guangyingmoshu
+      - skill_shiguangyongheng
+    ability: mark_ability_jinian
+    emblem: null
+    inheritedSkill: null
+- id: preset_teyite_hp_spe_tezhilingyu_ciyuanpingzhang_ciyuanren_lingnengwajie
+  format: arcadia.pet-preset
+  version: 1
+  name: 耐久高速 · 灵能瓦解
+  species: pet_teyite
+  role: teyite_hp_spe_tezhilingyu_ciyuanpingzhang_ciyuanren
+  fields:
+    nature: Timid
+    evs: &id027
+      hp: 252
+      atk: 0
+      def: 0
+      spa: 0
+      spd: 4
+      spe: 252
+    skills:
+      - skill_tezhilingyu
+      - skill_ciyuanpingzhang
+      - skill_ciyuanren
+      - skill_lingnengwajie
+      - skill_ciyuanzhenkongzhan
+    ability: mark_ability_heidong
+    emblem: mark_emblem_ciyuan
+    inheritedSkill: null
+- id: preset_teyite_hp_spe_tezhilingyu_ciyuanpingzhang_ciyuanren_shikongheidong
+  format: arcadia.pet-preset
+  version: 1
+  name: 耐久高速 · 时空黑洞
+  species: pet_teyite
+  role: teyite_hp_spe_tezhilingyu_ciyuanpingzhang_ciyuanren
+  fields:
+    nature: Timid
+    evs: *id027
+    skills:
+      - skill_tezhilingyu
+      - skill_ciyuanpingzhang
+      - skill_ciyuanren
+      - skill_shikongheidong
+      - skill_ciyuanzhenkongzhan
+    ability: mark_ability_heidong
+    emblem: mark_emblem_ciyuan
+    inheritedSkill: null
+- id: preset_qixingpiao_hp_def_spd_zaishengfusu_xingban_xingyaodue_xingyaolaixi
+  format: arcadia.pet-preset
+  version: 1
+  name: 耐久物防特防 · 星耀来袭
+  species: pet_qixingpiao
+  role: qixingpiao_hp_def_spd_zaishengfusu_xingban_xingyaodue
+  fields:
+    nature: Calm
+    evs: &id028
+      hp: 252
+      atk: 0
+      def: 128
+      spa: 0
+      spd: 128
+      spe: 0
+    skills:
+      - skill_zaishengfusu
+      - skill_xingban
+      - skill_xingyaodue
+      - skill_xingyaolaixi
+      - skill_xingguanglieposhan
+    ability: mark_ability_xingnian
+    emblem: mark_emblem_xingban
+    inheritedSkill: null
+- id: preset_qixingpiao_hp_def_spd_zaishengfusu_xingban_xingyaodue_chongjia
+  format: arcadia.pet-preset
+  version: 1
+  name: 耐久物防特防 · 虫甲
+  species: pet_qixingpiao
+  role: qixingpiao_hp_def_spd_zaishengfusu_xingban_xingyaodue
+  fields:
+    nature: Calm
+    evs: *id028
+    skills:
+      - skill_zaishengfusu
+      - skill_xingban
+      - skill_xingyaodue
+      - skill_chongjia
+      - skill_xingguanglieposhan
+    ability: mark_ability_xingnian
+    emblem: null
+    inheritedSkill: null
+- id: preset_qixingpiao_hp_def_spd_zaishengfusu_xingban_xingyaodue_xingshan
+  format: arcadia.pet-preset
+  version: 1
+  name: 耐久物防特防 · 星闪
+  species: pet_qixingpiao
+  role: qixingpiao_hp_def_spd_zaishengfusu_xingban_xingyaodue
+  fields:
+    nature: Calm
+    evs: *id028
+    skills:
+      - skill_zaishengfusu
+      - skill_xingban
+      - skill_xingyaodue
+      - skill_xingshan
+      - skill_xingguanglieposhan
+    ability: mark_ability_xingnian
+    emblem: null
+    inheritedSkill: null
+- id: preset_qixingpiao_hp_def_spd_zaishengfusu_xingban_xingyaodue_xingnian
+  format: arcadia.pet-preset
+  version: 1
+  name: 耐久物防特防 · 星念
+  species: pet_qixingpiao
+  role: qixingpiao_hp_def_spd_zaishengfusu_xingban_xingyaodue
+  fields:
+    nature: Calm
+    evs: *id028
+    skills:
+      - skill_zaishengfusu
+      - skill_xingban
+      - skill_xingyaodue
+      - skill_xingnian
+      - skill_xingguanglieposhan
+    ability: mark_ability_xingnian
+    emblem: null
+    inheritedSkill: null
+- id: preset_qixingpiao_hp_def_spd_zaishengfusu_xingban_xingyaodue_yaonian
+  format: arcadia.pet-preset
+  version: 1
+  name: 耐久物防特防 · 耀念
+  species: pet_qixingpiao
+  role: qixingpiao_hp_def_spd_zaishengfusu_xingban_xingyaodue
+  fields:
+    nature: Calm
+    evs: *id028
+    skills:
+      - skill_zaishengfusu
+      - skill_xingban
+      - skill_xingyaodue
+      - skill_yaonian
+      - skill_xingguanglieposhan
+    ability: mark_ability_xingnian
+    emblem: null
+    inheritedSkill: null
+- id: preset_bengbengshu_atk_spe_shazhiqiu_suishaboji_fangshoufanji_yili
+  format: arcadia.pet-preset
+  version: 1
+  name: 高速物攻 · 毅力
+  species: pet_bengbengshu
+  role: bengbengshu_atk_spe_shazhiqiu_suishaboji_fangshoufanji
+  fields:
+    nature: Naughty
+    evs: &id029
+      hp: 64
+      atk: 192
+      def: 0
+      spa: 0
+      spd: 0
+      spe: 252
+    skills:
+      - skill_shazhiqiu
+      - skill_suishaboji
+      - skill_fangshoufanji
+      - skill_yili
+      - skill_kuangshatupo
+    ability: mark_ability_tiaotiaoshu
+    emblem: null
+    inheritedSkill: null
+- id: preset_bengbengshu_atk_spe_shazhiqiu_suishaboji_fangshoufanji_yapo_jiansu
+  format: arcadia.pet-preset
+  version: 1
+  name: 高速物攻 · 压迫
+  species: pet_bengbengshu
+  role: bengbengshu_atk_spe_shazhiqiu_suishaboji_fangshoufanji
+  fields:
+    nature: Naughty
+    evs: *id029
+    skills:
+      - skill_shazhiqiu
+      - skill_suishaboji
+      - skill_fangshoufanji
+      - skill_yapo_jiansu
+      - skill_kuangshatupo
+    ability: mark_ability_tiaotiaoshu
+    emblem: null
+    inheritedSkill: null
+- id: preset_huokenuer_atk_spa_spe_huoshanzhili_rongyanchuanci_huoshanpenfa_yanzhizhua
+  format: arcadia.pet-preset
+  version: 1
+  name: 双刀高速 · 炎之爪
+  species: pet_huokenuer
+  role: huokenuer_atk_spa_spe_huoshanzhili_rongyanchuanci_huoshanpenfa
+  fields:
+    nature: Naive
+    evs: &id030
+      hp: 0
+      atk: 128
+      def: 0
+      spa: 128
+      spd: 0
+      spe: 252
+    skills:
+      - skill_huoshanzhili
+      - skill_rongyanchuanci
+      - skill_huoshanpenfa
+      - skill_yanzhizhua
+      - skill_huoshanbaoliequan
+    ability: mark_ability_yangyan
+    emblem: null
+    inheritedSkill: null
+- id: preset_huokenuer_atk_spa_spe_huoshanzhili_rongyanchuanci_huoshanpenfa_yanbao
+  format: arcadia.pet-preset
+  version: 1
+  name: 双刀高速 · 炎爆
+  species: pet_huokenuer
+  role: huokenuer_atk_spa_spe_huoshanzhili_rongyanchuanci_huoshanpenfa
+  fields:
+    nature: Naive
+    evs: *id030
+    skills:
+      - skill_huoshanzhili
+      - skill_rongyanchuanci
+      - skill_huoshanpenfa
+      - skill_yanbao
+      - skill_huoshanbaoliequan
+    ability: mark_ability_yangyan
+    emblem: null
+    inheritedSkill: null
+- id: preset_huokenuer_atk_spa_spe_huoshanzhili_rongyanchuanci_huoshanpenfa_yangyan
+  format: arcadia.pet-preset
+  version: 1
+  name: 双刀高速 · 阳炎
+  species: pet_huokenuer
+  role: huokenuer_atk_spa_spe_huoshanzhili_rongyanchuanci_huoshanpenfa
+  fields:
+    nature: Naive
+    evs: *id030
+    skills:
+      - skill_huoshanzhili
+      - skill_rongyanchuanci
+      - skill_huoshanpenfa
+      - skill_yangyan
+      - skill_huoshanbaoliequan
+    ability: mark_ability_yangyan
+    emblem: null
+    inheritedSkill: null
+- id: preset_baoxinzong_hp_spa_baimizhantang_meiweizongzi_wuguzawei_danhuangxianrouxian
+  format: arcadia.pet-preset
+  version: 1
+  name: 输出流
+  species: pet_baoxinzong
+  role: baoxinzong_hp_spa_baimizhantang_meiweizongzi_wuguzawei_danhuangxianrouxian
+  fields:
+    nature: Modest
+    evs:
+      hp: 252
+      atk: 0
+      def: 0
+      spa: 252
+      spd: 4
+      spe: 0
+    skills:
+      - skill_baimizhantang
+      - skill_meiweizongzi
+      - skill_wuguzawei
+      - skill_danhuangxianrouxian
+      - skill_huiweiwuqiong
+    ability: mark_ability_zongye
+    emblem: mark_emblem_meiwei
+    inheritedSkill: null
+- id: preset_baoxinzong_hp_def_spd_xiangqipubi_meiweizongzi_wuguzawei_baimizhantang
+  format: arcadia.pet-preset
+  version: 1
+  name: 盾流
+  species: pet_baoxinzong
+  role: baoxinzong_hp_def_spd_xiangqipubi_meiweizongzi_wuguzawei_baimizhantang
+  fields:
+    nature: Bold
+    evs:
+      hp: 252
+      atk: 0
+      def: 128
+      spa: 0
+      spd: 128
+      spe: 0
+    skills:
+      - skill_xiangqipubi
+      - skill_meiweizongzi
+      - skill_wuguzawei
+      - skill_baimizhantang
+      - skill_huiweiwuqiong
+    ability: mark_ability_zongye
+    emblem: mark_emblem_meiwei
+    inheritedSkill: null
+- id: preset_xiaoxiaokui_2_hp_def_spd_wulicao_xuruo_ducao_yuhe
+  format: arcadia.pet-preset
+  version: 1
+  name: 耐久物防特防 · 愈合
+  species: pet_xiaoxiaokui_2
+  role: xiaoxiaokui_2_hp_def_spd_wulicao_xuruo_ducao
+  fields:
+    nature: Calm
+    evs: &id031
+      hp: 252
+      atk: 0
+      def: 128
+      spa: 0
+      spd: 128
+      spe: 0
+    skills:
+      - skill_wulicao
+      - skill_xuruo
+      - skill_ducao
+      - skill_yuhe
+      - skill_qiyeduoming
+    ability: mark_ability_yangguang
+    emblem: null
+    inheritedSkill: null
+- id: preset_xiaoxiaokui_2_hp_def_spd_wulicao_xuruo_ducao_fangqing
+  format: arcadia.pet-preset
+  version: 1
+  name: 耐久物防特防 · 放晴
+  species: pet_xiaoxiaokui_2
+  role: xiaoxiaokui_2_hp_def_spd_wulicao_xuruo_ducao
+  fields:
+    nature: Calm
+    evs: *id031
+    skills:
+      - skill_wulicao
+      - skill_xuruo
+      - skill_ducao
+      - skill_fangqing
+      - skill_qiyeduoming
+    ability: mark_ability_yangguang
+    emblem: null
+    inheritedSkill: null
+- id: preset_xiaoxiaokui_2_hp_def_spd_ningjudongqi_wulicao_xuruo_ducao
+  format: arcadia.pet-preset
+  version: 1
+  name: 耐久物防特防
+  species: pet_xiaoxiaokui_2
+  role: xiaoxiaokui_2_hp_def_spd_ningjudongqi_wulicao_xuruo_ducao
+  fields:
+    nature: base:nature-30
+    evs:
+      hp: 252
+      atk: 0
+      def: 128
+      spa: 0
+      spd: 128
+      spe: 0
+    skills:
+      - skill_ningjudongqi
+      - skill_wulicao
+      - skill_xuruo
+      - skill_ducao
+      - skill_qiyeduoming
+    ability: mark_ability_yangguang
+    emblem: null
+    inheritedSkill: skill_ningjudongqi
+- id: preset_anmiya_spa_spe_ningju_kongqitianchong_luoxuanshuiqiang_ningjudongqi
+  format: arcadia.pet-preset
+  version: 1
+  name: 续航流
+  species: pet_anmiya
+  role: anmiya_spa_spe_ningju_kongqitianchong_luoxuanshuiqiang_ningjudongqi
+  fields:
+    nature: Modest
+    evs:
+      hp: 4
+      atk: 0
+      def: 0
+      spa: 252
+      spd: 0
+      spe: 252
+    skills:
+      - skill_ningju
+      - skill_kongqitianchong
+      - skill_luoxuanshuiqiang
+      - skill_ningjudongqi
+      - skill_yasuoningjupao
+    ability: mark_ability_kongqi
+    emblem: null
+    inheritedSkill: skill_ningjudongqi
+- id: preset_tuoniqiaoba_atk_spa_spe_jiaoliqianghua_wanliqianghua_chuixuezhiti_tiaoyuechongzhuang
+  format: arcadia.pet-preset
+  version: 1
+  name: 高速物攻特攻
+  species: pet_tuoniqiaoba
+  role: tuoniqiaoba_atk_spa_spe_jiaoliqianghua_wanliqianghua_chuixuezhiti_tiaoyuechongzhuang
+  fields:
+    nature: Naughty
+    evs:
+      hp: 0
+      atk: 128
+      def: 0
+      spa: 128
+      spd: 0
+      spe: 252
+    skills:
+      - skill_jiaoliqianghua
+      - skill_wanliqianghua
+      - skill_chuixuezhiti
+      - skill_tiaoyuechongzhuang
+      - skill_luoyingbinfenti
+    ability: mark_ability_qiaoba
+    emblem: mark_emblem_qiaoba
+    inheritedSkill: null
+- id: preset_ailisi_hp_atk_jijin_huanyu_lianyidun_guanchuanchongji
+  format: arcadia.pet-preset
+  version: 1
+  name: 物刀流
+  species: pet_ailisi
+  role: ailisi_hp_atk_jijin_huanyu_lianyidun_guanchuanchongji
+  fields:
+    nature: Adamant
+    evs:
+      hp: 252
+      atk: 252
+      def: 0
+      spa: 0
+      spd: 4
+      spe: 0
+    skills:
+      - skill_jijin
+      - skill_huanyu
+      - skill_lianyidun
+      - skill_guanchuanchongji
+      - skill_shenyuanzhendangbo
+    ability: mark_ability_hongqiu
+    emblem: null
+    inheritedSkill: null
+- id: preset_ailisi_spa_spe_gongshi_secainingju_lianyidun_shenlanjulang
+  format: arcadia.pet-preset
+  version: 1
+  name: 特攻高速
+  species: pet_ailisi
+  role: ailisi_spa_spe_gongshi_secainingju_lianyidun_shenlanjulang
+  fields:
+    nature: Timid
+    evs:
+      hp: 4
+      atk: 0
+      def: 0
+      spa: 252
+      spd: 0
+      spe: 252
+    skills:
+      - skill_gongshi
+      - skill_secainingju
+      - skill_lianyidun
+      - skill_shenlanjulang
+      - skill_shenyuanzhendangbo
+    ability: mark_ability_hongqiu
+    emblem: mark_emblem_lanqiu
+    inheritedSkill: null
+- id: preset_zhongjiadujiao_hp_atk_spe_chongqunexi_wuxianzhuiji_pojiaxuruo_miaozhun
+  format: arcadia.pet-preset
+  version: 1
+  name: 物攻耐久高速
+  species: pet_zhongjiadujiao
+  role: zhongjiadujiao_hp_atk_spe_chongqunexi_wuxianzhuiji_pojiaxuruo_miaozhun
+  fields:
+    nature: Lonely
+    evs:
+      hp: 128
+      atk: 252
+      def: 0
+      spa: 0
+      spd: 0
+      spe: 128
+    skills:
+      - skill_chongqunexi
+      - skill_wuxianzhuiji
+      - skill_pojiaxuruo
+      - skill_miaozhun
+      - skill_luoxuanchongjizuan
+    ability: mark_ability_dayandujiao
+    emblem: null
+    inheritedSkill: null
+- id: preset_zhongjiadujiao_hp_atk_spe_miaozhun_zhongjiachuanci_chongqunqianfu_xueyetunshi
+  format: arcadia.pet-preset
+  version: 1
+  name: 虫群流
+  species: pet_zhongjiadujiao
+  role: zhongjiadujiao_hp_atk_spe_miaozhun_zhongjiachuanci_chongqunqianfu_xueyetunshi
+  fields:
+    nature: Lonely
+    evs:
+      hp: 128
+      atk: 252
+      def: 0
+      spa: 0
+      spd: 0
+      spe: 128
+    skills:
+      - skill_miaozhun
+      - skill_zhongjiachuanci
+      - skill_chongqunqianfu
+      - skill_xueyetunshi
+      - skill_luoxuanchongjizuan
+    ability: mark_ability_dayandujiao
+    emblem: null
+    inheritedSkill: null
+- id: preset_bulutuo_atk_spe_tizhongbaozhang_zhifanghudun_tuidao_yinghuazhifang
+  format: arcadia.pet-preset
+  version: 1
+  name: 物攻高速
+  species: pet_bulutuo
+  role: bulutuo_atk_spe_tizhongbaozhang_zhifanghudun_tuidao_yinghuazhifang
+  fields:
+    nature: Adamant
+    evs:
+      hp: 4
+      atk: 252
+      def: 0
+      spa: 0
+      spd: 0
+      spe: 252
+    skills:
+      - skill_tizhongbaozhang
+      - skill_zhifanghudun
+      - skill_tuidao
+      - skill_yinghuazhifang
+      - skill_chaozhongliangongji
+    ability: mark_ability_zhongya
+    emblem: mark_emblem_zhongliang
+    inheritedSkill: null
+- id: preset_bulutuo_hp_atk_tizhongbaozhang_zhifanghudun_tuidao_yinghuazhifang
+  format: arcadia.pet-preset
+  version: 1
+  name: 耐久物攻
+  species: pet_bulutuo
+  role: bulutuo_hp_atk_tizhongbaozhang_zhifanghudun_tuidao_yinghuazhifang
+  fields:
+    nature: Brave
+    evs:
+      hp: 252
+      atk: 252
+      def: 0
+      spa: 0
+      spd: 4
+      spe: 0
+    skills:
+      - skill_tizhongbaozhang
+      - skill_zhifanghudun
+      - skill_tuidao
+      - skill_yinghuazhifang
+      - skill_chaozhongliangongji
+    ability: mark_ability_zhongya
+    emblem: mark_emblem_zhongliang
+    inheritedSkill: null
+- id: preset_huanyiyouming_atk_spe_mingyan_yinfuzhua_jinuyouming_xuanyizuan
+  format: arcadia.pet-preset
+  version: 1
+  name: 汲怒幽鸣 · 旋翼钻
+  species: pet_huanyiyouming
+  role: huanyiyouming_atk_spe_mingyan_yinfuzhua_jinuyouming
+  fields:
+    nature: Jolly
+    evs: &id032
+      hp: 4
+      atk: 252
+      def: 0
+      spa: 0
+      spd: 0
+      spe: 252
+    skills:
+      - skill_mingyan
+      - skill_yinfuzhua
+      - skill_jinuyouming
+      - skill_xuanyizuan
+      - skill_huanyinganyesha
+    ability: mark_ability_youhun
+    emblem: mark_emblem_youling
+    inheritedSkill: null
+- id: preset_huanyiyouming_atk_spe_mingyan_yinfuzhua_jinuyouming_youmingliansha
+  format: arcadia.pet-preset
+  version: 1
+  name: 汲怒幽鸣 · 幽冥连杀
+  species: pet_huanyiyouming
+  role: huanyiyouming_atk_spe_mingyan_yinfuzhua_jinuyouming
+  fields:
+    nature: Jolly
+    evs: *id032
+    skills:
+      - skill_mingyan
+      - skill_yinfuzhua
+      - skill_jinuyouming
+      - skill_youmingliansha
+      - skill_huanyinganyesha
+    ability: mark_ability_youhun
+    emblem: mark_emblem_youling
+    inheritedSkill: null
+- id: preset_huanyiyouming_atk_spe_mingyan_jinuyouming_xuanyizuan_huanyingshouge
+  format: arcadia.pet-preset
+  version: 1
+  name: 物攻高速
+  species: pet_huanyiyouming
+  role: huanyiyouming_atk_spe_mingyan_jinuyouming_xuanyizuan_huanyingshouge
+  fields:
+    nature: Jolly
+    evs:
+      hp: 4
+      atk: 252
+      def: 0
+      spa: 0
+      spd: 0
+      spe: 252
+    skills:
+      - skill_mingyan
+      - skill_jinuyouming
+      - skill_xuanyizuan
+      - skill_huanyingshouge
+      - skill_huanyinganyesha
+    ability: mark_ability_youhun
+    emblem: mark_emblem_youling
+    inheritedSkill: null
+- id: preset_baoshijie_hp_spa_shayinzhixi_guanweishanci_shayindexiezou_lieyangsha
+  format: arcadia.pet-preset
+  version: 1
+  name: 耐久特攻
+  species: pet_baoshijie
+  role: baoshijie_hp_spa_shayinzhixi_guanweishanci_shayindexiezou_lieyangsha
+  fields:
+    nature: Modest
+    evs:
+      hp: 252
+      atk: 0
+      def: 0
+      spa: 252
+      spd: 4
+      spe: 0
+    skills:
+      - skill_shayinzhixi
+      - skill_guanweishanci
+      - skill_shayindexiezou
+      - skill_lieyangsha
+      - skill_xingxiniweiliusha
+    ability: mark_ability_shabao
+    emblem: null
+    inheritedSkill: null
+- id: preset_kaiselin_hp_spa_jiare_jisuhuodan_yangyan_zhuorehuoyan
+  format: arcadia.pet-preset
+  version: 1
+  name: 天气流
+  species: pet_kaiselin
+  role: kaiselin_hp_spa_jiare_jisuhuodan_yangyan_zhuorehuoyan
+  fields:
+    nature: Modest
+    evs:
+      hp: 252
+      atk: 0
+      def: 0
+      spa: 252
+      spd: 4
+      spe: 0
+    skills:
+      - skill_jiare
+      - skill_jisuhuodan
+      - skill_yangyan
+      - skill_zhuorehuoyan
+      - skill_yehuoliaoyuan
+    ability: mark_ability_kaise
+    emblem: mark_emblem_kaise
+    inheritedSkill: null
+- id: preset_kaiselin_hp_spa_jiare_jisuhuodan_huoqiulianxi_huoyanpenshe
+  format: arcadia.pet-preset
+  version: 1
+  name: 耐久特攻
+  species: pet_kaiselin
+  role: kaiselin_hp_spa_jiare_jisuhuodan_huoqiulianxi_huoyanpenshe
+  fields:
+    nature: Modest
+    evs:
+      hp: 252
+      atk: 0
+      def: 0
+      spa: 252
+      spd: 4
+      spe: 0
+    skills:
+      - skill_jiare
+      - skill_jisuhuodan
+      - skill_huoqiulianxi
+      - skill_huoyanpenshe
+      - skill_yehuoliaoyuan
+    ability: mark_ability_kaise
+    emblem: mark_emblem_kaise
+    inheritedSkill: null
+- id: preset_sanyanshixie_hp_def_spd_jianren_yanbubaoyong_shixiduzhen_xienianzhi
+  format: arcadia.pet-preset
+  version: 1
+  name: 耐久物防特防
+  species: pet_sanyanshixie
+  role: sanyanshixie_hp_def_spd_jianren_yanbubaoyong_shixiduzhen_xienianzhi
+  fields:
+    nature: Bold
+    evs:
+      hp: 252
+      atk: 0
+      def: 128
+      spa: 0
+      spd: 128
+      spe: 0
+    skills:
+      - skill_jianren
+      - skill_yanbubaoyong
+      - skill_shixiduzhen
+      - skill_xienianzhi
+      - skill_sanyanjuguangbo
+    ability: mark_ability_shihua
+    emblem: null
+    inheritedSkill: null
+- id: preset_lifunajia_hp_atk_lengxue_hanbinglizhua_hanbingfanji_binglingjing
+  format: arcadia.pet-preset
+  version: 1
+  name: 耐久物攻
+  species: pet_lifunajia
+  role: lifunajia_hp_atk_lengxue_hanbinglizhua_hanbingfanji_binglingjing
+  fields:
+    nature: Brave
+    evs:
+      hp: 252
+      atk: 252
+      def: 0
+      spa: 0
+      spd: 4
+      spe: 0
+    skills:
+      - skill_lengxue
+      - skill_hanbinglizhua
+      - skill_hanbingfanji
+      - skill_binglingjing
+      - skill_qianshemeiyingzhao
+    ability: mark_ability_huanhua
+    emblem: null
+    inheritedSkill: null
+- id: preset_boguta_hp_atk_chaoqiangtisheng_ziwotisheng_chaoqianganwei_bogushuaiwei
+  format: arcadia.pet-preset
+  version: 1
+  name: 耐久物攻 · 卜古甩尾
+  species: pet_boguta
+  role: boguta_hp_atk_chaoqiangtisheng_ziwotisheng_chaoqianganwei
+  fields:
+    nature: Adamant
+    evs: &id033
+      hp: 252
+      atk: 252
+      def: 0
+      spa: 0
+      spd: 4
+      spe: 0
+    skills:
+      - skill_chaoqiangtisheng
+      - skill_ziwotisheng
+      - skill_chaoqianganwei
+      - skill_bogushuaiwei
+      - skill_bogutazhinu
+    ability: mark_ability_qixiang
+    emblem: mark_emblem_xuanxie
+    inheritedSkill: null
+- id: preset_boguta_hp_atk_chaoqiangtisheng_ziwotisheng_chaoqianganwei_chaoqiangtaocan
+  format: arcadia.pet-preset
+  version: 1
+  name: 耐久物攻 · 超强套餐
+  species: pet_boguta
+  role: boguta_hp_atk_chaoqiangtisheng_ziwotisheng_chaoqianganwei
+  fields:
+    nature: Adamant
+    evs: *id033
+    skills:
+      - skill_chaoqiangtisheng
+      - skill_ziwotisheng
+      - skill_chaoqianganwei
+      - skill_chaoqiangtaocan
+      - skill_bogutazhinu
+    ability: mark_ability_qixiang
+    emblem: mark_emblem_xuanxie
+    inheritedSkill: null
+- id: preset_niudun_hp_spa_manxinghuifu_jianren_guailijianita_yuecuoyueyong
+  format: arcadia.pet-preset
+  version: 1
+  name: 耐久特攻
+  species: pet_niudun
+  role: niudun_hp_spa_manxinghuifu_jianren_guailijianita_yuecuoyueyong
+  fields:
+    nature: Modest
+    evs:
+      hp: 252
+      atk: 0
+      def: 0
+      spa: 252
+      spd: 4
+      spe: 0
+    skills:
+      - skill_manxinghuifu
+      - skill_jianren
+      - skill_guailijianita
+      - skill_yuecuoyueyong
+      - skill_wanyouyinli
+    ability: mark_ability_shifu
+    emblem: null
+    inheritedSkill: null
+- id: preset_niudun_hp_def_spd_manxinghuifu_jianren_guailijianita_shuaitui
+  format: arcadia.pet-preset
+  version: 1
+  name: 耐久物防特防 · 衰退
+  species: pet_niudun
+  role: niudun_hp_def_spd_manxinghuifu_jianren_guailijianita
+  fields:
+    nature: Bold
+    evs: &id034
+      hp: 252
+      atk: 0
+      def: 128
+      spa: 0
+      spd: 128
+      spe: 0
+    skills:
+      - skill_manxinghuifu
+      - skill_jianren
+      - skill_guailijianita
+      - skill_shuaitui
+      - skill_wanyouyinli
+    ability: mark_ability_shifu
+    emblem: null
+    inheritedSkill: null
+- id: preset_niudun_hp_def_spd_manxinghuifu_jianren_guailijianita_zuli
+  format: arcadia.pet-preset
+  version: 1
+  name: 耐久物防特防 · 阻力
+  species: pet_niudun
+  role: niudun_hp_def_spd_manxinghuifu_jianren_guailijianita
+  fields:
+    nature: Bold
+    evs: *id034
+    skills:
+      - skill_manxinghuifu
+      - skill_jianren
+      - skill_guailijianita
+      - skill_zuli
+      - skill_wanyouyinli
+    ability: mark_ability_shifu
+    emblem: null
+    inheritedSkill: null
+- id: preset_atonggang_atk_spa_ganghuatuji_chenmentuji_teshufanshe_feidanlianshe
+  format: arcadia.pet-preset
+  version: 1
+  name: 增怒反伤流
+  species: pet_atonggang
+  role: atonggang_atk_spa_ganghuatuji_chenmentuji_teshufanshe_feidanlianshe
+  fields:
+    nature: Brave
+    evs:
+      hp: 4
+      atk: 252
+      def: 0
+      spa: 252
+      spd: 0
+      spe: 0
+    skills:
+      - skill_ganghuatuji
+      - skill_chenmentuji
+      - skill_teshufanshe
+      - skill_feidanlianshe
+      - skill_atonggangtiepao
+    ability: mark_ability_atongtie
+    emblem: mark_emblem_atongtie
+    inheritedSkill: null
+- id: preset_kasiqi_hp_spa_shejing_binglengduya_qianghuaduye_jihanyaxi
+  format: arcadia.pet-preset
+  version: 1
+  name: 耐久特攻 · 极寒牙袭
+  species: pet_kasiqi
+  role: kasiqi_hp_spa_shejing_binglengduya_qianghuaduye
+  fields:
+    nature: Modest
+    evs: &id035
+      hp: 252
+      atk: 0
+      def: 0
+      spa: 252
+      spd: 4
+      spe: 0
+    skills:
+      - skill_shejing
+      - skill_binglengduya
+      - skill_qianghuaduye
+      - skill_jihanyaxi
+      - skill_baishehanbingya
+    ability: mark_ability_duya
+    emblem: null
+    inheritedSkill: null
+- id: preset_kasiqi_hp_spa_shejing_binglengduya_qianghuaduye_chanraozhongji
+  format: arcadia.pet-preset
+  version: 1
+  name: 耐久特攻 · 缠绕重击
+  species: pet_kasiqi
+  role: kasiqi_hp_spa_shejing_binglengduya_qianghuaduye
+  fields:
+    nature: Modest
+    evs: *id035
+    skills:
+      - skill_shejing
+      - skill_binglengduya
+      - skill_qianghuaduye
+      - skill_chanraozhongji
+      - skill_baishehanbingya
+    ability: mark_ability_duya
+    emblem: null
+    inheritedSkill: null
+- id: preset_kasiqi_hp_spa_shejing_binglengduya_qianghuaduye_bainiantuibian
+  format: arcadia.pet-preset
+  version: 1
+  name: 耐久特攻 · 百年蜕变
+  species: pet_kasiqi
+  role: kasiqi_hp_spa_shejing_binglengduya_qianghuaduye
+  fields:
+    nature: Modest
+    evs: *id035
+    skills:
+      - skill_shejing
+      - skill_binglengduya
+      - skill_qianghuaduye
+      - skill_bainiantuibian
+      - skill_baishehanbingya
+    ability: mark_ability_duya
+    emblem: null
+    inheritedSkill: null
+- id: preset_yingfeinidi_hp_atk_spa_zhuilongsuo_huanlongzhidun_huanlongderongyao_huanlongdeliren
+  format: arcadia.pet-preset
+  version: 1
+  name: 耐久物攻特攻
+  species: pet_yingfeinidi
+  role: yingfeinidi_hp_atk_spa_zhuilongsuo_huanlongzhidun_huanlongderongyao_huanlongdeliren
+  fields:
+    nature: Brave
+    evs:
+      hp: 252
+      atk: 128
+      def: 0
+      spa: 128
+      spd: 0
+      spe: 0
+    skills:
+      - skill_zhuilongsuo
+      - skill_huanlongzhidun
+      - skill_huanlongderongyao
+      - skill_huanlongdeliren
+      - skill_huanlongxuanmingbo
+    ability: mark_ability_fuchou
+    emblem: mark_emblem_yineng
+    inheritedSkill: null
+- id: preset_yingfeinidi_hp_spd_zhuilongsuo_huanlongzhidun_huanlongderongyao_huanlongdeliren
+  format: arcadia.pet-preset
+  version: 1
+  name: 耐久特防
+  species: pet_yingfeinidi
+  role: yingfeinidi_hp_spd_zhuilongsuo_huanlongzhidun_huanlongderongyao_huanlongdeliren
+  fields:
+    nature: Calm
+    evs:
+      hp: 252
+      atk: 0
+      def: 4
+      spa: 0
+      spd: 252
+      spe: 0
+    skills:
+      - skill_zhuilongsuo
+      - skill_huanlongzhidun
+      - skill_huanlongderongyao
+      - skill_huanlongdeliren
+      - skill_huanlongxuanmingbo
+    ability: mark_ability_fuchou
+    emblem: mark_emblem_yineng
+    inheritedSkill: null
+- id: preset_gulumu_hp_def_spa_spe_reqi_qingtanghuoguo_zhuoretanhuo_lajiaojiang
+  format: arcadia.pet-preset
+  version: 1
+  name: 均衡耐久
+  species: pet_gulumu
+  role: gulumu_hp_def_spa_spe_reqi_qingtanghuoguo_zhuoretanhuo_lajiaojiang
+  fields:
+    nature: Bold
+    evs:
+      hp: 128
+      atk: 0
+      def: 128
+      spa: 128
+      spd: 0
+      spe: 124
+    skills:
+      - skill_reqi
+      - skill_qingtanghuoguo
+      - skill_zhuoretanhuo
+      - skill_lajiaojiang
+      - skill_malafengbao
+    ability: mark_ability_mala
+    emblem: null
+    inheritedSkill: null
+- id: preset_xiongwulang_hp_atk_xiongdeliliang_tianyuanguiyi_xiongdouquan_yuanqipofang
+  format: arcadia.pet-preset
+  version: 1
+  name: 物刀流 · 元气破防
+  species: pet_xiongwulang
+  role: xiongwulang_hp_atk_xiongdeliliang_tianyuanguiyi_xiongdouquan
+  fields:
+    nature: Adamant
+    evs: &id036
+      hp: 252
+      atk: 252
+      def: 0
+      spa: 0
+      spd: 4
+      spe: 0
+    skills:
+      - skill_xiongdeliliang
+      - skill_tianyuanguiyi
+      - skill_xiongdouquan
+      - skill_yuanqipofang
+      - skill_xiongwulangdoushu
+    ability: mark_ability_yuanqi
+    emblem: mark_emblem_dantian
+    inheritedSkill: null
+- id: preset_xiongwulang_hp_atk_xiongdeliliang_tianyuanguiyi_xiongdouquan_yuanqipaoxiao
+  format: arcadia.pet-preset
+  version: 1
+  name: 物刀流 · 元气咆哮
+  species: pet_xiongwulang
+  role: xiongwulang_hp_atk_xiongdeliliang_tianyuanguiyi_xiongdouquan
+  fields:
+    nature: Adamant
+    evs: *id036
+    skills:
+      - skill_xiongdeliliang
+      - skill_tianyuanguiyi
+      - skill_xiongdouquan
+      - skill_yuanqipaoxiao
+      - skill_xiongwulangdoushu
+    ability: mark_ability_yuanqi
+    emblem: mark_emblem_dantian
+    inheritedSkill: null
+- id: preset_xiongwulang_hp_spa_xiongdefennu_yuanqipofang_yuanqixueruo_yuanqipaoxiao
+  format: arcadia.pet-preset
+  version: 1
+  name: 特刀流
+  species: pet_xiongwulang
+  role: xiongwulang_hp_spa_xiongdefennu_yuanqipofang_yuanqixueruo_yuanqipaoxiao
+  fields:
+    nature: Modest
+    evs:
+      hp: 252
+      atk: 0
+      def: 0
+      spa: 252
+      spd: 4
+      spe: 0
+    skills:
+      - skill_xiongdefennu
+      - skill_yuanqipofang
+      - skill_yuanqixueruo
+      - skill_yuanqipaoxiao
+      - skill_xiongwulangdoushu
+    ability: mark_ability_yuanqi
+    emblem: mark_emblem_dantian
+    inheritedSkill: null
+- id: preset_shenbimaliang_hp_atk_spa_spe_tuyataocan_jixiantuya_ranliaofushi_tuyalaolong
+  format: arcadia.pet-preset
+  version: 1
+  name: 高速双刀
+  species: pet_shenbimaliang
+  role: shenbimaliang_hp_atk_spa_spe_tuyataocan_jixiantuya_ranliaofushi_tuyalaolong
+  fields:
+    nature: Mild
+    evs:
+      hp: 128
+      atk: 128
+      def: 0
+      spa: 124
+      spd: 0
+      spe: 128
+    skills:
+      - skill_tuyataocan
+      - skill_jixiantuya
+      - skill_ranliaofushi
+      - skill_tuyalaolong
+      - skill_dazhanhongtu
+    ability: mark_ability_tuya
+    emblem: mark_emblem_chuangyi
+    inheritedSkill: null
+- id: preset_weilangpu_hp_def_spd_xuezhifeiteng_hanguang_hanbingzhenji_bingxuefanteng
+  format: arcadia.pet-preset
+  version: 1
+  name: 盾流
+  species: pet_weilangpu
+  role: weilangpu_hp_def_spd_xuezhifeiteng_hanguang_hanbingzhenji_bingxuefanteng
+  fields:
+    nature: Impish
+    evs:
+      hp: 240
+      atk: 12
+      def: 128
+      spa: 0
+      spd: 128
+      spe: 0
+    skills:
+      - skill_xuezhifeiteng
+      - skill_hanguang
+      - skill_hanbingzhenji
+      - skill_bingxuefanteng
+      - skill_xuerenpaoxiao
+    ability: mark_ability_langpu
+    emblem: mark_emblem_langpu
+    inheritedSkill: null
+- id: preset_lubohali_hp_spa_shafenshen_shapudazang_shapuqiangzang_shazhikaijia
+  format: arcadia.pet-preset
+  version: 1
+  name: 耐久特攻 · 砂之铠甲
+  species: pet_lubohali
+  role: lubohali_hp_spa_shafenshen_shapudazang_shapuqiangzang
+  fields:
+    nature: Modest
+    evs: &id037
+      hp: 252
+      atk: 0
+      def: 0
+      spa: 252
+      spd: 4
+      spe: 0
+    skills:
+      - skill_shafenshen
+      - skill_shapudazang
+      - skill_shapuqiangzang
+      - skill_shazhikaijia
+      - skill_fenshenshaluanzang
+    ability: mark_ability_lulu
+    emblem: mark_emblem_lulu
+    inheritedSkill: null
+- id: preset_lubohali_hp_spa_shafenshen_shapudazang_shapuqiangzang_shafulao
+  format: arcadia.pet-preset
+  version: 1
+  name: 耐久特攻 · 砂缚牢
+  species: pet_lubohali
+  role: lubohali_hp_spa_shafenshen_shapudazang_shapuqiangzang
+  fields:
+    nature: Modest
+    evs: *id037
+    skills:
+      - skill_shafenshen
+      - skill_shapudazang
+      - skill_shapuqiangzang
+      - skill_shafulao
+      - skill_fenshenshaluanzang
+    ability: mark_ability_lulu
+    emblem: mark_emblem_lulu
+    inheritedSkill: null
+- id: preset_heyimi_hp_atk_spa_chouda_jiangwufang_beiheyimi_ningjudongqi_kusechouda
+  format: arcadia.pet-preset
+  version: 1
+  name: 耐久物攻特攻
+  species: pet_heyimi
+  role: heyimi_hp_atk_spa_chouda_jiangwufang_beiheyimi_ningjudongqi_kusechouda
+  fields:
+    nature: base:nature-26
+    evs:
+      hp: 252
+      atk: 128
+      def: 0
+      spa: 128
+      spd: 0
+      spe: 0
+    skills:
+      - skill_chouda_jiangwufang
+      - skill_beiheyimi
+      - skill_ningjudongqi
+      - skill_kusechouda
+      - skill_chaogansangshibo
+    ability: mark_ability_ganjue
+    emblem: null
+    inheritedSkill: skill_ningjudongqi

@@ -118,7 +118,7 @@
     - skill_id: skill_dankechongji
       level: 18
       hidden: false
-    - skill_id: skill_shuairuo
+    - skill_id: skill_jianren
       level: 23
       hidden: false
     - skill_id: skill_shazhisuike
@@ -167,7 +167,7 @@
     - skill_id: skill_dankechongji
       level: 18
       hidden: false
-    - skill_id: skill_shuairuo
+    - skill_id: skill_jianren
       level: 23
       hidden: false
     - skill_id: skill_shazhisuike

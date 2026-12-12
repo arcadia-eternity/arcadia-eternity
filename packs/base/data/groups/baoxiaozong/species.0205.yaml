@@ -1,0 +1,118 @@
+# yaml-language-server: $schema=../../../../../packages/schema/schema/species.schema.json
+- id: pet_baoxiaozong
+  num: 406
+  element: Grass
+  baseStats:
+    hp: 92
+    atk: 117
+    def: 122
+    spa: 124
+    spd: 120
+    spe: 108
+  genderRatio:
+    - 5
+    - 5
+  heightRange:
+    - 12
+    - 16
+  weightRange:
+    - 20
+    - 23
+  learnable_skills:
+    - skill_id: skill_chongzhuang
+      level: 1
+      hidden: false
+    - skill_id: skill_zhongji
+      level: 5
+      hidden: false
+    - skill_id: skill_shuizhu
+      level: 10
+      hidden: false
+    - skill_id: skill_meiweizongzi
+      level: 14
+      hidden: false
+    - skill_id: skill_zongyechanrao
+      level: 19
+      hidden: false
+    - skill_id: skill_chixialiuxiang
+      level: 24
+      hidden: false
+  ability:
+    - mark_ability_zongye
+  emblem:
+    - mark_emblem_meiwei
+- id: pet_baoxinzong
+  num: 407
+  element: Grass
+  baseStats:
+    hp: 182
+    atk: 162
+    def: 172
+    spa: 174
+    spd: 165
+    spe: 153
+  genderRatio:
+    - 5
+    - 5
+  heightRange:
+    - 55
+    - 60
+  weightRange:
+    - 55
+    - 61
+  learnable_skills:
+    - skill_id: skill_chongzhuang
+      level: 1
+      hidden: false
+    - skill_id: skill_zhongji
+      level: 5
+      hidden: false
+    - skill_id: skill_shuizhu
+      level: 10
+      hidden: false
+    - skill_id: skill_meiweizongzi
+      level: 14
+      hidden: false
+    - skill_id: skill_zongyechanrao
+      level: 19
+      hidden: false
+    - skill_id: skill_chixialiuxiang
+      level: 24
+      hidden: false
+    - skill_id: skill_zongyeliandao
+      level: 29
+      hidden: false
+    - skill_id: skill_baimizhantang
+      level: 34
+      hidden: false
+    - skill_id: skill_zongyebaoguo
+      level: 39
+      hidden: false
+    - skill_id: skill_xianrouxian
+      level: 44
+      hidden: false
+    - skill_id: skill_wuguzawei
+      level: 49
+      hidden: false
+    - skill_id: skill_huotuixian
+      level: 54
+      hidden: false
+    - skill_id: skill_huiweiwuqiong
+      level: 60
+      hidden: false
+    - skill_id: skill_xiangqipubi
+      level: 60
+      hidden: true
+    - skill_id: skill_danhuangxianrouxian
+      level: 60
+      hidden: true
+    - skill_id: skill_quzhicongsu
+      level: 60
+      hidden: true
+    - skill_id: skill_zhizong
+      level: 60
+      hidden: true
+  ability:
+    - mark_ability_zongye
+  emblem:
+    - mark_emblem_meiwei

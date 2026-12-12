@@ -75,6 +75,9 @@
               },
               {
                 "preset": "preset_guangyite_def_hp_tisu_jinghuazhiguang_guanghuiluanwu_guangzhilingyu"
+              },
+              {
+                "preset": "preset_guangyite_atk_spe_tisu_shanguangqie_baiguangqie_juguang"
               }
             ]
           },
@@ -104,6 +107,12 @@
               },
               {
                 "preset": "preset_kateluo_atk_hp_zhanyigaozhang_yingzhidouqi_wuzhezhixin_gongshoujianbei"
+              },
+              {
+                "preset": "preset_kateluo_atk_hp_zhanyigaozhang_yingzhidouqi_wuzhezhixin_kongyazhan_shensu"
+              },
+              {
+                "preset": "preset_kateluo_atk_hp_zhanyigaozhang_yingzhidouqi_wuzhezhixin_gongshoujianbei_shensu"
               }
             ]
           },
@@ -114,6 +123,9 @@
             "presets": [
               {
                 "preset": "preset_kaluote_spa_spe_zhanyigaoang_shanguangboji_baiyapo_juguangzhan"
+              },
+              {
+                "preset": "preset_kaluote_spa_spe_shanguangboji_renzhezhixin_zhanyigaoang_baiyapo"
               }
             ]
           },
@@ -176,6 +188,12 @@
             "presets": [
               {
                 "preset": "preset_teluyi_spa_hp_zhagen_huifu_1_8_shengsenlincifu_senlinjindi_lvhui"
+              },
+              {
+                "preset": "preset_teluyi_atk_spe_shengsenlincifu_senzhinu_zhagen_huifu_1_8_chanrao"
+              },
+              {
+                "preset": "preset_teluyi_atk_spe_shengsenlincifu_senzhinu_zhagen_huifu_1_8_senyuanzhili"
               }
             ]
           },
@@ -186,6 +204,12 @@
             "presets": [
               {
                 "preset": "preset_qingfeng_spd_hp_qunfengjijie_judufengzhen_fengwenzhike_qingchaoerchu"
+              },
+              {
+                "preset": "preset_qingfeng_hp_def_qunfengjijie_judufengzhen_fengwenzhike_qingchaoerchu"
+              },
+              {
+                "preset": "preset_qingfeng_spa_spe_qunfengjijie_judufengzhen_fengwenzhike_qingchaoerchu"
               }
             ]
           },
@@ -238,6 +262,15 @@
               },
               {
                 "preset": "preset_laaoye_spa_hp_zhiyu_jinghuazhiye_xueruo_feiyesushe"
+              },
+              {
+                "preset": "preset_laaoye_hp_def_spd_zhiyu_jinghuazhiye_xueruo_zhongzinengliang"
+              },
+              {
+                "preset": "preset_laaoye_hp_def_spd_zhiyu_jinghuazhiye_xueruo_ganrao"
+              },
+              {
+                "preset": "preset_laaoye_hp_def_spd_zhiyu_jinghuazhiye_xueruo_jishengzhongzi"
               }
             ]
           },
@@ -264,6 +297,30 @@
               },
               {
                 "preset": "preset_dankejji_spa_spe_shuairuo_mizhenlianshe_shazhidanke_shachendanke"
+              },
+              {
+                "preset": "preset_dankejji_spa_spe_shuairuo_jianren_shazhidanke_shachendanke"
+              },
+              {
+                "preset": "preset_dankejji_hp_def_spd_shuairuo_ningjudongqi_shazhidanke_jianren"
+              },
+              {
+                "preset": "preset_dankejji_atk_spd_shuairuo_ningjudongqi_jianren_shazhijiao"
+              },
+              {
+                "preset": "preset_dankejji_atk_spd_shuairuo_ningjudongqi_jianren_shalianjiao"
+              },
+              {
+                "preset": "preset_dankejji_hp_atk_spd_shuairuo_ningjudongqi_jianren_shazhidanke"
+              },
+              {
+                "preset": "preset_dankejji_hp_atk_spd_shuairuo_ningjudongqi_jianren_shazhijiao"
+              },
+              {
+                "preset": "preset_dankejji_hp_atk_shuairuo_dongqiguanchuan_jianren_shazhidanke"
+              },
+              {
+                "preset": "preset_dankejji_hp_atk_shuairuo_dongqiguanchuan_jianren_shazhijiao"
               }
             ]
           },
@@ -335,6 +392,18 @@
               },
               {
                 "preset": "preset_liyuwang_spa_hp_shuibo_ruyudeshui_kuangbaoxuanwo_qianghuayuwei"
+              },
+              {
+                "preset": "preset_liyuwang_spa_hp_shuibo_ruyudeshui_kuangbaoxuanwo_qianghuayuwei_shuipaochongji"
+              },
+              {
+                "preset": "preset_liyuwang_hp_spa_shuibo_qianghuayuwei_yuyuelongmen_zhiyuzhiquan_yutianbimingzhong"
+              },
+              {
+                "preset": "preset_liyuwang_hp_spa_shuibo_qianghuayuwei_yuyuelongmen_shuipaochongji"
+              },
+              {
+                "preset": "preset_liyuwang_hp_spa_shuibo_qianghuayuwei_yuyuelongmen_jushuidun"
               }
             ]
           },
@@ -368,6 +437,9 @@
             "presets": [
               {
                 "preset": "preset_aisaka_spa_spe_xuanguang_caixiazhixin_xuanguangqidian_xuancaishexian"
+              },
+              {
+                "preset": "preset_aisaka_atk_spe_xiangyunzhishu_caixiazhixin_xuancaishexian_fuchongzhuangji"
               }
             ]
           },
@@ -414,6 +486,9 @@
               },
               {
                 "preset": "preset_lvwenhetong_atk_hp_qiuyu_jiangshui_liejiu_hetongjiaoli"
+              },
+              {
+                "preset": "preset_lvwenhetong_hp_atk_qiuyu_yuyi_hetongpaopaoquan_zhaohuanhongshui"
               }
             ]
           },
@@ -455,6 +530,12 @@
               },
               {
                 "preset": "preset_shuiyuansu_def_hp_huanyu_yuansujiasu_julang_shuiyuandun"
+              },
+              {
+                "preset": "preset_shuiyuansu_spa_spe_bushui_huanyu_julang_shuiliupenshe_shuijianpao"
+              },
+              {
+                "preset": "preset_shuiyuansu_spa_hp_huanyu_yuansujiasu_julang_bushui_shuijianpao"
               }
             ]
           },
@@ -529,6 +610,12 @@
               },
               {
                 "preset": "preset_lanhujing_spd_hp_jianqiang_sisui_yongbuyanbai_talangchongji"
+              },
+              {
+                "preset": "preset_lanhujing_atk_spe_fengli_sisui_yongbuyanbai_talangchongji"
+              },
+              {
+                "preset": "preset_lanhujing_atk_spe_fengli_sisui_yongbuyanbai_fengkuanglianchong"
               }
             ]
           },
@@ -653,6 +740,12 @@
               },
               {
                 "preset": "preset_zhanyite_atk_hp_zhandoudaren_douzhanzhihun_zhanzhilingyu_kuangzhan"
+              },
+              {
+                "preset": "preset_zhanyite_hp_def_spd_juezhanzhidi_zhandouzhiqi_douzhanzhihun_zhandoudaren"
+              },
+              {
+                "preset": "preset_zhanyite_hp_def_spd_juezhanzhidi_zhandouzhiqi_douzhanzhihun_yitelingyu"
               }
             ]
           },
@@ -685,6 +778,18 @@
               },
               {
                 "preset": "preset_ailixisi_atk_spe_guangzhili_guangzhiquan_shenguangliechong_shentongchuanda"
+              },
+              {
+                "preset": "preset_ailixisi_atk_spa_guangzhili_guangzhiquan_shenguangyuandan_guangwushentong"
+              },
+              {
+                "preset": "preset_ailixisi_atk_spa_guangzhili_guangzhiquan_shenguangyuandan_guangwulingtong"
+              },
+              {
+                "preset": "preset_ailixisi_atk_spa_guangzhili_guangzhiquan_shenguangliechong_guangwushentong"
+              },
+              {
+                "preset": "preset_ailixisi_atk_spa_guangzhili_guangzhiquan_shenguangliechong_guangwulingtong"
               }
             ]
           },
@@ -701,6 +806,15 @@
               },
               {
                 "preset": "preset_shajita_spa_spe_shaduzhixue_qianglijuanjin_dengmu_mizhenlianshe"
+              },
+              {
+                "preset": "preset_shajita_spd_hp_shaduzhixue_shaduzhihong_shaduchuanci_dengmu_rouruan"
+              },
+              {
+                "preset": "preset_shajita_hp_def_spd_shaduzhihong_rouruan_ningjudongqi_dengmu"
+              },
+              {
+                "preset": "preset_shajita_hp_def_spd_shaduzhihong_rouruan_ningjudongqi_shaduzhixue"
               }
             ]
           },
@@ -724,6 +838,9 @@
             "presets": [
               {
                 "preset": "preset_heben_atk_spe_mingwangqianghua_baiyuchengjie_yinengkongjian_xiangweizhuanyi"
+              },
+              {
+                "preset": "preset_heben_atk_spe_mingwangqianghua_baiyuchengjie_yinengkongjian_xiangweizhuanyi_baiyutuci"
               }
             ]
           },
@@ -782,6 +899,12 @@
               },
               {
                 "preset": "preset_taimuer_spa_hp_shijianfaze_shiguanghudun_shijianjiasu_shiguanghongliu"
+              },
+              {
+                "preset": "preset_taimuer_spa_spe_shijianfaze_shiguanghudun_shiguangdaoliu_shijianzhadan"
+              },
+              {
+                "preset": "preset_taimuer_spa_spe_shijianfaze_shiguanghudun_shiguangdaoliu_shiguanghongliu"
               }
             ]
           },
@@ -795,6 +918,12 @@
               },
               {
                 "preset": "preset_gujialuosi_spa_spe_yidugongdu_suxiaoduyao_juduyeti_duzhenrugu"
+              },
+              {
+                "preset": "preset_gujialuosi_hp_def_spd_fengkuanghuida_yidugongdu_juduyeti_shuaitui"
+              },
+              {
+                "preset": "preset_gujialuosi_hp_def_spd_fengkuanghuida_yidugongdu_juduyeti_tuihuaye"
               }
             ]
           },
@@ -805,6 +934,12 @@
             "presets": [
               {
                 "preset": "preset_qiuji_hp_atk_jiagu_daocijiaqiao_jiancichongzhuang_jiancijiaqiao"
+              },
+              {
+                "preset": "preset_qiuji_hp_atk_jiagu_daocijiaqiao_jiancichongzhuang_shazhili"
+              },
+              {
+                "preset": "preset_qiuji_hp_def_spa_jiagu_daocijiaqiao_jiancijiaqiao_jiancibaofa"
               }
             ]
           },
@@ -850,6 +985,9 @@
               },
               {
                 "preset": "preset_fulalunsi_atk_hp_tiemuhuichun_duzhijieji_qicaihuazhi_zhiyucao"
+              },
+              {
+                "preset": "preset_fulalunsi_hp_def_spd_tiemuhuichun_zhiyucao_qicaihuazhi_duzhijieji"
               }
             ]
           },
@@ -886,6 +1024,9 @@
             "presets": [
               {
                 "preset": "preset_yiluxin_atk_spe_jianding_huanxiangshijie_huaxue_huawu"
+              },
+              {
+                "preset": "preset_yiluxin_atk_spa_spe_jianding_huanxiangshijie_huanxiangzhiying_huawu"
               }
             ]
           },
@@ -912,6 +1053,9 @@
               },
               {
                 "preset": "preset_hanbinggui_atk_hp_dongqiqianghua_dongqiguanchuan_ningjudongqi_shazhijiao"
+              },
+              {
+                "preset": "preset_hanbinggui_hp_def_spd_ningjudongqi_dengmu_dongqisilie_dongqishenjie"
               }
             ]
           },
@@ -961,6 +1105,9 @@
               },
               {
                 "preset": "preset_yuemiya_spa_hp_guangqi_jiguangshanying_yueseyinji_niguang"
+              },
+              {
+                "preset": "preset_yuemiya_spa_spe_guangqi_yinjiguangbo_shunguangyaoban_guangyingmoshu"
               }
             ]
           },
@@ -1059,6 +1206,15 @@
             "presets": [
               {
                 "preset": "preset_huokenuer_spa_spe_jiare_yanzhizhua_yangyan_huoshanpenfa"
+              },
+              {
+                "preset": "preset_huokenuer_atk_spa_spe_huoshanzhili_rongyanchuanci_huoshanpenfa_yanzhizhua"
+              },
+              {
+                "preset": "preset_huokenuer_atk_spa_spe_huoshanzhili_rongyanchuanci_huoshanpenfa_yanbao"
+              },
+              {
+                "preset": "preset_huokenuer_atk_spa_spe_huoshanzhili_rongyanchuanci_huoshanpenfa_yangyan"
               }
             ]
           },
@@ -1082,6 +1238,9 @@
               },
               {
                 "preset": "preset_anmiya_spa_spe_ningju_zhixi_luoxuanshuiqiang_miaozhun"
+              },
+              {
+                "preset": "preset_anmiya_spa_spe_ningju_kongqitianchong_luoxuanshuiqiang_ningjudongqi"
               }
             ]
           },
@@ -1142,6 +1301,9 @@
             "presets": [
               {
                 "preset": "preset_tuoniqiaoba_spa_hp_jiaoliqianghua_wanliqianghua_hongbo_chuixuezhiti"
+              },
+              {
+                "preset": "preset_tuoniqiaoba_atk_spa_spe_jiaoliqianghua_wanliqianghua_chuixuezhiti_tiaoyuechongzhuang"
               }
             ]
           },
@@ -1181,6 +1343,12 @@
             "presets": [
               {
                 "preset": "preset_bulutuo_def_hp_tizhongbaozhang_zhifanghudun_tuidao_yinghuazhifang"
+              },
+              {
+                "preset": "preset_bulutuo_atk_spe_tizhongbaozhang_zhifanghudun_tuidao_yinghuazhifang"
+              },
+              {
+                "preset": "preset_bulutuo_hp_atk_tizhongbaozhang_zhifanghudun_tuidao_yinghuazhifang"
               }
             ]
           },
@@ -1194,6 +1362,15 @@
               },
               {
                 "preset": "preset_huanyiyouming_atk_spe_mingyan_yinfuzhua_xuanyizuan_jixuesiyao"
+              },
+              {
+                "preset": "preset_huanyiyouming_atk_spe_mingyan_yinfuzhua_jinuyouming_xuanyizuan"
+              },
+              {
+                "preset": "preset_huanyiyouming_atk_spe_mingyan_yinfuzhua_jinuyouming_youmingliansha"
+              },
+              {
+                "preset": "preset_huanyiyouming_atk_spe_mingyan_jinuyouming_xuanyizuan_huanyingshouge"
               }
             ]
           },
@@ -1317,6 +1494,9 @@
             "presets": [
               {
                 "preset": "preset_atonggang_spa_hp_zhandouchengxu_chaopinyunzhuan_zhuizongbaodan_yuanshizhadan"
+              },
+              {
+                "preset": "preset_atonggang_atk_spa_ganghuatuji_chenmentuji_teshufanshe_feidanlianshe"
               }
             ]
           },
@@ -1396,6 +1576,9 @@
             "presets": [
               {
                 "preset": "preset_gulumu_spa_hp_reqi_qingtanghuoguo_zhuoretanhuo_lajiaojiang"
+              },
+              {
+                "preset": "preset_gulumu_hp_def_spa_spe_reqi_qingtanghuoguo_zhuoretanhuo_lajiaojiang"
               }
             ]
           },
@@ -1455,6 +1638,9 @@
             "presets": [
               {
                 "preset": "preset_weilangpu_atk_hp_guaili_hanguang_bingxuefanteng_hanbingzhenji"
+              },
+              {
+                "preset": "preset_weilangpu_hp_def_spd_xuezhifeiteng_hanguang_hanbingzhenji_bingxuefanteng"
               }
             ]
           },
@@ -1520,6 +1706,586 @@
               },
               {
                 "preset": "preset_heyimi_spa_spe_chouda_jiangwufang_beiheyimi_mizhenlianshe_kusechouda"
+              },
+              {
+                "preset": "preset_heyimi_hp_atk_spa_chouda_jiangwufang_beiheyimi_ningjudongqi_kusechouda"
+              }
+            ]
+          },
+          {
+            "species": "pet_salanguer",
+            "name": "萨兰古尔",
+            "level": 100,
+            "presets": [
+              {
+                "preset": "preset_salanguer_hp_atk_gangduoyizhi_yutuyishi_yutubaibashi_yutubashi"
+              },
+              {
+                "preset": "preset_salanguer_hp_atk_gangduoyizhi_yutuyishi_yutubaibashi_yutushiliushi"
+              }
+            ]
+          },
+          {
+            "species": "pet_lilumu",
+            "name": "利路姆",
+            "level": 100,
+            "presets": [
+              {
+                "preset": "preset_lilumu_hp_def_chanrao_jiyu_kuwei_zhagen"
+              },
+              {
+                "preset": "preset_lilumu_hp_spa_fanmao_jiyu_kuwei_zhagen"
+              }
+            ]
+          },
+          {
+            "species": "pet_shuiyite",
+            "name": "水伊特",
+            "level": 100,
+            "presets": [
+              {
+                "preset": "preset_shuiyite_spa_spe_jiliuqianghua_shuimaibo_tianshuiyimai_botaoxiongyong"
+              },
+              {
+                "preset": "preset_shuiyite_hp_spa_jiliuqianghua_shuimaibo_tianshuiyimai_tisu"
+              }
+            ]
+          },
+          {
+            "species": "pet_mashaladi",
+            "name": "玛莎拉蒂",
+            "level": 100,
+            "presets": [
+              {
+                "preset": "preset_mashaladi_hp_spd_zhiyuzhiquan_longzhicangqiong_meilongzhuiji_shuilongdenutao"
+              }
+            ]
+          },
+          {
+            "species": "pet_bomutu",
+            "name": "薄暮兔",
+            "level": 100,
+            "presets": [
+              {
+                "preset": "preset_bomutu_hp_spe_fennu_qiangwugong_yingtang_shunxiwanbian_yidaoliangduan"
+              },
+              {
+                "preset": "preset_bomutu_hp_spe_fennu_qiangwugong_yingtang_shunxiwanbian_anzhiguhuo"
+              }
+            ]
+          },
+          {
+            "species": "pet_chongyite",
+            "name": "虫伊特",
+            "level": 100,
+            "presets": [
+              {
+                "preset": "preset_chongyite_hp_spa_tisu_chongqunzhen_chongqunzhixin_dugulianji"
+              },
+              {
+                "preset": "preset_chongyite_hp_spa_tisu_chongqunzhen_heicilianji_dugulianji"
+              },
+              {
+                "preset": "preset_chongyite_hp_spa_tisu_yitelingyu_chongqunzhixin_dugulianji"
+              },
+              {
+                "preset": "preset_chongyite_hp_spa_tisu_chongqundajun_dugulianji_chongqunzhixin"
+              },
+              {
+                "preset": "preset_chongyite_hp_spa_tisu_chongqundajun_dugulianji_yitelingyu"
+              }
+            ]
+          },
+          {
+            "species": "pet_kuqilu",
+            "name": "库奇鲁",
+            "level": 100,
+            "presets": [
+              {
+                "preset": "preset_kuqilu_spa_spe_niliu_hunzhuoshuiyu_xuruoshuixian_chuantoushuipao"
+              }
+            ]
+          },
+          {
+            "species": "pet_kangte",
+            "name": "康特",
+            "level": 100,
+            "presets": [
+              {
+                "preset": "preset_kangte_hp_atk_zhanxiongyizhi_silie_sisui_wushifangyu_shalutongji"
+              },
+              {
+                "preset": "preset_kangte_hp_atk_zhanxiongyizhi_silie_sisui_wushifangyu_kuangnuzhuisha"
+              }
+            ]
+          },
+          {
+            "species": "pet_palading",
+            "name": "帕拉丁",
+            "level": 100,
+            "presets": [
+              {
+                "preset": "preset_palading_hp_spd_shengguangzhiming_gongzhengguangchong_zhengyizhihuo_bihuzhihuo"
+              },
+              {
+                "preset": "preset_palading_hp_spd_shengguangzhiming_gongzhengguangchong_zhengyizhihuo_shengyouzhihuo"
+              },
+              {
+                "preset": "preset_palading_hp_def_spd_shengguangzhiming_gongzhengguangchong_zhengyizhihuo_bihuzhihuo"
+              },
+              {
+                "preset": "preset_palading_hp_def_spd_shengguangzhiming_gongzhengguangchong_zhengyizhihuo_shengyouzhihuo"
+              }
+            ]
+          },
+          {
+            "species": "pet_longyite",
+            "name": "龙伊特",
+            "level": 100,
+            "presets": [
+              {
+                "preset": "preset_longyite_atk_spa_tisu_lielongzhua_longyin_longzhipaoxiao"
+              },
+              {
+                "preset": "preset_longyite_atk_spa_tisu_lielongzhua_longyin_baolongtu"
+              }
+            ]
+          },
+          {
+            "species": "pet_nanguaguai",
+            "name": "南瓜怪",
+            "level": 100,
+            "presets": [
+              {
+                "preset": "preset_nanguaguai_hp_def_ezuoju_yanhuizhongjie_wanshengnanguazhuang_wanshengweilingqu"
+              },
+              {
+                "preset": "preset_nanguaguai_hp_spa_ezuoju_yanhuizhongjie_wanshengjinghunye_wanshengweilingqu"
+              },
+              {
+                "preset": "preset_nanguaguai_hp_atk_yanhuizhongjie_guiyinanguadeng_wanshengweilingqu_wanshengjinghunye"
+              }
+            ]
+          },
+          {
+            "species": "pet_dayanzai",
+            "name": "大眼仔",
+            "level": 100,
+            "presets": [
+              {
+                "preset": "preset_dayanzai_spa_spe_tanliqianghua_fangsongjingti_kuaiji_xuguangyan"
+              },
+              {
+                "preset": "preset_dayanzai_spa_spe_tanliqianghua_fangsongjingti_kuaiji_xinlingmabishu"
+              }
+            ]
+          },
+          {
+            "species": "pet_bingchuantun",
+            "name": "冰川豚",
+            "level": 100,
+            "presets": [
+              {
+                "preset": "preset_bingchuantun_hp_spa_xuruo_bingzhuiyu_bingdongchongzhuang_jianren"
+              },
+              {
+                "preset": "preset_bingchuantun_hp_spa_xuruo_bingzhuiyu_bingdongchongzhuang_binglengpifu"
+              }
+            ]
+          },
+          {
+            "species": "pet_fugesi",
+            "name": "弗格斯",
+            "level": 100,
+            "presets": [
+              {
+                "preset": "preset_fugesi_hp_def_spd_jianrenpifu_mogufenmo_juduzhanji_dusubaolie"
+              },
+              {
+                "preset": "preset_fugesi_hp_def_jianrenpifu_mogufenmo_juduzhanji_dusubaolie"
+              }
+            ]
+          },
+          {
+            "species": "pet_miqilin",
+            "name": "米奇林",
+            "level": 100,
+            "presets": [
+              {
+                "preset": "preset_miqilin_hp_spa_benghuaizhongquan_benghuaizhinu_benghuaiyanmie_benghuaituji"
+              }
+            ]
+          },
+          {
+            "species": "pet_diyite",
+            "name": "地伊特",
+            "level": 100,
+            "presets": [
+              {
+                "preset": "preset_diyite_hp_spa_spd_tisu_dizhenbo_podizhan_dihebo"
+              }
+            ]
+          },
+          {
+            "species": "pet_shenyite",
+            "name": "神伊特",
+            "level": 100,
+            "presets": [
+              {
+                "preset": "preset_shenyite_hp_spa_xuruoshenzhou_shenzhixinxing_shenzhiyinxi_tisu"
+              },
+              {
+                "preset": "preset_shenyite_hp_spa_xuruoshenzhou_shenzhixinxing_shenzhiyinxi_shenzhishunji"
+              },
+              {
+                "preset": "preset_shenyite_hp_spa_xuruoshenzhou_shenzhixinxing_shenzhilingyu_guiyituxi"
+              },
+              {
+                "preset": "preset_shenyite_hp_spa_yitelingyu_shenzhilingyu_guiyituxi_shenzhixinxing"
+              },
+              {
+                "preset": "preset_shenyite_hp_spa_yitelingyu_shenzhilingyu_guiyituxi_tisu"
+              }
+            ]
+          },
+          {
+            "species": "pet_simoke",
+            "name": "斯莫克",
+            "level": 100,
+            "presets": [
+              {
+                "preset": "preset_simoke_hp_spd_spe_shuiqiguantong_shuiqihushen_zhengqifengbao_zhengqibaofa"
+              }
+            ]
+          },
+          {
+            "species": "pet_daguan",
+            "name": "大关",
+            "level": 100,
+            "presets": [
+              {
+                "preset": "preset_daguan_hp_spa_lanzu_chaojibailietui_dunjushi_chenshoushi"
+              },
+              {
+                "preset": "preset_daguan_hp_spa_lanzu_chaojibailietui_dunjushi_wushuangshi"
+              }
+            ]
+          },
+          {
+            "species": "pet_falali",
+            "name": "法拉利",
+            "level": 100,
+            "presets": [
+              {
+                "preset": "preset_falali_hp_atk_fenglongzhixi_baofenglongzhua_longzhixunying_fenglongdeyiren"
+              }
+            ]
+          },
+          {
+            "species": "pet_anjilita",
+            "name": "安吉丽塔",
+            "level": 100,
+            "presets": [
+              {
+                "preset": "preset_anjilita_hp_spa_liushuilingyu_jiasu_liushuijupao_jisushuipao"
+              }
+            ]
+          },
+          {
+            "species": "pet_shuimofeima",
+            "name": "水墨飞马",
+            "level": 100,
+            "presets": [
+              {
+                "preset": "preset_shuimofeima_spa_spe_nongsuoshuimo_niliu_xueruoshuipao_xuanzhuanshuiqiang"
+              },
+              {
+                "preset": "preset_shuimofeima_spa_spe_nongsuoshuimo_niliu_xueruoshuipao_xuruoshuipao"
+              }
+            ]
+          },
+          {
+            "species": "pet_luni",
+            "name": "鲁尼",
+            "level": 100,
+            "presets": [
+              {
+                "preset": "preset_luni_hp_spa_jiasu_xiaoruo_luoxuanguangpao_houkongfan"
+              },
+              {
+                "preset": "preset_luni_hp_atk_jiasu_xiaoruo_xingzhihui_suixingquan"
+              },
+              {
+                "preset": "preset_luni_hp_atk_jiasu_xiaoruo_xingzhihui_zhuixingquan"
+              }
+            ]
+          },
+          {
+            "species": "pet_caoyuansu",
+            "name": "草元素",
+            "level": 100,
+            "presets": [
+              {
+                "preset": "preset_caoyuansu_hp_atk_fangqing_yuansushengfang_feiyezangbao_gaosuqiege"
+              }
+            ]
+          },
+          {
+            "species": "pet_geerxike",
+            "name": "格尔西克",
+            "level": 100,
+            "presets": [
+              {
+                "preset": "preset_geerxike_hp_atk_kuangbaoxuli_pofangchongzhuang_yexingchongzhuang_dadihuifu"
+              },
+              {
+                "preset": "preset_geerxike_hp_def_jianren_dadizhiqiang_dadihuifu_yexingchongzhuang"
+              },
+              {
+                "preset": "preset_geerxike_hp_spa_kuangbaoxuli_pofangchongzhuang_yexingchongzhuang_zhendangdadi"
+              }
+            ]
+          },
+          {
+            "species": "pet_teyite",
+            "name": "特伊特",
+            "level": 100,
+            "presets": [
+              {
+                "preset": "preset_teyite_hp_spe_tezhilingyu_ciyuanpingzhang_ciyuanren_lingnengwajie"
+              },
+              {
+                "preset": "preset_teyite_hp_spe_tezhilingyu_ciyuanpingzhang_ciyuanren_shikongheidong"
+              }
+            ]
+          },
+          {
+            "species": "pet_qixingpiao",
+            "name": "七星瓢",
+            "level": 100,
+            "presets": [
+              {
+                "preset": "preset_qixingpiao_hp_def_spd_zaishengfusu_xingban_xingyaodue_xingyaolaixi"
+              },
+              {
+                "preset": "preset_qixingpiao_hp_def_spd_zaishengfusu_xingban_xingyaodue_chongjia"
+              },
+              {
+                "preset": "preset_qixingpiao_hp_def_spd_zaishengfusu_xingban_xingyaodue_xingshan"
+              },
+              {
+                "preset": "preset_qixingpiao_hp_def_spd_zaishengfusu_xingban_xingyaodue_xingnian"
+              },
+              {
+                "preset": "preset_qixingpiao_hp_def_spd_zaishengfusu_xingban_xingyaodue_yaonian"
+              }
+            ]
+          },
+          {
+            "species": "pet_bengbengshu",
+            "name": "蹦蹦鼠",
+            "level": 100,
+            "presets": [
+              {
+                "preset": "preset_bengbengshu_atk_spe_shazhiqiu_suishaboji_fangshoufanji_yili"
+              },
+              {
+                "preset": "preset_bengbengshu_atk_spe_shazhiqiu_suishaboji_fangshoufanji_yapo_jiansu"
+              }
+            ]
+          },
+          {
+            "species": "pet_baoxinzong",
+            "name": "包芯粽",
+            "level": 100,
+            "presets": [
+              {
+                "preset": "preset_baoxinzong_hp_spa_baimizhantang_meiweizongzi_wuguzawei_danhuangxianrouxian"
+              },
+              {
+                "preset": "preset_baoxinzong_hp_def_spd_xiangqipubi_meiweizongzi_wuguzawei_baimizhantang"
+              }
+            ]
+          },
+          {
+            "species": "pet_xiaoxiaokui_2",
+            "name": "笑笑葵",
+            "level": 100,
+            "presets": [
+              {
+                "preset": "preset_xiaoxiaokui_2_hp_def_spd_wulicao_xuruo_ducao_yuhe"
+              },
+              {
+                "preset": "preset_xiaoxiaokui_2_hp_def_spd_wulicao_xuruo_ducao_fangqing"
+              },
+              {
+                "preset": "preset_xiaoxiaokui_2_hp_def_spd_ningjudongqi_wulicao_xuruo_ducao"
+              }
+            ]
+          },
+          {
+            "species": "pet_ailisi",
+            "name": "爱丽斯",
+            "level": 100,
+            "presets": [
+              {
+                "preset": "preset_ailisi_hp_atk_jijin_huanyu_lianyidun_guanchuanchongji"
+              },
+              {
+                "preset": "preset_ailisi_spa_spe_gongshi_secainingju_lianyidun_shenlanjulang"
+              }
+            ]
+          },
+          {
+            "species": "pet_zhongjiadujiao",
+            "name": "重甲独角",
+            "level": 100,
+            "presets": [
+              {
+                "preset": "preset_zhongjiadujiao_hp_atk_spe_chongqunexi_wuxianzhuiji_pojiaxuruo_miaozhun"
+              },
+              {
+                "preset": "preset_zhongjiadujiao_hp_atk_spe_miaozhun_zhongjiachuanci_chongqunqianfu_xueyetunshi"
+              }
+            ]
+          },
+          {
+            "species": "pet_baoshijie",
+            "name": "保时捷",
+            "level": 100,
+            "presets": [
+              {
+                "preset": "preset_baoshijie_hp_spa_shayinzhixi_guanweishanci_shayindexiezou_lieyangsha"
+              }
+            ]
+          },
+          {
+            "species": "pet_kaiselin",
+            "name": "凯瑟琳",
+            "level": 100,
+            "presets": [
+              {
+                "preset": "preset_kaiselin_hp_spa_jiare_jisuhuodan_yangyan_zhuorehuoyan"
+              },
+              {
+                "preset": "preset_kaiselin_hp_spa_jiare_jisuhuodan_huoqiulianxi_huoyanpenshe"
+              }
+            ]
+          },
+          {
+            "species": "pet_sanyanshixie",
+            "name": "三眼石蝎",
+            "level": 100,
+            "presets": [
+              {
+                "preset": "preset_sanyanshixie_hp_def_spd_jianren_yanbubaoyong_shixiduzhen_xienianzhi"
+              }
+            ]
+          },
+          {
+            "species": "pet_lifunajia",
+            "name": "丽芙娜迦",
+            "level": 100,
+            "presets": [
+              {
+                "preset": "preset_lifunajia_hp_atk_lengxue_hanbinglizhua_hanbingfanji_binglingjing"
+              }
+            ]
+          },
+          {
+            "species": "pet_boguta",
+            "name": "卜古塔",
+            "level": 100,
+            "presets": [
+              {
+                "preset": "preset_boguta_hp_atk_chaoqiangtisheng_ziwotisheng_chaoqianganwei_bogushuaiwei"
+              },
+              {
+                "preset": "preset_boguta_hp_atk_chaoqiangtisheng_ziwotisheng_chaoqianganwei_chaoqiangtaocan"
+              }
+            ]
+          },
+          {
+            "species": "pet_niudun",
+            "name": "牛顿",
+            "level": 100,
+            "presets": [
+              {
+                "preset": "preset_niudun_hp_spa_manxinghuifu_jianren_guailijianita_yuecuoyueyong"
+              },
+              {
+                "preset": "preset_niudun_hp_def_spd_manxinghuifu_jianren_guailijianita_shuaitui"
+              },
+              {
+                "preset": "preset_niudun_hp_def_spd_manxinghuifu_jianren_guailijianita_zuli"
+              }
+            ]
+          },
+          {
+            "species": "pet_kasiqi",
+            "name": "咔斯奇",
+            "level": 100,
+            "presets": [
+              {
+                "preset": "preset_kasiqi_hp_spa_shejing_binglengduya_qianghuaduye_jihanyaxi"
+              },
+              {
+                "preset": "preset_kasiqi_hp_spa_shejing_binglengduya_qianghuaduye_chanraozhongji"
+              },
+              {
+                "preset": "preset_kasiqi_hp_spa_shejing_binglengduya_qianghuaduye_bainiantuibian"
+              }
+            ]
+          },
+          {
+            "species": "pet_yingfeinidi",
+            "name": "英菲尼迪",
+            "level": 100,
+            "presets": [
+              {
+                "preset": "preset_yingfeinidi_hp_atk_spa_zhuilongsuo_huanlongzhidun_huanlongderongyao_huanlongdeliren"
+              },
+              {
+                "preset": "preset_yingfeinidi_hp_spd_zhuilongsuo_huanlongzhidun_huanlongderongyao_huanlongdeliren"
+              }
+            ]
+          },
+          {
+            "species": "pet_xiongwulang",
+            "name": "熊武郎",
+            "level": 100,
+            "presets": [
+              {
+                "preset": "preset_xiongwulang_hp_atk_xiongdeliliang_tianyuanguiyi_xiongdouquan_yuanqipofang"
+              },
+              {
+                "preset": "preset_xiongwulang_hp_atk_xiongdeliliang_tianyuanguiyi_xiongdouquan_yuanqipaoxiao"
+              },
+              {
+                "preset": "preset_xiongwulang_hp_spa_xiongdefennu_yuanqipofang_yuanqixueruo_yuanqipaoxiao"
+              }
+            ]
+          },
+          {
+            "species": "pet_shenbimaliang",
+            "name": "神笔马良",
+            "level": 100,
+            "presets": [
+              {
+                "preset": "preset_shenbimaliang_hp_atk_spa_spe_tuyataocan_jixiantuya_ranliaofushi_tuyalaolong"
+              }
+            ]
+          },
+          {
+            "species": "pet_lubohali",
+            "name": "鲁卜哈利",
+            "level": 100,
+            "presets": [
+              {
+                "preset": "preset_lubohali_hp_spa_shafenshen_shapudazang_shapuqiangzang_shazhikaijia"
+              },
+              {
+                "preset": "preset_lubohali_hp_spa_shafenshen_shapudazang_shapuqiangzang_shafulao"
               }
             ]
           }

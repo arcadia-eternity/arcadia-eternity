@@ -24,7 +24,7 @@ it('requires prepared references and never draws a partial or duplicate-species 
     '不足',
   )
   const draw = (seed: string) =>
-    drawRandomBattleTeams(configured, seed).map(team => team.map(({ id, ...build }) => build))
+    drawRandomBattleTeams(configured, seed).map(team => team.map(({ id: _id, ...build }) => build))
   const teams = draw('test')
   expect(draw('test')).toEqual(teams)
   expect(draw('another')).not.toEqual(teams)
