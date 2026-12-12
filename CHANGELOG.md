@@ -1,5 +1,12 @@
 # Changelog
 
+## [6.24.0](https://github.com/arcadia-eternity/arcadia-eternity/compare/arcadia-eternity-v6.23.0...arcadia-eternity-v6.24.0) (2026-12-12)
+
+
+### ✨ Features
+
+* **web:** support environment transfers and a browser content package library ([52f9f93](https://github.com/arcadia-eternity/arcadia-eternity/commit/52f9f937610640e331e62785938e423df515b822))
+
 ## [6.23.0](https://github.com/arcadia-eternity/arcadia-eternity/compare/arcadia-eternity-v6.22.0...arcadia-eternity-v6.23.0) (2026-12-12)
 
 
