@@ -15,6 +15,7 @@ export function contentTaskError(value: unknown): string {
     ENVIRONMENT_PACKAGE_REQUIRED: '其他内容包仍依赖它，请查看依赖关系或将它们一起移出环境。',
     NPM_INSTALL_FAILED: '下载或安装失败。请检查来源、网络与离线缓存后重试。',
     REVISION_CONFLICT: '环境草稿已更改，请从当前草稿发起新任务。',
+    UPDATE_PREVIEW_EXPIRED: '预览已过期，请重新检查更新。',
   }
   return (
     messages[code] ?? (typeof detail?.message === 'string' ? detail.message : typeof value === 'string' ? value : '')

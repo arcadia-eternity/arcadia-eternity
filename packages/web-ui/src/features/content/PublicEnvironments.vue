@@ -30,6 +30,12 @@ import { readPreparedWebCatalog } from '@/services/preparedWebEnvironment'
 import type { EnvironmentLocation } from './environmentGroups'
 import { indexPackagePreviews, packagePreview } from './environmentPackagePreview'
 import EnvironmentReleaseUpdates, { type EnvironmentReleaseTarget } from './EnvironmentReleaseUpdates.vue'
+import { workshopRelease } from './workshopRelease'
+import InstallProgress from './InstallProgress.vue'
+import { useInstallProgress, type ReportProgress } from './installProgress'
+import type { PreviewDependencies } from './environmentUpdates'
+import { provideUpdateStatus } from './updateStatus'
+const updateStatus = provideUpdateStatus()
 import { createWorkshopSource, applyBrowserPackageEdit, workshopError } from '../workshop/workshopSource'
 const props = defineProps<{ bundled?: boolean; installedOnly?: boolean; selection?: string | null }>()
 const emit = defineEmits<{
@@ -78,6 +84,7 @@ const selected = computed(() => {
 })
 const editRequested = defineModel<boolean>('editRequested', { default: false })
 const busy = ref(false)
+const { progress, report } = useInstallProgress()
 function setBusy(value: boolean) {
   busy.value = value
   emit('busy', value)
@@ -127,6 +134,7 @@ async function applyChange(action: () => Promise<{ browserEnvironmentId?: string
   applyError.value = ''
   try {
     const result = await action()
+    report({ stage: 'refreshing' })
     await refreshBrowser(result.browserEnvironmentId)
     saveSequence.value++
     return true
@@ -134,12 +142,14 @@ async function applyChange(action: () => Promise<{ browserEnvironmentId?: string
     applyError.value = workshopError(cause)
     return false
   } finally {
+    progress.value = undefined
     setBusy(false)
   }
 }
 function save(document: ManagedEnvironmentDocument, expectedRevision: string | null, copyFrom?: string) {
   return applyChange(() =>
     applyBrowserPackageEdit({
+      report,
       document: toRaw(document),
       expectedRevision,
       ...(copyFrom &&
@@ -150,14 +160,25 @@ function save(document: ManagedEnvironmentDocument, expectedRevision: string | n
     }),
   )
 }
-function updateDependencies(environment: ManagedEnvironment) {
-  return applyChange(() =>
-    applyBrowserPackageEdit({
-      document: toRaw(environment.document),
-      expectedRevision: environment.revision,
-      updateDependencies: true,
-    }),
-  )
+const updateDependencies: PreviewDependencies = async (environment, versions, notify) => {
+  const prepared = await applyBrowserPackageEdit({
+    document: toRaw(environment.document),
+    expectedRevision: environment.revision,
+    versions,
+    report: notify,
+  })
+  const plan = prepared.plan
+  if (!plan) throw new Error('无法预览更新')
+  return {
+    changes: plan.changes,
+    async apply(current) {
+      const success = await applyChange(async () => {
+        await plan.apply(current)
+        return { browserEnvironmentId: prepared.browserEnvironmentId }
+      })
+      if (!success) throw new Error(applyError.value || '更新失败')
+    },
+  }
 }
 function remove(environment: ManagedEnvironment) {
   const entry = selected.value?.entry
@@ -205,6 +226,7 @@ const entries = computed(() =>
     environmentVersion: row.environmentVersion,
     name: name(row),
     key: sourceKey(row),
+    updateStatus: updateStatus(row.id, row.installedRevision),
     editable: !!row.installedRevision && !!row.entry && !isExternalBrowserEnvironment(row.entry),
     source: props.bundled ? '此浏览器' : '服务器',
   })),
@@ -268,18 +290,28 @@ async function applyEnvironmentUpdate(
   version: string,
   registry: string,
   expectedSource: string,
+  notify: ReportProgress,
+  preview = false,
 ) {
-  const result = await workshopSource.install(
-    {
-      action: 'install',
-      registry,
-      name: target.packageName,
-      version,
-      expectedSource,
-    },
-    { id: target.id, name: target.name, revision: target.revision },
+  const plan = await workshopRelease(
+    workshopSource,
+    target,
+    version,
+    registry,
+    expectedSource,
+    notify,
+    preview,
+    () => true,
   )
-  if (!('browserEnvironmentId' in result)) throw new Error('工坊未返回更新后的环境')
+  if (plan) {
+    return {
+      ...plan,
+      async apply(current: ReportProgress) {
+        await plan.apply(current)
+        await refreshBrowser()
+      },
+    }
+  }
   await refreshBrowser()
 }
 const contentUpdated = () => {
@@ -322,22 +354,35 @@ onBeforeUnmount(() => {
         :show-use-actions="false"
         :save-sequence="saveSequence"
         :busy="busy"
-        :update-dependencies="material ? updateDependencies : undefined"
+        :update-dependencies="updateDependencies"
         @save="save"
         @delete-draft="remove"
       >
         <template #status><ElTag v-if="selected?.isDefault" size="small">默认</ElTag></template>
-        <template #toolbar
-          ><EnvironmentReleaseUpdates
+        <template #release>
+          <EnvironmentReleaseUpdates
+            v-if="selected && releaseTargets.some(target => target.id === selected?.id)"
+            :targets="releaseTargets.filter(target => target.id === selected?.id)"
+            :source="workshopSource"
+            :busy="busy || loading"
+            :apply="applyEnvironmentUpdate"
+            @busy="setBusy"
+          />
+        </template>
+        <template #toolbar>
+          <EnvironmentReleaseUpdates
             v-if="releaseTargets.length"
+            all
             :targets="releaseTargets"
             :source="workshopSource"
             :busy="busy || loading"
             :apply="applyEnvironmentUpdate"
             @busy="setBusy"
-          /><ElButton :disabled="busy" :loading="loading" :icon="Refresh" @click="refresh()">刷新</ElButton></template
-        >
+          />
+          <ElButton :disabled="busy" :loading="loading" :icon="Refresh" @click="refresh()">刷新</ElButton>
+        </template>
         <template #error>
+          <InstallProgress :value="progress" />
           <ElAlert v-if="applyError" type="error" role="alert" :closable="false" :title="applyError" />
         </template>
         <template #members>

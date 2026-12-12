@@ -1,6 +1,7 @@
 import type { BrowserEditRequest, RoomWorkshopRequest } from './browserInstall'
+import type { ReportProgress } from '../content/installProgress'
+import type { DependencyPreview } from '../content/environmentUpdates'
 import type { PackageEnvironmentTarget } from '../content/packageTarget'
-import semver from 'semver'
 import { listBrowserEnvironments } from '@/services/browserWorkshopLibrary'
 import { hasPreparedWebEnvironment } from '@/services/preparedWebEnvironment'
 import { readPackageSources, usePackageMirrors } from '@/services/packageSources'
@@ -8,6 +9,7 @@ import {
   officialWorkshopSite,
   WorkshopClient,
   availableVersions,
+  eligibleUpdate,
   resolveWorkshopTarget,
   revocationFor,
   jsdelivrGitVersionLister,
@@ -59,6 +61,7 @@ export function workshopError(error: unknown) {
 }
 
 interface BrowserInstallRequest {
+  report?: ReportProgress
   input: Extract<WorkshopRequest, { action: 'install' }>
   destination?: PackageEnvironmentTarget
   project: WorkshopProject
@@ -79,7 +82,8 @@ export interface WorkshopSource {
   install(
     input: Extract<WorkshopRequest, { action: 'install' }>,
     destination?: PackageEnvironmentTarget,
-  ): Promise<WorkshopInstallResult | { browserEnvironmentId: string }>
+    report?: ReportProgress,
+  ): Promise<WorkshopInstallResult | { browserEnvironmentId: string; plan?: DependencyPreview }>
 }
 
 function desktopSource(api: NonNullable<NonNullable<typeof window.arcadiaDesktop>['workshop']>): WorkshopSource {
@@ -112,7 +116,14 @@ function desktopSource(api: NonNullable<NonNullable<typeof window.arcadiaDesktop
     removeRegistry: async id => {
       await call({ action: 'remove-registry', registry: id })
     },
-    install: input => call({ ...input, packageSources: readPackageSources() }),
+    install: (input, destination, report) => {
+      report?.({ stage: 'acquiring', name: input.name })
+      return call({
+        ...input,
+        packageSources: readPackageSources(),
+        ...(destination && input.name === '@arcadia-eternity/data-pack-base' && { baseDestination: destination }),
+      })
+    },
   }
 }
 
@@ -139,9 +150,10 @@ function browserClient() {
 }
 
 export async function installSelectedBrowserProject(
-  { project, input, destination }: BrowserInstallRequest,
+  { project, input, destination, report }: BrowserInstallRequest,
   listVersions: (project: WorkshopProject, signal: AbortSignal) => Promise<WorkshopVersion[]>,
 ) {
+  report?.({ stage: 'checking', name: project.name })
   const view = await refreshBrowserInstallIndex()
   const target = resolveWorkshopTarget(view, input.name, input.version)
   if (
@@ -151,26 +163,34 @@ export async function installSelectedBrowserProject(
   )
     throw new Error('WORKSHOP_VERSION_SOURCE_CHANGED')
   if (target.project.kind === 'environment') {
-    const latest = availableVersions(
-      view.index,
-      target.project,
-      await listVersions(target.project, AbortSignal.timeout(30_000)),
-    ).find(item => item.updateEligible !== false && semver.valid(item.version))
-    if (!latest || target.version !== latest.version) throw new Error('WORKSHOP_ENVIRONMENT_LATEST_REQUIRED')
+    const latest = eligibleUpdate(
+      availableVersions(view.index, target.project, await listVersions(target.project, AbortSignal.timeout(30_000))),
+      '',
+    )
+    if (!latest || target.version !== latest) throw new Error('WORKSHOP_ENVIRONMENT_LATEST_REQUIRED')
   }
   if (project.name === '@arcadia-eternity/data-pack-base') {
     if (view.registry !== 'official' || project.kind !== 'package') throw Error('WORKSHOP_SOURCE_MISMATCH')
     const { usesWebInstallation, activateWebCatalog } = await import('@/services/webInstallation')
-    if (usesWebInstallation) {
+    if (usesWebInstallation && !destination) {
+      report?.({ stage: 'acquiring', name: project.name })
       await activateWebCatalog(target)
-      if (!destination) return { packageId: project.name }
+      return { packageId: project.name }
     }
   }
   const { installBrowserProject } = await import('./browserInstall')
-  return installBrowserProject(view, target, input.environmentId, destination)
+  return installBrowserProject(
+    view,
+    target,
+    input.environmentId,
+    destination,
+    report,
+    input.releaseUpdate === 'preview',
+  )
 }
 
 export async function applyBrowserPackageEdit(request: BrowserEditRequest) {
+  request.report?.({ stage: 'checking' })
   const view = await refreshBrowserInstallIndex()
   const { rebuildBrowserProject } = await import('./browserInstall')
   return rebuildBrowserProject(view, request)
@@ -182,7 +202,7 @@ export async function prepareBrowserWorkshopRoom(request: RoomWorkshopRequest) {
   return prepareRoomWorkshop(view, request)
 }
 
-function refreshBrowserInstallIndex() {
+export function refreshBrowserInstallIndex() {
   if (!window.isSecureContext) throw new Error('网页工坊安装需要 HTTPS 或 localhost。')
   return browserClient().refresh()
 }
@@ -247,10 +267,10 @@ function browserSource(): WorkshopSource {
     preview: unsupported,
     addRegistry: unsupported,
     removeRegistry: unsupported,
-    async install(input, destination) {
+    async install(input, destination, report) {
       const selected = current?.index.projects.find(project => project.name === input.name)
       if (!selected) throw new Error('WORKSHOP_PROJECT_UNKNOWN')
-      return installSelectedBrowserProject({ project: selected, input, destination }, versions)
+      return installSelectedBrowserProject({ project: selected, input, destination, report }, versions)
     },
   }
 }

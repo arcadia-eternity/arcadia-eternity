@@ -89,11 +89,15 @@ interface LocalEnvironmentJob {
 }
 
 interface ApplyOptions {
+  releaseUpdate?: PrepareEnvironmentInput['releaseUpdate']
+  selectedBase?: string
+  selectedPackage?: { name: string; version: string }
   expectedRevision: string | null
   copyFrom?: string
   copyFromRevision?: string
   allowDownload?: boolean
   updateDependencies?: boolean
+  dependencyUpdate?: PrepareEnvironmentInput['dependencyUpdate']
   verifyGraph?: GraphCheck
   packageSources?: WorkshopPackageSources
   environmentPackage?: { name: string; version: string }
@@ -119,7 +123,7 @@ type LocalEnvironmentRequest =
   | { action: 'snapshot' | 'clear-completed' }
   | ({ action: 'select' | 'export-preview' } & InstallationTarget)
   | ({ action: 'export'; mode?: EnvironmentExportMode } & InstallationTarget)
-  | (EnvironmentPackageChange & { allowDownload?: boolean })
+  | (EnvironmentPackageChange & { allowDownload?: boolean; selectedPackage?: ApplyOptions['selectedPackage'] })
   | ({ action: 'apply'; document: EnvironmentDocument } & ApplyOptions)
   | { action: 'delete-draft'; environmentId: string; expectedRevision: string }
   | { action: 'clear-installation'; installationId: string }
@@ -398,7 +402,7 @@ export class LocalEnvironments {
         environmentPackage: {
           name: manifest.name,
           version: manifest.version,
-          ...(typeof entry.resolved === 'string' && { resolved: entry.resolved }),
+          resolved: typeof entry.resolved === 'string' ? entry.resolved : manifest.version,
         },
       }
     }
@@ -455,6 +459,8 @@ export class LocalEnvironments {
       expectedRevision?: string
       allowDownload?: boolean
       verify?: RecipeCheck
+      releaseUpdate?: 'preview' | { token: string }
+      releasePackage?: { name: string; version: string }
       verifyGraph?: GraphCheck
       verifySkin?: (name: string, version: string) => void
       packageSources?: WorkshopPackageSources
@@ -462,6 +468,28 @@ export class LocalEnvironments {
   ) {
     const workspace = await this.ready()
     return this.start('environment.install-recipe', async (signal, onProgress) => {
+      if (input.releaseUpdate && input.releaseUpdate !== 'preview') {
+        const pkg = input.releasePackage
+        const id = input.environmentId
+        if (!pkg || !id || !input.expectedRevision || this.#source(workspace, id).workspace !== workspace)
+          throw fail('INVALID_REQUEST')
+        return safeInstallation(
+          await workspace.prepareEnvironment(
+            {
+              environmentId: id,
+              expectedRevision: input.expectedRevision,
+              environmentPackage: { name: pkg.name, version: pkg.version },
+              releaseUpdate: { token: input.releaseUpdate.token },
+              signal,
+              onProgress,
+            },
+            async materials => {
+              await input.verify?.(materials)
+              return this.validate(materials, input.packageSources)
+            },
+          ),
+        )
+      }
       const staging = join(workspace.root, 'staging', 'recipe-' + randomUUID())
       try {
         onProgress({ stage: 'resolving' })
@@ -536,6 +564,24 @@ export class LocalEnvironments {
           dependencies: manifest.dependencies && typeof manifest.dependencies === 'object' ? manifest.dependencies : {},
           ...(archivePath || !semver.validRange(packageSource) ? { resolved: packageSource } : {}),
           integrity: acquired.integrity,
+        }
+        if (input.releaseUpdate === 'preview') {
+          if (!existing || source.kind !== 'npm') throw fail('INVALID_REQUEST')
+          return await this.#apply(
+            workspace,
+            { ...document, name: existing.document.name },
+            {
+              expectedRevision: existing.revision,
+              allowDownload: input.allowDownload,
+              verifyGraph: input.verifyGraph,
+              packageSources: input.packageSources,
+              environmentPackage: { name: manifest.name, version: manifest.version },
+              releaseUpdate: { preview: true, registration: nextEnvironmentPackage },
+            },
+            signal,
+            onProgress,
+            acquired.directory,
+          )
         }
         let previousEnvironmentPackage: Parameters<ContentWorkspace['registerExternalEnvironment']>[0] | undefined
         if (existing) {
@@ -628,6 +674,51 @@ export class LocalEnvironments {
     if (job.status !== 'succeeded') throw fail(job.error?.code ?? 'ENVIRONMENT_FAILED', job.error?.message)
     return job.result!
   }
+  async installBaseInEnvironment(
+    destination: { id: string; name: string; revision: string | null; copyOnJoin?: boolean },
+    version: string,
+    verifyGraph: GraphCheck,
+    packageSources: WorkshopPackageSources,
+  ) {
+    const workspace = await this.ready()
+    const create = destination.revision === null
+    const origin = create ? this.#builtin : this.#source(workspace, destination.id)
+    if (!origin || !semver.valid(version)) throw fail('INVALID_REQUEST')
+    const draft = await origin.workspace.getDraft(origin.id)
+    if (!create && draft.revision !== destination.revision) throw fail('REVISION_CONFLICT')
+    const copy = !create && (origin.workspace !== workspace || (await workspace.isExternalEnvironment(origin.id)))
+    const id = copy ? 'local-' + randomUUID() : destination.id
+    if (this.#source(workspace, id).workspace !== workspace) throw fail('ENVIRONMENT_READ_ONLY')
+    const base = '@arcadia-eternity/data-pack-base'
+    const document = {
+      ...draft.document,
+      id,
+      name: copy
+        ? draft.document.name.slice(0, 77).trimEnd() + ' 副本'
+        : create
+          ? destination.name
+          : draft.document.name,
+      packages: { ...draft.document.packages, [base]: '^' + version },
+      sources: draft.document.sources.filter(name => name !== base),
+    }
+    return this.start('environment.apply', (signal, onProgress) =>
+      this.#apply(
+        workspace,
+        document,
+        {
+          ...(create || copy
+            ? { expectedRevision: null, copyFrom: origin.id, copyFromRevision: draft.revision }
+            : { expectedRevision: draft.revision }),
+          selectedBase: version,
+          allowDownload: true,
+          verifyGraph,
+          packageSources,
+        },
+        signal,
+        onProgress,
+      ),
+    )
+  }
   async #apply(
     workspace: ContentWorkspace,
     document: EnvironmentDocument,
@@ -640,6 +731,10 @@ export class LocalEnvironments {
       packageSources,
       environmentPackage,
       updateDependencies,
+      dependencyUpdate,
+      selectedBase,
+      selectedPackage,
+      releaseUpdate,
     }: ApplyOptions,
     signal: AbortSignal,
     onProgress: (event: OperationProgress) => void,
@@ -651,19 +746,33 @@ export class LocalEnvironments {
       return undefined
     })
     if ((current?.revision ?? null) !== expectedRevision) throw fail('REVISION_CONFLICT')
+    if (dependencyUpdate && 'token' in dependencyUpdate)
+      return safeInstallation(
+        await workspace.prepareEnvironment(
+          { environmentId, document, expectedRevision, dependencyUpdate, signal, onProgress },
+          input => this.validate(input, packageSources),
+        ),
+      )
     const origin = copyFrom ? this.#source(workspace, copyFrom) : undefined
     const seed =
       origin && expectedRevision === null ? await origin.workspace.acquire(origin.id, 'copy-environment') : undefined
     let lease
     try {
       if (copyFromRevision !== undefined && seed?.draftRevision !== copyFromRevision) throw fail('REVISION_CONFLICT')
-      lease = await this.library.prepareEnvironmentProject(document, {
+      const requested = selectedBase
+        ? { ...document, packages: { ...document.packages, '@arcadia-eternity/data-pack-base': selectedBase } }
+        : document
+      lease = await this.library.prepareEnvironmentProject(requested, {
         projectDirectory: seed?.directory ?? recipeDirectory ?? join(workspace.root, 'environments', environmentId),
         signal,
-        offline: !updateDependencies && allowDownload !== true,
+        offline: !updateDependencies && !dependencyUpdate && allowDownload !== true,
         onProgress,
         packageSources,
         updateDependencies,
+        // Pin the chosen release for acquisition only. Persist its range in the environment.
+        dependencyUpdate: selectedPackage
+          ? { versions: { [selectedPackage.name]: selectedPackage.version } }
+          : dependencyUpdate,
         baseRoots: await this.#baseRoots(workspace),
         ...(verifyGraph && { verify: verifyGraph }),
       })
@@ -674,6 +783,8 @@ export class LocalEnvironments {
             document,
             expectedRevision,
             projectDirectory: lease.directory,
+            dependencyUpdate,
+            releaseUpdate,
             seedDirectory: recipeDirectory ?? seed?.directory,
             ...(environmentPackage && { environmentPackage }),
             signal,
@@ -780,14 +891,37 @@ export class LocalEnvironments {
       case 'remove-package': {
         const adding = input.action === 'add-package'
         const allowed = adding
-          ? ['action', 'environmentId', 'expectedRevision', 'name', 'version', 'source', 'allowDownload']
+          ? [
+              'action',
+              'environmentId',
+              'expectedRevision',
+              'name',
+              'version',
+              'source',
+              'allowDownload',
+              'selectedPackage',
+            ]
           : ['action', 'environmentId', 'expectedRevision', 'name', 'cascade', 'allowDownload']
         if (Object.keys(input).some(key => !allowed.includes(key))) throw fail('INVALID_REQUEST')
         const change = await this.resolvePackageChange(workspace, input)
-        return this.request({ action: 'apply', ...change, allowDownload: input.allowDownload })
+        if (input.selectedPackage && input.selectedPackage.name !== input.name) throw fail('INVALID_REQUEST')
+        return this.request({
+          action: 'apply',
+          ...change,
+          allowDownload: input.allowDownload,
+          selectedPackage: input.selectedPackage,
+        })
       }
       case 'apply': {
-        if (input.environmentPackage) throw fail('INVALID_REQUEST')
+        if (input.environmentPackage || input.selectedBase || input.releaseUpdate) throw fail('INVALID_REQUEST')
+        if (
+          input.selectedPackage &&
+          (input.dependencyUpdate ||
+            input.updateDependencies ||
+            typeof input.selectedPackage.name !== 'string' ||
+            typeof input.selectedPackage.version !== 'string')
+        )
+          throw fail('INVALID_REQUEST')
         const document = structuredClone(input.document)
         return this.start('environment.apply', (signal, onProgress) =>
           this.#apply(workspace, document, input, signal, onProgress),
@@ -803,7 +937,8 @@ export class LocalEnvironments {
         return { deleted: true }
       case 'save-member':
       case 'use-member': {
-        return this.start('environment.' + input.action, async signal => {
+        return this.start('environment.' + input.action, async (signal, onProgress) => {
+          onProgress({ stage: 'capturing' })
           const origin = this.#source(workspace, input.environmentId)
           const source = await origin.workspace.acquire(origin.id, 'share-member')
           try {
@@ -856,6 +991,7 @@ export class LocalEnvironments {
                     expectedRevision: input.expectedRevision,
                     directory,
                     signal,
+                    onProgress,
                   },
                   this.validate,
                 ),

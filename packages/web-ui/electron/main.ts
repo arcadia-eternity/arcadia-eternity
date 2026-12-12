@@ -509,6 +509,8 @@ function getWorkshop() {
     directory: path.join(app.getPath('userData'), 'workshop'),
     host: {
       listPackages: async () => (await getContentLibrary().list()).packages,
+      installBaseInEnvironment: (destination, version, verify, sources) =>
+        getLocalEnvironments().installBaseInEnvironment(destination, version, verify, sources),
       installPackage: async (spec, verify, packageSources) => {
         const library = getContentLibrary()
         const id = await library.installNpm(spec, false, verify, packageSources)
@@ -516,12 +518,23 @@ function getWorkshop() {
           await synchronizeDesktopEnvironments(await getManagementWorkspaceOwner().ready(), true)
         return id
       },
-      installEnvironment: (spec, environmentId, verify, verifyGraph, verifySkin, packageSources, expectedRevision) =>
+      installEnvironment: (
+        spec,
+        environmentId,
+        verify,
+        verifyGraph,
+        verifySkin,
+        packageSources,
+        expectedRevision,
+        releaseUpdate,
+        releasePackage,
+      ) =>
         getLocalEnvironments().installRecipe(
           { kind: 'npm', spec },
           {
             ...(environmentId && { environmentId }),
             ...(expectedRevision && { expectedRevision }),
+            ...(releaseUpdate && { releaseUpdate, releasePackage }),
             allowDownload: true,
             verify,
             verifyGraph,
@@ -1628,13 +1641,21 @@ function setupIpcHandlers() {
   handle('desktop:get-app-version', () => app.getVersion())
   handle('desktop:check-for-updates', () => checkForUpdates())
   if (autoUpdater) {
-    handle('desktop:download-update', async () => {
+    const download = async (event: IpcMainInvokeEvent) => {
       if (!app.isPackaged || !verifiedUpdate) throw new Error('请先检查并验证客户端更新')
-      await autoUpdater.downloadUpdate()
-    })
-    handle('desktop:download-and-install-update', async () => {
-      if (!app.isPackaged || !verifiedUpdate) throw new Error('请先检查并验证客户端更新')
-      await autoUpdater.downloadUpdate()
+      const progress = ({ transferred, total }: { transferred: number; total: number }) => {
+        if (!event.sender.isDestroyed()) event.sender.send('desktop:update-progress', { transferred, total })
+      }
+      autoUpdater.on('download-progress', progress)
+      try {
+        await autoUpdater.downloadUpdate()
+      } finally {
+        autoUpdater.removeListener('download-progress', progress)
+      }
+    }
+    handle('desktop:download-update', download)
+    handle('desktop:download-and-install-update', async event => {
+      await download(event)
       autoUpdater.quitAndInstall()
     })
   } else {

@@ -60,6 +60,11 @@ const desktopApi = {
   ...(process.platform === 'darwin'
     ? { openManualUpdate: () => ipcRenderer.invoke('desktop:open-manual-update') }
     : {
+        onUpdateProgress: callback => {
+          const listener = (_event, value) => callback(value)
+          ipcRenderer.on('desktop:update-progress', listener)
+          return () => ipcRenderer.removeListener('desktop:update-progress', listener)
+        },
         downloadUpdate: () => ipcRenderer.invoke('desktop:download-update'),
         downloadAndInstallUpdate: () => ipcRenderer.invoke('desktop:download-and-install-update'),
       }),

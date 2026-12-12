@@ -3,6 +3,7 @@ import type { EnvironmentImportProbe } from '@arcadia-eternity/content-sdk/manag
 import { ref } from 'vue'
 import { ElDialog, ElButton } from 'element-plus'
 import EnvironmentTransfers from './EnvironmentTransfers.vue'
+import InstallProgress from '../content/InstallProgress.vue'
 import type { EnvironmentMediaImport } from '@/types/mediaCacheArchive'
 import './managementStyles'
 const props = defineProps<{
@@ -47,6 +48,7 @@ function close(done: () => void) {
     <div class="import-body">
       <p v-if="error" role="alert" class="error">{{ error }}</p>
       <slot />
+      <InstallProgress v-if="busy && !$slots.default" :value="{ stage: 'importing' }" />
       <EnvironmentTransfers
         :key="target"
         ref="transfer"

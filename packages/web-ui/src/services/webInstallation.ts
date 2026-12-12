@@ -1,4 +1,5 @@
 import semver from 'semver'
+import { automaticInstallation, type ReportProgress } from '@/features/content/installProgress'
 import type { WorkshopInstallTarget } from '@arcadia-eternity/pack-loader/workshop'
 import { sha256Hex } from '@arcadia-eternity/const'
 import {
@@ -41,7 +42,7 @@ import type { EffectMarkRelations } from './skillMarkRelationService'
 export const usesWebInstallation = import.meta.env.VITE_WEB_INSTALLATION === '1'
 const baseName = '@arcadia-eternity/data-pack-base'
 const releaseUrl = () => new URL(import.meta.env.BASE_URL + 'official-content/release.json', location.href)
-async function install() {
+async function install(report: ReportProgress) {
   const url = releaseUrl()
   const previous = await readArchiveRecord<Installed>(url.href)
   let shipped: Release | undefined
@@ -76,9 +77,10 @@ async function install() {
         const cached = source === 'history' ? await readArchiveRecord<Installed>([url.href, version]) : previous
         const release = source === 'history' ? cached?.release : source
         if (!release) continue
-        const result = await prepare(release, cached)
+        const result = await prepare(release, cached, report)
         result.shipped = shipped ?? (release.environments ? release : undefined)
         if (JSON.stringify(previous?.release) !== JSON.stringify(result.release)) {
+          report({ stage: 'committing', name: '基础包 ' + release.version })
           const saved = await saveArchive(
             url.href,
             { release: result.release, archive: result.archive },
@@ -100,8 +102,12 @@ async function install() {
   throw failure ?? Error('没有可用的基础包')
 }
 
-async function prepare(release: Release, previous?: Installed) {
+async function prepare(release: Release, previous?: Installed, report?: ReportProgress) {
   if (release.schemaVersion !== 1 || !/^[a-f0-9]{64}$/.test(release.sha256)) throw Error('网页内容发行清单无效')
+  report?.({
+    stage: previous?.release.sha256 === release.sha256 ? 'verifying' : 'acquiring',
+    name: '基础包 ' + release.version,
+  })
   const archive =
     previous?.release.sha256 === release.sha256
       ? previous.archive
@@ -112,6 +118,7 @@ async function prepare(release: Release, previous?: Installed) {
             idleTimeoutMs: 60_000,
           }),
         )
+  report?.({ stage: 'verifying', name: '基础包 ' + release.version })
   if (sha256Hex(archive) !== release.sha256) throw Error('基础包归档校验失败')
   const files = await unpackPackageArchive(archive)
   function json(path: string) {
@@ -270,10 +277,14 @@ async function prepare(release: Release, previous?: Installed) {
 
 let installation: ReturnType<typeof install> | undefined
 export function readWebInstallation() {
-  return (installation ??= install().catch(error => {
-    installation = undefined
-    throw error
-  }))
+  if (installation) return installation
+  const report = automaticInstallation({ stage: 'checking', name: '基础包' })
+  return (installation = install(report)
+    .catch(error => {
+      installation = undefined
+      throw error
+    })
+    .finally(() => report()))
 }
 
 async function downloadBase(version: string, signal: AbortSignal) {

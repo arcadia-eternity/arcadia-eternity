@@ -15,7 +15,7 @@ export {
 import { isDeepStrictEqual, promisify } from 'node:util'
 import { gt, satisfies, valid, validRange } from 'semver'
 import { candidateSpec, isCustomRegistry, isInstallSpec, isPinnedSource, matchesDirectPin } from './dependency-specs.ts'
-import { parseDependencySpec, parseLockedGit } from '@arcadia-eternity/pack-loader/workshop'
+import { parseDependencySpec, parseLockedGit, pinDependencyUpdates } from '@arcadia-eternity/pack-loader/workshop'
 import {
   inspectNpmProject,
   npmProcessEnvironment,
@@ -335,6 +335,8 @@ export class ManagedProjects {
       seedDirectory?: string
       useSelectedBase?: boolean
       updateDependencies?: boolean
+      dependencyUpdate?: PrepareEnvironmentInput['dependencyUpdate']
+      releaseUpdate?: PrepareEnvironmentInput['releaseUpdate']
       expectedRevision: string | null
       document?: PrepareEnvironmentInput['document']
       environmentPackage?: PrepareEnvironmentInput['environmentPackage']
@@ -345,6 +347,11 @@ export class ManagedProjects {
     officialBaseRoot?: string,
   ): Promise<EnvironmentInstallation> {
     if (typeof validate !== 'function') return Promise.reject(contentError('STATIC_PREPARER_REQUIRED'))
+    if (
+      (input.dependencyUpdate && 'token' in input.dependencyUpdate) ||
+      (input.releaseUpdate && 'token' in input.releaseUpdate)
+    )
+      return workspace.prepareEnvironment(input, validate)
     return this.#track(
       this.#prepare(
         async () => {
@@ -374,6 +381,7 @@ export class ManagedProjects {
       onProgress?: PrepareEnvironmentInput['onProgress']
       projectDirectory?: string
       updateDependencies?: boolean
+      dependencyUpdate?: PrepareEnvironmentInput['dependencyUpdate']
     },
     consume: (directory: string, signal: AbortSignal) => Promise<T>,
   ): Promise<T> {
@@ -394,6 +402,7 @@ export class ManagedProjects {
       environmentPackage?: PrepareEnvironmentInput['environmentPackage']
       useSelectedBase?: boolean
       updateDependencies?: boolean
+      dependencyUpdate?: PrepareEnvironmentInput['dependencyUpdate']
     },
     consume: (directory: string, signal: AbortSignal, document: PrepareEnvironmentInput['document']) => Promise<T>,
   ): Promise<T> {
@@ -414,7 +423,11 @@ export class ManagedProjects {
       if (Object.keys(document.packages).length + document.sources.length > 200)
         throw contentError('INSTALL_PACKAGE_LIMIT')
       const dependencies: Record<string, string> = {}
-      for (const [name, range] of Object.entries(document.packages)) {
+      const requested =
+        input.dependencyUpdate && 'versions' in input.dependencyUpdate
+          ? pinDependencyUpdates(document.packages, input.dependencyUpdate.versions)
+          : document.packages
+      for (const [name, range] of Object.entries(requested)) {
         if (!isInstallSpec(range)) throw contentError('INSTALL_VERSION_INVALID')
         dependencies[name] = range
       }
@@ -452,8 +465,10 @@ export class ManagedProjects {
         else if (!selected) {
           const resolve = (latest: boolean) => this.#options.resolveBaseVersion?.(range, { latest, signal })
           selected = newer(await usable(baseRoot), await usable(await resolve(false))) as typeof selected
-          if (input.updateDependencies || !selected)
+          if (input.updateDependencies || !selected) {
+            await input.onProgress?.({ stage: 'acquiring' })
             selected = newer(selected, await usable(await resolve(true))) as typeof selected
+          }
         }
         if (!selected) throw contentError('BASE_PACK_VERSION_UNAVAILABLE', '本机缺少环境所需的基础包 ' + range)
         baseRoot = selected.root

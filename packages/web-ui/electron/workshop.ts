@@ -4,13 +4,13 @@ import { mkdir, readFile, rename, rm, writeFile } from 'node:fs/promises'
 import { fileWorkshopCacheStore, gitVersionLister, readWorkshopLockGraph } from '@arcadia-eternity/pack-loader/node'
 import { join } from 'node:path'
 import { promisify } from 'node:util'
-import semver from 'semver'
 import {
   OFFICIAL_REGISTRY,
   officialWorkshopSite,
   WorkshopClient,
   assertGraphNotRevoked,
   availableVersions,
+  eligibleUpdate,
   fetchWorkshopIndex,
   npmVersionLister,
   registryIdPattern,
@@ -51,6 +51,12 @@ interface InstalledPackage {
   graph?: WorkshopGraphPackage[]
 }
 export interface WorkshopHost {
+  installBaseInEnvironment?(
+    destination: NonNullable<Extract<WorkshopRequest, { action: 'install' }>['baseDestination']>,
+    version: string,
+    verify: (graph: WorkshopGraphPackage[]) => void,
+    packageSources: WorkshopPackageSources,
+  ): Promise<{ operationId: string }>
   listPackages(): Promise<InstalledPackage[]>
   installPackage(
     spec: string,
@@ -65,6 +71,8 @@ export interface WorkshopHost {
     verifySkin: (name: string, version: string) => void,
     packageSources: WorkshopPackageSources,
     expectedRevision?: string,
+    releaseUpdate?: 'preview' | { token: string },
+    releasePackage?: { name: string; version: string },
   ): Promise<{ operationId: string }>
 }
 
@@ -431,6 +439,8 @@ export class DesktopWorkshop {
           'version',
           'environmentId',
           'expectedRevision',
+          'baseDestination',
+          'releaseUpdate',
           'expectedSource',
           'packageSources',
         ])
@@ -453,13 +463,20 @@ export class DesktopWorkshop {
           throw requestError()
         const view = await (await this.#client(registryField(input.registry), sources)).refresh()
         const target = resolveWorkshopTarget(view, name, version)
+        if (input.baseDestination !== undefined && (!hostProvided(target.project) || target.project.kind !== 'package'))
+          throw requestError()
+        if (
+          input.releaseUpdate !== undefined &&
+          (target.project.kind !== 'environment' ||
+            !input.expectedRevision ||
+            (input.releaseUpdate !== 'preview' && !stringField(input.releaseUpdate?.token, 64)))
+        )
+          throw requestError()
         if (input.expectedSource !== undefined && input.expectedSource !== workshopVersionSource(target.project.source))
           throw new Error('WORKSHOP_VERSION_SOURCE_CHANGED')
         if (target.project.kind === 'environment') {
-          const latest = (await this.#versionsFor(view, name, sources)).find(
-            item => item.updateEligible !== false && semver.valid(item.version),
-          )
-          if (!latest || target.version !== latest.version) throw new Error('WORKSHOP_ENVIRONMENT_LATEST_REQUIRED')
+          const latest = eligibleUpdate(await this.#versionsFor(view, name, sources), '')
+          if (!latest || target.version !== latest) throw new Error('WORKSHOP_ENVIRONMENT_LATEST_REQUIRED')
         }
         const checkers = await this.#checkers(view, sources)
         // The spec names the declared source, so npm fetches the root from that repository or registry.
@@ -472,6 +489,27 @@ export class DesktopWorkshop {
             (view.registry !== OFFICIAL_REGISTRY || target.project.source.type !== 'npm')
           )
             throw new Error('WORKSHOP_SOURCE_MISMATCH')
+          if (input.baseDestination !== undefined) {
+            const destination = input.baseDestination
+            if (
+              !destination ||
+              !this.#host.installBaseInEnvironment ||
+              !environmentIdPattern.test(stringField(destination.id, 80)) ||
+              !stringField(destination.name, 80).trim() ||
+              (destination.revision !== null && !stringField(destination.revision))
+            )
+              throw requestError()
+            return this.#host.installBaseInEnvironment(
+              destination,
+              version,
+              graph => {
+                const options = { hostProvided, npmRegistry: sources.npmRegistry }
+                verifyWorkshopGraph(view, target, graph, options)
+                for (const other of checkers.slice(1)) verifyWorkshopDependencies(other, graph, options)
+              },
+              sources,
+            )
+          }
           return {
             packageId: await this.#host.installPackage(
               spec,
@@ -499,6 +537,8 @@ export class DesktopWorkshop {
           (name, version) => verifySkinSource(checkers, name, version),
           sources,
           input.expectedRevision,
+          input.releaseUpdate,
+          { name, version },
         )
       }
     }

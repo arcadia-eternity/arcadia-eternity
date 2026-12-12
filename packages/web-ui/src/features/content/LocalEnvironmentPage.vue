@@ -11,7 +11,6 @@ import {
   ElDialog,
   ElSkeleton,
   ElCheckbox,
-  ElProgress,
   ElRadioGroup,
   ElRadioButton,
 } from 'element-plus'
@@ -23,11 +22,16 @@ import type {
 import 'element-plus/theme-chalk/el-radio-group.css'
 import 'element-plus/theme-chalk/el-radio-button.css'
 import { waitForEnvironmentApply } from './waitForEnvironmentApply'
+import InstallProgress from './InstallProgress.vue'
+import { useInstallProgress, type ReportProgress } from './installProgress'
+import { provideUpdateStatus } from './updateStatus'
+import type { PreviewDependencies, PreparedUpdate, DependencyRequest } from './environmentUpdates'
 import { contentTaskError } from '@/utils/contentTaskMessages'
 import { computed, onBeforeUnmount, onMounted, ref, toRaw, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { createLocalContentLibraryClient } from './contentLibraryClient'
 import EnvironmentReleaseUpdates, { type EnvironmentReleaseTarget } from './EnvironmentReleaseUpdates.vue'
+import { workshopRelease } from './workshopRelease'
 import { createWorkshopSource } from '../workshop/workshopSource'
 import { installProjectBuild, joinLocalPackage, localEnvironmentRequest as call } from './localEnvironmentPackages'
 import { authorCall, type SourceProject } from '@/features/authoring/types'
@@ -59,6 +63,7 @@ const route = useRoute()
 const router = useRouter()
 const library = createLocalContentLibraryClient(window.arcadiaDesktop)
 const hasWorkshop = !!window.arcadiaDesktop?.workshop
+const localWorkshop = hasWorkshop ? createWorkshopSource() : undefined
 const materials = ref<InstalledContentPackage[]>([])
 const candidate = ref<InstalledContentPackage>()
 const sourceProject = ref<SourceProject>()
@@ -74,6 +79,7 @@ async function importPackage() {
   busy.value = true
   error.value = ''
   try {
+    report({ stage: 'installing' })
     const id = await library.installFile({ offline: !allowDownload.value })
     if (id && !disposed) {
       await refreshMaterials()
@@ -82,6 +88,7 @@ async function importPackage() {
   } catch (cause) {
     error.value = cause instanceof Error ? cause.message : '无法导入内容包'
   } finally {
+    progress.value = undefined
     busy.value = false
   }
 }
@@ -103,7 +110,7 @@ interface Job {
   status: string
   error?: { code?: string; message: string }
   progress?: { stage: string }
-  result?: ManagedEnvironmentInstallation
+  result?: ManagedEnvironmentInstallation & { updatePreview?: PreparedUpdate }
 }
 interface Snapshot {
   selectedEnvironmentId?: string
@@ -122,14 +129,10 @@ const jobNames: Record<string, string> = {
   'environment.save-member': '保存到本机包库',
   'environment.use-member': '用于其他环境',
 }
-const stageLabels: Record<string, string> = {
-  resolving: '解析依赖',
-  acquiring: '获取来源',
-  installing: '下载并安装',
-  verifying: '校验材料',
-  capturing: '保存版本材料',
-  preparing: '准备环境',
-}
+const { progress, report } = useInstallProgress()
+const selectedReleases = computed(() =>
+  releaseTargets.value.filter(target => 'local/' + target.id === navigation.value.selected),
+)
 const jobLabels: Record<string, string> = {
   queued: '排队中',
   running: '处理中',
@@ -147,6 +150,7 @@ const host = window.arcadiaDesktop?.managementRequest
     )
   : undefined
 const selectedKey = ref('')
+const updateStatus = provideUpdateStatus()
 type LocalEntry = EnvironmentNavigation['entries'][number] & { hostEnvironmentId?: string }
 const entries = computed<LocalEntry[]>(() => {
   const hosted = (host?.environments.value ?? []).map(environment => ({
@@ -168,6 +172,7 @@ const entries = computed<LocalEntry[]>(() => {
     if (sameOwner) shared.add(matchingHost.key)
     return {
       ...entry,
+      updateStatus: updateStatus(entry.id, environment.revision),
       sources: sameOwner ? ['本机', '本机服务器'] : undefined,
       workspaceId: snapshot.value.workspaceId,
       serverId: matchingHost?.serverId,
@@ -311,6 +316,7 @@ async function installRecipe() {
   }
   let installedId: string | undefined
   const success = await run(async () => {
+    report({ stage: 'acquiring' })
     const task = await call<{ operationId: string } | null>({
       action: 'install-recipe',
       source: recipeSource.value === 'npm' ? { kind: 'npm', spec } : { kind: 'file' },
@@ -321,6 +327,7 @@ async function installRecipe() {
     const completed = await waitForEnvironmentApply(
       async () => (await call<Snapshot>({ action: 'snapshot' })).operations.find(job => job.id === task.operationId),
       () => !disposed,
+      report,
     )
     if (disposed) return
     installedId = completed?.result?.environmentId
@@ -375,6 +382,14 @@ async function refresh() {
     if (!disposed && sequence === refreshSequence) initialized.value = true
   }
 }
+async function cancelJob(operationId: string) {
+  try {
+    await call({ action: 'cancel', operationId })
+    await refresh()
+  } catch (cause) {
+    error.value = cause instanceof Error ? cause.message : '无法取消任务'
+  }
+}
 async function run(input: Record<string, unknown> | (() => Promise<unknown>), message: string) {
   if (busy.value) return false
   busy.value = true
@@ -382,7 +397,18 @@ async function run(input: Record<string, unknown> | (() => Promise<unknown>), me
   notice.value = ''
   try {
     if (typeof input === 'function') await input()
-    else await call(input)
+    else {
+      const result = await call<{ operationId?: string } | null>(input)
+      if (result?.operationId && input.action !== 'retry') {
+        report({ stage: 'queued' })
+        await waitForEnvironmentApply(
+          async () =>
+            (await call<Snapshot>({ action: 'snapshot' })).operations.find(job => job.id === result.operationId),
+          () => !disposed,
+          report,
+        )
+      }
+    }
     if (!disposed) {
       notice.value = message
       await refresh()
@@ -392,6 +418,7 @@ async function run(input: Record<string, unknown> | (() => Promise<unknown>), me
     if (!disposed) error.value = cause instanceof Error ? cause.message : '操作失败'
     return false
   } finally {
+    progress.value = undefined
     if (!disposed) busy.value = false
   }
 }
@@ -402,9 +429,9 @@ async function addCandidate() {
   let joinedId: string | undefined
   if (
     (await run(async () => {
-      const pkg = project ? await installProjectBuild(project.id) : candidate.value
+      const pkg = project ? await installProjectBuild(project.id, report) : candidate.value
       if (!pkg) throw new Error('找不到本地内容包')
-      joinedId = (await joinLocalPackage(target, pkg, allowDownload.value)).id
+      joinedId = (await joinLocalPackage(target, pkg, allowDownload.value, report)).id
     }, '')) &&
     !disposed &&
     joinedId
@@ -419,50 +446,58 @@ async function applyDocument(
   document: ManagedEnvironmentDocument,
   expectedRevision: string | null,
   copyFrom?: string,
-  updateDependencies?: boolean,
+  dependencyUpdate?: DependencyRequest,
+  notify: ReportProgress = report,
 ) {
+  notify({ stage: 'resolving' })
   const { operationId } = await call<{ operationId: string }>({
     action: 'apply',
     document,
     expectedRevision,
     ...(copyFrom && { copyFrom }),
     allowDownload: allowDownload.value,
-    ...(updateDependencies && { updateDependencies }),
+    ...(dependencyUpdate && { dependencyUpdate }),
   })
-  await waitForEnvironmentApply(
+  return waitForEnvironmentApply(
     async () => (await call<Snapshot>({ action: 'snapshot' })).operations.find(job => job.id === operationId),
     () => !disposed,
+    notify,
   )
 }
-function updateDependencies(environment: ManagedEnvironment) {
-  return run(async () => {
-    await applyDocument(toRaw(environment.document), environment.revision, undefined, true)
-    await refreshMaterials()
-  }, '依赖已更新。')
+const updateDependencies: PreviewDependencies = async (environment, versions, notify) => {
+  const request = (update: DependencyRequest, callback: ReportProgress) =>
+    applyDocument(toRaw(environment.document), environment.revision, undefined, update, callback)
+  const preview = (await request({ versions }, notify))?.result?.updatePreview
+  if (!preview) throw new Error('无法预览更新')
+  return {
+    changes: preview.changes,
+    async apply(current) {
+      const success = await run(async () => {
+        await request({ token: preview.token }, current)
+        await refreshMaterials()
+      }, '依赖已更新。')
+      if (!success) throw new Error(error.value || '更新失败')
+    },
+  }
 }
 async function applyEnvironmentReleaseUpdate(
   target: EnvironmentReleaseTarget,
   version: string,
   registry: string,
   expectedSource: string,
+  notify: ReportProgress,
+  preview = false,
 ) {
-  const succeeded = await run(async () => {
-    const result = await createWorkshopSource().install({
-      action: 'install',
-      registry,
-      name: target.packageName,
-      version,
-      environmentId: target.id,
-      expectedRevision: target.revision,
-      expectedSource,
-    })
-    if (!('operationId' in result)) throw new Error('工坊未返回环境更新任务')
-    await waitForEnvironmentApply(
-      async () => (await call<Snapshot>({ action: 'snapshot' })).operations.find(job => job.id === result.operationId),
-      () => !disposed,
-    )
-  }, '环境版本已更新。')
-  if (!succeeded) throw new Error(error.value || '环境版本更新失败')
+  const submit = () =>
+    workshopRelease(localWorkshop!, target, version, registry, expectedSource, notify, preview, () => !disposed)
+  const apply = async (action: () => Promise<unknown>) => {
+    const succeeded = await run(action, '环境版本已更新。')
+    if (!succeeded) throw new Error(error.value || '环境版本更新失败')
+  }
+  if (!preview) return apply(submit)
+  const plan = await submit()
+  if (!plan) throw new Error('无法预览更新')
+  return { ...plan, apply: (current: ReportProgress) => apply(() => plan.apply(current)) }
 }
 async function save(document: ManagedEnvironmentDocument, expectedRevision: string | null, copyFrom?: string) {
   const saved = await run(() => applyDocument(document, expectedRevision, copyFrom), '环境已保存并应用。')
@@ -532,19 +567,20 @@ async function importEnvironment({
     return
   }
   const request = { action: 'import', allowDownload: allowDownload.value, ...input }
-  const action = mediaArchive
-    ? async () => {
-        const result = await call<{ operationId: string }>(request)
-        await waitForEnvironmentApply(
-          async () =>
-            (await call<Snapshot>({ action: 'snapshot' })).operations.find(job => job.id === result.operationId),
-          () => !disposed,
-        )
-        if (!disposed)
-          await window.arcadiaDesktop?.importEnvironmentMediaArchive?.(mediaArchive.file, mediaArchive.sha256)
-      }
-    : request
-  if (await run(action, mediaArchive ? '环境和缓存资源已导入。' : '正在导入环境。')) {
+  const action = async () => {
+    report({ stage: 'importing' })
+    const result = await call<{ operationId: string }>(request)
+    await waitForEnvironmentApply(
+      async () => (await call<Snapshot>({ action: 'snapshot' })).operations.find(job => job.id === result.operationId),
+      () => !disposed,
+      report,
+    )
+    if (!disposed && mediaArchive) {
+      report({ stage: 'media' })
+      await window.arcadiaDesktop?.importEnvironmentMediaArchive?.(mediaArchive.file, mediaArchive.sha256)
+    }
+  }
+  if (await run(action, mediaArchive ? '环境和缓存资源已导入。' : '环境已导入。')) {
     importing.value = false
     tasksOpen.value = true
   }
@@ -585,6 +621,7 @@ onBeforeUnmount(() => {
 </script>
 <template>
   <section v-if="selection !== null" class="local-environments" aria-label="本机环境库">
+    <InstallProgress v-if="!recipeDialog && !importing && !transferMember" :value="progress" />
     <ElAlert v-if="error" type="error" :title="error" role="alert" :closable="false" show-icon />
     <ElAlert v-if="notice" type="success" :title="notice" role="status" :closable="false" show-icon />
     <ElAlert v-if="host?.error.value" type="error" :title="host.error.value" role="alert" :closable="false" show-icon />
@@ -623,6 +660,7 @@ onBeforeUnmount(() => {
     <ManagementEnvironments
       v-else-if="host && viewingHosted"
       :controller="host"
+      :update-source="localWorkshop"
       :key="selection || undefined"
       :hide-navigation="selection !== undefined"
       :navigation="navigation"
@@ -630,12 +668,6 @@ onBeforeUnmount(() => {
       @navigate="select"
     >
       <template #toolbar>
-        <EnvironmentReleaseUpdates
-          v-if="hasWorkshop && releaseTargets.length"
-          :targets="releaseTargets"
-          :busy="busy || preparing"
-          :apply="applyEnvironmentReleaseUpdate"
-        />
         <ElButton v-if="library || canAuthor" @click="router.push({ name: 'Creation' })">创作</ElButton>
         <ElButton @click="tasksOpen = true">任务</ElButton>
       </template>
@@ -684,7 +716,7 @@ onBeforeUnmount(() => {
               cascade,
               allowDownload,
             },
-            '正在移出环境。',
+            '已移出环境。',
           )
       "
       @delete="version => run({ action: 'clear-installation', installationId: version.installationId }, '安装已清理。')"
@@ -696,6 +728,14 @@ onBeforeUnmount(() => {
           )
       "
     >
+      <template #release>
+        <EnvironmentReleaseUpdates
+          v-if="hasWorkshop && selectedReleases.length"
+          :targets="selectedReleases"
+          :busy="busy || preparing"
+          :apply="applyEnvironmentReleaseUpdate"
+        />
+      </template>
       <template #detail>
         <EnvironmentServerUsage
           v-if="host?.server.value && relatedHostId"
@@ -716,6 +756,13 @@ onBeforeUnmount(() => {
         <ElButton v-if="library" :disabled="busy" @click="importPackage">从文件加入内容包</ElButton>
       </template>
       <template #toolbar>
+        <EnvironmentReleaseUpdates
+          v-if="hasWorkshop && releaseTargets.length"
+          all
+          :targets="releaseTargets"
+          :busy="busy || preparing"
+          :apply="applyEnvironmentReleaseUpdate"
+        />
         <ElButton v-if="library || canAuthor" @click="router.push({ name: 'Creation' })">创作</ElButton>
         <ElButton @click="tasksOpen = true">任务{{ activeTasks ? `（${activeTasks}）` : '' }}</ElButton>
         <ElButton :disabled="busy || preparing" @click="openRecipeInstaller">安装环境包</ElButton>
@@ -727,9 +774,14 @@ onBeforeUnmount(() => {
       :model-value="!!transferMember"
       title="用于其他环境"
       width="min(460px, 94vw)"
+      :show-close="!busy"
+      :close-on-click-modal="!busy"
+      :close-on-press-escape="!busy"
       @close="transferMember = undefined"
     >
       <p>{{ transferMember?.name }}</p>
+      <InstallProgress :value="progress" />
+      <ElAlert v-if="error" type="error" :title="error" role="alert" :closable="false" />
       <PackageTargetPicker
         v-if="transferMember"
         v-model="memberTarget"
@@ -738,7 +790,7 @@ onBeforeUnmount(() => {
         :disabled="busy"
       />
       <template #footer>
-        <ElButton @click="transferMember = undefined">取消</ElButton>
+        <ElButton :disabled="busy" @click="transferMember = undefined">取消</ElButton>
         <ElButton type="primary" :disabled="busy || !memberTarget" @click="useMember">{{
           memberTarget?.copyOnJoin ? '复制并加入' : memberTarget?.revision === null ? '创建并加入' : '加入环境'
         }}</ElButton>
@@ -755,6 +807,7 @@ onBeforeUnmount(() => {
       destroy-on-close
     >
       <ElForm label-position="top" aria-label="安装环境包" @submit.prevent="installRecipe">
+        <InstallProgress :value="progress" />
         <ElAlert v-if="error" type="error" :title="error" role="alert" :closable="false" />
         <ElFormItem label="来源">
           <ElRadioGroup v-model="recipeSource" :disabled="busy" aria-label="环境包来源">
@@ -802,6 +855,7 @@ onBeforeUnmount(() => {
       :error="(importingToHost && host?.error.value) || error"
       @import="importEnvironment"
     >
+      <InstallProgress :value="importingToHost ? host?.environmentProgress.value : progress" />
       <ElCheckbox v-if="canManageHost || importingToHost" v-model="importingToHost">导入到本机服务器</ElCheckbox>
     </EnvironmentImportDialog>
     <ElDrawer v-model="tasksOpen" title="环境任务" size="min(680px, 100vw)" append-to-body
@@ -811,19 +865,10 @@ onBeforeUnmount(() => {
         <p v-if="!snapshot.operations.length">暂无任务。</p>
         <article v-for="job in snapshot.operations" :key="job.id">
           <span>{{ jobNames[job.kind] ?? job.kind }} · {{ jobLabels[job.status] }}</span>
-          <ElButton
-            v-if="['queued', 'running'].includes(job.status)"
-            @click="run({ action: 'cancel', operationId: job.id }, '已请求取消。')"
-          >
-            取消任务
-          </ElButton>
-          <p v-if="job.progress">{{ stageLabels[job.progress.stage] ?? job.progress.stage }}</p>
-          <ElProgress
-            v-if="job.status === 'running'"
-            indeterminate
-            :percentage="100"
-            :show-text="false"
-            aria-label="正在处理"
+          <ElButton v-if="['queued', 'running'].includes(job.status)" @click="cancelJob(job.id)"> 取消任务 </ElButton>
+          <InstallProgress
+            v-if="job.status === 'running' || job.status === 'queued'"
+            :value="job.progress ?? { stage: job.status === 'queued' ? 'queued' : 'processing' }"
           />
           <ElButton
             v-if="['failed', 'cancelled'].includes(job.status)"

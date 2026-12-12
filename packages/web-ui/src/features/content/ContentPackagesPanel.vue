@@ -2,7 +2,8 @@
 import PackageTargetPicker from './PackageTargetPicker.vue'
 import { isRemoteContentActive } from '@/i18n/serverContent'
 import type { PackageEnvironmentTarget } from './packageTarget'
-import { joinLocalPackage } from './localEnvironmentPackages'
+import { joinLocalPackage, localEnvironmentRequest } from './localEnvironmentPackages'
+import { waitForEnvironmentApply } from './waitForEnvironmentApply'
 import {
   ElMessage,
   ElMessageBox,
@@ -11,7 +12,6 @@ import {
   ElDialog,
   ElInput,
   ElCheckbox,
-  ElProgress,
   ElTabs,
   ElTabPane,
 } from 'element-plus'
@@ -25,7 +25,16 @@ import { indexPackagePreviews, packagePreview, type PackagePreview } from './env
 import { createLocalContentLibraryClient } from './contentLibraryClient'
 import { createWorkshopSource } from '@/features/workshop/workshopSource'
 import { workshopVersionSource } from '@/types/workshop'
+import {
+  matchesWorkshopSource,
+  parseExactPackageSpec,
+  revocationFor,
+  type WorkshopProject,
+} from '@arcadia-eternity/pack-loader/workshop'
+import { readPackageSources } from '@/services/packageSources'
 import { newestWorkshopUpdate } from './environmentUpdates'
+import InstallProgress from './InstallProgress.vue'
+import { useInstallProgress } from './installProgress'
 import { authorCall, type AuthorJob, type SourceProject } from '@/features/authoring/types'
 import { computed, onBeforeUnmount, onMounted, ref, shallowRef, watch } from 'vue'
 import { useGameDataStore } from '@/stores/gameData'
@@ -98,6 +107,7 @@ const detailTab = ref<'overview' | 'dependencies' | 'impact'>('overview')
 const detailOpen = ref(false)
 const query = ref('')
 const busy = ref(false)
+const { progress, report } = useInstallProgress()
 const loading = ref(false)
 const error = ref('')
 const notice = ref('')
@@ -119,6 +129,7 @@ const remotePreviews = computed(() => indexPackagePreviews(remoteContent.value))
 const remoteLoading = ref(false)
 const remoteError = ref('')
 const adding = ref(false)
+const libraryOnly = ref(false)
 const npmSpec = ref('')
 const installKind = ref<'npm' | 'url' | 'git' | 'project'>('npm')
 const archiveUrl = ref(''),
@@ -374,6 +385,7 @@ async function run(action: () => Promise<void>) {
   } catch (cause) {
     error.value = cause instanceof Error ? cause.message : '内容包操作失败'
   } finally {
+    progress.value = undefined
     busy.value = false
   }
 }
@@ -384,19 +396,23 @@ function chooseJoin(label: string, acquire: () => Promise<string | null>) {
   adding.value = true
 }
 watch(adding, visible => {
-  if (!visible) pendingJoin.value = undefined
+  if (!visible) {
+    pendingJoin.value = undefined
+    libraryOnly.value = false
+  }
 })
 const installTarget = ref<PackageEnvironmentTarget>()
 async function installSource(source: () => Promise<string | null>) {
-  const target = installTarget.value
-  if (!local || !target) return
+  const target = libraryOnly.value ? undefined : installTarget.value
+  if (!local || (!libraryOnly.value && !target)) return
   await run(async () => {
+    report({ stage: 'acquiring', name: pendingJoin.value?.label ?? target?.name })
     const id = await source()
     if (!id) return
     const pkg = (await libraryClient!.list()).packages.find(item => item.id === id && !item.error)
     if (!pkg) throw new Error('找不到已获取的内容包')
-    const joined = await joinLocalPackage(target, pkg, !offline.value)
-    if (joined.selected && !isRemoteContentActive()) await gameData.reload()
+    const joined = target ? await joinLocalPackage(target, pkg, !offline.value, report) : undefined
+    if (joined?.selected && !isRemoteContentActive()) await gameData.reload()
     if (disposed) return
     await refresh()
     adding.value = false
@@ -404,7 +420,7 @@ async function installSource(source: () => Promise<string | null>) {
     query.value = ''
     selectedId.value = id
     detailOpen.value = true
-    notice.value = `已加入本地客户端环境「${joined.name}」`
+    notice.value = joined ? `已加入本地客户端环境「${joined.name}」` : `${pkg.name} ${pkg.version} 已加入包库`
   })
 }
 async function inspectFile() {
@@ -420,42 +436,121 @@ async function exportPackage() {
   })
 }
 async function inspectNpm() {
+  const exact = parseExactPackageSpec(npmSpec.value.trim())
+  if (exact?.name === '@arcadia-eternity/data-pack-base') {
+    const target = installTarget.value
+    if (!target || libraryOnly.value || exact.source || offline.value) {
+      error.value = '请联网选择目标环境，或从官方环境检查更新。'
+      return
+    }
+    await run(async () => {
+      const result = await createWorkshopSource().install(
+        { action: 'install', name: exact.name, version: exact.version, expectedSource: 'npm' },
+        { ...target },
+        report,
+      )
+      if (!('operationId' in result)) throw new Error('找不到环境任务')
+      let active: string | undefined
+      const completed = await waitForEnvironmentApply(
+        async () => {
+          const state = await localEnvironmentRequest<{
+            selectedEnvironmentId?: string
+            operations: { id: string; status: string; result?: { environmentId?: string } }[]
+          }>({ action: 'snapshot' })
+          active = state.selectedEnvironmentId
+          return state.operations.find(job => job.id === result.operationId)
+        },
+        () => !disposed,
+        report,
+      )
+      if (!completed) return
+      adding.value = false
+      notice.value = '已加入环境'
+      if (active && completed.result?.environmentId === active && !isRemoteContentActive()) await gameData.reload()
+    })
+    return
+  }
   await installSource(() => libraryClient!.installNpm({ spec: npmSpec.value.trim(), offline: offline.value }))
 }
 async function checkPackageUpdate() {
   const pkg = selected.value?.local
   if (!pkg || !libraryClient) return
   await run(async () => {
+    report({ stage: 'checking', name: pkg.name })
     const workshop = createWorkshopSource()
-    const view = await workshop.view('official', true)
-    if (view.freshness !== 'fresh') throw new Error('索引未刷新')
-    const project = view.projects.find(item => item.name === pkg.name)
-    if (!project || project.kind !== 'package' || project.source.type !== 'npm')
-      throw new Error('工坊中没有可更新的 npm 包')
-    const version = await newestWorkshopUpdate(workshop, view.registry, project, pkg.version)
+    const npmRegistry = readPackageSources().npmRegistry
+    const matches = (item: InstalledContentPackage, project: WorkshopProject) =>
+      item.name === project.name &&
+      (item.bundled
+        ? project.source.type === 'npm'
+        : matchesWorkshopSource(project, item.graph.find(row => row.name === item.name)?.resolved, {
+            version: item.version,
+            npmRegistry,
+          }))
+    let found
+    let issue = '工坊没有收录此来源'
+    for (const registry of await workshop.registries()) {
+      if (pkg.bundled && registry.id !== 'official') continue
+      try {
+        const view = await workshop.view(registry.id, true)
+        if (view.freshness !== 'fresh') {
+          issue = '索引未刷新'
+          continue
+        }
+        const project = view.projects.find(item => item.kind === 'package' && matches(pkg, item))
+        if (project) {
+          found = { view, project }
+          break
+        }
+      } catch (cause) {
+        issue = cause instanceof Error ? cause.message : '检查失败'
+      }
+    }
+    if (!found) throw new Error(issue)
+    const { view, project } = found
+    const version = await newestWorkshopUpdate(
+      workshop,
+      view.registry,
+      project,
+      pkg.version,
+      version => !!revocationFor(view, pkg.name, version),
+    )
     if (!version) {
       ElMessage.info('当前已安装最新兼容版本')
       return
     }
+    const held = snapshot.value?.packages.find(
+      item => !item.error && item.version === version && matches(item, project),
+    )
+    if (held) {
+      selectedId.value = held.id
+      notice.value = `${pkg.name} ${version} 已在包库中`
+      return
+    }
     const install = async () => {
-      const result = await workshop.install({
-        action: 'install',
-        registry: view.registry,
-        name: project.name,
-        version,
-        expectedSource: workshopVersionSource(project.source),
-      })
+      const result = await workshop.install(
+        {
+          action: 'install',
+          registry: view.registry,
+          name: project.name,
+          version,
+          expectedSource: workshopVersionSource(project.source),
+        },
+        undefined,
+        report,
+      )
       if (!('packageId' in result)) throw new Error('客户端安装未返回内容包')
       return result.packageId
     }
-    if (!pkg.bundled) {
-      chooseJoin(pkg.name + ' ' + version, install)
-      return
-    }
-    const confirmed = await ElMessageBox.confirm(`${pkg.name}  ${pkg.version} → ${version}`, '数据包更新', {
-      confirmButtonText: '安装更新',
-      cancelButtonText: '取消',
-    }).then(
+    progress.value = undefined
+    const confirmed = await ElMessageBox.confirm(
+      `${pkg.name}  ${pkg.version} → ${version}`,
+      pkg.bundled ? '更新官方环境' : '获取新版本',
+      {
+        confirmButtonText: pkg.bundled ? '更新官方环境' : '获取版本',
+        cancelButtonText: '取消',
+      },
+    ).then(
       () => true,
       () => false,
     )
@@ -463,7 +558,7 @@ async function checkPackageUpdate() {
     const id = await install()
     if (id) selectedId.value = id
     await refresh()
-    ElMessage.success('官方环境已更新')
+    ElMessage.success(pkg.bundled ? '官方环境已更新' : `${pkg.name} ${version} 已加入包库`)
   })
 }
 async function uninstall() {
@@ -563,6 +658,7 @@ onBeforeUnmount(() => {
       :key="remoteEnvironment.environmentVersion"
       :value="remoteEnvironment.environmentVersion"
     />
+    <InstallProgress v-if="!adding" :value="progress" />
     <p v-if="error" class="message error" role="alert">{{ error }}</p>
     <p v-if="notice" class="message" role="status">{{ notice }}</p>
     <div class="workspace">
@@ -755,7 +851,9 @@ onBeforeUnmount(() => {
                     v-if="!readonly && (selected.local?.bundled || selected.local?.source.kind === 'npm')"
                     class="detail-actions"
                   >
-                    <button :disabled="busy || offline" @click="checkPackageUpdate">检查数据包更新</button>
+                    <button :disabled="busy || offline" @click="checkPackageUpdate">
+                      {{ selected.local?.bundled ? '检查官方环境更新' : '获取新版本' }}
+                    </button>
                   </div>
                   <div v-if="!readonly && selected.local && !selected.builtin" class="detail-actions">
                     <button :disabled="busy" @click="addOtherVersion">安装其他版本</button
@@ -819,13 +917,7 @@ onBeforeUnmount(() => {
         <p>
           {{ job.stage === 'recording' && job.status === 'running' ? '保存安装记录' : installLabels[job.status] }}
         </p>
-        <ElProgress
-          v-if="job.status === 'running'"
-          indeterminate
-          :percentage="100"
-          :show-text="false"
-          aria-label="正在安装"
-        />
+        <InstallProgress v-if="['queued', 'running'].includes(job.status)" :value="{ stage: job.stage }" />
         <p v-if="job.error">{{ contentTaskError(job.error) }}</p>
         <ElButton
           v-if="['queued', 'running'].includes(job.status)"
@@ -848,6 +940,8 @@ onBeforeUnmount(() => {
     </ElDialog>
     <ElDialog
       v-model="adding"
+      :show-close="!busy"
+      :close-on-press-escape="!busy"
       title="安装内容包"
       width="min(32rem, calc(100vw - 24px))"
       append-to-body
@@ -892,20 +986,35 @@ onBeforeUnmount(() => {
             >仅使用本机已有的 npm 缓存</ElCheckbox
           >
         </template>
-        <PackageTargetPicker v-if="adding" v-model="installTarget" location="desktop" :disabled="busy" />
+        <ElCheckbox v-model="libraryOnly" :disabled="busy">仅加入包库</ElCheckbox>
+        <PackageTargetPicker
+          v-if="adding && !libraryOnly"
+          v-model="installTarget"
+          location="desktop"
+          :disabled="busy"
+        />
+        <InstallProgress :value="progress" />
         <div v-if="!pendingJoin">
-          <ElButton :disabled="busy || !installTarget" @click="inspectFile">选择归档并加入</ElButton>
+          <ElButton :disabled="busy || (!libraryOnly && !installTarget)" @click="inspectFile">{{
+            libraryOnly ? '选择归档' : '选择归档并加入'
+          }}</ElButton>
         </div>
         <p v-if="error" role="alert" class="problem">{{ error }}</p>
         <div class="flex justify-end gap-2">
-          <ElButton @click="adding = false">取消</ElButton>
+          <ElButton :disabled="busy" @click="adding = false">取消</ElButton>
           <ElButton
             native-type="submit"
             type="primary"
             :loading="busy"
-            :disabled="(!pendingJoin && !canInstall) || !installTarget"
+            :disabled="(!pendingJoin && !canInstall) || (!libraryOnly && !installTarget)"
             >{{
-              installTarget?.copyOnJoin ? '复制并加入' : installTarget?.revision === null ? '创建并加入' : '加入环境'
+              libraryOnly
+                ? '加入包库'
+                : installTarget?.copyOnJoin
+                  ? '复制并加入'
+                  : installTarget?.revision === null
+                    ? '创建并加入'
+                    : '加入环境'
             }}</ElButton
           >
         </div>

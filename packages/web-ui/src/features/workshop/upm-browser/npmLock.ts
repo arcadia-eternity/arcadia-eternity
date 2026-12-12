@@ -11,6 +11,7 @@ import { validatePackagePath } from '@arcadia-eternity/pack-loader/browser-insta
 import { browserNpmArchiveUrl } from '@/services/packageSources'
 import type { readWebInstallation } from '@/services/webInstallation'
 import type { RootManifest } from 'upm/resolver'
+import type { ReportProgress } from '../../content/installProgress'
 import type { Json } from '@arcadia-eternity/pack-loader/native'
 import type { WorkshopGraphPackage, WorkshopInstallTarget } from '@arcadia-eternity/pack-loader/workshop'
 import { archiveIntegrity, unpackPackageArchive } from '../packageArchive'
@@ -207,6 +208,7 @@ export async function replayNpmLock(
   recipe: ReadonlyMap<string, Uint8Array<ArrayBuffer>> | undefined,
   signal: AbortSignal,
   provided?: ReadonlyMap<string, Map<string, Uint8Array>>,
+  report?: ReportProgress,
 ) {
   const packages = new Map<string, BrowserPackage>()
   const direct: Record<string, string> = Object.create(null)
@@ -270,6 +272,7 @@ export async function replayNpmLock(
       throw new Error('工坊依赖不支持浏览器平台：' + location)
     }
     if (packages.size >= 300) throw new Error('工坊包过多')
+    report?.({ stage: 'acquiring', name: location.split('node_modules/').at(-1) })
     const files = await readFiles(pin)
     const raw = packageManifest(files.get('package.json'))
     const name = location.split(/(?:^|\/)node_modules\//).at(-1)

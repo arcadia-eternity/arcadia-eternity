@@ -204,7 +204,8 @@ describe('shared management console', () => {
             projects: [{ id: 'sample', name: '@test/sample', title: '测试', kind }],
             revocations: [],
           }
-        } else if (options.method === 'POST' && route === path + '/install') {
+        } else if (route === '/operations/install-1') result = { id: 'install-1', status: 'succeeded' }
+        else if (options.method === 'POST' && route === path + '/install') {
           post(JSON.parse(String(options.body)))
           result = { id: 'install-1', status: 'queued' }
         }
@@ -240,7 +241,7 @@ describe('shared management console', () => {
           ? { environmentId: expect.stringMatching(/^custom-/), newEnvironmentName: '好友对战', expectedRevision: null }
           : { environmentId: 'friends', expectedRevision: 'draft-4' })),
     })
-    expect(page.text()).toContain('已向「服务器 remote」提交安装任务')
+    expect(page.text()).toContain('已安装到「服务器 remote」')
     expect(local).not.toHaveBeenCalled()
   })
 

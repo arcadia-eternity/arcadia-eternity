@@ -104,6 +104,7 @@ export interface ArcadiaDesktopApi {
   getAppVersion: () => Promise<string>
   openManualUpdate?: () => Promise<void>
   checkForUpdates?: () => Promise<DesktopUpdateCheckResult>
+  onUpdateProgress?: (callback: (value: { transferred: number; total: number }) => void) => () => void
   downloadUpdate?: () => Promise<void>
   downloadAndInstallUpdate?: () => Promise<void>
   relaunch: () => Promise<void>

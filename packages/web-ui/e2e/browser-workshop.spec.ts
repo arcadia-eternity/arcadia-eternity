@@ -87,6 +87,173 @@ async function routeShippedDefaultRecipe(page: Page) {
   return release
 }
 
+test('previews an isolated base update and commits exactly the prepared browser installation', async ({ page }) => {
+  test.setTimeout(120_000)
+  const base = '@arcadia-eternity/data-pack-base'
+  const old = (await (await page.request.get('/official-content/release.json')).json()).version
+  const next = inc(old, 'patch')!
+  const { archive } = await patchOfficialContent(page, () => {}, undefined, next)
+  await page.unroute('**/official-content/release.json')
+  await page.addInitScript(() => localStorage.setItem('arcadia.package-sources.use-mirrors', 'false'))
+  await routeWorkshopIndex(page, [npmProject(base, 'package', '基础内容包')])
+  const registry = 'https://registry.npmjs.org/'
+  const tarball = `${registry}${base}/-/data-pack-base-${next}.tgz`
+  const manifest = { name: base, version: next, engines: { arcadia: '*' }, dist: { tarball, integrity: sri(archive) } }
+  let downloads = 0
+  await page.route(registry + '**', route => {
+    const path = decodeURIComponent(route.request().url().slice(registry.length))
+    if (path === base) return route.fulfill({ json: { versions: { [next]: manifest }, 'dist-tags': { latest: next } } })
+    if (path === base + '/' + next) return route.fulfill({ json: manifest })
+    if (route.request().url() === tarball) {
+      downloads++
+      return route.fulfill({ body: archive })
+    }
+    return route.abort()
+  })
+  await page.goto('/environments')
+  await page.getByRole('button', { name: '检查环境版本' }).click()
+  await expect(page.getByRole('dialog').getByRole('alert')).toContainText('未能检查')
+  await page.keyboard.press('Escape')
+  await page.getByRole('button', { name: '新建环境' }).click()
+  const editor = page.getByRole('form', { name: '编辑环境' })
+  await editor.getByLabel('名称', { exact: true }).fill('自建练习场')
+  await editor.getByLabel('标识', { exact: true }).fill('practice')
+  await editor.getByRole('button', { name: '保存并应用' }).click()
+  const update = page.getByRole('button', { name: '更新依赖' })
+  await expect(update).toBeVisible()
+  const read = () =>
+    page.evaluate(async () => {
+      const libraryPath = '/src/services/browserWorkshopLibrary.ts'
+      const basePath = '/src/services/webInstallation.ts'
+      const library = await import(libraryPath)
+      const load = async (id: string) => (await library.readBrowserInstallation('workshop:' + id)).info
+      return {
+        current: await load('practice'),
+        sibling: await load('builtin-server'),
+        active: (await (await import(basePath)).readWebInstallation()).release.version,
+      }
+    })
+  const previous = await read()
+  expect(previous.active).toBe(old)
+  await update.click()
+  const dialog = page.getByRole('dialog', { name: /自建练习场/ })
+  await expect(dialog.getByRole('checkbox')).toBeChecked()
+  expect(downloads).toBe(0)
+  await dialog.getByRole('button', { name: /预览更新/ }).click()
+  await expect(dialog.getByRole('button', { name: '应用更新' })).toBeVisible({ timeout: 40_000 })
+  expect(await read()).toEqual(previous)
+  expect(downloads).toBe(1)
+  await dialog.getByRole('button', { name: '应用更新' }).click()
+  await expect(dialog.getByText('已更新所选内容包')).toBeVisible()
+  const updated = await read()
+  expect(updated.current.packages).toEqual([expect.objectContaining({ name: base, version: next })])
+  expect(updated.current.dependencySpecs).toEqual({ [base]: '^' + old })
+  expect(updated.sibling).toEqual(previous.sibling)
+  expect(updated.active).toBe(old)
+  expect(downloads).toBe(1)
+  await dialog.getByRole('button', { name: '重新检查' }).click()
+  await expect(dialog.getByText('范围内无更新')).toBeVisible()
+  expect(await read()).toEqual(updated)
+})
+
+test('updates one npm dependency through UPM, retaining the other locked version and all ranges', async ({ page }) => {
+  test.setTimeout(120_000)
+  const base = '@arcadia-eternity/data-pack-base'
+  const names = ['@demo/forest', '@demo/ocean']
+  await page.addInitScript(() => localStorage.setItem('arcadia.package-sources.use-mirrors', 'false'))
+  await routeWorkshopIndex(
+    page,
+    [base, ...names].map(name => npmProject(name, 'package', name)),
+  )
+  const registry = 'https://registry.npmjs.org/'
+  const archives = new Map<string, Buffer>()
+  const manifests: Record<string, Record<string, unknown>> = {}
+  for (const name of names) {
+    const id = name.split('/')[1]!
+    manifests[name] = {}
+    for (const version of ['1.0.0', '1.1.0', '2.0.0']) {
+      const pkg = {
+        name,
+        version,
+        arcadia: { formatVersion: 1, projectId: id, namespace: id, content: 'content.json' },
+      }
+      const tarball = `${registry}${name}/-/${id}-${version}.tgz`
+      const bytes = await packageArchive(pkg, { 'content.json': Buffer.from('{}') })
+      manifests[name]![version] = { ...pkg, dist: { tarball, integrity: sri(bytes) } }
+      archives.set(tarball, bytes)
+    }
+  }
+  let unlock!: () => void
+  const waiting = new Promise<void>(resolve => {
+    unlock = resolve
+  })
+  let downloads = 0
+  await page.route(registry + '**', async route => {
+    const url = decodeURIComponent(route.request().url())
+    const path = url.slice(registry.length)
+    if (path === base) return route.fulfill({ json: { versions: {} } })
+    const bytes = archives.get(url)
+    if (bytes) {
+      if (url.endsWith('forest-1.1.0.tgz')) {
+        downloads++
+        await waiting
+      }
+      return route.fulfill({ body: bytes })
+    }
+    if (manifests[path])
+      return route.fulfill({ json: { name: path, versions: manifests[path], 'dist-tags': { latest: '2.0.0' } } })
+    const split = path.lastIndexOf('/')
+    const metadata = manifests[path.slice(0, split)]?.[path.slice(split + 1)]
+    return metadata ? route.fulfill({ json: metadata }) : route.abort()
+  })
+  await page.goto('/environments')
+  await page.evaluate(async names => {
+    const path = '/src/features/workshop/workshopSource.ts'
+    const library = '/src/services/browserWorkshopLibrary.ts'
+    const source = (await import(path)).createWorkshopSource()
+    await source.view('official', true)
+    let destination: { id: string; name: string; revision: string | null } = {
+      id: 'seaside',
+      name: '海岸练习场',
+      revision: null,
+    }
+    for (const name of names) {
+      const result = await source.install({ action: 'install', name, version: '1.0.0' }, destination)
+      const { info } = await (await import(library)).readBrowserInstallation(result.browserEnvironmentId)
+      destination = { id: info.id, name: info.name, revision: info.editRevision }
+    }
+  }, names)
+  await page.reload()
+  await page
+    .getByRole('navigation', { name: '选择环境' })
+    .getByRole('button', { name: /海岸练习场/ })
+    .click()
+  await page.getByRole('button', { name: '更新依赖' }).click()
+  const dialog = page.getByRole('dialog', { name: /海岸练习场/ })
+  await expect(dialog.getByText('2.0.0 超出范围')).toHaveCount(2)
+  await page.setViewportSize({ width: 390, height: 844 })
+  await expect.poll(() => dialog.evaluate(el => el.scrollWidth <= el.clientWidth)).toBe(true)
+  await dialog.getByText('@demo/ocean', { exact: true }).click()
+  await dialog.getByRole('button', { name: '预览更新（1）' }).click()
+  await expect.poll(() => downloads, { timeout: 20000 }).toBe(1)
+  await expect(dialog.getByRole('progressbar')).toBeVisible()
+  await expect(dialog.getByRole('progressbar')).not.toHaveAttribute('value', /.+/)
+  unlock()
+  await expect(dialog.getByRole('button', { name: '应用更新' })).toBeVisible({ timeout: 20000 })
+  await expect(dialog.getByText('@demo/ocean')).toHaveCount(0)
+  await dialog.getByRole('button', { name: '应用更新' }).click()
+  await expect(dialog.getByText('已更新所选内容包')).toBeVisible()
+  const actual = await page.evaluate(async () => {
+    const path = '/src/services/browserWorkshopLibrary.ts'
+    const { info, material } = await (await import(path)).readBrowserInstallation('workshop:seaside')
+    return { specs: info.dependencySpecs, lock: JSON.parse(material.lockfile).packages }
+  })
+  expect(actual.specs).toMatchObject({ '@demo/forest': '^1.0.0', '@demo/ocean': '^1.0.0' })
+  expect(actual.lock['node_modules/@demo/forest'].version).toBe('1.1.0')
+  expect(actual.lock['node_modules/@demo/ocean'].version).toBe('1.0.0')
+  expect(downloads).toBe(1)
+})
+
 test('updates workspace environments from a newer website release without contacting npm', async ({ page }) => {
   test.setTimeout(180_000)
   const id = 'workshop:builtin-server'
@@ -291,8 +458,10 @@ test('updates the shipped default through both workspace and workshop while pres
   }, id)
   await page.getByRole('button', { name: '检查环境版本' }).click()
   const dialog = page.getByRole('dialog', { name: '环境版本更新' })
-  await expect(dialog.getByRole('button', { name: '更新', exact: true })).toBeVisible()
-  await dialog.getByRole('button', { name: '更新', exact: true }).click()
+  await dialog.getByRole('button', { name: '查看变更', exact: true }).click()
+  await expect(dialog.getByText('单项资质上限')).toBeVisible({ timeout: 30000 })
+  expect(await readInstallation()).toEqual(before)
+  await dialog.getByRole('button', { name: '应用更新', exact: true }).click()
   await expect.poll(async () => (await readInstallation()).max).toBe(90)
   expect((await readInstallation()).info.environmentPackage.version).toBe(next)
   expect(await readInstallation('workshop:training-120')).toEqual(training)
@@ -304,6 +473,9 @@ test('updates the shipped default through both workspace and workshop while pres
   await page.goto('/workshop?package=' + encodeURIComponent(recipeName))
   await expect(page.getByRole('button', { name: '更新到 ' + newer, exact: true })).toBeVisible()
   await page.getByRole('button', { name: '更新到 ' + newer, exact: true }).click()
+  await expect(page.getByText('单项资质上限', { exact: true })).toBeVisible({ timeout: 30000 })
+  expect((await readInstallation()).max).toBe(90)
+  await page.getByRole('button', { name: '应用更新', exact: true }).click()
   await expect.poll(async () => (await readInstallation()).max).toBe(100)
   await page.goto('/environments')
   await expect(directory.getByRole('button', { name: /默认环境.*此浏览器/ })).toHaveCount(1)
@@ -622,10 +794,12 @@ test('installs an npm environment atomically, then plays it after reload without
   const reinstalled = (await installed()).find((row: { id: string }) => row.id === edited.id)
   expect(reinstalled.direct.map((pkg: { name: string }) => pkg.name)).toEqual([base, name])
   offerUpdate = true
-  await detail.getByRole('button', { name: '检查环境版本' }).click({ timeout: 15_000 })
+  await expect(detail.getByRole('button', { name: '检查环境版本' })).toHaveCount(0)
+  await detail.getByRole('button', { name: '检查全部订阅' }).click({ timeout: 15_000 })
   const updates = page.getByRole('dialog', { name: '环境版本更新' })
-  await updates.getByRole('button', { name: '更新', exact: true }).click({ timeout: 15_000 })
-  await expect(updates.getByRole('status')).toHaveText('所有环境均为最新版本。', { timeout: 30_000 })
+  await updates.getByRole('button', { name: '查看变更', exact: true }).click({ timeout: 15_000 })
+  await updates.getByRole('button', { name: '应用更新', exact: true }).click({ timeout: 30_000 })
+  await expect(updates.getByText(`已更新至 ${nextVersion}`, { exact: false })).toBeVisible({ timeout: 30_000 })
   await page.keyboard.press('Escape')
   await expect(updates).toBeHidden()
   const updated = (await installed()).find((row: { id: string }) => row.id === recipe.id)
@@ -1211,6 +1385,10 @@ for (const mirror of [true, false])
       })
     } else {
       const api = `https://api.github.com/repos/${repository}`
+      await context.route(`${api}/git/ref/tags/v${version}`, route => {
+        tagRequests++
+        return route.fulfill({ json: { object: { type: 'commit', sha: commit } } })
+      })
       await context.route(`${api}/tags?per_page=100&page=1`, route => {
         versionRequests++
         return route.fulfill({ json: [{ name: version, commit: { sha: commit } }] })
@@ -1340,8 +1518,9 @@ for (const mirror of [true, false])
       sameRoom: true,
       sameExactRoom: true,
     })
-    expect(versionRequests).toBe(mirror ? 1 : 2)
-    expect(tagRequests).toBe(mirror ? 1 : 0)
+    // Joining an explicitly selected version resolves its exact tag once. Replaying the lock needs neither lookup.
+    expect(versionRequests).toBe(mirror ? 0 : 1)
+    expect(tagRequests).toBe(1)
     expect(unexpected).toEqual([])
     if (!mirror) expect(rawRequests).toBeGreaterThan(0)
   })

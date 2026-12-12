@@ -401,6 +401,12 @@ test('sends the shipped base through the package installer', async () => {
     directory: join(root, 'shipped'),
     host: {
       ...shipped.host,
+      async installBaseInEnvironment(destination, version, verify) {
+        assert.equal(destination.id, 'practice')
+        assert.throws(() => verify([{ name: base, version: '4.0.0' }]), /WORKSHOP_SOURCE_MISMATCH/)
+        verify([{ name: base, version }])
+        return { operationId: 'scoped' }
+      },
       installPackage: async spec => {
         shipped.calls.push(spec)
         return 'p0'
@@ -410,6 +416,15 @@ test('sends the shipped base through the package installer', async () => {
     now: () => now,
   })
   assert.deepEqual(await workshop.request({ action: 'install', name: base, version: '5.1.0' }), { packageId: 'p0' })
+  assert.deepEqual(
+    await workshop.request({
+      action: 'install',
+      name: base,
+      version: '5.1.0',
+      baseDestination: { id: 'practice', name: '练习', revision: 'a' },
+    }),
+    { operationId: 'scoped' },
+  )
   assert.deepEqual(shipped.calls, [base + '@5.1.0'])
 })
 

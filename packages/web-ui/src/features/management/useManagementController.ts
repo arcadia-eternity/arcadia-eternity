@@ -4,6 +4,8 @@ import type {
   EnvironmentImportProbe,
 } from '@arcadia-eternity/content-sdk/management-workspace'
 import { waitForEnvironmentApply } from '@/features/content/waitForEnvironmentApply'
+import { stageLabels, useInstallProgress, type ReportProgress } from '@/features/content/installProgress'
+import type { PreviewDependencies, DependencyRequest, PreparedUpdate } from '@/features/content/environmentUpdates'
 import { contentTaskError } from '@/utils/contentTaskMessages'
 import { computed, onBeforeUnmount, onMounted, ref, shallowRef, watch } from 'vue'
 import { getBackendOrigin } from '@/bootstrap/deployment'
@@ -72,6 +74,7 @@ export function useManagementController(
   const sidebarOpen = ref(false)
   const passkeyAvailable = window.isSecureContext && !!window.PublicKeyCredential
   const environmentSaveSequence = ref(0)
+  const { progress: environmentProgress, report } = useInstallProgress()
   const serverName = ref('')
   const nameRevision = ref<number>()
   const settingsSaveSequence = ref(0)
@@ -131,6 +134,7 @@ export function useManagementController(
   }
   const taskKinds: Record<string, string> = {
     'environment.apply': '保存并应用',
+    'environment.update': '更新环境依赖',
     'binding.reload': '重新加载环境',
     'environment.import': '导入环境',
     'workshop.install': '安装工坊项目到服务器',
@@ -156,11 +160,7 @@ export function useManagementController(
     'principal.create': '创建管理身份',
   }
   const taskStages: Record<string, string> = {
-    resolving: '解析依赖',
-    acquiring: '获取来源',
-    installing: '下载并安装',
-    verifying: '校验材料',
-    preparing: '准备环境',
+    ...stageLabels,
     exporting: '正在导出环境',
     importing: '正在导入环境',
     capturing: '正在保存材料与状态',
@@ -318,6 +318,49 @@ export function useManagementController(
     emit('navigate', { target: target.value, tab: tab.value })
   })
   watch(target, () => emit('navigate', { target: target.value, tab: tab.value }))
+  async function followOperation(operation: ManagementOperation, notify: ReportProgress = report) {
+    const current = client.value
+    if (!current || !operation.id) throw new Error('无法读取任务')
+    const generation = targetGeneration
+    notify({ stage: 'queued' })
+    return waitForEnvironmentApply(
+      () => current.request<ManagementOperation>('GET', `/operations/${encodeURIComponent(operation.id)}`),
+      () => !disposed && generation === targetGeneration && client.value === current,
+      notify,
+    )
+  }
+  const previewDependencies: PreviewDependencies = async (environment, versions, notify) => {
+    const current = client.value
+    const path = `${workspacePath.value}/environments/${encode(environment.document.id)}/dependency-update`
+    async function request(update: DependencyRequest, callback: ReportProgress) {
+      if (!current || current !== client.value) throw new Error('管理连接已断开')
+      let result: unknown
+      const submitted = await state.mutate<ManagementOperation>(
+        'POST',
+        path,
+        {
+          ...update,
+          expectedRevision: environment.revision,
+        },
+        undefined,
+        async operation => {
+          result = (await followOperation(operation, callback))?.result
+        },
+      )
+      if (!submitted) throw new Error(error.value || '更新失败')
+      notice.value = ''
+      return result
+    }
+    const plan = (await request({ versions }, notify)) as PreparedUpdate
+    if (!plan?.token || !Array.isArray(plan.changes)) throw new Error('无法预览更新')
+    return {
+      changes: plan.changes,
+      async apply(callback) {
+        await request({ token: plan.token }, callback)
+        notice.value = '依赖已更新。'
+      },
+    }
+  }
   async function saveEnvironment(
     document: ManagedEnvironmentDocument,
     expectedRevision: string | null,
@@ -325,7 +368,7 @@ export function useManagementController(
   ) {
     const current = client.value
     if (!current) return false
-    const generation = targetGeneration
+    report({ stage: 'preparing' })
     const submitted = await state.mutate<ManagementOperation>(
       'POST',
       `${workspacePath.value}/environments/apply`,
@@ -336,12 +379,10 @@ export function useManagementController(
       },
       undefined,
       async operation => {
-        await waitForEnvironmentApply(
-          () => current.request<ManagementOperation>('GET', `/operations/${encodeURIComponent(operation.id)}`),
-          () => !disposed && generation === targetGeneration,
-        )
+        await followOperation(operation)
       },
     )
+    environmentProgress.value = undefined
     if (submitted) {
       notice.value = '环境已保存并应用。'
       environmentSaveSequence.value++
@@ -403,9 +444,22 @@ export function useManagementController(
     environmentId?: string
     expectedRevision?: string | null
   }) {
-    const succeeded = await state.mutate('POST', `${workspacePath.value}/import`, input)
-    if (succeeded) tab.value = 'tasks'
-    return succeeded
+    report({ stage: 'importing' })
+    try {
+      const succeeded = await state.mutate<ManagementOperation>(
+        'POST',
+        `${workspacePath.value}/import`,
+        input,
+        undefined,
+        async operation => {
+          await followOperation(operation)
+        },
+      )
+      if (succeeded) notice.value = '已导入环境。'
+      return succeeded
+    } finally {
+      environmentProgress.value = undefined
+    }
   }
   async function downloadEnvironment(operation: ManagementOperation) {
     const result = operation.result as { downloadPath?: unknown; filename?: unknown; expiresAt?: unknown } | undefined
@@ -606,6 +660,9 @@ export function useManagementController(
     logout,
     loginPasskey,
     saveEnvironment,
+    followOperation,
+    previewDependencies,
+    environmentProgress,
     deleteEnvironment,
     terminateBattle,
     useEnvironment,

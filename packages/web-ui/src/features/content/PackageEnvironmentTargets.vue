@@ -1,12 +1,14 @@
 <script setup lang="ts">
 import { ElButton, ElCheckbox, ElInput } from 'element-plus'
-import { computed, onMounted, ref, shallowRef } from 'vue'
+import { computed, onBeforeUnmount, onMounted, ref, shallowRef } from 'vue'
 import type { SourceProject } from '@/features/authoring/types'
 import { isRemoteContentActive } from '@/i18n/serverContent'
 import { useGameDataStore } from '@/stores/gameData'
 import type { InstalledContentPackage } from '@/types/contentPackages'
 import type { ManagedEnvironment, ManagedEnvironmentInstallation } from '@/types/management'
-import { contentTaskError } from '@/utils/contentTaskMessages'
+import { waitForEnvironmentApply } from './waitForEnvironmentApply'
+import InstallProgress from './InstallProgress.vue'
+import { useInstallProgress } from './installProgress'
 import { installProjectBuild, localEnvironmentRequest } from './localEnvironmentPackages'
 
 import { packageJoinRequest, planPackageJoin } from './packageTarget'
@@ -23,6 +25,11 @@ const targets = computed(() => snapshot.value?.environments ?? [])
 const base = computed(() => snapshot.value?.environments.find(item => item.builtin))
 const gameData = useGameDataStore()
 const pendingId = ref('')
+const { progress, report } = useInstallProgress()
+let disposed = false
+onBeforeUnmount(() => {
+  disposed = true
+})
 const phase = ref('')
 const completedId = ref('')
 const error = ref('')
@@ -78,34 +85,31 @@ async function add(target?: ManagedEnvironment) {
   error.value = ''
   try {
     phase.value = '正在构建'
-    const pkg = props.project ? await installProjectBuild(props.project.id) : props.installed
+    const pkg = props.project ? await installProjectBuild(props.project.id, report) : props.installed
     if (!pkg) throw new Error('找不到本地内容包')
     phase.value = '正在加入'
+    report({ stage: 'preparing', name: destination.name })
     const input = packageJoinRequest(destination, pkg, seed?.document, copyFrom?.revision)
     const { operationId } = await localEnvironmentRequest<{ operationId: string }>({
       ...input,
       allowDownload: allowDownload.value,
     })
-    for (;;) {
-      const state = await refresh()
-      const operation = state.operations.find(job => job.id === operationId)
-      if (operation?.status === 'succeeded') {
-        completedId.value = destination.id
-        creating.value = false
-        newName.value = ''
-        if (state.selectedEnvironmentId === destination.id && !isRemoteContentActive()) await gameData.reload()
-        break
-      }
-      if (!operation || !['running', 'queued'].includes(operation.status)) {
-        throw new Error(contentTaskError(operation?.error) || '任务已结束，请检查环境后重试。')
-      }
-      await new Promise(resolve => setTimeout(resolve, 1000))
-    }
+    await waitForEnvironmentApply(
+      async () => (await refresh()).operations.find(job => job.id === operationId),
+      () => !disposed,
+      report,
+    )
+    if (disposed) return
+    completedId.value = destination.id
+    creating.value = false
+    newName.value = ''
+    if (snapshot.value?.selectedEnvironmentId === destination.id && !isRemoteContentActive()) await gameData.reload()
   } catch (cause) {
     error.value = cause instanceof Error ? cause.message : '加入环境失败'
     showDownloadOption.value = true
     await refresh().catch(() => {})
   } finally {
+    progress.value = undefined
     pendingId.value = ''
   }
 }
@@ -123,6 +127,7 @@ async function add(target?: ManagedEnvironment) {
         >新建环境</ElButton
       >
     </header>
+    <InstallProgress :value="progress" />
     <p v-if="!snapshot && !error" role="status">正在读取环境…</p>
     <ul v-if="rows.length">
       <li v-for="{ target, member, included } in rows" :key="target.document.id">

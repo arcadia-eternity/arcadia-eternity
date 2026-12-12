@@ -96,6 +96,9 @@ function selectGroup(group: [EnvironmentLocation, ...EnvironmentLocation[]]) {
             [...new Set(group.flatMap(entry => entry.sources ?? [entry.source]))].join(' · ')
           }}</small>
           <small v-if="group.some(entry => entry.current)">本地使用中</small>
+          <small v-if="(activeGroup === id ? active : group[0])?.updateStatus" class="update-status">{{
+            (activeGroup === id ? active : group[0])?.updateStatus
+          }}</small>
         </span>
       </ElButton>
     </nav>
@@ -136,6 +139,9 @@ small,
 p {
   font-size: 12px;
   color: var(--el-text-color-secondary);
+}
+.update-status {
+  color: var(--el-color-primary);
 }
 nav {
   display: grid;

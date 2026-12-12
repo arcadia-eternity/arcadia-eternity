@@ -14,6 +14,8 @@ import { Plus } from '@element-plus/icons-vue'
 import EnvironmentLayout from '@/features/content/EnvironmentLayout.vue'
 import EnvironmentPanel from '@/features/content/EnvironmentPanel.vue'
 import EnvironmentDetailHeading from '@/features/content/EnvironmentDetailHeading.vue'
+import DependencyUpdates from '@/features/content/DependencyUpdates.vue'
+import type { PreviewDependencies, UpdateSource } from '@/features/content/environmentUpdates'
 import EnvironmentPackageRow from '@/features/content/EnvironmentPackageRow.vue'
 import EnvironmentPackagePreview from '@/features/content/EnvironmentPackagePreview.vue'
 import { indexPackagePreviews, packagePreview } from '@/features/content/environmentPackagePreview'
@@ -77,7 +79,8 @@ const props = withDefaults(
     installations: ManagedEnvironmentInstallation[]
     canEdit: boolean
     canPrepare: boolean
-    updateDependencies?: (environment: ManagedEnvironment) => unknown
+    updateDependencies?: PreviewDependencies
+    updateSource?: UpdateSource
     previewExport?: (id: string) => Promise<EnvironmentExportPreview>
     canExport?: boolean
     canAttachMedia?: boolean
@@ -478,6 +481,7 @@ function save() {
               <ElTag v-if="currentVersion" type="success" size="small">已就绪</ElTag>
               <ElTag v-else type="warning" size="small">待应用</ElTag>
             </template>
+            <slot name="release" :environment="selectedEnvironment" />
             <ElButton
               v-if="!selectedEnvironment.builtin && !selectedEnvironment.readOnly"
               :disabled="!canEdit || !canEditSelected || busy"
@@ -485,13 +489,14 @@ function save() {
               native-type="button"
               >编辑</ElButton
             >
-            <ElButton
+            <DependencyUpdates
               v-if="updateDependencies && !selectedEnvironment.builtin && !selectedEnvironment.readOnly"
+              :environment="selectedEnvironment"
+              :installation="currentVersion"
+              :source="updateSource"
+              :preview="updateDependencies"
               :disabled="!canPrepare || !canEditSelected || busy"
-              @click="updateDependencies(selectedEnvironment)"
-              native-type="button"
-              >更新依赖</ElButton
-            >
+            />
             <ElButton
               :disabled="!canEdit || !canEditSelected || busy"
               @click="duplicate(selectedEnvironment)"

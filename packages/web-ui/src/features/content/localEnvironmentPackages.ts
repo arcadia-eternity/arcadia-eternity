@@ -1,4 +1,5 @@
 import { waitForEnvironmentApply } from './waitForEnvironmentApply'
+import type { ReportProgress } from './installProgress'
 import type { ManagedEnvironment } from '@/types/management'
 import type { PackageEnvironmentTarget } from './packageTarget'
 import { authorCall, type AuthorJob } from '@/features/authoring/types'
@@ -16,7 +17,8 @@ export async function localEnvironmentRequest<T>(input: Record<string, unknown>)
   return response.result as T
 }
 
-export async function installProjectBuild(id: string) {
+export async function installProjectBuild(id: string, report?: ReportProgress) {
+  report?.({ stage: 'building' })
   const jobs = () => authorCall<AuthorJob[]>({ action: 'jobs', id })
   let job = (await jobs()).find(item => item.kind === 'pack' || item.kind === 'release')
   if (!job || job.stale || !['succeeded', 'queued', 'running'].includes(job.state))
@@ -28,6 +30,7 @@ export async function installProjectBuild(id: string) {
   }
   if (job?.state !== 'succeeded' || job.stale)
     throw new Error(job?.diagnostics?.[0]?.message || '构建未完成或已过期，请在创作工作台查看任务。')
+  report?.({ stage: 'installing' })
   const result = await authorCall<{ packageId: string }>({ action: 'install-built-author-pack', id, jobId })
   const snapshot = await createLocalContentLibraryClient(window.arcadiaDesktop)?.list()
   const pkg = snapshot?.packages.find(pkg => pkg.id === result.packageId && !pkg.error)
@@ -40,7 +43,9 @@ export async function joinLocalPackage(
   target: PackageEnvironmentTarget,
   pkg: Pick<InstalledContentPackage, 'name' | 'version' | 'source'>,
   allowDownload = false,
+  report?: ReportProgress,
 ) {
+  report?.({ stage: 'preparing', name: target.name })
   const snapshot =
     target.revision === null || target.copyOnJoin
       ? await localEnvironmentRequest<{
@@ -76,6 +81,7 @@ export async function joinLocalPackage(
       return snapshot.operations.find(job => job.id === operationId)
     },
     () => true,
+    report,
   )
   return { ...destination, selected: selectedEnvironmentId === destination.id }
 }

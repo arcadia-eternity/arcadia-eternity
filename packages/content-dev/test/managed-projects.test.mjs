@@ -120,7 +120,15 @@ test('host registered built sources install without lifecycle or module executio
     validate,
   )
   assert.equal(beforeCommit, true)
-  assert.deepEqual(stages, ['resolving', 'acquiring', 'installing', 'verifying', 'preparing', 'preparing'])
+  assert.deepEqual(stages, [
+    'resolving',
+    'acquiring',
+    'installing',
+    'verifying',
+    'preparing',
+    'preparing',
+    'committing',
+  ])
   await writeFile(join(source, 'content.json'), '{"power":99}')
   assert.equal(
     JSON.parse(await readFile(join(version.directory, 'node_modules/sample/content.json'), 'utf8')).power,
@@ -393,6 +401,41 @@ test('base updates are explicit, stay within each declaration and keep exact pin
     validate,
   )
   assert.equal(await installed('ranged'), '1.0.0')
+  const preview = await projects.prepareEnvironment(
+    workspace,
+    { environmentId: 'ranged', expectedRevision: ranged.revision, dependencyUpdate: { versions: { [name]: '1.1.0' } } },
+    validate,
+  )
+  assert.deepEqual(preview.updatePreview.changes, [{ name, before: '1.0.0', after: '1.1.0' }])
+  assert.equal(await installed('ranged'), '1.0.0')
+  const confirm = () =>
+    projects.prepareEnvironment(
+      workspace,
+      {
+        environmentId: 'ranged',
+        expectedRevision: ranged.revision,
+        dependencyUpdate: { token: preview.updatePreview.token },
+      },
+      validate,
+    )
+  await confirm()
+  assert.equal(await installed('ranged'), '1.1.0')
+  assert.equal(await installed('open'), '1.0.0')
+  assert.equal((await workspace.getDraft('ranged')).document.packages[name], '^1.0.0')
+  await assert.rejects(confirm(), { code: 'UPDATE_PREVIEW_EXPIRED' })
+  const fixed = await workspace.getDraft('pinned')
+  await assert.rejects(
+    projects.prepareEnvironment(
+      workspace,
+      {
+        environmentId: 'pinned',
+        expectedRevision: fixed.revision,
+        dependencyUpdate: { versions: { [name]: '1.1.0' } },
+      },
+      validate,
+    ),
+    { code: 'INSTALL_VERSION_INVALID' },
+  )
   for (const id of Object.keys(declarations)) {
     const draft = await workspace.getDraft(id)
     await projects.prepareEnvironment(

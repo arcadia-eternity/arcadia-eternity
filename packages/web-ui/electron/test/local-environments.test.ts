@@ -136,6 +136,44 @@ test('battle CLI snapshots retain the applied rules and release only their tempo
   }
 })
 
+test('previews a subscription without changing the workspace or acquiring it twice', async t => {
+  const f = await fixture(t)
+  let acquired = 0
+  const api = f.open({
+    async acquireRecipe(source, staging) {
+      acquired++
+      await mkdir(staging, { recursive: true })
+      const version = source.spec.split('@').at(-1)
+      await writeFile(
+        join(staging, 'package.json'),
+        JSON.stringify({ name: '@fixture/environment', version, dependencies: {} }),
+      )
+      return { document, directory: staging, integrity: 'sha512-' + 'A'.repeat(86) + '==' }
+    },
+  })
+  const source = version => ({ kind: 'npm', spec: `@fixture/environment@${version}` })
+  const install = await api.installRecipe(source('1.0.0'), {})
+  await api.waitForOperation(install.operationId)
+  const before = (await api.snapshot()).environments[0]
+  const update = async releaseUpdate =>
+    api.waitForOperation(
+      (
+        await api.installRecipe(source('1.1.0'), {
+          environmentId: document.id,
+          expectedRevision: before.revision,
+          releaseUpdate,
+          releasePackage: { name: '@fixture/environment', version: '1.1.0' },
+        })
+      ).operationId,
+    )
+  const preview = await update('preview')
+  assert.deepEqual((await api.snapshot()).environments[0], before)
+  assert.ok(preview.updatePreview.token)
+  await update({ token: preview.updatePreview.token })
+  assert.equal((await api.snapshot()).environments[0].environmentPackage.version, '1.1.0')
+  assert.equal(acquired, 2)
+})
+
 test('installs a recipe into a new persistent environment without replacing packages or existing material', async t => {
   const f = await fixture(t)
   const acquisitions = []
@@ -404,14 +442,16 @@ test('local add-package accepts a new version declaration and applies it atomica
     action: 'add-package',
     environmentId: document.id,
     name: 'sample',
-    version: '1.0.0',
+    version: '^1.0.0',
+    selectedPackage: { name: 'sample', version: '1.0.0' },
     expectedRevision: saved.revision,
   }
   await assert.rejects(api.request({ ...input, enabled: true }), { code: 'INVALID_REQUEST' })
   await assert.rejects(api.request({ ...input, action: 'package-state' }), { code: 'INVALID_ACTION' })
   const started = await api.request(input)
   assert.equal((await complete(api, started.operationId)).status, 'succeeded')
-  assert.equal((await workspace.getDraft(document.id)).document.packages.sample, '1.0.0')
+  assert.deepEqual(f.requests[0].options.dependencyUpdate, { versions: { sample: '1.0.0' } })
+  assert.equal((await workspace.getDraft(document.id)).document.packages.sample, '^1.0.0')
   const revision = (await workspace.getDraft(document.id)).revision
   await assert.rejects(api.request(input), { code: 'REVISION_CONFLICT' })
   assert.equal((await workspace.getDraft(document.id)).revision, revision)

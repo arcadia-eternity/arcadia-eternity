@@ -17,6 +17,7 @@ import {
 import type { ManagementController } from './useManagementController'
 import type { ManagementOperation } from '@/types/management'
 import { serverBackupDownload } from './useManagementConsole'
+import InstallProgress from '../content/InstallProgress.vue'
 const { controller } = defineProps<{ controller: ManagementController; contentOnly?: boolean }>()
 const {
   state,
@@ -120,16 +121,14 @@ const statusType = (value: string) =>
           </ElTableColumn>
           <ElTableColumn label="进度与操作" min-width="320">
             <template #default="{ row: operation }">
-              <p v-if="operation.status === 'running' && typeof operation.progress === 'object'">
-                {{
-                  operation.progress.message ??
-                  (operation.progress.stage ? taskStages[operation.progress.stage] : undefined) ??
-                  '正在处理'
-                }}
-                <span v-if="operation.progress.total"
-                  >{{ operation.progress.completed ?? 0 }} / {{ operation.progress.total }}</span
-                >
-              </p>
+              <InstallProgress
+                v-if="['running', 'queued'].includes(operation.status) && typeof operation.progress !== 'number'"
+                :value="{
+                  ...operation.progress,
+                  stage: operation.progress?.stage ?? operation.status,
+                  message: operation.progress?.message ?? taskStages[operation.progress?.stage],
+                }"
+              />
               <ElProgress
                 v-if="typeof operation.progress === 'number'"
                 :percentage="Math.max(0, Math.min(100, operation.progress))"
@@ -152,6 +151,7 @@ const statusType = (value: string) =>
               <ElButton
                 v-if="
                   !operation.committed &&
+                  operation.kind !== 'environment.update' &&
                   (operation.status === 'failed' ||
                     operation.status === 'interrupted' ||
                     operation.status === 'cancelled') &&

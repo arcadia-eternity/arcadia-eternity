@@ -11,6 +11,9 @@ import EnvironmentReleaseUpdates, { type EnvironmentReleaseTarget } from './Envi
 import type { WorkshopSource } from '../workshop/workshopSource'
 import type { ManagementOperation } from '@/types/management'
 import { waitForEnvironmentApply } from './waitForEnvironmentApply'
+import type { ReportProgress } from './installProgress'
+import type { PreparedUpdate } from './environmentUpdates'
+import { provideUpdateStatus } from './updateStatus'
 import '@/features/management/managementStyles'
 import '@/features/management/management.css'
 import { managedLocation, type EnvironmentLocation } from './environmentGroups'
@@ -32,9 +35,11 @@ const { isAdministrator, loginRequired, error, notice, busy, loading, initialize
   controller
 const managed = computed(() => initialized.value && isAdministrator.value && !loginRequired.value)
 const publicRows = ref<EnvironmentLocation[]>([])
+const updateStatus = provideUpdateStatus()
 const managedEntries = computed(() =>
   controller.environments.value.map(environment => ({
     ...managedLocation(environment, 'server', '服务器', controller.installations.value),
+    updateStatus: updateStatus(environment.document.id, environment.revision),
     workspaceId: state.workspaceId.value,
     serverId: controller.server.value?.id,
   })),
@@ -99,29 +104,54 @@ async function applyServerEnvironmentUpdate(
   version: string,
   registry: string,
   expectedSource: string,
+  report: ReportProgress,
+  preview = false,
 ) {
   const current = controller.client.value
   if (!current) throw new Error('管理连接已断开')
-  const submitted = await state.mutate<ManagementOperation>(
-    'POST',
-    controller.workspacePath.value + '/workshop/install',
-    {
-      registry,
-      name: target.packageName,
-      version,
-      environmentId: target.id,
-      expectedRevision: target.revision,
-      expectedSource,
+  const submit = async (notify: ReportProgress, releaseUpdate?: 'preview' | { token: string }) => {
+    if (current !== controller.client.value) throw new Error('管理连接已断开')
+    let result: unknown
+    const submitted = await state.mutate<ManagementOperation>(
+      'POST',
+      controller.workspacePath.value + '/workshop/install',
+      {
+        registry,
+        name: target.packageName,
+        version,
+        environmentId: target.id,
+        expectedRevision: target.revision,
+        expectedSource,
+        ...(releaseUpdate && { releaseUpdate }),
+      },
+      undefined,
+      async operation => {
+        result = (
+          await waitForEnvironmentApply(
+            () => current.request<ManagementOperation>('GET', `/operations/${encodeURIComponent(operation.id)}`),
+            () => controller.client.value === current,
+            notify,
+          )
+        )?.result
+      },
+    )
+    if (!submitted) throw new Error(state.error.value || '环境更新失败')
+    notice.value = ''
+    return result
+  }
+  if (!preview) {
+    await submit(report)
+    return
+  }
+  const plan = (await submit(report, 'preview')) as PreparedUpdate
+  if (!plan?.token || !Array.isArray(plan.changes)) throw new Error('无法预览更新')
+  return {
+    changes: plan.changes,
+    rules: plan.rules,
+    async apply(notify: ReportProgress) {
+      await submit(notify, { token: plan.token })
     },
-    undefined,
-    async operation => {
-      await waitForEnvironmentApply(
-        () => current.request<ManagementOperation>('GET', `/operations/${encodeURIComponent(operation.id)}`),
-        () => controller.client.value === current,
-      )
-    },
-  )
-  if (!submitted) throw new Error(state.error.value || '环境更新失败')
+  }
 }
 watch(
   () => (managed.value ? managedEntries.value : publicRows.value),
@@ -153,16 +183,29 @@ watch(tab, value => {
         :key="selection"
         :controller="controller"
         @navigate="key => emit('select', key)"
+        :update-source="serverWorkshopSource"
         v-model:edit-requested="editRequested"
         :hide-navigation="selection !== undefined"
         :navigation="selection !== undefined ? { entries: managedEntries, selected: selection } : undefined"
       >
+        <template #release="{ environment }">
+          <EnvironmentReleaseUpdates
+            v-if="releaseTargets.some(item => item.id === environment.document.id)"
+            :targets="releaseTargets.filter(item => item.id === environment.document.id)"
+            :busy="busy"
+            :can-preview="controller.supported('workspace.release-preview')"
+            :source="serverWorkshopSource"
+            :apply="applyServerEnvironmentUpdate"
+          />
+        </template>
         <template #toolbar>
           <ElButton @click="tasksOpen = true">任务{{ activeOperations ? `（${activeOperations}）` : '' }}</ElButton>
           <ElButton :icon="Refresh" :disabled="busy" :loading="loading" @click="state.refresh">刷新</ElButton>
           <EnvironmentReleaseUpdates
             v-if="releaseTargets.length"
+            all
             :targets="releaseTargets"
+            :can-preview="controller.supported('workspace.release-preview')"
             :busy="busy"
             :source="serverWorkshopSource"
             :apply="applyServerEnvironmentUpdate"

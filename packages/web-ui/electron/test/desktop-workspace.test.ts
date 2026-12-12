@@ -512,7 +512,7 @@ test('reports real preparation stages over the owner bridge without serializing 
     },
     prepare,
   )
-  assert.deepEqual(stages, ['preparing'])
+  assert.deepEqual(stages, ['preparing', 'committing'])
   const request = connection.sent.find(message => message.method === 'prepareEnvironment')
   assert.equal(request.args[0].hasProgress, true)
   assert.equal(Object.hasOwn(request.args[0], 'onProgress'), false)

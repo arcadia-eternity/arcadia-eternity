@@ -203,12 +203,52 @@ describe('shared environment workspace', () => {
   })
 
   it('updates the dependencies of only the selected maintained environment', async () => {
-    const updateDependencies = vi.fn()
+    const apply = vi.fn()
+    const updateDependencies = vi
+      .fn()
+      .mockResolvedValue({ changes: [{ name: '@test/ice', before: '1.2.3', after: '1.3.0' }], apply })
+    const draft = environment()
+    draft.document.packages = { '@test/ice': '^1.2.3', '@test/pin': '1.0.0' }
+    const updateSource = {
+      registries: async () => [{ id: 'official' }],
+      view: async () => ({
+        freshness: 'fresh',
+        projects: [{ name: '@test/ice', kind: 'package', source: { type: 'npm' } }],
+        revocations: [],
+      }),
+      versions: vi.fn().mockResolvedValue([{ version: '2.0.0' }, { version: '1.3.0' }]),
+    }
     const external = { ...environment(), document: { ...environment().document, id: 'external' }, readOnly: true }
-    const { page, draft } = open({ updateDependencies, environments: [reactive(environment()), external] })
+    const { page } = open({
+      updateDependencies,
+      updateSource,
+      environments: [draft, external],
+      installations: [
+        {
+          ...version(draft),
+          members: [{ name: '@test/ice', version: '1.2.3', direct: true, dependencies: [], requiredBy: [] }],
+        },
+      ],
+    })
     await button(page, '更新依赖').trigger('click')
+    await flushPromises()
+    expect(updateDependencies).not.toHaveBeenCalled()
+    expect(updateSource.versions).toHaveBeenCalledTimes(1)
+    expect(document.body.textContent).toContain('已固定')
+    expect(document.body.textContent).toContain('2.0.0 超出范围')
+    const press = async (label: string) => {
+      Array.from(document.body.querySelectorAll('button'))
+        .find(item => item.textContent?.includes(label))!
+        .click()
+      await flushPromises()
+    }
+    await press('预览更新')
     expect(updateDependencies).toHaveBeenCalledTimes(1)
     expect(updateDependencies.mock.calls[0]![0].document.id).toBe(draft.document.id)
+    expect(updateDependencies.mock.calls[0]![1]).toEqual({ '@test/ice': '1.3.0' })
+    expect(apply).not.toHaveBeenCalled()
+    await press('应用更新')
+    expect(apply).toHaveBeenCalledOnce()
   })
 
   it.each(['编辑', '复制环境'])('keeps the base package and its editable version during %s', async action => {

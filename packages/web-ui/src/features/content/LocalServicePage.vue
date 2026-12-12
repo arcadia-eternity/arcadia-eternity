@@ -1,8 +1,11 @@
 <script setup lang="ts">
 import { ElInput, ElButton, ElCheckbox, ElSelect, ElOption } from 'element-plus'
 import { onMounted, ref } from 'vue'
+import InstallProgress from './InstallProgress.vue'
+import { useInstallProgress } from './installProgress'
 import type { ContentProjectSummary, ContentProjectAction } from '@/types/desktop'
 const api = window.arcadiaDesktop
+const { progress, report } = useInstallProgress()
 const projects = ref<ContentProjectSummary[]>([])
 const selected = ref('')
 const name = ref('')
@@ -25,6 +28,7 @@ async function run(action: () => Promise<void>) {
   } catch (cause) {
     error.value = cause instanceof Error ? cause.message : '本机操作失败'
   } finally {
+    progress.value = undefined
     busy.value = false
   }
 }
@@ -45,6 +49,7 @@ function selectProject() {
 async function operate(action: ContentProjectAction['action']) {
   if (!selected.value || (action === 'approve' && !trusted.value)) return
   await run(async () => {
+    if (action === 'install') report({ stage: 'installing', message: '安装锁定依赖', name: name.value })
     await api!.contentProjectAction!({
       id: selected.value,
       action,
@@ -53,7 +58,7 @@ async function operate(action: ContentProjectAction['action']) {
       includeLocalArtifacts: includeLocal.value,
     })
     await refresh()
-    notice.value = '操作已完成'
+    notice.value = action === 'install' ? '锁定依赖已安装' : '操作已完成'
   })
 }
 onMounted(() => {
@@ -63,6 +68,7 @@ onMounted(() => {
 <template>
   <main class="local-service">
     <h1>高级本机工具</h1>
+    <InstallProgress :value="progress" />
     <p v-if="error" role="alert" class="error">{{ error }}</p>
     <p v-if="notice" role="status">{{ notice }}</p>
     <RouterLink to="/servers">服务器列表</RouterLink>
