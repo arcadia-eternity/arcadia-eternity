@@ -1,5 +1,4 @@
 import {
-  attributeModifierPoints,
   conditions,
   contexts,
   defineEffects,
@@ -9,13 +8,12 @@ import {
   targets,
 } from '@arcadia-eternity/battle/authoring'
 import { effectGroup, type EffectLoadingContext } from '@arcadia-eternity/battle/effect-loading'
+import { hpDigitOf, statPointsPerStack } from '../../shared/attributes/hp-digit'
 import { markOnHit } from '../../shared/marks/apply-mark'
 import { requireMark } from '../../shared/marks/mark-queries'
 import { afterSkillCheck, beforeSkillHit } from '../../shared/skills/skill-events'
 
-function targetHpDigit(matches: (digit: number) => boolean) {
-  return targets.skillTarget.condition((_, pets) => pets.some(pet => matches(pet.currentHp % 10)))
-}
+const targetHpDigit = hpDigitOf(targets.skillTarget)
 
 @effectGroup({ id: 'sandstorm-and-target-hp-digits' })
 export class SandstormEffects {
@@ -45,25 +43,7 @@ export class SandstormEffects {
         when: conditions.ownerIsActive,
         apply: targets.sourceMark.apply(ops.addStacks(opponentHpDigit)),
       },
-      effect_mark_raise_spa_by_1_per_stack: {
-        triggers: [EffectTrigger.OnMarkCreated],
-        apply: targets.ownerPet.apply(
-          ops.bindAttribute({
-            key: 'special-attack-per-stack',
-            attribute: 'spa',
-            operation: 'delta',
-            value: targets.sourceMark
-              .first()
-              .capture({ key: 'source', scope: 'binding' })
-              .attribute('stack')
-              .follow({ key: 'stack' })
-              .map(stack => attributeModifierPoints(stack)),
-            stacking: 'append',
-            lifetime: 'sourceMark',
-            missing: 'detach',
-          }),
-        ),
-      },
+      effect_mark_raise_spa_by_1_per_stack: statPointsPerStack('spa'),
       effect_emblem_gain_5_sandstorm_stacks_on_desert_skill_use: afterSkillCheck(
         targets.ownerPet.apply(ops.addMark(sandstorm, { stack: 5 })),
         contexts.skillUse.condition((_, uses) => uses.some(use => use.element === 'Desert')),

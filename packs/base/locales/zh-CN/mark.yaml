@@ -1668,3 +1668,111 @@ mark_hebenzhiling:
 mark_duohun:
   name: 夺魂
   description: 主动换场将损失所有能力提升状态
+mark_dizhilingyu:
+  name: 地之领域
+  description: 受到特攻伤害减少10% 造成特攻伤害增加10%
+mark_dihelingyu:
+  name: 地核领域
+  description: 受到特攻伤害减少20% 造成特攻伤害增加20%
+mark_dundi:
+  name: 遁地
+  description: 减少自己65%受到的伤害
+mark_podi:
+  name: 破地
+  description: 下一次受到伤害不超过170点
+mark_dihezhihu:
+  name: 地核之护
+  description: 受到特攻伤害减半
+mark_longzhilingyu:
+  name: 龙之领域
+  description: 自身暴击率增加5% 对手暴击率减少5%
+mark_longxilingyu:
+  name: 龙息领域
+  description: 自身暴击率增加10% 对手暴击率减少10%
+mark_shenzhixinxing:
+  name: 神之新星
+  description: 死亡后会给对手恢复80点体力 主动替换传给下一只精灵
+mark_shenzhilingyu:
+  name: 神之领域
+  description: 每回合恢复自身15点体力 减少对手10点体力
+mark_shenjinglingyu:
+  name: 神境领域
+  description: 每回合恢复自身25点体力 减少对手20点体力
+mark_tezhilingyu:
+  name: 特之领域
+  description: 增加自身40点双防值 降低对手40点双防值
+mark_tezhilingyu_advanced:
+  name: 特质领域
+  description: 增加自身80点双防值 降低对手80点双防值
+mark_ciyuanhudun:
+  name: 次元护盾
+  description: 抵挡150点伤害
+mark_ciyuanpingzhang:
+  name: 次元屏障
+  description: 抵挡200点伤害
+mark_shuizhichengchi:
+  name: 水之城池
+  description: 受到暴击伤害提高50%
+mark_shuizhilingyu:
+  name: 水之领域
+  description: 自身造成伤害提高15% 对手造成伤害减少15%
+mark_shuitaolingyu:
+  name: 水涛领域
+  description: 自身造成伤害提高25% 对手造成伤害减少25%
+mark_hongseshuiqiu:
+  name: 红色水球
+  description: 消耗水球强化物理技能
+mark_lanseshuiqiu:
+  name: 蓝色水球
+  description: 消耗水球强化特殊技能
+mark_lianyidun:
+  name: 涟漪盾
+  description: 受到水系伤害减半
+mark_jufengqiang:
+  name: 飓风墙
+  description: 反弹受到特攻伤害的50% 无上限
+mark_jifeng:
+  name: 疾风
+  description: 回合结束时增加自身体力尾数的层数 每层增加1点速度 上限100层
+mark_hendezhinian:
+  name: 恨的执念
+  description: 攻击技能恢复5点怒气
+mark_weibeishiyue:
+  name: 违背誓约
+  description: 下一次使用属性技能失去100点体力
+mark_anzhiguhuo:
+  name: 暗之蛊惑
+  description: 无法恢复体力
+mark_xinlingsanman:
+  name: 心灵散漫
+  description: 具有异常时恢复自身最大体力的25%
+mark_bomushike:
+  name: 薄暮时刻
+  description: 下一次造成伤害减半
+mark_xinlingfenli:
+  name: 心灵分离
+  description: 下一次造成伤害增加50% 下一次受到伤害减半
+mark_xinlingfanshe:
+  name: 心灵反射
+  description: 转移自身不良
+mark_anyuezhishi:
+  name: 暗月之时
+  description: 下一次受到伤害不超过125点
+mark_xianxinzong:
+  name: 咸心粽
+  description: 草系伤害增加15% 不与甜心粽共存
+mark_tianxinzong:
+  name: 甜心粽
+  description: 恢复量增加15% 不与咸心粽共存
+mark_zongyebaoguo:
+  name: 粽叶包裹
+  description: 抵挡100点伤害 具有甜心粽时抵挡150点
+mark_huifu_8_percent:
+  name: 恢复
+  description: 回合结束时恢复最大体力的8%
+mark_fangsongjingti:
+  name: 放松警惕
+  description: 攻击技能威力降低20点 若威力低于20点则无效
+mark_jingxiaguodu:
+  name: 惊吓过度
+  description: 使对手受到的攻击技能伤害增加35点

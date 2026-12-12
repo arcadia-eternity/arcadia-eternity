@@ -1,0 +1,56 @@
+# yaml-language-server: $schema=../../../../../packages/schema/schema/mark.schema.json
+- id: mark_ability_hongqiu
+  config:
+    persistent: true
+    stackable: false
+    stackStrategy: extend
+    destroyable: false
+    keepOnSwitchOut: true
+  tags:
+    - ability
+  effect:
+    - effect_ability_boost_water_damage_20_with_only_red_orbs
+- id: mark_emblem_lanqiu
+  config:
+    persistent: true
+    stackable: false
+    stackStrategy: extend
+    destroyable: true
+    keepOnSwitchOut: true
+  tags:
+    - emblem
+  effect:
+    - effect_emblem_gain_10_rage_per_blue_orb_spent
+- id: mark_hongseshuiqiu
+  config:
+    duration: -1
+    persistent: true
+    stackable: true
+    stackStrategy: stack
+    maxStacks: 100
+    destroyable: true
+    keepOnSwitchOut: false
+    defaultStacks: 1
+- id: mark_lanseshuiqiu
+  config:
+    duration: -1
+    persistent: true
+    stackable: true
+    stackStrategy: stack
+    maxStacks: 100
+    destroyable: true
+    keepOnSwitchOut: false
+    defaultStacks: 1
+- id: mark_lianyidun
+  config:
+    duration: 5
+    persistent: false
+    stackable: true
+    stackStrategy: refresh
+    maxStacks: 1
+    destroyable: true
+    keepOnSwitchOut: false
+    durationClock:
+      kind: globalRound
+  effect:
+    - effect_mark_halve_incoming_water_damage

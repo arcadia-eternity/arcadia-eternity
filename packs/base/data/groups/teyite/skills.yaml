@@ -1,0 +1,105 @@
+# yaml-language-server: $schema=../../../../../packages/schema/schema/skill.schema.json
+- id: skill_shikongheidong
+  element: Trait
+  category: Special
+  power: 80
+  rage: 20
+  accuracy: 95
+  target: opponent
+  effect:
+    - effect_skill_add_50_damage_if_slower
+- id: skill_ciyuanren
+  element: Trait
+  category: Special
+  power: 80
+  rage: 20
+  accuracy: 95
+  target: opponent
+  effect:
+    - effect_skill_inflict_50_bleeding
+- id: skill_ciyuanzhan
+  element: Trait
+  category: Special
+  power: 95
+  rage: 20
+  accuracy: 95
+  target: opponent
+  effect:
+    - effect_skill_raise_spd_1_stage_35_percent
+- id: skill_ciyuanji
+  element: Trait
+  category: Physical
+  power: 95
+  rage: 20
+  accuracy: 95
+  target: opponent
+  effect:
+    - effect_skill_raise_def_1_stage_35_percent
+- id: skill_lingnengwajie
+  element: Trait
+  category: Status
+  power: 0
+  rage: 15
+  accuracy: 100
+  target: opponent
+  effect:
+    - effect_skill_opponent_clear_stage
+- id: skill_chongjimaichong
+  element: Trait
+  category: Special
+  power: 65
+  rage: 20
+  accuracy: 100
+  target: opponent
+  priority: 1
+  sureHit: true
+- id: skill_ciyuanzhenkongzhan
+  element: Trait
+  category: Climax
+  power: 170
+  rage: 100
+  accuracy: 100
+  target: opponent
+  sureHit: true
+  effect:
+    - effect_skill_add_17_percent_spd_damage
+- id: skill_tezhilingyu
+  element: Trait
+  category: Status
+  power: 0
+  rage: 10
+  accuracy: 100
+  target: self
+  effect:
+    - effect_skill_add_trait_area_or_upgrade
+- id: skill_ciyuanpingzhang
+  element: Trait
+  category: Special
+  power: 50
+  rage: 20
+  accuracy: 100
+  target: opponent
+  effect:
+    - effect_skill_gain_shield_by_trait_area
+- id: skill_nenglifuzhi
+  element: Trait
+  category: Status
+  power: 0
+  rage: 25
+  accuracy: 95
+  target: opponent
+  effect:
+    - effect_skill_copy_positive_stages
+- id: skill_techaoshenzhanbo
+  element: Normal
+  category: Climax
+  power: 85
+  rage: 100
+  accuracy: 100
+  target: opponent
+  sureHit: true
+  tags:
+    - combination
+  multihit: 3
+  effect:
+    - effect_skill_raise_spa_and_def_1_stage_20_percent

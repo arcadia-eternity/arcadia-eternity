@@ -1,0 +1,118 @@
+# yaml-language-server: $schema=../../../../../packages/schema/schema/species.schema.json
+- id: pet_anyuetu
+  num: 385
+  element: Psychic
+  baseStats:
+    hp: 90
+    atk: 135
+    def: 115
+    spa: 120
+    spd: 120
+    spe: 115
+  genderRatio:
+    - 10
+    - 10
+  heightRange:
+    - 37
+    - 42
+  weightRange:
+    - 15
+    - 20
+  learnable_skills:
+    - skill_id: skill_yingtang
+      level: 1
+      hidden: false
+    - skill_id: skill_xiangjiaopi
+      level: 4
+      hidden: false
+    - skill_id: skill_kukafei
+      level: 7
+      hidden: false
+    - skill_id: skill_hendezhinian
+      level: 12
+      hidden: false
+    - skill_id: skill_fennu_qiangwugong
+      level: 18
+      hidden: false
+    - skill_id: skill_xinwupangwu
+      level: 24
+      hidden: false
+  ability:
+    - mark_ability_wuai
+  emblem:
+    - mark_emblem_hende
+- id: pet_bomutu
+  num: 386
+  element: Psychic
+  baseStats:
+    hp: 180
+    atk: 185
+    def: 160
+    spa: 165
+    spd: 165
+    spe: 165
+  genderRatio:
+    - 10
+    - 10
+  heightRange:
+    - 65
+    - 70
+  weightRange:
+    - 30
+    - 35
+  learnable_skills:
+    - skill_id: skill_yingtang
+      level: 1
+      hidden: false
+    - skill_id: skill_xiangjiaopi
+      level: 4
+      hidden: false
+    - skill_id: skill_kukafei
+      level: 7
+      hidden: false
+    - skill_id: skill_hendezhinian
+      level: 12
+      hidden: false
+    - skill_id: skill_fennu_qiangwugong
+      level: 18
+      hidden: false
+    - skill_id: skill_xinwupangwu
+      level: 24
+      hidden: false
+    - skill_id: skill_weibeishiyue
+      level: 26
+      hidden: false
+    - skill_id: skill_anyuezhishi
+      level: 31
+      hidden: false
+    - skill_id: skill_anzhiguhuo
+      level: 36
+      hidden: false
+    - skill_id: skill_fengbixinmen
+      level: 41
+      hidden: false
+    - skill_id: skill_yidaoliangduan
+      level: 46
+      hidden: false
+    - skill_id: skill_shunxiwanbian
+      level: 52
+      hidden: false
+    - skill_id: skill_bomuzhike
+      level: 60
+      hidden: false
+    - skill_id: skill_xinlingfenli
+      level: 60
+      hidden: true
+    - skill_id: skill_xinlingsanman
+      level: 60
+      hidden: true
+    - skill_id: skill_xinlingfuzhi
+      level: 60
+      hidden: true
+    - skill_id: skill_xinlingfanshe
+      level: 60
+      hidden: true
+  ability:
+    - mark_ability_wuai
+  emblem:
+    - mark_emblem_hende

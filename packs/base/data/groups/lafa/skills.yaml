@@ -1,0 +1,138 @@
+# yaml-language-server: $schema=../../../../../packages/schema/schema/skill.schema.json
+- id: skill_jufengzhiyi
+  element: Wind
+  category: Special
+  power: 60
+  rage: 10
+  accuracy: 100
+  target: opponent
+  effect:
+    - effect_skill_reduce_opponent_spd_1_stage_5_percent
+- id: skill_baofenglongzhua
+  element: Dragon
+  category: Physical
+  power: 70
+  rage: 15
+  accuracy: 95
+  target: opponent
+  effect:
+    - effect_skill_double_power_if_owner_hp_even
+- id: skill_jufengqiang
+  element: Wind
+  category: Status
+  power: 0
+  rage: 15
+  accuracy: 100
+  target: self
+  effect:
+    - effect_skill_add_mark_self_jufengqiang
+- id: skill_longjuanfeng
+  element: Wind
+  category: Special
+  power: 80
+  rage: 25
+  accuracy: 95
+  target: opponent
+  effect:
+    - effect_skill_suffocate_30_percent_if_owner_hp_odd
+- id: skill_fenglongxuexi
+  element: Dragon
+  category: Special
+  power: 90
+  rage: 20
+  accuracy: 95
+  target: opponent
+  effect:
+    - effect_skill_heal_25_percent_damage_dealt
+- id: skill_baofengyiren
+  element: Dragon
+  category: Special
+  power: 95
+  rage: 25
+  accuracy: 95
+  target: opponent
+  effect:
+    - effect_skill_inflict_strong_bleeding_if_owner_hp_units_digit_above_5
+- id: skill_jifeng_jiangmingzhong
+  element: Wind
+  category: Status
+  power: 0
+  rage: 10
+  accuracy: 100
+  target: opponent
+  effect:
+    - effect_skill_reduce_target_accuracy_15_for_5_turns
+- id: skill_jufengzhinu
+  element: Dragon
+  category: Physical
+  power: 85
+  rage: 15
+  accuracy: 95
+  target: opponent
+  effect:
+    - effect_skill_gain_30_rage_if_owner_hp_units_digit_below_5
+- id: skill_jufengbaoxi
+  element: Normal
+  category: Physical
+  power: 90
+  rage: 20
+  accuracy: 95
+  target: opponent
+  effect:
+    - effect_skill_sure_crit_if_owner_hp_units_digit_7_or_9
+- id: skill_longzhijifeng
+  element: Normal
+  category: Physical
+  power: 100
+  rage: 20
+  accuracy: 100
+  target: opponent
+  effect:
+    - effect_skill_raise_priority_if_owner_hp_units_digit_0_2_or_4
+- id: skill_baoshalongjuanfeng
+  element: Dragon
+  category: Climax
+  power: 165
+  rage: 100
+  accuracy: 100
+  target: opponent
+  sureHit: true
+  effect:
+    - effect_skill_paralyze_if_owner_hp_units_digit_zero
+- id: skill_fenglongzhixi
+  element: Dragon
+  category: Status
+  power: 0
+  rage: 20
+  accuracy: 100
+  target: self
+  effect:
+    - effect_skill_raise_atk_1_stage
+    - effect_skill_raise_spd_1_stage
+- id: skill_longzhixunying
+  element: Wind
+  category: Physical
+  power: 80
+  rage: 20
+  accuracy: 95
+  target: opponent
+  effect:
+    - effect_skill_raise_spe_1_stage_if_owner_hp_units_digit_5
+- id: skill_fenglongdeyiren
+  element: Wind
+  category: Physical
+  power: 80
+  rage: 20
+  accuracy: 95
+  target: opponent
+  effect:
+    - effect_skill_double_power_if_owner_hp_units_digit_1_3_or_5
+- id: skill_fenglongdekuanghou
+  element: Wind
+  category: Special
+  power: 95
+  rage: 25
+  accuracy: 95
+  target: opponent
+  effect:
+    - effect_skill_sure_crit_if_owner_hp_units_digit_4_6_or_8

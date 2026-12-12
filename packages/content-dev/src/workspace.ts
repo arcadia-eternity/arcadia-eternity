@@ -46,6 +46,7 @@ const kinds = [
   'parameterProfiles',
   'parameterBindings',
   'ruleSets',
+  'presets',
   'matchupTables',
   'presentations',
   'resources',
@@ -62,10 +63,11 @@ const contentKinds = [
   'parameterProfiles',
   'parameterBindings',
   'ruleSets',
+  'presets',
   'matchupTables',
 ] as const
 const contentFilePattern =
-  /^data\/(species|skills|marks|behaviors|natures|enhancements|elements|parameterGroups|parameterProfiles|parameterBindings|ruleSets|matchupTables|presentations|resources)\/.+\.(json|ya?ml)$/
+  /^data\/(species|skills|marks|behaviors|natures|enhancements|elements|parameterGroups|parameterProfiles|parameterBindings|ruleSets|presets|matchupTables|presentations|resources)\/.+\.(json|ya?ml)$/
 const localeFilePattern = /^locales\/([^/]+)\/([^/]+)\.(json|ya?ml)$/
 const basePackageName = '@arcadia-eternity/data-pack-base'
 const baseProjectId = 'arcadia-eternity.base'
@@ -1045,7 +1047,7 @@ export class AuthorWorkspace extends EventEmitter {
         !(
           isLocale
             ? /^locales\/[^/]+\/[^/]+\.(json|ya?ml)$/
-            : /^data\/(species|skills|marks|behaviors|natures|enhancements|elements|parameterGroups|parameterProfiles|parameterBindings|ruleSets|matchupTables|presentations|resources)\/.+\.(json|ya?ml)$/
+            : /^data\/(species|skills|marks|behaviors|natures|enhancements|elements|parameterGroups|parameterProfiles|parameterBindings|ruleSets|presets|matchupTables|presentations|resources)\/.+\.(json|ya?ml)$/
         ).test(file)
       )
         fail('PATH_INVALID', '请选择已有的内容或语言源文件', file)

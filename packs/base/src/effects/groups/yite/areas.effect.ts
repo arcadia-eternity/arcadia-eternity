@@ -1,0 +1,93 @@
+import {
+  actions,
+  conditions,
+  contexts,
+  defineEffects,
+  EffectTrigger,
+  ops,
+  targets,
+  values,
+  type Condition,
+} from '@arcadia-eternity/battle/authoring'
+import { effectGroup, type EffectLoadingContext } from '@arcadia-eternity/battle/effect-loading'
+import { changeDamagePercent } from '../../shared/damage/damage-actions'
+import { nonEffectStrikeDamage, specialDamage } from '../../shared/damage/damage-conditions'
+import { activeOwnerMarks, ownerHasActiveMark, requireMark } from '../../shared/marks/mark-queries'
+import { multiplySkillPower } from '../../shared/skills/power'
+import { afterSkillCheck, beforeSkillHit, onSkillHit } from '../../shared/skills/skill-events'
+
+function damageAdvantage(percent: number, category: Condition = nonEffectStrikeDamage) {
+  return {
+    triggers: [EffectTrigger.OnBeforeCalculateDamage] as const,
+    when: conditions.all(
+      conditions.ownerIsActive,
+      category,
+      conditions.any(conditions.selfUsesSkill, conditions.selfBeDamaged),
+    ),
+    apply: changeDamagePercent(values.choose(conditions.selfBeDamaged, -percent, percent)),
+  }
+}
+
+function criticalAdvantage(points: number) {
+  return {
+    triggers: [EffectTrigger.AfterUseSkillCheck] as const,
+    when: conditions.ownerIsActive,
+    apply: contexts.skillUse.apply(ops.addCritRate(values.choose(conditions.selfUsesSkill, points, -points))),
+  }
+}
+
+function drainArea(heal: number, damage: number) {
+  return {
+    triggers: [EffectTrigger.TurnEnd] as const,
+    when: conditions.ownerIsActive,
+    apply: actions.sequence(
+      targets.ownerPet.apply(ops.heal(heal)),
+      targets.opponentActive.apply(ops.dealDamage(damage)),
+    ),
+  }
+}
+
+@effectGroup({ id: 'yite-advanced-areas' })
+export class YiteAreas {
+  static build({ marks }: Pick<EffectLoadingContext, 'marks'>) {
+    function area(basic: string, advanced: string) {
+      const upgraded = conditions.any(ownerHasActiveMark('mark_yitelingyu'), ownerHasActiveMark(advanced))
+      const applyArea = targets.ownerPet.apply(
+        ops.addMark(values.choose(upgraded, requireMark(marks, advanced), requireMark(marks, basic))),
+      )
+      return onSkillHit(actions.sequence(activeOwnerMarks(basic).apply(ops.removeMark()), applyArea))
+    }
+    function doubleIn(basic: string, advanced: string) {
+      return multiplySkillPower(2, conditions.any(ownerHasActiveMark(basic), ownerHasActiveMark(advanced)))
+    }
+    return defineEffects({
+      effect_skill_add_ground_area_or_upgrade: area('mark_dizhilingyu', 'mark_dihelingyu'),
+      effect_skill_add_dragon_area_or_upgrade: area('mark_longzhilingyu', 'mark_longxilingyu'),
+      effect_skill_add_mystery_area_or_upgrade: area('mark_shenzhilingyu', 'mark_shenjinglingyu'),
+      effect_skill_add_trait_area_or_upgrade: area('mark_tezhilingyu', 'mark_tezhilingyu_advanced'),
+      effect_skill_add_water_area_or_upgrade: area('mark_shuizhilingyu', 'mark_shuitaolingyu'),
+      effect_skill_double_power_in_ground_area: doubleIn('mark_dizhilingyu', 'mark_dihelingyu'),
+      effect_skill_double_power_in_dragon_area: doubleIn('mark_longzhilingyu', 'mark_longxilingyu'),
+      effect_skill_double_power_in_water_area: doubleIn('mark_shuizhilingyu', 'mark_shuitaolingyu'),
+      effect_skill_raise_spd_1_in_core_area: beforeSkillHit(
+        targets.ownerPet.apply(ops.changeStatStage('spd', 1)),
+        ownerHasActiveMark('mark_dihelingyu'),
+      ),
+      effect_skill_sure_crit_in_dragon_breath_area: afterSkillCheck(
+        contexts.skillUse.apply(ops.setSureCrit()),
+        ownerHasActiveMark('mark_longxilingyu'),
+      ),
+      effect_skill_clear_negative_stages_in_wave_area: beforeSkillHit(
+        targets.ownerPet.apply(ops.clearStatStages({ stats: [], strategy: 'negative' })),
+        ownerHasActiveMark('mark_shuitaolingyu'),
+      ),
+      effect_mark_special_damage_advantage_10: damageAdvantage(10, specialDamage),
+      effect_mark_special_damage_advantage_20: damageAdvantage(20, specialDamage),
+      effect_mark_attack_damage_advantage_15: damageAdvantage(15),
+      effect_mark_crit_rate_advantage_5: criticalAdvantage(5),
+      effect_mark_crit_rate_advantage_10: criticalAdvantage(10),
+      effect_mark_heal_15_and_deal_10_each_turn: drainArea(15, 10),
+      effect_mark_heal_25_and_deal_20_each_turn: drainArea(25, 20),
+    })
+  }
+}

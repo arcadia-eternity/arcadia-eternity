@@ -69,7 +69,7 @@ async function checkRanges(directory, baseCommit) {
   const source = contentChanged ? baseManifest : `${ref}:${baseManifest}`
   const selected = contentChanged ? base : readGitJson(directory, source)
   assertOfficialContentPackage(selected, baseDirectory, candidate.packs, source)
-  for (const presetDirectory of officialContentDirectories.slice(1)) {
+  for (const presetDirectory of officialContentDirectories(contentChanged ? undefined : ref, directory).slice(1)) {
     const path = `${presetDirectory}/package.json`
     const source = contentChanged ? path : `${ref}:${path}`
     const preset = contentChanged ? await readJson(path) : readGitJson(directory, source)

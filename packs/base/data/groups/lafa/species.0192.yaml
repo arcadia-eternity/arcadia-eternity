@@ -1,0 +1,166 @@
+# yaml-language-server: $schema=../../../../../packages/schema/schema/species.schema.json
+- id: pet_lafa
+  num: 382
+  element: Dragon
+  baseStats:
+    hp: 83
+    atk: 120
+    def: 110
+    spa: 115
+    spd: 113
+    spe: 108
+  genderRatio:
+    - 0
+    - 10
+  heightRange:
+    - 20
+    - 25
+  weightRange:
+    - 13
+    - 18
+  learnable_skills:
+    - skill_id: skill_chongzhuang
+      level: 1
+      hidden: false
+    - skill_id: skill_nuzhua
+      level: 5
+      hidden: false
+    - skill_id: skill_jufengzhiyi
+      level: 10
+      hidden: false
+    - skill_id: skill_baofenglongzhua
+      level: 14
+      hidden: false
+    - skill_id: skill_jufengqiang
+      level: 21
+      hidden: false
+  ability:
+    - mark_ability_jifeng
+  emblem:
+    - mark_emblem_jufeng
+- id: pet_lali
+  num: 383
+  element: Dragon
+  baseStats:
+    hp: 123
+    atk: 150
+    def: 135
+    spa: 145
+    spd: 138
+    spe: 133
+  genderRatio:
+    - 0
+    - 10
+  heightRange:
+    - 30
+    - 35
+  weightRange:
+    - 52
+    - 57
+  learnable_skills:
+    - skill_id: skill_chongzhuang
+      level: 1
+      hidden: false
+    - skill_id: skill_nuzhua
+      level: 5
+      hidden: false
+    - skill_id: skill_jufengzhiyi
+      level: 10
+      hidden: false
+    - skill_id: skill_baofenglongzhua
+      level: 14
+      hidden: false
+    - skill_id: skill_jufengqiang
+      level: 21
+      hidden: false
+    - skill_id: skill_longjuanfeng
+      level: 26
+      hidden: false
+    - skill_id: skill_fenglongxuexi
+      level: 31
+      hidden: false
+    - skill_id: skill_baofengyiren
+      level: 36
+      hidden: false
+    - skill_id: skill_jifeng_jiangmingzhong
+      level: 41
+      hidden: false
+  ability:
+    - mark_ability_jifeng
+  emblem:
+    - mark_emblem_jufeng
+- id: pet_falali
+  num: 384
+  element: Dragon
+  baseStats:
+    hp: 183
+    atk: 180
+    def: 160
+    spa: 175
+    spd: 163
+    spe: 158
+  genderRatio:
+    - 0
+    - 10
+  heightRange:
+    - 80
+    - 85
+  weightRange:
+    - 91
+    - 96
+  learnable_skills:
+    - skill_id: skill_chongzhuang
+      level: 1
+      hidden: false
+    - skill_id: skill_nuzhua
+      level: 5
+      hidden: false
+    - skill_id: skill_jufengzhiyi
+      level: 10
+      hidden: false
+    - skill_id: skill_baofenglongzhua
+      level: 14
+      hidden: false
+    - skill_id: skill_jufengqiang
+      level: 21
+      hidden: false
+    - skill_id: skill_longjuanfeng
+      level: 26
+      hidden: false
+    - skill_id: skill_fenglongxuexi
+      level: 31
+      hidden: false
+    - skill_id: skill_baofengyiren
+      level: 36
+      hidden: false
+    - skill_id: skill_jifeng_jiangmingzhong
+      level: 41
+      hidden: false
+    - skill_id: skill_jufengzhinu
+      level: 46
+      hidden: false
+    - skill_id: skill_jufengbaoxi
+      level: 51
+      hidden: false
+    - skill_id: skill_longzhijifeng
+      level: 56
+      hidden: false
+    - skill_id: skill_baoshalongjuanfeng
+      level: 60
+      hidden: false
+    - skill_id: skill_fenglongzhixi
+      level: 60
+      hidden: true
+    - skill_id: skill_longzhixunying
+      level: 60
+      hidden: true
+    - skill_id: skill_fenglongdeyiren
+      level: 60
+      hidden: true
+    - skill_id: skill_fenglongdekuanghou
+      level: 60
+      hidden: true
+  ability:
+    - mark_ability_jifeng
+  emblem:
+    - mark_emblem_jufeng

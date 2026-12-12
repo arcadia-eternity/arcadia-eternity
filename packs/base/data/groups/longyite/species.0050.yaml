@@ -1,0 +1,76 @@
+# yaml-language-server: $schema=../../../../../packages/schema/schema/species.schema.json
+- id: pet_longyite
+  num: 102
+  element: Dragon
+  baseStats:
+    hp: 180
+    atk: 180
+    def: 165
+    spa: 167
+    spd: 163
+    spe: 160
+  genderRatio:
+    - 5
+    - 5
+  heightRange:
+    - 65
+    - 70
+  weightRange:
+    - 30
+    - 35
+  learnable_skills:
+    - skill_id: skill_zhuangji
+      level: 1
+      hidden: false
+    - skill_id: skill_zhongji
+      level: 5
+      hidden: false
+    - skill_id: skill_tisu
+      level: 9
+      hidden: false
+    - skill_id: skill_yitelingyu
+      level: 13
+      hidden: false
+    - skill_id: skill_yiteguanghuan
+      level: 17
+      hidden: false
+    - skill_id: skill_yitejieji
+      level: 21
+      hidden: false
+    - skill_id: skill_longxi
+      level: 24
+      hidden: false
+    - skill_id: skill_baolongzhijiao
+      level: 29
+      hidden: false
+    - skill_id: skill_longyin
+      level: 34
+      hidden: false
+    - skill_id: skill_baolongtu
+      level: 40
+      hidden: false
+    - skill_id: skill_longzhiqixi
+      level: 46
+      hidden: false
+    - skill_id: skill_lielongzhua
+      level: 52
+      hidden: false
+    - skill_id: skill_tenglongxiaotianbo
+      level: 60
+      hidden: false
+    - skill_id: skill_longzhilingyu
+      level: 60
+      hidden: true
+    - skill_id: skill_tenglongzhixi
+      level: 60
+      hidden: true
+    - skill_id: skill_longzhipaoxiao
+      level: 60
+      hidden: true
+    - skill_id: skill_podibaolongzhan
+      level: 60
+      hidden: true
+  ability:
+    - mark_ability_baolong
+  emblem:
+    - mark_emblem_longxi

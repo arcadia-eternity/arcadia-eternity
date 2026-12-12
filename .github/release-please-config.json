@@ -87,6 +87,11 @@
           "type": "json",
           "path": "environment-training-120/package.json",
           "jsonpath": "$.version"
+        },
+        {
+          "type": "json",
+          "path": "environment-random-battle/package.json",
+          "jsonpath": "$.version"
         }
       ],
       "component": "data-pack-base",

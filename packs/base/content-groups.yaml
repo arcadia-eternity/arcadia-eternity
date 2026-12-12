@@ -677,6 +677,44 @@ groups:
     species:
       - pet_balusi
       - pet_balujinsi
+  - id: diyite
+    species:
+      - pet_diyite
+  - id: longyite
+    species:
+      - pet_longyite
+  - id: shenyite
+    species:
+      - pet_shenyite
+  - id: teyite
+    species:
+      - pet_teyite
+  - id: shuiyite
+    species:
+      - pet_shuiyite
+  - id: ailisi
+    species:
+      - pet_ailisi
+  - id: kangkang
+    species:
+      - pet_kangkang
+      - pet_kangte
+  - id: lafa
+    species:
+      - pet_lafa
+      - pet_lali
+      - pet_falali
+  - id: anyuetu
+    species:
+      - pet_anyuetu
+      - pet_bomutu
+  - id: baoxiaozong
+    species:
+      - pet_baoxiaozong
+      - pet_baoxinzong
+  - id: dayanzai
+    species:
+      - pet_dayanzai
 relations:
   - from: pet_dilan
     to: pet_didilan
@@ -1277,4 +1315,49 @@ relations:
     kind: evolution
   - from: pet_aodaili
     to: pet_heben
+    kind: evolution
+  - from: pet_yite
+    to: pet_diyite
+    kind: evolution
+  - from: pet_diyite
+    to: pet_yite
+    kind: branch
+  - from: pet_yite
+    to: pet_longyite
+    kind: evolution
+  - from: pet_longyite
+    to: pet_yite
+    kind: branch
+  - from: pet_yite
+    to: pet_shenyite
+    kind: evolution
+  - from: pet_shenyite
+    to: pet_yite
+    kind: branch
+  - from: pet_yite
+    to: pet_teyite
+    kind: evolution
+  - from: pet_teyite
+    to: pet_yite
+    kind: branch
+  - from: pet_yite
+    to: pet_shuiyite
+    kind: evolution
+  - from: pet_shuiyite
+    to: pet_yite
+    kind: branch
+  - from: pet_kangkang
+    to: pet_kangte
+    kind: evolution
+  - from: pet_lafa
+    to: pet_lali
+    kind: evolution
+  - from: pet_lali
+    to: pet_falali
+    kind: evolution
+  - from: pet_anyuetu
+    to: pet_bomutu
+    kind: evolution
+  - from: pet_baoxiaozong
+    to: pet_baoxinzong
     kind: evolution

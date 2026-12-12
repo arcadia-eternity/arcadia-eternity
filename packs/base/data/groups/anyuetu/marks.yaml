@@ -1,0 +1,123 @@
+# yaml-language-server: $schema=../../../../../packages/schema/schema/mark.schema.json
+- id: mark_ability_wuai
+  config:
+    persistent: true
+    stackable: false
+    stackStrategy: extend
+    destroyable: false
+    keepOnSwitchOut: true
+  tags:
+    - ability
+  effect:
+    - effect_ability_reduce_damage_10_with_hatred
+- id: mark_emblem_hende
+  config:
+    persistent: true
+    stackable: false
+    stackStrategy: extend
+    destroyable: true
+    keepOnSwitchOut: true
+  tags:
+    - emblem
+  effect:
+    - effect_emblem_gain_hatred_on_entry
+- id: mark_hendezhinian
+  config:
+    duration: -1
+    persistent: true
+    stackable: true
+    stackStrategy: refresh
+    maxStacks: 1
+    destroyable: true
+    keepOnSwitchOut: false
+  effect:
+    - effect_mark_gain_5_rage_on_attack_hit
+- id: mark_weibeishiyue
+  config:
+    duration: -1
+    persistent: true
+    stackable: true
+    stackStrategy: refresh
+    maxStacks: 1
+    destroyable: true
+    keepOnSwitchOut: false
+  tags:
+    - status
+  effect:
+    - effect_mark_lose_100_hp_on_next_status_skill
+- id: mark_anzhiguhuo
+  config:
+    duration: 4
+    persistent: false
+    stackable: true
+    stackStrategy: refresh
+    maxStacks: 1
+    destroyable: true
+    keepOnSwitchOut: false
+    durationClock:
+      kind: globalRound
+  tags:
+    - status
+  effect:
+    - effect_mark_prevent_owner_healing
+- id: mark_xinlingsanman
+  config:
+    duration: 8
+    persistent: false
+    stackable: true
+    stackStrategy: refresh
+    maxStacks: 1
+    destroyable: true
+    keepOnSwitchOut: false
+    durationClock:
+      kind: globalRound
+  effect:
+    - effect_mark_heal_quarter_if_status_at_turn_end
+- id: mark_bomushike
+  config:
+    duration: -1
+    persistent: true
+    stackable: true
+    stackStrategy: refresh
+    maxStacks: 1
+    destroyable: true
+    keepOnSwitchOut: false
+  tags:
+    - status
+  effect:
+    - effect_mark_halve_next_outgoing_attack
+- id: mark_xinlingfenli
+  config:
+    duration: -1
+    persistent: true
+    stackable: true
+    stackStrategy: replace
+    maxStacks: 1
+    destroyable: true
+    keepOnSwitchOut: false
+  effect:
+    - effect_mark_boost_next_attack_50_and_halve_next_hit
+- id: mark_xinlingfanshe
+  config:
+    duration: 5
+    persistent: false
+    stackable: true
+    stackStrategy: refresh
+    maxStacks: 1
+    destroyable: true
+    keepOnSwitchOut: false
+    durationClock:
+      kind: globalRound
+  effect:
+    - effect_mark_reflect_status_marks_to_their_applier
+- id: mark_anyuezhishi
+  config:
+    duration: -1
+    persistent: true
+    stackable: true
+    stackStrategy: refresh
+    maxStacks: 1
+    destroyable: true
+    keepOnSwitchOut: false
+  effect:
+    - effect_mark_cap_next_attack_damage_at_125

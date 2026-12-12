@@ -1,0 +1,86 @@
+# yaml-language-server: $schema=../../../../../packages/schema/schema/mark.schema.json
+- id: mark_ability_podi
+  config:
+    persistent: true
+    stackable: false
+    stackStrategy: extend
+    destroyable: false
+    keepOnSwitchOut: true
+  tags:
+    - ability
+  effect:
+    - effect_ability_reduce_special_damage_taken_15_if_spd_stage_lower
+- id: mark_emblem_dihe
+  config:
+    persistent: true
+    stackable: false
+    stackStrategy: extend
+    destroyable: true
+    keepOnSwitchOut: true
+  tags:
+    - emblem
+  effect:
+    - effect_emblem_increase_special_damage_15_if_spd_higher
+- id: mark_dizhilingyu
+  config:
+    duration: -1
+    persistent: true
+    stackable: true
+    stackStrategy: refresh
+    maxStacks: 1
+    destroyable: true
+    keepOnSwitchOut: true
+  tags:
+    - area
+  effect:
+    - effect_mark_special_damage_advantage_10
+- id: mark_dihelingyu
+  config:
+    duration: -1
+    persistent: true
+    stackable: true
+    stackStrategy: refresh
+    maxStacks: 1
+    destroyable: true
+    keepOnSwitchOut: true
+  tags:
+    - area
+  effect:
+    - effect_mark_special_damage_advantage_20
+- id: mark_dundi
+  config:
+    duration: 1
+    persistent: false
+    stackable: true
+    stackStrategy: refresh
+    maxStacks: 1
+    destroyable: true
+    keepOnSwitchOut: false
+    durationClock:
+      kind: globalRound
+  effect:
+    - effect_mark_reduce_attack_damage_65_percent
+- id: mark_podi
+  config:
+    duration: -1
+    persistent: true
+    stackable: true
+    stackStrategy: refresh
+    maxStacks: 1
+    destroyable: true
+    keepOnSwitchOut: false
+  effect:
+    - effect_mark_cap_next_attack_damage_at_170
+- id: mark_dihezhihu
+  config:
+    duration: 5
+    persistent: false
+    stackable: true
+    stackStrategy: refresh
+    maxStacks: 1
+    destroyable: true
+    keepOnSwitchOut: false
+    durationClock:
+      kind: globalRound
+  effect:
+    - effect_mark_reduce_special_damage_50_percent

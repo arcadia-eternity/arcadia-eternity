@@ -76,7 +76,7 @@ beforeAll(async () => {
   await mkdir(installedBase, { recursive: true })
   for (const file of ['package.json', 'pack.json', 'dist'])
     await cp(join(root, 'packs/base', file), join(installedBase, file), { recursive: true })
-  for (const name of ['environment-default', 'environment-training-120']) {
+  for (const name of ['environment-default', 'environment-training-120', 'environment-random-battle']) {
     const bundled = join(temporary, 'packs', name)
     await mkdir(bundled, { recursive: true })
     await cp(join(root, 'packs', name, 'package.json'), join(bundled, 'package.json'))
@@ -152,6 +152,35 @@ it('runs complete battles offline from a relocated artifact, and repeats a finit
     expect(result.actions).toBeGreaterThan(4)
   }
 }, 60000)
+
+it('draws two complete teams from the bundled random environment without team files', async () => {
+  const file = output('random')
+  const result = (
+    await invoke(
+      [
+        'battle',
+        'simulate',
+        '--pack-ref',
+        'builtin:random-battle',
+        '--seed',
+        '208',
+        '--max-actions',
+        '1',
+        '--replay-out',
+        file,
+        '--json',
+      ],
+      1,
+    )
+  ).json()
+  expect(result.counts.truncated).toBe(1)
+  const replay = JSON.parse(await readFile(file, 'utf8')) as Replay
+  for (const player of replay.spec.teams) {
+    expect(new Set(player.team.map(pet => pet.species)).size).toBe(6)
+    expect(player.team.every(pet => pet.skills.length === 5)).toBe(true)
+  }
+  expect(replay.inputs.some(input => input.type === 'team-selection')).toBe(false)
+})
 
 it('replays in an independent process including roster selection, skills and faint switches', async () => {
   const file = output('replay')

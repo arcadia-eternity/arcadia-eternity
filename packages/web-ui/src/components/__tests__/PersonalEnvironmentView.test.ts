@@ -155,3 +155,53 @@ it.each([true, false])(
     }
   },
 )
+
+it('excludes assigned-team formats from desktop and server choices and restores an editable team view', async () => {
+  const rules = { schemaVersion: 2, team: { randomPool: [] } }
+  const random = {
+    status: 'ready',
+    document: { name: '随机对战', rules },
+    environmentId: 'random-battle',
+    environmentVersion: 'random',
+  }
+  const normal = {
+    status: 'ready',
+    document: { name: '默认环境' },
+    environmentId: 'builtin-server',
+    environmentVersion: 'standard',
+  }
+  vi.stubGlobal('arcadiaDesktop', {
+    localEnvironment: async () => ({
+      result: {
+        workspaceId: 'mine',
+        selectedEnvironmentId: 'random-battle',
+        installations: [random, normal],
+      },
+    }),
+  })
+  list.mockResolvedValue([
+    {
+      id: 'remote-id',
+      environmentId: 'random-battle',
+      environmentName: '随机对战',
+      rules,
+      environmentVersion: 'random',
+      packages: [],
+    },
+  ])
+  capture.mockResolvedValue({ environmentVersion: 'standard', content: {}, release: async () => {} })
+  team.environmentPreference = { source: 'server:remote', environmentId: 'random-battle', environmentVersion: 'random' }
+  const view = mount(PersonalEnvironmentView, {
+    props: { warehouse: false },
+    global: { plugins: [ElementPlus], stubs: { PersonalTeamEditor: slot, StorageManager: slot } },
+  })
+  try {
+    await flushPromises()
+    expect(team.environmentPreference).toBeUndefined()
+    expect(capture).toHaveBeenCalledWith('builtin-server')
+    expect(prepare).not.toHaveBeenCalled()
+    expect(view.findAllComponents(ElOption).map(option => option.props('label'))).not.toContain('随机对战')
+  } finally {
+    view.unmount()
+  }
+})

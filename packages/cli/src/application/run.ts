@@ -64,7 +64,7 @@ export async function runBattle(
   const { timerConfig, teamSelection, ...battleMechanics } = resolveEnvironmentBattleOptions(rules)
   const battleOptions = {
     rngSeed: spec.seed,
-    showHidden: true,
+    showHidden: !rules.team?.randomPool,
     skillParameters: rules.skillParameters,
     matchups: rules.matchups,
     individualValueMax: resolveEnvironmentMechanics(rules).individualValues.max,

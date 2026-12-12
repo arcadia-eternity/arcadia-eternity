@@ -1,0 +1,76 @@
+# yaml-language-server: $schema=../../../../../packages/schema/schema/species.schema.json
+- id: pet_shuiyite
+  num: 107
+  element: Water
+  baseStats:
+    hp: 180
+    atk: 160
+    def: 163
+    spa: 182
+    spd: 159
+    spe: 166
+  genderRatio:
+    - 0
+    - 0
+  heightRange:
+    - 105
+    - 110
+  weightRange:
+    - 90
+    - 95
+  learnable_skills:
+    - skill_id: skill_zhuangji
+      level: 1
+      hidden: false
+    - skill_id: skill_zhongji
+      level: 5
+      hidden: false
+    - skill_id: skill_tisu
+      level: 9
+      hidden: false
+    - skill_id: skill_yitelingyu
+      level: 13
+      hidden: false
+    - skill_id: skill_yiteguanghuan
+      level: 17
+      hidden: false
+    - skill_id: skill_yitejieji
+      level: 21
+      hidden: false
+    - skill_id: skill_shuimaibo
+      level: 30
+      hidden: false
+    - skill_id: skill_shuizhichengchi
+      level: 35
+      hidden: false
+    - skill_id: skill_lianyichuanji
+      level: 40
+      hidden: false
+    - skill_id: skill_shuixingzhen
+      level: 45
+      hidden: false
+    - skill_id: skill_tianshuiyimai
+      level: 50
+      hidden: false
+    - skill_id: skill_botaoxiongyong
+      level: 55
+      hidden: false
+    - skill_id: skill_lingcailianyizhen
+      level: 60
+      hidden: false
+    - skill_id: skill_shuizhilingyu
+      level: 60
+      hidden: true
+    - skill_id: skill_lingshuijian
+      level: 60
+      hidden: true
+    - skill_id: skill_jiliuqianghua
+      level: 60
+      hidden: true
+    - skill_id: skill_yuansusanmangzhen
+      level: 60
+      hidden: true
+  ability:
+    - mark_ability_shuiliu
+  emblem:
+    - mark_emblem_qingxi

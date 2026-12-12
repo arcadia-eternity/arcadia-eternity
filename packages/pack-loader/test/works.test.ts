@@ -100,6 +100,26 @@ const host = {
 }
 const skill = (id: string) => ({ id, element: 'Normal', category: 'Physical', power: 40, rage: 0, accuracy: 100 })
 
+it('publishes static recommendations in their own namespace and rejects undeclared providers', async () => {
+  const draft = createDraft('build-guide', 'Build guide')
+  const preset = {
+    format: 'arcadia.pet-preset',
+    version: 1,
+    id: 'defense',
+    name: 'Defense',
+    species: 'pet_test',
+    fields: { nature: 'Hardy' },
+  }
+  draft.data.presets = [preset]
+  const release = await compileRelease(draft, '1.0.0', host)
+  const { data } = await prepareWorkEnvironment(host, [release], [release])
+  expect(data.presets).toEqual([{ ...preset, id: 'build-guide:defense' }])
+  draft.data.presets = [{ ...preset, species: 'other:pet_test' }]
+  await expect(compileRelease(draft, '1.0.1', host)).rejects.toMatchObject({
+    diagnostics: [{ code: 'UNDECLARED_DEPENDENCY', path: 'other:pet_test' }],
+  })
+})
+
 it('keeps a next-full-round mark clock through work publishing and the native display catalog', async () => {
   const draft = createDraft('round-clock', 'Round clock')
   const config = { duration: 1, persistent: false, durationClock: { kind: 'globalRound', start: 'nextRound' } }

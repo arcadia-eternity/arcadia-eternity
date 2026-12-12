@@ -21,11 +21,48 @@ const pet = (species = 'sample:pet', values = {}) => ({ species, skills: ['sampl
 const rules = values => ({ schemaVersion: 1, ...values })
 const rejected = run => assert.throws(run, { code: 'ENVIRONMENT_TEAM_REJECTED' })
 
+test('the official random pool resolves complete builds and treats universal attacks as neutral for drafting only', async () => {
+  const read = async path => JSON.parse(await readFile(new URL('../../../packs/' + path, import.meta.url)))
+  const { data } = await read('base/dist/content.json')
+  const { arcadiaEnvironment } = await read('environment-random-battle/package.json')
+  const declaration = arcadiaEnvironment.rules
+  const { rules } = prepareRulesForContent(declaration, data)
+  assert.deepEqual(validateEnvironmentRules(rules), rules)
+  const pool = rules.team.randomPool
+  assert.ok(pool.length >= 6)
+  for (const entry of pool) {
+    assert.ok(entry.sets.length)
+    assert.ok(!entry.presets)
+    for (const set of entry.sets) {
+      assert.equal(set.skills.length, 5)
+      assert.equal(
+        Object.values(set.evs).reduce((sum, value) => sum + value),
+        508,
+      )
+    }
+  }
+  const cells = data.matchupTables[0].cells
+  for (const attack of ['Miracle', 'Holy', 'ElfKing']) {
+    assert.ok(pool.every(entry => !entry.weaknesses.includes(attack)))
+    assert.ok(
+      pool.every(entry => cells.find(cell => cell.attack === attack && cell.defense === entry.element).multiplier > 1),
+    )
+  }
+  assert.ok(pool.some(entry => entry.element === 'Fire' && entry.weaknesses.includes('Water')))
+  const first = declaration.team.randomPool[0]
+  const source = data.presets.find(row => row.id === first.presets[0].preset)
+  source.requiredContent = { skills: ['missing:skill'] }
+  assert.throws(() => prepareRulesForContent(declaration, data), /ENVIRONMENT_REFERENCE_MISSING/)
+  source.species = 'incorrect'
+  assert.throws(() => prepareRulesForContent(declaration, data), /INVALID_RANDOM_PRESET/)
+})
+
 test('official source recipes resolve to the same rules and exact base dependency as their release manifests', async () => {
   const base = '@arcadia-eternity/data-pack-base'
   for (const [directory, id, max] of [
     ['environment-default', 'builtin-server', 31],
     ['environment-training-120', 'training-120', 120],
+    ['environment-random-battle', 'random-battle', 31],
   ]) {
     const source = JSON.parse(await readFile(new URL(`../../../packs/${directory}/package.json`, import.meta.url)))
     const document = environmentProjectDocument(source)

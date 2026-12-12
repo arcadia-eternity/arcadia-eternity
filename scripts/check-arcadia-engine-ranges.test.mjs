@@ -10,7 +10,7 @@ const script = fileURLToPath(new URL('./check-arcadia-engine-ranges.mjs', import
 const base = 'packs/base/package.json'
 const slow = 'examples/ugc/slow/package.json'
 const releaseManifest = '.release-please-manifest.json'
-const environmentDirectories = ['environment-default', 'environment-training-120']
+const environmentDirectories = ['environment-default', 'environment-training-120', 'environment-random-battle']
 
 const readSource = path => readFile(new URL(`../${path}`, import.meta.url), 'utf8')
 

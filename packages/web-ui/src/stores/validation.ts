@@ -5,11 +5,9 @@ import type { PetSchemaType, LearnableSkill } from '@arcadia-eternity/schema'
 import { useGameDataStore } from '@/stores/gameData'
 import { memberIssues, teamIssues, type TeamIssue } from '@/utils/basicTeamValidation'
 
-interface ValidationError {
+interface ValidationError extends TeamIssue {
   type: string
   code: string
-  message: string
-  objectId?: string
   objectType?: string
   context?: Record<string, unknown>
 }

@@ -8,7 +8,7 @@ import { join, resolve } from 'node:path'
 import { createRequire } from 'node:module'
 import { openStorage } from '@arcadia-eternity/database'
 import { ContentWorkspace } from '@arcadia-eternity/content-sdk/management-workspace'
-import type { ServerEnvironmentDescriptor, ServerSession } from '@arcadia-eternity/protocol'
+import type { PrivateRoomInfo, ServerEnvironmentDescriptor, ServerSession } from '@arcadia-eternity/protocol'
 import { afterEach, expect, it, vi } from 'vitest'
 
 const execute = promisify(execFile)
@@ -194,6 +194,42 @@ async function getBindings(request: Awaited<ReturnType<typeof administrator>>, s
   return (await request<{ bindings: Binding[] }>(`/servers/${server.id}/bindings`)).bindings
 }
 
+it('starts a shipped random match offline and exposes only the receiving seat’s six builds', async () => {
+  const directory = await mkdtemp(join(tmpdir(), 'arcadia-cli-random-match-'))
+  directories.push(directory)
+  const { origin } = await start(directory, ['--offline-content'])
+  const random = (await catalog(origin)).find(item => item.environmentId === 'random-battle')!
+  const players = await Promise.all([guest(origin), guest(origin)])
+  for (const socket of players) {
+    await accepted(socket, 'joinMatchmaking', {
+      environmentId: random.id,
+      environment: {
+        environmentId: random.id,
+        protocolVersion: PROTOCOL_VERSION,
+        gameplayRevision: random.gameplayRevision,
+        resourceRevision: random.resourceRevision,
+        resourcesReady: true,
+      },
+    })
+  }
+  const seats = new Set<string>()
+  for (const socket of players) {
+    const current = () => accepted<PrivateRoomInfo>(socket, 'getCurrentPrivateRoom')
+    await expect.poll(current, { timeout: 30000 }).toMatchObject({ matchmaking: true, status: 'started' })
+    const room = await current()
+    expect(room.config.showHidden).toBe(false)
+    const visible = room.players.filter(player => player.team)
+    expect(visible).toHaveLength(1)
+    seats.add(visible[0].playerId)
+    const team = visible[0].team!
+    expect(team).toHaveLength(6)
+    expect(new Set(team.map(pet => pet.species)).size).toBe(6)
+    expect(team.every(pet => pet.skills.length === 5)).toBe(true)
+    expect((await current()).players.find(player => player.team)?.team).toEqual(team)
+  }
+  expect(seats.size).toBe(2)
+}, 120000)
+
 it('bootstraps playable builtin content once and preserves administrator removal across restarts', async () => {
   const directory = await mkdtemp(join(tmpdir(), 'arcadia-cli-first-publication-'))
   directories.push(directory)
@@ -216,7 +252,14 @@ it('bootstraps playable builtin content once and preserves administrator removal
     installationId: binding.environmentId,
   }
   const environments = await catalog(running.origin)
-  expect(environments).toHaveLength(2)
+  expect(environments).toHaveLength(3)
+  expect(environments.find(item => item.environmentId === 'random-battle')?.rules).toMatchObject({
+    team: {
+      minSize: 6,
+      maxSize: 6,
+      randomPool: expect.arrayContaining([expect.objectContaining({ sets: expect.any(Array) })]),
+    },
+  })
   const base = '@arcadia-eternity/data-pack-base'
   expect(environments.every(item => item.packages.some(pkg => pkg.name === base))).toBe(true)
   const draftsPath = `/workspaces/${server.workspaceId}/environments`
@@ -230,7 +273,7 @@ it('bootstraps playable builtin content once and preserves administrator removal
   }>(draftsPath)
   const draft = drafts.find(item => item.document.id === binding.environmentId)!
   expect(draft.requiredPackages).toEqual([base])
-  const extended = drafts.find(item => item.builtin && item.document.id !== draft.document.id)!
+  const extended = drafts.find(item => item.builtin && item.document.id === 'training-120')!
   const published120 = environments.find(item => item.environmentId === extended.document.id)
   expect(published120?.environmentId).toBe('training-120')
   expect(extended.document).toMatchObject({
@@ -297,7 +340,7 @@ it('bootstraps playable builtin content once and preserves administrator removal
   }).toEqual(initial)
   expect(server.defaultBindingId).toBe(binding.id)
   const restartedEnvironments = await catalog(running.origin)
-  expect(restartedEnvironments).toHaveLength(2)
+  expect(restartedEnvironments).toHaveLength(3)
   expect(restartedEnvironments.find(item => item.isDefault)).toMatchObject({
     runtime: environment.runtime,
     packages: environment.packages,
@@ -313,6 +356,8 @@ it('bootstraps playable builtin content once and preserves administrator removal
     published120?.rules,
   )
   await request(`/servers/${server.id}/bindings/${extra.id}`, 'DELETE', undefined, extra.revision)
+  const random = (await getBindings(request, server)).find(item => item.environmentId === 'random-battle')!
+  await request(`/servers/${server.id}/bindings/${random.id}`, 'DELETE', undefined, random.revision)
   await request(`/servers/${server.id}`, 'PATCH', { defaultBindingId: null }, server.revision)
   await stop(running.child)
   running = await start(directory)
@@ -380,7 +425,7 @@ it('refreshes stale builtin content after a release without changing administrat
 
   running = await start(directory)
   const environments = await catalog(running.origin)
-  expect(environments).toHaveLength(2)
+  expect(environments).toHaveLength(3)
   const info = (await (await fetch(running.origin + '/api/v1/server-info')).json()) as {
     runtime: { contentRevision: string }
   }
@@ -465,17 +510,24 @@ it('migrates a legacy 120 binding in place and keeps a removed default unpublish
     const request = await administrator(running.origin, directory)
     const [server] = (await request<{ servers: Server[] }>('/servers')).servers
     expect(server.defaultBindingId).toBe(bindingId)
-    expect(await getBindings(request, server)).toEqual([
-      expect.objectContaining({
-        id: bindingId,
-        environmentId: 'training-120',
-        matchmakingEnabled: false,
-        condition: 'available',
-      }),
-    ])
-    expect(await catalog(running.origin)).toEqual([
-      expect.objectContaining({ environmentId: 'training-120', previousEnvironmentIds: [oldId], isDefault: true }),
-    ])
+    expect(await getBindings(request, server)).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+          id: bindingId,
+          environmentId: 'training-120',
+          matchmakingEnabled: false,
+          condition: 'available',
+        }),
+        expect.objectContaining({ environmentId: 'random-battle', condition: 'available' }),
+      ]),
+    )
+    expect(await catalog(running.origin)).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({ environmentId: 'training-120', previousEnvironmentIds: [oldId], isDefault: true }),
+        expect.objectContaining({ environmentId: 'random-battle' }),
+      ]),
+    )
+    expect((await catalog(running.origin)).map(item => item.environmentId)).not.toContain('builtin-server')
     await stop(running.child)
   }
 }, 90_000)
@@ -504,8 +556,8 @@ it('publishes shipped environments on upgrade without resetting the server defau
     const server = (await request<{ servers: Server[] }>('/servers')).servers[0]
     expect(server.id).toBe(identity.serverId)
     expect(server.defaultBindingId).toBeUndefined()
-    expect(await getBindings(request, server)).toHaveLength(2)
-    expect(await catalog(running.origin)).toHaveLength(2)
+    expect(await getBindings(request, server)).toHaveLength(3)
+    expect(await catalog(running.origin)).toHaveLength(3)
     await stop(running.child)
   }
 }, 60_000)
@@ -548,7 +600,7 @@ it('runs guest management with SQLite, one-use owner login, restart identity, an
       .sort()
   }
   const originalBuiltinIds = await getBuiltins(originalRequest, originalServer.workspaceId)
-  expect(originalBuiltinIds).toHaveLength(2)
+  expect(originalBuiltinIds).toHaveLength(3)
   await stop(second.child)
   const backup = join(root, 'backup.json')
   await command(['backup', 'create', '--data-dir', directory, '--file', backup])
@@ -584,7 +636,7 @@ it('runs guest management with SQLite, one-use owner login, restart identity, an
       expect(defaultBinding.id).toBe(originalBinding.id)
       expect(defaultBinding.environmentId).toBe(originalBinding.environmentId)
     }
-    expect(await catalog(running.origin)).toHaveLength(2)
+    expect(await catalog(running.origin)).toHaveLength(3)
     await stop(running.child)
   }
 }, 90_000)
@@ -625,7 +677,7 @@ it('applies the bundled base from local files even when the registry is unreacha
   const after = await request<typeof before>(path)
   expect(after.environments).toContainEqual(builtin)
   expect(after.environments.find(env => env.document.id === custom.id)?.document).toEqual(custom)
-  expect(await catalog(running.origin)).toHaveLength(2)
+  expect(await catalog(running.origin)).toHaveLength(3)
 }, 90_000)
 
 it('repairs official installations on restart and preserves a custom base pin offline', async () => {
@@ -679,7 +731,7 @@ it('repairs official installations on restart and preserves a custom base pin of
   expect(after.environments.find(item => item.document.id === 'custom')?.document.name).toBe('Keep this environment')
   for (const { document: env } of after.environments)
     expect(env.packages[base]).toBe(env.id === 'custom' ? '0.0.1' : currentVersion)
-  expect(await catalog(running.origin)).toHaveLength(2)
+  expect(await catalog(running.origin)).toHaveLength(3)
 }, 150_000)
 
 it('starts the exact base in an external npm project offline', async () => {
@@ -725,7 +777,7 @@ async function officialReleaseFixture() {
   manifest.engines = { arcadia: '*' }
   await writeFile(join(source, 'package.json'), JSON.stringify(manifest))
   const recipes: Record<string, unknown> = {}
-  for (const suffix of ['default', 'training-120']) {
+  for (const suffix of ['default', 'training-120', 'random-battle']) {
     const recipe = JSON.parse(await readFile(resolve('packs/environment-' + suffix, 'package.json'), 'utf8'))
     recipe.version = version
     recipe.dependencies = { [name]: version }
@@ -753,7 +805,7 @@ async function officialReleaseFixture() {
   return { root, name, source, manifest, artifact, shipped, version, url, bytes, archive, metadata, recipes }
 }
 
-it('requires both same-version environment manifests and restarts from the complete cached release offline', async () => {
+it('requires all selected environment manifests and restarts from the complete cached release offline', async () => {
   const { root, name, version, url, bytes, metadata, recipes } = await officialReleaseFixture()
   const { serverBase, serverOfficialEnvironments, shippedBaseRoot, updateRunningServerBase } =
     await import('../server-base-pack')
@@ -786,27 +838,28 @@ it('requires both same-version environment manifests and restarts from the compl
     const selection = await serverBase(data)
     expect(selection.version).toBe(version)
     const { environments } = await serverOfficialEnvironments(selection.directory)
-    expect(environments.map(doc => doc.packages[name])).toEqual([version, version])
+    expect(environments.map(doc => doc.packages[name])).toEqual([version, version, version])
     expect(environments.find(doc => doc.id === 'training-120')?.name).toBe('120 联动发行测试')
   } finally {
     registry.mockRestore()
   }
 }, 60000)
 
-it('caches an environment base for offline reuse without changing server startup', async () => {
-  const { root, shipped, version, url, bytes, metadata, recipes } = await officialReleaseFixture()
+it('caches a base dependency without fetching environments or changing server startup', async () => {
+  const { root, shipped, version, url, bytes, metadata } = await officialReleaseFixture()
   const { serverBaseInRange, serverBase } = await import('../server-base-pack')
   const data = join(root, 'state')
   const registry = vi
     .spyOn(globalThis, 'fetch')
     .mockImplementation(async input =>
-      String(input) === url ? new Response(new Uint8Array(bytes)) : Response.json(recipes[String(input)] ?? metadata),
+      String(input) === url ? new Response(new Uint8Array(bytes)) : Response.json(metadata),
     )
   try {
     expect(await serverBaseInRange(data, version)).toBeUndefined()
     expect(registry).not.toHaveBeenCalled()
     const directory = await serverBaseInRange(data, version, { signal: AbortSignal.timeout(60000) })
     expect(directory).toBeDefined()
+    expect(registry.mock.calls.map(([request]) => String(request))).toHaveLength(2)
     registry.mockClear().mockRejectedValue(new Error('registry offline'))
     expect(await serverBaseInRange(data, version)).toBe(directory)
     expect((await serverBase(data)).version).toBe(shipped)

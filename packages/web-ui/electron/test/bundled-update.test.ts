@@ -252,7 +252,7 @@ test(
     let archiveRequests = 0
     t.mock.method(globalThis, 'fetch', async url => {
       if (String(url) !== candidate.url) {
-        for (const suffix of ['default', 'training-120']) {
+        for (const suffix of ['default', 'training-120', 'random-battle']) {
           const recipe = JSON.parse(await readFile(resolve('packs/environment-' + suffix, 'package.json'), 'utf8'))
           if (
             String(url) ===
@@ -275,7 +275,7 @@ test(
     await mkdir(shippedRecipes)
     const resolveRecipe = specifier => join(shippedRecipes, specifier.split('/')[1] + '.json')
     async function stageRecipes(version, updated = false) {
-      for (const suffix of ['default', 'training-120']) {
+      for (const suffix of ['default', 'training-120', 'random-battle']) {
         const recipe = JSON.parse(await readFile(resolve('packs/environment-' + suffix, 'package.json'), 'utf8'))
         recipe.version = version
         if (updated) recipe.arcadiaEnvironment.name += ' (updated)'
@@ -369,7 +369,7 @@ test(
         const response = await fetchFromHost(launched.url + '/api/v1/environments')
         return (await response.json()).environments.map(env => env.packages.find(pkg => pkg.name === name).version)
       }
-      assert.deepEqual(await liveVersions(), [previous.version, previous.version])
+      assert.deepEqual(await liveVersions(), Array(3).fill(previous.version))
       const prior = await workspace.getInstallation(envId)
       const personal = { ...prior.document, id: 'personal-pinned', name: '固定版本' }
       await workspace.prepareEnvironment(
@@ -381,7 +381,7 @@ test(
       try {
         await assert.rejects(update(previous.id), /registry offline/)
         assert.equal(archiveRequests, 0)
-        assert.deepEqual(await liveVersions(), [previous.version, previous.version])
+        assert.deepEqual(await liveVersions(), Array(3).fill(previous.version))
         offline = false
         await assert.rejects(update(previous.id), /SOURCE_INTEGRITY_MISMATCH/)
         assert.equal((await library.list()).packages[0].id, previous.id)
@@ -429,7 +429,7 @@ test(
         assert.equal(manualId, updatedId)
         assert.equal(await update(updatedId), null)
         assert.equal(archiveRequests, 3)
-        assert.deepEqual(await liveVersions(), [candidate.version, candidate.version])
+        assert.deepEqual(await liveVersions(), Array(3).fill(candidate.version))
         await host.stop()
         const pinned = await workspace.getInstallation(personal.id)
         assert.equal(pinned.document.packages[name], previous.version)

@@ -57,10 +57,13 @@ async function acquireOfficial(candidate: PackageUpdate, destination: string, si
     manifest.arcadia?.namespace !== 'base'
   )
     throw new Error('INVALID_OFFICIAL_PACKAGE')
-  const catalog = await stageOfficialEnvironmentPackages(candidate.version, destination, name =>
-    fetchOfficialEnvironmentPackage(name, candidate.version, candidate.registry, signal),
+  return directory
+}
+
+function stageHostEnvironments(candidate: PackageUpdate, destination: string, signal: AbortSignal) {
+  return stageOfficialEnvironmentPackages(candidate.version, destination, (name, version) =>
+    fetchOfficialEnvironmentPackage(name, version, candidate.registry, signal),
   )
-  return { directory, catalog }
 }
 
 export async function withOfficialUpdateDirectory<T>(
@@ -71,7 +74,8 @@ export async function withOfficialUpdateDirectory<T>(
   const stage = await mkdtemp(join(tmpdir(), 'arcadia-official-update-'))
   try {
     const release = join(stage, 'release')
-    const { directory } = await acquireOfficial(candidate, release, signal)
+    const directory = await acquireOfficial(candidate, release, signal)
+    await stageHostEnvironments(candidate, release, signal)
     return await use(directory, officialEnvironmentPackagesDirectory(release))
   } finally {
     await rm(stage, { recursive: true, force: true })
@@ -86,6 +90,7 @@ export async function selectServerBaseInRange(
   host: string,
   range: string,
   validate?: (directory: string) => Promise<void>,
+  dependencyOnly = false,
 ) {
   const bundled = JSON.parse(await readFile(join(shipped, 'package.json'), 'utf8'))
   const stored = await readdir(store).catch(error => {
@@ -94,9 +99,14 @@ export async function selectServerBaseInRange(
   })
   const version = semver.maxSatisfying([...stored.filter(name => semver.valid(name) === name), bundled.version], range)
   if (!version) return undefined
-  return selectServerBase(store, shipped, host, version === bundled.version ? 'bundled' : version, validate).catch(
-    () => undefined,
-  )
+  return selectServerBase(
+    store,
+    shipped,
+    host,
+    version === bundled.version ? 'bundled' : version,
+    validate,
+    dependencyOnly,
+  ).catch(() => undefined)
 }
 
 export async function selectServerBase(
@@ -105,6 +115,7 @@ export async function selectServerBase(
   host: string,
   pin?: string,
   validate?: (directory: string) => Promise<void>,
+  dependencyOnly = false,
 ) {
   const bundled = JSON.parse(await readFile(join(shipped, 'package.json'), 'utf8'))
   const fallback = { directory: shipped, version: bundled.version as string, cached: false }
@@ -137,10 +148,12 @@ export async function selectServerBase(
         if (!manifest.engines?.arcadia?.trim() || !semver.satisfies(host, manifest.engines.arcadia)) continue
         const digest = await catalogMaterialDigest(directory)
         const release = dirname(directory)
-        const catalog = await readInstalledOfficialEnvironments(directory, release)
         const recorded = await readFile(join(release, '.arcadia-release-digest'), 'utf8')
-        if (sha256Hex(digest, '\0', JSON.stringify(catalog)) !== recorded)
-          throw new Error('OFFICIAL_MATERIAL_DIGEST_MISMATCH')
+        if (!dependencyOnly || digest !== recorded) {
+          const catalog = await readInstalledOfficialEnvironments(directory, release)
+          if (sha256Hex(digest, '\0', JSON.stringify(catalog)) !== recorded)
+            throw new Error('OFFICIAL_MATERIAL_DIGEST_MISMATCH')
+        }
         if (version === bundled.version && bundledCompatible) {
           if (digest !== (await catalogMaterialDigest(shipped)))
             console.warn('OFFICIAL_BASE_VERSION_CONFLICT', version, 'using bundled materials')
@@ -164,7 +177,7 @@ export async function installServerBaseUpdate(
   candidate: PackageUpdate,
   host: string,
   validate: (directory: string, signal: AbortSignal) => Promise<void>,
-  options: { signal?: AbortSignal; beforeCommit?: (directory: string) => Promise<void> } = {},
+  options: { signal?: AbortSignal; beforeCommit?: (directory: string) => Promise<void>; dependencyOnly?: boolean } = {},
 ) {
   if (!semver.satisfies(host, candidate.range)) throw new Error('INCOMPATIBLE_OFFICIAL_PACKAGE')
   await mkdir(store, { recursive: true, mode: 0o700 })
@@ -173,9 +186,11 @@ export async function installServerBaseUpdate(
     const timeout = AbortSignal.timeout(120000)
     const signal = options.signal ? AbortSignal.any([options.signal, timeout]) : timeout
     const release = join(stage, 'release')
-    const { directory, catalog } = await acquireOfficial(candidate, release, signal)
+    const directory = await acquireOfficial(candidate, release, signal)
+    const catalog = options.dependencyOnly ? undefined : await stageHostEnvironments(candidate, release, signal)
     await validate(directory, signal)
-    const digest = sha256Hex(await catalogMaterialDigest(directory), '\0', JSON.stringify(catalog))
+    const material = await catalogMaterialDigest(directory)
+    const digest = catalog ? sha256Hex(material, '\0', JSON.stringify(catalog)) : material
     await writeFile(join(release, '.arcadia-release-digest'), digest)
     signal.throwIfAborted()
     await options.beforeCommit?.(directory)
@@ -187,11 +202,10 @@ export async function installServerBaseUpdate(
       if (!['EEXIST', 'ENOTEMPTY'].includes(errorCode(error) ?? '')) throw error
       const installed = join(store, candidate.version)
       const base = join(installed, 'package')
-      const installedDigest = sha256Hex(
-        await catalogMaterialDigest(base),
-        '\0',
-        JSON.stringify(await readInstalledOfficialEnvironments(base, installed)),
-      )
+      const installedMaterial = await catalogMaterialDigest(base)
+      const installedDigest = catalog
+        ? sha256Hex(installedMaterial, '\0', JSON.stringify(await readInstalledOfficialEnvironments(base, installed)))
+        : installedMaterial
       if (installedDigest !== digest)
         throw new Error('OFFICIAL_BASE_VERSION_CONFLICT: ' + candidate.version, { cause: error })
     }

@@ -102,7 +102,7 @@ test('server resolves shipped, cached and pinned versions against the same offli
     await put(directory, version, range)
     const recipes = join(root, 'recipes-' + version)
     await mkdir(recipes)
-    for (const suffix of ['default', 'training-120']) {
+    for (const suffix of ['default', 'training-120', 'random-battle']) {
       const recipe = JSON.parse(await readFile(resolve('packs/environment-' + suffix, 'package.json'), 'utf8'))
       await writeFile(join(recipes, 'environment-' + suffix + '.json'), JSON.stringify({ ...recipe, version }))
     }

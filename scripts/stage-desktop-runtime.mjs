@@ -84,11 +84,15 @@ export async function verifyDesktopRuntime(
       throw new Error('Invalid official content package declaration')
     const archive = await stat(join(root, officialContent.baseArchive))
     if (!archive.isFile() || archive.size === 0) throw new Error('Official base package archive is missing')
-    for (const packageName of ['environment-default', 'environment-training-120']) {
+    const names = ['environment-default', 'environment-training-120']
+    if (officialContent.randomBattleVersion) names.push('environment-random-battle')
+    for (const packageName of names) {
       const file = join(root, officialContent.environmentPackages, '@arcadia-eternity', packageName, 'package.json')
       const packageManifest = JSON.parse(await readFile(file, 'utf8'))
       if (
         packageManifest.name !== `@arcadia-eternity/${packageName}` ||
+        (packageName === 'environment-random-battle' &&
+          packageManifest.version !== officialContent.randomBattleVersion) ||
         semver.valid(packageManifest.version) !== packageManifest.version ||
         packageManifest.dependencies?.['@arcadia-eternity/data-pack-base'] !== officialContent.baseVersion
       )
@@ -350,7 +354,7 @@ export async function stageDesktopRuntime({ output, online = false, allowIncompl
     const baseManifest = JSON.parse(await readFile(join(pack, 'package.json'), 'utf8'))
     const npmCli = join(npmRoot, 'bin/npm-cli.js')
     await withShippedCatalogArchive(pack, npmCli, archive => cp(archive, join(officialContent, 'data-pack-base.tgz')))
-    await stageBundledOfficialEnvironmentPackages(baseManifest.version, officialContent, specifier =>
+    const catalog = await stageBundledOfficialEnvironmentPackages(baseManifest.version, officialContent, specifier =>
       join(repo, 'packs', specifier.slice('@arcadia-eternity/'.length)),
     )
     // This absolute build-machine store path is not needed by Node and is not relocatable.
@@ -399,6 +403,7 @@ export async function stageDesktopRuntime({ output, online = false, allowIncompl
       officialContent: {
         baseArchive: 'official-content/data-pack-base.tgz',
         baseVersion: baseManifest.version,
+        randomBattleVersion: catalog.packages.find(pkg => pkg.id === 'random-battle')?.version,
         environmentPackages: 'official-content/environment-packages',
       },
       ...(dependencyLayout ? { dependencyLayout } : {}),

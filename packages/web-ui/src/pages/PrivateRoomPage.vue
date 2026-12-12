@@ -213,11 +213,13 @@
 
       <!-- 队伍选择区域 -->
       <div v-if="privateRoomStore.isPlayer && roomWaiting" class="team-selection-section">
+        <p v-if="privateRoomStore.poolIssue" role="status">{{ privateRoomStore.poolIssue }}</p>
         <TeamSelector
+          v-if="!privateRoomStore.randomTeams"
           v-model="selectedTeam"
           :room-code="roomCode"
           data-testid="room-team-selector"
-          @update:is-valid="isTeamValid = $event"
+          @update:is-valid="selectedTeamValid = $event"
           @update:validation-errors="teamValidationErrors = $event"
         />
       </div>
@@ -388,7 +390,10 @@ const selectedTeam = computed<TeamWithPets | null>({
       : null,
   set: team => privateRoomStore.updateSelectedTeam((team?.pets ?? []) as PetSchemaType[], team?.name, team?.id),
 })
-const isTeamValid = ref(false)
+const selectedTeamValid = ref(false)
+const isTeamValid = computed(() =>
+  privateRoomStore.randomTeams ? !privateRoomStore.poolIssue : selectedTeamValid.value,
+)
 const teamValidationErrors = ref<string[]>([])
 
 const showRoomConfigDialog = ref(false)
@@ -468,8 +473,10 @@ const getStartBattleDisabledReason = (): string => {
     return '等待玩家加入'
   }
 
+  if (privateRoomStore.poolIssue) return privateRoomStore.poolIssue
+
   // 如果房主是玩家且没有选择队伍
-  if (privateRoomStore.isPlayer && !selectedTeam.value) {
+  if (!privateRoomStore.randomTeams && privateRoomStore.isPlayer && !selectedTeam.value) {
     return '请先选择队伍'
   }
 
@@ -599,12 +606,12 @@ const confirmSwitchToPlayer = async () => {
     // 这里应该使用用户选择的队伍，目前使用默认队伍
     const teamToSwitch = selectedTeam.value?.pets || playerStore.player?.team || []
 
-    if (teamToSwitch.length === 0) {
+    if (!privateRoomStore.randomTeams && teamToSwitch.length === 0) {
       ElMessage.error('请先选择或设置你的队伍')
       return
     }
 
-    await privateRoomStore.switchToPlayer(teamToSwitch as PetSchemaType[])
+    await privateRoomStore.switchToPlayer(privateRoomStore.randomTeams ? [] : (teamToSwitch as PetSchemaType[]))
     ElMessage.success('已转为玩家')
   } catch (error: unknown) {
     ElMessage.error('转换为玩家失败: ' + (error as Error).message)

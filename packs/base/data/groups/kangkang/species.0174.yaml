@@ -1,0 +1,118 @@
+# yaml-language-server: $schema=../../../../../packages/schema/schema/species.schema.json
+- id: pet_kangkang
+  num: 342
+  element: Normal
+  baseStats:
+    hp: 93
+    atk: 131
+    def: 119
+    spa: 121
+    spd: 118
+    spe: 104
+  genderRatio:
+    - 3
+    - 7
+  heightRange:
+    - 29
+    - 34
+  weightRange:
+    - 38
+    - 43
+  learnable_skills:
+    - skill_id: skill_mengji
+      level: 1
+      hidden: false
+    - skill_id: skill_zhongji
+      level: 5
+      hidden: false
+    - skill_id: skill_qiangshi
+      level: 9
+      hidden: false
+    - skill_id: skill_roubo
+      level: 14
+      hidden: false
+    - skill_id: skill_baonu
+      level: 19
+      hidden: false
+    - skill_id: skill_podannuhou
+      level: 24
+      hidden: false
+  ability:
+    - mark_ability_jinu
+  emblem:
+    - mark_emblem_rennai
+- id: pet_kangte
+  num: 343
+  element: Normal
+  baseStats:
+    hp: 183
+    atk: 181
+    def: 169
+    spa: 166
+    spd: 163
+    spe: 149
+  genderRatio:
+    - 3
+    - 7
+  heightRange:
+    - 82
+    - 87
+  weightRange:
+    - 106
+    - 111
+  learnable_skills:
+    - skill_id: skill_mengji
+      level: 1
+      hidden: false
+    - skill_id: skill_zhongji
+      level: 5
+      hidden: false
+    - skill_id: skill_qiangshi
+      level: 9
+      hidden: false
+    - skill_id: skill_roubo
+      level: 14
+      hidden: false
+    - skill_id: skill_baonu
+      level: 19
+      hidden: false
+    - skill_id: skill_podannuhou
+      level: 24
+      hidden: false
+    - skill_id: skill_sisui_wushifangyu
+      level: 29
+      hidden: false
+    - skill_id: skill_zhongya
+      level: 34
+      hidden: false
+    - skill_id: skill_nuqipaoxiao
+      level: 39
+      hidden: false
+    - skill_id: skill_silie
+      level: 44
+      hidden: false
+    - skill_id: skill_zhuisha
+      level: 49
+      hidden: false
+    - skill_id: skill_zhanxiongyizhi
+      level: 54
+      hidden: false
+    - skill_id: skill_hongtiannuxiongzhang
+      level: 60
+      hidden: false
+    - skill_id: skill_kuangnuzhuisha
+      level: 60
+      hidden: true
+    - skill_id: skill_shaluroubo
+      level: 60
+      hidden: true
+    - skill_id: skill_juchilizhua
+      level: 60
+      hidden: true
+    - skill_id: skill_shalutongji
+      level: 60
+      hidden: true
+  ability:
+    - mark_ability_jinu
+  emblem:
+    - mark_emblem_rennai
