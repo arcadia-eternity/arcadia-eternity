@@ -10,6 +10,9 @@ import {
   EffectContext,
   EffectTrigger,
   HealContext,
+  IgnoreStageStrategy,
+  DurationType,
+  Modifier,
   PhaseState,
   RageContext,
   StatTypeWithoutHp,
@@ -42,6 +45,28 @@ it('keeps a stat-stage mark and modifier attached when the level changes sign', 
   expect(a.activePet.stat.atk).toBe(36)
   expect(a.activePet.marks[0].owner).toBe(a.activePet)
   expect(a.activePet.marks[0].baseId).toBe('stat_stage_atk_down')
+})
+it('ignores only the selected stage signs, preserving live base values and other modifiers in order', () => {
+  const { battle, a } = fixture()
+  const pet = a.activePet
+  const setup = context(battle)
+  const system = pet.attributeSystem
+  system.updateBaseValue('def', 201)
+  system.updateBaseValue('spd', 201)
+  system.addModifier('def', new Modifier(DurationType.binding, 'percent', 15, 'percent', 10))
+  system.addModifier('def', new Modifier(DurationType.binding, 'penalty', -160, 'delta', 0))
+  system.addModifier('spd', new Modifier(DurationType.binding, 'bonus', 140, 'delta', 0))
+  addStatStage(setup, pet, StatTypeWithoutHp.def, 1)
+  addStatStage(setup, pet, StatTypeWithoutHp.spd, -1)
+  const defenseStage = pet.marks.find(mark => mark.baseId === 'stat_stage_def_up')!
+  system.addModifier('atk', new Modifier(DurationType.binding, 'other-bonus', 35, 'delta', 0, defenseStage))
+  const actual = pet.stat
+  expect(actual.def).toBeLessThan(201)
+  expect(actual.spd).toBeGreaterThan(201)
+  expect(pet.getEffectiveStat(false, IgnoreStageStrategy.all)).toMatchObject({ def: 71, spd: 341, atk: actual.atk })
+  expect(pet.getEffectiveStat(false, IgnoreStageStrategy.positive)).toMatchObject({ def: 71, spd: actual.spd })
+  expect(pet.getEffectiveStat(false, IgnoreStageStrategy.negative)).toMatchObject({ def: actual.def, spd: 341 })
+  expect(pet.stat).toEqual(actual)
 })
 it('does not heal a benched pet just because isActive is a function', () => {
   const { a, battle } = fixture(),

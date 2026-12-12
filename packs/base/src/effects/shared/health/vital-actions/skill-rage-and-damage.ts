@@ -39,7 +39,9 @@ export function buildSkillRageAndDamage() {
       priority: 0,
       when: conditions.selfUsesSkill,
       apply: actions.sequence(
-        targets.opponentActive.apply(ops.dealDamage(ownerPetValues.stat('spa').map(n => Math.floor(n / 6)))),
+        targets.opponentActive.apply(
+          ops.dealDamage(ownerPetValues.statWithoutStages('spa').map(amount => Math.floor(amount / 6))),
+        ),
       ),
     },
   })

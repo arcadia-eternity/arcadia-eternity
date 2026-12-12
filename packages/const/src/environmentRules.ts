@@ -1,7 +1,7 @@
 import { z } from 'zod'
 import { DEFAULT_TIMER_CONFIG } from './timer'
 import { resolveTeamSelectionConfig } from './teamSelection'
-import { skillSlotsSchema } from './skillSlots'
+import { maxEquippedSkills, skillSlotsSchema } from './skillSlots'
 import {
   declaredConstraintsSchema,
   ruleCollectionsSchema,
@@ -72,6 +72,56 @@ const uniqueList = <T extends z.ZodType>(schema: T) =>
     .array(schema)
     .max(environmentRuleReferenceLimit)
     .refine(value => new Set(value).size === value.length, '引用不能重复')
+const allocation = z.int().min(0).max(255)
+const spread = z.strictObject({
+  hp: allocation,
+  atk: allocation,
+  def: allocation,
+  spa: allocation,
+  spd: allocation,
+  spe: allocation,
+})
+const weight = z.int().min(1).max(10000).optional()
+const randomBattleSet = z.strictObject({
+  preset: reference.optional(),
+  role: id.optional(),
+  weight,
+  evs: spread.refine(values => Object.values(values).reduce((sum, value) => sum + value, 0) <= 510).optional(),
+  ivs: spread.refine(values => Object.values(values).every(value => value <= 120)).optional(),
+  physical: z.boolean().optional(),
+  special: z.boolean().optional(),
+  name: id.optional(),
+  level: z.int().min(1).max(100).optional(),
+  nature: reference,
+  skills: uniqueList(reference).min(1).max(maxEquippedSkills),
+  ability: reference.optional(),
+  emblem: reference.optional(),
+  inheritedSkill: reference.optional(),
+  enhancement: reference.optional(),
+})
+const randomBattlePool = z
+  .array(
+    z
+      .strictObject({
+        species: reference,
+        name: id.optional(),
+        level: z.int().min(1).max(100).optional(),
+        group: reference.optional(),
+        element: reference.optional(),
+        weaknesses: uniqueList(reference).optional(),
+        presets: z
+          .array(z.strictObject({ preset: reference, weight }))
+          .min(1)
+          .max(32)
+          .refine(items => new Set(items.map(item => item.preset)).size === items.length)
+          .optional(),
+        sets: z.array(randomBattleSet).min(1).max(32).optional(),
+      })
+      .refine(entry => !!entry.sets !== !!entry.presets, '每个物种需要一组方案引用或完整配置'),
+  )
+  .max(10000)
+  .refine(pool => new Set(pool.map(entry => entry.species)).size === pool.length, '随机池内的物种不能重复')
+
 const contentSelection = z
   .object({
     species: uniqueList(reference).optional(),
@@ -153,6 +203,7 @@ export const EnvironmentRulesSchema = z
         minSize: z.number().int().min(1).max(6).optional(),
         maxSize: z.number().int().min(1).max(6).optional(),
         uniqueSpecies: z.boolean().optional(),
+        randomPool: randomBattlePool.optional(),
       })
       .strict()
       .refine(
@@ -165,7 +216,8 @@ export const EnvironmentRulesSchema = z
   .refine(
     rules =>
       rules.schemaVersion === 2 ||
-      (rules.mechanics === undefined &&
+      (rules.team?.randomPool === undefined &&
+        rules.mechanics === undefined &&
         rules.learnsetAdjustments === undefined &&
         rules.constraints === undefined &&
         rules.matchups === undefined &&
@@ -203,6 +255,14 @@ export function resolveEnvironmentTeam(rules?: Pick<EnvironmentRules, 'team' | '
   const selectionMin =
     selection?.enabled && (selection.mode ?? 'TEAM_SELECTION') === 'TEAM_SELECTION' ? (selection.minTeamSize ?? 1) : 1
   return { minSize: Math.max(minSize, selectionMin), maxSize, uniqueSpecies }
+}
+
+export function randomBattlePoolIssue(team?: EnvironmentRules['team']) {
+  if (!team?.randomPool) return
+  if (!team.randomPool.length) return '随机精灵池为空'
+  const size = team.maxSize ?? 6
+  if (new Set(team.randomPool.map(entry => entry.group ?? entry.species)).size < size)
+    return '随机精灵池的物种数不足以组成一队'
 }
 
 type EnhancementPolicy = z.infer<typeof enhancementSchema>

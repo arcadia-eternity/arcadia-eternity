@@ -1,4 +1,5 @@
 import { legacyNatures, legacyElements, legacyMatchupTables } from '@arcadia-eternity/const'
+import { PublishedPetPresetSchema } from '@arcadia-eternity/schema'
 import {
   normalizeBehaviorDefinitions,
   type BehaviorDefinition,
@@ -202,6 +203,7 @@ function linkData(
   const parameterGroups = [...(host.base.parameterGroups ?? [])]
   const parameterProfiles = [...(host.base.parameterProfiles ?? [])]
   const ruleSets = [...(host.base.ruleSets ?? [])]
+  const presets = [...(host.base.presets ?? [])]
   const parameterBindings = [...(host.base.parameterBindings ?? [])]
   const extraElements = []
   const extraTables = []
@@ -213,6 +215,27 @@ function linkData(
     )
     const groupId = (target: Json | undefined) => linkedReference(work.project, dependencyNamespaces, target, '参数组')
     ruleSets.push(...linkWorkRuleSets(work, dependencyNamespaces))
+    for (const row of work.data.presets ?? []) {
+      const preset = PublishedPetPresetSchema.parse(row)
+      const { skills, nature, ability, emblem, inheritedSkill, enhancement } = preset.fields
+      const targets = [
+        preset.species,
+        ...(skills ?? []),
+        nature,
+        ability,
+        emblem,
+        inheritedSkill,
+        enhancement,
+        ...Object.values(preset.requiredContent ?? {}).flat(),
+      ]
+      for (const target of targets) {
+        if (!target?.includes(':')) continue
+        const namespace = target.split(':')[0]!
+        if (namespace !== 'base' && namespace !== work.project.namespace && !dependencyNamespaces.has(namespace))
+          fail('UNDECLARED_DEPENDENCY', target, '请先声明方案引用的内容包', work.project.id)
+      }
+      presets.push({ ...preset, id: runtimeId(work.project.namespace, preset.id) })
+    }
     for (const group of work.data.parameterGroups ?? [])
       parameterGroups.push({ ...group, id: runtimeId(work.project.namespace, group.id) })
     for (const profile of work.data.parameterProfiles ?? []) {
@@ -291,6 +314,7 @@ function linkData(
     ...(parameterGroups.length > 0 && { parameterGroups }),
     ...(parameterProfiles.length > 0 && { parameterProfiles }),
     ...(ruleSets.length > 0 && { ruleSets }),
+    ...(presets.length > 0 && { presets }),
     ...(parameterBindings.length > 0 && { parameterBindings }),
     ...(host.base.elements || extraElements.length
       ? { elements: [...(host.base.elements ?? (legacyHost ? legacyElements() : [])), ...extraElements] }

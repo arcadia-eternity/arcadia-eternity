@@ -79,7 +79,7 @@ jobs:
           pnpm --filter @arcadia-eternity/pack-loader test:run
           echo "commit=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
       - name: Pack and inspect the selected archives
-        run: node scripts/release-author-sdk.mjs "${{ startsWith(inputs.tag, 'data-pack-base-v') && 'pack-base' || 'pack' }}"
+        run: node scripts/release-author-sdk.mjs "${{ startsWith(inputs.tag, 'data-pack-base-v') && 'pack-content' || 'pack' }}"
       - name: Record archive source
         run: git rev-parse HEAD > dist/ugc-release/source-commit
       - uses: actions/upload-artifact@v7.0.2
@@ -148,4 +148,4 @@ jobs:
           [[ -f "$source" ]] || source="$RUNNER_TEMP/archive-run-head"
           [[ "$(cat "$source")" == "$TAG_COMMIT" ]]
       - name: Publish verified archives with npm Trusted Publishing
-        run: node scripts/release-author-sdk.mjs "${{ startsWith(inputs.tag, 'data-pack-base-v') && 'publish-base' || 'publish' }}"
+        run: node scripts/release-author-sdk.mjs "${{ startsWith(inputs.tag, 'data-pack-base-v') && 'publish-content' || 'publish' }}"

@@ -149,6 +149,7 @@ export class DuyazhishouEffects {
                 event =>
                   event.parent.source.owner === ctx.read(opponentActive.first()) &&
                   event.parent.source.baseId !== MIRROR &&
+                  event.parent.source.baseId !== 'mark_xinlingfanshe' &&
                   (event.baseMark.tags.includes('status') || event.baseMark.tags.includes('exceptional')),
               ),
             ),

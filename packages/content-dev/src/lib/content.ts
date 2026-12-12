@@ -18,6 +18,7 @@ const contentKinds = [
   'parameterProfiles',
   'parameterBindings',
   'ruleSets',
+  'presets',
   'matchupTables',
 ] as const
 const sourceKinds = [...contentKinds, 'presentations', 'resources', 'skins'] as const
@@ -157,6 +158,7 @@ export function assembleContent(sources: ContentSource[]) {
               'parameterProfiles',
               'parameterBindings',
               'ruleSets',
+              'presets',
               'matchupTables',
             ].includes(kind) || sources.some(source => source.kind === kind),
         )

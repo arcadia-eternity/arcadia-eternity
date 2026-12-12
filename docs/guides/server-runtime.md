@@ -164,4 +164,4 @@ pnpm --filter @arcadia-eternity/web-ui exec vitest run src/services/__tests__/se
 
 ## 配套网页发行
 
-默认服务器发行物现在携带 `dist/web`，启动时验证兼容清单。纯 API 宿主请显式使用 `--headless`。浏览器固定绑定部署者配置的单一后端；独立网页、CORS 和升级方式见 [配套网页部署](./paired-web-deployment.md)。
+默认服务器发行物携带 `dist/web`，启动时验证兼容清单。纯 API 宿主请显式使用 `--headless`。服务器自带网页固定连接本服，独立网页和桌面客户端可切换服务器。选服、CORS 和升级方式见 [配套网页部署](./paired-web-deployment.md)。

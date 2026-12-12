@@ -29,6 +29,7 @@ const contentKinds = [
   'parameterProfiles',
   'parameterBindings',
   'ruleSets',
+  'presets',
   'matchupTables',
   'presentations',
   'resources',

@@ -11,6 +11,7 @@ import {
   type Action,
 } from '@arcadia-eternity/battle/authoring'
 import { effectGroup, type EffectLoadingContext } from '@arcadia-eternity/battle/effect-loading'
+import { ownerPetValues } from '../../shared/attributes/pet-values'
 import { changeDamagePercent } from '../../shared/damage/damage-actions'
 import {
   damageSkillElement,
@@ -35,7 +36,7 @@ const FANKANG = 'mark_badu_fankangyishi'
 const SUIJI = 'mark_badu_linghunsuiji'
 const DIZHISHANG = 'mark_badu_dizhishang'
 
-const specialDefense = targets.ownerPet.first().attribute('spd')
+const specialDefense = ownerPetValues.statWithoutStages('spd')
 
 const physicalSpecialOrEffectDamage = contexts.damage.condition((_, events) =>
   events.some(event => isPhysicalOrSpecial(event.damageType) || event.damageType === 'Effect'),

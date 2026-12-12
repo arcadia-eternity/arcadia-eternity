@@ -78,7 +78,7 @@
     - skill_id: skill_shaduzhitong
       level: 14
       hidden: false
-    - skill_id: skill_ruohuadaji
+    - skill_id: skill_rouruan
       level: 18
       hidden: false
     - skill_id: skill_qutizhuangji
@@ -121,7 +121,7 @@
     - skill_id: skill_shaduzhitong
       level: 14
       hidden: false
-    - skill_id: skill_ruohuadaji
+    - skill_id: skill_rouruan
       level: 18
       hidden: false
     - skill_id: skill_qutizhuangji

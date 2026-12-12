@@ -201,7 +201,7 @@ test('environment team selection opens before battle and keeps the starter selec
   await expect(team).toBeVisible()
   const rosterPet = page.locator('.battle-roster--left').getByRole('button', { name: '休罗斯', exact: true })
   // Model an enter event queued while the loading/team overlay was taking control.
-  await rosterPet.locator('..').dispatchEvent('mouseenter')
+  await rosterPet.locator('..').dispatchEvent('pointerenter', { pointerType: 'mouse' })
   await expect(page.getByRole('tooltip')).toHaveCount(0)
   await team.getByText('休罗斯', { exact: true }).click()
   await page.getByRole('button', { name: '确认', exact: true }).click()
@@ -269,6 +269,85 @@ test('a smaller published slot limit keeps overflow equipped until the player re
   await expect(page.getByText('必杀技能 2', { exact: true })).toBeVisible()
 })
 
+test('shipped random battles start offline without a team submission or roster selection', async ({
+  page,
+  context,
+  baseURL,
+}) => {
+  const { errors } = await observeStaticOnly(context, page, baseURL!)
+  await page.goto(localPage)
+  const start = page.getByRole('button', { name: '开始本地对战', exact: true })
+  await expect(start).toBeEnabled()
+  await page
+    .locator('.el-select')
+    .filter({ has: page.getByRole('combobox', { name: '对战环境' }) })
+    .click()
+  await page.getByRole('option', { name: '随机对战' }).click()
+  await expect(page.getByText('管理个人编队')).toHaveCount(0)
+  await expect(page.getByRole('button', { name: '团队选择测试' })).toHaveCount(0)
+  await expect(start).toBeEnabled()
+  await page.getByPlaceholder('留空使用随机种子').fill('208')
+  await start.click()
+  const own = page.locator('.battle-loading__fighter--left')
+  await expect(own.locator('.pet-icon:not([aria-label="Pet icon 0"])')).toHaveCount(6)
+  await expect(own.locator('.battle-loading__reserves li')).toHaveCount(5)
+  await expect(
+    page.locator('.battle-loading__fighter--right .battle-loading__reserves [aria-label="Pet icon 0"]'),
+  ).toHaveCount(5)
+  await expect(page.getByTestId('battle-command-dock')).toBeVisible()
+  await expect(page.getByRole('heading', { name: '完整队伍' })).toHaveCount(0)
+  await expect(page.getByTestId('skill-button').first()).toBeVisible()
+  expect(errors).toEqual([])
+})
+
+test('package recommendations preview and undo changes on the selected warehouse pet', async ({
+  page,
+  context,
+  baseURL,
+}) => {
+  await observeStaticOnly(context, page, baseURL!)
+  await page.goto('./#/team-builder')
+  await page.locator('.team-member').first().click()
+  const panel = page.getByRole('region', { name: '推荐配置' })
+  await expect(panel).toBeVisible()
+  const before = (await readPersistedTeam(page))![0]
+  await panel.locator('.choices button').first().click()
+  const preview = page.getByTestId('preset-preview')
+  await preview.getByText('仅配招').click()
+  await expect(preview).toContainText('技能')
+  expect((await readPersistedTeam(page))![0]).toEqual(before)
+  await preview.getByText('应用配招').click()
+  await expect.poll(async () => (await readPersistedTeam(page))?.[0]?.skills).not.toEqual(before.skills)
+  const updated = (await readPersistedTeam(page))![0]
+  expect(updated.evs).toEqual(before.evs)
+  expect(updated.nature).toEqual(before.nature)
+  expect(updated.id).toBe(before.id)
+  await page.getByText('撤销配置', { exact: true }).click()
+  await expect.poll(async () => (await readPersistedTeam(page))?.[0]).toEqual(before)
+  const shortcut = page.getByTestId('training-preset-special-speed')
+  await shortcut.click()
+  await expect(shortcut).toHaveAttribute('aria-pressed', 'true')
+  await page.getByText('撤销培养', { exact: true }).click()
+  await expect(shortcut).toHaveAttribute('aria-pressed', 'false')
+  await shortcut.click()
+  await expect.poll(async () => (await readPersistedTeam(page))?.[0]?.evs).not.toEqual(before.evs)
+  const trained = (await readPersistedTeam(page))![0]
+  for (const scope of ['仅培养', '整套']) {
+    await panel.locator('.choices button').first().click()
+    await preview.getByText(scope, { exact: true }).click()
+    await preview.getByText(scope === '仅培养' ? '应用培养' : '应用整套').click()
+    await expect.poll(async () => (await readPersistedTeam(page))?.[0]?.evs).toEqual(before.evs)
+    const applied = (await readPersistedTeam(page))![0]
+    expect(applied.id).toBe(before.id)
+    expect(applied.ivs).toEqual(before.ivs)
+    expect(applied.level).toEqual(before.level)
+    if (scope === '仅培养') expect(applied.skills).toEqual(before.skills)
+    else expect(applied.skills).toEqual(updated.skills)
+    await page.getByText('撤销配置', { exact: true }).click()
+    await expect.poll(async () => (await readPersistedTeam(page))?.[0]).toEqual(trained)
+  }
+})
+
 test('the web team editor selects shipped environments without a server and restores the team selection', async ({
   context,
   page,
@@ -292,6 +371,7 @@ test('the web team editor selects shipped environments without a server and rest
   await speed.blur()
   await picker.click()
   await expect(environment('默认环境')).toBeVisible()
+  await expect(environment('随机对战')).toHaveCount(0)
   await environment('120 资质 · 原作复刻').click()
   await expect(iv).toHaveValue('120')
   await expect(attack).toHaveValue('58')
@@ -324,7 +404,8 @@ test('the web team editor selects shipped environments without a server and rest
   await expect(defense).toHaveValue('59')
   await page.goto('./#/environments')
   const workspace = page.getByRole('navigation', { name: '选择环境' })
-  await expect(workspace.getByRole('button')).toHaveCount(2)
+  await expect(workspace.getByRole('button')).toHaveCount(3)
+  await expect(workspace.getByRole('button', { name: /随机对战/ })).toBeVisible()
   await workspace.getByRole('button', { name: /120 资质/ }).click()
   await expect(page.getByRole('region', { name: '浏览器环境详情' })).toContainText('@arcadia-eternity/data-pack-base')
   expect(errors).toEqual([])

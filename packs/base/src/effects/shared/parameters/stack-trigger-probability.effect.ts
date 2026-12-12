@@ -1,27 +1,27 @@
 import { effectGroup } from '@arcadia-eternity/battle/effect-loading'
 import { defineEffects, EffectTrigger, ops, targets } from '@arcadia-eternity/battle/authoring'
 
-/** Capture the contributing mark, then follow that instance's stack for each parameter read. */
 @effectGroup({ id: 'stack-trigger-probability' })
 export class StackTriggerProbabilityEffects {
   static build() {
-    const stack = targets.sourceMark
-      .first()
-      .capture({ key: 'source-mark', scope: 'binding' })
-      .attribute('stack')
-      .follow({ key: 'current-stack' })
+    const source = targets.sourceMark.first()
     return defineEffects({
       effect_mark_increase_skill_trigger_rate_with_stack: {
-        triggers: [EffectTrigger.OnMarkCreated],
-        priority: 0,
-        apply: targets.ownerPet.apply(
-          ops.bindTaggedParameter({
-            key: 'stack-trigger-probability',
-            tag: 'skill_effect_probability',
-            operation: 'delta',
-            value: stack,
-          }),
-        ),
+        triggers: [EffectTrigger.OnMarkCreated, EffectTrigger.OnStack, EffectTrigger.OnConsumeStack],
+        apply: ctx => {
+          const mark = ctx.read(source)
+          if (!mark) return
+          let delta = mark.stack
+          if (ctx.trigger === EffectTrigger.OnStack) {
+            if (ctx.parent.existingMark !== mark) return
+            delta = ctx.parent.stackChange
+          } else if (ctx.trigger === EffectTrigger.OnConsumeStack) {
+            if (ctx.parent.mark !== mark) return
+            delta = -ctx.parent.actualAmount
+          }
+          if (delta)
+            targets.ownerPet.apply(ops.addTaggedParameterModifier('skill_effect_probability', 'delta', delta))(ctx)
+        },
       },
     })
   }

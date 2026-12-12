@@ -9,6 +9,7 @@ import { useAuthStore } from './auth'
 import { usePlayerStore } from './player'
 import { usePetStorageStore } from './petStorage'
 import {
+  randomBattlePoolIssue,
   resolveEnvironmentMechanics,
   DEFAULT_TIMER_CONFIG,
   resolveEnvironmentBattleOptions,
@@ -238,12 +239,17 @@ export const usePrivateRoomStore = defineStore('privateRoom', () => {
     const me = players.value.find(p => p.playerId === battleClientStore.playerId)
     return me?.isReady || false
   })
+  const teamPolicy = computed(
+    () => (currentRoom.value?.personalEnvironment?.rules ?? currentRoom.value?.environment?.rules)?.team,
+  )
+  const randomTeams = computed(() => teamPolicy.value?.randomPool !== undefined)
+  const poolIssue = computed(() => randomBattlePoolIssue(teamPolicy.value))
   const canStartBattle = computed(() => {
     if (!isHost.value || !currentRoom.value) return false
-    if (players.value.length < 2) return false
+    if (poolIssue.value || players.value.length < 2) return false
 
     // 如果房主是玩家，需要选择队伍
-    if (isPlayer.value && (!selectedTeam.value || selectedTeam.value.length === 0)) {
+    if (!randomTeams.value && isPlayer.value && (!selectedTeam.value || selectedTeam.value.length === 0)) {
       return false
     }
 
@@ -682,9 +688,9 @@ export const usePrivateRoomStore = defineStore('privateRoom', () => {
       // 如果要准备，使用当前选择的队伍；如果取消准备，不传队伍
       const preparedFor = roomEditorKey.value
       const challengeGeneration = currentRoom.value?.challengeGeneration
-      const teamToSubmit = myReadyStatus.value ? undefined : selectedTeam.value
+      const teamToSubmit = myReadyStatus.value || randomTeams.value ? undefined : selectedTeam.value
       const acceptance = myReadyStatus.value ? undefined : await roomEnvironment()
-      if (!myReadyStatus.value && currentRoom.value?.personalEnvironment && personalEnvironment.value)
+      if (teamToSubmit && currentRoom.value?.personalEnvironment && personalEnvironment.value)
         validatePersonalEnvironmentTeam(personalEnvironment.value, teamToSubmit)
       if (!myReadyStatus.value && currentRoom.value?.config.battleMode === 'p2p' && !preparedPeerEnvironment)
         throw new Error('P2P 对战环境尚未准备完成')
@@ -705,7 +711,7 @@ export const usePrivateRoomStore = defineStore('privateRoom', () => {
     if (!currentRoom.value || !isHost.value) return
 
     // 如果房主是玩家，检查是否选择了队伍
-    if (isPlayer.value && (!selectedTeam.value || selectedTeam.value.length === 0)) {
+    if (!randomTeams.value && isPlayer.value && (!selectedTeam.value || selectedTeam.value.length === 0)) {
       throw new Error('请先选择队伍')
     }
 
@@ -717,7 +723,7 @@ export const usePrivateRoomStore = defineStore('privateRoom', () => {
       // 发送开始战斗请求
       const preparedFor = roomEditorKey.value
       const challengeGeneration = currentRoom.value?.challengeGeneration
-      const hostTeam = isPlayer.value ? selectedTeam.value : undefined
+      const hostTeam = isPlayer.value && !randomTeams.value ? selectedTeam.value : undefined
       const acceptance = await roomEnvironment()
       if (hostTeam && currentRoom.value?.personalEnvironment && personalEnvironment.value)
         validatePersonalEnvironmentTeam(personalEnvironment.value, hostTeam)
@@ -1974,7 +1980,12 @@ export const usePrivateRoomStore = defineStore('privateRoom', () => {
       throw new DOMException('Room editor closed', 'AbortError')
     const player = room?.players.find(member => member.playerId === seat)
     if (!room || room.config.roomCode !== code || !player) throw new Error('你已不在这个房间的参战席位')
-    if (!room.environment || room.status === 'started') throw new Error('当前房间无法编辑队伍')
+    if (
+      !room.environment ||
+      room.status === 'started' ||
+      (room.personalEnvironment?.rules ?? room.environment.rules)?.team?.randomPool
+    )
+      throw new Error('当前房间无法编辑队伍')
     currentRoom.value = room
     const key = roomEditorKey.value!
     const current = () =>
@@ -2146,6 +2157,8 @@ export const usePrivateRoomStore = defineStore('privateRoom', () => {
     isSpectator,
     myReadyStatus,
     canStartBattle,
+    randomTeams,
+    poolIssue,
     isBattleInProgress,
     isP2PBattle,
 

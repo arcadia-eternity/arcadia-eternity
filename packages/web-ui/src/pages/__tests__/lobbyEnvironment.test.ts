@@ -6,10 +6,9 @@ import { computed, defineComponent, inject, provide, reactive, type ComputedRef 
 import type { PreparedPersonalEnvironment } from '@/services/personalEnvironment'
 import LobbyPage from '../lobbyPage.vue'
 
-const deployment = vi.hoisted(() => ({ desktop: false, authorize: vi.fn() }))
+const deployment = vi.hoisted(() => ({ desktop: false }))
 vi.mock('@/bootstrap/deployment', () => ({
   canSelectBackend: () => deployment.desktop,
-  authorizeLocalBackend: deployment.authorize,
 }))
 const remotePlay = vi.fn()
 const push = vi.fn()
@@ -18,7 +17,7 @@ const createRoom = vi.fn()
 const setPersonalEnvironment = vi.fn()
 const switchServer = vi.fn()
 const confirmSwitch = vi.fn()
-let battleClient: { currentState: { status: string }; serverUrl: string }
+let battleClient: { currentState: { status: string }; serverUrl: string; isConnected: boolean }
 let privateRoom: {
   currentRoom: { status: string; config: { roomCode: string } } | null
   isSwitchingServer: boolean
@@ -145,7 +144,11 @@ beforeEach(() => {
   deployment.desktop = false
   remotePlay.mockReset().mockResolvedValue(undefined)
   personalEnvironment = preparedPersonalEnvironment()
-  battleClient = reactive({ currentState: { status: 'connected' }, serverUrl: 'http://localhost:8102' })
+  battleClient = reactive({
+    currentState: { status: 'connected' },
+    serverUrl: 'http://localhost:8102',
+    isConnected: true,
+  })
   privateRoom = reactive({
     currentRoom: null,
     isSwitchingServer: false,
@@ -416,17 +419,18 @@ it.each(['pending', 'selected'] as const)(
   },
 )
 
-it('browser keeps connection identity in the top bar without a local-host entry', () => {
+it('shows the paired server without a switch or local-host entry', () => {
   const page = mount(LobbyPage, { global: { stubs } })
   const docs = page.get('.lobby-links a[href="https://battle-docs.yuuinih.com/"]')
   expect(docs.text()).toBe('创作者文档')
   expect(docs.attributes('target')).toBe('_blank')
-  expect(page.find('[data-testid="current-server-address"]').exists()).toBe(false)
+  expect(page.get('[data-testid="current-server-address"]').text()).toBe(battleClient.serverUrl)
+  expect(page.text()).toContain('服务器详情')
   expect(page.find('[data-testid="server-address-input"]').exists()).toBe(false)
   expect(page.find('[data-testid="start-local-server-button"]').exists()).toBe(false)
 })
 
-it('desktop retains server navigation without duplicating connection identity', async () => {
+it('shows the desktop connection and links to the server picker', async () => {
   deployment.desktop = true
   const openServerWebsite = vi.fn().mockResolvedValue(undefined)
   vi.stubGlobal('arcadiaDesktop', { openRemotePlay: remotePlay, openServerWebsite })
@@ -434,7 +438,7 @@ it('desktop retains server navigation without duplicating connection identity', 
   await flushPromises()
   await page.get('.lobby-links a[href="https://battle-docs.yuuinih.com/"]').trigger('click')
   expect(openServerWebsite).toHaveBeenCalledWith({ url: 'https://battle-docs.yuuinih.com/' })
-  expect(page.find('[data-testid="current-server-address"]').exists()).toBe(false)
+  expect(page.get('[data-testid="current-server-address"]').text()).toBe(battleClient.serverUrl)
   expect(page.find('[data-testid="server-address-input"]').exists()).toBe(false)
   expect(page.find('[data-testid="connect-server-button"]').exists()).toBe(false)
   expect(remotePlay).not.toHaveBeenCalled()
@@ -458,7 +462,7 @@ it('links to server management without starting a host or abandoning the room', 
   deployment.desktop = true
   privateRoom.currentRoom = { status: 'started', config: { roomCode: 'ABC123' } }
   const page = mount(LobbyPage, { global: { stubs } })
-  expect(page.text()).toContain('服务器列表')
+  expect(page.text()).toContain('切换服务器')
   expect(page.find('[data-testid="start-local-server-button"]').exists()).toBe(false)
   expect(switchServer).not.toHaveBeenCalled()
 })

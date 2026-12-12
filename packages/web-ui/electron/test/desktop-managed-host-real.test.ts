@@ -460,7 +460,7 @@ test(
       await page.goto(launched.host.url + '/servers')
       await page.getByRole('heading', { name: '当前网页的服务器', exact: true }).waitFor()
       assert.equal(await page.getByRole('heading', { name: '官方服务器', exact: true }).count(), 0)
-      await page.getByRole('button', { name: '进入大厅', exact: true }).click()
+      await page.getByRole('button', { name: '连接服务器', exact: true }).click()
       await page
         .getByRole('button', { name: `已连接当前网页的服务器：${launched.host.url}，连接设置`, exact: true })
         .waitFor({ timeout: 30000 })

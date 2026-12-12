@@ -50,7 +50,12 @@ export default defineConfig(async ({ mode }): Promise<UserConfig> => {
     if (!['http:', 'https:'].includes(origin.protocol) || origin.origin !== backendOrigin)
       throw new Error('VITE_BACKEND_ORIGIN must be / or an exact HTTP(S) origin')
   }
-  const deploymentConfig = JSON.stringify({ schemaVersion: 1, backendOrigin, autoConnect: autoConnect === 'true' })
+  const deploymentConfig = JSON.stringify({
+    schemaVersion: 1,
+    backendOrigin,
+    autoConnect: autoConnect === 'true',
+    allowServerSelection: true,
+  })
   return {
     base: process.env.VITE_STATIC_MODE === '1' ? './' : '/',
     define: {

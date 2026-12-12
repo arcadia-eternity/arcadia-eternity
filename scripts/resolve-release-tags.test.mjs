@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { execFileSync } from 'node:child_process'
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -12,6 +12,7 @@ const contentPackages = [
   ['base', 'data-pack-base'],
   ['environment-default', 'environment-default'],
   ['environment-training-120', 'environment-training-120'],
+  ['environment-random-battle', 'environment-random-battle'],
 ]
 const versions = { '.': '4.17.0', packs: '4.14.0' }
 
@@ -54,4 +55,30 @@ test('retries recover the missing paired output and the client stages the tagged
   git('commit', '--allow-empty', '-qm', 'later client')
   git('tag', later)
   assert.deepEqual(publishedTags(later, '', cwd), { client: later, content: '' })
+})
+
+test('staging a legacy host release excludes the newer random environment', t => {
+  const cwd = mkdtempSync(join(tmpdir(), 'legacy-content-release-'))
+  t.after(() => rmSync(cwd, { recursive: true, force: true }))
+  const git = (...args) => execFileSync('git', args, { cwd, stdio: 'pipe' })
+  git('init', '--quiet')
+  git('config', 'user.name', 'Release test')
+  git('config', 'user.email', 'release@example.test')
+  writeFileSync(join(cwd, manifestPath), JSON.stringify(versions))
+  for (const [dir, name] of contentPackages.slice(0, 3)) {
+    mkdirSync(join(cwd, 'packs', dir), { recursive: true })
+    writeFileSync(
+      join(cwd, 'packs', dir, 'package.json'),
+      JSON.stringify({ name: '@arcadia-eternity/' + name, version: versions.packs }),
+    )
+  }
+  git('add', '.')
+  git('commit', '-qm', 'legacy content')
+  git('tag', 'data-pack-base-v' + versions.packs)
+  const random = join(cwd, 'packs/environment-random-battle')
+  mkdirSync(random)
+  writeFileSync(join(random, 'package.json'), '{}')
+  git('add', '.')
+  execFileSync(process.execPath, [fileURLToPath(new URL('./stage-released-base.mjs', import.meta.url))], { cwd })
+  assert.equal(existsSync(join(random, 'package.json')), false)
 })

@@ -1,0 +1,49 @@
+# yaml-language-server: $schema=../../../../../packages/schema/schema/mark.schema.json
+- id: mark_ability_jifeng
+  config:
+    persistent: true
+    stackable: false
+    stackStrategy: extend
+    destroyable: false
+    keepOnSwitchOut: true
+  tags:
+    - ability
+  effect:
+    - effect_ability_add_empty_gale_on_entry
+- id: mark_emblem_jufeng
+  config:
+    persistent: true
+    stackable: false
+    stackStrategy: extend
+    destroyable: true
+    keepOnSwitchOut: true
+  tags:
+    - emblem
+  effect:
+    - effect_emblem_gain_5_gale_stacks_on_wind_skill
+- id: mark_jufengqiang
+  config:
+    duration: 3
+    persistent: false
+    stackable: true
+    stackStrategy: refresh
+    maxStacks: 1
+    destroyable: true
+    keepOnSwitchOut: false
+    durationClock:
+      kind: globalRound
+  effect:
+    - effect_mark_reflect_special_damage_50_percent
+- id: mark_jifeng
+  config:
+    duration: -1
+    persistent: true
+    stackable: true
+    stackStrategy: stack
+    maxStacks: 100
+    destroyable: true
+    keepOnSwitchOut: false
+    defaultStacks: 0
+  effect:
+    - effect_mark_gain_owner_hp_units_digit_at_turn_end
+    - effect_mark_raise_spe_by_1_per_stack

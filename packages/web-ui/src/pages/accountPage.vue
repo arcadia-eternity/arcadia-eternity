@@ -8,7 +8,7 @@
 
       <div class="grid grid-cols-1 lg:grid-cols-2 gap-8">
         <!-- 本地档案 -->
-        <div class="space-y-6">
+        <div class="min-w-0 space-y-6">
           <el-card>
             <template #header>
               <div class="flex items-center">
@@ -90,36 +90,45 @@
           </el-card>
         </div>
 
-        <div class="space-y-6">
+        <div v-if="!isStaticMode" class="min-w-0 space-y-6">
           <el-card>
             <template #header>
               <div class="flex items-center">
                 <el-icon class="mr-2"><User /></el-icon>
-                <span>当前服务器身份</span>
+                <span>服务器账号</span>
+                <router-link
+                  v-if="canSelectBackend()"
+                  class="ml-auto text-sm text-blue-700"
+                  to="/servers?returnTo=account"
+                >
+                  切换服务器
+                </router-link>
               </div>
             </template>
 
             <div class="space-y-4">
-              <el-tag :type="authStore.isAccount ? 'success' : 'info'">
-                {{ sessionStatus }}
-              </el-tag>
-              <p v-if="authStore.isAccount" class="text-sm text-gray-600">
-                当前使用服务器账号。账号身份由服务器验证，本地档案和队伍仍由本设备保存。
+              <div class="flex flex-wrap items-center gap-2">
+                <strong class="break-all" data-testid="account-server-address">{{ authStore.serverUrl }}</strong>
+                <el-tag :type="authStore.isAccount ? 'success' : 'info'">{{ sessionStatus }}</el-tag>
+              </div>
+              <p v-if="authStore.session?.principal.kind === 'account'" class="text-sm break-all">
+                账号 ID　{{ authStore.session.principal.accountId }}
               </p>
-              <p v-else-if="authStore.isAuthenticated" class="text-sm text-gray-600">
-                当前使用游客会话，无需注册。服务器通过会话凭证授权房间席位，相同 UID 不会获得相同权限。
+              <p
+                v-if="authStore.serverInfo && !authStore.serverInfo.authModes.includes('account')"
+                class="text-sm text-gray-600"
+              >
+                此服务器仅支持游客游玩。
               </p>
-              <p v-else-if="recoveryState === 'ready'" class="text-sm text-gray-600">
-                尚未建立有效服务器会话。您仍可使用本地档案；加入联机房间时会申请游客会话。
-              </p>
+              <router-link
+                v-if="isDesktop && !authStore.serverInfo"
+                to="/servers?returnTo=account"
+                class="text-blue-700"
+              >
+                连接服务器
+              </router-link>
               <el-button v-if="recoveryState === 'failed'" @click="restoreAccount">重试连接</el-button>
-              <p v-if="authStore.session" class="text-xs text-gray-500 break-all">
-                服务器：{{ authStore.session.serverId }}
-              </p>
-              <p class="text-sm text-gray-600">登录方式由所连接的服务器提供。账号数据不会自动跨服务器共享。</p>
-              <el-alert title="房间只在服务器本次运行期间有效" type="info" :closable="false" show-icon>
-                服务器重启后，已登录的账号可以恢复，原房间和席位需要重新加入。
-              </el-alert>
+              <p class="text-sm text-gray-600">账号仅在此服务器有效。本地档案和队伍保存在此设备上。</p>
               <el-button v-if="authStore.isAccount" :loading="loggingOut" @click="logout"> 退出服务器账号 </el-button>
             </div>
           </el-card>
@@ -228,7 +237,8 @@ import { User, DocumentCopy, Edit, Check, Setting, FolderOpened, Plus } from '@e
 import { usePlayerStore } from '@/stores/player'
 import { useAuthStore } from '@/stores/auth'
 import { takeBootOAuthCallback, SessionRequestError } from '@/services/serverSession'
-import { isDesktop } from '@/utils/env'
+import { isDesktop, isStaticMode } from '@/utils/env'
+import { canSelectBackend } from '@/bootstrap/deployment'
 
 const playerStore = usePlayerStore()
 const authStore = useAuthStore()
@@ -263,8 +273,8 @@ const recoveryState = ref<'checking' | 'failed' | 'ready'>('checking')
 const sessionStatus = computed(() => {
   if (recoveryState.value === 'checking') return '正在确认登录状态'
   if (recoveryState.value === 'failed') return '暂时无法确认登录状态'
-  if (!authStore.isAuthenticated) return '未连接服务器身份'
-  return authStore.isAccount ? '服务器账号' : '游客会话'
+  if (!authStore.isAuthenticated) return '未登录'
+  return authStore.isAccount ? '已登录' : '游客'
 })
 
 const localProfile = () => ({ id: playerStore.id, name: playerStore.name })
@@ -463,7 +473,7 @@ onMounted(async () => {
   } catch (error) {
     ElMessage.error(accountError(error))
   }
-  await restoreAccount()
+  if (!isStaticMode) await restoreAccount()
 })
 
 async function restoreAccount() {

@@ -1,0 +1,76 @@
+# yaml-language-server: $schema=../../../../../packages/schema/schema/species.schema.json
+- id: pet_shenyite
+  num: 104
+  element: Mystery
+  baseStats:
+    hp: 180
+    atk: 167
+    def: 164
+    spa: 180
+    spd: 164
+    spe: 160
+  genderRatio:
+    - 5
+    - 5
+  heightRange:
+    - 63
+    - 68
+  weightRange:
+    - 27
+    - 32
+  learnable_skills:
+    - skill_id: skill_zhuangji
+      level: 1
+      hidden: false
+    - skill_id: skill_zhongji
+      level: 5
+      hidden: false
+    - skill_id: skill_tisu
+      level: 9
+      hidden: false
+    - skill_id: skill_yitelingyu
+      level: 13
+      hidden: false
+    - skill_id: skill_yiteguanghuan
+      level: 17
+      hidden: false
+    - skill_id: skill_yitejieji
+      level: 21
+      hidden: false
+    - skill_id: skill_jiquzhan
+      level: 24
+      hidden: false
+    - skill_id: skill_shenzhixinxing
+      level: 29
+      hidden: false
+    - skill_id: skill_baolieshenzhou
+      level: 34
+      hidden: false
+    - skill_id: skill_shenzhiyinxi
+      level: 40
+      hidden: false
+    - skill_id: skill_xuruoshenzhou
+      level: 46
+      hidden: false
+    - skill_id: skill_shenzhishunji
+      level: 52
+      hidden: false
+    - skill_id: skill_shenzhihuanyingbo
+      level: 60
+      hidden: false
+    - skill_id: skill_shenzhilingyu
+      level: 60
+      hidden: true
+    - skill_id: skill_guiyituxi
+      level: 60
+      hidden: true
+    - skill_id: skill_shenzhou
+      level: 60
+      hidden: true
+    - skill_id: skill_chaoshenjunengbo
+      level: 60
+      hidden: true
+  ability:
+    - mark_ability_mijing
+  emblem:
+    - mark_emblem_mituan

@@ -1,0 +1,70 @@
+# yaml-language-server: $schema=../../../../../packages/schema/schema/mark.schema.json
+- id: mark_ability_zongye
+  config:
+    persistent: true
+    stackable: false
+    stackStrategy: extend
+    destroyable: false
+    keepOnSwitchOut: true
+  tags:
+    - ability
+  effect:
+    - effect_ability_reduce_damage_5_with_either_filling
+- id: mark_emblem_meiwei
+  config:
+    persistent: true
+    stackable: false
+    stackStrategy: extend
+    destroyable: true
+    keepOnSwitchOut: true
+  tags:
+    - emblem
+  effect:
+    - effect_emblem_increase_filling_bonus_by_5
+- id: mark_xianxinzong
+  config:
+    duration: -1
+    persistent: true
+    stackable: true
+    stackStrategy: refresh
+    maxStacks: 1
+    destroyable: true
+    keepOnSwitchOut: false
+  effect:
+    - effect_mark_boost_grass_damage_with_salty_filling
+- id: mark_tianxinzong
+  config:
+    duration: -1
+    persistent: true
+    stackable: true
+    stackStrategy: refresh
+    maxStacks: 1
+    destroyable: true
+    keepOnSwitchOut: false
+  effect:
+    - effect_mark_boost_healing_with_sweet_filling
+- id: mark_zongyebaoguo
+  config:
+    duration: -1
+    persistent: true
+    stackable: true
+    stackStrategy: replace
+    maxStacks: 150
+    destroyable: true
+    keepOnSwitchOut: false
+    isShield: true
+  tags:
+    - shield
+- id: mark_huifu_8_percent
+  config:
+    duration: 5
+    persistent: false
+    stackable: true
+    stackStrategy: refresh
+    maxStacks: 1
+    destroyable: true
+    keepOnSwitchOut: false
+    durationClock:
+      kind: globalRound
+  effect:
+    - effect_mark_heal_8_percent_at_turn_end

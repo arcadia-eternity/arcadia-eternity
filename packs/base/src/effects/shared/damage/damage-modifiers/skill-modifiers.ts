@@ -66,7 +66,7 @@ export function buildSkillModifiers() {
       triggers: [EffectTrigger.OnBeforeCalculateDamage],
       priority: 0,
       when: conditions.selfUsesSkill,
-      apply: changeDamageAmount(ownerPetValues.stat('spa').map(n => Math.floor(n / 6))),
+      apply: changeDamageAmount(ownerPetValues.statWithoutStages('spa').map(amount => Math.floor(amount / 6))),
     },
     effect_skill_add_fixed_damage_100_if_has_jinbao: {
       triggers: [EffectTrigger.OnBeforeCalculateDamage],

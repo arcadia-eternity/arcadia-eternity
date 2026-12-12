@@ -21,6 +21,7 @@ const authStore = reactive({
   session: null as { token: string } | null,
   serverUrl: 'https://paired.example',
   isAccount: false,
+  restoreAccountProof: async (): Promise<string | undefined> => authStore.session?.token,
 })
 
 const pages: VueWrapper[] = []

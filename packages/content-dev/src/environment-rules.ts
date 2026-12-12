@@ -1,9 +1,12 @@
 export { RuleCompositionError, resolveEnvironmentMechanics } from '@arcadia-eternity/const'
 import type { ContentPrototypeData } from '@arcadia-eternity/battle/engine'
+import { PetSchema, PublishedPetPresetSchema, applyPetPreset, type TeamPetPreset } from '@arcadia-eternity/schema'
 import { readSkillParameterCatalog, resolveSkillParameters, requireElementChart } from '@arcadia-eternity/const'
 import { resolveDeclaredRules } from './rule-composition.ts'
 import {
   effectSdkApiVersion,
+  individualValueSpread,
+  readNatureCatalog,
   environmentRuleReferenceLimit,
   allowsEnhancementRecord,
   IndependentEnvironmentRulesSchema,
@@ -55,6 +58,7 @@ export function validateEnvironmentRules(input?: unknown): EnvironmentRules {
 }
 
 const capabilityFields = {
+  'team.random-pool.v1': (rules: EnvironmentRules) => rules.team?.randomPool !== undefined,
   'team.constraints.v1': (rules: EnvironmentRules) => rules.constraints?.length,
   'team.skill-slots.v1': (rules: EnvironmentRules) => rules.mechanics?.skillSlots,
   'training.individual-values.v1': (rules: EnvironmentRules) =>
@@ -283,6 +287,18 @@ export function assertRuleContentReferences(
           code: 'ENVIRONMENT_REFERENCE_MISSING',
         })
   }
+  for (const { species, sets } of rules.team?.randomPool ?? []) {
+    check('team.randomPool', 'species', [species])
+    for (const set of sets ?? []) {
+      check(species, 'skill', [...set.skills, ...(set.inheritedSkill ? [set.inheritedSkill] : [])])
+      check(
+        species,
+        'mark',
+        [set.ability, set.emblem].filter((id): id is string => !!id),
+      )
+      if (set.enhancement && !catalog.stage.has(set.enhancement)) fail('ENVIRONMENT_REFERENCE_MISSING')
+    }
+  }
   for (const field of fields)
     if (field.path[0] === 'collections') {
       const collection = field.value as RuleCollection
@@ -297,13 +313,129 @@ export function assertRuleContentReferences(
     }
 }
 
+export function assertPresetRequirements(
+  preset: TeamPetPreset,
+  lookups: Record<keyof NonNullable<TeamPetPreset['requiredContent']>, (id: string) => unknown>,
+) {
+  assertEnvironmentRequirements({ capabilities: preset.capabilities ?? [] })
+  for (const kind of Object.keys(lookups) as (keyof typeof lookups)[]) {
+    for (const id of preset.requiredContent?.[kind] ?? [])
+      if (!lookups[kind](id)) fail(`ENVIRONMENT_REFERENCE_MISSING: ${kind}/${id}`)
+  }
+}
+
+function prepareRandomPool(
+  rules: EnvironmentRules,
+  data: ContentPrototypeData,
+  chart: Record<string, Record<string, number>>,
+) {
+  const pool = rules.team?.randomPool
+  if (!pool?.length) return
+  const index = (values: readonly unknown[] = []) => new Map(values.filter(isRecord).map(row => [row.id, row]))
+  const species = index(data.species)
+  const skills = index(data.skills)
+  const marks = index(data.marks)
+  const stages = index(data.enhancements)
+  const natures = new Map(readNatureCatalog(data.natures).map(nature => [nature.id, nature]))
+  const presets = new Map<string, ReturnType<typeof PublishedPetPresetSchema.parse>>()
+  for (const row of data.presets ?? []) {
+    const preset = PublishedPetPresetSchema.parse(row)
+    if (presets.has(preset.id)) fail(`DUPLICATE_PET_PRESET: ${preset.id}`)
+    presets.set(preset.id, preset)
+  }
+  const elements = new Set(
+    pool
+      .map(entry => species.get(entry.species)?.element)
+      .filter((value): value is string => typeof value === 'string'),
+  )
+  const attacks = Object.entries(chart).filter(([, row]) => [...elements].some(element => (row[element] ?? 1) <= 1))
+  const defaults = resolveEnvironmentMechanics(rules).individualValues
+  for (const entry of pool) {
+    const definition = species.get(entry.species)
+    if (!definition) fail('ENVIRONMENT_REFERENCE_MISSING')
+    if (typeof definition.element === 'string') {
+      const element = definition.element
+      entry.element = element
+      entry.weaknesses = attacks
+        .filter(([, row]) => (row[element] ?? 1) >= 2)
+        .map(([attack]) => attack)
+        .sort()
+    }
+    const initial = {
+      species: entry.species,
+      id: '000000000000000000000',
+      name: entry.species,
+      level: entry.level ?? 100,
+      nature: '',
+      skills: [] as string[],
+      ivs: individualValueSpread(defaults.defaultValue),
+      evs: individualValueSpread(0),
+    }
+    if (entry.presets) {
+      entry.sets = entry.presets.map(({ preset, weight }) => {
+        const source = presets.get(preset)
+        if (!source || source.species !== entry.species || !source.fields.nature || !source.fields.skills?.length)
+          fail(`INVALID_RANDOM_PRESET: ${entry.species}/${preset}`)
+        assertPresetRequirements(source, {
+          species: id => species.has(id),
+          skills: id => skills.has(id),
+          marks: id => marks.has(id),
+          natures: id => natures.has(id),
+          enhancements: id => stages.has(id),
+        })
+        const {
+          nature,
+          skills: equipped,
+          ability,
+          emblem,
+          inheritedSkill,
+          enhancement,
+          evs,
+          ivs,
+        } = applyPetPreset(initial, source.fields)
+        return {
+          preset,
+          role: source.role ?? preset,
+          weight: weight ?? 1,
+          nature,
+          skills: equipped,
+          evs,
+          ivs,
+          ...(ability && { ability }),
+          ...(emblem && { emblem }),
+          ...(inheritedSkill && { inheritedSkill }),
+          ...(enhancement && { enhancement }),
+        }
+      })
+      delete entry.presets
+    }
+    for (const set of entry.sets ?? []) {
+      const pet = PetSchema.parse({ ...initial, ...set, level: entry.level ?? set.level ?? 100 })
+      assertEnvironmentMember(rules, pet)
+      assertLearningChoices(
+        rules,
+        [pet],
+        id => species.get(id),
+        id => natures.get(id),
+        id => stages.get(id),
+        id => skills.get(id),
+        id => marks.get(id),
+      )
+      const categories = pet.skills.map(id => skills.get(id)?.category)
+      set.physical = categories.includes('Physical')
+      set.special = categories.includes('Special')
+    }
+  }
+  pool.sort((left, right) => (left.species < right.species ? -1 : left.species > right.species ? 1 : 0))
+}
+
 /** Resolve declarations against the exact package data used to build this runtime. */
 export function prepareRulesForContent(declaration: unknown, data: ContentPrototypeData) {
   const catalog = indexRuleContent(data)
   const composition = prepareEnvironmentRules(declaration, data.ruleSets, currentHost, catalog.species)
   const { rules, fields } = composition
   resolveSkillParameters(readSkillParameterCatalog(data), rules.skillParameters)
-  requireElementChart(data, rules.matchups)
+  prepareRandomPool(rules, data, requireElementChart(data, rules.matchups))
   assertRuleContentReferences(rules, catalog, fields)
   return { rules, fields, ruleSets: composition.ruleSets, requiredCapabilities: composition.requiredCapabilities }
 }

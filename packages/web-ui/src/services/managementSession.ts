@@ -1,3 +1,4 @@
+import { SessionRequestError } from './serverSession'
 import { ManagementError, type ManagementClient } from './managementClient'
 
 export interface ManagementSessionInfo {
@@ -65,8 +66,16 @@ function once(key: string, run: () => Promise<ManagementSessionInfo>) {
   }
   return task
 }
+export function temporarySessionFailure(error: unknown): boolean {
+  if (error instanceof ManagementError || error instanceof SessionRequestError)
+    return error.status === 0 || error.status === 429 || error.status >= 500
+  return error instanceof TypeError || (error instanceof Error && error.name === 'AbortError')
+}
+
+type AccountProofReader = (rejected?: string) => string | undefined | Promise<string | undefined>
+
 /** Share cookie restoration across navigation and the console, then exchange any newly available account proof. */
-export async function restoreManagementSession(client: ManagementClient, readAccountProof?: () => string | undefined) {
+export async function restoreManagementSession(client: ManagementClient, readAccountProof?: AccountProofReader) {
   const key = client.context.endpoint
   try {
     return await once(key, async () => {
@@ -79,22 +88,29 @@ export async function restoreManagementSession(client: ManagementClient, readAcc
     })
   } catch (cookieError) {
     if (!(cookieError instanceof ManagementError) || cookieError.status !== 401) throw cookieError
-    let lastError = cookieError
+    if (!readAccountProof || accountSuppressed(key)) throw cookieError
     let rejectedProof: string | undefined
-    let accountProof = readAccountProof?.()
-    while (accountProof && accountProof !== rejectedProof && !accountSuppressed(key)) {
+    for (let attempt = 0; attempt < 2; attempt++) {
+      const accountProof = await readAccountProof(rejectedProof)
+      if (!accountProof || accountSuppressed(key)) throw cookieError
       try {
         return await once(`${key}:${accountProof}`, () =>
           client.request<ManagementSessionInfo>('POST', '/session/account', { accountProof, body: {} }),
         )
       } catch (error) {
-        if (!(error instanceof ManagementError) || error.status !== 401) throw error
-        lastError = error
+        // A restarted server can re-register the same durable token under a fresh seat.
+        if (
+          attempt ||
+          !(error instanceof ManagementError) ||
+          error.status !== 401 ||
+          error.code !== 'VERIFIED_ACCOUNT_REQUIRED' ||
+          accountSuppressed(key)
+        )
+          throw error
         rejectedProof = accountProof
-        accountProof = readAccountProof?.()
       }
     }
-    throw lastError
+    throw cookieError
   }
 }
 export function managementSessionChanged() {

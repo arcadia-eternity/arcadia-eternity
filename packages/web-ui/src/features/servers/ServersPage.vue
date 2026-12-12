@@ -1,31 +1,51 @@
 <script setup lang="ts">
-import { flushProfile, profileInitialized } from '@/services/profile'
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
-import { useRouter } from 'vue-router'
+import { useRoute, useRouter } from 'vue-router'
 import { storeToRefs } from 'pinia'
 import { ElMessageBox, ElInput, ElSelect, ElOption, ElButton, ElInputNumber } from 'element-plus'
-import { getBackendOrigin } from '@/bootstrap/deployment'
+import { canSelectBackend, getBackendOrigin } from '@/bootstrap/deployment'
 import { useBattleClientStore } from '@/stores/battleClient'
+import { usePrivateRoomStore } from '@/stores/privateRoom'
 import { useLocalServerStore } from '@/stores/localServer'
 import { createIpcManagementClient } from '@/services/managementClient'
-import { enterLocalServer, serverOrigin } from '@/services/serverNavigation'
+import { enterLocalServer, enterServer, serverOrigin } from '@/services/serverNavigation'
+import { isOfficialServer } from '@/services/connectionPresentation'
+import ServerConnection from './ServerConnection.vue'
 import { readLocalData, writeLocalData } from '@/services/localStorage'
 import type { LocalServerRequest } from '@/types/localServer'
 import type { ManagedServer } from '@/types/management'
 import { isDesktop, isStaticMode } from '@/utils/env'
 import './serverPages.css'
 const router = useRouter()
+const route = useRoute()
 const client = useBattleClientStore()
+const rooms = usePrivateRoomStore()
 const local = useLocalServerStore()
 const address = ref('')
 const error = ref('')
 const notice = ref('')
-const connecting = ref(false)
+const connecting = ref('')
 const summary = ref<ManagedServer>()
 const { configuration, snapshot, busy: hostBusy } = storeToRefs(local)
 const canHost = computed(() => local.available)
-const { initComplete } = storeToRefs(client)
+const selectable = canSelectBackend()
 const desktop = ref(isDesktop)
+const defaultServer = getBackendOrigin()
+const destination = computed(() => {
+  if (route.query.returnTo === 'matchmaking') return '/matchmaking'
+  if (route.query.returnTo === 'account') return '/account'
+  return '/lobby'
+})
+const currentAction = computed(() => {
+  if (!client.isConnected) return client.connectionError ? '重试连接' : '连接服务器'
+  if (destination.value === '/matchmaking') return '返回匹配'
+  if (destination.value === '/account') return '返回账号'
+  return '进入大厅'
+})
+const busy = computed(
+  () => !!connecting.value || rooms.isSwitchingServer || client.isConnecting || !client.initComplete,
+)
+const connection = new AbortController()
 const host = computed(() => local.snapshot.host)
 const running = computed(() => (host.value.status === 'running' ? host.value : undefined))
 const phaseLabels = {
@@ -47,7 +67,7 @@ const phase = computed(() =>
 )
 const recent = ref<string[]>([])
 try {
-  const stored: unknown = JSON.parse(readLocalData('servers.recent') ?? '[]')
+  const stored: unknown = selectable ? JSON.parse(readLocalData('servers.recent') ?? '[]') : []
   if (Array.isArray(stored))
     recent.value = stored
       .filter((value): value is string => {
@@ -61,6 +81,9 @@ try {
 } catch {
   /* A damaged history never blocks connecting. */
 }
+const alternatives = computed(() =>
+  [...new Set([defaultServer, ...recent.value])].filter(url => url !== client.serverUrl && url !== running.value?.url),
+)
 let timer: ReturnType<typeof setTimeout> | undefined
 let disposed = false
 const management = window.arcadiaDesktop?.managementRequest
@@ -91,6 +114,7 @@ onMounted(() => {
 })
 onBeforeUnmount(() => {
   disposed = true
+  connection.abort()
   clearTimeout(timer)
 })
 async function operate(input: LocalServerRequest) {
@@ -111,47 +135,51 @@ async function editSavedSettings() {
   if (local.running) await router.push('/management?target=local&tab=network')
 }
 async function enter() {
+  if (busy.value || !running.value) return
   local.error = ''
-  connecting.value = true
+  connecting.value = running.value.url
   error.value = ''
   try {
-    if (await enterLocalServer()) await router.push('/lobby')
+    if ((await enterLocalServer()) && !disposed) await router.push(destination.value)
   } catch (cause) {
     error.value = cause instanceof Error ? cause.message : '无法进入服务器'
   } finally {
-    connecting.value = false
+    connecting.value = ''
   }
 }
-async function remote(value: string, mode: 'play' | 'management' = 'play') {
-  connecting.value = true
+async function play(value: string) {
+  if (busy.value) return
+  connecting.value = value
   error.value = ''
+  notice.value = ''
   try {
     const url = serverOrigin(value)
-    if (window.arcadiaDesktop) {
-      if (mode !== 'management' && profileInitialized()) await flushProfile()
-      await window.arcadiaDesktop.openRemotePlay({ url, mode })
+    if (!(await enterServer(url, connection.signal)) || disposed) return
+    if (selectable && url !== defaultServer && url !== running.value?.url) {
       recent.value = [...new Set([url, ...recent.value])].slice(0, 8)
       writeLocalData('servers.recent', JSON.stringify(recent.value))
-    } else {
-      if (url !== getBackendOrigin()) throw new Error('当前网页连接由此站点提供的服务器；访问其他服务器请打开它的网页')
-      if (mode === 'management') await router.push({ path: '/management', query: { target: 'server' } })
-      else {
-        await client.connect()
-        await router.push('/lobby')
-      }
     }
+    await router.push(destination.value)
   } catch (cause) {
-    error.value = cause instanceof Error ? cause.message : '无法打开服务器'
+    const message = cause instanceof Error ? cause.message : '无法连接服务器'
+    if (message !== client.connectionError) error.value = message
   } finally {
-    connecting.value = false
+    connecting.value = ''
+  }
+}
+async function manage(value: string) {
+  error.value = ''
+  try {
+    await window.arcadiaDesktop?.openRemotePlay({ url: serverOrigin(value), mode: 'management' })
+  } catch (cause) {
+    error.value = cause instanceof Error ? cause.message : '无法打开管理后台'
   }
 }
 async function website(value: string) {
   error.value = ''
   try {
     const url = serverOrigin(value)
-    if (window.arcadiaDesktop) await window.arcadiaDesktop.openServerWebsite({ url })
-    else throw new Error('请直接在浏览器访问服务器网址；当前网页不提供切服')
+    await window.arcadiaDesktop?.openServerWebsite({ url })
   } catch (cause) {
     error.value = cause instanceof Error ? cause.message : '无法打开服务器网页'
   }
@@ -182,56 +210,70 @@ async function copy(value: string) {
     <h1>服务器</h1>
     <p v-if="error || local.error" role="alert" class="server-error">{{ error || local.error }}</p>
     <p v-if="notice" role="status" class="server-notice">{{ notice }}</p>
-    <p class="server-small">当前游玩：{{ client.isConnected ? client.serverUrl : '离线' }}</p>
-    <section v-if="!isStaticMode" class="server-panel server-stack" aria-label="加入服务器">
-      <h2>{{ desktop ? '访问服务器' : '当前网页的服务器' }}</h2>
-      <form v-if="desktop" class="server-gap" @submit.prevent="remote(address)">
-        <label
-          >服务器地址<ElInput v-model="address" type="url" required placeholder="https://play.example.com"
-        /></label>
+    <section v-if="!isStaticMode" class="server-panel server-stack" aria-label="当前服务器">
+      <ServerConnection page="servers">
+        <ElButton
+          type="primary"
+          size="large"
+          :loading="connecting === client.serverUrl || client.isConnecting"
+          :disabled="busy"
+          @click="play(client.serverUrl)"
+        >
+          {{ currentAction }}
+        </ElButton>
+        <RouterLink class="text-sm text-slate-600 hover:underline" to="/management?target=server"
+          >管理员登录</RouterLink
+        >
+      </ServerConnection>
+      <p v-if="selectable" class="text-sm">账号和房间只在所属服务器有效。切服会保留本地档案和队伍。</p>
+    </section>
+    <section v-if="selectable" class="server-panel server-stack" aria-label="切换服务器">
+      <h2>切换服务器</h2>
+      <form class="server-row" @submit.prevent="play(address)">
+        <label class="min-w-0 grow"
+          >服务器地址
+          <ElInput
+            v-model.trim="address"
+            size="large"
+            type="url"
+            :disabled="!!connecting"
+            required
+            maxlength="2048"
+            placeholder="https://play.example.com"
+          />
+        </label>
         <div class="server-actions">
-          <ElButton type="primary" native-type="submit" :loading="connecting" :disabled="!address.trim()"
-            >用客户端连接</ElButton
+          <ElButton
+            size="large"
+            type="primary"
+            native-type="submit"
+            :loading="!!connecting && connecting === address"
+            :disabled="busy || !address.trim()"
           >
-          <ElButton v-if="desktop" native-type="button" :disabled="!address.trim()" @click="website(address)">
-            在浏览器中打开
+            连接并切换
           </ElButton>
           <details v-if="desktop" class="management-menu">
             <summary>更多</summary>
-            <ElButton
-              native-type="button"
-              :disabled="connecting || !address.trim()"
-              @click="remote(address, 'management')"
+            <ElButton native-type="button" :disabled="!address.trim()" @click="website(address)"
+              >在浏览器中打开</ElButton
             >
-              管理员登录
-            </ElButton>
+            <ElButton native-type="button" :disabled="busy || !address.trim()" @click="manage(address)"
+              >管理员登录</ElButton
+            >
           </details>
         </div>
       </form>
-      <div class="server-row">
-        <div>
-          <h3 v-if="desktop">默认服务器</h3>
-          <p class="server-address">{{ getBackendOrigin() }}</p>
+      <div v-for="url in alternatives" :key="url" class="server-row server-entry">
+        <div class="min-w-0">
+          <h3>{{ url === defaultServer ? (isOfficialServer(url) ? '官方服务器' : '默认服务器') : '最近连接' }}</h3>
+          <p class="server-address">{{ url }}</p>
         </div>
         <div class="server-actions">
-          <ElButton :disabled="connecting || (!desktop && !initComplete)" @click="remote(getBackendOrigin())">
-            {{ desktop ? '用客户端连接' : '进入大厅' }}
-          </ElButton>
-          <ElButton v-if="desktop" @click="website(getBackendOrigin())">在浏览器中打开</ElButton>
-          <details class="management-menu">
+          <ElButton :disabled="busy" :loading="connecting === url" @click="play(url)">切换到此服</ElButton>
+          <details v-if="desktop" class="management-menu">
             <summary>更多</summary>
-            <ElButton :disabled="connecting" @click="remote(getBackendOrigin(), 'management')">管理员登录</ElButton>
-          </details>
-        </div>
-      </div>
-      <div v-for="url in recent.filter(item => item !== getBackendOrigin())" :key="url" class="server-row server-entry">
-        <span class="server-address">{{ url }}</span>
-        <div class="server-actions">
-          <ElButton :disabled="connecting" @click="remote(url)">用客户端连接</ElButton
-          ><ElButton @click="website(url)">在浏览器中打开</ElButton>
-          <details class="management-menu">
-            <summary>更多</summary>
-            <ElButton :disabled="connecting" @click="remote(url, 'management')">管理员登录</ElButton>
+            <ElButton @click="website(url)">在浏览器中打开</ElButton>
+            <ElButton :disabled="busy" @click="manage(url)">管理员登录</ElButton>
           </details>
         </div>
       </div>
@@ -257,7 +299,7 @@ async function copy(value: string) {
         </div>
         <p v-else class="server-address">本机地址：{{ running.url }}</p>
         <div class="server-actions">
-          <ElButton type="primary" :disabled="connecting || !initComplete" @click="enter"> 进入本机大厅 </ElButton>
+          <ElButton type="primary" :disabled="busy" @click="enter"> 进入本机大厅 </ElButton>
           <RouterLink class="server-link" to="/management?target=local&tab=server">管理后台</RouterLink>
           <RouterLink class="server-link" to="/management?target=local&tab=network">网络与容量</RouterLink>
           <RouterLink class="server-link" to="/environments?target=local">管理环境</RouterLink>
@@ -316,10 +358,9 @@ async function copy(value: string) {
         </form>
       </template>
     </section>
-    <section v-else-if="!desktop" class="server-panel server-gap">
-      <h2>自己开服</h2>
-      <div><RouterLink class="server-link" to="/download">下载客户端</RouterLink></div>
-    </section>
+    <RouterLink v-else-if="!desktop" class="text-sm text-blue-700 hover:underline" to="/download"
+      >下载客户端在本机开服</RouterLink
+    >
     <details v-if="desktop">
       <summary>高级工具</summary>
       <div class="server-actions">

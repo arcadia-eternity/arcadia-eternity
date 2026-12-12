@@ -1,7 +1,13 @@
 import { describe, expect, it } from 'vitest'
-import { connectionPresentation } from '../connectionPresentation'
+import { connectionPresentation, isOfficialServer } from '../connectionPresentation'
 
 describe('connection identity', () => {
+  it('recognizes official servers by exact origin only', () => {
+    expect(isOfficialServer('https://battle.yuuinih.com')).toBe(true)
+    expect(isOfficialServer('https://test-battle.fly.dev')).toBe(true)
+    expect(isOfficialServer('https://test-battle.fly.dev.example.com')).toBe(false)
+    expect(isOfficialServer('http://battle.yuuinih.com')).toBe(false)
+  })
   it('shows offline even when a default or previous endpoint is selected', () => {
     expect(
       connectionPresentation({

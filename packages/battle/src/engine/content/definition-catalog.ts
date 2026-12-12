@@ -49,6 +49,7 @@ export interface ContentPrototypeData {
   readonly parameterGroups?: readonly unknown[]
   readonly parameterProfiles?: readonly unknown[]
   readonly ruleSets?: readonly unknown[]
+  readonly presets?: readonly unknown[]
   readonly parameterBindings?: readonly unknown[]
   readonly elements?: readonly unknown[]
   readonly matchupTables?: readonly unknown[]

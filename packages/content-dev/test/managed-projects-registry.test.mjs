@@ -11,6 +11,45 @@ import { create } from 'tar'
 import { ContentWorkspace } from '../src/content-workspace.ts'
 import { ManagedProjects } from '../src/managed-projects.ts'
 import { fetchOfficialEnvironmentPackage, officialEnvironmentCatalog } from '../src/registry-releases.ts'
+import { readInstalledOfficialEnvironments, stageOfficialEnvironmentPackages } from '../src/official-environments.ts'
+
+test('the host selects environment packages independently of base metadata and restores old releases', async t => {
+  const root = await mkdtemp(join(tmpdir(), 'arcadia-host-recipes-'))
+  t.after(() => rm(root, { recursive: true, force: true }))
+  const name = '@arcadia-eternity/data-pack-base'
+  const version = '6.7.1'
+  await writeFile(join(root, 'package.json'), JSON.stringify({ name, version, arcadiaEnvironments: ['malicious'] }))
+  const read = async (pkg, selected) => {
+    const path = new URL(`../../../packs/${pkg.split('/')[1]}/package.json`, import.meta.url)
+    return { ...JSON.parse(await readFile(path, 'utf8')), version: selected, dependencies: { [name]: version } }
+  }
+  const legacy = ['builtin-server', 'training-120']
+  const selection = [...legacy, { id: 'random-battle', version: '8.0.2' }]
+  for (const recipes of [legacy, selection]) {
+    const directory = join(root, String(recipes.length))
+    const catalog = await stageOfficialEnvironmentPackages(version, directory, read, recipes)
+    assert.equal(catalog.packages.length, recipes.length)
+    if (recipes === legacy) await rm(join(directory, 'environment-packages', 'selection.json'))
+    assert.deepEqual(await readInstalledOfficialEnvironments(root, directory), catalog)
+    if (recipes === selection) {
+      assert.equal(catalog.packages.at(-1).version, '8.0.2')
+      await rm(join(directory, 'environment-packages', '@arcadia-eternity/environment-random-battle/package.json'))
+      await assert.rejects(readInstalledOfficialEnvironments(root, directory))
+    }
+  }
+  await assert.rejects(
+    officialEnvironmentCatalog(
+      version,
+      async (pkg, selected) => {
+        const manifest = await read(pkg, selected)
+        if (pkg.endsWith('random-battle')) manifest.dependencies[name] = '^6.0.0'
+        return manifest
+      },
+      selection,
+    ),
+    /OFFICIAL_ENVIRONMENT_PACKAGE_MISMATCH/,
+  )
+})
 
 test('official environment metadata is fetched at the matching base release version', async t => {
   let requested

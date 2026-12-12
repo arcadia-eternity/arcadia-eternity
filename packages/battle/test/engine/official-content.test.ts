@@ -11,6 +11,8 @@ import {
   TurnContext,
   UseSkillContext,
   EffectTrigger,
+  IgnoreStageStrategy,
+  StatTypeWithoutHp,
   AttributeSystem,
   BattleMessageType,
   BattleStatus,
@@ -29,6 +31,7 @@ import classic from '../../../../packs/environment-training-120/package.json'
 import standard from '../../../../packs/environment-default/package.json'
 import input from '../fixtures/official-switch.input.json'
 import { loadBasePrototypeData } from './base-metadata'
+import { addStatStage } from '../../src/engine/phase/AddMarkPhase'
 
 const data: OfficialPrototypeData = loadBasePrototypeData()
 const revision = 'official-native/test-build-1'
@@ -544,11 +547,11 @@ async function officialFixture(recipe: (typeof formats)[number]['recipe'], skill
     use.updateActualTarget()
     return use
   }
-  function giveMark(recipient: typeof actor, id = 'mark_shanbi') {
+  function giveMark(recipient: typeof actor, id = 'mark_shanbi', stack = 1) {
     const ctx = new EffectContext(new TurnContext(battle), EffectTrigger.TurnStart, recipient.skills[0])
-    addMark(new AddMarkContext(ctx, recipient, catalog.getMark(id as baseMarkId), 1))
+    addMark(new AddMarkContext(ctx, recipient, catalog.getMark(id as baseMarkId), stack))
   }
-  return { battle, actor, target, cast, giveMark }
+  return { battle, actor, target, cast, giveMark, catalog }
 }
 
 it.each(formats)(
@@ -576,6 +579,161 @@ it.each(formats)(
     }
   },
 )
+
+it.each(formats)('羽突按含强攻的物攻判断门槛，忽略能力等级并支持恢复 $recipe.id', async ({ recipe, threshold }) => {
+  const { battle, actor, target, cast, giveMark, catalog } = await officialFixture(recipe, [
+    'skill_yutuyishi',
+    'skill_yutulingshi',
+    'skill_yutubaibashi',
+  ])
+  const running = battle.startBattle().catch(error => {
+    if (error.message !== 'Battle cancelled') throw error
+  })
+  await battle.waitForInputReady()
+  const setup = new EffectContext(new TurnContext(battle), EffectTrigger.TurnStart, actor.skills[0])
+  actor.attributeSystem.updateBaseValue('atk', threshold - 20)
+  addStatStage(setup, actor, StatTypeWithoutHp.atk, 6)
+  expect(actor.stat.atk).toBeGreaterThan(threshold)
+  const priority = cast(0)
+  battle.applyEffects(priority, EffectTrigger.BeforeSort)
+  expect(priority.priority).toBe(0)
+  const sure = cast(1)
+  sure.accuracy = 0
+  battle.applyEffects(sure, EffectTrigger.AfterUseSkillCheck)
+  sure.updateHitResult()
+  expect(sure.hitResult).toBe(false)
+  function damage() {
+    const strike = cast(2)
+    const hit = new DamageContext(strike, strike.skill, target, 100, DamageType.Physical)
+    dealDamage(hit)
+    return hit.result?.hpLoss
+  }
+  expect(damage()).toBe(100)
+  giveMark(actor, 'mark_qianggong')
+  expect(damage()).toBe(115)
+  addStatStage(setup, actor, StatTypeWithoutHp.atk, -6)
+  addStatStage(setup, actor, StatTypeWithoutHp.atk, -6)
+  expect(actor.stat.atk).toBeLessThan(threshold)
+  expect(damage()).toBe(115)
+  const boosted = cast(0)
+  battle.applyEffects(boosted, EffectTrigger.BeforeSort)
+  expect(boosted.priority).toBe(1)
+  const weakened = actor.stat.atk
+  const saved = catalog.snapshot(battle)
+  await battle.cleanup()
+  await running
+  const restored = catalog.restore(saved)
+  battles.push(restored)
+  const pet = restored.playerA.activePet
+  expect(pet.stat.atk).toBe(weakened)
+  expect(pet.getEffectiveStat(false, IgnoreStageStrategy.all).atk).toBe(threshold + 15)
+  const strike = new UseSkillContext(
+    new TurnContext(restored),
+    restored.playerA,
+    pet,
+    AttackTargetOpinion.opponent,
+    pet.skills[2],
+  )
+  strike.updateActualTarget()
+  const hit = new DamageContext(strike, strike.skill, restored.playerB.activePet, 100, DamageType.Physical)
+  dealDamage(hit)
+  expect(hit.result?.hpLoss).toBe(115)
+})
+
+it.each(formats)('复苏大地和撕裂沙暴在命中与落空时按未计等级的能力值结算 $recipe.id', async ({ recipe }) => {
+  const { battle, actor, target, cast } = await officialFixture(recipe, ['skill_fusudadi', 'skill_silieshabao'])
+  const setup = new EffectContext(new TurnContext(battle), EffectTrigger.TurnStart, actor.skills[0])
+  actor.attributeSystem.updateBaseValue('def', 403)
+  actor.attributeSystem.updateBaseValue('spa', 365)
+  addStatStage(setup, actor, StatTypeWithoutHp.def, 6)
+  addStatStage(setup, actor, StatTypeWithoutHp.spa, -6)
+  for (const trigger of [EffectTrigger.OnMiss, EffectTrigger.OnHit] as const) {
+    actor.currentHp = 1
+    battle.applyEffects(cast(0), trigger)
+    expect(actor.currentHp).toBe(101)
+  }
+  const before = target.currentHp
+  battle.applyEffects(cast(1), EffectTrigger.OnMiss)
+  expect(before - target.currentHp).toBe(60)
+  const strike = cast(1)
+  const hit = new DamageContext(strike, strike.skill, target, 100, DamageType.Special)
+  dealDamage(hit)
+  expect(hit.result?.hpLoss).toBe(160)
+})
+
+it.each([
+  [StatTypeWithoutHp.def, 'skill_jiancichongzhuang', 'skill_licitujin', 'skill_jiancifangun', 'skill_licifangun'],
+  [StatTypeWithoutHp.spd, 'skill_linghunzhifa', 'skill_lihunsuiji', 'skill_linghunlianda', 'skill_lihunlianda'],
+] as const)('按%s换算的附伤、威力和连击不受等级影响', async (stat, ...skills) => {
+  const { battle, actor, target, cast } = await officialFixture(standard.arcadiaEnvironment, skills)
+  actor.attributeSystem.updateBaseValue(stat, 397)
+  const setup = new EffectContext(new TurnContext(battle), EffectTrigger.TurnStart, actor.skills[0])
+  addStatStage(setup, actor, stat, 6)
+  const strike = cast(0)
+  const hit = new DamageContext(strike, strike.skill, target, 100, DamageType.Physical)
+  dealDamage(hit)
+  expect(hit.result?.hpLoss).toBe(179)
+  const attack = cast(1)
+  const initial = attack.power
+  battle.applyEffects(attack, EffectTrigger.AfterUseSkillCheck)
+  expect(attack.power).toBe(initial + 39)
+  for (const index of [2, 3]) {
+    const multi = cast(index)
+    battle.applyEffects(multi, EffectTrigger.AfterUseSkillCheck)
+    expect(multi.multihit).toBe(3)
+  }
+})
+
+it.each([
+  [StatTypeWithoutHp.def, 'mark_ability_qiuding', DamageType.Physical],
+  [StatTypeWithoutHp.spd, 'mark_ability_badu', DamageType.Special],
+] as const)('%s 的 500 点减伤门槛排除强化和弱化', async (stat, ability, type) => {
+  const { battle, target, cast, giveMark } = await officialFixture(standard.arcadiaEnvironment, ['skill_paida'])
+  giveMark(target, ability)
+  const setup = new EffectContext(new TurnContext(battle), EffectTrigger.TurnStart, target.skills[0])
+  for (const level of [6, -6] as const) {
+    addStatStage(setup, target, stat, level)
+    for (const defense of [500, 501]) {
+      target.attributeSystem.updateBaseValue(stat, defense)
+      const strike = cast(0)
+      const hit = new DamageContext(strike, strike.skill, target, 100, type)
+      dealDamage(hit)
+      expect(hit.result?.hpLoss).toBe(defense > 500 ? 90 : 100)
+    }
+    if (level > 0) addStatStage(setup, target, stat, -6)
+  }
+})
+
+it('七星连珠和神圣附伤按未计等级的能力值结算，普通攻击仍受强化影响', async () => {
+  const { battle, actor, target, cast, giveMark } = await officialFixture(standard.arcadiaEnvironment, [
+    'skill_paida',
+    'skill_qixinglianzhu',
+    'skill_chengjiezhiguang',
+    'skill_shenpanguangchong',
+  ])
+  vi.spyOn(battle, 'random').mockReturnValue(0.5)
+  actor.attributeSystem.updateBaseValue('atk', 300)
+  actor.attributeSystem.updateBaseValue('spa', 400)
+  actor.attributeSystem.updateBaseValue('def', 320)
+  target.attributeSystem.updateBaseValue('def', 500)
+  const ordinary = landFirstSkill(battle).baseDamage
+  const setup = new EffectContext(new TurnContext(battle), EffectTrigger.TurnStart, actor.skills[0])
+  for (const stat of [StatTypeWithoutHp.atk, StatTypeWithoutHp.spa, StatTypeWithoutHp.def])
+    addStatStage(setup, actor, stat, 2)
+  expect(landFirstSkill(battle).baseDamage).toBeGreaterThan(ordinary)
+  giveMark(actor, 'mark_xingban', 7)
+  giveMark(actor, 'mark_shensheng')
+  for (const [index, amount] of [
+    [1, 80],
+    [2, 60],
+    [3, 45],
+  ] as const) {
+    const strike = cast(index)
+    const hit = new DamageContext(strike, strike.skill, target, 100, DamageType.Physical)
+    dealDamage(hit)
+    expect(hit.result?.modifiedDamage).toBe(100 + amount)
+  }
+})
 
 it.each(formats)('applies the selected damage rule after restore in $recipe.id', async ({ recipe, classicRules }) => {
   const { target, cast } = await officialFixture(recipe, ['skill_paida'])

@@ -1,0 +1,76 @@
+# yaml-language-server: $schema=../../../../../packages/schema/schema/species.schema.json
+- id: pet_teyite
+  num: 105
+  element: Trait
+  baseStats:
+    hp: 182
+    atk: 161
+    def: 163
+    spa: 178
+    spd: 172
+    spe: 159
+  genderRatio:
+    - 5
+    - 5
+  heightRange:
+    - 63
+    - 68
+  weightRange:
+    - 27
+    - 32
+  learnable_skills:
+    - skill_id: skill_zhuangji
+      level: 1
+      hidden: false
+    - skill_id: skill_zhongji
+      level: 5
+      hidden: false
+    - skill_id: skill_tisu
+      level: 9
+      hidden: false
+    - skill_id: skill_yitelingyu
+      level: 13
+      hidden: false
+    - skill_id: skill_yiteguanghuan
+      level: 17
+      hidden: false
+    - skill_id: skill_yitejieji
+      level: 21
+      hidden: false
+    - skill_id: skill_shikongheidong
+      level: 24
+      hidden: false
+    - skill_id: skill_ciyuanren
+      level: 29
+      hidden: false
+    - skill_id: skill_ciyuanzhan
+      level: 34
+      hidden: false
+    - skill_id: skill_ciyuanji
+      level: 40
+      hidden: false
+    - skill_id: skill_lingnengwajie
+      level: 46
+      hidden: false
+    - skill_id: skill_chongjimaichong
+      level: 52
+      hidden: false
+    - skill_id: skill_ciyuanzhenkongzhan
+      level: 60
+      hidden: false
+    - skill_id: skill_tezhilingyu
+      level: 60
+      hidden: true
+    - skill_id: skill_ciyuanpingzhang
+      level: 60
+      hidden: true
+    - skill_id: skill_nenglifuzhi
+      level: 60
+      hidden: true
+    - skill_id: skill_techaoshenzhanbo
+      level: 60
+      hidden: true
+  ability:
+    - mark_ability_heidong
+  emblem:
+    - mark_emblem_ciyuan

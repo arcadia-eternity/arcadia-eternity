@@ -1,0 +1,175 @@
+# yaml-language-server: $schema=../../../../../packages/schema/schema/presentation.schema.json
+- id: marks.mark_ability_wuai
+  target:
+    kind: marks
+    id: mark_ability_wuai
+  icon: mark:default-ability
+- id: marks.mark_emblem_hende
+  target:
+    kind: marks
+    id: mark_emblem_hende
+  icon: mark:default-emblem
+- id: marks.mark_hendezhinian
+  target:
+    kind: marks
+    id: mark_hendezhinian
+  icon: mark:mark_hendezhinian
+- id: marks.mark_weibeishiyue
+  target:
+    kind: marks
+    id: mark_weibeishiyue
+  icon: mark:mark_weibeishiyue
+- id: marks.mark_anzhiguhuo
+  target:
+    kind: marks
+    id: mark_anzhiguhuo
+  icon: mark:mark_anzhiguhuo
+- id: marks.mark_xinlingsanman
+  target:
+    kind: marks
+    id: mark_xinlingsanman
+  icon: mark:mark_xinlingsanman
+- id: marks.mark_bomushike
+  target:
+    kind: marks
+    id: mark_bomushike
+  icon: mark:mark_bomushike
+- id: marks.mark_xinlingfenli
+  target:
+    kind: marks
+    id: mark_xinlingfenli
+  icon: mark:mark_xinlingfenli
+- id: marks.mark_xinlingfanshe
+  target:
+    kind: marks
+    id: mark_xinlingfanshe
+  icon: mark:mark_xinlingfanshe
+- id: marks.mark_anyuezhishi
+  target:
+    kind: marks
+    id: mark_anyuezhishi
+  icon: mark:mark_anyuezhishi
+- id: skills.skill_yingtang
+  target:
+    kind: skills
+    id: skill_yingtang
+  sfx: skillSound:11_1_002
+  vfx: skillVfx:01_1_010
+- id: skills.skill_xiangjiaopi
+  target:
+    kind: skills
+    id: skill_xiangjiaopi
+  sfx: skillSound:11_2_001
+  vfx: skillVfx:01_2_006
+- id: skills.skill_kukafei
+  target:
+    kind: skills
+    id: skill_kukafei
+  sfx: skillSound:11_2_002
+  vfx: skillVfx:01_1_010
+- id: skills.skill_hendezhinian
+  target:
+    kind: skills
+    id: skill_hendezhinian
+  sfx: skillSound:11_1_001
+  vfx: skillVfx:01_2_006
+- id: skills.skill_fennu_qiangwugong
+  target:
+    kind: skills
+    id: skill_fennu_qiangwugong
+  sfx: skillSound:11_3_001
+  vfx: skillVfx:01_3_002
+- id: skills.skill_xinwupangwu
+  target:
+    kind: skills
+    id: skill_xinwupangwu
+  sfx: skillSound:11_1_003
+  vfx: skillVfx:01_2_006
+- id: species.pet_anyuetu
+  target:
+    kind: species
+    id: pet_anyuetu
+  icon: icon:pet_anyuetu
+  portrait: portrait:pet_anyuetu
+  cry: petSound:num:385
+  battle:
+    renderer: seer2-swf
+    source: swf:pet_anyuetu
+    fallback: portrait:pet_anyuetu
+- id: skills.skill_weibeishiyue
+  target:
+    kind: skills
+    id: skill_weibeishiyue
+  sfx: skillSound:11_3_001
+  vfx: skillVfx:11_3_001
+- id: skills.skill_anyuezhishi
+  target:
+    kind: skills
+    id: skill_anyuezhishi
+  sfx: skillSound:11_2_002
+  vfx: skillVfx:01_2_004
+- id: skills.skill_anzhiguhuo
+  target:
+    kind: skills
+    id: skill_anzhiguhuo
+  sfx: skillSound:11_3_002
+  vfx: skillVfx:11_3_002
+- id: skills.skill_fengbixinmen
+  target:
+    kind: skills
+    id: skill_fengbixinmen
+  sfx: skillSound:11_2_003
+  vfx: skillVfx:11_2_012
+- id: skills.skill_yidaoliangduan
+  target:
+    kind: skills
+    id: skill_yidaoliangduan
+  sfx: skillSound:11_3_003
+  vfx: skillVfx:01_3_002
+- id: skills.skill_shunxiwanbian
+  target:
+    kind: skills
+    id: skill_shunxiwanbian
+  sfx: skillSound:11_1_002
+  vfx: skillVfx:11_1_018
+- id: skills.skill_bomuzhike
+  target:
+    kind: skills
+    id: skill_bomuzhike
+  sfx: skillSound:12485
+  vfx: skillVfx:01_2_004
+- id: skills.skill_xinlingfenli
+  target:
+    kind: skills
+    id: skill_xinlingfenli
+  sfx: skillSound:11_3_001
+  vfx: skillVfx:11_3_002
+- id: skills.skill_xinlingsanman
+  target:
+    kind: skills
+    id: skill_xinlingsanman
+  sfx: skillSound:11_3_002
+  vfx: skillVfx:11_3_002
+- id: skills.skill_xinlingfuzhi
+  target:
+    kind: skills
+    id: skill_xinlingfuzhi
+  sfx: skillSound:11_3_003
+  vfx: skillVfx:11_3_002
+- id: skills.skill_xinlingfanshe
+  target:
+    kind: skills
+    id: skill_xinlingfanshe
+  sfx: skillSound:11_3_002
+  vfx: skillVfx:11_3_002
+- id: species.pet_bomutu
+  target:
+    kind: species
+    id: pet_bomutu
+  icon: icon:pet_bomutu
+  portrait: portrait:pet_bomutu
+  cry: petSound:num:386
+  battle:
+    renderer: seer2-swf
+    source: swf:pet_bomutu
+    fallback: portrait:pet_bomutu

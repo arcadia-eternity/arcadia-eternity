@@ -630,7 +630,12 @@ async function refreshDesktopEnvironments(workspace: OwnedContentWorkspace) {
         '@arcadia-eternity/content-sdk/registry-releases',
       )
       const signal = AbortSignal.timeout(12_000)
-      catalog = await fetchOfficialEnvironmentCatalog(baseManifest.version, 'https://registry.npmjs.org/', signal)
+      catalog = await fetchOfficialEnvironmentCatalog(
+        baseManifest.version,
+        'https://registry.npmjs.org/',
+        signal,
+        catalog.packages,
+      )
     } catch (error) {
       console.warn('Using shipped official environments because the update check failed', error)
     }

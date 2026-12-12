@@ -8,7 +8,6 @@ import { stageLabels, useInstallProgress, type ReportProgress } from '@/features
 import type { PreviewDependencies, DependencyRequest, PreparedUpdate } from '@/features/content/environmentUpdates'
 import { contentTaskError } from '@/utils/contentTaskMessages'
 import { computed, onBeforeUnmount, onMounted, ref, shallowRef, watch } from 'vue'
-import { getBackendOrigin } from '@/bootstrap/deployment'
 import { useAuthStore } from '@/stores/auth'
 import { createHttpManagementClient, createIpcManagementClient } from '@/services/managementClient'
 import type {
@@ -36,10 +35,7 @@ export function useManagementController(
   connected: () => boolean = () => true,
 ) {
   const auth = useAuthStore()
-  function readAccountProof(endpoint: string) {
-    return auth.isAccount && auth.serverUrl === endpoint ? auth.session?.token : undefined
-  }
-  const state = useManagementConsole(props.scope, readAccountProof)
+  const state = useManagementConsole(props.scope, (endpoint, rejected) => auth.restoreAccountProof(endpoint, rejected))
   const {
     client,
     capabilities,
@@ -228,16 +224,16 @@ export function useManagementController(
           ),
         )
       } else {
-        const endpoint = getBackendOrigin()
+        const endpoint = auth.serverUrl
         state.setClient(
           createHttpManagementClient({
             transport: 'http',
             endpoint,
-            label: `当前部署服务器 · ${new URL(endpoint).host}`,
+            label: `当前服务器 · ${new URL(endpoint).host}`,
           }),
         )
       }
-      await state.restoreSession()
+      const restored = await state.restoreSession()
       if (generation !== targetGeneration || disposed) return
       if (loginRequired.value && client.value) {
         try {
@@ -248,7 +244,7 @@ export function useManagementController(
           accountLoginSupported.value = accountLoginAvailable.value
         }
       }
-      await state.refresh()
+      if (next === 'local' || restored) await state.refresh()
       if (generation !== targetGeneration || disposed) return
       serverName.value = server.value?.name ?? ''
       schedule(generation)
@@ -300,7 +296,7 @@ export function useManagementController(
     }
   }
   watch(
-    () => (accountLoginAvailable.value && client.value ? readAccountProof(client.value.context.endpoint) : undefined),
+    () => (accountLoginAvailable.value ? auth.session?.token : undefined),
     async token => {
       if (!token || !loginRequired.value || busy.value || disposed) return
       const generation = targetGeneration

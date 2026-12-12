@@ -1,0 +1,97 @@
+# yaml-language-server: $schema=../../../../../packages/schema/schema/skill.schema.json
+- id: skill_longxi
+  element: Dragon
+  category: Special
+  power: 70
+  rage: 15
+  accuracy: 95
+  target: opponent
+  effect:
+    - effect_skill_reduce_rage_20_if_target_above_50
+- id: skill_baolongzhijiao
+  element: Dragon
+  category: Physical
+  power: 80
+  rage: 20
+  accuracy: 95
+  target: opponent
+  effect:
+    - effect_skill_add_20_crit_rate
+    - effect_skill_heal_50_on_critical_hit
+- id: skill_longyin
+  element: Dragon
+  category: Special
+  power: 85
+  rage: 20
+  accuracy: 95
+  target: opponent
+  effect:
+    - effect_skill_add_power_equal_to_rage_gap
+- id: skill_baolongtu
+  element: Dragon
+  category: Physical
+  power: 100
+  rage: 20
+  accuracy: 100
+  target: opponent
+  sureHit: true
+  effect:
+    - effect_skill_add_damage_equal_to_rage_gap
+- id: skill_longzhiqixi
+  element: Dragon
+  category: Status
+  power: 0
+  rage: 15
+  accuracy: 100
+  target: self
+  effect:
+    - effect_skill_raise_def_1_stage
+    - effect_skill_raise_spd_1_stage_50_percent
+- id: skill_lielongzhua
+  element: Dragon
+  category: Physical
+  power: 90
+  rage: 20
+  accuracy: 95
+  target: opponent
+  effect:
+    - effect_skill_add_mark_target_qiangliliuxie
+- id: skill_tenglongxiaotianbo
+  element: Dragon
+  category: Climax
+  power: 170
+  rage: 100
+  accuracy: 100
+  target: opponent
+  sureHit: true
+  effect:
+    - effect_skill_gain_20_rage_if_target_below_50
+- id: skill_longzhilingyu
+  element: Dragon
+  category: Status
+  power: 0
+  rage: 10
+  accuracy: 100
+  target: self
+  effect:
+    - effect_skill_add_dragon_area_or_upgrade
+- id: skill_tenglongzhixi
+  element: Dragon
+  category: Physical
+  power: 50
+  rage: 20
+  accuracy: 100
+  target: opponent
+  effect:
+    - effect_skill_double_power_in_dragon_area
+    - effect_skill_sure_crit_in_dragon_breath_area
+- id: skill_longzhipaoxiao
+  element: Dragon
+  category: Status
+  power: 0
+  rage: 20
+  accuracy: 100
+  target: self
+  effect:
+    - effect_skill_raise_atk_1_stage
+    - effect_skill_reduce_opponent_atk_1_stage_50_percent

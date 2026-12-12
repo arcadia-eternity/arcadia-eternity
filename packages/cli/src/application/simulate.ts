@@ -1,3 +1,4 @@
+import { drawRandomBattleTeams } from '@arcadia-eternity/battle/engine'
 import type { CliPreparedContent } from './prepare'
 import type { RunOptions } from './run'
 import { runBattle } from './run'
@@ -8,6 +9,11 @@ export async function simulate(loaded: CliPreparedContent, spec: RunSpec, runs: 
     replays: Replay[] = []
   for (let index = 0; index < runs; index++) {
     const effective = { ...structuredClone(spec), seed: runs === 1 ? spec.seed : `${spec.seed}/run/${index}` }
+    if (runs > 1 && effective.rules?.team?.randomPool) {
+      const [firstTeam, secondTeam] = drawRandomBattleTeams(effective.rules, effective.seed)
+      effective.teams[0].team = firstTeam
+      effective.teams[1].team = secondTeam
+    }
     const run = await runBattle(loaded.content, effective, options)
     results.push(run.result)
     if (options.captureReplay && run.initial)

@@ -10,6 +10,12 @@ import { createApp } from 'vue'
 import { createPersistedState } from 'pinia-plugin-persistedstate'
 import { localDataStorage } from '@/services/localStorage'
 import type { ServerInfo, ServerSession } from '@arcadia-eternity/protocol'
+import { useManagementAccessStore } from '../managementAccess'
+import {
+  rememberManagementDiscovery,
+  suppressManagementAccount,
+  allowManagementAccount,
+} from '@/services/managementSession'
 import { useAuthStore } from '../auth'
 
 const profile = { id: 'profile', name: 'Player' }
@@ -52,6 +58,67 @@ beforeEach(() => {
 afterEach(() => {
   vi.unstubAllGlobals()
   sessionStorage.clear()
+})
+
+describe('management recovery without a lobby connection', () => {
+  const endpoint = 'http://localhost:8102'
+  afterEach(() => {
+    allowManagementAccount(endpoint)
+    localStorage.clear()
+  })
+
+  it.each([false, true])(
+    'restores the durable player proof after a restart (already in memory: %s)',
+    async inMemory => {
+      const original = session('owner', true)
+      const renewed = { ...original, bootId: 'restart', seatId: 'new-seat' }
+      const denied = (code: string) => Response.json({ error: { code } }, { status: 401 })
+      let registered = false
+      const request = vi.fn<typeof fetch>(async (input, init) => {
+        const path = new URL(String(input)).pathname
+        if (path === '/api/v1/server-info') return json({ ...info, bootId: renewed.bootId })
+        if (path === '/api/v1/session') {
+          expect(init?.headers).toMatchObject({ Authorization: 'Bearer ' + original.token })
+          registered = true
+          return json(renewed)
+        }
+        if (path === '/api/management/v1/session' || path === '/api/management/v1/session/refresh')
+          return denied('MANAGEMENT_UNAUTHENTICATED')
+        if (path === '/api/management/v1/session/account') {
+          expect(init?.headers).toMatchObject({ Authorization: 'Bearer ' + original.token })
+          return registered ? json({ principalId: 'owner', csrfToken: 'csrf' }) : denied('VERIFIED_ACCOUNT_REQUIRED')
+        }
+        if (path === '/api/management/v1/capabilities') return json({ isAdministrator: true })
+        throw new Error('Unexpected request ' + path)
+      })
+      vi.stubGlobal('fetch', request)
+      const auth = useAuthStore()
+      if (inMemory) auth.session = original
+      sessionStorage.setItem(
+        'server-session:' + encodeURIComponent(endpoint + '/api/v1') + ':' + info.serverId,
+        JSON.stringify(original),
+      )
+      rememberManagementDiscovery(endpoint)
+      const access = useManagementAccessStore()
+      await access.check(endpoint, auth)
+      expect(auth.session).toEqual(renewed)
+      expect(access.allowed).toBe(true)
+      expect(request.mock.calls.filter(([url]) => String(url).endsWith('/session/account'))).toHaveLength(
+        inMemory ? 2 : 1,
+      )
+    },
+  )
+
+  it('does not restore a player on behalf of management after explicit management logout', async () => {
+    const request = vi.fn<typeof fetch>(async () => Response.json({}, { status: 401 }))
+    vi.stubGlobal('fetch', request)
+    const auth = useAuthStore()
+    auth.session = session('owner', true)
+    suppressManagementAccount(endpoint)
+    await useManagementAccessStore().check(endpoint, auth)
+    expect(request.mock.calls.map(([url]) => String(url).split('/v1').at(-1))).toEqual(['/session', '/session/refresh'])
+    expect(useManagementAccessStore().allowed).toBe(false)
+  })
 })
 
 describe('switching server session authority', () => {

@@ -15,76 +15,81 @@
       <li>不计排名</li>
     </ul>
 
-    <section class="bg-white rounded-lg shadow-sm border border-gray-200 p-4 md:p-6">
-      <dl class="mb-4 grid grid-cols-1 gap-2 text-sm text-gray-600 sm:grid-cols-3">
-        <div>
-          <dt class="font-medium text-gray-800">目标环境</dt>
-          <dd data-testid="matchmaking-target-environment">{{ displayedEnvironmentLabel }}</dd>
-        </div>
-        <div>
-          <dt class="font-medium text-gray-800">已等待</dt>
-          <dd data-testid="matchmaking-elapsed">{{ elapsedLabel }}</dd>
-        </div>
-        <div>
-          <dt class="font-medium text-gray-800">该环境队列</dt>
-          <dd data-testid="matchmaking-queue-count">{{ environmentQueueCount }}</dd>
-        </div>
-      </dl>
-      <template v-if="matchmaking.waiting">
-        <h2 class="text-lg font-medium" role="status" data-testid="matchmaking-waiting">
-          {{ matchmaking.statusLabel }}
-        </h2>
-        <p class="text-sm text-gray-600 mt-2 mb-4">可离开此页，匹配成功后会自动进入对战。</p>
-        <el-button
-          data-testid="cancel-matchmaking-button"
-          :disabled="matchmaking.canceling"
-          @click="matchmaking.cancel"
-        >
-          取消匹配
-        </el-button>
-      </template>
-      <p v-else-if="rooms.isSwitchingServer" role="status">正在切换服务器…</p>
-      <p v-else-if="rooms.currentRoom" role="status">匹配前请退出房间。</p>
-      <div v-else-if="!client.isConnected" class="flex flex-wrap items-center justify-between gap-3">
-        <p role="status">服务器未连接</p>
-        <router-link to="/servers" class="inline-flex min-h-11 items-center gap-1 font-medium text-blue-700">
-          服务器列表
-          <ArrowRight class="h-4 w-4" aria-hidden="true" />
-        </router-link>
-      </div>
-      <template v-else>
-        <div v-if="queueEnvironments.length" class="mb-4">
-          <label for="matchmaking-environment" class="block font-medium mb-2">对战环境</label>
+    <ServerConnection page="matchmaking" class="rounded-xl border border-slate-200 bg-slate-50 p-4 md:p-5" />
+    <div v-if="rooms.currentRoom" class="mt-5 flex flex-wrap items-center justify-between gap-3">
+      <p role="status">退出当前房间后才能匹配。</p>
+      <router-link class="text-blue-700" :to="`/room/${rooms.currentRoom.config.roomCode}`">回到房间</router-link>
+    </div>
+    <section v-else-if="!matchmaking.unavailable" class="mt-6 space-y-5">
+      <div v-if="matchmaking.waiting || selectedEnvironment" class="flex flex-wrap items-center gap-x-5 gap-y-2">
+        <template v-if="!matchmaking.waiting && queueEnvironments.length > 1">
+          <label for="matchmaking-environment" class="font-semibold text-slate-800">对战环境</label>
           <el-select
             id="matchmaking-environment"
             v-model="environmentId"
+            size="large"
             :disabled="loading"
             data-testid="matchmaking-environment-select"
-            class="w-full"
+            class="min-w-0 sm:flex-1"
             @change="prepareEnvironment"
           >
             <el-option
               v-for="environment in queueEnvironments"
               :key="environment.id"
               :value="environment.id"
-              :label="
-                (environment.environmentName ||
-                  (environment.packages.length
-                    ? environment.packages.map(pack => `${pack.name} ${pack.version}`).join('、')
-                    : '官方内容')) + (environment.executionPolicy === 'peer' ? ' · 玩家主机' : ' · 服务器')
-              "
+              :label="environmentLabel(environment)"
             />
           </el-select>
-        </div>
+        </template>
+        <template v-else>
+          <span class="font-semibold text-slate-800">对战环境</span>
+          <span class="min-w-0 break-words text-slate-700" data-testid="matchmaking-target-environment">{{
+            displayedEnvironmentLabel
+          }}</span>
+        </template>
+      </div>
+      <template v-if="!matchmaking.waiting">
         <p v-if="loading" role="status">正在加载对战内容…</p>
         <p v-else-if="!configurationError && !queueEnvironments.length" role="status">当前服务器没有开放匹配的环境。</p>
+        <p v-else-if="environmentReady && poolIssue" role="status">{{ poolIssue }}</p>
         <TeamSelector
-          v-else-if="environmentReady && selectedEnvironment"
+          v-else-if="environmentReady && selectedEnvironment && !randomTeams"
           v-model="team"
           data-testid="matchmaking-team-selector"
           @update:is-valid="valid = $event"
         />
-        <div class="mt-5 flex justify-end border-t border-gray-200 pt-4">
+      </template>
+      <div v-else class="py-5 text-center">
+        <h2 class="text-xl font-semibold text-blue-800" role="status" data-testid="matchmaking-waiting">
+          {{ matchmaking.statusLabel }}
+        </h2>
+        <p class="text-sm text-slate-600 mt-2">离开此页后仍会继续匹配，找到对手后自动进入对战。</p>
+      </div>
+      <div class="flex flex-wrap items-center justify-between gap-4 border-t border-slate-200 pt-5">
+        <dl v-if="trackedEnvironmentId" class="flex flex-wrap gap-x-6 gap-y-2 text-sm text-slate-600">
+          <div class="flex items-baseline gap-2">
+            <dt>当前环境排队</dt>
+            <dd class="text-base font-semibold tabular-nums text-slate-900" data-testid="matchmaking-queue-count">
+              {{ environmentQueueCount }}
+            </dd>
+          </div>
+          <div class="flex items-baseline gap-2">
+            <dt>已等待</dt>
+            <dd class="text-base font-semibold tabular-nums text-slate-900" data-testid="matchmaking-elapsed">
+              {{ elapsedLabel }}
+            </dd>
+          </div>
+        </dl>
+        <el-button
+          v-if="matchmaking.waiting"
+          size="large"
+          class="w-full sm:w-auto"
+          data-testid="cancel-matchmaking-button"
+          :disabled="matchmaking.canceling"
+          @click="matchmaking.cancel"
+          >取消匹配</el-button
+        >
+        <div v-else class="ml-auto flex w-full sm:w-auto">
           <el-button
             v-if="configurationError || (!loading && !queueEnvironments.length)"
             size="large"
@@ -92,30 +97,34 @@
             >重新加载</el-button
           >
           <el-button
+            v-else
+            class="start-matching w-full sm:w-auto"
             type="primary"
             size="large"
             :icon="Search"
             data-testid="start-matchmaking-button"
-            :disabled="loading || !selectedEnvironment || !environmentReady || !valid"
+            :disabled="loading || !selectedEnvironment || !environmentReady || !teamReady"
             @click="start"
           >
             开始匹配
           </el-button>
         </div>
-      </template>
-      <p v-if="configurationError || matchmaking.error" role="alert" class="text-sm text-red-700 mt-3">
-        {{ configurationError || matchmaking.error }}
-      </p>
+      </div>
     </section>
+    <p v-if="configurationError || matchmaking.error" role="alert" class="text-sm text-red-700 mt-3">
+      {{ configurationError || matchmaking.error }}
+    </p>
   </div>
 </template>
 
 <script setup lang="ts">
+import { randomBattlePoolIssue } from '@arcadia-eternity/const'
 import { createMediaPreloader } from '@/services/environmentMedia'
 import { useGameSettingStore } from '@/stores/gameSetting'
 import type { ServerEnvironmentContent } from '@arcadia-eternity/protocol'
 import { computed, onBeforeUnmount, ref, shallowRef, watch, watchEffect } from 'vue'
-import { ArrowLeft, ArrowRight, Search } from '@element-plus/icons-vue'
+import { ArrowLeft, Search } from '@element-plus/icons-vue'
+import ServerConnection from '@/features/servers/ServerConnection.vue'
 import type { PetSchemaType } from '@arcadia-eternity/schema'
 import TeamSelector from '@/components/TeamSelector.vue'
 import { usePrivateRoomStore } from '@/stores/privateRoom'
@@ -145,8 +154,8 @@ const displayedEnvironmentLabel = computed(() =>
 const trackedEnvironmentId = computed(() => (matchmaking.waiting ? matchmaking.environmentId : environmentId.value))
 const environmentQueueCount = computed(() => {
   const environmentCounts = serverState.serverState.matchmakingQueueByEnvironment
-  const count = trackedEnvironmentId.value ? environmentCounts?.[trackedEnvironmentId.value] : undefined
-  return count === undefined ? '暂无数据' : `${count} 人`
+  if (!environmentCounts || !trackedEnvironmentId.value) return '暂无数据'
+  return `${environmentCounts[trackedEnvironmentId.value] ?? 0} 人`
 })
 const selectedTeamId = ref<string>()
 const team = computed<{ id?: string; name: string; pets: unknown[] } | null>({
@@ -156,6 +165,9 @@ const team = computed<{ id?: string; name: string; pets: unknown[] } | null>({
   },
 })
 const valid = ref(false)
+const randomTeams = computed(() => selectedEnvironment.value?.rules?.team?.randomPool !== undefined)
+const poolIssue = computed(() => randomBattlePoolIssue(selectedEnvironment.value?.rules?.team))
+const teamReady = computed(() => (randomTeams.value ? !poolIssue.value : !!team.value && valid.value))
 const environmentReady = ref(false)
 const preview = shallowRef<ServerEnvironmentContent>()
 const previewMedia = createMediaPreloader('匹配预览')
@@ -202,7 +214,7 @@ function environmentLabel(environment: (typeof queueEnvironments.value)[number])
     (environment.packages.length
       ? environment.packages.map(pack => `${pack.name} ${pack.version}`).join('、')
       : '官方内容')
-  return `${name}${environment.executionPolicy === 'peer' ? ' · 玩家主机' : ' · 服务器'}`
+  return environment.executionPolicy === 'peer' ? `${name} · 玩家主机` : name
 }
 
 async function prepareEnvironment() {
@@ -269,10 +281,11 @@ async function loadEnvironments() {
 }
 
 function start() {
-  if (!selectedEnvironment.value || !team.value || !valid.value || !environmentReady.value || loading.value) return
-  if (team.value.id) storage.saveLastMatchingConfig(team.value.id, 'standard', environmentId.value, client.serverUrl)
+  if (!selectedEnvironment.value || !teamReady.value || !environmentReady.value || loading.value) return
+  if (!randomTeams.value && team.value?.id)
+    storage.saveLastMatchingConfig(team.value.id, 'standard', environmentId.value, client.serverUrl)
   void matchmaking.start(
-    team.value.pets as PetSchemaType[],
+    randomTeams.value ? [] : (team.value!.pets as PetSchemaType[]),
     environmentId.value,
     environmentLabel(selectedEnvironment.value),
   )
@@ -301,3 +314,15 @@ onBeforeUnmount(() => {
   void gameData.clearServerEnvironment('matchmaking')
 })
 </script>
+
+<style scoped>
+.start-matching {
+  --el-button-bg-color: #1d4ed8;
+  --el-button-border-color: #1d4ed8;
+  --el-button-hover-bg-color: #1e40af;
+  --el-button-hover-border-color: #1e40af;
+  min-height: 44px;
+  min-width: 10rem;
+  font-weight: 600;
+}
+</style>

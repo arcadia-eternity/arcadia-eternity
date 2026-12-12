@@ -17,6 +17,8 @@ export function matchmakingErrorMessage(cause: unknown, fallback = '匹配未完
     case 'CLIENT_ENVIRONMENT_MISMATCH':
     case 'CLIENT_PEER_ENVIRONMENT_MISMATCH':
       return '对战环境已变更，请重新选择'
+    case 'RANDOM_BATTLE_POOL_INSUFFICIENT':
+      return '随机精灵池的物种数不足以组成一队'
     case 'ENVIRONMENT_TEAM_REJECTED':
     case 'INVALID_TEAM':
       return '队伍不符合这个环境的规则，请调整队伍后再匹配'

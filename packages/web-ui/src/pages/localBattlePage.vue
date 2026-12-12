@@ -33,13 +33,20 @@
           <p role="alert" class="text-red-600">{{ configurationError }}</p>
           <el-button link type="primary" @click="prepareConfiguration({ discover: true })">重试</el-button>
         </div>
-        <TeamLibrarySelect :delegate="teamSelectors[0]!" label="玩家1队伍" :disabled="!teamsInitialized || launching" />
-        <TeamLibrarySelect
-          :delegate="teamSelectors[1]!"
-          label="玩家2队伍（AI）"
-          :disabled="!teamsInitialized || launching"
-        />
-        <router-link to="/team-builder" class="text-blue-600">管理个人编队</router-link>
+        <p v-if="poolIssue" role="status">{{ poolIssue }}</p>
+        <template v-if="!randomTeams">
+          <TeamLibrarySelect
+            :delegate="teamSelectors[0]!"
+            label="玩家1队伍"
+            :disabled="!teamsInitialized || launching"
+          />
+          <TeamLibrarySelect
+            :delegate="teamSelectors[1]!"
+            label="玩家2队伍（AI）"
+            :disabled="!teamsInitialized || launching"
+          />
+          <router-link to="/team-builder" class="text-blue-600">管理个人编队</router-link>
+        </template>
       </div>
 
       <BattleOptionsEditor
@@ -94,7 +101,7 @@ import { usePetStorageStore } from '@/stores/petStorage'
 import { useGameDataStore } from '@/stores/gameData'
 import { useMatchmakingStore } from '@/stores/matchmaking'
 import { useLocalBattleSetupStore } from '@/stores/localBattleSetup'
-import { DEFAULT_TIMER_CONFIG } from '@arcadia-eternity/const'
+import { DEFAULT_TIMER_CONFIG, randomBattlePoolIssue } from '@arcadia-eternity/const'
 import type { ManagedEnvironment, ManagedEnvironmentInstallation } from '@arcadia-eternity/protocol'
 
 import { localEnvironmentRequest } from '@/features/content/localEnvironmentPackages'
@@ -136,13 +143,19 @@ const configurationReady = ref(false)
 const configurationError = ref('')
 const canStart = computed(
   () =>
-    configurationReady.value && !loadingPhase.value && !configurationError.value && !matchmaking?.blocksOtherBattles,
+    configurationReady.value &&
+    !poolIssue.value &&
+    !loadingPhase.value &&
+    !configurationError.value &&
+    !matchmaking?.blocksOtherBattles,
 )
 const discovering = ref(false)
 const showEnvironmentPicker = computed(
   () => !!desktop?.localEnvironment || (bundledWeb && discovering.value) || environmentChoices.value.length > 0,
 )
 const environment = shallowRef<LocalBattleEnvironment>()
+const randomTeams = computed(() => environment.value?.rules?.team?.randomPool !== undefined)
+const poolIssue = computed(() => randomBattlePoolIssue(environment.value?.rules?.team))
 const environmentTimer = computed(() => !!environment.value?.rules?.mechanics?.timer)
 const environmentSelection = computed(() => !!environment.value?.rules?.mechanics?.teamSelection)
 const usingPreviousVersion = computed(() => {
@@ -365,7 +378,7 @@ async function prepareConfiguration({ discover = false, autoStart = false } = {}
     environment.value = captured
     if (!teamsInitialized.value) initializeTeamSelection()
     configurationReady.value = true
-    await prepareSandbox(session)
+    if (!poolIssue.value) await prepareSandbox(session)
   } catch (error) {
     if (isCurrent()) configurationError.value = (error as Error).message
   } finally {
@@ -388,11 +401,12 @@ const startLocalBattle = async () => {
   errorMessage.value = null
 
   try {
-    if (availableTeams.value.length === 0) {
+    if (!randomTeams.value && availableTeams.value.length === 0) {
       throw new Error('没有可用的队伍，请先在队伍编辑器中创建队伍')
     }
 
     function requireTeam(id: string, label: string) {
+      if (randomTeams.value) return { name: '随机队伍', pets: [] }
       const team = availableTeams.value.find(item => item.id === id)
       if (!team) throw new Error(`请选择${label}的队伍`)
       for (const pet of team.pets) {

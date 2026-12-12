@@ -1,184 +1,92 @@
 <template>
-  <div
-    class="lobby-container w-full mx-auto text-center min-h-screen box-border flex flex-col px-4 py-6 md:px-5 md:py-8 max-w-4xl"
-  >
-    <h1 class="text-2xl md:text-3xl font-bold mb-6 md:mb-8 text-gray-800">对战大厅</h1>
+  <div class="lobby-container w-full mx-auto text-center box-border px-4 py-6 md:px-6 md:py-8 max-w-4xl">
+    <div class="mb-5 flex items-center justify-between gap-3">
+      <h1 class="text-2xl md:text-3xl font-bold text-gray-800">对战大厅</h1>
+      <el-button
+        v-if="localServer.available"
+        data-testid="start-local-server-button"
+        :disabled="localServer.busy"
+        @click="startLocalServer"
+        >{{ localServer.running ? '查看本机服务器' : '在本机开服' }}</el-button
+      >
+    </div>
 
-    <router-link :to="{ name: 'Matchmaking' }" class="matchmaking-entry" data-testid="open-matchmaking-button">
-      <Search class="h-5 w-5" aria-hidden="true" />
-      <span>{{ matchmaking.waiting ? '查看匹配' : '普通匹配' }}</span>
-      <span v-if="matchmaking.waiting" class="text-sm font-normal text-blue-100">{{ matchmaking.statusLabel }}</span>
-    </router-link>
+    <section class="rounded-xl border border-slate-200 bg-slate-50 p-4 md:p-5" aria-label="联机对战">
+      <ServerConnection page="lobby" />
+      <router-link :to="{ name: 'Matchmaking' }" class="matchmaking-entry" data-testid="open-matchmaking-button">
+        <Search class="h-5 w-5" aria-hidden="true" />
+        <span>{{ matchmaking.waiting ? '查看匹配' : '普通匹配' }}</span>
+      </router-link>
+    </section>
 
-    <section class="bg-white rounded-lg shadow-sm border border-gray-200 p-4 text-left" aria-label="对战服务器">
-      <h2 class="text-lg font-medium text-gray-800">对战服务器</h2>
-      <div class="flex flex-wrap items-center gap-3 mt-3">
+    <section class="border-b border-slate-200 py-6" aria-label="私人房间">
+      <h2 class="text-lg font-semibold text-gray-800 mb-4 flex items-center gap-2">
+        <el-icon><User /></el-icon>私人房间
+      </h2>
+      <el-button v-if="privateRoomStore.currentRoom" type="primary" @click="goToCurrentRoom" class="w-full">
+        回到房间 ({{ privateRoomStore.currentRoom.config.roomCode }})
+      </el-button>
+      <p v-else-if="matchmaking.waiting" class="text-sm text-gray-600 text-left">
+        取消普通匹配后，可以创建或加入私人房间。
+      </p>
+      <div v-else class="grid gap-3 sm:grid-cols-[auto_1fr] sm:gap-4">
         <el-button
-          v-if="localServer.available"
-          data-testid="start-local-server-button"
-          :disabled="localServer.busy"
-          @click="startLocalServer"
-          >{{ localServer.running ? '查看本机服务器' : '在本机开服' }}</el-button
+          type="primary"
+          plain
+          size="large"
+          :disabled="!canJoin"
+          @click="openCreateRoomDialog"
+          data-testid="create-private-room-button"
+          >创建私人房间</el-button
         >
-        <router-link to="/servers" class="text-blue-600">服务器列表</router-link>
+        <form class="flex flex-wrap items-center gap-2" @submit.prevent="joinRoom">
+          <el-input
+            v-model="joinRoomCode"
+            placeholder="房间码"
+            aria-label="房间码"
+            maxlength="6"
+            size="large"
+            class="min-w-24 flex-1"
+            data-testid="join-room-code-input"
+          />
+          <el-input
+            v-model="joinRoomPassword"
+            placeholder="房间密码（选填）"
+            aria-label="房间密码（选填）"
+            size="large"
+            class="min-w-40 flex-1"
+            show-password
+          />
+          <el-button
+            type="primary"
+            native-type="submit"
+            size="large"
+            :disabled="!canJoin || !joinRoomCode"
+            data-testid="join-private-room-button"
+            >加入</el-button
+          >
+          <el-button size="large" :disabled="!canJoin || !joinRoomCode" @click="joinAsSpectator">观战</el-button>
+        </form>
       </div>
     </section>
 
-    <!-- 导航菜单 -->
-    <nav class="lobby-links my-6 md:my-8" aria-label="游戏工具">
-      <router-link
-        to="/team-builder"
-        class="flex flex-col items-center gap-2 p-4 md:p-4 bg-white border-2 border-gray-300 rounded-lg no-underline text-gray-700 transition-all duration-300 font-medium hover:border-blue-500 hover:bg-slate-50 hover:text-blue-500 hover:-translate-y-0.5 hover:shadow-[0_4px_12px_rgba(59,130,246,0.15)] router-link-active:border-blue-500 router-link-active:bg-blue-50 router-link-active:text-blue-500 min-h-[80px] md:min-h-[auto] touch-manipulation"
-      >
-        <el-icon :size="20"><User /></el-icon>
-        <span class="text-sm md:text-base">队伍编辑</span>
+    <nav class="lobby-links my-6" aria-label="游戏工具">
+      <router-link v-for="tool in tools" :key="tool.path" :to="tool.path">
+        <el-icon :size="20"><component :is="tool.icon" /></el-icon>
+        {{ tool.label }}
       </router-link>
-      <router-link
-        :to="{ name: 'Creation' }"
-        class="flex flex-col items-center gap-2 p-4 md:p-4 bg-white border-2 border-gray-300 rounded-lg no-underline text-gray-700 transition-all duration-300 font-medium hover:border-blue-500 hover:bg-slate-50 hover:text-blue-500 hover:-translate-y-0.5 hover:shadow-[0_4px_12px_rgba(59,130,246,0.15)] router-link-active:border-blue-500 router-link-active:bg-blue-50 router-link-active:text-blue-500 min-h-[80px] md:min-h-[auto] touch-manipulation"
-      >
-        <el-icon :size="20"><EditPen /></el-icon>
-        <span class="text-sm md:text-base">创作</span>
-      </router-link>
-      <router-link
-        :to="{ name: 'Workshop' }"
-        class="flex flex-col items-center gap-2 p-4 md:p-4 bg-white border-2 border-gray-300 rounded-lg no-underline text-gray-700 transition-all duration-300 font-medium hover:border-blue-500 hover:bg-slate-50 hover:text-blue-500 hover:-translate-y-0.5 hover:shadow-[0_4px_12px_rgba(59,130,246,0.15)] router-link-active:border-blue-500 router-link-active:bg-blue-50 router-link-active:text-blue-500 min-h-[80px] md:min-h-[auto] touch-manipulation"
-      >
-        <el-icon :size="20"><Shop /></el-icon>
-        <span class="text-sm md:text-base">创意工坊</span>
-      </router-link>
-      <CreatorDocsLink
-        class="flex flex-col items-center gap-2 p-4 md:p-4 bg-white border-2 border-gray-300 rounded-lg no-underline text-gray-700 transition-all duration-300 font-medium hover:border-blue-500 hover:bg-slate-50 hover:text-blue-500 hover:-translate-y-0.5 hover:shadow-[0_4px_12px_rgba(59,130,246,0.15)] min-h-[80px] md:min-h-[auto] touch-manipulation text-sm md:text-base"
-        @error="message => ElMessage.error(message)"
-      >
+      <CreatorDocsLink @error="message => ElMessage.error(message)">
         <el-icon :size="20" aria-hidden="true"><Reading /></el-icon>
       </CreatorDocsLink>
-      <router-link
-        to="/account"
-        class="flex flex-col items-center gap-2 p-4 md:p-4 bg-white border-2 border-gray-300 rounded-lg no-underline text-gray-700 transition-all duration-300 font-medium hover:border-blue-500 hover:bg-slate-50 hover:text-blue-500 hover:-translate-y-0.5 hover:shadow-[0_4px_12px_rgba(59,130,246,0.15)] router-link-active:border-blue-500 router-link-active:bg-blue-50 router-link-active:text-blue-500 min-h-[80px] md:min-h-[auto] touch-manipulation"
-      >
-        <el-icon :size="20"><Setting /></el-icon>
-        <span class="text-sm md:text-base">档案与账号</span>
-      </router-link>
-      <router-link
-        to="/dex"
-        class="flex flex-col items-center gap-2 p-4 md:p-4 bg-white border-2 border-gray-300 rounded-lg no-underline text-gray-700 transition-all duration-300 font-medium hover:border-blue-500 hover:bg-slate-50 hover:text-blue-500 hover:-translate-y-0.5 hover:shadow-[0_4px_12px_rgba(59,130,246,0.15)] router-link-active:border-blue-500 router-link-active:bg-blue-50 router-link-active:text-blue-500 min-h-[80px] md:min-h-[auto] touch-manipulation"
-      >
-        <el-icon :size="20"><Collection /></el-icon>
-        <span class="text-sm md:text-base">图鉴</span>
-      </router-link>
-      <router-link
-        to="/local-battle-reports"
-        class="flex flex-col items-center gap-2 p-4 md:p-4 bg-white border-2 border-gray-300 rounded-lg no-underline text-gray-700 transition-all duration-300 font-medium hover:border-blue-500 hover:bg-slate-50 hover:text-blue-500 hover:-translate-y-0.5 hover:shadow-[0_4px_12px_rgba(59,130,246,0.15)] router-link-active:border-blue-500 router-link-active:bg-blue-50 router-link-active:text-blue-500 min-h-[80px] md:min-h-[auto] touch-manipulation"
-      >
-        <el-icon :size="20"><FolderOpened /></el-icon>
-        <span class="text-sm md:text-base">本地战报</span>
-      </router-link>
-      <router-link
-        v-if="!isDesktop"
-        to="/download"
-        class="flex flex-col items-center gap-2 p-4 md:p-4 bg-white border-2 border-gray-300 rounded-lg no-underline text-gray-700 transition-all duration-300 font-medium hover:border-blue-500 hover:bg-slate-50 hover:text-blue-500 hover:-translate-y-0.5 hover:shadow-[0_4px_12px_rgba(59,130,246,0.15)] router-link-active:border-blue-500 router-link-active:bg-blue-50 router-link-active:text-blue-500 min-h-[80px] md:min-h-[auto] touch-manipulation"
-      >
-        <el-icon :size="20"><Download /></el-icon>
-        <span class="text-sm md:text-base">下载客户端</span>
-      </router-link>
-      <router-link
-        to="/local-battle"
-        class="flex flex-col items-center gap-2 p-4 md:p-4 bg-white border-2 border-gray-300 rounded-lg no-underline text-gray-700 transition-all duration-300 font-medium hover:border-blue-500 hover:bg-slate-50 hover:text-blue-500 hover:-translate-y-0.5 hover:shadow-[0_4px_12px_rgba(59,130,246,0.15)] router-link-active:border-blue-500 router-link-active:bg-blue-50 router-link-active:text-blue-500 min-h-[80px] md:min-h-[auto] touch-manipulation"
-      >
-        <el-icon :size="20"><Monitor /></el-icon>
-        <span class="text-sm md:text-base">人机对战</span>
-      </router-link>
-      <a
-        href="https://github.com/arcadia-eternity/arcadia-eternity"
-        target="_blank"
-        rel="noopener noreferrer"
-        class="flex flex-col items-center gap-2 p-4 md:p-4 bg-white border-2 border-gray-300 rounded-lg no-underline text-gray-700 transition-all duration-300 font-medium hover:border-blue-500 hover:bg-slate-50 hover:text-blue-500 hover:-translate-y-0.5 hover:shadow-[0_4px_12px_rgba(59,130,246,0.15)] min-h-[80px] md:min-h-[auto] touch-manipulation"
-      >
+      <a href="https://github.com/arcadia-eternity/arcadia-eternity" target="_blank" rel="noopener noreferrer">
         <svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor">
           <path
             d="M12 0c-6.626 0-12 5.373-12 12 0 5.302 3.438 9.8 8.207 11.387.599.111.793-.261.793-.577v-2.234c-3.338.726-4.033-1.416-4.033-1.416-.546-1.387-1.333-1.756-1.333-1.756-1.089-.745.083-.729.083-.729 1.205.084 1.839 1.237 1.839 1.237 1.07 1.834 2.807 1.304 3.492.997.107-.775.418-1.305.762-1.604-2.665-.305-5.467-1.334-5.467-5.931 0-1.311.469-2.381 1.236-3.221-.124-.303-.535-1.524.117-3.176 0 0 1.008-.322 3.301 1.23.957-.266 1.983-.399 3.003-.404 1.02.005 2.047.138 3.006.404 2.291-1.552 3.297-1.23 3.297-1.23.653 1.653.242 2.874.118 3.176.77.84 1.235 1.911 1.235 3.221 0 4.609-2.807 5.624-5.479 5.921.43.372.823 1.102.823 2.222v3.293c0 .319.192.694.801.576 4.765-1.589 8.199-6.086 8.199-11.386 0-6.627-5.373-12-12-12z"
           />
         </svg>
-        <span class="text-sm md:text-base">GitHub</span>
+        GitHub
       </a>
     </nav>
-
-    <!-- 好友房间 -->
-    <div class="mb-6 md:mb-8 space-y-6">
-      <!-- 私人房间区域 -->
-      <div class="bg-white rounded-lg shadow-sm border border-gray-200 p-4">
-        <h2 class="text-lg font-medium text-gray-800 mb-4 flex items-center gap-2">
-          <el-icon><User /></el-icon>
-          私人房间
-        </h2>
-
-        <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
-          <!-- 如果已在房间，显示进入房间按钮 -->
-          <div v-if="privateRoomStore.currentRoom" class="md:col-span-3">
-            <el-button type="primary" @click="goToCurrentRoom" class="w-full">
-              回到房间 ({{ privateRoomStore.currentRoom.config.roomCode }})
-            </el-button>
-          </div>
-
-          <p v-else-if="matchmaking.waiting" class="md:col-span-3 text-sm text-gray-600">
-            取消普通匹配后，可以创建或加入私人房间。
-          </p>
-
-          <!-- 否则，显示创建和加入选项 -->
-          <template v-else>
-            <!-- 创建房间 -->
-            <div class="space-y-3">
-              <el-button
-                type="success"
-                :disabled="switchingServer || battleClientStore.currentState.status !== 'connected'"
-                @click="openCreateRoomDialog"
-                class="w-full"
-                data-testid="create-private-room-button"
-              >
-                创建私人房间
-              </el-button>
-            </div>
-
-            <!-- 加入房间 -->
-            <div class="space-y-3 md:col-span-2">
-              <div class="flex gap-2">
-                <el-input
-                  v-model="joinRoomCode"
-                  placeholder="房间码"
-                  aria-label="房间码"
-                  maxlength="6"
-                  class="min-w-0 flex-1"
-                  @keyup.enter="joinRoom"
-                  data-testid="join-room-code-input"
-                />
-                <el-button
-                  type="primary"
-                  :disabled="switchingServer || !joinRoomCode || battleClientStore.currentState.status !== 'connected'"
-                  @click="joinRoom"
-                  data-testid="join-private-room-button"
-                >
-                  加入
-                </el-button>
-                <el-button
-                  type="info"
-                  :disabled="switchingServer || !joinRoomCode || battleClientStore.currentState.status !== 'connected'"
-                  @click="joinAsSpectator"
-                >
-                  观战
-                </el-button>
-              </div>
-              <el-input
-                v-model="joinRoomPassword"
-                placeholder="房间密码（选填）"
-                aria-label="房间密码（选填）"
-                show-password
-              />
-            </div>
-          </template>
-        </div>
-      </div>
-    </div>
 
     <footer class="mb-6 text-sm text-gray-600">QQ 群 805146068</footer>
 
@@ -260,6 +168,7 @@
 import { computed, ref, shallowRef, watch } from 'vue'
 import { environmentGroupKey, groupEnvironments, type EnvironmentLocation } from '@/features/content/environmentGroups'
 import CreatorDocsLink from '@/features/authoring/CreatorDocsLink.vue'
+import ServerConnection from '@/features/servers/ServerConnection.vue'
 import PersonalEnvironmentPicker from '@/features/content/PersonalEnvironmentPicker.vue'
 import type { PreparedPersonalEnvironment } from '@/services/personalEnvironment'
 import { useRouter } from 'vue-router'
@@ -277,6 +186,7 @@ import {
   Reading,
   Search,
   Setting,
+  Shop,
   User,
 } from '@element-plus/icons-vue'
 import { ElMessage } from 'element-plus'
@@ -286,6 +196,16 @@ import RoomBattleOptions from '@/components/RoomBattleOptions.vue'
 import { allowsServerExecution, allowsPeerExecution, roomEnvironmentLabel } from '@/services/serverEnvironmentPolicy'
 
 const router = useRouter()
+const tools = [
+  { path: '/team-builder', label: '队伍编辑', icon: User },
+  { path: '/local-battle', label: '人机对战', icon: Monitor },
+  { path: '/dex', label: '图鉴', icon: Collection },
+  { path: '/local-battle-reports', label: '本地战报', icon: FolderOpened },
+  { path: '/account', label: '档案与账号', icon: Setting },
+  { path: '/workshop', label: '创意工坊', icon: Shop },
+  { path: '/creation', label: '创作', icon: EditPen },
+  ...(!isDesktop ? [{ path: '/download', label: '下载客户端', icon: Download }] : []),
+]
 const battleClientStore = useBattleClientStore()
 const privateRoomStore = usePrivateRoomStore()
 const matchmaking = useMatchmakingStore()
@@ -324,6 +244,7 @@ async function startLocalServer() {
   await router.push('/servers')
 }
 const switchingServer = computed(() => privateRoomStore.isSwitchingServer)
+const canJoin = computed(() => !switchingServer.value && battleClientStore.isConnected)
 const serverDefault = 'server-default'
 const requestedKey = ref<string>()
 const environmentsLoading = ref(false)
@@ -489,6 +410,7 @@ const createRoom = async () => {
 }
 
 const joinRoom = async () => {
+  if (!canJoin.value) return
   try {
     const code = joinRoomCode.value.trim()
     if (!code) return
@@ -521,7 +443,7 @@ const joinAsSpectator = async () => {
   justify-content: center;
   gap: 0.625rem;
   min-height: 44px;
-  margin-bottom: 1rem;
+  margin-top: 1rem;
   padding: 0.625rem 1rem;
   border-radius: 0.5rem;
   background: #1d4ed8;
@@ -537,99 +459,56 @@ const joinAsSpectator = async () => {
 
 .lobby-links {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(104px, 1fr));
-  gap: 0.75rem;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 0.5rem;
 }
 
-.lobby-container {
-  padding-bottom: env(safe-area-inset-bottom, 20px);
+.lobby-links a {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  align-items: center;
+  gap: 0.5rem;
+  min-height: 76px;
+  border-radius: 0.5rem;
+  color: #334155;
+  font-size: 0.9375rem;
+  font-weight: 500;
+  text-decoration: none;
 }
 
-/* 移动端触摸优化 */
-@media (hover: none) and (pointer: coarse) {
-  .touch-manipulation {
-    touch-action: manipulation;
-  }
+.lobby-links a:hover,
+.lobby-links a:focus-visible {
+  background: #eff6ff;
+  color: #1d4ed8;
+}
 
-  /* 确保触摸目标足够大 */
-  .router-link,
-  a {
-    min-height: 44px;
-  }
+form .el-button + .el-button {
+  margin-left: 0;
+}
 
+@media (max-width: 639px) {
+  .lobby-links {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+  form {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1.4fr);
+  }
+  form .el-input {
+    min-width: 0;
+  }
   button {
     min-height: 44px;
   }
 }
 
-/* 移动端特殊优化 */
-@media (max-width: 767px) {
-  /* 确保在小屏幕上有足够的间距 */
-  .grid {
-    gap: 12px;
-  }
-
-  /* 移动端按钮优化 */
-  button {
-    min-height: 44px;
-  }
-
-  /* 移动端卡片优化 */
-  .router-link,
-  a {
-    border-radius: 12px;
-    padding: 16px;
-    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.1);
-  }
-
-  .router-link:active,
-  a:active {
-    transform: scale(0.98);
-    transition: transform 0.1s ease;
-  }
-}
-
-/* 平板端优化 */
-@media (min-width: 768px) and (max-width: 1023px) {
-  .grid {
-    grid-template-columns: repeat(2, 1fr);
-  }
-}
-
-/* 确保在所有设备上都有良好的可访问性 */
-.router-link:focus,
-a:focus,
-button:focus {
+a:focus-visible,
+button:focus-visible {
   outline: 2px solid #409eff;
   outline-offset: 2px;
 }
-
-/* 加载动画在移动端的优化 */
-@media (max-width: 767px) {
-  .animate-spin {
-    animation-duration: 1s;
-  }
-
-  /* 移动端滚动优化 */
-  .lobby-container {
-    /* 确保在小屏幕上内容不会被挤压 */
-    min-height: auto;
-    justify-content: flex-start;
-    padding-top: 1rem;
-    padding-bottom: calc(env(safe-area-inset-bottom, 0px) + 2rem);
-  }
-}
-
-/* 修复可能的iOS滚动问题 */
-@supports (-webkit-touch-callout: none) {
-  .lobby-container {
-    -webkit-overflow-scrolling: touch;
-  }
-}
-
-/* 确保内容不会被固定元素遮挡 */
 .lobby-container {
-  position: relative;
-  z-index: 1;
+  padding-bottom: calc(env(safe-area-inset-bottom, 0px) + 2rem);
 }
 </style>

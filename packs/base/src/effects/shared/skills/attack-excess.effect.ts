@@ -5,7 +5,7 @@ const parameters = { baseline: { kind: 'number', default: 500, minimum: 0, integ
 
 function attackExcess(sdk: CodeEffectModuleContext['sdk'], value: number) {
   const baseline = sdk.numberParam({ default: value })
-  const attack = sdk.targets.ownerPet.first().attribute('atk')
+  const attack = sdk.targets.ownerPet.first().attribute('atk', { ignoreStageStrategy: 'all' })
   const excess = sdk.values.combine(attack, baseline, (amount, threshold) => amount - threshold)
   const when = sdk.conditions.all(sdk.conditions.selfUsesSkill, frame => (frame.read(excess) ?? 0) > 0)
   return { baseline, excess, when }

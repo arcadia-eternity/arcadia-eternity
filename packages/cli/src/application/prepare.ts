@@ -17,7 +17,7 @@ import {
 import { isAbsolute, resolve } from 'node:path'
 import { ProfileRepository, expandTeam } from '@arcadia-eternity/local-profile'
 import { FileProfileStorage, profileDirectory } from '@arcadia-eternity/local-profile/node'
-import { NativePlayerSchema } from '@arcadia-eternity/battle/engine'
+import { drawRandomBattleTeams, NativePlayerSchema } from '@arcadia-eternity/battle/engine'
 import { fileURLToPath } from 'node:url'
 import {
   emptyNpmContentHost,
@@ -38,7 +38,7 @@ function prepareShippedContent() {
   )
 }
 
-async function shippedDefaultRules() {
+async function shippedRules(id: string) {
   const baseRoot = fileURLToPath(new URL('.', import.meta.resolve('@arcadia-eternity/data-pack-base/package.json')))
   const releaseRoot = resolve(fileURLToPath(new URL('.', import.meta.url)), 'official-content')
   let catalog
@@ -48,10 +48,10 @@ async function shippedDefaultRules() {
     if (!(error instanceof Error) || !('code' in error) || error.code !== 'OFFICIAL_ENVIRONMENT_PACKAGES_MISSING')
       throw error
     catalog = await readOfficialEnvironments(baseRoot, name =>
-      resolve(process.cwd(), 'packs', name.slice('@arcadia-eternity/'.length)),
+      resolve(baseRoot, '..', name.slice('@arcadia-eternity/'.length)),
     )
   }
-  const environment = catalog.environments.find(item => item.id === 'builtin-server')
+  const environment = catalog.environments.find(item => item.id === id)
   if (!environment) throw new Error('OFFICIAL_DEFAULT_ENVIRONMENT_MISSING')
   return environment.rules
 }
@@ -192,10 +192,10 @@ export async function prepareContent(
     if (
       !workFile &&
       !process.env.ARCADIA_PACKS_DIR?.trim() &&
-      (ref === 'builtin:base' || ref === 'builtin:workspace')
+      (ref === 'builtin:base' || ref === 'builtin:workspace' || ref === 'builtin:random-battle')
     ) {
       const content = await toCliContent(await prepareShippedContent())
-      const declaration = await shippedDefaultRules()
+      const declaration = await shippedRules(ref === 'builtin:random-battle' ? 'random-battle' : 'builtin-server')
       return { ...content, rules: prepareRulesForContent(declaration, content.data).rules }
     }
     const loader = await createLoader()
@@ -236,7 +236,7 @@ export async function prepareRun(
     useProfile?: boolean
     profileDir?: string
     team?: string
-    player2: string
+    player2?: string
     seed: string
     maxTurns: number
     maxActions: number
@@ -244,7 +244,26 @@ export async function prepareRun(
   },
   cwd: string,
   content: Pick<ContentCatalog | ContentIndex, 'getSpecies' | 'getSkill' | 'getMark'>,
+  rules?: EnvironmentRules,
 ): Promise<RunSpec> {
+  const limits = {
+    seed: options.seed,
+    maxTurns: options.maxTurns,
+    maxActions: options.maxActions,
+    teamSelection: options.teamSelection,
+  }
+  if (rules?.team?.randomPool) {
+    const [firstTeam, secondTeam] = drawRandomBattleTeams(rules, options.seed)
+    return {
+      ...limits,
+      rules,
+      teams: [
+        NativePlayerSchema.parse({ name: 'Player 1', team: firstTeam }),
+        NativePlayerSchema.parse({ name: 'Player 2', team: secondTeam }),
+      ],
+    }
+  }
+  if (!options.player2) throw new CliError('ARGUMENT_INVALID', '--player2 is required')
   if (options.useProfile && options.player1)
     throw new CliError('ARGUMENT_INVALID', '--use-profile conflicts with --player1')
   if (!options.useProfile && !options.player1)
@@ -282,9 +301,7 @@ export async function prepareRun(
   }
   return {
     teams: teams as RunSpec['teams'],
-    seed: options.seed,
-    maxTurns: options.maxTurns,
-    maxActions: options.maxActions,
-    teamSelection: options.teamSelection,
+    ...limits,
+    rules,
   }
 }

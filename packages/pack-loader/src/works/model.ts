@@ -16,6 +16,7 @@ export interface WorkData {
   parameterGroups?: WorkRecord[]
   parameterProfiles?: WorkRecord[]
   ruleSets?: WorkRecord[]
+  presets?: WorkRecord[]
   parameterBindings?: WorkRecord[]
   elements?: WorkRecord[]
   matchupTables?: WorkRecord[]
@@ -238,6 +239,7 @@ export function parseDraft(input: unknown): WorkDraft {
     'parameterProfiles',
     'parameterBindings',
     'ruleSets',
+    'presets',
     'elements',
     'matchupTables',
   ] as const) {

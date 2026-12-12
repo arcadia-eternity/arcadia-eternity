@@ -1,6 +1,7 @@
 import { nanoid } from 'nanoid'
 import {
   restoreManagementSession,
+  temporarySessionFailure,
   managementSessionChanged,
   rememberManagementDiscovery,
 } from '@/services/managementSession'
@@ -55,7 +56,7 @@ export function serverBackupDownload(operation: ManagementOperation) {
 /** Each async operation captures a client; results cannot cross a management target switch. */
 export function useManagementConsole(
   scope: 'server' | 'content' = 'server',
-  readAccountProof?: (endpoint: string) => string | undefined,
+  readAccountProof?: (endpoint: string, rejected?: string) => Promise<string | undefined>,
 ) {
   const client = shallowRef<ManagementClient>()
   const capabilities = ref<ManagementCapabilities>()
@@ -77,6 +78,7 @@ export function useManagementConsole(
     error = ref(''),
     notice = ref('')
   const managementPrincipalId = ref('')
+  let retryRestore = false
   let generation = 0
   let refreshSequence = 0
   let accountPages = 1
@@ -112,6 +114,7 @@ export function useManagementConsole(
   function setClient(next: ManagementClient | undefined) {
     generation++
     refreshSequence++
+    retryRestore = false
     client.value = next
     clear()
     busy.value = false
@@ -139,10 +142,13 @@ export function useManagementConsole(
       epoch = generation
     if (!current || current.context.transport === 'ipc') return false
     try {
-      const session = await restoreManagementSession(current, () =>
-        epoch === generation ? readAccountProof?.(current.context.endpoint) : undefined,
-      )
+      const session = await restoreManagementSession(current, async rejected => {
+        if (epoch !== generation) return
+        const proof = await readAccountProof?.(current.context.endpoint, rejected)
+        return epoch === generation ? proof : undefined
+      })
       if (epoch !== generation) return false
+      retryRestore = false
       current.setCsrfToken(session.csrfToken)
       if (managementPrincipalId.value && managementPrincipalId.value !== session.principalId) {
         clear()
@@ -154,7 +160,10 @@ export function useManagementConsole(
       rememberManagementDiscovery(current.context.endpoint)
       return true
     } catch (cause) {
-      if (epoch === generation) failure(cause, true)
+      if (epoch === generation) {
+        retryRestore = temporarySessionFailure(cause)
+        failure(cause, !retryRestore)
+      }
       return false
     }
   }
@@ -169,7 +178,10 @@ export function useManagementConsole(
     }
     if ((await restoreSession()) && epoch === generation) error.value = '请重试此操作'
   }
-  const refresh = () => refreshCurrent(true)
+  const refresh = async () => {
+    if (retryRestore && !(await restoreSession())) return
+    await refreshCurrent(true)
+  }
   async function refreshCurrent(recoverSession: boolean) {
     const current = client.value,
       epoch = generation,
@@ -309,6 +321,7 @@ export function useManagementConsole(
     const current = client.value
     if (!current || busy.value) return
     const epoch = ++generation
+    retryRestore = false
     refreshSequence++
     busy.value = true
     error.value = ''
@@ -358,6 +371,7 @@ export function useManagementConsole(
   async function logout() {
     const current = client.value,
       epoch = ++generation
+    retryRestore = false
     if (!current) return
     refreshSequence++
     busy.value = false

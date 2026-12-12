@@ -493,3 +493,36 @@ mark_emblem_tedun:
 mark_emblem_mingsha:
   name: 冥煞
   description: 被击败时使对手获得<mark>mark_hebenzhiling</mark>
+mark_emblem_dihe:
+  name: 地核
+  description: 特防＞对手时造成特攻伤害增加15%
+mark_emblem_longxi:
+  name: 龙息
+  description: 替换出场时恢复30点怒气
+mark_emblem_mituan:
+  name: 谜团
+  description: 神秘系技能恢复自身造成伤害10%的体力
+mark_emblem_ciyuan:
+  name: 次元
+  description: 回合结束时若对手流血 恢复自身最大体力的6%
+mark_emblem_qingxi:
+  name: 清洗
+  description: 受到暴击解除自身弱化
+mark_emblem_lanqiu:
+  name: 蓝球
+  description: 每消耗1个蓝色水球时恢复自身10点怒气
+mark_emblem_rennai:
+  name: 忍耐
+  description: 体重＞对手时10%受到伤害减半
+mark_emblem_jufeng:
+  name: 飓风
+  description: 使用风系技能使自身获得5点疾风
+mark_emblem_hende:
+  name: 恨的
+  description: 使自身获得恨的执念
+mark_emblem_meiwei:
+  name: 美味
+  description: 使甜心粽 咸心粽效果提升5%
+mark_emblem_pengyou:
+  name: 朋友
+  description: 下一个上场的精灵为毛怪时强化其特防1级 最多触发2次

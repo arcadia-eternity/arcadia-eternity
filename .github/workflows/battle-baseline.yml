@@ -426,7 +426,7 @@ jobs:
         run: |
           node --test scripts/resolve-release-tags.test.mjs
           node scripts/release-author-sdk.mjs pack "$RUNNER_TEMP/sdk"
-          node scripts/release-author-sdk.mjs pack-base "$RUNNER_TEMP/base"
+          node scripts/release-author-sdk.mjs pack-content "$RUNNER_TEMP/base"
           pnpm --filter @arcadia-eternity/data-pack-base run build
-          node scripts/release-author-sdk.mjs pack-base "$RUNNER_TEMP/rebuilt-base"
+          node scripts/release-author-sdk.mjs pack-content "$RUNNER_TEMP/rebuilt-base"
           diff -qr "$RUNNER_TEMP/base" "$RUNNER_TEMP/rebuilt-base"

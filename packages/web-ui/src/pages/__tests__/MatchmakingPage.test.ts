@@ -3,6 +3,7 @@ import { flushPromises, mount } from '@vue/test-utils'
 import { createPinia, setActivePinia } from 'pinia'
 import { defineComponent } from 'vue'
 import { useMatchmakingStore } from '@/stores/matchmaking'
+import { useServerStateStore } from '@/stores/serverState'
 import MatchmakingPage from '../MatchmakingPage.vue'
 
 const mocks = vi.hoisted(() => ({
@@ -10,6 +11,7 @@ const mocks = vi.hoisted(() => ({
     environments: [{ id: 'official', packages: [] }] as Array<{
       id: string
       packages: { name: string; version: string }[]
+      rules?: import('@arcadia-eternity/protocol').EnvironmentRules
       matchmakingEnabled?: boolean
       isDefault?: boolean
       executionPolicy?: 'server' | 'peer'
@@ -31,6 +33,7 @@ const mocks = vi.hoisted(() => ({
   },
 }))
 vi.mock('@/stores/privateRoom', () => ({ usePrivateRoomStore: () => mocks.rooms }))
+vi.mock('@/stores/auth', () => ({ useAuthStore: () => ({ session: null }) }))
 vi.mock('@/stores/battleClient', () => ({ useBattleClientStore: () => mocks.client }))
 vi.mock('@/stores/gameData', () => ({
   useGameDataStore: () => ({ applyServerEnvironment: vi.fn(), clearServerEnvironment: vi.fn() }),
@@ -156,7 +159,28 @@ it('keeps closed environments out of the queue even when the default is closed',
   const panel = mount(MatchmakingPage, { global: { stubs } })
   await flushPromises()
   expect(mocks.rooms.prepareMatchmakingEnvironment).toHaveBeenCalledWith('open')
-  expect(panel.get('[data-testid="matchmaking-environment-select"]').findAll('span')).toHaveLength(1)
+  expect(panel.find('[data-testid="matchmaking-environment-select"]').exists()).toBe(false)
+  expect(panel.get('[data-testid="matchmaking-target-environment"]').text()).toBe('官方内容')
+  const state = useServerStateStore()
+  expect(panel.get('[data-testid="matchmaking-queue-count"]').text()).toBe('暂无数据')
+  state.serverState.matchmakingQueueByEnvironment = { closed: 4 }
+  await flushPromises()
+  expect(panel.get('[data-testid="matchmaking-queue-count"]').text()).toBe('0 人')
+  state.serverState.matchmakingQueueByEnvironment = { open: 2, closed: 4 }
+  await flushPromises()
+  expect(panel.get('[data-testid="matchmaking-queue-count"]').text()).toBe('2 人')
+  panel.unmount()
+})
+
+it('shows the empty random pool in place of the team picker and blocks queue entry', async () => {
+  const rules = { schemaVersion: 2 as const, team: { randomPool: [] } }
+  mocks.rooms.environments = [{ id: 'random-battle', packages: [], rules }]
+  mocks.rooms.prepareMatchmakingEnvironment.mockResolvedValue({ ...prepared, descriptor: { rules } })
+  const panel = mount(MatchmakingPage, { global: { stubs } })
+  await flushPromises()
+  expect(panel.get('[role="status"]').text()).toBe('随机精灵池为空')
+  expect(panel.find('[data-testid="matchmaking-team-selector"]').exists()).toBe(false)
+  expect(panel.get('[data-testid="start-matchmaking-button"]').attributes('disabled')).toBeDefined()
   panel.unmount()
 })
 
@@ -164,7 +188,7 @@ it('disables the queue and skips preparation when no environments offer matchmak
   mocks.rooms.environments = [{ id: 'friends', packages: [], matchmakingEnabled: false }]
   const panel = mount(MatchmakingPage, { global: { stubs } })
   await flushPromises()
-  expect(panel.get('[data-testid="start-matchmaking-button"]').attributes('disabled')).toBeDefined()
+  expect(panel.find('[data-testid="start-matchmaking-button"]').exists()).toBe(false)
   expect(panel.get('[role="status"]').text()).toContain('没有开放匹配的环境')
   expect(mocks.rooms.prepareMatchmakingEnvironment).not.toHaveBeenCalled()
   expect(mocks.rooms.joinMatchmaking).not.toHaveBeenCalled()

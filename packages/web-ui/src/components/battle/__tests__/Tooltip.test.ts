@@ -8,6 +8,7 @@ vi.stubGlobal(
   'ResizeObserver',
   class {
     observe() {}
+    unobserve() {}
     disconnect() {}
   },
 )
@@ -46,7 +47,7 @@ describe('battle detail portal', () => {
       slots: { trigger: '<button>精灵</button>', default: '精灵详情' },
     })
     try {
-      await wrapper.get('.relative.inline-block').trigger('mouseenter')
+      await wrapper.get('.relative.inline-block').trigger('pointerenter')
       expect(document.body.querySelector('[role="tooltip"]')).not.toBeNull()
 
       disabled.value = true
@@ -54,14 +55,14 @@ describe('battle detail portal', () => {
       expect(document.body.querySelector('[role="tooltip"]')).toBeNull()
       expect(wrapper.emitted('update:show')).toEqual([[false]])
 
-      await wrapper.get('.relative.inline-block').trigger('mouseenter')
+      await wrapper.get('.relative.inline-block').trigger('pointerenter')
       await wrapper.setProps({ show: true })
       expect(document.body.querySelector('[role="tooltip"]')).toBeNull()
 
       disabled.value = false
       await nextTick()
       expect(document.body.querySelector('[role="tooltip"]')).toBeNull()
-      await wrapper.get('.relative.inline-block').trigger('mouseenter')
+      await wrapper.get('.relative.inline-block').trigger('pointerenter')
       expect(document.body.querySelector('[role="tooltip"]')).not.toBeNull()
     } finally {
       wrapper.unmount()
@@ -69,6 +70,8 @@ describe('battle detail portal', () => {
   })
 
   it('renders outside a scrolling card strip and keeps details within the viewport', async () => {
+    vi.spyOn(HTMLElement.prototype, 'offsetWidth', 'get').mockReturnValue(300)
+    vi.spyOn(HTMLElement.prototype, 'offsetHeight', 'get').mockReturnValue(200)
     vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(function (this: HTMLElement) {
       return {
         x: 0,
@@ -77,8 +80,8 @@ describe('battle detail portal', () => {
         top: 5,
         right: 100,
         bottom: 55,
-        width: this.classList.contains('fixed') ? 300 : 100,
-        height: this.classList.contains('fixed') ? 200 : 50,
+        width: 100,
+        height: 50,
         toJSON() {},
       }
     })
@@ -87,7 +90,7 @@ describe('battle detail portal', () => {
       props: { portal: true, position: 'top' },
       slots: { trigger: '<button>详情</button>', default: '完整技能说明' },
     })
-    await wrapper.get('.relative.inline-block').trigger('mouseenter')
+    await wrapper.get('.relative.inline-block').trigger('pointerenter')
     await nextTick()
     await nextTick()
     const detail = document.body.querySelector('.fixed') as HTMLElement
@@ -99,15 +102,16 @@ describe('battle detail portal', () => {
     wrapper.unmount()
   })
   it.each(['left', 'right'] as const)('places side details on the %s of their scaled anchor', async position => {
+    vi.spyOn(HTMLElement.prototype, 'offsetWidth', 'get').mockReturnValue(100)
+    vi.spyOn(HTMLElement.prototype, 'offsetHeight', 'get').mockReturnValue(80)
     vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(function (this: HTMLElement) {
-      const tooltip = this.classList.contains('fixed')
       return {
         left: 500,
         right: 540,
         top: 100,
         bottom: 140,
-        width: tooltip ? 100 : 40,
-        height: tooltip ? 80 : 40,
+        width: 40,
+        height: 40,
         x: 500,
         y: 100,
         toJSON() {},
@@ -118,7 +122,7 @@ describe('battle detail portal', () => {
       props: { portal: true, position },
       slots: { trigger: '<button>精灵</button>', default: '精灵详情' },
     })
-    await wrapper.get('.relative.inline-block').trigger('mouseenter')
+    await wrapper.get('.relative.inline-block').trigger('pointerenter')
     await nextTick()
     await nextTick()
     const detail = document.body.querySelector('.fixed') as HTMLElement

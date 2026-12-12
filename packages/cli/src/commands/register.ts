@@ -21,12 +21,10 @@ function playerEnvironmentOptions(command: Command) {
     .option('--environment <id>', 'Use an installed player-library environment')
     .option('--instance <id>', 'Select the running Desktop instance that owns the environment')
 }
-function battleOptions(command: Command, profile = false) {
-  const c = profile
-    ? command.option('-1, --player1 <path>', 'First team YAML/JSON')
-    : command.requiredOption('-1, --player1 <path>', 'First team YAML/JSON')
-  return playerEnvironmentOptions(c)
-    .requiredOption('-2, --player2 <path>', 'Second team YAML/JSON')
+function battleOptions(command: Command) {
+  return playerEnvironmentOptions(command)
+    .option('-1, --player1 <path>', 'First team YAML/JSON')
+    .option('-2, --player2 <path>', 'Second team YAML/JSON')
     .option('--pack-ref <ref>', 'Content manifest or built-in pack (default: builtin:workspace)')
     .option('--works <path>', 'Selected immutable works from an .arcadia archive')
     .option('--npm-project <path>', 'Installed npm environment (code requires explicit approval)')
@@ -69,7 +67,7 @@ export function registerCommands(program: Command, context: CommandContext) {
         import('../application/simulate'),
       ])
       const loaded = await prepareContent(options.packRef, context.cwd, options, context.signal)
-      const spec = { ...(await prepareRun(options, context.cwd, loaded.content)), rules: loaded.rules }
+      const spec = await prepareRun(options, context.cwd, loaded.content, loaded.rules)
       const run = await simulate(loaded, spec, options.runs, {
         signal: context.signal,
         captureReplay: !!options.replayOut,
@@ -104,7 +102,7 @@ export function registerCommands(program: Command, context: CommandContext) {
     useProfile?: boolean
     profileDir?: string
     team?: string
-    player2: string
+    player2?: string
     seed: string
     maxTurns: number
     maxActions: number
@@ -126,7 +124,7 @@ export function registerCommands(program: Command, context: CommandContext) {
       import('@arcadia-eternity/console'),
     ])
     const loaded = await prepareContent(options.packRef, context.cwd, options, context.signal)
-    const spec = { ...(await prepareRun(options, context.cwd, loaded.content)), rules: loaded.rules }
+    const spec = await prepareRun(options, context.cwd, loaded.content, loaded.rules)
     const run = await runBattle(loaded.content, spec, {
       signal: context.signal,
       humans: [0, 1].filter(seat => !ai.includes(`player${seat + 1}`)),
@@ -142,7 +140,7 @@ export function registerCommands(program: Command, context: CommandContext) {
     exitCode = run.result.status === 'completed' ? 0 : run.result.status === 'cancelled' ? 130 : 1
   }
   function localOptions(c: Command) {
-    return battleOptions(c, true)
+    return battleOptions(c)
       .option('--use-profile', 'Use personal profile for player 1')
       .option('--profile-dir <directory>', 'Personal profile directory')
       .option('--team <index>', 'Profile team (1 based)')

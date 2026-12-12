@@ -966,6 +966,12 @@ importers:
         specifier: workspace:*
         version: link:../base
 
+  packs/environment-random-battle:
+    dependencies:
+      '@arcadia-eternity/data-pack-base':
+        specifier: workspace:*
+        version: link:../base
+
   packs/environment-training-120:
     dependencies:
       '@arcadia-eternity/data-pack-base':

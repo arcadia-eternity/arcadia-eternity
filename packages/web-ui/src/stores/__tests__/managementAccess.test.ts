@@ -15,6 +15,34 @@ describe('management navigation discovery', () => {
     expect(useManagementAccessStore().allowed).toBe(false)
     fetcher.mockRestore()
   })
+  it('recovers the navigation entry after a deployment, only after a fresh administrator check', async () => {
+    vi.useFakeTimers()
+    const endpoint = 'https://reboot.example'
+    rememberManagementDiscovery(endpoint)
+    const fetcher = vi
+      .spyOn(globalThis, 'fetch')
+      .mockResolvedValueOnce(Response.json({}, { status: 503 }))
+      .mockResolvedValueOnce(Response.json({ principalId: 'owner', csrfToken: 'csrf' }))
+      .mockResolvedValueOnce(Response.json({ isAdministrator: true }))
+    try {
+      const access = useManagementAccessStore()
+      const pending = access.check(endpoint)
+      await vi.advanceTimersByTimeAsync(500)
+      expect(access.allowed).toBe(false)
+      await vi.runAllTimersAsync()
+      await pending
+      expect(access.allowed).toBe(true)
+      expect(fetcher.mock.calls.map(([url]) => new URL(String(url)).pathname)).toEqual([
+        '/api/management/v1/session',
+        '/api/management/v1/session',
+        '/api/management/v1/capabilities',
+      ])
+    } finally {
+      fetcher.mockRestore()
+      vi.useRealTimers()
+    }
+  })
+
   it('does not treat a forged local discovery hint as management permission', async () => {
     const fetcher = vi
       .spyOn(globalThis, 'fetch')

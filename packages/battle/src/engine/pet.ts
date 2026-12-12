@@ -293,77 +293,7 @@ export class Pet implements OwnedEntity, Instance {
   }
 
   public getEffectiveStat(ignoreMark = false, ignoreStageStrategy = IgnoreStageStrategy.none): StatOnBattle {
-    // If we're ignoring marks, get base stats without any modifiers
-    if (ignoreMark) {
-      const baseStats: StatOnBattle = {
-        maxHp: this.calculateStat(StatTypeOnlyBattle.maxHp),
-        atk: this.calculateStat(StatTypeWithoutHp.atk),
-        def: this.calculateStat(StatTypeWithoutHp.def),
-        spa: this.calculateStat(StatTypeWithoutHp.spa),
-        spd: this.calculateStat(StatTypeWithoutHp.spd),
-        spe: this.calculateStat(StatTypeWithoutHp.spe),
-        accuracy: this.calculateStat(StatTypeOnlyBattle.accuracy),
-        critRate: this.calculateStat(StatTypeOnlyBattle.critRate),
-        evasion: this.calculateStat(StatTypeOnlyBattle.evasion),
-        ragePerTurn: this.calculateStat(StatTypeOnlyBattle.ragePerTurn),
-        weight: this.calculateStat(StatTypeOnlyBattle.weight),
-        height: this.calculateStat(StatTypeOnlyBattle.height),
-      }
-      return baseStats
-    }
-
-    // Get current stats from attribute system (includes all modifiers)
-    const effectiveStats = this.attributeSystem.getEffectiveStats()
-
-    // Apply ignore stage strategy if needed
-    if (ignoreStageStrategy !== IgnoreStageStrategy.none) {
-      return this.applyIgnoreStageStrategy(effectiveStats, ignoreStageStrategy)
-    }
-
-    return effectiveStats
-  }
-
-  private applyIgnoreStageStrategy(
-    effectiveStats: StatOnBattle,
-    ignoreStageStrategy: IgnoreStageStrategy,
-  ): StatOnBattle {
-    // Get base stats without any modifiers for comparison
-    const baseStats: StatOnBattle = {
-      maxHp: this.calculateStat(StatTypeOnlyBattle.maxHp),
-      atk: this.calculateStat(StatTypeWithoutHp.atk),
-      def: this.calculateStat(StatTypeWithoutHp.def),
-      spa: this.calculateStat(StatTypeWithoutHp.spa),
-      spd: this.calculateStat(StatTypeWithoutHp.spd),
-      spe: this.calculateStat(StatTypeWithoutHp.spe),
-      accuracy: this.calculateStat(StatTypeOnlyBattle.accuracy),
-      critRate: this.calculateStat(StatTypeOnlyBattle.critRate),
-      evasion: this.calculateStat(StatTypeOnlyBattle.evasion),
-      ragePerTurn: this.calculateStat(StatTypeOnlyBattle.ragePerTurn),
-      weight: this.calculateStat(StatTypeOnlyBattle.weight),
-      height: this.calculateStat(StatTypeOnlyBattle.height),
-    }
-
-    return Object.entries(effectiveStats).reduce((result, [statKey, effectiveValue]) => {
-      const statType = statKey as keyof StatOnBattle
-      const baseValue = baseStats[statType]
-
-      // Determine if we should apply the effective value based on strategy
-      const shouldApplyEffectiveValue = (() => {
-        switch (ignoreStageStrategy) {
-          case IgnoreStageStrategy.all:
-            return false
-          case IgnoreStageStrategy.positive:
-            return effectiveValue <= baseValue
-          case IgnoreStageStrategy.negative:
-            return effectiveValue >= baseValue
-          default:
-            return true
-        }
-      })()
-
-      result[statType] = shouldApplyEffectiveValue ? effectiveValue : baseValue
-      return result
-    }, {} as StatOnBattle)
+    return ignoreMark ? this.calculateStats() : this.attributeSystem.getEffectiveStats(ignoreStageStrategy)
   }
 
   /** Snapshot each stat's members when reached, then test each level immediately before yielding. */

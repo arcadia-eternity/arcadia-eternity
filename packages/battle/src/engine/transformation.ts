@@ -1,6 +1,7 @@
 import { BattleMessageType, EffectTrigger } from '@arcadia-eternity/const'
 import { nanoid } from 'nanoid'
 import { Battle } from './battle'
+import { getLogger } from './logger'
 import { TransformContext } from './context'
 import { type Prototype, type Instance } from './entity'
 import {
@@ -395,7 +396,7 @@ export class TransformationSystem {
             transformations.splice(recordIndex, 1)
           }
         }
-        console.log(
+        getLogger().debug(
           `[Transformation] Replaced existing transformation from same source: ${removedRecord.currentBase.id} -> ${record.currentBase.id}`,
         )
       }
@@ -460,14 +461,14 @@ export class TransformationSystem {
     const targetId = target.id
     const transformations = this.transformations.get(targetId)
 
-    console.log(`[Transformation] removeTransformation called for target ${targetId}, reason: ${reason}`)
-    console.log(
+    getLogger().debug(`[Transformation] removeTransformation called for target ${targetId}, reason: ${reason}`)
+    getLogger().debug(
       `[Transformation] Current transformations:`,
       transformations?.map(t => ({ id: t.id, type: t.transformType, currentBase: t.currentBase.id })),
     )
 
     if (!transformations) {
-      console.log(`[Transformation] No transformations found for target ${targetId}`)
+      getLogger().debug(`[Transformation] No transformations found for target ${targetId}`)
       return false
     }
 
@@ -477,7 +478,7 @@ export class TransformationSystem {
       // 移除特定变身
       const index = transformations.findIndex(t => t.id === transformationId)
       if (index === -1) {
-        console.log(`[Transformation] Specific transformation ${transformationId} not found`)
+        getLogger().debug(`[Transformation] Specific transformation ${transformationId} not found`)
         return false
       }
 
@@ -489,11 +490,11 @@ export class TransformationSystem {
     }
 
     if (!removedRecord) {
-      console.log(`[Transformation] No record to remove`)
+      getLogger().debug(`[Transformation] No record to remove`)
       return false
     }
 
-    console.log(`[Transformation] Removing transformation:`, {
+    getLogger().debug(`[Transformation] Removing transformation:`, {
       id: removedRecord.id,
       type: removedRecord.transformType,
       currentBase: removedRecord.currentBase.id,
@@ -558,18 +559,18 @@ export class TransformationSystem {
     const stack = this.temporaryTransformStack.get(targetId)
     const target = this.findTargetById(targetId)
 
-    console.log(`[Transformation] applyTopTransformation for ${targetId}`)
-    console.log(`[Transformation] Stack length: ${stack?.length || 0}`)
+    getLogger().debug(`[Transformation] applyTopTransformation for ${targetId}`)
+    getLogger().debug(`[Transformation] Stack length: ${stack?.length || 0}`)
 
     if (!target || !stack || stack.length === 0) {
       // 没有临时变身，恢复到永久变身或原始状态
       const permanentTransform = this.permanentTransforms.get(targetId)
-      console.log(`[Transformation] No temporary transforms, permanent transform exists: ${!!permanentTransform}`)
+      getLogger().debug(`[Transformation] No temporary transforms, permanent transform exists: ${!!permanentTransform}`)
 
       if (permanentTransform && target) {
         const strategy = this.strategyRegistry.getStrategy(target)
         if (strategy) {
-          console.log(`[Transformation] Applying permanent transform to ${permanentTransform.currentBase.id}`)
+          getLogger().debug(`[Transformation] Applying permanent transform to ${permanentTransform.currentBase.id}`)
           this.performTransformationTypeSafe(
             target,
             permanentTransform.currentBase,
@@ -579,7 +580,7 @@ export class TransformationSystem {
           )
         }
       } else if (target) {
-        console.log(`[Transformation] Restoring original base`)
+        getLogger().debug(`[Transformation] Restoring original base`)
         this.restoreOriginalBase(target, removedRecord)
       }
       return
@@ -589,7 +590,7 @@ export class TransformationSystem {
     const topTransform = stack[0]
     const strategy = this.strategyRegistry.getStrategy(target)
     if (strategy) {
-      console.log(`[Transformation] Applying top transform to ${topTransform.currentBase.id}`)
+      getLogger().debug(`[Transformation] Applying top transform to ${topTransform.currentBase.id}`)
       this.performTransformationTypeSafe(
         target,
         topTransform.currentBase,
@@ -618,8 +619,8 @@ export class TransformationSystem {
     const targetId = target.id
     const transformations = this.transformations.get(targetId)
 
-    console.log(`[Transformation] restoreOriginalBase for ${targetId}`)
-    console.log(`[Transformation] Transformations count: ${transformations?.length || 0}`)
+    getLogger().debug(`[Transformation] restoreOriginalBase for ${targetId}`)
+    getLogger().debug(`[Transformation] Transformations count: ${transformations?.length || 0}`)
 
     const strategy = this.strategyRegistry.getStrategy(target)
     if (!strategy) return
@@ -630,7 +631,7 @@ export class TransformationSystem {
       const originalBase = originalRecord.originalBase
       const effectHandlingStrategy = originalRecord.effectHandlingStrategy
 
-      console.log(`[Transformation] Restoring to original base: ${originalBase.id}`)
+      getLogger().debug(`[Transformation] Restoring to original base: ${originalBase.id}`)
       this.performTransformationTypeSafe(
         target,
         originalBase,
@@ -640,7 +641,7 @@ export class TransformationSystem {
       )
 
       // 成功恢复到原始状态后，清理所有变身记录
-      console.log(`[Transformation] Cleaning up transformation records`)
+      getLogger().debug(`[Transformation] Cleaning up transformation records`)
       this.transformations.delete(targetId)
       this.temporaryTransformStack.delete(targetId)
       this.permanentTransforms.delete(targetId)
@@ -649,7 +650,7 @@ export class TransformationSystem {
       const originalBase = removedRecord.originalBase
       const effectHandlingStrategy = removedRecord.effectHandlingStrategy
 
-      console.log(`[Transformation] Restoring to original base using removed record: ${originalBase.id}`)
+      getLogger().debug(`[Transformation] Restoring to original base using removed record: ${originalBase.id}`)
       this.performTransformationTypeSafe(
         target,
         originalBase,
@@ -659,7 +660,7 @@ export class TransformationSystem {
       )
 
       // 清理所有变身记录
-      console.log(`[Transformation] Cleaning up transformation records`)
+      getLogger().debug(`[Transformation] Cleaning up transformation records`)
       this.transformations.delete(targetId)
       this.temporaryTransformStack.delete(targetId)
       this.permanentTransforms.delete(targetId)

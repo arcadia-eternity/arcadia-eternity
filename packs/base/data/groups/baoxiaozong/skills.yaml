@@ -1,0 +1,140 @@
+# yaml-language-server: $schema=../../../../../packages/schema/schema/skill.schema.json
+- id: skill_shuizhu
+  element: Grass
+  category: Status
+  power: 0
+  rage: 10
+  accuracy: 100
+  target: self
+  effect:
+    - effect_skill_raise_spd_1_stage
+- id: skill_meiweizongzi
+  element: Grass
+  category: Status
+  power: 0
+  rage: 20
+  accuracy: 100
+  target: self
+  effect:
+    - effect_skill_heal_self_25_percent_max_hp_on_hit
+    - effect_skill_alternate_salty_and_sweet_filling
+- id: skill_zongyechanrao
+  element: Grass
+  category: Status
+  power: 0
+  rage: 10
+  accuracy: 100
+  target: opponent
+  effect:
+    - effect_skill_reduce_opponent_spa_1_stage
+- id: skill_chixialiuxiang
+  element: Grass
+  category: Special
+  power: 80
+  rage: 15
+  accuracy: 95
+  target: opponent
+  effect:
+    - effect_skill_drain_quarter_with_sweet_filling
+- id: skill_zongyeliandao
+  element: Grass
+  category: Physical
+  power: 80
+  rage: 15
+  accuracy: 95
+  target: opponent
+  effect:
+    - effect_skill_inflict_strong_bleeding_with_salty_filling
+- id: skill_baimizhantang
+  element: Grass
+  category: Status
+  power: 0
+  rage: 10
+  accuracy: 100
+  target: self
+  effect:
+    - effect_skill_raise_spa_1_stage
+- id: skill_zongyebaoguo
+  element: Normal
+  category: Status
+  power: 0
+  rage: 20
+  accuracy: 100
+  target: self
+  effect:
+    - effect_skill_gain_100_shield_or_150_with_sweet_filling
+- id: skill_xianrouxian
+  element: Grass
+  category: Special
+  power: 90
+  rage: 20
+  accuracy: 95
+  target: opponent
+  effect:
+    - effect_skill_add_50_damage_with_salty_filling
+- id: skill_wuguzawei
+  element: Grass
+  category: Special
+  power: 85
+  rage: 15
+  accuracy: 95
+  target: opponent
+  effect:
+    - effect_skill_lower_spa_or_spd_20_percent_by_filling
+- id: skill_huotuixian
+  element: Normal
+  category: Physical
+  power: 100
+  rage: 20
+  accuracy: 100
+  target: opponent
+  sureHit: true
+- id: skill_huiweiwuqiong
+  element: Grass
+  category: Climax
+  power: 165
+  rage: 100
+  accuracy: 100
+  target: opponent
+  sureHit: true
+  effect:
+    - effect_skill_gain_8_percent_recovery_for_5_turns
+- id: skill_xiangqipubi
+  element: Grass
+  category: Status
+  power: 0
+  rage: 15
+  accuracy: 100
+  target: self
+  effect:
+    - effect_skill_raise_spd_1_stage
+    - effect_skill_raise_def_with_sweet_filling
+- id: skill_danhuangxianrouxian
+  element: Grass
+  category: Special
+  power: 95
+  rage: 25
+  accuracy: 95
+  target: opponent
+  effect:
+    - effect_skill_add_65_damage_with_salty_filling
+- id: skill_quzhicongsu
+  element: Grass
+  category: Special
+  power: 90
+  rage: 20
+  accuracy: 95
+  target: opponent
+  effect:
+    - effect_skill_double_power_vs_water_light_desert
+    - effect_skill_sure_hit_with_salty_filling
+- id: skill_zhizong
+  element: Normal
+  category: Status
+  power: 0
+  rage: 20
+  accuracy: 100
+  target: self
+  effect:
+    - effect_skill_add_mark_mianyiyichang
+    - effect_skill_clear_negative_marks_with_sweet_filling

@@ -6,6 +6,7 @@ import { battleTooltipPortalKey, battleTooltipsDisabledKey } from '@/symbol/batt
 interface Props {
   portal?: boolean
   interactive?: boolean
+  previewOnTap?: boolean
   position?: 'top' | 'bottom' | 'left' | 'right'
   trigger?: 'hover' | 'click' | 'focus'
   show?: boolean
@@ -25,7 +26,19 @@ const battlePortal = inject(battleTooltipPortalKey, null)
 const portalContainer = computed(() => battlePortal?.container.value)
 const portalScale = computed(() => battlePortal?.scale.value ?? 1)
 const tooltipsDisabled = inject(battleTooltipsDisabledKey, ref(false))
+const tapDuration = 4000
+const holdDelay = 500
+const releaseDuration = 1500
+const touch = ref(false)
+let closeTimer: ReturnType<typeof setTimeout> | undefined
+let holdTimer: ReturnType<typeof setTimeout> | undefined
+let press: PointerEvent | undefined
+let suppressClick = false
+
 function dismiss() {
+  clearTimeout(closeTimer)
+  clearTimeout(holdTimer)
+  press = undefined
   showTooltip.value = false
   emit('update:show', false)
 }
@@ -35,7 +48,25 @@ function disableLeavingTooltip(element: Element) {
 const showTooltip = ref(!!props.show && !tooltipsDisabled.value)
 const tooltipRef = useTemplateRef('tooltipRef')
 const triggerRef = useTemplateRef('triggerRef')
-const portalPoint = ref({ x: 0, y: 0 })
+const portalPoint = ref({ x: 0, y: 0, scale: 1 })
+
+function detailBounds(container?: HTMLElement | null) {
+  const host = container?.getBoundingClientRect()
+  const hud = container?.querySelector('.battle-hud')?.getBoundingClientRect()
+  const dock = container?.querySelector('.battle-dock')?.getBoundingClientRect()
+  const leftRoster = container?.querySelector('.battle-roster--left')?.getBoundingClientRect()
+  const rightRoster = container?.querySelector('.battle-roster--right')?.getBoundingClientRect()
+  const marks = container?.querySelectorAll('.battle-status__marks') ?? []
+  const gap = 8 * portalScale.value
+  return {
+    host,
+    gap,
+    left: (leftRoster?.right ?? host?.left ?? 0) + gap,
+    right: (rightRoster?.left ?? host?.right ?? window.innerWidth) - gap,
+    top: Math.max(hud?.bottom ?? host?.top ?? 0, ...Array.from(marks, row => row.getBoundingClientRect().bottom)) + gap,
+    bottom: (dock?.top ?? host?.bottom ?? window.innerHeight) - gap,
+  }
+}
 
 // 偏移量，只在需要调整位置时使用
 const dynamicOffset = ref({ x: 0, y: 0 })
@@ -50,20 +81,22 @@ const adjustTooltipPosition = async () => {
   const tooltip = tooltipRef.value
   if (props.portal && triggerRef.value) {
     const anchor = triggerRef.value.getBoundingClientRect()
-    const size = tooltip.getBoundingClientRect()
-    const bounds = portalContainer.value?.getBoundingClientRect()
-    const gap = 8 * portalScale.value
-    let x = anchor.left + (anchor.width - size.width) / 2
+    const { host, gap, left, right, top, bottom } = detailBounds(portalContainer.value)
+    const scale = battlePortal && bottom > top ? Math.min(portalScale.value, (bottom - top) / tooltip.offsetHeight) : 1
+    const width = tooltip.offsetWidth * scale
+    const height = tooltip.offsetHeight * scale
+    let x = anchor.left + (anchor.width - width) / 2
     let y = anchor.bottom + gap
-    if (props.position === 'top') y = anchor.top - size.height - gap
+    if (props.position === 'top') y = anchor.top - height - gap
     if (props.position === 'left' || props.position === 'right') {
-      x = props.position === 'left' ? anchor.left - size.width - gap : anchor.right + gap
-      y = anchor.top + (anchor.height - size.height) / 2
+      x = props.position === 'left' ? anchor.left - width - gap : anchor.right + gap
+      y = anchor.top + (anchor.height - height) / 2
     }
-    // Anchors and scaled details are measured in screen pixels. Position inside the fullscreen host.
-    x = Math.max(gap, Math.min(x - (bounds?.left ?? 0), (bounds?.width ?? window.innerWidth) - size.width - gap))
-    y = Math.max(gap, Math.min(y - (bounds?.top ?? 0), (bounds?.height ?? window.innerHeight) - size.height - gap))
-    portalPoint.value = { x, y }
+    portalPoint.value = {
+      x: Math.max(left, Math.min(x, right - width)) - (host?.left ?? 0),
+      y: Math.max(top, Math.min(y, bottom - height)) - (host?.top ?? 0),
+      scale,
+    }
     return
   }
   const tooltipRect = tooltip.getBoundingClientRect()
@@ -102,7 +135,7 @@ const adjustTooltipPosition = async () => {
 const tooltipClasses = computed(() => {
   // 使用常量确保始终在所有战斗组件之上
   // PetSprite(5) < PetButton(45) < SkillButton(30) < BattleStatus(40) < Mark(50) < Tooltip(200)
-  const pointerEvents = props.interactive ? 'pointer-events-auto' : 'pointer-events-none'
+  const pointerEvents = props.interactive && !touch.value ? 'pointer-events-auto' : 'pointer-events-none'
   if (props.portal) return `${portalContainer.value ? 'absolute' : 'fixed'} w-max ${pointerEvents} z-[2000]`
   const baseClasses = `absolute w-max ${pointerEvents} z-[${Z_INDEX.TOOLTIP}]`
   const positionClasses = {
@@ -120,7 +153,7 @@ const tooltipStyle = computed(() => {
     return {
       left: `${portalPoint.value.x}px`,
       top: `${portalPoint.value.y}px`,
-      transform: `scale(${portalScale.value})`,
+      transform: `scale(${portalPoint.value.scale})`,
       transformOrigin: 'top left',
     }
   return {
@@ -137,48 +170,114 @@ const arrowClasses = computed(() => {
   }
 })
 
-let closeTimer: ReturnType<typeof setTimeout> | undefined
-function toggleTooltip(show: boolean) {
+function closeAfter(delay: number) {
   clearTimeout(closeTimer)
-  if (tooltipsDisabled.value) return
-  if (props.trigger !== 'hover') return
+  closeTimer = setTimeout(dismiss, delay)
+}
+
+function startPress(event: PointerEvent) {
+  if (!battlePortal || !event.isPrimary || tooltipsDisabled.value) return
+  touch.value = event.pointerType === 'touch'
+  suppressClick = false
+  if (!touch.value) return
+  clearTimeout(closeTimer)
+  press = event
+  holdTimer = setTimeout(() => {
+    suppressClick = true
+    showTooltip.value = true
+    emit('update:show', true)
+  }, holdDelay)
+}
+
+function movePress(event: PointerEvent) {
+  if (!press || event.pointerId !== press.pointerId) return
+  if (Math.hypot(event.clientX - press.clientX, event.clientY - press.clientY) > 10) {
+    suppressClick = true
+    dismiss()
+  }
+}
+
+function endPress(event: PointerEvent) {
+  if (!press || event.pointerId !== press.pointerId) return
+  clearTimeout(holdTimer)
+  press = undefined
+  if (event.type === 'pointercancel') {
+    dismiss()
+  } else if (suppressClick) {
+    closeAfter(releaseDuration)
+  } else if (props.previewOnTap) {
+    if (showTooltip.value) dismiss()
+    else {
+      showTooltip.value = true
+      closeAfter(tapDuration)
+    }
+  } else if (showTooltip.value) closeAfter(tapDuration)
+}
+
+function guardClick(event: MouseEvent) {
+  if (!suppressClick || event.detail === 0) return
+  event.preventDefault()
+  event.stopPropagation()
+  suppressClick = false
+}
+
+function outsidePress(event: PointerEvent) {
+  const path = event.composedPath()
+  if (triggerRef.value && path.includes(triggerRef.value)) return
+  if (tooltipRef.value && path.includes(tooltipRef.value)) return
+  dismiss()
+}
+
+watch(showTooltip, (visible, _, onCleanup) => {
+  if (!visible) return
+  void nextTick(adjustTooltipPosition)
+  if (!battlePortal) return
+  document.addEventListener('pointerdown', outsidePress, true)
+  onCleanup(() => document.removeEventListener('pointerdown', outsidePress, true))
+})
+
+function pointerHover(event: PointerEvent, hovered: boolean) {
+  if (event.pointerType === 'touch' && battlePortal) return
+  touch.value = false
+  toggleTooltip(hovered)
+}
+
+function focusTrigger(event: FocusEvent) {
+  if (touch.value && !(event.target as HTMLElement).matches(':focus-visible')) return
+  touch.value = false
+  toggleTooltip(true)
+}
+
+function toggleTooltip(show: boolean) {
+  if (tooltipsDisabled.value || touch.value || (props.show && showTooltip.value) || props.trigger !== 'hover') return
+  clearTimeout(closeTimer)
   if (!show && props.interactive) {
-    closeTimer = setTimeout(() => {
-      showTooltip.value = false
-    }, 180)
+    closeAfter(180)
     return
   }
   showTooltip.value = show
-  if (show) void nextTick(adjustTooltipPosition)
 }
 
-// 监听show prop的变化
 watch(
   () => props.show,
   newShow => {
-    if (newShow !== undefined) {
-      showTooltip.value = newShow && !tooltipsDisabled.value
-      if (showTooltip.value) {
-        nextTick(() => {
-          adjustTooltipPosition()
-        })
-      }
-    }
+    clearTimeout(closeTimer)
+    showTooltip.value = !!newShow && !tooltipsDisabled.value
+    if (showTooltip.value && touch.value && !press) closeAfter(tapDuration)
   },
 )
 
 // Portaled details must close when an overlay takes control of the battle.
 watch(tooltipsDisabled, disabled => {
-  if (disabled) {
-    clearTimeout(closeTimer)
-    dismiss()
-  }
+  if (disabled) dismiss()
 })
 
 watch(portalScale, adjustTooltipPosition, { flush: 'post' })
-
-// 监听窗口大小变化，重新调整位置
 let resizeObserver: ResizeObserver | null = null
+watch(tooltipRef, (current, previous) => {
+  if (previous) resizeObserver?.unobserve(previous)
+  if (current) resizeObserver?.observe(current)
+})
 
 onMounted(() => {
   resizeObserver = new ResizeObserver(() => {
@@ -187,12 +286,16 @@ onMounted(() => {
     }
   })
   resizeObserver.observe(portalContainer.value ?? document.body)
-  if (showTooltip.value) adjustTooltipPosition()
+  if (tooltipRef.value) {
+    resizeObserver.observe(tooltipRef.value)
+    adjustTooltipPosition()
+  }
   window.addEventListener('scroll', adjustTooltipPosition, true)
 })
 
 onUnmounted(() => {
   clearTimeout(closeTimer)
+  clearTimeout(holdTimer)
   window.removeEventListener('scroll', adjustTooltipPosition, true)
   if (resizeObserver) {
     resizeObserver.disconnect()
@@ -204,9 +307,16 @@ onUnmounted(() => {
   <div
     ref="triggerRef"
     class="relative inline-block"
-    @mouseenter="toggleTooltip(true)"
-    @mouseleave="toggleTooltip(false)"
-    @focusin="toggleTooltip(true)"
+    :class="{ 'battle-detail-trigger': battlePortal }"
+    @pointerenter="pointerHover($event, true)"
+    @pointerleave="pointerHover($event, false)"
+    @pointerdown.capture="startPress"
+    @pointermove="movePress"
+    @pointerup="endPress"
+    @pointercancel="endPress"
+    @contextmenu="touch && $event.preventDefault()"
+    @click.capture="guardClick"
+    @focusin="focusTrigger"
     @focusout="toggleTooltip(false)"
     @keydown.esc="dismiss"
   >
@@ -221,14 +331,14 @@ onUnmounted(() => {
           :class="tooltipClasses"
           :style="tooltipStyle"
           role="tooltip"
-          @mouseenter="interactive && toggleTooltip(true)"
-          @mouseleave="interactive && toggleTooltip(false)"
+          @pointerenter="interactive && pointerHover($event, true)"
+          @pointerleave="interactive && pointerHover($event, false)"
           @focusin="interactive && toggleTooltip(true)"
           @focusout="interactive && toggleTooltip(false)"
         >
           <div
-            class="battle-tooltip relative bg-black/90 text-white p-4 rounded-xl min-w-[280px] max-w-[320px] shadow-2xl shadow-black/30 backdrop-blur-sm border border-white/10"
-            :class="contentClass"
+            class="battle-tooltip relative bg-black/90 text-white p-4 rounded-xl min-w-[280px] shadow-2xl shadow-black/30 backdrop-blur-sm border border-white/10"
+            :class="contentClass || 'max-w-[320px]'"
           >
             <!-- 对话框箭头 -->
             <div class="absolute w-3 h-3" :class="arrowClasses">
@@ -252,6 +362,10 @@ onUnmounted(() => {
 </template>
 
 <style scoped>
+.battle-detail-trigger {
+  -webkit-touch-callout: none;
+  user-select: none;
+}
 .clip-path-triangle-bottom {
   clip-path: polygon(50% 100%, 0 0, 100% 0);
 }
