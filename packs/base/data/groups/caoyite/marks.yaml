@@ -1,0 +1,66 @@
+# yaml-language-server: $schema=../../../../../packages/schema/schema/mark.schema.json
+- id: mark_ability_caomu
+  config:
+    persistent: true
+    stackable: false
+    stackStrategy: extend
+    destroyable: false
+    keepOnSwitchOut: true
+  tags:
+    - ability
+  effect:
+    - effect_mark_reduce_damage_taken_10_percent
+- id: mark_emblem_mangci
+  config:
+    persistent: true
+    stackable: false
+    stackStrategy: extend
+    destroyable: true
+    keepOnSwitchOut: true
+  tags:
+    - emblem
+  effect:
+    - effect_emblem_guarantee_mangcixi_spd_drop
+- id: mark_maoshengzhihuan
+  config:
+    duration: -1
+    persistent: true
+    stackable: true
+    stackStrategy: refresh
+    maxStacks: 1
+    destroyable: true
+    keepOnSwitchOut: false
+  tags:
+    - status
+  effect:
+    - effect_mark_heal_50_on_attack_hit
+    - effect_mark_heal_50_every_third_turn
+    - effect_mark_reduce_incoming_attack_damage_20
+- id: mark_caozhilingyu
+  config:
+    duration: -1
+    persistent: true
+    stackable: true
+    stackStrategy: refresh
+    maxStacks: 1
+    destroyable: true
+    keepOnSwitchOut: true
+  tags:
+    - area
+  effect:
+    - effect_mark_increase_heal_20_percent
+    - effect_mark_reduce_damage_taken_10_percent
+- id: mark_caomulingyu
+  config:
+    duration: -1
+    persistent: true
+    stackable: true
+    stackStrategy: refresh
+    maxStacks: 1
+    destroyable: true
+    keepOnSwitchOut: true
+  tags:
+    - area
+  effect:
+    - effect_mark_increase_heal_40_percent
+    - effect_mark_reduce_damage_taken_20_percent

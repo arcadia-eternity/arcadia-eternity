@@ -12,6 +12,7 @@ import {
 import { effectGroup, type EffectLoadingContext } from '@arcadia-eternity/battle/effect-loading'
 import { changeDamagePercent } from '../../shared/damage/damage-actions'
 import { nonEffectStrikeDamage, specialDamage } from '../../shared/damage/damage-conditions'
+import { damageHpLoss } from '../../shared/damage/damage-result'
 import { activeOwnerMarks, ownerHasActiveMark, requireMark } from '../../shared/marks/mark-queries'
 import { multiplySkillPower } from '../../shared/skills/power'
 import { afterSkillCheck, beforeSkillHit, onSkillHit } from '../../shared/skills/skill-events'
@@ -66,9 +67,22 @@ export class YiteAreas {
       effect_skill_add_mystery_area_or_upgrade: area('mark_shenzhilingyu', 'mark_shenjinglingyu'),
       effect_skill_add_trait_area_or_upgrade: area('mark_tezhilingyu', 'mark_tezhilingyu_advanced'),
       effect_skill_add_water_area_or_upgrade: area('mark_shuizhilingyu', 'mark_shuitaolingyu'),
+      effect_skill_add_grass_area_or_upgrade: area('mark_caozhilingyu', 'mark_caomulingyu'),
+      effect_skill_add_fire_area_or_upgrade: area('mark_huozhilingyu', 'mark_huoyanlingyu'),
       effect_skill_double_power_in_ground_area: doubleIn('mark_dizhilingyu', 'mark_dihelingyu'),
       effect_skill_double_power_in_dragon_area: doubleIn('mark_longzhilingyu', 'mark_longxilingyu'),
       effect_skill_double_power_in_water_area: doubleIn('mark_shuizhilingyu', 'mark_shuitaolingyu'),
+      effect_skill_double_power_in_grass_area: doubleIn('mark_caozhilingyu', 'mark_caomulingyu'),
+      effect_skill_double_power_in_fire_area: doubleIn('mark_huozhilingyu', 'mark_huoyanlingyu'),
+      effect_skill_drain_fifth_in_caomu_area: {
+        triggers: [EffectTrigger.OnDamage],
+        when: conditions.all(conditions.selfUsesSkill, nonEffectStrikeDamage, ownerHasActiveMark('mark_caomulingyu')),
+        apply: targets.ownerPet.apply(ops.heal(damageHpLoss.map(loss => Math.floor(loss / 5)))),
+      },
+      effect_skill_clear_target_boosts_in_flame_area: beforeSkillHit(
+        targets.skillTarget.apply(ops.clearStatStages({ stats: [], strategy: 'positive' })),
+        ownerHasActiveMark('mark_huoyanlingyu'),
+      ),
       effect_skill_raise_spd_1_in_core_area: beforeSkillHit(
         targets.ownerPet.apply(ops.changeStatStage('spd', 1)),
         ownerHasActiveMark('mark_dihelingyu'),

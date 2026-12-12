@@ -1776,3 +1776,21 @@ mark_fangsongjingti:
 mark_jingxiaguodu:
   name: 惊吓过度
   description: 使对手受到的攻击技能伤害增加35点
+mark_maoshengzhihuan:
+  name: 茂盛之环
+  description: 受击时恢复自身50点体力 每3回合恢复50点体力 受到攻击伤害降低20点
+mark_caozhilingyu:
+  name: 草之领域
+  description: 自身恢复量增加20% 对手造成伤害减少10%
+mark_caomulingyu:
+  name: 草目领域
+  description: 自身恢复量增加40% 对手造成伤害减少20%
+mark_bumiezhihuo:
+  name: 不灭之火
+  description: 主动换场使下一个上场精灵烧伤 若更换水系 地面系 沙漠系 特质系时无法造成烧伤 换场不保留
+mark_huozhilingyu:
+  name: 火之领域
+  description: 每回合吸收对手5点怒气
+mark_huoyanlingyu:
+  name: 火焰领域
+  description: 每回合吸收对手10点怒气

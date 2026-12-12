@@ -94,10 +94,11 @@
 - id: skill_yuansusanmangzhen
   element: Normal
   category: Climax
-  power: 170
+  power: 85
   rage: 100
   accuracy: 100
   target: opponent
   sureHit: true
+  multihit: 3
   tags:
     - combination

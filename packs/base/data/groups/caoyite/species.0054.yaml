@@ -1,0 +1,76 @@
+# yaml-language-server: $schema=../../../../../packages/schema/schema/species.schema.json
+- id: pet_caoyite
+  num: 106
+  element: Grass
+  baseStats:
+    hp: 183
+    atk: 169
+    def: 163
+    spa: 178
+    spd: 162
+    spe: 160
+  genderRatio:
+    - 5
+    - 5
+  heightRange:
+    - 60
+    - 65
+  weightRange:
+    - 25
+    - 30
+  learnable_skills:
+    - skill_id: skill_zhuangji
+      level: 1
+      hidden: false
+    - skill_id: skill_zhongji
+      level: 5
+      hidden: false
+    - skill_id: skill_tisu
+      level: 9
+      hidden: false
+    - skill_id: skill_yitelingyu
+      level: 13
+      hidden: false
+    - skill_id: skill_yiteguanghuan
+      level: 17
+      hidden: false
+    - skill_id: skill_yitejieji
+      level: 21
+      hidden: false
+    - skill_id: skill_jingjizhan
+      level: 30
+      hidden: false
+    - skill_id: skill_shengmaozhihuan
+      level: 35
+      hidden: false
+    - skill_id: skill_genmujieji
+      level: 40
+      hidden: false
+    - skill_id: skill_mangcixi
+      level: 45
+      hidden: false
+    - skill_id: skill_cuncaochunhui
+      level: 50
+      hidden: false
+    - skill_id: skill_lianyedafengche
+      level: 55
+      hidden: false
+    - skill_id: skill_caomuhuichunzhen
+      level: 60
+      hidden: false
+    - skill_id: skill_caozhilingyu
+      level: 60
+      hidden: true
+    - skill_id: skill_jingjiluanwu
+      level: 60
+      hidden: true
+    - skill_id: skill_caomuzhixin
+      level: 60
+      hidden: true
+    - skill_id: skill_yuansusanmangzhen
+      level: 60
+      hidden: true
+  ability:
+    - mark_ability_caomu
+  emblem:
+    - mark_emblem_mangci

@@ -104,11 +104,11 @@ export function createPetBattle(
     const skill = actor.activePet.skills.find(candidate => candidate.baseId === id)
     if (!skill) throw new Error(`Missing equipped skill ${id}`)
     actor.currentRage = actor.maxRage
-    const turn = new TurnContext(battle)
+    const turn = new TurnContext(actor.battle!)
     const context = new UseSkillContext(turn, actor, actor.activePet, skill.target, skill)
     if (willHit !== null) context.hitOverrides.push({ willHit, priority: 1000 })
     const phase = new SkillPhase(context)
-    expect(battle.phaseManager.run(phase).success).toBe(true)
+    expect(turn.battle.phaseManager.run(phase).success).toBe(true)
     return context
   }
 

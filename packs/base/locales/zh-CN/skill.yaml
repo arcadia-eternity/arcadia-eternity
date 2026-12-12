@@ -7312,7 +7312,7 @@ skill_jiliuqianghua:
   description: 强化自身特攻1级 50%额外弱化对手特防1级
 skill_yuansusanmangzhen:
   name: 元素三芒阵
-  description: <guaranteedHit>必中</guaranteedHit>
+  description: <guaranteedHit>必中</guaranteedHit> 连击3次
 skill_gongshi:
   name: 攻势
   description: 强化自身特攻1级
@@ -7586,3 +7586,105 @@ skill_xuelunyan:
 skill_xuanfengduyandan:
   name: 旋风独眼弹
   description: <guaranteedHit>必中</guaranteedHit> 连击3次
+skill_dunzu_wugong:
+  name: 顿足
+  description: 强化自身物攻1级
+skill_turanjingxia:
+  name: 突然惊吓
+  description: 使对手获得<mark>mark_jingxiaguodu</mark>
+skill_hengchongmanzhuang:
+  name: 横冲蛮撞
+  description: 对手具有<mark>mark_jingxiaguodu</mark>时增加40点威力 对手具有<mark>mark_fangsongjingti</mark>时<guaranteedHit>必中</guaranteedHit>
+skill_juzhuakonghe:
+  name: 巨爪恐吓
+  description: 5%使对手<mark>mark_haipa</mark> 对手具有<mark>mark_jingxiaguodu</mark>时效果6倍
+skill_mopagunda:
+  name: 摸爬滚打
+  description: 连续使用3次时第3次必定暴击
+skill_maofazengqiang:
+  name: 毛发增强
+  description: 强化自身物防1级
+skill_neixinkongjushu:
+  name: 内心恐惧术
+  description: 第3次使用弱化对手物防1级
+skill_hengsaoqianren:
+  name: 横扫千人
+  description: 第2次使用附加50点伤害 对手具有<mark>mark_fangsongjingti</mark>时暴击率增加15%
+skill_jushouqianghua:
+  name: 巨兽强化
+  description: 强化自身物攻1级 第2次使用额外强化自身特防1级
+skill_kuaida:
+  name: 快打
+  description: 先制+1 对手具有<mark>mark_fangsongjingti</mark>时<guaranteedHit>必中</guaranteedHit>
+skill_kongbudakaxiu:
+  name: 恐怖大咖秀
+  description: <guaranteedHit>必中</guaranteedHit> 5%使对手<mark>mark_haipa</mark> 对手具有<mark>mark_fangsongjingti</mark>时附加40点伤害
+skill_julizhang:
+  name: 巨力掌
+  description: <guaranteedHit>必中</guaranteedHit>
+skill_xulizhang:
+  name: 蓄力掌
+  description: 第2次使用强化自身物攻1级
+skill_xunfengzhang:
+  name: 迅风掌
+  description: 第3次使用先制+1
+skill_jingjizhan:
+  name: 荆棘斩
+  description: 40%使对手<mark>mark_zhongdu</mark>
+skill_shengmaozhihuan:
+  name: 盛茂之环
+  description: 受击时恢复自身50点体力 使自身获得<mark>mark_maoshengzhihuan</mark>
+skill_genmujieji:
+  name: 根木截击
+  description: 体力＜对手时威力2倍
+skill_mangcixi:
+  name: 芒刺袭
+  description: 先制+1 35%弱化对手特防1级
+skill_cuncaochunhui:
+  name: 寸草春晖
+  description: 附加自身当前体力16%的固伤
+skill_lianyedafengche:
+  name: 镰叶大风车
+  description: <guaranteedHit>必中</guaranteedHit>
+skill_caomuhuichunzhen:
+  name: 草目回春阵
+  description: 恢复自身最大体力的25%
+skill_caozhilingyu:
+  name: 草之领域
+  description: 使自身获得<mark>mark_caozhilingyu</mark> 具有伊特领域时变为<mark>mark_caomulingyu</mark>
+skill_jingjiluanwu:
+  name: 荆棘乱舞
+  description: 具有<mark>mark_caozhilingyu</mark>时威力2倍 具有<mark>mark_caomulingyu</mark>时额外恢复造成伤害20%的体力
+skill_caomuzhixin:
+  name: 草目之心
+  description: 强化自身特攻1级 50%额外弱化对手特攻1级
+skill_huoyuanzhan:
+  name: 火源斩
+  description: 30%使对手<mark>mark_shaoshang</mark> 对手为火系时弱化对手物防1级
+skill_bumiezhihuo:
+  name: 不灭之火
+  description: 使对手获得<mark>mark_bumiezhihuo</mark>
+skill_relanglaixi:
+  name: 热浪来袭
+  description: 对手<mark>mark_shaoshang</mark>时不消耗怒气
+skill_huoyandao:
+  name: 火焰刀
+  description: 连击2次 对手<mark>mark_shaoshang</mark>时40%连击3次
+skill_jirefengbao:
+  name: 极热风暴
+  description: 恢复造成伤害25%的体力
+skill_huoyanzhansha:
+  name: 火焰斩杀
+  description: <guaranteedHit>必中</guaranteedHit>
+skill_huoyantunbingzhan:
+  name: 火焰吞并斩
+  description: <guaranteedHit>必中</guaranteedHit> 30%使对手<mark>mark_shaoshang</mark>
+skill_huozhilingyu:
+  name: 火之领域
+  description: 使自身获得<mark>mark_huozhilingyu</mark> 具有伊特领域时变为<mark>mark_huoyanlingyu</mark>
+skill_huoyanchuansuo:
+  name: 火焰穿梭
+  description: 具有<mark>mark_huozhilingyu</mark>时威力2倍 具有<mark>mark_huoyanlingyu</mark>时额外清除对手强化
+skill_zhuoreranshao:
+  name: 灼热燃烧
+  description: 强化自身物攻1级 50%额外弱化对手物防1级

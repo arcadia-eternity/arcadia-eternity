@@ -689,9 +689,15 @@ groups:
   - id: teyite
     species:
       - pet_teyite
+  - id: caoyite
+    species:
+      - pet_caoyite
   - id: shuiyite
     species:
       - pet_shuiyite
+  - id: huoyite
+    species:
+      - pet_huoyite
   - id: ailisi
     species:
       - pet_ailisi
@@ -715,6 +721,9 @@ groups:
   - id: dayanzai
     species:
       - pet_dayanzai
+  - id: maoguai
+    species:
+      - pet_maoguai
 relations:
   - from: pet_dilan
     to: pet_didilan
@@ -1341,9 +1350,21 @@ relations:
     to: pet_yite
     kind: branch
   - from: pet_yite
+    to: pet_caoyite
+    kind: evolution
+  - from: pet_caoyite
+    to: pet_yite
+    kind: branch
+  - from: pet_yite
     to: pet_shuiyite
     kind: evolution
   - from: pet_shuiyite
+    to: pet_yite
+    kind: branch
+  - from: pet_yite
+    to: pet_huoyite
+    kind: evolution
+  - from: pet_huoyite
     to: pet_yite
     kind: branch
   - from: pet_kangkang
