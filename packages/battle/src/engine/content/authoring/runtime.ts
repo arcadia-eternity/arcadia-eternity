@@ -211,10 +211,23 @@ function read(ctx: Frame, input: unknown): unknown {
   }
   return input
 }
-function attribute(input: unknown, key: string): unknown {
+function stageStrategy(strategy: unknown): IgnoreStageStrategy {
+  if (!Object.values(IgnoreStageStrategy).includes(strategy as IgnoreStageStrategy))
+    throw new Error('Invalid stage strategy')
+  return strategy as IgnoreStageStrategy
+}
+function attributeStrategy(key: string, options?: { ignoreStageStrategy: unknown }) {
+  if (options === undefined) return IgnoreStageStrategy.none
+  if (!Object.hasOwn(StatTypeWithoutHp, key)) throw new Error(`Attribute has no stat stages: ${key}`)
+  return stageStrategy(options.ignoreStageStrategy)
+}
+function attribute(input: unknown, key: string, strategy: IgnoreStageStrategy): unknown {
   if (input === undefined) return undefined
   if (input instanceof MarkInstanceImpl) return input.isActive && key === 'stack' ? input.getStack$().value : undefined
-  if (input instanceof Pet) return input.attributeSystem.getAttribute$(key).value
+  if (input instanceof Pet) {
+    if (strategy === IgnoreStageStrategy.none) return input.attributeSystem.getAttribute$(key).value
+    return input.attributeSystem.getStat(key as StatTypeWithoutHp, strategy)
+  }
   throw new Error('Attribute input must be a domain entity')
 }
 function value<T, P extends C.Presence = 'required'>(reader: Reader): C.Value<T, P> {
@@ -224,7 +237,10 @@ function value<T, P extends C.Presence = 'required'>(reader: Reader): C.Value<T,
         const input = reader(ctx)
         return input === undefined ? undefined : project(input)
       }),
-    attribute: (key: string) => value(ctx => attribute(reader(ctx), key)),
+    attribute: (key: string, options?: { ignoreStageStrategy: unknown }) => {
+      const strategy = attributeStrategy(key, options)
+      return value(ctx => attribute(reader(ctx), key, strategy))
+    },
     capture: ({ key }: { key: string }) => rootPlan(reader, key, true),
     follow: ({ key }: { key: string }) => rootPlan(reader, key, false),
   }
@@ -257,14 +273,15 @@ function binding(reader: BoundReader): C.BindingValue<unknown, C.Presence> {
         const input = memo(ctx, evaluation)
         return { ...input, value: input.value === undefined ? undefined : project(input.value) }
       }),
-    attribute: (key: string) => {
+    attribute: (key: string, readOptions?: { ignoreStageStrategy: unknown }) => {
+      const strategy = attributeStrategy(key, readOptions)
       const step = (input: { key: string; scope?: 'binding' | 'input' }, capture: boolean) => {
         const options = { ...input }
         return binding((ctx, evaluation) => {
           evaluation.node(options.key, 'attribute')
           const get = () => {
             const input = memo(ctx, evaluation)
-            const readAttribute = () => attribute(input.value, key)
+            const readAttribute = () => attribute(input.value, key, strategy)
             return {
               ...input,
               value:
@@ -1189,11 +1206,7 @@ const operatorFactories: OperatorFactories = {
   setIgnoreStageStrategy: input =>
     skillContextInput(
       input,
-      (_ctx, strategy) => {
-        if (!Object.values(IgnoreStageStrategy).includes(strategy as IgnoreStageStrategy))
-          throw new Error('Invalid stage strategy')
-        return strategy as IgnoreStageStrategy
-      },
+      (_ctx, strategy) => stageStrategy(strategy),
       (event, strategy) => event.setIgnoreStageStrategy(strategy),
     ),
   cancelDamage: () => (ctx, selected) => {

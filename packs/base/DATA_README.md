@@ -39,6 +39,12 @@ effect_burn_damage #烧伤-造成伤害
 effect_fenlitupo_addyishang #奋力突破-添加易伤印记
 ```
 
+## 技能效果中的能力值
+
+按物攻、物防、特攻、特防或速度换算附伤、回复量、威力、连击次数，或判断固定数值门槛时，使用 `ownerPetValues.statWithoutStages('atk')` 或 `targets.ownerPet.first().attribute('atk', { ignoreStageStrategy: 'all' })`。该读法保留印记直接提供的点数和百分比修正，忽略强化与弱化。例如物攻 550、强攻加 35 点时，超过 500 的附伤为 85 点，物攻等级变化不会改变这部分伤害。
+
+比较双方当前能力或选择当前最高能力时使用 `pet.stat` 或不带选项的 `.attribute('atk')`。只忽略强化或弱化时可分别指定 `positive` 或 `negative`。读取选项只影响这一次取值，技能本身的攻防结算由技能的无视等级策略决定。
+
 ## 效果复用 TODO
 
 - [ ] 为只差数值的官方效果提供可复用实现。保留两种写法：技能和印记可用 `effect:` 直接引用稳定 ID，也可用 `behaviors:` 挂载包导出的实现，按需传参。

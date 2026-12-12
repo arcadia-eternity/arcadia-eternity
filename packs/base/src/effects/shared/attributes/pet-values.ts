@@ -1,5 +1,7 @@
 import { targets, type Pet, type Selector } from '@arcadia-eternity/battle/authoring'
 
+type CombatStat = 'atk' | 'def' | 'spa' | 'spd' | 'spe'
+
 function petValues(target: Selector<Pet>) {
   const maxHp = target.select(pet => pet.stat.maxHp).first()
   return {
@@ -7,7 +9,8 @@ function petValues(target: Selector<Pet>) {
     maxHp,
     maxHpDividedBy: (divisor: number) => maxHp.map(hp => Math.floor(hp / divisor)),
     maxHpTimes: (ratio: number) => maxHp.map(hp => Math.floor(hp * ratio)),
-    stat: (stat: 'atk' | 'def' | 'spa' | 'spd' | 'spe') => target.select(pet => pet.stat[stat]).first(),
+    stat: (stat: CombatStat) => target.first().attribute(stat),
+    statWithoutStages: (stat: CombatStat) => target.first().attribute(stat, { ignoreStageStrategy: 'all' }),
     level: target.select(pet => pet.level).first(),
     height: target.select(pet => pet.height).first(),
     weight: target.select(pet => pet.weight).first(),

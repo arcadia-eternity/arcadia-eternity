@@ -93,7 +93,9 @@ export function buildSkillHealthAndRage() {
       triggers: [EffectTrigger.OnHit, EffectTrigger.OnMiss],
       priority: 0,
       when: conditions.selfUsesSkill,
-      apply: actions.sequence(targets.ownerPet.apply(ops.heal(ownerPetValues.stat('def').map(n => Math.floor(n / 4))))),
+      apply: targets.ownerPet.apply(
+        ops.heal(ownerPetValues.statWithoutStages('def').map(amount => Math.floor(amount / 4))),
+      ),
     },
     effect_skill_heal_self_eighth: onSkillHit(
       actions.sequence(targets.ownerPet.apply(ops.heal(ownerPetValues.maxHpDividedBy(8)))),

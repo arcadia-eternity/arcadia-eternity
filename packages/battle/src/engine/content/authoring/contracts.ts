@@ -47,12 +47,18 @@ declare const referenceType: unique symbol
 
 type PetAttributes = { [K in keyof Pet['stat'] as `${K}`]: Pet['stat'][K] }
 type Attributes<T> = T extends Pet ? PetAttributes : T extends MarkInstance ? { stack: number } : Record<never, never>
+type AttributeReadOptions<K> = K extends 'atk' | 'def' | 'spa' | 'spd' | 'spe'
+  ? { readonly ignoreStageStrategy: StageStrategy }
+  : never
 
 /** Reusable single-value query. A map skips an absent input; it never supplies an invented zero. */
 export interface Value<T, P extends Presence = 'required'> {
   readonly [valueType]: { readonly value: T; readonly presence: P }
   readonly map: <U>(project: (value: T) => U) => Value<U, P>
-  readonly attribute: <K extends keyof Attributes<T>>(key: K) => Value<Attributes<T>[K], P>
+  readonly attribute: <K extends keyof Attributes<T>>(
+    key: K,
+    options?: AttributeReadOptions<K>,
+  ) => Value<Attributes<T>[K], P>
   readonly capture: (options: { key: string; scope: 'binding' }) => BindingValue<T, P>
   readonly follow: (options: { key: string }) => BindingValue<T, P>
 }
@@ -65,7 +71,10 @@ export interface BindingValue<T, P extends Presence = 'required'> {
     this: T extends Scalar ? BindingValue<T, P> : never,
     project: (value: T) => U,
   ) => BindingValue<U, P>
-  readonly attribute: <K extends keyof Attributes<T>>(key: K) => BindingStep<Attributes<T>[K], P>
+  readonly attribute: <K extends keyof Attributes<T>>(
+    key: K,
+    options?: AttributeReadOptions<K>,
+  ) => BindingStep<Attributes<T>[K], P>
 }
 
 /** A new step must choose its temporal policy before an operator can consume it. */

@@ -10,6 +10,7 @@ import {
   targets,
 } from '@arcadia-eternity/battle/authoring'
 import { effectGroup, type EffectLoadingContext } from '@arcadia-eternity/battle/effect-loading'
+import { ownerPetValues } from '../../shared/attributes/pet-values'
 import { changeDamagePercent } from '../../shared/damage/damage-actions'
 import { nonEffectStrikeDamage, physicalDamage, skillDamageBonus } from '../../shared/damage/damage-conditions'
 import { reflectedHalfHpLoss } from '../../shared/damage/damage-result'
@@ -46,7 +47,7 @@ export class QiudingEffects {
     const sandSeverity = requireMark(marks, SAND_SEVERITY)
     const bleed = requireMark(marks, BLEED)
 
-    const defValue = targets.ownerPet.first().attribute('def')
+    const defValue = ownerPetValues.statWithoutStages('def')
 
     const spikeShellActive = activeOwnerMarks(SPIKE_SHELL)
     const barbShellActive = activeOwnerMarks(BARB_SHELL)

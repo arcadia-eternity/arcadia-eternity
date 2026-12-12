@@ -177,6 +177,47 @@ it('accepts fractional modifier percentages and measurements at the public SDK e
   expect(f.owner.stat.weight).toBe(1.25)
 })
 
+it('follows non-stage attribute changes while excluding stages from the selected input', () => {
+  const subject = fixture()
+  const speed = subject.owner.stat.spe
+  subject.owner.attributeSystem.updateBaseValue('def', 200)
+  const contribution = compileEffect(
+    defineEffect({
+      id: 'follow-unstaged-defense',
+      triggers: [EffectTrigger.OnMarkCreated],
+      apply: targets.ownerPet.apply(
+        publicOps.bindAttribute({
+          key: 'defense-speed',
+          attribute: 'spe',
+          operation: 'delta',
+          value: targets.ownerPet
+            .first()
+            .follow({ key: 'owner' })
+            .attribute('def', { ignoreStageStrategy: 'all' })
+            .follow({ key: 'defense' })
+            .map(attributeModifierPoints),
+          lifetime: 'sourceMark',
+          missing: 'detach',
+        }),
+      ),
+    }),
+  )
+  subject.add('defense-speed', [contribution])
+  expect(subject.owner.stat.spe).toBe(speed + 200)
+  const shift = compileEffect(
+    defineEffect({
+      id: 'shift-defense',
+      triggers: [EffectTrigger.BeforeHit],
+      apply: targets.ownerPet.apply(publicOps.changeStatStage('def', 2)),
+    }),
+  )
+  applyEffect(shift, new EffectContext(subject.use, EffectTrigger.BeforeHit, subject.skill, shift))
+  expect(subject.owner.stat.def).toBe(400)
+  expect(subject.owner.stat.spe).toBe(speed + 200)
+  subject.owner.attributeSystem.updateBaseValue('def', 250)
+  expect(subject.owner.stat.spe).toBe(speed + 250)
+})
+
 it('reads a stat-stage stack as the reactive magnitude of its signed level', () => {
   const f = fixture()
   const speed = f.owner.stat.spe

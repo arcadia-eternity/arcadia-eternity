@@ -9,6 +9,7 @@ import {
   targets,
 } from '@arcadia-eternity/battle/authoring'
 import { effectGroup, type EffectLoadingContext } from '@arcadia-eternity/battle/effect-loading'
+import { ownerPetValues } from '../../shared/attributes/pet-values'
 import { skillDamageBonus } from '../../shared/damage/damage-conditions'
 import { activeOwnerMarks, requireMark } from '../../shared/marks/mark-queries'
 import { addSkillPower } from '../../shared/skills/power'
@@ -95,10 +96,7 @@ export class StarSpotEffects {
         spotsAtLeast(6),
       ),
       effect_skill_add_quarter_owner_defense_damage_at_7_xingban: skillDamageBonus(
-        owner
-          .first()
-          .attribute('def')
-          .map(def => Math.floor(def / 4)),
+        ownerPetValues.statWithoutStages('def').map(def => Math.floor(def / 4)),
         spotsAtLeast(7),
       ),
       effect_skill_reduce_target_spa_1_stage_if_owner_has_xingban: beforeSkillHit(

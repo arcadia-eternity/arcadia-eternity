@@ -5,7 +5,15 @@ import type { SignedStageWrite, StoredStageLevel } from './numericDomain'
 import type { Integer } from 'type-fest'
 import { rememberModifierCleanup, describeCleanup, deactivateCleanup, noopCleanup } from './snapshotBindings'
 // attribute-system.ts
-import { Signal, ReactiveValue, derived, isReactiveValue, describeValue, isStrictValueRead } from './reactiveValue'
+import {
+  Signal,
+  ReactiveValue,
+  derived,
+  isReactiveValue,
+  describeValue,
+  isStrictValueRead,
+  checkValueRead,
+} from './reactiveValue'
 import { nanoid } from 'nanoid'
 import type {
   StatOnBattle,
@@ -14,8 +22,8 @@ import type {
   AttributeModifierInfo,
   ModifierInfo,
 } from '@arcadia-eternity/const'
-import { floorBattleInteger, floorNonnegativeBattleInteger } from '@arcadia-eternity/const'
-import type { MarkInstance } from './mark'
+import { floorBattleInteger, floorNonnegativeBattleInteger, IgnoreStageStrategy } from '@arcadia-eternity/const'
+import { type MarkInstance, StatLevelMarkInstanceImpl } from './mark'
 import type { SkillInstance } from './skill'
 import { ConfigSystem, type PhaseTypeSpec } from './config'
 import { createChildLogger } from './logger'
@@ -30,6 +38,7 @@ export function ref<T>(initialValue: T): Signal<T> {
 
 type AttributeKey = string
 type AttributeValue = number | boolean | string
+type ModifierFilter = (modifier: Modifier) => boolean
 type ModifierOperation = NumericModifierOperation | 'clamp'
 const integerAttributeKeys = [
   'atk',
@@ -664,12 +673,7 @@ export class AttributeSystem<T extends AttributeData> {
 
     // 创建计算流 - 添加优先级排序和phase-aware过滤以及循环依赖检测
     // Include phase change notifications to trigger recalculation
-    const computed$ = derived(() => {
-      void AttributeSystem.phaseVersion.value
-      const base = this.baseAttributes.get(key)!.value
-      const modifiers = this.modifiers.get(key)!.value
-      return this.calculateAttributeValueSafely(key, base, modifiers)
-    })
+    const computed$ = derived(() => this.calculateAttributeValueSafely(key))
 
     describeValue(computed$, { type: 'attribute', target: this, key })
     this.subscriptions.set(key, computed$)
@@ -705,11 +709,7 @@ export class AttributeSystem<T extends AttributeData> {
   /**
    * Safely calculate attribute value with circular dependency protection
    */
-  private calculateAttributeValueSafely(
-    key: keyof T,
-    base: number | boolean | string,
-    modifiers: Modifier[],
-  ): number | boolean | string {
+  private calculateAttributeValueSafely(key: keyof T, include?: ModifierFilter): AttributeValue {
     // Check for circular dependency
     if (this.wouldCreateCircularDependency(key)) {
       if (isStrictValueRead()) throw new Error(`Circular attribute dependency: ${String(key)}`)
@@ -735,10 +735,13 @@ export class AttributeSystem<T extends AttributeData> {
     }
 
     try {
-      const result = this.evaluateModifiers(String(key), base, modifiers)
+      void AttributeSystem.phaseVersion.value
+      const base = this.baseAttributes.get(key)!.value
+      const modifiers = this.modifiers.get(key)!.value
+      const result = this.evaluateModifiers(String(key), base, modifiers, include)
 
       // Update fallback value with successful calculation
-      this.fallbackValues.set(key, result)
+      if (!include) this.fallbackValues.set(key, result)
 
       return result
     } catch (error) {
@@ -759,7 +762,12 @@ export class AttributeSystem<T extends AttributeData> {
     }
   }
 
-  private evaluateModifiers(key: string, base: AttributeValue, modifiers: Modifier[]): AttributeValue {
+  private evaluateModifiers(
+    key: string,
+    base: AttributeValue,
+    modifiers: Modifier[],
+    include?: ModifierFilter,
+  ): AttributeValue {
     let result = resolveAttributeValue(key, base, this.numericPolicy)
     for (const modifier of modifiers) {
       if (!isReactiveValue(modifier.value))
@@ -770,6 +778,7 @@ export class AttributeSystem<T extends AttributeData> {
     applicable.sort((a, b) => b.priority - a.priority)
 
     for (const modifier of applicable) {
+      if (include && !include(modifier)) continue
       try {
         result = resolveAttributeValue(key, modifier.apply(result, key, this.numericPolicy), this.numericPolicy, true)
       } catch (error) {
@@ -799,7 +808,7 @@ export class AttributeSystem<T extends AttributeData> {
   }
 
   // 获取当前属性值（同步）
-  getCurrentValue(key: AttributeKey): number | boolean | string {
+  getCurrentValue(key: AttributeKey, include?: ModifierFilter): number | boolean | string {
     if (this.isDestroyed) {
       this.logger.warn(`Attempting to access destroyed AttributeSystem ${this.objectId}`)
       return this.getFallbackValue(key)
@@ -815,6 +824,10 @@ export class AttributeSystem<T extends AttributeData> {
     const subject = this.subscriptions.get(key)
     if (subject) {
       try {
+        if (include) {
+          checkValueRead(subject)
+          return this.calculateAttributeValueSafely(key, include)
+        }
         return subject.value
       } catch (error) {
         if (
@@ -1408,10 +1421,10 @@ export class AttributeSystem<T extends AttributeData> {
   }
 
   // 获取所有属性的当前值
-  getAllCurrentValues(): Partial<T> {
+  getAllCurrentValues(include?: ModifierFilter): Partial<T> {
     const result: Partial<T> = {}
     for (const key of this.baseAttributes.keys()) {
-      result[key] = this.getCurrentValue(key as string) as T[keyof T]
+      result[key] = this.getCurrentValue(key as string, include) as T[keyof T]
     }
     return result
   }
@@ -1514,6 +1527,16 @@ export interface SkillAttributes extends AttributeData {
   appeared: boolean
 }
 
+function stageFilter(strategy: IgnoreStageStrategy): ModifierFilter | undefined {
+  if (strategy === IgnoreStageStrategy.none) return undefined
+  return ({ source, value }) => {
+    if (!(source instanceof StatLevelMarkInstanceImpl) || value !== source.stageMultiplier$) return true
+    if (strategy === IgnoreStageStrategy.positive) return source.level <= 0
+    if (strategy === IgnoreStageStrategy.negative) return source.level >= 0
+    return false
+  }
+}
+
 // Pet-specific AttributeSystem with strongly typed interface
 export class PetAttributeSystem extends AttributeSystem<PetAttributeSet> {
   constructor(petId?: string, battleId?: string) {
@@ -1535,13 +1558,13 @@ export class PetAttributeSystem extends AttributeSystem<PetAttributeSet> {
   }
 
   // Get effective stats with stage strategy support
-  getEffectiveStats(): PetAttributeSet {
-    return this.getAllCurrentValues() as PetAttributeSet
+  getEffectiveStats(strategy = IgnoreStageStrategy.none): PetAttributeSet {
+    return this.getAllCurrentValues(stageFilter(strategy)) as PetAttributeSet
   }
 
   // Get specific stat value
-  getStat(statType: StatTypeOnBattle): number {
-    return this.getCurrentValue(statType) as number
+  getStat(statType: StatTypeOnBattle, strategy = IgnoreStageStrategy.none): number {
+    return this.getCurrentValue(statType, stageFilter(strategy)) as number
   }
 
   // Update current HP

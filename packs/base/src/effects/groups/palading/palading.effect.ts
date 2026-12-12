@@ -92,7 +92,7 @@ export class PaladingEffects {
         triggers: [EffectTrigger.OnBeforeCalculateDamage],
         priority: 0,
         when: conditions.all(conditions.selfUsesSkill, hasOwnerMark(SHENSHENG)),
-        apply: changeDamageAmount(targets.ownerPet.select(pet => Math.floor(pet.stat.spa * 0.15)).first()),
+        apply: changeDamageAmount(ownerPetValues.statWithoutStages('spa').map(amount => Math.floor(amount * 0.15))),
       },
       /** 庇护之火: grant the 5-turn 格挡 state. */
       effect_skill_add_mark_self_bihu: markOnHit(targets.ownerPet, bihu),
@@ -118,7 +118,7 @@ export class PaladingEffects {
         triggers: [EffectTrigger.OnBeforeCalculateDamage],
         priority: 0,
         when: conditions.all(conditions.selfUsesSkill, hasOwnerMark(SHENSHENG)),
-        apply: changeDamageAmount(targets.ownerPet.select(pet => Math.floor(pet.stat.atk * 0.15)).first()),
+        apply: changeDamageAmount(ownerPetValues.statWithoutStages('atk').map(amount => Math.floor(amount * 0.15))),
       },
       /** 拯救之火: heal the opponent for 100 and remove 35 rage from them. */
       effect_skill_heal_opponent_100_and_reduce_opponent_rage_35: onSkillHit(
