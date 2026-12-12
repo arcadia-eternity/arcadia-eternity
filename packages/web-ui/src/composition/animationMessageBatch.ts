@@ -1,4 +1,10 @@
-import { BattleMessageType, type BattleMessage, type SkillUseMessage } from '@arcadia-eternity/const'
+import {
+  BattleMessageType,
+  DamageType,
+  type BattleMessage,
+  type petId,
+  type SkillUseMessage,
+} from '@arcadia-eternity/const'
 import { map, startWith, takeWhile, toArray, type Observable } from 'rxjs'
 
 export function collectSkillMessages(stream: Observable<BattleMessage>, start: SkillUseMessage) {
@@ -25,6 +31,65 @@ export function collectSkillMessages(stream: Observable<BattleMessage>, start: S
       return { messages, missedEntirely }
     }),
   )
+}
+
+export function planSkillReactions(messages: readonly BattleMessage[], missedEntirely: boolean) {
+  const reactions = new Map<petId, BattleMessage>()
+  for (const message of messages) {
+    if (message.type === BattleMessageType.SkillMiss) {
+      if (missedEntirely && !reactions.has(message.data.target)) reactions.set(message.data.target, message)
+      continue
+    }
+    if (message.type !== BattleMessageType.Damage && message.type !== BattleMessageType.DamageFail) continue
+    if (message.type === BattleMessageType.DamageFail && message.data.reason === 'target-defeated') continue
+    const { target } = message.data
+    const previous = reactions.get(target)
+    if (previous) {
+      if (message.type !== BattleMessageType.Damage || message.data.damage === 0) continue
+      if (previous.type === BattleMessageType.Damage && previous.data.damage > 0) {
+        if (previous.data.damageType !== DamageType.Effect || message.data.damageType === DamageType.Effect) continue
+      }
+    }
+    reactions.set(target, message)
+  }
+  return new Set(reactions.values())
+}
+
+export type StrikeCue = { offsetMs: number; holdMs: number; finisher: boolean }
+
+export function planSkillStrikes(messages: readonly BattleMessage[], skill: SkillUseMessage['data']['skill']) {
+  const strikes = messages.filter(message => {
+    switch (message.type) {
+      case BattleMessageType.SkillMiss:
+        return message.data.skill === skill
+      case BattleMessageType.Damage:
+        return message.data.source === skill && message.data.damageType !== DamageType.Effect
+      case BattleMessageType.DamageFail:
+        return message.data.source === skill && message.data.reason !== 'target-defeated'
+      default:
+        return false
+    }
+  })
+  const cues = new Map<BattleMessage, StrikeCue>()
+  if (strikes.length < 2) return cues
+
+  let finisher: StrikeCue | undefined
+  let elapsed = 0
+  for (const message of strikes) {
+    const hit = message.type === BattleMessageType.Damage && message.data.damage > 0
+    const holdMs = hit && message.data.isCrit ? 50 : 0
+    const cue = { offsetMs: elapsed, holdMs, finisher: false }
+    if (hit) finisher = cue
+    cues.set(message, cue)
+    elapsed += 100 + holdMs
+  }
+  if (finisher) finisher.finisher = true
+  const scale = Math.min(1, 800 / (elapsed - 100))
+  for (const cue of cues.values()) {
+    cue.offsetMs *= scale
+    cue.holdMs *= scale
+  }
+  return cues
 }
 
 /** A snapshot may cover only the prefix of a skill group, not its later damage. */

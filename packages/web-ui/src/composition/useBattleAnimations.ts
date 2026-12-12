@@ -5,6 +5,7 @@ import i18next from 'i18next'
 import { Category, type petId } from '@arcadia-eternity/const'
 import type { useBattleStore } from '@/stores/battle'
 import type { AnimationGsapManager } from './animationGsapManager'
+import type { StrikeCue } from './animationMessageBatch'
 import DamageDisplay from '@/components/battle/DamageDisplay.vue'
 import HealDisplay from '@/components/battle/HealDisplay.vue'
 
@@ -31,6 +32,8 @@ export function useBattleAnimations(
   const hosts = new Map<HTMLElement, { side: Side; kind: string }>()
   const tweens = new Set<gsap.core.Tween | gsap.core.Timeline>()
   const hostTweens = new Map<HTMLElement, gsap.core.Timeline>()
+  const recoils = new Map<HTMLElement, { tween: gsap.core.Timeline; finished: Promise<void> }>()
+  let cameraShake: gsap.core.Timeline | undefined
   let backgroundAspectRatio = 1200 / 660
   const backgroundPosition = { offset: 0 }
   let backgroundTween: gsap.core.Timeline | undefined
@@ -82,15 +85,17 @@ export function useBattleAnimations(
     if (!host) return
     const isDamage = kind === 'damage'
     const point = anchor(side, isDamage)
-    const count = [...hosts.values()].filter(v => v.side === side && v.kind === kind).length
+    const occupied = [...hosts].filter(([, value]) => value.side === side && value.kind === kind)
+    const lane = [0, 1, 2].find(index => !occupied.some(([item]) => item.dataset.lane === String(index))) ?? 0
+    host.dataset.lane = String(lane)
     render(
       h(
         'div',
         {
           style: {
             position: 'absolute',
-            left: `${point.x + (count - 1) * 48}px`,
-            top: `${point.y - (count - 1) * 30}px`,
+            left: `${point.x + lane * 48}px`,
+            top: `${point.y - lane * 30}px`,
             pointerEvents: 'none',
             width: 'max-content',
             zIndex: '1002',
@@ -170,20 +175,47 @@ export function useBattleAnimations(
       { scale: 1.4, opacity: 0, duration: 0.3, ease: 'power2.out' },
     )
   }
-  function shakeCamera(side: Side, intensity = 3) {
+  function waitForStrike(delayMs: number) {
+    return new Promise<void>(resolve => {
+      timeline(undefined, resolve).to({}, { duration: delayMs / 1000 })
+    })
+  }
+  function playStrikeRecoil(target: HTMLElement, side: Side, cue: StrikeCue) {
+    if (mode.value !== 'standard') return
+    recoils.get(target)?.tween.kill()
+    const distance = (side === 'left' ? -1 : 1) * ((cue.finisher ? 26 : 7) + (cue.holdMs ? 9 : 0))
+    let finish!: () => void
+    const finished = new Promise<void>(resolve => {
+      finish = resolve
+    })
+    const tween = timeline(undefined, () => {
+      recoils.delete(target)
+      gsap.set(target, { x: 0 })
+      finish()
+    })
+    recoils.set(target, { tween, finished })
+    tween.to(target, { x: distance, duration: 0.025, ease: 'power2.out' })
+    if (cue.holdMs) tween.to({}, { duration: cue.holdMs / 1000 })
+    tween.to(target, { x: 0, duration: cue.finisher ? 0.16 : 0.065, ease: 'power2.out' })
+  }
+  function waitForRecoil() {
+    return Promise.all([...recoils.values()].map(recoil => recoil.finished))
+  }
+  function shakeCamera(side: Side, intensity = 3, quick = false) {
     const root = (cameraRef?.value ?? battleViewRef.value) as (HTMLElement & { _climaxShakeAnimation?: unknown }) | null
     if (mode.value !== 'standard' || !root || root._climaxShakeAnimation) return
     const amplitude = intensity * (cameraRef ? battleViewScale.value : 1)
-    timeline()
+    cameraShake?.kill()
+    cameraShake = timeline()
       .to(root, {
         x: side === 'left' ? -amplitude : amplitude,
         y: amplitude * 0.5,
-        duration: 0.04,
-        repeat: 5,
+        duration: quick ? 0.025 : 0.04,
+        repeat: quick ? 1 : 5,
         yoyo: true,
         overwrite: 'auto',
       })
-      .to(root, { x: 0, y: 0, duration: 0.08 })
+      .to(root, { x: 0, y: 0, duration: quick ? 0.035 : 0.08 })
   }
   function updateBackgroundAspectRatio(width: number, height: number) {
     if (width > 0 && height > 0) backgroundAspectRatio = width / height
@@ -225,16 +257,21 @@ export function useBattleAnimations(
     value: number,
     effectiveness: 'up' | 'normal' | 'down' = 'normal',
     crit = false,
-    _skillId?: string,
+    impact: 'normal' | 'none' | 'strike' | 'finisher' = 'normal',
   ) {
-    const player = side === 'left' ? currentPlayer.value : opponentPlayer.value
-    const pet = player?.activePet ? store.getPetById(player.activePet) : null
-    const heavyHit = crit || !!(pet && value / pet.maxHp > 0.25)
-    shakeCamera(side, heavyHit ? 20 + Math.random() * 30 : 3)
-    if (mode.value === 'standard' && heavyHit) {
-      flashAndShake(side)
-      const hpRatio = pet && pet.maxHp > 0 ? value / pet.maxHp : 0
-      moveBackgroundFocus(side, Math.min(1.5, (crit ? 1.2 : 0.8) * Math.min(hpRatio * 2, 1)))
+    if (impact === 'strike' || impact === 'finisher') {
+      shakeCamera(side, (impact === 'finisher' ? 7 : 2) + (crit ? 7 : 0), true)
+      if (crit) flashAndShake(side)
+    } else if (impact === 'normal') {
+      const player = side === 'left' ? currentPlayer.value : opponentPlayer.value
+      const pet = player?.activePet ? store.getPetById(player.activePet) : null
+      const heavyHit = crit || !!(pet && value / pet.maxHp > 0.25)
+      shakeCamera(side, heavyHit ? 20 + Math.random() * 30 : 3)
+      if (mode.value === 'standard' && heavyHit) {
+        flashAndShake(side)
+        const hpRatio = pet && pet.maxHp > 0 ? value / pet.maxHp : 0
+        moveBackgroundFocus(side, Math.min(1.5, (crit ? 1.2 : 0.8) * Math.min(hpRatio * 2, 1)))
+      }
     }
     float(
       side,
@@ -359,6 +396,7 @@ export function useBattleAnimations(
   function reset() {
     for (const tween of [...tweens]) tween.kill()
     tweens.clear()
+    cameraShake = undefined
     for (const host of [...hosts.keys()]) remove(host)
     const camera = cameraRef?.value ?? battleViewRef.value
     if (camera) gsap.set(camera, { x: 0, y: 0 })
@@ -373,6 +411,9 @@ export function useBattleAnimations(
     showHealMessage,
     showUseSkillMessage,
     playImageSkill,
+    waitForStrike,
+    playStrikeRecoil,
+    waitForRecoil,
     flashAndShake,
     moveBackgroundFocus,
     updateBackgroundAspectRatio,

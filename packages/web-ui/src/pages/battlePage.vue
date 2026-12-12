@@ -24,7 +24,13 @@ import { useMusic } from '@/composition/music'
 import { useSound } from '@/composition/sound'
 import { useBattleAnimations } from '@/composition/useBattleAnimations'
 import { waitForAnimationOperation } from '@/composition/animationTask'
-import { collectSkillMessages, planAnimationMessages } from '@/composition/animationMessageBatch'
+import {
+  collectSkillMessages,
+  planAnimationMessages,
+  planSkillReactions,
+  planSkillStrikes,
+  type StrikeCue,
+} from '@/composition/animationMessageBatch'
 import { AnimationController, type AnimationTask } from '@/composition/animationController'
 import { activeMediaCatalog, mediaEnvironment, peekMediaBytes, readMediaBytes, warmMedia } from '@/services/mediaLoader'
 import { battleScene, createMediaPreloader, resetBattleScene } from '@/services/environmentMedia'
@@ -388,7 +394,7 @@ const opponentPlayer = computed(() => store.opponent)
 const globalMarks = computed(() => store.battleState?.marks ?? [])
 const currentTurn = computed(() => store.battleState?.currentTurn ?? 0)
 
-const activeSkill = ref<{ id: string; side: 'left' | 'right'; nextPresentation?: SpriteAsset } | null>(null)
+const activeSkill = ref<{ side: 'left' | 'right'; nextPresentation?: SpriteAsset } | null>(null)
 
 const backgroundChoice = Math.random()
 const backgroundSource = computed(() => {
@@ -413,6 +419,9 @@ const {
   showHealMessage,
   showUseSkillMessage,
   playImageSkill,
+  waitForStrike,
+  playStrikeRecoil,
+  waitForRecoil,
   updateBackgroundAspectRatio,
   reset: resetBattleEffects,
   cleanup: cleanupBattleAnimations,
@@ -1498,11 +1507,11 @@ function cancelSpriteWaits() {
 async function useSkillAnimate(messages: BattleMessage[], missedEntirely: boolean): Promise<void> {
   const execution = runningExecution
   assertExecution(execution)
-  const useSkill = messages.filter(m => m.type === BattleMessageType.SkillUse)[0]
+  const useSkill = messages.find(m => m.type === BattleMessageType.SkillUse)
   if (!useSkill) return
 
   const side = getTargetSide(useSkill.data.user)
-  activeSkill.value = { id: useSkill.data.skill, side }
+  activeSkill.value = { side }
 
   // Initialize the caster's next player while its current attack is still on screen.
   for (const message of messages) {
@@ -1588,7 +1597,8 @@ async function useSkillAnimate(messages: BattleMessage[], missedEntirely: boolea
 
   try {
     // 如果是climax技能，触发特效并等待播放完成
-    if (category === Category.Climax && !useImageEffect) {
+    const playClimaxIntro = category === Category.Climax && !useImageEffect
+    if (playClimaxIntro) {
       // 显示climax特效
       climaxEffectSide.value = side
       showClimaxEffect.value = true
@@ -1618,6 +1628,7 @@ async function useSkillAnimate(messages: BattleMessage[], missedEntirely: boolea
           climaxEffectRef.value!.play()
         })
       }
+      assertExecution(execution)
       if (!missedEntirely) playSkillSound(baseSkillId, appearance?.sfx)
     }
     assertExecution(execution)
@@ -1650,9 +1661,11 @@ async function useSkillAnimate(messages: BattleMessage[], missedEntirely: boolea
 
     await hitPromise
     assertExecution(execution)
-    if ((category !== Category.Climax || useImageEffect) && !missedEntirely)
-      playSkillSound(baseSkillId, appearance?.sfx)
+    if (!playClimaxIntro && !missedEntirely) playSkillSound(baseSkillId, appearance?.sfx)
 
+    const reactions = planSkillReactions(messages, missedEntirely)
+    const strikes = planSkillStrikes(messages, useSkill.data.skill)
+    const startedAt = performance.now()
     for (const msg of messages) {
       const combatEventTypes: BattleMessageType[] = [
         BattleMessageType.SkillMiss,
@@ -1661,7 +1674,15 @@ async function useSkillAnimate(messages: BattleMessage[], missedEntirely: boolea
         BattleMessageType.Heal,
       ]
       if (combatEventTypes.includes(msg.type as BattleMessageType)) {
-        await handleCombatEventMessage(msg as CombatEventMessageWithTarget, true)
+        const cue = strikes.get(msg)
+        if (cue && effectiveMotion.value !== 'reduced') {
+          const delay = startedAt + cue.offsetMs - performance.now()
+          if (delay > 0) {
+            await waitForStrike(delay)
+            assertExecution(execution)
+          }
+        }
+        await handleCombatEventMessage(msg as CombatEventMessageWithTarget, reactions, cue)
       } else {
         await applyAnimationDelta(msg, execution)
         // Check if the delta contains a transform for the active pet
@@ -1674,7 +1695,7 @@ async function useSkillAnimate(messages: BattleMessage[], missedEntirely: boolea
       }
     }
 
-    await animateCompletePromise
+    await Promise.all([animateCompletePromise, waitForRecoil()])
     assertExecution(execution)
     const nextMovie = source?.nextMovieReady()
     if (nextMovie) {
@@ -1698,7 +1719,11 @@ async function useSkillAnimate(messages: BattleMessage[], missedEntirely: boolea
   }
 }
 
-async function handleCombatEventMessage(message: CombatEventMessageWithTarget, isFromSkillSequenceContext: boolean) {
+async function handleCombatEventMessage(
+  message: CombatEventMessageWithTarget,
+  skillReactions?: ReadonlySet<BattleMessage>,
+  cue?: StrikeCue,
+) {
   const execution = runningExecution
   assertExecution(execution)
   if (store.isApplied(message)) return
@@ -1711,64 +1736,48 @@ async function handleCombatEventMessage(message: CombatEventMessageWithTarget, i
     return
   }
 
+  const react = skillReactions?.has(message) ?? true
   switch (message.type) {
     case BattleMessageType.SkillMiss:
-      targetPetSprite.setState(ActionState.MISS)
+      if (react) targetPetSprite.setState(ActionState.MISS)
       showMissMessage(targetSide)
       break
     case BattleMessageType.Damage: {
       const damageData = message.data
       if (damageData.damage === 0) {
         if (damageData.currentHp <= 0) break
-        targetPetSprite.setState(ActionState.MISS)
+        if (react) targetPetSprite.setState(ActionState.MISS)
         showAbsorbMessage(targetSide)
       } else {
-        const targetPetInfo = store.getPetById(damageData.target)
-        if (!targetPetInfo) {
-          console.warn(`Target pet info not found for ID: ${damageData.target}`, message)
-          // 即使找不到宠物信息，也要显示伤害动画
-          targetPetSprite.setState(damageData.isCrit ? ActionState.UNDER_ULTRA : ActionState.UNDER_ATK)
-          showDamageMessage(
-            targetSide,
-            damageData.damage,
-            damageData.effectiveness > 1 ? 'up' : damageData.effectiveness < 1 ? 'down' : 'normal',
-            damageData.isCrit,
-            activeSkill.value?.id,
-          )
-          break
-        }
         const { currentHp, maxHp } = damageData
         const { availableState } = targetPetSprite
-        const isDead = currentHp <= 0
-        const isCriticalHealth = currentHp < maxHp * 0.25
-        const isFromSelf = damageData.source === targetPetId
-        const shouldSetPetAnimationState =
-          (!isFromSkillSequenceContext ||
-            (isFromSkillSequenceContext && (damageData as { damageType: string }).damageType !== DamageType.Effect)) &&
-          !isFromSelf
-
-        if (shouldSetPetAnimationState) {
-          if (isDead && availableState.includes(ActionState.DEAD)) {
+        if (damageData.source !== targetPetId && (!skillReactions || damageData.damageType !== DamageType.Effect)) {
+          if (currentHp <= 0 && availableState.includes(ActionState.DEAD)) {
             targetPetSprite.setState(ActionState.DEAD)
-          } else if (isCriticalHealth && availableState.includes(ActionState.ABOUT_TO_DIE)) {
+          } else if (
+            currentHp < maxHp * 0.25 &&
+            (react || currentHp + damageData.damage >= maxHp * 0.25) &&
+            availableState.includes(ActionState.ABOUT_TO_DIE)
+          ) {
             targetPetSprite.setState(ActionState.ABOUT_TO_DIE)
-          } else {
+          } else if (react) {
             targetPetSprite.setState(damageData.isCrit ? ActionState.UNDER_ULTRA : ActionState.UNDER_ATK)
           }
         }
+        if (cue) playStrikeRecoil(targetPetSprite.$el, targetSide, cue)
         showDamageMessage(
           targetSide,
           damageData.damage,
           damageData.effectiveness > 1 ? 'up' : damageData.effectiveness < 1 ? 'down' : 'normal',
           damageData.isCrit,
-          activeSkill.value?.id,
+          cue ? (cue.finisher ? 'finisher' : 'strike') : react ? 'normal' : 'none',
         )
       }
       break
     }
     case BattleMessageType.DamageFail:
       if (message.data.reason === 'target-defeated') break
-      targetPetSprite.setState(ActionState.MISS)
+      if (react) targetPetSprite.setState(ActionState.MISS)
       showAbsorbMessage(targetSide)
       break
     case BattleMessageType.Heal:
@@ -2213,7 +2222,7 @@ const setupMessageSubscription = async () => {
 
               if (combatEventTypes.includes(msg.type as BattleMessageType)) {
                 if (!shouldSkip) {
-                  await handleCombatEventMessage(msg as CombatEventMessageWithTarget, false)
+                  await handleCombatEventMessage(msg as CombatEventMessageWithTarget)
                 } else {
                   await applyAnimationDelta(msg, execution)
                 }
