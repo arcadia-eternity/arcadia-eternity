@@ -1,5 +1,26 @@
 # Changelog
 
+## [6.25.0](https://github.com/arcadia-eternity/arcadia-eternity/compare/arcadia-eternity-v6.24.0...arcadia-eternity-v6.25.0) (2026-12-12)
+
+
+### ✨ Features
+
+* **base:** complete the random battle roster and recommended builds ([d140c66](https://github.com/arcadia-eternity/arcadia-eternity/commit/d140c66b2ab7e037d65106409ae9e4e9ff15027c))
+* **battle:** ship an independent random battle environment and team build recommendations ([65635d0](https://github.com/arcadia-eternity/arcadia-eternity/commit/65635d0c5333ccd6d40134b0c3592c54a8c6fe09))
+* **web:** switch servers in place and clarify lobby, matchmaking and account status ([07ac478](https://github.com/arcadia-eternity/arcadia-eternity/commit/07ac478c7e8f91c476dce729137d40c4dc0fafcc))
+
+
+### 🐛 Bug Fixes
+
+* **battle:** ignore stat stages in effect formulas while preserving mark bonuses ([f8395a1](https://github.com/arcadia-eternity/arcadia-eternity/commit/f8395a1d9782195d535277f6899f24cb50bb383f))
+* **web:** dismiss touch previews and keep battle controls clear ([39b1775](https://github.com/arcadia-eternity/arcadia-eternity/commit/39b1775c12cf0b270b8a69ffa5f37e5fc2899d29))
+* **web:** recover player and management sessions across server restarts ([5de7c39](https://github.com/arcadia-eternity/arcadia-eternity/commit/5de7c399ce08175bc7ca48c1fe9c1ec80c56c29c))
+
+
+### 📚 Documentation
+
+* **content-dev:** clarify stat stage handling in the Seer 2 recreation skill ([bc01f17](https://github.com/arcadia-eternity/arcadia-eternity/commit/bc01f17019319c6acf75563f6451a19391a8fb38))
+
 ## [6.24.0](https://github.com/arcadia-eternity/arcadia-eternity/compare/arcadia-eternity-v6.23.0...arcadia-eternity-v6.24.0) (2026-12-12)
 
 
