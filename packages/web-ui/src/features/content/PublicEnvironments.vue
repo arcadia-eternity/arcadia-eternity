@@ -26,7 +26,7 @@ import { Refresh } from '@element-plus/icons-vue'
 import { ElButton, ElDialog, ElTag, ElSkeleton, ElAlert, ElEmpty, ElMessage } from 'element-plus'
 import { environmentPaths } from '@arcadia-eternity/protocol'
 import { useEnvironmentVersionCheck } from './useEnvironmentVersionCheck'
-import { getBackendOrigin } from '@/bootstrap/deployment'
+import { useAuthStore } from '@/stores/auth'
 import { listServerEnvironments, readServerEnvironmentContent } from '@/services/serverEnvironment'
 import type { ServerEnvironmentContent, ServerEnvironmentDescriptor } from '@arcadia-eternity/protocol'
 import {
@@ -296,7 +296,7 @@ watch(selected, async (environment, _, onCleanup) => {
       content.value = captured.material.content
       return
     }
-    const catalog = await readServerEnvironmentContent(getBackendOrigin(), environment.id, fetch, signal)
+    const catalog = await readServerEnvironmentContent(useAuthStore().serverUrl, environment.id, fetch, signal)
     if (!signal.aborted) content.value = catalog
   } catch {
     if (!signal.aborted) previewError.value = true
@@ -321,7 +321,7 @@ watch(entries, rows => emit('catalog', rows), { immediate: true })
 let controller: AbortController | undefined
 let versions: string | undefined
 useEnvironmentVersionCheck(
-  () => getBackendOrigin() + environmentPaths.versions,
+  () => useAuthStore().serverUrl + environmentPaths.versions,
   () => (props.bundled || loading.value ? undefined : (versions ?? (error.value ? '' : undefined))),
   async changed => {
     if (error.value || changed) await refresh(true)
@@ -354,7 +354,7 @@ async function refresh(background = false) {
         installedRevision: doc.editRevision ?? doc.environmentVersion,
       }))
     } else
-      result = (await listServerEnvironments(getBackendOrigin(), fetch, request.signal)).map(row => ({
+      result = (await listServerEnvironments(useAuthStore().serverUrl, fetch, request.signal)).map(row => ({
         ...row,
         installedRevision: undefined,
       }))

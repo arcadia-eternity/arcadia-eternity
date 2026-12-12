@@ -1,6 +1,8 @@
-# 配套网页与单服务器部署
+# 服务器自带网页与独立客户端
 
-浏览器的一个站点固定配对一个后端。认证、HTTP API、Socket.IO、环境目录和战报都使用同一份部署配置；浏览器不会读取历史选服存储或 `?server=` 参数。#222 的多服务器选择 UX 属于桌面客户端：手动输入的服务器（包括 localhost）在独立的联机窗口打开。本机托管只信任桌面主进程启动并报告的准确宿主地址。
+对战服务器自带的网页固定连接本服，忽略选服历史。独立发布的网页和桌面主窗口支持在当前窗口切换游玩服务器。客户端忽略 `?server=` 参数，只有用户选择的地址会在当前标签页或窗口刷新后恢复。
+
+切服前会检查目标服务器的可访问性和协议版本。切服会结束原服连接，离开房间或取消匹配，原服的账号凭据不会传给新服。本地档案和队伍保留。手动连接本机地址不会授予本机管理权限。
 
 ## 默认同源发行物
 
@@ -52,7 +54,7 @@ node dist/cli.js server --web-auto-connect false
 独立部署的网页由网页服务器提供 `/arcadia-client.json`。可在构建时设置 `VITE_AUTO_CONNECT=false`，或者发布时修改配置文件：
 
 ```json
-{ "schemaVersion": 1, "backendOrigin": "https://api.example.com", "autoConnect": false }
+{ "schemaVersion": 1, "backendOrigin": "https://api.example.com", "autoConnect": false, "allowServerSelection": true }
 ```
 
 `--headless` 后端不提供网页配置，因此分离部署须在网页托管端设置该默认值；仅修改 headless 进程的 `ARCADIA_WEB_AUTO_CONNECT` 不会改变独立网页。
@@ -66,7 +68,9 @@ VITE_BACKEND_ORIGIN=https://api.example.com pnpm --filter @arcadia-eternity/web-
 CORS_ORIGIN=https://play.example.com node dist/cli.js server --headless
 ```
 
-将 `packages/web-ui/dist` 部署到 `https://play.example.com`。网页产物的 `/arcadia-client.json` 是部署者配置的唯一联机来源；也可以在发布静态文件时替换这份 JSON。使用 `/` 表示同源，或写一个完整且没有路径、凭据、query、fragment 的 HTTP(S) origin。HTTPS 站点不能配对 HTTP 后端。配置缺失、版本错误或地址非法会显示启动错误；不会退回官方服或 localhost。旧的 `VITE_API_BASE_URL`、`VITE_WS_URL` 不再分别决定端点。
+将 `packages/web-ui/dist` 部署到 `https://play.example.com`。独立网页构建会在 `/arcadia-client.json` 中写入 `allowServerSelection: true`，`backendOrigin` 是初始和可切回的默认服务器。自行维护配置时，省略这一开关或设为 `false` 会固定连接默认服务器。服务端配套发行物和服务端动态配置均省略此开关。
+
+使用 `/` 表示同源，或写一个完整且没有路径、凭据、query、fragment 的 HTTP(S) origin。HTTPS 网页只能连接 HTTPS 后端。每个目标服务器都需要允许独立网页的来源。配置缺失、版本错误或地址非法会显示启动错误。
 
 `--headless`（或 `ARCADIA_HEADLESS=1`）保留纯 API/Socket.IO 模式，不要求网页。`--web-root /absolute/path` 或 `ARCADIA_WEB_ROOT` 可指定另一个兼容网页目录；不能与 `--headless` 同时使用。直接使用 `createSingleProcessApp()` 的嵌入式宿主仍默认 headless，只有传入 `webRoot` 才挂载网页。桌面本机宿主使用 IPC 授权的 loopback 模式，专属的 opaque origin 例外不能用于公共监听器。
 

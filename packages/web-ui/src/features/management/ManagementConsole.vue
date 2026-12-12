@@ -87,7 +87,7 @@ watch(compact, () => {
             ><ElButton text>环境</ElButton></RouterLink
           >
           <RouterLink to="/servers">
-            <ElButton text>服务器列表</ElButton>
+            <ElButton text>返回服务器页</ElButton>
           </RouterLink>
           <RouterLink to="/">
             <ElButton text>返回游戏</ElButton>

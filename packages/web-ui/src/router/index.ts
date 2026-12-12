@@ -95,7 +95,7 @@ const routes: RouteRecordRaw[] = [
     },
     component: LobbyView,
     meta: {
-      title: '好友大厅',
+      title: '对战大厅',
       requiresServer: true,
     },
   },

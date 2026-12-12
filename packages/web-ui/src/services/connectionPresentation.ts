@@ -1,4 +1,7 @@
-/** Connection location is independent of who operates the server. */
+export function isOfficialServer(origin: string) {
+  return origin === 'https://battle.yuuinih.com' || origin === 'https://test-battle.fly.dev'
+}
+
 export function connectionPresentation(input: {
   connected: boolean
   endpoint: string
@@ -15,5 +18,9 @@ export function connectionPresentation(input: {
         : 'remote'
   const location = kind === 'local' ? '本机服务器' : kind === 'website' ? '当前网页的服务器' : '远程服务器'
   const short = kind === 'local' ? '本机' : kind === 'website' ? '本站' : '远程'
-  return { label: `${short} · ${endpoint.host}`, detail: `已连接${location}：${endpoint.origin}`, kind }
+  return {
+    label: isOfficialServer(endpoint.origin) ? '官方服务器' : `${short} · ${endpoint.host}`,
+    detail: `已连接${location}：${endpoint.origin}`,
+    kind,
+  }
 }

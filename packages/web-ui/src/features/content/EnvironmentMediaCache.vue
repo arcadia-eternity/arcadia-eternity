@@ -1,7 +1,6 @@
 <script setup lang="ts">
 import { onBeforeUnmount, ref, watch } from 'vue'
 import { ElButton, ElMessageBox } from 'element-plus'
-import { getBackendOrigin } from '@/bootstrap/deployment'
 import { acquireLocalContent } from '@/services/localContent'
 import { listServerEnvironments, prepareServerEnvironment } from '@/services/serverEnvironment'
 import { clearMediaCache, mediaCacheUsage, mediaEnvironment } from '@/services/mediaLoader'
@@ -40,7 +39,7 @@ async function capture(signal: AbortSignal) {
       throw new Error('请先导入房间环境')
     return { content: room.personalEnvironment.content }
   }
-  let server = room ? useBattleClientStore().serverUrl : getBackendOrigin()
+  let server = useBattleClientStore().serverUrl
   if (hosted) {
     const snapshot = await window.arcadiaDesktop?.localServer?.({ action: 'status' })
     if (snapshot?.host.status !== 'running') throw new Error('本机服务器未启动')

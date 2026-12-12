@@ -111,7 +111,8 @@ for (const width of [1280, 390]) {
     await page.getByRole('button', { name: '在本机开服', exact: true }).click()
     await expect(page.getByRole('button', { name: '进入本机大厅', exact: true })).toBeVisible()
     await expect(page.getByText('http://192.168.1.23:8102', { exact: true })).toBeVisible()
-    await expect(page.getByText(`当前游玩：${hostUrl}`, { exact: true })).toBeVisible()
+    await expect(page.getByTestId('current-server-address')).toHaveText(hostUrl)
+    await expect(page.getByTestId('server-connection')).toContainText('已连接')
     expect(fileChoosers).toBe(0)
     expect(await page.evaluate(() => (window as unknown as { serverUxCalls: unknown[] }).serverUxCalls)).toEqual([
       { action: 'start', configuration: { name: '我的服务器', scope: 'lan', port: 8102 } },
@@ -127,7 +128,7 @@ for (const width of [1280, 390]) {
     if (width < 800) await menu.getByRole('menuitem', { name: '概览', exact: true }).click()
     await expect(page.getByRole('heading', { name: '朋友联机', exact: true })).toBeVisible()
     await page.screenshot({ path: testInfo.outputPath('management.png'), fullPage: true })
-    await page.getByRole('link', { name: '服务器列表', exact: true }).click()
+    await page.getByRole('link', { name: '返回服务器页', exact: true }).click()
     await page.getByRole('button', { name: '等待对局结束后停止', exact: true }).click()
     await expect(page.getByRole('button', { name: '使用已保存配置启动', exact: true })).toBeVisible()
   })
@@ -136,7 +137,8 @@ test('first launch settings are editable directly on the server page', async ({ 
   await page.goto('/servers')
   await page.getByLabel('服务器名称').fill('比赛服务器')
   await page.getByRole('button', { name: '启动服务器', exact: true }).click()
-  await expect(page.getByText(`当前游玩：${hostUrl}`, { exact: true })).toBeVisible()
+  await expect(page.getByTestId('current-server-address')).toHaveText(hostUrl)
+  await expect(page.getByTestId('server-connection')).toContainText('已连接')
   expect(await page.evaluate(() => (window as unknown as { serverUxCalls: unknown[] }).serverUxCalls)).toEqual([
     { action: 'start', configuration: { name: '比赛服务器', scope: 'lan', port: 8102 } },
   ])
@@ -150,11 +152,15 @@ test('joining and managing a remote server use separate explicit intents', async
   expect(await page.evaluate(() => (window as unknown as { serverUxCalls: unknown[] }).serverUxCalls)).toEqual([
     { url: 'https://friends.example.com', mode: 'management' },
   ])
-  await page.getByRole('button', { name: '用客户端连接', exact: true }).first().click()
   await page.getByRole('button', { name: '在浏览器中打开', exact: true }).first().click()
+  await page.getByLabel('服务器地址', { exact: true }).fill(hostUrl)
+  await page.getByRole('button', { name: '连接并切换', exact: true }).click()
+  await expect(page).toHaveURL(/\/lobby$/)
+  await expect(page.getByTestId('current-server-address')).toHaveText(hostUrl)
+  await expect(page.getByTestId('server-connection')).toContainText('已连接')
+  await expect(page.getByTestId('server-connection')).not.toContainText('本机服务器')
   expect(await page.evaluate(() => (window as unknown as { serverUxCalls: unknown[] }).serverUxCalls)).toEqual([
     { url: 'https://friends.example.com', mode: 'management' },
-    { url: 'https://friends.example.com', mode: 'play' },
     { website: { url: 'https://friends.example.com' } },
   ])
 })

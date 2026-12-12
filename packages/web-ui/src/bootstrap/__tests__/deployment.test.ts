@@ -67,7 +67,41 @@ it('fails closed on a missing configuration response', async () => {
   expect(() => deployment.getBackendOrigin()).toThrow('尚未加载')
 })
 
-it('manager permits only the exact host reported by its main process', async () => {
+it('lets a standalone browser switch and restore an explicit server within this tab', async () => {
+  vi.stubGlobal(
+    'fetch',
+    vi.fn(async () =>
+      Response.json({
+        schemaVersion: 1,
+        backendOrigin: 'https://default.test',
+        allowServerSelection: true,
+      }),
+    ),
+  )
+  const deployment = await import('../deployment')
+  await deployment.loadDeploymentConfig()
+  const { useAuthStore } = await import('@/stores/auth')
+  setActivePinia(createPinia())
+  const auth = useAuthStore()
+  expect(auth.serverUrl).toBe('https://default.test')
+  auth.setServerUrl('https://other.test')
+  setActivePinia(createPinia())
+  expect(useAuthStore().serverUrl).toBe('https://other.test')
+  expect(deployment.getBackendOrigin()).toBe('https://default.test')
+  expect(() => deployment.checkBackendSelection('https://other.test/api')).toThrow()
+  expect(() =>
+    deployment.parseDeploymentConfig(
+      {
+        schemaVersion: 1,
+        backendOrigin: '/',
+        allowServerSelection: 'true',
+      },
+      'https://site.test',
+    ),
+  ).toThrow('布尔值')
+})
+
+it('allows desktop play on HTTP(S) game servers without granting local host access', async () => {
   Object.assign(window, {
     arcadiaDesktop: {
       getBackendConfig: async () => ({ schemaVersion: 1, backendOrigin: 'https://official.test' }),
@@ -83,11 +117,10 @@ it('manager permits only the exact host reported by its main process', async () 
   await deployment.loadDeploymentConfig()
   expect(deployment.canSelectBackend()).toBe(true)
   expect(() => deployment.checkBackendSelection('http://127.0.0.1:9999')).not.toThrow()
-  expect(() => deployment.checkBackendSelection('http://127.0.0.1:8888')).toThrow()
-  expect(() => deployment.checkBackendSelection('http://localhost:9999')).toThrow()
-  Object.assign(window.arcadiaDesktop!, { getLocalBattleStatus: async () => ({ status: 'idle' }) })
-  await deployment.authorizeLocalBackend()
-  expect(() => deployment.checkBackendSelection('http://127.0.0.1:9999')).toThrow()
+  expect(() => deployment.checkBackendSelection('http://localhost:9999')).not.toThrow()
+  expect(() => deployment.checkBackendSelection('https://community.test')).not.toThrow()
+  expect(() => deployment.checkBackendSelection('file:///etc')).toThrow()
+  expect(() => deployment.checkBackendSelection('https://community.test/login')).toThrow()
 })
 
 it.each([undefined, true, false])('loads the deployment automatic connection default: %s', async autoConnect => {

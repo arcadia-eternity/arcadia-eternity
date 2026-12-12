@@ -71,7 +71,7 @@ onMounted(() => {
     <InstallProgress :value="progress" />
     <p v-if="error" role="alert" class="error">{{ error }}</p>
     <p v-if="notice" role="status">{{ notice }}</p>
-    <RouterLink to="/servers">服务器列表</RouterLink>
+    <RouterLink to="/servers">返回服务器页</RouterLink>
     <details>
       <summary>高级服务器项目管理</summary>
       <ElButton :disabled="busy" @click="add">登记项目目录</ElButton

@@ -26,7 +26,9 @@
         </p>
       </div>
       <template #footer>
-        <RouterLink to="/servers" class="mr-4 text-blue-600" @click="showDialog = false">服务器列表</RouterLink>
+        <RouterLink to="/servers" class="mr-4 text-blue-600" @click="showDialog = false">
+          {{ canSelectBackend() ? '切换服务器' : '服务器详情' }}
+        </RouterLink>
         <el-button @click="showDialog = false">关闭</el-button>
         <el-button
           v-if="!battleClientStore.isConnected"
@@ -43,6 +45,7 @@
 
 <script setup lang="ts">
 import { computed, ref } from 'vue'
+import { canSelectBackend } from '@/bootstrap/deployment'
 import { useBattleClientStore } from '@/stores/battleClient'
 import { useServerStateStore } from '@/stores/serverState'
 import { connectionPresentation } from '@/services/connectionPresentation'

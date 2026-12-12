@@ -15,7 +15,6 @@ import {
   ElTabs,
   ElTabPane,
 } from 'element-plus'
-import { getBackendOrigin } from '@/bootstrap/deployment'
 import { contentTaskError } from '@/utils/contentTaskMessages'
 import { useRouter } from 'vue-router'
 import PackageEnvironmentTargets from './PackageEnvironmentTargets.vue'
@@ -208,12 +207,8 @@ let refreshRequest = 0
 let pollTimer: ReturnType<typeof setTimeout> | undefined
 const readonly = computed(() => mode.value === 'server' || mode.value === 'room')
 const serverCatalogUrl = computed(() =>
-  mode.value === 'server' && !isStaticMode
-    ? props.location
-      ? getBackendOrigin()
-      : !local || battle.isConnected
-        ? battle.serverUrl
-        : undefined
+  mode.value === 'server' && !isStaticMode && (props.location || !local || battle.isConnected)
+    ? battle.serverUrl
     : undefined,
 )
 const remoteEnvironment = computed(() =>

@@ -3,7 +3,7 @@
   --server-muted: #586a80;
   --server-line: #dce4ee;
   --server-blue: #245fc2;
-  max-width: 1040px;
+  max-width: 896px;
   width: 100%;
   margin: 0 auto;
   padding: 32px 24px 48px;
@@ -51,6 +51,12 @@
   align-items: center;
   gap: 10px;
   flex-wrap: wrap;
+}
+.server-actions .el-button + .el-button {
+  margin-left: 0;
+}
+.server-page form.server-row {
+  align-items: flex-end;
 }
 .server-grid {
   display: grid;
@@ -114,12 +120,8 @@
   overflow-wrap: anywhere;
 }
 .server-entry {
-  padding: 18px 0;
-  border-bottom: 1px solid var(--server-line);
-}
-.server-entry:last-child {
-  border-bottom: 0;
-  padding-bottom: 0;
+  padding-top: 16px;
+  border-top: 1px solid var(--server-line);
 }
 @media (max-width: 640px) {
   .server-page {

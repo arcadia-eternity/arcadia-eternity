@@ -13,7 +13,7 @@ it('keeps project tools separate and directs ordinary hosting to Servers', async
     global: { stubs: { RouterLink: { props: ['to'], template: '<a :href="to"><slot /></a>' } } },
   })
   await flushPromises()
-  expect(page.get('a[href="/servers"]').text()).toBe('服务器列表')
+  expect(page.get('a[href="/servers"]').text()).toBe('返回服务器页')
   const register = page.findAll('button').find(button => button.text() === '登记项目目录')
   expect(register).toBeDefined()
   await register!.trigger('click')

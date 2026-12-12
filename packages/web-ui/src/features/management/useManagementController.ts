@@ -8,7 +8,6 @@ import { stageLabels, useInstallProgress, type ReportProgress } from '@/features
 import type { PreviewDependencies, DependencyRequest, PreparedUpdate } from '@/features/content/environmentUpdates'
 import { contentTaskError } from '@/utils/contentTaskMessages'
 import { computed, onBeforeUnmount, onMounted, ref, shallowRef, watch } from 'vue'
-import { getBackendOrigin } from '@/bootstrap/deployment'
 import { useAuthStore } from '@/stores/auth'
 import { createHttpManagementClient, createIpcManagementClient } from '@/services/managementClient'
 import type {
@@ -225,12 +224,12 @@ export function useManagementController(
           ),
         )
       } else {
-        const endpoint = getBackendOrigin()
+        const endpoint = auth.serverUrl
         state.setClient(
           createHttpManagementClient({
             transport: 'http',
             endpoint,
-            label: `当前部署服务器 · ${new URL(endpoint).host}`,
+            label: `当前服务器 · ${new URL(endpoint).host}`,
           }),
         )
       }

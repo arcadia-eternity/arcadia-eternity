@@ -8,7 +8,7 @@ const { list, read, readCatalog, applyEdit } = vi.hoisted(() => ({
   read: vi.fn(),
   readCatalog: vi.fn(),
 }))
-vi.mock('@/bootstrap/deployment', () => ({ getBackendOrigin: () => 'https://paired.example' }))
+vi.mock('@/stores/auth', () => ({ useAuthStore: () => ({ serverUrl: 'https://paired.example' }) }))
 vi.mock('@/services/serverEnvironment', () => ({ listServerEnvironments: list, readServerEnvironmentContent: read }))
 vi.mock('@/services/preparedWebEnvironment', () => ({
   hasPreparedWebEnvironment: () => false,
