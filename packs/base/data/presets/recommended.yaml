@@ -140,7 +140,7 @@
       - skill_heiyapo
       - skill_heiyalianbozhan
     ability: mark_ability_wudou
-    emblem: null
+    emblem: mark_emblem_wuzhe
     inheritedSkill: null
 - id: preset_kateluo_atk_spe_zhanyigaozhang_gongshoujianbei_yingzhidouqi_wuzhezhixin
   format: arcadia.pet-preset
@@ -164,7 +164,7 @@
       - skill_wuzhezhixin
       - skill_heiyalianbozhan
     ability: mark_ability_wudou
-    emblem: null
+    emblem: mark_emblem_wuzhe
     inheritedSkill: null
 - id: preset_kateluo_atk_hp_zhanyigaozhang_yingzhidouqi_wuzhezhixin_kongyazhan
   format: arcadia.pet-preset
@@ -236,7 +236,7 @@
       - skill_juguangzhan
       - skill_baiyalianbozhan
     ability: mark_ability_renyi
-    emblem: null
+    emblem: mark_emblem_renzhe
     inheritedSkill: null
 - id: preset_feiyite_spa_spe_feikongjingneng_feixuanzhen_feixuanzhiguang_jikongyu
   format: arcadia.pet-preset
@@ -260,7 +260,7 @@
       - skill_jikongyu
       - skill_feikongluoxuanzhan
     ability: mark_ability_feikong
-    emblem: mark_emblem_zhongji
+    emblem: mark_emblem_feixuan
     inheritedSkill: null
 - id: preset_naiputulong_atk_spe_shuiliu_anyong_feiliuzhixia_liudong
   format: arcadia.pet-preset
@@ -524,7 +524,7 @@
       - skill_zuozuozuobaiquan
       - skill_shangxiazuoyouquan
     ability: mark_ability_gaozhan
-    emblem: null
+    emblem: mark_emblem_quanzhi
     inheritedSkill: null
 - id: preset_yanhuayan_spa_spe_huoyaobuchong_yanhuolianzhu_zhuanshunjishi_huohuasishe
   format: arcadia.pet-preset
@@ -740,7 +740,7 @@
       - skill_shachendanke
       - skill_shabaoqixuan
     ability: mark_ability_danke
-    emblem: null
+    emblem: mark_emblem_shamo
     inheritedSkill: skill_zhenfen
 - id: preset_dankejji_spa_spe_shuairuo_mizhenlianshe_shazhidanke_shachendanke
   format: arcadia.pet-preset
@@ -764,7 +764,7 @@
       - skill_shachendanke
       - skill_shabaoqixuan
     ability: mark_ability_danke
-    emblem: null
+    emblem: mark_emblem_shamo
     inheritedSkill: skill_mizhenlianshe
 - id: preset_guangyite_spd_hp_tisu_jinghuazhiguang_guanghuiluanwu_guangzhilingyu
   format: arcadia.pet-preset
@@ -860,7 +860,7 @@
       - skill_zhimingshamo
       - skill_shahuangxiangyuewu
     ability: mark_ability_shahe
-    emblem: null
+    emblem: mark_emblem_shahe
     inheritedSkill: null
 - id: preset_shahuangniao_spa_spe_shuairuo_shahezhiguang_zhimingshamo_shazhiquti
   format: arcadia.pet-preset
@@ -884,7 +884,7 @@
       - skill_shazhiquti
       - skill_shahuangxiangyuewu
     ability: mark_ability_shahe
-    emblem: null
+    emblem: mark_emblem_shahe
     inheritedSkill: null
 - id: preset_shahuangniao_spa_spe_shuairuo_shahezhiguang_zhimingshamo_haishishenglou
   format: arcadia.pet-preset
@@ -908,7 +908,7 @@
       - skill_haishishenglou
       - skill_shahuangxiangyuewu
     ability: mark_ability_shahe
-    emblem: null
+    emblem: mark_emblem_shahe
     inheritedSkill: null
 - id: preset_saber_spa_hp_kaowenzhe_kaowensilie_dajifa_weixiafa
   format: arcadia.pet-preset
@@ -1004,7 +1004,7 @@
       - skill_kuangbaozhifeng
       - skill_chaogaosulongjuan
     ability: mark_ability_fengsu
-    emblem: null
+    emblem: mark_emblem_wufeng
     inheritedSkill: null
 - id: preset_bingyite_spa_hp_tisu_bingningzhiqi_bingshuangzhixing_yitelingyu
   format: arcadia.pet-preset
@@ -1028,7 +1028,7 @@
       - skill_yitelingyu
       - skill_jibingqianliepuo
     ability: mark_ability_pobing
-    emblem: null
+    emblem: mark_emblem_shenjie
     inheritedSkill: null
 - id: preset_bingyite_spa_hp_tisu_bingningzhiqi_bingshuangzhixing_dongqi
   format: arcadia.pet-preset
@@ -1052,7 +1052,7 @@
       - skill_dongqi
       - skill_jibingqianliepuo
     ability: mark_ability_pobing
-    emblem: null
+    emblem: mark_emblem_shenjie
     inheritedSkill: null
 - id: preset_bingyite_spa_hp_tisu_bingzhilingyu_bingtiandixue_bingshuangzhixing
   format: arcadia.pet-preset
@@ -1076,7 +1076,7 @@
       - skill_bingshuangzhixing
       - skill_jibingqianliepuo
     ability: mark_ability_pobing
-    emblem: null
+    emblem: mark_emblem_shenjie
     inheritedSkill: null
 - id: preset_liyuwang_spa_hp_shuibo_qianghuayuwei_yuyuelongmen_pingxizhiquan
   format: arcadia.pet-preset
@@ -1148,7 +1148,7 @@
       - skill_juedianzhiqiang
       - skill_zidianleimingqiang
     ability: mark_ability_azi
-    emblem: null
+    emblem: mark_emblem_azi
     inheritedSkill: null
 - id: preset_leijinnade_atk_spe_shiliandingquan_kuaisudingquan_zhongjiquan_jingangnuhuo
   format: arcadia.pet-preset
@@ -1196,7 +1196,7 @@
       - skill_chaozhongquan
       - skill_leijinbailiequan
     ability: mark_ability_dingquan
-    emblem: null
+    emblem: mark_emblem_yuannu
     inheritedSkill: null
 - id: preset_aisaka_spa_spe_xuanguang_caixiazhixin_xuanguangqidian_xuancaishexian
   format: arcadia.pet-preset
@@ -1388,7 +1388,7 @@
       - skill_lieshantuji
       - skill_bingxueshiji
     ability: mark_ability_niya
-    emblem: null
+    emblem: mark_emblem_niya
     inheritedSkill: null
 - id: preset_kaniya_spa_hp_ningju_ningjuguangbo_bingfengjiyi_xiubaixue
   format: arcadia.pet-preset
@@ -1412,7 +1412,7 @@
       - skill_xiubaixue
       - skill_bingxueshiji
     ability: mark_ability_niya
-    emblem: null
+    emblem: mark_emblem_niya
     inheritedSkill: null
 - id: preset_kaniya_spa_hp_baofengxue_ningjuguangbo_ningju_anfuzhichu
   format: arcadia.pet-preset
@@ -1436,7 +1436,7 @@
       - skill_anfuzhichu
       - skill_bingxueshiji
     ability: mark_ability_niya
-    emblem: null
+    emblem: mark_emblem_niya
     inheritedSkill: null
 - id: preset_kaniya_spa_hp_baofengxue_ningjuguangbo_ningju_bingdongzhichu
   format: arcadia.pet-preset
@@ -1460,7 +1460,7 @@
       - skill_bingdongzhichu
       - skill_bingxueshiji
     ability: mark_ability_niya
-    emblem: null
+    emblem: mark_emblem_niya
     inheritedSkill: null
 - id: preset_shuiyuansu_atk_hp_jiqushuifen_yuansujiasu_shuiyuanfuyin_shuipaolianji
   format: arcadia.pet-preset
@@ -1868,7 +1868,7 @@
       - skill_talangchongji
       - skill_nuhailiantao
     ability: mark_ability_fengli
-    emblem: null
+    emblem: mark_emblem_xingzhi
     inheritedSkill: null
 - id: preset_lanhujing_spd_hp_jianqiang_sisui_yongbuyanbai_talangchongji
   format: arcadia.pet-preset
@@ -1988,7 +1988,7 @@
       - skill_xieniu
       - skill_huianxiezouqu
     ability: mark_ability_anying
-    emblem: null
+    emblem: mark_emblem_anying
     inheritedSkill: null
 - id: preset_anyite_atk_hp_tisu_anyinglingyu_anyingzhiwu_yitelingyu
   format: arcadia.pet-preset
@@ -2012,7 +2012,7 @@
       - skill_yitelingyu
       - skill_huianxiezouqu
     ability: mark_ability_anying
-    emblem: null
+    emblem: mark_emblem_anying
     inheritedSkill: null
 - id: preset_anyite_spa_hp_yitelingyu_anyingzhiguang_xieniu_tisu
   format: arcadia.pet-preset
@@ -2036,7 +2036,7 @@
       - skill_tisu
       - skill_huianxiezouqu
     ability: mark_ability_anying
-    emblem: null
+    emblem: mark_emblem_anying
     inheritedSkill: null
 - id: preset_anyite_spa_hp_yitelingyu_anyingzhiguang_xieniu_yiteguanghuan
   format: arcadia.pet-preset
@@ -2060,7 +2060,7 @@
       - skill_yiteguanghuan
       - skill_huianxiezouqu
     ability: mark_ability_anying
-    emblem: null
+    emblem: mark_emblem_anying
     inheritedSkill: null
 - id: preset_duyazhishou_def_hp_yadu_duyafenshen_jingtiandizhuan_kunanzhemo
   format: arcadia.pet-preset
@@ -2084,7 +2084,7 @@
       - skill_kunanzhemo
       - skill_duyatianhuoxi
     ability: mark_ability_huantong
-    emblem: null
+    emblem: mark_emblem_menghui
     inheritedSkill: null
 - id: preset_duyazhishou_def_hp_yadu_duyafenshen_jingtiandizhuan_wanxianhuanshu
   format: arcadia.pet-preset
@@ -2108,7 +2108,7 @@
       - skill_wanxianhuanshu
       - skill_duyatianhuoxi
     ability: mark_ability_huantong
-    emblem: null
+    emblem: mark_emblem_menghui
     inheritedSkill: null
 - id: preset_duyazhishou_atk_spe_yadu_duyafenshen_jingtiandizhuan_wanxianhuanshu
   format: arcadia.pet-preset
@@ -2132,7 +2132,7 @@
       - skill_wanxianhuanshu
       - skill_duyatianhuoxi
     ability: mark_ability_huantong
-    emblem: null
+    emblem: mark_emblem_menghui
     inheritedSkill: null
 - id: preset_duyazhishou_atk_spe_yadu_duyafenshen_jingtiandizhuan_huanmie
   format: arcadia.pet-preset
@@ -2156,7 +2156,7 @@
       - skill_huanmie
       - skill_duyatianhuoxi
     ability: mark_ability_huantong
-    emblem: null
+    emblem: mark_emblem_menghui
     inheritedSkill: null
 - id: preset_duyazhishou_atk_spe_yadu_duyafenshen_jingtiandizhuan_huanpo
   format: arcadia.pet-preset
@@ -2180,7 +2180,7 @@
       - skill_huanpo
       - skill_duyatianhuoxi
     ability: mark_ability_huantong
-    emblem: null
+    emblem: mark_emblem_menghui
     inheritedSkill: null
 - id: preset_duyazhishou_atk_spe_yadu_jiahang_huanmie_jingtiandizhuan
   format: arcadia.pet-preset
@@ -2204,7 +2204,7 @@
       - skill_jingtiandizhuan
       - skill_duyatianhuoxi
     ability: mark_ability_huantong
-    emblem: null
+    emblem: mark_emblem_menghui
     inheritedSkill: null
 - id: preset_duyazhishou_atk_spe_yadu_jiahang_huanmie_kunanzhemo
   format: arcadia.pet-preset
@@ -2228,7 +2228,7 @@
       - skill_kunanzhemo
       - skill_duyatianhuoxi
     ability: mark_ability_huantong
-    emblem: null
+    emblem: mark_emblem_menghui
     inheritedSkill: null
 - id: preset_akanasi_spa_hp_yapo_yazhi_jishuichuanliu_huanyu
   format: arcadia.pet-preset
@@ -2252,7 +2252,7 @@
       - skill_huanyu
       - skill_chongnengjizhuangbo
     ability: mark_ability_chaoshi
-    emblem: null
+    emblem: mark_emblem_zhenji
     inheritedSkill: null
 - id: preset_akanasi_spa_hp_yapo_yazhi_jishuichuanliu_shuiwenpingzhang
   format: arcadia.pet-preset
@@ -2276,7 +2276,7 @@
       - skill_shuiwenpingzhang
       - skill_chongnengjizhuangbo
     ability: mark_ability_chaoshi
-    emblem: null
+    emblem: mark_emblem_zhenji
     inheritedSkill: null
 - id: preset_chiyanshou_atk_spe_moya_yezhuzhisu_baoya_shazhijiao
   format: arcadia.pet-preset
@@ -2300,7 +2300,7 @@
       - skill_shazhijiao
       - skill_lieyanyachongpo
     ability: mark_ability_qianggong
-    emblem: null
+    emblem: mark_emblem_yanhuo
     inheritedSkill: skill_shazhijiao
 - id: preset_chiyanshou_atk_spe_moya_yezhuzhisu_baoya_gundongzhuiji
   format: arcadia.pet-preset
@@ -2324,7 +2324,7 @@
       - skill_gundongzhuiji
       - skill_lieyanyachongpo
     ability: mark_ability_qianggong
-    emblem: null
+    emblem: mark_emblem_yanhuo
     inheritedSkill: skill_gundongzhuiji
 - id: preset_chiyanshou_spa_spe_jiare_yezhuzhisu_huoyufeidan_mizhenlianshe
   format: arcadia.pet-preset
@@ -2348,7 +2348,7 @@
       - skill_mizhenlianshe
       - skill_lieyanyachongpo
     ability: mark_ability_qianggong
-    emblem: null
+    emblem: mark_emblem_yanhuo
     inheritedSkill: skill_mizhenlianshe
 - id: preset_chiyanshou_spa_spd_jiare_yezhuzhisu_huoyufeidan_ningjudongqi
   format: arcadia.pet-preset
@@ -2372,7 +2372,7 @@
       - skill_ningjudongqi
       - skill_lieyanyachongpo
     ability: mark_ability_qianggong
-    emblem: null
+    emblem: mark_emblem_yanhuo
     inheritedSkill: skill_ningjudongqi
 - id: preset_shayite_atk_spe_mizongbu_yitelingyu_shabaozhen_shachenjiejie
   format: arcadia.pet-preset
@@ -2396,7 +2396,7 @@
       - skill_shachenjiejie
       - skill_baolieluoshajiao
     ability: mark_ability_shasu
-    emblem: mark_emblem_zhongji
+    emblem: mark_emblem_shazhen
     inheritedSkill: null
 - id: preset_shayite_atk_spe_mizongbu_shazhilingyu_shabaozhen_shabaozhan
   format: arcadia.pet-preset
@@ -2420,7 +2420,7 @@
       - skill_shabaozhan
       - skill_baolieluoshajiao
     ability: mark_ability_shasu
-    emblem: mark_emblem_zhongji
+    emblem: mark_emblem_shazhen
     inheritedSkill: null
 - id: preset_zhanyite_atk_hp_zhandoudaren_douzhanzhihun_zhandouzhiqi_tisu
   format: arcadia.pet-preset
@@ -2516,7 +2516,7 @@
       - skill_jisufeiyu
       - skill_shenfengliepoxi
     ability: mark_ability_qiliu
-    emblem: mark_emblem_zhongji
+    emblem: mark_emblem_fengbao
     inheritedSkill: null
 - id: preset_fengyite_spa_spe_fengzhilingyu_longjuankuangfeng_jisufeiyu_jiyun
   format: arcadia.pet-preset
@@ -2540,7 +2540,7 @@
       - skill_jisufeiyu
       - skill_shenfengliepoxi
     ability: mark_ability_qiliu
-    emblem: null
+    emblem: mark_emblem_fengbao
     inheritedSkill: null
 - id: preset_fengyite_spa_spe_fengzhilingyu_longjuankuangfeng_jisufeiyu_qiliuyongdong
   format: arcadia.pet-preset
@@ -2564,7 +2564,7 @@
       - skill_jisufeiyu
       - skill_shenfengliepoxi
     ability: mark_ability_qiliu
-    emblem: null
+    emblem: mark_emblem_fengbao
     inheritedSkill: null
 - id: preset_ailixisi_spa_hp_guangzhili_guangzhiquan_shenguangyuandan_guangsu
   format: arcadia.pet-preset
@@ -2660,7 +2660,7 @@
       - skill_shaduzhihong
       - skill_qunsheluanwu
     ability: mark_ability_rouxing
-    emblem: null
+    emblem: mark_emblem_rouxing
     inheritedSkill: null
 - id: preset_shajita_spd_hp_shaduzhixue_shaduzhihong_shaduchuanci_dengmu
   format: arcadia.pet-preset
@@ -2684,7 +2684,7 @@
       - skill_dengmu
       - skill_qunsheluanwu
     ability: mark_ability_rouxing
-    emblem: null
+    emblem: mark_emblem_rouxing
     inheritedSkill: null
 - id: preset_shajita_spa_spe_shaduzhixue_qianglijuanjin_dengmu_mizhenlianshe
   format: arcadia.pet-preset
@@ -2708,7 +2708,7 @@
       - skill_mizhenlianshe
       - skill_qunsheluanwu
     ability: mark_ability_rouxing
-    emblem: null
+    emblem: mark_emblem_rouxing
     inheritedSkill: skill_mizhenlianshe
 - id: preset_maimaidi_def_hp_maimaijinzhen_shuairuo_yuhe_maidijinzhen
   format: arcadia.pet-preset
@@ -2732,7 +2732,7 @@
       - skill_yuhe
       - skill_jinzhenluanwu
     ability: mark_ability_liangong
-    emblem: null
+    emblem: mark_emblem_zhenjiu
     inheritedSkill: null
 - id: preset_maimaidi_def_hp_maimaijinzhen_shuairuo_yuhe_zhencichongzhuang
   format: arcadia.pet-preset
@@ -2756,7 +2756,7 @@
       - skill_yuhe
       - skill_jinzhenluanwu
     ability: mark_ability_liangong
-    emblem: null
+    emblem: mark_emblem_zhenjiu
     inheritedSkill: null
 - id: preset_heben_atk_spe_mingwangqianghua_baiyuchengjie_yinengkongjian_xiangweizhuanyi
   format: arcadia.pet-preset
@@ -2804,7 +2804,7 @@
       - skill_pensheshuiqiang
       - skill_fanjiangdaohai
     ability: mark_ability_xushui
-    emblem: null
+    emblem: mark_emblem_chaoshui
     inheritedSkill: null
 - id: preset_wuguda_spa_hp_dakouxi_shuiqiangliansha_chaoshui_tunyinshuiyuan
   format: arcadia.pet-preset
@@ -2900,7 +2900,7 @@
       - skill_yingyangshiwu
       - skill_chaojihanbaowang
     ability: mark_ability_meiwei
-    emblem: null
+    emblem: mark_emblem_pifeng
     inheritedSkill: null
 - id: preset_weikeduo_atk_spe_meishizhuyi_meishiyili_yingyangshiwu_meishizhishang
   format: arcadia.pet-preset
@@ -2924,7 +2924,7 @@
       - skill_meishizhishang
       - skill_chaojihanbaowang
     ability: mark_ability_meiwei
-    emblem: null
+    emblem: mark_emblem_pifeng
     inheritedSkill: null
 - id: preset_weikeduo_atk_spe_meishizhuyi_meishiyili_yingyangshiwu_dachisifang
   format: arcadia.pet-preset
@@ -2948,7 +2948,7 @@
       - skill_dachisifang
       - skill_chaojihanbaowang
     ability: mark_ability_meiwei
-    emblem: null
+    emblem: mark_emblem_pifeng
     inheritedSkill: null
 - id: preset_weikeduo_spd_hp_meishizhuyi_meishiyouhuo_yingyangshiwu_tezhipifeng
   format: arcadia.pet-preset
@@ -2972,7 +2972,7 @@
       - skill_tezhipifeng
       - skill_chaojihanbaowang
     ability: mark_ability_meiwei
-    emblem: null
+    emblem: mark_emblem_pifeng
     inheritedSkill: null
 - id: preset_taimuer_spa_hp_shijianfaze_shiguanghudun_shijianjiasu_shijianzhadan
   format: arcadia.pet-preset
@@ -3212,7 +3212,7 @@
       - skill_tiemubaohu
       - skill_caihongluoxiaji
     ability: mark_ability_duzhi
-    emblem: null
+    emblem: mark_emblem_liangye
     inheritedSkill: null
 - id: preset_fulalunsi_spd_hp_tiemuhuichun_zhiyucao_duzhijieji_mihuancao
   format: arcadia.pet-preset
@@ -3236,7 +3236,7 @@
       - skill_mihuancao
       - skill_caihongluoxiaji
     ability: mark_ability_duzhi
-    emblem: null
+    emblem: mark_emblem_liangye
     inheritedSkill: null
 - id: preset_fulalunsi_atk_hp_tiemuhuichun_duzhijieji_qicaihuazhi_mihuancao
   format: arcadia.pet-preset
@@ -3260,7 +3260,7 @@
       - skill_mihuancao
       - skill_caihongluoxiaji
     ability: mark_ability_duzhi
-    emblem: null
+    emblem: mark_emblem_liangye
     inheritedSkill: null
 - id: preset_fulalunsi_atk_hp_tiemuhuichun_duzhijieji_qicaihuazhi_zhiyucao
   format: arcadia.pet-preset
@@ -3284,7 +3284,7 @@
       - skill_zhiyucao
       - skill_caihongluoxiaji
     ability: mark_ability_duzhi
-    emblem: null
+    emblem: mark_emblem_liangye
     inheritedSkill: null
 - id: preset_moumouwang_atk_hp_moumoumoumou_moushenhuti_niliu_nishichongzhuang
   format: arcadia.pet-preset
@@ -3308,7 +3308,7 @@
       - skill_nishichongzhuang
       - skill_mouwangjunshi
     ability: mark_ability_moumou
-    emblem: null
+    emblem: mark_emblem_moumou
     inheritedSkill: null
 - id: preset_aodaili_spa_spe_mingli_shengguangzhili_shengguangchanrao_mingjietongji
   format: arcadia.pet-preset
@@ -3476,7 +3476,7 @@
       - skill_dongqishenjie
       - skill_wuxianbingjie
     ability: mark_ability_binggu
-    emblem: null
+    emblem: mark_emblem_dongqi
     inheritedSkill: skill_dengmu
 - id: preset_hanbinggui_atk_hp_dongqiqianghua_dongqiguanchuan_ningjudongqi_shazhijiao
   format: arcadia.pet-preset
@@ -3500,7 +3500,7 @@
       - skill_shazhijiao
       - skill_wuxianbingjie
     ability: mark_ability_binggu
-    emblem: null
+    emblem: mark_emblem_dongqi
     inheritedSkill: skill_shazhijiao
 - id: preset_papamila_spa_hp_bieqi_touxi_changfapiaoyi_touxiequwuzong
   format: arcadia.pet-preset
@@ -3740,7 +3740,7 @@
       - skill_shengdongjixi
       - skill_xiaoyaofawai
     ability: mark_ability_mouhua
-    emblem: null
+    emblem: mark_emblem_xianjing
     inheritedSkill: null
 - id: preset_minuotaoer_atk_spe_touxiang_yumou_shengdongjixi_dupenwu
   format: arcadia.pet-preset
@@ -3860,7 +3860,7 @@
       - skill_bingzhili
       - skill_bingshuangdaxueqiu
     ability: mark_ability_qianghua
-    emblem: null
+    emblem: mark_emblem_baonuan
     inheritedSkill: null
 - id: preset_guaixiaoboli_atk_hp_xianzubinghun_hanbingshigu_guaixiao_guaixiaobenxi
   format: arcadia.pet-preset
@@ -3956,7 +3956,7 @@
       - skill_bairen
       - skill_shandianxingguangzhan
     ability: mark_ability_zhiming
-    emblem: mark_emblem_zhongji
+    emblem: mark_emblem_dianhe
     inheritedSkill: null
 - id: preset_dianyite_atk_spe_jidiantushan_diancizhixing_shanyue_yitelingyu
   format: arcadia.pet-preset
@@ -3980,7 +3980,7 @@
       - skill_yitelingyu
       - skill_shandianxingguangzhan
     ability: mark_ability_zhiming
-    emblem: mark_emblem_zhongji
+    emblem: mark_emblem_dianhe
     inheritedSkill: null
 - id: preset_huokenuer_spa_spe_jiare_yanzhizhua_yangyan_huoshanpenfa
   format: arcadia.pet-preset
@@ -4004,7 +4004,7 @@
       - skill_huoshanpenfa
       - skill_huoshanbaoliequan
     ability: mark_ability_yangyan
-    emblem: null
+    emblem: mark_emblem_weiyan
     inheritedSkill: null
 - id: preset_kaliya_atk_spe_changxiao_zhaohuanbingyao_tubian_mogui
   format: arcadia.pet-preset
@@ -4052,7 +4052,7 @@
       - skill_mizhenlianshe
       - skill_yasuoningjupao
     ability: mark_ability_kongqi
-    emblem: null
+    emblem: mark_emblem_zhixi
     inheritedSkill: skill_mizhenlianshe
 - id: preset_anmiya_spa_spe_ningju_zhixi_luoxuanshuiqiang_miaozhun
   format: arcadia.pet-preset
@@ -4076,7 +4076,7 @@
       - skill_miaozhun
       - skill_yasuoningjupao
     ability: mark_ability_kongqi
-    emblem: null
+    emblem: mark_emblem_zhixi
     inheritedSkill: skill_miaozhun
 - id: preset_duomosang_atk_spe_moya_dafengche_xuanzhuansiyao_siyao
   format: arcadia.pet-preset
@@ -4100,7 +4100,7 @@
       - skill_siyao
       - skill_chaojiyinbopao
     ability: mark_ability_yinwang
-    emblem: null
+    emblem: mark_emblem_yinbo
     inheritedSkill: skill_moya
 - id: preset_babosa_spa_hp_dantiao_tengfei_qijitouzi_qiankunyizhi
   format: arcadia.pet-preset
@@ -4196,7 +4196,7 @@
       - skill_gaosusheji
       - skill_hunluansheji
     ability: mark_ability_budou
-    emblem: null
+    emblem: mark_emblem_jiadou
     inheritedSkill: null
 - id: preset_tuoniqiaoba_spa_hp_jiaoliqianghua_wanliqianghua_hongbo_chuixuezhiti
   format: arcadia.pet-preset
@@ -4244,7 +4244,7 @@
       - skill_zhuorifengbao
       - skill_lieyanyanhuopo
     ability: mark_ability_lieyan
-    emblem: null
+    emblem: mark_emblem_dianran
     inheritedSkill: null
 - id: preset_huoyuansu_spa_spe_huoyanhuanrao_huoyanzhizhu_lieyanfengbao_lieyanshan
   format: arcadia.pet-preset
@@ -4268,7 +4268,7 @@
       - skill_lieyanshan
       - skill_lieyanyanhuopo
     ability: mark_ability_lieyan
-    emblem: null
+    emblem: mark_emblem_dianran
     inheritedSkill: null
 - id: preset_huoyuansu_spa_spe_huoyanhuanrao_huoyanzhizhu_lieyanfengbao_zhiminglieyan
   format: arcadia.pet-preset
@@ -4292,7 +4292,7 @@
       - skill_zhiminglieyan
       - skill_lieyanyanhuopo
     ability: mark_ability_lieyan
-    emblem: null
+    emblem: mark_emblem_dianran
     inheritedSkill: null
 - id: preset_semiya_atk_hp_mohuankongjian_zhiyubodong_shendukuishi_zhimingtouchui
   format: arcadia.pet-preset
@@ -4316,7 +4316,7 @@
       - skill_zhimingtouchui
       - skill_fanxingliaoluan
     ability: mark_ability_sinian
-    emblem: null
+    emblem: mark_emblem_mohuan
     inheritedSkill: null
 - id: preset_semiya_def_hp_zhiyuzhiyuan_zhiyubodong_xinlingyapo_shendukuishi
   format: arcadia.pet-preset
@@ -4340,7 +4340,7 @@
       - skill_shendukuishi
       - skill_fanxingliaoluan
     ability: mark_ability_sinian
-    emblem: null
+    emblem: mark_emblem_mohuan
     inheritedSkill: null
 - id: preset_bulutuo_def_hp_tizhongbaozhang_zhifanghudun_tuidao_yinghuazhifang
   format: arcadia.pet-preset
@@ -4484,7 +4484,7 @@
       - skill_fuchongzhuangji
       - skill_moxiangluanwu
     ability: mark_ability_moshi
-    emblem: null
+    emblem: mark_emblem_shifu
     inheritedSkill: null
 - id: preset_qiaoni_spa_hp_jiare_mijisaoshe_zhuoshao_jisuhuodan
   format: arcadia.pet-preset
@@ -4628,7 +4628,7 @@
       - skill_jianrenbengdai
       - skill_abuzhiyuan
     ability: mark_ability_abu
-    emblem: null
+    emblem: mark_emblem_abu
     inheritedSkill: null
 - id: preset_abubu_atk_hp_bengdaichanrao_zuzhoubengdai_juewangbengdai_abuhaoku
   format: arcadia.pet-preset
@@ -4652,7 +4652,7 @@
       - skill_abuhaoku
       - skill_abuzhiyuan
     ability: mark_ability_abu
-    emblem: null
+    emblem: mark_emblem_abu
     inheritedSkill: null
 - id: preset_xiushi_spa_hp_qishi_meihuazhuang_shuishi_tahuozhipu
   format: arcadia.pet-preset
@@ -4676,7 +4676,7 @@
       - skill_tahuozhipu
       - skill_huoshibaoxi
     ability: mark_ability_xiuqiu
-    emblem: null
+    emblem: mark_emblem_mianju
     inheritedSkill: null
 - id: preset_shandianqilin_spa_spe_dianji_dianguangwaiyi_dianguangshandong_diancimaichong
   format: arcadia.pet-preset
@@ -4748,7 +4748,7 @@
       - skill_huoyupifeng
       - skill_lieyanyuanwuqu
     ability: mark_ability_zitai
-    emblem: null
+    emblem: mark_emblem_huti
     inheritedSkill: null
 - id: preset_pipige_spa_hp_zhenfen_jingsheganrao_cuimianshexian_emengqinxi
   format: arcadia.pet-preset
@@ -4772,7 +4772,7 @@
       - skill_emengqinxi
       - skill_xiaozhubieduidui
     ability: mark_ability_cuimian
-    emblem: null
+    emblem: mark_emblem_zimian
     inheritedSkill: null
 - id: preset_pipige_spa_spd_zhenfen_jingsheganrao_cuimianshexian_shaduchuanci
   format: arcadia.pet-preset
@@ -4796,7 +4796,7 @@
       - skill_shaduchuanci
       - skill_xiaozhubieduidui
     ability: mark_ability_cuimian
-    emblem: null
+    emblem: mark_emblem_zimian
     inheritedSkill: skill_shaduchuanci
 - id: preset_shugenshizhe_def_hp_shuairuo_jianqiang_caomujiebing_shupibaozha
   format: arcadia.pet-preset
@@ -4820,7 +4820,7 @@
       - skill_shupibaozha
       - skill_qianchuangbaikong
     ability: mark_ability_jianqiang
-    emblem: null
+    emblem: mark_emblem_shupi
     inheritedSkill: null
 - id: preset_shugenshizhe_def_hp_shuairuo_jianqiang_caomujiebing_shugenyinghua
   format: arcadia.pet-preset
@@ -4844,7 +4844,7 @@
       - skill_shugenyinghua
       - skill_qianchuangbaikong
     ability: mark_ability_jianqiang
-    emblem: null
+    emblem: mark_emblem_shupi
     inheritedSkill: null
 - id: preset_shugenshizhe_spa_spe_shuairuo_caomujiebing_juxinggenci_shugenyinghua
   format: arcadia.pet-preset
@@ -4892,7 +4892,7 @@
       - skill_wochaoshenle
       - skill_tianyuankuanghuanqu
     ability: mark_ability_feide
-    emblem: null
+    emblem: mark_emblem_feide
     inheritedSkill: null
 - id: preset_balujinsi_spa_hp_yikundaocao_yinghuabianzhi_daocaolianxi_zhimingjianci
   format: arcadia.pet-preset
@@ -4940,7 +4940,7 @@
       - skill_hewen
       - skill_hezhiyu
     ability: mark_ability_shuimang
-    emblem: null
+    emblem: mark_emblem_shuiwen
     inheritedSkill: null
 - id: preset_gulumu_spa_hp_reqi_qingtanghuoguo_zhuoretanhuo_lajiaojiang
   format: arcadia.pet-preset
@@ -4964,7 +4964,7 @@
       - skill_lajiaojiang
       - skill_malafengbao
     ability: mark_ability_mala
-    emblem: null
+    emblem: mark_emblem_qingtang
     inheritedSkill: null
 - id: preset_zhanmusi_atk_hp_nishihuaidan_woyaobianqiang_danhansanfen_baozashangkou
   format: arcadia.pet-preset
@@ -5060,7 +5060,7 @@
       - skill_shouxiawuqing
       - skill_huanjinglieshanguang
     ability: mark_ability_rumeng
-    emblem: null
+    emblem: mark_emblem_meihuo
     inheritedSkill: null
 - id: preset_daimuchilunying_spa_hp_yingzhiyuyi_yingzhiruiyu_yeshizhiyan_baiyuqiege
   format: arcadia.pet-preset
@@ -5108,7 +5108,7 @@
       - skill_huiyi
       - skill_jiaochayingzhuagong
     ability: mark_ability_yingyan
-    emblem: null
+    emblem: mark_emblem_yeshi
     inheritedSkill: null
 - id: preset_daimuchilunying_atk_hp_yingzhizhua_yingzhilijue_yingzhuatuji_xunjie
   format: arcadia.pet-preset
@@ -5132,7 +5132,7 @@
       - skill_xunjie
       - skill_jiaochayingzhuagong
     ability: mark_ability_yingyan
-    emblem: null
+    emblem: mark_emblem_yeshi
     inheritedSkill: null
 - id: preset_weilangpu_atk_hp_guaili_hanguang_bingxuefanteng_hanbingzhenji
   format: arcadia.pet-preset
@@ -5252,7 +5252,7 @@
       - skill_fengyanleijia
       - skill_kuangbaofengleixi
     ability: mark_ability_fanchong
-    emblem: null
+    emblem: mark_emblem_chongji
     inheritedSkill: null
 - id: preset_xiaoemo_spa_hp_emoqiyue_chongshengzhihun_emozhiwen_taobizhihun
   format: arcadia.pet-preset
@@ -5276,7 +5276,7 @@
       - skill_taobizhihun
       - skill_anyesuohunqu
     ability: mark_ability_xiaoxiaoemo
-    emblem: null
+    emblem: mark_emblem_xiaoxiaoemo
     inheritedSkill: null
 - id: preset_heyimi_atk_hp_yili_chouda_jiangwufang_chaohema_chaoheyimi
   format: arcadia.pet-preset
@@ -5300,7 +5300,7 @@
       - skill_chaoheyimi
       - skill_chaogansangshibo
     ability: mark_ability_ganjue
-    emblem: null
+    emblem: mark_emblem_tingjue
     inheritedSkill: null
 - id: preset_heyimi_atk_spe_chouda_jiangwufang_chaohema_chaoheyimi_shazhijiao
   format: arcadia.pet-preset
@@ -5324,7 +5324,7 @@
       - skill_shazhijiao
       - skill_chaogansangshibo
     ability: mark_ability_ganjue
-    emblem: null
+    emblem: mark_emblem_tingjue
     inheritedSkill: skill_shazhijiao
 - id: preset_heyimi_atk_spe_chouda_jiangwufang_chaohema_chaoheyimi_gundongzhuiji
   format: arcadia.pet-preset
@@ -5348,7 +5348,7 @@
       - skill_gundongzhuiji
       - skill_chaogansangshibo
     ability: mark_ability_ganjue
-    emblem: null
+    emblem: mark_emblem_tingjue
     inheritedSkill: skill_gundongzhuiji
 - id: preset_heyimi_spa_spe_chouda_jiangwufang_ganjuebaoli_ningju_kusechouda
   format: arcadia.pet-preset
@@ -5372,7 +5372,7 @@
       - skill_kusechouda
       - skill_chaogansangshibo
     ability: mark_ability_ganjue
-    emblem: null
+    emblem: mark_emblem_tingjue
     inheritedSkill: skill_ningju
 - id: preset_heyimi_spa_spe_chouda_jiangwufang_beiheyimi_mizhenlianshe_kusechouda
   format: arcadia.pet-preset
@@ -5396,7 +5396,7 @@
       - skill_kusechouda
       - skill_chaogansangshibo
     ability: mark_ability_ganjue
-    emblem: null
+    emblem: mark_emblem_tingjue
     inheritedSkill: skill_mizhenlianshe
 - id: preset_kateluo_atk_hp_zhanyigaozhang_yingzhidouqi_wuzhezhixin_kongyazhan_shensu
   format: arcadia.pet-preset
@@ -5540,7 +5540,7 @@
       - skill_dengmu
       - skill_qunsheluanwu
     ability: mark_ability_rouxing
-    emblem: null
+    emblem: mark_emblem_rouxing
     inheritedSkill: null
 - id: preset_heben_atk_spe_mingwangqianghua_baiyuchengjie_yinengkongjian_xiangweizhuanyi_baiyutuci
   format: arcadia.pet-preset
@@ -5588,7 +5588,7 @@
       - skill_baiyapo
       - skill_baiyalianbozhan
     ability: mark_ability_renyi
-    emblem: null
+    emblem: mark_emblem_renzhe
     inheritedSkill: null
 - id: preset_teluyi_atk_spe_shengsenlincifu_senzhinu_zhagen_huifu_1_8_chanrao
   format: arcadia.pet-preset
@@ -5966,7 +5966,7 @@
       - skill_dugulianji
       - skill_yalianbengxici
     ability: mark_ability_lianxie
-    emblem: mark_emblem_zhongji
+    emblem: mark_emblem_chongqun
     inheritedSkill: null
 - id: preset_chongyite_hp_spa_tisu_chongqunzhen_heicilianji_dugulianji
   format: arcadia.pet-preset
@@ -5990,7 +5990,7 @@
       - skill_dugulianji
       - skill_yalianbengxici
     ability: mark_ability_lianxie
-    emblem: mark_emblem_zhongji
+    emblem: mark_emblem_chongqun
     inheritedSkill: null
 - id: preset_chongyite_hp_spa_tisu_yitelingyu_chongqunzhixin_dugulianji
   format: arcadia.pet-preset
@@ -6014,7 +6014,7 @@
       - skill_dugulianji
       - skill_yalianbengxici
     ability: mark_ability_lianxie
-    emblem: mark_emblem_zhongji
+    emblem: mark_emblem_chongqun
     inheritedSkill: null
 - id: preset_chongyite_hp_spa_tisu_chongqundajun_dugulianji_chongqunzhixin
   format: arcadia.pet-preset
@@ -6038,7 +6038,7 @@
       - skill_chongqunzhixin
       - skill_yalianbengxici
     ability: mark_ability_lianxie
-    emblem: mark_emblem_zhongji
+    emblem: mark_emblem_chongqun
     inheritedSkill: null
 - id: preset_chongyite_hp_spa_tisu_chongqundajun_dugulianji_yitelingyu
   format: arcadia.pet-preset
@@ -6056,7 +6056,7 @@
       - skill_yitelingyu
       - skill_yalianbengxici
     ability: mark_ability_lianxie
-    emblem: mark_emblem_zhongji
+    emblem: mark_emblem_chongqun
     inheritedSkill: null
 - id: preset_kuqilu_spa_spe_niliu_hunzhuoshuiyu_xuruoshuixian_chuantoushuipao
   format: arcadia.pet-preset
@@ -6080,7 +6080,7 @@
       - skill_chuantoushuipao
       - skill_junengshuiguangpao
     ability: mark_ability_liushui
-    emblem: null
+    emblem: mark_emblem_shiming
     inheritedSkill: null
 - id: preset_dankejji_spa_spe_shuairuo_jianren_shazhidanke_shachendanke
   format: arcadia.pet-preset
@@ -6104,7 +6104,7 @@
       - skill_shachendanke
       - skill_shabaoqixuan
     ability: mark_ability_danke
-    emblem: null
+    emblem: mark_emblem_shamo
     inheritedSkill: null
 - id: preset_dankejji_hp_def_spd_shuairuo_ningjudongqi_shazhidanke_jianren
   format: arcadia.pet-preset
@@ -6128,7 +6128,7 @@
       - skill_jianren
       - skill_shabaoqixuan
     ability: mark_ability_danke
-    emblem: null
+    emblem: mark_emblem_shamo
     inheritedSkill: skill_ningjudongqi
 - id: preset_dankejji_atk_spd_shuairuo_ningjudongqi_jianren_shazhijiao
   format: arcadia.pet-preset
@@ -6152,7 +6152,7 @@
       - skill_shazhijiao
       - skill_shabaoqixuan
     ability: mark_ability_danke
-    emblem: null
+    emblem: mark_emblem_shamo
     inheritedSkill: skill_ningjudongqi
 - id: preset_dankejji_atk_spd_shuairuo_ningjudongqi_jianren_shalianjiao
   format: arcadia.pet-preset
@@ -6170,7 +6170,7 @@
       - skill_shalianjiao
       - skill_shabaoqixuan
     ability: mark_ability_danke
-    emblem: null
+    emblem: mark_emblem_shamo
     inheritedSkill: skill_ningjudongqi
 - id: preset_dankejji_hp_atk_spd_shuairuo_ningjudongqi_jianren_shazhidanke
   format: arcadia.pet-preset
@@ -6194,7 +6194,7 @@
       - skill_shazhidanke
       - skill_shabaoqixuan
     ability: mark_ability_danke
-    emblem: null
+    emblem: mark_emblem_shamo
     inheritedSkill: skill_ningjudongqi
 - id: preset_dankejji_hp_atk_spd_shuairuo_ningjudongqi_jianren_shazhijiao
   format: arcadia.pet-preset
@@ -6212,7 +6212,7 @@
       - skill_shazhijiao
       - skill_shabaoqixuan
     ability: mark_ability_danke
-    emblem: null
+    emblem: mark_emblem_shamo
     inheritedSkill: skill_ningjudongqi
 - id: preset_dankejji_hp_atk_shuairuo_dongqiguanchuan_jianren_shazhidanke
   format: arcadia.pet-preset
@@ -6236,7 +6236,7 @@
       - skill_jianren
       - skill_shabaoqixuan
     ability: mark_ability_danke
-    emblem: null
+    emblem: mark_emblem_shamo
     inheritedSkill: skill_dongqiguanchuan
 - id: preset_dankejji_hp_atk_shuairuo_dongqiguanchuan_jianren_shazhijiao
   format: arcadia.pet-preset
@@ -6254,7 +6254,7 @@
       - skill_jianren
       - skill_shabaoqixuan
     ability: mark_ability_danke
-    emblem: null
+    emblem: mark_emblem_shamo
     inheritedSkill: skill_dongqiguanchuan
 - id: preset_guangyite_atk_spe_tisu_shanguangqie_baiguangqie_juguang
   format: arcadia.pet-preset
@@ -6302,7 +6302,7 @@
       - skill_shalutongji
       - skill_hongtiannuxiongzhang
     ability: mark_ability_jinu
-    emblem: null
+    emblem: mark_emblem_rennai
     inheritedSkill: null
 - id: preset_kangte_hp_atk_zhanxiongyizhi_silie_sisui_wushifangyu_kuangnuzhuisha
   format: arcadia.pet-preset
@@ -6320,7 +6320,7 @@
       - skill_kuangnuzhuisha
       - skill_hongtiannuxiongzhang
     ability: mark_ability_jinu
-    emblem: null
+    emblem: mark_emblem_rennai
     inheritedSkill: null
 - id: preset_palading_hp_spd_shengguangzhiming_gongzhengguangchong_zhengyizhihuo_bihuzhihuo
   format: arcadia.pet-preset
@@ -6626,7 +6626,7 @@
       - skill_kuaiji
       - skill_yiguangchaonengbo
     ability: mark_ability_dayan
-    emblem: null
+    emblem: mark_emblem_pengyou
     inheritedSkill: null
 - id: preset_dayanzai_spa_spe_tanliqianghua_fangsongjingti_kuaiji_xinlingmabishu
   format: arcadia.pet-preset
@@ -6644,7 +6644,7 @@
       - skill_kuaiji
       - skill_yiguangchaonengbo
     ability: mark_ability_dayan
-    emblem: null
+    emblem: mark_emblem_pengyou
     inheritedSkill: null
 - id: preset_lvwenhetong_hp_atk_qiuyu_yuyi_hetongpaopaoquan_zhaohuanhongshui
   format: arcadia.pet-preset
@@ -6806,7 +6806,7 @@
       - skill_talangchongji
       - skill_nuhailiantao
     ability: mark_ability_fengli
-    emblem: null
+    emblem: mark_emblem_xingzhi
     inheritedSkill: null
 - id: preset_lanhujing_atk_spe_fengli_sisui_yongbuyanbai_fengkuanglianchong
   format: arcadia.pet-preset
@@ -6824,7 +6824,7 @@
       - skill_fengkuanglianchong
       - skill_nuhailiantao
     ability: mark_ability_fengli
-    emblem: null
+    emblem: mark_emblem_xingzhi
     inheritedSkill: null
 - id: preset_diyite_hp_spa_spd_tisu_dizhenbo_podizhan_dihebo
   format: arcadia.pet-preset
@@ -6872,7 +6872,7 @@
       - skill_tisu
       - skill_shenzhihuanyingbo
     ability: mark_ability_mijing
-    emblem: null
+    emblem: mark_emblem_mituan
     inheritedSkill: null
 - id: preset_shenyite_hp_spa_xuruoshenzhou_shenzhixinxing_shenzhiyinxi_shenzhishunji
   format: arcadia.pet-preset
@@ -6890,7 +6890,7 @@
       - skill_shenzhishunji
       - skill_shenzhihuanyingbo
     ability: mark_ability_mijing
-    emblem: null
+    emblem: mark_emblem_mituan
     inheritedSkill: null
 - id: preset_shenyite_hp_spa_xuruoshenzhou_shenzhixinxing_shenzhilingyu_guiyituxi
   format: arcadia.pet-preset
@@ -6914,7 +6914,7 @@
       - skill_guiyituxi
       - skill_shenzhihuanyingbo
     ability: mark_ability_mijing
-    emblem: null
+    emblem: mark_emblem_mituan
     inheritedSkill: null
 - id: preset_shenyite_hp_spa_yitelingyu_shenzhilingyu_guiyituxi_shenzhixinxing
   format: arcadia.pet-preset
@@ -6938,7 +6938,7 @@
       - skill_guiyituxi
       - skill_shenzhihuanyingbo
     ability: mark_ability_mijing
-    emblem: null
+    emblem: mark_emblem_mituan
     inheritedSkill: null
 - id: preset_shenyite_hp_spa_yitelingyu_shenzhilingyu_guiyituxi_tisu
   format: arcadia.pet-preset
@@ -6956,7 +6956,7 @@
       - skill_guiyituxi
       - skill_shenzhihuanyingbo
     ability: mark_ability_mijing
-    emblem: null
+    emblem: mark_emblem_mituan
     inheritedSkill: null
 - id: preset_simoke_hp_spd_spe_shuiqiguantong_shuiqihushen_zhengqifengbao_zhengqibaofa
   format: arcadia.pet-preset
@@ -7250,7 +7250,7 @@
       - skill_fenglongdeyiren
       - skill_baoshalongjuanfeng
     ability: mark_ability_jifeng
-    emblem: null
+    emblem: mark_emblem_jufeng
     inheritedSkill: null
 - id: preset_gujialuosi_hp_def_spd_fengkuanghuida_yidugongdu_juduyeti_shuaitui
   format: arcadia.pet-preset
@@ -7316,7 +7316,7 @@
       - skill_jisushuipao
       - skill_jiliupo
     ability: mark_ability_liushui_spa_damage
-    emblem: null
+    emblem: mark_emblem_jiliu
     inheritedSkill: null
 - id: preset_qiuji_hp_atk_jiagu_daocijiaqiao_jiancichongzhuang_shazhili
   format: arcadia.pet-preset
@@ -7430,7 +7430,7 @@
       - skill_houkongfan
       - skill_xingchensuiquan
     ability: mark_ability_pianxie
-    emblem: null
+    emblem: mark_emblem_huizhi
     inheritedSkill: null
 - id: preset_luni_hp_atk_jiasu_xiaoruo_xingzhihui_suixingquan
   format: arcadia.pet-preset
@@ -7496,7 +7496,7 @@
       - skill_duzhijieji
       - skill_caihongluoxiaji
     ability: mark_ability_duzhi
-    emblem: null
+    emblem: mark_emblem_liangye
     inheritedSkill: null
 - id: preset_caoyuansu_hp_atk_fangqing_yuansushengfang_feiyezangbao_gaosuqiege
   format: arcadia.pet-preset
@@ -7544,7 +7544,7 @@
       - skill_huawu
       - skill_zhenjiabinglengjiang
     ability: mark_ability_huanxiang
-    emblem: null
+    emblem: mark_emblem_huashen
     inheritedSkill: null
 - id: preset_hanbinggui_hp_def_spd_ningjudongqi_dengmu_dongqisilie_dongqishenjie
   format: arcadia.pet-preset
@@ -7568,7 +7568,7 @@
       - skill_dongqishenjie
       - skill_wuxianbingjie
     ability: mark_ability_binggu
-    emblem: null
+    emblem: mark_emblem_dongqi
     inheritedSkill: skill_dengmu
 - id: preset_geerxike_hp_atk_kuangbaoxuli_pofangchongzhuang_yexingchongzhuang_dadihuifu
   format: arcadia.pet-preset
@@ -7592,7 +7592,7 @@
       - skill_dadihuifu
       - skill_kuangyebenteng
     ability: mark_ability_jianggu
-    emblem: null
+    emblem: mark_emblem_dadi
     inheritedSkill: null
 - id: preset_geerxike_hp_def_jianren_dadizhiqiang_dadihuifu_yexingchongzhuang
   format: arcadia.pet-preset
@@ -7640,7 +7640,7 @@
       - skill_zhendangdadi
       - skill_kuangyebenteng
     ability: mark_ability_jianggu
-    emblem: null
+    emblem: mark_emblem_dadi
     inheritedSkill: null
 - id: preset_yuemiya_spa_spe_guangqi_yinjiguangbo_shunguangyaoban_guangyingmoshu
   format: arcadia.pet-preset
@@ -7664,7 +7664,7 @@
       - skill_guangyingmoshu
       - skill_shiguangyongheng
     ability: mark_ability_jinian
-    emblem: null
+    emblem: mark_emblem_yinhen
     inheritedSkill: null
 - id: preset_teyite_hp_spe_tezhilingyu_ciyuanpingzhang_ciyuanren_lingnengwajie
   format: arcadia.pet-preset
@@ -7748,7 +7748,7 @@
       - skill_chongjia
       - skill_xingguanglieposhan
     ability: mark_ability_xingnian
-    emblem: null
+    emblem: mark_emblem_xingban
     inheritedSkill: null
 - id: preset_qixingpiao_hp_def_spd_zaishengfusu_xingban_xingyaodue_xingshan
   format: arcadia.pet-preset
@@ -7766,7 +7766,7 @@
       - skill_xingshan
       - skill_xingguanglieposhan
     ability: mark_ability_xingnian
-    emblem: null
+    emblem: mark_emblem_xingban
     inheritedSkill: null
 - id: preset_qixingpiao_hp_def_spd_zaishengfusu_xingban_xingyaodue_xingnian
   format: arcadia.pet-preset
@@ -7784,7 +7784,7 @@
       - skill_xingnian
       - skill_xingguanglieposhan
     ability: mark_ability_xingnian
-    emblem: null
+    emblem: mark_emblem_xingban
     inheritedSkill: null
 - id: preset_qixingpiao_hp_def_spd_zaishengfusu_xingban_xingyaodue_yaonian
   format: arcadia.pet-preset
@@ -7802,7 +7802,7 @@
       - skill_yaonian
       - skill_xingguanglieposhan
     ability: mark_ability_xingnian
-    emblem: null
+    emblem: mark_emblem_xingban
     inheritedSkill: null
 - id: preset_bengbengshu_atk_spe_shazhiqiu_suishaboji_fangshoufanji_yili
   format: arcadia.pet-preset
@@ -7826,7 +7826,7 @@
       - skill_yili
       - skill_kuangshatupo
     ability: mark_ability_tiaotiaoshu
-    emblem: null
+    emblem: mark_emblem_tiaotiaoshu
     inheritedSkill: null
 - id: preset_bengbengshu_atk_spe_shazhiqiu_suishaboji_fangshoufanji_yapo_jiansu
   format: arcadia.pet-preset
@@ -7844,7 +7844,7 @@
       - skill_yapo_jiansu
       - skill_kuangshatupo
     ability: mark_ability_tiaotiaoshu
-    emblem: null
+    emblem: mark_emblem_tiaotiaoshu
     inheritedSkill: null
 - id: preset_huokenuer_atk_spa_spe_huoshanzhili_rongyanchuanci_huoshanpenfa_yanzhizhua
   format: arcadia.pet-preset
@@ -7868,7 +7868,7 @@
       - skill_yanzhizhua
       - skill_huoshanbaoliequan
     ability: mark_ability_yangyan
-    emblem: null
+    emblem: mark_emblem_weiyan
     inheritedSkill: null
 - id: preset_huokenuer_atk_spa_spe_huoshanzhili_rongyanchuanci_huoshanpenfa_yanbao
   format: arcadia.pet-preset
@@ -7886,7 +7886,7 @@
       - skill_yanbao
       - skill_huoshanbaoliequan
     ability: mark_ability_yangyan
-    emblem: null
+    emblem: mark_emblem_weiyan
     inheritedSkill: null
 - id: preset_huokenuer_atk_spa_spe_huoshanzhili_rongyanchuanci_huoshanpenfa_yangyan
   format: arcadia.pet-preset
@@ -7904,7 +7904,7 @@
       - skill_yangyan
       - skill_huoshanbaoliequan
     ability: mark_ability_yangyan
-    emblem: null
+    emblem: mark_emblem_weiyan
     inheritedSkill: null
 - id: preset_baoxinzong_hp_spa_baimizhantang_meiweizongzi_wuguzawei_danhuangxianrouxian
   format: arcadia.pet-preset
@@ -7976,7 +7976,7 @@
       - skill_yuhe
       - skill_qiyeduoming
     ability: mark_ability_yangguang
-    emblem: null
+    emblem: mark_emblem_kangdu
     inheritedSkill: null
 - id: preset_xiaoxiaokui_2_hp_def_spd_wulicao_xuruo_ducao_fangqing
   format: arcadia.pet-preset
@@ -7994,7 +7994,7 @@
       - skill_fangqing
       - skill_qiyeduoming
     ability: mark_ability_yangguang
-    emblem: null
+    emblem: mark_emblem_kangdu
     inheritedSkill: null
 - id: preset_xiaoxiaokui_2_hp_def_spd_ningjudongqi_wulicao_xuruo_ducao
   format: arcadia.pet-preset
@@ -8018,7 +8018,7 @@
       - skill_ducao
       - skill_qiyeduoming
     ability: mark_ability_yangguang
-    emblem: null
+    emblem: mark_emblem_kangdu
     inheritedSkill: skill_ningjudongqi
 - id: preset_anmiya_spa_spe_ningju_kongqitianchong_luoxuanshuiqiang_ningjudongqi
   format: arcadia.pet-preset
@@ -8042,7 +8042,7 @@
       - skill_ningjudongqi
       - skill_yasuoningjupao
     ability: mark_ability_kongqi
-    emblem: null
+    emblem: mark_emblem_zhixi
     inheritedSkill: skill_ningjudongqi
 - id: preset_tuoniqiaoba_atk_spa_spe_jiaoliqianghua_wanliqianghua_chuixuezhiti_tiaoyuechongzhuang
   format: arcadia.pet-preset
@@ -8090,7 +8090,7 @@
       - skill_guanchuanchongji
       - skill_shenyuanzhendangbo
     ability: mark_ability_hongqiu
-    emblem: null
+    emblem: mark_emblem_lanqiu
     inheritedSkill: null
 - id: preset_ailisi_spa_spe_gongshi_secainingju_lianyidun_shenlanjulang
   format: arcadia.pet-preset
@@ -8138,7 +8138,7 @@
       - skill_miaozhun
       - skill_luoxuanchongjizuan
     ability: mark_ability_dayandujiao
-    emblem: null
+    emblem: mark_emblem_dayandujiao
     inheritedSkill: null
 - id: preset_zhongjiadujiao_hp_atk_spe_miaozhun_zhongjiachuanci_chongqunqianfu_xueyetunshi
   format: arcadia.pet-preset
@@ -8162,7 +8162,7 @@
       - skill_xueyetunshi
       - skill_luoxuanchongjizuan
     ability: mark_ability_dayandujiao
-    emblem: null
+    emblem: mark_emblem_dayandujiao
     inheritedSkill: null
 - id: preset_bulutuo_atk_spe_tizhongbaozhang_zhifanghudun_tuidao_yinghuazhifang
   format: arcadia.pet-preset
@@ -8300,7 +8300,7 @@
       - skill_lieyangsha
       - skill_xingxiniweiliusha
     ability: mark_ability_shabao
-    emblem: null
+    emblem: mark_emblem_shaying
     inheritedSkill: null
 - id: preset_kaiselin_hp_spa_jiare_jisuhuodan_yangyan_zhuorehuoyan
   format: arcadia.pet-preset
@@ -8372,7 +8372,7 @@
       - skill_xienianzhi
       - skill_sanyanjuguangbo
     ability: mark_ability_shihua
-    emblem: null
+    emblem: mark_emblem_jingsong
     inheritedSkill: null
 - id: preset_lifunajia_hp_atk_lengxue_hanbinglizhua_hanbingfanji_binglingjing
   format: arcadia.pet-preset
@@ -8396,7 +8396,7 @@
       - skill_binglingjing
       - skill_qianshemeiyingzhao
     ability: mark_ability_huanhua
-    emblem: null
+    emblem: mark_emblem_tuibian
     inheritedSkill: null
 - id: preset_boguta_hp_atk_chaoqiangtisheng_ziwotisheng_chaoqianganwei_bogushuaiwei
   format: arcadia.pet-preset
@@ -8462,7 +8462,7 @@
       - skill_yuecuoyueyong
       - skill_wanyouyinli
     ability: mark_ability_shifu
-    emblem: null
+    emblem: mark_emblem_zhongxin
     inheritedSkill: null
 - id: preset_niudun_hp_def_spd_manxinghuifu_jianren_guailijianita_shuaitui
   format: arcadia.pet-preset
@@ -8486,7 +8486,7 @@
       - skill_shuaitui
       - skill_wanyouyinli
     ability: mark_ability_shifu
-    emblem: null
+    emblem: mark_emblem_zhongxin
     inheritedSkill: null
 - id: preset_niudun_hp_def_spd_manxinghuifu_jianren_guailijianita_zuli
   format: arcadia.pet-preset
@@ -8504,7 +8504,7 @@
       - skill_zuli
       - skill_wanyouyinli
     ability: mark_ability_shifu
-    emblem: null
+    emblem: mark_emblem_zhongxin
     inheritedSkill: null
 - id: preset_atonggang_atk_spa_ganghuatuji_chenmentuji_teshufanshe_feidanlianshe
   format: arcadia.pet-preset
@@ -8552,7 +8552,7 @@
       - skill_jihanyaxi
       - skill_baishehanbingya
     ability: mark_ability_duya
-    emblem: null
+    emblem: mark_emblem_shexing
     inheritedSkill: null
 - id: preset_kasiqi_hp_spa_shejing_binglengduya_qianghuaduye_chanraozhongji
   format: arcadia.pet-preset
@@ -8570,7 +8570,7 @@
       - skill_chanraozhongji
       - skill_baishehanbingya
     ability: mark_ability_duya
-    emblem: null
+    emblem: mark_emblem_shexing
     inheritedSkill: null
 - id: preset_kasiqi_hp_spa_shejing_binglengduya_qianghuaduye_bainiantuibian
   format: arcadia.pet-preset
@@ -8588,7 +8588,7 @@
       - skill_bainiantuibian
       - skill_baishehanbingya
     ability: mark_ability_duya
-    emblem: null
+    emblem: mark_emblem_shexing
     inheritedSkill: null
 - id: preset_yingfeinidi_hp_atk_spa_zhuilongsuo_huanlongzhidun_huanlongderongyao_huanlongdeliren
   format: arcadia.pet-preset
@@ -8660,7 +8660,7 @@
       - skill_lajiaojiang
       - skill_malafengbao
     ability: mark_ability_mala
-    emblem: null
+    emblem: mark_emblem_qingtang
     inheritedSkill: null
 - id: preset_xiongwulang_hp_atk_xiongdeliliang_tianyuanguiyi_xiongdouquan_yuanqipofang
   format: arcadia.pet-preset
@@ -8840,5 +8840,5 @@
       - skill_kusechouda
       - skill_chaogansangshibo
     ability: mark_ability_ganjue
-    emblem: null
+    emblem: mark_emblem_tingjue
     inheritedSkill: skill_ningjudongqi

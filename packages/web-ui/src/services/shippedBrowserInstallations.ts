@@ -1,7 +1,7 @@
 import { assertEnvironmentRequirements, prepareRulesForContent } from '@arcadia-eternity/content-sdk/environment-rules'
 import { canonical, environmentVersion, gameplayRevision } from '@arcadia-eternity/pack-loader/native'
 import {
-  matchesShippedPacks,
+  canUpgradeShippedPacks,
   matchesShippedRecipe,
   readShippedPacks,
 } from '@arcadia-eternity/pack-loader/browser-install'
@@ -41,12 +41,7 @@ export function newerShippedRecipe(info: BrowserEnvironmentInfo, receipts: NonNu
     direct.length !== 1 ||
     direct[0]?.name !== installed.name ||
     info.packages.length !== extras.length + 2 ||
-    (extras.length > 0 &&
-      (receipt.id !== 'random-battle' ||
-        !matchesShippedPacks({
-          [baseName]: '',
-          ...Object.fromEntries(extras.map(pkg => [pkg.name, pkg.resolved ?? ''])),
-        }))) ||
+    (extras.length > 0 && (receipt.id !== 'random-battle' || !canUpgradeShippedPacks(extras))) ||
     !info.packages.some(pkg => pkg.name === baseName)
   )
     return

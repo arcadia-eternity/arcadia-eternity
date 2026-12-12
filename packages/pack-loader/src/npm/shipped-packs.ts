@@ -1,6 +1,7 @@
 import { sha512 } from '@noble/hashes/sha2.js'
 import { gunzipSync } from 'fflate/browser'
 import { unpackTar } from 'modern-tar'
+import semver from 'semver'
 import { validatePackagePath } from './manifest'
 import { digestJson } from '../works/model'
 import lock from './shipped/lock.json' with { type: 'json' }
@@ -18,6 +19,21 @@ export function matchesShippedPacks(dependencies: Record<string, string>) {
     Object.keys(dependencies).length === pins.length + 1 &&
     Object.hasOwn(dependencies, base) &&
     pins.every(pin => dependencies[pin.name] === pin.resolved)
+  )
+}
+
+export function canUpgradeShippedPacks(installed: readonly { name: string; version: string; resolved?: string }[]) {
+  return (
+    installed.length === pins.length &&
+    pins.every(pin => {
+      const prior = installed.find(pkg => pkg.name === pin.name)
+      return (
+        prior &&
+        semver.valid(prior.version) === prior.version &&
+        semver.lte(prior.version, pin.version) &&
+        prior.resolved === pin.resolved.replaceAll(pin.version, prior.version)
+      )
+    })
   )
 }
 
