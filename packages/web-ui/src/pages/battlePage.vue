@@ -1516,6 +1516,13 @@ async function useSkillAnimate(messages: BattleMessage[]): Promise<void> {
   const useSkill = messages.filter(m => m.type === BattleMessageType.SkillUse)[0]
   if (!useSkill) return
 
+  const missedEntirely =
+    messages.some(msg => msg.type === BattleMessageType.SkillMiss) &&
+    !messages.some(
+      msg =>
+        (msg.type === BattleMessageType.Damage || msg.type === BattleMessageType.DamageFail) &&
+        msg.data.source === useSkill.data.skill,
+    )
   const side = getTargetSide(useSkill.data.user)
   activeSkill.value = { id: useSkill.data.skill, side }
 
@@ -1646,7 +1653,7 @@ async function useSkillAnimate(messages: BattleMessage[]): Promise<void> {
     const animateCompletePromise = animationWait.complete
     if (!useImageEffect && source) {
       // VFX is cosmetic: play it only when the bytes are already in memory, and fetch them for a later cast.
-      const vfxUrl = messages.some(msg => msg.type === BattleMessageType.SkillMiss)
+      const vfxUrl = missedEntirely
         ? ''
         : (appearance?.vfx ?? resolveSkillVfxUrl(baseSkillData))
       const prepared = vfxUrl ? peekMediaBytes(vfxUrl, 'swf') : undefined
@@ -1667,10 +1674,7 @@ async function useSkillAnimate(messages: BattleMessage[]): Promise<void> {
 
     await hitPromise
     assertExecution(execution)
-    if (
-      (category !== Category.Climax || useImageEffect) &&
-      !messages.some(msg => msg.type === BattleMessageType.SkillMiss)
-    )
+    if ((category !== Category.Climax || useImageEffect) && !missedEntirely)
       playSkillSound(baseSkillId, appearance?.sfx)
 
     for (const msg of messages) {
