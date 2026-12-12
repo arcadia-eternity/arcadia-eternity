@@ -1,6 +1,7 @@
 import { ElSelect, ElOption, ElSelectV2 } from 'element-plus'
 import { mount } from '@vue/test-utils'
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, onTestFinished, vi } from 'vitest'
+import * as mediaLoader from '@/services/mediaLoader'
 import RecordForm from '../RecordForm.vue'
 import ChoicePicker from '../ChoicePicker.vue'
 import type { ContentRow, SharedField } from '../types'
@@ -67,9 +68,19 @@ it('round-trips the next full round option', async () => {
 
 describe('shared YAML fields', () => {
   it('shows the existing element icon while localized choices retain their schema values', async () => {
+    const loadMedia = vi.spyOn(mediaLoader, 'loadMedia').mockResolvedValue(new Blob([], { type: 'image/png' }))
+    onTestFinished(() => {
+      loadMedia.mockRestore()
+      mediaLoader.setBaseBattleUi([])
+    })
+    mediaLoader.setBaseBattleUi([
+      { id: 'water', source: 'https://assets.test/water.png', tags: ['battle-ui:element:Water'] },
+      { id: 'fire', source: 'https://assets.test/fire.png', tags: ['battle-ui:element:Fire'] },
+    ])
     const wrapper = form({ id: 'hit', element: 'Water', category: 'Physical' }, [], 'skills')
     try {
       expect(wrapper.get('.element-icon').attributes('alt')).toBe('Water')
+      expect(loadMedia).toHaveBeenLastCalledWith('image', 'https://assets.test/water.png', expect.any(AbortSignal))
       await wrapper.findAllComponents(ElSelect)[0]!.setValue('Fire')
       expect(wrapper.emitted('change')?.[0]?.[0]).toMatchObject({ element: 'Fire', category: 'Physical' })
       await wrapper.findAllComponents(ElSelect)[1]!.setValue('Special')
@@ -82,6 +93,7 @@ describe('shared YAML fields', () => {
       ).toBe('特攻')
       await wrapper.setProps({ record: { id: 'hit', element: 'Fire', category: 'Special' } })
       expect(wrapper.get('.element-icon').attributes('alt')).toBe('Fire')
+      expect(loadMedia).toHaveBeenLastCalledWith('image', 'https://assets.test/fire.png', expect.any(AbortSignal))
     } finally {
       wrapper.unmount()
     }
