@@ -18,6 +18,16 @@ import { beforeSkillHit } from '../skill-events'
 import { afterOpponentSkill } from '../skill-queries'
 
 export function buildAddedPower() {
+  const powerPerShunliu = beforeSkillHit(
+    contexts.skillUse.apply(
+      ops.addPower(
+        ownerMarksById('mark_shunliu')
+          .select(mark => mark.stack)
+          .all()
+          .map(stacks => (stacks[0] ?? 0) * 30),
+      ),
+    ),
+  )
   return defineEffects({
     effect_skill_add_power_10_per_opponent_manxingduyao: {
       triggers: [EffectTrigger.AfterUseSkillCheck],
@@ -82,24 +92,8 @@ export function buildAddedPower() {
     effect_skill_add_power_30_has_mark_yinghua: addSkillPower(30, ownerHasMark('mark_yinghua')),
     effect_skill_add_power_30_if_female: addSkillPower(30, ownerPetValues.hasGender('Female')),
     effect_skill_add_power_30_if_male: addSkillPower(30, ownerPetValues.hasGender('Male')),
-    effect_skill_add_power_30_per_shunliu: addSkillPower(
-      ownerMarksById('mark_shunliu')
-        .select(mark => mark.stack)
-        .all()
-        .map(items => items.map((n, index) => Math.floor(n * (index === 0 ? 30 : 0)))),
-      ownerHasMark('mark_shunliu'),
-    ),
-    effect_skill_add_power_30_per_stack_if_has_shunliu: beforeSkillHit(
-      contexts.skillUse.apply(
-        ops.addPower(
-          ownerMarksById('mark_shunliu')
-            .select(mark => mark.stack)
-            .all()
-            .map(items => items.map((n, index) => Math.floor(n * (index === 0 ? 30 : 0)))),
-        ),
-      ),
-      ownerHasMark('mark_shunliu'),
-    ),
+    effect_skill_add_power_30_per_shunliu: powerPerShunliu,
+    effect_skill_add_power_30_per_stack_if_has_shunliu: powerPerShunliu,
     effect_skill_add_power_30_per_usetime: addSkillPower(repeatBonus(30, 3)),
     effect_skill_add_power_35_if_opponent_spa_gt_atk: addSkillPower(
       35,

@@ -162,7 +162,7 @@ mark_ability_gugao:
   description: 对手不会获得攻击怒气
 mark_ability_liuzhuan:
   name: 流转
-  description: 物攻使自身获得1层<mark>mark_shunliu</mark>，特攻使自身获得1层<mark>mark_niliu</mark>
+  description: 命中后、伤害结算前，物攻获得1层<mark>mark_shunliu</mark>，特攻获得1层<mark>mark_niliu</mark>
 mark_ability_leishen:
   name: 雷神
   description: 出场时使环境变为<mark>mark_global_leibaotian</mark>

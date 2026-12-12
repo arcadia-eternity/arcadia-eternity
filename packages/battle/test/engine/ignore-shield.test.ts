@@ -59,7 +59,7 @@ it('restores the native effect from a fresh catalog and re-queries restored supp
   const skill = a.activePet.skills[0]
   const fire = () => {
     const use = new UseSkillContext(new TurnContext(restored), a, a.activePet, AttackTargetOpinion.opponent, skill)
-    restored.applyEffects(use, EffectTrigger.AfterUseSkillCheck, skill)
+    restored.applyEffects(use, EffectTrigger.BeforeHit, skill)
     return use.ignoreShield
   }
   expect(fire()).toBe(true)

@@ -822,10 +822,63 @@ it.each([
   expect(cast.priority).toBe(priority)
 })
 
+it.each([
+  ['skill_zhulangzhuiji', 70],
+  ['skill_feiliuzhixia', 90],
+] as const)('流转在 %s 计算威力前叠加顺流，落空不叠层', (skill, power) => {
+  const { owner, opponent, use } = petBattle('pet_naiputulong', [skill])
+  opponent.activePet.attributeSystem.updateBaseValue('maxHp', 1600)
+  opponent.activePet.currentHp = 1600
+  const stacks = () => owner.activePet.marks.find(mark => mark.baseId === 'mark_shunliu')?.stack ?? 0
+  const speed = owner.activePet.stat.spe
+  use(skill, owner, false)
+  expect(stacks()).toBe(0)
+  for (const count of [1, 2, 2]) {
+    expect(use(skill).power).toBe(power + count * 30)
+    expect(stacks()).toBe(count)
+    expect(owner.activePet.stat.spe).toBe(speed + count * 25)
+  }
+})
+
+it('流转使川流在首次物攻命中时就额外恢复5点怒气', () => {
+  const { owner, use } = petBattle('pet_naiputulong', ['skill_feiliuzhixia'], 'mark_emblem_chuanliu')
+  use('skill_feiliuzhixia')
+  expect(owner.currentRage).toBe(owner.maxRage - 25 + 15 + 5)
+})
+
+it('流转在顺势突破和逆行反击结算前切换顺逆流，未命中和属性技能不切换', () => {
+  const { owner, opponent, use } = petBattle('pet_naiputulong', [
+    'skill_shunshitupo',
+    'skill_nixingfanji',
+    'skill_yueguang',
+  ])
+  opponent.activePet.attributeSystem.updateBaseValue('maxHp', 1600)
+  opponent.activePet.currentHp = 1600
+  const currents = () => owner.activePet.marks.filter(mark => ['mark_shunliu', 'mark_niliu'].includes(mark.baseId))
+  expect(use('skill_shunshitupo').ignoreShield).toBe(true)
+  use('skill_nixingfanji', owner, false)
+  use('skill_yueguang')
+  expect(currents().map(mark => mark.baseId)).toEqual(['mark_shunliu'])
+  for (const count of [1, 2]) {
+    const damage = use('skill_nixingfanji').damageSummary!.hits[0]!
+    expect(damage.modifiedDamage - damage.originalDamage).toBe(30 * count)
+    expect(currents().map(mark => [mark.baseId, mark.stack])).toEqual([['mark_niliu', count]])
+  }
+})
+
+it('逆流而上首次命中就按新获得的逆流恢复体力', () => {
+  const { owner, use } = petBattle('pet_naiputulong', ['skill_niliuershang'])
+  const pet = owner.activePet
+  pet.currentHp = 100
+  use('skill_niliuershang')
+  expect(pet.currentHp).toBe(100 + Math.floor(pet.stat.maxHp / 16))
+})
+
 it('逆水行舟仅在持有逆流时跳过命中检定', () => {
   const { battle, owner, use } = petBattle('pet_naiputulong', ['skill_nishuixingzhou', 'skill_shuiqiang'])
   vi.spyOn(battle, 'random').mockReturnValue(0.999)
   expect(use('skill_nishuixingzhou', owner, null).hitResult).toBe(false)
+  expect(owner.activePet.marks.some(mark => mark.baseId === 'mark_niliu')).toBe(false)
   use('skill_shuiqiang')
   expect(owner.activePet.marks.some(mark => mark.baseId === 'mark_niliu')).toBe(true)
   expect(use('skill_nishuixingzhou', owner, null).hitResult).toBe(true)
