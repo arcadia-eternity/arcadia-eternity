@@ -1,5 +1,12 @@
 # Changelog
 
+## [6.9.0](https://github.com/arcadia-eternity/arcadia-eternity/compare/data-pack-base-v6.8.0...data-pack-base-v6.9.0) (2026-12-12)
+
+
+### ✨ Features
+
+* **content:** bundle three verified community releases with the official random battle environment ([d454751](https://github.com/arcadia-eternity/arcadia-eternity/commit/d4547519cd74ec051f8049ec3ffd1685c028a2a7))
+
 ## [6.8.0](https://github.com/arcadia-eternity/arcadia-eternity/compare/data-pack-base-v6.7.1...data-pack-base-v6.8.0) (2026-12-12)
 
 
