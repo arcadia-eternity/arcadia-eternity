@@ -1653,9 +1653,7 @@ async function useSkillAnimate(messages: BattleMessage[]): Promise<void> {
     const animateCompletePromise = animationWait.complete
     if (!useImageEffect && source) {
       // VFX is cosmetic: play it only when the bytes are already in memory, and fetch them for a later cast.
-      const vfxUrl = missedEntirely
-        ? ''
-        : (appearance?.vfx ?? resolveSkillVfxUrl(baseSkillData))
+      const vfxUrl = missedEntirely ? '' : (appearance?.vfx ?? resolveSkillVfxUrl(baseSkillData))
       const prepared = vfxUrl ? peekMediaBytes(vfxUrl, 'swf') : undefined
       const vfx =
         prepared ?? (vfxUrl && appearance?.vfx ? peekMediaBytes(resolveSkillVfxUrl(baseSkillData), 'swf') : undefined)
