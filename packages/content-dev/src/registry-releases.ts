@@ -1,4 +1,5 @@
 import semver from 'semver'
+import { matchesShippedRecipe } from '@arcadia-eternity/pack-loader/browser-install'
 import { matchesWorkshopSource } from '@arcadia-eternity/pack-loader/workshop'
 import { isRecord } from './types.ts'
 import { officialBasePackage, officialEnvironmentPackages } from './official-environment-packages.ts'
@@ -200,7 +201,8 @@ export async function officialEnvironmentCatalog(
         if (
           document.id !== id ||
           document.sources.length ||
-          Object.keys(document.packages).length !== 1 ||
+          (Object.keys(document.packages).length !== 1 &&
+            !(id === 'random-battle' && (await matchesShippedRecipe(document)))) ||
           document.packages[officialBasePackage] !== baseVersion
         )
           throw new Error('OFFICIAL_ENVIRONMENT_PACKAGE_MISMATCH: ' + name)

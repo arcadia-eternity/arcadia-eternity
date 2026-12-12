@@ -21,10 +21,23 @@ test('the host selects environment packages independently of base metadata and r
   await writeFile(join(root, 'package.json'), JSON.stringify({ name, version, arcadiaEnvironments: ['malicious'] }))
   const read = async (pkg, selected) => {
     const path = new URL(`../../../packs/${pkg.split('/')[1]}/package.json`, import.meta.url)
-    return { ...JSON.parse(await readFile(path, 'utf8')), version: selected, dependencies: { [name]: version } }
+    const source = JSON.parse(await readFile(path, 'utf8'))
+    return { ...source, version: selected, dependencies: { [name]: version, ...source.arcadiaShippedDependencies } }
   }
   const legacy = ['builtin-server', 'training-120']
   const selection = [...legacy, { id: 'random-battle', version: '8.0.2' }]
+  await assert.rejects(
+    officialEnvironmentCatalog(
+      version,
+      async (pkg, selected) => {
+        const manifest = await read(pkg, selected)
+        if (pkg.endsWith('random-battle')) manifest.dependencies['@arcadia-eternity/golden-zodiac-community'] = '0.1.3'
+        return manifest
+      },
+      selection,
+    ),
+    /OFFICIAL_ENVIRONMENT_PACKAGE_MISMATCH/,
+  )
   for (const recipes of [legacy, selection]) {
     const directory = join(root, String(recipes.length))
     const catalog = await stageOfficialEnvironmentPackages(version, directory, read, recipes)

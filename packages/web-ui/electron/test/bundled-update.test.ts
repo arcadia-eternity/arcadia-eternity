@@ -226,7 +226,7 @@ test(
       cp(join(project, 'node_modules', name), bundled, { recursive: true }),
     )
     const manifest = JSON.parse(await readFile(join(bundled, 'package.json')))
-    manifest.version = '3.0.0'
+    manifest.version = '6.4.0'
     manifest.engines = { arcadia: compatibleRange }
     await writeFile(join(bundled, 'package.json'), JSON.stringify(manifest))
     const effectFile = join(bundled, manifest.arcadia.effectArtifact)
@@ -236,14 +236,14 @@ test(
     await writeFile(effectFile, JSON.stringify(effect))
     const bytes = await withShippedCatalogArchive(bundled, undefined, file => readFile(file))
     await writeFile(effectFile, originalEffect)
-    manifest.version = '2.0.0'
+    manifest.version = '6.3.0'
     manifest.engines = { arcadia: '*' }
     await writeFile(join(bundled, 'package.json'), JSON.stringify(manifest))
     const candidate = {
       name,
-      version: '3.0.0',
+      version: '6.4.0',
       range: compatibleRange,
-      url: 'https://registry.npmjs.org/@arcadia-eternity/data-pack-base/-/data-pack-base-3.0.0.tgz',
+      url: 'https://registry.npmjs.org/@arcadia-eternity/data-pack-base/-/data-pack-base-6.4.0.tgz',
       integrity: 'sha512-' + createHash('sha512').update(bytes).digest('base64'),
     }
     const fetchFromHost = globalThis.fetch
@@ -259,8 +259,8 @@ test(
             'https://registry.npmjs.org/' + encodeURIComponent(recipe.name) + '/' + candidate.version
           ) {
             recipe.version = candidate.version
-            recipe.dependencies = { [name]: candidate.version }
-            recipe.arcadiaEnvironment.name += ' (updated)'
+            recipe.dependencies = { [name]: candidate.version, ...recipe.arcadiaShippedDependencies }
+            if (suffix !== 'random-battle') recipe.arcadiaEnvironment.name += ' (updated)'
             return Response.json(recipe)
           }
         }
@@ -278,7 +278,7 @@ test(
       for (const suffix of ['default', 'training-120', 'random-battle']) {
         const recipe = JSON.parse(await readFile(resolve('packs/environment-' + suffix, 'package.json'), 'utf8'))
         recipe.version = version
-        if (updated) recipe.arcadiaEnvironment.name += ' (updated)'
+        if (updated && suffix !== 'random-battle') recipe.arcadiaEnvironment.name += ' (updated)'
         await writeFile(resolveRecipe(recipe.name + '/package.json'), JSON.stringify(recipe))
       }
     }
@@ -336,6 +336,7 @@ test(
       await openBuiltinEnvironment({
         workspace,
         library,
+        withShippedEnvironmentProject,
         catalog,
         synchronizeShippedEnvironments,
         validate,
@@ -455,14 +456,13 @@ test(
           await library.resume()
           return (await library.list()).packages.find(item => item.bundled)
         }
-        // A future host can still run the older, previously verified v2 held locally.
-        assert.equal((await restart('1.0.0', futureClientVersion, '*')).id, previous.id)
+        assert.equal((await restart('6.2.0', futureClientVersion, '*')).id, previous.id)
         await activateOfficialEnvironments(library, synchronize)
-        assert.equal((await restart('2.0.0', clientVersion, '*')).id, updatedId)
+        assert.equal((await restart('6.3.0', clientVersion, '*')).id, updatedId)
         await activateOfficialEnvironments(library, synchronize)
         await writeFile(effectFile, JSON.stringify(effect))
         manifest.description = 'packaging metadata only'
-        assert.equal((await restart('3.0.0', clientVersion, compatibleRange)).id, updatedId)
+        assert.equal((await restart(candidate.version, clientVersion, compatibleRange)).id, updatedId)
         const pinnedSame = { ...current.document, id: 'same-version-pin' }
         await workspace.prepareEnvironment(
           {
@@ -476,7 +476,7 @@ test(
         const file = manifest.arcadia.catalog
         const original = await readFile(join(bundled, file), 'utf8')
         await writeFile(join(bundled, file), original + '\n')
-        const selected = await restart('3.0.0', clientVersion, compatibleRange)
+        const selected = await restart(candidate.version, clientVersion, compatibleRange)
         assert.notEqual(selected.id, updatedId)
         let failOnce = true
         await activateOfficialEnvironments(library, async () => {
@@ -487,7 +487,7 @@ test(
           await synchronize()
         })
         assert.equal((await library.list()).packages.find(item => item.bundled).id, updatedId)
-        await restart('3.0.0', clientVersion, compatibleRange)
+        await restart(candidate.version, clientVersion, compatibleRange)
         await activateOfficialEnvironments(library, synchronize)
         for (const [id, expected] of [
           [envId, original + '\n'],

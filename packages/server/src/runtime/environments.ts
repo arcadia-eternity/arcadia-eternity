@@ -12,6 +12,7 @@ import { resolve } from 'node:path'
 import {
   catalogMaterialDigest,
   emptyNpmContentHost,
+  matchesShippedRecipe,
   prepareNpmProject,
   readNpmAdmission,
   type PreparedNpmEnvironment,
@@ -116,13 +117,23 @@ export class ServerEnvironmentRegistry {
   async prepareNpm(
     directory: string,
     approvalFile: string | Awaited<ReturnType<typeof readNpmAdmission>> = resolve(directory, 'arcadia-admission.json'),
-    preparation: { effectPreparation?: 'compile' | 'prebuilt-only' } = {},
+    preparation: {
+      effectPreparation?: 'compile' | 'prebuilt-only'
+      document?: { packages: Record<string, string> }
+    } = {},
   ): Promise<ServerEnvironmentDescriptor> {
     if (this.closed) throw new EnvironmentError('SERVER_STOPPED')
     const approval = typeof approvalFile === 'string' ? await readNpmAdmission(approvalFile) : approvalFile
     const prepared = await prepareNpmProject(directory, emptyNpmContentHost, approval, preparation)
     try {
-      const thirdParty = prepared.installation.packages.some(pkg => pkg.manifest)
+      const verified = prepared.verifiedShippedBase
+      const approved =
+        verified &&
+        preparation.document &&
+        preparation.document.packages['@arcadia-eternity/data-pack-base'] === verified.version &&
+        (await matchesShippedRecipe(preparation.document)) &&
+        (await this.knowsOfficialMaterial?.(verified.digest))
+      const thirdParty = !approved && prepared.installation.packages.some(pkg => pkg.manifest)
       let bundled = false
       const installedBase = prepared.installation.packages.find(pkg => pkg.officialHost)
       if (installedBase) {
@@ -138,8 +149,8 @@ export class ServerEnvironmentRegistry {
             kind => digest(prepared.data[kind]) === digest(shipped.data[kind]),
           ),
         )
-        let trustedCode = sameCode
-        if (!bundled && this.knowsOfficialMaterial && (!sameCode || !thirdParty)) {
+        let trustedCode = approved || sameCode
+        if (!approved && !bundled && this.knowsOfficialMaterial && (!sameCode || !thirdParty)) {
           const known = await this.knowsOfficialMaterial(
             await catalogMaterialDigest(resolve(directory, installedBase.location)),
           )

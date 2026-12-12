@@ -9,7 +9,8 @@ const base = '@arcadia-eternity/data-pack-base'
 type Synchronize = () => Promise<unknown>
 type BuiltinEnvironmentInput = {
   workspace: Parameters<typeof synchronize>[0]
-  library: Pick<ContentLibrary, 'acquireDefaultProject' | 'prepareEnvironmentProject'>
+  library: Pick<ContentLibrary, 'acquireDefaultProject'>
+  withShippedEnvironmentProject: typeof import('@arcadia-eternity/pack-loader/node').withShippedEnvironmentProject
   catalog: Parameters<typeof synchronize>[1]
   previousEnvironmentId?: string
   validate: StaticPreparer
@@ -60,6 +61,7 @@ export async function openBuiltinEnvironment({
   previousEnvironmentId,
   validate,
   synchronizeShippedEnvironments,
+  withShippedEnvironmentProject,
 }: BuiltinEnvironmentInput) {
   const lease = await library.acquireDefaultProject()
   try {
@@ -75,12 +77,11 @@ export async function openBuiltinEnvironment({
           !document.sources.length
         )
           return workspace.prepareEnvironment({ ...input, projectDirectory: lease.directory! }, validate)
-        const project = await library.prepareEnvironmentProject(document, { offline: true })
-        try {
-          return await workspace.prepareEnvironment({ ...input, projectDirectory: project.directory }, validate)
-        } finally {
-          await project.release()
-        }
+        return withShippedEnvironmentProject(
+          join(lease.directory!, 'node_modules', base),
+          projectDirectory => workspace.prepareEnvironment({ ...input, projectDirectory }, validate),
+          document.packages,
+        )
       },
       join(lease.directory!, 'node_modules', base),
     )

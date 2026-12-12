@@ -3,6 +3,14 @@ import assert from 'node:assert/strict'
 import { mkdtemp, mkdir, readFile, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
+import { fileURLToPath } from 'node:url'
+import {
+  emptyNpmContentHost,
+  matchesShippedRecipe,
+  prepareNpmProject,
+  prepareShippedEnvironment,
+  withShippedEnvironmentProject,
+} from '@arcadia-eternity/pack-loader/node'
 import {
   assertEnvironmentRequirements,
   assertEnvironmentTeam,
@@ -21,11 +29,30 @@ const pet = (species = 'sample:pet', values = {}) => ({ species, skills: ['sampl
 const rules = values => ({ schemaVersion: 1, ...values })
 const rejected = run => assert.throws(run, { code: 'ENVIRONMENT_TEAM_REJECTED' })
 
-test('the official random pool resolves complete builds and treats universal attacks as neutral for drafting only', async () => {
+test('the official random pool resolves complete builds and treats universal attacks as neutral for drafting only', async context => {
   const read = async path => JSON.parse(await readFile(new URL('../../../packs/' + path, import.meta.url)))
-  const { data } = await read('base/dist/content.json')
-  const { arcadiaEnvironment } = await read('environment-random-battle/package.json')
-  const declaration = arcadiaEnvironment.rules
+  const document = environmentProjectDocument(await read('environment-random-battle/package.json'))
+  const prepared = await prepareShippedEnvironment(
+    fileURLToPath(new URL('../../../packs/base', import.meta.url)),
+    document.packages,
+  )
+  context.after(() => prepared.dispose())
+  const data = structuredClone(prepared.data)
+  const declaration = document.rules
+  if (Object.keys(document.packages).length > 1) {
+    assert.ok(prepared.verifiedShippedBase)
+    assert.ok(await matchesShippedRecipe(document))
+    assert.equal(await matchesShippedRecipe({ ...document, id: 'copy' }), false)
+    assert.equal(await matchesShippedRecipe({ ...document, rules: { schemaVersion: 2 } }), false)
+    const references = declaration.team.randomPool.flatMap(row => row.presets.map(item => item.preset))
+    assert.deepEqual(
+      references.filter(id => id.includes(':')).sort(),
+      data.presets
+        .map(row => row.id)
+        .filter(id => id.includes(':'))
+        .sort(),
+    )
+  }
   const { rules } = prepareRulesForContent(declaration, data)
   assert.deepEqual(validateEnvironmentRules(rules), rules)
   const pool = rules.team.randomPool
@@ -57,6 +84,33 @@ test('the official random pool resolves complete builds and treats universal att
   assert.throws(() => prepareRulesForContent(declaration, data), /INVALID_RANDOM_PRESET/)
 })
 
+test('a copied lock and matching package version cannot approve modified shipped effects', async () => {
+  const root = fileURLToPath(new URL('../../../packs/base', import.meta.url))
+  const source = JSON.parse(
+    await readFile(new URL('../../../packs/environment-random-battle/package.json', import.meta.url)),
+  )
+  const document = environmentProjectDocument(source)
+  const name = Object.keys(source.arcadiaShippedDependencies)[0]
+  await withShippedEnvironmentProject(
+    root,
+    async directory => {
+      const packageRoot = join(directory, 'node_modules', name)
+      const manifest = JSON.parse(await readFile(join(packageRoot, 'package.json')))
+      const file = join(packageRoot, manifest.arcadia.effectArtifact)
+      const artifact = JSON.parse(await readFile(file))
+      artifact.source += '\n'
+      await writeFile(file, JSON.stringify(artifact))
+      const prepared = await prepareNpmProject(directory, emptyNpmContentHost, { policy: { profile: 'official' } })
+      try {
+        assert.equal(prepared.verifiedShippedBase, undefined)
+      } finally {
+        await prepared.dispose()
+      }
+    },
+    document.packages,
+  )
+})
+
 test('official source recipes resolve to the same rules and exact base dependency as their release manifests', async () => {
   const base = '@arcadia-eternity/data-pack-base'
   for (const [directory, id, max] of [
@@ -68,7 +122,7 @@ test('official source recipes resolve to the same rules and exact base dependenc
     const document = environmentProjectDocument(source)
     assert.equal(document.id, id)
     assert.equal(document.rules.mechanics.individualValues.max, max)
-    assert.deepEqual(document.packages, { [base]: source.version })
+    assert.deepEqual(document.packages, { [base]: source.version, ...source.arcadiaShippedDependencies })
     assert.deepEqual(document, environmentManifestDocument({ ...source, dependencies: document.packages }))
     assert.throws(() => environmentManifestDocument(source))
     assert.throws(() => environmentProjectDocument({ ...source, name: 'community-environment' }))

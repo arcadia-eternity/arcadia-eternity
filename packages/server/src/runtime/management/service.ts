@@ -684,7 +684,10 @@ export class ManagementService {
             profile: executionPolicy === 'peer' || this.options.allowThirdPartyExecution ? 'self-hosted' : 'official',
           },
         },
-        { effectPreparation: this.options.allowThirdPartyExecution ? 'compile' : 'prebuilt-only' },
+        {
+          effectPreparation: this.options.allowThirdPartyExecution ? 'compile' : 'prebuilt-only',
+          document: lease.document,
+        },
       )
       candidateId = descriptor.id
       if (

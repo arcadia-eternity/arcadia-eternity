@@ -418,8 +418,18 @@ function getContentLibrary() {
       },
       validate: async (directory, signal, catalog) => {
         const { validateWorkspaceProject } = await loadRuntimeModule('@arcadia-eternity/server')
-        for (const draft of catalog.environments)
-          await validateWorkspaceProject({ directory, signal, draft }, { effectPreparation: 'prebuilt-only' })
+        const { withShippedEnvironmentProject } = await loadRuntimeModule('@arcadia-eternity/pack-loader/node')
+        for (const draft of catalog.environments) {
+          const validate = (project: string) =>
+            validateWorkspaceProject({ directory: project, signal, draft }, { effectPreparation: 'prebuilt-only' })
+          if (Object.keys(draft.packages).length === 1) await validate(directory)
+          else
+            await withShippedEnvironmentProject(
+              path.join(directory, 'node_modules', '@arcadia-eternity/data-pack-base'),
+              validate,
+              draft.packages,
+            )
+        }
       },
     },
     sources: readDesktopContentSources(process.argv.slice(1), root),
@@ -652,6 +662,8 @@ async function refreshDesktopEnvironments(workspace: OwnedContentWorkspace) {
   builtinEnvironment = await openBuiltinEnvironment({
     workspace,
     library,
+    withShippedEnvironmentProject: (await loadRuntimeModule('@arcadia-eternity/pack-loader/node'))
+      .withShippedEnvironmentProject,
     validate: validateWorkspaceProject,
     catalog,
     previousEnvironmentId,

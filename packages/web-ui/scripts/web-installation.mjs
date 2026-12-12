@@ -4,7 +4,7 @@ import { dirname, join, relative, resolve as resolvePath } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { gzipSync, gunzipSync } from 'node:zlib'
 import { parseSkinRelease, verifyPresentationFile } from '@arcadia-eternity/schema'
-import { validatePackagePath } from '@arcadia-eternity/pack-loader/browser-install'
+import { readShippedPacks, validatePackagePath } from '@arcadia-eternity/pack-loader/browser-install'
 import { packTar, unpackTar } from 'modern-tar'
 import { withShippedEnvironmentProject } from '@arcadia-eternity/pack-loader/node'
 import { readOfficialEnvironments } from '@arcadia-eternity/content-sdk/management-workspace'
@@ -56,7 +56,11 @@ export async function buildWebInstallation() {
     const presentation = JSON.parse(material.get(manifest.arcadia.presentation))
     for (const resource of presentation.resources.filter(row => row.kind === 'file'))
       files.set('pack-assets/' + resource.sha256, material.get(resource.source))
-    const mediaSources = officialMediaSources([...presentation.resources, ...skinResources])
+    const mediaSources = officialMediaSources([
+      ...presentation.resources,
+      ...skinResources,
+      ...(await shippedMedia(definitions)),
+    ])
     files.set('official-content/media.json', JSON.stringify(Object.fromEntries(mediaSources)))
     const archive = gzipSync(
       await packTar(
@@ -74,12 +78,26 @@ export async function buildWebInstallation() {
   return { files, mediaTargets: [], dispose() {} }
 }
 
-export async function packageMedia(archive) {
+async function shippedMedia(release) {
+  const random = release?.environments?.find(doc => doc.id === 'random-battle')
+  if (!random || Object.keys(random.packages).length === 1) return []
+  const packs = await readShippedPacks(random.packages)
+  return packs.flatMap(({ files }) => {
+    const json = path => JSON.parse(new TextDecoder().decode(files.get(path)))
+    return json(json('package.json').arcadia.presentation).resources
+  })
+}
+
+export async function packageMedia(archive, release) {
   const entries = await unpackTar(gunzipSync(archive))
   const files = new Map(entries.map(entry => [entry.header.name, entry.data]))
   const json = path => JSON.parse(new TextDecoder().decode(files.get('package/' + path)))
   const pkg = json('package.json')
-  return [...json(pkg.arcadia.presentation).resources, ...(pkg.arcadiaSkins ? json(pkg.arcadiaSkins).resources : [])]
+  return [
+    ...json(pkg.arcadia.presentation).resources,
+    ...(pkg.arcadiaSkins ? json(pkg.arcadiaSkins).resources : []),
+    ...(await shippedMedia(release)),
+  ]
 }
 
 export function officialMediaSources(resources) {

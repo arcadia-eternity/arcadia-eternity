@@ -17,6 +17,7 @@ import { parseWithErrors, PresentationManifestSchema } from '@arcadia-eternity/s
 import type { InstalledNpmPackage } from './inspect'
 import { npmInvocation, npmProcessEnvironment } from './runner'
 import { parseNpmPackOutput } from './pack-output'
+import { matchesShippedPacks, readShippedPacks } from './shipped-packs'
 
 async function readPackageJson(root: string, path: string) {
   const file = packageFile(root, path)
@@ -57,10 +58,14 @@ async function readCatalogPackage(root: string) {
   }
 }
 
-export async function withShippedEnvironmentProject<T>(root: string, use: (directory: string) => Promise<T>) {
+export async function withShippedEnvironmentProject<T>(
+  root: string,
+  use: (directory: string) => Promise<T>,
+  dependencies?: Record<string, string>,
+) {
   const directory = await mkdtemp(resolve(tmpdir(), 'arcadia-default-environment-'))
   try {
-    return await use(await stageCatalogProject(directory, root))
+    return await use(await stageCatalogProject(directory, root, dependencies))
   } finally {
     await rm(directory, { recursive: true, force: true })
   }
@@ -147,8 +152,25 @@ export async function catalogMaterialDigest(root: string) {
   return digestJson({ manifest, files })
 }
 
+export async function verifiedShippedBase(root: string, installation: NpmProjectInspection) {
+  const base = installation.packages.find(pkg => pkg.officialHost)
+  if (!base || installation.packages.length === 1) return
+  const dependencies = Object.fromEntries(installation.packages.map(pkg => [pkg.name, pkg.resolved ?? pkg.version]))
+  if (Object.keys(dependencies).length !== installation.packages.length || !matchesShippedPacks(dependencies)) return
+  for (const pin of await readShippedPacks(dependencies)) {
+    const pkg = installation.packages.find(entry => entry.name === pin.name)
+    if (!pkg?.manifest || pkg.location !== `node_modules/${pin.name}` || pkg.integrity !== pin.integrity) return
+    for (const [path, bytes] of pin.files) {
+      const expected =
+        path === 'package.json' ? Buffer.from(JSON.stringify(JSON.parse(Buffer.from(bytes).toString()))) : bytes
+      if (!(await readFile(packageFile(resolve(root, pkg.location), path))).equals(expected)) return
+    }
+  }
+  return { digest: await catalogMaterialDigest(resolve(root, base.location)), version: base.version }
+}
+
 /** Stage the already acquired package as an explicit, relocatable npm project. */
-export async function stageCatalogProject(directory: string, root: string) {
+export async function stageCatalogProject(directory: string, root: string, dependencies?: Record<string, string>) {
   const { manifest, paths } = await catalogMaterials(root)
   const { name, version } = manifest
   const location = `node_modules/${name}`
@@ -165,7 +187,22 @@ export async function stageCatalogProject(directory: string, root: string) {
     name: 'arcadia-default-environment',
     version: '1.0.0',
     private: true,
-    dependencies: { [name]: version },
+    dependencies: { [name]: version } as Record<string, string>,
+  }
+  const packages: Record<string, unknown> = { '': project, [location]: { name, version } }
+  if (dependencies && Object.keys(dependencies).length > 1) {
+    if (dependencies[name] !== version) throw Error('SHIPPED_BASE_MISMATCH')
+    for (const pack of await readShippedPacks(dependencies)) {
+      const { name, version, resolved, integrity } = pack
+      project.dependencies[name] = resolved
+      const location = `node_modules/${name}`
+      packages[location] = { name, version, resolved, integrity, dependencies: pack.dependencies }
+      for (const [path, bytes] of pack.files) {
+        const output = packageFile(resolve(target, location), path)
+        await mkdir(dirname(output), { recursive: true })
+        await writeFile(output, bytes)
+      }
+    }
   }
   await Promise.all([
     writeFile(resolve(installed, 'package.json'), JSON.stringify(manifest)),
@@ -176,7 +213,7 @@ export async function stageCatalogProject(directory: string, root: string) {
         name: project.name,
         version: project.version,
         lockfileVersion: 3,
-        packages: { '': project, [location]: { name, version } },
+        packages,
       }),
     ),
   ])

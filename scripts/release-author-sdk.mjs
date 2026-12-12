@@ -50,9 +50,12 @@ if (combined || randomOnly) {
   const recipes = randomOnly ? ['packs/environment-random-battle'] : officialContentDirectories().slice(1)
   for (const path of recipes) {
     const directory = path.slice('packs/'.length)
-    const manifest = JSON.parse(await readFile(join(root, path, 'package.json'), 'utf8'))
+    const { arcadiaShippedDependencies, ...manifest } = JSON.parse(
+      await readFile(join(root, path, 'package.json'), 'utf8'),
+    )
     assert.equal(manifest.name, '@arcadia-eternity/' + directory)
     assert.deepEqual(manifest.dependencies, { [basePackage.manifest.name]: 'workspace:*' })
+    if (arcadiaShippedDependencies) assert.equal(directory, 'environment-random-battle')
     packageNames.add(manifest.name)
     packages.push({
       presetId: manifest.arcadiaEnvironment.id,
@@ -62,8 +65,8 @@ if (combined || randomOnly) {
         description: manifest.arcadiaEnvironment.name,
         repository: { ...basePackage.manifest.repository, directory: path },
         publishConfig: basePackage.manifest.publishConfig,
-        engines: basePackage.manifest.engines,
-        dependencies: { [basePackage.manifest.name]: basePackage.manifest.version },
+        engines: manifest.engines ?? basePackage.manifest.engines,
+        dependencies: { ...arcadiaShippedDependencies, [basePackage.manifest.name]: basePackage.manifest.version },
       },
     })
   }
@@ -181,8 +184,22 @@ if (['pack', 'pack-base', 'pack-content', 'pack-random'].includes(command)) {
     )
     const { prepareRulesForContent } = await import('@arcadia-eternity/content-sdk/environment-rules')
     const { data } = JSON.parse(await readFile(join(basePackage.directory, 'dist/content.json'), 'utf8'))
-    for (const doc of catalog.environments)
-      if (!randomOnly || doc.id === 'random-battle') prepareRulesForContent(doc.rules, data)
+    for (const doc of catalog.environments) {
+      if (randomOnly && doc.id !== 'random-battle') continue
+      if (Object.keys(doc.packages).length === 1) {
+        prepareRulesForContent(doc.rules, data)
+        continue
+      }
+      const { matchesShippedRecipe, prepareShippedEnvironment } = await import('@arcadia-eternity/pack-loader/node')
+      assert.ok(await matchesShippedRecipe(doc), 'Unapproved random battle recipe')
+      const prepared = await prepareShippedEnvironment(basePackage.directory, doc.packages)
+      try {
+        assert.ok(prepared.verifiedShippedBase)
+        prepareRulesForContent(doc.rules, prepared.data)
+      } finally {
+        await prepared.dispose()
+      }
+    }
   }
   for (const { directory, manifest, presetId } of packages) {
     const filename = archiveName(manifest.name, manifest.version)
@@ -199,6 +216,10 @@ if (['pack', 'pack-base', 'pack-content', 'pack-random'].includes(command)) {
       for (const [name, spec] of Object.entries(packed[section] ?? {})) {
         assert.ok(!/^(workspace:|catalog:|file:|link:)/.test(spec), `${name}: unresolved ${spec}`)
         if (name.startsWith('@arcadia-eternity/')) {
+          if (presetId === 'random-battle' && section === 'dependencies' && name !== basePackage.manifest.name) {
+            assert.equal(spec, manifest.dependencies[name])
+            continue
+          }
           assert.ok(packageNames.has(name), `Unreleased dependency: ${name}`)
           assert.equal(
             spec,
@@ -221,8 +242,9 @@ if (['pack', 'pack-base', 'pack-content', 'pack-random'].includes(command)) {
           assert.ok(files.includes(`package/${packed.arcadia[field]}`), `${packed.name}: missing ${field} artifact`)
     if (presetId) {
       assert.deepEqual(packed.arcadiaEnvironment, manifest.arcadiaEnvironment)
-      assert.deepEqual(packed.dependencies, { [basePackage.manifest.name]: basePackage.manifest.version })
-      assert.deepEqual(packed.engines, basePackage.manifest.engines)
+      assert.deepEqual(packed.dependencies, manifest.dependencies)
+      assert.deepEqual(packed.engines, manifest.engines)
+      assertArcadiaEngineRange(sdkVersion, packed.engines?.arcadia, packed.name)
       assert.deepEqual(files.sort(), ['package/LICENSE', 'package/package.json'])
     }
     if (manifest.name === '@arcadia-eternity/data-pack-base') {

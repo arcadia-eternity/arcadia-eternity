@@ -8,6 +8,14 @@
   "dependencies": {
     "@arcadia-eternity/data-pack-base": "workspace:*"
   },
+  "engines": {
+    "arcadia": "^6.25.0"
+  },
+  "arcadiaShippedDependencies": {
+    "@arcadia-eternity/golden-zodiac-community": "https://github.com/arcadia-eternity/golden-zodiac-community-pack/releases/download/v0.1.3/arcadia-eternity-golden-zodiac-community-0.1.3.tgz",
+    "@arcadia-eternity/seven-purgatories-community": "https://github.com/arcadia-eternity/seven-purgatories-community-pack/releases/download/v0.1.3/arcadia-eternity-seven-purgatories-community-0.1.3.tgz",
+    "@arcadia-eternity/celestial-guardians-community": "https://github.com/arcadia-eternity/celestial-guardians-community-pack/releases/download/v0.1.4/arcadia-eternity-celestial-guardians-community-0.1.4.tgz"
+  },
   "arcadiaEnvironment": {
     "schemaVersion": 2,
     "id": "random-battle",
@@ -2286,6 +2294,262 @@
               },
               {
                 "preset": "preset_lubohali_hp_spa_shafenshen_shapudazang_shapuqiangzang_shafulao"
+              }
+            ]
+          },
+          {
+            "species": "golden-zodiac-community:pet_aieluosi",
+            "name": "艾厄洛斯",
+            "level": 100,
+            "presets": [
+              {
+                "preset": "golden-zodiac-community:preset_aieluosi_spa_spe_juqi_sheshoubiaoji_juji_feixing"
+              },
+              {
+                "preset": "golden-zodiac-community:preset_aieluosi_spa_spe_juqi_sheshoubiaoji_juji_lianshe"
+              },
+              {
+                "preset": "golden-zodiac-community:preset_aieluosi_spa_spe_juqi_sheshoubiaoji_luanshe_feixing"
+              },
+              {
+                "preset": "golden-zodiac-community:preset_aieluosi_spa_spe_juqi_sheshoubiaoji_luanshe_lianshe"
+              }
+            ]
+          },
+          {
+            "species": "golden-zodiac-community:pet_aludiba",
+            "name": "阿鲁迪巴",
+            "level": 100,
+            "presets": [
+              {
+                "preset": "golden-zodiac-community:preset_aludiba_hp_atk_juhezhili_mengniuzhijiao_yeniuzhixin_juxinghaojiao"
+              },
+              {
+                "preset": "golden-zodiac-community:preset_aludiba_hp_def_spe_juhezhili_mengniuzhijiao_yeniuzhixin_juxinghaojiao"
+              }
+            ]
+          },
+          {
+            "species": "golden-zodiac-community:pet_ashimita",
+            "name": "阿释米塔",
+            "level": 100,
+            "presets": [
+              {
+                "preset": "golden-zodiac-community:preset_ashimita_hp_spa_shaluoshuangshu_xianxing_ningshen_tianwubaolun"
+              },
+              {
+                "preset": "golden-zodiac-community:preset_ashimita_hp_spa_shaluoshuangshu_xianxing_ningshen_xinyan"
+              }
+            ]
+          },
+          {
+            "species": "golden-zodiac-community:pet_jiamouaosi",
+            "name": "加缪奥斯",
+            "level": 100,
+            "presets": [
+              {
+                "preset": "golden-zodiac-community:preset_jiamouaosi_spa_spe_bingshuang_bingjieshenyuan_bingjiehuan_bingjieshu"
+              },
+              {
+                "preset": "golden-zodiac-community:preset_jiamouaosi_spa_spe_bingshuang_bingjieshenyuan_bingjiehuan_dongjiebingxing"
+              }
+            ]
+          },
+          {
+            "species": "golden-zodiac-community:pet_kaludiya",
+            "name": "卡鲁迪亚",
+            "level": 100,
+            "presets": [
+              {
+                "preset": "golden-zodiac-community:preset_kaludiya_atk_spe_xiewu_hudie_yecha_lveduo"
+              },
+              {
+                "preset": "golden-zodiac-community:preset_kaludiya_atk_spe_xiewu_hudie_yecha_shunci"
+              }
+            ]
+          },
+          {
+            "species": "golden-zodiac-community:pet_manigete",
+            "name": "马尼戈特",
+            "level": 100,
+            "presets": [
+              {
+                "preset": "golden-zodiac-community:preset_manigete_hp_spe_shiguihunfan_jiaoli_hengxingbadao_shiguichanrao"
+              }
+            ]
+          },
+          {
+            "species": "golden-zodiac-community:pet_sajia",
+            "name": "撒加",
+            "level": 100,
+            "presets": [
+              {
+                "preset": "golden-zodiac-community:preset_sajia_hp_spa_yingzhinian_huanmoquan_shuangxing_guangzhinian"
+              }
+            ]
+          },
+          {
+            "species": "golden-zodiac-community:pet_shiang",
+            "name": "史昂",
+            "level": 100,
+            "presets": [
+              {
+                "preset": "golden-zodiac-community:preset_shiang_hp_atk_baicaofengmao_lvying_bilincixi_linzhigu"
+              }
+            ]
+          },
+          {
+            "species": "golden-zodiac-community:pet_tonghu",
+            "name": "童虎",
+            "level": 100,
+            "presets": [
+              {
+                "preset": "golden-zodiac-community:preset_tonghu_spa_spe_qianrenyanwu_lushankanglongba_shunshan_lushanshenglongba"
+              },
+              {
+                "preset": "golden-zodiac-community:preset_tonghu_spa_spe_qianrenyanwu_lushankanglongba_shunshan_xingxiu"
+              }
+            ]
+          },
+          {
+            "species": "golden-zodiac-community:pet_yabaifeika",
+            "name": "雅柏菲卡",
+            "level": 100,
+            "presets": [
+              {
+                "preset": "golden-zodiac-community:preset_yabaifeika_hp_def_xuedu_shufushuizao_shenyuanqianghua_mozuanyingci"
+              },
+              {
+                "preset": "golden-zodiac-community:preset_yabaifeika_hp_def_xuedu_shufushuizao_shenyuanqianghua_zuanshishuixing"
+              },
+              {
+                "preset": "golden-zodiac-community:preset_yabaifeika_spa_spe_xuedu_shuilian_mozuanyingci_shufushuizao"
+              },
+              {
+                "preset": "golden-zodiac-community:preset_yabaifeika_spa_spe_xuedu_shuilian_mozuanyingci_shuixing"
+              },
+              {
+                "preset": "golden-zodiac-community:preset_yabaifeika_spa_spe_xuedu_shuilian_mozuanyingci_zuanshishuixing"
+              }
+            ]
+          },
+          {
+            "species": "golden-zodiac-community:pet_yiaoniya",
+            "name": "伊奥尼亚",
+            "level": 100,
+            "presets": [
+              {
+                "preset": "golden-zodiac-community:preset_yiaoniya_atk_def_jijiaozhili_qijiaoshuanglian_yuexi_manjiaoji"
+              }
+            ]
+          },
+          {
+            "species": "seven-purgatories-community:pet_aiersasi",
+            "name": "埃尔萨斯",
+            "level": 100,
+            "presets": [
+              {
+                "preset": "seven-purgatories-community:preset_aiersasi_hp_atk_spe_nutong_fenkai_nuqimingyan_fennuxingchui"
+              },
+              {
+                "preset": "seven-purgatories-community:preset_aiersasi_hp_spa_nutong_fenkai_baonuxuantie_kuangbaofeixing"
+              }
+            ]
+          },
+          {
+            "species": "seven-purgatories-community:pet_hanniba",
+            "name": "汉尼拔",
+            "level": 100,
+            "presets": [
+              {
+                "preset": "seven-purgatories-community:preset_hanniba_atk_spe_anling_yayi_shunxi_jidu"
+              },
+              {
+                "preset": "seven-purgatories-community:preset_hanniba_atk_spe_anling_yayi_shunxi_jipo"
+              },
+              {
+                "preset": "seven-purgatories-community:preset_hanniba_hp_atk_anling_jinzhang_yayi_jidu"
+              }
+            ]
+          },
+          {
+            "species": "seven-purgatories-community:pet_moliya",
+            "name": "莫利亚",
+            "level": 100,
+            "presets": [
+              {
+                "preset": "seven-purgatories-community:preset_moliya_hp_atk_jiaodaoying_juying_yingzhiheiqiang_yinghua"
+              },
+              {
+                "preset": "seven-purgatories-community:preset_moliya_hp_atk_jiaodaoying_juying_yingzhiheiqiang_yingmodenixi"
+              }
+            ]
+          },
+          {
+            "species": "seven-purgatories-community:pet_tairuinasi",
+            "name": "泰瑞纳斯",
+            "level": 100,
+            "presets": [
+              {
+                "preset": "seven-purgatories-community:preset_tairuinasi_atk_spe_wulitunshi_mizhifengbao_anyingsilie_chihuan"
+              },
+              {
+                "preset": "seven-purgatories-community:preset_tairuinasi_atk_spe_wulitunshi_mizhifengbao_anyingsilie_yingzhichuanji"
+              },
+              {
+                "preset": "seven-purgatories-community:preset_tairuinasi_spa_spe_anyingsilie_yingzhisinve_mizhifengbao_anzhijuexing"
+              },
+              {
+                "preset": "seven-purgatories-community:preset_tairuinasi_spa_spe_anyingsilie_yingzhisinve_mizhifengbao_wulitunshi"
+              },
+              {
+                "preset": "seven-purgatories-community:preset_tairuinasi_spa_spe_anyingsilie_yingzhisinve_mizhifengbao_xuruozhansha"
+              }
+            ]
+          },
+          {
+            "species": "seven-purgatories-community:pet_yilita",
+            "name": "伊莉塔",
+            "level": 100,
+            "presets": [
+              {
+                "preset": "seven-purgatories-community:preset_yilita_hp_atk_moguiqiyue_emozhizhao_anyingkutong_moying"
+              },
+              {
+                "preset": "seven-purgatories-community:preset_yilita_hp_spa_heianguanghuan_mohua_moguiqiyue_anyingchongji"
+              },
+              {
+                "preset": "seven-purgatories-community:preset_yilita_hp_spa_heianguanghuan_mohua_moguiqiyue_heianlongzhao"
+              }
+            ]
+          },
+          {
+            "species": "celestial-guardians-community:pet_hadelasi",
+            "name": "哈德拉斯",
+            "level": 100,
+            "presets": [
+              {
+                "preset": "celestial-guardians-community:preset_hadelasi_hp_atk_zhuangjia_xuanzhijinghua_jiancibeijia_yuanqichongzhuang"
+              }
+            ]
+          },
+          {
+            "species": "celestial-guardians-community:pet_safeilong",
+            "name": "萨菲隆",
+            "level": 100,
+            "presets": [
+              {
+                "preset": "celestial-guardians-community:preset_safeilong_hp_spa_wuzhuang_jianyikongxi_qianggonglianxi_juedituxi"
+              }
+            ]
+          },
+          {
+            "species": "celestial-guardians-community:pet_taigewuci",
+            "name": "泰格伍茨",
+            "level": 100,
+            "presets": [
+              {
+                "preset": "celestial-guardians-community:preset_taigewuci_atk_spe_zhanhou_pinsiyibo_bianxiangtuxi_menghuyizhi"
               }
             ]
           }

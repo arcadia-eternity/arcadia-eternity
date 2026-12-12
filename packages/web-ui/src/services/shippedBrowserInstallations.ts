@@ -1,5 +1,10 @@
 import { assertEnvironmentRequirements, prepareRulesForContent } from '@arcadia-eternity/content-sdk/environment-rules'
 import { canonical, environmentVersion, gameplayRevision } from '@arcadia-eternity/pack-loader/native'
+import {
+  matchesShippedPacks,
+  matchesShippedRecipe,
+  readShippedPacks,
+} from '@arcadia-eternity/pack-loader/browser-install'
 import { matchesWorkshopSource } from '@arcadia-eternity/pack-loader/workshop'
 import { nanoid } from 'nanoid'
 import semver from 'semver'
@@ -30,12 +35,18 @@ export function newerShippedRecipe(info: BrowserEnvironmentInfo, receipts: NonNu
     })
   )
     return
-  // The distribution contains a recipe and its base. Custom dependency graphs need the workshop resolver.
   const direct = browserDirectPackages(info)
+  const extras = info.packages.filter(pkg => pkg.name !== installed.name && pkg.name !== baseName)
   if (
     direct.length !== 1 ||
     direct[0]?.name !== installed.name ||
-    info.packages.length !== 2 ||
+    info.packages.length !== extras.length + 2 ||
+    (extras.length > 0 &&
+      (receipt.id !== 'random-battle' ||
+        !matchesShippedPacks({
+          [baseName]: '',
+          ...Object.fromEntries(extras.map(pkg => [pkg.name, pkg.resolved ?? ''])),
+        }))) ||
     !info.packages.some(pkg => pkg.name === baseName)
   )
     return
@@ -118,13 +129,12 @@ export async function shippedBrowserInstallations(shipped?: Release): Promise<In
       if (
         !receipt ||
         doc.sources.length ||
-        Object.keys(doc.packages).length !== 1 ||
+        (Object.keys(doc.packages).length !== 1 &&
+          !(doc.id === 'random-battle' && (await matchesShippedRecipe(doc)))) ||
         doc.packages[base.hostPackage.name] !== base.release.version
       )
         throw Error('随附环境的发行包或依赖无效')
       assertEnvironmentRequirements(doc.requires)
-      const { rules } = prepareRulesForContent(doc.rules, base.runtime.data)
-      const revision = await gameplayRevision(runtimeIdentity, base.runtime.revision, rules)
       const environmentPackage = {
         name: receipt.name,
         version: receipt.version,
@@ -132,6 +142,51 @@ export async function shippedBrowserInstallations(shipped?: Release): Promise<In
           receipt.resolved ??
           `https://registry.npmjs.org/${receipt.name}/-/${receipt.name.split('/').at(-1)}-${receipt.version}.tgz`,
       }
+      if (Object.keys(doc.packages).length > 1) {
+        const { assembleBrowserInstallation } = await import('@/features/workshop/browserInstall')
+        const { baseLocation, packageReader, packageManifest } = await import('@/features/workshop/upm-browser/npmLock')
+        const packs = await readShippedPacks(doc.packages)
+        const packages = new Map(
+          packs.map(({ name, resolved, integrity, files }) => {
+            const location = 'node_modules/' + name
+            return [
+              location,
+              {
+                location,
+                manifest: packageManifest(files.get('package.json')),
+                resolved,
+                integrity,
+                dependencies: { [baseName]: baseLocation },
+                ...packageReader(files),
+              },
+            ]
+          }),
+        )
+        const { info, material } = await assembleBrowserInstallation(
+          undefined,
+          {
+            base,
+            root: {
+              ...environmentPackage,
+              dependencies: doc.packages,
+              arcadiaEnvironment: { ...doc, schemaVersion: 2, sources: [] },
+            },
+            packages,
+            graph: [
+              environmentPackage,
+              ...(catalog.packages ?? []),
+              ...packs.map(({ name, version, resolved }) => ({ name, version, resolved })),
+            ],
+          },
+          { id: 'workshop:' + doc.id, name: doc.name, direct: [receipt.name] },
+        )
+        return {
+          info: { ...info, external: true, randomTeams: material.rules.team?.randomPool !== undefined },
+          material,
+        }
+      }
+      const { rules } = prepareRulesForContent(doc.rules, base.runtime.data)
+      const revision = await gameplayRevision(runtimeIdentity, base.runtime.revision, rules)
       return {
         info: {
           id: 'workshop:' + doc.id,

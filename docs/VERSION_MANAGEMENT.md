@@ -26,6 +26,10 @@ Release Please 根据改动路径维护一个发行 PR，客户端和官方内�
 
 基础包只发布内容和推荐方案。默认环境 `@arcadia-eternity/environment-default`、120 资质环境 `@arcadia-eternity/environment-training-120` 和随机对战环境 `@arcadia-eternity/environment-random-battle` 各自发布 npm 归档，单向依赖精确版本的基础包。宿主维护随附名单。常规内容发行使用 `data-pack-base-vX.Y.Z` 协调整批版本，`pack-content` 校验四份独立归档，`publish-content` 先发布基础包，再发布各环境包。
 
+随机对战源码在 `arcadiaShippedDependencies` 中列出三个补充包的 GitHub Release 归档地址。构建正式环境包时，这些地址写入 npm `dependencies`。工作区安装不需要联网拉取这些归档。Web、桌面和服务器随宿主携带 `packages/pack-loader/src/npm/shipped/` 的同一批文件，基础包和其他环境不依赖它们。
+
+更新补充包时，先验证对应提交的 CI、发行标签、`SHA512SUMS` 和归档中的预构建效果，替换 `.tgz` 并同步 `lock.json` 中的提交、版本、下载地址及 SHA-512。`recipe` 为 `digestJson({ ...arcadiaEnvironment, packages: { ...dependencies, ...arcadiaShippedDependencies } })`，其中基础包保持 `workspace:*` 占位，执行时单独校验所选基础包的材料摘要。调整入池范围或更换归档都需要重新核准摘要并随宿主发布。`pack-content` 会以完整依赖验证池内引用。
+
 `node scripts/release-author-sdk.mjs pack-base /tmp/base` 只打包基础包。`RANDOM_BATTLE_VERSION=X.Y.Z node scripts/release-author-sdk.mjs pack-random /tmp/random` 可单独打包平衡修订，必须在已有对应正式内容的提交上构建，另选未使用的版本。独立归档仍锁定构建时的基础包版本。`publish-random` 校验 `environment-random-battle-vX.Y.Z` 标签。当前自动化只处理常规整批发行，独立打包不会更改宿主已选版本。
 
 创作 SDK、基础包和各环境包须分别配置 npm 对 `arcadia-eternity/arcadia-eternity` 的 `release-please.yml` 的信任。自动发布和手动重试均从这个工作流进入。客户端单独发版时使用清单里已发布的内容标签。[npm Trusted Publishing](https://docs.npmjs.com/trusted-publishers/)

@@ -286,7 +286,7 @@ test('shipped random battles start offline without a team submission or roster s
   await expect(page.getByText('管理个人编队')).toHaveCount(0)
   await expect(page.getByRole('button', { name: '团队选择测试' })).toHaveCount(0)
   await expect(start).toBeEnabled()
-  await page.getByPlaceholder('留空使用随机种子').fill('208')
+  await page.getByPlaceholder('留空使用随机种子').fill('274')
   await start.click()
   const own = page.locator('.battle-loading__fighter--left')
   await expect(own.locator('.pet-icon:not([aria-label="Pet icon 0"])')).toHaveCount(6)

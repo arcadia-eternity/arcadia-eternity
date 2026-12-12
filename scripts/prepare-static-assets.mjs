@@ -14,8 +14,8 @@ export function assetPath(url) {
   return relative
 }
 
-export async function officialAssetHashes(archive) {
-  return officialMediaSources(await packageMedia(archive))
+export async function officialAssetHashes(archive, release) {
+  return officialMediaSources(await packageMedia(archive, release))
 }
 
 export function verifyAsset(bytes, url, sha256) {
@@ -46,11 +46,12 @@ export async function prepareStaticAssets({
   desktop = false,
 } = {}) {
   const directory = path.join(repositoryRoot, 'packages/web-ui/dist/official-content')
-  const { sha256 } = JSON.parse(await readFile(path.join(directory, 'release.json'), 'utf8'))
+  const release = JSON.parse(await readFile(path.join(directory, 'release.json'), 'utf8'))
+  const { sha256 } = release
   if (!/^[a-f0-9]{64}$/.test(sha256)) throw Error('Invalid web content release')
   const archive = await readFile(path.join(directory, sha256 + '.tgz'))
   if (createHash('sha256').update(archive).digest('hex') !== sha256) throw Error('Invalid web content archive')
-  const hashes = await officialAssetHashes(archive)
+  const hashes = await officialAssetHashes(archive, release)
   const urls = [...hashes.keys()]
   const errors = []
   let cursor = 0

@@ -11,6 +11,7 @@ export default defineConfig({
     workshop: 'workshop.ts',
   },
   output: { format: 'esm', dir: 'dist' },
+  moduleTypes: { '.tgz': 'base64' },
   tsconfig: true,
   external: isExternalDependency,
 })
