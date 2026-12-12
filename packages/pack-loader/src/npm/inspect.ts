@@ -1,20 +1,11 @@
 import { contentDependencies } from './content-dependencies'
+import { installationDigest } from './assemble'
 import { readManifest, checkArcadiaVersion, validatePackagePath } from './manifest'
 import { execFile } from 'node:child_process'
 import { promisify } from 'node:util'
 import { lstat, readFile, readdir, realpath } from 'node:fs/promises'
 import { basename, dirname, isAbsolute, relative, resolve, sep } from 'node:path'
-import {
-  canonical,
-  cloneJson,
-  createDraft,
-  digestJson,
-  fail,
-  freeze,
-  parseDraft,
-  type Json,
-  type WorkDraft,
-} from '../works/model'
+import { canonical, cloneJson, createDraft, fail, freeze, parseDraft, type Json, type WorkDraft } from '../works/model'
 import { linkWorkRuleSets, verifyAssets } from '../works/compiler'
 import {
   LocalizedPackageNameSchema,
@@ -390,14 +381,10 @@ export async function inspectNpmProject(
       ruleSets.push(...linkWorkRuleSets(work, new Set(dependencies.map(name => namespaces.get(name)!))))
     }
   }
-  const identity = packages.map(
-    ({ integrity: _integrity, resolved: _resolved, dependencyRanges: _ranges, displayName: _displayName, ...pkg }) =>
-      pkg,
-  )
   return freeze({
     format: 'arcadia.npm-installation',
     version: 1,
-    digest: await digestJson(identity),
+    digest: await installationDigest(packages),
     ...(options.includeRuleSets && { ruleSets: readEnvironmentRuleSets(ruleSets) }),
     lockfileDigest: sha256Hex(canonical(lock)),
     packages,

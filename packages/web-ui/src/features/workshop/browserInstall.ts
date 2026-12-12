@@ -26,6 +26,8 @@ import {
 } from '@arcadia-eternity/pack-loader/native'
 import {
   assembleInstallation,
+  installationDigest,
+  installationPresentationDigest,
   contentDependencies,
   checkArcadiaVersion,
   readManifest,
@@ -471,7 +473,8 @@ export async function assembleBrowserInstallation(
     name,
     direct,
     rules: overrideRules,
-  }: { id: string; name: string; direct: string[]; rules?: IndependentEnvironmentRules },
+    shipped = false,
+  }: { id: string; name: string; direct: string[]; rules?: IndependentEnvironmentRules; shipped?: boolean },
 ) {
   const recipe = root.arcadiaEnvironment
   if (recipe) {
@@ -552,6 +555,7 @@ export async function assembleBrowserInstallation(
       resources.push({ ...resource, id: namespace + ':' + resource.id, source })
     }
   }
+  if (shipped) installed.sort((left, right) => (left.location < right.location ? -1 : 1))
   const byLocation = new Map(installed.map(pkg => [pkg.location, pkg]))
   validatePackagePresentations(installed)
   const [runtime, authoring] = base
@@ -565,27 +569,31 @@ export async function assembleBrowserInstallation(
       ])
     : [undefined, undefined]
   const assembled = await assembleInstallation(
-    {
-      build: authoring?.build ?? nativeBuildIdentity,
-      base: runtime?.data ?? { species: [], skills: [], marks: [] },
-      templates: [],
-      effectIds: authoring?.effectIds,
-      effectModules: runtime?.modules,
-    },
+    shipped && official
+      ? official.shippedHost
+      : {
+          build: authoring?.build ?? nativeBuildIdentity,
+          base: runtime?.data ?? { species: [], skills: [], marks: [] },
+          templates: [],
+          effectIds: authoring?.effectIds,
+          effectModules: runtime?.modules,
+        },
     {
       packages: installed,
       members: installed
         .filter(pkg => pkg.manifest || pkg.officialHost)
         .map(pkg => ({ name: pkg.name, dependencies: contentDependencies(pkg, byLocation) })),
-      digest: await digestJson(
-        [...packages.values()].map(pkg => [
-          pkg.location,
-          pkg.manifest.version,
-          pkg.resolved,
-          pkg.integrity ?? null,
-          pkg.dependencies,
-        ]),
-      ),
+      digest: shipped
+        ? await installationDigest(installed)
+        : await digestJson(
+            [...packages.values()].map(pkg => [
+              pkg.location,
+              pkg.manifest.version,
+              pkg.resolved,
+              pkg.integrity ?? null,
+              pkg.dependencies,
+            ]),
+          ),
     },
     {},
     async pkg => {
@@ -629,7 +637,9 @@ export async function assembleBrowserInstallation(
     contentRevision: assembled.revision,
   }
   const revision = await gameplayRevision(runtimeIdentity, assembled.sandbox.revision, rules)
-  const presentationRevision = await digestJson({ content, resources })
+  const presentationRevision = shipped
+    ? await installationPresentationDigest(installed)
+    : await digestJson({ content, resources })
   const version = environmentVersion(revision, presentationRevision)
   const receipt = graph.map(item => {
     const pkg = installed.find(pkg => pkg.name === item.name)

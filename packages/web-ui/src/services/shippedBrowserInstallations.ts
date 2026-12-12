@@ -178,7 +178,7 @@ export async function shippedBrowserInstallations(shipped?: Release): Promise<In
               ...packs.map(({ name, version, resolved }) => ({ name, version, resolved })),
             ],
           },
-          { id: 'workshop:' + doc.id, name: doc.name, direct: [receipt.name] },
+          { id: 'workshop:' + doc.id, name: doc.name, direct: [receipt.name], shipped: true },
         )
         return {
           info: { ...info, external: true, randomTeams: material.rules.team?.randomPool !== undefined },
