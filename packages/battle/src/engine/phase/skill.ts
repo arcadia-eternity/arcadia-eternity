@@ -84,7 +84,7 @@ export class SkillPhase extends ContextPhase<UseSkillContext> {
       // Apply after skill check effects
       battle.applyEffects(context, EffectTrigger.AfterUseSkillCheck)
 
-      // Update hit, multihit, and crit results
+      // Resolve the first strike before BeforeMultiHit for existing cast-level effects.
       context.updateHitResult()
       context.updateMultihitResult()
       context.updateCritResult()
@@ -96,10 +96,16 @@ export class SkillPhase extends ContextPhase<UseSkillContext> {
       const combined = battle.combineMultihitPower && context.category !== Category.Status && context.multihitResult > 1
 
       let landedHit = false
-      // Execute multihit loop
+      let landedCrit = false
+      let firstAttempt = true
+      // Execute each unmerged strike with its own hit and critical rolls.
       for (; context.currentHitCount <= context.multihitResult; context.currentHitCount++) {
         if (!context.pet.isAlive || !context.actualTarget.isAlive) break
-        // Hit check
+        if (!firstAttempt) {
+          context.updateHitResult()
+          context.updateCritResult()
+        }
+        firstAttempt = false
         if (!context.hitResult) {
           battle.emitMessage(BattleMessageType.SkillMiss, {
             user: context.pet.id,
@@ -108,8 +114,8 @@ export class SkillPhase extends ContextPhase<UseSkillContext> {
             reason: 'accuracy',
           })
           battle.applyEffects(context, EffectTrigger.OnMiss)
-          // All subsequent hits will miss, no need to continue
-          break
+          if (combined) break
+          continue
         } else {
           landedHit = true
           battle.applyEffects(context, EffectTrigger.BeforeHit)
@@ -129,11 +135,15 @@ export class SkillPhase extends ContextPhase<UseSkillContext> {
             totalHpLoss = requireBattleInteger(totalHpLoss + damageContext.result!.hpLoss, 'Total skill HP loss', 0)
           }
 
+          landedCrit ||= context.crit
           battle.applyEffects(context, EffectTrigger.OnHit) // Trigger hit effects
           if (combined) context.currentHitCount = context.multihitResult
         }
       }
 
+      // Cast-level consumers see whether any strike landed or critically hit, not the last roll.
+      context.hitResult = landedHit
+      context.crit = landedCrit
       battle.applyEffects(context, EffectTrigger.AfterSkillHits)
 
       // Hit reward rage for non-status moves
