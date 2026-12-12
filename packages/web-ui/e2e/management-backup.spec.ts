@@ -227,11 +227,15 @@ test('paired production management backs up, revokes service credentials and ret
     expect(archive.format).toBe('arcadia.server-backup/1')
     expect(archive.serverId).toBe(identity.serverId)
     expect(archive.workspace.workspaceId).toBe(identity.workspaceId)
+    const expectedIds = ['backup-acceptance', 'builtin-server', 'random-battle', 'training-120']
+    expect(archive.workspace.drafts.map((draft: { document: { id: string } }) => draft.document.id).sort()).toEqual(
+      expectedIds,
+    )
     expect(
-      archive.workspace.drafts.some((draft: { document: { id: string } }) => draft.document.id === 'backup-acceptance'),
-    ).toBe(true)
-    expect(archive.workspace.drafts).toHaveLength(3)
-    expect(archive.workspace.installations).toHaveLength(3)
+      archive.workspace.installations
+        .map((entry: { version: { environmentId: string } }) => entry.version.environmentId)
+        .sort(),
+    ).toEqual(expectedIds)
     const preparedInstallations = archive.workspace.installations.filter(
       (entry: { version: { environmentId: string } }) => entry.version.environmentId === 'backup-acceptance',
     )
@@ -250,8 +254,8 @@ test('paired production management backs up, revokes service credentials and ret
       serverId: identity.serverId,
       workspaceId: identity.workspaceId,
       servers: 1,
-      environments: 3,
-      installations: 3,
+      environments: expectedIds.length,
+      installations: expectedIds.length,
       accounts: 0,
     })
     checks.push(
@@ -285,7 +289,7 @@ test('paired production management backs up, revokes service credentials and ret
     server = await startServer(directory, port)
     const restored = await login(page, directory, server.origin)
     expect(restored).toEqual(identity)
-    await expect(page.getByRole('navigation', { name: '选择环境' }).getByRole('button')).toHaveCount(3)
+    await expect(page.getByRole('navigation', { name: '选择环境' }).getByRole('button')).toHaveCount(expectedIds.length)
     await page
       .getByRole('navigation', { name: '选择环境' })
       .getByRole('button', { name: /备份验收环境/ })

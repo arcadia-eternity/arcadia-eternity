@@ -1157,8 +1157,8 @@ test('installs an npm environment atomically, then plays it after reload without
       async ({ id, revision }) => {
         const path = '/src/services/browserWorkshopLibrary.ts'
         const library = await import(path)
-        const current = (await library.listBrowserEnvironments()).find((row: { id: string }) => row.id === id)
-        await library.saveBrowserEnvironment({ ...current, name: '过期修改' }, {}, revision)
+        const { info, material } = await library.readBrowserInstallation(id)
+        await library.saveBrowserEnvironment({ ...info, name: '过期修改' }, material, revision)
       },
       { id: recipe.id, revision: recipe.editRevision },
     ),
