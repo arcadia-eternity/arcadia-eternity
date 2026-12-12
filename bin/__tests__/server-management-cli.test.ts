@@ -200,6 +200,15 @@ it('starts a shipped random match offline and exposes only the receiving seat’
   const { origin } = await start(directory, ['--offline-content'])
   const random = (await catalog(origin)).find(item => item.environmentId === 'random-battle')!
   expect(random.matchmakingPriority).toBeGreaterThan(0)
+  expect(random.rules).toMatchObject({
+    mechanics: {
+      combineMultihitPower: false,
+      individualValues: { max: 120 },
+      simultaneousSwitchSkills: true,
+      teamSelection: { enabled: false },
+    },
+    skillParameters: { profile: 'base:120' },
+  })
   const players = await Promise.all([guest(origin), guest(origin)])
   for (const socket of players) {
     await accepted(socket, 'joinMatchmaking', {
@@ -226,6 +235,7 @@ it('starts a shipped random match offline and exposes only the receiving seat’
     expect(team).toHaveLength(6)
     expect(new Set(team.map(pet => pet.species)).size).toBe(6)
     expect(team.every(pet => pet.skills.length === 5)).toBe(true)
+    for (const pet of team) expect(pet.ivs).toEqual({ hp: 120, atk: 120, def: 120, spa: 120, spd: 120, spe: 120 })
     expect((await current()).players.find(player => player.team)?.team).toEqual(team)
   }
   expect(seats.size).toBe(2)

@@ -1,6 +1,17 @@
 import { expect, it } from 'vitest'
 import { drawRandomBattleTeams, EnvironmentRulesSchema } from '../../engine'
+import classic from '../../../../packs/environment-training-120/package.json'
 import shipped from '../../../../packs/environment-random-battle/package.json'
+
+it('uses the 120 battle mechanics and skill parameters while drawing full teams without selection', () => {
+  const rules = EnvironmentRulesSchema.parse(shipped.arcadiaEnvironment.rules)
+  expect(rules.mechanics).toEqual({
+    ...classic.arcadiaEnvironment.rules.mechanics,
+    individualValueDefault: 120,
+    teamSelection: { enabled: false },
+  })
+  expect(rules.skillParameters).toEqual(classic.arcadiaEnvironment.rules.skillParameters)
+})
 
 it('requires prepared references and never draws a partial or duplicate-species team', () => {
   const rules = EnvironmentRulesSchema.parse(shipped.arcadiaEnvironment.rules)
@@ -31,6 +42,7 @@ it('requires prepared references and never draws a partial or duplicate-species 
   expect(teams[0]).not.toEqual(teams[1])
   for (const team of teams) {
     expect(team).toHaveLength(6)
+    for (const pet of team) expect(pet.ivs).toEqual({ hp: 120, atk: 120, def: 120, spa: 120, spd: 120, spe: 120 })
     expect(new Set(team.map(pet => pet.species)).size).toBe(6)
   }
 })

@@ -2,12 +2,15 @@
 
 | 机制意图                     | 触发点                                                | `context.parent`                                            |
 | ---------------------------- | ----------------------------------------------------- | ----------------------------------------------------------- |
-| 这招命中或未命中时追加效果   | `OnHit`、`OnMiss`                                     | `UseSkillContext`，可取 `skill` 与 `actualTarget`           |
+| 每段命中或未命中时追加效果   | `OnHit`、`OnMiss`                                     | `UseSkillContext`，可取 `skill` 与 `actualTarget`           |
+| 按整招的命中情况结算一次     | `AfterSkillHits`                                      | `UseSkillContext`，`hitResult` 表示至少命中一段             |
 | 伤害数值处理、读取结算结果   | `OnDamage`、`PostDamage`                              | `DamageContext`                                             |
 | 治疗前调整、治疗响应         | `OnBeforeHeal`、`OnHeal`                              | `HealContext`                                               |
 | 印记创建、销毁、持续时间结束 | `OnMarkCreated`、`OnMarkDestroy`、`OnMarkDurationEnd` | 分别为 `AddMarkContext`、`RemoveMarkContext`、`TurnContext` |
 | 回合开始或结束               | `TurnStart`、`TurnEnd`                                | `TurnContext`                                               |
 | 进场或离场                   | `OnSwitchIn`、`OnSwitchOut`                           | `SwitchPetContext`                                          |
+
+官方环境逐段判定命中和暴击。`currentHitCount` 从 1 开始，未命中也会推进。只在首次命中时触发的效果，在 `BeforeHit` 或 `OnHit` 中检查 `context.parent.landedHitCount === 1`。需要按整招实际伤害计算的效果，在 `SkillUseEnd` 读取 `damageSummary.totalHpLoss`。
 
 ## 从一次事件找到自己的来源
 

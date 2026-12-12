@@ -47,7 +47,7 @@ export class RainAndSpringEffects {
             ctx.ops.setEffectState(paidRage, 0)
           } else if (ctx.trigger === EffectTrigger.OnRageLoss) {
             ctx.ops.setEffectState(paidRage, ctx.parent.rageChangeResult)
-          } else if (ctx.parent.currentHitCount === 1) {
+          } else if (ctx.parent.landedHitCount === 1) {
             const payment = ctx.getEffectState(paidRage)
             ctx.ops.setEffectState(paidRage, 0)
             if (payment > 0) targets.ownerPet.apply(ops.addRage(payment))(ctx)

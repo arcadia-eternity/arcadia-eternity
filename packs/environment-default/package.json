@@ -16,6 +16,7 @@
     "rules": {
       "schemaVersion": 2,
       "mechanics": {
+        "combineMultihitPower": false,
         "individualValues": {
           "max": 31
         },

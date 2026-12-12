@@ -41,7 +41,7 @@ export function buildSkillConsumption() {
         parameters,
         when: conditions.all(
           conditions.selfUsesSkill,
-          contexts.skillUse.condition((_ctx, uses) => uses.some(use => use.currentHitCount === 1)),
+          contexts.skillUse.condition((_ctx, uses) => uses.some(use => use.landedHitCount === 1)),
         ),
         apply: contexts.skillUse.apply(ops.spendRageForHit(parameters.action0_value_delta_step1)),
       }

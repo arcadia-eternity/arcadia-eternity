@@ -48,7 +48,7 @@ export class TabiqiuEffects {
       effect_ability_heal_30_on_first_hit_of_letter_skill: onSkillHit(
         targets.ownerPet.apply(ops.heal(30)),
         contexts.skillUse.condition((_, casts) =>
-          casts.some(cast => cast.currentHitCount === 1 && cast.skill.tags.includes('letter')),
+          casts.some(cast => cast.landedHitCount === 1 && cast.skill.tags.includes('letter')),
         ),
       ),
       effect_emblem_set_youchuo_min_damage_65: {

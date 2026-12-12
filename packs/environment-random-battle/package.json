@@ -24,8 +24,12 @@
     "rules": {
       "schemaVersion": 2,
       "mechanics": {
+        "multiplicativeDamageBonuses": true,
+        "selfStatusUsesOpponentEvasion": true,
+        "combineMultihitPower": false,
+        "simultaneousSwitchSkills": true,
         "individualValues": {
-          "max": 31
+          "max": 120
         },
         "inheritance": {
           "eligible": "species"
@@ -35,9 +39,39 @@
           "normalMax": 4,
           "climaxMax": 1
         },
+        "enhancement": {
+          "mode": "forbidden",
+          "minLevel": 100,
+          "defaultBranches": [
+            "divine",
+            "demonic"
+          ],
+          "stages": [
+            "base:evolve-1",
+            "base:evolve-2",
+            "base:evolve-3",
+            "base:evolve-4",
+            "base:evolve-5",
+            "base:evolve-6",
+            "base:evolve-7",
+            "base:evolve-8",
+            "base:evolve-1001",
+            "base:evolve-1002",
+            "base:evolve-1003",
+            "base:evolve-1004",
+            "base:evolve-1005",
+            "base:evolve-1006",
+            "base:evolve-1007",
+            "base:evolve-1008"
+          ]
+        },
+        "individualValueDefault": 120,
         "teamSelection": {
           "enabled": false
         }
+      },
+      "skillParameters": {
+        "profile": "base:120"
       },
       "team": {
         "minSize": 6,

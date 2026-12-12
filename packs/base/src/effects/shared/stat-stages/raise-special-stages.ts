@@ -1,4 +1,4 @@
-import { conditions, contexts, defineEffects, ops, targets } from '@arcadia-eternity/battle/authoring'
+import { conditions, defineEffects, ops, targets } from '@arcadia-eternity/battle/authoring'
 import { EffectTrigger } from '@arcadia-eternity/const'
 import { ownerPetValues } from '../attributes/pet-values'
 import { opponentHasMark, ownerHasMark } from '../marks/mark-queries'
@@ -11,7 +11,7 @@ export function buildRaiseSpecialStages() {
   return defineEffects({
     effect_skill_raise_self_spa_1_stage_if_3_hits: beforeSkillHit(
       targets.ownerPet.apply(ops.changeStatStage('spa', 1)),
-      contexts.skillUse.condition((_, uses) => uses.some(use => use.multihitResult === 3 && use.currentHitCount === 1)),
+      ctx => ctx.parent.multihitResult === 3 && ctx.parent.landedHitCount === 1,
     ),
     effect_skill_raise_self_spa_2_stage_if_has_shijianfaze: {
       triggers: [EffectTrigger.BeforeHit],

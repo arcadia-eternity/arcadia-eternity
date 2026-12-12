@@ -19,7 +19,15 @@
 
 计划与派发使用 UseSkillContext priority。相同优先级、速度下保持 A 后 B 派发，计划 pop 视图相反。`contexts` 按 pop 顺序保存计划，`contextQueue` 在派发前移除当前项；`appledContexts` 在 Skill/Switch wrapper 的钩子前登记尝试，包含随后失败的尝试。first/last 查询递归查找最近技能与回合，跳过换宠条目。
 
-多段命中的 `currentHitCount` 从 1 开始，循环条件为 `<= multihitResult`，后者表示总数。命中后游标递增，miss 不递增，同一上下文再次执行不重置游标。
+多段命中的 `currentHitCount` 从 1 开始，循环条件为 `<= multihitResult`，后者表示总数。逐段结算时，每段独立判定命中和暴击，命中与未命中都会推进游标。同一上下文再次执行不重置游标。
+
+`AfterUseSkillCheck` 后依次判定首段命中、连击次数和首段暴击。`BeforeMultiHit` 只触发一次，可以读取首段结果并调整总次数。后续段依次判定命中和暴击。没有强制判定时，未命中也消耗暴击随机数，但 `crit` 为假。只有即时伤害才抽取伤害浮动。攻方或目标倒下后，剩余段数不再抽取随机数。
+
+`BeforeHit` 和 `OnHit` 只在命中时触发，`OnMiss` 只在落空时触发。`landedHitCount` 在 `BeforeHit` 前加一，首次命中时为 1，即使首段落空也能正确识别。逐段效果读取当前段的 `hitResult` 和 `crit`。从 `AfterSkillHits` 开始，两者分别表示整招是否至少命中过一次、是否至少有一段命中并暴击。攻击技能命中任意段只获得一次命中怒气。
+
+自定义环境合并威力时，一次判定覆盖所有攻击段，`landedHitCount` 为 0 或 1，`multihitResult` 仍保留调整后的连击数。结算结束后游标越过总段数。延迟伤害沿用单次预约规则，在首次命中时预约，按到期时的战斗状态结算。
+
+联机协议 11 的 `SkillMiss.strike` 标识落空的连击段号，`SkillUseEnd.landedHitCount` 表示整招命中次数。旧版 P2P 主机会沿用整招共用的命中与暴击判定，双方必须使用匹配的协议版本。
 
 ## 内容行为
 
