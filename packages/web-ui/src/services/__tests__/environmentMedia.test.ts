@@ -515,6 +515,32 @@ it('reports the team ready before its skill VFX and keeps the VFX bytes for play
   }
 })
 
+it('only counts a stalled reserve portrait toward readiness after the pet switches in', async () => {
+  const portrait = 'https://cdn.test/reserve.png'
+  const catalog = {
+    marks: [],
+    skills: [],
+    species: [{ id: 'reserve', presentation: { portrait } }],
+  } as unknown as Parameters<typeof mediaEnvironment>[0] & object
+  const release = registerMediaEnvironment(catalog, 'reserve', [])
+  const image = Promise.withResolvers<Response>()
+  const fetcher = vi.fn(() => image.promise)
+  vi.stubGlobal('fetch', fetcher)
+  const preloader = createMediaPreloader('当前对战')
+  const settings = { battleRenderer: 'image', background: 'random', battleMusic: 'random' }
+  try {
+    preloader.update(catalog, [{ species: 'reserve', deferSprite: true }], settings)
+    await vi.waitFor(() => expect(fetcher).toHaveBeenCalledWith(portrait, expect.objectContaining({ priority: 'low' })))
+    expect(await preloader.ready).toBe(0)
+    preloader.update(catalog, [{ species: 'reserve', deferSprite: false }], settings)
+    image.resolve(new Response(null, { status: 504 }))
+    expect(await preloader.ready).toBe(1)
+  } finally {
+    preloader.stop()
+    release()
+  }
+})
+
 it('reports the team ready after its static images and loads pet movies afterwards at low priority', async () => {
   const movie = 'https://cdn.test/pet/movie.swf'
   const fallback = 'https://cdn.test/pet/fallback.png'

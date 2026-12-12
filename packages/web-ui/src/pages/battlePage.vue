@@ -484,6 +484,10 @@ watchEffect(() => {
       const skills = pet.skills?.filter(skill => !skill.isUnknown) ?? []
       return {
         species: pet.speciesID,
+        deferSprite:
+          isLocalBattle.value &&
+          pet.id !== currentPlayer.value?.activePet &&
+          pet.id !== opponentPlayer.value?.activePet,
         originalSpecies: pet.originalSpeciesID,
         skinId: pet.skinId,
         elements: [pet.element, ...skills.map(skill => skill.element)],

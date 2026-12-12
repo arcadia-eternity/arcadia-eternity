@@ -25,6 +25,7 @@ import { beginMediaPriority, waitForMediaPriority, type MediaPriority } from './
 type Asset = { url: string; kind?: MediaKind; limit?: number; label?: string }
 export type MediaPet = {
   species: string
+  deferSprite?: boolean
   originalSpecies?: string
   skinId?: string
   elements?: readonly string[]
@@ -209,8 +210,8 @@ function teamMediaAssets(
       if (!presentation) continue
       const primary = presentation === row?.presentation
       const name = primary ? row?.name || pet.species : skin?.name || pet.species
-      const images = primary ? critical : movies
-      add(images, presentation.icon, 'image', name + ' · 图标')
+      const images = primary && !pet.deferSprite ? critical : movies
+      add(primary ? critical : movies, presentation.icon, 'image', name + ' · 图标')
       add(sounds, presentation.cry, 'audio', name + ' · 叫声')
       if (!primary) add(images, presentation.portrait, 'image', name + ' · 立绘')
       const model = presentation.battle
