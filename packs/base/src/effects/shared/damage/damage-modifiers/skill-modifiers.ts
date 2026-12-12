@@ -13,9 +13,13 @@ import { opponentHasMark, ownerHasMark } from '../../marks/mark-queries'
 import { repeatBonus, repeatedUse } from '../../skills/consecutive-uses'
 import { afterOpponentSkill, combineMultihitPower } from '../../skills/skill-queries'
 import { changeDamageAmount, changeDamagePercent } from '../damage-actions'
+import { skillDamageBonus } from '../damage-conditions'
 
 export function buildSkillModifiers() {
   return defineEffects({
+    effect_skill_add_self_current_hp_16_percent_damage: skillDamageBonus(
+      ownerPetValues.hp.map(hp => Math.floor((hp * 16) / 100)),
+    ),
     effect_skill_add_damage_40_or_80_if_has_xukongganying: {
       triggers: [EffectTrigger.OnBeforeCalculateDamage],
       priority: 0,

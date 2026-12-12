@@ -61,6 +61,11 @@ export function buildOpponentYToZ(resolved: ReadonlyMap<string, BaseMark>) {
       }
     })(),
     effect_skill_add_mark_opponent_zhongdu: markOnHit(targets.opponentActive, resolved.get('mark_zhongdu')!),
+    effect_skill_add_mark_opponent_zhongdu_40_percent: chanceToMarkOnHit(
+      targets.opponentActive,
+      resolved.get('mark_zhongdu')!,
+      40,
+    ),
     effect_skill_add_mark_opponent_zhongdu_10_percent: chanceToMarkOnHit(
       targets.opponentActive,
       resolved.get('mark_zhongdu')!,

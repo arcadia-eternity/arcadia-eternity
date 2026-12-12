@@ -526,3 +526,12 @@ mark_emblem_meiwei:
 mark_emblem_pengyou:
   name: 朋友
   description: 下一个上场的精灵为毛怪时强化其特防1级 最多触发2次
+mark_emblem_huoban:
+  name: 伙伴
+  description: 强化下只上场精灵大眼仔物防1级 最多2级
+mark_emblem_mangci:
+  name: 芒刺
+  description: 使芒刺袭必定生效
+mark_emblem_yanbao:
+  name: 焰爆
+  description: 受到连击解除自身弱化
