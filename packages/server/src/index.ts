@@ -1,4 +1,5 @@
 export { createSingleProcessApp } from './runtime/app'
+export { ServerShutdown } from './runtime/shutdown'
 export { fifoMatchmaking } from './runtime/matchmaking'
 export type { MatchmakingPolicy, MatchmakingCandidate, RatingScope } from './runtime/matchmaking'
 export { ServerEnvironmentRegistry, EnvironmentError } from './runtime/environments'
