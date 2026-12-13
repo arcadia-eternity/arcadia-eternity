@@ -29,4 +29,13 @@ pnpm test:battle test/engine/port.test.ts
 
 包的传递依赖从 workspace manifests 递归推导，修改相关包内部任意文件时保守运行该包对应的检查。手动执行、缺失 Git 历史、无法确定改动范围时全部运行。PR 使用合并基点，push 使用前后提交，重命名同时考虑新旧路径。同一 PR 或分支的新提交会取消旧的未完成运行。
 
+`native-server-entry` 和 `server-cli-lifecycle` 各用 3 个独立的 PostgreSQL 实例并行运行 Vitest 分片。分片内按文件串行执行，避免数据库和进程生命周期相互干扰。每组的第 2 片承担额外的非分片检查。新增或重命名测试文件后，Vitest 可能重新分配文件，可用以下命令核对分布，再根据 CI 耗时调整额外检查的位置。
+
+```sh
+for shard in 1 2 3; do
+  (cd packages/server && pnpm exec vitest list --filesOnly --shard="$shard/3")
+  pnpm exec vitest list bin/__tests__/server-*.test.ts --filesOnly --shard="$shard/3"
+done
+```
+
 `code-quality` 在构建前运行 Knip，再生成工作区声明，依次运行 `pnpm lint:workspace`、`pnpm typecheck:non-web` 和 `pnpm typecheck:workspace`。即使战斗回归任务按路径跳过，非 Web 包、根 CLI、脚本和单文件示例仍会接受检查。浏览器任务负责 Web 包的 lint 和类型检查。
