@@ -17,6 +17,7 @@ import {
   peekMediaBytes,
   readMediaBytes,
   registerMediaEnvironment,
+  trimStoredMedia,
   warmLocalMedia,
   type MediaResource,
 } from '../mediaLoader'
@@ -413,6 +414,127 @@ it('checks individual objects on cold sweeps, warms the team, and restores only 
   expect(writes.mock.calls.map(([key]) => key)).toEqual([digestKeys[2], items[2]!.url])
   expect(fetcher).toHaveBeenCalledOnce()
   expect(mediaPreloadBatches.value[0]?.cached).toBe(2)
+})
+
+it.each(['background', 'manual'])(
+  'keeps %s browser downloads out of the team cache and reopens them offline',
+  async mode => {
+    const { bodyRead } = mockBrowserCache()
+    const { environment } = env('bulk-' + mode, [])
+    const items = ['team', 'first', 'last'].map(id => ({
+      url: `https://cache.test/${mode}/${id}`,
+      kind: 'audio' as const,
+    }))
+    const clips = items.map((_, index) => {
+      const bytes = new Uint8Array(640 * 1024)
+      bytes.set([79, 103, 103, 83, index, mode.length])
+      return bytes
+    })
+    const fetcher = vi.fn(async (url: string) => new Response(clips[items.findIndex(item => item.url === url)]))
+    vi.stubGlobal('fetch', fetcher)
+    const signal = new AbortController().signal
+    const options = { environment, kind: 'audio' as const }
+    const team = items[0]!.url
+    const first = items[1]!.url
+    const last = items[2]!.url
+    if (mode === 'manual') await readMediaBytes(team, options)
+    const batch = mode === 'manual' ? { save: vi.fn() } : { background: true, teamUrls: new Set([team]) }
+    expect(await preloadMedia(items, environment, signal, batch)).toBe(0)
+    expect(fetcher).toHaveBeenCalledTimes(3)
+    expect(peekMediaBytes(first, 'audio', environment)).toBeUndefined()
+    expect(peekMediaBytes(last, 'audio', environment)?.[4]).toBe(2)
+    expect(peekMediaBytes(team, 'audio', environment)?.[4]).toBe(0)
+    bodyRead.mockClear()
+    expect((await readMediaBytes(team, options))[4]).toBe(0)
+    expect(bodyRead).not.toHaveBeenCalled()
+    expect(sha256Hex(await readMediaBytes(first, options))).toBe(sha256Hex(clips[1]!))
+    expect(bodyRead).toHaveBeenCalled()
+    expect(fetcher).toHaveBeenCalledTimes(3)
+  },
+)
+
+it('trims only persisted desktop media and lets foreground playback claim an in-flight disk fill', async ({
+  onTestFinished,
+}) => {
+  const root = await mkdtemp(join(tmpdir(), 'media-trim-'))
+  onTestFinished(() => rm(root, { recursive: true, force: true }))
+  const cache = desktopMediaCache(root)
+  const readMediaCache = vi.fn(async (...args: Parameters<typeof cache.read>) => {
+    const bytes = await cache.read(...args)
+    return bytes && Uint8Array.from(bytes)
+  })
+  const writeMediaCache = vi.fn(cache.write)
+  vi.stubGlobal('arcadiaDesktop', { readMediaCache, hasMediaCache: cache.has, writeMediaCache })
+  const source = 'https://media.test/large-clip'
+  const clip = new Uint8Array(2 * 1024 * 1024)
+  clip.set([79, 103, 103, 83, 42])
+  const sha256 = sha256Hex(clip)
+  const { environment } = env('disk-trim', [{ id: 'clip', source, sha256 }])
+  const options = { environment, kind: 'audio' as const }
+  const response = Promise.withResolvers<Response>()
+  const fetcher = vi.fn(() => response.promise)
+  vi.stubGlobal('fetch', fetcher)
+  const items = [{ url: source, kind: 'audio' as const }]
+  const sweep = preloadMedia(items, environment, new AbortController().signal, { background: true })
+  await vi.waitFor(() => expect(fetcher).toHaveBeenCalledOnce())
+  const playback = readMediaBytes(source, options)
+  response.resolve(new Response(clip))
+  expect(await sweep).toBe(0)
+  expect(sha256Hex(await playback)).toBe(sha256)
+  expect(writeMediaCache).toHaveBeenCalledOnce()
+  expect(peekMediaBytes(source, 'audio', environment)?.[4]).toBe(42)
+  trimStoredMedia(0)
+  expect(peekMediaBytes(source, 'audio', environment)).toBeUndefined()
+  readMediaCache.mockClear()
+  expect(sha256Hex(await readMediaBytes(source, options))).toBe(sha256)
+  expect(readMediaCache).toHaveBeenCalledOnce()
+  expect(fetcher).toHaveBeenCalledOnce()
+  expect(writeMediaCache).toHaveBeenCalledOnce()
+})
+
+it('reuses a large clip between download completion and the end of a slow disk write', async () => {
+  const source = 'https://media.test/slow-write'
+  const { environment } = env('slow-write', [])
+  const bytes = new Uint8Array(2 * 1024 * 1024)
+  bytes.set([79, 103, 103, 83, 71])
+  const fetcher = vi.fn(async () => new Response(bytes))
+  const writing = Promise.withResolvers<void>()
+  const writeMediaCache = vi.fn(() => writing.promise)
+  vi.stubGlobal('fetch', fetcher)
+  vi.stubGlobal('arcadiaDesktop', { readMediaCache: async () => null, writeMediaCache })
+  const items = [{ url: source, kind: 'audio' as const }]
+  const sweep = preloadMedia(items, environment, new AbortController().signal, { background: true })
+  try {
+    await vi.waitFor(() => expect(writeMediaCache).toHaveBeenCalledOnce())
+    expect(peekMediaBytes(source, 'audio', environment)?.[4]).toBe(71)
+  } finally {
+    writing.resolve()
+    await sweep
+  }
+  expect((await readMediaBytes(source, { environment, kind: 'audio' }))[4]).toBe(71)
+  expect(fetcher).toHaveBeenCalledOnce()
+  expect(writeMediaCache).toHaveBeenCalledOnce()
+})
+
+it('keeps a failed disk write playable without downloading it again after trimming', async () => {
+  const source = 'https://media.test/no-space'
+  const { environment } = env('no-space', [])
+  const bytes = new Uint8Array(2 * 1024 * 1024)
+  bytes.set([79, 103, 103, 83, 55])
+  const fetcher = vi.fn(async () => new Response(bytes))
+  vi.stubGlobal('fetch', fetcher)
+  vi.stubGlobal('arcadiaDesktop', {
+    readMediaCache: async () => null,
+    writeMediaCache: async () => {
+      throw new Error('quota')
+    },
+  })
+  const signal = new AbortController().signal
+  expect(await preloadMedia([{ url: source, kind: 'audio' }], environment, signal, { background: true })).toBe(1)
+  trimStoredMedia(0)
+  expect(peekMediaBytes(source, 'audio', environment)?.[4]).toBe(55)
+  expect(sha256Hex(await readMediaBytes(source, { environment, kind: 'audio' }))).toBe(sha256Hex(bytes))
+  expect(fetcher).toHaveBeenCalledOnce()
 })
 
 it('shares automatic desktop writes across preloading and playback and reports explicit save errors', async () => {

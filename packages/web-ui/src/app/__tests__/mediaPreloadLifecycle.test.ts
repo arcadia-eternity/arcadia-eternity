@@ -10,7 +10,13 @@ import { mediaBudget, scheduleIdleMedia } from '@/app/mediaIdle'
 import { installMediaPreload } from '@/app/mediaPreload'
 import { loadDeploymentConfig } from '@/bootstrap/deployment'
 import { setServerContentText } from '@/i18n/serverContent'
-import { mediaEnvironment, peekMediaBytes, registerMediaEnvironment, setPackMedia } from '@/services/mediaLoader'
+import {
+  mediaEnvironment,
+  peekMediaBytes,
+  registerMediaEnvironment,
+  setPackMedia,
+  warmLocalMedia,
+} from '@/services/mediaLoader'
 import { createMediaPreloader } from '@/services/environmentMedia'
 import { mediaPreloadBatches } from '@/services/mediaPreloadProgress'
 import { beginMediaPriority } from '@/services/mediaPriority'
@@ -156,6 +162,52 @@ it('warms only selected local teams while offline or saving data and yields betw
     release()
     app.unmount()
     setServerContentText(null)
+  }
+})
+
+it('keeps battle media when hidden and trims older disk-backed clips in the idle lobby', async () => {
+  const hidden = vi.spyOn(document, 'hidden', 'get').mockReturnValue(false)
+  const router = createRouter({
+    history: createMemoryHistory(),
+    routes: [
+      { path: '/', name: 'Lobby', component: {} },
+      { path: '/battle', name: 'Battle', component: {} },
+    ],
+  })
+  await router.push('/battle')
+  const pinia = createPinia()
+  const app = shallowMount(
+    { render: () => null },
+    { global: { plugins: [pinia, [installMediaPreload, pinia, router]] } },
+  )
+  const catalog = { species: [], skills: [], marks: [] }
+  const release = registerMediaEnvironment(catalog, 'trim-clips')
+  const environment = mediaEnvironment(catalog)
+  const first = 'https://media.test/first.ogg'
+  const second = 'https://media.test/second.ogg'
+  const readMediaCache = vi.fn(async (_scope: string, url: string) => {
+    const bytes = new Uint8Array(9 * 1024 * 1024)
+    bytes.set([79, 103, 103, 83, url === first ? 1 : 2])
+    return bytes
+  })
+  vi.stubGlobal('arcadiaDesktop', { readMediaCache })
+  try {
+    for (const source of [first, second])
+      expect(await warmLocalMedia(source, { environment, kind: 'audio' })).toBe(true)
+    hidden.mockReturnValue(true)
+    document.dispatchEvent(new Event('visibilitychange'))
+    await app.vm.$nextTick()
+    expect(peekMediaBytes(first, 'audio', environment)?.[4]).toBe(1)
+    expect(peekMediaBytes(second, 'audio', environment)?.[4]).toBe(2)
+    await router.push('/')
+    await app.vm.$nextTick()
+    expect(peekMediaBytes(first, 'audio', environment)).toBeUndefined()
+    expect(peekMediaBytes(second, 'audio', environment)?.[4]).toBe(2)
+    expect(await warmLocalMedia(first, { environment, kind: 'audio' })).toBe(true)
+    expect(readMediaCache).toHaveBeenCalledTimes(3)
+  } finally {
+    app.unmount()
+    release()
   }
 })
 
