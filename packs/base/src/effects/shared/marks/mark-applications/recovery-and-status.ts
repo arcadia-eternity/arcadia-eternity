@@ -7,7 +7,7 @@ import {
   targets,
   type BaseMark,
 } from '@arcadia-eternity/battle/authoring'
-import { onSkillHit } from '../../skills/skill-events'
+import { chanceAcrossHits, onSkillHit } from '../../skills/skill-events'
 import { markOnHit } from '../apply-mark'
 import { opponentHasMark, ownerHasMark } from '../mark-queries'
 
@@ -39,7 +39,7 @@ export function buildRecoveryAndStatus(resolved: ReadonlyMap<string, BaseMark>) 
         when: conditions.all(
           conditions.selfUsesSkill,
           opponentHasMark('mark_mabi'),
-          conditions.chance(parameters.condition_2_percent),
+          chanceAcrossHits(parameters.condition_2_percent),
         ),
         apply: targets.opponentActive.apply(ops.addMark(resolved.get('mark_hunmi')!)),
       }

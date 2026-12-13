@@ -1098,6 +1098,103 @@ it.each(multihitFormats)(
   },
 )
 
+it.each([
+  ['skill_fasilianshe', 3, 0.052732, ['atk_down'], 1],
+  ['skill_yingzhaolianji', 3, 0.034511, ['def_down'], 1],
+  ['skill_heiyalianbozhan', 2, 0.105573, ['atk_down', 'def_down'], 2],
+  ['skill_baiyalianbozhan', 2, 0.105573, ['spa_up', 'spd_up'], 2],
+  ['skill_podibaolongzhan', 2, 0.105573, ['atk_up', 'def_up'], 2],
+  ['skill_chaoshenjunengbo', 2, 0.105573, ['spe_up'], 1],
+  ['skill_techaoshenzhanbo', 3, 0.071682, ['spa_up', 'def_up'], 1],
+] as const)('%s 按连击次数换算每击概率，命中可重复升降级', async (id, hits, threshold, stages, rolls) => {
+  for (const success of [false, true]) {
+    const { actor, target, battle, cast } = await officialFixture(base, [id])
+    actor.currentRage = 100
+    const use = cast(0)
+    use.setSureHit()
+    use.setSureNoCrit()
+    const draw = vi.spyOn(battle, 'random').mockReturnValue(threshold + (success ? -0.000001 : 0.000001))
+    expect(battle.phaseManager.run(new SkillPhase(use)).success).toBe(true)
+    expect(use.landedHitCount).toBe(hits)
+    expect(draw).toHaveBeenCalledTimes(hits * (1 + rolls))
+    for (const stage of stages) {
+      const recipient = stage.endsWith('_up') ? actor : target
+      const mark = recipient.marks.find(entry => entry.baseId === `stat_stage_${stage}`)
+      expect(mark?.stack ?? 0).toBe(success ? hits : 0)
+    }
+  }
+})
+
+it.each(multihitFormats)('发丝连射加一击后按四击分摊，合并时保留15% $recipe.id', async ({ recipe, combined }) => {
+  const { actor, target, battle, cast, giveMark } = await officialFixture(recipe, ['skill_fasilianshe'])
+  actor.currentRage = 100
+  giveMark(actor, 'mark_lianji')
+  const use = cast(0)
+  use.setSureNoCrit()
+  use.accuracy = 50
+  const random = vi.spyOn(battle, 'random').mockReturnValue(0.05)
+  if (!combined) random.mockReturnValueOnce(0.9)
+  expect(battle.phaseManager.run(new SkillPhase(use)).success).toBe(true)
+  expect(use.multihitResult).toBe(4)
+  expect(use.landedHitCount).toBe(combined ? 1 : 3)
+  expect(random).toHaveBeenCalledTimes(combined ? 3 : 10)
+  expect(target.marks.some(mark => mark.baseId === 'stat_stage_atk_down')).toBe(combined)
+})
+
+it.each([
+  ['skill_erliandingquan', 2, 0.2],
+  ['skill_sanliandingquan', 3, 0.3],
+  ['skill_wuliandingquan', 5, 0.5],
+  ['skill_shiliandingquan', 10, 0.75],
+] as const)('%s 每击10%降防，合并时只按原概率判定一次', async (id, hits, combinedRate) => {
+  for (const { recipe, combined } of multihitFormats) {
+    const { actor, target, battle, cast } = await officialFixture(recipe, [id])
+    const threshold = combined ? combinedRate : 0.1
+    const random = vi.spyOn(battle, 'random')
+    for (const draw of [threshold, threshold - 0.001]) {
+      actor.currentRage = 100
+      target.currentHp = target.stat.maxHp
+      const use = cast(0)
+      use.setSureHit()
+      use.setSureNoCrit()
+      random.mockClear().mockReturnValue(draw)
+      expect(battle.phaseManager.run(new SkillPhase(use)).success).toBe(true)
+      expect(use.landedHitCount).toBe(combined ? 1 : hits)
+      expect(random).toHaveBeenCalledTimes(2 * use.landedHitCount)
+      const stage = target.marks.find(mark => mark.baseId === 'stat_stage_def_down')
+      expect(stage?.stack ?? 0).toBe(draw === threshold ? 0 : Math.min(use.landedHitCount, 6))
+    }
+  }
+})
+
+it.each([
+  [2, 0.0513, true],
+  [2, 0.0514, false],
+  [3, 0.0345, true],
+  [3, 0.0346, false],
+] as const)('灵魂沉寂判定为 %i 击时按每击概率判定沉默 %f', async (hits, draw, expected) => {
+  const { actor, target, battle, cast } = await officialFixture(base, ['skill_linghunchenji'])
+  actor.currentRage = 100
+  const use = cast(0)
+  use.multihit = hits
+  use.setSureHit()
+  use.setSureNoCrit()
+  vi.spyOn(battle, 'random').mockReturnValue(draw)
+  expect(battle.phaseManager.run(new SkillPhase(use)).success).toBe(true)
+  expect(target.marks.some(mark => mark.baseId === 'mark_chenmo')).toBe(expected)
+})
+
+it.each([0.2062, 0.2064])('电闪雷鸣对已麻痹目标按三击分摊昏迷概率 %f', async draw => {
+  const { actor, target, battle, cast, giveMark } = await officialFixture(base, ['skill_dianshanleiming'])
+  giveMark(target, 'mark_mabi')
+  actor.currentRage = 100
+  const use = cast(0)
+  use.setSureNoCrit()
+  vi.spyOn(battle, 'random').mockReturnValue(draw)
+  expect(battle.phaseManager.run(new SkillPhase(use)).success).toBe(true)
+  expect(target.marks.some(mark => mark.baseId === 'mark_hunmi')).toBe(draw === 0.2062)
+})
+
 it.each(multihitFormats)(
   'counts the extra hit from 连击 before resolving 腐蚀连击 in $recipe.id',
   async ({ recipe, combined }) => {
