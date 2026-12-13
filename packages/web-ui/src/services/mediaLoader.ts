@@ -112,7 +112,10 @@ function remember(bytes: Uint8Array, digest: string, alias?: string) {
   if (!memory.has(digest)) memory.set(digest, bytes)
 }
 type MediaContent = { bytes: Uint8Array; hash: string }
-const pending = new SharedReads<MediaContent, { url: string; maxBytes: number; priority?: RequestPriority }>()
+const pending = new SharedReads<
+  MediaContent,
+  { url: string; maxBytes: number; priority?: RequestPriority; localOnly: boolean }
+>()
 
 export const digestPrefix = 'https://arcadia-media.invalid/sha256/'
 const digestUrl = (digest: string) => digestPrefix + digest
@@ -138,11 +141,14 @@ function inspectOwnedMedia(kind: MediaKind, bytes: Uint8Array) {
   return mime
 }
 type SourceReadOptions = { signal: AbortSignal; maxBytes: number; cache?: RequestCache; priority?: RequestPriority }
-async function readVerifiedSource(url: string, options: SourceReadOptions, digest?: string) {
-  const bytes = await readResourceBytes(url, options)
+async function readVerifiedSource(url: string, options: SourceReadOptions, digest?: string, localOnly = false) {
+  const bytes = await readResourceBytes(url, {
+    ...options,
+    localOnly: localOnly && !(localContentUrl.test(url) && mediaLease(url, digest)?.()),
+  })
   if (validBytes(bytes, options.maxBytes, digest)) return bytes
   // A pinned URL can have a still-fresh HTTP response from an older manifest.
-  if (digest && options.cache === 'default') {
+  if (!localOnly && digest && options.cache === 'default') {
     options.signal.throwIfAborted()
     return readVerifiedSource(url, { ...options, cache: 'reload' }, digest)
   }
@@ -288,6 +294,17 @@ export async function readMediaBytes(url: string, options?: MediaReadOptions) {
   return (await warmMedia(url, options)).bytes.slice()
 }
 
+export async function warmLocalMedia(url: string, options: MediaReadOptions) {
+  const source = resolvePackageMedia(url, options.environment ?? mediaEnvironment())
+  try {
+    await acquireMediaBytes(source.url, { ...options, environment: source.environment }, 'local')
+    return true
+  } catch {
+    options.signal?.throwIfAborted()
+    return false
+  }
+}
+
 export async function warmMedia(
   url: string,
   options: MediaReadOptions = {},
@@ -297,7 +314,11 @@ export async function warmMedia(
   const source = resolvePackageMedia(url, options.environment ?? mediaEnvironment())
   const environment = source.environment
   url = source.url
-  const content = await acquireMediaBytes(url, { ...options, environment }, !options.background)
+  const content = await acquireMediaBytes(
+    url,
+    { ...options, environment },
+    options.background ? 'background' : 'foreground',
+  )
   const scope = saveScope ?? environment.scope
   const declaredHash = mediaDigest(environment, url)
   if (!canPersistMedia(environment, url, declaredHash)) return content
@@ -336,10 +357,12 @@ export async function warmMedia(
 
 async function acquireMediaBytes(
   url: string,
-  { environment = mediaEnvironment(), signal, kind, maxBytes = RESOURCE_MAX_BYTES, priority }: MediaReadOptions = {},
-  foreground = true,
+  { environment = mediaEnvironment(), signal, kind, maxBytes = RESOURCE_MAX_BYTES, priority }: MediaReadOptions,
+  mode: 'foreground' | 'background' | 'local',
 ): Promise<MediaContent> {
   signal?.throwIfAborted()
+  const foreground = mode === 'foreground'
+  const localOnly = mode === 'local'
   maxBytes = mediaLimit(maxBytes, kind)
   const { scope } = environment
   const digest = mediaDigest(environment, url)
@@ -365,7 +388,7 @@ async function acquireMediaBytes(
   }
   // Unregistered loopback tokens must still be read through the owning server.
   const key = live ? (digest ?? alias) : JSON.stringify(['local', url, digest])
-  const source = { url, maxBytes, priority: requestPriority(priority, kind) }
+  const source = { url, maxBytes, priority: requestPriority(priority, kind), localOnly }
   const flight = pending.get(key, source, async readSignal => {
     const options = {
       signal: readSignal,
@@ -384,7 +407,7 @@ async function acquireMediaBytes(
           if (local === url) continue
           readSignal.throwIfAborted()
           try {
-            bytes = await readVerifiedSource(local, options, digest)
+            bytes = await readVerifiedSource(local, options, digest, localOnly)
             break
           } catch {
             // A local capture can expire while another environment is preparing.
@@ -394,11 +417,12 @@ async function acquireMediaBytes(
     }
     readSignal.throwIfAborted()
     const cache = lease ? 'no-store' : 'default'
-    bytes ??= await readVerifiedSource(url, { ...options, cache }, digest)
+    bytes ??= await readVerifiedSource(url, { ...options, cache }, digest, localOnly)
     readSignal.throwIfAborted()
     assertLive()
     return { bytes, hash: digest ?? sha256Hex(bytes) }
   })
+  if (localOnly && !flight.source.localOnly) throw new Error('资源已在加载')
   if (source.priority === 'high' || (foreground && !priority && kind === 'image')) flight.source.priority = 'high'
   let result
   try {
@@ -407,8 +431,9 @@ async function acquireMediaBytes(
     // A larger consumer can retry a capped stream. A second mirror can recover a broken first source.
     const retryLimit = error instanceof ResourceSizeError && maxBytes > flight.source.maxBytes
     const retryMirror = digest && flight.source.url !== url
-    if ((retryLimit || retryMirror) && !signal?.aborted && (!live || !lease || lease()))
-      return acquireMediaBytes(url, { environment, signal, maxBytes, kind, priority }, foreground)
+    const retryLocal = flight.source.localOnly && !localOnly
+    if ((retryLimit || retryMirror || retryLocal) && !signal?.aborted && (!live || !lease || lease()))
+      return acquireMediaBytes(url, { environment, signal, maxBytes, kind, priority }, mode)
     throw error
   }
   signal?.throwIfAborted()

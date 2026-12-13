@@ -2,16 +2,18 @@ import { battleMediaKinds, skinPresentations } from '@arcadia-eternity/schema'
 import { computed, shallowRef, watch, type App } from 'vue'
 import type { Pinia } from 'pinia'
 import type { Router } from 'vue-router'
-import { createMediaPreloader } from '@/services/environmentMedia'
+import { createMediaPreloader, warmLocalTeam } from '@/services/environmentMedia'
 import { activeMediaCatalog, mediaEnvironment } from '@/services/mediaLoader'
 import { hasNativePlayer, preloadSwfPlayer, readSwfRuntime } from '@/services/swf/assets'
 import { installedSkins } from '@/services/skins'
 import { useBattleClientStore } from '@/stores/battleClient'
+import { useGameDataStore } from '@/stores/gameData'
+import { useLocalBattleSetupStore } from '@/stores/localBattleSetup'
 import { usePrivateRoomStore } from '@/stores/privateRoom'
 import { useGameSettingStore } from '@/stores/gameSetting'
 import { usePetStorageStore } from '@/stores/petStorage'
 import { isStaticMode } from '@/utils/env'
-import { mediaBudget, scheduleIdleMedia, type MediaConnection } from './mediaIdle'
+import { idleQuietMs, mediaBudget, scheduleIdleMedia, type MediaConnection } from './mediaIdle'
 
 function preferredMediaTeam(storage: ReturnType<typeof usePetStorageStore>) {
   const team =
@@ -34,8 +36,10 @@ export function installMediaPreload(app: App, pinia: Pinia, router?: Router) {
   const ready = computed(() => !router || useBattleClientStore(pinia).initComplete)
   const connection = (navigator as Navigator & { connection?: MediaConnection }).connection
   const budget = shallowRef<ReturnType<typeof mediaBudget>>(null)
+  const visible = shallowRef(!document.hidden)
   let since = 0
   function refresh() {
+    visible.value = !document.hidden
     const next = ready.value && !isStaticMode ? mediaBudget(connection, since) : null
     if (
       next?.quietMs !== budget.value?.quietMs ||
@@ -85,24 +89,42 @@ export function installMediaPreload(app: App, pinia: Pinia, router?: Router) {
     },
     { immediate: true },
   )
+  const previewTeam = computed(() => {
+    if (isStaticMode || !ready.value || !visible.value) return []
+    if (page.value === 'Lobby' && !usePrivateRoomStore(pinia).currentRoom && !holdSweep.value)
+      return preferredMediaTeam(storage)
+    if (page.value !== 'LocalBattle' || useGameDataStore(pinia).rules?.team?.randomPool) return []
+    const setup = useLocalBattleSetupStore(pinia)
+    return storage.teams.flatMap(team =>
+      team.id === setup.playerTeamId || team.id === setup.opponentTeamId ? team.pets : [],
+    )
+  })
   const stopTeam = watch(
     [
-      () => page.value === 'Lobby' && !usePrivateRoomStore(pinia).currentRoom,
+      previewTeam,
       environment,
-      budget,
-      () => preferredMediaTeam(storage),
+      () => (page.value === 'Lobby' && budget.value?.fast ? budget.value.quietMs : undefined),
       () => [settings.battleRenderer, settings.background, settings.battleMusic],
       installedSkins,
     ],
-    ([lobby, active, network, team], _, cleanup) => {
-      if (!lobby || !active || !network?.fast || !team.length) return
+    ([team, active, networkDelay], _, cleanup) => {
+      if (!active || !team.length) return
       const controller = new AbortController()
+      const { signal } = controller
+      cleanup(() => controller.abort())
+      if (networkDelay === undefined) {
+        scheduleIdleMedia(signal, idleQuietMs, wait => {
+          const content = activeMediaCatalog()
+          if (content)
+            void warmLocalTeam(content, team, settings, signal, () => wait(true)).catch(error => {
+              if (!signal.aborted) console.warn('本地队伍资源预载失败', error)
+            })
+        })
+        return
+      }
       const preview = createMediaPreloader('大厅队伍', 'preview')
-      cleanup(() => {
-        controller.abort()
-        preview.stop()
-      })
-      scheduleIdleMedia(controller.signal, network.quietMs, () => {
+      signal.addEventListener('abort', preview.stop, { once: true })
+      scheduleIdleMedia(signal, networkDelay, () => {
         preview.update(activeMediaCatalog(), team, settings)
       })
     },
