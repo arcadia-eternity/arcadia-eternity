@@ -1,5 +1,17 @@
 # Changelog
 
+## [6.26.4](https://github.com/arcadia-eternity/arcadia-eternity/compare/arcadia-eternity-v6.26.3...arcadia-eternity-v6.26.4) (2026-12-13)
+
+
+### ⚡ Performance Improvements
+
+* smooth battle playback, preload mark icons and streamline desktop startup ([6b12da5](https://github.com/arcadia-eternity/arcadia-eternity/commit/6b12da5edb3d9cb095fb23ee8885adc98bfa8ee1))
+* streamline environment delivery, client startup and battle media loading ([f3b37fa](https://github.com/arcadia-eternity/arcadia-eternity/commit/f3b37fa0b8d646c951e71b353cfb86e743093955))
+* **web:** adapt media preloading to network quality and player activity ([6ced5e3](https://github.com/arcadia-eternity/arcadia-eternity/commit/6ced5e3ec93eeb18586277aee9c006b499092c9b))
+* **web:** limit memory retained by disk-backed media downloads ([dd62554](https://github.com/arcadia-eternity/arcadia-eternity/commit/dd6255447b245d9b1bbac535a89c4b7b78f6992e))
+* **web:** reduce image, audio and animation memory use across clients ([5dc7af4](https://github.com/arcadia-eternity/arcadia-eternity/commit/5dc7af49b865a7108a5bc2bc2daa6b48988e278a))
+* **web:** warm local team media from disk even when offline ([b10db70](https://github.com/arcadia-eternity/arcadia-eternity/commit/b10db70346fc19c51c1f5e8db8af9f15e9772a4c))
+
 ## [6.26.3](https://github.com/arcadia-eternity/arcadia-eternity/compare/arcadia-eternity-v6.26.2...arcadia-eternity-v6.26.3) (2026-12-13)
 
 
