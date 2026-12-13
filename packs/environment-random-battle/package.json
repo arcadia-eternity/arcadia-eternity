@@ -12,7 +12,7 @@
     "arcadia": "^6.25.0"
   },
   "arcadiaShippedDependencies": {
-    "@arcadia-eternity/golden-zodiac-community": "https://github.com/arcadia-eternity/golden-zodiac-community-pack/releases/download/v0.1.4/arcadia-eternity-golden-zodiac-community-0.1.4.tgz",
+    "@arcadia-eternity/golden-zodiac-community": "https://github.com/arcadia-eternity/golden-zodiac-community-pack/releases/download/v0.1.5/arcadia-eternity-golden-zodiac-community-0.1.5.tgz",
     "@arcadia-eternity/seven-purgatories-community": "https://github.com/arcadia-eternity/seven-purgatories-community-pack/releases/download/v0.1.4/arcadia-eternity-seven-purgatories-community-0.1.4.tgz",
     "@arcadia-eternity/celestial-guardians-community": "https://github.com/arcadia-eternity/celestial-guardians-community-pack/releases/download/v0.1.5/arcadia-eternity-celestial-guardians-community-0.1.5.tgz"
   },

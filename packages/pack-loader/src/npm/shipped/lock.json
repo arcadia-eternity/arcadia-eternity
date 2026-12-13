@@ -1,13 +1,13 @@
 {
-  "recipe": "2d6d0e0c23066857a7c4e01f723da80548494370115ccacf4102c48482263da1",
+  "recipe": "8ca03165e02b4e00d425a8dbde7f49079ec681b8923d4bcf9a7d6e44d65e933a",
   "packages": [
     {
       "name": "@arcadia-eternity/golden-zodiac-community",
       "namespace": "golden-zodiac-community",
-      "version": "0.1.4",
-      "commit": "d6bd852539dddc34c6f7e48cddb28194b85e88c0",
-      "resolved": "https://github.com/arcadia-eternity/golden-zodiac-community-pack/releases/download/v0.1.4/arcadia-eternity-golden-zodiac-community-0.1.4.tgz",
-      "integrity": "sha512-pP6CTh3q0hHDH2q/9salFjH8XH2fH92cR7PaV9KAQpmo5B8nGnmQqPNin8W9eszRgOP7JBk3NTROC7oHL0n5RQ=="
+      "version": "0.1.5",
+      "commit": "c45218795c390932b65a93a9c118726a0487d898",
+      "resolved": "https://github.com/arcadia-eternity/golden-zodiac-community-pack/releases/download/v0.1.5/arcadia-eternity-golden-zodiac-community-0.1.5.tgz",
+      "integrity": "sha512-28A9e6b7y7OntgS329zylitPKRTSiQ12mgiZqs+DkfVgws6iY/+R/ZqkQxZ3rYox8A37omwpdbL1AaRS2/SMdg=="
     },
     {
       "name": "@arcadia-eternity/seven-purgatories-community",
