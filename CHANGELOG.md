@@ -1,5 +1,12 @@
 # Changelog
 
+## [6.26.5](https://github.com/arcadia-eternity/arcadia-eternity/compare/arcadia-eternity-v6.26.4...arcadia-eternity-v6.26.5) (2026-12-13)
+
+
+### 🐛 Bug Fixes
+
+* **web:** prepare incoming battle animations before pets slide in ([392c971](https://github.com/arcadia-eternity/arcadia-eternity/commit/392c97143b4b744fdeb74c0d22e0d9ffb3e4f835))
+
 ## [6.26.4](https://github.com/arcadia-eternity/arcadia-eternity/compare/arcadia-eternity-v6.26.3...arcadia-eternity-v6.26.4) (2026-12-13)
 
 

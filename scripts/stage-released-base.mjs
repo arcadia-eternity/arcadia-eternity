@@ -1,6 +1,6 @@
 // A client release commit can already contain edits waiting for the next data release PR.
 import { execFileSync } from 'node:child_process'
-import { appendFileSync, readFileSync } from 'node:fs'
+import { appendFileSync, readFileSync, writeFileSync } from 'node:fs'
 import { pathToFileURL } from 'node:url'
 
 export function officialContentDirectories(ref, cwd) {
@@ -21,6 +21,26 @@ export function assertOfficialContentPackage(pkg, directory, version, source) {
   const name = directory === 'packs/base' ? 'data-pack-base' : directory.slice('packs/'.length)
   if (pkg?.name !== '@arcadia-eternity/' + name || pkg.version !== version)
     throw new Error(`${source} must declare @arcadia-eternity/${name}@${version}`)
+}
+
+function applyClientBuildTools(base) {
+  const manifest = 'packs/base/package.json'
+  const client = JSON.parse(execFileSync('git', ['show', 'HEAD:' + manifest], { encoding: 'utf8' }))
+  const configs = execFileSync(
+    'git',
+    ['ls-tree', '--name-only', 'HEAD', '--', 'packs/base/rolldown.config.js', 'packs/base/tsconfig.json'],
+    { encoding: 'utf8' },
+  )
+    .trim()
+    .split('\n')
+    .filter(Boolean)
+  if (configs.length) execFileSync('git', ['restore', '--source=HEAD', '--worktree', '--', ...configs])
+  const scripts = { ...base.scripts }
+  for (const name of ['build:types', 'watch:types', 'typecheck']) {
+    if (scripts[name] && client.scripts?.[name]) scripts[name] = client.scripts[name]
+  }
+  if (JSON.stringify(scripts) !== JSON.stringify(base.scripts ?? {}))
+    writeFileSync(manifest, JSON.stringify({ ...base, scripts }, null, 2) + '\n')
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
@@ -44,6 +64,7 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
       stdio: 'inherit',
     },
   )
+  applyClientBuildTools(base)
   console.log('Bundling official content from ' + tag)
   if (process.env.GITHUB_STEP_SUMMARY)
     appendFileSync(process.env.GITHUB_STEP_SUMMARY, 'Bundled official content: `' + tag + '`\n')

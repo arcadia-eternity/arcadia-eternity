@@ -98,16 +98,6 @@ test('the loading indicator fits the battle viewport throughout its rotation', a
 
 test('waits for both renderer callbacks within the initial visual budget', async ({ page }) => {
   test.setTimeout(60000)
-  await page.addInitScript(() => {
-    document.addEventListener(
-      'load',
-      event => {
-        if (event.target instanceof HTMLImageElement && event.target.closest('[data-testid="pet-static-fallback"]'))
-          event.stopImmediatePropagation()
-      },
-      true,
-    )
-  })
   await enterLoadingBattle(page)
   await expect(
     page.getByTestId('battle-loading-overlay').locator('li[data-state="loading"]').filter({ hasText: '首发精灵' }),
@@ -123,6 +113,39 @@ test('waits for both renderer callbacks within the initial visual budget', async
   await page.clock.runFor(1200)
   await expect(page.getByTestId('battle-loading-overlay')).toHaveCount(0)
   await expect(page.getByRole('button', { name: '战斗', exact: true })).toBeVisible()
+})
+
+test('a reserve slides in with its prepared player from the first visible frame', async ({ page }) => {
+  await enterLoadingBattle(page)
+  await expect(page.getByTestId('controlled-player')).toHaveCount(2)
+  await completeCallbacks(page, 0)
+  await completeCallbacks(page, 1)
+  await page.getByRole('button', { name: '换宠', exact: true }).click()
+  const left = page.locator('.pet-render').first()
+  const outgoing = await left.getByTestId('controlled-player').elementHandle()
+  await page.getByRole('button', { name: '迪兰特', exact: true, disabled: false }).last().click()
+  const { prepared, frames } = await left.evaluate(async (host, outgoing) => {
+    const sprite = host.parentElement!.parentElement!
+    const frames: boolean[] = []
+    const nextFrame = () => new Promise(requestAnimationFrame)
+    const reserve = () => Array.from(host.children).find(layer => layer !== outgoing)
+    while (!reserve()) await nextFrame()
+    const incoming = reserve()!
+    const prepared = outgoing.isConnected
+    while (outgoing.isConnected) await nextFrame()
+    setTimeout(() => incoming.dispatchEvent(new Event('test-ready')), 150)
+    while (true) {
+      await nextFrame()
+      const opacity = Number(getComputedStyle(sprite).opacity)
+      if (opacity === 1) return { prepared, frames }
+      if (opacity > 0)
+        frames.push(incoming.isConnected && host.style.opacity === '1' && !sprite.querySelector('.battle-pet-fallback'))
+    }
+  }, outgoing)
+  expect(prepared).toBe(true)
+  expect(frames.length).toBeGreaterThan(0)
+  expect(frames).not.toContain(false)
+  await expect(page.getByTestId('controlled-player')).toHaveCount(2)
 })
 
 test('a stalled domain cannot hold the first turn or replay the ready handshake on recovery', async ({ page }) => {

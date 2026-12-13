@@ -194,6 +194,33 @@ describe('isolated PetSprite readiness', () => {
     sprite.unmount()
     expect(pending.dispose).toHaveBeenCalledTimes(2)
   })
+  it('prepares a reserve while a portrait-only pet leaves and reuses its player on entry', async () => {
+    const sprite = mount(PetSprite, {
+      props: { presentation: { battle: { renderer: 'image', source: unknownPet } }, allowRecovery: false },
+    })
+    const reserve = moviePresentation('/reserve.swf')
+    await sprite.setProps({ nextPresentation: reserve })
+    await flushPromises()
+    expect(createSwfPlayer).toHaveBeenCalledOnce()
+    pending.resolve?.(['待机'])
+    await sprite.vm.nextMovieReady()
+    expect(sprite.find('img').exists()).toBe(true)
+    await sprite.setProps({ presentation: reserve, nextPresentation: undefined })
+    expect(sprite.vm.availableState).toEqual(['待机'])
+    expect(sprite.find('img').exists()).toBe(false)
+    expect(createSwfPlayer).toHaveBeenCalledOnce()
+    sprite.unmount()
+    expect(pending.dispose).toHaveBeenCalledOnce()
+  })
+  it('does not spend the entrance budget waiting for a player in image mode', async () => {
+    const sprite = mount(PetSprite, { props: { presentation: moviePresentation('/pet.swf'), imageOnly: true } })
+    const settled = vi.fn()
+    void sprite.vm.movieReady.then(settled)
+    await flushPromises()
+    expect(settled).toHaveBeenCalledOnce()
+    expect(createSwfPlayer).not.toHaveBeenCalled()
+    sprite.unmount()
+  })
   it('discards a cancelled transformation without forwarding events from the standby movie', async () => {
     const sprite = mount(PetSprite, { props: { presentation: moviePresentation('/original.swf') } })
     await flushPromises()
