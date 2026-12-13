@@ -28,7 +28,7 @@ async function bootstrap() {
   pinia.use(createPersistedState({ storage: localDataStorage }))
 
   app.use(pinia)
-  app.use(installMediaPreload, pinia)
+  app.use(installMediaPreload, pinia, router)
   app.use(router)
   app.use(I18NextVue, { i18next })
 

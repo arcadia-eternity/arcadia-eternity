@@ -107,6 +107,7 @@ import type { ManagedEnvironment, ManagedEnvironmentInstallation } from '@arcadi
 import { localEnvironmentRequest } from '@/features/content/localEnvironmentPackages'
 import { listPlayableBrowserEnvironments } from '@/services/localContent'
 import { LocalBattleSession, type LocalBattleEnvironment } from '@/services/localBattleSession'
+import { beginMediaPriority } from '@/services/mediaPriority'
 import { hasPreparedWebEnvironment } from '@/services/preparedWebEnvironment'
 import { getDesktopApi, isStaticMode } from '@/utils/env'
 
@@ -119,6 +120,13 @@ const dataStore = useGameDataStore()
 const matchmaking = isStaticMode ? null : useMatchmakingStore()
 const errorMessage = ref<string | null>(null)
 const loadingPhase = ref<'configuration' | 'battle' | null>('configuration')
+watch(
+  loadingPhase,
+  (phase, _, cleanup) => {
+    if (!isStaticMode && phase === 'configuration') cleanup(beginMediaPriority('critical'))
+  },
+  { immediate: true, flush: 'sync' },
+)
 const launching = computed(() => loadingPhase.value === 'battle')
 const startLabel = computed(() => {
   if (matchmaking?.blocksOtherBattles) return '取消匹配后可开始本地对战'
