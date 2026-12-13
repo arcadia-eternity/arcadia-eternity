@@ -1,5 +1,6 @@
 /** Per-consumer transport. Limits apply to actual streamed bytes, never just HTTP headers. */
 import { mediaLimits } from '@arcadia-eternity/schema'
+import { petContainerUrl } from 'seer2-pet-animator/core'
 export const RESOURCE_MAX_BYTES = mediaLimits.image
 export class ResourceSizeError extends Error {
   constructor() {
@@ -124,7 +125,7 @@ export function readTimelineContainer(signal: AbortSignal) {
 }
 
 export function readBundledSwfContainer(signal: AbortSignal) {
-  const url = new URL('../../node_modules/seer2-pet-animator/dist/assets/37f0cd22be23b7c7.swf', import.meta.url)
+  const url = new URL(petContainerUrl)
   return readBytes(url, { ...playerReadOptions, signal, maxBytes: mediaLimits.swf }, fetch)
 }
 

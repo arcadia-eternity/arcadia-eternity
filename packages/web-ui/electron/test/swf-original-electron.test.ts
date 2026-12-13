@@ -4,6 +4,7 @@ import { createRequire } from 'node:module'
 import { mkdtemp, writeFile, readFile, rm } from 'node:fs/promises'
 import { join } from 'node:path'
 import { fileURLToPath, pathToFileURL } from 'node:url'
+import { petContainerUrl } from 'seer2-pet-animator/core'
 const require = createRequire(import.meta.url),
   base = fileURLToPath(new URL('../', import.meta.url))
 test(
@@ -15,9 +16,7 @@ test(
     try {
       const playerPath = process.env.ARCADIA_SWF_PLAYER_PATH || join(base, '../public/swf-player.html')
       const runtimeDirectory = join(base, '../node_modules/@ruffle-rs/ruffle')
-      const container = Array.from(
-          await readFile(join(base, '../node_modules/seer2-pet-animator/dist/assets/37f0cd22be23b7c7.swf')),
-        ),
+      const container = Array.from(await readFile(new URL(petContainerUrl))),
         movie = Array.from(await readFile(process.env.ARCADIA_SWF_MOVIE))
       await writeFile(
         join(directory, 'controller.cjs'),

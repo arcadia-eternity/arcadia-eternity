@@ -77,7 +77,7 @@ import gsap from 'gsap'
 import i18next from 'i18next'
 import mitt from 'mitt'
 import { catchError, concatMap, defer, finalize, from, mergeMap, of, startWith, switchMap } from 'rxjs'
-import { ActionState } from 'seer2-pet-animator'
+import { ActionState } from 'seer2-pet-animator/core'
 import type { Delta } from 'jsondiffpatch'
 import {
   computed,

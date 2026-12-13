@@ -19,7 +19,6 @@ const pending = vi.hoisted(() => ({
   reject: undefined as ((error: Error) => void) | undefined,
   dispose: vi.fn(),
 }))
-vi.mock('seer2-pet-animator', () => ({ ActionState: { IDLE: '待机' } }))
 vi.mock('@/services/swf/adapter', () => ({
   createSwfPlayer: vi.fn(() => ({
     load: () =>

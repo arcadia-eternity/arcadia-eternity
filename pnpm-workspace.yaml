@@ -39,7 +39,7 @@ minimumReleaseAgeExclude:
   - '@typescript-eslint/utils@8.72.3-alpha.6'
   - '@typescript-eslint/visitor-keys@8.72.3-alpha.6'
   - typescript-eslint@8.72.3-alpha.6
-  - seer2-pet-animator@0.0.38
+  - seer2-pet-animator@0.0.39
 # electron-builder loads the CJS signer. Bound binary probes and skip pnpm symlink aliases.
 patchedDependencies:
   '@arkntools/unity-js@5.3.0': packages/web-ui/patches/unity-js-limits.patch
