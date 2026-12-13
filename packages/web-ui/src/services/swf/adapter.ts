@@ -23,6 +23,23 @@ interface DesktopBridge {
   dispose(options: { instance: string }): Promise<unknown>
   onEvent(callback: (value: unknown) => void): () => void
 }
+let preferCanvas: boolean | undefined
+
+function usesSwiftShader() {
+  try {
+    const context = document.createElement('canvas').getContext('webgl2')
+    if (!context) return false
+    try {
+      const info = context.getExtension('WEBGL_debug_renderer_info')
+      return !!info && /SwiftShader/i.test(context.getParameter(info.UNMASKED_RENDERER_WEBGL))
+    } finally {
+      context.getExtension('WEBGL_lose_context')?.loseContext()
+    }
+  } catch {
+    return false
+  }
+}
+
 export function createSwfPlayer(element: HTMLElement, onEvent: SwfEventHandler): SwfPlayer {
   const instance = crypto.randomUUID()
   let task = 0,
@@ -275,7 +292,8 @@ export function createSwfPlayer(element: HTMLElement, onEvent: SwfEventHandler):
             port = channel.port1
             port.onmessage = e => receive(e.data)
             port.start()
-            child.contentWindow?.postMessage({ type: 'arcadia-swf-connect' }, '*', [channel.port2])
+            preferCanvas ??= usesSwiftShader()
+            child.contentWindow?.postMessage({ type: 'arcadia-swf-connect', preferCanvas }, '*', [channel.port2])
             port.postMessage(load)
           }
           element.append(child)

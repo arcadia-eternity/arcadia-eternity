@@ -1,6 +1,7 @@
 import { equippedSkin, showSkins, skinsForCatalog } from './skins'
 import { resolvePackageMedia } from './mediaRegistry'
 import { officialAssetUrl } from '@/utils/officialAssetUrl'
+import { contentLanguage, environmentLocaleText } from '@/i18n/serverContent'
 import {
   battleMediaKinds,
   presentationResources,
@@ -204,8 +205,7 @@ type TeamMedia = {
   critical: Asset[]
   /** Music, pet SWF animations, cries and skill sounds. Sprites show their static image until the movie is ready. */
   deferred: Asset[]
-  /** Skill VFX are optional and are played only from memory. */
-  effects: Asset[]
+  optional: Asset[]
 }
 function teamMediaAssets(
   content: MediaCatalog,
@@ -217,7 +217,7 @@ function teamMediaAssets(
   const critical: Asset[] = []
   const movies: Asset[] = []
   const sounds: Asset[] = []
-  const effects: Asset[] = []
+  const optional: Asset[] = []
   const animated = settings.battleRenderer !== 'image'
   const add = (list: Asset[], url: unknown, kind: MediaKind, label: string) => {
     if (typeof url === 'string' && url) list.push({ url: officialAssetUrl(url), kind, label })
@@ -263,21 +263,35 @@ function teamMediaAssets(
       for (const id of primary ? (pet.skills ?? []) : Object.keys(presentation.skills ?? {})) {
         const slot = presentation.skills?.[id]
         add(sounds, slot?.sfx, 'audio', name + ' · 音效')
-        if (animated) add(effects, slot?.vfx, 'swf', name + ' · 特效')
+        if (animated) add(optional, slot?.vfx, 'swf', name + ' · 特效')
       }
     }
   }
   const skills = new Set(pets.flatMap(p => p.skills ?? []))
+  const referencedMarks = new Set<string>()
   for (const row of content.skills) {
-    if (!skills.has(row.id) || !row.presentation) continue
+    if (!skills.has(row.id)) continue
+    const description =
+      environmentLocaleText('skill', row.id, 'description', contentLanguage.value, content) ?? row.description
+    if (description) {
+      const references = new Set<string>()
+      for (const match of description.matchAll(/<mark>([^<>]+)<\/mark>/g)) {
+        references.add(match[1]!.trim())
+        if (references.size === 3) break
+      }
+      for (const id of references) referencedMarks.add(id)
+    }
+    if (!row.presentation) continue
     const name = row.name || row.id
     add(sounds, row.presentation.sfx, 'audio', `${name} · 音效`)
-    if (animated) add(effects, row.presentation.vfx, 'swf', `${name} · 特效`)
+    if (animated) add(optional, row.presentation.vfx, 'swf', `${name} · 特效`)
   }
   const marks = new Set([...globalMarks, ...pets.flatMap(p => [p.ability, p.emblem, ...(p.marks ?? [])])])
-  for (const row of content.marks)
-    if (marks.has(row.id)) add(critical, row.presentation?.icon, 'image', `${row.name || row.id} · 图标`)
-  return { critical, deferred: [...movies, ...sounds], effects }
+  for (const row of content.marks) {
+    if (!marks.has(row.id) && !referencedMarks.has(row.id)) continue
+    add(marks.has(row.id) ? critical : optional, row.presentation?.icon, 'image', `${row.name || row.id} · 图标`)
+  }
+  return { critical, deferred: [...movies, ...sounds], optional }
 }
 
 export async function warmLocalTeam(
@@ -288,9 +302,9 @@ export async function warmLocalTeam(
   nextIdle: () => Promise<void>,
 ) {
   const environment = mediaEnvironment(content)
-  const { critical, deferred, effects } = teamMediaAssets(content, environment, pets, settings)
+  const { critical, deferred, optional } = teamMediaAssets(content, environment, pets, settings)
   const seen = new Set<string>()
-  for (const { url, kind } of [...critical, ...deferred, ...effects]) {
+  for (const { url, kind } of [...critical, ...deferred, ...optional]) {
     if (seen.has(url)) continue
     if (seen.size) await nextIdle()
     if (signal.aborted) break
@@ -362,19 +376,20 @@ export function createMediaPreloader(
             showSkins.value,
             pets.map(pet => equippedSkin(pet.originalSpecies ?? pet.species, pet.skinId)?.version),
             globalMarks,
+            contentLanguage.value,
             settings.battleRenderer,
             settings.background,
             settings.battleMusic,
           ])
       if (current?.environment === environment && current.key === key) return false
 
-      const { critical, deferred, effects } = teamMediaAssets(content, environment, pets, settings, globalMarks)
+      const { critical, deferred, optional } = teamMediaAssets(content, environment, pets, settings, globalMarks)
       const previous = current
       const controller = new AbortController()
       const { signal } = controller
       let done: Promise<number>
       if (full) {
-        const team = [...critical, ...deferred, ...effects]
+        const team = [...critical, ...deferred, ...optional]
         done = preloadEnvironment(
           [...team, ...allEnvironmentAssets(content, environment)],
           environment,
@@ -394,8 +409,11 @@ export function createMediaPreloader(
           : Promise.resolve(0)
         void later
           .then(() => {
-            if (effects.length && !signal.aborted)
-              return preloadMedia(effects, environment, signal, { label: `${label} · 特效`, priority: 'deferred' })
+            if (optional.length && !signal.aborted)
+              return preloadMedia(optional, environment, signal, {
+                label: `${label} · 特效与图标`,
+                priority: 'deferred',
+              })
           })
           .catch(error => {
             if (!signal.aborted) console.warn('对战媒体预载失败', error)

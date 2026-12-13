@@ -37,8 +37,9 @@ export function environmentLocaleText(
   id: string,
   field: 'name' | 'description',
   language = contentLanguage.value,
+  content: Pick<ServerEnvironmentContent, 'locales'> | null = activeContent.value,
 ): string | undefined {
-  const locales = activeContent.value?.locales
+  const locales = content?.locales
   const languages = [...new Set([language, language.split('-')[0], locales?.defaultLocale ?? 'zh-CN'])]
   const namespaces = markNamespaces.includes(namespace)
     ? [namespace, ...markNamespaces.filter(ns => ns !== namespace)]

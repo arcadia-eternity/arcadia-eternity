@@ -728,6 +728,55 @@ it('waits for the current roster and shares its resolved element icons with the 
   }
 })
 
+it('defers only declared mark icons referenced by visible skills in this catalog', async () => {
+  const catalog = {
+    species: [],
+    skills: [
+      { id: 'reserve', description: '<mark>other</mark>' },
+      { id: 'hidden', description: '<mark>hidden-mark</mark>' },
+      { id: 'plain', description: '<mark>other</mark>' },
+    ],
+    locales: {
+      defaultLocale: 'zh-CN',
+      bundles: {
+        'zh-CN': {
+          skill: { reserve: { description: '<mark> pack:slow </mark><mark>pack:slow</mark><mark>missing</mark>' } },
+        },
+      },
+    },
+    marks: ['pack:slow', 'other', 'hidden-mark'].map(id => ({
+      id,
+      presentation: { icon: `https://reserve.test/${id}.png` },
+    })),
+  } as unknown as NonNullable<Parameters<typeof mediaEnvironment>[0]>
+  const release = registerMediaEnvironment(catalog, 'reserve-marks', [])
+  const pending = Promise.withResolvers<Response>()
+  const fetcher = vi.fn(() => pending.promise)
+  vi.stubGlobal('fetch', fetcher)
+  const preloader = createMediaPreloader('当前对战')
+  const settings = { battleRenderer: 'image', background: 'random', battleMusic: 'random' }
+  try {
+    preloader.update(catalog, [{ species: 'pet', deferSprite: true, skills: ['reserve'] }], settings)
+    await vi.waitFor(() => expect(fetcher).toHaveBeenCalledOnce())
+    expect(fetcher).toHaveBeenCalledWith(
+      'https://reserve.test/pack:slow.png',
+      expect.objectContaining({ priority: 'low' }),
+    )
+    expect(await preloader.ready).toBe(0)
+    pending.resolve(new Response(null, { status: 503 }))
+    preloader.update(catalog, [{ species: 'pet', skills: ['plain'], marks: ['other'] }], settings)
+    expect(await preloader.ready).toBe(1)
+    expect(fetcher).toHaveBeenCalledTimes(2)
+    expect(fetcher).toHaveBeenLastCalledWith(
+      'https://reserve.test/other.png',
+      expect.objectContaining({ priority: 'high' }),
+    )
+  } finally {
+    preloader.stop()
+    release()
+  }
+})
+
 it('reports the team ready before its skill VFX and keeps the VFX bytes for playback', async () => {
   const vfx = 'https://cdn.test/vfx/hit.swf'
   const swf = new Uint8Array([70, 87, 83, 9, 8, 0, 0, 0])
