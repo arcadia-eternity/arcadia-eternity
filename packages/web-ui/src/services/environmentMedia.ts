@@ -78,6 +78,7 @@ export async function preloadMedia(
     teamUrls,
     failedUrls,
     pausedOrigins,
+    waitForIdle,
     priority = save || background ? 'background' : 'critical',
   }: {
     save?: (completed: number, total: number, failed: number) => void
@@ -86,6 +87,7 @@ export async function preloadMedia(
     teamUrls?: ReadonlySet<string>
     failedUrls?: Set<string>
     pausedOrigins?: Set<string>
+    waitForIdle?: () => Promise<void>
     priority?: MediaPriority
   } = {},
 ) {
@@ -163,6 +165,7 @@ export async function preloadMedia(
     while (!signal.aborted && next < items.length) {
       // A higher-priority batch takes the network between items. Promoted items do not wait.
       await waitForMediaPriority(priority, signal)
+      if (waitForIdle) await waitForIdle()
       if (signal.aborted || next >= items.length) break
       const index = next++
       const url = items[index]!.url
@@ -282,12 +285,20 @@ function preloadEnvironment(
   signal: AbortSignal,
   label: string,
   teamUrls: ReadonlySet<string>,
+  waitForIdle?: () => Promise<void>,
 ) {
   let pending = assets
   const pausedOrigins = new Set<string>()
   return withPreloadBackoff(signal, async () => {
     const failedUrls = new Set<string>()
-    await preloadMedia(pending, environment, signal, { label, background: true, teamUrls, failedUrls, pausedOrigins })
+    await preloadMedia(pending, environment, signal, {
+      label,
+      background: true,
+      teamUrls,
+      failedUrls,
+      pausedOrigins,
+      waitForIdle,
+    })
     pending = pending.filter(asset => {
       if (!failedUrls.has(asset.url)) return false
       return !pausedOrigins.has(mediaOrigin(asset.url, environment) ?? '')
@@ -296,7 +307,11 @@ function preloadEnvironment(
   })
 }
 
-export function createMediaPreloader(label: string, scope: 'team' | 'environment' = 'team') {
+export function createMediaPreloader(
+  label: string,
+  scope: 'team' | 'environment' | 'preview' = 'team',
+  waitForIdle?: () => Promise<void>,
+) {
   let current:
     { environment: MediaEnvironment; key: string; controller: AbortController; done: Promise<number> } | undefined
   function stop() {
@@ -346,7 +361,11 @@ export function createMediaPreloader(label: string, scope: 'team' | 'environment
           signal,
           label,
           new Set(team.map(asset => asset.url)),
+          waitForIdle,
         )
+      } else if (scope === 'preview') {
+        const visuals = [...critical, ...deferred.filter(asset => asset.kind !== 'audio')]
+        done = preloadMedia(visuals, environment, signal, { label, priority: 'deferred' })
       } else {
         // `ready` covers only what the battle page waits for. Deferred reads yield to it between items.
         done = preloadMedia(critical, environment, signal, { label })

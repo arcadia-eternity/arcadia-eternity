@@ -1,4 +1,5 @@
 import { installedRuffleBytes } from './runtimeFixture'
+import { webcrypto } from 'node:crypto'
 import { afterEach, expect, it, vi } from 'vitest'
 
 afterEach(() => {
@@ -6,6 +7,29 @@ afterEach(() => {
   vi.unstubAllGlobals()
   vi.unstubAllEnvs()
   vi.resetModules()
+})
+
+it('discards a completed digest if its last consumer left during verification', async () => {
+  const { prepareSwfEntry, readSwfRuntime } = await import('../assets')
+  const fetcher = vi.fn(async (url: string) => new Response(installedRuffleBytes(url)))
+  vi.stubGlobal('fetch', fetcher)
+  const controller = new AbortController()
+  const finish = Promise.withResolvers<void>()
+  const hashing = Promise.withResolvers<void>()
+  const digest = vi.fn(async (algorithm: string, bytes: Uint8Array<ArrayBuffer>) => {
+    hashing.resolve()
+    await finish.promise
+    return webcrypto.subtle.digest(algorithm, bytes)
+  })
+  vi.stubGlobal('crypto', { subtle: { digest } })
+  const loading = readSwfRuntime(controller.signal, 'playback')
+  await hashing.promise
+  controller.abort()
+  await expect(loading).rejects.toThrow()
+  finish.resolve()
+  await Promise.all(digest.mock.results.map(result => result.value))
+  await prepareSwfEntry()
+  expect(fetcher.mock.calls.filter(([url]) => url.endsWith('/ruffle.js'))).toHaveLength(2)
 })
 
 it.each([true, false])(

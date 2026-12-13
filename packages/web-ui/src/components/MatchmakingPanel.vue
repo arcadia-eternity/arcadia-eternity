@@ -107,6 +107,7 @@
 <script setup lang="ts">
 import { randomBattlePoolIssue } from '@arcadia-eternity/const'
 import { createMediaPreloader } from '@/services/environmentMedia'
+import { beginMediaPriority } from '@/services/mediaPriority'
 import { useGameSettingStore } from '@/stores/gameSetting'
 import type { ServerEnvironmentContent } from '@arcadia-eternity/protocol'
 import { computed, onBeforeUnmount, ref, shallowRef, watch, watchEffect } from 'vue'
@@ -127,6 +128,13 @@ const matchmaking = useMatchmakingStore()
 const serverState = useServerStateStore()
 const gameData = useGameDataStore()
 const loading = ref(false)
+watch(
+  () => loading.value && !matchmaking.unavailable && !matchmaking.waiting,
+  (preparing, _, cleanup) => {
+    if (preparing) cleanup(beginMediaPriority('critical'))
+  },
+  { flush: 'sync' },
+)
 const configurationError = ref('')
 const environmentId = ref('')
 const queueEnvironments = computed(() =>

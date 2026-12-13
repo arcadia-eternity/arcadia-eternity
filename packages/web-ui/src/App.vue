@@ -509,9 +509,6 @@ import {
 } from '@element-plus/icons-vue'
 import VersionInfo from '@/components/VersionInfo.vue'
 import ConnectionStatus from '@/components/ConnectionStatus.vue'
-import { activeMediaCatalog } from '@/services/mediaLoader'
-import { createMediaPreloader } from '@/services/environmentMedia'
-import { preferredMediaTeam } from '@/app/mediaPreload'
 import MediaPreloadIndicator from '@/components/MediaPreloadIndicator.vue'
 import InstallProgress from '@/features/content/InstallProgress.vue'
 import { automaticProgress } from '@/features/content/installProgress'
@@ -552,29 +549,6 @@ const gameSettingStore = useGameSettingStore()
 const battleClientStore = useBattleClientStore()
 const battleStore = useBattleStore()
 const privateRoomStore = usePrivateRoomStore()
-const lobbyTeamPreload = createMediaPreloader('大厅队伍')
-const lobbyTeam = computed(() => preferredMediaTeam(petStorage))
-const mediaSettings = computed(() => ({
-  battleRenderer: gameSettingStore.battleRenderer,
-  background: gameSettingStore.background,
-  battleMusic: gameSettingStore.battleMusic,
-}))
-watch(
-  [
-    () => router.currentRoute.value.name,
-    activeMediaCatalog,
-    lobbyTeam,
-    mediaSettings,
-    () => !!privateRoomStore.currentRoom,
-  ],
-  ([page, catalog, pets, settings, inRoom], [, previousCatalog]) => {
-    // The application sweep already warms the preferred team on every environment change.
-    if (catalog === previousCatalog && page === 'Lobby' && !inRoom) lobbyTeamPreload.update(catalog, pets, settings)
-    else lobbyTeamPreload.stop()
-  },
-  { immediate: true },
-)
-onUnmounted(() => lobbyTeamPreload.stop())
 
 watch(
   () =>

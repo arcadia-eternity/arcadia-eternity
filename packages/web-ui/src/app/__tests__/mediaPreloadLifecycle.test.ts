@@ -1,15 +1,22 @@
 import { shallowMount } from '@vue/test-utils'
+import { SpeciesSchema, parseWithErrors } from '@arcadia-eternity/schema'
 import { createPinia } from 'pinia'
 import ElementPlus from 'element-plus'
 import { createMemoryHistory, createRouter } from 'vue-router'
 import { afterEach, expect, it, vi } from 'vitest'
 import App from '@/App.vue'
 import { AppBootstrap } from '@/app/bootstrap'
+import { mediaBudget, scheduleIdleMedia } from '@/app/mediaIdle'
 import { installMediaPreload } from '@/app/mediaPreload'
 import { loadDeploymentConfig } from '@/bootstrap/deployment'
 import { setServerContentText } from '@/i18n/serverContent'
 import { registerMediaEnvironment, setPackMedia } from '@/services/mediaLoader'
+import { createMediaPreloader } from '@/services/environmentMedia'
 import { mediaPreloadBatches } from '@/services/mediaPreloadProgress'
+import { beginMediaPriority } from '@/services/mediaPriority'
+import { useBattleClientStore } from '@/stores/battleClient'
+import { useGameSettingStore } from '@/stores/gameSetting'
+import * as player from '@/services/swf/assets'
 
 afterEach(() => {
   vi.useRealTimers()
@@ -17,7 +24,208 @@ afterEach(() => {
   vi.unstubAllGlobals()
 })
 
-it('delays a large sweep, pauses offline and stops failed origins without suppressing other hosts', async () => {
+it('uses actual transfers over cached entries and respects slow network and data saver hints', () => {
+  const connection = Object.assign(new EventTarget(), { effectiveType: '4g', downlink: 10, rtt: 50, saveData: false })
+  const resource = {
+    name: location.origin + '/app.js',
+    startTime: 10,
+    requestStart: 10,
+    responseStart: 50,
+    responseEnd: 150,
+    transferSize: 500_000,
+  }
+  const entries = [
+    resource,
+    { ...resource, transferSize: 0, responseEnd: 51 },
+    { ...resource, name: 'https://other.test/movie', transferSize: 10_000_000 },
+  ]
+  vi.spyOn(performance, 'getEntriesByType').mockReturnValue(entries as PerformanceResourceTiming[])
+  const fast = mediaBudget(connection)!
+  expect(fast.fast).toBe(true)
+  expect(mediaBudget()?.fast).toBe(true)
+  expect(mediaBudget(connection, 11)?.fast).toBe(false)
+  resource.responseEnd = 2050
+  expect(mediaBudget(connection)?.fast).toBe(false)
+  expect(mediaBudget(connection)!.sweepMs).toBeGreaterThan(fast.sweepMs)
+  resource.responseEnd = 150
+  connection.rtt = 400
+  expect(mediaBudget(connection)?.fast).toBe(false)
+  connection.effectiveType = 'slow-2g'
+  expect(mediaBudget(connection)).toBeNull()
+  connection.effectiveType = '4g'
+  connection.saveData = true
+  expect(mediaBudget(connection)).toBeNull()
+})
+
+it('waits for idle time, postpones after input and cancels a queued idle callback', async () => {
+  vi.useFakeTimers()
+  const pending = new Map<number, () => void>()
+  let next = 0
+  vi.stubGlobal('requestIdleCallback', (run: () => void) => {
+    pending.set(++next, run)
+    return next
+  })
+  vi.stubGlobal('cancelIdleCallback', (id: number) => pending.delete(id))
+  const controller = new AbortController()
+  const start = vi.fn()
+  scheduleIdleMedia(controller.signal, 300, start)
+  await vi.advanceTimersByTimeAsync(350)
+  expect(start).not.toHaveBeenCalled()
+  window.dispatchEvent(new Event('pointerdown'))
+  pending.get(1)!()
+  await vi.advanceTimersByTimeAsync(299)
+  expect(start).not.toHaveBeenCalled()
+  await vi.advanceTimersByTimeAsync(1)
+  expect(pending.has(2)).toBe(true)
+  controller.abort()
+  await vi.advanceTimersByTimeAsync(1000)
+  expect(pending.size).toBe(0)
+  expect(start).not.toHaveBeenCalled()
+})
+
+it('pauses between downloads during interaction and cancels pending work when hidden', async () => {
+  vi.useFakeTimers()
+  const catalog = { species: [], skills: [], marks: [] }
+  const resources = Array.from({ length: 40 }, (_, index) => ({
+    id: `item-${index}`,
+    source: `https://assets.test/interactive-${index}`,
+  }))
+  registerMediaEnvironment(catalog, 'interactive', resources)
+  setServerContentText(catalog)
+  const hidden = vi.spyOn(document, 'hidden', 'get').mockReturnValue(false)
+  const first = Promise.withResolvers<Response>()
+  const fetcher = vi.fn(async (url: string) => (url === resources[0]!.source ? first.promise : new Response('media')))
+  vi.stubGlobal('fetch', fetcher)
+  const pinia = createPinia()
+  const app = shallowMount({ render: () => null }, { global: { plugins: [pinia, [installMediaPreload, pinia]] } })
+  try {
+    const delay = mediaBudget()!.sweepMs
+    await vi.advanceTimersByTimeAsync(delay + 100)
+    expect(fetcher).toHaveBeenCalledExactlyOnceWith(resources[0]!.source, expect.anything())
+    window.dispatchEvent(new Event('keydown'))
+    first.resolve(new Response('media'))
+    await vi.advanceTimersByTimeAsync(delay - 1)
+    expect(fetcher).toHaveBeenCalledOnce()
+    hidden.mockReturnValue(true)
+    document.dispatchEvent(new Event('visibilitychange'))
+    await vi.advanceTimersByTimeAsync(delay * 2)
+    expect(fetcher).toHaveBeenCalledOnce()
+    expect(mediaPreloadBatches.value[0]?.state).toBe('cancelled')
+    hidden.mockReturnValue(false)
+    document.dispatchEvent(new Event('visibilitychange'))
+    await vi.advanceTimersByTimeAsync(delay + 100)
+    expect(fetcher.mock.calls.map(([url]) => url)).toEqual(resources.map(item => item.source))
+  } finally {
+    app.unmount()
+    setServerContentText(null)
+  }
+})
+
+it('previews only team visuals at low priority without warming cries, audio or effects', async () => {
+  const movie = 'https://assets.test/preferred.swf'
+  const catalog = {
+    species: [
+      parseWithErrors(SpeciesSchema, {
+        id: 'test:pet',
+        presentation: {
+          battle: { renderer: 'seer2-swf', source: movie },
+          cry: 'https://assets.test/cry.mp3',
+          skills: { hit: { sfx: 'https://assets.test/hit.mp3', vfx: 'https://assets.test/hit.swf' } },
+        },
+      }),
+    ],
+    skills: [],
+    marks: [],
+  }
+  registerMediaEnvironment(catalog, 'preview', [
+    { id: 'track', source: 'https://assets.test/music.mp3', tags: ['music'] },
+  ])
+  const fetcher = vi.fn(async () => new Response(Uint8Array.of(70, 87, 83, 9, 8, 0, 0, 0)))
+  vi.stubGlobal('fetch', fetcher)
+  const preview = createMediaPreloader('大厅队伍', 'preview')
+  try {
+    preview.update(catalog, [{ species: 'test:pet', skills: ['hit'] }], {
+      battleRenderer: 'swf',
+      background: 'random',
+      battleMusic: 'random',
+    })
+    expect(await preview.ready).toBe(0)
+    expect(fetcher).toHaveBeenCalledExactlyOnceWith(movie, expect.objectContaining({ priority: 'low' }))
+  } finally {
+    preview.stop()
+  }
+})
+
+it('prewarms only the playback pair after initialization and cancels it outside play routes', async () => {
+  vi.useFakeTimers()
+  vi.stubGlobal('fetch', vi.fn().mockResolvedValue(Response.json({ schemaVersion: 1, backendOrigin: location.origin })))
+  await loadDeploymentConfig()
+  const connection = Object.assign(new EventTarget(), { downlink: 30, saveData: true })
+  vi.stubGlobal('navigator', { connection, onLine: true })
+  const runtime = vi.spyOn(player, 'readSwfRuntime').mockResolvedValue({})
+  const complete = vi.spyOn(player, 'preloadSwfPlayer').mockResolvedValue()
+  const catalog = {
+    species: [
+      parseWithErrors(SpeciesSchema, {
+        id: 'test:pet',
+        presentation: { battle: { renderer: 'seer2-swf', source: 'https://assets.test/movie.swf' } },
+      }),
+    ],
+    skills: [],
+    marks: [],
+  }
+  registerMediaEnvironment(
+    catalog,
+    'player',
+    Array.from({ length: 40 }, (_, index) => ({
+      id: `entry-${index}`,
+      source: `https://assets.test/player-${index}`,
+    })),
+  )
+  setServerContentText(catalog)
+  const router = createRouter({
+    history: createMemoryHistory(),
+    routes: [
+      { path: '/local-battle', name: 'LocalBattle', component: {} },
+      { path: '/team-builder', name: 'TeamBuilder', component: {} },
+    ],
+  })
+  await router.push('/local-battle')
+  const pinia = createPinia()
+  useGameSettingStore(pinia).battleRenderer = 'swf'
+  const fetcher = vi.fn()
+  vi.stubGlobal('fetch', fetcher)
+  const app = shallowMount(
+    { render: () => null },
+    { global: { plugins: [pinia, [installMediaPreload, pinia, router]] } },
+  )
+  try {
+    await vi.advanceTimersByTimeAsync(5000)
+    expect(runtime).not.toHaveBeenCalled()
+    useBattleClientStore(pinia).markInitComplete()
+    await vi.advanceTimersByTimeAsync(5000)
+    expect(runtime).not.toHaveBeenCalled()
+    connection.saveData = false
+    connection.dispatchEvent(new Event('change'))
+    await vi.advanceTimersByTimeAsync(5000)
+    expect(runtime).toHaveBeenCalledExactlyOnceWith(expect.any(AbortSignal), 'playback')
+    expect(complete).not.toHaveBeenCalled()
+    expect(fetcher).not.toHaveBeenCalled()
+    const signal = runtime.mock.calls[0]![0]
+    expect(signal.aborted).toBe(false)
+    await router.push('/team-builder')
+    expect(signal.aborted).toBe(true)
+    useGameSettingStore(pinia).battleRenderer = 'image'
+    await router.push('/local-battle')
+    await vi.advanceTimersByTimeAsync(5000)
+    expect(runtime).toHaveBeenCalledOnce()
+  } finally {
+    app.unmount()
+    setServerContentText(null)
+  }
+})
+
+it('yields a large sweep to foreground work, pauses offline and isolates failed origins', async () => {
   vi.useFakeTimers()
   const catalog = { species: [], skills: [], marks: [] }
   const resources = Array.from({ length: 40 }, (_, index) => ({
@@ -35,17 +243,20 @@ it('delays a large sweep, pauses offline and stops failed origins without suppre
   const online = vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(false)
   const pinia = createPinia()
   const app = shallowMount({ render: () => null }, { global: { plugins: [pinia, [installMediaPreload, pinia]] } })
+  const release = beginMediaPriority('critical')
   try {
     await vi.advanceTimersByTimeAsync(20_000)
     expect(attempts).toEqual([])
     online.mockReturnValue(true)
     window.dispatchEvent(new Event('online'))
-    await vi.advanceTimersByTimeAsync(11_999)
-    expect(attempts).toEqual([])
     await vi.advanceTimersByTimeAsync(20_000)
+    expect(attempts).toEqual([])
+    release()
+    await vi.advanceTimersByTimeAsync(100)
     expect(attempts).toEqual([...resources.slice(0, 6).map(item => item.source), reachable])
     expect(mediaPreloadBatches.value[0]).toMatchObject({ state: 'finished', total: 7, completed: 7, failed: 6 })
   } finally {
+    release()
     app.unmount()
     setServerContentText(null)
   }
