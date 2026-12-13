@@ -16,6 +16,7 @@ const mocks = vi.hoisted(() => ({
   lookupSkill: vi.fn(),
   lookupPet: vi.fn(),
   howler: vi.fn(),
+  unload: vi.fn(),
   bytes: vi.fn(),
   serverFallback: true,
 }))
@@ -43,7 +44,7 @@ vi.mock('howler', () => ({
     playing = vi.fn(() => false)
     play = vi.fn()
     stop = vi.fn()
-    unload = vi.fn()
+    unload = mocks.unload
     mute = vi.fn()
     volume = vi.fn()
   },
@@ -64,6 +65,15 @@ afterEach(() => {
   vi.unstubAllEnvs()
   vi.restoreAllMocks()
 })
+
+class TestAudio extends EventTarget {
+  volume = 1
+  muted = false
+  play = vi.fn(async () => {})
+  pause = vi.fn()
+  removeAttribute = vi.fn()
+  load = vi.fn()
+}
 
 function consumer() {
   let sound!: ReturnType<typeof useSound>
@@ -128,15 +138,7 @@ it('uses declared local skill audio, ignores missing cry declarations and consum
   mocks.bytes.mockResolvedValue(new Uint8Array([79, 103, 103, 83]))
   vi.spyOn(URL, 'createObjectURL').mockReturnValue('blob:owned-audio')
   vi.spyOn(URL, 'revokeObjectURL').mockImplementation(() => {})
-  vi.stubGlobal(
-    'Audio',
-    class {
-      volume = 1
-      play = vi.fn(async () => {})
-      pause = vi.fn()
-      addEventListener = vi.fn()
-    },
-  )
+  vi.stubGlobal('Audio', TestAudio)
   const remote = consumer()
   remote.sound.playSkillSound('skill_qili' as baseSkillId)
   await flushPromises()
@@ -145,7 +147,7 @@ it('uses declared local skill audio, ignores missing cry declarations and consum
   remote.wrapper.unmount()
 })
 
-it('waits for the selected BGM to finish loading in Howler', async () => {
+function musicConsumer() {
   const catalog = { species: [], skills: [], marks: [] }
   registerMediaEnvironment(catalog, 'music-test', [
     { id: 'track', source: 'https://audio.test/track.ogg', tags: ['music'] },
@@ -163,18 +165,43 @@ it('waits for the selected BGM to finish loading in Howler', async () => {
       },
     }),
   )
+  return { music, wrapper }
+}
+
+it('waits for the selected BGM to finish loading in Howler', async () => {
+  const { music, wrapper } = musicConsumer()
   try {
     const ready = vi.fn()
     const pending = music.whenMusicReady().then(ready)
     await flushPromises()
     expect(mocks.howler).toHaveBeenCalledOnce()
+    expect(mocks.howler).toHaveBeenCalledWith(expect.objectContaining({ html5: true, loop: true }))
     expect(ready).not.toHaveBeenCalled()
     mocks.howler.mock.calls[0]![0].onload()
     await pending
     expect(ready).toHaveBeenCalledOnce()
+    expect(mocks.unload).not.toHaveBeenCalled()
   } finally {
     wrapper.unmount()
   }
+  expect(mocks.unload).toHaveBeenCalledOnce()
+  expect(URL.revokeObjectURL).toHaveBeenCalledExactlyOnceWith('blob:music-test')
+})
+
+it('unloads a rejected track before leaving the battle and reports the playback error', async () => {
+  const { music, wrapper } = musicConsumer()
+  try {
+    const pending = music.whenMusicReady()
+    await flushPromises()
+    mocks.howler.mock.calls[0]![0].onloaderror(0, 'Invalid track')
+    await expect(pending).rejects.toThrow('Invalid track')
+    expect(mocks.unload).toHaveBeenCalledOnce()
+    expect(URL.revokeObjectURL).toHaveBeenCalledExactlyOnceWith('blob:music-test')
+  } finally {
+    wrapper.unmount()
+  }
+  expect(mocks.unload).toHaveBeenCalledOnce()
+  expect(URL.revokeObjectURL).toHaveBeenCalledOnce()
 })
 
 it('prepares the declared KO sound before the first playback and reuses its blob', async () => {
@@ -189,10 +216,8 @@ it('prepares the declared KO sound before the first playback and reuses its blob
   const play = vi.fn(async () => {})
   vi.stubGlobal(
     'Audio',
-    class {
+    class extends TestAudio {
       play = play
-      pause = vi.fn()
-      addEventListener = vi.fn()
     },
   )
   const { sound, wrapper } = consumer()
@@ -228,15 +253,11 @@ it('plays bundled loading audio with the current settings and honors an active p
   const playback = vi.fn()
   vi.stubGlobal(
     'Audio',
-    class {
-      volume = 1
-      muted = false
+    class extends TestAudio {
       constructor(source: string) {
+        super()
         playback(source, this)
       }
-      play = vi.fn(async () => {})
-      pause = vi.fn()
-      addEventListener = vi.fn()
     },
   )
   const settings = useGameSettingStore()
@@ -266,4 +287,14 @@ it('plays bundled loading audio with the current settings and honors an active p
     wrapper.unmount()
     settings.$patch(previous)
   }
+  const enter = playback.mock.calls[0]![1] as TestAudio
+  const vanish = playback.mock.calls[1]![1] as TestAudio
+  expect(enter.removeAttribute).toHaveBeenCalledWith('src')
+  expect(enter.load).toHaveBeenCalledOnce()
+  expect(vanish.load).not.toHaveBeenCalled()
+  vanish.dispatchEvent(new Event('ended'))
+  vanish.dispatchEvent(new Event('error'))
+  expect(vanish.removeAttribute).toHaveBeenCalledWith('src')
+  expect(vanish.load).toHaveBeenCalledOnce()
+  expect(URL.revokeObjectURL).toHaveBeenCalledExactlyOnceWith('blob:loading-vanish')
 })

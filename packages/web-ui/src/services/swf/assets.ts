@@ -5,6 +5,7 @@ import { startMediaPreload } from '../mediaPreloadProgress'
 import { withPreloadBackoff } from '../mediaPreloadRetry'
 import { waitForMediaPriority } from '../mediaPriority'
 import { SharedReads } from '../sharedRead'
+import { playbackFiles } from './playbackFiles'
 
 const runtimeFiles = Object.keys(__RUFFLE_RUNTIME_SHA256__)
 const reloadFiles = new Set<string>()
@@ -53,22 +54,6 @@ export const hasNativePlayer = () => 'arcadiaSwf' in window && !!window.arcadiaS
 
 export async function readSwfContainer(signal: AbortSignal, timeline = false) {
   return (await readPlayerFile(timeline ? 'timeline' : 'container', signal)).slice(0)
-}
-
-function playbackFiles() {
-  const probes = [
-    [
-      0, 97, 115, 109, 1, 0, 0, 0, 1, 4, 1, 96, 0, 0, 3, 2, 1, 0, 5, 3, 1, 0, 1, 10, 14, 1, 12, 0, 65, 0, 65, 0, 65, 0,
-      252, 10, 0, 0, 11,
-    ],
-    [0, 97, 115, 109, 1, 0, 0, 0, 1, 4, 1, 96, 0, 0, 3, 2, 1, 0, 10, 7, 1, 5, 0, 208, 112, 26, 11],
-    [0, 97, 115, 109, 1, 0, 0, 0, 1, 4, 1, 96, 0, 0, 3, 2, 1, 0, 10, 12, 1, 10, 0, 67, 0, 0, 0, 0, 252, 0, 26, 11],
-    [0, 97, 115, 109, 1, 0, 0, 0, 1, 4, 1, 96, 0, 0, 3, 2, 1, 0, 10, 8, 1, 6, 0, 65, 0, 192, 26, 11],
-    [0, 97, 115, 109, 1, 0, 0, 0, 1, 5, 1, 96, 0, 1, 123, 3, 2, 1, 0, 10, 10, 1, 8, 0, 65, 0, 253, 15, 253, 98, 11],
-  ]
-  return probes.every(probe => WebAssembly.validate(Uint8Array.from(probe)))
-    ? ['ruffle.js', 'core.ruffle.16d61072ac7fdc4d5013.js', '172de42e6619eac8f371.wasm']
-    : ['ruffle.js', 'core.ruffle.994eeef0a471a88cd0e3.js', '878d548199cddef07035.wasm']
 }
 
 export async function readSwfRuntime(signal: AbortSignal, mode: 'playback' | 'complete' = 'complete') {

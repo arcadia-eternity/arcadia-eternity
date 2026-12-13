@@ -14,12 +14,14 @@ async function measure(page, mode, desktop) {
     return (await session.send('Runtime.getHeapUsage')).backingStorageSize
   }
   await page.route('**/media-probe', route =>
-    route.fulfill({ contentType: 'text/html', body: '<!doctype html><title>Media probe</title>' }),
+    route.fulfill({
+      contentType: 'text/html',
+      body: '<!doctype html><title>Media probe</title><script type="module" src="/@vite/client"></script>',
+    }),
   )
   await page.goto(`http://127.0.0.1:${port}/media-probe`)
   await page.evaluate(async desktop => {
     if (!!window.arcadiaDesktop !== desktop) throw Error('Unexpected storage backend')
-    await import('/@vite/client')
     const media = await import('/src/services/mediaLoader.ts')
     const { preloadMedia } = await import('/src/services/environmentMedia.ts')
     const loaders = performance

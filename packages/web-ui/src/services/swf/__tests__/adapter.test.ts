@@ -136,6 +136,7 @@ describe('owned desktop canvas playback', () => {
     expect(h.sent.at(-1)).toMatchObject({ type: 'configure', bounds: { reverse: true, width: 1600, height: 900 } })
     h.player.dispose()
     expect(h.element.querySelector('canvas')).toBeNull()
+    expect([canvas.width, canvas.height]).toEqual([0, 0])
     expect(h.bridge.unsubscribeEvent).toHaveBeenCalledOnce()
     expect(h.bridge.unsubscribeFrame).toHaveBeenCalledOnce()
   })

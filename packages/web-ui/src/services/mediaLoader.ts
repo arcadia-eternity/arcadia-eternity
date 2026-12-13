@@ -550,6 +550,38 @@ function acquireDraftBytes(source: DraftMediaSource, kind: MediaKind, signal: Ab
 
 export type MediaSource = string | DraftMediaSource
 
+const imageUrls = new Map<string, { url: string; users: number }>()
+
+export async function acquireImageUrl(source: MediaSource, signal: AbortSignal) {
+  if (typeof source !== 'string') {
+    const blob = await loadMedia('image', source, signal)
+    signal.throwIfAborted()
+    const url = URL.createObjectURL(blob)
+    return { url, release: () => URL.revokeObjectURL(url) }
+  }
+  const { hash, bytes } = await warmMedia(source, { kind: 'image', signal })
+  signal.throwIfAborted()
+  let image = imageUrls.get(hash)
+  if (!image) {
+    const blob = new Blob([bytes as Uint8Array<ArrayBuffer>], { type: inspectOwnedMedia('image', bytes) })
+    image = { url: URL.createObjectURL(blob), users: 0 }
+    imageUrls.set(hash, image)
+  }
+  image.users++
+  const url = image.url
+  return {
+    url,
+    release() {
+      if (!image) return
+      if (--image.users === 0) {
+        imageUrls.delete(hash)
+        URL.revokeObjectURL(url)
+      }
+      image = undefined
+    },
+  }
+}
+
 export async function readAnimationBytes(source: MediaSource, kind: 'swf' | 'unity', signal: AbortSignal) {
   if (typeof source === 'string') return (await readMediaBytes(source, { kind, signal, priority: 'deferred' })).buffer
   const bytes = await acquireDraftBytes(source, kind, signal)

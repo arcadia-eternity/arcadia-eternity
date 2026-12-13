@@ -1,5 +1,5 @@
 import { ElSelect, ElOption, ElSelectV2 } from 'element-plus'
-import { mount } from '@vue/test-utils'
+import { flushPromises, mount } from '@vue/test-utils'
 import { describe, expect, it, onTestFinished, vi } from 'vitest'
 import * as mediaLoader from '@/services/mediaLoader'
 import RecordForm from '../RecordForm.vue'
@@ -68,9 +68,14 @@ it('round-trips the next full round option', async () => {
 
 describe('shared YAML fields', () => {
   it('shows the existing element icon while localized choices retain their schema values', async () => {
-    const loadMedia = vi.spyOn(mediaLoader, 'loadMedia').mockResolvedValue(new Blob([], { type: 'image/png' }))
+    const releaseWater = vi.fn()
+    const releaseFire = vi.fn()
+    const acquireImageUrl = vi
+      .spyOn(mediaLoader, 'acquireImageUrl')
+      .mockResolvedValueOnce({ url: 'blob:water', release: releaseWater })
+      .mockResolvedValueOnce({ url: 'blob:fire', release: releaseFire })
     onTestFinished(() => {
-      loadMedia.mockRestore()
+      acquireImageUrl.mockRestore()
       mediaLoader.setBaseBattleUi([])
     })
     mediaLoader.setBaseBattleUi([
@@ -79,8 +84,9 @@ describe('shared YAML fields', () => {
     ])
     const wrapper = form({ id: 'hit', element: 'Water', category: 'Physical' }, [], 'skills')
     try {
-      expect(wrapper.get('.element-icon').attributes('alt')).toBe('Water')
-      expect(loadMedia).toHaveBeenLastCalledWith('image', 'https://assets.test/water.png', expect.any(AbortSignal))
+      await flushPromises()
+      expect(wrapper.get('.element-icon').attributes()).toMatchObject({ alt: 'Water', src: 'blob:water' })
+      expect(acquireImageUrl).toHaveBeenLastCalledWith('https://assets.test/water.png', expect.any(AbortSignal))
       await wrapper.findAllComponents(ElSelect)[0]!.setValue('Fire')
       expect(wrapper.emitted('change')?.[0]?.[0]).toMatchObject({ element: 'Fire', category: 'Physical' })
       await wrapper.findAllComponents(ElSelect)[1]!.setValue('Special')
@@ -92,11 +98,15 @@ describe('shared YAML fields', () => {
           .props('label'),
       ).toBe('特攻')
       await wrapper.setProps({ record: { id: 'hit', element: 'Fire', category: 'Special' } })
-      expect(wrapper.get('.element-icon').attributes('alt')).toBe('Fire')
-      expect(loadMedia).toHaveBeenLastCalledWith('image', 'https://assets.test/fire.png', expect.any(AbortSignal))
+      await flushPromises()
+      expect(wrapper.get('.element-icon').attributes()).toMatchObject({ alt: 'Fire', src: 'blob:fire' })
+      expect(acquireImageUrl).toHaveBeenLastCalledWith('https://assets.test/fire.png', expect.any(AbortSignal))
+      expect(releaseWater).toHaveBeenCalledOnce()
+      expect(releaseFire).not.toHaveBeenCalled()
     } finally {
       wrapper.unmount()
     }
+    expect(releaseFire).toHaveBeenCalledOnce()
   })
   it('keeps shared values visible, allows an independent edit and locates the source definition', async () => {
     const wrapper = form({ id: 'burn', name: 'Burn', config: { duration: 3, maxStacks: 6, stackable: true } }, [

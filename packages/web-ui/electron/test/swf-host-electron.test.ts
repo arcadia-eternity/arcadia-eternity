@@ -29,7 +29,10 @@ test(
       await writeFile(
         pagePath,
         `<!doctype html><html><body style="background:transparent"><script>
-    window.arcadiaSwfPlayer.onCommand(c => window.arcadiaSwfPlayer.emit({...c,seq:1,type:'ready',states:['待机']}));
+    window.arcadiaSwfPlayer.onCommand(c => {
+      window.runtimeFiles = Object.keys(c.runtime)
+      window.arcadiaSwfPlayer.emit({...c,seq:1,type:'ready',states:['待机']})
+    });
     </script></body></html>`,
       )
       await writeFile(
@@ -44,6 +47,7 @@ test(
       app.setPath('userData', ${JSON.stringify(join(directory, 'user-data'))}); app.whenReady().then(async()=>{
       globalThis.owner=new BrowserWindow({show:false,webPreferences:{preload:${JSON.stringify(join(directory, 'controller.cjs'))},sandbox:true,contextIsolation:true,nodeIntegration:false}});
       globalThis.host=createSwfHost({isTrustedController:e=>e.sender===owner.webContents && e.senderFrame===owner.webContents.mainFrame,playerPath:${JSON.stringify(pagePath)},runtimeDirectory:${JSON.stringify(join(base, '../node_modules/@ruffle-rs/ruffle'))},watchdogMs:2500}); host.registerIpc(ipcMain);
+      app.on('before-quit',()=>host.dispose());
       await owner.loadURL('data:text/html,<h1>Trusted controller</h1>'); });`,
       )
       const env = { ...process.env }
@@ -117,6 +121,12 @@ test(
           [2, 1],
         ],
       )
+      const runtimeFiles = await application.evaluate(({ webContents }) => {
+        const view = webContents.getAllWebContents().find(w => w.getURL().startsWith('arcadia-swf:'))
+        return view.executeJavaScript('window.runtimeFiles')
+      })
+      assert.equal(runtimeFiles.length, 3)
+      assert.equal(runtimeFiles.filter(name => name.endsWith('.wasm')).length, 1)
       await application.evaluate(async ({ webContents }) => {
         const view = webContents.getAllWebContents().find(w => w.getURL().startsWith('arcadia-swf:'))
         await view

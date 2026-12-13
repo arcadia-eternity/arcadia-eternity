@@ -325,6 +325,31 @@ describe('isolated PetSprite readiness', () => {
     expect(sprite.vm.ready).toBe(ready)
     sprite.unmount()
   })
+  it('releases the poster during playback and restores it from cached bytes on failure', async () => {
+    const poster = 'https://assets.test/live-poster.png'
+    const png = new Uint8Array(readFileSync(resolve(import.meta.dirname, '../../../assets/logo.png')))
+    vi.mocked(readResourceBytes).mockResolvedValueOnce(png)
+    const revoke = vi.spyOn(URL, 'revokeObjectURL')
+    const sprite = mount(PetSprite, { props: { presentation: moviePresentation('/live.swf', poster) } })
+    try {
+      await flushPromises()
+      const first = sprite.get('img').attributes('src')
+      expect(first).toMatch(/^blob:/)
+      pending.resolve?.(['待机'])
+      await flushPromises()
+      expect(sprite.find('img').exists()).toBe(false)
+      expect(revoke).toHaveBeenCalledWith(first)
+      const callback = vi.mocked(createSwfPlayer).mock.calls[0]![1]
+      callback({ v: 1, instance: 'fixture', task: 1, seq: 2, type: 'error', message: 'renderer failed' })
+      await flushPromises()
+      expect(sprite.get('img').attributes('src')).toMatch(/^blob:/)
+      expect(sprite.get('img').attributes('src')).not.toBe(first)
+      expect(vi.mocked(readResourceBytes).mock.calls.filter(([url]) => url === poster)).toHaveLength(1)
+    } finally {
+      sprite.unmount()
+      revoke.mockRestore()
+    }
+  })
   it('clears recovered states after a live player failure', async () => {
     const sprite = mount(PetSprite, { props: { presentation: moviePresentation('/pet.swf') } })
     await flushPromises()

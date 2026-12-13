@@ -212,6 +212,7 @@
               if (!window.RufflePlayer?.newest) throw Error('Bundled Ruffle failed to initialize')
             }
             if (disposed || task !== loadingTask) return
+            const runtimeBlobCount = blobs.length
             const movie = blob(data.movie, 'application/x-shockwave-flash')
             const timeline = data.timeline
             const preview = timeline === 'team' || timeline === 'asset'
@@ -246,6 +247,7 @@
               maxExecutionDuration: 5,
             })
             if (disposed || task !== loadingTask) return
+            for (const url of blobs.splice(0, runtimeBlobCount)) URL.revokeObjectURL(url)
             const statesDeadline = performance.now() + 5 * 60_000
             while (performance.now() < statesDeadline && !disposed && task === loadingTask) {
               const available = player?.getAvailableStates?.()
