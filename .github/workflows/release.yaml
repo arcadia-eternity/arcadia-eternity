@@ -133,6 +133,7 @@ jobs:
     needs: [prepare, build-desktop]
     runs-on: ubuntu-24.04
     permissions:
+      actions: read
       contents: write
     env:
       HUSKY: '0'
@@ -168,3 +169,14 @@ jobs:
           AWS_ACCESS_KEY_ID: ${{ secrets.DESKTOP_R2_ACCESS_KEY_ID }}
           AWS_SECRET_ACCESS_KEY: ${{ secrets.DESKTOP_R2_SECRET_ACCESS_KEY }}
         run: node scripts/publish-desktop-release.mjs finish
+      - name: Prune archived desktop releases from R2
+        if: needs.prepare.outputs.mirror == 'true'
+        env:
+          DESKTOP_RELEASE_VERSION: ${{ needs.prepare.outputs.version }}
+          GH_TOKEN: ${{ github.token }}
+          DESKTOP_R2_PUBLIC_URL: ${{ vars.DESKTOP_R2_PUBLIC_URL }}
+          DESKTOP_R2_ENDPOINT: ${{ vars.DESKTOP_R2_ENDPOINT }}
+          DESKTOP_R2_BUCKET: ${{ vars.DESKTOP_R2_BUCKET }}
+          AWS_ACCESS_KEY_ID: ${{ secrets.DESKTOP_R2_ACCESS_KEY_ID }}
+          AWS_SECRET_ACCESS_KEY: ${{ secrets.DESKTOP_R2_SECRET_ACCESS_KEY }}
+        run: node scripts/prune-desktop-r2.mjs --apply

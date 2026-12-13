@@ -5,6 +5,7 @@ import { mkdir, mkdtemp, readFile, rm, symlink, writeFile } from 'node:fs/promis
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import YAML from 'yaml'
+import { desktopPruneCandidates, pruneDesktopR2 } from './prune-desktop-r2.mjs'
 import {
   desktopReleaseAssetNames,
   desktopReleaseTargets,
@@ -162,4 +163,103 @@ test('Linux update metadata requires an embedded AppImage blockmap', async t => 
   delete f.manifest.files[0].blockMapSize
   await writeFile(f.manifestFile, YAML.stringify(f.manifest))
   await assert.rejects(f.validate, /invalid embedded AppImage blockmap size/)
+})
+
+function mirroredAssets(version) {
+  const names = desktopReleaseTargets.flatMap(target => desktopReleaseAssetNames(version, target).all)
+  return [...names, 'desktop-release-provenance.json'].map(name => ({ key: `v${version}/${name}`, size: 100 }))
+}
+
+const active = { stable: '6.10.0', preview: null, website: '6.10.0', publishing: '6.10.0' }
+const published = ['6.9.0', '6.10.0', '6.7.0', '6.8.0'].flatMap(mirroredAssets)
+
+test('R2 counts only complete releases in SemVer order and protects all live targets', () => {
+  const objects = [
+    ...published,
+    ...mirroredAssets('6.11.0').slice(1),
+    ...mirroredAssets('6.12.0').slice(0, -1),
+    ...mirroredAssets('6.5.0-beta.1'),
+    ...mirroredAssets('6.4.0'),
+    ...mirroredAssets('6.3.0'),
+    ...mirroredAssets('6.2.0'),
+    ...mirroredAssets('invalid'),
+  ]
+  const candidates = desktopPruneCandidates(objects, {
+    stable: '6.4.0',
+    preview: '6.5.0-beta.1',
+    website: '6.3.0',
+    publishing: '6.2.0',
+  })
+  assert.deepEqual(
+    candidates.map(item => item.version),
+    ['6.7.0'],
+  )
+  assert.throws(() => desktopPruneCandidates(objects, { ...active, preview: '6.11.0' }), /active channel/)
+  assert.throws(() => desktopPruneCandidates(objects, { ...active, stable: null }), /active channel/)
+})
+
+function cleanupFixture() {
+  const removed = []
+  const objects = [
+    ...structuredClone(published),
+    { key: 'v6.7.0/custom.zip', size: 12 },
+    { key: 'desktop-releases.json', size: 12 },
+  ]
+  const storage = { list: () => objects, remove: keys => removed.push(...keys) }
+  const files = mirroredAssets('6.7.0')
+    .slice(0, -1)
+    .map(({ key, size }) => ({ name: key.split('/')[1], size, sha256: 'a'.repeat(64) }))
+  const bytes = Buffer.from(JSON.stringify({ format: 'arcadia.desktop-release/1', version: '6.7.0', files }))
+  const assets = files.map(({ name, size, sha256 }) => ({ name, size, state: 'uploaded', digest: `sha256:${sha256}` }))
+  const name = 'desktop-release-provenance.json'
+  objects.find(item => item.key === `v6.7.0/${name}`).size = bytes.length
+  assets.push({
+    name,
+    size: bytes.length,
+    state: 'uploaded',
+    digest: `sha256:${createHash('sha256').update(bytes).digest('hex')}`,
+  })
+  const backup = { draft: false, tag_name: 'arcadia-eternity-v6.7.0', assets }
+  const options = { protect: () => active, release: () => backup, inventory: () => bytes }
+  return { removed, storage, backup, options }
+}
+
+test('R2 defaults to a dry run, removes only expected assets and keeps Windows differential updates', async () => {
+  const { storage, options, removed } = cleanupFixture()
+  await pruneDesktopR2(storage, options)
+  assert.deepEqual(removed, [])
+  await pruneDesktopR2(storage, { ...options, apply: true })
+  assert.deepEqual(
+    removed,
+    mirroredAssets('6.7.0')
+      .map(item => item.key)
+      .filter(key => !key.endsWith('.blockmap')),
+  )
+  const remaining = storage.list().filter(item => !removed.includes(item.key))
+  assert.deepEqual(desktopPruneCandidates(remaining, active), [])
+})
+
+test('R2 requires a published GitHub copy of every asset with matching name and size', async () => {
+  const { storage, options, removed, backup } = cleanupFixture()
+  for (const release of [
+    undefined,
+    { ...backup, draft: true },
+    { ...backup, tag_name: 'v6.7.1' },
+    { ...backup, assets: backup.assets.slice(1) },
+    { ...backup, assets: backup.assets.map(asset => ({ ...asset, size: 99 })) },
+    { ...backup, assets: backup.assets.map(asset => ({ ...asset, state: 'new' })) },
+    { ...backup, assets: [{ ...backup.assets[0], digest: 'sha256:wrong' }, ...backup.assets.slice(1)] },
+  ])
+    await pruneDesktopR2(storage, { ...options, release: () => release, apply: true })
+  await pruneDesktopR2(storage, { ...options, inventory: () => Buffer.from('altered'), apply: true })
+  assert.deepEqual(removed, [])
+})
+
+test('R2 skips concurrent publication and rechecks live versions immediately before deletion', async () => {
+  const { storage, options, removed } = cleanupFixture()
+  await pruneDesktopR2(storage, { ...options, apply: true, protect: () => null })
+  let checks = 0
+  const protect = () => (checks++ ? { ...active, website: '6.7.0' } : active)
+  await assert.rejects(pruneDesktopR2(storage, { ...options, apply: true, protect }), /Active releases changed/)
+  assert.deepEqual(removed, [])
 })
