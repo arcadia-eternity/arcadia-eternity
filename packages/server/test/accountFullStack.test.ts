@@ -3,6 +3,7 @@ import { createServer, type IncomingMessage, type ServerResponse } from 'node:ht
 import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest'
 import { Pool } from 'pg'
 import { io, type Socket } from 'socket.io-client'
+import { openStorage } from '@arcadia-eternity/database'
 import type { AccountIdentity, ServerSession } from '@arcadia-eternity/protocol'
 import { createSingleProcessApp } from '../src/runtime/app'
 import { PgAccountDirectory } from '../src/runtime/accounts/directory'
@@ -106,6 +107,12 @@ describe.skipIf(!databaseUrl)('G3 full stack with PostgreSQL and GitHub App OAut
   }
 
   beforeAll(async () => {
+    const storage = openStorage({ driver: 'postgres', connectionString: databaseUrl })
+    try {
+      await storage.migrate()
+    } finally {
+      await storage.close()
+    }
     await new Promise<void>((resolve, reject) => {
       githubApiServer.once('error', reject)
       githubApiServer.listen(0, '127.0.0.1', () => {
@@ -132,6 +139,7 @@ describe.skipIf(!databaseUrl)('G3 full stack with PostgreSQL and GitHub App OAut
         const cleanup = new Pool({ connectionString: databaseUrl })
         try {
           for (const serverId of serverIds) {
+            await cleanup.query('DELETE FROM public.arcadia_sessions WHERE scope = $1', [`player-login:${serverId}`])
             await cleanup.query('DELETE FROM arcadia_auth.external_identities WHERE server_id = $1', [serverId])
             await cleanup.query('DELETE FROM arcadia_auth.accounts WHERE server_id = $1', [serverId])
           }
