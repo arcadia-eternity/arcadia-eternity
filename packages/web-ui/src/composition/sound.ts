@@ -45,6 +45,8 @@ export function useSound() {
       if (audio) {
         audio.pause()
         playing.delete(audio)
+        audio.removeAttribute('src')
+        audio.load()
       }
       if (url) URL.revokeObjectURL(url)
       activeMedia.delete(dispose)
@@ -64,14 +66,14 @@ export function useSound() {
       audio.volume = volume.value
       audio.muted = selfMute.value
       playing.add(audio)
-      audio.addEventListener('ended', dispose, { once: true })
+      audio.addEventListener('ended', dispose, { signal: controller.signal })
       audio.addEventListener(
         'error',
         () => {
           if (!controller.signal.aborted && fallback) void playOnce(fallback)
           dispose()
         },
-        { once: true },
+        { signal: controller.signal },
       )
       await audio.play()
     } catch {

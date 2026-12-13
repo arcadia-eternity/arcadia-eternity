@@ -115,7 +115,10 @@ const pose = computed(() => {
 const animationUrl = computed(() => (props.imageOnly || imageUrl.value ? '' : movieUrl.value))
 const usesPlaceholder = computed(() => !movieUrl.value && !imageUrl.value && !fallbackUrl.value)
 const portrait = computed(() => imageUrl.value || fallbackUrl.value || unknownPet)
-const { url: portraitUrl, error: portraitLoadError } = useMediaImage(() => portrait.value)
+const { url: portraitUrl, error: portraitLoadError } = useMediaImage(
+  () => portrait.value,
+  () => !inited.value,
+)
 const fallbackActive = ref(false)
 const portraitLoaded = ref(false)
 // A failed poster must not restart an animation that is still loading.

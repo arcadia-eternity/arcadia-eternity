@@ -60,13 +60,18 @@ export function useMusic(autoPlay: boolean = true) {
       let url: string | undefined
       let instance: Howl | undefined
       let finishLoad: (() => void) | undefined
-      cleanup(() => {
+      const dispose = () => {
+        if (controller.signal.aborted) return
         controller.abort()
         finishLoad?.()
         instance?.unload()
         howlerInstance.value = null
         if (url) URL.revokeObjectURL(url)
-      })
+        instance = undefined
+        url = undefined
+        finishLoad = undefined
+      }
+      cleanup(dispose)
       ready = loadMedia('audio', source, controller.signal, 'deferred').then(blob => {
         controller.signal.throwIfAborted()
         const sourceUrl = URL.createObjectURL(blob)
@@ -76,6 +81,7 @@ export function useMusic(autoPlay: boolean = true) {
           instance = new Howl({
             src: [sourceUrl],
             format: [blob.type === 'audio/ogg' ? 'ogg' : 'mp3'],
+            html5: true,
             loop: true,
             volume: volume.value,
             mute: selfMute.value,
@@ -87,7 +93,7 @@ export function useMusic(autoPlay: boolean = true) {
         })
       })
       // Loading starts on mount, before battle preparation subscribes.
-      void ready.catch(() => {})
+      void ready.catch(dispose)
     },
     { immediate: true },
   )

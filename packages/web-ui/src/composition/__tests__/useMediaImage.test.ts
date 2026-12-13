@@ -51,6 +51,34 @@ it('loads only a mounted consumer and releases its object URL on source change/u
   expect(create).toHaveBeenCalledTimes(2)
 })
 
+it('shares one verified image URL until the last mounted consumer leaves', async () => {
+  const fetcher = vi.fn(async () => new Response(png()))
+  vi.stubGlobal('fetch', fetcher)
+  const create = vi.spyOn(URL, 'createObjectURL').mockReturnValue('blob:shared')
+  const revoke = vi.spyOn(URL, 'revokeObjectURL').mockImplementation(() => {})
+  const Consumer = defineComponent({
+    setup() {
+      const { url } = useMediaImage(() => 'https://assets.test/shared.png')
+      return () => h('img', { src: url.value })
+    },
+  })
+  const first = mount(Consumer)
+  const second = mount(Consumer)
+  await flushPromises()
+  expect(first.attributes('src')).toBe('blob:shared')
+  expect(second.attributes('src')).toBe('blob:shared')
+  expect(create).toHaveBeenCalledOnce()
+  first.unmount()
+  expect(revoke).not.toHaveBeenCalled()
+  second.unmount()
+  expect(revoke).toHaveBeenCalledExactlyOnceWith('blob:shared')
+  const later = mount(Consumer)
+  await flushPromises()
+  expect(create).toHaveBeenCalledTimes(2)
+  expect(fetcher).toHaveBeenCalledOnce()
+  later.unmount()
+})
+
 it('keeps the loaded media valid while an ancestor leave transition retains its DOM', async () => {
   const image = png()
   vi.stubGlobal(

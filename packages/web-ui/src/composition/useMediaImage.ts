@@ -1,8 +1,7 @@
 import { computed, getCurrentInstance, onBeforeUnmount, shallowRef, watch } from 'vue'
-import { mediaEnvironment, loadMedia, mediaSourceKey, type DraftMediaSource } from '@/services/mediaLoader'
+import { acquireImageUrl, mediaEnvironment, mediaSourceKey, type DraftMediaSource } from '@/services/mediaLoader'
 import unknownPet from '@/assets/images/unknown-pet.svg'
 
-/** Decoded bytes may be shared. Each mounted image owns its object URL until its DOM is removed. */
 export function useMediaImage(
   source: () => string | DraftMediaSource | undefined,
   enabled: () => boolean = () => true,
@@ -16,11 +15,11 @@ export function useMediaImage(
     onBeforeUnmount(() => {
       unmounting = true
     })
-  const release = (objectUrl: string) => {
+  const releaseAfterLeave = (release: () => void) => {
     const element = unmounting ? (owner?.subTree.el as Node | undefined) : undefined
     const Observer = element?.ownerDocument?.defaultView?.MutationObserver
     if (!element?.isConnected || !Observer) {
-      URL.revokeObjectURL(objectUrl)
+      release()
       return
     }
     // Vue stops child scopes before an ancestor's leave animation removes its
@@ -28,7 +27,7 @@ export function useMediaImage(
     const observer = new Observer(() => {
       if (element.isConnected) return
       observer.disconnect()
-      URL.revokeObjectURL(objectUrl)
+      release()
     })
     observer.observe(element.ownerDocument!, { childList: true, subtree: true })
   }
@@ -49,16 +48,16 @@ export function useMediaImage(
       // This exact bundled placeholder is application code, including on arcadia-client://app.
       if (!enabled() || !value || value === unknownPet) return
       const controller = new AbortController()
-      let objectUrl: string | undefined
+      let release: (() => void) | undefined
       cleanup(() => {
         controller.abort()
-        if (objectUrl) release(objectUrl)
+        if (release) releaseAfterLeave(release)
       })
       ready.value = (async () => {
-        const blob = await loadMedia('image', value, controller.signal)
-        if (controller.signal.aborted) return
-        objectUrl = URL.createObjectURL(blob)
-        url.value = objectUrl
+        const image = await acquireImageUrl(value, controller.signal)
+        if (controller.signal.aborted) return image.release()
+        release = image.release
+        url.value = image.url
       })().catch(reason => {
         if (!controller.signal.aborted) error.value = reason instanceof Error ? reason : new Error(String(reason))
       })
