@@ -1,5 +1,13 @@
 # Changelog
 
+## [6.9.2](https://github.com/arcadia-eternity/arcadia-eternity/compare/data-pack-base-v6.9.1...data-pack-base-v6.9.2) (2026-12-13)
+
+
+### 🐛 Bug Fixes
+
+* **base:** scale secondary effect chances across multihit strikes ([4b09172](https://github.com/arcadia-eternity/arcadia-eternity/commit/4b09172f764c1aa600828d2b82b3f17525327a56))
+* **content:** ship Golden Zodiac 0.1.5 in random battles ([7adb116](https://github.com/arcadia-eternity/arcadia-eternity/commit/7adb116c684ca0096b3571229f32c9da0a3d9101))
+
 ## [6.9.1](https://github.com/arcadia-eternity/arcadia-eternity/compare/data-pack-base-v6.9.0...data-pack-base-v6.9.1) (2026-12-12)
 
 
