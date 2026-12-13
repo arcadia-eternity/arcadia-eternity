@@ -206,6 +206,21 @@ test('external package environments stay read-only and can seed editable copies'
   assert.equal((await reopened.getDraft('external-copy')).document.name, 'My Copy')
 })
 
+test('workspace recovers after Linux reuses a PID on reboot', { skip: process.platform !== 'linux' }, async t => {
+  const { open, location } = await fixture(t)
+  const file = join(location, 'workspace-owner.json')
+  const systemBootId = (await readFile('/proc/sys/kernel/random/boot_id', 'utf8')).trim()
+  await mkdir(location)
+  const owner = { pid: process.pid, bootId: crypto.randomUUID() }
+  await writeFile(file, JSON.stringify(owner))
+  await assert.rejects(open(), { code: 'WORKSPACE_BUSY' })
+  await writeFile(file, JSON.stringify({ ...owner, systemBootId: crypto.randomUUID() }))
+  const workspace = await open()
+  const current = JSON.parse(await readFile(file, 'utf8'))
+  assert.deepEqual(current, { pid: process.pid, bootId: workspace.bootId, systemBootId })
+  await assert.rejects(open(), { code: 'WORKSPACE_BUSY' })
+})
+
 test('one live owner and environment references prevent destructive deletion', async t => {
   const { open, location } = await fixture(t)
   const workspace = await open()

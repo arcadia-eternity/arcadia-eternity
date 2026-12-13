@@ -1,6 +1,8 @@
 import { OTLPMetricExporter } from '@opentelemetry/exporter-metrics-otlp-http'
 import { resourceFromAttributes } from '@opentelemetry/resources'
 import { MeterProvider, PeriodicExportingMetricReader } from '@opentelemetry/sdk-metrics'
+import { Agent as HttpAgent } from 'node:http'
+import { Agent as HttpsAgent } from 'node:https'
 
 export interface GrafanaCloudMetricsOptions {
   endpoint: string
@@ -25,8 +27,12 @@ export function createRuntimeMetrics(
   options: GrafanaCloudMetricsOptions,
   readState: () => RuntimeMetricState,
 ): RuntimeMetrics {
+  const Agent = new URL(options.endpoint).protocol === 'https:' ? HttpsAgent : HttpAgent
+  const agent = new Agent({ keepAlive: true, proxyEnv: process.env })
   const exporter = new OTLPMetricExporter({
     url: options.endpoint,
+    httpAgentOptions: () => agent,
+    timeoutMillis: 2_000,
     headers: {
       Authorization: `Basic ${Buffer.from(`${options.instanceId}:${options.apiToken}`).toString('base64')}`,
     },
@@ -35,7 +41,9 @@ export function createRuntimeMetrics(
     resource: resourceFromAttributes({
       'service.name': options.serviceName ?? 'arcadia-eternity-server',
     }),
-    readers: [new PeriodicExportingMetricReader({ exporter, exportIntervalMillis: 30_000 })],
+    readers: [
+      new PeriodicExportingMetricReader({ exporter, exportIntervalMillis: 30_000, exportTimeoutMillis: 2_500 }),
+    ],
   })
   const meter = meterProvider.getMeter('arcadia-eternity-server')
   const requests = meter.createCounter('arcadia_http_server_requests_total', {
@@ -86,6 +94,14 @@ export function createRuntimeMetrics(
       requests.add(1, attributes)
       duration.record(durationSeconds, attributes)
     },
-    shutdown: () => meterProvider.shutdown(),
+    async shutdown() {
+      try {
+        await meterProvider.shutdown({ timeoutMillis: 5_000 })
+      } catch (error) {
+        console.warn('Server shutdown could not flush metrics', error)
+      } finally {
+        agent.destroy()
+      }
+    },
   }
 }

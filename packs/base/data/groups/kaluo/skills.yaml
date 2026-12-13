@@ -120,8 +120,8 @@
   tags: []
   multihit: 2
   effect:
-    - effect_skill_raise_spa_1_stage_20_percent
-    - effect_skill_raise_spd_1_stage_20_percent
+    - effect_skill_raise_spa_1_stage_20_percent_across_hits
+    - effect_skill_raise_spd_1_stage_20_percent_across_hits
 - id: skill_xulichongji
   element: Normal
   category: Special

@@ -106,5 +106,5 @@
     - combination
   multihit: 2
   effect:
-    - effect_skill_raise_atk_1_stage_20_percent
-    - effect_skill_raise_def_1_stage_20_percent
+    - effect_skill_raise_atk_1_stage_20_percent_across_hits
+    - effect_skill_raise_def_1_stage_20_percent_across_hits

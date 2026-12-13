@@ -1,5 +1,15 @@
 # Changelog
 
+## [6.26.3](https://github.com/arcadia-eternity/arcadia-eternity/compare/arcadia-eternity-v6.26.2...arcadia-eternity-v6.26.3) (2026-12-13)
+
+
+### 🐛 Bug Fixes
+
+* **base:** scale secondary effect chances across multihit strikes ([4b09172](https://github.com/arcadia-eternity/arcadia-eternity/commit/4b09172f764c1aa600828d2b82b3f17525327a56))
+* **content:** recover workspace ownership after Linux reuses a PID on reboot ([5c1159a](https://github.com/arcadia-eternity/arcadia-eternity/commit/5c1159a71e802122afd963d07439fc953cdab053))
+* **content:** ship Golden Zodiac 0.1.5 in random battles ([7adb116](https://github.com/arcadia-eternity/arcadia-eternity/commit/7adb116c684ca0096b3571229f32c9da0a3d9101))
+* **server:** bound connection and metrics shutdown and finish workspace cleanup ([8f8de82](https://github.com/arcadia-eternity/arcadia-eternity/commit/8f8de82ea649376d47ef5a08fa1701fa973265e7))
+
 ## [6.26.2](https://github.com/arcadia-eternity/arcadia-eternity/compare/arcadia-eternity-v6.26.1...arcadia-eternity-v6.26.2) (2026-12-13)
 
 

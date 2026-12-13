@@ -5,6 +5,7 @@ import {
   contexts,
   defineEffects,
   EffectTrigger,
+  numberParam,
   ops,
   targets,
 } from '@arcadia-eternity/battle/authoring'
@@ -13,7 +14,7 @@ import { changeDamagePercent } from '../../shared/damage/damage-actions'
 import { physicalOrSpecialDamage } from '../../shared/damage/damage-conditions'
 import { markOnHit } from '../../shared/marks/apply-mark'
 import { activeOpponentMarks, requireMark, sourceMarkOnNextRound } from '../../shared/marks/mark-queries'
-import { onSkillHit } from '../../shared/skills/skill-events'
+import { chanceAcrossHits, onSkillHit } from '../../shared/skills/skill-events'
 import { afterOpponentSkill } from '../../shared/skills/skill-queries'
 
 const TERROR = 'mark_kongju'
@@ -67,7 +68,7 @@ export class FeideEffects {
     const applyYanghou = ownerPet.apply(ops.addMark(yanghou, { stack: 1 }))
 
     const rollFear = conditions.chance(10)
-    const rollSilence = conditions.chance(10)
+    const silenceChance = numberParam({ default: 10, tags: ['skill_effect_probability'] })
 
     const healFromDamage = ownerPet.apply(
       ops.heal(contexts.damageResult.select(result => Math.floor(result.hpLoss * 0.5)).first()),
@@ -104,7 +105,10 @@ export class FeideEffects {
         when: conditions.selfUsesSkill,
         apply: healFromDamage,
       },
-      effect_skill_add_mark_opponent_chenmo_10_percent: onSkillHit(applySilence, rollSilence),
+      effect_skill_add_mark_opponent_chenmo_10_percent: {
+        ...onSkillHit(applySilence, chanceAcrossHits(silenceChance)),
+        parameters: { chance: silenceChance },
+      },
       effect_skill_sure_crit_if_acting_after_first_before_check: {
         triggers: [EffectTrigger.BeforeUseSkillCheck],
         priority: 0,

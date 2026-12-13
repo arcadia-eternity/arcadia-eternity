@@ -1,6 +1,8 @@
 import { PROTOCOL_VERSION } from '@arcadia-eternity/protocol'
 import { createHash, randomUUID } from 'node:crypto'
 import { spawn, execFile, type ChildProcess } from 'node:child_process'
+import { once } from 'node:events'
+import { request } from 'node:http'
 import { promisify } from 'node:util'
 import { cp, mkdtemp, rm, readFile, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
@@ -193,6 +195,39 @@ async function catalog(origin: string) {
 async function getBindings(request: Awaited<ReturnType<typeof administrator>>, server: Server) {
   return (await request<{ bindings: Binding[] }>(`/servers/${server.id}/bindings`)).bindings
 }
+
+it.skipIf(process.platform === 'win32')(
+  'releases the workspace after repeated SIGTERM mid-upload',
+  async () => {
+    const directory = await mkdtemp(join(tmpdir(), 'server-shutdown-'))
+    directories.push(directory)
+    const { child, origin } = await start(directory, ['--offline-content'])
+    const owner = join(directory, 'workspace', 'workspace-owner.json')
+    expect(JSON.parse(await readFile(owner, 'utf8')).pid).toBe(child.pid)
+    const upload = request(origin + '/api/v1/sessions', {
+      method: 'POST',
+      headers: { Expect: '100-continue', 'Content-Type': 'application/json', 'Content-Length': 100 },
+    })
+    upload.on('error', () => {})
+    try {
+      const accepted = once(upload, 'continue')
+      upload.write('{')
+      await accepted
+      let repeated = false
+      child.stdout!.on('data', chunk => {
+        if (chunk.toString().includes('Stopping server')) repeated = child.kill('SIGTERM')
+      })
+      await stop(child)
+      expect(repeated).toBe(true)
+      expect(child.signalCode).toBeNull()
+      expect(child.exitCode).toBe(0)
+      await expect(readFile(owner)).rejects.toMatchObject({ code: 'ENOENT' })
+    } finally {
+      upload.destroy()
+    }
+  },
+  90_000,
+)
 
 it('starts a shipped random match offline and exposes only the receiving seat’s six builds', async () => {
   const directory = await mkdtemp(join(tmpdir(), 'arcadia-cli-random-match-'))

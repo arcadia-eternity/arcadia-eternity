@@ -160,6 +160,10 @@ pnpm --filter @arcadia-eternity/web-ui exec vitest run src/services/__tests__/se
 3. 使用 `rolling` 替换单个 Machine，允许该实例在更新时不可用。每次部署按约定丢弃房间。
 4. 部署工作流在发现多个存量 Machine 时失败，由管理员安排维护窗口调整规模；加 `--ha=false` 避免创建备用实例。不会通过修改配置自动删除已有机器。
 
+Fly 给 `SIGTERM` 关停预留 15 秒。CLI 收到信号时取消后台内容更新，清理期间重复收到 `SIGTERM` 或 `SIGINT` 也会继续执行同一次关停。服务器结束管理操作、房间和环境后，并行关闭网络连接和上报最后一批指标。HTTP 和 WebSocket 连接有 3 秒收尾时间，之后服务器会断开剩余连接。指标上报的单次网络超时为 2 秒，关停时最多等待 5 秒，慢速上报可能丢失采样。工作区和数据库随后关闭。
+
+排查超时可在日志中搜索 `Server shutdown waiting for`，定位等待超过 2 秒的阶段。上述时限只约束连接和指标，工作区仍需等待写入完成才能释放。某个清理步骤报错时，服务器会继续尝试后续清理，最后记录错误并以非零状态退出。
+
 依据：[Fly 配置说明](https://fly.io/docs/reference/configuration/)与[部署参数](https://fly.io/docs/flyctl/deploy/)。仓库配置本身不证明已经部署或验证生产环境。
 
 ## 配套网页发行

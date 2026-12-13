@@ -12,7 +12,7 @@
 
 [选编记录](random-battle-roster.md) 对应 308 行非空数据，其中 299 行有独立配招或培养变体，另外 9 行是说明。基础包从 274 行选编出 159 个物种的 380 套[推荐配置](../../packs/base/data/presets/recommended.yaml)。[随机环境](../../packs/environment-random-battle/package.json) 按 ID 引用各内容包的入池方案，统一 100 级。
 
-其余 25 行由三个社区包各自在 `data/presets/recommended.yaml` 维护。黄金十二宫 0.1.4 提供 11 种 23 套，七宗炼狱 0.1.4 提供 5 种 15 套，天宫四宿 0.1.5 提供 3 种 3 套。三包使用 `content-sdk` 6.25.0。合计 178 种 421 套。
+其余 25 行由三个社区包各自在 `data/presets/recommended.yaml` 维护。黄金十二宫 0.1.5 提供 11 种 23 套，七宗炼狱 0.1.4 提供 5 种 15 套，天宫四宿 0.1.5 提供 3 种 3 套。三包使用 `content-sdk` 6.25.0。合计 178 种 421 套。
 
 基础包不携带或指定环境。客户端和服务器从独立环境包组装随附清单，桌面与服务器安装时将选择记录放在 `environment-packages/selection.json`，旧目录仍按原两个环境恢复。单独获取基础包不需要环境包。常规发行和单独打包命令见[版本管理](../VERSION_MANAGEMENT.md)。
 

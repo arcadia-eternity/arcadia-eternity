@@ -8,16 +8,24 @@ import { beforeSkillHit } from '../skills/skill-events'
 import { chanceToChangeStage } from './chance-on-hit'
 import { directSkillUse, stageProbabilities } from './probabilities'
 
+function multihitDefenseDrop(perHitPercent: number, combinedPercent: number) {
+  const perHit = numberParam({ default: perHitPercent, tags: ['skill_effect_probability'] })
+  const combined = numberParam({ default: combinedPercent, tags: ['skill_effect_probability'] })
+  return {
+    triggers: [EffectTrigger.BeforeHit] as const,
+    parameters: { perHit, combined },
+    when: conditions.all(directSkillUse, conditions.chance(values.choose(combineMultihitPower, combined, perHit))),
+    apply: targets.opponentActive.apply(ops.changeStatStage('def', -1)),
+  }
+}
+
 export function buildLowerPhysicalStages() {
-  const perHit = numberParam({ default: 15, tags: ['skill_effect_probability'] })
-  const combined = numberParam({ default: 50, tags: ['skill_effect_probability'] })
   return defineEffects({
-    effect_skill_reduce_opponent_def_1_stage_15_per_hit_or_50_combined: {
-      triggers: [EffectTrigger.BeforeHit],
-      parameters: { perHit, combined },
-      when: conditions.all(directSkillUse, conditions.chance(values.choose(combineMultihitPower, combined, perHit))),
-      apply: targets.opponentActive.apply(ops.changeStatStage('def', -1)),
-    },
+    effect_skill_reduce_opponent_def_1_stage_15_per_hit_or_50_combined: multihitDefenseDrop(15, 50),
+    effect_skill_reduce_opponent_def_1_stage_10_per_hit_or_20_combined: multihitDefenseDrop(10, 20),
+    effect_skill_reduce_opponent_def_1_stage_10_per_hit_or_30_combined: multihitDefenseDrop(10, 30),
+    effect_skill_reduce_opponent_def_1_stage_10_per_hit_or_50_combined: multihitDefenseDrop(10, 50),
+    effect_skill_reduce_opponent_def_1_stage_10_per_hit_or_75_combined: multihitDefenseDrop(10, 75),
     effect_skill_reduce_opponent_atk_1_stage: {
       priority: 0,
       triggers: [EffectTrigger.BeforeHit],
