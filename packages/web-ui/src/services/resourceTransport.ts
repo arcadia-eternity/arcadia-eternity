@@ -74,6 +74,7 @@ export async function readResourceBytes(
     timeoutMs?: number
     idleTimeoutMs?: number
     bundledEnvironment?: boolean
+    localOnly?: boolean
     cache?: RequestCache
     priority?: RequestPriority
   } = {},
@@ -97,6 +98,7 @@ export async function readResourceBytes(
       }
     }
   }
+  if (options.localOnly && !owned) throw new Error('本地资源未命中')
   const bundled =
     options.bundledEnvironment &&
     globalThis.location?.protocol === 'arcadia-client:' &&

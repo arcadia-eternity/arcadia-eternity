@@ -13,6 +13,7 @@ import {
   battleUiUrl,
   mediaEnvironment,
   canPersistMedia,
+  warmLocalMedia,
   warmMedia,
   ensureMediaCached,
   type MediaCatalog,
@@ -277,6 +278,25 @@ function teamMediaAssets(
   for (const row of content.marks)
     if (marks.has(row.id)) add(critical, row.presentation?.icon, 'image', `${row.name || row.id} · 图标`)
   return { critical, deferred: [...movies, ...sounds], effects }
+}
+
+export async function warmLocalTeam(
+  content: MediaCatalog,
+  pets: readonly MediaPet[],
+  settings: PreloadSettings,
+  signal: AbortSignal,
+  nextIdle: () => Promise<void>,
+) {
+  const environment = mediaEnvironment(content)
+  const { critical, deferred, effects } = teamMediaAssets(content, environment, pets, settings)
+  const seen = new Set<string>()
+  for (const { url, kind } of [...critical, ...deferred, ...effects]) {
+    if (seen.has(url)) continue
+    if (seen.size) await nextIdle()
+    if (signal.aborted) break
+    seen.add(url)
+    await warmLocalMedia(url, { environment, kind, signal, priority: 'background' })
+  }
 }
 
 function preloadEnvironment(

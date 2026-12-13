@@ -10,12 +10,14 @@ import { mediaBudget, scheduleIdleMedia } from '@/app/mediaIdle'
 import { installMediaPreload } from '@/app/mediaPreload'
 import { loadDeploymentConfig } from '@/bootstrap/deployment'
 import { setServerContentText } from '@/i18n/serverContent'
-import { registerMediaEnvironment, setPackMedia } from '@/services/mediaLoader'
+import { mediaEnvironment, peekMediaBytes, registerMediaEnvironment, setPackMedia } from '@/services/mediaLoader'
 import { createMediaPreloader } from '@/services/environmentMedia'
 import { mediaPreloadBatches } from '@/services/mediaPreloadProgress'
 import { beginMediaPriority } from '@/services/mediaPriority'
 import { useBattleClientStore } from '@/stores/battleClient'
 import { useGameSettingStore } from '@/stores/gameSetting'
+import { useLocalBattleSetupStore } from '@/stores/localBattleSetup'
+import { usePetStorageStore } from '@/stores/petStorage'
 import * as player from '@/services/swf/assets'
 
 afterEach(() => {
@@ -55,6 +57,106 @@ it('uses actual transfers over cached entries and respects slow network and data
   connection.effectiveType = '4g'
   connection.saveData = true
   expect(mediaBudget(connection)).toBeNull()
+})
+
+it('does not infer fast internet from desktop application files', () => {
+  vi.stubGlobal('location', { protocol: 'app:', origin: 'app://local' })
+  vi.spyOn(performance, 'getEntriesByType').mockReturnValue([
+    {
+      name: 'app://local/ui.js',
+      startTime: 1,
+      requestStart: 1,
+      responseStart: 2,
+      responseEnd: 3,
+      transferSize: 500_000,
+    },
+  ] as PerformanceResourceTiming[])
+  expect(mediaBudget()?.fast).toBe(false)
+})
+
+it('warms only selected local teams while offline or saving data and yields between disk reads', async () => {
+  vi.useFakeTimers()
+  vi.stubGlobal('fetch', vi.fn().mockResolvedValue(Response.json({ schemaVersion: 1, backendOrigin: location.origin })))
+  await loadDeploymentConfig()
+  const connection = Object.assign(new EventTarget(), { downlink: 50, saveData: false })
+  const network = { connection, onLine: false }
+  vi.stubGlobal('navigator', network)
+  const hidden = vi.spyOn(document, 'hidden', 'get').mockReturnValue(false)
+  const pinia = createPinia()
+  const storage = usePetStorageStore(pinia)
+  const team = storage.teams[0]!
+  const clips = team.pets.map(pet => `https://media.test/${pet.species}.ogg`)
+  const catalog = {
+    species: team.pets.map((pet, index) =>
+      parseWithErrors(SpeciesSchema, {
+        id: pet.species,
+        presentation: { cry: clips[index] },
+      }),
+    ),
+    skills: [],
+    marks: [],
+  }
+  registerMediaEnvironment(catalog, 'offline-team', [
+    ...clips.map((source, index) => ({ id: `cry-${index}`, source })),
+    { id: 'unrelated', source: 'https://media.test/unrelated' },
+  ])
+  setServerContentText(catalog)
+  const router = createRouter({
+    history: createMemoryHistory(),
+    routes: [
+      { path: '/', name: 'Lobby', component: {} },
+      { path: '/local-battle', name: 'LocalBattle', component: {} },
+      { path: '/battle', name: 'Battle', component: {} },
+    ],
+  })
+  await router.push('/')
+  const bytes = new TextEncoder().encode('OggSoffline')
+  const first = Promise.withResolvers<Uint8Array>()
+  const readMediaCache = vi
+    .fn(async (_scope: string, _url: string) => null as Uint8Array | null)
+    .mockReturnValueOnce(first.promise)
+  vi.stubGlobal('arcadiaDesktop', { readMediaCache })
+  const fetcher = vi.fn()
+  vi.stubGlobal('fetch', fetcher)
+  const app = shallowMount(
+    { render: () => null },
+    { global: { plugins: [pinia, [installMediaPreload, pinia, router]] } },
+  )
+  const release = beginMediaPriority('critical')
+  try {
+    useBattleClientStore(pinia).markInitComplete()
+    await vi.advanceTimersByTimeAsync(1000)
+    expect(readMediaCache).not.toHaveBeenCalled()
+    release()
+    await vi.advanceTimersByTimeAsync(100)
+    expect(readMediaCache).toHaveBeenCalledOnce()
+    window.dispatchEvent(new Event('keydown'))
+    first.resolve(bytes)
+    await vi.advanceTimersByTimeAsync(100)
+    expect(peekMediaBytes(clips[0]!, 'audio', mediaEnvironment(catalog))).toEqual(bytes)
+    expect(readMediaCache).toHaveBeenCalledOnce()
+    hidden.mockReturnValue(true)
+    document.dispatchEvent(new Event('visibilitychange'))
+    await vi.advanceTimersByTimeAsync(2000)
+    expect(readMediaCache).toHaveBeenCalledOnce()
+    network.onLine = true
+    connection.saveData = true
+    window.dispatchEvent(new Event('online'))
+    useLocalBattleSetupStore(pinia).playerTeamId = team.id
+    await router.push('/local-battle')
+    hidden.mockReturnValue(false)
+    document.dispatchEvent(new Event('visibilitychange'))
+    await vi.advanceTimersByTimeAsync(2000)
+    expect(readMediaCache.mock.calls.map(([, url]) => url)).toEqual(clips)
+    await router.push('/battle')
+    await vi.advanceTimersByTimeAsync(20_000)
+    expect(readMediaCache).toHaveBeenCalledTimes(clips.length)
+    expect(fetcher).not.toHaveBeenCalled()
+  } finally {
+    release()
+    app.unmount()
+    setServerContentText(null)
+  }
 })
 
 it('waits for idle time, postpones after input and cancels a queued idle callback', async () => {

@@ -7,6 +7,8 @@ export type MediaConnection = EventTarget & {
   rtt?: number
 }
 
+export const idleQuietMs = 250
+
 export function mediaBudget(connection?: MediaConnection, since = 0) {
   if (
     document.hidden ||
@@ -17,7 +19,8 @@ export function mediaBudget(connection?: MediaConnection, since = 0) {
     return null
 
   let sample: PerformanceResourceTiming | undefined
-  for (const entry of (performance.getEntriesByType?.('resource') ?? []) as PerformanceResourceTiming[]) {
+  const transfers = /^https?:$/.test(location.protocol) ? performance.getEntriesByType?.('resource') : undefined
+  for (const entry of (transfers ?? []) as PerformanceResourceTiming[]) {
     if (
       entry.startTime >= since &&
       entry.transferSize >= 128 * 1024 &&
@@ -32,11 +35,15 @@ export function mediaBudget(connection?: MediaConnection, since = 0) {
   const rtt = Math.max(connection?.rtt ?? 0, sample ? sample.responseStart - sample.requestStart : 0)
   const slow = connection?.effectiveType === '3g' || rtt >= 180 || (connection?.downlink ?? Infinity) < 6
   const mbps = Math.max(1, Math.min(measured ?? connection?.downlink ?? 4, slow ? 2 : Infinity))
-  const quietMs = Math.ceil(Math.max(250, Math.min(3000, 3 * rtt), 2000 / mbps))
+  const quietMs = Math.ceil(Math.max(idleQuietMs, Math.min(3000, 3 * rtt), 2000 / mbps))
   return { quietMs, fast: mbps >= 16, sweepMs: Math.ceil(Math.max(quietMs * 8, 32000 / mbps)) }
 }
 
-export function scheduleIdleMedia(signal: AbortSignal, quietMs: number, start: (wait: () => Promise<void>) => void) {
+export function scheduleIdleMedia(
+  signal: AbortSignal,
+  quietMs: number,
+  start: (wait: (yieldToBrowser?: boolean) => Promise<void>) => void,
+) {
   let quietUntil = performance.now() + quietMs
   const postpone = () => {
     quietUntil = performance.now() + quietMs
@@ -64,17 +71,16 @@ export function scheduleIdleMedia(signal: AbortSignal, quietMs: number, start: (
     })
   }
 
-  let started = false
-  async function wait() {
-    while (!signal.aborted && (!started || performance.now() < quietUntil)) {
+  async function wait(yieldToBrowser = false) {
+    while (!signal.aborted && (yieldToBrowser || performance.now() < quietUntil)) {
       await waitForMediaPriority('background', signal)
       if (signal.aborted) return
       await idle()
       await waitForMediaPriority('background', signal)
-      started = true
+      yieldToBrowser = false
     }
   }
-  void wait().then(() => {
+  void wait(true).then(() => {
     if (!signal.aborted) start(wait)
   })
 }
