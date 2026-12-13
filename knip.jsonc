@@ -37,7 +37,7 @@
         "config": [],
       },
       "ignoreDependencies": ["@ruffle-rs/ruffle", "@electron/rebuild"],
-      "ignoreUnresolved": ["/src/services/swf/adapter.ts"],
+      "ignoreUnresolved": ["/src/services/swf/adapter.ts", "/src/services/swf/assets.ts"],
       "vite": {
         "config": [],
       },

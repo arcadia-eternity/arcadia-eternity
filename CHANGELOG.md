@@ -1,5 +1,12 @@
 # Changelog
 
+## [6.26.2](https://github.com/arcadia-eternity/arcadia-eternity/compare/arcadia-eternity-v6.26.1...arcadia-eternity-v6.26.2) (2026-12-13)
+
+
+### 🐛 Bug Fixes
+
+* **web:** exclude the legacy pet player from client bundles ([18f1cef](https://github.com/arcadia-eternity/arcadia-eternity/commit/18f1cef78f69e02703b7d47891a1c97ab7d69c8a))
+
 ## [6.26.1](https://github.com/arcadia-eternity/arcadia-eternity/compare/arcadia-eternity-v6.26.0...arcadia-eternity-v6.26.1) (2026-12-12)
 
 
