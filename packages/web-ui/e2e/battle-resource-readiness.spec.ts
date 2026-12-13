@@ -96,7 +96,7 @@ test('the loading indicator fits the battle viewport throughout its rotation', a
   await expect(page.getByRole('button', { name: '战斗', exact: true })).toBeVisible()
 })
 
-test('waits for both renderer callbacks even beyond the former fallback deadline', async ({ page }) => {
+test('waits for both renderer callbacks within the initial visual budget', async ({ page }) => {
   test.setTimeout(60000)
   await page.addInitScript(() => {
     document.addEventListener(
@@ -109,9 +109,10 @@ test('waits for both renderer callbacks even beyond the former fallback deadline
     )
   })
   await enterLoadingBattle(page)
-  await expect(page.getByTestId('battle-loading-overlay').locator('li[data-state="loading"]')).toHaveText('首发精灵')
+  await expect(
+    page.getByTestId('battle-loading-overlay').locator('li[data-state="loading"]').filter({ hasText: '首发精灵' }),
+  ).toHaveText('首发精灵')
   await expect(page.getByTestId('controlled-player')).toHaveCount(2)
-  await page.clock.runFor(8000)
   await expect(page.getByTestId('battle-loading-overlay')).toBeVisible()
   await expect(page.getByRole('button', { name: '战斗', exact: true })).toHaveCount(0)
   await completeCallbacks(page, 0)
@@ -124,10 +125,116 @@ test('waits for both renderer callbacks even beyond the former fallback deadline
   await expect(page.getByRole('button', { name: '战斗', exact: true })).toBeVisible()
 })
 
+test('a stalled domain cannot hold the first turn or replay the ready handshake on recovery', async ({ page }) => {
+  await prepareLocalBattle(page, 0, undefined, 'swf')
+  const release = Promise.withResolvers<void>()
+  const requests = new Set<string>()
+  const errors: string[] = []
+  page.on('pageerror', error => errors.push(error.message))
+  await page.route(/^https:\/\//, async route => {
+    requests.add(route.request().url())
+    await release.promise
+    if (route.request().url().endsWith('.swf')) await route.abort('connectionreset')
+    else await route.fallback()
+  })
+  await page.goto('/local-battle')
+  await page.getByRole('button', { name: '开始本地对战' }).click()
+  const skill = page.locator('[data-skill-base-id="skill_qili"]')
+  try {
+    await page.waitForURL(/\/battle\?dev=true/)
+    await expect(skill).toBeEnabled()
+    await expect(page.getByTestId('pet-static-fallback').locator('svg')).toHaveCount(2)
+    await expect(page.getByTestId('battle-loading-overlay')).toHaveCount(0)
+    expect([...requests].some(url => url.includes('/pet/'))).toBe(true)
+    await skill.click()
+    await expect(page.getByText('休罗斯 使用 气力').first()).toBeVisible()
+    await expect(skill).toBeEnabled()
+  } finally {
+    release.resolve()
+  }
+  await expect(page.getByTestId('pet-static-fallback').locator('img')).toHaveCount(2)
+  await expect(page.getByText('对战开始！', { exact: true })).toHaveCount(1)
+  await expect(skill).toBeEnabled()
+  expect(errors).toEqual([])
+})
+
+test('can switch to a reserve and act again when the media origin resets every request', async ({ page }) => {
+  await prepareLocalBattle(page, 0, undefined, 'swf')
+  const paths = new Set<string>()
+  const errors: string[] = []
+  page.on('pageerror', error => errors.push(error.message))
+  await page.route(/^https:\/\//, async route => {
+    paths.add(new URL(route.request().url()).pathname)
+    await route.abort('connectionreset')
+  })
+  await page.goto('/local-battle')
+  await page.getByRole('button', { name: '开始本地对战', exact: true }).click()
+  await expect(page.locator('[data-skill-base-id="skill_qili"]')).toBeEnabled()
+  await page.getByRole('button', { name: '换宠', exact: true }).click()
+  await page.getByRole('button', { name: '迪兰特', exact: true, disabled: false }).last().click()
+  const log = page.locator('.battle-dock__log')
+  await expect(log).toContainText('休罗斯 → 迪兰特')
+  const skill = page.locator('[data-testid="skill-button"]:enabled').first()
+  await skill.click()
+  await expect(log).toContainText('迪兰特 使用')
+  await expect(skill).toBeVisible()
+  await expect(page.getByTestId('battle-loading-overlay')).toHaveCount(0)
+  for (const part of ['/battleBackground/', '/sound/', '/vfx/skill/', '/png/pet/'])
+    expect(
+      [...paths].some(path => path.includes(part)),
+      part,
+    ).toBe(true)
+  expect(errors).toEqual([])
+})
+
+for (const file of ['ruffle.js', '*.wasm']) {
+  test(`losing ${file} keeps static starters and the first turn playable`, async ({ page }) => {
+    await prepareLocalBattle(page, 0, undefined, 'swf', true)
+    const errors: string[] = []
+    page.on('pageerror', error => errors.push(error.message))
+    const unavailable = `**/ruffle/${file}`
+    await page.route(unavailable, route => route.abort('connectionreset'))
+    const failed = page.waitForEvent('requestfailed', request => request.url().includes('/ruffle/'))
+    await page.goto('/local-battle')
+    await page.getByRole('button', { name: '开始本地对战' }).click()
+    expect((await failed).url()).toMatch(file === 'ruffle.js' ? /ruffle\.js$/ : /\.wasm$/)
+    await expect(page.getByTestId('pet-static-fallback').locator('img')).toHaveCount(2)
+    const skill = page.locator('[data-skill-base-id="skill_qili"]')
+    await skill.click()
+    await expect(page.getByText('休罗斯 使用 气力').first()).toBeVisible()
+    await expect(skill).toBeEnabled()
+    expect(errors).toEqual([])
+  })
+}
+
+for (const status of [404, 500, 504]) {
+  test(`a single ${status} portrait falls back without blocking the next turn`, async ({ page }) => {
+    await prepareLocalBattle(page)
+    let failed: string | undefined
+    await page.route('**/png/pet/*.png', async route => {
+      failed ??= route.request().url()
+      if (route.request().url() === failed) await route.fulfill({ status })
+      else await route.fallback()
+    })
+    await page.goto('/local-battle')
+    await page.getByRole('button', { name: '开始本地对战' }).click()
+    const skill = page.locator('[data-skill-base-id="skill_qili"]')
+    await expect(skill).toBeEnabled()
+    expect(failed).toBeTruthy()
+    await expect(page.getByTestId('pet-static-fallback')).toHaveCount(2)
+    await skill.click()
+    await expect(page.getByText('休罗斯 使用 气力').first()).toBeVisible()
+    await expect(skill).toBeEnabled()
+  })
+}
+
 test('degrades a timed-out sprite and restores it without restarting the battle UI', async ({ page }) => {
   test.setTimeout(60000)
   await enterLoadingBattle(page)
-  await page.clock.runFor(13000)
+  await page.clock.runFor(8000)
+  await expect(page.getByTestId('battle-loading-overlay')).toHaveCount(0)
+  await expect(page.getByRole('button', { name: '战斗', exact: true })).toBeVisible()
+  await page.clock.runFor(5000)
   await expect(page.getByTestId('controlled-player')).toHaveCount(2)
   await completeCallbacks(page, 1)
   await page.clock.runFor(1500)

@@ -34,7 +34,11 @@ interface Environment {
   references: number
   disposing?: Promise<void>
 }
-type PublishedEnvironment = Omit<Environment, 'content'> & { catalogJson: string }
+type PublishedEnvironment = Omit<Environment, 'content'> & {
+  catalogJson: string
+  contentSha256: string
+  resourcesSha256: string
+}
 export type EnvironmentAdmissionRules = ReturnType<typeof validateEnvironmentRules>
 export interface EnvironmentPublication {
   runtimeId: string
@@ -79,6 +83,10 @@ export class ServerEnvironmentRegistry {
   ) {}
 
   private readonly entries = new Map<string, PublishedEnvironment>()
+  private revision = 0
+  get catalogRevision() {
+    return this.revision
+  }
   private readonly disposingIds = new Set<string>()
   private initializing?: Promise<void>
   private defaultId?: string
@@ -112,7 +120,14 @@ export class ServerEnvironmentRegistry {
       Buffer.byteLength(JSON.stringify(environment.descriptor)) > 16 * 1024 * 1024
     )
       throw new EnvironmentError('PUBLIC_CATALOG_TOO_LARGE')
-    this.entries.set(entry.descriptor.id, { ...entry, catalogJson })
+    const { resources, remoteResources } = entry.descriptor
+    this.entries.set(entry.descriptor.id, {
+      ...entry,
+      catalogJson,
+      contentSha256: sha256Hex(catalogJson),
+      resourcesSha256: digest({ files: resources, remote: remoteResources ?? [] }),
+    })
+    this.revision++
   }
 
   async prepareNpm(
@@ -291,6 +306,7 @@ export class ServerEnvironmentRegistry {
     if (defaultRuntimeId !== undefined && !next.get(defaultRuntimeId)?.enabled)
       throw new EnvironmentError('DEFAULT_ENVIRONMENT_REQUIRED')
     this.publication = next
+    this.revision++
     for (const publication of next.values())
       if (publication.executionPolicy === 'peer') this.peerMaterialIds.add(publication.runtimeId)
     this.defaultId = defaultRuntimeId ?? this.builtinId
@@ -310,18 +326,29 @@ export class ServerEnvironmentRegistry {
       return [id, this.versionsForRules(id, rules).environmentVersion]
     })
   }
+  private listing(entry: PublishedEnvironment, summary = false) {
+    const descriptor = this.publicDescriptor(entry, summary)
+    const matchmakingEnabled = this.publication?.get(descriptor.id)?.matchmaking ?? true
+    const index = this.matchmakingOrder.indexOf(descriptor.environmentId ?? descriptor.id)
+    return {
+      ...descriptor,
+      matchmakingEnabled,
+      ...(matchmakingEnabled && index >= 0 && { matchmakingPriority: this.matchmakingOrder.length - index }),
+      ...(descriptor.id === this.defaultId && { isDefault: true }),
+    }
+  }
   list(): ServerEnvironmentDescriptor[] {
+    return this.publicEntries().map(entry => this.listing(entry))
+  }
+  summaries() {
     return this.publicEntries().map(entry => {
-      const descriptor = this.publicDescriptor(entry)
-      const matchmakingEnabled = this.publication?.get(descriptor.id)?.matchmaking ?? true
-      const index = this.matchmakingOrder.indexOf(descriptor.environmentId ?? descriptor.id)
-      return {
-        ...descriptor,
-        matchmakingEnabled,
-        ...(matchmakingEnabled && index >= 0 && { matchmakingPriority: this.matchmakingOrder.length - index }),
-        ...(descriptor.id === this.defaultId && { isDefault: true }),
-      }
+      const { resources: _files, remoteResources: _remote, ...metadata } = this.listing(entry, true)
+      const { contentSha256, resourcesSha256 } = entry
+      return { ...metadata, contentSha256, resourcesSha256 }
     })
+  }
+  defaultRuntime() {
+    return structuredClone(this.entry().descriptor.runtime)
   }
   versionsForRules(id: string, rules: EnvironmentAdmissionRules) {
     const entry = this.entry(id)
@@ -331,8 +358,10 @@ export class ServerEnvironmentRegistry {
     )
     return { gameplayRevision, environmentVersion: environmentVersion(gameplayRevision, entry.presentationRevision) }
   }
-  private publicDescriptor(entry: PublishedEnvironment): ServerEnvironmentDescriptor {
-    const descriptor = structuredClone(entry.descriptor)
+  private publicDescriptor(entry: PublishedEnvironment, summary = false): ServerEnvironmentDescriptor {
+    const descriptor = structuredClone(
+      summary ? { ...entry.descriptor, resources: [], remoteResources: undefined } : entry.descriptor,
+    )
     const publication = this.publication?.get(entry.descriptor.id)
     const policy = publication?.executionPolicy
     const rules = structuredClone(publication?.rules ?? entry.runtime.defaultRules ?? { schemaVersion: 1 as const })
@@ -390,6 +419,7 @@ export class ServerEnvironmentRegistry {
     if (this.publication && !this.publication.get(id)?.enabled) throw new EnvironmentError('ENVIRONMENT_NOT_PUBLISHED')
     const previous = this.descriptor()
     this.defaultId = id
+    this.revision++
     return previous
   }
   content(id: string): ServerEnvironmentContent {
@@ -460,6 +490,7 @@ export class ServerEnvironmentRegistry {
     const entry = this.entry(id)
     if (id === this.defaultId || id === this.builtinId) throw new EnvironmentError('DEFAULT_ENVIRONMENT_REQUIRED')
     entry.retired = true
+    this.revision++
     await this.collect(entry)
   }
   private async collect(entry: PublishedEnvironment) {
@@ -467,6 +498,7 @@ export class ServerEnvironmentRegistry {
     const id = entry.descriptor.id
     this.disposingIds.add(id)
     this.entries.delete(id)
+    this.revision++
     this.peerMaterialIds.delete(id)
     entry.disposing ??= entry.dispose()
     await entry.disposing

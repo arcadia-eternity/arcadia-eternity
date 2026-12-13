@@ -1,7 +1,54 @@
 import { PROTOCOL_VERSION } from '@arcadia-eternity/protocol'
 import { readFileSync, statSync } from 'node:fs'
-import { resolve } from 'node:path'
+import { readFile, stat } from 'node:fs/promises'
+import { extname, resolve } from 'node:path'
+import { promisify } from 'node:util'
+import { gzip } from 'node:zlib'
 import express, { type Express } from 'express'
+
+const compress = promisify(gzip)
+const immutable = 'public, max-age=31536000, immutable'
+const fingerprinted =
+  /^\/(?:assets\/[\w-][\w.-]*-[\w-]{8}\.\w+|ruffle\/(?:core\.ruffle\.[a-f0-9]{20}\.js|[a-f0-9]{20}\.wasm)|official-content\/[a-f0-9]{64}\.tgz)$/
+
+function compressedAssets(root: string): express.RequestHandler {
+  const files = new Map<string, Promise<Buffer>>()
+  let size = 0
+  return async (req, res, next) => {
+    const path = req.path
+    if (!['GET', 'HEAD'].includes(req.method) || !fingerprinted.test(path) || !/\.(?:css|js|svg|wasm)$/.test(path))
+      return next()
+    res.vary('Accept-Encoding')
+    if (req.headers.range || req.acceptsEncodings('gzip', 'identity') !== 'gzip') return next()
+    let pending = files.get(path)
+    if (!pending) {
+      const file = resolve(root, path.slice(1))
+      const info = await stat(file).catch(() => undefined)
+      if (!info?.isFile() || info.size < 1024 || info.size > 32 * 1024 * 1024) return next()
+      pending = files.get(path)
+      if (!pending) {
+        if (files.size >= 256 || size + info.size > 32 * 1024 * 1024) {
+          files.clear()
+          size = 0
+        }
+        size += info.size
+        const task = readFile(file)
+          .then(bytes => compress(bytes, { level: 4 }))
+          .catch(error => {
+            if (files.get(path) === task) {
+              files.delete(path)
+              size -= info.size
+            }
+            throw error
+          })
+        files.set(path, task)
+        pending = task
+      }
+    }
+    const bytes = await pending
+    res.type(extname(path)).set('Cache-Control', immutable).set('Content-Encoding', 'gzip').send(bytes)
+  }
+}
 
 /** The server only serves a website explicitly built for this distribution contract. */
 export function mountPairedWebsite(app: Express, directory: string, autoConnect = true): void {
@@ -33,7 +80,19 @@ export function mountPairedWebsite(app: Express, directory: string, autoConnect 
     }
     next()
   })
-  app.use(express.static(root, { etag: false, lastModified: false, cacheControl: false, index: false }))
+  app.use(compressedAssets(root))
+  app.use(
+    express.static(root, {
+      etag: false,
+      lastModified: false,
+      cacheControl: false,
+      index: false,
+      setHeaders(response, file) {
+        const path = file.slice(root.length).replaceAll('\\', '/')
+        if (fingerprinted.test(path)) response.setHeader('Cache-Control', immutable)
+      },
+    }),
+  )
   const routes = new Set([
     '/',
     '/lobby',

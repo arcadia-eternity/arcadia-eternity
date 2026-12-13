@@ -225,7 +225,7 @@ export function createSwfPlayer(element: HTMLElement, onEvent: SwfEventHandler):
       })
       void ready.catch(() => {})
       try {
-        const runtime = desktop ? undefined : await readSwfRuntime(loading.signal)
+        const runtime = desktop ? undefined : await readSwfRuntime(loading.signal, 'playback')
         if (disposed || loadingTask !== task) throw new Error('Playback replaced')
         // Network reads have their own idle timeout. Start the player clock once the runtime is available.
         timer = setTimeout(() => fail('Animation loading timed out'), 5 * 60_000)

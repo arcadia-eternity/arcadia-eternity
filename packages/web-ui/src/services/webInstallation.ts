@@ -4,6 +4,7 @@ import type { WorkshopInstallTarget } from '@arcadia-eternity/pack-loader/worksh
 import { sha256Hex } from '@arcadia-eternity/const'
 import {
   saveArchive,
+  setActiveAssets,
   cacheArchive,
   readArchiveRecord,
   historyVersions,
@@ -45,7 +46,7 @@ const baseName = '@arcadia-eternity/data-pack-base'
 const releaseUrl = () => new URL(import.meta.env.BASE_URL + 'official-content/release.json', location.href)
 async function install(report: ReportProgress) {
   const url = releaseUrl()
-  const previous = await readArchiveRecord<Installed>(url.href)
+  const cachedRecords = Promise.allSettled([readArchiveRecord<Installed>(url.href), historyVersions(url.href)])
   let shipped: Release | undefined
   let failure: unknown
   try {
@@ -61,7 +62,10 @@ async function install(report: ReportProgress) {
     failure = error
   }
   // Prefer shipped materials on equal versions and fall back to older compatible installations offline.
-  const history = await historyVersions(url.href)
+  const [current, versionsRecord] = await cachedRecords
+  const previous = current.status === 'fulfilled' && current.value?.release ? current.value : undefined
+  const history = versionsRecord.status === 'fulfilled' ? versionsRecord.value : []
+  if (current.status === 'rejected') console.warn('基础包本地缓存不可用', current.reason)
   const versions = [
     ...new Set(
       [shipped?.version, previous?.release.version, ...history].filter((v): v is string => !!v && !!semver.valid(v)),
@@ -80,14 +84,20 @@ async function install(report: ReportProgress) {
         if (!release) continue
         const result = await prepare(release, cached, report)
         result.shipped = shipped ?? (release.environments ? release : undefined)
-        if (JSON.stringify(previous?.release) !== JSON.stringify(result.release)) {
+        if (
+          result.archive !== previous?.archive ||
+          JSON.stringify(previous.release) !== JSON.stringify(result.release)
+        ) {
           report({ stage: 'committing', name: '基础包 ' + release.version })
           const saved = await saveArchive(
             url.href,
             { release: result.release, archive: result.archive },
             previous?.release,
             result.assets,
-          )
+          ).catch(error => {
+            console.warn('基础包已校验，无法写入本地缓存', error)
+            return undefined
+          })
           if (saved && JSON.stringify(saved.release) !== JSON.stringify(result.release)) {
             const stored = await prepare(saved.release, saved)
             stored.shipped = result.shipped
@@ -109,18 +119,21 @@ async function prepare(release: Release, previous?: Installed, report?: ReportPr
     stage: previous?.release.sha256 === release.sha256 ? 'verifying' : 'acquiring',
     name: '基础包 ' + release.version,
   })
-  const archive =
-    previous?.release.sha256 === release.sha256
-      ? previous.archive
-      : new Uint8Array(
-          await readResourceBytes(new URL(release.sha256 + '.tgz', releaseUrl()).href, {
-            maxBytes: 32 * 1024 * 1024,
-            bundledEnvironment: true,
-            idleTimeoutMs: 60_000,
-          }),
-        )
+  const cached = previous?.release.sha256 === release.sha256 ? previous.archive : undefined
+  const valid =
+    cached instanceof Uint8Array && cached.byteLength <= 32 * 1024 * 1024 && sha256Hex(cached) === release.sha256
+  const archive = valid
+    ? cached
+    : new Uint8Array(
+        await readResourceBytes(new URL(release.sha256 + '.tgz', releaseUrl()).href, {
+          maxBytes: 32 * 1024 * 1024,
+          bundledEnvironment: true,
+          idleTimeoutMs: 60_000,
+          cache: cached ? 'reload' : 'default',
+        }),
+      )
   report?.({ stage: 'verifying', name: '基础包 ' + release.version })
-  if (sha256Hex(archive) !== release.sha256) throw Error('基础包归档校验失败')
+  if (!valid && sha256Hex(archive) !== release.sha256) throw Error('基础包归档校验失败')
   const files = await unpackPackageArchive(archive)
   function json(path: string) {
     const bytes = files.get(path)
@@ -277,6 +290,10 @@ export function readWebInstallation() {
   if (installation) return installation
   const report = automaticInstallation({ stage: 'checking', name: '基础包' })
   return (installation = install(report)
+    .then(result => {
+      setActiveAssets(result.assets)
+      return result
+    })
     .catch(error => {
       installation = undefined
       throw error
@@ -339,5 +356,6 @@ export async function activateWebCatalog(target: WorkshopInstallTarget) {
   if (!saved || JSON.stringify(saved.release) !== JSON.stringify(next.release))
     throw Error('基础包已变更，请重新检查更新')
   installation = Promise.resolve(next)
+  setActiveAssets(next.assets)
   window.dispatchEvent(new Event('arcadia-web-content-updated'))
 }

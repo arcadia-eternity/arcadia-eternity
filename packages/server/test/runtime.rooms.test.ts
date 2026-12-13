@@ -86,6 +86,42 @@ async function setup(prepare?: (app: ReturnType<typeof createSingleProcessApp>) 
   return { app, url, users }
 }
 
+it('negotiates summaries, revalidates unchanged catalogs and invalidates them on publication', async () => {
+  const { app, url } = await setup()
+  const endpoint = `${url}/api/v1/environments`
+  const headers = { Accept: 'application/vnd.arcadia.summary+json', 'Accept-Encoding': 'gzip' }
+  const first = await fetch(endpoint, { headers })
+  expect(first.headers.get('content-encoding')).toBe('gzip')
+  const tag = first.headers.get('etag')!
+  expect(tag).toBeTruthy()
+  const {
+    environments: [summary],
+  } = await first.json()
+  expect(summary).not.toHaveProperty('resources')
+  expect(summary).not.toHaveProperty('remoteResources')
+  expect(summary.resourcesSha256).toMatch(/^[a-f0-9]{64}$/)
+  expect(summary.contentSha256).toMatch(/^[a-f0-9]{64}$/)
+  const conditional = { headers: { ...headers, 'If-None-Match': tag } }
+  expect((await fetch(endpoint, conditional)).status).toBe(304)
+  expect((await (await fetch(endpoint)).json()).environments[0].resources).toBeDefined()
+  const publication = { runtimeId: summary.id, enabled: true, public: true, matchmaking: false }
+  app.environments.setPublication([publication], summary.id)
+  const changed = await fetch(endpoint, conditional)
+  expect(changed.headers.get('etag')).not.toBe(tag)
+  expect((await changed.json()).environments[0].matchmakingEnabled).toBe(false)
+  app.environments.setPublication([{ ...publication, rules: { schemaVersion: 1, team: { maxSize: 2 } } }], summary.id)
+  const updated = await fetch(endpoint, { headers: { ...headers, 'If-None-Match': changed.headers.get('etag')! } })
+  expect(updated.status).toBe(200)
+  const [restricted] = (await updated.json()).environments
+  expect(restricted.rules.team.maxSize).toBe(2)
+  expect(restricted.gameplayRevision).not.toBe(summary.gameplayRevision)
+  expect(restricted.environmentVersion).not.toBe(summary.environmentVersion)
+  expect(restricted.resourcesSha256).toBe(summary.resourcesSha256)
+  expect(restricted.contentSha256).toBe(summary.contentSha256)
+  app.environments.setPublication([{ ...publication, public: false }], summary.id)
+  expect((await (await fetch(endpoint, conditional)).json()).environments).toEqual([])
+}, 20_000)
+
 it('serves approved npm environments to code-free clients and pins rooms across updates and retirement', async () => {
   const fixture = await createNpmFixture({ presentation: true, renderer: 'flash-timeline' })
   try {

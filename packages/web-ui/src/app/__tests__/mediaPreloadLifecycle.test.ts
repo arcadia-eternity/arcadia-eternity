@@ -17,6 +17,40 @@ afterEach(() => {
   vi.unstubAllGlobals()
 })
 
+it('delays a large sweep, pauses offline and stops failed origins without suppressing other hosts', async () => {
+  vi.useFakeTimers()
+  const catalog = { species: [], skills: [], marks: [] }
+  const resources = Array.from({ length: 40 }, (_, index) => ({
+    id: `entry-${index}`,
+    source: `https://unavailable.test/${index}`,
+  }))
+  const reachable = 'https://available.test/last'
+  registerMediaEnvironment(catalog, 'large', [...resources, { id: 'last', source: reachable }])
+  setServerContentText(catalog)
+  const attempts: string[] = []
+  vi.stubGlobal('fetch', async (url: string) => {
+    attempts.push(url)
+    return url === reachable ? new Response('media') : new Response(null, { status: 504 })
+  })
+  const online = vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(false)
+  const pinia = createPinia()
+  const app = shallowMount({ render: () => null }, { global: { plugins: [pinia, [installMediaPreload, pinia]] } })
+  try {
+    await vi.advanceTimersByTimeAsync(20_000)
+    expect(attempts).toEqual([])
+    online.mockReturnValue(true)
+    window.dispatchEvent(new Event('online'))
+    await vi.advanceTimersByTimeAsync(11_999)
+    expect(attempts).toEqual([])
+    await vi.advanceTimersByTimeAsync(20_000)
+    expect(attempts).toEqual([...resources.slice(0, 6).map(item => item.source), reachable])
+    expect(mediaPreloadBatches.value[0]).toMatchObject({ state: 'finished', total: 7, completed: 7, failed: 6 })
+  } finally {
+    app.unmount()
+    setServerContentText(null)
+  }
+})
+
 it('retries only failed environment assets with exponential delays without a router', async () => {
   vi.useFakeTimers()
   const catalog = { species: [], skills: [], marks: [] }

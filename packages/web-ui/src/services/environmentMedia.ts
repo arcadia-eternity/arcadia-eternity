@@ -62,6 +62,11 @@ export function allEnvironmentAssets(content: MediaCatalog, environment: MediaEn
   return [...presentations, ...declared, ...skins]
 }
 
+function mediaOrigin(url: string, environment: MediaEnvironment) {
+  const source = resolvePackageMedia(url, environment).url
+  if (/^https?:\/\//i.test(source) && URL.canParse(source)) return new URL(source).origin
+}
+
 export async function preloadMedia(
   assets: Asset[],
   environment: MediaEnvironment,
@@ -72,6 +77,7 @@ export async function preloadMedia(
     background = false,
     teamUrls,
     failedUrls,
+    pausedOrigins,
     priority = save || background ? 'background' : 'critical',
   }: {
     save?: (completed: number, total: number, failed: number) => void
@@ -79,6 +85,7 @@ export async function preloadMedia(
     background?: boolean
     teamUrls?: ReadonlySet<string>
     failedUrls?: Set<string>
+    pausedOrigins?: Set<string>
     priority?: MediaPriority
   } = {},
 ) {
@@ -101,7 +108,17 @@ export async function preloadMedia(
   const items = [...unique.values()]
   save?.(0, items.length, 0)
   if (!items.length || signal.aborted) return 0
-  const batch = startMediaPreload(label, items.length, signal, save, index => failedUrls?.add(items[index]!.url))
+  const failures = new Map<string, number>()
+  const batch = startMediaPreload(label, items.length, signal, save, index => {
+    const url = items[index]!.url
+    failedUrls?.add(url)
+    const host = pausedOrigins && mediaOrigin(url, environment)
+    if (host) {
+      const count = (failures.get(host) ?? 0) + 1
+      failures.set(host, count)
+      if (count >= 6) pausedOrigins.add(host)
+    }
+  })
   const endPriority = beginMediaPriority(priority)
   const waiting = background ? new Map(items.map((item, index) => [item.url, index])) : undefined
   const promoted = new Set<Promise<void>>()
@@ -119,6 +136,13 @@ export async function preloadMedia(
         requireSave: !!save,
         priority: urgent ? requested : priority,
       }
+      if (background && !urgent && pausedOrigins) {
+        const host = mediaOrigin(url, environment)
+        return ensureMediaCached(url, options, teamUrls?.has(url)).then(result => {
+          if (host && result !== 'cached') failures.delete(host)
+          return result
+        })
+      }
       if (save || (background && !urgent)) return ensureMediaCached(url, options, teamUrls?.has(url))
       return warmMedia(url, options)
     })
@@ -130,7 +154,10 @@ export async function preloadMedia(
     waiting!.delete(url)
     const task = processItem(index, true, requested)
     promoted.add(task)
-    void task.then(() => promoted.delete(task))
+    void task.then(
+      () => promoted.delete(task),
+      () => promoted.delete(task),
+    )
   }
   async function worker() {
     while (!signal.aborted && next < items.length) {
@@ -138,12 +165,16 @@ export async function preloadMedia(
       await waitForMediaPriority(priority, signal)
       if (signal.aborted || next >= items.length) break
       const index = next++
-      if (!waiting || waiting.delete(items[index]!.url)) await processItem(index)
+      const url = items[index]!.url
+      if (waiting && !waiting.delete(url)) continue
+      if (pausedOrigins?.size && pausedOrigins.has(mediaOrigin(url, environment) ?? '')) batch.skip()
+      else await processItem(index)
     }
   }
   if (waiting) environment.promote = promote
   try {
-    await Promise.all(Array.from({ length: Math.min(items.length, 3) }, worker))
+    const workers = background && items.length > 32 ? 1 : priority === 'deferred' ? 2 : 3
+    await Promise.all(Array.from({ length: Math.min(items.length, workers) }, worker))
     await Promise.all(promoted)
   } finally {
     if (waiting && environment.promote === promote) delete environment.promote
@@ -191,10 +222,12 @@ function teamMediaAssets(
   if (background) critical.push({ url: background, kind: 'image', label: '战斗背景' })
   const music = battleScene(env, 'music', settings.battleMusic)
   if (music) movies.push({ url: music, kind: 'audio', label: '战斗音乐' })
-  const elements = [...new Set(pets.flatMap(pet => pet.elements ?? []))].flatMap(element => {
-    const url = battleUiUrl('element:' + element, true, env)
-    return url ? [{ url, kind: 'image' as const, label: element }] : []
-  })
+  const elements = [...new Set(pets.filter(pet => !pet.deferSprite).flatMap(pet => pet.elements ?? []))].flatMap(
+    element => {
+      const url = battleUiUrl('element:' + element, true, env)
+      return url ? [{ url, kind: 'image' as const, label: element }] : []
+    },
+  )
   critical.push(...elements)
   const bySpecies = new Map(content.species.map(row => [row.id as string, row]))
   for (const pet of pets) {
@@ -211,7 +244,7 @@ function teamMediaAssets(
       const primary = presentation === row?.presentation
       const name = primary ? row?.name || pet.species : skin?.name || pet.species
       const images = primary && !pet.deferSprite ? critical : movies
-      add(primary ? critical : movies, presentation.icon, 'image', name + ' · 图标')
+      add(images, presentation.icon, 'image', name + ' · 图标')
       add(sounds, presentation.cry, 'audio', name + ' · 叫声')
       if (!primary) add(images, presentation.portrait, 'image', name + ' · 立绘')
       const model = presentation.battle
@@ -251,11 +284,15 @@ function preloadEnvironment(
   teamUrls: ReadonlySet<string>,
 ) {
   let pending = assets
+  const pausedOrigins = new Set<string>()
   return withPreloadBackoff(signal, async () => {
     const failedUrls = new Set<string>()
-    const failed = await preloadMedia(pending, environment, signal, { label, background: true, teamUrls, failedUrls })
-    if (failed) pending = pending.filter(asset => failedUrls.has(asset.url))
-    return failed
+    await preloadMedia(pending, environment, signal, { label, background: true, teamUrls, failedUrls, pausedOrigins })
+    pending = pending.filter(asset => {
+      if (!failedUrls.has(asset.url)) return false
+      return !pausedOrigins.has(mediaOrigin(asset.url, environment) ?? '')
+    })
+    return pending.length
   })
 }
 
@@ -316,11 +353,18 @@ export function createMediaPreloader(label: string, scope: 'team' | 'environment
         const later = deferred.length
           ? preloadMedia(deferred, environment, signal, { label: `${label} · 动画与音效`, priority: 'deferred' })
           : Promise.resolve(0)
-        if (effects.length)
-          void later.finally(() =>
-            preloadMedia(effects, environment, signal, { label: `${label} · 特效`, priority: 'deferred' }),
-          )
+        void later
+          .then(() => {
+            if (effects.length && !signal.aborted)
+              return preloadMedia(effects, environment, signal, { label: `${label} · 特效`, priority: 'deferred' })
+          })
+          .catch(error => {
+            if (!signal.aborted) console.warn('对战媒体预载失败', error)
+          })
       }
+      void done.catch(error => {
+        if (!signal.aborted) console.warn('资源预载失败', error)
+      })
       current = { environment, key, controller, done }
       // Join shared reads before releasing the previous selection's subscriptions.
       previous?.controller.abort()

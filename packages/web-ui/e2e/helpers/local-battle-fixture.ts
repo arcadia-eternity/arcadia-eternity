@@ -25,6 +25,7 @@ frame.writeUInt32BE(0xfffb90c0)
 const audio = fixture(Buffer.concat([frame, frame, frame, frame]))
 const music = fixture(Buffer.concat([frame, frame, frame, frame, frame]))
 const ko = fixture(Buffer.concat([frame, frame, frame]))
+const movie = fixture(Buffer.from([70, 87, 83, 9, 8, 0, 0, 0]))
 function mediaFixture(url: string) {
   if (url.endsWith('/battle/ko.mp3')) return ko
   if (url.includes('/music/')) return music
@@ -88,6 +89,7 @@ export async function prepareLocalBattle(
   portraitDelayMs = 0,
   rules?: import('@arcadia-eternity/protocol').EnvironmentRules,
   renderer: 'image' | 'swf' = 'image',
+  stubMovies = false,
 ) {
   await page.addInitScript(value => localStorage.setItem('gameSetting.battleRenderer', JSON.stringify(value)), renderer)
   await patchOfficialContent(
@@ -95,10 +97,12 @@ export async function prepareLocalBattle(
     (presentation, skins) => {
       for (const resource of [...presentation.resources, ...skins.resources]) {
         if (cdnMedia.test(resource.source)) resource.sha256 = mediaFixture(resource.source).sha256
+        if (stubMovies && resource.source.endsWith('.swf')) resource.sha256 = movie.sha256
       }
     },
     rules,
   )
+  if (stubMovies) await page.route(/^https:\/\/.+\.swf$/, route => route.fulfill({ body: movie.body }))
   await page.route(cdnMedia, async route => {
     const url = route.request().url()
     if (portraitDelayMs && portraitUrl.test(url)) await new Promise(resolve => setTimeout(resolve, portraitDelayMs))

@@ -51,7 +51,7 @@ import type {
   InstalledContentPackage,
   PackageGraphEntry,
 } from '@/types/contentPackages'
-import type { ServerEnvironmentContent, ServerEnvironmentDescriptor } from '@arcadia-eternity/protocol'
+import type { ServerEnvironmentContent, ServerEnvironmentListing } from '@arcadia-eternity/protocol'
 
 interface PackageView {
   id: string
@@ -114,7 +114,7 @@ const loading = ref(false)
 const error = ref('')
 const notice = ref('')
 const offline = ref(false)
-const serverEnvironments = shallowRef<ServerEnvironmentDescriptor[]>([])
+const serverEnvironments = shallowRef<ServerEnvironmentListing[]>([])
 const serverEnvironmentOptions = computed(() =>
   serverEnvironments.value.map(environment => ({
     value: environment.id,
@@ -646,8 +646,12 @@ watch(
     () => remoteEnvironment.value?.id,
     () => remoteEnvironment.value?.resourceRevision,
     () => (mode.value === 'room' && room.value?.personalEnvironment ? rooms.personalEnvironment?.content : undefined),
+    () =>
+      remoteEnvironment.value && 'contentSha256' in remoteEnvironment.value
+        ? remoteEnvironment.value.contentSha256
+        : undefined,
   ],
-  async ([server, id, , personalContent], _previous, onCleanup) => {
+  async ([server, id, , personalContent, digest], _previous, onCleanup) => {
     remoteContent.value = undefined
     remoteError.value = ''
     remoteLoading.value = false
@@ -662,7 +666,9 @@ watch(
     onCleanup(() => controller.abort())
     remoteLoading.value = true
     try {
-      const result = await readServerEnvironmentContent(server, id, fetch, signal)
+      const result = digest
+        ? await readServerEnvironmentContent(server, id, fetch, signal, digest)
+        : await readServerEnvironmentContent(server, id, fetch, signal)
       if (!signal.aborted) remoteContent.value = result
     } catch (cause) {
       if (!signal.aborted) remoteError.value = cause instanceof Error ? cause.message : '无法读取环境内容'
@@ -792,8 +798,7 @@ onBeforeUnmount(() => {
               >
                 <span class="package-icon" aria-hidden="true">{{
                   pkg.builtin ? 'AE' : pkg.title.replace(/^@/, '').slice(0, 1).toUpperCase()
-                }}</span
-                ><span class="package-title"
+                }}</span><span class="package-title"
                   >{{ pkg.title
                   }}<small v-if="pkg.version">{{ pkg.version }}{{ pkg.author ? ' · ' + pkg.author : '' }}</small></span
                 >
@@ -935,8 +940,7 @@ onBeforeUnmount(() => {
                   <p v-else-if="!relatedTeams.length">暂无队伍引用此包的内容。</p>
                   <ul v-else class="team-impact">
                     <li v-for="(team, index) in relatedTeams" :key="index">
-                      <strong>{{ team.name }}</strong
-                      ><span class="tag" :class="{ warning: team.missing.length }">{{
+                      <strong>{{ team.name }}</strong><span class="tag" :class="{ warning: team.missing.length }">{{
                         team.missing.length ? '存在不可用引用' : '内容引用齐全'
                       }}</span>
                       <ul v-if="team.missing.length">

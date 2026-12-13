@@ -47,7 +47,7 @@ export function useBattlePreparation() {
     ready.value = false
     error.value = null
     tasks.value = jobs.map(({ id, label }) => ({ id, label, state: 'pending' }))
-    for (const job of jobs) {
+    async function execute(job: PreparationJob) {
       if (run !== generation) return
       const task = tasks.value.find(t => t.id === job.id)!
       task.state = 'loading'
@@ -73,7 +73,15 @@ export function useBattlePreparation() {
         }
       }
     }
-    if (run === generation) ready.value = true
+    for (let index = 0; index < jobs.length;) {
+      if (run !== generation || error.value) return
+      const start = index++
+      if (!jobs[start]!.required) {
+        while (index < jobs.length && !jobs[index]!.required) index++
+      }
+      await Promise.all(jobs.slice(start, index).map(execute))
+    }
+    if (run === generation && !error.value) ready.value = true
   }
   function cancel() {
     generation++

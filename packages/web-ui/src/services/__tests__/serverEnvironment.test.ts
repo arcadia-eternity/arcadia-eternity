@@ -44,6 +44,73 @@ const fake = (resource = bytes, displayed: unknown = content) =>
   }) as unknown as typeof fetch
 
 describe('server environment display readiness', () => {
+  it('shares identical remote manifests across environments but never shares admission or server scope', async () => {
+    const manifest = { files: [], remote: [{ projectId: 'sample-pack', id: 'icon', url: 'https://cdn.test/a' }] }
+    const digest = (value: unknown) => createHash('sha256').update(JSON.stringify(value)).digest('hex')
+    const { resources: _files, ...metadata } = descriptor
+    const first = { ...metadata, resourcesSha256: digest(manifest), contentSha256: digest(content) }
+    const second = { ...first, id: 'c'.repeat(64), gameplayRevision: 'd'.repeat(64) }
+    const request = vi.fn(async (input: RequestInfo | URL) =>
+      Response.json(String(input).endsWith('/content') ? content : manifest),
+    )
+    const [left, right] = await Promise.all(
+      [first, second].map(item => prepareServerEnvironment('https://first.test', item, request)),
+    )
+    expect(left.acceptance.environmentId).toBe(first.id)
+    expect(right.acceptance).toMatchObject({ environmentId: second.id, gameplayRevision: second.gameplayRevision })
+    expect(request).toHaveBeenCalledTimes(2)
+    await prepareServerEnvironment('https://second.test', second, request)
+    expect(request).toHaveBeenCalledTimes(4)
+  })
+  it('shares verified manifests and content while independently cancelling consumers and checking revisions', async () => {
+    const manifest = { files: descriptor.resources, remote: [] }
+    const digest = (value: unknown) => createHash('sha256').update(JSON.stringify(value)).digest('hex')
+    const { resources: _files, ...metadata } = descriptor
+    const summary = { ...metadata, resourcesSha256: digest(manifest), contentSha256: digest(content) }
+    const request = vi.fn(async (input: RequestInfo | URL) => {
+      const url = String(input)
+      return Response.json(
+        url.endsWith('/content')
+          ? content
+          : url.endsWith('/resources')
+            ? manifest
+            : { protocolVersion: PROTOCOL_VERSION, environments: [summary] },
+      )
+    })
+    const base = 'https://server.test'
+    const [[listing]] = await Promise.all([
+      listServerEnvironments(base, request),
+      listServerEnvironments(base, request),
+    ])
+    expect(request).toHaveBeenCalledTimes(1)
+    const controller = new AbortController()
+    const first = prepareServerEnvironment(base, listing, request, controller.signal)
+    const remaining = prepareServerEnvironment(base, listing, request)
+    controller.abort()
+    await expect(first).rejects.toMatchObject({ name: 'AbortError' })
+    const result = await remaining
+    expect(result.content.species[0].presentation?.icon).toBe(base + descriptor.resources[0].url)
+    expect((await prepareServerEnvironment(base, listing, request)).content).toBe(result.content)
+    expect(request).toHaveBeenCalledTimes(3)
+    await expect(prepareServerEnvironment(base, { ...summary, contentSha256: hash }, request)).rejects.toThrow('校验')
+    expect(request).toHaveBeenCalledTimes(5)
+    await expect(prepareServerEnvironment(base, { ...summary, resourcesSha256: hash }, request)).rejects.toThrow('校验')
+    expect(request).toHaveBeenCalledTimes(7)
+    const broken = vi.fn(async (input: RequestInfo | URL, options?: RequestInit) =>
+      String(input).endsWith('/content') && options?.cache !== 'reload'
+        ? Response.json({ stale: true })
+        : request(input),
+    )
+    await expect(prepareServerEnvironment(base, summary, broken)).resolves.toMatchObject({
+      readiness: result.readiness,
+    })
+    expect(
+      broken.mock.calls.filter(([url]) => String(url).endsWith('/content')).map(([, init]) => init?.cache),
+    ).toEqual(['no-cache', 'reload'])
+    await expect(
+      prepareServerEnvironment(base, { ...descriptor, contentSha256: hash } as ServerEnvironmentDescriptor, request),
+    ).rejects.toThrow('摘要无效')
+  })
   it('rejects a display catalog that omits a resolved species field', async () => {
     const { ability: _ability, ...species } = content.species[0]
     await expect(

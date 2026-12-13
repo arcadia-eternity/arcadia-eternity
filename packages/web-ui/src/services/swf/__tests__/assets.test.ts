@@ -2,10 +2,35 @@ import { installedRuffleBytes } from './runtimeFixture'
 import { afterEach, expect, it, vi } from 'vitest'
 
 afterEach(() => {
+  vi.restoreAllMocks()
   vi.unstubAllGlobals()
   vi.unstubAllEnvs()
   vi.resetModules()
 })
+
+it.each([true, false])(
+  'loads only the installed core and WASM pair selected by Ruffle (extensions %s)',
+  async supported => {
+    const { readSwfRuntime } = await import('../assets')
+    const validate = vi.spyOn(WebAssembly, 'validate').mockReturnValue(supported)
+    const fetcher = vi.fn(async (url: string) => new Response(installedRuffleBytes(url)))
+    vi.stubGlobal('fetch', fetcher)
+    const runtime = await readSwfRuntime(new AbortController().signal, 'playback')
+    expect(Object.keys(runtime)).toEqual(
+      supported
+        ? ['ruffle.js', 'core.ruffle.16d61072ac7fdc4d5013.js', '172de42e6619eac8f371.wasm']
+        : ['ruffle.js', 'core.ruffle.994eeef0a471a88cd0e3.js', '878d548199cddef07035.wasm'],
+    )
+    expect(fetcher).toHaveBeenCalledTimes(3)
+    const source = new TextDecoder().decode(runtime['ruffle.js'])
+    if (supported)
+      expect(validate.mock.calls.map(([bytes]) => Array.from(bytes as Uint8Array))).toEqual(
+        Array.from(source.matchAll(/WebAssembly\.validate\(new Uint8Array\((\[[\d,]+\])\)\)/g), match =>
+          JSON.parse(match[1]!),
+        ),
+      )
+  },
+)
 
 it('shares player files between lobby warmup and independent players and isolates container copies', async () => {
   const { preloadSwfPlayer, readSwfRuntime, readSwfContainer } = await import('../assets')

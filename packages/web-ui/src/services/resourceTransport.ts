@@ -86,16 +86,14 @@ export async function readResourceBytes(
     const prefix = new URL('pack-assets/', root).href
     const hash = candidate.href.startsWith(prefix) && candidate.href.slice(prefix.length)
     if (hash && /^[a-f0-9]{64}$/.test(hash)) {
-      const { readArchiveRecord } = await import('./webInstallationStore')
-      const bytes = await readArchiveRecord<Uint8Array>([
-        new URL('official-content/release.json', root).href,
-        'asset',
-        hash,
-      ])
+      const { installedAsset, readArchiveRecord } = await import('./webInstallationStore')
+      const bytes =
+        installedAsset(hash) ??
+        (await readArchiveRecord<Uint8Array>([new URL('official-content/release.json', root).href, 'asset', hash]))
       if (bytes) {
         options.signal?.throwIfAborted()
         if (bytes.length > (options.maxBytes ?? RESOURCE_MAX_BYTES)) throw new ResourceSizeError()
-        return bytes
+        return bytes.slice()
       }
     }
   }

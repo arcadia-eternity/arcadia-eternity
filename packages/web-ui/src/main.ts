@@ -1,14 +1,10 @@
 import { createApp } from 'vue'
 import { createPinia } from 'pinia'
-import * as ElementPlusIconsVue from '@element-plus/icons-vue'
 import { createPersistedState } from 'pinia-plugin-persistedstate'
 import I18NextVue from 'i18next-vue'
-import Particles from '@tsparticles/vue3'
-import { loadFull } from 'tsparticles'
 
 import App from './App.vue'
 import { installMediaPreload } from './app/mediaPreload'
-import AuthorPreviewShell from './features/authoring/AuthorPreviewShell.vue'
 import router from './router'
 import { initI18n } from './i18n/i18n'
 import i18next from 'i18next'
@@ -20,18 +16,13 @@ import { localDataStorage } from './services/localStorage'
 import { initializeProfile } from './services/profile'
 
 async function bootstrap() {
-  const animationRuntime = prepareSwfEntry().catch(error => {
-    if (isStaticMode) {
-      throw new Error('本地动画资源未完整加载，请重新联网后刷新重试。', { cause: error })
-    }
-    console.warn('Ruffle entry preload failed; playback will retry:', error)
-  })
-  // Editing teams and other web pages can mount while the optional animation runtime loads.
-  if (isStaticMode) await animationRuntime
+  if (isStaticMode) await prepareSwfEntry()
 
   if (!window.arcadiaAuthorPreview) await initializeProfile()
 
-  const app = createApp(window.arcadiaAuthorPreview ? AuthorPreviewShell : App)
+  const app = createApp(
+    window.arcadiaAuthorPreview ? (await import('./features/authoring/AuthorPreviewShell.vue')).default : App,
+  )
   const pinia = createPinia()
   initI18n()
   pinia.use(createPersistedState({ storage: localDataStorage }))
@@ -40,14 +31,6 @@ async function bootstrap() {
   app.use(installMediaPreload, pinia)
   app.use(router)
   app.use(I18NextVue, { i18next })
-  app.use(Particles, {
-    init: async engine => {
-      await loadFull(engine)
-    },
-  })
-  for (const [key, component] of Object.entries(ElementPlusIconsVue)) {
-    app.component(key, component)
-  }
 
   if (import.meta.env.DEV || import.meta.env.MODE === 'test') {
     ;(

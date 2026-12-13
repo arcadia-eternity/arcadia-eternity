@@ -2,6 +2,35 @@ import { describe, expect, it, vi } from 'vitest'
 import { useBattlePreparation, withDeadline } from '../useBattlePreparation'
 
 describe('battle preparation', () => {
+  it('shares one grace period across optional jobs after required data, then recovers independently', async () => {
+    vi.useFakeTimers()
+    try {
+      const preparation = useBattlePreparation()
+      const required = Promise.withResolvers<void>()
+      const poster = Promise.withResolvers<void>()
+      const audio = Promise.withResolvers<void>()
+      const loading = preparation.prepare([
+        { id: 'data', label: '数据', required: true, run: () => required.promise },
+        { id: 'poster', label: '立绘', timeoutMs: 900, run: () => poster.promise },
+        { id: 'audio', label: '声音', timeoutMs: 900, run: () => audio.promise },
+      ])
+      await vi.advanceTimersByTimeAsync(1000)
+      expect(preparation.tasks.value.map(task => task.state)).toEqual(['loading', 'pending', 'pending'])
+      required.resolve()
+      await vi.advanceTimersByTimeAsync(900)
+      expect(preparation.ready.value).toBe(true)
+      await loading
+      expect(preparation.degraded.value).toEqual(['立绘', '声音'])
+      poster.resolve()
+      await vi.advanceTimersByTimeAsync(0)
+      expect(preparation.degraded.value).toEqual(['声音'])
+      audio.reject(new Error('offline'))
+      await vi.advanceTimersByTimeAsync(0)
+      expect(preparation.ready.value).toBe(true)
+    } finally {
+      vi.useRealTimers()
+    }
+  })
   it('blocks on required failure and retries with fresh task states', async () => {
     const preparation = useBattlePreparation()
     const next = vi.fn().mockResolvedValue(undefined)

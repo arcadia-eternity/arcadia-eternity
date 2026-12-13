@@ -1,6 +1,6 @@
 import { environmentPaths, PROTOCOL_VERSION } from '@arcadia-eternity/protocol'
 import type { SandboxEnvironment } from '@arcadia-eternity/battle/sandbox'
-import type { ServerEnvironmentDescriptor } from '@arcadia-eternity/protocol'
+import type { ServerEnvironmentListing } from '@arcadia-eternity/protocol'
 import { digestJson } from '@arcadia-eternity/pack-loader/native'
 import {
   effectSdkApiVersion,
@@ -12,9 +12,9 @@ import {
   readNatureCatalog,
 } from '@arcadia-eternity/const'
 import { MarkSchema, PublishedPetPresetSchema, SkillSchema, SpeciesSchema } from '@arcadia-eternity/schema'
-import { environmentServerUrl, prepareServerEnvironment } from './serverEnvironment'
+import { environmentServerUrl, prepareServerEnvironment, validateListing } from './serverEnvironment'
 import { readResourceBytes, RESOURCE_MAX_BYTES } from './resourceTransport'
-import { validateEnvironmentDescriptor, validateMetadataTree } from './serverContentValidation'
+import { validateMetadataTree } from './serverContentValidation'
 
 function invalid(): never {
   throw new Error('对战环境材料缺失、版本不一致或不兼容，请重新准备')
@@ -39,7 +39,7 @@ function withSpeciesTupleDefaults(row: Record<string, unknown>) {
 /** Validate a captured recipe, without importing or evaluating any author code in the page. */
 export async function validatePeerMaterials(
   value: unknown,
-  descriptor: ServerEnvironmentDescriptor,
+  descriptor: ServerEnvironmentListing,
 ): Promise<SandboxEnvironment> {
   if (
     !record(value) ||
@@ -162,12 +162,12 @@ export async function validatePeerMaterials(
 /** Acquire the exact room recipe from its server. Desktop selections and author modules are never opened here. */
 export async function preparePeerEnvironment(
   server: string,
-  descriptor: ServerEnvironmentDescriptor,
+  descriptor: ServerEnvironmentListing,
   request: typeof fetch = fetch,
   signal?: AbortSignal,
 ) {
   signal?.throwIfAborted()
-  validateEnvironmentDescriptor(descriptor)
+  validateListing(descriptor)
   if (typeof descriptor.peerRevision !== 'string' || !descriptor.peerRevision || descriptor.peerRevision.length > 512)
     invalid()
   const [environment, display] = await Promise.all([

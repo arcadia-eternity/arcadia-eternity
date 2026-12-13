@@ -29,7 +29,7 @@ import type {
   RoomEnvironmentRelayFrame,
   PrivateRoomPeerSignalPayload,
   ServerEnvironmentAcceptance,
-  ServerEnvironmentDescriptor,
+  ServerEnvironmentListing,
   PersonalEnvironmentReference,
 } from '@arcadia-eternity/protocol'
 import type { PetSchemaType } from '@arcadia-eternity/schema'
@@ -90,7 +90,8 @@ export const usePrivateRoomStore = defineStore('privateRoom', () => {
 
   // 状态
   const currentRoom = ref<PrivateRoomInfo | null>(null)
-  const environments = ref<ServerEnvironmentDescriptor[]>([])
+  const environments = shallowRef<ServerEnvironmentListing[]>([])
+  let environmentRequest = fetch.bind(globalThis)
   const isSwitchingServer = ref(false)
   let serverSwitchGeneration = 0
   let battleStartGeneration = 0
@@ -108,7 +109,7 @@ export const usePrivateRoomStore = defineStore('privateRoom', () => {
     return pending
   }
   const serverScope = () =>
-    `${battleClientStore.serverUrl}|${authStore.serverGeneration}|${authStore.serverInfo?.serverId ?? ''}|${authStore.serverInfo?.bootId ?? ''}`
+    `${battleClientStore.serverUrl}|${authStore.serverGeneration}|${authStore.serverInfo?.serverId ?? ''}|${authStore.serverInfo?.bootId ?? ''}|${authStore.session?.sessionId ?? ''}`
   const assertServerScope = (scope: string) => {
     if (scope !== serverScope()) throw new Error('服务器连接已变化，请重试')
   }
@@ -131,7 +132,8 @@ export const usePrivateRoomStore = defineStore('privateRoom', () => {
       (!currentRoom.value ||
         currentRoom.value.personalEnvironment?.descriptor.id === personalEnvironment.value.reference.descriptor.id),
   )
-  let catalogController: AbortController | undefined
+  let catalogController = new AbortController()
+  let catalogRequest = fetch
   const queueMedia = createMediaPreloader('匹配队列')
   const roomMedia = createMediaPreloader('房间队伍')
   const roomCatalog = shallowRef<{ id: string; content: ServerEnvironmentContent }>()
@@ -139,12 +141,15 @@ export const usePrivateRoomStore = defineStore('privateRoom', () => {
   let matchmakingController: AbortController | undefined
   const roomCreationControllers = new Set<AbortController>()
   const cancelEnvironmentRequests = () => {
+    environmentRequest = fetch.bind(globalThis)
     queueMedia.stop()
     roomMedia.stop()
     roomCatalog.value = undefined
     clearEditorCatalog()
     preparedEnvironment?.controller.abort()
-    catalogController?.abort()
+    catalogController.abort()
+    catalogController = new AbortController()
+    catalogRequest = fetch.bind(globalThis)
     matchmakingController?.abort()
     for (const controller of roomCreationControllers) controller.abort()
     preparedEnvironment = null
@@ -161,6 +166,7 @@ export const usePrivateRoomStore = defineStore('privateRoom', () => {
       authStore.serverGeneration,
       authStore.serverInfo?.serverId,
       authStore.serverInfo?.bootId,
+      authStore.session?.sessionId,
     ],
     () => {
       cancelPendingBattleStart()
@@ -283,16 +289,27 @@ export const usePrivateRoomStore = defineStore('privateRoom', () => {
     return runtime
   }
 
-  const refreshEnvironments = async (): Promise<void> => {
+  const refreshEnvironments = async (admission = false) => {
     const generation = ++environmentCatalogGeneration
     const scope = serverScope()
-    environments.value = []
-    preparedEnvironment?.controller.abort()
-    preparedEnvironment = null
-    catalogController?.abort()
-    catalogController = new AbortController()
-    const items = await listServerEnvironments(battleClientStore.serverUrl, fetch, catalogController.signal)
-    if (generation === environmentCatalogGeneration && scope === serverScope()) environments.value = items
+    if (admission) {
+      catalogController.abort()
+      catalogController = new AbortController()
+      catalogRequest = fetch.bind(globalThis)
+    }
+    const current = () => scope === serverScope() && generation === environmentCatalogGeneration
+    let items: ServerEnvironmentListing[]
+    try {
+      items = await listServerEnvironments(battleClientStore.serverUrl, catalogRequest, catalogController.signal)
+    } catch (error) {
+      if (current() || admission) throw error
+      return
+    }
+    if (!current()) {
+      if (admission) throw new Error('对战内容已变化，请重新选择')
+      return
+    }
+    environments.value = items
   }
 
   const defaultEnvironment = computed(() => environments.value.find(item => item.isDefault))
@@ -308,7 +325,12 @@ export const usePrivateRoomStore = defineStore('privateRoom', () => {
     matchmakingController?.abort()
     matchmakingController = new AbortController()
     const prepare = descriptor.executionPolicy === 'peer' ? preparePeerEnvironment : prepareServerEnvironment
-    const prepared = await prepare(battleClientStore.serverUrl, descriptor, fetch, matchmakingController.signal)
+    const prepared = await prepare(
+      battleClientStore.serverUrl,
+      descriptor,
+      environmentRequest,
+      matchmakingController.signal,
+    )
     assertServerScope(scope)
     if (generation !== matchmakingEnvironmentGeneration) throw new Error('对战内容已变化，请重新选择')
     if (isSwitchingServer.value) throw new Error('正在切换服务器')
@@ -334,11 +356,15 @@ export const usePrivateRoomStore = defineStore('privateRoom', () => {
       // A result screen may still retain its automatically paired room for a few seconds.
       if (currentRoom.value?.matchmaking && currentRoom.value.status === 'ended') await leaveRoom()
       if (currentRoom.value) throw new Error('请先离开当前房间')
-      await refreshEnvironments()
+      const refresh = refreshEnvironments(true)
+      const catalogGeneration = environmentCatalogGeneration
+      await refresh
       assertServerScope(scope)
       if (generation !== matchmakingGeneration) throw new Error('匹配已取消')
+      if (catalogGeneration !== environmentCatalogGeneration) throw new Error('对战内容已变化，请重新选择')
       const prepared = await prepareMatchmakingEnvironment(environmentId)
       assertServerScope(scope)
+      if (catalogGeneration !== environmentCatalogGeneration) throw new Error('对战内容已变化，请重新选择')
       if (generation !== matchmakingGeneration) throw new Error('匹配已取消')
       if (isSwitchingServer.value) throw new Error('正在切换服务器')
       queueMedia.update(prepared.content, team, settings)
@@ -397,7 +423,7 @@ export const usePrivateRoomStore = defineStore('privateRoom', () => {
       preparedEnvironment = {
         key,
         controller,
-        task: prepare(battleClientStore.serverUrl, descriptor, fetch, controller.signal),
+        task: prepare(battleClientStore.serverUrl, descriptor, environmentRequest, controller.signal),
       }
     }
     const entry = preparedEnvironment
@@ -433,7 +459,12 @@ export const usePrivateRoomStore = defineStore('privateRoom', () => {
       editorCatalog = {
         key,
         controller,
-        task: prepareServerEnvironment(battleClientStore.serverUrl, room.environment, fetch, controller.signal),
+        task: prepareServerEnvironment(
+          battleClientStore.serverUrl,
+          room.environment,
+          environmentRequest,
+          controller.signal,
+        ),
       }
     }
     const entry = editorCatalog
@@ -481,7 +512,7 @@ export const usePrivateRoomStore = defineStore('privateRoom', () => {
           if (!allowsPeerExecution(descriptor)) throw new Error('此服务器环境需要由服务器运行，请重新选择对战方式')
           preparation = new AbortController()
           roomCreationControllers.add(preparation)
-          await preparePeerEnvironment(battleClientStore.serverUrl, descriptor, fetch, preparation.signal)
+          await preparePeerEnvironment(battleClientStore.serverUrl, descriptor, environmentRequest, preparation.signal)
           assertServerScope(scope)
           if (isSwitchingServer.value) throw new Error('正在切换服务器')
         }

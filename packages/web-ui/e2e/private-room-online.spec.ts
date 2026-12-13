@@ -264,7 +264,7 @@ test('a browser host can create a room with an installed environment', async ({ 
 
   const manager = await context.newPage()
   await manager.goto('/environments')
-  const workspace = manager.getByRole('article', { name: '浏览器环境详情' })
+  const workspace = manager.getByRole('region', { name: '浏览器环境详情', exact: true })
   await workspace.getByRole('button', { name: '新建环境' }).click()
   const editor = workspace.getByRole('form', { name: '编辑环境' })
   await editor.getByLabel('名称', { exact: true }).fill('本地杯赛')
