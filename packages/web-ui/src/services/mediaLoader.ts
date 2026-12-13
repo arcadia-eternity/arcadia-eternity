@@ -112,7 +112,7 @@ function remember(bytes: Uint8Array, digest: string, alias?: string) {
   if (!memory.has(digest)) memory.set(digest, bytes)
 }
 type MediaContent = { bytes: Uint8Array; hash: string }
-const pending = new SharedReads<MediaContent, { url: string; maxBytes: number }>()
+const pending = new SharedReads<MediaContent, { url: string; maxBytes: number; priority?: RequestPriority }>()
 
 export const digestPrefix = 'https://arcadia-media.invalid/sha256/'
 const digestUrl = (digest: string) => digestPrefix + digest
@@ -365,9 +365,15 @@ async function acquireMediaBytes(
   }
   // Unregistered loopback tokens must still be read through the owning server.
   const key = live ? (digest ?? alias) : JSON.stringify(['local', url, digest])
-  const flight = pending.get(key, { url, maxBytes }, async readSignal => {
-    const fetchHint = requestPriority(priority, kind)
-    const options = { signal: readSignal, maxBytes, ...(fetchHint && { priority: fetchHint }) }
+  const source = { url, maxBytes, priority: requestPriority(priority, kind) }
+  const flight = pending.get(key, source, async readSignal => {
+    const options = {
+      signal: readSignal,
+      maxBytes,
+      get priority() {
+        return source.priority
+      },
+    }
     assertLive()
     let bytes: Uint8Array | undefined
     if (!lease) {
@@ -393,6 +399,7 @@ async function acquireMediaBytes(
     assertLive()
     return { bytes, hash: digest ?? sha256Hex(bytes) }
   })
+  if (source.priority === 'high' || (foreground && !priority && kind === 'image')) flight.source.priority = 'high'
   let result
   try {
     result = await flight.join(signal)

@@ -16,6 +16,7 @@ export function groupEnvironments<T extends EnvironmentLocation>(entries: readon
 }
 
 export interface EnvironmentLocation {
+  mediaScope?: string
   updateStatus?: string
   id: string
   environmentVersion?: string

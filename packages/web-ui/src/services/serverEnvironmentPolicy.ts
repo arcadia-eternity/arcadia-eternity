@@ -13,7 +13,9 @@ export function allowsPeerExecution(environment: Pick<ServerEnvironmentDescripto
   return !!environment.peerRevision
 }
 
-export function roomEnvironmentLabel(environment: ServerEnvironmentDescriptor): string {
+export function roomEnvironmentLabel(
+  environment: Pick<ServerEnvironmentDescriptor, 'environmentName' | 'packages'>,
+): string {
   return (
     environment.environmentName ||
     environment.packages.map(pack => `${pack.name} ${pack.version}`).join('、') ||

@@ -79,6 +79,7 @@ function choose(row: CatalogEntry, startEdit = false) {
 const activeLocation = computed(() => chosen.value?.location ?? preferredLocation)
 const activeKey = computed(() => chosen.value?.key ?? '')
 const selected = computed(() => activeLocation.value + '/' + activeKey.value)
+const mediaScope = computed(() => entries.value.find(row => row.key === selected.value)?.mediaScope)
 const relatedServerEnvironment = computed(() => {
   if (activeLocation.value === 'server' || editorOpen()) return undefined
   const active = entries.value.find(row => row.key === selected.value)
@@ -142,8 +143,9 @@ function selection(location: Location) {
       </div>
       <EnvironmentMediaCache
         v-if="chosen"
-        :key="JSON.stringify([selected, chosen.environmentVersion])"
+        :key="JSON.stringify([selected, chosen.environmentVersion, mediaScope])"
         :selection="chosen"
+        :media-scope="mediaScope"
       />
       <MediaCacheTransfer />
     </header>

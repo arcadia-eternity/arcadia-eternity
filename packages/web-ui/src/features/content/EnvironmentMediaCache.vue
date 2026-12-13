@@ -10,6 +10,7 @@ import { usePrivateRoomStore } from '@/stores/privateRoom'
 import { useBattleClientStore } from '@/stores/battleClient'
 
 const props = defineProps<{
+  mediaScope?: string
   selection: { id: string; environmentVersion?: string; location: 'web' | 'local' | 'server' | 'room'; key: string }
 }>()
 const busy = ref(false)
@@ -87,7 +88,7 @@ watch(
       controller.abort()
       stop()
     })
-    selectedScope.value = undefined
+    selectedScope.value = props.mediaScope
     usage.value = undefined
     usageUnavailable.value = false
     void refreshUsage(controller.signal)

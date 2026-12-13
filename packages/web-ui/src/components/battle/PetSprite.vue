@@ -58,6 +58,10 @@ watch(
     () => animationKey(props.skin ?? {}),
     () => props.skin?.portrait,
     () => props.skin?.battle?.fallback,
+    () => props.presentation.portrait,
+    () => props.presentation.icon,
+    () => props.presentation.battle?.source,
+    () => props.presentation.battle?.fallback,
   ],
   () => {
     failedMovie.value = false
@@ -89,6 +93,7 @@ const fallbackUrl = computed(() => {
     base.battle?.renderer === 'image' ? base.battle.source : undefined,
     base.battle?.fallback,
     base.portrait,
+    base.icon,
   )
 })
 const pose = computed(() => {
@@ -324,21 +329,18 @@ onUnmounted(() => {
   settleMovie?.()
 })
 // A declared fallback image makes the sprite ready; its SWF replaces it once loaded and recovery is allowed.
-const handleImageLoad = () => {
+const handleImageLoad = (event: Event) => {
+  if ((event.currentTarget as HTMLImageElement).getAttribute('src') !== portraitUrl.value) return
   portraitLoaded.value = true
   if (props.imageOnly || imageUrl.value || fallbackUrl.value || fallbackActive.value || usesPlaceholder.value)
     resolveReady?.()
 }
-const handleImageError = () => {
+const handleImageError = (event?: Event) => {
+  if (event && (event.currentTarget as HTMLImageElement).getAttribute('src') !== portraitUrl.value) return
   const failed = portrait.value
-  if (
-    failed !== unknownPet &&
-    (failed === props.skin?.battle?.source ||
-      failed === props.skin?.battle?.fallback ||
-      failed === props.skin?.portrait)
-  ) {
+  if (failed !== unknownPet) {
     failedImages.value.add(failed)
-    if (portrait.value !== failed || movieUrl.value) return
+    if (portrait.value !== failed) return
   }
   imageFailed.value = true
   if (props.imageOnly || !movieUrl.value || fallbackActive.value) rejectReady?.(new Error('精灵图片加载失败'))

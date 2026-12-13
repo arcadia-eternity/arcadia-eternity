@@ -17,6 +17,14 @@ export type Release = {
 }
 export type Installed = { release: Release; archive: Uint8Array<ArrayBuffer> }
 
+let activeAssets: ReadonlyMap<string, Uint8Array> | undefined
+export function setActiveAssets(assets: ReadonlyMap<string, Uint8Array>) {
+  activeAssets = assets
+}
+export function installedAsset(hash: string) {
+  return activeAssets?.get(hash)
+}
+
 async function database() {
   return new Promise<IDBDatabase>((resolve, reject) => {
     const open = indexedDB.open('arcadia.official-content', 1)
@@ -78,7 +86,8 @@ export async function saveArchive(
       request.onsuccess = () => {
         result = request.result
         if (JSON.stringify(result?.release) === JSON.stringify(expected)) {
-          if (result) store.put(result, [key, result.release.version])
+          if (result && result.release.sha256 !== installation.release.sha256)
+            store.put(result, [key, result.release.version])
           for (const [hash, bytes] of assets) store.put(bytes, [key, 'asset', hash])
           store.put(installation, key)
           result = installation

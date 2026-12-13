@@ -1,5 +1,6 @@
 import {
   environmentPaths,
+  environmentSummaryMediaType,
   PROTOCOL_VERSION,
   type ServerEnvironmentCatalog,
   type ServerEnvironmentResources,
@@ -20,6 +21,7 @@ import { Server } from 'socket.io'
 import { SessionRegistry, SessionError, readProfile, type AccountProvider } from './session'
 import { RoomRegistry, RoomError, object, type RoomOptions } from './rooms'
 import { ServerEnvironmentRegistry, EnvironmentError } from './environments'
+import { environmentResponses } from './environmentResponses'
 import { DevelopmentWorkspace, DevelopmentError } from './dev-workspace'
 import { AccountDirectoryError, type AccountDirectory, type VerifiedIdentity } from './accounts/directory'
 import { ProviderError, type AuthIntent, type EmailCodeVerifier, type GithubAppVerifier } from './providers'
@@ -205,6 +207,13 @@ export function createSingleProcessApp(options: SingleProcessAppOptions = {}): S
   const io = new Server(httpServer, {
     cors: corsOptions,
     maxHttpBufferSize: 128 * 1024,
+    perMessageDeflate: {
+      threshold: 16 * 1024,
+      serverNoContextTakeover: true,
+      clientNoContextTakeover: true,
+      concurrencyLimit: 4,
+      zlibDeflateOptions: { level: 3 },
+    },
     pingInterval: 10_000,
     pingTimeout: 20_000,
     allowRequest: (req, callback) => callback(null, acceptsOrigin(req)),
@@ -311,41 +320,61 @@ export function createSingleProcessApp(options: SingleProcessAppOptions = {}): S
       ...sessions.getServerInfo(),
       ...(browserLoginOrigin && { browserLoginOrigin }),
       ...(options.accounts ? { accountProviders: ['email', 'github'] as const } : {}),
-      runtime: environments.descriptor().runtime,
+      runtime: environments.defaultRuntime(),
     })
   })
-  app.get(environmentPaths.catalog, async (_req, res) => {
+  const sendDocument = environmentResponses(environments)
+  app.get(environmentPaths.catalog, async (req, res) => {
     await environments.ready()
-    res.json({
-      protocolVersion: PROTOCOL_VERSION,
-      environments: environments.list(),
-    } satisfies ServerEnvironmentCatalog)
+    res.vary('Accept')
+    if (req.get('Accept') === environmentSummaryMediaType) {
+      await sendDocument(
+        req,
+        res,
+        'summary',
+        () => JSON.stringify({ protocolVersion: PROTOCOL_VERSION, environments: environments.summaries() }),
+        true,
+      )
+      return
+    }
+    await sendDocument(req, res, 'catalog', () =>
+      JSON.stringify({
+        protocolVersion: PROTOCOL_VERSION,
+        environments: environments.list(),
+      } satisfies ServerEnvironmentCatalog),
+    )
   })
-  app.get(environmentPaths.versions, async (_req, res) => {
+  app.get(environmentPaths.versions, async (req, res) => {
     await environments.ready()
-    res.json(environments.listVersions())
+    await sendDocument(req, res, 'versions', () => JSON.stringify(environments.listVersions()))
   })
-  app.get(environmentPaths.descriptor(':id'), (req, res) => {
-    const descriptor = environments.descriptor(req.params.id)
-    res.setHeader('Cache-Control', 'no-store')
-    res.json(descriptor)
+  app.get(environmentPaths.descriptor(':id'), async (req, res) => {
+    await sendDocument(req, res, `descriptor/${req.params.id}`, () =>
+      JSON.stringify(environments.descriptor(req.params.id)),
+    )
   })
   app.get(environmentPaths.peerMaterials(':id'), (req, res) => {
     res.setHeader('Cache-Control', 'no-store')
     res.json(environments.peerMaterials(req.params.id))
   })
-  app.get(environmentPaths.content(':id'), (req, res) => {
-    const content = environments.contentJson(req.params.id)
-    res.setHeader('Cache-Control', 'no-store')
-    res.type('application/json').send(content)
+  app.get(environmentPaths.content(':id'), async (req, res) => {
+    await sendDocument(req, res, `content/${req.params.id}`, () => environments.contentJson(req.params.id), true)
   })
-  app.get(environmentPaths.resources(':id'), (req, res) => {
-    res.setHeader('Cache-Control', 'no-store')
-    const descriptor = environments.descriptor(req.params.id)
-    res.json({
-      files: descriptor.resources,
-      remote: descriptor.remoteResources ?? [],
-    } satisfies ServerEnvironmentResources)
+  app.get(environmentPaths.resources(':id'), async (req, res) => {
+    res.vary('Accept')
+    await sendDocument(
+      req,
+      res,
+      `resources/${req.params.id}`,
+      () => {
+        const descriptor = environments.descriptor(req.params.id)
+        return JSON.stringify({
+          files: descriptor.resources,
+          remote: descriptor.remoteResources ?? [],
+        } satisfies ServerEnvironmentResources)
+      },
+      req.get('Accept') === environmentSummaryMediaType,
+    )
   })
   app.get(environmentPaths.asset(':id', ':hash'), (req, res, next) => {
     const asset = environments.asset(req.params.id, req.params.hash)

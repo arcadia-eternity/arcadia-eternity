@@ -178,15 +178,21 @@
               '878d548199cddef07035.wasm',
               '172de42e6619eac8f371.wasm',
             ]
+            const selected =
+              runtime && Object.keys(runtime).length === 3
+                ? [names[0], ...(runtime[names[1]] ? [names[1], names[4]] : [names[2], names[3]])]
+                : names
             if (
               !runtime ||
-              Object.keys(runtime).length !== 5 ||
-              !names.every(n => runtime[n] instanceof ArrayBuffer && runtime[n].byteLength < 33554432)
+              Object.keys(runtime).length !== selected.length ||
+              !selected.every(
+                n => runtime[n] instanceof ArrayBuffer && runtime[n].byteLength > 0 && runtime[n].byteLength < 33554432,
+              )
             )
               throw Error('Invalid bundled runtime')
             if (!window.RufflePlayer?.newest) {
               const urls = {}
-              for (const name of names.slice(1))
+              for (const name of selected.slice(1))
                 urls[name] = blob(runtime[name], name.endsWith('.wasm') ? 'application/wasm' : 'text/javascript')
               let js = new TextDecoder().decode(runtime['ruffle.js'])
               for (const name of names.slice(3)) js = js.replace('a.p+"' + name + '"', JSON.stringify(urls[name]))

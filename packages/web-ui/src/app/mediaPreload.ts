@@ -7,6 +7,7 @@ import { preloadSwfPlayer } from '@/services/swf/assets'
 import { installedSkins } from '@/services/skins'
 import { useGameSettingStore } from '@/stores/gameSetting'
 import { usePetStorageStore } from '@/stores/petStorage'
+import { isStaticMode } from '@/utils/env'
 
 export function preferredMediaTeam(storage: ReturnType<typeof usePetStorageStore>) {
   const team =
@@ -32,13 +33,42 @@ export function installMediaPreload(app: App, pinia: Pinia) {
   })
   const stopEnvironment = watch(
     [environment, installedSkins],
-    () => {
-      sweep.update(activeMediaCatalog(), preferredMediaTeam(storage), settings)
+    ([active], _, cleanup) => {
+      sweep.stop()
+      if (!active) return
+      const start = () => sweep.update(activeMediaCatalog(), preferredMediaTeam(storage), settings)
+      if (isStaticMode || (active.resources.length <= 32 && !installedSkins.value.length)) {
+        start()
+        return
+      }
+      const connection = (
+        navigator as Navigator & { connection?: EventTarget & { saveData?: boolean; effectiveType?: string } }
+      ).connection
+      let timer: ReturnType<typeof setTimeout>
+      const schedule = () => {
+        clearTimeout(timer)
+        sweep.stop()
+        if (connection?.saveData || connection?.effectiveType?.includes('2g')) return
+        if (!document.hidden && navigator.onLine !== false) timer = setTimeout(start, 12_000)
+      }
+      document.addEventListener('visibilitychange', schedule)
+      connection?.addEventListener?.('change', schedule)
+      window.addEventListener('online', schedule)
+      window.addEventListener('offline', schedule)
+      schedule()
+      cleanup(() => {
+        clearTimeout(timer)
+        document.removeEventListener('visibilitychange', schedule)
+        connection?.removeEventListener?.('change', schedule)
+        window.removeEventListener('online', schedule)
+        window.removeEventListener('offline', schedule)
+      })
     },
     { immediate: true },
   )
   const stopPlayer = watch(
     () => {
+      if (!isStaticMode) return
       const catalog = activeMediaCatalog()
       if (!catalog || settings.battleRenderer === 'image') return
       const renderers = new Set(catalog.species.map(row => row.presentation?.battle?.renderer))

@@ -484,10 +484,7 @@ watchEffect(() => {
       const skills = pet.skills?.filter(skill => !skill.isUnknown) ?? []
       return {
         species: pet.speciesID,
-        deferSprite:
-          isLocalBattle.value &&
-          pet.id !== currentPlayer.value?.activePet &&
-          pet.id !== opponentPlayer.value?.activePet,
+        deferSprite: pet.id !== currentPlayer.value?.activePet && pet.id !== opponentPlayer.value?.activePet,
         originalSpecies: pet.originalSpeciesID,
         skinId: pet.skinId,
         elements: [pet.element, ...skills.map(skill => skill.element)],
@@ -999,7 +996,10 @@ async function loadReplayData() {
   store.initReplayMode(record.battle_messages, record.final_state as BattleState, record.player_a_id)
 }
 
-async function checkPetSpritesReady(): Promise<void> {
+const starterGraceMs = 900
+const revealGraceMs = 300
+const preparedStarters = new WeakSet<Promise<void>>()
+async function checkPetSpritesReady(revealedOnly = false): Promise<void> {
   await nextTick()
   const sides = [
     { player: currentPlayer.value, sprite: leftPetRef.value },
@@ -1010,7 +1010,12 @@ async function checkPetSpritesReady(): Promise<void> {
     // Hidden opponents are revealed after the player-ready handshake.
     if (activePet && !activePet.isUnknown && !sprite) throw new Error('首发精灵资源尚未初始化')
   }
-  await Promise.all(sides.filter(side => side.sprite).map(side => side.sprite!.ready))
+  const starters = sides.flatMap(({ sprite }) => {
+    if (!sprite || (revealedOnly && preparedStarters.has(sprite.ready))) return []
+    preparedStarters.add(sprite.ready)
+    return [sprite.ready]
+  })
+  await waitForMediaGroup(starters)
 }
 
 // An optional asset can fail while other assets in the group are still loading.
@@ -1020,24 +1025,17 @@ async function waitForMediaGroup(loads: Promise<unknown>[]) {
   if (failure) throw failure.reason
 }
 
-let awaitedTeamBatch: Promise<number> | undefined
 async function waitForTeamMedia() {
   await nextTick()
-  if (battleMedia.ready === awaitedTeamBatch) return
-  let batch: Promise<number> | undefined
-  do {
-    batch = battleMedia.ready
-    awaitedTeamBatch = batch
-    const failed = await batch
-    if (batch === battleMedia.ready && failed) throw new Error('部分队伍资源不可用')
-  } while (batch !== battleMedia.ready)
+  const batch = battleMedia.ready
+  const failed = await batch
+  if (batch === battleMedia.ready && failed) throw new Error('部分队伍资源不可用')
 }
 
 const initializeBattleResources = async () => {
   loadingFinished.value = false
   // A direct battle-page load shares these downloads with application startup.
   const startupTimeoutMs = 60_000
-  awaitedTeamBatch = undefined
   resourceAttempt.value++
   await preparation.prepare([
     {
@@ -1093,34 +1091,37 @@ const initializeBattleResources = async () => {
       id: 'media',
       label: '对战媒体',
       required: false,
-      timeoutMs: startupTimeoutMs,
+      timeoutMs: starterGraceMs,
       run: async () => {
         await nextTick()
+        void prepareVictorySound().catch(() => {})
         await waitForMediaGroup([
           prepareFeedbackArtwork(),
           koBannerRef.value?.decode() ?? Promise.resolve(),
           climaxEffectRef.value?.whenReady() ?? Promise.resolve(),
           waitForTeamMedia(),
         ])
-        // Music starts when it arrives; the KO sound is first needed at the end of the battle.
-        void prepareVictorySound().catch(() => {})
       },
     },
     {
       id: 'background',
       label: '战斗场景',
       required: false,
+      timeoutMs: starterGraceMs,
       run: async () => {
+        const attempt = resourceAttempt.value
         await backgroundReady.value
-        if (!background.value) throw new Error('没有可用的战斗场景')
+        const source = background.value
+        if (!source) throw new Error('没有可用的战斗场景')
         await new Promise<void>((resolve, reject) => {
           const image = new Image()
           image.onload = () => {
-            updateBackgroundAspectRatio(image.naturalWidth, image.naturalHeight)
+            if (!battleDisposed && attempt === resourceAttempt.value && background.value === source)
+              updateBackgroundAspectRatio(image.naturalWidth, image.naturalHeight)
             resolve()
           }
           image.onerror = () => reject(new Error('场景图片不可用'))
-          image.src = background.value!
+          image.src = source
         })
       },
     },
@@ -1128,7 +1129,7 @@ const initializeBattleResources = async () => {
       id: 'pets',
       label: '首发精灵',
       required: false,
-      timeoutMs: startupTimeoutMs,
+      timeoutMs: starterGraceMs,
       run: checkPetSpritesReady,
     },
   ])
@@ -1175,7 +1176,7 @@ async function enterBattle() {
     }
     if (battleDisposed) return
     // A revealed starter may still be loading; enter with whatever has arrived.
-    await withDeadline(waitForMediaGroup([checkPetSpritesReady(), waitForTeamMedia()]), 60_000).catch(() => {})
+    await withDeadline(checkPetSpritesReady(true), revealGraceMs).catch(() => {})
     if (battleDisposed) return
     initialEntranceRunning = true
     petsShown.value = true
@@ -1383,7 +1384,7 @@ async function animatePetTransition(
   return Promise.resolve()
 }
 
-const switchMovieWaitMs = 3000
+const switchMovieWaitMs = 350
 const presentTimeoutMs = 5000
 // Covers the message hop to the player and its next 24 fps frame.
 const presentRevealDelayMs = 150
@@ -1469,9 +1470,7 @@ async function switchPetAnimate(toPetId: petId, side: 'left' | 'right', petSwitc
     gsapSet(newPetSprite.$el, { x: offScreenX, opacity: 0 })
     // The static image is enough to enter. A movie that finishes shortly enters animated;
     // a cold download continues in the background and replaces the image between tasks.
-    await waitForAnimationOperation(newPetSprite.ready, execution.signal).catch(() => {})
-    assertExecution(execution)
-    await waitForAnimationOperation(newPetSprite.movieReady, execution.signal, switchMovieWaitMs).catch(() => {})
+    await waitForAnimationOperation(newPetSprite.ready, execution.signal, switchMovieWaitMs).catch(() => {})
     assertExecution(execution)
     newPetSprite.activateLoadedSwf()
     await nextTick()
@@ -2056,8 +2055,6 @@ async function initialPetEntryAnimation() {
   ] as const
   const sprites = sides.map(([side]) => petSprites.value[side]).filter(sprite => sprite?.$el)
   for (const sprite of sprites) gsapSet(sprite.$el, { opacity: 0 })
-  // As on a switch, a movie that finishes shortly lets the starter play its own entrance.
-  await Promise.all(sprites.map(sprite => withDeadline(sprite.movieReady, switchMovieWaitMs).catch(() => {})))
   if (battleDisposed) return
   for (const sprite of sprites) sprite.activateLoadedSwf()
   await nextTick()
