@@ -1,4 +1,4 @@
-import { ActionState } from 'seer2-pet-animator'
+import { ActionState } from 'seer2-pet-animator/core'
 import { Category } from '@arcadia-eternity/const'
 import type { AnimationStateMachine } from './animationStateMachine'
 

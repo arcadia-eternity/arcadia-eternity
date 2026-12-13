@@ -87,8 +87,9 @@ export async function prepareLocalBattle(
   page: Page,
   portraitDelayMs = 0,
   rules?: import('@arcadia-eternity/protocol').EnvironmentRules,
+  renderer: 'image' | 'swf' = 'image',
 ) {
-  await page.addInitScript(() => localStorage.setItem('gameSetting.battleRenderer', '"image"'))
+  await page.addInitScript(value => localStorage.setItem('gameSetting.battleRenderer', JSON.stringify(value)), renderer)
   await patchOfficialContent(
     page,
     (presentation, skins) => {

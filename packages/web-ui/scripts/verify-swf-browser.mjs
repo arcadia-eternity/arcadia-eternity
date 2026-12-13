@@ -32,7 +32,7 @@ try {
     route.fulfill({
       contentType: 'text/html',
       headers: { 'content-security-policy': "frame-src 'none'" },
-      body: '<div style="width:1000px;height:600px" id="mount"></div>',
+      body: '<script type="module" src="/@vite/env"></script><div style="width:1000px;height:600px" id="mount"></div>',
     }),
   )
   await page.goto(`${base}/swf-compat-harness`)
@@ -45,9 +45,8 @@ try {
       const movieResponse = await fetch(source, { cache: 'no-store', credentials: 'omit', redirect: 'error' })
       if (!movieResponse.ok) throw Error(`Original movie HTTP ${movieResponse.status}`)
       const movie = await movieResponse.arrayBuffer()
-      const container = await fetch('/node_modules/seer2-pet-animator/dist/assets/37f0cd22be23b7c7.swf', {
-        cache: 'no-store',
-      }).then(response => response.arrayBuffer())
+      const { readSwfContainer } = await import('/src/services/swf/assets.ts')
+      const container = await readSwfContainer(new AbortController().signal)
       window.compatEvents = []
       const player = createSwfPlayer(document.getElementById('mount'), event => window.compatEvents.push(event))
       window.compatPlayer = player

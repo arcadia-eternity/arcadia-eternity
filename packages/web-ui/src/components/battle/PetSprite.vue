@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import unknownPet from '@/assets/images/unknown-pet.svg'
-import { ActionState } from 'seer2-pet-animator'
+import { ActionState } from 'seer2-pet-animator/core'
 import { computed, onUnmounted, ref, useTemplateRef, watch } from 'vue'
 import { useMediaImage } from '@/composition/useMediaImage'
 import { createAnimationPlayer, type AnimationPlayer } from '@/services/animation/player'

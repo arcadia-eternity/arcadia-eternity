@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { Subject } from 'rxjs'
+import { ActionState } from 'seer2-pet-animator/core'
 import { BattleMessageType } from '@arcadia-eternity/const'
 import { AnimationController } from '../animationController'
 import { AnimationState, AnimationStateMachine } from '../animationStateMachine'
@@ -244,7 +245,7 @@ describe('recovery race regressions', () => {
   it('a cancelled renderer poll cannot finish the next wait', async () => {
     vi.useFakeTimers()
     const manager = new AnimationTimeoutManager()
-    const old = deferred<import('seer2-pet-animator').ActionState>()
+    const old = deferred<ActionState>()
     const config = {
       baseTimeout: 0,
       extendedTimeout: 100,
@@ -260,7 +261,7 @@ describe('recovery race regressions', () => {
       config,
     )
     expect(await first).toBe('cancelled')
-    old.resolve('待机' as import('seer2-pet-animator').ActionState)
+    old.resolve(ActionState.IDLE)
     await vi.advanceTimersByTimeAsync(200)
     expect(await second).toBe('timeout')
     expect(vi.getTimerCount()).toBe(0)

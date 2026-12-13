@@ -1,7 +1,7 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { AnimationTimeoutManager, type TimeoutConfig, type PetSpriteRef } from '../animationTimeout'
 import { AnimationStateMachine } from '../animationStateMachine'
-import { ActionState } from 'seer2-pet-animator'
+import { ActionState } from 'seer2-pet-animator/core'
 import { Category } from '@arcadia-eternity/const'
 
 function createMockSource(state: ActionState | undefined | null = ActionState.IDLE): PetSpriteRef {

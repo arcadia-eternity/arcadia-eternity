@@ -2,49 +2,40 @@ import { expect, test, type Page } from 'playwright/test'
 import { prepareLocalBattle } from './helpers/local-battle-fixture'
 
 // Control the renderer callback while keeping the real battle page and preparation flow.
-async function installControlledResources(page: Page) {
-  await page.route(/seer2-pet-animator/, route =>
+async function enterLoadingBattle(page: Page) {
+  await prepareLocalBattle(page, 0, undefined, 'swf')
+  await page.route(/\/src\/services\/animation\/player\.ts(?:\?|$)/, route =>
     route.fulfill({
       contentType: 'application/javascript',
       body: `
-      export const ActionState = { IDLE: '待机', PRESENT: '个性出场', ATK_PHY: '物理攻击' };
-      class ControlledRenderer extends HTMLElement {
-        updateComplete = Promise.resolve(true);
-        callbacks = new Promise(resolve => this.addEventListener('test-ready', resolve, { once: true }));
-        async getAvailableStates() { await this.callbacks; return [ActionState.IDLE]; }
-        async setState() {}
-        async getState() { return ActionState.IDLE; }
+      export function createAnimationPlayer({ layer }) {
+        return {
+          load() {
+            layer.dataset.testid = 'controlled-player'
+            return new Promise(resolve => layer.addEventListener('test-ready', () => resolve(['待机']), { once: true }))
+          },
+          configure() {},
+          async setState() {},
+          getState: () => '待机',
+          supportsClip: () => false,
+          dispose() {},
+        }
       }
-      customElements.define('pet-render', ControlledRenderer);
     `,
     }),
   )
-  await page.route(/seer2-resource\.yuuinih\.com\/png\//, route =>
-    route.fulfill({
-      contentType: 'image/png',
-      body: Buffer.from(
-        'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAusB9Wl6G9sAAAAASUVORK5CYII=',
-        'base64',
-      ),
-    }),
-  )
-}
-
-async function enterLoadingBattle(page: Page) {
-  await installControlledResources(page)
   await page.goto('/local-battle')
   const start = page.getByRole('button', { name: '开始本地对战' })
   await expect(start).toBeEnabled({ timeout: 30000 })
   await page.clock.install()
   await start.click()
   await page.waitForURL(/\/battle\?dev=true/)
-  await expect(page.locator('pet-render')).toHaveCount(1)
-  await expect(page.getByTestId('battle-loading-overlay').locator('li[data-state="loading"]')).toHaveText('首发精灵')
+  await expect(page.getByTestId('controlled-player').first()).toBeAttached()
 }
 
 async function completeCallbacks(page: Page, index: number) {
   await page
-    .locator('pet-render')
+    .getByTestId('controlled-player')
     .nth(index)
     .evaluate(renderer => renderer.dispatchEvent(new Event('test-ready')))
 }
@@ -107,12 +98,24 @@ test('the loading indicator fits the battle viewport throughout its rotation', a
 
 test('waits for both renderer callbacks even beyond the former fallback deadline', async ({ page }) => {
   test.setTimeout(60000)
+  await page.addInitScript(() => {
+    document.addEventListener(
+      'load',
+      event => {
+        if (event.target instanceof HTMLImageElement && event.target.closest('[data-testid="pet-static-fallback"]'))
+          event.stopImmediatePropagation()
+      },
+      true,
+    )
+  })
   await enterLoadingBattle(page)
+  await expect(page.getByTestId('battle-loading-overlay').locator('li[data-state="loading"]')).toHaveText('首发精灵')
+  await expect(page.getByTestId('controlled-player')).toHaveCount(2)
   await page.clock.runFor(8000)
   await expect(page.getByTestId('battle-loading-overlay')).toBeVisible()
   await expect(page.getByRole('button', { name: '战斗', exact: true })).toHaveCount(0)
   await completeCallbacks(page, 0)
-  await expect(page.locator('pet-render')).toHaveCount(2)
+  await expect(page.getByTestId('pet-static-fallback')).toHaveCount(1)
   await expect(page.getByTestId('battle-loading-overlay')).toBeVisible()
   await expect(page.getByRole('button', { name: '战斗', exact: true })).toHaveCount(0)
   await completeCallbacks(page, 1)
@@ -125,7 +128,7 @@ test('degrades a timed-out sprite and restores it without restarting the battle 
   test.setTimeout(60000)
   await enterLoadingBattle(page)
   await page.clock.runFor(13000)
-  await expect(page.locator('pet-render')).toHaveCount(2)
+  await expect(page.getByTestId('controlled-player')).toHaveCount(2)
   await completeCallbacks(page, 1)
   await page.clock.runFor(1500)
   await expect(page.getByTestId('battle-loading-overlay')).toHaveCount(0)
@@ -181,9 +184,7 @@ test('disconnect during an image attack releases the old task and keeps the real
   page,
 }) => {
   test.setTimeout(60000)
-  await installControlledResources(page)
-  await page.unroute(/seer2-pet-animator/)
-  await page.addInitScript(() => localStorage.setItem('gameSetting.battleRenderer', '"image"'))
+  await prepareLocalBattle(page)
   await page.goto('/local-battle')
   await page.getByRole('button', { name: '开始本地对战' }).click()
   await page.waitForURL(/\/battle\?dev=true/)

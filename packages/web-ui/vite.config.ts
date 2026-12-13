@@ -103,16 +103,12 @@ export default defineConfig(async ({ mode }): Promise<UserConfig> => {
         '@seer-pet-anim/swf-bundle/parse',
         '@seer-pet-anim/swf-renderer',
       ],
-      exclude: ['seer2-pet-animator', 'wasm-webp'],
+      exclude: ['seer2-pet-animator/core', 'wasm-webp'],
     },
     build: {
       assetsInlineLimit: (filePath, content) => {
         // 对于SWF文件，永远不内联
         if (filePath.endsWith('.swf')) {
-          return false
-        }
-        // 对于来自seer2-pet-animator的资源，不内联
-        if (filePath.includes('seer2-pet-animator')) {
           return false
         }
         // 其他文件使用默认的4KB阈值
@@ -160,13 +156,7 @@ export default defineConfig(async ({ mode }): Promise<UserConfig> => {
           )
         },
       },
-      vue({
-        template: {
-          compilerOptions: {
-            isCustomElement: tag => ['pet-render'].includes(tag),
-          },
-        },
-      }),
+      vue(),
       vueDevTools(),
       tailwindcss(),
       AutoImport({
