@@ -397,6 +397,12 @@ async function checkedPreparation(
   }
 }
 
+async function linuxBootId(): Promise<string | undefined> {
+  if (process.platform !== 'linux') return undefined
+  const id = (await readFile('/proc/sys/kernel/random/boot_id', 'utf8').catch(() => '')).trim()
+  return uuid.test(id) ? id : undefined
+}
+
 function activeProcess(pid: number): boolean {
   if (!Number.isSafeInteger(pid) || pid < 1) return true
   try {
@@ -469,12 +475,15 @@ class ContentWorkspaceImplementation implements OwnedContentWorkspace {
     const workspace = new ContentWorkspaceImplementation(root, options)
     await withSourceLock(root, 'workspace-owner', async () => {
       const file = join(root, 'workspace-owner.json')
-      const owner = await readJson<{ pid: number }>(file).catch(error => {
+      const owner = await readJson<{ pid: number; systemBootId?: string }>(file).catch(error => {
         if (errorCode(error) !== 'ENOENT') throw error
         return undefined
       })
-      if (owner && activeProcess(owner.pid)) throw contentError('WORKSPACE_BUSY')
-      await writeFileAtomic(file, json({ pid: process.pid, bootId: workspace.bootId }))
+      const systemBootId = await linuxBootId()
+      const previousBoot =
+        systemBootId && owner?.systemBootId && uuid.test(owner.systemBootId) && owner.systemBootId !== systemBootId
+      if (owner && !previousBoot && activeProcess(owner.pid)) throw contentError('WORKSPACE_BUSY')
+      await writeFileAtomic(file, json({ pid: process.pid, bootId: workspace.bootId, systemBootId }))
     })
     try {
       for (const name of ['environments', 'staging', 'imports']) await regularDirectory(join(root, name))
