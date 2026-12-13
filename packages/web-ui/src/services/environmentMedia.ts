@@ -1,6 +1,7 @@
 import { equippedSkin, showSkins, skinsForCatalog } from './skins'
 import { resolvePackageMedia } from './mediaRegistry'
 import { officialAssetUrl } from '@/utils/officialAssetUrl'
+import { contentLanguage, environmentLocaleText } from '@/i18n/serverContent'
 import {
   battleMediaKinds,
   presentationResources,
@@ -13,6 +14,7 @@ import {
   battleUiUrl,
   mediaEnvironment,
   canPersistMedia,
+  warmLocalMedia,
   warmMedia,
   ensureMediaCached,
   type MediaCatalog,
@@ -62,6 +64,11 @@ export function allEnvironmentAssets(content: MediaCatalog, environment: MediaEn
   return [...presentations, ...declared, ...skins]
 }
 
+function mediaOrigin(url: string, environment: MediaEnvironment) {
+  const source = resolvePackageMedia(url, environment).url
+  if (/^https?:\/\//i.test(source) && URL.canParse(source)) return new URL(source).origin
+}
+
 export async function preloadMedia(
   assets: Asset[],
   environment: MediaEnvironment,
@@ -72,6 +79,8 @@ export async function preloadMedia(
     background = false,
     teamUrls,
     failedUrls,
+    pausedOrigins,
+    waitForIdle,
     priority = save || background ? 'background' : 'critical',
   }: {
     save?: (completed: number, total: number, failed: number) => void
@@ -79,6 +88,8 @@ export async function preloadMedia(
     background?: boolean
     teamUrls?: ReadonlySet<string>
     failedUrls?: Set<string>
+    pausedOrigins?: Set<string>
+    waitForIdle?: () => Promise<void>
     priority?: MediaPriority
   } = {},
 ) {
@@ -101,7 +112,17 @@ export async function preloadMedia(
   const items = [...unique.values()]
   save?.(0, items.length, 0)
   if (!items.length || signal.aborted) return 0
-  const batch = startMediaPreload(label, items.length, signal, save, index => failedUrls?.add(items[index]!.url))
+  const failures = new Map<string, number>()
+  const batch = startMediaPreload(label, items.length, signal, save, index => {
+    const url = items[index]!.url
+    failedUrls?.add(url)
+    const host = pausedOrigins && mediaOrigin(url, environment)
+    if (host) {
+      const count = (failures.get(host) ?? 0) + 1
+      failures.set(host, count)
+      if (count >= 6) pausedOrigins.add(host)
+    }
+  })
   const endPriority = beginMediaPriority(priority)
   const waiting = background ? new Map(items.map((item, index) => [item.url, index])) : undefined
   const promoted = new Set<Promise<void>>()
@@ -119,6 +140,13 @@ export async function preloadMedia(
         requireSave: !!save,
         priority: urgent ? requested : priority,
       }
+      if (background && !urgent && pausedOrigins) {
+        const host = mediaOrigin(url, environment)
+        return ensureMediaCached(url, options, teamUrls?.has(url)).then(result => {
+          if (host && result !== 'cached') failures.delete(host)
+          return result
+        })
+      }
       if (save || (background && !urgent)) return ensureMediaCached(url, options, teamUrls?.has(url))
       return warmMedia(url, options)
     })
@@ -130,20 +158,28 @@ export async function preloadMedia(
     waiting!.delete(url)
     const task = processItem(index, true, requested)
     promoted.add(task)
-    void task.then(() => promoted.delete(task))
+    void task.then(
+      () => promoted.delete(task),
+      () => promoted.delete(task),
+    )
   }
   async function worker() {
     while (!signal.aborted && next < items.length) {
       // A higher-priority batch takes the network between items. Promoted items do not wait.
       await waitForMediaPriority(priority, signal)
+      if (waitForIdle) await waitForIdle()
       if (signal.aborted || next >= items.length) break
       const index = next++
-      if (!waiting || waiting.delete(items[index]!.url)) await processItem(index)
+      const url = items[index]!.url
+      if (waiting && !waiting.delete(url)) continue
+      if (pausedOrigins?.size && pausedOrigins.has(mediaOrigin(url, environment) ?? '')) batch.skip()
+      else await processItem(index)
     }
   }
   if (waiting) environment.promote = promote
   try {
-    await Promise.all(Array.from({ length: Math.min(items.length, 3) }, worker))
+    const workers = background && items.length > 32 ? 1 : priority === 'deferred' ? 2 : 3
+    await Promise.all(Array.from({ length: Math.min(items.length, workers) }, worker))
     await Promise.all(promoted)
   } finally {
     if (waiting && environment.promote === promote) delete environment.promote
@@ -169,8 +205,7 @@ type TeamMedia = {
   critical: Asset[]
   /** Music, pet SWF animations, cries and skill sounds. Sprites show their static image until the movie is ready. */
   deferred: Asset[]
-  /** Skill VFX are optional and are played only from memory. */
-  effects: Asset[]
+  optional: Asset[]
 }
 function teamMediaAssets(
   content: MediaCatalog,
@@ -182,7 +217,7 @@ function teamMediaAssets(
   const critical: Asset[] = []
   const movies: Asset[] = []
   const sounds: Asset[] = []
-  const effects: Asset[] = []
+  const optional: Asset[] = []
   const animated = settings.battleRenderer !== 'image'
   const add = (list: Asset[], url: unknown, kind: MediaKind, label: string) => {
     if (typeof url === 'string' && url) list.push({ url: officialAssetUrl(url), kind, label })
@@ -191,10 +226,12 @@ function teamMediaAssets(
   if (background) critical.push({ url: background, kind: 'image', label: '战斗背景' })
   const music = battleScene(env, 'music', settings.battleMusic)
   if (music) movies.push({ url: music, kind: 'audio', label: '战斗音乐' })
-  const elements = [...new Set(pets.flatMap(pet => pet.elements ?? []))].flatMap(element => {
-    const url = battleUiUrl('element:' + element, true, env)
-    return url ? [{ url, kind: 'image' as const, label: element }] : []
-  })
+  const elements = [...new Set(pets.filter(pet => !pet.deferSprite).flatMap(pet => pet.elements ?? []))].flatMap(
+    element => {
+      const url = battleUiUrl('element:' + element, true, env)
+      return url ? [{ url, kind: 'image' as const, label: element }] : []
+    },
+  )
   critical.push(...elements)
   const bySpecies = new Map(content.species.map(row => [row.id as string, row]))
   for (const pet of pets) {
@@ -211,7 +248,7 @@ function teamMediaAssets(
       const primary = presentation === row?.presentation
       const name = primary ? row?.name || pet.species : skin?.name || pet.species
       const images = primary && !pet.deferSprite ? critical : movies
-      add(primary ? critical : movies, presentation.icon, 'image', name + ' · 图标')
+      add(images, presentation.icon, 'image', name + ' · 图标')
       add(sounds, presentation.cry, 'audio', name + ' · 叫声')
       if (!primary) add(images, presentation.portrait, 'image', name + ' · 立绘')
       const model = presentation.battle
@@ -226,21 +263,54 @@ function teamMediaAssets(
       for (const id of primary ? (pet.skills ?? []) : Object.keys(presentation.skills ?? {})) {
         const slot = presentation.skills?.[id]
         add(sounds, slot?.sfx, 'audio', name + ' · 音效')
-        if (animated) add(effects, slot?.vfx, 'swf', name + ' · 特效')
+        if (animated) add(optional, slot?.vfx, 'swf', name + ' · 特效')
       }
     }
   }
   const skills = new Set(pets.flatMap(p => p.skills ?? []))
+  const referencedMarks = new Set<string>()
   for (const row of content.skills) {
-    if (!skills.has(row.id) || !row.presentation) continue
+    if (!skills.has(row.id)) continue
+    const description =
+      environmentLocaleText('skill', row.id, 'description', contentLanguage.value, content) ?? row.description
+    if (description) {
+      const references = new Set<string>()
+      for (const match of description.matchAll(/<mark>([^<>]+)<\/mark>/g)) {
+        references.add(match[1]!.trim())
+        if (references.size === 3) break
+      }
+      for (const id of references) referencedMarks.add(id)
+    }
+    if (!row.presentation) continue
     const name = row.name || row.id
     add(sounds, row.presentation.sfx, 'audio', `${name} · 音效`)
-    if (animated) add(effects, row.presentation.vfx, 'swf', `${name} · 特效`)
+    if (animated) add(optional, row.presentation.vfx, 'swf', `${name} · 特效`)
   }
   const marks = new Set([...globalMarks, ...pets.flatMap(p => [p.ability, p.emblem, ...(p.marks ?? [])])])
-  for (const row of content.marks)
-    if (marks.has(row.id)) add(critical, row.presentation?.icon, 'image', `${row.name || row.id} · 图标`)
-  return { critical, deferred: [...movies, ...sounds], effects }
+  for (const row of content.marks) {
+    if (!marks.has(row.id) && !referencedMarks.has(row.id)) continue
+    add(marks.has(row.id) ? critical : optional, row.presentation?.icon, 'image', `${row.name || row.id} · 图标`)
+  }
+  return { critical, deferred: [...movies, ...sounds], optional }
+}
+
+export async function warmLocalTeam(
+  content: MediaCatalog,
+  pets: readonly MediaPet[],
+  settings: PreloadSettings,
+  signal: AbortSignal,
+  nextIdle: () => Promise<void>,
+) {
+  const environment = mediaEnvironment(content)
+  const { critical, deferred, optional } = teamMediaAssets(content, environment, pets, settings)
+  const seen = new Set<string>()
+  for (const { url, kind } of [...critical, ...deferred, ...optional]) {
+    if (seen.has(url)) continue
+    if (seen.size) await nextIdle()
+    if (signal.aborted) break
+    seen.add(url)
+    await warmLocalMedia(url, { environment, kind, signal, priority: 'background' })
+  }
 }
 
 function preloadEnvironment(
@@ -249,17 +319,33 @@ function preloadEnvironment(
   signal: AbortSignal,
   label: string,
   teamUrls: ReadonlySet<string>,
+  waitForIdle?: () => Promise<void>,
 ) {
   let pending = assets
+  const pausedOrigins = new Set<string>()
   return withPreloadBackoff(signal, async () => {
     const failedUrls = new Set<string>()
-    const failed = await preloadMedia(pending, environment, signal, { label, background: true, teamUrls, failedUrls })
-    if (failed) pending = pending.filter(asset => failedUrls.has(asset.url))
-    return failed
+    await preloadMedia(pending, environment, signal, {
+      label,
+      background: true,
+      teamUrls,
+      failedUrls,
+      pausedOrigins,
+      waitForIdle,
+    })
+    pending = pending.filter(asset => {
+      if (!failedUrls.has(asset.url)) return false
+      return !pausedOrigins.has(mediaOrigin(asset.url, environment) ?? '')
+    })
+    return pending.length
   })
 }
 
-export function createMediaPreloader(label: string, scope: 'team' | 'environment' = 'team') {
+export function createMediaPreloader(
+  label: string,
+  scope: 'team' | 'environment' | 'preview' = 'team',
+  waitForIdle?: () => Promise<void>,
+) {
   let current:
     { environment: MediaEnvironment; key: string; controller: AbortController; done: Promise<number> } | undefined
   function stop() {
@@ -290,37 +376,52 @@ export function createMediaPreloader(label: string, scope: 'team' | 'environment
             showSkins.value,
             pets.map(pet => equippedSkin(pet.originalSpecies ?? pet.species, pet.skinId)?.version),
             globalMarks,
+            contentLanguage.value,
             settings.battleRenderer,
             settings.background,
             settings.battleMusic,
           ])
       if (current?.environment === environment && current.key === key) return false
 
-      const { critical, deferred, effects } = teamMediaAssets(content, environment, pets, settings, globalMarks)
+      const { critical, deferred, optional } = teamMediaAssets(content, environment, pets, settings, globalMarks)
       const previous = current
       const controller = new AbortController()
       const { signal } = controller
       let done: Promise<number>
       if (full) {
-        const team = [...critical, ...deferred, ...effects]
+        const team = [...critical, ...deferred, ...optional]
         done = preloadEnvironment(
           [...team, ...allEnvironmentAssets(content, environment)],
           environment,
           signal,
           label,
           new Set(team.map(asset => asset.url)),
+          waitForIdle,
         )
+      } else if (scope === 'preview') {
+        const visuals = [...critical, ...deferred.filter(asset => asset.kind !== 'audio')]
+        done = preloadMedia(visuals, environment, signal, { label, priority: 'deferred' })
       } else {
         // `ready` covers only what the battle page waits for. Deferred reads yield to it between items.
         done = preloadMedia(critical, environment, signal, { label })
         const later = deferred.length
           ? preloadMedia(deferred, environment, signal, { label: `${label} · 动画与音效`, priority: 'deferred' })
           : Promise.resolve(0)
-        if (effects.length)
-          void later.finally(() =>
-            preloadMedia(effects, environment, signal, { label: `${label} · 特效`, priority: 'deferred' }),
-          )
+        void later
+          .then(() => {
+            if (optional.length && !signal.aborted)
+              return preloadMedia(optional, environment, signal, {
+                label: `${label} · 特效与图标`,
+                priority: 'deferred',
+              })
+          })
+          .catch(error => {
+            if (!signal.aborted) console.warn('对战媒体预载失败', error)
+          })
       }
+      void done.catch(error => {
+        if (!signal.aborted) console.warn('资源预载失败', error)
+      })
       current = { environment, key, controller, done }
       // Join shared reads before releasing the previous selection's subscriptions.
       previous?.controller.abort()

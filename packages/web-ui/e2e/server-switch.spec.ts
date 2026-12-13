@@ -1,6 +1,34 @@
 import { expect, test } from 'playwright/test'
 import { createSingleProcessApp } from '../../server/src/runtime/app'
 
+test('rechecks publication after lobby load before admitting a player to the queue', async ({ page, baseURL }) => {
+  test.setTimeout(60_000)
+  const server = createSingleProcessApp({ port: 0, host: '127.0.0.1', corsOrigins: [new URL(baseURL!).origin] })
+  try {
+    await server.start()
+    const backendOrigin = `http://127.0.0.1:${server.address!.port}`
+    await page.route('**/arcadia-client.json', route =>
+      route.fulfill({ json: { schemaVersion: 1, backendOrigin, allowServerSelection: true } }),
+    )
+    await page.route('https://**', route => route.abort('connectionreset'))
+    await page.goto('/')
+    const match = page.getByTestId('start-matchmaking-button')
+    await expect(match).toBeEnabled()
+    const runtimeId = server.environments.descriptor().id
+    const requests: string[] = []
+    page.on('request', request => {
+      if (request.url().startsWith(backendOrigin + '/api/v1/environments')) requests.push(request.url())
+    })
+    server.environments.setPublication([{ runtimeId, enabled: true, public: true, matchmaking: false }], runtimeId)
+    await match.click()
+    await expect(page.getByText(/这个环境未开放匹配/).first()).toBeVisible()
+    await expect(page.getByTestId('matchmaking-waiting')).toHaveCount(0)
+    expect(requests).toEqual([backendOrigin + '/api/v1/environments'])
+  } finally {
+    await server.stop()
+  }
+})
+
 test('standalone web switches in place, preserves a queue on cancel and returns to the selected server', async ({
   page,
   baseURL,

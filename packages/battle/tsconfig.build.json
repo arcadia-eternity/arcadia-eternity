@@ -1,0 +1,6 @@
+{
+  "extends": "../../tsconfig.lib.json",
+  "compilerOptions": { "lib": ["ESNext", "DOM"], "outDir": "dist/types", "resolveJsonModule": true },
+  "include": ["*.ts", "src/**/*.ts"],
+  "exclude": ["src/**/__tests__/**"]
+}

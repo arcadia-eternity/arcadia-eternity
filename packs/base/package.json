@@ -27,11 +27,11 @@
     "build": "run-s clear build:code build:types",
     "clear": "rm -rf dist",
     "build:code": "rolldown -c && node ../../scripts/build-base-environment.mjs",
-    "build:types": "pnpm exec tsgo --emitDeclarationOnly",
+    "build:types": "node ../../scripts/tsgo.mjs --emitDeclarationOnly",
     "watch:code": "rolldown -c --watch",
-    "watch:types": "pnpm exec tsgo --emitDeclarationOnly --watch --preserveWatchOutput",
+    "watch:types": "node ../../scripts/tsgo.mjs --emitDeclarationOnly --watch --preserveWatchOutput",
     "watch": "run-p watch:code watch:types",
-    "typecheck": "pnpm exec tsgo --noEmit"
+    "typecheck": "node ../../scripts/tsgo.mjs --noEmit"
   },
   "files": [
     "skins.json",

@@ -21,7 +21,7 @@
   "devDependencies": {
     "@types/node": "26.6.6",
     "typescript": "6.0.3",
-    "@arcadia-eternity/content-sdk": "6.26.3",
+    "@arcadia-eternity/content-sdk": "6.26.4",
     "fflate": "0.8.3"
   },
   "arcadia": {

@@ -15,11 +15,11 @@
     "clear": "rm -rf dist",
     "build:code": "rolldown -c",
     "watch:code": "rolldown -c --watch",
-    "watch:types": "pnpm exec tsgo --emitDeclarationOnly --watch --preserveWatchOutput",
+    "watch:types": "node ../../scripts/tsgo.mjs -p tsconfig.build.json --emitDeclarationOnly --watch --preserveWatchOutput",
     "watch": "run-p watch:code watch:types",
-    "build:types": "pnpm exec tsgo --emitDeclarationOnly",
+    "build:types": "node ../../scripts/tsgo.mjs -p tsconfig.build.json --emitDeclarationOnly",
     "test:run": "vitest run --maxWorkers=1",
-    "typecheck": "pnpm exec tsgo --noEmit"
+    "typecheck": "node ../../scripts/tsgo.mjs --noEmit"
   },
   "keywords": [
     "database",

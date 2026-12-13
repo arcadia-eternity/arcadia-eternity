@@ -427,42 +427,43 @@ export async function verifyInstalledDesktop(
     )
     throw error
   } finally {
-    if (app) {
-      host ??= await bounded(
-        page?.evaluate(() => window.arcadiaDesktop?.getLocalBattleStatus()),
-        2000,
-        'Reading host status timed out',
-      ).catch(() => undefined)
-      let shutdown, shutdownFailure
-      try {
-        shutdown = await shutdownDesktopProcess({
-          child,
-          quit: () => app.evaluate(({ app }) => app.quit()),
-          ports: [localPort, host?.url ? new URL(host.url).port : undefined],
-        })
-      } catch (error) {
-        shutdownFailure = error
-        throw error
-      } finally {
-        try {
-          await writeFile(join(evidenceDirectory, `${label}-process.log`), output.join(''))
-        } catch (error) {
-          // A failed evidence write must never erase the retention instruction
-          // attached to a process tree whose termination remains unproven.
-          if (shutdownFailure) shutdownFailure.evidenceWriteError = error
-          else throw error
-        }
-      }
-      assert.equal(shutdown.forced, false, 'application exits without forced termination')
-      assert.equal(child.exitCode, 0, 'application exits normally')
-      if (result) {
-        result.exitCode = child.exitCode
-        result.exitSignal = child.signalCode
-      }
-    }
+    if (app) await stopApplication()
   }
   await writeFile(join(evidenceDirectory, `${label}.json`), JSON.stringify(result, null, 2) + '\n')
   return result
+
+  async function stopApplication() {
+    host ??= await bounded(
+      page?.evaluate(() => window.arcadiaDesktop?.getLocalBattleStatus()),
+      2000,
+      'Reading host status timed out',
+    ).catch(() => undefined)
+    let shutdown, shutdownFailure
+    try {
+      shutdown = await shutdownDesktopProcess({
+        child,
+        quit: () => app.evaluate(({ app }) => app.quit()),
+        ports: [localPort, host?.url ? new URL(host.url).port : undefined],
+      })
+    } catch (error) {
+      shutdownFailure = error
+    }
+    try {
+      await writeFile(join(evidenceDirectory, `${label}-process.log`), output.join(''))
+    } catch (error) {
+      // A failed evidence write must never erase the retention instruction
+      // attached to a process tree whose termination remains unproven.
+      if (shutdownFailure) shutdownFailure.evidenceWriteError = error
+      else throw error
+    }
+    if (shutdownFailure) throw shutdownFailure
+    assert.equal(shutdown.forced, false, 'application exits without forced termination')
+    assert.equal(child.exitCode, 0, 'application exits normally')
+    if (result) {
+      result.exitCode = child.exitCode
+      result.exitSignal = child.signalCode
+    }
+  }
 }
 
 const ARCADIA_DEV_SERVER = 'ARCADIA_ELECTRON_DEV_SERVER_URL'

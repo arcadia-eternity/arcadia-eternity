@@ -1,6 +1,6 @@
 {
   "name": "@arcadia-eternity/schema",
-  "version": "6.26.3",
+  "version": "6.26.4",
   "description": "",
   "type": "module",
   "repository": {
@@ -16,12 +16,12 @@
     "clear": "rm -rf dist",
     "build:code": "rolldown -c",
     "watch:code": "rolldown -c --watch",
-    "watch:types": "pnpm exec tsgo -p tsconfig.build.json --skipLibCheck --watch --preserveWatchOutput",
+    "watch:types": "node ../../scripts/tsgo.mjs -p tsconfig.build.json --emitDeclarationOnly --skipLibCheck --watch --preserveWatchOutput",
     "watch": "run-p watch:code watch:types",
-    "build:types": "pnpm exec tsgo -p tsconfig.build.json --skipLibCheck",
+    "build:types": "node ../../scripts/tsgo.mjs -p tsconfig.build.json --emitDeclarationOnly --skipLibCheck",
     "test": "vitest",
     "test:run": "vitest run",
-    "typecheck": "pnpm exec tsgo --noEmit --skipLibCheck"
+    "typecheck": "node ../../scripts/tsgo.mjs --noEmit --skipLibCheck"
   },
   "keywords": [],
   "author": "yuuinih",

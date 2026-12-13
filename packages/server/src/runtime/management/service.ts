@@ -222,16 +222,31 @@ export async function validateWorkspaceProject(
     signal,
     draft,
   }: { directory: string; signal?: AbortSignal; draft?: PrepareEnvironmentInput['document'] },
-  preparation: { effectPreparation?: 'compile' | 'prebuilt-only' } = {},
+  preparation: {
+    effectPreparation?: 'compile' | 'prebuilt-only'
+    additionalRules?: readonly Pick<NonNullable<PrepareEnvironmentInput['document']>, 'requires' | 'rules'>[]
+  } = {},
 ) {
   signal?.throwIfAborted()
   assertEnvironmentRequirements(draft?.requires)
+  for (const other of preparation.additionalRules ?? []) assertEnvironmentRequirements(other.requires)
   const temporary = new ServerEnvironmentRegistry()
   try {
-    const descriptor = await temporary.prepareNpm(directory, { policy: { profile: 'self-hosted' } }, preparation)
+    const descriptor = await temporary.prepareNpm(
+      directory,
+      { policy: { profile: 'self-hosted' } },
+      {
+        effectPreparation: preparation.effectPreparation,
+      },
+    )
     signal?.throwIfAborted()
     const catalog = temporary.content(descriptor.id)
     const ruleComposition = temporary.prepareRules(descriptor.id, draft?.rules)
+    for (const other of preparation.additionalRules ?? []) {
+      signal?.throwIfAborted()
+      const composition = temporary.prepareRules(descriptor.id, other.rules)
+      temporary.versionsForRules(descriptor.id, composition.rules)
+    }
     const locale = catalog.locales?.bundles[catalog.locales.defaultLocale]
     const choices = (rows: { id: string; name?: string }[], namespaces: string[]) =>
       rows.map(({ id, name }) => {

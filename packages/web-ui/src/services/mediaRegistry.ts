@@ -11,7 +11,7 @@ export type MediaResource = {
   kind?: string
   mime?: string
 }
-export type MediaCatalog = Pick<ServerEnvironmentContent, 'species' | 'skills' | 'marks'>
+export type MediaCatalog = Pick<ServerEnvironmentContent, 'species' | 'skills' | 'marks' | 'locales'>
 export type MediaEnvironment = {
   scope: string
   resources: MediaResource[]

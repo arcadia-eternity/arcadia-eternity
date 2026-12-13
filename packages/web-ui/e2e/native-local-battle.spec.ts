@@ -46,6 +46,44 @@ test('enables local battle after loading its runtime and preparing the effect wo
   expect(workers()).toEqual([prepared])
 })
 
+test('repairs a damaged archive once and verifies the release again on a warm navigation', async ({ page }) => {
+  test.setTimeout(90_000)
+  await prepareLocalBattle(page)
+  let downloads = 0
+  let manifests = 0
+  page.on('request', request => {
+    if (request.url().endsWith('.tgz')) downloads++
+    if (request.url().endsWith('/official-content/release.json')) manifests++
+  })
+  const start = page.getByRole('button', { name: '开始本地对战', exact: true })
+  await page.goto('/local-battle')
+  await expect(start).toBeEnabled()
+  expect(downloads).toBe(1)
+  await page.evaluate(async () => {
+    const key = new URL('/official-content/release.json', location.origin).href
+    await new Promise<void>((resolve, reject) => {
+      const open = indexedDB.open('arcadia.official-content')
+      open.onerror = () => reject(open.error)
+      open.onsuccess = () => {
+        const transaction = open.result.transaction('releases', 'readwrite')
+        const store = transaction.objectStore('releases')
+        const current = store.get(key)
+        current.onsuccess = () => store.put({ release: current.result.release, archive: Uint8Array.of(0) }, key)
+        transaction.oncomplete = () => resolve()
+        transaction.onabort = () => reject(transaction.error)
+        open.result.close()
+      }
+    })
+  })
+  await page.reload()
+  await expect(start).toBeEnabled()
+  expect(downloads).toBe(2)
+  await page.reload()
+  await expect(start).toBeEnabled()
+  expect(downloads).toBe(2)
+  expect(manifests).toBe(3)
+})
+
 test('switches to the installed 120 environment with one shared package download', async ({ page }) => {
   await prepareLocalBattle(page)
   let downloads = 0
@@ -296,7 +334,7 @@ for (const [name, routePattern] of [['last damage digit', '**/damageNumber/9.png
       await page.getByRole('button', { name: '开始本地对战', exact: true }).click()
       await requested
       const overlay = page.getByTestId('battle-loading-overlay')
-      await expect(overlay.locator('li[data-state="loading"]')).toHaveText('对战媒体')
+      await expect(overlay.locator('li[data-state="loading"]').filter({ hasText: '对战媒体' })).toHaveText('对战媒体')
       const status = await page.evaluate(async () => {
         const path = '/src/stores/battle.ts'
         const { useBattleStore } = await import(path)

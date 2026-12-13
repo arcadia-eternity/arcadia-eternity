@@ -1,5 +1,5 @@
 {
-  "extends": "./tsconfig.json",
-  "files": ["./index.ts", "./node.ts"],
-  "exclude": ["./test/**/*", "./dist", "./node_modules"]
+  "extends": "../../tsconfig.lib.json",
+  "compilerOptions": { "lib": ["ESNext", "DOM"] },
+  "include": ["index.ts", "node.ts", "src/**/*.ts"]
 }

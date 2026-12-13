@@ -1,6 +1,6 @@
 {
   "name": "@arcadia-eternity/content-sdk",
-  "version": "6.26.3",
+  "version": "6.26.4",
   "license": "MIT",
   "type": "module",
   "engines": {
@@ -61,7 +61,7 @@
   "scripts": {
     "build": "node build.mjs",
     "test:run": "node --test --test-concurrency=1 test/*.test.mjs",
-    "typecheck": "pnpm exec tsgo --noEmit",
+    "typecheck": "node ../../scripts/tsgo.mjs --noEmit",
     "watch": "node watch.mjs",
     "clear": "rm -rf dist"
   },

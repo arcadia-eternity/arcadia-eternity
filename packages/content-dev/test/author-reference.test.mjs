@@ -70,7 +70,7 @@ test('description tags match the renderer and effects come from the shipped temp
   const result = await authorReference({ topic: 'descriptions' })
   const renderer = await readFile(new URL('../../web-ui/src/i18n/richDescription.ts', import.meta.url), 'utf8')
   const styleBlock = renderer.split('export const descriptionStyles')[1].split('\n}')[0]
-  const tags = [...styleBlock.matchAll(/^  (\w+):/gm)].map(match => match[1])
+  const tags = [...styleBlock.matchAll(/^ {2}(\w+):/gm)].map(match => match[1])
   assert.deepEqual(result.tags, [...tags, 'mark'])
   assert.match(result.notes.join('\n'), /preserve \{stack\}/)
   assert.match(result.notes.join('\n'), /not implemented/)

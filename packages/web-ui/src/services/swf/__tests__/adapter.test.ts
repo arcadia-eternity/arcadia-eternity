@@ -136,6 +136,7 @@ describe('owned desktop canvas playback', () => {
     expect(h.sent.at(-1)).toMatchObject({ type: 'configure', bounds: { reverse: true, width: 1600, height: 900 } })
     h.player.dispose()
     expect(h.element.querySelector('canvas')).toBeNull()
+    expect([canvas.width, canvas.height]).toEqual([0, 0])
     expect(h.bridge.unsubscribeEvent).toHaveBeenCalledOnce()
     expect(h.bridge.unsubscribeFrame).toHaveBeenCalledOnce()
   })
@@ -295,6 +296,42 @@ describe('owned desktop canvas playback', () => {
     expect(h.element.children).toHaveLength(0)
     h.player.dispose()
   })
+})
+
+it.each([
+  ['ANGLE (Google, SwiftShader Device)', true],
+  ['ANGLE (Apple, Apple M2)', false],
+])('probes %s once and releases the temporary WebGL context', async (renderer, preferCanvas) => {
+  vi.resetModules()
+  const { createSwfPlayer } = await import('../adapter')
+  const runtime = await import('../assets')
+  vi.spyOn(runtime, 'readSwfRuntime').mockResolvedValue({})
+  const loseContext = vi.fn()
+  const probe = {
+    getExtension: (name: string) => (name === 'WEBGL_lose_context' ? { loseContext } : { UNMASKED_RENDERER_WEBGL: 1 }),
+    getParameter: () => renderer,
+  }
+  vi.mocked(HTMLCanvasElement.prototype.getContext).mockReturnValue(
+    probe as unknown as ReturnType<HTMLCanvasElement['getContext']>,
+  )
+  for (let index = 0; index < 2; index++) {
+    const element = document.createElement('div')
+    const player = createSwfPlayer(element, vi.fn())
+    const pending = expect(player.load({ container: data, movie: data })).rejects.toThrow('Playback disposed')
+    try {
+      await vi.waitFor(() => expect(element.querySelector('iframe')).not.toBeNull())
+      const frame = element.querySelector('iframe')!
+      const postMessage = vi.fn()
+      Object.defineProperty(frame, 'contentWindow', { value: { postMessage } })
+      frame.dispatchEvent(new Event('load'))
+      expect(postMessage).toHaveBeenCalledWith(expect.objectContaining({ preferCanvas }), '*', expect.any(Array))
+      postMessage.mock.calls[0]![2][0].close()
+    } finally {
+      player.dispose()
+      await pending
+    }
+  }
+  expect(loseContext).toHaveBeenCalledOnce()
 })
 
 it('starts the browser initialization deadline after a slow runtime download', async () => {

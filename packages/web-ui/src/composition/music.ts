@@ -1,17 +1,16 @@
 import { officialAssetUrl } from '@/utils/officialAssetUrl'
 import { mediaEnvironment, loadMedia } from '@/services/mediaLoader'
 import { battleScene } from '@/services/environmentMedia'
-import { Howl } from 'howler'
 import { useGameSettingStore } from '@/stores/gameSetting'
 import { useResourceStore } from '@/stores/resource'
-import { computed, onMounted, watch, ref, shallowRef } from 'vue'
+import { computed, onMounted, watch } from 'vue'
 import { storeToRefs } from 'pinia'
 
 export function useMusic(autoPlay: boolean = true) {
   const gameSettingStore = useGameSettingStore()
   const resourceStore = useResourceStore()
 
-  const volume = computed(() => gameSettingStore.musicVolume / 100)
+  const volume = computed(() => Math.min(1, Math.max(0, gameSettingStore.musicVolume / 100)))
   const musicSrc = computed(() => {
     const selected = battleScene(mediaEnvironment(), 'music', gameSettingStore.battleMusic)
     if (selected) return selected
@@ -34,22 +33,32 @@ export function useMusic(autoPlay: boolean = true) {
   const { mute, musicMute } = storeToRefs(gameSettingStore)
   const selfMute = computed(() => mute.value || musicMute.value)
 
-  const howlerInstance = shallowRef<Howl | null>(null)
-  const isStarted = ref(false)
+  let track: HTMLAudioElement | undefined
+  let started = false
+
+  function cancelRetry() {
+    document.removeEventListener('click', playIfRequested, true)
+    document.removeEventListener('keydown', playIfRequested, true)
+  }
+
+  function playIfRequested() {
+    cancelRetry()
+    const audio = track
+    if (!started || selfMute.value || !audio?.paused) return
+    void audio.play().catch(error => {
+      if (error?.name !== 'NotAllowedError' || track !== audio || !started || selfMute.value) return
+      document.addEventListener('click', playIfRequested, true)
+      document.addEventListener('keydown', playIfRequested, true)
+    })
+  }
 
   watch(volume, newVolume => {
-    if (howlerInstance.value) {
-      howlerInstance.value.volume(newVolume)
-    }
+    if (track) track.volume = newVolume
   })
 
   watch(selfMute, newMuteState => {
-    if (howlerInstance.value) {
-      howlerInstance.value.mute(newMuteState)
-      if (!newMuteState && !howlerInstance.value.playing() && isStarted.value) {
-        howlerInstance.value.play()
-      }
-    }
+    if (track) track.muted = newMuteState
+    playIfRequested()
   })
 
   let ready: Promise<void>
@@ -58,36 +67,51 @@ export function useMusic(autoPlay: boolean = true) {
     ([source], _previous, cleanup) => {
       const controller = new AbortController()
       let url: string | undefined
-      let instance: Howl | undefined
       let finishLoad: (() => void) | undefined
-      cleanup(() => {
+      const dispose = () => {
+        if (controller.signal.aborted) return
         controller.abort()
+        cancelRetry()
         finishLoad?.()
-        instance?.unload()
-        howlerInstance.value = null
+        if (track) {
+          track.pause()
+          track.removeAttribute('src')
+          track.load()
+          track = undefined
+        }
         if (url) URL.revokeObjectURL(url)
-      })
+        url = undefined
+        finishLoad = undefined
+      }
+      cleanup(dispose)
       ready = loadMedia('audio', source, controller.signal, 'deferred').then(blob => {
         controller.signal.throwIfAborted()
         const sourceUrl = URL.createObjectURL(blob)
         url = sourceUrl
         return new Promise<void>((resolve, reject) => {
           finishLoad = resolve
-          instance = new Howl({
-            src: [sourceUrl],
-            format: [blob.type === 'audio/ogg' ? 'ogg' : 'mp3'],
-            loop: true,
-            volume: volume.value,
-            mute: selfMute.value,
-            onload: () => resolve(),
-            onloaderror: (_id, cause) => reject(new Error(String(cause))),
-          })
-          howlerInstance.value = instance
-          if (isStarted.value && !selfMute.value) instance.play()
+          const audio = new Audio()
+          track = audio
+          audio.preload = 'auto'
+          audio.loop = true
+          audio.volume = volume.value
+          audio.muted = selfMute.value
+          const options = { once: true, signal: controller.signal }
+          audio.addEventListener('canplay', () => resolve(), options)
+          audio.addEventListener(
+            'error',
+            () => {
+              reject(new Error(audio.error?.message || '战斗音乐加载失败'))
+              dispose()
+            },
+            options,
+          )
+          audio.src = sourceUrl
+          playIfRequested()
         })
       })
       // Loading starts on mount, before battle preparation subscribes.
-      void ready.catch(() => {})
+      void ready.catch(dispose)
     },
     { immediate: true },
   )
@@ -106,17 +130,17 @@ export function useMusic(autoPlay: boolean = true) {
 
   // 手动启动音乐的方法
   const startMusic = () => {
-    isStarted.value = true
-    if (howlerInstance.value && !selfMute.value && !howlerInstance.value.playing()) {
-      howlerInstance.value.play()
-    }
+    started = true
+    playIfRequested()
   }
 
   // 停止音乐的方法
   const stopMusic = () => {
-    isStarted.value = false
-    if (howlerInstance.value && howlerInstance.value.playing()) {
-      howlerInstance.value.stop()
+    started = false
+    cancelRetry()
+    if (track) {
+      track.pause()
+      track.currentTime = 0
     }
   }
 

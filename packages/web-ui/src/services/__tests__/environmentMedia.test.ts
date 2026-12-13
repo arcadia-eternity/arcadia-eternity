@@ -1,17 +1,24 @@
 import { Blob as NodeBlob } from 'node:buffer'
+import { mkdtemp, rm } from 'node:fs/promises'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
 import { afterEach, expect, it, vi } from 'vitest'
 import { sha256Hex } from '@arcadia-eternity/const'
 import { setServerContentText } from '@/i18n/serverContent'
 import { registerPackageMedia } from '../mediaRegistry'
 import { registerOwnedResource } from '../resourceTransport'
+import { desktopMediaCache } from '../../../electron/media-cache'
 import {
   battleUiUrl,
+  digestPrefix,
   setBaseBattleUi,
   loadMedia,
   mediaEnvironment,
   peekMediaBytes,
   readMediaBytes,
   registerMediaEnvironment,
+  trimStoredMedia,
+  warmLocalMedia,
   type MediaResource,
 } from '../mediaLoader'
 import { registerEnvironmentSkins } from '../skins'
@@ -169,6 +176,123 @@ function mockBrowserCache() {
   return { cachesByName, bodyRead, writes }
 }
 
+it('warms verified desktop files from another scope and installed media without network or new copies', async ({
+  onTestFinished,
+}) => {
+  const root = await mkdtemp(join(tmpdir(), 'local-team-'))
+  onTestFinished(() => rm(root, { recursive: true, force: true }))
+  const stored = Uint8Array.from(new TextEncoder().encode('OggSdisk'))
+  const installed = Uint8Array.from(new TextEncoder().encode('OggSinstalled'))
+  const cache = desktopMediaCache(root, async digest => (digest === sha256Hex(installed) ? installed : null))
+  await cache.write('imported', digestPrefix + sha256Hex(stored), stored)
+  const readMediaCache = vi.fn(async (...args: Parameters<typeof cache.read>) => {
+    const bytes = await cache.read(...args)
+    return bytes && Uint8Array.from(bytes)
+  })
+  vi.stubGlobal('arcadiaDesktop', { readMediaCache, writeMediaCache: cache.write })
+  const fetcher = vi.fn()
+  vi.stubGlobal('fetch', fetcher)
+  const resources = [stored, installed].map((bytes, index) => ({
+    id: `clip-${index}`,
+    source: `https://media.test/disk-${index}`,
+    sha256: sha256Hex(bytes),
+  }))
+  const { environment } = env('local-team', resources)
+  for (const { source } of resources) {
+    expect(await warmLocalMedia(source, { environment, kind: 'audio' })).toBe(true)
+    expect(await readMediaBytes(source, { environment, kind: 'audio' })).toEqual(
+      source === resources[0]!.source ? stored : installed,
+    )
+  }
+  expect(readMediaCache).toHaveBeenCalledTimes(2)
+  expect(await cache.usage('local-team')).toEqual({ files: 0, bytes: 0 })
+  expect(fetcher).not.toHaveBeenCalled()
+})
+
+it('skips missing and corrupt browser entries without downloads or poisoning later playback', async () => {
+  const { cachesByName, writes } = mockBrowserCache()
+  const bytes = Uint8Array.from(new TextEncoder().encode('OggSbrowser-disk'))
+  const sha256 = sha256Hex(bytes)
+  const source = 'https://media.test/browser-disk'
+  const { environment } = env('browser-disk', [{ id: 'audio', source, sha256 }])
+  const options = { environment, kind: 'audio' as const }
+  const fetcher = vi.fn(async () => new Response(bytes))
+  vi.stubGlobal('fetch', fetcher)
+  expect(await warmLocalMedia(source, options)).toBe(false)
+  const entries = new Map([[digestPrefix + sha256, new Response('OggScorrupt')]])
+  cachesByName.set('previous', entries)
+  expect(await warmLocalMedia(source, options)).toBe(false)
+  expect(peekMediaBytes(source, 'audio', environment)).toBeUndefined()
+  entries.set(digestPrefix + sha256, new Response(bytes))
+  expect(await warmLocalMedia(source, options)).toBe(true)
+  expect(peekMediaBytes(source, 'audio', environment)).toEqual(bytes)
+  expect(fetcher).not.toHaveBeenCalled()
+  expect(writes).not.toHaveBeenCalled()
+})
+
+it('allows playback to recover a concurrent local miss and does not hold an active download open', async () => {
+  const probe = Promise.withResolvers<Uint8Array | null>()
+  const source = 'https://media.test/concurrent-miss'
+  const { environment } = env('concurrent-miss', [])
+  const options = { environment, kind: 'audio' as const }
+  vi.stubGlobal('arcadiaRemotePlay', {
+    readMediaCache: vi.fn().mockReturnValueOnce(probe.promise).mockResolvedValue(null),
+  })
+  const fetcher = vi.fn(
+    (_url: string, { signal }: RequestInit) =>
+      new Promise<Response>((_, reject) => {
+        signal?.addEventListener('abort', () => reject(signal.reason))
+      }),
+  )
+  vi.stubGlobal('fetch', fetcher)
+  const controller = new AbortController()
+  const local = warmLocalMedia(source, options)
+  const playback = readMediaBytes(source, { ...options, signal: controller.signal })
+  probe.resolve(null)
+  expect(await local).toBe(false)
+  await vi.waitFor(() => expect(fetcher).toHaveBeenCalledOnce())
+  expect(await warmLocalMedia(source, options)).toBe(false)
+  controller.abort()
+  await expect(playback).rejects.toThrow()
+  expect(fetcher.mock.calls[0]![1].signal?.aborted).toBe(true)
+})
+
+it('reads registered local files by digest but never follows arbitrary file declarations or expired leases', async () => {
+  const source = 'http://127.0.0.1:4312/local-content/lease/movie'
+  const bytes = Uint8Array.of(72, 32, 22)
+  const sha256 = sha256Hex(bytes)
+  const local = env('local-prewarm', [{ id: 'movie', source, kind: 'file', sha256 }], true)
+  const mirror = env('remote-prewarm', [{ id: 'movie', source: cdn, sha256 }])
+  const remote = env('other-prewarm', [{ id: 'other', source: url, kind: 'file', sha256: sha256Hex('other') }], true)
+  const fetcher = vi.fn(async () => new Response(bytes))
+  vi.stubGlobal('fetch', fetcher)
+  try {
+    expect(await warmLocalMedia(cdn, mirror)).toBe(true)
+    expect(await warmLocalMedia(url, remote)).toBe(false)
+  } finally {
+    local.release()
+    remote.release()
+  }
+  expect(await warmLocalMedia(source, local)).toBe(false)
+  expect(fetcher).toHaveBeenCalledExactlyOnceWith(source, expect.objectContaining({ redirect: 'error' }))
+})
+
+it('discards an uncancellable disk response after the last consumer leaves', async () => {
+  const source = 'https://media.test/late-read'
+  const { environment } = env('late-read', [])
+  const disk = Promise.withResolvers<Uint8Array>()
+  const readMediaCache = vi.fn(() => disk.promise)
+  vi.stubGlobal('arcadiaDesktop', { readMediaCache })
+  const controller = new AbortController()
+  const local = warmLocalMedia(source, { environment, signal: controller.signal, kind: 'audio' })
+  await vi.waitFor(() => expect(readMediaCache).toHaveBeenCalledOnce())
+  controller.abort()
+  await expect(local).rejects.toThrow()
+  disk.resolve(new TextEncoder().encode('OggSlate'))
+  await new Promise(resolve => setTimeout(resolve, 0))
+  expect(peekMediaBytes(source, 'audio', environment)).toBeUndefined()
+})
+
 it('saves installed skin media with its environment, sharing default pins and skipping unrelated species', async () => {
   const { cachesByName } = mockBrowserCache()
   const catalog = { species: [{ id: 'pet' }], marks: [], skills: [] } as unknown as Parameters<
@@ -290,6 +414,127 @@ it('checks individual objects on cold sweeps, warms the team, and restores only 
   expect(writes.mock.calls.map(([key]) => key)).toEqual([digestKeys[2], items[2]!.url])
   expect(fetcher).toHaveBeenCalledOnce()
   expect(mediaPreloadBatches.value[0]?.cached).toBe(2)
+})
+
+it.each(['background', 'manual'])(
+  'keeps %s browser downloads out of the team cache and reopens them offline',
+  async mode => {
+    const { bodyRead } = mockBrowserCache()
+    const { environment } = env('bulk-' + mode, [])
+    const items = ['team', 'first', 'last'].map(id => ({
+      url: `https://cache.test/${mode}/${id}`,
+      kind: 'audio' as const,
+    }))
+    const clips = items.map((_, index) => {
+      const bytes = new Uint8Array(640 * 1024)
+      bytes.set([79, 103, 103, 83, index, mode.length])
+      return bytes
+    })
+    const fetcher = vi.fn(async (url: string) => new Response(clips[items.findIndex(item => item.url === url)]))
+    vi.stubGlobal('fetch', fetcher)
+    const signal = new AbortController().signal
+    const options = { environment, kind: 'audio' as const }
+    const team = items[0]!.url
+    const first = items[1]!.url
+    const last = items[2]!.url
+    if (mode === 'manual') await readMediaBytes(team, options)
+    const batch = mode === 'manual' ? { save: vi.fn() } : { background: true, teamUrls: new Set([team]) }
+    expect(await preloadMedia(items, environment, signal, batch)).toBe(0)
+    expect(fetcher).toHaveBeenCalledTimes(3)
+    expect(peekMediaBytes(first, 'audio', environment)).toBeUndefined()
+    expect(peekMediaBytes(last, 'audio', environment)?.[4]).toBe(2)
+    expect(peekMediaBytes(team, 'audio', environment)?.[4]).toBe(0)
+    bodyRead.mockClear()
+    expect((await readMediaBytes(team, options))[4]).toBe(0)
+    expect(bodyRead).not.toHaveBeenCalled()
+    expect(sha256Hex(await readMediaBytes(first, options))).toBe(sha256Hex(clips[1]!))
+    expect(bodyRead).toHaveBeenCalled()
+    expect(fetcher).toHaveBeenCalledTimes(3)
+  },
+)
+
+it('trims only persisted desktop media and lets foreground playback claim an in-flight disk fill', async ({
+  onTestFinished,
+}) => {
+  const root = await mkdtemp(join(tmpdir(), 'media-trim-'))
+  onTestFinished(() => rm(root, { recursive: true, force: true }))
+  const cache = desktopMediaCache(root)
+  const readMediaCache = vi.fn(async (...args: Parameters<typeof cache.read>) => {
+    const bytes = await cache.read(...args)
+    return bytes && Uint8Array.from(bytes)
+  })
+  const writeMediaCache = vi.fn(cache.write)
+  vi.stubGlobal('arcadiaDesktop', { readMediaCache, hasMediaCache: cache.has, writeMediaCache })
+  const source = 'https://media.test/large-clip'
+  const clip = new Uint8Array(2 * 1024 * 1024)
+  clip.set([79, 103, 103, 83, 42])
+  const sha256 = sha256Hex(clip)
+  const { environment } = env('disk-trim', [{ id: 'clip', source, sha256 }])
+  const options = { environment, kind: 'audio' as const }
+  const response = Promise.withResolvers<Response>()
+  const fetcher = vi.fn(() => response.promise)
+  vi.stubGlobal('fetch', fetcher)
+  const items = [{ url: source, kind: 'audio' as const }]
+  const sweep = preloadMedia(items, environment, new AbortController().signal, { background: true })
+  await vi.waitFor(() => expect(fetcher).toHaveBeenCalledOnce())
+  const playback = readMediaBytes(source, options)
+  response.resolve(new Response(clip))
+  expect(await sweep).toBe(0)
+  expect(sha256Hex(await playback)).toBe(sha256)
+  expect(writeMediaCache).toHaveBeenCalledOnce()
+  expect(peekMediaBytes(source, 'audio', environment)?.[4]).toBe(42)
+  trimStoredMedia(0)
+  expect(peekMediaBytes(source, 'audio', environment)).toBeUndefined()
+  readMediaCache.mockClear()
+  expect(sha256Hex(await readMediaBytes(source, options))).toBe(sha256)
+  expect(readMediaCache).toHaveBeenCalledOnce()
+  expect(fetcher).toHaveBeenCalledOnce()
+  expect(writeMediaCache).toHaveBeenCalledOnce()
+})
+
+it('reuses a large clip between download completion and the end of a slow disk write', async () => {
+  const source = 'https://media.test/slow-write'
+  const { environment } = env('slow-write', [])
+  const bytes = new Uint8Array(2 * 1024 * 1024)
+  bytes.set([79, 103, 103, 83, 71])
+  const fetcher = vi.fn(async () => new Response(bytes))
+  const writing = Promise.withResolvers<void>()
+  const writeMediaCache = vi.fn(() => writing.promise)
+  vi.stubGlobal('fetch', fetcher)
+  vi.stubGlobal('arcadiaDesktop', { readMediaCache: async () => null, writeMediaCache })
+  const items = [{ url: source, kind: 'audio' as const }]
+  const sweep = preloadMedia(items, environment, new AbortController().signal, { background: true })
+  try {
+    await vi.waitFor(() => expect(writeMediaCache).toHaveBeenCalledOnce())
+    expect(peekMediaBytes(source, 'audio', environment)?.[4]).toBe(71)
+  } finally {
+    writing.resolve()
+    await sweep
+  }
+  expect((await readMediaBytes(source, { environment, kind: 'audio' }))[4]).toBe(71)
+  expect(fetcher).toHaveBeenCalledOnce()
+  expect(writeMediaCache).toHaveBeenCalledOnce()
+})
+
+it('keeps a failed disk write playable without downloading it again after trimming', async () => {
+  const source = 'https://media.test/no-space'
+  const { environment } = env('no-space', [])
+  const bytes = new Uint8Array(2 * 1024 * 1024)
+  bytes.set([79, 103, 103, 83, 55])
+  const fetcher = vi.fn(async () => new Response(bytes))
+  vi.stubGlobal('fetch', fetcher)
+  vi.stubGlobal('arcadiaDesktop', {
+    readMediaCache: async () => null,
+    writeMediaCache: async () => {
+      throw new Error('quota')
+    },
+  })
+  const signal = new AbortController().signal
+  expect(await preloadMedia([{ url: source, kind: 'audio' }], environment, signal, { background: true })).toBe(1)
+  trimStoredMedia(0)
+  expect(peekMediaBytes(source, 'audio', environment)?.[4]).toBe(55)
+  expect(sha256Hex(await readMediaBytes(source, { environment, kind: 'audio' }))).toBe(sha256Hex(bytes))
+  expect(fetcher).toHaveBeenCalledOnce()
 })
 
 it('shares automatic desktop writes across preloading and playback and reports explicit save errors', async () => {
@@ -480,6 +725,55 @@ it('waits for the current roster and shares its resolved element icons with the 
     expect(fetcher).toHaveBeenCalledOnce()
   } finally {
     preloader.stop()
+  }
+})
+
+it('defers only declared mark icons referenced by visible skills in this catalog', async () => {
+  const catalog = {
+    species: [],
+    skills: [
+      { id: 'reserve', description: '<mark>other</mark>' },
+      { id: 'hidden', description: '<mark>hidden-mark</mark>' },
+      { id: 'plain', description: '<mark>other</mark>' },
+    ],
+    locales: {
+      defaultLocale: 'zh-CN',
+      bundles: {
+        'zh-CN': {
+          skill: { reserve: { description: '<mark> pack:slow </mark><mark>pack:slow</mark><mark>missing</mark>' } },
+        },
+      },
+    },
+    marks: ['pack:slow', 'other', 'hidden-mark'].map(id => ({
+      id,
+      presentation: { icon: `https://reserve.test/${id}.png` },
+    })),
+  } as unknown as NonNullable<Parameters<typeof mediaEnvironment>[0]>
+  const release = registerMediaEnvironment(catalog, 'reserve-marks', [])
+  const pending = Promise.withResolvers<Response>()
+  const fetcher = vi.fn(() => pending.promise)
+  vi.stubGlobal('fetch', fetcher)
+  const preloader = createMediaPreloader('当前对战')
+  const settings = { battleRenderer: 'image', background: 'random', battleMusic: 'random' }
+  try {
+    preloader.update(catalog, [{ species: 'pet', deferSprite: true, skills: ['reserve'] }], settings)
+    await vi.waitFor(() => expect(fetcher).toHaveBeenCalledOnce())
+    expect(fetcher).toHaveBeenCalledWith(
+      'https://reserve.test/pack:slow.png',
+      expect.objectContaining({ priority: 'low' }),
+    )
+    expect(await preloader.ready).toBe(0)
+    pending.resolve(new Response(null, { status: 503 }))
+    preloader.update(catalog, [{ species: 'pet', skills: ['plain'], marks: ['other'] }], settings)
+    expect(await preloader.ready).toBe(1)
+    expect(fetcher).toHaveBeenCalledTimes(2)
+    expect(fetcher).toHaveBeenLastCalledWith(
+      'https://reserve.test/other.png',
+      expect.objectContaining({ priority: 'high' }),
+    )
+  } finally {
+    preloader.stop()
+    release()
   }
 })
 

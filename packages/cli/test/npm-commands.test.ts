@@ -11,9 +11,8 @@ const root = resolve(import.meta.dirname, '../../..'),
   cli = join(root, 'dist/cli.js')
 let temporary: string, environment: string, digest: string
 async function invoke(args: string[], code = 0) {
-  let stdout = '',
-    stderr = '',
-    actual = 0
+  let stdout: string, stderr: string
+  let actual = 0
   try {
     ;({ stdout, stderr } = await exec(process.execPath, [cli, ...args, '--json'], {
       cwd: root,

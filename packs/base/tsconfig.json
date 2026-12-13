@@ -1,21 +1,5 @@
 {
-  "compilerOptions": {
-    "composite": true,
-    "lib": ["ESNext"],
-    "module": "ESNext",
-    "target": "ESNext",
-    "moduleResolution": "bundler",
-    "verbatimModuleSyntax": true,
-    "outDir": "./dist/types/",
-    "declaration": true,
-    "declarationMap": true,
-    "types": ["node"],
-    "strict": true,
-    "noUnusedLocals": true,
-    "noUnusedParameters": true,
-    "forceConsistentCasingInFileNames": true,
-    "resolveJsonModule": true
-  },
-  "include": ["./effects.ts", "./src/**/*.ts"],
-  "exclude": ["./node_modules", "./dist"]
+  "extends": "../../tsconfig.lib.json",
+  "compilerOptions": { "outDir": "dist/types", "resolveJsonModule": true },
+  "include": ["effects.ts", "src/**/*.ts"]
 }

@@ -1,21 +1,25 @@
 {
+  "extends": "./tsconfig.build.json",
   "compilerOptions": {
-    "composite": true,
-    "lib": ["ESNext", "DOM"],
-    "module": "ESNext",
-    "target": "ESNext",
-    "moduleResolution": "bundler",
-    "verbatimModuleSyntax": true,
-    "outDir": "./dist/types/",
-    "declaration": true,
-    "declarationMap": true,
-    "types": ["node"],
-    "strict": true,
-    "noUnusedLocals": true,
-    "noUnusedParameters": true,
-    "forceConsistentCasingInFileNames": true,
-    "resolveJsonModule": true
+    "composite": false,
+    "noEmit": true,
+    "rootDir": "../..",
+    "skipLibCheck": true,
+    "paths": {
+      "@arcadia-eternity/battle/engine": ["./engine.ts"],
+      "@arcadia-eternity/battle/authoring": ["./authoring.ts"],
+      "@arcadia-eternity/battle/effect-loading": ["./effect-loading.ts"],
+      "@arcadia-eternity/battle/host": ["./host.ts"],
+      "@arcadia-eternity/data-pack-base/effects": ["../../packs/base/effects.ts"]
+    }
   },
-  "include": ["*.ts", "src/**/*.ts"],
-  "exclude": ["node_modules", "dist", "src/**/__tests__/**"]
+  "include": [
+    "../../types/effect-module.d.ts",
+    "*.ts",
+    "src/**/*.ts",
+    "src/**/*.json",
+    "test/**/*.ts",
+    "test/**/*.json"
+  ],
+  "exclude": ["node_modules", "dist"]
 }

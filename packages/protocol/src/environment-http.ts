@@ -11,6 +11,15 @@ export interface ServerEnvironmentResources {
   remote: NonNullable<ServerEnvironmentDescriptor['remoteResources']>
 }
 
+export const environmentSummaryMediaType = 'application/vnd.arcadia.summary+json'
+
+export type ServerEnvironmentSummary = Omit<ServerEnvironmentDescriptor, 'resources' | 'remoteResources'> & {
+  resourcesSha256: string
+  contentSha256: string
+}
+
+export type ServerEnvironmentListing = ServerEnvironmentSummary | ServerEnvironmentDescriptor
+
 // Environment IDs and asset hashes are validated hex digests on the wire.
 // The server uses the same builders with Express route parameters.
 const catalog = '/api/v1/environments'

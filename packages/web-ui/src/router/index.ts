@@ -7,8 +7,8 @@ const LocalBattlePage = () => import('../pages/localBattlePage.vue')
 
 // 路由守卫
 import { battleGuard } from './guards'
-import TeamBuilder from '@/pages/teamBuilder.vue'
-import AccountPage from '@/pages/accountPage.vue'
+const TeamBuilder = () => import('@/pages/teamBuilder.vue')
+const AccountPage = () => import('@/pages/accountPage.vue')
 import { isDesktop, isStaticMode } from '@/utils/env'
 import { captureOAuthCallbackAtBoot } from '@/services/serverSession'
 

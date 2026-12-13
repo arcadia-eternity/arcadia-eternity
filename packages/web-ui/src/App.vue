@@ -54,7 +54,7 @@
           <el-button
             v-if="!isStaticMode"
             type="primary"
-            icon="House"
+            :icon="House"
             @click="router.push('/')"
             :disabled="$route.path === '/'"
           >
@@ -62,7 +62,7 @@
           </el-button>
           <el-button
             type="warning"
-            icon="Edit"
+            :icon="Edit"
             @click="router.push('/team-builder')"
             :disabled="$route.path === '/team-builder'"
           >
@@ -71,12 +71,12 @@
 
           <el-button
             type="success"
-            icon="MagicStick"
+            :icon="MagicStick"
             @click="router.push('/local-battle')"
             :disabled="$route.path === '/local-battle'"
             >人机对战</el-button
           >
-          <el-button type="info" icon="Document" @click="router.push('/local-battle-reports')">本地战报</el-button>
+          <el-button type="info" :icon="Document" @click="router.push('/local-battle-reports')">本地战报</el-button>
           <el-button
             @click="router.push('/servers')"
             :type="$route.path.startsWith('/servers') || $route.path === '/management' ? 'primary' : 'default'"
@@ -495,12 +495,20 @@ import { useGameSettingStore } from './stores/gameSetting'
 import { usePrivateRoomStore } from './stores/privateRoom'
 import { useMatchmakingStore } from './stores/matchmaking'
 import { BattleMessageType, type BattleState } from '@arcadia-eternity/const'
-import { Menu, Close, House, Edit, MagicStick, Box, User, Setting, FolderOpened } from '@element-plus/icons-vue'
+import {
+  Menu,
+  Close,
+  House,
+  Edit,
+  MagicStick,
+  Document,
+  Box,
+  User,
+  Setting,
+  FolderOpened,
+} from '@element-plus/icons-vue'
 import VersionInfo from '@/components/VersionInfo.vue'
 import ConnectionStatus from '@/components/ConnectionStatus.vue'
-import { activeMediaCatalog } from '@/services/mediaLoader'
-import { createMediaPreloader } from '@/services/environmentMedia'
-import { preferredMediaTeam } from '@/app/mediaPreload'
 import MediaPreloadIndicator from '@/components/MediaPreloadIndicator.vue'
 import InstallProgress from '@/features/content/InstallProgress.vue'
 import { automaticProgress } from '@/features/content/installProgress'
@@ -541,29 +549,6 @@ const gameSettingStore = useGameSettingStore()
 const battleClientStore = useBattleClientStore()
 const battleStore = useBattleStore()
 const privateRoomStore = usePrivateRoomStore()
-const lobbyTeamPreload = createMediaPreloader('大厅队伍')
-const lobbyTeam = computed(() => preferredMediaTeam(petStorage))
-const mediaSettings = computed(() => ({
-  battleRenderer: gameSettingStore.battleRenderer,
-  background: gameSettingStore.background,
-  battleMusic: gameSettingStore.battleMusic,
-}))
-watch(
-  [
-    () => router.currentRoute.value.name,
-    activeMediaCatalog,
-    lobbyTeam,
-    mediaSettings,
-    () => !!privateRoomStore.currentRoom,
-  ],
-  ([page, catalog, pets, settings, inRoom], [, previousCatalog]) => {
-    // The application sweep already warms the preferred team on every environment change.
-    if (catalog === previousCatalog && page === 'Lobby' && !inRoom) lobbyTeamPreload.update(catalog, pets, settings)
-    else lobbyTeamPreload.stop()
-  },
-  { immediate: true },
-)
-onUnmounted(() => lobbyTeamPreload.stop())
 
 watch(
   () =>
@@ -795,8 +780,8 @@ onMounted(async () => {
     })
     bootstrap.register({
       name: 'game-data',
-      phase: 'data-ready',
-      order: 1,
+      phase: 'network-ready',
+      order: 2,
       run: async () => {
         await Promise.all([resourceStore.whenReady(), dataStore.whenReady()])
       },
@@ -820,6 +805,19 @@ onMounted(async () => {
         await nextTick()
         battleClientStore.initialize()
         setupBattleReconnectHandler()
+        void router
+          .isReady()
+          .then(() => {
+            if (
+              !localInitializationComplete.value &&
+              needsOnlineConnection.value &&
+              connectionSettings.shouldAutoConnect &&
+              !profileSwitching.value &&
+              profileStatus.value !== 'blocked'
+            )
+              return battleClientStore.connect()
+          })
+          .catch(error => console.warn('Online connection unavailable:', error))
       },
     })
     bootstrap.register({

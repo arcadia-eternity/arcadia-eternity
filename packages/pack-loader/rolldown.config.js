@@ -1,7 +1,8 @@
 import { defineConfig } from 'rolldown'
-import { isExternalDependency } from '../../scripts/rollup-external.mjs'
+import library from '../../scripts/lib/rolldown.mjs'
 
 export default defineConfig({
+  ...library,
   input: {
     index: 'index.ts',
     native: 'native.ts',
@@ -10,8 +11,5 @@ export default defineConfig({
     'effect-build': 'effect-build.ts',
     workshop: 'workshop.ts',
   },
-  output: { format: 'esm', dir: 'dist' },
   moduleTypes: { '.tgz': 'base64' },
-  tsconfig: true,
-  external: isExternalDependency,
 })

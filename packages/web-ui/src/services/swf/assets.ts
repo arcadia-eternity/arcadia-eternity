@@ -1,9 +1,11 @@
 import { sha256Hex } from '@arcadia-eternity/const'
+import { bytesToHex } from '@noble/hashes/utils.js'
 import { readTimelineContainer, readBundledSwfContainer, readBundledRuffleFile } from '../resourceTransport'
 import { startMediaPreload } from '../mediaPreloadProgress'
 import { withPreloadBackoff } from '../mediaPreloadRetry'
 import { waitForMediaPriority } from '../mediaPriority'
 import { SharedReads } from '../sharedRead'
+import { playbackFiles } from './playbackFiles'
 
 const runtimeFiles = Object.keys(__RUFFLE_RUNTIME_SHA256__)
 const reloadFiles = new Set<string>()
@@ -25,17 +27,21 @@ async function readPlayerFile(name: string, signal: AbortSignal) {
             ? await readBundledSwfContainer(readSignal)
             : await readBundledRuffleFile(name, readSignal, reloadFiles.has(name) ? 'reload' : 'default')
       readSignal.throwIfAborted()
-      if (name !== 'container' && name !== 'timeline' && sha256Hex(bytes) !== __RUFFLE_RUNTIME_SHA256__[name]) {
-        reloadFiles.add(name)
-        throw new Error(`Bundled Ruffle file ${name} does not match this client build`)
+      if (name !== 'container' && name !== 'timeline') {
+        const digest = globalThis.crypto?.subtle
+          ? bytesToHex(new Uint8Array(await crypto.subtle.digest('SHA-256', bytes)))
+          : sha256Hex(bytes)
+        readSignal.throwIfAborted()
+        if (digest !== __RUFFLE_RUNTIME_SHA256__[name]) {
+          reloadFiles.add(name)
+          throw new Error(`Bundled Ruffle file ${name} does not match this client build`)
+        }
+        if (runtimeBytes + bytes.byteLength > 64 * 1024 * 1024) throw new Error('Bundled runtime exceeds limit')
+        runtimeBytes += bytes.byteLength
       }
-      if (name !== 'container' && name !== 'timeline' && runtimeBytes + bytes.byteLength > 64 * 1024 * 1024)
-        throw new Error('Bundled runtime exceeds limit')
-      const buffer = bytes.slice().buffer
-      if (name !== 'container' && name !== 'timeline') runtimeBytes += buffer.byteLength
-      ready.set(name, buffer)
+      ready.set(name, bytes.buffer)
       reloadFiles.delete(name)
-      return buffer
+      return bytes.buffer
     })
     .join(signal)
 }
@@ -44,16 +50,17 @@ export async function prepareSwfEntry() {
   if (!hasNativePlayer()) await readPlayerFile('ruffle.js', new AbortController().signal)
 }
 
-const hasNativePlayer = () => 'arcadiaSwf' in window && !!window.arcadiaSwf
+export const hasNativePlayer = () => 'arcadiaSwf' in window && !!window.arcadiaSwf
 
 export async function readSwfContainer(signal: AbortSignal, timeline = false) {
   return (await readPlayerFile(timeline ? 'timeline' : 'container', signal)).slice(0)
 }
 
-export async function readSwfRuntime(signal: AbortSignal) {
+export async function readSwfRuntime(signal: AbortSignal, mode: 'playback' | 'complete' = 'complete') {
+  const files = mode === 'playback' ? playbackFiles() : runtimeFiles
   // The adapter posts a structured clone to each player without transferring these retained buffers.
   return Object.fromEntries(
-    await Promise.all(runtimeFiles.map(async name => [name, await readPlayerFile(name, signal)] as const)),
+    await Promise.all(files.map(async name => [name, await readPlayerFile(name, signal)] as const)),
   )
 }
 

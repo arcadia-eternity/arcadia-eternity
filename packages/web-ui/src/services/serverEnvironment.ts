@@ -1,4 +1,13 @@
-import { environmentPaths, PROTOCOL_VERSION, type ServerEnvironmentCatalog } from '@arcadia-eternity/protocol'
+import {
+  environmentPaths,
+  environmentSummaryMediaType,
+  PROTOCOL_VERSION,
+  type ServerEnvironmentListing,
+  type ServerEnvironmentResources,
+} from '@arcadia-eternity/protocol'
+import { sha256Hex } from '@arcadia-eternity/const'
+import { LRUCache } from 'lru-cache'
+import { SharedReads } from './sharedRead'
 import { registerMediaEnvironment } from './mediaRegistry'
 import { METADATA_MAX_BYTES, publicHttpUrl, readResourceBytes } from './resourceTransport'
 import {
@@ -39,23 +48,75 @@ export async function readEnvironmentJson<T>(
   return value as T
 }
 
+function createReads() {
+  return {
+    lists: new SharedReads<ServerEnvironmentListing[]>(),
+    contents: new SharedReads<ServerEnvironmentContent>(),
+    manifests: new SharedReads<ServerEnvironmentResources>(),
+    displays: new SharedReads<ServerEnvironmentContent>(),
+    content: new LRUCache<string, ServerEnvironmentContent>({ max: 4 }),
+    manifest: new LRUCache<string, ServerEnvironmentResources>({ max: 4 }),
+    display: new LRUCache<string, { digest: string; content: ServerEnvironmentContent }>({ max: 4 }),
+  }
+}
+const caches = new WeakMap<typeof fetch, ReturnType<typeof createReads>>()
+function reads(request: typeof fetch) {
+  let cache = caches.get(request)
+  if (!cache) caches.set(request, (cache = createReads()))
+  return cache
+}
+
+async function readDocument<T>(url: string, request: typeof fetch, signal: AbortSignal, digest?: string) {
+  const load = (cache: RequestCache) =>
+    readResourceBytes(url, { maxBytes: METADATA_MAX_BYTES, signal, cache }, (input, options) =>
+      request.call(globalThis, input, { ...options, headers: { Accept: environmentSummaryMediaType } }),
+    )
+  let bytes = await load('no-cache')
+  if (digest && sha256Hex(bytes) !== digest) {
+    bytes = await load('reload')
+    if (sha256Hex(bytes) !== digest) throw new Error('服务器环境版本校验失败，请重新加载')
+  }
+  const value: unknown = JSON.parse(new TextDecoder('utf-8', { fatal: true }).decode(bytes))
+  validateMetadataTree(value)
+  return value as T
+}
+
+export function validateListing(item: ServerEnvironmentListing) {
+  if (!item || typeof item !== 'object') throw new Error('服务器环境摘要无效')
+  if ('resourcesSha256' in item || 'contentSha256' in item) {
+    if (
+      !('resourcesSha256' in item) ||
+      'resources' in item ||
+      'remoteResources' in item ||
+      ![item.contentSha256, item.resourcesSha256].every(hash => typeof hash === 'string' && /^[a-f0-9]{64}$/.test(hash))
+    )
+      throw new Error('服务器环境摘要无效')
+    validateEnvironmentDescriptor({ ...item, resources: [] })
+  } else validateEnvironmentDescriptor(item)
+}
+
 export async function listServerEnvironments(
   server: string,
   request: typeof fetch = fetch,
   signal?: AbortSignal,
-): Promise<ServerEnvironmentDescriptor[]> {
-  const catalog = await readEnvironmentJson<ServerEnvironmentCatalog>(
-    `${environmentServerUrl(server)}${environmentPaths.catalog}`,
-    request,
-    signal,
-  )
-  if (!catalog || catalog.protocolVersion !== PROTOCOL_VERSION || !Array.isArray(catalog.environments))
-    throw new Error('服务器环境协议不兼容')
-  if (catalog.environments.length > 256) throw new Error('服务器环境数量超过限制')
-  for (const item of catalog.environments) validateEnvironmentDescriptor(item)
-  if (new Set(catalog.environments.map(item => item.id)).size !== catalog.environments.length)
-    throw new Error('服务器环境标识重复')
-  return catalog.environments
+): Promise<ServerEnvironmentListing[]> {
+  const url = `${environmentServerUrl(server)}${environmentPaths.catalog}`
+  return reads(request)
+    .lists.get(url, url, async controller => {
+      const catalog = await readDocument<{ protocolVersion: number; environments: ServerEnvironmentListing[] }>(
+        url,
+        request,
+        controller,
+      )
+      if (!catalog || catalog.protocolVersion !== PROTOCOL_VERSION || !Array.isArray(catalog.environments))
+        throw new Error('服务器环境协议不兼容')
+      if (catalog.environments.length > 256) throw new Error('服务器环境数量超过限制')
+      for (const item of catalog.environments) validateListing(item)
+      if (new Set(catalog.environments.map(item => item.id)).size !== catalog.environments.length)
+        throw new Error('服务器环境标识重复')
+      return catalog.environments
+    })
+    .join(signal)
 }
 
 /** Read public metadata only; no development credential or executable code is sent. */
@@ -64,21 +125,57 @@ export async function readServerEnvironmentContent(
   id: string,
   request: typeof fetch = fetch,
   signal?: AbortSignal,
+  digest?: string,
 ): Promise<ServerEnvironmentContent> {
   if (!/^[a-f0-9]{64}$/.test(id)) throw new Error('服务器环境标识无效')
-  const content = await readEnvironmentJson<ServerEnvironmentContent>(
-    `${environmentServerUrl(server)}${environmentPaths.content(id)}`,
-    request,
-    signal,
-  )
-  validateEnvironmentContent(content)
-  return content
+  signal?.throwIfAborted()
+  const cache = reads(request)
+  const base = environmentServerUrl(server)
+  const url = base + environmentPaths.content(id)
+  const key = digest ? `${base}|${digest}` : url
+  const hit = digest && cache.content.get(key)
+  if (hit) return hit
+  return cache.contents
+    .get(key, url, async controller => {
+      const content = digest
+        ? await readDocument<ServerEnvironmentContent>(url, request, controller, digest)
+        : await readEnvironmentJson<ServerEnvironmentContent>(url, request, controller)
+      validateEnvironmentContent(content)
+      if (digest) cache.content.set(key, content)
+      return content
+    })
+    .join(signal)
+}
+
+async function completeDescriptor(
+  base: string,
+  item: ServerEnvironmentListing,
+  request: typeof fetch,
+  signal: AbortSignal,
+) {
+  if ('resources' in item) return item
+  const cache = reads(request)
+  const key = `${base}|${item.resourcesSha256}`
+  const url = base + environmentPaths.resources(item.id)
+  const manifest =
+    cache.manifest.get(key) ??
+    (await cache.manifests
+      .get(key, url, controller =>
+        readDocument<ServerEnvironmentResources>(url, request, controller, item.resourcesSha256),
+      )
+      .join(signal))
+  if (!manifest || !Array.isArray(manifest.files) || !Array.isArray(manifest.remote))
+    throw new Error('服务器资源清单无效')
+  const descriptor = { ...item, resources: manifest.files, remoteResources: manifest.remote }
+  validateEnvironmentDescriptor(descriptor)
+  cache.manifest.set(key, manifest)
+  return descriptor
 }
 
 /** Resolve the server-approved display catalog. Optional media never gates queue admission. */
 export async function prepareServerEnvironment(
   server: string,
-  descriptor: ServerEnvironmentDescriptor,
+  descriptor: ServerEnvironmentListing,
   request: typeof fetch = fetch,
   signal?: AbortSignal,
 ): Promise<{
@@ -87,8 +184,63 @@ export async function prepareServerEnvironment(
   readiness: { catalog: 'ready'; compatibility: 'compatible'; media: 'on-demand' }
 }> {
   const base = environmentServerUrl(server)
-  validateEnvironmentDescriptor(descriptor)
-  const content = await readServerEnvironmentContent(server, descriptor.id, request, signal)
+  signal?.throwIfAborted()
+  validateListing(descriptor)
+  const cache = reads(request)
+  const digest = 'contentSha256' in descriptor ? descriptor.contentSha256 : undefined
+  const resources =
+    'resourcesSha256' in descriptor
+      ? descriptor.resourcesSha256
+      : sha256Hex(JSON.stringify({ files: descriptor.resources, remote: descriptor.remoteResources ?? [] }))
+  const key = JSON.stringify([
+    base,
+    descriptor.id,
+    descriptor.environmentId,
+    descriptor.environmentVersion,
+    descriptor.gameplayRevision,
+    descriptor.resourceRevision,
+    descriptor.runtime,
+    descriptor.packages,
+    resources,
+  ])
+  const hit = cache.display.get(key)
+  const content =
+    hit && (digest === hit.digest || (!digest && descriptor.environmentVersion))
+      ? hit.content
+      : await cache.displays
+          .get(JSON.stringify([key, digest]), base, async controller => {
+            const [full, raw] = await Promise.all([
+              completeDescriptor(base, descriptor, request, controller),
+              readServerEnvironmentContent(base, descriptor.id, request, controller, digest),
+            ])
+            controller.throwIfAborted()
+            const display = mapDisplay(base, full, raw)
+            if (digest) cache.display.set(key, { digest, content: display })
+            return display
+          })
+          .join(signal)
+  return {
+    content,
+    readiness: { catalog: 'ready', compatibility: 'compatible', media: 'on-demand' },
+    acceptance: {
+      environmentId: descriptor.id,
+      ...(descriptor.gameplayRevision && { gameplayRevision: descriptor.gameplayRevision }),
+      protocolVersion: PROTOCOL_VERSION,
+      resourceRevision: descriptor.resourceRevision,
+      resourcesReady: true,
+    },
+  }
+}
+
+export function serverMediaScope(server: string, descriptor: ServerEnvironmentListing) {
+  return JSON.stringify([
+    environmentServerUrl(server),
+    descriptor.environmentId ?? descriptor.id,
+    descriptor.resourceRevision,
+  ])
+}
+
+function mapDisplay(base: string, descriptor: ServerEnvironmentDescriptor, content: ServerEnvironmentContent) {
   const projects = new Map(descriptor.packages.map(pkg => [pkg.namespace, pkg.projectId]))
   const resourceKey = (project: string, id: string) => JSON.stringify([project, id])
   const remoteResources = new Map(
@@ -156,23 +308,9 @@ export async function prepareServerEnvironment(
     const ns = descriptor.packages.find(pkg => pkg.projectId === r.projectId)?.namespace
     return ns && ns !== 'base' ? ns + ':' + r.id : r.id
   }
-  registerMediaEnvironment(
-    displayContent,
-    JSON.stringify([base, descriptor.environmentId ?? descriptor.id, descriptor.resourceRevision]),
-    [
-      ...descriptor.resources.map(r => ({ ...r, id: name(r), source: base + r.url })),
-      ...(descriptor.remoteResources ?? []).map(r => ({ ...r, id: name(r), source: r.url })),
-    ],
-  )
-  return {
-    content: displayContent,
-    readiness: { catalog: 'ready', compatibility: 'compatible', media: 'on-demand' },
-    acceptance: {
-      environmentId: descriptor.id,
-      ...(descriptor.gameplayRevision && { gameplayRevision: descriptor.gameplayRevision }),
-      protocolVersion: PROTOCOL_VERSION,
-      resourceRevision: descriptor.resourceRevision,
-      resourcesReady: true,
-    },
-  }
+  registerMediaEnvironment(displayContent, serverMediaScope(base, descriptor), [
+    ...descriptor.resources.map(r => ({ ...r, id: name(r), source: base + r.url })),
+    ...(descriptor.remoteResources ?? []).map(r => ({ ...r, id: name(r), source: r.url })),
+  ])
+  return displayContent
 }

@@ -306,7 +306,7 @@ it('requires an unauthenticated public registry probe and can rebuild its pinned
   const exported = await exportProject(dir, output, false, probe)
   expect(probe).toHaveBeenCalledOnce()
   const [requested, options] = vi.mocked(probe).mock.calls[0]
-  expect(String(requested)).toBe(url)
+  expect(requested instanceof Request ? requested.url : requested.toString()).toBe(url)
   expect(options).toMatchObject({ method: 'HEAD', redirect: 'manual', credentials: 'omit' })
   expect(options?.headers).toBeUndefined()
   expect(await exists(join(output, 'artifacts'))).toBe(false)

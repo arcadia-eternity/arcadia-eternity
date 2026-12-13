@@ -80,7 +80,7 @@
           <el-button
             v-if="configurationError || (!loading && !queueEnvironments.length)"
             size="large"
-            @click="loadEnvironments"
+            @click="loadEnvironments()"
             >重新加载</el-button
           >
           <el-button
@@ -107,6 +107,7 @@
 <script setup lang="ts">
 import { randomBattlePoolIssue } from '@arcadia-eternity/const'
 import { createMediaPreloader } from '@/services/environmentMedia'
+import { beginMediaPriority } from '@/services/mediaPriority'
 import { useGameSettingStore } from '@/stores/gameSetting'
 import type { ServerEnvironmentContent } from '@arcadia-eternity/protocol'
 import { computed, onBeforeUnmount, ref, shallowRef, watch, watchEffect } from 'vue'
@@ -127,6 +128,13 @@ const matchmaking = useMatchmakingStore()
 const serverState = useServerStateStore()
 const gameData = useGameDataStore()
 const loading = ref(false)
+watch(
+  () => loading.value && !matchmaking.unavailable && !matchmaking.waiting,
+  (preparing, _, cleanup) => {
+    if (preparing) cleanup(beginMediaPriority('critical'))
+  },
+  { flush: 'sync' },
+)
 const configurationError = ref('')
 const environmentId = ref('')
 const queueEnvironments = computed(() =>
@@ -221,7 +229,10 @@ async function prepareEnvironment() {
   environmentReady.value = false
   configurationError.value = ''
   try {
-    const { content, descriptor } = await rooms.prepareMatchmakingEnvironment(environmentId.value)
+    const [{ content, descriptor }] = await Promise.all([
+      rooms.prepareMatchmakingEnvironment(environmentId.value),
+      gameData.whenReady(),
+    ])
     if (attempt === generation) {
       gameData.applyServerEnvironment(content, {
         environmentId: descriptor.environmentId ?? descriptor.id,
@@ -240,7 +251,7 @@ async function prepareEnvironment() {
   }
 }
 
-async function loadEnvironments() {
+async function loadEnvironments(refresh = true) {
   environmentReady.value = false
   valid.value = false
   preview.value = undefined
@@ -248,7 +259,7 @@ async function loadEnvironments() {
   loading.value = true
   configurationError.value = ''
   try {
-    await rooms.refreshEnvironments()
+    if (refresh) await rooms.refreshEnvironments()
     if (attempt !== generation) return
     const last = storage.getLastMatchingConfig()
     const available = queueEnvironments.value.filter(item => !randomBattlePoolIssue(item.rules?.team))
@@ -290,13 +301,15 @@ function start() {
 
 watch(
   () => [matchmaking.unavailable, matchmaking.waiting, client.serverUrl] as const,
-  ([unavailable, waiting]) => {
+  ([unavailable, waiting, server], previous) => {
     if (unavailable && !waiting) {
       preview.value = undefined
       void gameData.clearServerEnvironment('matchmaking')
     }
-    if (!unavailable && !waiting) void loadEnvironments()
-    else {
+    if (!unavailable && !waiting) {
+      const rejected = previous?.[1] && previous[2] === server && matchmaking.error && rooms.environments.length
+      void loadEnvironments(!rejected)
+    } else {
       ++generation
       configurationError.value = ''
     }

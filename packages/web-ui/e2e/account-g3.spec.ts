@@ -1,5 +1,5 @@
 import { PROTOCOL_VERSION } from '@arcadia-eternity/protocol'
-import { expect, test, type Page, type Route } from 'playwright/test'
+import { expect, test, type Page } from 'playwright/test'
 
 function deployedApiBase(baseURL: string | undefined): string {
   if (!baseURL) throw new Error('Account tests require a deployed site baseURL')
@@ -87,22 +87,24 @@ test('GitHub callback is scrubbed before delayed game assets load and uses an in
     },
   })
 
-  let releaseRuffle: (() => void) | undefined
-  let assetReferer: string | null | undefined
-  await page.route('**/ruffle/ruffle.js*', async (route: Route) => {
-    assetReferer = await route.request().headerValue('referer')
-    await new Promise<void>(resolve => {
-      releaseRuffle = resolve
-    })
-    await route.abort()
+  const manifest = '**/official-content/release.json'
+  const release = Promise.withResolvers<void>()
+  await page.route('**/ruffle/ruffle.js*', route => route.abort())
+  await page.route(manifest, async route => {
+    await release.promise
+    await route.continue()
   })
-
-  await page.goto('/account?code=one-time-code&state=pending-state', { waitUntil: 'domcontentloaded' })
-  await expect.poll(() => Boolean(releaseRuffle)).toBe(true)
-  expect(page.url()).not.toContain('one-time-code')
-  expect(page.url()).not.toContain('pending-state')
-  expect(assetReferer).toBeNull()
-  releaseRuffle!()
+  try {
+    const [asset] = await Promise.all([
+      page.waitForRequest(manifest),
+      page.goto('/account?code=one-time-code&state=pending-state', { waitUntil: 'domcontentloaded' }),
+    ])
+    expect(page.url()).not.toContain('one-time-code')
+    expect(page.url()).not.toContain('pending-state')
+    expect(await asset.headerValue('referer')).toBeNull()
+  } finally {
+    release.resolve()
+  }
   await expect(page.getByText('已绑定的登录方式')).toBeVisible()
   expect(completedProfiles).toHaveLength(1)
   expect(completedProfiles[0].id).toBeTruthy()

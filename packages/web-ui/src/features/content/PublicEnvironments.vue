@@ -27,7 +27,7 @@ import { ElButton, ElDialog, ElTag, ElSkeleton, ElAlert, ElEmpty, ElMessage } fr
 import { environmentPaths } from '@arcadia-eternity/protocol'
 import { useEnvironmentVersionCheck } from './useEnvironmentVersionCheck'
 import { useAuthStore } from '@/stores/auth'
-import { listServerEnvironments, readServerEnvironmentContent } from '@/services/serverEnvironment'
+import { listServerEnvironments, readServerEnvironmentContent, serverMediaScope } from '@/services/serverEnvironment'
 import type { ServerEnvironmentContent, ServerEnvironmentDescriptor } from '@arcadia-eternity/protocol'
 import {
   listBrowserEnvironments,
@@ -61,6 +61,8 @@ type EnvironmentRow = Pick<
   'id' | 'environmentVersion' | 'environmentId' | 'environmentName' | 'isDefault' | 'executionPolicy'
 > & {
   entry?: BrowserWorkspaceEntry
+  mediaScope?: string
+  contentSha256?: string
   installedRevision?: string
   packages: { name: string; version: string; namespace?: string; projectId?: string }[]
 }
@@ -275,6 +277,7 @@ function remove(environment: ManagedEnvironment) {
     })
 }
 
+let publicRequest = fetch
 watch(selected, async (environment, _, onCleanup) => {
   material.value = undefined
   content.value = undefined
@@ -296,7 +299,13 @@ watch(selected, async (environment, _, onCleanup) => {
       content.value = captured.material.content
       return
     }
-    const catalog = await readServerEnvironmentContent(useAuthStore().serverUrl, environment.id, fetch, signal)
+    const catalog = await readServerEnvironmentContent(
+      useAuthStore().serverUrl,
+      environment.id,
+      publicRequest,
+      signal,
+      environment.contentSha256,
+    )
     if (!signal.aborted) content.value = catalog
   } catch {
     if (!signal.aborted) previewError.value = true
@@ -310,6 +319,7 @@ const entries = computed(() =>
   environments.value.map(row => ({
     id: logicalId(row),
     environmentVersion: row.environmentVersion,
+    mediaScope: row.mediaScope,
     name: name(row),
     key: sourceKey(row),
     updateStatus: updateStatus(row.id, row.installedRevision),
@@ -320,6 +330,18 @@ const entries = computed(() =>
 watch(entries, rows => emit('catalog', rows), { immediate: true })
 let controller: AbortController | undefined
 let versions: string | undefined
+if (!props.bundled) {
+  const auth = useAuthStore()
+  watch(
+    () => [auth.serverUrl, auth.serverGeneration, auth.serverInfo?.bootId, auth.session?.sessionId],
+    () => {
+      publicRequest = fetch.bind(globalThis)
+      versions = undefined
+      environments.value = []
+      void refresh()
+    },
+  )
+}
 useEnvironmentVersionCheck(
   () => useAuthStore().serverUrl + environmentPaths.versions,
   () => (props.bundled || loading.value ? undefined : (versions ?? (error.value ? '' : undefined))),
@@ -353,11 +375,14 @@ async function refresh(background = false) {
           isExternalBrowserEnvironment(doc) && doc.environmentPackage?.name === '@arcadia-eternity/environment-default',
         installedRevision: doc.editRevision ?? doc.environmentVersion,
       }))
-    } else
-      result = (await listServerEnvironments(useAuthStore().serverUrl, fetch, request.signal)).map(row => ({
+    } else {
+      const server = useAuthStore().serverUrl
+      result = (await listServerEnvironments(server, publicRequest, request.signal)).map(row => ({
         ...row,
+        mediaScope: serverMediaScope(server, row),
         installedRevision: undefined,
       }))
+    }
     if (!request.signal.aborted) {
       if (!props.bundled) versions = JSON.stringify(result.map(row => [row.id, row.environmentVersion]))
       error.value = ''

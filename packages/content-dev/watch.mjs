@@ -33,6 +33,7 @@ export async function watchContentDev(
       'release-test-npm.mjs',
       'package.json',
       'tsconfig.json',
+      '../../tsconfig.base.json',
       '../../docs/guides/ugc-authoring-agent',
       '../../docs/guides/seer2-recreate-pet',
     ].map(path => resolve(directory, path)),

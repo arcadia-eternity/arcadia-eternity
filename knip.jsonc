@@ -3,29 +3,22 @@
 // Public package entry exports are retained; unused enum members are not a deletion policy.
 // Desktop tools resolve through web-ui/content-dev; the packaged profile owner resolves local-profile from the staged root.
 // Ruffle is copied by Vite; rebuild and npm are used by desktop staging; base loads pack-loader in its build script.
-// The SWF verifier imports /src/... through the running Vite server.
 // Vite/Vitest configs import built workspace packages: scan them as source entries, never execute them.
-// The TypeScript 7 lint backend is an optional peer loaded dynamically by typescript-eslint.
 {
-  "ignore": ["**/dist/**"],
   "ignoreExportsUsedInFile": true,
   "workspaces": {
     ".": {
-      "entry": ["scripts/*.{ts,mjs}", "examples/*.ts"],
+      "entry": ["scripts/*.{ts,mjs}", "examples/*.ts", "vitest.config.ts"],
       "project": ["bin/**/*.ts", "scripts/**/*.{ts,mjs}", "examples/**/*.ts", "*.{js,mjs,ts}"],
       // The host resolves the two official recipe manifests through the SDK.
-      "ignoreDependencies": ["@typescript/native", "@arcadia-eternity/local-profile"],
+      "ignoreDependencies": ["@arcadia-eternity/local-profile"],
     },
     "packages/web-ui": {
       "entry": [
         "src/main.ts",
         "electron/*preload.cjs",
-        "electron/offline-builder.mjs",
         "scripts/*.mjs",
-        "workshop-runtime/*.mjs",
         "playwright*.config.ts",
-        "index.html",
-        "src/features/workshop/installerEntry.ts",
         "src/styles.css",
         "scripts/build-web-content.d.mts",
         "scripts/web-installation.d.mts",
@@ -37,22 +30,15 @@
         "config": [],
       },
       "ignoreDependencies": ["@ruffle-rs/ruffle", "@electron/rebuild"],
-      "ignoreUnresolved": ["/src/services/swf/adapter.ts", "/src/services/swf/assets.ts"],
       "vite": {
         "config": [],
       },
     },
     "packages/content-dev": {
       "entry": [
-        "src/index.ts",
         "src/cli.ts",
         "src/mcp.ts",
         "src/skin-mcp.ts",
-        "src/testing.ts",
-        "src/author-api.ts",
-        "src/content-workspace.ts",
-        "src/managed-projects.ts",
-        "src/environment-rules.ts",
         "src/build-content.ts",
         "src/rename.ts",
         "test/*.test.mjs",
@@ -66,7 +52,7 @@
       "project": ["src/**/*.ts", "test/*.mjs", "*.mjs"],
     },
     "examples/ugc/slow": {
-      "entry": ["src/effects/**/*.effect.ts", "test/*.test.mjs", "build.mjs"],
+      "entry": ["src/effects/**/*.effect.ts", "test/*.test.mjs"],
       "project": ["src/**/*.ts", "test/*.mjs"],
     },
     "packages/battle": {
@@ -85,13 +71,13 @@
     // Environment manifests declare content dependencies without importing code.
     "packs/environment-*": { "ignoreDependencies": ["@arcadia-eternity/data-pack-base"] },
     "packs/base": {
-      "entry": ["effects.ts", "src/effects/**/*.effect.ts"],
+      "entry": ["src/effects/**/*.effect.ts"],
     },
     "packages/server": {
       "vitest": {
         "config": [],
       },
-      "entry": ["vitest.config.{ts,mjs}"],
+      "entry": ["index.ts", "src/index.ts", "vitest.config.{ts,mjs}"],
     },
     "packages/cli": {
       "vitest": {

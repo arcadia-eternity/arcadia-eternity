@@ -1,5 +1,6 @@
 import { afterEach, expect, it, vi } from 'vitest'
 import { mount, flushPromises } from '@vue/test-utils'
+import { useAuthStore } from '@/stores/auth'
 import PublicEnvironments from '../PublicEnvironments.vue'
 import EnvironmentWorkspace from '../../management/EnvironmentWorkspace.vue'
 const { list, read, readCatalog, applyEdit } = vi.hoisted(() => ({
@@ -8,8 +9,16 @@ const { list, read, readCatalog, applyEdit } = vi.hoisted(() => ({
   read: vi.fn(),
   readCatalog: vi.fn(),
 }))
-vi.mock('@/stores/auth', () => ({ useAuthStore: () => ({ serverUrl: 'https://paired.example' }) }))
-vi.mock('@/services/serverEnvironment', () => ({ listServerEnvironments: list, readServerEnvironmentContent: read }))
+vi.mock('@/stores/auth', async () => {
+  const { reactive } = await import('vue')
+  const auth = reactive({ serverUrl: 'https://paired.example', serverGeneration: 0 })
+  return { useAuthStore: () => auth }
+})
+vi.mock('@/services/serverEnvironment', async original => ({
+  ...(await original<typeof import('@/services/serverEnvironment')>()),
+  listServerEnvironments: list,
+  readServerEnvironmentContent: read,
+}))
 vi.mock('@/services/preparedWebEnvironment', () => ({
   hasPreparedWebEnvironment: () => false,
   readPreparedWebCatalog: readCatalog,
@@ -151,6 +160,22 @@ it('reloads the public catalog only when the visible tab detects a new publicati
     vi.unstubAllGlobals()
     vi.useRealTimers()
   }
+})
+
+it('drops late listings from the previous connection and derives usage from the new summary', async () => {
+  const previous = Promise.withResolvers<unknown[]>()
+  const current = { id: 'a'.repeat(64), environmentId: 'ranked', resourceRevision: 'new', packages: [] }
+  list.mockReturnValueOnce(previous.promise).mockResolvedValueOnce([current])
+  page = mount(PublicEnvironments, { props: { selection: null } })
+  useAuthStore().serverGeneration++
+  await flushPromises()
+  expect(list.mock.calls[0]![2].aborted).toBe(true)
+  previous.resolve([{ ...current, resourceRevision: 'old' }])
+  await flushPromises()
+  expect(page.emitted('catalog')!.at(-1)![0]).toMatchObject([
+    { mediaScope: JSON.stringify(['https://paired.example', 'ranked', 'new']) },
+  ])
+  expect(read).not.toHaveBeenCalled()
 })
 
 it('aborts obsolete public requests on refresh and unmount', async () => {

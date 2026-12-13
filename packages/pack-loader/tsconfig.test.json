@@ -1,5 +1,0 @@
-{
-  "extends": "./tsconfig.json",
-  "compilerOptions": { "composite": false, "noEmit": true, "allowImportingTsExtensions": true },
-  "include": ["./src/**/*", "./native.ts", "./workshop.ts", "./test/**/*.ts"]
-}

@@ -9,6 +9,7 @@ import { setGlobalLogger } from '@arcadia-eternity/battle/engine'
 import { digestJson } from '@arcadia-eternity/pack-loader/native'
 import type { PersonalEnvironmentReference, PrivateRoomInfo, ServerSession } from '@arcadia-eternity/protocol'
 import { createSingleProcessApp } from '../src/runtime/app'
+import { loadServerBase } from '../src/runtime/native'
 import input from '../../battle/test/fixtures/official-switch.input.json'
 
 const { maxHp: _maxHp, ...basePet } = input.teams[1].team[0]
@@ -29,7 +30,10 @@ const builtinTeam = input.teams[1].team.map(({ maxHp: _hp, ...pet }) => ({
 const apps: ReturnType<typeof createSingleProcessApp>[] = []
 const sockets: Socket[] = []
 
-beforeAll(() => setGlobalLogger({ debug() {}, info() {}, warn() {}, error() {} }))
+beforeAll(async () => {
+  setGlobalLogger({ debug() {}, info() {}, warn() {}, error() {} })
+  await loadServerBase()
+})
 afterEach(async () => {
   vi.restoreAllMocks()
   sockets.splice(0).forEach(socket => socket.disconnect())

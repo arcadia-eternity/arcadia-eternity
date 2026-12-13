@@ -11,10 +11,11 @@ import {
   type WebContents,
 } from 'electron'
 import { createFrameBroker, validFrameSize } from './swf-frame-broker.ts'
+import { playbackFiles } from '../src/services/swf/playbackFiles.ts'
 import type { SwfBounds, SwfEvent, SwfFrameAck } from '../src/services/swf/protocol.ts'
 import type { DesktopFrameEvent } from './local-battle-ipc.ts'
 import { randomUUID } from 'node:crypto'
-import { readFile, readdir } from 'node:fs/promises'
+import { readFile } from 'node:fs/promises'
 import { fileURLToPath, pathToFileURL } from 'node:url'
 import {
   PLAYER_URL,
@@ -71,6 +72,7 @@ export function createSwfHost({
   watchdogMs = 8000,
 }: SwfHostOptions) {
   const records = new Map<string, SwfRecord>()
+  let installedRuntime: Promise<Record<string, ArrayBuffer>> | undefined
   const registered: string[] = []
   let ipc: IpcMain | undefined
   const key = (id: number, instance: unknown) => `${id}:${instance}`
@@ -95,6 +97,7 @@ export function createSwfHost({
     r.frames.dispose()
     r.view.webContents.removeListener('paint', r.paint)
     records.delete(r.key)
+    if (!records.size) installedRuntime = undefined
     const wc = r.view.webContents
     // Window/session isolation alone does not prove a unique process. Never crash a shared UI process.
     if (!wc.isDestroyed()) {
@@ -237,28 +240,30 @@ export function createSwfHost({
       ownerProcessId: owner.webContents.getOSProcessId(),
     }
   }
-  let installedRuntime: Promise<Record<string, ArrayBuffer>> | undefined
+  async function readInstalledRuntime() {
+    const directory = pathToFileURL(runtimeDirectory + '/')
+    const files = await Promise.all(
+      playbackFiles().map(async name => {
+        const bytes = await readFile(new URL(name, directory))
+        const buffer =
+          bytes.byteLength === bytes.buffer.byteLength
+            ? bytes.buffer
+            : bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength)
+        return [name, buffer] as const
+      }),
+    )
+    const runtime = Object.fromEntries(files)
+    if (!validSwfRuntime(runtime)) throw new Error('Bundled Ruffle runtime exceeds limits')
+    return runtime
+  }
   function getInstalledRuntime() {
-    installedRuntime ??= (async () => {
-      const names = (await readdir(runtimeDirectory)).filter(name =>
-        /^(ruffle\.js|core\.ruffle\.[a-f0-9]+\.js|[a-f0-9]+\.wasm)$/.test(name),
-      )
-      if (!names.includes('ruffle.js') || names.length > 8) throw new Error('Bundled Ruffle runtime unavailable')
-      const runtime = Object.fromEntries(
-        await Promise.all(
-          names.map(async name => {
-            const bytes = await readFile(new URL(name, pathToFileURL(runtimeDirectory + '/')))
-            return [name, bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength)]
-          }),
-        ),
-      )
-      if (!validSwfRuntime(runtime)) throw new Error('Bundled Ruffle runtime exceeds limits')
-      return runtime
-    })().catch(error => {
-      installedRuntime = undefined
-      throw error
+    if (installedRuntime) return installedRuntime
+    const loading = readInstalledRuntime()
+    installedRuntime = loading
+    void loading.catch(() => {
+      if (installedRuntime === loading) installedRuntime = undefined
     })
-    return installedRuntime
+    return loading
   }
   function registerIpc(ipcMain: IpcMain) {
     if (ipc) throw new Error('SWF IPC already registered')

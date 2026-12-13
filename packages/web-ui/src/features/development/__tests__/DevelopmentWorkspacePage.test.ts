@@ -235,7 +235,7 @@ describe('development workspace page', () => {
     expect(body.content.data.species[0].ability).toEqual([{ $ref: { projectId: 'other', kind: 'mark', id: 'guard' } }])
     expect(fetch.mock.calls[1][1].credentials).toBe('omit')
     expect(fetch.mock.calls[2][1].credentials).toBe('omit')
-    expect(fetch.mock.calls[1][1].headers).toBeUndefined()
+    expect(fetch.mock.calls[1][1].headers).toStrictEqual({ Accept: 'application/vnd.arcadia.summary+json' })
     expect(fetch.mock.calls[2][1].headers).toBeUndefined()
     expect(wrapper.text()).toContain('无法确认源码项目的 npm 依赖')
     wrapper.unmount()

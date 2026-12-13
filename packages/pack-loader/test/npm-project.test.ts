@@ -21,6 +21,7 @@ import {
   UseSkillContext,
   RemoveMarkContext,
   type ContentCatalog,
+  type baseSkillId,
   parameterAddress,
   setGlobalLogger,
   type Battle,
@@ -917,13 +918,16 @@ it('loads an installed official catalog alongside ordinary npm content dependenc
   const prepared = await prepare(directory)
   expect(prepared.content.getSkill('skill_zhuangji').power).toBe(35)
   expect(prepared.content.getSkill('slow:strike').power).toBe(30)
-  expect(prepared.data.species.find(row => row.id === 'consumer:pet')?.learnable_skills).toEqual([
+  const pet = prepared.data.species.find(
+    row => typeof row === 'object' && row && 'id' in row && row.id === 'consumer:pet',
+  )
+  expect(pet).toHaveProperty('learnable_skills', [
     { skill_id: 'skill_zhuangji', level: 1, hidden: false },
     { skill_id: 'slow:strike', level: 1, hidden: false },
   ])
   const content = await prepareSandboxContent(prepared.sandbox)
   try {
-    expect(content.content.getSkill('skill_zhuangji').power).toBe(35)
+    expect(content.content.getSkill('skill_zhuangji' as baseSkillId).power).toBe(35)
   } finally {
     content.dispose()
   }
@@ -941,8 +945,8 @@ it('loads an installed official catalog alongside ordinary npm content dependenc
   expect(rebuilt.revision).toBe(prepared.revision)
   const rebuiltContent = await prepareSandboxContent(rebuilt.sandbox)
   try {
-    expect(rebuiltContent.content.getSkill('skill_zhuangji').power).toBe(35)
-    expect(rebuiltContent.content.getSkill('slow:strike').power).toBe(30)
+    expect(rebuiltContent.content.getSkill('skill_zhuangji' as baseSkillId).power).toBe(35)
+    expect(rebuiltContent.content.getSkill('slow:strike' as baseSkillId).power).toBe(30)
   } finally {
     rebuiltContent.dispose()
   }

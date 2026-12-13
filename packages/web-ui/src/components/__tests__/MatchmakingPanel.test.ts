@@ -40,7 +40,7 @@ vi.mock('@/stores/privateRoom', () => ({ usePrivateRoomStore: () => mocks.rooms 
 vi.mock('@/stores/auth', () => ({ useAuthStore: () => ({ session: null }) }))
 vi.mock('@/stores/battleClient', () => ({ useBattleClientStore: () => mocks.client }))
 vi.mock('@/stores/gameData', () => ({
-  useGameDataStore: () => ({ applyServerEnvironment: vi.fn(), clearServerEnvironment: vi.fn() }),
+  useGameDataStore: () => ({ whenReady: vi.fn(), applyServerEnvironment: vi.fn(), clearServerEnvironment: vi.fn() }),
 }))
 vi.mock('@/stores/petStorage', () => ({
   usePetStorageStore: () => ({

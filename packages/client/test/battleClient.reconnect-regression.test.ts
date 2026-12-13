@@ -1,10 +1,16 @@
-import { PROTOCOL_VERSION } from '@arcadia-eternity/protocol'
+import { PROTOCOL_VERSION, type ClientToServerEvents } from '@arcadia-eternity/protocol'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { TimerState, type PlayerTimerState, type TimerConfig } from '@arcadia-eternity/const'
+import { TimerState, type playerId, type PlayerTimerState, type TimerConfig } from '@arcadia-eternity/const'
 import { BattleClient } from '../src/client'
 
 const mockedSocketIo = vi.hoisted(() => {
-  type Handler = (...args: any[]) => void
+  type Handler = (...args: unknown[]) => void
+  type Ack = (response: unknown) => void
+  type Responders = {
+    [Event in keyof ClientToServerEvents]: Parameters<ClientToServerEvents[Event]> extends [unknown, unknown]
+      ? (request: Record<string, unknown>, ack: Ack) => void
+      : (ack: Ack) => void
+  }
 
   class FakeSocket {
     connected = false
@@ -16,7 +22,7 @@ const mockedSocketIo = vi.hoisted(() => {
 
     private listeners = new Map<string, Set<Handler>>()
     private onceListeners = new Map<string, Set<Handler>>()
-    private responders = new Map<string, Handler>()
+    private responders = new Map<string, Responders[keyof Responders]>()
 
     on(event: string, handler: Handler): this {
       if (!this.listeners.has(event)) {
@@ -46,11 +52,11 @@ const mockedSocketIo = vi.hoisted(() => {
       return this
     }
 
-    emit(event: string, ...args: any[]): this {
+    emit(event: string, ...args: unknown[]): this {
       this.emitted.push(event)
       const responder = this.responders.get(event)
       if (responder) {
-        responder(...args)
+        Reflect.apply(responder, undefined, args)
       }
       return this
     }
@@ -80,11 +86,11 @@ const mockedSocketIo = vi.hoisted(() => {
       return this
     }
 
-    setResponder(event: string, responder: Handler): void {
+    setResponder<Event extends keyof Responders>(event: Event, responder: Responders[Event]): void {
       this.responders.set(event, responder)
     }
 
-    trigger(event: string, ...args: any[]): void {
+    trigger(event: string, ...args: unknown[]): void {
       const persistentHandlers = this.listeners.get(event)
       if (persistentHandlers) {
         for (const handler of persistentHandlers) {
@@ -109,7 +115,10 @@ const mockedSocketIo = vi.hoisted(() => {
 })
 
 vi.mock('socket.io-client', () => ({
-  io: (_url: string, options: Record<string, any>) => {
+  io: (
+    _url: string,
+    options: { auth?: InstanceType<typeof mockedSocketIo.FakeSocket>['auth']; query?: Record<string, unknown> },
+  ) => {
     const socket = new mockedSocketIo.FakeSocket()
     socket.auth = options.auth ?? {}
     socket.io.opts.query = options.query ?? {}
@@ -186,7 +195,7 @@ describe('BattleClient reconnect regressions', () => {
     const { client, socket } = await createConnectedBattleClient()
     const battleTerminated = vi.fn()
 
-    ;(client as any).on('battleTerminated', battleTerminated)
+    client.on('battleTerminated', battleTerminated)
 
     socket.trigger('battleEvent', {
       type: 'BATTLE_END',
@@ -203,7 +212,7 @@ describe('BattleClient reconnect regressions', () => {
     const { client, socket } = await createConnectedBattleClient()
     const battleTerminated = vi.fn()
 
-    ;(client as any).on('battleTerminated', battleTerminated)
+    client.on('battleTerminated', battleTerminated)
     socket.trigger('roomClosed', { roomId: 'room-1' })
 
     expect(client.currentState.battle).toBe('ended')
@@ -217,14 +226,14 @@ describe('BattleClient reconnect regressions', () => {
     const timerSnapshotHandler = vi.fn()
     const timerStates: PlayerTimerState[] = [
       {
-        playerId: 'player-1',
+        playerId: 'player-1' as playerId,
         state: TimerState.Running,
         remainingTurnTime: 22,
         remainingTotalTime: 120,
         lastUpdateTime: Date.now(),
       },
       {
-        playerId: 'player-2',
+        playerId: 'player-2' as playerId,
         state: TimerState.Paused,
         remainingTurnTime: 11,
         remainingTotalTime: 80,
@@ -332,7 +341,7 @@ describe('BattleClient server session authorization', () => {
   it('reacquires an expired session and clears its former room instead of reclaiming it by UID', async () => {
     const { client, socket, refreshAuth } = createAuthenticatedClient()
     const terminated = vi.fn()
-    ;(client as any).on('battleTerminated', terminated)
+    client.on('battleTerminated', terminated)
     await client.connect()
     enterBattle(socket)
     socket.trigger('timerSnapshot', { snapshots: [{ playerId: 'seat-old' }] })
@@ -417,7 +426,7 @@ describe('BattleClient command ordering', () => {
       requests.push(request)
       if (requests.length === 2) ack({ status: 'SUCCESS', data: { status: 'ACTION_ACCEPTED' } })
     })
-    const action = { player: 'seat-a', type: 'do-nothing' } as any
+    const action = { player: 'seat-a', type: 'do-nothing' } as const
     const submitted = client.sendplayerSelection(action)
     await vi.advanceTimersByTimeAsync(30000)
     await submitted
@@ -439,9 +448,9 @@ describe('BattleClient command ordering', () => {
       battleState: 'active',
       fullBattleState: { currentTurn: 7 },
     })
-    await client.sendplayerSelection({ player: 'seat-a', type: 'do-nothing' } as any)
+    await client.sendplayerSelection({ player: 'seat-a', type: 'do-nothing' })
     socket.trigger('battleEventBatch', [{ type: 'TURN_START', data: { turn: 8 }, stateDelta: { currentTurn: [7, 8] } }])
-    await client.sendplayerSelection({ player: 'seat-a', type: 'do-nothing' } as any)
+    await client.sendplayerSelection({ player: 'seat-a', type: 'do-nothing' })
     expect(requests.map(request => request.expectedTurn)).toEqual([7, 8])
     expect(requests[0].requestId).not.toBe(requests[1].requestId)
   })
@@ -451,7 +460,7 @@ describe('BattleClient command ordering', () => {
     socket.setResponder('getState', ack => ack({ status: 'SUCCESS', data: { currentTurn: 3 } }))
     const submit = vi.fn((_request, ack) => ack({ status: 'SUCCESS', data: { status: 'ACTION_ACCEPTED' } }))
     socket.setResponder('submitPlayerSelection', submit)
-    await client.sendplayerSelection({ player: 'seat-a', type: 'do-nothing' } as any)
+    await client.sendplayerSelection({ player: 'seat-a', type: 'do-nothing' })
     expect(submit).toHaveBeenCalledWith(expect.objectContaining({ expectedTurn: 3 }), expect.any(Function))
   })
 
@@ -480,7 +489,7 @@ describe('BattleClient command ordering', () => {
       protocolVersion: PROTOCOL_VERSION,
       resourceRevision: 'b'.repeat(64),
       resourcesReady: true,
-    }
+    } as const
     await expect(
       client.createPrivateRoom({ environmentId: environment.environmentId, config: { battleMode: 'server' } }),
     ).resolves.toBe('UGC123')

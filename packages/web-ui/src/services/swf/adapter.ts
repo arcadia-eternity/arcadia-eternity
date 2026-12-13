@@ -23,6 +23,23 @@ interface DesktopBridge {
   dispose(options: { instance: string }): Promise<unknown>
   onEvent(callback: (value: unknown) => void): () => void
 }
+let preferCanvas: boolean | undefined
+
+function usesSwiftShader() {
+  try {
+    const context = document.createElement('canvas').getContext('webgl2')
+    if (!context) return false
+    try {
+      const info = context.getExtension('WEBGL_debug_renderer_info')
+      return !!info && /SwiftShader/i.test(context.getParameter(info.UNMASKED_RENDERER_WEBGL))
+    } finally {
+      context.getExtension('WEBGL_lose_context')?.loseContext()
+    }
+  } catch {
+    return false
+  }
+}
+
 export function createSwfPlayer(element: HTMLElement, onEvent: SwfEventHandler): SwfPlayer {
   const instance = crypto.randomUUID()
   let task = 0,
@@ -87,9 +104,15 @@ export function createSwfPlayer(element: HTMLElement, onEvent: SwfEventHandler):
     if (timer) clearTimeout(timer)
     port?.close()
     port = undefined
-    frame?.remove()
+    if (frame) {
+      frame.onload = null
+      frame.remove()
+    }
     frame = undefined
-    canvas?.remove()
+    if (canvas) {
+      canvas.width = canvas.height = 0
+      canvas.remove()
+    }
     canvas = undefined
     context = undefined
     pendingReady = undefined
@@ -150,7 +173,7 @@ export function createSwfPlayer(element: HTMLElement, onEvent: SwfEventHandler):
     let bitmap: ImageBitmap | undefined
     const target = canvas
     try {
-      bitmap = await createImageBitmap(new Blob([value.png.slice().buffer as ArrayBuffer], { type: 'image/png' }))
+      bitmap = await createImageBitmap(new Blob([value.png as Uint8Array<ArrayBuffer>], { type: 'image/png' }))
       if (disposed || value.task !== task || target !== canvas || !canvas || !context) return
       if (bitmap.width !== value.width || bitmap.height !== value.height)
         throw new Error('Invalid decoded frame dimensions')
@@ -207,6 +230,7 @@ export function createSwfPlayer(element: HTMLElement, onEvent: SwfEventHandler):
     if (desktop) void desktop.send(value).catch(() => fail('Desktop playback unavailable'))
     else port?.postMessage(value)
   }
+  const unexpectedNavigation = () => fail('Playback document navigated')
   return {
     async load(bytes: SwfBytes) {
       if (disposed) throw new Error('Playback disposed')
@@ -225,7 +249,7 @@ export function createSwfPlayer(element: HTMLElement, onEvent: SwfEventHandler):
       })
       void ready.catch(() => {})
       try {
-        const runtime = desktop ? undefined : await readSwfRuntime(loading.signal)
+        const runtime = desktop ? undefined : await readSwfRuntime(loading.signal, 'playback')
         if (disposed || loadingTask !== task) throw new Error('Playback replaced')
         // Network reads have their own idle timeout. Start the player clock once the runtime is available.
         timer = setTimeout(() => fail('Animation loading timed out'), 5 * 60_000)
@@ -261,19 +285,15 @@ export function createSwfPlayer(element: HTMLElement, onEvent: SwfEventHandler):
           frame.style.cssText = 'border:0;width:100%;height:100%;pointer-events:none;background:transparent'
           frame.srcdoc = playerDocument
           const child = frame
-          let connected = false
           child.onload = () => {
-            if (connected) {
-              fail('Playback document navigated')
-              return
-            }
-            connected = true
             if (disposed || frame !== child || loadingTask !== task) return
+            child.onload = unexpectedNavigation
             const channel = new MessageChannel()
             port = channel.port1
             port.onmessage = e => receive(e.data)
             port.start()
-            child.contentWindow?.postMessage({ type: 'arcadia-swf-connect' }, '*', [channel.port2])
+            preferCanvas ??= usesSwiftShader()
+            child.contentWindow?.postMessage({ type: 'arcadia-swf-connect', preferCanvas }, '*', [channel.port2])
             port.postMessage(load)
           }
           element.append(child)

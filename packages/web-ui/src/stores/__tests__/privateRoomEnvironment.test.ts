@@ -492,6 +492,20 @@ it('keeps a running battle active if leaving the old server fails', async () => 
   expect(store.currentRoom?.battleRoomId).toBe('battle-a')
 })
 
+it('discards a superseded admission response even on the same server', async () => {
+  const store = usePrivateRoomStore()
+  const stale = Promise.withResolvers<unknown[]>()
+  const current = { id: 'match-environment', packages: [], matchmakingEnabled: false }
+  mocks.list.mockReturnValueOnce(stale.promise).mockResolvedValueOnce([current])
+  const joining = store.joinMatchmaking([], current.id)
+  await store.refreshEnvironments()
+  stale.resolve([{ ...current, matchmakingEnabled: true }])
+  await expect(joining).rejects.toThrow('对战内容已变化')
+  expect(store.environments).toEqual([current])
+  expect(mocks.prepare).not.toHaveBeenCalled()
+  expect(mocks.client.joinMatchmaking).not.toHaveBeenCalled()
+})
+
 it('cancels content preparation before it can apply metadata or enter matchmaking', async () => {
   const store = usePrivateRoomStore()
   const descriptor = { id: 'match-environment', packages: [] }

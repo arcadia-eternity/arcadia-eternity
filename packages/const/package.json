@@ -1,6 +1,6 @@
 {
   "name": "@arcadia-eternity/const",
-  "version": "6.26.3",
+  "version": "6.26.4",
   "description": "",
   "keywords": [],
   "main": "./dist/index.js",
@@ -10,10 +10,10 @@
     "clear": "rm -rf dist",
     "build:code": "rolldown -c",
     "watch:code": "rolldown -c --watch",
-    "watch:types": "pnpm exec tsgo --emitDeclarationOnly --preserveSymlinks --skipLibCheck --watch --preserveWatchOutput",
+    "watch:types": "node ../../scripts/tsgo.mjs --emitDeclarationOnly --preserveSymlinks --skipLibCheck --watch --preserveWatchOutput",
     "watch": "run-p watch:code watch:types",
-    "build:types": "pnpm exec tsgo --emitDeclarationOnly --preserveSymlinks --skipLibCheck",
-    "typecheck": "pnpm exec tsgo --noEmit --skipLibCheck"
+    "build:types": "node ../../scripts/tsgo.mjs --emitDeclarationOnly --preserveSymlinks --skipLibCheck",
+    "typecheck": "node ../../scripts/tsgo.mjs --noEmit --skipLibCheck"
   },
   "author": "yuuinih",
   "license": "MIT",

@@ -4,7 +4,7 @@ import { Refresh, Loading } from '@element-plus/icons-vue'
 import { createReusableTemplate } from '@vueuse/core'
 import { computed, onScopeDispose, ref, shallowRef, watch } from 'vue'
 import type { EnvironmentPreference, PetOrigin } from '@arcadia-eternity/local-profile'
-import type { ManagedEnvironmentInstallation, ServerEnvironmentDescriptor } from '@arcadia-eternity/protocol'
+import type { ManagedEnvironmentInstallation, ServerEnvironmentListing } from '@arcadia-eternity/protocol'
 import { useAuthStore } from '@/stores/auth'
 import { useBattleClientStore } from '@/stores/battleClient'
 import { useGameDataStore } from '@/stores/gameData'
@@ -32,7 +32,7 @@ type Choice = {
   preference: EnvironmentPreference
   previousEnvironmentIds?: string[]
   previousEnvironmentVersions?: string[]
-  server?: ServerEnvironmentDescriptor
+  server?: ServerEnvironmentListing
 }
 const local = shallowRef<Choice[]>([])
 const published = shallowRef<Choice[]>([])

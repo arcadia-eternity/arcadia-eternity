@@ -48,6 +48,7 @@
           '空',
         ]
         let port,
+          preferCanvas = false,
           owner,
           task = 0,
           incoming = 0,
@@ -178,15 +179,21 @@
               '878d548199cddef07035.wasm',
               '172de42e6619eac8f371.wasm',
             ]
+            const selected =
+              runtime && Object.keys(runtime).length === 3
+                ? [names[0], ...(runtime[names[1]] ? [names[1], names[4]] : [names[2], names[3]])]
+                : names
             if (
               !runtime ||
-              Object.keys(runtime).length !== 5 ||
-              !names.every(n => runtime[n] instanceof ArrayBuffer && runtime[n].byteLength < 33554432)
+              Object.keys(runtime).length !== selected.length ||
+              !selected.every(
+                n => runtime[n] instanceof ArrayBuffer && runtime[n].byteLength > 0 && runtime[n].byteLength < 33554432,
+              )
             )
               throw Error('Invalid bundled runtime')
             if (!window.RufflePlayer?.newest) {
               const urls = {}
-              for (const name of names.slice(1))
+              for (const name of selected.slice(1))
                 urls[name] = blob(runtime[name], name.endsWith('.wasm') ? 'application/wasm' : 'text/javascript')
               let js = new TextDecoder().decode(runtime['ruffle.js'])
               for (const name of names.slice(3)) js = js.replace('a.p+"' + name + '"', JSON.stringify(urls[name]))
@@ -206,6 +213,7 @@
               if (!window.RufflePlayer?.newest) throw Error('Bundled Ruffle failed to initialize')
             }
             if (disposed || task !== loadingTask) return
+            const runtimeBlobCount = blobs.length
             const movie = blob(data.movie, 'application/x-shockwave-flash')
             const timeline = data.timeline
             const preview = timeline === 'team' || timeline === 'asset'
@@ -216,6 +224,7 @@
             document.getElementById('player').append(player)
             window.addEventListener('message', cosmetic)
             await player.ruffle().load({
+              ...(preferCanvas && { preferredRenderer: 'canvas' }),
               data: new Uint8Array(data.container),
               parameters: {
                 url: movie,
@@ -240,6 +249,7 @@
               maxExecutionDuration: 5,
             })
             if (disposed || task !== loadingTask) return
+            for (const url of blobs.splice(0, runtimeBlobCount)) URL.revokeObjectURL(url)
             const statesDeadline = performance.now() + 5 * 60_000
             while (performance.now() < statesDeadline && !disposed && task === loadingTask) {
               const available = player?.getAvailableStates?.()
@@ -275,6 +285,7 @@
           window.addEventListener('message', function connect(e) {
             if (port || e.source !== parent || e.data?.type !== 'arcadia-swf-connect' || e.ports.length !== 1) return
             port = e.ports[0]
+            preferCanvas = e.data.preferCanvas === true
             window.removeEventListener('message', connect)
             port.onmessage = e => receive(e.data)
             port.start()

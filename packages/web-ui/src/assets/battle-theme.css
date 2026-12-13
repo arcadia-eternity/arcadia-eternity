@@ -1123,6 +1123,7 @@
 .battle-stage__backdrop {
   position: absolute;
   inset: 0;
+  background-color: #183447;
   background-position: center;
   background-size: cover;
   background-repeat: no-repeat;

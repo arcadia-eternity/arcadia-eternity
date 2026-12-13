@@ -20,6 +20,8 @@ import {
 } from './mediaRegistry'
 
 const MEMORY_LIMIT = 96 * 1024 * 1024
+const BULK_BUFFER_LIMIT = 1024 * 1024
+const HIDDEN_MEMORY_LIMIT = 16 * 1024 * 1024
 export type { MediaCatalog, MediaEnvironment, MediaResource } from './mediaRegistry'
 export { registerMediaEnvironment } from './mediaRegistry'
 // The package declares the roles and their defaults. Old catalogs can still resolve the same resource IDs.
@@ -104,21 +106,58 @@ export const canPersistMedia = (environment: MediaEnvironment, url: string, dige
   !!digest || (!environment.scope.startsWith('session/') && /^https?:\/\//.test(url) && !localContentUrl.test(url))
 export const mediaCachePrefix = 'arcadia-environment-media-v1/'
 const cacheName = (scope: string) => mediaCachePrefix + scope
-const memory = new LRUCache<string, Uint8Array>({ maxSize: MEMORY_LIMIT, sizeCalculation: bytes => bytes.byteLength })
+const memory = new LRUCache<string, Uint8Array>({
+  maxSize: MEMORY_LIMIT - BULK_BUFFER_LIMIT,
+  sizeCalculation: bytes => bytes.byteLength,
+})
+type MediaContent = { bytes: Uint8Array; hash: string }
+const recentWrites = new LRUCache<string, MediaContent>({
+  max: 128,
+  maxSize: BULK_BUFFER_LIMIT,
+  sizeCalculation: content => content.bytes.byteLength,
+})
 // A URL without a declared hash is an alias only inside its environment revision.
 const aliases = new LRUCache<string, string>({ max: 8192 })
-function remember(bytes: Uint8Array, digest: string, alias?: string) {
-  if (alias) aliases.set(alias, digest)
-  if (!memory.has(digest)) memory.set(digest, bytes)
+function bufferedMedia(key: string) {
+  const recent = recentWrites.get(key)
+  if (recent) return recent
+  for (const write of writes.values()) if (write.mediaKey === key) return write.content
 }
-type MediaContent = { bytes: Uint8Array; hash: string }
-const pending = new SharedReads<MediaContent, { url: string; maxBytes: number }>()
+function cachedMedia(digest: string | undefined, alias: string, bulk: boolean, maxBytes: number, kind?: MediaKind) {
+  const hash = digest ?? (bulk ? aliases.peek(alias) : aliases.get(alias))
+  const bytes = hash ? (bulk ? memory.peek(hash) : memory.get(hash)) : undefined
+  const hit = bytes && hash ? { bytes, hash } : bufferedMedia(digest ?? alias)
+  if (!hit) return
+  if (hit.bytes.byteLength > maxBytes) throw new ResourceSizeError()
+  if (kind) inspectOwnedMedia(kind, hit.bytes)
+  if (!bytes && !bulk) remember(hit, digest ? undefined : alias)
+  return hit
+}
+function remember(content: MediaContent, alias?: string) {
+  recentWrites.delete(alias ?? content.hash)
+  if (alias) aliases.set(alias, content.hash)
+  if (!memory.has(content.hash)) memory.set(content.hash, content.bytes)
+}
+const pending = new SharedReads<
+  MediaContent,
+  { url: string; maxBytes: number; priority?: RequestPriority; localOnly: boolean }
+>()
 
 export const digestPrefix = 'https://arcadia-media.invalid/sha256/'
 const digestUrl = (digest: string) => digestPrefix + digest
 // Receipts follow the lifetime of the verified bytes, without keeping evicted media alive.
 let storedKeys = new WeakMap<Uint8Array, Set<string>>()
-const writes = new Map<string, { scope: string; done: Promise<void> }>()
+export function trimStoredMedia(limit = HIDDEN_MEMORY_LIMIT) {
+  recentWrites.clear()
+  if (memory.calculatedSize <= limit) return
+  for (const hash of [...memory.rkeys()]) {
+    if (memory.calculatedSize <= limit) break
+    const bytes = memory.peek(hash)
+    if (bytes && storedKeys.has(bytes)) memory.delete(hash)
+  }
+}
+
+const writes = new Map<string, { scope: string; mediaKey: string; content: MediaContent; done: Promise<void> }>()
 const clearing = new Map<string, Promise<void>>()
 function noteStored(bytes: Uint8Array, ...keys: string[]) {
   const known = storedKeys.get(bytes) ?? new Set<string>()
@@ -138,11 +177,14 @@ function inspectOwnedMedia(kind: MediaKind, bytes: Uint8Array) {
   return mime
 }
 type SourceReadOptions = { signal: AbortSignal; maxBytes: number; cache?: RequestCache; priority?: RequestPriority }
-async function readVerifiedSource(url: string, options: SourceReadOptions, digest?: string) {
-  const bytes = await readResourceBytes(url, options)
+async function readVerifiedSource(url: string, options: SourceReadOptions, digest?: string, localOnly = false) {
+  const bytes = await readResourceBytes(url, {
+    ...options,
+    localOnly: localOnly && !(localContentUrl.test(url) && mediaLease(url, digest)?.()),
+  })
   if (validBytes(bytes, options.maxBytes, digest)) return bytes
   // A pinned URL can have a still-fresh HTTP response from an older manifest.
-  if (digest && options.cache === 'default') {
+  if (!localOnly && digest && options.cache === 'default') {
     options.signal.throwIfAborted()
     return readVerifiedSource(url, { ...options, cache: 'reload' }, digest)
   }
@@ -263,7 +305,7 @@ export async function ensureMediaCached(url: string, options: MediaReadOptions, 
   options.signal?.throwIfAborted()
   if (lease && live && !lease()) throw new Error('本地资源已释放')
   if (present && !warm && !clearing.has(scope)) return 'cached' as const
-  await warmMedia(url, { ...options, environment }, present === false, scope)
+  await warmMedia(url, { ...options, environment }, { missing: present === false, scope, warm })
 }
 
 // Returns verified bytes already held in memory, without waiting for storage or the network.
@@ -271,14 +313,12 @@ export function peekMediaBytes(url: string, kind: MediaKind, environment = media
   const source = resolvePackageMedia(url, environment)
   url = source.url
   environment = source.environment
-  const lease = mediaLease(url, mediaDigest(environment, url))
+  const digest = mediaDigest(environment, url)
+  const lease = mediaLease(url, digest)
   if (lease && (!url.startsWith('blob:') || !lease())) return
-  const hash = mediaDigest(environment, url) ?? aliases.get(JSON.stringify([environment.scope, url]))
-  const bytes = hash ? memory.get(hash) : undefined
-  if (!bytes || bytes.byteLength > mediaLimits[kind]) return
+  const alias = JSON.stringify([environment.scope, url])
   try {
-    inspectOwnedMedia(kind, bytes)
-    return bytes.slice()
+    return cachedMedia(digest, alias, false, mediaLimits[kind], kind)?.bytes.slice()
   } catch {
     return
   }
@@ -288,19 +328,32 @@ export async function readMediaBytes(url: string, options?: MediaReadOptions) {
   return (await warmMedia(url, options)).bytes.slice()
 }
 
+export async function warmLocalMedia(url: string, options: MediaReadOptions) {
+  const source = resolvePackageMedia(url, options.environment ?? mediaEnvironment())
+  try {
+    await acquireMediaBytes(source.url, { ...options, environment: source.environment }, 'local')
+    return true
+  } catch {
+    options.signal?.throwIfAborted()
+    return false
+  }
+}
+
 export async function warmMedia(
   url: string,
   options: MediaReadOptions = {},
-  missingFromStore = false,
-  saveScope?: string,
+  storage?: { missing: boolean; scope: string; warm: boolean },
 ) {
   const source = resolvePackageMedia(url, options.environment ?? mediaEnvironment())
   const environment = source.environment
   url = source.url
-  const content = await acquireMediaBytes(url, { ...options, environment }, !options.background)
-  const scope = saveScope ?? environment.scope
   const declaredHash = mediaDigest(environment, url)
-  if (!canPersistMedia(environment, url, declaredHash)) return content
+  const persist = canPersistMedia(environment, url, declaredHash)
+  const bulk = storage && !storage.warm && persist && canWriteMediaCache()
+  const mode = bulk ? 'storage' : options.background ? 'background' : 'foreground'
+  const content = await acquireMediaBytes(url, { ...options, environment }, mode)
+  if (!persist) return content
+  const scope = storage?.scope ?? environment.scope
   const pinned = !!declaredHash
   const digest = digestUrl(content.hash)
   const key = JSON.stringify([scope, pinned ? digest : url])
@@ -311,7 +364,7 @@ export async function warmMedia(
   }
   options.signal?.throwIfAborted()
   const known = storedKeys.get(content.bytes)
-  if (!options.requireSave && !missingFromStore && (known?.has(key) || (pinned && known?.has(digest)))) return content
+  if (!options.requireSave && !storage?.missing && (known?.has(key) || (pinned && known?.has(digest)))) return content
   try {
     if (!canWriteMediaCache()) {
       if (options.requireSave) throw new Error('当前无法保存资源到本地')
@@ -319,15 +372,21 @@ export async function warmMedia(
     }
     let write = writes.get(key)
     if (!write) {
+      const mediaKey = declaredHash ?? key
       const done = writeStoredMedia(scope, url, pinned, content)
-        .then(() => noteStored(content.bytes, key, digest))
+        .then(() => {
+          noteStored(content.bytes, key, digest)
+          if (bulk && (!memory.has(content.hash) || (!pinned && aliases.peek(mediaKey) !== content.hash)))
+            recentWrites.set(mediaKey, content)
+        })
         .finally(() => writes.delete(key))
-      write = { scope, done }
+      write = { scope, mediaKey, content, done }
       writes.set(key, write)
     }
     await write.done
   } catch (error) {
     // Background sweeps retry failed writes. Playback can still use the downloaded bytes.
+    if (bulk) remember(content, pinned ? undefined : JSON.stringify([environment.scope, url]))
     if (options.requireSave || options.background) throw error
   }
   options.signal?.throwIfAborted()
@@ -336,10 +395,13 @@ export async function warmMedia(
 
 async function acquireMediaBytes(
   url: string,
-  { environment = mediaEnvironment(), signal, kind, maxBytes = RESOURCE_MAX_BYTES, priority }: MediaReadOptions = {},
-  foreground = true,
+  { environment = mediaEnvironment(), signal, kind, maxBytes = RESOURCE_MAX_BYTES, priority }: MediaReadOptions,
+  mode: 'foreground' | 'background' | 'local' | 'storage',
 ): Promise<MediaContent> {
   signal?.throwIfAborted()
+  const foreground = mode === 'foreground'
+  const localOnly = mode === 'local'
+  const bulk = mode === 'storage'
   maxBytes = mediaLimit(maxBytes, kind)
   const { scope } = environment
   const digest = mediaDigest(environment, url)
@@ -351,23 +413,27 @@ async function acquireMediaBytes(
   }
   assertLive()
   if (foreground) environment.promote?.(url, priority)
-  const knownHash = digest ?? aliases.get(alias)
-  const hit = live && knownHash && memory.get(knownHash)
-  if (hit && knownHash) {
-    if (hit.byteLength > maxBytes) throw new ResourceSizeError()
+  if (live) {
     try {
-      if (kind) inspectOwnedMedia(kind, hit)
-      return { bytes: hit, hash: knownHash }
+      const hit = cachedMedia(digest, alias, bulk, maxBytes, kind)
+      if (hit) return hit
     } catch (error) {
-      if (digest) throw error
+      if (digest || error instanceof ResourceSizeError) throw error
+      recentWrites.delete(alias)
       aliases.delete(alias) // An unpinned URL may now serve a corrected file.
     }
   }
   // Unregistered loopback tokens must still be read through the owning server.
   const key = live ? (digest ?? alias) : JSON.stringify(['local', url, digest])
-  const flight = pending.get(key, { url, maxBytes }, async readSignal => {
-    const fetchHint = requestPriority(priority, kind)
-    const options = { signal: readSignal, maxBytes, ...(fetchHint && { priority: fetchHint }) }
+  const source = { url, maxBytes, priority: requestPriority(priority, kind), localOnly }
+  const flight = pending.get(key, source, async readSignal => {
+    const options = {
+      signal: readSignal,
+      maxBytes,
+      get priority() {
+        return source.priority
+      },
+    }
     assertLive()
     let bytes: Uint8Array | undefined
     if (!lease) {
@@ -378,7 +444,7 @@ async function acquireMediaBytes(
           if (local === url) continue
           readSignal.throwIfAborted()
           try {
-            bytes = await readVerifiedSource(local, options, digest)
+            bytes = await readVerifiedSource(local, options, digest, localOnly)
             break
           } catch {
             // A local capture can expire while another environment is preparing.
@@ -388,11 +454,13 @@ async function acquireMediaBytes(
     }
     readSignal.throwIfAborted()
     const cache = lease ? 'no-store' : 'default'
-    bytes ??= await readVerifiedSource(url, { ...options, cache }, digest)
+    bytes ??= await readVerifiedSource(url, { ...options, cache }, digest, localOnly)
     readSignal.throwIfAborted()
     assertLive()
     return { bytes, hash: digest ?? sha256Hex(bytes) }
   })
+  if (localOnly && !flight.source.localOnly) throw new Error('资源已在加载')
+  if (source.priority === 'high' || (foreground && !priority && kind === 'image')) flight.source.priority = 'high'
   let result
   try {
     result = await flight.join(signal)
@@ -400,16 +468,17 @@ async function acquireMediaBytes(
     // A larger consumer can retry a capped stream. A second mirror can recover a broken first source.
     const retryLimit = error instanceof ResourceSizeError && maxBytes > flight.source.maxBytes
     const retryMirror = digest && flight.source.url !== url
-    if ((retryLimit || retryMirror) && !signal?.aborted && (!live || !lease || lease()))
-      return acquireMediaBytes(url, { environment, signal, maxBytes, kind, priority }, foreground)
+    const retryLocal = flight.source.localOnly && !localOnly
+    if ((retryLimit || retryMirror || retryLocal) && !signal?.aborted && (!live || !lease || lease()))
+      return acquireMediaBytes(url, { environment, signal, maxBytes, kind, priority }, mode)
     throw error
   }
   signal?.throwIfAborted()
   assertLive()
-  const { bytes, hash } = result
+  const { bytes } = result
   if (bytes.byteLength > maxBytes) throw new ResourceSizeError()
   if (kind) inspectOwnedMedia(kind, bytes)
-  remember(bytes, hash, digest || !live ? undefined : alias)
+  if (!bulk) remember(result, digest || !live ? undefined : alias)
   return result
 }
 
@@ -422,6 +491,7 @@ export async function clearMediaCache(scope: string) {
     if (desktop?.clearMediaCache) await desktop.clearMediaCache(scope)
     else await globalThis.caches?.delete(cacheName(scope))
     storedKeys = new WeakMap()
+    recentWrites.clear()
     for (const key of aliases.keys()) if (JSON.parse(key)[0] === scope) aliases.delete(key)
   })().finally(() => clearing.delete(scope))
   clearing.set(scope, done)
@@ -479,6 +549,38 @@ function acquireDraftBytes(source: DraftMediaSource, kind: MediaKind, signal: Ab
 }
 
 export type MediaSource = string | DraftMediaSource
+
+const imageUrls = new Map<string, { url: string; users: number }>()
+
+export async function acquireImageUrl(source: MediaSource, signal: AbortSignal) {
+  if (typeof source !== 'string') {
+    const blob = await loadMedia('image', source, signal)
+    signal.throwIfAborted()
+    const url = URL.createObjectURL(blob)
+    return { url, release: () => URL.revokeObjectURL(url) }
+  }
+  const { hash, bytes } = await warmMedia(source, { kind: 'image', signal })
+  signal.throwIfAborted()
+  let image = imageUrls.get(hash)
+  if (!image) {
+    const blob = new Blob([bytes as Uint8Array<ArrayBuffer>], { type: inspectOwnedMedia('image', bytes) })
+    image = { url: URL.createObjectURL(blob), users: 0 }
+    imageUrls.set(hash, image)
+  }
+  image.users++
+  const url = image.url
+  return {
+    url,
+    release() {
+      if (!image) return
+      if (--image.users === 0) {
+        imageUrls.delete(hash)
+        URL.revokeObjectURL(url)
+      }
+      image = undefined
+    },
+  }
+}
 
 export async function readAnimationBytes(source: MediaSource, kind: 'swf' | 'unity', signal: AbortSignal) {
   if (typeof source === 'string') return (await readMediaBytes(source, { kind, signal, priority: 'deferred' })).buffer

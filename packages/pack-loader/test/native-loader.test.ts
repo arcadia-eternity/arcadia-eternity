@@ -6,7 +6,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import YAML from 'yaml'
 import { NativePackLoader, PackMetadataLoader } from '../src/native-loader'
 import { createOfficialContent } from '@arcadia-eternity/data-pack-base/effects'
-import { createContentCatalog } from '@arcadia-eternity/battle/engine'
+import { createContentCatalog, type baseSkillId } from '@arcadia-eternity/battle/engine'
 import { sandboxEnvironmentFor } from '../src/effect-environment'
 import type { SandboxEnvironment } from '@arcadia-eternity/battle/sandbox/effects'
 
@@ -313,7 +313,7 @@ describe('NativePackLoader', () => {
     )
     const result = await new NativePackLoader(build, createOfficialContent).load(file)
     expect(result.pack?.id).toBe('fixture.native.entry')
-    expect(result.content.getSkill('skill_shuipao')).toBeDefined()
+    expect(result.content.getSkill('skill_shuipao' as baseSkillId)).toBeDefined()
   })
 
   it('loads filesystem metadata with or without a stray pack lockfile', async () => {

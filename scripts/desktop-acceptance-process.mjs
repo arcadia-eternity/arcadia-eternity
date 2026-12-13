@@ -22,7 +22,8 @@ export function isPortListening(port, timeoutMs = 2000) {
     const socket = createConnection({ host: '127.0.0.1', port: Number(port) })
     const finish = (error, value) => {
       socket.destroy()
-      error ? reject(error) : resolve(value)
+      if (error) reject(error)
+      else resolve(value)
     }
     socket.once('connect', () => finish(undefined, true))
     socket.once('error', error => (error.code === 'ECONNREFUSED' ? finish(undefined, false) : finish(error)))

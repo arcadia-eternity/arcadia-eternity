@@ -53,6 +53,9 @@ export function startMediaPreload(
   if (signal.aborted) finish()
   return {
     finish,
+    skip() {
+      if (!signal.aborted) batch.total--
+    },
     get failed() {
       return batch.failed
     },

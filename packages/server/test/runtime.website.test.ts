@@ -1,6 +1,6 @@
 import { PROTOCOL_VERSION } from '@arcadia-eternity/protocol'
 import { afterEach, beforeEach, expect, it } from 'vitest'
-import { mkdtemp, rm, writeFile } from 'node:fs/promises'
+import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { createServer, type Server } from 'node:http'
@@ -31,6 +31,22 @@ it('serves config and deep links while missing service/resource paths remain err
   await new Promise<void>(resolve => server!.listen(0, '127.0.0.1', resolve))
   const address = server.address() as { port: number }
   const base = `http://127.0.0.1:${address.port}`
+  const script = 'export default ' + JSON.stringify('text'.repeat(500))
+  await mkdir(join(directory, 'assets'))
+  await writeFile(join(directory, 'assets', 'room-A1b2C3d4.js'), script)
+  const asset = `${base}/assets/room-A1b2C3d4.js`
+  const compressed = await fetch(asset, { headers: { 'Accept-Encoding': 'gzip' } })
+  expect(compressed.headers.get('vary')).toContain('Accept-Encoding')
+  expect(compressed.headers.get('content-encoding')).toBe('gzip')
+  expect(compressed.headers.get('content-type')).toContain('javascript')
+  expect(compressed.headers.get('cache-control')).toContain('immutable')
+  expect(await compressed.text()).toBe(script)
+  const plain = await fetch(asset, { headers: { 'Accept-Encoding': 'identity' } })
+  expect(plain.headers.get('content-encoding')).toBeNull()
+  expect(await plain.text()).toBe(script)
+  const range = await fetch(asset, { headers: { Range: 'bytes=0-5' } })
+  expect(range.status).toBe(206)
+  expect(await range.text()).toBe('export')
   expect(await (await fetch(`${base}/arcadia-client.json`)).json()).toEqual({
     schemaVersion: 1,
     backendOrigin: '/',

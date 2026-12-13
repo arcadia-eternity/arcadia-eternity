@@ -30,7 +30,7 @@ async function uploadAsset({ file, sha512, md5, size, key, s3, contentType }) {
     if (!conflict(error)) throw error
     const old = await s3('head-object', key)
     if (old.ContentLength !== size || old.Metadata?.sha512 !== sha512)
-      throw new Error(`Existing R2 release object differs from verified inventory: ${key}`)
+      throw new Error(`Existing R2 release object differs from verified inventory: ${key}`, { cause: error })
   }
 }
 

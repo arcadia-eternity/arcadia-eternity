@@ -1,25 +1,19 @@
 {
+  "extends": "./tsconfig.base.json",
   "compilerOptions": {
-    "composite": true,
     "lib": ["ESNext"],
-    "module": "ESNext",
-    "target": "ESNext",
-    "paths": {
-      "*": ["./*"],
-      "@data/": ["./packs/base/data"]
-    },
-    "outDir": "./dist/",
-    "moduleResolution": "bundler",
+    "noEmit": true,
+    "allowImportingTsExtensions": true,
     "verbatimModuleSyntax": true,
-    "forceConsistentCasingInFileNames": true,
-    "strict": true,
-    "noUnusedLocals": true,
-    "noUnusedParameters": true,
-    "declaration": true,
-    "declarationMap": true,
-    "types": ["node"],
     "skipLibCheck": true
   },
-  "include": ["./bin/**/*", "./bin/matchmaking-order.json", "./packages/cli/src/**/*.ts"],
-  "exclude": ["./node_modules", "./dist"]
+  "include": [
+    "bin/**/*.ts",
+    "scripts/**/*.ts",
+    "types/**/*.d.ts",
+    "vitest.config.ts",
+    "examples/*.ts",
+    "examples/ugc/*.ts",
+    "packages/cli/src/**/*.ts"
+  ]
 }

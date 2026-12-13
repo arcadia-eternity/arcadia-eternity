@@ -264,14 +264,19 @@ test('keeps a shared move draft on warehouse visits and team switches until expl
   const copy = page.getByRole('button', { name: '复制一只给本队', exact: true })
   const warehouse = page.getByRole('link', { name: '仓库管理', exact: true })
   const slot = page.getByTestId('normal-skill-1')
+  const visitWarehouse = async () => {
+    await warehouse.click()
+    await expect(page.getByRole('heading', { name: '精灵仓库', level: 1 })).toBeVisible()
+  }
   await expect(copy).toBeVisible()
-  await warehouse.click()
+  await visitWarehouse()
   await page.goBack()
   await expect(slot).toContainText('毒针连射')
   for (const other of [true, false]) {
-    await warehouse.click()
+    await visitWarehouse()
     await page.getByRole('button', { name: '设为当前', exact: true }).and(page.locator(':enabled')).click()
     await page.goBack()
+    await expect(slot).toBeVisible()
     if (other) await expect(slot).not.toContainText('毒针连射')
     else await expect(slot).toContainText('毒针连射')
   }
