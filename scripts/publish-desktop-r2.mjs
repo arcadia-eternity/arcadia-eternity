@@ -119,16 +119,36 @@ export async function desktopR2Publisher() {
         'json',
         '--bucket',
         bucket,
-        '--key',
-        object,
+        ...(object ? ['--key', object] : []),
         ...args,
       ],
-      { env: { ...process.env, AWS_REQUEST_CHECKSUM_CALCULATION: 'when_required' } },
+      { env: { ...process.env, AWS_REQUEST_CHECKSUM_CALCULATION: 'when_required' }, maxBuffer: 16 * 1024 * 1024 },
     )
     return stdout.trim() ? JSON.parse(stdout) : undefined
   }
 
   return {
+    async list() {
+      const root = prefix ? `${prefix}/` : ''
+      const objects = await s3('list-objects-v2', null, ['--prefix', `${root}v`, '--query', 'Contents[].[Key,Size]'])
+      return objects.map(([name, size]) => ({ key: name.slice(root.length), size }))
+    },
+    async index() {
+      const directory = await mkdtemp(join(tmpdir(), 'arcadia-desktop-index-'))
+      try {
+        const file = join(directory, desktopMirrorIndexFile)
+        await s3('get-object', key(desktopMirrorIndexFile), [file])
+        return readDesktopMirrorIndex(JSON.parse(await readFile(file, 'utf8')))
+      } finally {
+        await rm(directory, { force: true, recursive: true })
+      }
+    },
+    async remove(keys) {
+      const Objects = keys.map(name => ({ Key: key(name) }))
+      const result = await s3('delete-objects', null, ['--delete', JSON.stringify({ Objects })])
+      if (result?.Errors?.length || result?.Deleted?.length !== Objects.length)
+        throw new Error(`Incomplete R2 cleanup: ${JSON.stringify(result)}`)
+    },
     async upload(version, directory, assets) {
       const path = desktopMirrorVersionPath(version)
       for (const asset of assets) {
