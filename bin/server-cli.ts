@@ -30,6 +30,7 @@ import matchmakingOrder from './matchmaking-order.json' with { type: 'json' }
 import { parseDesktopLaunch, saveDesktopLaunch } from './desktop-launch'
 import {
   createSingleProcessApp,
+  ServerShutdown,
   ServerWorkshop,
   parseHostRegistries,
   validateWorkspaceProject,
@@ -66,6 +67,17 @@ export async function runServerCli(args: string[]): Promise<number> {
   let mailer: ReturnType<typeof nodemailer.createTransport> | undefined
   let server: ReturnType<typeof createSingleProcessApp> | undefined
   let stopContentUpdates: ReturnType<typeof startAutomaticContentUpdates> | undefined
+  async function closeResources() {
+    const shutdown = new ServerShutdown()
+    await shutdown.step('automatic content updates', () => stopContentUpdates?.())
+    await shutdown.step('server runtime', () => server?.stop())
+    await shutdown.step('mailer', () => mailer?.close())
+    await shutdown.step('projects', () => projects?.close())
+    await shutdown.step('workspace', () => workspace?.close())
+    await shutdown.step('storage', () => storage?.close())
+    await shutdown.step('official base', () => officialBase?.dispose())
+    shutdown.throwIfFailed()
+  }
   const program = new Command('arcadia server')
     .description('Single-process battle server. Rooms and sessions expire when this process stops.')
     .addHelpText('after', '\nOfficial base pack: arcadia server base-pack <check|update> [--data-dir <directory>]')
@@ -630,6 +642,7 @@ export async function runServerCli(args: string[]): Promise<number> {
       stopContentUpdates = startAutomaticContentUpdates(
         async ({ signal }) =>
           runningServer.management!.refreshBuiltinBindings(async () => {
+            signal.throwIfAborted()
             await synchronizeOfficial(directory, signal)
             signal.throwIfAborted()
           }),
@@ -642,24 +655,18 @@ export async function runServerCli(args: string[]): Promise<number> {
       closing = true
       detachDesktopControl?.()
       console.log('Stopping server; all rooms and sessions are being discarded.')
-      void Promise.resolve(stopContentUpdates?.())
-        .then(() => runningServer.stop())
+      void closeResources()
         .catch(error => {
-          console.error(error instanceof Error ? error.message : error)
+          console.error('Server shutdown failed', error)
           process.exitCode = 1
         })
-        .finally(async () => {
-          mailer?.close()
-          await workspace?.close()
-          await projects?.close()
-          await storage?.close()
-          await officialBase?.dispose()
+        .finally(() => {
           process.removeListener('SIGINT', stop)
           process.removeListener('SIGTERM', stop)
         })
     }
-    process.once('SIGINT', stop)
-    process.once('SIGTERM', stop)
+    process.on('SIGINT', stop)
+    process.on('SIGTERM', stop)
     const address = server.httpServer.address()
     if (desktopControl && options.desktopManagedNetwork && typeof address === 'object' && address) {
       process.send?.({
@@ -676,13 +683,7 @@ export async function runServerCli(args: string[]): Promise<number> {
     console.log('Rooms and sessions are held in memory. Restarting abandons all rooms.')
     return 0
   } catch (error) {
-    await stopContentUpdates?.()
-    await server?.stop()
-    await officialBase?.dispose()
-    mailer?.close()
-    await workspace?.close()
-    await projects?.close()
-    await storage?.close()
+    await closeResources().catch(failure => console.error('Server startup cleanup failed', failure))
     if (error instanceof CommanderError && error.exitCode === 0) return 0
     console.error(error instanceof Error ? error.message : error)
     return 1

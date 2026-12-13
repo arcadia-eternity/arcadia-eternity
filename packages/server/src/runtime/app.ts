@@ -9,7 +9,7 @@ import { ManagementAuthError } from './management/auth'
 import { SQLAccountDirectory } from '@arcadia-eternity/database'
 import { AccountLoginSessions } from './accounts/login-sessions'
 import { createServer, type Server as HttpServer, type IncomingMessage } from 'node:http'
-import type { AddressInfo } from 'node:net'
+import type { AddressInfo, Socket } from 'node:net'
 import express, { type Request, type Response, type NextFunction, type Express } from 'express'
 import cors from 'cors'
 import { mountPairedWebsite } from './website'
@@ -24,6 +24,7 @@ import { DevelopmentWorkspace, DevelopmentError } from './dev-workspace'
 import { AccountDirectoryError, type AccountDirectory, type VerifiedIdentity } from './accounts/directory'
 import { ProviderError, type AuthIntent, type EmailCodeVerifier, type GithubAppVerifier } from './providers'
 import { createRuntimeMetrics, type GrafanaCloudMetricsOptions } from './metrics'
+import { ServerShutdown } from './shutdown'
 
 export interface G3AccountServices {
   directory: AccountDirectory
@@ -196,6 +197,11 @@ export function createSingleProcessApp(options: SingleProcessAppOptions = {}): S
     next()
   })
   const httpServer = createServer(app)
+  const connections = new Set<Socket>()
+  httpServer.on('connection', socket => {
+    connections.add(socket)
+    socket.once('close', () => connections.delete(socket))
+  })
   const io = new Server(httpServer, {
     cors: corsOptions,
     maxHttpBufferSize: 128 * 1024,
@@ -772,15 +778,25 @@ export function createSingleProcessApp(options: SingleProcessAppOptions = {}): S
       stopped = true
       sessions.clear()
       stopping = (async () => {
-        await management?.beginShutdown()
-        await rooms.stop()
-        await environments.stop()
-        await management?.close()
-        await metrics?.shutdown()
-        await new Promise<void>(resolve => io.close(() => resolve()))
-        if (httpServer.listening)
-          await new Promise<void>((resolve, reject) => httpServer.close(error => (error ? reject(error) : resolve())))
+        const shutdown = new ServerShutdown()
+        await shutdown.step('management operations', () => management?.beginShutdown())
+        await shutdown.step('rooms', () => rooms.stop())
+        await shutdown.step('environments', () => environments.stop())
+        await shutdown.step('management', () => management?.close())
+        const drain = setTimeout(() => {
+          if (connections.size) console.warn(`Server shutdown closing ${connections.size} remaining connection(s)`)
+          for (const socket of connections) socket.destroy()
+        }, 3_000)
+        try {
+          await Promise.all([
+            shutdown.step('HTTP and WebSocket connections', () => io.close()),
+            shutdown.step('metrics', () => metrics?.shutdown()),
+          ])
+        } finally {
+          clearTimeout(drain)
+        }
         started = false
+        shutdown.throwIfFailed()
       })()
       return stopping
     },

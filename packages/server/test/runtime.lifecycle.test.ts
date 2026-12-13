@@ -1,5 +1,8 @@
 import { PROTOCOL_VERSION } from '@arcadia-eternity/protocol'
-import { afterEach, expect, it } from 'vitest'
+import { once } from 'node:events'
+import { createServer, request } from 'node:http'
+import { createConnection } from 'node:net'
+import { afterEach, expect, it, vi } from 'vitest'
 import { io, type Socket } from 'socket.io-client'
 import type { PrivateRoomEvent, PrivateRoomInfo, ServerSession } from '@arcadia-eternity/protocol'
 import { PlayerSchema, parseWithErrors } from '@arcadia-eternity/schema'
@@ -302,6 +305,93 @@ it('revoking a session disconnects every socket and removes its seat before ackn
   })
   expect(second.status).toBe(401)
 })
+
+async function expectPromptShutdown(app: Host['app']) {
+  const stopping = app.stop()
+  expect(app.stop()).toBe(stopping)
+  let timer: NodeJS.Timeout | undefined
+  try {
+    const deadline = new Promise<never>((_, reject) => {
+      timer = setTimeout(() => reject(new Error('Shutdown exceeded 6 seconds')), 6_000)
+    })
+    await Promise.race([stopping, deadline])
+    expect(app.httpServer.listening).toBe(false)
+  } finally {
+    clearTimeout(timer)
+  }
+}
+
+it('still closes the listener when environment cleanup fails', async () => {
+  const app = createSingleProcessApp({ port: 0, host: '127.0.0.1' })
+  await app.start()
+  const failure = new Error('environment disposal failed')
+  const dispose = app.environments.stop.bind(app.environments)
+  vi.spyOn(app.environments, 'stop').mockImplementationOnce(async () => {
+    await dispose()
+    throw failure
+  })
+  try {
+    await expect(app.stop()).rejects.toBe(failure)
+    expect(app.httpServer.listening).toBe(false)
+  } finally {
+    if (app.httpServer.listening) await app.io.close()
+  }
+})
+
+it('bounds shutdown with an unfinished HTTP body and an unresponsive upgraded peer', async () => {
+  const { app, url } = await boot()
+  const upload = createConnection(app.address!.port, '127.0.0.1')
+  const incoming = once(app.httpServer, 'request')
+  upload.write(
+    'POST /api/v1/sessions HTTP/1.1\r\nHost: localhost\r\nContent-Type: application/json\r\nContent-Length: 100\r\n\r\n{',
+  )
+  await incoming
+  const upgrade = request(`${url}/socket.io/?EIO=4&transport=websocket`, {
+    headers: {
+      Connection: 'Upgrade',
+      Upgrade: 'websocket',
+      'Sec-WebSocket-Key': 'dGhlIHNhbXBsZSBub25jZQ==',
+      'Sec-WebSocket-Version': '13',
+    },
+  })
+  upgrade.end()
+  const [, peer] = await once(upgrade, 'upgrade')
+  peer.pause()
+  try {
+    await expectPromptShutdown(app)
+  } finally {
+    upload.destroy()
+    peer.destroy()
+  }
+}, 15_000)
+
+it('finishes shutdown when an in-flight metrics export and the final export both stall', async () => {
+  const collect = vi.fn((req: import('node:http').IncomingMessage) => req.resume())
+  const collector = createServer(collect)
+  collector.listen(0, '127.0.0.1')
+  await once(collector, 'listening')
+  const address = collector.address()
+  if (!address || typeof address === 'string') throw new Error('Missing collector address')
+  try {
+    vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval'] })
+    const { app } = await boot({
+      grafanaCloudMetrics: {
+        endpoint: `http://127.0.0.1:${address.port}/v1/metrics`,
+        instanceId: 'test',
+        apiToken: 'test',
+      },
+    })
+    const exporting = once(collector, 'request')
+    await vi.advanceTimersByTimeAsync(30_000)
+    await exporting
+    await expectPromptShutdown(app)
+    expect(collect).toHaveBeenCalledTimes(2)
+  } finally {
+    vi.useRealTimers()
+    collector.close()
+    collector.closeAllConnections()
+  }
+}, 15_000)
 
 it('drops rooms and credentials on shutdown even when the next boot uses the same server ID', async () => {
   const first = await boot({ serverId: 'same-server' })
