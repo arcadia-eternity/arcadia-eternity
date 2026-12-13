@@ -106,6 +106,7 @@ jobs:
             scripts/desktop-release-assets.mjs
             scripts/publish-desktop-release.mjs
             scripts/publish-desktop-r2.mjs
+            scripts/stage-released-base.mjs
           sparse-checkout-cone-mode: false
           persist-credentials: false
       - name: Resume an interrupted platform upload
@@ -125,7 +126,9 @@ jobs:
           fi
       - name: Stage the released base pack
         if: steps.retry.outputs.published != 'true' && steps.retry.outputs.recovered != 'true' && inputs.tag != '' && hashFiles('scripts/stage-released-base.mjs') != ''
-        run: node scripts/stage-released-base.mjs
+        env:
+          RELEASE_TOOLS: ${{ inputs.release_id != '' && './.release-workflow/scripts' || './scripts' }}
+        run: node "$RELEASE_TOOLS/stage-released-base.mjs"
 
       - uses: pnpm/action-setup@v6.1.1
         with:

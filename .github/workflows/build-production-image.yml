@@ -9,6 +9,10 @@ on:
         description: 'Version to build'
         required: false
         type: string
+      rebuild_release:
+        description: 'Rebuild the existing client release tag using the current staging tools'
+        type: boolean
+        default: false
 
 env:
   REGISTRY: ghcr.io
@@ -32,8 +36,20 @@ jobs:
           ref: ${{ github.event.client_payload.tag_name || github.sha }}
           fetch-depth: 0
 
+      - name: Check out the exact client release for a tagged rebuild
+        if: inputs.rebuild_release
+        env:
+          REQUESTED_VERSION: ${{ inputs.version }}
+        run: |
+          [[ "$REQUESTED_VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || exit 1
+          package_name="$(node -p "require('./package.json').name")"
+          cp scripts/stage-released-base.mjs "$RUNNER_TEMP/stage-released-base.mjs"
+          git checkout --detach "refs/tags/${package_name}-v${REQUESTED_VERSION}"
+          test "$(node -p "require('./package.json').version")" = "$REQUESTED_VERSION"
+          node "$RUNNER_TEMP/stage-released-base.mjs"
+
       - name: Stage the released base pack for offline startup
-        if: hashFiles('scripts/stage-released-base.mjs') != ''
+        if: ${{ !inputs.rebuild_release && hashFiles('scripts/stage-released-base.mjs') != '' }}
         run: node scripts/stage-released-base.mjs
 
       - name: Get version

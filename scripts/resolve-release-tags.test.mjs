@@ -82,3 +82,52 @@ test('staging a legacy host release excludes the newer random environment', t =>
   execFileSync(process.execPath, [fileURLToPath(new URL('./stage-released-base.mjs', import.meta.url))], { cwd })
   assert.equal(existsSync(join(random, 'package.json')), false)
 })
+
+test('tagged content builds with the client toolchain after the compiler and bundler move', t => {
+  const cwd = mkdtempSync(join(tmpdir(), 'release-toolchain-'))
+  t.after(() => rmSync(cwd, { recursive: true, force: true }))
+  const git = (...args) => execFileSync('git', args, { cwd, stdio: 'pipe' })
+  git('init', '--quiet')
+  git('config', 'user.name', 'Release test')
+  git('config', 'user.email', 'release@example.test')
+  writeFileSync(join(cwd, manifestPath), JSON.stringify(versions))
+  for (const [dir, name] of contentPackages) {
+    mkdirSync(join(cwd, 'packs', dir), { recursive: true })
+    writeFileSync(
+      join(cwd, 'packs', dir, 'package.json'),
+      JSON.stringify({
+        name: '@arcadia-eternity/' + name,
+        version: versions.packs,
+      }),
+    )
+  }
+  const base = join(cwd, 'packs/base')
+  const manifest = join(base, 'package.json')
+  const released = {
+    ...JSON.parse(readFileSync(manifest, 'utf8')),
+    scripts: { 'build:types': 'pnpm exec tsgo --emitDeclarationOnly', 'build:code': 'rolldown -c' },
+  }
+  writeFileSync(manifest, JSON.stringify(released))
+  writeFileSync(join(base, 'rolldown.config.js'), "import '../../scripts/rollup-external.mjs'")
+  writeFileSync(join(base, 'tsconfig.json'), '{}')
+  writeFileSync(join(base, 'effects.ts'), 'released')
+  git('add', '.')
+  git('commit', '-qm', 'content')
+  git('tag', 'data-pack-base-v' + versions.packs)
+
+  const scripts = { 'build:types': 'node ../../scripts/tsgo.mjs --emitDeclarationOnly' }
+  writeFileSync(manifest, JSON.stringify({ ...released, version: '9.0.0', scripts }))
+  writeFileSync(join(base, 'rolldown.config.js'), "import '../../scripts/lib/rolldown.mjs'")
+  writeFileSync(join(base, 'tsconfig.json'), '{"extends":"../../tsconfig.lib.json"}')
+  writeFileSync(join(base, 'effects.ts'), 'unreleased')
+  git('add', '.')
+  git('commit', '-qm', 'client')
+  execFileSync(process.execPath, [fileURLToPath(new URL('./stage-released-base.mjs', import.meta.url))], { cwd })
+  assert.equal(readFileSync(join(base, 'effects.ts'), 'utf8'), 'released')
+  assert.equal(readFileSync(join(base, 'rolldown.config.js'), 'utf8'), "import '../../scripts/lib/rolldown.mjs'")
+  assert.equal(readFileSync(join(base, 'tsconfig.json'), 'utf8'), '{"extends":"../../tsconfig.lib.json"}')
+  assert.deepEqual(JSON.parse(readFileSync(manifest, 'utf8')), {
+    ...released,
+    scripts: { ...released.scripts, ...scripts },
+  })
+})
