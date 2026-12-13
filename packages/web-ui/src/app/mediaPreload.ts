@@ -3,7 +3,7 @@ import { computed, shallowRef, watch, type App } from 'vue'
 import type { Pinia } from 'pinia'
 import type { Router } from 'vue-router'
 import { createMediaPreloader, warmLocalTeam } from '@/services/environmentMedia'
-import { activeMediaCatalog, mediaEnvironment } from '@/services/mediaLoader'
+import { activeMediaCatalog, mediaEnvironment, trimStoredMedia } from '@/services/mediaLoader'
 import { hasNativePlayer, preloadSwfPlayer, readSwfRuntime } from '@/services/swf/assets'
 import { installedSkins } from '@/services/skins'
 import { useBattleClientStore } from '@/stores/battleClient'
@@ -70,6 +70,9 @@ export function installMediaPreload(app: App, pinia: Pinia, router?: Router) {
       page.value === 'PrivateRoom' ||
       useBattleClientStore(pinia).currentState.matchmaking !== 'idle'
     )
+  })
+  const stopMemory = watch([visible, holdSweep], ([shown, playing]) => {
+    if (!isStaticMode && !shown && !playing) trimStoredMedia()
   })
   const stopEnvironment = watch(
     [environment, installedSkins, budget, holdSweep],
@@ -165,10 +168,12 @@ export function installMediaPreload(app: App, pinia: Pinia, router?: Router) {
     { immediate: true },
   )
   app.onUnmount(() => {
+    stopMemory()
     stopReady()
     stopEnvironment()
     stopTeam()
     stopPlayer()
+    trimStoredMedia(0)
     document.removeEventListener('visibilitychange', refresh)
     connection?.removeEventListener?.('change', changeNetwork)
     window.removeEventListener('online', changeNetwork)

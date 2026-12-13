@@ -32,7 +32,7 @@ import {
   type StrikeCue,
 } from '@/composition/animationMessageBatch'
 import { AnimationController, type AnimationTask } from '@/composition/animationController'
-import { activeMediaCatalog, mediaEnvironment, peekMediaBytes, readMediaBytes, warmMedia } from '@/services/mediaLoader'
+import { activeMediaCatalog, mediaEnvironment, peekMediaBytes, warmMedia } from '@/services/mediaLoader'
 import { battleScene, createMediaPreloader, resetBattleScene } from '@/services/environmentMedia'
 import { useMediaImage } from '@/composition/useMediaImage'
 import { useMobile } from '@/composition/useMobile'
@@ -1649,7 +1649,7 @@ async function useSkillAnimate(messages: BattleMessage[], missedEntirely: boolea
       const prepared = vfxUrl ? peekMediaBytes(vfxUrl, 'swf') : undefined
       const vfx =
         prepared ?? (vfxUrl && appearance?.vfx ? peekMediaBytes(resolveSkillVfxUrl(baseSkillData), 'swf') : undefined)
-      if (vfxUrl && !prepared) void readMediaBytes(vfxUrl, { kind: 'swf' }).catch(() => {})
+      if (vfxUrl && !prepared) void warmMedia(vfxUrl, { kind: 'swf' }).catch(() => {})
       // The movie can outlast its tracking estimate. The queue watchdog handles a stalled player.
       const stopWatching = watch(
         () => petSprites.value[side] === source && source.canPlaySkill(state, baseSkillId),
