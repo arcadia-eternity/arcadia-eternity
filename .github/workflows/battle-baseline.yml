@@ -110,6 +110,10 @@ jobs:
     if: ${{ !cancelled() && (needs.changes.result != 'success' || needs.changes.outputs.server == 'true') }}
     runs-on: ubuntu-latest
     timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3]
     env: &server-test-env
       CI: true
       ELECTRON_SKIP_BINARY_DOWNLOAD: '1'
@@ -137,12 +141,15 @@ jobs:
       - name: Build server, CLI and native runtime dependencies
         run: pnpm --filter @arcadia-eternity/server... --filter "@arcadia-eternity/cli^..." --filter @arcadia-eternity/p2p-transport... run build
       - name: Verify native metadata and converted JSON locale loading
+        if: matrix.shard == 2
         run: pnpm --filter @arcadia-eternity/pack-loader exec vitest run test/native-loader.test.ts --maxWorkers=1
       - name: Verify identical SQLite and PostgreSQL persistence contracts
+        if: matrix.shard == 2
         run: pnpm --filter @arcadia-eternity/database test:run
       - name: Verify native construction, recovery, management and disconnect handling
-        run: pnpm test:server
+        run: pnpm test:server --shard=${{ matrix.shard }}/${{ strategy.job-total }}
       - name: Verify native content and bootstrap in Node and Chrome
+        if: matrix.shard == 2
         run: pnpm verify:battle-native-pack
 
   server-cli-lifecycle:
@@ -150,6 +157,10 @@ jobs:
     if: ${{ !cancelled() && (needs.changes.result != 'success' || needs.changes.outputs.server == 'true') }}
     runs-on: ubuntu-latest
     timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3]
     env: *server-test-env
     services: *server-test-services
     steps:
@@ -159,14 +170,18 @@ jobs:
         run: pnpm --filter @arcadia-eternity/database rebuild better-sqlite3
       - name: Build server, CLI and native runtime dependencies
         run: pnpm --filter @arcadia-eternity/server... --filter "@arcadia-eternity/cli^..." --filter @arcadia-eternity/p2p-transport... run build
-      - name: Check native local execution and server lifecycle
+      - name: Check native local execution
+        if: matrix.shard == 2
+        run: pnpm test:cli-native
+      - name: Check server CLI lifecycle
         run: |
-          pnpm test:cli-native
           pnpm build:cli
-          pnpm exec vitest run bin/__tests__/server-*.test.ts --maxWorkers=1
+          pnpm exec vitest run bin/__tests__/server-*.test.ts --maxWorkers=1 --shard=${{ matrix.shard }}/${{ strategy.job-total }}
       - name: Verify client upgrades, offline rollback and live official environment updates
+        if: matrix.shard == 2
         run: node --test --test-concurrency=1 packages/web-ui/electron/test/package-updates.test.ts packages/web-ui/electron/test/bundled-update.test.ts
       - name: Verify offline player library installation and selection
+        if: matrix.shard == 2
         env:
           ARCADIA_DESKTOP_REAL_HOST: '1'
         run: node --test --test-name-pattern='portable recipe' packages/web-ui/electron/test/content-library-real.test.ts
