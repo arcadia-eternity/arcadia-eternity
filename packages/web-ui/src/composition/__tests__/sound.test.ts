@@ -15,8 +15,6 @@ const mocks = vi.hoisted(() => ({
   getSpecies: vi.fn(),
   lookupSkill: vi.fn(),
   lookupPet: vi.fn(),
-  howler: vi.fn(),
-  unload: vi.fn(),
   bytes: vi.fn(),
   serverFallback: true,
 }))
@@ -35,19 +33,6 @@ vi.mock('@/stores/resource', () => ({
 vi.mock('@/services/resourceTransport', async importOriginal => ({
   ...(await importOriginal<typeof import('@/services/resourceTransport')>()),
   readResourceBytes: mocks.bytes,
-}))
-vi.mock('howler', () => ({
-  Howl: class {
-    constructor(options: unknown) {
-      mocks.howler(options)
-    }
-    playing = vi.fn(() => false)
-    play = vi.fn()
-    stop = vi.fn()
-    unload = mocks.unload
-    mute = vi.fn()
-    volume = vi.fn()
-  },
 }))
 
 beforeEach(() => {
@@ -69,8 +54,14 @@ afterEach(() => {
 class TestAudio extends EventTarget {
   volume = 1
   muted = false
-  play = vi.fn(async () => {})
-  pause = vi.fn()
+  paused = true
+  currentTime = 0
+  play = vi.fn(async () => {
+    this.paused = false
+  })
+  pause = vi.fn(() => {
+    this.paused = true
+  })
   removeAttribute = vi.fn()
   load = vi.fn()
 }
@@ -105,6 +96,7 @@ it.each([
 })
 
 it('keeps missing remote skill/cry/victory media silent without consulting same-ID or numeric local media', async () => {
+  vi.stubGlobal('Audio', vi.fn(TestAudio))
   setServerContentText({ species: [], skills: [], marks: [] })
   const { wrapper, sound } = consumer()
   sound.playSkillSound('skill_qili' as baseSkillId)
@@ -113,7 +105,7 @@ it('keeps missing remote skill/cry/victory media silent without consulting same-
   sound.playVictorySound()
   await flushPromises()
   expect(mocks.bytes).not.toHaveBeenCalled()
-  expect(mocks.howler).not.toHaveBeenCalled()
+  expect(Audio).not.toHaveBeenCalled()
   expect(mocks.lookupSkill).not.toHaveBeenCalled()
   expect(mocks.lookupPet).not.toHaveBeenCalled()
   wrapper.unmount()
@@ -138,16 +130,26 @@ it('uses declared local skill audio, ignores missing cry declarations and consum
   mocks.bytes.mockResolvedValue(new Uint8Array([79, 103, 103, 83]))
   vi.spyOn(URL, 'createObjectURL').mockReturnValue('blob:owned-audio')
   vi.spyOn(URL, 'revokeObjectURL').mockImplementation(() => {})
-  vi.stubGlobal('Audio', TestAudio)
+  vi.stubGlobal('Audio', vi.fn(TestAudio))
   const remote = consumer()
   remote.sound.playSkillSound('skill_qili' as baseSkillId)
   await flushPromises()
   expect(mocks.bytes).toHaveBeenCalledWith('https://server.test/declared.ogg', expect.any(Object))
-  expect(mocks.howler).not.toHaveBeenCalled()
+  expect(Audio).toHaveBeenCalledExactlyOnceWith('blob:owned-audio')
   remote.wrapper.unmount()
 })
 
 function musicConsumer() {
+  const tracks: TestAudio[] = []
+  vi.stubGlobal(
+    'Audio',
+    class extends TestAudio {
+      constructor() {
+        super()
+        tracks.push(this)
+      }
+    },
+  )
   const catalog = { species: [], skills: [], marks: [] }
   registerMediaEnvironment(catalog, 'music-test', [
     { id: 'track', source: 'https://audio.test/track.ogg', tags: ['music'] },
@@ -165,43 +167,114 @@ function musicConsumer() {
       },
     }),
   )
-  return { music, wrapper }
+  return { music, wrapper, tracks }
 }
 
-it('waits for the selected BGM to finish loading in Howler', async () => {
-  const { music, wrapper } = musicConsumer()
+it('waits for native looping music, applies live settings and releases the media source', async () => {
+  const { music, wrapper, tracks } = musicConsumer()
+  const settings = useGameSettingStore()
+  const previous = { mute: settings.mute, musicMute: settings.musicMute, musicVolume: settings.musicVolume }
   try {
+    settings.$patch({ mute: false, musicMute: true, musicVolume: 30 })
     const ready = vi.fn()
     const pending = music.whenMusicReady().then(ready)
     await flushPromises()
-    expect(mocks.howler).toHaveBeenCalledOnce()
-    expect(mocks.howler).toHaveBeenCalledWith(expect.objectContaining({ html5: true, loop: true }))
+    expect(tracks).toHaveLength(1)
+    const track = tracks[0]!
+    expect(track).toMatchObject({ loop: true, src: 'blob:music-test', muted: true, volume: 0.3 })
     expect(ready).not.toHaveBeenCalled()
-    mocks.howler.mock.calls[0]![0].onload()
+    track.dispatchEvent(new Event('canplay'))
     await pending
     expect(ready).toHaveBeenCalledOnce()
-    expect(mocks.unload).not.toHaveBeenCalled()
+    music.startMusic()
+    expect(track.play).not.toHaveBeenCalled()
+    settings.$patch({ musicMute: false, musicVolume: 60 })
+    await nextTick()
+    music.startMusic()
+    expect(track.play).toHaveBeenCalledOnce()
+    expect(track).toMatchObject({ muted: false, volume: 0.6 })
+    track.currentTime = 4
+    music.stopMusic()
+    expect(track).toMatchObject({ paused: true, currentTime: 0 })
+    expect(track.load).not.toHaveBeenCalled()
   } finally {
     wrapper.unmount()
+    settings.$patch(previous)
   }
-  expect(mocks.unload).toHaveBeenCalledOnce()
+  expect(tracks[0]!.removeAttribute).toHaveBeenCalledWith('src')
+  expect(tracks[0]!.load).toHaveBeenCalledOnce()
   expect(URL.revokeObjectURL).toHaveBeenCalledExactlyOnceWith('blob:music-test')
 })
 
+it('retries blocked playback on user interaction only while music is requested', async () => {
+  const { music, wrapper, tracks } = musicConsumer()
+  const settings = useGameSettingStore()
+  const previous = { mute: settings.mute, musicMute: settings.musicMute }
+  try {
+    settings.$patch({ mute: false, musicMute: false })
+    await flushPromises()
+    const track = tracks[0]!
+    track.play.mockRejectedValueOnce(new DOMException('Blocked', 'NotAllowedError'))
+    music.startMusic()
+    await flushPromises()
+    document.dispatchEvent(new Event('click'))
+    expect(track.play).toHaveBeenCalledTimes(2)
+    expect(track.paused).toBe(false)
+    music.stopMusic()
+    track.play.mockRejectedValueOnce(new DOMException('Blocked', 'NotAllowedError'))
+    music.startMusic()
+    await flushPromises()
+    music.stopMusic()
+    document.dispatchEvent(new Event('keydown'))
+    expect(track.play).toHaveBeenCalledTimes(3)
+  } finally {
+    wrapper.unmount()
+    settings.$patch(previous)
+  }
+})
+
 it('unloads a rejected track before leaving the battle and reports the playback error', async () => {
-  const { music, wrapper } = musicConsumer()
+  const { music, wrapper, tracks } = musicConsumer()
   try {
     const pending = music.whenMusicReady()
     await flushPromises()
-    mocks.howler.mock.calls[0]![0].onloaderror(0, 'Invalid track')
+    Object.assign(tracks[0]!, { error: { message: 'Invalid track' } })
+    tracks[0]!.dispatchEvent(new Event('error'))
     await expect(pending).rejects.toThrow('Invalid track')
-    expect(mocks.unload).toHaveBeenCalledOnce()
+    expect(tracks[0]!.load).toHaveBeenCalledOnce()
     expect(URL.revokeObjectURL).toHaveBeenCalledExactlyOnceWith('blob:music-test')
   } finally {
     wrapper.unmount()
   }
-  expect(mocks.unload).toHaveBeenCalledOnce()
+  expect(tracks[0]!.load).toHaveBeenCalledOnce()
   expect(URL.revokeObjectURL).toHaveBeenCalledOnce()
+})
+
+it('keeps readiness on the latest selection and ignores stale media events', async () => {
+  const { music, wrapper, tracks } = musicConsumer()
+  try {
+    const ready = vi.fn()
+    const pending = music.whenMusicReady().then(ready)
+    await flushPromises()
+    const next = { species: [], skills: [], marks: [] }
+    registerMediaEnvironment(next, 'replacement', [
+      { id: 'new-track', source: 'https://audio.test/other.ogg', tags: ['music'] },
+    ])
+    setServerContentText(next)
+    await flushPromises()
+    expect(tracks[0]!.load).toHaveBeenCalledOnce()
+    tracks[0]!.dispatchEvent(new Event('error'))
+    tracks[0]!.dispatchEvent(new Event('canplay'))
+    await flushPromises()
+    expect(ready).not.toHaveBeenCalled()
+    expect(tracks[1]!.load).not.toHaveBeenCalled()
+    tracks[1]!.dispatchEvent(new Event('canplay'))
+    await pending
+    expect(ready).toHaveBeenCalledOnce()
+  } finally {
+    wrapper.unmount()
+  }
+  expect(URL.revokeObjectURL).toHaveBeenCalledTimes(2)
 })
 
 it('prepares the declared KO sound before the first playback and reuses its blob', async () => {

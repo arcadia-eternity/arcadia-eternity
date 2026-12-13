@@ -53,6 +53,29 @@ const desktopDocument = {
   requires: {},
 }
 
+it('validates all requirements and rule references when official presets share a project', async () => {
+  const root = await mkdtemp(join(tmpdir(), 'shared-preset-'))
+  cleanups.push(() => rm(root, { recursive: true, force: true }))
+  const directory = await stageShippedCatalog(root)
+  const input = { directory, draft: desktopDocument }
+  await expect(
+    validateWorkspaceProject(input, {
+      additionalRules: [{ requires: { capabilities: ['unsupported.test.v1'] }, rules: desktopDocument.rules }],
+    }),
+  ).rejects.toMatchObject({ code: 'ENVIRONMENT_CAPABILITY_UNSUPPORTED' })
+  await expect(
+    validateWorkspaceProject(input, {
+      effectPreparation: 'prebuilt-only',
+      additionalRules: [{ requires: {}, rules: { schemaVersion: 2, deny: { species: ['missing:pet'] } } }],
+    }),
+  ).rejects.toMatchObject({ code: 'ENVIRONMENT_REFERENCE_MISSING' })
+  const result = await validateWorkspaceProject(input, {
+    effectPreparation: 'prebuilt-only',
+    additionalRules: [{ requires: {}, rules: { schemaVersion: 1, team: { maxSize: 1 } } }],
+  })
+  expect(result.ruleComposition.rules).toEqual(desktopDocument.rules)
+}, 30_000)
+
 it('records a pending marker when creating a host-managed server', async () => {
   const { storage } = await setup()
   expect((await storage.get<ManagedServer>('servers', 'initialization-server'))?.value.initialization).toMatchObject({

@@ -48,6 +48,7 @@
           '空',
         ]
         let port,
+          preferCanvas = false,
           owner,
           task = 0,
           incoming = 0,
@@ -223,6 +224,7 @@
             document.getElementById('player').append(player)
             window.addEventListener('message', cosmetic)
             await player.ruffle().load({
+              ...(preferCanvas && { preferredRenderer: 'canvas' }),
               data: new Uint8Array(data.container),
               parameters: {
                 url: movie,
@@ -283,6 +285,7 @@
           window.addEventListener('message', function connect(e) {
             if (port || e.source !== parent || e.data?.type !== 'arcadia-swf-connect' || e.ports.length !== 1) return
             port = e.ports[0]
+            preferCanvas = e.data.preferCanvas === true
             window.removeEventListener('message', connect)
             port.onmessage = e => receive(e.data)
             port.start()

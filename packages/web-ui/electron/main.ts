@@ -419,16 +419,23 @@ function getContentLibrary() {
       validate: async (directory, signal, catalog) => {
         const { validateWorkspaceProject } = await loadRuntimeModule('@arcadia-eternity/server')
         const { withShippedEnvironmentProject } = await loadRuntimeModule('@arcadia-eternity/pack-loader/node')
+        const [first, ...additionalRules] = catalog.environments.filter(
+          draft => Object.keys(draft.packages).length === 1,
+        )
+        if (first) {
+          await validateWorkspaceProject(
+            { directory, signal, draft: first },
+            { effectPreparation: 'prebuilt-only', additionalRules },
+          )
+        }
         for (const draft of catalog.environments) {
-          const validate = (project: string) =>
-            validateWorkspaceProject({ directory: project, signal, draft }, { effectPreparation: 'prebuilt-only' })
-          if (Object.keys(draft.packages).length === 1) await validate(directory)
-          else
-            await withShippedEnvironmentProject(
-              path.join(directory, 'node_modules', '@arcadia-eternity/data-pack-base'),
-              validate,
-              draft.packages,
-            )
+          if (Object.keys(draft.packages).length === 1) continue
+          await withShippedEnvironmentProject(
+            path.join(directory, 'node_modules', '@arcadia-eternity/data-pack-base'),
+            project =>
+              validateWorkspaceProject({ directory: project, signal, draft }, { effectPreparation: 'prebuilt-only' }),
+            draft.packages,
+          )
         }
       },
     },
