@@ -27,28 +27,16 @@
     "editor.inlayHints.maximumLength": 0
   },
   "yaml.schemas": {
-    "schema/mark.schema.json": [
-      "./data/mark.yaml",
-      "./data/mark_*.yaml"
-    ],
-    "schema/skill.schema.json": [
-      "./data/skill.yaml",
-      "./data/skill_*.yaml"
-    ],
-    "schema/species.schema.json": [
-      "./data/species.yaml",
-      "./data/species_*.yaml"
-    ]
+    "./packages/schema/schema/mark.schema.json": ["packs/base/data/**/marks.yaml"],
+    "./packages/schema/schema/skill.schema.json": ["packs/base/data/**/skills.yaml"],
+    "./packages/schema/schema/species.schema.json": ["packs/base/data/groups/*/species.*.yaml"]
   },
   "typescript.tsdk": "node_modules/typescript/lib",
   "eslint.useFlatConfig": true,
-  "eslint.workingDirectories": [{ "directory": ".", "changeProcessCWD": true }],
+  "eslint.workingDirectories": [".", "./packages/web-ui"],
   "exportall.config.relExclusion": [
     "/packages/battle",
     "/packages/client",
-    "/packages/dataRepository",
-    "/packages/devServer",
-    "/packages/parser",
     "/packages/protocol",
     "/packages/schema",
     "/packages/server",

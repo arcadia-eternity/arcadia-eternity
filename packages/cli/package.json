@@ -6,7 +6,7 @@
   "type": "module",
   "scripts": {
     "test:run": "vitest run --maxWorkers=1",
-    "typecheck": "pnpm exec tsgo --noEmit"
+    "typecheck": "node ../../scripts/tsgo.mjs --noEmit"
   },
   "dependencies": {
     "@arcadia-eternity/battle": "workspace:^",

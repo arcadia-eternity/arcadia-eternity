@@ -116,6 +116,7 @@ async function runProxy() {
 
 async function validate() {
   const root = resolve(dirname(script), '..')
+  const { docker: runDocker } = await import('./lib/docker.mjs')
   const { sha256Bytes, sha256Hex } = await import('../packages/const/src/sha256.ts')
   const image = process.argv[2] ?? DEFAULT_IMAGE
   const output = resolve(process.argv[3] ?? join(root, '.omo/evidence/docker-management-https.json'))
@@ -146,14 +147,7 @@ async function validate() {
     for (const secret of secrets) if (secret) text = text.split(secret).join('[redacted]')
     return text
   }
-  async function docker(args) {
-    try {
-      return (await execute('docker', args, { timeout: 60_000, maxBuffer: 8 * 1024 * 1024 })).stdout.trim()
-    } catch (error) {
-      // Arguments may contain an ephemeral login code; never print them.
-      throw new Error(`docker ${args[0]} failed (${error.code ?? 'unknown'}): ${redact(error.stderr ?? '')}`)
-    }
-  }
+  const docker = args => runDocker(args, { redact })
   async function until(check, description, timeout = 60_000) {
     const deadline = Date.now() + timeout
     while (Date.now() < deadline) {

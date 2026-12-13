@@ -43,8 +43,14 @@ jobs:
       - uses: ./.github/actions/install-ci-dependencies
       - name: Check unused code and dependencies without build artifacts
         run: pnpm lint:unused
-      - name: Lint P2P sources and tests
-        run: pnpm lint:p2p
+      - name: Build workspace declarations for type-aware lint
+        run: pnpm build:package
+      - name: Lint workspace sources, scripts and tests
+        run: pnpm lint:workspace
+      - name: Check non-web packages, root CLI, scripts and examples
+        run: |
+          pnpm typecheck:non-web
+          pnpm typecheck:workspace
 
   changes:
     runs-on: ubuntu-latest
@@ -82,16 +88,8 @@ jobs:
       - uses: ./.github/actions/install-ci-dependencies
       - name: Build battle dependency graph
         run: pnpm --filter @arcadia-eternity/battle... --filter @arcadia-eternity/data-pack-base... --filter @arcadia-eternity/pack-loader... run build
-      - name: Typecheck schema and authoring fixtures
-        run: pnpm --filter @arcadia-eternity/schema typecheck
-      - name: Lint workspace sources
-        run: pnpm lint:workspace
       - name: Verify trusted capability build identities
         run: node --test scripts/build-environment.test.mjs
-      - name: Typecheck and lint battle tests and adapters
-        run: |
-          pnpm typecheck:battle
-          pnpm lint:battle
       - name: Run real battles and mechanism regressions
         run: pnpm test:battle
       - name: Build and execute battle engine in Node and Chrome
@@ -140,10 +138,6 @@ jobs:
         run: pnpm --filter @arcadia-eternity/server... --filter "@arcadia-eternity/cli^..." --filter @arcadia-eternity/p2p-transport... run build
       - name: Verify native metadata and converted JSON locale loading
         run: pnpm --filter @arcadia-eternity/pack-loader exec vitest run test/native-loader.test.ts --maxWorkers=1
-      - name: Check native server source and test types
-        run: |
-          pnpm typecheck:server
-          pnpm lint:server
       - name: Verify identical SQLite and PostgreSQL persistence contracts
         run: pnpm --filter @arcadia-eternity/database test:run
       - name: Verify native construction, recovery, management and disconnect handling
@@ -165,10 +159,8 @@ jobs:
         run: pnpm --filter @arcadia-eternity/database rebuild better-sqlite3
       - name: Build server, CLI and native runtime dependencies
         run: pnpm --filter @arcadia-eternity/server... --filter "@arcadia-eternity/cli^..." --filter @arcadia-eternity/p2p-transport... run build
-      - name: Check CLI types and native local execution
+      - name: Check native local execution and server lifecycle
         run: |
-          pnpm typecheck:workspace
-          pnpm exec eslint bin/cli.ts bin/native-local-battle.ts
           pnpm test:cli-native
           pnpm build:cli
           pnpm exec vitest run bin/__tests__/server-*.test.ts --maxWorkers=1
@@ -386,9 +378,6 @@ jobs:
       - uses: ./.github/actions/install-ci-dependencies
       - name: Build offline dependency graph
         run: pnpm --filter '@arcadia-eternity/cli^...' --filter @arcadia-eternity/content-sdk... run build
-      - name: Check CLI types
-        if: matrix.shard == 1
-        run: pnpm typecheck:cli
       - name: Verify portable profile persistence and recovery
         if: matrix.shard == 1
         run: pnpm --filter @arcadia-eternity/local-profile test:run

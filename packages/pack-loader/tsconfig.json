@@ -1,33 +1,5 @@
 {
-  "compilerOptions": {
-    "paths": {
-      "*": ["./*"]
-    },
-    "composite": true,
-    "lib": ["ESNext"],
-    "module": "ESNext",
-    "allowImportingTsExtensions": true,
-    "target": "ESNext",
-    "outDir": "./dist/",
-    "verbatimModuleSyntax": true,
-    "moduleResolution": "bundler",
-    "forceConsistentCasingInFileNames": true,
-    "strict": true,
-    "noUnusedLocals": true,
-    "noUnusedParameters": true,
-    "declaration": true,
-    "declarationMap": true,
-    "types": ["node"]
-  },
-  "include": [
-    "./src/**/*",
-    "./src/npm/shipped/lock.json",
-    "./native.ts",
-    "./browser-install.ts",
-    "./node.ts",
-    "./effect-build.ts",
-    "./workshop.ts",
-    "./package.json"
-  ],
-  "exclude": ["./node_modules", "./dist"]
+  "extends": "./tsconfig.build.json",
+  "compilerOptions": { "composite": false, "noEmit": true, "rootDir": "../.." },
+  "include": ["*.ts", "src/**/*.ts", "test/**/*.ts"]
 }

@@ -858,6 +858,10 @@ async function officialReleaseFixture() {
   return { root, name, source, manifest, artifact, shipped, version, url, bytes, archive, metadata, recipes }
 }
 
+function requestUrl(input: Parameters<typeof fetch>[0]) {
+  return input instanceof Request ? input.url : input.toString()
+}
+
 it('requires all selected environment manifests and restarts from the complete cached release offline', async () => {
   const { root, name, version, url, bytes, metadata, recipes } = await officialReleaseFixture()
   const { serverBase, serverOfficialEnvironments, shippedBaseRoot, updateRunningServerBase } =
@@ -868,7 +872,7 @@ it('requires all selected environment manifests and restarts from the complete c
   const trainingUrl = Object.keys(recipes).find(url => url.includes('training-120'))!
   let wrongVersion = true
   const registry = vi.spyOn(globalThis, 'fetch').mockImplementation(async input => {
-    const request = String(input)
+    const request = requestUrl(input)
     if (request === url) return new Response(new Uint8Array(bytes))
     if (wrongVersion && request === trainingUrl)
       return Response.json({ name: '@arcadia-eternity/environment-training-120', version: '1.0.0' })
@@ -905,14 +909,14 @@ it('caches a base dependency without fetching environments or changing server st
   const registry = vi
     .spyOn(globalThis, 'fetch')
     .mockImplementation(async input =>
-      String(input) === url ? new Response(new Uint8Array(bytes)) : Response.json(metadata),
+      requestUrl(input) === url ? new Response(new Uint8Array(bytes)) : Response.json(metadata),
     )
   try {
     expect(await serverBaseInRange(data, version)).toBeUndefined()
     expect(registry).not.toHaveBeenCalled()
     const directory = await serverBaseInRange(data, version, { signal: AbortSignal.timeout(60000) })
     expect(directory).toBeDefined()
-    expect(registry.mock.calls.map(([request]) => String(request))).toHaveLength(2)
+    expect(registry).toHaveBeenCalledTimes(2)
     registry.mockClear().mockRejectedValue(new Error('registry offline'))
     expect(await serverBaseInRange(data, version)).toBe(directory)
     expect((await serverBase(data)).version).toBe(shipped)
@@ -926,11 +930,10 @@ it('restores the previous official base when live activation fails and keeps the
   const { root, shipped, version, url, bytes, metadata, recipes } = await officialReleaseFixture()
   const { serverBase, shippedBaseRoot, updateRunningServerBase } = await import('../server-base-pack')
   const data = join(root, 'state')
-  const registry = vi
-    .spyOn(globalThis, 'fetch')
-    .mockImplementation(async input =>
-      String(input) === url ? new Response(new Uint8Array(bytes)) : Response.json(recipes[String(input)] ?? metadata),
-    )
+  const registry = vi.spyOn(globalThis, 'fetch').mockImplementation(async input => {
+    const request = requestUrl(input)
+    return request === url ? new Response(new Uint8Array(bytes)) : Response.json(recipes[request] ?? metadata)
+  })
   const activated: string[] = []
   try {
     await expect(

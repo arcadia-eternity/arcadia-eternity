@@ -1,14 +1,9 @@
 {
-  "extends": "./tsconfig.json",
+  "extends": "../../tsconfig.lib.json",
   "compilerOptions": {
     "rootDir": "./src",
     "outDir": "./dist/src",
-    "declaration": true,
-    "declarationMap": true,
-    "emitDeclarationOnly": true,
-    "composite": false,
-    "incremental": false,
-    "tsBuildInfoFile": "./node_modules/.tmp/schema-build.tsbuildinfo"
+    "composite": false
   },
   "include": ["./src/**/*"],
   "exclude": ["./node_modules", "./dist"]

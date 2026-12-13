@@ -65,12 +65,12 @@
     "clear": "rm -rf dist",
     "build:code": "rolldown -c && node ../../scripts/build-battle-environment.mjs",
     "watch:code": "rolldown -c --watch",
-    "watch:types": "pnpm exec tsgo --emitDeclarationOnly --watch --preserveWatchOutput",
+    "watch:types": "node ../../scripts/tsgo.mjs -p tsconfig.build.json --emitDeclarationOnly --watch --preserveWatchOutput",
     "watch": "run-p watch:code watch:types",
-    "build:types": "pnpm exec tsgo --emitDeclarationOnly",
+    "build:types": "node ../../scripts/tsgo.mjs -p tsconfig.build.json --emitDeclarationOnly",
     "test": "vitest",
     "test:run": "vitest run",
-    "typecheck": "pnpm exec tsgo --noEmit -p tsconfig.test.json"
+    "typecheck": "node ../../scripts/tsgo.mjs --noEmit"
   },
   "keywords": [],
   "author": "yuuinih",

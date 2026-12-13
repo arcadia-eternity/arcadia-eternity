@@ -1,13 +1,12 @@
 import { effectDiscoveryPlugin } from '@arcadia-eternity/pack-loader/node'
 import { defineConfig } from 'rolldown'
-import { isExternalDependency } from '../../scripts/rollup-external.mjs'
+import library, { isExternalDependency } from '../../scripts/lib/rolldown.mjs'
 import { fileURLToPath } from 'node:url'
 import { buildBaseEnvironmentArtifact } from '../../scripts/build-base-environment.mjs'
 
 export default defineConfig({
+  ...library,
   input: { effects: 'effects.ts', 'effect-factories': 'src/effect-factories.ts' },
-  output: { format: 'esm', dir: 'dist' },
-  tsconfig: true,
   plugins: [
     effectDiscoveryPlugin(import.meta.dirname, ['src/effects'], true),
     {

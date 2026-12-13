@@ -1,32 +1,28 @@
 import globals from 'globals'
+import { defineConfig, globalIgnores } from 'eslint/config'
 import pluginJs from '@eslint/js'
 import tseslint from 'typescript-eslint'
 import eslintConfigPrettier from 'eslint-config-prettier'
 
-const root = import.meta.dirname
-
-/** @type {import('eslint').Linter.Config[]} */
-export const sharedConfig = tseslint.config(
-  { languageOptions: { globals: { ...globals.browser, ...globals.node } } },
+export default defineConfig(
+  globalIgnores([
+    '**/dist/**',
+    '**/coverage/**',
+    '**/*.d.{ts,mts,cts}',
+    'packages/web-ui/**',
+    '.omo/**',
+    '.rollup.cache/**',
+  ]),
+  { languageOptions: { globals: globals.node, parserOptions: { tsconfigRootDir: import.meta.dirname } } },
+  {
+    files: ['docs/creator/**/*.{js,mjs}', 'scripts/**/*.mjs'],
+    languageOptions: { globals: globals.browser },
+  },
   pluginJs.configs.recommended,
   ...tseslint.configs.recommended,
   eslintConfigPrettier,
   {
-    languageOptions: {
-      parserOptions: {
-        projectService: {
-          EXPERIMENTAL_backend: 'tsgo',
-        },
-        tsconfigRootDir: root,
-      },
-    },
     rules: {
-      '@typescript-eslint/no-base-to-string': [
-        'error',
-        {
-          checkUnknown: true,
-        },
-      ],
       '@typescript-eslint/no-namespace': ['error', { allowDeclarations: true }],
       '@typescript-eslint/no-unused-vars': [
         'error',
@@ -39,8 +35,15 @@ export const sharedConfig = tseslint.config(
     },
   },
   {
-    ...tseslint.configs.disableTypeChecked,
-    files: ['.pnpmfile.cjs', 'packages/content-dev/**/*.mjs', 'docs/creator/**/*.{js,mjs}', 'docs/mark-clocks/*.mjs'],
+    files: ['**/*.{ts,mts,cts,tsx}'],
+    languageOptions: {
+      parserOptions: {
+        projectService: { EXPERIMENTAL_backend: 'tsgo' },
+      },
+    },
+    rules: {
+      '@typescript-eslint/no-base-to-string': ['error', { checkUnknown: true }],
+    },
   },
   // The engine retains its existing rule exceptions; host, sandbox and tests use the shared rules.
   {
@@ -64,33 +67,4 @@ export const sharedConfig = tseslint.config(
       'no-useless-assignment': 'off',
     },
   },
-)
-
-export default tseslint.config(
-  {
-    ignores: [
-      '**/dist/**',
-      '**/test/**',
-      '**/e2e/**',
-      '**/__tests__/**',
-      'tsconfig.json',
-      '**/rolldown.config.*',
-      '**/vitest.config.*',
-      '**/vitest.*.config.*',
-      '**/*.d.{ts,mts,cts}',
-      'scripts/**',
-      'tools/**',
-      'examples/**',
-      'test-*.ts',
-      'packages/*/index.ts',
-      'packages/*/test/**',
-      'packages/web-ui/**',
-      'packages/engine-plugins/**/index.ts',
-      'packages/database/scripts/**',
-      'packages/schema/examples/**',
-      'packages/schema/script/**',
-      'eslint.config.*',
-    ],
-  },
-  ...sharedConfig,
 )

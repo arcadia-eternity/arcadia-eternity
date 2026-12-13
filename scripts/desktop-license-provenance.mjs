@@ -37,7 +37,7 @@ function text(value, limit = 4096) {
     value.length > 0 &&
     value.length <= limit &&
     value.trim() === value &&
-    !/[\u0000-\u001f\u007f]/.test(value)
+    [...value].every(character => character.charCodeAt(0) >= 32 && character !== '\u007f')
   )
 }
 

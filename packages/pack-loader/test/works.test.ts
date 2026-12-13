@@ -67,17 +67,16 @@ const testNativeExports = (marks: ReadonlyMap<string, BaseMark>) => [
       const attribute = authoringSdk.stringParam({ default: String(params.attribute) })
       const operation = authoringSdk.stringParam({ default: String(params.operation) })
       const amount = authoringSdk.numberParam({ default: Number(params.amount) })
+      const stat = String(params.attribute) as 'atk' | 'def' | 'spa' | 'spd' | 'spe'
       return {
         id: effectId,
         triggers: [EffectTrigger.OnMarkCreated],
         rebindOnOwnerTransfer: true,
         parameters: { attribute, operation, amount },
         apply: authoringSdk.targets.ownerPet.apply(
-          authoringSdk.ops.addAttributeModifier(
-            String(params.attribute) as 'atk' | 'def' | 'spa' | 'spd' | 'spe',
-            String(params.operation) as 'delta' | 'percent',
-            amount,
-          ),
+          params.operation === 'percent'
+            ? authoringSdk.ops.addAttributeModifier(stat, 'percent', amount)
+            : authoringSdk.ops.addAttributeModifier(stat, 'delta', amount.map(authoringSdk.attributeModifierPoints)),
         ),
       }
     },

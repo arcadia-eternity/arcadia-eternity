@@ -5,7 +5,7 @@ import published from '../schema/mark.schema.json'
 
 describe('mark duration clock contract', () => {
   it('publishes the runtime shape without requiring a clock for legacy definitions', () => {
-    const { $schema, ...clockSchema } = z.toJSONSchema(MarkDurationClockSchema, { target: 'draft-2020-12' })
+    const { $schema: _schema, ...clockSchema } = z.toJSONSchema(MarkDurationClockSchema, { target: 'draft-2020-12' })
     expect(published.items.properties.config.properties.durationClock).toEqual(clockSchema)
     expect(validateMark({ id: 'legacy', config: { duration: 3 } }).config).not.toHaveProperty('durationClock')
   })

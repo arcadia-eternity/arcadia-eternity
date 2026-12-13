@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs'
 import { defineConfig } from 'rolldown'
-import { isExternalDependency } from '../../scripts/rollup-external.mjs'
+import library, { isExternalDependency } from '../../scripts/lib/rolldown.mjs'
 import { buildEnvironmentArtifact } from '../../scripts/build-battle-environment.mjs'
 
 const arenaDependency = 'quickjs-emscripten-sync'
@@ -21,12 +21,11 @@ export default defineConfig({
     'sandbox-worker': 'src/sandbox/browser-worker.ts',
   },
   output: {
-    format: 'esm',
-    dir: 'dist',
+    ...library.output,
     banner: chunk =>
       chunk.moduleIds.some(id => id.includes(`/node_modules/${arenaDependency}/`)) ? `/*!\n${arenaLicense}\n*/` : '',
   },
-  tsconfig: true,
+  tsconfig: './tsconfig.build.json',
   plugins: [
     {
       name: 'battle-watch-identity',

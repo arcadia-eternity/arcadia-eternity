@@ -5,7 +5,6 @@ import { pathToFileURL } from 'node:url'
 
 const jobPackages = {
   headless: ['battle', 'data-pack-base', 'pack-loader'],
-  // The CLI typecheck also resolves its lazy client/console/server imports.
   // Keep database changes under server coverage after the browser dependency was removed.
   server: ['server', 'console', 'client', 'database', 'cli', 'p2p-transport'],
   // Online browser acceptance starts the actual server, including its storage.
@@ -18,12 +17,14 @@ const sharedFiles = new Set([
   '.github/workflows/battle-baseline.yml',
   '.npmrc',
   '.pnpmfile.cjs',
-  'scripts/rollup-external.mjs',
+  'scripts/lib/rolldown.mjs',
+  'scripts/tsgo.mjs',
   'package.json',
   'pnpm-lock.yaml',
   'pnpm-workspace.yaml',
-  'tsconfig.json',
   'eslint.config.js',
+  'vitest.config.ts',
+  'scripts/effect-module-plugin.ts',
   'scripts/battle-ci-scope.mjs',
   'scripts/battle-ci-scope.test.mjs',
   'scripts/build-battle-environment.mjs',
@@ -32,7 +33,6 @@ const sharedFiles = new Set([
 
 const jobFiles = {
   headless: [
-    /^eslint\.config\.battle\.js$/,
     /^scripts\/read-chrome-probe\.mjs$/,
     /^scripts\/verify-battle-hosts\.mjs$/,
     /^scripts\/verify-waiting-snapshots\.mjs$/,
@@ -42,7 +42,6 @@ const jobFiles = {
   server: [
     /^bin\//,
     /^packages\/web-ui\/electron\//,
-    /^eslint\.config\.server\.js$/,
     /^scripts\/read-chrome-probe\.mjs$/,
     /^scripts\/verify-native-pack\.mjs$/,
   ],

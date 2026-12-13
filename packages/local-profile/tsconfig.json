@@ -1,15 +1,5 @@
 {
-  "compilerOptions": {
-    "target": "ES2022",
-    "module": "ESNext",
-    "moduleResolution": "bundler",
-    "lib": ["ESNext", "DOM"],
-    "types": ["node"],
-    "strict": true,
-    "declaration": true,
-    "outDir": "dist",
-    "rootDir": ".",
-    "skipLibCheck": true
-  },
+  "extends": "./tsconfig.build.json",
+  "compilerOptions": { "noEmit": true },
   "include": ["src/**/*.ts", "test/**/*.ts"]
 }

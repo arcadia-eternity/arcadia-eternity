@@ -1,23 +1,4 @@
 {
-  "compilerOptions": {
-    "paths": {
-      "*": ["./*"]
-    },
-    "composite": true,
-    "lib": ["ESNext", "DOM"],
-    "module": "ESNext",
-    "target": "ESNext",
-    "outDir": "./dist/",
-    "verbatimModuleSyntax": true,
-    "moduleResolution": "bundler",
-    "forceConsistentCasingInFileNames": true,
-    "declaration": true,
-    "declarationMap": true,
-    "strict": true,
-    "noUnusedLocals": true,
-    "noUnusedParameters": true,
-    "types": []
-  },
-  "include": ["./src/**/*"],
-  "exclude": ["./node_modules", "./dist"]
+  "extends": "../../tsconfig.lib.json",
+  "compilerOptions": { "lib": ["ESNext", "DOM"], "types": [] }
 }

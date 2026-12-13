@@ -401,7 +401,7 @@ it('reduces rage through the native context and dispatches loss events', async (
   expect(module.state).toBe('ready')
 })
 
-// Included in tsconfig.test.json; never execute invalid author programs.
+// Included in tsconfig.json; never execute invalid author programs.
 function injectedSdkTypeContract({ sdk: injected }: sdk.CodeEffectModuleContext, candidate: unknown) {
   // @ts-expect-error Host lifecycle functions are unavailable to effects.
   void injected.setGlobalLogger
