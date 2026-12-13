@@ -166,6 +166,7 @@ watch(
     settleMovie?.()
     movieReady.value = new Promise<void>(resolve => {
       settleMovie = resolve
+      if (!animationUrl.value) resolve()
     })
     // A source can fail before the battle preparation starts awaiting it.
     void ready.value.catch(() => {})
@@ -252,7 +253,6 @@ watch(
   async ([url, element]) => {
     currentMovie?.dispose()
     currentMovie = undefined
-    if (!url) settleMovie?.()
     if (!url || !element) return
     const current = generation
     const finish = resolveReady
@@ -291,8 +291,7 @@ watch(
     if (preparedFor(url)) return
     preparedMovie?.dispose()
     preparedMovie = undefined
-    if (!host || !url || !next?.battle || next.battle.renderer === 'image' || animationKey(next) === currentKey.value)
-      return
+    if (!host || !next?.battle || next.battle.renderer === 'image' || animationKey(next) === currentKey.value) return
     const movie = loadMovie(next, host)
     preparedMovie = movie
     void movie.ready.catch(() => {
@@ -388,7 +387,7 @@ defineExpose({ setState, getState, canPlaySkill, availableState, ready, movieRea
         </svg>
       </div>
       <div
-        v-if="!imageOnly && !imageUrl"
+        v-if="!imageOnly && (!imageUrl || nextPresentation)"
         class="relative overflow-visible pet-render w-full h-full"
         :style="{ opacity: inited ? 1 : 0 }"
         ref="pet-render"

@@ -41,6 +41,7 @@ import { Z_INDEX, Z_INDEX_CLASS } from '@/constants/zIndex'
 import { useBattleStore } from '@/stores/battle'
 import { useBattleClientStore } from '@/stores/battleClient'
 import { usePrivateRoomStore } from '@/stores/privateRoom'
+import { previewSwitchIn } from '@/utils/battleStateDelta'
 import { buildLocalBattleRecord } from '@/utils/buildLocalBattleRecord'
 import { LocalBattleReportManager } from '@/utils/localBattleReport'
 import { useBattleReportStore } from '@/stores/battleReport'
@@ -394,7 +395,7 @@ const opponentPlayer = computed(() => store.opponent)
 const globalMarks = computed(() => store.battleState?.marks ?? [])
 const currentTurn = computed(() => store.battleState?.currentTurn ?? 0)
 
-const activeSkill = ref<{ side: 'left' | 'right'; nextPresentation?: SpriteAsset } | null>(null)
+const spriteTransition = ref<{ side: 'left' | 'right'; nextPresentation?: SpriteAsset } | null>(null)
 
 const backgroundChoice = Math.random()
 const backgroundSource = computed(() => {
@@ -453,18 +454,18 @@ function activeAppearance(side: 'left' | 'right') {
   return selectedSkin(pet?.speciesID, pet?.skinId, pet?.originalSpeciesID)
 }
 const leftSkin = computed<ReturnType<typeof activeAppearance>>(previous =>
-  activeSkill.value?.side === 'left' ? previous : activeAppearance('left'),
+  spriteTransition.value?.side === 'left' ? previous : activeAppearance('left'),
 )
 const rightSkin = computed<ReturnType<typeof activeAppearance>>(previous =>
-  activeSkill.value?.side === 'right' ? previous : activeAppearance('right'),
+  spriteTransition.value?.side === 'right' ? previous : activeAppearance('right'),
 )
 // A hit can change the caster's species. Keep its movie mounted until the attack finishes.
 type SpriteAsset = ReturnType<typeof resolveSpeciesSpriteAsset>
 const leftPetSpriteAsset = computed<SpriteAsset>(previous =>
-  activeSkill.value?.side === 'left' && previous ? previous : resolveSpeciesSpriteAsset(leftActiveSpecies.value),
+  spriteTransition.value?.side === 'left' && previous ? previous : resolveSpeciesSpriteAsset(leftActiveSpecies.value),
 )
 const rightPetSpriteAsset = computed<SpriteAsset>(previous =>
-  activeSkill.value?.side === 'right' && previous ? previous : resolveSpeciesSpriteAsset(rightActiveSpecies.value),
+  spriteTransition.value?.side === 'right' && previous ? previous : resolveSpeciesSpriteAsset(rightActiveSpecies.value),
 )
 
 // 侧栏精灵列表
@@ -1013,7 +1014,7 @@ async function checkPetSpritesReady(revealedOnly = false): Promise<void> {
   const starters = sides.flatMap(({ sprite }) => {
     if (!sprite || (revealedOnly && preparedStarters.has(sprite.ready))) return []
     preparedStarters.add(sprite.ready)
-    return [sprite.ready]
+    return [sprite.ready, sprite.movieReady]
   })
   await waitForMediaGroup(starters)
 }
@@ -1424,6 +1425,14 @@ async function playPetEntrance(
   }
 }
 
+function switchPresentation(message: PetSwitchMessage) {
+  const pet = store.battleState && previewSwitchIn(store.battleState, message)
+  if (!pet) return
+  const species = gameDataStore.getSpecies(pet.speciesID)
+  const skin = selectedSkin(pet.speciesID, pet.skinId, pet.originalSpeciesID)
+  return mergeAppearance(resolveSpeciesSpriteAsset(species), skin)
+}
+
 async function switchPetAnimate(toPetId: petId, side: 'left' | 'right', petSwitchMessage: PetSwitchMessage) {
   const execution = runningExecution
   assertExecution(execution)
@@ -1455,9 +1464,12 @@ async function switchPetAnimate(toPetId: petId, side: 'left' | 'right', petSwitc
     }
 
     assertExecution(execution)
+    if (battleRenderer.value !== 'image')
+      spriteTransition.value = { side, nextPresentation: switchPresentation(petSwitchMessage) }
     await animatePetTransition(oldPetSprite, offScreenX, 0, animationDuration, 'power2.in')
 
     await applyAnimationDelta(petSwitchMessage, execution)
+    spriteTransition.value = null
     await nextTick()
     assertExecution(execution)
 
@@ -1468,9 +1480,11 @@ async function switchPetAnimate(toPetId: petId, side: 'left' | 'right', petSwitc
     }
 
     gsapSet(newPetSprite.$el, { x: offScreenX, opacity: 0 })
-    // The static image is enough to enter. A movie that finishes shortly enters animated;
-    // a cold download continues in the background and replaces the image between tasks.
-    await waitForAnimationOperation(newPetSprite.ready, execution.signal, switchMovieWaitMs).catch(() => {})
+    await waitForAnimationOperation(
+      Promise.all([newPetSprite.ready, newPetSprite.movieReady]),
+      execution.signal,
+      switchMovieWaitMs,
+    ).catch(() => {})
     assertExecution(execution)
     newPetSprite.activateLoadedSwf()
     await nextTick()
@@ -1514,7 +1528,7 @@ async function useSkillAnimate(messages: BattleMessage[], missedEntirely: boolea
   if (!useSkill) return
 
   const side = getTargetSide(useSkill.data.user)
-  activeSkill.value = { side }
+  spriteTransition.value = { side }
 
   // Initialize the caster's next player while its current attack is still on screen.
   for (const message of messages) {
@@ -1527,7 +1541,7 @@ async function useSkillAnimate(messages: BattleMessage[], missedEntirely: boolea
     const portrait =
       asset.battle?.renderer === 'image' ? asset.battle.source : (asset.battle?.fallback ?? asset.portrait)
     if (portrait) void warmMedia(portrait, { kind: 'image', signal: execution.signal }).catch(() => {})
-    if (message.data.target === useSkill.data.user) activeSkill.value.nextPresentation = asset
+    if (message.data.target === useSkill.data.user) spriteTransition.value.nextPresentation = asset
   }
 
   await applyAnimationDelta(useSkill, execution)
@@ -1717,8 +1731,7 @@ async function useSkillAnimate(messages: BattleMessage[], missedEntirely: boolea
       }
     }
 
-    // 清除当前活跃技能ID
-    if (runningExecution === execution) activeSkill.value = null
+    if (runningExecution === execution) spriteTransition.value = null
   }
 }
 
@@ -1988,7 +2001,7 @@ const animatesubscribe = animationQueue
                   resetBattleEffects()
                   stopClimaxScreenShake()
                   restorePetContainers()
-                  activeSkill.value = null
+                  spriteTransition.value = null
                 },
                 { once: true },
               )
@@ -2031,7 +2044,7 @@ const animatesubscribe = animationQueue
                 finalize(() => {
                   if (runningExecution === execution) {
                     restorePetContainers()
-                    activeSkill.value = null
+                    spriteTransition.value = null
                     runningExecution = null
                     animating.value = false
                   }
@@ -2720,7 +2733,7 @@ watch(
                   :allow-recovery="!animating"
                   :skin="leftSkin"
                   :presentation="leftPetSpriteAsset"
-                  :next-presentation="activeSkill?.side === 'left' ? activeSkill.nextPresentation : undefined"
+                  :next-presentation="spriteTransition?.side === 'left' ? spriteTransition.nextPresentation : undefined"
                   class="absolute left-0 top-1/2 -translate-y-1/2 pointer-events-none"
                   :class="Z_INDEX_CLASS.PET_SPRITE"
                   @hit="emitter.emit('attack-hit', { side: 'left', state: $event.state })"
@@ -2734,7 +2747,9 @@ watch(
                   :allow-recovery="!animating"
                   :skin="rightSkin"
                   :presentation="rightPetSpriteAsset"
-                  :next-presentation="activeSkill?.side === 'right' ? activeSkill.nextPresentation : undefined"
+                  :next-presentation="
+                    spriteTransition?.side === 'right' ? spriteTransition.nextPresentation : undefined
+                  "
                   :reverse="true"
                   class="absolute right-0 top-1/2 -translate-y-1/2 pointer-events-none"
                   :class="Z_INDEX_CLASS.PET_SPRITE"
