@@ -151,7 +151,7 @@ it('registers effect attachments from artifact-only providers without invoking f
   const vm = vi.spyOn(ArenaEffectModule, 'prepare').mockRejectedValue(new Error('NO_DYNAMIC_VALIDATION'))
   const prepared = await prepare(target)
   expect(prepared.content.getSkill('prebuilt:strike').power).toBe(1)
-  expect(prepared.data.behaviors?.some(definition => definition.id === 'prebuilt:on-hit')).toBe(true)
+  expect(prepared.data.behaviors).toContainEqual(expect.objectContaining({ id: 'prebuilt:on-hit' }))
   expect(vm).not.toHaveBeenCalled()
 })
 

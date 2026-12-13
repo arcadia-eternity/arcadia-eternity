@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { rolldown } from 'rolldown'
-import { isExternalDependency } from './rollup-external.mjs'
+import { isExternalDependency } from './lib/rolldown.mjs'
 
 test('resolved Windows drive and UNC paths stay internal, package imports stay external', () => {
   for (const id of [
@@ -58,6 +58,7 @@ test('every workspace package config bundles Windows sources while preserving ex
     'packages/schema',
     'packages/protocol',
     'packages/interface',
+    'packages/local-profile',
     'packages/battle',
     'packages/pack-loader',
     'packages/database',

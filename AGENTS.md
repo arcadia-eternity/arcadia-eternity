@@ -35,7 +35,7 @@ Run commands from the repository root. Root scripts are defined in `package.json
 # Install the workspace dependencies
 pnpm install --frozen-lockfile
 
-# Lint, build non-web packages, check types, and build the CLI
+# Build non-web packages, lint, check types, and build the CLI
 pnpm build
 
 # Build the server and its workspace dependencies
@@ -76,7 +76,7 @@ pnpm test
 pnpm lint
 pnpm knip
 
-# All workspace package types plus root CLI type checking
+# All workspace package types plus root CLI and script type checking
 pnpm test:types
 
 # battle tests and their dedicated type checking

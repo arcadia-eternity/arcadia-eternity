@@ -1,24 +1,11 @@
 {
+  "extends": "./tsconfig.build.json",
   "compilerOptions": {
-    "strict": true,
-    "noUnusedLocals": true,
-    "noUnusedParameters": true,
-    "forceConsistentCasingInFileNames": true,
-    "paths": {
-      "*": ["./*"]
-    },
-    "composite": true,
-    "lib": ["ESNext"],
-    "module": "ESNext",
-    "moduleResolution": "bundler",
-    "target": "ESNext",
-    "outDir": "./dist/",
-    "verbatimModuleSyntax": true,
-    "types": ["node"],
-    "declaration": true,
-    "declarationMap": true,
-    "skipLibCheck": true
+    "composite": false,
+    "noEmit": true,
+    "rootDir": "../..",
+    "allowImportingTsExtensions": true,
+    "resolveJsonModule": true
   },
-  "include": ["index.ts", "src/**/*.ts"],
-  "exclude": ["./node_modules", "./dist"]
+  "include": ["index.ts", "src/**/*.ts", "test/**/*.ts", "vitest.config.ts"]
 }

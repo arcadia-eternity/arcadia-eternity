@@ -36,12 +36,17 @@ const missing = error => {
   if (error.code !== 'ENOENT') throw error
 }
 
+function unsafePathCharacters(value) {
+  return value.includes('\\') || [...value].some(character => character.charCodeAt(0) < 32)
+}
+
 function safeRelative(value, windows = false) {
   if (
     typeof value !== 'string' ||
     !value ||
     value.length > 4096 ||
-    /[\x00-\x1f\\:]/.test(value) ||
+    unsafePathCharacters(value) ||
+    value.includes(':') ||
     posix.isAbsolute(value) ||
     win32.isAbsolute(value)
   )
@@ -159,7 +164,7 @@ async function inspectZip(file, windows) {
     if (kind === 0o120000) {
       if (entry.uncompressedSize > 4096) throw new Error('Artifact link target is too long')
       item.link = (await consumeZipStream(await open(), entry.uncompressedSize)).toString('utf8')
-      if (!item.link || /[\x00-\x1f\\]/.test(item.link) || posix.isAbsolute(item.link) || win32.isAbsolute(item.link))
+      if (!item.link || unsafePathCharacters(item.link) || posix.isAbsolute(item.link) || win32.isAbsolute(item.link))
         throw new Error('Artifact contains an unsafe symbolic link')
       const target = posix.normalize(posix.join(posix.dirname(path), item.link))
       if (target === '..' || target.startsWith('../')) throw new Error('Artifact link escapes its installation')
@@ -262,6 +267,10 @@ async function copyMacDmg(snapshot, candidate, bundleName, temporary) {
     copyFailure = error
     throw error
   } finally {
+    await detachImage()
+  }
+
+  async function detachImage() {
     try {
       // Query by the private snapshot path even after an attach error. A timeout
       // can leave an attached device, and other images can share a volume name.
@@ -533,6 +542,10 @@ export async function createDesktopInstallerWorkspace({ parentDirectory = tmpdir
         }
         throw failure
       } finally {
+        await cleanup()
+      }
+
+      async function cleanup() {
         try {
           if (temporary && !retained) {
             await owned()
@@ -543,6 +556,7 @@ export async function createDesktopInstallerWorkspace({ parentDirectory = tmpdir
             throw new AggregateError(
               [failure, cleanupError],
               'Installer failed and its temporary files could not be removed',
+              { cause: cleanupError },
             )
           throw cleanupError
         } finally {

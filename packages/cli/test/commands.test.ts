@@ -14,9 +14,8 @@ const root = resolve(import.meta.dirname, '../../..')
 let temporary: string, cli: string, guard: string, teams: string[]
 let counter = 0
 async function invoke(args: string[], code = 0, extraEnv: Record<string, string> = {}) {
-  let stdout = '',
-    stderr = '',
-    actual = 0
+  let stdout: string, stderr: string
+  let actual = 0
   try {
     const execution = execute(process.execPath, ['--import', guard, cli, ...args], {
       cwd: temporary,

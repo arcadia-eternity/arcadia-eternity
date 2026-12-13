@@ -15,10 +15,10 @@
     "clear": "rm -rf dist",
     "build:code": "rolldown -c",
     "watch:code": "rolldown -c --watch",
-    "watch:types": "pnpm exec tsgo --emitDeclarationOnly --watch --preserveWatchOutput",
+    "watch:types": "node ../../scripts/tsgo.mjs --emitDeclarationOnly --watch --preserveWatchOutput",
     "watch": "run-p watch:code watch:types",
-    "build:types": "pnpm exec tsgo --emitDeclarationOnly",
-    "typecheck": "pnpm exec tsgo --noEmit"
+    "build:types": "node ../../scripts/tsgo.mjs --emitDeclarationOnly",
+    "typecheck": "node ../../scripts/tsgo.mjs --noEmit"
   },
   "keywords": [],
   "author": "yuuinih",

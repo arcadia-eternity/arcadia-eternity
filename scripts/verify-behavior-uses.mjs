@@ -41,6 +41,16 @@ async function waitForBrowserExit(milliseconds) {
     clearTimeout(timer)
   }
 }
+async function stopBrowser() {
+  if (!browserExit) return
+  signalBrowser('SIGTERM')
+  if (!(await waitForBrowserExit(1000))) {
+    signalBrowser('SIGKILL')
+    if (!(await waitForBrowserExit(2000))) throw new Error('Chrome did not exit after SIGKILL')
+  }
+  // Reap remaining children in our own group even if the browser parent already exited.
+  if (ownsProcessGroup) signalBrowser('SIGKILL')
+}
 try {
   for (const platform of ['node', 'browser']) {
     const bundle = await rolldown({
@@ -209,15 +219,7 @@ try {
 } finally {
   clearTimeout(browserTimeout)
   try {
-    if (browserExit) {
-      signalBrowser('SIGTERM')
-      if (!(await waitForBrowserExit(1000))) {
-        signalBrowser('SIGKILL')
-        if (!(await waitForBrowserExit(2000))) throw new Error('Chrome did not exit after SIGKILL')
-      }
-      // Reap remaining children in our own group even if the browser parent already exited.
-      if (ownsProcessGroup) signalBrowser('SIGKILL')
-    }
+    await stopBrowser()
   } finally {
     try {
       if (server) {

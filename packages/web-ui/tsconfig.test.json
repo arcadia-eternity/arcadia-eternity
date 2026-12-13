@@ -1,6 +1,7 @@
 {
   "extends": "./tsconfig.app.json",
   "compilerOptions": {
+    "tsBuildInfoFile": "./node_modules/.tmp/tsconfig.test.tsbuildinfo",
     "noEmit": true,
     "composite": false,
     "types": ["node", "vitest/globals", "pinia-plugin-persistedstate", "element-plus/global"],

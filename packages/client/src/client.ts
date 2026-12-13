@@ -55,6 +55,11 @@ type BattleClientOptions = {
   }
 }
 
+type ClientEvents = ServerToClientEvents & {
+  battleTerminated: (event: { reason: string }) => void
+}
+type EventHandler = (...args: unknown[]) => void
+
 type ClientState = {
   status: 'disconnected' | 'connecting' | 'connected'
   matchmaking: 'idle' | 'searching' | 'matched'
@@ -65,7 +70,7 @@ type ClientState = {
 
 // These events are dispatched by the client's permanent socket listeners. Other
 // events are subscribed directly, with one removable socket callback per subscription.
-const dispatchedEvents = new Set<string>([
+const dispatchedEvents = new Set<keyof ClientEvents>([
   'updateState',
   'battleEvent',
   'roomClosed',
@@ -80,12 +85,16 @@ const dispatchedEvents = new Set<string>([
   'matchmakingError',
 ])
 
+function isDirectSocketEvent(event: keyof ClientEvents): event is keyof ServerToClientEvents {
+  return !dispatchedEvents.has(event)
+}
+
 export class BattleClient {
   private matchmakingGeneration = 0
   private timedOutMatchmaking = false
   private socket: Socket<ServerToClientEvents, ClientToServerEvents>
-  private eventHandlers = new Map<string, Set<(...args: unknown[]) => void>>()
-  private subscriptions = new Map<string, Map<(...args: unknown[]) => void, Set<(...args: unknown[]) => void>>>()
+  private eventHandlers = new Map<keyof ClientEvents, Set<EventHandler>>()
+  private subscriptions = new Map<keyof ClientEvents, Map<EventHandler, Set<EventHandler>>>()
   private timerEventHandlers = new Map<string, Set<(data: unknown) => void>>()
   private state: ClientState = {
     status: 'disconnected',
@@ -997,8 +1006,8 @@ export class BattleClient {
   /** Remove external subscriptions while preserving the client's own socket listeners. */
   private clearEventHandlers(): void {
     for (const [event, handlers] of this.eventHandlers) {
-      if (!dispatchedEvents.has(event))
-        for (const handler of handlers) this.socket.off(event as keyof ServerToClientEvents, handler as never)
+      if (!isDirectSocketEvent(event)) continue
+      for (const handler of handlers) this.socket.off(event, handler as never)
     }
     for (const subscriptions of this.subscriptions.values())
       for (const wrappers of subscriptions.values()) wrappers.clear()
@@ -1008,21 +1017,17 @@ export class BattleClient {
     this.stateChangeListeners.clear()
   }
 
-  once<T extends keyof ServerToClientEvents>(event: T, listener: ServerToClientEvents[T]): this {
+  once<T extends keyof ClientEvents>(event: T, listener: ClientEvents[T]): this {
     this.subscribe(event, listener, true)
     return this
   }
 
-  on<T extends keyof ServerToClientEvents>(event: T, handler: ServerToClientEvents[T]): () => void {
+  on<T extends keyof ClientEvents>(event: T, handler: ClientEvents[T]): () => void {
     return this.subscribe(event, handler, false)
   }
 
-  private subscribe<T extends keyof ServerToClientEvents>(
-    event: T,
-    handler: ServerToClientEvents[T],
-    once: boolean,
-  ): () => void {
-    const original = handler as (...args: unknown[]) => void
+  private subscribe<T extends keyof ClientEvents>(event: T, handler: ClientEvents[T], once: boolean): () => void {
+    const original = handler as EventHandler
     const handlers = this.eventHandlers.get(event) ?? new Set()
     const subscriptions = this.subscriptions.get(event) ?? new Map()
     const wrappers = subscriptions.get(original) ?? new Set()
@@ -1033,7 +1038,7 @@ export class BattleClient {
     const unsubscribe = () => {
       if (!wrappers.delete(wrapper)) return
       handlers.delete(wrapper)
-      if (!dispatchedEvents.has(event)) this.socket.off(event, wrapper as never)
+      if (isDirectSocketEvent(event)) this.socket.off(event, wrapper as never)
       if (!wrappers.size) subscriptions.delete(original)
       if (!handlers.size) this.eventHandlers.delete(event)
       if (!subscriptions.size) this.subscriptions.delete(event)
@@ -1043,17 +1048,17 @@ export class BattleClient {
     subscriptions.set(original, wrappers)
     this.eventHandlers.set(event, handlers)
     this.subscriptions.set(event, subscriptions)
-    if (!dispatchedEvents.has(event)) this.socket.on(event, wrapper as never)
+    if (isDirectSocketEvent(event)) this.socket.on(event, wrapper as never)
     return unsubscribe
   }
 
-  off<T extends keyof ServerToClientEvents>(event: T, handler: ServerToClientEvents[T]): void {
-    const original = handler as (...args: unknown[]) => void
+  off<T extends keyof ClientEvents>(event: T, handler: ClientEvents[T]): void {
+    const original = handler as EventHandler
     const wrappers = this.subscriptions.get(event)?.get(original)
     if (!wrappers) return
     for (const wrapper of wrappers) {
       this.eventHandlers.get(event)?.delete(wrapper)
-      if (!dispatchedEvents.has(event)) this.socket.off(event, wrapper as never)
+      if (isDirectSocketEvent(event)) this.socket.off(event, wrapper as never)
     }
     this.subscriptions.get(event)?.delete(original)
     if (!this.eventHandlers.get(event)?.size) this.eventHandlers.delete(event)

@@ -1,21 +1,3 @@
 {
-  "compilerOptions": {
-    "composite": true,
-    "lib": ["ESNext"],
-    "module": "ESNext",
-    "target": "ESNext",
-    "moduleResolution": "bundler",
-    "outDir": "./dist/",
-    "verbatimModuleSyntax": true,
-    "declaration": true,
-    "declarationMap": true,
-    "types": ["node"],
-
-    "strict": true,
-    "noUnusedLocals": true,
-    "noUnusedParameters": true,
-    "forceConsistentCasingInFileNames": true
-  },
-  "include": ["./src/**/*"],
-  "exclude": ["./node_modules", "./dist"]
+  "extends": "../../tsconfig.lib.json"
 }

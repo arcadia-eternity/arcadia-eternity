@@ -6,7 +6,4 @@ export default defineConfig({
     environment: 'node',
     include: ['test/**/*.test.ts'],
   },
-  esbuild: {
-    target: 'node18',
-  },
 })

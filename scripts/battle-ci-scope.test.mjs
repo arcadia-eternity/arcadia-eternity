@@ -30,8 +30,13 @@ for (const path of [
   'pnpm-lock.yaml',
   '.pnpmfile.cjs',
   'tsconfig.base.json',
+  'tsconfig.lib.json',
+  'eslint.config.js',
+  'vitest.config.ts',
+  'scripts/effect-module-plugin.ts',
   'types/effect-module.d.ts',
-  'scripts/rollup-external.mjs',
+  'scripts/lib/rolldown.mjs',
+  'scripts/tsgo.mjs',
   'scripts/build-base-environment.mjs',
   '.github/actions/install-ci-dependencies/action.yml',
   '.github/workflows/battle-baseline.yml',
@@ -47,22 +52,12 @@ for (const path of ['packages/server/src/app.ts']) {
   })
 }
 
-test('server lint configuration runs server checks', () => {
-  assert.deepEqual(affectedBattleJobs(['eslint.config.server.js'], packages), { ...none, server: true })
-})
-
 test('shared Chrome probe runs headless and server checks', () => {
   assert.deepEqual(affectedBattleJobs(['scripts/read-chrome-probe.mjs'], packages), {
     ...none,
     headless: true,
     server: true,
   })
-})
-
-test('battle lint configuration and host verification run headless checks', () => {
-  for (const path of ['eslint.config.battle.js', 'scripts/verify-battle-hosts.mjs']) {
-    assert.deepEqual(affectedBattleJobs([path], packages), { ...none, headless: true })
-  }
 })
 
 for (const path of [
@@ -144,7 +139,7 @@ test('new workspace dependencies are followed automatically', () => {
   assert.deepEqual(affectedBattleJobs(['packages/new-runtime/src/index.ts'], updated), all)
 })
 
-test('new CLI workspace dependencies cover offline CLI and root CLI typecheck', () => {
+test('new CLI workspace dependencies cover offline CLI and server lifecycle tests', () => {
   const updated = new Map(packages)
   const cli = packages.get('@arcadia-eternity/cli')
   updated.set('@arcadia-eternity/cli', {

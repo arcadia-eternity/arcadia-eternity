@@ -79,15 +79,23 @@ pnpm test:desktop
 
 ## 全仓检查与维护
 
-`pnpm test` 先通过 `test:prepare` 构建全部工作区包及根 CLI，再执行类型检查汇总和各包的 `test:run`；`pnpm test:types`、`pnpm test:run` 和 `pnpm test:watch` 可分别运行。单独运行 `test:run` 前需要准备依赖和产物。`pnpm typecheck` 递归执行 `packages/*`、`packs/*` 的统一 `typecheck`，再检查根 CLI；内容开发工具的该命令检查实现与生成的 `.d.ts` 声明，运行逻辑由 Node 测试覆盖。`pnpm lint` 汇总工作区源码、战斗、服务端、P2P、网页和 Knip 检查。各专项命令也可以独立运行。新增或移除入口时同步对应脚本、本指南和 CI。
+`pnpm build` 先构建非 Web 工作区包，再运行 lint、类型检查和 CLI 打包。`pnpm test` 先通过 `test:prepare` 构建工作区包及根 CLI，再执行 `test:types` 和各包的 `test:run`。单独运行 `test:run` 前需要准备依赖和产物。
 
-构建配置与测试检查分别维护：战斗、服务端的 `tsconfig.json` 收集包入口和完整 `src`，`tsconfig.test.json` 额外递归收集 `test`，并关闭产物输出。战斗仅保留一个 Vitest 配置，递归收集 `test`。网页的 `tsconfig.app.json`、`tsconfig.node.json` 分别覆盖应用和工具配置，`tsconfig.test.json` 覆盖应用及全部单元测试；`typecheck:web` 顺序运行这些检查。
+`pnpm typecheck` 依次运行 `typecheck:non-web`、`typecheck:web` 和 `typecheck:workspace`。前两项覆盖 `packages/*` 和 `packs/*` 中的包，最后一项用根 `tsconfig.json` 检查 CLI、TypeScript 脚本和单文件示例。
 
-ESLint 的基础规则由根配置导出，战斗与服务端配置显式选择各自的 TypeScript 项目。专项 lint 按完整包目录收集文件，排除生成产物、构建配置和独立设计实验；不再维护按文件枚举的检查名单。引擎原有规则例外集中保留，宿主、sandbox 和测试使用共享规则。
+在仓库根目录用 `pnpm tsgo --version` 查看原生编译器版本。`scripts/tsgo.mjs` 按 `@typescript/native` 的清单加载 TypeScript 7 的 `tsc`，保留调用包的工作目录。ESLint 也使用这个原生包。Vue 和内容 SDK 依赖传统 TypeScript API，工作区的 `typescript` 指向 `typescript-native-bridge`。升级兼容层时同步更新 `pnpm-workspace.yaml` 的 `catalog` 和 `overrides`。
+
+新增工作区包时，按产物和运行环境选用配置。
+
+- `tsconfig.base.json` 统一严格模式、未使用变量检查和模块解析。`tsconfig.lib.json` 增加库声明、声明映射及包内 `dist` 输出。
+- 只需检查发布源码的库可直接继承 `tsconfig.lib.json`。有独立测试目录的库用 `tsconfig.build.json` 选择发布源码，包内 `tsconfig.json` 继承它并加入测试，设置 `noEmit`。生成声明和监听声明的命令都指定 `-p tsconfig.build.json`。
+- `scripts/lib/rolldown.mjs` 提供单入口库的构建配置。多入口包在各自的 `rolldown.config.js` 中覆盖入口或插件。内容 SDK 用自己的构建脚本，作者模板可在仓库外独立编译。
+- Web 包的 `tsconfig.app.json`、`tsconfig.node.json`、`tsconfig.test.json` 和 `tsconfig.electron.json` 分别检查 Vue 应用、工具配置、应用单元测试和 Electron 主进程。浏览器端到端测试和桌面集成测试另行运行。
 
 ## 静态质量检查
 
-- `pnpm lint`：执行根工作区、battle、server、P2P、网页的 ESLint，以及 Knip。
+- `pnpm lint` 依次执行 `lint:workspace`、`lint:web` 和 `lint:unused`。根配置检查非 Web 包、测试、构建配置和维护脚本，TypeScript 规则使用文件所属的项目。Web 包使用独立的 Vue 配置。
+- `pnpm lint:battle`、`pnpm lint:server` 和 `pnpm lint:p2p` 可单独检查对应目录，规则与 `lint:workspace` 一致。提交时 ESLint 按文件位置选择配置。
 - `pnpm knip` / `pnpm lint:unused`：检查未使用文件、导出、类型、依赖，以及未声明依赖和无法解析的导入。
 - `pnpm --filter @arcadia-eternity/web-ui lint:fix`：显式执行网页代码自动修复；常规 lint 不写文件。
 

@@ -19,11 +19,11 @@
     "clear": "rm -rf dist",
     "build:code": "rolldown -c",
     "watch:code": "rolldown -c --watch",
-    "watch:types": "pnpm exec tsgo -p tsconfig.build.json --emitDeclarationOnly --watch --preserveWatchOutput",
+    "watch:types": "node ../../scripts/tsgo.mjs -p tsconfig.build.json --emitDeclarationOnly --watch --preserveWatchOutput",
     "watch": "run-p watch:code watch:types",
-    "build:types": "pnpm exec tsgo -p tsconfig.build.json --emitDeclarationOnly",
+    "build:types": "node ../../scripts/tsgo.mjs -p tsconfig.build.json --emitDeclarationOnly",
     "test:run": "vitest run test/*.test.ts",
-    "typecheck": "pnpm exec tsgo --noEmit -p tsconfig.build.json"
+    "typecheck": "node ../../scripts/tsgo.mjs --noEmit"
   },
   "license": "MIT",
   "dependencies": {

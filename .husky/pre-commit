@@ -1,3 +1,3 @@
 pnpm exec lint-staged
 
-pnpm exec tsgo --noEmit
+pnpm typecheck:workspace

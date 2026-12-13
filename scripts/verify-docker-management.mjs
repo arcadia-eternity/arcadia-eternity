@@ -1,28 +1,18 @@
 import { PROTOCOL_VERSION } from '../packages/protocol/src/version.ts'
 import assert from 'node:assert/strict'
-import { execFile } from 'node:child_process'
 import { randomUUID } from 'node:crypto'
 import { mkdir, writeFile } from 'node:fs/promises'
 import { resolve } from 'node:path'
-import { promisify } from 'node:util'
+import { docker } from './lib/docker.mjs'
 
 // Requires an already-built local image. All resources belong to this invocation;
 // no image publication, production credentials or external listeners are used.
-const execute = promisify(execFile)
 const image = process.argv[2] ?? 'arcadia-management-validation:local'
 const output = resolve(process.argv[3] ?? '.omo/evidence/docker-management.json')
 const prefix = `arcadia-validation-${randomUUID().slice(0, 12)}`
 const resources = { containers: [], volumes: [], networks: [] }
 const evidence = { image, platform: process.platform, startedAt: new Date().toISOString(), cases: [], passed: false }
 
-async function docker(args, options = {}) {
-  try {
-    return (await execute('docker', args, { timeout: 60_000, maxBuffer: 8 * 1024 * 1024, ...options })).stdout.trim()
-  } catch (error) {
-    // Avoid including command arguments: an isolated database password is among them.
-    throw new Error(`docker ${args[0]} failed: ${error.stderr || error.code || 'unknown error'}`)
-  }
-}
 async function until(check, description, timeout = 90_000) {
   const deadline = Date.now() + timeout
   let lastError

@@ -1,0 +1,5 @@
+{
+  "extends": "../../tsconfig.lib.json",
+  "compilerOptions": { "allowImportingTsExtensions": true },
+  "include": ["*.ts", "src/**/*.ts", "src/npm/shipped/lock.json", "package.json"]
+}
