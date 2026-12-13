@@ -106,4 +106,4 @@
     - combination
   multihit: 2
   effect:
-    - effect_skill_raise_spe_1_stage_20_percent
+    - effect_skill_raise_spe_1_stage_20_percent_across_hits

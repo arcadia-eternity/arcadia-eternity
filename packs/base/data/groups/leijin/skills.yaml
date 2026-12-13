@@ -30,7 +30,7 @@
   multihit: 2
   sureHit: false
   effect:
-    - effect_skill_reduce_opponent_def_1_stage_20_percent
+    - effect_skill_reduce_opponent_def_1_stage_10_per_hit_or_20_combined
 - id: skill_qingciquan
   element: Normal
   category: Physical
@@ -112,7 +112,7 @@
   multihit: 3
   sureHit: false
   effect:
-    - effect_skill_reduce_opponent_def_1_stage_30_percent
+    - effect_skill_reduce_opponent_def_1_stage_10_per_hit_or_30_combined
 - id: skill_wuliandingquan
   element: Normal
   category: Physical
@@ -123,7 +123,7 @@
   multihit: 5
   sureHit: false
   effect:
-    - effect_skill_reduce_opponent_def_1_stage_50_percent
+    - effect_skill_reduce_opponent_def_1_stage_10_per_hit_or_50_combined
 - id: skill_shiliandingquan
   element: Normal
   category: Physical
@@ -134,7 +134,7 @@
   multihit: 10
   sureHit: false
   effect:
-    - effect_skill_reduce_opponent_def_1_stage_75_percent
+    - effect_skill_reduce_opponent_def_1_stage_10_per_hit_or_75_combined
 - id: skill_jingangnuhuo
   element: Normal
   category: Status

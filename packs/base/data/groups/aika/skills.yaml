@@ -25,7 +25,7 @@
   tags: []
   multihit: 3
   effect:
-    - effect_skill_reduce_opponent_def_1_stage_10_percent
+    - effect_skill_reduce_opponent_def_1_stage_10_percent_across_hits
 - id: skill_xifaershi
   element: Ground
   category: Special

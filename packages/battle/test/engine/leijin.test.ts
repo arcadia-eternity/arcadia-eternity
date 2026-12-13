@@ -1,5 +1,5 @@
 import { addMark, AddMarkContext, EffectContext, EffectTrigger, TurnContext } from '@arcadia-eternity/battle/engine'
-import { expect, it } from 'vitest'
+import { expect, it, vi } from 'vitest'
 import { officialMark, petBattle, waitTurn } from './original-pet-battle'
 
 it('counts each landed nail punch toward dizziness and skips a missed attack', () => {
@@ -16,6 +16,15 @@ it('counts each landed nail punch toward dizziness and skips a missed attack', (
   use('skill_erliandingquan')
   expect(stacks()).toBe(0)
   expect(target.marks.some(mark => mark.baseId === 'mark_xuanyun' && mark.isActive)).toBe(true)
+})
+
+it.each([0.149, 0.15])('辉之把二连钉拳每击的降防概率提高到15% %f', draw => {
+  const { battle, opponent, use } = petBattle('pet_leijinnade', ['skill_erliandingquan'], 'mark_emblem_huizhi')
+  vi.spyOn(battle, 'random').mockReturnValue(draw)
+  use('skill_erliandingquan')
+  expect(opponent.activePet.marks.find(mark => mark.baseId === 'stat_stage_def_down')?.stack ?? 0).toBe(
+    draw === 0.149 ? 2 : 0,
+  )
 })
 
 it('reduces the cost of both rage buffs and applies their independent end-of-round gains', () => {

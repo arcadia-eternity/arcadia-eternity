@@ -288,6 +288,13 @@ it.each([
   ['skill_shandiandashe', '每次命中有10%概率使对手麻痹', '10%使对手麻痹'],
   ['skill_tianleiji', '每次命中有10%概率使对手昏迷', '10%使对手昏迷'],
   ['skill_dianshanleiming', '每次命中有10%概率使对手麻痹', '10%使对手麻痹'],
+  ['skill_dianshanleiming', '对手麻痹时每次命中约20.63%使对手昏迷', '对手麻痹时50%使对手昏迷'],
+  ['skill_linghunchenji', '2击时约5.13%，3击时约3.45%', '10%使对手沉默'],
+  ['skill_erliandingquan', '每次命中10%弱化对手物防1级', '20%弱化对手物防1级'],
+  ['skill_sanliandingquan', '每次命中10%弱化对手物防1级', '30%弱化对手物防1级'],
+  ['skill_wuliandingquan', '每次命中10%弱化对手物防1级', '50%弱化对手物防1级'],
+  ['skill_shiliandingquan', '每次命中10%弱化对手物防1级', '75%弱化对手物防1级'],
+  ['skill_techaoshenzhanbo', '每次命中约7.17%同时强化', '20%同时强化'],
 ])('renders both multihit rules for %s', async (id, segmented, combined) => {
   const wrapper = preview(id, { combineMultihitPower: false })
   try {

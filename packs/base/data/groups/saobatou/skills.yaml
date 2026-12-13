@@ -88,7 +88,7 @@
   rage: 15
   multihit: 3
   effect:
-    - effect_skill_reduce_opponent_atk_1_stage_15_percent
+    - effect_skill_reduce_opponent_atk_1_stage_15_percent_across_hits
 - id: skill_baozhatou
   element: Desert
   category: Climax
