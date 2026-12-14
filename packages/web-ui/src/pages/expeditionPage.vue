@@ -2,6 +2,18 @@
 import { computed, ref, watch } from 'vue'
 import { nanoid } from 'nanoid'
 import i18next from 'i18next'
+import {
+  ArrowPathIcon,
+  BoltIcon,
+  FireIcon,
+  HeartIcon,
+  ShieldCheckIcon,
+  SparklesIcon,
+  StarIcon,
+  SunIcon,
+  ChevronRightIcon,
+  MinusCircleIcon,
+} from '@heroicons/vue/24/solid'
 import { useMediaImage } from '@/composition/useMediaImage'
 import { mediaEnvironment } from '@/services/mediaLoader'
 import { battleScene } from '@/services/environmentMedia'
@@ -9,9 +21,10 @@ import PetIcon from '@/components/PetIcon.vue'
 import ElementIcon from '@/components/battle/ElementIcon.vue'
 import BattlePage from './battlePage.vue'
 import MemberEditor from '@/features/expedition/MemberEditor.vue'
+import TrainingDialog from '@/features/expedition/TrainingDialog.vue'
 import { useExpedition } from '@/features/expedition/useExpedition'
-import { enemyForm, enemyLevel, openingRage } from '@/features/expedition/roster'
-import { form, baseLevel } from '@/features/expedition/growth'
+import { enemyForm, enemyLevel, openingRage, opponentRage } from '@/features/expedition/roster'
+import { form, baseLevel, recallable } from '@/features/expedition/growth'
 import { resonancePath } from '@/features/expedition/boss'
 import {
   cost,
@@ -28,7 +41,7 @@ import {
 } from '@/features/expedition/world'
 import {
   blessings,
-  campEvent,
+  emblems,
   canDraft,
   chooseReward,
   contracts,
@@ -36,13 +49,13 @@ import {
   recruit,
   relics,
   rewards,
-  seal,
   soulRoutes,
   start,
   starterPool,
-  trade,
+  useCamp,
   travel,
   type Reward,
+  type Target,
 } from '@/features/expedition/run'
 import '@/features/expedition/expedition.css'
 
@@ -59,9 +72,39 @@ const chapter = computed(() =>
 const trace = computed(() => run.value && hunt(run.value))
 const skillName = (id: string) => i18next.t(`${id}.name`, { ns: 'skill', nsSeparator: false, defaultValue: id })
 const editing = ref<number>()
-const lessons = computed(
-  () => run.value?.team.flatMap((pet, index) => pet.fresh.map(id => ({ id, index, num: pet.num }))) ?? [],
-)
+const training = ref<{ kind: 'lesson'; index: number; id: string } | { kind: Target['kind']; reward?: number }>()
+const discoveries = computed(() => {
+  const current = run.value
+  const roster = catalog.value
+  if (!current || !roster) return []
+  return current.discoveries.flatMap(item => {
+    const index = current.team.findIndex(pet => (item.family ? pet.family === item.family : pet.num === item.num))
+    const pet = current.team[index]
+    if (!pet || (item.skill && !pet.moves.includes(item.skill) && !pet.fresh.includes(item.skill))) return []
+    return [{ ...item, index, pet, move: item.skill ? roster.skill(item.skill) : undefined }]
+  })
+})
+const loot = computed(() => (run.value?.phase === 'reward' && catalog.value ? rewards(run.value, catalog.value) : []))
+const camp = computed(() => {
+  const current = run.value
+  const roster = catalog.value
+  if (!current || !roster || current.phase !== 'route' || current.visitedCamp === current.step) return
+  const forge = current.team.some(pet => emblems(pet, roster).length)
+  const recall = current.team.some(pet => recallable(pet).length)
+  const seals = resonancePath(current)
+  return forge || recall || seals.length ? { forge, recall, seals } : undefined
+})
+const rewardIcon = {
+  memory: ArrowPathIcon,
+  stones: ShieldCheckIcon,
+  rally: BoltIcon,
+  revive: SunIcon,
+  supplies: HeartIcon,
+  relic: StarIcon,
+  blessing: FireIcon,
+  guard: ShieldCheckIcon,
+  pressure: MinusCircleIcon,
+}
 const replacement = ref<number>()
 const confirmRetire = ref(false)
 const auto = ref(true)
@@ -87,7 +130,6 @@ const nextFight = computed(() => {
     skills: catalog.value.loadout(enemies[0], next.elite, level),
   }
 })
-const event = computed(() => run.value && campEvent(run.value))
 const titles = { won: '远征凯旋', lost: '全队失利', retired: '中途撤退' }
 const finished = computed(() => run.value && Object.hasOwn(titles, run.value.phase))
 const backdrop = useMediaImage(() =>
@@ -100,6 +142,7 @@ const hero = computed(() => ({
     ? `linear-gradient(90deg,#061b29ed,#09273766),url("${backdrop.url.value}")`
     : undefined,
 }))
+const panorama = computed(() => (backdrop.url.value ? { '--exp-scene': `url("${backdrop.url.value}")` } : {}))
 const scene = ref<HTMLElement>()
 watch(
   [active, () => run.value?.phase],
@@ -129,12 +172,23 @@ async function depart(prepare = false) {
     }
   }
 }
-function accept(index: number) {
+function applyTraining(target: Target) {
+  const action = training.value
+  if (!run.value || !catalog.value || !action || action.kind === 'lesson') return
+  if (action.reward !== undefined) accept(action.reward, target)
+  else if (useCamp(run.value, catalog.value, target)) training.value = undefined
+}
+function accept(index: number, target?: Target) {
   const current = run.value
   if (!current || current.phase !== 'reward' || !catalog.value || busy.value) return
-  const choice = rewards(current)[index]
+  const choice = loot.value[index]
+  if (!target && (choice.kind === 'stones' || choice.kind === 'memory')) {
+    training.value = { kind: choice.kind, reward: index }
+    return
+  }
   const direct = !!nextFight.value && auto.value
-  chooseReward(current, index, catalog.value)
+  if (!chooseReward(current, index, catalog.value, target)) return
+  training.value = undefined
   if (raidWindows.includes(current.step)) current.raid = intercept.value
   intercept.value = false
   if (choice.kind === 'recruit' && current.pending.includes(choice.num)) {
@@ -170,11 +224,13 @@ function rewardText(choice: Reward) {
       `招募${name(form(choice.num, baseLevel(run.value!.step + 1)))}`,
       run.value?.team.length === 6 ? '可替换队员' : '满体力入队',
     ]
-  if (choice.kind === 'memory') return ['回忆蘑菇', '回忆一个已领悟的技能']
+  if (choice.kind === 'memory') return ['回忆蘑菇', '立即换回一招旧技能']
   if (choice.kind === 'relic') return relics[choice.key]
-  if (choice.kind === 'stones') return ['纹章石 × 2', '为精灵装备专属纹章']
+  if (choice.kind === 'stones') return ['纹章石', '立即为一只精灵装备专属纹章']
   if (choice.kind === 'revive') return ['复苏剂', '立即复活全部倒下队员至 60% 体力']
   if (choice.kind === 'rally') return ['鼓舞', '下一战开场怒气 +30']
+  if (choice.kind === 'guard') return ['固守', '下一战全队体力上限 +15%']
+  if (choice.kind === 'pressure') return ['压制', '下一战对手开场怒气 −15']
   return ['治疗剂', '存活队员立即恢复 50% 体力']
 }
 function retire() {
@@ -193,21 +249,22 @@ function reset() {
 </script>
 <template>
   <div class="exp-root">
-    <div v-if="active && run && stage" class="exp-battle">
+    <div v-if="active && run && stage" class="exp-battle" :inert="resting">
       <div class="exp-strip">
         <span>第 {{ stage.step + 1 }} 战 · {{ stage.location }} · {{ stage.title }}</span>
-        <button :disabled="busy" @click="pause">{{ resting ? '暂离 · 保存进度' : '暂离 · 保留开局' }}</button>
+        <button :disabled="busy" @click="pause">暂离 · 保留开局</button>
       </div>
       <BattlePage :expedition="stage" :upcoming="resting ? nextFight : undefined" :inert="resting" @pause="pause" />
     </div>
     <div
-      v-if="(!active || resting) && !(busy && active)"
+      v-if="!active || resting"
       ref="scene"
       class="expedition"
-      :class="{ 'exp-overlay': active }"
+      :class="{ 'exp-overlay': active || run?.phase === 'reward' || run?.phase === 'route' }"
+      :style="panorama"
       :aria-busy="busy"
     >
-      <div class="exp-wrap" :inert="busy">
+      <div v-if="!(busy && active)" class="exp-wrap" :inert="busy">
         <div v-if="!active" class="line top">
           <router-link to="/local-battle">返回本地对战</router-link>
           <span v-if="run">种子 {{ run.seed }}</span>
@@ -222,7 +279,7 @@ function reset() {
         <p v-if="saveError" class="warning" role="alert">存档写入失败或已在其他窗口变更。请勿关闭当前页面。</p>
         <p v-if="error" class="warning" role="alert">{{ error }}</p>
         <template v-if="catalog">
-          <section v-if="!active" class="landscape" :style="hero">
+          <section v-if="!active && run?.phase !== 'reward' && run?.phase !== 'route'" class="landscape" :style="hero">
             <div>
               <div class="eyebrow">
                 {{ run ? `阿卡迪亚远征　/　第 ${run.step + 1} 战` : `ARCADIA　/　01 — ${length}` }}
@@ -231,7 +288,6 @@ function reset() {
               <h1 v-else-if="run.phase === 'won' || run.phase === 'lost' || run.phase === 'retired'">
                 {{ titles[run.phase] }}
               </h1>
-              <h1 v-else-if="run.phase === 'route'">{{ run.step === 39 ? '南半球航线' : '选择下一氏族' }}</h1>
               <h1 v-else>{{ fight?.location }}</h1>
               <p v-if="run">{{ run.path.map(id => regions[id].name).join(' · ') }}</p>
               <p v-else>四个氏族　·　南半球　·　能源之树</p>
@@ -244,7 +300,11 @@ function reset() {
               </div>
             </div>
           </section>
-          <div v-if="run && !active && !departing" class="track" aria-label="远征进度">
+          <div
+            v-if="run && !active && !departing && run.phase !== 'reward' && run.phase !== 'route'"
+            class="track"
+            aria-label="远征进度"
+          >
             <span
               v-for="num in chapter"
               :key="num"
@@ -303,52 +363,101 @@ function reset() {
             </section>
           </template>
           <template v-else-if="fight">
-            <section v-if="run.phase === 'reward' && !busy">
+            <header v-if="active || run.phase === 'reward' || run.phase === 'route'" class="line exp-result">
+              <div>
+                <div class="eyebrow">第 {{ run.step + 1 }} / {{ length }} 战　·　{{ fight.location }}</div>
+                <h1 v-if="run.phase === 'reward'">
+                  战斗胜利 <small>{{ run.lastTurns }} 回合</small>
+                </h1>
+                <h1 v-else-if="run.phase === 'route'">氏族试炼完成</h1>
+                <h1 v-else>出战准备</h1>
+              </div>
+              <button v-if="active" @click="pause">暂离 · 保存进度</button>
+            </header>
+            <section v-if="discoveries.length" class="exp-growth" aria-live="polite">
               <div class="line">
-                <h2>{{ run.lastTurns }} 回合取胜 · 选择战利品</h2>
+                <h2 class="row"><SparklesIcon />{{ discoveries.some(item => item.move) ? '新招领悟' : '精灵进化' }}</h2>
+                <small v-if="run.team.some(pet => pet.fresh.length)">开战前免费换招</small>
+              </div>
+              <div class="discoveries">
+                <template v-for="item in discoveries" :key="`${item.pet.family}-${item.skill ?? 'evolution'}`">
+                  <div v-if="item.from" class="evolved">
+                    <PetIcon :id="item.num" :species="catalog.get(item.num)" />
+                    <div>
+                      <small>{{ name(item.from) }} 进化为</small><b>{{ name(item.num) }} Lv.{{ item.pet.level }}</b>
+                    </div>
+                  </div>
+                  <button
+                    v-else-if="item.move"
+                    :class="{ fresh: item.pet.fresh.includes(item.move.id) }"
+                    @click="training = { kind: 'lesson', index: item.index, id: item.move.id }"
+                  >
+                    <PetIcon :id="item.num" :species="catalog.get(item.num)" />
+                    <div>
+                      <small
+                        >{{ name(item.num) }} Lv.{{ item.pet.level
+                        }}{{ item.hidden ? ' · 隐藏技觉醒' : item.move.category === 'Climax' ? ' · 必杀' : '' }}</small
+                      >
+                      <b><ElementIcon :element="item.move.element" :size="19" />{{ skillName(item.move.id) }}</b>
+                      <small>威力 {{ item.move.power }} · 怒气 {{ item.move.rage }}</small>
+                    </div>
+                    <span>{{ item.pet.moves.includes(item.move.id) ? '已装备' : '换招' }}<ChevronRightIcon /></span>
+                  </button>
+                </template>
+              </div>
+            </section>
+            <section v-if="run.phase === 'reward' && !busy" class="exp-spoils">
+              <div class="line">
+                <h2>选择战利品</h2>
                 <label v-if="nextFight"><input v-model="auto" type="checkbox" /> 领奖后直接开战</label>
               </div>
-              <p v-if="nextFight">
-                下一战 · {{ nextFight.location }}　Lv.{{ nextFight.level }} {{ nextFight.enemies.map(name).join('、') }}
-              </p>
-              <div class="row discoveries">
-                <template v-for="(item, index) in run.discoveries" :key="index">
-                  <strong v-if="item.from">{{ name(item.from) }} → {{ name(item.num) }}</strong>
-                  <span v-else-if="item.skill && !lessons.some(move => move.num === item.num && move.id === item.skill)"
-                    >{{ name(item.num) }}{{ item.hidden ? ' 觉醒 ' : ' 领悟 ' }}{{ skillName(item.skill) }}</span
-                  >
-                </template>
-                <button v-for="move in lessons" :key="`${move.index}-${move.id}`" @click="editing = move.index">
-                  {{ name(move.num) }} · 学习{{ skillName(move.id) }}
-                </button>
-              </div>
-              <label v-if="nextFight && raidWindows.includes(run.step + 1)"
-                ><input v-model="intercept" type="checkbox" /> 拦截萨伦帝国 · 纹章石 +1，全队恢复 25%（含倒下）</label
-              >
               <div class="choices">
-                <button v-for="(choice, index) in rewards(run)" :key="index" class="loot" @click="accept(index)">
+                <button
+                  v-for="(choice, index) in loot"
+                  :key="index"
+                  class="loot"
+                  :data-kind="choice.kind"
+                  @click="accept(index)"
+                >
                   <PetIcon
                     v-if="choice.kind === 'recruit'"
                     :id="form(choice.num, baseLevel(run.step + 1))"
                     :species="catalog.get(form(choice.num, baseLevel(run.step + 1)))"
                   />
-                  <small v-else>{{
-                    choice.kind === 'relic' ? '遗物' : choice.kind === 'blessing' ? '能源之树的祝福' : '物资'
-                  }}</small>
-                  <strong>{{ rewardText(choice)[0] }}</strong><span>{{ rewardText(choice)[1] }}</span>
+                  <component :is="rewardIcon[choice.kind]" v-else class="reward-icon" aria-hidden="true" />
+                  <strong
+                    >{{ choice.kind === 'relic' ? '遗物 · ' : choice.kind === 'blessing' ? '祝福 · ' : ''
+                    }}{{ rewardText(choice)[0] }}</strong
+                  >
+                  <span>{{ rewardText(choice)[1] }}</span>
                 </button>
+              </div>
+              <div v-if="nextFight" class="line next-fight">
+                <span
+                  >下一战 · {{ nextFight.location }}　Lv.{{ nextFight.level }}
+                  {{ nextFight.enemies.map(name).join('、') }}</span
+                >
+                <label v-if="raidWindows.includes(run.step + 1)"
+                  ><input v-model="intercept" type="checkbox" /> 拦截萨伦帝国 · 全队恢复 25%（含倒下）</label
+                >
               </div>
             </section>
             <section v-else-if="run.phase === 'route' && !busy">
+              <div v-if="camp" class="camp">
+                <h2>营地 · 任选一次</h2>
+                <div class="row">
+                  <button v-if="camp.forge" @click="training = { kind: 'stones' }">装备纹章</button>
+                  <button v-if="camp.recall" @click="training = { kind: 'memory' }">回忆旧招</button>
+                  <button v-for="id in camp.seals" :key="id" @click="useCamp(run, catalog, id)">
+                    封印{{ regions[id].name }}王魄
+                  </button>
+                </div>
+              </div>
               <div class="line">
                 <h2>{{ run.step === 39 ? '南半球航线' : '选择下一氏族' }}</h2>
                 <label><input v-model="auto" type="checkbox" /> 抵达后直接开战</label>
               </div>
-              <p>
-                跨区恢复 50% 体力，复活 {{ run.relics.includes('nest') ? 2 : 1 }} 只，纹章石 +{{
-                  run.relics.includes('crest') ? 2 : 1
-                }}，回忆蘑菇 +{{ run.relics.includes('memory') ? 2 : 1 }}
-              </p>
+              <p>跨区恢复 50% 体力，复活 {{ run.relics.includes('nest') ? 2 : 1 }} 只</p>
               <div v-if="run.step === 39" class="choices">
                 <button
                   v-for="(num, index) in souls"
@@ -373,7 +482,10 @@ function reset() {
             <section v-else-if="!busy && nextFight">
               <div class="line">
                 <h2>{{ fight.title }}</h2>
-                <span>我方怒气 {{ openingRage(run, catalog) }} · 对手 {{ fight.rage }}</span>
+                <span
+                  >我方怒气 {{ openingRage(run, catalog) }} · 对手 {{ opponentRage(run)
+                  }}{{ run.tactic === 'guard' ? ' · 全队体力上限 +15%' : '' }}</span
+                >
               </div>
               <div class="line">
                 <div class="row">
@@ -384,12 +496,8 @@ function reset() {
                 <button class="primary" @click="launch">进入第 {{ run.step + 1 }} 战</button>
               </div>
               <label v-if="raidWindows.includes(run.step)" class="row detour">
-                <input v-model="run.raid" type="checkbox" />拦截萨伦帝国 · 纹章石 +1，全队恢复 25%（含倒下）
+                <input v-model="run.raid" type="checkbox" />拦截萨伦帝国 · 全队恢复 25%（含倒下）
               </label>
-              <div v-if="event" class="row detour">
-                <strong>{{ event.title }}</strong>
-                <button :disabled="!event.enabled" @click="trade(run)">{{ event.action }}</button>
-              </div>
             </section>
             <section v-if="preview?.step === 46">
               <div class="row">
@@ -424,7 +532,7 @@ function reset() {
           <section v-if="run && !busy">
             <div class="line">
               <h2>远征队</h2>
-              <span>纹章石 {{ run.stones }}　回忆蘑菇 {{ run.mushrooms }}</span>
+              <span>{{ run.team.filter(pet => pet.hp).length }} / {{ run.team.length }} 可参战</span>
             </div>
             <div class="tiles">
               <button
@@ -445,7 +553,6 @@ function reset() {
                 >
               </button>
             </div>
-            <p v-if="!finished && run.team.some(pet => pet.fresh.length)">开战前可免费学习新招，之后回忆需消耗蘑菇。</p>
             <p v-if="!finished && trace?.clue && run.step < trace.step">
               <strong>{{ name(trace.num) }}踪迹 · 第 {{ trace.step + 1 }} 战</strong>　{{ trace.task }}　{{
                 run.pursuit
@@ -454,10 +561,11 @@ function reset() {
             </p>
             <div v-if="!finished && (run.phase === 'route' || preview?.step === 49)" class="row detour">
               <strong>约瑟 · 王魄共鸣</strong>
-              <button v-for="id in resonancePath(run)" :key="id" :disabled="run.stones < 2" @click="seal(run, id)">
-                封印{{ regions[id].name }} · 纹章石 ×2
-              </button>
-              <span v-if="!resonancePath(run).length">已全部封印</span>
+              <span>{{
+                resonancePath(run)
+                  .map(id => regions[id].name)
+                  .join('、') || '已全部封印'
+              }}</span>
             </div>
             <details v-if="run.relics.length || run.blessing">
               <summary>遗物 · {{ run.relics.length }}</summary>
@@ -476,6 +584,15 @@ function reset() {
               :name="name(run.team[editing].num)"
               @close="editing = undefined"
             />
+            <TrainingDialog
+              v-if="training"
+              :action="training"
+              :name="name"
+              :run="run"
+              :catalog="catalog"
+              @close="training = undefined"
+              @apply="applyTraining"
+            />
           </section>
           <details v-if="run && !finished">
             <summary>签约条件 · 已达成 {{ run.unlocked.length }} / 4</summary>
@@ -489,7 +606,7 @@ function reset() {
           <details>
             <summary>终局情报 · 第 50 战　{{ name(1000) }}</summary>
             <p>约瑟有五段体力，55 怒气。破段后溢出伤害保留 35%。擎天修罗可清除强化，震世逆空波无视防御强化和护盾。</p>
-            <p>第三段起，约瑟会使用途经氏族的王魄技能。招募对应灵兽或消耗两枚纹章石可封印一族。</p>
+            <p>第三段起，约瑟会使用途经氏族的王魄技能。招募对应灵兽或在跨区营地封印一族。</p>
             <p>第 47 战可牵制已解锁的雷伊或凯萨。第 46 战后全队恢复 50%，第 49 战后全队回满，均包含倒下的队员。</p>
             <p>撒旦的必杀可使其暴走，纹章会在变身时回复 30% 体力。优先控制怒气。</p>
             <p>每战后存活成员恢复 15% 体力，战内治疗最多保留到本场初始体力。怒气、印记与能力等级重置。</p>

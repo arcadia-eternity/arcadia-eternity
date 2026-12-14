@@ -19,10 +19,7 @@ const markName = (id: string) =>
   i18next.t(`${id}.name`, { ns: ['mark_emblem', 'mark_ability', 'mark'], nsSeparator: false, defaultValue: id })
 const climax = (id: string) => props.catalog.skill(id).category === 'Climax'
 const choices = computed(() =>
-  pet.value.known
-    .filter(id => !pet.value.moves.includes(id) && climax(id) === climax(pet.value.moves[slot.value]))
-    .sort((left, right) => Number(pet.value.fresh.includes(right)) - Number(pet.value.fresh.includes(left)))
-    .map(id => props.catalog.skill(id)),
+  pet.value.fresh.filter(id => climax(id) === climax(pet.value.moves[slot.value])).map(id => props.catalog.skill(id)),
 )
 const locked = computed(() => {
   let order = 0
@@ -38,16 +35,6 @@ function lead() {
   const team = props.run.team
   team.unshift(...team.splice(props.index, 1))
   dialog.value?.close()
-}
-function equip(id: string) {
-  const run = props.run
-  if (pet.value.emblem === id) {
-    run.stones++
-    pet.value.emblem = ''
-  } else if (run.stones || pet.value.emblem) {
-    if (!pet.value.emblem) run.stones--
-    pet.value.emblem = id
-  }
 }
 </script>
 
@@ -67,12 +54,10 @@ function equip(id: string) {
       <ContentDescription namespace="mark_ability" :content-id="id" />
     </div>
     <div v-for="id in species.emblem" :key="id" class="detail">
-      <button :disabled="!run.stones && !pet.emblem" :aria-pressed="pet.emblem === id" @click="equip(id)">
-        {{ pet.emblem === id ? '卸下' : '装备' }}{{ markName(id) }} · 纹章石 {{ run.stones }}
-      </button>
+      <strong>{{ pet.emblem === id ? '已装备' : '未装备' }} · {{ markName(id) }}</strong>
       <ContentDescription namespace="mark_emblem" :content-id="id" />
     </div>
-    <h3>替换技能 · 回忆蘑菇 {{ run.mushrooms }}</h3>
+    <h3>当前技能</h3>
     <div class="row">
       <button v-for="(id, position) of pet.moves" :key="id" :aria-pressed="slot === position" @click="slot = position">
         {{ climax(id) ? '必杀 · ' : '' }}{{ moveName(id) }}
@@ -82,13 +67,7 @@ function equip(id: string) {
       <div class="line">
         <strong class="row"><ElementIcon :element="move.element" :size="20" />{{ moveName(move.id) }}</strong>
         <span>威力 {{ move.power }} · 怒气 {{ move.rage }} · 命中 {{ move.accuracy }}</span>
-        <button
-          v-if="move.id !== pet.moves[slot]"
-          :disabled="!pet.fresh.includes(move.id) && !run.mushrooms"
-          @click="study(run, pet, catalog, slot, move.id)"
-        >
-          {{ pet.fresh.includes(move.id) ? '学习' : '回忆 · 1 朵' }}
-        </button>
+        <button v-if="move.id !== pet.moves[slot]" @click="study(pet, catalog, slot, move.id)">学习</button>
         <strong v-else>已装备</strong>
       </div>
       <ContentDescription namespace="skill" :content-id="move.id" :context="{ skill: move }" />

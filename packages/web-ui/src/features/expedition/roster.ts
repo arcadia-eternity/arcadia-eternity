@@ -99,12 +99,17 @@ export function openingRage(run: Run, catalog: Roster) {
   return Math.min(
     100,
     20 +
-      (run.rally ? 30 : 0) +
+      (run.tactic === 'rally' ? 30 : 0) +
+      (relic('memory') && alive[0].known.length >= 8 ? 20 : 0) +
       (crystal ? 40 : 0) +
       (relic('relay') && relay ? 25 : 0) +
       (relic('prism') && diverse ? 20 : 0) +
       (relic('ember') && alive[0].hp <= 0.6 ? 35 : 0),
   )
+}
+
+export function opponentRage(run: Run) {
+  return Math.max(0, encounter(run).rage - (run.tactic === 'pressure' ? 15 : 0))
 }
 
 export function battleParty(run: Run, catalog: Roster, name: (num: number) => string) {
@@ -138,6 +143,8 @@ export function battleParty(run: Run, catalog: Roster, name: (num: number) => st
               : 1
       : (relic('shell') && stance === 'guard' ? 1.25 : 1) *
         (relic('oath') && !pet.emblem ? 1.18 : 1) *
+        (relic('crest') && pet.emblem ? 1.12 : 1) *
+        (run.tactic === 'guard' ? 1.15 : 1) *
         (run.blessing === 'roots' ? 1 + diversity * 0.07 : run.blessing === 'crystal' && stance === 'guard' ? 1.35 : 1)
     return {
       name: name(num),
@@ -174,7 +181,7 @@ export function battleParty(run: Run, catalog: Roster, name: (num: number) => st
     opening: {
       health: alive.map(pet => pet.hp),
       rage,
-      opponentRage: fight.rage,
+      opponentRage: opponentRage(run),
       tactical: fight.elite || run.step >= 6,
       clearStageEffect: 'effect_skill_opponent_clear_stage',
       extraSkills: enemies.map(pet => pet.moves.slice(5)),

@@ -2,7 +2,6 @@ import { expect, it } from 'vitest'
 import { openingRage, type Roster } from '../roster'
 import { closeLesson, form, grow, study } from '../growth'
 import {
-  campEvent,
   canDraft,
   chooseReward,
   finish,
@@ -15,7 +14,7 @@ import {
   soulRoutes,
   start,
   starterPool,
-  trade,
+  useCamp,
   travel,
   type Member,
 } from '../run'
@@ -87,13 +86,13 @@ it('caps repeated healing, persists fixed rewards and never settles twice', () =
   run.team[0].hp = 0.35
   settle(journal, catalog, true, 2, [1, 0])
   expect(run.team.map(pet => pet.hp)).toEqual([0.5, 0])
-  expect(rewards(run)).toContainEqual({ kind: 'revive' })
+  expect(rewards(run, catalog)).toContainEqual({ kind: 'revive' })
   const saved = journalSchema.parse(JSON.parse(JSON.stringify(journal)))
   settle(journal, catalog, true, 2, [1])
   expect(journal).toEqual(saved)
   chooseReward(
     run,
-    rewards(run).findIndex(item => item.kind === 'revive'),
+    rewards(run, catalog).findIndex(item => item.kind === 'revive'),
     catalog,
   )
   expect(run.team.map(pet => pet.hp)).toEqual([0.5, 0.6])
@@ -119,18 +118,19 @@ it('guarantees contracts independently of loot, including full-roster swaps', ()
     run.team.map(() => 1),
   )
   expect(run.pending).toEqual([90, 234, 349])
-  const saved = structuredClone(rewards(run))
+  const saved = structuredClone(rewards(run, catalog))
   recruit(run, catalog, 90)
   expect(run.pending).toContain(90)
   recruit(run, catalog, 90, 0)
-  expect(run.stones).toBe(3)
+  expect(run).not.toHaveProperty('stones')
+  expect(run.team[0].emblem).toBe('')
   expect(run.team[0].num).toBe(90)
-  expect(rewards(run)).toEqual(saved)
+  expect(rewards(run, catalog)).toEqual(saved)
   expect(run.pending).toEqual([234, 349])
   expect(soulRoutes(run)).toEqual([739, 740, 741])
 })
 
-it('checks route gates, revives once, trades once and resets lead bonuses', () => {
+it('checks route gates, revives once, uses the camp once and resets lead bonuses', () => {
   const { run } = setup()
   run.step = 9
   run.phase = 'route'
@@ -138,16 +138,17 @@ it('checks route gates, revives once, trades once and resets lead bonuses', () =
   run.team[1].hp = 0.35
   travel(run, 'grass', catalog)
   expect(run.step).toBe(9)
+  expect(useCamp(run, catalog, 'grass')).toBe(true)
+  expect(useCamp(run, catalog, 'grass')).toBe(false)
+  expect(run.sealed).toEqual([regions.grass.beast])
   travel(run, routes(run, false)[0], catalog)
   expect(run.team.map(pet => pet.hp)).toEqual([0.5, 0.85])
-  expect(campEvent(run)?.enabled).toBe(true)
+  expect(useCamp(run, catalog, run.path[1])).toBe(false)
   run.lastLead = 3
   run.relics = ['relay', 'ember']
   expect(openingRage(run, catalog)).toBe(80)
   run.team.reverse()
   expect(openingRage(run, catalog)).toBe(20)
-  trade(run)
-  expect(campEvent(run)).toBeUndefined()
   run.phase = 'route'
   run.step = 39
   travel(run, 741, catalog)
@@ -168,11 +169,11 @@ it('reaches the finale after four trials and records a single win and unlock', (
       expect(encounter(run)).toMatchObject({ segments: 5, enemies: [1000] })
       break
     }
-    expect(rewards(run)).toHaveLength(3)
-    if (step === 48) expect(rewards(run).every(item => item.kind === 'blessing')).toBe(true)
+    expect(rewards(run, catalog)).toHaveLength(3)
+    if (step === 48) expect(rewards(run, catalog).every(item => item.kind === 'blessing')).toBe(true)
     chooseReward(
       run,
-      rewards(run).findIndex(item => item.kind !== 'recruit'),
+      rewards(run, catalog).findIndex(item => item.kind !== 'recruit'),
       catalog,
     )
     if (run.phase === 'route') travel(run, step === 39 ? 739 : routes(run, false)[0], catalog)
@@ -190,7 +191,7 @@ it('reaches the finale after four trials and records a single win and unlock', (
   expect(journal.records).toMatchObject([{ result: 'won', wins: 50, turns: 200 }])
 })
 
-it('evolves a budgeted starter, learns for free and spends mushrooms on recall', () => {
+it('evolves a budgeted starter, learns for free and recalls at reward selection', () => {
   expect(canDraft([301, 3])).toBe(true)
   expect(canDraft([301, 17])).toBe(false)
   const { run, journal } = setup()
@@ -213,17 +214,22 @@ it('evolves a budgeted starter, learns for free and spends mushrooms on recall',
   expect(pet.moves).toEqual(['strike', 'blast', 'dash', 'hit', 'ultimate'])
   expect(pet.fresh).toEqual(['new'])
   expect(readJournal(JSON.stringify(journal))).toEqual(journal)
-  study(run, pet, trainer, 4, 'new')
+  study(pet, trainer, 4, 'new')
   expect(pet.moves[4]).toBe('ultimate')
-  study(run, pet, trainer, 0, 'new')
+  study(pet, trainer, 0, 'new')
   expect(pet.moves[0]).toBe('new')
-  expect(run.mushrooms).toBe(1)
+  expect(run).not.toHaveProperty('mushrooms')
   closeLesson(run)
-  for (const id of ['secret', 'future', 'blast']) study(run, pet, trainer, 0, id)
-  expect(run.mushrooms).toBe(1)
-  study(run, pet, trainer, 0, 'strike')
-  expect(run.mushrooms).toBe(0)
-  study(run, pet, trainer, 0, 'new')
+  run.phase = 'reward'
+  run.loot = [{ kind: 'memory' }, { kind: 'guard' }, { kind: 'pressure' }]
+  expect(chooseReward(run, 0, trainer)).toBe(false)
+  for (const id of ['secret', 'future', 'blast']) {
+    expect(chooseReward(run, 0, trainer, { kind: 'memory', index: 0, slot: 0, id })).toBe(false)
+  }
+  expect(run.phase).toBe('reward')
+  expect(chooseReward(run, 0, trainer, { kind: 'memory', index: 0, slot: 0, id: 'strike' })).toBe(true)
+  expect(run.phase).toBe('ready')
+  study(pet, trainer, 0, 'new')
   expect(pet.moves[0]).toBe('strike')
   pet.wins = 5
   run.step = 25
@@ -256,7 +262,7 @@ it('keeps natural encounters rare and guarantees completed hunts without rolling
   expect(encounter(run)).toMatchObject({ segments: 3, enemies: [301] })
   settle(journal, catalog, true, 6, [1, 1])
   expect(run.pending).toContain(301)
-  expect(rewards(run).some(choice => choice.kind === 'recruit' && spirits.includes(choice.num))).toBe(false)
+  expect(rewards(run, catalog).some(choice => choice.kind === 'recruit' && spirits.includes(choice.num))).toBe(false)
 })
 
 it('records a defeat without unlocking the king', () => {

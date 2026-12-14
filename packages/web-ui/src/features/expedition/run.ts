@@ -14,7 +14,8 @@ import {
   starters,
   type Region,
 } from './world'
-import { baseLevel, grow, type Facts } from './growth'
+import { baseLevel, grow, recallable, study, type Facts } from './growth'
+import { resonancePath } from './boss'
 
 export const relics = {
   relay: ['接力棒', '轮换首发时开场怒气 +25'],
@@ -25,8 +26,8 @@ export const relics = {
   compass: ['星图', '显示全部相邻航线，开放原魂兽试炼'],
   dew: ['晨露', '战后为存活精灵额外恢复 12% 体力'],
   nest: ['归巢铃', '每次跨区额外复活一只精灵'],
-  crest: ['铸纹锤', '立即获得两枚纹章石，跨区再得一枚'],
-  memory: ['记忆孢子', '每次跨区额外获得一朵回忆蘑菇'],
+  crest: ['铸纹锤', '佩戴纹章的精灵体力上限 +12%'],
+  memory: ['记忆孢子', '首发已领悟至少 8 招时开场怒气 +20'],
 } as const
 export type Relic = keyof typeof relics
 const relicKeys = Object.keys(relics) as Relic[]
@@ -39,7 +40,7 @@ const rewardSchema = z.discriminatedUnion('kind', [
   z.object({ kind: z.literal('recruit'), num: z.number().int() }),
   z.object({ kind: z.literal('relic'), key: z.enum(relicKeys as [Relic, ...Relic[]]) }),
   z.object({ kind: z.literal('blessing'), key: z.enum(['torrent', 'roots', 'crystal']) }),
-  z.object({ kind: z.enum(['supplies', 'stones', 'revive', 'memory', 'rally']) }),
+  z.object({ kind: z.enum(['supplies', 'stones', 'revive', 'memory', 'rally', 'guard', 'pressure']) }),
 ])
 export type Reward = z.infer<typeof rewardSchema>
 const region = z.custom<Region>(value => typeof value === 'string' && Object.hasOwn(regions, value))
@@ -68,11 +69,11 @@ const runSchema = z.object({
   phase: z.enum(['ready', 'reward', 'route', 'won', 'lost', 'retired']),
   raid: z.boolean(),
   pursuit: z.number().int().nonnegative(),
-  mushrooms: z.number().int().nonnegative(),
   sealed: z.array(z.number()),
   discoveries: z.array(
     z.object({
       num: z.number(),
+      family: z.number().optional(),
       from: z.number().optional(),
       skill: z.string().optional(),
       hidden: z.boolean().optional(),
@@ -86,8 +87,7 @@ const runSchema = z.object({
   blessing: z.enum(['torrent', 'roots', 'crystal']).optional(),
   loot: z.array(rewardSchema).length(3).optional(),
   relics: z.array(z.custom<Relic>(value => typeof value === 'string' && Object.hasOwn(relics, value))),
-  rally: z.boolean().default(false),
-  stones: z.number().int().nonnegative(),
+  tactic: z.enum(['rally', 'guard', 'pressure']).optional(),
   lastLead: z.number().optional(),
   turns: z.number(),
   lastTurns: z.number(),
@@ -121,7 +121,10 @@ export function newJournal(): Journal {
 }
 export function readJournal(raw: string) {
   const value = JSON.parse(raw)
-  if (value?.version !== 1) return journalSchema.parse(value)
+  if (value?.version !== 1) {
+    if (value?.run?.rally === true) value.run.tactic = 'rally'
+    return journalSchema.parse(value)
+  }
   return journalSchema.parse({ version: 2, collection: value.collection, records: value.records })
 }
 export function canDraft(families: number[]) {
@@ -142,13 +145,11 @@ export function start(seed: string, revision: string, origin: Region, team: Memb
     phase: 'ready',
     raid: false,
     pursuit: 0,
-    mushrooms: 1,
     sealed: [],
     discoveries: [],
     soul: 739,
     team,
     relics: [],
-    stones: 1,
     turns: 0,
     lastTurns: 0,
     fast: 0,
@@ -163,19 +164,6 @@ export function starterPool(journal: Journal) {
 export function offer(run: Run, num: number) {
   if (run.team.some(pet => pet.family === num) || run.pending.includes(num)) return
   run.pending.push(num)
-}
-export function seal(run: Run, id: Region) {
-  const num = regions[id].beast
-  if (
-    (run.phase !== 'route' && run.step !== 48 && run.step !== 49) ||
-    !run.path.includes(id) ||
-    run.stones < 2 ||
-    run.sealed.includes(num) ||
-    run.team.some(pet => pet.family === num)
-  )
-    return
-  run.stones -= 2
-  run.sealed.push(num)
 }
 export function contracts(run: Run, catalog: Roster) {
   const count = new Set(run.team.map(pet => catalog.get(pet.num).element)).size
@@ -199,7 +187,6 @@ export function recruit(run: Run, catalog: Roster, num: number, replace?: number
   const member = catalog.recruit(num, level)
   if (run.team.length < 6) run.team.push(member)
   else if (replace !== undefined && run.team[replace]) {
-    if (run.team[replace].emblem) run.stones++
     run.team.splice(replace, 1, member)
   } else return
   run.pending = run.pending.filter(id => id !== num)
@@ -240,7 +227,7 @@ export function settle(
   run.lastTurns = turns
   run.turns += turns
   run.lastLead = alive[0].family
-  run.rally = false
+  run.tactic = undefined
   if (won) grow(run, catalog, facts)
   const rest = 0.15 + (run.relics.includes('dew') ? 0.12 : 0)
   alive.forEach((pet, index) => {
@@ -252,7 +239,6 @@ export function settle(
   if (turns <= 3) run.fast++
   if (run.raid) {
     run.raids++
-    run.stones++
     for (const pet of run.team) pet.hp = Math.min(1, pet.hp + 0.25)
   }
   if (fight.segments === 3 && run.step < 46) offer(run, fight.enemies[0])
@@ -262,16 +248,28 @@ export function settle(
   }
   checkContracts(run, catalog)
   run.phase = 'reward'
-  run.loot = rewards(run)
+  run.loot = rewards(run, catalog)
 }
-export function rewards(run: Run): Reward[] {
-  const injured = run.team.some(pet => pet.hp > 0 && pet.hp < 1)
+export function emblems(pet: Member, catalog: Roster) {
+  return catalog.get(pet.num).emblem.filter(id => id !== pet.emblem)
+}
+export function rewards(run: Run, catalog: Roster): Reward[] {
+  const injured = run.team.some(pet => pet.hp > 0 && pet.hp <= 0.9)
   const fallen = run.team.some(pet => !pet.hp)
-  const supplies: Reward[] = [{ kind: 'rally' }, { kind: 'stones' }, { kind: 'memory' }]
+  const supplies: Reward[] = [{ kind: 'rally' }]
+  if (run.team.some(pet => emblems(pet, catalog).length)) supplies.push({ kind: 'stones' })
+  if (run.team.some(pet => recallable(pet).length)) supplies.push({ kind: 'memory' })
+  const fallback: Reward[] = [{ kind: 'guard' }, { kind: 'pressure' }]
   if (run.loot) {
-    const fallback = supplies.filter(choice => !run.loot!.some(item => item.kind === choice.kind))
+    const alternatives = supplies.concat(fallback).filter(choice => !run.loot!.some(item => item.kind === choice.kind))
     return run.loot.map(choice => {
-      if ((choice.kind === 'revive' && !fallen) || (choice.kind === 'supplies' && !injured)) return fallback.shift()!
+      if (
+        (choice.kind === 'revive' && !fallen) ||
+        (choice.kind === 'supplies' && !injured) ||
+        ((choice.kind === 'stones' || choice.kind === 'memory') && !supplies.some(item => item.kind === choice.kind)) ||
+        (choice.kind === 'recruit' && run.team.some(pet => pet.family === choice.num))
+      )
+        return alternatives.shift()!
       return choice
     })
   }
@@ -298,7 +296,7 @@ export function rewards(run: Run): Reward[] {
     if (run.team.some(pet => pet.hp > 0 && pet.hp <= 0.5)) choices.push({ kind: 'supplies' })
     else supplies.push({ kind: 'supplies' })
   }
-  return choices.concat(rng.shuffle(supplies)).slice(0, 3)
+  return choices.concat(rng.shuffle(supplies), rng.shuffle(fallback)).slice(0, 3)
 }
 function applyPotion(run: Run, kind: 'supplies' | 'revive') {
   for (const pet of run.team) {
@@ -306,21 +304,30 @@ function applyPotion(run: Run, kind: 'supplies' | 'revive') {
     if (kind === 'supplies' && pet.hp) pet.hp = Math.min(1, pet.hp + 0.5)
   }
 }
-export function chooseReward(run: Run, index: number, catalog: Roster) {
-  if (run.phase !== 'reward') return
-  const choice = rewards(run)[index]
-  if (!choice) return
+export type Target =
+  { kind: 'stones'; index: number; id: string } | { kind: 'memory'; index: number; id: string; slot: number }
+function applyTarget(run: Run, catalog: Roster, target: Target) {
+  const pet = run.team[target.index]
+  if (!pet) return false
+  if (target.kind === 'memory') return study(pet, catalog, target.slot, target.id, true)
+  if (!emblems(pet, catalog).includes(target.id)) return false
+  pet.emblem = target.id
+  return true
+}
+export function chooseReward(run: Run, index: number, catalog: Roster, target?: Target) {
+  if (run.phase !== 'reward') return false
+  const choice = rewards(run, catalog)[index]
+  if (!choice) return false
   if (choice.kind === 'blessing') run.blessing = choice.key
   else if (choice.kind === 'recruit') {
     offer(run, choice.num)
     if (run.team.length < 6) recruit(run, catalog, choice.num)
   } else if (choice.kind === 'relic') {
     run.relics.push(choice.key)
-    if (choice.key === 'crest') run.stones += 2
-  } else if (choice.kind === 'stones') run.stones += 2
-  else if (choice.kind === 'memory') run.mushrooms++
-  else if (choice.kind === 'rally') run.rally = true
-  else applyPotion(run, choice.kind)
+  } else if (choice.kind === 'stones' || choice.kind === 'memory') {
+    if (target?.kind !== choice.kind || !applyTarget(run, catalog, target)) return false
+  } else if (choice.kind === 'supplies' || choice.kind === 'revive') applyPotion(run, choice.kind)
+  else run.tactic = choice.kind
   run.loot = undefined
   run.raid = false
   if (crossroads.includes(run.step)) run.phase = 'route'
@@ -328,52 +335,21 @@ export function chooseReward(run: Run, index: number, catalog: Roster) {
     run.step++
     run.phase = 'ready'
   }
+  return true
 }
 export function soulRoutes(run: Run) {
   return souls.filter(
     (_, index) => index === 0 || (index === 1 ? run.raids > 0 : run.fast >= 2 || run.relics.includes('compass')),
   )
 }
-export function campEvent(run: Run) {
-  if (run.phase !== 'ready' || !run.step || run.step % 10 || run.visitedCamp === run.step) return
-  const options = [
-    {
-      title: '帝国补给站',
-      action: '消耗 1 枚纹章石，存活队员立即恢复 50%',
-      enabled: run.stones > 0 && run.team.some(pet => pet.hp > 0 && pet.hp < 1),
-      apply: () => {
-        run.stones--
-        applyPotion(run, 'supplies')
-      },
-    },
-    {
-      title: '能源结晶',
-      action: '用 1 朵回忆蘑菇换 3 枚纹章石',
-      enabled: run.mushrooms > 0,
-      apply: () => {
-        run.mushrooms--
-        run.stones += 3
-      },
-    },
-    {
-      title: '救援信号',
-      action: '消耗 2 枚纹章石，立即复活全部倒下的队员至 60%',
-      enabled: run.stones >= 2 && run.team.some(pet => !pet.hp),
-      apply: () => {
-        run.stones -= 2
-        applyPotion(run, 'revive')
-      },
-    },
-  ]
-  return draw(run, 'camp')
-    .shuffle(options)
-    .find(event => event.enabled)
-}
-export function trade(run: Run) {
-  const event = campEvent(run)
-  if (!event?.enabled) return
-  event.apply()
+export function useCamp(run: Run, catalog: Roster, target: Target | Region) {
+  if (run.phase !== 'route' || run.visitedCamp === run.step) return false
+  if (typeof target === 'string') {
+    if (!resonancePath(run).includes(target)) return false
+    run.sealed.push(regions[target].beast)
+  } else if (!applyTarget(run, catalog, target)) return false
   run.visitedCamp = run.step
+  return true
 }
 export function travel(run: Run, destination: Region | number, catalog: Roster) {
   if (run.phase !== 'route' || !crossroads.includes(run.step)) return
@@ -392,8 +368,6 @@ export function travel(run: Run, destination: Region | number, catalog: Roster) 
       resurrections--
     }
   }
-  run.stones += run.relics.includes('crest') ? 2 : 1
-  run.mushrooms += run.relics.includes('memory') ? 2 : 1
   run.pursuit = 0
   run.step++
   run.phase = 'ready'

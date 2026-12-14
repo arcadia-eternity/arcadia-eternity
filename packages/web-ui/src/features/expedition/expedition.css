@@ -29,14 +29,6 @@
 .exp-battle .exp-rest :is(.battle-dock, .exp-commands) {
   visibility: hidden;
 }
-@media (orientation: landscape) and (min-height: 521px) {
-  .exp-battle .battle-scenery {
-    transition: translate 0.22s ease-out;
-  }
-  .exp-battle .exp-rest .battle-scenery {
-    translate: 0 -16%;
-  }
-}
 .exp-cue {
   position: absolute;
   top: 19%;
@@ -60,99 +52,276 @@
 }
 .expedition.exp-overlay {
   position: fixed;
-  inset: auto 0 0;
-  height: min(43dvh, 390px);
-  background: linear-gradient(transparent, #061727ec 22%);
+  inset: 0;
+  height: 100%;
+  background: #061727;
   z-index: 100;
   overscroll-behavior: contain;
+  &::before {
+    content: '';
+    position: fixed;
+    inset: 0;
+    z-index: -1;
+    background:
+      linear-gradient(100deg, #031521ec, #07203555 82%),
+      linear-gradient(180deg, #04192b33, #051727ec 85%),
+      var(--exp-scene, none) center / cover;
+  }
   .exp-wrap {
-    padding-top: 0;
-    padding-bottom: max(24px, env(safe-area-inset-bottom));
+    width: min(100%, 1140px);
+    padding-top: max(18px, 3.2dvh, env(safe-area-inset-top));
+    padding-bottom: max(36px, env(safe-area-inset-bottom));
   }
-  section {
-    margin: 6px 0;
-    padding: 10px 16px;
-    background: #0c2233f5;
+  .exp-result {
+    margin-bottom: clamp(12px, 2.4dvh, 30px);
+    text-shadow: 0 2px 10px #04131c;
   }
-  .choices,
-  .tiles {
-    margin-top: 7px;
+  .exp-result h1 {
+    font-size: clamp(26px, 4vw, 44px);
+    font-weight: 900;
+    line-height: 1.15;
+    letter-spacing: 0.07em;
+    color: #fff2c7;
   }
-  .choices button {
-    padding: 8px;
+  .exp-result small {
+    font-size: 15px;
+    color: #ecf6ff;
+    letter-spacing: 0.02em;
   }
-  .choices .pet-icon {
-    height: 32px;
-    width: 32px;
+  .exp-result .eyebrow {
+    color: #d2ffff;
   }
-  .tiles .pet-icon {
-    height: 40px;
-    width: 40px;
+  .exp-result button {
+    background: #0a2236d9;
+    border-color: #85a9af;
+    font-size: 14px;
   }
-  .pet {
-    padding-block: 5px;
+  section,
+  details {
+    background: #081e30e8;
+    border-color: #7aaeb450;
+    padding: 14px 20px;
+    margin-block: 14px;
+  }
+  .exp-growth {
+    border-color: #56dbbd99;
+    background: linear-gradient(110deg, #0f4145f5, #062333eb);
+  }
+  .exp-growth h2 {
+    color: var(--exp-teal);
+    gap: 6px;
+  }
+  .exp-growth h2 svg {
+    width: 23px;
   }
   .discoveries {
+    margin-top: 10px;
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 284px), 1fr));
+    gap: 8px;
+  }
+  .discoveries button,
+  .evolved {
+    display: flex;
+    text-align: left;
+    align-items: center;
+    gap: 10px;
+    background: #0b2736;
+    border: 1px solid #35817a;
+    border-radius: 10px;
+    padding: 9px 12px;
+  }
+  .discoveries b,
+  .discoveries span {
+    display: flex;
+    align-items: center;
+    gap: 5px;
+    font-size: 18px;
+  }
+  .discoveries small {
+    display: block;
+    font-size: 12px;
+  }
+  .discoveries span {
+    flex: none;
+    margin-left: auto;
     color: var(--exp-teal);
     font-size: 13px;
+    font-weight: 700;
   }
-  .discoveries button {
-    padding: 4px 8px;
-    min-height: 34px;
-    border-color: #66cabb;
+  .discoveries span svg {
+    width: 14px;
+  }
+  .discoveries .fresh,
+  .evolved {
+    border-color: #f1c470;
+    background: linear-gradient(115deg, #534227, #162d37);
+  }
+  .fresh span {
+    color: #292113;
+    background: var(--exp-gold);
+    border-radius: 6px;
+    padding: 6px 7px;
+  }
+  .choices .loot {
+    --loot-color: #88dfff;
+    background:
+      radial-gradient(ellipse at 50% 0, color-mix(in srgb, var(--loot-color) 23%, transparent), transparent 80%),
+      #10283c;
+    border-color: color-mix(in srgb, var(--loot-color) 58%, transparent);
+    padding: 16px 10px;
+    gap: 6px;
+    min-height: 136px;
+  }
+  .loot:is([data-kind='relic'], [data-kind='blessing'], [data-kind='stones']) {
+    --loot-color: #ffcf79;
+  }
+  .loot:is([data-kind='supplies'], [data-kind='revive'], [data-kind='recruit']) {
+    --loot-color: #72efc1;
+  }
+  .reward-icon {
+    width: 42px;
+    height: 42px;
+    color: var(--loot-color);
+    filter: drop-shadow(0 2px 10px color-mix(in srgb, var(--loot-color) 35%, transparent));
+  }
+  .choices .loot strong {
+    color: #fff7dc;
+    font-size: 20px;
+  }
+  .choices .loot span,
+  .next-fight span,
+  .exp-spoils label {
+    color: #d2e6f2;
+  }
+  .next-fight {
+    margin-top: 12px;
   }
   @media (min-width: 741px) {
-    .choices .loot {
+    .tiles {
+      grid-template-columns: repeat(auto-fit, minmax(max(130px, 15%), 1fr));
+    }
+    .tiles:not(:has(:nth-child(4))) .pet {
       display: grid;
       grid-template-columns: auto 1fr;
-      gap: 2px 10px;
       text-align: left;
+      gap: 2px 16px;
+      padding: 14px 20px;
     }
-    .choices .loot :is(.pet-icon, small) {
+    .tiles:not(:has(:nth-child(4))) .pet-icon {
+      grid-row: 1/4;
+    }
+    .tiles:not(:has(:nth-child(4))) meter {
+      width: 100%;
+    }
+  }
+  .camp {
+    padding-bottom: 14px;
+    margin-bottom: 14px;
+    border-bottom: 1px solid var(--exp-edge);
+  }
+  .camp h2 {
+    margin-bottom: 10px;
+    color: var(--exp-gold);
+  }
+  @media (prefers-reduced-motion: no-preference) {
+    .discoveries > * {
+      animation: exp-learn 0.36s ease-out;
+    }
+    .loot:hover:enabled {
+      translate: 0 -3px;
+      transition: translate 0.16s;
+    }
+  }
+  @media (max-width: 740px) {
+    .exp-wrap {
+      padding-inline: 10px;
+    }
+    .exp-result button {
+      font-size: 12px;
+      padding: 6px 9px;
+    }
+    .exp-result .eyebrow {
+      letter-spacing: 0.06em;
+    }
+    section,
+    details {
+      padding: 10px;
+      margin-block: 10px;
+    }
+    .choices,
+    .tiles {
+      margin-top: 8px;
+    }
+    .choices .loot {
+      grid-template-columns: 46px 1fr;
+      gap: 1px 10px;
+      min-height: 70px;
+      padding: 8px 10px;
+    }
+    .choices .loot :is(.pet-icon, .reward-icon) {
+      width: 42px;
+      height: 42px;
       grid-row: 1/3;
     }
     .choices .loot span {
       grid-column: 2;
-      font-size: 13px;
     }
-    .choices .loot strong {
+    .choices .loot strong,
+    .discoveries b {
       font-size: 16px;
     }
-    .tiles .pet {
-      display: grid;
-      grid-template-columns: auto 1fr;
-      gap: 0;
+    .discoveries button,
+    .evolved {
+      padding: 6px 9px;
+    }
+    .discoveries .pet-icon {
+      width: 42px;
+      height: 42px;
+    }
+    .next-fight span,
+    .exp-spoils label {
+      font-size: 13px;
+    }
+  }
+  @media (max-height: 520px) and (orientation: landscape) {
+    .exp-wrap {
+      padding-top: 6px;
+    }
+    .exp-result h1 {
+      font-size: 24px;
+    }
+    .choices .loot {
+      min-height: 92px;
+      padding: 6px;
+    }
+    .reward-icon {
+      width: 28px;
+      height: 28px;
+    }
+    .discoveries {
+      grid-template-columns: repeat(auto-fit, minmax(230px, 1fr));
+    }
+    .discoveries button {
+      gap: 5px;
       padding: 5px;
     }
-    .tiles .pet .pet-icon {
-      grid-row: 1/4;
+    .discoveries .pet-icon {
+      width: 34px;
+      height: 34px;
     }
-    .tiles .pet meter {
-      margin: auto;
-    }
-    .tiles .pet b,
-    .tiles .pet small {
-      font-size: 12px;
-    }
-    .pet .order {
-      top: auto;
-      bottom: 0;
-    }
+  }
+}
+@keyframes exp-learn {
+  from {
+    translate: 0 8px;
+    box-shadow: inset 0 0 30px #ffeb9277;
   }
 }
 .exp-battle .exp-portrait .battle-dock {
   display: none;
 }
-@media (orientation: portrait) {
-  .expedition.exp-overlay {
-    height: calc(100dvh - 56.25vw - 40px);
-    min-height: 50dvh;
-  }
-}
 @media (max-height: 520px) and (orientation: landscape) {
-  .expedition.exp-overlay {
-    height: 68dvh;
-  }
   .exp-cue {
     font-size: 12px;
     padding: 1px 6px;
@@ -437,10 +606,6 @@
   .choices button strong {
     font-size: 18px;
   }
-  .choices .loot {
-    background: linear-gradient(155deg, #234b58, #102337);
-    border-color: #73978f;
-  }
   .pet {
     padding: 10px 2px;
   }
@@ -514,6 +679,19 @@
   }
   .editor::backdrop {
     background: #030e1bce;
+  }
+  .training .pet-icon {
+    width: 34px;
+    height: 34px;
+  }
+  .training .learned {
+    background: #164447;
+    border-radius: 10px;
+    padding: 12px;
+    margin-top: 12px;
+  }
+  .learned strong {
+    font-size: 19px;
   }
   .editor header {
     position: sticky;

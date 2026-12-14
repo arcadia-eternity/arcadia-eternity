@@ -67,16 +67,17 @@ export function baseLevel(wins: number) {
   return Math.min(100, 10 + Math.floor(Math.min(wins, 25) * 2.2 + Math.max(0, wins - 25) * 1.5))
 }
 
-export function study(run: Run, pet: Member, catalog: Roster, slot: number, id: string) {
+export function recallable(pet: Member) {
+  return pet.known.filter(id => !pet.moves.includes(id) && !pet.fresh.includes(id))
+}
+
+export function study(pet: Member, catalog: Roster, slot: number, id: string, recall = false) {
   const previous = pet.moves[slot]
-  if (!previous || !pet.known.includes(id) || pet.moves.includes(id)) return
-  if ((catalog.skill(id).category === 'Climax') !== (catalog.skill(previous).category === 'Climax')) return
-  if (!pet.fresh.includes(id)) {
-    if (!run.mushrooms) return
-    run.mushrooms--
-  }
+  if (!previous || !pet.known.includes(id) || pet.moves.includes(id) || pet.fresh.includes(id) === recall) return false
+  if ((catalog.skill(id).category === 'Climax') !== (catalog.skill(previous).category === 'Climax')) return false
   pet.fresh = pet.fresh.filter(move => move !== id)
   pet.moves[slot] = id
+  return true
 }
 
 export function closeLesson(run: Run) {
@@ -230,10 +231,9 @@ export function grow(run: Run, catalog: Roster, facts: Facts) {
     pet.num = form(pet.family, pet.level)
     if (previous !== pet.num) {
       if (pet.emblem && !catalog.get(pet.num).emblem.includes(pet.emblem)) {
-        pet.emblem = ''
-        run.stones++
+        pet.emblem = catalog.get(pet.num).emblem[0] ?? ''
       }
-      run.discoveries.push({ num: pet.num, from: previous })
+      run.discoveries.push({ num: pet.num, family: pet.family, from: previous })
     }
     let hidden = 0
     for (const move of catalog.lessons(pet.num)) {
@@ -266,7 +266,7 @@ export function grow(run: Run, catalog: Roster, facts: Facts) {
       const slots = pet.moves.filter(move => (catalog.skill(move).category === 'Climax') === ultimate)
       if (slots.length < (ultimate ? 1 : 4)) pet.moves.push(id)
       else pet.fresh.push(id)
-      run.discoveries.push({ num: pet.num, skill: id, hidden: move.hidden })
+      run.discoveries.push({ num: pet.num, family: pet.family, skill: id, hidden: move.hidden })
     }
   }
 }
