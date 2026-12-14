@@ -9,6 +9,7 @@ function stacks(pet: Pet, id: string) {
 it.each([
   ['diyite', 'dizhilingyu', 'dihelingyu'],
   ['longyite', 'longzhilingyu', 'longxilingyu'],
+  ['chaoyite', 'chaozhilingyu', 'chaonenglingyu'],
   ['shenyite', 'shenzhilingyu', 'shenjinglingyu'],
   ['teyite', 'tezhilingyu', 'tezhilingyu_advanced'],
   ['shuiyite', 'shuizhilingyu', 'shuitaolingyu'],
@@ -174,4 +175,25 @@ it('grants the correct dimensional shield, bleeds only on break and clears defen
   expect(battle.phaseManager.run(new SwitchPetPhase(change)).success).toBe(true)
   expect(foe.stat.def).toBe(defense)
   expect(ally.stat.spd).toBe(specialDefense)
+})
+
+it('超伊特接力伊特领域后可直接升级，对方超能斩也享受倍率并扣除领域威力', () => {
+  const slash = 'skill_chaonengzhan'
+  const { battle, owner, opponent, use } = petBattle(
+    'pet_dianyite',
+    ['skill_yitelingyu'],
+    undefined,
+    undefined,
+    [{ species: 'pet_chaoyite', skills: ['skill_chaozhilingyu', slash] }],
+    [{ species: 'pet_chaoyite', skills: [slash] }],
+  )
+  vi.spyOn(battle, 'random').mockReturnValue(0.5)
+  use('skill_yitelingyu')
+  const change = new SwitchPetContext(new TurnContext(battle), owner, owner.team[1]!)
+  expect(battle.phaseManager.run(new SwitchPetPhase(change)).success).toBe(true)
+  expect(stacks(owner.activePet, 'mark_yitelingyu')).toBe(1)
+  use('skill_chaozhilingyu')
+  expect(stacks(owner.activePet, 'mark_chaonenglingyu')).toBe(1)
+  expect(use(slash).power).toBe(220)
+  expect(use(slash, opponent).power).toBe(180)
 })

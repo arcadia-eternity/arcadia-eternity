@@ -6874,6 +6874,78 @@
     ability: mark_ability_podi
     emblem: mark_emblem_dihe
     inheritedSkill: null
+- id: preset_chaoyite_spa_spe_tisu_mingxiang_tegong_kongjianshufu_chengshengzhuiji
+  format: arcadia.pet-preset
+  version: 1
+  name: 高速强化 · 乘胜追击
+  species: pet_chaoyite
+  role: chaoyite_spa_spe_mingxiang
+  fields:
+    nature: Timid
+    evs:
+      hp: 0
+      atk: 0
+      def: 0
+      spa: 252
+      spd: 4
+      spe: 252
+    skills:
+      - skill_tisu
+      - skill_mingxiang_tegong
+      - skill_kongjianshufu
+      - skill_chengshengzhuiji
+      - skill_chaonengpotianbo
+    ability: mark_ability_yineng
+    emblem: mark_emblem_chaoneng
+    inheritedSkill: null
+- id: preset_chaoyite_hp_spa_yitelingyu_chaozhilingyu_chaonengzhan_mingxiang_tegong
+  format: arcadia.pet-preset
+  version: 1
+  name: 耐久特攻 · 超能领域
+  species: pet_chaoyite
+  role: chaoyite_hp_spa_chaozhilingyu
+  fields:
+    nature: Modest
+    evs:
+      hp: 252
+      atk: 0
+      def: 0
+      spa: 252
+      spd: 4
+      spe: 0
+    skills:
+      - skill_yitelingyu
+      - skill_chaozhilingyu
+      - skill_chaonengzhan
+      - skill_mingxiang_tegong
+      - skill_chaonengpotianbo
+    ability: mark_ability_yineng
+    emblem: mark_emblem_chaoneng
+    inheritedSkill: null
+- id: preset_chaoyite_spa_spe_tisu_chaozhilingyu_chaonengzhan_kongjianshufu
+  format: arcadia.pet-preset
+  version: 1
+  name: 高速接力 · 超能斩
+  species: pet_chaoyite
+  role: chaoyite_spa_spe_chaozhilingyu
+  fields:
+    nature: Timid
+    evs:
+      hp: 0
+      atk: 0
+      def: 0
+      spa: 252
+      spd: 4
+      spe: 252
+    skills:
+      - skill_tisu
+      - skill_chaozhilingyu
+      - skill_chaonengzhan
+      - skill_kongjianshufu
+      - skill_chaonengpotianbo
+    ability: mark_ability_yineng
+    emblem: mark_emblem_chaoneng
+    inheritedSkill: null
 - id: preset_shenyite_hp_spa_xuruoshenzhou_shenzhixinxing_shenzhiyinxi_tisu
   format: arcadia.pet-preset
   version: 1

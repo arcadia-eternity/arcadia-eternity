@@ -1794,3 +1794,12 @@ mark_huozhilingyu:
 mark_huoyanlingyu:
   name: 火焰领域
   description: 每回合吸收对手10点怒气
+mark_jingshenganrao:
+  name: 精神干扰
+  description: 本回合受到的攻击伤害减半
+mark_chaozhilingyu:
+  name: 超之领域
+  description: 自身攻击技能威力增加10点 对手攻击技能威力减少10点
+mark_chaonenglingyu:
+  name: 超能领域
+  description: 自身攻击技能威力增加20点 对手攻击技能威力减少20点

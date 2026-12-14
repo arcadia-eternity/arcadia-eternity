@@ -200,6 +200,7 @@
                 "skill_guangzhilingyu",
                 "skill_shazhilingyu",
                 "skill_zhanzhilingyu",
+                "skill_chaozhilingyu",
                 "skill_shenzhilingyu",
                 "skill_tezhilingyu",
                 "skill_yiteguanghuan",
@@ -2294,6 +2295,22 @@
             "presets": [
               {
                 "preset": "preset_diyite_hp_spa_spd_tisu_dizhenbo_podizhan_dihebo"
+              }
+            ]
+          },
+          {
+            "species": "pet_chaoyite",
+            "name": "超伊特",
+            "level": 100,
+            "presets": [
+              {
+                "preset": "preset_chaoyite_spa_spe_tisu_mingxiang_tegong_kongjianshufu_chengshengzhuiji"
+              },
+              {
+                "preset": "preset_chaoyite_hp_spa_yitelingyu_chaozhilingyu_chaonengzhan_mingxiang_tegong"
+              },
+              {
+                "preset": "preset_chaoyite_spa_spe_tisu_chaozhilingyu_chaonengzhan_kongjianshufu"
               }
             ]
           },
