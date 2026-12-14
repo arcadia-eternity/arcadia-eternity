@@ -9,8 +9,7 @@ import {
   values,
 } from '@arcadia-eternity/battle/authoring'
 import { damageHpLoss } from '../../damage/damage-result'
-import { ownerHasMark, targetMarksById } from '../../marks/mark-queries'
-import { opponentCanBeFrostbitten } from '../../marks/status-targets'
+import { activeOwnerMarks, ownerHasActiveMark, ownerHasMark } from '../../marks/mark-queries'
 import { onSkillHit } from '../../skills/skill-events'
 
 export function buildSkillMarkApplications(resolved: ReadonlyMap<string, BaseMark>) {
@@ -124,14 +123,14 @@ export function buildSkillMarkApplications(resolved: ReadonlyMap<string, BaseMar
         ),
       ),
     },
-    effect_skill_add_mark_opponent_dongshang_10_percent_if_consume_dongqifuti_70_percent: onSkillHit(
+    effect_skill_add_mark_opponent_bingdong_10_percent_if_consume_dongqifuti_70_percent: onSkillHit(
       actions.sequence(
-        targets.opponentActive.apply(ops.addMark(resolved.get('mark_dongshang')!)),
-        targetMarksById('mark_dongqifuti').apply(ops.removeMark()),
+        actions.choose(
+          conditions.chance(values.choose(ownerHasActiveMark('mark_dongqifuti'), 70, 10)),
+          targets.opponentActive.apply(ops.addMark(resolved.get('mark_bingdong')!)),
+        ),
+        activeOwnerMarks('mark_dongqifuti').apply(ops.removeMark()),
       ),
-      opponentCanBeFrostbitten,
-      ownerHasMark('mark_dongqifuti'),
-      conditions.chance(values.choose(ownerHasMark('mark_dongqifuti'), 70, 10)),
     ),
     effect_skill_add_mark_opponent_heiya_equal_damage_max_800: {
       triggers: [EffectTrigger.OnDamage],

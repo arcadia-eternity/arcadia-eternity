@@ -2049,13 +2049,19 @@ export const officialEffectMarkRelations: Readonly<Record<string, readonly Effec
       relationType: 'adds',
     },
   ],
-  effect_skill_add_mark_opponent_dongshang_10_percent_if_consume_dongqifuti_70_percent: [
+  effect_skill_add_mark_opponent_bingdong_10_percent: [
     {
-      markId: 'mark_dongshang',
+      markId: 'mark_bingdong',
+      relationType: 'adds',
+    },
+  ],
+  effect_skill_add_mark_opponent_bingdong_10_percent_if_consume_dongqifuti_70_percent: [
+    {
+      markId: 'mark_bingdong',
       relationType: 'adds',
     },
     {
-      markId: 'unknown',
+      markId: 'mark_dongqifuti',
       relationType: 'removes',
     },
   ],
