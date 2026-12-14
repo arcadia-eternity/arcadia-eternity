@@ -1,5 +1,13 @@
 # Changelog
 
+## [6.27.0](https://github.com/arcadia-eternity/arcadia-eternity/compare/arcadia-eternity-v6.26.5...arcadia-eternity-v6.27.0) (2026-12-14)
+
+
+### ✨ Features
+
+* **battle:** balance random teams by defensive coverage and preset synergy ([58d9885](https://github.com/arcadia-eternity/arcadia-eternity/commit/58d9885691cb78be8e99bd9ffe185af978027074))
+* **ugc:** unify environment editing and publishing and move the package library to environments ([61474a4](https://github.com/arcadia-eternity/arcadia-eternity/commit/61474a4f2a4c68ec72a795860b48125dd4b23d33))
+
 ## [6.26.5](https://github.com/arcadia-eternity/arcadia-eternity/compare/arcadia-eternity-v6.26.4...arcadia-eternity-v6.26.5) (2026-12-13)
 
 
