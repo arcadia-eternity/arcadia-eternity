@@ -1,6 +1,6 @@
 {
   "name": "@arcadia-eternity/const",
-  "version": "6.28.0",
+  "version": "6.28.1",
   "description": "",
   "keywords": [],
   "main": "./dist/index.js",
