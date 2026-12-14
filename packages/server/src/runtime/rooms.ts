@@ -303,15 +303,17 @@ export class RoomRegistry {
     return this.sockets.size
   }
   private profileChanges = new Set<string>()
-  beginProfileChange(session: ServerSession): () => void {
-    this.assertOpen()
-    if (
+  isSessionInUse(session: ServerSession): boolean {
+    return (
       this.profileChanges.has(session.token) ||
       this.seats.has(session.seatId) ||
       this.matchmaking.has(session.seatId) ||
-      this.sockets.get(session.seatId)?.size
+      !!this.sockets.get(session.seatId)?.size
     )
-      fail('PROFILE_BUSY')
+  }
+  beginProfileChange(session: ServerSession): () => void {
+    this.assertOpen()
+    if (this.isSessionInUse(session)) fail('PROFILE_BUSY')
     this.profileChanges.add(session.token)
     return () => this.profileChanges.delete(session.token)
   }

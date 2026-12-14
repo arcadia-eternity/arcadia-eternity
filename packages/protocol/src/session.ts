@@ -54,7 +54,7 @@ export interface ServerInfo {
   authModes: ('guest' | 'account')[]
   /** Present only when the durable account directory and its verification paths are configured. */
   accountProviders?: AccountProviderId[]
-  /** HTTPS origin that supports same-origin, HttpOnly browser account recovery. */
+  /** Paired HTTPS website allowed to recover accounts using an HttpOnly browser cookie. */
   browserLoginOrigin?: string
   protocolVersion: typeof PROTOCOL_VERSION
   runtime?: NativeRuntimeIdentity
