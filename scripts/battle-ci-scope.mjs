@@ -2,6 +2,7 @@ import { execFileSync } from 'node:child_process'
 import { appendFileSync, existsSync, readFileSync } from 'node:fs'
 import { dirname, resolve } from 'node:path'
 import { pathToFileURL } from 'node:url'
+import { isDeepStrictEqual } from 'node:util'
 
 const jobPackages = {
   headless: ['battle', 'data-pack-base', 'pack-loader'],
@@ -14,6 +15,7 @@ const jobPackages = {
 
 const sharedFiles = new Set([
   '.github/actions/install-ci-dependencies/action.yml',
+  '.github/actions/restore-ci-build/action.yml',
   '.github/workflows/battle-baseline.yml',
   '.npmrc',
   '.pnpmfile.cjs',
@@ -155,20 +157,121 @@ export function changedBattlePaths(eventName, event, cwd = process.cwd()) {
     .filter(Boolean)
 }
 
-export function selectBattleJobs(eventName, event, cwd = process.cwd()) {
-  try {
-    const paths = changedBattlePaths(eventName, event, cwd)
-    return {
-      jobs:
-        paths === null
-          ? { headless: true, server: true, browser: true, cli: true }
-          : affectedBattleJobs(paths, workspacePackages(cwd)),
-      paths,
+const allJobs = { headless: true, server: true, browser: true, cli: true }
+const releaseManifest = '.release-please-manifest.json'
+const clientManifests = new Set([
+  'package.json',
+  ...['web-ui', 'const', 'schema', 'protocol', 'interface', 'battle', 'pack-loader', 'content-dev'].map(
+    name => `packages/${name}/package.json`,
+  ),
+])
+const contentManifests = new Set([
+  'packs/base/package.json',
+  'packs/environment-default/package.json',
+  'packs/environment-training-120/package.json',
+  'packs/environment-random-battle/package.json',
+])
+
+function isVersionBump(before, after) {
+  const stable = /^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)$/
+  if (typeof before !== 'string' || typeof after !== 'string' || !stable.test(before) || !stable.test(after))
+    return false
+  const previous = before.split('.').map(Number)
+  const next = after.split('.').map(Number)
+  const index = next.findIndex((part, position) => part !== previous[position])
+  return index >= 0 && next[index] > previous[index] && next[0] === previous[0]
+}
+
+function releaseMetadataOnly(paths, { before, after }, cwd) {
+  const read = (sha, path) => JSON.parse(git(['show', `${sha}:${path}`], cwd))
+  const oldVersions = read(before, releaseManifest)
+  const versions = read(after, releaseManifest)
+  const changed = ['.', 'packs'].filter(key => versions[key] !== oldVersions[key])
+  if (
+    !changed.length ||
+    ![oldVersions, versions].every(value => isDeepStrictEqual(Object.keys(value).sort(), ['.', 'packs']))
+  )
+    return false
+  for (const key of changed) {
+    if (!isVersionBump(oldVersions[key], versions[key])) return false
+    if (!paths.includes(key === '.' ? 'package.json' : 'packs/base/package.json')) return false
+  }
+  for (const path of paths) {
+    if (path === releaseManifest || path === 'CHANGELOG.md' || path === 'packs/base/CHANGELOG.md') continue
+    const example = path === 'examples/ugc/slow/package.json'
+    const template = path === 'packages/content-dev/template/package.json'
+    const key = contentManifests.has(path) ? 'packs' : '.'
+    if (!changed.includes(key) || !(example || template || clientManifests.has(path) || contentManifests.has(path)))
+      return false
+    const expected = read(before, path)
+    if (example || template) {
+      for (const name of example ? ['battle', 'content-sdk', 'pack-loader'] : ['content-sdk']) {
+        const dependency = `@arcadia-eternity/${name}`
+        if (expected.devDependencies[dependency] !== oldVersions[key]) return false
+        expected.devDependencies[dependency] = versions[key]
+      }
+    } else {
+      if (expected.version !== oldVersions[key]) return false
+      expected.version = versions[key]
     }
+    if (!isDeepStrictEqual(expected, read(after, path))) return false
+  }
+  return true
+}
+
+function actionsApi(path) {
+  const response = execFileSync('gh', ['api', `repos/{owner}/{repo}/actions/${path}`], {
+    encoding: 'utf8',
+    timeout: 15000,
+    maxBuffer: 4 * 1024 * 1024,
+  })
+  return JSON.parse(response)
+}
+
+function lastCompletedPush(before, api, cwd) {
+  const runs = api('workflows/battle-baseline.yml/runs?branch=main&event=push&per_page=20').workflow_runs
+  const pushes = runs.filter(run => run.event === 'push' && run.head_branch === 'main')
+  for (const sha of git(['rev-list', '--first-parent', '--max-count=100', before], cwd).trim().split('\n')) {
+    const run = pushes.find(candidate => candidate.head_sha === sha)
+    if (run?.conclusion === 'success' || run?.conclusion === 'failure') return run
+  }
+}
+
+export function selectBattleJobs(eventName, event, cwd = process.cwd(), api = actionsApi) {
+  try {
+    let paths = changedBattlePaths(eventName, event, cwd)
+    if (paths === null || event.forced) return { jobs: allJobs, paths, profile: 'full' }
+    if (eventName === 'push' && event.ref === 'refs/heads/main') {
+      const previous = lastCompletedPush(event.before, api, cwd)
+      if (!previous) return { jobs: allJobs, paths, profile: 'full' }
+      const base = previous.head_sha
+      if (paths.includes(releaseManifest)) {
+        if (base === event.before && previous.conclusion === 'success' && releaseMetadataOnly(paths, event, cwd)) {
+          return { jobs: { ...allJobs, headless: false, server: false }, paths, profile: 'release', base }
+        }
+        return { jobs: allJobs, paths, profile: 'full', base }
+      }
+      if (previous.conclusion === 'failure') {
+        const { jobs } = api(`runs/${previous.id}/jobs?per_page=100`)
+        if (!jobs.some(job => job.name === 'code-quality' && job.conclusion === 'success'))
+          return { jobs: allJobs, paths, profile: 'full', base }
+      }
+      if (base !== event.before) {
+        const pending = changedBattlePaths('push', { before: base, after: event.before }, cwd)
+        paths = [...new Set([...pending, ...paths])]
+      }
+    }
+    if (
+      paths.length &&
+      paths.every(path => /^packs\/base\/data\/(presentations|resources)\/groups\/[^/]+\.yaml$/.test(path))
+    ) {
+      return { jobs: { headless: false, server: false, browser: true, cli: false }, paths, profile: 'media' }
+    }
+    return { jobs: affectedBattleJobs(paths, workspacePackages(cwd)), paths, profile: 'standard' }
   } catch (error) {
     // Missing push history (for example after a force push) must never silently remove coverage.
     console.warn(`Cannot determine battle CI scope; running all checks: ${error.message}`)
-    return { jobs: { headless: true, server: true, browser: true, cli: true }, paths: null }
+    return { jobs: allJobs, paths: null, profile: 'full' }
   }
 }
 
@@ -178,7 +281,7 @@ if (process.argv[1] && import.meta.url === pathToFileURL(resolve(process.argv[1]
   if (process.env.GITHUB_OUTPUT)
     appendFileSync(
       process.env.GITHUB_OUTPUT,
-      Object.entries(result.jobs)
+      Object.entries({ ...result.jobs, profile: result.profile })
         .map(([job, run]) => `${job}=${run}\n`)
         .join(''),
     )

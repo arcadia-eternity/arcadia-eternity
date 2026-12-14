@@ -43,19 +43,33 @@ jobs:
       - uses: ./.github/actions/install-ci-dependencies
       - name: Check unused code and dependencies without build artifacts
         run: pnpm lint:unused
-      - name: Build workspace declarations for type-aware lint
-        run: pnpm build:package
+      - name: Build workspace packages once for all shards
+        run: |
+          pnpm build:package
+          tar -czf "$RUNNER_TEMP/workspace.tar.gz" packages/*/dist packs/*/dist packs/base/skins.json
       - name: Lint workspace sources, scripts and tests
         run: pnpm lint:workspace
       - name: Check non-web packages, root CLI, scripts and examples
         run: |
           pnpm typecheck:non-web
           pnpm typecheck:workspace
+      - uses: actions/upload-artifact@v7.0.2
+        with:
+          name: workspace-${{ github.sha }}
+          path: ${{ runner.temp }}/workspace.tar.gz
+          compression-level: 0
+          retention-days: 1
+          overwrite: true
+          if-no-files-found: error
 
   changes:
     runs-on: ubuntu-latest
     timeout-minutes: 3
+    permissions:
+      contents: read
+      actions: read
     outputs:
+      profile: ${{ steps.scope.outputs.profile }}
       headless: ${{ steps.scope.outputs.headless }}
       server: ${{ steps.scope.outputs.server }}
       browser: ${{ steps.scope.outputs.browser }}
@@ -71,13 +85,15 @@ jobs:
         run: node --test scripts/battle-ci-scope.test.mjs
       - name: Select affected battle checks
         id: scope
+        env:
+          GH_TOKEN: ${{ github.event_name == 'push' && github.token || '' }}
         run: node scripts/battle-ci-scope.mjs
 
   # Keep these checks present on every PR; workflow-level paths can leave required checks pending.
   # If scope detection fails, run all jobs so a filtering error cannot remove test coverage.
   headless-battle:
-    needs: changes
-    if: ${{ !cancelled() && (needs.changes.result != 'success' || needs.changes.outputs.headless == 'true') }}
+    needs: &battle-needs [changes, code-quality]
+    if: ${{ !cancelled() && needs.code-quality.result == 'success' && (needs.changes.result != 'success' || needs.changes.outputs.headless == 'true') }}
     runs-on: ubuntu-latest
     timeout-minutes: 15
     env:
@@ -86,8 +102,7 @@ jobs:
     steps:
       - uses: actions/checkout@v7.0.1
       - uses: ./.github/actions/install-ci-dependencies
-      - name: Build battle dependency graph
-        run: pnpm --filter @arcadia-eternity/battle... --filter @arcadia-eternity/data-pack-base... --filter @arcadia-eternity/pack-loader... run build
+      - uses: ./.github/actions/restore-ci-build
       - name: Verify trusted capability build identities
         run: node --test scripts/build-environment.test.mjs
       - name: Run real battles and mechanism regressions
@@ -106,8 +121,8 @@ jobs:
           if-no-files-found: ignore
 
   native-server-entry:
-    needs: changes
-    if: ${{ !cancelled() && (needs.changes.result != 'success' || needs.changes.outputs.server == 'true') }}
+    needs: *battle-needs
+    if: ${{ !cancelled() && needs.code-quality.result == 'success' && (needs.changes.result != 'success' || needs.changes.outputs.server == 'true') }}
     runs-on: ubuntu-latest
     timeout-minutes: 20
     strategy:
@@ -138,8 +153,7 @@ jobs:
       - uses: ./.github/actions/install-ci-dependencies
       - name: Build SQLite native driver for Node 24
         run: pnpm --filter @arcadia-eternity/database rebuild better-sqlite3
-      - name: Build server, CLI and native runtime dependencies
-        run: pnpm --filter @arcadia-eternity/server... --filter "@arcadia-eternity/cli^..." --filter @arcadia-eternity/p2p-transport... run build
+      - uses: ./.github/actions/restore-ci-build
       - name: Verify native metadata and converted JSON locale loading
         if: matrix.shard == 2
         run: pnpm --filter @arcadia-eternity/pack-loader exec vitest run test/native-loader.test.ts --maxWorkers=1
@@ -153,8 +167,8 @@ jobs:
         run: pnpm verify:battle-native-pack
 
   server-cli-lifecycle:
-    needs: changes
-    if: ${{ !cancelled() && (needs.changes.result != 'success' || needs.changes.outputs.server == 'true') }}
+    needs: *battle-needs
+    if: ${{ !cancelled() && needs.code-quality.result == 'success' && (needs.changes.result != 'success' || needs.changes.outputs.server == 'true' || needs.changes.outputs.profile == 'release') }}
     runs-on: ubuntu-latest
     timeout-minutes: 20
     strategy:
@@ -168,8 +182,7 @@ jobs:
       - uses: ./.github/actions/install-ci-dependencies
       - name: Build SQLite native driver for Node 24
         run: pnpm --filter @arcadia-eternity/database rebuild better-sqlite3
-      - name: Build server, CLI and native runtime dependencies
-        run: pnpm --filter @arcadia-eternity/server... --filter "@arcadia-eternity/cli^..." --filter @arcadia-eternity/p2p-transport... run build
+      - uses: ./.github/actions/restore-ci-build
       - name: Check native local execution
         if: matrix.shard == 2
         run: pnpm test:cli-native
@@ -187,8 +200,8 @@ jobs:
         run: node --test --test-name-pattern='portable recipe' packages/web-ui/electron/test/content-library-real.test.ts
 
   native-browser-entry:
-    needs: changes
-    if: ${{ !cancelled() && (needs.changes.result != 'success' || needs.changes.outputs.browser == 'true') }}
+    needs: *battle-needs
+    if: &browser-check ${{ !cancelled() && needs.code-quality.result == 'success' && (needs.changes.result != 'success' || needs.changes.outputs.browser == 'true') }}
     runs-on: ubuntu-latest
     timeout-minutes: 20
     env:
@@ -199,8 +212,7 @@ jobs:
       - uses: ./.github/actions/install-ci-dependencies
       - name: Build SQLite native driver for the online test server
         run: pnpm --filter @arcadia-eternity/database rebuild better-sqlite3
-      - name: Build browser dependencies
-        run: pnpm --filter '@arcadia-eternity/web-ui^...' --filter '@arcadia-eternity/server...' run build
+      - uses: ./.github/actions/restore-ci-build
       - name: Verify content locale syntax and real description rendering
         run: pnpm --filter @arcadia-eternity/web-ui run test:content-locales
       - name: Build browser application
@@ -229,14 +241,14 @@ jobs:
         run: node --test packages/web-ui/electron/test/local-battle-host.test.ts packages/web-ui/electron/test/local-environments.test.ts packages/web-ui/electron/test/workshop.test.ts scripts/desktop-runtime-licenses.test.mjs scripts/stage-desktop-runtime.test.mjs
 
   native-browser-e2e:
-    needs: changes
-    if: ${{ !cancelled() && (needs.changes.result != 'success' || needs.changes.outputs.browser == 'true') }}
+    needs: *battle-needs
+    if: *browser-check
     runs-on: ubuntu-latest
     timeout-minutes: 20
     strategy:
       fail-fast: false
       matrix:
-        shard: [1, 2, 3]
+        shard: ${{ fromJSON(needs.changes.result == 'success' && needs.changes.outputs.profile == 'release' && '[1,2]' || '[1,2,3]') }}
     env:
       CI: true
       ELECTRON_SKIP_BINARY_DOWNLOAD: '1'
@@ -245,14 +257,20 @@ jobs:
       - uses: ./.github/actions/install-ci-dependencies
       - name: Build SQLite native driver for the online test server
         run: pnpm --filter @arcadia-eternity/database rebuild better-sqlite3
-      - name: Build browser dependencies
-        run: pnpm --filter '@arcadia-eternity/web-ui^...' --filter '@arcadia-eternity/server...' run build
+      - uses: ./.github/actions/restore-ci-build
       - name: Install browser
         run: pnpm --filter @arcadia-eternity/web-ui exec playwright install --with-deps --only-shell chromium
       - name: Verify local battles, team selection, content and connection policy
         env:
           PLAYWRIGHT_SKIP_DEPENDENCY_BUILD: '1'
-        run: pnpm test:web-native:e2e e2e/content-presentation.spec.ts e2e/connection-policy.spec.ts --shard=${{ matrix.shard }}/${{ strategy.job-total }}
+          PROFILE: ${{ needs.changes.result == 'success' && needs.changes.outputs.profile || 'full' }}
+        run: |
+          shard="--shard=${{ matrix.shard }}/${{ strategy.job-total }}"
+          case "$PROFILE" in
+            release) pnpm --filter @arcadia-eternity/web-ui exec playwright test e2e/{browser-workshop,content-presentation}.spec.ts "$shard" ;;
+            media) pnpm --filter @arcadia-eternity/web-ui exec playwright test e2e/{content-presentation,skins,team-builder,native-local-battle,mobile-battle,battle-replay-layout,local-battle}.spec.ts "$shard" ;;
+            *) pnpm test:web-native:e2e e2e/content-presentation.spec.ts e2e/connection-policy.spec.ts "$shard" ;;
+          esac
       - uses: actions/upload-artifact@v7.0.2
         if: failure()
         with:
@@ -261,8 +279,8 @@ jobs:
           if-no-files-found: ignore
 
   native-browser-online:
-    needs: changes
-    if: ${{ !cancelled() && (needs.changes.result != 'success' || needs.changes.outputs.browser == 'true') }}
+    needs: *battle-needs
+    if: ${{ !cancelled() && needs.code-quality.result == 'success' && (needs.changes.result != 'success' || (needs.changes.outputs.browser == 'true' && needs.changes.outputs.profile != 'release')) }}
     runs-on: ubuntu-latest
     timeout-minutes: 20
     env:
@@ -273,8 +291,7 @@ jobs:
       - uses: ./.github/actions/install-ci-dependencies
       - name: Build SQLite native driver for the online test server
         run: pnpm --filter @arcadia-eternity/database rebuild better-sqlite3
-      - name: Build browser and server dependencies
-        run: pnpm --filter '@arcadia-eternity/web-ui^...' --filter '@arcadia-eternity/server...' run build
+      - uses: ./.github/actions/restore-ci-build
       - name: Install browser
         run: pnpm --filter @arcadia-eternity/web-ui exec playwright install --with-deps chromium
       - name: Verify ordinary matchmaking and authoritative friend rooms
@@ -290,8 +307,8 @@ jobs:
           if-no-files-found: ignore
 
   static-browser-entry:
-    needs: changes
-    if: ${{ !cancelled() && (needs.changes.result != 'success' || needs.changes.outputs.browser == 'true') }}
+    needs: *battle-needs
+    if: *browser-check
     runs-on: ubuntu-latest
     timeout-minutes: 20
     env:
@@ -300,8 +317,7 @@ jobs:
     steps:
       - uses: actions/checkout@v7.0.1
       - uses: ./.github/actions/install-ci-dependencies
-      - name: Build browser dependencies
-        run: pnpm --filter @arcadia-eternity/web-ui run build:deps
+      - uses: ./.github/actions/restore-ci-build
       - uses: actions/cache@v6.1.0
         with:
           path: packages/web-ui/.static-assets-cache
@@ -325,8 +341,8 @@ jobs:
           if-no-files-found: ignore
 
   management-browser-acceptance:
-    needs: changes
-    if: ${{ !cancelled() && (needs.changes.result != 'success' || needs.changes.outputs.browser == 'true' || needs.changes.outputs.server == 'true') }}
+    needs: *battle-needs
+    if: ${{ !cancelled() && needs.code-quality.result == 'success' && (needs.changes.result != 'success' || needs.changes.outputs.browser == 'true' || needs.changes.outputs.server == 'true') }}
     runs-on: ubuntu-latest
     timeout-minutes: 25
     env:
@@ -377,8 +393,8 @@ jobs:
           if-no-files-found: warn
 
   offline-cli:
-    needs: changes
-    if: ${{ !cancelled() && (needs.changes.result != 'success' || needs.changes.outputs.cli == 'true') }}
+    needs: *battle-needs
+    if: ${{ !cancelled() && needs.code-quality.result == 'success' && (needs.changes.result != 'success' || needs.changes.outputs.cli == 'true') }}
     runs-on: ubuntu-latest
     timeout-minutes: 20
     strategy:
@@ -391,8 +407,7 @@ jobs:
     steps:
       - uses: actions/checkout@v7.0.1
       - uses: ./.github/actions/install-ci-dependencies
-      - name: Build offline dependency graph
-        run: pnpm --filter '@arcadia-eternity/cli^...' --filter @arcadia-eternity/content-sdk... run build
+      - uses: ./.github/actions/restore-ci-build
       - name: Verify portable profile persistence and recovery
         if: matrix.shard == 1
         run: pnpm --filter @arcadia-eternity/local-profile test:run
@@ -400,8 +415,8 @@ jobs:
         run: pnpm test:cli --dir packages/cli/test --shard=${{ matrix.shard }}/${{ strategy.job-total }}
 
   content-tooling:
-    needs: changes
-    if: ${{ !cancelled() && (needs.changes.result != 'success' || needs.changes.outputs.cli == 'true') }}
+    needs: *battle-needs
+    if: ${{ !cancelled() && needs.code-quality.result == 'success' && (needs.changes.result != 'success' || needs.changes.outputs.cli == 'true' || needs.changes.outputs.profile == 'media') }}
     runs-on: ubuntu-latest
     timeout-minutes: 20
     strategy:
@@ -414,8 +429,7 @@ jobs:
     steps:
       - uses: actions/checkout@v7.0.1
       - uses: ./.github/actions/install-ci-dependencies
-      - name: Build loader and author SDK dependencies
-        run: pnpm --filter @arcadia-eternity/content-sdk... --filter @arcadia-eternity/data-pack-base... --filter @arcadia-eternity/protocol... run build
+      - uses: ./.github/actions/restore-ci-build
       - name: Verify standard npm artifacts, admission and content environments
         if: matrix.shard == 1
         run: pnpm --filter @arcadia-eternity/pack-loader test:run
