@@ -105,13 +105,19 @@ export const useAuthStore = defineStore('auth', {
       if (clients.has(key)) return
       const baseUrl = this.hasSelectedServer ? `${this.serverUrl}/api/v1` : apiBaseUrl()
       const generation = this.serverGeneration
-      const client = new ServerSessionClient(baseUrl, sessionStorage, fetch, reason => {
-        if (clients.get(key) !== client || this.serverGeneration !== generation) return
-        this.session = client.session
-        this.identities = []
-        this.invalidationReason = reason
-        window.dispatchEvent(new CustomEvent('server-session-invalidated', { detail: { reason } }))
-      })
+      const client = new ServerSessionClient(
+        baseUrl,
+        sessionStorage,
+        fetch,
+        reason => {
+          if (clients.get(key) !== client || this.serverGeneration !== generation) return
+          this.session = client.session
+          this.identities = []
+          this.invalidationReason = reason
+          window.dispatchEvent(new CustomEvent('server-session-invalidated', { detail: { reason } }))
+        },
+        getBackendOrigin(),
+      )
       clients.set(key, client)
     },
     async withClient<T>(

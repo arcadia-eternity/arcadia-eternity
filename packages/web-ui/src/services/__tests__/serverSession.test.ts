@@ -145,6 +145,62 @@ describe('server session identity boundaries', () => {
     expect(request.mock.calls.every(([, init]) => !(init?.headers as Record<string, string>).Authorization)).toBe(true)
   })
 
+  it('restores GitHub login in a second tab on the paired HTTPS backend only', async () => {
+    const site = 'https://game.example'
+    const backend = 'https://api.other.test'
+    const base = backend + '/api/v1'
+    vi.stubGlobal('location', new URL(site))
+    try {
+      const browserInfo = { ...info, browserLoginOrigin: site }
+      const principal = { kind: 'account', accountId: 'player' } as const
+      const first = makeSession('first', { principal })
+      const second = makeSession('second', { principal })
+      let remembered = false
+      const request = requester().mockImplementation(async (input, init) => {
+        const path = String(input).slice(base.length)
+        if (path === '/server-info') return json(browserInfo)
+        if (path === '/auth/browser-session') return json({ session: remembered ? second : null })
+        if (path === '/auth/github/authorizations')
+          return json({ state: 'state', browserSecret: 'test', expiresAt: Date.now() + 60000 })
+        if (path === '/auth/github/complete') {
+          remembered = init?.credentials === 'include' && JSON.parse(init.body as string).rememberBrowser === true
+          return json({ session: first })
+        }
+        if (path === '/sessions') return json(makeSession('guest'))
+        if (path === '/session' && init?.method === 'DELETE') return new Response(null, { status: 204 })
+        throw new Error(`Unexpected path ${path}`)
+      })
+      const original = new ServerSessionClient(base, storage(), request, undefined, backend)
+      await original.startGitHub('login')
+      expect(await original.completeGitHub('state', 'code', profile)).toEqual(first)
+      const other = new ServerSessionClient(base, storage(), request, undefined, backend)
+      expect(await other.ensure(profile)).toEqual(second)
+      expect(original.session).toEqual(first)
+      await other.logout()
+      expect(request.mock.calls.filter(([, init]) => init?.credentials === 'include').map(([url]) => url)).toEqual([
+        base + '/auth/browser-session',
+        base + '/auth/github/complete',
+        base + '/auth/browser-session',
+        base + '/session',
+      ])
+      expect(JSON.parse(request.mock.calls[3][1]?.body as string)).toMatchObject({ rememberBrowser: true })
+      expect(request.mock.calls[5][1]?.headers).not.toHaveProperty('Authorization')
+      expect(JSON.parse(request.mock.calls[6][1]?.body as string)).toEqual({ forgetBrowser: true })
+      for (const [url, origin] of [
+        ['https://selected.example/api/v1', site],
+        [base, 'https://another.example'],
+      ]) {
+        const otherRequest = requester().mockResolvedValueOnce(json({ ...browserInfo, browserLoginOrigin: origin }))
+        const unpaired = new ServerSessionClient(url, storage(), otherRequest, undefined, backend)
+        expect((await unpaired.refresh()).session).toBeNull()
+        expect(otherRequest).toHaveBeenCalledTimes(1)
+        expect(otherRequest.mock.calls[0][1]?.credentials).not.toBe('include')
+      }
+    } finally {
+      vi.unstubAllGlobals()
+    }
+  })
+
   it('recovers a remembered web account in a fresh tab and retains it through a deployment interruption', async () => {
     const origin = 'https://game.example'
     vi.stubGlobal('location', new URL(origin))
@@ -303,6 +359,35 @@ describe('server session identity boundaries', () => {
     expect(client.session).toEqual(account)
     expect((await client.refresh()).session).toBeNull()
     expect(client.session).toBeNull()
+  })
+
+  it('rechecks an idle guest after another tab signs in without dropping the guest on a stale cookie', async () => {
+    const site = 'https://game.example'
+    const backend = 'https://api.other.test'
+    const browserInfo = { ...info, browserLoginOrigin: site }
+    const guest = makeSession('guest')
+    const account = makeSession('restored', { principal: { kind: 'account', accountId: 'a1' } })
+    const request = requester()
+      .mockResolvedValueOnce(json(browserInfo))
+      .mockResolvedValueOnce(json({ session: null }))
+      .mockResolvedValueOnce(json(guest))
+      .mockResolvedValueOnce(json(browserInfo))
+      .mockResolvedValueOnce(json({ ...guest, browserLoginAvailable: true }))
+      .mockResolvedValueOnce(json({ session: null }))
+      .mockResolvedValueOnce(json(browserInfo))
+      .mockResolvedValueOnce(json({ ...guest, browserLoginAvailable: true }))
+      .mockResolvedValueOnce(json({ session: account }))
+    vi.stubGlobal('location', new URL(site))
+    try {
+      const client = new ServerSessionClient(backend + '/api/v1', storage(), request, undefined, backend)
+      expect(await client.ensure(profile)).toEqual(guest)
+      expect((await client.refresh()).session).toEqual(guest)
+      expect((await client.refresh()).session).toEqual(account)
+      expect(request.mock.calls[4][1]?.credentials).toBe('include')
+      expect(request.mock.calls[8][1]?.headers).toMatchObject({ Authorization: `Bearer ${guest.token}` })
+    } finally {
+      vi.unstubAllGlobals()
+    }
   })
 
   it('checks the browser login before replacing an expired guest with another guest', async () => {

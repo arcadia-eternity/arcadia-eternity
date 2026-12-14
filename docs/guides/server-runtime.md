@@ -94,9 +94,14 @@ Better Auth 1.7.12 在验证层运行：真实 `emailOTP` 插件负责验证码�
 
 默认 `ACCOUNT_MODE=guest`（或不设置）只开放游客。部署者主动设为 `ACCOUNT_MODE=g3` 时，必须持久保存稳定的服务器身份、配置可用的 SQLite 或 PostgreSQL 存储，并提供 `SMTP_HOST`、`SMTP_FROM`、`GITHUB_APP_CLIENT_ID`、`GITHUB_APP_CLIENT_SECRET`、逗号分隔的 `GITHUB_APP_REDIRECT_URIS` 和明确的 `CORS_ORIGIN`；不得使用 `*`。每个回调 URL 必须是对应网页 origin 的精确 `/account` 地址，且网页回调 origin 集合必须与 `CORS_ORIGIN` 中的 HTTP(S) origins 完全相同（固定桌面来源 `arcadia-client://app` 除外），避免客户端显示 GitHub 登录却没有可用回调。单一回调部署可暂时使用旧的 `GITHUB_APP_REDIRECT_URI`，但不得与复数变量同时设置。GitHub App 的 **Client ID 不是 App ID**；Client Secret 仅保存在服务端部署环境。旧的 `OIDC_*` 变量不再用于 G3，混用时启动失败。按邮件服务要求可设置 `SMTP_PORT`（默认 587）及成对的 `SMTP_USER`/`SMTP_PASSWORD`。这些凭据不写进仓库。
 
+网页与 API 分开部署时，网页配置的 `backendOrigin` 必须指向配对的 HTTPS API，服务端的 `PUBLIC_ORIGIN` 必须精确匹配网页来源。跨站登录、恢复和退出使用 `Secure; HttpOnly; SameSite=None; Partitioned` Cookie，同源部署保留 `SameSite=Strict`。如果浏览器拒绝存储该 Cookie，新标签页需要重新登录。手动切换到其他跨域服务器不会启用浏览器恢复。
+
+一个标签页完成登录后，其他空闲游客页会在下次检查会话时尝试恢复账号。已有连接、正在匹配或仍在房间的游客保留原席位。`GET /session` 返回的可选字段 `browserLoginAvailable` 只提示客户端尝试恢复，账号仍由 `POST /auth/browser-session` 验证。
+
 当前官方网页仅使用一个 origin：
 
 ```env
+PUBLIC_ORIGIN=https://battle.yuuinih.com
 CORS_ORIGIN=https://battle.yuuinih.com
 GITHUB_APP_REDIRECT_URIS=https://battle.yuuinih.com/account
 ```
