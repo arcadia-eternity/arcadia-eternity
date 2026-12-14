@@ -39,6 +39,7 @@
   target:
     kind: skills
     id: skill_guangqi
+  sfx: skillSound:12_3_001
   vfx: skillVfx:12_3_008
 - id: skills.skill_yueseyinji
   target:
