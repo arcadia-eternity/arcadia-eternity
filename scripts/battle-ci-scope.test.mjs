@@ -39,6 +39,7 @@ for (const path of [
   'scripts/tsgo.mjs',
   'scripts/build-base-environment.mjs',
   '.github/actions/install-ci-dependencies/action.yml',
+  '.github/actions/restore-ci-build/action.yml',
   '.github/workflows/battle-baseline.yml',
 ]) {
   test(`shared runtime or configuration runs all battle checks: ${path}`, () => {
@@ -208,9 +209,9 @@ test('workflow command writes explicit GitHub outputs for manual runs and an emp
   const eventPath = join(repository, 'event.json')
   const outputPath = join(repository, 'output.txt')
   const currentHead = execFileSync('git', ['rev-parse', 'HEAD'], { encoding: 'utf8' }).trim()
-  for (const [eventName, event, jobs] of [
-    ['workflow_dispatch', {}, all],
-    ['push', { before: currentHead, after: currentHead }, none],
+  for (const [eventName, event, jobs, profile] of [
+    ['workflow_dispatch', {}, all, 'full'],
+    ['push', { before: currentHead, after: currentHead }, none, 'standard'],
   ]) {
     writeFileSync(eventPath, JSON.stringify(event))
     writeFileSync(outputPath, '')
@@ -226,11 +227,109 @@ test('workflow command writes explicit GitHub outputs for manual runs and an emp
     assert.deepEqual(JSON.parse(stdout).jobs, jobs)
     assert.equal(
       readFileSync(outputPath, 'utf8'),
-      Object.entries(jobs)
+      Object.entries({ ...jobs, profile })
         .map(([job, run]) => `${job}=${run}\n`)
         .join(''),
     )
   }
+})
+
+test('main scopes include unverified pushes and only reuse verified release metadata', t => {
+  const ref = 'refs/heads/main'
+  const commit = files => {
+    for (const [path, contents] of Object.entries(files)) {
+      mkdirSync(resolve(repository, path, '..'), { recursive: true })
+      writeFileSync(join(repository, path), JSON.stringify(contents))
+    }
+    git('add', '--', ...Object.keys(files))
+    git('commit', '-qm', 'fixture')
+    return git('rev-parse', 'HEAD')
+  }
+  const run = (head_sha, conclusion = 'success') => ({ head_sha, conclusion, event: 'push', head_branch: 'main' })
+  const select = (before, after, runs, quality = 'success') =>
+    selectBattleJobs('push', { ref, before, after }, repository, path =>
+      path.startsWith('workflows/')
+        ? { workflow_runs: runs }
+        : { jobs: [{ name: 'code-quality', conclusion: quality }] },
+    )
+  const manifests = Object.fromEntries(
+    [...packages.values()].map(({ directory }) => {
+      const path = `${directory}/package.json`
+      return [path, JSON.parse(readFileSync(path, 'utf8'))]
+    }),
+  )
+  const metadata = version => ({
+    'package.json': { version, scripts: { build: 'build' } },
+    '.release-please-manifest.json': { '.': version, packs: '1.0.0' },
+    'packages/content-dev/template/package.json': {
+      devDependencies: { '@arcadia-eternity/content-sdk': version },
+    },
+  })
+  const initial = commit({ ...manifests, ...metadata('1.0.0') })
+  const server = commit({ 'packages/server/src/index.ts': 'server' })
+  const release = commit({ ...metadata('1.0.1'), 'CHANGELOG.md': 'release' })
+  const verified = select(server, release, [run(server)])
+  assert.equal(verified.profile, 'release')
+  assert.deepEqual(verified.jobs, { ...none, browser: true, cli: true })
+  for (const other of [
+    run(server, 'cancelled'),
+    run(server, 'failure'),
+    { ...run(server), event: 'pull_request' },
+    { ...run(server), head_branch: 'feature' },
+    run(release),
+  ]) {
+    const result = select(server, release, [other, run(initial)])
+    assert.deepEqual(result.jobs, all)
+    assert.equal(result.profile, 'full')
+  }
+  assert.equal(select(server, release, []).profile, 'full')
+  const warning = t.mock.method(console, 'warn', () => {})
+  const unavailable = selectBattleJobs('push', { ref, before: server, after: release }, repository, () => {
+    throw new Error('unavailable')
+  })
+  assert.deepEqual(unavailable.jobs, all)
+  assert.equal(unavailable.profile, 'full')
+  assert.match(warning.mock.calls[0].arguments[0], /unavailable/)
+  const media = commit({
+    'packs/base/data/presentations/groups/test.yaml': 'presentation',
+    'packs/base/data/resources/groups/test.yaml': 'audio',
+  })
+  const focused = select(release, media, [run(release)])
+  assert.equal(focused.profile, 'media')
+  assert.deepEqual(focused.jobs, { ...none, browser: true })
+  const mixed = commit({
+    'packs/base/data/resources/groups/test.yaml': 'image',
+    'packs/base/data/species.yaml': 'battle',
+  })
+  assert.deepEqual(select(media, mixed, [run(media)]).jobs, all)
+  const docs = commit({ 'README.md': 'docs' })
+  assert.deepEqual(select(mixed, docs, [run(mixed, 'cancelled'), run(media)]).jobs, all)
+  assert.deepEqual(select(mixed, docs, [run(mixed, null), run(media)]).jobs, all)
+  assert.deepEqual(select(mixed, docs, [run(mixed, 'failure'), run(media)]).jobs, none)
+  assert.deepEqual(select(mixed, docs, [run(mixed, 'failure')], 'failure').jobs, all)
+  assert.deepEqual(select(mixed, docs, [run(mixed)]).jobs, none)
+  assert.deepEqual(selectBattleJobs('push', { ref, before: mixed, after: docs, forced: true }, repository).jobs, all)
+  const scripts = commit({ ...metadata('1.0.2'), 'package.json': { version: '1.0.2', scripts: { build: 'other' } } })
+  assert.deepEqual(select(docs, scripts, [run(docs)]).jobs, all)
+  const major = commit({ ...metadata('2.0.0'), 'package.json': { version: '2.0.0', scripts: { build: 'other' } } })
+  assert.deepEqual(select(scripts, major, [run(scripts)]).jobs, all)
+  const badDependency = commit({
+    ...metadata('2.0.1'),
+    'package.json': { version: '2.0.1', scripts: { build: 'other' } },
+    'packages/content-dev/template/package.json': {
+      devDependencies: { '@arcadia-eternity/content-sdk': '2.0.1', unrelated: '1.0.0' },
+    },
+  })
+  assert.equal(select(major, badDependency, [run(major)]).profile, 'full')
+  const content = version => ({
+    '.release-please-manifest.json': { '.': '2.0.1', packs: version },
+    'packs/base/package.json': { ...manifests['packs/base/package.json'], version },
+  })
+  const baseVersion = commit(content('1.0.0'))
+  const update = commit(content('1.0.1'))
+  assert.equal(select(baseVersion, update, [run(baseVersion)]).profile, 'release')
+  const downgrade = commit(content('1.0.0'))
+  assert.equal(select(update, downgrade, [run(update)]).profile, 'full')
 })
 
 for (const path of [
