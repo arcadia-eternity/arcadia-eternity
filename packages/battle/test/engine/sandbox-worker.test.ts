@@ -14,6 +14,7 @@ import input from '../fixtures/official-switch.input.json'
 import { BattleMessageType, BattleStatus, createContentCatalog } from '../../engine'
 import { LocalBattleSystem, type BattleHost } from '../../host'
 import type { SandboxBattleInput } from '../../src/sandbox/runtime'
+import { crossBossSegments } from '../../src/engine/boss'
 
 const managers: BattleWorkerManager[] = []
 afterEach(async () => {
@@ -205,6 +206,17 @@ it('terminates a stuck startup and preserves another active battle', async () =>
   await healthy.ready()
   expect((await healthy.waitForPendingDecision()).selections[0].length).toBeGreaterThan(0)
 }, 20_000)
+it('breaks shields once, carries overflow across segments and never restores a shield by healing', () => {
+  const boss = { phase: 0, actions: 3, phases: [['first'], ['second'], ['last']] }
+  expect(crossBossSegments(boss, 300, 300, 90)).toBe(90)
+  expect(boss).toMatchObject({ phase: 0, actions: 3 })
+  expect(crossBossSegments(boss, 210, 300, 30)).toBe(17)
+  expect(boss).toMatchObject({ phase: 1, actions: 0 })
+  expect(crossBossSegments(boss, 300, 300, 110)).toBe(110)
+  expect(crossBossSegments(boss, 190, 300, 90)).toBe(90)
+  expect(boss.phase).toBe(2)
+  expect(crossBossSegments({ ...boss, phase: 0 }, 300, 300, 500)).toBe(214)
+})
 it('restricts custom openings to AI matches and restores the expanded AI loadout', async () => {
   const host = manager({ cleanupMs: 5000 })
   const base = small()
@@ -218,9 +230,22 @@ it('restricts custom openings to AI matches and restores the expanded AI loadout
     accuracy: 100,
   }))
   const spec = { ...base, environment: { ...base.environment, data: { ...base.environment.data, skills } } }
-  const opening = { health: [0.5], rage: 45, opponentRage: 55, tactical: true, extraSkills: [extra] }
+  const opening = {
+    health: [0.5],
+    rage: 45,
+    opponentRage: 55,
+    tactical: true,
+    extraSkills: [extra],
+    phases: [
+      ['jab', 'tap'],
+      ['climax2', 'rush'],
+    ],
+  }
   await expect(host.create({ ...spec, opening })).rejects.toThrow(/Invalid local battle opening/)
   const normal = { ...spec, aiPlayerIds: ['1'.repeat(21)] }
+  await expect(host.create({ ...normal, opening: { ...opening, phases: [['unknown'], ['jab']] } })).rejects.toThrow(
+    /Invalid boss pattern/,
+  )
   const match = { ...normal, opening }
   const battle = await host.create(match)
   const before = await battle.getState(undefined, true)
@@ -233,6 +258,16 @@ it('restricts custom openings to AI matches and restores the expanded AI loadout
   const restored = await host.create(match)
   await restored.restoreRuntimeSnapshot(snapshot)
   expect(await restored.getState(undefined, true)).toEqual(before)
+  const casts: string[] = []
+  restored.BattleEvent(message => {
+    if (message.type === BattleMessageType.SkillUse && message.data.user === before.players[1].activePet)
+      casts.push(message.data.baseSkill)
+  })
+  await restored.ready()
+  const { selections } = await restored.waitForPendingDecision()
+  await restored.submitAction(selections[0].find(action => action.type === 'use-skill')!)
+  await restored.waitForPendingDecision()
+  expect(casts).toEqual(['jab'])
   await restored.cleanup()
   const plain = await host.create(normal)
   const regular = await plain.getState(undefined, true)

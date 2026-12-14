@@ -92,8 +92,9 @@ export const useBattleStore = defineStore('battle', {
       playerId: string,
       source: 'local' | 'online',
       isActive: () => boolean = () => true,
+      keepScene = false,
     ) {
-      return this._openBattle(battleInterface, playerId, source, isActive)
+      return this._openBattle(battleInterface, playerId, source, isActive, undefined, keepScene)
     },
 
     async initBattleWithState(
@@ -111,6 +112,7 @@ export const useBattleStore = defineStore('battle', {
       source: 'local' | 'online',
       isActive: () => boolean,
       recovered?: BattleState,
+      keepScene = false,
     ) {
       const generation = ++this._initializationGeneration
       const current = () => generation === this._initializationGeneration && isActive()
@@ -120,8 +122,10 @@ export const useBattleStore = defineStore('battle', {
       this._messageSubject = markRaw(new Subject<BattleMessage>())
       this.battleSource = source
       this.battleInterface = markRaw(system)
-      this.playerId = player
-      this.battleState = null
+      if (!keepScene) {
+        this.playerId = player
+        this.battleState = null
+      }
       this.lastProcessedSequenceId = -1
       this.waitingForResponse = false
       this.availableActions = []
@@ -176,6 +180,7 @@ export const useBattleStore = defineStore('battle', {
         // Read the live view with the listener installed so its suffix cannot fall in that window.
         const state = recovered?.status === 'Ended' ? recovered : await system.getState(player as playerId, false)
         if (!current()) return
+        this.playerId = player
         this.installBattleSnapshot(
           recovered && (recovered.sequenceId ?? -1) > (state.sequenceId ?? -1) ? recovered : state,
         )

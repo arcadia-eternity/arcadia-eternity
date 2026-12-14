@@ -25,6 +25,7 @@ export interface SandboxBattleInput {
     tactical: boolean
     clearStageEffect?: string
     extraSkills?: readonly (readonly string[])[]
+    phases?: string[][]
   }
   readonly environment: SandboxEnvironment
   readonly players: readonly unknown[]
@@ -244,7 +245,7 @@ export class SandboxBattleRuntime {
           throw new Error('Invalid local battle opening')
         extraSkills?.forEach((skills, index) => {
           const pet = second.team[index]
-          if (!pet || skills.length > 5) throw new Error('Invalid opponent loadout')
+          if (!pet || skills.length > 12) throw new Error('Invalid opponent loadout')
           for (const id of skills) {
             const skill = content.skills.find(entry => entry.id === id)
             if (!skill || pet.baseSkills.includes(skill)) throw new Error('Invalid opponent skill')
@@ -253,7 +254,20 @@ export class SandboxBattleRuntime {
         })
         first.currentRage = rage
         second.currentRage = opponentRage
-        if (tactical) second.tactical = { clearStageEffect: input.opening.clearStageEffect }
+        if (tactical) {
+          second.tactical = { clearStageEffect: input.opening.clearStageEffect }
+          const phases = input.opening.phases
+          if (phases) {
+            const ids = new Set<string>(second.team[0].baseSkills.map(skill => skill.id))
+            if (
+              phases.length < 2 ||
+              phases.length > 5 ||
+              phases.some(pattern => !pattern.length || pattern.length > 20 || pattern.some(id => !ids.has(id)))
+            )
+              throw Error('Invalid boss pattern')
+            second.tactical.boss = { phases, phase: 0, actions: 0 }
+          }
+        }
       }
       this.battle = content.createBattle(first, second, input.options)
       input.opening?.health.forEach((fraction, index) => {

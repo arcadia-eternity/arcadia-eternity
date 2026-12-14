@@ -16,6 +16,7 @@ import {
   type playerId,
 } from '@arcadia-eternity/const'
 import type { Battle } from './battle'
+import type { BossTactics } from './boss'
 import { publicBattleMessage } from './messageVisibility'
 import { Pet } from './pet'
 import { PlayerAttributeSystem } from './attributeSystem'
@@ -264,7 +265,7 @@ export class Player {
   }
 }
 export class AIPlayer extends Player {
-  declare tactical?: { clearStageEffect?: string }
+  declare tactical?: { clearStageEffect?: string; boss?: BossTactics }
   private decisionPending = false
   private phaseChangeRegistered = false
   constructor(name: string, id: playerId, team: Pet[]) {
@@ -286,6 +287,9 @@ export class AIPlayer extends Player {
   }
 
   private handleBattleMessage(message: BattleMessage) {
+    if (message.type === BattleMessageType.SkillUse && this.tactical?.boss && message.data.user === this.team[0].id) {
+      this.tactical.boss.actions++
+    }
     if (
       message.type === BattleMessageType.TurnAction &&
       (this.battle?.currentPhase === BattlePhase.SelectionPhase || this.battle?.switchSkillOptions)
@@ -346,6 +350,16 @@ export class AIPlayer extends Player {
       const purge = this.tactical.clearStageEffect
       const boosted = purge && !target.getClearableStatStageMarks().next().done
       const chart = battle.elementMultipliers ?? ELEMENT_CHART
+      const boss = this.activePet === this.team[0] ? this.tactical.boss : undefined
+      if (boss) {
+        const pattern = boss.phases[boss.phase]
+        const planned = pattern[boss.actions % pattern.length]
+        const moves = combatActions.filter(action => action.type === 'use-skill')
+        if (moves.length) {
+          const scripted = moves.find(action => battle.getSkillByID(action.skill).baseId === planned)
+          if (scripted) return scripted
+        }
+      }
       const score = (action: PlayerSelection) => {
         const pet =
           action.type === 'switch-pet' || action.type === 'switch-skill'
@@ -353,6 +367,7 @@ export class AIPlayer extends Player {
             : this.activePet
         if ((action.type === 'use-skill' || action.type === 'switch-skill') && action.skill) {
           const skill = battle.getSkillByID(action.skill)
+          if (boss && pet === this.team[0] && !boss.phases[boss.phase].includes(skill.baseId)) return -100
           if (boosted && skill.effects.some(effect => effect.id === purge)) return 500
           if (skill.category === Category.Status) return battle.currentTurn <= 2 ? 65 : 8
           const physical =

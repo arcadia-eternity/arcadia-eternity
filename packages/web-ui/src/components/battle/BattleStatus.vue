@@ -20,6 +20,7 @@ const battleStore = useBattleStore()
 const props = defineProps<{
   player: PlayerMessage
   side: 'left' | 'right'
+  segments?: number
 }>()
 
 const activePet = computed(() => {
@@ -180,8 +181,27 @@ const petStatsInfo = computed(() => {
 
 <template>
   <div v-if="activePet" class="battle-status" :class="`battle-status--${side}`" :data-battle-status="side">
-    <div class="battle-status__panel">
-      <img :src="statusChrome" class="battle-status__chrome" alt="" />
+    <div
+      class="battle-status__panel"
+      :class="{ 'spt-boss': segments && side === 'right', 'spt-fighter': segments && side === 'left' }"
+    >
+      <img v-if="!segments" :src="statusChrome" class="battle-status__chrome" alt="" />
+      <template v-else>
+        <div class="spt-hp" :style="{ '--life': `${(100 * activePet.currentHp) / activePet.maxHp}%` }">
+          <i class="spt-shadow" /><i class="spt-health" />
+          <i
+            v-for="point in segments - 1"
+            :key="point"
+            class="spt-divider"
+            :style="{ left: `${(100 * point) / segments}%` }"
+          />
+          <b>{{ activePet.currentHp }} / {{ activePet.maxHp }}</b>
+        </div>
+        <div class="spt-rage">
+          <i :style="{ width: `${(100 * player.rage) / Math.max(1, player.maxRage)}%` }" />
+          <b>{{ player.rage }} / {{ player.maxRage }}</b>
+        </div>
+      </template>
       <Tooltip
         v-model:show="statsOpen"
         portal
@@ -239,6 +259,7 @@ const petStatsInfo = computed(() => {
       <ElementIcon :element="activePet.element" :size="17" class="battle-status__element" />
 
       <HealthRageBar
+        v-if="!segments"
         :key="activePet.id"
         :current="activePet.currentHp"
         :max="activePet.maxHp"
@@ -271,6 +292,154 @@ const petStatsInfo = computed(() => {
 </template>
 
 <style scoped>
+.battle-status .spt-fighter,
+.battle-status .spt-boss {
+  position: absolute;
+  scale: calc(5 / 3);
+  background-size: 100% 100%;
+  font: bold 11px/1 system-ui;
+  color: white;
+  text-shadow:
+    1px 1px 1px #000,
+    -1px -1px 1px #000;
+}
+.battle-status .spt-fighter {
+  width: 374px;
+  height: 101px;
+  top: 25px;
+  left: 0;
+  background-image: url('@/assets/battle/fighter-panel.png');
+}
+.battle-status .spt-boss {
+  width: 798px;
+  height: 128px;
+  right: 0;
+  top: 0;
+  transform-origin: top right;
+  background-image: url('@/assets/battle/spt-panel.png');
+}
+.spt-boss .battle-status__name {
+  top: 104px;
+  width: 90px;
+}
+.spt-boss .battle-status__portrait {
+  width: 85px;
+  height: 85px;
+}
+.battle-status .spt-boss :deep(.battle-status__portrait-anchor) {
+  top: 8px;
+  right: 7px;
+}
+.battle-status .spt-boss .battle-status__level {
+  right: 104px;
+  top: 53px;
+}
+.battle-status .spt-boss .battle-status__element {
+  right: 159px;
+  top: 51px;
+}
+.battle-status .spt-boss .battle-status__marks {
+  right: 104px;
+  top: 73px;
+}
+.spt-fighter .battle-status__portrait {
+  width: 60px;
+  height: 60px;
+}
+.battle-status .spt-fighter :deep(.battle-status__portrait-anchor) {
+  top: 6px;
+  left: 10px;
+}
+.spt-fighter .battle-status__name {
+  top: 78px;
+}
+.spt-fighter .battle-status__level {
+  top: 15px;
+  left: 80px;
+}
+.spt-fighter .battle-status__element {
+  top: 13px;
+  left: 139px;
+}
+.spt-fighter .battle-status__marks {
+  top: 74px;
+}
+.spt-hp,
+.spt-rage {
+  position: absolute;
+  display: grid;
+  place-items: center;
+  isolation: isolate;
+  font-variant-numeric: tabular-nums;
+}
+.spt-hp i,
+.spt-rage i {
+  position: absolute;
+  inset: 0;
+  background-size: 100% 100%;
+  z-index: -1;
+}
+.spt-hp i {
+  transition: clip-path 0.18s;
+  clip-path: inset(0 calc(100% - var(--life)) 0 0);
+}
+.spt-hp .spt-shadow {
+  transition: clip-path 0.5s 0.2s;
+}
+.spt-hp .spt-divider {
+  width: 3px;
+  background: #111c32;
+  border-inline: 0.5px solid #ffedb3;
+  clip-path: none;
+}
+.spt-fighter .spt-hp {
+  left: 109px;
+  top: 39px;
+  width: 248px;
+  height: 11px;
+}
+.spt-fighter .spt-rage {
+  left: 109px;
+  top: 55px;
+  width: 255px;
+  height: 10px;
+}
+.spt-fighter .spt-health {
+  background-image: url('@/assets/battle/fighter-health.png');
+}
+.spt-fighter .spt-shadow {
+  background-image: url('@/assets/battle/fighter-shadow.png');
+}
+.spt-fighter .spt-rage i {
+  background-image: url('@/assets/battle/fighter-rage.png');
+}
+.spt-boss .spt-hp {
+  left: 12px;
+  top: 9px;
+  width: 659px;
+  height: 18px;
+  font-size: 13px;
+}
+.spt-boss .spt-rage {
+  right: 125px;
+  top: 32px;
+  width: 255px;
+  height: 12px;
+}
+.spt-boss .spt-health,
+.spt-boss .spt-shadow {
+  clip-path: inset(0 0 0 calc(100% - var(--life)));
+}
+.spt-boss .spt-health {
+  background-image: url('@/assets/battle/spt-health.png');
+}
+.spt-boss .spt-shadow {
+  background-image: url('@/assets/battle/spt-shadow.png');
+}
+.spt-boss .spt-rage i {
+  left: auto;
+  background-image: url('@/assets/battle/spt-rage.png');
+}
 .battle-status {
   position: relative;
   grid-column: 1;

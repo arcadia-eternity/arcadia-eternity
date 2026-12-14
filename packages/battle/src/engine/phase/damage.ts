@@ -24,6 +24,8 @@ import type { BattleRandomSample } from '../rng'
 import { SkillInstance } from '../skill'
 import { notifyHeal, prepareHeal } from './heal'
 import { requireBattleInteger } from '../numericDomain'
+import { AIPlayer } from '../player'
+import { crossBossSegments } from '../boss'
 
 function damageAncestors(event: DamageContext): DamageContext[] {
   const ancestors: DamageContext[] = []
@@ -223,6 +225,11 @@ export class DamagePhase extends ContextPhase<DamageContext> {
     const hpBefore = event.target.currentHp
     const status =
       this.failure === 'disabled' ? 'cancelled' : this.failure ? 'failed' : this.heal ? 'replaced' : 'committed'
+    const owner = event.target.owner
+    const boss = owner instanceof AIPlayer && owner.team[0] === event.target ? owner.tactical?.boss : undefined
+    if (boss && status === 'committed' && proposal.remaining! > 0) {
+      proposal.remaining = crossBossSegments(boss, hpBefore, event.target.stat.maxHp, proposal.remaining!)
+    }
     const dealtDamage = status === 'committed' ? proposal.remaining! : 0
     const hpLoss = Math.min(hpBefore, dealtDamage)
     if (hpLoss > this.hpLossBudget) throw new RangeError('Total skill HP loss must be a safe integer')

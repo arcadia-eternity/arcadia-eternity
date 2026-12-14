@@ -99,7 +99,8 @@ import { useRoute, useRouter } from 'vue-router'
 
 // Props 定义
 interface Props {
-  expedition?: { background: string; music: string }
+  expedition?: { background: string; music: string; step: number; lead: string; phases?: string[][] }
+  upcoming?: { species: string; skills: string[]; background: string; music: string }
   replayMode?: boolean
   localReportId?: string
   enableDeveloperMode?: boolean
@@ -232,7 +233,11 @@ const {
   isSupported: fullscreenSupported,
   enter: vueUseEnterFullscreen,
   exit: vueUseExitFullscreen,
-} = useFullscreen(battleContainerRef)
+} = useFullscreen(
+  computed(() =>
+    props.expedition ? battleContainerRef.value?.closest<HTMLElement>('.exp-root') : battleContainerRef.value,
+  ),
+)
 
 // 自定义进入全屏函数，包含屏幕方向锁定
 const enterFullscreenWithOrientation = async () => {
@@ -286,7 +291,7 @@ const portraitCommands = computed(() => props.expedition && isPortrait.value && 
 // VueUse的useFullscreen会自动处理全屏状态变化，无需手动监听
 
 // 初始化音乐但不自动播放
-const { startMusic, stopMusic } = useMusic(false, props.expedition?.music)
+const { startMusic, stopMusic } = useMusic(false, () => props.expedition?.music)
 
 provide(logMessagesKey, store.log)
 const preferredMotion = usePreferredReducedMotion()
@@ -475,6 +480,52 @@ const leftPetSpriteAsset = computed<SpriteAsset>(previous =>
 const rightPetSpriteAsset = computed<SpriteAsset>(previous =>
   spriteTransition.value?.side === 'right' && previous ? previous : resolveSpeciesSpriteAsset(rightActiveSpecies.value),
 )
+const incomingSprite = computed(() =>
+  props.upcoming ? resolveSpeciesSpriteAsset(gameDataStore.getSpecies(props.upcoming.species)) : undefined,
+)
+const bossPhases = computed(() =>
+  props.expedition && props.expedition.lead === opponentPlayer.value?.activePet ? props.expedition.phases : undefined,
+)
+const bossCue = computed(() => {
+  const boss = props.expedition
+  const patterns = bossPhases.value
+  if (!boss || !patterns) return ''
+  let phase = 0
+  let actions = 0
+  for (const message of store.log) {
+    if (message.type === BattleMessageType.Damage && message.data.target === boss.lead) {
+      const { maxHp, currentHp } = message.data
+      while (
+        phase < patterns.length - 1 &&
+        currentHp <= Math.ceil((maxHp * (patterns.length - 1 - phase)) / patterns.length)
+      ) {
+        phase++
+        actions = 0
+      }
+    }
+    if (message.type === BattleMessageType.SkillUse && message.data.user === boss.lead) actions++
+  }
+  const pattern = patterns[phase]
+  const id = pattern[actions % pattern.length]
+  const title =
+    boss.step === 49
+      ? ['审判', '审判', '王魄共鸣', '王魄共鸣', '精灵王之怒'][phase]
+      : `阶段 ${phase + 1}/${patterns.length}`
+  const skill = gameDataStore.getSkill(id)
+  const intent = i18next.t(`${id}.name`, { ns: 'skill', nsSeparator: false })
+  return `${title} · ${skill.rage > (opponentPlayer.value?.rage ?? 0) ? '蓄怒' : '预备'} ${intent}`
+})
+const nextMedia = createMediaPreloader('远征下一战')
+watchEffect(() => {
+  const next = props.upcoming
+  if (!next) return nextMedia.stop()
+  nextMedia.update(activeMediaCatalog(), [next], {
+    battleRenderer: gameSettingStore.battleRenderer,
+    background: next.background,
+    battleMusic: next.music,
+  })
+})
+onUnmounted(() => nextMedia.stop())
 
 // 侧栏精灵列表
 const leftPlayerPets = computed(() => currentPlayer.value?.team || [])
@@ -1154,14 +1205,14 @@ const initializeBattleResources = async () => {
 // The battle stays frozen behind the loading screen: the ready handshake, music and
 // the entry animation start only after the loader has finished its exit.
 let startupRunning = false
-async function enterBattle() {
+async function enterBattle(continuing = false) {
   if (startupRunning || battleEntered.value) return
   startupRunning = true
   startupError.value = null
   try {
     if (!messageSubscription) {
       await setupMessageSubscription()
-      setupDisconnectHandlers()
+      if (!continuing) setupDisconnectHandlers()
     }
     // The other client may still be preparing its starting sprites.
     const handshakeTimeoutMs = 15 * 60_000
@@ -1196,7 +1247,17 @@ async function enterBattle() {
     initialEntranceRunning = true
     petsShown.value = true
     try {
-      await initialPetEntryAnimation()
+      if (continuing) {
+        restorePetContainers()
+        const right = rightPetRef.value
+        if (right?.$el) {
+          right.activateLoadedSwf()
+          await right.setState(ActionState.IDLE)
+          playPetSound(rightActiveSpecies.value?.id, rightSkin.value?.cry)
+          gsapSet(right.$el, { x: 250, opacity: 0 })
+          await animatePetTransition(right, 0, 1, 0.32, 'power2.out')
+        }
+      } else await initialPetEntryAnimation()
     } finally {
       initialEntranceRunning = false
     }
@@ -2141,6 +2202,13 @@ onMounted(async () => {
 
   // Lazily create AnimationController after DOM is ready
   animationController = new AnimationController(store as never)
+  if (props.expedition) {
+    animationController.start()
+    isFullyLoaded.value = true
+    loadingFinished.value = true
+    void prepareFeedbackArtwork().catch(() => {})
+    return
+  }
 
   // VueUse的useFullscreen会自动处理全屏状态监听，无需手动添加事件监听器
 
@@ -2197,6 +2265,23 @@ watch(battlePresentationReady, presented => {
   startMusic()
   if (!props.replayMode) void enterBattle()
 })
+
+watch(
+  () => props.expedition?.step,
+  async (step, previous) => {
+    if (step === undefined || previous === undefined || battleDisposed) return
+    battleEntered.value = false
+    playerReadySent = false
+    draftPet.value = undefined
+    panelState.value = PanelState.SKILLS
+    globalSkillOriginalState.value.clear()
+    messageSubscription?.unsubscribe()
+    messageSubscription = null
+    detachBattlePage?.()
+    await nextTick()
+    if (!battleDisposed) await enterBattle(true)
+  },
+)
 
 // 设置消息订阅
 const setupMessageSubscription = async () => {
@@ -2465,6 +2550,11 @@ watch(
       const leftPet = petSprites.value.left
       const rightPet = petSprites.value.right
       const isVictor = store.victor === currentPlayer.value?.id
+      if (props.expedition && isVictor) {
+        void rightPet?.setState(ActionState.DEAD)
+        void leftPet?.setState(ActionState.IDLE)
+        return
+      }
 
       if (victor === null) {
         if (leftPet && leftPet.availableState.includes(ActionState.DEAD)) leftPet.setState(ActionState.DEAD)
@@ -2526,7 +2616,12 @@ watch(
 </script>
 
 <template>
-  <div ref="battleContainerRef" class="battle-viewport" :class="{ 'exp-portrait': portraitCommands }">
+  <div
+    ref="battleContainerRef"
+    class="battle-viewport"
+    :class="{ 'exp-portrait': portraitCommands, 'exp-rest': props.expedition && store.isBattleEnd }"
+  >
+    <div v-if="bossCue && !store.isBattleEnd" class="exp-cue" role="status">{{ bossCue }}</div>
     <section v-if="portraitCommands && battlePresentationReady" class="exp-commands" aria-label="远征指令">
       <div class="exp-vitals">
         <template v-for="side in [currentPlayer, opponentPlayer]" :key="side?.id">
@@ -2600,7 +2695,7 @@ watch(
         :style="{ transform: `translate(-50%, -50%) scale(${battleViewScale})` }"
       >
         <BattleLoading
-          v-if="!battlePresentationReady"
+          v-if="!props.expedition && !battlePresentationReady"
           :left="currentPlayer"
           :right="opponentPlayer"
           :tasks="loadingTasks"
@@ -2671,8 +2766,17 @@ watch(
                   : 'none',
             }"
           ></div>
-          <div class="battle-hud" :style="{ opacity: isFullyLoaded ? 1 : 0 }">
-            <BattleStatus v-if="currentPlayer" :player="currentPlayer" side="left" />
+          <div
+            class="battle-hud"
+            :class="{ 'battle-hud--spt': bossPhases }"
+            :style="{ opacity: isFullyLoaded ? 1 : 0 }"
+          >
+            <BattleStatus
+              v-if="currentPlayer"
+              :player="currentPlayer"
+              :segments="bossPhases ? 1 : undefined"
+              side="left"
+            />
             <div class="battle-hud__center">
               <BattleFrame />
               <div class="relative">
@@ -2688,7 +2792,7 @@ watch(
                 </div>
               </div>
             </div>
-            <BattleStatus v-if="opponentPlayer" :player="opponentPlayer" side="right" />
+            <BattleStatus v-if="opponentPlayer" :player="opponentPlayer" :segments="bossPhases?.length" side="right" />
           </div>
           <div v-if="selfDisconnected" class="battle-notice battle-notice--error" role="status">
             {{ reconnecting ? '连接中断，正在重连…' : '连接已断开，请检查网络连接' }}
@@ -2733,7 +2837,7 @@ watch(
           </div>
           <div v-if="startupError" class="battle-degraded battle-degraded--error" role="alert">
             {{ startupError }}
-            <button type="button" class="battle-control" @click="enterBattle">重试</button>
+            <button type="button" class="battle-control" @click="enterBattle()">重试</button>
           </div>
           <div
             ref="battleViewRef"
@@ -2806,7 +2910,7 @@ watch(
                   :skin="rightSkin"
                   :presentation="rightPetSpriteAsset"
                   :next-presentation="
-                    spriteTransition?.side === 'right' ? spriteTransition.nextPresentation : undefined
+                    spriteTransition?.side === 'right' ? spriteTransition.nextPresentation : incomingSprite
                   "
                   :reverse="true"
                   class="absolute right-0 top-1/2 -translate-y-1/2 pointer-events-none"

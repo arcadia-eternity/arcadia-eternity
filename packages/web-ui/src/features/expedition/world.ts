@@ -104,7 +104,9 @@ export const regions = {
 
 export type Region = keyof typeof regions
 export const origins: Region[] = ['grass', 'water', 'fire']
-export const length = 15
+export const length = 50
+export const crossroads = [9, 19, 29, 39]
+export const raidWindows = [1, 6, 11, 16, 21, 26, 31, 36, 41]
 export const trials = [
   { soul: 739, site: '神风祭台', land: 'wind', allies: [248, 268, 240] },
   { soul: 740, site: '虫林小径', land: 'grass', allies: [201, 203, 414] },
@@ -113,7 +115,7 @@ export const trials = [
 export const souls = trials.map(trial => trial.soul)
 export const starters = [3, 6, 9, 62, 93, 98]
 export const finale = [1000, 234, 90, 496]
-export const spirits = Object.values(regions).map(region => region.beast)
+export const spirits: number[] = Object.values(regions).map(region => region.beast)
 
 export interface Journey {
   seed: string
@@ -123,6 +125,7 @@ export interface Journey {
   raids: number
   soul: number
   diversion?: number
+  pursuit: number
 }
 
 export function draw(run: Journey, key: string) {
@@ -139,16 +142,50 @@ export function routes(run: Journey, compass: boolean) {
   return choices
 }
 
+export const spt = Object.values(regions).flatMap(region => region.spt.map(pair => Number(pair[1])))
+export const guardians = [215, 219, 221, 225]
+export const legendary = [...spirits, ...souls, 90, 234, 496]
+export function cost(num: number) {
+  if (num === 1000) return 10
+  if (legendary.includes(num)) return spirits.includes(num) ? 7 : 8
+  if (guardians.includes(num) || [349, 252].includes(num)) return 5
+  if (spt.includes(num)) return 4
+  return starters.includes(num) ? 3 : 2
+}
+
+export function hunt(run: Journey) {
+  const chapter = Math.floor(run.step / 10)
+  const start = chapter * 10
+  const chance = draw({ ...run, step: start }, 'footprints')
+  const natural = chance.nextInt(0, 999) < 70
+  const clue = !natural && chance.nextInt(0, 99) < 18
+  const num = chapter === 4 ? run.soul : regions[run.path.at(-1)!].beast
+  const task = (
+    {
+      301: '有队员在战中回复体力',
+      302: '出战队员以半血以下存活',
+      303: '单场消耗至少 35 怒气',
+      304: '出战队员满血获胜',
+      305: '打出暴击或克制伤害',
+      306: '使用属性技能获胜',
+      307: '三回合内取胜',
+      739: '三回合内取胜',
+      740: '至少两位队员登场',
+      741: '使用属性技能获胜',
+    } as Record<number, string>
+  )[num]
+  const step = start + (chapter === 4 ? 4 : 8)
+  return { num, step, task, natural, clue, goal: chapter === 4 ? 1 : 2 }
+}
+
 export function encounter(run: Journey) {
   const { step } = run
   const region = regions[run.path[run.path.length - 1]]
   const rng = draw(run, 'encounter')
-  const wild = draw({ ...run, step: step - (step % 3) }, 'encounter').shuffle<readonly [string, number]>([
-    ...region.wild,
-  ])
-  if (step % 3 === 1) wild.push(...wild.splice(0, Math.min(1 + Math.floor(step / 5), wild.length - 1)))
+  const chapter = Math.floor(step / 10)
+  const wild = draw({ ...run, step: chapter * 10 }, 'wild').shuffle<readonly [string, number]>([...region.wild])
+  wild.push(...wild.splice(0, (step % 10) % wild.length))
   const [site, boss] = region.spt[rng.nextInt(0, region.spt.length - 1)]
-  const chapter = Math.floor(step / 3)
   const guards = wild.map(pair => pair[1]).filter(num => num !== boss)
   const scene = (
     title: string,
@@ -157,57 +194,76 @@ export function encounter(run: Journey) {
     bg: string,
     music: number,
     rage: number,
-    elite = false,
-  ) => ({ title, location, enemies, background: `bg:${bg}`, music: `bgm:BGM_${music}`, rage, elite })
-  if (step === 14)
+    segments = 1,
+  ) => ({
+    title,
+    location,
+    enemies,
+    background: `bg:${bg}`,
+    music: `bgm:BGM_${music}`,
+    rage,
+    elite: segments > 1,
+    segments,
+  })
+  if (step === 49) return scene('精灵王的试炼', '能源之潮', [1000], 'universe', 1005, 55, 5)
+  if (step === 48) return scene('能源之树守护者', '微光湖畔', guardians, 'grass', 1004, 40, 2)
+  if (step === 47) return scene('冥王降临', '能源之潮', [496], 'universe', 1005, 45, 3)
+  if (step === 46)
     return scene(
-      '精灵王的试炼',
-      '能源之潮',
-      finale.filter(num => num !== run.diversion),
-      'universe',
-      1005,
-      55,
-      true,
-    )
-  if (step === 13) return scene('能源之树守护者', '微光湖畔', [215, 219, 221, 225], 'grass', 1004, 40, true)
-  if (step === 12) {
-    const trial = trials.find(entry => entry.soul === run.soul)!
-    return scene(
-      '魂兽试炼',
-      trial.site,
-      [trial.soul, ...rng.shuffle([...trial.allies]).slice(0, 2)],
-      trial.land,
+      '王之护卫',
+      '微光湖畔',
+      [90, 234].filter(num => num !== run.diversion),
+      'grass',
       1004,
       35,
-      true,
+      2,
     )
-  }
-  if (step % 3 === 2)
-    return scene(
-      'SPT · 灵兽试炼',
-      site,
-      [boss, ...guards.slice(0, Math.max(0, chapter - 1)), region.beast],
-      region.land,
-      1004,
-      20 + chapter * 5,
-      true,
-    )
-  if (step % 3 === 1 && run.raid)
+  const trace = hunt(run)
+  const rare = step === trace.step && (trace.natural || (trace.clue && run.pursuit >= trace.goal))
+  if (run.raid && raidWindows.includes(step))
     return scene(
       '萨伦帝国突袭',
       wild[0][0],
-      [148, 150, ...guards.slice(0, Math.min(2, chapter))],
+      [148, 150, ...guards.slice(0, Math.min(1, chapter))],
       'ingvar',
       1003,
-      30,
-      true,
+      20 + chapter * 4,
+      2,
     )
+  if (step >= 40) {
+    const trial = trials.find(entry => entry.soul === run.soul)!
+    if (rare) return scene('魂兽试炼', trial.site, [trial.soul], trial.land, 1004, 40, 3)
+    const order = [...trial.allies]
+    order.push(...order.splice(0, step % order.length))
+    return scene(
+      step === 45 ? '南半球试炼' : '野外遭遇',
+      trial.site,
+      order.slice(0, step === 45 ? 3 : 1 + (step % 2)),
+      trial.land,
+      step === 45 ? 1004 : 1002,
+      25,
+      step === 45 ? 2 : 1,
+    )
+  }
+  if (rare) return scene('灵兽试炼', site, [region.beast], region.land, 1004, 30, 3)
+  if (crossroads.includes(step))
+    return scene(
+      'SPT 挑战',
+      site,
+      [boss, ...guards.slice(0, Math.max(0, chapter - 1))],
+      region.land,
+      1004,
+      20 + chapter * 5,
+      2,
+    )
+  const elite = step % 10 === 4
   return scene(
-    '野外遭遇',
+    elite ? '精英遭遇' : '野外遭遇',
     wild[0][0],
-    wild.slice(0, 1 + Math.floor((step + 1) / 5)).map(pair => pair[1]),
+    wild.slice(0, elite ? 1 : 1 + Number(step >= 12 && step % 2 !== 0) + Number(step === 37)).map(pair => pair[1]),
     region.land,
-    1002,
+    elite ? 1003 : 1002,
     20,
+    elite ? 2 : 1,
   )
 }

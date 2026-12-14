@@ -1,6 +1,6 @@
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, shallowRef, watch } from 'vue'
 import i18next from 'i18next'
-import { resolveEnvironmentBattleOptions } from '@arcadia-eternity/const'
+import { resolveEnvironmentBattleOptions, type PetMessage } from '@arcadia-eternity/const'
 import { createSandboxWebBattleSession, type WebBattleHost } from '@/services/nativeBattleFactory'
 import { getBattleWorkers } from '@/services/sandboxBattleWorkers'
 import { readLocalData, writeLocalData } from '@/services/localStorage'
@@ -10,7 +10,8 @@ import { useGameDataStore } from '@/stores/gameData'
 import { useMatchmakingStore } from '@/stores/matchmaking'
 import { acquireExpedition } from './environment'
 import { battleParty, roster, type Roster } from './roster'
-import { journalSchema, newJournal, settle, type Journal } from './run'
+import { newJournal, readJournal, settle, type Journal } from './run'
+import { battleFacts, closeLesson } from './growth'
 import { encounter, finale, regions, trials, starters } from './world'
 
 export function useExpedition() {
@@ -22,6 +23,8 @@ export function useExpedition() {
   const run = computed(() => journal.value.run)
   const catalog = shallowRef<Roster>()
   const active = ref(false)
+  const resting = ref(false)
+  const stage = shallowRef<ReturnType<typeof encounter> & { step: number; phases?: string[][]; lead: string }>()
   const busy = ref(true)
   const error = ref('')
   const saveError = ref(false)
@@ -29,6 +32,7 @@ export function useExpedition() {
   let content: Awaited<ReturnType<typeof acquireExpedition>> | undefined
   let releaseDisplay: (() => void) | undefined
   let system: WebBattleHost | undefined
+  let startingTeam: readonly PetMessage[] = []
   let standby: ReturnType<typeof prepare> | undefined
   async function prepare() {
     const { signal } = controller
@@ -46,7 +50,7 @@ export function useExpedition() {
     if (
       !standby &&
       !controller.signal.aborted &&
-      !system &&
+      (!system || resting.value) &&
       (!run.value || ['ready', 'route', 'reward'].includes(run.value.phase))
     )
       standby = prepare()
@@ -105,12 +109,15 @@ export function useExpedition() {
         if (!current.loadout(num, true).length) throw Error(`远征精灵 ${num} 无可用技能`)
       }
       revision.value = content.gameplayRevision
-      key = `expedition.v1.${player.id}`
+      key = `expedition.v2.${player.id}`
       previous = readLocalData(key)
-      if (previous) {
-        const saved = journalSchema.safeParse(JSON.parse(previous))
-        if (!saved.success) throw Error('远征存档无法读取，已保留原存档')
-        journal.value = saved.data
+      const raw = previous ?? readLocalData(`expedition.v1.${player.id}`)
+      if (raw) {
+        try {
+          journal.value = readJournal(raw)
+        } catch {
+          throw Error('远征存档无法读取，已保留原存档')
+        }
       }
       catalog.value = current
       warmUp()
@@ -124,6 +131,8 @@ export function useExpedition() {
     const departing = system
     system = undefined
     active.value = false
+    resting.value = false
+    stage.value = undefined
     busy.value = true
     await nextTick()
     try {
@@ -136,8 +145,16 @@ export function useExpedition() {
   }
   async function launch() {
     const current = run.value
-    if (!current || current.phase !== 'ready' || !content || !catalog.value || busy.value || active.value) return
-    if (battle.battleInterface || matchmaking.blocksOtherBattles) {
+    if (
+      !current ||
+      current.phase !== 'ready' ||
+      !content ||
+      !catalog.value ||
+      busy.value ||
+      (active.value && !resting.value)
+    )
+      return
+    if ((battle.battleInterface && battle.battleInterface !== system) || matchmaking.blocksOtherBattles) {
       error.value = '请先结束其他对战或取消匹配'
       return
     }
@@ -177,8 +194,14 @@ export function useExpedition() {
       const isCurrent = () => !signal.aborted && system === prepared.system
       const state = await system.getState(undefined, true)
       if (!isCurrent()) return
-      await battle.initBattle(system, state.players[0].id, 'local', isCurrent)
-      if (isCurrent()) active.value = true
+      await battle.initBattle(system, state.players[0].id, 'local', isCurrent, resting.value)
+      if (isCurrent()) {
+        startingTeam = state.players[0].team ?? []
+        closeLesson(current)
+        stage.value = { ...fight, step: current.step, phases: party.opening.phases, lead: state.players[1].team![0].id }
+        resting.value = false
+        active.value = true
+      }
     } catch (cause) {
       error.value = describe(cause)
       await pause()
@@ -202,14 +225,23 @@ export function useExpedition() {
           battle.victor === first.id,
           state.currentTurn,
           (first.team ?? []).map(pet => pet.currentHp / pet.maxHp),
+          battleFacts(first.team ?? [], battle.log, startingTeam),
         )
         save()
-        await new Promise(resolve => setTimeout(resolve, 650))
+        await new Promise(resolve => setTimeout(resolve, 370))
+        if (system !== host) return
+        if (run.value?.phase === 'reward') {
+          await host.cleanup()
+          if (system !== host) return
+          resting.value = true
+          busy.value = false
+          warmUp()
+          return
+        }
       } catch (cause) {
         error.value = describe(cause)
-      } finally {
-        if (system === host) await pause()
       }
+      if (system === host) await pause()
     },
   )
   onBeforeUnmount(() => {
@@ -220,5 +252,5 @@ export function useExpedition() {
     releaseDisplay?.()
     void content?.release()
   })
-  return { journal, run, catalog, name, launch, pause, active, busy, error, saveError, revision }
+  return { journal, run, catalog, name, launch, pause, active, resting, stage, busy, error, saveError, revision }
 }
