@@ -9,6 +9,7 @@ export const generatedCompoundActionDependencies = Object.freeze([
   'mark_anyinglingyu',
   'mark_anzhilingyu',
   'mark_baiya',
+  'mark_bingdong',
   'mark_bingshuanglingyu',
   'mark_bingzhilingyu',
   'mark_chongqunlingyu',

@@ -782,7 +782,7 @@
       spd: 252
       spe: 0
     skills:
-      - skill_tisu
+      - skill_yitelingyu
       - skill_jinghuazhiguang
       - skill_guanghuiluanwu
       - skill_guangzhilingyu
@@ -830,7 +830,7 @@
       spd: 4
       spe: 0
     skills:
-      - skill_tisu
+      - skill_yitelingyu
       - skill_jinghuazhiguang
       - skill_guanghuiluanwu
       - skill_guangzhilingyu
@@ -6603,6 +6603,30 @@
       - skill_huancaiguangyun
     ability: mark_ability_aisa
     emblem: mark_emblem_aisa
+    inheritedSkill: null
+- id: preset_maoguai_atk_hp_jushouqianghua_turanjingxia_hengchongmanzhuang_xunfengzhang
+  format: arcadia.pet-preset
+  version: 1
+  name: 巨兽强化 · 惊吓追击
+  species: pet_maoguai
+  role: maoguai_atk_hp_jushouqianghua_turanjingxia_hengchongmanzhuang_xunfengzhang
+  fields:
+    nature: Adamant
+    evs:
+      hp: 252
+      atk: 252
+      def: 0
+      spa: 0
+      spd: 4
+      spe: 0
+    skills:
+      - skill_jushouqianghua
+      - skill_turanjingxia
+      - skill_hengchongmanzhuang
+      - skill_xunfengzhang
+      - skill_kongbudakaxiu
+    ability: mark_ability_changmao
+    emblem: mark_emblem_huoban
     inheritedSkill: null
 - id: preset_dayanzai_spa_spe_tanliqianghua_fangsongjingti_kuaiji_xuguangyan
   format: arcadia.pet-preset

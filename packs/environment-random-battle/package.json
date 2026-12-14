@@ -77,6 +77,324 @@
         "minSize": 6,
         "maxSize": 6,
         "uniqueSpecies": true,
+        "randomDraft": {
+          "minDistinctElements": 5,
+          "supportAttemptChance": 0.35,
+          "retain": [
+            "preset_dianyite_atk_spe_jidiantushan_diancizhixing_shanyue_bairen",
+            "preset_dianyite_atk_spe_jidiantushan_diancizhixing_shanyue_yitelingyu"
+          ],
+          "conditions": [
+            {
+              "mark": "mark_global_qingtian",
+              "reliable": [
+                "skill_fangqing"
+              ],
+              "benefitsFrom": [
+                "skill_lvhui",
+                "mark_ability_yangguang",
+                "skill_yuansushengfang",
+                "skill_feiyezangbao",
+                "mark_ability_shengfang",
+                "mark_emblem_feiye"
+              ]
+            },
+            {
+              "mark": "mark_global_yutian",
+              "reliable": [
+                "skill_huanyu",
+                "skill_qiuyu"
+              ],
+              "benefitsFrom": [
+                {
+                  "allOf": [
+                    "mark_ability_chaoshi",
+                    "skill_shuiwenpingzhang"
+                  ]
+                },
+                "mark_ability_yushui",
+                "mark_ability_buji",
+                "skill_pingxizhiquan",
+                "skill_zhiyuzhiquan_yutianbimingzhong",
+                "skill_julang"
+              ]
+            },
+            {
+              "mark": "mark_global_yanre",
+              "reliable": [
+                "skill_yangyan",
+                "skill_zhuorifengbao"
+              ],
+              "benefitsFrom": [
+                "mark_ability_yangyan",
+                "mark_ability_kaise",
+                "skill_zhuorehuoyan"
+              ]
+            },
+            {
+              "mark": "mark_global_chongqun",
+              "reliable": [
+                "skill_chongqundajun"
+              ],
+              "benefitsFrom": [
+                "skill_chongqunqianfu",
+                "skill_chongqunexi",
+                "mark_emblem_chongqun"
+              ]
+            },
+            {
+              "mark": "mark_global_yemu",
+              "optional": [
+                "mark_ability_yeji"
+              ],
+              "benefitsFrom": [
+                {
+                  "attacks": [
+                    "Shadow",
+                    "Trait"
+                  ]
+                },
+                "skill_bianpaozhalei",
+                "skill_anzhishui",
+                "skill_zhiheiyi"
+              ]
+            },
+            {
+              "mark": "mark_global_guzhanchang",
+              "optional": [
+                "skill_juezhanzhidi"
+              ],
+              "benefitsFrom": [
+                {
+                  "attacks": [
+                    "Fighting",
+                    "Dragon",
+                    "Ancient"
+                  ]
+                }
+              ]
+            },
+            {
+              "mark": "mark_global_baofengxue",
+              "optional": [
+                "skill_baofengxue"
+              ],
+              "benefitsFrom": [
+                {
+                  "element": "Ice",
+                  "attacks": [
+                    "Ice"
+                  ]
+                }
+              ]
+            },
+            {
+              "mark": "mark_yitelingyu",
+              "relay": [
+                "skill_yitelingyu"
+              ],
+              "benefitsFrom": [
+                "skill_fengzhilingyu",
+                "skill_bingzhilingyu",
+                "skill_anyinglingyu",
+                "skill_guangzhilingyu",
+                "skill_shazhilingyu",
+                "skill_zhanzhilingyu",
+                "skill_shenzhilingyu",
+                "skill_tezhilingyu",
+                "skill_yiteguanghuan",
+                "skill_zhandoujieji",
+                "skill_shachenjiejie"
+              ]
+            },
+            {
+              "mark": "mark_zhongdu",
+              "reliable": [
+                "skill_ducao",
+                "skill_judufengzhen",
+                "skill_shaduzhihong",
+                "skill_yadu"
+              ],
+              "optional": [
+                "skill_duzhijieji",
+                {
+                  "allOf": [
+                    "skill_qianghuaduye",
+                    "skill_binglengduya"
+                  ]
+                },
+                {
+                  "allOf": [
+                    "skill_xingyaodue",
+                    "skill_xingban"
+                  ]
+                }
+              ],
+              "benefitsFrom": [
+                "skill_huanmie",
+                "skill_juduzhanji",
+                "skill_dusubaolie",
+                "skill_jihanyaxi",
+                "mark_ability_fengyong",
+                "skill_fengwenzhike",
+                "skill_qingfengduomingci"
+              ]
+            },
+            {
+              "mark": "mark_shaoshang",
+              "optional": [
+                {
+                  "allOf": [
+                    "skill_zhuorehuoyan",
+                    "skill_yangyan"
+                  ]
+                },
+                {
+                  "allOf": [
+                    "skill_yanzhuo",
+                    "mark_emblem_huoyao"
+                  ]
+                },
+                {
+                  "allOf": [
+                    "skill_zhuoretanhuo",
+                    "skill_qingtanghuoguo",
+                    "skill_lajiaojiang"
+                  ]
+                }
+              ],
+              "benefitsFrom": [
+                "skill_lajiaojiang",
+                "mark_ability_ranshao",
+                "mark_emblem_kaise",
+                "skill_ronghuozhizhong",
+                "mark_emblem_rongshi"
+              ]
+            },
+            {
+              "mark": "mark_ranshao",
+              "reliable": [
+                "skill_huoyanzhizhu"
+              ],
+              "optional": [
+                "mark_emblem_huoyao",
+                {
+                  "allOf": [
+                    "mark_emblem_dianran",
+                    "skill_zhuorifengbao"
+                  ]
+                }
+              ],
+              "benefitsFrom": [
+                "skill_zhiminglieyan",
+                "skill_lieyanfengbao",
+                "skill_yanzhuo",
+                "skill_huohuasishe",
+                "skill_yanhuolianzhu"
+              ]
+            },
+            {
+              "mark": "mark_liuxie",
+              "reliable": [
+                "skill_ciyuanren",
+                "skill_yinfuzhua",
+                "skill_baiyuchengjie"
+              ],
+              "optional": [
+                "skill_lirenshabao",
+                "skill_jinzhenluanwu",
+                "skill_qianchuangbaikong",
+                "skill_siliezhifeng",
+                "skill_dongqisilie",
+                "skill_kaowensilie",
+                {
+                  "allOf": [
+                    "skill_bianpaozhalei",
+                    "mark_ability_yeji"
+                  ]
+                },
+                {
+                  "allOf": [
+                    "mark_ability_heidong",
+                    "skill_ciyuanpingzhang"
+                  ]
+                }
+              ],
+              "benefitsFrom": [
+                "skill_xueyetunshi",
+                "mark_emblem_ciyuan"
+              ]
+            },
+            {
+              "mark": "mark_qiangliliuxie",
+              "reliable": [
+                "skill_silie",
+                "skill_lielongzhua",
+                "skill_sanweiqielie"
+              ],
+              "optional": [
+                {
+                  "allOf": [
+                    "mark_emblem_zhuipo",
+                    "skill_jingzhunsiyao"
+                  ]
+                }
+              ],
+              "benefitsFrom": [
+                "mark_emblem_ciyuan",
+                "golden-zodiac-community:mark_ability_cisha"
+              ]
+            },
+            {
+              "mark": "mark_shuimian",
+              "optional": [
+                "skill_wanxianhuanshu"
+              ],
+              "benefitsFrom": [
+                "skill_emengqinxi",
+                "mark_emblem_menghui"
+              ]
+            },
+            {
+              "mark": "mark_fangsongjingti",
+              "reliable": [
+                "skill_fangsongjingti"
+              ],
+              "benefitsFrom": [
+                "skill_hengchongmanzhuang",
+                "skill_kongbudakaxiu"
+              ]
+            },
+            {
+              "mark": "mark_jingxiaguodu",
+              "reliable": [
+                "skill_turanjingxia"
+              ],
+              "benefitsFrom": [
+                "skill_yiguangchaonengbo",
+                "skill_hengchongmanzhuang"
+              ]
+            },
+            {
+              "mark": "mark_emblem_huoban",
+              "optional": [
+                "mark_emblem_huoban"
+              ],
+              "benefitsFrom": [
+                "pet_dayanzai"
+              ]
+            },
+            {
+              "mark": "mark_emblem_pengyou",
+              "optional": [
+                "mark_emblem_pengyou"
+              ],
+              "benefitsFrom": [
+                "pet_maoguai"
+              ]
+            }
+          ]
+        },
         "randomPool": [
           {
             "species": "pet_xiuluosi",
@@ -1309,6 +1627,7 @@
           {
             "species": "pet_leiaopade",
             "name": "雷奥帕德",
+            "leadOnly": true,
             "level": 100,
             "presets": [
               {
@@ -1906,6 +2225,16 @@
               },
               {
                 "preset": "preset_nanguaguai_hp_atk_yanhuizhongjie_guiyinanguadeng_wanshengweilingqu_wanshengjinghunye"
+              }
+            ]
+          },
+          {
+            "species": "pet_maoguai",
+            "name": "毛怪",
+            "level": 100,
+            "presets": [
+              {
+                "preset": "preset_maoguai_atk_hp_jushouqianghua_turanjingxia_hengchongmanzhuang_xunfengzhang"
               }
             ]
           },
@@ -2592,7 +2921,9 @@
     },
     "requires": {
       "capabilities": [
-        "team.random-pool.v1"
+        "team.random-pool.v1",
+        "team.random-lead.v1",
+        "team.random-draft.v1"
       ]
     }
   }
