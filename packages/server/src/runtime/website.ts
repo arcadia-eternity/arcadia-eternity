@@ -110,6 +110,7 @@ export function mountPairedWebsite(app: Express, directory: string, autoConnect 
     '/creation',
     '/workshop',
     '/environments',
+    '/packages',
     '/creation/preview',
     '/settings/local-service',
     '/creation/development',

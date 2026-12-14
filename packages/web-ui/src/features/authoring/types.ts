@@ -51,6 +51,7 @@ interface AuthorDiagnostic {
 }
 export interface AuthorSnapshot {
   manifestVersion?: string
+  license?: string
   dependencies?: Record<string, string>
   arcadiaRange?: string
   version?: string
@@ -69,11 +70,23 @@ export interface AuthorSnapshot {
   diagnostics: AuthorDiagnostic[]
 }
 export interface SourceProject {
+  kind?: 'pack' | 'environment'
+  localEnvironmentId?: string
   readOnly?: boolean
   published?: boolean
   id: string
   directory: string
   name: string
+}
+export function editablePack(project: SourceProject) {
+  return !project.readOnly && !project.published && project.kind !== 'environment'
+}
+export function projectRoute(project: SourceProject, view = 'editor') {
+  return {
+    name: project.kind === 'environment' ? 'EnvironmentSource' : 'AuthorWorkspace',
+    params: { projectId: project.id },
+    query: { view: project.localEnvironmentId && view === 'editor' ? 'release' : view },
+  }
 }
 export const jobStates: Record<string, string> = {
   queued: '排队中',

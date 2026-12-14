@@ -12,6 +12,7 @@ import { WORKSHOP_COVER_FILE, WORKSHOP_COVER_THUMB_FILE } from '@arcadia-eternit
 import { createWorkshopCoverThumbnail } from '@arcadia-eternity/pack-loader/node'
 import { parse } from 'yaml'
 import { commitGitRelease } from '../src/release-branch.ts'
+import { createEnvironmentReleaseSource } from '../src/author-api.ts'
 import { invalidWorkshopCover, workshopCover } from './fixtures/workshop-cover.mjs'
 
 const exec = promisify(execFile)
@@ -178,6 +179,27 @@ test('an MCP preview enforces the saved environment rules on isolated battles', 
   await call('battle_close', { jobId, sessionId: battle.sessionId, expectedRevision: advanced.revision })
   await call('job_cancel', { jobId })
 })
+
+test(
+  'a desktop release exports only the saved environment and its distribution files',
+  { timeout: 120000 },
+  async t => {
+    const { directory, runAt } = await fixture(t)
+    const template = JSON.parse(await readFile(join(directory, 'package.json'), 'utf8'))
+    const source = join(dirname(directory), 'desktop-release')
+    const declaration = { ...template.arcadiaEnvironment, id: 'desktop-cup', name: '周末杯' }
+    const document = { ...declaration, packages: template.dependencies }
+    await createEnvironmentReleaseSource(source, document)
+    await assert.rejects(createEnvironmentReleaseSource(source, document), { code: 'EEXIST' })
+    const receipt = outputResult(await runAt(source, 'pack', '--release'))
+    assert.equal(receipt.verifiedRelease, true)
+    assert.deepEqual(receipt.files.sort(), ['LICENSE', 'package.json'])
+    const { stdout } = await exec('tar', ['-xOf', join(source, receipt.filename), 'package/package.json'])
+    const manifest = JSON.parse(stdout)
+    assert.deepEqual(manifest.arcadiaEnvironment, declaration)
+    assert.deepEqual(manifest.dependencies, document.packages)
+  },
+)
 
 test('a CLI-created environment builds a verified release archive with its workflow', { timeout: 180000 }, async t => {
   const { directory, run, call, wait } = await fixture(t)

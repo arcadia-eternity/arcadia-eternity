@@ -39,7 +39,24 @@ async function openWorkspace(receipts: AuthorJob[] = [pack], identity = snapshot
   const author = vi.fn(async (input: Record<string, unknown>) => {
     switch (input.action) {
       case 'list':
-        return { result: [project] }
+        return { result: [{ ...project, kind: identity.kind ?? 'pack' }] }
+      case 'read-environment':
+        return {
+          result: {
+            revision: 'v1',
+            document: {
+              schemaVersion: 2,
+              id: 'league',
+              name: '联赛',
+              packages: { '@example/league': '^1.0.0' },
+              sources: [],
+              rules: { schemaVersion: 1 },
+              requires: {},
+            },
+          },
+        }
+      case 'save-environment':
+        return { result: { revision: 'v2', document: input.document } }
       case 'snapshot':
         return { result: { ...current } }
       case 'save-arcadia-range':
@@ -63,11 +80,15 @@ async function openWorkspace(receipts: AuthorJob[] = [pack], identity = snapshot
     routes: [
       { path: '/creation', component: { template: '<div>创作</div>' } },
       { path: '/creation/edit/:projectId', name: 'AuthorWorkspace', component: AuthorWorkspacePage },
+      { path: '/environments/source/:projectId', name: 'EnvironmentSource', component: AuthorWorkspacePage },
       { path: '/environments', component: { template: '<div>环境</div>' } },
     ],
   })
   await router.push(`/creation/edit/${project.id}`)
-  const wrapper = mount(RouterView, { global: { plugins: [createPinia(), router] } })
+  const wrapper = mount(
+    { components: { RouterView }, template: '<RouterView :key="$route.path" />' },
+    { global: { plugins: [createPinia(), router] } },
+  )
   await flushPromises()
   await wrapper.get('a[href$="view=settings"]').trigger('click')
   const label = identity.kind === 'environment' ? '调试试玩' : '用于环境'
@@ -131,11 +152,26 @@ it('edits the opened project range, preserves conflicting input and supports cle
 it('opens a standalone environment source with its own debug action and AI connection', async () => {
   const { wrapper, router, button, author } = await openWorkspace([], { kind: 'environment', id: 'league' })
   try {
+    expect(router.currentRoute.value.path).toBe(`/environments/source/${project.id}`)
+    expect(wrapper.get('.project-metadata').text()).toContain('league')
     await router.push({ query: { view: 'editor' } })
     await flushPromises()
-    expect(wrapper.get('a[href$="view=settings"]').attributes('aria-current')).toBe('page')
-    expect(wrapper.get('.project-metadata').text()).toContain('league')
-    expect(wrapper.find('a[href$="view=editor"]').exists()).toBe(false)
+    expect(wrapper.get('a[href$="view=editor"]').attributes('aria-current')).toBe('page')
+    expect(wrapper.find('[aria-label="切换项目"]').exists()).toBe(false)
+    const editor = wrapper.get('form[aria-label="编辑环境"]')
+    expect(editor.text()).toContain('内容包依赖')
+    expect(editor.text()).toContain('基础规则')
+    await editor.get('input').setValue('春季联赛')
+    await editor.trigger('submit')
+    await flushPromises()
+    expect(author).toHaveBeenCalledWith(
+      expect.objectContaining({
+        action: 'save-environment',
+        expectedVersion: 'v1',
+        id: project.id,
+        document: expect.objectContaining({ id: 'league', name: '春季联赛' }),
+      }),
+    )
     expect(wrapper.find('a[href$="view=release"]').exists()).toBe(true)
     expect(wrapper.text()).not.toContain('构建内容包')
     await button.trigger('click')

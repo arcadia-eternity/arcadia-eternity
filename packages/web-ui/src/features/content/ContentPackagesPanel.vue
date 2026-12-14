@@ -36,7 +36,7 @@ import { readPackageSources } from '@/services/packageSources'
 import { newestWorkshopUpdate } from './environmentUpdates'
 import InstallProgress from './InstallProgress.vue'
 import { useInstallProgress } from './installProgress'
-import { authorCall, type AuthorJob, type SourceProject } from '@/features/authoring/types'
+import { authorCall, editablePack, type AuthorJob, type SourceProject } from '@/features/authoring/types'
 import { computed, onBeforeUnmount, onMounted, ref, shallowRef, watch } from 'vue'
 import { useGameDataStore } from '@/stores/gameData'
 import { usePrivateRoomStore } from '@/stores/privateRoom'
@@ -67,17 +67,12 @@ interface PackageView {
   preview?: PackagePreview
   contentIds?: ContentIds
   builtin?: boolean
-  project?: SourceProject
   local?: InstalledContentPackage
   error?: string
 }
 const props = defineProps<{
   location?: 'local' | 'browser' | 'server' | 'room'
-  projects?: SourceProject[]
-  projectsLoading?: boolean
 }>()
-const emit = defineEmits<{ refreshProjects: [] }>()
-const filter = ref<'all' | 'projects' | 'installed' | 'issues'>('all')
 const router = useRouter()
 const canAuthor = (!props.location || props.location === 'local') && !!window.arcadiaDesktop?.author
 async function browsePackage(id: string) {
@@ -150,7 +145,7 @@ watch([adding, installKind], async ([show, kind], _, onCleanup) => {
   if (!show || kind !== 'project') return
   try {
     const rows = await authorCall<SourceProject[]>({ action: 'list' })
-    if (current) buildProjects.value = rows.filter(row => !row.readOnly)
+    if (current) buildProjects.value = rows.filter(editablePack)
   } catch (cause) {
     if (current) error.value = String(cause)
   }
@@ -245,14 +240,7 @@ const packages = computed<PackageView[]>(() => {
         preview: packagePreview(remotePreviews.value, pkg),
       }
     })
-  const sources: PackageView[] = (props.projects ?? []).map(project => ({
-    id: 'project:' + project.id,
-    name: project.name,
-    title: project.name,
-    source: project.directory,
-    project,
-  }))
-  const installed = (snapshot.value?.packages ?? []).map(pkg => ({
+  return (snapshot.value?.packages ?? []).map(pkg => ({
     id: pkg.id,
     name: pkg.name,
     title: pkg.title,
@@ -268,7 +256,6 @@ const packages = computed<PackageView[]>(() => {
     local: pkg,
     error: pkg.error,
   }))
-  return [...sources, ...installed]
 })
 const tasksOpen = ref(false)
 const installLabels: Record<string, string> = {
@@ -294,9 +281,7 @@ async function installTaskAction(action: 'cancel-install' | 'retry-install' | 'c
 const visiblePackages = computed(() =>
   packages.value.filter(
     pkg =>
-      (filter.value !== 'projects' || !!pkg.project) &&
-      (filter.value !== 'installed' || !!pkg.local) &&
-      ((mode.value !== 'issues' && filter.value !== 'issues') || !!pkg.error) &&
+      (mode.value !== 'issues' || !!pkg.error) &&
       [pkg.title, pkg.name, pkg.author].join(' ').toLowerCase().includes(query.value.toLowerCase()),
   ),
 )
@@ -359,10 +344,6 @@ async function refresh() {
   const result = browser ? { packages: await listBrowserPackages() } : await libraryClient!.list()
   if (disposed || request !== refreshRequest) return
   snapshot.value = result
-}
-function refreshLists() {
-  emit('refreshProjects')
-  void run(refresh)
 }
 async function poll() {
   try {
@@ -429,7 +410,7 @@ async function installSource(source: () => Promise<string | null>) {
     const joined = target ? await join(target, pkg) : undefined
     if (disposed) return
     adding.value = false
-    filter.value = 'all'
+    mode.value = 'installed'
     query.value = ''
     selectedId.value = id
     detailOpen.value = true
@@ -709,17 +690,7 @@ onBeforeUnmount(() => {
     <div class="workspace">
       <section class="package-workspace" aria-label="内容包管理">
         <div class="toolbar">
-          <h1 v-if="browser">浏览器包库</h1>
-          <label v-else-if="projects" class="package-filter"
-            >类型
-            <select v-model="filter" aria-label="内容包类型" @change="detailOpen = false">
-              <option value="all">全部</option>
-              <option value="projects">创作包</option>
-              <option value="installed">本地包</option>
-              <option v-if="issueCount || filter === 'issues'" value="issues">需处理</option>
-            </select>
-          </label>
-          <nav v-else-if="!props.location || props.location === 'local'" class="task-nav" aria-label="内容包导航">
+          <nav v-if="!props.location || props.location === 'local'" class="task-nav" aria-label="内容包导航">
             <template v-if="local && (!props.location || props.location === 'local')"
               ><p class="nav-label">本机内容包</p>
               <button :aria-current="mode === 'installed' ? 'page' : undefined" @click="changeMode('installed')">
@@ -749,8 +720,8 @@ onBeforeUnmount(() => {
           />
           <template v-if="local && !readonly"
             ><button class="primary" :disabled="busy" @click="adding = true">
-              {{ projects || browser ? '安装内容包' : '添加内容包' }}</button
-            ><button :disabled="busy" @click="refreshLists">刷新</button>
+              {{ props.location ? '安装内容包' : '添加内容包' }}</button
+            ><button :disabled="busy" @click="run(refresh)">刷新</button>
             <button v-if="!browser" @click="tasksOpen = true">
               下载与安装
               {{ snapshot?.operations?.filter(job => ['queued', 'running'].includes(job.status)).length || '' }}
@@ -778,11 +749,7 @@ onBeforeUnmount(() => {
         <p v-if="readonly && remoteError" class="message error" role="alert">{{ remoteError }}</p>
         <div class="columns">
           <div class="package-list">
-            <p
-              v-if="projectsLoading || loading || (readonly && (serverLoading || remoteLoading))"
-              class="list-note"
-              role="status"
-            >
+            <p v-if="loading || (readonly && (serverLoading || remoteLoading))" class="list-note" role="status">
               正在读取内容包…
             </p>
             <div
@@ -804,50 +771,30 @@ onBeforeUnmount(() => {
                 >
               </button>
               <div class="row-status">
-                <span v-if="projects" class="tag">{{ pkg.project ? '创作包' : '本地包' }}</span>
                 <span v-if="pkg.builtin" class="tag">内置</span><span v-else-if="readonly" class="tag">服务器提供</span
-                ><span v-else-if="!projects" class="tag">已安装</span
-                ><span v-if="pkg.error" class="problem">安装不可用</span>
+                ><span v-else class="tag">已安装</span><span v-if="pkg.error" class="problem">安装不可用</span>
               </div>
             </div>
             <p
-              v-if="
-                !visiblePackages.length &&
-                !projectsLoading &&
-                !loading &&
-                (!readonly || (remoteEnvironment && !remoteLoading))
-              "
+              v-if="!visiblePackages.length && !loading && (!readonly || (remoteEnvironment && !remoteLoading))"
               class="list-note"
             >
-              {{
-                projects && !query && filter === 'all'
-                  ? '本机还没有创作项目或已安装的内容包。'
-                  : '没有符合条件的内容包。'
-              }}
+              没有符合条件的内容包。
             </p>
           </div>
           <aside v-if="selected" class="package-detail" aria-label="内容包详情">
             <button class="back" @click="detailOpen = false">返回内容包列表</button>
             <h2>{{ selected.title }}</h2>
-            <slot v-if="selected.project" name="project-detail" :project="selected.project" />
-            <template v-else>
-              <p class="detail-subtitle">
-                {{ selected.version }} ·
-                {{ readonly ? (mode === 'room' ? '本局固定版本' : '服务器已发布版本') : '已安装' }}
-              </p>
-              <button
-                v-if="canAuthor && !readonly"
-                class="primary"
-                :disabled="busy"
-                @click="browsePackage(selected.id)"
-              >
-                浏览内容（只读）
-              </button>
-            </template>
+            <p class="detail-subtitle">
+              {{ selected.version }} ·
+              {{ readonly ? (mode === 'room' ? '本局固定版本' : '服务器已发布版本') : '已安装' }}
+            </p>
+            <button v-if="canAuthor && !readonly" class="primary" :disabled="busy" @click="browsePackage(selected.id)">
+              浏览内容（只读）
+            </button>
             <PackageEnvironmentTargets
-              v-if="api?.localEnvironment && !readonly && !selected.error && (selected.local || selected.project)"
+              v-if="api?.localEnvironment && !readonly && !selected.error && selected.local"
               :key="selected.id"
-              :project="selected.project"
               :installed="selected.local"
             />
             <button
@@ -858,99 +805,95 @@ onBeforeUnmount(() => {
             >
               加入环境
             </button>
-            <template v-if="!selected.project">
-              <ElTabs v-model="detailTab" aria-label="包详情">
-                <ElTabPane label="简介" name="overview"
-                  ><p v-if="selected.description">{{ selected.description }}</p>
-                  <EnvironmentPackagePreview v-if="selected.preview" :preview="selected.preview" />
-                  <p v-else-if="selected.counts" class="detail-subtitle">
-                    {{ selected.counts.species }} 只精灵 · {{ selected.counts.skills }} 个技能 ·
-                    {{ selected.counts.marks }} 个印记
-                  </p>
-                  <dl>
-                    <template v-if="selected.local?.license"
-                      ><dt>许可证</dt>
-                      <dd>{{ selected.local.license }}</dd></template
-                    >
-                    <template v-if="selected.local?.installedAt"
-                      ><dt>安装时间</dt>
-                      <dd>{{ new Date(selected.local.installedAt).toLocaleString() }}</dd></template
-                    >
-                    <template v-for="(range, engine) in selected.local?.engines" :key="engine"
-                      ><dt>{{ engine }} 兼容范围</dt>
-                      <dd>{{ range }}</dd></template
-                    >
-                    <template v-if="selected.local?.sdkApi"
-                      ><dt>SDK API</dt>
-                      <dd>{{ selected.local.sdkApi }}</dd></template
-                    >
-                    <dt>来源</dt>
-                    <dd>{{ selected.source }}</dd>
-                    <template v-if="selected.author"
-                      ><dt>作者</dt>
-                      <dd>{{ selected.author }}</dd></template
-                    >
-                  </dl>
-                  <p v-if="selected.error" class="problem">{{ selected.error }}</p>
-                  <div v-if="!readonly && selected.local && exportPackageWithMedia" class="detail-actions">
-                    <button :disabled="busy || !!selected.error" @click="exportPackage">导出内容包和缓存资源</button>
-                  </div>
-                  <details>
-                    <summary>包标识与版本信息</summary>
-                    <p>{{ selected.name }} {{ selected.version }}</p>
-                    <p v-if="selected.namespace">命名空间：{{ selected.namespace }}</p>
-                  </details>
-                  <div
-                    v-if="!readonly && (selected.local?.bundled || selected.local?.source.kind === 'npm')"
-                    class="detail-actions"
+            <ElTabs v-model="detailTab" aria-label="包详情">
+              <ElTabPane label="简介" name="overview"
+                ><p v-if="selected.description">{{ selected.description }}</p>
+                <EnvironmentPackagePreview v-if="selected.preview" :preview="selected.preview" />
+                <p v-else-if="selected.counts" class="detail-subtitle">
+                  {{ selected.counts.species }} 只精灵 · {{ selected.counts.skills }} 个技能 ·
+                  {{ selected.counts.marks }} 个印记
+                </p>
+                <dl>
+                  <template v-if="selected.local?.license"
+                    ><dt>许可证</dt>
+                    <dd>{{ selected.local.license }}</dd></template
                   >
-                    <button :disabled="busy || offline" @click="checkPackageUpdate">
-                      {{ selected.local?.bundled ? '检查官方环境更新' : '获取新版本' }}
-                    </button>
-                  </div>
-                  <div v-if="!readonly && selected.local && !selected.builtin" class="detail-actions">
-                    <button :disabled="busy" @click="addOtherVersion">安装其他版本</button
-                    ><button :disabled="busy" @click="uninstall">卸载此版本</button>
-                  </div>
-                </ElTabPane>
-                <ElTabPane label="依赖" name="dependencies"
-                  ><p v-if="selected.builtin">官方基础包支持独立更新。</p>
-                  <template v-else-if="selected.graph"
-                    ><p class="detail-subtitle">安装时的内容包及依赖</p>
-                    <p v-for="(range, name) in selected.local?.dependencyRanges" :key="name">{{ name }}：{{ range }}</p>
-                    <ul class="dependencies">
-                      <li v-for="(dependency, index) in selected.graph" :key="dependency.name + '-' + index">
-                        <strong>{{ dependency.name }}</strong> {{ dependency.version
-                        }}<small v-if="dependency.namespace">内容命名空间：{{ dependency.namespace }}</small>
-                        <details v-if="Object.keys(dependency.dependencies).length">
-                          <summary>所需依赖</summary>
-                          <p v-for="(version, name) in dependency.dependencies" :key="name">{{ name }} {{ version }}</p>
-                        </details>
-                      </li>
-                    </ul></template
+                  <template v-if="selected.local?.installedAt"
+                    ><dt>安装时间</dt>
+                    <dd>{{ new Date(selected.local.installedAt).toLocaleString() }}</dd></template
                   >
-                  <p v-else>服务器未提供依赖清单。</p></ElTabPane
+                  <template v-for="(range, engine) in selected.local?.engines" :key="engine"
+                    ><dt>{{ engine }} 兼容范围</dt>
+                    <dd>{{ range }}</dd></template
+                  >
+                  <template v-if="selected.local?.sdkApi"
+                    ><dt>SDK API</dt>
+                    <dd>{{ selected.local.sdkApi }}</dd></template
+                  >
+                  <dt>来源</dt>
+                  <dd>{{ selected.source }}</dd>
+                  <template v-if="selected.author"
+                    ><dt>作者</dt>
+                    <dd>{{ selected.author }}</dd></template
+                  >
+                </dl>
+                <p v-if="selected.error" class="problem">{{ selected.error }}</p>
+                <div v-if="!readonly && selected.local && exportPackageWithMedia" class="detail-actions">
+                  <button :disabled="busy || !!selected.error" @click="exportPackage">导出内容包和缓存资源</button>
+                </div>
+                <details>
+                  <summary>包标识与版本信息</summary>
+                  <p>{{ selected.name }} {{ selected.version }}</p>
+                  <p v-if="selected.namespace">命名空间：{{ selected.namespace }}</p>
+                </details>
+                <div
+                  v-if="!readonly && (selected.local?.bundled || selected.local?.source.kind === 'npm')"
+                  class="detail-actions"
                 >
-                <ElTabPane label="队伍影响" name="impact"
-                  ><p v-if="readonly && remoteLoading">正在读取环境内容…</p>
-                  <p v-else-if="readonly && remoteError" class="problem">
-                    环境内容尚未读取成功，暂时无法检查队伍引用。
-                  </p>
-                  <p v-else-if="!gameData.loaded && !remoteContent">正在读取基础内容…</p>
-                  <p v-else-if="!relatedTeams.length">暂无队伍引用此包的内容。</p>
-                  <ul v-else class="team-impact">
-                    <li v-for="(team, index) in relatedTeams" :key="index">
-                      <strong>{{ team.name }}</strong><span class="tag" :class="{ warning: team.missing.length }">{{
-                        team.missing.length ? '存在不可用引用' : '内容引用齐全'
-                      }}</span>
-                      <ul v-if="team.missing.length">
-                        <li v-for="(item, itemIndex) in team.missing" :key="itemIndex">{{ item.message }}</li>
-                      </ul>
+                  <button :disabled="busy || offline" @click="checkPackageUpdate">
+                    {{ selected.local?.bundled ? '检查官方环境更新' : '获取新版本' }}
+                  </button>
+                </div>
+                <div v-if="!readonly && selected.local && !selected.builtin" class="detail-actions">
+                  <button :disabled="busy" @click="addOtherVersion">安装其他版本</button
+                  ><button :disabled="busy" @click="uninstall">卸载此版本</button>
+                </div>
+              </ElTabPane>
+              <ElTabPane label="依赖" name="dependencies"
+                ><p v-if="selected.builtin">官方基础包支持独立更新。</p>
+                <template v-else-if="selected.graph"
+                  ><p class="detail-subtitle">安装时的内容包及依赖</p>
+                  <p v-for="(range, name) in selected.local?.dependencyRanges" :key="name">{{ name }}：{{ range }}</p>
+                  <ul class="dependencies">
+                    <li v-for="(dependency, index) in selected.graph" :key="dependency.name + '-' + index">
+                      <strong>{{ dependency.name }}</strong> {{ dependency.version
+                      }}<small v-if="dependency.namespace">内容命名空间：{{ dependency.namespace }}</small>
+                      <details v-if="Object.keys(dependency.dependencies).length">
+                        <summary>所需依赖</summary>
+                        <p v-for="(version, name) in dependency.dependencies" :key="name">{{ name }} {{ version }}</p>
+                      </details>
                     </li>
-                  </ul>
-                </ElTabPane>
-              </ElTabs>
-            </template>
+                  </ul></template
+                >
+                <p v-else>服务器未提供依赖清单。</p></ElTabPane
+              >
+              <ElTabPane label="队伍影响" name="impact"
+                ><p v-if="readonly && remoteLoading">正在读取环境内容…</p>
+                <p v-else-if="readonly && remoteError" class="problem">环境内容尚未读取成功，暂时无法检查队伍引用。</p>
+                <p v-else-if="!gameData.loaded && !remoteContent">正在读取基础内容…</p>
+                <p v-else-if="!relatedTeams.length">暂无队伍引用此包的内容。</p>
+                <ul v-else class="team-impact">
+                  <li v-for="(team, index) in relatedTeams" :key="index">
+                    <strong>{{ team.name }}</strong><span class="tag" :class="{ warning: team.missing.length }">{{
+                      team.missing.length ? '存在不可用引用' : '内容引用齐全'
+                    }}</span>
+                    <ul v-if="team.missing.length">
+                      <li v-for="(item, itemIndex) in team.missing" :key="itemIndex">{{ item.message }}</li>
+                    </ul>
+                  </li>
+                </ul>
+              </ElTabPane>
+            </ElTabs>
           </aside>
         </div>
       </section>
@@ -1078,19 +1021,6 @@ onBeforeUnmount(() => {
 </template>
 
 <style scoped>
-.package-filter {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-}
-.package-filter select {
-  font: inherit;
-  color: inherit;
-  background: var(--surface);
-  padding: 5px 8px;
-  border: 1px solid var(--line);
-  border-radius: 4px;
-}
 .install-task {
   padding: 12px 0;
   border-bottom: 1px solid var(--line);
@@ -1520,54 +1450,5 @@ summary {
   padding: 12px 0;
   border-bottom: 1px solid var(--line);
   overflow-wrap: anywhere;
-}
-.content-tabs {
-  display: flex;
-  gap: 10px;
-  margin-bottom: 20px;
-}
-.content-tabs [aria-current='page'] {
-  background: #eaf2ff;
-  color: #2467c8;
-}
-.source-projects {
-  margin: 16px 0 24px;
-  padding: 16px;
-  border: 1px solid var(--content-border, #7f8b8033);
-  border-radius: 12px;
-}
-.source-projects header,
-.source-create {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 10px;
-}
-.source-projects h2 {
-  font-size: 16px;
-  margin: 0 auto 0 0;
-}
-.source-create {
-  margin-top: 12px;
-}
-.source-create label {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-}
-.source-project-list {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
-  gap: 8px;
-  margin-top: 12px;
-}
-.source-project-list button:not(.el-button) {
-  text-align: left;
-  padding: 12px;
-}
-.source-project-list small {
-  display: block;
-  margin-top: 4px;
-  opacity: 0.7;
 }
 </style>

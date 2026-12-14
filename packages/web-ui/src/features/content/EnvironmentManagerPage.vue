@@ -15,9 +15,11 @@ import LocalEnvironmentPage from './LocalEnvironmentPage.vue'
 import ServerEnvironmentPanel from './ServerEnvironmentPanel.vue'
 import { useEnvironmentDrafts, discardEnvironmentChanges } from './unsavedEnvironment'
 import EnvironmentDirectory from './EnvironmentDirectory.vue'
+import EnvironmentSources from './EnvironmentSources.vue'
 import { environmentGroupKey, resolveEnvironmentEntry, type EnvironmentLocation } from './environmentGroups'
 
 type Location = 'local' | 'web' | 'server' | 'room'
+defineProps<{ packageLibrary?: boolean }>()
 const { dirty: hasDraft, open: editorOpen } = useEnvironmentDrafts()
 const allowLeave = () => !hasDraft() || discardEnvironmentChanges()
 onBeforeRouteLeave(allowLeave)
@@ -32,6 +34,7 @@ onBeforeUnmount(() => window.removeEventListener('beforeunload', beforeUnload))
 const route = useRoute()
 const rooms = usePrivateRoomStore()
 const local = !!(window.arcadiaDesktop?.localEnvironment || window.arcadiaDesktop?.listContentPackages)
+const canAuthor = !!window.arcadiaDesktop?.author
 const bundled = !local && hasPreparedWebEnvironment()
 const catalogs = ref<Record<Exclude<Location, 'room'>, EnvironmentLocation[]>>({ local: [], web: [], server: [] })
 const roomRows = computed<EnvironmentLocation[]>(() => {
@@ -141,16 +144,26 @@ function selection(location: Location) {
         <ElIcon><Grid /></ElIcon>
         <h1>环境</h1>
       </div>
+      <nav aria-label="环境导航" class="hub-tabs">
+        <button :aria-current="!packageLibrary ? 'page' : undefined" @click="$router.push('/environments')">
+          环境列表
+        </button>
+        <button :aria-current="packageLibrary ? 'page' : undefined" @click="$router.push('/packages')">
+          {{ local ? '本地包库' : '浏览器包库' }}
+        </button>
+      </nav>
+      <EnvironmentSources v-if="!packageLibrary && canAuthor" />
       <EnvironmentMediaCache
-        v-if="chosen"
+        v-if="!packageLibrary && chosen"
         :key="JSON.stringify([selected, chosen.environmentVersion, mediaScope])"
         :selection="chosen"
         :media-scope="mediaScope"
       />
-      <MediaCacheTransfer />
+      <MediaCacheTransfer v-if="!packageLibrary" />
     </header>
     <div class="hub-body">
-      <EnvironmentLayout class="hub-layout">
+      <ContentPackagesPanel v-if="packageLibrary" class="hub-layout" :location="local ? 'local' : 'browser'" />
+      <EnvironmentLayout v-else class="hub-layout">
         <template #directory>
           <EnvironmentDirectory
             show-sources
@@ -217,6 +230,22 @@ function selection(location: Location) {
   display: flex;
   align-items: center;
   gap: 10px;
+}
+.hub-tabs {
+  display: flex;
+  gap: 4px;
+  margin-right: auto;
+}
+.hub-tabs button {
+  padding: 7px 12px;
+  border-radius: 6px;
+  color: var(--el-text-color-regular);
+  cursor: pointer;
+}
+.hub-tabs button:hover,
+.hub-tabs button[aria-current] {
+  color: var(--el-color-primary);
+  background: var(--el-color-primary-light-9);
 }
 .hub-title .el-icon {
   width: 34px;

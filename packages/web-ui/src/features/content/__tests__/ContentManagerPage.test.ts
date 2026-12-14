@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
-import { DOMWrapper, flushPromises, mount } from '@vue/test-utils'
+import { DOMWrapper, flushPromises, mount, RouterLinkStub } from '@vue/test-utils'
 import { reactive } from 'vue'
 import ContentManagerPage from '../ContentPackagesPanel.vue'
 import type { ContentLibrarySnapshot, InstalledContentPackage, ContentPackageAction } from '@/types/contentPackages'
@@ -64,7 +64,7 @@ const pkg: InstalledContentPackage = {
 }
 let pages: ReturnType<typeof mount>[] = []
 const open = () => {
-  const page = mount(ContentManagerPage, { attachTo: document.body })
+  const page = mount(ContentManagerPage, { attachTo: document.body, global: { stubs: { RouterLink: RouterLinkStub } } })
   pages.push(page)
   return page
 }
@@ -317,9 +317,20 @@ it('adds a local version in the package detail, reports a failed apply and retri
   const page = open()
   await flushPromises()
   const targets = page.get('[aria-label="加入本地环境"]')
-  const friend = () => targets.findAll('li').find(item => item.text().startsWith('friends'))!
-  expect(targets.text()).toContain('default 当前使用复制并加入')
-  expect(targets.text()).toContain('practice 已加入')
+  const row = (name: string) => targets.findAll('li').find(item => item.get('a').text() === name)!
+  const friend = () => row('friends')
+  expect(
+    page
+      .findAllComponents(RouterLinkStub)
+      .find(link => link.text() === 'default')
+      ?.props('to'),
+  ).toEqual({
+    path: '/environments',
+    query: { target: 'local', environmentId: 'default' },
+  })
+  expect(row('default').get('small').text()).toBe('当前使用')
+  expect(row('default').get('button').text()).toBe('复制并加入')
+  expect(row('practice').get('[role="status"]').text()).toBe('已加入')
   await friend().get('button').trigger('click')
   await flushPromises()
   expect(targets.get('[role="alert"]').text()).toContain('环境草稿已更改')

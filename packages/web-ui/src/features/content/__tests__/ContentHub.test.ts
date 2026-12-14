@@ -165,7 +165,7 @@ it('separates same-ID revisions, including an unknown revision, and selects each
     { id: 'friends', key: 'legacy', name: '旧版来源', source: '服务器' },
   ])
   await flushPromises()
-  const rows = page.get('nav').findAll('button')
+  const rows = page.get('nav[aria-label="选择环境"]').findAll('button')
   expect(rows).toHaveLength(3)
   expect(rows[0]!.text()).toContain('本机 · 服务器')
   for (const [index, key] of [
@@ -175,14 +175,14 @@ it('separates same-ID revisions, including an unknown revision, and selects each
     await rows[index]!.trigger('click')
     await flushPromises()
     expect(page.get('[data-remote]').attributes('data-selection')).toBe(key)
-    expect(page.get('nav').findAll('[aria-current=true]')).toHaveLength(1)
+    expect(page.get('nav[aria-label="选择环境"]').findAll('[aria-current=true]')).toHaveLength(1)
   }
 })
 
 it('keeps the chosen server environment when deployment replaces its publication ID', async () => {
   vi.stubGlobal('arcadiaDesktop', undefined)
   const { page } = await open('/environments?target=server')
-  await page.get('nav').findAll('button')[1]!.trigger('click')
+  await page.get('nav[aria-label="选择环境"]').findAll('button')[1]!.trigger('click')
   await flushPromises()
   expect(page.get('[data-remote]').attributes('data-selection')).toBe('other-publication')
   page.getComponent(Remote).vm.$emit('catalog', [
