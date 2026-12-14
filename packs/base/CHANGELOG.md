@@ -1,5 +1,17 @@
 # Changelog
 
+## [6.11.0](https://github.com/arcadia-eternity/arcadia-eternity/compare/data-pack-base-v6.10.0...data-pack-base-v6.11.0) (2026-12-14)
+
+
+### ✨ Features
+
+* **battle:** add Chaoyite and three random battle builds ([403353a](https://github.com/arcadia-eternity/arcadia-eternity/commit/403353a66cc69eeb214ee647080e3800b735a1f9))
+
+
+### 🐛 Bug Fixes
+
+* **base:** restore missing sound effects for seven skills ([93978b9](https://github.com/arcadia-eternity/arcadia-eternity/commit/93978b99b0b13952807f937ab2b4d860bec4873e))
+
 ## [6.10.0](https://github.com/arcadia-eternity/arcadia-eternity/compare/data-pack-base-v6.9.2...data-pack-base-v6.10.0) (2026-12-14)
 
 

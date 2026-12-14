@@ -149,14 +149,17 @@ export function createSingleProcessApp(options: SingleProcessAppOptions = {}): S
       ?.slice(browserCookie.length + 1)
     return value && /^[A-Za-z0-9_-]{43}$/.test(value) ? value : undefined
   }
-  const setBrowserCookie = (res: Response, token: string, expiresAt: number) =>
+  const setBrowserCookie = (res: Response, token: string, expiresAt: number) => {
+    const crossSite = res.req.get('sec-fetch-site') === 'cross-site'
     res.cookie(browserCookie, token, {
       secure: true,
       httpOnly: true,
-      sameSite: 'strict',
+      sameSite: crossSite ? 'none' : 'strict',
+      partitioned: crossSite,
       path: '/',
       expires: new Date(expiresAt),
     })
+  }
   const app = express()
   app.disable('x-powered-by')
   app.disable('etag')
@@ -428,7 +431,13 @@ export function createSingleProcessApp(options: SingleProcessAppOptions = {}): S
       res.status(401).json({ code: 'INVALID_SESSION' })
       return
     }
-    res.json(session)
+    const browserLoginAvailable =
+      session.principal.kind === 'guest' &&
+      browserLoginOrigin &&
+      (browserRequest(req) || req.get('sec-fetch-site') === 'same-origin') &&
+      readBrowserCookie(req) &&
+      !rooms.isSessionInUse(session)
+    res.json(browserLoginAvailable ? { ...session, browserLoginAvailable: true } : session)
   })
   app.delete('/api/v1/session', async (req, res) => {
     const credential = token(req),
@@ -576,6 +585,10 @@ export function createSingleProcessApp(options: SingleProcessAppOptions = {}): S
         const credential = token(req)
         if (credential) {
           const session = sessions.authenticate(credential) ?? (await accountLogins.resume(credential))
+          if (session?.principal.kind === 'guest' && rooms.isSessionInUse(session)) {
+            res.json({ session: null })
+            return
+          }
           if (session?.principal.kind === 'account') {
             if (!browser) {
               const device = await accountLogins.enrollExisting(credential)

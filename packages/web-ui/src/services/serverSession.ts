@@ -134,6 +134,7 @@ export class ServerSessionClient {
     private readonly storage: SessionStorage,
     private readonly request: typeof fetch = fetch,
     private readonly onInvalidated: (reason: string) => void = () => {},
+    private readonly pairedBackendOrigin?: string,
   ) {
     this.baseUrl = normalizeServerUrl(baseUrl)
   }
@@ -252,8 +253,13 @@ export class ServerSessionClient {
       typeof location !== 'undefined' &&
       location.protocol === 'https:' &&
       this.info?.browserLoginOrigin === location.origin &&
-      new URL(this.baseUrl).origin === location.origin
+      (new URL(this.baseUrl).origin === location.origin ||
+        (this.pairedBackendOrigin?.startsWith('https://') && this.baseUrl === `${this.pairedBackendOrigin}/api/v1`))
     )
+  }
+
+  private get browserRequest(): RequestInit {
+    return this.browserLogin ? { credentials: 'include', redirect: 'error' } : {}
   }
 
   private resumeIfPresent(epoch: number): Promise<ServerSession | null> {
@@ -316,13 +322,19 @@ export class ServerSessionClient {
     if (this.session?.bootId !== info.bootId && this.session && this.session.principal.kind !== 'account') {
       this.invalidate('服务器已重启，原房间已失效，请重新创建或加入房间')
     }
+    let resumedGuest: ServerSession | undefined
     if (this.session && (!this.browserLogin || this.session.principal.kind === 'guest')) {
       try {
-        const resumed = await this.call<ServerSession>('/session', {
+        const { browserLoginAvailable, ...resumed } = await this.call<
+          ServerSession & { browserLoginAvailable?: boolean }
+        >('/session', {
+          ...this.browserRequest,
           headers: { Authorization: `Bearer ${this.session.token}` },
         })
         this.assertCurrent(epoch)
-        return this.saveRestored(resumed, epoch)
+        if (!this.browserLogin || !browserLoginAvailable || resumed.principal.kind !== 'guest')
+          return this.saveRestored(resumed, epoch)
+        resumedGuest = resumed
       } catch (error) {
         this.assertCurrent(epoch)
         if (!(error instanceof SessionRequestError) || ![401, 403, 410].includes(error.status)) throw error
@@ -338,12 +350,14 @@ export class ServerSessionClient {
     if (!this.browserLogin) return null
     const previous = this.session
     const { session } = await this.call<{ session: ServerSession | null }>('/auth/browser-session', {
+      ...this.browserRequest,
       method: 'POST',
       headers: previous ? { Authorization: `Bearer ${previous.token}` } : undefined,
       body: '{}',
     })
     this.assertCurrent(epoch)
     if (session === null) {
+      if (resumedGuest) return this.saveRestored(resumedGuest, epoch)
       if (previous) this.invalidate('账号登录已过期，请重新登录')
       return null
     }
@@ -438,6 +452,7 @@ export class ServerSessionClient {
     // stale account session from being used for identity linking after a server restart.
     await this.refresh()
     const result = await this.call<AccountIdentityListResponse | AccountSessionResponse>('/auth/email/complete', {
+      ...(intent === 'login' && this.browserRequest),
       method: 'POST',
       headers: intent === 'link' ? this.accountHeaders() : undefined,
       body: JSON.stringify(
@@ -487,6 +502,7 @@ export class ServerSessionClient {
     let result: AccountIdentityListResponse | AccountSessionResponse
     try {
       result = await this.call<AccountIdentityListResponse | AccountSessionResponse>('/auth/github/complete', {
+        ...(intent === 'login' && this.browserRequest),
         method: 'POST',
         headers: intent === 'link' ? this.accountHeaders() : undefined,
         body: JSON.stringify(
@@ -561,6 +577,7 @@ export class ServerSessionClient {
     try {
       await this.call<void>('/session', {
         method: 'DELETE',
+        ...this.browserRequest,
         ...(this.browserLogin && { body: JSON.stringify({ forgetBrowser: true }) }),
         headers: { Authorization: `Bearer ${this.session.token}` },
       })

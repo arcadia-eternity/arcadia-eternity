@@ -134,4 +134,5 @@
   target:
     kind: skills
     id: skill_zhixi
+  sfx: skillSound:03_3_003
   vfx: skillVfx:03_3_018

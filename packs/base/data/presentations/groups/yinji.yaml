@@ -126,6 +126,7 @@
   target:
     kind: skills
     id: skill_cangyuejirenzhan
+  sfx: skillSound:10858162
   vfx: skillVfx:01_1_001
 - id: marks.mark_zhuiluo
   target:

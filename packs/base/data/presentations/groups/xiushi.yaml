@@ -105,11 +105,13 @@
   target:
     kind: skills
     id: skill_huoyanningju
+  sfx: skillSound:04_3_002
   vfx: skillVfx:04_1_002
 - id: skills.skill_meihuazhuang
   target:
     kind: skills
     id: skill_meihuazhuang
+  sfx: skillSound:04_3_003
   vfx: skillVfx:04_1_002
 - id: skills.skill_fenghuozhuaji
   target:

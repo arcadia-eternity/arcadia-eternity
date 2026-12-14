@@ -1,0 +1,59 @@
+# yaml-language-server: $schema=../../../../../packages/schema/schema/mark.schema.json
+- id: mark_ability_yineng
+  config:
+    persistent: true
+    stackable: false
+    stackStrategy: extend
+    destroyable: false
+    keepOnSwitchOut: true
+  tags:
+    - ability
+  effect:
+    - effect_ability_gain_5_damage_per_active_turn_up_to_25
+    - effect_ability_add_accumulated_turn_damage
+    - effect_ability_record_owner_damage_last_turn
+    - effect_ability_sure_crit_with_encouragement_below_150
+    - effect_ability_increase_momentum_damage_50_percent_above_150
+- id: mark_emblem_chaoneng
+  config:
+    persistent: true
+    stackable: false
+    stackStrategy: extend
+    destroyable: true
+    keepOnSwitchOut: true
+  tags:
+    - emblem
+  effect:
+    - effect_emblem_increase_psychic_skill_damage_5_percent
+- id: mark_jingshenganrao
+  config:
+    duration: 1
+    persistent: false
+    maxStacks: 1
+    stackable: true
+    stackStrategy: refresh
+    destroyable: true
+    keepOnSwitchOut: false
+    durationClock:
+      kind: globalRound
+  effect:
+    - effect_mark_reduce_incoming_strike_damage_50_percent
+- id: mark_chaozhilingyu
+  config: &psychic_area
+    duration: -1
+    persistent: true
+    stackable: true
+    stackStrategy: refresh
+    maxStacks: 1
+    destroyable: true
+    keepOnSwitchOut: true
+  tags:
+    - area
+  effect:
+    - effect_mark_skill_power_advantage_10
+- id: mark_chaonenglingyu
+  config: *psychic_area
+  tags:
+    - area
+  effect:
+    - effect_mark_skill_power_advantage_20

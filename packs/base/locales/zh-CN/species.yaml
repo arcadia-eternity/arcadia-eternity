@@ -1096,3 +1096,6 @@ pet_caoyite:
 pet_huoyite:
   name: 火伊特
   description: 伊特家族最后诞生的精灵拥有强大的火系技能
+pet_chaoyite:
+  name: 超伊特
+  description: 超能系伊特是阿卡迪亚星上又一个珍稀的人造生物

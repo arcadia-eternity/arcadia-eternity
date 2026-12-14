@@ -135,4 +135,5 @@
   target:
     kind: skills
     id: skill_chuisizhenzha
+  sfx: skillSound:02_1_003
   vfx: skillVfx:13_1_006

@@ -1,5 +1,6 @@
 import {
   actions,
+  checks,
   conditions,
   contexts,
   defineEffects,
@@ -13,9 +14,23 @@ import { effectGroup, type EffectLoadingContext } from '@arcadia-eternity/battle
 import { changeDamagePercent } from '../../shared/damage/damage-actions'
 import { nonEffectStrikeDamage, specialDamage } from '../../shared/damage/damage-conditions'
 import { damageHpLoss } from '../../shared/damage/damage-result'
-import { activeOwnerMarks, ownerHasActiveMark, requireMark } from '../../shared/marks/mark-queries'
+import { activeOpponentMarks, activeOwnerMarks, ownerHasActiveMark, requireMark } from '../../shared/marks/mark-queries'
 import { multiplySkillPower } from '../../shared/skills/power'
 import { afterSkillCheck, beforeSkillHit, onSkillHit } from '../../shared/skills/skill-events'
+import { nonStatusSkillUse } from '../../shared/skills/skill-queries'
+
+function powerAdvantage(points: number) {
+  return {
+    triggers: [EffectTrigger.AfterUseSkillCheck] as const,
+    priority: -1,
+    when: conditions.all(conditions.ownerIsActive, nonStatusSkillUse),
+    apply: contexts.skillUse.apply(ops.addPower(values.choose(conditions.selfUsesSkill, points, -points))),
+  }
+}
+
+function eitherSideHasArea(id: string) {
+  return conditions.any(ownerHasActiveMark(id), activeOpponentMarks(id).condition(checks.exists()))
+}
 
 function damageAdvantage(percent: number, category: Condition = nonEffectStrikeDamage) {
   return {
@@ -64,6 +79,7 @@ export class YiteAreas {
     return defineEffects({
       effect_skill_add_ground_area_or_upgrade: area('mark_dizhilingyu', 'mark_dihelingyu'),
       effect_skill_add_dragon_area_or_upgrade: area('mark_longzhilingyu', 'mark_longxilingyu'),
+      effect_skill_add_psychic_area_or_upgrade: area('mark_chaozhilingyu', 'mark_chaonenglingyu'),
       effect_skill_add_mystery_area_or_upgrade: area('mark_shenzhilingyu', 'mark_shenjinglingyu'),
       effect_skill_add_trait_area_or_upgrade: area('mark_tezhilingyu', 'mark_tezhilingyu_advanced'),
       effect_skill_add_water_area_or_upgrade: area('mark_shuizhilingyu', 'mark_shuitaolingyu'),
@@ -71,6 +87,10 @@ export class YiteAreas {
       effect_skill_add_fire_area_or_upgrade: area('mark_huozhilingyu', 'mark_huoyanlingyu'),
       effect_skill_double_power_in_ground_area: doubleIn('mark_dizhilingyu', 'mark_dihelingyu'),
       effect_skill_double_power_in_dragon_area: doubleIn('mark_longzhilingyu', 'mark_longxilingyu'),
+      effect_skill_double_or_quadruple_power_in_psychic_area: multiplySkillPower(
+        values.choose(eitherSideHasArea('mark_chaonenglingyu'), 4, 2),
+        conditions.any(eitherSideHasArea('mark_chaozhilingyu'), eitherSideHasArea('mark_chaonenglingyu')),
+      ),
       effect_skill_double_power_in_water_area: doubleIn('mark_shuizhilingyu', 'mark_shuitaolingyu'),
       effect_skill_double_power_in_grass_area: doubleIn('mark_caozhilingyu', 'mark_caomulingyu'),
       effect_skill_double_power_in_fire_area: doubleIn('mark_huozhilingyu', 'mark_huoyanlingyu'),
@@ -97,6 +117,8 @@ export class YiteAreas {
       ),
       effect_mark_special_damage_advantage_10: damageAdvantage(10, specialDamage),
       effect_mark_special_damage_advantage_20: damageAdvantage(20, specialDamage),
+      effect_mark_skill_power_advantage_10: powerAdvantage(10),
+      effect_mark_skill_power_advantage_20: powerAdvantage(20),
       effect_mark_attack_damage_advantage_15: damageAdvantage(15),
       effect_mark_crit_rate_advantage_5: criticalAdvantage(5),
       effect_mark_crit_rate_advantage_10: criticalAdvantage(10),

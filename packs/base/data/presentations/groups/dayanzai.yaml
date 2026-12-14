@@ -95,6 +95,7 @@
   target:
     kind: skills
     id: skill_xuguangyan
+  sfx: skillSound:01_2_001
   vfx: skillVfx:04_2_001
 - id: skills.skill_xuelunyan
   target:

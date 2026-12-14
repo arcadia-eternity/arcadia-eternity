@@ -1,7 +1,9 @@
-import { afterEach, describe, expect, it } from 'vitest'
+import { afterEach, beforeAll, describe, expect, it } from 'vitest'
 import { io, type Socket } from 'socket.io-client'
+import { openStorage, SQLAccountDirectory } from '@arcadia-eternity/database'
 import type { AccountIdentity, ServerInfo, ServerSession } from '@arcadia-eternity/protocol'
 import { createSingleProcessApp, type G3AccountServices } from '../src/runtime/app'
+import { loadServerBase } from '../src/runtime/native'
 import { AccountDirectoryError, type AccountDirectory, type VerifiedIdentity } from '../src/runtime/accounts/directory'
 import { EmailCodeVerifier, ProviderError, type AuthIntent } from '../src/runtime/providers'
 
@@ -142,12 +144,13 @@ function services(directory = new MemoryDirectory(), githubRedirectUris = ['http
   return { accounts: { directory, email, github }, codes, directory }
 }
 
-async function boot(accounts?: G3AccountServices, corsOrigins = ['http://localhost:3000']) {
+async function boot(accounts?: G3AccountServices, corsOrigins = ['http://localhost:3000'], publicOrigin?: string) {
   const app = createSingleProcessApp({
     port: 0,
     host: '127.0.0.1',
     serverId: 'g3-test-server',
     corsOrigins,
+    publicOrigin,
     accounts,
   })
   apps.push(app)
@@ -200,6 +203,84 @@ function onDisconnect(socket: Socket) {
 }
 
 describe('G3 account HTTP integration', () => {
+  beforeAll(async () => {
+    await loadServerBase()
+  }, 60_000)
+
+  it.each(['same-origin', 'cross-site'])('restores independent GitHub seats with a %s browser cookie', async site => {
+    const origin = 'https://game.example'
+    const storage = openStorage({ driver: 'sqlite', filename: ':memory:' })
+    try {
+      await storage.migrate()
+      const { accounts } = services(undefined, [origin + '/account'])
+      const directory = new SQLAccountDirectory(storage, 'g3-test-server')
+      const host = await boot({ ...accounts, directory }, [origin], origin)
+      const { state, browserSecret } = await githubFlow(host, 'login', undefined, origin)
+      const headers = { Origin: origin, 'Content-Type': 'application/json', 'Sec-Fetch-Site': site }
+      const completed = await fetch(host.url + '/api/v1/auth/github/complete', {
+        method: 'POST',
+        headers,
+        body: JSON.stringify({
+          state,
+          browserSecret,
+          code: 'github-user:123',
+          intent: 'login',
+          profile,
+          rememberBrowser: true,
+        }),
+      })
+      expect(completed.status).toBe(201)
+      const { session } = (await completed.json()) as { session: ServerSession }
+      const cookie = completed.headers.get('set-cookie')!
+      const checkCookie = (value: string) => {
+        expect(value).toContain('HttpOnly')
+        expect(value).toContain('Secure')
+        expect(value).toContain(site === 'cross-site' ? 'SameSite=None' : 'SameSite=Strict')
+        expect(value.includes('Partitioned')).toBe(site === 'cross-site')
+      }
+      checkCookie(cookie)
+      const remembered = { ...headers, Cookie: cookie.split(';')[0] }
+      const guest = await host.app.sessions.create(profile)
+      const checkGuest = async () => {
+        const response = await fetch(host.url + '/api/v1/session', {
+          headers: { ...remembered, Authorization: `Bearer ${guest.token}` },
+        })
+        return response.json()
+      }
+      expect(await checkGuest()).toMatchObject({ browserLoginAvailable: true })
+      const socket = io(host.url, { auth: { token: guest.token }, transports: ['websocket'], reconnection: false })
+      sockets.push(socket)
+      await new Promise<void>((resolve, reject) => socket.once('connect', resolve).once('connect_error', reject))
+      expect(await checkGuest()).toEqual(guest)
+      const restore = (requestOrigin = origin, token?: string) =>
+        fetch(host.url + '/api/v1/auth/browser-session', {
+          method: 'POST',
+          headers: { ...remembered, Origin: requestOrigin, ...(token && { Authorization: `Bearer ${token}` }) },
+          body: '{}',
+        })
+      expect(await (await restore(origin, guest.token)).json()).toEqual({ session: null })
+      expect(socket.connected).toBe(true)
+      expect((await restore('https://other.example')).status).toBe(403)
+      const response = await restore()
+      expect(response.headers.get('access-control-allow-origin')).toBe(origin)
+      expect(response.headers.get('access-control-allow-credentials')).toBe('true')
+      const { session: other } = (await response.json()) as { session: ServerSession }
+      expect(other.principal).toEqual(session.principal)
+      expect(other.seatId).not.toBe(session.seatId)
+      expect(other.token).not.toBe(session.token)
+      expect((await request(host.url, '/session', 'GET', undefined, session.token)).status).toBe(200)
+      const logout = await fetch(host.url + '/api/v1/session', {
+        method: 'DELETE',
+        headers: { ...remembered, Authorization: `Bearer ${other.token}` },
+        body: JSON.stringify({ forgetBrowser: true }),
+      })
+      checkCookie(logout.headers.get('set-cookie')!)
+      expect(await (await restore()).json()).toEqual({ session: null })
+    } finally {
+      await storage.close()
+    }
+  })
+
   it('retains guest-only defaults and requires explicit stable server configuration', async () => {
     const guest = await boot()
     const info = await request(guest.url, '/server-info')
