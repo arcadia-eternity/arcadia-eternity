@@ -1,5 +1,12 @@
 # Changelog
 
+## [6.10.0](https://github.com/arcadia-eternity/arcadia-eternity/compare/data-pack-base-v6.9.2...data-pack-base-v6.10.0) (2026-12-14)
+
+
+### ✨ Features
+
+* **battle:** balance random teams by defensive coverage and preset synergy ([58d9885](https://github.com/arcadia-eternity/arcadia-eternity/commit/58d9885691cb78be8e99bd9ffe185af978027074))
+
 ## [6.9.2](https://github.com/arcadia-eternity/arcadia-eternity/compare/data-pack-base-v6.9.1...data-pack-base-v6.9.2) (2026-12-13)
 
 
