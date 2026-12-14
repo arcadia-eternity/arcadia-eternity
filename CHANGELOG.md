@@ -1,5 +1,17 @@
 # Changelog
 
+## [6.28.0](https://github.com/arcadia-eternity/arcadia-eternity/compare/arcadia-eternity-v6.27.0...arcadia-eternity-v6.28.0) (2026-12-14)
+
+
+### ✨ Features
+
+* **battle:** add Chaoyite and three random battle builds ([403353a](https://github.com/arcadia-eternity/arcadia-eternity/commit/403353a66cc69eeb214ee647080e3800b735a1f9))
+
+
+### 🐛 Bug Fixes
+
+* **auth:** restore web logins across tabs on paired cross-site deployments ([dbdce40](https://github.com/arcadia-eternity/arcadia-eternity/commit/dbdce406c7d3b6474593c025b4b616e2d651276a))
+
 ## [6.27.0](https://github.com/arcadia-eternity/arcadia-eternity/compare/arcadia-eternity-v6.26.5...arcadia-eternity-v6.27.0) (2026-12-14)
 
 
