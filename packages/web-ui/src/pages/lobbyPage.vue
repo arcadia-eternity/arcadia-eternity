@@ -16,6 +16,13 @@
       <MatchmakingPanel v-if="!matchmaking.unavailable && !showCreateRoomDialog" />
     </section>
 
+    <router-link
+      to="/expedition"
+      class="mt-5 flex items-center justify-between rounded-xl bg-gradient-to-r from-slate-950 to-teal-800 px-6 py-5 text-white"
+    >
+      <strong class="text-xl">阿卡迪亚远征</strong>
+      <span class="text-amber-200">单人挑战</span>
+    </router-link>
     <section class="border-b border-slate-200 py-6" aria-label="私人房间">
       <h2 class="text-lg font-semibold text-gray-800 mb-4 flex items-center gap-2">
         <el-icon><User /></el-icon>私人房间

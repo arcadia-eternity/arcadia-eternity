@@ -2,6 +2,7 @@ import { releaseProxy } from 'comlink'
 import type { ContentPrototypeData } from '../engine/content/definition-catalog'
 import type { BattleOptions } from '../engine/api'
 import type { Battle } from '../engine/battle'
+import { AIPlayer } from '../engine/player'
 import { LocalBattleSystem, type NativeBattleHostOptions, type NativeMessageView } from '../host/local-battle'
 import { prepareSandboxContent, type SandboxContent, type SandboxContentOptions } from './content'
 import { SandboxFault, sandboxPolicy, type EffectModuleArtifact } from './contracts'
@@ -17,6 +18,14 @@ export interface SandboxEnvironment {
   }[]
 }
 export interface SandboxBattleInput {
+  readonly opening?: {
+    health: readonly number[]
+    rage: number
+    opponentRage: number
+    tactical: boolean
+    clearStageEffect?: string
+    extraSkills?: readonly (readonly string[])[]
+  }
   readonly environment: SandboxEnvironment
   readonly players: readonly unknown[]
   readonly aiPlayerIds?: readonly string[]
@@ -224,7 +233,33 @@ export class SandboxBattleRuntime {
         individualValueMax: input.options?.individualValueMax,
         enhancementActive: input.options?.enhancementActive === true,
       })
+      if (input.opening) {
+        const { health, rage, opponentRage, tactical, extraSkills } = input.opening
+        if (
+          !(second instanceof AIPlayer) ||
+          health.length !== first.team.length ||
+          !health.every(value => value > 0 && value <= 1) ||
+          ![rage, opponentRage].every(value => Number.isInteger(value) && value >= 0 && value <= 100)
+        )
+          throw new Error('Invalid local battle opening')
+        extraSkills?.forEach((skills, index) => {
+          const pet = second.team[index]
+          if (!pet || skills.length > 5) throw new Error('Invalid opponent loadout')
+          for (const id of skills) {
+            const skill = content.skills.find(entry => entry.id === id)
+            if (!skill || pet.baseSkills.includes(skill)) throw new Error('Invalid opponent skill')
+            pet.baseSkills.push(skill)
+          }
+        })
+        first.currentRage = rage
+        second.currentRage = opponentRage
+        if (tactical) second.tactical = { clearStageEffect: input.opening.clearStageEffect }
+      }
       this.battle = content.createBattle(first, second, input.options)
+      input.opening?.health.forEach((fraction, index) => {
+        const pet = first.team[index]
+        pet.currentHp = Math.max(1, Math.round(pet.stat.maxHp * fraction))
+      })
       this.observe(this.battle)
       this.system = new LocalBattleSystem(
         this.battle,

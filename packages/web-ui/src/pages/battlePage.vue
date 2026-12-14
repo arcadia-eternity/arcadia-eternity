@@ -99,6 +99,7 @@ import { useRoute, useRouter } from 'vue-router'
 
 // Props 定义
 interface Props {
+  expedition?: { background: string; music: string }
   replayMode?: boolean
   localReportId?: string
   enableDeveloperMode?: boolean
@@ -111,6 +112,7 @@ const props = withDefaults(defineProps<Props>(), {
   enableDeveloperMode: false,
   spectatorMode: false,
 })
+const emit = defineEmits<{ pause: [] }>()
 
 enum PanelState {
   SKILLS = 'skills',
@@ -276,13 +278,15 @@ const isFullscreen = vueUseIsFullscreen
 const exitFullscreen = exitFullscreenWithOrientation
 const toggleFullscreen = toggleFullscreenWithOrientation
 const showOrientationHint = computed(
-  () => isMobile.value && isPortrait.value && !isFullscreen.value && !orientationHintDismissed.value,
+  () =>
+    !props.expedition && isMobile.value && isPortrait.value && !isFullscreen.value && !orientationHintDismissed.value,
 )
+const portraitCommands = computed(() => props.expedition && isPortrait.value && !isFullscreen.value)
 
 // VueUse的useFullscreen会自动处理全屏状态变化，无需手动监听
 
 // 初始化音乐但不自动播放
-const { startMusic, stopMusic } = useMusic(false)
+const { startMusic, stopMusic } = useMusic(false, props.expedition?.music)
 
 provide(logMessagesKey, store.log)
 const preferredMotion = usePreferredReducedMotion()
@@ -399,7 +403,11 @@ const spriteTransition = ref<{ side: 'left' | 'right'; nextPresentation?: Sprite
 
 const backgroundChoice = Math.random()
 const backgroundSource = computed(() => {
-  const selected = battleScene(mediaEnvironment(), 'background', gameSettingStore.background)
+  const selected = battleScene(
+    mediaEnvironment(),
+    'background',
+    props.expedition?.background ?? gameSettingStore.background,
+  )
   if (selected) return selected
   if (gameSettingStore.background === 'random') {
     return Object.values(resourceStore.background.byId)[
@@ -496,7 +504,13 @@ watchEffect(() => {
   battleMedia.update(
     activeMediaCatalog(),
     pets,
-    gameSettingStore,
+    props.expedition
+      ? {
+          battleRenderer: gameSettingStore.battleRenderer,
+          background: props.expedition.background,
+          battleMusic: props.expedition.music,
+        }
+      : gameSettingStore,
     globalMarks.value.map(mark => mark.baseId),
   )
 })
@@ -1227,6 +1241,7 @@ const navigateToMatchmaking = async () => {
 }
 
 const navigateToHome = async () => {
+  if (props.expedition) return emit('pause')
   if (isFullscreen.value) {
     await exitFullscreen()
   }
@@ -2353,7 +2368,7 @@ onUnmounted(async () => {
   }
 
   // 清理战斗状态 - 观战者不发送surrender
-  if (store.battleInterface === departingBattle) {
+  if (!props.expedition && store.battleInterface === departingBattle) {
     if (isSpectatorMode.value || skipSurrenderOnUnmount.value) {
       await store.resetBattleWithoutSurrender()
     } else {
@@ -2464,6 +2479,7 @@ watch(
 
       showKoBanner.value = true
       playVictorySound()
+      if (props.expedition) return
       await nextTick()
 
       if (koBannerRef.value) {
@@ -2510,7 +2526,49 @@ watch(
 </script>
 
 <template>
-  <div ref="battleContainerRef" class="battle-viewport">
+  <div ref="battleContainerRef" class="battle-viewport" :class="{ 'exp-portrait': portraitCommands }">
+    <section v-if="portraitCommands && battlePresentationReady" class="exp-commands" aria-label="远征指令">
+      <div class="exp-vitals">
+        <template v-for="side in [currentPlayer, opponentPlayer]" :key="side?.id">
+          <div v-if="side">
+            <strong>{{ store.getPetById(side.activePet)?.name }}</strong> · 怒 {{ side.rage }}<br />
+            体力 {{ store.getPetById(side.activePet)?.currentHp }} / {{ store.getPetById(side.activePet)?.maxHp }}
+          </div>
+        </template>
+      </div>
+      <div class="exp-line">
+        <span>第 {{ currentTurn || 1 }} 回合</span>
+        <span v-if="!battleActionsReady">结算中…</span>
+        <span v-else-if="plan">{{ store.getPetById(plan.pet)?.name }} · 换入后怒气 {{ plan.rage }}</span>
+        <span v-else-if="!availableSkills.some(skill => isSkillAvailable(skill.id))">选择队员或空过</span>
+      </div>
+      <div class="exp-moves">
+        <button
+          v-for="skill in availableSkills"
+          :key="skill.id"
+          :disabled="!isSkillAvailable(skill.id)"
+          @click="handleSkillClick(skill.id)"
+        >
+          {{ i18next.t(`${skill.baseId}.name`, { ns: 'skill', nsSeparator: false }) }}
+          <small
+            >威力 {{ skill.power }} · 怒 {{ skill.rage }}
+            <b v-if="skill.power">×{{ getTypeEffectiveness(skill) }}</b></small
+          >
+        </button>
+        <button :disabled="!waitAction" @click="waitAction && store.sendplayerSelection(waitAction)">空过</button>
+      </div>
+      <div class="exp-switch">
+        <button
+          v-for="pet in currentPlayerTeam"
+          :key="pet.id"
+          :aria-pressed="pet.id === (draftPet ?? currentPlayer?.activePet)"
+          :disabled="!isPetSwitchable(pet.id)"
+          @click="handlePetSelect(pet.id)"
+        >
+          {{ pet.name }}<small>{{ pet.currentHp }} / {{ pet.maxHp }}</small>
+        </button>
+      </div>
+    </section>
     <div data-testid="battle-actions-ready" :data-ready="battleActionsReady ? 'true' : 'false'" class="sr-only">
       {{ battleActionsReady ? 'ready' : 'pending' }}
     </div>
@@ -2549,7 +2607,7 @@ watch(
           :progress="overallProgress"
           :error="loadingError"
           :replay="isReplayMode"
-          :motion="effectiveMotion"
+          :motion="props.expedition ? 'reduced' : effectiveMotion"
           @retry="retryReplayLoading"
           @exit="isReplayMode ? goBackFromReplay() : navigateToHome()"
           @finished="loadingFinished = true"
@@ -2866,7 +2924,7 @@ watch(
 
         <Transition name="fade">
           <div
-            v-if="showBattleEndUI"
+            v-if="showBattleEndUI && !props.expedition"
             class="fixed inset-0 bg-black/80 flex items-center justify-center"
             :class="Z_INDEX_CLASS.BATTLE_END_UI"
           >

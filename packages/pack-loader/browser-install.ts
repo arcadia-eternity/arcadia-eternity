@@ -4,6 +4,7 @@ export {
   matchesShippedPacks,
   matchesShippedRecipe,
   readShippedPacks,
+  readExpeditionPacks,
 } from './src/npm/shipped-packs'
 export { assembleInstallation, installationDigest, installationPresentationDigest } from './src/npm/assemble'
 export { validatePrebuiltEffectModule } from './src/npm/validate-effect'

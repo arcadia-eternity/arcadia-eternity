@@ -4,6 +4,9 @@ import {
   BattlePhase,
   type BattleState,
   BattleStatus,
+  Category,
+  ELEMENT_CHART,
+  elementMultiplier,
   type Events,
   MAX_RAGE,
   type PlayerMessage,
@@ -261,6 +264,7 @@ export class Player {
   }
 }
 export class AIPlayer extends Player {
+  declare tactical?: { clearStageEffect?: string }
   private decisionPending = false
   private phaseChangeRegistered = false
   constructor(name: string, id: playerId, team: Pet[]) {
@@ -321,7 +325,7 @@ export class AIPlayer extends Player {
 
   private async handleSwitch() {
     const availableActions = this.getAvailableSelection()
-    const selection = this.selectRandom(availableActions)
+    const selection = this.tactical ? this.makeAIDecision() : this.selectRandom(availableActions)
     this.battle!.setSelection(selection)
   }
 
@@ -335,6 +339,54 @@ export class AIPlayer extends Player {
     const combatActions = availableActions
       .filter(action => action.type === 'use-skill' || action.type === 'switch-skill')
       .filter(action => action.skill !== null)
+
+    if (this.tactical && availableActions.length) {
+      const battle = this.battle!
+      const target = battle.getOpponent(this).activePet
+      const purge = this.tactical.clearStageEffect
+      const boosted = purge && !target.getClearableStatStageMarks().next().done
+      const chart = battle.elementMultipliers ?? ELEMENT_CHART
+      const score = (action: PlayerSelection) => {
+        const pet =
+          action.type === 'switch-pet' || action.type === 'switch-skill'
+            ? battle.getPetByID(action.pet)
+            : this.activePet
+        if ((action.type === 'use-skill' || action.type === 'switch-skill') && action.skill) {
+          const skill = battle.getSkillByID(action.skill)
+          if (boosted && skill.effects.some(effect => effect.id === purge)) return 500
+          if (skill.category === Category.Status) return battle.currentTurn <= 2 ? 65 : 8
+          const physical =
+            skill.category === Category.Physical || (skill.category === Category.Climax && pet.stat.atk > pet.stat.spa)
+          const offense = physical ? pet.stat.atk : pet.stat.spa
+          const defense = physical ? target.stat.def : target.stat.spd
+          const priority =
+            (target.currentHp < target.stat.maxHp * 0.25 || target.stat.spe > pet.stat.spe) && skill.priority > 0
+              ? 55
+              : 0
+          return (
+            priority +
+            (skill.power *
+              (skill.sureHit ? 1 : skill.accuracy / 100) *
+              (skill.sureCrit ? 1.5 : 1) *
+              elementMultiplier(chart, skill.element, target.element) *
+              (skill.element === pet.element ? 1.5 : 1) *
+              offense) /
+              Math.max(1, defense)
+          )
+        }
+        if (pet !== this.activePet) {
+          const advantage = elementMultiplier(chart, pet.element, target.element)
+          const exposed = elementMultiplier(chart, target.element, this.activePet.element) > 1
+          const forced = !this.activePet.isAlive || battle.pendingForcedSwitches.includes(this)
+          return forced || (exposed && (battle.pendingFaintSwitch === this || battle.currentTurn % 3 === 1))
+            ? 35 * advantage + (20 * pet.currentHp) / pet.stat.maxHp
+            : -20
+        }
+        return 0
+      }
+      const ranked = availableActions.map(action => ({ action, value: score(action) + battle.randomInt(0, 12) }))
+      return ranked.sort((left, right) => right.value - left.value)[0].action
+    }
 
     // Filter powerful skill actions (power > 80)
     const powerfulSkills = combatActions.filter(action => this.battle!.getSkillByID(action.skill!).power > 80)

@@ -399,7 +399,12 @@ export async function listBrowserEnvironments(): Promise<BrowserEnvironmentInfo[
 }
 
 export async function acquireBrowserEnvironment(id: string) {
-  const { info: entry, material } = await readBrowserInstallation(id)
+  const { info, material } = await readBrowserInstallation(id)
+  return acquireInstallation(info, material)
+}
+
+export async function acquireInstallation(entry: BrowserEnvironmentInfo, material: BrowserEnvironmentMaterial) {
+  const id = entry.id
   const owned = acquirePackageAssets(material.assets)
   let unregister: (() => void) | undefined
   let releaseSkins: (() => void) | undefined

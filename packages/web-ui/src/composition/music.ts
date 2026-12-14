@@ -6,13 +6,13 @@ import { useResourceStore } from '@/stores/resource'
 import { computed, onMounted, watch } from 'vue'
 import { storeToRefs } from 'pinia'
 
-export function useMusic(autoPlay: boolean = true) {
+export function useMusic(autoPlay: boolean = true, sceneMusic?: string) {
   const gameSettingStore = useGameSettingStore()
   const resourceStore = useResourceStore()
 
   const volume = computed(() => Math.min(1, Math.max(0, gameSettingStore.musicVolume / 100)))
   const musicSrc = computed(() => {
-    const selected = battleScene(mediaEnvironment(), 'music', gameSettingStore.battleMusic)
+    const selected = battleScene(mediaEnvironment(), 'music', sceneMusic ?? gameSettingStore.battleMusic)
     if (selected) return selected
     if (gameSettingStore.battleMusic === 'random') {
       if (resourceStore.music.allIds.length === 0) {

@@ -300,7 +300,7 @@ const ledger = {
   AIPlayer: {
     ctor: AIPlayer,
     fields:
-      'lastStateMessage selection disabledSelections activePet attributeSystem name id team decisionPending phaseChangeRegistered',
+      'lastStateMessage selection disabledSelections activePet attributeSystem name id team decisionPending phaseChangeRegistered tactical',
     runtime: 'emitter battle owner messageCallbacks',
   },
   Pet: {
@@ -1090,6 +1090,7 @@ function validateSnapshot(input: unknown, catalog: SnapshotCatalog): BattleSnaps
       ])
       if (Object.keys(node.fields).some(key => !allowed.has(key))) throw new Error('Unknown snapshot domain field')
       const optional = new Set(node.kind === 'Pet' ? ['currentAbility', 'currentEmblem'] : [])
+      if (node.kind === 'AIPlayer') optional.add('tactical')
       if (node.kind === 'Battle') {
         optional.add('individualValueMax')
         optional.add('eventSequence')

@@ -1,6 +1,7 @@
 <template>
   <div class="max-w-4xl w-full mx-auto p-6 min-h-[calc(100vh-60px)] flex flex-col justify-start gap-6">
     <h1 class="text-3xl font-bold text-center text-gray-800">本地对战</h1>
+    <router-link class="self-center font-semibold text-teal-700" to="/expedition">阿卡迪亚远征 · 单人挑战</router-link>
 
     <div class="bg-gray-50 rounded-lg p-6 shadow-lg border border-gray-200">
       <div class="mb-6 p-4 bg-white rounded-md border border-gray-200 flex flex-col gap-3">

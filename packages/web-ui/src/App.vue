@@ -186,6 +186,12 @@
             <span>人机对战</span>
           </router-link>
           <router-link
+            to="/expedition"
+            @click="showMobileMenu = false"
+            class="flex items-center gap-4 px-6 py-4 text-gray-600"
+            >阿卡迪亚远征</router-link
+          >
+          <router-link
             to="/storage"
             @click="showMobileMenu = false"
             class="flex items-center gap-4 px-6 py-4 text-gray-600 no-underline text-base font-medium transition-all border-l-4 border-transparent hover:bg-gray-100 hover:text-gray-800"
@@ -469,7 +475,9 @@
       <div
         v-if="
           !isMobile &&
-          !['Battle', 'LocalBattleReportPlay', 'AuthorWorkspace', 'Management'].includes(String($route.name))
+          !['Battle', 'Expedition', 'LocalBattleReportPlay', 'AuthorWorkspace', 'Management'].includes(
+            String($route.name),
+          )
         "
         class="fixed bottom-4 left-4 z-30 pointer-events-none"
       >

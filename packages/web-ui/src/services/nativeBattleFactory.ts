@@ -37,6 +37,7 @@ export type NativeWebBattleConfig = Pick<
 > &
   NativeBattleHostOptions & {
     ai?: { enabled?: boolean; players?: readonly ('playerA' | 'playerB')[] }
+    opening?: SandboxBattleInput['opening']
     environment?: SandboxEnvironment
   }
 
@@ -76,6 +77,7 @@ export async function createSandboxWebBattleSession(
   const environment = options.environment ?? (await readExplicitWebRuntime(signal))
   const data = environment.data
   const input: SandboxBattleInput = {
+    ...(options.opening ? { opening: options.opening } : {}),
     environment,
     players: teams,
     aiPlayerIds: teams.filter((_, index) => ai.has(index === 0 ? 'playerA' : 'playerB')).map(player => player.id),

@@ -205,6 +205,46 @@ it('terminates a stuck startup and preserves another active battle', async () =>
   await healthy.ready()
   expect((await healthy.waitForPendingDecision()).selections[0].length).toBeGreaterThan(0)
 }, 20_000)
+it('restricts custom openings to AI matches and restores the expanded AI loadout', async () => {
+  const host = manager({ cleanupMs: 5000 })
+  const base = small()
+  const extra = ['jab', 'tap', 'rush', 'climax1', 'climax2']
+  const skills = ['strike', ...extra].map(id => ({
+    id,
+    element: 'Normal',
+    category: id.startsWith('climax') ? 'Climax' : 'Physical',
+    power: 50,
+    rage: 10,
+    accuracy: 100,
+  }))
+  const spec = { ...base, environment: { ...base.environment, data: { ...base.environment.data, skills } } }
+  const opening = { health: [0.5], rage: 45, opponentRage: 55, tactical: true, extraSkills: [extra] }
+  await expect(host.create({ ...spec, opening })).rejects.toThrow(/Invalid local battle opening/)
+  const normal = { ...spec, aiPlayerIds: ['1'.repeat(21)] }
+  const match = { ...normal, opening }
+  const battle = await host.create(match)
+  const before = await battle.getState(undefined, true)
+  expect(before.players.map(player => player.rage)).toEqual([45, 55])
+  expect(before.players[0].team![0].currentHp).toBe(155)
+  expect(before.players[1].team![0].skills!.map(move => move.baseId)).toEqual(['strike', ...extra])
+  expect(before.players[1].team![0].skills!.filter(move => move.category === 'Climax')).toHaveLength(2)
+  const snapshot = await battle.createRuntimeSnapshot()
+  await battle.cleanup()
+  const restored = await host.create(match)
+  await restored.restoreRuntimeSnapshot(snapshot)
+  expect(await restored.getState(undefined, true)).toEqual(before)
+  await restored.cleanup()
+  const plain = await host.create(normal)
+  const regular = await plain.getState(undefined, true)
+  const baseline = await plain.createRuntimeSnapshot()
+  await plain.cleanup()
+  const ordinary = await host.create(normal)
+  await ordinary.restoreRuntimeSnapshot(baseline)
+  expect(await ordinary.getState(undefined, true)).toEqual(regular)
+  expect(regular.players[0].team![0].currentHp).toBe(310)
+  expect(regular.players[1].team![0].skills).toHaveLength(1)
+  await ordinary.cleanup()
+}, 20_000)
 it('reconstructs an official waiting checkpoint in a fresh Worker and continues identically', async () => {
   const host = manager({ cleanupMs: 5000 }),
     spec = fixture(),
