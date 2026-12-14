@@ -1,8 +1,9 @@
-import { afterEach, describe, expect, it } from 'vitest'
+import { afterEach, beforeAll, describe, expect, it } from 'vitest'
 import { io, type Socket } from 'socket.io-client'
 import { openStorage, SQLAccountDirectory } from '@arcadia-eternity/database'
 import type { AccountIdentity, ServerInfo, ServerSession } from '@arcadia-eternity/protocol'
 import { createSingleProcessApp, type G3AccountServices } from '../src/runtime/app'
+import { loadServerBase } from '../src/runtime/native'
 import { AccountDirectoryError, type AccountDirectory, type VerifiedIdentity } from '../src/runtime/accounts/directory'
 import { EmailCodeVerifier, ProviderError, type AuthIntent } from '../src/runtime/providers'
 
@@ -202,6 +203,10 @@ function onDisconnect(socket: Socket) {
 }
 
 describe('G3 account HTTP integration', () => {
+  beforeAll(async () => {
+    await loadServerBase()
+  }, 60_000)
+
   it.each(['same-origin', 'cross-site'])('restores independent GitHub seats with a %s browser cookie', async site => {
     const origin = 'https://game.example'
     const storage = openStorage({ driver: 'sqlite', filename: ':memory:' })
