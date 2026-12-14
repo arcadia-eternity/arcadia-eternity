@@ -61,10 +61,23 @@ const routes: RouteRecordRaw[] = [
     name: 'Environments',
     beforeEnter: to => {
       if (to.query.panel === 'packages' && (!to.query.target || to.query.target === 'local'))
-        return { name: isDesktop ? 'Creation' : 'BrowserPackages', replace: true }
+        return { path: '/packages', replace: true }
     },
     component: () => import('@/features/content/EnvironmentManagerPage.vue'),
     meta: { title: '环境' },
+  },
+  {
+    path: '/packages',
+    name: isDesktop ? 'LocalPackages' : 'BrowserPackages',
+    component: () => import('@/features/content/EnvironmentManagerPage.vue'),
+    props: { packageLibrary: true },
+    meta: { title: isDesktop ? '本地包库' : '浏览器包库' },
+  },
+  {
+    path: '/environments/source/:projectId',
+    name: 'EnvironmentSource',
+    component: isDesktop ? () => import('@/features/authoring/AuthorWorkspacePage.vue') : LocalContentOnlyPage,
+    meta: { title: '环境编辑与发布' },
   },
   {
     path: '/settings/local-service',
@@ -237,13 +250,6 @@ if (import.meta.env.DEV) {
 }
 
 const webOnlyRoutes: RouteRecordRaw[] = [
-  {
-    path: '/packages',
-    name: 'BrowserPackages',
-    component: () => import('@/features/content/ContentPackagesPanel.vue'),
-    props: { location: 'browser' },
-    meta: { title: '浏览器包库' },
-  },
   {
     path: '/download',
     name: 'Download',

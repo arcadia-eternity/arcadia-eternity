@@ -46,6 +46,40 @@ async function desktop(run) {
   }
 }
 
+test(
+  'desktop publishes an editable environment from its own editor without listing a pack project',
+  { skip: !enabled, timeout: 120000 },
+  async () => {
+    await desktop(async ({ page, expect }) => {
+      await page.goto(new URL('/environments', page.url()).href)
+      const publish = page.getByRole('button', { name: '发布新版本', exact: true })
+      const copy = page.getByRole('button', { name: '复制环境', exact: true })
+      await expect(copy).toBeVisible({ timeout: 30000 })
+      await expect(publish).toHaveCount(0)
+      await copy.click()
+      const form = page.getByRole('form', { name: '编辑环境' })
+      await form.getByLabel('名称', { exact: true }).fill('发行验收')
+      await form.getByRole('button', { name: '保存并应用' }).click()
+      await expect(publish).toBeVisible({ timeout: 30000 })
+      await publish.click()
+      await expect(page.getByRole('heading', { name: '发布新版本' })).toBeVisible({ timeout: 15000 })
+      await expect(page.getByText('许可证 MIT', { exact: true })).toBeVisible()
+      const releaseUrl = page.url()
+      assert.match(releaseUrl, /\/environments\/source\/[^/?]+\?view=release$/)
+      await page.getByRole('link', { name: '编辑环境' }).click()
+      await expect(form.getByLabel('名称', { exact: true })).toHaveValue('发行验收')
+      await form.getByLabel('名称', { exact: true }).fill('发行验收二')
+      await form.getByRole('button', { name: '保存并应用' }).click()
+      await publish.click()
+      await expect(page).toHaveURL(releaseUrl)
+      await expect(page.locator('.brand')).toContainText('发行验收二')
+      await page.goto(new URL('/creation', page.url()).href)
+      await expect(page.getByRole('button', { name: '新建内容包', exact: true })).toBeVisible()
+      await expect(page.locator('.package-list')).not.toContainText('发行验收')
+    })
+  },
+)
+
 test('desktop logging survives a detached launcher pipe', { skip: !enabled, timeout: 60000 }, async () => {
   await desktop(async ({ app, page }) => {
     await app.evaluate(({ dialog }) => {
@@ -70,7 +104,7 @@ test(
   { skip: !enabled, timeout: 120000 },
   async () => {
     await desktop(async ({ page, expect }) => {
-      await page.goto((process.env.ARCADIA_AUTHOR_TEST_ORIGIN || 'http://127.0.0.1:5183') + '/creation')
+      await page.goto((process.env.ARCADIA_AUTHOR_TEST_ORIGIN || 'http://127.0.0.1:5183') + '/packages')
       await page.getByRole('button', { name: '浏览内容（只读）', exact: true }).click()
       await expect(page.getByRole('heading', { name: '精灵', exact: true })).toBeVisible()
       await expect(page.locator('.content-card')).toHaveCount(60, { timeout: 30000 })

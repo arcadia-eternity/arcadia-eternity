@@ -23,10 +23,12 @@ const props = defineProps<{
   dirty: boolean
   running: boolean
   version?: string
+  environmentPackage?: string
+  license?: string
   hasLock?: boolean
   pack?: AuthorJob
 }>()
-const emit = defineEmits<{ git: []; release: []; version: [] }>()
+const emit = defineEmits<{ git: []; release: []; version: []; rename: [] }>()
 interface ChangedFile {
   path: string
   staged: boolean
@@ -343,6 +345,14 @@ onBeforeUnmount(() => {
               <ArchiveBoxIcon aria-hidden="true" />
               <div>
                 <h2>本地发行检查</h2>
+                <div v-if="environmentPackage" class="actions">
+                  <code>{{ environmentPackage }}</code>
+                  <span v-if="license">许可证 {{ license }}</span>
+                  <button :disabled="busy || dirty || running" @click="emit('rename')">更改发行包名</button>
+                </div>
+                <p v-if="environmentPackage?.startsWith('@arcadia-local/')" class="error">
+                  申请工坊收录前，请改用自己的发行包名。
+                </p>
                 <p role="status" :class="{ passed: checkedRelease }">{{ checkLabel }}</p>
                 <p v-if="!hasLock" class="error" role="alert">缺少 package-lock.json，GitHub 发行需要它</p>
                 <p v-for="(item, index) in pack?.diagnostics" :key="index" class="error" role="alert">

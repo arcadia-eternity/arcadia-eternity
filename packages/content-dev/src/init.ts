@@ -11,6 +11,7 @@ import {
   writeInitialAuthorLock,
 } from './project.ts'
 import { errorCode } from './types.ts'
+import { normalizeEnvironmentDocument, type EnvironmentDocumentV2 } from './debug-environments.ts'
 
 const require = createRequire(import.meta.url)
 const usage = 'Usage: arcadia-content init <pack|environment> <directory> [--id <id>] [--offline]'
@@ -29,13 +30,33 @@ async function environmentTemplate() {
   throw new Error('The SDK is missing its environment template')
 }
 
-async function createEnvironment(directory: string, id: string) {
+export async function createEnvironmentReleaseSource(directory: string, input: unknown) {
+  const document = normalizeEnvironmentDocument(input)
+  await mkdir(directory)
+  try {
+    await createEnvironment(directory, document.id, document)
+  } catch (error) {
+    await rm(directory, { recursive: true, force: true })
+    throw error
+  }
+}
+
+async function createEnvironment(directory: string, id: string, document?: EnvironmentDocumentV2) {
   const sdkVersion: string = require('../package.json').version
   let baseVersion = '*'
   try {
     baseVersion = require(basePackage + '/package.json').version
   } catch (error) {
     if (errorCode(error) !== 'MODULE_NOT_FOUND') throw error
+  }
+  const { packages, ...declaration } = document ?? {
+    schemaVersion: 2,
+    id,
+    name: id,
+    packages: { [basePackage]: baseVersion },
+    sources: [],
+    rules: { schemaVersion: 1 },
+    requires: {},
   }
   const manifest = {
     name: '@arcadia-local/' + id,
@@ -53,18 +74,22 @@ async function createEnvironment(directory: string, id: string) {
     },
     engines: { arcadia: '^' + sdkVersion },
     devDependencies: { '@arcadia-eternity/content-sdk': sdkVersion },
-    dependencies: { [basePackage]: baseVersion },
-    arcadiaEnvironment: { schemaVersion: 2, id, name: id, sources: [], rules: { schemaVersion: 1 }, requires: {} },
+    dependencies: packages,
+    arcadiaEnvironment: declaration,
   }
-  await cp(await environmentTemplate(), directory, { recursive: true, force: false, errorOnExist: true })
+  const template = await environmentTemplate()
+  for (const file of await readdir(template))
+    await cp(join(template, file), join(directory, file), { recursive: true, force: false, errorOnExist: true })
   const teams = join(directory, 'debug', 'teams')
   await mkdir(teams, { recursive: true })
   await writeFile(join(directory, 'package.json'), JSON.stringify(manifest, null, 2) + '\n')
   await writeFile(join(directory, '.gitignore'), 'node_modules/\n.arcadia/\n/*.tgz\nrelease-output/\npack.log\n')
-  for (const [name, species, skill] of [
-    ['Blue', 'pet_dilan', 'skill_paida'],
-    ['Orange', 'pet_xiuxiu', 'skill_lizhua'],
-  ]) {
+  for (const [name, species, skill] of document
+    ? []
+    : [
+        ['Blue', 'pet_dilan', 'skill_paida'],
+        ['Orange', 'pet_xiuxiu', 'skill_lizhua'],
+      ]) {
     const id = name.toLowerCase()
     const stats = (value: number) => ({ hp: value, atk: value, def: value, spa: value, spd: value, spe: value })
     const pet = { name: species, species, level: 100, nature: 'Hardy', skills: [skill], evs: stats(0), ivs: stats(31) }

@@ -162,6 +162,7 @@ export interface WorkspaceSnapshot {
   project: ManifestArcadia
   name: string | undefined
   manifestVersion: string
+  license?: string
   dependencies: Record<string, string>
   arcadiaRange: string
   version: string | undefined
@@ -825,6 +826,7 @@ export class AuthorWorkspace extends EventEmitter {
       project,
       name: this.baseProject ? '基础包' : manifest.name,
       manifestVersion: source.version,
+      license: typeof manifest.license === 'string' ? manifest.license : undefined,
       dependencies: isRecord(manifest.dependencies)
         ? Object.fromEntries(
             Object.entries(manifest.dependencies).filter(
@@ -922,6 +924,16 @@ export class AuthorWorkspace extends EventEmitter {
       if (typeof input.value !== 'string' || valid(input.value) !== input.value)
         fail('SOURCE_INVALID', '请输入完整的 npm 版本号。', source.file)
       manifest.version = input.value
+    } else if (input.field === 'name' && this.projectKind === 'environment') {
+      if (
+        typeof input.value !== 'string' ||
+        input.value.length > 214 ||
+        !/^(?:@[a-z0-9][a-z0-9_.-]*\/)?[a-z0-9][a-z0-9_.-]*$/.test(input.value) ||
+        [basePackageName, 'constructor', 'prototype', 'node_modules', 'favicon.ico'].includes(input.value) ||
+        Object.hasOwn(manifest.dependencies ?? {}, input.value)
+      )
+        fail('SOURCE_INVALID', '环境发行包名无效或与依赖重名。', source.file)
+      manifest.name = input.value
     } else if (input.field === 'repository') {
       if (
         typeof input.value !== 'string' ||

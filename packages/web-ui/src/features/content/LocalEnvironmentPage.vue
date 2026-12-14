@@ -34,7 +34,7 @@ import EnvironmentReleaseUpdates, { type EnvironmentReleaseTarget } from './Envi
 import { workshopRelease } from './workshopRelease'
 import { createWorkshopSource } from '../workshop/workshopSource'
 import { installProjectBuild, joinLocalPackage, localEnvironmentRequest as call } from './localEnvironmentPackages'
-import { authorCall, type SourceProject } from '@/features/authoring/types'
+import { authorCall, editablePack, projectRoute, type SourceProject } from '@/features/authoring/types'
 import type { InstalledContentPackage } from '@/types/contentPackages'
 import type { EnvironmentMediaImport } from '@/types/mediaCacheArchive'
 import { useGameDataStore } from '@/stores/gameData'
@@ -104,6 +104,23 @@ function useCandidate() {
 }
 const gameData = useGameDataStore()
 const canAuthor = !!window.arcadiaDesktop?.author
+async function publishEnvironment(environment: ManagedEnvironment) {
+  if (busy.value || environment.builtin || environment.readOnly) return
+  busy.value = true
+  error.value = ''
+  try {
+    const project = await authorCall<SourceProject>({
+      action: 'prepare-environment-release',
+      environmentId: environment.document.id,
+      expectedRevision: environment.revision,
+    })
+    if (!disposed) await router.push(projectRoute(project, 'release'))
+  } catch (cause) {
+    error.value = cause instanceof Error ? cause.message : '无法打开发行设置'
+  } finally {
+    busy.value = false
+  }
+}
 interface Job {
   id: string
   kind: string
@@ -204,9 +221,9 @@ const navigation = computed<EnvironmentNavigation>(() => ({
 }))
 watch(entries, rows => emit('catalog', rows), { immediate: true })
 function select(key: string, startEdit = false) {
-  if (startEdit) editRequested.value = true
   selectedKey.value = key
   emit('select', key)
+  if (startEdit) editRequested.value = true
 }
 const relatedHostId = computed(
   () => entries.value.find(entry => entry.key === navigation.value.selected)?.hostEnvironmentId,
@@ -593,9 +610,10 @@ onMounted(async () => {
   await poll()
   try {
     await refreshMaterials()
-    const { packageId, projectId, environmentId, ...query } = route.query
+    const { packageId, projectId, environmentId, edit, ...query } = route.query
     if (typeof environmentId === 'string') {
-      if (entries.value.some(entry => entry.key === 'local/' + environmentId)) select('local/' + environmentId)
+      if (entries.value.some(entry => entry.key === 'local/' + environmentId))
+        select('local/' + environmentId, edit === '1')
       if (!disposed && typeof packageId !== 'string' && typeof projectId !== 'string') await router.replace({ query })
     }
     if (typeof packageId === 'string' || typeof projectId === 'string') {
@@ -604,7 +622,7 @@ onMounted(async () => {
         if (!candidate.value) error.value = '本地内容包不可用，请重新安装。'
       } else {
         sourceProject.value = (await authorCall<SourceProject[]>({ action: 'list' })).find(
-          row => row.id === projectId && !row.readOnly,
+          row => row.id === projectId && editablePack(row),
         )
         if (!sourceProject.value) error.value = '找不到可编辑的创作包。'
       }
@@ -668,7 +686,6 @@ onBeforeUnmount(() => {
       @navigate="select"
     >
       <template #toolbar>
-        <ElButton v-if="library || canAuthor" @click="router.push({ name: 'Creation' })">创作</ElButton>
         <ElButton @click="tasksOpen = true">任务</ElButton>
       </template>
     </ManagementEnvironments>
@@ -728,7 +745,13 @@ onBeforeUnmount(() => {
           )
       "
     >
-      <template #release>
+      <template #release="{ environment }">
+        <ElButton
+          v-if="canAuthor && !environment.builtin && !environment.readOnly"
+          :disabled="busy || preparing"
+          @click="publishEnvironment(environment)"
+          >发布新版本</ElButton
+        >
         <EnvironmentReleaseUpdates
           v-if="hasWorkshop && selectedReleases.length"
           :targets="selectedReleases"
@@ -763,7 +786,6 @@ onBeforeUnmount(() => {
           :busy="busy || preparing"
           :apply="applyEnvironmentReleaseUpdate"
         />
-        <ElButton v-if="library || canAuthor" @click="router.push({ name: 'Creation' })">创作</ElButton>
         <ElButton @click="tasksOpen = true">任务{{ activeTasks ? `（${activeTasks}）` : '' }}</ElButton>
         <ElButton :disabled="busy || preparing" @click="openRecipeInstaller">安装环境包</ElButton>
         <ElButton :disabled="busy" @click="openImport">导入环境</ElButton>

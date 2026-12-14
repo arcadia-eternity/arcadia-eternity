@@ -3,7 +3,9 @@ import { arcadiaRangeError, useNewPackageRange } from './useNewPackageRange'
 import { ElInput, ElMessageBox } from 'element-plus'
 import type { DependencyReferenceCatalog } from '@arcadia-eternity/content-sdk/workspace'
 import { defineAsyncComponent, nextTick, computed, onBeforeUnmount, onMounted, ref, shallowRef, watch } from 'vue'
-import { onBeforeRouteLeave, useRoute, useRouter } from 'vue-router'
+import { onBeforeRouteLeave, onBeforeRouteUpdate, useRoute, useRouter } from 'vue-router'
+import { useEnvironmentDrafts, discardEnvironmentChanges } from '@/features/content/unsavedEnvironment'
+import EnvironmentSourceEditor from '@/features/content/EnvironmentSourceEditor.vue'
 import { localStorageUnavailable } from '@/services/localStorage'
 import {
   PencilSquareIcon,
@@ -34,6 +36,8 @@ import type { Json } from '@arcadia-eternity/pack-loader/native'
 import { createCatalogIndex, textSource } from './catalog'
 import {
   authorCall,
+  editablePack,
+  projectRoute,
   jobStates,
   type AuthorSnapshot,
   type SourceRecord,
@@ -56,6 +60,8 @@ const busy = ref(false),
   search = ref('')
 const route = useRoute()
 const router = useRouter()
+const environmentDrafts = useEnvironmentDrafts()
+const packProjects = computed(() => projects.value.filter(editablePack))
 const tab = ref('species'),
   selectedId = ref(''),
   section = ref<'base' | 'references' | 'media'>('base')
@@ -83,15 +89,17 @@ const projectViews = [
 const environmentProject = computed(() => snapshot.value?.project.kind === 'environment')
 const visibleProjectViews = computed(() =>
   projectViews.filter(view => {
-    if (view.id === 'editor') return !environmentProject.value
+    if (view.id === 'editor' || view.id === 'ai') return !project.value?.localEnvironmentId
     if (view.id === 'release') return !readOnly.value
     return view.id !== 'git' || !readOnly.value
   }),
 )
 const projectView = computed<ProjectView>(() => {
   const requested = route.query?.view
-  if (requested === 'editor' && environmentProject.value) return 'settings'
-  return visibleProjectViews.value.find(view => view.id === requested)?.id ?? projectViews[0].id
+  return (
+    visibleProjectViews.value.find(view => view.id === requested)?.id ??
+    (project.value?.localEnvironmentId ? 'release' : environmentProject.value ? 'editor' : 'ai')
+  )
 })
 function projectLocation(view: ProjectView) {
   return { path: route.path, query: { ...route.query, view } }
@@ -111,7 +119,7 @@ const projectRangeError = computed(() => arcadiaRangeError(projectRange.value))
 function mayDiscardRange() {
   return !rangeDraft.value || window.confirm('放弃未保存的兼容范围修改？')
 }
-async function editPackage(field: 'version' | 'dependency', name?: string, remove = false) {
+async function editPackage(field: 'version' | 'dependency' | 'name', name?: string, remove = false) {
   const current = snapshot.value,
     id = project.value?.id
   if (!current || !id) return
@@ -121,6 +129,10 @@ async function editPackage(field: 'version' | 'dependency', name?: string, remov
       name = (await ElMessageBox.prompt('npm 包名', '添加运行依赖', options)).value.trim()
     let value: string | null = null
     if (remove) await ElMessageBox.confirm(name, '移除运行依赖？', { ...options, confirmButtonText: '移除' })
+    else if (field === 'name')
+      value = (
+        await ElMessageBox.prompt('npm 包名', '更改发行包名', { ...options, inputValue: current.name })
+      ).value.trim()
     else
       value = (
         await ElMessageBox.prompt(field === 'version' ? 'npm 版本号' : '依赖版本范围', name || '更改包版本', {
@@ -232,7 +244,7 @@ let timer: ReturnType<typeof setInterval>,
   mediaController: AbortController | undefined
 let reviewedPayload = ''
 const dirty = computed(() => pending.value.length > 0)
-const hasUnsavedChanges = computed(() => dirty.value || !!rangeDraft.value)
+const hasUnsavedChanges = computed(() => dirty.value || !!rangeDraft.value || environmentDrafts.dirty())
 const pendingFiles = computed(() => [
   ...new Set([...pending.value.map(draft => draft.file), ...(rangeDraft.value ? ['package.json'] : [])]),
 ])
@@ -757,6 +769,11 @@ async function openProject(next: SourceProject) {
   if (dirty.value) throw new Error('请先保存或放弃草稿，再切换项目。')
   if (!mayDiscardRange()) return
   rangeDraft.value = undefined
+  if (next.kind === 'environment' && route.name !== 'EnvironmentSource') {
+    busy.value = false
+    await router.replace(projectRoute(next, typeof route.query.view === 'string' ? route.query.view : 'editor'))
+    return
+  }
   const previous = project.value?.id
   epoch++
   mediaEpoch++
@@ -787,7 +804,7 @@ async function openProject(next: SourceProject) {
   skillCategory.value = 'all'
   const lastTab = localStorage.getItem(`arcadia-author-tab:${next.id}`) || 'species'
   tab.value = Object.hasOwn(contentTypes, lastTab) ? lastTab : 'species'
-  if (next.published) return
+  if (next.published || environmentProject.value) return
   localStorage.setItem('arcadia-author-project', next.id)
   if (route.params.projectId !== next.id)
     await router.replace({ name: 'AuthorWorkspace', params: { projectId: next.id } })
@@ -1166,7 +1183,7 @@ async function preview(file: string, resourceId?: string) {
   await readAsset(file, resourceId)
 }
 function beforeUnload(event: BeforeUnloadEvent) {
-  if (rangeDraft.value || (dirty.value && localStorageUnavailable.value)) {
+  if (environmentDrafts.dirty() || rangeDraft.value || (dirty.value && localStorageUnavailable.value)) {
     event.preventDefault()
     event.returnValue = ''
   }
@@ -1180,7 +1197,11 @@ watch(pendingFiles, (next, previous) => {
       error.value = String(cause)
     })
 })
-onBeforeRouteLeave(() => !busy.value && mayDiscardRange())
+const allowEnvironmentLeave = () => !environmentDrafts.dirty() || discardEnvironmentChanges()
+onBeforeRouteUpdate(
+  (to, from) => (to.path === from.path && to.query.view === from.query.view) || allowEnvironmentLeave(),
+)
+onBeforeRouteLeave(() => !busy.value && mayDiscardRange() && allowEnvironmentLeave())
 onMounted(async () => {
   window.addEventListener('beforeunload', beforeUnload)
   contextHeartbeat = setInterval(() => void publishContext(), 30000)
@@ -1206,13 +1227,14 @@ onMounted(async () => {
   }, 1000)
   await attempt(async () => {
     projects.value = await authorCall({ action: 'list' })
-    const last = projects.value.find(row => row.id === localStorage.getItem('arcadia-author-project'))
+    const last = packProjects.value.find(row => row.id === localStorage.getItem('arcadia-author-project'))
     const id = route.params.projectId
     const requested =
       typeof id === 'string' && id
         ? (projects.value.find(row => row.id === id) ??
           (await authorCall<SourceProject>({ action: 'browse-package', packageId: id })))
         : undefined
+    if (route.name === 'EnvironmentSource' && requested?.kind !== 'environment') throw new Error('找不到环境源码')
     if (disposed) return
     if (requested || last) await openProject((requested || last)!)
   })
@@ -1236,23 +1258,30 @@ onBeforeUnmount(() => {
   <main class="author-page">
     <header class="app-header">
       <div class="brand">
-        <router-link to="/creation">创作</router-link><span v-if="project" aria-hidden="true">/</span>
+        <router-link
+          v-if="environmentProject"
+          :to="{ path: '/environments', query: { environmentId: project?.localEnvironmentId } }"
+          >环境</router-link
+        >
+        <router-link v-else-if="project?.published" to="/packages">本地包库</router-link>
+        <router-link v-else to="/creation">创作</router-link>
+        <span v-if="project" aria-hidden="true">/</span>
+        <strong v-if="environmentProject || project?.published">{{ project?.name }}</strong>
         <select
-          v-if="project"
+          v-else-if="project"
           class="project-switch"
           aria-label="切换项目"
           :value="project.id"
           :disabled="busy || dirty"
           @change="switchProject"
         >
-          <option v-if="project.published" :value="project.id" disabled>{{ project.name }}</option>
-          <option v-for="row in projects" :key="row.id" :value="row.id">{{ row.name }}</option>
+          <option v-for="row in packProjects" :key="row.id" :value="row.id">{{ row.name }}</option>
           <option value="">打开项目文件夹…</option>
         </select>
         <span v-if="readOnly" class="badge">只读</span>
         <small v-if="project?.published">已安装 {{ snapshot?.version }}</small>
       </div>
-      <label v-if="project && projectView === 'editor'"
+      <label v-if="project && !environmentProject && projectView === 'editor'"
         >内容语言<select v-model="locale" :disabled="busy">
           <option v-for="language in languages" :key="language">{{ language }}</option>
         </select></label
@@ -1331,12 +1360,20 @@ onBeforeUnmount(() => {
     <div v-if="project && snapshot" class="play-toolbar">
       <nav class="project-views" aria-label="项目视图">
         <RouterLink
+          v-if="project.localEnvironmentId"
+          :to="{ path: '/environments', query: { environmentId: project.localEnvironmentId, edit: '1' } }"
+        >
+          <PencilSquareIcon aria-hidden="true" />编辑环境
+        </RouterLink>
+        <RouterLink
           v-for="view in visibleProjectViews"
           :key="view.id"
           :to="projectLocation(view.id)"
           :aria-current="projectView === view.id ? 'page' : undefined"
         >
-          <component :is="view.icon" aria-hidden="true" />{{ view.label }}
+          <component :is="view.icon" aria-hidden="true" />{{
+            environmentProject && view.id === 'editor' ? '编辑环境' : view.label
+          }}
         </RouterLink>
       </nav>
       <template v-if="!readOnly && (projectView === 'editor' || environmentProject)">
@@ -1370,7 +1407,7 @@ onBeforeUnmount(() => {
         </button>
       </template>
     </div>
-    <section v-if="!project" class="project-picker">
+    <section v-if="!project && route.name !== 'EnvironmentSource'" class="project-picker">
       <h1>打开创作项目</h1>
       <div class="tools">
         <label
@@ -1379,13 +1416,13 @@ onBeforeUnmount(() => {
             :disabled="busy || dirty"
             @change="
               attempt(async () => {
-                const row = projects.find(row => row.id === ($event.target as HTMLSelectElement).value)
+                const row = packProjects.find(row => row.id === ($event.target as HTMLSelectElement).value)
                 if (row) await openProject(row)
               })
             "
           >
             <option value="">选择项目</option>
-            <option v-for="row in projects" :key="row.id" :value="row.id">{{ row.name }}</option>
+            <option v-for="row in packProjects" :key="row.id" :value="row.id">{{ row.name }}</option>
           </select></label
         ><button :disabled="busy || dirty" @click="attempt(chooseProjectFolder)">打开项目</button
         ><label>新项目名称<ElInput v-model="name" placeholder="给内容包起个名字" /></label
@@ -1414,14 +1451,20 @@ onBeforeUnmount(() => {
     </section>
     <p v-if="error" class="banner error" role="alert">{{ error }}</p>
     <div v-if="notice" class="banner notice" role="status">
-      <span>{{ notice }}</span
-      ><button aria-label="关闭提示" @click="notice = ''">×</button>
+      <span>{{ notice }}</span><button aria-label="关闭提示" @click="notice = ''">×</button>
     </div>
     <section v-if="projectView === 'settings' && project && snapshot" class="settings-view" aria-label="项目设置">
       <section class="settings-group">
         <h1>项目设置</h1>
         <div class="tools">
           <strong>{{ snapshot.name }}@{{ snapshot.version }}</strong>
+          <button
+            v-if="environmentProject && !readOnly"
+            :disabled="busy || !!rangeDraft"
+            @click="attempt(() => editPackage('name'))"
+          >
+            更改发行包名
+          </button>
           <button v-if="!readOnly" :disabled="busy || !!rangeDraft" @click="attempt(() => editPackage('version'))">
             更改包版本
           </button>
@@ -1446,7 +1489,7 @@ onBeforeUnmount(() => {
         :project="project.id"
         :disabled="busy || running"
       />
-      <section class="settings-group">
+      <section v-if="!environmentProject" class="settings-group">
         <div class="tools">
           <h3>运行依赖</h3>
           <button v-if="!readOnly" :disabled="busy || !!rangeDraft" @click="attempt(() => editPackage('dependency'))">
@@ -1488,16 +1531,8 @@ onBeforeUnmount(() => {
       <section class="settings-group">
         <h3>{{ environmentProject ? '环境项目' : '内容包' }}</h3>
         <div class="tools">
-          <button
-            v-if="environmentProject && !readOnly"
-            :disabled="busy"
-            @click="attempt(() => external('package.json'))"
-          >
-            编辑环境声明
-          </button>
           <button :disabled="busy || hasUnsavedChanges" @click="attempt(() => action({ action: 'export' }))">
-            {{ project.published ? '导出包目录' : '导出源项目' }}</button
-          ><button
+            {{ project.published ? '导出包目录' : '导出源项目' }}</button><button
             v-if="!readOnly"
             :disabled="busy || running || hasUnsavedChanges"
             @click="attempt(() => start('pack'))"
@@ -1532,11 +1567,20 @@ onBeforeUnmount(() => {
       :dirty="hasUnsavedChanges"
       :running="running || busy"
       :version="snapshot?.version"
+      :environment-package="environmentProject ? snapshot.name : undefined"
+      :license="snapshot.license"
       :has-lock="snapshot.files.some(file => file.file === 'package-lock.json')"
       :pack="jobs.find(job => job.kind === 'release')"
       @git="router.push(projectLocation('git'))"
       @release="attempt(() => start('release'))"
       @version="attempt(() => editPackage('version'))"
+      @rename="attempt(() => editPackage('name'))"
+    />
+    <EnvironmentSourceEditor
+      v-else-if="project && environmentProject && projectView === 'editor'"
+      :id="project.id"
+      :read-only="readOnly"
+      @saved="attempt(refresh)"
     />
     <div v-else-if="project && projectView === 'editor'" class="workspace">
       <aside class="sidebar">
@@ -1921,8 +1965,7 @@ onBeforeUnmount(() => {
                 :aria-pressed="selectedAssetId === resource.id"
                 @click="attempt(() => readAsset(resource.source, resource.id))"
               >
-                <strong>{{ resource.name }}</strong
-                ><small
+                <strong>{{ resource.name }}</strong><small
                   >{{ /^https?:/.test(resource.source) ? '远程资源' : '项目资源' }} ·
                   {{ catalogIndex.consumers('resources', resource.id).length }}
                   处使用</small

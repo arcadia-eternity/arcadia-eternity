@@ -64,6 +64,7 @@ test('UGC projects and environment dependencies are managed separately', async (
             input.action === 'list'
               ? [
                   { id: 'project', name: '森林项目', directory: '/source', readOnly: false },
+                  { id: 'recipe', name: '赛制源码', directory: '/recipe', readOnly: false, kind: 'environment' },
                   { id: 'material', name: '发行材料', directory: '/material', readOnly: true },
                 ]
               : null,
@@ -104,34 +105,36 @@ test('UGC projects and environment dependencies are managed separately', async (
   await page.goto('/')
   await page.getByRole('navigation', { name: '游戏工具' }).getByRole('link', { name: '创作', exact: true }).click()
   await expect(page).toHaveURL(/\/creation$/)
-  await expect(page.getByRole('heading', { name: '创作' })).toBeVisible()
+  await expect(page.getByRole('heading', { name: '创作', exact: true })).toBeVisible()
   const rows = page.locator('.package-list .package-row')
-  await expect(rows).toHaveCount(2)
-  await expect(rows.filter({ hasText: '森林项目' })).toContainText('创作包')
-  await expect(rows.filter({ hasText: '发行材料' })).toContainText('本地包')
-  const search = page.getByRole('searchbox', { name: '搜索内容包' })
-  await search.fill('发行')
   await expect(rows).toHaveCount(1)
-  await expect(page.getByRole('button', { name: '浏览内容（只读）' })).toBeVisible()
+  await expect(rows).toContainText('森林项目')
+  await expect(page.getByText('发行材料')).toHaveCount(0)
+  await expect(page.getByText('赛制源码')).toHaveCount(0)
+  await expect(page.getByRole('button', { name: '安装内容包' })).toHaveCount(0)
+  const search = page.getByRole('searchbox', { name: '搜索内容包项目' })
+  await search.fill('发行')
+  await expect(rows).toHaveCount(0)
   await search.fill('')
-  const filter = page.getByRole('combobox', { name: '内容包类型' })
-  await filter.selectOption('projects')
   await expect(rows).toHaveCount(1)
   await expect(page.getByRole('button', { name: '编辑项目' })).toBeVisible()
-  await filter.selectOption('installed')
-  await expect(rows).toHaveCount(1)
-  await expect(rows).toContainText('发行材料')
-  await filter.selectOption('all')
-  await expect(rows).toHaveCount(2)
   await page.screenshot({ path: testInfo.outputPath('ugc-projects.png'), fullPage: true })
   await page.goBack()
   await expect(page.getByRole('heading', { name: '对战大厅' })).toBeVisible()
   await page.getByRole('banner').getByRole('button', { name: '环境', exact: true }).click()
   await expect(page.getByRole('banner').getByRole('button', { name: '创作', exact: true })).toBeVisible()
-  await page.locator('main').getByRole('button', { name: '创作', exact: true }).click()
-  await expect(page).toHaveURL(/\/creation$/)
+  await page.getByRole('button', { name: '打开环境源码' }).click()
+  await expect(page.getByRole('dialog').getByText('赛制源码')).toBeVisible()
+  await page.keyboard.press('Escape')
+  await page.getByRole('button', { name: '本地包库' }).click()
+  await expect(page).toHaveURL(/\/packages$/)
+  await expect(rows).toHaveCount(1)
+  await expect(rows).toContainText('发行材料')
+  await expect(page.getByRole('button', { name: '浏览内容（只读）' })).toBeVisible()
+  await expect(page.getByRole('button', { name: '安装内容包' })).toBeVisible()
   await page.goBack()
   await expect(page.getByRole('heading', { name: '本机环境库' })).toBeVisible()
+  await expect(page.getByRole('button', { name: '发布新版本' })).toBeVisible()
   await page.getByRole('button', { name: '编辑', exact: true }).click()
   await page
     .locator('.el-select')
@@ -180,7 +183,8 @@ test('UGC projects and environment dependencies are managed separately', async (
   expect(await workspace.evaluate(el => el.scrollWidth <= el.clientWidth)).toBe(true)
   await editor.getByRole('tab', { name: '对战机制' }).click()
   await expect(enhancement.getByRole('radio', { name: '启用', exact: true })).toBeChecked()
-  for (const label of ['继承（禁用）', '启用', '禁用']) {
+  await expect(enhancement.getByRole('radio')).toHaveCount(2)
+  for (const label of ['启用', '禁用']) {
     const text = enhancement.getByText(label, { exact: true })
     await expect(text).toBeVisible()
     expect(
@@ -207,16 +211,16 @@ test('UGC projects and environment dependencies are managed separately', async (
   await page.getByRole('button', { name: '打开导航', exact: true }).click()
   await page.getByRole('link', { name: '创作', exact: true }).click()
   await expect(page).toHaveURL(/\/creation$/)
-  await expect(page.getByRole('heading', { name: '创作' })).toBeVisible()
+  await expect(page.getByRole('heading', { name: '创作', exact: true })).toBeVisible()
   await page.getByRole('button', { name: '打开导航', exact: true }).click()
   await page.getByRole('link', { name: '环境', exact: true }).click()
   await expect(page).toHaveURL(/\/environments$/)
   await page.goto('/environments?target=local&panel=packages')
-  await expect(page).toHaveURL(/\/creation$/)
-  await expect(rows).toHaveCount(2)
+  await expect(page).toHaveURL(/\/packages$/)
+  await expect(rows).toHaveCount(1)
   await page.reload()
-  await expect(page.getByRole('heading', { name: '创作' })).toBeVisible()
-  await expect(rows).toHaveCount(2)
+  await expect(page.getByRole('button', { name: '本地包库' })).toHaveAttribute('aria-current', 'page')
+  await expect(rows).toHaveCount(1)
 })
 
 test('browser content is read-only and desktop authoring and host routes stay closed', async ({ page }, testInfo) => {
@@ -261,13 +265,16 @@ test('browser content is read-only and desktop authoring and host routes stay cl
   const directory = page.getByRole('navigation', { name: '选择环境' })
   await expect(directory.getByRole('button', { name: /默认环境/ })).toHaveCount(1)
   await expect(page.getByRole('group', { name: '环境来源' })).toHaveCount(0)
-  await expect(page.getByRole('article', { name: '浏览器环境详情' })).toContainText('默认环境')
+  const browserDetail = page.getByRole('region', { name: '浏览器环境详情' })
+  await expect(browserDetail).toContainText('默认环境')
   await expect(directory.getByRole('button', { name: /120/ })).toHaveCount(2)
   const training = directory.getByRole('button', { name: /120.*此浏览器/ })
   await expect(training).toHaveCount(1)
   await training.click()
-  await expect(page.getByRole('article', { name: '浏览器环境详情' })).toContainText('120')
-  await expect(page.getByRole('button', { name: '编辑', exact: true })).toHaveCount(1)
+  await expect(browserDetail).toContainText('120')
+  await expect(browserDetail.getByRole('button', { name: '编辑', exact: true })).toHaveCount(0)
+  await expect(browserDetail.getByRole('button', { name: '复制环境' })).toBeVisible()
+  await expect(browserDetail.getByRole('button', { name: '发布新版本' })).toHaveCount(0)
   await expect(directory.getByRole('button', { name: /联机 120.*服务器/ })).toBeVisible()
   await expect(page.getByRole('combobox', { name: '环境位置' })).toHaveCount(0)
   const remoteDetail = page.getByRole('article', { name: '公开环境详情' })
@@ -283,7 +290,12 @@ test('browser content is read-only and desktop authoring and host routes stay cl
   await expect(page.getByRole('button', { name: '管理员登录' })).toHaveCount(0)
   await expect(page.getByRole('region', { name: '管理员登录' })).toHaveCount(0)
   await page.screenshot({ path: testInfo.outputPath('environment-public-mobile.png') })
-  for (const route of ['/creation/edit', '/creation/development', '/settings/local-service']) {
+  for (const route of [
+    '/creation/edit',
+    '/creation/development',
+    '/settings/local-service',
+    '/environments/source/test',
+  ]) {
     await page.goto(route)
     await expect(page.getByRole('heading', { name: '本地内容工具', exact: true })).toBeVisible()
     await expect(page.locator('main button')).toHaveCount(0)
@@ -389,11 +401,15 @@ test('environment import and export use the environment entry and stay scoped to
                 operations: saves,
               },
             }
+          if (input.action === 'import') {
+            saves.push({ id: 'import-task', kind: 'environment.import', status: 'succeeded' })
+            return { result: { operationId: 'import-task' } }
+          }
           if (input.action === 'apply' && input.expectedRevision === null) {
             const saved = input.document as typeof document
             const id = 'apply-' + saves.length
-            const hasBase = (saved.sources as string[]).includes('@arcadia-eternity/data-pack-base')
-            if (!saves.length || !hasBase) {
+            const hasBase = Object.hasOwn(saved.packages, '@arcadia-eternity/data-pack-base')
+            if (!saves.some(task => task.kind === 'environment.apply') || !hasBase) {
               saves.push({
                 id,
                 kind: 'environment.apply',

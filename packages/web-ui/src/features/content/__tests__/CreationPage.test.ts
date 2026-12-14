@@ -16,17 +16,20 @@ afterEach(() => {
 it('lists editable UGC projects and removes only project registration', async () => {
   const project = { id: 'source', name: '森林', readOnly: false, directory: '/source' }
   const readonly = { ...project, id: 'installed', name: '发行材料', readOnly: true }
-  let rows = [project, readonly]
+  const environment = { ...project, id: 'league', kind: 'environment', name: '赛事环境' }
+  let rows = [project, readonly, environment]
   const author = vi.fn(async (input: { action: string }) => {
     if (input.action === 'forget') rows = [readonly]
     return { result: input.action === 'list' ? rows : project }
   })
   const install = vi.fn()
-  vi.stubGlobal('arcadiaDesktop', { author, listContentPackages: install })
+  vi.stubGlobal('arcadiaDesktop', { author, listContentPackages: install, contentPackageAction: vi.fn() })
   const page = mount(CreationPage)
   await flushPromises()
   expect(page.text()).toContain('森林')
   expect(page.text()).not.toContain('发行材料')
+  expect(page.text()).not.toContain('赛事环境')
+  expect(page.text()).not.toContain('安装内容包')
   await page
     .findAll('button')
     .find(button => button.text() === '编辑项目')!
