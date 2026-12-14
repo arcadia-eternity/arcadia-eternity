@@ -375,6 +375,23 @@ export class LocalEnvironments {
     const source = this.#source(workspace, id)
     return source.workspace.acquire(source.id, 'local-play')
   }
+  async releaseDocument(id: string, expectedRevision?: string) {
+    if (typeof id !== 'string' || !/^[a-z0-9][a-z0-9_-]{0,79}$/.test(id)) throw fail('INVALID_REQUEST')
+    const workspace = await this.ready()
+    if (this.#source(workspace, id).workspace !== workspace || (await workspace.isExternalEnvironment(id)))
+      throw fail('ENVIRONMENT_READ_ONLY', '只能发布自己维护的环境')
+    const draft = await workspace.getDraft(id)
+    if (expectedRevision !== undefined && draft.revision !== expectedRevision)
+      throw fail('REVISION_CONFLICT', '环境已更改，请刷新后再发布')
+    const local = [
+      ...draft.document.sources,
+      ...Object.entries(draft.document.packages)
+        .filter(([, spec]) => spec.startsWith('file:'))
+        .map(([name]) => name),
+    ]
+    if (local.length) throw fail('ENVIRONMENT_LOCAL_DEPENDENCY', `请先将本机依赖改为可分发版本：${local.join('、')}`)
+    return draft.document
+  }
   async snapshot() {
     const workspace = await this.ready()
     const builtinWorkspace = this.#builtin?.workspace

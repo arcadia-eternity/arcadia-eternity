@@ -132,7 +132,14 @@ it('assigns both random teams at launch and refuses the empty pool before queuin
           enabled: true,
           public: true,
           matchmaking: true,
-          rules: { schemaVersion: 2, team: { maxSize: 1, randomPool } },
+          rules: {
+            schemaVersion: 2,
+            team: {
+              maxSize: 1,
+              randomPool,
+              randomDraft: { minDistinctElements: 1, supportAttemptChance: 0.35, retain: [], conditions: [] },
+            },
+          },
         },
       ],
       id,
@@ -153,8 +160,16 @@ it('assigns both random teams at launch and refuses the empty pool before queuin
   expect(await ack(a.socket, 'joinMatchmaking', empty)).toMatchObject({ code: 'RANDOM_BATTLE_POOL_INSUFFICIENT' })
   expect(await success(a.socket, 'getServerState')).toMatchObject({ matchmakingQueue: 0 })
   const match = publish([
-    { species: 'example-slow:pet', sets: [{ name: 'Drawn', nature: 'Hardy', skills: ['example-slow:strike'] }] },
+    {
+      species: 'example-slow:pet',
+      leadOnly: true,
+      sets: [{ name: 'Drawn', nature: 'Hardy', skills: ['example-slow:strike'] }],
+    },
   ])
+  expect(app.environments.list()[0].rules?.team?.randomPool?.[0]).toMatchObject({
+    leadOnly: true,
+    sets: [{ draft: { needs: [], offers: [] } }],
+  })
   expect(
     await ack(a.socket, 'joinMatchmaking', {
       ...match,

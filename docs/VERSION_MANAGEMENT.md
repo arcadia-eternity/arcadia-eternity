@@ -48,7 +48,11 @@ GitHub 为基础包保留发行草稿，玩家通过 npm 收到稳定版，GitHu
 
 给发行 bucket 绑定公开的 HTTPS 自定义域名。在 GitHub Actions 的仓库 Variables 中设置 `DESKTOP_R2_PUBLIC_URL`、`DESKTOP_R2_ENDPOINT` 和 `DESKTOP_R2_BUCKET`。`DESKTOP_R2_PUBLIC_URL` 是用户访问的基地址，可以包含对象前缀，例如 `https://downloads.example.com/desktop`。`DESKTOP_R2_ENDPOINT` 使用 R2 控制台提供的 S3 API 地址。给发行 bucket 创建具备 Object Read & Write 权限的 R2 密钥，用仓库 Secrets `DESKTOP_R2_ACCESS_KEY_ID` 和 `DESKTOP_R2_SECRET_ACCESS_KEY` 保存两项凭据。
 
-工作流优先将已经校验过的文件写入 R2 的 `v<version>/`。公开链接通过大小和差分 Range 验证后，工作流才更新 `desktop-releases.json`。为索引保留源站的 `Cache-Control: no-store`，版本目录可长期缓存。GitHub 发行资产随后发布。R2 上传失败时 GitHub 仍继续发布，可重跑同一次工作流的 `publish-desktop` 作业补传 R2。手动发布 GitHub 草稿后也可重跑该作业。
+各平台并行上传到 GitHub Releases 和 R2 的 `v<version>/`。公开链接通过大小和差分 Range 验证后，`finalize-release` 发布文件清单并更新 `desktop-releases.json`。为索引保留源站的 `Cache-Control: no-store`，版本目录可长期缓存。
+
+索引启用成功后，工作流按 SemVer 保留最高的三个完整版本，另外保护 `stable`、`preview`、本次发版和官网 `arcadia-web-manifest.json` 指向的版本。有其他桌面发版正在运行时跳过清理。清理前核对 GitHub 公开发行的文件名、大小、发行清单的 SHA-256 和清单中已有的文件 SHA-256。保留 Windows `.exe.blockmap` 供差分更新。未完成的目录和未知文件不参与清理。旧版安装包和离线资源改从 GitHub Releases 下载。
+
+在仓库根目录配置相同的 R2 变量和 AWS 凭据，设置 `GITHUB_REPOSITORY` 并登录 `gh` 后，运行 `node scripts/prune-desktop-r2.mjs` 可预览待删对象。加 `--apply` 才会执行删除。无法确认索引或官网版本时终止清理，已启用的发行保持不变。
 
 桌面打包和生产镜像读取 `DESKTOP_R2_PUBLIC_URL`。单独部署的 Cloudflare Pages 网站使用相同地址设置构建变量 `VITE_DESKTOP_R2_BASE_URL`，然后重新部署。启用前已经安装的客户端通过 GitHub 接收首次升级。
 

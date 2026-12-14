@@ -4,10 +4,10 @@ import { ElButton, ElMessageBox, ElInput, ElDialog, ElForm, ElFormItem, ElAlert 
 import { computed, onMounted, ref } from 'vue'
 import CreationStart from './CreationStart.vue'
 import { readTerminalCommands, shellCommand, type TerminalCommands } from '@/features/authoring/terminalCommands'
-import ContentPackagesPanel from './ContentPackagesPanel.vue'
+import PackageEnvironmentTargets from './PackageEnvironmentTargets.vue'
 import CreatorGitHubPanel from '@/features/authoring/CreatorGitHubPanel.vue'
 import { useRouter } from 'vue-router'
-import { authorCall, type SourceProject } from '@/features/authoring/types'
+import { authorCall, editablePack, projectRoute, type SourceProject } from '@/features/authoring/types'
 import { useNewPackageRange } from '@/features/authoring/useNewPackageRange'
 const { arcadiaRange, defaultRange, rangeError } = useNewPackageRange()
 const router = useRouter()
@@ -34,7 +34,17 @@ const commands = computed(() => {
     line: shellCommand(path, shell) + ' --help',
   }))
 })
-const editable = computed(() => projects.value.filter(project => !project.readOnly))
+const search = ref('')
+const canJoin = !!window.arcadiaDesktop?.localEnvironment
+const editable = computed(() =>
+  projects.value.filter(
+    project =>
+      editablePack(project) &&
+      `${project.name} ${project.directory}`.toLowerCase().includes(search.value.trim().toLowerCase()),
+  ),
+)
+const selected = ref('')
+const current = computed(() => editable.value.find(row => row.id === selected.value) ?? editable.value[0])
 async function run(action: () => Promise<void>, feedback = error) {
   if (busy.value) return
   busy.value = true
@@ -51,7 +61,7 @@ async function refresh() {
   projects.value = await authorCall<SourceProject[]>({ action: 'list' })
 }
 async function open(project: SourceProject, view: 'editor' | 'ai' = 'editor') {
-  await router.push({ name: 'AuthorWorkspace', params: { projectId: project.id }, query: { view } })
+  await router.push(projectRoute(project, view))
 }
 async function create() {
   if (!name.value.trim() || rangeError.value) return
@@ -135,30 +145,43 @@ onMounted(() => {
     <section v-if="canAuthor && githubOpen" class="github-clone" aria-label="从 GitHub 打开">
       <CreatorGitHubPanel mode="clone" @cloned="open" />
     </section>
-    <ContentPackagesPanel
-      location="local"
-      :projects="editable"
-      :projects-loading="!initialized"
-      @refresh-projects="canAuthor && run(refresh)"
-    >
-      <template #project-detail="{ project }">
-        <p class="project-path">{{ project.directory }}</p>
+    <section v-if="canAuthor" class="projects" aria-label="内容包项目">
+      <div class="package-list">
+        <ElInput type="search" v-model="search" clearable aria-label="搜索内容包项目" placeholder="搜索内容包项目" />
+        <p v-if="!initialized" class="list-note" role="status">正在读取项目…</p>
+        <p v-else-if="!editable.length" class="list-note">
+          {{ search ? '没有符合条件的内容包。' : '本机还没有创作项目。' }}
+        </p>
+        <button
+          v-for="row in editable"
+          :key="row.id"
+          class="package-row"
+          :aria-pressed="current?.id === row.id"
+          @click="selected = row.id"
+        >
+          {{ row.name }}
+        </button>
+      </div>
+      <div v-if="current" :key="current.id" class="project-detail">
+        <h2>{{ current.name }}</h2>
+        <p class="project-path">{{ current.directory }}</p>
         <div class="project-actions">
-          <ElButton type="primary" :disabled="busy" @click="open(project)">编辑项目</ElButton>
-          <ElButton :disabled="busy" @click="open(project, 'ai')">连接 AI 助手</ElButton>
+          <ElButton type="primary" :disabled="busy" @click="open(current)">编辑项目</ElButton>
+          <ElButton :disabled="busy" @click="open(current, 'ai')">连接 AI 助手</ElButton>
           <ElButton
             :disabled="busy"
             @click="
               run(async () => {
-                await authorCall({ action: 'export', id: project.id })
+                await authorCall({ action: 'export', id: current!.id })
               })
             "
             >导出源码</ElButton
           >
-          <ElButton text :disabled="busy" title="保留源文件" @click="forget(project)">从列表移除</ElButton>
+          <ElButton text :disabled="busy" title="保留源文件" @click="forget(current)">从列表移除</ElButton>
         </div>
-      </template>
-    </ContentPackagesPanel>
+        <PackageEnvironmentTargets v-if="canJoin" :project="current" />
+      </div>
+    </section>
     <ElDialog
       v-model="terminalOpen"
       append-to-body
@@ -215,6 +238,45 @@ onMounted(() => {
 .creation-page {
   max-width: 1280px;
   margin: 0 auto;
+}
+.projects {
+  display: grid;
+  grid-template-columns: minmax(220px, 32%) minmax(0, 1fr);
+  gap: 20px;
+  padding: 20px;
+}
+.package-list,
+.project-detail {
+  min-width: 0;
+  padding: 16px;
+  border: 1px solid var(--el-border-color-light);
+  border-radius: 10px;
+  background: var(--el-bg-color);
+  overflow-wrap: anywhere;
+}
+.package-row {
+  width: 100%;
+  margin-top: 8px;
+  padding: 10px 12px;
+  text-align: left;
+  border-radius: 6px;
+  cursor: pointer;
+}
+.package-row:hover,
+.package-row[aria-pressed='true'] {
+  background: var(--el-color-primary-light-9);
+  color: var(--el-color-primary);
+}
+@media (max-width: 720px) {
+  .projects {
+    grid-template-columns: minmax(0, 1fr);
+    padding: 12px;
+    gap: 12px;
+  }
+  .package-list {
+    max-height: 32vh;
+    overflow: auto;
+  }
 }
 .github-clone {
   margin: 12px 20px;

@@ -8,6 +8,8 @@ import { dirname, join } from 'node:path'
 import { pathToFileURL } from 'node:url'
 import { ContentWorkspace, resolveEnvironmentPackageChange } from '../../../content-dev/src/content-workspace.ts'
 import { LocalEnvironments } from '../local-environments.ts'
+import { AuthorWorkspaces } from '../author-workspaces.ts'
+import * as authorApi from '@arcadia-eternity/content-sdk/workspace'
 import { PlayerBattleEnvironments } from '../player-battle-environment.ts'
 import { readInstalledEnvironmentDocument } from '../../../content-dev/src/prepared-document.ts'
 
@@ -83,6 +85,69 @@ async function complete(api, id) {
   }
   throw new Error(`local environment task timed out: ${JSON.stringify(lastJob)}`)
 }
+test('a local environment owns one release checkout and guards stale or divergent sources', async t => {
+  const { root, open } = await fixture(t)
+  const local = open()
+  const workspace = await local.ready()
+  const saved = await workspace.saveDraft({ document, expectedRevision: null })
+  const options = {
+    root: join(root, 'ugc'),
+    api: async () => authorApi,
+    releaseDocument: (id, revision) => local.releaseDocument(id, revision),
+  }
+  let manager = new AuthorWorkspaces(options)
+  try {
+    await assert.rejects(manager.prepareEnvironmentRelease('friends', 'old'), { code: 'REVISION_CONFLICT' })
+    const project = await manager.prepareEnvironmentRelease('friends', saved.revision)
+    assert.equal(project.kind, 'environment')
+    assert.equal(project.localEnvironmentId, 'friends')
+    await manager.assertCurrentEnvironment(project.id)
+    assert.match(
+      await readFile(join(project.directory, '.github/workflows/release-pack.yml'), 'utf8'),
+      /Release environment/,
+    )
+    const session = await manager.session(project.id)
+    for (const [field, value] of [
+      ['name', '@example/cup'],
+      ['version', '2.0.0'],
+    ]) {
+      const source = await session.workspace.read('package.json')
+      await session.workspace.editPackage({ field, value, expectedVersion: source.version })
+    }
+    await manager.close()
+    manager = new AuthorWorkspaces(options)
+    const next = { ...document, name: '新赛季', packages: { sample: '^1.2.3' } }
+    const updated = await workspace.saveDraft({ document: next, expectedRevision: saved.revision })
+    await assert.rejects(manager.assertCurrentEnvironment(project.id), /重新发布/)
+    const reopened = await manager.prepareEnvironmentRelease('friends', updated.revision)
+    assert.equal(reopened.id, project.id)
+    await manager.assertCurrentEnvironment(project.id)
+    const file = join(project.directory, 'package.json')
+    const manifest = JSON.parse(await readFile(file, 'utf8'))
+    assert.equal(manifest.name, '@example/cup')
+    assert.equal(manifest.version, '2.0.0')
+    assert.deepEqual(manifest.dependencies, next.packages)
+    assert.equal(manifest.arcadiaEnvironment.name, next.name)
+    assert.equal((await workspace.getDraft('friends')).revision, updated.revision)
+    manifest.arcadiaEnvironment.name = '外部改动'
+    await writeFile(file, JSON.stringify(manifest))
+    await assert.rejects(manager.prepareEnvironmentRelease('friends', updated.revision), /外部修改/)
+    assert.equal(JSON.parse(await readFile(file, 'utf8')).arcadiaEnvironment.name, '外部改动')
+    await manager.detachEnvironment('friends')
+    assert.equal((await manager.entry(project.id)).localEnvironmentId, undefined)
+    const replacement = await manager.prepareEnvironmentRelease('friends', updated.revision)
+    assert.notEqual(replacement.id, project.id)
+    const withFile = await workspace.saveDraft({
+      document: { ...document, packages: { sample: 'file:candidates/sample.tgz' } },
+      expectedRevision: updated.revision,
+    })
+    await assert.rejects(manager.prepareEnvironmentRelease('friends', withFile.revision), {
+      code: 'ENVIRONMENT_LOCAL_DEPENDENCY',
+    })
+  } finally {
+    await manager.close()
+  }
+})
 test('offline drafts survive reopening, reject stale writes and installations copy materials independently', async t => {
   const f = await fixture(t)
   let api = f.open()
@@ -227,6 +292,7 @@ test('installs a recipe into a new persistent environment without replacing pack
   assert.equal(f.requests.at(-1).options.offline, false)
   const league = (await api.snapshot()).environments.find(item => item.document.id === 'league')
   assert.equal(league.readOnly, true)
+  await assert.rejects(api.releaseDocument('league', league.revision), { code: 'ENVIRONMENT_READ_ONLY' })
   await assert.rejects(
     api.request({
       action: 'add-package',

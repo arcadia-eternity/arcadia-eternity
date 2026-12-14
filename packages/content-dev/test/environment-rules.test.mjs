@@ -24,6 +24,7 @@ import { readInstalledEnvironmentDocument } from '../src/prepared-document.ts'
 import { prepareBattleEnvironment } from '../src/environment.ts'
 import { prepareContentPack } from '../src/testing.ts'
 import { PreviewAutomation } from '../src/preview-control.ts'
+import { drawRandomBattleTeams } from '@arcadia-eternity/battle/engine'
 
 const pet = (species = 'sample:pet', values = {}) => ({ species, skills: ['sample:strike'], ...values })
 const rules = values => ({ schemaVersion: 1, ...values })
@@ -53,7 +54,9 @@ test('the official random pool resolves complete builds and treats universal att
         .sort(),
     )
   }
-  const { rules } = prepareRulesForContent(declaration, data)
+  const { rules, requiredCapabilities } = prepareRulesForContent(declaration, data)
+  assert.ok(requiredCapabilities.includes('team.random-lead.v1'))
+  assert.ok(requiredCapabilities.includes('team.random-draft.v1'))
   assert.deepEqual(validateEnvironmentRules(rules), rules)
   const pool = rules.team.randomPool
   assert.ok(pool.length >= 6)
@@ -80,6 +83,76 @@ test('the official random pool resolves complete builds and treats universal att
     )
   }
   assert.ok(pool.some(entry => entry.element === 'Fire' && entry.weaknesses.includes('Water')))
+  const { randomDraft } = rules.team
+  assert.equal(randomDraft.minDistinctElements, 5)
+  assert.equal(randomDraft.supportAttemptChance, 0.35)
+  const builds = pool.flatMap(({ species, leadOnly, sets }) =>
+    sets.map(set => ({ ...set, ...set.draft, species, leadOnly, retain: randomDraft.retain.includes(set.preset) })),
+  )
+  const leads = builds.filter(build => build.leadOnly)
+  assert.deepEqual(
+    leads.map(build => build.species),
+    ['pet_leiaopade'],
+  )
+  assert.equal(leads[0].emblem, 'mark_emblem_zhuipo')
+  assert.equal(leads[0].ability, 'mark_ability_shaqi')
+  assert.ok(leads[0].skills.includes('skill_kuangben'))
+  assert.ok(leads[0].offers.includes('mark_qiangliliuxie'))
+  assert.ok(!leads[0].reliable.includes('mark_qiangliliuxie'))
+  const light = builds.filter(build => build.species === 'pet_guangyite')
+  const domains = light.filter(build => build.skills.includes('skill_guangzhilingyu'))
+  assert.equal(domains.filter(build => build.self.includes('mark_yitelingyu')).length, 2)
+  assert.ok(domains.every(build => !build.skills.includes('skill_tisu')))
+  assert.ok(domains.some(build => build.skills.includes('skill_juguang') && build.needs.includes('mark_yitelingyu')))
+  assert.ok(light.some(build => build.skills.includes('skill_tisu')))
+  const electric = builds.filter(build => build.species === 'pet_dianyite')
+  assert.ok(electric.some(build => build.offers.includes('mark_yitelingyu')))
+  assert.ok(electric.some(build => !build.offers.includes('mark_yitelingyu')))
+  assert.ok(electric.every(build => build.retain && !build.reliable.includes('mark_yitelingyu')))
+  const rain = builds.filter(build => build.ability === 'mark_ability_chaoshi')
+  assert.ok(
+    rain.some(build => build.needs.includes('mark_global_yutian') && build.skills.includes('skill_shuiwenpingzhang')),
+  )
+  assert.ok(
+    rain.some(build => build.reliable.includes('mark_global_yutian') && !build.needs.includes('mark_global_yutian')),
+  )
+  for (const [source, condition] of [
+    ['skill_ruyudeshui', 'mark_global_yutian'],
+    ['skill_dongqishenjie', 'mark_bingdong'],
+    ['skill_wuxianbingjie', 'mark_bingdong'],
+    ['skill_dupenwu', 'mark_zhongdu'],
+    ['skill_dugulianji', 'mark_zhongdu'],
+    ['mark_ability_dusu', 'mark_zhongdu'],
+    ['skill_zhuoshao', 'mark_shaoshang'],
+    ['mark_ability_jire', 'mark_shaoshang'],
+    ['skill_siyao', 'mark_liuxie'],
+    ['skill_cuimianshexian', 'mark_shuimian'],
+    ['skill_yiguangchaonengbo', 'mark_shihua'],
+  ]) {
+    const matches = builds.filter(build => build.skills.includes(source) || build.ability === source)
+    assert.ok(matches.length && matches.every(build => !build.offers.includes(condition)), source)
+  }
+  assert.ok(builds.some(build => build.ability === 'mark_ability_dusu' && build.needs.includes('mark_zhongdu')))
+  const monster = builds.find(build => build.species === 'pet_maoguai')
+  assert.ok(monster.reliable.includes('mark_jingxiaguodu') && !monster.needs.includes('mark_jingxiaguodu'))
+  assert.ok(monster.needs.includes('mark_fangsongjingti') && monster.offers.includes('mark_emblem_huoban'))
+  const partners = builds.filter(build => build.species === 'pet_dayanzai')
+  assert.ok(
+    partners.length &&
+      partners.every(
+        build => build.needs.includes('mark_jingxiaguodu') && build.reliable.includes('mark_fangsongjingti'),
+      ),
+  )
+  const serialized = validateEnvironmentRules(JSON.parse(JSON.stringify(rules)))
+  const draw = input => drawRandomBattleTeams(input, 42).map(team => team.map(({ id: _id, ...pet }) => pet))
+  assert.deepEqual(draw(serialized), draw(rules))
+  const invalid = structuredClone(declaration)
+  const rainCondition = invalid.team.randomDraft.conditions.find(row => row.mark === 'mark_global_yutian')
+  rainCondition.benefitsFrom.push({ allOf: ['skill_huanyu', 'skill_shuiwenpingzhang'] })
+  assert.throws(() => prepareRulesForContent(invalid, data), /mark_global_yutian benefitsFrom/)
+  rainCondition.benefitsFrom.pop()
+  rainCondition.relay = ['skill_huanyu']
+  assert.throws(() => prepareRulesForContent(invalid, data), /INVALID_RANDOM_DRAFT: mark_global_yutian/)
   const first = declaration.team.randomPool[0]
   const source = data.presets.find(row => row.id === first.presets[0].preset)
   source.requiredContent = { skills: ['missing:skill'] }

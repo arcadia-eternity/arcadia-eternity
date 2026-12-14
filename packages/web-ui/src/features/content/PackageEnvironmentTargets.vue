@@ -132,7 +132,9 @@ async function add(target?: ManagedEnvironment) {
     <ul v-if="rows.length">
       <li v-for="{ target, member, included } in rows" :key="target.document.id">
         <span class="target-name"
-          >{{ target.document.name }}
+          ><RouterLink :to="{ path: '/environments', query: { target: 'local', environmentId: target.document.id } }">{{
+            target.document.name
+          }}</RouterLink>
           <small v-if="snapshot?.selectedEnvironmentId === target.document.id">当前使用</small>
           <small v-if="member && !included">现有版本 {{ member.version }}</small>
         </span>

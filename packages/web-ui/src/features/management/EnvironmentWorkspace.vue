@@ -70,6 +70,7 @@ const props = withDefaults(
     pendingPackage?: { id: string; name: string; version: string }
     defaultInstallation?: Extract<ManagedEnvironmentInstallation, { status: 'ready' }>
     browserInstallation?: boolean
+    sourceEditor?: boolean
     canEditSelected?: boolean
     allowServerCreation?: boolean
     hideNavigation?: boolean
@@ -458,6 +459,7 @@ function save() {
         <template #tools>
           <slot name="toolbar" />
           <ElButton
+            v-if="!sourceEditor"
             type="primary"
             :icon="Plus"
             :disabled="!canEdit || busy"
@@ -479,7 +481,7 @@ function save() {
             <template #status>
               <slot name="status" />
               <ElTag v-if="currentVersion" type="success" size="small">已就绪</ElTag>
-              <ElTag v-else type="warning" size="small">待应用</ElTag>
+              <ElTag v-else-if="!sourceEditor" type="warning" size="small">待应用</ElTag>
             </template>
             <slot name="release" :environment="selectedEnvironment" />
             <ElButton
@@ -498,6 +500,7 @@ function save() {
               :disabled="!canPrepare || !canEditSelected || busy"
             />
             <ElButton
+              v-if="!sourceEditor"
               :disabled="!canEdit || !canEditSelected || busy"
               @click="duplicate(selectedEnvironment)"
               native-type="button"
@@ -896,7 +899,7 @@ function save() {
               :disabled="busy || !canEdit || !canPrepare"
               native-type="submit"
               type="primary"
-              >保存并应用</ElButton
+              >{{ sourceEditor ? '保存环境' : '保存并应用' }}</ElButton
             >
             <ElButton @click="closeEditor" native-type="button">关闭编辑</ElButton>
           </div>

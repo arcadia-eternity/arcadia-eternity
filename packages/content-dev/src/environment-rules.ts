@@ -3,6 +3,7 @@ import type { ContentPrototypeData } from '@arcadia-eternity/battle/engine'
 import { PetSchema, PublishedPetPresetSchema, applyPetPreset, type TeamPetPreset } from '@arcadia-eternity/schema'
 import { readSkillParameterCatalog, resolveSkillParameters, requireElementChart } from '@arcadia-eternity/const'
 import { resolveDeclaredRules } from './rule-composition.ts'
+import { prepareRandomDraft } from './random-draft.ts'
 import {
   effectSdkApiVersion,
   individualValueSpread,
@@ -59,6 +60,8 @@ export function validateEnvironmentRules(input?: unknown): EnvironmentRules {
 
 const capabilityFields = {
   'team.random-pool.v1': (rules: EnvironmentRules) => rules.team?.randomPool !== undefined,
+  'team.random-lead.v1': (rules: EnvironmentRules) => rules.team?.randomPool?.some(entry => entry.leadOnly),
+  'team.random-draft.v1': (rules: EnvironmentRules) => rules.team?.randomDraft,
   'team.constraints.v1': (rules: EnvironmentRules) => rules.constraints?.length,
   'team.skill-slots.v1': (rules: EnvironmentRules) => rules.mechanics?.skillSlots,
   'training.individual-values.v1': (rules: EnvironmentRules) =>
@@ -427,6 +430,7 @@ function prepareRandomPool(
     }
   }
   pool.sort((left, right) => (left.species < right.species ? -1 : left.species > right.species ? 1 : 0))
+  if (rules.team?.randomDraft) prepareRandomDraft(pool, rules.team.randomDraft, new Map(attacks), skills, marks)
 }
 
 /** Resolve declarations against the exact package data used to build this runtime. */

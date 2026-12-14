@@ -15,6 +15,11 @@ import { opponentCanBeFrostbitten } from '../status-targets'
 export function buildOpponentAToG(resolved: ReadonlyMap<string, BaseMark>) {
   return defineEffects({
     effect_skill_add_mark_opponent_anhunqu: markOnHit(targets.opponentActive, resolved.get('mark_anhunqu')!),
+    effect_skill_add_mark_opponent_bingdong_10_percent: chanceToMarkOnHit(
+      targets.opponentActive,
+      resolved.get('mark_bingdong')!,
+      10,
+    ),
     effect_skill_add_mark_opponent_bingdong_40_percent: chanceToMarkOnHit(
       targets.opponentActive,
       resolved.get('mark_bingdong')!,

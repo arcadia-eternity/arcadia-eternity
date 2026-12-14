@@ -82,6 +82,34 @@ const spread = z.strictObject({
   spe: allocation,
 })
 const weight = z.int().min(1).max(10000).optional()
+const draftSelectors = z
+  .array(
+    z.union([
+      reference,
+      z.strictObject({ allOf: uniqueList(reference).min(1).max(16) }),
+      z.strictObject({ attacks: uniqueList(reference).min(1).max(64), element: reference.optional() }),
+    ]),
+  )
+  .min(1)
+  .max(128)
+const randomDraft = z.strictObject({
+  minDistinctElements: z.int().min(1).max(6),
+  supportAttemptChance: z.number().min(0).max(1),
+  retain: uniqueList(reference),
+  conditions: z
+    .array(
+      z.strictObject({
+        mark: reference,
+        reliable: draftSelectors.optional(),
+        optional: draftSelectors.optional(),
+        relay: draftSelectors.optional(),
+        benefitsFrom: draftSelectors,
+        mutexGroup: id.optional(),
+      }),
+    )
+    .max(128)
+    .refine(rows => new Set(rows.map(row => row.mark)).size === rows.length, '联动条件重复'),
+})
 const randomBattleSet = z.strictObject({
   preset: reference.optional(),
   role: id.optional(),
@@ -90,6 +118,15 @@ const randomBattleSet = z.strictObject({
   ivs: spread.refine(values => Object.values(values).every(value => value <= 120)).optional(),
   physical: z.boolean().optional(),
   special: z.boolean().optional(),
+  draft: z
+    .strictObject({
+      counters: uniqueList(reference),
+      offers: uniqueList(reference),
+      reliable: uniqueList(reference),
+      self: uniqueList(reference),
+      needs: uniqueList(reference),
+    })
+    .optional(),
   name: id.optional(),
   level: z.int().min(1).max(100).optional(),
   nature: reference,
@@ -107,8 +144,10 @@ const randomBattlePool = z
         name: id.optional(),
         level: z.int().min(1).max(100).optional(),
         group: reference.optional(),
+        leadOnly: z.boolean().optional(),
         element: reference.optional(),
         weaknesses: uniqueList(reference).optional(),
+        resistances: uniqueList(reference).optional(),
         presets: z
           .array(z.strictObject({ preset: reference, weight }))
           .min(1)
@@ -204,8 +243,14 @@ export const EnvironmentRulesSchema = z
         maxSize: z.number().int().min(1).max(6).optional(),
         uniqueSpecies: z.boolean().optional(),
         randomPool: randomBattlePool.optional(),
+        randomDraft: randomDraft.optional(),
       })
       .strict()
+      .refine(value => !value.randomDraft || !!value.randomPool, '随机组队策略需要随机池')
+      .refine(
+        value => !value.randomDraft || value.randomDraft.minDistinctElements <= (value.maxSize ?? 6),
+        '属性数量超过队伍上限',
+      )
       .refine(
         value => value.minSize === undefined || value.maxSize === undefined || value.minSize <= value.maxSize,
         '队伍最小数量不能大于最大数量',
@@ -261,8 +306,15 @@ export function randomBattlePoolIssue(team?: EnvironmentRules['team']) {
   if (!team?.randomPool) return
   if (!team.randomPool.length) return '随机精灵池为空'
   const size = team.maxSize ?? 6
-  if (new Set(team.randomPool.map(entry => entry.group ?? entry.species)).size < size)
-    return '随机精灵池的物种数不足以组成一队'
+  const groups = new Set<string>()
+  const reserves = new Set<string>()
+  for (const entry of team.randomPool) {
+    const group = entry.group ?? entry.species
+    groups.add(group)
+    if (!entry.leadOnly) reserves.add(group)
+  }
+  if (groups.size < size) return '随机精灵池的物种数不足以组成一队'
+  if (reserves.size < size - 1) return '随机精灵池的非限定首发物种不足以组成一队'
 }
 
 type EnhancementPolicy = z.infer<typeof enhancementSchema>

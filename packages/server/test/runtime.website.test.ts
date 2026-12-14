@@ -62,6 +62,7 @@ it('serves config and deep links while missing service/resource paths remain err
     '/creation',
     '/workshop',
     '/environments',
+    '/packages',
     '/creation/preview',
     '/creation/edit/project-id',
     '/dex/species/pet',

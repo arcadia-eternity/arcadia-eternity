@@ -77,6 +77,8 @@ type DesktopInput<Name extends keyof ArcadiaDesktopApi> =
   NonNullable<ArcadiaDesktopApi[Name]> extends (...args: infer Args) => unknown ? Args[0] : never
 
 type AuthorProjectRequest = { id: string } & (
+  | { action: 'read-environment' }
+  | { action: 'save-environment'; document: unknown; expectedVersion: string }
   | { action: 'forget' | 'close' | 'export' | 'snapshot' | 'jobs' | 'sdk' | 'update-author-lock' }
   | { action: 'git'; operation: string; githubApp?: boolean; [key: string]: unknown }
   | { action: 'install-built-author-pack' | 'cancel'; jobId: string }
@@ -96,6 +98,7 @@ type AuthorProjectRequest = { id: string } & (
 
 type AuthorRequest =
   | AuthorProjectRequest
+  | { action: 'prepare-environment-release'; environmentId: string; expectedRevision: string }
   | { action: 'list' }
   | { action: 'open' }
   | { action: 'terminal-command-paths' }
@@ -347,6 +350,7 @@ function getAuthorWorkspaces() {
   authorWorkspaces ??= new AuthorWorkspaces({
     root: path.join(app.getPath('userData'), 'ugc'),
     installedPackage: id => getContentLibrary().authorProject(id),
+    releaseDocument: (id, revision) => getLocalEnvironments().releaseDocument(id, revision),
     api: () => loadRuntimeModule('@arcadia-eternity/content-sdk/workspace'),
     notify: event => {
       if (mainWindow && !mainWindow.isDestroyed()) mainWindow.webContents.send('desktop:author-changed', event)
@@ -1050,6 +1054,15 @@ function setupIpcHandlers() {
           return selected.canceled ? null : selected.filePaths[0]
         },
       })
+      if (
+        input &&
+        typeof input === 'object' &&
+        'action' in input &&
+        input.action === 'delete-draft' &&
+        'environmentId' in input &&
+        typeof input.environmentId === 'string'
+      )
+        await getAuthorWorkspaces().detachEnvironment(input.environmentId)
       return { result }
     } catch (error) {
       const problem = error as DesktopError
@@ -1163,6 +1176,8 @@ function setupIpcHandlers() {
       const manager = getAuthorWorkspaces()
       let result
       if (input.action === 'list') result = await manager.list()
+      else if (input.action === 'prepare-environment-release')
+        result = await manager.prepareEnvironmentRelease(input.environmentId, input.expectedRevision)
       else if (input.action === 'browse-package') result = await getContentLibrary().authorProject(input.packageId)
       else if (input.action === 'create') result = await manager.create(input.name, input.arcadiaRange)
       else if (input.action === 'workshop-cover') {
@@ -1225,6 +1240,21 @@ function setupIpcHandlers() {
         } else {
           const session = await manager.session(input.id)
           switch (input.action) {
+            case 'read-environment':
+            case 'save-environment': {
+              if (session.workspace.projectKind !== 'environment' || (await manager.entry(input.id)).localEnvironmentId)
+                throw new Error('请在环境列表中编辑此环境')
+              const source =
+                input.action === 'read-environment'
+                  ? (await session.environments.list())[0]
+                  : await session.environments.save({
+                      document: input.document,
+                      expectedVersion: input.expectedVersion,
+                    })
+              const { version, ...document } = source
+              result = { document, revision: version }
+              break
+            }
             case 'git': {
               const tokenFor = input.githubApp === true ? creatorGitHub.gitCredentials() : undefined
               if (input.operation === 'push') {
@@ -1295,6 +1325,7 @@ function setupIpcHandlers() {
               result = session.jobs.list()
               break
             case 'start':
+              if (input.kind === 'release') await manager.assertCurrentEnvironment(input.id)
               result =
                 input.kind === 'preview'
                   ? await withPreviewOperation(async () => {

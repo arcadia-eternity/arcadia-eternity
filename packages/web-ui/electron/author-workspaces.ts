@@ -1,5 +1,6 @@
 import { spawn } from 'node:child_process'
 import { constants } from 'node:fs'
+import { isDeepStrictEqual } from 'node:util'
 import { randomUUID, createHash } from 'node:crypto'
 import { copyFile, cp, lstat, mkdir, open, readdir, readFile, realpath, rename, rm, writeFile } from 'node:fs/promises'
 import { dirname, join, basename, relative, isAbsolute, resolve, sep } from 'node:path'
@@ -30,6 +31,9 @@ export type AuthorGitHubTarget = Extract<GitResult, { repository: string }>
 export type VerifiedAuthorGitHubTarget = AuthorGitHubTarget & { head: string; branch: string; integrity: string }
 
 interface AuthorProjectEntry {
+  kind?: 'pack' | 'environment'
+  localEnvironmentId?: string
+  releaseDigest?: string
   id: string
   directory: string
   name: string
@@ -41,6 +45,7 @@ interface AuthorWorkspaceOptions {
   root: string
   api: () => Promise<AuthorApi>
   installedPackage?: (id: string) => Promise<AuthorProjectEntry>
+  releaseDocument?: (id: string, expectedRevision?: string) => Promise<unknown>
   notify?: (event: AuthorChangeEvent) => void
   env?: NodeJS.ProcessEnv
 }
@@ -50,6 +55,7 @@ export class AuthorWorkspaces {
   declare readonly root: string
   declare readonly api: AuthorWorkspaceOptions['api']
   declare readonly installedPackage: AuthorWorkspaceOptions['installedPackage']
+  declare readonly releaseDocument: AuthorWorkspaceOptions['releaseDocument']
   declare readonly notify: NonNullable<AuthorWorkspaceOptions['notify']>
   declare readonly env: NodeJS.ProcessEnv
   #entries?: AuthorProjectEntry[]
@@ -60,8 +66,15 @@ export class AuthorWorkspaces {
   #transfers = new Map<string, AbortController>()
   #queue = Promise.resolve()
   #contextQueue = Promise.resolve()
-  constructor({ root, api, installedPackage, notify = () => {}, env = process.env }: AuthorWorkspaceOptions) {
-    Object.assign(this, { root, api, installedPackage, notify, env })
+  constructor({
+    root,
+    api,
+    installedPackage,
+    releaseDocument,
+    notify = () => {},
+    env = process.env,
+  }: AuthorWorkspaceOptions) {
+    Object.assign(this, { root, api, installedPackage, releaseDocument, notify, env })
   }
   async list() {
     if (!this.#entries) {
@@ -86,7 +99,18 @@ export class AuthorWorkspaces {
           )
         )
           throw new Error('源项目登记格式无效，请恢复备份')
-        // Source registrations written before published-package browsing have no published flag.
+        for (const entry of entries) {
+          if (entry.kind || entry.published) continue
+          try {
+            const file = join(entry.directory, 'package.json')
+            const info = await lstat(file)
+            if (!info.isFile() || info.size > 1024 * 1024) continue
+            const manifest = JSON.parse(await readFile(file, 'utf8'))
+            entry.kind = manifest.arcadiaEnvironment && !manifest.arcadia ? 'environment' : 'pack'
+          } catch {
+            continue
+          }
+        }
         if (entries.some(entry => entry.published !== false))
           await this.#save(entries.filter(entry => !entry.published).map(entry => ({ ...entry, published: false })))
         else this.#entries = entries
@@ -133,6 +157,7 @@ export class AuthorWorkspaces {
       }
       const { openAuthorSession } = await this.api()
       const probe = await openAuthorSession(root, { watch: false, readOnly })
+      const kind = probe.workspace.projectKind
       let description
       try {
         description = await probe.describe()
@@ -140,6 +165,7 @@ export class AuthorWorkspaces {
         await probe.close()
       }
       const entry = {
+        kind,
         id: randomUUID(),
         directory: root,
         name: description.name || basename(root),
@@ -148,6 +174,72 @@ export class AuthorWorkspaces {
       }
       await this.#save([...entries, entry])
       return entry
+    })
+  }
+  async prepareEnvironmentRelease(environmentId: string, expectedRevision: string) {
+    if (!this.releaseDocument || typeof expectedRevision !== 'string' || !expectedRevision)
+      throw new Error('环境版本无效')
+    const load = this.releaseDocument
+    return this.#mutate(async () => {
+      const api = await this.api()
+      const document = api.normalizeEnvironmentDocument(await load(environmentId, expectedRevision))
+      const entries = await this.list()
+      const existing = entries.find(entry => entry.localEnvironmentId === environmentId)
+      const digest = (value: unknown) => createHash('sha256').update(JSON.stringify(value)).digest('hex')
+      if (existing) {
+        const session = await this.session(existing.id)
+        const [source] = await session.environments.list()
+        const { version, ...previous } = source
+        if (session.workspace.projectKind !== 'environment' || !version) throw new Error('发行目录无效')
+        if (!isDeepStrictEqual(previous, document)) {
+          if (digest(previous) !== existing.releaseDigest)
+            throw new Error('发行目录中的环境声明已在外部修改，请先核对并还原声明。')
+          await session.environments.save({ document, expectedVersion: version })
+        }
+        existing.releaseDigest = digest(document)
+        existing.name = document.name
+        await this.#save(entries)
+        return existing
+      }
+      const id = randomUUID()
+      const directory = join(this.root, 'projects', `environment-${id}`)
+      await mkdir(dirname(directory), { recursive: true })
+      await api.createEnvironmentReleaseSource(directory, document)
+      const entry: AuthorProjectEntry = {
+        id,
+        directory: await realpath(directory),
+        name: document.name,
+        kind: 'environment',
+        localEnvironmentId: environmentId,
+        releaseDigest: digest(document),
+        readOnly: false,
+        published: false,
+      }
+      await this.#save([...entries, entry])
+      return entry
+    })
+  }
+  async assertCurrentEnvironment(id: string) {
+    const entry = await this.entry(id)
+    if (!entry.localEnvironmentId) return
+    const session = await this.session(id)
+    const [source] = await session.environments.list()
+    const { version, ...document } = source
+    if (
+      !version ||
+      !this.releaseDocument ||
+      !isDeepStrictEqual(document, await this.releaseDocument(entry.localEnvironmentId))
+    )
+      throw new Error('环境声明已更改，请从环境页重新发布。')
+  }
+  async detachEnvironment(environmentId: string) {
+    return this.#mutate(async () => {
+      const entries = await this.list()
+      const entry = entries.find(item => item.localEnvironmentId === environmentId)
+      if (!entry) return
+      delete entry.localEnvironmentId
+      delete entry.releaseDigest
+      await this.#save(entries)
     })
   }
   async previewEnvironment(id: string, environmentId?: string): Promise<string> {
@@ -305,6 +397,7 @@ export class AuthorWorkspaces {
     const { authorGit } = await this.api()
     const target = (await authorGit(session.workspace, { operation: 'github-target' })) as AuthorGitHubTarget | null
     if (jobId === undefined) return target
+    await this.assertCurrentEnvironment(id)
     const { job, filename, integrity } = await this.#verifiedPack(session, jobId)
     if (
       !target?.head ||

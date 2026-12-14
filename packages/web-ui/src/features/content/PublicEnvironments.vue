@@ -488,7 +488,6 @@ onBeforeUnmount(() => {
           />
         </template>
         <template #toolbar>
-          <ElButton :disabled="busy || drafts.open()" @click="$router.push('/packages')">浏览器包库</ElButton>
           <ElButton :disabled="busy || drafts.open()" @click="openImport">导入环境</ElButton>
           <EnvironmentReleaseUpdates
             v-if="releaseTargets.length"

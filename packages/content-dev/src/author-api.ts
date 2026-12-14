@@ -21,6 +21,7 @@ import { authorWorkshop } from './author-workshop.ts'
 export { installAuthorDependencies, installAuthorEnvironment }
 export { authorGit, cloneAuthorRepository } from './author-git.ts'
 export { updateAuthorLock, createSourceProject, connectDevelopmentSdk, authorConnection } from './project.ts'
+export { createEnvironmentReleaseSource } from './init.ts'
 export type DependencyReferenceCatalog = Awaited<ReturnType<typeof dependencyReferences>>
 export { ContentWorkspace } from './content-workspace.ts'
 export { normalizeEnvironmentDocument } from './debug-environments.ts'
