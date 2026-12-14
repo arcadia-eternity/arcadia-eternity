@@ -1,0 +1,94 @@
+# yaml-language-server: $schema=../../../../../packages/schema/schema/skill.schema.json
+- id: skill_chaonengbo
+  element: Psychic
+  category: Special
+  power: 80
+  rage: 20
+  accuracy: 95
+  target: opponent
+  effect:
+    - effect_skill_fixed_damage_40
+- id: skill_chaonengchongji
+  element: Psychic
+  category: Special
+  power: 80
+  rage: 20
+  accuracy: 95
+  target: opponent
+  tags:
+    - crit_with_encouragement
+- id: skill_chengshengzhuiji
+  element: Psychic
+  category: Special
+  power: 90
+  rage: 20
+  accuracy: 95
+  target: opponent
+  tags:
+    - damage_with_momentum
+- id: skill_jingshenganrao_jianshang
+  element: Psychic
+  category: Physical
+  power: 95
+  rage: 20
+  accuracy: 95
+  target: opponent
+  effect:
+    - effect_skill_add_mark_self_jingshenganrao_if_first
+- id: skill_mingxiang_tegong
+  element: Psychic
+  category: Status
+  power: 0
+  rage: 15
+  accuracy: 100
+  target: self
+  effect:
+    - effect_skill_raise_spa_1_stage
+    - effect_skill_reduce_opponent_spd_1_stage_50_percent
+- id: skill_kongjianshufu
+  element: Psychic
+  category: Special
+  power: 115
+  rage: 25
+  accuracy: 100
+  target: opponent
+  sureHit: true
+  effect:
+    - effect_skill_waive_rage_cost_50_percent_if_first
+- id: skill_chaonengpotianbo
+  element: Psychic
+  category: Climax
+  power: 170
+  rage: 100
+  accuracy: 100
+  target: opponent
+  sureHit: true
+  effect:
+    - effect_skill_add_damage_spa_sixth
+- id: skill_chaozhilingyu
+  element: Psychic
+  category: Status
+  power: 0
+  rage: 10
+  accuracy: 100
+  target: self
+  effect:
+    - effect_skill_add_psychic_area_or_upgrade
+- id: skill_chaonengzhan
+  element: Psychic
+  category: Special
+  power: 50
+  rage: 20
+  accuracy: 100
+  target: opponent
+  effect:
+    - effect_skill_double_or_quadruple_power_in_psychic_area
+- id: skill_shenqikongjian
+  element: Psychic
+  category: Status
+  power: 0
+  rage: 20
+  accuracy: 100
+  target: self
+  effect:
+    - effect_skill_set_field_yikongjian

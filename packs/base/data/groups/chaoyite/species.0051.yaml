@@ -1,0 +1,76 @@
+# yaml-language-server: $schema=../../../../../packages/schema/schema/species.schema.json
+- id: pet_chaoyite
+  num: 103
+  element: Psychic
+  baseStats:
+    hp: 180
+    atk: 164
+    def: 161
+    spa: 181
+    spd: 163
+    spe: 166
+  genderRatio:
+    - 5
+    - 5
+  heightRange:
+    - 63
+    - 68
+  weightRange:
+    - 27
+    - 32
+  learnable_skills:
+    - skill_id: skill_zhuangji
+      level: 1
+      hidden: false
+    - skill_id: skill_zhongji
+      level: 5
+      hidden: false
+    - skill_id: skill_tisu
+      level: 9
+      hidden: false
+    - skill_id: skill_yitelingyu
+      level: 13
+      hidden: false
+    - skill_id: skill_yiteguanghuan
+      level: 17
+      hidden: false
+    - skill_id: skill_yitejieji
+      level: 21
+      hidden: false
+    - skill_id: skill_chaonengbo
+      level: 24
+      hidden: false
+    - skill_id: skill_chaonengchongji
+      level: 29
+      hidden: false
+    - skill_id: skill_chengshengzhuiji
+      level: 34
+      hidden: false
+    - skill_id: skill_jingshenganrao_jianshang
+      level: 40
+      hidden: false
+    - skill_id: skill_mingxiang_tegong
+      level: 46
+      hidden: false
+    - skill_id: skill_kongjianshufu
+      level: 52
+      hidden: false
+    - skill_id: skill_chaonengpotianbo
+      level: 60
+      hidden: false
+    - skill_id: skill_chaozhilingyu
+      level: 60
+      hidden: true
+    - skill_id: skill_chaonengzhan
+      level: 60
+      hidden: true
+    - skill_id: skill_shenqikongjian
+      level: 60
+      hidden: true
+    - skill_id: skill_chaoshenjunengbo
+      level: 60
+      hidden: true
+  ability:
+    - mark_ability_yineng
+  emblem:
+    - mark_emblem_chaoneng

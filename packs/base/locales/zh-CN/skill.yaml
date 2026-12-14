@@ -7688,3 +7688,33 @@ skill_huoyanchuansuo:
 skill_zhuoreranshao:
   name: 灼热燃烧
   description: 强化自身物攻1级 50%额外弱化对手物防1级
+skill_chaonengbo:
+  name: 超能波
+  description: 附加40点固定伤害
+skill_chaonengchongji:
+  name: 超能冲击
+  description: 上回合造成伤害＜150点时必定暴击
+skill_chengshengzhuiji:
+  name: 乘胜追击
+  description: 上回合造成伤害＞150点时伤害增加<damage>50%</damage>
+skill_jingshenganrao_jianshang:
+  name: 精神干扰
+  description: 先出手时使自身获得<mark>mark_jingshenganrao</mark>
+skill_mingxiang_tegong:
+  name: 冥想
+  description: <buff>强化自身特攻1级</buff> 50%<debuff>弱化对手特防1级</debuff>
+skill_kongjianshufu:
+  name: 空间束缚
+  description: <guaranteedHit>必中</guaranteedHit> 先出手时50%不消耗怒气
+skill_chaonengpotianbo:
+  name: 超能破天波
+  description: <guaranteedHit>必中</guaranteedHit> 附加自身特攻值1/6的固定伤害
+skill_chaozhilingyu:
+  name: 超之领域
+  description: 使自身获得<mark>mark_chaozhilingyu</mark> 具有<mark>mark_yitelingyu</mark>时变为<mark>mark_chaonenglingyu</mark>
+skill_chaonengzhan:
+  name: 超能斩
+  description: 任意一方具有<mark>mark_chaozhilingyu</mark>时威力翻倍 具有<mark>mark_chaonenglingyu</mark>时威力变为4倍
+skill_shenqikongjian:
+  name: 神奇空间
+  description: 使环境变为<mark>mark_global_yikongjian</mark>

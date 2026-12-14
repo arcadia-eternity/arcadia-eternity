@@ -538,3 +538,6 @@ mark_ability_caomu:
 mark_ability_guore:
   name: 过热
   description: 被连击时使对手烧伤
+mark_ability_yineng:
+  name: 异能
+  description: 每回合造成伤害增加5点 最多25点

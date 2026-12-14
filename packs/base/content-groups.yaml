@@ -683,6 +683,9 @@ groups:
   - id: longyite
     species:
       - pet_longyite
+  - id: chaoyite
+    species:
+      - pet_chaoyite
   - id: shenyite
     species:
       - pet_shenyite
@@ -1335,6 +1338,12 @@ relations:
     to: pet_longyite
     kind: evolution
   - from: pet_longyite
+    to: pet_yite
+    kind: branch
+  - from: pet_yite
+    to: pet_chaoyite
+    kind: evolution
+  - from: pet_chaoyite
     to: pet_yite
     kind: branch
   - from: pet_yite

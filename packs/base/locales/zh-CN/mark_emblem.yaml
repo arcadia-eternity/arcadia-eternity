@@ -535,3 +535,6 @@ mark_emblem_mangci:
 mark_emblem_yanbao:
   name: 焰爆
   description: 受到连击解除自身弱化
+mark_emblem_chaoneng:
+  name: 超能
+  description: 超能系技能伤害增加<damage>5%</damage>
