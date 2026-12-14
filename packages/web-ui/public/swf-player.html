@@ -49,6 +49,7 @@
         ]
         let port,
           preferCanvas = false,
+          preferredRenderer,
           owner,
           task = 0,
           incoming = 0,
@@ -74,6 +75,28 @@
           const url = URL.createObjectURL(new Blob([bytes], { type }))
           blobs.push(url)
           return url
+        }
+        async function hasHardwareWebGpu() {
+          let timeout
+          try {
+            if (!navigator.gpu) return false
+            const adapter = await Promise.race([
+              navigator.gpu.requestAdapter(),
+              new Promise(resolve => (timeout = setTimeout(resolve, 1000))),
+            ])
+            return !!adapter && !(adapter.info?.isFallbackAdapter ?? adapter.isFallbackAdapter)
+          } catch {
+            return false
+          } finally {
+            clearTimeout(timeout)
+          }
+        }
+        function transparentWebGpuCore(bytes) {
+          const source = new TextDecoder().decode(bytes)
+          const binding = '.alphaMode=U[_]'
+          const index = source.indexOf(binding)
+          if (index < 0 || index !== source.lastIndexOf(binding)) return
+          return source.replace(binding, '.alphaMode="premultiplied"')
         }
         const release = () => {
           player?.remove()
@@ -192,9 +215,20 @@
             )
               throw Error('Invalid bundled runtime')
             if (!window.RufflePlayer?.newest) {
+              const useWebGpu = !preferCanvas && (await hasHardwareWebGpu())
+              if (disposed || task !== loadingTask) return
+              preferredRenderer = preferCanvas ? 'canvas' : useWebGpu ? 'webgpu' : undefined
               const urls = {}
-              for (const name of selected.slice(1))
-                urls[name] = blob(runtime[name], name.endsWith('.wasm') ? 'application/wasm' : 'text/javascript')
+              for (const name of selected.slice(1)) {
+                const wasm = name.endsWith('.wasm')
+                let bytes = runtime[name]
+                if (!wasm && preferredRenderer === 'webgpu') {
+                  const core = transparentWebGpuCore(bytes)
+                  if (core) bytes = core
+                  else preferredRenderer = undefined
+                }
+                urls[name] = blob(bytes, wasm ? 'application/wasm' : 'text/javascript')
+              }
               let js = new TextDecoder().decode(runtime['ruffle.js'])
               for (const name of names.slice(3)) js = js.replace('a.p+"' + name + '"', JSON.stringify(urls[name]))
               const needle = '"core.ruffle."+{110:"16d61072ac7fdc4d5013",993:"994eeef0a471a88cd0e3"}[e]+".js"'
@@ -224,7 +258,7 @@
             document.getElementById('player').append(player)
             window.addEventListener('message', cosmetic)
             await player.ruffle().load({
-              ...(preferCanvas && { preferredRenderer: 'canvas' }),
+              ...(preferredRenderer && { preferredRenderer }),
               data: new Uint8Array(data.container),
               parameters: {
                 url: movie,
