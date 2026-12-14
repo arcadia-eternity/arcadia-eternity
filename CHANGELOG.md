@@ -1,5 +1,12 @@
 # Changelog
 
+## [6.28.1](https://github.com/arcadia-eternity/arcadia-eternity/compare/arcadia-eternity-v6.28.0...arcadia-eternity-v6.28.1) (2026-12-14)
+
+
+### ⚡ Performance Improvements
+
+* **web-ui:** prefer hardware WebGPU for transparent SWF playback ([b88ecb0](https://github.com/arcadia-eternity/arcadia-eternity/commit/b88ecb089c1bb31d8604b24bf2858a31feca07e6))
+
 ## [6.28.0](https://github.com/arcadia-eternity/arcadia-eternity/compare/arcadia-eternity-v6.27.0...arcadia-eternity-v6.28.0) (2026-12-14)
 
 
