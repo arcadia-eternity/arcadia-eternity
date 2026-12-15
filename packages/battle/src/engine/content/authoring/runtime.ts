@@ -75,12 +75,13 @@ import {
   chooseValue,
   combineRelations,
   compileMarkRelations,
-  describeOperator,
+  operatorDescriptions,
   effectHasRelation,
   effectRelations,
   matchesRelation,
   markChoices,
   markIds,
+  markList,
   projectedMarks,
   snapshotMarkRelations,
   type MarkSelection,
@@ -236,7 +237,7 @@ export function skillParameters(
   skill: BaseSkillView | SkillView,
   filter?: string | (C.MarkRelationFilter & { readonly tag?: string; readonly role?: C.MarkParameterRole }),
 ): readonly C.SkillEffectParameter[] {
-  if (typeof filter === 'object' && (filter.operation || filter.target || filter.role || filter.mark)) {
+  if (typeof filter === 'object' && (filter.operation || filter.from || filter.target || filter.role || filter.mark)) {
     const entries = new Map<string, C.SkillEffectParameter>()
     for (const row of skillMarkRelations(skill, filter)) {
       const bound = filter.role ? (row.parameters[filter.role] ?? []) : Object.values(row.parameters).flat()
@@ -320,8 +321,8 @@ function value<T, P extends C.Presence = 'required'>(reader: Reader): C.Value<T,
         result,
       )
     },
-    capture: ({ key }: { key: string }) => rootPlan(reader, key, true),
-    follow: ({ key }: { key: string }) => rootPlan(reader, key, false),
+    capture: ({ key }: { key: string }) => combineRelations(rootPlan(reader, key, true), result),
+    follow: ({ key }: { key: string }) => combineRelations(rootPlan(reader, key, false), result),
   }
   readers.set(result, reader)
   // Opaque public contracts are minted only here; implementation metadata stays private.
@@ -343,7 +344,7 @@ function rootPlan(reader: Reader, key: string, capture: boolean) {
     return { value: input, anchor: members.length ? String(members[0].generation) : 'absent' }
   })
 }
-function binding(reader: BoundReader): C.BindingValue<unknown, C.Presence> {
+function binding(reader: BoundReader, ...inputs: object[]): C.BindingValue<unknown, C.Presence> {
   const memoNode = {}
   const memo: BoundReader = (ctx, evaluation) => evaluation.memo(memoNode, () => reader(ctx, evaluation))
   const result = {
@@ -351,7 +352,7 @@ function binding(reader: BoundReader): C.BindingValue<unknown, C.Presence> {
       binding((ctx, evaluation) => {
         const input = memo(ctx, evaluation)
         return { ...input, value: input.value === undefined ? undefined : project(input.value) }
-      }),
+      }, result),
     attribute: (key: string, readOptions?: { ignoreStageStrategy: unknown }) => {
       const strategy = attributeStrategy(key, readOptions)
       const step = (input: { key: string; scope?: 'binding' | 'input' }, capture: boolean) => {
@@ -370,7 +371,7 @@ function binding(reader: BoundReader): C.BindingValue<unknown, C.Presence> {
             }
           }
           return capture && options.scope === 'binding' ? evaluation.capture(options.key, 'binding', get) : get()
-        })
+        }, result)
       }
       return {
         capture: (options: { key: string; scope: 'binding' | 'input' }) => step(options, true),
@@ -379,7 +380,7 @@ function binding(reader: BoundReader): C.BindingValue<unknown, C.Presence> {
     },
   }
   plans.set(result, memo)
-  return result as unknown as C.BindingValue<unknown, C.Presence>
+  return combineRelations(result, ...inputs) as unknown as C.BindingValue<unknown, C.Presence>
 }
 export const selectFrom: typeof C.selectFrom = members => {
   const snapshot = [...members]
@@ -413,7 +414,8 @@ function selector<T>(query: (ctx: Frame) => readonly T[], selection: MarkSelecti
       )
     },
     // Array callbacks also receive the index and source array. Only the member crosses the effect bridge.
-    where: predicate => selector(ctx => query(ctx).filter(item => predicate(item)), { ...selection, ordered: false }),
+    where: predicate =>
+      selector(ctx => query(ctx).filter(item => predicate(item)), { ...selection, ordered: false, filtered: true }),
     select: project => selector(ctx => query(ctx).map(item => project(item)), projectedMarks(selection)),
     flatMap: project => selector(ctx => query(ctx).flatMap(item => [...project(item)]), projectedMarks(selection)),
     shuffled: () => selector(ctx => engine(ctx).battle.shuffle([...query(ctx)]), { ...selection, ordered: false }),
@@ -426,7 +428,7 @@ function selector<T>(query: (ctx: Frame) => readonly T[], selection: MarkSelecti
         selection.ordered ? selection.candidates?.slice(0, 1) : selection.candidates,
       ),
     all: () =>
-      checkMark(
+      markList(
         value(ctx => [...query(ctx)]),
         selection,
       ),
@@ -832,7 +834,7 @@ export const bindings: typeof C.bindings = {
     const a = plans.get(left),
       b = plans.get(right)
     if (!a || !b) throw new Error('Expected persistent plans')
-    return binding((ctx, evaluation) =>
+    const reader: BoundReader = (ctx, evaluation) =>
       planValues
         .combine(
           {
@@ -844,8 +846,8 @@ export const bindings: typeof C.bindings = {
             value: l.value === undefined || r.value === undefined ? undefined : project(l.value as A, r.value as B),
           }),
         )
-        .evaluate(evaluation),
-    ) as C.BindingValue<R, 'optional' extends PA | PB ? 'optional' : 'required'>
+        .evaluate(evaluation)
+    return binding(reader, left, right) as C.BindingValue<R, 'optional' extends PA | PB ? 'optional' : 'required'>
   },
 }
 export const values: typeof C.values = {
@@ -1876,7 +1878,8 @@ export const ops: typeof C.ops = Object.fromEntries(
       }
       const bindings = actionBindings.get(operator)
       if (bindings) actionBindings.set(guarded, bindings)
-      describeOperator(guarded, name, args)
+      const describe = operatorDescriptions[name as keyof OperatorFactories]
+      if (describe !== 'none') describe(guarded, ...args)
       return guarded
     },
   ]),

@@ -156,9 +156,13 @@ export interface SkillEffectParameter {
 export type MarkParameterRole = 'probability' | 'stack' | 'cost' | 'duration'
 interface MarkRelation {
   readonly operation: MarkOperation
+  readonly from?: MarkTarget
   readonly target?: MarkTarget
 }
-export type MarkRelationDeclaration = MarkRelation & {
+export type MarkRelationDeclaration = (
+  | { readonly operation: 'transfer'; readonly from: MarkTarget; readonly target: MarkTarget }
+  | { readonly operation: Exclude<MarkOperation, 'transfer'>; readonly from?: never; readonly target?: MarkTarget }
+) & {
   readonly parameters?: Partial<Record<MarkParameterRole, Parameter<number>>>
 } & ({ readonly markId: MarkIds; readonly mark?: never } | { readonly mark: MarkFilter; readonly markId?: never })
 export interface SkillMarkRelation extends MarkRelation {

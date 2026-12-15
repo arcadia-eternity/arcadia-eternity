@@ -40,14 +40,11 @@ export class KakaEffects {
         targetHasFang,
       ),
       effect_skill_increase_damage_40_percent_if_target_poisoned: {
-        markRelations: [{ operation: 'check', markId: poison }],
         triggers: [EffectTrigger.OnBeforeCalculateDamage],
         when: conditions.all(
           conditions.selfUsesSkill,
           nonEffectStrikeDamage,
-          contexts.damage.condition((_, events) =>
-            events.some(event => event.target.marks.some(mark => mark.isActive && mark.baseId === poison)),
-          ),
+          activeOpponentMarks(poison).condition(checks.exists()),
         ),
         apply: changeDamagePercent(40),
       },

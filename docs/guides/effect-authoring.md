@@ -60,9 +60,26 @@ const chances = skillParameters(skill, { ...burn, role: 'probability' })
 | `consume`   | 消耗层数，即使耗尽后印记被移除     |
 | `remove`    | 直接移除印记                       |
 | `modify`    | 调整已有印记的层数或持续时间       |
+| `transfer`  | 将已有印记从原持有者转给接收者     |
 | `check`     | 读取印记作为条件或计算依据         |
 
 目标按选择器区分。`self`、`opponent`、`ally`、`selfPlayer`、`opponentPlayer` 和 `field` 分别对应自身、对方出战精灵、己方队伍、双方阵营和战场。`skillTarget` 与 `hitTarget` 分别指实际技能目标和命中目标，可能因重定向而变化。未指定目标的查询匹配所有目标。缺少目标信息的关联不会命中指定目标的查询。
+
+`transfer` 的 `from` 表示原持有者，`target` 表示接收者。查询可以只限定其中一方，手写转移声明需要同时给出双方。例如「光影魔术」把自身的不良印记转给对手。
+
+```ts
+const statuses = targets.ownerMarks.byMark({ tag: 'status' }).all()
+const moveStatuses = targets.opponentActive.apply(ops.transferMarks(statuses))
+const transferBurn: MarkRelationFilter = {
+  operation: 'transfer',
+  from: 'self',
+  target: 'opponent',
+  markId: 'mark_shaoshang',
+}
+const moves = targets.selfSkills.where(hasMarkRelation(transferBurn))
+```
+
+同一次转移只登记 `transfer`。如果 `values.choose` 根据另一个印记决定转移哪一组印记，条件中的印记仍登记为 `check`。换场继承和能力等级转移不计入 `ops.transferMarks`。
 
 `byMarkId` 接受单个 ID、数组或集合，选中其中任意一种印记。连续调用取交集。`.where()` 继续在运行时过滤成员，编译时保留已有候选。下面的条件同时提供三种 `check` 关联。
 
@@ -103,7 +120,9 @@ const effect = defineEffect({
 })
 ```
 
-每条手写声明在 `markId` 和 `mark` 中选一个。例如回调清除自身异常时可声明 `{ operation: 'remove', target: 'self', mark: { tag: ['status', 'exceptional'] } }`。同一效果、操作、目标和印记只保留一条关联。声明省略目标时，若只有一个匹配目标就沿用它。多个目标需要分别指定。未注册的参数、冲突的绑定和不适用于该操作的参数角色会导致编译失败。声明只提供查询信息，实际行为由回调实现。
+每条手写声明在 `markId` 和 `mark` 中选一个。例如回调清除自身异常时可声明 `{ operation: 'remove', target: 'self', mark: { tag: ['status', 'exceptional'] } }`。同一效果、操作、转移来源、目标和印记只保留一条关联。声明省略目标时，若只有一个匹配目标就沿用它。多个目标需要分别指定。未注册的参数、冲突的绑定和不适用于该操作的参数角色会导致编译失败。声明只提供查询信息，实际行为由回调实现。
+
+引擎新增 `ops` 操作时，必须在 `operatorDescriptions` 中登记推导函数或明确填写 `'none'`。直接读取输入值的操作可用 `combineRelations`，从选项对象读取数值的操作可用 `readFields`。TypeScript 按 `ops` 的全部键和调用参数检查登记表。任意 TypeScript 回调内部的操作仍需作者显式声明。
 
 参数角色包括 `probability`（触发概率）、`stack`（施加或调整层数）、`cost`（消耗量）和 `duration`（持续时间）。直接传入操作的数值参数和可识别的概率条件会自动绑定。旧的 `markId` 和标签声明继续提供关联。固定施加的技能可以命中 `hasMarkRelation`，即使它没有可调整的概率。
 

@@ -41,10 +41,11 @@ export function normalizeSkillFilter(input: SkillModifierFilter): SkillModifierF
   if (markRelation !== undefined) {
     if (!markRelation || typeof markRelation !== 'object' || Array.isArray(markRelation))
       throw new Error('Invalid skill mark relation')
-    const { operation, target, markId } = markRelation
+    const { operation, from, target, markId } = markRelation
     if (
-      Object.keys(markRelation).some(key => !['operation', 'target', 'markId', 'mark'].includes(key)) ||
+      Object.keys(markRelation).some(key => !['operation', 'from', 'target', 'markId', 'mark'].includes(key)) ||
       (operation !== undefined && !Object.hasOwn(markRelationTypes, operation)) ||
+      (from !== undefined && (!markTargets.includes(from) || (operation !== undefined && operation !== 'transfer'))) ||
       (target !== undefined && !markTargets.includes(target)) ||
       (markId !== undefined && !validId(markId))
     )
