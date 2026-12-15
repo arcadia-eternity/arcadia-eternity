@@ -1,6 +1,6 @@
 import {
   BattleMessageType,
-  AIPlayer,
+  defaultPolicy,
   BattleStatus,
   PhaseState,
   setGlobalLogger,
@@ -47,7 +47,7 @@ export async function verifyNativePackHost(
       (await system.getAvailableSelection(battle.playerA.id)).find(action => action.type === 'use-skill')!
     try {
       await system.ready()
-      if (!(battle.playerB instanceof AIPlayer) || battle.getActionLog().length !== 1)
+      if (battle.playerB.controller !== defaultPolicy || battle.getActionLog().length !== 1)
         throw new Error('Native content did not create and record the built-in AI')
       if (options.timed && (await system.getPlayerTimerState(battle.playerB.id))?.state !== 'paused')
         throw new Error('Native AI did not pause its decision clock')
@@ -69,7 +69,10 @@ export async function verifyNativePackHost(
       system = new LocalBattleSystem(battle, authority())
       await system.restoreRuntimeSnapshot(saved)
       await system.ready()
-      if (!(battle.playerB instanceof AIPlayer) || JSON.stringify(await system.getState(undefined, true)) !== before)
+      if (
+        battle.playerB.controller !== defaultPolicy ||
+        JSON.stringify(await system.getState(undefined, true)) !== before
+      )
         throw new Error('Native AI changed its pending choice during restore')
       await system.submitAction(action)
       await battle.waitForInputReady()

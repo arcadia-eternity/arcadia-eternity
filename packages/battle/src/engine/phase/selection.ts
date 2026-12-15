@@ -3,6 +3,7 @@ import { ContextPhase, InteractivePhase } from './base'
 import { Context, DetermineSelectionsContext } from '../context'
 import type { Battle } from '../battle'
 import type { Player } from '../player'
+import { collectDecisions } from '../controller'
 
 export class DetermineSelectionsPhase extends ContextPhase<DetermineSelectionsContext> {
   constructor(battle: Battle, player: Player) {
@@ -54,6 +55,7 @@ export class SelectionPhase extends InteractivePhase<SelectionContext> {
       }
 
       this.battle.timerManager.startNewTurn([this.battle.playerA.id, this.battle.playerB.id])
+      collectDecisions([this.battle.playerA, this.battle.playerB])
 
       // Emit turn action message
       this.battle.emitMessage(BattleMessageType.TurnAction, {

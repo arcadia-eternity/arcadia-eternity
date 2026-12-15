@@ -1,0 +1,137 @@
+import {
+  BattlePhase,
+  ELEMENT_CHART,
+  elementMultiplier,
+  freezeBattleMessage,
+  type BattleHistoryView,
+  type MarkMessage,
+  type PetMessage,
+  type PlayerMessage,
+  type PlayerSelection,
+  type SkillMessage,
+  type skillId,
+} from '@arcadia-eternity/const'
+import type { ReadonlyDeep } from 'type-fest'
+import type { EffectOperation, SkillMarkRelation } from './content/authoring/contracts'
+import { effectOperations } from './content/authoring/operations'
+import { effectRelations } from './content/authoring/mark-relations'
+import { effectiveEffects } from './effect'
+import { historyOf } from './history'
+import { sameSelection, type Player } from './player'
+import { defaultPolicy } from './policies'
+
+export type DecisionAction = Readonly<Exclude<PlayerSelection, { type: 'surrender' | 'team-selection' }>>
+export type DecisionSkill = ReadonlyDeep<SkillMessage> & {
+  readonly effectiveness: number
+  readonly operations: readonly EffectOperation[]
+  readonly markRelations: readonly Omit<SkillMarkRelation, 'parameters'>[]
+}
+type Side = ReadonlyDeep<PlayerMessage & { team: PetMessage[] }> & { readonly active: ReadonlyDeep<PetMessage> }
+
+export interface DecisionContext {
+  readonly turn: number
+  readonly window: 'turn' | 'forced-switch' | 'faint-switch' | 'switch-skill'
+  readonly self: Side
+  readonly opponent: Side
+  readonly marks: ReadonlyDeep<MarkMessage[]>
+  readonly actions: readonly DecisionAction[]
+  readonly readHistory?: BattleHistoryView['read']
+  skill(action: DecisionAction): DecisionSkill | undefined
+  randomInt(min: number, max: number): number
+}
+
+export type BattlePolicy = (context: DecisionContext) => DecisionAction | undefined
+
+function side(player: Player, viewer: Player): Side {
+  const message = player.toMessage(viewer.id, false)
+  const team = message.team!
+  return { ...message, team, active: team.find(pet => pet.id === message.activePet)! }
+}
+
+function decisionWindow(player: Player): DecisionContext['window'] {
+  const battle = player.battle!
+  if (battle.switchSkillOptions) return 'switch-skill'
+  if (battle.currentPhase === BattlePhase.SelectionPhase) return 'turn'
+  return player === battle.pendingFaintSwitch ? 'faint-switch' : 'forced-switch'
+}
+
+export function chooseAction(player: Player, decide = player.controller): DecisionAction {
+  const battle = player.battle
+  if (!battle || !decide) throw new Error('Missing battle or controller')
+  const actions = battle.getAvailableSelection(player.id).filter((action): action is DecisionAction => {
+    if (action.type === 'surrender' || action.type === 'team-selection') return false
+    if (action.type !== 'switch-skill' || action.skill === null) return true
+    return battle.getSkillByID(action.skill).rage <= (action.rage ?? player.currentRage)
+  })
+  if (!actions.length) throw new Error('No actions available for controller')
+  const view = freezeBattleMessage(
+    structuredClone({
+      self: side(player, player),
+      opponent: side(battle.getOpponent(player), player),
+      marks: battle.marks.map(mark => mark.toMessage()),
+      actions,
+    }),
+  )
+  const skills = new Map<skillId, DecisionSkill>()
+  const available = new Set(
+    actions.flatMap(action => ('skill' in action && action.skill !== null ? [action.skill] : [])),
+  )
+  for (const skill of view.self.team.flatMap(pet => pet.skills ?? [])) {
+    if (!available.has(skill.id)) continue
+    const instance = battle.getSkillByID(skill.id)
+    const effects = effectiveEffects(instance)
+    skills.set(
+      skill.id,
+      freezeBattleMessage({
+        ...skill,
+        effectiveness: elementMultiplier(
+          battle.elementMultipliers ?? ELEMENT_CHART,
+          skill.element,
+          view.opponent.active.element,
+        ),
+        operations: effects.flatMap(effectOperations),
+        markRelations: effects.flatMap(effect =>
+          effectRelations(effect, instance.base).map(({ parameters: _parameters, ...relation }) => relation),
+        ),
+      }),
+    )
+  }
+  const history = historyOf(battle)
+  let active = true
+  function assertActive() {
+    if (!active) throw new Error('Decision window closed')
+  }
+  const context: DecisionContext = {
+    ...view,
+    turn: battle.currentTurn + 1,
+    window: decisionWindow(player),
+    skill: action => ('skill' in action && action.skill !== null ? skills.get(action.skill) : undefined),
+    readHistory:
+      history &&
+      (filter => {
+        assertActive()
+        return history.readPublic(filter)
+      }),
+    randomInt(min, max) {
+      assertActive()
+      return battle.randomInt(min, max)
+    },
+  }
+  try {
+    Object.freeze(context)
+    const choice = decide(context) ?? defaultPolicy(context)
+    const selected = choice && actions.find(action => sameSelection(action, choice))
+    if (!selected) throw new Error('Controller returned an unavailable action')
+    return selected
+  } finally {
+    active = false
+  }
+}
+
+export function collectDecisions(players: readonly Player[]) {
+  for (const player of players) {
+    if (!player.controller || player.selection) continue
+    const action = chooseAction(player)
+    if (!player.battle!.setSelection(action)) throw new Error('Controller selection rejected')
+  }
+}

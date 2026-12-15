@@ -1,7 +1,8 @@
 import { afterEach, beforeAll, expect, it } from 'vitest'
 import {
   GameRng,
-  AIPlayer,
+  chooseAction,
+  defaultPolicy,
   BattlePhase,
   BattleStatus,
   setGlobalLogger,
@@ -44,8 +45,8 @@ it('injects one RNG for draws, shuffle and actual AI decision selection', () => 
   expect(input).toEqual([1, 2, 3])
   battle.status = BattleStatus.OnBattle
   battle.currentPhase = BattlePhase.SelectionPhase
-  if (!(a instanceof AIPlayer)) throw new Error('Missing real AIPlayer')
-  expect(a.makeAIDecision().type).toBe('use-skill')
+  expect(a.controller).toBe(defaultPolicy)
+  expect(chooseAction(a).type).toBe('use-skill')
   expect(calls).toEqual([
     [2, 4],
     [0, 2],

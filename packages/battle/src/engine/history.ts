@@ -3,6 +3,9 @@ import {
   BattleMessageType as Message,
   freezeBattleMessage,
   isHistoryMessageType,
+  publicBattleMessage,
+  type BattleMessage,
+  type HistoryFilter,
   type HistoryMessage,
   type HistoryMessageType,
 } from '@arcadia-eternity/const'
@@ -82,6 +85,12 @@ export function parentSequence(battle: Battle, context: Context | undefined, typ
 }
 
 class EngineHistory extends BattleHistory<'engine'> {
+  readPublic(filter?: HistoryFilter) {
+    return this.readPage(
+      filter,
+      message => freezeBattleMessage(publicBattleMessage(message as BattleMessage)) as HistoryMessage,
+    )
+  }
   serialize() {
     return JSON.stringify({
       capacity: this.capacity,

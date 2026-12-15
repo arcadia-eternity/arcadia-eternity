@@ -11,7 +11,7 @@ import {
 } from '@arcadia-eternity/const'
 import type { Battle } from '../engine/battle'
 import { pendingOpening } from '../engine/opening'
-import { AIPlayer, type Player } from '../engine/player'
+import type { Player } from '../engine/player'
 
 export interface NativeTeamSelectionOptions {
   enabled: boolean
@@ -216,7 +216,7 @@ export class NativeTeamSelection {
       this.finish()
     } else {
       for (const player of this.players)
-        if (this.active && player instanceof AIPlayer && !this.choices.has(player.id))
+        if (this.active && player.controller && !this.choices.has(player.id))
           this.submit({ type: 'team-selection', player: player.id, ...this.defaultChoice(player) })
     }
     return waiting

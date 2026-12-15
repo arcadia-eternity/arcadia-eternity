@@ -291,7 +291,11 @@ export class LocalBattleSystem implements IBattleSystem {
     const runtime = await this.createRuntimeSnapshot()
     const saved = JSON.parse(runtime.payload) as { battle: BattleSnapshot; teamSelection: unknown; reconnect: unknown }
     const root = saved.battle.root as { ref: number }
-    const rng = saved.battle.nodes[root.ref].fields.rngState as { ref: number }
+    const fields = saved.battle.nodes[root.ref].fields
+    const rng = fields.rngState as { ref: number }
+    const controllers = [fields.playerA, fields.playerB].map(
+      player => saved.battle.nodes[(player as { ref: number }).ref].fields.controller,
+    )
     const battle = this.battle
     const opening = pendingOpening(battle)
     return {
@@ -324,7 +328,8 @@ export class LocalBattleSystem implements IBattleSystem {
       timer: battle.getTimerConfig(),
       teamSelection: saved.teamSelection,
       reconnect: saved.reconnect,
-      players: [battle.playerA, battle.playerB].map(player => ({
+      players: [battle.playerA, battle.playerB].map((player, index) => ({
+        ...(controllers[index] && { controller: controllers[index] }),
         name: player.name,
         rage: player.currentRage,
         active: player.team.indexOf(player.activePet),

@@ -283,6 +283,25 @@ it('restores pending and applied openings in new Workers without replaying the o
   await restored.cleanup()
 }, 30_000)
 
+it('selects a named controller in the Worker and resumes the pending action without a second decision', async () => {
+  const host = manager({ cleanupMs: 5000 })
+  const spec = { ...small(), controllers: { ['0'.repeat(21)]: 'offensive' } }
+  const original = await host.create(spec)
+  expect(await original.getInitialFingerprint()).toMatchObject({ players: [{ controller: 'offensive' }, {}] })
+  await original.ready()
+  const pending = await original.waitForPendingDecision()
+  expect(pending.selections[0]).toEqual([])
+  const saved = await original.createRuntimeSnapshot()
+  await original.cleanup()
+  const restored = await host.create(small())
+  await restored.restoreRuntimeSnapshot(saved)
+  await restored.ready()
+  expect(await restored.waitForPendingDecision()).toEqual(pending)
+  await restored.submitAction(pending.selections[1].find(action => action.type === 'use-skill')!)
+  expect(await restored.waitForPendingDecision()).toMatchObject({ turn: 1, selections: [[], expect.any(Array)] })
+  await restored.cleanup()
+}, 30_000)
+
 it('delivers filtered history to the local host and resumes the cursor in a new Worker', async () => {
   const host = manager({ cleanupMs: 5000 })
   const input = small()
