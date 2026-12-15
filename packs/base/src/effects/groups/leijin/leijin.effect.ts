@@ -12,6 +12,7 @@ import { markOnHit } from '../../shared/marks/apply-mark'
 import { requireMark } from '../../shared/marks/mark-queries'
 import { multiplySkillPower } from '../../shared/skills/power'
 import { afterSkillCheck, onSkillHit } from '../../shared/skills/skill-events'
+import { modifySkills } from '../../shared/skills/skill-modifiers'
 
 const nailPunchSkills = new Set([
   'skill_kuaisudingquan',
@@ -20,7 +21,6 @@ const nailPunchSkills = new Set([
   'skill_wuliandingquan',
   'skill_shiliandingquan',
 ])
-const rageBuffSkills = new Set(['skill_yuanshinuhuo', 'skill_jingangnuhuo'])
 
 function defenseDrop(probability: number) {
   const chance = numberParam({ default: probability, tags: ['skill_effect_probability'] })
@@ -55,17 +55,10 @@ export class LeijinEffects {
           targets.sourceMark.apply(ops.consumeStacks(21))(ctx)
         },
       },
-      effect_emblem_reduce_yuanshinuhuo_and_jingangnuhuo_cost_5: {
-        triggers: [EffectTrigger.BeforeUseSkillCheck],
-        priority: 0,
-        when: conditions.all(
-          conditions.sourceOwnsEvent,
-          contexts.skillUse.condition((_, events) => events.some(event => rageBuffSkills.has(event.skill.baseId))),
-        ),
-        apply: contexts.skillUse
-          .property('rage')
-          .apply(ops.assign(contexts.skillUse.select(event => Math.max(0, event.rage - 5)).first())),
-      },
+      effect_emblem_reduce_yuanshinuhuo_and_jingangnuhuo_cost_5: modifySkills(
+        ['skill_yuanshinuhuo', 'skill_jingangnuhuo'],
+        ops.addSkillAttributeModifier('rage', 'delta', -5),
+      ),
       effect_skill_add_mark_self_yuanshinuhuo: markOnHit(targets.ownerPet, primalRage),
       effect_skill_add_mark_self_jingangnuhuo: markOnHit(targets.ownerPet, adamantRage),
       effect_mark_add_rage_15_per_turn: {

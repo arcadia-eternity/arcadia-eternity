@@ -13,7 +13,7 @@ import { effectGroup, type EffectLoadingContext } from '@arcadia-eternity/battle
 import { changeDamagePercent } from '../../shared/damage/damage-actions'
 import { physicalOrSpecialDamage } from '../../shared/damage/damage-conditions'
 import { markOnHit } from '../../shared/marks/apply-mark'
-import { activeOwnerMarks, requireMark } from '../../shared/marks/mark-queries'
+import { activeOwnerMarks, applyingMark, requireMark } from '../../shared/marks/mark-queries'
 import { addSkillPower } from '../../shared/skills/power'
 import { afterSkillCheck, beforeSkillHit } from '../../shared/skills/skill-events'
 import { nonStatusSkillUse } from '../../shared/skills/skill-queries'
@@ -117,11 +117,7 @@ export class AlternatingStanceEffects {
       },
       effect_emblem_gain_15_rage_when_own_skill_grants_next_use_guaranteed_hit: {
         triggers: [EffectTrigger.OnBeforeAddMark],
-        when: conditions.all(
-          conditions.ownerReceivesMark,
-          conditions.selfUsesSkill,
-          contexts.addMark.condition((_, events) => events.some(event => event.baseMark.id === ACCURACY)),
-        ),
+        when: conditions.all(conditions.ownerReceivesMark, conditions.selfUsesSkill, applyingMark(ACCURACY)),
         apply: targets.ownerPet.apply(ops.addRage(15)),
       },
     })

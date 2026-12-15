@@ -121,6 +121,20 @@ const improveChance = move.apply(ops.addTaggedParameterModifier('skill_effect_pr
 
 技能变身或原位换招保留实例，沿用该实例上匹配的参数修饰。新建的技能实例不会自动继承。威力、命中、优先级和怒耗仍用 `addSkillAttributeModifier`。
 
+### 纹章的生效时机
+
+基础包的 `modifySkills` 在 `OnBattleStart` 按技能 ID、ID 列表或谓词选中持有者的技能实例。固定的怒耗、威力、命中和先制加成在选招前生效，技能消息也会显示修改后的值。原位换招会保留实例上的修饰。依赖本次攻击目标、场地或连击结果的加成留在出招阶段判断。
+
+印记加成要区分施加方和接收方。`onMarkApplied` 匹配持有者施加的印记，包括施加给对手或场地的印记。`onMarkReceived` 匹配持有者收到的印记，来源不限。两者都在 `OnBeforeAddMark` 修改本次申请，保留效果优先级。针灸纹章因此也能延长使命之火提供的免疫异常。
+
+```ts
+const discount = modifySkills('skill_touxiequwuzong', ops.addSkillAttributeModifier('rage', 'delta', -5))
+const stillAir = onMarkApplied('mark_global_wufeng', extendDuration(5))
+const immunity = onMarkReceived('mark_mianyiyichang', extendDuration(1))
+```
+
+这些函数位于基础包 `src/effects/shared/skills/skill-modifiers.ts` 和 `src/effects/shared/marks/mark-application.ts`。
+
 ### 施加与消耗层数
 
 `markId` 填基础印记 ID（`BaseMark.id`）。施加概率、施加层数和消耗层数可以分别指向对应的印记。随机选择印记、能力等级变化等没有唯一对应印记的参数省略这个字段。按印记筛选时只匹配明确声明了该 ID 的参数。

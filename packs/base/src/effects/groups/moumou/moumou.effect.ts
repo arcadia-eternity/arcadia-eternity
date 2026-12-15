@@ -11,10 +11,11 @@ import {
 import { effectGroup, type EffectLoadingContext } from '@arcadia-eternity/battle/effect-loading'
 import { physicalOrSpecialDamage } from '../../shared/damage/damage-conditions'
 import { requireMark } from '../../shared/marks/mark-queries'
-import { addSkillPower, multiplySkillPower } from '../../shared/skills/power'
+import { multiplySkillPower } from '../../shared/skills/power'
 import { previousMiss } from '../../shared/skills/previous-miss'
 import { afterSkillCheck, beforeSkillHit, onSkillHit } from '../../shared/skills/skill-events'
-import { nonStatusSkillUse, skillHasTag } from '../../shared/skills/skill-queries'
+import { modifySkills } from '../../shared/skills/skill-modifiers'
+import { nonStatusSkillUse } from '../../shared/skills/skill-queries'
 
 const HARDEN = 'mark_yinghua'
 const SURE_HIT = 'mark_bizhong'
@@ -31,7 +32,10 @@ export class MoumouEffects {
 
     return defineEffects({
       effect_ability_heal_self_15_hp_after_non_status_hit: onSkillHit(ownerPet.apply(ops.heal(15)), nonStatusSkillUse),
-      effect_emblem_add_power_10_to_zhenpao_skills: addSkillPower(10, skillHasTag('zhenpao')),
+      effect_emblem_add_power_10_to_zhenpao_skills: modifySkills(
+        skill => skill.tags.includes('zhenpao'),
+        ops.addSkillAttributeModifier('power', 'delta', 10),
+      ),
       effect_skill_add_mark_self_bizhong_2_turns_after_check: afterSkillCheck(
         ownerPet.apply(ops.addMark(sureHit, { stack: 1, duration: 2 })),
       ),

@@ -14,6 +14,7 @@ import { effectGroup, type EffectLoadingContext } from '@arcadia-eternity/battle
 import { nonEffectStrikeDamage } from '../../shared/damage/damage-conditions'
 import { preventedBySourceMark } from '../../shared/damage/damage-result'
 import { markOnHit } from '../../shared/marks/apply-mark'
+import { onMarkApplied } from '../../shared/marks/mark-application'
 import { activeOwnerMarks, requireMark } from '../../shared/marks/mark-queries'
 import { repeatedUse } from '../../shared/skills/consecutive-uses'
 import { previousMiss } from '../../shared/skills/previous-miss'
@@ -56,16 +57,11 @@ export class AbuEffects {
         conditions.ownerIsActive,
         ownerHasAbility.condition(checks.exists()),
       ),
-      effect_emblem_set_applied_zuzhou_duration_2_turns: {
-        triggers: [EffectTrigger.OnBeforeAddMark],
-        priority: 0,
-        when: conditions.all(
-          conditions.ownerAddsMark,
-          ownerHasEmblem.condition(checks.exists()),
-          contexts.addMark.condition((_, events) => events.some(({ baseMark }) => baseMark.id === CURSE)),
-        ),
-        apply: contexts.addMark.apply(ops.setMarkDuration(2)),
-      },
+      effect_emblem_set_applied_zuzhou_duration_2_turns: onMarkApplied(
+        CURSE,
+        ops.setMarkDuration(2),
+        ownerHasEmblem.condition(checks.exists()),
+      ),
       effect_skill_reduce_opponent_def_1_stage_after_repeated_use_without_miss: {
         triggers: [EffectTrigger.BeforeHit],
         when: repeatedHit,

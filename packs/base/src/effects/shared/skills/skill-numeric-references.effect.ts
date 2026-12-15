@@ -1,7 +1,8 @@
 import { effectGroup } from '@arcadia-eternity/battle/effect-loading'
 import { above } from '../attributes/number-conditions'
 import { fieldHasMark, ownerHasMark } from '../marks/mark-queries'
-import { skillCategory, skillElement } from './skill-queries'
+import { modifySkills } from './skill-modifiers'
+import { skillCategory } from './skill-queries'
 // Reviewed native behavior; edit this TypeScript source directly.
 import { actions, conditions, contexts, defineEffects, EffectTrigger, ops } from '@arcadia-eternity/battle/authoring'
 @effectGroup({ id: 'skill-numeric-references.generated' })
@@ -30,12 +31,10 @@ export class SkillNumericReferencesGeneratedEffects {
         ),
         apply: actions.sequence(contexts.skillUse.property('rage').apply(ops.add(-5))),
       },
-      effect_emblem_reduce_light_climax_skill_rage_cost_5: {
-        triggers: [EffectTrigger.BeforeUseSkillCheck],
-        priority: 0,
-        when: conditions.all(conditions.selfUsesSkill, skillElement('Light'), skillCategory('Climax')),
-        apply: actions.sequence(contexts.skillUse.property('rage').apply(ops.add(-5))),
-      },
+      effect_emblem_reduce_light_climax_skill_rage_cost_5: modifySkills(
+        skill => skill.element === 'Light' && skill.category === 'Climax',
+        ops.addSkillAttributeModifier('rage', 'delta', -5),
+      ),
       effect_skill_priority_plus_1: {
         triggers: [EffectTrigger.BeforeSort],
         priority: 0,

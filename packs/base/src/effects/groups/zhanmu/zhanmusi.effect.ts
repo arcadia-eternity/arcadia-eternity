@@ -20,7 +20,7 @@ import {
   requireMark,
   sourceMarkOnNextRound,
 } from '../../shared/marks/mark-queries'
-import { addSkillPower } from '../../shared/skills/power'
+import { modifySkills } from '../../shared/skills/skill-modifiers'
 import { beforeSkillHit, onSkillHit } from '../../shared/skills/skill-events'
 
 const suspectId = 'mark_huaidanfou'
@@ -65,9 +65,9 @@ export class ZhanmusiEffects {
         ),
         apply: changeDamagePercent(-15),
       },
-      effect_emblem_add_power_10_to_shizudexiwang: addSkillPower(
-        10,
-        contexts.skillUse.condition((_, casts) => casts.some(cast => cast.skill.baseId === 'skill_shizudexiwang')),
+      effect_emblem_add_power_10_to_shizudexiwang: modifySkills(
+        'skill_shizudexiwang',
+        ops.addSkillAttributeModifier('power', 'delta', 10),
       ),
       effect_skill_add_mark_opponent_huaidanfou: onSkillHit(
         targets.skillTarget.apply(ops.addMark(suspect)),

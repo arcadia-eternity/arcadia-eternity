@@ -16,6 +16,7 @@ import { markOnHit } from '../../shared/marks/apply-mark'
 import { ownerHasActiveMark, requireMark } from '../../shared/marks/mark-queries'
 import { repeatedUse } from '../../shared/skills/consecutive-uses'
 import { onSkillHit } from '../../shared/skills/skill-events'
+import { modifySkills } from '../../shared/skills/skill-modifiers'
 
 const foodDoctrineId = 'mark_meishizhuyi'
 const hasFoodDoctrine = ownerHasActiveMark(foodDoctrineId)
@@ -41,14 +42,10 @@ export class WeikeduoEffects {
         ),
         apply: contexts.skillUse.apply(ops.addPower(5)),
       },
-      effect_emblem_raise_priority_1_for_xishoupifeng: {
-        triggers: [EffectTrigger.BeforeSort],
-        when: conditions.all(
-          conditions.selfUsesSkill,
-          contexts.skillUse.condition((_, casts) => casts.some(cast => cast.skill.baseId === 'skill_xishoupifeng')),
-        ),
-        apply: contexts.skillUse.property('priority').apply(ops.add(1)),
-      },
+      effect_emblem_raise_priority_1_for_xishoupifeng: modifySkills(
+        'skill_xishoupifeng',
+        ops.addSkillAttributeModifier('priority', 'delta', 1),
+      ),
       effect_mark_reduce_special_attack_damage_taken_25_percent: {
         triggers: [EffectTrigger.OnBeforeCalculateDamage],
         when: incomingSpecial,

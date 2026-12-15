@@ -4,6 +4,8 @@ import {
   BaseMark,
   EffectContext,
   EffectTrigger,
+  removeMark,
+  RemoveMarkContext,
   SwitchPetPhase,
   executeTurnOperation,
   UseSkillContext,
@@ -19,6 +21,57 @@ import { transferMarks } from '../../src/engine/phase/MarkTransferPhase'
 const hasMark = (player: Player, id: string) => player.activePet.marks.some(mark => mark.baseId === id && mark.isActive)
 const findMark = (player: Player, id: string) =>
   player.activePet.marks.find(mark => mark.baseId === id && mark.isActive)
+
+it('印记纹章在选招前降低两招怒耗，压制和移除时恢复原值', () => {
+  const { battle, owner, use } = petBattle(
+    'pet_jiujiu',
+    ['skill_xinzhiyinji', 'skill_xuehongyinji', 'skill_jianying'],
+    'mark_emblem_yinji',
+  )
+  const emblem = findMark(owner, 'mark_emblem_yinji')!
+  const skills = owner.activePet.skills
+  const costs = () => skills.map(skill => skill.rage)
+  owner.currentRage = 5
+  expect(costs()).toEqual([5, 10, 10])
+  expect(owner.getAvailableSkills().map(selection => selection.skill)).toEqual([skills[0]!.id])
+  emblem.isSuppressed = true
+  expect(costs()).toEqual([10, 15, 10])
+  expect(owner.getAvailableSkills()).toEqual([])
+  emblem.isSuppressed = false
+  expect(use('skill_xinzhiyinji').rage).toBe(5)
+  expect(use('skill_xuehongyinji').rage).toBe(10)
+  removeMark(new RemoveMarkContext(new TurnContext(battle), emblem))
+  expect(costs()).toEqual([10, 15, 10])
+})
+
+it.each([
+  ['pet_weikeduo', 'skill_xishoupifeng', 'mark_emblem_pifeng', 'priority', 1],
+  ['pet_kalaer', 'skill_chenmoyouxi', 'mark_emblem_youxi', 'priority', 1],
+  ['pet_moumouwang', 'skill_hailangzhenpao', 'mark_emblem_moumou', 'power', 10],
+  ['pet_zhanmusi', 'skill_shizudexiwang', 'mark_emblem_xiwang', 'power', 10],
+  ['pet_ailixisi', 'skill_guangwushenlingtong', 'mark_emblem_guangwu', 'rage', -5],
+  ['pet_leijinnade', 'skill_yuanshinuhuo', 'mark_emblem_yuannu', 'rage', -5],
+] as const)('%s 的纹章加成在出招前就显示在 %s 上', (species, id, emblem, attribute, delta) => {
+  const { owner } = petBattle(species, [id, 'skill_paida'], emblem)
+  const [matched, other] = owner.activePet.skills
+  expect(matched!.toMessage(owner.id)[attribute]).toBe(matched!.base[attribute] + delta)
+  expect(other!.toMessage(owner.id)[attribute]).toBe(other!.base[attribute])
+})
+
+it('窒息纹章阻止持有者收到窒息，仍允许给对手施加', () => {
+  const { owner, opponent, use } = petBattle(
+    'pet_anmiya',
+    ['skill_zhixi'],
+    'mark_emblem_zhixi',
+    undefined,
+    [],
+    [{ species: 'pet_anmiya', skills: ['skill_zhixi'] }],
+  )
+  use('skill_zhixi', opponent)
+  expect(hasMark(owner, 'mark_zhixi')).toBe(false)
+  use('skill_zhixi')
+  expect(hasMark(opponent, 'mark_zhixi')).toBe(true)
+})
 
 it('a new mark can reuse a recipient rule without registering its ID, including on transfer', () => {
   const { battle, owner, opponent } = petBattle('pet_laao', ['skill_paida'])

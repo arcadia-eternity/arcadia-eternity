@@ -10,6 +10,7 @@ import {
 } from '@arcadia-eternity/battle/authoring'
 import { effectGroup, type EffectLoadingContext } from '@arcadia-eternity/battle/effect-loading'
 import { markOnHit } from '../../shared/marks/apply-mark'
+import { onMarkReceived } from '../../shared/marks/mark-application'
 import { opponentHasMark, requireMark } from '../../shared/marks/mark-queries'
 import { beforeSkillHit, onSkillHit } from '../../shared/skills/skill-events'
 import { nonStatusSkillUse } from '../../shared/skills/skill-queries'
@@ -70,15 +71,7 @@ export class HemaEffects {
         when: conditions.all(conditions.ownerUsesSkill, opponentLostAnySense),
         apply: targets.ownerPet.apply(ops.addRage(5)),
       },
-      effect_emblem_prevent_hearing_loss: {
-        triggers: [EffectTrigger.OnBeforeAddMark],
-        priority: 0,
-        when: conditions.all(
-          conditions.ownerReceivesMark,
-          contexts.addMark.condition((_ctx, events) => events.some(event => event.baseMark.id === hearing)),
-        ),
-        apply: contexts.addMark.apply(ops.disableContext()),
-      },
+      effect_emblem_prevent_hearing_loss: onMarkReceived(hearing, ops.disableContext()),
     })
   }
 }
