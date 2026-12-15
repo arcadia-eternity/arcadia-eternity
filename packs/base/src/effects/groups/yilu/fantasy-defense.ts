@@ -1,12 +1,4 @@
-import {
-  actions,
-  checks,
-  conditions,
-  defineEffect,
-  EffectTrigger,
-  ops,
-  targets,
-} from '@arcadia-eternity/battle/authoring'
+import { checks, conditions, defineEffect, EffectTrigger, ops, targets } from '@arcadia-eternity/battle/authoring'
 import { ownerMarksById } from '../../shared/marks/mark-queries'
 
 const owner = targets.ownerPet
@@ -20,5 +12,5 @@ export const consumeFantasyForDefense = defineEffect({
   when(ctx) {
     return conditions.selfUsesSkill(ctx) && hasFantasy(ctx)
   },
-  apply: actions.sequence(fantasyMarks.apply(ops.consumeStacks(1)), owner.apply(ops.changeStatStage('def', 1))),
+  apply: fantasyMarks.apply(ops.consumeStacks(1, owner.apply(ops.changeStatStage('def', 1)))),
 })

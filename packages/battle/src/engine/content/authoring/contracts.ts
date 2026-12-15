@@ -158,8 +158,12 @@ export interface SkillEffectParameter {
   readonly tags: readonly string[]
   readonly markId?: string
   readonly operations: readonly ConfigModifierType[]
+  readonly roles?: readonly EffectParameterRole[]
 }
-export type MarkParameterRole = 'probability' | 'stack' | 'cost' | 'duration'
+export type MarkParameterRole =
+  'probability' | 'probabilityMultiplier' | 'stack' | 'stackMultiplier' | 'stackLimit' | 'cost' | 'duration'
+export type EffectParameterRole = keyof typeof import('./parameter-inputs').effectRoles
+export type SkillParameterRole = MarkParameterRole | EffectParameterRole
 interface MarkRelation {
   readonly operation: MarkOperation
   readonly from?: MarkTarget
@@ -177,6 +181,7 @@ export interface SkillMarkRelation extends MarkRelation {
   readonly parameters: Readonly<Partial<Record<MarkParameterRole, readonly SkillEffectParameter[]>>>
 }
 export type AuthoredParameterOptions<T extends Scalar> = {
+  readonly role?: T extends number ? EffectParameterRole : never
   readonly markId?: string
   readonly effectiveSchema?: ScalarParameterSchema<T>
   readonly operations?: readonly ConfigModifierType[]
@@ -652,7 +657,7 @@ export declare const ops: {
   /** Add directly, capped by current maxStacks; no mark creation or stacking phase. */
   readonly addStacks: (amount: NumericInput) => Operator<MarkInstance>
   /** The current source mark remains consumable after its owner detaches. */
-  readonly consumeStacks: (amount: NumericInput, onPaid?: Action) => Operator<MarkInstance>
+  readonly consumeStacks: (amount: NumericInput | 'all', onPaid?: Action) => Operator<MarkInstance>
   /** Remove stage marks through their lifecycle; omitted/empty stats means all five stats. */
   readonly reverseStatStages: (options?: {
     stats?: readonly ('atk' | 'def' | 'spa' | 'spd' | 'spe')[]

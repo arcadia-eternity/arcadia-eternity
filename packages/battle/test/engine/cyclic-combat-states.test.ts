@@ -20,7 +20,7 @@ import {
   type baseSkillId,
 } from '@arcadia-eternity/battle/engine'
 import { CyclicCombatStateEffects } from '../../../../packs/base/src/effects/groups/bogu/cyclic-combat-states.effect'
-import { engineEffect, makeScenario } from './scenario'
+import { engineEffect, installEffectParameters, makeScenario } from './scenario'
 
 const battles: Battle[] = []
 beforeAll(() => setGlobalLogger({ debug() {}, info() {}, warn() {}, error() {} }))
@@ -58,11 +58,10 @@ function fixture() {
       durationClock: { kind: 'globalRound', start: 'nextRound' },
     }),
   )
-  const effects = new Map(
-    Object.entries(CyclicCombatStateEffects.build({ marks })).map(
-      ([id, effect]) => [id, engineEffect(effect)] as const,
-    ),
-  )
+  const definitions = CyclicCombatStateEffects.build({ marks })
+  installEffectParameters(f.battle.configSystem, definitions)
+  installEffectParameters(f.battle.configSystem, generatedInstantLiteralEffects)
+  const effects = new Map(Object.entries(definitions).map(([id, effect]) => [id, engineEffect(effect)] as const))
   const effect = (id: string) => {
     const found = effects.get(id)
     if (!found) throw new Error(`Missing fixture effect ${id}`)

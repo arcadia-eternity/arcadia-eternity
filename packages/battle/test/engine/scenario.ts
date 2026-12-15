@@ -6,6 +6,7 @@ import {
   addMark,
   changeRage,
   createBattle,
+  effectAuthoring,
   type ConfigSystem,
   Player,
   Pet,
@@ -46,6 +47,13 @@ import {
 export function engineEffect(effect: AuthoredEffect<EffectTrigger>): Effect<EffectTrigger> {
   if (!(effect instanceof Effect)) throw new TypeError('Expected a compiled battle effect')
   return effect
+}
+
+export function installEffectParameters(
+  config: ConfigSystem,
+  effects: Readonly<Record<string, AuthoredEffect<EffectTrigger>>>,
+) {
+  for (const effect of Object.values(effects)) effectAuthoring.effectParameters(engineEffect(effect)).install(config)
 }
 
 export function makeScenario(

@@ -240,6 +240,7 @@ it('captures native declaration fields before compiling uses and validates unsup
     },
   )
   if (!compiled.ok) throw new Error(JSON.stringify(compiled.diagnostics))
+  compiled.parameters.install(f.battle.configSystem)
   f.a.activePet.skills[0].effects.splice(0, Infinity, compiled.effect)
   f.battle.applyEffects(new TurnContext(f.battle), EffectTrigger.TurnEnd, f.a.activePet.skills[0])
   expect(f.a.activePet.currentHp).toBe(43)

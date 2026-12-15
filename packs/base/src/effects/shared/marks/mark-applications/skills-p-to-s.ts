@@ -1,10 +1,11 @@
-import { conditions, defineEffects, ops, targets, type BaseMark } from '@arcadia-eternity/battle/authoring'
+import { conditions, defineEffects, ops, targets, values, type BaseMark } from '@arcadia-eternity/battle/authoring'
 import { ownerPetValues } from '../../attributes/pet-values'
 import { onSkillHit } from '../../skills/skill-events'
-import { chanceToMarkOnHit, markOnHit } from '../apply-mark'
+import { chanceToMarkOnHit, markFactor, markOnHit } from '../apply-mark'
 import { ownerHasMark, ownerMarksById } from '../mark-queries'
 
 export function buildSkillsPToS(resolved: ReadonlyMap<string, BaseMark>) {
+  const stackMultiplier = markFactor(75, 'mark_shanghaizengjia')
   return defineEffects({
     effect_skill_add_mark_penti: markOnHit(targets.ownerPet, resolved.get('mark_penti')!),
     effect_skill_add_mark_qianggong_1_stack: markOnHit(targets.ownerPet, resolved.get('mark_qianggong')!, { stack: 1 }),
@@ -52,16 +53,23 @@ export function buildSkillsPToS(resolved: ReadonlyMap<string, BaseMark>) {
     effect_skill_add_mark_shanghaizengjia_75: markOnHit(targets.ownerPet, resolved.get('mark_shanghaizengjia')!, {
       stack: 75,
     }),
-    effect_skill_add_mark_shanghaizengjia_stack_with_zengzhong_stack_x75: markOnHit(
-      targets.ownerPet,
-      resolved.get('mark_shanghaizengjia')!,
-      {
-        stack: ownerMarksById('mark_zengzhong')
-          .select(mark => mark.stack)
-          .first()
-          .map(n => Math.floor(n * 75)),
-      },
-    ),
+    effect_skill_add_mark_shanghaizengjia_stack_with_zengzhong_stack_x75: {
+      parameters: { stackMultiplier },
+      markRelations: [{ operation: 'add', markId: 'mark_shanghaizengjia', parameters: { stackMultiplier } }],
+      ...onSkillHit(
+        targets.ownerPet.apply(
+          ops.addMark(resolved.get('mark_shanghaizengjia')!, {
+            stack: values.combine(
+              ownerMarksById('mark_zengzhong')
+                .select(mark => mark.stack)
+                .first(),
+              stackMultiplier,
+              (layers, factor) => Math.floor(layers * factor),
+            ),
+          }),
+        ),
+      ),
+    },
     effect_skill_add_mark_shazhidanke: markOnHit(targets.ownerPet, resolved.get('mark_shazhidanke')!),
     effect_skill_add_mark_shazhiwang: markOnHit(targets.ownerPet, resolved.get('mark_shazhiwang')!, { stack: 30 }),
     effect_skill_add_mark_shijianfaze: markOnHit(targets.ownerPet, resolved.get('mark_shijianfaze')!),

@@ -112,6 +112,8 @@ it('discards a failed numeric rule and its reserved cost before evaluating the n
     }),
   )
 
+  effectAuthoring.effectParameters(mark.effects[0]).install(damage.battle.configSystem)
+  effectAuthoring.effectParameters(skill.effects[0]).install(damage.battle.configSystem)
   dealDamage(damage)
   expect(target.currentHp).toBe(before - 28)
   expect(mark.stack).toBe(3)
@@ -138,6 +140,7 @@ it('vetoes a numeric effect through its immediate BeforeEffect context without s
     }),
   )
 
+  effectAuthoring.effectParameters(mark.effects[0]).install(damage.battle.configSystem)
   dealDamage(damage)
   expect(target.currentHp).toBe(before - 30)
   expect(mark.stack).toBe(3)

@@ -6,6 +6,7 @@ import {
   normalizeMarkSelection,
 } from '@arcadia-eternity/const'
 import { BaseMark } from '../../mark'
+import { alternatives, collectInputs, trackBranches } from './parameter-inputs'
 import type {
   MarkIds,
   MarkFilter,
@@ -64,7 +65,7 @@ interface Operation {
 const operations = new WeakMap<object, readonly Operation[]>()
 const markLists = new WeakMap<object, readonly Operation[]>()
 const choices = new WeakMap<object, readonly string[]>()
-const chances = new WeakMap<object, unknown>()
+const chances = new WeakMap<object, readonly unknown[]>()
 type MarkCatalog = ReadonlyMap<string, BaseMark>
 const catalogs = new WeakMap<object, MarkCatalog>()
 const relations = new WeakMap<object, (marks?: MarkCatalog) => readonly SkillMarkRelation[]>()
@@ -101,6 +102,7 @@ export function markChoices<Result extends object>(result: Result, ids?: readonl
 }
 
 export function combineRelations<Result extends object>(result: Result, ...inputs: unknown[]): Result {
+  collectInputs(result, ...inputs)
   const rows = inputs.flatMap(input =>
     input && (typeof input === 'object' || typeof input === 'function') ? (operations.get(input) ?? []) : [],
   )
@@ -115,19 +117,20 @@ export function chooseValue<Result extends object>(
   no: unknown,
 ): Result {
   combineRelations(result, condition, yes, no)
+  trackBranches(result, yes, no)
   const lists = [yes, no].flatMap(value => (value && typeof value === 'object' ? (markLists.get(value) ?? []) : []))
   if (lists.length) markLists.set(result, lists)
   return markChoices(result, [...new Set([...candidates(yes), ...candidates(no)])])
 }
 
 export function chanceCondition<Result extends object>(result: Result, probability: unknown): Result {
-  if (typeof probability === 'object') chances.set(result, probability)
+  if (typeof probability === 'object') chances.set(result, alternatives(probability))
   return combineRelations(result, probability)
 }
 
-export function allConditions<Result extends object>(result: Result, conditions: readonly object[]): Result {
-  const probabilities = conditions.flatMap(condition => (chances.has(condition) ? [chances.get(condition)] : []))
-  if (probabilities.length === 1) chances.set(result, probabilities[0])
+export function combinedConditions<Result extends object>(result: Result, conditions: readonly object[]): Result {
+  const probabilities = conditions.flatMap(condition => chances.get(condition) ?? [])
+  if (probabilities.length) chances.set(result, [...new Set(probabilities)])
   return combineRelations(result, ...conditions)
 }
 
@@ -135,14 +138,18 @@ function gatedOperations(condition: object | undefined, action: object) {
   const probability = condition && chances.get(condition)
   const rows = operations.get(action) ?? []
   if (!probability) return rows
-  return rows.map(row =>
-    row.operation === 'check' || row.parameters?.probability
-      ? row
-      : { ...row, parameters: { ...row.parameters, probability } },
-  )
+  return rows.map(row => {
+    if (row.operation === 'check') return row
+    const inner = row.parameters?.probability
+    return {
+      ...row,
+      parameters: { ...row.parameters, probability: Array.isArray(inner) ? [...inner, ...probability] : probability },
+    }
+  })
 }
 
 export function branchRelations(action: object, condition: object, yes: object, no?: object) {
+  collectInputs(action, condition, yes, no)
   const rows = [
     ...(operations.get(condition) ?? []),
     ...gatedOperations(condition, yes),
@@ -298,6 +305,7 @@ export const operatorDescriptions: OperatorDescriptions = {
 }
 
 export function applyRelations(action: object, operator: object, selection: MarkSelection) {
+  collectInputs(action, operator)
   const operation = markOperators.get(operator)
   const rows = (operations.get(operator) ?? []).map(row =>
     !operation && (row.operation === 'add' || row.operation === 'transfer') && !row.target
@@ -312,7 +320,10 @@ export function applyRelations(action: object, operator: object, selection: Mark
 type Bindings = Partial<Record<MarkParameterRole, SkillEffectParameter[]>>
 const roles: Record<MarkParameterRole, readonly MarkOperation[]> = {
   stack: ['add', 'modify'],
+  stackMultiplier: ['add', 'modify'],
+  stackLimit: ['add', 'modify'],
   probability: ['add', 'consume', 'remove', 'modify', 'transfer'],
+  probabilityMultiplier: ['add', 'consume', 'remove', 'modify', 'transfer'],
   cost: ['consume'],
   duration: ['add', 'modify'],
 }
@@ -394,22 +405,25 @@ export function compileMarkRelations(
         ...(target && { target }),
         parameters: {} as Bindings,
       }
-      for (const [name, ref] of Object.entries(refs ?? {})) {
+      for (const [name, input] of Object.entries(refs ?? {})) {
         const role = name as MarkParameterRole
-        const entry = parameters.get(ref)
-        if (!entry) {
-          if (explicit) fail(`undeclared ${name} parameter for ${markId}`)
-          continue
+        const options = explicit ? [input] : Array.isArray(input) ? input : alternatives(input)
+        for (const ref of options) {
+          const entry = parameters.get(ref)
+          if (!entry) {
+            if (explicit) fail(`undeclared ${name} parameter for ${markId}`)
+            continue
+          }
+          if (!acceptsMarkParameterRole(role, operation) || typeof entry.defaultValue !== 'number')
+            fail(`invalid ${name} binding for ${operation}`)
+          if (entry.markId && entry.markId !== markId) {
+            if (explicit) fail(`${entry.name} refers to ${entry.markId}, not ${markId}`)
+            continue
+          }
+          const bound = (row.parameters[role] ??= [])
+          if (explicit && bound.length && !bound.includes(entry)) fail(`conflicting ${name} binding for ${markId}`)
+          if (!bound.includes(entry)) bound.push(entry)
         }
-        if (!acceptsMarkParameterRole(role, operation) || typeof entry.defaultValue !== 'number')
-          fail(`invalid ${name} binding for ${operation}`)
-        if (entry.markId && entry.markId !== markId) {
-          if (explicit) fail(`${entry.name} refers to ${entry.markId}, not ${markId}`)
-          continue
-        }
-        const bound = (row.parameters[role] ??= [])
-        if (explicit && bound.length && !bound.includes(entry)) fail(`conflicting ${name} binding for ${markId}`)
-        if (!bound.includes(entry)) bound.push(entry)
       }
       rows.set(key, row)
     }

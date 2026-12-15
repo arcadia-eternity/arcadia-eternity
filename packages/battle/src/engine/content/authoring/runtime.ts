@@ -65,9 +65,10 @@ import type { ValueDefinition } from '../../values/plan'
 import { Evaluation, ValuePlan, defineValue, values as planValues } from '../../values/plan'
 import { BindingInputUnavailable, bindValue, installValueModifier } from '../../values/binding'
 import type * as C from './contracts'
-import { AuthoringParameters, declareParameter } from './parameters'
+import { AuthoringParameters, compiledParameters, declareParameter } from './parameters'
+import { isEffectRole, literalValues, numericLiteral, prepareInputs, resolveInputs } from './parameter-inputs'
 import {
-  allConditions,
+  combinedConditions,
   applyRelations,
   branchRelations,
   chanceCondition,
@@ -126,7 +127,6 @@ const actionBindings = new WeakMap<object, readonly BindingDeclaration[]>()
 const frameBindings = new WeakMap<Frame, ReadonlyMap<string, CompiledBinding>>()
 const effectBindings = new WeakMap<Effect<EffectTrigger>, readonly CompiledBinding[]>()
 const frameParameters = new WeakMap<Frame, AuthoringParameters>()
-const compiledParameters = new WeakMap<object, AuthoringParameters>()
 function scope(ctx: Frame) {
   const result = scopes.get(ctx)
   if (!result) throw new Error('Foreign authoring scope')
@@ -235,26 +235,29 @@ export function hasMarkRelation(filter: C.MarkRelationFilter) {
 
 export function skillParameters(
   skill: BaseSkillView | SkillView,
-  filter?: string | (C.MarkRelationFilter & { readonly tag?: string; readonly role?: C.MarkParameterRole }),
+  filter?: string | (C.MarkRelationFilter & { readonly tag?: string; readonly role?: C.SkillParameterRole }),
 ): readonly C.SkillEffectParameter[] {
-  if (typeof filter === 'object' && (filter.operation || filter.from || filter.target || filter.role || filter.mark)) {
-    const entries = new Map<string, C.SkillEffectParameter>()
-    for (const row of skillMarkRelations(skill, filter)) {
-      const bound = filter.role ? (row.parameters[filter.role] ?? []) : Object.values(row.parameters).flat()
-      for (const entry of bound) if (!filter.tag || entry.tags.includes(filter.tag)) entries.set(entry.address, entry)
-    }
-    return [...entries.values()]
-  }
-  const { tag, markId } = typeof filter === 'string' ? { tag: filter } : (filter ?? {})
+  const { tag, role, ...relation } = typeof filter === 'string' ? { tag: filter } : (filter ?? {})
+  const { operation, from, target, mark, markId } = relation
   const entries = new Map<string, C.SkillEffectParameter>()
-  const collect = (effect: object) => {
-    for (const parameter of compiledParameters.get(effect)?.descriptions ?? []) {
-      if (tag !== undefined && !parameter.tags.includes(tag)) continue
-      if (markId !== undefined && parameter.markId !== markId) continue
-      entries.set(parameter.address, parameter)
-    }
+  const include = (entry: C.SkillEffectParameter) => {
+    if (tag === undefined || entry.tags.includes(tag)) entries.set(entry.address, entry)
   }
-  for (const effect of skillEffects(skill)) collect(effect)
+  if (role && isEffectRole(role)) {
+    if ((operation || from || target || mark || markId) && !hasMarkRelation(relation)(skill)) return []
+    for (const effect of skillEffects(skill))
+      for (const entry of compiledParameters.get(effect)?.descriptions ?? [])
+        if (entry.roles?.includes(role)) include(entry)
+  } else if (role || operation || from || target || mark) {
+    for (const row of skillMarkRelations(skill, relation)) {
+      const bound = role ? (row.parameters[role] ?? []) : Object.values(row.parameters).flat()
+      for (const entry of bound) include(entry)
+    }
+  } else {
+    for (const effect of skillEffects(skill))
+      for (const entry of compiledParameters.get(effect)?.descriptions ?? [])
+        if (markId === undefined || entry.markId === markId) include(entry)
+  }
   return [...entries.values()]
 }
 const writes = new WeakMap<
@@ -278,6 +281,13 @@ function runAction<T extends C.Trigger>(ctx: C.EffectFrame<T>, operation: () => 
 }
 function read(ctx: Frame, input: unknown): unknown {
   if (input !== null && typeof input === 'object') {
+    const initial = literalValues.get(input)
+    if (initial !== undefined) {
+      const parameters = frameParameters.get(ctx)
+      if (!parameters?.has(input)) return initial
+      const { battle, source } = scope(ctx)
+      return parameters.read(input, battle.configSystem, source)
+    }
     const reader = readers.get(input)
     if (!reader) throw new Error('Expected an immediate value')
     scope(ctx).battle.executionBudget.chargeComputation()
@@ -661,8 +671,8 @@ export const conditions: typeof C.conditions = {
     const { source, battle } = engine(ctx)
     return source instanceof MarkInstanceImpl && markInCountingRound(source, battle.currentTurn)
   },
-  all: (...items) => allConditions(ctx => items.every(item => item(ctx)), items),
-  any: (...items) => combineRelations(ctx => items.some(item => item(ctx)), ...items),
+  all: (...items) => combinedConditions(ctx => items.every(item => item(ctx)), items),
+  any: (...items) => combinedConditions(ctx => items.some(item => item(ctx)), items),
   not: item => combineRelations(ctx => !item(ctx), item),
   selfUsesSkill(ctx) {
     const source = engine(ctx).source
@@ -792,11 +802,15 @@ export const conditions: typeof C.conditions = {
   selfBeHealed: ctx => ctx.parent instanceof HealContext && owner(ctx) === ctx.parent.target,
   chance: percent => {
     if (typeof percent === 'number' && !Number.isFinite(percent)) throw new Error('Expected finite probability')
-    return chanceCondition(ctx => {
-      const amount = typeof percent === 'number' ? percent : read(ctx, percent)
+    const args = [percent]
+    const register = prepareInputs('chance', args)
+    const result = chanceCondition<C.Condition>(ctx => {
+      const amount = read(ctx, args[0])
       if (typeof amount !== 'number' || !Number.isFinite(amount)) throw new Error('Expected finite probability')
       return engine(ctx).battle.random() < amount / 100
-    }, percent)
+    }, args[0])
+    register(result)
+    return result
   },
 }
 export const checks: typeof C.checks = { exists: () => (_ctx, selected) => selected.length > 0 }
@@ -872,18 +886,23 @@ export const values: typeof C.values = {
       right,
     )
   },
-  choose: (condition, yes, no) =>
-    chooseValue(
+  choose: (condition, yes, no) => {
+    const left = numericLiteral(yes)
+    const right = numericLiteral(no)
+    return chooseValue(
       value(ctx => {
-        const selected = condition(ctx) ? yes : no
-        return selected !== null && typeof selected === 'object' && readers.has(selected)
+        const selected = condition(ctx) ? left : right
+        return selected !== null &&
+          typeof selected === 'object' &&
+          (readers.has(selected) || literalValues.has(selected))
           ? read(ctx, selected)
           : selected
       }),
       condition,
-      yes,
-      no,
-    ),
+      left,
+      right,
+    )
+  },
 }
 export const defineEffect: typeof C.defineEffect = definition =>
   Object.freeze({
@@ -901,6 +920,8 @@ function parameter<T extends ParameterScalar>(
   options: C.AuthoredParameterOptions<T> & { readonly legacyAddress?: string },
   kind: Parameters<typeof declareParameter>[2],
 ): C.Parameter<T> {
+  if (options.role !== undefined && (kind !== 'number' || !isEffectRole(options.role)))
+    throw new Error('Invalid effect parameter role')
   const result: C.Parameter<T> = Object.freeze(
     Object.assign(
       value<T>(ctx => {
@@ -1480,7 +1501,12 @@ const operatorFactories: OperatorFactories = {
       cost = value
     }
     const modifier = selected.some(mark => event.reserveModifierCost(mark, cost)) ? paid : fallback
-    if (modifier) event.addModified(modifier.percent, modifier.delta, damageRuleId(engine(ctx)))
+    if (modifier)
+      event.addModified(
+        finiteNumericInput(read(ctx, modifier.percent)),
+        finiteNumericInput(read(ctx, modifier.delta)),
+        damageRuleId(engine(ctx)),
+      )
   },
   modifyDamage: input => modifyContext(input, 'damage'),
   setDamageThreshold:
@@ -1585,19 +1611,16 @@ const operatorFactories: OperatorFactories = {
     const operator: C.Operator<MarkInstance> = (ctx, selected) => {
       // A removal callback may detach a later member of this operation's selected collection.
       // Keep that identity valid only for this invocation, after initial ownership validation.
-      const validated = new Set<MarkInstance>()
-      numeric<MarkInstance>(
-        amount,
-        (frame, mark, count) => {
-          const paid = consumeMarkStacks(engine(frame), mark, count, onPaid !== undefined)
-          if (onPaid && paid > 0) runAction(frame, () => onPaid(frame))
-        },
-        (frame, mark) => {
-          if (validated.has(mark) && !mark.isActive && mark.owner === null) return
-          assertMarkLifecycleTarget(frame, mark)
-          validated.add(mark)
-        },
-      )(ctx, selected)
+      const marks = [...selected]
+      for (const mark of marks) assertMarkLifecycleTarget(ctx, mark)
+      const requested = amount === 'all' ? 'all' : read(ctx, amount)
+      if (requested === undefined) return
+      const count = amount === 'all' ? 'all' : finiteNumericInput(requested)
+      for (const mark of marks) {
+        if (mark.isActive || mark.owner !== null) assertMarkLifecycleTarget(ctx, mark)
+        const paid = consumeMarkStacks(engine(ctx), mark, count === 'all' ? mark.stack : count, onPaid !== undefined)
+        if (onPaid && paid > 0) runAction(ctx, () => onPaid(ctx))
+      }
     }
     if (onPaid) actionBindings.set(operator, actionBindings.get(onPaid) ?? [])
     return operator
@@ -1879,6 +1902,7 @@ export const ops: typeof C.ops = Object.fromEntries(
   Object.entries(operatorFactories).map(([name, factory]) => [
     name,
     (...args: never[]) => {
+      const register = prepareInputs(name as keyof OperatorFactories, args)
       const operator = (factory as (...args: never[]) => C.Operator<unknown>)(...args)
       const guarded: C.Operator<unknown> = (frame, selected) => {
         if (getDamageEvaluation()) assertEvaluationOperation(name, selected, engine(frame))
@@ -1888,6 +1912,7 @@ export const ops: typeof C.ops = Object.fromEntries(
       if (bindings) actionBindings.set(guarded, bindings)
       const describe = operatorDescriptions[name as keyof OperatorFactories]
       if (describe !== 'none') describe(guarded, ...args)
+      register(guarded)
       return guarded
     },
   ]),
@@ -1950,7 +1975,14 @@ export function compileEffect<
       definition.consumesStacks)
   )
     throw new Error('Owner contributions require an unconditional OnMarkCreated initializer without consumption')
-  const parameterSet = new AuthoringParameters(definition.id, definition.parameters ?? {}, options)
+  const resolved = resolveInputs(definition)
+  const parameterSet = new AuthoringParameters(
+    definition.id,
+    resolved.parameters,
+    options,
+    resolved.roles,
+    resolved.negated,
+  )
   const source = options.source ? Object.freeze({ ...options.source }) : undefined
   const acceptsSource = (context: EffectContext<EffectTrigger>): boolean =>
     !source ||
@@ -2019,6 +2051,6 @@ export function compileEffect<
   effectBindings.set(effect, [...bindings.values()])
   if (definition.rebindOnOwnerTransfer) registerOwnerContribution(effect)
   compiledParameters.set(effect, parameterSet)
-  compileMarkRelations(effect, definition, parameterSet.descriptions)
+  compileMarkRelations(effect, { ...definition, parameters: resolved.parameters }, parameterSet.descriptions)
   return effect
 }

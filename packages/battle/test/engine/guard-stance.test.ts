@@ -22,7 +22,7 @@ import {
 import { compileEffect, ops, targets } from '@arcadia-eternity/battle/authoring'
 import { expect, it } from 'vitest'
 import { GuardStanceEffects } from '../../../../packs/base/src/effects/groups/bifu/guard-stance.effect'
-import { engineEffect, makeScenario } from './scenario'
+import { engineEffect, installEffectParameters, makeScenario } from './scenario'
 
 function fixture() {
   const { battle, a, b, debuff } = makeScenario(488)
@@ -38,6 +38,7 @@ function fixture() {
     ),
   )
   const effects = GuardStanceEffects.build({ marks })
+  installEffectParameters(battle.configSystem, effects)
   marks
     .get('mark_kaiping')!
     .effects.push(engineEffect(effects.effect_mark_reduce_incoming_direct_attack_damage_17_8_percent))
@@ -55,10 +56,11 @@ function fixture() {
   const turn = new TurnContext(battle)
   function raise(stat: 'atk' | 'def' | 'spa' | 'spd' | 'spe') {
     const effect = compileEffect({
-      id: 'fixture/raise-stage',
+      id: `fixture/raise-stage/${stat}`,
       triggers: [EffectTrigger.TurnStart],
       apply: targets.ownerPet.apply(ops.changeStatStage(stat, 1)),
     })
+    installEffectParameters(battle.configSystem, { effect })
     const mark = new BaseMark('fixture/raise-stage' as baseMarkId, [engineEffect(effect)], config).createInstance()
     mark.setOwner(caster, battle.emitter)
     caster.marks.push(mark)

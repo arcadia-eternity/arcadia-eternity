@@ -15,7 +15,7 @@ import {
 } from '@arcadia-eternity/battle/engine'
 import { afterEach, expect, it } from 'vitest'
 import { HealingWardEffects } from '../../../../packs/base/src/effects/groups/teluyi/healing-ward.effect'
-import { engineEffect, makeScenario } from './scenario'
+import { engineEffect, installEffectParameters, makeScenario } from './scenario'
 
 const wardId = 'mark_senlinzhufu'
 const capId = 'mark_senlinhuhuan'
@@ -37,6 +37,7 @@ function setup(equipEmblem = false) {
       [capId, cap],
     ]),
   })
+  installEffectParameters(battle.configSystem, effects)
   ward.effects.push(engineEffect(effects.effect_mark_increase_healing_received_25_percent))
   cap.effects.push(
     engineEffect(effects.effect_mark_cap_attack_damage_at_100),

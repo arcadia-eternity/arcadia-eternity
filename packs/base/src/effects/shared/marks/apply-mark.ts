@@ -12,6 +12,18 @@ import { onSkillHit } from '../skills/skill-events'
 type Mark = Parameters<typeof ops.addMark>[0]
 type Options = Parameters<typeof ops.addMark>[1]
 
+export function markCount(amount: number, markId?: string) {
+  return numberParam({
+    default: amount,
+    markId,
+    schema: scalarParameterSchema({ kind: 'number', integer: true, minimum: 0 }),
+  })
+}
+
+export function markFactor(factor: number, markId: string) {
+  return numberParam({ default: factor, markId, schema: scalarParameterSchema({ kind: 'number', minimum: 0 }) })
+}
+
 export function stackAmount(amount: number, markId: string | undefined, ...tags: string[]) {
   return numberParam({
     default: amount,

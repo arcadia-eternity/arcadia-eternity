@@ -25,7 +25,7 @@ import {
   type baseMarkId,
   type effectId,
 } from '@arcadia-eternity/battle/engine'
-import { compileEffect } from '../../src/engine/content/authoring'
+import { compileEffect, effectParameters } from '../../src/engine/content/authoring'
 import { contexts, ops } from '@arcadia-eternity/battle/authoring'
 import { makeDeferredScenario, advanceDeferredTurn } from './deferred-scenario'
 import { catalogFor } from './snapshot-host'
@@ -228,13 +228,13 @@ it('preserves the cast skill definition if the skill instance transforms before 
 it('applies damage modifiers and shields installed after the cast', () => {
   const base = damageWith().damage
   const changed = damageWith(f => {
-    f.b.activePet.skills[0].effects.push(
-      compileEffect({
-        id: 'fixture/late-bonus',
-        triggers: [EffectTrigger.OnBeforeCalculateDamage],
-        apply: contexts.damage.apply(ops.modifyDamage({ percent: 0, delta: 10 })),
-      }),
-    )
+    const bonus = compileEffect({
+      id: 'fixture/late-bonus',
+      triggers: [EffectTrigger.OnBeforeCalculateDamage],
+      apply: contexts.damage.apply(ops.modifyDamage({ percent: 0, delta: 10 })),
+    })
+    effectParameters(bonus).install(f.battle.configSystem)
+    f.b.activePet.skills[0].effects.push(bonus)
     const shield = new BaseMark('fixture/late-shield' as baseMarkId, [], {
       ...f.mark.config,
       isShield: true,

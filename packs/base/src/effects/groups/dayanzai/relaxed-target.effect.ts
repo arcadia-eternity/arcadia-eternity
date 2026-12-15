@@ -17,7 +17,7 @@ import { ownerPetValues } from '../../shared/attributes/pet-values'
 import { changeDamageAmount } from '../../shared/damage/damage-actions'
 import { nonEffectStrikeDamage, skillDamageBonus } from '../../shared/damage/damage-conditions'
 import { damageHpLoss } from '../../shared/damage/damage-result'
-import { chanceToMarkOnHit, markOnHit } from '../../shared/marks/apply-mark'
+import { chanceToMarkOnHit, markFactor, markOnHit } from '../../shared/marks/apply-mark'
 import { opponentHasMark, requireMark } from '../../shared/marks/mark-queries'
 import { consecutiveUses } from '../../shared/skills/consecutive-uses'
 import { addSkillPower } from '../../shared/skills/power'
@@ -59,16 +59,18 @@ export class RelaxedTarget {
     const stone = requireMark(marks, 'mark_shihua')
     function statusChance(mark: BaseMark, condition: Condition, percent: number, factor: number) {
       const chance = numberParam({ default: percent, markId: mark.id, tags: ['skill_effect_probability'] })
+      const probabilityMultiplier = markFactor(factor, mark.id)
       const roll = conditions.chance(
         values.choose(
           condition,
-          chance.map(value => value * factor),
+          values.combine(chance, probabilityMultiplier, (value, multiple) => value * multiple),
           chance,
         ),
       )
       return {
         ...onSkillHit(targets.skillTarget.apply(ops.addMark(mark)), roll),
-        parameters: { chance },
+        parameters: { chance, probabilityMultiplier },
+        markRelations: [{ operation: 'add', markId: mark.id, parameters: { probabilityMultiplier } }] as const,
       }
     }
     const sureHit = contexts.skillUse.apply(ops.setSureHit())

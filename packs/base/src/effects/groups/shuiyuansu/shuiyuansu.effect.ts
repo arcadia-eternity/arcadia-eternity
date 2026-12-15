@@ -12,7 +12,7 @@ import {
 import { effectGroup, type EffectLoadingContext } from '@arcadia-eternity/battle/effect-loading'
 import { skillDamageBonus } from '../../shared/damage/damage-conditions'
 import { damageHpLoss } from '../../shared/damage/damage-result'
-import { markOnHit } from '../../shared/marks/apply-mark'
+import { markFactor, markOnHit } from '../../shared/marks/apply-mark'
 import { fieldHasMark, ownerHasActiveMark, requireMark } from '../../shared/marks/mark-queries'
 import { canBeDrowned } from '../../shared/marks/status-targets'
 import { addSkillPower } from '../../shared/skills/power'
@@ -27,10 +27,11 @@ export class ShuiyuansuEffects {
     const hasMoisture = ownerHasActiveMark(moisture.id)
     const rain = fieldHasMark('mark_global_yutian')
     const drowningChance = numberParam({ default: 30, markId: drowning.id, tags: ['skill_effect_probability'] })
-    const chanceByWeather = values.combine(
+    const probabilityMultiplier = markFactor(2.5, drowning.id)
+    const chanceByWeather = values.choose(
+      rain,
+      values.combine(drowningChance, probabilityMultiplier, (chance, factor) => chance * factor),
       drowningChance,
-      values.choose(rain, 2.5, 1),
-      (chance, factor) => chance * factor,
     )
 
     return defineEffects({
@@ -68,7 +69,8 @@ export class ShuiyuansuEffects {
           targets.skillTarget.where(canBeDrowned).apply(ops.addMark(drowning)),
           conditions.chance(chanceByWeather),
         ),
-        parameters: { drowningChance },
+        parameters: { drowningChance, probabilityMultiplier },
+        markRelations: [{ operation: 'add', markId: drowning.id, parameters: { probabilityMultiplier } }],
       },
       effect_skill_add_self_shuiyuanhudun_200: markOnHit(targets.ownerPet, shield, { stack: 200 }),
       effect_ability_heal_30_at_turn_end_in_rain: {

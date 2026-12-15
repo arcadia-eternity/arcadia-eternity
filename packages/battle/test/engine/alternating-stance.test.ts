@@ -16,7 +16,7 @@ import {
 } from '@arcadia-eternity/battle/engine'
 import { afterEach, beforeAll, expect, it } from 'vitest'
 import { AlternatingStanceEffects } from '../../../../packs/base/src/effects/groups/loulan/alternating-stance.effect'
-import { engineEffect, makeScenario } from './scenario'
+import { engineEffect, installEffectParameters, makeScenario } from './scenario'
 
 const battles: ReturnType<typeof makeScenario>['battle'][] = []
 beforeAll(() => setGlobalLogger({ debug() {}, info() {}, warn() {}, error() {} }))
@@ -50,6 +50,7 @@ function fixture() {
   guard.effects.push(engineEffect(effects.effect_mark_reduce_next_incoming_attack_power_40))
   accuracy.effects.push(engineEffect(effects.effect_mark_make_next_successfully_started_skill_sure_hit))
   const { battle, a, b } = makeScenario(986)
+  installEffectParameters(battle.configSystem, effects)
   battles.push(battle)
 
   function cast(

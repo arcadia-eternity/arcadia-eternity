@@ -15,10 +15,12 @@ import { effectGroup, type EffectLoadingContext } from '@arcadia-eternity/battle
 import { changeDamageAmount, changeDamagePercent } from '../../shared/damage/damage-actions'
 import { nonEffectStrikeDamage, skillDamageBonus } from '../../shared/damage/damage-conditions'
 import { ownerHasActiveMark, requireMark } from '../../shared/marks/mark-queries'
+import { markCount } from '../../shared/marks/apply-mark'
 import { modifySkills } from '../../shared/skills/skill-modifiers'
 import { nonStatusSkillUse } from '../../shared/skills/skill-queries'
 
 const PIGMENT = 'mark_ranliao'
+const copiedStacks = markCount(1)
 const INSPIRATION = 'mark_linggan'
 const CLIMAX = 'skill_dazhanhongtu'
 
@@ -103,9 +105,15 @@ export class ShenbimaliangEffects {
         apply: actions.sequence(applyPigment, applyInspiration),
       },
       effect_skill_copy_owner_statuses_to_target_one_stack_if_ranliao: {
+        parameters: { stack: copiedStacks },
         markRelations: [
           { operation: 'check', target: 'self', mark: { tag: ['status', 'exceptional'] } },
-          { operation: 'add', target: 'skillTarget', mark: { tag: ['status', 'exceptional'] } },
+          {
+            operation: 'add',
+            target: 'skillTarget',
+            mark: { tag: ['status', 'exceptional'] },
+            parameters: { stack: copiedStacks },
+          },
         ],
         triggers: [EffectTrigger.OnHit],
         when: onHit(hasPigment),
@@ -113,7 +121,7 @@ export class ShenbimaliangEffects {
           for (const mark of ctx.read(ownerStatuses)) {
             targets.skillTarget.apply(
               ops.addMark(selectFrom([mark.base]).first(), {
-                stack: 1,
+                stack: copiedStacks,
                 duration: mark.duration,
               }),
             )(ctx)
