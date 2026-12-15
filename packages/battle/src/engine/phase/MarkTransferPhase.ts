@@ -1,6 +1,7 @@
 import { unbindStatStage } from './RemoveMarkPhase'
 import { getCleanupBinding } from '../snapshotBindings'
 import { Modifier } from '../attributeSystem'
+import { ConfigModifier } from '../config'
 import {
   acceptsMarkTarget,
   bindStatStage,
@@ -84,7 +85,8 @@ class MarkTransferPhase extends SynchronousPhase<SwitchPetContext | EffectContex
         mark.attributeModifierCleanups = mark.attributeModifierCleanups.filter(cleanup => {
           const binding = getCleanupBinding(cleanup)
           const modifier = binding && Reflect.get(binding, 'modifier')
-          if (!(modifier instanceof Modifier) || !modifier.followsMarkOwner) return true
+          if (!(modifier instanceof Modifier || modifier instanceof ConfigModifier) || !modifier.followsMarkOwner)
+            return true
           cleanup()
           return false
         })

@@ -33,8 +33,9 @@ import type { IntegerHitCounts, RolledHitCount } from '../../multihit'
 import type { ModifierOperandWrite } from '../../attributeSystem'
 import type { AttributeModifierPoints } from './attribute-modifier-points'
 import type { ConfigModifierType, ConfigTagFilter } from '../../config'
-import type { EventModifierSpec } from '../../eventModifiers'
-export type { EventModifierSpec } from '../../eventModifiers'
+import type { EventModifierSpec, MarkModifierFilter, MarkSwitchField } from '../../eventModifiers'
+import type { SkillModifierFilter } from '../../skillModifiers'
+export type { EventModifierSpec, MarkModifierFilter, MarkSwitchField, SkillModifierFilter }
 import type { ScalarParameterSchema } from '../scalar-parameter-schema'
 import type { MarkOperation, MarkTarget, MarkRelationFilter } from '@arcadia-eternity/const'
 
@@ -358,7 +359,7 @@ export declare const values: {
   readonly choose: <T>(condition: Condition, yes: T | Value<T>, no: T | Value<T>) => Value<T>
 }
 
-type NumericInput = number | Value<number, Presence>
+export type NumericInput = number | Value<number, Presence>
 type SelectedNumber<I extends NumericInput> = I extends number
   ? I
   : I extends Value<infer N extends number, Presence>
@@ -378,7 +379,7 @@ type SelectedPowerNumber<I extends PowerInput> =
   I extends Value<readonly (infer N extends number)[], Presence> ? N : SelectedNumber<Extract<I, NumericInput>>
 
 export type AttributeModifierOperation = 'delta' | 'percent' | 'override'
-type SkillAttribute = 'accuracy' | 'power' | 'rage' | 'priority'
+export type SkillAttribute = 'accuracy' | 'power' | 'rage' | 'priority'
 // A fractional literal lets the engine's operand contract classify the key and operation.
 type DiscreteModifier<A, O> = ModifierOperandWrite<A, O, 0.5> extends never ? true : false
 type ValidModifierNumber<A, O, N extends number> = N extends AttributeModifierPoints
@@ -400,6 +401,18 @@ type CheckedAttributeBinding<
   O extends AttributeModifierOperation,
   N extends number,
 > = AttributeBindingOptions<A, O, N> & { value: NoInfer<CheckedModifierNumber<A, O, N>> }
+
+export type SkillModifierArguments<
+  A extends SkillAttribute,
+  O extends AttributeModifierOperation,
+  I extends NumericInput,
+> = [
+  filter: SkillModifierFilter,
+  attribute: A,
+  operation: O,
+  amount: I & NoInfer<CheckedModifierNumber<A, O, SelectedNumber<I>>>,
+  priority?: NumericInput,
+]
 
 export declare const ops: {
   /**
@@ -447,6 +460,20 @@ export declare const ops: {
     amount: NumericInput,
     priority?: NumericInput,
   ) => Operator<ParameterTarget>
+  readonly addSkillModifier: <
+    const A extends SkillAttribute,
+    const O extends AttributeModifierOperation,
+    const I extends NumericInput,
+  >(
+    ...args: SkillModifierArguments<A, O, I>
+  ) => Operator<Pet | Player>
+  readonly addMarkModifier: (
+    filter: MarkModifierFilter,
+    field: MarkSwitchField,
+    operation: 'override',
+    amount: boolean | Value<boolean, Presence>,
+    priority?: NumericInput,
+  ) => Operator<Pet | Player>
   /** Append a source-mark-owned value plan to each currently tagged parameter; later registrations do not join. */
   readonly bindTaggedParameter: (options: {
     key: string

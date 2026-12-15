@@ -25,6 +25,7 @@ import type {
 import { floorBattleInteger, floorNonnegativeBattleInteger, IgnoreStageStrategy } from '@arcadia-eternity/const'
 import { type MarkInstance, StatLevelMarkInstanceImpl } from './mark'
 import type { SkillInstance } from './skill'
+import { matchingSkillModifiers } from './skillModifiers'
 import { ConfigSystem, type PhaseTypeSpec } from './config'
 import { createChildLogger } from './logger'
 
@@ -762,12 +763,26 @@ export class AttributeSystem<T extends AttributeData> {
     }
   }
 
+  private skillScope?: Signal<{ skill: SkillInstance }>
+
+  bindSkill(skill: SkillInstance): void {
+    if (this.skillScope) this.skillScope.next({ skill })
+    else this.skillScope = new Signal({ skill })
+  }
+
+  private withSkillRules(key: string, modifiers: Modifier[]): Modifier[] {
+    if (!this.skillScope || key === 'appeared') return modifiers
+    const rules = matchingSkillModifiers(this.skillScope.value.skill, key)
+    return rules.length ? [...modifiers, ...rules] : modifiers
+  }
+
   private evaluateModifiers(
     key: string,
     base: AttributeValue,
     modifiers: Modifier[],
     include?: ModifierFilter,
   ): AttributeValue {
+    modifiers = this.withSkillRules(key, modifiers)
     let result = resolveAttributeValue(key, base, this.numericPolicy)
     for (const modifier of modifiers) {
       if (!isReactiveValue(modifier.value))
@@ -1434,7 +1449,7 @@ export class AttributeSystem<T extends AttributeData> {
     const info: Record<string, { count: number; sources: string[] }> = {}
 
     for (const [key, modifiersSubject] of this.modifiers.entries()) {
-      const modifiers = modifiersSubject.value
+      const modifiers = this.withSkillRules(String(key), modifiersSubject.value)
       const sources = modifiers
         .map(m => m.source?.id || 'unknown')
         .filter((source, index, arr) => arr.indexOf(source) === index) // unique sources
@@ -1454,7 +1469,9 @@ export class AttributeSystem<T extends AttributeData> {
     let hasModifiers = false
 
     for (const [key, modifiersSubject] of this.modifiers.entries()) {
-      const modifiers = modifiersSubject.value.filter(modifier => modifier.value.isAvailable)
+      const modifiers = this.withSkillRules(String(key), modifiersSubject.value).filter(
+        modifier => modifier.value.isAvailable,
+      )
       const baseValue = this.baseAttributes.get(key)?.value
       const currentValue = this.getCurrentValue(key as string)
 

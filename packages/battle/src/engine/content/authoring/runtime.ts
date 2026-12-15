@@ -14,7 +14,8 @@ import {
 import { deferSkillDamage } from '../../phase/skill'
 import { markInCountingRound, rearmMarkClock } from '../../markClock'
 import { markOwnerBattle, type MarkOwner } from '../../markOwner'
-import { eventModifierKey, normalizeEventModifier } from '../../eventModifiers'
+import { eventModifierKey, normalizeEventModifier, normalizeMarkFilter } from '../../eventModifiers'
+import { normalizeSkillFilter } from '../../skillModifiers'
 import { nanoid } from 'nanoid'
 import type { ZodType } from 'zod'
 import { isParameterScalar } from '../parameters'
@@ -1157,6 +1158,28 @@ function parameterModifier(
     }
   }
 }
+function installRule(
+  source: EffectContext<EffectTrigger>,
+  target: ParameterTarget,
+  key: string,
+  filter: Pick<ConfigModifier, 'eventFilter' | 'skillFilter'>,
+  operation: C.AttributeModifierOperation,
+  value: number | boolean,
+  priority: number,
+) {
+  const modifier = new ConfigModifier(
+    ConfigDurationType.binding,
+    nanoid(),
+    value,
+    ConfigModifierType[operation],
+    priority,
+    source.source,
+  )
+  Object.assign(modifier, filter)
+  if (isOwnerContribution(source.effect)) modifier.followsMarkOwner = true
+  return source.battle.configSystem.addScopedConfigModifier(key, modifier, target)
+}
+
 const operatorFactories: OperatorFactories = {
   castSkill:
     (input, { target = 'skill', rageCost = 'normal' } = {}) =>
@@ -1677,6 +1700,25 @@ const operatorFactories: OperatorFactories = {
       )
     })
   },
+  addSkillModifier: (input, attribute, operation, amount, priority = 0) => {
+    assertAttributeModifierOperation(operation)
+    if (!['power', 'accuracy', 'rage', 'priority'].includes(attribute)) throw new Error('Invalid skill attribute')
+    const filter = normalizeSkillFilter(input)
+    return parameterModifier(amount, priority, (source, target, value, rank) => {
+      if (target instanceof SkillInstance || typeof value !== 'number') throw new Error('Invalid skill rule')
+      if (operation !== 'percent' && attribute !== 'accuracy') requireBattleInteger(value, 'Skill modifier')
+      return installRule(source, target, `skillAttribute:${attribute}`, { skillFilter: filter }, operation, value, rank)
+    })
+  },
+  addMarkModifier: (input, field, operation, amount, priority = 0) => {
+    if (operation !== 'override' || (field !== 'transferOnSwitch' && field !== 'keepOnSwitchOut'))
+      throw new Error('Invalid mark switch rule')
+    const filter = normalizeMarkFilter(input)
+    return parameterModifier(amount, priority, (source, target, value, rank) => {
+      if (target instanceof SkillInstance || typeof value !== 'boolean') throw new Error('Invalid mark rule')
+      return installRule(source, target, `markSwitch:${field}`, { eventFilter: filter }, operation, value, rank)
+    })
+  },
   addEventModifier: (spec, operation, amount, priority = 0) => {
     const { event, field, filter } = normalizeEventModifier(spec)
     const key = eventModifierKey(event, field)
@@ -1688,17 +1730,7 @@ const operatorFactories: OperatorFactories = {
         throw new Error('A skill can only modify events it produces')
       if (event === 'addMark' && operation !== 'percent')
         requireBattleInteger(value, 'Mark modifier', operation === 'delta' ? undefined : field === 'duration' ? -1 : 0)
-      const config = source.battle.configSystem
-      const modifier = new ConfigModifier(
-        ConfigDurationType.binding,
-        nanoid(),
-        value,
-        ConfigModifierType[operation],
-        rank,
-        source.source,
-      )
-      modifier.eventFilter = filter
-      return config.addScopedConfigModifier(key, modifier, target)
+      return installRule(source, target, key, { eventFilter: filter }, operation, value, rank)
     })
   },
   bindTaggedParameter: input => {

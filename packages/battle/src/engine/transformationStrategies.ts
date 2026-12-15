@@ -125,6 +125,7 @@ export class SkillTransformationStrategy implements TransformationStrategy<
     entity.attributeSystem.updateBaseValue('accuracy', newBase.accuracy)
     entity.attributeSystem.updateBaseValue('rage', newBase.rage)
     entity.attributeSystem.updateBaseValue('priority', newBase.priority)
+    entity.attributeSystem.bindSkill(entity)
   }
 
   /**

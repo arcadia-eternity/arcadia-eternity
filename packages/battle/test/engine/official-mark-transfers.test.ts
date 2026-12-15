@@ -5,6 +5,9 @@ import {
   BattleMessageType,
   EffectContext,
   EffectTrigger,
+  markSwitchConfig,
+  removeMark,
+  RemoveMarkContext,
   StackContext,
   StatTypeWithoutHp,
   SwitchPetContext,
@@ -18,6 +21,37 @@ import {
 } from '@arcadia-eternity/battle/engine'
 import { addStatStage } from '../../src/engine/phase/AddMarkPhase'
 import { officialMark, petBattle } from './original-pet-battle'
+
+it.each(['suppressed', 'removed', 'resumed', 'foreign'] as const)('追击在换场时检查原施加者和纹章状态 %s', state => {
+  const { battle, owner, opponent } = petBattle(
+    'pet_dilante',
+    ['skill_ruodiangongji'],
+    'mark_emblem_zhuiji',
+    undefined,
+    [],
+    [
+      { species: 'pet_dilan', skills: ['skill_paida'] },
+      { species: 'pet_didilan', skills: ['skill_paida'] },
+    ],
+  )
+  const emblem = owner.activePet.marks.find(mark => mark.baseId === 'mark_emblem_zhuiji')!
+  const lead = opponent.activePet
+  const reserve = opponent.team[1]!
+  const actor = state === 'foreign' ? lead : owner.activePet
+  const event = new EffectContext(new TurnContext(battle), EffectTrigger.TurnStart, actor.skills[0]!)
+  emblem.isSuppressed = state === 'resumed'
+  addMark(new AddMarkContext(event, lead, officialMark('mark_ruodianjihao'), 1))
+  const weakness = lead.marks.find(mark => mark.baseId === 'mark_ruodianjihao')!
+  expect(weakness.config.transferOnSwitch).toBe(false)
+  expect(markSwitchConfig(battle, weakness).transferOnSwitch).toBe(state === 'suppressed' || state === 'removed')
+  if (state === 'removed') removeMark(new RemoveMarkContext(event, emblem))
+  else emblem.isSuppressed = state === 'suppressed'
+  expect(markSwitchConfig(battle, weakness).transferOnSwitch).toBe(state === 'resumed')
+  expect(weakness.toMessage().config?.transferOnSwitch).toBe(state === 'resumed')
+  const change = new SwitchPetContext(new TurnContext(battle), opponent, reserve)
+  expect(battle.phaseManager.run(new SwitchPetPhase(change)).success).toBe(true)
+  expect(weakness.owner).toBe(state === 'resumed' ? reserve : lead)
+})
 
 it.each([0, 1])('追击 transfers the speed penalty to a reserve with %i existing weakness stacks', existing => {
   const { battle, owner, opponent, use } = petBattle(

@@ -43,8 +43,10 @@ export class WeikeduoEffects {
         apply: contexts.skillUse.apply(ops.addPower(5)),
       },
       effect_emblem_raise_priority_1_for_xishoupifeng: modifySkills(
-        'skill_xishoupifeng',
-        ops.addSkillAttributeModifier('priority', 'delta', 1),
+        { baseId: 'skill_xishoupifeng' },
+        'priority',
+        'delta',
+        1,
       ),
       effect_mark_reduce_special_attack_damage_taken_25_percent: {
         triggers: [EffectTrigger.OnBeforeCalculateDamage],

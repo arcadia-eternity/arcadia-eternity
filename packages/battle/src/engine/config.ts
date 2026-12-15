@@ -1,5 +1,6 @@
 import { applyNumericModifier } from './modifierMath'
 import type { EventModifierFilter } from './eventModifiers'
+import type { SkillModifierFilter } from './skillModifiers'
 import { rememberModifierCleanup, deactivateCleanup, describeCleanup } from './snapshotBindings'
 import type { baseMarkId, baseSkillId, markId, petId, playerId, skillId, speciesId } from '@arcadia-eternity/const'
 import { Signal, ReactiveValue, isReactiveValue, getValueRecipe, untracked } from './reactiveValue'
@@ -99,6 +100,8 @@ export function withConfigReadGuard<T>(guard: (config: ConfigSystem, key: string
 export class ConfigModifier {
   public value: ReactiveValue<ConfigValue>
   declare eventFilter?: EventModifierFilter
+  declare skillFilter?: SkillModifierFilter
+  declare followsMarkOwner?: boolean
 
   constructor(
     public durationType: ConfigDurationType,
@@ -543,11 +546,12 @@ export class ConfigSystem {
     return sortedModifiers.reduce((acc, modifier) => modifier.apply(acc), baseValue)
   }
 
-  eventModifiersFor(key: string, scope?: ScopeObject): readonly ConfigModifier[] {
+  scopedRules(key: string, scope?: ScopeObject): readonly ConfigModifier[] {
+    void this.scopeRevision.value
     if (!scope || !this.modifiers.has(key)) return []
     checkConfigRead(this, key)
     return this.getScopeSpecificModifiers(key, scope).filter(
-      modifier => modifier.eventFilter && this.sourceActive(modifier),
+      modifier => (modifier.eventFilter || modifier.skillFilter) && this.sourceActive(modifier),
     )
   }
 
@@ -872,8 +876,11 @@ export class ConfigSystem {
   }
 
   private addScopedConfigModifierRaw(key: string, modifier: ConfigModifier, scope?: ScopeObject): () => void {
-    if (modifier.eventFilter) {
-      if (!scope || !key.startsWith('event:') || this.baseConfigs.has(key)) throw new Error('Invalid event scope')
+    if (modifier.eventFilter || modifier.skillFilter) {
+      const validKey = modifier.skillFilter
+        ? key.startsWith('skillAttribute:')
+        : key.startsWith('event:') || key.startsWith('markSwitch:')
+      if (!scope || !validKey || this.baseConfigs.has(key)) throw new Error('Invalid scoped rule')
       if (!this.modifiers.has(key)) this.modifiers.set(key, new Signal<ConfigModifier[]>([]))
     }
     // Ensure the config is registered

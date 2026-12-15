@@ -114,14 +114,11 @@ export class SummonReserveEffects {
       effect_emblem_add_one_summon_reserve_to_pending_grant: modifyReceivedMark(RESERVE, 'stack', 'delta', 1),
       effect_mark_summon_surge_apply_evasion_100_free_non_climax_and_attack_priority_1: {
         triggers: [EffectTrigger.OnMarkCreated],
+        rebindOnOwnerTransfer: true,
         apply: actions.sequence(
           targets.ownerPet.apply(ops.addAttributeModifier('evasion', 'delta', 100)),
-          targets.selfSkills
-            .where(skill => skill.category !== 'Climax')
-            .apply(ops.addSkillAttributeModifier('rage', 'override', 0, { lifetime: 'sourceMarkOrTargetSkill' })),
-          targets.selfSkills
-            .where(skill => skill.category !== 'Status')
-            .apply(ops.addSkillAttributeModifier('priority', 'delta', 1, { lifetime: 'sourceMarkOrTargetSkill' })),
+          targets.ownerPet.apply(ops.addSkillModifier({ exceptCategory: 'Climax' }, 'rage', 'override', 0)),
+          targets.ownerPet.apply(ops.addSkillModifier({ exceptCategory: 'Status' }, 'priority', 'delta', 1)),
         ),
       },
       effect_mark_set_strike_minimum_type_multiplier_1: afterSkillCheck(

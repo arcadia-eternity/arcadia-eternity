@@ -32,10 +32,7 @@ export class MoumouEffects {
 
     return defineEffects({
       effect_ability_heal_self_15_hp_after_non_status_hit: onSkillHit(ownerPet.apply(ops.heal(15)), nonStatusSkillUse),
-      effect_emblem_add_power_10_to_zhenpao_skills: modifySkills(
-        skill => skill.tags.includes('zhenpao'),
-        ops.addSkillAttributeModifier('power', 'delta', 10),
-      ),
+      effect_emblem_add_power_10_to_zhenpao_skills: modifySkills({ tag: 'zhenpao' }, 'power', 'delta', 10),
       effect_skill_add_mark_self_bizhong_2_turns_after_check: afterSkillCheck(
         ownerPet.apply(ops.addMark(sureHit, { stack: 1, duration: 2 })),
       ),

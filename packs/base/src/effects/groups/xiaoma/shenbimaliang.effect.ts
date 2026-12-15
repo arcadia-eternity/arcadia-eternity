@@ -85,10 +85,7 @@ export class ShenbimaliangEffects {
         ),
         apply: changeDamagePercent(10),
       },
-      effect_emblem_add_power_10_to_dazhanhongtu: modifySkills(
-        CLIMAX,
-        ops.addSkillAttributeModifier('power', 'delta', 10),
-      ),
+      effect_emblem_add_power_10_to_dazhanhongtu: modifySkills({ baseId: CLIMAX }, 'power', 'delta', 10),
       effect_skill_add_mark_self_ranliao: {
         triggers: [EffectTrigger.OnHit],
         when: selfHit,
