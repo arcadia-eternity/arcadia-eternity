@@ -17,16 +17,13 @@ import { nonStatusSkillUse } from '../../shared/skills/skill-queries'
 const hearing = 'mark_shiqutingjue'
 const smell = 'mark_shiquxiujue'
 const taste = 'mark_shiquweijue'
-const senseLoss = new Set([hearing, smell, taste])
-
-const opponentLostAnySense = targets.opponentActive.condition((_ctx, pets) =>
-  pets.some(pet => pet.marks.some(mark => senseLoss.has(mark.baseId))),
-)
+const senseLoss = [hearing, smell, taste]
+const opponentLostAnySense = opponentHasMark(senseLoss)
 
 @effectGroup({ id: 'hema' })
 export class HemaEffects {
   static build({ marks }: Pick<EffectLoadingContext, 'marks'>) {
-    const lostSenseMarks = [...senseLoss].map(id => requireMark(marks, id))
+    const lostSenseMarks = senseLoss.map(id => requireMark(marks, id))
 
     return defineEffects({
       effect_skill_add_random_sense_loss_to_opponent: markOnHit(

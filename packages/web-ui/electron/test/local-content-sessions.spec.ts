@@ -93,6 +93,7 @@ it('captures real npm display and resources, preserves prepared recipes across e
     expect(first.content.effectMarkRelations?.[skillMarkRelationKey('skill_zhengqihuishou')]).toContainEqual({
       markId: 'mark_shuizhengqi',
       relationType: 'consumes',
+      target: 'hitTarget',
     })
     const icon = first.content.species.find((row: { id: string }) => row.id === 'example-slow:pet').presentation.icon
     const hash = icon.split('/').at(-1)

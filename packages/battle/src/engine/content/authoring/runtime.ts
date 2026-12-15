@@ -22,6 +22,7 @@ import { ConfigModifier, ConfigDurationType, ConfigModifierType, PhaseType } fro
 import { AttributeModifierInvariantError, Modifier, DurationType } from '../../attributeSystem'
 import {
   DamageType,
+  matchesMarkRelation,
   type effectId,
   EffectTrigger,
   StatTypeWithoutHp,
@@ -62,6 +63,22 @@ import { Evaluation, ValuePlan, defineValue, values as planValues } from '../../
 import { BindingInputUnavailable, bindValue, installValueModifier } from '../../values/binding'
 import type * as C from './contracts'
 import { AuthoringParameters, declareParameter } from './parameters'
+import {
+  allConditions,
+  applyRelations,
+  branchRelations,
+  chanceCondition,
+  checkMark,
+  chooseValue,
+  combineRelations,
+  compileMarkRelations,
+  describeOperator,
+  effectRelations,
+  markChoices,
+  markIds,
+  snapshotMarkRelations,
+  type MarkSelection,
+} from './mark-relations'
 import { isOwnerContribution, registerOwnerContribution } from '../owner-contributions'
 import { damageFraction } from './damage-fraction'
 import { damagePoints } from './damage-points'
@@ -185,11 +202,37 @@ export function effectParameters(effect: object) {
   if (!parameters) throw new Error('Expected an authored effect')
   return parameters.catalog
 }
+function skillEffects(skill: BaseSkillView | SkillView) {
+  if (!(skill instanceof BaseSkill || skill instanceof SkillInstance)) throw new Error('Expected a skill')
+  return skill instanceof SkillInstance
+    ? [...skill.effects, ...skill.temporaryEffects.map(entry => entry.effect)]
+    : skill.effects
+}
+
+export function skillMarkRelations(
+  skill: BaseSkillView | SkillView,
+  filter: C.MarkRelationFilter = {},
+): readonly C.SkillMarkRelation[] {
+  return [...new Set(skillEffects(skill).flatMap(effectRelations))].filter(row => matchesMarkRelation(row, filter))
+}
+
+export function hasMarkRelation(filter: C.MarkRelationFilter) {
+  return (skill: BaseSkillView | SkillView) =>
+    skillEffects(skill).some(effect => effectRelations(effect).some(row => matchesMarkRelation(row, filter)))
+}
+
 export function skillParameters(
   skill: BaseSkillView | SkillView,
-  filter?: string | { readonly tag?: string; readonly markId?: string },
+  filter?: string | (C.MarkRelationFilter & { readonly tag?: string; readonly role?: C.MarkParameterRole }),
 ): readonly C.SkillEffectParameter[] {
-  if (!(skill instanceof BaseSkill || skill instanceof SkillInstance)) throw new Error('Expected a skill')
+  if (typeof filter === 'object' && (filter.operation || filter.target || filter.role)) {
+    const entries = new Map<string, C.SkillEffectParameter>()
+    for (const row of skillMarkRelations(skill, filter)) {
+      const bound = filter.role ? (row.parameters[filter.role] ?? []) : Object.values(row.parameters).flat()
+      for (const entry of bound) if (!filter.tag || entry.tags.includes(filter.tag)) entries.set(entry.address, entry)
+    }
+    return [...entries.values()]
+  }
   const { tag, markId } = typeof filter === 'string' ? { tag: filter } : (filter ?? {})
   const entries = new Map<string, C.SkillEffectParameter>()
   const collect = (effect: object) => {
@@ -199,8 +242,7 @@ export function skillParameters(
       entries.set(parameter.address, parameter)
     }
   }
-  for (const effect of skill.effects) collect(effect)
-  if (skill instanceof SkillInstance) for (const { effect } of skill.temporaryEffects) collect(effect)
+  for (const effect of skillEffects(skill)) collect(effect)
   return [...entries.values()]
 }
 const writes = new WeakMap<
@@ -324,18 +366,43 @@ function binding(reader: BoundReader): C.BindingValue<unknown, C.Presence> {
 }
 export const selectFrom: typeof C.selectFrom = members => {
   const snapshot = [...members]
-  return selector(() => snapshot)
+  return selector(() => snapshot, {
+    candidates: snapshot.flatMap(member => (member instanceof BaseMark ? [member.id] : [])),
+    ordered: true,
+  })
 }
-function selector<T>(query: (ctx: Frame) => readonly T[]): C.Selector<T> {
+function selector<T>(query: (ctx: Frame) => readonly T[], selection: MarkSelection = {}): C.Selector<T> {
   return {
+    byMarkId: input => {
+      const requested = markIds(input)
+      const ids = selection.ids ? new Set([...selection.ids].filter(id => requested.has(id))) : requested
+      return selector(
+        ctx =>
+          (query(ctx) as readonly unknown[]).filter(
+            (mark): mark is MarkInstance => mark instanceof MarkInstanceImpl && ids.has(mark.baseId),
+          ),
+        { target: selection.target, ids },
+      )
+    },
     // Array callbacks also receive the index and source array. Only the member crosses the effect bridge.
-    where: predicate => selector(ctx => query(ctx).filter(item => predicate(item))),
+    where: predicate => selector(ctx => query(ctx).filter(item => predicate(item)), { ...selection, ordered: false }),
     select: project => selector(ctx => query(ctx).map(item => project(item))),
     flatMap: project => selector(ctx => query(ctx).flatMap(item => [...project(item)])),
-    shuffled: () => selector(ctx => engine(ctx).battle.shuffle([...query(ctx)])),
-    first: () => value(ctx => query(ctx)[0]),
-    all: () => value(ctx => [...query(ctx)]),
-    condition: evaluate => ctx => evaluate(ctx, query(ctx as Frame)),
+    shuffled: () => selector(ctx => engine(ctx).battle.shuffle([...query(ctx)]), { ...selection, ordered: false }),
+    first: () =>
+      markChoices(
+        checkMark(
+          value(ctx => query(ctx)[0]),
+          selection,
+        ),
+        selection.ordered ? selection.candidates?.slice(0, 1) : selection.candidates,
+      ),
+    all: () =>
+      checkMark(
+        value(ctx => [...query(ctx)]),
+        selection,
+      ),
+    condition: evaluate => checkMark(ctx => evaluate(ctx, query(ctx as Frame)), selection),
     apply: operator => {
       const action = (ctx: Parameters<typeof operator>[0]) => {
         runAction(ctx as Frame, () => {
@@ -344,6 +411,7 @@ function selector<T>(query: (ctx: Frame) => readonly T[]): C.Selector<T> {
         })
       }
       actionBindings.set(action, actionBindings.get(operator) ?? [])
+      applyRelations(action, operator, selection)
       return action
     },
     property: function (key) {
@@ -388,16 +456,26 @@ function directSkillEvent(ctx: Frame): UseSkillContext | undefined {
   return event instanceof UseSkillContext ? event : undefined
 }
 function skillPet(field: 'pet' | 'actualTarget' | 'hitTarget') {
-  return selector(ctx => {
-    const pet = nearestContext(ctx, UseSkillContext)?.[field]
-    return pet ? [pet] : []
-  })
+  return selector(
+    ctx => {
+      const pet = nearestContext(ctx, UseSkillContext)?.[field]
+      return pet ? [pet] : []
+    },
+    { target: field === 'pet' ? 'self' : field === 'actualTarget' ? 'skillTarget' : 'hitTarget' },
+  )
 }
 
 export const targets: typeof C.targets = {
   skillActor: skillPet('pet'),
   skillTarget: skillPet('actualTarget'),
   hitTarget: skillPet('hitTarget'),
+  skillTargetMarks: selector(ctx => [...(nearestContext(ctx, UseSkillContext)?.actualTarget?.marks ?? [])], {
+    target: 'skillTarget',
+  }),
+  hitTargetMarks: selector(ctx => [...(nearestContext(ctx, UseSkillContext)?.hitTarget?.marks ?? [])], {
+    target: 'hitTarget',
+  }),
+  fieldMarks: selector(ctx => [...scope(ctx).battle.marks], { target: 'field' }),
   sourceSkill: selector(ctx => {
     const source = scope(ctx).source
     return source instanceof SkillInstance ? [source] : []
@@ -408,42 +486,60 @@ export const targets: typeof C.targets = {
     const pet = petId && engine(ctx).battle.petMap.get(petId)
     return pet ? [pet] : []
   }),
-  selfTeam: selector(ctx => [...(ownerPlayer(ctx)?.team ?? [])]),
+  selfTeam: selector(ctx => [...(ownerPlayer(ctx)?.team ?? [])], { target: 'ally' }),
   selfActive: selector(ctx => {
     const player = ownerPlayer(ctx)
     return player ? [player.activePet] : []
   }),
-  selfPlayerMarks: selector(ctx => [...(ownerPlayer(ctx)?.marks ?? [])]),
-  opponentPlayerMarks: selector(ctx => {
-    const player = ownerPlayer(ctx)
-    return player ? [...scope(ctx).battle.getOpponent(player).marks] : []
-  }),
+  selfPlayerMarks: selector(ctx => [...(ownerPlayer(ctx)?.marks ?? [])], { target: 'selfPlayer' }),
+  opponentPlayerMarks: selector(
+    ctx => {
+      const player = ownerPlayer(ctx)
+      return player ? [...scope(ctx).battle.getOpponent(player).marks] : []
+    },
+    { target: 'opponentPlayer' },
+  ),
   selfSkills: selector(ctx => [...(owner(ctx)?.skills ?? [])]),
   selfAvailableSkills: selector(ctx => {
     const pet = owner(ctx)
     return pet ? pet.skills.filter(skill => skill.rage <= pet.currentRage) : []
   }),
-  ownerPet: selector(ctx => {
-    const pet = owner(ctx)
-    return pet ? [pet] : []
-  }),
-  selfPlayer: selector(ctx => {
-    const player = ownerPlayer(ctx)
-    return player ? [player] : []
-  }),
-  opponentPlayer: selector(ctx => {
-    const player = ownerPlayer(ctx)
-    return player ? [scope(ctx).battle.getOpponent(player)] : []
-  }),
-  opponentActive: selector(ctx => {
-    const player = ownerPlayer(ctx)
-    return player ? [scope(ctx).battle.getOpponent(player).activePet] : []
-  }),
-  opponentMarks: selector(ctx => {
-    const player = ownerPlayer(ctx)
-    return player ? [...scope(ctx).battle.getOpponent(player).activePet.marks] : []
-  }),
-  ownerMarks: selector(ctx => [...(scope(ctx).source.owner?.marks ?? [])]),
+  ownerPet: selector(
+    ctx => {
+      const pet = owner(ctx)
+      return pet ? [pet] : []
+    },
+    { target: 'self' },
+  ),
+  selfPlayer: selector(
+    ctx => {
+      const player = ownerPlayer(ctx)
+      return player ? [player] : []
+    },
+    { target: 'selfPlayer' },
+  ),
+  opponentPlayer: selector(
+    ctx => {
+      const player = ownerPlayer(ctx)
+      return player ? [scope(ctx).battle.getOpponent(player)] : []
+    },
+    { target: 'opponentPlayer' },
+  ),
+  opponentActive: selector(
+    ctx => {
+      const player = ownerPlayer(ctx)
+      return player ? [scope(ctx).battle.getOpponent(player).activePet] : []
+    },
+    { target: 'opponent' },
+  ),
+  opponentMarks: selector(
+    ctx => {
+      const player = ownerPlayer(ctx)
+      return player ? [...scope(ctx).battle.getOpponent(player).activePet.marks] : []
+    },
+    { target: 'opponent' },
+  ),
+  ownerMarks: selector(ctx => [...(scope(ctx).source.owner?.marks ?? [])], { target: 'self' }),
   sourceMark: selector(ctx => {
     const source = scope(ctx).source
     return source instanceof MarkInstanceImpl ? [source] : []
@@ -464,7 +560,7 @@ function nearestContext<T extends AllContext>(ctx: Frame, kind: abstract new (..
   return undefined
 }
 export const contexts: typeof C.contexts = {
-  battle: selector(ctx => [engine(ctx).battle]),
+  battle: selector(ctx => [engine(ctx).battle], { target: 'field' }),
   effect: selector(ctx => {
     const event = nearestContext(ctx, EffectContext)
     return event ? [event] : []
@@ -535,15 +631,9 @@ export const conditions: typeof C.conditions = {
     const { source, battle } = engine(ctx)
     return source instanceof MarkInstanceImpl && markInCountingRound(source, battle.currentTurn)
   },
-  all:
-    (...items) =>
-    ctx =>
-      items.every(item => item(ctx)),
-  any:
-    (...items) =>
-    ctx =>
-      items.some(item => item(ctx)),
-  not: item => ctx => !item(ctx),
+  all: (...items) => allConditions(ctx => items.every(item => item(ctx)), items),
+  any: (...items) => combineRelations(ctx => items.some(item => item(ctx)), ...items),
+  not: item => combineRelations(ctx => !item(ctx), item),
   selfUsesSkill(ctx) {
     const source = engine(ctx).source
     if (ctx.parent instanceof DamageContext) {
@@ -672,11 +762,11 @@ export const conditions: typeof C.conditions = {
   selfBeHealed: ctx => ctx.parent instanceof HealContext && owner(ctx) === ctx.parent.target,
   chance: percent => {
     if (typeof percent === 'number' && !Number.isFinite(percent)) throw new Error('Expected finite probability')
-    return ctx => {
+    return chanceCondition(ctx => {
       const amount = typeof percent === 'number' ? percent : read(ctx, percent)
       if (typeof amount !== 'number' || !Number.isFinite(amount)) throw new Error('Expected finite probability')
       return engine(ctx).battle.random() < amount / 100
-    }
+    }, percent)
   },
 }
 export const checks: typeof C.checks = { exists: () => (_ctx, selected) => selected.length > 0 }
@@ -691,6 +781,7 @@ export const actions: typeof C.actions = {
       ...(actionBindings.get(whenTrue) ?? []),
       ...(whenFalse ? (actionBindings.get(whenFalse) ?? []) : []),
     ])
+    branchRelations(action, condition, whenTrue, whenFalse)
     return action
   },
   sequence: (...actions) => {
@@ -701,7 +792,7 @@ export const actions: typeof C.actions = {
       action,
       actions.flatMap(item => actionBindings.get(item) ?? []),
     )
-    return action
+    return combineRelations(action, ...actions)
   },
 }
 export const bindings: typeof C.bindings = {
@@ -748,10 +839,17 @@ export const values: typeof C.values = {
     })
   },
   choose: (condition, yes, no) =>
-    value(ctx => {
-      const selected = condition(ctx) ? yes : no
-      return selected !== null && typeof selected === 'object' && readers.has(selected) ? read(ctx, selected) : selected
-    }),
+    chooseValue(
+      value(ctx => {
+        const selected = condition(ctx) ? yes : no
+        return selected !== null && typeof selected === 'object' && readers.has(selected)
+          ? read(ctx, selected)
+          : selected
+      }),
+      condition,
+      yes,
+      no,
+    ),
 }
 export const defineEffect: typeof C.defineEffect = definition =>
   Object.freeze({
@@ -759,6 +857,7 @@ export const defineEffect: typeof C.defineEffect = definition =>
     triggers: Object.freeze([...definition.triggers]),
     tags: definition.tags ? Object.freeze([...definition.tags]) : undefined,
     parameters: definition.parameters ? Object.freeze({ ...definition.parameters }) : undefined,
+    markRelations: snapshotMarkRelations(definition.markRelations),
     bindings: definition.bindings ? Object.freeze({ ...definition.bindings }) : undefined,
   })
 export const numberParam: typeof C.numberParam = options => parameter<number>(options, 'number')
@@ -1689,6 +1788,7 @@ export const ops: typeof C.ops = Object.fromEntries(
       }
       const bindings = actionBindings.get(operator)
       if (bindings) actionBindings.set(guarded, bindings)
+      describeOperator(guarded, name, args)
       return guarded
     },
   ]),
@@ -1820,5 +1920,6 @@ export function compileEffect<
   effectBindings.set(effect, [...bindings.values()])
   if (definition.rebindOnOwnerTransfer) registerOwnerContribution(effect)
   compiledParameters.set(effect, parameterSet)
+  compileMarkRelations(effect, definition, parameterSet.descriptions)
   return effect
 }

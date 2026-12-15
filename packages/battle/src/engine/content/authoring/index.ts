@@ -19,4 +19,6 @@ export {
   registerEffect,
   effectParameters,
   skillParameters,
+  skillMarkRelations,
+  hasMarkRelation,
 } from './runtime'

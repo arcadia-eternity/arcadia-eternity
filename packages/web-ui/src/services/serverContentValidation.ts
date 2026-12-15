@@ -2,6 +2,8 @@ import { environmentPaths, PROTOCOL_VERSION } from '@arcadia-eternity/protocol'
 import { validateEnvironmentRules } from '@arcadia-eternity/content-sdk/environment-rules'
 import {
   resolveSkillParameters,
+  markRelationTypes,
+  markTargets,
   skillParameterCatalogSchema,
   validateElementReferences,
   readEnhancementStages,
@@ -247,7 +249,13 @@ export function validateEnvironmentContent(
       if (
         !identifier(id) ||
         !Array.isArray(rows) ||
-        rows.some(row => !row || !identifier(row.markId) || !['adds', 'removes', 'consumes'].includes(row.relationType))
+        rows.some(
+          row =>
+            !row ||
+            !identifier(row.markId) ||
+            !Object.values(markRelationTypes).includes(row.relationType) ||
+            (row.target !== undefined && !markTargets.includes(row.target)),
+        )
       )
         invalid()
   }

@@ -34,6 +34,9 @@ import type { ModifierOperandWrite } from '../../attributeSystem'
 import type { AttributeModifierPoints } from './attribute-modifier-points'
 import type { ConfigModifierType, ConfigTagFilter } from '../../config'
 import type { ScalarParameterSchema } from '../scalar-parameter-schema'
+import type { MarkOperation, MarkTarget, MarkRelationFilter } from '@arcadia-eternity/const'
+
+export type { MarkOperation, MarkTarget, MarkRelationFilter }
 
 export type EventMap = { [K in NativeEffectTrigger]: EffectView<TriggerContextMap[K]> }
 export type Trigger = keyof EventMap
@@ -89,7 +92,9 @@ export interface WritableRef<T> {
   readonly [referenceType]: (value: T) => T
 }
 
+export type MarkIds = string | readonly string[] | ReadonlySet<string>
 export interface Selector<T> {
+  readonly byMarkId: (this: Selector<MarkInstance>, ids: MarkIds) => Selector<MarkInstance>
   readonly where: (predicate: (value: T) => boolean) => Selector<T>
   readonly select: <U>(project: (value: T) => U) => Selector<U>
   /** Expand each current member in order; membership is queried again on every use. */
@@ -144,6 +149,18 @@ export interface SkillEffectParameter {
   readonly markId?: string
   readonly operations: readonly ConfigModifierType[]
 }
+export type MarkParameterRole = 'probability' | 'stack' | 'cost' | 'duration'
+export interface MarkRelationDeclaration {
+  readonly operation: MarkOperation
+  readonly markId: MarkIds
+  readonly target?: MarkTarget
+  readonly parameters?: Partial<Record<MarkParameterRole, Parameter<number>>>
+}
+export interface SkillMarkRelation extends Omit<MarkRelationDeclaration, 'parameters' | 'markId'> {
+  readonly markId: string
+  readonly effectId: string
+  readonly parameters: Readonly<Partial<Record<MarkParameterRole, readonly SkillEffectParameter[]>>>
+}
 export type AuthoredParameterOptions<T extends Scalar> = {
   readonly markId?: string
   readonly effectiveSchema?: ScalarParameterSchema<T>
@@ -175,6 +192,7 @@ export interface EffectDefinition<T extends Trigger, P extends Parameters> {
   readonly rebindOnOwnerTransfer?: boolean
   readonly tags?: readonly string[]
   readonly parameters?: P
+  readonly markRelations?: readonly MarkRelationDeclaration[]
   /** Declare plans used inside custom apply callbacks; composed actions are discovered automatically. */
   readonly bindings?: Readonly<Record<string, BindingValue<number, Presence>>>
   readonly when?: (ctx: NoInfer<EffectFrame<T>>, params: P) => boolean
@@ -194,6 +212,9 @@ export declare const targets: {
   readonly skillTarget: Selector<Pet>
   /** Pet tested for a hit or miss. Empty for uncontested self buffs. */
   readonly hitTarget: Selector<Pet>
+  readonly skillTargetMarks: Selector<MarkInstance>
+  readonly hitTargetMarks: Selector<MarkInstance>
+  readonly fieldMarks: Selector<MarkInstance>
   /** Original damage actor, including a caster currently on the bench. */
   readonly damageOriginPet: Selector<Pet>
   readonly selfTeam: Selector<Pet>

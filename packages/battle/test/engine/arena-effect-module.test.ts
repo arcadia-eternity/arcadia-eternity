@@ -125,8 +125,12 @@ it('lets sandbox effects inspect the selected skill’s parameter declarations',
   const module = await prepare(`export function createEffects({sdk,id}) {
     return [sdk.defineCodeEffect({id:id('inspect'),sourceKind:'skill',build:({effectId})=>{
       const stack=sdk.numberParam({default:3,tags:['skill_effect_stack'],markId:id('orb')});
-      return sdk.defineEffect({id:effectId,triggers:[sdk.EffectTrigger.TurnEnd],parameters:{stack},apply(frame){
+      return sdk.defineEffect({id:effectId,triggers:[sdk.EffectTrigger.TurnEnd],parameters:{stack},
+        markRelations:[{operation:'add',target:'self',markId:id('orb'),parameters:{stack}}],apply(frame){
         const skill=frame.read(sdk.targets.selfSkills.first());
+        const filter={operation:'add',target:'self',markId:id('orb')};
+        const [relation]=sdk.skillMarkRelations(skill,filter);
+        if(!sdk.hasMarkRelation(filter)(skill)||relation.parameters.stack[0].name!=='stack')throw Error('wrong relation');
         const [grant]=sdk.skillParameters(skill,{tag:'skill_effect_stack',markId:id('orb')});
         if (grant.effectId!==effectId || grant.name!=='stack' || grant.tags[0]!=='skill_effect_stack' || grant.markId!==id('orb'))
           throw Error('wrong parameter');
