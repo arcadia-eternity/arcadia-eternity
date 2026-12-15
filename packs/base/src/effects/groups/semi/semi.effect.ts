@@ -109,6 +109,10 @@ export class SemiEffects {
         apply: contexts.skillUse.apply(ops.disableContext()),
       },
       effect_skill_remove_target_shields_and_fill_rage_on_removal: {
+        operations: [
+          { operation: 'removeMark', target: 'skillTarget' },
+          { operation: 'setRage', target: 'selfPlayer' },
+        ],
         markRelations: [{ operation: 'remove', target: 'skillTarget', mark: { isShield: true } }],
         ...beforeSkillHit(ctx => {
           const before = ctx.read(shields.all())
@@ -128,13 +132,16 @@ export class SemiEffects {
         ...onSkillHit(healMaxHp(13), conditions.chance(chance50)),
         parameters: { chance: chance50 },
       },
-      effect_skill_reduce_two_random_target_stats_if_damage_over_100: afterDamage(ctx => {
-        const first = ctx.read(values.randomInt(0, stats.length - 1))
-        const remaining = stats.filter((_, index) => index !== first)
-        const second = ctx.read(values.randomInt(0, remaining.length - 1))
-        damagedTarget.apply(ops.changeStatStage(stats[first]!, -1))(ctx)
-        damagedTarget.apply(ops.changeStatStage(remaining[second]!, -1))(ctx)
-      }, damageOver100),
+      effect_skill_reduce_two_random_target_stats_if_damage_over_100: {
+        ...afterDamage(ctx => {
+          const first = ctx.read(values.randomInt(0, stats.length - 1))
+          const remaining = stats.filter((_, index) => index !== first)
+          const second = ctx.read(values.randomInt(0, remaining.length - 1))
+          damagedTarget.apply(ops.changeStatStage(stats[first]!, -1))(ctx)
+          damagedTarget.apply(ops.changeStatStage(remaining[second]!, -1))(ctx)
+        }, damageOver100),
+        operations: ['changeStatStage'],
+      },
       effect_skill_add_mark_self_mohuankongjian: markOnHit(targets.ownerPet, space),
       effect_mark_double_non_climax_attack_power: multiplySkillPower(
         2,
@@ -150,6 +157,7 @@ export class SemiEffects {
       },
       // The original item grants 25 points next round. The repair-server item also documents a zero-point bug.
       effect_emblem_add_mark_self_mohuan_next_round_if_damage_over_100: {
+        operations: [{ operation: 'addMark', target: 'self' }],
         triggers: [EffectTrigger.OnDamage, EffectTrigger.TurnEnd],
         when: ctx =>
           ctx.trigger === EffectTrigger.OnDamage

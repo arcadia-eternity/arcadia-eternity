@@ -1,4 +1,5 @@
 import {
+  actions,
   checks,
   conditions,
   DamageType,
@@ -57,10 +58,10 @@ export class KaiseEffects {
         triggers: [EffectTrigger.OnStack],
         priority: 0,
         when: ctx => ctx.parent.existingMark === ctx.read(targets.sourceMark.first()) && ctx.parent.stacksAfter >= 2,
-        apply: ctx => {
-          targets.sourceMark.apply(ops.consumeStacks(2))(ctx)
-          targets.ownerPet.apply(ops.dealDamage(100))(ctx)
-        },
+        apply: actions.sequence(
+          targets.sourceMark.apply(ops.consumeStacks(2)),
+          targets.ownerPet.apply(ops.dealDamage(100)),
+        ),
       },
       effect_ability_deal_opponent_special_damage_6_percent_max_hp_capped_at_100_in_field_yanre: {
         triggers: [EffectTrigger.TurnEnd],

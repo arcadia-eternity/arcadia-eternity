@@ -6,6 +6,7 @@ import {
   values,
   type Condition,
 } from '@arcadia-eternity/battle/authoring'
+import { changeDamagePercent } from './damage-actions'
 
 const owner = targets.ownerPet
 function hpBelow(ratio: number): Condition {
@@ -27,7 +28,5 @@ export const damageBoostByHp = defineEffect({
   when(ctx) {
     return conditions.selfUsesSkill(ctx) && belowThreeQuarters(ctx)
   },
-  apply(ctx) {
-    ctx.ops.modifyDamage(ctx.parent, { delta: 0, percent: ctx.read(damageBonus) })
-  },
+  apply: changeDamagePercent(damageBonus),
 })

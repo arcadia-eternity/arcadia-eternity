@@ -91,6 +91,7 @@ export class AbuEffects {
         ),
       },
       effect_mark_spend_rage_equal_to_half_prevented_damage_rounded_up: {
+        operations: [{ operation: 'reduceRage', target: 'self' }],
         triggers: [EffectTrigger.OnDamagePrevented],
         when: conditions.selfBeDamaged,
         apply: ctx => {

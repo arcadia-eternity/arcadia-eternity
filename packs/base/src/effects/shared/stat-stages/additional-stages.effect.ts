@@ -48,8 +48,14 @@ export class AdditionalStages {
         ),
         parameters: { chance },
       },
-      effect_skill_copy_positive_stages: beforeSkillHit(copyBoosts()),
-      effect_skill_copy_positive_stages_capped_at_2: beforeSkillHit(copyBoosts(2)),
+      effect_skill_copy_positive_stages: {
+        ...beforeSkillHit(copyBoosts()),
+        operations: [{ operation: 'changeStatStage', target: 'self' }],
+      },
+      effect_skill_copy_positive_stages_capped_at_2: {
+        ...beforeSkillHit(copyBoosts(2)),
+        operations: [{ operation: 'changeStatStage', target: 'self' }],
+      },
     })
   }
 }

@@ -86,6 +86,7 @@ export class HatredEffects {
         afterOpponentSkill,
       ),
       effect_mark_boost_next_attack_50_and_halve_next_hit: {
+        operations: ['modifyDamage', 'removeMark'],
         triggers: [EffectTrigger.OnBeforeCalculateDamage, EffectTrigger.OnDamage],
         when: conditions.any(incoming, outgoing),
         apply: ctx => {

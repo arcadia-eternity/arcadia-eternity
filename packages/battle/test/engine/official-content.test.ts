@@ -8,6 +8,7 @@ import {
   dealDamage,
   collectEffectMarkRelations,
   effectAuthoring,
+  resolveExperienceGain,
   AttackTargetOpinion,
   SkillPhase,
   TurnContext,
@@ -81,6 +82,104 @@ it('links all declared skill stack gains and costs to known base marks', () => {
       if (parameter.markId !== undefined) expect(ids.has(parameter.markId), parameter.address).toBe(true)
     }
   }
+})
+
+it('keeps direct operations discoverable across the entire base pack', () => {
+  const directory = content()
+  const { operationsOf, skillMarkRelations } = effectAuthoring
+  const effects = new Set([...directory.skills, ...directory.marks].flatMap(source => source.effects))
+  const withoutActions = [...effects].filter(effect => !operationsOf(effect).length)
+  expect(
+    withoutActions
+      .filter(effect => !effect.consumesStacks)
+      .map(effect => effect.id)
+      .sort(),
+  ).toEqual([
+    'effect_ability_count_own_accuracy_misses_up_to_three',
+    'effect_ability_gain_5_damage_per_active_turn_up_to_25',
+    'effect_ability_record_owner_damage_last_turn',
+    'effect_ability_request_three_state_cycle_reset_on_climax_hit',
+    'effect_ability_reset_first_skill_sure_hit_on_switch_in',
+    'effect_emblem_count_first_4_attack_damage_hits_dealt',
+    'effect_emblem_evaluate_speed_bonus_35_when_slower_before_sort',
+    'effect_mark_capture_repeat_enabler',
+    'effect_mark_reset_round_damage_cap_100',
+    'effect_mark_track_incoming_attack_damage_for_round_cap',
+    'effect_skill_record_consecutive_attempts',
+    'effect_skill_record_first_use_until_preparation',
+    'effect_skill_record_previous_missed_skill',
+  ])
+  expect(
+    withoutActions
+      .filter(effect => effect.consumesStacks)
+      .map(effect => effect.id)
+      .sort(),
+  ).toEqual(['effect_mark_anyingzhiguang_consume_stack_on_skill_use', 'effect_mark_consume_stack_on_skill_use'])
+  const direct = {
+    add: ['addMark'],
+    remove: ['removeMark'],
+    consume: ['consumeStacks', 'payDamageStacks'],
+    transfer: ['transferMarks'],
+  } as const
+  const missing = []
+  for (const skill of directory.skills) {
+    const operations = operationsOf(skill)
+    for (const relation of skillMarkRelations(skill)) {
+      if (relation.operation === 'check' || relation.operation === 'modify') continue
+      const names: readonly string[] = direct[relation.operation]
+      if (
+        !operations.some(
+          row =>
+            row.effectId === relation.effectId &&
+            names.includes(row.operation) &&
+            (!relation.target || row.target === relation.target),
+        )
+      )
+        missing.push({ skill: skill.id, relation })
+    }
+  }
+  expect(missing).toEqual([])
+})
+
+it('indexes custom branches alongside sibling operations and retains their targets', () => {
+  const directory = content()
+  const { operationsOf, hasOperation } = effectAuthoring
+  const skill = (id: string) => directory.getSkill(id as baseSkillId)
+  expect(operationsOf(skill('skill_shibajitaifeng')).map(row => row.operation)).toEqual(
+    expect.arrayContaining(['dealDamage', 'removeMark', 'addMark']),
+  )
+  expect(hasOperation({ operation: 'changeStatStage', target: 'self' })(skill('skill_wanshengjinghunye'))).toBe(true)
+  expect(hasOperation({ operation: 'addMark', target: 'field' })(skill('skill_wanshengjinghunye'))).toBe(true)
+  expect(
+    hasOperation({ operation: 'disableSelections', target: 'selfPlayer' })(
+      directory.getMark('mark_chenmo' as baseMarkId),
+    ),
+  ).toBe(true)
+})
+
+it('applies the experience bonus only to its owner and restores it with the battle', async () => {
+  const directory = content()
+  const teams = structuredClone(input.teams)
+  Object.assign(teams[0].team[1], { species: 'pet_yite', ability: 'mark_ability_sucheng' })
+  const [first, second] = directory.parsePlayers(teams)
+  const battle = directory.createBattle(first, second, { timerConfig: { enabled: false } })
+  battles.push(battle)
+  const system = new LocalBattleSystem(battle, directory)
+  systems.push(system)
+  await system.ready()
+  expect(resolveExperienceGain(battle, first.team[1], 101)).toBe(151)
+  expect(resolveExperienceGain(battle, first.activePet, 101)).toBe(101)
+  expect(resolveExperienceGain(battle, second.activePet, 101)).toBe(101)
+  expect(() => resolveExperienceGain(battle, first.team[1], -1)).toThrow()
+  const saved = directory.snapshot(battle)
+  await system.cleanup()
+  const restored = directory.restore(saved)
+  battles.push(restored)
+  const pet = restored.playerA.team[1]
+  expect(resolveExperienceGain(restored, pet, 100)).toBe(150)
+  expect(() => resolveExperienceGain(restored, first.team[1], 100)).toThrow()
+  pet.marks.find(mark => mark.baseId === 'mark_ability_sucheng')!.isSuppressed = true
+  expect(resolveExperienceGain(restored, pet, 100)).toBe(100)
 })
 
 it('discovers healing from damage, periodic actions and custom calculations', () => {

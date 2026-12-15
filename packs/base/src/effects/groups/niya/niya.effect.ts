@@ -76,6 +76,12 @@ export class NiyaEffects {
       }),
       effect_skill_add_damage_50_if_opponent_has_anfu: skillDamageBonus(50, opponentHasAnfu),
       effect_skill_raise_spe_1_stage_and_store_or_restore_positive_stages_with_bingfengjiyi: {
+        operations: [
+          { operation: 'changeStatStage', target: 'self' },
+          { operation: 'clearStatStages', target: 'self' },
+          { operation: 'removeMark', target: 'self' },
+          { operation: 'addMark', target: 'self' },
+        ],
         markRelations: [
           { operation: 'check', target: 'self', markId: BINGFENG },
           { operation: 'add', target: 'self', markId: BINGFENG },

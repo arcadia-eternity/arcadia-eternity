@@ -64,6 +64,7 @@ export class BrothEffects {
         apply: owner.apply(ops.heal(defeatAmount)),
       },
       effect_emblem_damage_killer_55_with_qingtang_doubled_by_dahuandan: {
+        operations: [{ operation: 'dealDamage', target: 'opponent' }],
         triggers: [EffectTrigger.OnDefeat],
         when: conditions.all(conditions.ownerIsDefeated, clear),
         apply: ctx => {

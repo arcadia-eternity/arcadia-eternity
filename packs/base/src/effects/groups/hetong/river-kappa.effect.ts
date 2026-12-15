@@ -90,6 +90,7 @@ export class RiverKappaEffects {
         ),
       },
       effect_mark_cap_damage_120_per_round: {
+        operations: ['setDamageThreshold'],
         triggers: [EffectTrigger.TurnStart, EffectTrigger.OnBeforeCalculateDamage, EffectTrigger.OnDamage],
         when: ctx =>
           ctx.trigger === EffectTrigger.TurnStart ? conditions.ownerIsActive(ctx) : conditions.selfBeDamaged(ctx),

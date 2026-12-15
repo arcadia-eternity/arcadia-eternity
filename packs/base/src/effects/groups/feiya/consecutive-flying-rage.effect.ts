@@ -2,6 +2,7 @@ import { effectGroup } from '@arcadia-eternity/battle/effect-loading'
 import { Element } from '@arcadia-eternity/const'
 import {
   EffectTrigger,
+  actions,
   compileEffect,
   conditions,
   defineEffectState,
@@ -29,13 +30,11 @@ export class ConsecutiveFlyingRageEffects {
         conditions.selfUsesSkill(ctx) &&
         (ctx.trigger === EffectTrigger.SkillUseEnd ||
           (ctx.parent.element === Element.Flying && ctx.getEffectState(lastUseWasFlying))),
-      apply: ctx => {
-        if (ctx.trigger === EffectTrigger.SkillUseEnd) {
-          ctx.ops.setEffectState(lastUseWasFlying, ctx.parent.element === Element.Flying)
-        } else {
-          awardRage(ctx)
-        }
-      },
+      apply: actions.choose<EffectTrigger.SkillUseEnd | EffectTrigger.OnHit>(
+        ctx => ctx.trigger === EffectTrigger.SkillUseEnd,
+        ctx => ctx.ops.setEffectState(lastUseWasFlying, ctx.parent.element === Element.Flying),
+        awardRage,
+      ),
     })
   }
 }

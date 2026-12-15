@@ -1,4 +1,5 @@
 import {
+  actions,
   conditions,
   contexts,
   defineEffects,
@@ -50,10 +51,10 @@ export class LeijinEffects {
         triggers: [EffectTrigger.OnStack],
         priority: 0,
         when: ctx => ctx.parent.existingMark === ctx.read(targets.sourceMark.first()) && ctx.parent.stacksAfter >= 21,
-        apply: ctx => {
-          targets.ownerPet.apply(ops.addMark(dizzy))(ctx)
-          targets.sourceMark.apply(ops.consumeStacks(21))(ctx)
-        },
+        apply: actions.sequence(
+          targets.ownerPet.apply(ops.addMark(dizzy)),
+          targets.sourceMark.apply(ops.consumeStacks(21)),
+        ),
       },
       effect_emblem_reduce_yuanshinuhuo_and_jingangnuhuo_cost_5: modifySkills(
         { baseId: ['skill_yuanshinuhuo', 'skill_jingangnuhuo'] },

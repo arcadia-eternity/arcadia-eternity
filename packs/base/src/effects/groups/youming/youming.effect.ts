@@ -47,6 +47,7 @@ export class YoumingEffects {
       },
       effect_skill_add_crit_rate_35_percent: afterSkillCheck(contexts.skillUse.apply(ops.addCritRate(35))),
       effect_skill_raise_spe_1_stage_35_percent_otherwise_raise_priority_1: {
+        operations: ['add', { operation: 'changeStatStage', target: 'self' }],
         triggers: [EffectTrigger.BeforeSort, EffectTrigger.BeforeHit],
         parameters: { probability: speedChance },
         when: conditions.selfUsesSkill,
@@ -67,6 +68,7 @@ export class YoumingEffects {
       },
       effect_skill_add_mark_self_yingzhiren: markOnHit(targets.ownerPet, blade),
       effect_mark_add_one_hit_to_yingzhiren_after_voluntary_switch_out: {
+        operations: ['addMultihitResult'],
         triggers: [EffectTrigger.OnSwitchOut, EffectTrigger.BeforeMultiHit],
         when: ctx => {
           if (ctx.trigger === EffectTrigger.OnSwitchOut) {
@@ -139,6 +141,7 @@ export class YoumingEffects {
         apply: targets.ownerPet.apply(ops.addRage(20)),
       },
       effect_emblem_gain_10_rage_on_switch_in: {
+        operations: [{ operation: 'addRage', target: 'self' }, 'modifyRage'],
         triggers: [EffectTrigger.OnOwnerSwitchIn, EffectTrigger.BeforeRageLoss, EffectTrigger.OnRageLoss],
         when: ctx =>
           ctx.trigger === EffectTrigger.OnOwnerSwitchIn ||

@@ -35,6 +35,7 @@ function needleHit(
     triggers: [trigger] as const,
     priority: 0,
     parameters: { chance, cost },
+    operations: [{ operation: 'consumeStacks', target: 'self' }] as const,
     markRelations: [
       { operation: 'consume', target: 'self', markId: NEEDLES, parameters: { cost } },
       ...(markId
@@ -42,7 +43,7 @@ function needleHit(
         : []),
     ] as const,
     when: conditions.selfUsesSkill,
-    apply: (ctx => {
+    apply: actions.custom([secondary], ctx => {
       let spent = false
       needles.apply(
         ops.consumeStacks(cost, () => {
@@ -50,7 +51,7 @@ function needleHit(
         }),
       )(ctx)
       if (spent || rollSecondary(ctx)) secondary(ctx)
-    }) satisfies Action,
+    }),
   }
 }
 

@@ -46,6 +46,7 @@ const operatorInputs = {
   addAttributeModifier: 'none',
   addSkillAttributeModifier: 'none',
   disableContext: 'none',
+  disableSelections: 'none',
   addMark: 'markOptions',
   setMarkDuration: 'duration',
   setMarkStack: 'stack',

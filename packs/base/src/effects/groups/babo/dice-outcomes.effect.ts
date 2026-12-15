@@ -1,4 +1,5 @@
 import {
+  actions,
   conditions,
   contexts,
   defineEffects,
@@ -54,36 +55,25 @@ export class DiceOutcomeEffects {
 
     return defineEffects({
       effect_skill_replace_dice_outcome_with_unrestricted_roll: {
-        markRelations: [{ operation: 'add', target: 'self', markId: [PAIR, STRAIGHT, NONE, TRIPLE] }],
         triggers: [EffectTrigger.OnHit],
         when: firstHit,
-        apply: ctx => {
+        apply: actions.custom([setPair, setStraight, setNoMatch, setTriple], ctx => {
           const result = ctx.read(unrestricted)
           if (result <= 90) setPair(ctx)
           else if (result <= 114) setStraight(ctx)
           else if (result <= 210) setNoMatch(ctx)
           else setTriple(ctx)
-        },
+        }),
       },
       effect_skill_replace_dice_outcome_with_pair_or_straight: {
-        markRelations: [{ operation: 'add', target: 'self', markId: [PAIR, STRAIGHT] }],
         triggers: [EffectTrigger.OnHit],
         when: firstHit,
-        apply: ctx => {
-          const result = ctx.read(pairOrStraight)
-          if (result <= 90) setPair(ctx)
-          else setStraight(ctx)
-        },
+        apply: actions.choose(ctx => ctx.read(pairOrStraight) <= 90, setPair, setStraight),
       },
       effect_skill_replace_dice_outcome_with_no_match_or_triple: {
-        markRelations: [{ operation: 'add', target: 'self', markId: [NONE, TRIPLE] }],
         triggers: [EffectTrigger.OnHit],
         when: firstHit,
-        apply: ctx => {
-          const result = ctx.read(noMatchOrTriple)
-          if (result <= 96) setNoMatch(ctx)
-          else setTriple(ctx)
-        },
+        apply: actions.choose(ctx => ctx.read(noMatchOrTriple) <= 96, setNoMatch, setTriple),
       },
       effect_skill_replace_dice_outcome_with_triple: {
         triggers: [EffectTrigger.OnHit],

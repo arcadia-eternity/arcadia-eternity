@@ -72,6 +72,7 @@ export class SealAndSuccessionEffects {
       return {
         triggers: [EffectTrigger.OnDefeat] as const,
         when: conditions.ownerIsDefeated,
+        operations: [{ operation: 'addMark', target: 'opponent' }] as const,
         apply: (ctx => {
           const killer = ctx.parent.killer
           if (killer && killer.owner !== ctx.parent.target.owner) selectFrom([killer]).apply(ops.addMark(mark))(ctx)
@@ -107,17 +108,23 @@ export class SealAndSuccessionEffects {
           ),
         ),
       ),
-      effect_skill_clear_highest_boosted_stat_or_weaken_highest_stat: beforeSkillHit(ctx => {
-        const pet = ctx.read(targets.skillTarget.first())
-        if (!pet) return
-        const byValue = [...combatStats].sort((left, right) => pet.stat[right] - pet.stat[left])
-        const highestBoosted = byValue.find(stat => stageLevels(pet, stat).some(level => level > 0))
-        if (highestBoosted) {
-          targets.skillTarget.apply(ops.clearStatStages({ stats: [highestBoosted], strategy: 'positive' }))(ctx)
-        } else {
-          targets.skillTarget.apply(ops.changeStatStage(byValue[0]!, -1))(ctx)
-        }
-      }),
+      effect_skill_clear_highest_boosted_stat_or_weaken_highest_stat: {
+        ...beforeSkillHit(ctx => {
+          const pet = ctx.read(targets.skillTarget.first())
+          if (!pet) return
+          const byValue = [...combatStats].sort((left, right) => pet.stat[right] - pet.stat[left])
+          const highestBoosted = byValue.find(stat => stageLevels(pet, stat).some(level => level > 0))
+          if (highestBoosted) {
+            targets.skillTarget.apply(ops.clearStatStages({ stats: [highestBoosted], strategy: 'positive' }))(ctx)
+          } else {
+            targets.skillTarget.apply(ops.changeStatStage(byValue[0]!, -1))(ctx)
+          }
+        }),
+        operations: [
+          { operation: 'clearStatStages', target: 'skillTarget' },
+          { operation: 'changeStatStage', target: 'skillTarget' },
+        ],
+      },
       effect_skill_double_power_5_percent: {
         parameters: { chance: doublePowerChance },
         triggers: [EffectTrigger.AfterUseSkillCheck],
@@ -125,6 +132,7 @@ export class SealAndSuccessionEffects {
         apply: contexts.skillUse.apply(ops.addPower(contexts.skillUse.select(event => event.power).first())),
       },
       effect_mark_cap_positive_stat_stage_at_3: {
+        operations: ['disableContext', 'setStatLevelMarkLevel'],
         triggers: [EffectTrigger.OnBeforeAddMark],
         priority: -100,
         when: conditions.all(conditions.ownerReceivesMark, conditions.statStageChange(undefined, 'up')),
@@ -142,10 +150,14 @@ export class SealAndSuccessionEffects {
       effect_mark_halve_outgoing_skill_damage_per_charge: {
         triggers: [EffectTrigger.OnBeforeCalculateDamage, EffectTrigger.OnDamage],
         when: conditions.all(conditions.selfUsesSkill, nonEffectStrikeDamage),
-        apply: ctx => {
-          if (ctx.trigger === EffectTrigger.OnBeforeCalculateDamage) changeDamagePercent(-50)(ctx)
-          else if (ctx.parent.damageResult > 0) targets.sourceMark.apply(ops.consumeStacks(1))(ctx)
-        },
+        apply: actions.choose<EffectTrigger.OnBeforeCalculateDamage | EffectTrigger.OnDamage>(
+          ctx => ctx.trigger === EffectTrigger.OnBeforeCalculateDamage,
+          changeDamagePercent(-50),
+          actions.choose<EffectTrigger.OnDamage | EffectTrigger.OnBeforeCalculateDamage>(
+            ctx => ctx.parent.damageResult > 0,
+            targets.sourceMark.apply(ops.consumeStacks(1)),
+          ),
+        ),
       },
       effect_ability_heal_17_percent_max_hp_after_defeating_opponent: {
         triggers: [EffectTrigger.OnDefeat],
@@ -160,6 +172,12 @@ export class SealAndSuccessionEffects {
       effect_emblem_grant_hebenzhiling_to_defeating_opponent: grantToVictor('mark_hebenzhiling'),
       effect_emblem_grant_dailizhiying_to_defeating_opponent: grantToVictor('mark_dailizhiying'),
       effect_mark_raise_random_defense_on_next_opponent_entry_and_refill_satan_rage: {
+        operations: [
+          { operation: 'changeStatStage', target: 'opponent' },
+          { operation: 'setRage', target: 'opponent' },
+          'setMinimumRageBalance',
+          'removeMark',
+        ],
         triggers: [EffectTrigger.OnSwitchIn, EffectTrigger.BeforeRageLoss],
         when: ctx =>
           ctx.trigger === EffectTrigger.OnSwitchIn

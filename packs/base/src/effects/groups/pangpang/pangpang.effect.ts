@@ -145,9 +145,7 @@ export class PangpangEffects {
       effect_mark_add_mark_self_hunmi_for_2_turns_on_duration_end: {
         triggers: [EffectTrigger.OnMarkDurationEnd],
         priority: 0,
-        apply: (ctx => {
-          targets.ownerPet.apply(ops.addMark(hunmiMark, { stack: 1, duration: 2 }))(ctx)
-        }) satisfies Action,
+        apply: targets.ownerPet.apply(ops.addMark(hunmiMark, { stack: 1, duration: 2 })),
       },
     })
   }

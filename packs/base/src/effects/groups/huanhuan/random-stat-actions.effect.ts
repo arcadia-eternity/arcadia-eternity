@@ -15,7 +15,7 @@ import { ownerHasMark } from '../../shared/marks/mark-queries'
 /** Select first, then execute. Each selected action queries its target at execution time. */
 function randomAction(...choices: readonly Action[]): Action {
   const chosen = selectFrom(choices).shuffled().first()
-  return ctx => ctx.read(chosen)?.(ctx)
+  return actions.custom(choices, ctx => ctx.read(chosen)?.(ctx))
 }
 const when = conditions.all(
   conditions.selfUsesSkill,

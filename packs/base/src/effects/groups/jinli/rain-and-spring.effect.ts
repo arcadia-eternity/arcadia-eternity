@@ -36,6 +36,7 @@ export class RainAndSpringEffects {
         ),
       ),
       effect_mark_refund_special_skill_rage_on_hit: {
+        operations: [{ operation: 'addRage', target: 'self' }],
         triggers: [EffectTrigger.BeforeUseSkillCheck, EffectTrigger.OnRageLoss, EffectTrigger.OnHit],
         when: ctx => {
           if (ctx.trigger === EffectTrigger.OnRageLoss)

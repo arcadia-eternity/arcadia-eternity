@@ -77,16 +77,19 @@ export class PursuitEffects {
       effect_skill_spend_1_shaqi_for_50_power: beforeSkillHit(
         spendStacksThen(auraStacks, 1, contexts.skillUse.apply(ops.addPower(50))),
       ),
-      effect_skill_lower_first_positive_def_or_spd_1_stage_if_first: beforeSkillHit(ctx => {
-        const target = ctx.read(targets.hitTarget.first())
-        if (!target) return
-        for (const stat of ['def', 'spd'] as const) {
-          if (target.marks.some(mark => mark.isActive && mark.baseId === `stat_stage_${stat}_up`)) {
-            targets.hitTarget.apply(ops.changeStatStage(stat, -1))(ctx)
-            return
+      effect_skill_lower_first_positive_def_or_spd_1_stage_if_first: {
+        ...beforeSkillHit(ctx => {
+          const target = ctx.read(targets.hitTarget.first())
+          if (!target) return
+          for (const stat of ['def', 'spd'] as const) {
+            if (target.marks.some(mark => mark.isActive && mark.baseId === `stat_stage_${stat}_up`)) {
+              targets.hitTarget.apply(ops.changeStatStage(stat, -1))(ctx)
+              return
+            }
           }
-        }
-      }, conditions.firstSkillThisTurn),
+        }, conditions.firstSkillThisTurn),
+        operations: [{ operation: 'changeStatStage', target: 'hitTarget' }],
+      },
       effect_skill_spend_2_shaqi_for_jianshang: beforeSkillHit(
         spendStacksThen(auraStacks, 2, owner.apply(ops.addMark(damageGuard))),
       ),

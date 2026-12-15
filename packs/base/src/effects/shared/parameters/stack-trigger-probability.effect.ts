@@ -7,6 +7,7 @@ export class StackTriggerProbabilityEffects {
     const source = targets.sourceMark.first()
     return defineEffects({
       effect_mark_increase_skill_trigger_rate_with_stack: {
+        operations: [{ operation: 'addTaggedParameterModifier', target: 'self' }],
         triggers: [EffectTrigger.OnMarkCreated, EffectTrigger.OnStack, EffectTrigger.OnConsumeStack],
         apply: ctx => {
           const mark = ctx.read(source)

@@ -7,6 +7,7 @@ import { preventedBySourceMark } from './damage-result'
 
 export const officialDamageBenefitEffects = defineEffects({
   effect_mark_reflect_prevented_attack_damage: {
+    operations: ['dealDamage'],
     triggers: [EffectTrigger.OnConsumeStack],
     when: ruleConsumedSourceMark,
     apply: ctx => targets.damageOriginPet.apply(ops.dealDamage(preventedBySourceMark(ctx)))(ctx),

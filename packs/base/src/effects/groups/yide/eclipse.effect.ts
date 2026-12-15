@@ -47,6 +47,10 @@ export class EclipseEffects {
         apply: actions.sequence(add(solar), ctx => ctx.ops.setEffectState(firstEntry, true)),
       },
       effect_ability_select_eclipse_by_round_damage_balance: {
+        operations: [
+          { operation: 'removeMark', target: 'self' },
+          { operation: 'addMark', target: 'self' },
+        ],
         triggers: [EffectTrigger.TurnStart, EffectTrigger.OnDamage, EffectTrigger.TurnEnd],
         priority: -20,
         when: ctx => ctx.trigger === EffectTrigger.TurnStart || conditions.ownerIsActive(ctx),
@@ -81,6 +85,7 @@ export class EclipseEffects {
       effect_skill_add_power_50_in_lunar_eclipse: afterSkillCheck(contexts.skillUse.apply(ops.addPower(50)), hasLunar),
       effect_skill_grant_next_round_damage_reduction_in_solar_eclipse: onSkillHit(grantStarSurge, hasSolar),
       effect_mark_reduce_incoming_damage_35_percent_next_round: {
+        operations: ['addMarkDuration', 'disableContext', 'modifyDamage'],
         triggers: [EffectTrigger.OnBeforeCalculateDamage, EffectTrigger.OnBeforeAddMark],
         when: ctx =>
           conditions.markInCountingRound(ctx) &&

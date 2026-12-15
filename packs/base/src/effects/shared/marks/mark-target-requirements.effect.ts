@@ -5,6 +5,7 @@ import { canBeBurned, canBeDrowned, canBeFrostbitten, canBeSeeded } from './stat
 function requirePetTarget(accepts: (pet: Pet) => boolean) {
   return {
     triggers: [EffectTrigger.OnCheckMarkTarget] as const,
+    operations: ['disableContext'] as const,
     when: ({ parent }: EffectFrame<EffectTrigger.OnCheckMarkTarget>) =>
       !(parent.target instanceof Pet) || !accepts(parent.target),
     apply: (ctx: EffectFrame<EffectTrigger.OnCheckMarkTarget>) => ops.disableContext()(ctx, [ctx.parent]),

@@ -82,10 +82,13 @@ export class ElementalEmpowermentEffects {
         targets.opponentActive.condition((_, pets) => pets.some(pet => pet.currentHp < pet.stat.maxHp)),
       ),
       effect_skill_add_fixed_damage_40_if_first: skillDamageBonus(40, conditions.firstSkillThisTurn),
-      effect_skill_raise_random_combat_stat_1_stage: beforeSkillHit(ctx => {
-        const stat = stats[ctx.read(statIndex)]
-        if (stat) targets.ownerPet.apply(ops.changeStatStage(stat, 1))(ctx)
-      }),
+      effect_skill_raise_random_combat_stat_1_stage: {
+        ...beforeSkillHit(ctx => {
+          const stat = stats[ctx.read(statIndex)]
+          if (stat) targets.ownerPet.apply(ops.changeStatStage(stat, 1))(ctx)
+        }),
+        operations: [{ operation: 'changeStatStage', target: 'self' }],
+      },
       effect_skill_heal_25_percent_max_hp_doubled_with_status_or_stage_debuff: {
         markRelations: [{ operation: 'check', target: 'self', mark: { tag: ['status', 'exceptional'] } }],
         ...onSkillHit(
