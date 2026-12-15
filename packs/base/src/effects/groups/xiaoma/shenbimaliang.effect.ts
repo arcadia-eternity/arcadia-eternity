@@ -104,7 +104,7 @@ export class ShenbimaliangEffects {
         apply: actions.sequence(applyPigment, applyInspiration),
       },
       effect_skill_copy_owner_statuses_to_target_one_stack_if_ranliao: {
-        operations: [{ operation: 'addMark', target: 'skillTarget' }],
+        operations: [{ operation: 'addMark', target: 'skillTarget', parameters: { stack: copiedStacks } }],
         parameters: { stack: copiedStacks },
         markRelations: [
           { operation: 'check', target: 'self', mark: { tag: ['status', 'exceptional'] } },

@@ -1,6 +1,6 @@
 import { scalarParameterSchema } from '../scalar-parameter-schema'
-import type { SkillParameterRole, ops, MarkRelationDeclaration } from './contracts'
-import { declareParameter } from './parameters'
+import type { AuthoredOperation, SkillParameterRole, ops, MarkRelationDeclaration } from './contracts'
+import { declareParameter, declaredDefault } from './parameters'
 import { bounds, type Role } from './parameter-roles'
 
 const schemas = new Map(
@@ -8,9 +8,11 @@ const schemas = new Map(
     ([role, limits]) => [role, limits && scalarParameterSchema({ kind: 'number', ...limits })] as const,
   ),
 )
-type Input = { ref: object; role: Role; markId?: string; initial?: number }
+type Input = { ref: object; role: Role; markId?: string; initial?: number; negate?: boolean }
+export type OperationInput = { ref: object; role?: Role; branch?: object }
 const inputs = new WeakMap<object, readonly Input[]>()
 const branches = new WeakMap<object, readonly unknown[]>()
+const formulas = new WeakMap<object, readonly object[]>()
 export const literalValues = new WeakMap<object, number>()
 
 export function numericLiteral(input: unknown) {
@@ -26,6 +28,14 @@ export function trackBranches(result: object, yes: unknown, no: unknown) {
 
 export function alternatives(input: unknown): readonly unknown[] {
   return input && typeof input === 'object' ? (branches.get(input) ?? [input]) : [input]
+}
+
+export function trackFormula(result: object, parts: readonly object[]) {
+  const refs = parts.flatMap(alternatives).flatMap(part => {
+    if (!part || typeof part !== 'object') return []
+    return typeof declaredDefault(part) === 'number' ? [part] : (formulas.get(part) ?? [])
+  })
+  if (refs.length) formulas.set(result, [...new Set(refs)])
 }
 
 export function collectInputs(result: object, ...parts: unknown[]) {
@@ -137,13 +147,17 @@ const operatorInputs = {
 
 export function prepareInputs(name: keyof typeof ops | 'chance', args: unknown[]) {
   const found: Input[] = []
+  const computed: OperationInput[] = []
   function bind(input: unknown, role: Role, markId?: string) {
     const value = numericLiteral(input)
     for (const ref of alternatives(value)) {
       if (!ref || typeof ref !== 'object') continue
       const initial = literalValues.get(ref)
       if (role === 'duration' && initial === -1) continue
-      if (initial !== undefined || 'parameter' in ref) found.push({ ref, role, initial, markId })
+      if (initial !== undefined || 'parameter' in ref) {
+        const negate = role === 'rageGain' && initial !== undefined && initial < 0
+        found.push({ ref, role: negate ? 'rageLoss' : role, initial, markId, negate })
+      } else for (const parameter of formulas.get(ref) ?? []) computed.push({ ref: parameter, branch: ref })
     }
     return value
   }
@@ -199,6 +213,7 @@ export function prepareInputs(name: keyof typeof ops | 'chance', args: unknown[]
   } else if (spec !== 'none') args[0] = bind(args[0], spec)
   return (operator: object) => {
     if (found.length) inputs.set(operator, [...(inputs.get(operator) ?? []), ...found])
+    return computed.length ? [...found, ...computed] : found
   }
 }
 
@@ -206,6 +221,7 @@ export function resolveInputs(definition: {
   when?: object
   apply: object
   parameters?: Readonly<Record<string, object>>
+  operations?: readonly AuthoredOperation[]
   markRelations?: readonly MarkRelationDeclaration[]
   consumesStacks?: number | 'all'
 }) {
@@ -219,9 +235,7 @@ export function resolveInputs(definition: {
     activation = {}
     found.push({ ref: activation, role: 'cost', initial: definition.consumesStacks })
   }
-  for (const { ref, role: inputRole, initial, markId } of found) {
-    const negate = inputRole === 'rageGain' && initial !== undefined && initial < 0
-    const role = negate ? 'rageLoss' : inputRole
+  for (const { ref, role, initial, markId, negate } of found) {
     if (initial !== undefined && !seen.has(ref)) {
       seen.add(ref)
       const prefix = role === 'durationDelta' ? 'duration' : role
@@ -236,7 +250,8 @@ export function resolveInputs(definition: {
     bound.add(role)
     roles.set(ref, bound)
   }
-  for (const relation of definition.markRelations ?? []) {
+  for (const relation of [...(definition.markRelations ?? []), ...(definition.operations ?? [])]) {
+    if (typeof relation === 'string') continue
     for (const [role, ref] of Object.entries(relation.parameters ?? {})) {
       const bound = roles.get(ref) ?? new Set<SkillParameterRole>()
       bound.add(role as SkillParameterRole)
