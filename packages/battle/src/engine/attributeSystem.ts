@@ -770,9 +770,15 @@ export class AttributeSystem<T extends AttributeData> {
     else this.skillScope = new Signal({ skill })
   }
 
+  get boundSkill(): SkillInstance | undefined {
+    return this.skillScope?.value.skill
+  }
+
   private withSkillRules(key: string, modifiers: Modifier[]): Modifier[] {
-    if (!this.skillScope || key === 'appeared') return modifiers
-    const rules = matchingSkillModifiers(this.skillScope.value.skill, key)
+    if (key === 'appeared') return modifiers
+    const skill = this.boundSkill
+    if (!skill) return modifiers
+    const rules = matchingSkillModifiers(skill, key)
     return rules.length ? [...modifiers, ...rules] : modifiers
   }
 

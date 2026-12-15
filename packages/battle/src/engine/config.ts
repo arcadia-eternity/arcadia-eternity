@@ -1,6 +1,6 @@
 import { applyNumericModifier } from './modifierMath'
 import type { EventModifierFilter } from './eventModifiers'
-import type { SkillModifierFilter } from './skillModifiers'
+import { matchesSkillParameter, type SkillModifierFilter, type SkillParameterModifierFilter } from './skillModifiers'
 import { rememberModifierCleanup, deactivateCleanup, describeCleanup } from './snapshotBindings'
 import type { baseMarkId, baseSkillId, markId, petId, playerId, skillId, speciesId } from '@arcadia-eternity/const'
 import { Signal, ReactiveValue, isReactiveValue, getValueRecipe, untracked } from './reactiveValue'
@@ -100,7 +100,7 @@ export function withConfigReadGuard<T>(guard: (config: ConfigSystem, key: string
 export class ConfigModifier {
   public value: ReactiveValue<ConfigValue>
   declare eventFilter?: EventModifierFilter
-  declare skillFilter?: SkillModifierFilter
+  declare skillFilter?: SkillModifierFilter | SkillParameterModifierFilter
   declare followsMarkOwner?: boolean
 
   constructor(
@@ -534,7 +534,11 @@ export class ConfigSystem {
 
     // Get scope-specific modifiers by walking up the hierarchy.
     if (scope) {
-      const scopeModifiers = this.getScopeSpecificModifiers(key, scope)
+      const skill =
+        this.modifiers.has('skillParameter') && 'attributeSystem' in scope
+          ? scope.attributeSystem.boundSkill
+          : undefined
+      const scopeModifiers = this.getScopeSpecificModifiers(key, scope, skill)
       allModifiers.push(...scopeModifiers)
     }
 
@@ -558,7 +562,7 @@ export class ConfigSystem {
   /**
    * Get scope-specific modifiers for a config key
    */
-  private getScopeSpecificModifiers(key: string, scope: ScopeObject): ConfigModifier[] {
+  private getScopeSpecificModifiers(key: string, scope: ScopeObject, skill?: SkillInstance): ConfigModifier[] {
     const modifiers: ConfigModifier[] = []
     const visited = new Set<ScopeObject>() // Prevent infinite loops
 
@@ -575,6 +579,11 @@ export class ConfigSystem {
       const scopeModifiers = this.scopedModifiers.get(currentScope)
       if (scopeModifiers && scopeModifiers.has(key)) {
         modifiers.push(...scopeModifiers.get(key)!)
+      }
+      if (skill) {
+        for (const rule of scopeModifiers?.get('skillParameter') ?? []) {
+          if (matchesSkillParameter(skill, key, rule)) modifiers.push(rule)
+        }
       }
 
       // Move to parent scope
@@ -613,6 +622,7 @@ export class ConfigSystem {
    */
   private isModifierApplicableInScopeHierarchy(modifier: ConfigModifier, currentScope?: ScopeObject): boolean {
     if (!this.sourceActive(modifier)) return false
+    if (modifier.skillFilter) return true
     // Always apply non-phase-type modifiers for now
     if (modifier.durationType !== ConfigDurationType.phaseType) {
       return this.isModifierScopeCompatible(modifier, currentScope)
@@ -878,7 +888,9 @@ export class ConfigSystem {
   private addScopedConfigModifierRaw(key: string, modifier: ConfigModifier, scope?: ScopeObject): () => void {
     if (modifier.eventFilter || modifier.skillFilter) {
       const validKey = modifier.skillFilter
-        ? key.startsWith('skillAttribute:')
+        ? 'role' in modifier.skillFilter
+          ? key === 'skillParameter'
+          : key.startsWith('skillAttribute:')
         : key.startsWith('event:') || key.startsWith('markSwitch:')
       if (!scope || !validKey || this.baseConfigs.has(key)) throw new Error('Invalid scoped rule')
       if (!this.modifiers.has(key)) this.modifiers.set(key, new Signal<ConfigModifier[]>([]))

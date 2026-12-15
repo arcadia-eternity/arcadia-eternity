@@ -2,9 +2,12 @@ import {
   addMark,
   AddMarkContext,
   BaseMark,
+  computed,
+  ConfigModifierType,
   effectAuthoring,
   EffectContext,
   EffectTrigger,
+  parameterAddress,
   previewEventModifiers,
   removeMark,
   RemoveMarkContext,
@@ -285,6 +288,94 @@ it('快照恢复保留已有技能和后续临时技能的减费，来源移除�
   } finally {
     await restored.cleanup()
   }
+})
+
+it('面具在恢复后匹配新取得和变身的威炎，同一效果借给其他技能时不加成', async () => {
+  const { battle } = createPetBattle('pet_xiushi', ['skill_jingyue'], 'mark_emblem_mianju')
+  const restored = await restoreAtFirstInput(battle)
+  try {
+    const owner = restored.playerA
+    const pet = owner.activePet
+    const emblem = findMark(owner, 'mark_emblem_mianju')!
+    const move = pet.skills[0]!
+    const cast = restored.skillForCast(pet, 'skill_weiyan')
+    const [chance] = effectAuthoring.skillParameters(cast, {
+      operation: 'add',
+      markId: 'mark_haipa',
+      role: 'probability',
+    })
+    const read = () => [cast, move].map(skill => restored.configSystem.get(chance!.address, skill))
+    const phase = new SkillPhase(new UseSkillContext(new TurnContext(restored), owner, pet, move.target, move))
+    for (const effect of cast.effects) phase.addTemporaryEffect(move, effect)
+    expect(effectAuthoring.skillParameters(move, { role: 'probability' })).toContain(chance)
+    expect(read()).toEqual([50, 40])
+    phase.releaseEffects()
+    expect(restored.transformationSystem.applyTransformation(move, cast.base, 'temporary', 3, emblem)).toBe(true)
+    expect(read()).toEqual([50, 50])
+    emblem.isSuppressed = true
+    expect(read()).toEqual([40, 40])
+    emblem.isSuppressed = false
+    restored.transformationSystem.removeTransformation(move)
+    expect(read()).toEqual([50, 40])
+    removeMark(new RemoveMarkContext(new TurnContext(restored), emblem))
+    expect(read()).toEqual([40, 40])
+  } finally {
+    await restored.cleanup()
+  }
+})
+
+it('全队规则按当前印记关联修饰后注册的参数，同一地址只加一次，临时效果结束时失效', () => {
+  const { battle, owner, opponent } = petBattle('pet_dilan', ['skill_paida'], undefined, undefined, [
+    { species: 'pet_dilan', skills: ['skill_paida'] },
+  ])
+  const { actions, compileEffect, effectParameters, numberParam, ops, targets } = effectAuthoring
+  const filter = { markRelation: { operation: 'add', mark: { tag: 'status' } }, role: 'probability' } as const
+  installRule(
+    owner,
+    'fixture/party-chance',
+    actions.sequence(
+      targets.selfPlayer.apply(ops.addSkillParameterModifier(filter, 'delta', 10)),
+      targets.selfSkills.apply(ops.addSkillParameterModifier(filter, 'override', 50, 1)),
+      targets.ownerPet.apply(ops.addSkillParameterModifier({ role: 'duration' }, 'delta', 1)),
+    ),
+  )
+  const chance = numberParam({ default: 30 })
+  const fixed = numberParam({ default: 20, operations: [ConfigModifierType.override] })
+  const duration = numberParam({ default: 3 })
+  const other = numberParam({ default: 15 })
+  const paralysis = numberParam({ default: 25 })
+  const effect = compileEffect({
+    id: 'fixture/late-status',
+    triggers: [EffectTrigger.OnHit],
+    parameters: { chance, fixed, duration, other, paralysis },
+    markRelations: [
+      { operation: 'add', markId: ['mark_shaoshang', 'mark_zhongdu'], parameters: { probability: chance, duration } },
+      { operation: 'add', markId: 'mark_dongshang', parameters: { probability: fixed } },
+      { operation: 'add', markId: 'mark_mabi', parameters: { probability: paralysis } },
+      { operation: 'remove', markId: 'mark_shaoshang', parameters: { probability: other } },
+    ],
+    apply: actions.sequence(),
+  })
+  const config = battle.configSystem
+  effectParameters(effect).install(config)
+  const pet = owner.activePet
+  const move = pet.skills[0]!
+  const skills = [move, owner.team[1]!.skills[0]!, opponent.activePet.skills[0]!]
+  const phase = new SkillPhase(new UseSkillContext(new TurnContext(battle), owner, pet, move.target, move))
+  const read = (name: string) => skills.map(skill => config.get(parameterAddress(effect.id, 'parameters', name), skill))
+  const changes: unknown[] = []
+  const watcher = computed(() => read('chance')[0], []).subscribe(value => changes.push(value))
+  for (const skill of skills) phase.addTemporaryEffect(skill, effect)
+  expect(read('chance')).toEqual([60, 40, 30])
+  expect(read('fixed')).toEqual([50, 20, 20])
+  expect(read('duration')).toEqual([4, 3, 3])
+  expect(read('other')).toEqual([15, 15, 15])
+  expect(read('paralysis')).toEqual([25, 25, 25])
+  phase.releaseEffects()
+  expect(read('chance')).toEqual([30, 30, 30])
+  expect(read('duration')).toEqual([3, 3, 3])
+  watcher.unsubscribe()
+  expect(changes).toEqual([30, 60, 30])
 })
 
 it('针灸在快照恢复后只修饰新申请，压制和移除不回收已获得的回合', async () => {

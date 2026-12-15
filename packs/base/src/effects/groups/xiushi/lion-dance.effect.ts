@@ -13,8 +13,7 @@ import { nonEffectStrikeDamage } from '../../shared/damage/damage-conditions'
 import { ownerHasActiveMark, requireMark, targetHasMark } from '../../shared/marks/mark-queries'
 import { afterSkillCheck, beforeSkillHit, onSkillHit } from '../../shared/skills/skill-events'
 
-const fearChanceTag = 'weiyan_fear_chance'
-const fearChance = numberParam({ default: 40, markId: 'mark_haipa', tags: ['skill_effect_probability', fearChanceTag] })
+const fearChance = numberParam({ default: 40, markId: 'mark_haipa', tags: ['skill_effect_probability'] })
 const attackSkill = contexts.skillUse.condition((_, uses) => uses.some(use => use.category !== 'Status'))
 
 @effectGroup({ id: 'xiushi' })
@@ -56,7 +55,11 @@ export class LionDanceEffects {
       effect_emblem_increase_weiyan_fear_chance_10_percentage_points: {
         triggers: [EffectTrigger.OnBattleStart],
         apply: targets.ownerPet.apply(
-          ops.addTaggedParameterModifier({ tag: fearChanceTag, markId: 'mark_haipa' }, 'delta', 10),
+          ops.addSkillParameterModifier(
+            { baseId: 'skill_weiyan', markRelation: { operation: 'add', markId: 'mark_haipa' }, role: 'probability' },
+            'delta',
+            10,
+          ),
         ),
       },
       effect_skill_add_self_xingshi_3449_on_hit: onSkillHit(addSelfMark('mark_xingshi_3449')),
