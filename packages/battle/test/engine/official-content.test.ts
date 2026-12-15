@@ -143,6 +143,28 @@ it('keeps direct operations discoverable across the entire base pack', () => {
   expect(missing).toEqual([])
 })
 
+it('binds each official stage delta to one stat and tracks parameters inside formulas', () => {
+  const directory = content()
+  const { parametersOf, operationsOf } = effectAuthoring
+  for (const source of [...directory.skills, ...directory.marks]) {
+    const changes = parametersOf(source, { role: 'stageDelta' })
+    if (!changes.length) continue
+    const stats = new Set(operationsOf(source, 'changeStatStage').map(row => row.stat))
+    const bound = [...stats].flatMap(stat =>
+      parametersOf(source, { role: 'stageDelta', ofOperation: { operation: 'changeStatStage', stat } }),
+    )
+    expect(bound.map(entry => entry.address).sort(), source.id).toEqual(changes.map(entry => entry.address).sort())
+  }
+  const straw = directory.getSkill('skill_jiumingdaocao' as baseSkillId)
+  expect(parametersOf(straw, { ofOperation: 'lifesteal', role: 'lifestealPercent' })).toMatchObject([
+    { name: 'drainPerStraw', defaultValue: 10 },
+  ])
+  const sound = directory.getSkill('skill_tongganyindiao' as baseSkillId)
+  expect(parametersOf(sound, { ofOperation: 'addRage', role: 'rageGain' })).toMatchObject([
+    { name: 'rageBonus', defaultValue: 0 },
+  ])
+})
+
 it('indexes custom branches alongside sibling operations and retains their targets', () => {
   const directory = content()
   const { operationsOf, hasOperation } = effectAuthoring

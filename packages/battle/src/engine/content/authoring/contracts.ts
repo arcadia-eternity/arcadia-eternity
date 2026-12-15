@@ -63,6 +63,9 @@ export type OperationDeclaration = { readonly target?: MarkTarget } & (
   | { readonly operation: OperationName; readonly stat?: never; readonly direction?: never }
 )
 export type OperationFilter = OperationName | OperationDeclaration
+export type AuthoredOperation =
+  | OperationName
+  | (OperationDeclaration & { readonly parameters?: Partial<Record<SkillParameterRole, Parameter<number>>> })
 export type EffectOperation = OperationDeclaration & { readonly effectId: string }
 
 export type EventMap = { [K in NativeEffectTrigger]: EffectView<TriggerContextMap[K]> }
@@ -230,7 +233,7 @@ export interface EffectDefinition<T extends Trigger, P extends Parameters> {
   readonly rebindOnOwnerTransfer?: boolean
   readonly tags?: readonly string[]
   readonly parameters?: P
-  readonly operations?: readonly OperationFilter[]
+  readonly operations?: readonly AuthoredOperation[]
   readonly markRelations?: readonly MarkRelationDeclaration[]
   /** Declare plans used inside custom apply callbacks; composed actions are discovered automatically. */
   readonly bindings?: Readonly<Record<string, BindingValue<number, Presence>>>

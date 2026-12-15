@@ -1,4 +1,5 @@
 import { TaggedParametersEffects } from '../../../../packs/base/src/effects/shared/parameters/tagged-parameters.effect'
+import { stageDelta } from '@arcadia-eternity/battle/authoring'
 import {
   addMark,
   AddMarkContext,
@@ -94,9 +95,73 @@ it('combines declared and inferred mark operations without evaluating callbacks 
   expect(skillParameters(skill, { markId, operation: 'consume', role: 'cost' }).map(entry => entry.name)).toEqual([
     'cost',
   ])
+  expect(skillParameters(skill, { ofOperation: 'consumeStacks' }).map(entry => entry.name)).toEqual(['cost'])
+  expect(skillParameters(skill, { ofOperation: 'addMark', markId, role: 'stack' }).map(entry => entry.name)).toEqual([
+    'stack',
+  ])
+  expect(skillParameters(skill, { ofOperation: 'consumeStacks', markId, role: 'stack' })).toEqual([])
   expect(skillMarkRelations(skill.base, { markId })).toEqual([])
   skill.temporaryEffects.length = 0
   expect(skillMarkRelations(skill, { markId })).toEqual([])
+})
+
+it('keeps stage branches and repeated operations bound to their own parameters', () => {
+  const { actions, conditions, compileEffect, numberParam, ops, parametersOf, targets, values } = effectAuthoring
+  const { battle, a } = makeScenario()
+  battles.push(battle)
+  const skill = a.activePet.skills[0]!
+  const speed = numberParam({ default: 2, role: 'stageDelta' })
+  const speedUp = { operation: 'changeStatStage', stat: 'spe', target: 'self', direction: 'up' } as const
+  const effect = compileEffect({
+    id: 'fixture/operation-branches',
+    triggers: [EffectTrigger.OnHit],
+    parameters: { speed },
+    operations: [speedUp],
+    apply: actions.sequence(
+      targets.ownerPet.apply(ops.changeStatStage('spe', speed.map(stageDelta))),
+      targets.ownerPet.apply(ops.changeStatStage('def', values.choose<1 | -2>(conditions.selfUsesSkill, 1, -2))),
+      targets.ownerPet.apply(ops.changeStatStage('def', 3)),
+      targets.opponentActive.apply(ops.changeStatStage('def', 4)),
+      targets.ownerPet.apply(ops.addRage(-5)),
+    ),
+  })
+  skill.temporaryEffects.push({ phaseId: 'one', effect })
+  const defense = { operation: 'changeStatStage', stat: 'def', target: 'self' } as const
+  const changes = (direction: 'up' | 'down') =>
+    parametersOf(skill, { ofOperation: { ...defense, direction }, role: 'stageDelta' }).map(entry => entry.defaultValue)
+  expect(changes('up')).toEqual([1, 3])
+  expect(changes('down')).toEqual([-2])
+  expect(parametersOf(skill, { ofOperation: speedUp, role: 'stageDelta' })).toMatchObject([{ name: 'speed' }])
+  expect(parametersOf(skill, { ofOperation: 'addRage', role: 'rageLoss' })).toMatchObject([{ defaultValue: 5 }])
+  skill.temporaryEffects.length = 0
+  expect(changes('up')).toEqual([])
+})
+
+it('binds declared callback parameters by reference and rejects missing declarations', () => {
+  const { compileEffect, defineEffect, numberParam, ops, parametersOf, targets } = effectAuthoring
+  const { battle, a } = makeScenario()
+  battles.push(battle)
+  const skill = a.activePet.skills[0]!
+  const amount = numberParam({ default: 12 })
+  const other = numberParam({ default: 23, role: 'heal' })
+  const ofOperation = { operation: 'heal', target: 'self' } as const
+  const parameters = { heal: amount }
+  const definition = defineEffect({
+    id: 'fixture/operation-callback',
+    triggers: [EffectTrigger.OnHit],
+    parameters: { amount, other },
+    operations: [{ ...ofOperation, parameters }],
+    apply(frame) {
+      targets.ownerPet.apply(ops.heal(amount))(frame)
+    },
+  })
+  parameters.heal = other
+  skill.effects.push(compileEffect(definition))
+  expect(parametersOf(skill, { role: 'heal', ofOperation }).map(entry => entry.name)).toEqual(['amount'])
+  const undeclared = numberParam({ default: 12 })
+  expect(() =>
+    compileEffect({ ...definition, operations: [{ ...ofOperation, parameters: { heal: undeclared } }] }),
+  ).toThrow(/Invalid heal parameter/)
 })
 
 it('unions nested gates and selected amounts without treating the selector as a stack or a gate', () => {

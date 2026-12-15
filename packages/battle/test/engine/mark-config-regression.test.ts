@@ -182,6 +182,34 @@ it('按物防降低筛选后取得的技能，同一属性的强化和其他属�
   phase.releaseEffects()
 })
 
+it('超强提升按操作只增强物防，按技能筛选仍增强双防', () => {
+  const { owner, use } = petBattle('pet_boguta', ['skill_chaoqiangtisheng'])
+  const { targets, ops, parametersOf } = effectAuthoring
+  const pet = owner.activePet
+  const skill = pet.skills[0]!
+  const defense = { operation: 'changeStatStage', target: 'self', stat: 'def', direction: 'up' } as const
+  const rule = installRule(
+    owner,
+    'fixture/defense-only',
+    targets.ownerPet.apply(ops.addSkillParameterModifier({ ofOperation: defense, role: 'stageDelta' }, 'delta', 1)),
+  )
+  const stages = () => ['def', 'spd'].map(stat => findMark(owner, `stat_stage_${stat}_up`)?.stack)
+  use(skill.baseId)
+  expect(stages()).toEqual([2, 1])
+  expect(parametersOf(skill, { ofOperation: defense, role: 'stageDelta' })).toHaveLength(1)
+  expect(parametersOf(skill, { ofOperation: { ...defense, direction: 'down' } })).toEqual([])
+  rule.isSuppressed = true
+  use(skill.baseId)
+  expect(stages()).toEqual([3, 2])
+  installRule(
+    owner,
+    'fixture/both-defenses',
+    targets.ownerPet.apply(ops.addSkillParameterModifier({ hasOperation: defense, role: 'stageDelta' }, 'delta', 1)),
+  )
+  use(skill.baseId)
+  expect(stages()).toEqual([5, 4])
+})
+
 it('雷龙之息按实际扣血吸血，比例修饰随印记压制暂停', () => {
   const { owner, opponent, use } = petBattle('pet_dilan', ['skill_leilongzhixi'])
   const { ops, targets, parametersOf, hasOperation } = effectAuthoring
@@ -597,6 +625,42 @@ it('按来源标签修饰治疗，后来获得的特性、纹章和共用同一�
   expect(battle.configSystem.get(heal.address, ability)).toBe(22.5)
   removeMark(new RemoveMarkContext(turn, rule))
   expect(battle.configSystem.get(heal.address, ability)).toBe(15)
+})
+
+it('快照恢复后按治疗目标修饰临时印记效果，治疗别名和原操作共用参数', async () => {
+  const { battle } = createPetBattle('pet_jiujiu', ['skill_xinzhiyinji'], 'mark_emblem_yinji')
+  const { ops, targets, compileEffect, parametersOf } = effectAuthoring
+  const source = findMark(battle.playerA, 'mark_emblem_yinji')!
+  const ofOperation = { operation: 'heal', target: 'opponent' } as const
+  const rule = compileEffect({
+    id: 'fixture/opponent-healing',
+    triggers: [EffectTrigger.TurnStart],
+    apply: targets.ownerPet.apply(
+      ops.addEffectParameterModifier({ kind: 'mark', ofOperation, role: 'healMaxHpPercent' }, 'delta', 5),
+    ),
+  })
+  applyEffect(rule, new EffectContext(new TurnContext(battle), EffectTrigger.TurnStart, source))
+  const restored = await restoreAtFirstInput(battle)
+  try {
+    const owner = restored.playerA
+    const emblem = findMark(owner, 'mark_emblem_yinji')!
+    const move = owner.activePet.skills[0]!
+    const phase = new SkillPhase(
+      new UseSkillContext(new TurnContext(restored), owner, owner.activePet, move.target, move),
+    )
+    for (const effect of officialMark('mark_mohuaxingtai').effects) phase.addTemporaryEffect(emblem, effect)
+    const opponent = parametersOf(emblem, { ofOperation })
+    expect(opponent).toMatchObject([{ defaultValue: 25 }])
+    expect(parametersOf(emblem, { ofOperation: { operation: 'healByMaxHp', target: 'opponent' } })).toEqual(opponent)
+    expect(restored.configSystem.get(opponent[0]!.address, emblem)).toBe(30)
+    const self = parametersOf(emblem, { ofOperation: { operation: 'heal', target: 'self' } })
+    expect(self).toHaveLength(1)
+    expect(restored.configSystem.get(self[0]!.address, emblem)).toBe(25)
+    phase.releaseEffects()
+    expect(parametersOf(emblem, { ofOperation })).toEqual([])
+  } finally {
+    await restored.cleanup()
+  }
 })
 
 it('快照保留印记参数规则，临时效果挂载和释放会刷新订阅', async () => {

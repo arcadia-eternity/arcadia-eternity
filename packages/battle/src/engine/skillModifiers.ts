@@ -9,7 +9,7 @@ import {
 import { DurationType, Modifier } from './attributeSystem'
 import { ConfigModifierType, type ConfigModifier } from './config'
 import type { OperationFilter, SkillParameterRole, SkillEffectParameter } from './content/authoring/contracts'
-import { effectHasOperation, normalizeOperation } from './content/authoring/operations'
+import { effectHasOperation, normalizeOperation, operationParameters } from './content/authoring/operations'
 import { effectiveEffects } from './effect'
 import { isEffectRole } from './content/authoring/parameter-roles'
 import { compiledParameters } from './content/authoring/parameters'
@@ -34,13 +34,14 @@ export interface SkillModifierFilter {
 
 export interface SkillParameterModifierFilter extends SkillModifierFilter {
   readonly role: SkillParameterRole
+  readonly ofOperation?: OperationFilter
 }
 
 export type EffectParameterModifierFilter =
   | ({ readonly kind: 'skill' } & SkillParameterModifierFilter)
   | ({ readonly kind: 'mark' } & Pick<
       SkillParameterModifierFilter,
-      'role' | 'baseId' | 'tag' | 'hasOperation' | 'markRelation'
+      'role' | 'baseId' | 'tag' | 'hasOperation' | 'ofOperation' | 'markRelation'
     >)
 
 export function normalizeEffectParameterFilter(input: EffectParameterModifierFilter): EffectParameterModifierFilter {
@@ -49,9 +50,9 @@ export function normalizeEffectParameterFilter(input: EffectParameterModifierFil
   if (kind === 'mark' && ('element' in fields || 'category' in fields || 'exceptCategory' in fields))
     throw new Error('Skill attributes cannot filter marks')
   const normalized = normalizeSkillParameterFilter(fields)
-  const { baseId, tag, role, hasOperation, markRelation } = normalized
+  const { baseId, tag, role, hasOperation, ofOperation, markRelation } = normalized
   return Object.freeze(
-    kind === 'mark' ? { kind, baseId, tag, role, hasOperation, markRelation } : { kind, ...normalized },
+    kind === 'mark' ? { kind, baseId, tag, role, hasOperation, ofOperation, markRelation } : { kind, ...normalized },
   )
 }
 
@@ -104,11 +105,15 @@ export function normalizeSkillFilter(input: SkillModifierFilter): SkillModifierF
 
 export function normalizeSkillParameterFilter(input: SkillParameterModifierFilter): SkillParameterModifierFilter {
   if (!input || typeof input !== 'object' || Array.isArray(input)) throw new Error('Invalid skill parameter filter')
-  const { role, ...skill } = input
+  const { role, ofOperation, ...skill } = input
   const filter = normalizeSkillFilter(skill)
   if (!isEffectRole(role) && !acceptsMarkParameterRole(role, filter.markRelation?.operation))
     throw new Error('Invalid skill parameter role')
-  return Object.freeze({ ...filter, role })
+  return Object.freeze({
+    ...filter,
+    role,
+    ofOperation: ofOperation === undefined ? undefined : normalizeOperation(ofOperation),
+  })
 }
 
 function matchesSource(skill: SkillInstance | MarkInstance, filter: SkillModifierFilter) {
@@ -127,6 +132,7 @@ export function* parameterEntries(
   source: BaseSkill | SkillInstance | BaseMark | MarkInstance,
   role?: SkillParameterRole,
   relation?: MarkRelationFilter,
+  ofOperation?: OperationFilter,
 ): Generator<SkillEffectParameter> {
   const base = 'base' in source ? source.base : source
   const effects = effectiveEffects(source)
@@ -134,15 +140,20 @@ export function* parameterEntries(
     return
   for (const effect of effects) {
     if (!relation || (role && isEffectRole(role))) {
+      if (ofOperation) {
+        yield* operationParameters(effect, ofOperation, role)
+        continue
+      }
       for (const entry of compiledParameters.get(effect)?.descriptions ?? [])
         if (!role || entry.roles?.includes(role)) yield entry
     }
     if (role && isEffectRole(role)) continue
     if (!role && !relation) continue
+    const selected = ofOperation && new Set(operationParameters(effect, ofOperation, role))
     for (const row of effectRelations(effect, base)) {
       if (relation && !matchesRelation(base, row, relation)) continue
-      if (role) yield* row.parameters[role] ?? []
-      else for (const entries of Object.values(row.parameters)) yield* entries
+      const entries = role ? (row.parameters[role] ?? []) : Object.values(row.parameters).flat()
+      for (const entry of entries) if (!selected || selected.has(entry)) yield entry
     }
   }
 }
@@ -152,7 +163,7 @@ export function matchesEffectParameter(source: SkillInstance | MarkInstance, add
   if (!filter || !('role' in filter)) return false
   if (('kind' in filter ? filter.kind : 'skill') !== ('category' in source ? 'skill' : 'mark')) return false
   if (!matchesSource(source, filter)) return false
-  for (const entry of parameterEntries(source, filter.role, filter.markRelation))
+  for (const entry of parameterEntries(source, filter.role, filter.markRelation, filter.ofOperation))
     if (entry.address === address && entry.operations.includes(rule.type)) return true
   return false
 }

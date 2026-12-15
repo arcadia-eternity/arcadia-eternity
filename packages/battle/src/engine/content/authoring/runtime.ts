@@ -66,7 +66,7 @@ import { Evaluation, ValuePlan, defineValue, values as planValues } from '../../
 import { BindingInputUnavailable, bindValue, installValueModifier } from '../../values/binding'
 import type * as C from './contracts'
 import { activationCost, AuthoringParameters, compiledParameters, declareParameter } from './parameters'
-import { literalValues, numericLiteral, prepareInputs, resolveInputs } from './parameter-inputs'
+import { literalValues, numericLiteral, prepareInputs, resolveInputs, trackFormula } from './parameter-inputs'
 import { isEffectRole } from './parameter-roles'
 import {
   combinedConditions,
@@ -277,9 +277,16 @@ export function hasMarkRelation(filter: C.MarkRelationFilter) {
 
 export function parametersOf(
   source: BaseSkillView | SkillView | BaseMarkView | MarkView,
-  filter?: string | (C.MarkRelationFilter & { readonly tag?: string; readonly role?: C.SkillParameterRole }),
+  filter?:
+    | string
+    | (C.MarkRelationFilter & {
+        readonly tag?: string
+        readonly role?: C.SkillParameterRole
+        readonly ofOperation?: C.OperationFilter
+      }),
 ): readonly C.SkillEffectParameter[] {
-  const { tag, role, ...relation } = typeof filter === 'string' ? { tag: filter } : (filter ?? {})
+  const { tag, role, ofOperation, ...relation } = typeof filter === 'string' ? { tag: filter } : (filter ?? {})
+  const query = ofOperation === undefined ? undefined : normalizeOperation(ofOperation)
   const { operation, from, target, mark, markId } = relation
   const entries = new Map<string, C.SkillEffectParameter>()
   if (!(
@@ -290,7 +297,7 @@ export function parametersOf(
   ))
     throw new Error('Expected a skill or mark')
   const related = operation || from || target || mark || (role && markId)
-  for (const entry of parameterEntries(source, role, related ? relation : undefined)) {
+  for (const entry of parameterEntries(source, role, related ? relation : undefined, query)) {
     if (!related && markId !== undefined && entry.markId !== markId) continue
     if (tag === undefined || entry.tags.includes(tag)) entries.set(entry.address, entry)
   }
@@ -351,10 +358,14 @@ function attribute(input: unknown, key: string, strategy: IgnoreStageStrategy): 
   }
   throw new Error('Attribute input must be a domain entity')
 }
+function formula<Result extends object>(result: Result, ...parts: object[]) {
+  trackFormula(result, parts)
+  return combineRelations(result, ...parts)
+}
 function value<T, P extends C.Presence = 'required'>(reader: Reader): C.Value<T, P> {
   const result = {
     map: (project: (input: unknown) => unknown) =>
-      combineRelations(
+      formula(
         value(ctx => {
           const input = reader(ctx)
           return input === undefined ? undefined : project(input)
@@ -924,7 +935,7 @@ export const values: typeof C.values = {
     right: C.Value<B, PB>,
     project: (a: A, b: B) => R,
   ) {
-    return combineRelations(
+    return formula(
       value<R, 'optional' extends PA | PB ? 'optional' : 'required'>(ctx => {
         const a = read(ctx, left) as A | undefined,
           b = read(ctx, right) as B | undefined
@@ -2012,9 +2023,8 @@ export const ops: typeof C.ops = Object.fromEntries(
       const bindings = actionBindings.get(operator)
       if (bindings) actionBindings.set(guarded, bindings)
       const describe = operatorDescriptions[name as keyof OperatorFactories]
-      registerOperator(guarded, name as keyof OperatorFactories, args)
       if (describe !== 'none') describe(guarded, ...args)
-      register(guarded)
+      registerOperator(guarded, name as keyof OperatorFactories, args, register(guarded))
       return guarded
     },
   ]),
@@ -2154,7 +2164,8 @@ export function compileEffect<
   effectBindings.set(effect, [...bindings.values()])
   if (definition.rebindOnOwnerTransfer) registerOwnerContribution(effect)
   compiledParameters.set(effect, parameterSet)
-  compileOperations(effect, definition)
-  compileMarkRelations(effect, { ...definition, parameters: resolved.parameters }, parameterSet.descriptions)
+  const entries = new Map(parameterSet.descriptions.map(entry => [resolved.parameters[entry.name], entry]))
+  compileOperations(effect, definition, entries)
+  compileMarkRelations(effect, definition, resolved.parameters, entries)
   return effect
 }

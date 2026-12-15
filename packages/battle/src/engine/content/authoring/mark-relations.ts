@@ -349,16 +349,14 @@ export function compileMarkRelations(
   effect: object,
   definition: {
     id: string
-    parameters?: Readonly<Record<string, object>>
     markRelations?: readonly MarkRelationDeclaration[]
     when?: object
     apply: object
   },
-  descriptions: readonly SkillEffectParameter[],
+  refs: Readonly<Record<string, object>>,
+  parameters: ReadonlyMap<unknown, SkillEffectParameter>,
 ) {
   const { id } = definition
-  const refs = { ...definition.parameters }
-  const parameters = new Map<unknown, SkillEffectParameter>(descriptions.map(entry => [refs[entry.name], entry]))
   const fail = (reason: string): never => {
     throw new Error(`Invalid mark relation in ${id}: ${reason}`)
   }
@@ -444,7 +442,7 @@ export function compileMarkRelations(
     }
     for (const row of inferred) expand(row, false)
     for (const row of declared) expand(row, true)
-    for (const entry of descriptions) {
+    for (const entry of parameters.values()) {
       if (!entry.markId) continue
       const role = entry.tags.includes('skill_effect_consume_stack')
         ? 'cost'

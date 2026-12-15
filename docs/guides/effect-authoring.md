@@ -238,6 +238,36 @@ const bonusRage = targets.ownerPet.apply(
 
 选招、随机候选筛选、技能消息和出招初始化都读取修饰后的属性。免费追击仍免除怒耗。依赖本次攻击目标、场地或连击结果的加成留在出招阶段判断。
 
+### 只修饰某个操作的参数
+
+「超强提升」同时提升物防和特防各 1 级。用 `ofOperation` 选中提升自身物防的操作，再给它的 `stageDelta` 加 1，物防提升 2 级，特防仍提升 1 级。把同一个条件传给 `hasOperation` 则会选中整招，双防都提升 2 级。
+
+```ts
+const defense = { operation: 'changeStatStage', target: 'self', stat: 'def', direction: 'up' } as const
+const filter = { ofOperation: defense, role: 'stageDelta' } as const
+const changes = parametersOf(skill, filter)
+const boost = targets.ownerPet.apply(ops.addSkillParameterModifier(filter, 'delta', 1))
+```
+
+`parametersOf`、`addSkillParameterModifier` 和 `addEffectParameterModifier` 共用 `ofOperation`。它接受与 `hasOperation` 相同的操作名或条件。查询印记关联的 `operation` 字段保持原义。对印记层数、时长等参数同时指定印记关联和 `ofOperation` 时，两者须匹配同一参数。`heal` 等别名沿用原操作的参数及单位，例如查吸血比例可用 `ofOperation: 'heal'` 配合 `role: 'lifestealPercent'`。
+
+直接传给操作的数值自动绑定。`values.choose` 的能力变化按各分支的方向匹配，`values.combine` 和 `.map()` 会跟踪公式引用的具名数值参数，沿用参数已有的用途。触发条件的概率和支付成功后的子动作各自独立。多个操作共用同一参数时，修改会影响所有读取它的地方。需要分别调整时请分开声明。
+
+手写回调中动态构建的动作可在 `operations` 里显式绑定参数。引用的参数须在效果的 `parameters` 中声明。
+
+```ts
+const amount = numberParam({ default: 15 })
+const recovery = defineEffect({
+  id: 'example_custom_recovery',
+  triggers: [EffectTrigger.TurnEnd],
+  parameters: { amount },
+  operations: [{ operation: 'heal', target: 'self', parameters: { heal: amount } }],
+  apply(frame) {
+    targets.ownerPet.apply(ops.heal(amount))(frame)
+  },
+})
+```
+
 ### 按用途持续修饰效果参数
 
 例如让精灵所有回怒技能额外恢复 5 点怒气，让全队特性的治疗量提高 50%，让持有者的纹章治疗额外恢复 10 点体力。后续获得的技能和印记也参与匹配。

@@ -80,6 +80,8 @@ export class HealOnHit {
 
 可以直接传入整数字面量。动态计算出的等级变化量用 `stageDelta(amount)` 校验，待添加印记的等级用 `stageLevel(level)` 校验。查询可用 `value.map(stageDelta)` 或 `value.map(stageLevel)`。查询没有结果时跳过操作。伤害和属性百分比等连续数值仍可使用有限小数。
 
+用 `hasOperation` 筛选包含某种操作的技能或印记，用 `ofOperation` [只修饰某个操作的参数](effect-authoring.md#只修饰某个操作的参数)。例如双防强化技能可以单独调整物防的变化量。
+
 ### 战斗事件的数值结算
 
 `ops.modifyDamage`、`ops.modifyHeal` 和 `ops.modifyRage` 的 `percent` 以百分点为单位，`delta` 以对应事件的点数为单位，两者都接受有限小数。引擎分别累加两组修正，按 `base * (1 + sum(percent) / 100) + sum(delta)` 计算，再应用事件的上下限并结算为整数。治疗和怒气的结算点数可能高于实际恢复量，实际变化还受当前余额与上限约束。增减点数时先向下取整变化量的绝对值，再按增减方向入账。小于一点的变化量可以结算为零。
