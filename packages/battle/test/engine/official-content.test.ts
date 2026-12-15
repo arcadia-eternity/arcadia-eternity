@@ -969,6 +969,32 @@ it('replays mixed strikes from the same snapshot with identical damage and remai
   expect(play(restored)).toEqual(original)
 })
 
+it('tracks speed as 弱点记号 stacks are added, consumed and reapplied', async () => {
+  const { actor, target, battle, cast } = await officialFixture(base, [
+    'skill_ruodiangongji',
+    'skill_haixiaolianji',
+    'skill_ruodianbiaoji',
+  ])
+  const speed = target.actualStat.spe
+  function hit(index: number) {
+    actor.currentRage = 100
+    const use = cast(index)
+    use.setSureHit()
+    use.setSureNoCrit()
+    expect(battle.phaseManager.run(new SkillPhase(use)).success).toBe(true)
+  }
+  for (const stacks of [1, 2, 2]) {
+    hit(0)
+    expect(target.marks.find(mark => mark.baseId === 'mark_ruodianjihao')?.stack).toBe(stacks)
+    expect(target.actualStat.spe).toBe(speed - 25 * stacks)
+  }
+  hit(1)
+  expect(target.marks.some(mark => mark.baseId === 'mark_ruodianjihao')).toBe(false)
+  expect(target.actualStat.spe).toBe(speed)
+  hit(2)
+  expect(target.actualStat.spe).toBe(speed - 50)
+})
+
 it('uses weakness stacks before 海啸连击 and refunds 泉水 once on the first landed strike', async () => {
   const { actor, target, battle, cast, giveMark } = await officialFixture(base, ['skill_haixiaolianji'])
   actor.currentRage = 50

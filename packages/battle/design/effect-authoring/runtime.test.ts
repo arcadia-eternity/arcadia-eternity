@@ -454,13 +454,12 @@ it('runs the weakness example on creation, follows stack, changes spe only, and 
   const f = fixture()
   f.owner.attributeSystem.updateBaseValue('spe', 300)
   const spd = f.owner.stat.spd
-  const mark = f.add('mark_ruodianjihao', [], 2)
-  const source = f.add('speed-source', [compileEffect(weaknessSpeedPenalty)])
+  const mark = f.add('mark_ruodianjihao', [compileEffect(weaknessSpeedPenalty)], 2)
   expect(f.owner.stat.spe).toBe(250)
   expect(f.owner.stat.spd).toBe(spd)
   mark.stack = 3
   expect(f.owner.stat.spe).toBe(225)
-  consumeMarkStacks(f.ctx, source, 1)
+  consumeMarkStacks(f.ctx, mark, 3)
   expect(f.owner.stat.spe).toBe(300)
   mark.stack = 4
   expect(f.owner.stat.spe).toBe(300)
