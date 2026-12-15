@@ -13,6 +13,7 @@ export function stackCost(amount: number, markId: string) {
     default: amount,
     markId,
     schema: scalarParameterSchema({ kind: 'number', integer: true, minimum: 1 }),
+    effectiveSchema: scalarParameterSchema({ kind: 'number', integer: true, minimum: 0 }),
     tags: ['skill_effect_consume_stack'],
   })
 }

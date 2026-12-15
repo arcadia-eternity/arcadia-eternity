@@ -147,7 +147,15 @@ export interface ParameterDefinition<
   readonly tags: readonly string[]
   readonly markId?: string
 }
-const parameterValidators = new WeakMap<object, { schema: z.ZodType; effectiveSchema: z.ZodType }>()
+export type NumericBounds = { readonly minimum?: number; readonly maximum?: number; readonly integer?: boolean }
+const parameterValidators = new WeakMap<
+  object,
+  { schema: z.ZodType; effectiveSchema: z.ZodType; bounds?: NumericBounds }
+>()
+
+export function setParameterBounds(definition: ParameterDefinition, bounds: NumericBounds) {
+  parameterValidators.get(definition)!.bounds = bounds
+}
 type ScalarKind = 'number' | 'string' | 'boolean'
 type ScalarDomain = { readonly kind: ScalarKind; readonly value?: Scalar }
 
@@ -203,7 +211,8 @@ export function acceptsParameterValue(schema: ParameterSchema, value: unknown): 
 /** A finite operation-domain check, not schema subtyping or range inference. */
 function supportsOperation(domain: readonly ScalarDomain[], operation: ConfigModifierType): boolean {
   if (operation === ConfigModifierType.override) return true
-  if (operation === ConfigModifierType.delta) return domain.every(member => member.kind === 'number')
+  if (operation === ConfigModifierType.delta || operation === ConfigModifierType.percent)
+    return domain.every(member => member.kind === 'number')
   if (operation === ConfigModifierType.append || operation === ConfigModifierType.prepend)
     return domain.every(member => member.kind === 'string')
   return false
@@ -305,6 +314,7 @@ export class ParameterCatalog {
         definition.value as Scalar,
         [...definition.tags],
         definition.markId,
+        definition.operations,
       )
   }
   read<S extends ParameterSchema, E extends ParameterSchema>(
@@ -315,11 +325,14 @@ export class ParameterCatalog {
   read(config: ConfigSystem, reference: string, scope?: ScopeObject): Scalar
   read(config: ConfigSystem, reference: string | ParameterDefinition, scope?: ScopeObject): Scalar {
     const definition = this.resolve(reference)
-    const value = config.get(definition.address, scope)
-    if (
-      !isParameterScalar(value) ||
-      !acceptsParameterValue(parameterValidators.get(definition)!.effectiveSchema, value)
-    )
+    let value = config.get(definition.address, scope)
+    const { effectiveSchema, bounds } = parameterValidators.get(definition)!
+    if (bounds && typeof value === 'number' && Number.isFinite(value)) {
+      if (bounds.integer) value = Math.trunc(value)
+      if (bounds.minimum !== undefined) value = Math.max(bounds.minimum, value)
+      if (bounds.maximum !== undefined) value = Math.min(bounds.maximum, value)
+    }
+    if (!isParameterScalar(value) || !acceptsParameterValue(effectiveSchema, value))
       throw new Error(`Invalid effective parameter: ${definition.address}`)
     return value
   }

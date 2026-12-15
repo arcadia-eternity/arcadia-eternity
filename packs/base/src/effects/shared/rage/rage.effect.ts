@@ -19,12 +19,13 @@ const value = defineParameter({
   schema: numberParameterSchema(20),
   effectiveSchema: numberParameterSchema(),
   value: 20,
-  operations: [ConfigModifierType.delta, ConfigModifierType.override],
+  operations: [ConfigModifierType.delta, ConfigModifierType.percent, ConfigModifierType.override],
   aliases: [`${id}.add_rage_value`],
 })
 const parameters = new ParameterCatalog([value])
 const amount = numberParam({
   default: value.value,
+  operations: value.operations,
   legacyAddress: value.address,
   legacyAliases: value.aliases,
 })

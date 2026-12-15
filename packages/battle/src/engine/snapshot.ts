@@ -352,7 +352,8 @@ const ledger = {
   },
   ConfigModifier: {
     ctor: ConfigModifier,
-    fields: 'durationType id type priority source phaseTypeSpec value eventFilter skillFilter followsMarkOwner',
+    fields:
+      'durationType id type priority source phaseTypeSpec value eventFilter skillFilter parameterFilter followsMarkOwner',
     runtime: '',
   },
 } satisfies Record<string, { ctor: { prototype: object }; fields: string; runtime: string }>
@@ -1163,6 +1164,7 @@ function validateSnapshot(input: unknown, catalog: SnapshotCatalog): BattleSnaps
       if (node.kind === 'ConfigModifier') {
         optional.add('eventFilter')
         optional.add('skillFilter')
+        optional.add('parameterFilter')
         optional.add('followsMarkOwner')
       }
       if (node.kind === 'BaseMark' || node.kind === 'BaseStatLevelMark') optional.add('scope')

@@ -48,7 +48,7 @@ import { MarkSchema } from '../../src/engine/content/schema/mark'
 import { MarkInstanceImpl } from '../../src/engine/mark'
 import { deferSkillDamage } from '../../src/engine/phase/skill'
 import { advanceDeferredTurn } from './deferred-scenario'
-import { makeScenario } from './scenario'
+import { installEffectParameters, makeScenario } from './scenario'
 import { catalogFor } from './snapshot-host'
 
 const battles: Battle[] = []
@@ -1106,6 +1106,7 @@ function deferredClockFixture(clock: typeof petSource | typeof playerSource, rej
     )
     .build()
   const f = makeScenario(201, undefined, false, undefined, undefined, undefined, strike)
+  if (!reject) installEffectParameters(f.battle.configSystem, { cast: strike.effects[0]! })
   battles.push(f.battle)
   return { ...f, holder }
 }

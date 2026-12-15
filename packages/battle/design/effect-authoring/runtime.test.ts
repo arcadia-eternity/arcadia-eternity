@@ -921,6 +921,7 @@ it('uses engine-owned consumption before action reads and still executes after t
   )
   tags.push('external')
   expect(effect.tags).toEqual(['authored'])
+  effectParameters(effect).install(f.battle.configSystem)
   const source = f.add('consume-source', [effect], 3)
   const first = new DamageContext(f.use, f.owner, f.b.activePet, 100)
   f.battle.applyEffects(first, EffectTrigger.OnBeforeCalculateDamage, source)

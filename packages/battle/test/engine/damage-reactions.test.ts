@@ -19,7 +19,7 @@ import {
 } from '@arcadia-eternity/battle/engine'
 import { officialDamageBenefitEffects } from '../../../../packs/base/src/effects/shared/damage/damage-benefits.effect'
 import { VitalSequencesGeneratedEffects } from '../../../../packs/base/src/effects/shared/health/vital-sequences.effect'
-import { engineEffect, makeScenario } from './scenario'
+import { engineEffect, installEffectParameters, makeScenario } from './scenario'
 
 const battles: Battle[] = []
 beforeAll(() => setGlobalLogger({ debug() {}, info() {}, warn() {}, error() {} }))
@@ -222,9 +222,11 @@ it('a mark cannot spend its modifier payment again to prevent the same damage', 
 it('retains the reflecting pet after its final mark stack pays the reaction cost', () => {
   const { battle, a, b, use, skill, committed, debuff } = setup()
   const defender = b.activePet
+  const reflect = VitalSequencesGeneratedEffects.build().effect_mark_reflect_damage
+  installEffectParameters(battle.configSystem, { reflect })
   const reflector = new BaseMark(
     'fixture/consumed-mirror' as baseMarkId,
-    [engineEffect(VitalSequencesGeneratedEffects.build().effect_mark_reflect_damage)],
+    [engineEffect(reflect)],
     debuff.config,
   ).createInstance({ stack: 1 })
   reflector.setOwner(defender, battle.emitter)

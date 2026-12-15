@@ -5,7 +5,10 @@ import {
   removeMark,
   BaseMark,
   BattleMessageType,
+  ConfigDurationType,
+  ConfigModifier,
   ConfigModifierType,
+  ConfigSystem,
   EffectContext,
   EffectTrigger,
   SkillInstance,
@@ -201,6 +204,93 @@ it('keeps transfer sources, conditional reads and probability bindings distinct'
   )
 })
 
+it('registers separate units and settles numeric limits after all modifiers', () => {
+  const { battle, a } = makeScenario()
+  battles.push(battle)
+  const { compileEffect, actions, conditions, contexts, ops, targets, parametersOf, effectParameters, values } =
+    effectAuthoring
+  const effect = compileEffect({
+    id: 'fixture/adjustments',
+    triggers: [EffectTrigger.OnHit],
+    when: conditions.chance(80),
+    apply: actions.sequence(
+      contexts.damage.apply(ops.setDamageThreshold({ min: 25, max: 100 })),
+      contexts.heal.apply(ops.modifyHeal({ delta: -2, percent: 20 })),
+      contexts.rage.apply(ops.modifyRage({ delta: 3, percent: -10 })),
+      contexts.rage.apply(ops.setMinimumRageBalance(15)),
+      contexts.rage.apply(ops.limitRageGain(40)),
+      targets.ownerPet.apply(ops.setRage(50)),
+      targets.ownerPet.apply(ops.changeStatStage('atk', -3)),
+      targets.ownerMarks.apply(ops.addMarkDuration(-2)),
+      contexts.addMark.apply(ops.setMarkDuration(values.choose(conditions.selfUsesSkill, 2, -1))),
+    ),
+  })
+  const params = effectParameters(effect)
+  const config = battle.configSystem
+  params.install(config)
+  const skill = a.activePet.skills[0]!
+  skill.effects.push(effect)
+  const entries = parametersOf(skill).filter(entry => entry.effectId === effect.id)
+  expect(Object.fromEntries(entries.map(entry => [entry.roles?.[0], entry.defaultValue]))).toEqual({
+    triggerChance: 80,
+    damageMin: 25,
+    damageMax: 100,
+    healDelta: -2,
+    healPercent: 20,
+    rageDelta: 3,
+    ragePercent: -10,
+    rageFloor: 15,
+    rageGainLimit: 40,
+    rage: 50,
+    stageDelta: -3,
+    durationDelta: -2,
+    duration: 2,
+  })
+  function adjust(role: 'triggerChance' | 'stageDelta' | 'duration', operation: ConfigModifierType, value: number) {
+    const [entry] = parametersOf(skill, { role }).filter(candidate => candidate.effectId === effect.id)
+    params.modify(
+      config,
+      entry.address,
+      new ConfigModifier(ConfigDurationType.binding, role + operation, value, operation, 0),
+      skill,
+    )
+    return params.read(config, entry.address, skill)
+  }
+  expect(adjust('triggerChance', ConfigModifierType.percent, 50)).toBe(100)
+  expect(adjust('triggerChance', ConfigModifierType.delta, -25)).toBe(95)
+  expect(adjust('triggerChance', ConfigModifierType.override, -2)).toBe(0)
+  expect(adjust('stageDelta', ConfigModifierType.percent, 50)).toBe(-4)
+  expect(adjust('duration', ConfigModifierType.delta, -3)).toBe(0)
+  expect(parametersOf(skill, { role: 'duration' }).filter(entry => entry.effectId === effect.id)).toHaveLength(1)
+})
+
+it('respects tagged parameter operation restrictions after restoring a snapshot', () => {
+  const { battle, a } = makeScenario()
+  battles.push(battle)
+  const { numberParam, compileEffect, effectParameters, parametersOf, targets, ops, actions } = effectAuthoring
+  const tags = ['fixture/recovery']
+  const flexible = numberParam({ default: 20, tags })
+  const fixed = numberParam({ default: 30, tags, operations: [ConfigModifierType.override] })
+  const effect = compileEffect({
+    id: 'fixture/tagged-recovery',
+    parameters: { flexible, fixed },
+    triggers: [EffectTrigger.OnBattleStart],
+    apply: actions.sequence(targets.ownerPet.apply(ops.heal(flexible)), targets.ownerPet.apply(ops.heal(fixed))),
+  })
+  const params = effectParameters(effect)
+  params.install(battle.configSystem)
+  const skill = a.activePet.skills[0]!
+  skill.effects.push(effect)
+  const config = ConfigSystem.createInstance()
+  try {
+    config.restoreSnapshotState(battle.configSystem.exportSnapshotState())
+    config.addTaggedConfigModifier(tags[0], ConfigModifierType.percent, 50)
+    expect(parametersOf(skill, tags[0]).map(entry => params.read(config, entry.address, skill))).toEqual([30, 30])
+  } finally {
+    config.cleanup()
+  }
+})
+
 it('validates skill parameter roles against their mark operations at authoring time', () => {
   const { addSkillParameterModifier } = effectAuthoring.ops
   expect(() => addSkillParameterModifier({ role: 'cost', markRelation: { operation: 'add' } }, 'delta', 1)).toThrow(
@@ -320,7 +410,7 @@ it('discovers declared parameters once per address and forgets expired temporary
       address: parameterAddress(effect.id, 'parameters', 'chance'),
       tags: ['skill_effect_probability'],
       roles: ['triggerChance'],
-      operations: [ConfigModifierType.delta, ConfigModifierType.override],
+      operations: [ConfigModifierType.delta, ConfigModifierType.percent, ConfigModifierType.override],
     },
   ])
   expect(skillParameters(skill.base, 'skill_effect_probability')).toEqual([])

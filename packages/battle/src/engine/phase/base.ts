@@ -287,6 +287,7 @@ export abstract class BattlePhaseBase<TContext extends Context = Context> {
     this.temporaryEffectTargets ??= new Set()
     this.temporaryEffectTargets.add(target)
     if ('category' in target) target.attributeSystem.bindSkill(target)
+    else this.battle.configSystem.publishScopes()
   }
 
   public releaseEffects(): void {
@@ -294,6 +295,7 @@ export abstract class BattlePhaseBase<TContext extends Context = Context> {
       for (const target of this.temporaryEffectTargets) {
         target.temporaryEffects = target.temporaryEffects.filter(entry => entry.phaseId !== this.id)
         if ('category' in target) target.attributeSystem.bindSkill(target)
+        else this.battle.configSystem.publishScopes()
       }
       this.temporaryEffectTargets = undefined
     }

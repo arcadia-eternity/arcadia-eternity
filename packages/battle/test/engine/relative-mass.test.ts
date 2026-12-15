@@ -101,7 +101,7 @@ function fixture() {
     return event.result?.modifiedDamage
   }
 
-  return { a, attacker, defender, turn, mass, charge, effects, skill, strike, mark, applyMark }
+  return { battle, a, attacker, defender, turn, mass, charge, effects, skill, strike, mark, applyMark }
 }
 
 it('selects damage by current relative weight and caps added mass at three stacks', () => {
@@ -132,7 +132,9 @@ it.each([
     f.applyMark(emblem)
     const skill = f.skill(Category.Special, tagged ? ['raise_damage_floor_on_element_advantage'] : [])
     if (tagged) {
-      skill.effects.push(engineEffect(DamageThresholdsGeneratedEffects.build().effect_skill_min_damage_100))
+      const floor = DamageThresholdsGeneratedEffects.build().effect_skill_min_damage_100
+      installEffectParameters(f.battle.configSystem, { floor })
+      skill.effects.push(engineEffect(floor))
     }
 
     expect(f.strike(DamageType.Special, effectiveness, skill)).toBe(expected)

@@ -14,7 +14,7 @@ import {
   type Battle,
   type baseMarkId,
 } from '@arcadia-eternity/battle/engine'
-import { engineEffect, makeScenario } from './scenario'
+import { engineEffect, installEffectParameters, makeScenario } from './scenario'
 
 const effects = WeightDamageEffects.build()
 const ids = Object.keys(effects) as (keyof typeof effects)[]
@@ -25,6 +25,7 @@ afterEach(async () => {
 })
 function setup(id: keyof typeof effects, stacks = 3) {
   const f = makeScenario()
+  installEffectParameters(f.battle.configSystem, effects)
   battles.push(f.battle)
   for (const pet of [...f.a.team, ...f.b.team]) {
     pet.marks.splice(0)

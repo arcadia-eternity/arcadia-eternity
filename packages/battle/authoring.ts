@@ -147,6 +147,7 @@ export {
   ops,
   hasAuthoredParameters,
   skillParameters,
+  parametersOf,
   skillMarkRelations,
   hasMarkRelation,
 } from './src/engine/content/authoring/runtime'

@@ -12,7 +12,7 @@ import {
 } from '@arcadia-eternity/battle/engine'
 import { conditions, contexts, ops, targets } from '@arcadia-eternity/battle/authoring'
 import { compileEffect } from '../../src/engine/content/authoring/runtime'
-import { makeScenario } from './scenario'
+import { installEffectParameters, makeScenario } from './scenario'
 
 it('holds a paid reaction through a blocked hit and spends it on the first hit with HP loss', async () => {
   const { battle, a, b, debuff } = makeScenario(82)
@@ -41,6 +41,7 @@ it('holds a paid reaction through a blocked hit and spends it on the first hit w
         ops.dealDamage(contexts.damageResult.select(result => Math.floor(result.hpLoss * 0.4)).first()),
       ),
     })
+    installEffectParameters(battle.configSystem, { react })
     const reaction = new BaseMark(
       'fixture/one-shot-reaction/mark' as baseMarkId,
       [react],

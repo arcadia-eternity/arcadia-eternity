@@ -6,13 +6,22 @@ import {
   ParameterCatalog,
   parameterDefault,
   parameterTypeIncludes,
+  setParameterBounds,
   type ParameterDefinition,
 } from '../parameters'
-import { scalarParameterValidator, type ParameterScalar } from '../scalar-parameter-schema'
-import type { AuthoredParameterOptions, EffectParameterRole, SkillEffectParameter } from './contracts'
+import { scalarNumberBounds, scalarParameterValidator, type ParameterScalar } from '../scalar-parameter-schema'
+import type { AuthoredParameterOptions, SkillParameterRole, SkillEffectParameter } from './contracts'
+import { roleBounds } from './parameter-roles'
 
 type Options = AuthoredParameterOptions<ParameterScalar> & { readonly legacyAddress?: string }
 export const compiledParameters = new WeakMap<object, AuthoringParameters>()
+export function activationCost(effect: { consumesStacks?: number | 'all' }, config: ConfigSystem, source: ScopeObject) {
+  const params = compiledParameters.get(effect)
+  if (!params?.activation) return effect.consumesStacks
+  const cost = params.read(params.activation, config, source)
+  if (typeof cost !== 'number') throw new Error('Invalid activation cost')
+  return cost
+}
 const declarations = new WeakMap<object, Options & { readonly default: ParameterScalar }>()
 const scalarSchemas = { number: z.number(), string: z.string(), boolean: z.boolean() }
 const invalidDefault = {
@@ -57,8 +66,9 @@ export class AuthoringParameters {
       readonly rejectLegacyAliases?: boolean
       readonly parameterValues?: Readonly<Record<string, string | number | boolean>>
     } = {},
-    roles: ReadonlyMap<object, ReadonlySet<EffectParameterRole>> = new Map(),
+    roles: ReadonlyMap<object, ReadonlySet<SkillParameterRole>> = new Map(),
     private readonly negated?: ReadonlySet<object>,
+    readonly activation?: object,
   ) {
     const descriptions: SkillEffectParameter[] = []
     for (const name of Object.keys(contracts.parameterSchemas ?? {}))
@@ -89,8 +99,12 @@ export class AuthoringParameters {
         effectiveSchema: publishedSchema ?? options.effectiveSchema ?? options.schema ?? schema,
         value: options.default,
         operations:
-          options.operations ??
-          (numeric ? [ConfigModifierType.delta, ConfigModifierType.override] : [ConfigModifierType.override]),
+          publishedSchema?.type === 'literal'
+            ? []
+            : (options.operations ??
+              (numeric
+                ? [ConfigModifierType.delta, ConfigModifierType.percent, ConfigModifierType.override]
+                : [ConfigModifierType.override])),
         aliases: [...(options.legacyAliases ?? [])],
         markId: options.markId,
         tags: [...(options.tags ?? [])],
@@ -99,6 +113,16 @@ export class AuthoringParameters {
       const bound = new Set(roles.get(parameter))
       if (options.role) bound.add(options.role)
       if (numeric && definition.tags.includes('skill_effect_probability')) bound.add('triggerChance')
+      if (numeric && definition.tags.includes('skill_effect_consume_stack')) bound.add('cost')
+      if (numeric && definition.tags.includes('skill_effect_stack')) bound.add('stack')
+      if (numeric && !publishedSchema) {
+        const effective = options.effectiveSchema ?? options.schema
+        const limits = roleBounds(bound, effective && scalarNumberBounds(effective))
+        if (limits) {
+          const permanent = bound.has('duration') && options.default === -1
+          setParameterBounds(definition, permanent ? { ...limits, minimum: -1 } : limits)
+        }
+      }
       descriptions.push(
         Object.freeze({
           effectId,
