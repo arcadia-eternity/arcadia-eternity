@@ -39,38 +39,51 @@ await system.submitAction(selection)
 下面的策略让对手首回合优先强化物攻，其他时候按进攻收益选招。
 
 ```ts
-import { attackScore, firstOf, highestScore, type BattlePolicy } from '@arcadia-eternity/battle/engine'
+import { battlePolicies, type BattlePolicy } from '@arcadia-eternity/battle/engine'
 import { createOfficialContent } from '@arcadia-eternity/data-pack-base/effects'
 
-const opening: BattlePolicy = ctx => {
-  if (ctx.window !== 'turn' || ctx.turn !== 1) return
-  return ctx.actions.find(action =>
-    ctx
-      .skill(action)
-      ?.operations.some(
-        row =>
-          row.operation === 'changeStatStage' && row.target === 'self' && row.stat === 'atk' && row.direction === 'up',
-      ),
-  )
+const rival: BattlePolicy = {
+  decide(ctx) {
+    if (ctx.window === 'turn' && ctx.turn === 1) {
+      const boost = ctx.actions.find(action =>
+        ctx
+          .skill(action)
+          ?.operations.some(
+            row =>
+              row.operation === 'changeStatStage' &&
+              row.target === 'self' &&
+              row.stat === 'atk' &&
+              row.direction === 'up',
+          ),
+      )
+      if (boost) return boost
+    }
+    return battlePolicies.offensive.decide(ctx)
+  },
 }
 
-const rival = firstOf(opening, highestScore(attackScore))
 const content = createOfficialContent(data, revision, { policies: { rival } })
 const [player, opponent] = content.parsePlayers([teamA, teamB], {
   controllers: { [teamB.id]: 'rival' },
 })
 ```
 
-`firstOf` 依次调用策略，返回 `undefined` 表示让下一项决定。所有策略都放弃时采用默认策略。返回候选以外的行动会报错。`highestScore` 将各个评分函数的结果相加，最高分并列时用战斗随机源选一个。`attackScore` 按威力、段数、命中、属性克制与同属性加成估算进攻收益，实际伤害仍由战斗阶段结算。
+普通对象或类实例都可以实现 `BattlePolicy`。`decide(ctx)` 必须同步返回一个候选动作，漏选或返回非法动作都会报错。策略可以直接调用其他策略的 `decide(ctx)`，自行决定什么时候转交。
+
+内置进攻策略使用 `highestScore(attackScore)`。`highestScore` 将各个评分函数的结果相加，最高分并列时用当前席位的 `ctx.randomInt` 选一个。`attackScore` 按威力、段数、命中、属性克制与同属性加成估算进攻收益，实际伤害仍由战斗阶段结算。
+
+策略随机源沿用 CLI 的种子约定，A、B 两个席位分别使用 `${seed}/ai/0` 和 `${seed}/ai/1`。策略多抽几次不会改变另一方的随机序列，双方提交相同行动时命中、暴击和伤害浮动也保持一致。宿主注入不提供种子的自定义战斗随机源时，策略使用 `rngSeed`，省略时按 `0` 派生。
+
+每次 `chooseAction` 中的抽样都会推进该席位的序列。更换策略或暂时交回手动控制会保留进度。快照从首次抽样起保存两条序列的状态。旧快照保留原有战斗随机源和已选行动，后续策略从各自序列的起点开始，结果可能与旧版不同。
 
 - `ctx.window` 区分 `turn`、`forced-switch`、`faint-switch`、`switch-skill`。`ctx.turn` 从 1 开始，换宠窗口对应即将执行的回合。
 - `ctx.actions` 排除投降。联合换宠选招按预计上场怒气筛选，入场效果仍可能改变实际可用怒气。`ctx.skill(action)` 提供当前技能数值、操作和印记关联，换宠或待机时可能为空。
 - `ctx.self`、`ctx.opponent` 和 `ctx.marks` 是冻结的玩家视角数据。宿主开启 `showHidden` 也不会向策略展示对手未公开的技能或待提交指令。启用战斗历史后，`ctx.readHistory` 返回公开事件。历史查询和 `ctx.randomInt` 仅在本次同步决策中可用。
 - 原生宿主可直接设置 `player.controller = rival`，或赋值 `undefined` 交回手动控制。变更从下一个输入窗口生效，保留已提交的选择。若只委托当前一次行动，可在等待输入时调用 `battle.setSelection(chooseAction(player, rival))`。
 
-`aiPlayerIds` 继续指定默认策略，`controllers` 按玩家 ID 指定的策略优先。内置 ID 为 `default`、`random`、`offensive`。Worker 通过 `SandboxBattleInput.controllers` 接收内置 ID。自定义函数由可信原生宿主注册，不能随队伍数据或 Worker 消息传入。
+`aiPlayerIds` 继续指定默认策略，`controllers` 按玩家 ID 指定的策略优先。内置 ID 为 `default`、`random`、`offensive`。Worker 通过 `SandboxBattleInput.controllers` 接收内置 ID。自定义策略对象由可信原生宿主注册，不能随队伍数据或 Worker 消息传入。
 
-快照保存策略 ID 和已提交的动作，恢复时从同一修订的目录解析策略。直接使用 `SnapshotCatalog` 时通过 `registerPolicy(id, policy)` 登记自定义函数。策略随内容修订发布，跨回合进度应取自战况、印记或已记录的事件，闭包中的可变状态不会保存。旧版 `AIPlayer` 快照恢复为使用默认策略的 `Player`。
+快照保存策略 ID 和已提交的动作，恢复时从同一修订的目录解析策略。直接使用 `SnapshotCatalog` 时通过 `registerPolicy(id, policy)` 登记策略对象。同一目录的多场战斗可以共用这个对象，快照不会保存对象字段或闭包中的可变状态。跨回合进度应取自战况、印记或已记录的事件。旧版 `AIPlayer` 快照恢复为使用默认策略的 `Player`。
 
 ## 队伍预选
 

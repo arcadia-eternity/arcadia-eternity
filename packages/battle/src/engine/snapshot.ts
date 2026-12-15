@@ -30,6 +30,7 @@ import { TransformationSystem } from './transformation'
 import { createChildLogger } from './logger'
 import { ExecutionBudget } from './execution/budget'
 import { GameRng } from './rng'
+import { decisionRngState, initializeDecisionRng } from './decision-rng'
 import { requireBattleInteger, validateMarkConfigCounts } from './numericDomain'
 import { validateMultihit } from './multihit'
 import {
@@ -85,7 +86,7 @@ export class SnapshotCatalog {
   private policies = new Map<string, BattlePolicy>(Object.entries(battlePolicies))
   registerPolicy(id: string, policy: BattlePolicy): this {
     this.assertWritable()
-    if (!id.trim() || id.length > 256 || typeof policy !== 'function') throw new Error('Invalid battle policy')
+    if (!id.trim() || id.length > 256 || typeof policy?.decide !== 'function') throw new Error('Invalid battle policy')
     if (this.policies.has(id) || [...this.policies.values()].includes(policy))
       throw new Error(`Duplicate battle policy: ${id}`)
     this.policies.set(id, policy)
@@ -570,6 +571,8 @@ export function snapshotBattle(
           const opening = pendingOpening(value)
           if (opening) fields.opening = JSON.stringify(opening)
           fields.rngState = rng.getState()
+          const decisions = decisionRngState(value)
+          if (decisions) fields.decisionRngState = decisions
           fields.timerConfig = value.getTimerConfig()
           if (value.timerManager.isEnabled()) fields.timerRuntime = value.timerManager.exportRuntimeState()
           fields.transformations = value.transformationSystem.exportSnapshotState()
@@ -781,6 +784,7 @@ export function restoreBattle(input: unknown, catalog: SnapshotCatalog): Battle 
       historyState?: unknown
       opening?: unknown
       rngState: ReturnType<GameRng['getState']>
+      decisionRngState?: ReturnType<typeof decisionRngState>
       timerConfig: ReturnType<Battle['getTimerConfig']>
       timerRuntime?: unknown
       transformations: ReturnType<TransformationSystem['exportSnapshotState']>
@@ -816,6 +820,7 @@ export function restoreBattle(input: unknown, catalog: SnapshotCatalog): Battle 
       waitingResolvers: {},
       messageCallbacks: [],
     })
+    if (data.decisionRngState !== undefined) initializeDecisionRng(battle, data.rngState.seed, data.decisionRngState)
     if (data.timerConfig.enabled) battle.timerManager.restoreRuntimeState(data.timerRuntime)
     for (const player of [battle.playerA, battle.playerB]) {
       if (player.marks === undefined) player.marks = []
@@ -1046,6 +1051,7 @@ export function restoreBattle(input: unknown, catalog: SnapshotCatalog): Battle 
     Reflect.deleteProperty(battle, 'historyState')
     Reflect.deleteProperty(battle, 'executionBudgetState')
     Reflect.deleteProperty(battle, 'rngState')
+    Reflect.deleteProperty(battle, 'decisionRngState')
     Reflect.deleteProperty(battle, 'timerConfig')
     Reflect.deleteProperty(battle, 'timerRuntime')
     Reflect.deleteProperty(battle, 'transformations')
@@ -1178,6 +1184,7 @@ function validateSnapshot(input: unknown, catalog: SnapshotCatalog): BattleSnaps
         ...(node.kind === 'Battle'
           ? [
               'rngState',
+              'decisionRngState',
               'timerConfig',
               'timerRuntime',
               'transformations',

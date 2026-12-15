@@ -26,7 +26,7 @@ it('uses deterministic sfc32-v1 streams including seed zero', () => {
     )
   }
 })
-it('injects one RNG for draws, shuffle and actual AI decision selection', () => {
+it('uses the injected RNG for battle draws and shuffle but isolates controller draws', () => {
   const calls: [number, number][] = []
   const endpointRng = new GameRng(0)
   const rng: BattleRng = {
@@ -47,11 +47,18 @@ it('injects one RNG for draws, shuffle and actual AI decision selection', () => 
   battle.currentPhase = BattlePhase.SelectionPhase
   expect(a.controller).toBe(defaultPolicy)
   expect(chooseAction(a).type).toBe('use-skill')
+  const reference = new GameRng('201/ai/0')
+  reference.nextInt(0, 0)
+  chooseAction(a, {
+    decide(context) {
+      expect(context.randomInt(0, 65535)).toBe(reference.nextInt(0, 65535))
+      return context.actions[0]
+    },
+  })
   expect(calls).toEqual([
     [2, 4],
     [0, 2],
     [0, 1],
-    [0, 0],
   ])
 })
 it('records accepted Battle.setSelection input with defensive copies', () => {
