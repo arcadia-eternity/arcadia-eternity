@@ -17,7 +17,7 @@ import {
 import { nanoid } from 'nanoid'
 
 import type { Battle } from './battle'
-import { Effect, type EffectContainer, type TemporaryEffect } from './effect'
+import { Effect, effectiveEffects, type EffectContainer, type TemporaryEffect } from './effect'
 import { type Instance, type OwnedEntity, type Prototype } from './entity'
 import { Pet } from './pet'
 import type { Emitter } from 'mitt'
@@ -110,9 +110,7 @@ export class MarkInstanceImpl implements MarkInstance {
   temporaryEffects: TemporaryEffect[] = []
 
   getEffects(trigger: EffectTrigger): Effect<EffectTrigger>[] {
-    return [...this.effects, ...this.temporaryEffects.map(entry => entry.effect)].filter(effect =>
-      effect.triggers.includes(trigger),
-    )
+    return effectiveEffects(this).filter(effect => effect.triggers.includes(trigger))
   }
 
   public deferredDamage?: DeferredDamage

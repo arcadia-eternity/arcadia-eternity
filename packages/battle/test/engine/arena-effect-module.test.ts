@@ -126,8 +126,11 @@ it('lets sandbox effects inspect the selected skill’s parameter declarations',
     return [sdk.defineCodeEffect({id:id('inspect'),sourceKind:'skill',build:({effectId})=>{
       const stack=sdk.numberParam({default:3,tags:['skill_effect_stack'],markId:id('orb')});
       return sdk.defineEffect({id:effectId,triggers:[sdk.EffectTrigger.TurnEnd],parameters:{stack},
+        operations:[{operation:'heal',target:'self'}],
         markRelations:[{operation:'add',target:'self',markId:id('orb'),parameters:{stack}}],apply(frame){
         const skill=frame.read(sdk.targets.selfSkills.first());
+        const [action]=sdk.operationsOf(skill,'heal');
+        if(action.effectId!==effectId||!sdk.hasOperation({operation:'heal',target:'self'})(skill))throw Error('wrong operation');
         const filter={operation:'add',target:'self',markId:id('orb')};
         const [relation]=sdk.skillMarkRelations(skill,filter);
         if(!sdk.hasMarkRelation(filter)(skill)||relation.parameters.stack[0].name!=='stack')throw Error('wrong relation');

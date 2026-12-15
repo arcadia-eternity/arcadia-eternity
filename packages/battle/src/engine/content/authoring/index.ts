@@ -20,6 +20,8 @@ export {
   effectParameters,
   skillParameters,
   parametersOf,
+  operationsOf,
+  hasOperation,
   skillMarkRelations,
   hasMarkRelation,
 } from './runtime'

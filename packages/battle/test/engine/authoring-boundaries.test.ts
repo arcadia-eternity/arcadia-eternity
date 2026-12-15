@@ -40,6 +40,63 @@ it('compiles an immutable effect group using its keys as effect IDs', () => {
   expect(Object.isFrozen(group)).toBe(true)
   expect(Object.isFrozen(group.start)).toBe(true)
 })
+it('indexes both branches and paid actions without running queries or changing nested targets', () => {
+  const { actions, contexts, hasOperation, operationsOf } = effectAuthoring
+  const shared = ops.heal(10)
+  const effect = compileEffect({
+    id: 'operations',
+    triggers: [EffectTrigger.TurnStart],
+    operations: [{ operation: 'heal', target: 'self' }],
+    apply: actions.sequence(
+      targets.ownerPet.apply(shared),
+      actions.choose(
+        () => {
+          throw new Error('condition must not run')
+        },
+        targets.opponentMarks.byMarkId('orb').apply(ops.consumeStacks(1, targets.ownerPet.apply(ops.addRage(5)))),
+        targets.opponentActive.apply(shared),
+      ),
+      contexts.skillUse.apply(ops.setSureHit()),
+    ),
+  })
+  expect(operationsOf(effect)).toEqual([
+    { effectId: 'operations', operation: 'heal', target: 'self' },
+    { effectId: 'operations', operation: 'consumeStacks', target: 'opponent' },
+    { effectId: 'operations', operation: 'addRage', target: 'self' },
+    { effectId: 'operations', operation: 'heal', target: 'opponent' },
+    { effectId: 'operations', operation: 'setSureHit' },
+  ])
+  expect(hasOperation('setSureHit')(effect)).toBe(true)
+  expect(hasOperation({ operation: 'setSureHit', target: 'self' })(effect)).toBe(false)
+  expect(operationsOf(effect, 'heal')).toHaveLength(2)
+  expect(operationsOf(effect, { operation: 'consumeStacks', target: 'self' })).toEqual([])
+})
+
+it('snapshots custom operation declarations and rejects unknown operations and targets', () => {
+  const { operationsOf, hasOperation } = effectAuthoring
+  const declaration: { operation: 'heal'; target: 'self' | 'opponent' } = { operation: 'heal', target: 'self' }
+  const definition = defineEffect({
+    id: 'custom',
+    triggers: [EffectTrigger.TurnStart],
+    operations: [declaration, 'addRage'],
+    apply() {
+      throw new Error('action must not run')
+    },
+  })
+  const predicate = hasOperation(declaration)
+  declaration.target = 'opponent'
+  const effect = compileEffect(definition)
+  expect(predicate(effect)).toBe(true)
+  expect(operationsOf(effect)).toEqual([
+    { effectId: 'custom', operation: 'heal', target: 'self' },
+    { effectId: 'custom', operation: 'addRage' },
+  ])
+  expect(Object.isFrozen(operationsOf(effect)[0])).toBe(true)
+  expect(() => compileEffect({ ...definition, operations: ['unknown' as never] })).toThrow(/operation/)
+  expect(() => hasOperation({ operation: 'heal', target: 'unknown' as never })).toThrow(/target/)
+  expect(() => ops.addSkillModifier({ hasOperation: 'unknown' as never }, 'power', 'delta', 5)).toThrow(/operation/)
+})
+
 it('snapshots declaration defaults and parameter tables before compilation', () => {
   const f = fixture()
   const numberOptions = { default: 10 },

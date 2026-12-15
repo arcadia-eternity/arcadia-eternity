@@ -59,7 +59,7 @@ import { BaseMark, BaseStatLevelMark, MarkInstanceImpl, type MarkInstance } from
 import { requireBattleInteger } from '../../numericDomain'
 import { defineNativeEffect } from '../../content/native-effect'
 import type { SnapshotCatalog } from '../../snapshot'
-import { Effect } from '../../effect'
+import { Effect, effectiveEffects } from '../../effect'
 import type { Battle } from '../../battle'
 import type { ValueDefinition } from '../../values/plan'
 import { Evaluation, ValuePlan, defineValue, values as planValues } from '../../values/plan'
@@ -88,6 +88,17 @@ import {
   snapshotMarkRelations,
   type MarkSelection,
 } from './mark-relations'
+import {
+  applyOperation,
+  combineOperations,
+  compileOperations,
+  effectHasOperation,
+  effectOperations,
+  matchesOperation,
+  normalizeOperation,
+  registerOperator,
+  snapshotOperations,
+} from './operations'
 import { isOwnerContribution, registerOwnerContribution } from '../owner-contributions'
 import { damageFraction } from './damage-fraction'
 import { damagePoints } from './damage-points'
@@ -101,6 +112,7 @@ import type {
   SkillInstance as SkillView,
   BaseMark as BaseMarkView,
   MarkInstance as MarkView,
+  Effect as EffectView,
 } from './domain'
 
 type HostArgument<T> = T extends C.Value<infer V, infer P> ? C.Value<EngineValue<V>, P> : EngineValue<T>
@@ -216,11 +228,34 @@ export function effectParameters(effect: object) {
   if (!parameters) throw new Error('Expected an authored effect')
   return parameters.catalog
 }
+type OperationSource = BaseSkillView | SkillView | BaseMarkView | MarkView | EffectView<EffectTrigger>
+
+function operationSources(source: OperationSource) {
+  if (source instanceof Effect) return [source]
+  if (
+    source instanceof BaseSkill ||
+    source instanceof SkillInstance ||
+    source instanceof BaseMark ||
+    source instanceof MarkInstanceImpl
+  )
+    return effectiveEffects(source)
+  throw new Error('Expected an effect, skill or mark')
+}
+
+export function operationsOf(source: OperationSource, filter?: C.OperationFilter): readonly C.EffectOperation[] {
+  const query = filter === undefined ? undefined : normalizeOperation(filter)
+  const rows = new Set(operationSources(source).flatMap(effectOperations))
+  return [...rows].filter(row => !query || matchesOperation(row, query))
+}
+
+export function hasOperation(filter: C.OperationFilter) {
+  const query = normalizeOperation(filter)
+  return (source: OperationSource) => operationSources(source).some(effect => effectHasOperation(effect, query))
+}
+
 function skillEffects(skill: BaseSkillView | SkillView) {
   if (!(skill instanceof BaseSkill || skill instanceof SkillInstance)) throw new Error('Expected a skill')
-  return skill instanceof SkillInstance
-    ? [...skill.effects, ...skill.temporaryEffects.map(entry => entry.effect)]
-    : skill.effects
+  return effectiveEffects(skill)
 }
 
 export function skillMarkRelations(
@@ -453,34 +488,40 @@ function selector<T>(query: (ctx: Frame) => readonly T[], selection: MarkSelecti
         })
       }
       actionBindings.set(action, actionBindings.get(operator) ?? [])
+      applyOperation(action, operator, selection.target)
       applyRelations(action, operator, selection)
       return action
     },
     property: function (key) {
-      return selector(ctx =>
-        query(ctx).map(target => {
-          const ref = {} as C.WritableRef<number>
-          if (target instanceof Pet && key === 'currentHp') {
-            writes.set(ref, {
-              target,
-              key,
-              get: () => target.currentHp,
-              set: value => setEffectHp(engine(ctx), target, value),
-            })
-          } else if (target instanceof UseSkillContext && (key === 'rage' || key === 'evasion' || key === 'priority')) {
-            const property: 'rage' | 'evasion' | 'priority' = key
-            const event: UseSkillContext = target
-            writes.set(ref, {
-              target,
-              key,
-              get: () => event[property],
-              set: value => {
-                event[property] = value
-              },
-            })
-          } else throw new Error('Unsupported numeric write reference')
-          return ref
-        }),
+      return selector(
+        ctx =>
+          query(ctx).map(target => {
+            const ref = {} as C.WritableRef<number>
+            if (target instanceof Pet && key === 'currentHp') {
+              writes.set(ref, {
+                target,
+                key,
+                get: () => target.currentHp,
+                set: value => setEffectHp(engine(ctx), target, value),
+              })
+            } else if (
+              target instanceof UseSkillContext &&
+              (key === 'rage' || key === 'evasion' || key === 'priority')
+            ) {
+              const property: 'rage' | 'evasion' | 'priority' = key
+              const event: UseSkillContext = target
+              writes.set(ref, {
+                target,
+                key,
+                get: () => event[property],
+                set: value => {
+                  event[property] = value
+                },
+              })
+            } else throw new Error('Unsupported numeric write reference')
+            return ref
+          }),
+        selection,
       )
     },
   }
@@ -828,6 +869,7 @@ export const actions: typeof C.actions = {
       ...(whenFalse ? (actionBindings.get(whenFalse) ?? []) : []),
     ])
     branchRelations(action, condition, whenTrue, whenFalse)
+    combineOperations(action, [whenTrue, whenFalse])
     return action
   },
   sequence: (...actions) => {
@@ -838,6 +880,7 @@ export const actions: typeof C.actions = {
       action,
       actions.flatMap(item => actionBindings.get(item) ?? []),
     )
+    combineOperations(action, actions)
     return combineRelations(action, ...actions)
   },
 }
@@ -912,6 +955,7 @@ export const defineEffect: typeof C.defineEffect = definition =>
     triggers: Object.freeze([...definition.triggers]),
     tags: definition.tags ? Object.freeze([...definition.tags]) : undefined,
     parameters: definition.parameters ? Object.freeze({ ...definition.parameters }) : undefined,
+    operations: snapshotOperations(definition.operations),
     markRelations: snapshotMarkRelations(definition.markRelations),
     bindings: definition.bindings ? Object.freeze({ ...definition.bindings }) : undefined,
   })
@@ -1935,6 +1979,7 @@ export const ops: typeof C.ops = Object.fromEntries(
       const bindings = actionBindings.get(operator)
       if (bindings) actionBindings.set(guarded, bindings)
       const describe = operatorDescriptions[name as keyof OperatorFactories]
+      registerOperator(guarded, name as keyof OperatorFactories, args)
       if (describe !== 'none') describe(guarded, ...args)
       register(guarded)
       return guarded
@@ -2076,6 +2121,7 @@ export function compileEffect<
   effectBindings.set(effect, [...bindings.values()])
   if (definition.rebindOnOwnerTransfer) registerOwnerContribution(effect)
   compiledParameters.set(effect, parameterSet)
+  compileOperations(effect, definition)
   compileMarkRelations(effect, { ...definition, parameters: resolved.parameters }, parameterSet.descriptions)
   return effect
 }

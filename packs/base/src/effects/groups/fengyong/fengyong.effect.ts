@@ -114,6 +114,10 @@ export class FengyongEffects {
         apply: spendFengwenFor(targets.ownerPet.apply(ops.changeStatStage('spe', 1))),
       },
       effect_skill_heal_self_60_per_opponent_fengwen_and_consume_all: {
+        operations: [
+          { operation: 'consumeStacks', target: 'opponent' },
+          { operation: 'heal', target: 'self' },
+        ],
         parameters: { healPerStack },
         markRelations: [{ operation: 'consume', target: 'opponent', markId: FENGWEN }],
         ...onSkillHit(ctx => {

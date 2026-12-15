@@ -11,7 +11,7 @@ import {
   type SkillMessage,
 } from '@arcadia-eternity/const'
 import { nanoid } from 'nanoid'
-import { Effect, type EffectContainer, type TemporaryEffect } from './effect'
+import { Effect, effectiveEffects, type EffectContainer, type TemporaryEffect } from './effect'
 import { type Instance, type OwnedEntity, type Prototype } from './entity'
 import { Pet } from './pet'
 import { AttributeSystem, type SkillAttributes } from './attributeSystem'
@@ -251,9 +251,7 @@ class SkillInstance implements EffectContainer, OwnedEntity<Pet | null>, Instanc
   }
 
   getEffects(trigger: EffectTrigger): Effect<EffectTrigger>[] {
-    return [...this.effects, ...this.temporaryEffects.map(entry => entry.effect)].filter(e =>
-      e.triggers.includes(trigger),
-    )
+    return effectiveEffects(this).filter(effect => effect.triggers.includes(trigger))
   }
 
   toMessage(viewerId?: string, showHidden = false): SkillMessage {
