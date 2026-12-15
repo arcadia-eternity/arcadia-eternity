@@ -125,15 +125,46 @@ const improveChance = move.apply(ops.addTaggedParameterModifier('skill_effect_pr
 
 基础包的 `modifySkills` 在 `OnBattleStart` 按技能 ID、ID 列表或谓词选中持有者的技能实例。固定的怒耗、威力、命中和先制加成在选招前生效，技能消息也会显示修改后的值。原位换招会保留实例上的修饰。依赖本次攻击目标、场地或连击结果的加成留在出招阶段判断。
 
-印记加成要区分施加方和接收方。`onMarkApplied` 匹配持有者施加的印记，包括施加给对手或场地的印记。`onMarkReceived` 匹配持有者收到的印记，来源不限。两者都在 `OnBeforeAddMark` 修改本次申请，保留效果优先级。针灸纹章因此也能延长使命之火提供的免疫异常。
+常驻印记加成也在 `OnBattleStart` 安装。`modifyAppliedMark` 修饰持有者施加的印记，包括施加给对手或场地的印记。`modifyReceivedMark` 修饰持有者收到的印记，来源不限。针灸纹章因此也能延长使命之火提供的免疫异常。
 
 ```ts
 const discount = modifySkills('skill_touxiequwuzong', ops.addSkillAttributeModifier('rage', 'delta', -5))
-const stillAir = onMarkApplied('mark_global_wufeng', extendDuration(5))
-const immunity = onMarkReceived('mark_mianyiyichang', extendDuration(1))
+const stillAir = modifyAppliedMark('mark_global_wufeng', 'duration', 'delta', 5)
+const immunity = modifyReceivedMark('mark_mianyiyichang', 'duration', 'delta', 1)
 ```
 
 这些函数位于基础包 `src/effects/shared/skills/skill-modifiers.ts` 和 `src/effects/shared/marks/mark-application.ts`。
+
+### 修饰一次事件的数值
+
+技能参数决定技能提出的数值。技能省略烧伤回合数时，申请沿用烧伤的默认时长。`ops.addEventModifier` 可以直接修饰这次申请，无需给每个施加烧伤的技能补一个参数。常驻纹章可在 `OnBattleStart` 安装规则，战斗中获得的印记可在 `OnMarkCreated` 安装。规则在来源印记被压制时暂停，移除时清理，已经生效的印记保留原有时长。
+
+```ts
+const burn = { event: 'addMark', field: 'duration', markId: 'mark_shaoshang' } as const
+const upgrade = targets.selfSkills
+  .where(hasMarkRelation({ operation: 'add', markId: burn.markId }))
+  .apply(ops.addEventModifier({ ...burn, source: 'self' }, 'delta', 2))
+const party = targets.selfPlayer.apply(ops.addEventModifier({ ...burn, source: 'self' }, 'delta', 1))
+const resistance = targets.ownerPet.apply(ops.addEventModifier({ ...burn, target: 'self' }, 'delta', -1))
+```
+
+选择器决定把规则挂在哪个实例上。`source: 'self'` 匹配该实例发出的事件，`target: 'self'` 匹配它收到的事件。至少指定一项，同时写两项时必须同时满足，规则只计算一次。技能实例只能作为来源。精灵的规则覆盖其技能，阵营的规则覆盖全队。上例的 `upgrade` 和 `party` 装在施加方，`resistance` 装在接收方。
+
+- `addMark` 支持 `duration`、`stack` 和 `maxStacks`。可按 `markId`（单个 ID、数组或集合）和印记 `tag` 筛选，同时指定时取交集。能力等级和已有印记的转移不参与。`stack` 是申请层数，最终层数还取决于叠加策略和上限。
+- `heal` 和 `damage` 使用 `field: 'amount'`。伤害只在 `policy.skillModifiers` 开启时应用，默认的固定效果伤害跳过这一步。
+- `override` 先确定基数，第四个参数 `priority` 较大的覆盖生效。同优先级按收集顺序取最后一个，先收集来源规则，再收集仅限接收方的规则。随后计算 `percent`，再加 `delta`，最后向下取整，最低为 0。百分比默认相加，伤害沿用战斗的正加成连乘选项。永久时长 `-1` 不参与加减和百分比计算。
+
+引擎侧可用 `previewEventModifiers` 查询数值和修饰来源。只传已知的参与方，缺失一方时跳过依赖该方的规则。以下从烧伤默认的 3 回合开始，假设点燃已获得上述两项加成，对手有烧伤抗性。
+
+```ts
+const query = { event: 'addMark', field: 'duration', mark: burnMark, source: skill } as const
+const outgoing = previewEventModifiers(battle, query)
+const incoming = previewEventModifiers(battle, { ...query, target: opponent.activePet })
+```
+
+`outgoing.value` 为 6，`incoming.value` 为 5。`base` 是申请值，`modifiers` 列出每项的 `sourceId`、`type`、`value` 和 `priority`。技能显式指定时长时传入 `base`。治疗传入申请量，伤害传入已计算随机系数的数值，并按实际策略传入 `skillModifiers`。预览不会执行触发器、支付代价或计算护盾和免疫。
+
+需要判断本次条件、消耗层数、取消或反射印记时，继续使用 `onMarkApplied`、`onMarkReceived` 或 `OnBeforeAddMark`。它们读到的 `duration` 和 `stack` 已包含事件修饰。`requestedDuration` 和 `requestedStack` 保留原始申请值。反射从原始值发起新申请，按反射者和实际接收者重新计算。
 
 ### 施加与消耗层数
 

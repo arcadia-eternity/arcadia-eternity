@@ -677,7 +677,7 @@ export class DamageContext extends Context {
     return this.result?.dealtDamage ?? this.proposal.remaining ?? calculateDamageMagnitude(this)
   }
 
-  private addModifiers(id: string, terms: NumericModifierTerm[]): void {
+  addModifiers(id: string, terms: NumericModifierTerm[]): void {
     if (this.result) throw new Error('Damage already resolved')
     if (this.proposal.remaining !== undefined) throw new Error('Damage modifiers have already been evaluated')
     const before = this.damageResult
@@ -857,6 +857,8 @@ export class AddMarkContext extends PendingMarkContext {
   readonly type = 'add-mark'
   public readonly battle: Battle
   public available: boolean = true
+  readonly requestedStack: number
+  readonly requestedDuration: number
   private pendingStack = 0
   private pendingDuration = 0
 
@@ -893,6 +895,8 @@ export class AddMarkContext extends PendingMarkContext {
     this.duration = duration ?? config?.duration ?? baseMark.config.duration
     this.stack =
       stack ?? config?.defaultStacks ?? baseMark.config.defaultStacks ?? config?.maxStacks ?? baseMark.config.maxStacks
+    this.requestedStack = this.stack
+    this.requestedDuration = this.duration
     this.validateCounts()
   }
 

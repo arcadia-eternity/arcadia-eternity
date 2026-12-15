@@ -33,6 +33,8 @@ import type { IntegerHitCounts, RolledHitCount } from '../../multihit'
 import type { ModifierOperandWrite } from '../../attributeSystem'
 import type { AttributeModifierPoints } from './attribute-modifier-points'
 import type { ConfigModifierType, ConfigTagFilter } from '../../config'
+import type { EventModifierSpec } from '../../eventModifiers'
+export type { EventModifierSpec } from '../../eventModifiers'
 import type { ScalarParameterSchema } from '../scalar-parameter-schema'
 import type { MarkOperation, MarkTarget, MarkRelationFilter } from '@arcadia-eternity/const'
 
@@ -436,6 +438,12 @@ export declare const ops: {
   readonly addTaggedParameterModifier: (
     filter: ConfigTagFilter,
     operation: 'delta' | 'override',
+    amount: NumericInput,
+    priority?: NumericInput,
+  ) => Operator<ParameterTarget>
+  readonly addEventModifier: (
+    spec: EventModifierSpec,
+    operation: AttributeModifierOperation,
     amount: NumericInput,
     priority?: NumericInput,
   ) => Operator<ParameterTarget>

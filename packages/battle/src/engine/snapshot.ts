@@ -352,7 +352,7 @@ const ledger = {
   },
   ConfigModifier: {
     ctor: ConfigModifier,
-    fields: 'durationType id type priority source phaseTypeSpec value',
+    fields: 'durationType id type priority source phaseTypeSpec value eventFilter',
     runtime: '',
   },
 } satisfies Record<string, { ctor: { prototype: object }; fields: string; runtime: string }>
@@ -1157,6 +1157,7 @@ function validateSnapshot(input: unknown, catalog: SnapshotCatalog): BattleSnaps
       if (Object.keys(node.fields).some(key => !allowed.has(key))) throw new Error('Unknown snapshot domain field')
       const optional = new Set(node.kind === 'Pet' ? ['currentAbility', 'currentEmblem'] : [])
       if (node.kind === 'Player' || node.kind === 'AIPlayer') optional.add('marks')
+      if (node.kind === 'ConfigModifier') optional.add('eventFilter')
       if (node.kind === 'BaseMark' || node.kind === 'BaseStatLevelMark') optional.add('scope')
       if (node.kind === 'Battle') {
         optional.add('individualValueMax')

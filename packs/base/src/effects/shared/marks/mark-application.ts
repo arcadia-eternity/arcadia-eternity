@@ -3,6 +3,7 @@ import {
   contexts,
   EffectTrigger,
   ops,
+  targets,
   type AddMarkContext,
   type Condition,
   type MarkIds,
@@ -11,9 +12,9 @@ import {
 import { applyingMark } from './mark-queries'
 
 function onMarkApplication(ownerRole: Condition) {
-  return (ids: MarkIds, modifier: Operator<AddMarkContext>, ...requirements: Condition[]) => ({
+  return (ids: MarkIds, modifier: Operator<AddMarkContext>) => ({
     triggers: [EffectTrigger.OnBeforeAddMark] as const,
-    when: conditions.all(ownerRole, applyingMark(ids), ...requirements),
+    when: conditions.all(ownerRole, applyingMark(ids)),
     apply: contexts.addMark.apply(modifier),
   })
 }
@@ -21,10 +22,20 @@ function onMarkApplication(ownerRole: Condition) {
 export const onMarkApplied = onMarkApplication(conditions.ownerAddsMark)
 export const onMarkReceived = onMarkApplication(conditions.ownerReceivesMark)
 
-export function extendDuration(turns: number): Operator<AddMarkContext> {
-  return ops.setMarkDuration(contexts.addMark.select(event => event.duration + turns).first())
+function markModifier(role: { source: 'self' } | { target: 'self' }) {
+  return (
+    markId: MarkIds,
+    field: 'duration' | 'stack' | 'maxStacks',
+    operation: 'delta' | 'override' | 'percent',
+    amount: number,
+    priority = 0,
+  ) => ({
+    triggers: [EffectTrigger.OnBattleStart] as const,
+    apply: targets.ownerPet.apply(
+      ops.addEventModifier({ event: 'addMark', ...role, markId, field }, operation, amount, priority),
+    ),
+  })
 }
 
-export function addInitialStacks(amount: number): Operator<AddMarkContext> {
-  return ops.setMarkStack(contexts.addMark.select(event => event.stack + amount).first())
-}
+export const modifyAppliedMark = markModifier({ source: 'self' })
+export const modifyReceivedMark = markModifier({ target: 'self' })

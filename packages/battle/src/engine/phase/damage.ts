@@ -25,6 +25,7 @@ import type { BattleRandomSample } from '../rng'
 import { SkillInstance } from '../skill'
 import { notifyHeal, prepareHeal } from './heal'
 import { requireBattleInteger } from '../numericDomain'
+import { collectEventTerms, damageSource } from '../eventModifiers'
 
 function damageAncestors(event: DamageContext): DamageContext[] {
   const ancestors: DamageContext[] = []
@@ -118,7 +119,17 @@ export class DamagePhase extends ContextPhase<DamageContext> {
   private evaluate(): void {
     const event = this.event
     const { battle, proposal } = event
-    if (event.policy.skillModifiers) battle.applyEffects(event, EffectTrigger.OnBeforeCalculateDamage)
+    if (event.policy.skillModifiers) {
+      for (const term of collectEventTerms(battle, {
+        event: 'damage',
+        field: 'amount',
+        base: randomizedDamage(event),
+        source: damageSource(event),
+        target: event.target,
+      }))
+        event.addModifiers(term.sourceId ?? event.source.id, [{ type: term.type, value: term.value }])
+      battle.applyEffects(event, EffectTrigger.OnBeforeCalculateDamage)
+    }
     this.modifiedDamage = calculateDamageMagnitude(event)
     proposal.remaining = this.modifiedDamage
     if (!event.available || !proposal.remaining) return

@@ -15,7 +15,7 @@ import { effectGroup, type EffectLoadingContext } from '@arcadia-eternity/battle
 import { changeDamagePercent } from '../../shared/damage/damage-actions'
 import { nonEffectStrikeDamage, skillDamageBonus } from '../../shared/damage/damage-conditions'
 import { markOnHit } from '../../shared/marks/apply-mark'
-import { addInitialStacks, onMarkReceived } from '../../shared/marks/mark-application'
+import { modifyReceivedMark } from '../../shared/marks/mark-application'
 import { activeOwnerMarks, ownerHasActiveMark, requireMark } from '../../shared/marks/mark-queries'
 import { afterSkillCheck, beforeSkillHit } from '../../shared/skills/skill-events'
 import { nonStatusSkillUse } from '../../shared/skills/skill-queries'
@@ -111,7 +111,7 @@ export class SummonReserveEffects {
           if (surge(ctx)) spendSurgeReserve(ctx)
         },
       },
-      effect_emblem_add_one_summon_reserve_to_pending_grant: onMarkReceived(RESERVE, addInitialStacks(1)),
+      effect_emblem_add_one_summon_reserve_to_pending_grant: modifyReceivedMark(RESERVE, 'stack', 'delta', 1),
       effect_mark_summon_surge_apply_evasion_100_free_non_climax_and_attack_priority_1: {
         triggers: [EffectTrigger.OnMarkCreated],
         apply: actions.sequence(

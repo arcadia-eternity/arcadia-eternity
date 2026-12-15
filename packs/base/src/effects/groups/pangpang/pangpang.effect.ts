@@ -12,7 +12,7 @@ import {
 import { effectGroup, type EffectLoadingContext } from '@arcadia-eternity/battle/effect-loading'
 import { physicalDamage } from '../../shared/damage/damage-conditions'
 import { markOnHit } from '../../shared/marks/apply-mark'
-import { onMarkReceived } from '../../shared/marks/mark-application'
+import { modifyReceivedMark } from '../../shared/marks/mark-application'
 import { activeOwnerMarks, requireMark, sourceMarkOnNextRound } from '../../shared/marks/mark-queries'
 import { afterSkillCheck, beforeSkillHit } from '../../shared/skills/skill-events'
 
@@ -61,7 +61,7 @@ export class PangpangEffects {
         ),
         apply: ownerPet.apply(ops.addRage(5)),
       },
-      effect_emblem_set_received_lanzui_duration_3: onMarkReceived(LANZUI, ops.setMarkDuration(3)),
+      effect_emblem_set_received_lanzui_duration_3: modifyReceivedMark(LANZUI, 'duration', 'override', 3),
       effect_skill_add_mark_self_weizui_or_upgrade_to_lanzui: afterSkillCheck((ctx => {
         const hasWeizuiNow = ctx.read(hasWeizui)
         const hasLanzuiNow = ctx.read(hasLanzui)

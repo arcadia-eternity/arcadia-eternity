@@ -70,6 +70,8 @@ export const domainFields = [
   'mark',
   'amount',
   'requestedAmount',
+  'requestedStack',
+  'requestedDuration',
   'actualAmount',
   'reason',
   'modifiedType',

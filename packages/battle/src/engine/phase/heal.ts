@@ -3,6 +3,7 @@ import { ContextPhase } from './base'
 import { HealContext, type DamageContext } from '../context'
 import type { Battle } from '../battle'
 import { evaluateEventMagnitude, settleMagnitude } from '../modifierMath'
+import { collectEventTerms, effectSource } from '../eventModifiers'
 
 export function heal(context: HealContext): boolean {
   context.battle.phaseManager.run(new HealPhase(context))
@@ -24,8 +25,18 @@ export class HealPhase extends ContextPhase<HealContext> {
 }
 
 export function prepareHeal(context: HealContext, battle: Battle): number | undefined {
+  const modifiers = collectEventTerms(battle, {
+    event: 'heal',
+    field: 'amount',
+    base: context.baseHeal,
+    source: effectSource(context),
+    target: context.target,
+  })
   battle.applyEffects(context, EffectTrigger.OnBeforeHeal)
-  context.healResult = settleMagnitude(evaluateEventMagnitude(context.baseHeal, context.modifierTerms), 'heal amount')
+  context.healResult = settleMagnitude(
+    evaluateEventMagnitude(context.baseHeal, [...modifiers, ...context.modifierTerms]),
+    'heal amount',
+  )
 
   if (!context.available || !context.target.isActive() || context.target.currentHp <= 0) {
     const reason = context.available ? 'disactivated' : 'disabled'

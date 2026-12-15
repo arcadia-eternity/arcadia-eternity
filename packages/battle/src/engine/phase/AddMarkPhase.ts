@@ -20,6 +20,7 @@ import {
 } from '../context'
 import { StatLevelMarkInstanceImpl, BaseStatLevelMark, type BaseMark, type MarkInstance } from '../mark'
 import { Pet } from '../pet'
+import { resolveMarkApplication } from '../eventModifiers'
 import { assertMarkScope, markTarget, ownsMarkTarget, type MarkOwner } from '../markOwner'
 import { ContextPhase } from './base'
 import { MarkStackPhase } from './MarkStackPhase'
@@ -54,6 +55,7 @@ class AddMarkPhase extends ContextPhase<AddMarkContext> {
 
     context.result = undefined
     context.validateCounts()
+    resolveMarkApplication(context)
     // Apply OnBeforeAddMark effects
     battle.applyEffects(context, EffectTrigger.OnBeforeAddMark)
     if (!context.available) {
