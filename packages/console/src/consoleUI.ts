@@ -400,6 +400,10 @@ export class ConsoleUI {
         console.log(`✨ ${this.getNameById(message.data.source)} 效果触发：${message.data.effect}`)
         break
 
+      case BattleMessageType.EffectApplyFail:
+        console.log(`${this.getNameById(message.data.source)} 的效果 ${message.data.effect} 未触发`)
+        break
+
       case BattleMessageType.BattleEnd:
         console.log(
           `\n🎉 对战结束！胜利者：${message.data.winner ? this.getPlayerNameById(message.data.winner) : '无'}`,

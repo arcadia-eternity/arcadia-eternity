@@ -277,6 +277,9 @@ export class DamagePhase extends ContextPhase<DamageContext> {
         source: event.source.id,
         target: event.target.id,
         damage: result.dealtDamage,
+        hpLoss: result.hpLoss,
+        ...(result.origin.trigger === 'skill' &&
+          event.parent instanceof UseSkillContext && { actorId: event.parent.pet.id }),
         isCrit: event.crit,
         effectiveness: event.effectiveness,
         damageType: event.damageType,
@@ -308,7 +311,9 @@ export class DamagePhase extends ContextPhase<DamageContext> {
     }
     if (result.trace.some(step => step.kind === 'prevent' && step.before > step.after))
       battle.applyEffects(event, EffectTrigger.OnDamagePrevented)
-    if (this.heal) notifyHeal(this.heal.event, battle)
+    if (this.heal) {
+      notifyHeal(this.heal.event, battle, result.hpBefore, result.hpAfter, event)
+    }
     if (hpLoss <= 0) return
 
     battle.applyEffects(event, EffectTrigger.OnDamage)
@@ -365,7 +370,7 @@ function confirmDefeat(event: DefeatContext): void {
       break
     }
   }
-  battle.emitMessage(BattleMessageType.PetDefeated, { pet: target.id, killer: killer?.id })
+  battle.emitMessage(BattleMessageType.PetDefeated, { pet: target.id, killer: killer?.id }, event)
   battle.applyEffects(event, EffectTrigger.OnDefeat)
 }
 

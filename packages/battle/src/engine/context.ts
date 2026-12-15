@@ -16,6 +16,8 @@ import {
   type DamageResult,
   type DamageTraceEntry,
   type DamagePayment,
+  type BattleMessageData,
+  type BattleMessageType,
   type PlayerSelection,
 } from '@arcadia-eternity/const'
 import type { Battle } from './battle'
@@ -100,6 +102,7 @@ export interface TriggeredSkillCast {
 
 export class UseSkillContext extends Context {
   readonly type = 'use-skill'
+  triggeredBy?: UseSkillContext
   public readonly battle: Battle
   private readonly logger = createChildLogger('UseSkillContext')
 
@@ -424,8 +427,24 @@ export class DefeatContext extends Context {
   }
 }
 
+export interface RageResult {
+  readonly before: number
+  readonly after: number
+  readonly spent: number
+  readonly operation: RageContext['modifiedType']
+  readonly status: 'committed' | 'cancelled'
+}
+
 export class RageContext extends Context {
   readonly type = 'rage-cost'
+  result?: RageResult
+  resolve(before: number, status: 'committed' | 'cancelled' = 'committed') {
+    const after = this.target.currentRage
+    this.rageSpent = this.modifiedType === 'reduce' ? Math.max(0, before - after) : 0
+    this.rageChangeResult = this.modifiedType === 'add' ? after - before : this.rageSpent
+    this.result = Object.freeze({ before, after, spent: this.rageSpent, operation: this.modifiedType, status })
+    return this.result
+  }
   public readonly battle: Battle
   public available: boolean = true
   /** Actual debit, captured before reactions can change rage again. */
@@ -697,8 +716,27 @@ export class DamageContext extends Context {
   }
 }
 
+export interface HealResult {
+  readonly requested: number
+  readonly hpBefore: number
+  readonly hpAfter: number
+  readonly amount: number
+  readonly status: 'committed' | BattleMessageData[BattleMessageType.HealFail]['reason']
+}
+
 export class HealContext extends Context {
   readonly type = 'heal'
+  result?: HealResult
+  resolve(hpBefore: number, hpAfter: number, status: HealResult['status']) {
+    this.result = Object.freeze({
+      requested: this.healResult,
+      hpBefore,
+      hpAfter,
+      amount: Math.max(0, hpAfter - hpBefore),
+      status,
+    })
+    return this.result
+  }
   public readonly battle: Battle
   public available: boolean = true
   public healResult: number = 0

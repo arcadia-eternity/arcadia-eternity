@@ -1,6 +1,12 @@
 import { PROTOCOL_VERSION, type ClientToServerEvents } from '@arcadia-eternity/protocol'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { TimerState, type playerId, type PlayerTimerState, type TimerConfig } from '@arcadia-eternity/const'
+import {
+  BattleMessageType,
+  TimerState,
+  type playerId,
+  type PlayerTimerState,
+  type TimerConfig,
+} from '@arcadia-eternity/const'
 import { BattleClient } from '../src/client'
 
 const mockedSocketIo = vi.hoisted(() => {
@@ -189,6 +195,102 @@ describe('BattleClient reconnect regressions', () => {
 
   afterEach(() => {
     vi.unstubAllGlobals()
+  })
+
+  it('filters the original stream without recording and supports once, off and unsubscribe', async () => {
+    const { client, socket } = await createConnectedBattleClient()
+    const raw = vi.fn()
+    const seen = vi.fn()
+    const once = vi.fn()
+    const removed = vi.fn()
+    client.on('battleEvent', raw)
+    client.once(BattleMessageType.Damage, once)
+    client.on(BattleMessageType.Damage, removed)
+    client.off(BattleMessageType.Damage, removed)
+    const stop = client.on(BattleMessageType.Damage, seen)
+    const hit = {
+      battleId: 'first',
+      sequenceId: 1,
+      type: 'DAMAGE',
+      data: { damage: 20, result: { trace: ['private'] } },
+      stateDelta: { currentTurn: [1, 2] },
+    }
+    socket.trigger('battleEventBatch', [{ ...hit, type: 'INFO', sequenceId: 0 }, hit])
+    socket.trigger('battleEvent', hit)
+    socket.trigger('battleEvent', { ...hit, sequenceId: 2 })
+    stop()
+    socket.trigger('battleEvent', { ...hit, sequenceId: 3 })
+    expect(raw).toHaveBeenCalledTimes(5)
+    expect(seen).toHaveBeenCalledTimes(2)
+    expect(once).toHaveBeenCalledOnce()
+    expect(removed).not.toHaveBeenCalled()
+    expect(seen.mock.calls[0][0].stateDelta).toEqual(hit.stateDelta)
+    expect(seen.mock.calls[0][0].data).not.toHaveProperty('result')
+    expect(Object.isFrozen(seen.mock.calls[0][0].data)).toBe(true)
+    expect(Object.isFrozen(hit.data)).toBe(false)
+    expect(client.history.read().messages).toEqual([])
+  })
+
+  it('shares single and batched events, skips replayed sequences and marks missing history', async () => {
+    const { client, socket } = await createConnectedBattleClient()
+    const seen: number[] = []
+    const history = client.history
+    const counts: number[] = []
+    const stop = client.on(BattleMessageType.Damage, event => {
+      seen.push(event.data.hpLoss!)
+      counts.push(history.query(BattleMessageType.Damage).count())
+    })
+    const start = { battleId: 'first', sequenceId: 0, type: 'BATTLE_START', data: {} }
+    const turn = { ...start, sequenceId: 1, type: 'TURN_START', data: { turn: 1 } }
+    const data = { actorId: 'pet-a', target: 'pet-b', damage: 300, hpLoss: 200, result: { trace: ['private'] } }
+    const hit = { ...start, sequenceId: 3, type: 'DAMAGE', parentSequenceId: 1, data }
+    socket.trigger('battleEvent', start)
+    socket.trigger('battleEventBatch', [turn, { ...start, sequenceId: 2, type: 'TURN_ACTION' }, hit])
+    socket.trigger('battleEvent', hit)
+    data.hpLoss = 400
+    expect(client.history.read().messages.map(message => message.sequenceId)).toEqual([0, 1, 3])
+    expect(client.history.get(0)?.type).toBe(BattleMessageType.BattleStart)
+    expect(client.history.get(2)).toBeUndefined()
+    expect(client.history.read({ after: 1 }).messages).toEqual([client.history.get(3)])
+    expect(client.history.complete).toBe(true)
+    expect(seen).toEqual([200])
+    expect(counts).toEqual([1])
+    const damage = client.history.query(BattleMessageType.Damage).from('pet-a').during(1).all()[0]
+    expect(damage.data.hpLoss).toBe(200)
+    expect(damage.data).not.toHaveProperty('result')
+    expect(client.history.findParent(damage.sequenceId!, BattleMessageType.TurnStart)?.data.turn).toBe(1)
+    socket.trigger('battleReconnect', { roomId: 'room-1', fullBattleState: { currentTurn: 1, sequenceId: 3 } })
+    expect(client.history.complete).toBe(true)
+    socket.trigger('battleReconnect', { roomId: 'room-1', fullBattleState: { currentTurn: 0, sequenceId: 0 } })
+    expect(client.history.currentTurn).toBe(1)
+    expect(client.history.complete).toBe(true)
+    stop()
+    socket.trigger('battleEvent', { ...hit, sequenceId: 5 })
+    expect(seen).toEqual([200])
+    expect(client.history.complete).toBe(false)
+    socket.trigger('battleEvent', { ...start, battleId: 'second' })
+    expect(client.history.query(BattleMessageType.Damage).exists()).toBe(false)
+    expect(client.history.complete).toBe(true)
+  })
+
+  it('keeps legacy messages usable without inventing actual costs or healing', async () => {
+    const { client, socket } = await createConnectedBattleClient()
+    const legacy = { battleId: 'legacy', stateDelta: {} }
+    const history = client.history
+    const healed = vi.fn()
+    client.on(BattleMessageType.Heal, healed)
+    socket.trigger('battleEventBatch', [
+      { ...legacy, type: 'RAGE_CHANGE', data: { player: 'a', pet: 'p', before: 40, after: 39, reason: 'skill' } },
+      { ...legacy, type: 'HEAL', data: { target: 'p', amount: 30, source: 'effect' } },
+    ])
+    expect(healed).toHaveBeenCalledOnce()
+    const rage = history.query(BattleMessageType.RageChange).all()[0]
+    expect(rage.sequenceId).toBeUndefined()
+    expect(client.history.read().messages).toHaveLength(2)
+    expect(rage.data.after).toBe(39)
+    expect(rage.data.spent).toBeUndefined()
+    expect(client.history.query(BattleMessageType.Heal).all()[0].data.actualAmount).toBeUndefined()
+    expect(client.history.complete).toBe(false)
   })
 
   it('does not mark battle ended when roomClosed arrives right after battle end message', async () => {

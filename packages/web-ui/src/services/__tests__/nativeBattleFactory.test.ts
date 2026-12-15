@@ -222,6 +222,9 @@ it('keeps startup events covered by a snapshot and saves a finished Worker battl
     expect(record).toMatchObject({ winner_id: players[1].id, end_reason: 'surrender' })
     store.initReplayMode(record!.battle_messages, record!.final_state as BattleState, record!.player_a_id)
     expect(store.replaySnapshots[0]).toMatchObject({ type: 'turnStart', turnNumber: 1 })
+    expect(store.history.query(BattleMessageType.BattleEnd).exists()).toBe(false)
+    store.setReplaySnapshot(store.replaySnapshots.length - 1)
+    expect(store.history.query(BattleMessageType.BattleEnd).all()[0].data.winner).toBe(players[1].id)
     expect(store.replaySnapshots.at(-1)?.state).toEqual(record!.final_state)
   } finally {
     detach?.()

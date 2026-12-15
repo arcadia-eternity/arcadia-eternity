@@ -14,6 +14,10 @@ import type { BattleClient } from './client'
 export class RemoteBattleSystem implements IBattleSystem {
   constructor(private client: BattleClient) {}
 
+  get history() {
+    return this.client.history
+  }
+
   async getState(): Promise<BattleState> {
     return this.client.getBattleState()
   }

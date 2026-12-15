@@ -2,6 +2,7 @@ import { getDamageEvaluation } from './damage'
 import { EffectExecutionPhase } from './effectExecution'
 import { type BattlePhaseBase, PhaseState, type PhaseResult, InteractivePhase } from './base'
 import type { Battle } from '../battle'
+import type { Context } from '../context'
 
 function assertPermittedPhase(phase: BattlePhaseBase): void {
   if (getDamageEvaluation() && !(phase instanceof EffectExecutionPhase))
@@ -9,6 +10,7 @@ function assertPermittedPhase(phase: BattlePhaseBase): void {
 }
 
 export class PhaseManager {
+  readonly messageAnchors = new WeakMap<Context, number>()
   private phases: Map<string, BattlePhaseBase> = new Map()
   private currentPhase?: BattlePhaseBase
 

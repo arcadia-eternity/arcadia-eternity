@@ -543,6 +543,7 @@ export class WorkerBattleSystem implements IBattleSystem {
   }
   ready = () => this.call('ready', [])
   getState = (...args: Parameters<LocalBattleSystem['getState']>) => this.call('getState', args)
+  getHistory = (...args: Parameters<LocalBattleSystem['getHistory']>) => this.call('getHistory', args)
   getAvailableSelection: IBattleSystem['getAvailableSelection'] = (...args) => this.call('getAvailableSelection', args)
   runTrainingCommand: LocalBattleSystem['runTrainingCommand'] = command => this.call('runTrainingCommand', [command])
   submitAction(selection: Parameters<IBattleSystem['submitAction']>[0]) {

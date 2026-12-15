@@ -1,6 +1,6 @@
 import { EffectTrigger, BattleMessageType } from '@arcadia-eternity/const'
 import { ContextPhase } from './base'
-import { HealContext } from '../context'
+import { HealContext, type DamageContext } from '../context'
 import type { Battle } from '../battle'
 import { evaluateEventMagnitude, settleMagnitude } from '../modifierMath'
 
@@ -16,9 +16,10 @@ export class HealPhase extends ContextPhase<HealContext> {
 
     const hp = prepareHeal(context, battle)
     if (hp === undefined) return
+    const before = context.target.currentHp
     context.target.currentHp = hp
     if (hp === 0) context.target.isAlive = false
-    notifyHeal(context, battle)
+    notifyHeal(context, battle, before, context.target.currentHp)
   }
 }
 
@@ -27,9 +28,11 @@ export function prepareHeal(context: HealContext, battle: Battle): number | unde
   context.healResult = settleMagnitude(evaluateEventMagnitude(context.baseHeal, context.modifierTerms), 'heal amount')
 
   if (!context.available || !context.target.isActive() || context.target.currentHp <= 0) {
+    const reason = context.available ? 'disactivated' : 'disabled'
+    context.resolve(context.target.currentHp, context.target.currentHp, reason)
     battle.emitMessage(BattleMessageType.HealFail, {
       target: context.target.id,
-      reason: context.available ? 'disactivated' : 'disabled',
+      reason,
     })
     return
   }
@@ -37,13 +40,24 @@ export function prepareHeal(context: HealContext, battle: Battle): number | unde
   return currentHp + Math.min(context.healResult, stat.maxHp - currentHp)
 }
 
-export function notifyHeal(context: HealContext, battle: Battle): void {
-  const amount = context.healResult
+export function notifyHeal(
+  context: HealContext,
+  battle: Battle,
+  before: number,
+  hpAfter: number,
+  parent?: DamageContext,
+): void {
+  const result = context.resolve(before, hpAfter, 'committed')
   battle.applyEffects(context, EffectTrigger.OnHeal)
 
-  battle.emitMessage(BattleMessageType.Heal, {
-    target: context.target.id,
-    amount,
-    source: 'effect',
-  })
+  battle.emitMessage(
+    BattleMessageType.Heal,
+    {
+      target: context.target.id,
+      amount: result.requested,
+      actualAmount: result.amount,
+      source: 'effect',
+    },
+    parent ?? context,
+  )
 }

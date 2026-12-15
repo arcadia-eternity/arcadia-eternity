@@ -7,6 +7,7 @@ import { Battle } from './battle'
 import { Player, AIPlayer } from './player'
 import { Pet } from './pet'
 import { BaseSkill, SkillInstance } from './skill'
+import { historyOf, restoreHistory } from './history'
 import { type MarkInstance, BaseMark, BaseStatLevelMark, MarkInstanceImpl, StatLevelMarkInstanceImpl } from './mark'
 import { Effect } from './effect'
 import {
@@ -509,6 +510,8 @@ export function snapshotBattle(
           const rng: unknown = Reflect.get(value, 'rng')
           if (!(rng instanceof GameRng)) throw new Error('Injected RNG requires a snapshot adapter')
           fields.executionBudgetState = value.executionBudget.exportState()
+          const history = historyOf(value)
+          if (history) fields.historyState = history.serialize()
           fields.rngState = rng.getState()
           fields.timerConfig = value.getTimerConfig()
           if (value.timerManager.isEnabled()) fields.timerRuntime = value.timerManager.exportRuntimeState()
@@ -710,6 +713,7 @@ export function restoreBattle(input: unknown, catalog: SnapshotCatalog): Battle 
       throw new Error('Snapshot Battle is already active; dispose the source before restoring its identity')
     const data = battle as Battle & {
       executionBudgetState: ReturnType<ExecutionBudget['exportState']>
+      historyState?: unknown
       rngState: ReturnType<GameRng['getState']>
       timerConfig: ReturnType<Battle['getTimerConfig']>
       timerRuntime?: unknown
@@ -953,6 +957,8 @@ export function restoreBattle(input: unknown, catalog: SnapshotCatalog): Battle 
     })
     battle.executionBudget.assertActive()
     set(battle, { executionBudget: savedBudget })
+    if (data.historyState !== undefined) restoreHistory(battle, data.historyState)
+    Reflect.deleteProperty(battle, 'historyState')
     Reflect.deleteProperty(battle, 'executionBudgetState')
     Reflect.deleteProperty(battle, 'rngState')
     Reflect.deleteProperty(battle, 'timerConfig')
@@ -1085,7 +1091,7 @@ function validateSnapshot(input: unknown, catalog: SnapshotCatalog): BattleSnaps
       const allowed = new Set([
         ...spec.fields.split(' '),
         ...(node.kind === 'Battle'
-          ? ['rngState', 'timerConfig', 'timerRuntime', 'transformations', 'executionBudgetState']
+          ? ['rngState', 'timerConfig', 'timerRuntime', 'transformations', 'executionBudgetState', 'historyState']
           : []),
       ])
       if (Object.keys(node.fields).some(key => !allowed.has(key))) throw new Error('Unknown snapshot domain field')

@@ -1,5 +1,6 @@
 import { beforeEach, expect, it, vi } from 'vitest'
 import { createPinia, setActivePinia } from 'pinia'
+import { reactive } from 'vue'
 import {
   BattleMessageType,
   type BattleMessage,
@@ -137,7 +138,35 @@ function liveView(sequence: number) {
   return { host, event }
 }
 
-it('replays duration-clock additions and countdowns alongside legacy round-based marks', () => {
+it('records the local player view once before animations attach and clears it on cleanup', async () => {
+  const store = useBattleStore()
+  const host = system(state(-1))
+  await store.initBattle(host, 'player', 'local')
+  const handlers = vi.mocked(host.BattleEvent).mock
+  const emit = (message: BattleMessage) => handlers.calls.forEach(([callback]) => callback(message))
+  const seen = vi.fn()
+  store.on(BattleMessageType.TurnStart, seen)
+  expect(host.BattleEvent).toHaveBeenLastCalledWith(expect.any(Function), { viewerId: 'player', showHidden: false })
+  expect(store._messageHistory).toBeNull()
+  const history = store.history
+  const turn: BattleMessage = {
+    battleId: 'local',
+    sequenceId: 0,
+    type: BattleMessageType.TurnStart,
+    data: { turn: 1 },
+    stateDelta: undefined,
+  }
+  emit(turn)
+  emit(turn)
+  expect(history.query(BattleMessageType.TurnStart).count()).toBe(1)
+  expect(seen).toHaveBeenCalledOnce()
+  await store.resetBattleWithoutSurrender()
+  expect(handlers.results[1].value).toHaveBeenCalledOnce()
+  expect(history.read().messages).toHaveLength(0)
+  expect(store.history.read().messages).toHaveLength(0)
+})
+
+it('replays duration-clock additions and countdowns alongside legacy round-based marks', async () => {
   const store = useBattleStore()
   const legacy: MarkMessage = {
     id: 'legacy-instance' as MarkMessage['id'],
@@ -171,12 +200,28 @@ it('replays duration-clock additions and countdowns alongside legacy round-based
     sequenceId: frame.sequenceId,
     stateDelta: diff(frames[index - 1] ?? {}, frame),
   }))
-  store.initReplayMode(JSON.parse(JSON.stringify(messages)), third)
+  store.initReplayMode(reactive(JSON.parse(JSON.stringify(messages))), third)
+  const seen = vi.fn()
+  const stop = store.on(BattleMessageType.TurnStart, seen)
   expect(store.replaySnapshots.map(snapshot => snapshot.state.marks)).toEqual([first.marks, second.marks, third.marks])
   store.setReplaySnapshot(2)
+  expect(store._messageHistory).toBeNull()
   expect(
     store.battleState?.marks.map(mark => formatMarkDuration(mark.duration, mark.durationClock, undefined, true)),
   ).toEqual(['1 回合', '施加方玩家行动 1 次'])
+  expect(store.history.query(BattleMessageType.TurnStart).count()).toBe(3)
+  store.setReplaySnapshot(0)
+  expect(store.history.query(BattleMessageType.TurnStart).count()).toBe(1)
+  expect(seen).not.toHaveBeenCalled()
+  const animations = store._messageSubject.subscribe(message => void store.applyStateDelta(message))
+  await store.playSnapshotAnimations(0)
+  await store.playSnapshotAnimations(0)
+  expect(seen.mock.calls.map(([message]) => message.data.turn)).toEqual([2, 2])
+  expect(store.history.query(BattleMessageType.TurnStart).count()).toBe(2)
+  stop()
+  await store.playSnapshotAnimations(1)
+  expect(seen).toHaveBeenCalledTimes(2)
+  animations.unsubscribe()
 })
 
 function mountBattlePage(store: ReturnType<typeof useBattleStore>) {

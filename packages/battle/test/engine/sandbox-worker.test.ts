@@ -222,6 +222,50 @@ function small(source = 'export function createEffects(){return []}'): SandboxBa
     options: { rngSeed: 'small', timerConfig: { enabled: false }, showHidden: true },
   }
 }
+it('delivers filtered history to the local host and resumes the cursor in a new Worker', async () => {
+  const host = manager({ cleanupMs: 5000 })
+  const input = small()
+  const spec = { ...input, options: { ...input.options, history: true } }
+  const original = await host.create(spec)
+  async function advance(system: BattleHost) {
+    const { selections } = await system.waitForPendingDecision()
+    for (const choices of selections) await system.submitAction(choices.find(action => action.type === 'use-skill')!)
+    await system.waitForPendingDecision()
+  }
+  await original.ready()
+  await advance(original)
+  const page = await original.getHistory()
+  expect(page?.messages.filter(event => event.type === BattleMessageType.Damage)).toHaveLength(2)
+  const saved = await original.createRuntimeSnapshot()
+  await original.cleanup()
+  const restored = await host.create(spec)
+  const seen: number[] = []
+  const stop = restored.BattleEvent(message => {
+    if (message.type === BattleMessageType.Damage) seen.push(message.sequenceId!)
+  })
+  await restored.restoreRuntimeSnapshot(saved)
+  expect(await restored.getHistory()).toEqual(page)
+  await restored.ready()
+  await advance(restored)
+  const damages = await restored.getHistory({ after: page!.latestSequenceId, type: BattleMessageType.Damage })
+  expect(damages?.messages).toHaveLength(2)
+  expect(seen).toEqual(damages!.messages.map(message => message.sequenceId))
+  stop()
+  await advance(restored)
+  expect(seen).toHaveLength(2)
+  await restored.cleanup()
+  const ordinary = await host.create(input)
+  const streamed: number[] = []
+  ordinary.BattleEvent(message => {
+    if (message.type === BattleMessageType.Damage) streamed.push(message.sequenceId!)
+  })
+  await ordinary.ready()
+  await advance(ordinary)
+  expect(streamed).toHaveLength(2)
+  expect(await ordinary.getHistory()).toBeUndefined()
+  await ordinary.cleanup()
+}, 20000)
+
 it('terminates a stuck startup and preserves another active battle', async () => {
   // Allow a real cold WASM startup; the stuck module still hits the Worker
   // deadline before its own VM preparation budget.

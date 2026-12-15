@@ -1,5 +1,6 @@
 import {
   type BattleMessage,
+  publicBattleMessage,
   BattleMessageType,
   BattlePhase,
   type BattleState,
@@ -13,7 +14,6 @@ import {
   type playerId,
 } from '@arcadia-eternity/const'
 import type { Battle } from './battle'
-import { publicBattleMessage } from './messageVisibility'
 import { Pet } from './pet'
 import { PlayerAttributeSystem } from './attributeSystem'
 import * as jsondiffpatch from 'jsondiffpatch'
@@ -123,9 +123,7 @@ export class Player {
     if (!this.messageCallbacks.length) return
 
     const newMessage = {
-      type: message.type,
-      data: publicBattleMessage(message).data,
-      sequenceId: message.sequenceId,
+      ...publicBattleMessage(message),
       stateDelta: jsondiffpatch.diff(previous, currentState),
     }
 

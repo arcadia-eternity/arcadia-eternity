@@ -179,45 +179,47 @@ export enum BattleMessageType {
   Error = 'ERROR',
 }
 
-export type BattleMessage =
-  | BattleStartMessage
-  | TurnStartMessage
-  | TurnEndMessage
-  | BattleEndMessage
-  | PetSwitchMessage
-  | PetDefeatedMessage
-  | PetReviveMessage
-  | StatChangeMessage
-  | RageChangeMessage
-  | HpChangeMessage
-  | SkillUseMessage
-  | SkillUseFailMessage
-  | SkillMissMessage
-  | SkillUseEndMessage
-  | DamageMessage
-  | DamageFailMessage
-  | HealMessage
-  | HealFailMessage
-  | MarkApplyMessage
-  | MarkExpireMessage
-  | MarkUpdateMessage
-  | MarkDestroyMessage
-  | EffectApplyMessage
-  | TurnActionMessage
-  | ForcedSwitchMessage
-  | FaintSwitchMessage
-  | InvalidActionMessage
-  | InfoMessage
-  | ErrorMessage
-  | TransformMessage
-  | TransformEndMessage
-  | TeamSelectionStartMessage
-  | TeamSelectionCompleteMessage
+export type BattleMessage<Type extends BattleMessageType = BattleMessageType> = {
+  [Key in BattleMessageType]: BaseBattleMessage<Key>
+}[Type]
+
+export type PlayerBattleMessage<Type extends BattleMessageType = BattleMessageType> = {
+  [Key in BattleMessageType]: Omit<BaseBattleMessage<Key>, 'data'> & { data: Omit<BattleMessageData[Key], 'result'> }
+}[Type]
+
+export function publicBattleMessage(message: BattleMessage): PlayerBattleMessage {
+  if (message.type === BattleMessageType.Damage || message.type === BattleMessageType.DamageFail) {
+    const data = { ...message.data }
+    delete data.result
+    return { ...message, data } as PlayerBattleMessage
+  }
+  return message
+}
+
+export function freezeBattleMessage<Value>(value: Value): Value {
+  if (value && typeof value === 'object' && !Object.isFrozen(value)) {
+    for (const child of Object.values(value)) freezeBattleMessage(child)
+    Object.freeze(value)
+  }
+  return value
+}
+
+export function notifyBattleMessage<Entry extends BattleMessage>(listener: (message: Entry) => void, message: Entry) {
+  try {
+    const result = listener(freezeBattleMessage(message))
+    if (result !== undefined)
+      void Promise.resolve(result).catch(error => console.error('Battle message observer failed', error))
+  } catch (error) {
+    console.error('Battle message observer failed', error)
+  }
+}
 
 // 基础消息结构
 export interface BaseBattleMessage<T extends BattleMessageType> {
   type: T
   sequenceId?: number
+  turn?: number
+  parentSequenceId?: number
   battleId: string
   data: BattleMessageData[T]
   stateDelta: Delta //battleStateDelta
@@ -258,6 +260,7 @@ export interface BattleMessageData {
   }
 
   [BattleMessageType.RageChange]: {
+    spent?: number
     player: playerId
     pet: petId
     before: number
@@ -292,6 +295,8 @@ export interface BattleMessageData {
   }
   [BattleMessageType.SkillUseEnd]: { user: petId; landedHitCount?: number }
   [BattleMessageType.Damage]: {
+    hpLoss?: number
+    actorId?: petId
     maxHp: number
     currentHp: number
     source: petId | markId | skillId
@@ -309,6 +314,7 @@ export interface BattleMessageData {
     result?: DamageResult
   }
   [BattleMessageType.Heal]: {
+    actualAmount?: number
     target: petId
     amount: number
     source: 'item' | 'effect'
@@ -324,6 +330,7 @@ export interface BattleMessageData {
     mark: MarkMessage
   }
   [BattleMessageType.MarkDestroy]: {
+    reason?: 'expiry' | 'remove' | 'depleted'
     mark: markId
     baseMarkId: baseMarkId
     target: petId | 'battle'

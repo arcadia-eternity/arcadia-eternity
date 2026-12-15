@@ -1,5 +1,6 @@
 export * from './attributeSystem'
 export * from './battle'
+export type { EngineMessage, HistoryOptions } from './history'
 export * from './config'
 export * from './context'
 export type { DeferredDamage, DeferredDamageOptions } from './phase/skill'
