@@ -14,6 +14,7 @@ import { markOnHit } from '../../shared/marks/apply-mark'
 import { activeOpponentMarks, requireMark } from '../../shared/marks/mark-queries'
 import { opponentCanBeFrostbitten } from '../../shared/marks/status-targets'
 import { afterSkillCheck, beforeSkillHit, onSkillHit } from '../../shared/skills/skill-events'
+import { combatStats as stages, stageOperations } from '../../shared/stat-stages/stage-operations'
 
 const ANFU = 'mark_anfu'
 const DONGSHANG = 'mark_dongshang'
@@ -77,7 +78,7 @@ export class NiyaEffects {
       effect_skill_add_damage_50_if_opponent_has_anfu: skillDamageBonus(50, opponentHasAnfu),
       effect_skill_raise_spe_1_stage_and_store_or_restore_positive_stages_with_bingfengjiyi: {
         operations: [
-          { operation: 'changeStatStage', target: 'self' },
+          ...stageOperations('self', 'up'),
           { operation: 'clearStatStages', target: 'self' },
           { operation: 'removeMark', target: 'self' },
           { operation: 'addMark', target: 'self' },
@@ -91,7 +92,6 @@ export class NiyaEffects {
           targets.ownerPet.apply(ops.changeStatStage('spe', 1))(ctx)
           const pet = ctx.read(targets.ownerPet.first())
           if (!pet) return
-          const stages = ['atk', 'def', 'spa', 'spd', 'spe'] as const
           const memory = pet.marks.find(mark => mark.isActive && mark.baseId === BINGFENG)
 
           if (memory) {

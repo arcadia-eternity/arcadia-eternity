@@ -100,16 +100,7 @@ export class AziEffects {
         apply: contexts.skillUse.apply(ops.addMultihitResult(1)),
       },
       effect_skill_add_damage_75_if_opponent_rage_above_50: skillDamageBonus(75, opponentRageAbove50),
-      effect_skill_heal_self_25_percent_max_hp_after_check: afterSkillCheck(
-        ownerPet.apply(
-          ops.heal(
-            ownerPet
-              .first()
-              .attribute('maxHp')
-              .map(maxHp => Math.floor(maxHp * 0.25)),
-          ),
-        ),
-      ),
+      effect_skill_heal_self_25_percent_max_hp_after_check: afterSkillCheck(ownerPet.apply(ops.healByMaxHp(25))),
       effect_skill_add_opponent_rage_20_after_check: afterSkillCheck(opponentActive.apply(ops.addRage(20))),
     })
   }

@@ -21,14 +21,13 @@ const flashId = 'mark_xingyaoshanguang'
 const specialDefenseId = 'mark_xingyaolaixi'
 const regenerationId = 'mark_zaishengfusu'
 const owner = targets.ownerPet
-const maxHp = owner.first().attribute('maxHp')
 
 function spotsAtLeast(count: number) {
   return activeOwnerMarks(spotId).condition((_, marks) => marks.some(mark => mark.stack >= count))
 }
 
 function healFraction(denominator: number) {
-  return owner.apply(ops.heal(maxHp.map(hp => Math.floor(hp / denominator))))
+  return owner.apply(ops.healByMaxHp(100 / denominator))
 }
 
 @effectGroup({ id: 'xingxiaopiao' })
@@ -69,7 +68,7 @@ export class StarSpotEffects {
       effect_skill_heal_quarter_damage_at_4_xingban: {
         triggers: [EffectTrigger.OnDamage],
         when: conditions.all(conditions.selfUsesSkill, spotsAtLeast(4)),
-        apply: owner.apply(ops.heal(contexts.damageResult.select(result => Math.floor(result.hpLoss / 4)).first())),
+        apply: owner.apply(ops.lifesteal(25)),
       },
       effect_skill_add_mark_self_xingyaolaixi_at_5_xingban: onSkillHit(
         owner.apply(ops.addMark(requireMark(marks, specialDefenseId))),

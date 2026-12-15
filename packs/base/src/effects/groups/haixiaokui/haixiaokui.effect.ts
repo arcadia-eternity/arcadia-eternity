@@ -37,7 +37,6 @@ const withLevel = (level: keyof typeof typhoonIds) =>
 const useTyphoon = contexts.skillUse.condition((_, casts) =>
   casts.some(cast => cast.skill.base.tags.includes('haikui_typhoon')),
 )
-const maxHpHeal = targets.ownerPet.first().map(pet => Math.floor(pet.stat.maxHp * 0.17))
 const targetWeight = targets.skillTarget.first().attribute('weight')
 
 @effectGroup({ id: 'haixiaokui' })
@@ -140,7 +139,7 @@ export class HaixiaokuiEffects {
         nonStatusSkillUse,
         hasTyphoon,
       ),
-      effect_skill_heal_self_17_percent_max_hp_on_hit: onSkillHit(targets.ownerPet.apply(ops.heal(maxHpHeal))),
+      effect_skill_heal_self_17_percent_max_hp_on_hit: onSkillHit(targets.ownerPet.apply(ops.healByMaxHp(17))),
       effect_skill_add_battle_mark_wufeng: onSkillHit(contexts.battle.apply(ops.addMark(noWind))),
       effect_mark_remove_wufeng_when_typhoon_used: {
         triggers: [EffectTrigger.AfterUseSkillCheck],

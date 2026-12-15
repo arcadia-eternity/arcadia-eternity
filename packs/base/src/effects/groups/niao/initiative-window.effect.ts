@@ -11,7 +11,6 @@ import {
 } from '@arcadia-eternity/battle/authoring'
 import { effectGroup, type EffectLoadingContext } from '@arcadia-eternity/battle/effect-loading'
 import { changeDamagePercent } from '../../shared/damage/damage-actions'
-import { damageHpLoss } from '../../shared/damage/damage-result'
 import { nonEffectStrikeDamage, physicalDamage } from '../../shared/damage/damage-conditions'
 import { markOnHit } from '../../shared/marks/apply-mark'
 import { ownerHasActiveMark, requireMark } from '../../shared/marks/mark-queries'
@@ -40,7 +39,7 @@ export class InitiativeWindowEffects {
       tags: ['skill_effect_probability'],
     })
     const drain = targets.skillTarget.apply(ops.dealDamage(50))
-    const restore = owner.apply(ops.heal(damageHpLoss))
+    const restore = owner.apply(ops.lifesteal(100))
 
     return defineEffects({
       effect_skill_add_mark_self_initiative_window: afterSkillCheck(owner.apply(ops.addMark(window))),
@@ -53,7 +52,7 @@ export class InitiativeWindowEffects {
           ctx.parent.mark.owner === ctx.read(owner.first()),
         apply: actions.choose(
           targets.opponentActive.condition((_, pets) => pets.some(pet => pet.currentHp * 100 < pet.stat.maxHp * 17)),
-          owner.apply(ops.heal(owner.select(pet => Math.floor(pet.stat.maxHp / 4)).first())),
+          owner.apply(ops.healByMaxHp(25)),
           actions.sequence(owner.apply(ops.changeStatStage('spa', -1)), owner.apply(ops.changeStatStage('spe', -1))),
         ),
       },

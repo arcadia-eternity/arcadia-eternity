@@ -63,15 +63,13 @@ export function buildMarkVitalActions() {
       triggers: [EffectTrigger.OnDamage],
       priority: 0,
       when: conditions.selfBeDamaged,
-      apply: actions.sequence(
-        targets.damageOriginPet.apply(ops.dealDamage(damageHpLoss.map(n => Math.floor(n * 0.33)))),
-      ),
+      apply: actions.sequence(targets.damageOriginPet.apply(ops.reflectDamage(33))),
     },
     effect_mark_heal_all_hp_on_expire: {
       triggers: [EffectTrigger.OnMarkDurationEnd],
       priority: 0,
       when: () => true,
-      apply: actions.sequence(targets.ownerPet.apply(ops.heal(ownerPetValues.maxHp))),
+      apply: actions.sequence(targets.ownerPet.apply(ops.healByMaxHp(100))),
     },
     effect_mark_reduce_opponent_rage_15_if_damage_below_75: {
       triggers: [EffectTrigger.OnDamage],

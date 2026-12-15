@@ -51,15 +51,8 @@ export class MimiEffects {
 
     const benghuaiSkillDamage = conditions.all(conditions.ownerUsesSkill, benghuaiSkill)
 
-    const healOnKill = (fraction: number): Action<EffectTrigger.OnDefeat> =>
-      targets.ownerPet.apply(
-        ops.heal(
-          targets.ownerPet
-            .first()
-            .attribute('maxHp')
-            .map(max => Math.floor(max * fraction)),
-        ),
-      )
+    const healOnKill = (percent: number): Action<EffectTrigger.OnDefeat> =>
+      targets.ownerPet.apply(ops.healByMaxHp(percent))
 
     const selfLossHp = (amount: number): Action<EffectTrigger.AfterUseSkillCheck> =>
       targets.ownerPet.apply(
@@ -167,7 +160,7 @@ export class MimiEffects {
       triggers: [EffectTrigger.OnDefeat] as const,
       priority: 0,
       when: conditions.all(conditions.selfUsesSkill, hasBenghuai),
-      apply: healOnKill(0.17),
+      apply: healOnKill(17),
     }
 
     const benghuaizhinu = {

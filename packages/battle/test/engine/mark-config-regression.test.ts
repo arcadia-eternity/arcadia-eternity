@@ -152,6 +152,57 @@ it('换招按当前技能重新匹配，实例改造仍保留，怒耗相同的�
   watcher.unsubscribe()
 })
 
+it('按物防降低筛选后取得的技能，同一属性的强化和其他属性的弱化不减费', () => {
+  const { battle, owner } = petBattle('pet_dilan', ['skill_paida'])
+  const { ops, targets, actions, compileEffect } = effectAuthoring
+  const filter = { operation: 'changeStatStage', stat: 'def', direction: 'down' } as const
+  installRule(
+    owner,
+    'fixture/defense-drop',
+    targets.ownerPet.apply(ops.addSkillModifier({ hasOperation: filter }, 'rage', 'delta', -5)),
+  )
+  const move = battle.skillForCast(owner.activePet, 'skill_huoyuanzhan')
+  expect(move.rage).toBe(move.base.rage - 5)
+  const other = owner.activePet.skills[0]!
+  const phase = new SkillPhase(
+    new UseSkillContext(new TurnContext(battle), owner, owner.activePet, other.target, other),
+  )
+  phase.addTemporaryEffect(
+    other,
+    compileEffect({
+      id: 'fixture/other-stages',
+      triggers: [EffectTrigger.BeforeHit],
+      apply: actions.sequence(
+        targets.ownerPet.apply(ops.changeStatStage('def', 1)),
+        targets.skillTarget.apply(ops.changeStatStage('spd', -1)),
+      ),
+    }),
+  )
+  expect(other.rage).toBe(other.base.rage)
+  phase.releaseEffects()
+})
+
+it('雷龙之息按实际扣血吸血，比例修饰随印记压制暂停', () => {
+  const { owner, opponent, use } = petBattle('pet_dilan', ['skill_leilongzhixi'])
+  const { ops, targets, parametersOf, hasOperation } = effectAuthoring
+  const skill = owner.activePet.skills[0]!
+  expect(hasOperation('lifesteal')(skill)).toBe(true)
+  expect(parametersOf(skill, { role: 'lifestealPercent' })[0]?.defaultValue).toBe(25)
+  const rule = installRule(
+    owner,
+    'fixture/drain',
+    targets.ownerPet.apply(ops.addSkillParameterModifier({ role: 'lifestealPercent' }, 'delta', 10)),
+  )
+  for (const percent of [35, 25]) {
+    owner.activePet.currentHp = 10
+    opponent.activePet.currentHp = percent === 25 ? 17 : opponent.activePet.stat.maxHp
+    const damage = use('skill_leilongzhixi').damageSummary!.totalHpLoss
+    expect(damage).toBeGreaterThan(0)
+    expect(owner.activePet.currentHp).toBe(10 + Math.floor((damage * percent) / 100))
+    rule.isSuppressed = true
+  }
+})
+
 it('按操作匹配后取得的技能，临时效果只改变当前实例的查询与怒耗', () => {
   const { battle, owner, opponent } = petBattle('pet_dilan', ['skill_dianran'])
   const { ops, targets, hasOperation, operationsOf } = effectAuthoring

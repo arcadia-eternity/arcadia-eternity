@@ -50,6 +50,9 @@ function fixture() {
   const attacker = a.activePet
   const defender = b.activePet
   const skill = attacker.skills[0]
+  effectAuthoring
+    .effectParameters(officialDamageBenefitEffects.effect_skill_heal_25_percent_damage_dealt)
+    .install(battle.configSystem)
   const use = new UseSkillContext(new TurnContext(battle), a, attacker, AttackTargetOpinion.opponent, skill)
   function mark(owner: Pet, id: string, effects: Parameters<typeof engineEffect>[0][], stack = 1, isShield = false) {
     for (const effect of effects) effectAuthoring.effectParameters(effect).install(battle.configSystem)
@@ -280,6 +283,9 @@ describe('official damage rules', () => {
     battles.push(battle)
     const caster = a.activePet
     const target = b.activePet
+    effectAuthoring
+      .effectParameters(generatedVitalSequences.effect_mark_reflect_damage_1_4)
+      .install(battle.configSystem)
     const reflect = new BaseMark(
       'fixture/reflect' as baseMarkId,
       [engineEffect(generatedVitalSequences.effect_mark_reflect_damage_1_4)],

@@ -11,7 +11,6 @@ import {
   type Selector,
 } from '@arcadia-eternity/battle/authoring'
 import { effectGroup, type EffectLoadingContext } from '@arcadia-eternity/battle/effect-loading'
-import { ownerPetValues } from '../../shared/attributes/pet-values'
 import { changeDamageAmount, changeDamagePercent } from '../../shared/damage/damage-actions'
 import { nonEffectStrikeDamage, skillDamageBonus } from '../../shared/damage/damage-conditions'
 import { markOnHit } from '../../shared/marks/apply-mark'
@@ -79,7 +78,7 @@ export class ElectricalPolarity {
         opposite,
       ),
       effect_skill_heal_13_percent_if_negative_attacks_positive: onSkillHit(
-        targets.ownerPet.apply(ops.heal(ownerPetValues.maxHp.map(hp => Math.floor(hp * 0.13)))),
+        targets.ownerPet.apply(ops.healByMaxHp(13)),
         negativeVsPositive,
       ),
       effect_skill_raise_atk_1_and_restore_30_rage_if_spa_raised: beforeSkillHit(

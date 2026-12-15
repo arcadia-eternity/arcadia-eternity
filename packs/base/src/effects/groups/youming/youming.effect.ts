@@ -47,7 +47,7 @@ export class YoumingEffects {
       },
       effect_skill_add_crit_rate_35_percent: afterSkillCheck(contexts.skillUse.apply(ops.addCritRate(35))),
       effect_skill_raise_spe_1_stage_35_percent_otherwise_raise_priority_1: {
-        operations: ['add', { operation: 'changeStatStage', target: 'self' }],
+        operations: ['add', { operation: 'changeStatStage', target: 'self', stat: 'spe', direction: 'up' }],
         triggers: [EffectTrigger.BeforeSort, EffectTrigger.BeforeHit],
         parameters: { probability: speedChance },
         when: conditions.selfUsesSkill,

@@ -15,8 +15,8 @@ import { requireMark } from '../../shared/marks/mark-queries'
 import { repeatedUse } from '../../shared/skills/consecutive-uses'
 import { afterSkillCheck, beforeSkillHit, onSkillHit } from '../../shared/skills/skill-events'
 import { chanceToChangeStage } from '../../shared/stat-stages/chance-on-hit'
+import { combatStats, stageOperations } from '../../shared/stat-stages/stage-operations'
 
-const combatStats = ['atk', 'def', 'spa', 'spd', 'spe'] as const
 const hitCounts = [1, 2, 3, 4, 5, 6, 7, 8, 9] as const
 const skillDimension = contexts.skillUse
   .select(use => {
@@ -112,10 +112,7 @@ export class DimensionEffects {
           const stat = combatStats[ctx.read(values.randomInt(0, combatStats.length - 1))]!
           targets.ownerPet.apply(ops.changeStatStage(stat, empowered ? 2 : 1))(ctx)
         }),
-        operations: [
-          { operation: 'reduceRage', target: 'self' },
-          { operation: 'changeStatStage', target: 'self' },
-        ],
+        operations: [{ operation: 'reduceRage', target: 'self' }, ...stageOperations('self', 'up')],
       },
     })
   }

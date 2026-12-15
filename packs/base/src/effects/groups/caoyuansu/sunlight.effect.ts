@@ -12,7 +12,6 @@ import { effectGroup, type EffectLoadingContext } from '@arcadia-eternity/battle
 import { below } from '../../shared/attributes/number-conditions'
 import { changeDamagePercent } from '../../shared/damage/damage-actions'
 import { nonEffectStrikeDamage, skillDamageBonus } from '../../shared/damage/damage-conditions'
-import { damageHpLoss } from '../../shared/damage/damage-result'
 import { requireMark } from '../../shared/marks/mark-queries'
 import { beforeSkillHit, onSkillHit } from '../../shared/skills/skill-events'
 
@@ -34,7 +33,7 @@ export class SunlightAttackEffects {
       effect_skill_heal_quarter_damage_dealt_in_sunlight: {
         triggers: [EffectTrigger.OnDamage],
         when: conditions.all(conditions.selfUsesSkill, nonEffectStrikeDamage, sunny),
-        apply: targets.ownerPet.apply(ops.heal(damageHpLoss.map(hp => Math.floor(hp / 4)))),
+        apply: targets.ownerPet.apply(ops.lifesteal(25)),
       },
       effect_skill_poison_target_in_sunlight: onSkillHit(targets.skillTarget.apply(ops.addMark(poison)), sunny),
       effect_skill_add_fixed_damage_30_in_sunlight: skillDamageBonus(30, sunny),

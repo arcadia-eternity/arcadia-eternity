@@ -11,7 +11,6 @@ import {
 } from '@arcadia-eternity/battle/authoring'
 import { effectGroup, type EffectLoadingContext } from '@arcadia-eternity/battle/effect-loading'
 import { skillDamageBonus } from '../../shared/damage/damage-conditions'
-import { damageHpLoss } from '../../shared/damage/damage-result'
 import { markFactor, markOnHit } from '../../shared/marks/apply-mark'
 import { fieldHasMark, ownerHasActiveMark, requireMark } from '../../shared/marks/mark-queries'
 import { canBeDrowned } from '../../shared/marks/status-targets'
@@ -45,7 +44,7 @@ export class ShuiyuansuEffects {
         apply: actions.choose<EffectTrigger.TurnEnd | EffectTrigger.OnDamage>(
           ctx => ctx.trigger === EffectTrigger.TurnEnd,
           targets.opponentActive.apply(ops.dealDamage(5)),
-          targets.ownerPet.apply(ops.heal(damageHpLoss)),
+          targets.ownerPet.apply(ops.lifesteal(100)),
         ),
       },
       effect_skill_add_fixed_damage_50_if_jiqushuifen: skillDamageBonus(50, hasMoisture),

@@ -25,16 +25,6 @@ const critDamage = contexts.damage.condition((_, events) =>
   events.some(event => event.crit && isPhysicalOrSpecial(event.damageType)),
 )
 
-const critHeal = (fraction: number) => {
-  const healAmount = targets.ownerPet.select(pet => Math.floor(pet.stat.maxHp * fraction)).first()
-  return {
-    triggers: [EffectTrigger.OnDamage] as const,
-    priority: 0,
-    when: conditions.all(conditions.selfUsesSkill, critDamage),
-    apply: targets.ownerPet.apply(ops.heal(healAmount)),
-  }
-}
-
 const critRage = (amount: number) => ({
   triggers: [EffectTrigger.OnDamage] as const,
   priority: 0,
@@ -72,7 +62,12 @@ export class AisaEffects {
       effect_skill_add_mark_self_caixiazhixin_3_after_check: afterSkillCheck(
         targets.ownerPet.apply(ops.addMark(caixiazhixinMark, { stack: 3 })),
       ),
-      effect_skill_heal_16_percent_max_hp_on_crit_damage: critHeal(0.16),
+      effect_skill_heal_16_percent_max_hp_on_crit_damage: {
+        triggers: [EffectTrigger.OnDamage],
+        priority: 0,
+        when: conditions.all(conditions.selfUsesSkill, critDamage),
+        apply: targets.ownerPet.apply(ops.healByMaxHp(16)),
+      },
       effect_skill_add_rage_15_on_crit_damage: critRage(15),
       effect_skill_add_mark_opponent_shiming_50_percent_on_crit_damage: {
         parameters: { chance: blindChance },

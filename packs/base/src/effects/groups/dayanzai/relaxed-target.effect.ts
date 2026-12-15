@@ -14,10 +14,8 @@ import {
   type Condition,
 } from '@arcadia-eternity/battle/authoring'
 import { effectGroup, type EffectLoadingContext } from '@arcadia-eternity/battle/effect-loading'
-import { ownerPetValues } from '../../shared/attributes/pet-values'
 import { changeDamageAmount } from '../../shared/damage/damage-actions'
 import { nonEffectStrikeDamage, skillDamageBonus } from '../../shared/damage/damage-conditions'
-import { damageHpLoss } from '../../shared/damage/damage-result'
 import { chanceToMarkOnHit, markFactor, markOnHit } from '../../shared/marks/apply-mark'
 import { opponentHasMark, requireMark } from '../../shared/marks/mark-queries'
 import { consecutiveUses } from '../../shared/skills/consecutive-uses'
@@ -34,7 +32,7 @@ function boostPartner(species: string, stat: 'def' | 'spd') {
   return {
     triggers: [EffectTrigger.OnOwnerSwitchOut] as const,
     when,
-    operations: [{ operation: 'changeStatStage', target: 'ally' }] as const,
+    operations: [{ operation: 'changeStatStage', target: 'ally', stat, direction: 'up' }] as const,
     apply: (ctx => {
       contexts.switchPet.select(event => event.switchInPet).apply(ops.changeStatStage(stat, 1))(ctx)
       ctx.ops.setEffectState(friends, ctx.getEffectState(friends) + 1)
@@ -140,7 +138,7 @@ export class RelaxedTarget {
       effect_skill_drain_quarter_every_second_use: {
         triggers: [EffectTrigger.OnDamage],
         when: conditions.all(conditions.selfUsesSkill, nonEffectStrikeDamage),
-        apply: everyHit(2, owner.apply(ops.heal(damageHpLoss.map(loss => Math.floor(loss / 4))))),
+        apply: everyHit(2, owner.apply(ops.lifesteal(25))),
       },
       effect_skill_add_40_damage_if_frightened: skillDamageBonus(40, frightened),
       effect_skill_add_40_damage_if_relaxed: skillDamageBonus(40, hasRelaxed),
@@ -155,9 +153,7 @@ export class RelaxedTarget {
         frightened,
       ),
       effect_skill_raise_spa_every_second_use: beforeSkillHit(everyHit(2, owner.apply(ops.changeStatStage('spa', 1)))),
-      effect_skill_heal_34_percent_every_third_use: onSkillHit(
-        everyHit(3, owner.apply(ops.heal(ownerPetValues.maxHpTimes(0.34)))),
-      ),
+      effect_skill_heal_34_percent_every_third_use: onSkillHit(everyHit(3, owner.apply(ops.healByMaxHp(34)))),
     })
   }
 }

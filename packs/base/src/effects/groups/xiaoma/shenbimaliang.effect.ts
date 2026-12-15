@@ -18,13 +18,12 @@ import { ownerHasActiveMark, requireMark } from '../../shared/marks/mark-queries
 import { markCount } from '../../shared/marks/apply-mark'
 import { modifySkills } from '../../shared/skills/skill-modifiers'
 import { nonStatusSkillUse } from '../../shared/skills/skill-queries'
+import { combatStats as stageStats, stageOperations } from '../../shared/stat-stages/stage-operations'
 
 const PIGMENT = 'mark_ranliao'
 const copiedStacks = markCount(1)
 const INSPIRATION = 'mark_linggan'
 const CLIMAX = 'skill_dazhanhongtu'
-
-const stageStats = ['atk', 'def', 'spa', 'spd', 'spe'] as const
 
 function copyRandomPositiveStages(count: 1 | 2): Action {
   const candidates = targets.skillTarget
@@ -131,13 +130,13 @@ export class ShenbimaliangEffects {
       },
       effect_skill_add_50_strike_damage_if_ranliao: skillDamageBonus(50, hasPigment),
       effect_skill_copy_1_random_positive_stat_stage_from_target_if_ranliao: {
-        operations: [{ operation: 'changeStatStage', target: 'self' }],
+        operations: stageOperations('self', 'up'),
         triggers: [EffectTrigger.BeforeHit],
         when: onHit(conditions.all(hasPigment, opponentIsTarget)),
         apply: copyRandomPositiveStages(1),
       },
       effect_skill_copy_2_random_positive_stat_stages_from_target_if_ranliao_and_linggan: {
-        operations: [{ operation: 'changeStatStage', target: 'self' }],
+        operations: stageOperations('self', 'up'),
         triggers: [EffectTrigger.BeforeHit],
         when: onHit(conditions.all(hasBoth, opponentIsTarget)),
         apply: copyRandomPositiveStages(2),

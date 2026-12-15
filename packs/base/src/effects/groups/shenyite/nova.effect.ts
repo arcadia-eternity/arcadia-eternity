@@ -13,7 +13,6 @@ import { effectGroup, type EffectLoadingContext } from '@arcadia-eternity/battle
 import { above } from '../../shared/attributes/number-conditions'
 import { opponentActiveValues, ownerPetValues } from '../../shared/attributes/pet-values'
 import { damageSkillElement, nonEffectStrikeDamage, skillDamageBonus } from '../../shared/damage/damage-conditions'
-import { damageHpLoss } from '../../shared/damage/damage-result'
 import { markOnHit } from '../../shared/marks/apply-mark'
 import { activeOpponentMarks, ownerHasActiveMark, requireMark } from '../../shared/marks/mark-queries'
 import { stackCost } from '../../shared/marks/spend-stacks'
@@ -43,7 +42,7 @@ export class NovaEffects {
       effect_emblem_heal_10_percent_mystery_damage: {
         triggers: [EffectTrigger.OnDamage],
         when: conditions.all(attack, damageSkillElement('Mystery')),
-        apply: owner.apply(ops.heal(damageHpLoss.map(loss => Math.floor(loss / 10)))),
+        apply: owner.apply(ops.lifesteal(10)),
       },
       effect_mark_heal_opponent_80_on_faint: {
         triggers: [EffectTrigger.OnDefeat],
@@ -51,11 +50,7 @@ export class NovaEffects {
         apply: actions.sequence(targets.opponentActive.apply(ops.heal(80)), targets.sourceMark.apply(ops.removeMark())),
       },
       effect_skill_heal_8_percent_doubled_in_area: onSkillHit(
-        actions.choose(
-          inArea,
-          owner.apply(ops.heal(ownerPetValues.maxHpTimes(0.16))),
-          owner.apply(ops.heal(ownerPetValues.maxHpTimes(0.08))),
-        ),
+        actions.choose(inArea, owner.apply(ops.healByMaxHp(16)), owner.apply(ops.healByMaxHp(8))),
       ),
       effect_skill_add_transferable_nova: markOnHit(targets.skillTarget, novaMark),
       effect_skill_spend_nova_for_80_damage: {
@@ -77,12 +72,12 @@ export class NovaEffects {
       effect_skill_drain_quarter_in_sanctuary: {
         triggers: [EffectTrigger.OnDamage],
         when: conditions.all(attack, sanctuary),
-        apply: owner.apply(ops.heal(damageHpLoss.map(loss => Math.floor(loss / 4)))),
+        apply: owner.apply(ops.lifesteal(25)),
       },
       effect_skill_heal_20_percent_gain_20_rage_50_percent: {
         ...onSkillHit(
           actions.sequence(
-            owner.apply(ops.heal(ownerPetValues.maxHpTimes(0.2))),
+            owner.apply(ops.healByMaxHp(20)),
             actions.choose(conditions.chance(chance), owner.apply(ops.addRage(20))),
           ),
         ),

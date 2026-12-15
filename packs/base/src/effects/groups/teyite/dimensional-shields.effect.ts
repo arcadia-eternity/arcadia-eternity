@@ -70,7 +70,7 @@ export class DimensionalShields {
           conditions.ownerIsActive,
           conditions.any(opponentHasMark('mark_liuxie'), opponentHasMark('mark_qiangliliuxie')),
         ),
-        apply: targets.ownerPet.apply(ops.heal(ownerPetValues.maxHpTimes(0.06))),
+        apply: targets.ownerPet.apply(ops.healByMaxHp(6)),
       },
       effect_mark_defense_advantage_40: defenseAdvantage(40),
       effect_mark_defense_advantage_80: defenseAdvantage(80),

@@ -18,7 +18,6 @@ import {
   skillDamageBonus,
   specialDamage,
 } from '../../shared/damage/damage-conditions'
-import { damageHpLoss } from '../../shared/damage/damage-result'
 import { stackAmount } from '../../shared/marks/apply-mark'
 import { activeOwnerMarks, requireMark, sourceMarkOnNextRound } from '../../shared/marks/mark-queries'
 import { stackCost } from '../../shared/marks/spend-stacks'
@@ -33,6 +32,7 @@ const empty = countMatches(count => count === 0)
 const belowFive = countMatches(count => count < 5)
 const aboveFive = countMatches(count => count > 5)
 const missing = stacks.map(count => 10 - count)
+const drainPerStraw = numberParam({ default: 10, role: 'lifestealPercent' })
 
 @effectGroup({ id: 'balusi' })
 export class StrawEffects {
@@ -114,10 +114,11 @@ export class StrawEffects {
         ),
       },
       effect_skill_heal_10_percent_damage_per_missing_straw: {
+        parameters: { drainPerStraw },
         triggers: [EffectTrigger.OnDamage],
         when: conditions.all(conditions.selfUsesSkill, nonEffectStrikeDamage),
         apply: targets.ownerPet.apply(
-          ops.heal(values.combine(damageHpLoss, missing, (hpLoss, count) => Math.floor((hpLoss * count) / 10))),
+          ops.lifesteal(values.combine(drainPerStraw, missing, (percent, count) => percent * Math.max(0, count))),
         ),
       },
     })

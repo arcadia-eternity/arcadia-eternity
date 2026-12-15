@@ -126,10 +126,14 @@ it('indexes the possible actions of sandbox callbacks while running only the sel
     return [sdk.defineCodeEffect({id:id('custom'),sourceKind:'skill',build:({effectId})=>{
       const heal = sdk.targets.ownerPet.apply(sdk.ops.heal(7));
       const damage = sdk.targets.ownerPet.apply(sdk.ops.dealDamage(10));
+      const drain = sdk.targets.ownerPet.apply(sdk.ops.lifesteal(25));
+      const weaken = sdk.targets.skillTarget.apply(sdk.ops.changeStatStage('def',-1));
       return sdk.defineEffect({id:effectId,triggers:[sdk.EffectTrigger.TurnEnd],
-        apply:sdk.actions.custom([heal,damage], frame=>{
+        apply:sdk.actions.custom([heal,damage,drain,weaken], frame=>{
           const skill=frame.read(sdk.targets.selfSkills.first());
           if(!sdk.hasOperation({operation:'dealDamage',target:'self'})(skill))throw Error('missing conditional damage');
+          if(!sdk.hasOperation({operation:'changeStatStage',stat:'def',direction:'down'})(skill))throw Error('missing stage');
+          if(sdk.parametersOf(skill,{role:'lifestealPercent'})[0]?.defaultValue!==25)throw Error('missing drain');
           heal(frame);
         })});
     }})];

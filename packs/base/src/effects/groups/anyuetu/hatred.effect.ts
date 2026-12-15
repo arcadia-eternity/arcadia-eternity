@@ -110,7 +110,7 @@ export class HatredEffects {
             .where(entry => entry.isActive && entry.tags.includes('exceptional'))
             .condition(checks.exists()),
         ),
-        apply: owner.apply(ops.heal(ownerPetValues.maxHpDividedBy(4))),
+        apply: owner.apply(ops.healByMaxHp(25)),
       },
       effect_skill_gain_negative_mark_reflection: markOnHit(owner, mark('mark_xinlingfanshe')),
     })

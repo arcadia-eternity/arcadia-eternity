@@ -66,9 +66,7 @@ export class AlternatingStanceEffects {
       effect_skill_heal_quarter_hp_loss_dealt_while_braced: {
         triggers: [EffectTrigger.OnDamage],
         when: conditions.all(conditions.selfUsesSkill, isBraced),
-        apply: targets.ownerPet.apply(
-          ops.heal(contexts.damageResult.select(result => Math.floor(result.hpLoss / 4)).first()),
-        ),
+        apply: targets.ownerPet.apply(ops.lifesteal(25)),
       },
       effect_skill_add_next_incoming_attack_power_reduction: markOnHit(
         targets.ownerPet,

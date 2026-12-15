@@ -71,9 +71,7 @@ export class FeideEffects {
     const rollFear = conditions.chance(fearChance)
     const silenceChance = numberParam({ default: 10, markId: SILENCE, tags: ['skill_effect_probability'] })
 
-    const healFromDamage = ownerPet.apply(
-      ops.heal(contexts.damageResult.select(result => Math.floor(result.hpLoss * 0.5)).first()),
-    )
+    const healFromDamage = ownerPet.apply(ops.lifesteal(50))
 
     return defineEffects({
       effect_ability_increase_attack_damage_5_percent: {
@@ -130,14 +128,7 @@ export class FeideEffects {
         triggers: [EffectTrigger.OnDefeat],
         priority: 0,
         when: conditions.all(conditions.selfUsesSkill, conditions.damageTargetBelongsToOtherPlayer),
-        apply: ownerPet.apply(
-          ops.heal(
-            ownerPet
-              .first()
-              .attribute('maxHp')
-              .map(hp => Math.floor(hp * 0.17)),
-          ),
-        ),
+        apply: ownerPet.apply(ops.healByMaxHp(17)),
       },
       effect_mark_add_power_35_to_youpan_next_turn: {
         triggers: [EffectTrigger.AfterUseSkillCheck],

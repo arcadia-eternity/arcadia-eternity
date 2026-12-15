@@ -97,9 +97,7 @@ export class FengyongEffects {
         triggers: [EffectTrigger.OnDamage] as const,
         priority: 0,
         when: conditions.all(conditions.selfUsesSkill, conditions.damageTargetBelongsToOtherPlayer, opponentHasFengwen),
-        apply: targets.ownerPet.apply(
-          ops.heal(contexts.damageResult.select(result => Math.floor(result.hpLoss * 0.1)).first()),
-        ),
+        apply: targets.ownerPet.apply(ops.lifesteal(10)),
       },
       effect_skill_add_mark_opponent_fengwen: markOnHit(targets.opponentActive, fengwen, { stack: 1 }),
       effect_skill_consume_opponent_fengwen_1_to_add_mabi: {

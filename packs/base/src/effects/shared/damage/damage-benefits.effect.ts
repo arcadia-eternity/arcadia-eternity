@@ -25,9 +25,7 @@ export const officialDamageBenefitEffects = defineEffects({
   effect_skill_heal_25_percent_damage_dealt: {
     triggers: [EffectTrigger.OnDamage],
     when: conditions.selfUsesSkill,
-    apply: targets.ownerPet.apply(
-      ops.heal(contexts.damageResult.select(event => Math.floor(event.hpLoss * 0.25)).first()),
-    ),
+    apply: targets.ownerPet.apply(ops.lifesteal(25)),
   },
   effect_skill_add_rage_25_if_damage_over_100: {
     triggers: [EffectTrigger.OnDamage],

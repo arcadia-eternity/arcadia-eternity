@@ -1286,6 +1286,25 @@ function installRule(
   return source.battle.configSystem.addScopedConfigModifier(key, modifier, target)
 }
 
+function percentageOf(base: number, percent: number) {
+  if (percent < 0) throw new Error('Expected non-negative percentage')
+  return settleMagnitude((base * percent) / 100, 'percentage amount')
+}
+
+function damageShare(percent: C.NumericInput) {
+  return value<number, 'optional'>(ctx => {
+    const result = nearestContext(ctx, DamageContext)?.result
+    if (!result) return
+    const rate = read(ctx, percent)
+    if (rate !== undefined) return percentageOf(result.hpLoss, finiteNumericInput(rate))
+  })
+}
+
+function healPet(ctx: Frame, pet: Pet, amount: number) {
+  const source = engine(ctx)
+  heal(new HealContext(source, source.source, pet, amount))
+}
+
 const operatorFactories: OperatorFactories = {
   castSkill:
     (input, { target = 'skill', rageCost = 'normal' } = {}) =>
@@ -1614,11 +1633,15 @@ const operatorFactories: OperatorFactories = {
         if (event.battle !== engine(ctx).battle) throw new Error('Cross-battle rage context')
       },
     ),
-  heal: amount =>
-    numeric(amount, (ctx, pet, n) => {
-      const source = engine(ctx)
-      heal(new HealContext(source, source.source, pet, n))
-    }),
+  heal: amount => numeric(amount, healPet),
+  lifesteal: percent => operatorFactories.heal(damageShare(percent)),
+  healByMaxHp: percent =>
+    numeric<Pet>(percent, (ctx, pet, rate) => healPet(ctx, pet, percentageOf(pet.stat.maxHp, rate))),
+  healByLostHp: percent =>
+    numeric<Pet>(percent, (ctx, pet, rate) =>
+      healPet(ctx, pet, percentageOf(Math.max(0, pet.stat.maxHp - pet.currentHp), rate)),
+    ),
+  reflectDamage: percent => operatorFactories.dealDamage(damageShare(percent)),
   dealDamage: (amount, options = {}) => {
     const { damageType = DamageType.Effect, element, policy = {}, credit } = options
     if (credit !== undefined && credit !== 'markApplier') throw new Error('Invalid effect damage credit')

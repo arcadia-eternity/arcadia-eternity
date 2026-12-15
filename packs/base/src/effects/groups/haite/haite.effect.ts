@@ -30,9 +30,7 @@ export class HaiteEffects {
         conditions.selfUsesSkill,
         contexts.skillUse.condition((_, casts) => casts.some(cast => cast.category === category)),
       )
-    const eighthSignalHeal = targets.ownerPet.apply(
-      ops.heal(targets.ownerPet.select(pet => Math.floor(pet.stat.maxHp / 6)).first()),
-    )
+    const eighthSignalHeal = targets.ownerPet.apply(ops.healByMaxHp(100 / 6))
 
     return defineEffects({
       effect_ability_add_fengsu_2_at_battle_start: {

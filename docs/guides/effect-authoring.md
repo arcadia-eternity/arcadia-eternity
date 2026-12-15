@@ -54,7 +54,17 @@ const drains = targets.ownerMarks.where(hasOperation({ operation: 'reduceRage', 
 const heals = operationsOf(skill, { operation: 'heal', target: 'self' })
 ```
 
-操作名与 `ops` 的方法名一致。每条结果包含 `effectId`、`operation` 和可确定的 `target`。同一效果对同一目标重复执行同名操作只列一条。无法静态确定目标时，按操作名仍能查到，指定目标则不匹配。
+操作名与 `ops` 的方法名一致。每条结果包含 `effectId`、`operation` 和可确定的 `target`。`changeStatStage` 还记录 `stat` 与 `direction`。同一效果内所有字段相同的记录只列一次。无法静态确定的字段留空，查询时指定该字段则不匹配。
+
+例如，火源斩在对手为火系时降低物防。下面的筛选可以在选招前找到它并降低怒耗，无需执行本次命中的条件判断。
+
+```ts
+const lowerDefense = { operation: 'changeStatStage', stat: 'def', direction: 'down' } as const
+const moves = targets.selfSkills.where(hasOperation(lowerDefense))
+const discount = targets.ownerPet.apply(ops.addSkillModifier({ hasOperation: lowerDefense }, 'rage', 'delta', -5))
+```
+
+`stat`、`direction` 和 `target` 必须命中同一条操作。方向取声明时的变化量符号，正数为 `up`，负数为 `down`。`values.choose` 登记各分支，零和无法推断的动态公式不推断方向。手写 `operations` 可以为同一目标和属性补充方向。实际结算时的升降仍用 `conditions.statStageChange` 判断。
 
 查询会合并 `actions.sequence`、`actions.choose` 的两条分支和 `consumeStacks` 的支付成功动作，不执行条件、抽取随机数或追踪后续触发的其他效果。普通攻击的基础伤害不计入 `dealDamage`。例如雷龙之息按实际伤害的 25% 回复体力，能查到 `heal`，即使公式没有可单独修改的治疗量参数。
 
@@ -84,7 +94,7 @@ const recovery = defineEffect({
 })
 ```
 
-`tag` 适合拳系、吸血等创作者定义的分类。`hasOperation('heal')` 同时匹配直接回血和通过伤害回血。查询具体印记的施加、消耗、移除等关系时使用 `hasMarkRelation`。
+`tag` 适合拳系等创作者定义的分类。`lifesteal`、`healByMaxHp` 和 `healByLostHp` 同时登记 `heal`，`reflectDamage` 同时登记 `dealDamage`。只找吸血时用 `hasOperation('lifesteal')`。手写 `ops.heal` 的公式不会自动推断为吸血。查询具体印记的施加、消耗、移除等关系时使用 `hasMarkRelation`。
 
 选招限制在 `OnDetermineSelections` 执行。例如 `targets.selfPlayer.apply(ops.disableSelections(option => option.type === 'switch-pet'))` 禁止己方换宠。谓词的第二个参数是本次选招的玩家。只有该玩家在选择器结果中时才会执行限制。
 
@@ -234,6 +244,7 @@ const bonusRage = targets.ownerPet.apply(
 
 ```ts
 const bonus = targets.ownerPet.apply(ops.addEffectParameterModifier({ kind: 'skill', role: 'rageGain' }, 'delta', 5))
+const drain = targets.ownerPet.apply(ops.addSkillParameterModifier({ role: 'lifestealPercent' }, 'delta', 10))
 const ability = targets.selfPlayer.apply(
   ops.addEffectParameterModifier({ kind: 'mark', tag: 'ability', role: 'heal' }, 'percent', 50),
 )
@@ -242,11 +253,15 @@ const emblem = targets.ownerPet.apply(
 )
 ```
 
+`drain` 将吸血比例提高 10 个百分点。例如雷龙之息从 25% 提高到 35%。固定治疗量 `heal` 与吸血比例各自独立。需要调整实际治疗量时，使用治疗事件修饰或 `OnBeforeHeal`。
+
 `kind` 选择产生效果的技能或印记。`baseId` 可传单个 ID 或数组。规则里的 `tag` 指来源标签，`parametersOf` 里的 `tag` 指参数标签。技能还可以按属性和类别筛选。调整技能本身的怒耗用 `addSkillModifier` 的 `rage`，调整技能效果的回怒量用 `rageGain`。`markRelation` 与普通效果角色组合时先筛选整个来源，再调整来源中符合用途的参数。与印记角色组合时只匹配关联上绑定的参数。
 
 | 效果                                         | 参数角色                                                      |
 | -------------------------------------------- | ------------------------------------------------------------- |
 | 回怒、减怒、治疗、直接伤害                   | `rageGain`、`rageLoss`、`heal`、`damage`                      |
+| 吸血、反伤的百分数                           | `lifestealPercent`、`reflectDamagePercent`                    |
+| 按最大体力、已损失体力恢复的百分数           | `healMaxHpPercent`、`healLostHpPercent`                       |
 | 设置怒气、余额下限、获得上限、怒气转伤害系数 | `rage`、`rageFloor`、`rageGainLimit`、`rageDamageCoefficient` |
 | 怒气、治疗的增量和百分比                     | `rageDelta`、`ragePercent`、`healDelta`、`healPercent`        |
 | 伤害增量、百分比                             | `damageDelta`、`damagePercent`                                |

@@ -78,10 +78,7 @@ export class EclipseEffects {
           ctx.ops.setEffectState(damageBalance, 0)
         },
       },
-      effect_skill_heal_self_17_percent_max_hp_in_solar_eclipse: onSkillHit(
-        owner.apply(ops.heal(owner.first().map(pet => Math.floor((pet.stat.maxHp * 17) / 100)))),
-        hasSolar,
-      ),
+      effect_skill_heal_self_17_percent_max_hp_in_solar_eclipse: onSkillHit(owner.apply(ops.healByMaxHp(17)), hasSolar),
       effect_skill_add_power_50_in_lunar_eclipse: afterSkillCheck(contexts.skillUse.apply(ops.addPower(50)), hasLunar),
       effect_skill_grant_next_round_damage_reduction_in_solar_eclipse: onSkillHit(grantStarSurge, hasSolar),
       effect_mark_reduce_incoming_damage_35_percent_next_round: {

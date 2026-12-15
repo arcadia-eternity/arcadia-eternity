@@ -53,9 +53,7 @@ export class QiaobaEffects {
     const selfSpaUp = targets.ownerPet.apply(ops.changeStatStage('spa', 1))
     const selfSpdUp = targets.ownerPet.apply(ops.changeStatStage('spd', 1))
 
-    const healQuarter = targets.ownerPet.apply(
-      ops.heal(targets.ownerPet.select(pet => Math.floor(pet.stat.maxHp * 0.25)).first()),
-    )
+    const healQuarter = targets.ownerPet.apply(ops.healByMaxHp(25))
 
     const selfSkillUse = contexts.skillUse
     const selfSkillPower = selfSkillUse.apply(ops.addPower(35))

@@ -61,17 +61,7 @@ export class MoumouEffects {
         ),
       ),
       effect_skill_raise_atk_1_stage_heal_self_17_percent_max_hp_before_hit: beforeSkillHit(
-        actions.sequence(
-          ownerPet.apply(ops.changeStatStage('atk', 1)),
-          ownerPet.apply(
-            ops.heal(
-              ownerPet
-                .select(pet => pet.stat.maxHp)
-                .first()
-                .map(maxHp => Math.floor(maxHp * 0.17)),
-            ),
-          ),
-        ),
+        actions.sequence(ownerPet.apply(ops.changeStatStage('atk', 1)), ownerPet.apply(ops.healByMaxHp(17))),
       ),
       effect_skill_add_rage_50_if_previous_skill_missed: afterSkillCheck(
         ownerPet.apply(ops.addRage(50)),

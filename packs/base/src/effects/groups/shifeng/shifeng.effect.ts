@@ -69,7 +69,7 @@ function powerWhen(gender: Condition, bonus: number) {
 
 function drainWhen(gender: Condition, amount: number) {
   const drain = targets.skillTarget.apply(ops.dealDamage(amount))
-  const restore = targets.ownerPet.apply(ops.heal(contexts.damageResult.select(result => result.hpLoss).first()))
+  const restore = targets.ownerPet.apply(ops.lifesteal(100))
   return {
     triggers: [EffectTrigger.OnHit, EffectTrigger.OnDamage] as const,
     priority: 0,

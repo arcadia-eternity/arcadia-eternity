@@ -35,14 +35,7 @@ export class MikaEffects {
     const defDown = opponentActive.apply(ops.changeStatStage('def', -1))
     const spaUp = ownerPet.apply(ops.changeStatStage('spa', 1))
     const rageUp = ownerPet.apply(ops.addRage(20))
-    const healQuarter = ownerPet.apply(
-      ops.heal(
-        ownerPet
-          .select(pet => pet.stat.maxHp)
-          .first()
-          .map(v => Math.floor(v * 0.25)),
-      ),
-    )
+    const healQuarter = ownerPet.apply(ops.healByMaxHp(25))
 
     const selfSkillHit = conditions.selfUsesSkill
 

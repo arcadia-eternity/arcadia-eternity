@@ -20,10 +20,9 @@ import { nonEffectStrikeDamage, skillDamageBonus } from '../../shared/damage/dam
 import { markOnHit } from '../../shared/marks/apply-mark'
 import { requireMark, targetMarksById } from '../../shared/marks/mark-queries'
 import { afterSkillCheck, beforeSkillHit } from '../../shared/skills/skill-events'
+import { combatStats, stageOperations } from '../../shared/stat-stages/stage-operations'
 
 const doublePowerChance = numberParam({ default: 5, tags: ['skill_effect_probability'] })
-
-const combatStats = ['atk', 'def', 'spa', 'spd', 'spe'] as const
 
 function stageLevels(pet: Pet, stat?: string) {
   return pet.marks.flatMap(mark =>
@@ -122,7 +121,7 @@ export class SealAndSuccessionEffects {
         }),
         operations: [
           { operation: 'clearStatStages', target: 'skillTarget' },
-          { operation: 'changeStatStage', target: 'skillTarget' },
+          ...stageOperations('skillTarget', 'down'),
         ],
       },
       effect_skill_double_power_5_percent: {
@@ -162,7 +161,7 @@ export class SealAndSuccessionEffects {
       effect_ability_heal_17_percent_max_hp_after_defeating_opponent: {
         triggers: [EffectTrigger.OnDefeat],
         when: ownerDefeatsOpponent,
-        apply: owner.apply(ops.heal(owner.select(pet => Math.floor(pet.stat.maxHp * 0.17)).first())),
+        apply: owner.apply(ops.healByMaxHp(17)),
       },
       effect_ability_gain_30_rage_after_defeating_opponent: {
         triggers: [EffectTrigger.OnDefeat],
@@ -173,7 +172,7 @@ export class SealAndSuccessionEffects {
       effect_emblem_grant_dailizhiying_to_defeating_opponent: grantToVictor('mark_dailizhiying'),
       effect_mark_raise_random_defense_on_next_opponent_entry_and_refill_satan_rage: {
         operations: [
-          { operation: 'changeStatStage', target: 'opponent' },
+          ...stageOperations('opponent', 'up', ['def', 'spd']),
           { operation: 'setRage', target: 'opponent' },
           'setMinimumRageBalance',
           'removeMark',
@@ -212,10 +211,7 @@ export class SealAndSuccessionEffects {
             incoming.apply(ops.changeStatStage('atk', 1)),
             incoming.apply(ops.changeStatStage('spa', 1)),
           ),
-          actions.choose(
-            incomingIsSatan,
-            incoming.apply(ops.heal(incoming.select(pet => Math.floor(pet.stat.maxHp / 2)).first())),
-          ),
+          actions.choose(incomingIsSatan, incoming.apply(ops.healByMaxHp(50))),
           targets.sourceMark.apply(ops.removeMark()),
         ),
       },

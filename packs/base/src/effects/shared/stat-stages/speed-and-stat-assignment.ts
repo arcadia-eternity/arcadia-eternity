@@ -47,17 +47,20 @@ export function buildSpeedAndStatAssignment() {
       when: conditions.all(conditions.selfUsesSkill, ownerHasMark('mark_shijianfaze')),
       apply: targets.opponentActive.apply(ops.changeStatStage('spe', -2)),
     },
-    effect_skill_set_self_spa_to_atk: beforeSkillHit(
-      targets.ownerPet.apply(
-        ops.changeStatStage(
-          'spa',
-          ownerMarksById('stat_stage_atk_up')
-            .select(mark => mark.stack)
-            .all()
-            .map(amounts => stageDelta(amounts[0] ?? 0)),
+    effect_skill_set_self_spa_to_atk: {
+      operations: [{ operation: 'changeStatStage', target: 'self', stat: 'spa', direction: 'up' }],
+      ...beforeSkillHit(
+        targets.ownerPet.apply(
+          ops.changeStatStage(
+            'spa',
+            ownerMarksById('stat_stage_atk_up')
+              .select(mark => mark.stack)
+              .all()
+              .map(amounts => stageDelta(amounts[0] ?? 0)),
+          ),
         ),
+        ownerHasMark('stat_stage_atk_up'),
       ),
-      ownerHasMark('stat_stage_atk_up'),
-    ),
+    },
   })
 }

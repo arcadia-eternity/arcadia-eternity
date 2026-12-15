@@ -23,6 +23,10 @@ export function activationCost(effect: { consumesStacks?: number | 'all' }, conf
   return cost
 }
 const declarations = new WeakMap<object, Options & { readonly default: ParameterScalar }>()
+export function declaredDefault(parameter: object) {
+  return declarations.get(parameter)?.default
+}
+
 const scalarSchemas = { number: z.number(), string: z.string(), boolean: z.boolean() }
 const invalidDefault = {
   number: 'Non-finite parameter default',

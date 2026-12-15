@@ -41,7 +41,10 @@ function fixture() {
       [paralysis.id, paralysis],
     ]),
   })
-  installEffectParameters(battle.configSystem, effects)
+  installEffectParameters(battle.configSystem, {
+    ...effects,
+    reflect: generatedVitalSequences.effect_mark_reflect_damage_1_4,
+  })
   const use = (player = a) => {
     const pet = player.activePet
     const cast = new UseSkillContext(new TurnContext(battle), player, pet, AttackTargetOpinion.opponent, pet.skills[0])

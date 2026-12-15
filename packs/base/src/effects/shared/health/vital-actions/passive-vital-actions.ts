@@ -9,8 +9,6 @@ import {
   type EffectFrame,
 } from '@arcadia-eternity/battle/authoring'
 import { above, below } from '../../attributes/number-conditions'
-import { ownerPetValues } from '../../attributes/pet-values'
-import { damageHpLoss } from '../../damage/damage-result'
 import { fieldHasMark, opponentHasMark, ownerHasMark } from '../../marks/mark-queries'
 import { onSkillHit } from '../../skills/skill-events'
 import { afterOpponentSkill, nonStatusSkillUse } from '../../skills/skill-queries'
@@ -42,10 +40,10 @@ export function buildPassiveVitalActions() {
       triggers: [EffectTrigger.TurnEnd],
       priority: 0,
       when: conditions.all(conditions.ownerIsActive, fieldHasMark('mark_global_qingtian')),
-      apply: actions.sequence(targets.ownerPet.apply(ops.heal(ownerPetValues.maxHpDividedBy(16)))),
+      apply: actions.sequence(targets.ownerPet.apply(ops.healByMaxHp(6.25))),
     },
     effect_ability_heal_1_8_max_hp_when_rage_gt_opponent: onSkillHit(
-      actions.sequence(targets.ownerPet.apply(ops.heal(ownerPetValues.maxHpDividedBy(8)))),
+      actions.sequence(targets.ownerPet.apply(ops.healByMaxHp(12.5))),
       above(
         targets.selfPlayer.select(player => player.currentRage).first(),
         targets.opponentPlayer.select(player => player.currentRage).first(),
@@ -61,7 +59,7 @@ export function buildPassiveVitalActions() {
           targets.opponentPlayer.select(player => player.currentRage).first(),
         ),
       ),
-      apply: actions.sequence(targets.ownerPet.apply(ops.heal(damageHpLoss.map(n => Math.floor(n / 2))))),
+      apply: actions.sequence(targets.ownerPet.apply(ops.lifesteal(50))),
     },
     effect_ability_huafenmiman_damage_opponent_25_per_turn: {
       triggers: [EffectTrigger.TurnEnd],
