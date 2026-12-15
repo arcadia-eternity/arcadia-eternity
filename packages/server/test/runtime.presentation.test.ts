@@ -4,6 +4,7 @@ import { join } from 'node:path'
 import { ServerEnvironmentRegistry } from '../src/runtime/environments'
 import { createSingleProcessApp } from '../src/runtime/app'
 import { createNpmFixture } from './fixtures/npm'
+import { skillMarkRelationKey } from '@arcadia-eternity/const'
 
 it('publishes remote URLs without downloading and streams package files without cache, including HEAD and Range', async () => {
   const fixture = await createNpmFixture({ presentation: true, includeCatalog: true })
@@ -33,6 +34,12 @@ it('publishes remote URLs without downloading and streams package files without 
       first.remoteResources?.find(resource => resource.projectId === 'base' && resource.id === dilan)?.url,
     ).toMatch(/^https:\/\//)
     expect(content.skills.every(skill => !Object.hasOwn(skill, 'effect'))).toBe(true)
+    expect(content.effectMarkRelations?.[skillMarkRelationKey('skill_zhengqihuishou')]).toEqual(
+      expect.arrayContaining([
+        { markId: 'mark_shuizhengqi', relationType: 'consumes' },
+        { markId: 'mark_zhengliushui', relationType: 'adds' },
+      ]),
+    )
     expect(content.marks.every(mark => !Object.hasOwn(mark, 'effect') && !Object.hasOwn(mark, 'config'))).toBe(true)
     const builtin = app.environments.list().find(entry => entry.isDefault)!
     const official = app.environments.content(builtin.id)

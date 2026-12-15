@@ -1,8 +1,6 @@
-/** Presentation references for battle skill tooltips and the species encyclopedia. */
-export interface EffectMarkRelation {
-  readonly markId: string
-  readonly relationType: 'adds' | 'removes' | 'consumes'
-}
+import type { EffectMarkRelation } from '@arcadia-eternity/const'
+
+export type { EffectMarkRelation }
 
 export const officialEffectMarkRelations: Readonly<Record<string, readonly EffectMarkRelation[]>> = {
   effect_skill_add_ground_area_or_upgrade: [

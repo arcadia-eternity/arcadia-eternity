@@ -16,6 +16,8 @@ import {
   readElementCatalog,
   readEnhancementStages,
   readNatureCatalog,
+  skillMarkRelationKey,
+  type EffectMarkRelations,
 } from '@arcadia-eternity/const'
 import { presentationIndex } from './presentation'
 
@@ -28,8 +30,12 @@ export function buildDisplayCatalog(
   data: ContentPrototypeData,
   manifests: readonly PresentationManifest[] = [],
   packages: readonly DisplayPackage[] = [],
-  { includeRuleDetails = false } = {},
+  {
+    includeRuleDetails = false,
+    effectMarkRelations,
+  }: { includeRuleDetails?: boolean; effectMarkRelations?: EffectMarkRelations } = {},
 ) {
+  const publicRelations: Record<string, EffectMarkRelations[string]> = {}
   const text = (raw: unknown) => {
     const record = raw as Record<string, unknown>
     return {
@@ -62,9 +68,14 @@ export function buildDisplayCatalog(
       return { ...species, ...text(raw) }
     }),
     skills: data.skills.map(raw => {
-      const { effect: _effect, ...display } = parseWithErrors(SkillSchema, raw)
-      return { ...display, ...(includeRuleDetails && _effect && { effect: _effect }), ...text(raw) }
+      const { effect, ...display } = parseWithErrors(SkillSchema, raw)
+      if (!includeRuleDetails && effectMarkRelations && effect?.length) {
+        const rows = effect.flatMap(id => (Object.hasOwn(effectMarkRelations, id) ? effectMarkRelations[id] : []))
+        if (rows.length) publicRelations[skillMarkRelationKey(display.id)] = rows
+      }
+      return { ...display, ...(includeRuleDetails && effect && { effect }), ...text(raw) }
     }),
+    ...(effectMarkRelations && { effectMarkRelations: includeRuleDetails ? effectMarkRelations : publicRelations }),
     marks: data.marks.map(raw => {
       const { id, tags, presentation, config, effect } = validateMark(raw)
       return {
