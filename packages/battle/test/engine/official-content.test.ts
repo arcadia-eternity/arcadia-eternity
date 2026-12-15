@@ -93,6 +93,75 @@ it('infers mark relations once per effect, mark and operation across repeated sk
   ])
 })
 
+it('keeps payments, projected values, random branches and field operations tied to their direct targets', () => {
+  const directory = content()
+  const skill = (id: string) => directory.getSkill(id as baseSkillId)
+  const { skillMarkRelations, hasMarkRelation, skillParameters } = effectAuthoring
+  const burn = { operation: 'consume', target: 'opponent', markId: 'mark_shaoshang' } as const
+  expect(hasMarkRelation(burn)(skill('skill_huohuayinbao'))).toBe(true)
+  expect(hasMarkRelation(burn)(skill('skill_xuanmuhuoguang'))).toBe(false)
+  expect(skillParameters(skill('skill_huohuayinbao'), { ...burn, role: 'cost' })).toEqual([])
+  expect(skillParameters(skill('skill_judafengci'), { ...burn, markId: 'mark_fengwen', role: 'cost' })).toHaveLength(1)
+  expect(skillMarkRelations(skill('skill_kongqipao'), { operation: 'consume' })).toMatchObject([
+    { target: 'self', markId: 'mark_kongqichuliang' },
+  ])
+  expect(skillMarkRelations(skill('skill_feiliuzhixia'), { operation: 'check' })).toMatchObject([
+    { target: 'self', markId: 'mark_shunliu' },
+  ])
+  expect(skillMarkRelations(skill('skill_qimiaotouzi'), { operation: 'add' }).map(row => row.markId)).toEqual([
+    'mark_yidui',
+    'mark_shunzi',
+  ])
+  expect(skillMarkRelations(skill('skill_taifengyubao'), { operation: 'add', target: 'self' })).toHaveLength(7)
+  expect(skillMarkRelations(skill('skill_bingci'), { operation: 'check' }).map(row => row.markId)).toEqual([
+    'mark_erjibingyao',
+    'mark_sanjibingyao',
+  ])
+  expect(skillMarkRelations(skill('skill_yinjiu'), { operation: 'remove' }).map(row => row.markId)).toEqual([
+    'mark_weizui',
+  ])
+  expect(
+    skillMarkRelations(skill('skill_quezhiaige'), { operation: 'remove', markId: 'mark_kaiping' }).map(
+      row => row.target,
+    ),
+  ).toEqual(['self', 'opponent'])
+  const clear = skill('skill_kongbaishijie')
+  expect(hasMarkRelation({ operation: 'remove', target: 'skillTarget', markId: 'mark_ranliao' })(clear)).toBe(true)
+  expect(hasMarkRelation({ operation: 'remove', target: 'field', markId: 'mark_global_qingtian' })(clear)).toBe(true)
+  expect(hasMarkRelation({ operation: 'remove', target: 'field', markId: 'mark_ranliao' })(clear)).toBe(false)
+  expect(hasMarkRelation({ markId: 'mark_nuoji_dongfeng' })(skill('skill_wanshijubei'))).toBe(false)
+})
+
+it('expands inferred and declared categories against only the skill’s own catalog', () => {
+  const original = content()
+  const extra = [
+    { id: 'community:shield', config: { isShield: true } },
+    { id: 'community:poison', tags: ['exceptional'] },
+    { id: 'community:field', scope: 'battle', tags: ['exceptional'] },
+  ]
+  const extended = createOfficialContent({ ...data, marks: [...data.marks, ...extra] }, 'extended')
+  const { skillMarkRelations } = effectAuthoring
+  for (const id of ['skill_qusedanji', 'skill_qipiankongjian']) {
+    const filter = {
+      operation: 'remove',
+      target: 'skillTarget',
+      mark: { isShield: true, idPrefix: 'community:' },
+    } as const
+    const skill = extended.getSkill(id as baseSkillId)
+    expect(skillMarkRelations(skill, filter).map(row => row.markId)).toEqual(['community:shield'])
+    expect(skillMarkRelations(original.getSkill(id as baseSkillId), filter)).toEqual([])
+    expect(collectEffectMarkRelations([skill])[skill.effects[0].id]).toContainEqual({
+      markId: 'community:shield',
+      relationType: 'removes',
+      target: 'skillTarget',
+      isShield: true,
+    })
+  }
+  const cleanse = extended.getSkill('skill_xiangjiaohuti' as baseSkillId)
+  const rows = skillMarkRelations(cleanse, { operation: 'remove', target: 'self', mark: { idPrefix: 'community:' } })
+  expect(rows.map(row => row.markId)).toEqual(['community:poison'])
+})
+
 it('validates a whole player creation batch before allocating instances', () => {
   const directory = content()
   for (const invalid of ['schema', 'reference'] as const) {
@@ -579,6 +648,62 @@ async function officialFixture(recipe: (typeof formats)[number]['recipe'], skill
   }
   return { battle, actor, target, cast, giveMark, catalog }
 }
+
+it('引爆种子直接引爆寄生炸弹，不需要也不消耗种子能量', async () => {
+  const { battle, actor, target, cast, giveMark } = await officialFixture(standard.arcadiaEnvironment, [
+    'skill_yinbaozhongzi',
+  ])
+  for (const stack of [0, 4]) {
+    if (stack) giveMark(actor, 'mark_zhongzinengliang', stack)
+    giveMark(target, 'mark_jishengzhadan')
+    actor.currentRage = 100
+    target.currentHp = target.stat.maxHp
+    const use = cast(0)
+    use.setSureHit()
+    expect(battle.phaseManager.run(new SkillPhase(use)).success).toBe(true)
+    expect(target.marks.some(mark => mark.baseId === 'mark_jishengzhadan')).toBe(false)
+    expect(target.currentHp).toBe(target.stat.maxHp - 300)
+    expect(actor.marks.find(mark => mark.baseId === 'mark_zhongzinengliang')?.stack ?? 0).toBe(stack)
+  }
+})
+
+it.each([
+  { marks: ['mark_zhongdu', 'mark_shihua'], bonus: 85 },
+  { marks: ['mark_zhongdu', 'mark_haipa'], bonus: 0 },
+  { marks: ['mark_zhongdu'], bonus: 0 },
+  { marks: ['mark_shihua'], bonus: 0 },
+])('致命之钳对手具有 $marks 时暴击率增加 $bonus 个百分点', async ({ marks, bonus }) => {
+  const { battle, target, cast, giveMark } = await officialFixture(standard.arcadiaEnvironment, [
+    'skill_zhimingzhiqian',
+  ])
+  for (const mark of marks) giveMark(target, mark)
+  const use = cast(0)
+  const initial = use.critRate
+  battle.applyEffects(use, EffectTrigger.AfterUseSkillCheck)
+  expect(use.critRate).toBe(initial + bonus)
+})
+
+it.each([
+  { hypnotized: false, accuracy: 40 },
+  { hypnotized: true, accuracy: 60 },
+])('睡眠光线命中率为 $accuracy% 时只判定一次，命中即睡眠', async ({ hypnotized, accuracy }) => {
+  const { battle, actor, target, cast, giveMark } = await officialFixture(standard.arcadiaEnvironment, [
+    'skill_shuimianguangxian',
+  ])
+  if (hypnotized) giveMark(target, 'mark_cuimian')
+  const random = vi.spyOn(battle, 'random').mockReturnValue(0.99)
+  for (const hits of [false, true]) {
+    actor.currentRage = 100
+    const use = cast(0)
+    use.setSureNoCrit()
+    random.mockClear().mockReturnValueOnce(accuracy / 100 + (hits ? 0 : 0.001))
+    expect(battle.phaseManager.run(new SkillPhase(use)).success).toBe(true)
+    expect(use.accuracy).toBe(accuracy)
+    expect(use.hitResult).toBe(hits)
+    expect(target.marks.some(mark => mark.baseId === 'mark_shuimian')).toBe(hits)
+    expect(random).toHaveBeenCalledTimes(1)
+  }
+})
 
 it('credits 定时炸弹 to its caster without triggering the skill again on expiry', async () => {
   const { battle, actor, target, cast } = await officialFixture(standard.arcadiaEnvironment, ['skill_dingshizhadan'])

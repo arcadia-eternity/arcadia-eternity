@@ -48,9 +48,7 @@ const TAOHONG = 'mark_taohongyinji'
 const LIANJIE = 'mark_hongxinlianjie'
 
 /** 红心印记 and its 3-turn substitute 桃红印记 share the same trigger tag. */
-const hasHongxinMark: Condition = targets.ownerMarks
-  .where(mark => mark.tags.includes('hongxinyinji_tag'))
-  .condition(checks.exists())
+const hasHongxinMark: Condition = targets.ownerMarks.byMark({ tag: 'hongxinyinji_tag' }).condition(checks.exists())
 
 /** Only the real stackable 红心印记 is consumed; 桃红印记 is a timed substitute. */
 const hasRealHongxinMark: Condition = ownerHasMark(HONGXIN)
@@ -60,7 +58,7 @@ const hasRealHongxinMark: Condition = ownerHasMark(HONGXIN)
  * skill's actual target: 红心连接 is a self-target status skill but still needs
  * to see the opponent's 心之印记.
  */
-const opponentHeartMarks = opponentActiveMarks.where(mark => mark.tags.includes('xinzhiyinji_tag'))
+const opponentHeartMarks = opponentActiveMarks.byMark({ tag: 'xinzhiyinji_tag' })
 
 const comboReady = conditions.all(hasHongxinMark, opponentHeartMarks.condition(checks.exists()))
 

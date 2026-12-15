@@ -86,23 +86,26 @@ export class ElementalEmpowermentEffects {
         const stat = stats[ctx.read(statIndex)]
         if (stat) targets.ownerPet.apply(ops.changeStatStage(stat, 1))(ctx)
       }),
-      effect_skill_heal_25_percent_max_hp_doubled_with_status_or_stage_debuff: onSkillHit(
-        targets.ownerPet.apply(
-          ops.heal(
-            targets.ownerPet
-              .select(pet => {
-                const impaired = pet.marks.some(
-                  mark =>
-                    mark.isActive &&
-                    (mark.tags.some(tag => tag === 'status' || tag === 'exceptional') ||
-                      ('level' in mark && typeof mark.level === 'number' && mark.level < 0)),
-                )
-                return Math.floor(pet.stat.maxHp * (impaired ? 0.5 : 0.25))
-              })
-              .first(),
+      effect_skill_heal_25_percent_max_hp_doubled_with_status_or_stage_debuff: {
+        markRelations: [{ operation: 'check', target: 'self', mark: { tag: ['status', 'exceptional'] } }],
+        ...onSkillHit(
+          targets.ownerPet.apply(
+            ops.heal(
+              targets.ownerPet
+                .select(pet => {
+                  const impaired = pet.marks.some(
+                    mark =>
+                      mark.isActive &&
+                      (mark.tags.some(tag => tag === 'status' || tag === 'exceptional') ||
+                        ('level' in mark && typeof mark.level === 'number' && mark.level < 0)),
+                  )
+                  return Math.floor(pet.stat.maxHp * (impaired ? 0.5 : 0.25))
+                })
+                .first(),
+            ),
           ),
         ),
-      ),
+      },
       effect_skill_raise_atk_spa_1_stage: beforeSkillHit(
         actions.sequence(
           targets.ownerPet.apply(ops.changeStatStage('atk', 1)),

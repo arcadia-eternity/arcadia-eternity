@@ -25,14 +25,13 @@ const MIANYIYICHANG = 'mark_mianyiyichang'
 
 const weizui = activeOwnerMarks(WEIZUI)
 const lanzui = activeOwnerMarks(LANZUI)
-const hasWeizui = weizui.first().map(mark => mark !== undefined)
-const hasLanzui = lanzui.first().map(mark => mark !== undefined)
-const hasAnyDrunk = conditions.any(
-  targets.ownerMarks.condition((_, marks) => marks.some(mark => mark.baseId === WEIZUI && mark.isActive)),
-  targets.ownerMarks.condition((_, marks) => marks.some(mark => mark.baseId === LANZUI && mark.isActive)),
-)
+const hasWeizui = weizui.condition((_, marks) => marks.length > 0)
+const hasLanzui = lanzui.condition((_, marks) => marks.length > 0)
+const hasAnyDrunk = conditions.any(hasWeizui, hasLanzui)
+const drunkBonus = (light: Action, heavy: Action) => actions.choose(hasLanzui, heavy, actions.choose(hasWeizui, light))
 
-const consumeDrunk = actions.sequence(weizui.apply(ops.removeMark()), lanzui.apply(ops.removeMark()))
+const removeWeizui = weizui.apply(ops.removeMark())
+const consumeDrunk = actions.sequence(removeWeizui, lanzui.apply(ops.removeMark()))
 
 @effectGroup({ id: 'pangpang' })
 export class PangpangEffects {
@@ -52,104 +51,84 @@ export class PangpangEffects {
       effect_ability_add_5_rage_at_turn_end_if_weizui_or_lanzui: {
         triggers: [EffectTrigger.TurnEnd],
         priority: 0,
-        when: conditions.all(
-          conditions.ownerIsActive,
-          conditions.any(
-            targets.ownerMarks.condition((_, ms) => ms.some(m => m.baseId === WEIZUI && m.isActive)),
-            targets.ownerMarks.condition((_, ms) => ms.some(m => m.baseId === LANZUI && m.isActive)),
-          ),
-        ),
+        when: conditions.all(conditions.ownerIsActive, hasAnyDrunk),
         apply: ownerPet.apply(ops.addRage(5)),
       },
       effect_emblem_set_received_lanzui_duration_3: modifyReceivedMark(LANZUI, 'duration', 'override', 3),
-      effect_skill_add_mark_self_weizui_or_upgrade_to_lanzui: afterSkillCheck((ctx => {
-        const hasWeizuiNow = ctx.read(hasWeizui)
-        const hasLanzuiNow = ctx.read(hasLanzui)
-        if (hasWeizuiNow && !hasLanzuiNow) {
-          consumeDrunk(ctx)
-          ownerPet.apply(ops.addMark(lanzuiMark, { stack: 1, duration: 2 }))(ctx)
-        } else if (!hasWeizuiNow && !hasLanzuiNow) {
-          ownerPet.apply(ops.addMark(weizuiMark, { stack: 1, duration: 3 }))(ctx)
-        }
-      }) satisfies Action),
-      effect_skill_add_50_crit_rate_if_weizui_or_95_if_lanzui: afterSkillCheck((ctx => {
-        if (ctx.read(hasLanzui)) {
-          contexts.skillUse.apply(ops.addCritRate(95))(ctx)
-        } else if (ctx.read(hasWeizui)) {
-          contexts.skillUse.apply(ops.addCritRate(50))(ctx)
-        }
-      }) satisfies Action),
+      effect_skill_add_mark_self_weizui_or_upgrade_to_lanzui: afterSkillCheck(
+        actions.choose(
+          conditions.not(hasLanzui),
+          actions.choose(
+            hasWeizui,
+            actions.sequence(removeWeizui, ownerPet.apply(ops.addMark(lanzuiMark, { stack: 1, duration: 2 }))),
+            ownerPet.apply(ops.addMark(weizuiMark, { stack: 1, duration: 3 })),
+          ),
+        ),
+      ),
+      effect_skill_add_50_crit_rate_if_weizui_or_95_if_lanzui: afterSkillCheck(
+        drunkBonus(contexts.skillUse.apply(ops.addCritRate(50)), contexts.skillUse.apply(ops.addCritRate(95))),
+      ),
       effect_skill_consume_drunk_to_add_self_huifu_1_16_for_5_turns: afterSkillCheck(
-        (ctx => {
-          consumeDrunk(ctx)
-          ownerPet.apply(ops.addMark(recovery, { duration: 5 }))(ctx)
-        }) satisfies Action,
+        actions.sequence(consumeDrunk, ownerPet.apply(ops.addMark(recovery, { duration: 5 }))),
         hasAnyDrunk,
       ),
       effect_skill_consume_drunk_to_set_accuracy_95_and_add_exin_to_both_for_3_turns: afterSkillCheck(
-        (ctx => {
-          consumeDrunk(ctx)
-          contexts.skillUse.apply(ops.setAccuracy(95))(ctx)
-          opponentActive.apply(ops.addMark(exinMark, { stack: 1, duration: 3 }))(ctx)
-          ownerPet.apply(ops.addMark(exinMark, { stack: 1, duration: 3 }))(ctx)
-        }) satisfies Action,
+        actions.sequence(
+          consumeDrunk,
+          contexts.skillUse.apply(ops.setAccuracy(95)),
+          opponentActive.apply(ops.addMark(exinMark, { stack: 1, duration: 3 })),
+          ownerPet.apply(ops.addMark(exinMark, { stack: 1, duration: 3 })),
+        ),
         hasAnyDrunk,
       ),
-      effect_skill_raise_atk_1_stage_and_spa_1_stage_if_lanzui: beforeSkillHit((ctx => {
-        ownerPet.apply(ops.changeStatStage('atk', 1))(ctx)
-        if (ctx.read(hasLanzui)) {
-          ownerPet.apply(ops.changeStatStage('spa', 1))(ctx)
-        }
-      }) satisfies Action),
-      effect_skill_add_power_50_if_weizui_or_100_if_lanzui: afterSkillCheck((ctx => {
-        if (ctx.read(hasLanzui)) {
-          contexts.skillUse.apply(ops.addPower(100))(ctx)
-        } else if (ctx.read(hasWeizui)) {
-          contexts.skillUse.apply(ops.addPower(50))(ctx)
-        }
-      }) satisfies Action),
+      effect_skill_raise_atk_1_stage_and_spa_1_stage_if_lanzui: beforeSkillHit(
+        actions.sequence(
+          ownerPet.apply(ops.changeStatStage('atk', 1)),
+          actions.choose(hasLanzui, ownerPet.apply(ops.changeStatStage('spa', 1))),
+        ),
+      ),
+      effect_skill_add_power_50_if_weizui_or_100_if_lanzui: afterSkillCheck(
+        drunkBonus(contexts.skillUse.apply(ops.addPower(50)), contexts.skillUse.apply(ops.addPower(100))),
+      ),
       effect_skill_consume_drunk_to_reduce_both_spd_1_stage: beforeSkillHit(
-        (ctx => {
-          consumeDrunk(ctx)
-          opponentActive.apply(ops.changeStatStage('spd', -1))(ctx)
-          ownerPet.apply(ops.changeStatStage('spd', -1))(ctx)
-        }) satisfies Action,
+        actions.sequence(
+          consumeDrunk,
+          opponentActive.apply(ops.changeStatStage('spd', -1)),
+          ownerPet.apply(ops.changeStatStage('spd', -1)),
+        ),
         hasAnyDrunk,
       ),
       effect_skill_set_2_to_3_hits_if_weizui_or_3_to_5_if_lanzui: afterSkillCheck(
         actions.choose(
-          lanzui.condition((_, marks) => marks.length > 0),
+          hasLanzui,
           contexts.skillUse.apply(ops.setMultihit(values.randomInt(3, 5))),
           contexts.skillUse.apply(ops.setMultihit(values.randomInt(2, 3))),
         ),
         hasAnyDrunk,
       ),
       effect_skill_consume_drunk_to_reduce_both_spe_1_stage: beforeSkillHit(
-        (ctx => {
-          consumeDrunk(ctx)
-          opponentActive.apply(ops.changeStatStage('spe', -1))(ctx)
-          ownerPet.apply(ops.changeStatStage('spe', -1))(ctx)
-        }) satisfies Action,
+        actions.sequence(
+          consumeDrunk,
+          opponentActive.apply(ops.changeStatStage('spe', -1)),
+          ownerPet.apply(ops.changeStatStage('spe', -1)),
+        ),
         hasAnyDrunk,
       ),
       effect_skill_reduce_rage_cost_15_if_weizui_or_30_if_lanzui: {
         triggers: [EffectTrigger.BeforeUseSkillCheck],
         priority: 0,
         when: conditions.selfUsesSkill,
-        apply: (ctx => {
-          if (ctx.read(hasLanzui)) {
-            contexts.skillUse.property('rage').apply(ops.add(-30))(ctx)
-          } else if (ctx.read(hasWeizui)) {
-            contexts.skillUse.property('rage').apply(ops.add(-15))(ctx)
-          }
-        }) satisfies Action,
+        apply: drunkBonus(
+          contexts.skillUse.property('rage').apply(ops.add(-15)),
+          contexts.skillUse.property('rage').apply(ops.add(-30)),
+        ),
       },
-      effect_skill_raise_spa_1_stage_and_spe_1_stage_if_lanzui: beforeSkillHit((ctx => {
-        ownerPet.apply(ops.changeStatStage('spa', 1))(ctx)
-        if (ctx.read(hasLanzui)) {
-          ownerPet.apply(ops.changeStatStage('spe', 1))(ctx)
-        }
-      }) satisfies Action),
+      effect_skill_raise_spa_1_stage_and_spe_1_stage_if_lanzui: beforeSkillHit(
+        actions.sequence(
+          ownerPet.apply(ops.changeStatStage('spa', 1)),
+          actions.choose(hasLanzui, ownerPet.apply(ops.changeStatStage('spe', 1))),
+        ),
+      ),
       effect_skill_add_mark_self_mianyiyichang_for_3_turns_after_check: afterSkillCheck(
         ownerPet.apply(ops.addMark(mianyiMark, { stack: 1, duration: 3 })),
       ),

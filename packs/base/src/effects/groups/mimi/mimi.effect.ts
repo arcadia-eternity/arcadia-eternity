@@ -1,4 +1,5 @@
 import {
+  actions,
   conditions,
   contexts,
   DamageType,
@@ -32,6 +33,10 @@ export class MimiEffects {
     const baozha = requireMark(marks, TANHUANG_BAOZHA)
 
     const tanliMark = activeOwnerMarks(TANLI)
+    const spendRelations = [
+      { operation: 'check', target: 'self', markId: TANLI },
+      { operation: 'consume', target: 'self', markId: TANLI },
+    ] as const
     const tanliStacks = tanliMark.first().attribute('stack')
     const hasBenghuai = activeOwnerMarks(BENGHAUI).condition((_, found) => found.length > 0)
     const spendTanli = (amount: number) => tanliMark.apply(ops.consumeStacks(amount))
@@ -104,6 +109,7 @@ export class MimiEffects {
     }
 
     const tanshe = {
+      markRelations: spendRelations,
       triggers: [EffectTrigger.AfterUseSkillCheck] as const,
       priority: 0,
       when: conditions.selfUsesSkill,
@@ -117,6 +123,7 @@ export class MimiEffects {
     }
 
     const xulitanshe = {
+      markRelations: spendRelations,
       triggers: [EffectTrigger.AfterUseSkillCheck] as const,
       priority: 0,
       when: conditions.selfUsesSkill,
@@ -137,6 +144,7 @@ export class MimiEffects {
     }
 
     const zhongyatanshe = {
+      markRelations: spendRelations,
       triggers: [EffectTrigger.AfterUseSkillCheck] as const,
       priority: 0,
       when: conditions.selfUsesSkill,
@@ -150,6 +158,7 @@ export class MimiEffects {
     }
 
     const dantiaolianji = {
+      markRelations: spendRelations,
       triggers: [EffectTrigger.BeforeMultiHit] as const,
       priority: 0,
       when: conditions.selfUsesSkill,
@@ -188,12 +197,7 @@ export class MimiEffects {
       triggers: [EffectTrigger.AfterUseSkillCheck] as const,
       priority: 0,
       when: conditions.selfUsesSkill,
-      apply: (ctx => {
-        selfLossHp(50)(ctx)
-        if (hasBenghuai(ctx)) {
-          contexts.skillUse.apply(ops.setSureHit())(ctx)
-        }
-      }) satisfies Action<EffectTrigger.AfterUseSkillCheck>,
+      apply: actions.sequence(selfLossHp(50), actions.choose(hasBenghuai, contexts.skillUse.apply(ops.setSureHit()))),
     }
 
     const benghuaiyanmieKill = {

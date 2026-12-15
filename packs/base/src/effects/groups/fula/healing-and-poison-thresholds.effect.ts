@@ -1,4 +1,12 @@
-import { conditions, contexts, defineEffects, EffectTrigger, ops, targets } from '@arcadia-eternity/battle/authoring'
+import {
+  actions,
+  conditions,
+  contexts,
+  defineEffects,
+  EffectTrigger,
+  ops,
+  targets,
+} from '@arcadia-eternity/battle/authoring'
 import { effectGroup, type EffectLoadingContext } from '@arcadia-eternity/battle/effect-loading'
 import { changeDamagePercent } from '../../shared/damage/damage-actions'
 import { nonEffectStrikeDamage, skillDamageBonus } from '../../shared/damage/damage-conditions'
@@ -82,9 +90,7 @@ export class HealingAndPoisonThresholdEffects {
       },
       effect_skill_add_mark_target_poison_expiry_burst_if_poisoned: onSkillHit(
         targets.skillTarget.apply(ops.addMark(poisonBurst)),
-        targets.skillTarget.condition((_, pets) =>
-          pets.some(pet => pet.marks.some(mark => mark.isActive && mark.baseId === POISON)),
-        ),
+        targets.skillTargetMarks.byMarkId(POISON).condition((_, marks) => marks.some(mark => mark.isActive)),
       ),
       effect_mark_deal_100_damage_on_owner_poison_expiry: {
         triggers: [EffectTrigger.OnRemoveMark],
@@ -100,10 +106,9 @@ export class HealingAndPoisonThresholdEffects {
         when: conditions.all(conditions.selfBeDamaged, nonEffectStrikeDamage),
         apply: changeDamagePercent(-50),
       },
-      effect_skill_heal_self_25_percent_and_extend_recovery_2: afterSkillCheck(ctx => {
-        healQuarter(ctx)
-        extendRecovery(ctx)
-      }),
+      effect_skill_heal_self_25_percent_and_extend_recovery_2: afterSkillCheck(
+        actions.sequence(healQuarter, extendRecovery),
+      ),
       effect_skill_add_damage_equal_to_opponent_current_rage: skillDamageBonus(
         targets.opponentPlayer.first().map(player => player.currentRage),
       ),

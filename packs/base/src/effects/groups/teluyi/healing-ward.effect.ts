@@ -29,9 +29,9 @@ const hasHealingWard = ownerHasActiveMark(healingWardId)
 const wardedSkill = conditions.all(conditions.selfUsesSkill, hasHealingWard)
 const currentHp = ownerPetValues.hp
 const maxHp = ownerPetValues.maxHp
-const sunny = contexts.battle
-  .flatMap(battle => battle.marks)
-  .where(mark => mark.baseId === 'mark_global_qingtian' && mark.isActive)
+const sunny = targets.fieldMarks
+  .byMarkId('mark_global_qingtian')
+  .where(mark => mark.isActive)
   .condition(checks.exists())
 
 function applySelfMark(mark: BaseMark, when: Condition = conditions.selfUsesSkill) {
@@ -60,6 +60,7 @@ export class HealingWardEffects {
     return defineEffects({
       effect_skill_apply_healing_ward: applySelfMark(healingWard),
       effect_skill_start_6_percent_recovery_for_five_rounds_if_healing_ward: {
+        markRelations: [{ operation: 'check', target: 'self', markId: healingWardId }],
         triggers: [EffectTrigger.OnHit, EffectTrigger.TurnEnd],
         when: ctx => (ctx.trigger === EffectTrigger.OnHit ? wardedSkill(ctx) : conditions.ownerIsActive(ctx)),
         apply: ctx => {

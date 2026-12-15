@@ -28,16 +28,17 @@ const typhoonIds = {
   18: 'mark_shibajitaifeng',
 } as const
 const typhoonMarkIds: ReadonlySet<string> = new Set(Object.values(typhoonIds))
+const forecastRelations = [
+  { operation: 'remove', target: 'self', markId: typhoonMarkIds },
+  { operation: 'add', target: 'self', markId: typhoonMarkIds },
+] as const
 const noWindId = 'mark_wufeng'
 const speedBonus = defineEffectState({ id: 'base:wind-speed-bonus', type: 'number', default: 0 })
 const speedCompared = defineEffectState({ id: 'base:wind-speed-compared', type: 'boolean', default: false })
-const ownerTyphoons = targets.ownerMarks.where(mark => mark.isActive && typhoonMarkIds.has(mark.baseId))
+const ownerTyphoons = targets.ownerMarks.byMarkId(typhoonMarkIds).where(mark => mark.isActive)
 const hasTyphoon = ownerTyphoons.condition(checks.exists())
 const withLevel = (level: keyof typeof typhoonIds) =>
-  conditions.all(
-    conditions.selfUsesSkill,
-    ownerTyphoons.where(mark => mark.baseId === typhoonIds[level]).condition(checks.exists()),
-  )
+  conditions.all(conditions.selfUsesSkill, ownerTyphoons.byMarkId(typhoonIds[level]).condition(checks.exists()))
 const useTyphoon = contexts.skillUse.condition((_, casts) =>
   casts.some(cast => cast.skill.base.tags.includes('haikui_typhoon')),
 )
@@ -62,6 +63,7 @@ export class HaixiaokuiEffects {
 
     return defineEffects({
       effect_skill_replace_forecast_with_3_distinct_random_typhoon_levels: {
+        markRelations: forecastRelations,
         triggers: [EffectTrigger.OnHit],
         priority: -100,
         when: conditions.selfUsesSkill,
@@ -123,6 +125,7 @@ export class HaixiaokuiEffects {
         apply: targets.skillTarget.apply(ops.dealDamage(targetWeight.map(weight => (weight < 50 ? 108 : 54)))),
       },
       effect_skill_deal_61_fixed_damage_and_refresh_typhoon_forecast_if_typhoon_level_18: {
+        markRelations: forecastRelations,
         triggers: [EffectTrigger.OnHit],
         priority: -100,
         when: withLevel(18),

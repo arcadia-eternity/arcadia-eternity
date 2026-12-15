@@ -37,9 +37,9 @@ import type { EventModifierSpec, MarkModifierFilter, MarkSwitchField } from '../
 import type { SkillModifierFilter } from '../../skillModifiers'
 export type { EventModifierSpec, MarkModifierFilter, MarkSwitchField, SkillModifierFilter }
 import type { ScalarParameterSchema } from '../scalar-parameter-schema'
-import type { MarkOperation, MarkTarget, MarkRelationFilter } from '@arcadia-eternity/const'
+import type { MarkFilter, MarkOperation, MarkTarget, MarkRelationFilter } from '@arcadia-eternity/const'
 
-export type { MarkOperation, MarkTarget, MarkRelationFilter }
+export type { MarkFilter, MarkOperation, MarkTarget, MarkRelationFilter }
 
 export type EventMap = { [K in NativeEffectTrigger]: EffectView<TriggerContextMap[K]> }
 export type Trigger = keyof EventMap
@@ -98,6 +98,7 @@ export interface WritableRef<T> {
 export type MarkIds = string | readonly string[] | ReadonlySet<string>
 export interface Selector<T> {
   readonly byMarkId: (this: Selector<MarkInstance>, ids: MarkIds) => Selector<MarkInstance>
+  readonly byMark: (this: Selector<MarkInstance>, filter: MarkFilter) => Selector<MarkInstance>
   readonly where: (predicate: (value: T) => boolean) => Selector<T>
   readonly select: <U>(project: (value: T) => U) => Selector<U>
   /** Expand each current member in order; membership is queried again on every use. */
@@ -153,13 +154,14 @@ export interface SkillEffectParameter {
   readonly operations: readonly ConfigModifierType[]
 }
 export type MarkParameterRole = 'probability' | 'stack' | 'cost' | 'duration'
-export interface MarkRelationDeclaration {
+interface MarkRelation {
   readonly operation: MarkOperation
-  readonly markId: MarkIds
   readonly target?: MarkTarget
-  readonly parameters?: Partial<Record<MarkParameterRole, Parameter<number>>>
 }
-export interface SkillMarkRelation extends Omit<MarkRelationDeclaration, 'parameters' | 'markId'> {
+export type MarkRelationDeclaration = MarkRelation & {
+  readonly parameters?: Partial<Record<MarkParameterRole, Parameter<number>>>
+} & ({ readonly markId: MarkIds; readonly mark?: never } | { readonly mark: MarkFilter; readonly markId?: never })
+export interface SkillMarkRelation extends MarkRelation {
   readonly markId: string
   readonly effectId: string
   readonly parameters: Readonly<Partial<Record<MarkParameterRole, readonly SkillEffectParameter[]>>>

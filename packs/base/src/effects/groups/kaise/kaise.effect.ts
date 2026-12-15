@@ -1,7 +1,6 @@
 import {
   checks,
   conditions,
-  contexts,
   DamageType,
   defineEffects,
   EffectTrigger,
@@ -20,9 +19,7 @@ const CONFUSION = 'mark_hunmi'
 const FLAME = 'mark_huomiao'
 const HOT = 'mark_global_yanre'
 
-const hotActive = contexts.battle.condition((_, battles) =>
-  battles.some(battle => battle.marks.some(mark => mark.baseId === HOT && mark.isActive)),
-)
+const hotActive = targets.fieldMarks.byMarkId(HOT).condition((_, marks) => marks.some(mark => mark.isActive))
 
 const opponentBurned = activeOpponentMarks(BURN).condition(checks.exists())
 

@@ -30,9 +30,7 @@ export class PapamilaEffects {
     const flankedMark = requireMark(marks, flanked)
     const dandruffMark = requireMark(marks, dandruff)
     const shampooedMark = requireMark(marks, shampooed)
-    const actualTargetRearMarks = targets.skillTarget
-      .flatMap(pet => pet.marks)
-      .where(mark => mark.baseId === exposedRear && mark.isActive)
+    const actualTargetRearMarks = targets.skillTargetMarks.byMarkId(exposedRear).where(mark => mark.isActive)
     const actualTargetExposed = actualTargetRearMarks.condition(checks.exists())
     const ownerShampooed = ownerHasActiveMark(shampooed)
     const boostDamage = changeDamagePercent(50)

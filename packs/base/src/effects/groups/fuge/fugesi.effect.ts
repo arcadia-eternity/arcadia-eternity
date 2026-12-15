@@ -26,9 +26,9 @@ export class FugesiEffects {
     const usingStatusSkill = conditions.all(selfUsesSkill, statusSkill)
     const hitsPoisonedTarget = conditions.all(
       selfUsesSkill,
-      targets.skillTarget
-        .flatMap(pet => pet.marks)
-        .where(mark => mark.baseId === poison && mark.isActive)
+      targets.skillTargetMarks
+        .byMarkId(poison)
+        .where(mark => mark.isActive)
         .condition(checks.exists()),
     )
     const hasRenewal = conditions.all(selfUsesSkill, ownerHasActiveMark(renewal))

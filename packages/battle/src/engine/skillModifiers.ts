@@ -2,13 +2,13 @@ import {
   Category,
   markRelationTypes,
   markTargets,
-  matchesMarkRelation,
+  normalizeMarkSelection,
   type Element,
   type MarkRelationFilter,
 } from '@arcadia-eternity/const'
 import { DurationType, Modifier } from './attributeSystem'
 import { ConfigModifierType, type ConfigModifier } from './config'
-import { effectRelations } from './content/authoring/mark-relations'
+import { effectHasRelation } from './content/authoring/mark-relations'
 import type { SkillInstance } from './skill'
 
 export interface SkillModifierFilter {
@@ -43,7 +43,7 @@ export function normalizeSkillFilter(input: SkillModifierFilter): SkillModifierF
       throw new Error('Invalid skill mark relation')
     const { operation, target, markId } = markRelation
     if (
-      Object.keys(markRelation).some(key => !['operation', 'target', 'markId'].includes(key)) ||
+      Object.keys(markRelation).some(key => !['operation', 'target', 'markId', 'mark'].includes(key)) ||
       (operation !== undefined && !Object.hasOwn(markRelationTypes, operation)) ||
       (target !== undefined && !markTargets.includes(target)) ||
       (markId !== undefined && !validId(markId))
@@ -56,7 +56,12 @@ export function normalizeSkillFilter(input: SkillModifierFilter): SkillModifierF
     element,
     category,
     exceptCategory,
-    markRelation: markRelation && Object.freeze({ ...markRelation }),
+    markRelation:
+      markRelation &&
+      Object.freeze({
+        ...markRelation,
+        ...(markRelation.mark !== undefined && { mark: normalizeMarkSelection(markRelation.mark) }),
+      }),
   })
 }
 
@@ -68,7 +73,7 @@ function matchesSkill(skill: SkillInstance, filter: SkillModifierFilter) {
   if (category && skill.category !== category) return false
   if (exceptCategory && skill.category === exceptCategory) return false
   if (!markRelation) return true
-  const matches = (effect: object) => effectRelations(effect).some(row => matchesMarkRelation(row, markRelation))
+  const matches = (effect: object) => effectHasRelation(effect, skill.base, markRelation)
   return skill.effects.some(matches) || skill.temporaryEffects.some(entry => matches(entry.effect))
 }
 

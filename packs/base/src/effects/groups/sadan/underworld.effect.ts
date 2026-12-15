@@ -29,12 +29,16 @@ export class UnderworldEffects {
         apply: owner.apply(ops.shareEffort('atk', 'spa')),
       },
       effect_skill_transform_into_baozousadan_and_restore_liuyimotianshan: onSkillHit(
-        ctx => {
-          owner.apply(ops.transformPet(awakened))(ctx)
-          if (ctx.read(owner.first())?.base.id !== awakened) return
-          owner.apply(ops.addMark(awakening))(ctx)
-          targets.sourceSkill.apply(ops.replaceSkill('skill_liuyimotianshan'))(ctx)
-        },
+        actions.sequence(
+          owner.apply(ops.transformPet(awakened)),
+          actions.choose(
+            owner.condition((_, pets) => pets[0]?.base.id === awakened),
+            actions.sequence(
+              owner.apply(ops.addMark(awakening)),
+              targets.sourceSkill.apply(ops.replaceSkill('skill_liuyimotianshan')),
+            ),
+          ),
+        ),
         owner.condition((_, pets) => pets.some(pet => pet.isAlive && pet.base.id === 'pet_sadan')),
       ),
       effect_mark_add_evasion_10_crit_rate_10_speed_300: {

@@ -47,15 +47,11 @@ export class AlternatingStanceEffects {
           conditions.selfUsesSkill,
           contexts.skillUse.condition((_, casts) => casts.some(cast => cast.landedHitCount === 1)),
         ),
-        apply(ctx) {
-          if (isBraced(ctx)) {
-            braced.apply(ops.removeMark())(ctx)
-            enterPoised(ctx)
-          } else {
-            poised.apply(ops.removeMark())(ctx)
-            enterBraced(ctx)
-          }
-        },
+        apply: actions.choose(
+          isBraced,
+          actions.sequence(braced.apply(ops.removeMark()), enterPoised),
+          actions.sequence(poised.apply(ops.removeMark()), enterBraced),
+        ),
       },
       effect_ability_gain_5_rage_at_turn_end_while_braced: {
         triggers: [EffectTrigger.TurnEnd],

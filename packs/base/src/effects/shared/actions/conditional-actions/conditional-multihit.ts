@@ -8,7 +8,7 @@ export function buildConditionalMultihit() {
   return defineEffects({
     effect_skill_consume_xinzhiyinji_multihit: afterSkillCheck(
       contexts.skillUse.apply(ops.setMultihit(values.randomInt(5, 8))),
-      skillTargetMarks.where(mark => mark.tags.includes('xinzhiyinji_tag')).condition(checks.exists()),
+      skillTargetMarks.byMark({ tag: 'xinzhiyinji_tag' }).condition(checks.exists()),
     ),
     effect_skill_multihit_if_height_above_100: afterSkillCheck(
       contexts.skillUse.apply(ops.setMultihit(3)),

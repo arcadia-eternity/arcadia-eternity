@@ -15,6 +15,7 @@ export function buildTimeBombs(resolved: ReadonlyMap<string, BaseMark>) {
     const hasTimeLaw = ownerHasMark('mark_shijianfaze')
     return {
       triggers: [EffectTrigger.OnBeforeCalculateDamage, EffectTrigger.OnDamage] as const,
+      markRelations: [{ operation: 'check', target: 'self', markId: 'mark_shijianfaze' }] as const,
       when: conditions.all(conditions.selfUsesSkill, ctx =>
         ctx.trigger === EffectTrigger.OnBeforeCalculateDamage
           ? hasTimeLaw(ctx)

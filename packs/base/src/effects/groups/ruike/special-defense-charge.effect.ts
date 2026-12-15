@@ -103,12 +103,13 @@ export class SpecialDefenseChargeEffects {
         apply: targets.skillTarget.apply(ops.addMark(confusion)),
       },
       effect_skill_replace_drowning_with_freeze_spending_defense_charges: onSkillHit(
-        ctx => {
-          targets.skillTarget.apply(ops.addMark(freeze))(ctx)
-          if (!ctx.read(opponentFrozen.first())) return
-          opponentDrowning.apply(ops.removeMark())(ctx)
-          charge.apply(ops.removeMark())(ctx)
-        },
+        actions.sequence(
+          targets.skillTarget.apply(ops.addMark(freeze)),
+          actions.choose(
+            opponentFrozen.condition((_, marks) => marks.length > 0),
+            actions.sequence(opponentDrowning.apply(ops.removeMark()), charge.apply(ops.removeMark())),
+          ),
+        ),
         opponentDrowning.condition((_, found) => found.length > 0),
       ),
       effect_skill_reduce_opponent_def_1_stage_35_percent_if_first: {
@@ -126,6 +127,10 @@ export class SpecialDefenseChargeEffects {
         isCharged,
       ),
       effect_skill_transfer_negative_stages_and_copy_status_if_first: {
+        markRelations: [
+          { operation: 'check', target: 'self', mark: { tag: ['status', 'exceptional'] } },
+          { operation: 'add', target: 'opponent', mark: { tag: ['status', 'exceptional'] } },
+        ],
         triggers: [EffectTrigger.BeforeHit],
         when: first,
         apply: ctx => {

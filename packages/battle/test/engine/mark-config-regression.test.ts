@@ -148,6 +148,43 @@ it('换招按当前技能重新匹配，实例改造仍保留，怒耗相同的�
   watcher.unsubscribe()
 })
 
+it('类别筛选对多个候选只减费一次，临时效果和运行时查询共用当前目录', () => {
+  const { battle, owner, opponent } = petBattle('pet_dilan', ['skill_dianran'])
+  const { targets, ops, skillMarkRelations, compileEffect } = effectAuthoring
+  const filter = { operation: 'remove', target: 'skillTarget', mark: { isShield: true } } as const
+  installRule(
+    owner,
+    'fixture/shields',
+    targets.selfPlayer.apply(ops.addSkillModifier({ markRelation: filter }, 'rage', 'delta', -5)),
+  )
+  const cast = battle.skillForCast(owner.activePet, 'skill_qusedanji')
+  expect(skillMarkRelations(cast, filter).length).toBeGreaterThan(1)
+  expect(cast.rage).toBe(cast.base.rage - 5)
+  expect(battle.skillForCast(opponent.activePet, cast.baseId).rage).toBe(cast.base.rage)
+  const move = owner.activePet.skills[0]!
+  expect(move.rage).toBe(20)
+  const phase = new SkillPhase(new UseSkillContext(new TurnContext(battle), owner, owner.activePet, move.target, move))
+  const tags = ['status', 'exceptional']
+  const effect = compileEffect({
+    id: 'fixture/category',
+    triggers: [EffectTrigger.OnHit],
+    apply: effectAuthoring.actions.sequence(
+      targets.skillTargetMarks
+        .byMark({ isShield: true })
+        .byMarkId(['mark_xuezhiwaiyi', 'mark_shaoshang'])
+        .apply(ops.removeMark()),
+      targets.ownerMarks.byMark({ tag: tags }).byMark({ idPrefix: 'mark_shao' }).apply(ops.removeMark()),
+    ),
+  })
+  tags.length = 0
+  phase.addTemporaryEffect(move, effect)
+  expect(skillMarkRelations(move, filter).map(row => row.markId)).toEqual(['mark_xuezhiwaiyi'])
+  expect(skillMarkRelations(move, { target: 'self', markId: 'mark_shaoshang' })).toHaveLength(1)
+  expect(move.rage).toBe(move.base.rage - 5)
+  phase.releaseEffects()
+  expect(move.rage).toBe(move.base.rage)
+})
+
 it('全队的印记关联修饰覆盖后备与临时技能，移除后不再生效', () => {
   const { battle, owner, opponent } = petBattle('pet_dilan', ['skill_paida'], undefined, undefined, [
     { species: 'pet_dilan', skills: ['skill_dianran'] },

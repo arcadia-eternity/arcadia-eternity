@@ -16,9 +16,9 @@ const focusMarks = activeOwnerMarks(FOCUS)
 const hasFocus = focusMarks.condition((_, marks) => marks.some(mark => mark.stack > 0))
 const opponentHasPoison = activeOpponentMarks(POISON).condition((_, marks) => marks.some(mark => mark.stack > 0))
 const opponentHasBleed = activeOpponentMarks(BLEED).condition((_, marks) => marks.some(mark => mark.stack > 0))
-const swarmActive = contexts.battle
-  .flatMap(battle => battle.marks)
-  .where(mark => mark.baseId === SWARM && mark.isActive)
+const swarmActive = targets.fieldMarks
+  .byMarkId(SWARM)
+  .where(mark => mark.isActive)
   .condition((_, marks) => marks.some(mark => mark.stack > 0))
 
 const opponentLowHp = targets.opponentActive.condition((_, pets) => {

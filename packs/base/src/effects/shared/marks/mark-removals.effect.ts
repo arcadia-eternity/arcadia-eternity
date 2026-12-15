@@ -41,16 +41,16 @@ export class MarkRemovalsGeneratedEffects {
         apply: actions.sequence(targets.sourceMark.apply(ops.removeMark())),
       },
       effect_skill_clear_status: onSkillHit(
-        actions.sequence(targets.ownerMarks.where(mark => mark.tags.includes('status')).apply(ops.removeMark())),
+        actions.sequence(targets.ownerMarks.byMark({ tag: 'status' }).apply(ops.removeMark())),
       ),
       effect_skill_clear_status_hit_or_miss: {
         triggers: [EffectTrigger.OnHit, EffectTrigger.OnMiss],
         priority: 0,
         when: conditions.selfUsesSkill,
-        apply: actions.sequence(targets.ownerMarks.where(mark => mark.tags.includes('status')).apply(ops.removeMark())),
+        apply: actions.sequence(targets.ownerMarks.byMark({ tag: 'status' }).apply(ops.removeMark())),
       },
       effect_skill_clear_status_if_has_niliu: onSkillHit(
-        actions.sequence(targets.ownerMarks.where(mark => mark.tags.includes('status')).apply(ops.removeMark())),
+        actions.sequence(targets.ownerMarks.byMark({ tag: 'status' }).apply(ops.removeMark())),
         ownerHasMark('mark_niliu'),
       ),
       effect_skill_consume_mark_huohuanzhixin: {

@@ -24,7 +24,7 @@ const BINGFENG = 'mark_bingfengjiyi'
 const BAOFENGXUE = 'mark_global_baofengxue'
 
 const anfuOnOpponent = activeOpponentMarks(ANFU)
-const opponentHasAnfu = anfuOnOpponent.first().map(mark => mark !== undefined)
+const opponentHasAnfu = anfuOnOpponent.condition((_, marks) => marks.length > 0)
 
 const normalSkill = damageSkillElement('Normal')
 
@@ -49,14 +49,14 @@ export class NiyaEffects {
       effect_emblem_add_power_10_if_opponent_has_anfu: {
         triggers: [EffectTrigger.BeforeUseSkillCheck],
         priority: 0,
-        when: conditions.all(conditions.selfUsesSkill, ctx => ctx.read(opponentHasAnfu) === true),
+        when: conditions.all(conditions.selfUsesSkill, opponentHasAnfu),
         apply: contexts.skillUse.apply(ops.addPower(10)),
       },
       effect_skill_add_mark_opponent_anfu_on_hit: markOnHit(targets.opponentActive, anfu),
       effect_skill_add_mark_opponent_dongshang_if_anfu: onSkillHit(
         targets.opponentActive.apply(ops.addMark(dongshang)),
         opponentCanBeFrostbitten,
-        ctx => ctx.read(opponentHasAnfu) === true,
+        opponentHasAnfu,
       ),
       effect_skill_add_mark_opponent_xinlingzhiyue_if_first_skill: onSkillHit(
         targets.opponentActive.apply(ops.addMark(xinling, { stack: 1 })),
@@ -65,7 +65,7 @@ export class NiyaEffects {
       effect_skill_set_sure_hit_if_opponent_has_anfu: {
         triggers: [EffectTrigger.BeforeUseSkillCheck],
         priority: 0,
-        when: conditions.all(conditions.selfUsesSkill, ctx => ctx.read(opponentHasAnfu) === true),
+        when: conditions.all(conditions.selfUsesSkill, opponentHasAnfu),
         apply: contexts.skillUse.apply(ops.setSureHit()),
       },
       effect_skill_add_mark_self_xuezhiwaiyi_100_after_check: afterSkillCheck(
@@ -74,34 +74,43 @@ export class NiyaEffects {
       effect_skill_add_mark_opponent_shoudaoshanghaizengjia_50_on_hit: markOnHit(targets.opponentActive, shanghai, {
         stack: 50,
       }),
-      effect_skill_add_damage_50_if_opponent_has_anfu: skillDamageBonus(50, ctx => ctx.read(opponentHasAnfu) === true),
-      effect_skill_raise_spe_1_stage_and_store_or_restore_positive_stages_with_bingfengjiyi: beforeSkillHit(ctx => {
-        targets.ownerPet.apply(ops.changeStatStage('spe', 1))(ctx)
-        const pet = ctx.read(targets.ownerPet.first())
-        if (!pet) return
-        const stages = ['atk', 'def', 'spa', 'spd', 'spe'] as const
-        const memory = pet.marks.find(mark => mark.isActive && mark.baseId === BINGFENG)
+      effect_skill_add_damage_50_if_opponent_has_anfu: skillDamageBonus(50, opponentHasAnfu),
+      effect_skill_raise_spe_1_stage_and_store_or_restore_positive_stages_with_bingfengjiyi: {
+        markRelations: [
+          { operation: 'check', target: 'self', markId: BINGFENG },
+          { operation: 'add', target: 'self', markId: BINGFENG },
+          { operation: 'remove', target: 'self', markId: BINGFENG },
+        ],
+        ...beforeSkillHit(ctx => {
+          targets.ownerPet.apply(ops.changeStatStage('spe', 1))(ctx)
+          const pet = ctx.read(targets.ownerPet.first())
+          if (!pet) return
+          const stages = ['atk', 'def', 'spa', 'spd', 'spe'] as const
+          const memory = pet.marks.find(mark => mark.isActive && mark.baseId === BINGFENG)
 
-        if (memory) {
-          const downLevels = stages.map(
-            stat => pet.marks.find(mark => mark.isActive && mark.baseId === `stat_stage_${stat}_down`)?.stack ?? 0,
-          )
-          targets.ownerPet.apply(ops.clearStatStages({ stats: [...stages], strategy: 'positive' }))(ctx)
-          stages.forEach((stat, index) => {
-            const saved = Math.floor((memory.stack - 1) / 7 ** index) % 7
-            if (saved > 0) targets.ownerPet.apply(ops.changeStatStage(stat, stageDelta(saved + downLevels[index])))(ctx)
-          })
-          targets.ownerMarks.where(mark => mark.id === memory.id).apply(ops.removeMark())(ctx)
-          return
-        }
+          if (memory) {
+            const downLevels = stages.map(
+              stat => pet.marks.find(mark => mark.isActive && mark.baseId === `stat_stage_${stat}_down`)?.stack ?? 0,
+            )
+            targets.ownerPet.apply(ops.clearStatStages({ stats: [...stages], strategy: 'positive' }))(ctx)
+            stages.forEach((stat, index) => {
+              const saved = Math.floor((memory.stack - 1) / 7 ** index) % 7
+              if (saved > 0)
+                targets.ownerPet.apply(ops.changeStatStage(stat, stageDelta(saved + downLevels[index])))(ctx)
+            })
+            targets.ownerMarks.where(mark => mark.id === memory.id).apply(ops.removeMark())(ctx)
+            return
+          }
 
-        let encoded = 0
-        for (const [index, stat] of stages.entries()) {
-          const positive = pet.marks.find(mark => mark.isActive && mark.baseId === `stat_stage_${stat}_up`)?.stack ?? 0
-          encoded += positive * 7 ** index
-        }
-        targets.ownerPet.apply(ops.addMark(bingfeng, { stack: encoded + 1 }))(ctx)
-      }),
+          let encoded = 0
+          for (const [index, stat] of stages.entries()) {
+            const positive =
+              pet.marks.find(mark => mark.isActive && mark.baseId === `stat_stage_${stat}_up`)?.stack ?? 0
+            encoded += positive * 7 ** index
+          }
+          targets.ownerPet.apply(ops.addMark(bingfeng, { stack: encoded + 1 }))(ctx)
+        }),
+      },
       effect_skill_set_field_baofengxue_after_check: afterSkillCheck(contexts.battle.apply(ops.addMark(baofengxue))),
       effect_mark_increase_ice_skill_damage_dealt_by_ice_pet_35_percent: {
         triggers: [EffectTrigger.OnBeforeCalculateDamage],

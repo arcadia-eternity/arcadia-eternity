@@ -24,7 +24,8 @@ import { ConfigModifier, ConfigDurationType, ConfigModifierType, PhaseType } fro
 import { AttributeModifierInvariantError, Modifier, DurationType } from '../../attributeSystem'
 import {
   DamageType,
-  matchesMarkRelation,
+  matchesMarkFilter,
+  normalizeMarkSelection,
   type effectId,
   EffectTrigger,
   StatTypeWithoutHp,
@@ -75,9 +76,12 @@ import {
   combineRelations,
   compileMarkRelations,
   describeOperator,
+  effectHasRelation,
   effectRelations,
+  matchesRelation,
   markChoices,
   markIds,
+  projectedMarks,
   snapshotMarkRelations,
   type MarkSelection,
 } from './mark-relations'
@@ -215,19 +219,24 @@ export function skillMarkRelations(
   skill: BaseSkillView | SkillView,
   filter: C.MarkRelationFilter = {},
 ): readonly C.SkillMarkRelation[] {
-  return [...new Set(skillEffects(skill).flatMap(effectRelations))].filter(row => matchesMarkRelation(row, filter))
+  const base = skill instanceof SkillInstance ? skill.base : skill
+  return [...new Set(skillEffects(skill).flatMap(effect => effectRelations(effect, base)))].filter(row =>
+    matchesRelation(base, row, filter),
+  )
 }
 
 export function hasMarkRelation(filter: C.MarkRelationFilter) {
-  return (skill: BaseSkillView | SkillView) =>
-    skillEffects(skill).some(effect => effectRelations(effect).some(row => matchesMarkRelation(row, filter)))
+  return (skill: BaseSkillView | SkillView) => {
+    const base = skill instanceof SkillInstance ? skill.base : skill
+    return skillEffects(skill).some(effect => effectHasRelation(effect, base, filter))
+  }
 }
 
 export function skillParameters(
   skill: BaseSkillView | SkillView,
   filter?: string | (C.MarkRelationFilter & { readonly tag?: string; readonly role?: C.MarkParameterRole }),
 ): readonly C.SkillEffectParameter[] {
-  if (typeof filter === 'object' && (filter.operation || filter.target || filter.role)) {
+  if (typeof filter === 'object' && (filter.operation || filter.target || filter.role || filter.mark)) {
     const entries = new Map<string, C.SkillEffectParameter>()
     for (const row of skillMarkRelations(skill, filter)) {
       const bound = filter.role ? (row.parameters[filter.role] ?? []) : Object.values(row.parameters).flat()
@@ -297,13 +306,19 @@ function attribute(input: unknown, key: string, strategy: IgnoreStageStrategy): 
 function value<T, P extends C.Presence = 'required'>(reader: Reader): C.Value<T, P> {
   const result = {
     map: (project: (input: unknown) => unknown) =>
-      value(ctx => {
-        const input = reader(ctx)
-        return input === undefined ? undefined : project(input)
-      }),
+      combineRelations(
+        value(ctx => {
+          const input = reader(ctx)
+          return input === undefined ? undefined : project(input)
+        }),
+        result,
+      ),
     attribute: (key: string, options?: { ignoreStageStrategy: unknown }) => {
       const strategy = attributeStrategy(key, options)
-      return value(ctx => attribute(reader(ctx), key, strategy))
+      return combineRelations(
+        value(ctx => attribute(reader(ctx), key, strategy)),
+        result,
+      )
     },
     capture: ({ key }: { key: string }) => rootPlan(reader, key, true),
     follow: ({ key }: { key: string }) => rootPlan(reader, key, false),
@@ -383,13 +398,24 @@ function selector<T>(query: (ctx: Frame) => readonly T[], selection: MarkSelecti
           (query(ctx) as readonly unknown[]).filter(
             (mark): mark is MarkInstance => mark instanceof MarkInstanceImpl && ids.has(mark.baseId),
           ),
-        { target: selection.target, ids },
+        { ...selection, ids },
+      )
+    },
+    byMark: input => {
+      const filter = normalizeMarkSelection(input)
+      return selector(
+        ctx =>
+          (query(ctx) as readonly unknown[]).filter(
+            (mark): mark is MarkInstance =>
+              mark instanceof MarkInstanceImpl && matchesMarkFilter(mark.baseId, mark, filter),
+          ),
+        { ...selection, filters: [...(selection.filters ?? []), filter] },
       )
     },
     // Array callbacks also receive the index and source array. Only the member crosses the effect bridge.
     where: predicate => selector(ctx => query(ctx).filter(item => predicate(item)), { ...selection, ordered: false }),
-    select: project => selector(ctx => query(ctx).map(item => project(item))),
-    flatMap: project => selector(ctx => query(ctx).flatMap(item => [...project(item)])),
+    select: project => selector(ctx => query(ctx).map(item => project(item)), projectedMarks(selection)),
+    flatMap: project => selector(ctx => query(ctx).flatMap(item => [...project(item)]), projectedMarks(selection)),
     shuffled: () => selector(ctx => engine(ctx).battle.shuffle([...query(ctx)]), { ...selection, ordered: false }),
     first: () =>
       markChoices(
@@ -834,11 +860,15 @@ export const values: typeof C.values = {
     right: C.Value<B, PB>,
     project: (a: A, b: B) => R,
   ) {
-    return value<R, 'optional' extends PA | PB ? 'optional' : 'required'>(ctx => {
-      const a = read(ctx, left) as A | undefined,
-        b = read(ctx, right) as B | undefined
-      return a === undefined || b === undefined ? undefined : project(a, b)
-    })
+    return combineRelations(
+      value<R, 'optional' extends PA | PB ? 'optional' : 'required'>(ctx => {
+        const a = read(ctx, left) as A | undefined,
+          b = read(ctx, right) as B | undefined
+        return a === undefined || b === undefined ? undefined : project(a, b)
+      }),
+      left,
+      right,
+    )
   },
   choose: (condition, yes, no) =>
     chooseValue(

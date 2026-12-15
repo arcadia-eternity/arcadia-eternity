@@ -59,7 +59,9 @@ export class SkillMarkRelationService {
         const operation = operations.get(row.relationType)
         if (!operation || !Object.hasOwn(this.marksData, row.markId)) return []
         const relation = { ...row, operation, effectId: id === key ? undefined : id }
-        return matchesMarkRelation(relation, filter) ? [relation] : []
+        const mark = this.marksData[row.markId]
+        const traits = mark.config ? mark : { tags: mark.tags, config: { isShield: row.isShield } }
+        return matchesMarkRelation(relation, filter, traits) ? [relation] : []
       })
     })
   }

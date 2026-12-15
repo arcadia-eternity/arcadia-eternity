@@ -1,4 +1,4 @@
-import { checks, contexts, defineEffects, ops, targets, type EffectFrame } from '@arcadia-eternity/battle/authoring'
+import { checks, contexts, defineEffects, ops, targets } from '@arcadia-eternity/battle/authoring'
 import { atMost, below } from '../../attributes/number-conditions'
 import { ownerPetValues } from '../../attributes/pet-values'
 import { fieldHasMark, opponentHasMark, ownerHasMark, targetMarksById } from '../../marks/mark-queries'
@@ -36,7 +36,7 @@ export function buildSureCritical() {
     ),
     effect_skill_sure_crit_if_has_field: afterSkillCheck(
       contexts.skillUse.apply(ops.setSureCrit(1)),
-      targets.ownerMarks.where(mark => mark.tags.includes('area')).condition(checks.exists()),
+      targets.ownerMarks.byMark({ tag: 'area' }).condition(checks.exists()),
     ),
     effect_skill_sure_crit_if_has_yitelingyu: afterSkillCheck(
       contexts.skillUse.apply(ops.setSureCrit(1)),
@@ -48,15 +48,7 @@ export function buildSureCritical() {
     ),
     effect_skill_sure_crit_if_opponent_has_2_kongjuzhinian: afterSkillCheck(
       contexts.skillUse.apply(ops.setSureCrit(1)),
-      (ctx: EffectFrame) => {
-        const left = ctx.read(
-          targetMarksById('mark_kongjuzhinian')
-            .select(mark => mark.stack)
-            .all(),
-        )
-        const right = 2
-        return right !== undefined && left.some(value => value >= right)
-      },
+      targetMarksById('mark_kongjuzhinian').condition((_, marks) => marks.some(mark => mark.stack >= 2)),
     ),
     effect_skill_sure_crit_shuiwenzhenji: afterSkillCheck(
       contexts.skillUse.apply(ops.setSureCrit(0)),

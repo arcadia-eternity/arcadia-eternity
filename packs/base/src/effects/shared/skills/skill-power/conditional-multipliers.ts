@@ -47,7 +47,7 @@ export function buildConditionalMultipliers() {
     effect_skill_power_2x_if_opponent_has_mark_mabi: multiplySkillPower(2, opponentHasMark('mark_mabi')),
     effect_skill_power_2x_if_opponent_has_shield: multiplySkillPower(
       2,
-      skillTargetMarks.where(mark => mark.tags.includes('shield')).condition(checks.exists()),
+      skillTargetMarks.byMark({ tag: 'shield' }).condition(checks.exists()),
     ),
     effect_skill_power_2x_if_opponent_hunluan: multiplySkillPower(2, opponentHasMark('mark_hunluan')),
     effect_skill_power_2x_if_opponent_is_bingdong: multiplySkillPower(2, opponentHasMark('mark_bingdong')),
@@ -55,9 +55,7 @@ export function buildConditionalMultipliers() {
     effect_skill_power_2x_if_opponent_shuimian: multiplySkillPower(2, opponentHasMark('mark_shuimian')),
     effect_skill_power_2x_if_opponent_shuimian_or_mabi: multiplySkillPower(
       2,
-      skillTargetMarks
-        .where(mark => (['mark_shuimian', 'mark_mabi'] as string[]).includes(mark.baseId))
-        .condition(checks.exists()),
+      skillTargetMarks.byMarkId(['mark_shuimian', 'mark_mabi']).condition(checks.exists()),
     ),
     effect_skill_power_2x_if_opponent_zhixi: multiplySkillPower(2, opponentHasMark('mark_zhixi')),
     effect_skill_power_2x_if_self_full_hp: multiplySkillPower(2, equalTo(ownerPetValues.hp, ownerPetValues.maxHp)),
@@ -103,7 +101,7 @@ export function buildConditionalMultipliers() {
     ),
     effect_skill_power2x_if_opponent_has_exceptional: multiplySkillPower(
       2,
-      skillTargetMarks.where(mark => mark.tags.includes('exceptional')).condition(checks.exists()),
+      skillTargetMarks.byMark({ tag: 'exceptional' }).condition(checks.exists()),
     ),
     effect_skill_power2x_if_opponent_has_tongjiling_and_below_half_hp: multiplySkillPower(
       2,

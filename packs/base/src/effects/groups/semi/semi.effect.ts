@@ -66,9 +66,7 @@ export class SemiEffects {
     const space = requireMark(marks, 'mark_mohuankongjian')
     const magic = requireMark(marks, 'mark_mohuan')
     const grantMagic = targets.ownerPet.apply(ops.addMark(magic, { stack: 25, start: 'nextRound' }))
-    const shields = targets.skillTarget
-      .flatMap(pet => pet.marks)
-      .where(mark => mark.isActive && mark.config.isShield === true)
+    const shields = targets.skillTargetMarks.byMark({ isShield: true }).where(mark => mark.isActive)
     return defineEffects({
       effect_skill_heal_self_25_percent_max_hp_if_damage_below_100: afterDamage(healMaxHp(25), damageBelow100),
       effect_skill_add_mark_target_shiming_50_percent_if_damage_below_100: {
@@ -106,13 +104,16 @@ export class SemiEffects {
         when: conditions.all(conditions.sourceOwnsEvent, conditions.markInCountingRound, skillCategory('Status')),
         apply: contexts.skillUse.apply(ops.disableContext()),
       },
-      effect_skill_remove_target_shields_and_fill_rage_on_removal: beforeSkillHit(ctx => {
-        const before = ctx.read(shields.all())
-        if (!before.length) return
-        shields.apply(ops.removeMark())(ctx)
-        if (before.some(mark => !mark.isActive))
-          targets.selfPlayer.apply(ops.setRage(targets.selfPlayer.select(player => player.maxRage).first()))(ctx)
-      }),
+      effect_skill_remove_target_shields_and_fill_rage_on_removal: {
+        markRelations: [{ operation: 'remove', target: 'skillTarget', mark: { isShield: true } }],
+        ...beforeSkillHit(ctx => {
+          const before = ctx.read(shields.all())
+          if (!before.length) return
+          shields.apply(ops.removeMark())(ctx)
+          if (before.some(mark => !mark.isActive))
+            targets.selfPlayer.apply(ops.setRage(targets.selfPlayer.select(player => player.maxRage).first()))(ctx)
+        }),
+      },
       effect_skill_add_mark_self_fanxingliaoluan: markOnHit(targets.ownerPet, stars),
       effect_mark_reduce_next_incoming_attack_damage_35_percent: {
         triggers: [EffectTrigger.OnBeforeCalculateDamage],

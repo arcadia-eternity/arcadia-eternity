@@ -253,6 +253,7 @@ export function validateEnvironmentContent(
           row =>
             !row ||
             !identifier(row.markId) ||
+            (row.isShield !== undefined && typeof row.isShield !== 'boolean') ||
             !Object.values(markRelationTypes).includes(row.relationType) ||
             (row.target !== undefined && !markTargets.includes(row.target)),
         )

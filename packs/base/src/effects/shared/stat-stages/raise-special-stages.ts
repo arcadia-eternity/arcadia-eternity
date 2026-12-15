@@ -70,9 +70,10 @@ export function buildRaiseSpecialStages() {
       apply: targets.ownerPet.apply(
         ops.changeStatStage(
           'spa',
-          targets.ownerPet
-            .select(pet => (pet.marks.some(mark => mark.isActive && mark.baseId === 'mark_shuiliangbaohe') ? 2 : 1))
-            .first(),
+          targets.ownerMarks
+            .byMarkId('mark_shuiliangbaohe')
+            .all()
+            .map(marks => (marks.some(mark => mark.isActive) ? 2 : 1)),
         ),
       ),
     },

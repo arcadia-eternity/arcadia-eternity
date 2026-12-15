@@ -28,7 +28,8 @@ export class NovaEffects {
     const cost = stackCost(1, novaMark.id)
     const hasNova = nova.condition(checks.exists())
     const inArea = targets.ownerMarks
-      .where(mark => mark.isActive && mark.tags.includes('area'))
+      .byMark({ tag: 'area' })
+      .where(mark => mark.isActive)
       .condition(checks.exists())
     const chance = numberParam({ default: 50, tags: ['skill_effect_probability'] })
     const owner = targets.ownerPet

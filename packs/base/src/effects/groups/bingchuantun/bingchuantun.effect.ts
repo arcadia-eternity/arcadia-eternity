@@ -30,12 +30,8 @@ export class BingchuantunEffects {
     const hanbingjianren = requireMark(marks, HANBINGJIANREN)
     const dongshang = requireMark(marks, DONGSHANG)
 
-    const ownerHasHanbingjianren = targets.ownerMarks
-      .where(mark => mark.baseId === hanbingjianren.id)
-      .condition(checks.exists())
-    const consumeHanbingjianren = targets.ownerMarks
-      .where(mark => mark.baseId === hanbingjianren.id)
-      .apply(ops.removeMark())
+    const ownerHasHanbingjianren = targets.ownerMarks.byMarkId(hanbingjianren.id).condition(checks.exists())
+    const consumeHanbingjianren = targets.ownerMarks.byMarkId(hanbingjianren.id).apply(ops.removeMark())
     const opponentHasDongshang = opponentHasMark(DONGSHANG)
 
     return defineEffects({

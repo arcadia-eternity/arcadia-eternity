@@ -80,12 +80,11 @@ export function buildSkillHealthAndRage() {
     effect_skill_heal_eighth_max_hp_plus_air_stacks: onSkillHit(
       targets.ownerPet.apply(
         ops.heal(
-          targets.ownerPet
-            .select(pet => {
-              const air = pet.marks.find(mark => mark.isActive && mark.baseId === 'mark_kongqichuliang')
-              return Math.floor(pet.stat.maxHp / 8) + (air?.stack ?? 0)
-            })
-            .first(),
+          values.combine(
+            ownerPetValues.maxHp,
+            ownerMarksById('mark_kongqichuliang').all(),
+            (maxHp, marks) => Math.floor(maxHp / 8) + (marks.find(mark => mark.isActive)?.stack ?? 0),
+          ),
         ),
       ),
     ),
