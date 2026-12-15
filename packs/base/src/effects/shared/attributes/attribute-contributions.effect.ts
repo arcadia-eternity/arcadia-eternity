@@ -1,4 +1,5 @@
 import { effectGroup } from '@arcadia-eternity/battle/effect-loading'
+import { modifySkills } from '../skills/skill-modifiers'
 import { above } from './number-conditions'
 import { ownerPetValues } from './pet-values'
 // Reviewed native behavior; edit this TypeScript source directly.
@@ -46,26 +47,14 @@ export class AttributeContributionsGeneratedEffects {
         when: () => true,
         apply: actions.sequence(targets.ownerPet.apply(ops.addAttributeModifier('weight', 'delta', 10))),
       },
-      effect_emblem_jingsongzhiyan_accuracy_boost_5_percent: {
-        triggers: [EffectTrigger.OnBattleStart],
-        priority: 0,
-        when: () => true,
-        apply: actions.sequence(
-          targets.selfSkills
-            .where(skill => skill.baseId === 'skill_jingsongzhiyan')
-            .apply(ops.addSkillAttributeModifier('accuracy', 'delta', 5)),
-        ),
-      },
-      effect_emblem_xifa_skill_accuracy_boost_5_percent: {
-        triggers: [EffectTrigger.OnBattleStart],
-        priority: 0,
-        when: () => true,
-        apply: actions.sequence(
-          targets.selfSkills
-            .where(skill => skill.tags.includes('xifa'))
-            .apply(ops.addSkillAttributeModifier('accuracy', 'delta', 5)),
-        ),
-      },
+      effect_emblem_jingsongzhiyan_accuracy_boost_5_percent: modifySkills(
+        'skill_jingsongzhiyan',
+        ops.addSkillAttributeModifier('accuracy', 'delta', 5),
+      ),
+      effect_emblem_xifa_skill_accuracy_boost_5_percent: modifySkills(
+        skill => skill.tags.includes('xifa'),
+        ops.addSkillAttributeModifier('accuracy', 'delta', 5),
+      ),
       effect_mark_add_crit_rate_5_percent: {
         triggers: [EffectTrigger.OnMarkCreated],
         priority: 0,

@@ -12,6 +12,7 @@ import { changeDamagePercent } from '../../shared/damage/damage-actions'
 import { physicalOrSpecialDamage, specialDamage } from '../../shared/damage/damage-conditions'
 import { preventedBySourceMark } from '../../shared/damage/damage-result'
 import { markOnHit } from '../../shared/marks/apply-mark'
+import { onMarkReceived } from '../../shared/marks/mark-application'
 import { ownerHasActiveMark, requireMark, sourceMarkOnLastTurn } from '../../shared/marks/mark-queries'
 import { afterSkillCheck, beforeSkillHit } from '../../shared/skills/skill-events'
 
@@ -101,14 +102,7 @@ export class ShixiangguiEffects {
           if (prevented > 0) targets.damageOriginPet.apply(ops.dealDamage(prevented))(ctx)
         },
       },
-      effect_emblem_immune_mark_shihua: {
-        triggers: [EffectTrigger.OnBeforeAddMark],
-        when: conditions.all(
-          conditions.ownerReceivesMark,
-          contexts.addMark.condition((_, events) => events[0]?.baseMark.id === PETRIFICATION),
-        ),
-        apply: contexts.addMark.apply(ops.disableContext()),
-      },
+      effect_emblem_immune_mark_shihua: onMarkReceived(PETRIFICATION, ops.disableContext()),
     })
   }
 }

@@ -19,6 +19,7 @@ import { markOnHit } from '../../shared/marks/apply-mark'
 import { requireMark } from '../../shared/marks/mark-queries'
 import { repeatedUse } from '../../shared/skills/consecutive-uses'
 import { beforeSkillHit, onSkillHit } from '../../shared/skills/skill-events'
+import { modifySkills } from '../../shared/skills/skill-modifiers'
 
 const stageChance = numberParam({ default: 50, tags: ['skill_effect_probability'] })
 
@@ -67,16 +68,10 @@ export class LaikaEffects {
         when: conditions.all(conditions.selfUsesSkill, belowOpponent, nonEffectStrikeDamage),
         apply: changeDamagePercent(50),
       },
-      effect_emblem_reduce_fennuzhixue_rage_cost_5: {
-        triggers: [EffectTrigger.BeforeUseSkillCheck],
-        when: conditions.all(
-          conditions.sourceOwnsEvent,
-          contexts.skillUse.condition((_, casts) => casts.some(cast => cast.skill.baseId === 'skill_fennuzhixue')),
-        ),
-        apply: contexts.skillUse
-          .property('rage')
-          .apply(ops.assign(contexts.skillUse.select(cast => Math.max(0, cast.rage - 5)).first())),
-      },
+      effect_emblem_reduce_fennuzhixue_rage_cost_5: modifySkills(
+        'skill_fennuzhixue',
+        ops.addSkillAttributeModifier('rage', 'delta', -5),
+      ),
       effect_skill_deal_50_fixed_damage_if_hp_above_opponent: beforeSkillHit(
         targets.skillTarget.apply(ops.dealDamage(50)),
         aboveOpponent,

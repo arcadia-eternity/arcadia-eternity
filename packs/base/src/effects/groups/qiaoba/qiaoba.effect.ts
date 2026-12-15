@@ -12,6 +12,7 @@ import {
 import { effectGroup, type EffectLoadingContext } from '@arcadia-eternity/battle/effect-loading'
 import { changeDamagePercent } from '../../shared/damage/damage-actions'
 import { markOnHit } from '../../shared/marks/apply-mark'
+import { extendDuration, onMarkReceived } from '../../shared/marks/mark-application'
 import { activeOwnerMarks, requireMark } from '../../shared/marks/mark-queries'
 import { afterSkillCheck, beforeSkillHit, onSkillHit } from '../../shared/skills/skill-events'
 
@@ -82,19 +83,7 @@ export class QiaobaEffects {
           ctx.parent.stacksAfter >= 3,
         apply: addBerserk,
       },
-      effect_emblem_extend_received_baozou_1_turn: {
-        triggers: [EffectTrigger.OnBeforeAddMark],
-        priority: 0,
-        when: conditions.all(
-          conditions.ownerReceivesMark,
-          contexts.addMark.condition((_, additions) => additions.some(addition => addition.baseMark.id === BERSERK)),
-        ),
-        apply: contexts.addMark.apply(
-          ops.setMarkDuration(
-            contexts.addMark.select(event => (event.duration ?? event.baseMark.config.duration ?? 1) + 1).first(),
-          ),
-        ),
-      },
+      effect_emblem_extend_received_baozou_1_turn: onMarkReceived(BERSERK, extendDuration(1)),
       effect_skill_raise_spa_1_stage_5_percent: {
         triggers: [EffectTrigger.BeforeHit],
         priority: 0,

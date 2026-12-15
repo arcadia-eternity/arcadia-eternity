@@ -12,7 +12,8 @@ import {
 import { effectGroup, type EffectLoadingContext } from '@arcadia-eternity/battle/effect-loading'
 import { changeDamagePercent } from '../../shared/damage/damage-actions'
 import { damageSkillElement, nonEffectStrikeDamage, skillDamageBonus } from '../../shared/damage/damage-conditions'
-import { applyingMark, requireMark } from '../../shared/marks/mark-queries'
+import { onMarkApplied } from '../../shared/marks/mark-application'
+import { requireMark } from '../../shared/marks/mark-queries'
 import { afterSkillCheck, beforeSkillHit, onSkillHit } from '../../shared/skills/skill-events'
 
 const deathMark = 'mark_sishenbiaoji'
@@ -35,11 +36,7 @@ export class DeathMarkEffects {
         when: conditions.all(conditions.selfBeDamaged, nonEffectStrikeDamage, damageSkillElement('Shadow')),
         apply: changeDamagePercent(50),
       },
-      effect_emblem_extend_death_mark_until_battle_end: {
-        triggers: [EffectTrigger.OnBeforeAddMark],
-        when: conditions.all(conditions.ownerAddsMark, applyingMark(deathMark)),
-        apply: contexts.addMark.apply(ops.setMarkDuration(-1)),
-      },
+      effect_emblem_extend_death_mark_until_battle_end: onMarkApplied(deathMark, ops.setMarkDuration(-1)),
       effect_skill_add_35_strike_damage_against_death_mark: skillDamageBonus(35, marked),
       effect_skill_add_target_current_rage_to_strike_damage_against_death_mark: skillDamageBonus(
         target.first().map(pet => pet.owner?.currentRage ?? 0),

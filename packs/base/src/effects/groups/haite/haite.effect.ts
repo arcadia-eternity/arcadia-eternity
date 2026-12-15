@@ -4,6 +4,7 @@ import { Category } from '@arcadia-eternity/const'
 import { changeDamagePercent } from '../../shared/damage/damage-actions'
 import { nonEffectStrikeDamage } from '../../shared/damage/damage-conditions'
 import { markOnHit } from '../../shared/marks/apply-mark'
+import { extendDuration, onMarkApplied } from '../../shared/marks/mark-application'
 import { ownerHasActiveMark, requireMark } from '../../shared/marks/mark-queries'
 import { onSkillHit } from '../../shared/skills/skill-events'
 
@@ -86,16 +87,7 @@ export class HaiteEffects {
         triggers: [EffectTrigger.AfterUseSkillCheck],
         apply: contexts.skillUse.apply(ops.setSureNoCrit(99)),
       },
-      effect_emblem_extend_wufeng_duration_5: {
-        triggers: [EffectTrigger.OnBeforeAddMark],
-        when: conditions.all(
-          conditions.ownerAddsMark,
-          contexts.addMark.condition((_, events) => events.some(event => event.baseMark.id === STILL_AIR)),
-        ),
-        apply: contexts.addMark.apply(
-          ops.setMarkDuration(contexts.addMark.select(event => event.duration + 5).first()),
-        ),
-      },
+      effect_emblem_extend_wufeng_duration_5: onMarkApplied(STILL_AIR, extendDuration(5)),
       effect_skill_restore_fengsu_to_2_on_hit: onSkillHit(addWindSpeed),
       effect_skill_ignore_shield_without_fengsu: {
         triggers: [EffectTrigger.AfterUseSkillCheck],

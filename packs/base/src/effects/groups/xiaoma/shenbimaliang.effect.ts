@@ -15,6 +15,7 @@ import { effectGroup, type EffectLoadingContext } from '@arcadia-eternity/battle
 import { changeDamageAmount, changeDamagePercent } from '../../shared/damage/damage-actions'
 import { nonEffectStrikeDamage, skillDamageBonus } from '../../shared/damage/damage-conditions'
 import { ownerHasActiveMark, requireMark } from '../../shared/marks/mark-queries'
+import { modifySkills } from '../../shared/skills/skill-modifiers'
 import { nonStatusSkillUse } from '../../shared/skills/skill-queries'
 
 const PIGMENT = 'mark_ranliao'
@@ -84,14 +85,10 @@ export class ShenbimaliangEffects {
         ),
         apply: changeDamagePercent(10),
       },
-      effect_emblem_add_power_10_to_dazhanhongtu: {
-        triggers: [EffectTrigger.AfterUseSkillCheck],
-        when: conditions.all(
-          conditions.ownerUsesSkill,
-          contexts.skillUse.condition((_, uses) => uses.some(use => use.skill.baseId === CLIMAX)),
-        ),
-        apply: contexts.skillUse.apply(ops.addPower(10)),
-      },
+      effect_emblem_add_power_10_to_dazhanhongtu: modifySkills(
+        CLIMAX,
+        ops.addSkillAttributeModifier('power', 'delta', 10),
+      ),
       effect_skill_add_mark_self_ranliao: {
         triggers: [EffectTrigger.OnHit],
         when: selfHit,

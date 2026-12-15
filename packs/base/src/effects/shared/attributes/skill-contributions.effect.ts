@@ -1,4 +1,5 @@
 import { effectGroup } from '@arcadia-eternity/battle/effect-loading'
+import { modifySkills } from '../skills/skill-modifiers'
 // Reviewed native behavior; edit this TypeScript source directly.
 import {
   defineEffects,
@@ -32,57 +33,26 @@ export class SkillContributionsGeneratedEffects {
             .apply(ops.addSkillAttributeModifier('rage', 'delta', -5, { lifetime: 'sourceMarkOrTargetSkill' })),
         ),
       },
-      effect_emblem_huashen_skill_rage_cost_reduce_5: {
-        triggers: [EffectTrigger.OnBattleStart],
-        priority: 0,
-        when: () => true,
-        apply: actions.sequence(
-          targets.selfSkills
-            .where(skill => skill.tags.includes('huashen'))
-            .apply(ops.addSkillAttributeModifier('rage', 'delta', -5, { lifetime: 'sourceMarkOrTargetSkill' })),
-        ),
-      },
-      effect_emblem_no_rage_cost_for_fasi_skills: {
-        triggers: [EffectTrigger.OnBattleStart],
-        priority: 0,
-        when: () => true,
-        apply: actions.sequence(
-          targets.selfSkills
-            .where(skill => skill.tags.includes('fasi'))
-            .apply(ops.addSkillAttributeModifier('rage', 'override', 0, { lifetime: 'sourceMarkOrTargetSkill' })),
-        ),
-      },
-      effect_emblem_reduce_light_skill_rage_cost_5: {
-        triggers: [EffectTrigger.OnBattleStart],
-        priority: 0,
-        when: () => true,
-        apply: actions.sequence(
-          targets.selfSkills
-            .where(skill => (skill.element as string) === 'Light')
-            .where(skill => (skill.category as string) !== 'Climax')
-            .apply(ops.addSkillAttributeModifier('rage', 'delta', -5, { lifetime: 'sourceMarkOrTargetSkill' })),
-        ),
-      },
-      effect_emblem_shahezhiguang_power_boost_10_percent: {
-        triggers: [EffectTrigger.OnBattleStart],
-        priority: 0,
-        when: () => true,
-        apply: actions.sequence(
-          targets.selfSkills
-            .where(skill => (skill.baseId as string) === 'skill_shahezhili')
-            .apply(ops.addSkillAttributeModifier('power', 'percent', 10, { lifetime: 'sourceMarkOrTargetSkill' })),
-        ),
-      },
-      effect_emblem_ziwocuimian_priority_plus_1: {
-        triggers: [EffectTrigger.OnBattleStart],
-        priority: 0,
-        when: () => true,
-        apply: actions.sequence(
-          targets.selfSkills
-            .where(skill => (skill.baseId as string) === 'skill_ziwocuimian')
-            .apply(ops.addSkillAttributeModifier('priority', 'delta', 1, { lifetime: 'sourceMarkOrTargetSkill' })),
-        ),
-      },
+      effect_emblem_huashen_skill_rage_cost_reduce_5: modifySkills(
+        skill => skill.tags.includes('huashen'),
+        ops.addSkillAttributeModifier('rage', 'delta', -5),
+      ),
+      effect_emblem_no_rage_cost_for_fasi_skills: modifySkills(
+        skill => skill.tags.includes('fasi'),
+        ops.addSkillAttributeModifier('rage', 'override', 0),
+      ),
+      effect_emblem_reduce_light_skill_rage_cost_5: modifySkills(
+        skill => skill.element === 'Light' && skill.category !== 'Climax',
+        ops.addSkillAttributeModifier('rage', 'delta', -5),
+      ),
+      effect_emblem_shahezhiguang_power_boost_10_percent: modifySkills(
+        'skill_shahezhili',
+        ops.addSkillAttributeModifier('power', 'percent', 10),
+      ),
+      effect_emblem_ziwocuimian_priority_plus_1: modifySkills(
+        'skill_ziwocuimian',
+        ops.addSkillAttributeModifier('priority', 'delta', 1),
+      ),
       effect_mark_amplify_all_skill_power_2: {
         triggers: [EffectTrigger.OnMarkCreated],
         priority: 0,

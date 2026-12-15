@@ -30,8 +30,9 @@ export function fieldHasMark(id: MarkIds) {
   return targets.fieldMarks.byMarkId(id).condition(checks.exists())
 }
 
-export function applyingMark(id: string) {
-  return contexts.addMark.condition((_, events) => events[0]?.baseMark.id === id)
+export function applyingMark(ids: MarkIds) {
+  const accepted = new Set(typeof ids === 'string' ? [ids] : ids)
+  return contexts.addMark.condition((_, events) => events.some(event => accepted.has(event.baseMark.id)))
 }
 
 export const sourceMarkStacks = targets.sourceMark.select(mark => mark.stack).first()

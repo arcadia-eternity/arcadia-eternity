@@ -14,6 +14,7 @@ import { changeDamagePercent } from '../../shared/damage/damage-actions'
 import { nonEffectStrikeDamage } from '../../shared/damage/damage-conditions'
 import { activeOwnerMarks, ownerHasActiveMark, requireMark } from '../../shared/marks/mark-queries'
 import { afterSkillCheck, beforeSkillHit, onSkillHit } from '../../shared/skills/skill-events'
+import { modifySkills } from '../../shared/skills/skill-modifiers'
 
 const solar = 'mark_rishi'
 const lunar = 'mark_yueshi'
@@ -135,16 +136,10 @@ export class EclipseEffects {
       },
       effect_skill_add_self_rage_20_in_lunar_eclipse: onSkillHit(owner.apply(ops.addRage(20)), hasLunar),
       effect_skill_sure_crit_in_lunar_eclipse: afterSkillCheck(contexts.skillUse.apply(ops.setSureCrit()), hasLunar),
-      effect_emblem_reduce_xingrunshu_rage_cost_5: {
-        triggers: [EffectTrigger.BeforeUseSkillCheck],
-        when: conditions.all(
-          conditions.selfUsesSkill,
-          contexts.skillUse.condition((_, casts) => casts.some(cast => cast.skill.baseId === 'skill_xingrunshu')),
-        ),
-        apply: contexts.skillUse
-          .property('rage')
-          .apply(ops.assign(contexts.skillUse.select(cast => Math.max(0, cast.rage - 5)).first())),
-      },
+      effect_emblem_reduce_xingrunshu_rage_cost_5: modifySkills(
+        'skill_xingrunshu',
+        ops.addSkillAttributeModifier('rage', 'delta', -5),
+      ),
     })
   }
 }

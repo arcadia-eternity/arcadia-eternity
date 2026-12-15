@@ -1,6 +1,7 @@
 import { effectGroup } from '@arcadia-eternity/battle/effect-loading'
 import { above } from '../attributes/number-conditions'
 import { ownerPetValues } from '../attributes/pet-values'
+import { onMarkReceived } from '../marks/mark-application'
 import { applyingMark } from '../marks/mark-queries'
 // Reviewed native behavior; edit this TypeScript source directly.
 import {
@@ -47,18 +48,8 @@ export class EventCancellationGeneratedEffects {
         ),
         apply: actions.sequence(contexts.effect.apply(ops.disableContext())),
       },
-      effect_emblem_immune_mark_haipa: {
-        triggers: [EffectTrigger.OnBeforeAddMark],
-        priority: 0,
-        when: conditions.all(conditions.ownerReceivesMark, applyingMark('mark_haipa')),
-        apply: actions.sequence(contexts.addMark.apply(ops.disableContext())),
-      },
-      effect_emblem_immune_mark_zhixi: {
-        triggers: [EffectTrigger.OnBeforeAddMark],
-        priority: 0,
-        when: conditions.all(conditions.ownerAddsMark, applyingMark('mark_zhixi')),
-        apply: actions.sequence(contexts.addMark.apply(ops.disableContext())),
-      },
+      effect_emblem_immune_mark_haipa: onMarkReceived('mark_haipa', ops.disableContext()),
+      effect_emblem_immune_mark_zhixi: onMarkReceived('mark_zhixi', ops.disableContext()),
       effect_mark_disabled_xingzhili_effect: {
         triggers: [EffectTrigger.BeforeEffect],
         priority: 0,

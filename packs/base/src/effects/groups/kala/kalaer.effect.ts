@@ -14,7 +14,7 @@ import { changeDamagePercent } from '../../shared/damage/damage-actions'
 import { physicalDamage, physicalOrSpecialDamage } from '../../shared/damage/damage-conditions'
 import { markOnHit } from '../../shared/marks/apply-mark'
 import { activeOpponentMarks, requireMark } from '../../shared/marks/mark-queries'
-import { skillHasTag } from '../../shared/skills/skill-queries'
+import { modifySkills } from '../../shared/skills/skill-modifiers'
 
 const attackBoostChance = numberParam({ default: 35, tags: ['skill_effect_probability'] })
 const speedBoostChance = numberParam({ default: 30, tags: ['skill_effect_probability'] })
@@ -47,11 +47,10 @@ export class KalaerEffects {
         when: againstNightmare,
         apply: contexts.skillUse.apply(ops.addAccuracy(10)),
       },
-      effect_emblem_add_priority_1_for_game_skills: {
-        triggers: [EffectTrigger.BeforeSort],
-        when: conditions.all(conditions.ownerUsesSkill, skillHasTag('game_rule')),
-        apply: contexts.skillUse.property('priority').apply(ops.add(1)),
-      },
+      effect_emblem_add_priority_1_for_game_skills: modifySkills(
+        skill => skill.tags.includes('game_rule'),
+        ops.addSkillAttributeModifier('priority', 'delta', 1),
+      ),
       effect_skill_add_mark_opponent_emeng: markOnHit(targets.opponentActive, nightmare),
       effect_skill_reduce_opponent_spd_1_stage_if_emeng: {
         triggers: [EffectTrigger.BeforeHit],
