@@ -291,6 +291,7 @@ export const operatorDescriptions: OperatorDescriptions = {
   addParameterModifier: combineRelations,
   addTaggedParameterModifier: combineRelations,
   addSkillParameterModifier: combineRelations,
+  addEffectParameterModifier: combineRelations,
   addSkillModifier: combineRelations,
   addMarkModifier: combineRelations,
   addEventModifier: combineRelations,

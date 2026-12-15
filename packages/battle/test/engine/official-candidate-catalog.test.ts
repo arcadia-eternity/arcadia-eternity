@@ -1,8 +1,12 @@
 import {
   removeMark,
   BaseMark,
+  ConfigDurationType,
+  ConfigModifier,
+  ConfigModifierType,
   ConfigSystem,
   createContentCatalog,
+  effectAuthoring,
   EffectContext,
   EffectTrigger,
   parameterAddress,
@@ -11,10 +15,10 @@ import {
   setGlobalLogger,
   type baseMarkId,
 } from '@arcadia-eternity/battle/engine'
-import { createCatalog } from '@arcadia-eternity/data-pack-base/effects'
+import { createCatalog, createOfficialContent } from '@arcadia-eternity/data-pack-base/effects'
 import { beforeAll, expect, it } from 'vitest'
 import { makeScenario } from './scenario'
-import { loadBaseMetadata } from './base-metadata'
+import { loadBaseMetadata, loadBasePrototypeData } from './base-metadata'
 
 beforeAll(() => setGlobalLogger({ debug() {}, info() {}, warn() {}, error() {} }))
 function marks(): Map<string, BaseMark> {
@@ -49,6 +53,45 @@ it('rejects missing and mismatched dependencies before publishing a directory', 
   dependencies.set('mark_shuiwenpingzhang', new BaseMark('fixture/wrong' as baseMarkId, []))
   expect(() => createCatalog(dependencies)).toThrow()
 })
+it('honors advertised percentage operations across the base pack and restores each default', () => {
+  const content = createOfficialContent(loadBasePrototypeData(), 'parameter-operations')
+  const config = ConfigSystem.createInstance()
+  const installed = new Set<string>()
+  const checked = new Set<string>()
+  try {
+    for (const source of [...content.skills, ...content.marks]) {
+      for (const entry of effectAuthoring.parametersOf(source)) {
+        const { effectId, address, defaultValue, operations } = entry
+        if (checked.has(address)) continue
+        checked.add(address)
+        const catalog = content.parametersFor(effectId)!
+        if (!installed.has(effectId)) {
+          catalog.install(config)
+          installed.add(effectId)
+        }
+        expect(catalog.read(config, address), address).toBe(defaultValue)
+        if (!operations.includes(ConfigModifierType.percent)) continue
+        for (const percent of [50, -100]) {
+          const modifier = new ConfigModifier(
+            ConfigDurationType.binding,
+            address,
+            percent,
+            ConfigModifierType.percent,
+            0,
+          )
+          const release = catalog.modify(config, address, modifier)
+          expect(Number.isFinite(catalog.read(config, address)), address).toBe(true)
+          release()
+          expect(catalog.read(config, address), address).toBe(defaultValue)
+        }
+      }
+    }
+    expect(checked.size).toBeGreaterThan(0)
+  } finally {
+    config.destroy()
+  }
+})
+
 it('installs all distinct parameter catalogs without address conflicts and keeps worlds isolated', () => {
   const result = createCatalog(marks())
   const first = ConfigSystem.createInstance()

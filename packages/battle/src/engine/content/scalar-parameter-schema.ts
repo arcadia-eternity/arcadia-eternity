@@ -68,6 +68,11 @@ export interface ScalarParameterSchema<T extends ParameterScalar = ParameterScal
 }
 
 const validators = new WeakMap<ScalarParameterSchema, z.ZodType<ParameterScalar>>()
+const numberBounds = new WeakMap<ScalarParameterSchema, Extract<ScalarParameterConstraint, { kind: 'number' }>>()
+
+export function scalarNumberBounds(schema: ScalarParameterSchema) {
+  return numberBounds.get(schema)
+}
 
 export function scalarParameterValidator(schema: ScalarParameterSchema): z.ZodType<ParameterScalar> | undefined {
   return validators.get(schema)
@@ -191,5 +196,6 @@ export function scalarParameterSchema<const S extends ScalarParameterSchemaSpec>
   }
   const schema = Object.freeze(Object.create(null)) as ScalarParameterSchema<ConstraintValue<S>>
   validators.set(schema, validator)
+  if (constraint.kind === 'number') numberBounds.set(schema, Object.freeze(constraint))
   return schema
 }

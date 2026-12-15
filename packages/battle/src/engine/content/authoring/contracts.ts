@@ -34,13 +34,18 @@ import type { ModifierOperandWrite } from '../../attributeSystem'
 import type { AttributeModifierPoints } from './attribute-modifier-points'
 import type { ConfigModifierType, ConfigTagFilter } from '../../config'
 import type { EventModifierSpec, MarkModifierFilter, MarkSwitchField } from '../../eventModifiers'
-import type { SkillModifierFilter, SkillParameterModifierFilter } from '../../skillModifiers'
+import type {
+  EffectParameterModifierFilter,
+  SkillModifierFilter,
+  SkillParameterModifierFilter,
+} from '../../skillModifiers'
 export type {
   EventModifierSpec,
   MarkModifierFilter,
   MarkSwitchField,
   SkillModifierFilter,
   SkillParameterModifierFilter,
+  EffectParameterModifierFilter,
 }
 import type { ScalarParameterSchema } from '../scalar-parameter-schema'
 import type { MarkFilter, MarkOperation, MarkTarget, MarkRelationFilter } from '@arcadia-eternity/const'
@@ -158,11 +163,11 @@ export interface SkillEffectParameter {
   readonly tags: readonly string[]
   readonly markId?: string
   readonly operations: readonly ConfigModifierType[]
-  readonly roles?: readonly EffectParameterRole[]
+  readonly roles?: readonly SkillParameterRole[]
 }
 export type MarkParameterRole =
   'probability' | 'probabilityMultiplier' | 'stack' | 'stackMultiplier' | 'stackLimit' | 'cost' | 'duration'
-export type EffectParameterRole = keyof typeof import('./parameter-inputs').effectRoles
+export type EffectParameterRole = keyof typeof import('./parameter-roles').effectRoles
 export type SkillParameterRole = MarkParameterRole | EffectParameterRole
 interface MarkRelation {
   readonly operation: MarkOperation
@@ -385,7 +390,7 @@ type SelectedNumber<I extends NumericInput> = I extends number
 type StringInput = string | Value<string, Presence>
 type ScalarInput = Scalar | Value<Scalar, Presence>
 type ParameterModifierArguments =
-  | [operation: 'delta', amount: NumericInput, priority?: NumericInput]
+  | [operation: 'delta' | 'percent', amount: NumericInput, priority?: NumericInput]
   | [operation: 'append' | 'prepend', amount: StringInput, priority?: NumericInput]
   | [operation: 'override', amount: ScalarInput, priority?: NumericInput]
 // Mark options treat an absent queried property as a request for the mark default.
@@ -457,26 +462,36 @@ export declare const ops: {
   /** Assign a persistent instance flag; unlike setSureHit this does not create a use-context override. */
   readonly setSkillSureHit: (value: boolean | Value<boolean, Presence>) => Operator<SkillInstance>
   /** Sample once, then replace the scoped base parameter; this is not a source-owned modifier. */
-  readonly setParameter: (catalog: ParameterCatalog, reference: string, value: ScalarInput) => Operator<ParameterTarget>
+  readonly setParameter: (
+    catalog: ParameterCatalog,
+    reference: string,
+    value: ScalarInput,
+  ) => Operator<ParameterTarget | MarkInstance>
   /** Resolve a parameter alias at construction; sample amount and priority per target at execution. */
   readonly addParameterModifier: (
     catalog: ParameterCatalog,
     reference: string,
     ...modifier: ParameterModifierArguments
-  ) => Operator<ParameterTarget>
+  ) => Operator<ParameterTarget | MarkInstance>
   /** Sample amount and priority per target; match currently registered tagged parameters and bind cleanup to source marks. */
   readonly addTaggedParameterModifier: (
     filter: ConfigTagFilter,
-    operation: 'delta' | 'override',
+    operation: AttributeModifierOperation,
     amount: NumericInput,
     priority?: NumericInput,
-  ) => Operator<ParameterTarget>
+  ) => Operator<ParameterTarget | MarkInstance>
   readonly addSkillParameterModifier: (
     filter: SkillParameterModifierFilter,
-    operation: 'delta' | 'override',
+    operation: 'delta' | 'percent' | 'override',
     amount: NumericInput,
     priority?: NumericInput,
   ) => Operator<ParameterTarget>
+  readonly addEffectParameterModifier: (
+    filter: EffectParameterModifierFilter,
+    operation: 'delta' | 'percent' | 'override',
+    amount: NumericInput,
+    priority?: NumericInput,
+  ) => Operator<ParameterTarget | MarkInstance>
   readonly addEventModifier: (
     spec: EventModifierSpec,
     operation: AttributeModifierOperation,
@@ -502,7 +517,7 @@ export declare const ops: {
     key: string
     tag: string
     markId?: string
-    operation: 'delta' | 'override'
+    operation: AttributeModifierOperation
     value: BindingValue<number, Presence>
   }) => Operator<ParameterTarget>
   /** Read a prototype once, then install a temporary priority-zero transformation preserving effects. */

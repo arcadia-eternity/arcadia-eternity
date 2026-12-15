@@ -122,7 +122,7 @@ const effect = defineEffect({
 
 每条手写声明在 `markId` 和 `mark` 中选一个。例如回调清除自身异常时可声明 `{ operation: 'remove', target: 'self', mark: { tag: ['status', 'exceptional'] } }`。同一效果、操作、转移来源、目标和印记只保留一条关联。声明省略目标时，若只有一个匹配目标就沿用它。多个目标需要分别指定。未注册的参数、冲突的绑定和不适用于该操作的参数角色会导致编译失败。声明只提供查询信息，实际行为由回调实现。
 
-引擎新增 `ops` 操作时，必须在 `operatorDescriptions` 中登记推导函数或明确填写 `'none'`。直接读取输入值的操作可用 `combineRelations`，从选项对象读取数值的操作可用 `readFields`。TypeScript 按 `ops` 的全部键和调用参数检查登记表。任意 TypeScript 回调内部的操作仍需作者显式声明。
+引擎新增 `ops` 操作时，必须在 `operatorDescriptions` 中登记印记关联，在 `operatorInputs` 中登记数值用途或选项解析方式。两张表分别检查全部操作，没有对应语义时明确写 `'none'`。通用赋值、修饰器自身的数值和优先级不自动暴露为战斗参数。任意 TypeScript 回调和自定义公式需要作者显式声明参数和关联。
 
 印记参数按用途区分。`probability` 表示概率，`stack` 表示施加或调整的层数，`cost` 表示消耗量，`duration` 表示持续时间。公式可以单独声明 `probabilityMultiplier`、`stackMultiplier` 和 `stackLimit`。例如「脂肪燃烧」的 75 是每层增重对应的倍率，调整 `stack` 不会改变这个倍率。
 
@@ -130,17 +130,17 @@ const effect = defineEffect({
 
 `ops.consumeStacks(cost, onPaid)` 在整笔支付成功后执行后续动作。基础包的定额费用为正整数。`ops.consumeStacks('all')` 按每个选中印记的当前层数发起消耗，仍经过消耗前后事件。它与伤害结算的 `ops.payDamageStacks('all', ...)` 都登记 `consume`，都没有可减免的 `cost`。触发门槛可以另设参数，例如熊斩杀的元气层数和对手体力阈值。
 
-### 查询技能参数
+### 查询效果参数
 
-`skillParameters(skill, filter?)` 接受 `BaseSkill` 或 `SkillInstance`。原型查询只看原型上的效果，实例查询读取当前效果和临时效果。引擎可调用 `effectAuthoring.skillParameters`，内容包可从 SDK 导入 `skillParameters`。
+`parametersOf(source, filter?)` 接受技能或印记的原型、实例。基础包的特性和纹章都用印记表示。原型查询只看原型上的效果，实例查询包含当前效果和临时效果。引擎可调用 `effectAuthoring.parametersOf`，内容包可从 SDK 导入 `parametersOf`。保留 `skillParameters` 作为兼容别名。
 
-查询按参数地址去重，返回 `effectId`、`name`、`address`、`defaultValue`、`tags`、`operations` 及可选的 `markId` 和 `roles`。`defaultValue` 是编译时的声明值。宿主可用 `battle.configSystem.get(entry.address, skillInstance)` 读取战斗中的生效值。只给 `markId` 时查询参数自己的声明。指定印记角色或操作时查询关联上的参数，其他效果角色记录在参数的 `roles` 中。空列表表示没有匹配的声明，技能仍可能在特定条件下施加或消耗印记。
+查询按参数地址去重，返回 `effectId`、`name`、`address`、`defaultValue`、`tags`、`operations` 及可选的 `markId` 和 `roles`。`defaultValue` 是编译时的声明值。宿主用 `effectParameters(effect).read(battle.configSystem, entry.address, instance)` 读取结算参数。`configSystem.get` 返回修饰叠加后、参数取整和限制范围前的值。只给 `markId` 时查询参数自己的声明。指定操作时查询对应印记关联上的参数。
 
 ```ts
-const grants = skillParameters(skill, 'skill_effect_stack')
-const costs = skillParameters(skill, 'skill_effect_consume_stack')
-const related = skillParameters(skill, { markId: 'mark_yinbo' })
-const eligible = targets.selfSkills.where(move => skillParameters(move, 'skill_effect_probability').length > 0)
+const grants = parametersOf(skill, 'skill_effect_stack')
+const costs = parametersOf(skill, { role: 'cost' })
+const related = parametersOf(skill, { markId: 'mark_yinbo' })
+const healing = parametersOf(mark, { role: 'heal' })
 ```
 
 ### 只改一招
@@ -173,31 +173,43 @@ const burnBoost = targets.selfPlayer.apply(
 
 选招、随机候选筛选、技能消息和出招初始化都读取修饰后的属性。免费追击仍免除怒耗。依赖本次攻击目标、场地或连击结果的加成留在出招阶段判断。
 
-### 按用途持续修饰技能参数
+### 按用途持续修饰效果参数
 
-例如让精灵所有回怒技能额外恢复 5 点怒气，包括之后获得的技能。
+例如让精灵所有回怒技能额外恢复 5 点怒气，让全队特性的治疗量提高 50%，让持有者的纹章治疗额外恢复 10 点体力。后续获得的技能和印记也参与匹配。
 
 ```ts
-const gains = skillParameters(skill, { role: 'rageGain' })
-const bonus = targets.ownerPet.apply(ops.addSkillParameterModifier({ role: 'rageGain' }, 'delta', 5))
+const bonus = targets.ownerPet.apply(ops.addEffectParameterModifier({ kind: 'skill', role: 'rageGain' }, 'delta', 5))
+const ability = targets.selfPlayer.apply(
+  ops.addEffectParameterModifier({ kind: 'mark', tag: 'ability', role: 'heal' }, 'percent', 50),
+)
+const emblem = targets.ownerPet.apply(
+  ops.addEffectParameterModifier({ kind: 'mark', tag: 'emblem', role: 'heal' }, 'delta', 10),
+)
 ```
 
-`rageGain` 只修改技能效果的回怒量。技能怒耗仍由 `addSkillModifier` 的 `rage` 调整，命中回怒等战斗规则保持原值。与 `markRelation` 同时使用时，先按印记关联筛选整招技能，再调整技能中符合用途的效果参数。
+`kind` 选择产生效果的技能或印记。`baseId` 可传单个 ID 或数组。规则里的 `tag` 指来源标签，`parametersOf` 里的 `tag` 指参数标签。技能还可以按属性和类别筛选。调整技能本身的怒耗用 `addSkillModifier` 的 `rage`，调整技能效果的回怒量用 `rageGain`。`markRelation` 与普通效果角色组合时先筛选整个来源，再调整来源中符合用途的参数。与印记角色组合时只匹配关联上绑定的参数。
 
-| 效果                         | 参数角色                                     |
-| ---------------------------- | -------------------------------------------- |
-| 回怒、减怒、治疗、直接伤害   | `rageGain`、`rageLoss`、`heal`、`damage`     |
-| 伤害增量、百分比             | `damageDelta`、`damagePercent`               |
-| 威力增量、倍率               | `powerDelta`、`powerMultiplier`              |
-| 能力等级变化、连击次数和增量 | `stageDelta`、`hitCount`、`hitCountDelta`    |
-| 暴击率增量、命中值和增量     | `critRateDelta`、`accuracy`、`accuracyDelta` |
-| 效果触发概率                 | `triggerChance`                              |
+| 效果                                         | 参数角色                                                      |
+| -------------------------------------------- | ------------------------------------------------------------- |
+| 回怒、减怒、治疗、直接伤害                   | `rageGain`、`rageLoss`、`heal`、`damage`                      |
+| 设置怒气、余额下限、获得上限、怒气转伤害系数 | `rage`、`rageFloor`、`rageGainLimit`、`rageDamageCoefficient` |
+| 怒气、治疗的增量和百分比                     | `rageDelta`、`ragePercent`、`healDelta`、`healPercent`        |
+| 伤害增量、百分比                             | `damageDelta`、`damagePercent`                                |
+| 伤害上下限、属性克制倍率下限                 | `damageMax`、`damageMin`、`minimumTypeMultiplier`             |
+| 预防量、整点预防量、预防比例                 | `preventionAmount`、`preventionPoints`、`preventionFraction`  |
+| 伤害转治疗比例、保命体力                     | `damageHealFraction`、`survivalHp`                            |
+| 延迟回合、延迟行动、转移额外层数             | `delayTurns`、`delayActions`、`transferStackBonus`            |
+| 印记时长、时长增量、层数、上限、费用         | `duration`、`durationDelta`、`stack`、`stackLimit`、`cost`    |
+| 威力增量、倍率                               | `powerDelta`、`powerMultiplier`                               |
+| 能力等级和变化、连击次数和增量               | `stageLevel`、`stageDelta`、`hitCount`、`hitCountDelta`       |
+| 暴击率增量、命中值和增量                     | `critRateDelta`、`accuracy`、`accuracyDelta`                  |
+| 效果触发概率                                 | `triggerChance`                                               |
 
 直接传给相应操作的 `numberParam` 自动获得用途。自定义回调可以在 `numberParam({ default: 15, role: 'rageGain' })` 中指定用途，照常在 `parameters` 声明并在执行时读取。对于随战况变化的值，可以像「同感音调」一样声明只允许 `delta` 的附加量。
 
 引擎编译所有效果时，都会为上述操作的直接数值和 `values.choose` 数值分支自动登记参数，无需特定的效果 ID 前缀。技能、特性、纹章和印记中的 `ops.addRage(20)` 都会生成默认值为 20 的 `rageGain` 参数。修改器的选择器决定哪些参数受影响，技能修改器仍只匹配技能。
 
-`ops.addRage(-5)` 和 `ops.reduceRage(5)` 都登记为默认值为 5 的 `rageLoss`，结算时扣除怒气。自动登记会跳过伤害调整中占位的 0、默认印记配置和单层状态的显式 1 层。生成名按用途和出现顺序分配，例如 `rageGain`、`rageGain2`，并避开显式声明的名称。需要稳定地址、旧别名或多个操作共用一个值时，请显式声明具名参数。
+`ops.addRage(-5)` 和 `ops.reduceRage(5)` 都登记为默认值为 5 的 `rageLoss`，结算时扣除怒气。自动登记会跳过伤害、治疗和怒气调整中占位的 0、默认印记配置、永久时长字面量 `-1` 和单层状态的显式 1 层。生成名按用途和出现顺序分配，例如 `rageGain`、`rageGain2`，并避开显式声明的名称。需要稳定地址、旧别名或多个操作共用一个值时，请显式声明具名参数。
 
 `ops.addSkillParameterModifier` 沿用 `addSkillModifier` 的技能筛选条件，另用 `role` 选中印记关联上绑定的参数。比如「面具」让「威炎」施加害怕的概率提高 10 个百分点。
 
@@ -213,9 +225,11 @@ const fearBoost = targets.ownerPet.apply(
 
 去掉 `baseId` 后，持有者所有施加害怕的技能都能获得加成，前提是对应关联绑定了可调整的概率参数。规则也可以挂在单个技能实例或整个阵营上。读取时按技能当前形态和临时效果匹配，后来注册的参数同样参与。技能筛选中的 `tag` 指技能标签。
 
-`role` 必填。使用印记角色并省略 `markRelation` 时，匹配所有绑定了该角色的印记关联。规则只对允许相应 `delta` 或 `override` 操作的参数生效。多个关联共用一个参数时，每条规则对同一地址只应用一次，所有读取该参数的分支都会受影响。需要分别调整的分支应使用独立参数。
+`role` 必填。省略 `markRelation` 时，同时匹配直接登记和关联绑定的角色。多个关联共用一个参数时，每条规则对同一地址只应用一次。需要分别调整的分支应使用独立参数。
 
-规则与按地址、标签安装的修饰共用优先级。同优先级下依次应用技能实例、精灵、阵营的修饰，同一层内先应用地址和标签修饰，再应用关联规则。来源印记受压制时暂停，移除后清理。
+数值参数默认允许 `delta`、`percent` 和 `override`。例如 40% 的触发概率使用 `delta` 加 10 得 50%，使用 `percent` 加 10 得 44%。按用途或标签安装的规则跳过未开放该操作的参数。规则与按地址、标签安装的修饰共用优先级。同优先级下依次应用实例、精灵、阵营的修饰，同一层内先应用地址和标签修饰，再应用关联规则。来源印记受压制时暂停，移除后清理。
+
+所有修饰叠加后，整数参数向零截断一次，再按用途和 `scalarParameterSchema` 声明的数值上下限取值。触发概率限制在 0 到 100，预防比例限制在 0 到 1，固定费用最低为 0，连击次数最低为 1。伤害和治疗的中间值保留小数，交给对应阶段结算。显式基础值和生效值仍需通过各自的校验。已发布的行为参数遵守原有契约，静态参数不开放修饰。
 
 ### 纹章的生效时机
 
@@ -303,7 +317,7 @@ const exchange = {
 
 `ops.consumeStacks(amount)` 允许部分扣除。传入第二个参数 `onPaid` 后，每个选中印记独立支付，余额不足、取消或前置钩子将实际扣除量降到请求量以下时均不扣层，也不执行后续动作。足额扣除后即使 `OnConsumeStack` 返还层数，后续动作仍执行一次。
 
-`ops.payDamageStacks(cost, fallback, paid)` 接受正整数、数值参数或 `'all'`。每次调用只读取一次费用，按修改后的费用预留层数，伤害提交时再扣除。基础包的固定费用要求生效值为正整数。消耗全部、护盾抵扣、到期和驱散不使用固定费用标签。
+`ops.payDamageStacks(cost, fallback, paid)` 按生效费用预留层数，伤害提交时再扣除。数字形式的 `consumesStacks` 和伤害替换操作的定额费用也登记为 `cost`。普通效果的 `consumesStacks` 表示自动扣层，阻止扣层仍会执行效果。需要足额支付才能生效时用 `ops.consumeStacks(cost, onPaid)`。费用降低到 0 时仍需选中有效印记，执行支付成功分支，不预留、不扣层，也不派发消耗事件。`'all'` 仍消耗全部层数，不享受减免。
 
 ### 印记施加者
 

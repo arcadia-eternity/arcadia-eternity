@@ -15,7 +15,7 @@ import { deferSkillDamage } from '../../phase/skill'
 import { markInCountingRound, rearmMarkClock } from '../../markClock'
 import { markOwnerBattle, type MarkOwner } from '../../markOwner'
 import { eventModifierKey, normalizeEventModifier, normalizeMarkFilter } from '../../eventModifiers'
-import { normalizeSkillFilter, normalizeSkillParameterFilter } from '../../skillModifiers'
+import { normalizeSkillFilter, normalizeEffectParameterFilter, parameterEntries } from '../../skillModifiers'
 import { nanoid } from 'nanoid'
 import type { ZodType } from 'zod'
 import { isParameterScalar } from '../parameters'
@@ -65,8 +65,9 @@ import type { ValueDefinition } from '../../values/plan'
 import { Evaluation, ValuePlan, defineValue, values as planValues } from '../../values/plan'
 import { BindingInputUnavailable, bindValue, installValueModifier } from '../../values/binding'
 import type * as C from './contracts'
-import { AuthoringParameters, compiledParameters, declareParameter } from './parameters'
-import { isEffectRole, literalValues, numericLiteral, prepareInputs, resolveInputs } from './parameter-inputs'
+import { activationCost, AuthoringParameters, compiledParameters, declareParameter } from './parameters'
+import { literalValues, numericLiteral, prepareInputs, resolveInputs } from './parameter-inputs'
+import { isEffectRole } from './parameter-roles'
 import {
   combinedConditions,
   applyRelations,
@@ -94,7 +95,13 @@ import { stageDelta, stageLevel, type StageDelta, type StageLevel } from './stag
 
 import { getBoundMarkEffectState, getEffectState, setEffectState } from '../effect-state'
 
-import type { BaseSkill as BaseSkillView, EngineValue, SkillInstance as SkillView } from './domain'
+import type {
+  BaseSkill as BaseSkillView,
+  EngineValue,
+  SkillInstance as SkillView,
+  BaseMark as BaseMarkView,
+  MarkInstance as MarkView,
+} from './domain'
 
 type HostArgument<T> = T extends C.Value<infer V, infer P> ? C.Value<EngineValue<V>, P> : EngineValue<T>
 type LegacyMultihitOperator = (input: Parameters<typeof C.ops.addPower>[0]) => C.Operator<UseSkillContext>
@@ -233,33 +240,28 @@ export function hasMarkRelation(filter: C.MarkRelationFilter) {
   }
 }
 
-export function skillParameters(
-  skill: BaseSkillView | SkillView,
+export function parametersOf(
+  source: BaseSkillView | SkillView | BaseMarkView | MarkView,
   filter?: string | (C.MarkRelationFilter & { readonly tag?: string; readonly role?: C.SkillParameterRole }),
 ): readonly C.SkillEffectParameter[] {
   const { tag, role, ...relation } = typeof filter === 'string' ? { tag: filter } : (filter ?? {})
   const { operation, from, target, mark, markId } = relation
   const entries = new Map<string, C.SkillEffectParameter>()
-  const include = (entry: C.SkillEffectParameter) => {
+  if (!(
+    source instanceof BaseSkill ||
+    source instanceof SkillInstance ||
+    source instanceof BaseMark ||
+    source instanceof MarkInstanceImpl
+  ))
+    throw new Error('Expected a skill or mark')
+  const related = operation || from || target || mark || (role && markId)
+  for (const entry of parameterEntries(source, role, related ? relation : undefined)) {
+    if (!related && markId !== undefined && entry.markId !== markId) continue
     if (tag === undefined || entry.tags.includes(tag)) entries.set(entry.address, entry)
-  }
-  if (role && isEffectRole(role)) {
-    if ((operation || from || target || mark || markId) && !hasMarkRelation(relation)(skill)) return []
-    for (const effect of skillEffects(skill))
-      for (const entry of compiledParameters.get(effect)?.descriptions ?? [])
-        if (entry.roles?.includes(role)) include(entry)
-  } else if (role || operation || from || target || mark) {
-    for (const row of skillMarkRelations(skill, relation)) {
-      const bound = role ? (row.parameters[role] ?? []) : Object.values(row.parameters).flat()
-      for (const entry of bound) include(entry)
-    }
-  } else {
-    for (const effect of skillEffects(skill))
-      for (const entry of compiledParameters.get(effect)?.descriptions ?? [])
-        if (markId === undefined || entry.markId === markId) include(entry)
   }
   return [...entries.values()]
 }
+export const skillParameters = parametersOf
 const writes = new WeakMap<
   object,
   {
@@ -1025,13 +1027,22 @@ function damageReplacement(
     if (!selected.length) return
     const proposal = change(ctx)
     if (!proposal) return
-    const stacks = payment ?? source.effect?.consumesStacks
+    const stacks =
+      payment !== undefined
+        ? read(ctx, payment)
+        : source.effect && activationCost(source.effect, source.battle.configSystem, source.source)
     if (stacks !== undefined && !(source.source instanceof MarkInstanceImpl))
       throw new Error('Damage replacement stack payment requires a mark')
-    if (stacks !== undefined && stacks !== 'all' && (!Number.isSafeInteger(stacks) || stacks <= 0))
-      throw new Error('Expected positive damage replacement cost')
-    const cost =
-      source.source instanceof MarkInstanceImpl && stacks !== undefined ? { mark: source.source, stacks } : undefined
+    if (
+      stacks !== undefined &&
+      stacks !== 'all' &&
+      (typeof stacks !== 'number' || !Number.isSafeInteger(stacks) || stacks < 0)
+    )
+      throw new Error('Expected nonnegative damage replacement cost')
+    const cost: { mark: MarkInstance; stacks: StackPayment } | undefined =
+      source.source instanceof MarkInstanceImpl && stacks !== undefined && stacks !== 0
+        ? { mark: source.source, stacks }
+        : undefined
     for (const event of selected) {
       event.addRule({
         id: damageRuleId(source),
@@ -1186,16 +1197,11 @@ function addAttributeModifier<T extends Pet | SkillInstance>(
   }
 }
 /** Shared sample order, ownership checks and source lifetime for parameter modifier operations. */
-function parameterModifier(
+function parameterModifier<T extends ParameterTarget | MarkInstance = ParameterTarget>(
   amount: Parameters<typeof C.ops.addParameterModifier>[3],
   priority: Parameters<typeof C.ops.addParameterModifier>[4],
-  install: (
-    source: EffectContext<EffectTrigger>,
-    target: ParameterTarget,
-    value: ParameterScalar,
-    rank: number,
-  ) => () => void,
-): C.Operator<ParameterTarget> {
+  install: (source: EffectContext<EffectTrigger>, target: T, value: ParameterScalar, rank: number) => () => void,
+): C.Operator<T> {
   return (ctx, selected) => {
     for (const target of selected) {
       assertWriteTarget(ctx, target)
@@ -1213,9 +1219,9 @@ function parameterModifier(
 }
 function installRule(
   source: EffectContext<EffectTrigger>,
-  target: ParameterTarget,
+  target: ParameterTarget | MarkInstance,
   key: string,
-  filter: Pick<ConfigModifier, 'eventFilter' | 'skillFilter'>,
+  filter: Pick<ConfigModifier, 'eventFilter' | 'skillFilter' | 'parameterFilter'>,
   operation: C.AttributeModifierOperation,
   value: number | boolean,
   priority: number,
@@ -1257,7 +1263,12 @@ const operatorFactories: OperatorFactories = {
       }
     },
   deferSkillDamage: (holder, options) => (ctx, selected) => {
-    for (const cast of selected) deferSkillDamage(engine(ctx), cast, holder, options)
+    if (!selected.length) return
+    const timing =
+      'afterTurns' in options
+        ? { ...options, afterTurns: finiteNumericInput(read(ctx, options.afterTurns)) }
+        : { ...options, afterActions: finiteNumericInput(read(ctx, options.afterActions)) }
+    for (const cast of selected) deferSkillDamage(engine(ctx), cast, holder, timing)
   },
   setSkill:
     (input, updateConfig = false) =>
@@ -1496,11 +1507,13 @@ const operatorFactories: OperatorFactories = {
     if (amount !== 'all') {
       const value = read(ctx, amount)
       if (value === undefined && amount !== undefined) return
-      if (typeof value !== 'number' || !Number.isSafeInteger(value) || value <= 0)
-        throw new Error('Expected positive stack payment')
+      if (typeof value !== 'number' || !Number.isSafeInteger(value) || value < 0)
+        throw new Error('Expected nonnegative stack payment')
       cost = value
     }
-    const modifier = selected.some(mark => event.reserveModifierCost(mark, cost)) ? paid : fallback
+    const modifier = selected.some(mark => (cost === 0 ? mark.isActive : event.reserveModifierCost(mark, cost)))
+      ? paid
+      : fallback
     if (modifier)
       event.addModified(
         finiteNumericInput(read(ctx, modifier.percent)),
@@ -1618,8 +1631,11 @@ const operatorFactories: OperatorFactories = {
       const count = amount === 'all' ? 'all' : finiteNumericInput(requested)
       for (const mark of marks) {
         if (mark.isActive || mark.owner !== null) assertMarkLifecycleTarget(ctx, mark)
-        const paid = consumeMarkStacks(engine(ctx), mark, count === 'all' ? mark.stack : count, onPaid !== undefined)
-        if (onPaid && paid > 0) runAction(ctx, () => onPaid(ctx))
+        const paid =
+          count === 0
+            ? mark.isActive
+            : consumeMarkStacks(engine(ctx), mark, count === 'all' ? mark.stack : count, onPaid !== undefined) > 0
+        if (onPaid && paid) runAction(ctx, () => onPaid(ctx))
       }
     }
     if (onPaid) actionBindings.set(operator, actionBindings.get(onPaid) ?? [])
@@ -1659,7 +1675,7 @@ const operatorFactories: OperatorFactories = {
       const marks = read(ctx, input) as readonly MarkInstance[]
       if (!Array.isArray(marks)) throw new Error('Expected a mark list')
       for (const mark of marks) assertMarkLifecycleTarget(ctx, mark)
-      transferMarksWithStackBonus(engine(ctx), target, marks, stackBonus)
+      transferMarksWithStackBonus(engine(ctx), target, marks, finiteNumericInput(read(ctx, stackBonus)))
     },
   transferStatStages: (input, options = {}) => {
     const stats = [...(options.stats ?? [])] as StatTypeWithoutHp[]
@@ -1719,10 +1735,13 @@ const operatorFactories: OperatorFactories = {
   },
   addParameterModifier: (catalog, reference, operation, amount, priority = 0) => {
     const address = catalog.addressOf(reference)
-    if (!['override', 'delta', 'append', 'prepend'].includes(operation))
+    if (!['override', 'delta', 'percent', 'append', 'prepend'].includes(operation))
       throw new Error('Invalid parameter modifier operation')
     return parameterModifier(amount, priority, (source, target, value, rank) => {
-      if (operation !== 'override' && typeof value !== (operation === 'delta' ? 'number' : 'string'))
+      if (
+        operation !== 'override' &&
+        typeof value !== (operation === 'delta' || operation === 'percent' ? 'number' : 'string')
+      )
         throw new Error('Invalid parameter modifier value')
       return catalog.modify(
         source.battle.configSystem,
@@ -1742,11 +1761,12 @@ const operatorFactories: OperatorFactories = {
   addTaggedParameterModifier: (filter, operation, amount, priority = 0) => {
     const { tag, markId } = typeof filter === 'string' ? { tag: filter } : filter
     if (!tag) throw new Error('Expected parameter tag')
+    if (!['delta', 'percent', 'override'].includes(operation)) throw new Error('Invalid tagged parameter operation')
     return parameterModifier(amount, priority, (source, target, value, rank) => {
       if (typeof value !== 'number') throw new Error('Expected finite parameter modifier input')
       return source.battle.configSystem.addTaggedConfigModifierSingle(
         { tag, markId },
-        operation === 'delta' ? ConfigModifierType.delta : ConfigModifierType.override,
+        ConfigModifierType[operation],
         value,
         rank,
         ConfigDurationType.binding,
@@ -1755,12 +1775,14 @@ const operatorFactories: OperatorFactories = {
       )
     })
   },
-  addSkillParameterModifier: (input, operation, amount, priority = 0) => {
-    if (operation !== 'delta' && operation !== 'override') throw new Error('Invalid skill parameter operation')
-    const filter = normalizeSkillParameterFilter(input)
+  addSkillParameterModifier: (input, operation, amount, priority) =>
+    operatorFactories.addEffectParameterModifier({ ...input, kind: 'skill' }, operation, amount, priority),
+  addEffectParameterModifier: (input, operation, amount, priority = 0) => {
+    if (!['delta', 'percent', 'override'].includes(operation)) throw new Error('Invalid effect parameter operation')
+    const filter = normalizeEffectParameterFilter(input)
     return parameterModifier(amount, priority, (source, target, value, rank) => {
-      if (typeof value !== 'number') throw new Error('Invalid skill parameter modifier input')
-      return installRule(source, target, 'skillParameter', { skillFilter: filter }, operation, value, rank)
+      if (typeof value !== 'number') throw new Error('Invalid effect parameter modifier input')
+      return installRule(source, target, 'effectParameter', { parameterFilter: filter }, operation, value, rank)
     })
   },
   addSkillModifier: (input, attribute, operation, amount, priority = 0) => {
@@ -1799,6 +1821,8 @@ const operatorFactories: OperatorFactories = {
   bindTaggedParameter: input => {
     const options = { ...input }
     if (!options.tag) throw new Error('Expected parameter tag')
+    if (!['delta', 'percent', 'override'].includes(options.operation))
+      throw new Error('Invalid tagged parameter operation')
     const operator: C.Operator<ParameterTarget> = (ctx, selected) => {
       const source = engine(ctx)
       for (const target of selected) assertWriteTarget(ctx, target)
@@ -1808,7 +1832,7 @@ const operatorFactories: OperatorFactories = {
       const config = source.battle.configSystem
       for (const target of selected) {
         assertWriteTarget(ctx, target)
-        for (const parameter of config.getConfigKeysByTag(options)) {
+        for (const parameter of config.getConfigKeysByTag(options, ConfigModifierType[options.operation])) {
           const value = bindValue(
             binding.definition,
             { source: source.source },
@@ -1821,7 +1845,7 @@ const operatorFactories: OperatorFactories = {
             ConfigDurationType.binding,
             nanoid(),
             value,
-            options.operation === 'delta' ? ConfigModifierType.delta : ConfigModifierType.override,
+            ConfigModifierType[options.operation],
             0,
             source.source,
           )
@@ -1982,6 +2006,7 @@ export function compileEffect<
     options,
     resolved.roles,
     resolved.negated,
+    resolved.activation,
   )
   const source = options.source ? Object.freeze({ ...options.source }) : undefined
   const acceptsSource = (context: EffectContext<EffectTrigger>): boolean =>

@@ -14,7 +14,7 @@ import {
 } from '@arcadia-eternity/battle/engine'
 import { compileEffect } from '../../src/engine/content/authoring'
 import { conditions, contexts, ops } from '@arcadia-eternity/battle/authoring'
-import { makeScenario } from './scenario'
+import { installEffectParameters, makeScenario } from './scenario'
 
 export function makeDeferredScenario(
   options: {
@@ -70,6 +70,7 @@ export function makeDeferredScenario(
     skill,
     options.combineMultihitPower,
   )
+  installEffectParameters(scenario.battle.configSystem, { effect })
   scenario.a.currentRage = scenario.a.maxRage
   return { ...scenario, mark, skill: scenario.a.activePet.skills[0] }
 }

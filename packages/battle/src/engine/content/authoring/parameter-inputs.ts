@@ -1,32 +1,13 @@
 import { scalarParameterSchema } from '../scalar-parameter-schema'
-import type { EffectParameterRole, MarkParameterRole, ops } from './contracts'
+import type { SkillParameterRole, ops, MarkRelationDeclaration } from './contracts'
 import { declareParameter } from './parameters'
+import { bounds, type Role } from './parameter-roles'
 
-const integer = scalarParameterSchema({ kind: 'number', integer: true })
-const count = scalarParameterSchema({ kind: 'number', integer: true, minimum: 0 })
-const positive = scalarParameterSchema({ kind: 'number', integer: true, minimum: 1 })
-const magnitude = scalarParameterSchema({ kind: 'number', minimum: 0 })
-
-export const effectRoles = {
-  rageGain: magnitude,
-  rageLoss: magnitude,
-  heal: magnitude,
-  damage: magnitude,
-  damageDelta: undefined,
-  damagePercent: undefined,
-  powerDelta: undefined,
-  powerMultiplier: magnitude,
-  stageDelta: integer,
-  hitCount: positive,
-  hitCountDelta: integer,
-  critRateDelta: undefined,
-  accuracyDelta: undefined,
-  accuracy: magnitude,
-  triggerChance: undefined,
-}
-
-const schemas = { ...effectRoles, stack: count, duration: integer, cost: positive }
-type Role = keyof typeof schemas
+const schemas = new Map(
+  Object.entries(bounds).map(
+    ([role, limits]) => [role, limits && scalarParameterSchema({ kind: 'number', ...limits })] as const,
+  ),
+)
 type Input = { ref: object; role: Role; markId?: string; initial?: number }
 const inputs = new WeakMap<object, readonly Input[]>()
 const branches = new WeakMap<object, readonly unknown[]>()
@@ -54,7 +35,46 @@ export function collectInputs(result: object, ...parts: unknown[]) {
   if (found.length) inputs.set(result, [...new Set(found)])
 }
 
-const amounts = {
+const operatorInputs = {
+  castSkill: 'none',
+  deferSkillDamage: 'delay',
+  setSkill: 'none',
+  executeKill: 'none',
+  addTemporaryEffect: 'none',
+  setIgnoreShield: 'none',
+  setSkillSureHit: 'none',
+  addAttributeModifier: 'none',
+  addSkillAttributeModifier: 'none',
+  disableContext: 'none',
+  addMark: 'markOptions',
+  setMarkDuration: 'duration',
+  setMarkStack: 'stack',
+  setStatLevelMarkLevel: 'stageLevel',
+  setMarkMaxStack: 'stackLimit',
+  setMarkTransferOnSwitch: 'none',
+  setMinimumTypeMultiplier: 'minimumTypeMultiplier',
+  setSureHit: 'none',
+  setSureMiss: 'none',
+  setSureCrit: 'none',
+  setSureNoCrit: 'none',
+  setActualTarget: 'none',
+  setIgnoreStageStrategy: 'none',
+  cancelDamage: 'none',
+  preventDamage: 'prevention',
+  preventDamagePoints: ['preventionPoints', 'cost'],
+  preventDamageFraction: ['preventionFraction', 'cost'],
+  replaceDamageWithHeal: ['damageHealFraction', 'cost'],
+  surviveDamage: ['survivalHp', 'cost'],
+  redirectDamage: 'none',
+  spendRageForHit: 'rageDamageCoefficient',
+  payDamageStacks: 'damagePayment',
+  modifyDamage: 'damageChange',
+  modifyHeal: 'healChange',
+  modifyRage: 'rageChange',
+  setDamageThreshold: 'threshold',
+  setMinimumRageBalance: 'rageFloor',
+  limitRageGain: 'rageGainLimit',
+  setRage: 'rage',
   addRage: 'rageGain',
   reduceRage: 'rageLoss',
   heal: 'heal',
@@ -66,11 +86,49 @@ const amounts = {
   setMultihit: 'hitCount',
   addAccuracy: 'accuracyDelta',
   setAccuracy: 'accuracy',
-  addMarkDuration: 'duration',
+  addMarkDuration: 'durationDelta',
   addStacks: 'stack',
   consumeStacks: 'cost',
-  payDamageStacks: 'cost',
-} as const satisfies Partial<Record<keyof typeof ops, Role>>
+  removeMark: 'none',
+  refreshMarkDuration: 'none',
+  reverseStatStages: 'none',
+  clearStatStages: 'none',
+  transferMarks: 'transfer',
+  transferStatStages: 'none',
+  changeStatStage: [null, 'stageDelta'],
+  add: 'none',
+  assign: 'none',
+  setParameter: 'none',
+  addParameterModifier: 'none',
+  addTaggedParameterModifier: 'none',
+  addSkillParameterModifier: 'none',
+  addEffectParameterModifier: 'none',
+  addSkillModifier: 'none',
+  addMarkModifier: 'none',
+  addEventModifier: 'none',
+  bindTaggedParameter: 'none',
+  shareEffort: 'none',
+  transformPet: 'none',
+  replaceSkill: 'none',
+  transformSkill: 'none',
+  removeSkillTransformation: 'none',
+  bindAttribute: 'none',
+  bindSkillAttribute: 'none',
+} as const satisfies Record<
+  keyof typeof ops,
+  | Role
+  | readonly (Role | null)[]
+  | 'none'
+  | 'delay'
+  | 'transfer'
+  | 'markOptions'
+  | 'prevention'
+  | 'damagePayment'
+  | 'threshold'
+  | 'damageChange'
+  | 'healChange'
+  | 'rageChange'
+>
 
 export function prepareInputs(name: keyof typeof ops | 'chance', args: unknown[]) {
   const found: Input[] = []
@@ -79,36 +137,61 @@ export function prepareInputs(name: keyof typeof ops | 'chance', args: unknown[]
     for (const ref of alternatives(value)) {
       if (!ref || typeof ref !== 'object') continue
       const initial = literalValues.get(ref)
+      if (role === 'duration' && initial === -1) continue
       if (initial !== undefined || 'parameter' in ref) found.push({ ref, role, initial, markId })
     }
     return value
   }
-  function damage(input: unknown) {
+  function adjustment(input: unknown, kind: 'heal' | 'rage' | 'damage') {
     const change = input as Parameters<typeof ops.modifyDamage>[0]
     return {
-      percent: change.percent === 0 ? 0 : bind(change.percent, 'damagePercent'),
-      delta: change.delta === 0 ? 0 : bind(change.delta, 'damageDelta'),
+      percent: change.percent === 0 ? 0 : bind(change.percent, `${kind}Percent`),
+      delta: change.delta === 0 ? 0 : bind(change.delta, `${kind}Delta`),
     }
   }
-  if (name === 'chance') args[0] = bind(args[0], 'triggerChance')
-  else if (name === 'changeStatStage') args[1] = bind(args[1], 'stageDelta')
-  else if (name === 'modifyDamage') args[0] = damage(args[0])
-  else if (name === 'addMark' && args[1]) {
+  const spec = name === 'chance' ? 'triggerChance' : operatorInputs[name]
+  if (typeof spec !== 'string') {
+    spec.forEach((role, index) => {
+      if (role && args[index] !== undefined) args[index] = bind(args[index], role)
+    })
+  } else if (spec === 'damageChange') args[0] = adjustment(args[0], 'damage')
+  else if (spec === 'healChange') args[0] = adjustment(args[0], 'heal')
+  else if (spec === 'rageChange') args[0] = adjustment(args[0], 'rage')
+  else if (spec === 'threshold') {
+    const { min, max } = args[0] as Parameters<typeof ops.setDamageThreshold>[0]
+    args[0] = { min: bind(min, 'damageMin'), max: bind(max, 'damageMax') }
+  } else if (spec === 'prevention') {
+    const [options] = args as Parameters<typeof ops.preventDamage>
+    if (options)
+      args[0] = {
+        amount: bind(options.amount, 'preventionAmount'),
+        fraction: bind(options.fraction, 'preventionFraction'),
+        stacks: bind(options.stacks, 'cost'),
+      }
+  } else if (spec === 'delay') {
+    const [, timing] = args as Parameters<typeof ops.deferSkillDamage>
+    args[1] =
+      'afterTurns' in timing
+        ? { ...timing, afterTurns: bind(timing.afterTurns, 'delayTurns') }
+        : { ...timing, afterActions: bind(timing.afterActions, 'delayActions') }
+  } else if (spec === 'transfer') {
+    const [, options] = args as Parameters<typeof ops.transferMarks>
+    if (options) args[1] = { stackBonus: bind(options.stackBonus, 'transferStackBonus') }
+  } else if (spec === 'markOptions') {
     const [mark, options] = args as Parameters<typeof ops.addMark>
     const id = 'id' in mark ? mark.id : undefined
     const stack = options?.stack
-    args[1] = {
-      ...options,
-      stack: stack === 1 && 'config' in mark && (mark.config.maxStacks ?? 1) === 1 ? stack : bind(stack, 'stack', id),
-      duration: bind(options?.duration, 'duration', id),
-    }
-  } else if (Object.hasOwn(amounts, name)) {
-    args[0] = bind(args[0], amounts[name as keyof typeof amounts])
-    if (name === 'payDamageStacks') {
-      if (args[1]) args[1] = damage(args[1])
-      if (args[2]) args[2] = damage(args[2])
-    }
-  }
+    if (options)
+      args[1] = {
+        ...options,
+        stack: stack === 1 && 'config' in mark && (mark.config.maxStacks ?? 1) === 1 ? stack : bind(stack, 'stack', id),
+        duration: bind(options?.duration, 'duration', id),
+      }
+  } else if (spec === 'damagePayment') {
+    args[0] = bind(args[0], 'cost')
+    if (args[1]) args[1] = adjustment(args[1], 'damage')
+    if (args[2]) args[2] = adjustment(args[2], 'damage')
+  } else if (spec !== 'none') args[0] = bind(args[0], spec)
   return (operator: object) => {
     if (found.length) inputs.set(operator, [...(inputs.get(operator) ?? []), ...found])
   }
@@ -118,34 +201,42 @@ export function resolveInputs(definition: {
   when?: object
   apply: object
   parameters?: Readonly<Record<string, object>>
+  markRelations?: readonly MarkRelationDeclaration[]
+  consumesStacks?: number | 'all'
 }) {
   const parameters = { ...definition.parameters }
-  const roles = new Map<object, Set<EffectParameterRole>>()
+  const roles = new Map<object, Set<SkillParameterRole>>()
   let negated: Set<object> | undefined
   const seen = new Set<object>()
-  for (const root of [definition.when, definition.apply]) {
-    if (!root) continue
-    for (const { ref, role: inputRole, initial, markId } of inputs.get(root) ?? []) {
-      const negate = inputRole === 'rageGain' && initial !== undefined && initial < 0
-      const role = negate ? 'rageLoss' : inputRole
-      if (initial !== undefined && !seen.has(ref)) {
-        seen.add(ref)
-        let name: string = role
-        let suffix = 1
-        while (Object.hasOwn(parameters, name)) name = `${role}${++suffix}`
-        parameters[name] = ref
-        if (negate) (negated ??= new Set()).add(ref)
-        declareParameter(ref, { default: negate ? -initial : initial, markId, schema: schemas[role] }, 'number')
-      }
-      if (!isEffectRole(role)) continue
-      const bound = roles.get(ref) ?? new Set<EffectParameterRole>()
-      bound.add(role)
+  const found = [definition.when, definition.apply].flatMap(root => (root ? (inputs.get(root) ?? []) : []))
+  let activation: object | undefined
+  if (typeof definition.consumesStacks === 'number') {
+    activation = {}
+    found.push({ ref: activation, role: 'cost', initial: definition.consumesStacks })
+  }
+  for (const { ref, role: inputRole, initial, markId } of found) {
+    const negate = inputRole === 'rageGain' && initial !== undefined && initial < 0
+    const role = negate ? 'rageLoss' : inputRole
+    if (initial !== undefined && !seen.has(ref)) {
+      seen.add(ref)
+      const prefix = role === 'durationDelta' ? 'duration' : role
+      let name: string = prefix
+      let suffix = 1
+      while (Object.hasOwn(parameters, name)) name = `${prefix}${++suffix}`
+      parameters[name] = ref
+      if (negate) (negated ??= new Set()).add(ref)
+      declareParameter(ref, { default: negate ? -initial : initial, markId, schema: schemas.get(role) }, 'number')
+    }
+    const bound = roles.get(ref) ?? new Set<SkillParameterRole>()
+    bound.add(role)
+    roles.set(ref, bound)
+  }
+  for (const relation of definition.markRelations ?? []) {
+    for (const [role, ref] of Object.entries(relation.parameters ?? {})) {
+      const bound = roles.get(ref) ?? new Set<SkillParameterRole>()
+      bound.add(role as SkillParameterRole)
       roles.set(ref, bound)
     }
   }
-  return { parameters, roles, negated }
-}
-
-export function isEffectRole(role: EffectParameterRole | MarkParameterRole): role is EffectParameterRole {
-  return Object.hasOwn(effectRoles, role)
+  return { parameters, roles, negated, activation }
 }

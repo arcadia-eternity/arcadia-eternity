@@ -136,7 +136,9 @@ export class MimiEffects {
       apply: (ctx => {
         const stacks = ctx.read(tanliStacks) ?? 0
         const price = ctx.read(cost)
-        const extra = Math.min(ctx.read(maxExtraHits), Math.floor(stacks / price))
+        if (!stacks) return
+        const limit = ctx.read(maxExtraHits)
+        const extra = price === 0 ? limit : Math.min(limit, Math.floor(stacks / price))
         if (extra > 0) {
           tanliMark.apply(
             ops.consumeStacks(extra * price, contexts.skillUse.apply(legacyMultihit.addMultihitResult(extra))),

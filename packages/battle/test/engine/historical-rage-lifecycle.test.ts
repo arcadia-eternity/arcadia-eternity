@@ -11,7 +11,7 @@ import {
   type Battle,
   type effectId,
 } from '@arcadia-eternity/battle/engine'
-import { engineEffect, makeScenario } from './scenario'
+import { engineEffect, installEffectParameters, makeScenario } from './scenario'
 
 const battles: Battle[] = []
 beforeAll(() => setGlobalLogger({ debug() {}, info() {}, warn() {}, error() {} }))
@@ -117,9 +117,9 @@ it('a discount larger than the requested loss spends zero rage', () => {
 
 it('settles the rage floor in one event and charges only the amount actually lost', () => {
   const { battle, a, b } = fixture()
-  a.activePet.skills[0].effects.push(
-    engineEffect(RageAssignmentGeneratedEffects.build().effect_ability_keep_rage_at_least_25),
-  )
+  const floor = RageAssignmentGeneratedEffects.build().effect_ability_keep_rage_at_least_25
+  installEffectParameters(battle.configSystem, { floor })
+  a.activePet.skills[0].effects.push(engineEffect(floor))
   const changes: unknown[] = []
   battle.registerListener(m => {
     if (m.type === BattleMessageType.RageChange) changes.push([m.data.before, m.data.after])

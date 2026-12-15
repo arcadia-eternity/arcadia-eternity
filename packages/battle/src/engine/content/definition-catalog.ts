@@ -228,6 +228,7 @@ export function createContentCatalog(
   }
   for (const { definition, owner, uses } of markEntries) {
     const mark = required(marks, 'mark', definition.id)
+    bindMarkCatalog(mark, marks)
     for (const id of [...(definition.effect ?? []), ...uses.map(use => behaviorEffectId(owner, use.useId))]) {
       validateSource(id, 'petMark', definition.id)
       mark.effects.push(lookup.getEffect(id as effectId))

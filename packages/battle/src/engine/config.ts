@@ -1,6 +1,11 @@
 import { applyNumericModifier } from './modifierMath'
 import type { EventModifierFilter } from './eventModifiers'
-import { matchesSkillParameter, type SkillModifierFilter, type SkillParameterModifierFilter } from './skillModifiers'
+import {
+  matchesEffectParameter,
+  type EffectParameterModifierFilter,
+  type SkillModifierFilter,
+  type SkillParameterModifierFilter,
+} from './skillModifiers'
 import { rememberModifierCleanup, deactivateCleanup, describeCleanup } from './snapshotBindings'
 import type { baseMarkId, baseSkillId, markId, petId, playerId, skillId, speciesId } from '@arcadia-eternity/const'
 import { Signal, ReactiveValue, isReactiveValue, getValueRecipe, untracked } from './reactiveValue'
@@ -101,6 +106,7 @@ export class ConfigModifier {
   public value: ReactiveValue<ConfigValue>
   declare eventFilter?: EventModifierFilter
   declare skillFilter?: SkillModifierFilter | SkillParameterModifierFilter
+  declare parameterFilter?: EffectParameterModifierFilter
   declare followsMarkOwner?: boolean
 
   constructor(
@@ -182,7 +188,7 @@ export class ConfigSystem {
 
   // Scoped map membership is observable even before a particular scope has a value/modifier.
   private scopeRevision = new Signal(0)
-  private publishScopes(): void {
+  publishScopes(): void {
     this.scopeRevision.next(untracked(() => this.scopeRevision.value) + 1)
   }
 
@@ -202,6 +208,7 @@ export class ConfigSystem {
   private tagToConfigKeys: Map<string, Set<string>> = new Map()
   private configKeyToTags: Map<string, Set<string>> = new Map()
   private configMarkIds = new Map<string, string>()
+  private parameterOperations = new Map<string, readonly ConfigModifierType[]>()
 
   // Lifecycle management
   private isDestroyed: boolean = false
@@ -241,7 +248,13 @@ export class ConfigSystem {
         if (!newInstance.baseConfigs.has(key)) {
           if (ConfigSystem.instance.configKeyToTags.has(key)) {
             const tags = Array.from(ConfigSystem.instance.configKeyToTags.get(key)!)
-            newInstance.registerTaggedConfig(key, subject.value, tags, ConfigSystem.instance.configMarkIds.get(key))
+            newInstance.registerTaggedConfig(
+              key,
+              subject.value,
+              tags,
+              ConfigSystem.instance.configMarkIds.get(key),
+              ConfigSystem.instance.parameterOperations.get(key),
+            )
           } else {
             newInstance.registerConfig(key, subject.value)
           }
@@ -273,6 +286,7 @@ export class ConfigSystem {
       scopedModifiers: this.scopedModifiers,
       tags: this.configKeyToTags,
       markIds: this.configMarkIds,
+      parameterOperations: this.parameterOperations,
     }
   }
   public restoreSnapshotState(state: ReturnType<ConfigSystem['exportSnapshotState']>): void {
@@ -291,6 +305,7 @@ export class ConfigSystem {
     for (const [key, value] of state.base) this.registerConfig(key, value)
     for (const [key, tags] of state.tags) this.addConfigTags(key, [...tags])
     this.configMarkIds = new Map(state.markIds)
+    this.parameterOperations = new Map(state.parameterOperations)
     for (const [scope, entries] of state.scopedBase) for (const [key, value] of entries) this.set(key, value, scope)
     for (const [key, modifiers] of state.global)
       for (const modifier of modifiers) this.addScopedConfigModifier(key, modifier)
@@ -377,13 +392,20 @@ export class ConfigSystem {
   /**
    * Register a config key with tags for modifier support
    */
-  registerTaggedConfig(key: string, initialValue: ConfigValue, tags: string[], markId?: string): void {
+  registerTaggedConfig(
+    key: string,
+    initialValue: ConfigValue,
+    tags: string[],
+    markId?: string,
+    operations?: readonly ConfigModifierType[],
+  ): void {
     // First register the config normally
     this.registerConfig(key, initialValue)
 
     // Then add tag associations
     this.addConfigTags(key, tags)
     if (markId !== undefined) this.configMarkIds.set(key, markId)
+    if (operations && tags.length) this.parameterOperations.set(key, operations)
   }
 
   /**
@@ -448,10 +470,14 @@ export class ConfigSystem {
   /**
    * Get all config keys that have a specific tag
    */
-  getConfigKeysByTag(filter: ConfigTagFilter): string[] {
+  getConfigKeysByTag(filter: ConfigTagFilter, operation?: ConfigModifierType): string[] {
     const { tag, markId } = typeof filter === 'string' ? { tag: filter } : filter
     const keys = Array.from(this.tagToConfigKeys.get(tag) ?? [])
-    return markId === undefined ? keys : keys.filter(key => this.configMarkIds.get(key) === markId)
+    return keys.filter(
+      key =>
+        (markId === undefined || this.configMarkIds.get(key) === markId) &&
+        (operation === undefined || this.parameterOperations.get(key)?.includes(operation) !== false),
+    )
   }
 
   /**
@@ -534,11 +560,7 @@ export class ConfigSystem {
 
     // Get scope-specific modifiers by walking up the hierarchy.
     if (scope) {
-      const skill =
-        this.modifiers.has('skillParameter') && 'attributeSystem' in scope
-          ? scope.attributeSystem.boundSkill
-          : undefined
-      const scopeModifiers = this.getScopeSpecificModifiers(key, scope, skill)
+      const scopeModifiers = this.getScopeSpecificModifiers(key, scope)
       allModifiers.push(...scopeModifiers)
     }
 
@@ -562,8 +584,9 @@ export class ConfigSystem {
   /**
    * Get scope-specific modifiers for a config key
    */
-  private getScopeSpecificModifiers(key: string, scope: ScopeObject, skill?: SkillInstance): ConfigModifier[] {
+  private getScopeSpecificModifiers(key: string, scope: ScopeObject): ConfigModifier[] {
     const modifiers: ConfigModifier[] = []
+    const source = 'base' in scope && 'temporaryEffects' in scope ? scope : undefined
     const visited = new Set<ScopeObject>() // Prevent infinite loops
 
     // Walk up the scope hierarchy to collect all applicable modifiers
@@ -580,10 +603,12 @@ export class ConfigSystem {
       if (scopeModifiers && scopeModifiers.has(key)) {
         modifiers.push(...scopeModifiers.get(key)!)
       }
-      if (skill) {
-        for (const rule of scopeModifiers?.get('skillParameter') ?? []) {
-          if (matchesSkillParameter(skill, key, rule)) modifiers.push(rule)
-        }
+      if (source && (scopeModifiers?.has('skillParameter') || scopeModifiers?.has('effectParameter'))) {
+        if ('category' in source) void source.attributeSystem.boundSkill
+        for (const rule of scopeModifiers.get('skillParameter') ?? [])
+          if (matchesEffectParameter(source, key, rule)) modifiers.push(rule)
+        for (const rule of scopeModifiers.get('effectParameter') ?? [])
+          if (matchesEffectParameter(source, key, rule)) modifiers.push(rule)
       }
 
       // Move to parent scope
@@ -622,7 +647,7 @@ export class ConfigSystem {
    */
   private isModifierApplicableInScopeHierarchy(modifier: ConfigModifier, currentScope?: ScopeObject): boolean {
     if (!this.sourceActive(modifier)) return false
-    if (modifier.skillFilter) return true
+    if (modifier.skillFilter || modifier.parameterFilter) return true
     // Always apply non-phase-type modifiers for now
     if (modifier.durationType !== ConfigDurationType.phaseType) {
       return this.isModifierScopeCompatible(modifier, currentScope)
@@ -814,7 +839,7 @@ export class ConfigSystem {
     source?: MarkInstance | SkillInstance | BattlePhaseBase,
     scope?: ScopeObject,
   ): (() => void)[] {
-    const configKeys = this.getConfigKeysByTag(filter)
+    const configKeys = this.getConfigKeysByTag(filter, modifierType)
     const tag = typeof filter === 'string' ? filter : filter.tag
     const cleanupFunctions: (() => void)[] = []
 
@@ -886,12 +911,14 @@ export class ConfigSystem {
   }
 
   private addScopedConfigModifierRaw(key: string, modifier: ConfigModifier, scope?: ScopeObject): () => void {
-    if (modifier.eventFilter || modifier.skillFilter) {
-      const validKey = modifier.skillFilter
-        ? 'role' in modifier.skillFilter
-          ? key === 'skillParameter'
-          : key.startsWith('skillAttribute:')
-        : key.startsWith('event:') || key.startsWith('markSwitch:')
+    if (modifier.eventFilter || modifier.skillFilter || modifier.parameterFilter) {
+      const validKey = modifier.parameterFilter
+        ? key === 'effectParameter'
+        : modifier.skillFilter
+          ? 'role' in modifier.skillFilter
+            ? key === 'skillParameter'
+            : key.startsWith('skillAttribute:')
+          : key.startsWith('event:') || key.startsWith('markSwitch:')
       if (!scope || !validKey || this.baseConfigs.has(key)) throw new Error('Invalid scoped rule')
       if (!this.modifiers.has(key)) this.modifiers.set(key, new Signal<ConfigModifier[]>([]))
     }
@@ -1251,6 +1278,7 @@ export class ConfigSystem {
     this.scopedBaseConfigs.clear()
     this.scopedModifiers.clear()
     this.configMarkIds.clear()
+    this.parameterOperations.clear()
     this.tagToConfigKeys.clear()
     this.configKeyToTags.clear()
     this.baseConfigs.clear()

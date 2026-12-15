@@ -33,6 +33,7 @@ import {
   waitTurn,
 } from './original-pet-battle'
 import { transferMarks } from '../../src/engine/phase/MarkTransferPhase'
+import { applyEffect } from '../../src/engine/phase/effectExecution'
 
 const hasMark = (player: Player, id: string) => player.activePet.marks.some(mark => mark.baseId === id && mark.isActive)
 const findMark = (player: Player, id: string) =>
@@ -478,6 +479,123 @@ it('焦虑的回怒量可按印记实例修改，且不受技能回怒规则影�
   expect(parameters.read(battle.configSystem, address)).toBe(5)
 })
 
+it('按来源标签修饰治疗，后来获得的特性、纹章和共用同一效果的普通印记独立结算', () => {
+  const { battle, owner, opponent, use } = petBattle('pet_dilan', ['skill_paida'])
+  const { actions, ops, targets, parametersOf } = effectAuthoring
+  const rule = installRule(
+    owner,
+    'fixture/heal-sources',
+    actions.sequence(
+      targets.selfPlayer.apply(
+        ops.addEffectParameterModifier({ kind: 'mark', tag: 'ability', role: 'heal' }, 'percent', 50),
+      ),
+      targets.ownerPet.apply(
+        ops.addEffectParameterModifier({ kind: 'mark', tag: 'emblem', role: 'heal' }, 'delta', 10),
+      ),
+    ),
+  )
+  const turn = new TurnContext(battle)
+  const source = new EffectContext(turn, EffectTrigger.TurnStart, owner.activePet.skills[0]!)
+  const grant = (player: Player, id: string) => {
+    addMark(new AddMarkContext(source, player.activePet, officialMark(id)))
+    return findMark(player, id)!
+  }
+  const ability = grant(owner, 'mark_ability_moumou')
+  const emblem = grant(owner, 'mark_emblem_guangming')
+  const normal = grant(owner, 'mark_danding')
+  const other = grant(opponent, 'mark_ability_moumou')
+  const [heal] = parametersOf(ability, { role: 'heal' })
+  expect(heal.defaultValue).toBe(15)
+  expect(parametersOf(ability.base, { role: 'heal' })).toEqual([heal])
+  expect(parametersOf(emblem, { role: 'heal' })).toEqual(parametersOf(normal, { role: 'heal' }))
+  expect(battle.configSystem.get(heal.address, other)).toBe(15)
+  owner.activePet.currentHp = 10
+  use('skill_paida')
+  expect(owner.activePet.currentHp).toBe(32)
+  battle.applyEffects(turn, EffectTrigger.TurnEnd, emblem)
+  expect(owner.activePet.currentHp).toBe(62)
+  battle.applyEffects(turn, EffectTrigger.TurnEnd, normal)
+  expect(owner.activePet.currentHp).toBe(82)
+  rule.isSuppressed = true
+  expect(battle.configSystem.get(heal.address, ability)).toBe(15)
+  rule.isSuppressed = false
+  expect(battle.configSystem.get(heal.address, ability)).toBe(22.5)
+  removeMark(new RemoveMarkContext(turn, rule))
+  expect(battle.configSystem.get(heal.address, ability)).toBe(15)
+})
+
+it('快照保留印记参数规则，临时效果挂载和释放会刷新订阅', async () => {
+  const { battle } = createPetBattle('pet_jiujiu', ['skill_xinzhiyinji'], 'mark_emblem_yinji')
+  const { ops, targets, compileEffect, parametersOf } = effectAuthoring
+  const source = findMark(battle.playerA, 'mark_emblem_yinji')!
+  const rule = compileEffect({
+    id: 'fixture/mark-heal-rule',
+    triggers: [EffectTrigger.TurnStart],
+    apply: targets.ownerPet.apply(
+      ops.addEffectParameterModifier({ kind: 'mark', baseId: source.baseId, role: 'heal' }, 'delta', 5),
+    ),
+  })
+  applyEffect(rule, new EffectContext(new TurnContext(battle), EffectTrigger.TurnStart, source))
+  const restored = await restoreAtFirstInput(battle)
+  try {
+    const owner = restored.playerA
+    const emblem = findMark(owner, 'mark_emblem_yinji')!
+    const move = owner.activePet.skills[0]!
+    const phase = new SkillPhase(
+      new UseSkillContext(new TurnContext(restored), owner, owner.activePet, move.target, move),
+    )
+    const donor = officialMark('mark_ability_moumou')
+    const [heal] = parametersOf(donor, { role: 'heal' })
+    const changes: unknown[] = []
+    const watcher = computed(() => restored.configSystem.get(heal.address, emblem), []).subscribe(value =>
+      changes.push(value),
+    )
+    for (const effect of donor.effects) phase.addTemporaryEffect(emblem, effect)
+    expect(parametersOf(emblem, { role: 'heal' })).toEqual([heal])
+    phase.releaseEffects()
+    watcher.unsubscribe()
+    expect(parametersOf(emblem, { role: 'heal' })).toEqual([])
+    expect(changes).toEqual([15, 20, 15])
+  } finally {
+    await restored.cleanup()
+  }
+})
+
+it('零费用仍要求存在幻象，不扣层且不派发消耗事件', () => {
+  const { battle, owner, use } = petBattle('pet_dilan', ['skill_huanxiangzhinian'])
+  const { ops, targets, parametersOf, effectParameters } = effectAuthoring
+  const skill = owner.activePet.skills[0]!
+  const [cost] = parametersOf(skill, { role: 'cost' })
+  expect(cost.defaultValue).toBe(1)
+  installRule(
+    owner,
+    'fixture/free-fantasy',
+    targets.ownerPet.apply(
+      ops.addEffectParameterModifier(
+        { kind: 'skill', role: 'cost', markRelation: { markId: 'mark_huanxiang' } },
+        'delta',
+        -2,
+      ),
+    ),
+  )
+  const effect = skill.effects.find(entry => entry.id === cost.effectId)!
+  expect(effectParameters(effect).read(battle.configSystem, cost.address, skill)).toBe(0)
+  const initial = owner.activePet.stat.def
+  use('skill_huanxiangzhinian')
+  expect(owner.activePet.stat.def).toBe(initial)
+  const source = new EffectContext(new TurnContext(battle), EffectTrigger.TurnStart, skill)
+  addMark(new AddMarkContext(source, owner.activePet, officialMark('mark_huanxiang'), 1))
+  const dispatch = vi.spyOn(battle, 'applyEffects')
+  try {
+    use('skill_huanxiangzhinian')
+    expect(owner.activePet.stat.def).toBeGreaterThan(initial)
+    expect(findMark(owner, 'mark_huanxiang')?.stack).toBe(1)
+    expect(dispatch.mock.calls.map(call => call[1])).not.toContain(EffectTrigger.OnConsumeStack)
+  } finally {
+    dispatch.mockRestore()
+  }
+})
+
 it('窒息冲锋、音波飞弹和怒气食物的两个分支都接受持续修饰', () => {
   const { battle, owner } = petBattle('pet_dilan', ['skill_paida'])
   const { actions, ops, targets, skillParameters } = effectAuthoring
@@ -498,6 +616,23 @@ it('窒息冲锋、音波飞弹和怒气食物的两个分支都接受持续修�
     const values = skillParameters(skill, { role }).map(entry => battle.configSystem.get(entry.address, skill))
     expect(values.sort()).toEqual(expected)
   }
+})
+
+it('免费弹跳连击需要弹力，最多追加五次且保留原层数', () => {
+  const { battle, owner, use } = petBattle('pet_miqilin', ['skill_dantiaolianji'])
+  const { ops, targets } = effectAuthoring
+  installRule(
+    owner,
+    'fixture/free-bounce',
+    targets.ownerPet.apply(
+      ops.addSkillParameterModifier({ role: 'cost', markRelation: { markId: 'mark_tanli' } }, 'percent', -100),
+    ),
+  )
+  expect(use('skill_dantiaolianji').multihitResult).toBe(1)
+  const setup = new EffectContext(new TurnContext(battle), EffectTrigger.TurnStart, owner.activePet.skills[0]!)
+  addMark(new AddMarkContext(setup, owner.activePet, officialMark('mark_tanli'), 1))
+  expect(use('skill_dantiaolianji').multihitResult).toBe(6)
+  expect(findMark(owner, 'mark_tanli')?.stack).toBe(1)
 })
 
 it('弹力折扣同时改变门槛、可追加的连击数与实际消耗', () => {

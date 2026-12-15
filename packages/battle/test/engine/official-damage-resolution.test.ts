@@ -210,8 +210,10 @@ describe('official damage rules', () => {
   })
 
   it('spares a target with 1 HP when the attacking skill specifies a nonlethal hit', () => {
-    const { defender, skill, damage } = fixture()
-    skill.effects.push(engineEffect(generatedDamageThresholds.effect_skill_save_hp_to_1))
+    const { battle, defender, skill, damage } = fixture()
+    const effect = engineEffect(generatedDamageThresholds.effect_skill_save_hp_to_1)
+    effectAuthoring.effectParameters(effect).install(battle.configSystem)
+    skill.effects.push(effect)
     defender.currentHp = 15
     damage(100)
     expect(defender.currentHp).toBe(1)
