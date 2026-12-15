@@ -8,7 +8,6 @@ import {
   targets,
 } from '@arcadia-eternity/battle/authoring'
 import { effectGroup, type EffectLoadingContext } from '@arcadia-eternity/battle/effect-loading'
-import { ownerPetValues } from '../../shared/attributes/pet-values'
 import { changeDamagePercent } from '../../shared/damage/damage-actions'
 import { damageSkillElement, nonEffectStrikeDamage } from '../../shared/damage/damage-conditions'
 import { markOnHit, stackAmount } from '../../shared/marks/apply-mark'
@@ -84,9 +83,7 @@ export class WaterOrbs {
       },
       effect_skill_spend_blue_orb_to_heal_16_percent: {
         parameters: { cost: oneBlue },
-        ...onSkillHit(
-          spendStacksThen(blueOrbs, oneBlue, targets.ownerPet.apply(ops.heal(ownerPetValues.maxHpTimes(0.16)))),
-        ),
+        ...onSkillHit(spendStacksThen(blueOrbs, oneBlue, targets.ownerPet.apply(ops.healByMaxHp(16)))),
       },
       effect_skill_add_mark_self_lianyidun: markOnHit(targets.ownerPet, requireMark(marks, 'mark_lianyidun')),
       effect_mark_halve_incoming_water_damage: {

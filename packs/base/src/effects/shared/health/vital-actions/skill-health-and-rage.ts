@@ -25,7 +25,7 @@ export function buildSkillHealthAndRage() {
       triggers: [EffectTrigger.OnDamage],
       priority: 0,
       when: conditions.all(conditions.selfUsesSkill, opponentHasMark('mark_jingshencuoluan')),
-      apply: actions.sequence(targets.ownerPet.apply(ops.heal(damageHpLoss.map(n => Math.floor(n * 0.25))))),
+      apply: actions.sequence(targets.ownerPet.apply(ops.lifesteal(25))),
     },
     effect_skill_heal_70_double_if_field_yemu: (() => {
       const parameters = {
@@ -75,7 +75,7 @@ export function buildSkillHealthAndRage() {
         conditions.selfUsesSkill,
         equalTo(contexts.damageSkill.select(event => event.hits).first(), 3),
       ),
-      apply: actions.sequence(targets.ownerPet.apply(ops.heal(damageHpLoss.map(n => Math.floor(n * 0.5))))),
+      apply: actions.sequence(targets.ownerPet.apply(ops.lifesteal(50))),
     },
     effect_skill_heal_eighth_max_hp_plus_air_stacks: onSkillHit(
       targets.ownerPet.apply(
@@ -96,14 +96,12 @@ export function buildSkillHealthAndRage() {
         ops.heal(ownerPetValues.statWithoutStages('def').map(amount => Math.floor(amount / 4))),
       ),
     },
-    effect_skill_heal_self_eighth: onSkillHit(
-      actions.sequence(targets.ownerPet.apply(ops.heal(ownerPetValues.maxHpDividedBy(8)))),
-    ),
+    effect_skill_heal_self_eighth: onSkillHit(actions.sequence(targets.ownerPet.apply(ops.healByMaxHp(12.5)))),
     effect_skill_heal_self_quarter_if_opponent_has_kaowen_on_defeat_opponent: {
       triggers: [EffectTrigger.OnDefeat],
       priority: 0,
       when: conditions.all(conditions.selfUsesSkill, opponentHasMark('mark_kaowen')),
-      apply: actions.sequence(targets.ownerPet.apply(ops.heal(ownerPetValues.maxHpDividedBy(4)))),
+      apply: actions.sequence(targets.ownerPet.apply(ops.healByMaxHp(25))),
     },
     effect_skill_reduce_opponent_rage_30_if_opponent_has_tongjiling: onSkillHit(
       actions.sequence(targets.opponentActive.apply(ops.reduceRage(30))),

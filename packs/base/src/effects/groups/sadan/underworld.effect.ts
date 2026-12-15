@@ -55,7 +55,7 @@ export class UnderworldEffects {
           const pet = ctx.read(owner.first())
           return pet?.base.id === awakened && ctx.parent.target === pet
         },
-        apply: owner.apply(ops.heal(owner.select(pet => Math.floor((pet.stat.maxHp * 30) / 100)).first())),
+        apply: owner.apply(ops.healByMaxHp(30)),
       },
       effect_skill_add_mark_self_siwangzhaohuan_before_hit: beforeSkillHit(owner.apply(ops.addMark(summon))),
       effect_mark_heal_defeated_opponent_hp_before_first_hit: {

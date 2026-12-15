@@ -88,6 +88,8 @@ it('keeps direct operations discoverable across the entire base pack', () => {
   const directory = content()
   const { operationsOf, skillMarkRelations } = effectAuthoring
   const effects = new Set([...directory.skills, ...directory.marks].flatMap(source => source.effects))
+  const stages = [...effects].flatMap(effect => operationsOf(effect, 'changeStatStage'))
+  expect(stages.filter(row => !row.stat || !row.direction)).toEqual([])
   const withoutActions = [...effects].filter(effect => !operationsOf(effect).length)
   expect(
     withoutActions
@@ -187,6 +189,8 @@ it('discovers healing from damage, periodic actions and custom calculations', ()
   const skill = directory.getSkill('skill_leilongzhixi' as baseSkillId)
   const { operationsOf, hasOperation, parametersOf } = effectAuthoring
   expect(parametersOf(skill, { role: 'heal' })).toEqual([])
+  expect(parametersOf(skill, { role: 'lifestealPercent' })).toMatchObject([{ defaultValue: 25 }])
+  expect(hasOperation({ operation: 'lifesteal', target: 'self' })(skill)).toBe(true)
   expect(operationsOf(skill, 'heal')).toEqual([
     { effectId: 'effect_skill_heal_25_percent_damage_dealt', operation: 'heal', target: 'self' },
   ])

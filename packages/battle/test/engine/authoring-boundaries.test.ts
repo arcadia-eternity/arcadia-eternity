@@ -1,5 +1,5 @@
 import { applyEffect } from '../../src/engine/phase/effectExecution'
-import { attributeModifierPoints } from '@arcadia-eternity/battle/authoring'
+import { attributeModifierPoints, stageDelta } from '@arcadia-eternity/battle/authoring'
 import { afterEach, beforeAll, expect, it } from 'vitest'
 import {
   addMark,
@@ -70,6 +70,73 @@ it('indexes both branches and paid actions without running queries or changing n
   expect(hasOperation({ operation: 'setSureHit', target: 'self' })(effect)).toBe(false)
   expect(operationsOf(effect, 'heal')).toHaveLength(2)
   expect(operationsOf(effect, { operation: 'consumeStacks', target: 'self' })).toEqual([])
+})
+
+it('indexes distinct stage changes and declared branches without evaluating the battle', () => {
+  const { actions, values, hasOperation, operationsOf } = effectAuthoring
+  const effect = compileEffect({
+    id: 'stage-options',
+    triggers: [EffectTrigger.TurnStart],
+    apply: actions.sequence(
+      targets.ownerPet.apply(
+        ops.changeStatStage(
+          'def',
+          values.choose<1 | -1>(
+            () => {
+              throw Error('queried a condition')
+            },
+            1,
+            -1,
+          ),
+        ),
+      ),
+      targets.ownerPet.apply(ops.changeStatStage('atk', 1)),
+      targets.ownerPet.apply(ops.changeStatStage('atk', 2)),
+      targets.ownerPet.apply(
+        ops.changeStatStage('spe', targets.ownerPet.select(pet => stageDelta(pet.currentHp)).first()),
+      ),
+    ),
+  })
+  const query = { operation: 'changeStatStage', target: 'self' } as const
+  expect(operationsOf(effect, query).map(row => [row.stat, row.direction])).toEqual([
+    ['def', 'up'],
+    ['def', 'down'],
+    ['atk', 'up'],
+    ['spe', undefined],
+  ])
+  expect(hasOperation({ ...query, stat: 'atk', direction: 'down' })(effect)).toBe(false)
+  expect(hasOperation({ ...query, stat: 'spe', direction: 'up' })(effect)).toBe(false)
+  expect(() => hasOperation({ ...query, stat: 'hp' as never })).toThrow(/operation/)
+  expect(() => hasOperation({ ...query, direction: 'sideways' as never })).toThrow(/operation/)
+  expect(() => hasOperation({ operation: 'heal', stat: 'def' } as never)).toThrow(/operation/)
+})
+
+it('uses the recipient’s maximum and missing HP and skips damage-based operations without a result', () => {
+  const { battle, a: owner } = fixture()
+  const { actions, operationsOf, parametersOf } = effectAuthoring
+  const effect = compileEffect({
+    id: 'percentage-healing',
+    triggers: [EffectTrigger.TurnStart],
+    apply: actions.sequence(
+      targets.ownerPet.apply(ops.healByMaxHp(12.5)),
+      targets.ownerPet.apply(ops.healByLostHp(50)),
+      targets.ownerPet.apply(ops.lifesteal(25)),
+      targets.ownerPet.apply(ops.reflectDamage(150)),
+    ),
+  })
+  const pet = owner.activePet
+  pet.currentHp = 10
+  const source = pet.skills[0]
+  source.effects.splice(0, source.effects.length, effect)
+  effectAuthoring.effectParameters(effect).install(battle.configSystem)
+  expect(operationsOf(source, 'heal')).toHaveLength(1)
+  expect(operationsOf(source, 'dealDamage')).toHaveLength(1)
+  expect(parametersOf(source, { role: 'healMaxHpPercent' })[0]?.defaultValue).toBe(12.5)
+  expect(parametersOf(source, { role: 'healLostHpPercent' })[0]?.defaultValue).toBe(50)
+  expect(parametersOf(source, { role: 'reflectDamagePercent' })[0]?.defaultValue).toBe(150)
+  battle.applyEffects(new TurnContext(battle), EffectTrigger.TurnStart, source)
+  const afterFirstHeal = 10 + Math.floor(pet.stat.maxHp / 8)
+  expect(pet.currentHp).toBe(afterFirstHeal + Math.floor((pet.stat.maxHp - afterFirstHeal) / 2))
 })
 
 it('discovers custom action inputs without executing unchosen actions or mutating shared callbacks', () => {

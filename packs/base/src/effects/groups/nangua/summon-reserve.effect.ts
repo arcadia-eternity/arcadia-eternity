@@ -65,14 +65,7 @@ export class SummonReserveEffects {
 
     const applySurge = targets.ownerPet.apply(ops.addMark(surgeMark))
     const spendSurgeReserve = reserve.apply(ops.consumeStacks(SURGE_COST))
-    const heal17 = targets.ownerPet.apply(
-      ops.heal(
-        targets.ownerPet
-          .first()
-          .attribute('maxHp')
-          .map(hp => Math.floor(hp * 0.17)),
-      ),
-    )
+    const heal17 = targets.ownerPet.apply(ops.healByMaxHp(17))
     const clearStatus = targets.ownerMarks.byMark({ tag: ['status', 'exceptional'] }).apply(ops.removeMark())
     const raiseDefense = targets.ownerPet.apply(ops.changeStatStage('def', 1))
     const raiseSpecialDefense = targets.ownerPet.apply(ops.changeStatStage('spd', 1))
@@ -222,14 +215,7 @@ export class SummonReserveEffects {
       effect_mark_heal_self_13_percent_max_hp_on_turn_end: {
         triggers: [EffectTrigger.TurnEnd],
         when: conditions.ownerIsActive,
-        apply: targets.ownerPet.apply(
-          ops.heal(
-            targets.ownerPet
-              .first()
-              .attribute('maxHp')
-              .map(hp => Math.floor(hp * 0.13)),
-          ),
-        ),
+        apply: targets.ownerPet.apply(ops.healByMaxHp(13)),
       },
       effect_skill_add_mark_self_three_round_recovery_13_percent: markOnHit(targets.ownerPet, regenerationMark),
     })

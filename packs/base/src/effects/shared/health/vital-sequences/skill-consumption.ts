@@ -10,7 +10,6 @@ import {
   targets,
   values,
 } from '@arcadia-eternity/battle/authoring'
-import { ownerPetValues } from '../../attributes/pet-values'
 import { opponentHasMark, ownerHasMark, targetHasMark, targetMarksById } from '../../marks/mark-queries'
 import { onSkillHit } from '../../skills/skill-events'
 
@@ -57,7 +56,7 @@ export function buildSkillConsumption() {
     })(),
     effect_skill_consume_dongqifuti_heal_self_quarter_max_hp: onSkillHit(
       actions.sequence(
-        targets.ownerPet.apply(ops.heal(ownerPetValues.maxHpDividedBy(4))),
+        targets.ownerPet.apply(ops.healByMaxHp(25)),
         targetMarksById('mark_dongqifuti').apply(ops.removeMark()),
       ),
       ownerHasMark('mark_dongqifuti'),

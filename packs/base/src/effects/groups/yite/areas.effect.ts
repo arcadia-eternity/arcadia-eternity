@@ -13,7 +13,6 @@ import {
 import { effectGroup, type EffectLoadingContext } from '@arcadia-eternity/battle/effect-loading'
 import { changeDamagePercent } from '../../shared/damage/damage-actions'
 import { nonEffectStrikeDamage, specialDamage } from '../../shared/damage/damage-conditions'
-import { damageHpLoss } from '../../shared/damage/damage-result'
 import { activeOpponentMarks, activeOwnerMarks, ownerHasActiveMark, requireMark } from '../../shared/marks/mark-queries'
 import { multiplySkillPower } from '../../shared/skills/power'
 import { afterSkillCheck, beforeSkillHit, onSkillHit } from '../../shared/skills/skill-events'
@@ -97,7 +96,7 @@ export class YiteAreas {
       effect_skill_drain_fifth_in_caomu_area: {
         triggers: [EffectTrigger.OnDamage],
         when: conditions.all(conditions.selfUsesSkill, nonEffectStrikeDamage, ownerHasActiveMark('mark_caomulingyu')),
-        apply: targets.ownerPet.apply(ops.heal(damageHpLoss.map(loss => Math.floor(loss / 5)))),
+        apply: targets.ownerPet.apply(ops.lifesteal(20)),
       },
       effect_skill_clear_target_boosts_in_flame_area: beforeSkillHit(
         targets.skillTarget.apply(ops.clearStatStages({ stats: [], strategy: 'positive' })),

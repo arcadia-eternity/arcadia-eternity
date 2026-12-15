@@ -22,15 +22,10 @@ const RECOVERY = 'mark_huifu'
 const SHIELD = 'mark_tiemupingzhang'
 const ACCURACY = 'mark_mihuancao'
 
-const ownerMaxHp = targets.ownerPet.first().attribute('maxHp')
 const ownerRecoveryCharges = activeOwnerMarks(RECOVERY_CHARGE)
 const reachedSecondStack = contexts.stack.condition((_, events) =>
   events.some(event => event.stacksBefore < 2 && event.stacksAfter >= 2),
 )
-
-function healFraction(fraction: number) {
-  return targets.ownerPet.apply(ops.heal(ownerMaxHp.map(maxHp => Math.floor(maxHp * fraction))))
-}
 
 @effectGroup({ id: 'healing-and-poison-thresholds' })
 export class HealingAndPoisonThresholdEffects {
@@ -42,11 +37,11 @@ export class HealingAndPoisonThresholdEffects {
     const shield = requireMark(marks, SHIELD)
     const accuracy = requireMark(marks, ACCURACY)
 
-    const applyRecoveryChargeHeal = healFraction(1 / 6)
+    const applyRecoveryChargeHeal = targets.ownerPet.apply(ops.healByMaxHp(100 / 6))
     const consumeRecoveryCharges = targets.sourceMark.apply(ops.consumeStacks(2))
     const dealPoisonBurst = targets.ownerPet.apply(ops.dealDamage(100))
     const removePoisonBurst = targets.sourceMark.apply(ops.removeMark())
-    const healQuarter = healFraction(0.25)
+    const healQuarter = targets.ownerPet.apply(ops.healByMaxHp(25))
     const extendRecovery = activeOwnerMarks(RECOVERY).apply(ops.addMarkDuration(2))
 
     return defineEffects({
@@ -114,7 +109,7 @@ export class HealingAndPoisonThresholdEffects {
       ),
       effect_skill_add_mark_self_round_accuracy_bonus_20_on_hit: markOnHit(targets.ownerPet, accuracy),
       effect_mark_add_skill_accuracy_20: afterSkillCheck(contexts.skillUse.apply(ops.addAccuracy(20))),
-      effect_skill_heal_self_10_percent_max_hp_on_hit: onSkillHit(healFraction(0.1)),
+      effect_skill_heal_self_10_percent_max_hp_on_hit: onSkillHit(targets.ownerPet.apply(ops.healByMaxHp(10))),
     })
   }
 }

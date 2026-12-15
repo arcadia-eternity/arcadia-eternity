@@ -31,6 +31,7 @@ export function buildPassiveStages() {
 
   return defineEffects({
     effect_ability_enhance_atk_when_spa_enhanced: {
+      operations: [{ operation: 'changeStatStage', target: 'self', stat: 'atk', direction: 'up' }],
       triggers: [EffectTrigger.OnBeforeAddMark],
       priority: 0,
       when: conditions.all(conditions.ownerAddsMark, conditions.statStageChange('spa', 'up')),

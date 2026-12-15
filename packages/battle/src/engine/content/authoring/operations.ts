@@ -1,25 +1,48 @@
-import { markTargets } from '@arcadia-eternity/const'
+import { markTargets, StatTypeWithoutHp } from '@arcadia-eternity/const'
 import type { EffectOperation, MarkTarget, OperationDeclaration, OperationFilter, OperationName } from './contracts'
 import { operatorDescriptions } from './mark-relations'
+import { alternatives, literalValues } from './parameter-inputs'
+import { declaredDefault } from './parameters'
 
-const operators = new WeakMap<object, { name: OperationName; nested: readonly OperationDeclaration[] }>()
+const operators = new WeakMap<
+  object,
+  { rows: readonly OperationDeclaration[]; nested: readonly OperationDeclaration[] }
+>()
 const actions = new WeakMap<object, readonly OperationDeclaration[]>()
 const compiled = new WeakMap<object, readonly EffectOperation[]>()
 
 export function normalizeOperation(input: OperationFilter): OperationDeclaration {
-  const row = typeof input === 'string' ? { operation: input } : input
+  const row: OperationDeclaration = typeof input === 'string' ? { operation: input } : input
   if (
     !row ||
     typeof row !== 'object' ||
     Array.isArray(row) ||
-    Object.keys(row).some(key => key !== 'operation' && key !== 'target') ||
+    Object.keys(row).some(
+      key =>
+        key !== 'operation' &&
+        key !== 'target' &&
+        !(row.operation === 'changeStatStage' && (key === 'stat' || key === 'direction')),
+    ) ||
     typeof row.operation !== 'string' ||
     !Object.hasOwn(operatorDescriptions, row.operation) ||
     (row.target !== undefined && !markTargets.includes(row.target))
   )
     throw new Error('Invalid effect operation or target')
-  const { operation, target } = row
-  return Object.freeze(target ? { operation, target } : { operation })
+  const { operation, target, stat, direction } = row
+  if (operation === 'changeStatStage') {
+    if (
+      (stat !== undefined && (typeof stat !== 'string' || !Object.hasOwn(StatTypeWithoutHp, stat))) ||
+      (direction !== undefined && direction !== 'up' && direction !== 'down')
+    )
+      throw new Error('Invalid stat stage operation')
+    return Object.freeze({
+      operation,
+      ...(target && { target }),
+      ...(stat && { stat }),
+      ...(direction && { direction }),
+    })
+  }
+  return Object.freeze({ operation, ...(target && { target }) })
 }
 
 export function snapshotOperations(rows?: readonly OperationFilter[]) {
@@ -33,12 +56,21 @@ function nestedActions(parts: readonly unknown[]) {
 }
 
 export function registerOperator(operator: object, name: OperationName, args: readonly unknown[]) {
-  operators.set(operator, { name, nested: nestedActions(args) })
+  const rows: OperationDeclaration[] = []
+  if (name === 'changeStatStage') {
+    const stat = args[0] as keyof typeof StatTypeWithoutHp
+    for (const input of alternatives(args[1])) {
+      const initial = input && typeof input === 'object' ? (literalValues.get(input) ?? declaredDefault(input)) : input
+      const direction = typeof initial === 'number' && initial !== 0 ? (initial > 0 ? 'up' : 'down') : undefined
+      rows.push(normalizeOperation({ operation: name, stat, ...(direction && { direction }) }))
+    }
+  } else rows.push({ operation: name })
+  operators.set(operator, { rows, nested: nestedActions(args) })
 }
 
 export function applyOperation(action: object, operator: object, target?: MarkTarget) {
   const entry = operators.get(operator)
-  if (entry) actions.set(action, [{ operation: entry.name, ...(target && { target }) }, ...entry.nested])
+  if (entry) actions.set(action, [...entry.rows.map(row => (target ? { ...row, target } : row)), ...entry.nested])
 }
 
 export function combineOperations(action: object, parts: readonly unknown[]) {
@@ -51,10 +83,29 @@ export function compileOperations(
   definition: { id: string; apply: object; operations?: readonly OperationFilter[] },
 ) {
   const rows = new Map<string, EffectOperation>()
-  for (const input of [...(actions.get(definition.apply) ?? []), ...(definition.operations ?? [])]) {
-    const row = typeof input === 'string' ? { operation: input } : input
-    const key = `${row.operation}:${row.target ?? ''}`
+  function add(row: OperationDeclaration) {
+    const key = `${row.operation}:${row.target ?? ''}:${row.stat ?? ''}:${row.direction ?? ''}`
     if (!rows.has(key)) rows.set(key, Object.freeze({ effectId: definition.id, ...row }))
+  }
+  const declarations = definition.operations ?? []
+  for (const input of [...(actions.get(definition.apply) ?? []), ...declarations]) {
+    const row = typeof input === 'string' ? normalizeOperation(input) : input
+    if (
+      row.operation === 'changeStatStage' &&
+      !row.direction &&
+      declarations.some(
+        declared =>
+          typeof declared === 'object' &&
+          declared.direction &&
+          declared.stat === row.stat &&
+          declared.target === row.target,
+      )
+    )
+      continue
+    add(row)
+    if (row.operation === 'lifesteal' || row.operation === 'healByMaxHp' || row.operation === 'healByLostHp')
+      add({ ...row, operation: 'heal' })
+    if (row.operation === 'reflectDamage') add({ ...row, operation: 'dealDamage' })
   }
   if (rows.size) compiled.set(effect, Object.freeze([...rows.values()]))
 }
@@ -65,7 +116,12 @@ export function effectOperations(effect: object): readonly EffectOperation[] {
 
 export function matchesOperation(row: EffectOperation, filter: OperationFilter) {
   if (typeof filter === 'string') return row.operation === filter
-  return row.operation === filter.operation && (filter.target === undefined || row.target === filter.target)
+  return (
+    row.operation === filter.operation &&
+    (filter.target === undefined || row.target === filter.target) &&
+    (filter.stat === undefined || row.stat === filter.stat) &&
+    (filter.direction === undefined || row.direction === filter.direction)
+  )
 }
 
 export function effectHasOperation(effect: object, filter: OperationFilter) {

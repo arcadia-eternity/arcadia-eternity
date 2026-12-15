@@ -63,9 +63,7 @@ export class FrostSummonEffects {
       ranks.apply(ops.removeMark()),
       targets.ownerPet.apply(ops.addMark(rankMarks[2])),
     )
-    const healQuarter = targets.ownerPet.apply(
-      ops.heal(targets.ownerPet.select(pet => Math.floor(pet.stat.maxHp / 4)).first()),
-    )
+    const healQuarter = targets.ownerPet.apply(ops.healByMaxHp(25))
     return defineEffects({
       effect_mark_increase_outgoing_physical_damage_10_percent: outgoingPhysicalDamageBonus(10),
       effect_mark_increase_outgoing_physical_damage_15_percent: outgoingPhysicalDamageBonus(15),

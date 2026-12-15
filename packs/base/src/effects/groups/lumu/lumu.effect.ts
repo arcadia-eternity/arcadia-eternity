@@ -9,7 +9,6 @@ import {
   numberParam,
   ops,
   targets,
-  values,
 } from '@arcadia-eternity/battle/authoring'
 import { effectGroup, type EffectLoadingContext } from '@arcadia-eternity/battle/effect-loading'
 import { nonEffectStrikeDamage, specialDamage } from '../../shared/damage/damage-conditions'
@@ -91,9 +90,7 @@ export class LumuEffects {
         when: conditions.selfUsesSkill,
         apply: contexts.skillUse.apply(legacyMultihit.addMultihitResult(bloomStacks)),
       },
-      effect_skill_heal_self_13_percent_max_hp_on_hit: onSkillHit(
-        ownerPet.apply(ops.heal(ownerPet.select(pet => Math.floor(pet.stat.maxHp * 0.13)).first())),
-      ),
+      effect_skill_heal_self_13_percent_max_hp_on_hit: onSkillHit(ownerPet.apply(ops.healByMaxHp(13))),
       effect_skill_reduce_opponent_atk_and_spd_1_stage: beforeSkillHit(
         actions.sequence(
           targets.skillTarget.apply(ops.changeStatStage('atk', -1)),
@@ -115,19 +112,13 @@ export class LumuEffects {
         triggers: [EffectTrigger.OnDamage],
         parameters: { percent: climaxDrain },
         when: conditions.all(conditions.selfUsesSkill, nonEffectStrikeDamage),
-        apply: ownerPet.apply(
-          ops.heal(
-            values.combine(
-              contexts.damageResult.select(result => result.hpLoss).first(),
-              climaxDrain,
-              (hpLoss, percent) => Math.floor((hpLoss * percent) / 100),
-            ),
-          ),
-        ),
+        apply: ownerPet.apply(ops.lifesteal(climaxDrain)),
       },
       effect_emblem_increase_climax_drain_10_percentage_points: {
         triggers: [EffectTrigger.OnBattleStart],
-        apply: ownerPet.apply(ops.addTaggedParameterModifier(CLIMAX_DRAIN_TAG, 'delta', 10)),
+        apply: ownerPet.apply(
+          ops.addSkillParameterModifier({ baseId: 'skill_shengmingdelizan', role: 'lifestealPercent' }, 'delta', 10),
+        ),
       },
       effect_skill_apply_diaoling_to_target_on_hit: markOnHit(targets.skillTarget, wither),
       effect_mark_deal_35_damage_at_turn_end_until_owner_below_half_hp: {

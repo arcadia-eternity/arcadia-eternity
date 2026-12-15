@@ -19,6 +19,7 @@ import { ownerHasActiveMark, requireMark } from '../../shared/marks/mark-queries
 import { multiplySkillPower } from '../../shared/skills/power'
 import { beforeSkillHit, onSkillHit } from '../../shared/skills/skill-events'
 import { skillCategory } from '../../shared/skills/skill-queries'
+import { combatStats as stats, stageOperations } from '../../shared/stat-stages/stage-operations'
 
 const damageBelow100 = contexts.damageResult.condition((_, hits) =>
   hits.some(hit => hit.origin.trigger === 'skill' && hit.hpLoss > 0 && hit.hpLoss < 100),
@@ -38,7 +39,6 @@ const chance40 = numberParam({ default: 40, tags: ['ability_effect_probability']
 const refreshMagicRound = defineEffectState({ id: 'base:mohuan-refresh-round', type: 'number', default: -1 })
 const currentRound = contexts.battle.select(battle => battle.currentTurn).first()
 const hasMagic = ownerHasActiveMark('mark_mohuan')
-const stats = ['atk', 'def', 'spa', 'spd', 'spe'] as const
 
 function afterDamage(apply: Action<EffectTrigger.OnDamage>, ...when: Condition<EffectTrigger.OnDamage>[]) {
   return {
@@ -49,9 +49,7 @@ function afterDamage(apply: Action<EffectTrigger.OnDamage>, ...when: Condition<E
 }
 
 function healMaxHp(percent: number) {
-  return targets.ownerPet.apply(
-    ops.heal(targets.ownerPet.select(pet => Math.floor((pet.stat.maxHp * percent) / 100)).first()),
-  )
+  return targets.ownerPet.apply(ops.healByMaxHp(percent))
 }
 
 @effectGroup({ id: 'semi' })
@@ -140,7 +138,7 @@ export class SemiEffects {
           damagedTarget.apply(ops.changeStatStage(stats[first]!, -1))(ctx)
           damagedTarget.apply(ops.changeStatStage(remaining[second]!, -1))(ctx)
         }, damageOver100),
-        operations: ['changeStatStage'],
+        operations: stageOperations(undefined, 'down'),
       },
       effect_skill_add_mark_self_mohuankongjian: markOnHit(targets.ownerPet, space),
       effect_mark_double_non_climax_attack_power: multiplySkillPower(

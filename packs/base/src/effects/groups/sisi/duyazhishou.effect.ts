@@ -165,7 +165,7 @@ export class DuyazhishouEffects {
         effect_emblem_heal_self_12_5_percent_max_hp_if_opponent_asleep_at_turn_end: {
           triggers: [EffectTrigger.TurnEnd],
           when: conditions.all(conditions.ownerIsActive, opponentAsleep),
-          apply: ownerPet.apply(ops.heal(ownerPet.select(pet => Math.floor(pet.stat.maxHp / 8)).first())),
+          apply: ownerPet.apply(ops.healByMaxHp(12.5)),
         },
       }),
       [applySleepBonus.id]: applySleepBonus,

@@ -53,14 +53,17 @@ import type { MarkFilter, MarkOperation, MarkTarget, MarkRelationFilter } from '
 export type { MarkFilter, MarkOperation, MarkTarget, MarkRelationFilter }
 
 export type OperationName = keyof typeof ops
-export interface OperationDeclaration {
-  readonly operation: OperationName
-  readonly target?: MarkTarget
-}
+type StageStat = 'atk' | 'def' | 'spa' | 'spd' | 'spe'
+export type OperationDeclaration = { readonly target?: MarkTarget } & (
+  | {
+      readonly operation: 'changeStatStage'
+      readonly stat?: StageStat
+      readonly direction?: 'up' | 'down'
+    }
+  | { readonly operation: OperationName; readonly stat?: never; readonly direction?: never }
+)
 export type OperationFilter = OperationName | OperationDeclaration
-export interface EffectOperation extends OperationDeclaration {
-  readonly effectId: string
-}
+export type EffectOperation = OperationDeclaration & { readonly effectId: string }
 
 export type EventMap = { [K in NativeEffectTrigger]: EffectView<TriggerContextMap[K]> }
 export type Trigger = keyof EventMap
@@ -338,10 +341,7 @@ export declare const conditions: {
   /** Direct application target equals the source owner, including a battle owner. */
   readonly ownerReceivesMark: Condition
   /** Direct event base-mark identity and initial sign; undefined stat accepts all five battle stats. */
-  readonly statStageChange: (
-    stat: 'atk' | 'def' | 'spa' | 'spd' | 'spe' | undefined,
-    direction: 'up' | 'down' | 'all',
-  ) => Condition
+  readonly statStageChange: (stat: StageStat | undefined, direction: 'up' | 'down' | 'all') => Condition
   /** This instance contributed a numeric modifier to the committed damage ancestor. */
   readonly thisEffectModifiedDamage: Condition
   /** The current effect and its source instance proposed the committed damage. */
@@ -675,6 +675,10 @@ export declare const ops: {
   readonly setDamageThreshold: (bounds: { min?: NumericInput; max?: NumericInput }) => Operator<DamageContext>
   /** Evaluate amount once per operator invocation, then apply to its selected targets. Missing skips. */
   readonly heal: (amount: NumericInput) => Operator<Pet>
+  readonly lifesteal: (percent: NumericInput) => Operator<Pet>
+  readonly healByMaxHp: (percent: NumericInput) => Operator<Pet>
+  readonly healByLostHp: (percent: NumericInput) => Operator<Pet>
+  readonly reflectDamage: (percent: NumericInput) => Operator<Pet>
   /** Propose a fixed magnitude. Damage category and defense rules can be selected independently of the effect source. */
   readonly dealDamage: (amount: NumericInput, options?: EffectDamageOptions) => Operator<Pet>
   /** Knock out living targets and dispatch the confirmed defeat with the effect source credited. */
@@ -711,7 +715,7 @@ export declare const ops: {
     },
   ) => Operator<Pet>
   readonly changeStatStage: <const I extends NumericInput>(
-    stat: 'atk' | 'def' | 'spa' | 'spd' | 'spe',
+    stat: StageStat,
     amount: I & NoInfer<[SelectedNumber<I>] extends [StageDeltaInput<SelectedNumber<I>>] ? unknown : never>,
   ) => Operator<Pet>
   /** Read delta once, then read and add to each selected numeric reference. */

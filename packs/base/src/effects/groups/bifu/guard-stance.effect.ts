@@ -129,10 +129,8 @@ export class GuardStanceEffects {
       effect_skill_heal_self_17_percent_max_hp_amplified_1_75_while_guarding: onSkillHit(
         actions.choose(
           guarding,
-          targets.ownerPet.apply(
-            ops.heal(targets.ownerPet.first().map(pet => Math.floor(pet.stat.maxHp * 0.17 * 1.75))),
-          ),
-          targets.ownerPet.apply(ops.heal(targets.ownerPet.first().map(pet => Math.floor(pet.stat.maxHp * 0.17)))),
+          targets.ownerPet.apply(ops.healByMaxHp(17 * 1.75)),
+          targets.ownerPet.apply(ops.healByMaxHp(17)),
         ),
       ),
       effect_skill_apply_confusion_10_percent: {

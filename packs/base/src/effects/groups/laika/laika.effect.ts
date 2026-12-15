@@ -109,9 +109,7 @@ export class LaikaEffects {
           nonEffectStrikeDamage,
           activeOpponentMarks(disease.id).condition(checks.exists()),
         ),
-        apply: targets.ownerPet.apply(
-          ops.heal(contexts.damageResult.select(result => Math.floor(result.hpLoss / 4)).first()),
-        ),
+        apply: targets.ownerPet.apply(ops.lifesteal(25)),
       },
       effect_skill_add_mark_shoulie: markOnHit(targets.ownerPet, hunt),
       effect_mark_next_skill_sure_hit: {

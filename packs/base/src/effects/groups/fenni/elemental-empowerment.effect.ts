@@ -16,11 +16,11 @@ import { ownerHasActiveMark, requireMark } from '../../shared/marks/mark-queries
 import { canBeBurned } from '../../shared/marks/status-targets'
 import { consecutiveUses } from '../../shared/skills/consecutive-uses'
 import { afterSkillCheck, beforeSkillHit, onSkillHit } from '../../shared/skills/skill-events'
+import { combatStats as stats, stageOperations } from '../../shared/stat-stages/stage-operations'
 
 const EMPOWERMENT = 'mark_yanhua'
 const hasEmpowerment = ownerHasActiveMark(EMPOWERMENT)
 const atOneHp = targets.ownerPet.condition((_, pets) => pets.some(pet => pet.currentHp === 1))
-const stats = ['atk', 'def', 'spa', 'spd', 'spe'] as const
 const statIndex = values.randomInt(0, stats.length - 1)
 
 @effectGroup({ id: 'elemental-empowerment' })
@@ -87,24 +87,27 @@ export class ElementalEmpowermentEffects {
           const stat = stats[ctx.read(statIndex)]
           if (stat) targets.ownerPet.apply(ops.changeStatStage(stat, 1))(ctx)
         }),
-        operations: [{ operation: 'changeStatStage', target: 'self' }],
+        operations: stageOperations('self', 'up'),
       },
       effect_skill_heal_25_percent_max_hp_doubled_with_status_or_stage_debuff: {
         markRelations: [{ operation: 'check', target: 'self', mark: { tag: ['status', 'exceptional'] } }],
         ...onSkillHit(
           targets.ownerPet.apply(
-            ops.heal(
-              targets.ownerPet
-                .select(pet => {
-                  const impaired = pet.marks.some(
-                    mark =>
-                      mark.isActive &&
-                      (mark.tags.some(tag => tag === 'status' || tag === 'exceptional') ||
-                        ('level' in mark && typeof mark.level === 'number' && mark.level < 0)),
-                  )
-                  return Math.floor(pet.stat.maxHp * (impaired ? 0.5 : 0.25))
-                })
-                .first(),
+            ops.healByMaxHp(
+              values.choose(
+                targets.ownerPet.condition((_, pets) =>
+                  pets.some(pet =>
+                    pet.marks.some(
+                      mark =>
+                        mark.isActive &&
+                        (mark.tags.some(tag => tag === 'status' || tag === 'exceptional') ||
+                          ('level' in mark && typeof mark.level === 'number' && mark.level < 0)),
+                    ),
+                  ),
+                ),
+                50,
+                25,
+              ),
             ),
           ),
         ),

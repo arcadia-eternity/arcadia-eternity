@@ -97,9 +97,7 @@ export class DeathMarkEffects {
           }),
         ),
       },
-      effect_skill_heal_34_percent_max_hp: onSkillHit(
-        owner.apply(ops.heal(owner.first().map(pet => Math.floor((pet.stat.maxHp * 34) / 100)))),
-      ),
+      effect_skill_heal_34_percent_max_hp: onSkillHit(owner.apply(ops.healByMaxHp(34))),
       effect_skill_grant_35_to_five_stats: onSkillHit(owner.apply(ops.addMark(mark('mark_tiansuozhanyue')))),
       effect_mark_increase_five_stats_by_35: {
         triggers: [EffectTrigger.OnMarkCreated],

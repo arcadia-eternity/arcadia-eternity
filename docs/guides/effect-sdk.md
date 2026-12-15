@@ -44,6 +44,8 @@ export class HealOnHit {
 | -------------------------- | ------------------------------------------------------------------------------------------------ |
 | 确认本技能出招、取得施法者 | `conditions.selfUsesSkill(context)`、`targets.skillActor`                                        |
 | 定量伤害与治疗             | `ops.dealDamage(amount)`、`ops.heal(amount)`                                                     |
+| 按实际扣血吸血与反伤       | `ops.lifesteal(percent)`、`ops.reflectDamage(percent)`                                           |
+| 按目标体力恢复             | `ops.healByMaxHp(percent)`、`ops.healByLostHp(percent)`                                          |
 | 怒气变化                   | `ops.addRage(amount)`、`ops.reduceRage(amount)`                                                  |
 | 印记生命周期               | `ops.addMark(mark)`、`ops.removeMark()`、`ops.consumeStacks(amount)`、`ops.transferMarks(marks)` |
 | 当前伤害提案               | `context.ops.modifyDamage(event, { percent, delta })`                                            |
@@ -51,6 +53,12 @@ export class HealOnHit {
 | 读取参数、抽样             | `context.read(params.amount)`、`context.read(values.randomInt(min, max))`                        |
 
 选择器可以直接执行操作，例如 `targets.ownerPet.apply(ops.heal(20))(context)`。已有目标时，可写 `ops.heal(20)(context, [target])`。随机整数使用本局 RNG，包含两个端点。
+
+### 按比例恢复与反伤
+
+在 `OnDamage` 中，`targets.ownerPet.apply(ops.lifesteal(25))` 恢复本次实际扣血量的 25%。`targets.damageOriginPet.apply(ops.reflectDamage(50))` 向伤害来源造成实际扣血量的 50% 作为效果伤害。两者都取最近一次伤害上下文的 `result.hpLoss`，尚无结果时跳过。由 `when` 限定出招者、受击者和伤害类型。每击触发时逐击计算，整招合计需在出招结束时读取 `damageSummary`。
+
+`ops.healByMaxHp(12.5)` 为每个目标恢复其最大体力的八分之一。`ops.healByLostHp(50)` 为每个目标恢复其当前已损失体力的一半。四个操作均接受非负百分数，允许超过 100。按比例计算后先向下取整，再走常规治疗或伤害结算。
 
 ### 技能目标与命中判定
 

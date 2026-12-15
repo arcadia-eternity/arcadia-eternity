@@ -1,4 +1,4 @@
-import { conditions, defineEffects, ops, targets } from '@arcadia-eternity/battle/authoring'
+import { conditions, defineEffects, ops, targets, values } from '@arcadia-eternity/battle/authoring'
 import { EffectTrigger } from '@arcadia-eternity/const'
 import { ownerPetValues } from '../attributes/pet-values'
 import { opponentHasMark, ownerHasMark } from '../marks/mark-queries'
@@ -60,7 +60,11 @@ export function buildRaiseSpecialStages() {
       apply: targets.ownerPet.apply(
         ops.changeStatStage(
           'spa',
-          targets.ownerPet.select(pet => (pet.currentHp * 2 < pet.stat.maxHp ? 2 : 1)).first(),
+          values.choose<1 | 2>(
+            targets.ownerPet.condition((_, pets) => pets.some(pet => pet.currentHp * 2 < pet.stat.maxHp)),
+            2,
+            1,
+          ),
         ),
       ),
     },
@@ -70,10 +74,13 @@ export function buildRaiseSpecialStages() {
       apply: targets.ownerPet.apply(
         ops.changeStatStage(
           'spa',
-          targets.ownerMarks
-            .byMarkId('mark_shuiliangbaohe')
-            .all()
-            .map(marks => (marks.some(mark => mark.isActive) ? 2 : 1)),
+          values.choose<1 | 2>(
+            targets.ownerMarks
+              .byMarkId('mark_shuiliangbaohe')
+              .condition((_, marks) => marks.some(mark => mark.isActive)),
+            2,
+            1,
+          ),
         ),
       ),
     },

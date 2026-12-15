@@ -92,14 +92,7 @@ export class BaduEffects {
       effect_skill_raise_spd_1_stage_10_percent: chanceToChangeStage(targets.ownerPet, 'spd', 1, spdBoostChance),
       effect_skill_heal_self_13_percent_max_hp_add_youhunlinggui_after_check: afterSkillCheck(
         actions.sequence(
-          targets.ownerPet.apply(
-            ops.heal(
-              targets.ownerPet
-                .first()
-                .attribute('maxHp')
-                .map(max => Math.floor(max * 0.13)),
-            ),
-          ),
+          targets.ownerPet.apply(ops.healByMaxHp(13)),
           targets.ownerPet.apply(ops.addMark(youlinggui, { stack: 1 })),
         ),
       ),

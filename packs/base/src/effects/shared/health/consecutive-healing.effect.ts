@@ -21,13 +21,7 @@ export const officialConsecutiveHealingEffects = defineEffects({
   effect_skill_heal_self_120_hp_if_consecutive_half: fixedHealing(120, 60),
   effect_skill_heal_self_125_hp_if_consecutive_half: fixedHealing(125, 63),
   effect_skill_heal_self_quarter_if_consecutive_half: onSkillHit(
-    targets.ownerPet.apply(
-      ops.heal(
-        values.combine(targets.ownerPet.first().attribute('maxHp'), values.choose(repeatedUse, 8, 4), (hp, divisor) =>
-          Math.floor(hp / divisor),
-        ),
-      ),
-    ),
+    targets.ownerPet.apply(ops.healByMaxHp(values.choose(repeatedUse, 12.5, 25))),
   ),
 })
 

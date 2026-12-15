@@ -163,7 +163,7 @@ export class SpecialDefenseChargeEffects {
       effect_skill_heal_self_17_percent_max_hp_if_first: {
         triggers: [EffectTrigger.OnHit],
         when: first,
-        apply: targets.ownerPet.apply(ops.heal(maxHp.map(hp => Math.floor((hp * 17) / 100)))),
+        apply: targets.ownerPet.apply(ops.healByMaxHp(17)),
       },
       effect_skill_heal_self_5_percent_max_hp_per_defense_charge_if_first: {
         triggers: [EffectTrigger.OnHit],
