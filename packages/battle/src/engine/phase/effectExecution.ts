@@ -57,10 +57,14 @@ export class EffectExecutionPhase<T extends EffectTrigger> extends SynchronousPh
       }
 
       // Emit effect apply message
-      battle.emitMessage(BattleMessageType.EffectApply, {
-        source: context.source.id,
-        effect: effect.id,
-      })
+      battle.emitMessage(
+        BattleMessageType.EffectApply,
+        {
+          source: context.source.id,
+          effect: effect.id,
+        },
+        context,
+      )
 
       try {
         // Execute the effect

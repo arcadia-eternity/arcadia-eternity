@@ -4,6 +4,7 @@ import {
   BattlePhase,
   BattleStatus,
   type BattleMessage,
+  type HistoryFilter,
   type PlayerSelection,
   type playerId,
   type Events,
@@ -11,6 +12,7 @@ import {
 import type { IBattleSystem, BattleRuntimeSnapshot } from '@arcadia-eternity/interface'
 import { assignSkin, petSkin } from '../engine/pet-appearance'
 import type { Battle } from '../engine/battle'
+import { historyOf } from '../engine/history'
 import type { BattleSnapshot } from '../engine/snapshot'
 import { ReconnectGrace, readReconnectWindows, type ReconnectWindow } from './reconnect-grace'
 import { NativeTeamSelection, type NativeTeamSelectionOptions } from './team-selection'
@@ -168,6 +170,10 @@ export class LocalBattleSystem implements IBattleSystem {
     this.assertOpen()
     const state = this.battle.getState(viewerId, showHidden ?? (viewerId ? false : this.battle.showHidden))
     return structuredClone({ ...state, sequenceId: (state.sequenceId ?? 0) - 1 })
+  }
+  async getHistory(filter?: HistoryFilter) {
+    this.assertOpen()
+    return historyOf(this.battle)?.read(filter)
   }
   async runTrainingCommand(command: TrainingCommand) {
     this.assertOpen()

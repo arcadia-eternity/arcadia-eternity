@@ -1,8 +1,11 @@
 import {
   type BaseBattleMessage,
+  type BattleHistoryView,
   type BattleMessage,
   type BattleMessageData,
   BattleMessageType,
+  notifyBattleMessage,
+  publicBattleMessage,
   BattlePhase,
   type BattleState,
   BattleStatus,
@@ -17,7 +20,7 @@ import {
   type TimerConfig,
 } from '@arcadia-eternity/const'
 import type { KnockoutAction } from './phase/switchSkill'
-import { publicBattleMessage } from './messageVisibility'
+import { enableHistory, historyOf, parentSequence, type HistoryOptions } from './history'
 import { ExecutionBudget } from './execution/budget'
 import { GameRng, type BattleRandomSample } from './rng'
 import type { RolledHitCount } from './multihit'
@@ -61,6 +64,7 @@ interface MessageView {
 }
 
 interface MessageListener {
+  type?: BattleMessageType
   callback: (message: BattleMessage) => void
   view?: MessageView
   readOnly: boolean
@@ -73,6 +77,10 @@ interface ViewProjection {
 }
 
 export class Battle extends Context {
+  get history(): BattleHistoryView<'engine'> {
+    if (!historyOf(this)) enableHistory(this, true)
+    return historyOf(this)!
+  }
   private lastStateMessage: BattleState = {} as BattleState
   public id: string = nanoid()
   private readonly logger = createChildLogger('Battle')
@@ -164,6 +172,7 @@ export class Battle extends Context {
       simultaneousSwitchSkills?: boolean
       allowFaintSwitch?: boolean
       rngSeed?: number | string
+      history?: HistoryOptions
       rng?: BattleRng
       showHidden?: boolean
       timerConfig?: Partial<TimerConfig>
@@ -171,6 +180,7 @@ export class Battle extends Context {
     configSystem?: ConfigSystem,
   ) {
     super(null)
+    if (options?.history !== undefined) enableHistory(this, options.history)
     this.rng = options?.rng ?? new GameRng(options?.rngSeed)
     // Use provided configSystem or create a new instance for this battle
     this.configSystem = configSystem || ConfigSystem.createInstance(this.id)
@@ -199,6 +209,12 @@ export class Battle extends Context {
 
     // 初始化玩家计时器
     this.timerManager.initializePlayerTimers([this.playerA.id, this.playerB.id])
+  }
+
+  public on<Type extends BattleMessageType>(type: Type, listener: (message: BattleMessage<Type>) => void) {
+    const callback = (message: BattleMessage) => notifyBattleMessage(listener, message as BattleMessage<Type>)
+    this.messageCallbacks.push({ type, callback, readOnly: false })
+    return () => this.unregisterListener(callback)
   }
 
   /** Read-only observers may share a projection. Ordinary callbacks can synchronously change the battle. */
@@ -232,13 +248,20 @@ export class Battle extends Context {
   }
 
   // 发送消息给所有回调
-  public emitMessage<T extends BattleMessageType>(type: T, data: BattleMessageData[T]) {
+  public emitMessage<T extends BattleMessageType>(
+    type: T,
+    data: BattleMessageData[T],
+    context = this.phaseManager.getCurrentPhase()?.context,
+  ) {
     return this.executionBudget.run(this.currentTurn, () => {
       const currentState = this.toMessage('' as playerId, this.showHidden)
       const stateDelta = jsondiffpatch.diff(this.lastStateMessage, currentState)
 
+      const parentSequenceId = parentSequence(this, context, type, this.sequenceId)
       const message: BaseBattleMessage<T> = {
         battleId: this.id,
+        turn: this.currentTurn,
+        ...(parentSequenceId !== undefined && { parentSequenceId }),
         type,
         data,
         sequenceId: this.sequenceId++,
@@ -247,9 +270,11 @@ export class Battle extends Context {
 
       // 更新 lastStateMessage 为当前状态
       this.lastStateMessage = currentState
+      historyOf(this)?.accept(message as BattleMessage)
 
       const projections = new Map<string, ViewProjection>()
       this.messageCallbacks.forEach(listener => {
+        if (listener.type !== undefined && listener.type !== type) return
         const view = listener.view
         let delivery = message as BattleMessage
         if (view && (view.showAll || view.viewerId || view.showHidden !== undefined)) {

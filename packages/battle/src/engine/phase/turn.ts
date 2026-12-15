@@ -49,9 +49,13 @@ export function executeTurnOperation(context: TurnContext, battle: Battle): void
 
   battle.currentTurn = nextTurn(battle)
 
-  battle.emitMessage(BattleMessageType.TurnStart, {
-    turn: battle.currentTurn,
-  })
+  battle.emitMessage(
+    BattleMessageType.TurnStart,
+    {
+      turn: battle.currentTurn,
+    },
+    context,
+  )
 
   // Process player selections and create phases for queuing
   const scheduled: ScheduledWindow[] = []
@@ -125,9 +129,13 @@ export function executeTurnOperation(context: TurnContext, battle: Battle): void
     updateTurnMark(context, battle)
     battle.phaseManager.run(new MarkCleanupPhase(battle, context))
   } finally {
-    battle.emitMessage(BattleMessageType.TurnEnd, {
-      turn: battle.currentTurn,
-    })
+    battle.emitMessage(
+      BattleMessageType.TurnEnd,
+      {
+        turn: battle.currentTurn,
+      },
+      context,
+    )
   }
 }
 

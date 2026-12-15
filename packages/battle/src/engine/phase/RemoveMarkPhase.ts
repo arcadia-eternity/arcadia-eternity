@@ -78,6 +78,7 @@ class RemoveMarkPhase extends ContextPhase<RemoveMarkContext> {
 
     // Emit mark destroy message
     battle.emitMessage(BattleMessageType.MarkDestroy, {
+      reason: this.expiry ? 'expiry' : mark.stack === 0 ? 'depleted' : 'remove',
       mark: mark.id,
       baseMarkId: mark.baseId,
       target: owner instanceof Pet ? owner.id : 'battle',

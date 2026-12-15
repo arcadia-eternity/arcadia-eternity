@@ -50,6 +50,7 @@ export type SandboxEvent =
 const battleMethods = [
   'ready',
   'getState',
+  'getHistory',
   'getAvailableSelection',
   'runTrainingCommand',
   'submitAction',

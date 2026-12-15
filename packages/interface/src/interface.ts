@@ -1,4 +1,5 @@
 import type {
+  BattleHistoryView,
   BattleMessage,
   BattleState,
   playerId,
@@ -30,6 +31,7 @@ export interface BattlePhaseExecutionEvent {
 }
 
 export interface IBattleSystem {
+  readonly history?: BattleHistoryView
   ready(): Promise<void>
   getState(playerId?: playerId, showHidden?: boolean): Promise<BattleState>
   getAvailableSelection(playerId: playerId): Promise<PlayerSelection[]>
