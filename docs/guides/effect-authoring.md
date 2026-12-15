@@ -58,7 +58,20 @@ const heals = operationsOf(skill, { operation: 'heal', target: 'self' })
 
 查询会合并 `actions.sequence`、`actions.choose` 的两条分支和 `consumeStacks` 的支付成功动作，不执行条件、抽取随机数或追踪后续触发的其他效果。普通攻击的基础伤害不计入 `dealDamage`。例如雷龙之息按实际伤害的 25% 回复体力，能查到 `heal`，即使公式没有可单独修改的治疗量参数。
 
-用选择器 `.apply(ops.heal(...))` 构建动作时，编译器会自动登记。自定义回调内部的操作可以通过 `operations` 补充声明。声明仅用于查询，不执行动作。
+用选择器 `.apply(ops.heal(...))` 构建动作时，编译器会自动登记。需要自行控制抽取、顺序或重复次数时，用 `actions.custom` 列出可能使用的子动作。编译器会收集它们的操作、印记关联、参数和绑定。执行时只调用回调，子动作由回调选择和执行。
+
+```ts
+const choices = [
+  targets.ownerPet.apply(ops.changeStatStage('atk', 1)),
+  targets.ownerPet.apply(ops.changeStatStage('spe', 1)),
+]
+const randomBoost = actions.custom(choices, ctx => {
+  const index = ctx.read(values.randomInt(0, choices.length - 1))
+  choices[index]!(ctx)
+})
+```
+
+如果动作只能在回调内动态构建，通过 `operations` 补充声明。声明仅用于查询，不执行动作。只更新 `EffectState` 的回调没有直接操作。`consumesStacks` 是触发代价，和 `ops.consumeStacks` 主动扣层分别处理。
 
 ```ts
 const recovery = defineEffect({
@@ -72,6 +85,8 @@ const recovery = defineEffect({
 ```
 
 `tag` 适合拳系、吸血等创作者定义的分类。`hasOperation('heal')` 同时匹配直接回血和通过伤害回血。查询具体印记的施加、消耗、移除等关系时使用 `hasMarkRelation`。
+
+选招限制在 `OnDetermineSelections` 执行。例如 `targets.selfPlayer.apply(ops.disableSelections(option => option.type === 'switch-pet'))` 禁止己方换宠。谓词的第二个参数是本次选招的玩家。只有该玩家在选择器结果中时才会执行限制。
 
 ### 技能与印记关联
 
@@ -316,6 +331,7 @@ const resistance = targets.ownerPet.apply(ops.addEventModifier({ ...burn, target
 
 - `addMark` 支持 `duration`、`stack` 和 `maxStacks`。可按 `markId`（单个 ID、数组或集合）和印记 `tag` 筛选，同时指定时取交集。能力等级和已有印记的转移不参与。`stack` 是申请层数，最终层数还取决于叠加策略和上限。
 - `heal` 和 `damage` 使用 `field: 'amount'`。伤害只在 `policy.skillModifiers` 开启时应用，默认的固定效果伤害跳过这一步。
+- `experience` 使用 `field: 'amount'` 和 `target: 'self'`，可挂在接收经验的精灵或其阵营上。宿主在清理战斗前调用 `resolveExperienceGain(battle, pet, base)` 计算最终经验。`base` 是非负整数，基础奖励和发放由宿主决定。例如「速成」使持有者的 101 点基础经验变为 151 点。
 - `override` 先确定基数，第四个参数 `priority` 较大的覆盖生效。同优先级按收集顺序取最后一个，先收集来源规则，再收集仅限接收方的规则。随后计算 `percent`，再加 `delta`，最后向下取整，最低为 0。百分比默认相加，伤害沿用战斗的正加成连乘选项。永久时长 `-1` 不参与加减和百分比计算。
 
 引擎侧可用 `previewEventModifiers` 查询数值和修饰来源。只传已知的参与方，缺失一方时跳过依赖该方的规则。以下从烧伤默认的 3 回合开始，假设点燃已获得上述两项加成，对手有烧伤抗性。

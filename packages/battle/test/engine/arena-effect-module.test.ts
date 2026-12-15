@@ -121,6 +121,27 @@ it('uses the injected SDK with canonical parameters and synchronous custom compu
   expect(module.state).toBe('ready')
 })
 
+it('indexes the possible actions of sandbox callbacks while running only the selected action', async () => {
+  const module = await prepare(`export function createEffects({sdk,id}) {
+    return [sdk.defineCodeEffect({id:id('custom'),sourceKind:'skill',build:({effectId})=>{
+      const heal = sdk.targets.ownerPet.apply(sdk.ops.heal(7));
+      const damage = sdk.targets.ownerPet.apply(sdk.ops.dealDamage(10));
+      return sdk.defineEffect({id:effectId,triggers:[sdk.EffectTrigger.TurnEnd],
+        apply:sdk.actions.custom([heal,damage], frame=>{
+          const skill=frame.read(sdk.targets.selfSkills.first());
+          if(!sdk.hasOperation({operation:'dealDamage',target:'self'})(skill))throw Error('missing conditional damage');
+          heal(frame);
+        })});
+    }})];
+  }`)
+  const fixture = compile(module)
+  fixture.a.activePet.skills[0].effects.push(fixture.effect)
+  fixture.a.activePet.currentHp = 40
+  applyEffect(fixture.effect, fixture.ctx)
+  expect(fixture.a.activePet.currentHp).toBe(47)
+  expect(module.state).toBe('ready')
+})
+
 it('lets sandbox effects inspect the selected skill’s parameter declarations', async () => {
   const module = await prepare(`export function createEffects({sdk,id}) {
     return [sdk.defineCodeEffect({id:id('inspect'),sourceKind:'skill',build:({effectId})=>{

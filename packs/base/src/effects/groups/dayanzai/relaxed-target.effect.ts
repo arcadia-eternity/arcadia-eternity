@@ -31,14 +31,14 @@ const friends = defineEffectState({ id: 'base:friend-switch-count', type: 'numbe
 function boostPartner(species: string, stat: 'def' | 'spd') {
   const when: Condition<EffectTrigger.OnOwnerSwitchOut> = ctx =>
     ctx.parent.switchInPet.base.id === species && ctx.getEffectState(friends) < 2
-  const apply: Action<EffectTrigger.OnOwnerSwitchOut> = ctx => {
-    contexts.switchPet.select(event => event.switchInPet).apply(ops.changeStatStage(stat, 1))(ctx)
-    ctx.ops.setEffectState(friends, ctx.getEffectState(friends) + 1)
-  }
   return {
     triggers: [EffectTrigger.OnOwnerSwitchOut] as const,
     when,
-    apply,
+    operations: [{ operation: 'changeStatStage', target: 'ally' }] as const,
+    apply: (ctx => {
+      contexts.switchPet.select(event => event.switchInPet).apply(ops.changeStatStage(stat, 1))(ctx)
+      ctx.ops.setEffectState(friends, ctx.getEffectState(friends) + 1)
+    }) satisfies Action<EffectTrigger.OnOwnerSwitchOut>,
   }
 }
 
@@ -114,20 +114,23 @@ export class RelaxedTarget {
         triggers: [EffectTrigger.OnBeforeCalculateDamage, EffectTrigger.OnHit],
         when: ctx =>
           conditions.selfUsesSkill(ctx) && (ctx.trigger === EffectTrigger.OnHit || nonEffectStrikeDamage(ctx)),
-        apply: ctx => {
-          const previous = ctx.getEffectState(uses)
-          if (ctx.trigger === EffectTrigger.OnHit) ctx.ops.setEffectState(uses, (previous + 1) % 2)
-          else if (previous === 1) changeDamageAmount(50)(ctx)
-        },
+        apply: actions.choose<EffectTrigger.OnBeforeCalculateDamage | EffectTrigger.OnHit>(
+          ctx => ctx.trigger === EffectTrigger.OnHit,
+          ctx => ctx.ops.setEffectState(uses, (ctx.getEffectState(uses) + 1) % 2),
+          actions.choose(ctx => ctx.getEffectState(uses) === 1, changeDamageAmount(50)),
+        ),
       },
       effect_skill_raise_priority_1_every_third_use: {
         triggers: [EffectTrigger.BeforeSort, EffectTrigger.OnSkillAttempt],
         when: conditions.selfUsesSkill,
-        apply: ctx => {
-          const previous = ctx.getEffectState(uses)
-          if (ctx.trigger === EffectTrigger.OnSkillAttempt) ctx.ops.setEffectState(uses, (previous + 1) % 3)
-          else if (previous === 2) contexts.skillUse.property('priority').apply(ops.add(1))(ctx)
-        },
+        apply: actions.choose<EffectTrigger.BeforeSort | EffectTrigger.OnSkillAttempt>(
+          ctx => ctx.trigger === EffectTrigger.OnSkillAttempt,
+          ctx => ctx.ops.setEffectState(uses, (ctx.getEffectState(uses) + 1) % 3),
+          actions.choose(
+            ctx => ctx.getEffectState(uses) === 2,
+            contexts.skillUse.property('priority').apply(ops.add(1)),
+          ),
+        ),
       },
       effect_ability_raise_skill_priority_1_15_percent: {
         triggers: [EffectTrigger.BeforeSort],

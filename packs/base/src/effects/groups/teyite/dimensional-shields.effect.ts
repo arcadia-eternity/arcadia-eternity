@@ -33,7 +33,7 @@ function defenseAdvantage(points: number) {
   const restore = adjustOpponent(points)
   return {
     triggers: [EffectTrigger.OnMarkCreated, EffectTrigger.OnSwitchIn, EffectTrigger.OnSwitchOut] as const,
-    apply: (ctx: EffectFrame) => {
+    apply: actions.custom([boost, lower, restore], (ctx: EffectFrame) => {
       if (ctx.trigger === EffectTrigger.OnMarkCreated) {
         boost(ctx)
         lower(ctx)
@@ -44,7 +44,7 @@ function defenseAdvantage(points: number) {
         if (ctx.trigger === EffectTrigger.OnSwitchOut) restore(ctx)
         else lower(ctx)
       }
-    },
+    }),
   }
 }
 

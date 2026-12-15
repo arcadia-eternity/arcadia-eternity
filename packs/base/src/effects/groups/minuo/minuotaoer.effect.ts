@@ -107,13 +107,11 @@ export class MinuotaoerEffects {
       effect_ability_set_first_skill_sure_hit_after_entry: {
         triggers: [EffectTrigger.BeforeUseSkillCheck, EffectTrigger.AfterUseSkillCheck],
         when: conditions.all(conditions.selfUsesSkill, ctx => !ctx.getEffectState(usedSinceEntry)),
-        apply: ctx => {
-          if (ctx.trigger === EffectTrigger.BeforeUseSkillCheck) {
-            contexts.skillUse.apply(ops.setSureHit())(ctx)
-          } else {
-            ctx.ops.setEffectState(usedSinceEntry, true)
-          }
-        },
+        apply: actions.choose<EffectTrigger.BeforeUseSkillCheck | EffectTrigger.AfterUseSkillCheck>(
+          ctx => ctx.trigger === EffectTrigger.BeforeUseSkillCheck,
+          contexts.skillUse.apply(ops.setSureHit()),
+          ctx => ctx.ops.setEffectState(usedSinceEntry, true),
+        ),
       },
       effect_emblem_add_self_15_rage_on_trap_skill_use: {
         triggers: [EffectTrigger.AfterSkillHits],

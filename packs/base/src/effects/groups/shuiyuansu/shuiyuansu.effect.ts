@@ -55,6 +55,7 @@ export class ShuiyuansuEffects {
         hasMoisture,
       ),
       effect_skill_add_one_hit_per_55_missing_hp_max_4_if_jiqushuifen: {
+        operations: ['addMultihitResult'],
         triggers: [EffectTrigger.BeforeMultiHit],
         when: conditions.all(conditions.selfUsesSkill, hasMoisture),
         apply: ctx => {

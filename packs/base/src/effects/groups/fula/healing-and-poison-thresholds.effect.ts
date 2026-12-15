@@ -92,10 +92,10 @@ export class HealingAndPoisonThresholdEffects {
       effect_mark_deal_100_damage_on_owner_poison_expiry: {
         triggers: [EffectTrigger.OnRemoveMark],
         when: ctx => ctx.parent.mark.baseId === POISON && ctx.parent.mark.owner === ctx.read(targets.ownerPet.first()),
-        apply: ctx => {
-          if (ctx.parent.reason === 'expiry') dealPoisonBurst(ctx)
-          removePoisonBurst(ctx)
-        },
+        apply: actions.sequence(
+          actions.choose<EffectTrigger.OnRemoveMark>(ctx => ctx.parent.reason === 'expiry', dealPoisonBurst),
+          removePoisonBurst,
+        ),
       },
       effect_skill_add_mark_self_round_half_strike_damage: afterSkillCheck(targets.ownerPet.apply(ops.addMark(shield))),
       effect_mark_reduce_incoming_strike_damage_50_percent: {

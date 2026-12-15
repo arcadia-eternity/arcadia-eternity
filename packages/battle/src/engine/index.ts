@@ -6,6 +6,7 @@ export * from './context'
 export {
   markSwitchConfig,
   previewEventModifiers,
+  resolveExperienceGain,
   type EventModifierQuery,
   type EventModifierSpec,
 } from './eventModifiers'

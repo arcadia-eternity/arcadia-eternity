@@ -127,6 +127,10 @@ export class SpecialDefenseChargeEffects {
         isCharged,
       ),
       effect_skill_transfer_negative_stages_and_copy_status_if_first: {
+        operations: [
+          { operation: 'transferStatStages', target: 'opponent' },
+          { operation: 'addMark', target: 'opponent' },
+        ],
         markRelations: [
           { operation: 'check', target: 'self', mark: { tag: ['status', 'exceptional'] } },
           { operation: 'add', target: 'opponent', mark: { tag: ['status', 'exceptional'] } },

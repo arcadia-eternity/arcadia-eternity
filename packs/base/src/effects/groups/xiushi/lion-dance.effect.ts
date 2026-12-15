@@ -72,6 +72,7 @@ export class LionDanceEffects {
       effect_skill_set_2_to_3_hits_if_owner_has_xingshi_3449: twoOrThreeHitsWith('mark_xingshi_3449'),
       effect_skill_set_2_to_3_hits_if_owner_has_shuishi: twoOrThreeHitsWith('mark_shuishi'),
       effect_mark_reflect_quarter_attack_damage_capped_at_owner_max_hp: {
+        operations: ['dealDamage'],
         triggers: [EffectTrigger.OnDamage],
         when: conditions.all(conditions.selfBeDamaged, nonEffectStrikeDamage),
         apply: ctx => {

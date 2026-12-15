@@ -10,7 +10,6 @@ import {
   ops,
   targets,
   values,
-  type EffectFrame,
 } from '@arcadia-eternity/battle/authoring'
 import { effectGroup, type EffectLoadingContext } from '@arcadia-eternity/battle/effect-loading'
 import { changeDamagePercent } from '../../shared/damage/damage-actions'
@@ -28,10 +27,6 @@ const typhoonIds = {
   18: 'mark_shibajitaifeng',
 } as const
 const typhoonMarkIds: ReadonlySet<string> = new Set(Object.values(typhoonIds))
-const forecastRelations = [
-  { operation: 'remove', target: 'self', markId: typhoonMarkIds },
-  { operation: 'add', target: 'self', markId: typhoonMarkIds },
-] as const
 const noWindId = 'mark_wufeng'
 const speedBonus = defineEffectState({ id: 'base:wind-speed-bonus', type: 'number', default: 0 })
 const speedCompared = defineEffectState({ id: 'base:wind-speed-compared', type: 'boolean', default: false })
@@ -48,22 +43,23 @@ const targetWeight = targets.skillTarget.first().attribute('weight')
 @effectGroup({ id: 'haixiaokui' })
 export class HaixiaokuiEffects {
   static build({ marks }: Pick<EffectLoadingContext, 'marks'>) {
-    const typhoons = Object.values(typhoonIds).map(id => requireMark(marks, id))
+    const typhoons = Object.values(typhoonIds).map(id => targets.ownerPet.apply(ops.addMark(requireMark(marks, id))))
     const noWind = requireMark(marks, noWindId)
 
-    const forecast = (ctx: EffectFrame) => {
-      ownerTyphoons.apply(ops.removeMark())(ctx)
-      const remaining = typhoons.slice()
-      for (let drawn = 0; drawn < 3; drawn++) {
-        const index = ctx.read(values.randomInt(0, remaining.length - 1))
-        const [mark] = remaining.splice(index, 1)
-        targets.ownerPet.apply(ops.addMark(mark!))(ctx)
-      }
-    }
+    const forecast = actions.sequence(
+      ownerTyphoons.apply(ops.removeMark()),
+      actions.custom(typhoons, ctx => {
+        const remaining = typhoons.slice()
+        for (let drawn = 0; drawn < 3; drawn++) {
+          const index = ctx.read(values.randomInt(0, remaining.length - 1))
+          const [apply] = remaining.splice(index, 1)
+          apply!(ctx)
+        }
+      }),
+    )
 
     return defineEffects({
       effect_skill_replace_forecast_with_3_distinct_random_typhoon_levels: {
-        markRelations: forecastRelations,
         triggers: [EffectTrigger.OnHit],
         priority: -100,
         when: conditions.selfUsesSkill,
@@ -125,7 +121,6 @@ export class HaixiaokuiEffects {
         apply: targets.skillTarget.apply(ops.dealDamage(targetWeight.map(weight => (weight < 50 ? 108 : 54)))),
       },
       effect_skill_deal_61_fixed_damage_and_refresh_typhoon_forecast_if_typhoon_level_18: {
-        markRelations: forecastRelations,
         triggers: [EffectTrigger.OnHit],
         priority: -100,
         when: withLevel(18),

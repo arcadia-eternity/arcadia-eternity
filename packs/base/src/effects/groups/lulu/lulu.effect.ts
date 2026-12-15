@@ -45,6 +45,7 @@ export class LuluEffects {
         apply: targets.ownerPet.apply(ops.addMark(sandbunshinMark, { stack: 1 })),
       },
       effect_emblem_reduce_attack_damage_5_percent_per_shafenshen_stack: {
+        operations: ['modifyDamage'],
         triggers: [EffectTrigger.OnBeforeCalculateDamage],
         priority: 0,
         when: conditions.all(conditions.selfBeDamaged, physicalOrSpecialDamage),

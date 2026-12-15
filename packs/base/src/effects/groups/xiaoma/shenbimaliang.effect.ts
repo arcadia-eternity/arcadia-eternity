@@ -105,6 +105,7 @@ export class ShenbimaliangEffects {
         apply: actions.sequence(applyPigment, applyInspiration),
       },
       effect_skill_copy_owner_statuses_to_target_one_stack_if_ranliao: {
+        operations: [{ operation: 'addMark', target: 'skillTarget' }],
         parameters: { stack: copiedStacks },
         markRelations: [
           { operation: 'check', target: 'self', mark: { tag: ['status', 'exceptional'] } },
@@ -130,11 +131,13 @@ export class ShenbimaliangEffects {
       },
       effect_skill_add_50_strike_damage_if_ranliao: skillDamageBonus(50, hasPigment),
       effect_skill_copy_1_random_positive_stat_stage_from_target_if_ranliao: {
+        operations: [{ operation: 'changeStatStage', target: 'self' }],
         triggers: [EffectTrigger.BeforeHit],
         when: onHit(conditions.all(hasPigment, opponentIsTarget)),
         apply: copyRandomPositiveStages(1),
       },
       effect_skill_copy_2_random_positive_stat_stages_from_target_if_ranliao_and_linggan: {
+        operations: [{ operation: 'changeStatStage', target: 'self' }],
         triggers: [EffectTrigger.BeforeHit],
         when: onHit(conditions.all(hasBoth, opponentIsTarget)),
         apply: copyRandomPositiveStages(2),

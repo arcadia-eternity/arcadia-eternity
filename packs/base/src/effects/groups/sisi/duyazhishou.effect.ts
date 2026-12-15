@@ -127,13 +127,11 @@ export class DuyazhishouEffects {
         effect_mark_add_owner_skill_priority_2_and_remove_on_attempt: {
           triggers: [EffectTrigger.BeforeSort, EffectTrigger.OnSkillAttempt],
           when: conditions.ownerUsesSkill,
-          apply: ctx => {
-            if (ctx.trigger === EffectTrigger.BeforeSort) {
-              contexts.skillUse.property('priority').apply(ops.add(2))(ctx)
-            } else {
-              sourceMark.apply(ops.removeMark())(ctx)
-            }
-          },
+          apply: actions.choose<EffectTrigger.BeforeSort | EffectTrigger.OnSkillAttempt>(
+            ctx => ctx.trigger === EffectTrigger.BeforeSort,
+            contexts.skillUse.property('priority').apply(ops.add(2)),
+            sourceMark.apply(ops.removeMark()),
+          ),
         },
         effect_mark_deal_owner_100_fixed_damage_and_consume_1_stack_at_turn_end: {
           triggers: [EffectTrigger.TurnEnd],

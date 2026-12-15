@@ -359,6 +359,7 @@ export declare const checks: {
   readonly exists: <T>() => Evaluator<T>
 }
 export declare const actions: {
+  readonly custom: <T extends Trigger = Trigger>(parts: readonly Action<T>[], apply: Action<T>) => Action<T>
   /** Evaluate once at execution and run only the chosen action. Missing else is a no-op. */
   readonly choose: <T extends Trigger = Trigger>(
     condition: Condition<T>,
@@ -566,6 +567,9 @@ export declare const ops: {
     options?: { priority?: NumericInput; lifetime?: 'sourceMark' | 'sourceMarkOrTargetSkill' },
   ) => Operator<SkillInstance>
 
+  readonly disableSelections: (
+    predicate: (option: Readonly<PlayerSelection>, player: Player) => boolean,
+  ) => Operator<Player>
   /** Cancel a pending skill, mark application, rage change, stack consumption or outer effect; no rollback of prior writes. */
   readonly disableContext: () => Operator<
     | UseSkillContext

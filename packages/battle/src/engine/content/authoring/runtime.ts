@@ -857,7 +857,16 @@ export const conditions: typeof C.conditions = {
   },
 }
 export const checks: typeof C.checks = { exists: () => (_ctx, selected) => selected.length > 0 }
+function describeActions<T extends C.Trigger>(action: C.Action<T>, children: readonly C.Action<T>[]) {
+  actionBindings.set(
+    action,
+    children.flatMap(item => actionBindings.get(item) ?? []),
+  )
+  combineOperations(action, children)
+  return combineRelations(action, ...children)
+}
 export const actions: typeof C.actions = {
+  custom: (parts, apply) => describeActions(ctx => apply(ctx), [...new Set([...parts, apply])]),
   choose: (condition, whenTrue, whenFalse) => {
     const action: typeof whenTrue = ctx => {
       engine(ctx as Frame).battle.executionBudget.chargeComputation()
@@ -873,15 +882,9 @@ export const actions: typeof C.actions = {
     return action
   },
   sequence: (...actions) => {
-    const action = (ctx: Parameters<(typeof actions)[number]>[0]) => {
+    return describeActions(ctx => {
       for (const apply of actions) runAction(ctx as Frame, () => apply(ctx))
-    }
-    actionBindings.set(
-      action,
-      actions.flatMap(item => actionBindings.get(item) ?? []),
-    )
-    combineOperations(action, actions)
-    return combineRelations(action, ...actions)
+    }, actions)
   },
 }
 export const bindings: typeof C.bindings = {
@@ -1371,6 +1374,13 @@ const operatorFactories: OperatorFactories = {
   addAttributeModifier,
   addSkillAttributeModifier: (attribute, operation, amount, options = {}) =>
     addAttributeModifier(attribute, operation, amount, options.priority, options.lifetime),
+  disableSelections: predicate => (ctx, selected) => {
+    const event = engine(ctx).parent
+    if (!(event instanceof DetermineSelectionsContext))
+      throw new Error('Selection restrictions require OnDetermineSelections')
+    for (const player of selected) assertWriteTarget(ctx, player)
+    if (selected.includes(event.player)) ctx.ops.disableSelections(option => predicate(option, event.player))
+  },
   disableContext: () => (ctx, selected) => {
     for (const event of selected)
       if (event.battle !== engine(ctx).battle) throw new Error('Cross-battle cancellable context')

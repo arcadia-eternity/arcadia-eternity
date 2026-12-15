@@ -79,6 +79,7 @@ export class TabiqiuEffects {
       },
       effect_skill_add_mark_self_youpiaobeihui: applySelfOnHit(tornStamp),
       effect_skill_reduce_next_attack_damage_25_percent_this_round_if_first: {
+        operations: ['modifyDamage'],
         triggers: [
           EffectTrigger.OnHit,
           EffectTrigger.OnBeforeCalculateDamage,

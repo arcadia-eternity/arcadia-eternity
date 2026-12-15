@@ -47,6 +47,7 @@ export class LumuEffects {
 
     return defineEffects({
       effect_ability_reflect_25_percent_special_attack_damage_max_twice_max_hp: {
+        operations: [{ operation: 'removeMark', target: 'self' }, 'dealDamage'],
         triggers: [EffectTrigger.OnDamage],
         when: reflectedAttack,
         apply: ctx => {

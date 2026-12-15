@@ -7,6 +7,7 @@ import { BaseStatLevelMark, MarkInstanceImpl, type BaseMark, type MarkInstance }
 import type { MarkOwner } from './markOwner'
 import { evaluateEventMagnitude, settleMagnitude } from './modifierMath'
 import { requireBattleInteger } from './numericDomain'
+import type { Pet } from './pet'
 import { SkillInstance } from './skill'
 
 type MarkField = 'duration' | 'stack' | 'maxStacks'
@@ -17,6 +18,7 @@ export type EventModifierSpec = Participant &
   (
     | { event: 'addMark'; field: MarkField; markId?: MarkIds; tag?: string }
     | { event: 'heal' | 'damage'; field: 'amount'; markId?: never; tag?: never }
+    | { event: 'experience'; field: 'amount'; target: 'self'; source?: never; markId?: never; tag?: never }
   )
 
 export interface EventModifierFilter {
@@ -44,7 +46,8 @@ export function normalizeEventModifier(spec: EventModifierSpec) {
   if (event === 'addMark') {
     if (!['duration', 'stack', 'maxStacks'].includes(field)) throw new Error('Invalid mark application field')
   } else if (
-    (event !== 'heal' && event !== 'damage') ||
+    (event !== 'heal' && event !== 'damage' && event !== 'experience') ||
+    (event === 'experience' && (spec.source !== undefined || spec.target !== 'self')) ||
     field !== 'amount' ||
     markId !== undefined ||
     tag !== undefined
@@ -63,6 +66,7 @@ export type EventModifierQuery = {
 } & (
   | { event: 'addMark'; field: MarkField; mark: BaseMark; base?: number }
   | { event: 'heal'; field: 'amount'; base: number }
+  | { event: 'experience'; field: 'amount'; target: Pet; source?: never; base: number }
   | { event: 'damage'; field: 'amount'; base: number; skillModifiers?: boolean }
 )
 
@@ -125,6 +129,10 @@ export function collectEventTerms(battle: Battle, query: EventModifierQuery) {
 }
 
 export function previewEventModifiers(battle: Battle, query: EventModifierQuery) {
+  if (query.event === 'experience') {
+    if (battle.petMap.get(query.target.id) !== query.target) throw new Error('Invalid experience recipient')
+    requireBattleInteger(query.base, 'Base experience', 0)
+  }
   const modifiers = collectEventTerms(battle, query)
   const base =
     query.event === 'addMark'
@@ -144,6 +152,10 @@ export function previewEventModifiers(battle: Battle, query: EventModifierQuery)
   const multiplicative = query.event === 'damage' && battle.multiplicativeDamageBonuses
   const value = settleMagnitude(evaluateEventMagnitude(base, modifiers, multiplicative), 'event amount')
   return { base, modifiers, value }
+}
+
+export function resolveExperienceGain(battle: Battle, target: Pet, base: number) {
+  return previewEventModifiers(battle, { event: 'experience', field: 'amount', target, base }).value
 }
 
 export function effectSource(context: AddMarkContext | HealContext) {

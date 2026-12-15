@@ -67,6 +67,7 @@ export class MimiEffects {
       )
 
     const tanliGainOnHpLoss = {
+      operations: [{ operation: 'addMark', target: 'self' }] as const,
       triggers: [EffectTrigger.OnDamage] as const,
       priority: 0,
       when: conditions.all(
@@ -128,6 +129,7 @@ export class MimiEffects {
     }
 
     const dantiaolianji = {
+      operations: [{ operation: 'consumeStacks', target: 'self' }, 'addMultihitResult'] as const,
       parameters: { cost, maxExtraHits },
       markRelations: spendRelations,
       triggers: [EffectTrigger.BeforeMultiHit] as const,
@@ -194,6 +196,11 @@ export class MimiEffects {
     }
 
     const baozhaTrigger = {
+      operations: [
+        { operation: 'consumeStacks', target: 'self' },
+        { operation: 'dealDamage', target: 'opponent' },
+        { operation: 'removeMark', target: 'self' },
+      ] as const,
       triggers: [EffectTrigger.OnDamage] as const,
       priority: 0,
       when: conditions.all(

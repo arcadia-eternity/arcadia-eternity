@@ -7,6 +7,7 @@ import {
   numberParam,
   ops,
   targets,
+  values,
 } from '@arcadia-eternity/battle/authoring'
 import { effectGroup, type EffectLoadingContext } from '@arcadia-eternity/battle/effect-loading'
 import { changeDamagePercent } from '../../shared/damage/damage-actions'
@@ -28,6 +29,7 @@ const hasDemonForm = ownerHasActiveMark(DEMON_FORM)
 const hasDemonStone = ownerHasActiveMark(DEMON_STONE)
 const demonFormCountsAsStone = conditions.all(hasDemonForm, hasDemonStone)
 const benefitsFromStoneForm = conditions.any(hasStoneForm, demonFormCountsAsStone)
+const bothForms = conditions.all(hasStoneForm, demonFormCountsAsStone)
 const petrification = numberParam({ default: 50, markId: PETRIFICATION, tags: ['skill_effect_probability'] })
 const incomingSpecialAttack = conditions.all(
   conditions.selfBeDamaged,
@@ -51,14 +53,18 @@ export class ShixiangguiEffects {
         contexts.skillUse.apply(ops.setMultihit(4)),
         benefitsFromStoneForm,
       ),
-      effect_skill_add_power_50_per_shixiangxingtai_and_moshi_mohuaxingtai: afterSkillCheck(ctx => {
-        const bothFormsCount = hasStoneForm(ctx) && demonFormCountsAsStone(ctx)
-        contexts.skillUse.apply(ops.addPower(bothFormsCount ? 100 : 50))(ctx)
-      }, benefitsFromStoneForm),
-      effect_skill_raise_def_1_stage_per_shixiangxingtai_and_moshi_mohuaxingtai: beforeSkillHit(ctx => {
-        const bothFormsCount = hasStoneForm(ctx) && demonFormCountsAsStone(ctx)
-        targets.ownerPet.apply(ops.changeStatStage('def', bothFormsCount ? 2 : 1))(ctx)
-      }, benefitsFromStoneForm),
+      effect_skill_add_power_50_per_shixiangxingtai_and_moshi_mohuaxingtai: afterSkillCheck(
+        contexts.skillUse.apply(ops.addPower(values.choose(bothForms, 100, 50))),
+        benefitsFromStoneForm,
+      ),
+      effect_skill_raise_def_1_stage_per_shixiangxingtai_and_moshi_mohuaxingtai: beforeSkillHit(
+        actions.choose(
+          bothForms,
+          targets.ownerPet.apply(ops.changeStatStage('def', 2)),
+          targets.ownerPet.apply(ops.changeStatStage('def', 1)),
+        ),
+        benefitsFromStoneForm,
+      ),
       effect_skill_add_mark_opponent_shihua_50_percent_if_mohuaxingtai: {
         triggers: [EffectTrigger.OnHit],
         parameters: { petrification },
@@ -96,6 +102,7 @@ export class ShixiangguiEffects {
         apply: contexts.damage.apply(ops.preventDamage({ fraction: 0.5 })),
       },
       effect_mark_reflect_prevented_special_attack_damage: {
+        operations: ['dealDamage'],
         triggers: [EffectTrigger.OnDamagePrevented],
         when: conditions.selfBeDamaged,
         apply: ctx => {

@@ -45,16 +45,19 @@ export class DimensionEffects {
         when: dimensionalSkill,
         apply: targets.ownerPet.apply(ops.heal(skillDimension.map(value => value * 4))),
       },
-      effect_skill_clear_two_random_positive_opponent_stages: beforeSkillHit(ctx => {
-        const target = ctx.read(targets.skillTarget.first())
-        if (!target) return
-        const boosted = combatStats.filter(stat =>
-          target.marks.some(mark => mark.isActive && mark.baseId === `stat_stage_${stat}_up`),
-        )
-        while (boosted.length > 2) boosted.splice(ctx.read(values.randomInt(0, boosted.length - 1)), 1)
-        if (boosted.length)
-          targets.skillTarget.apply(ops.clearStatStages({ stats: boosted, strategy: 'positive' }))(ctx)
-      }),
+      effect_skill_clear_two_random_positive_opponent_stages: {
+        ...beforeSkillHit(ctx => {
+          const target = ctx.read(targets.skillTarget.first())
+          if (!target) return
+          const boosted = combatStats.filter(stat =>
+            target.marks.some(mark => mark.isActive && mark.baseId === `stat_stage_${stat}_up`),
+          )
+          while (boosted.length > 2) boosted.splice(ctx.read(values.randomInt(0, boosted.length - 1)), 1)
+          if (boosted.length)
+            targets.skillTarget.apply(ops.clearStatStages({ stats: boosted, strategy: 'positive' }))(ctx)
+        }),
+        operations: [{ operation: 'clearStatStages', target: 'skillTarget' }],
+      },
       effect_skill_apply_strong_bleed: markOnHit(targets.skillTarget, requireMark(marks, 'mark_qiangliliuxie')),
       effect_skill_apply_heal_block_4_turns: markOnHit(targets.skillTarget, requireMark(marks, 'mark_siweikongjian')),
       effect_skill_confuse_30_percent_or_60_percent_on_repeat: {
@@ -63,17 +66,20 @@ export class DimensionEffects {
         ),
         parameters: { chance: baseChance },
       },
-      effect_skill_set_hits_from_both_pets_absolute_stat_stages: afterSkillCheck(ctx => {
-        const use = ctx.parent
-        if (!use.actualTarget) return
-        const marks = [...use.pet.marks, ...use.actualTarget.marks]
-        const total = marks.reduce(
-          (sum, mark) => sum + (mark.isActive && mark.base instanceof BaseStatLevelMark ? mark.stack : 0),
-          0,
-        )
-        const hits = hitCounts[Math.min(9, Math.max(1, total)) - 1]!
-        contexts.skillUse.apply(ops.setMultihit(hits))(ctx)
-      }),
+      effect_skill_set_hits_from_both_pets_absolute_stat_stages: {
+        ...afterSkillCheck(ctx => {
+          const use = ctx.parent
+          if (!use.actualTarget) return
+          const marks = [...use.pet.marks, ...use.actualTarget.marks]
+          const total = marks.reduce(
+            (sum, mark) => sum + (mark.isActive && mark.base instanceof BaseStatLevelMark ? mark.stack : 0),
+            0,
+          )
+          const hits = hitCounts[Math.min(9, Math.max(1, total)) - 1]!
+          contexts.skillUse.apply(ops.setMultihit(hits))(ctx)
+        }),
+        operations: ['setMultihit'],
+      },
       effect_skill_gain_two_damage_blocks_at_30_percent: markOnHit(
         targets.ownerPet,
         requireMark(marks, 'mark_lingweidasan'),
@@ -97,14 +103,20 @@ export class DimensionEffects {
         ),
         parameters: { chance: rageChance },
       },
-      effect_skill_raise_random_stage_spend_40_rage_for_extra_stage: beforeSkillHit(ctx => {
-        const pet = ctx.read(targets.ownerPet.first())
-        if (!pet) return
-        const empowered = pet.currentRage >= 40
-        if (empowered) targets.ownerPet.apply(ops.reduceRage(40))(ctx)
-        const stat = combatStats[ctx.read(values.randomInt(0, combatStats.length - 1))]!
-        targets.ownerPet.apply(ops.changeStatStage(stat, empowered ? 2 : 1))(ctx)
-      }),
+      effect_skill_raise_random_stage_spend_40_rage_for_extra_stage: {
+        ...beforeSkillHit(ctx => {
+          const pet = ctx.read(targets.ownerPet.first())
+          if (!pet) return
+          const empowered = pet.currentRage >= 40
+          if (empowered) targets.ownerPet.apply(ops.reduceRage(40))(ctx)
+          const stat = combatStats[ctx.read(values.randomInt(0, combatStats.length - 1))]!
+          targets.ownerPet.apply(ops.changeStatStage(stat, empowered ? 2 : 1))(ctx)
+        }),
+        operations: [
+          { operation: 'reduceRage', target: 'self' },
+          { operation: 'changeStatStage', target: 'self' },
+        ],
+      },
     })
   }
 }

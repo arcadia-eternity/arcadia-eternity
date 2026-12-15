@@ -71,6 +71,10 @@ export class FrostSummonEffects {
       effect_mark_increase_outgoing_physical_damage_15_percent: outgoingPhysicalDamageBonus(15),
       effect_mark_increase_outgoing_physical_damage_20_percent: outgoingPhysicalDamageBonus(20),
       effect_ability_upgrade_frost_summon_every_two_rounds: {
+        operations: [
+          { operation: 'removeMark', target: 'self' },
+          { operation: 'addMark', target: 'self' },
+        ],
         triggers: [EffectTrigger.OnAnyMarkAdded, EffectTrigger.TurnEnd],
         when: ctx =>
           ctx.trigger === EffectTrigger.TurnEnd

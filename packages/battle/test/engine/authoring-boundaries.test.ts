@@ -72,6 +72,30 @@ it('indexes both branches and paid actions without running queries or changing n
   expect(operationsOf(effect, { operation: 'consumeStacks', target: 'self' })).toEqual([])
 })
 
+it('discovers custom action inputs without executing unchosen actions or mutating shared callbacks', () => {
+  const { battle, a: owner } = fixture()
+  const { actions, operationsOf, parametersOf } = effectAuthoring
+  const heal = targets.ownerPet.apply(ops.heal(10))
+  const addRage = targets.ownerPet.apply(ops.addRage(7))
+  const apply = actions.custom([heal, addRage], heal)
+  const group = defineEffects({
+    custom: { triggers: [EffectTrigger.TurnStart], apply },
+    original: { triggers: [EffectTrigger.TurnStart], apply: heal },
+  })
+  expect(operationsOf(group.custom).map(row => row.operation)).toEqual(['heal', 'addRage'])
+  expect(operationsOf(group.original).map(row => row.operation)).toEqual(['heal'])
+  effectAuthoring.effectParameters(group.custom).install(battle.configSystem)
+  const pet = owner.activePet
+  const rage = pet.currentRage
+  pet.currentHp = 10
+  const source = pet.skills[0]
+  source.effects.splice(0, source.effects.length, group.custom)
+  expect(parametersOf(source, { role: 'rageGain' })).toHaveLength(1)
+  battle.applyEffects(new TurnContext(battle), EffectTrigger.TurnStart, source)
+  expect(pet.currentHp).toBe(20)
+  expect(pet.currentRage).toBe(rage)
+})
+
 it('snapshots custom operation declarations and rejects unknown operations and targets', () => {
   const { operationsOf, hasOperation } = effectAuthoring
   const declaration: { operation: 'heal'; target: 'self' | 'opponent' } = { operation: 'heal', target: 'self' }
