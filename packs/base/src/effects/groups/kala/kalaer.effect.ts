@@ -4,6 +4,7 @@ import {
   conditions,
   contexts,
   defineEffects,
+  numberParam,
   EffectTrigger,
   ops,
   targets,
@@ -14,6 +15,9 @@ import { physicalDamage, physicalOrSpecialDamage } from '../../shared/damage/dam
 import { markOnHit } from '../../shared/marks/apply-mark'
 import { activeOpponentMarks, requireMark } from '../../shared/marks/mark-queries'
 import { skillHasTag } from '../../shared/skills/skill-queries'
+
+const attackBoostChance = numberParam({ default: 35, tags: ['skill_effect_probability'] })
+const speedBoostChance = numberParam({ default: 30, tags: ['skill_effect_probability'] })
 
 const nightmareOnOpponent = activeOpponentMarks('mark_emeng')
 const opponentHasNightmare = nightmareOnOpponent.condition(checks.exists())
@@ -60,13 +64,15 @@ export class KalaerEffects {
         apply: targets.opponentActive.apply(ops.changeStatStage('spa', -1)),
       },
       effect_skill_raise_self_atk_1_stage_35_percent_if_opponent_has_emeng: {
+        parameters: { chance: attackBoostChance },
         triggers: [EffectTrigger.BeforeHit],
-        when: conditions.all(againstNightmare, conditions.chance(35)),
+        when: conditions.all(againstNightmare, conditions.chance(attackBoostChance)),
         apply: targets.ownerPet.apply(ops.changeStatStage('atk', 1)),
       },
       effect_skill_raise_self_spe_1_stage_30_percent_if_opponent_has_emeng: {
+        parameters: { chance: speedBoostChance },
         triggers: [EffectTrigger.BeforeHit],
-        when: conditions.all(againstNightmare, conditions.chance(30)),
+        when: conditions.all(againstNightmare, conditions.chance(speedBoostChance)),
         apply: targets.ownerPet.apply(ops.changeStatStage('spe', 1)),
       },
       effect_skill_add_multihit_1_if_opponent_has_emeng: {

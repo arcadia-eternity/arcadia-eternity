@@ -281,6 +281,12 @@ export class DamagePhase extends ContextPhase<DamageContext> {
         hpLoss: result.hpLoss,
         ...(result.origin.trigger === 'skill' &&
           event.parent instanceof UseSkillContext && { actorId: event.parent.pet.id }),
+        ...(event.isMarkDamage &&
+          result.origin.holderId &&
+          result.origin.petId && {
+            actorId: battle.petMap.get(result.origin.petId)?.id,
+            ...(result.origin.skillSequenceId !== undefined && { skillSequenceId: result.origin.skillSequenceId }),
+          }),
         isCrit: event.crit,
         effectiveness: event.effectiveness,
         damageType: event.damageType,
@@ -341,7 +347,8 @@ export class DamagePhase extends ContextPhase<DamageContext> {
         : skillInstanceId
           ? battle.skillMap.get(skillInstanceId)
           : undefined
-    confirmDefeat(new DefeatContext(event, target, killer, skill))
+    const creditedSkill = event.isMarkDamage && skill?.baseId !== result.origin.skillId ? undefined : skill
+    confirmDefeat(new DefeatContext(event, target, killer, creditedSkill))
   }
 }
 

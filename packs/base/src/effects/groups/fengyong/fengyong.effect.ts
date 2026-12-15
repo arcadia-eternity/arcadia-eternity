@@ -79,6 +79,7 @@ export class FengyongEffects {
         apply: targets.ownerPet.apply(
           ops.dealDamage(
             values.combine(ownerPetValues.maxHp, poisonDamageBonus, (maxHp, bonus) => Math.floor(maxHp / 8) + bonus),
+            { credit: 'markApplier' },
           ),
         ),
       },

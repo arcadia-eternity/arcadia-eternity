@@ -45,6 +45,7 @@ import {
   RemoveMarkContext,
 } from '../../context'
 import { Pet } from '../../pet'
+import type { ParameterTarget } from '../../values/dependencies'
 import { EffectHandlingStrategy } from '../../transformation'
 import { Player } from '../../player'
 import { changeRage } from '../../phase/rage'
@@ -429,6 +430,12 @@ export const targets: typeof C.targets = {
     const source = scope(ctx).source
     return source instanceof MarkInstanceImpl ? [source] : []
   }),
+  markApplier: selector(ctx => {
+    const { source, battle } = scope(ctx)
+    const petId = source instanceof MarkInstanceImpl && source.appliedBy?.petId
+    const pet = petId && battle.petMap.get(petId)
+    return pet ? [pet] : []
+  }),
 }
 function nearestContext<T extends AllContext>(ctx: Frame, kind: abstract new (...args: never[]) => T): T | undefined {
   let event: AllContext | null = engine(ctx).parent
@@ -524,6 +531,7 @@ export const conditions: typeof C.conditions = {
     if (ctx.parent instanceof DamageContext) {
       const origin = ctx.parent.origin
       return (
+        !ctx.parent.isMarkDamage &&
         !!origin.skillId &&
         source.owner instanceof Pet &&
         source.owner.id === origin.petId &&
@@ -543,7 +551,7 @@ export const conditions: typeof C.conditions = {
   skillActorDiffersFromOwner(ctx) {
     if (ctx.parent instanceof DamageContext) {
       const origin = ctx.parent.origin
-      return !!origin.skillId && !!origin.petId && owner(ctx)?.id !== origin.petId
+      return !ctx.parent.isMarkDamage && !!origin.skillId && !!origin.petId && owner(ctx)?.id !== origin.petId
     }
     const skill = contexts.nearestSkillUse(ctx)
     return !!skill && engine(ctx).source.owner !== skill.pet
@@ -1011,11 +1019,11 @@ function parameterModifier(
   priority: Parameters<typeof C.ops.addParameterModifier>[4],
   install: (
     source: EffectContext<EffectTrigger>,
-    target: Pet | Player,
+    target: ParameterTarget,
     value: ParameterScalar,
     rank: number,
   ) => () => void,
-): C.Operator<Pet | Player> {
+): C.Operator<ParameterTarget> {
   return (ctx, selected) => {
     for (const target of selected) {
       assertWriteTarget(ctx, target)
@@ -1340,14 +1348,15 @@ const operatorFactories: OperatorFactories = {
       heal(new HealContext(source, source.source, pet, n))
     }),
   dealDamage: (amount, options = {}) => {
-    const { damageType = DamageType.Effect, element, policy = {} } = options
+    const { damageType = DamageType.Effect, element, policy = {}, credit } = options
+    if (credit !== undefined && credit !== 'markApplier') throw new Error('Invalid effect damage credit')
     if (!Object.values(DamageType).includes(damageType) || (element !== undefined && typeof element !== 'string'))
       throw new Error('Invalid effect damage category or element')
     for (const [key, value] of Object.entries(policy)) {
       if (!['skillModifiers', 'shields', 'skillReactions'].includes(key) || typeof value !== 'boolean')
         throw new Error('Invalid effect damage policy')
     }
-    const proposal = { damageType, element, policy: { ...policy } }
+    const proposal = { damageType, element, policy: { ...policy }, credit }
     return numeric(amount, (ctx, pet, n) => {
       const source = engine(ctx)
       dealDamage(DamageContext.fromEffect(source, pet, n, proposal))
@@ -1538,7 +1547,7 @@ const operatorFactories: OperatorFactories = {
   bindTaggedParameter: input => {
     const options = { ...input }
     if (!options.tag) throw new Error('Expected parameter tag')
-    const operator: C.Operator<Pet | Player> = (ctx, selected) => {
+    const operator: C.Operator<ParameterTarget> = (ctx, selected) => {
       const source = engine(ctx)
       for (const target of selected) assertWriteTarget(ctx, target)
       if (!(source.source instanceof MarkInstanceImpl)) throw new Error('Binding requires a source mark')

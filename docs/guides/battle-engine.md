@@ -57,6 +57,12 @@ const rally = targets.selfTeam.apply(ops.addAttributeModifier('accuracy', 'delta
 
 双方都能在 `BattleState.players[i].marks` 看到阵营印记，空列表可省略。印记施加、更新、过期和销毁消息中，`targetPlayerId` 指明所属玩家，兼容字段 `target` 为 `'battle'`。仅有 `target: 'battle'` 时表示战场印记。初始印记从开局状态读取。
 
+## 印记归因
+
+印记状态和 `MarkApply`、`MarkUpdate` 中的 `mark.appliedBy` 可包含施加阵营与精灵。仅在能关联已公开的 `SkillUse` 时，消息才携带 `skillId`、`skillInstanceId` 和 `skillSequenceId`。`history.query(BattleMessageType.MarkApply).from(petId)` 查询该精灵新施加的印记。刷新和计时更新不算新的施加。
+
+选择[按施加者结算](effect-authoring.md#印记施加者)的印记伤害保留印记实例作为 `source`，用 `actorId` 表示施加精灵。原技能消息还在历史中时，引擎和客户端都可通过 `history.findCause(defeat.sequenceId, BattleMessageType.SkillUse)` 从击败事件追溯原始施放。旧回放和缺少来源的印记可能无法追溯。
+
 ## 查询和订阅战斗事件
 
 引擎、客户端和已打开战斗的 Web store 都用 `on(type, listener)` 订阅当前视角的 `BattleMessage`。返回的函数用于取消订阅。只订阅实时消息不会开启历史记录。

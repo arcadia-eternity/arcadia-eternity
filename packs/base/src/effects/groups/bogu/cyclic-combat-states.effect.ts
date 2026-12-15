@@ -3,6 +3,7 @@ import {
   conditions,
   contexts,
   defineEffects,
+  numberParam,
   defineEffectState,
   EffectTrigger,
   ops,
@@ -21,6 +22,8 @@ import {
   sourceMarkOnNextRound,
 } from '../../shared/marks/mark-queries'
 import { afterSkillCheck, beforeSkillHit, onSkillHit } from '../../shared/skills/skill-events'
+
+const confusionChance = numberParam({ default: 10, tags: ['skill_effect_probability'] })
 
 const charged = 'mark_xingfen'
 const steady = 'mark_danding'
@@ -151,8 +154,9 @@ export class CyclicCombatStateEffects {
         when: conditions.all(conditions.selfUsesSkill, hasCharged),
       },
       effect_skill_confuse_opponent_10_percent_without_climax_confusion_emblem: {
+        parameters: { chance: confusionChance },
         ...onSkillHit(addConfusion),
-        when: conditions.all(conditions.selfUsesSkill, conditions.not(hasEmblem), conditions.chance(10)),
+        when: conditions.all(conditions.selfUsesSkill, conditions.not(hasEmblem), conditions.chance(confusionChance)),
       },
       effect_emblem_confuse_opponent_15_percent_on_cycle_reset_climax_hit: {
         ...onSkillHit(addConfusion),

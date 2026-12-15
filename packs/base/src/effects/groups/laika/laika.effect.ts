@@ -4,6 +4,7 @@ import {
   conditions,
   contexts,
   defineEffects,
+  numberParam,
   EffectTrigger,
   ops,
   targets,
@@ -18,6 +19,8 @@ import { markOnHit } from '../../shared/marks/apply-mark'
 import { requireMark } from '../../shared/marks/mark-queries'
 import { repeatedUse } from '../../shared/skills/consecutive-uses'
 import { beforeSkillHit, onSkillHit } from '../../shared/skills/skill-events'
+
+const stageChance = numberParam({ default: 50, tags: ['skill_effect_probability'] })
 
 const aboveOpponent = above(ownerPetValues.hp, opponentActiveValues.hp)
 const belowOpponent = below(ownerPetValues.hp, opponentActiveValues.hp)
@@ -93,16 +96,22 @@ export class LaikaEffects {
         when: conditions.all(conditions.selfBeDamaged, nonEffectStrikeDamage, physicalDamage),
         apply: changeDamagePercent(25),
       },
-      effect_skill_reduce_opponent_def_1_stage_50_percent_if_hp_above_opponent: beforeSkillHit(
-        targets.skillTarget.apply(ops.changeStatStage('def', -1)),
-        aboveOpponent,
-        conditions.chance(50),
-      ),
-      effect_skill_raise_spd_1_stage_50_percent_if_hp_below_opponent: beforeSkillHit(
-        targets.ownerPet.apply(ops.changeStatStage('spd', 1)),
-        belowOpponent,
-        conditions.chance(50),
-      ),
+      effect_skill_reduce_opponent_def_1_stage_50_percent_if_hp_above_opponent: {
+        parameters: { chance: stageChance },
+        ...beforeSkillHit(
+          targets.skillTarget.apply(ops.changeStatStage('def', -1)),
+          aboveOpponent,
+          conditions.chance(stageChance),
+        ),
+      },
+      effect_skill_raise_spd_1_stage_50_percent_if_hp_below_opponent: {
+        parameters: { chance: stageChance },
+        ...beforeSkillHit(
+          targets.ownerPet.apply(ops.changeStatStage('spd', 1)),
+          belowOpponent,
+          conditions.chance(stageChance),
+        ),
+      },
       effect_skill_heal_quarter_damage_dealt_if_target_has_disease: {
         triggers: [EffectTrigger.OnDamage],
         when: conditions.all(conditions.selfUsesSkill, nonEffectStrikeDamage, diseasedDamageTarget),

@@ -3,6 +3,7 @@ import {
   conditions,
   contexts,
   defineEffects,
+  numberParam,
   EffectTrigger,
   ops,
   targets,
@@ -15,6 +16,8 @@ import { ownerHasActiveMark, requireMark } from '../../shared/marks/mark-queries
 import { canBeBurned } from '../../shared/marks/status-targets'
 import { consecutiveUses } from '../../shared/skills/consecutive-uses'
 import { afterSkillCheck, beforeSkillHit, onSkillHit } from '../../shared/skills/skill-events'
+
+const stunChance = numberParam({ default: 30, tags: ['skill_effect_probability'] })
 
 const EMPOWERMENT = 'mark_yanhua'
 const hasEmpowerment = ownerHasActiveMark(EMPOWERMENT)
@@ -30,8 +33,10 @@ export class ElementalEmpowermentEffects {
     const burn = requireMark(marks, 'mark_shaoshang')
     const empowerOwner = targets.ownerPet.apply(ops.addMark(empowerment))
 
-    function burnWhileEmpowered(chance: number) {
+    function burnWhileEmpowered(percent: number) {
+      const chance = numberParam({ default: percent, tags: ['skill_effect_probability'] })
       return {
+        parameters: { chance },
         triggers: [EffectTrigger.OnHit] as const,
         when: conditions.all(conditions.selfUsesSkill, hasEmpowerment, conditions.chance(chance)),
         apply: targets.opponentActive.where(canBeBurned).apply(ops.addMark(burn)),
@@ -67,11 +72,10 @@ export class ElementalEmpowermentEffects {
         contexts.skillUse.condition((_, events) => events.some(event => event.element === 'Flying')),
       ),
       effect_skill_grant_fire_empowerment_on_hit: onSkillHit(empowerOwner),
-      effect_skill_stun_opponent_30_percent_if_fire_empowered: onSkillHit(
-        targets.opponentActive.apply(ops.addMark(stun)),
-        hasEmpowerment,
-        conditions.chance(30),
-      ),
+      effect_skill_stun_opponent_30_percent_if_fire_empowered: {
+        parameters: { chance: stunChance },
+        ...onSkillHit(targets.opponentActive.apply(ops.addMark(stun)), hasEmpowerment, conditions.chance(stunChance)),
+      },
       effect_skill_burn_opponent_70_percent_if_fire_empowered: burnWhileEmpowered(70),
       effect_skill_burn_opponent_35_percent_if_fire_empowered: burnWhileEmpowered(35),
       effect_skill_add_15_rage_if_opponent_not_at_full_hp: beforeSkillHit(

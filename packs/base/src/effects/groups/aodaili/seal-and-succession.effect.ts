@@ -4,6 +4,7 @@ import {
   conditions,
   contexts,
   defineEffects,
+  numberParam,
   EffectTrigger,
   ops,
   selectFrom,
@@ -19,6 +20,8 @@ import { nonEffectStrikeDamage, skillDamageBonus } from '../../shared/damage/dam
 import { markOnHit } from '../../shared/marks/apply-mark'
 import { requireMark, targetMarksById } from '../../shared/marks/mark-queries'
 import { afterSkillCheck, beforeSkillHit } from '../../shared/skills/skill-events'
+
+const doublePowerChance = numberParam({ default: 5, tags: ['skill_effect_probability'] })
 
 const combatStats = ['atk', 'def', 'spa', 'spd', 'spe'] as const
 
@@ -116,8 +119,9 @@ export class SealAndSuccessionEffects {
         }
       }),
       effect_skill_double_power_5_percent: {
+        parameters: { chance: doublePowerChance },
         triggers: [EffectTrigger.AfterUseSkillCheck],
-        when: conditions.all(conditions.selfUsesSkill, conditions.chance(5)),
+        when: conditions.all(conditions.selfUsesSkill, conditions.chance(doublePowerChance)),
         apply: contexts.skillUse.apply(ops.addPower(contexts.skillUse.select(event => event.power).first())),
       },
       effect_mark_cap_positive_stat_stage_at_3: {

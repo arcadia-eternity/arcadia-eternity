@@ -39,6 +39,7 @@ export type EventMap = { [K in NativeEffectTrigger]: EffectView<TriggerContextMa
 export type Trigger = keyof EventMap
 export type Presence = 'required' | 'optional'
 type Scalar = number | string | boolean
+type ParameterTarget = Pet | Player | SkillInstance
 type ReadResult<T, P extends Presence> = P extends 'optional' ? T | undefined : T
 
 declare const valueType: unique symbol
@@ -202,6 +203,7 @@ export declare const targets: {
   readonly opponentMarks: Selector<MarkInstance>
   readonly ownerMarks: Selector<MarkInstance>
   readonly sourceMark: Selector<MarkInstance>
+  readonly markApplier: Selector<Pet>
 }
 export declare const contexts: {
   readonly battle: Selector<Battle>
@@ -392,27 +394,27 @@ export declare const ops: {
   /** Assign a persistent instance flag; unlike setSureHit this does not create a use-context override. */
   readonly setSkillSureHit: (value: boolean | Value<boolean, Presence>) => Operator<SkillInstance>
   /** Sample once, then replace the scoped base parameter; this is not a source-owned modifier. */
-  readonly setParameter: (catalog: ParameterCatalog, reference: string, value: ScalarInput) => Operator<Pet | Player>
+  readonly setParameter: (catalog: ParameterCatalog, reference: string, value: ScalarInput) => Operator<ParameterTarget>
   /** Resolve a parameter alias at construction; sample amount and priority per target at execution. */
   readonly addParameterModifier: (
     catalog: ParameterCatalog,
     reference: string,
     ...modifier: ParameterModifierArguments
-  ) => Operator<Pet | Player>
+  ) => Operator<ParameterTarget>
   /** Sample amount and priority per target; match currently registered tagged parameters and bind cleanup to source marks. */
   readonly addTaggedParameterModifier: (
     tag: string,
     operation: 'delta' | 'override',
     amount: NumericInput,
     priority?: NumericInput,
-  ) => Operator<Pet | Player>
+  ) => Operator<ParameterTarget>
   /** Append a source-mark-owned value plan to each currently tagged parameter; later registrations do not join. */
   readonly bindTaggedParameter: (options: {
     key: string
     tag: string
     operation: 'delta' | 'override'
     value: BindingValue<number, Presence>
-  }) => Operator<Pet | Player>
+  }) => Operator<ParameterTarget>
   /** Read a prototype once, then install a temporary priority-zero transformation preserving effects. */
   readonly transformSkill: (base: Value<BaseSkill, Presence>) => Operator<SkillInstance>
   /** Change form for the rest of this battle, preserving existing mark contributions. */

@@ -5,6 +5,7 @@ import { normalizeMarkInstanceParams, type MarkInstanceParams } from './content/
 import {
   EffectTrigger,
   type MarkMessage,
+  type MarkApplier,
   StackStrategy,
   StatTypeWithoutHp,
   type MarkConfig,
@@ -82,6 +83,7 @@ export interface MarkInstance extends EffectContainer, OwnedEntity<MarkOwner | n
   isSuppressed: boolean
 
   deferredDamage?: DeferredDamage
+  appliedBy?: MarkApplier
   readonly actionClock?: ActionClockBinding
   firstEligibleRound?: number
   readonly instanceParams: MarkInstanceParams | undefined
@@ -113,6 +115,7 @@ export class MarkInstanceImpl implements MarkInstance {
   }
 
   public deferredDamage?: DeferredDamage
+  declare public appliedBy?: MarkApplier
   // Missing metadata is the legacy global-round clock, including in older snapshots.
   declare public actionClock?: ActionClockBinding
   declare public firstEligibleRound?: number
@@ -248,8 +251,15 @@ export class MarkInstanceImpl implements MarkInstance {
   }
 
   toMessage(): MarkMessage {
+    const appliedBy = this.appliedBy
     return {
       id: this.id,
+      ...(appliedBy && {
+        appliedBy:
+          appliedBy.skillSequenceId === undefined
+            ? { playerId: appliedBy.playerId, ...(appliedBy.petId && { petId: appliedBy.petId }) }
+            : appliedBy,
+      }),
       baseId: this.base.id,
       stack: this.stack,
       duration: this.duration,

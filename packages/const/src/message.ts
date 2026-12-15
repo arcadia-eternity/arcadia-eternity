@@ -57,8 +57,17 @@ export interface PetMessage {
   modifierState?: EntityModifierState // 修改器状态信息
 }
 
+export interface MarkApplier {
+  readonly playerId: playerId
+  readonly petId?: petId
+  readonly skillId?: baseSkillId
+  readonly skillInstanceId?: skillId
+  readonly skillSequenceId?: number
+}
+
 export interface MarkMessage {
   id: markId
+  appliedBy?: MarkApplier
   baseId: baseMarkId
   stack: number
   duration: number
@@ -298,6 +307,7 @@ export interface BattleMessageData {
   [BattleMessageType.Damage]: {
     hpLoss?: number
     actorId?: petId
+    skillSequenceId?: number
     maxHp: number
     currentHp: number
     source: petId | markId | skillId

@@ -33,6 +33,7 @@ import standard from '../../../../packs/environment-default/package.json'
 import input from '../fixtures/official-switch.input.json'
 import { loadBasePrototypeData } from './base-metadata'
 import { addStatStage } from '../../src/engine/phase/AddMarkPhase'
+import { MarkUpdatePhase } from '../../src/engine/phase/MarkUpdatePhase'
 
 const data: OfficialPrototypeData = loadBasePrototypeData()
 const revision = 'official-native/test-build-1'
@@ -554,6 +555,21 @@ async function officialFixture(recipe: (typeof formats)[number]['recipe'], skill
   }
   return { battle, actor, target, cast, giveMark, catalog }
 }
+
+it('credits 定时炸弹 to its caster without triggering the skill again on expiry', async () => {
+  const { battle, actor, target, cast } = await officialFixture(standard.arcadiaEnvironment, ['skill_dingshizhadan'])
+  const use = cast(0)
+  const hits: BattleMessage[] = []
+  battle.on(BattleMessageType.Damage, event => hits.push(event))
+  dealDamage(new DamageContext(use, use.skill, target, 1, DamageType.Physical))
+  const bomb = target.marks.find(mark => mark.baseId === 'mark_dingshizhadan')!
+  expect(bomb.appliedBy?.petId).toBe(actor.id)
+  bomb.duration = 1
+  battle.phaseManager.run(new MarkUpdatePhase(battle, new TurnContext(battle), bomb))
+  expect(hits).toHaveLength(2)
+  expect(hits[1].data).toMatchObject({ actorId: actor.id, source: bomb.id, hpLoss: 50 })
+  expect(target.marks.some(mark => mark.baseId === bomb.baseId)).toBe(false)
+})
 
 it.each(formats)(
   'uses one attack threshold for priority, sure hit and excess damage without 强攻 at $threshold',

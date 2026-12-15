@@ -7,9 +7,14 @@ import type { SkillInstance } from '../skill'
 
 /** Preserve pet recipes while allowing skill-owned attribute contributions. */
 export type AttributeBindingTarget = ({ pet: Pet } | { skill: SkillInstance }) & { attribute: string }
-export type BindingTarget = AttributeBindingTarget | { scope: Pet | Player; parameter: string }
+export type ParameterTarget = Pet | Player | SkillInstance
+export type BindingTarget = AttributeBindingTarget | { scope: ParameterTarget; parameter: string }
 export function bindingBattle(target: BindingTarget) {
-  if ('scope' in target) return target.scope instanceof Player ? target.scope.battle : target.scope.owner?.battle
+  if ('scope' in target) {
+    const entity = target.scope
+    if (entity instanceof Player) return entity.battle
+    return (entity instanceof Pet ? entity : entity.owner)?.owner?.battle
+  }
   return bindingOwner(target)?.owner?.battle
 }
 export function bindingEntity(target: AttributeBindingTarget): Pet | SkillInstance {

@@ -5,6 +5,8 @@ import {
   DamageContext,
   DamageType,
   EffectTrigger,
+  effectAuthoring,
+  parameterAddress,
   StackStrategy,
   TurnContext,
   UseSkillContext,
@@ -52,6 +54,7 @@ function scenario() {
     ]),
   )
   const definitions = SpecialDefenseChargeEffects.build({ marks })
+  for (const effect of Object.values(definitions)) effectAuthoring.effectParameters(effect).install(battle.configSystem)
   marks.get(DEFENSE_CHARGE)!.effects.push(engineEffect(definitions.effect_mark_raise_spd_by_25_per_stack))
   const skill = a.activePet.skills[0]
   skill.effects.splice(0)
@@ -71,6 +74,16 @@ function scenario() {
   const has = (id: string) => b.activePet.marks.some(mark => mark.baseId === id && mark.isActive)
   return { a, b, battle, skill, opponentSkill, activate, count, has }
 }
+
+it('reads the configured stack count from the skill that grants the charge', () => {
+  const { battle, skill, activate, count } = scenario()
+  const effect = 'effect_skill_gain_special_defense_charge'
+  const key = parameterAddress(effect, 'parameters', 'stack')
+  expect(battle.configSystem.getConfigKeysByTag('skill_effect_stack')).toContain(key)
+  battle.configSystem.set(key, 2, skill)
+  activate(effect)
+  expect(count()).toBe(2)
+})
 
 it('caps defense charges at two and requires both charges to apply the status', () => {
   const { a, activate, count, has } = scenario()

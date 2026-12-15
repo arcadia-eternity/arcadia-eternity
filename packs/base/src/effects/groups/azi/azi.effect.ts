@@ -1,9 +1,19 @@
-import { conditions, contexts, defineEffects, EffectTrigger, ops, targets } from '@arcadia-eternity/battle/authoring'
+import {
+  conditions,
+  contexts,
+  defineEffects,
+  numberParam,
+  EffectTrigger,
+  ops,
+  targets,
+} from '@arcadia-eternity/battle/authoring'
 import { effectGroup, type EffectLoadingContext } from '@arcadia-eternity/battle/effect-loading'
 import { changeDamagePercent } from '../../shared/damage/damage-actions'
 import { physicalOrSpecialDamage, skillDamageBonus, specialDamage } from '../../shared/damage/damage-conditions'
 import { requireMark } from '../../shared/marks/mark-queries'
 import { afterSkillCheck, beforeSkillHit, onSkillHit } from '../../shared/skills/skill-events'
+
+const paralyzeChance = numberParam({ default: 40, tags: ['skill_effect_probability'] })
 
 const PARALYSIS = 'mark_mabi'
 
@@ -70,10 +80,10 @@ export class AziEffects {
         ownerPet.apply(ops.changeStatStage('spd', 1)),
         opponentRageBelow50,
       ),
-      effect_skill_add_mark_opponent_mabi_40_percent: onSkillHit(
-        opponentActive.apply(ops.addMark(paralysis)),
-        conditions.chance(40),
-      ),
+      effect_skill_add_mark_opponent_mabi_40_percent: {
+        parameters: { chance: paralyzeChance },
+        ...onSkillHit(opponentActive.apply(ops.addMark(paralysis)), conditions.chance(paralyzeChance)),
+      },
       effect_skill_raise_def_1_stage_if_opponent_rage_above_50: beforeSkillHit(
         ownerPet.apply(ops.changeStatStage('def', 1)),
         opponentRageAbove50,

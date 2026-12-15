@@ -83,14 +83,17 @@ class AddMarkPhase extends ContextPhase<AddMarkContext> {
       return
     }
 
-    const createMark = () =>
-      context.baseMark.createInstance({
+    const createMark = () => {
+      const mark = context.baseMark.createInstance({
         id: battle.allocateEventId('mark') as markId,
         instanceParams,
         config: context.config,
         duration: context.duration ?? context.config?.duration,
         stack: context.stack ?? context.config?.maxStacks,
       })
+      mark.appliedBy = context.appliedBy
+      return mark
+    }
     const guardedMark = context.baseMark.effects.some(effect =>
       effect.triggers.includes(EffectTrigger.OnCheckMarkTarget),
     )

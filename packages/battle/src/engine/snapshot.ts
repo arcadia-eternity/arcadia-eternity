@@ -2,6 +2,7 @@ import { readDeferredDamage } from './phase/skill'
 import { validateEffectStateSnapshot } from './content/effect-state'
 import { markParameterContract, normalizeMarkInstanceParams, sameMarkInstanceParams } from './content/mark-parameters'
 import mitt from 'mitt'
+import { z } from 'zod'
 import { BattleStatus, BattlePhase, type EffectTrigger, type Events } from '@arcadia-eternity/const'
 import { Battle } from './battle'
 import { Player, AIPlayer } from './player'
@@ -45,7 +46,7 @@ import { getCleanupBinding, getModifierCleanup, describeCleanup } from './snapsh
 import { assertDeferredMarkClock, hasOpenMarkActions, startsNextRound, usesPetWindow } from './markClock'
 import { MarkDurationClockSchema } from './content/schema/mark'
 import { bindValue, RestoredBoundValue, validateBindingState, type BoundValue } from './values/binding'
-import { bindingEntity, bindingOwner, type BindingTarget } from './values/dependencies'
+import { bindingEntity, bindingOwner, type BindingTarget, type ParameterTarget } from './values/dependencies'
 import type { ValueDefinition, BindingState } from './values/plan'
 import { initializeOwnerRelations, initializePetRelations, initializePlayerRelations } from './values/relations'
 
@@ -222,7 +223,9 @@ function validateRecipe(recipe: ValueRecipe, catalog: SnapshotCatalog): void {
             !('pet' in recipe.target) &&
             !('skill' in recipe.target) &&
             !('attribute' in recipe.target) &&
-            (recipe.target.scope instanceof Pet || recipe.target.scope instanceof Player) &&
+            (recipe.target.scope instanceof Pet ||
+              recipe.target.scope instanceof Player ||
+              recipe.target.scope instanceof SkillInstance) &&
             'parameter' in recipe.target &&
             typeof recipe.target.parameter === 'string')
         )
@@ -321,13 +324,13 @@ const ledger = {
   MarkInstanceImpl: {
     ctor: MarkInstanceImpl,
     fields:
-      'base deferredDamage actionClock firstEligibleRound instanceParams suppression owner id effects temporaryEffects config tags attributeSystem attributeModifierCleanups',
+      'base appliedBy deferredDamage actionClock firstEligibleRound instanceParams suppression owner id effects temporaryEffects config tags attributeSystem attributeModifierCleanups',
     runtime: 'emitter',
   },
   StatLevelMarkInstanceImpl: {
     ctor: StatLevelMarkInstanceImpl,
     fields:
-      'base deferredDamage actionClock firstEligibleRound instanceParams suppression owner id effects temporaryEffects config tags attributeSystem attributeModifierCleanups modifierCleanupFn statLevelAttributeSystem stageMultiplier$',
+      'base appliedBy deferredDamage actionClock firstEligibleRound instanceParams suppression owner id effects temporaryEffects config tags attributeSystem attributeModifierCleanups modifierCleanupFn statLevelAttributeSystem stageMultiplier$',
     runtime: 'emitter',
   },
   BaseSkill: {
@@ -379,6 +382,35 @@ function set(object: object, fields: Record<string, unknown>) {
 }
 
 type AttributeSnapshot = ReturnType<AttributeSystem<AttributeData>['exportSnapshotState']>
+
+const markApplierSchema = z.strictObject({
+  playerId: z.string().min(1),
+  petId: z.string().min(1).optional(),
+  skillId: z.string().min(1).optional(),
+  skillInstanceId: z.string().min(1).optional(),
+  skillSequenceId: z.int().nonnegative().optional(),
+})
+
+function ownsParameterTarget(battle: Battle, target: ParameterTarget) {
+  if (target instanceof Player) return target === battle.playerA || target === battle.playerB
+  const pet = target instanceof Pet ? target : target.owner
+  if (!pet || !ownsMarkTarget(battle, pet) || !pet.owner?.team.includes(pet)) return false
+  return target instanceof Pet || pet.skills.includes(target) || battle.skillMap.get(target.id) === target
+}
+
+function validateMarkApplier(battle: Battle, mark: MarkInstance) {
+  if (mark.appliedBy === undefined) return
+  const { playerId, petId, skillId, skillInstanceId, skillSequenceId } = markApplierSchema.parse(mark.appliedBy)
+  const pet = petId && battle.petMap.get(petId)
+  if (
+    (playerId !== battle.playerA.id && playerId !== battle.playerB.id) ||
+    (petId && (!pet || pet.owner?.id !== playerId)) ||
+    Boolean(skillId) !== Boolean(skillInstanceId) ||
+    (skillInstanceId && (!pet || battle.skillMap.get(skillInstanceId)?.owner !== pet)) ||
+    (skillSequenceId !== undefined && (!skillInstanceId || skillSequenceId >= Reflect.get(battle, 'sequenceId')))
+  )
+    throw new Error('Invalid mark applier')
+}
 
 function validateSnapshotCounts(value: unknown, stateOf: (store: AttributeSystem<AttributeData>) => AttributeSnapshot) {
   if (value instanceof BaseSkill || value instanceof SkillInstance)
@@ -499,6 +531,7 @@ export function snapshotBattle(
         if (value instanceof BaseMark && markParameterContract(value))
           throw new Error('Parameterized mark requires registered snapshot content')
         if (value instanceof MarkInstanceImpl) {
+          validateMarkApplier(battle, value)
           if (value.deferredDamage !== undefined) readDeferredDamage(value.deferredDamage)
           const params = normalizeMarkInstanceParams(value.base, value.instanceParams)
           if (!sameMarkInstanceParams(params, value.instanceParams)) throw new Error('Invalid mark instance parameters')
@@ -813,18 +846,13 @@ export function restoreBattle(input: unknown, catalog: SnapshotCatalog): Battle 
         if (recipe?.type !== 'bound') return
         const target = recipe.target as BindingTarget
         const source = modifier.source
-        const players = [bindingBattle.playerA, bindingBattle.playerB]
         if (
           ownedValues.has(modifier.value) ||
           object !== bindingBattle.configSystem ||
           !('scope' in target) ||
           target.scope !== scope ||
           target.parameter !== key ||
-          !(target.scope instanceof Player
-            ? players.includes(target.scope)
-            : target.scope.owner &&
-              players.includes(target.scope.owner) &&
-              target.scope.owner.team.includes(target.scope)) ||
+          !ownsParameterTarget(bindingBattle, target.scope) ||
           !(source instanceof MarkInstanceImpl) ||
           !source.owner ||
           !source.owner.marks.includes(source) ||
@@ -860,6 +888,8 @@ export function restoreBattle(input: unknown, catalog: SnapshotCatalog): Battle 
     }
     for (const object of objects)
       if (object instanceof MarkInstanceImpl) {
+        validateMarkApplier(battle, object)
+        if (object.appliedBy) Object.freeze(object.appliedBy)
         if (object.deferredDamage !== undefined) object.deferredDamage = readDeferredDamage(object.deferredDamage)
         const clock = MarkDurationClockSchema.optional().parse(object.config.durationClock)
         let binding = object.actionClock
@@ -1136,6 +1166,7 @@ function validateSnapshot(input: unknown, catalog: SnapshotCatalog): BattleSnaps
           throw new Error('Invalid snapshot event sequence')
       }
       if (node.kind === 'MarkInstanceImpl' || node.kind === 'StatLevelMarkInstanceImpl') {
+        optional.add('appliedBy')
         optional.add('deferredDamage')
         optional.add('actionClock')
         optional.add('firstEligibleRound')

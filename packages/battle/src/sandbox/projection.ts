@@ -11,6 +11,8 @@ export const domainFields = [
   'baseId',
   'tags',
   'owner',
+  'appliedBy',
+  'incomingMark',
   'currentHp',
   'stat',
   'ivs',

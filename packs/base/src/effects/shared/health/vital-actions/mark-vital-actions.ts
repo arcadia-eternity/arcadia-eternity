@@ -38,19 +38,26 @@ export function buildMarkVitalActions() {
       triggers: [EffectTrigger.TurnEnd],
       priority: 0,
       when: conditions.ownerIsActive,
-      apply: actions.sequence(targets.ownerPet.apply(ops.dealDamage(sourceMarkStacks))),
+      apply: actions.sequence(targets.ownerPet.apply(ops.dealDamage(sourceMarkStacks, { credit: 'markApplier' }))),
     },
     effect_mark_damage_with_stack_mutilipy_10: {
       triggers: [EffectTrigger.TurnEnd],
       priority: 0,
       when: conditions.ownerIsActive,
-      apply: actions.sequence(targets.ownerPet.apply(ops.dealDamage(sourceMarkStacks.map(n => Math.floor(n * 10))))),
+      apply: actions.sequence(
+        targets.ownerPet.apply(
+          ops.dealDamage(
+            sourceMarkStacks.map(n => Math.floor(n * 10)),
+            { credit: 'markApplier' },
+          ),
+        ),
+      ),
     },
     effect_mark_dingshizhadan_on_duration_end_deal_damage_50: {
       triggers: [EffectTrigger.OnMarkDurationEnd],
       priority: 0,
       when: conditions.ownerIsActive,
-      apply: actions.sequence(targets.ownerPet.apply(ops.dealDamage(50))),
+      apply: actions.sequence(targets.ownerPet.apply(ops.dealDamage(50, { credit: 'markApplier' }))),
     },
     effect_mark_fantan_reflect_damage_1_3: {
       triggers: [EffectTrigger.OnDamage],
@@ -109,19 +116,21 @@ export function buildMarkVitalActions() {
       triggers: [EffectTrigger.OnMarkDurationEnd],
       priority: 0,
       when: () => true,
-      apply: actions.sequence(targets.ownerPet.apply(ops.dealDamage(300))),
+      apply: actions.sequence(targets.ownerPet.apply(ops.dealDamage(300, { credit: 'markApplier' }))),
     },
     effect_mark_shijianzhadan_on_duration_end_deal_damage_50: {
       triggers: [EffectTrigger.OnMarkDurationEnd],
       priority: 0,
       when: conditions.ownerIsActive,
-      apply: actions.sequence(targets.ownerPet.apply(ops.dealDamage(100))),
+      apply: actions.sequence(targets.ownerPet.apply(ops.dealDamage(100, { credit: 'markApplier' }))),
     },
     effect_mark_turn_damage: {
       triggers: [EffectTrigger.TurnEnd],
       priority: 0,
       when: conditions.ownerIsActive,
-      apply: actions.sequence(targets.ownerPet.apply(ops.dealDamage(ownerPetValues.maxHpDividedBy(8)))),
+      apply: actions.sequence(
+        targets.ownerPet.apply(ops.dealDamage(ownerPetValues.maxHpDividedBy(8), { credit: 'markApplier' })),
+      ),
     },
   })
 }

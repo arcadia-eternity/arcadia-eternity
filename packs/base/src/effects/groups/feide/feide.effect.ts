@@ -17,6 +17,8 @@ import { activeOpponentMarks, requireMark, sourceMarkOnNextRound } from '../../s
 import { chanceAcrossHits, onSkillHit } from '../../shared/skills/skill-events'
 import { afterOpponentSkill } from '../../shared/skills/skill-queries'
 
+const fearChance = numberParam({ default: 10, tags: ['skill_effect_probability'] })
+
 const TERROR = 'mark_kongju'
 const SILENCE = 'mark_chenmo'
 const DAMAGE_DOWN = 'mark_shoudaoshanghaijianshao'
@@ -67,7 +69,7 @@ export class FeideEffects {
     const applyZhanqian = ownerPet.apply(ops.addMark(zhanqian, { stack: 1 }))
     const applyYanghou = ownerPet.apply(ops.addMark(yanghou, { stack: 1 }))
 
-    const rollFear = conditions.chance(10)
+    const rollFear = conditions.chance(fearChance)
     const silenceChance = numberParam({ default: 10, tags: ['skill_effect_probability'] })
 
     const healFromDamage = ownerPet.apply(
@@ -97,7 +99,10 @@ export class FeideEffects {
       effect_skill_add_mark_self_youpan: onSkillHit(applyYoupan),
       effect_skill_add_mark_self_zhanqian: onSkillHit(applyZhanqian),
       effect_skill_add_mark_self_yanghou: onSkillHit(applyYanghou),
-      effect_skill_add_mark_opponent_kongju_10_percent: onSkillHit(opponentActive.apply(ops.addMark(terror)), rollFear),
+      effect_skill_add_mark_opponent_kongju_10_percent: {
+        parameters: { chance: fearChance },
+        ...onSkillHit(opponentActive.apply(ops.addMark(terror)), rollFear),
+      },
       effect_skill_add_mark_opponent_kongju: markOnHit(opponentActive, terror),
       effect_skill_heal_50_percent_damage_dealt: {
         triggers: [EffectTrigger.OnDamage],

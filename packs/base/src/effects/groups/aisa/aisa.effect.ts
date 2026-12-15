@@ -1,9 +1,19 @@
-import { conditions, contexts, defineEffects, EffectTrigger, ops, targets } from '@arcadia-eternity/battle/authoring'
+import {
+  conditions,
+  contexts,
+  defineEffects,
+  numberParam,
+  EffectTrigger,
+  ops,
+  targets,
+} from '@arcadia-eternity/battle/authoring'
 import { effectGroup, type EffectLoadingContext } from '@arcadia-eternity/battle/effect-loading'
 import { changeDamagePercent } from '../../shared/damage/damage-actions'
 import { criticalDamage, isPhysicalOrSpecial } from '../../shared/damage/damage-conditions'
 import { activeOwnerMarks, requireMark } from '../../shared/marks/mark-queries'
 import { afterSkillCheck } from '../../shared/skills/skill-events'
+
+const blindChance = numberParam({ default: 50, tags: ['skill_effect_probability'] })
 
 const CAIXIAZHIXIN = 'mark_caixiazhixin'
 const XUANGUANGQIDIAN = 'mark_xuanguangqidian'
@@ -36,7 +46,7 @@ const critRage = (amount: number) => ({
 const critBlind = (shimingMark: Parameters<typeof ops.addMark>[0]) => ({
   triggers: [EffectTrigger.OnDamage] as const,
   priority: 0,
-  when: conditions.all(conditions.selfUsesSkill, critDamage, conditions.chance(50)),
+  when: conditions.all(conditions.selfUsesSkill, critDamage, conditions.chance(blindChance)),
   apply: targets.opponentActive.apply(ops.addMark(shimingMark)),
 })
 
@@ -65,7 +75,10 @@ export class AisaEffects {
       ),
       effect_skill_heal_16_percent_max_hp_on_crit_damage: critHeal(0.16),
       effect_skill_add_rage_15_on_crit_damage: critRage(15),
-      effect_skill_add_mark_opponent_shiming_50_percent_on_crit_damage: critBlind(shimingMark),
+      effect_skill_add_mark_opponent_shiming_50_percent_on_crit_damage: {
+        parameters: { chance: blindChance },
+        ...critBlind(shimingMark),
+      },
       effect_skill_add_mark_self_xuanguangqidian_1_after_check: afterSkillCheck(
         targets.ownerPet.apply(ops.addMark(xuanguangqidianMark, { stack: 1 })),
       ),

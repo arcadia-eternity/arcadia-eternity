@@ -2,6 +2,7 @@ import {
   conditions,
   contexts,
   defineEffects,
+  numberParam,
   EffectTrigger,
   ops,
   targets,
@@ -14,6 +15,8 @@ import { reflectedHalfHpLoss } from '../../shared/damage/damage-result'
 import { markOnHit } from '../../shared/marks/apply-mark'
 import { requireMark } from '../../shared/marks/mark-queries'
 import { beforeSkillHit, onSkillHit } from '../../shared/skills/skill-events'
+
+const charmChance = numberParam({ default: 5, tags: ['skill_effect_probability'] })
 
 function hpGapAtMost(limit: number) {
   return (ctx: EffectFrame) => {
@@ -87,10 +90,10 @@ export class HpGapStrikeEffects {
         apply: targets.damageOriginPet.apply(ops.dealDamage(reflectedHalfHpLoss(Infinity))),
       },
       effect_skill_add_mark_regenerate_eighth_max_hp: markOnHit(targets.ownerPet, regeneration),
-      effect_skill_add_mark_meihuo_5_percent: onSkillHit(
-        targets.skillTarget.apply(ops.addMark(immobilization)),
-        conditions.chance(5),
-      ),
+      effect_skill_add_mark_meihuo_5_percent: {
+        parameters: { chance: charmChance },
+        ...onSkillHit(targets.skillTarget.apply(ops.addMark(immobilization)), conditions.chance(charmChance)),
+      },
     })
   }
 }

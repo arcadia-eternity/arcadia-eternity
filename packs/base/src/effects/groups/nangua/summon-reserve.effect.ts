@@ -3,6 +3,7 @@ import {
   conditions,
   contexts,
   defineEffects,
+  numberParam,
   defineEffectState,
   EffectTrigger,
   ops,
@@ -17,6 +18,8 @@ import { markOnHit } from '../../shared/marks/apply-mark'
 import { activeOwnerMarks, ownerHasActiveMark, requireMark } from '../../shared/marks/mark-queries'
 import { afterSkillCheck, beforeSkillHit } from '../../shared/skills/skill-events'
 import { nonStatusSkillUse } from '../../shared/skills/skill-queries'
+
+const fearChance = numberParam({ default: 80, tags: ['skill_effect_probability'] })
 
 type NumericInput = Parameters<typeof ops.addRage>[0]
 
@@ -70,7 +73,7 @@ export class SummonReserveEffects {
     const raiseDefense = targets.ownerPet.apply(ops.changeStatStage('def', 1))
     const raiseSpecialDefense = targets.ownerPet.apply(ops.changeStatStage('spd', 1))
     const applyFear = targets.skillTarget.apply(ops.addMark(fearMark))
-    const rollFear = conditions.chance(80)
+    const rollFear = conditions.chance(fearChance)
 
     function summon(amount: NumericInput) {
       const addReserve = targets.ownerPet.apply(ops.addMark(reserveMark, { stack: amount }))
@@ -147,9 +150,12 @@ export class SummonReserveEffects {
         3,
         targets.ownerPet.apply(ops.addMark(lightWardMark, { duration: 3 })),
       ),
-      effect_skill_gain_summon_reserve_1_to_3_and_fear_80_percent_at_3: summonOnHit(values.randomInt(1, 3), 3, ctx => {
-        if (rollFear(ctx)) applyFear(ctx)
-      }),
+      effect_skill_gain_summon_reserve_1_to_3_and_fear_80_percent_at_3: {
+        parameters: { chance: fearChance },
+        ...summonOnHit(values.randomInt(1, 3), 3, ctx => {
+          if (rollFear(ctx)) applyFear(ctx)
+        }),
+      },
       effect_skill_gain_summon_reserve_1_to_6_and_heal_17_percent_clear_status_at_4: summonOnHit(
         values.randomInt(1, 6),
         4,
