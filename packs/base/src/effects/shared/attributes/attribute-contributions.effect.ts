@@ -75,13 +75,13 @@ export class AttributeContributionsGeneratedEffects {
       effect_mark_decrease_atk: {
         triggers: [EffectTrigger.OnMarkCreated],
         priority: 0,
-        when: () => true,
+        rebindOnOwnerTransfer: true,
         apply: actions.sequence(targets.ownerPet.apply(ops.addAttributeModifier('atk', 'percent', -25))),
       },
       effect_mark_decrease_spa: {
         triggers: [EffectTrigger.OnMarkCreated],
         priority: 0,
-        when: () => true,
+        rebindOnOwnerTransfer: true,
         apply: actions.sequence(targets.ownerPet.apply(ops.addAttributeModifier('spa', 'percent', -25))),
       },
       effect_mark_increase_crit_rate_10_percent: {
@@ -165,13 +165,13 @@ export class AttributeContributionsGeneratedEffects {
       effect_mark_reduce_accuracy_10: {
         triggers: [EffectTrigger.OnMarkCreated],
         priority: 0,
-        when: () => true,
+        rebindOnOwnerTransfer: true,
         apply: actions.sequence(targets.ownerPet.apply(ops.addAttributeModifier('accuracy', 'percent', -10))),
       },
       effect_mark_reduce_accuracy_50: {
         triggers: [EffectTrigger.OnMarkCreated],
         priority: 0,
-        when: () => true,
+        rebindOnOwnerTransfer: true,
         apply: actions.sequence(targets.ownerPet.apply(ops.addAttributeModifier('accuracy', 'delta', -50))),
       },
       effect_mark_reduce_speed_50: {
