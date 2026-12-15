@@ -4,6 +4,7 @@ import { ExecutionBudgetExceeded } from '../execution/budget'
 import { derived, ReactiveValue, describeValue, checkValueRead, getValueRecipe } from '../reactiveValue'
 import { AttributeModifierInvariantError, Modifier, DurationType } from '../attributeSystem'
 import type { MarkInstance } from '../mark'
+import { markOwnerBattle } from '../markOwner'
 import { Pet } from '../pet'
 import type { SkillInstance } from '../skill'
 import type { StatTypeOnBattle } from '@arcadia-eternity/const'
@@ -252,7 +253,7 @@ export function installValueModifier<A>(options: InstallValueModifier<A>): Value
   if (!options.source.isActive || !options.source.owner) throw new Error('Inactive binding source')
   if (options.definition.source && options.definition.source(options.args) !== options.source)
     throw new Error('Invalid bound contribution source')
-  const sourceBattle = options.source.owner instanceof Pet ? options.source.owner.owner?.battle : options.source.owner
+  const sourceBattle = markOwnerBattle(options.source.owner)
   const target: BindingTarget =
     options.target instanceof Pet
       ? { pet: options.target, attribute: options.attribute }

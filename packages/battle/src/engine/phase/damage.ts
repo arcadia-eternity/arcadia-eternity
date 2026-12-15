@@ -16,6 +16,7 @@ import { ContextPhase } from './base'
 import type { MarkInstance } from '../mark'
 import { debitMarkStacks } from './consumeStack'
 import { Pet } from '../pet'
+import { markTarget, ownsMarkTarget } from '../markOwner'
 import { evaluateEventMagnitude, finiteMagnitude, settleMagnitude, type NumericModifierTerm } from '../modifierMath'
 import { changeRage } from './rage'
 import type { Battle, BattleRng } from '../battle'
@@ -296,7 +297,7 @@ export class DamagePhase extends ContextPhase<DamageContext> {
     if (this.failure) return
     for (const mark of this.debits.keys()) {
       battle.emitMessage(BattleMessageType.MarkUpdate, {
-        target: mark.owner instanceof Pet ? mark.owner.id : 'battle',
+        ...markTarget(mark.owner),
         mark: mark.toMessage(),
       })
     }
@@ -401,11 +402,7 @@ export function calculateDamageMagnitude(
 
 function belongsToBattle(event: DamageContext, mark: MarkInstance): boolean {
   const owner = mark.owner
-  return (
-    !!owner &&
-    owner.marks.includes(mark) &&
-    (owner === event.battle || (owner instanceof Pet && event.battle.petMap.get(owner.id) === owner))
-  )
+  return !!owner && owner.marks.includes(mark) && ownsMarkTarget(event.battle, owner)
 }
 
 function canSpendStacks(event: DamageContext, mark: MarkInstance): boolean {

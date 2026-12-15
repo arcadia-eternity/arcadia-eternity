@@ -155,6 +155,8 @@ function updateTurnMark(context: TurnContext, battle: Battle): void {
   // Collect all marks that need updating
   const allMarks = [
     ...battle.marks, // Battle-level marks (weather, etc.)
+    ...battle.playerA.marks,
+    ...battle.playerB.marks,
     ...battle.playerA.activePet.marks,
     ...battle.playerB.activePet.marks,
   ]
@@ -165,11 +167,6 @@ function updateTurnMark(context: TurnContext, battle: Battle): void {
       battle.phaseManager.run(new MarkUpdatePhase(battle, context, mark))
     }
   })
-
-  // Filter out inactive marks after all updates
-  battle.marks = battle.marks.filter(mark => mark.isActive)
-  battle.playerA.activePet.marks = battle.playerA.activePet.marks.filter(mark => mark.isActive)
-  battle.playerB.activePet.marks = battle.playerB.activePet.marks.filter(mark => mark.isActive)
 }
 
 function compareActions(a: ScheduledWindow, b: ScheduledWindow): number {

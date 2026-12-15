@@ -1,6 +1,7 @@
 import { EffectTrigger, BattleMessageType, BattleStatus } from '@arcadia-eternity/const'
 import { SynchronousPhase } from './base'
 import type { Battle } from '../battle'
+import { initializeOpeningMarks, installOpening } from '../opening'
 import type { BattleState } from '@arcadia-eternity/const'
 
 /**
@@ -25,6 +26,7 @@ export class BattleStartPhase extends SynchronousPhase<Battle> {
       throw new Error('战斗已经开始过了！')
     }
 
+    const created = installOpening(battle)
     // Set battle status to active
     battle.status = BattleStatus.OnBattle
 
@@ -38,6 +40,7 @@ export class BattleStartPhase extends SynchronousPhase<Battle> {
 
     // Emit battle start message
     battle.emitMessage(BattleMessageType.BattleStart, {})
+    initializeOpeningMarks(battle, created)
     battle.applyEffects(battle, EffectTrigger.OnBattleStart)
   }
 }

@@ -3,7 +3,7 @@ import { EffectTrigger, BattleMessageType } from '@arcadia-eternity/const'
 import { RemoveMarkContext, ConsumeStackContext, type EffectContext, type DamageContext } from '../context'
 import { StatLevelMarkInstanceImpl, type MarkInstance } from '../mark'
 import { computedStageLevel, requireBattleInteger, type ComputedStageLevel } from '../numericDomain'
-import { Pet } from '../pet'
+import { markTarget } from '../markOwner'
 import { ContextPhase } from './base'
 
 /** Commit a validated debit. A stat stage stores its magnitude in its signed level. */
@@ -45,7 +45,7 @@ class ConsumeStackPhase extends ContextPhase<ConsumeStackContext> {
     debitMarkStacks(mark, context.actualAmount)
     Object.freeze(context)
     battle.emitMessage(BattleMessageType.MarkUpdate, {
-      target: mark.owner instanceof Pet ? mark.owner.id : 'battle',
+      ...markTarget(mark.owner),
       mark: mark.toMessage(),
     })
     battle.applyEffects(context, EffectTrigger.OnConsumeStack)

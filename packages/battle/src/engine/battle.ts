@@ -21,6 +21,7 @@ import {
 } from '@arcadia-eternity/const'
 import type { KnockoutAction } from './phase/switchSkill'
 import { enableHistory, historyOf, parentSequence, type HistoryOptions } from './history'
+import { prepareOpening, type BattleOpening } from './opening'
 import { ExecutionBudget } from './execution/budget'
 import { GameRng, type BattleRandomSample } from './rng'
 import type { RolledHitCount } from './multihit'
@@ -173,11 +174,13 @@ export class Battle extends Context {
       allowFaintSwitch?: boolean
       rngSeed?: number | string
       history?: HistoryOptions
+      opening?: BattleOpening
       rng?: BattleRng
       showHidden?: boolean
       timerConfig?: Partial<TimerConfig>
     },
     configSystem?: ConfigSystem,
+    resolveMark?: (id: string) => unknown,
   ) {
     super(null)
     if (options?.history !== undefined) enableHistory(this, options.history)
@@ -209,6 +212,14 @@ export class Battle extends Context {
 
     // 初始化玩家计时器
     this.timerManager.initializePlayerTimers([this.playerA.id, this.playerB.id])
+    if (options?.opening !== undefined) {
+      try {
+        prepareOpening(this, options.opening, resolveMark)
+      } catch (error) {
+        void this.cleanup()
+        throw error
+      }
+    }
   }
 
   public on<Type extends BattleMessageType>(type: Type, listener: (message: BattleMessage<Type>) => void) {
@@ -364,6 +375,13 @@ export class Battle extends Context {
     }
   }
 
+  public getAllMarks() {
+    const marks = [...this.marks, ...this.playerA.marks, ...this.playerB.marks]
+    for (const pet of this.playerA.team) marks.push(...pet.marks)
+    for (const pet of this.playerB.team) marks.push(...pet.marks)
+    return marks
+  }
+
   public applyEffects<T extends EffectTrigger>(
     context: TriggerContextMap[T],
     trigger: T,
@@ -372,13 +390,9 @@ export class Battle extends Context {
     return this.executionBudget.dispatch(this.currentTurn, () => {
       let effectContainers = [...target]
       if (target.length == 0) {
-        effectContainers = [
-          ...this.marks,
-          ...this.playerA.team.map(p => p.marks).flat(),
-          ...this.playerB.team.map(p => p.marks).flat(),
-          ...this.playerA.team.map(p => p.skills).flat(),
-          ...this.playerB.team.map(p => p.skills).flat(),
-        ]
+        effectContainers = this.getAllMarks()
+        for (const pet of this.playerA.team) effectContainers.push(...pet.skills)
+        for (const pet of this.playerB.team) effectContainers.push(...pet.skills)
         if (this.unequippedSkills.size) effectContainers.push(...this.unequippedSkillEffects(context, trigger))
       }
 

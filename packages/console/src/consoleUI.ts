@@ -384,14 +384,14 @@ export class ConsoleUI {
 
       case BattleMessageType.MarkApply: {
         const d = message.data
-        const targetName = this.getPetNameById(d.target)
+        const targetName = this.getMarkTargetName(d)
         console.log(`🔖 ${targetName} 被施加【${message.data.baseMarkId}】印记`)
         break
       }
 
       case BattleMessageType.MarkDestroy: {
         const d = message.data
-        const targetName = this.getPetNameById(d.target)
+        const targetName = this.getMarkTargetName(d)
         console.log(`🔖 ${targetName} 的【${message.data.mark}】印记消失`)
         break
       }
@@ -480,14 +480,14 @@ export class ConsoleUI {
 
       case BattleMessageType.MarkExpire: {
         const d = message.data
-        const targetName = this.getPetNameById(d.target)
+        const targetName = this.getMarkTargetName(d)
         console.log(`⌛ ${targetName} 的【${d.mark}】印记已过期`)
         break
       }
 
       case BattleMessageType.MarkUpdate: {
         const d = message.data
-        const targetName = this.getPetNameById(d.target)
+        const targetName = this.getMarkTargetName(d)
         console.log(
           `🔄 ${targetName} 的【${d.mark.id}】印记更新：层数 ${d.mark.stack}，${markDurationText(d.mark) ?? '持续生效'}`,
         )
@@ -538,6 +538,11 @@ export class ConsoleUI {
       .flat()
       .filter(p => p != undefined)
       .find(p => p.id === petId)
+  }
+
+  private getMarkTargetName({ target, targetPlayerId }: { target: string; targetPlayerId?: string }): string {
+    if (targetPlayerId) return `${this.getPlayerNameById(targetPlayerId)}的队伍`
+    return target === 'battle' ? '战场' : this.getPetNameById(target)
   }
 
   private getPetNameById(petId: string): string {

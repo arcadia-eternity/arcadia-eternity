@@ -574,10 +574,18 @@ export const useBattleStore = defineStore('battle', {
     },
 
     getMarkInfo(markId: string) {
-      return this.battleState?.players
-        ?.flatMap(p => p.team)
-        .flatMap(p => p?.marks)
-        .find(m => m?.id === markId)
+      const state = this.battleState
+      if (!state) return
+      const field = state.marks?.find(mark => mark.id === markId)
+      if (field) return field
+      for (const player of state.players) {
+        const side = player.marks?.find(mark => mark.id === markId)
+        if (side) return side
+        for (const pet of player.team ?? []) {
+          const found = pet.marks.find(mark => mark.id === markId)
+          if (found) return found
+        }
+      }
     },
 
     async fetchAvailableSelection(isCurrent: () => boolean = () => true) {

@@ -13,6 +13,7 @@ import type { IBattleSystem, BattleRuntimeSnapshot } from '@arcadia-eternity/int
 import { assignSkin, petSkin } from '../engine/pet-appearance'
 import type { Battle } from '../engine/battle'
 import { historyOf } from '../engine/history'
+import { pendingOpening } from '../engine/opening'
 import type { BattleSnapshot } from '../engine/snapshot'
 import { ReconnectGrace, readReconnectWindows, type ReconnectWindow } from './reconnect-grace'
 import { NativeTeamSelection, type NativeTeamSelectionOptions } from './team-selection'
@@ -292,7 +293,21 @@ export class LocalBattleSystem implements IBattleSystem {
     const root = saved.battle.root as { ref: number }
     const rng = saved.battle.nodes[root.ref].fields.rngState as { ref: number }
     const battle = this.battle
+    const opening = pendingOpening(battle)
     return {
+      ...(opening && {
+        opening: structuredClone({
+          marks: opening.marks,
+          players: [battle.playerA, battle.playerB].map(player => {
+            const setup = opening.players?.[player.id]
+            return {
+              ...setup,
+              activePet: player.team.findIndex(pet => pet.id === setup?.activePet),
+              team: player.team.map(pet => opening.pets?.[pet.id]),
+            }
+          }),
+        }),
+      }),
       boundary: saved.battle.boundary,
       status: battle.status,
       phase: battle.currentPhase,

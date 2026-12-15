@@ -21,6 +21,7 @@ import {
   type PlayerSelection,
 } from '@arcadia-eternity/const'
 import type { Battle } from './battle'
+import type { MarkOwner } from './markOwner'
 import { BaseMark, BaseStatLevelMark, type MarkInstance } from './mark'
 import { Pet } from './pet'
 import { Player } from './player'
@@ -801,7 +802,7 @@ export class MarkTargetContext extends Context {
 
   constructor(
     parent: AddMarkContext | SwitchPetContext | EffectContext<EffectTrigger>,
-    readonly target: Pet | Battle,
+    readonly target: MarkOwner,
   ) {
     super(parent)
     this.battle = parent.battle
@@ -836,7 +837,7 @@ export class AddMarkContext extends PendingMarkContext {
   }
   constructor(
     public readonly parent: EffectContext<EffectTrigger>,
-    public target: Battle | Pet,
+    public target: MarkOwner,
     public baseMark: BaseMark,
     stack?: number,
     duration?: number,

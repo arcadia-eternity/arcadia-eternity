@@ -29,6 +29,7 @@ const MarkConfigSchema = z
   .catchall(z.any())
 
 export const MarkSchema = z.object({
+  scope: z.enum(['pet', 'player', 'battle']).optional(),
   id: z.string().min(1),
   config: MarkConfigSchema.optional(),
   tags: z.array(z.string()).optional(),

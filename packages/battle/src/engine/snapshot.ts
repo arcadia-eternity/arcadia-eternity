@@ -5,6 +5,8 @@ import mitt from 'mitt'
 import { BattleStatus, BattlePhase, type EffectTrigger, type Events } from '@arcadia-eternity/const'
 import { Battle } from './battle'
 import { Player, AIPlayer } from './player'
+import { assertMarkScope, ownsMarkTarget } from './markOwner'
+import { pendingOpening, prepareOpening } from './opening'
 import { Pet } from './pet'
 import { BaseSkill, SkillInstance } from './skill'
 import { historyOf, restoreHistory } from './history'
@@ -295,13 +297,13 @@ const ledger = {
   },
   Player: {
     ctor: Player,
-    fields: 'lastStateMessage selection disabledSelections activePet attributeSystem name id team',
+    fields: 'lastStateMessage selection disabledSelections activePet attributeSystem name id team marks',
     runtime: 'emitter battle owner messageCallbacks',
   },
   AIPlayer: {
     ctor: AIPlayer,
     fields:
-      'lastStateMessage selection disabledSelections activePet attributeSystem name id team decisionPending phaseChangeRegistered',
+      'lastStateMessage selection disabledSelections activePet attributeSystem name id team marks decisionPending phaseChangeRegistered',
     runtime: 'emitter battle owner messageCallbacks',
   },
   Pet: {
@@ -334,10 +336,10 @@ const ledger = {
       'effects id category element power accuracy rage priority target multihit sureHit sureCrit ignoreShield ignoreOpponentStageStrategy tags',
     runtime: '',
   },
-  BaseMark: { ctor: BaseMark, fields: 'id effects config tags', runtime: '' },
+  BaseMark: { ctor: BaseMark, fields: 'id effects config tags scope', runtime: '' },
   BaseStatLevelMark: {
     ctor: BaseStatLevelMark,
-    fields: 'id effects config tags statType initialLevel',
+    fields: 'id effects config tags scope statType initialLevel',
     runtime: 'initialStageLevel',
   },
   Modifier: {
@@ -425,10 +427,7 @@ function assertBoundary(battle: Battle, boundary: BattleSnapshot['boundary']) {
     battle.phaseManager.getPhasesByState(PhaseState.Failed).length
   )
     throw new Error('Snapshot cannot discard pending or failed phases')
-  for (const container of [
-    ...battle.marks,
-    ...[...battle.petMap.values()].flatMap(pet => [...pet.skills, ...pet.marks]),
-  ]) {
+  for (const container of [...battle.getAllMarks(), ...[...battle.petMap.values()].flatMap(pet => pet.skills)]) {
     const temporaryEffects = Reflect.get(container, 'temporaryEffects')
     if (!Array.isArray(temporaryEffects) || temporaryEffects.length)
       throw new Error('Snapshot does not support active temporary effects')
@@ -512,6 +511,8 @@ export function snapshotBattle(
           fields.executionBudgetState = value.executionBudget.exportState()
           const history = historyOf(value)
           if (history) fields.historyState = history.serialize()
+          const opening = pendingOpening(value)
+          if (opening) fields.opening = JSON.stringify(opening)
           fields.rngState = rng.getState()
           fields.timerConfig = value.getTimerConfig()
           if (value.timerManager.isEnabled()) fields.timerRuntime = value.timerManager.exportRuntimeState()
@@ -714,6 +715,7 @@ export function restoreBattle(input: unknown, catalog: SnapshotCatalog): Battle 
     const data = battle as Battle & {
       executionBudgetState: ReturnType<ExecutionBudget['exportState']>
       historyState?: unknown
+      opening?: unknown
       rngState: ReturnType<GameRng['getState']>
       timerConfig: ReturnType<Battle['getTimerConfig']>
       timerRuntime?: unknown
@@ -751,6 +753,11 @@ export function restoreBattle(input: unknown, catalog: SnapshotCatalog): Battle 
       messageCallbacks: [],
     })
     if (data.timerConfig.enabled) battle.timerManager.restoreRuntimeState(data.timerRuntime)
+    for (const player of [battle.playerA, battle.playerB]) {
+      if (player.marks === undefined) player.marks = []
+      if (!Array.isArray(player.marks) || new Set(player.marks).size !== player.marks.length)
+        throw new Error('Invalid player marks')
+    }
     if (initial) {
       if (!battle.isInitialSnapshotBoundary()) throw new Error('Invalid initial snapshot boundary')
       battle.timerManager.assertInitialSnapshotSafe()
@@ -791,7 +798,7 @@ export function restoreBattle(input: unknown, catalog: SnapshotCatalog): Battle 
             !(source instanceof MarkInstanceImpl) ||
             !owner ||
             !owner.marks.includes(source) ||
-            (owner !== battle && (!(owner instanceof Pet) || !owner.owner || !players.includes(owner.owner)))
+            !ownsMarkTarget(battle, owner)
           )
             throw new Error('Invalid bound contribution ownership')
           catalog.assertValueBindingSource(recipe.key as string, recipe.args, source)
@@ -821,8 +828,7 @@ export function restoreBattle(input: unknown, catalog: SnapshotCatalog): Battle 
           !(source instanceof MarkInstanceImpl) ||
           !source.owner ||
           !source.owner.marks.includes(source) ||
-          (source.owner !== battle &&
-            (!(source.owner instanceof Pet) || !source.owner.owner || !players.includes(source.owner.owner)))
+          !ownsMarkTarget(bindingBattle, source.owner)
         )
           throw new Error('Invalid bound parameter ownership')
         catalog.assertValueBindingSource(recipe.key as string, recipe.args, source)
@@ -841,6 +847,17 @@ export function restoreBattle(input: unknown, catalog: SnapshotCatalog): Battle 
       }
     }
     for (const { object, state } of attributes) object.restoreSnapshotModifiers(state)
+    for (const holder of [battle, battle.playerA, battle.playerB, ...battle.petMap.values()]) {
+      for (const mark of holder.marks) {
+        if (
+          !(mark instanceof MarkInstanceImpl) ||
+          mark.owner !== holder ||
+          (holder instanceof Player && !mark.isActive)
+        )
+          throw new Error('Invalid mark owner')
+        assertMarkScope(mark.base, holder, mark.config.isShield)
+      }
+    }
     for (const object of objects)
       if (object instanceof MarkInstanceImpl) {
         if (object.deferredDamage !== undefined) object.deferredDamage = readDeferredDamage(object.deferredDamage)
@@ -908,6 +925,11 @@ export function restoreBattle(input: unknown, catalog: SnapshotCatalog): Battle 
       else if (object instanceof MarkInstanceImpl || object instanceof SkillInstance) initializeOwnerRelations(object)
     }
     battle.transformationSystem.restoreSnapshotState(data.transformations)
+    if (data.opening !== undefined) {
+      if (!prestart || typeof data.opening !== 'string') throw new Error('Invalid pending opening')
+      prepareOpening(battle, JSON.parse(data.opening), id => catalog.resolveContent(`mark:${id}`))
+      Reflect.deleteProperty(battle, 'opening')
+    }
     for (const object of objects) if (object instanceof RestoredBoundValue) object.initialize()
     for (const object of objects)
       if (typeof object === 'function') {
@@ -1091,11 +1113,21 @@ function validateSnapshot(input: unknown, catalog: SnapshotCatalog): BattleSnaps
       const allowed = new Set([
         ...spec.fields.split(' '),
         ...(node.kind === 'Battle'
-          ? ['rngState', 'timerConfig', 'timerRuntime', 'transformations', 'executionBudgetState', 'historyState']
+          ? [
+              'rngState',
+              'timerConfig',
+              'timerRuntime',
+              'transformations',
+              'executionBudgetState',
+              'historyState',
+              'opening',
+            ]
           : []),
       ])
       if (Object.keys(node.fields).some(key => !allowed.has(key))) throw new Error('Unknown snapshot domain field')
       const optional = new Set(node.kind === 'Pet' ? ['currentAbility', 'currentEmblem'] : [])
+      if (node.kind === 'Player' || node.kind === 'AIPlayer') optional.add('marks')
+      if (node.kind === 'BaseMark' || node.kind === 'BaseStatLevelMark') optional.add('scope')
       if (node.kind === 'Battle') {
         optional.add('individualValueMax')
         optional.add('eventSequence')
