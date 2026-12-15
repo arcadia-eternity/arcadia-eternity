@@ -1,7 +1,13 @@
 import { unbindStatStage } from './RemoveMarkPhase'
 import { getCleanupBinding } from '../snapshotBindings'
 import { Modifier } from '../attributeSystem'
-import { acceptsMarkTarget, bindStatStage, matchesMarkApplication } from './AddMarkPhase'
+import {
+  acceptsMarkTarget,
+  bindStatStage,
+  clearMarkConflicts,
+  markConflicts,
+  matchesMarkApplication,
+} from './AddMarkPhase'
 import { EffectTrigger, StackStrategy } from '@arcadia-eternity/const'
 import type { Battle } from '../battle'
 import { SwitchPetContext, EffectContext, AddMarkContext, StackContext } from '../context'
@@ -131,6 +137,15 @@ class MarkTransferPhase extends SynchronousPhase<SwitchPetContext | EffectContex
           mark.deferredDamage = undefined
           battle.configSystem.releaseScope(mark)
           return
+        }
+        if (markConflicts(target, mark.config.mutexGroup, mark).length) return
+      } else if (mark.config.mutexGroup && source !== target) {
+        marksPendingTransfer.add(mark)
+        try {
+          if (!clearMarkConflicts(context, target, mark.config.mutexGroup) || !mark.isActive || mark.owner !== source)
+            return
+        } finally {
+          marksPendingTransfer.delete(mark)
         }
       }
       detach()

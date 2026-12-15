@@ -5,6 +5,7 @@ import {
   removeMark,
   UseSkillContext,
   SwitchPetContext,
+  transferMarks,
 } from '@arcadia-eternity/battle/engine'
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest'
 import {
@@ -140,6 +141,97 @@ describe('V1 inherited mechanisms', () => {
     expect(a.activePet.marks.map(m => m.baseId)).toEqual(['second'])
     expect(source.isActive).toBe(false)
     expect(source.owner).toBeNull()
+  })
+  it('stacks matching mutex marks without destroying their instance or repeating creation', () => {
+    const { a, battle } = fixture()
+    const ctx = context(battle)
+    const base = mark('current', {
+      mutexGroup: 'flow',
+      stackable: true,
+      stackStrategy: StackStrategy.stack,
+      maxStacks: 2,
+    })
+    const messages: BattleMessageType[] = []
+    battle.registerListener(message => messages.push(message.type))
+    addMark(new AddMarkContext(ctx, a.activePet, base, 1))
+    const first = a.activePet.marks[0]
+    addMark(new AddMarkContext(ctx, a.activePet, base, 1))
+    addMark(new AddMarkContext(ctx, a.activePet, base, 1))
+    expect(a.activePet.marks).toHaveLength(1)
+    expect(a.activePet.marks[0].stack).toBe(2)
+    expect(a.activePet.marks[0]).toBe(first)
+    expect(messages).toEqual([BattleMessageType.MarkApply, BattleMessageType.MarkUpdate, BattleMessageType.MarkUpdate])
+  })
+  it('refreshes in place only for a matching clock in the effective mutex group', () => {
+    const { a, battle } = fixture()
+    const ctx = context(battle)
+    const base = mark('refresh', { stackable: true, stackStrategy: StackStrategy.refresh })
+    const config = { mutexGroup: 'g' }
+    addMark(new AddMarkContext(ctx, a.activePet, base, 1, 4, config))
+    const first = a.activePet.marks[0]
+    addMark(new AddMarkContext(ctx, a.activePet, base, 1, 2, config))
+    expect(a.activePet.marks[0]).toBe(first)
+    expect(first.duration).toBe(4)
+    addMark(
+      new AddMarkContext(ctx, a.activePet, base, 1, 3, {
+        ...config,
+        durationClock: { kind: 'petAction', bind: 'owner' },
+      }),
+    )
+    expect(first.isActive).toBe(false)
+    expect(a.activePet.marks).toHaveLength(1)
+    expect(a.activePet.marks[0].actionClock?.actorId).toBe(a.activePet.id)
+  })
+  it('replaces a different mutex mark on transfer and keeps the incoming instance', () => {
+    const { a, b, battle } = fixture()
+    const ctx = context(battle)
+    addMark(new AddMarkContext(ctx, a.activePet, mark('first', { mutexGroup: 'g' })))
+    addMark(new AddMarkContext(ctx, b.activePet, mark('second', { mutexGroup: 'g' })))
+    const incoming = a.activePet.marks[0]
+    const previous = b.activePet.marks[0]
+    transferMarks(ctx, b.activePet, incoming)
+    expect(b.activePet.marks.map(mark => mark.baseId)).toEqual(['first'])
+    expect(b.activePet.marks[0]).toBe(incoming)
+    expect(previous.isActive).toBe(false)
+    expect(a.activePet.marks).toHaveLength(0)
+  })
+  it.each(['apply', 'transfer'])('keeps a mutex replacement made by a stacking hook during %s', operation => {
+    const { a, b, battle } = fixture()
+    const ctx = context(battle)
+    const base = mark('current', { mutexGroup: 'g', stackable: true })
+    const rival = mark('rival', { mutexGroup: 'g' })
+    base.effects.push(
+      new Effect<EffectTrigger>(
+        'replace-on-stack' as effectId,
+        [EffectTrigger.OnStackBefore],
+        event => {
+          addMark(new AddMarkContext(event, a.activePet, rival))
+        },
+        0,
+      ),
+    )
+    addMark(new AddMarkContext(ctx, a.activePet, base))
+    if (operation === 'apply') {
+      addMark(new AddMarkContext(ctx, a.activePet, base))
+    } else {
+      addMark(new AddMarkContext(ctx, b.activePet, base))
+      const incoming = b.activePet.marks[0]
+      transferMarks(ctx, a.activePet, incoming)
+      expect(b.activePet.marks[0]).toBe(incoming)
+    }
+    expect(a.activePet.marks.map(mark => mark.baseId)).toEqual(['rival'])
+  })
+  it('keeps a protected mutex mark exclusive when applying or transferring a rival', () => {
+    const { a, b, battle } = fixture()
+    const ctx = context(battle)
+    const rival = mark('rival', { mutexGroup: 'g' })
+    addMark(new AddMarkContext(ctx, a.activePet, rival))
+    addMark(new AddMarkContext(ctx, b.activePet, mark('protected', { mutexGroup: 'g', destroyable: false })))
+    addMark(new AddMarkContext(ctx, b.activePet, rival))
+    expect(b.activePet.marks.map(mark => mark.baseId)).toEqual(['protected'])
+    transferMarks(ctx, b.activePet, a.activePet.marks[0])
+    expect(b.activePet.marks.map(mark => mark.baseId)).toEqual(['protected'])
+    expect(a.activePet.marks.map(mark => mark.baseId)).toEqual(['rival'])
   })
   it('transfers a mark on switch while retaining marked owner references', () => {
     const { a, battle } = fixture()

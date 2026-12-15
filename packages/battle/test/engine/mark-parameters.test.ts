@@ -170,15 +170,23 @@ it('uses the final target selected by OnBeforeAddMark for parameter compatibilit
   expect(first.stack).toBe(1)
 })
 
-it('leaves legacy mutex replacement unchanged and rejects undeclared parameter input', () => {
+it.each([true, false])('respects stackable=%s for mutex marks without declared parameters', stackable => {
   const f = fixture()
-  const legacy = new BaseMark('legacy' as baseMarkId, [], f.base.config)
+  const legacy = new BaseMark('legacy' as baseMarkId, [], { ...f.base.config, stackable })
   const add = () => addMark(new AddMarkContext(f.parent, f.a.activePet, legacy, 1))
   add()
   const first = f.a.activePet.marks[0]
   add()
   expect(f.a.activePet.marks).toHaveLength(1)
-  expect(f.a.activePet.marks[0]).not.toBe(first)
+  const current = f.a.activePet.marks[0]
+  if (stackable) {
+    expect(current).toBe(first)
+    expect(current.stack).toBe(2)
+  } else {
+    expect(current).not.toBe(first)
+    expect(first.isActive).toBe(false)
+    expect(current.stack).toBe(1)
+  }
   expect(() => new AddMarkContext(f.parent, f.a.activePet, legacy, 1, undefined, undefined, { ratio: 0.2 })).toThrow(
     'does not declare',
   )

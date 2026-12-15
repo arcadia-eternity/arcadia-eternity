@@ -59,6 +59,35 @@ function fixture(): SandboxBattleInput {
     options: { rngSeed: input.seed, showHidden: true, allowFaintSwitch: true, timerConfig: { enabled: false } },
   }
 }
+it('stacks 顺流 on consecutive physical hits in the official sandbox', async () => {
+  const players = input.teams.map(team => ({
+    ...team,
+    team: [
+      {
+        ...team.team[0],
+        species: 'pet_naiputulong',
+        ability: 'mark_ability_liuzhuan',
+        skills: ['skill_paida'],
+        maxHp: 2000,
+      },
+    ],
+  }))
+  const battle = await manager({ cleanupMs: 5000 }).create({ ...fixture(), players })
+  await battle.ready()
+  let pending = await battle.waitForPendingDecision()
+  for (const stacks of [1, 2]) {
+    for (const choices of pending.selections) {
+      await battle.submitAction(choices.find(action => action.type === 'use-skill')!)
+    }
+    pending = await battle.waitForPendingDecision()
+    const state = await battle.getState(undefined, true)
+    for (const player of state.players) {
+      expect(player.team![0].marks.find(mark => mark.baseId === 'mark_shunliu')?.stack).toBe(stacks)
+    }
+  }
+  await battle.cleanup()
+}, 30_000)
+
 async function drive(battle: BattleHost) {
   const cursors = [0, 0],
     trace = []
