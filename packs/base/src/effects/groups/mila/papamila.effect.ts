@@ -82,8 +82,10 @@ export class PapamilaEffects {
         apply: boostDamage,
       },
       effect_emblem_reduce_touxiequwuzong_rage_cost_5: modifySkills(
-        'skill_touxiequwuzong',
-        ops.addSkillAttributeModifier('rage', 'delta', -5),
+        { baseId: 'skill_touxiequwuzong' },
+        'rage',
+        'delta',
+        -5,
       ),
     })
   }

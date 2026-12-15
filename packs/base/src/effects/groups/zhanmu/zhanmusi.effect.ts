@@ -66,8 +66,10 @@ export class ZhanmusiEffects {
         apply: changeDamagePercent(-15),
       },
       effect_emblem_add_power_10_to_shizudexiwang: modifySkills(
-        'skill_shizudexiwang',
-        ops.addSkillAttributeModifier('power', 'delta', 10),
+        { baseId: 'skill_shizudexiwang' },
+        'power',
+        'delta',
+        10,
       ),
       effect_skill_add_mark_opponent_huaidanfou: onSkillHit(
         targets.skillTarget.apply(ops.addMark(suspect)),

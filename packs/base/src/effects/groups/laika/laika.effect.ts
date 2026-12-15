@@ -68,10 +68,7 @@ export class LaikaEffects {
         when: conditions.all(conditions.selfUsesSkill, belowOpponent, nonEffectStrikeDamage),
         apply: changeDamagePercent(50),
       },
-      effect_emblem_reduce_fennuzhixue_rage_cost_5: modifySkills(
-        'skill_fennuzhixue',
-        ops.addSkillAttributeModifier('rage', 'delta', -5),
-      ),
+      effect_emblem_reduce_fennuzhixue_rage_cost_5: modifySkills({ baseId: 'skill_fennuzhixue' }, 'rage', 'delta', -5),
       effect_skill_deal_50_fixed_damage_if_hp_above_opponent: beforeSkillHit(
         targets.skillTarget.apply(ops.dealDamage(50)),
         aboveOpponent,

@@ -1,0 +1,101 @@
+import {
+  Category,
+  markRelationTypes,
+  markTargets,
+  matchesMarkRelation,
+  type Element,
+  type MarkRelationFilter,
+} from '@arcadia-eternity/const'
+import { DurationType, Modifier } from './attributeSystem'
+import { ConfigModifierType, type ConfigModifier } from './config'
+import { effectRelations } from './content/authoring/mark-relations'
+import type { SkillInstance } from './skill'
+
+export interface SkillModifierFilter {
+  readonly baseId?: string | readonly string[]
+  readonly tag?: string
+  readonly element?: Element
+  readonly category?: `${Category}`
+  readonly exceptCategory?: `${Category}`
+  readonly markRelation?: MarkRelationFilter
+}
+
+function validId(input: unknown): input is string {
+  return typeof input === 'string' && !!input.trim()
+}
+
+export function normalizeSkillFilter(input: SkillModifierFilter): SkillModifierFilter {
+  if (!input || typeof input !== 'object' || Array.isArray(input)) throw new Error('Invalid skill filter')
+  const { baseId, tag, element, category, exceptCategory, markRelation } = input
+  const fields = ['baseId', 'tag', 'element', 'category', 'exceptCategory', 'markRelation']
+  if (Object.keys(input).some(key => !fields.includes(key))) throw new Error('Unknown skill filter')
+  const ids = typeof baseId === 'string' ? [baseId] : baseId
+  if (ids !== undefined && (!Array.isArray(ids) || !ids.length || !ids.every(validId)))
+    throw new Error('Invalid skill IDs')
+  for (const value of [tag, element]) {
+    if (value !== undefined && !validId(value)) throw new Error('Invalid skill tag or element')
+  }
+  for (const value of [category, exceptCategory]) {
+    if (value !== undefined && !Object.hasOwn(Category, value)) throw new Error('Invalid skill category')
+  }
+  if (markRelation !== undefined) {
+    if (!markRelation || typeof markRelation !== 'object' || Array.isArray(markRelation))
+      throw new Error('Invalid skill mark relation')
+    const { operation, target, markId } = markRelation
+    if (
+      Object.keys(markRelation).some(key => !['operation', 'target', 'markId'].includes(key)) ||
+      (operation !== undefined && !Object.hasOwn(markRelationTypes, operation)) ||
+      (target !== undefined && !markTargets.includes(target)) ||
+      (markId !== undefined && !validId(markId))
+    )
+      throw new Error('Invalid skill mark relation')
+  }
+  return Object.freeze({
+    baseId: ids && Object.freeze([...ids]),
+    tag,
+    element,
+    category,
+    exceptCategory,
+    markRelation: markRelation && Object.freeze({ ...markRelation }),
+  })
+}
+
+function matchesSkill(skill: SkillInstance, filter: SkillModifierFilter) {
+  const { baseId, tag, element, category, exceptCategory, markRelation } = filter
+  if (baseId && !(typeof baseId === 'string' ? baseId === skill.baseId : baseId.includes(skill.baseId))) return false
+  if (tag && !skill.tags.includes(tag)) return false
+  if (element && skill.element !== element) return false
+  if (category && skill.category !== category) return false
+  if (exceptCategory && skill.category === exceptCategory) return false
+  if (!markRelation) return true
+  const matches = (effect: object) => effectRelations(effect).some(row => matchesMarkRelation(row, markRelation))
+  return skill.effects.some(matches) || skill.temporaryEffects.some(entry => matches(entry.effect))
+}
+
+const attributes = new WeakMap<ConfigModifier, Modifier>()
+
+export function matchingSkillModifiers(skill: SkillInstance, attribute: string): Modifier[] {
+  const config = skill.owner?.owner?.battle?.configSystem
+  const matches: Modifier[] = []
+  if (!config) return matches
+  for (const rule of config.scopedRules(`skillAttribute:${attribute}`, skill.owner ?? undefined)) {
+    if (!rule.skillFilter || !matchesSkill(skill, rule.skillFilter)) continue
+    let modifier = attributes.get(rule)
+    if (!modifier) {
+      const { type, source, id, priority } = rule
+      const value = rule.value.value
+      if (
+        typeof value !== 'number' ||
+        (source && !('baseId' in source)) ||
+        (type !== ConfigModifierType.delta &&
+          type !== ConfigModifierType.percent &&
+          type !== ConfigModifierType.override)
+      )
+        throw new Error('Invalid skill modifier')
+      modifier = new Modifier(DurationType.binding, id, value, type, priority, source)
+      attributes.set(rule, modifier)
+    }
+    matches.push(modifier)
+  }
+  return matches
+}

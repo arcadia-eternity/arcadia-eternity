@@ -3,7 +3,13 @@ export * from './battle'
 export type { EngineMessage, HistoryOptions } from './history'
 export * from './config'
 export * from './context'
-export { previewEventModifiers, type EventModifierQuery, type EventModifierSpec } from './eventModifiers'
+export {
+  markSwitchConfig,
+  previewEventModifiers,
+  type EventModifierQuery,
+  type EventModifierSpec,
+} from './eventModifiers'
+export type { SkillModifierFilter } from './skillModifiers'
 export type { DeferredDamage, DeferredDamageOptions } from './phase/skill'
 export * from './effect'
 export * from './entity'

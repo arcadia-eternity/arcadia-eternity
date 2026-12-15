@@ -1,5 +1,6 @@
 import type { DeferredDamage } from './phase/skill'
 import { initializeOwnerRelations } from './values/relations'
+import { markSwitchConfig } from './eventModifiers'
 import { assertMarkScope, markOwnerBattle, type MarkOwner, type MarkScope } from './markOwner'
 import { normalizeMarkInstanceParams, type MarkInstanceParams } from './content/mark-parameters'
 import {
@@ -252,6 +253,7 @@ export class MarkInstanceImpl implements MarkInstance {
 
   toMessage(): MarkMessage {
     const appliedBy = this.appliedBy
+    const battle = markOwnerBattle(this.owner)
     return {
       id: this.id,
       ...(appliedBy && {
@@ -264,7 +266,7 @@ export class MarkInstanceImpl implements MarkInstance {
       stack: this.stack,
       duration: this.duration,
       isActive: this.isActive && !this.isSuppressed,
-      config: this.config,
+      config: battle ? { ...this.config, ...markSwitchConfig(battle, this) } : this.config,
       ...(this.config.durationClock ? { durationClock: this.config.durationClock } : {}),
     }
   }

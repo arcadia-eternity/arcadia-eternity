@@ -352,7 +352,7 @@ const ledger = {
   },
   ConfigModifier: {
     ctor: ConfigModifier,
-    fields: 'durationType id type priority source phaseTypeSpec value eventFilter',
+    fields: 'durationType id type priority source phaseTypeSpec value eventFilter skillFilter followsMarkOwner',
     runtime: '',
   },
 } satisfies Record<string, { ctor: { prototype: object }; fields: string; runtime: string }>
@@ -952,7 +952,10 @@ export function restoreBattle(input: unknown, catalog: SnapshotCatalog): Battle 
         if (object instanceof AIPlayer) object.restoreSnapshotRuntime()
       } else if (object instanceof Pet || object instanceof MarkInstanceImpl) set(object, { emitter })
       if (object instanceof Pet) initializePetRelations(object)
-      else if (object instanceof MarkInstanceImpl || object instanceof SkillInstance) initializeOwnerRelations(object)
+      else if (object instanceof MarkInstanceImpl || object instanceof SkillInstance) {
+        initializeOwnerRelations(object)
+        if (object instanceof SkillInstance) object.attributeSystem.bindSkill(object)
+      }
     }
     battle.transformationSystem.restoreSnapshotState(data.transformations)
     if (data.opening !== undefined) {
@@ -1157,7 +1160,11 @@ function validateSnapshot(input: unknown, catalog: SnapshotCatalog): BattleSnaps
       if (Object.keys(node.fields).some(key => !allowed.has(key))) throw new Error('Unknown snapshot domain field')
       const optional = new Set(node.kind === 'Pet' ? ['currentAbility', 'currentEmblem'] : [])
       if (node.kind === 'Player' || node.kind === 'AIPlayer') optional.add('marks')
-      if (node.kind === 'ConfigModifier') optional.add('eventFilter')
+      if (node.kind === 'ConfigModifier') {
+        optional.add('eventFilter')
+        optional.add('skillFilter')
+        optional.add('followsMarkOwner')
+      }
       if (node.kind === 'BaseMark' || node.kind === 'BaseStatLevelMark') optional.add('scope')
       if (node.kind === 'Battle') {
         optional.add('individualValueMax')

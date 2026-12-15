@@ -136,10 +136,7 @@ export class EclipseEffects {
       },
       effect_skill_add_self_rage_20_in_lunar_eclipse: onSkillHit(owner.apply(ops.addRage(20)), hasLunar),
       effect_skill_sure_crit_in_lunar_eclipse: afterSkillCheck(contexts.skillUse.apply(ops.setSureCrit()), hasLunar),
-      effect_emblem_reduce_xingrunshu_rage_cost_5: modifySkills(
-        'skill_xingrunshu',
-        ops.addSkillAttributeModifier('rage', 'delta', -5),
-      ),
+      effect_emblem_reduce_xingrunshu_rage_cost_5: modifySkills({ baseId: 'skill_xingrunshu' }, 'rage', 'delta', -5),
     })
   }
 }

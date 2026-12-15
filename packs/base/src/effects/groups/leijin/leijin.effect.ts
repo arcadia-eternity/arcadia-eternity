@@ -56,8 +56,10 @@ export class LeijinEffects {
         },
       },
       effect_emblem_reduce_yuanshinuhuo_and_jingangnuhuo_cost_5: modifySkills(
-        ['skill_yuanshinuhuo', 'skill_jingangnuhuo'],
-        ops.addSkillAttributeModifier('rage', 'delta', -5),
+        { baseId: ['skill_yuanshinuhuo', 'skill_jingangnuhuo'] },
+        'rage',
+        'delta',
+        -5,
       ),
       effect_skill_add_mark_self_yuanshinuhuo: markOnHit(targets.ownerPet, primalRage),
       effect_skill_add_mark_self_jingangnuhuo: markOnHit(targets.ownerPet, adamantRage),

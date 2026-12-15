@@ -119,21 +119,52 @@ const improveChance = move.apply(ops.addTaggedParameterModifier('skill_effect_pr
 
 `addParameterModifier` 按参数地址修改，`addTaggedParameterModifier` 和 `bindTaggedParameter` 按安装当时已注册的标签匹配。两者都可同时指定 `tag` 和 `markId`。同一印记有多个同标签参数时，可用地址单独修改。三种修饰都跟随来源印记，压制时暂停，移除时清理。`setParameter` 直接写入所选实例的基础值，来源移除后仍保留。
 
-技能变身或原位换招保留实例，沿用该实例上匹配的参数修饰。新建的技能实例不会自动继承。威力、命中、优先级和怒耗仍用 `addSkillAttributeModifier`。
+技能变身或原位换招保留实例，沿用该实例上匹配的参数修饰。新建的技能实例不会自动继承。只强化所选实例的威力、命中、优先级或怒耗时，用 `move.apply(ops.addSkillAttributeModifier('power', 'delta', 20))`。
+
+### 按当前技能持续匹配
+
+`ops.addSkillModifier` 把规则挂在精灵或阵营上。技能读取属性时会按当前形态匹配，后来获得、临时调用和变身得到的技能都能享受加成。变成其他技能后，原条件不再匹配时加成随之消失。
+
+```ts
+const discount = targets.ownerPet.apply(ops.addSkillModifier({ baseId: 'skill_touxiequwuzong' }, 'rage', 'delta', -5))
+const burnBoost = targets.selfPlayer.apply(
+  ops.addSkillModifier({ markRelation: { operation: 'add', markId: 'mark_shaoshang' } }, 'power', 'percent', 20),
+)
+```
+
+第一条只影响持有者的指定技能。第二条影响全队所有关联到施加烧伤的技能，包括后备精灵。`markRelation` 使用 `hasMarkRelation` 的查询语义，表示技能可能执行该操作，无需本次实际施加成功。
+
+筛选条件可组合 `baseId`（单个 ID 或数组）、`tag`、`element`、`category`、`exceptCategory` 和 `markRelation`，同时指定时取交集。`{}` 匹配作用域内的所有技能。修饰量和优先级在安装时读取。规则和实例修饰共用技能属性计算，按优先级从高到低应用，同优先级依次应用实例、精灵和阵营修饰。
+
+选招、随机候选筛选、技能消息和出招初始化都读取修饰后的属性。免费追击仍免除怒耗。依赖本次攻击目标、场地或连击结果的加成留在出招阶段判断。
 
 ### 纹章的生效时机
 
-基础包的 `modifySkills` 在 `OnBattleStart` 按技能 ID、ID 列表或谓词选中持有者的技能实例。固定的怒耗、威力、命中和先制加成在选招前生效，技能消息也会显示修改后的值。原位换招会保留实例上的修饰。依赖本次攻击目标、场地或连击结果的加成留在出招阶段判断。
+基础包的 `modifySkills` 在 `OnBattleStart` 给持有者安装持续规则。战斗中获得的印记可在 `OnMarkCreated` 安装，转移后要跟随新持有者的贡献效果声明 `rebindOnOwnerTransfer: true`。来源印记受压制时规则暂停，来源移除时规则清理。
 
 常驻印记加成也在 `OnBattleStart` 安装。`modifyAppliedMark` 修饰持有者施加的印记，包括施加给对手或场地的印记。`modifyReceivedMark` 修饰持有者收到的印记，来源不限。针灸纹章因此也能延长使命之火提供的免疫异常。
 
 ```ts
-const discount = modifySkills('skill_touxiequwuzong', ops.addSkillAttributeModifier('rage', 'delta', -5))
+const discount = modifySkills({ baseId: 'skill_touxiequwuzong' }, 'rage', 'delta', -5)
 const stillAir = modifyAppliedMark('mark_global_wufeng', 'duration', 'delta', 5)
 const immunity = modifyReceivedMark('mark_mianyiyichang', 'duration', 'delta', 1)
 ```
 
 这些函数位于基础包 `src/effects/shared/skills/skill-modifiers.ts` 和 `src/effects/shared/marks/mark-application.ts`。
+
+### 已有印记的换场规则
+
+迪兰特的「追击」让自己施加的弱点记号随对手换场转移。效果在开局安装，换场时按印记记录的施加者和当前持有者重新判断。
+
+```ts
+const pursuit = targets.ownerPet.apply(
+  ops.addMarkModifier({ source: 'self', markId: 'mark_ruodianjihao' }, 'transferOnSwitch', 'override', true),
+)
+```
+
+`source: 'self'` 匹配该作用域施加的印记，`target: 'self'` 匹配当前挂在该作用域的印记。可按 `markId` 或印记 `tag` 筛选。`transferOnSwitch` 决定是否转移给换入者，`keepOnSwitchOut` 决定未转移时是否留在换出者身上。两者均支持布尔覆盖，优先级更高的规则生效。同优先级按来源方、仅限接收方的顺序收集，取最后一条。
+
+`mark.config` 保存实例原有配置。引擎的 `markSwitchConfig(battle, mark)` 和印记消息给出当前生效值。「追击」被压制时，已经施加的弱点记号恢复原有换场规则，解除压制后再次生效。若只想在施加时写入固定配置，可继续用 `ops.setMarkTransferOnSwitch`。
 
 ### 修饰一次事件的数值
 

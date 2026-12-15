@@ -32,8 +32,10 @@ export class SkillNumericReferencesGeneratedEffects {
         apply: actions.sequence(contexts.skillUse.property('rage').apply(ops.add(-5))),
       },
       effect_emblem_reduce_light_climax_skill_rage_cost_5: modifySkills(
-        skill => skill.element === 'Light' && skill.category === 'Climax',
-        ops.addSkillAttributeModifier('rage', 'delta', -5),
+        { element: 'Light', category: 'Climax' },
+        'rage',
+        'delta',
+        -5,
       ),
       effect_skill_priority_plus_1: {
         triggers: [EffectTrigger.BeforeSort],

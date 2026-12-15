@@ -193,6 +193,7 @@ class SkillInstance implements EffectContainer, OwnedEntity<Pet | null>, Instanc
     this.effects = [...base.effects, ...(overrides?.effects ? overrides.effects : [])]
 
     this.attributeSystem = new AttributeSystem<SkillAttributes>()
+    this.attributeSystem.bindSkill(this)
     this.attributeSystem.registerBaseAttribute('power', overrides?.power ?? base.power)
     this.attributeSystem.registerBaseAttribute('accuracy', overrides?.accuracy ?? base.accuracy)
     this.attributeSystem.registerBaseAttribute('rage', overrides?.rage ?? base.rage)

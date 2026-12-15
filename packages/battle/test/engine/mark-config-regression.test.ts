@@ -8,6 +8,7 @@ import {
   previewEventModifiers,
   removeMark,
   RemoveMarkContext,
+  SkillPhase,
   SwitchPetPhase,
   executeTurnOperation,
   UseSkillContext,
@@ -56,6 +57,154 @@ it('印记纹章在选招前降低两招怒耗，压制和移除时恢复原值'
   expect(costs()).toEqual([10, 15, 10])
 })
 
+it('后取得的未装备技能享受减费，实际扣费、明细和免费追击共用规则', () => {
+  const { battle, owner, opponent } = petBattle('pet_jiujiu', ['skill_jianying'], 'mark_emblem_yinji')
+  const pet = owner.activePet
+  const emblem = findMark(owner, 'mark_emblem_yinji')!
+  const skill = battle.skillForCast(pet, 'skill_xinzhiyinji')
+  expect(pet.skills).not.toContain(skill)
+  expect(battle.skillForCast(pet, skill.baseId)).toBe(skill)
+  expect(skill.base.rage).toBe(10)
+  expect(battle.skillForCast(opponent.activePet, skill.baseId).rage).toBe(10)
+  const message = skill.toMessage(owner.id)
+  expect(message.rage).toBe(5)
+  expect(message.modifierState?.attributes.find(entry => entry.attributeName === 'rage')).toMatchObject({
+    baseValue: 10,
+    currentValue: 5,
+    modifiers: [{ sourceId: emblem.id, value: -5 }],
+  })
+  expect(skill.toMessage(opponent.id).modifierState).toBeUndefined()
+  const changes: unknown[] = []
+  battle.registerListener(message => {
+    if (message.type === BattleMessageType.RageChange && message.data.player === owner.id) {
+      const { reason, before, after } = message.data
+      changes.push({ reason, before, after })
+    }
+  })
+  const cast = (freeRage: boolean) => {
+    const use = new UseSkillContext(new TurnContext(battle), owner, pet, skill.target, skill, { skill, freeRage })
+    use.hitOverrides.push({ willHit: true, priority: 1000 })
+    expect(battle.phaseManager.run(new SkillPhase(use)).success).toBe(true)
+    return use.rage
+  }
+  owner.currentRage = 5
+  expect(cast(false)).toBe(5)
+  expect(changes).toEqual([
+    { reason: 'skill', before: 5, after: 0 },
+    { reason: 'skillHit', before: 0, after: 15 },
+  ])
+  changes.length = 0
+  expect(cast(true)).toBe(0)
+  expect(changes).toEqual([{ reason: 'skillHit', before: 15, after: 30 }])
+  emblem.isSuppressed = true
+  expect(skill.rage).toBe(10)
+  expect(battle.skillForCast(pet, 'skill_xuehongyinji').rage).toBe(15)
+  emblem.isSuppressed = false
+  expect(battle.skillForCast(pet, 'skill_xuehongyinji').rage).toBe(10)
+})
+
+it('精神失控的随机技能池按当前怒耗筛选，换招后同时采用纹章和印记的修饰', () => {
+  const { battle, owner } = petBattle('pet_jiujiu', ['skill_jianying', 'skill_paida'], 'mark_emblem_yinji')
+  const pet = owner.activePet
+  const [original, candidate] = pet.skills
+  const event = new EffectContext(new TurnContext(battle), EffectTrigger.TurnStart, original!)
+  addMark(new AddMarkContext(event, pet, officialMark('mark_jingshenshikong')))
+  const replacement = battle.skillForCast(pet, 'skill_xinzhiyinji')
+  const source = findMark(owner, 'mark_jingshenshikong')!
+  expect(battle.transformationSystem.applyTransformation(candidate!, replacement.base, 'temporary', 3, source)).toBe(
+    true,
+  )
+  owner.currentRage = 5
+  const use = new UseSkillContext(new TurnContext(battle), owner, pet, original!.target, original!)
+  battle.applyEffects(use, EffectTrigger.BeforeUseSkillCheck)
+  expect(use.skill).toBe(candidate)
+  expect(use.rage).toBe(5)
+  expect(use.power).toBe(replacement.base.power * 2)
+  expect(replacement.power).toBe(use.power)
+})
+
+it('换招按当前技能重新匹配，实例改造仍保留，怒耗相同的变身也通知订阅者', () => {
+  const { battle, owner } = petBattle('pet_jiujiu', ['skill_jianying'], 'mark_emblem_yinji')
+  const skill = owner.activePet.skills[0]!
+  const { targets, ops } = effectAuthoring
+  const upgrade = installRule(
+    owner,
+    'fixture/instance',
+    targets.selfSkills.apply(ops.addSkillAttributeModifier('rage', 'delta', -1)),
+  )
+  const replacement = battle.skillForCast(owner.activePet, 'skill_xinzhiyinji')
+  const costs: unknown[] = []
+  const watcher = skill.attributeSystem.getAttribute$('rage').subscribe(value => costs.push(value))
+  owner.currentRage = 4
+  expect(owner.getAvailableSkills()).toEqual([])
+  expect(skill.rage).toBe(9)
+  expect(battle.transformationSystem.applyTransformation(skill, replacement.base, 'temporary', 3, upgrade)).toBe(true)
+  expect(costs.at(-1)).toBe(4)
+  expect(owner.getAvailableSkills().map(option => option.skill)).toEqual([skill.id])
+  expect(replacement.rage).toBe(5)
+  battle.transformationSystem.removeTransformation(skill)
+  expect(costs.at(-1)).toBe(9)
+  expect(owner.getAvailableSkills()).toEqual([])
+  watcher.unsubscribe()
+})
+
+it('全队的印记关联修饰覆盖后备与临时技能，移除后不再生效', () => {
+  const { battle, owner, opponent } = petBattle('pet_dilan', ['skill_paida'], undefined, undefined, [
+    { species: 'pet_dilan', skills: ['skill_dianran'] },
+  ])
+  const { targets, ops } = effectAuthoring
+  const markRelation = { operation: 'add', markId: 'mark_shaoshang' } as const
+  const rule = installRule(
+    owner,
+    'fixture/party-burn',
+    targets.selfPlayer.apply(ops.addSkillModifier({ markRelation }, 'priority', 'delta', 1)),
+  )
+  const reserve = owner.team[1]!.skills[0]!
+  const cast = battle.skillForCast(owner.activePet, 'skill_dianran')
+  const other = battle.skillForCast(opponent.activePet, 'skill_dianran')
+  expect(reserve.priority).toBe(reserve.base.priority + 1)
+  expect(cast.priority).toBe(cast.base.priority + 1)
+  expect(other.priority).toBe(other.base.priority)
+  expect(owner.activePet.skills[0]!.priority).toBe(owner.activePet.skills[0]!.base.priority)
+  const move = owner.activePet.skills[0]!
+  const phase = new SkillPhase(new UseSkillContext(new TurnContext(battle), owner, owner.activePet, move.target, move))
+  const priorities: unknown[] = []
+  const watcher = move.attributeSystem.getAttribute$('priority').subscribe(value => priorities.push(value))
+  for (const effect of cast.effects) phase.addTemporaryEffect(move, effect)
+  expect(priorities.at(-1)).toBe(move.base.priority + 1)
+  phase.releaseEffects()
+  expect(priorities.at(-1)).toBe(move.base.priority)
+  watcher.unsubscribe()
+  removeMark(new RemoveMarkContext(new TurnContext(battle), rule))
+  expect(cast.priority).toBe(cast.base.priority)
+  expect(reserve.priority).toBe(reserve.base.priority)
+})
+
+it('可转移的印记把持续修饰带给新持有者，来回转移不会叠加', () => {
+  const { battle, owner, opponent } = petBattle('pet_dilan', ['skill_paida'])
+  const { targets, ops, compileEffect } = effectAuthoring
+  const effect = compileEffect({
+    id: 'fixture/transfer-rule',
+    triggers: [EffectTrigger.OnMarkCreated],
+    rebindOnOwnerTransfer: true,
+    apply: targets.ownerPet.apply(ops.addSkillModifier({ baseId: 'skill_paida' }, 'power', 'delta', 10)),
+  })
+  const mark = new BaseMark('fixture/portable' as baseMarkId, [effect])
+  const first = owner.activePet.skills[0]!
+  const second = opponent.activePet.skills[0]!
+  const event = new EffectContext(new TurnContext(battle), EffectTrigger.TurnStart, first)
+  addMark(new AddMarkContext(event, owner.activePet, mark))
+  const portable = findMark(owner, mark.id)!
+  const bonuses = () => [first.power - first.base.power, second.power - second.base.power]
+  expect(bonuses()).toEqual([10, 0])
+  transferMarks(event, opponent.activePet, portable)
+  expect(bonuses()).toEqual([0, 10])
+  transferMarks(event, owner.activePet, portable)
+  expect(bonuses()).toEqual([10, 0])
+  removeMark(new RemoveMarkContext(event, portable))
+  expect(bonuses()).toEqual([0, 0])
+})
+
 it.each([
   ['pet_weikeduo', 'skill_xishoupifeng', 'mark_emblem_pifeng', 'priority', 1],
   ['pet_kalaer', 'skill_chenmoyouxi', 'mark_emblem_youxi', 'priority', 1],
@@ -70,8 +219,7 @@ it.each([
   expect(other!.toMessage(owner.id)[attribute]).toBe(other!.base[attribute])
 })
 
-it('针灸在快照恢复后只修饰新申请，压制和移除不回收已获得的回合', async () => {
-  const { battle } = createPetBattle('pet_maimaidi', ['skill_zhenjiu'], 'mark_emblem_zhenjiu')
+async function restoreAtFirstInput(battle: ReturnType<typeof createPetBattle>['battle']) {
   const running = battle.startBattle().catch(error => {
     if (!(error instanceof Error) || error.message !== 'Battle cancelled') throw error
   })
@@ -83,7 +231,28 @@ it('针灸在快照恢复后只修饰新申请，压制和移除不回收已获�
     await battle.cleanup()
     await running
   }
-  const restored = restorePetBattle(checkpoint)
+  return restorePetBattle(checkpoint)
+}
+
+it('快照恢复保留已有技能和后续临时技能的减费，来源移除后同时清理', async () => {
+  const { battle } = createPetBattle('pet_jiujiu', ['skill_xinzhiyinji'], 'mark_emblem_yinji')
+  const restored = await restoreAtFirstInput(battle)
+  try {
+    const owner = restored.playerA
+    const emblem = findMark(owner, 'mark_emblem_yinji')!
+    const equipped = owner.activePet.skills[0]!
+    const extra = restored.skillForCast(owner.activePet, 'skill_xuehongyinji')
+    expect([equipped.rage, extra.rage]).toEqual([5, 10])
+    removeMark(new RemoveMarkContext(new TurnContext(restored), emblem))
+    expect([equipped.rage, extra.rage]).toEqual([10, 15])
+  } finally {
+    await restored.cleanup()
+  }
+})
+
+it('针灸在快照恢复后只修饰新申请，压制和移除不回收已获得的回合', async () => {
+  const { battle } = createPetBattle('pet_maimaidi', ['skill_zhenjiu'], 'mark_emblem_zhenjiu')
+  const restored = await restoreAtFirstInput(battle)
   try {
     const owner = restored.playerA
     const emblem = findMark(owner, 'mark_emblem_zhenjiu')!
