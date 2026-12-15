@@ -19,7 +19,7 @@ import { activeOwnerMarks, ownerHasActiveMark, requireMark } from '../../shared/
 import { afterSkillCheck, beforeSkillHit } from '../../shared/skills/skill-events'
 import { nonStatusSkillUse } from '../../shared/skills/skill-queries'
 
-const fearChance = numberParam({ default: 80, tags: ['skill_effect_probability'] })
+const fearChance = numberParam({ default: 80, markId: 'mark_kongju', tags: ['skill_effect_probability'] })
 
 type NumericInput = Parameters<typeof ops.addRage>[0]
 

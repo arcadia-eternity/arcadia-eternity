@@ -20,6 +20,7 @@ import { opponentCanBeDrowned } from '../../shared/marks/status-targets'
 const boostChance = numberParam({ default: 50, tags: ['skill_effect_probability'] })
 
 const drowningChance = numberParam({
+  markId: 'mark_nishui',
   default: 20,
   tags: ['skill_effect_probability'],
 })

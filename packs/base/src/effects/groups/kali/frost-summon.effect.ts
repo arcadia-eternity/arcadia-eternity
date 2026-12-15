@@ -57,6 +57,7 @@ export class FrostSummonEffects {
     const ascensionMark = requireMark(marks, ascensionId)
     const exposure = requireMark(marks, exposureId)
     const freeze = requireMark(marks, 'mark_bingdong')
+    const freezeChance = numberParam({ default: 35, markId: freeze.id, tags: ['skill_effect_probability'] })
     const addFirstRank = targets.ownerPet.apply(ops.addMark(rankMarks[0]))
     const replaceRank = actions.sequence(
       ranks.apply(ops.removeMark()),
@@ -134,8 +135,8 @@ export class FrostSummonEffects {
       ),
       effect_skill_add_mark_opponent_bingdong_35_percent: {
         triggers: [EffectTrigger.OnHit],
-        parameters: { probability: chance35 },
-        when: conditions.all(conditions.selfUsesSkill, conditions.chance(chance35)),
+        parameters: { probability: freezeChance },
+        when: conditions.all(conditions.selfUsesSkill, conditions.chance(freezeChance)),
         apply: targets.opponentActive.apply(ops.addMark(freeze)),
       },
       effect_skill_set_frost_summon_rank_three: onSkillHit(

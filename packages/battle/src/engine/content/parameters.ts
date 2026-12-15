@@ -145,6 +145,7 @@ export interface ParameterDefinition<
   readonly operations: readonly ConfigModifierType[]
   readonly aliases: readonly string[]
   readonly tags: readonly string[]
+  readonly markId?: string
 }
 const parameterValidators = new WeakMap<object, { schema: z.ZodType; effectiveSchema: z.ZodType }>()
 type ScalarKind = 'number' | 'string' | 'boolean'
@@ -231,8 +232,11 @@ export function defineParameter<S extends ParameterSchema, E extends ParameterSc
   operations: readonly ConfigModifierType[]
   aliases?: readonly string[]
   tags?: readonly string[]
+  markId?: string
 }): ParameterDefinition<S, E> {
   if (!input.address) throw new Error('Missing parameter address')
+  if (input.markId !== undefined && (typeof input.markId !== 'string' || !input.markId.trim()))
+    throw new Error('Expected a parameter mark ID')
   const validators = parameterValidators.get(input) ?? {
     schema: snapshotParameterSchema(parameterValidator(input.schema)),
     effectiveSchema: snapshotParameterSchema(parameterValidator(input.effectiveSchema)),
@@ -296,7 +300,12 @@ export class ParameterCatalog {
       if (config.hasRegisteredConfig(definition.address))
         throw new Error(`Parameter already registered: ${definition.address}`)
     for (const definition of this.definitions.values())
-      config.registerTaggedConfig(definition.address, definition.value as Scalar, [...definition.tags])
+      config.registerTaggedConfig(
+        definition.address,
+        definition.value as Scalar,
+        [...definition.tags],
+        definition.markId,
+      )
   }
   read<S extends ParameterSchema, E extends ParameterSchema>(
     config: ConfigSystem,

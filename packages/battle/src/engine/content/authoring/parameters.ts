@@ -9,7 +9,7 @@ import {
   type ParameterDefinition,
 } from '../parameters'
 import { scalarParameterValidator, type ParameterScalar } from '../scalar-parameter-schema'
-import type { AuthoredParameterOptions } from './contracts'
+import type { AuthoredParameterOptions, SkillEffectParameter } from './contracts'
 
 type Options = AuthoredParameterOptions<ParameterScalar> & { readonly legacyAddress?: string }
 const declarations = new WeakMap<object, Options & { readonly default: ParameterScalar }>()
@@ -35,6 +35,7 @@ export function declareParameter(parameter: object, options: Options, kind: keyo
     operations: options.operations && [...options.operations],
     default: initial as ParameterScalar,
     legacyAddress: options.legacyAddress,
+    markId: options.markId,
     tags: [...(options.tags ?? [])],
     legacyAliases: [...(options.legacyAliases ?? [])],
   })
@@ -43,6 +44,7 @@ export function declareParameter(parameter: object, options: Options, kind: keyo
 /** Reuses the existing configuration contracts; contains no per-battle values. */
 export class AuthoringParameters {
   readonly catalog: ParameterCatalog
+  readonly descriptions: readonly SkillEffectParameter[]
   private readonly references = new Map<object, ParameterDefinition>()
 
   constructor(
@@ -54,6 +56,7 @@ export class AuthoringParameters {
       readonly parameterValues?: Readonly<Record<string, string | number | boolean>>
     } = {},
   ) {
+    const descriptions: SkillEffectParameter[] = []
     for (const name of Object.keys(contracts.parameterSchemas ?? {}))
       if (!Object.hasOwn(parameters, name)) throw new Error(`Missing authored public parameter: ${name}`)
     for (const [name, parameter] of Object.entries(parameters)) {
@@ -85,10 +88,23 @@ export class AuthoringParameters {
           options.operations ??
           (numeric ? [ConfigModifierType.delta, ConfigModifierType.override] : [ConfigModifierType.override]),
         aliases: [...(options.legacyAliases ?? [])],
+        markId: options.markId,
         tags: [...(options.tags ?? [])],
       })
       this.references.set(parameter, definition)
+      descriptions.push(
+        Object.freeze({
+          effectId,
+          name,
+          address: definition.address,
+          defaultValue: options.default,
+          tags: definition.tags,
+          ...(definition.markId !== undefined && { markId: definition.markId }),
+          operations: definition.operations,
+        }),
+      )
     }
+    this.descriptions = Object.freeze(descriptions)
     this.catalog = new ParameterCatalog([...this.references.values()])
   }
 

@@ -13,9 +13,8 @@ import { physicalOrSpecialDamage, skillDamageBonus, specialDamage } from '../../
 import { requireMark } from '../../shared/marks/mark-queries'
 import { afterSkillCheck, beforeSkillHit, onSkillHit } from '../../shared/skills/skill-events'
 
-const paralyzeChance = numberParam({ default: 40, tags: ['skill_effect_probability'] })
-
 const PARALYSIS = 'mark_mabi'
+const paralyzeChance = numberParam({ default: 40, markId: PARALYSIS, tags: ['skill_effect_probability'] })
 
 const opponentRageAbove50 = targets.opponentActive.condition((_, pets) => (pets[0]?.currentRage ?? 0) > 50)
 const opponentRageBelow50 = targets.opponentActive.condition((_, pets) => (pets[0]?.currentRage ?? 0) < 50)

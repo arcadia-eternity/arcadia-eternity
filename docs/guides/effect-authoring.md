@@ -44,6 +44,19 @@
 
 实例印记参数在 `OnMarkCreated` 之前注入。叠层合并时校验参数兼容性，冲突在副作用前拒绝。快照恢复时需注册同一参数合同。
 
+### 查询技能参数
+
+`skillParameters(skill, filter?)` 接受 `BaseSkill` 或 `SkillInstance`。原型查询只看原型上的效果，实例查询读取当前效果和临时效果。引擎可调用 `effectAuthoring.skillParameters`，内容包可从 SDK 导入 `skillParameters`。
+
+查询按参数地址去重，返回 `effectId`、`name`、`address`、`defaultValue`、`tags`、`operations` 及可选的 `markId`。`defaultValue` 是编译时的声明值。宿主可用 `battle.configSystem.get(entry.address, skillInstance)` 读取战斗中的生效值。查询无需执行效果，只能识别已声明的参数。空列表表示没有匹配的声明，技能仍可能在特定条件下施加或消耗印记。
+
+```ts
+const grants = skillParameters(skill, 'skill_effect_stack')
+const costs = skillParameters(skill, 'skill_effect_consume_stack')
+const related = skillParameters(skill, { markId: 'mark_yinbo' })
+const eligible = targets.selfSkills.where(move => skillParameters(move, 'skill_effect_probability').length > 0)
+```
+
 ### 只改一招
 
 精灵印记可在创建时选中一个 `SkillInstance`。下面的操作让选中招式已声明的附加概率增加 10 个百分点。同一只精灵的其他招式即使共用该效果，也只获得原来的精灵或阵营加成。
@@ -53,9 +66,38 @@ const move = targets.selfSkills.where(skill => skill.id === selectedSkillId)
 const improveChance = move.apply(ops.addTaggedParameterModifier('skill_effect_probability', 'delta', 10))
 ```
 
-`addParameterModifier` 按参数地址修改，`addTaggedParameterModifier` 和 `bindTaggedParameter` 按安装当时已注册的标签匹配。`skill_effect_stack` 用于声明为可调整的施加层数。标签会匹配同一招里的多个参数，只改其中一个时使用参数地址。三种修饰都跟随来源印记，压制时暂停，移除时清理。`setParameter` 直接写入所选实例的基础值，来源移除后仍保留。
+`addParameterModifier` 按参数地址修改，`addTaggedParameterModifier` 和 `bindTaggedParameter` 按安装当时已注册的标签匹配。两者都可同时指定 `tag` 和 `markId`。同一印记有多个同标签参数时，可用地址单独修改。三种修饰都跟随来源印记，压制时暂停，移除时清理。`setParameter` 直接写入所选实例的基础值，来源移除后仍保留。
 
 技能变身或原位换招保留实例，沿用该实例上匹配的参数修饰。新建的技能实例不会自动继承。威力、命中、优先级和怒耗仍用 `addSkillAttributeModifier`。
+
+### 施加与消耗层数
+
+`markId` 填基础印记 ID（`BaseMark.id`）。施加概率、施加层数和消耗层数可以分别指向对应的印记。随机选择印记、能力等级变化等没有唯一对应印记的参数省略这个字段。按印记筛选时只匹配明确声明了该 ID 的参数。
+
+例如，音波纹章在开局给持有者的音波施加量增加 5。查询和修饰可以共用同一个筛选条件。
+
+```ts
+const soundWave = { tag: 'skill_effect_stack', markId: 'mark_yinbo' }
+const moves = targets.selfSkills.where(skill => skillParameters(skill, soundWave).length > 0)
+const boost = targets.ownerPet.apply(ops.addTaggedParameterModifier(soundWave, 'delta', 5))
+```
+
+`skill_effect_stack` 表示施加量，`skill_effect_consume_stack` 表示消耗量。以水蒸气兑换蒸馏水为例，原本消耗两层得到两层，可以把消耗改为一层、产出改为三层。两个数值分别传给 `consumeStacks` 和 `addMark`。参数决定本次请求数量，随后仍会经过 `OnBeforeConsumeStack`、`OnBeforeAddMark` 和相应的结算阶段。
+
+```ts
+const cost = numberParam({ default: 2, tags: ['skill_effect_consume_stack'], markId: 'mark_shuizhengqi' })
+const stack = numberParam({ default: 2, tags: ['skill_effect_stack'], markId: 'mark_zhengliushui' })
+const exchange = {
+  parameters: { cost, stack },
+  triggers: [EffectTrigger.OnHit],
+  when: conditions.selfUsesSkill,
+  apply: vaporMarks.apply(ops.consumeStacks(cost, targets.ownerPet.apply(ops.addMark(condensate, { stack })))),
+}
+```
+
+`ops.consumeStacks(amount)` 允许部分扣除。传入第二个参数 `onPaid` 后，每个选中印记独立支付，余额不足、取消或前置钩子将实际扣除量降到请求量以下时均不扣层，也不执行后续动作。足额扣除后即使 `OnConsumeStack` 返还层数，后续动作仍执行一次。
+
+`ops.payDamageStacks(cost, fallback, paid)` 接受正整数、数值参数或 `'all'`。每次调用只读取一次费用，按修改后的费用预留层数，伤害提交时再扣除。基础包的固定费用要求生效值为正整数。消耗全部、护盾抵扣、到期和驱散不使用固定费用标签。
 
 ### 印记施加者
 

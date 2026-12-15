@@ -12,6 +12,7 @@ import type { BattlePhaseBase } from './phase'
 import { createChildLogger, type BattleLogger } from './logger'
 
 export type ScopeObject = MarkInstance | SkillInstance | Pet | Player | Battle | BattlePhaseBase
+export type ConfigTagFilter = string | { readonly tag: string; readonly markId?: string }
 export type ConfigValue =
   string | number | boolean | markId | skillId | petId | playerId | baseMarkId | baseSkillId | speciesId | null
 
@@ -193,6 +194,7 @@ export class ConfigSystem {
   // Tagged configuration system
   private tagToConfigKeys: Map<string, Set<string>> = new Map()
   private configKeyToTags: Map<string, Set<string>> = new Map()
+  private configMarkIds = new Map<string, string>()
 
   // Lifecycle management
   private isDestroyed: boolean = false
@@ -232,7 +234,7 @@ export class ConfigSystem {
         if (!newInstance.baseConfigs.has(key)) {
           if (ConfigSystem.instance.configKeyToTags.has(key)) {
             const tags = Array.from(ConfigSystem.instance.configKeyToTags.get(key)!)
-            newInstance.registerTaggedConfig(key, subject.value, tags)
+            newInstance.registerTaggedConfig(key, subject.value, tags, ConfigSystem.instance.configMarkIds.get(key))
           } else {
             newInstance.registerConfig(key, subject.value)
           }
@@ -263,6 +265,7 @@ export class ConfigSystem {
       ),
       scopedModifiers: this.scopedModifiers,
       tags: this.configKeyToTags,
+      markIds: this.configMarkIds,
     }
   }
   public restoreSnapshotState(state: ReturnType<ConfigSystem['exportSnapshotState']>): void {
@@ -280,6 +283,7 @@ export class ConfigSystem {
     this.cleanup()
     for (const [key, value] of state.base) this.registerConfig(key, value)
     for (const [key, tags] of state.tags) this.addConfigTags(key, [...tags])
+    this.configMarkIds = new Map(state.markIds)
     for (const [scope, entries] of state.scopedBase) for (const [key, value] of entries) this.set(key, value, scope)
     for (const [key, modifiers] of state.global)
       for (const modifier of modifiers) this.addScopedConfigModifier(key, modifier)
@@ -366,12 +370,13 @@ export class ConfigSystem {
   /**
    * Register a config key with tags for modifier support
    */
-  registerTaggedConfig(key: string, initialValue: ConfigValue, tags: string[]): void {
+  registerTaggedConfig(key: string, initialValue: ConfigValue, tags: string[], markId?: string): void {
     // First register the config normally
     this.registerConfig(key, initialValue)
 
     // Then add tag associations
     this.addConfigTags(key, tags)
+    if (markId !== undefined) this.configMarkIds.set(key, markId)
   }
 
   /**
@@ -436,9 +441,10 @@ export class ConfigSystem {
   /**
    * Get all config keys that have a specific tag
    */
-  getConfigKeysByTag(tag: string): string[] {
-    const configKeys = this.tagToConfigKeys.get(tag)
-    return configKeys ? Array.from(configKeys) : []
+  getConfigKeysByTag(filter: ConfigTagFilter): string[] {
+    const { tag, markId } = typeof filter === 'string' ? { tag: filter } : filter
+    const keys = Array.from(this.tagToConfigKeys.get(tag) ?? [])
+    return markId === undefined ? keys : keys.filter(key => this.configMarkIds.get(key) === markId)
   }
 
   /**
@@ -771,7 +777,7 @@ export class ConfigSystem {
    * Add a config modifier to all configs with a specific tag
    */
   addTaggedConfigModifier(
-    tag: string,
+    filter: ConfigTagFilter,
     modifierType: ConfigModifierType,
     value: ConfigValue | ReactiveValue<ConfigValue>,
     priority: number = 0,
@@ -779,7 +785,8 @@ export class ConfigSystem {
     source?: MarkInstance | SkillInstance | BattlePhaseBase,
     scope?: ScopeObject,
   ): (() => void)[] {
-    const configKeys = this.getConfigKeysByTag(tag)
+    const configKeys = this.getConfigKeysByTag(filter)
+    const tag = typeof filter === 'string' ? filter : filter.tag
     const cleanupFunctions: (() => void)[] = []
 
     for (const configKey of configKeys) {
@@ -800,7 +807,7 @@ export class ConfigSystem {
    * Add a config modifier to all configs with a specific tag (convenience method that returns single cleanup)
    */
   addTaggedConfigModifierSingle(
-    tag: string,
+    filter: ConfigTagFilter,
     modifierType: ConfigModifierType,
     value: ConfigValue | ReactiveValue<ConfigValue>,
     priority: number = 0,
@@ -809,7 +816,7 @@ export class ConfigSystem {
     scope?: ScopeObject,
   ): () => void {
     const cleanupFunctions = this.addTaggedConfigModifier(
-      tag,
+      filter,
       modifierType,
       value,
       priority,
@@ -1205,6 +1212,7 @@ export class ConfigSystem {
     // Clear all maps and arrays
     this.scopedBaseConfigs.clear()
     this.scopedModifiers.clear()
+    this.configMarkIds.clear()
     this.tagToConfigKeys.clear()
     this.configKeyToTags.clear()
     this.baseConfigs.clear()

@@ -20,8 +20,8 @@ export function buildOpponentYToZ(resolved: ReadonlyMap<string, BaseMark>) {
     effect_skill_add_mark_opponent_zhixi: markOnHit(targets.opponentActive, resolved.get('mark_zhixi')!),
     effect_skill_add_mark_opponent_zhixi_10_or_40_percent_if_has_xukongganying: (() => {
       const parameters = {
-        condition_1_0_1_percent: numberParam({ default: 10, tags: ['skill_effect_probability'], legacyAliases: [] }),
-        condition_1_1_1_percent: numberParam({ default: 40, tags: ['skill_effect_probability'], legacyAliases: [] }),
+        condition_1_0_1_percent: numberParam({ default: 10, markId: 'mark_zhixi', tags: ['skill_effect_probability'] }),
+        condition_1_1_1_percent: numberParam({ default: 40, markId: 'mark_zhixi', tags: ['skill_effect_probability'] }),
       }
       return {
         triggers: [EffectTrigger.OnHit] as const,
@@ -47,7 +47,7 @@ export function buildOpponentYToZ(resolved: ReadonlyMap<string, BaseMark>) {
     ),
     effect_skill_add_mark_opponent_zhixi_5_percent: (() => {
       const parameters = {
-        condition_1_1_percent: numberParam({ default: 5, tags: ['skill_effect_probability'], legacyAliases: [] }),
+        condition_1_1_percent: numberParam({ default: 5, markId: 'mark_zhixi', tags: ['skill_effect_probability'] }),
       }
       return {
         triggers: [EffectTrigger.OnHit] as const,
@@ -73,7 +73,7 @@ export function buildOpponentYToZ(resolved: ReadonlyMap<string, BaseMark>) {
     ),
     effect_skill_add_mark_opponent_zhongdu_5_percent: (() => {
       const parameters = {
-        condition_1_1_percent: numberParam({ default: 5, tags: ['skill_effect_probability'], legacyAliases: [] }),
+        condition_1_1_percent: numberParam({ default: 5, markId: 'mark_zhongdu', tags: ['skill_effect_probability'] }),
       }
       return {
         triggers: [EffectTrigger.OnHit] as const,

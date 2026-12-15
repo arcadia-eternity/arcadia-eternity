@@ -4,6 +4,7 @@ import {
   BaseMark,
   DamageContext,
   DamageType,
+  defineNativeEffect,
   EffectTrigger,
   effectAuthoring,
   parameterAddress,
@@ -12,6 +13,7 @@ import {
   UseSkillContext,
   type Battle,
   type baseMarkId,
+  type effectId,
 } from '@arcadia-eternity/battle/engine'
 import { SpecialDefenseChargeEffects } from '../../../../packs/base/src/effects/groups/ruike/special-defense-charge.effect'
 import { engineEffect, makeScenario } from './scenario'
@@ -75,14 +77,50 @@ function scenario() {
   return { a, b, battle, skill, opponentSkill, activate, count, has }
 }
 
-it('reads the configured stack count from the skill that grants the charge', () => {
+it.each([1, 2, 3])('caps an initial grant of %i charges at the mark limit', amount => {
   const { battle, skill, activate, count } = scenario()
   const effect = 'effect_skill_gain_special_defense_charge'
   const key = parameterAddress(effect, 'parameters', 'stack')
   expect(battle.configSystem.getConfigKeysByTag('skill_effect_stack')).toContain(key)
-  battle.configSystem.set(key, 2, skill)
+  battle.configSystem.set(key, amount, skill)
   activate(effect)
-  expect(count()).toBe(2)
+  expect(count()).toBe(Math.min(amount, 2))
+})
+
+it('uses the reduced charge cost for eligibility and payment while preserving the remaining charge', () => {
+  const { activate, battle, count, has, skill } = scenario()
+  const spend = 'effect_skill_spend_2_defense_charges_to_inflict_drowning'
+  battle.configSystem.set(parameterAddress(spend, 'parameters', 'cost'), 1, skill)
+  activate('effect_skill_gain_special_defense_charge')
+  activate('effect_skill_gain_special_defense_charge')
+  activate(spend)
+  expect(count()).toBe(1)
+  expect(has('mark_nishui')).toBe(true)
+  activate(spend)
+  expect(count()).toBe(0)
+})
+
+it.each(['veto', 'partial', 'refund'] as const)('uses the committed charge payment after a %s hook', mode => {
+  const { a, activate, count, has } = scenario()
+  activate('effect_skill_gain_special_defense_charge')
+  activate('effect_skill_gain_special_defense_charge')
+  const charge = a.activePet.marks.find(mark => mark.baseId === DEFENSE_CHARGE)!
+  charge.effects.push(
+    defineNativeEffect({
+      id: 'fixture/charge-payment' as effectId,
+      triggers: [EffectTrigger.OnBeforeConsumeStack, EffectTrigger.OnConsumeStack],
+      apply(ctx) {
+        if (ctx.parent.mark !== charge) return
+        if (ctx.trigger === EffectTrigger.OnBeforeConsumeStack) {
+          if (mode === 'veto') ctx.parent.available = false
+          if (mode === 'partial') ctx.parent.setActualAmount(1)
+        } else if (mode === 'refund') charge.stack += 1
+      },
+    }),
+  )
+  activate('effect_skill_spend_2_defense_charges_to_inflict_drowning')
+  expect(count()).toBe(mode === 'refund' ? 1 : 2)
+  expect(has('mark_nishui')).toBe(mode === 'refund')
 })
 
 it('caps defense charges at two and requires both charges to apply the status', () => {

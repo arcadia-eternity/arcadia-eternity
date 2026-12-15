@@ -19,7 +19,7 @@ export function buildDrowning(resolved: ReadonlyMap<string, BaseMark>) {
     ),
     effect_skill_add_mark_opponent_nishui_10_percent: (() => {
       const parameters = {
-        condition_1_1_percent: numberParam({ default: 10, tags: ['skill_effect_probability'], legacyAliases: [] }),
+        condition_1_1_percent: numberParam({ default: 10, markId: 'mark_nishui', tags: ['skill_effect_probability'] }),
       }
       return {
         triggers: [EffectTrigger.OnHit] as const,
@@ -35,7 +35,7 @@ export function buildDrowning(resolved: ReadonlyMap<string, BaseMark>) {
     })(),
     effect_skill_add_mark_opponent_nishui_30_percent: (() => {
       const parameters = {
-        condition_1_percent: numberParam({ default: 30, tags: ['skill_effect_probability'], legacyAliases: [] }),
+        condition_1_percent: numberParam({ default: 30, markId: 'mark_nishui', tags: ['skill_effect_probability'] }),
       }
       return {
         triggers: [EffectTrigger.OnHit] as const,
@@ -52,6 +52,7 @@ export function buildDrowning(resolved: ReadonlyMap<string, BaseMark>) {
     effect_skill_add_mark_opponent_nishui_50_percent: (() => {
       const parameters = {
         condition_1_percent: numberParam({
+          markId: 'mark_nishui',
           default: 50,
           tags: ['skill_effect_probability'],
           legacyAliases: ['effect_skill_add_mark_opponent_nishui_50_percent.probability'],
@@ -72,6 +73,7 @@ export function buildDrowning(resolved: ReadonlyMap<string, BaseMark>) {
     effect_skill_add_mark_opponent_nishui_50_percent_if_has_shunliu: (() => {
       const parameters = {
         condition_2_percent: numberParam({
+          markId: 'mark_nishui',
           default: 50,
           tags: ['skill_effect_probability'],
           legacyAliases: ['effect_skill_add_mark_opponent_nishui_50_percent_if_has_shunliu.probability'],

@@ -36,7 +36,7 @@ export class MinuotaoerEffects {
     const physicalTrap = requireMark(marks, 'mark_dingzixianjing')
     const specialTrap = requireMark(marks, 'mark_miwuxianjing')
     const poison = requireMark(marks, 'mark_zhongdu')
-    const poisonProbability = numberParam({ default: 50, tags: ['skill_effect_probability'] })
+    const poisonProbability = numberParam({ default: 50, markId: poison.id, tags: ['skill_effect_probability'] })
 
     const afterMatchingAttack = (category: 'Physical' | 'Special') => ({
       triggers: [EffectTrigger.AfterSkillHits] as const,

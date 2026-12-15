@@ -1,14 +1,29 @@
-import { conditions, numberParam, ops, type Pet, type Selector } from '@arcadia-eternity/battle/authoring'
+import {
+  conditions,
+  numberParam,
+  ops,
+  scalarParameterSchema,
+  type BaseMark,
+  type Pet,
+  type Selector,
+} from '@arcadia-eternity/battle/authoring'
 import { onSkillHit } from '../skills/skill-events'
 
 type Mark = Parameters<typeof ops.addMark>[0]
 type Options = Parameters<typeof ops.addMark>[1]
 
+export function stackAmount(amount: number, markId: string | undefined, ...tags: string[]) {
+  return numberParam({
+    default: amount,
+    markId,
+    schema: scalarParameterSchema({ kind: 'number', integer: true, minimum: 0 }),
+    tags: ['skill_effect_stack', ...tags],
+  })
+}
+
 function markApplication(target: Selector<Pet>, mark: Mark, options?: Options) {
   const stack =
-    typeof options?.stack === 'number'
-      ? numberParam({ default: options.stack, tags: ['skill_effect_stack'] })
-      : undefined
+    typeof options?.stack === 'number' ? stackAmount(options.stack, 'id' in mark ? mark.id : undefined) : undefined
   const parameters: Record<string, ReturnType<typeof numberParam>> = {}
   if (stack) parameters.stack = stack
   return {
@@ -30,7 +45,12 @@ export function chanceToMarkOnHit(
   options?: Options,
   aliases: string[] = [],
 ) {
-  const chance = numberParam({ default: percent, tags: ['skill_effect_probability'], legacyAliases: aliases })
+  const chance = numberParam({
+    default: percent,
+    markId: 'id' in mark ? mark.id : undefined,
+    tags: ['skill_effect_probability'],
+    legacyAliases: aliases,
+  })
   const { apply, parameters } = markApplication(target, mark, options)
   return {
     ...onSkillHit(apply, conditions.chance(chance)),
@@ -38,7 +58,7 @@ export function chanceToMarkOnHit(
   }
 }
 
-export function stackedMarkOnHit(target: Selector<Pet>, mark: Mark, amount: number, stackTag: string) {
-  const stack = numberParam({ default: amount, tags: ['skill_effect_stack', stackTag], legacyAliases: [] })
+export function stackedMarkOnHit(target: Selector<Pet>, mark: BaseMark, amount: number, stackTag: string) {
+  const stack = stackAmount(amount, mark.id, stackTag)
   return { ...markOnHit(target, mark, { stack }), parameters: { stack } }
 }

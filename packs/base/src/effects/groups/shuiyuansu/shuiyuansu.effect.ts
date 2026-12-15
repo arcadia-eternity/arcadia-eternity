@@ -26,7 +26,7 @@ export class ShuiyuansuEffects {
     const drowning = requireMark(marks, 'mark_nishui')
     const hasMoisture = ownerHasActiveMark(moisture.id)
     const rain = fieldHasMark('mark_global_yutian')
-    const drowningChance = numberParam({ default: 30, tags: ['skill_effect_probability'] })
+    const drowningChance = numberParam({ default: 30, markId: drowning.id, tags: ['skill_effect_probability'] })
     const chanceByWeather = values.combine(
       drowningChance,
       values.choose(rain, 2.5, 1),

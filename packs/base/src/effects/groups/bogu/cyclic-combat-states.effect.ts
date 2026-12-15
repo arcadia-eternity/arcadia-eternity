@@ -23,7 +23,7 @@ import {
 } from '../../shared/marks/mark-queries'
 import { afterSkillCheck, beforeSkillHit, onSkillHit } from '../../shared/skills/skill-events'
 
-const confusionChance = numberParam({ default: 10, tags: ['skill_effect_probability'] })
+const confusionChance = numberParam({ default: 10, markId: 'mark_hunluan', tags: ['skill_effect_probability'] })
 
 const charged = 'mark_xingfen'
 const steady = 'mark_danding'

@@ -121,6 +121,27 @@ it('uses the injected SDK with canonical parameters and synchronous custom compu
   expect(module.state).toBe('ready')
 })
 
+it('lets sandbox effects inspect the selected skill’s parameter declarations', async () => {
+  const module = await prepare(`export function createEffects({sdk,id}) {
+    return [sdk.defineCodeEffect({id:id('inspect'),sourceKind:'skill',build:({effectId})=>{
+      const stack=sdk.numberParam({default:3,tags:['skill_effect_stack'],markId:id('orb')});
+      return sdk.defineEffect({id:effectId,triggers:[sdk.EffectTrigger.TurnEnd],parameters:{stack},apply(frame){
+        const skill=frame.read(sdk.targets.selfSkills.first());
+        const [grant]=sdk.skillParameters(skill,{tag:'skill_effect_stack',markId:id('orb')});
+        if (grant.effectId!==effectId || grant.name!=='stack' || grant.tags[0]!=='skill_effect_stack' || grant.markId!==id('orb'))
+          throw Error('wrong parameter');
+        sdk.targets.ownerPet.apply(sdk.ops.heal(grant.defaultValue))(frame);
+      }});
+    }})];
+  }`)
+  const fixture = compile(module)
+  fixture.a.activePet.skills[0].effects.push(fixture.effect)
+  fixture.a.activePet.currentHp = 40
+  applyEffect(fixture.effect, fixture.ctx)
+  expect(fixture.a.activePet.currentHp).toBe(43)
+  expect(module.state).toBe('ready')
+})
+
 it('projects the applying pet and original skill into a sandbox mark effect', async () => {
   const module = await prepare(`export function createEffects({sdk,id}) {
     return [sdk.defineCodeEffect({id:id('applier'),sourceKind:'petMark',build:({effectId}) =>

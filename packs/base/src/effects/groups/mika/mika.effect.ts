@@ -13,9 +13,9 @@ import { effectGroup, type EffectLoadingContext } from '@arcadia-eternity/battle
 import { requireMark } from '../../shared/marks/mark-queries'
 
 const defenseDropChance = numberParam({ default: 25, tags: ['skill_effect_probability'] })
-const blindChance = numberParam({ default: 20, tags: ['skill_effect_probability'] })
 
 const BLIND = 'mark_shiming'
+const blindChance = numberParam({ default: 20, markId: BLIND, tags: ['skill_effect_probability'] })
 const LIGHT_SHIELD = 'mark_guangzhidun'
 const SPIN_BLADE = 'mark_huixuanguangren'
 const LIGHT_LOCK = 'mark_guangxiansuoding'

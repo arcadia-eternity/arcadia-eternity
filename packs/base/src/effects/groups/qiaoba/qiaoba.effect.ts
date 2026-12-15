@@ -15,11 +15,10 @@ import { markOnHit } from '../../shared/marks/apply-mark'
 import { activeOwnerMarks, requireMark } from '../../shared/marks/mark-queries'
 import { afterSkillCheck, beforeSkillHit, onSkillHit } from '../../shared/skills/skill-events'
 
-const stunChance = numberParam({ default: 50, tags: ['skill_effect_probability'] })
-
 const BLUE_WAVE = 'mark_lanbo'
 const BERSERK = 'mark_baozou'
 const CONFUSION = 'mark_hunmi'
+const stunChance = numberParam({ default: 50, markId: CONFUSION, tags: ['skill_effect_probability'] })
 const FEAR = 'mark_kongju'
 const BLEED = 'mark_liuxie'
 const VULNERABLE = 'mark_yishang'

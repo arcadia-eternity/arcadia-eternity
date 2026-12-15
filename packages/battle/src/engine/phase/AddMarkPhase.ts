@@ -156,6 +156,8 @@ class AddMarkPhase extends ContextPhase<AddMarkContext> {
       if (stackPhase.outcome !== 'destination-lost' || markConflicts(context.target, config.mutexGroup).length) return
     }
 
+    if (config.stackable && !(newMark instanceof StatLevelMarkInstanceImpl) && newMark.stack > config.maxStacks)
+      newMark.stack = config.maxStacks
     const target = context.target
     newMark.owner = target
     newMark.emitter = target.emitter

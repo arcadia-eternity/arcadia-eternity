@@ -23,7 +23,7 @@ export class SandstormEffects {
     const petrified = requireMark(marks, 'mark_shihua')
     const bleeding = requireMark(marks, 'mark_qiangliliuxie')
     const afraid = requireMark(marks, 'mark_haipa')
-    const petrifyChance = numberParam({ default: 30, tags: ['skill_effect_probability'] })
+    const petrifyChance = numberParam({ default: 30, markId: petrified.id, tags: ['skill_effect_probability'] })
     const grantSandstorm = targets.ownerPet.apply(ops.addMark(sandstorm, { stack: 0 }))
     const opponentHpDigit = targets.opponentActive.select(pet => pet.currentHp % 10).first()
 

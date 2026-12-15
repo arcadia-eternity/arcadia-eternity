@@ -30,6 +30,36 @@ afterEach(async () => {
   for (const battle of battles.splice(0)) await battle.cleanup()
 })
 
+it('discovers declared parameters once per address and forgets expired temporary effects', () => {
+  const { skillParameters, numberParam, defineEffect, compileEffect } = effectAuthoring
+  const { battle, a } = makeScenario()
+  battles.push(battle)
+  const skill = a.activePet.skills[0]
+  const chance = numberParam({ default: 20, tags: ['skill_effect_probability'] })
+  const effect = compileEffect(
+    defineEffect({
+      id: 'fixture/temporary',
+      parameters: { chance },
+      triggers: [EffectTrigger.OnHit],
+      apply: () => {},
+    }),
+  )
+  skill.temporaryEffects.push({ phaseId: 'first', effect }, { phaseId: 'second', effect })
+  expect(skillParameters(skill, 'skill_effect_probability')).toEqual([
+    {
+      name: 'chance',
+      effectId: effect.id,
+      defaultValue: 20,
+      address: parameterAddress(effect.id, 'parameters', 'chance'),
+      tags: ['skill_effect_probability'],
+      operations: [ConfigModifierType.delta, ConfigModifierType.override],
+    },
+  ])
+  expect(skillParameters(skill.base, 'skill_effect_probability')).toEqual([])
+  skill.temporaryEffects.length = 0
+  expect(skillParameters(skill, 'skill_effect_probability')).toEqual([])
+})
+
 it('scopes named, tagged and live parameters to one skill instance across a checkpoint', async () => {
   const { targets, ops, compileEffect, defineEffect, actions, registerEffect } = effectAuthoring
   const { battle, a, b, debuff } = makeScenario()
@@ -42,12 +72,14 @@ it('scopes named, tagged and live parameters to one skill instance across a chec
   battle.skillMap.set(other.id, other)
   const key = parameterAddress('fixture/shared', 'parameters', 'chance')
   const tag = 'skill_effect_probability'
-  const chance = effectAuthoring.numberParam({ default: 20, tags: [tag] })
+  const filter = { tag, markId: 'fixture/orb' }
+  const chance = effectAuthoring.numberParam({ default: 20, tags: [tag], markId: filter.markId })
+  const unrelated = effectAuthoring.numberParam({ default: 30, tags: [tag] })
   const shared = compileEffect(
     defineEffect({
       id: 'fixture/shared',
       triggers: [EffectTrigger.OnHit],
-      parameters: { chance },
+      parameters: { chance, unrelated },
       apply: targets.ownerPet.apply(ops.heal(chance)),
     }),
   )
@@ -55,7 +87,9 @@ it('scopes named, tagged and live parameters to one skill instance across a chec
   params.install(battle.configSystem)
   first.effects.push(shared)
   other.effects.push(shared)
-  const chosen = targets.selfSkills.where(skill => skill.id === first.id)
+  const chosen = targets.selfSkills.where(
+    skill => skill.id === first.id && effectAuthoring.skillParameters(skill, tag).length > 0,
+  )
   const source = compileEffect(
     defineEffect({
       id: 'fixture/skill-boost',
@@ -64,10 +98,10 @@ it('scopes named, tagged and live parameters to one skill instance across a chec
         targets.ownerPet.apply(ops.addTaggedParameterModifier(tag, 'delta', 5)),
         chosen.apply(ops.setParameter(params, key, 30)),
         chosen.apply(ops.addParameterModifier(params, key, 'delta', 3)),
-        chosen.apply(ops.addTaggedParameterModifier(tag, 'delta', 10)),
+        chosen.apply(ops.addTaggedParameterModifier(filter, 'delta', 10)),
         chosen.apply(
           ops.bindTaggedParameter({
-            tag,
+            ...filter,
             key: 'stacks',
             operation: 'delta',
             value: targets.sourceMark.first().attribute('stack').follow({ key: 'value' }),
@@ -92,6 +126,8 @@ it('scopes named, tagged and live parameters to one skill instance across a chec
   await battle.waitForInputReady()
   const read = (game: Battle) => game.playerA.activePet.skills.map(skill => params.read(game.configSystem, key, skill))
   expect(read(battle)).toEqual([50, 25])
+  const unrelatedKey = parameterAddress('fixture/shared', 'parameters', 'unrelated')
+  expect(params.read(battle.configSystem, unrelatedKey, first)).toBe(35)
   expect(params.read(battle.configSystem, key, b.activePet.skills[0])).toBe(20)
   const replacement = b.activePet.skills[0].base
   expect(battle.transformationSystem.applyTransformation(first, replacement, 'temporary', 0, mark)).toBe(true)
@@ -108,14 +144,19 @@ it('scopes named, tagged and live parameters to one skill instance across a chec
   const restored = restoreBattle(saved, catalog)
   battles.push(restored)
   const holder = restored.playerA.activePet
+  expect(effectAuthoring.skillParameters(holder.skills[0], filter).map(entry => entry.address)).toEqual([key])
+  expect(restored.configSystem.getConfigKeysByTag(filter)).toEqual([key])
+  expect(restored.configSystem.getConfigKeysByTag(tag)).toEqual([key, unrelatedKey])
   const boost = holder.marks.find(entry => entry.id === mark.id)!
   expect(read(restored)).toEqual([50, 25])
   boost.stack = 4
   expect(read(restored)).toEqual([52, 25])
+  expect(params.read(restored.configSystem, unrelatedKey, holder.skills[0])).toBe(35)
   removeMark(
     new RemoveMarkContext(new EffectContext(new TurnContext(restored), EffectTrigger.TurnEnd, holder.skills[0]), boost),
   )
   expect(read(restored)).toEqual([30, 20])
+  expect(params.read(restored.configSystem, unrelatedKey, holder.skills[0])).toBe(30)
 })
 
 it('restores tagged modifiers with a fresh catalog and keeps source cleanup working', async () => {

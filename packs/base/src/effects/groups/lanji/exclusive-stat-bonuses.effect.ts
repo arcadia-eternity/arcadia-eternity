@@ -59,6 +59,7 @@ export class ExclusiveStatBonusEffects {
     }
 
     const confusionChance = numberParam({
+      markId: confusion.id,
       default: 10,
       tags: ['skill_effect_probability'],
     })

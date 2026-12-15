@@ -146,6 +146,7 @@ export {
   bindings,
   ops,
   hasAuthoredParameters,
+  skillParameters,
 } from './src/engine/content/authoring/runtime'
 export { defineCodeEffect, type CodeEffectContext } from './src/engine/content/code-effects'
 export { defineNativeBehavior, type NativeBehaviorExport } from './src/engine/content/behaviors'

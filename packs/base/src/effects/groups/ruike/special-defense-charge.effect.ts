@@ -16,10 +16,10 @@ import { changeDamageAmount, changeDamagePercent } from '../../shared/damage/dam
 import { nonEffectStrikeDamage, specialDamage } from '../../shared/damage/damage-conditions'
 import { markOnHit } from '../../shared/marks/apply-mark'
 import { activeOpponentMarks, activeOwnerMarks, requireMark } from '../../shared/marks/mark-queries'
+import { stackCost } from '../../shared/marks/spend-stacks'
 import { onSkillHit } from '../../shared/skills/skill-events'
 import { afterOpponentSkill } from '../../shared/skills/skill-queries'
 
-const confusionChance = numberParam({ default: 70, tags: ['skill_effect_probability'] })
 const defenseDropChance = numberParam({ default: 35, tags: ['skill_effect_probability'] })
 
 const DEFENSE_CHARGE = 'mark_shuimang'
@@ -48,11 +48,12 @@ export class SpecialDefenseChargeEffects {
     const vulnerability = requireMark(marks, SPECIAL_VULNERABILITY)
     const accuracyPenalty = requireMark(marks, ACCURACY_PENALTY)
     const confusion = requireMark(marks, 'mark_mihuo')
+    const confusionChance = numberParam({ default: 70, markId: confusion.id, tags: ['skill_effect_probability'] })
     const drowning = requireMark(marks, 'mark_nishui')
     const freeze = requireMark(marks, 'mark_bingdong')
     const opponentDrowning = activeOpponentMarks(drowning.id)
     const opponentFrozen = activeOpponentMarks(freeze.id)
-    const spendCharges = charge.apply(ops.consumeStacks(2))
+    const cost = stackCost(2, DEFENSE_CHARGE)
 
     return defineEffects({
       effect_mark_raise_spd_by_25_per_stack: {
@@ -116,10 +117,10 @@ export class SpecialDefenseChargeEffects {
         when: conditions.all(first, conditions.chance(defenseDropChance)),
         apply: targets.skillTarget.apply(ops.changeStatStage('def', -1)),
       },
-      effect_skill_spend_2_defense_charges_to_inflict_drowning: onSkillHit(ctx => {
-        spendCharges(ctx)
-        if (!ctx.read(stacks)) targets.skillTarget.apply(ops.addMark(drowning))(ctx)
-      }, isCharged),
+      effect_skill_spend_2_defense_charges_to_inflict_drowning: {
+        parameters: { cost },
+        ...onSkillHit(charge.apply(ops.consumeStacks(cost, targets.skillTarget.apply(ops.addMark(drowning))))),
+      },
       effect_skill_inflict_special_vulnerability_with_2_defense_charges: onSkillHit(
         targets.skillTarget.apply(ops.addMark(vulnerability)),
         isCharged,

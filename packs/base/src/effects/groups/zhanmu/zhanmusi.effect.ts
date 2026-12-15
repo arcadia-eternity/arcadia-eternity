@@ -28,6 +28,7 @@ const villainId = 'mark_huaidan'
 const healingId = 'mark_tiantianshangkou'
 const goodId = 'mark_haoren'
 const freezeChance = numberParam({
+  markId: 'mark_bingdong',
   default: 50,
   tags: ['skill_effect_probability'],
 })
