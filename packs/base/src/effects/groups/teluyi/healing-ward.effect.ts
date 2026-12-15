@@ -60,6 +60,7 @@ export class HealingWardEffects {
     return defineEffects({
       effect_skill_apply_healing_ward: applySelfMark(healingWard),
       effect_skill_start_6_percent_recovery_for_five_rounds_if_healing_ward: {
+        operations: [{ operation: 'heal', target: 'self' }],
         markRelations: [{ operation: 'check', target: 'self', markId: healingWardId }],
         triggers: [EffectTrigger.OnHit, EffectTrigger.TurnEnd],
         when: ctx => (ctx.trigger === EffectTrigger.OnHit ? wardedSkill(ctx) : conditions.ownerIsActive(ctx)),

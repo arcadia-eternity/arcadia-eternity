@@ -123,6 +123,11 @@ export class FrostSummonEffects {
         apply: targets.opponentActive.apply(ops.changeStatStage('def', -1)),
       },
       effect_skill_reduce_frost_summon_rank_one_and_heal_self_quarter_hp: {
+        operations: [
+          { operation: 'removeMark', target: 'self' },
+          { operation: 'addMark', target: 'self' },
+          { operation: 'heal', target: 'self' },
+        ],
         markRelations: [
           { operation: 'check', target: 'self', markId: rankIds },
           { operation: 'remove', target: 'self', markId: rankIds },

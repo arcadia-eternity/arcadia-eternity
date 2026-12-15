@@ -174,12 +174,18 @@ export class SummonReserveEffects {
         { operation: 'add', target: 'skillTarget', markId: fearMark.id, parameters: { probability: fearChance } },
         { chance: fearChance },
       ),
-      effect_skill_gain_summon_reserve_1_to_6_and_heal_17_percent_clear_status_at_4: summonOnHit(
-        values.randomInt(1, 6),
-        4,
-        actions.sequence(heal17, clearStatus),
-        { operation: 'remove', target: 'self', mark: { tag: ['status', 'exceptional'] } },
-      ),
+      effect_skill_gain_summon_reserve_1_to_6_and_heal_17_percent_clear_status_at_4: {
+        ...summonOnHit(values.randomInt(1, 6), 4, actions.sequence(heal17, clearStatus), {
+          operation: 'remove',
+          target: 'self',
+          mark: { tag: ['status', 'exceptional'] },
+        }),
+        operations: [
+          { operation: 'addMark', target: 'self' },
+          { operation: 'heal', target: 'self' },
+          { operation: 'removeMark', target: 'self' },
+        ],
+      },
       effect_skill_gain_summon_reserve_1_to_2_and_add_25_percent_damage_at_2: {
         parameters: { damagePercent, requiredGain: damageThreshold },
         markRelations: summonRelations,

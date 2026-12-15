@@ -59,6 +59,7 @@ export class UnderworldEffects {
       },
       effect_skill_add_mark_self_siwangzhaohuan_before_hit: beforeSkillHit(owner.apply(ops.addMark(summon))),
       effect_mark_heal_defeated_opponent_hp_before_first_hit: {
+        operations: [{ operation: 'heal', target: 'self' }],
         triggers: [EffectTrigger.SkillUseEnd],
         when: ctx => conditions.selfUsesSkill(ctx) && ctx.parent.defeated,
         apply: ctx => {

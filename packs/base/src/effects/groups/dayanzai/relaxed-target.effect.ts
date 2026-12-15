@@ -1,4 +1,5 @@
 import {
+  actions,
   conditions,
   contexts,
   defineEffects,
@@ -42,11 +43,10 @@ function boostPartner(species: string, stat: 'def' | 'spd') {
 }
 
 function everyHit(period: number, apply: Action): Action {
-  return ctx => {
-    const count = (ctx.getEffectState(uses) + 1) % period
-    ctx.ops.setEffectState(uses, count)
-    if (count === 0) apply(ctx)
-  }
+  return actions.sequence(
+    ctx => ctx.ops.setEffectState(uses, (ctx.getEffectState(uses) + 1) % period),
+    actions.choose(ctx => ctx.getEffectState(uses) === 0, apply),
+  )
 }
 
 @effectGroup({ id: 'relaxed-target-and-periodic-hits' })

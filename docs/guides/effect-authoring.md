@@ -44,6 +44,35 @@
 
 实例印记参数在 `OnMarkCreated` 之前注入。叠层合并时校验参数兼容性，冲突在副作用前拒绝。快照恢复时需注册同一参数合同。
 
+### 查询效果操作
+
+`operationsOf(source, filter?)` 列出已编译效果、技能或印记可能直接执行的操作。技能和印记原型只查询自身效果，实例还包含当前挂载的临时效果。`hasOperation(filter)` 可以直接传给 `.where()`。
+
+```ts
+const healers = targets.selfSkills.where(hasOperation('heal'))
+const drains = targets.ownerMarks.where(hasOperation({ operation: 'reduceRage', target: 'opponent' }))
+const heals = operationsOf(skill, { operation: 'heal', target: 'self' })
+```
+
+操作名与 `ops` 的方法名一致。每条结果包含 `effectId`、`operation` 和可确定的 `target`。同一效果对同一目标重复执行同名操作只列一条。无法静态确定目标时，按操作名仍能查到，指定目标则不匹配。
+
+查询会合并 `actions.sequence`、`actions.choose` 的两条分支和 `consumeStacks` 的支付成功动作，不执行条件、抽取随机数或追踪后续触发的其他效果。普通攻击的基础伤害不计入 `dealDamage`。例如雷龙之息按实际伤害的 25% 回复体力，能查到 `heal`，即使公式没有可单独修改的治疗量参数。
+
+用选择器 `.apply(ops.heal(...))` 构建动作时，编译器会自动登记。自定义回调内部的操作可以通过 `operations` 补充声明。声明仅用于查询，不执行动作。
+
+```ts
+const recovery = defineEffect({
+  id: 'example_recovery',
+  triggers: [EffectTrigger.TurnEnd],
+  operations: [{ operation: 'heal', target: 'self' }],
+  apply(frame) {
+    targets.ownerPet.apply(ops.heal(10))(frame)
+  },
+})
+```
+
+`tag` 适合拳系、吸血等创作者定义的分类。`hasOperation('heal')` 同时匹配直接回血和通过伤害回血。查询具体印记的施加、消耗、移除等关系时使用 `hasMarkRelation`。
+
 ### 技能与印记关联
 
 `skillMarkRelations(skill, filter?)` 查询技能可能直接执行的印记操作。`BaseSkill` 只包含原型效果，`SkillInstance` 还包含当前的临时效果。查询不执行条件或动作，也不消耗随机数。`hasMarkRelation(filter)` 可以直接传给 `.where()`。
@@ -169,7 +198,18 @@ const burnBoost = targets.selfPlayer.apply(
 
 第一条只影响持有者的指定技能。第二条影响全队所有关联到施加烧伤的技能，包括后备精灵。`markRelation` 使用 `hasMarkRelation` 的查询语义，表示技能可能执行该操作，无需本次实际施加成功。
 
-筛选条件可组合 `baseId`（单个 ID 或数组）、`tag`、`element`、`category`、`exceptCategory` 和 `markRelation`，同时指定时取交集。`{}` 匹配作用域内的所有技能。修饰量和优先级在安装时读取。规则和实例修饰共用技能属性计算，按优先级从高到低应用，同优先级依次应用实例、精灵和阵营修饰。
+筛选条件可组合 `baseId`（单个 ID 或数组）、`tag`、`element`、`category`、`exceptCategory`、`hasOperation` 和 `markRelation`，同时指定时取交集。`{}` 匹配作用域内的所有技能。修饰量和优先级在安装时读取。规则和实例修饰共用技能属性计算，按优先级从高到低应用，同优先级依次应用实例、精灵和阵营修饰。
+
+`hasOperation` 在技能属性和效果参数规则中都筛选整个来源。下例让全队能给自己回血的技能少消耗 5 点怒气，另外让持有者身上带有治疗操作的印记多回 3 点怒气。第二条只调整这些印记的 `rageGain` 参数。
+
+```ts
+const discountHealing = targets.selfPlayer.apply(
+  ops.addSkillModifier({ hasOperation: { operation: 'heal', target: 'self' } }, 'rage', 'delta', -5),
+)
+const bonusRage = targets.ownerPet.apply(
+  ops.addEffectParameterModifier({ kind: 'mark', hasOperation: 'heal', role: 'rageGain' }, 'delta', 3),
+)
+```
 
 选招、随机候选筛选、技能消息和出招初始化都读取修饰后的属性。免费追击仍免除怒耗。依赖本次攻击目标、场地或连击结果的加成留在出招阶段判断。
 

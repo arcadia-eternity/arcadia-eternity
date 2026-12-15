@@ -1,4 +1,5 @@
 import {
+  actions,
   conditions,
   contexts,
   defineEffects,
@@ -75,9 +76,7 @@ function drainWhen(gender: Condition, amount: number) {
       ctx.trigger === EffectTrigger.OnHit
         ? conditions.selfUsesSkill(ctx) && gender(ctx)
         : conditions.thisEffectCausedDamage(ctx)) satisfies Condition<EffectTrigger.OnHit | EffectTrigger.OnDamage>,
-    apply: (ctx => (ctx.trigger === EffectTrigger.OnHit ? drain(ctx) : restore(ctx))) satisfies Action<
-      EffectTrigger.OnHit | EffectTrigger.OnDamage
-    >,
+    apply: actions.choose(ctx => ctx.trigger === EffectTrigger.OnHit, drain, restore),
   }
 }
 

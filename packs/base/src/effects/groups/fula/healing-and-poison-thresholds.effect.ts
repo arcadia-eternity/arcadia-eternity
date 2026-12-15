@@ -54,10 +54,7 @@ export class HealingAndPoisonThresholdEffects {
       effect_mark_recovery_charge_heal_one_sixth_and_consume_at_2: {
         triggers: [EffectTrigger.OnStack],
         when: ctx => ctx.parent.existingMark === ctx.read(targets.sourceMark.first()) && reachedSecondStack(ctx),
-        apply: ctx => {
-          applyRecoveryChargeHeal(ctx)
-          consumeRecoveryCharges(ctx)
-        },
+        apply: actions.sequence(applyRecoveryChargeHeal, consumeRecoveryCharges),
       },
       effect_emblem_increase_healing_20_percent_if_has_recovery_charge: {
         triggers: [EffectTrigger.OnBeforeHeal],

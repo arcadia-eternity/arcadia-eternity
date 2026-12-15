@@ -83,6 +83,22 @@ it('links all declared skill stack gains and costs to known base marks', () => {
   }
 })
 
+it('discovers healing from damage, periodic actions and custom calculations', () => {
+  const directory = content()
+  const skill = directory.getSkill('skill_leilongzhixi' as baseSkillId)
+  const { operationsOf, hasOperation, parametersOf } = effectAuthoring
+  expect(parametersOf(skill, { role: 'heal' })).toEqual([])
+  expect(operationsOf(skill, 'heal')).toEqual([
+    { effectId: 'effect_skill_heal_25_percent_damage_dealt', operation: 'heal', target: 'self' },
+  ])
+  expect(hasOperation({ operation: 'heal', target: 'opponent' })(skill)).toBe(false)
+  const healsSelf = hasOperation({ operation: 'heal', target: 'self' })
+  for (const id of ['skill_duyanlianxi', 'skill_fengwenfushi', 'skill_guiyinanguadeng', 'skill_senzhiyuan'])
+    expect(healsSelf(directory.getSkill(id as baseSkillId)), id).toBe(true)
+  const mark = directory.getMark('mark_mohuaxingtai' as baseMarkId)
+  expect(operationsOf(mark, 'heal').map(row => row.target)).toEqual(['self', 'opponent'])
+})
+
 it('infers mark relations once per effect, mark and operation across repeated skills', () => {
   const directory = content()
   const exchange = directory.getSkill('skill_zhengqihuishou' as baseSkillId)

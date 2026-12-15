@@ -61,6 +61,7 @@ export class RiverKappaEffects {
         apply: targets.ownerPet.apply(ops.heal(30)),
       },
       effect_ability_heal_quarter_max_hp_when_field_changes_to_rain: {
+        operations: [{ operation: 'heal', target: 'self' }],
         triggers: [EffectTrigger.OnBeforeAddMark, EffectTrigger.OnAnyMarkAdded],
         when: ctx =>
           conditions.ownerIsActive(ctx) && applyingMark(rain)(ctx) && ctx.parent.target === ctx.parent.battle,

@@ -7,7 +7,6 @@ import {
   numberParam,
   ops,
   targets,
-  type Action,
   type Condition,
 } from '@arcadia-eternity/battle/authoring'
 import { effectGroup, type EffectLoadingContext } from '@arcadia-eternity/battle/effect-loading'
@@ -89,9 +88,7 @@ export class InitiativeWindowEffects {
           ctx.trigger === EffectTrigger.OnHit
             ? conditions.selfUsesSkill(ctx)
             : conditions.thisEffectCausedDamage(ctx)) satisfies Condition<EffectTrigger.OnHit | EffectTrigger.OnDamage>,
-        apply: (ctx => (ctx.trigger === EffectTrigger.OnHit ? drain(ctx) : restore(ctx))) satisfies Action<
-          EffectTrigger.OnHit | EffectTrigger.OnDamage
-        >,
+        apply: actions.choose(ctx => ctx.trigger === EffectTrigger.OnHit, drain, restore),
       },
       effect_skill_ignore_shield_during_initiative_window: afterSkillCheck(
         contexts.skillUse.apply(ops.setIgnoreShield()),

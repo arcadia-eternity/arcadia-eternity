@@ -152,6 +152,30 @@ it('换招按当前技能重新匹配，实例改造仍保留，怒耗相同的�
   watcher.unsubscribe()
 })
 
+it('按操作匹配后取得的技能，临时效果只改变当前实例的查询与怒耗', () => {
+  const { battle, owner, opponent } = petBattle('pet_dilan', ['skill_dianran'])
+  const { ops, targets, hasOperation, operationsOf } = effectAuthoring
+  const filter = { operation: 'heal', target: 'self' } as const
+  installRule(
+    owner,
+    'fixture/healing',
+    targets.selfPlayer.apply(ops.addSkillModifier({ hasOperation: filter }, 'rage', 'delta', -5)),
+  )
+  const donor = battle.skillForCast(owner.activePet, 'skill_leilongzhixi')
+  expect(donor.rage).toBe(donor.base.rage - 5)
+  expect(battle.skillForCast(opponent.activePet, donor.baseId).rage).toBe(donor.base.rage)
+  const move = owner.activePet.skills[0]!
+  const phase = new SkillPhase(new UseSkillContext(new TurnContext(battle), owner, owner.activePet, move.target, move))
+  expect(hasOperation('heal')(move)).toBe(false)
+  phase.addTemporaryEffect(move, donor.effects[0]!)
+  expect(operationsOf(move, filter)).toEqual(operationsOf(donor, filter))
+  expect(operationsOf(move.base, filter)).toEqual([])
+  expect(move.rage).toBe(move.base.rage - 5)
+  phase.releaseEffects()
+  expect(operationsOf(move, filter)).toEqual([])
+  expect(move.rage).toBe(move.base.rage)
+})
+
 it('类别筛选对多个候选只减费一次，临时效果和运行时查询共用当前目录', () => {
   const { battle, owner, opponent } = petBattle('pet_dilan', ['skill_dianran'])
   const { targets, ops, skillMarkRelations, compileEffect } = effectAuthoring
@@ -532,7 +556,11 @@ it('快照保留印记参数规则，临时效果挂载和释放会刷新订阅'
     id: 'fixture/mark-heal-rule',
     triggers: [EffectTrigger.TurnStart],
     apply: targets.ownerPet.apply(
-      ops.addEffectParameterModifier({ kind: 'mark', baseId: source.baseId, role: 'heal' }, 'delta', 5),
+      ops.addEffectParameterModifier(
+        { kind: 'mark', baseId: source.baseId, hasOperation: 'heal', role: 'heal' },
+        'delta',
+        5,
+      ),
     ),
   })
   applyEffect(rule, new EffectContext(new TurnContext(battle), EffectTrigger.TurnStart, source))
@@ -551,8 +579,11 @@ it('快照保留印记参数规则，临时效果挂载和释放会刷新订阅'
       changes.push(value),
     )
     for (const effect of donor.effects) phase.addTemporaryEffect(emblem, effect)
+    expect(effectAuthoring.hasOperation('heal')(donor)).toBe(true)
+    expect(effectAuthoring.hasOperation('heal')(emblem)).toBe(true)
     expect(parametersOf(emblem, { role: 'heal' })).toEqual([heal])
     phase.releaseEffects()
+    expect(effectAuthoring.hasOperation('heal')(emblem)).toBe(false)
     watcher.unsubscribe()
     expect(parametersOf(emblem, { role: 'heal' })).toEqual([])
     expect(changes).toEqual([15, 20, 15])

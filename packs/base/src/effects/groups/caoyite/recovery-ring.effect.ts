@@ -48,6 +48,7 @@ export class RecoveryRing {
         apply: changeDamageAmount(-20),
       },
       effect_mark_heal_50_every_third_turn: {
+        operations: [{ operation: 'heal', target: 'self' }],
         triggers: [EffectTrigger.TurnEnd],
         when: conditions.ownerIsActive,
         apply: ctx => {

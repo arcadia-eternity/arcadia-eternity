@@ -1,4 +1,5 @@
 import {
+  actions,
   conditions,
   contexts,
   defineEffects,
@@ -82,12 +83,12 @@ export class ShixiangguiEffects {
       effect_mark_heal_both_active_pets_25_percent_max_hp_on_last_turn: {
         triggers: [EffectTrigger.TurnEnd],
         when: conditions.all(conditions.ownerIsActive, sourceMarkOnLastTurn),
-        apply: ctx => {
-          targets.ownerPet.apply(ops.heal(targets.ownerPet.first().map(pet => Math.floor(pet.stat.maxHp / 4))))(ctx)
+        apply: actions.sequence(
+          targets.ownerPet.apply(ops.heal(targets.ownerPet.first().map(pet => Math.floor(pet.stat.maxHp / 4)))),
           targets.opponentActive.apply(
             ops.heal(targets.opponentActive.first().map(pet => Math.floor(pet.stat.maxHp / 4))),
-          )(ctx)
-        },
+          ),
+        ),
       },
       effect_mark_prevent_special_attack_damage_50_percent: {
         triggers: [EffectTrigger.OnDamageReplacement],
