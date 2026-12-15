@@ -36,7 +36,7 @@ import {
   type petId,
   type BattleRng,
   type TimerConfig,
-  AIPlayer,
+  defaultPolicy,
   type baseSkillId,
   type baseMarkId,
   type effectId,
@@ -193,10 +193,11 @@ export function makeScenario(
   function pet(id: string, base: Species, skills: BaseSkill[]) {
     return new Pet(id, id as petId, base, 50, evs, evs, Nature.Hardy, skills, id === 'A/lead' ? ability : undefined)
   }
-  const a = new (ai ? AIPlayer : Player)('A', 'A' as playerId, [
+  const a = new Player('A', 'A' as playerId, [
     pet('A/lead', good, [leadSkill ?? setup]),
     pet('A/reserve', good, [strike]),
   ])
+  if (ai) a.controller = defaultPolicy
   const b = new Player('B', 'B' as playerId, [pet('B/lead', weak, [tap]), pet('B/reserve', weak, [tap])])
   const battle = createBattle(
     a,

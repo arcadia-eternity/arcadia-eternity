@@ -626,7 +626,10 @@ it('creates the built-in AI and keeps its decision timer paused', async () => {
   expect(await system.getPlayerTimerState(f.players[0].id as playerId)).toMatchObject({ state: 'running' })
   expect(await system.getPlayerTimerState(f.players[1].id as playerId)).toMatchObject({ state: 'paused' })
   const frame = JSON.parse((await system.createRuntimeSnapshot()).payload).battle
-  expect(frame.nodes.some((node: { kind: string }) => node.kind === 'AIPlayer')).toBe(true)
+  expect(frame.nodes[frame.nodes[frame.root.ref].fields.playerB.ref]).toMatchObject({
+    kind: 'Player',
+    fields: { controller: 'default' },
+  })
 })
 
 it('starts optional team selection and restores the selected native roster without repeating it', async () => {

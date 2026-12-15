@@ -5,6 +5,7 @@ import { SwitchPetPhase } from './switch'
 import { DetermineSelectionsPhase } from './selection'
 import { prepareSwitchSkills } from './switchSkill'
 import type { Battle } from '../battle'
+import { collectDecisions } from '../controller'
 
 /**
  * BattleSwitchContext for battle-level switch phase
@@ -101,6 +102,7 @@ export class BattleSwitchPhase extends InteractivePhase<BattleSwitchContext> {
           this.battle.phaseManager.run(new DetermineSelectionsPhase(this.battle, player))
         }
       this.battle.timerManager.startSwitchPhase(playersNeedingSwitch.map(player => player.id))
+      collectDecisions(playersNeedingSwitch)
     }
 
     // 发送更换请求消息

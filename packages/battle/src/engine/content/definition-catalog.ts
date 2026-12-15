@@ -13,6 +13,7 @@ import { Effect } from '../effect'
 import type { BaseMark } from '../mark'
 import type { Species } from '../pet'
 import type { Player } from '../player'
+import type { BattlePolicy } from '../controller'
 import type { BaseSkill } from '../skill'
 import { SnapshotCatalog, snapshotBattle, restoreBattle } from '../snapshot'
 import { effectParameters as authoredParameters, hasAuthoredParameters, registerEffect } from './authoring/runtime'
@@ -64,6 +65,7 @@ export interface ContentPrototypeData {
 /** Executable exports are supplied by the trusted host, never metadata. */
 export interface BehaviorCatalogRegistrations {
   readonly nativeExports?: readonly NativeBehaviorExport[]
+  readonly policies?: Readonly<Record<string, BattlePolicy>>
 }
 /** Trusted registration may reference the canonical marks allocated from saved metadata. */
 export type BehaviorCatalogOptions =
@@ -267,6 +269,7 @@ export function createContentCatalog(
       freezeContent(prototype)
       catalog.registerContent(`${kind}:${id}`, prototype)
     }
+  for (const [id, policy] of Object.entries(behaviorOptions.policies ?? {})) catalog.registerPolicy(id, policy)
   catalog.seal()
   const token = Object.freeze({})
   return Object.freeze({
@@ -287,11 +290,21 @@ export function createContentCatalog(
     /** Validate the whole creation batch before allocating any domain instances. */
     parsePlayers(
       raw: readonly unknown[],
-      options: { aiPlayerIds?: readonly string[]; enhancementActive?: boolean; individualValueMax?: number } = {},
+      options: {
+        aiPlayerIds?: readonly string[]
+        controllers?: Readonly<Record<string, string>>
+        enhancementActive?: boolean
+        individualValueMax?: number
+      } = {},
     ): Player[] {
       const players = raw.map(value => PlayerSchema.parse(value))
-      const ai = new Set(options.aiPlayerIds)
-      for (const id of ai) if (!players.some(player => player.id === id)) throw new Error(`Unknown AI player: ${id}`)
+      const controllers = new Map<string, BattlePolicy>()
+      const assign = (id: string, key: string) => {
+        if (!players.some(player => player.id === id)) throw new Error(`Unknown AI player: ${id}`)
+        controllers.set(id, catalog.resolvePolicy(key))
+      }
+      for (const id of options.aiPlayerIds ?? []) assign(id, 'default')
+      for (const [id, key] of Object.entries(options.controllers ?? {})) assign(id, key)
       for (const player of players)
         for (const pet of player.team) {
           // PlayerSchema.parse produced a battle-local copy. A disabled stage is saved training history only.
@@ -305,7 +318,7 @@ export function createContentCatalog(
         }
       return players.map(player =>
         PlayerParser.parse(player, teamLookup, {
-          ai: ai.has(player.id),
+          controller: controllers.get(player.id),
           individualValueMax: options.individualValueMax,
         }),
       )

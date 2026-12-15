@@ -1,5 +1,13 @@
 export * from './attributeSystem'
 export * from './battle'
+export {
+  chooseAction,
+  type BattlePolicy,
+  type DecisionAction,
+  type DecisionContext,
+  type DecisionSkill,
+} from './controller'
+export * from './policies'
 export type { EngineMessage, HistoryOptions } from './history'
 export * from './config'
 export * from './context'

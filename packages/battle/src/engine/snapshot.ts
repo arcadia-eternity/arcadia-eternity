@@ -5,7 +5,9 @@ import mitt from 'mitt'
 import { z } from 'zod'
 import { BattleStatus, BattlePhase, type EffectTrigger, type Events } from '@arcadia-eternity/const'
 import { Battle } from './battle'
-import { Player, AIPlayer } from './player'
+import { Player } from './player'
+import type { BattlePolicy } from './controller'
+import { battlePolicies } from './policies'
 import { assertMarkScope, ownsMarkTarget } from './markOwner'
 import { pendingOpening, prepareOpening } from './opening'
 import { Pet } from './pet'
@@ -79,6 +81,24 @@ export class SnapshotCatalog {
   }
   private assertWritable(): void {
     if (this.sealed) throw new Error('Snapshot catalog is sealed')
+  }
+  private policies = new Map<string, BattlePolicy>(Object.entries(battlePolicies))
+  registerPolicy(id: string, policy: BattlePolicy): this {
+    this.assertWritable()
+    if (!id.trim() || id.length > 256 || typeof policy !== 'function') throw new Error('Invalid battle policy')
+    if (this.policies.has(id) || [...this.policies.values()].includes(policy))
+      throw new Error(`Duplicate battle policy: ${id}`)
+    this.policies.set(id, policy)
+    return this
+  }
+  resolvePolicy(id: string): BattlePolicy {
+    const policy = this.policies.get(id)
+    if (!policy) throw new Error(`Unknown battle policy: ${id}`)
+    return policy
+  }
+  policyKey(policy: BattlePolicy): string {
+    for (const [key, registered] of this.policies) if (registered === policy) return key
+    throw new Error('Unregistered battle policy cannot be snapshotted')
   }
   private effects = new Map<string, Effect<EffectTrigger>>()
   private effectKeys = new WeakMap<Effect<EffectTrigger>, string>()
@@ -300,11 +320,11 @@ const ledger = {
   },
   Player: {
     ctor: Player,
-    fields: 'lastStateMessage selection disabledSelections activePet attributeSystem name id team marks',
+    fields: 'lastStateMessage selection disabledSelections activePet attributeSystem name id team marks controller',
     runtime: 'emitter battle owner messageCallbacks',
   },
   AIPlayer: {
-    ctor: AIPlayer,
+    ctor: Player,
     fields:
       'lastStateMessage selection disabledSelections activePet attributeSystem name id team marks decisionPending phaseChangeRegistered',
     runtime: 'emitter battle owner messageCallbacks',
@@ -361,7 +381,7 @@ type LedgerKind = keyof typeof ledger
 const restoredClamps = new WeakMap<object, () => void>()
 const kinds = Object.keys(ledger) as LedgerKind[]
 function specFor(object: object): LedgerKind | undefined {
-  return kinds.find(kind => Object.getPrototypeOf(object) === ledger[kind].ctor.prototype)
+  return kinds.find(kind => kind !== 'AIPlayer' && Object.getPrototypeOf(object) === ledger[kind].ctor.prototype)
 }
 function readFields(object: object, kind: LedgerKind): Record<string, unknown> {
   const spec = ledger[kind],
@@ -519,9 +539,7 @@ export function snapshotBattle(
       const state = value.exportSnapshotState()
       validateEffectStateSnapshot(battle, state)
       write('config', { state })
-    } else if (value instanceof AIPlayer && Reflect.get(value, 'decisionPending'))
-      throw new Error('AI decision is not at a snapshot boundary')
-    else {
+    } else {
       const kind = specFor(value)
       if (kind) {
         if (value instanceof Modifier) {
@@ -539,6 +557,10 @@ export function snapshotBattle(
           markParameterContract(value.base)?.validateScope(battle.configSystem.exportSnapshotState(), value)
         }
         const fields = readFields(value, kind)
+        if (value instanceof Player) {
+          if (value.controller === undefined) delete fields.controller
+          else fields.controller = catalog.policyKey(value.controller)
+        }
         if (value instanceof Battle) {
           const rng: unknown = Reflect.get(value, 'rng')
           if (!(rng instanceof GameRng)) throw new Error('Injected RNG requires a snapshot adapter')
@@ -687,6 +709,14 @@ export function restoreBattle(input: unknown, catalog: SnapshotCatalog): Battle 
     snapshot.nodes.forEach((node, index) => {
       const object = objects[index] as object
       const fields = Object.fromEntries(Object.entries(node.fields).map(([key, value]) => [key, decode(value)]))
+      if (node.kind === 'AIPlayer') {
+        if (fields.decisionPending !== false) throw new Error('Invalid pending AI decision')
+        delete fields.decisionPending
+        delete fields.phaseChangeRegistered
+        fields.controller = battlePolicies.default
+      } else if (node.kind === 'Player' && fields.controller !== undefined) {
+        fields.controller = catalog.resolvePolicy(fields.controller as string)
+      }
       if (node.kind === 'Battle' && fields.individualValueMax === undefined) fields.individualValueMax = 31
       if (node.kind === 'BaseStatLevelMark') {
         // The wire field predates the typed accessor.
@@ -950,7 +980,6 @@ export function restoreBattle(input: unknown, catalog: SnapshotCatalog): Battle 
         set(object, { battle, owner: battle, emitter, messageCallbacks: [] })
         initializePlayerRelations(object)
         battle.registerListener(object.handleMessage.bind(object))
-        if (object instanceof AIPlayer) object.restoreSnapshotRuntime()
       } else if (object instanceof Pet || object instanceof MarkInstanceImpl) set(object, { emitter })
       if (object instanceof Pet) initializePetRelations(object)
       else if (object instanceof MarkInstanceImpl || object instanceof SkillInstance) {
@@ -1161,6 +1190,11 @@ function validateSnapshot(input: unknown, catalog: SnapshotCatalog): BattleSnaps
       if (Object.keys(node.fields).some(key => !allowed.has(key))) throw new Error('Unknown snapshot domain field')
       const optional = new Set(node.kind === 'Pet' ? ['currentAbility', 'currentEmblem'] : [])
       if (node.kind === 'Player' || node.kind === 'AIPlayer') optional.add('marks')
+      if (node.kind === 'Player') {
+        optional.add('controller')
+        if (node.fields.controller !== undefined && typeof node.fields.controller !== 'string')
+          throw new Error('Invalid snapshot controller')
+      }
       if (node.kind === 'ConfigModifier') {
         optional.add('eventFilter')
         optional.add('skillFilter')

@@ -20,6 +20,7 @@ export interface SandboxBattleInput {
   readonly environment: SandboxEnvironment
   readonly players: readonly unknown[]
   readonly aiPlayerIds?: readonly string[]
+  readonly controllers?: Readonly<Record<string, string>>
   readonly options?: BattleOptions
   readonly hostOptions?: NativeBattleHostOptions
 }
@@ -222,6 +223,7 @@ export class SandboxBattleRuntime {
       this.health()
       const [first, second] = content.parsePlayers(input.players, {
         aiPlayerIds: input.aiPlayerIds,
+        controllers: input.controllers,
         individualValueMax: input.options?.individualValueMax,
         enhancementActive: input.options?.enhancementActive === true,
       })

@@ -213,7 +213,13 @@ export class BattleHistory<Perspective extends View = 'player'> {
     }
     return new HistoryQuery(matches, this.turn, message => this.ancestors(message))
   }
-  read({ after, limit = 128, type, actorId, turn }: HistoryFilter = {}) {
+  read(filter?: HistoryFilter) {
+    return this.readPage(filter, message => message)
+  }
+  protected readPage<Entry extends FullMessage>(
+    { after, limit = 128, type, actorId, turn }: HistoryFilter = {},
+    project: (message: HistoryMessage<HistoryMessageType, Perspective>) => Entry,
+  ) {
     if (
       (after !== undefined && (!Number.isSafeInteger(after) || after < -1)) ||
       !Number.isSafeInteger(limit) ||
@@ -221,16 +227,17 @@ export class BattleHistory<Perspective extends View = 'player'> {
       limit > 512
     )
       throw new RangeError('Invalid battle history page')
-    const messages: HistoryMessage<HistoryMessageType, Perspective>[] = []
+    const messages: Entry[] = []
     for (const message of this.messages.values()) {
       if (
         (after !== undefined && (message.sequenceId === undefined || message.sequenceId <= after)) ||
         (type && message.type !== type) ||
-        (actorId !== undefined && actor(message) !== actorId) ||
         (turn !== undefined && message.turn !== turn)
       )
         continue
-      messages.push(message)
+      const entry = project(message)
+      if (actorId !== undefined && actor(entry) !== actorId) continue
+      messages.push(entry)
       if (messages.length === limit) break
     }
     return {

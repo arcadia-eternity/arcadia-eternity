@@ -1,5 +1,5 @@
 import {
-  AIPlayer,
+  defaultPolicy,
   AddMarkContext,
   EffectContext,
   addMark,
@@ -317,7 +317,7 @@ it('validates a whole player creation batch before allocating instances', () => 
   battles.push(directory.createBattle(a, b, { timerConfig: { enabled: false } }))
 })
 
-it('creates the existing AI class through the native content entry and accounts for its actual decisions', async () => {
+it('assigns a controller to an ordinary player and accounts for its actual decisions', async () => {
   vi.useFakeTimers()
   const directory = content(),
     teams = input.teams.map((team, index) => ({
@@ -333,8 +333,9 @@ it('creates the existing AI class through the native content entry and accounts 
     system = new LocalBattleSystem(battle, directory)
   battles.push(battle)
   systems.push(system)
-  expect(a).not.toBeInstanceOf(AIPlayer)
-  expect(b).toBeInstanceOf(AIPlayer)
+  expect(a.controller).toBeUndefined()
+  expect(b.constructor).toBe(a.constructor)
+  expect(b.controller).toBe(defaultPolicy)
   await system.ready()
   expect(b.selection?.type).toBe('use-skill')
   expect(battle.getActionLog()).toMatchObject([{ turn: 0, selection: b.selection }])
@@ -373,7 +374,7 @@ it('creates the existing AI class through the native content entry and accounts 
   })
   systems.push(target)
   await target.restoreRuntimeSnapshot(saved)
-  expect(restored!.playerB).toBeInstanceOf(AIPlayer)
+  expect(restored!.playerB.controller).toBe(defaultPolicy)
   await target.ready()
   expect(await target.getState(undefined, true)).toEqual(savedState)
   expect(restored!.getActionLog()).toHaveLength(3)
