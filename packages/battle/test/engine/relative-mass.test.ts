@@ -25,7 +25,7 @@ import {
 } from '@arcadia-eternity/battle/engine'
 import { RelativeMassEffects } from '../../../../packs/base/src/effects/groups/hongwei/relative-mass.effect'
 import { DamageThresholdsGeneratedEffects } from '../../../../packs/base/src/effects/shared/damage/damage-thresholds.effect'
-import { engineEffect, makeScenario } from './scenario'
+import { engineEffect, installEffectParameters, makeScenario } from './scenario'
 
 const battles: Battle[] = []
 afterEach(async () => {
@@ -60,6 +60,7 @@ function fixture() {
       [charge.id, charge],
     ]),
   })
+  installEffectParameters(battle.configSystem, effects)
   mass.effects.push(engineEffect(DynamicContributionsGeneratedEffects.build().effect_mark_add_weight_stack_x50))
   charge.effects.push(engineEffect(effects.effect_mark_double_next_physical_skill_power))
 

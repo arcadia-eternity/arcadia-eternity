@@ -9,10 +9,26 @@ import {
   values,
 } from '@arcadia-eternity/battle/authoring'
 import { damageHpLoss } from '../../damage/damage-result'
+import { markCount } from '../../marks/apply-mark'
 import { activeOwnerMarks, ownerHasActiveMark, ownerHasMark } from '../../marks/mark-queries'
 import { onSkillHit } from '../../skills/skill-events'
 
 export function buildSkillMarkApplications(resolved: ReadonlyMap<string, BaseMark>) {
+  function damageMark(mark: BaseMark) {
+    const stackLimit = markCount(800, mark.id)
+    return {
+      triggers: [EffectTrigger.OnDamage] as const,
+      priority: 0,
+      when: conditions.selfUsesSkill,
+      parameters: { stackLimit },
+      markRelations: [{ operation: 'add', markId: mark.id, parameters: { stackLimit } }] as const,
+      apply: targets.opponentActive.apply(
+        ops.addMark(mark, {
+          stack: values.combine(damageHpLoss, stackLimit, Math.min),
+        }),
+      ),
+    }
+  }
   return defineEffects({
     effect_skill_add_mark_anzhilingyu_or_anyinglingyu: onSkillHit(
       actions.sequence(
@@ -111,18 +127,7 @@ export function buildSkillMarkApplications(resolved: ReadonlyMap<string, BaseMar
         ),
       ),
     ),
-    effect_skill_add_mark_opponent_baiya_equal_damage_max_800: {
-      triggers: [EffectTrigger.OnDamage],
-      priority: 0,
-      when: conditions.selfUsesSkill,
-      apply: actions.sequence(
-        targets.opponentActive.apply(
-          ops.addMark(resolved.get('mark_baiya')!, {
-            stack: damageHpLoss.map(n => Math.min(n, 800)),
-          }),
-        ),
-      ),
-    },
+    effect_skill_add_mark_opponent_baiya_equal_damage_max_800: damageMark(resolved.get('mark_baiya')!),
     effect_skill_add_mark_opponent_bingdong_10_percent_if_consume_dongqifuti_70_percent: onSkillHit(
       actions.sequence(
         actions.choose(
@@ -132,18 +137,7 @@ export function buildSkillMarkApplications(resolved: ReadonlyMap<string, BaseMar
         activeOwnerMarks('mark_dongqifuti').apply(ops.removeMark()),
       ),
     ),
-    effect_skill_add_mark_opponent_heiya_equal_damage_max_800: {
-      triggers: [EffectTrigger.OnDamage],
-      priority: 0,
-      when: conditions.selfUsesSkill,
-      apply: actions.sequence(
-        targets.opponentActive.apply(
-          ops.addMark(resolved.get('mark_heiya')!, {
-            stack: damageHpLoss.map(n => Math.min(n, 800)),
-          }),
-        ),
-      ),
-    },
+    effect_skill_add_mark_opponent_heiya_equal_damage_max_800: damageMark(resolved.get('mark_heiya')!),
     effect_skill_add_mark_opponent_meihuo: onSkillHit(
       actions.sequence(targets.opponentActive.apply(ops.addMark(resolved.get('mark_meihuo')!))),
     ),

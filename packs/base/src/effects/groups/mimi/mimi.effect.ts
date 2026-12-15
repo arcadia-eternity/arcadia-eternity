@@ -12,7 +12,9 @@ import {
 import { effectGroup, type EffectLoadingContext } from '@arcadia-eternity/battle/effect-loading'
 import { changeDamageAmount } from '../../shared/damage/damage-actions'
 import { physicalOrSpecialDamage } from '../../shared/damage/damage-conditions'
+import { markCount } from '../../shared/marks/apply-mark'
 import { activeOwnerMarks, requireMark } from '../../shared/marks/mark-queries'
+import { stackCost } from '../../shared/marks/spend-stacks'
 import { repeatBonus } from '../../shared/skills/consecutive-uses'
 import { legacyMultihit } from '../../shared/skills/legacy-multihit'
 import { afterSkillCheck } from '../../shared/skills/skill-events'
@@ -33,13 +35,14 @@ export class MimiEffects {
     const baozha = requireMark(marks, TANHUANG_BAOZHA)
 
     const tanliMark = activeOwnerMarks(TANLI)
+    const cost = stackCost(40, TANLI)
+    const maxExtraHits = markCount(5, TANLI)
     const spendRelations = [
       { operation: 'check', target: 'self', markId: TANLI },
-      { operation: 'consume', target: 'self', markId: TANLI },
+      { operation: 'consume', target: 'self', markId: TANLI, parameters: { cost } },
     ] as const
     const tanliStacks = tanliMark.first().attribute('stack')
     const hasBenghuai = activeOwnerMarks(BENGHAUI).condition((_, found) => found.length > 0)
-    const spendTanli = (amount: number) => tanliMark.apply(ops.consumeStacks(amount))
     const addTanli = (amount: number) => targets.ownerPet.apply(ops.addMark(tanli, { stack: amount }))
 
     const benghuaiSkill = contexts.skillUse.condition((_, events) =>
@@ -108,33 +111,14 @@ export class MimiEffects {
       apply: changeDamageAmount(-25),
     }
 
-    const tanshe = {
-      markRelations: spendRelations,
-      triggers: [EffectTrigger.AfterUseSkillCheck] as const,
-      priority: 0,
-      when: conditions.selfUsesSkill,
-      apply: (ctx => {
-        const stacks = ctx.read(tanliStacks) ?? 0
-        if (stacks >= 40) {
-          spendTanli(40)(ctx)
-          contexts.skillUse.apply(ops.addPower(contexts.skillUse.select(event => event.skill.power).first()))(ctx)
-        }
-      }) satisfies Action<EffectTrigger.AfterUseSkillCheck>,
-    }
-
-    const xulitanshe = {
-      markRelations: spendRelations,
-      triggers: [EffectTrigger.AfterUseSkillCheck] as const,
-      priority: 0,
-      when: conditions.selfUsesSkill,
-      apply: (ctx => {
-        const stacks = ctx.read(tanliStacks) ?? 0
-        if (stacks >= 50) {
-          spendTanli(50)(ctx)
-          contexts.skillUse.apply(ops.addPower(contexts.skillUse.select(event => event.skill.power).first()))(ctx)
-        }
-      }) satisfies Action<EffectTrigger.AfterUseSkillCheck>,
-    }
+    const doublePower = contexts.skillUse.apply(
+      ops.addPower(contexts.skillUse.select(event => event.skill.power).first()),
+    )
+    const spendTanli = (amount: number, bonus: Action) =>
+      afterSkillCheck(
+        tanliMark.apply(ops.consumeStacks(amount, bonus)),
+        tanliMark.condition((_, marks) => marks.length > 0),
+      )
 
     const tanhuangtizhi = {
       triggers: [EffectTrigger.AfterUseSkillCheck] as const,
@@ -143,31 +127,20 @@ export class MimiEffects {
       apply: targets.ownerPet.apply(ops.addMark(tizhi, { stack: 1 })),
     }
 
-    const zhongyatanshe = {
-      markRelations: spendRelations,
-      triggers: [EffectTrigger.AfterUseSkillCheck] as const,
-      priority: 0,
-      when: conditions.selfUsesSkill,
-      apply: (ctx => {
-        const stacks = ctx.read(tanliStacks) ?? 0
-        if (stacks >= 50) {
-          spendTanli(50)(ctx)
-          contexts.skillUse.apply(ops.setSureHit())(ctx)
-        }
-      }) satisfies Action<EffectTrigger.AfterUseSkillCheck>,
-    }
-
     const dantiaolianji = {
+      parameters: { cost, maxExtraHits },
       markRelations: spendRelations,
       triggers: [EffectTrigger.BeforeMultiHit] as const,
       priority: 0,
       when: conditions.selfUsesSkill,
       apply: (ctx => {
         const stacks = ctx.read(tanliStacks) ?? 0
-        const extra = Math.min(5, Math.floor(stacks / 40))
+        const price = ctx.read(cost)
+        const extra = Math.min(ctx.read(maxExtraHits), Math.floor(stacks / price))
         if (extra > 0) {
-          spendTanli(extra * 40)(ctx)
-          contexts.skillUse.apply(legacyMultihit.addMultihitResult(extra))(ctx)
+          tanliMark.apply(
+            ops.consumeStacks(extra * price, contexts.skillUse.apply(legacyMultihit.addMultihitResult(extra))),
+          )(ctx)
         }
       }) satisfies Action<EffectTrigger.BeforeMultiHit>,
     }
@@ -228,7 +201,7 @@ export class MimiEffects {
       apply: (ctx => {
         const stacks = ctx.read(tanliStacks) ?? 0
         if (stacks > 0) {
-          spendTanli(stacks)(ctx)
+          tanliMark.apply(ops.consumeStacks('all'))(ctx)
           targets.opponentActive.apply(ops.dealDamage(stacks, { damageType: DamageType.Effect }))(ctx)
         }
         activeOwnerMarks(TANHUANG_BAOZHA).apply(ops.removeMark())(ctx)
@@ -240,10 +213,13 @@ export class MimiEffects {
       effect_ability_double_benghuai_skill_power_with_benghuai_mark: benghuaiPower,
       effect_emblem_reduce_attack_damage_taken_25_with_benghuai: emblemReduction,
       effect_emblem_reduce_self_inflicted_effect_damage_25_with_benghuai: emblemSelfLossReduction,
-      effect_skill_consume_40_tanli_to_double_power_after_check: tanshe,
-      effect_skill_consume_50_tanli_to_double_power_after_check: xulitanshe,
+      effect_skill_consume_40_tanli_to_double_power_after_check: spendTanli(40, doublePower),
+      effect_skill_consume_50_tanli_to_double_power_after_check: spendTanli(50, doublePower),
       effect_skill_add_mark_self_tanhuangtizhi_after_check: tanhuangtizhi,
-      effect_skill_consume_50_tanli_to_set_sure_hit_after_check: zhongyatanshe,
+      effect_skill_consume_50_tanli_to_set_sure_hit_after_check: spendTanli(
+        50,
+        contexts.skillUse.apply(ops.setSureHit()),
+      ),
       effect_skill_consume_40_tanli_per_extra_hit_up_to_5: dantiaolianji,
       effect_skill_add_power_50_per_consecutive_use_up_to_100_after_check: tanhuangtujin,
       effect_skill_add_mark_self_tanhuangbaozha_after_check: tanhuangbaozha,

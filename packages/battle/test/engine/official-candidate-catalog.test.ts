@@ -5,6 +5,7 @@ import {
   createContentCatalog,
   EffectContext,
   EffectTrigger,
+  parameterAddress,
   RemoveMarkContext,
   TurnContext,
   setGlobalLogger,
@@ -29,7 +30,9 @@ it('uses the caller-provided amplification prototype when the supplied shield is
     const source = dependencies.get('mark_shuiwenpingzhang')!.createInstance()
     source.setOwner(a.activePet, battle.emitter)
     a.activePet.marks.push(source)
-    source.effects.push(candidates.effects.get('effect_mark_onDestroy_add_mark_shanghaizengjia')!)
+    const id = 'effect_mark_onDestroy_add_mark_shanghaizengjia'
+    candidates.parameters.get(id)!.install(battle.configSystem)
+    source.effects.push(candidates.effects.get(id)!)
     const parent = new EffectContext(new TurnContext(battle), EffectTrigger.TurnStart, a.activePet.skills[0])
     removeMark(new RemoveMarkContext(parent, source))
     const amplification = a.activePet.marks.find(mark => mark.baseId === 'mark_shanghaizengjia')
@@ -60,6 +63,18 @@ it('installs all distinct parameter catalogs without address conflicts and keeps
     shield.set(first, alias, 1.5)
     expect(shield.read(first, alias)).toBe(1.5)
     expect(shield.read(second, alias)).toBe(1)
+    for (const [id, name, amount] of [
+      ['effect_ability_heal_self_15_hp_after_non_status_hit', 'heal', 15],
+      ['effect_emblem_guangming_heal_20_per_turn', 'heal', 20],
+      ['effect_mark_add_rage_5_per_turn', 'rageGain', 5],
+    ] as const) {
+      const catalog = result.parameters.get(id)!
+      const address = parameterAddress(id, 'parameters', name)
+      expect(catalog.read(first, address)).toBe(amount)
+      catalog.set(first, address, amount + 1)
+      expect(catalog.read(first, address)).toBe(amount + 1)
+      expect(catalog.read(second, address)).toBe(amount)
+    }
   } finally {
     first.destroy()
     second.destroy()

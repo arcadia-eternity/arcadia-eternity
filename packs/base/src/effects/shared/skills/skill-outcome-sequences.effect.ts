@@ -11,7 +11,6 @@ import {
   EffectTrigger,
   ops,
   targets,
-  type EffectFrame,
 } from '@arcadia-eternity/battle/authoring'
 @effectGroup({ id: 'skill-outcome-sequences.generated' })
 export class SkillOutcomeSequencesGeneratedEffects {
@@ -80,26 +79,11 @@ export class SkillOutcomeSequencesGeneratedEffects {
         ),
       },
       effect_skill_add_power_10_consume_shazhidanke: afterSkillCheck(
-        actions.sequence(
-          contexts.skillUse.apply(ops.addPower(10)),
-          ownerMarksById('mark_shazhidanke').apply(ops.consumeStacks(1)),
-        ),
+        ownerMarksById('mark_shazhidanke').apply(ops.consumeStacks(1, contexts.skillUse.apply(ops.addPower(10)))),
         ownerHasMark('mark_shazhidanke'),
       ),
       effect_skill_add_power_50_consume_heianwuzhi: afterSkillCheck(
-        actions.sequence(
-          contexts.skillUse.apply(ops.addPower(50)),
-          targetMarksById('mark_heianwuzhi').apply(ops.consumeStacks(1)),
-        ),
-        (ctx: EffectFrame) => {
-          const left = ctx.read(
-            targetMarksById('mark_heianwuzhi')
-              .select(mark => mark.stack)
-              .all(),
-          )
-          const right = 0
-          return right !== undefined && left.some(value => value > right)
-        },
+        targetMarksById('mark_heianwuzhi').apply(ops.consumeStacks(1, contexts.skillUse.apply(ops.addPower(50)))),
       ),
       effect_skill_consume_dongqifuti_sure_crit: afterSkillCheck(
         actions.sequence(
@@ -109,33 +93,15 @@ export class SkillOutcomeSequencesGeneratedEffects {
         ownerHasMark('mark_dongqifuti'),
       ),
       effect_skill_consume_heimowuzhi_2_sure_crit: afterSkillCheck(
-        actions.sequence(
-          targetMarksById('mark_heianwuzhi').apply(ops.consumeStacks(2)),
-          contexts.skillUse.apply(ops.setSureCrit(1)),
-        ),
+        targetMarksById('mark_heianwuzhi').apply(ops.consumeStacks(2, contexts.skillUse.apply(ops.setSureCrit(1)))),
         opponentHasMark('mark_heianwuzhi'),
-        (ctx: EffectFrame) => {
-          const left = ctx.read(
-            targetMarksById('mark_heianwuzhi')
-              .select(mark => mark.stack)
-              .all(),
-          )
-          const right = 1
-          return right !== undefined && left.some(value => value > right)
-        },
       ),
       effect_skill_consume_huanxiang_set_sure_hit: afterSkillCheck(
-        actions.sequence(
-          ownerMarksById('mark_huanxiang').apply(ops.consumeStacks(1)),
-          contexts.skillUse.apply(ops.setSureHit(99)),
-        ),
+        ownerMarksById('mark_huanxiang').apply(ops.consumeStacks(1, contexts.skillUse.apply(ops.setSureHit(99)))),
         ownerHasMark('mark_huanxiang'),
       ),
       effect_skill_sure_hit_consume_shazhidanke: afterSkillCheck(
-        actions.sequence(
-          contexts.skillUse.apply(ops.setSureHit(2)),
-          ownerMarksById('mark_shazhidanke').apply(ops.consumeStacks(1)),
-        ),
+        ownerMarksById('mark_shazhidanke').apply(ops.consumeStacks(1, contexts.skillUse.apply(ops.setSureHit(2)))),
         ownerHasMark('mark_shazhidanke'),
       ),
     })

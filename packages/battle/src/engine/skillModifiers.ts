@@ -8,7 +8,9 @@ import {
 } from '@arcadia-eternity/const'
 import { DurationType, Modifier } from './attributeSystem'
 import { ConfigModifierType, type ConfigModifier } from './config'
-import type { MarkParameterRole, SkillMarkRelation } from './content/authoring/contracts'
+import type { SkillParameterRole, SkillMarkRelation } from './content/authoring/contracts'
+import { isEffectRole } from './content/authoring/parameter-inputs'
+import { compiledParameters } from './content/authoring/parameters'
 import { acceptsMarkParameterRole, effectHasRelation } from './content/authoring/mark-relations'
 import type { SkillInstance } from './skill'
 
@@ -22,7 +24,7 @@ export interface SkillModifierFilter {
 }
 
 export interface SkillParameterModifierFilter extends SkillModifierFilter {
-  readonly role: MarkParameterRole
+  readonly role: SkillParameterRole
 }
 
 function validId(input: unknown): input is string {
@@ -75,7 +77,8 @@ export function normalizeSkillParameterFilter(input: SkillParameterModifierFilte
   if (!input || typeof input !== 'object' || Array.isArray(input)) throw new Error('Invalid skill parameter filter')
   const { role, ...skill } = input
   const filter = normalizeSkillFilter(skill)
-  if (!acceptsMarkParameterRole(role, filter.markRelation?.operation)) throw new Error('Invalid skill parameter role')
+  if (!isEffectRole(role) && !acceptsMarkParameterRole(role, filter.markRelation?.operation))
+    throw new Error('Invalid skill parameter role')
   return Object.freeze({ ...filter, role })
 }
 
@@ -98,12 +101,22 @@ function matchesSkill(
 export function matchesSkillParameter(skill: SkillInstance, address: string, rule: ConfigModifier) {
   const filter = rule.skillFilter
   if (!filter || !('role' in filter)) return false
+  const { role } = filter
+  if (isEffectRole(role)) {
+    if (!matchesSkill(skill, filter)) return false
+    const matches = (effect: object) =>
+      compiledParameters
+        .get(effect)
+        ?.descriptions.some(
+          entry => entry.address === address && entry.roles?.includes(role) && entry.operations.includes(rule.type),
+        )
+    return skill.effects.some(matches) || skill.temporaryEffects.some(entry => matches(entry.effect))
+  }
   return matchesSkill(
     skill,
     filter,
     row =>
-      row.parameters[filter.role]?.some(entry => entry.address === address && entry.operations.includes(rule.type)) ??
-      false,
+      row.parameters[role]?.some(entry => entry.address === address && entry.operations.includes(rule.type)) ?? false,
   )
 }
 

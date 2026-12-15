@@ -20,7 +20,7 @@ import {
 import { afterEach, expect, it } from 'vitest'
 import { SandstormEffects } from '../../../../packs/base/src/effects/groups/shajie/sandstorm.effect'
 import { petBattle, strike, waitTurn } from './original-pet-battle'
-import { engineEffect, makeScenario } from './scenario'
+import { engineEffect, installEffectParameters, makeScenario } from './scenario'
 
 const battles: Battle[] = []
 afterEach(async () => {
@@ -63,6 +63,7 @@ function setup() {
     AttackTargetOpinion.opponent,
   )
   const { battle, a, b } = makeScenario(392, undefined, false, passive, undefined, undefined, desertSkill)
+  installEffectParameters(battle.configSystem, e)
   battles.push(battle)
   const { activePet: pet } = a
   const target = b.activePet

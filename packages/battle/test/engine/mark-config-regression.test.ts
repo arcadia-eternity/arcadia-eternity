@@ -420,6 +420,131 @@ function installRule(player: Player, id: string, apply: ReturnType<typeof effect
   return mark
 }
 
+it('回怒规则覆盖后取得的技能，按使用者结算且不改变技能消耗', () => {
+  const { battle, owner, opponent } = petBattle('pet_dilan', ['skill_paida'])
+  const { ops, skillParameters, targets } = effectAuthoring
+  const rule = installRule(
+    owner,
+    'fixture/rage-gain',
+    targets.ownerPet.apply(ops.addSkillParameterModifier({ role: 'rageGain' }, 'delta', 5)),
+  )
+  const skill = battle.skillForCast(owner.activePet, 'skill_xishui')
+  const [gain] = skillParameters(skill, { role: 'rageGain' })
+  expect(gain?.defaultValue).toBe(20)
+  expect(skill.rage).toBe(10)
+  expect(battle.configSystem.get(gain!.address, battle.skillForCast(opponent.activePet, skill.baseId))).toBe(20)
+  const applied: number[] = []
+  battle.registerListener(message => {
+    if (
+      message.type === BattleMessageType.RageChange &&
+      message.data.player === owner.id &&
+      message.data.reason === 'effect'
+    )
+      applied.push(message.data.after - message.data.before)
+  })
+  const cast = () => {
+    owner.currentRage = 30
+    const use = new UseSkillContext(new TurnContext(battle), owner, owner.activePet, skill.target, skill)
+    use.setSureHit()
+    expect(battle.phaseManager.run(new SkillPhase(use)).success).toBe(true)
+  }
+  cast()
+  removeMark(new RemoveMarkContext(new TurnContext(battle), rule))
+  cast()
+  expect(applied).toEqual([25, 20])
+})
+
+it('焦虑的回怒量可按印记实例修改，且不受技能回怒规则影响', () => {
+  const { battle, owner } = petBattle('pet_dilan', ['skill_paida'])
+  const { effectParameters, ops, targets } = effectAuthoring
+  installRule(
+    owner,
+    'fixture/skill-rage',
+    targets.ownerPet.apply(ops.addSkillParameterModifier({ role: 'rageGain' }, 'delta', 5)),
+  )
+  const turn = new TurnContext(battle)
+  const source = new EffectContext(turn, EffectTrigger.TurnStart, owner.activePet.skills[0]!)
+  addMark(new AddMarkContext(source, owner.activePet, officialMark('mark_jiaolv')))
+  const mark = findMark(owner, 'mark_jiaolv')!
+  const effect = mark.effects.find(entry => entry.id === 'effect_mark_add_rage_5_per_turn')!
+  const address = parameterAddress(effect.id, 'parameters', 'rageGain')
+  owner.currentRage = 10
+  battle.applyEffects(turn, EffectTrigger.TurnEnd, mark)
+  expect(owner.currentRage).toBe(15)
+  const parameters = effectParameters(effect)
+  parameters.set(battle.configSystem, address, 8, mark)
+  battle.applyEffects(turn, EffectTrigger.TurnEnd, mark)
+  expect(owner.currentRage).toBe(23)
+  expect(parameters.read(battle.configSystem, address)).toBe(5)
+})
+
+it('窒息冲锋、音波飞弹和怒气食物的两个分支都接受持续修饰', () => {
+  const { battle, owner } = petBattle('pet_dilan', ['skill_paida'])
+  const { actions, ops, targets, skillParameters } = effectAuthoring
+  const examples = [
+    ['skill_zhixichongfeng', 'probability', [11, 41]],
+    ['skill_yinbofeidan', 'stack', [11, 51]],
+    ['skill_nuqishiwu', 'rageGain', [31, 61]],
+  ] as const
+  installRule(
+    owner,
+    'fixture/both-branches',
+    actions.sequence(
+      ...examples.map(([, role]) => targets.ownerPet.apply(ops.addSkillParameterModifier({ role }, 'delta', 1))),
+    ),
+  )
+  for (const [id, role, expected] of examples) {
+    const skill = battle.skillForCast(owner.activePet, id)
+    const values = skillParameters(skill, { role }).map(entry => battle.configSystem.get(entry.address, skill))
+    expect(values.sort()).toEqual(expected)
+  }
+})
+
+it('弹力折扣同时改变门槛、可追加的连击数与实际消耗', () => {
+  const { battle, owner, use } = petBattle('pet_miqilin', ['skill_tanshe', 'skill_dantiaolianji'])
+  const { ops, targets } = effectAuthoring
+  installRule(
+    owner,
+    'fixture/tanli',
+    targets.ownerPet.apply(
+      ops.addSkillParameterModifier({ role: 'cost', markRelation: { markId: 'mark_tanli' } }, 'delta', -10),
+    ),
+  )
+  const setup = new EffectContext(new TurnContext(battle), EffectTrigger.TurnStart, owner.activePet.skills[0]!)
+  addMark(new AddMarkContext(setup, owner.activePet, officialMark('mark_tanli'), 95))
+  expect(use('skill_tanshe').power).toBe(100)
+  expect(findMark(owner, 'mark_tanli')?.stack).toBe(65)
+  expect(use('skill_dantiaolianji').multihitResult).toBe(3)
+  expect(findMark(owner, 'mark_tanli')?.stack).toBe(5)
+  expect(use('skill_tanshe').power).toBe(50)
+  expect(findMark(owner, 'mark_tanli')?.stack).toBe(5)
+})
+
+it.each([
+  [40, 80],
+  [80, 100],
+])('全部消耗不受减费影响，倍率 %i 按印记上限结算为 %i 层', (factor, expected) => {
+  const { battle, owner, use } = petBattle('pet_dilan', ['skill_zhifangranshao'])
+  const { actions, ops, skillParameters, skillMarkRelations, targets } = effectAuthoring
+  const skill = owner.activePet.skills[0]!
+  expect(skillMarkRelations(skill, { operation: 'consume', markId: 'mark_zengzhong' })).toHaveLength(1)
+  expect(skillParameters(skill, { role: 'cost' })).toEqual([])
+  expect(skillParameters(skill, { role: 'stack' })).toEqual([])
+  installRule(
+    owner,
+    'fixture/burn-fat',
+    actions.sequence(
+      targets.ownerPet.apply(ops.addSkillParameterModifier({ role: 'cost' }, 'delta', -1)),
+      targets.ownerPet.apply(ops.addSkillParameterModifier({ role: 'stackMultiplier' }, 'override', factor)),
+    ),
+  )
+  const setup = new EffectContext(new TurnContext(battle), EffectTrigger.TurnStart, skill)
+  addMark(new AddMarkContext(setup, owner.activePet, officialMark('mark_zengzhong'), 2))
+  use('skill_zhifangranshao')
+  expect(findMark(owner, 'mark_zengzhong')).toBeUndefined()
+  expect(findMark(owner, 'mark_shanghaizengjia')?.stack).toBe(expected)
+})
+
 function installBurnResistance(player: Player) {
   return installRule(
     player,

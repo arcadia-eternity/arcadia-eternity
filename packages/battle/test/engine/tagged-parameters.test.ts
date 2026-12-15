@@ -96,6 +96,74 @@ it('combines declared and inferred mark operations without evaluating callbacks 
   expect(skillMarkRelations(skill, { markId })).toEqual([])
 })
 
+it('unions nested gates and selected amounts without treating the selector as a stack or a gate', () => {
+  const { conditions, compileEffect, numberParam, ops, targets, skillParameters, values } = effectAuthoring
+  const { battle, a } = makeScenario()
+  battles.push(battle)
+  const skill = a.activePet.skills[0]!
+  const mark = new BaseMark('fixture/wave' as baseMarkId, [])
+  const low = numberParam({ default: 10 })
+  const high = numberParam({ default: 40 })
+  const selector = numberParam({ default: 50 })
+  const small = numberParam({ default: 3 })
+  const large = numberParam({ default: 8 })
+  const gate = conditions.chance(selector)
+  const effect = compileEffect({
+    id: 'fixture/branching',
+    triggers: [EffectTrigger.OnHit],
+    parameters: { low, high, selector, small, large },
+    when: conditions.any(conditions.all(conditions.selfUsesSkill, conditions.chance(low)), conditions.chance(high)),
+    apply: targets.ownerPet.apply(
+      ops.addMark(mark, { stack: values.choose(gate, small, values.choose(gate, large, small)) }),
+    ),
+  })
+  skill.temporaryEffects.push({ phaseId: 'branch', effect })
+  const names = (role: 'stack' | 'probability') =>
+    skillParameters(skill, { markId: mark.id, role }).map(entry => entry.name)
+  expect(names('stack')).toEqual(['small', 'large'])
+  expect(names('probability')).toEqual(['low', 'high'])
+})
+
+it('isolates automatic amounts by effect and unit and retains explicit addresses', () => {
+  const { actions, conditions, contexts, defineEffects, numberParam, ops, skillParameters, targets, values } =
+    effectAuthoring
+  const { battle, a } = makeScenario()
+  battles.push(battle)
+  const skill = a.activePet.skills[0]!
+  const gain = numberParam({ default: 20 })
+  const apply = actions.sequence(
+    targets.ownerPet.apply(ops.addRage(values.choose(conditions.selfUsesSkill, gain, 30))),
+    targets.ownerPet.apply(ops.reduceRage(20)),
+    contexts.skillUse.apply(ops.addPower(20)),
+    contexts.skillUse.apply(ops.amplifyPower(2)),
+    contexts.damage.apply(ops.modifyDamage({ delta: 20, percent: 0 })),
+    targets.ownerPet.apply(ops.changeStatStage('atk', 1)),
+  )
+  const definition = { triggers: [EffectTrigger.OnHit] as const, parameters: { rageGain: gain }, apply }
+  const effects = {
+    ...defineEffects({ first: definition, second: definition }),
+    plain: effectAuthoring.compileEffect({ id: 'plain', ...definition }),
+  }
+  for (const effect of Object.values(effects)) skill.temporaryEffects.push({ phaseId: 'test', effect })
+  const gains = skillParameters(skill, { role: 'rageGain' })
+  expect(gains.map(entry => [entry.effectId, entry.name])).toEqual([
+    ['first', 'rageGain'],
+    ['first', 'rageGain2'],
+    ['second', 'rageGain'],
+    ['second', 'rageGain2'],
+    ['plain', 'rageGain'],
+    ['plain', 'rageGain2'],
+  ])
+  expect(new Set(gains.map(entry => entry.address)).size).toBe(6)
+  for (const role of ['rageLoss', 'powerDelta', 'powerMultiplier', 'damageDelta', 'stageDelta'] as const)
+    expect(skillParameters(skill, { role })).toHaveLength(3)
+  expect(skillParameters(skill, { role: 'damagePercent' })).toEqual([])
+  const [stage] = skillParameters(skill, { role: 'stageDelta' })
+  expect(() => effectAuthoring.effectParameters(effects.first).set(battle.configSystem, stage!.address, 1.5)).toThrow(
+    /Invalid base parameter/,
+  )
+})
+
 it('keeps transfer sources, conditional reads and probability bindings distinct', () => {
   const { checks, compileEffect, conditions, numberParam, ops, skillMarkRelations, skillParameters, targets, values } =
     effectAuthoring
@@ -251,6 +319,7 @@ it('discovers declared parameters once per address and forgets expired temporary
       defaultValue: 20,
       address: parameterAddress(effect.id, 'parameters', 'chance'),
       tags: ['skill_effect_probability'],
+      roles: ['triggerChance'],
       operations: [ConfigModifierType.delta, ConfigModifierType.override],
     },
   ])

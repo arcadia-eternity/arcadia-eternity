@@ -283,6 +283,7 @@ it('credits opted-in expiry damage to the original cast after a switch and JSON 
       ),
     }),
   )
+  effectAuthoring.effectParameters(explosion).install(battle.configSystem)
   debuff.effects.push(explosion)
   const catalog = catalogFor(fixture)
   const client = new BattleHistory()

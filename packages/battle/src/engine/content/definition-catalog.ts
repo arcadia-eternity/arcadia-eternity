@@ -15,7 +15,7 @@ import type { Species } from '../pet'
 import type { Player } from '../player'
 import type { BaseSkill } from '../skill'
 import { SnapshotCatalog, snapshotBattle, restoreBattle } from '../snapshot'
-import { hasAuthoredParameters, registerEffect } from './authoring/runtime'
+import { effectParameters as authoredParameters, hasAuthoredParameters, registerEffect } from './authoring/runtime'
 import { bindMarkCatalog, effectRelations } from './authoring/mark-relations'
 import { freezeContent } from './immutable'
 import type { PrototypeLookup } from './prototype-lookup'
@@ -200,12 +200,14 @@ export function createContentCatalog(
   for (const [id, effect] of native.effects) {
     if (!(effect instanceof Effect) || effect.id !== id) throw new Error(`Invalid content effect: ${id}`)
     add(effects, 'effect', effect)
+    const parameter =
+      native.parameters.get(id) ?? (hasAuthoredParameters(effect) ? authoredParameters(effect) : undefined)
+    if (parameter) {
+      effectParameters.set(id, parameter)
+      parameters.add(parameter)
+    }
   }
-  for (const [id, parameter] of native.parameters) {
-    required(effects, 'effect', id)
-    effectParameters.set(id, parameter)
-    parameters.add(parameter)
-  }
+  for (const id of native.parameters.keys()) required(effects, 'effect', id)
   for (const { prepared } of behaviorPlans) {
     const compiled = required(compiledBehaviors, 'behavior use', prepared.effectId)
     add(effects, 'effect', compiled.effect)

@@ -45,6 +45,7 @@ export class ShieldEffects {
       id,
       triggers: [EffectTrigger.OnHit],
       parameters: { factor },
+      markRelations: [{ operation: 'add', markId: mark.id, parameters: { stackMultiplier: factor } }],
       when: conditions.selfUsesSkill,
       apply: targets.ownerPet.apply(ops.addMark(mark, { stack })),
     })

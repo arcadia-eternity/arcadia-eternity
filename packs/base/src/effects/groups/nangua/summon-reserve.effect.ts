@@ -11,11 +11,12 @@ import {
   values,
   type Action,
   type MarkRelationDeclaration,
+  type Parameter,
 } from '@arcadia-eternity/battle/authoring'
 import { effectGroup, type EffectLoadingContext } from '@arcadia-eternity/battle/effect-loading'
 import { changeDamagePercent } from '../../shared/damage/damage-actions'
 import { nonEffectStrikeDamage, skillDamageBonus } from '../../shared/damage/damage-conditions'
-import { markOnHit } from '../../shared/marks/apply-mark'
+import { markCount, markOnHit, stackAmount } from '../../shared/marks/apply-mark'
 import { modifyReceivedMark } from '../../shared/marks/mark-application'
 import { activeOwnerMarks, ownerHasActiveMark, requireMark } from '../../shared/marks/mark-queries'
 import { afterSkillCheck, beforeSkillHit } from '../../shared/skills/skill-events'
@@ -62,6 +63,9 @@ export class SummonReserveEffects {
     const regenerationMark = requireMark(marks, REGENERATION)
     const fearMark = requireMark(marks, 'mark_kongju')
     const darknessMark = requireMark(marks, 'mark_global_yemu')
+    const reserveStacks = stackAmount(3, RESERVE)
+    const duration = markCount(3, LIGHT_WARD)
+    const rage = numberParam({ default: 15, role: 'rageGain' })
 
     const applySurge = targets.ownerPet.apply(ops.addMark(surgeMark))
     const spendSurgeReserve = reserve.apply(ops.consumeStacks(SURGE_COST))
@@ -89,21 +93,32 @@ export class SummonReserveEffects {
       }
     }
 
-    function summonOnHit(amount: NumericInput, threshold = 0, bonus?: Action, relation?: MarkRelationDeclaration) {
+    function summonOnHit(
+      amount: NumericInput,
+      threshold = 0,
+      bonus?: Action,
+      relation?: MarkRelationDeclaration,
+      parameters: Record<string, Parameter<number>> = {},
+    ) {
       const addReserve = summon(amount)
+      const requiredGain = threshold ? markCount(threshold, RESERVE) : undefined
       return {
+        parameters: requiredGain ? { ...parameters, requiredGain } : parameters,
         markRelations: relation ? [...summonRelations, relation] : summonRelations,
         triggers: [EffectTrigger.OnHit] as const,
         when: conditions.selfUsesSkill,
         apply: (ctx: Parameters<Action>[0]) => {
           const gained = addReserve(ctx)
-          if (gained >= threshold) bonus?.(ctx)
+          if (!requiredGain || gained >= ctx.read(requiredGain)) bonus?.(ctx)
         },
       }
     }
 
     const summonForDamage = summon(values.randomInt(1, 2))
-    const applyDamageBonus = changeDamagePercent(25)
+    const damagePercent = numberParam({ default: 25, role: 'damagePercent' })
+    const applyDamageBonus = changeDamagePercent(damagePercent)
+    const damageThreshold = markCount(2, RESERVE)
+    const defenseThreshold = markCount(3, RESERVE)
 
     return defineEffects({
       effect_ability_spend_11_summon_reserve_after_hits_to_enter_surge: {
@@ -129,7 +144,10 @@ export class SummonReserveEffects {
         contexts.skillUse.apply(ops.setMinimumTypeMultiplier(1)),
         nonStatusSkillUse,
       ),
-      effect_skill_gain_summon_reserve_3_on_hit: summonOnHit(3),
+      effect_skill_gain_summon_reserve_3_on_hit: {
+        ...summonOnHit(reserveStacks),
+        parameters: { stack: reserveStacks },
+      },
       effect_skill_deal_extra_70_if_strike_hp_loss_below_70: {
         triggers: [EffectTrigger.OnDamage],
         when: conditions.all(
@@ -143,20 +161,19 @@ export class SummonReserveEffects {
       effect_skill_gain_summon_reserve_1_to_4_and_guard_light_at_3: summonOnHit(
         values.randomInt(1, 4),
         3,
-        targets.ownerPet.apply(ops.addMark(lightWardMark, { duration: 3 })),
-        { operation: 'add', target: 'self', markId: LIGHT_WARD },
+        targets.ownerPet.apply(ops.addMark(lightWardMark, { duration })),
+        { operation: 'add', target: 'self', markId: LIGHT_WARD, parameters: { duration } },
+        { duration },
       ),
-      effect_skill_gain_summon_reserve_1_to_3_and_fear_80_percent_at_3: {
-        parameters: { chance: fearChance },
-        ...summonOnHit(
-          values.randomInt(1, 3),
-          3,
-          ctx => {
-            if (rollFear(ctx)) applyFear(ctx)
-          },
-          { operation: 'add', target: 'skillTarget', markId: fearMark.id, parameters: { probability: fearChance } },
-        ),
-      },
+      effect_skill_gain_summon_reserve_1_to_3_and_fear_80_percent_at_3: summonOnHit(
+        values.randomInt(1, 3),
+        3,
+        ctx => {
+          if (rollFear(ctx)) applyFear(ctx)
+        },
+        { operation: 'add', target: 'skillTarget', markId: fearMark.id, parameters: { probability: fearChance } },
+        { chance: fearChance },
+      ),
       effect_skill_gain_summon_reserve_1_to_6_and_heal_17_percent_clear_status_at_4: summonOnHit(
         values.randomInt(1, 6),
         4,
@@ -164,26 +181,28 @@ export class SummonReserveEffects {
         { operation: 'remove', target: 'self', mark: { tag: ['status', 'exceptional'] } },
       ),
       effect_skill_gain_summon_reserve_1_to_2_and_add_25_percent_damage_at_2: {
+        parameters: { damagePercent, requiredGain: damageThreshold },
         markRelations: summonRelations,
         triggers: [EffectTrigger.BeforeHit, EffectTrigger.OnBeforeCalculateDamage],
         when: ctx =>
           conditions.selfUsesSkill(ctx) && (ctx.trigger === EffectTrigger.BeforeHit || nonEffectStrikeDamage(ctx)),
         apply: ctx => {
           if (ctx.trigger === EffectTrigger.BeforeHit) {
-            ctx.ops.setEffectState(summonDamageBonus, summonForDamage(ctx) >= 2)
+            ctx.ops.setEffectState(summonDamageBonus, summonForDamage(ctx) >= ctx.read(damageThreshold))
           } else if (ctx.getEffectState(summonDamageBonus)) {
             applyDamageBonus(ctx)
           }
         },
       },
       effect_skill_gain_summon_reserve_1_to_2_and_raise_def_raise_spd_at_3: {
+        parameters: { requiredGain: defenseThreshold },
         markRelations: summonRelations,
         ...beforeSkillHit(
           (() => {
             const addReserve = summon(values.randomInt(1, 2))
             return (ctx: Parameters<Action>[0]) => {
               raiseDefense(ctx)
-              if (addReserve(ctx) >= 3) raiseSpecialDefense(ctx)
+              if (addReserve(ctx) >= ctx.read(defenseThreshold)) raiseSpecialDefense(ctx)
             }
           })(),
         ),
@@ -195,11 +214,10 @@ export class SummonReserveEffects {
         when: conditions.selfUsesSkill,
         apply: reserve.apply(ops.removeMark()),
       },
-      effect_skill_gain_summon_reserve_1_to_9_and_restore_15_rage: summonOnHit(
-        values.randomInt(1, 9),
-        0,
-        targets.ownerPet.apply(ops.addRage(15)),
-      ),
+      effect_skill_gain_summon_reserve_1_to_9_and_restore_15_rage: {
+        ...summonOnHit(values.randomInt(1, 9), 0, targets.ownerPet.apply(ops.addRage(rage))),
+        parameters: { rage },
+      },
       effect_skill_gain_summon_reserve_1_to_5_and_raise_random_stat_set_darkness_at_3: summonOnHit(
         values.randomInt(1, 5),
         3,

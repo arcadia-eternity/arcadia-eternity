@@ -9,9 +9,10 @@ import {
   type ParameterDefinition,
 } from '../parameters'
 import { scalarParameterValidator, type ParameterScalar } from '../scalar-parameter-schema'
-import type { AuthoredParameterOptions, SkillEffectParameter } from './contracts'
+import type { AuthoredParameterOptions, EffectParameterRole, SkillEffectParameter } from './contracts'
 
 type Options = AuthoredParameterOptions<ParameterScalar> & { readonly legacyAddress?: string }
+export const compiledParameters = new WeakMap<object, AuthoringParameters>()
 const declarations = new WeakMap<object, Options & { readonly default: ParameterScalar }>()
 const scalarSchemas = { number: z.number(), string: z.string(), boolean: z.boolean() }
 const invalidDefault = {
@@ -30,6 +31,7 @@ export function declareParameter(parameter: object, options: Options, kind: keyo
   const initial = options.default === undefined && options.schema ? parameterDefault(options.schema) : options.default
   if (typeof initial !== kind || (kind === 'number' && !Number.isFinite(initial))) throw new Error(invalidDefault[kind])
   declarations.set(parameter, {
+    role: options.role,
     schema: options.schema,
     effectiveSchema: options.effectiveSchema,
     operations: options.operations && [...options.operations],
@@ -55,6 +57,8 @@ export class AuthoringParameters {
       readonly rejectLegacyAliases?: boolean
       readonly parameterValues?: Readonly<Record<string, string | number | boolean>>
     } = {},
+    roles: ReadonlyMap<object, ReadonlySet<EffectParameterRole>> = new Map(),
+    private readonly negated?: ReadonlySet<object>,
   ) {
     const descriptions: SkillEffectParameter[] = []
     for (const name of Object.keys(contracts.parameterSchemas ?? {}))
@@ -92,6 +96,9 @@ export class AuthoringParameters {
         tags: [...(options.tags ?? [])],
       })
       this.references.set(parameter, definition)
+      const bound = new Set(roles.get(parameter))
+      if (options.role) bound.add(options.role)
+      if (numeric && definition.tags.includes('skill_effect_probability')) bound.add('triggerChance')
       descriptions.push(
         Object.freeze({
           effectId,
@@ -101,6 +108,7 @@ export class AuthoringParameters {
           tags: definition.tags,
           ...(definition.markId !== undefined && { markId: definition.markId }),
           operations: definition.operations,
+          ...(bound.size && { roles: Object.freeze([...bound]) }),
         }),
       )
     }
@@ -108,9 +116,14 @@ export class AuthoringParameters {
     this.catalog = new ParameterCatalog([...this.references.values()])
   }
 
+  has(parameter: object) {
+    return this.references.has(parameter)
+  }
+
   read(parameter: object, config: ConfigSystem, source: ScopeObject): unknown {
     const definition = this.references.get(parameter)
     if (!definition) throw new Error('Parameter is not declared by this effect')
-    return this.catalog.read(config, definition, source)
+    const value = this.catalog.read(config, definition, source)
+    return typeof value === 'number' && this.negated?.has(parameter) ? -value : value
   }
 }

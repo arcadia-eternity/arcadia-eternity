@@ -7,7 +7,9 @@ import {
   EffectTrigger,
   numberParam,
   ops,
+  scalarParameterSchema,
   targets,
+  values,
 } from '@arcadia-eternity/battle/authoring'
 import { effectGroup, type EffectLoadingContext } from '@arcadia-eternity/battle/effect-loading'
 import { changeDamagePercent } from '../../shared/damage/damage-actions'
@@ -34,7 +36,10 @@ export class XiongjiEffects {
     const specialCrit = requireMark(marks, 'mark_tegongzhiming')
     const energyMarks = activeOwnerMarks(energyId)
     const energyStacks = energyMarks.first().attribute('stack')
-    const consumeEnergy = energyMarks.apply(ops.consumeStacks(energyStacks))
+    const consumeEnergy = energyMarks.apply(ops.consumeStacks('all'))
+    const threshold = scalarParameterSchema({ kind: 'number', integer: true, minimum: 1 })
+    const requiredStacks = numberParam({ default: 3, schema: threshold })
+    const hpThreshold = numberParam({ default: 125, schema: threshold })
     const addEnergy = (stack: number) => targets.ownerPet.apply(ops.addMark(energy, { stack }))
     const addSelfMark = (mark: typeof energy) => ({
       triggers: [EffectTrigger.OnHit] as const,
@@ -113,11 +118,12 @@ export class XiongjiEffects {
         apply: consumeEnergy,
       },
       effect_skill_consume_3_yuanqi_to_execute_opponent_below_125_hp: {
+        parameters: { requiredStacks, hpThreshold },
         triggers: [EffectTrigger.BeforeHit],
         when: conditions.all(
           selfUsesSkill,
-          energyMarks.condition((_, present) => present.some(mark => mark.stack === 3)),
-          targets.skillTarget.condition((_, pets) => pets.some(pet => pet.currentHp < 125)),
+          energyMarks.condition((ctx, present) => present.some(mark => mark.stack === ctx.read(requiredStacks))),
+          targets.skillTarget.condition((ctx, pets) => pets.some(pet => pet.currentHp < ctx.read(hpThreshold))),
         ),
         apply: actions.sequence(consumeEnergy, targets.skillTarget.apply(ops.executeKill())),
       },
@@ -126,7 +132,11 @@ export class XiongjiEffects {
         when: selfUsesSkill,
         apply: targets.ownerPet.apply(
           ops.addMark(shield, {
-            stack: energyMarks.all().map(marks => ((marks[0]?.stack ?? 0) > 0 ? 150 : 100)),
+            stack: values.choose(
+              energyMarks.condition((_, marks) => (marks[0]?.stack ?? 0) > 0),
+              150,
+              100,
+            ),
           }),
         ),
       },

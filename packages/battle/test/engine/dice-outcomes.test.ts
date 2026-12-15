@@ -14,7 +14,7 @@ import {
 } from '@arcadia-eternity/battle/engine'
 import { afterEach, expect, it, vi } from 'vitest'
 import { DiceOutcomeEffects } from '../../../../packs/base/src/effects/groups/babo/dice-outcomes.effect'
-import { engineEffect, makeScenario } from './scenario'
+import { engineEffect, installEffectParameters, makeScenario } from './scenario'
 
 const battles: Battle[] = []
 afterEach(async () => {
@@ -51,6 +51,7 @@ function setup() {
     AttackTargetOpinion.opponent,
   )
   const { battle, a } = makeScenario(264, undefined, false, ability, undefined, undefined, baseSkill)
+  installEffectParameters(battle.configSystem, effects)
   battles.push(battle)
   expect(battle.phaseManager.run(new BattleStartPhase(battle)).success).toBe(true)
   const pet = a.activePet

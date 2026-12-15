@@ -17,7 +17,7 @@ import {
   type Battle,
   type NativeBehaviorBuildContext,
 } from '@arcadia-eternity/battle/engine'
-import { compileEffect } from '../../src/engine/content/authoring'
+import { compileEffect, effectParameters } from '../../src/engine/content/authoring'
 import { conditions, defineEffect, numberParam, stringParam, ops, targets } from '@arcadia-eternity/battle/authoring'
 import { makeScenario } from './scenario'
 
@@ -170,6 +170,7 @@ it('retains its compiled skill source when the caller changes the source options
     { source },
   )
   source.id = 'ugc/another-skill'
+  effectParameters(effect).install(fixture.battle.configSystem)
   skill.effects.splice(0, skill.effects.length, effect)
   fixture.a.activePet.currentHp = 1
   apply(fixture)

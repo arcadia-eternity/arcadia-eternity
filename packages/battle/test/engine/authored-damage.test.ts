@@ -1,4 +1,4 @@
-import { compileEffect } from '../../src/engine/content/authoring/runtime'
+import { compileEffect, effectParameters } from '../../src/engine/content/authoring/runtime'
 import {
   type Battle,
   BaseMark,
@@ -69,6 +69,7 @@ it.each([
         },
       }),
     )
+    effectParameters(source.effects[0]).install(battle.configSystem)
     battle.applyEffects(new TurnContext(battle), EffectTrigger.TurnStart, source)
     expect(result).toMatchObject({
       hpLoss: shields ? 12 : 20,
@@ -95,6 +96,7 @@ it('retains the actor of an effect whose last mark stack pays the activation cos
     ],
     debuff.config,
   ).createInstance({ stack: 1 })
+  effectParameters(source.effects[0]).install(battle.configSystem)
   source.setOwner(a.activePet, battle.emitter)
   a.activePet.marks.push(source)
   let result: DamageResult | undefined
@@ -127,6 +129,7 @@ it('releases reserved damage costs on a later authored cancellation', () => {
     ],
     debuff.config,
   ).createInstance({ stack: 1 })
+  effectParameters(paid.effects[0]).install(battle.configSystem)
   paid.setOwner(defender, battle.emitter)
   defender.marks.push(paid)
   const skill = a.activePet.skills[0]

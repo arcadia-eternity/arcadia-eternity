@@ -14,7 +14,7 @@ import {
 import { effectGroup, type EffectLoadingContext } from '@arcadia-eternity/battle/effect-loading'
 import { ownerPetValues } from '../../shared/attributes/pet-values'
 import { nonEffectStrikeDamage } from '../../shared/damage/damage-conditions'
-import { markOnHit } from '../../shared/marks/apply-mark'
+import { markOnHit, stackAmount } from '../../shared/marks/apply-mark'
 import { activeOpponentMarks, requireMark } from '../../shared/marks/mark-queries'
 import { spendStacksThen, stackCost } from '../../shared/marks/spend-stacks'
 import { legacyMultihit } from '../../shared/skills/legacy-multihit'
@@ -25,7 +25,6 @@ const ZHONGDU = 'mark_zhongdu'
 const MABI = 'mark_mabi'
 const QINGFENGZHIWU = 'mark_qingfengzhiwu'
 
-const FENGWEN_MAX = 3
 const POISON_DAMAGE_BONUS_TAG = 'mark_poison_damage_bonus'
 const poisonDamageBonus = numberParam({ default: 0, tags: [POISON_DAMAGE_BONUS_TAG] })
 
@@ -45,7 +44,9 @@ export class FengyongEffects {
     const cost = stackCost(1, FENGWEN)
     const addMabi = targets.opponentActive.apply(ops.addMark(mabi))
 
-    const spendAllFengwen = opponentFengwen.apply(ops.consumeStacks(opponentFengwen.first().attribute('stack')))
+    const spendAllFengwen = opponentFengwen.apply(ops.consumeStacks('all'))
+    const targetStack = stackAmount(3, FENGWEN)
+    const healPerStack = numberParam({ default: 60 })
 
     function spendFengwenFor(action: Action): Action {
       return spendStacksThen(opponentFengwen, cost, action)
@@ -54,15 +55,6 @@ export class FengyongEffects {
     function statusSelfMark(mark: NonNullable<typeof qingfengzhiwu>): Action {
       const apply = targets.ownerPet.apply(ops.addMark(mark))
       return actions.choose(conditions.selfUsesSkill, apply)
-    }
-
-    function raiseFengwenToThree(): Action {
-      const current = opponentFengwenStack
-      const target = values.combine(current, values.choose(opponentHasFengwen, 1, 0), (stack, present) =>
-        present === 1 ? Math.max(0, FENGWEN_MAX - stack) : 0,
-      )
-      const add = targets.opponentActive.apply(ops.addMark(fengwen, { stack: target }))
-      return actions.choose(conditions.all(conditions.selfUsesSkill, opponentHasFengwen), add)
     }
 
     const fengwenPoisonBonus = targets.sourceMark
@@ -121,11 +113,15 @@ export class FengyongEffects {
         priority: 0,
         apply: spendFengwenFor(targets.ownerPet.apply(ops.changeStatStage('spe', 1))),
       },
-      effect_skill_heal_self_60_per_opponent_fengwen_and_consume_all: onSkillHit(ctx => {
-        const stacks = ctx.read(opponentFengwenStack) ?? 0
-        spendAllFengwen(ctx)
-        targets.ownerPet.apply(ops.heal(stacks * 60))(ctx)
-      }, opponentHasFengwen),
+      effect_skill_heal_self_60_per_opponent_fengwen_and_consume_all: {
+        parameters: { healPerStack },
+        markRelations: [{ operation: 'consume', target: 'opponent', markId: FENGWEN }],
+        ...onSkillHit(ctx => {
+          const stacks = ctx.read(opponentFengwenStack) ?? 0
+          spendAllFengwen(ctx)
+          targets.ownerPet.apply(ops.heal(stacks * ctx.read(healPerStack)))(ctx)
+        }, opponentHasFengwen),
+      },
       effect_skill_consume_1_fengwen_to_add_damage_50: {
         parameters: { cost },
         triggers: [EffectTrigger.OnBeforeCalculateDamage],
@@ -141,7 +137,19 @@ export class FengyongEffects {
         ),
       },
       effect_skill_add_mark_self_qingfengzhiwu_after_check: afterSkillCheck(statusSelfMark(qingfengzhiwu)),
-      effect_skill_raise_existing_opponent_fengwen_to_3: onSkillHit(raiseFengwenToThree()),
+      effect_skill_raise_existing_opponent_fengwen_to_3: {
+        parameters: { targetStack },
+        ...onSkillHit(
+          targets.opponentActive.apply(
+            ops.addMark(fengwen, {
+              stack: values.combine(opponentFengwenStack, targetStack, (current, target) =>
+                Math.max(0, target - current),
+              ),
+            }),
+          ),
+          opponentHasFengwen,
+        ),
+      },
       effect_mark_increase_evasion_50_percent: {
         triggers: [EffectTrigger.OnMarkCreated],
         apply: targets.ownerPet.apply(ops.addAttributeModifier('evasion', 'delta', 50)),

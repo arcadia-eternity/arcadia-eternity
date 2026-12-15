@@ -5,14 +5,16 @@ import {
   numberParam,
   ops,
   targets,
+  values,
   type BaseMark,
 } from '@arcadia-eternity/battle/authoring'
 import { evenUse } from '../../skills/consecutive-uses'
 import { onSkillHit } from '../../skills/skill-events'
-import { chanceToMarkOnHit, markOnHit } from '../apply-mark'
+import { chanceToMarkOnHit, markCount, markOnHit } from '../apply-mark'
 import { opponentHasMark, ownerHasMark, targetMarksById } from '../mark-queries'
 
 export function buildOpponentYToZ(resolved: ReadonlyMap<string, BaseMark>) {
+  const duration = markCount(2, 'mark_zhongdu')
   return defineEffects({
     effect_skill_add_mark_opponent_yingzhidouqi: markOnHit(targets.opponentActive, resolved.get('mark_yingzhidouqi')!),
     effect_skill_add_mark_opponent_yinzhiwang: markOnHit(targets.opponentActive, resolved.get('mark_yinzhiwang')!),
@@ -90,17 +92,24 @@ export function buildOpponentYToZ(resolved: ReadonlyMap<string, BaseMark>) {
       targets.opponentActive.apply(ops.addMark(resolved.get('mark_zhongdu')!)),
       evenUse,
     ),
-    effect_skill_add_mark_opponent_zhongdu_duration_2: onSkillHit(
-      targets.opponentActive.apply(
-        ops.addMark(resolved.get('mark_zhongdu')!, {
-          duration: targetMarksById('mark_zhongdu')
-            .select(mark => mark.stack)
-            .first()
-            .map(n => n + 2),
-        }),
+    effect_skill_add_mark_opponent_zhongdu_duration_2: {
+      parameters: { duration },
+      markRelations: [{ operation: 'add', markId: 'mark_zhongdu', parameters: { duration } }],
+      ...onSkillHit(
+        targets.opponentActive.apply(
+          ops.addMark(resolved.get('mark_zhongdu')!, {
+            duration: values.combine(
+              targetMarksById('mark_zhongdu')
+                .select(mark => mark.stack)
+                .first(),
+              duration,
+              (layers, turns) => layers + turns,
+            ),
+          }),
+        ),
+        opponentHasMark('mark_zhongdu'),
       ),
-      opponentHasMark('mark_zhongdu'),
-    ),
+    },
     effect_skill_add_mark_opponent_zhongdu_if_3_hits: onSkillHit(
       targets.skillTarget.apply(ops.addMark(resolved.get('mark_zhongdu')!)),
       ctx => ctx.parent.multihitResult === 3 && ctx.parent.landedHitCount === 1,
