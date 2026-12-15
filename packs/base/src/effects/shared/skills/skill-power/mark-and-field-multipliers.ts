@@ -19,7 +19,7 @@ export function buildMarkAndFieldMultipliers() {
         .select(event => event.power)
         .all()
         .map(items => items.map((n, index) => Math.floor(n * (index === 0 ? 1 : 0)))),
-      skillTargetMarks.where(mark => mark.tags.includes('xinzhiyinji_tag')).condition(checks.exists()),
+      skillTargetMarks.byMark({ tag: 'xinzhiyinji_tag' }).condition(checks.exists()),
     ),
     effect_skill_power_100_if_bingzhilingyu_200_if_bingshuanglingyu: addSkillPower(
       values.choose(

@@ -71,7 +71,8 @@ export class ShenbimaliangEffects {
       pets.some(pet => pet.id !== ctx.read(ownerPet.first())?.id),
     )
     const ownerStatuses = ownerMarks
-      .where(mark => mark.isActive && (mark.tags.includes('status') || mark.tags.includes('exceptional')))
+      .byMark({ tag: ['status', 'exceptional'] })
+      .where(mark => mark.isActive)
       .all()
 
     return defineEffects({
@@ -102,6 +103,10 @@ export class ShenbimaliangEffects {
         apply: actions.sequence(applyPigment, applyInspiration),
       },
       effect_skill_copy_owner_statuses_to_target_one_stack_if_ranliao: {
+        markRelations: [
+          { operation: 'check', target: 'self', mark: { tag: ['status', 'exceptional'] } },
+          { operation: 'add', target: 'skillTarget', mark: { tag: ['status', 'exceptional'] } },
+        ],
         triggers: [EffectTrigger.OnHit],
         when: onHit(hasPigment),
         apply: ctx => {

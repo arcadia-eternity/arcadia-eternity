@@ -1,4 +1,12 @@
-import { conditions, contexts, defineEffects, EffectTrigger, ops, targets } from '@arcadia-eternity/battle/authoring'
+import {
+  conditions,
+  contexts,
+  defineEffects,
+  EffectTrigger,
+  ops,
+  targets,
+  values,
+} from '@arcadia-eternity/battle/authoring'
 import { effectGroup, type EffectLoadingContext } from '@arcadia-eternity/battle/effect-loading'
 import { ownerPetValues } from '../../shared/attributes/pet-values'
 import { changeDamagePercent } from '../../shared/damage/damage-actions'
@@ -101,11 +109,17 @@ export class CondensateExchangeEffects {
           spendStacksThen(ownCondensate, oneCondensate, targets.ownerPet.apply(ops.changeStatStage('spd', 1))),
         ),
       },
-      effect_skill_heal_25_percent_max_hp_plus_20_per_condensate: onSkillHit(ctx => {
-        const stack = ctx.read(ownCondensate.first().attribute('stack')) ?? 0
-        const maxHp = ctx.read(ownerPetValues.maxHp)
-        if (maxHp !== undefined) targets.ownerPet.apply(ops.heal(Math.floor(maxHp / 4) + 20 * stack))(ctx)
-      }),
+      effect_skill_heal_25_percent_max_hp_plus_20_per_condensate: onSkillHit(
+        targets.ownerPet.apply(
+          ops.heal(
+            values.combine(
+              ownCondensate.all(),
+              ownerPetValues.maxHp,
+              (marks, maxHp) => Math.floor(maxHp / 4) + 20 * (marks[0]?.stack ?? 0),
+            ),
+          ),
+        ),
+      ),
     })
   }
 }

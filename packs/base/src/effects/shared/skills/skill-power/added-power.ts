@@ -81,7 +81,7 @@ export function buildAddedPower() {
     })(),
     effect_skill_add_power_25_if_has_field: addSkillPower(
       25,
-      targets.ownerMarks.where(mark => mark.tags.includes('area')).condition(checks.exists()),
+      targets.ownerMarks.byMark({ tag: 'area' }).condition(checks.exists()),
     ),
     effect_skill_add_power_25_zhongzinengliang: addSkillPower(
       ownerMarksById('mark_zhongzinengliang')

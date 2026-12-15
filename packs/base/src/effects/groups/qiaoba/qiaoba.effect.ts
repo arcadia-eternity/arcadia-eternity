@@ -38,11 +38,8 @@ export class QiaobaEffects {
     const vulnerable = requireMark(marks, VULNERABLE)
     const shyDodge = requireMark(marks, SHY_DODGE)
 
-    const blueWaveStacks = activeOwnerMarks(BLUE_WAVE).first().attribute('stack')
-    const hasBlueWave =
-      (minimum: number): Condition =>
-      ctx =>
-        (ctx.read(blueWaveStacks) ?? 0) >= minimum
+    const hasBlueWave = (minimum: number): Condition =>
+      activeOwnerMarks(BLUE_WAVE).condition((_, marks) => (marks[0]?.stack ?? 0) >= minimum)
 
     const addBlueWave = targets.ownerPet.apply(ops.addMark(blueWave, { stack: 1 }))
     const addBerserk = targets.ownerPet.apply(ops.addMark(berserk, { stack: 1 }))

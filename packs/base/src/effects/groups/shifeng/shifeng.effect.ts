@@ -34,6 +34,12 @@ function needleHit(
     triggers: [trigger] as const,
     priority: 0,
     parameters: { chance, cost },
+    markRelations: [
+      { operation: 'consume', target: 'self', markId: NEEDLES, parameters: { cost } },
+      ...(markId
+        ? ([{ operation: 'add', target: 'opponent', markId, parameters: { probability: chance } }] as const)
+        : []),
+    ] as const,
     when: conditions.selfUsesSkill,
     apply: (ctx => {
       let spent = false

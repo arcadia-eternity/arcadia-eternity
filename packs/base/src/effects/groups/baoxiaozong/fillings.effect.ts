@@ -107,7 +107,8 @@ export class FillingEffects {
       effect_skill_sure_hit_with_salty_filling: afterSkillCheck(contexts.skillUse.apply(ops.setSureHit()), hasSalty),
       effect_skill_clear_negative_marks_with_sweet_filling: onSkillHit(
         targets.ownerMarks
-          .where(entry => entry.isActive && entry.tags.some(tag => tag === 'status' || tag === 'exceptional'))
+          .byMark({ tag: ['status', 'exceptional'] })
+          .where(entry => entry.isActive)
           .apply(ops.removeMark()),
         hasSweet,
       ),

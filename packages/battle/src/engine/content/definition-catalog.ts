@@ -16,7 +16,7 @@ import type { Player } from '../player'
 import type { BaseSkill } from '../skill'
 import { SnapshotCatalog, snapshotBattle, restoreBattle } from '../snapshot'
 import { hasAuthoredParameters, registerEffect } from './authoring/runtime'
-import { effectRelations } from './authoring/mark-relations'
+import { bindMarkCatalog, effectRelations } from './authoring/mark-relations'
 import { freezeContent } from './immutable'
 import type { PrototypeLookup } from './prototype-lookup'
 import type { ParameterCatalog } from './parameters'
@@ -236,9 +236,10 @@ export function createContentCatalog(
       { ...definition, effect: [...(definition.effect ?? []), ...uses.map(use => behaviorEffectId(owner, use.useId))] },
       lookup,
     )
+    bindMarkCatalog(skill, marks)
     for (const effect of skill.effects) {
       validateSource(effect.id, 'skill', skill.id)
-      for (const row of effectRelations(effect))
+      for (const row of effectRelations(effect, skill))
         if (!marks.has(row.markId)) throw new Error(`Unknown mark ${row.markId} in effect ${effect.id} on ${skill.id}`)
     }
     add(skills, 'skill', skill)

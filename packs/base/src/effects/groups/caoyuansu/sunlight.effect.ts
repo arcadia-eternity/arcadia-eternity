@@ -16,11 +16,9 @@ import { damageHpLoss } from '../../shared/damage/damage-result'
 import { requireMark } from '../../shared/marks/mark-queries'
 import { beforeSkillHit, onSkillHit } from '../../shared/skills/skill-events'
 
-const sunny = contexts.battle.condition((_, battles) =>
-  battles.some(battle =>
-    battle.marks.some(mark => mark.baseId === 'mark_global_qingtian' && mark.isActive && !mark.isSuppressed),
-  ),
-)
+const sunny = targets.fieldMarks
+  .byMarkId('mark_global_qingtian')
+  .condition((_, marks) => marks.some(mark => mark.isActive && !mark.isSuppressed))
 const ownRage = targets.selfPlayer.select(player => player.currentRage).first()
 const opposingRage = targets.opponentPlayer.select(player => player.currentRage).first()
 

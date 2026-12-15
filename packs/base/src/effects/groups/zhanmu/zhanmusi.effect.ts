@@ -43,7 +43,8 @@ export class ZhanmusiEffects {
     const frozen = requireMark(marks, 'mark_bingdong')
     const activeVillain = activeOpponentMarks(villainId).condition(checks.exists())
     const opponentIsVillain = skillTargetMarks
-      .where(mark => mark.baseId === villainId && mark.isActive)
+      .byMarkId(villainId)
+      .where(mark => mark.isActive)
       .condition(checks.exists())
     const ownSkillAgainstVillain = conditions.all(conditions.selfUsesSkill, opponentIsVillain)
     const attacking = contexts.skillUse.condition((_, casts) => casts.some(cast => cast.category !== 'Status'))
@@ -60,7 +61,8 @@ export class ZhanmusiEffects {
           nonEffectStrikeDamage,
           targets.damageOriginPet
             .flatMap(pet => pet.marks)
-            .where(mark => mark.baseId === villainId && mark.isActive)
+            .byMarkId(villainId)
+            .where(mark => mark.isActive)
             .condition(checks.exists()),
         ),
         apply: changeDamagePercent(-15),
@@ -126,9 +128,7 @@ export class ZhanmusiEffects {
       ),
       effect_skill_replace_target_huaidan_marks_with_haoren: onSkillHit(
         actions.sequence(
-          skillTargetMarks
-            .where(mark => mark.baseId === villainId || mark.baseId === suspectId)
-            .apply(ops.removeMark()),
+          skillTargetMarks.byMarkId([villainId, suspectId]).apply(ops.removeMark()),
           targets.skillTarget.apply(ops.addMark(good)),
         ),
       ),

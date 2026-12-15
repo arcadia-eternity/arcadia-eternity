@@ -11,7 +11,6 @@ import {
   type Condition,
 } from '@arcadia-eternity/battle/authoring'
 import { effectGroup, type EffectLoadingContext } from '@arcadia-eternity/battle/effect-loading'
-import { above, atMost, below, equalTo } from '../../shared/attributes/number-conditions'
 import { changeDamagePercent } from '../../shared/damage/damage-actions'
 import {
   nonEffectStrikeDamage,
@@ -28,12 +27,11 @@ import { afterSkillCheck, onSkillHit } from '../../shared/skills/skill-events'
 
 const strawId = 'mark_daocao'
 const straw = activeOwnerMarks(strawId)
-const stacks = targets.ownerPet
-  .select(pet => pet.marks.find(mark => mark.isActive && mark.baseId === strawId)?.stack ?? 0)
-  .first()
-const empty = equalTo(stacks, 0)
-const belowFive = below(stacks, 5)
-const aboveFive = above(stacks, 5)
+const stacks = straw.all().map(marks => marks[0]?.stack ?? 0)
+const countMatches = (test: (count: number) => boolean) => straw.condition((_, marks) => test(marks[0]?.stack ?? 0))
+const empty = countMatches(count => count === 0)
+const belowFive = countMatches(count => count < 5)
+const aboveFive = countMatches(count => count > 5)
 const missing = stacks.map(count => 10 - count)
 
 @effectGroup({ id: 'balusi' })
@@ -88,7 +86,7 @@ export class StrawEffects {
         parameters: { chance: blindChance },
         ...onSkillHit(
           targets.skillTarget.apply(ops.addMark(blindness)),
-          below(stacks, 3),
+          countMatches(count => count < 3),
           conditions.chance(blindChance),
         ),
       },
@@ -112,7 +110,7 @@ export class StrawEffects {
             targets.ownerPet.apply(ops.addMark(strawMark, { stack: guardStack })),
             targets.ownerPet.apply(ops.addMark(guard)),
           ),
-          atMost(stacks, 7),
+          countMatches(count => count <= 7),
         ),
       },
       effect_skill_heal_10_percent_damage_per_missing_straw: {

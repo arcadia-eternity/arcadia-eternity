@@ -75,18 +75,6 @@ export function buildOpponentMarks(resolved: ReadonlyMap<string, BaseMark>) {
         apply: targets.opponentActive.apply(ops.addMark(resolved.get('mark_shuimian')!)),
       }
     })(),
-    effect_skill_add_mark_opponent_shuimian_40_percent: (() => {
-      const parameters = {
-        condition_1_percent: numberParam({ default: 40, markId: 'mark_shuimian', tags: ['skill_effect_probability'] }),
-      }
-      return {
-        triggers: [EffectTrigger.BeforeHit] as const,
-        priority: 0,
-        parameters,
-        when: conditions.all(conditions.selfUsesSkill, conditions.chance(parameters.condition_1_percent)),
-        apply: targets.opponentActive.apply(ops.addMark(resolved.get('mark_shuimian')!)),
-      }
-    })(),
     effect_skill_add_mark_opponent_tanhuan_10_percent: chanceToMarkOnHit(
       targets.ownerPet,
       resolved.get('mark_tanhuan')!,

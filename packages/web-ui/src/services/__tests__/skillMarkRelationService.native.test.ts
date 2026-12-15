@@ -45,7 +45,7 @@ describe('native effect presentation relations', () => {
     const wire = JSON.parse(JSON.stringify(display))
     validateEnvironmentContent(wire)
     const local = new SkillMarkRelationService(skills, marks, officialEffectMarkRelations)
-    const remote = new SkillMarkRelationService(index(wire.skills), marks, wire.effectMarkRelations)
+    const remote = new SkillMarkRelationService(index(wire.skills), index(wire.marks), wire.effectMarkRelations)
     const related = (service: SkillMarkRelationService, id: string) =>
       service.analyzeSkillMarkRelations(id).relatedMarks.map(({ markId, relationType }) => [markId, relationType])
     for (const skill of wire.skills) {
@@ -66,6 +66,20 @@ describe('native effect presentation relations', () => {
     expect(remote.hasMarkRelation({ operation: 'add', markId: 'mark_hanbinghujia' })('skill_hanbinghujia')).toBe(true)
     expect(remote.hasMarkRelation({ operation: 'consume', target: 'hitTarget' })('skill_zhengqihuishou')).toBe(true)
     expect(remote.hasMarkRelation({ operation: 'consume', target: 'self' })('skill_zhengqihuishou')).toBe(false)
+    const shields = { operation: 'remove', target: 'skillTarget', mark: { isShield: true } } as const
+    const removed = (service: SkillMarkRelationService) =>
+      service.skillMarkRelations('skill_qusedanji', shields).map(row => row.markId)
+    expect(removed(remote)).toEqual(removed(local))
+    expect(removed(remote)).toContain('mark_xuezhiwaiyi')
+    expect(remote.analyzeMarkSkillRelations('mark_xuezhiwaiyi')).toContain('skill_qipiankongjian')
+    expect(
+      remote.hasMarkRelation({ operation: 'remove', mark: { tag: ['status', 'exceptional'] } })('skill_xiangjiaohuti'),
+    ).toBe(true)
+    expect(
+      remote.hasMarkRelation({ operation: 'consume', target: 'opponent', markId: 'mark_shaoshang' })(
+        'skill_huohuayinbao',
+      ),
+    ).toBe(true)
     expect(() =>
       validateEnvironmentContent({
         ...wire,

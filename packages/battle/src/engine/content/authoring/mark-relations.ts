@@ -1,7 +1,15 @@
-import { markRelationTypes, markTargets } from '@arcadia-eternity/const'
+import {
+  markRelationTypes,
+  markTargets,
+  matchesMarkFilter,
+  matchesMarkRelation,
+  normalizeMarkSelection,
+} from '@arcadia-eternity/const'
 import { BaseMark } from '../../mark'
 import type {
   MarkIds,
+  MarkFilter,
+  MarkRelationFilter,
   MarkOperation,
   MarkParameterRole,
   MarkRelationDeclaration,
@@ -13,6 +21,8 @@ import type {
 export interface MarkSelection {
   target?: MarkTarget
   ids?: ReadonlySet<string>
+  filters?: readonly MarkFilter[]
+  reads?: readonly Operation[]
   candidates?: readonly string[]
   ordered?: boolean
 }
@@ -26,23 +36,24 @@ export function markIds(input: MarkIds): ReadonlySet<string> {
 }
 
 export function snapshotMarkRelations(rows?: readonly MarkRelationDeclaration[]) {
-  return (
-    rows &&
-    Object.freeze(
-      rows.map(row =>
-        Object.freeze({
-          ...row,
-          markId: typeof row.markId === 'string' ? row.markId : Object.freeze([...markIds(row.markId)]),
-          parameters: row.parameters && Object.freeze({ ...row.parameters }),
-        }),
-      ),
-    )
+  if (!rows) return
+  return Object.freeze(
+    rows.map((row): MarkRelationDeclaration => {
+      const parameters = row.parameters && Object.freeze({ ...row.parameters })
+      if (row.mark !== undefined) {
+        if (row.markId !== undefined) throw new Error('Choose either markId or mark')
+        return Object.freeze({ ...row, mark: normalizeMarkSelection(row.mark), parameters })
+      }
+      const markId = typeof row.markId === 'string' ? row.markId : Object.freeze([...markIds(row.markId)])
+      return Object.freeze({ ...row, markId, parameters })
+    }),
   )
 }
 
 interface Operation {
   target?: MarkTarget
   markId?: string
+  filters?: readonly MarkFilter[]
   operation: MarkOperation
   parameters?: Partial<Record<MarkParameterRole, unknown>>
 }
@@ -50,10 +61,24 @@ interface Operation {
 const operations = new WeakMap<object, readonly Operation[]>()
 const choices = new WeakMap<object, readonly string[]>()
 const chances = new WeakMap<object, unknown>()
-const relations = new WeakMap<object, readonly SkillMarkRelation[]>()
+type MarkCatalog = ReadonlyMap<string, BaseMark>
+const catalogs = new WeakMap<object, MarkCatalog>()
+const relations = new WeakMap<object, (marks?: MarkCatalog) => readonly SkillMarkRelation[]>()
 
-export function effectRelations(effect: object) {
-  return relations.get(effect) ?? []
+export function bindMarkCatalog(skill: object, marks: MarkCatalog) {
+  catalogs.set(skill, marks)
+}
+
+export function effectRelations(effect: object, base: object) {
+  return relations.get(effect)?.(catalogs.get(base)) ?? []
+}
+
+export function matchesRelation(base: object, row: SkillMarkRelation, filter: MarkRelationFilter) {
+  return matchesMarkRelation(row, filter, filter.mark && catalogs.get(base)?.get(row.markId))
+}
+
+export function effectHasRelation(effect: object, base: object, filter: MarkRelationFilter) {
+  return effectRelations(effect, base).some(row => matchesRelation(base, row, filter))
 }
 
 function candidates(input: unknown): readonly string[] {
@@ -115,33 +140,48 @@ export function branchRelations(action: object, condition: object, yes: object, 
   if (rows.length) operations.set(action, rows)
 }
 
+function selectionRows({ target, ids, filters }: MarkSelection, operation: Operation) {
+  const row = { ...operation, target, filters }
+  return ids ? Array.from(ids, markId => ({ ...row, markId })) : filters ? [row] : []
+}
+
+export function projectedMarks(selection: MarkSelection) {
+  return { reads: [...(selection.reads ?? []), ...selectionRows(selection, { operation: 'check' })] }
+}
+
 export function checkMark<Result extends object>(result: Result, selection: MarkSelection): Result {
-  if (selection.ids?.size)
-    operations.set(
-      result,
-      Array.from(selection.ids, markId => ({ operation: 'check', markId, target: selection.target })),
-    )
+  const rows = projectedMarks(selection).reads
+  if (rows.length) operations.set(result, rows)
   return result
 }
 
 export function describeOperator(operator: object, name: string, args: readonly unknown[]) {
   const [input, options] = args
-  if (name === 'addMark') {
+  if (name === 'addMark' || name === 'deferSkillDamage') {
     const { stack, duration } = (options ?? {}) as { stack?: unknown; duration?: unknown }
     combineRelations(operator, input, stack, duration)
     const rows = candidates(input).map(markId => ({
       operation: 'add' as const,
+      target: name === 'deferSkillDamage' ? ('field' as const) : undefined,
       markId,
       parameters: { stack, duration },
     }))
     if (rows.length) operations.set(operator, [...(operations.get(operator) ?? []), ...rows])
   } else if (name === 'consumeStacks') {
     combineRelations(operator, input, options)
+  } else if (
+    name === 'modifyDamage' ||
+    name === 'modifyHeal' ||
+    name === 'modifyRage' ||
+    name === 'setDamageThreshold'
+  ) {
+    combineRelations(operator, ...Object.values(input as object))
   } else if (args.some(item => item && typeof item === 'object' && operations.has(item)))
     combineRelations(operator, ...args)
   if (
     name === 'removeMark' ||
     name === 'consumeStacks' ||
+    name === 'payDamageStacks' ||
     name === 'addStacks' ||
     name === 'addMarkDuration' ||
     name === 'refreshMarkDuration'
@@ -150,7 +190,7 @@ export function describeOperator(operator: object, name: string, args: readonly 
       operator,
       name === 'removeMark'
         ? { operation: 'remove' }
-        : name === 'consumeStacks'
+        : name === 'consumeStacks' || name === 'payDamageStacks'
           ? { operation: 'consume', parameters: { cost: input } }
           : { operation: 'modify', parameters: name === 'addStacks' ? { stack: input } : { duration: input } },
     )
@@ -162,8 +202,8 @@ export function applyRelations(action: object, operator: object, selection: Mark
   const rows = (operations.get(operator) ?? []).map(row =>
     !operation && row.operation === 'add' && !row.target ? { ...row, target: selection.target } : row,
   )
-  if (operation && selection.ids)
-    rows.unshift(...Array.from(selection.ids, markId => ({ ...operation, markId, target: selection.target })))
+  if (operation) rows.unshift(...selectionRows(selection, operation))
+  if (selection.reads) rows.unshift(...selection.reads)
   if (rows.length) operations.set(action, rows)
 }
 
@@ -186,82 +226,131 @@ export function compileMarkRelations(
   },
   descriptions: readonly SkillEffectParameter[],
 ) {
-  const parameters = new Map<unknown, SkillEffectParameter>(
-    descriptions.map(entry => [definition.parameters?.[entry.name], entry]),
-  )
-  const rows = new Map<string, SkillMarkRelation & { parameters: Bindings }>()
+  const { id } = definition
+  const refs = { ...definition.parameters }
+  const parameters = new Map<unknown, SkillEffectParameter>(descriptions.map(entry => [refs[entry.name], entry]))
   const fail = (reason: string): never => {
-    throw new Error(`Invalid mark relation in ${definition.id}: ${reason}`)
+    throw new Error(`Invalid mark relation in ${id}: ${reason}`)
   }
-  function include({ operation, markId, target, parameters: refs }: Operation, explicit = false) {
-    if (!markId || typeof markId !== 'string' || !markId.trim()) return fail('missing mark ID')
-    if (!Object.hasOwn(markRelationTypes, operation) || (target !== undefined && !markTargets.includes(target)))
+  const inferred = [
+    ...gatedOperations(definition.when, definition.apply),
+    ...(definition.when ? (operations.get(definition.when) ?? []) : []),
+  ]
+  const declared: Operation[] = []
+  for (const row of snapshotMarkRelations(definition.markRelations) ?? []) {
+    if (
+      !Object.hasOwn(markRelationTypes, row.operation) ||
+      (row.target !== undefined && !markTargets.includes(row.target))
+    )
       fail('unknown operation or target')
-    if (explicit && !target) {
-      const inferred = [...rows.values()].filter(row => row.operation === operation && row.markId === markId)
-      if (inferred.length > 1) fail(`ambiguous target for ${operation} ${markId}`)
-      target = inferred[0]?.target
-    }
-    const key = JSON.stringify([operation, markId, target])
-    const row = rows.get(key) ?? {
-      effectId: definition.id,
-      operation,
-      markId,
-      ...(target && { target }),
-      parameters: {} as Bindings,
-    }
-    for (const [name, ref] of Object.entries(refs ?? {})) {
-      const role = name as MarkParameterRole
-      const entry = parameters.get(ref)
-      if (!entry) {
-        if (explicit) fail(`undeclared ${name} parameter for ${markId}`)
-        continue
+    if (row.mark !== undefined) {
+      for (const [name, ref] of Object.entries(row.parameters ?? {})) {
+        const entry = parameters.get(ref)
+        if (!entry) fail(`undeclared ${name} parameter`)
+        if (!roles[name as MarkParameterRole]?.includes(row.operation) || typeof entry?.defaultValue !== 'number')
+          fail(`invalid ${name} binding for ${row.operation}`)
       }
-      if (!Object.hasOwn(roles, role) || !roles[role].includes(operation) || typeof entry.defaultValue !== 'number')
-        fail(`invalid ${name} binding for ${operation}`)
-      if (entry.markId && entry.markId !== markId) {
-        if (explicit) fail(`${entry.name} refers to ${entry.markId}, not ${markId}`)
-        continue
-      }
-      const bound = (row.parameters[role] ??= [])
-      if (explicit && bound.length && !bound.includes(entry)) fail(`conflicting ${name} binding for ${markId}`)
-      if (!bound.includes(entry)) bound.push(entry)
+      declared.push({ ...row, filters: [row.mark] })
+    } else {
+      const ids = markIds(row.markId)
+      if (!ids.size) fail('missing mark ID')
+      for (const markId of ids) declared.push({ ...row, markId })
     }
-    rows.set(key, row)
   }
-  for (const row of gatedOperations(definition.when, definition.apply)) include(row)
-  if (definition.when) for (const row of operations.get(definition.when) ?? []) include(row)
-  for (const row of definition.markRelations ?? []) {
-    const ids = markIds(row.markId)
-    if (!ids.size) fail('missing mark ID')
-    for (const markId of ids) include({ ...row, markId }, true)
-  }
-  for (const entry of descriptions) {
-    if (!entry.markId) continue
-    const role = entry.tags.includes('skill_effect_consume_stack')
-      ? 'cost'
-      : entry.tags.includes('skill_effect_stack')
-        ? 'stack'
-        : entry.tags.includes('skill_effect_probability')
-          ? 'probability'
-          : undefined
-    if (!role) continue
-    const operation = role === 'cost' ? 'consume' : 'add'
-    const related = [...rows.values()].filter(row => row.markId === entry.markId)
-    if (related.some(row => row.parameters[role]?.includes(entry))) continue
-    const matches = related.filter(row => row.operation === operation)
-    if (!matches.length || (matches.length === 1 && !matches[0].parameters[role]?.length))
-      include({
+  const build = (marks?: MarkCatalog) => {
+    const rows = new Map<string, SkillMarkRelation & { parameters: Bindings }>()
+    function include({ operation, markId, target, parameters: refs }: Operation, explicit = false) {
+      if (!markId || typeof markId !== 'string' || !markId.trim()) return fail('missing mark ID')
+      if (explicit && !target) {
+        const inferred = [...rows.values()].filter(row => row.operation === operation && row.markId === markId)
+        if (inferred.length > 1) fail(`ambiguous target for ${operation} ${markId}`)
+        target = inferred[0]?.target
+      }
+      const key = JSON.stringify([operation, markId, target])
+      const row = rows.get(key) ?? {
+        effectId: id,
         operation,
-        markId: entry.markId,
-        target: matches[0]?.target,
-        parameters: { [role]: definition.parameters?.[entry.name] },
-      })
+        markId,
+        ...(target && { target }),
+        parameters: {} as Bindings,
+      }
+      for (const [name, ref] of Object.entries(refs ?? {})) {
+        const role = name as MarkParameterRole
+        const entry = parameters.get(ref)
+        if (!entry) {
+          if (explicit) fail(`undeclared ${name} parameter for ${markId}`)
+          continue
+        }
+        if (!Object.hasOwn(roles, role) || !roles[role].includes(operation) || typeof entry.defaultValue !== 'number')
+          fail(`invalid ${name} binding for ${operation}`)
+        if (entry.markId && entry.markId !== markId) {
+          if (explicit) fail(`${entry.name} refers to ${entry.markId}, not ${markId}`)
+          continue
+        }
+        const bound = (row.parameters[role] ??= [])
+        if (explicit && bound.length && !bound.includes(entry)) fail(`conflicting ${name} binding for ${markId}`)
+        if (!bound.includes(entry)) bound.push(entry)
+      }
+      rows.set(key, row)
+    }
+    function expand(row: Operation, explicit: boolean) {
+      if (!row.filters) return include(row, explicit)
+      if (!marks) return
+      const scope =
+        row.target === 'field'
+          ? 'battle'
+          : row.target === 'selfPlayer' || row.target === 'opponentPlayer'
+            ? 'player'
+            : 'pet'
+      for (const [markId, mark] of marks) {
+        if (row.markId && row.markId !== markId) continue
+        if (row.target && mark.scope && mark.scope !== scope) continue
+        if (row.filters.every(filter => matchesMarkFilter(markId, mark, filter))) include({ ...row, markId }, explicit)
+      }
+    }
+    for (const row of inferred) expand(row, false)
+    for (const row of declared) expand(row, true)
+    for (const entry of descriptions) {
+      if (!entry.markId) continue
+      const role = entry.tags.includes('skill_effect_consume_stack')
+        ? 'cost'
+        : entry.tags.includes('skill_effect_stack')
+          ? 'stack'
+          : entry.tags.includes('skill_effect_probability')
+            ? 'probability'
+            : undefined
+      if (!role) continue
+      const operation = role === 'cost' ? 'consume' : 'add'
+      const related = [...rows.values()].filter(row => row.markId === entry.markId)
+      if (related.some(row => row.parameters[role]?.includes(entry))) continue
+      const matches = related.filter(row => row.operation === operation)
+      if (!matches.length || (matches.length === 1 && !matches[0].parameters[role]?.length))
+        include({
+          operation,
+          markId: entry.markId,
+          target: matches[0]?.target,
+          parameters: { [role]: refs[entry.name] },
+        })
+    }
+    for (const row of rows.values()) {
+      for (const bindings of Object.values(row.parameters)) Object.freeze(bindings)
+      Object.freeze(row.parameters)
+      Object.freeze(row)
+    }
+    return Object.freeze([...rows.values()])
   }
-  for (const row of rows.values()) {
-    for (const bindings of Object.values(row.parameters)) Object.freeze(bindings)
-    Object.freeze(row.parameters)
-    Object.freeze(row)
+  const fixed = build()
+  if (![...inferred, ...declared].some(row => row.filters)) {
+    if (fixed.length) relations.set(effect, () => fixed)
+    return
   }
-  if (rows.size) relations.set(effect, Object.freeze([...rows.values()]))
+  const cache = new WeakMap<MarkCatalog, readonly SkillMarkRelation[]>()
+  relations.set(effect, marks => {
+    if (!marks) return fixed
+    const cached = cache.get(marks)
+    if (cached) return cached
+    const resolved = build(marks)
+    cache.set(marks, resolved)
+    return resolved
+  })
 }

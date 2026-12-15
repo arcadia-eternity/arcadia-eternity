@@ -11,9 +11,7 @@ export class MarkTransfersEffects {
         targets.opponentActive.apply(ops.transferStatStages(targets.ownerPet.first(), { strategy: 'negative' })),
       ),
       effect_skill_transfer_status_marks_to_opponent: onSkillHit(
-        targets.opponentActive.apply(
-          ops.transferMarks(targets.ownerMarks.where(mark => mark.tags.includes('status')).all()),
-        ),
+        targets.opponentActive.apply(ops.transferMarks(targets.ownerMarks.byMark({ tag: 'status' }).all())),
       ),
       effect_mark_transfer_to_opponent_on_hit: {
         triggers: [EffectTrigger.OnHit],

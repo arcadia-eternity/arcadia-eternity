@@ -130,6 +130,24 @@ it('shares a frozen group of mark IDs across selections and custom declarations'
   expect(rows.filter(row => row.operation === 'add' && row.target === 'opponent')).toHaveLength(2)
 })
 
+it('rejects malformed category filters and undeclared parameters even before a catalog is bound', () => {
+  const { targets, compileEffect, numberParam, ops } = effectAuthoring
+  for (const mark of [{}, { tag: [] }, { tag: [''] }, { idPrefix: ' ' }]) {
+    expect(() => targets.skillTargetMarks.byMark(mark)).toThrow(/Invalid mark filter/)
+    expect(() => ops.addSkillModifier({ markRelation: { mark } }, 'power', 'delta', 5)).toThrow(/Invalid mark filter/)
+  }
+  expect(() =>
+    compileEffect({
+      id: 'fixture/invalid-category',
+      triggers: [EffectTrigger.OnHit],
+      markRelations: [
+        { operation: 'add', mark: { tag: 'unknown' }, parameters: { stack: numberParam({ default: 1 }) } },
+      ],
+      apply: () => {},
+    }),
+  ).toThrow(/undeclared/)
+})
+
 it('rejects foreign, incompatible and conflicting parameter bindings at compilation', () => {
   const { numberParam, compileEffect } = effectAuthoring
   const chance = numberParam({ default: 20 })

@@ -177,7 +177,7 @@ skill_jishengzhadan:
   description: 【95】使对手获得<mark>mark_jishengzhadan</mark>
 skill_yinbaozhongzi:
   name: 引爆种子
-  description: 清空<mark>mark_zhongzinengliang</mark> 成功时引爆<mark>mark_jishengzhadan</mark>
+  description: 引爆对手的<mark>mark_jishengzhadan</mark>，造成<damage>300点伤害</damage>
 skill_zhuangji:
   name: 撞击
   description: 5%<debuff>弱化对手物防1级</debuff>

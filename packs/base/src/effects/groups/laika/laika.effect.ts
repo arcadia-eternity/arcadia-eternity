@@ -105,6 +105,7 @@ export class LaikaEffects {
         ),
       },
       effect_skill_heal_quarter_damage_dealt_if_target_has_disease: {
+        markRelations: [{ operation: 'check', markId: disease.id }],
         triggers: [EffectTrigger.OnDamage],
         when: conditions.all(conditions.selfUsesSkill, nonEffectStrikeDamage, diseasedDamageTarget),
         apply: targets.ownerPet.apply(

@@ -20,9 +20,9 @@ const deathMark = 'mark_sishenbiaoji'
 const quickStep = 'mark_shunbu'
 const target = targets.skillTarget
 const owner = targets.ownerPet
-const marked = target
-  .flatMap(pet => pet.marks)
-  .where(mark => mark.isActive && mark.baseId === deathMark)
+const marked = targets.skillTargetMarks
+  .byMarkId(deathMark)
+  .where(mark => mark.isActive)
   .condition(checks.exists())
 
 @effectGroup({ id: 'death-mark-and-quick-step' })

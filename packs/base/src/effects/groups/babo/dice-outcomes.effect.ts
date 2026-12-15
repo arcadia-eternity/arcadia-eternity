@@ -54,6 +54,7 @@ export class DiceOutcomeEffects {
 
     return defineEffects({
       effect_skill_replace_dice_outcome_with_unrestricted_roll: {
+        markRelations: [{ operation: 'add', target: 'self', markId: [PAIR, STRAIGHT, NONE, TRIPLE] }],
         triggers: [EffectTrigger.OnHit],
         when: firstHit,
         apply: ctx => {
@@ -65,6 +66,7 @@ export class DiceOutcomeEffects {
         },
       },
       effect_skill_replace_dice_outcome_with_pair_or_straight: {
+        markRelations: [{ operation: 'add', target: 'self', markId: [PAIR, STRAIGHT] }],
         triggers: [EffectTrigger.OnHit],
         when: firstHit,
         apply: ctx => {
@@ -74,6 +76,7 @@ export class DiceOutcomeEffects {
         },
       },
       effect_skill_replace_dice_outcome_with_no_match_or_triple: {
+        markRelations: [{ operation: 'add', target: 'self', markId: [NONE, TRIPLE] }],
         triggers: [EffectTrigger.OnHit],
         when: firstHit,
         apply: ctx => {

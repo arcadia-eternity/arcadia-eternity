@@ -124,10 +124,11 @@ export class XiongjiEffects {
       effect_skill_add_self_yuanqi_shield_100_or_150_if_has_yuanqi: {
         triggers: [EffectTrigger.OnHit],
         when: selfUsesSkill,
-        apply: ctx => {
-          const stack = (ctx.read(energyStacks) ?? 0) > 0 ? 150 : 100
-          targets.ownerPet.apply(ops.addMark(shield, { stack }))(ctx)
-        },
+        apply: targets.ownerPet.apply(
+          ops.addMark(shield, {
+            stack: energyMarks.all().map(marks => ((marks[0]?.stack ?? 0) > 0 ? 150 : 100)),
+          }),
+        ),
       },
       effect_skill_add_mark_self_wugongzhiming: addSelfMark(physicalCrit),
       effect_skill_add_mark_self_tegongzhiming: addSelfMark(specialCrit),

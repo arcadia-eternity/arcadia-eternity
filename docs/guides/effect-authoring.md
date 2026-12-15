@@ -71,9 +71,21 @@ const senseLoss = ['mark_shiqutingjue', 'mark_shiquxiujue', 'mark_shiquweijue']
 const opponentLostAnySense = targets.opponentMarks.byMarkId(senseLoss).condition(checks.exists())
 ```
 
-`ops.addMark` 能识别固定印记、`values.choose` 的分支和 `selectFrom(marks).shuffled().first()` 的候选。`actions.choose`、`actions.sequence` 和支付成功的后续动作合并各自的关联。编译器不会沿着印记继续推导它触发的其他效果。
-
 基础包的 `opponentHasMark(senseLoss)` 封装了这一步。效果已经使用这个条件时，无需再写 `markRelations`。
+
+`byMark` 可以按 `tag`、`isShield` 或 `idPrefix` 选择一类印记。`tag` 数组中任一标签命中即可。多个字段、连续选择以及与 `byMarkId` 的组合都取交集。查询只要有一条关联同时满足所有条件就命中。一个技能即使能清除多种护盾，同一条减费规则也只生效一次。
+
+```ts
+const shield = { isShield: true }
+const breakShields = targets.skillTargetMarks.byMark(shield).apply(ops.removeMark())
+const removeShield: MarkRelationFilter = { operation: 'remove', target: 'skillTarget', mark: shield }
+const breakers = targets.selfSkills.where(hasMarkRelation(removeShield))
+const discount = targets.selfPlayer.apply(ops.addSkillModifier({ markRelation: removeShield }, 'rage', 'delta', -5))
+```
+
+关联按当前内容目录的印记原型展开，包含同一目录里的社区印记。临时效果使用所在技能的目录。实际执行时 `byMark` 检查印记实例，战斗中临时改变的标签和配置不会改写技能的关联。客户端通过目录中的具体 ID 查询，公开目录省略印记配置时可从关联行的 `isShield` 识别护盾。旧目录缺少这项信息时仍能按 ID 查询。
+
+`ops.addMark` 能识别固定印记、`values.choose` 的分支和 `selectFrom(marks).shuffled().first()` 的候选。`actions.choose`、`actions.sequence` 和支付成功的后续动作合并各自的关联。`ops.payDamageStacks` 产生 `consume`，包括消耗全部层数的情况。通过 `select`、`first`、`all`、`attribute`、`map` 和 `values.combine` 传给操作的印记读数会保留 `check`。查询只看直接操作。例如万事俱备施加准备印记，之后由准备印记消耗东风，技能自身没有这条消耗关联。
 
 自定义回调可以在同一个效果上用 `markRelations` 补充关联。`markId` 同样支持一组 ID。`parameters` 直接引用该效果的数值参数。下面的 `applyBurn` 是作者自己的回调，内部自行检查失感状态并按概率施加烧伤。
 
@@ -91,7 +103,7 @@ const effect = defineEffect({
 })
 ```
 
-同一效果、操作、目标和印记只保留一条关联。声明省略目标时，若只有一个匹配目标就沿用它。多个目标需要分别指定。未注册的参数、冲突的绑定和不适用于该操作的参数角色会导致编译失败。声明只提供查询信息，实际行为由回调实现。
+每条手写声明在 `markId` 和 `mark` 中选一个。例如回调清除自身异常时可声明 `{ operation: 'remove', target: 'self', mark: { tag: ['status', 'exceptional'] } }`。同一效果、操作、目标和印记只保留一条关联。声明省略目标时，若只有一个匹配目标就沿用它。多个目标需要分别指定。未注册的参数、冲突的绑定和不适用于该操作的参数角色会导致编译失败。声明只提供查询信息，实际行为由回调实现。
 
 参数角色包括 `probability`（触发概率）、`stack`（施加或调整层数）、`cost`（消耗量）和 `duration`（持续时间）。直接传入操作的数值参数和可识别的概率条件会自动绑定。旧的 `markId` 和标签声明继续提供关联。固定施加的技能可以命中 `hasMarkRelation`，即使它没有可调整的概率。
 
@@ -99,7 +111,7 @@ const effect = defineEffect({
 
 `skillParameters(skill, filter?)` 接受 `BaseSkill` 或 `SkillInstance`。原型查询只看原型上的效果，实例查询读取当前效果和临时效果。引擎可调用 `effectAuthoring.skillParameters`，内容包可从 SDK 导入 `skillParameters`。
 
-查询按参数地址去重，返回 `effectId`、`name`、`address`、`defaultValue`、`tags`、`operations` 及可选的 `markId`。`defaultValue` 是编译时的声明值。宿主可用 `battle.configSystem.get(entry.address, skillInstance)` 读取战斗中的生效值。只给 `markId` 时查询参数自己的声明，指定 `operation`、`target` 或 `role` 时查询对应操作上绑定的参数。空列表表示没有匹配的声明，技能仍可能在特定条件下施加或消耗印记。
+查询按参数地址去重，返回 `effectId`、`name`、`address`、`defaultValue`、`tags`、`operations` 及可选的 `markId`。`defaultValue` 是编译时的声明值。宿主可用 `battle.configSystem.get(entry.address, skillInstance)` 读取战斗中的生效值。只给 `markId` 时查询参数自己的声明，指定 `operation`、`target`、`mark` 或 `role` 时查询对应操作上绑定的参数。空列表表示没有匹配的声明，技能仍可能在特定条件下施加或消耗印记。
 
 ```ts
 const grants = skillParameters(skill, 'skill_effect_stack')

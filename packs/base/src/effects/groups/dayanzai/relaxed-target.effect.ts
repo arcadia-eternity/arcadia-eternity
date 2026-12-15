@@ -5,6 +5,7 @@ import {
   defineEffectState,
   EffectTrigger,
   numberParam,
+  values,
   ops,
   targets,
   type Action,
@@ -58,12 +59,15 @@ export class RelaxedTarget {
     const stone = requireMark(marks, 'mark_shihua')
     function statusChance(mark: BaseMark, condition: Condition, percent: number, factor: number) {
       const chance = numberParam({ default: percent, markId: mark.id, tags: ['skill_effect_probability'] })
-      const normalRoll = conditions.chance(chance)
-      const boostedRoll = conditions.chance(chance.map(value => value * factor))
-      return {
-        ...onSkillHit(targets.skillTarget.apply(ops.addMark(mark)), ctx =>
-          condition(ctx) ? boostedRoll(ctx) : normalRoll(ctx),
+      const roll = conditions.chance(
+        values.choose(
+          condition,
+          chance.map(value => value * factor),
+          chance,
         ),
+      )
+      return {
+        ...onSkillHit(targets.skillTarget.apply(ops.addMark(mark)), roll),
         parameters: { chance },
       }
     }

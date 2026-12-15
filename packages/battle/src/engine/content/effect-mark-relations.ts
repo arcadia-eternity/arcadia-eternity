@@ -6,6 +6,7 @@ import {
 } from '@arcadia-eternity/const'
 import type { BaseSkill } from '../skill'
 import { skillMarkRelations } from './authoring/runtime'
+import { matchesRelation } from './authoring/mark-relations'
 
 export function collectEffectMarkRelations(skills: readonly BaseSkill[]): EffectMarkRelations {
   const relations = new Map<string, EffectMarkRelation[]>()
@@ -21,9 +22,16 @@ export function collectEffectMarkRelations(skills: readonly BaseSkill[]): Effect
     relations.set(effectId, rows)
   }
   for (const skill of skills) {
-    for (const { effectId, operation, markId, target } of skillMarkRelations(skill)) {
+    for (const row of skillMarkRelations(skill)) {
+      const { effectId, operation, markId, target } = row
+      const isShield = matchesRelation(skill, row, { mark: { isShield: true } })
       const key = effectId.startsWith('ae:behavior:') ? skillMarkRelationKey(skill.id) : effectId
-      add(key, { markId, relationType: markRelationTypes[operation], ...(target && { target }) })
+      add(key, {
+        markId,
+        relationType: markRelationTypes[operation],
+        ...(target && { target }),
+        ...(isShield && { isShield }),
+      })
     }
   }
   return Object.fromEntries(relations)
