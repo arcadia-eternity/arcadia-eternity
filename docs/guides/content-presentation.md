@@ -2,6 +2,14 @@
 
 一个内容包可以同时携带规则、表现、素材和多语言。源数据分开维护，工作台按对象 ID 组合展示。战斗规则产物 `dist/content.json` 不包含表现配置或素材位置。
 
+## 技能与印记关联
+
+图鉴与战斗技能提示共用 `effectMarkRelations`。基础包构建时，`collectEffectMarkRelations(catalog.skills, manual)` 读取已编译技能的[参数声明](effect-authoring.md#施加与消耗层数)，把带有 `markId` 的施加量和施加概率归入 `adds`，把消耗量归入 `consumes`。同一效果对同一印记的同类操作只保留一条。例如「蒸汽回收」会显示消耗水蒸气、添加蒸馏水。
+
+移除印记、随机选择印记等无法通过参数确定的关联仍可在 `packs/base/src/effect-mark-relations.ts` 补充。构建产物 `dist/catalog.json` 包含合并后的关系。关联表示技能可能产生的效果，触发与否由战斗结算决定。
+
+完整目录按效果 ID 查找关联。联机、桌面与预览目录省略技能效果列表，生成时用 `skillMarkRelationKey(skillId)` 汇总每招的关联。客户端只读取当前环境的展示数据。社区包作者可在持有已编译技能的构建流程中复用收集函数，通用安装和环境准备流程不会为提取关联而执行作者模块。
+
 ## 作者源文件
 
 - `data/species/`、`data/skills/`、`data/marks/`：规则定义。

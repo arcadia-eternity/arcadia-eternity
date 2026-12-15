@@ -79,7 +79,10 @@ export async function buildBaseEnvironmentArtifact() {
     const catalog = official.createOfficialContent(data, identity.registryBuildId)
     const metadata = {
       officialEffectIds: catalog.effects.map(effect => effect.id),
-      officialEffectMarkRelations: official.officialEffectMarkRelations,
+      officialEffectMarkRelations: official.collectEffectMarkRelations(
+        catalog.skills,
+        official.officialEffectMarkRelations,
+      ),
     }
     // Publish a static bridge for npm consumers of the reserved official IDs.
     // Dependency preparation reads JSON and closed effect text, never imports

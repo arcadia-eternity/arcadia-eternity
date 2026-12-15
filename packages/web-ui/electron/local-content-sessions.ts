@@ -219,12 +219,13 @@ export function createLocalContentSessions({ library, load, assetUrl }: LocalCon
         }
       let catalog = catalogs.get(prepared)
       if (!catalog) {
-        const display = runtime.buildDisplayCatalog(prepared.data, [], prepared.presentation)
+        const display = runtime.buildDisplayCatalog(prepared.data, [], prepared.presentation, {
+          effectMarkRelations: prepared.authoring?.effectMarkRelations ?? {},
+        })
         catalog = {
           ...display,
           locales: runtime.buildDisplayLocales(prepared.presentation, {}, display),
           effectIds: prepared.authoring?.effectIds ?? [],
-          effectMarkRelations: prepared.authoring?.effectMarkRelations ?? {},
         }
         catalogs.set(prepared, catalog)
       }

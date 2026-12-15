@@ -79,7 +79,9 @@ export async function startPreview(
   ] as const
   const methods = new Set<string>(methodNames)
   const assets = new Map<string, PreparedPresentation['resources'][number]>()
-  const catalog = buildDisplayCatalog(prepared.environment.data, [], prepared.environment.presentation)
+  const catalog = buildDisplayCatalog(prepared.environment.data, [], prepared.environment.presentation, {
+    effectMarkRelations: prepared.environment.authoring?.effectMarkRelations,
+  })
   for (const pkg of prepared.environment.presentation)
     for (const asset of pkg.resources) assets.set(`${pkg.namespace}/${asset.id}`, asset)
   const content: DisplayCatalog = {

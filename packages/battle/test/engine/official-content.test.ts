@@ -6,6 +6,7 @@ import {
   DamageContext,
   DamageType,
   dealDamage,
+  collectEffectMarkRelations,
   effectAuthoring,
   AttackTargetOpinion,
   SkillPhase,
@@ -80,6 +81,25 @@ it('links all declared skill stack gains and costs to known base marks', () => {
       if (parameter.markId !== undefined) expect(ids.has(parameter.markId), parameter.address).toBe(true)
     }
   }
+})
+
+it('merges explicit and inferred mark relations once per effect, mark and operation', () => {
+  const directory = content()
+  const exchange = directory.getSkill('skill_zhengqihuishou' as baseSkillId)
+  const effectId = exchange.effects[0].id
+  const manual = {
+    [effectId]: [
+      { markId: 'mark_shuizhengqi', relationType: 'consumes' },
+      { markId: 'unknown', relationType: 'consumes' },
+      { markId: 'mark_shuizhengqi', relationType: 'removes' },
+    ],
+  } as const
+  expect(collectEffectMarkRelations([exchange, exchange], manual)[effectId]).toEqual([
+    { markId: 'mark_shuizhengqi', relationType: 'consumes' },
+    { markId: 'mark_shuizhengqi', relationType: 'removes' },
+    { markId: 'mark_zhengliushui', relationType: 'adds' },
+  ])
+  expect(manual[effectId][1].markId).toBe('unknown')
 })
 
 it('validates a whole player creation batch before allocating instances', () => {

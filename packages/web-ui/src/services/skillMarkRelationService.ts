@@ -1,8 +1,7 @@
 import type { SkillSchemaType, MarkSchemaType } from '@arcadia-eternity/schema'
+import { skillMarkRelationKey, type EffectMarkRelations } from '@arcadia-eternity/const'
 
-export type EffectMarkRelations = Readonly<
-  Record<string, readonly { markId: string; relationType: 'adds' | 'removes' | 'consumes' }[]>
->
+export type { EffectMarkRelations }
 
 export interface SkillMarkRelation {
   markId: string
@@ -54,22 +53,25 @@ export class SkillMarkRelationService {
 
     const relations: SkillMarkRelation[] = []
 
-    // 1. 基于effects分析
-    if (skill.effect && skill.effect.length > 0) {
-      for (const effectId of skill.effect) {
-        for (const relation of this.nativeEffectRelations[effectId] ?? []) {
-          if (relation.markId !== 'unknown' && !this.marksData[relation.markId]) continue
-          const presentation = {
-            adds: { confidence: 0.9, description: `通过效果 ${effectId} 添加印记` },
-            removes: { confidence: 0.8, description: `通过效果 ${effectId} 移除印记` },
-            consumes: { confidence: 0.7, description: `通过效果 ${effectId} 消耗印记层数` },
-          }[relation.relationType]
-          relations.push({ ...relation, ...presentation, source: 'effect', effectId })
-        }
+    const collect = (key: string, effectId?: string) => {
+      if (!Object.hasOwn(this.nativeEffectRelations, key)) return
+      for (const relation of this.nativeEffectRelations[key]) {
+        if (!Object.hasOwn(this.marksData, relation.markId)) continue
+        const prefix = effectId ? `通过效果 ${effectId} ` : ''
+        const presentation = {
+          adds: { confidence: 0.9, description: `${prefix}添加印记` },
+          removes: { confidence: 0.8, description: `${prefix}移除印记` },
+          consumes: { confidence: 0.7, description: `${prefix}消耗印记层数` },
+        }[relation.relationType]
+        relations.push({ ...relation, ...presentation, source: 'effect', effectId })
       }
     }
+    if (skill.effect?.length) {
+      for (const effectId of skill.effect) collect(effectId, effectId)
+    } else {
+      collect(skillMarkRelationKey(skillId))
+    }
 
-    // 2. 基于tags分析
     if (skill.tags && skill.tags.length > 0) {
       const tagRelations = this.analyzeTagsForMarks(skill.tags)
       relations.push(...tagRelations)

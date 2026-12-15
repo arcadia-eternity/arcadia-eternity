@@ -17,6 +17,7 @@ export { defineMarkInstanceParams, type MarkInstanceParams } from './mark-parame
 export type { EnvironmentBuildIdentity } from './environment'
 export * from './behaviors'
 export * from './code-effects'
+export { collectEffectMarkRelations } from './effect-mark-relations'
 
 export {
   defineEffectState,

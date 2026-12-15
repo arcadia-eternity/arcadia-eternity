@@ -3,6 +3,7 @@ import { mkdir, readFile, writeFile } from 'node:fs/promises'
 import { createHash } from 'node:crypto'
 import { join } from 'node:path'
 import { createLocalContentSessions } from '../local-content-sessions.ts'
+import { skillMarkRelationKey } from '@arcadia-eternity/const'
 import { createNpmFixture } from '../../../server/test/fixtures/npm'
 import { emptyNpmContentHost, prepareNpmProject } from '@arcadia-eternity/pack-loader/node'
 import {
@@ -89,6 +90,10 @@ it('captures real npm display and resources, preserves prepared recipes across e
     expect(first.rules).toEqual({ schemaVersion: 1, team: { maxSize: 2 } })
     expect(first.content.locales.bundles.en.species['example-slow:pet'].name).toBe('Display pet')
     expect(first.content.locales.bundles['zh-CN'].species.pet_dilan.name).toBe('迪兰')
+    expect(first.content.effectMarkRelations?.[skillMarkRelationKey('skill_zhengqihuishou')]).toContainEqual({
+      markId: 'mark_shuizhengqi',
+      relationType: 'consumes',
+    })
     const icon = first.content.species.find((row: { id: string }) => row.id === 'example-slow:pet').presentation.icon
     const hash = icon.split('/').at(-1)
     const themed = await sessions.prepare(undefined, { displayOnly: true })

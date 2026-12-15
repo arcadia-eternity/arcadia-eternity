@@ -1,8 +1,12 @@
 import { mount } from '@vue/test-utils'
+import { readFileSync } from 'node:fs'
+import { resolve } from 'node:path'
 import { describe, expect, it, vi } from 'vitest'
 import { Category, Element, type SkillMessage } from '@arcadia-eternity/const'
 vi.mock('@/stores/battle', () => ({ useBattleStore: () => ({ opponent: null }) }))
-vi.mock('@/stores/gameData', () => ({ useGameDataStore: () => ({ loaded: false }) }))
+const gameData = vi.hoisted(() => vi.fn().mockReturnValue({ loaded: false }))
+vi.mock('@/stores/gameData', () => ({ useGameDataStore: gameData }))
+vi.mock('@/stores/resource', () => ({ useResourceStore: () => ({}) }))
 vi.mock('i18next', () => ({
   default: {
     on: vi.fn(),
@@ -10,6 +14,8 @@ vi.mock('i18next', () => ({
       ({
         'skill_test.name': '测试技能',
         'skill_test.description': '测试说明',
+        'mark_shuizhengqi.name': '水蒸气',
+        'mark_zhengliushui.name': '蒸馏水',
         'category.Climax': '必杀',
         'category.Physical': '物理',
         power: '威力',
@@ -19,6 +25,7 @@ vi.mock('i18next', () => ({
   },
 }))
 import SkillButton from '../SkillButton.vue'
+import RelatedMarks from '../../dex/RelatedMarks.vue'
 const skill = {
   id: 'test',
   baseId: 'skill_test',
@@ -28,6 +35,43 @@ const skill = {
   rage: 30,
   accuracy: 95,
 } as SkillMessage
+it('shows the generated steam exchange in both the battle tooltip and the dex', () => {
+  const base = resolve(import.meta.dirname, '../../../../../../packs/base/dist')
+  const { effectMarkRelations } = JSON.parse(readFileSync(resolve(base, 'catalog.json'), 'utf8'))
+  const { data } = JSON.parse(readFileSync(resolve(base, 'content.json'), 'utf8'))
+  const byId = (rows: { id: string }[]) => Object.fromEntries(rows.map(row => [row.id, row]))
+  const skillId = 'skill_zhengqihuishou'
+  const store = {
+    loaded: true,
+    skills: { byId: byId(data.skills) },
+    marks: { byId: byId(data.marks) },
+    effectMarkRelations,
+  }
+  gameData.withImplementation(
+    () => store,
+    () => {
+      const global = {
+        stubs: {
+          Tooltip: { template: '<div><slot name="trigger" /><slot /></div>' },
+          MarkIcon: true,
+          ContentDescription: true,
+          ResourceImage: true,
+          ModifiedValue: true,
+        },
+      }
+      const button = mount(SkillButton, {
+        props: { skill: { ...skill, baseId: skillId as SkillMessage['baseId'] } },
+        global,
+      })
+      const dex = mount(RelatedMarks, { props: { skillId }, global })
+      for (const wrapper of [button, dex]) {
+        expect(wrapper.text()).toMatch(/蒸馏水.*添加/)
+        expect(wrapper.text()).toMatch(/水蒸气.*消耗/)
+        wrapper.unmount()
+      }
+    },
+  )
+})
 for (const category of [Category.Physical, Category.Climax]) {
   describe(`${category} skill controls`, () => {
     it('retains all decision information and emits the original skill ID', async () => {
