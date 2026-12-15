@@ -4,6 +4,7 @@ import {
   conditions,
   contexts,
   defineEffects,
+  numberParam,
   EffectTrigger,
   ops,
   selectFrom,
@@ -17,6 +18,9 @@ import { markOnHit } from '../../shared/marks/apply-mark'
 import { activeOpponentMarks, activeOwnerMarks, requireMark } from '../../shared/marks/mark-queries'
 import { onSkillHit } from '../../shared/skills/skill-events'
 import { afterOpponentSkill } from '../../shared/skills/skill-queries'
+
+const confusionChance = numberParam({ default: 70, tags: ['skill_effect_probability'] })
+const defenseDropChance = numberParam({ default: 35, tags: ['skill_effect_probability'] })
 
 const DEFENSE_CHARGE = 'mark_shuimang'
 const SPEED_CHARGE = 'mark_shuiwen'
@@ -92,8 +96,9 @@ export class SpecialDefenseChargeEffects {
         apply: targets.ownerPet.apply(ops.heal(30)),
       },
       effect_skill_confuse_opponent_70_percent_if_first: {
+        parameters: { chance: confusionChance },
         triggers: [EffectTrigger.OnHit],
-        when: conditions.all(first, conditions.chance(70)),
+        when: conditions.all(first, conditions.chance(confusionChance)),
         apply: targets.skillTarget.apply(ops.addMark(confusion)),
       },
       effect_skill_replace_drowning_with_freeze_spending_defense_charges: onSkillHit(
@@ -106,8 +111,9 @@ export class SpecialDefenseChargeEffects {
         opponentDrowning.condition((_, found) => found.length > 0),
       ),
       effect_skill_reduce_opponent_def_1_stage_35_percent_if_first: {
+        parameters: { chance: defenseDropChance },
         triggers: [EffectTrigger.BeforeHit],
-        when: conditions.all(first, conditions.chance(35)),
+        when: conditions.all(first, conditions.chance(defenseDropChance)),
         apply: targets.skillTarget.apply(ops.changeStatStage('def', -1)),
       },
       effect_skill_spend_2_defense_charges_to_inflict_drowning: onSkillHit(ctx => {

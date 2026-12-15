@@ -42,7 +42,32 @@
 
 参数读取可 capture/follow。未安装或未声明的参数明确失败；别名解析到规范地址，同一 token 不能在一个效果内使用两个名字。命名/标签修饰复用 ConfigSystem 的排序、作用域和来源清理。命名与标签修饰的读取规则见[参数作用域](compatibility.md#参数作用域)。
 
-实例印记参数在 OnMarkCreated 之前注入。叠层合并时校验参数兼容性，冲突在副作用前拒绝；快照注册同一参数合同。
+实例印记参数在 `OnMarkCreated` 之前注入。叠层合并时校验参数兼容性，冲突在副作用前拒绝。快照恢复时需注册同一参数合同。
+
+### 只改一招
+
+精灵印记可在创建时选中一个 `SkillInstance`。下面的操作让选中招式已声明的附加概率增加 10 个百分点。同一只精灵的其他招式即使共用该效果，也只获得原来的精灵或阵营加成。
+
+```ts
+const move = targets.selfSkills.where(skill => skill.id === selectedSkillId)
+const improveChance = move.apply(ops.addTaggedParameterModifier('skill_effect_probability', 'delta', 10))
+```
+
+`addParameterModifier` 按参数地址修改，`addTaggedParameterModifier` 和 `bindTaggedParameter` 按安装当时已注册的标签匹配。`skill_effect_stack` 用于声明为可调整的施加层数。标签会匹配同一招里的多个参数，只改其中一个时使用参数地址。三种修饰都跟随来源印记，压制时暂停，移除时清理。`setParameter` 直接写入所选实例的基础值，来源移除后仍保留。
+
+技能变身或原位换招保留实例，沿用该实例上匹配的参数修饰。新建的技能实例不会自动继承。威力、命中、优先级和怒耗仍用 `addSkillAttributeModifier`。
+
+### 印记施加者
+
+`mark.owner` 是当前持有者。`mark.appliedBy` 记录施加时的阵营、精灵以及直接施加技能的身份。阵营印记直接施加时可能只有 `playerId`。开局挂载和旧快照中的印记可能没有施加者。`targets.markApplier` 从当前来源印记查找施加精灵，换下后仍指向原精灵，没有记录时返回空集合。
+
+```ts
+const explode = targets.ownerPet.apply(ops.dealDamage(300, { credit: 'markApplier' }))
+```
+
+上述选项把伤害与击败归给施加精灵。伤害仍由印记执行，不会再次触发原技能的命中效果。没有施加精灵时沿用默认归属。自伤、反伤等需要按当前持有者结算的效果省略 `credit`。
+
+转移、刷新、叠层、延长和取最大值保留存续实例的施加者。`replace` 成功提交时改用传入印记的施加者。能力等级跨零反向时新实例记录反向施加者。需要观察本次叠层的来源时，读取 `StackContext.incomingMark.appliedBy`。同一印记不逐层记录不同来源。
 
 ## 内容包、兼容模板与执行预算
 

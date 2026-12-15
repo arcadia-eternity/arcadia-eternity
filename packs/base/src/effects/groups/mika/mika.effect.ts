@@ -4,12 +4,16 @@ import {
   conditions,
   contexts,
   defineEffects,
+  numberParam,
   EffectTrigger,
   ops,
   targets,
 } from '@arcadia-eternity/battle/authoring'
 import { effectGroup, type EffectLoadingContext } from '@arcadia-eternity/battle/effect-loading'
 import { requireMark } from '../../shared/marks/mark-queries'
+
+const defenseDropChance = numberParam({ default: 25, tags: ['skill_effect_probability'] })
+const blindChance = numberParam({ default: 20, tags: ['skill_effect_probability'] })
 
 const BLIND = 'mark_shiming'
 const LIGHT_SHIELD = 'mark_guangzhidun'
@@ -77,9 +81,10 @@ export class MikaEffects {
         apply: contexts.damage.apply(ops.setDamageThreshold({ min: 85 })),
       },
       effect_skill_reduce_opponent_def_1_stage_25_percent: {
+        parameters: { chance: defenseDropChance },
         triggers: [EffectTrigger.BeforeHit],
         priority: 0,
-        when: conditions.all(selfSkillHit, conditions.chance(25)),
+        when: conditions.all(selfSkillHit, conditions.chance(defenseDropChance)),
         apply: defDown,
       },
       effect_skill_raise_spa_1_stage_add_mark_self_guangxiansuoding_before_hit: {
@@ -98,9 +103,10 @@ export class MikaEffects {
         apply: spaUp,
       },
       effect_skill_add_mark_opponent_shiming_20_percent_on_hit: {
+        parameters: { chance: blindChance },
         triggers: [EffectTrigger.OnHit],
         priority: 0,
-        when: conditions.all(selfSkillHit, conditions.chance(20)),
+        when: conditions.all(selfSkillHit, conditions.chance(blindChance)),
         apply: blindApply,
       },
       effect_skill_add_mark_self_guangzhidun_if_first_after_check: {

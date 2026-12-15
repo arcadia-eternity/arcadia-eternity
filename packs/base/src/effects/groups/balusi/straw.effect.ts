@@ -3,6 +3,7 @@ import {
   conditions,
   contexts,
   defineEffects,
+  numberParam,
   EffectTrigger,
   ops,
   targets,
@@ -21,6 +22,8 @@ import { damageHpLoss } from '../../shared/damage/damage-result'
 import { activeOwnerMarks, requireMark, sourceMarkOnNextRound } from '../../shared/marks/mark-queries'
 import { addSkillPower } from '../../shared/skills/power'
 import { afterSkillCheck, onSkillHit } from '../../shared/skills/skill-events'
+
+const blindChance = numberParam({ default: 65, tags: ['skill_effect_probability'] })
 
 const strawId = 'mark_daocao'
 const straw = activeOwnerMarks(strawId)
@@ -73,11 +76,14 @@ export class StrawEffects {
         aboveFive,
       ),
       effect_skill_sure_hit_if_straw_below_5: afterSkillCheck(contexts.skillUse.apply(ops.setSureHit()), belowFive),
-      effect_skill_inflict_blindness_65_percent_if_straw_below_3: onSkillHit(
-        targets.skillTarget.apply(ops.addMark(blindness)),
-        below(stacks, 3),
-        conditions.chance(65),
-      ),
+      effect_skill_inflict_blindness_65_percent_if_straw_below_3: {
+        parameters: { chance: blindChance },
+        ...onSkillHit(
+          targets.skillTarget.apply(ops.addMark(blindness)),
+          below(stacks, 3),
+          conditions.chance(blindChance),
+        ),
+      },
       effect_skill_add_50_crit_rate_if_no_straw: afterSkillCheck(contexts.skillUse.apply(ops.addCritRate(50)), empty),
       effect_skill_gain_10_straw_on_critical_hit: onSkillHit(
         gain(10),

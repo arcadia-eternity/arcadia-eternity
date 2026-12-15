@@ -11,6 +11,7 @@ import {
   StackStrategy,
   type Element,
   type DamageOrigin,
+  type MarkApplier,
   type DamagePolicy,
   type DamageIntent,
   type DamageResult,
@@ -529,6 +530,7 @@ function addEventAdjustment(context: EventAdjustmentContext, percent: number, de
 
 /** A fixed magnitude proposed by an effect, with independently selectable damage and defense rules. */
 export interface EffectDamageOptions {
+  readonly credit?: 'markApplier'
   readonly damageType?: DamageType
   readonly element?: Element
   readonly policy?: Partial<DamagePolicy>
@@ -626,8 +628,28 @@ export class DamageContext extends Context {
     if (minThreshold !== 0 || maxThreshold !== Number.MAX_SAFE_INTEGER) this.addThreshold(minThreshold, maxThreshold)
   }
 
+  get isMarkDamage() {
+    return this.origin.trigger === 'effect' && !(this.source instanceof Pet || this.source instanceof SkillInstance)
+  }
+
   static fromEffect(parent: EffectContext<EffectTrigger>, target: Pet, amount: number, options: EffectDamageOptions) {
     const { damageType, element, policy } = options
+    const source = parent.source
+    const applier =
+      options.credit === 'markApplier' && !(source instanceof SkillInstance) ? source.appliedBy : undefined
+    const origin: DamageOrigin | undefined = applier?.petId
+      ? {
+          trigger: 'effect',
+          executorId: source.id,
+          holderId: source.id,
+          effectId: parent.effect?.id,
+          petId: applier.petId,
+          skillId: applier.skillId,
+          skillInstanceId: applier.skillInstanceId,
+          skillSequenceId: applier.skillSequenceId,
+          skillElement: element,
+        }
+      : undefined
     return new DamageContext(
       parent,
       parent.source,
@@ -642,7 +664,7 @@ export class DamageContext extends Context {
       0,
       Number.MAX_SAFE_INTEGER,
       element,
-      undefined,
+      origin,
       policy,
     )
   }
@@ -810,6 +832,25 @@ export class MarkTargetContext extends Context {
 }
 
 export class AddMarkContext extends PendingMarkContext {
+  get appliedBy(): MarkApplier | undefined {
+    const actor = this.sourceActor
+    const source = this.parent.source
+    if (!actor) return source.owner instanceof Player ? Object.freeze({ playerId: source.owner.id }) : undefined
+    if (!actor.owner || this.battle.petMap.get(actor.id) !== actor) throw new Error('Foreign mark applier')
+    const identity = { playerId: actor.owner.id, petId: actor.id }
+    if (!(source instanceof SkillInstance) || source.owner !== actor) return Object.freeze(identity)
+    let event: AllContext | null = this.parent.parent
+    while (event && !(event instanceof UseSkillContext)) event = event.parent
+    const sequence =
+      event?.skill === source && event.pet === actor ? this.battle.phaseManager.messageAnchors.get(event) : undefined
+    return Object.freeze({
+      ...identity,
+      skillId: source.baseId,
+      skillInstanceId: source.id,
+      ...(sequence !== undefined && { skillSequenceId: sequence }),
+    })
+  }
+
   deferredDamage?: DeferredDamage
   public readonly instanceParams: MarkInstanceParams | undefined
   public result?: 'parameter-conflict'

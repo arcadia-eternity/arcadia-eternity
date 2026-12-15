@@ -17,6 +17,8 @@ import { beforeSkillHit } from '../../shared/skills/skill-events'
 
 import { opponentCanBeDrowned } from '../../shared/marks/status-targets'
 
+const boostChance = numberParam({ default: 50, tags: ['skill_effect_probability'] })
+
 const drowningChance = numberParam({
   default: 20,
   tags: ['skill_effect_probability'],
@@ -92,14 +94,14 @@ export class ExclusiveCombatStanceEffects {
       },
       effect_skill_sure_hit_with_evasive_stance: stanceSureHit(evasiveStance),
       effect_skill_sure_hit_with_critical_stance: stanceSureHit(criticalStance),
-      effect_skill_raise_self_spa_1_stage_50_percent: beforeSkillHit(
-        targets.ownerPet.apply(ops.changeStatStage('spa', 1)),
-        conditions.chance(50),
-      ),
-      effect_skill_raise_self_atk_1_stage_50_percent: beforeSkillHit(
-        targets.ownerPet.apply(ops.changeStatStage('atk', 1)),
-        conditions.chance(50),
-      ),
+      effect_skill_raise_self_spa_1_stage_50_percent: {
+        parameters: { chance: boostChance },
+        ...beforeSkillHit(targets.ownerPet.apply(ops.changeStatStage('spa', 1)), conditions.chance(boostChance)),
+      },
+      effect_skill_raise_self_atk_1_stage_50_percent: {
+        parameters: { chance: boostChance },
+        ...beforeSkillHit(targets.ownerPet.apply(ops.changeStatStage('atk', 1)), conditions.chance(boostChance)),
+      },
       effect_ability_increase_special_damage_10_percent_with_evasive_stance: evasiveStanceStrikeBonus(specialDamage),
       effect_emblem_increase_physical_damage_10_percent_with_evasive_stance: evasiveStanceStrikeBonus(physicalDamage),
     })

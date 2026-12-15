@@ -15,6 +15,8 @@ import { markOnHit } from '../../shared/marks/apply-mark'
 import { activeOwnerMarks, requireMark } from '../../shared/marks/mark-queries'
 import { afterSkillCheck, beforeSkillHit, onSkillHit } from '../../shared/skills/skill-events'
 
+const stunChance = numberParam({ default: 50, tags: ['skill_effect_probability'] })
+
 const BLUE_WAVE = 'mark_lanbo'
 const BERSERK = 'mark_baozou'
 const CONFUSION = 'mark_hunmi'
@@ -120,11 +122,10 @@ export class QiaobaEffects {
       },
       effect_skill_add_mark_opponent_yishang_50_if_lanbo_2_stacks: afterSkillCheck(addVulnerable, hasBlueWave(2)),
       effect_skill_set_4_hits_if_lanbo_3_stacks: afterSkillCheck(selfSkillSetMultihit4, hasBlueWave(3)),
-      effect_skill_add_mark_opponent_hunmi_50_percent_if_lanbo_3_stacks: onSkillHit(
-        addConfusion,
-        hasBlueWave(3),
-        conditions.chance(50),
-      ),
+      effect_skill_add_mark_opponent_hunmi_50_percent_if_lanbo_3_stacks: {
+        parameters: { chance: stunChance },
+        ...onSkillHit(addConfusion, hasBlueWave(3), conditions.chance(stunChance)),
+      },
       effect_skill_add_mark_self_haixiuduobi_on_hit: markOnHit(targets.ownerPet, shyDodge, { stack: 1 }),
       effect_skill_add_mark_opponent_kongju_if_lanbo_3_stacks: onSkillHit(addFear, hasBlueWave(3)),
       effect_mark_amplify_outgoing_skill_damage_100_percent: {

@@ -8,6 +8,7 @@ import {
   addMark,
   AddMarkContext,
   BaseMark,
+  BattleMessageType,
   compileBehaviorUse,
   EffectContext,
   EffectTrigger,
@@ -119,6 +120,41 @@ it('uses the injected SDK with canonical parameters and synchronous custom compu
   expect(f.a.activePet.currentHp).toBe(53)
   expect(module.state).toBe('ready')
 })
+
+it('projects the applying pet and original skill into a sandbox mark effect', async () => {
+  const module = await prepare(`export function createEffects({sdk,id}) {
+    return [sdk.defineCodeEffect({id:id('applier'),sourceKind:'petMark',build:({effectId}) =>
+      sdk.defineEffect({id:effectId,triggers:[sdk.EffectTrigger.OnMarkCreated],apply(frame) {
+        const source = frame.read(sdk.targets.sourceMark.first());
+        const pet = frame.read(sdk.targets.markApplier.first());
+        if (source.appliedBy.petId !== pet.id || source.appliedBy.skillInstanceId !== pet.skills[0].id)
+          throw Error('wrong applier');
+        sdk.targets.markApplier.apply(sdk.ops.heal(7))(frame);
+        const damage = {credit:'markApplier',policy:{skillReactions:false}};
+        sdk.targets.ownerPet.apply(sdk.ops.dealDamage(5,damage))(frame);
+      }})
+    })];
+  }`)
+  const base = new BaseMark('test:applier' as baseMarkId, [])
+  const fixture = compile(module, [base], base)
+  base.effects.push(fixture.effect)
+  fixture.a.activePet.currentHp = 50
+  const damage = vi.fn()
+  fixture.battle.on(BattleMessageType.Damage, damage)
+  addMark(new AddMarkContext(fixture.ctx, fixture.b.activePet, base))
+  expect(fixture.a.activePet.currentHp).toBe(57)
+  expect(damage).toHaveBeenCalledExactlyOnceWith(
+    expect.objectContaining({
+      data: expect.objectContaining({
+        actorId: fixture.a.activePet.id,
+        source: fixture.b.activePet.marks[0].id,
+        hpLoss: 5,
+      }),
+    }),
+  )
+  expect(module.state).toBe('ready')
+})
+
 it('passes checked damage points through sandbox selectors', async () => {
   const module = await prepare(`export function createEffects({sdk,id}) {
     const numbers = sdk.selectFrom([12, Number.MAX_SAFE_INTEGER]);

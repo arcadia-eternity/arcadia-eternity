@@ -18,6 +18,8 @@ import { activeOpponentMarks, requireMark } from '../../shared/marks/mark-querie
 import { afterSkillCheck, beforeSkillHit, onSkillHit } from '../../shared/skills/skill-events'
 import { skillHasTag } from '../../shared/skills/skill-queries'
 
+const extraHitChance = numberParam({ default: 10, tags: ['skill_effect_probability'] })
+
 const ZHUILUO = 'mark_zhuiluo'
 const ZHIKONG = 'mark_zhikong'
 const LIUXIE = 'mark_liuxie'
@@ -63,7 +65,7 @@ export class YinjiEffects {
 
     const setMultihit3to5 = contexts.skillUse.apply(ops.setMultihit(values.randomInt(3, 5)))
 
-    const roll10 = conditions.chance(10)
+    const roll10 = conditions.chance(extraHitChance)
     const roll70 = conditions.chance(weakeningChance)
 
     const firstMoveDamageBoost: Action = changeDamagePercent(25)
@@ -105,6 +107,7 @@ export class YinjiEffects {
       effect_skill_ignore_opponent_positive_stages_if_zhuiluo: beforeSkillHit(ignoreDefenseStages, opponentHasZhuiluo),
       effect_skill_sure_crit_if_opponent_has_zhikong: afterSkillCheck(sureCrit, opponentHasZhikong),
       effect_skill_add_1_hit_10_percent: {
+        parameters: { chance: extraHitChance },
         triggers: [EffectTrigger.BeforeMultiHit],
         priority: 0,
         when: conditions.all(conditions.selfUsesSkill, roll10),

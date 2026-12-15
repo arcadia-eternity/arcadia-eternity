@@ -16,6 +16,7 @@ import {
   consumeMarkStacks,
   dealDamage,
   defineNativeEffect,
+  effectAuthoring,
   heal,
   restoreBattle,
   setGlobalLogger,
@@ -32,6 +33,7 @@ import { enableHistory, historyOf } from '../../src/engine/history'
 import { makeScenario } from './scenario'
 import { advanceDeferredTurn, makeDeferredScenario } from './deferred-scenario'
 import { catalogFor } from './snapshot-host'
+import { MarkUpdatePhase } from '../../src/engine/phase/MarkUpdatePhase'
 
 const battles: Battle[] = []
 const Message = BattleMessageType
@@ -234,6 +236,114 @@ it('reports the settled mark stacks and does not count cancelled damage', () => 
   dealDamage(cancelled)
   expect(history.query(Message.Damage).exists()).toBe(false)
   expect(history.query(Message.DamageFail).all()[0].data.result?.status).toBe('cancelled')
+})
+
+it.each([
+  StackStrategy.stack,
+  StackStrategy.extend,
+  StackStrategy.max,
+  StackStrategy.refresh,
+  StackStrategy.replace,
+  StackStrategy.none,
+])('keeps the first applier through transfer and %s unless replaced', strategy => {
+  const { a, b, cast, effect, target, debuff } = setup()
+  const base = new BaseMark('fixture/applier' as baseMarkId, [], {
+    ...debuff.config,
+    stackable: true,
+    maxStacks: 5,
+    stackStrategy: strategy,
+  })
+  addMark(new AddMarkContext(effect, target, base, 1))
+  const mark = target.marks[0]
+  expect(mark.appliedBy).toMatchObject({ petId: a.activePet.id, skillInstanceId: cast.skill.id })
+  expect(mark.toMessage().appliedBy).toEqual({ playerId: a.id, petId: a.activePet.id })
+  transferMarks(effect, b.team[1], mark)
+  expect(mark.appliedBy?.petId).toBe(a.activePet.id)
+  const second = new EffectContext(cast, EffectTrigger.OnHit, a.team[1].skills[0])
+  addMark(new AddMarkContext(second, b.team[1], base, 1))
+  expect(mark.appliedBy?.petId).toBe(strategy === StackStrategy.replace ? a.team[1].id : a.activePet.id)
+  expect(mark.appliedBy?.skillSequenceId).toBeUndefined()
+})
+
+it('credits opted-in expiry damage to the original cast after a switch and JSON restore', async () => {
+  const fixture = makeScenario()
+  const { battle, a, b, debuff } = fixture
+  battles.push(battle)
+  enableHistory(battle, true)
+  const { compileEffect, defineEffect, targets, ops, actions } = effectAuthoring
+  const observe = vi.fn()
+  const explosion = compileEffect(
+    defineEffect({
+      id: 'fixture/explosion',
+      triggers: [EffectTrigger.OnMarkDurationEnd],
+      apply: actions.sequence(
+        ctx => observe(ctx.read(targets.markApplier.first())?.id),
+        targets.ownerPet.apply(ops.dealDamage(1)),
+        targets.ownerPet.apply(ops.dealDamage(300, { credit: 'markApplier' })),
+      ),
+    }),
+  )
+  debuff.effects.push(explosion)
+  const catalog = catalogFor(fixture)
+  const client = new BattleHistory()
+  battle.registerListener(message => client.accept(message), { viewerId: b.id })
+  const running = battle.startBattle().catch(() => {})
+  await battle.waitForInputReady()
+  const caster = a.activePet
+  const skill = caster.skills[0]
+  battle.phaseManager.run(new SkillPhase(new UseSkillContext(new TurnContext(battle), a, caster, skill.target, skill)))
+  const cast = client.query(Message.SkillUse).all()[0]
+  const applied = client
+    .query(Message.MarkApply)
+    .from(caster.id)
+    .where(event => event.data.target === b.activePet.id)
+    .all()[0]
+  expect(applied.data.mark.appliedBy).toEqual({
+    playerId: a.id,
+    petId: caster.id,
+    skillId: skill.baseId,
+    skillInstanceId: skill.id,
+    skillSequenceId: cast.sequenceId,
+  })
+  const saved: ReturnType<typeof snapshotBattle> = JSON.parse(JSON.stringify(snapshotBattle(battle, catalog)))
+  await battle.cleanup()
+  await running
+  const legacy = structuredClone(saved)
+  const storedMark = legacy.nodes.find(
+    node => node.kind === 'MarkInstanceImpl' && node.fields.id === applied.data.mark.id,
+  )!
+  const applier = storedMark.fields.appliedBy
+  if (!applier || typeof applier !== 'object' || !('ref' in applier)) throw new Error('Missing saved mark applier')
+  legacy.nodes[applier.ref].fields.playerId = b.id
+  expect(() => restoreBattle(legacy, catalog)).toThrow('Invalid mark applier')
+  delete storedMark.fields.appliedBy
+  const withoutApplier = restoreBattle(legacy, catalog)
+  try {
+    const oldMark = withoutApplier.playerB.activePet.marks.find(entry => entry.id === applied.data.mark.id)!
+    expect(oldMark.appliedBy).toBeUndefined()
+  } finally {
+    await withoutApplier.cleanup()
+  }
+  const restored = restoreBattle(saved, catalog)
+  battles.push(restored)
+  restored.registerListener(message => client.accept(message), { viewerId: b.id })
+  const original = restored.playerA.activePet
+  restored.playerA.activePet = restored.playerA.team[1]
+  const target = restored.playerB.activePet
+  const mark = target.marks.find(entry => entry.baseId === debuff.id)!
+  expect(Object.isFrozen(mark.appliedBy)).toBe(true)
+  target.currentHp = 2
+  mark.duration = 1
+  restored.phaseManager.run(new MarkUpdatePhase(restored, new TurnContext(restored), mark))
+  expect(observe).toHaveBeenCalledExactlyOnceWith(original.id)
+  const hits = restored.history.query(Message.Damage).all()
+  expect(hits[0].data.result?.origin.petId).toBe(target.id)
+  expect(hits[1].data.result?.origin).toMatchObject({ petId: original.id, executorId: mark.id, skillId: skill.baseId })
+  expect(client.query(Message.Damage).from(original.id).all()[0].data).not.toHaveProperty('result')
+  for (const history of [restored.history, client]) {
+    const defeat = history.query(Message.PetDefeated).from(original.id).all()[0]
+    expect(history.findCause(defeat.sequenceId!, Message.SkillUse)?.sequenceId).toBe(cast.sequenceId)
+  }
 })
 
 it('uses the cast summary for hits and links an expiry defeat back to the original cast', () => {

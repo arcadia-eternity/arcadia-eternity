@@ -32,6 +32,7 @@ import {
   conditions,
   contexts,
   defineEffects,
+  numberParam,
   EffectTrigger,
   ops,
   targets,
@@ -39,6 +40,8 @@ import {
   type Condition,
 } from '@arcadia-eternity/battle/authoring'
 import { physicalOrSpecialDamage } from '../../shared/damage/damage-conditions'
+
+const slowChance = numberParam({ default: 10, tags: ['skill_effect_probability'] })
 
 const HONGXIN = 'mark_hongxinyinji'
 const TAOHONG = 'mark_taohongyinji'
@@ -80,10 +83,10 @@ export class KadunduduEffects {
     const lianjie = requireMark(marks, LIANJIE)
 
     return defineEffects({
-      effect_skill_kadundudu_reduce_spe_10_percent: beforeSkillHit(
-        targets.opponentActive.apply(ops.changeStatStage('spe', -1)),
-        conditions.chance(10),
-      ),
+      effect_skill_kadundudu_reduce_spe_10_percent: {
+        parameters: { chance: slowChance },
+        ...beforeSkillHit(targets.opponentActive.apply(ops.changeStatStage('spe', -1)), conditions.chance(slowChance)),
+      },
       /** 红心印记 (move 10416): "攻击对手同时给自己增加1个红心印记". */
       effect_skill_kadundudu_add_hongxinyinji: markOnHit(targets.ownerPet, hongxin, { stack: 1 }),
       /** 桃红印记 (move 10423): self mark that counts as 红心印记 for 3 turns. */

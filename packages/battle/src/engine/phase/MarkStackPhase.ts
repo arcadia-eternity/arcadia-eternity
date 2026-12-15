@@ -97,6 +97,7 @@ export class MarkStackPhase extends SynchronousPhase<StackContext> {
         if (!owner) return
         const base = BaseStatLevelMark[computedStageLevel](existingMark.statType, level)
         updated = base.createInstance({ id: battle.allocateEventId('mark') as markId })
+        updated.appliedBy = newMark.appliedBy
         updated[computedStageLevel](level)
         updated.duration = existingMark.duration
         updated.config = { ...existingMark.config }
@@ -183,7 +184,10 @@ export class MarkStackPhase extends SynchronousPhase<StackContext> {
     // Apply final results
     this.beforeCommit?.()
     this.outcome = 'merged'
-    if (strategy === StackStrategy.replace) existingMark.deferredDamage = newMark.deferredDamage
+    if (strategy === StackStrategy.replace) {
+      existingMark.deferredDamage = newMark.deferredDamage
+      existingMark.appliedBy = newMark.appliedBy
+    }
     rearmMarkClock(battle, existingMark)
     existingMark.attributeSystem.updateBaseValue('stack', finalStacks)
     existingMark.duration = finalDuration

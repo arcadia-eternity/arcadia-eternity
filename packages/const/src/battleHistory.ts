@@ -46,6 +46,14 @@ export interface HistoryFilter {
 }
 
 type FullMessage = HistoryMessage<HistoryMessageType, 'engine'>
+function skillCause(message: FullMessage) {
+  switch (message.type) {
+    case Message.Damage:
+      return message.data.skillSequenceId ?? message.data.result?.origin.skillSequenceId
+    case Message.DamageFail:
+      return message.data.result?.origin.skillSequenceId
+  }
+}
 function actor(message: FullMessage) {
   switch (message.type) {
     case Message.SkillUse:
@@ -63,6 +71,8 @@ function actor(message: FullMessage) {
       return message.data.toPet
     case Message.PetDefeated:
       return message.data.killer
+    case Message.MarkApply:
+      return message.data.mark.appliedBy?.petId
   }
 }
 
@@ -177,10 +187,7 @@ export class BattleHistory<Perspective extends View = 'player'> {
     cause = false,
   ): IterableIterator<HistoryMessage<HistoryMessageType, Perspective>> {
     while (current.sequenceId !== undefined) {
-      const origin =
-        cause && (current.type === Message.Damage || current.type === Message.DamageFail)
-          ? current.data.result?.origin.skillSequenceId
-          : undefined
+      const origin = cause ? skillCause(current) : undefined
       const next = origin ?? current.parentSequenceId
       if (next === undefined || next >= current.sequenceId) return
       const parent = this.get(next)
