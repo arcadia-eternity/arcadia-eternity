@@ -16,9 +16,9 @@ import type { EffectOperation, SkillMarkRelation } from './content/authoring/con
 import { effectOperations } from './content/authoring/operations'
 import { effectRelations } from './content/authoring/mark-relations'
 import { effectiveEffects } from './effect'
+import { decisionRandomInt } from './decision-rng'
 import { historyOf } from './history'
 import { sameSelection, type Player } from './player'
-import { defaultPolicy } from './policies'
 
 export type DecisionAction = Readonly<Exclude<PlayerSelection, { type: 'surrender' | 'team-selection' }>>
 export type DecisionSkill = ReadonlyDeep<SkillMessage> & {
@@ -40,7 +40,9 @@ export interface DecisionContext {
   randomInt(min: number, max: number): number
 }
 
-export type BattlePolicy = (context: DecisionContext) => DecisionAction | undefined
+export interface BattlePolicy {
+  decide(context: DecisionContext): DecisionAction
+}
 
 function side(player: Player, viewer: Player): Side {
   const message = player.toMessage(viewer.id, false)
@@ -55,9 +57,9 @@ function decisionWindow(player: Player): DecisionContext['window'] {
   return player === battle.pendingFaintSwitch ? 'faint-switch' : 'forced-switch'
 }
 
-export function chooseAction(player: Player, decide = player.controller): DecisionAction {
+export function chooseAction(player: Player, policy = player.controller): DecisionAction {
   const battle = player.battle
-  if (!battle || !decide) throw new Error('Missing battle or controller')
+  if (!battle || !policy) throw new Error('Missing battle or controller')
   const actions = battle.getAvailableSelection(player.id).filter((action): action is DecisionAction => {
     if (action.type === 'surrender' || action.type === 'team-selection') return false
     if (action.type !== 'switch-skill' || action.skill === null) return true
@@ -114,12 +116,12 @@ export function chooseAction(player: Player, decide = player.controller): Decisi
       }),
     randomInt(min, max) {
       assertActive()
-      return battle.randomInt(min, max)
+      return decisionRandomInt(battle, player, min, max)
     },
   }
   try {
     Object.freeze(context)
-    const choice = decide(context) ?? defaultPolicy(context)
+    const choice = policy.decide(context)
     const selected = choice && actions.find(action => sameSelection(action, choice))
     if (!selected) throw new Error('Controller returned an unavailable action')
     return selected

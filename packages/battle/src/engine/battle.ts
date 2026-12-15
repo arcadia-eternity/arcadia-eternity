@@ -24,6 +24,7 @@ import { enableHistory, historyOf, parentSequence, type HistoryOptions } from '.
 import { prepareOpening, type BattleOpening } from './opening'
 import { ExecutionBudget } from './execution/budget'
 import { GameRng, type BattleRandomSample } from './rng'
+import { initializeDecisionRng } from './decision-rng'
 import type { RolledHitCount } from './multihit'
 import { ConfigSystem } from './config'
 import { Context, DamageContext, UseSkillContext, type AllContext, type TriggerContextMap } from './context'
@@ -185,6 +186,7 @@ export class Battle extends Context {
     super(null)
     if (options?.history !== undefined) enableHistory(this, options.history)
     this.rng = options?.rng ?? new GameRng(options?.rngSeed)
+    if (!(this.rng instanceof GameRng) && options?.rngSeed !== undefined) initializeDecisionRng(this, options.rngSeed)
     // Use provided configSystem or create a new instance for this battle
     this.configSystem = configSystem || ConfigSystem.createInstance(this.id)
     ConfigSystem.bindBattle(this)
