@@ -17,6 +17,7 @@ const operations = new Map(
 export interface SkillMarkRelation {
   markId: string
   relationType: EffectMarkRelation['relationType'] | 'tags'
+  from?: EffectMarkRelation['from']
   target?: EffectMarkRelation['target']
   confidence: number // 0-1, 关联度
   source: 'effect' | 'tags' | 'manual'
@@ -91,6 +92,7 @@ export class SkillMarkRelationService {
         removes: { confidence: 0.8, description: `${prefix}移除印记` },
         consumes: { confidence: 0.7, description: `${prefix}消耗印记层数` },
         modifies: { confidence: 0.65, description: `${prefix}修改印记` },
+        transfers: { confidence: 0.8, description: `${prefix}转移印记` },
         checks: { confidence: 0.6, description: `${prefix}检查印记` },
       }[relation.relationType]
       relations.push({ ...relation, ...presentation, source: 'effect', effectId })

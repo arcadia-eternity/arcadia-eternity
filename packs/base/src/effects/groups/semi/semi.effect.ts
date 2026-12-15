@@ -70,11 +70,15 @@ export class SemiEffects {
     return defineEffects({
       effect_skill_heal_self_25_percent_max_hp_if_damage_below_100: afterDamage(healMaxHp(25), damageBelow100),
       effect_skill_add_mark_target_shiming_50_percent_if_damage_below_100: {
-        ...afterDamage(damagedTarget.apply(ops.addMark(blind)), damageBelow100, conditions.chance(blindChance)),
+        ...afterDamage(
+          targets.opponentActive.apply(ops.addMark(blind)),
+          damageBelow100,
+          conditions.chance(blindChance),
+        ),
         parameters: { chance: blindChance },
       },
       effect_skill_add_mark_target_liuxie_30_if_damage_below_100: {
-        ...afterDamage(damagedTarget.apply(ops.addMark(bleed, { stack: bleedAmount })), damageBelow100),
+        ...afterDamage(targets.opponentActive.apply(ops.addMark(bleed, { stack: bleedAmount })), damageBelow100),
         parameters: { stack: bleedAmount },
       },
       effect_skill_reduce_target_def_1_stage_if_damage_below_100: afterDamage(
@@ -95,7 +99,7 @@ export class SemiEffects {
         apply: changeDamageAmount(150),
       },
       effect_skill_add_mark_target_niuqu_next_round_if_damage_over_100: afterDamage(
-        damagedTarget.apply(ops.addMark(distortion, { start: 'nextRound' })),
+        targets.opponentActive.apply(ops.addMark(distortion, { start: 'nextRound' })),
         damageOver100,
       ),
       effect_mark_disable_next_status_skill: {

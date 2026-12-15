@@ -1,6 +1,7 @@
 import {
   actions,
   attributeModifierPoints,
+  checks,
   conditions,
   contexts,
   defineEffects,
@@ -16,7 +17,7 @@ import { opponentActiveValues, ownerPetValues } from '../../shared/attributes/pe
 import { changeDamagePercent } from '../../shared/damage/damage-actions'
 import { nonEffectStrikeDamage, physicalDamage } from '../../shared/damage/damage-conditions'
 import { markOnHit } from '../../shared/marks/apply-mark'
-import { requireMark } from '../../shared/marks/mark-queries'
+import { activeOpponentMarks, requireMark } from '../../shared/marks/mark-queries'
 import { repeatedUse } from '../../shared/skills/consecutive-uses'
 import { beforeSkillHit, onSkillHit } from '../../shared/skills/skill-events'
 import { modifySkills } from '../../shared/skills/skill-modifiers'
@@ -43,9 +44,6 @@ export class LaikaEffects {
     const safeguard = requireMark(marks, 'mark_yongshengjidian')
     const bleed = requireMark(marks, 'mark_qiangliliuxie')
     const drinkBlood = requireMark(marks, 'mark_yinxue')
-    const diseasedDamageTarget = contexts.damage.condition((_, events) =>
-      events.some(event => event.target.marks.some(mark => mark.baseId === disease.id && mark.isActive)),
-    )
     const speedBonus = values
       .combine(ownerHealth, opponentHealth, (own, opponent) => attributeModifierPoints(own > opponent ? 50 : 0))
       .follow({ key: 'health-comparison-speed' })
@@ -105,9 +103,12 @@ export class LaikaEffects {
         ),
       },
       effect_skill_heal_quarter_damage_dealt_if_target_has_disease: {
-        markRelations: [{ operation: 'check', markId: disease.id }],
         triggers: [EffectTrigger.OnDamage],
-        when: conditions.all(conditions.selfUsesSkill, nonEffectStrikeDamage, diseasedDamageTarget),
+        when: conditions.all(
+          conditions.selfUsesSkill,
+          nonEffectStrikeDamage,
+          activeOpponentMarks(disease.id).condition(checks.exists()),
+        ),
         apply: targets.ownerPet.apply(
           ops.heal(contexts.damageResult.select(result => Math.floor(result.hpLoss / 4)).first()),
         ),

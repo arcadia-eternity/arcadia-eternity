@@ -40,6 +40,12 @@ it('publishes remote URLs without downloading and streams package files without 
         { markId: 'mark_zhengliushui', relationType: 'adds', target: 'self' },
       ]),
     )
+    expect(content.effectMarkRelations?.[skillMarkRelationKey('skill_guangyingmoshu')]).toContainEqual({
+      markId: 'mark_shaoshang',
+      relationType: 'transfers',
+      from: 'self',
+      target: 'opponent',
+    })
     expect(content.marks.every(mark => !Object.hasOwn(mark, 'effect') && !Object.hasOwn(mark, 'config'))).toBe(true)
     const builtin = app.environments.list().find(entry => entry.isDefault)!
     const official = app.environments.content(builtin.id)

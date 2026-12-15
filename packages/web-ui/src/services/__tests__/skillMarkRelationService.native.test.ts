@@ -52,7 +52,9 @@ describe('native effect presentation relations', () => {
       expect(skill).not.toHaveProperty('effect')
       expect(related(remote, skill.id), skill.id).toEqual(related(local, skill.id))
       const operations = (service: SkillMarkRelationService) =>
-        service.skillMarkRelations(skill.id).map(({ markId, operation, target }) => [markId, operation, target])
+        service
+          .skillMarkRelations(skill.id)
+          .map(({ markId, operation, from, target }) => [markId, operation, from, target])
       expect(operations(remote), skill.id).toEqual(operations(local))
     }
     expect(
@@ -72,6 +74,12 @@ describe('native effect presentation relations', () => {
     expect(removed(remote)).toEqual(removed(local))
     expect(removed(remote)).toContain('mark_xuezhiwaiyi')
     expect(remote.analyzeMarkSkillRelations('mark_xuezhiwaiyi')).toContain('skill_qipiankongjian')
+    const transfer = { operation: 'transfer', from: 'self', target: 'opponent', markId: 'mark_shaoshang' } as const
+    for (const skill of ['skill_guangyingmoshu', 'skill_fenshenshu']) {
+      expect(remote.skillMarkRelations(skill, transfer)).toMatchObject([transfer])
+      expect(remote.hasMarkRelation({ ...transfer, from: 'opponent' })(skill)).toBe(false)
+      expect(remote.skillMarkRelations(skill, { markId: transfer.markId })).toHaveLength(1)
+    }
     expect(
       remote.hasMarkRelation({ operation: 'remove', mark: { tag: ['status', 'exceptional'] } })('skill_xiangjiaohuti'),
     ).toBe(true)

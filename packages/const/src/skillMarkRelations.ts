@@ -5,6 +5,7 @@ export const markRelationTypes = {
   remove: 'removes',
   consume: 'consumes',
   modify: 'modifies',
+  transfer: 'transfers',
   check: 'checks',
 } as const
 
@@ -60,6 +61,7 @@ export function matchesMarkFilter(id: string, mark: MarkTraits, filter: MarkFilt
 export interface MarkRelationFilter {
   readonly operation?: MarkOperation
   readonly markId?: string
+  readonly from?: MarkTarget
   readonly target?: MarkTarget
   readonly mark?: MarkFilter
 }
@@ -68,6 +70,7 @@ export function matchesMarkRelation(row: MarkRelationFilter, filter: MarkRelatio
   return (
     (filter.operation === undefined || row.operation === filter.operation) &&
     (filter.markId === undefined || row.markId === filter.markId) &&
+    (filter.from === undefined || row.from === filter.from) &&
     (filter.target === undefined || row.target === filter.target) &&
     (filter.mark === undefined || (!!mark && !!row.markId && matchesMarkFilter(row.markId, mark, filter.mark)))
   )
@@ -77,6 +80,7 @@ export interface EffectMarkRelation {
   readonly markId: string
   readonly isShield?: boolean
   readonly relationType: (typeof markRelationTypes)[MarkOperation]
+  readonly from?: MarkTarget
   readonly target?: MarkTarget
 }
 

@@ -96,6 +96,43 @@ it('combines declared and inferred mark operations without evaluating callbacks 
   expect(skillMarkRelations(skill, { markId })).toEqual([])
 })
 
+it('keeps transfer sources, conditional reads and probability bindings distinct', () => {
+  const { checks, compileEffect, conditions, numberParam, ops, skillMarkRelations, skillParameters, targets, values } =
+    effectAuthoring
+  const scenario = makeScenario()
+  battles.push(scenario.battle)
+  const skill = scenario.a.activePet.skills[0]
+  const markId = 'fixture/burn'
+  const chance = numberParam({ default: 60 })
+  const source = values.choose(
+    targets.ownerMarks.byMarkId('fixture/gate').condition(checks.exists()),
+    targets.ownerMarks.byMarkId(markId).all(),
+    targets.hitTargetMarks.byMarkId(markId).all(),
+  )
+  const filter = { operation: 'transfer', from: 'self', target: 'opponent', markId } as const
+  const effect = compileEffect({
+    id: 'fixture/transfer',
+    triggers: [EffectTrigger.OnHit],
+    parameters: { chance },
+    when: conditions.chance(chance),
+    markRelations: [filter],
+    apply: targets.opponentActive.apply(ops.transferMarks(source)),
+  })
+  skill.temporaryEffects.push({ phaseId: 'one', effect })
+  expect(skillMarkRelations(skill).filter(row => row.effectId === effect.id)).toMatchObject([
+    { operation: 'check', markId: 'fixture/gate', target: 'self' },
+    filter,
+    { ...filter, from: 'hitTarget' },
+  ])
+  expect(skillMarkRelations(skill, filter)).toHaveLength(1)
+  expect(skillMarkRelations(skill, { ...filter, from: 'opponent', target: 'self' })).toHaveLength(0)
+  expect(skillParameters(skill, { ...filter, role: 'probability' }).map(entry => entry.name)).toEqual(['chance'])
+  expect(() => ops.addSkillModifier({ markRelation: filter }, 'rage', 'delta', -5)).not.toThrow()
+  expect(() => ops.addSkillModifier({ markRelation: { ...filter, operation: 'add' } }, 'rage', 'delta', -5)).toThrow(
+    /Invalid skill mark relation/,
+  )
+})
+
 it('shares a frozen group of mark IDs across selections and custom declarations', () => {
   const { actions, checks, compileEffect, defineEffect, ops, targets, selectFrom, skillMarkRelations } = effectAuthoring
   const scenario = makeScenario()

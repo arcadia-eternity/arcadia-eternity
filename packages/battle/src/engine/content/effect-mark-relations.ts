@@ -14,7 +14,11 @@ export function collectEffectMarkRelations(skills: readonly BaseSkill[]): Effect
     const rows = relations.get(effectId) ?? []
     if (
       rows.some(
-        entry => entry.markId === row.markId && entry.relationType === row.relationType && entry.target === row.target,
+        entry =>
+          entry.markId === row.markId &&
+          entry.relationType === row.relationType &&
+          entry.from === row.from &&
+          entry.target === row.target,
       )
     )
       return
@@ -23,12 +27,13 @@ export function collectEffectMarkRelations(skills: readonly BaseSkill[]): Effect
   }
   for (const skill of skills) {
     for (const row of skillMarkRelations(skill)) {
-      const { effectId, operation, markId, target } = row
+      const { effectId, operation, markId, from, target } = row
       const isShield = matchesRelation(skill, row, { mark: { isShield: true } })
       const key = effectId.startsWith('ae:behavior:') ? skillMarkRelationKey(skill.id) : effectId
       add(key, {
         markId,
         relationType: markRelationTypes[operation],
+        ...(from && { from }),
         ...(target && { target }),
         ...(isShield && { isShield }),
       })
