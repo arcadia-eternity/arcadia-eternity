@@ -10,6 +10,7 @@ const capturedInstancePenalty = targets.sourceMark
 export const weaknessSpeedPenalty = defineEffect({
   id: 'effect_mark_reduce_speed_ruodian',
   triggers: [EffectTrigger.OnMarkCreated],
+  rebindOnOwnerTransfer: true,
   apply: targets.ownerPet.apply(
     ops.bindAttribute({
       key: 'speed-penalty',

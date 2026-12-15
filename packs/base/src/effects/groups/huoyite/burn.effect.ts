@@ -54,6 +54,7 @@ export class MultihitBurn {
       },
       effect_mark_waive_opposing_free_against_burn_skill_cost: {
         triggers: [EffectTrigger.OnMarkCreated],
+        rebindOnOwnerTransfer: true,
         apply: targets.opponentPlayer
           .flatMap(player => player.team)
           .flatMap(pet => pet.skills)
