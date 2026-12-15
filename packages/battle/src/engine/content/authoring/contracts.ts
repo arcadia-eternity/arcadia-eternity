@@ -186,6 +186,9 @@ export declare const targets: {
   /** Original damage actor, including a caster currently on the bench. */
   readonly damageOriginPet: Selector<Pet>
   readonly selfTeam: Selector<Pet>
+  readonly selfActive: Selector<Pet>
+  readonly selfPlayerMarks: Selector<MarkInstance>
+  readonly opponentPlayerMarks: Selector<MarkInstance>
   readonly selfSkills: Selector<SkillInstance>
   /** Skills affordable by the source pet. */
   readonly selfAvailableSkills: Selector<SkillInstance>
@@ -463,7 +466,7 @@ export declare const ops: {
   readonly addMark: (
     mark: BaseMark | Value<BaseMark, Presence>,
     options?: { stack?: DefaultedNumericInput; duration?: DefaultedNumericInput; start?: 'nextRound' },
-  ) => Operator<Pet | Battle>
+  ) => Operator<Pet | Battle | Player>
   /** Read once per selected context; apply every number in order, with no rounding. */
   readonly addPower: (amount: PowerInput) => Operator<UseSkillContext>
   /** Read once; cycle the supplied values over selected application contexts. Empty input skips. */
@@ -573,7 +576,10 @@ export declare const ops: {
     strategy?: 'positive' | 'negative' | 'all'
   }) => Operator<Pet>
   /** Transfer the marks to the first target. A stack bonus applies only to transfers of ordinary marks. */
-  readonly transferMarks: (marks: Value<readonly MarkInstance[]>, options?: { stackBonus?: number }) => Operator<Pet>
+  readonly transferMarks: (
+    marks: Value<readonly MarkInstance[]>,
+    options?: { stackBonus?: number },
+  ) => Operator<Pet | Player | Battle>
   /** Add each selected source stage to the first target, then remove its original mark even if addition is cancelled. */
   readonly transferStatStages: (
     source: Value<Pet, Presence>,

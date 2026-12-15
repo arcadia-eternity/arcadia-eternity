@@ -1,6 +1,7 @@
 import type { MarkConfig } from '@arcadia-eternity/const'
 import type { Battle } from './battle'
 import type { MarkInstance } from './mark'
+import type { MarkOwner } from './markOwner'
 import type { DeferredDamage } from './phase/skill'
 import { Pet } from './pet'
 import { MarkDurationClockSchema } from './content/schema/mark'
@@ -14,13 +15,15 @@ export type ActionClockBinding = Readonly<{
 export function bindMarkClock(
   clock: MarkConfig['durationClock'],
   battle: Battle,
-  owner: Pet | Battle,
+  owner: MarkOwner,
   source?: Pet,
 ): ActionClockBinding | undefined {
   if (clock === undefined) return undefined
   const config = MarkDurationClockSchema.parse(clock)
   if (config.kind === 'globalRound') return undefined
   const { kind, bind } = config
+  if (kind === 'playerAction' && bind === 'owner' && (owner === battle.playerA || owner === battle.playerB))
+    return Object.freeze({ kind, actorId: owner.id })
   const pet = bind === 'owner' ? owner : source
   if (
     !(pet instanceof Pet) ||

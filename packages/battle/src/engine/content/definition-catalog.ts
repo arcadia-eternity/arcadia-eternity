@@ -142,6 +142,11 @@ export function createContentCatalog(
   } satisfies PrototypeLookup
   const teamLookup = {
     ...lookup,
+    getMark(id) {
+      const mark = lookup.getMark(id)
+      if (mark.scope && mark.scope !== 'pet') throw new Error(`Mark ${id} cannot be equipped by a pet`)
+      return mark
+    },
     getSpecies(id) {
       const definition = lookup.getSpecies(id)
       if (definition.battleOnly) throw new Error(`${id} 只能在战斗中变身获得`)
@@ -237,7 +242,7 @@ export function createContentCatalog(
     const definition = SpeciesSchema.parse(raw)
     for (const skill of definition.inheritance?.skills ?? []) required(skills, 'skill', skill)
     for (const entry of definition.learnable_skills) required(skills, 'skill', entry.skill_id)
-    add(species, 'species', SpeciesParser.parse(definition, lookup))
+    add(species, 'species', SpeciesParser.parse(definition, teamLookup))
   }
   for (const effect of effects.values()) {
     if (hasAuthoredParameters(effect)) registerEffect(catalog, effect)
@@ -286,8 +291,8 @@ export function createContentCatalog(
           lookup.getNature(pet.nature)
           teamLookup.getSpecies(pet.species as Parameters<PrototypeLookup['getSpecies']>[0])
           for (const skill of pet.skills) lookup.getSkill(skill as Parameters<PrototypeLookup['getSkill']>[0])
-          if (pet.ability) lookup.getMark(pet.ability as Parameters<PrototypeLookup['getMark']>[0])
-          if (pet.emblem) lookup.getMark(pet.emblem as Parameters<PrototypeLookup['getMark']>[0])
+          if (pet.ability) teamLookup.getMark(pet.ability as Parameters<PrototypeLookup['getMark']>[0])
+          if (pet.emblem) teamLookup.getMark(pet.emblem as Parameters<PrototypeLookup['getMark']>[0])
         }
       return players.map(player =>
         PlayerParser.parse(player, teamLookup, {
@@ -314,6 +319,7 @@ export function createContentCatalog(
           playerB,
           { ...options, elementMultipliers: requireElementChart(data, options?.matchups) },
           config,
+          id => marks.get(id),
         )
         battle.lookupSkill = id => required(skills, 'skill', id)
         battle.lookupSpecies = id => required(species, 'species', id)

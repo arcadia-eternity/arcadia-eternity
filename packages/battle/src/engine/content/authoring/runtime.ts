@@ -13,6 +13,7 @@ import {
 } from '../../phase/damage'
 import { deferSkillDamage } from '../../phase/skill'
 import { markInCountingRound, rearmMarkClock } from '../../markClock'
+import { markOwnerBattle, type MarkOwner } from '../../markOwner'
 import { nanoid } from 'nanoid'
 import type { ZodType } from 'zod'
 import { isParameterScalar } from '../parameters'
@@ -109,7 +110,7 @@ function scope(ctx: Frame) {
 /** Persistent evaluation carries only domain identity, never a transient trigger context. */
 function bindingFrame(source: MarkInstanceImpl, parameters: AuthoringParameters): Frame {
   if (!(source instanceof MarkInstanceImpl)) throw new Error('Invalid authored binding source')
-  const battle = source.owner instanceof Pet ? source.owner.owner?.battle : source.owner
+  const battle = markOwnerBattle(source.owner)
   if (!battle) throw new Error('Authored binding source requires a Battle')
   const unavailable = () => {
     throw new Error('Persistent queries cannot access a trigger event or perform actions')
@@ -359,6 +360,10 @@ function owner(ctx: Frame): Pet | undefined {
   const source = scope(ctx).source
   return source.owner instanceof Pet ? source.owner : undefined
 }
+function ownerPlayer(ctx: Frame): Player | undefined {
+  const holder = scope(ctx).source.owner
+  return holder instanceof Player ? holder : holder instanceof Pet ? (holder.owner ?? undefined) : undefined
+}
 function directSkillEvent(ctx: Frame): UseSkillContext | undefined {
   const event = engines.get(ctx)?.parent
   return event instanceof UseSkillContext ? event : undefined
@@ -384,7 +389,16 @@ export const targets: typeof C.targets = {
     const pet = petId && engine(ctx).battle.petMap.get(petId)
     return pet ? [pet] : []
   }),
-  selfTeam: selector(ctx => [...(owner(ctx)?.owner?.team ?? [])]),
+  selfTeam: selector(ctx => [...(ownerPlayer(ctx)?.team ?? [])]),
+  selfActive: selector(ctx => {
+    const player = ownerPlayer(ctx)
+    return player ? [player.activePet] : []
+  }),
+  selfPlayerMarks: selector(ctx => [...(ownerPlayer(ctx)?.marks ?? [])]),
+  opponentPlayerMarks: selector(ctx => {
+    const player = ownerPlayer(ctx)
+    return player ? [...scope(ctx).battle.getOpponent(player).marks] : []
+  }),
   selfSkills: selector(ctx => [...(owner(ctx)?.skills ?? [])]),
   selfAvailableSkills: selector(ctx => {
     const pet = owner(ctx)
@@ -395,26 +409,22 @@ export const targets: typeof C.targets = {
     return pet ? [pet] : []
   }),
   selfPlayer: selector(ctx => {
-    const player = owner(ctx)?.owner
+    const player = ownerPlayer(ctx)
     return player ? [player] : []
   }),
   opponentPlayer: selector(ctx => {
-    const player = owner(ctx)?.owner
+    const player = ownerPlayer(ctx)
     return player ? [scope(ctx).battle.getOpponent(player)] : []
   }),
   opponentActive: selector(ctx => {
-    const player = owner(ctx)?.owner
+    const player = ownerPlayer(ctx)
     return player ? [scope(ctx).battle.getOpponent(player).activePet] : []
   }),
   opponentMarks: selector(ctx => {
-    const player = owner(ctx)?.owner
+    const player = ownerPlayer(ctx)
     return player ? [...scope(ctx).battle.getOpponent(player).activePet.marks] : []
   }),
-  ownerMarks: selector(ctx => {
-    const pet = owner(ctx)
-    if (!pet) return []
-    return [...pet.marks]
-  }),
+  ownerMarks: selector(ctx => [...(scope(ctx).source.owner?.marks ?? [])]),
   sourceMark: selector(ctx => {
     const source = scope(ctx).source
     return source instanceof MarkInstanceImpl ? [source] : []
@@ -539,8 +549,7 @@ export const conditions: typeof C.conditions = {
     return !!skill && engine(ctx).source.owner !== skill.pet
   },
   ownerReceivesRage(ctx) {
-    const pet = owner(ctx)
-    return pet !== undefined && ctx.parent instanceof RageContext && pet.owner === ctx.parent.target
+    return ctx.parent instanceof RageContext && ownerPlayer(ctx) === ctx.parent.target
   },
   ownerReceivesDamageRage(ctx) {
     const event = ctx.parent,
@@ -629,9 +638,9 @@ export const conditions: typeof C.conditions = {
     return trace?.some(entry => entry.kind === 'modifier' && entry.id === id) ?? false
   },
   damageTargetBelongsToOtherPlayer: ctx => {
-    const pet = owner(ctx),
+    const player = ownerPlayer(ctx),
       event = nearestContext(ctx, DamageContext)
-    return !!pet && !!event && pet.owner !== event.target.owner
+    return !!player && !!event && player !== event.target.owner
   },
   selfBeDamaged: ctx => ctx.parent instanceof DamageContext && owner(ctx) === ctx.parent.target,
   selfBeHealed: ctx => ctx.parent instanceof HealContext && owner(ctx) === ctx.parent.target,
@@ -759,9 +768,7 @@ function assertWriteTarget(ctx: Frame, input: unknown): void {
       ? target.battle
       : target instanceof Pet
         ? target.owner?.battle
-        : owner instanceof Pet
-          ? owner.owner?.battle
-          : owner
+        : owner && markOwnerBattle(owner)
   if (battle !== engine(ctx).battle) throw new Error('Cross-battle or unowned write target')
 }
 /** Source identity survives detachment; only source lifecycle operations may use this exception. */
@@ -1119,7 +1126,7 @@ const operatorFactories: OperatorFactories = {
     const { stack, duration } = input
     return (ctx, selected) => {
       const source = engine(ctx)
-      const validate = (target: Pet | Battle) => {
+      const validate = (target: MarkOwner) => {
         if (target !== source.battle) assertWriteTarget(ctx, target)
       }
       selected.forEach(validate)
@@ -1430,7 +1437,7 @@ const operatorFactories: OperatorFactories = {
     (ctx, selected) => {
       const target = selected[0]
       if (!target) return
-      assertWriteTarget(ctx, target)
+      if (target !== engine(ctx).battle) assertWriteTarget(ctx, target)
       const marks = read(ctx, input) as readonly MarkInstance[]
       if (!Array.isArray(marks)) throw new Error('Expected a mark list')
       for (const mark of marks) assertMarkLifecycleTarget(ctx, mark)

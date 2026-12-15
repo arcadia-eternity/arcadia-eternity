@@ -17,6 +17,46 @@
 
 官方行为直接维护 `packs/base/src/effects/` 中的 TypeScript，Species、Skill、Mark 元数据按 manifest 读取 YAML。
 
+## 战斗初始化
+
+宿主用 `BattleOptions.opening` 描述开局。下面的例子假设内容目录已定义 `banner`、`weather` 和 `ward`，其中 `ward` 是限时印记。
+
+```ts
+const reserve = playerA.team[1]
+const battle = content.createBattle(playerA, playerB, {
+  rngSeed: 'stage-1',
+  opening: {
+    players: {
+      [playerA.id]: { activePet: reserve.id, rage: 40, marks: [{ baseId: 'banner', stack: 2 }] },
+    },
+    pets: {
+      [reserve.id]: { hp: { ratio: 0.6 }, marks: [{ baseId: 'ward', duration: 3 }] },
+      [playerB.activePet.id]: { hp: 100 },
+    },
+    marks: [{ baseId: 'weather' }],
+  },
+})
+```
+
+- `players` 和 `pets` 分别使用玩家和精灵实例 ID。Web 本地入口 `createSandboxWebBattleSession` 会将传入的精灵 ID 映射为本场 ID，引用的 ID 必须唯一。玩家自行提交的队伍和选招不提供开局配置。
+- 选队时用 `activePet` 作为默认首发，最终以选队结果为准。未入选精灵的配置不生效。`hp` 接受不超过最大体力的正整数，或大于 0 且不超过 1 的比例，按最大体力四舍五入，至少为 1。`rage` 接受 0 到怒气上限之间的整数。
+- 初始印记按 `baseId` 从本场目录解析。直接用底层 `createBattle` 时，第五个参数可传印记查询函数。`stack`、`duration` 和已声明的 `params` 均可省略。每个持有者最多指定 64 个初始印记，禁止重复、互斥冲突和超出层数上限。永久印记不能指定有限时长。
+- 选队结束后设置体力、怒气、首发并挂载印记。首条 `BattleStart` 状态包含这些值，随后按挂载顺序执行各印记的 `OnMarkCreated`，再执行全场 `OnBattleStart`。初始赋值不会产生伤害、治疗、怒气变化或 `MarkApply`，也不触发 `OnBeforeAddMark` 和 `OnAnyMarkAdded`。创建效果实际引起的变化正常结算。
+- 开战前的快照保存待应用的配置，战中快照只恢复已生效的状态。恢复战斗不会重新执行开局效果。
+
+## 阵营印记
+
+当前每位玩家代表一个阵营。`Player.marks` 随队伍保留，换宠时不移除或转移。内容可在印记定义顶层声明 `scope: player`、`scope: pet` 或 `scope: battle` 来限制挂载对象。未指定时沿用通用印记规则。护盾和能力等级印记不能挂在玩家上。
+
+```ts
+const grantBanner = targets.selfPlayer.apply(ops.addMark(banner, { stack: 1 }))
+const rally = targets.selfTeam.apply(ops.addAttributeModifier('accuracy', 'delta', 10))
+```
+
+阵营印记的 `targets.selfPlayer` 指向持有者，`selfActive` 每次查询当前首发，`selfTeam` 包含后备成员，`ownerPet` 为空。`ownerMarks` 读取实际持有者的印记，`selfPlayerMarks` 和 `opponentPlayerMarks` 分别查询双方阵营。`playerAction` 时钟的 `bind: owner` 按该玩家的行动计时。`petAction` 的 `bind: owner` 要求持有者为精灵。
+
+双方都能在 `BattleState.players[i].marks` 看到阵营印记，空列表可省略。印记施加、更新、过期和销毁消息中，`targetPlayerId` 指明所属玩家，兼容字段 `target` 为 `'battle'`。仅有 `target: 'battle'` 时表示战场印记。初始印记从开局状态读取。
+
 ## 查询和订阅战斗事件
 
 引擎、客户端和已打开战斗的 Web store 都用 `on(type, listener)` 订阅当前视角的 `BattleMessage`。返回的函数用于取消订阅。只订阅实时消息不会开启历史记录。

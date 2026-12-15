@@ -193,6 +193,35 @@ it('forwards cancellation separately from cloned battle options to the Worker qu
   }
 })
 
+it('maps opening pet references into the Worker without modifying the team or configuration', async () => {
+  const { players, data } = fixture()
+  const reserve = players[0].team[1]
+  const id = nanoid()
+  reserve.id = id
+  const opening = {
+    players: { [players[0].id]: { activePet: id } },
+    pets: { [id]: { hp: 17 } },
+  }
+  const { system } = await createSandboxWebBattleSession(players[0], players[1], data, {
+    environment,
+    opening,
+    rngSeed: 201,
+    timerConfig: { enabled: false },
+  })
+  peers.push(system)
+  await system.ready()
+  const player = (await system.getState(undefined, true)).players[0]
+  expect(player.activePet).toBe(player.team![1].id)
+  expect(player.activePet).not.toBe(id)
+  expect(player.team![1].currentHp).toBe(17)
+  expect(opening.players[players[0].id].activePet).toBe(id)
+  expect(reserve.id).toBe(id)
+  players[0].team[0].id = id
+  await expect(createSandboxWebBattleSession(players[0], players[1], data, { opening, environment })).rejects.toThrow(
+    /ambiguous opening pet/,
+  )
+}, 30_000)
+
 it('keeps startup events covered by a snapshot and saves a finished Worker battle for replay', async () => {
   const { players, data } = fixture()
   const { system } = await createSandboxWebBattleSession(players[0], players[1], data, {

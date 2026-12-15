@@ -27,7 +27,7 @@ export class MarkSwitchOutPhase extends SynchronousPhase<SwitchPetContext> {
     const pet = this.pet
     const battle = this.battle
 
-    battle.applyEffects(context, EffectTrigger.OnOwnerSwitchOut, ...pet.marks)
+    if (pet.marks.length) battle.applyEffects(context, EffectTrigger.OnOwnerSwitchOut, ...pet.marks)
     // A hook may remove, transfer, or add other marks during this traversal.
     for (const mark of [...pet.marks]) {
       if (isMarkBeingRemoved(mark) || !pet.marks.includes(mark)) continue

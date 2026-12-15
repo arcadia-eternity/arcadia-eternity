@@ -54,6 +54,31 @@ function run(task: Promise<void>) {
     }),
   )
 }
+it('rejects an invalid opening before the first prompt and releases the allocated battle', async () => {
+  const directory = content()
+  const [first, second] = directory.parsePlayers(input.teams)
+  expect(() =>
+    directory.createBattle(first, second, {
+      timerConfig: { enabled: true },
+      opening: { players: { [first.id]: { activePet: second.activePet.id } } },
+    }),
+  ).toThrow(/starter must belong/)
+  await vi.waitFor(() => expect(AttributeSystem.getGlobalMemoryStats().totalInstances).toBe(baseline))
+})
+
+it('restores players from snapshots created before side marks were supported', async () => {
+  const scenario = makeScenario()
+  const catalog = catalogFor(scenario)
+  const saved = snapshotBattle(scenario.battle, catalog, { boundary: 'initial' })
+  await scenario.battle.cleanup()
+  for (const node of saved.nodes) if (node.kind === 'Player') delete node.fields.marks
+  const restored = restoreBattle(saved, catalog)
+  battles.push(restored)
+  expect(restored.playerA.marks).toEqual([])
+  expect(restored.playerB.marks).toEqual([])
+  expect(restored.getState().players[0].marks).toBeUndefined()
+})
+
 it('requires an explicit initial boundary on the generic snapshot API', async () => {
   const f = makeScenario()
   battles.push(f.battle)

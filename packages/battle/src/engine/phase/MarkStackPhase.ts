@@ -10,6 +10,7 @@ import {
   type ComputedStageLevel,
 } from '../numericDomain'
 import { Pet } from '../pet'
+import { markTarget } from '../markOwner'
 import { bindStatStage } from './AddMarkPhase'
 import { SynchronousPhase } from './base'
 import { durationForClock, isMarkBeingRemoved, rearmMarkClock } from '../markClock'
@@ -111,7 +112,7 @@ export class MarkStackPhase extends SynchronousPhase<StackContext> {
         battle.configSystem.releaseScope(existingMark)
       }
       battle.emitMessage(BattleMessageType.MarkUpdate, {
-        target: owner instanceof Pet ? owner.id : 'battle',
+        ...markTarget(owner),
         mark: updated.toMessage(),
       })
       return
@@ -201,7 +202,7 @@ export class MarkStackPhase extends SynchronousPhase<StackContext> {
     // Transfer bonuses are direct stack grants after the stacking hooks.
     if (this.stackBonus) addMarkStacks(existingMark, this.stackBonus)
     battle.emitMessage(BattleMessageType.MarkUpdate, {
-      target: existingMark.owner instanceof Pet ? existingMark.owner.id : 'battle',
+      ...markTarget(existingMark.owner),
       mark: existingMark.toMessage(),
     })
   }

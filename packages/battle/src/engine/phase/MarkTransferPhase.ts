@@ -13,6 +13,7 @@ import type { Battle } from '../battle'
 import { SwitchPetContext, EffectContext, AddMarkContext, StackContext } from '../context'
 import { StatLevelMarkInstanceImpl, type MarkInstance } from '../mark'
 import { Pet } from '../pet'
+import { assertMarkScope, ownsMarkTarget, type MarkOwner } from '../markOwner'
 import { SynchronousPhase } from './base'
 import { addMarkStacks, MarkStackPhase } from './MarkStackPhase'
 import { isOwnerContribution } from '../content/owner-contributions'
@@ -21,7 +22,7 @@ import { durationForClock, isMarkBeingRemoved, marksPendingTransfer } from '../m
 
 export function transferMarks(
   context: SwitchPetContext | EffectContext<EffectTrigger>,
-  target: Pet | Battle,
+  target: MarkOwner,
   ...marks: MarkInstance[]
 ): void {
   transferMarksWithStackBonus(context, target, marks, 0)
@@ -29,7 +30,7 @@ export function transferMarks(
 
 export function transferMarksWithStackBonus(
   context: SwitchPetContext | EffectContext<EffectTrigger>,
-  target: Pet | Battle,
+  target: MarkOwner,
   marks: readonly MarkInstance[],
   stackBonus: number,
 ): void {
@@ -44,7 +45,7 @@ class MarkTransferPhase extends SynchronousPhase<SwitchPetContext | EffectContex
   constructor(
     battle: Battle,
     transferContext: SwitchPetContext | EffectContext<EffectTrigger>,
-    private readonly target: Pet | Battle,
+    private readonly target: MarkOwner,
     private readonly marks: readonly MarkInstance[],
     private readonly stackBonus: number,
   ) {
@@ -66,6 +67,8 @@ class MarkTransferPhase extends SynchronousPhase<SwitchPetContext | EffectContex
     marks.forEach(mark => {
       const source = mark.owner
       if (!mark.isActive || !source || isMarkBeingRemoved(mark) || marksPendingTransfer.has(mark)) return
+      if (!ownsMarkTarget(battle, source) || !ownsMarkTarget(battle, target)) throw new Error('Foreign mark target')
+      assertMarkScope(mark.base, target, mark.config.isShield)
       if (mark.getEffects(EffectTrigger.OnCheckMarkTarget).length) {
         marksPendingTransfer.add(mark)
         try {

@@ -4,6 +4,7 @@ import { Battle } from '../battle'
 import { EffectContext } from '../context'
 import { MarkInstanceImpl, type MarkInstance } from '../mark'
 import { Pet } from '../pet'
+import { ownsMarkTarget } from '../markOwner'
 import { SkillInstance } from '../skill'
 import type { ConfigSystem, ConfigValue } from '../config'
 
@@ -59,7 +60,7 @@ function belongs(battle: Battle, entity: unknown, creating?: MarkInstanceImpl): 
   if (owner instanceof Pet) {
     if (owner.owner !== battle.playerA && owner.owner !== battle.playerB) return false
     if (!owner.owner.team.includes(owner)) return false
-  } else if (owner !== battle) return false
+  } else if (!ownsMarkTarget(battle, owner)) return false
   if (entity instanceof SkillInstance)
     return !!entity.owner?.skills.includes(entity) || battle.skillMap.get(entity.id) === entity
   return entity === creating || owner.marks.includes(entity)

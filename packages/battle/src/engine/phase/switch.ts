@@ -48,7 +48,8 @@ export class SwitchPetPhase extends ContextPhase<SwitchPetContext> {
     })
 
     battle.applyEffects(context, EffectTrigger.OnSwitchIn)
-    context.battle.applyEffects(context, EffectTrigger.OnOwnerSwitchIn, ...context.switchInPet.marks)
+    if (context.switchInPet.marks.length)
+      battle.applyEffects(context, EffectTrigger.OnOwnerSwitchIn, ...context.switchInPet.marks)
 
     // Reduce rage to 80% after switching
     const rage = player.currentRage

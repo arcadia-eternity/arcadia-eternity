@@ -69,6 +69,7 @@ export interface MarkMessage {
 }
 
 export interface PlayerMessage {
+  marks?: MarkMessage[]
   name: string
   id: playerId
   rage: number
@@ -325,21 +326,25 @@ export interface BattleMessageData {
     reason: 'disabled' | 'disactivated'
   }
   [BattleMessageType.MarkApply]: {
+    targetPlayerId?: playerId
     baseMarkId: baseMarkId
     target: petId | 'battle'
     mark: MarkMessage
   }
   [BattleMessageType.MarkDestroy]: {
+    targetPlayerId?: playerId
     reason?: 'expiry' | 'remove' | 'depleted'
     mark: markId
     baseMarkId: baseMarkId
     target: petId | 'battle'
   }
   [BattleMessageType.MarkExpire]: {
+    targetPlayerId?: playerId
     mark: markId
     target: petId | 'battle'
   }
   [BattleMessageType.MarkUpdate]: {
+    targetPlayerId?: playerId
     mark: MarkMessage
     target: petId | 'battle'
   }

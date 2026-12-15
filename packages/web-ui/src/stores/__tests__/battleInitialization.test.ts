@@ -7,7 +7,10 @@ import {
   type BattleState,
   type MarkMessage,
   type PlayerSelection,
+  type playerId,
+  type petId,
 } from '@arcadia-eternity/const'
+import { useBattleLogFormatter } from '@/composition/useBattleLogFormatter'
 import { diff } from 'jsondiffpatch'
 import type { IBattleSystem } from '@arcadia-eternity/interface'
 import { useBattleStore } from '../battle'
@@ -164,6 +167,37 @@ it('records the local player view once before animations attach and clears it on
   expect(handlers.results[1].value).toHaveBeenCalledOnce()
   expect(history.read().messages).toHaveLength(0)
   expect(store.history.read().messages).toHaveLength(0)
+})
+
+it('reads legacy field messages and resolves side mark identities without a pet target', () => {
+  const store = useBattleStore()
+  const { format } = useBattleLogFormatter()
+  const id = 'player-a' as playerId
+  const player = { id, name: '甲', activePet: 'lead' as petId, rage: 20, maxRage: 100, teamAlives: 1 }
+  const field: MarkMessage = {
+    id: 'field-instance' as MarkMessage['id'],
+    baseId: 'weather' as MarkMessage['baseId'],
+    stack: 1,
+    duration: 2,
+    config: {},
+    isActive: true,
+  }
+  const side = { ...field, id: 'side-instance' as MarkMessage['id'], baseId: 'banner' as MarkMessage['baseId'] }
+  store.installBattleSnapshot({ ...state(1), players: [player], marks: [field] })
+  const legacy = {
+    battleId: 'fixture',
+    receivedAt: 0,
+    stateDelta: undefined,
+    type: BattleMessageType.MarkUpdate,
+    data: { target: 'battle', mark: field },
+  } as const
+  expect(format(legacy).content).toContain('战场')
+  expect(store.getMarkInfo(field.id)).toEqual(field)
+  store.installBattleSnapshot({ ...state(2), players: [{ ...player, marks: [side] }], marks: [field] })
+  expect(store.getMarkInfo(side.id)).toEqual(side)
+  expect(format({ ...legacy, data: { target: 'battle', targetPlayerId: id, mark: side } }).content).toContain(
+    '甲的队伍',
+  )
 })
 
 it('replays duration-clock additions and countdowns alongside legacy round-based marks', async () => {

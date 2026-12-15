@@ -96,6 +96,14 @@ export function useBattleLogFormatter() {
     return pet?.name || petId
   }
 
+  function getMarkTargetName({
+    target,
+    targetPlayerId,
+  }: Pick<BattleMessageData[BattleMessageType.MarkApply], 'target' | 'targetPlayerId'>) {
+    if (targetPlayerId) return `${battleStore.getPlayerById(targetPlayerId)?.name || targetPlayerId}的队伍`
+    return target === 'battle' ? '战场' : getPetName(target)
+  }
+
   // 获取技能名称
   function getSkillName(skillId: baseSkillId): string {
     return i18next.t(`${skillId}.name`, { ns: 'skill', defaultValue: skillId })
@@ -188,7 +196,7 @@ export function useBattleLogFormatter() {
       }
       case BattleMessageType.MarkApply: {
         const data = msg.data as BattleMessageData[typeof BattleMessageType.MarkApply]
-        content = `${getPetName(data.target as petId)} 被施加 【${getMarkName(data.mark.baseId)}】 印记`
+        content = `${getMarkTargetName(data)} 被施加 【${getMarkName(data.mark.baseId)}】 印记`
         break
       }
       case BattleMessageType.BattleEnd:
@@ -242,12 +250,12 @@ export function useBattleLogFormatter() {
       case BattleMessageType.MarkDestroy: {
         const data = msg.data as BattleMessageData[typeof BattleMessageType.MarkDestroy]
         const markName = getMarkName(data.baseMarkId)
-        content = `${getPetName(data.target as petId)} 的【${markName}】印记被销毁`
+        content = `${getMarkTargetName(data)} 的【${markName}】印记被销毁`
         break
       }
       case BattleMessageType.MarkUpdate: {
         const data = msg.data as BattleMessageData[typeof BattleMessageType.MarkUpdate]
-        content = `${getPetName(data.target as petId)} 的【${getMarkName(data.mark.baseId)}】更新为 ${data.mark.stack} 层`
+        content = `${getMarkTargetName(data)} 的【${getMarkName(data.mark.baseId)}】更新为 ${data.mark.stack} 层`
         break
       }
       case BattleMessageType.EffectApply: {
@@ -294,7 +302,7 @@ export function useBattleLogFormatter() {
       case BattleMessageType.MarkExpire: {
         const data = msg.data as BattleMessageData[typeof BattleMessageType.MarkExpire]
         const markInfo = battleStore.getMarkInfo(data.mark)
-        content = `${getPetName(data.target as petId)} 的【${getMarkName(markInfo?.baseId ?? ('' as baseMarkId))}】印记已过期`
+        content = `${getMarkTargetName(data)} 的【${getMarkName(markInfo?.baseId ?? ('' as baseMarkId))}】印记已过期`
         break
       }
       case BattleMessageType.Transform: {

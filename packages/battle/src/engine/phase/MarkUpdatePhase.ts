@@ -6,7 +6,7 @@ import type { Battle } from '../battle'
 import { EffectContext, type TurnContext } from '../context'
 import type { MarkInstance } from '../mark'
 import { requireBattleInteger, validateMarkConfigCounts } from '../numericDomain'
-import { Pet } from '../pet'
+import { markTarget } from '../markOwner'
 import { SynchronousPhase } from './base'
 import {
   canTickMark,
@@ -20,12 +20,7 @@ import {
 
 export function updateActionMarks(turn: TurnContext, boundary: MarkActionBoundary): void {
   const battle = turn.battle
-  const marks = [
-    ...battle.marks,
-    ...battle.playerA.team.flatMap(pet => pet.marks),
-    ...battle.playerB.team.flatMap(pet => pet.marks),
-  ]
-  for (const mark of marks) {
+  for (const mark of battle.getAllMarks()) {
     if (canTickMark(mark, battle.currentTurn, boundary))
       battle.phaseManager.run(new MarkUpdatePhase(battle, turn, mark, undefined, boundary))
   }
@@ -67,7 +62,7 @@ export class MarkUpdatePhase extends SynchronousPhase<TurnContext> {
     const expired = requireBattleInteger(remaining, 'Projected mark duration', -1) <= 0
 
     if (expired) {
-      const target = mark.owner instanceof Pet ? mark.owner.id : 'battle'
+      const target = markTarget(mark.owner)
       expiringMarks.add(mark)
       try {
         const pending = mark.deferredDamage
@@ -76,7 +71,7 @@ export class MarkUpdatePhase extends SynchronousPhase<TurnContext> {
         battle.applyEffects(context, EffectTrigger.OnMarkDurationEnd, mark)
         battle.emitMessage(BattleMessageType.MarkExpire, {
           mark: mark.id,
-          target,
+          ...target,
         })
         removeExpiredMark(context, mark, forceRemoval)
       } finally {
@@ -86,7 +81,7 @@ export class MarkUpdatePhase extends SynchronousPhase<TurnContext> {
     }
 
     battle.emitMessage(BattleMessageType.MarkUpdate, {
-      target: mark.owner instanceof Pet ? mark.owner.id : 'battle',
+      ...markTarget(mark.owner),
       mark: mark.toMessage(),
     })
   }

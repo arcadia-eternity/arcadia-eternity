@@ -18,9 +18,9 @@ import {
   StackContext,
   type SwitchPetContext,
 } from '../context'
-import type { Battle } from '../battle'
 import { StatLevelMarkInstanceImpl, BaseStatLevelMark, type BaseMark, type MarkInstance } from '../mark'
 import { Pet } from '../pet'
+import { assertMarkScope, markTarget, ownsMarkTarget, type MarkOwner } from '../markOwner'
 import { ContextPhase } from './base'
 import { MarkStackPhase } from './MarkStackPhase'
 import {
@@ -68,6 +68,8 @@ class AddMarkPhase extends ContextPhase<AddMarkContext> {
       context.baseMark instanceof BaseStatLevelMark
         ? context.baseMark.config
         : { ...context.baseMark.config, ...context.config }
+    if (!ownsMarkTarget(battle, context.target)) throw new Error('Foreign mark target')
+    assertMarkScope(context.baseMark, context.target, config.isShield)
     const clock = config.durationClock
     const actionClock = bindMarkClock(clock, battle, context.target, context.sourceActor)
     if (context.deferredDamage) assertDeferredMarkClock(battle, context.deferredDamage, clock, actionClock)
@@ -172,20 +174,20 @@ class AddMarkPhase extends ContextPhase<AddMarkContext> {
     }
     battle.emitMessage(BattleMessageType.MarkApply, {
       baseMarkId: context.baseMark.id,
-      target: owner instanceof Pet ? owner.id : 'battle',
+      ...markTarget(owner),
       mark: newMark.toMessage(),
     })
   }
 }
 
-export function markConflicts(target: Pet | Battle, group: string | undefined, keep?: MarkInstance): MarkInstance[] {
+export function markConflicts(target: MarkOwner, group: string | undefined, keep?: MarkInstance): MarkInstance[] {
   if (!group) return []
   return target.marks.filter(mark => mark !== keep && !isMarkBeingRemoved(mark) && mark.config.mutexGroup === group)
 }
 
 export function clearMarkConflicts(
   context: AddMarkContext | EffectContext<EffectTrigger> | SwitchPetContext,
-  target: Pet | Battle,
+  target: MarkOwner,
   group: string | undefined,
   keep?: MarkInstance,
 ): boolean {
@@ -202,7 +204,7 @@ export function clearMarkConflicts(
 export function acceptsMarkTarget(
   parent: AddMarkContext | EffectContext<EffectTrigger> | SwitchPetContext,
   mark: MarkInstance,
-  target: Pet | Battle,
+  target: MarkOwner,
 ): boolean {
   const check = new MarkTargetContext(parent, target)
   check.battle.applyEffects(check, EffectTrigger.OnCheckMarkTarget, mark)

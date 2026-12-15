@@ -14,6 +14,7 @@ import {
   type playerId,
 } from '@arcadia-eternity/const'
 import type { Battle } from './battle'
+import type { MarkInstance } from './mark'
 import { Pet } from './pet'
 import { PlayerAttributeSystem } from './attributeSystem'
 import * as jsondiffpatch from 'jsondiffpatch'
@@ -37,6 +38,7 @@ export function sameSelection(option: PlayerSelection, selection: PlayerSelectio
 }
 
 export class Player {
+  public marks: MarkInstance[] = []
   public emitter?: Emitter<Events>
 
   private lastStateMessage: BattleState = {} as BattleState
@@ -249,6 +251,7 @@ export class Player {
       rage: this.currentRage,
       maxRage: this.maxRage,
       teamAlives,
+      ...(this.marks.length && { marks: this.marks.map(mark => mark.toMessage()) }),
       team: this.team.map(p => p.toMessage(viewerId, showHidden)),
       modifierState,
     }
