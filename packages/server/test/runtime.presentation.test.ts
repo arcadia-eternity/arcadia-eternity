@@ -36,8 +36,8 @@ it('publishes remote URLs without downloading and streams package files without 
     expect(content.skills.every(skill => !Object.hasOwn(skill, 'effect'))).toBe(true)
     expect(content.effectMarkRelations?.[skillMarkRelationKey('skill_zhengqihuishou')]).toEqual(
       expect.arrayContaining([
-        { markId: 'mark_shuizhengqi', relationType: 'consumes' },
-        { markId: 'mark_zhengliushui', relationType: 'adds' },
+        { markId: 'mark_shuizhengqi', relationType: 'consumes', target: 'hitTarget' },
+        { markId: 'mark_zhengliushui', relationType: 'adds', target: 'self' },
       ]),
     )
     expect(content.marks.every(mark => !Object.hasOwn(mark, 'effect') && !Object.hasOwn(mark, 'config'))).toBe(true)

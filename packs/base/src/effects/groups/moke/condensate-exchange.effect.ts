@@ -20,9 +20,7 @@ export class CondensateExchangeEffects {
     const accuracyLoss = requireMark(marks, ACCURACY_LOSS)
     const ownCondensate = activeOwnerMarks(CONDENSATE)
     const opponentVapor = activeOpponentMarks(VAPOR)
-    const hitTargetVapor = targets.hitTarget
-      .flatMap(pet => pet.marks)
-      .where(mark => mark.baseId === VAPOR && mark.isActive)
+    const hitTargetVapor = targets.hitTargetMarks.byMarkId(VAPOR).where(mark => mark.isActive)
     const everyThirdTurn = contexts.battle.condition((_, battles) =>
       battles.some(battle => battle.currentTurn > 0 && battle.currentTurn % 3 === 0),
     )

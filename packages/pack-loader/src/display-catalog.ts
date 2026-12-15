@@ -69,9 +69,12 @@ export function buildDisplayCatalog(
     }),
     skills: data.skills.map(raw => {
       const { effect, ...display } = parseWithErrors(SkillSchema, raw)
-      if (!includeRuleDetails && effectMarkRelations && effect?.length) {
-        const rows = effect.flatMap(id => (Object.hasOwn(effectMarkRelations, id) ? effectMarkRelations[id] : []))
-        if (rows.length) publicRelations[skillMarkRelationKey(display.id)] = rows
+      if (!includeRuleDetails && effectMarkRelations) {
+        const key = skillMarkRelationKey(display.id)
+        const rows = [...(effect ?? []), key].flatMap(id =>
+          Object.hasOwn(effectMarkRelations, id) ? effectMarkRelations[id] : [],
+        )
+        if (rows.length) publicRelations[key] = rows
       }
       return { ...display, ...(includeRuleDetails && effect && { effect }), ...text(raw) }
     }),

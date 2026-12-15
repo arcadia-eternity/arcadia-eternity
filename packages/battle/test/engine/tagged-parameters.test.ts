@@ -30,6 +30,135 @@ afterEach(async () => {
   for (const battle of battles.splice(0)) await battle.cleanup()
 })
 
+it('combines declared and inferred mark operations without evaluating callbacks or mixing their parameters', () => {
+  const {
+    actions,
+    targets,
+    ops,
+    numberParam,
+    compileEffect,
+    conditions,
+    checks,
+    skillMarkRelations,
+    skillParameters,
+    hasMarkRelation,
+  } = effectAuthoring
+  const scenario = makeScenario()
+  battles.push(scenario.battle)
+  const skill = scenario.a.activePet.skills[0]
+  const markId = 'fixture/burn'
+  const burn = new BaseMark(markId as baseMarkId, [])
+  const addChance = numberParam({ default: 30 })
+  const removeChance = numberParam({ default: 60 })
+  const cost = numberParam({ default: 2 })
+  const stack = numberParam({ default: 3 })
+  const active = targets.ownerMarks.byMarkId(markId).where(mark => mark.isActive)
+  const effect = compileEffect({
+    id: 'fixture/mark-operations',
+    parameters: { addChance, removeChance, cost, stack },
+    triggers: [EffectTrigger.OnHit],
+    markRelations: [
+      { operation: 'add', markId, parameters: { stack } },
+      { operation: 'remove', target: 'self', markId, parameters: { probability: removeChance } },
+    ],
+    when: conditions.all(conditions.selfUsesSkill, active.condition(checks.exists())),
+    apply: actions.sequence(
+      active.apply(
+        ops.consumeStacks(
+          cost,
+          actions.choose(conditions.chance(addChance), targets.opponentActive.apply(ops.addMark(burn, { stack }))),
+        ),
+      ),
+      active.apply(ops.refreshMarkDuration()),
+      () => {
+        throw new Error('Query must not execute the effect')
+      },
+    ),
+  })
+  skill.temporaryEffects.push({ phaseId: 'one', effect }, { phaseId: 'two', effect })
+  const rows = skillMarkRelations(skill, { markId })
+  expect(rows.map(row => row.operation).sort()).toEqual(['add', 'check', 'consume', 'modify', 'remove'])
+  expect(hasMarkRelation({ markId, operation: 'add', target: 'opponent' })(skill)).toBe(true)
+  expect(hasMarkRelation({ markId, operation: 'add', target: 'self' })(skill)).toBe(false)
+  expect(skillParameters(skill, { markId, operation: 'add', role: 'probability' }).map(entry => entry.name)).toEqual([
+    'addChance',
+  ])
+  expect(skillParameters(skill, { markId, operation: 'remove', role: 'probability' }).map(entry => entry.name)).toEqual(
+    ['removeChance'],
+  )
+  expect(skillParameters(skill, { markId, operation: 'consume', role: 'cost' }).map(entry => entry.name)).toEqual([
+    'cost',
+  ])
+  expect(skillMarkRelations(skill.base, { markId })).toEqual([])
+  skill.temporaryEffects.length = 0
+  expect(skillMarkRelations(skill, { markId })).toEqual([])
+})
+
+it('shares a frozen group of mark IDs across selections and custom declarations', () => {
+  const { actions, checks, compileEffect, defineEffect, ops, targets, selectFrom, skillMarkRelations } = effectAuthoring
+  const scenario = makeScenario()
+  battles.push(scenario.battle)
+  const skill = scenario.a.activePet.skills[0]
+  const ids = new Set(['fixture/first', 'fixture/second'])
+  const marks = [...ids].map(id => new BaseMark(id as baseMarkId, []))
+  const candidates = targets.opponentMarks.byMarkId(ids)
+  const definition = defineEffect({
+    id: 'fixture/group',
+    triggers: [EffectTrigger.OnHit],
+    when: candidates.condition(checks.exists()),
+    markRelations: [{ operation: 'consume', target: 'self', markId: ids }],
+    apply: actions.sequence(
+      candidates.byMarkId(['fixture/second', 'fixture/third']).apply(ops.removeMark()),
+      targets.ownerPet.apply(ops.addMark(selectFrom(marks).first())),
+      targets.opponentActive.apply(ops.addMark(selectFrom(marks).shuffled().first())),
+    ),
+  })
+  ids.clear()
+  skill.temporaryEffects.push({ phaseId: 'one', effect: compileEffect(definition) })
+  const rows = skillMarkRelations(skill).filter(row => row.effectId === definition.id)
+  expect(rows.filter(row => row.operation === 'check').map(row => row.markId)).toEqual([
+    'fixture/first',
+    'fixture/second',
+  ])
+  expect(rows.filter(row => row.operation === 'consume')).toHaveLength(2)
+  expect(rows.filter(row => row.operation === 'remove').map(row => row.markId)).toEqual(['fixture/second'])
+  expect(rows.filter(row => row.operation === 'add' && row.target === 'self').map(row => row.markId)).toEqual([
+    'fixture/first',
+  ])
+  expect(rows.filter(row => row.operation === 'add' && row.target === 'opponent')).toHaveLength(2)
+})
+
+it('rejects foreign, incompatible and conflicting parameter bindings at compilation', () => {
+  const { numberParam, compileEffect } = effectAuthoring
+  const chance = numberParam({ default: 20 })
+  const other = numberParam({ default: 80 })
+  const definition = {
+    id: 'fixture/declarations',
+    parameters: { chance, other },
+    triggers: [EffectTrigger.OnHit] as const,
+    apply: () => {},
+  }
+  const add = { operation: 'add', markId: 'fixture/burn' } as const
+  expect(() =>
+    compileEffect({
+      ...definition,
+      markRelations: [{ ...add, parameters: { probability: numberParam({ default: 1 }) } }],
+    }),
+  ).toThrow(/undeclared/)
+  expect(() => compileEffect({ ...definition, markRelations: [{ ...add, parameters: { cost: chance } }] })).toThrow(
+    /invalid cost/,
+  )
+  expect(() =>
+    compileEffect({
+      ...definition,
+      markRelations: [
+        { ...add, parameters: { probability: chance } },
+        { ...add, parameters: { probability: other } },
+      ],
+    }),
+  ).toThrow(/conflicting/)
+})
+
 it('discovers declared parameters once per address and forgets expired temporary effects', () => {
   const { skillParameters, numberParam, defineEffect, compileEffect } = effectAuthoring
   const { battle, a } = makeScenario()

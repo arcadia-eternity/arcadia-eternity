@@ -1,5 +1,6 @@
 import type { BaseMark } from './authoring/domain'
 import type { EffectDefinition, Parameter, Trigger } from './authoring/contracts'
+import { snapshotMarkRelations } from './authoring/mark-relations'
 import { defineNativeBehavior, type BehaviorDefinition, type NativeBehaviorExport } from './behaviors'
 
 export { effectSdkApiVersion } from '@arcadia-eternity/const'
@@ -44,6 +45,7 @@ export function defineCodeEffect(input: CodeExport & object): NativeBehaviorExpo
       triggers: [...triggers],
       tags: tags && [...tags],
       parameters: parameters && { ...parameters },
+      markRelations: snapshotMarkRelations(definition.markRelations),
       bindings: bindings && { ...bindings },
     }
     build = ({ effectId }) => {

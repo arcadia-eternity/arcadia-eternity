@@ -28,10 +28,10 @@ describe('native effect presentation relations', () => {
       expect(analysis.totalRelations).toBe(analysis.relatedMarks.length)
       for (const relation of analysis.relatedMarks) expect(marks[relation.markId], relation.markId).toBeDefined()
     }
-    expect(service.analyzeSkillMarkRelations('skill_shuiwenpingzhang').relatedMarks).toContainEqual(
-      expect.objectContaining({ markId: 'mark_shuiwenpingzhang', relationType: 'adds' }),
+    expect(service.analyzeSkillMarkRelations('skill_huohai').relatedMarks).toContainEqual(
+      expect.objectContaining({ markId: 'mark_shaoshang', relationType: 'adds' }),
     )
-    expect(service.analyzeMarkSkillRelations('mark_shuiwenpingzhang')).toContain('skill_shuiwenpingzhang')
+    expect(service.analyzeMarkSkillRelations('mark_shaoshang')).toContain('skill_huohai')
     expect(service.analyzeSkillMarkRelations('skill_zhengqihuishou').relatedMarks).toEqual([
       expect.objectContaining({ markId: 'mark_zhengliushui', relationType: 'adds' }),
       expect.objectContaining({ markId: 'mark_shuizhengqi', relationType: 'consumes' }),
@@ -51,7 +51,27 @@ describe('native effect presentation relations', () => {
     for (const skill of wire.skills) {
       expect(skill).not.toHaveProperty('effect')
       expect(related(remote, skill.id), skill.id).toEqual(related(local, skill.id))
+      const operations = (service: SkillMarkRelationService) =>
+        service.skillMarkRelations(skill.id).map(({ markId, operation, target }) => [markId, operation, target])
+      expect(operations(remote), skill.id).toEqual(operations(local))
     }
+    expect(
+      remote
+        .skillMarkRelations('skill_ganjuebaoli', { operation: 'add', target: 'opponent' })
+        .map(row => row.markId)
+        .sort(),
+    ).toEqual(['mark_shiqutingjue', 'mark_shiquweijue', 'mark_shiquxiujue'])
+    expect(remote.skillMarkRelations('skill_huiwuchouda', { operation: 'check', target: 'opponent' })).toHaveLength(3)
+    expect(remote.hasMarkRelation({ operation: 'add', markId: 'mark_fansheguike' })('skill_fansheguike')).toBe(true)
+    expect(remote.hasMarkRelation({ operation: 'add', markId: 'mark_hanbinghujia' })('skill_hanbinghujia')).toBe(true)
+    expect(remote.hasMarkRelation({ operation: 'consume', target: 'hitTarget' })('skill_zhengqihuishou')).toBe(true)
+    expect(remote.hasMarkRelation({ operation: 'consume', target: 'self' })('skill_zhengqihuishou')).toBe(false)
+    expect(() =>
+      validateEnvironmentContent({
+        ...wire,
+        effectMarkRelations: { invalid: [{ markId: 'mark_shaoshang', relationType: 'checks', target: 'other' }] },
+      }),
+    ).toThrow()
     expect(remote.analyzeMarkSkillRelations('mark_shuizhengqi')).toContain('skill_zhengqihuishou')
     remote.updateData(index(wire.skills), marks, officialEffectMarkRelations)
     expect(related(remote, 'skill_zhengqihuishou')).toEqual([])
@@ -59,14 +79,14 @@ describe('native effect presentation relations', () => {
 
   it('refreshes cached relations when the available marks or native relation metadata change', () => {
     const service = new SkillMarkRelationService(skills, marks, officialEffectMarkRelations)
-    expect(service.analyzeSkillMarkRelations('skill_shuiwenpingzhang').relatedMarks.length).toBeGreaterThan(0)
-    const omitted = { ...marks }
-    delete omitted.mark_shuiwenpingzhang
-    service.updateData(skills, omitted)
-    expect(service.analyzeSkillMarkRelations('skill_shuiwenpingzhang').relatedMarks).not.toContainEqual(
-      expect.objectContaining({ markId: 'mark_shuiwenpingzhang' }),
+    expect(service.analyzeSkillMarkRelations('skill_huohai').relatedMarks).toContainEqual(
+      expect.objectContaining({ markId: 'mark_shaoshang' }),
     )
+    const omitted = { ...marks }
+    delete omitted.mark_shaoshang
+    service.updateData(skills, omitted)
+    expect(service.analyzeSkillMarkRelations('skill_huohai').relatedMarks).toEqual([])
     service.updateData(skills, marks, {})
-    expect(service.analyzeSkillMarkRelations('skill_shuiwenpingzhang').relatedMarks).toEqual([])
+    expect(service.analyzeSkillMarkRelations('skill_huohai').relatedMarks).toEqual([])
   })
 })

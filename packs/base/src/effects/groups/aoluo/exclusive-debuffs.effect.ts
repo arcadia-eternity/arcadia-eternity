@@ -21,9 +21,7 @@ const vulnerabilities = ['mark_fengbaochongji', 'mark_xuanfengchongji', 'mark_fe
 const guardedDamage = 'mark_fengbaohuti'
 const periodicRage = 'mark_xuanfenghuti'
 const periodicAttack = 'mark_wugongleijia'
-const activeVulnerabilities = targets.skillTarget
-  .flatMap(pet => pet.marks)
-  .where(mark => mark.isActive && vulnerabilities.some(id => id === mark.baseId))
+const activeVulnerabilities = targets.skillTargetMarks.byMarkId(vulnerabilities).where(mark => mark.isActive)
 const targetHasVulnerability = activeVulnerabilities.condition(checks.exists())
 const removeVulnerability = activeVulnerabilities.apply(ops.removeMark())
 
@@ -61,7 +59,7 @@ export class ExclusiveDebuffEffects {
     const debuff = (id: string) => {
       const mark = requireMark(marks, id)
       const removeOtherVulnerability = activeVulnerabilities
-        .where(existing => existing.baseId !== mark.id)
+        .byMarkId(vulnerabilities.filter(other => other !== mark.id))
         .apply(ops.removeMark())
       return onSkillHit(actions.sequence(removeOtherVulnerability, targets.skillTarget.apply(ops.addMark(mark))))
     }

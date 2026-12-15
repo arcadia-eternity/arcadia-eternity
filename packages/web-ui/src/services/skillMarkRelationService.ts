@@ -1,11 +1,23 @@
 import type { SkillSchemaType, MarkSchemaType } from '@arcadia-eternity/schema'
-import { skillMarkRelationKey, type EffectMarkRelations } from '@arcadia-eternity/const'
+import {
+  skillMarkRelationKey,
+  markRelationTypes,
+  matchesMarkRelation,
+  type MarkOperation,
+  type MarkRelationFilter,
+  type EffectMarkRelation,
+  type EffectMarkRelations,
+} from '@arcadia-eternity/const'
 
 export type { EffectMarkRelations }
+const operations = new Map(
+  Object.entries(markRelationTypes).map(([operation, type]) => [type, operation as MarkOperation]),
+)
 
 export interface SkillMarkRelation {
   markId: string
-  relationType: 'adds' | 'removes' | 'modifies' | 'consumes' | 'tags'
+  relationType: EffectMarkRelation['relationType'] | 'tags'
+  target?: EffectMarkRelation['target']
   confidence: number // 0-1, 关联度
   source: 'effect' | 'tags' | 'manual'
   effectId?: string
@@ -37,9 +49,25 @@ export class SkillMarkRelationService {
     this.marksData = marksData
   }
 
-  /**
-   * 分析技能与印记的关联关系
-   */
+  skillMarkRelations(skillId: string, filter: MarkRelationFilter = {}) {
+    const skill = this.skillsData[skillId]
+    if (!skill) return []
+    const key = skillMarkRelationKey(skillId)
+    return [...(skill.effect ?? []), key].flatMap(id => {
+      if (!Object.hasOwn(this.nativeEffectRelations, id)) return []
+      return this.nativeEffectRelations[id].flatMap(row => {
+        const operation = operations.get(row.relationType)
+        if (!operation || !Object.hasOwn(this.marksData, row.markId)) return []
+        const relation = { ...row, operation, effectId: id === key ? undefined : id }
+        return matchesMarkRelation(relation, filter) ? [relation] : []
+      })
+    })
+  }
+
+  hasMarkRelation(filter: MarkRelationFilter) {
+    return (skillId: string) => this.skillMarkRelations(skillId, filter).length > 0
+  }
+
   analyzeSkillMarkRelations(skillId: string): SkillMarkAnalysis {
     // 检查缓存
     if (this.analysisCache.has(skillId)) {
@@ -53,23 +81,17 @@ export class SkillMarkRelationService {
 
     const relations: SkillMarkRelation[] = []
 
-    const collect = (key: string, effectId?: string) => {
-      if (!Object.hasOwn(this.nativeEffectRelations, key)) return
-      for (const relation of this.nativeEffectRelations[key]) {
-        if (!Object.hasOwn(this.marksData, relation.markId)) continue
-        const prefix = effectId ? `通过效果 ${effectId} ` : ''
-        const presentation = {
-          adds: { confidence: 0.9, description: `${prefix}添加印记` },
-          removes: { confidence: 0.8, description: `${prefix}移除印记` },
-          consumes: { confidence: 0.7, description: `${prefix}消耗印记层数` },
-        }[relation.relationType]
-        relations.push({ ...relation, ...presentation, source: 'effect', effectId })
-      }
-    }
-    if (skill.effect?.length) {
-      for (const effectId of skill.effect) collect(effectId, effectId)
-    } else {
-      collect(skillMarkRelationKey(skillId))
+    for (const relation of this.skillMarkRelations(skillId)) {
+      const { effectId } = relation
+      const prefix = effectId ? `通过效果 ${effectId} ` : ''
+      const presentation = {
+        adds: { confidence: 0.9, description: `${prefix}添加印记` },
+        removes: { confidence: 0.8, description: `${prefix}移除印记` },
+        consumes: { confidence: 0.7, description: `${prefix}消耗印记层数` },
+        modifies: { confidence: 0.65, description: `${prefix}修改印记` },
+        checks: { confidence: 0.6, description: `${prefix}检查印记` },
+      }[relation.relationType]
+      relations.push({ ...relation, ...presentation, source: 'effect', effectId })
     }
 
     if (skill.tags && skill.tags.length > 0) {

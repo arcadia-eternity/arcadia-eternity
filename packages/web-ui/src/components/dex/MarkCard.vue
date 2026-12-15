@@ -75,6 +75,7 @@ function getRelationTypeText(relationType: SkillMarkRelation['relationType']): s
     adds: '添加',
     removes: '移除',
     modifies: '修改',
+    checks: '检查',
     consumes: '消耗',
     tags: '相关',
   }
@@ -87,6 +88,7 @@ function getRelationTypeClass(relationType: SkillMarkRelation['relationType']): 
     adds: 'bg-green-600/20 border-green-500/50 text-green-300',
     removes: 'bg-red-600/20 border-red-500/50 text-red-300',
     modifies: 'bg-blue-600/20 border-blue-500/50 text-blue-300',
+    checks: 'bg-gray-600/20 border-gray-500/50 text-gray-300',
     consumes: 'bg-orange-600/20 border-orange-500/50 text-orange-300',
     tags: 'bg-purple-600/20 border-purple-500/50 text-purple-300',
   }
@@ -99,6 +101,7 @@ function getRelationTypeIcon(relationType: SkillMarkRelation['relationType']) {
     adds: LinkIcon,
     removes: LinkIcon,
     modifies: LinkIcon,
+    checks: LinkIcon,
     consumes: LinkIcon,
     tags: TagIcon,
   }

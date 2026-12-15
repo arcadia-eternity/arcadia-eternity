@@ -87,7 +87,7 @@ export function buildMarkAndFieldMultipliers() {
     effect_skill_power_2x_if_has_mark_qianglipenti: multiplySkillPower(2, ownerHasMark('mark_qianglipenti')),
     effect_skill_power_2x_if_has_mark_shazhilingyu_or_shabaoLingyu: multiplySkillPower(
       2,
-      conditions.any(ownerHasMark('mark_shazhilingyu'), ownerHasMark('mark_shabaoLingyu')),
+      conditions.any(ownerHasMark('mark_shazhilingyu'), ownerHasMark('mark_shabaolingyu')),
     ),
     effect_skill_power_2x_if_has_mark_zhanzhilingyu_or_zhandouLingyu: multiplySkillPower(
       2,

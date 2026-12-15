@@ -79,10 +79,7 @@ export async function buildBaseEnvironmentArtifact() {
     const catalog = official.createOfficialContent(data, identity.registryBuildId)
     const metadata = {
       officialEffectIds: catalog.effects.map(effect => effect.id),
-      officialEffectMarkRelations: official.collectEffectMarkRelations(
-        catalog.skills,
-        official.officialEffectMarkRelations,
-      ),
+      officialEffectMarkRelations: official.collectEffectMarkRelations(catalog.skills),
     }
     // Publish a static bridge for npm consumers of the reserved official IDs.
     // Dependency preparation reads JSON and closed effect text, never imports
@@ -163,9 +160,7 @@ export async function buildBaseEnvironmentArtifact() {
       [
         "import type { ContentPrototypeData, ContentIndex } from '@arcadia-eternity/battle/engine';",
         'export declare const officialEffectIds: readonly string[];',
-        ...['officialEffectMarkRelations'].map(
-          name => `export declare const ${name}: typeof import('./types/effects').${name};`,
-        ),
+        "export declare const officialEffectMarkRelations: import('@arcadia-eternity/const').EffectMarkRelations;",
         'export declare const createOfficialContentIndex: (data: ContentPrototypeData, revision: string) => ContentIndex;',
         '',
       ].join('\n'),
