@@ -27,6 +27,7 @@ export function buildRecoveryAndStatus(resolved: ReadonlyMap<string, BaseMark>) 
     effect_skill_add_mark_hunmi_50_percent_if_opponent_has_mark_mabi: (() => {
       const parameters = {
         condition_2_percent: numberParam({
+          markId: 'mark_hunmi',
           default: 50,
           tags: ['skill_effect_probability'],
           legacyAliases: ['effect_skill_add_mark_hunmi_50_percent_if_opponent_has_mark_mabi.probability'],

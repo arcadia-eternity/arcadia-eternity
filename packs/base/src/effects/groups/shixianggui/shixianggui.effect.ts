@@ -26,7 +26,7 @@ const hasDemonForm = ownerHasActiveMark(DEMON_FORM)
 const hasDemonStone = ownerHasActiveMark(DEMON_STONE)
 const demonFormCountsAsStone = conditions.all(hasDemonForm, hasDemonStone)
 const benefitsFromStoneForm = conditions.any(hasStoneForm, demonFormCountsAsStone)
-const petrification = numberParam({ default: 50, tags: ['skill_effect_probability'] })
+const petrification = numberParam({ default: 50, markId: PETRIFICATION, tags: ['skill_effect_probability'] })
 const incomingSpecialAttack = conditions.all(
   conditions.selfBeDamaged,
   specialDamage,

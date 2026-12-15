@@ -19,10 +19,9 @@ import { activeOpponentMarks, requireMark } from '../../shared/marks/mark-querie
 import { addSkillPower } from '../../shared/skills/power'
 import { beforeSkillHit, onSkillHit } from '../../shared/skills/skill-events'
 
-const fearChance = numberParam({ default: 20, tags: ['skill_effect_probability'] })
-
 const CONTRACT = 'mark_emoqiyue'
 const FEAR = 'mark_kongju'
+const fearChance = numberParam({ default: 20, markId: FEAR, tags: ['skill_effect_probability'] })
 
 const opponentHasContract = activeOpponentMarks(CONTRACT).condition(checks.exists())
 

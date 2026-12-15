@@ -57,7 +57,7 @@ export class RelaxedTarget {
     const frightened = opponentHasMark('mark_jingxiaguodu')
     const stone = requireMark(marks, 'mark_shihua')
     function statusChance(mark: BaseMark, condition: Condition, percent: number, factor: number) {
-      const chance = numberParam({ default: percent, tags: ['skill_effect_probability'] })
+      const chance = numberParam({ default: percent, markId: mark.id, tags: ['skill_effect_probability'] })
       const normalRoll = conditions.chance(chance)
       const boostedRoll = conditions.chance(chance.map(value => value * factor))
       return {

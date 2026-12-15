@@ -6,6 +6,7 @@ import {
   DamageContext,
   DamageType,
   dealDamage,
+  effectAuthoring,
   AttackTargetOpinion,
   SkillPhase,
   TurnContext,
@@ -67,6 +68,18 @@ it('loads every native definition and wires canonical metadata without mutating 
   expect(Object.isFrozen(directory.marks[0].effects)).toBe(true)
   expect(Object.isFrozen(directory.marks[0].config)).toBe(true)
   expect(JSON.stringify(data)).toBe(raw)
+})
+
+it('links all declared skill stack gains and costs to known base marks', () => {
+  const directory = content()
+  const ids = new Set<string>(directory.marks.map(mark => mark.id))
+  for (const skill of directory.skills) {
+    for (const parameter of effectAuthoring.skillParameters(skill)) {
+      if (parameter.tags.some(tag => tag === 'skill_effect_stack' || tag === 'skill_effect_consume_stack'))
+        expect(parameter.markId, parameter.address).toBeDefined()
+      if (parameter.markId !== undefined) expect(ids.has(parameter.markId), parameter.address).toBe(true)
+    }
+  }
 })
 
 it('validates a whole player creation batch before allocating instances', () => {

@@ -13,11 +13,10 @@ import { criticalDamage, isPhysicalOrSpecial } from '../../shared/damage/damage-
 import { activeOwnerMarks, requireMark } from '../../shared/marks/mark-queries'
 import { afterSkillCheck } from '../../shared/skills/skill-events'
 
-const blindChance = numberParam({ default: 50, tags: ['skill_effect_probability'] })
-
 const CAIXIAZHIXIN = 'mark_caixiazhixin'
 const XUANGUANGQIDIAN = 'mark_xuanguangqidian'
 const SHIMING = 'mark_shiming'
+const blindChance = numberParam({ default: 50, markId: SHIMING, tags: ['skill_effect_probability'] })
 
 const caixiazhixin = activeOwnerMarks(CAIXIAZHIXIN)
 const hasCaixiazhixin = caixiazhixin.condition((_, marks) => marks.length > 0)

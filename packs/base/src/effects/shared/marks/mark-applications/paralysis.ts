@@ -16,6 +16,7 @@ export function buildParalysis(resolved: ReadonlyMap<string, BaseMark>) {
       const parameters = {
         condition_1_percent: numberParam({
           default: 10,
+          markId: 'mark_mabi',
           tags: ['skill_effect_probability', 'mark_mabi_chance'],
           legacyAliases: [],
         }),
@@ -32,6 +33,7 @@ export function buildParalysis(resolved: ReadonlyMap<string, BaseMark>) {
       const parameters = {
         condition_1_percent: numberParam({
           default: 15,
+          markId: 'mark_mabi',
           tags: ['skill_effect_probability', 'mark_mabi_chance'],
           legacyAliases: [],
         }),
@@ -48,6 +50,7 @@ export function buildParalysis(resolved: ReadonlyMap<string, BaseMark>) {
       const parameters = {
         condition_1_percent: numberParam({
           default: 20,
+          markId: 'mark_mabi',
           tags: ['skill_effect_probability', 'mark_mabi_chance'],
           legacyAliases: [],
         }),
@@ -64,6 +67,7 @@ export function buildParalysis(resolved: ReadonlyMap<string, BaseMark>) {
       const parameters = {
         condition_1_percent: numberParam({
           default: 70,
+          markId: 'mark_mabi',
           tags: ['skill_effect_probability', 'mark_mabi_chance'],
           legacyAliases: [],
         }),

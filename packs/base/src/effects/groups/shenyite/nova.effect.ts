@@ -16,13 +16,16 @@ import { damageSkillElement, nonEffectStrikeDamage, skillDamageBonus } from '../
 import { damageHpLoss } from '../../shared/damage/damage-result'
 import { markOnHit } from '../../shared/marks/apply-mark'
 import { activeOpponentMarks, ownerHasActiveMark, requireMark } from '../../shared/marks/mark-queries'
+import { stackCost } from '../../shared/marks/spend-stacks'
 import { addSkillPower } from '../../shared/skills/power'
 import { afterSkillCheck, beforeSkillHit, onSkillHit } from '../../shared/skills/skill-events'
 
 @effectGroup({ id: 'transferable-nova' })
 export class NovaEffects {
   static build({ marks }: Pick<EffectLoadingContext, 'marks'>) {
-    const nova = activeOpponentMarks('mark_shenzhixinxing')
+    const novaMark = requireMark(marks, 'mark_shenzhixinxing')
+    const nova = activeOpponentMarks(novaMark.id)
+    const cost = stackCost(1, novaMark.id)
     const hasNova = nova.condition(checks.exists())
     const inArea = targets.ownerMarks
       .where(mark => mark.isActive && mark.tags.includes('area'))
@@ -53,11 +56,12 @@ export class NovaEffects {
           owner.apply(ops.heal(ownerPetValues.maxHpTimes(0.08))),
         ),
       ),
-      effect_skill_add_transferable_nova: markOnHit(targets.skillTarget, requireMark(marks, 'mark_shenzhixinxing')),
+      effect_skill_add_transferable_nova: markOnHit(targets.skillTarget, novaMark),
       effect_skill_spend_nova_for_80_damage: {
+        parameters: { cost },
         triggers: [EffectTrigger.OnBeforeCalculateDamage],
         when: attack,
-        apply: nova.apply(ops.payDamageStacks(1, undefined, { percent: 0, delta: 80 })),
+        apply: nova.apply(ops.payDamageStacks(cost, undefined, { percent: 0, delta: 80 })),
       },
       effect_skill_add_30_power_if_nova: addSkillPower(30, hasNova),
       effect_skill_lower_atk_if_nova: beforeSkillHit(

@@ -13,6 +13,7 @@ import { effectGroup, type EffectLoadingContext } from '@arcadia-eternity/battle
 import { changeDamagePercent } from '../../shared/damage/damage-actions'
 import { physicalOrSpecialDamage } from '../../shared/damage/damage-conditions'
 import { activeOwnerMarks, requireMark } from '../../shared/marks/mark-queries'
+import { stackCost } from '../../shared/marks/spend-stacks'
 
 const NEEDLES = 'mark_fenghuangzhen'
 const POISON = 'mark_zhongdu'
@@ -20,19 +21,27 @@ const PARALYSIS = 'mark_mabi'
 
 const needles = activeOwnerMarks(NEEDLES)
 const remainingNeedles = needles.first().attribute('stack')
-const spendNeedle = needles.apply(ops.consumeStacks(1))
-function needleHit(secondary: Action, trigger: EffectTrigger.OnHit | EffectTrigger.BeforeHit, tags: string[]) {
-  const chance = numberParam({ default: 40, tags: ['skill_effect_probability', ...tags] })
+function needleHit(
+  secondary: Action,
+  trigger: EffectTrigger.OnHit | EffectTrigger.BeforeHit,
+  tags: string[],
+  markId?: string,
+) {
+  const cost = stackCost(1, NEEDLES)
+  const chance = numberParam({ default: 40, markId, tags: ['skill_effect_probability', ...tags] })
   const rollSecondary = conditions.chance(chance)
   return {
     triggers: [trigger] as const,
     priority: 0,
-    parameters: { chance },
+    parameters: { chance, cost },
     when: conditions.selfUsesSkill,
     apply: (ctx => {
-      const before = ctx.read(remainingNeedles) ?? 0
-      if (before > 0) spendNeedle(ctx)
-      const spent = (ctx.read(remainingNeedles) ?? 0) < before
+      let spent = false
+      needles.apply(
+        ops.consumeStacks(cost, () => {
+          spent = true
+        }),
+      )(ctx)
       if (spent || rollSecondary(ctx)) secondary(ctx)
     }) satisfies Action,
   }
@@ -107,11 +116,13 @@ export class ShifengEffects {
         targets.opponentActive.apply(ops.addMark(poison)),
         EffectTrigger.OnHit,
         [],
+        POISON,
       ),
       effect_skill_add_mark_opponent_mabi_40_percent_or_consume_fenghuangzhen: needleHit(
         targets.opponentActive.apply(ops.addMark(paralysis)),
         EffectTrigger.OnHit,
         ['mark_mabi_chance'],
+        PARALYSIS,
       ),
       effect_skill_reduce_opponent_spe_1_stage_40_percent_or_consume_fenghuangzhen: needleHit(
         targets.opponentActive.apply(ops.changeStatStage('spe', -1)),

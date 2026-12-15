@@ -36,6 +36,7 @@ export class InitiativeWindowEffects {
     const confusion = requireMark(marks, 'mark_hunluan')
     const inWindow = ownerHasActiveMark(WINDOW)
     const confusionChance = numberParam({
+      markId: confusion.id,
       default: 50,
       tags: ['skill_effect_probability'],
     })

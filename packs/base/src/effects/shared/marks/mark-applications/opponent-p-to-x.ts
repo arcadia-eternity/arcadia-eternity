@@ -58,7 +58,11 @@ export function buildOpponentMarks(resolved: ReadonlyMap<string, BaseMark>) {
     effect_skill_add_mark_opponent_shuimian: markOnHit(targets.opponentActive, resolved.get('mark_shuimian')!),
     effect_skill_add_mark_opponent_shuimian_10_percent: (() => {
       const parameters = {
-        condition_1_1_percent: numberParam({ default: 10, tags: ['skill_effect_probability'], legacyAliases: [] }),
+        condition_1_1_percent: numberParam({
+          default: 10,
+          markId: 'mark_shuimian',
+          tags: ['skill_effect_probability'],
+        }),
       }
       return {
         triggers: [EffectTrigger.BeforeHit] as const,
@@ -73,7 +77,7 @@ export function buildOpponentMarks(resolved: ReadonlyMap<string, BaseMark>) {
     })(),
     effect_skill_add_mark_opponent_shuimian_40_percent: (() => {
       const parameters = {
-        condition_1_percent: numberParam({ default: 40, tags: ['skill_effect_probability'], legacyAliases: [] }),
+        condition_1_percent: numberParam({ default: 40, markId: 'mark_shuimian', tags: ['skill_effect_probability'] }),
       }
       return {
         triggers: [EffectTrigger.BeforeHit] as const,
@@ -95,7 +99,7 @@ export function buildOpponentMarks(resolved: ReadonlyMap<string, BaseMark>) {
     ),
     effect_skill_add_mark_opponent_taobi_60_percent_if_last_with_kaowen: (() => {
       const parameters = {
-        condition_2_percent: numberParam({ default: 60, tags: ['skill_effect_probability'], legacyAliases: [] }),
+        condition_2_percent: numberParam({ default: 60, markId: 'mark_taobi', tags: ['skill_effect_probability'] }),
       }
       return {
         triggers: [EffectTrigger.OnHit] as const,

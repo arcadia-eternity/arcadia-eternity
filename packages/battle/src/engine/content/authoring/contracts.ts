@@ -32,7 +32,7 @@ import type { StageDeltaInput, StageLevelInput } from './stages'
 import type { IntegerHitCounts, RolledHitCount } from '../../multihit'
 import type { ModifierOperandWrite } from '../../attributeSystem'
 import type { AttributeModifierPoints } from './attribute-modifier-points'
-import type { ConfigModifierType } from '../../config'
+import type { ConfigModifierType, ConfigTagFilter } from '../../config'
 import type { ScalarParameterSchema } from '../scalar-parameter-schema'
 
 export type EventMap = { [K in NativeEffectTrigger]: EffectView<TriggerContextMap[K]> }
@@ -135,7 +135,17 @@ export type Operator<T, K extends Trigger = Trigger> = (ctx: EffectFrame<K>, tar
 export interface Parameter<T> extends Value<T> {
   readonly parameter: true
 }
+export interface SkillEffectParameter {
+  readonly effectId: string
+  readonly name: string
+  readonly address: string
+  readonly defaultValue: Scalar
+  readonly tags: readonly string[]
+  readonly markId?: string
+  readonly operations: readonly ConfigModifierType[]
+}
 export type AuthoredParameterOptions<T extends Scalar> = {
+  readonly markId?: string
   readonly effectiveSchema?: ScalarParameterSchema<T>
   readonly operations?: readonly ConfigModifierType[]
   readonly tags?: readonly string[]
@@ -403,7 +413,7 @@ export declare const ops: {
   ) => Operator<ParameterTarget>
   /** Sample amount and priority per target; match currently registered tagged parameters and bind cleanup to source marks. */
   readonly addTaggedParameterModifier: (
-    tag: string,
+    filter: ConfigTagFilter,
     operation: 'delta' | 'override',
     amount: NumericInput,
     priority?: NumericInput,
@@ -412,6 +422,7 @@ export declare const ops: {
   readonly bindTaggedParameter: (options: {
     key: string
     tag: string
+    markId?: string
     operation: 'delta' | 'override'
     value: BindingValue<number, Presence>
   }) => Operator<ParameterTarget>
@@ -539,7 +550,7 @@ export declare const ops: {
   readonly spendRageForHit: (coefficient: NumericInput) => Operator<UseSkillContext, EffectTrigger.PreDamage>
   /** Reserve stacks on one selected mark and apply the matching modifier to this damage proposal. */
   readonly payDamageStacks: (
-    amount: number | 'all',
+    amount: NumericInput | 'all',
     fallback?: { percent: number; delta: number },
     paid?: { percent: number; delta: number },
   ) => Operator<MarkInstance>
@@ -567,7 +578,7 @@ export declare const ops: {
   /** Add directly, capped by current maxStacks; no mark creation or stacking phase. */
   readonly addStacks: (amount: NumericInput) => Operator<MarkInstance>
   /** The current source mark remains consumable after its owner detaches. */
-  readonly consumeStacks: (amount: NumericInput) => Operator<MarkInstance>
+  readonly consumeStacks: (amount: NumericInput, onPaid?: Action) => Operator<MarkInstance>
   /** Remove stage marks through their lifecycle; omitted/empty stats means all five stats. */
   readonly reverseStatStages: (options?: {
     stats?: readonly ('atk' | 'def' | 'spa' | 'spd' | 'spe')[]

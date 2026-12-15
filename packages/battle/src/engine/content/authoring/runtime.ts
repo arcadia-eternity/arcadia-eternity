@@ -69,7 +69,7 @@ import { stageDelta, stageLevel, type StageDelta, type StageLevel } from './stag
 
 import { getBoundMarkEffectState, getEffectState, setEffectState } from '../effect-state'
 
-import type { EngineValue } from './domain'
+import type { BaseSkill as BaseSkillView, EngineValue, SkillInstance as SkillView } from './domain'
 
 type HostArgument<T> = T extends C.Value<infer V, infer P> ? C.Value<EngineValue<V>, P> : EngineValue<T>
 type LegacyMultihitOperator = (input: Parameters<typeof C.ops.addPower>[0]) => C.Operator<UseSkillContext>
@@ -184,6 +184,24 @@ export function effectParameters(effect: object) {
   const parameters = compiledParameters.get(effect) ?? frameParameters.get(effect as Frame)
   if (!parameters) throw new Error('Expected an authored effect')
   return parameters.catalog
+}
+export function skillParameters(
+  skill: BaseSkillView | SkillView,
+  filter?: string | { readonly tag?: string; readonly markId?: string },
+): readonly C.SkillEffectParameter[] {
+  if (!(skill instanceof BaseSkill || skill instanceof SkillInstance)) throw new Error('Expected a skill')
+  const { tag, markId } = typeof filter === 'string' ? { tag: filter } : (filter ?? {})
+  const entries = new Map<string, C.SkillEffectParameter>()
+  const collect = (effect: object) => {
+    for (const parameter of compiledParameters.get(effect)?.descriptions ?? []) {
+      if (tag !== undefined && !parameter.tags.includes(tag)) continue
+      if (markId !== undefined && parameter.markId !== markId) continue
+      entries.set(parameter.address, parameter)
+    }
+  }
+  for (const effect of skill.effects) collect(effect)
+  if (skill instanceof SkillInstance) for (const { effect } of skill.temporaryEffects) collect(effect)
+  return [...entries.values()]
 }
 const writes = new WeakMap<
   object,
@@ -1297,10 +1315,16 @@ const operatorFactories: OperatorFactories = {
     const event = engine(ctx).parent
     if (!(event instanceof DamageContext) || ctx.trigger !== EffectTrigger.OnBeforeCalculateDamage)
       throw new Error('Stack payment requires damage evaluation')
-    if (amount !== 'all' && (!Number.isSafeInteger(amount) || amount <= 0))
-      throw new Error('Expected positive stack payment')
     for (const mark of selected) assertWriteTarget(ctx, mark)
-    const modifier = selected.some(mark => event.reserveModifierCost(mark, amount)) ? paid : fallback
+    let cost: number | 'all' = 'all'
+    if (amount !== 'all') {
+      const value = read(ctx, amount)
+      if (value === undefined && amount !== undefined) return
+      if (typeof value !== 'number' || !Number.isSafeInteger(value) || value <= 0)
+        throw new Error('Expected positive stack payment')
+      cost = value
+    }
+    const modifier = selected.some(mark => event.reserveModifierCost(mark, cost)) ? paid : fallback
     if (modifier) event.addModified(modifier.percent, modifier.delta, damageRuleId(engine(ctx)))
   },
   modifyDamage: input => modifyContext(input, 'damage'),
@@ -1402,19 +1426,26 @@ const operatorFactories: OperatorFactories = {
       assertMarkLifecycleTarget,
     ),
   addStacks: amount => numeric(amount, (_ctx, mark, n) => addMarkStacks(mark, n), assertMarkLifecycleTarget),
-  consumeStacks: amount => (ctx, selected) => {
-    // A removal callback may detach a later member of this operation's selected collection.
-    // Keep that identity valid only for this invocation, after initial ownership validation.
-    const validated = new Set<MarkInstance>()
-    numeric<MarkInstance>(
-      amount,
-      (frame, mark, n) => consumeMarkStacks(engine(frame), mark, n),
-      (frame, mark) => {
-        if (validated.has(mark) && !mark.isActive && mark.owner === null) return
-        assertMarkLifecycleTarget(frame, mark)
-        validated.add(mark)
-      },
-    )(ctx, selected)
+  consumeStacks: (amount, onPaid) => {
+    const operator: C.Operator<MarkInstance> = (ctx, selected) => {
+      // A removal callback may detach a later member of this operation's selected collection.
+      // Keep that identity valid only for this invocation, after initial ownership validation.
+      const validated = new Set<MarkInstance>()
+      numeric<MarkInstance>(
+        amount,
+        (frame, mark, count) => {
+          const paid = consumeMarkStacks(engine(frame), mark, count, onPaid !== undefined)
+          if (onPaid && paid > 0) runAction(frame, () => onPaid(frame))
+        },
+        (frame, mark) => {
+          if (validated.has(mark) && !mark.isActive && mark.owner === null) return
+          assertMarkLifecycleTarget(frame, mark)
+          validated.add(mark)
+        },
+      )(ctx, selected)
+    }
+    if (onPaid) actionBindings.set(operator, actionBindings.get(onPaid) ?? [])
+    return operator
   },
   reverseStatStages: (options = {}) => {
     const stats = [...(options.stats ?? [])] as StatTypeWithoutHp[]
@@ -1529,12 +1560,13 @@ const operatorFactories: OperatorFactories = {
       )
     })
   },
-  addTaggedParameterModifier: (tag, operation, amount, priority = 0) => {
+  addTaggedParameterModifier: (filter, operation, amount, priority = 0) => {
+    const { tag, markId } = typeof filter === 'string' ? { tag: filter } : filter
     if (!tag) throw new Error('Expected parameter tag')
     return parameterModifier(amount, priority, (source, target, value, rank) => {
       if (typeof value !== 'number') throw new Error('Expected finite parameter modifier input')
       return source.battle.configSystem.addTaggedConfigModifierSingle(
-        tag,
+        { tag, markId },
         operation === 'delta' ? ConfigModifierType.delta : ConfigModifierType.override,
         value,
         rank,
@@ -1556,7 +1588,7 @@ const operatorFactories: OperatorFactories = {
       const config = source.battle.configSystem
       for (const target of selected) {
         assertWriteTarget(ctx, target)
-        for (const parameter of config.getConfigKeysByTag(options.tag)) {
+        for (const parameter of config.getConfigKeysByTag(options)) {
           const value = bindValue(
             binding.definition,
             { source: source.source },

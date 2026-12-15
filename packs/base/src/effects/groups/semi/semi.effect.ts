@@ -35,7 +35,6 @@ const projectedOver100 = conditions.all(
 const damagedTarget = contexts.damage.select(hit => hit.target)
 const chance50 = numberParam({ default: 50, tags: ['skill_effect_probability'] })
 const chance40 = numberParam({ default: 40, tags: ['ability_effect_probability'] })
-const bleedAmount = numberParam({ default: 30, tags: ['skill_effect_stack', 'bleed_stack'] })
 const refreshMagicRound = defineEffectState({ id: 'base:mohuan-refresh-round', type: 'number', default: -1 })
 const currentRound = contexts.battle.select(battle => battle.currentTurn).first()
 const hasMagic = ownerHasActiveMark('mark_mohuan')
@@ -60,6 +59,8 @@ export class SemiEffects {
   static build({ marks }: Pick<EffectLoadingContext, 'marks'>) {
     const blind = requireMark(marks, 'mark_shiming')
     const bleed = requireMark(marks, 'mark_liuxie')
+    const blindChance = numberParam({ default: 50, markId: blind.id, tags: ['skill_effect_probability'] })
+    const bleedAmount = numberParam({ default: 30, markId: bleed.id, tags: ['skill_effect_stack', 'bleed_stack'] })
     const distortion = requireMark(marks, 'mark_niuqu')
     const stars = requireMark(marks, 'mark_fanxingliaoluan')
     const space = requireMark(marks, 'mark_mohuankongjian')
@@ -71,8 +72,8 @@ export class SemiEffects {
     return defineEffects({
       effect_skill_heal_self_25_percent_max_hp_if_damage_below_100: afterDamage(healMaxHp(25), damageBelow100),
       effect_skill_add_mark_target_shiming_50_percent_if_damage_below_100: {
-        ...afterDamage(damagedTarget.apply(ops.addMark(blind)), damageBelow100, conditions.chance(chance50)),
-        parameters: { chance: chance50 },
+        ...afterDamage(damagedTarget.apply(ops.addMark(blind)), damageBelow100, conditions.chance(blindChance)),
+        parameters: { chance: blindChance },
       },
       effect_skill_add_mark_target_liuxie_30_if_damage_below_100: {
         ...afterDamage(damagedTarget.apply(ops.addMark(bleed, { stack: bleedAmount })), damageBelow100),

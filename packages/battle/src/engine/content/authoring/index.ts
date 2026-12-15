@@ -18,4 +18,5 @@ export {
   compileEffect,
   registerEffect,
   effectParameters,
+  skillParameters,
 } from './runtime'

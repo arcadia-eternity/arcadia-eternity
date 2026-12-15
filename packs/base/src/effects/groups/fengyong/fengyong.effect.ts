@@ -14,7 +14,9 @@ import {
 import { effectGroup, type EffectLoadingContext } from '@arcadia-eternity/battle/effect-loading'
 import { ownerPetValues } from '../../shared/attributes/pet-values'
 import { nonEffectStrikeDamage } from '../../shared/damage/damage-conditions'
+import { markOnHit } from '../../shared/marks/apply-mark'
 import { activeOpponentMarks, requireMark } from '../../shared/marks/mark-queries'
+import { spendStacksThen, stackCost } from '../../shared/marks/spend-stacks'
 import { legacyMultihit } from '../../shared/skills/legacy-multihit'
 import { afterSkillCheck, onSkillHit } from '../../shared/skills/skill-events'
 
@@ -40,14 +42,13 @@ export class FengyongEffects {
     const opponentHasFengwen = opponentFengwen.condition(checks.exists())
     const opponentHasZhongdu = activeOpponentMarks(ZHONGDU).condition((_, list) => list.length > 0)
 
-    const addFengwen = targets.opponentActive.apply(ops.addMark(fengwen, { stack: 1 }))
+    const cost = stackCost(1, FENGWEN)
     const addMabi = targets.opponentActive.apply(ops.addMark(mabi))
 
-    const spendOneFengwen = opponentFengwen.apply(ops.consumeStacks(1))
     const spendAllFengwen = opponentFengwen.apply(ops.consumeStacks(opponentFengwen.first().attribute('stack')))
 
     function spendFengwenFor(action: Action): Action {
-      return actions.choose(opponentHasFengwen, actions.sequence(spendOneFengwen, action))
+      return spendStacksThen(opponentFengwen, cost, action)
     }
 
     function statusSelfMark(mark: NonNullable<typeof qingfengzhiwu>): Action {
@@ -108,9 +109,13 @@ export class FengyongEffects {
           ops.heal(contexts.damageResult.select(result => Math.floor(result.hpLoss * 0.1)).first()),
         ),
       },
-      effect_skill_add_mark_opponent_fengwen: onSkillHit(addFengwen),
-      effect_skill_consume_opponent_fengwen_1_to_add_mabi: onSkillHit(spendFengwenFor(addMabi)),
+      effect_skill_add_mark_opponent_fengwen: markOnHit(targets.opponentActive, fengwen, { stack: 1 }),
+      effect_skill_consume_opponent_fengwen_1_to_add_mabi: {
+        parameters: { cost },
+        ...onSkillHit(spendFengwenFor(addMabi)),
+      },
       effect_skill_consume_opponent_fengwen_1_to_raise_spe_1_stage: {
+        parameters: { cost },
         when: conditions.selfUsesSkill,
         triggers: [EffectTrigger.BeforeHit] as const,
         priority: 0,
@@ -122,9 +127,10 @@ export class FengyongEffects {
         targets.ownerPet.apply(ops.heal(stacks * 60))(ctx)
       }, opponentHasFengwen),
       effect_skill_consume_1_fengwen_to_add_damage_50: {
+        parameters: { cost },
         triggers: [EffectTrigger.OnBeforeCalculateDamage],
         when: conditions.all(conditions.selfUsesSkill, nonEffectStrikeDamage),
-        apply: opponentFengwen.apply(ops.payDamageStacks(1, undefined, { percent: 0, delta: 50 })),
+        apply: opponentFengwen.apply(ops.payDamageStacks(cost, undefined, { percent: 0, delta: 50 })),
       },
       effect_skill_add_multihit_per_opponent_fengwen_and_consume_all: {
         triggers: [EffectTrigger.BeforeMultiHit],

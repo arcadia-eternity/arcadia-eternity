@@ -21,12 +21,21 @@ export function consumeMarkStacks(
   parent: EffectContext<EffectTrigger> | DamageContext,
   mark: MarkInstance,
   amount: number,
+  requireFull = false,
 ): number {
   const event = new ConsumeStackContext(parent, mark, amount, amount)
-  return parent.battle.phaseManager.run(new ConsumeStackPhase(event)).success ? event.actualAmount : 0
+  if (requireFull && (!mark.isActive || amount <= 0 || mark.stack < amount)) return 0
+  return parent.battle.phaseManager.run(new ConsumeStackPhase(event, requireFull)).success ? event.actualAmount : 0
 }
 
 class ConsumeStackPhase extends ContextPhase<ConsumeStackContext> {
+  constructor(
+    event: ConsumeStackContext,
+    private readonly requireFull: boolean,
+  ) {
+    super(event)
+  }
+
   protected executeOperation(): void {
     const context = this.event
     const battle = this.battle
@@ -37,7 +46,7 @@ class ConsumeStackPhase extends ContextPhase<ConsumeStackContext> {
     if (mark.isActive) battle.applyEffects(context, EffectTrigger.OnBeforeConsumeStack)
     context.assertValidCountWrites()
     context.setActualAmount(context.available && mark.isActive ? context.actualAmount : 0)
-    if (context.actualAmount <= 0) {
+    if (context.actualAmount <= 0 || (this.requireFull && context.actualAmount !== context.requestedAmount)) {
       context.actualAmount = 0
       return
     }

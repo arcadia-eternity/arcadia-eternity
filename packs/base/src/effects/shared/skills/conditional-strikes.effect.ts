@@ -41,7 +41,7 @@ const stageAdvantage = values.combine(
 export class ConditionalStrikesEffects {
   static build({ marks }: Pick<EffectLoadingContext, 'marks'>) {
     const fear = requireMark(marks, 'mark_kongju')
-    const fearChance = numberParam({ default: 70, tags: ['skill_effect_probability'] })
+    const fearChance = numberParam({ default: 70, markId: fear.id, tags: ['skill_effect_probability'] })
     return defineEffects({
       effect_skill_add_mark_target_meihuo_35_percent: chanceToMarkOnHit(
         targets.skillTarget,

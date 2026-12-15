@@ -29,7 +29,7 @@ const skillDimension = contexts.skillUse
 export class DimensionEffects {
   static build({ marks }: Pick<EffectLoadingContext, 'marks'>) {
     const confusion = requireMark(marks, 'mark_hunluan')
-    const baseChance = numberParam({ default: 30, tags: ['skill_effect_probability'] })
+    const baseChance = numberParam({ default: 30, markId: confusion.id, tags: ['skill_effect_probability'] })
     const rageChance = numberParam({ default: 10, tags: ['skill_effect_probability'] })
     const rageBonus = targets.ownerPet.select(pet => Math.floor(pet.currentRage / 2)).first()
     const dimensionalSkill = conditions.all(conditions.ownerUsesSkill, ctx => (ctx.read(skillDimension) ?? 0) > 0)

@@ -1,5 +1,14 @@
 import { expect, it, vi } from 'vitest'
-import { AddMarkContext, EffectContext, EffectTrigger, TurnContext, addMark } from '@arcadia-eternity/battle/engine'
+import {
+  AddMarkContext,
+  BaseMark,
+  EffectContext,
+  EffectTrigger,
+  TurnContext,
+  addMark,
+  effectAuthoring,
+  type baseMarkId,
+} from '@arcadia-eternity/battle/engine'
 import {
   createPetBattle,
   officialMark,
@@ -70,6 +79,78 @@ it('spends blue and red orbs independently and never grants power on an empty st
   opponent.activePet.currentHp = opponent.activePet.stat.maxHp
   expect(use('skill_hongsechuanji').power).toBe(pet.skills[2]!.power)
   expect(stack('mark_lanseshuiqiu')).toBe(1)
+})
+
+it.each([
+  ['pet_duomo', 'skill_paoxiaodan', 'mark_emblem_yinbo', 'mark_yinbo', 35],
+  ['pet_yingguangdie', 'skill_yingguanghuafen', 'mark_emblem_yingguang', 'mark_mingzhongxiajiang', 20],
+] as const)('applies the %s emblem to the requested mark on hit', (species, skill, emblem, markId, expected) => {
+  const { opponent, use } = petBattle(species, [skill], emblem)
+  use(skill)
+  expect(opponent.activePet.marks.find(mark => mark.baseId === markId)?.stack).toBe(expected)
+})
+
+it('boosts paralysis without boosting the conditional stun on the same skill', () => {
+  const { battle, owner } = petBattle('pet_xiaoba', ['skill_dianshanleiming'], 'mark_emblem_malui')
+  const skill = owner.activePet.skills[0]
+  const chance = (markId: string) => {
+    const [entry] = effectAuthoring.skillParameters(skill, { tag: 'skill_effect_probability', markId })
+    return battle.configSystem.get(entry.address, skill)
+  }
+  expect(chance('mark_mabi')).toBe(15)
+  expect(chance('mark_hunmi')).toBe(50)
+})
+
+it('queries only the equipped skill’s parameters and tunes orb gains and costs independently', () => {
+  const { battle, owner, opponent, use } = petBattle(
+    'pet_ailisi',
+    ['skill_tianlanshuimai', 'skill_secainingju', 'skill_lanselanghua'],
+    'mark_emblem_lanqiu',
+  )
+  const { compileEffect, defineEffect, skillParameters, targets, ops } = effectAuthoring
+  const pet = owner.activePet
+  const [damage, gain, power] = pet.skills
+  const grants = skillParameters(gain, 'skill_effect_stack')
+  expect(grants).toEqual(skillParameters(gain.base))
+  expect(grants.map(entry => [entry.markId, entry.defaultValue])).toEqual([
+    ['mark_lanseshuiqiu', 2],
+    ['mark_hongseshuiqiu', 1],
+  ])
+  const blueGain = { tag: 'skill_effect_stack', markId: 'mark_lanseshuiqiu' }
+  expect(skillParameters(gain, blueGain)).toEqual([grants[0]])
+  expect(skillParameters(gain.base, { markId: 'mark_hongseshuiqiu' })).toEqual([grants[1]])
+  expect(skillParameters(damage, blueGain)).toEqual([])
+  expect(skillParameters(gain, 'skill_effect_consume_stack')).toEqual([])
+  expect(skillParameters(damage, 'skill_effect_stack')).toEqual([])
+  const [price] = skillParameters(damage, 'skill_effect_consume_stack')
+  expect(price).toMatchObject({ name: 'cost', defaultValue: 2, markId: 'mark_lanseshuiqiu' })
+  const boost = compileEffect(
+    defineEffect({
+      id: 'fixture/blue-orb-emblem',
+      triggers: [EffectTrigger.TurnStart],
+      apply: targets.ownerPet.apply(ops.addTaggedParameterModifier(blueGain, 'delta', 1)),
+    }),
+  )
+  const emblem = new BaseMark('fixture/blue-orb-emblem' as baseMarkId, [boost]).createInstance()
+  emblem.setOwner(pet, battle.emitter)
+  pet.marks.push(emblem)
+  battle.applyEffects(new TurnContext(battle), EffectTrigger.TurnStart, emblem)
+  battle.configSystem.set(price.address, 1, damage)
+  battle.configSystem.set(skillParameters(power, 'skill_effect_consume_stack')[0].address, 3, power)
+  use('skill_secainingju')
+  const blue = pet.marks.find(mark => mark.baseId === 'mark_lanseshuiqiu')!
+  expect(blue.stack).toBe(3)
+  expect(pet.marks.find(mark => mark.baseId === 'mark_hongseshuiqiu')?.stack).toBe(1)
+  owner.currentRage = 0
+  expect(strike(battle, pet, opponent.activePet, 100).payments).toEqual([
+    { markId: blue.id, stacks: 1, reason: 'modifier' },
+  ])
+  expect(owner.currentRage).toBe(10)
+  expect(blue.stack).toBe(2)
+  opponent.activePet.currentHp = opponent.activePet.stat.maxHp
+  expect(use('skill_lanselanghua').power).toBe(power.power)
+  expect(blue.stack).toBe(2)
+  expect(skillParameters(damage)[0].defaultValue).toBe(2)
 })
 
 it('applies the heavier fighter’s minimum damage to a weak strike', () => {

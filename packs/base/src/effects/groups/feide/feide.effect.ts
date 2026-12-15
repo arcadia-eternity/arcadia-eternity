@@ -17,10 +17,9 @@ import { activeOpponentMarks, requireMark, sourceMarkOnNextRound } from '../../s
 import { chanceAcrossHits, onSkillHit } from '../../shared/skills/skill-events'
 import { afterOpponentSkill } from '../../shared/skills/skill-queries'
 
-const fearChance = numberParam({ default: 10, tags: ['skill_effect_probability'] })
-
 const TERROR = 'mark_kongju'
 const SILENCE = 'mark_chenmo'
+const fearChance = numberParam({ default: 10, markId: TERROR, tags: ['skill_effect_probability'] })
 const DAMAGE_DOWN = 'mark_shoudaoshanghaijianshao'
 const EVASION_UP = 'mark_shanbitisheng'
 const RAGE_REFILL = 'mark_manhuinuqi'
@@ -70,7 +69,7 @@ export class FeideEffects {
     const applyYanghou = ownerPet.apply(ops.addMark(yanghou, { stack: 1 }))
 
     const rollFear = conditions.chance(fearChance)
-    const silenceChance = numberParam({ default: 10, tags: ['skill_effect_probability'] })
+    const silenceChance = numberParam({ default: 10, markId: SILENCE, tags: ['skill_effect_probability'] })
 
     const healFromDamage = ownerPet.apply(
       ops.heal(contexts.damageResult.select(result => Math.floor(result.hpLoss * 0.5)).first()),

@@ -17,8 +17,6 @@ import { canBeBurned } from '../../shared/marks/status-targets'
 import { consecutiveUses } from '../../shared/skills/consecutive-uses'
 import { afterSkillCheck, beforeSkillHit, onSkillHit } from '../../shared/skills/skill-events'
 
-const stunChance = numberParam({ default: 30, tags: ['skill_effect_probability'] })
-
 const EMPOWERMENT = 'mark_yanhua'
 const hasEmpowerment = ownerHasActiveMark(EMPOWERMENT)
 const atOneHp = targets.ownerPet.condition((_, pets) => pets.some(pet => pet.currentHp === 1))
@@ -30,11 +28,12 @@ export class ElementalEmpowermentEffects {
   static build({ marks }: Pick<EffectLoadingContext, 'marks'>) {
     const empowerment = requireMark(marks, EMPOWERMENT)
     const stun = requireMark(marks, 'mark_hunmi')
+    const stunChance = numberParam({ default: 30, markId: stun.id, tags: ['skill_effect_probability'] })
     const burn = requireMark(marks, 'mark_shaoshang')
     const empowerOwner = targets.ownerPet.apply(ops.addMark(empowerment))
 
     function burnWhileEmpowered(percent: number) {
-      const chance = numberParam({ default: percent, tags: ['skill_effect_probability'] })
+      const chance = numberParam({ default: percent, markId: burn.id, tags: ['skill_effect_probability'] })
       return {
         parameters: { chance },
         triggers: [EffectTrigger.OnHit] as const,

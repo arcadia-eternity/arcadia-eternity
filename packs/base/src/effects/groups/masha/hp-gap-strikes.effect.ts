@@ -16,8 +16,6 @@ import { markOnHit } from '../../shared/marks/apply-mark'
 import { requireMark } from '../../shared/marks/mark-queries'
 import { beforeSkillHit, onSkillHit } from '../../shared/skills/skill-events'
 
-const charmChance = numberParam({ default: 5, tags: ['skill_effect_probability'] })
-
 function hpGapAtMost(limit: number) {
   return (ctx: EffectFrame) => {
     const user = ctx.read(targets.ownerPet.first())
@@ -47,6 +45,7 @@ export class HpGapStrikeEffects {
   static build({ marks }: Pick<EffectLoadingContext, 'marks'>) {
     const drowning = requireMark(marks, 'mark_nishui')
     const immobilization = requireMark(marks, 'mark_meihuo')
+    const charmChance = numberParam({ default: 5, markId: immobilization.id, tags: ['skill_effect_probability'] })
     const reflection = requireMark(marks, 'mark_shuidun')
     const regeneration = requireMark(marks, 'mark_zhiyuzhiquan')
 

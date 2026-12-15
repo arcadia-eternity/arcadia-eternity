@@ -56,6 +56,7 @@ export class GuardStanceEffects {
     const retaliation = requireMark(marks, 'mark_queling')
     const confusion = requireMark(marks, 'mark_hunluan')
     const confusionChance = numberParam({
+      markId: confusion.id,
       default: 10,
       tags: ['skill_effect_probability'],
     })

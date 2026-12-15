@@ -3,8 +3,9 @@ import { effectGroup, type EffectLoadingContext } from '@arcadia-eternity/battle
 import { ownerPetValues } from '../../shared/attributes/pet-values'
 import { changeDamagePercent } from '../../shared/damage/damage-actions'
 import { nonEffectStrikeDamage, skillDamageBonus } from '../../shared/damage/damage-conditions'
+import { markOnHit, stackAmount } from '../../shared/marks/apply-mark'
 import { activeOpponentMarks, activeOwnerMarks, requireMark } from '../../shared/marks/mark-queries'
-import { spendStacksThen } from '../../shared/marks/spend-stacks'
+import { spendStacksThen, stackCost } from '../../shared/marks/spend-stacks'
 import { beforeSkillHit, onSkillHit } from '../../shared/skills/skill-events'
 
 const VAPOR = 'mark_shuizhengqi'
@@ -26,13 +27,26 @@ export class CondensateExchangeEffects {
       battles.some(battle => battle.currentTurn > 0 && battle.currentTurn % 3 === 0),
     )
     const sourceStack = targets.sourceMark.first().attribute('stack')
+    const oneVapor = stackCost(1, VAPOR)
+    const oneCondensate = stackCost(1, CONDENSATE)
 
     function transferVapor(amount: number) {
-      return spendStacksThen(hitTargetVapor, amount, targets.ownerPet.apply(ops.addMark(condensate, { stack: amount })))
+      const cost = stackCost(amount, VAPOR)
+      const stack = stackAmount(amount, CONDENSATE)
+      return {
+        parameters: { cost, stack },
+        ...onSkillHit(
+          spendStacksThen(hitTargetVapor, cost, targets.ownerPet.apply(ops.addMark(condensate, { stack }))),
+        ),
+      }
     }
 
     function spendForPower(amount: number, power: number) {
-      return spendStacksThen(ownCondensate, amount, contexts.skillUse.apply(ops.addPower(power)))
+      const cost = stackCost(amount, CONDENSATE)
+      return {
+        parameters: { cost },
+        ...beforeSkillHit(spendStacksThen(ownCondensate, cost, contexts.skillUse.apply(ops.addPower(power)))),
+      }
     }
 
     return defineEffects({
@@ -56,12 +70,12 @@ export class CondensateExchangeEffects {
         when: conditions.all(conditions.selfUsesSkill, nonEffectStrikeDamage),
         apply: changeDamagePercent(sourceStack.map(stack => 10 * stack)),
       },
-      effect_skill_add_vapor_to_hit_target: onSkillHit(targets.hitTarget.apply(ops.addMark(vapor, { stack: 1 }))),
-      effect_skill_add_2_vapor_to_hit_target: onSkillHit(targets.hitTarget.apply(ops.addMark(vapor, { stack: 2 }))),
-      effect_skill_exchange_hit_target_vapor_for_condensate: onSkillHit(transferVapor(1)),
-      effect_skill_exchange_2_hit_target_vapor_for_condensate: onSkillHit(transferVapor(2)),
-      effect_skill_spend_1_condensate_for_50_power: beforeSkillHit(spendForPower(1, 50)),
-      effect_skill_spend_2_condensate_for_75_power: beforeSkillHit(spendForPower(2, 75)),
+      effect_skill_add_vapor_to_hit_target: markOnHit(targets.hitTarget, vapor, { stack: 1 }),
+      effect_skill_add_2_vapor_to_hit_target: markOnHit(targets.hitTarget, vapor, { stack: 2 }),
+      effect_skill_exchange_hit_target_vapor_for_condensate: transferVapor(1),
+      effect_skill_exchange_2_hit_target_vapor_for_condensate: transferVapor(2),
+      effect_skill_spend_1_condensate_for_50_power: spendForPower(1, 50),
+      effect_skill_spend_2_condensate_for_75_power: spendForPower(2, 75),
       effect_skill_add_25_damage_per_target_vapor: skillDamageBonus(
         hitTargetVapor
           .first()
@@ -77,16 +91,18 @@ export class CondensateExchangeEffects {
           }),
         ),
       ),
-      effect_skill_spend_opponent_vapor_for_def_1_stage: beforeSkillHit(ctx => {
-        if (!ctx.read(opponentVapor.first())) return
-        opponentVapor.apply(ops.consumeStacks(1))(ctx)
-        targets.ownerPet.apply(ops.changeStatStage('def', 1))(ctx)
-      }),
-      effect_skill_spend_condensate_for_spd_1_stage: beforeSkillHit(ctx => {
-        if (!ctx.read(ownCondensate.first())) return
-        ownCondensate.apply(ops.consumeStacks(1))(ctx)
-        targets.ownerPet.apply(ops.changeStatStage('spd', 1))(ctx)
-      }),
+      effect_skill_spend_opponent_vapor_for_def_1_stage: {
+        parameters: { cost: oneVapor },
+        ...beforeSkillHit(
+          spendStacksThen(opponentVapor, oneVapor, targets.ownerPet.apply(ops.changeStatStage('def', 1))),
+        ),
+      },
+      effect_skill_spend_condensate_for_spd_1_stage: {
+        parameters: { cost: oneCondensate },
+        ...beforeSkillHit(
+          spendStacksThen(ownCondensate, oneCondensate, targets.ownerPet.apply(ops.changeStatStage('spd', 1))),
+        ),
+      },
       effect_skill_heal_25_percent_max_hp_plus_20_per_condensate: onSkillHit(ctx => {
         const stack = ctx.read(ownCondensate.first().attribute('stack')) ?? 0
         const maxHp = ctx.read(ownerPetValues.maxHp)
