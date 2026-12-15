@@ -34,8 +34,14 @@ import type { ModifierOperandWrite } from '../../attributeSystem'
 import type { AttributeModifierPoints } from './attribute-modifier-points'
 import type { ConfigModifierType, ConfigTagFilter } from '../../config'
 import type { EventModifierSpec, MarkModifierFilter, MarkSwitchField } from '../../eventModifiers'
-import type { SkillModifierFilter } from '../../skillModifiers'
-export type { EventModifierSpec, MarkModifierFilter, MarkSwitchField, SkillModifierFilter }
+import type { SkillModifierFilter, SkillParameterModifierFilter } from '../../skillModifiers'
+export type {
+  EventModifierSpec,
+  MarkModifierFilter,
+  MarkSwitchField,
+  SkillModifierFilter,
+  SkillParameterModifierFilter,
+}
 import type { ScalarParameterSchema } from '../scalar-parameter-schema'
 import type { MarkFilter, MarkOperation, MarkTarget, MarkRelationFilter } from '@arcadia-eternity/const'
 
@@ -456,6 +462,12 @@ export declare const ops: {
   /** Sample amount and priority per target; match currently registered tagged parameters and bind cleanup to source marks. */
   readonly addTaggedParameterModifier: (
     filter: ConfigTagFilter,
+    operation: 'delta' | 'override',
+    amount: NumericInput,
+    priority?: NumericInput,
+  ) => Operator<ParameterTarget>
+  readonly addSkillParameterModifier: (
+    filter: SkillParameterModifierFilter,
     operation: 'delta' | 'override',
     amount: NumericInput,
     priority?: NumericInput,

@@ -15,7 +15,7 @@ import { deferSkillDamage } from '../../phase/skill'
 import { markInCountingRound, rearmMarkClock } from '../../markClock'
 import { markOwnerBattle, type MarkOwner } from '../../markOwner'
 import { eventModifierKey, normalizeEventModifier, normalizeMarkFilter } from '../../eventModifiers'
-import { normalizeSkillFilter } from '../../skillModifiers'
+import { normalizeSkillFilter, normalizeSkillParameterFilter } from '../../skillModifiers'
 import { nanoid } from 'nanoid'
 import type { ZodType } from 'zod'
 import { isParameterScalar } from '../parameters'
@@ -1730,6 +1730,14 @@ const operatorFactories: OperatorFactories = {
         source.source,
         target,
       )
+    })
+  },
+  addSkillParameterModifier: (input, operation, amount, priority = 0) => {
+    if (operation !== 'delta' && operation !== 'override') throw new Error('Invalid skill parameter operation')
+    const filter = normalizeSkillParameterFilter(input)
+    return parameterModifier(amount, priority, (source, target, value, rank) => {
+      if (typeof value !== 'number') throw new Error('Invalid skill parameter modifier input')
+      return installRule(source, target, 'skillParameter', { skillFilter: filter }, operation, value, rank)
     })
   },
   addSkillModifier: (input, attribute, operation, amount, priority = 0) => {

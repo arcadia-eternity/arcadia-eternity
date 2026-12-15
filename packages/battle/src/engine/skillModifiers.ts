@@ -8,7 +8,8 @@ import {
 } from '@arcadia-eternity/const'
 import { DurationType, Modifier } from './attributeSystem'
 import { ConfigModifierType, type ConfigModifier } from './config'
-import { effectHasRelation } from './content/authoring/mark-relations'
+import type { MarkParameterRole, SkillMarkRelation } from './content/authoring/contracts'
+import { acceptsMarkParameterRole, effectHasRelation } from './content/authoring/mark-relations'
 import type { SkillInstance } from './skill'
 
 export interface SkillModifierFilter {
@@ -18,6 +19,10 @@ export interface SkillModifierFilter {
   readonly category?: `${Category}`
   readonly exceptCategory?: `${Category}`
   readonly markRelation?: MarkRelationFilter
+}
+
+export interface SkillParameterModifierFilter extends SkillModifierFilter {
+  readonly role: MarkParameterRole
 }
 
 function validId(input: unknown): input is string {
@@ -66,16 +71,40 @@ export function normalizeSkillFilter(input: SkillModifierFilter): SkillModifierF
   })
 }
 
-function matchesSkill(skill: SkillInstance, filter: SkillModifierFilter) {
+export function normalizeSkillParameterFilter(input: SkillParameterModifierFilter): SkillParameterModifierFilter {
+  if (!input || typeof input !== 'object' || Array.isArray(input)) throw new Error('Invalid skill parameter filter')
+  const { role, ...skill } = input
+  const filter = normalizeSkillFilter(skill)
+  if (!acceptsMarkParameterRole(role, filter.markRelation?.operation)) throw new Error('Invalid skill parameter role')
+  return Object.freeze({ ...filter, role })
+}
+
+function matchesSkill(
+  skill: SkillInstance,
+  filter: SkillModifierFilter,
+  accepts?: (row: SkillMarkRelation) => boolean,
+) {
   const { baseId, tag, element, category, exceptCategory, markRelation } = filter
   if (baseId && !(typeof baseId === 'string' ? baseId === skill.baseId : baseId.includes(skill.baseId))) return false
   if (tag && !skill.tags.includes(tag)) return false
   if (element && skill.element !== element) return false
   if (category && skill.category !== category) return false
   if (exceptCategory && skill.category === exceptCategory) return false
-  if (!markRelation) return true
-  const matches = (effect: object) => effectHasRelation(effect, skill.base, markRelation)
+  if (!markRelation && !accepts) return true
+  const matches = (effect: object) => effectHasRelation(effect, skill.base, markRelation ?? {}, accepts)
   return skill.effects.some(matches) || skill.temporaryEffects.some(entry => matches(entry.effect))
+}
+
+export function matchesSkillParameter(skill: SkillInstance, address: string, rule: ConfigModifier) {
+  const filter = rule.skillFilter
+  if (!filter || !('role' in filter)) return false
+  return matchesSkill(
+    skill,
+    filter,
+    row =>
+      row.parameters[filter.role]?.some(entry => entry.address === address && entry.operations.includes(rule.type)) ??
+      false,
+  )
 }
 
 const attributes = new WeakMap<ConfigModifier, Modifier>()

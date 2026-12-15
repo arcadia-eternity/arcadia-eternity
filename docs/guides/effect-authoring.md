@@ -169,6 +169,26 @@ const burnBoost = targets.selfPlayer.apply(
 
 选招、随机候选筛选、技能消息和出招初始化都读取修饰后的属性。免费追击仍免除怒耗。依赖本次攻击目标、场地或连击结果的加成留在出招阶段判断。
 
+### 按印记关联持续修饰技能参数
+
+`ops.addSkillParameterModifier` 沿用 `addSkillModifier` 的技能筛选条件，另用 `role` 选中印记关联上绑定的参数。比如「面具」让「威炎」施加害怕的概率提高 10 个百分点。
+
+```ts
+const fearBoost = targets.ownerPet.apply(
+  ops.addSkillParameterModifier(
+    { baseId: 'skill_weiyan', markRelation: { operation: 'add', markId: 'mark_haipa' }, role: 'probability' },
+    'delta',
+    10,
+  ),
+)
+```
+
+去掉 `baseId` 后，持有者所有施加害怕的技能都能获得加成，前提是对应关联绑定了可调整的概率参数。规则也可以挂在单个技能实例或整个阵营上。读取时按技能当前形态和临时效果匹配，后来注册的参数同样参与。技能筛选中的 `tag` 指技能标签。
+
+`role` 必填，可选 `probability`、`stack`、`cost` 或 `duration`。省略 `markRelation` 时匹配所有绑定了该角色的印记关联。规则只对允许相应 `delta` 或 `override` 操作的参数生效。多个关联共用一个参数时，每条规则对同一地址只应用一次，所有读取该参数的分支都会受影响。需要分别调整的分支应使用独立参数。
+
+规则与按地址、标签安装的修饰共用优先级。同优先级下依次应用技能实例、精灵、阵营的修饰，同一层内先应用地址和标签修饰，再应用关联规则。来源印记受压制时暂停，移除后清理。
+
 ### 纹章的生效时机
 
 基础包的 `modifySkills` 在 `OnBattleStart` 给持有者安装持续规则。战斗中获得的印记可在 `OnMarkCreated` 安装，转移后要跟随新持有者的贡献效果声明 `rebindOnOwnerTransfer: true`。来源印记受压制时规则暂停，来源移除时规则清理。

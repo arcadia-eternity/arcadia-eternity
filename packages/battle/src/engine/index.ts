@@ -9,7 +9,7 @@ export {
   type EventModifierQuery,
   type EventModifierSpec,
 } from './eventModifiers'
-export type { SkillModifierFilter } from './skillModifiers'
+export type { SkillModifierFilter, SkillParameterModifierFilter } from './skillModifiers'
 export type { DeferredDamage, DeferredDamageOptions } from './phase/skill'
 export * from './effect'
 export * from './entity'

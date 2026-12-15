@@ -81,8 +81,13 @@ export function matchesRelation(base: object, row: SkillMarkRelation, filter: Ma
   return matchesMarkRelation(row, filter, filter.mark && catalogs.get(base)?.get(row.markId))
 }
 
-export function effectHasRelation(effect: object, base: object, filter: MarkRelationFilter) {
-  return effectRelations(effect, base).some(row => matchesRelation(base, row, filter))
+export function effectHasRelation(
+  effect: object,
+  base: object,
+  filter: MarkRelationFilter,
+  accepts?: (row: SkillMarkRelation) => boolean,
+) {
+  return effectRelations(effect, base).some(row => (!accepts || accepts(row)) && matchesRelation(base, row, filter))
 }
 
 function candidates(input: unknown): readonly string[] {
@@ -278,6 +283,7 @@ export const operatorDescriptions: OperatorDescriptions = {
   setParameter: combineRelations,
   addParameterModifier: combineRelations,
   addTaggedParameterModifier: combineRelations,
+  addSkillParameterModifier: combineRelations,
   addSkillModifier: combineRelations,
   addMarkModifier: combineRelations,
   addEventModifier: combineRelations,
@@ -309,6 +315,10 @@ const roles: Record<MarkParameterRole, readonly MarkOperation[]> = {
   probability: ['add', 'consume', 'remove', 'modify', 'transfer'],
   cost: ['consume'],
   duration: ['add', 'modify'],
+}
+
+export function acceptsMarkParameterRole(role: MarkParameterRole, operation?: MarkOperation) {
+  return Object.hasOwn(roles, role) && (operation === undefined || roles[role].includes(operation))
 }
 
 function acceptsMark(mark: BaseMark, target?: MarkTarget) {
@@ -353,7 +363,10 @@ export function compileMarkRelations(
       for (const [name, ref] of Object.entries(row.parameters ?? {})) {
         const entry = parameters.get(ref)
         if (!entry) fail(`undeclared ${name} parameter`)
-        if (!roles[name as MarkParameterRole]?.includes(row.operation) || typeof entry?.defaultValue !== 'number')
+        if (
+          !acceptsMarkParameterRole(name as MarkParameterRole, row.operation) ||
+          typeof entry?.defaultValue !== 'number'
+        )
           fail(`invalid ${name} binding for ${row.operation}`)
       }
       declared.push({ ...row, filters: [row.mark] })
@@ -388,7 +401,7 @@ export function compileMarkRelations(
           if (explicit) fail(`undeclared ${name} parameter for ${markId}`)
           continue
         }
-        if (!Object.hasOwn(roles, role) || !roles[role].includes(operation) || typeof entry.defaultValue !== 'number')
+        if (!acceptsMarkParameterRole(role, operation) || typeof entry.defaultValue !== 'number')
           fail(`invalid ${name} binding for ${operation}`)
         if (entry.markId && entry.markId !== markId) {
           if (explicit) fail(`${entry.name} refers to ${entry.markId}, not ${markId}`)

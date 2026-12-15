@@ -133,6 +133,19 @@ it('keeps transfer sources, conditional reads and probability bindings distinct'
   )
 })
 
+it('validates skill parameter roles against their mark operations at authoring time', () => {
+  const { addSkillParameterModifier } = effectAuthoring.ops
+  expect(() => addSkillParameterModifier({ role: 'cost', markRelation: { operation: 'add' } }, 'delta', 1)).toThrow(
+    /Invalid skill parameter role/,
+  )
+  expect(() =>
+    addSkillParameterModifier({ role: 'probability', markRelation: { operation: 'transfer' } }, 'delta', 5),
+  ).not.toThrow()
+  expect(() =>
+    addSkillParameterModifier({ role: 'cost', markRelation: { operation: 'consume' } }, 'delta', -1),
+  ).not.toThrow()
+})
+
 it('shares a frozen group of mark IDs across selections and custom declarations', () => {
   const { actions, checks, compileEffect, defineEffect, ops, targets, selectFrom, skillMarkRelations } = effectAuthoring
   const scenario = makeScenario()
