@@ -2,8 +2,10 @@ import {
   addMark,
   AddMarkContext,
   BaseMark,
+  effectAuthoring,
   EffectContext,
   EffectTrigger,
+  previewEventModifiers,
   removeMark,
   RemoveMarkContext,
   SwitchPetPhase,
@@ -15,7 +17,17 @@ import {
 } from '@arcadia-eternity/battle/engine'
 import { BattleMessageType, DamageType, type baseMarkId } from '@arcadia-eternity/const'
 import { expect, it, vi } from 'vitest'
-import { duringNextTurn, officialMark, petBattle, strike, waitTurn } from './original-pet-battle'
+import { modifyReceivedMark } from '../../../../packs/base/src/effects/shared/marks/mark-application'
+import {
+  createPetBattle,
+  duringNextTurn,
+  officialMark,
+  petBattle,
+  restorePetBattle,
+  snapshotPetBattle,
+  strike,
+  waitTurn,
+} from './original-pet-battle'
 import { transferMarks } from '../../src/engine/phase/MarkTransferPhase'
 
 const hasMark = (player: Player, id: string) => player.activePet.marks.some(mark => mark.baseId === id && mark.isActive)
@@ -56,6 +68,174 @@ it.each([
   const [matched, other] = owner.activePet.skills
   expect(matched!.toMessage(owner.id)[attribute]).toBe(matched!.base[attribute] + delta)
   expect(other!.toMessage(owner.id)[attribute]).toBe(other!.base[attribute])
+})
+
+it('针灸在快照恢复后只修饰新申请，压制和移除不回收已获得的回合', async () => {
+  const { battle } = createPetBattle('pet_maimaidi', ['skill_zhenjiu'], 'mark_emblem_zhenjiu')
+  const running = battle.startBattle().catch(error => {
+    if (!(error instanceof Error) || error.message !== 'Battle cancelled') throw error
+  })
+  let checkpoint: unknown
+  try {
+    await battle.waitForInputReady()
+    checkpoint = JSON.parse(JSON.stringify(snapshotPetBattle(battle)))
+  } finally {
+    await battle.cleanup()
+    await running
+  }
+  const restored = restorePetBattle(checkpoint)
+  try {
+    const owner = restored.playerA
+    const emblem = findMark(owner, 'mark_emblem_zhenjiu')!
+    expect(emblem.getEffects(EffectTrigger.OnBeforeAddMark)).toHaveLength(0)
+    const source = new EffectContext(
+      new TurnContext(restored),
+      EffectTrigger.TurnStart,
+      restored.playerB.activePet.skills[0]!,
+    )
+    const grant = (duration: number) => {
+      addMark(new AddMarkContext(source, owner.activePet, officialMark('mark_mianyiyichang'), 1, duration))
+      return findMark(owner, 'mark_mianyiyichang')!
+    }
+    const first = grant(3)
+    expect(first.duration).toBe(4)
+    emblem.isSuppressed = true
+    expect(first.duration).toBe(4)
+    expect(grant(5).duration).toBe(5)
+    emblem.isSuppressed = false
+    expect(grant(5).duration).toBe(6)
+    removeMark(new RemoveMarkContext(source, emblem))
+    expect(first.duration).toBe(6)
+    expect(grant(7).duration).toBe(7)
+  } finally {
+    await restored.cleanup()
+  }
+})
+
+function installRule(player: Player, id: string, apply: ReturnType<typeof effectAuthoring.actions.sequence>) {
+  const { compileEffect, defineEffect } = effectAuthoring
+  const effect = compileEffect(defineEffect({ id, triggers: [EffectTrigger.OnBattleStart], apply }))
+  const mark = new BaseMark(id as baseMarkId, [effect], officialMark('mark_emblem_yiran').config).createInstance()
+  const battle = player.battle!
+  mark.setOwner(player.activePet, battle.emitter)
+  player.activePet.marks.push(mark)
+  battle.applyEffects(battle, EffectTrigger.OnBattleStart, mark)
+  return mark
+}
+
+function installBurnResistance(player: Player) {
+  return installRule(
+    player,
+    'fixture/burn-resistance',
+    modifyReceivedMark('mark_shaoshang', 'duration', 'delta', -1).apply,
+  )
+}
+
+it.each([
+  [undefined, 2],
+  ['mark_emblem_yiran', 3],
+] as const)('点燃按目标的烧伤抗性和施加者的纹章 %s 结算一次', (emblem, expected) => {
+  const { opponent, use } = petBattle('pet_qiaoni', ['skill_dianran'], emblem)
+  installBurnResistance(opponent)
+  use('skill_dianran')
+  expect(findMark(opponent, 'mark_shaoshang')?.duration).toBe(expected)
+  expect(officialMark('mark_shaoshang').config.duration).toBe(3)
+})
+
+it('反射从原申请重新计算，只有实际接收者的抗性影响烧伤时长', () => {
+  const { battle, owner, opponent } = petBattle('pet_dilan', ['skill_paida'])
+  const source = new EffectContext(new TurnContext(battle), EffectTrigger.TurnStart, owner.activePet.skills[0]!)
+  addMark(new AddMarkContext(source, opponent.activePet, officialMark('mark_jingtiandizhuan')))
+  installBurnResistance(opponent)
+  installBurnResistance(owner)
+  const request = new AddMarkContext(source, opponent.activePet, officialMark('mark_shaoshang'), 1, 5)
+  addMark(request)
+  expect(request).toMatchObject({ available: false, requestedDuration: 5, duration: 4 })
+  expect(hasMark(opponent, 'mark_shaoshang')).toBe(false)
+  expect(findMark(owner, 'mark_shaoshang')).toMatchObject({
+    duration: 4,
+    appliedBy: { petId: opponent.activePet.id },
+  })
+})
+
+it('技能改造、全队加成和接收者抗性分开预览，点燃使用印记默认时长', () => {
+  const { battle, owner, opponent, use } = petBattle(
+    'pet_qiaoni',
+    ['skill_dianran', 'skill_paida'],
+    undefined,
+    undefined,
+    [{ species: 'pet_dilan', skills: ['skill_paida'] }],
+  )
+  const { ops, targets, hasMarkRelation } = effectAuthoring
+  const mark = officialMark('mark_shaoshang')
+  const rule = { event: 'addMark', field: 'duration', source: 'self' } as const
+  const ids = new Set<string>([mark.id])
+  const upgrade = ops.addEventModifier({ ...rule, markId: ids }, 'delta', 2)
+  ids.clear()
+  const skillRule = installRule(
+    owner,
+    'fixture/upgrade',
+    targets.selfSkills.where(hasMarkRelation({ operation: 'add', markId: mark.id })).apply(upgrade),
+  )
+  const partyRule = installRule(
+    owner,
+    'fixture/party',
+    targets.selfPlayer.apply(ops.addEventModifier({ ...rule, tag: 'status' }, 'delta', 1)),
+  )
+  const resistance = installBurnResistance(opponent)
+  const [skill, other] = owner.activePet.skills
+  const query = { event: 'addMark', field: 'duration', mark } as const
+  expect(previewEventModifiers(battle, query).value).toBe(3)
+  expect(previewEventModifiers(battle, { ...query, source: other }).value).toBe(4)
+  expect(previewEventModifiers(battle, { ...query, source: owner.team[1] }).value).toBe(4)
+  expect(previewEventModifiers(battle, { ...query, source: skill }).value).toBe(6)
+  const request = { ...query, source: skill, target: opponent.activePet }
+  const preview = previewEventModifiers(battle, request)
+  expect(preview.value).toBe(5)
+  expect(preview.modifiers.map(term => term.sourceId)).toEqual([skillRule.id, partyRule.id, resistance.id])
+  expect(previewEventModifiers(battle, request)).toEqual(preview)
+  expect(hasMark(opponent, mark.id)).toBe(false)
+  use('skill_dianran')
+  expect(findMark(opponent, mark.id)?.duration).toBe(preview.value)
+  skillRule.isSuppressed = true
+  expect(previewEventModifiers(battle, request).value).toBe(3)
+  expect(findMark(opponent, mark.id)?.duration).toBe(5)
+})
+
+it('同时要求施加者和接收者时，规则只修饰自己给自己的印记一次', () => {
+  const { battle, owner, opponent } = petBattle('pet_dilan', ['skill_paida'])
+  const { ops, targets } = effectAuthoring
+  const rule = { event: 'addMark', field: 'duration', source: 'self', target: 'self', tag: 'status' } as const
+  installRule(owner, 'fixture/self', targets.ownerPet.apply(ops.addEventModifier(rule, 'percent', 100)))
+  const source = owner.activePet.skills[0]
+  const query = { event: 'addMark', field: 'duration', mark: officialMark('mark_shaoshang'), source } as const
+  expect(previewEventModifiers(battle, { ...query, target: opponent.activePet }).value).toBe(3)
+  expect(previewEventModifiers(battle, { ...query, target: owner.activePet }).value).toBe(6)
+  expect(
+    previewEventModifiers(battle, { ...query, target: owner.activePet, mark: officialMark('mark_yanhuo') }).value,
+  ).toBe(3)
+})
+
+it('自施加烧伤分别计算两个方向，给对方施加时不带上自己的抗性', () => {
+  const { battle, owner, opponent } = petBattle('pet_dilan', ['skill_paida'], 'mark_emblem_yiran')
+  installBurnResistance(owner)
+  const source = new EffectContext(new TurnContext(battle), EffectTrigger.TurnStart, owner.activePet.skills[0]!)
+  for (const target of [owner, opponent]) {
+    addMark(new AddMarkContext(source, target.activePet, officialMark('mark_shaoshang'), 1, 5))
+  }
+  expect(findMark(owner, 'mark_shaoshang')?.duration).toBe(5)
+  expect(findMark(opponent, 'mark_shaoshang')?.duration).toBe(6)
+})
+
+it.each([
+  [-1, -1],
+  [0, 0],
+] as const)('烧伤抗性不会混淆永久与零回合，原始时长为 %i', (duration, expected) => {
+  const { battle, owner, opponent } = petBattle('pet_dilan', ['skill_paida'])
+  installBurnResistance(opponent)
+  const source = new EffectContext(new TurnContext(battle), EffectTrigger.TurnStart, owner.activePet.skills[0]!)
+  addMark(new AddMarkContext(source, opponent.activePet, officialMark('mark_shaoshang'), 1, duration))
+  expect(findMark(opponent, 'mark_shaoshang')?.duration).toBe(expected)
 })
 
 it('窒息纹章阻止持有者收到窒息，仍允许给对手施加', () => {

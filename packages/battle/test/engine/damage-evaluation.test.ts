@@ -5,7 +5,11 @@ import {
   BaseMark,
   DamageContext,
   DamageType,
+  EffectContext,
   EffectTrigger,
+  heal,
+  HealContext,
+  previewEventModifiers,
   TurnContext,
   UseSkillContext,
   effectAuthoring,
@@ -38,6 +42,52 @@ function setup() {
   const damage = new DamageContext(use, skill, target, 30, DamageType.Physical)
   return { target, skill, mark, damage }
 }
+
+it('shares deterministic event modifiers between previews and settlement without replaying hooks', () => {
+  const { target, skill, mark, damage } = setup()
+  const { battle } = damage
+  const { targets } = effectAuthoring
+  const incoming = { target: 'self', field: 'amount' } as const
+  const healing = { ...incoming, event: 'heal' } as const
+  const injury = { ...incoming, event: 'damage' } as const
+  mark.effects.push(
+    compileEffect({
+      id: 'fixture/event-rules',
+      triggers: [EffectTrigger.OnBattleStart],
+      apply: actions.sequence(
+        targets.ownerPet.apply(ops.addEventModifier(injury, 'percent', -20)),
+        targets.ownerPet.apply(ops.addEventModifier(healing, 'percent', 50)),
+        targets.ownerPet.apply(ops.addEventModifier(healing, 'delta', 1)),
+      ),
+    }),
+  )
+  battle.applyEffects(battle, EffectTrigger.OnBattleStart, mark)
+  const before = target.currentHp
+  const hit = previewEventModifiers(battle, { event: 'damage', field: 'amount', source: skill, target, base: 30 })
+  const recovery = previewEventModifiers(battle, { event: 'heal', field: 'amount', source: skill, target, base: 10 })
+  expect([hit.value, recovery.value]).toEqual([24, 16])
+  expect(target.currentHp).toBe(before)
+  dealDamage(damage)
+  expect(damage.result?.hpLoss).toBe(hit.value)
+  expect(damage.result?.trace).toContainEqual(expect.objectContaining({ id: mark.id, before: 30, after: 24 }))
+  const source = new EffectContext(new TurnContext(battle), EffectTrigger.TurnStart, skill)
+  const healingEvent = new HealContext(source, skill, target, 10)
+  heal(healingEvent)
+  expect(healingEvent.result?.amount).toBe(recovery.value)
+  const fixed = new DamageContext(source, skill, target, 10, DamageType.Effect)
+  expect(
+    previewEventModifiers(battle, {
+      event: 'damage',
+      field: 'amount',
+      source: skill,
+      target,
+      base: 10,
+      skillModifiers: fixed.policy.skillModifiers,
+    }),
+  ).toEqual({ base: 10, value: 10, modifiers: [] })
+  dealDamage(fixed)
+  expect(fixed.result?.hpLoss).toBe(10)
+})
 
 it('discards a failed numeric rule and its reserved cost before evaluating the next effect', () => {
   const { target, skill, mark, damage } = setup()

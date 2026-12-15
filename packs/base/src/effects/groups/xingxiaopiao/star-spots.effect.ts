@@ -11,7 +11,7 @@ import {
 import { effectGroup, type EffectLoadingContext } from '@arcadia-eternity/battle/effect-loading'
 import { ownerPetValues } from '../../shared/attributes/pet-values'
 import { skillDamageBonus } from '../../shared/damage/damage-conditions'
-import { onMarkReceived } from '../../shared/marks/mark-application'
+import { modifyReceivedMark } from '../../shared/marks/mark-application'
 import { activeOwnerMarks, requireMark } from '../../shared/marks/mark-queries'
 import { addSkillPower } from '../../shared/skills/power'
 import { afterSkillCheck, beforeSkillHit, onSkillHit } from '../../shared/skills/skill-events'
@@ -79,7 +79,12 @@ export class StarSpotEffects {
         triggers: [EffectTrigger.OnMarkCreated],
         apply: owner.apply(ops.addAttributeModifier('spd', 'delta', attributeModifierPoints(105))),
       },
-      effect_emblem_keep_xingyaolaixi_until_battle_end: onMarkReceived(specialDefenseId, ops.setMarkDuration(-1)),
+      effect_emblem_keep_xingyaolaixi_until_battle_end: modifyReceivedMark(
+        specialDefenseId,
+        'duration',
+        'override',
+        -1,
+      ),
       effect_mark_remove_timed_mark_on_owner_switch_out: {
         triggers: [EffectTrigger.OnSwitchOut],
         when: conditions.all(

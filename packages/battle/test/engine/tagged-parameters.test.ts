@@ -1,5 +1,7 @@
 import { TaggedParametersEffects } from '../../../../packs/base/src/effects/shared/parameters/tagged-parameters.effect'
 import {
+  addMark,
+  AddMarkContext,
   removeMark,
   BaseMark,
   BattleMessageType,
@@ -187,6 +189,48 @@ it('discovers declared parameters once per address and forgets expired temporary
   expect(skillParameters(skill.base, 'skill_effect_probability')).toEqual([])
   skill.temporaryEffects.length = 0
   expect(skillParameters(skill, 'skill_effect_probability')).toEqual([])
+})
+
+it('combines outgoing and incoming mark modifiers by priority before application hooks', () => {
+  const { actions, targets, ops, compileEffect, defineEffect } = effectAuthoring
+  const { battle, a, b, debuff } = makeScenario()
+  battles.push(battle)
+  const markId = 'fixture/orb'
+  const orb = new BaseMark(markId as baseMarkId, [], { ...debuff.config, stackable: true, maxStacks: 5 })
+  const applied = { event: 'addMark', source: 'self', markId } as const
+  const received = { event: 'addMark', target: 'self', markId } as const
+  const install = (player: typeof a, id: string, apply: ReturnType<typeof actions.sequence>) => {
+    const effect = compileEffect(defineEffect({ id, triggers: [EffectTrigger.OnBattleStart], apply }))
+    const mark = new BaseMark(id as baseMarkId, [effect], debuff.config).createInstance()
+    mark.setOwner(player.activePet, battle.emitter)
+    player.activePet.marks.push(mark)
+    battle.applyEffects(battle, EffectTrigger.OnBattleStart, mark)
+  }
+  install(
+    a,
+    'fixture/grant',
+    actions.sequence(
+      targets.ownerPet.apply(ops.addEventModifier({ ...applied, field: 'duration' }, 'delta', 2)),
+      targets.ownerPet.apply(ops.addEventModifier({ ...applied, field: 'maxStacks' }, 'delta', 3)),
+    ),
+  )
+  install(
+    b,
+    'fixture/receive',
+    actions.sequence(
+      targets.ownerPet.apply(ops.addEventModifier({ ...received, field: 'duration' }, 'override', 4, 1)),
+      targets.ownerPet.apply(ops.addEventModifier({ ...received, field: 'duration' }, 'override', 8, 0)),
+      targets.ownerPet.apply(ops.addEventModifier({ ...received, field: 'stack' }, 'delta', 2)),
+    ),
+  )
+  const give = (from: typeof a, to: typeof b) => {
+    const source = new EffectContext(new TurnContext(battle), EffectTrigger.TurnStart, from.activePet.skills[0]!)
+    addMark(new AddMarkContext(source, to.activePet, orb, 6, 3))
+    return to.activePet.marks.find(mark => mark.baseId === markId)
+  }
+  expect(give(a, b)).toMatchObject({ duration: 6, stack: 8, config: { maxStacks: 8 } })
+  expect(give(b, a)).toMatchObject({ duration: 3, stack: 5, config: { maxStacks: 5 } })
+  expect(orb.config.maxStacks).toBe(5)
 })
 
 it('scopes named, tagged and live parameters to one skill instance across a checkpoint', async () => {

@@ -1,4 +1,5 @@
 import { applyNumericModifier } from './modifierMath'
+import type { EventModifierFilter } from './eventModifiers'
 import { rememberModifierCleanup, deactivateCleanup, describeCleanup } from './snapshotBindings'
 import type { baseMarkId, baseSkillId, markId, petId, playerId, skillId, speciesId } from '@arcadia-eternity/const'
 import { Signal, ReactiveValue, isReactiveValue, getValueRecipe, untracked } from './reactiveValue'
@@ -19,6 +20,7 @@ export type ConfigValue =
 export enum ConfigModifierType {
   override = 'override',
   delta = 'delta', // For numeric values only
+  percent = 'percent',
   append = 'append', // For string values only
   prepend = 'prepend', // For string values only
 }
@@ -96,6 +98,7 @@ export function withConfigReadGuard<T>(guard: (config: ConfigSystem, key: string
  */
 export class ConfigModifier {
   public value: ReactiveValue<ConfigValue>
+  declare eventFilter?: EventModifierFilter
 
   constructor(
     public durationType: ConfigDurationType,
@@ -121,10 +124,11 @@ export class ConfigModifier {
         return modifierValue
 
       case ConfigModifierType.delta:
+      case ConfigModifierType.percent:
         if (typeof base === 'number' && typeof modifierValue === 'number') {
-          return applyNumericModifier(base, 'delta', modifierValue)
+          return applyNumericModifier(base, this.type, modifierValue)
         }
-        throw new Error(`Delta modifier can only be applied to numeric values`)
+        throw new Error('Numeric modifier requires numeric values')
 
       case ConfigModifierType.append:
         if (typeof base === 'string' && typeof modifierValue === 'string') {
@@ -539,6 +543,14 @@ export class ConfigSystem {
     return sortedModifiers.reduce((acc, modifier) => modifier.apply(acc), baseValue)
   }
 
+  eventModifiersFor(key: string, scope?: ScopeObject): readonly ConfigModifier[] {
+    if (!scope || !this.modifiers.has(key)) return []
+    checkConfigRead(this, key)
+    return this.getScopeSpecificModifiers(key, scope).filter(
+      modifier => modifier.eventFilter && this.sourceActive(modifier),
+    )
+  }
+
   /**
    * Get scope-specific modifiers for a config key
    */
@@ -588,12 +600,15 @@ export class ConfigSystem {
     return modifiers.filter(modifier => this.isModifierApplicableInScopeHierarchy(modifier, currentScope))
   }
 
+  private sourceActive({ source }: ConfigModifier): boolean {
+    return !source || !('isActive' in source) || (source.isActive && !source.isSuppressed)
+  }
+
   /**
    * Check if a modifier should be applied based on scope hierarchy
    */
   private isModifierApplicableInScopeHierarchy(modifier: ConfigModifier, currentScope?: ScopeObject): boolean {
-    if (modifier.source && 'isActive' in modifier.source && (!modifier.source.isActive || modifier.source.isSuppressed))
-      return false
+    if (!this.sourceActive(modifier)) return false
     // Always apply non-phase-type modifiers for now
     if (modifier.durationType !== ConfigDurationType.phaseType) {
       return this.isModifierScopeCompatible(modifier, currentScope)
@@ -857,6 +872,10 @@ export class ConfigSystem {
   }
 
   private addScopedConfigModifierRaw(key: string, modifier: ConfigModifier, scope?: ScopeObject): () => void {
+    if (modifier.eventFilter) {
+      if (!scope || !key.startsWith('event:') || this.baseConfigs.has(key)) throw new Error('Invalid event scope')
+      if (!this.modifiers.has(key)) this.modifiers.set(key, new Signal<ConfigModifier[]>([]))
+    }
     // Ensure the config is registered
     if (!this.modifiers.has(key)) {
       throw new Error(`Config key '${key}' is not registered for modifier support. Call registerConfig() first.`)

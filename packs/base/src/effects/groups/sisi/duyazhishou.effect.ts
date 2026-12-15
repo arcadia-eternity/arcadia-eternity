@@ -158,8 +158,8 @@ export class DuyazhishouEffects {
             pendingMark.apply(ops.disableContext()),
             opponentActive.apply(
               ops.addMark(pendingMark.select(event => event.baseMark).first(), {
-                stack: pendingMark.select(event => event.stack).first(),
-                duration: pendingMark.select(event => event.duration).first(),
+                stack: pendingMark.select(event => event.requestedStack).first(),
+                duration: pendingMark.select(event => event.requestedDuration).first(),
               }),
             ),
           ),

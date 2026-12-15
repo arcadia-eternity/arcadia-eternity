@@ -14,6 +14,7 @@ import {
 import { deferSkillDamage } from '../../phase/skill'
 import { markInCountingRound, rearmMarkClock } from '../../markClock'
 import { markOwnerBattle, type MarkOwner } from '../../markOwner'
+import { eventModifierKey, normalizeEventModifier } from '../../eventModifiers'
 import { nanoid } from 'nanoid'
 import type { ZodType } from 'zod'
 import { isParameterScalar } from '../parameters'
@@ -1640,7 +1641,8 @@ const operatorFactories: OperatorFactories = {
   },
   addParameterModifier: (catalog, reference, operation, amount, priority = 0) => {
     const address = catalog.addressOf(reference)
-    if (!Object.hasOwn(ConfigModifierType, operation)) throw new Error('Invalid parameter modifier operation')
+    if (!['override', 'delta', 'append', 'prepend'].includes(operation))
+      throw new Error('Invalid parameter modifier operation')
     return parameterModifier(amount, priority, (source, target, value, rank) => {
       if (operation !== 'override' && typeof value !== (operation === 'delta' ? 'number' : 'string'))
         throw new Error('Invalid parameter modifier value')
@@ -1673,6 +1675,30 @@ const operatorFactories: OperatorFactories = {
         source.source,
         target,
       )
+    })
+  },
+  addEventModifier: (spec, operation, amount, priority = 0) => {
+    const { event, field, filter } = normalizeEventModifier(spec)
+    const key = eventModifierKey(event, field)
+    if (operation !== 'delta' && operation !== 'override' && operation !== 'percent')
+      throw new Error('Invalid event modifier operation')
+    return parameterModifier(amount, priority, (source, target, value, rank) => {
+      if (typeof value !== 'number') throw new Error('Invalid event modifier input')
+      if (target instanceof SkillInstance && filter.target)
+        throw new Error('A skill can only modify events it produces')
+      if (event === 'addMark' && operation !== 'percent')
+        requireBattleInteger(value, 'Mark modifier', operation === 'delta' ? undefined : field === 'duration' ? -1 : 0)
+      const config = source.battle.configSystem
+      const modifier = new ConfigModifier(
+        ConfigDurationType.binding,
+        nanoid(),
+        value,
+        ConfigModifierType[operation],
+        rank,
+        source.source,
+      )
+      modifier.eventFilter = filter
+      return config.addScopedConfigModifier(key, modifier, target)
     })
   },
   bindTaggedParameter: input => {
