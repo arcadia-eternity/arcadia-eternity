@@ -1,9 +1,9 @@
-import { selectionWindow } from '@arcadia-eternity/interface'
 import type { LocalBattleSystem } from '@arcadia-eternity/battle/host'
 import type { TimestampedBattleMessage } from '@/symbol/battlelog'
 import { defineStore } from 'pinia'
 import { Subject, Subscription } from 'rxjs'
 import {
+  selectionWindow,
   BattleHistory,
   type BattleHistoryView,
   BattlePhase,

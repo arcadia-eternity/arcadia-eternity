@@ -1,7 +1,6 @@
-import { bindSelectionWindow, selectionWindow } from '@arcadia-eternity/interface'
 import { wrap, proxy, releaseProxy, type Endpoint, type Remote } from 'comlink'
 import type { IBattleSystem } from '@arcadia-eternity/interface'
-import type { BattleMessage, Events } from '@arcadia-eternity/const'
+import { bindSelectionWindow, selectionWindow, type BattleMessage, type Events } from '@arcadia-eternity/const'
 import type { LocalBattleSystem, NativeMessageView } from '../host/local-battle'
 import type { BattleMethod, SandboxBattleInput, SandboxEvent, SandboxWorkerRemote } from './runtime'
 import { SandboxFault, sandboxPolicy } from './contracts'

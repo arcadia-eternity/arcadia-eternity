@@ -1,5 +1,6 @@
-import { bindSelectionWindow, selectionWindow } from '@arcadia-eternity/interface'
 import {
+  bindSelectionWindow,
+  selectionWindow,
   DEFAULT_TIMER_CONFIG,
   BattleMessageType,
   TimerState,

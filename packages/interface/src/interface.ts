@@ -30,19 +30,6 @@ export interface BattlePhaseExecutionEvent {
   error?: string
 }
 
-// Associate live offers with their prompt without changing the serializable PlayerSelection union.
-// Copies and transports must carry the window explicitly.
-const windows = new WeakMap<object, string>()
-
-export function bindSelectionWindow<T extends readonly object[]>(selections: T, window?: string): T {
-  if (window !== undefined) for (const selection of selections) windows.set(selection, window)
-  return selections
-}
-
-export function selectionWindow(selection?: object): string | undefined {
-  return selection && windows.get(selection)
-}
-
 export interface IBattleSystem {
   readonly history?: BattleHistoryView
   ready(): Promise<void>
