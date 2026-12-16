@@ -190,7 +190,7 @@ export async function officialEnvironmentCatalog(
         const baseRange = dependencies[officialBasePackage]
         if (
           typeof baseRange !== 'string' ||
-          (id === 'random-battle' && baseRange !== baseVersion) ||
+          ((id === 'random-battle' || Object.keys(dependencies).length > 1) && baseRange !== baseVersion) ||
           (baseRange !== 'workspace:*' && (!semver.validRange(baseRange) || !semver.satisfies(baseVersion, baseRange)))
         )
           throw new Error('OFFICIAL_ENVIRONMENT_PACKAGE_MISMATCH: ' + name)
@@ -201,8 +201,7 @@ export async function officialEnvironmentCatalog(
         if (
           document.id !== id ||
           document.sources.length ||
-          (Object.keys(document.packages).length !== 1 &&
-            !(id === 'random-battle' && (await matchesShippedRecipe(document)))) ||
+          (Object.keys(document.packages).length !== 1 && !(await matchesShippedRecipe(document))) ||
           document.packages[officialBasePackage] !== baseVersion
         )
           throw new Error('OFFICIAL_ENVIRONMENT_PACKAGE_MISMATCH: ' + name)

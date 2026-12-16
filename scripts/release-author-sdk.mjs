@@ -55,7 +55,7 @@ if (combined || randomOnly) {
     )
     assert.equal(manifest.name, '@arcadia-eternity/' + directory)
     assert.deepEqual(manifest.dependencies, { [basePackage.manifest.name]: 'workspace:*' })
-    if (arcadiaShippedDependencies) assert.equal(directory, 'environment-random-battle')
+    assert.ok(arcadiaShippedDependencies, `Missing shipped dependencies: ${directory}`)
     packageNames.add(manifest.name)
     packages.push({
       presetId: manifest.arcadiaEnvironment.id,
@@ -191,7 +191,7 @@ if (['pack', 'pack-base', 'pack-content', 'pack-random'].includes(command)) {
         continue
       }
       const { matchesShippedRecipe, prepareShippedEnvironment } = await import('@arcadia-eternity/pack-loader/node')
-      assert.ok(await matchesShippedRecipe(doc), 'Unapproved random battle recipe')
+      assert.ok(await matchesShippedRecipe(doc), `Unapproved official recipe: ${doc.id}`)
       const prepared = await prepareShippedEnvironment(basePackage.directory, doc.packages)
       try {
         assert.ok(prepared.verifiedShippedBase)
@@ -216,7 +216,7 @@ if (['pack', 'pack-base', 'pack-content', 'pack-random'].includes(command)) {
       for (const [name, spec] of Object.entries(packed[section] ?? {})) {
         assert.ok(!/^(workspace:|catalog:|file:|link:)/.test(spec), `${name}: unresolved ${spec}`)
         if (name.startsWith('@arcadia-eternity/')) {
-          if (presetId === 'random-battle' && section === 'dependencies' && name !== basePackage.manifest.name) {
+          if (presetId && section === 'dependencies' && name !== basePackage.manifest.name) {
             assert.equal(spec, manifest.dependencies[name])
             continue
           }

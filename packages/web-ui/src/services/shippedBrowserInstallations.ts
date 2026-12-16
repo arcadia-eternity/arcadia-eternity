@@ -41,7 +41,7 @@ export function newerShippedRecipe(info: BrowserEnvironmentInfo, receipts: NonNu
     direct.length !== 1 ||
     direct[0]?.name !== installed.name ||
     info.packages.length !== extras.length + 2 ||
-    (extras.length > 0 && (receipt.id !== 'random-battle' || !canUpgradeShippedPacks(extras))) ||
+    (extras.length > 0 && !canUpgradeShippedPacks(extras)) ||
     !info.packages.some(pkg => pkg.name === baseName)
   )
     return
@@ -124,8 +124,7 @@ export async function shippedBrowserInstallations(shipped?: Release): Promise<In
       if (
         !receipt ||
         doc.sources.length ||
-        (Object.keys(doc.packages).length !== 1 &&
-          !(doc.id === 'random-battle' && (await matchesShippedRecipe(doc)))) ||
+        (Object.keys(doc.packages).length !== 1 && !(await matchesShippedRecipe(doc))) ||
         doc.packages[base.hostPackage.name] !== base.release.version
       )
         throw Error('随附环境的发行包或依赖无效')
