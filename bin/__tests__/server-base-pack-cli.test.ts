@@ -142,7 +142,6 @@ async function buildOfficialRelease(source: string) {
     const recipe = JSON.parse(await readFile(resolve('packs/environment-' + suffix, 'package.json'), 'utf8'))
     recipe.version = version
     recipe.dependencies = { [name]: version, ...recipe.arcadiaShippedDependencies }
-    if (suffix === 'training-120') recipe.arcadiaEnvironment.name = '120 联动发行测试'
     recipes['https://registry.npmjs.org/' + encodeURIComponent(recipe.name) + '/' + version] = recipe
   }
   const effectsFile = join(source, manifest.arcadia.effectArtifact)
@@ -212,7 +211,11 @@ it('requires all selected environment manifests and restarts from the complete c
     expect(selection.version).toBe(version)
     const { environments } = await serverOfficialEnvironments(selection.directory)
     expect(environments.map(doc => doc.packages[name])).toEqual([version, version, version])
-    expect(environments.find(doc => doc.id === 'training-120')?.name).toBe('120 联动发行测试')
+    const training = JSON.parse(await readFile(resolve('packs/environment-training-120/package.json'), 'utf8'))
+    expect(environments.find(doc => doc.id === 'training-120')).toMatchObject({
+      name: training.arcadiaEnvironment.name,
+      packages: { [name]: version, ...training.arcadiaShippedDependencies },
+    })
   } finally {
     registry.mockRestore()
   }

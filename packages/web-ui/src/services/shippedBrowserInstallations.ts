@@ -77,6 +77,49 @@ export async function updateShippedInstallation(current: Installation, incoming:
   }
 }
 
+async function assembleShippedPacks(
+  base: Awaited<ReturnType<typeof readWebBase>>,
+  dependencies: Record<string, string>,
+) {
+  const { assembleBrowserInstallation } = await import('@/features/workshop/browserInstall')
+  const { hostArchive, replayNpmLock } = await import('@/features/workshop/upm-browser/npmLock')
+  const { archiveIntegrity } = await import('@/features/workshop/packageArchive')
+  const packs = await readShippedPacks(dependencies)
+  const root = { dependencies: { ...dependencies, [baseName]: hostArchive } }
+  const pins = Object.fromEntries(
+    packs.map(({ name, version, resolved, integrity, dependencies }) => [
+      'node_modules/' + name,
+      { name, version, resolved, integrity, dependencies },
+    ]),
+  )
+  const installation = await replayNpmLock(
+    { lockfileVersion: 3, packages: { '': root, ...pins } },
+    root,
+    { version: base.release.version, integrity: await archiveIntegrity(base.archive), files: base.files },
+    undefined,
+    AbortSignal.timeout(120_000),
+    location => {
+      const pack = packs.find(pin => 'node_modules/' + pin.name === location)
+      if (!pack) throw Error('SHIPPED_DEPENDENCY_MISMATCH')
+      return pack.files
+    },
+  )
+  return assembleBrowserInstallation(
+    undefined,
+    {
+      ...installation,
+      base,
+      root: { name: baseName, version: base.release.version, dependencies },
+      graph: [...installation.packages.values()].map(({ manifest: { name, version }, resolved }) => ({
+        name,
+        version,
+        ...(name !== baseName && { resolved }),
+      })),
+    },
+    { id: baseName, name: baseName, direct: [], shipped: true },
+  )
+}
+
 /** Prepare the distribution's packages as workspace receipts and materials. */
 export async function shippedBrowserInstallations(shipped?: Release): Promise<Installation[]> {
   if (!usesWebInstallation) {
@@ -118,6 +161,7 @@ export async function shippedBrowserInstallations(shipped?: Release): Promise<In
   const catalog = resolveWebCatalog(base.catalog)
   const { runtimeIdentity, presentationRevision } = catalog
   if (!runtimeIdentity || !presentationRevision) throw Error('随附环境缺少运行材料')
+  let shared: ReturnType<typeof assembleShippedPacks> | undefined
   return Promise.all(
     shipped.environments.map(async doc => {
       const receipt = shipped.packages!.find(pkg => pkg.id === doc.id)
@@ -136,76 +180,38 @@ export async function shippedBrowserInstallations(shipped?: Release): Promise<In
           receipt.resolved ??
           `https://registry.npmjs.org/${receipt.name}/-/${receipt.name.split('/').at(-1)}-${receipt.version}.tgz`,
       }
-      if (Object.keys(doc.packages).length > 1) {
-        const { assembleBrowserInstallation } = await import('@/features/workshop/browserInstall')
-        const { baseLocation, packageReader, packageManifest } = await import('@/features/workshop/upm-browser/npmLock')
-        const packs = await readShippedPacks(doc.packages)
-        const packages = new Map(
-          packs.map(({ name, resolved, integrity, files }) => {
-            const location = 'node_modules/' + name
-            return [
-              location,
-              {
-                location,
-                manifest: packageManifest(files.get('package.json')),
-                resolved,
-                integrity,
-                dependencies: { [baseName]: baseLocation },
-                ...packageReader(files),
-              },
-            ]
-          }),
-        )
-        const { info, material } = await assembleBrowserInstallation(
-          undefined,
-          {
-            base,
-            root: {
-              ...environmentPackage,
-              dependencies: doc.packages,
-              arcadiaEnvironment: { ...doc, schemaVersion: 2, sources: [] },
-            },
-            packages,
-            graph: [
-              environmentPackage,
-              ...(catalog.packages ?? []),
-              ...packs.map(({ name, version, resolved }) => ({ name, version, resolved })),
-            ],
-          },
-          { id: 'workshop:' + doc.id, name: doc.name, direct: [receipt.name], shipped: true },
-        )
-        return {
-          info: { ...info, external: true, randomTeams: material.rules.team?.randomPool !== undefined },
-          material,
-        }
+      const combined =
+        Object.keys(doc.packages).length > 1 ? await (shared ??= assembleShippedPacks(base, doc.packages)) : undefined
+      const material = combined?.material ?? {
+        runtime: base.runtime,
+        runtimeIdentity,
+        presentationRevision,
+        content: catalog.content,
+        resources: catalog.resources,
+        effectIds: catalog.effectIds,
+        effectMarkRelations: catalog.effectMarkRelations,
+        assets: new Map(),
       }
-      const { rules } = prepareRulesForContent(doc.rules, base.runtime.data)
-      const revision = await gameplayRevision(runtimeIdentity, base.runtime.revision, rules)
+      const { rules } = prepareRulesForContent(doc.rules, material.runtime.data)
+      const revision = await gameplayRevision(material.runtimeIdentity, material.runtime.revision, rules)
       return {
         info: {
           id: 'workshop:' + doc.id,
           randomTeams: rules.team?.randomPool !== undefined,
           name: doc.name,
-          environmentVersion: environmentVersion(revision, presentationRevision),
+          environmentVersion: environmentVersion(revision, material.presentationRevision),
           gameplayRevision: revision,
           editRevision: nanoid(),
           external: true,
-          packages: [environmentPackage, ...(catalog.packages ?? [])],
+          packages: [environmentPackage, ...(combined?.info.packages ?? catalog.packages ?? [])],
           direct: [environmentPackage],
           environmentPackage,
         },
         material: {
-          runtime: base.runtime,
-          runtimeIdentity,
-          presentationRevision,
-          content: catalog.content,
-          resources: catalog.resources,
+          ...material,
           rules,
           declaration: doc.rules ?? { schemaVersion: 2 },
           recipeDeclaration: doc.rules ?? { schemaVersion: 2 },
-          effectIds: catalog.effectIds,
-          effectMarkRelations: catalog.effectMarkRelations,
-          assets: new Map(),
         },
       }
     }),

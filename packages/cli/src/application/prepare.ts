@@ -197,7 +197,9 @@ export async function prepareContent(
     ) {
       const document = await shippedEnvironment(ref === 'builtin:random-battle' ? 'random-battle' : 'builtin-server')
       assertEnvironmentRequirements(document.requires)
-      const content = await toCliContent(await prepareShippedContent(document.packages))
+      const content = await toCliContent(
+        await prepareShippedContent(ref === 'builtin:base' ? undefined : document.packages),
+      )
       return { ...content, rules: prepareRulesForContent(document.rules, content.data).rules }
     }
     const loader = await createLoader()

@@ -226,7 +226,9 @@ test(
       cp(join(project, 'node_modules', name), bundled, { recursive: true }),
     )
     const manifest = JSON.parse(await readFile(join(bundled, 'package.json')))
-    manifest.version = '6.4.0'
+    const previousVersion = manifest.version
+    const nextVersion = `${previousVersion.split('.')[0]}.9999.0`
+    manifest.version = nextVersion
     manifest.engines = { arcadia: compatibleRange }
     await writeFile(join(bundled, 'package.json'), JSON.stringify(manifest))
     const effectFile = join(bundled, manifest.arcadia.effectArtifact)
@@ -236,14 +238,14 @@ test(
     await writeFile(effectFile, JSON.stringify(effect))
     const bytes = await withShippedCatalogArchive(bundled, undefined, file => readFile(file))
     await writeFile(effectFile, originalEffect)
-    manifest.version = '6.3.0'
+    manifest.version = previousVersion
     manifest.engines = { arcadia: '*' }
     await writeFile(join(bundled, 'package.json'), JSON.stringify(manifest))
     const candidate = {
       name,
-      version: '6.4.0',
+      version: nextVersion,
       range: compatibleRange,
-      url: 'https://registry.npmjs.org/@arcadia-eternity/data-pack-base/-/data-pack-base-6.4.0.tgz',
+      url: `https://registry.npmjs.org/@arcadia-eternity/data-pack-base/-/data-pack-base-${nextVersion}.tgz`,
       integrity: 'sha512-' + createHash('sha512').update(bytes).digest('base64'),
     }
     const fetchFromHost = globalThis.fetch
@@ -260,7 +262,6 @@ test(
           ) {
             recipe.version = candidate.version
             recipe.dependencies = { [name]: candidate.version, ...recipe.arcadiaShippedDependencies }
-            if (suffix !== 'random-battle') recipe.arcadiaEnvironment.name += ' (updated)'
             return Response.json(recipe)
           }
         }
@@ -278,7 +279,10 @@ test(
       for (const suffix of ['default', 'training-120', 'random-battle']) {
         const recipe = JSON.parse(await readFile(resolve('packs/environment-' + suffix, 'package.json'), 'utf8'))
         recipe.version = version
-        if (updated && suffix !== 'random-battle') recipe.arcadiaEnvironment.name += ' (updated)'
+        if (!updated && suffix !== 'random-battle') {
+          delete recipe.arcadiaShippedDependencies
+          recipe.arcadiaEnvironment.name += ' (legacy)'
+        }
         await writeFile(resolveRecipe(recipe.name + '/package.json'), JSON.stringify(recipe))
       }
     }
@@ -435,7 +439,9 @@ test(
         const pinned = await workspace.getInstallation(personal.id)
         assert.equal(pinned.document.packages[name], previous.version)
         const current = await workspace.getInstallation(envId)
-        assert.equal(current.document.name, prior.document.name + ' (updated)')
+        assert.equal(prior.document.name, current.document.name + ' (legacy)')
+        assert.equal(Object.keys(prior.document.packages).length, 1)
+        assert.equal(Object.keys(current.document.packages).length, 4)
         assert.notEqual(current.contentRevision, prior.contentRevision)
         for (const [item, version] of [
           [locked, previous.version],
@@ -458,7 +464,7 @@ test(
         }
         assert.equal((await restart('6.2.0', futureClientVersion, '*')).id, previous.id)
         await activateOfficialEnvironments(library, synchronize)
-        assert.equal((await restart('6.3.0', clientVersion, '*')).id, updatedId)
+        assert.equal((await restart(previousVersion, clientVersion, '*')).id, updatedId)
         await activateOfficialEnvironments(library, synchronize)
         await writeFile(effectFile, JSON.stringify(effect))
         manifest.description = 'packaging metadata only'

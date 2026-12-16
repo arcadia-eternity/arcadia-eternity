@@ -1,6 +1,6 @@
 import { isDeepStrictEqual } from 'node:util'
 import { NativePlayerSchema } from '@arcadia-eternity/battle/engine'
-import { createLoader, type CliPreparedContent } from './prepare'
+import { createLoader, prepareContent, type CliPreparedContent } from './prepare'
 import { runBattle } from './run'
 import { CliError, message } from '../reporting/errors'
 import type { Replay } from './types'
@@ -50,6 +50,16 @@ function firstDifference(actual: unknown, expected: unknown, path = 'result'): s
   return path
 }
 async function prepareRecordedContent({ works, data, packs, revision }: Replay['environment']) {
+  if (!works && packs.length > 1 && revision.startsWith('arcadia.work-environment/')) {
+    const shipped = await prepareContent('builtin:workspace', process.cwd())
+    if (
+      revision !== shipped.revision ||
+      !isDeepStrictEqual(packs, shipped.packs) ||
+      !isDeepStrictEqual(data, JSON.parse(JSON.stringify(shipped.data)))
+    )
+      throw new CliError('REPLAY_ENVIRONMENT', 'Replay does not match the shipped content', 3)
+    return shipped
+  }
   const loader = await createLoader()
   return works
     ? loader.fromWorks(works.base, works.selected, works.installed)

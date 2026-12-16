@@ -17,7 +17,9 @@ node dist/cli.js battle local --player1 testteam.yaml --player2 testteam2.yaml -
 
 `local` and `validate` delegate to the corresponding new commands. Validation checks schemas, static references and effect bundling without starting a VM. Each battle Worker checks the module exports and factories when it initializes. Strict validation is always enabled. The old `--load-scripts` switch is rejected.
 
-`--pack-ref` selects a local manifest, `builtin:base`, `builtin:workspace` (default), `builtin:random-battle`, or an installed `npm:` reference. The bundled random format generates both six-member teams and their leads. Omit `--player1` and `--player2`. A fixed seed reproduces the builds and order. Each run in a batch draws a new pair of teams.
+`--pack-ref` selects a local manifest, `builtin:base`, `builtin:workspace` (default), `builtin:random-battle`, or an installed `npm:` reference. `builtin:base` loads only the base package. The default and random environments also include the same three pinned community packages. Replay verification uses the installed copies and checks their versions, content revision and data against the recording.
+
+The bundled random format generates both six-member teams and their leads. Omit `--player1` and `--player2`. A fixed seed reproduces the builds and order. Each run in a batch draws a new pair of teams.
 
 Relative command paths use the caller's working directory. Relative manifest paths use the manifest directory. Built-in discovery starts at the installed loader/CLI location. `ARCADIA_PACKS_DIR` can select an explicit pack directory. Each workspace entry and dependency retains its original lock validation. Duplicate pack identities or duplicate definitions fail explicitly.
 
