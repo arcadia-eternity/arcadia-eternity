@@ -756,9 +756,14 @@ const formats = [
   { recipe: classic.arcadiaEnvironment, threshold: 589, classicRules: true },
 ]
 
-async function officialFixture(recipe: (typeof formats)[number]['recipe'], skills: string[]) {
+type FixtureRecipe = (typeof formats)[number]['recipe']
+// Only the sealed catalog is shared. Each case still creates and restores its own battle.
+const fixtureCatalogs = new WeakMap<FixtureRecipe, ReturnType<typeof content>>()
+
+async function officialFixture(recipe: FixtureRecipe, skills: string[]) {
   const rules = EnvironmentRulesSchema.parse(recipe.rules)
-  const catalog = await content().withSkillParameters(rules.skillParameters)
+  const catalog = fixtureCatalogs.get(recipe) ?? (await content().withSkillParameters(rules.skillParameters))
+  fixtureCatalogs.set(recipe, catalog)
   const teams = input.teams.map(team => ({
     ...team,
     team: [{ ...team.team[0], ability: 'mark_ability_shasu', skills, maxHp: 700 }],
