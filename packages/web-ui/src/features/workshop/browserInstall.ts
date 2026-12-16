@@ -48,16 +48,19 @@ import type { IndependentEnvironmentRules } from '@arcadia-eternity/const'
 import { libraryDependencySpec, planPackageJoin, type PackageEnvironmentTarget } from '../content/packageTarget'
 import {
   availableVersions,
+  dependencySource,
   matchesWorkshopSource,
   npmVersionLister,
   parseDependencySpec,
-  pinDependencyUpdates,
+  planDependencyUpdates,
   ruleChanges,
   verifyWorkshopDependencies,
   resolveWorkshopTarget,
   roomWorkshopLock,
   satisfiesSpec,
   workshopDependencySpec,
+  type DependencySelection,
+  type WorkshopGraphPackage,
   type WorkshopView,
   type WorkshopInstallTarget,
 } from '@arcadia-eternity/pack-loader/workshop'
@@ -79,6 +82,7 @@ import { validateEnvironmentContent } from '@/services/serverContentValidation'
 import { baseName, readNpmLock, type BrowserInstallation, type BrowserPackageTarget } from './upm-browser/npmLock'
 import { installWorkshopPackages } from './upm-browser/install'
 import { browserWorkshopLockRegistry, readPackageSources } from '@/services/packageSources'
+import { workshopVersionSource } from '@/types/workshop'
 import semver, { validRange } from 'semver'
 
 const newEnvironmentId = customAlphabet('0123456789abcdefghijklmnopqrstuvwxyz', 21)
@@ -102,9 +106,8 @@ export async function applyLocalRules(material: BrowserEnvironmentMaterial, docu
   }
 }
 
-export interface BrowserEditRequest {
+export interface BrowserEditRequest extends Partial<DependencySelection> {
   report?: ReportProgress
-  versions?: Record<string, string>
   document: ManagedEnvironmentDocument
   expectedRevision: string | null
   copyFrom?: { id: string; revision: string }
@@ -144,6 +147,7 @@ async function readInstallInputs(id: string, revision: string) {
     rules: material.rules,
     recipeDeclaration: material.recipeDeclaration,
     lockfile: material.lockfile,
+    transferFiles: material.transferFiles,
     imported: material.imported,
   }
 }
@@ -226,7 +230,15 @@ export async function installBrowserProject(
 
 export async function rebuildBrowserProject(
   view: WorkshopView,
-  { document, expectedRevision, copyFrom, updateDependencies = false, report, versions }: BrowserEditRequest,
+  {
+    document,
+    expectedRevision,
+    copyFrom,
+    updateDependencies = false,
+    report,
+    versions,
+    sourceChanges,
+  }: BrowserEditRequest,
 ) {
   const id = document.id.replace(/^workshop:/, '')
   const prior =
@@ -235,6 +247,7 @@ export async function rebuildBrowserProject(
       : copyFrom && (await readInstallInputs(copyFrom.id, copyFrom.revision))
   if (expectedRevision !== null && prior && isExternalBrowserEnvironment(prior.info))
     throw new Error('环境为只读，请先复制环境')
+  let packages = document.packages
   if (versions) {
     if (
       !prior ||
@@ -242,18 +255,18 @@ export async function rebuildBrowserProject(
       canonical(browserDeclarations(prior.info)) !== canonical(document.packages)
     )
       throw new Error('环境已更改，请重新检查。')
-    pinDependencyUpdates(document.packages, versions)
+    packages = planDependencyUpdates(document.packages, { versions, sourceChanges }).packages
   }
   return prepareBrowserProject(
     view,
-    Object.entries(document.packages).map(([name, spec]) => ({ name, spec })),
+    Object.entries(packages).map(([name, spec]) => ({ name, spec })),
     prior,
     { id: expectedRevision === null ? id : 'workshop:' + id, name: document.name, revision: expectedRevision },
     undefined,
     document.rules,
     false,
     updateDependencies,
-    { report, selected: versions, preview: !!versions },
+    { report, selected: versions, sourceChanges, preview: !!versions },
   )
 }
 
@@ -297,7 +310,17 @@ async function prepareBrowserProject(
   declaration?: IndependentEnvironmentRules,
   updatingRelease = false,
   updateDependencies = false,
-  { report, selected, preview }: { report?: ReportProgress; selected?: Record<string, string>; preview?: boolean } = {},
+  {
+    report,
+    selected,
+    preview,
+    sourceChanges = {},
+  }: {
+    report?: ReportProgress
+    selected?: Record<string, string>
+    preview?: boolean
+    sourceChanges?: Record<string, string>
+  } = {},
 ) {
   report?.({ stage: 'resolving' })
   const base = await readPreparedWebCatalog()
@@ -311,8 +334,18 @@ async function prepareBrowserProject(
       ? await resolveBrowserBase(view, validRange(baseSpec) ?? '*', priorBaseVersion, updateDependencies)
       : (priorBaseVersion ?? webBaseVersion))
   const direct = prior ? browserDirectPackages(prior.info) : []
+  const previous = preview && selected && prior ? browserDeclarations(prior.info) : undefined
+  const previousPins = previous && prior?.lockfile ? readNpmLock(prior.lockfile).packages : undefined
+  const retained = new Map<string, WorkshopGraphPackage>()
+  const isRetained = (row: WorkshopGraphPackage) => {
+    const old = retained.get(row.name)
+    return !!old && old.version === row.version && old.resolved === row.resolved
+  }
   const targets: BrowserPackageTarget[] = requested.map(({ name, spec: dependencySpec }) => {
-    if (name === baseName) return resolveWorkshopTarget(view, name, baseVersion)
+    if (name === baseName) {
+      if (Object.hasOwn(sourceChanges, name)) throw new Error('基础包需要 npm 来源')
+      return resolveWorkshopTarget(view, name, baseVersion)
+    }
     const spec = parseDependencySpec(dependencySpec)
     if (!spec) throw new Error('环境依赖来源无效：' + name)
     const range = spec.type === 'range' || spec.type === 'git' ? spec.range : undefined
@@ -322,9 +355,33 @@ async function prepareBrowserProject(
       selected?.[name] ??
       (current && (!range || semver.satisfies(current, range)) ? current : range && semver.minVersion(range)?.version)
     const target = resolveWorkshopTarget(view, name, version ?? current ?? '0.0.0')
+    const old = direct.find(row => row.name === name)
+    const source = workshopVersionSource(target.project.source)
+    const oldSource = previous && dependencySource(previous[name])
+    if (previous && oldSource && oldSource !== source) {
+      const pin = previousPins?.['node_modules/' + name]
+      if (
+        !old ||
+        !pin ||
+        pin.version !== old.version ||
+        pin.resolved !== old.resolved ||
+        !satisfiesSpec(old.version, previous[name], old.resolved) ||
+        (oldSource === 'npm' &&
+          !matchesWorkshopSource({ name, source: { type: 'npm' } }, old.resolved, {
+            version: old.version,
+            npmRegistry: browserWorkshopLockRegistry(),
+          }))
+      )
+        throw new Error('环境依赖与安装记录不符：' + name)
+      if (selected && Object.hasOwn(selected, name)) {
+        if (sourceChanges[name] !== source || dependencySource(dependencySpec) !== source)
+          throw new Error('工坊来源已更改，请重新检查：' + name)
+      } else retained.set(name, old)
+      return { ...target, dependencySpec }
+    }
+    if (Object.hasOwn(sourceChanges, name)) throw new Error('工坊来源已更改，请重新检查：' + name)
     if (spec.type === 'git' && (target.project.source.type !== 'git' || target.project.source.url !== spec.repository))
       throw new Error('环境依赖的来源已更改：' + name)
-    const old = direct.find(row => row.name === name)
     if (
       old &&
       !matchesWorkshopSource(target.project, old.resolved, {
@@ -359,7 +416,13 @@ async function prepareBrowserProject(
     false,
     new Map(),
     updateDependencies,
-    { report, pins, changeBase: baseVersion !== priorBaseVersion },
+    {
+      report,
+      pins,
+      changeBase: baseVersion !== priorBaseVersion,
+      isRetained,
+      retainedFiles: retained.size ? prior?.transferFiles : undefined,
+    },
   )
   const originalSeed = direct.find(row => row.name === seed.project.name && row.version === seed.version)
   if (
@@ -396,27 +459,42 @@ async function prepareBrowserProject(
   }
   let plan: DependencyPreview | undefined
   if (preview && prior && (selected || updatingRelease)) {
-    const versions = (lock?: string) =>
+    const versions = (packages?: ReturnType<typeof readNpmLock>['packages']) =>
       new Map(
-        Object.entries(lock ? readNpmLock(lock).packages : {})
+        Object.entries(packages ?? {})
           .filter(([location]) => location)
           .map(([location, pkg]) => [location.slice('node_modules/'.length), pkg.version]),
       )
-    const before = versions(prior.lockfile)
-    const after = versions(material.lockfile)
+    const oldPins = previousPins ?? (prior.lockfile ? readNpmLock(prior.lockfile).packages : undefined)
+    const nextPins = material.lockfile ? readNpmLock(material.lockfile).packages : undefined
+    const before = versions(oldPins)
+    const after = versions(nextPins)
     for (const pkg of prior.info.packages) if (!before.has(pkg.name)) before.set(pkg.name, pkg.version)
     for (const pkg of info.packages) if (!after.has(pkg.name)) after.set(pkg.name, pkg.version)
     for (const [name, version] of Object.entries(selected ?? {}))
-      if (after.get(name) !== version || !semver.gt(version, before.get(name)!))
+      if (
+        after.get(name) !== version ||
+        !(semver.gt(version, before.get(name)!) || (Object.hasOwn(sourceChanges, name) && version === before.get(name)))
+      )
         throw new Error('版本已变更，请重新检查。')
     if (selected)
       for (const { name } of requested) {
-        if (!Object.hasOwn(selected, name) && before.get(name) !== after.get(name))
+        if (Object.hasOwn(selected, name)) continue
+        const location = 'node_modules/' + name
+        const old = oldPins?.[location]
+        const next = nextPins?.[location]
+        if (
+          before.get(name) !== after.get(name) ||
+          (name !== baseName && (old?.resolved !== next?.resolved || old?.integrity !== next?.integrity))
+        )
           throw new Error('未选择的依赖发生变化：' + name)
       }
-    const changes = [...new Set([...before.keys(), ...after.keys()])].flatMap(name =>
-      before.get(name) === after.get(name) ? [] : [{ name, before: before.get(name), after: after.get(name) }],
-    )
+    const changes = [...new Set([...before.keys(), ...after.keys()])].flatMap(name => {
+      const source = Object.hasOwn(sourceChanges, name) ? sourceChanges[name] : undefined
+      return before.get(name) === after.get(name) && !source
+        ? []
+        : [{ name, before: before.get(name), after: after.get(name), ...(source && { source }) }]
+    })
     const expires = Date.now() + 10 * 60_000
     plan = {
       changes,
@@ -433,7 +511,7 @@ async function prepareBrowserProject(
             throw new Error('环境依赖的来源已更改：' + item.project.name)
         }
         verifyWorkshopDependencies(fresh, installation.graph, {
-          hostProvided: row => row.name === baseName,
+          hostProvided: row => row.name === baseName || isRetained(row),
           npmRegistry: browserWorkshopLockRegistry(),
         })
         await commit(notify)

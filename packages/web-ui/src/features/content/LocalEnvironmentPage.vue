@@ -481,10 +481,10 @@ async function applyDocument(
     notify,
   )
 }
-const updateDependencies: PreviewDependencies = async (environment, versions, notify) => {
+const updateDependencies: PreviewDependencies = async (environment, selection, notify) => {
   const request = (update: DependencyRequest, callback: ReportProgress) =>
     applyDocument(toRaw(environment.document), environment.revision, undefined, update, callback)
-  const preview = (await request({ versions }, notify))?.result?.updatePreview
+  const preview = (await request(selection, notify))?.result?.updatePreview
   if (!preview) throw new Error('无法预览更新')
   return {
     changes: preview.changes,

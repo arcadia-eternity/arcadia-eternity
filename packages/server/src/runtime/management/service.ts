@@ -1364,6 +1364,11 @@ export class ManagementService {
                   versions: Object.fromEntries(
                     Object.entries(object(input.versions)).map(([name, version]) => [name, text(version, 256)]),
                   ),
+                  ...(input.sourceChanges !== undefined && {
+                    sourceChanges: Object.fromEntries(
+                      Object.entries(object(input.sourceChanges)).map(([name, source]) => [name, text(source, 1024)]),
+                    ),
+                  }),
                 }
           return this.applyEnvironment(actor, request, draft.document, expected, undefined, update)
         }

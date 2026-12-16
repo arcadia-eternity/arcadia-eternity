@@ -274,7 +274,7 @@ it('declares an earlier browser receipt as npm ranges and updates it through the
     const notify = vi.fn()
     const plan = await workspace.props('updateDependencies')!(
       workspace.props('environments')[0]!,
-      { [base.name]: '6.2.1' },
+      { versions: { [base.name]: '6.2.1' } },
       notify,
     )
     expect(applyEdit).toHaveBeenCalledWith(

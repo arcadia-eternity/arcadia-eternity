@@ -325,7 +325,7 @@ export function useManagementController(
       notify,
     )
   }
-  const previewDependencies: PreviewDependencies = async (environment, versions, notify) => {
+  const previewDependencies: PreviewDependencies = async (environment, selection, notify) => {
     const current = client.value
     const path = `${workspacePath.value}/environments/${encode(environment.document.id)}/dependency-update`
     async function request(update: DependencyRequest, callback: ReportProgress) {
@@ -347,7 +347,7 @@ export function useManagementController(
       notice.value = ''
       return result
     }
-    const plan = (await request({ versions }, notify)) as PreparedUpdate
+    const plan = (await request(selection, notify)) as PreparedUpdate
     if (!plan?.token || !Array.isArray(plan.changes)) throw new Error('无法预览更新')
     return {
       changes: plan.changes,

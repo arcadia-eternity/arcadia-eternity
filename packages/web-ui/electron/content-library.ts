@@ -25,7 +25,7 @@ import {
   isDependencySpec,
   parseDependencySpec,
   parseExactPackageSpec,
-  pinDependencyUpdates,
+  planDependencyUpdates,
   satisfiesSpec,
 } from '@arcadia-eternity/pack-loader/workshop'
 import type {
@@ -1739,7 +1739,7 @@ export class ContentLibrary {
             if (offline) {
               const selected =
                 dependencyUpdate && 'versions' in dependencyUpdate
-                  ? pinDependencyUpdates(packages, dependencyUpdate.versions)
+                  ? planDependencyUpdates(packages, dependencyUpdate).pins
                   : packages
               for (const [name, spec] of Object.entries(selected)) {
                 if (parseDependencySpec(spec)?.type !== 'git') continue

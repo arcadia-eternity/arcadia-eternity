@@ -347,6 +347,55 @@ test('a missing bundled base never falls back to the registry', async t => {
   assert.deepEqual(await workspace.listDrafts(), [])
 })
 
+test('a base-only update keeps the installed Git package when its repository is no longer available', async t => {
+  const { fileURLToPath } = await import('node:url')
+  const bundledPackageRoot = fileURLToPath(new URL('../../../packs/base/', import.meta.url))
+  const { name, version } = JSON.parse(await readFile(join(bundledPackageRoot, 'package.json')))
+  const { workspace, projects, root } = await fixture(t, {
+    bundledPackageRoot,
+    offline: false,
+    allowThirdPartyContent: true,
+    registry: 'https://127.0.0.1:1',
+  })
+  const directory = join(root, 'old')
+  const dependencies = { [name]: '*', sample: 'git+https://example.invalid/demo/sample.git#semver:^1' }
+  const resolved = 'git+https://example.invalid/demo/sample.git#' + 'a'.repeat(40)
+  const packages = { '': { name: 'example', dependencies } }
+  for (const member of [name, 'sample']) {
+    const path = 'node_modules/' + member
+    const manifest = { name: member, version: '1.0.0', ...(member === 'sample' && { dependencies: { [name]: '*' } }) }
+    await mkdir(join(directory, path), { recursive: true })
+    await writeFile(join(directory, path, 'package.json'), JSON.stringify(manifest))
+    packages[path] = { ...manifest, ...(member === 'sample' && { resolved }) }
+  }
+  await writeFile(join(directory, 'package.json'), JSON.stringify(packages['']))
+  await writeFile(join(directory, 'package-lock.json'), JSON.stringify({ lockfileVersion: 3, packages }))
+  const validate = async () => ({ contentRevision: 'test', packages: [] })
+  const installed = await workspace.prepareEnvironment(
+    {
+      environmentId: 'main',
+      expectedRevision: null,
+      document: { ...document, packages: dependencies },
+      projectDirectory: directory,
+    },
+    validate,
+  )
+  const input = { environmentId: 'main', expectedRevision: installed.draftRevision }
+  const { updatePreview } = await projects.prepareEnvironment(
+    workspace,
+    {
+      ...input,
+      dependencyUpdate: { versions: { [name]: version } },
+    },
+    validate,
+  )
+  assert.deepEqual(updatePreview.changes, [{ name, before: '1.0.0', after: version }])
+  await projects.prepareEnvironment(workspace, { ...input, dependencyUpdate: { token: updatePreview.token } }, validate)
+  const lock = JSON.parse(await readFile(join(workspace.root, 'environments/main/package-lock.json')))
+  assert.equal(lock.packages['node_modules/sample'].resolved, resolved)
+  assert.deepEqual((await workspace.getDraft('main')).document.packages, dependencies)
+})
+
 test('base updates are explicit, stay within each declaration and keep exact pins', async t => {
   const { cp } = await import('node:fs/promises')
   const { fileURLToPath } = await import('node:url')

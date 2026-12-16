@@ -1,4 +1,5 @@
 import { valid } from 'semver'
+import { packageLocation } from '@arcadia-eternity/content-sdk/environment-transfer'
 import type { ReportProgress } from '../../content/installProgress'
 import { readWebBase, usesWebInstallation } from '@/services/webInstallation'
 import type { RootManifest } from 'upm/resolver'
@@ -51,7 +52,13 @@ export async function installWorkshopPackages(
   roomAcquisition = false,
   roomPins: ReadonlyMap<string, string> = new Map(),
   freshInstall = false,
-  options: { report?: ReportProgress; pins?: Record<string, string>; changeBase?: boolean } = {},
+  options: {
+    report?: ReportProgress
+    pins?: Record<string, string>
+    changeBase?: boolean
+    isRetained?: (row: WorkshopGraphPackage) => boolean
+    retainedFiles?: Map<string, Uint8Array>
+  } = {},
 ): Promise<BrowserInstallation> {
   if (!window.isSecureContext) throw new Error('网页工坊安装需要 HTTPS 或 localhost。')
   const signal = AbortSignal.timeout(180_000)
@@ -149,6 +156,19 @@ export async function installWorkshopPackages(
     }
   }
 
+  const provided = new Map<string, Map<string, Uint8Array>>()
+  if (saved && options.retainedFiles) {
+    for (const [path, bytes] of options.retainedFiles) {
+      const location = packageLocation(path)
+      const pin = saved.packages[location]
+      const name = location.slice('node_modules/'.length)
+      if (!pin?.version || !options.isRetained?.({ name, version: pin.version, resolved: pin.resolved })) continue
+      const key = pin.resolved + '\n' + (pin.integrity ?? '')
+      const group = provided.get(key) ?? new Map<string, Uint8Array>()
+      group.set(path.slice(location.length + 1), bytes)
+      provided.set(key, group)
+    }
+  }
   let installation
   if (!changedNames.size) {
     report?.({ stage: 'verifying' })
@@ -158,13 +178,12 @@ export async function installWorkshopPackages(
       host,
       recipe?.files,
       signal,
-      undefined,
+      provided,
       report,
     )
   } else {
     const archives = new Map<string, Uint8Array<ArrayBuffer>>()
     const provenance = new Map<string, string>()
-    const provided = new Map<string, Map<string, Uint8Array>>()
     const gitFiles = new Map<string, Map<string, Uint8Array<ArrayBuffer>>>()
     for (const field of ['dependencies', 'optionalDependencies'] as const) {
       for (const [name, spec] of Object.entries(changed[field]!)) {
@@ -254,7 +273,7 @@ export async function installWorkshopPackages(
       })),
   ]
   const verification = {
-    hostProvided: (item: WorkshopGraphPackage) => item.name === baseName,
+    hostProvided: (item: WorkshopGraphPackage) => item.name === baseName || !!options.isRetained?.(item),
     npmRegistry: browserWorkshopLockRegistry(),
   }
   for (const item of targets) {

@@ -15,7 +15,7 @@ export {
 import { isDeepStrictEqual, promisify } from 'node:util'
 import { gt, satisfies, valid, validRange } from 'semver'
 import { candidateSpec, isCustomRegistry, isInstallSpec, isPinnedSource, matchesDirectPin } from './dependency-specs.ts'
-import { parseDependencySpec, parseLockedGit, pinDependencyUpdates } from '@arcadia-eternity/pack-loader/workshop'
+import { parseDependencySpec, parseLockedGit, planDependencyUpdates } from '@arcadia-eternity/pack-loader/workshop'
 import {
   inspectNpmProject,
   matchesShippedPacks,
@@ -426,7 +426,7 @@ export class ManagedProjects {
       const dependencies: Record<string, string> = {}
       const requested =
         input.dependencyUpdate && 'versions' in input.dependencyUpdate
-          ? pinDependencyUpdates(document.packages, input.dependencyUpdate.versions)
+          ? planDependencyUpdates(document.packages, input.dependencyUpdate).pins
           : document.packages
       for (const [name, range] of Object.entries(requested)) {
         if (!isInstallSpec(range)) throw contentError('INSTALL_VERSION_INVALID')
@@ -666,7 +666,10 @@ export class ManagedProjects {
           ([name, { spec, optional }]) =>
             parseDependencySpec(spec)?.type === 'git' && (!optional || locked?.packages[`node_modules/${name}`]),
         ) || [...retained.keys()].some(location => parseLockedGit(locked?.packages[location]?.resolved))
-      if (!(this.#options.offline && hasGit)) {
+      const selected = input.dependencyUpdate && 'versions' in input.dependencyUpdate && input.dependencyUpdate.versions
+      const updatingBaseOnly = selected && Object.keys(selected).length === 1 && Object.hasOwn(selected, baseName)
+      const reuseGit = hasGit && (this.#options.offline || (updatingBaseOnly && locked && pinsMatch(locked, true)))
+      if (!reuseGit) {
         for (const location of retained.keys()) {
           const pin = locked.packages[location]?.resolved
           if (typeof pin === 'string' && candidateSpec.test(pin)) localSpecs.add(pin)
@@ -674,8 +677,9 @@ export class ManagedProjects {
         for (const spec of localSpecs) await stageArchive(spec)
       }
 
-      if (this.#options.offline && hasGit) {
+      if (reuseGit) {
         if (!seedDirectory || !locked) throw contentError('INSTALL_SOURCE_OFFLINE')
+        if (updatingBaseOnly) retained.delete(`node_modules/${baseName}`)
         const limits = { signal, maxBytes: this.#options.maxBytes, maxFiles: this.#options.maxFiles }
         const seedMaterials = await materialFiles(seedDirectory, { ...limits, subtree: 'node_modules' })
         const installedFiles = new Map(seedMaterials.map(file => [file.path, file.bytes]))
