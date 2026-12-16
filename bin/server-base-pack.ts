@@ -9,6 +9,7 @@ import {
   selectServerBase,
   selectServerBaseInRange,
 } from '@arcadia-eternity/content-sdk/managed-projects'
+import { canonical } from '@arcadia-eternity/pack-loader/native'
 import { catalogMaterialDigest, withShippedEnvironmentProject } from '@arcadia-eternity/pack-loader/node'
 import {
   readInstalledOfficialEnvironments,
@@ -87,13 +88,18 @@ async function validateDependency(directory: string, signal?: AbortSignal) {
 
 async function validateBase(directory: string, signal?: AbortSignal) {
   const catalog = await serverOfficialEnvironments(directory)
-  for (const draft of catalog.environments)
+  const groups = Map.groupBy(catalog.environments, draft => canonical(draft.packages))
+  for (const [draft, ...additionalRules] of groups.values()) {
     await withShippedEnvironmentProject(
       directory,
       project =>
-        validateWorkspaceProject({ directory: project, draft, signal }, { effectPreparation: 'prebuilt-only' }),
+        validateWorkspaceProject(
+          { directory: project, draft, signal },
+          { effectPreparation: 'prebuilt-only', additionalRules },
+        ),
       draft.packages,
     )
+  }
 }
 
 export async function updateRunningServerBase(
