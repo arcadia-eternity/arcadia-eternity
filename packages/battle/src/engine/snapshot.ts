@@ -5,7 +5,8 @@ import mitt from 'mitt'
 import { z } from 'zod'
 import { BattleStatus, BattlePhase, type EffectTrigger, type Events } from '@arcadia-eternity/const'
 import { Battle } from './battle'
-import { Player } from './player'
+import { Player, sameSelection } from './player'
+import type { RegisteredBattleAction } from './phase/battleActions'
 import type { BattlePolicy } from './controller'
 import { battlePolicies } from './policies'
 import { assertMarkScope, ownsMarkTarget } from './markOwner'
@@ -83,6 +84,35 @@ export class SnapshotCatalog {
   private assertWritable(): void {
     if (this.sealed) throw new Error('Snapshot catalog is sealed')
   }
+  private readonly actions = new Map<string, RegisteredBattleAction>()
+  registerAction(action: RegisteredBattleAction): this {
+    this.assertWritable()
+    const id = action?.id
+    if (
+      typeof id !== 'string' ||
+      !id.trim() ||
+      id.length > 256 ||
+      typeof action?.options !== 'function' ||
+      typeof action.execute !== 'function' ||
+      typeof action.prepare !== 'function'
+    )
+      throw new Error('Invalid turn action')
+    if (this.actions.has(id)) throw new Error(`Duplicate turn action: ${id}`)
+    this.actions.set(id, action)
+    return this
+  }
+
+  resolveActions(ids: readonly string[]): ReadonlyMap<string, RegisteredBattleAction> {
+    if (!Array.isArray(ids)) throw new Error('Invalid turn action list')
+    const result = new Map<string, RegisteredBattleAction>()
+    for (const id of ids) {
+      const action = this.actions.get(id)
+      if (!action || result.has(id)) throw new Error('Unknown or duplicate turn action')
+      result.set(id, action)
+    }
+    return result
+  }
+
   private policies = new Map<string, BattlePolicy>(Object.entries(battlePolicies))
   registerPolicy(id: string, policy: BattlePolicy): this {
     this.assertWritable()
@@ -321,7 +351,8 @@ const ledger = {
   },
   Player: {
     ctor: Player,
-    fields: 'lastStateMessage selection disabledSelections activePet attributeSystem name id team marks controller',
+    fields:
+      'lastStateMessage selection disabledSelections activePet attributeSystem name id team marks controller turnActions',
     runtime: 'emitter battle owner messageCallbacks',
   },
   AIPlayer: {
@@ -559,6 +590,12 @@ export function snapshotBattle(
         }
         const fields = readFields(value, kind)
         if (value instanceof Player) {
+          if (value.turnActions) {
+            const ids = [...value.turnActions.keys()]
+            for (const [id, action] of catalog.resolveActions(ids))
+              if (value.turnActions.get(id) !== action) throw new Error('Foreign turn action')
+            fields.turnActions = ids
+          } else delete fields.turnActions
           if (value.controller === undefined) delete fields.controller
           else fields.controller = catalog.policyKey(value.controller)
         }
@@ -719,6 +756,15 @@ export function restoreBattle(input: unknown, catalog: SnapshotCatalog): Battle 
         fields.controller = battlePolicies.default
       } else if (node.kind === 'Player' && fields.controller !== undefined) {
         fields.controller = catalog.resolvePolicy(fields.controller as string)
+      }
+      if (node.kind === 'Player' && fields.turnActions !== undefined) {
+        const ids = fields.turnActions
+        const player = object as Player
+        delete fields.turnActions
+        deferred.push(() => {
+          if (!Array.isArray(ids)) throw new Error('Invalid turn action list')
+          player.turnActions = catalog.resolveActions(ids)
+        })
       }
       if (node.kind === 'Battle' && fields.individualValueMax === undefined) fields.individualValueMax = 31
       if (node.kind === 'BaseStatLevelMark') {
@@ -1048,6 +1094,13 @@ export function restoreBattle(input: unknown, catalog: SnapshotCatalog): Battle 
     battle.executionBudget.assertActive()
     set(battle, { executionBudget: savedBudget })
     if (data.historyState !== undefined) restoreHistory(battle, data.historyState)
+    for (const player of [battle.playerA, battle.playerB]) {
+      const choice = player.selection
+      if (choice?.type !== 'action') continue
+      const offered = player.getAvailableSelection().find(option => sameSelection(option, choice))
+      if (!offered) throw new Error('Invalid saved turn action')
+      player.selection = offered
+    }
     Reflect.deleteProperty(battle, 'historyState')
     Reflect.deleteProperty(battle, 'executionBudgetState')
     Reflect.deleteProperty(battle, 'rngState')
@@ -1199,6 +1252,7 @@ function validateSnapshot(input: unknown, catalog: SnapshotCatalog): BattleSnaps
       if (node.kind === 'Player' || node.kind === 'AIPlayer') optional.add('marks')
       if (node.kind === 'Player') {
         optional.add('controller')
+        optional.add('turnActions')
         if (node.fields.controller !== undefined && typeof node.fields.controller !== 'string')
           throw new Error('Invalid snapshot controller')
       }

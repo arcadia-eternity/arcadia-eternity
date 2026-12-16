@@ -206,11 +206,13 @@ export class LocalBattleSystem implements IBattleSystem {
   }
   async submitAction(selection: PlayerSelection): Promise<void> {
     this.assertOpen()
-    // Copy the protocol's only collection explicitly; callers may supply reactive array views.
-    selection =
-      selection.type === 'team-selection'
-        ? { ...selection, selectedPets: [...selection.selectedPets] }
-        : { ...selection }
+    // Copy before waiting. Local action listeners and replays only receive the option identity.
+    if (selection.type === 'action') {
+      const { type, player, action, option } = selection
+      selection = { type, player, action, option }
+    } else if (selection.type === 'team-selection')
+      selection = { ...selection, selectedPets: [...selection.selectedPets] }
+    else selection = { ...selection }
     if (this.preparation?.active) {
       const turn = this.battle.currentTurn,
         phase = this.battle.currentPhase

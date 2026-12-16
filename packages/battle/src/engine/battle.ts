@@ -41,6 +41,7 @@ import { PhaseManager, BattleStartPhase, BattleLoopPhase, SelectionPhase, Battle
 import { sampleBattleInteger, sampleBattleRandom } from './phase/damage'
 import { EffectExecutionPhase } from './phase/effectExecution'
 import { SynchronousPhase } from './phase/base'
+import { executeSelection, turnOptions } from './phase/battleActions'
 import { TimerManager } from './timer'
 import { TransformationSystem } from './transformation'
 import { createChildLogger } from './logger'
@@ -669,7 +670,7 @@ export class Battle extends Context {
       if (this.status !== BattleStatus.OnBattle) return false
       if (this.currentPhase !== BattlePhase.SwitchPhase && !player.canSelect(selection)) return false
       this.recordSelection(selection)
-      this.abandonPlayer(player.id)
+      executeSelection(player, selection)
       return true
     }
     if (this.switchSkillOptions && player.selection) return false
@@ -693,8 +694,14 @@ export class Battle extends Context {
         if (!direct || selection.target !== direct.target) return false
       }
       selection = option
+    } else if (selection.type === 'action') {
+      // Commit only the offered identity. Extra properties from a caller never reach the phase or log.
+      const requested = selection
+      const offered = player.getAvailableSelection().find(option => sameSelection(option, requested))
+      if (!offered) return false
+      selection = offered
     } else if (!player.canSelect(selection)) return false
-    player.selection = { ...selection }
+    executeSelection(player, selection)
     this.recordSelection(selection)
     this.checkWaitingResolvers()
 
@@ -715,6 +722,11 @@ export class Battle extends Context {
   /** Inputs accepted through setSelection only; runtime IDs are local to this Battle. */
   public getActionLog(): BattleActionRecord[] {
     return JSON.parse(JSON.stringify(this.actionLog)) as BattleActionRecord[]
+  }
+
+  /** Ordinary turn candidates, before OnDetermineSelections restrictions. */
+  public getTurnOptions(player: Player): PlayerSelection[] {
+    return turnOptions(player)
   }
 
   public getAvailableSelection(playerId: playerId): PlayerSelection[] {

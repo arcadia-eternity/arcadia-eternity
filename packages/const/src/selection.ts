@@ -3,6 +3,7 @@ import { type TeamSelectionAction } from './teamSelection'
 
 export type PlayerSelection =
   | UseSkillSelection
+  | RegisteredActionSelection
   | SwitchSkillSelection
   | SwitchPetSelection
   | DoNothingSelection
@@ -32,3 +33,11 @@ export function staySkillAction(
 export type SwitchPetSelection = { player: playerId; type: 'switch-pet'; pet: petId }
 export type DoNothingSelection = { player: playerId; type: 'do-nothing' }
 export type SurrenderSelection = { player: playerId; type: 'surrender' }
+
+/** Local host action. The option key is stable across replays within the same catalog revision. */
+export type RegisteredActionSelection = {
+  type: 'action'
+  player: playerId
+  action: string
+  option: string
+}

@@ -16,6 +16,7 @@ export type TrainingCommand =
   | { type: 'choose-ai'; key?: string }
 
 function actionKey(action: PlayerSelection) {
+  if (action.type === 'action') return JSON.stringify([action.type, action.action, action.option])
   if (action.type === 'switch-skill') return JSON.stringify([action.pet, action.skill])
   if (action.type === 'use-skill') return action.skill
   if (action.type === 'switch-pet') return action.pet
