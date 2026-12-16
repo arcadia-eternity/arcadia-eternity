@@ -8,51 +8,19 @@ import { ownsMarkTarget } from '../markOwner'
 import { SkillInstance } from '../skill'
 import type { ConfigSystem, ConfigValue } from '../config'
 
-export interface EffectStateValues {
-  number: number
-  boolean: boolean
-  string: string
-}
+import {
+  assertDefinition,
+  validValue,
+  isStateDefinition,
+  type StateDefinition as EffectStateDefinition,
+  type StateValues as EffectStateValues,
+} from '../../systems/state'
+
+export { defineState as defineEffectState } from '../../systems/state'
+export type { EffectStateDefinition, EffectStateValues }
 export type EffectStateEntity = SkillInstance | MarkInstance
-export interface EffectStateDefinition<K extends keyof EffectStateValues = keyof EffectStateValues> {
-  /** Package-qualified identity, normally supplied by the module factory's id(). */
-  readonly id: string
-  readonly type: K
-  readonly default: EffectStateValues[K]
-}
-const definitions = new WeakSet<object>()
 const valuePrefix = 'ae:state:'
 const definitionPrefix = 'ae:state-definition:'
-const validId = (id: unknown): id is string =>
-  typeof id === 'string' && id.length <= 200 && /^[A-Za-z0-9@_./-]+:[A-Za-z0-9_./-]+$/.test(id)
-function validValue(
-  type: keyof EffectStateValues,
-  value: unknown,
-): value is EffectStateValues[keyof EffectStateValues] {
-  return (
-    typeof value === type &&
-    (type !== 'number' || Number.isFinite(value)) &&
-    (type !== 'string' || (value as string).length <= 16_384)
-  )
-}
-function assertDefinition(value: EffectStateDefinition): void {
-  if (
-    !value ||
-    !validId(value.id) ||
-    !['number', 'boolean', 'string'].includes(value.type) ||
-    !validValue(value.type, value.default)
-  )
-    throw new Error('Invalid effect state definition or ID')
-}
-/** Immutable field metadata; its values belong to an entity in a particular battle. */
-export function defineEffectState<K extends keyof EffectStateValues>(
-  input: EffectStateDefinition<K>,
-): EffectStateDefinition<K> {
-  assertDefinition(input)
-  const definition = Object.freeze({ id: input.id, type: input.type, default: input.default })
-  definitions.add(definition)
-  return definition
-}
 function belongs(battle: Battle, entity: unknown, creating?: MarkInstanceImpl): entity is EffectStateEntity {
   if (!(entity instanceof SkillInstance || entity instanceof MarkInstanceImpl)) return false
   const owner = entity.owner
@@ -66,7 +34,7 @@ function belongs(battle: Battle, entity: unknown, creating?: MarkInstanceImpl): 
   return entity === creating || owner.marks.includes(entity)
 }
 function stateConfig(context: EffectContext<EffectTrigger>, definition: EffectStateDefinition) {
-  if (!(context instanceof EffectContext) || !definitions.has(definition))
+  if (!(context instanceof EffectContext) || !isStateDefinition(definition))
     throw new Error('Expected effect context and SDK state definition')
   const battle = context.battle
   const entity = context.source
@@ -99,7 +67,7 @@ export function getBoundMarkEffectState<K extends keyof EffectStateValues>(
   mark: MarkInstance,
   definition: EffectStateDefinition<K>,
 ): EffectStateValues[K] {
-  if (!definitions.has(definition)) throw new Error('Expected SDK state definition')
+  if (!isStateDefinition(definition)) throw new Error('Expected SDK state definition')
   if (battle.configSystem.isDisposed || !belongs(battle, mark)) return definition.default
   const config = battle.configSystem
   const key = valuePrefix + definition.id

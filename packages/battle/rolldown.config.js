@@ -10,6 +10,7 @@ export default defineConfig({
   input: {
     index: 'index.ts',
     pack: 'pack.ts',
+    systems: 'systems.ts',
     engine: 'engine.ts',
     authoring: 'authoring.ts',
     'effect-loading': 'effect-loading.ts',

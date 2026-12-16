@@ -79,6 +79,31 @@ it('activates an attribute phase modifier synchronously and isolates two simulta
   })
   expect(first.a.activePet.stat.atk).toBe(55)
 })
+it('only invalidates phase watchers in the owning battle', () => {
+  const first = fixture()
+  const second = fixture()
+  const attributes = first.a.activePet.attributeSystem
+  attributes.addPhaseTypeModifier('atk', new Modifier(DurationType.phaseType, 'local', 10, 'delta', 0), {
+    phaseType: PhaseType.Turn,
+    scope: PhaseScope.Current,
+  })
+  const values: unknown[] = []
+  const attack = attributes.getAttribute$('atk')
+  const stop = attack.watch(() => values.push(attack.value))
+  try {
+    run(second.battle, () => {})
+    expect(values).toEqual([])
+    run(first.battle, () => {
+      expect(values).toEqual([65])
+      run(second.battle, () => {})
+      expect(values).toEqual([65])
+    })
+    expect(values).toEqual([65, 55])
+  } finally {
+    stop()
+  }
+})
+
 it('binds Next to the next turn, excluding the turn active at registration, and cleans scoped storage', () => {
   const { battle, a } = fixture()
   battle.configSystem.registerConfig('next-value', 10)
