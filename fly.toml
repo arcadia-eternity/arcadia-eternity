@@ -30,6 +30,11 @@ grace_period = '30s'
 method = 'GET'
 path = '/health'
 
+# Publish the Flash HTTP policy only in the Fly deployment's paired website.
+[[files]]
+local_path = "crossdomain.xml"
+guest_path = "/app/dist/web/crossdomain.xml"
+
 [mounts]
 source = 'arcadia_state'
 destination = '/app/state'
