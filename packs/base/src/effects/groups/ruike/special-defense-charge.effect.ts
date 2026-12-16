@@ -4,6 +4,7 @@ import {
   conditions,
   contexts,
   defineEffects,
+  numberParam,
   EffectTrigger,
   ops,
   selectFrom,
@@ -15,8 +16,11 @@ import { changeDamageAmount, changeDamagePercent } from '../../shared/damage/dam
 import { nonEffectStrikeDamage, specialDamage } from '../../shared/damage/damage-conditions'
 import { markOnHit } from '../../shared/marks/apply-mark'
 import { activeOpponentMarks, activeOwnerMarks, requireMark } from '../../shared/marks/mark-queries'
+import { stackCost } from '../../shared/marks/spend-stacks'
 import { onSkillHit } from '../../shared/skills/skill-events'
 import { afterOpponentSkill } from '../../shared/skills/skill-queries'
+
+const defenseDropChance = numberParam({ default: 35, tags: ['skill_effect_probability'] })
 
 const DEFENSE_CHARGE = 'mark_shuimang'
 const SPEED_CHARGE = 'mark_shuiwen'
@@ -44,11 +48,12 @@ export class SpecialDefenseChargeEffects {
     const vulnerability = requireMark(marks, SPECIAL_VULNERABILITY)
     const accuracyPenalty = requireMark(marks, ACCURACY_PENALTY)
     const confusion = requireMark(marks, 'mark_mihuo')
+    const confusionChance = numberParam({ default: 70, markId: confusion.id, tags: ['skill_effect_probability'] })
     const drowning = requireMark(marks, 'mark_nishui')
     const freeze = requireMark(marks, 'mark_bingdong')
     const opponentDrowning = activeOpponentMarks(drowning.id)
     const opponentFrozen = activeOpponentMarks(freeze.id)
-    const spendCharges = charge.apply(ops.consumeStacks(2))
+    const cost = stackCost(2, DEFENSE_CHARGE)
 
     return defineEffects({
       effect_mark_raise_spd_by_25_per_stack: {
@@ -92,33 +97,44 @@ export class SpecialDefenseChargeEffects {
         apply: targets.ownerPet.apply(ops.heal(30)),
       },
       effect_skill_confuse_opponent_70_percent_if_first: {
+        parameters: { chance: confusionChance },
         triggers: [EffectTrigger.OnHit],
-        when: conditions.all(first, conditions.chance(70)),
+        when: conditions.all(first, conditions.chance(confusionChance)),
         apply: targets.skillTarget.apply(ops.addMark(confusion)),
       },
       effect_skill_replace_drowning_with_freeze_spending_defense_charges: onSkillHit(
-        ctx => {
-          targets.skillTarget.apply(ops.addMark(freeze))(ctx)
-          if (!ctx.read(opponentFrozen.first())) return
-          opponentDrowning.apply(ops.removeMark())(ctx)
-          charge.apply(ops.removeMark())(ctx)
-        },
+        actions.sequence(
+          targets.skillTarget.apply(ops.addMark(freeze)),
+          actions.choose(
+            opponentFrozen.condition((_, marks) => marks.length > 0),
+            actions.sequence(opponentDrowning.apply(ops.removeMark()), charge.apply(ops.removeMark())),
+          ),
+        ),
         opponentDrowning.condition((_, found) => found.length > 0),
       ),
       effect_skill_reduce_opponent_def_1_stage_35_percent_if_first: {
+        parameters: { chance: defenseDropChance },
         triggers: [EffectTrigger.BeforeHit],
-        when: conditions.all(first, conditions.chance(35)),
+        when: conditions.all(first, conditions.chance(defenseDropChance)),
         apply: targets.skillTarget.apply(ops.changeStatStage('def', -1)),
       },
-      effect_skill_spend_2_defense_charges_to_inflict_drowning: onSkillHit(ctx => {
-        spendCharges(ctx)
-        if (!ctx.read(stacks)) targets.skillTarget.apply(ops.addMark(drowning))(ctx)
-      }, isCharged),
+      effect_skill_spend_2_defense_charges_to_inflict_drowning: {
+        parameters: { cost },
+        ...onSkillHit(charge.apply(ops.consumeStacks(cost, targets.skillTarget.apply(ops.addMark(drowning))))),
+      },
       effect_skill_inflict_special_vulnerability_with_2_defense_charges: onSkillHit(
         targets.skillTarget.apply(ops.addMark(vulnerability)),
         isCharged,
       ),
       effect_skill_transfer_negative_stages_and_copy_status_if_first: {
+        operations: [
+          { operation: 'transferStatStages', target: 'opponent' },
+          { operation: 'addMark', target: 'opponent' },
+        ],
+        markRelations: [
+          { operation: 'check', target: 'self', mark: { tag: ['status', 'exceptional'] } },
+          { operation: 'add', target: 'opponent', mark: { tag: ['status', 'exceptional'] } },
+        ],
         triggers: [EffectTrigger.BeforeHit],
         when: first,
         apply: ctx => {
@@ -147,7 +163,7 @@ export class SpecialDefenseChargeEffects {
       effect_skill_heal_self_17_percent_max_hp_if_first: {
         triggers: [EffectTrigger.OnHit],
         when: first,
-        apply: targets.ownerPet.apply(ops.heal(maxHp.map(hp => Math.floor((hp * 17) / 100)))),
+        apply: targets.ownerPet.apply(ops.healByMaxHp(17)),
       },
       effect_skill_heal_self_5_percent_max_hp_per_defense_charge_if_first: {
         triggers: [EffectTrigger.OnHit],

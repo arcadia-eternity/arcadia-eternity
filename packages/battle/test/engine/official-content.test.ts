@@ -1,11 +1,14 @@
 import {
-  AIPlayer,
+  defaultPolicy,
   AddMarkContext,
   EffectContext,
   addMark,
   DamageContext,
   DamageType,
   dealDamage,
+  collectEffectMarkRelations,
+  effectAuthoring,
+  resolveExperienceGain,
   AttackTargetOpinion,
   SkillPhase,
   TurnContext,
@@ -33,6 +36,7 @@ import standard from '../../../../packs/environment-default/package.json'
 import input from '../fixtures/official-switch.input.json'
 import { loadBasePrototypeData } from './base-metadata'
 import { addStatStage } from '../../src/engine/phase/AddMarkPhase'
+import { MarkUpdatePhase } from '../../src/engine/phase/MarkUpdatePhase'
 
 const data: OfficialPrototypeData = loadBasePrototypeData()
 const revision = 'official-native/test-build-1'
@@ -68,6 +72,237 @@ it('loads every native definition and wires canonical metadata without mutating 
   expect(JSON.stringify(data)).toBe(raw)
 })
 
+it('links all declared skill stack gains and costs to known base marks', () => {
+  const directory = content()
+  const ids = new Set<string>(directory.marks.map(mark => mark.id))
+  for (const skill of directory.skills) {
+    for (const parameter of effectAuthoring.skillParameters(skill)) {
+      if (parameter.tags.some(tag => tag === 'skill_effect_stack' || tag === 'skill_effect_consume_stack'))
+        expect(parameter.markId, parameter.address).toBeDefined()
+      if (parameter.markId !== undefined) expect(ids.has(parameter.markId), parameter.address).toBe(true)
+    }
+  }
+})
+
+it('keeps direct operations discoverable across the entire base pack', () => {
+  const directory = content()
+  const { operationsOf, skillMarkRelations } = effectAuthoring
+  const effects = new Set([...directory.skills, ...directory.marks].flatMap(source => source.effects))
+  const stages = [...effects].flatMap(effect => operationsOf(effect, 'changeStatStage'))
+  expect(stages.filter(row => !row.stat || !row.direction)).toEqual([])
+  const withoutActions = [...effects].filter(effect => !operationsOf(effect).length)
+  expect(
+    withoutActions
+      .filter(effect => !effect.consumesStacks)
+      .map(effect => effect.id)
+      .sort(),
+  ).toEqual([
+    'effect_ability_count_own_accuracy_misses_up_to_three',
+    'effect_ability_gain_5_damage_per_active_turn_up_to_25',
+    'effect_ability_record_owner_damage_last_turn',
+    'effect_ability_request_three_state_cycle_reset_on_climax_hit',
+    'effect_ability_reset_first_skill_sure_hit_on_switch_in',
+    'effect_emblem_count_first_4_attack_damage_hits_dealt',
+    'effect_emblem_evaluate_speed_bonus_35_when_slower_before_sort',
+    'effect_mark_capture_repeat_enabler',
+    'effect_mark_reset_round_damage_cap_100',
+    'effect_mark_track_incoming_attack_damage_for_round_cap',
+    'effect_skill_record_consecutive_attempts',
+    'effect_skill_record_first_use_until_preparation',
+    'effect_skill_record_previous_missed_skill',
+  ])
+  expect(
+    withoutActions
+      .filter(effect => effect.consumesStacks)
+      .map(effect => effect.id)
+      .sort(),
+  ).toEqual(['effect_mark_anyingzhiguang_consume_stack_on_skill_use', 'effect_mark_consume_stack_on_skill_use'])
+  const direct = {
+    add: ['addMark'],
+    remove: ['removeMark'],
+    consume: ['consumeStacks', 'payDamageStacks'],
+    transfer: ['transferMarks'],
+  } as const
+  const missing = []
+  for (const skill of directory.skills) {
+    const operations = operationsOf(skill)
+    for (const relation of skillMarkRelations(skill)) {
+      if (relation.operation === 'check' || relation.operation === 'modify') continue
+      const names: readonly string[] = direct[relation.operation]
+      if (
+        !operations.some(
+          row =>
+            row.effectId === relation.effectId &&
+            names.includes(row.operation) &&
+            (!relation.target || row.target === relation.target),
+        )
+      )
+        missing.push({ skill: skill.id, relation })
+    }
+  }
+  expect(missing).toEqual([])
+})
+
+it('binds each official stage delta to one stat and tracks parameters inside formulas', () => {
+  const directory = content()
+  const { parametersOf, operationsOf } = effectAuthoring
+  for (const source of [...directory.skills, ...directory.marks]) {
+    const changes = parametersOf(source, { role: 'stageDelta' })
+    if (!changes.length) continue
+    const stats = new Set(operationsOf(source, 'changeStatStage').map(row => row.stat))
+    const bound = [...stats].flatMap(stat =>
+      parametersOf(source, { role: 'stageDelta', ofOperation: { operation: 'changeStatStage', stat } }),
+    )
+    expect(bound.map(entry => entry.address).sort(), source.id).toEqual(changes.map(entry => entry.address).sort())
+  }
+  const straw = directory.getSkill('skill_jiumingdaocao' as baseSkillId)
+  expect(parametersOf(straw, { ofOperation: 'lifesteal', role: 'lifestealPercent' })).toMatchObject([
+    { name: 'drainPerStraw', defaultValue: 10 },
+  ])
+  const sound = directory.getSkill('skill_tongganyindiao' as baseSkillId)
+  expect(parametersOf(sound, { ofOperation: 'addRage', role: 'rageGain' })).toMatchObject([
+    { name: 'rageBonus', defaultValue: 0 },
+  ])
+})
+
+it('indexes custom branches alongside sibling operations and retains their targets', () => {
+  const directory = content()
+  const { operationsOf, hasOperation } = effectAuthoring
+  const skill = (id: string) => directory.getSkill(id as baseSkillId)
+  expect(operationsOf(skill('skill_shibajitaifeng')).map(row => row.operation)).toEqual(
+    expect.arrayContaining(['dealDamage', 'removeMark', 'addMark']),
+  )
+  expect(hasOperation({ operation: 'changeStatStage', target: 'self' })(skill('skill_wanshengjinghunye'))).toBe(true)
+  expect(hasOperation({ operation: 'addMark', target: 'field' })(skill('skill_wanshengjinghunye'))).toBe(true)
+  expect(
+    hasOperation({ operation: 'disableSelections', target: 'selfPlayer' })(
+      directory.getMark('mark_chenmo' as baseMarkId),
+    ),
+  ).toBe(true)
+})
+
+it('applies the experience bonus only to its owner and restores it with the battle', async () => {
+  const directory = content()
+  const teams = structuredClone(input.teams)
+  Object.assign(teams[0].team[1], { species: 'pet_yite', ability: 'mark_ability_sucheng' })
+  const [first, second] = directory.parsePlayers(teams)
+  const battle = directory.createBattle(first, second, { timerConfig: { enabled: false } })
+  battles.push(battle)
+  const system = new LocalBattleSystem(battle, directory)
+  systems.push(system)
+  await system.ready()
+  expect(resolveExperienceGain(battle, first.team[1], 101)).toBe(151)
+  expect(resolveExperienceGain(battle, first.activePet, 101)).toBe(101)
+  expect(resolveExperienceGain(battle, second.activePet, 101)).toBe(101)
+  expect(() => resolveExperienceGain(battle, first.team[1], -1)).toThrow()
+  const saved = directory.snapshot(battle)
+  await system.cleanup()
+  const restored = directory.restore(saved)
+  battles.push(restored)
+  const pet = restored.playerA.team[1]
+  expect(resolveExperienceGain(restored, pet, 100)).toBe(150)
+  expect(() => resolveExperienceGain(restored, first.team[1], 100)).toThrow()
+  pet.marks.find(mark => mark.baseId === 'mark_ability_sucheng')!.isSuppressed = true
+  expect(resolveExperienceGain(restored, pet, 100)).toBe(100)
+})
+
+it('discovers healing from damage, periodic actions and custom calculations', () => {
+  const directory = content()
+  const skill = directory.getSkill('skill_leilongzhixi' as baseSkillId)
+  const { operationsOf, hasOperation, parametersOf } = effectAuthoring
+  expect(parametersOf(skill, { role: 'heal' })).toEqual([])
+  expect(parametersOf(skill, { role: 'lifestealPercent' })).toMatchObject([{ defaultValue: 25 }])
+  expect(hasOperation({ operation: 'lifesteal', target: 'self' })(skill)).toBe(true)
+  expect(operationsOf(skill, 'heal')).toEqual([
+    { effectId: 'effect_skill_heal_25_percent_damage_dealt', operation: 'heal', target: 'self' },
+  ])
+  expect(hasOperation({ operation: 'heal', target: 'opponent' })(skill)).toBe(false)
+  const healsSelf = hasOperation({ operation: 'heal', target: 'self' })
+  for (const id of ['skill_duyanlianxi', 'skill_fengwenfushi', 'skill_guiyinanguadeng', 'skill_senzhiyuan'])
+    expect(healsSelf(directory.getSkill(id as baseSkillId)), id).toBe(true)
+  const mark = directory.getMark('mark_mohuaxingtai' as baseMarkId)
+  expect(operationsOf(mark, 'heal').map(row => row.target)).toEqual(['self', 'opponent'])
+})
+
+it('infers mark relations once per effect, mark and operation across repeated skills', () => {
+  const directory = content()
+  const exchange = directory.getSkill('skill_zhengqihuishou' as baseSkillId)
+  const effectId = exchange.effects[0].id
+  expect(collectEffectMarkRelations([exchange, exchange])[effectId]).toEqual([
+    { markId: 'mark_shuizhengqi', relationType: 'consumes', target: 'hitTarget' },
+    { markId: 'mark_zhengliushui', relationType: 'adds', target: 'self' },
+  ])
+})
+
+it('keeps payments, projected values, random branches and field operations tied to their direct targets', () => {
+  const directory = content()
+  const skill = (id: string) => directory.getSkill(id as baseSkillId)
+  const { skillMarkRelations, hasMarkRelation, skillParameters } = effectAuthoring
+  const burn = { operation: 'consume', target: 'opponent', markId: 'mark_shaoshang' } as const
+  expect(hasMarkRelation(burn)(skill('skill_huohuayinbao'))).toBe(true)
+  expect(hasMarkRelation(burn)(skill('skill_xuanmuhuoguang'))).toBe(false)
+  expect(skillParameters(skill('skill_huohuayinbao'), { ...burn, role: 'cost' })).toEqual([])
+  expect(skillParameters(skill('skill_judafengci'), { ...burn, markId: 'mark_fengwen', role: 'cost' })).toHaveLength(1)
+  expect(skillMarkRelations(skill('skill_kongqipao'), { operation: 'consume' })).toMatchObject([
+    { target: 'self', markId: 'mark_kongqichuliang' },
+  ])
+  expect(skillMarkRelations(skill('skill_feiliuzhixia'), { operation: 'check' })).toMatchObject([
+    { target: 'self', markId: 'mark_shunliu' },
+  ])
+  expect(skillMarkRelations(skill('skill_qimiaotouzi'), { operation: 'add' }).map(row => row.markId)).toEqual([
+    'mark_yidui',
+    'mark_shunzi',
+  ])
+  expect(skillMarkRelations(skill('skill_taifengyubao'), { operation: 'add', target: 'self' })).toHaveLength(7)
+  expect(skillMarkRelations(skill('skill_bingci'), { operation: 'check' }).map(row => row.markId)).toEqual([
+    'mark_erjibingyao',
+    'mark_sanjibingyao',
+  ])
+  expect(skillMarkRelations(skill('skill_yinjiu'), { operation: 'remove' }).map(row => row.markId)).toEqual([
+    'mark_weizui',
+  ])
+  expect(
+    skillMarkRelations(skill('skill_quezhiaige'), { operation: 'remove', markId: 'mark_kaiping' }).map(
+      row => row.target,
+    ),
+  ).toEqual(['self', 'opponent'])
+  const clear = skill('skill_kongbaishijie')
+  expect(hasMarkRelation({ operation: 'remove', target: 'skillTarget', markId: 'mark_ranliao' })(clear)).toBe(true)
+  expect(hasMarkRelation({ operation: 'remove', target: 'field', markId: 'mark_global_qingtian' })(clear)).toBe(true)
+  expect(hasMarkRelation({ operation: 'remove', target: 'field', markId: 'mark_ranliao' })(clear)).toBe(false)
+  expect(hasMarkRelation({ markId: 'mark_nuoji_dongfeng' })(skill('skill_wanshijubei'))).toBe(false)
+})
+
+it('expands inferred and declared categories against only the skill’s own catalog', () => {
+  const original = content()
+  const extra = [
+    { id: 'community:shield', config: { isShield: true } },
+    { id: 'community:poison', tags: ['exceptional'] },
+    { id: 'community:field', scope: 'battle', tags: ['exceptional'] },
+  ]
+  const extended = createOfficialContent({ ...data, marks: [...data.marks, ...extra] }, 'extended')
+  const { skillMarkRelations } = effectAuthoring
+  for (const id of ['skill_qusedanji', 'skill_qipiankongjian']) {
+    const filter = {
+      operation: 'remove',
+      target: 'skillTarget',
+      mark: { isShield: true, idPrefix: 'community:' },
+    } as const
+    const skill = extended.getSkill(id as baseSkillId)
+    expect(skillMarkRelations(skill, filter).map(row => row.markId)).toEqual(['community:shield'])
+    expect(skillMarkRelations(original.getSkill(id as baseSkillId), filter)).toEqual([])
+    expect(collectEffectMarkRelations([skill])[skill.effects[0].id]).toContainEqual({
+      markId: 'community:shield',
+      relationType: 'removes',
+      target: 'skillTarget',
+      isShield: true,
+    })
+  }
+  const cleanse = extended.getSkill('skill_xiangjiaohuti' as baseSkillId)
+  const rows = skillMarkRelations(cleanse, { operation: 'remove', target: 'self', mark: { idPrefix: 'community:' } })
+  expect(rows.map(row => row.markId)).toEqual(['community:poison'])
+})
+
 it('validates a whole player creation batch before allocating instances', () => {
   const directory = content()
   for (const invalid of ['schema', 'reference'] as const) {
@@ -82,7 +317,7 @@ it('validates a whole player creation batch before allocating instances', () => 
   battles.push(directory.createBattle(a, b, { timerConfig: { enabled: false } }))
 })
 
-it('creates the existing AI class through the native content entry and accounts for its actual decisions', async () => {
+it('assigns a controller to an ordinary player and accounts for its actual decisions', async () => {
   vi.useFakeTimers()
   const directory = content(),
     teams = input.teams.map((team, index) => ({
@@ -98,8 +333,9 @@ it('creates the existing AI class through the native content entry and accounts 
     system = new LocalBattleSystem(battle, directory)
   battles.push(battle)
   systems.push(system)
-  expect(a).not.toBeInstanceOf(AIPlayer)
-  expect(b).toBeInstanceOf(AIPlayer)
+  expect(a.controller).toBeUndefined()
+  expect(b.constructor).toBe(a.constructor)
+  expect(b.controller).toBe(defaultPolicy)
   await system.ready()
   expect(b.selection?.type).toBe('use-skill')
   expect(battle.getActionLog()).toMatchObject([{ turn: 0, selection: b.selection }])
@@ -138,7 +374,7 @@ it('creates the existing AI class through the native content entry and accounts 
   })
   systems.push(target)
   await target.restoreRuntimeSnapshot(saved)
-  expect(restored!.playerB).toBeInstanceOf(AIPlayer)
+  expect(restored!.playerB.controller).toBe(defaultPolicy)
   await target.ready()
   expect(await target.getState(undefined, true)).toEqual(savedState)
   expect(restored!.getActionLog()).toHaveLength(3)
@@ -520,9 +756,14 @@ const formats = [
   { recipe: classic.arcadiaEnvironment, threshold: 589, classicRules: true },
 ]
 
-async function officialFixture(recipe: (typeof formats)[number]['recipe'], skills: string[]) {
+type FixtureRecipe = (typeof formats)[number]['recipe']
+// Only the sealed catalog is shared. Each case still creates and restores its own battle.
+const fixtureCatalogs = new WeakMap<FixtureRecipe, ReturnType<typeof content>>()
+
+async function officialFixture(recipe: FixtureRecipe, skills: string[]) {
   const rules = EnvironmentRulesSchema.parse(recipe.rules)
-  const catalog = await content().withSkillParameters(rules.skillParameters)
+  const catalog = fixtureCatalogs.get(recipe) ?? (await content().withSkillParameters(rules.skillParameters))
+  fixtureCatalogs.set(recipe, catalog)
   const teams = input.teams.map(team => ({
     ...team,
     team: [{ ...team.team[0], ability: 'mark_ability_shasu', skills, maxHp: 700 }],
@@ -554,6 +795,77 @@ async function officialFixture(recipe: (typeof formats)[number]['recipe'], skill
   }
   return { battle, actor, target, cast, giveMark, catalog }
 }
+
+it('引爆种子直接引爆寄生炸弹，不需要也不消耗种子能量', async () => {
+  const { battle, actor, target, cast, giveMark } = await officialFixture(standard.arcadiaEnvironment, [
+    'skill_yinbaozhongzi',
+  ])
+  for (const stack of [0, 4]) {
+    if (stack) giveMark(actor, 'mark_zhongzinengliang', stack)
+    giveMark(target, 'mark_jishengzhadan')
+    actor.currentRage = 100
+    target.currentHp = target.stat.maxHp
+    const use = cast(0)
+    use.setSureHit()
+    expect(battle.phaseManager.run(new SkillPhase(use)).success).toBe(true)
+    expect(target.marks.some(mark => mark.baseId === 'mark_jishengzhadan')).toBe(false)
+    expect(target.currentHp).toBe(target.stat.maxHp - 300)
+    expect(actor.marks.find(mark => mark.baseId === 'mark_zhongzinengliang')?.stack ?? 0).toBe(stack)
+  }
+})
+
+it.each([
+  { marks: ['mark_zhongdu', 'mark_shihua'], bonus: 85 },
+  { marks: ['mark_zhongdu', 'mark_haipa'], bonus: 0 },
+  { marks: ['mark_zhongdu'], bonus: 0 },
+  { marks: ['mark_shihua'], bonus: 0 },
+])('致命之钳对手具有 $marks 时暴击率增加 $bonus 个百分点', async ({ marks, bonus }) => {
+  const { battle, target, cast, giveMark } = await officialFixture(standard.arcadiaEnvironment, [
+    'skill_zhimingzhiqian',
+  ])
+  for (const mark of marks) giveMark(target, mark)
+  const use = cast(0)
+  const initial = use.critRate
+  battle.applyEffects(use, EffectTrigger.AfterUseSkillCheck)
+  expect(use.critRate).toBe(initial + bonus)
+})
+
+it.each([
+  { hypnotized: false, accuracy: 40 },
+  { hypnotized: true, accuracy: 60 },
+])('睡眠光线命中率为 $accuracy% 时只判定一次，命中即睡眠', async ({ hypnotized, accuracy }) => {
+  const { battle, actor, target, cast, giveMark } = await officialFixture(standard.arcadiaEnvironment, [
+    'skill_shuimianguangxian',
+  ])
+  if (hypnotized) giveMark(target, 'mark_cuimian')
+  const random = vi.spyOn(battle, 'random').mockReturnValue(0.99)
+  for (const hits of [false, true]) {
+    actor.currentRage = 100
+    const use = cast(0)
+    use.setSureNoCrit()
+    random.mockClear().mockReturnValueOnce(accuracy / 100 + (hits ? 0 : 0.001))
+    expect(battle.phaseManager.run(new SkillPhase(use)).success).toBe(true)
+    expect(use.accuracy).toBe(accuracy)
+    expect(use.hitResult).toBe(hits)
+    expect(target.marks.some(mark => mark.baseId === 'mark_shuimian')).toBe(hits)
+    expect(random).toHaveBeenCalledTimes(1)
+  }
+})
+
+it('credits 定时炸弹 to its caster without triggering the skill again on expiry', async () => {
+  const { battle, actor, target, cast } = await officialFixture(standard.arcadiaEnvironment, ['skill_dingshizhadan'])
+  const use = cast(0)
+  const hits: BattleMessage[] = []
+  battle.on(BattleMessageType.Damage, event => hits.push(event))
+  dealDamage(new DamageContext(use, use.skill, target, 1, DamageType.Physical))
+  const bomb = target.marks.find(mark => mark.baseId === 'mark_dingshizhadan')!
+  expect(bomb.appliedBy?.petId).toBe(actor.id)
+  bomb.duration = 1
+  battle.phaseManager.run(new MarkUpdatePhase(battle, new TurnContext(battle), bomb))
+  expect(hits).toHaveLength(2)
+  expect(hits[1].data).toMatchObject({ actorId: actor.id, source: bomb.id, hpLoss: 50 })
+  expect(target.marks.some(mark => mark.baseId === bomb.baseId)).toBe(false)
+})
 
 it.each(formats)(
   'uses one attack threshold for priority, sure hit and excess damage without 强攻 at $threshold',
@@ -967,6 +1279,32 @@ it('replays mixed strikes from the same snapshot with identical damage and remai
   const restored = catalog.restore(saved)
   battles.push(restored)
   expect(play(restored)).toEqual(original)
+})
+
+it('tracks speed as 弱点记号 stacks are added, consumed and reapplied', async () => {
+  const { actor, target, battle, cast } = await officialFixture(base, [
+    'skill_ruodiangongji',
+    'skill_haixiaolianji',
+    'skill_ruodianbiaoji',
+  ])
+  const speed = target.actualStat.spe
+  function hit(index: number) {
+    actor.currentRage = 100
+    const use = cast(index)
+    use.setSureHit()
+    use.setSureNoCrit()
+    expect(battle.phaseManager.run(new SkillPhase(use)).success).toBe(true)
+  }
+  for (const stacks of [1, 2, 2]) {
+    hit(0)
+    expect(target.marks.find(mark => mark.baseId === 'mark_ruodianjihao')?.stack).toBe(stacks)
+    expect(target.actualStat.spe).toBe(speed - 25 * stacks)
+  }
+  hit(1)
+  expect(target.marks.some(mark => mark.baseId === 'mark_ruodianjihao')).toBe(false)
+  expect(target.actualStat.spe).toBe(speed)
+  hit(2)
+  expect(target.actualStat.spe).toBe(speed - 50)
 })
 
 it('uses weakness stacks before 海啸连击 and refunds 泉水 once on the first landed strike', async () => {

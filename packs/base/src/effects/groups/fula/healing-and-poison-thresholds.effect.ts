@@ -1,4 +1,12 @@
-import { conditions, contexts, defineEffects, EffectTrigger, ops, targets } from '@arcadia-eternity/battle/authoring'
+import {
+  actions,
+  conditions,
+  contexts,
+  defineEffects,
+  EffectTrigger,
+  ops,
+  targets,
+} from '@arcadia-eternity/battle/authoring'
 import { effectGroup, type EffectLoadingContext } from '@arcadia-eternity/battle/effect-loading'
 import { changeDamagePercent } from '../../shared/damage/damage-actions'
 import { nonEffectStrikeDamage, skillDamageBonus } from '../../shared/damage/damage-conditions'
@@ -14,15 +22,10 @@ const RECOVERY = 'mark_huifu'
 const SHIELD = 'mark_tiemupingzhang'
 const ACCURACY = 'mark_mihuancao'
 
-const ownerMaxHp = targets.ownerPet.first().attribute('maxHp')
 const ownerRecoveryCharges = activeOwnerMarks(RECOVERY_CHARGE)
 const reachedSecondStack = contexts.stack.condition((_, events) =>
   events.some(event => event.stacksBefore < 2 && event.stacksAfter >= 2),
 )
-
-function healFraction(fraction: number) {
-  return targets.ownerPet.apply(ops.heal(ownerMaxHp.map(maxHp => Math.floor(maxHp * fraction))))
-}
 
 @effectGroup({ id: 'healing-and-poison-thresholds' })
 export class HealingAndPoisonThresholdEffects {
@@ -34,11 +37,11 @@ export class HealingAndPoisonThresholdEffects {
     const shield = requireMark(marks, SHIELD)
     const accuracy = requireMark(marks, ACCURACY)
 
-    const applyRecoveryChargeHeal = healFraction(1 / 6)
+    const applyRecoveryChargeHeal = targets.ownerPet.apply(ops.healByMaxHp(100 / 6))
     const consumeRecoveryCharges = targets.sourceMark.apply(ops.consumeStacks(2))
     const dealPoisonBurst = targets.ownerPet.apply(ops.dealDamage(100))
     const removePoisonBurst = targets.sourceMark.apply(ops.removeMark())
-    const healQuarter = healFraction(0.25)
+    const healQuarter = targets.ownerPet.apply(ops.healByMaxHp(25))
     const extendRecovery = activeOwnerMarks(RECOVERY).apply(ops.addMarkDuration(2))
 
     return defineEffects({
@@ -46,10 +49,7 @@ export class HealingAndPoisonThresholdEffects {
       effect_mark_recovery_charge_heal_one_sixth_and_consume_at_2: {
         triggers: [EffectTrigger.OnStack],
         when: ctx => ctx.parent.existingMark === ctx.read(targets.sourceMark.first()) && reachedSecondStack(ctx),
-        apply: ctx => {
-          applyRecoveryChargeHeal(ctx)
-          consumeRecoveryCharges(ctx)
-        },
+        apply: actions.sequence(applyRecoveryChargeHeal, consumeRecoveryCharges),
       },
       effect_emblem_increase_healing_20_percent_if_has_recovery_charge: {
         triggers: [EffectTrigger.OnBeforeHeal],
@@ -82,17 +82,15 @@ export class HealingAndPoisonThresholdEffects {
       },
       effect_skill_add_mark_target_poison_expiry_burst_if_poisoned: onSkillHit(
         targets.skillTarget.apply(ops.addMark(poisonBurst)),
-        targets.skillTarget.condition((_, pets) =>
-          pets.some(pet => pet.marks.some(mark => mark.isActive && mark.baseId === POISON)),
-        ),
+        targets.skillTargetMarks.byMarkId(POISON).condition((_, marks) => marks.some(mark => mark.isActive)),
       ),
       effect_mark_deal_100_damage_on_owner_poison_expiry: {
         triggers: [EffectTrigger.OnRemoveMark],
         when: ctx => ctx.parent.mark.baseId === POISON && ctx.parent.mark.owner === ctx.read(targets.ownerPet.first()),
-        apply: ctx => {
-          if (ctx.parent.reason === 'expiry') dealPoisonBurst(ctx)
-          removePoisonBurst(ctx)
-        },
+        apply: actions.sequence(
+          actions.choose<EffectTrigger.OnRemoveMark>(ctx => ctx.parent.reason === 'expiry', dealPoisonBurst),
+          removePoisonBurst,
+        ),
       },
       effect_skill_add_mark_self_round_half_strike_damage: afterSkillCheck(targets.ownerPet.apply(ops.addMark(shield))),
       effect_mark_reduce_incoming_strike_damage_50_percent: {
@@ -100,10 +98,9 @@ export class HealingAndPoisonThresholdEffects {
         when: conditions.all(conditions.selfBeDamaged, nonEffectStrikeDamage),
         apply: changeDamagePercent(-50),
       },
-      effect_skill_heal_self_25_percent_and_extend_recovery_2: afterSkillCheck(ctx => {
-        healQuarter(ctx)
-        extendRecovery(ctx)
-      }),
+      effect_skill_heal_self_25_percent_and_extend_recovery_2: afterSkillCheck(
+        actions.sequence(healQuarter, extendRecovery),
+      ),
       effect_skill_add_damage_equal_to_opponent_current_rage: skillDamageBonus(
         targets.opponentPlayer.first().map(player => player.currentRage),
       ),
@@ -112,7 +109,7 @@ export class HealingAndPoisonThresholdEffects {
       ),
       effect_skill_add_mark_self_round_accuracy_bonus_20_on_hit: markOnHit(targets.ownerPet, accuracy),
       effect_mark_add_skill_accuracy_20: afterSkillCheck(contexts.skillUse.apply(ops.addAccuracy(20))),
-      effect_skill_heal_self_10_percent_max_hp_on_hit: onSkillHit(healFraction(0.1)),
+      effect_skill_heal_self_10_percent_max_hp_on_hit: onSkillHit(targets.ownerPet.apply(ops.healByMaxHp(10))),
     })
   }
 }

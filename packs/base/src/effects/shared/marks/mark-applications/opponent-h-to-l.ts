@@ -18,7 +18,7 @@ export function buildOpponentHToL(resolved: ReadonlyMap<string, BaseMark>) {
     effect_skill_add_mark_opponent_hongbaoshi: markOnHit(targets.opponentActive, resolved.get('mark_hongbaoshi')!),
     effect_skill_add_mark_opponent_hunmi_10_percent: (() => {
       const parameters = {
-        condition_1_1_percent: numberParam({ default: 10, tags: ['skill_effect_probability'], legacyAliases: [] }),
+        condition_1_1_percent: numberParam({ default: 10, markId: 'mark_hunmi', tags: ['skill_effect_probability'] }),
       }
       return {
         triggers: [EffectTrigger.OnHit] as const,
@@ -33,7 +33,7 @@ export function buildOpponentHToL(resolved: ReadonlyMap<string, BaseMark>) {
     })(),
     effect_skill_add_mark_opponent_hunmi_5_percent: (() => {
       const parameters = {
-        condition_1_1_percent: numberParam({ default: 5, tags: ['skill_effect_probability'], legacyAliases: [] }),
+        condition_1_1_percent: numberParam({ default: 5, markId: 'mark_hunmi', tags: ['skill_effect_probability'] }),
       }
       return {
         triggers: [EffectTrigger.OnHit] as const,

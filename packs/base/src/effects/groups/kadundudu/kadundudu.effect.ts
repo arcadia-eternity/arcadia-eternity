@@ -32,6 +32,7 @@ import {
   conditions,
   contexts,
   defineEffects,
+  numberParam,
   EffectTrigger,
   ops,
   targets,
@@ -40,14 +41,14 @@ import {
 } from '@arcadia-eternity/battle/authoring'
 import { physicalOrSpecialDamage } from '../../shared/damage/damage-conditions'
 
+const slowChance = numberParam({ default: 10, tags: ['skill_effect_probability'] })
+
 const HONGXIN = 'mark_hongxinyinji'
 const TAOHONG = 'mark_taohongyinji'
 const LIANJIE = 'mark_hongxinlianjie'
 
 /** 红心印记 and its 3-turn substitute 桃红印记 share the same trigger tag. */
-const hasHongxinMark: Condition = targets.ownerMarks
-  .where(mark => mark.tags.includes('hongxinyinji_tag'))
-  .condition(checks.exists())
+const hasHongxinMark: Condition = targets.ownerMarks.byMark({ tag: 'hongxinyinji_tag' }).condition(checks.exists())
 
 /** Only the real stackable 红心印记 is consumed; 桃红印记 is a timed substitute. */
 const hasRealHongxinMark: Condition = ownerHasMark(HONGXIN)
@@ -57,7 +58,7 @@ const hasRealHongxinMark: Condition = ownerHasMark(HONGXIN)
  * skill's actual target: 红心连接 is a self-target status skill but still needs
  * to see the opponent's 心之印记.
  */
-const opponentHeartMarks = opponentActiveMarks.where(mark => mark.tags.includes('xinzhiyinji_tag'))
+const opponentHeartMarks = opponentActiveMarks.byMark({ tag: 'xinzhiyinji_tag' })
 
 const comboReady = conditions.all(hasHongxinMark, opponentHeartMarks.condition(checks.exists()))
 
@@ -80,10 +81,10 @@ export class KadunduduEffects {
     const lianjie = requireMark(marks, LIANJIE)
 
     return defineEffects({
-      effect_skill_kadundudu_reduce_spe_10_percent: beforeSkillHit(
-        targets.opponentActive.apply(ops.changeStatStage('spe', -1)),
-        conditions.chance(10),
-      ),
+      effect_skill_kadundudu_reduce_spe_10_percent: {
+        parameters: { chance: slowChance },
+        ...beforeSkillHit(targets.opponentActive.apply(ops.changeStatStage('spe', -1)), conditions.chance(slowChance)),
+      },
       /** 红心印记 (move 10416): "攻击对手同时给自己增加1个红心印记". */
       effect_skill_kadundudu_add_hongxinyinji: markOnHit(targets.ownerPet, hongxin, { stack: 1 }),
       /** 桃红印记 (move 10423): self mark that counts as 红心印记 for 3 turns. */

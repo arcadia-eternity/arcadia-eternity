@@ -16,9 +16,9 @@ const focusMarks = activeOwnerMarks(FOCUS)
 const hasFocus = focusMarks.condition((_, marks) => marks.some(mark => mark.stack > 0))
 const opponentHasPoison = activeOpponentMarks(POISON).condition((_, marks) => marks.some(mark => mark.stack > 0))
 const opponentHasBleed = activeOpponentMarks(BLEED).condition((_, marks) => marks.some(mark => mark.stack > 0))
-const swarmActive = contexts.battle
-  .flatMap(battle => battle.marks)
-  .where(mark => mark.baseId === SWARM && mark.isActive)
+const swarmActive = targets.fieldMarks
+  .byMarkId(SWARM)
+  .where(mark => mark.isActive)
   .condition((_, marks) => marks.some(mark => mark.stack > 0))
 
 const opponentLowHp = targets.opponentActive.condition((_, pets) => {
@@ -38,9 +38,7 @@ const focusDrain = {
   triggers: [EffectTrigger.OnDamage] as const,
   priority: 0,
   when: conditions.all(conditions.selfUsesSkill, hasFocus),
-  apply: targets.ownerPet.apply(
-    ops.heal(contexts.damageResult.select(result => Math.floor(result.hpLoss / 4)).first()),
-  ),
+  apply: targets.ownerPet.apply(ops.lifesteal(25)),
 }
 
 const lowHpDamageBoost = {
@@ -60,7 +58,7 @@ const bleedDrain = {
   triggers: [EffectTrigger.OnDamage] as const,
   priority: 0,
   when: conditions.all(conditions.selfUsesSkill, opponentHasBleed),
-  apply: targets.ownerPet.apply(ops.heal(contexts.damageResult.select(result => result.hpLoss).first())),
+  apply: targets.ownerPet.apply(ops.lifesteal(100)),
 }
 
 const consecutivePower = {

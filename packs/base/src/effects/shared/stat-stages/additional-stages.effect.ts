@@ -3,6 +3,7 @@ import { effectGroup } from '@arcadia-eternity/battle/effect-loading'
 import { beforeSkillHit, chanceAcrossHits } from '../skills/skill-events'
 import { chanceToChangeStage } from './chance-on-hit'
 import { copyBoosts } from './positive-stages'
+import { stageOperations } from './stage-operations'
 
 function stageChance(percent: number) {
   return numberParam({ default: percent, tags: ['skill_effect_probability'] })
@@ -48,8 +49,14 @@ export class AdditionalStages {
         ),
         parameters: { chance },
       },
-      effect_skill_copy_positive_stages: beforeSkillHit(copyBoosts()),
-      effect_skill_copy_positive_stages_capped_at_2: beforeSkillHit(copyBoosts(2)),
+      effect_skill_copy_positive_stages: {
+        ...beforeSkillHit(copyBoosts()),
+        operations: stageOperations('self', 'up'),
+      },
+      effect_skill_copy_positive_stages_capped_at_2: {
+        ...beforeSkillHit(copyBoosts(2)),
+        operations: stageOperations('self', 'up'),
+      },
     })
   }
 }

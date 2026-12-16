@@ -10,10 +10,8 @@ import {
   values,
 } from '@arcadia-eternity/battle/authoring'
 import { effectGroup, type EffectLoadingContext } from '@arcadia-eternity/battle/effect-loading'
-import { ownerPetValues } from '../../shared/attributes/pet-values'
 import { changeDamagePercent } from '../../shared/damage/damage-actions'
 import { damageSkillElement, nonEffectStrikeDamage, skillDamageBonus } from '../../shared/damage/damage-conditions'
-import { damageHpLoss } from '../../shared/damage/damage-result'
 import { markOnHit } from '../../shared/marks/apply-mark'
 import { activeOwnerMarks, ownerHasActiveMark, requireMark } from '../../shared/marks/mark-queries'
 import { multiplySkillPower } from '../../shared/skills/power'
@@ -45,9 +43,7 @@ export class FillingEffects {
         triggers: [EffectTrigger.OnBattleStart],
         apply: owner.apply(ops.addTaggedParameterModifier('filling_bonus', 'delta', 5)),
       },
-      effect_skill_heal_self_25_percent_max_hp_on_hit: onSkillHit(
-        owner.apply(ops.heal(ownerPetValues.maxHpDividedBy(4))),
-      ),
+      effect_skill_heal_self_25_percent_max_hp_on_hit: onSkillHit(owner.apply(ops.healByMaxHp(25))),
       effect_skill_alternate_salty_and_sweet_filling: onSkillHit(
         actions.choose(
           hasSalty,
@@ -70,7 +66,7 @@ export class FillingEffects {
       effect_skill_drain_quarter_with_sweet_filling: {
         triggers: [EffectTrigger.OnDamage],
         when: conditions.all(attack, hasSweet),
-        apply: owner.apply(ops.heal(damageHpLoss.map(loss => Math.floor(loss / 4)))),
+        apply: owner.apply(ops.lifesteal(25)),
       },
       effect_skill_inflict_strong_bleeding_with_salty_filling: onSkillHit(
         targets.skillTarget.apply(ops.addMark(mark('mark_qiangliliuxie'))),
@@ -97,7 +93,7 @@ export class FillingEffects {
       effect_mark_heal_8_percent_at_turn_end: {
         triggers: [EffectTrigger.TurnEnd],
         when: conditions.ownerIsActive,
-        apply: owner.apply(ops.heal(ownerPetValues.maxHpTimes(0.08))),
+        apply: owner.apply(ops.healByMaxHp(8)),
       },
       effect_skill_raise_def_with_sweet_filling: beforeSkillHit(owner.apply(ops.changeStatStage('def', 1)), hasSweet),
       effect_skill_double_power_vs_water_light_desert: multiplySkillPower(
@@ -107,7 +103,8 @@ export class FillingEffects {
       effect_skill_sure_hit_with_salty_filling: afterSkillCheck(contexts.skillUse.apply(ops.setSureHit()), hasSalty),
       effect_skill_clear_negative_marks_with_sweet_filling: onSkillHit(
         targets.ownerMarks
-          .where(entry => entry.isActive && entry.tags.some(tag => tag === 'status' || tag === 'exceptional'))
+          .byMark({ tag: ['status', 'exceptional'] })
+          .where(entry => entry.isActive)
           .apply(ops.removeMark()),
         hasSweet,
       ),

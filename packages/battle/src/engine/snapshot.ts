@@ -2,11 +2,17 @@ import { readDeferredDamage } from './phase/skill'
 import { validateEffectStateSnapshot } from './content/effect-state'
 import { markParameterContract, normalizeMarkInstanceParams, sameMarkInstanceParams } from './content/mark-parameters'
 import mitt from 'mitt'
+import { z } from 'zod'
 import { BattleStatus, BattlePhase, type EffectTrigger, type Events } from '@arcadia-eternity/const'
 import { Battle } from './battle'
-import { Player, AIPlayer } from './player'
+import { Player } from './player'
+import type { BattlePolicy } from './controller'
+import { battlePolicies } from './policies'
+import { assertMarkScope, ownsMarkTarget } from './markOwner'
+import { pendingOpening, prepareOpening } from './opening'
 import { Pet } from './pet'
 import { BaseSkill, SkillInstance } from './skill'
+import { historyOf, restoreHistory } from './history'
 import { type MarkInstance, BaseMark, BaseStatLevelMark, MarkInstanceImpl, StatLevelMarkInstanceImpl } from './mark'
 import { Effect } from './effect'
 import {
@@ -24,6 +30,7 @@ import { TransformationSystem } from './transformation'
 import { createChildLogger } from './logger'
 import { ExecutionBudget } from './execution/budget'
 import { GameRng } from './rng'
+import { decisionRngState, initializeDecisionRng } from './decision-rng'
 import { requireBattleInteger, validateMarkConfigCounts } from './numericDomain'
 import { validateMultihit } from './multihit'
 import {
@@ -42,7 +49,7 @@ import { getCleanupBinding, getModifierCleanup, describeCleanup } from './snapsh
 import { assertDeferredMarkClock, hasOpenMarkActions, startsNextRound, usesPetWindow } from './markClock'
 import { MarkDurationClockSchema } from './content/schema/mark'
 import { bindValue, RestoredBoundValue, validateBindingState, type BoundValue } from './values/binding'
-import { bindingEntity, bindingOwner, type BindingTarget } from './values/dependencies'
+import { bindingEntity, bindingOwner, type BindingTarget, type ParameterTarget } from './values/dependencies'
 import type { ValueDefinition, BindingState } from './values/plan'
 import { initializeOwnerRelations, initializePetRelations, initializePlayerRelations } from './values/relations'
 
@@ -75,6 +82,24 @@ export class SnapshotCatalog {
   }
   private assertWritable(): void {
     if (this.sealed) throw new Error('Snapshot catalog is sealed')
+  }
+  private policies = new Map<string, BattlePolicy>(Object.entries(battlePolicies))
+  registerPolicy(id: string, policy: BattlePolicy): this {
+    this.assertWritable()
+    if (!id.trim() || id.length > 256 || typeof policy?.decide !== 'function') throw new Error('Invalid battle policy')
+    if (this.policies.has(id) || [...this.policies.values()].includes(policy))
+      throw new Error(`Duplicate battle policy: ${id}`)
+    this.policies.set(id, policy)
+    return this
+  }
+  resolvePolicy(id: string): BattlePolicy {
+    const policy = this.policies.get(id)
+    if (!policy) throw new Error(`Unknown battle policy: ${id}`)
+    return policy
+  }
+  policyKey(policy: BattlePolicy): string {
+    for (const [key, registered] of this.policies) if (registered === policy) return key
+    throw new Error('Unregistered battle policy cannot be snapshotted')
   }
   private effects = new Map<string, Effect<EffectTrigger>>()
   private effectKeys = new WeakMap<Effect<EffectTrigger>, string>()
@@ -219,7 +244,9 @@ function validateRecipe(recipe: ValueRecipe, catalog: SnapshotCatalog): void {
             !('pet' in recipe.target) &&
             !('skill' in recipe.target) &&
             !('attribute' in recipe.target) &&
-            (recipe.target.scope instanceof Pet || recipe.target.scope instanceof Player) &&
+            (recipe.target.scope instanceof Pet ||
+              recipe.target.scope instanceof Player ||
+              recipe.target.scope instanceof SkillInstance) &&
             'parameter' in recipe.target &&
             typeof recipe.target.parameter === 'string')
         )
@@ -294,13 +321,13 @@ const ledger = {
   },
   Player: {
     ctor: Player,
-    fields: 'lastStateMessage selection disabledSelections activePet attributeSystem name id team',
+    fields: 'lastStateMessage selection disabledSelections activePet attributeSystem name id team marks controller',
     runtime: 'emitter battle owner messageCallbacks',
   },
   AIPlayer: {
-    ctor: AIPlayer,
+    ctor: Player,
     fields:
-      'lastStateMessage selection disabledSelections activePet attributeSystem name id team decisionPending phaseChangeRegistered',
+      'lastStateMessage selection disabledSelections activePet attributeSystem name id team marks decisionPending phaseChangeRegistered',
     runtime: 'emitter battle owner messageCallbacks',
   },
   Pet: {
@@ -318,13 +345,13 @@ const ledger = {
   MarkInstanceImpl: {
     ctor: MarkInstanceImpl,
     fields:
-      'base deferredDamage actionClock firstEligibleRound instanceParams suppression owner id effects temporaryEffects config tags attributeSystem attributeModifierCleanups',
+      'base appliedBy deferredDamage actionClock firstEligibleRound instanceParams suppression owner id effects temporaryEffects config tags attributeSystem attributeModifierCleanups',
     runtime: 'emitter',
   },
   StatLevelMarkInstanceImpl: {
     ctor: StatLevelMarkInstanceImpl,
     fields:
-      'base deferredDamage actionClock firstEligibleRound instanceParams suppression owner id effects temporaryEffects config tags attributeSystem attributeModifierCleanups modifierCleanupFn statLevelAttributeSystem stageMultiplier$',
+      'base appliedBy deferredDamage actionClock firstEligibleRound instanceParams suppression owner id effects temporaryEffects config tags attributeSystem attributeModifierCleanups modifierCleanupFn statLevelAttributeSystem stageMultiplier$',
     runtime: 'emitter',
   },
   BaseSkill: {
@@ -333,10 +360,10 @@ const ledger = {
       'effects id category element power accuracy rage priority target multihit sureHit sureCrit ignoreShield ignoreOpponentStageStrategy tags',
     runtime: '',
   },
-  BaseMark: { ctor: BaseMark, fields: 'id effects config tags', runtime: '' },
+  BaseMark: { ctor: BaseMark, fields: 'id effects config tags scope', runtime: '' },
   BaseStatLevelMark: {
     ctor: BaseStatLevelMark,
-    fields: 'id effects config tags statType initialLevel',
+    fields: 'id effects config tags scope statType initialLevel',
     runtime: 'initialStageLevel',
   },
   Modifier: {
@@ -346,7 +373,8 @@ const ledger = {
   },
   ConfigModifier: {
     ctor: ConfigModifier,
-    fields: 'durationType id type priority source phaseTypeSpec value',
+    fields:
+      'durationType id type priority source phaseTypeSpec value eventFilter skillFilter parameterFilter followsMarkOwner',
     runtime: '',
   },
 } satisfies Record<string, { ctor: { prototype: object }; fields: string; runtime: string }>
@@ -354,7 +382,7 @@ type LedgerKind = keyof typeof ledger
 const restoredClamps = new WeakMap<object, () => void>()
 const kinds = Object.keys(ledger) as LedgerKind[]
 function specFor(object: object): LedgerKind | undefined {
-  return kinds.find(kind => Object.getPrototypeOf(object) === ledger[kind].ctor.prototype)
+  return kinds.find(kind => kind !== 'AIPlayer' && Object.getPrototypeOf(object) === ledger[kind].ctor.prototype)
 }
 function readFields(object: object, kind: LedgerKind): Record<string, unknown> {
   const spec = ledger[kind],
@@ -376,6 +404,35 @@ function set(object: object, fields: Record<string, unknown>) {
 }
 
 type AttributeSnapshot = ReturnType<AttributeSystem<AttributeData>['exportSnapshotState']>
+
+const markApplierSchema = z.strictObject({
+  playerId: z.string().min(1),
+  petId: z.string().min(1).optional(),
+  skillId: z.string().min(1).optional(),
+  skillInstanceId: z.string().min(1).optional(),
+  skillSequenceId: z.int().nonnegative().optional(),
+})
+
+function ownsParameterTarget(battle: Battle, target: ParameterTarget) {
+  if (target instanceof Player) return target === battle.playerA || target === battle.playerB
+  const pet = target instanceof Pet ? target : target.owner
+  if (!pet || !ownsMarkTarget(battle, pet) || !pet.owner?.team.includes(pet)) return false
+  return target instanceof Pet || pet.skills.includes(target) || battle.skillMap.get(target.id) === target
+}
+
+function validateMarkApplier(battle: Battle, mark: MarkInstance) {
+  if (mark.appliedBy === undefined) return
+  const { playerId, petId, skillId, skillInstanceId, skillSequenceId } = markApplierSchema.parse(mark.appliedBy)
+  const pet = petId && battle.petMap.get(petId)
+  if (
+    (playerId !== battle.playerA.id && playerId !== battle.playerB.id) ||
+    (petId && (!pet || pet.owner?.id !== playerId)) ||
+    Boolean(skillId) !== Boolean(skillInstanceId) ||
+    (skillInstanceId && (!pet || battle.skillMap.get(skillInstanceId)?.owner !== pet)) ||
+    (skillSequenceId !== undefined && (!skillInstanceId || skillSequenceId >= Reflect.get(battle, 'sequenceId')))
+  )
+    throw new Error('Invalid mark applier')
+}
 
 function validateSnapshotCounts(value: unknown, stateOf: (store: AttributeSystem<AttributeData>) => AttributeSnapshot) {
   if (value instanceof BaseSkill || value instanceof SkillInstance)
@@ -424,10 +481,7 @@ function assertBoundary(battle: Battle, boundary: BattleSnapshot['boundary']) {
     battle.phaseManager.getPhasesByState(PhaseState.Failed).length
   )
     throw new Error('Snapshot cannot discard pending or failed phases')
-  for (const container of [
-    ...battle.marks,
-    ...[...battle.petMap.values()].flatMap(pet => [...pet.skills, ...pet.marks]),
-  ]) {
+  for (const container of [...battle.getAllMarks(), ...[...battle.petMap.values()].flatMap(pet => pet.skills)]) {
     const temporaryEffects = Reflect.get(container, 'temporaryEffects')
     if (!Array.isArray(temporaryEffects) || temporaryEffects.length)
       throw new Error('Snapshot does not support active temporary effects')
@@ -486,9 +540,7 @@ export function snapshotBattle(
       const state = value.exportSnapshotState()
       validateEffectStateSnapshot(battle, state)
       write('config', { state })
-    } else if (value instanceof AIPlayer && Reflect.get(value, 'decisionPending'))
-      throw new Error('AI decision is not at a snapshot boundary')
-    else {
+    } else {
       const kind = specFor(value)
       if (kind) {
         if (value instanceof Modifier) {
@@ -499,17 +551,28 @@ export function snapshotBattle(
         if (value instanceof BaseMark && markParameterContract(value))
           throw new Error('Parameterized mark requires registered snapshot content')
         if (value instanceof MarkInstanceImpl) {
+          validateMarkApplier(battle, value)
           if (value.deferredDamage !== undefined) readDeferredDamage(value.deferredDamage)
           const params = normalizeMarkInstanceParams(value.base, value.instanceParams)
           if (!sameMarkInstanceParams(params, value.instanceParams)) throw new Error('Invalid mark instance parameters')
           markParameterContract(value.base)?.validateScope(battle.configSystem.exportSnapshotState(), value)
         }
         const fields = readFields(value, kind)
+        if (value instanceof Player) {
+          if (value.controller === undefined) delete fields.controller
+          else fields.controller = catalog.policyKey(value.controller)
+        }
         if (value instanceof Battle) {
           const rng: unknown = Reflect.get(value, 'rng')
           if (!(rng instanceof GameRng)) throw new Error('Injected RNG requires a snapshot adapter')
           fields.executionBudgetState = value.executionBudget.exportState()
+          const history = historyOf(value)
+          if (history) fields.historyState = history.serialize()
+          const opening = pendingOpening(value)
+          if (opening) fields.opening = JSON.stringify(opening)
           fields.rngState = rng.getState()
+          const decisions = decisionRngState(value)
+          if (decisions) fields.decisionRngState = decisions
           fields.timerConfig = value.getTimerConfig()
           if (value.timerManager.isEnabled()) fields.timerRuntime = value.timerManager.exportRuntimeState()
           fields.transformations = value.transformationSystem.exportSnapshotState()
@@ -649,6 +712,14 @@ export function restoreBattle(input: unknown, catalog: SnapshotCatalog): Battle 
     snapshot.nodes.forEach((node, index) => {
       const object = objects[index] as object
       const fields = Object.fromEntries(Object.entries(node.fields).map(([key, value]) => [key, decode(value)]))
+      if (node.kind === 'AIPlayer') {
+        if (fields.decisionPending !== false) throw new Error('Invalid pending AI decision')
+        delete fields.decisionPending
+        delete fields.phaseChangeRegistered
+        fields.controller = battlePolicies.default
+      } else if (node.kind === 'Player' && fields.controller !== undefined) {
+        fields.controller = catalog.resolvePolicy(fields.controller as string)
+      }
       if (node.kind === 'Battle' && fields.individualValueMax === undefined) fields.individualValueMax = 31
       if (node.kind === 'BaseStatLevelMark') {
         // The wire field predates the typed accessor.
@@ -710,7 +781,10 @@ export function restoreBattle(input: unknown, catalog: SnapshotCatalog): Battle 
       throw new Error('Snapshot Battle is already active; dispose the source before restoring its identity')
     const data = battle as Battle & {
       executionBudgetState: ReturnType<ExecutionBudget['exportState']>
+      historyState?: unknown
+      opening?: unknown
       rngState: ReturnType<GameRng['getState']>
+      decisionRngState?: ReturnType<typeof decisionRngState>
       timerConfig: ReturnType<Battle['getTimerConfig']>
       timerRuntime?: unknown
       transformations: ReturnType<TransformationSystem['exportSnapshotState']>
@@ -746,7 +820,13 @@ export function restoreBattle(input: unknown, catalog: SnapshotCatalog): Battle 
       waitingResolvers: {},
       messageCallbacks: [],
     })
+    if (data.decisionRngState !== undefined) initializeDecisionRng(battle, data.rngState.seed, data.decisionRngState)
     if (data.timerConfig.enabled) battle.timerManager.restoreRuntimeState(data.timerRuntime)
+    for (const player of [battle.playerA, battle.playerB]) {
+      if (player.marks === undefined) player.marks = []
+      if (!Array.isArray(player.marks) || new Set(player.marks).size !== player.marks.length)
+        throw new Error('Invalid player marks')
+    }
     if (initial) {
       if (!battle.isInitialSnapshotBoundary()) throw new Error('Invalid initial snapshot boundary')
       battle.timerManager.assertInitialSnapshotSafe()
@@ -787,7 +867,7 @@ export function restoreBattle(input: unknown, catalog: SnapshotCatalog): Battle 
             !(source instanceof MarkInstanceImpl) ||
             !owner ||
             !owner.marks.includes(source) ||
-            (owner !== battle && (!(owner instanceof Pet) || !owner.owner || !players.includes(owner.owner)))
+            !ownsMarkTarget(battle, owner)
           )
             throw new Error('Invalid bound contribution ownership')
           catalog.assertValueBindingSource(recipe.key as string, recipe.args, source)
@@ -802,23 +882,17 @@ export function restoreBattle(input: unknown, catalog: SnapshotCatalog): Battle 
         if (recipe?.type !== 'bound') return
         const target = recipe.target as BindingTarget
         const source = modifier.source
-        const players = [bindingBattle.playerA, bindingBattle.playerB]
         if (
           ownedValues.has(modifier.value) ||
           object !== bindingBattle.configSystem ||
           !('scope' in target) ||
           target.scope !== scope ||
           target.parameter !== key ||
-          !(target.scope instanceof Player
-            ? players.includes(target.scope)
-            : target.scope.owner &&
-              players.includes(target.scope.owner) &&
-              target.scope.owner.team.includes(target.scope)) ||
+          !ownsParameterTarget(bindingBattle, target.scope) ||
           !(source instanceof MarkInstanceImpl) ||
           !source.owner ||
           !source.owner.marks.includes(source) ||
-          (source.owner !== battle &&
-            (!(source.owner instanceof Pet) || !source.owner.owner || !players.includes(source.owner.owner)))
+          !ownsMarkTarget(bindingBattle, source.owner)
         )
           throw new Error('Invalid bound parameter ownership')
         catalog.assertValueBindingSource(recipe.key as string, recipe.args, source)
@@ -837,8 +911,21 @@ export function restoreBattle(input: unknown, catalog: SnapshotCatalog): Battle 
       }
     }
     for (const { object, state } of attributes) object.restoreSnapshotModifiers(state)
+    for (const holder of [battle, battle.playerA, battle.playerB, ...battle.petMap.values()]) {
+      for (const mark of holder.marks) {
+        if (
+          !(mark instanceof MarkInstanceImpl) ||
+          mark.owner !== holder ||
+          (holder instanceof Player && !mark.isActive)
+        )
+          throw new Error('Invalid mark owner')
+        assertMarkScope(mark.base, holder, mark.config.isShield)
+      }
+    }
     for (const object of objects)
       if (object instanceof MarkInstanceImpl) {
+        validateMarkApplier(battle, object)
+        if (object.appliedBy) Object.freeze(object.appliedBy)
         if (object.deferredDamage !== undefined) object.deferredDamage = readDeferredDamage(object.deferredDamage)
         const clock = MarkDurationClockSchema.optional().parse(object.config.durationClock)
         let binding = object.actionClock
@@ -898,12 +985,19 @@ export function restoreBattle(input: unknown, catalog: SnapshotCatalog): Battle 
         set(object, { battle, owner: battle, emitter, messageCallbacks: [] })
         initializePlayerRelations(object)
         battle.registerListener(object.handleMessage.bind(object))
-        if (object instanceof AIPlayer) object.restoreSnapshotRuntime()
       } else if (object instanceof Pet || object instanceof MarkInstanceImpl) set(object, { emitter })
       if (object instanceof Pet) initializePetRelations(object)
-      else if (object instanceof MarkInstanceImpl || object instanceof SkillInstance) initializeOwnerRelations(object)
+      else if (object instanceof MarkInstanceImpl || object instanceof SkillInstance) {
+        initializeOwnerRelations(object)
+        if (object instanceof SkillInstance) object.attributeSystem.bindSkill(object)
+      }
     }
     battle.transformationSystem.restoreSnapshotState(data.transformations)
+    if (data.opening !== undefined) {
+      if (!prestart || typeof data.opening !== 'string') throw new Error('Invalid pending opening')
+      prepareOpening(battle, JSON.parse(data.opening), id => catalog.resolveContent(`mark:${id}`))
+      Reflect.deleteProperty(battle, 'opening')
+    }
     for (const object of objects) if (object instanceof RestoredBoundValue) object.initialize()
     for (const object of objects)
       if (typeof object === 'function') {
@@ -953,8 +1047,11 @@ export function restoreBattle(input: unknown, catalog: SnapshotCatalog): Battle 
     })
     battle.executionBudget.assertActive()
     set(battle, { executionBudget: savedBudget })
+    if (data.historyState !== undefined) restoreHistory(battle, data.historyState)
+    Reflect.deleteProperty(battle, 'historyState')
     Reflect.deleteProperty(battle, 'executionBudgetState')
     Reflect.deleteProperty(battle, 'rngState')
+    Reflect.deleteProperty(battle, 'decisionRngState')
     Reflect.deleteProperty(battle, 'timerConfig')
     Reflect.deleteProperty(battle, 'timerRuntime')
     Reflect.deleteProperty(battle, 'transformations')
@@ -1085,11 +1182,33 @@ function validateSnapshot(input: unknown, catalog: SnapshotCatalog): BattleSnaps
       const allowed = new Set([
         ...spec.fields.split(' '),
         ...(node.kind === 'Battle'
-          ? ['rngState', 'timerConfig', 'timerRuntime', 'transformations', 'executionBudgetState']
+          ? [
+              'rngState',
+              'decisionRngState',
+              'timerConfig',
+              'timerRuntime',
+              'transformations',
+              'executionBudgetState',
+              'historyState',
+              'opening',
+            ]
           : []),
       ])
       if (Object.keys(node.fields).some(key => !allowed.has(key))) throw new Error('Unknown snapshot domain field')
       const optional = new Set(node.kind === 'Pet' ? ['currentAbility', 'currentEmblem'] : [])
+      if (node.kind === 'Player' || node.kind === 'AIPlayer') optional.add('marks')
+      if (node.kind === 'Player') {
+        optional.add('controller')
+        if (node.fields.controller !== undefined && typeof node.fields.controller !== 'string')
+          throw new Error('Invalid snapshot controller')
+      }
+      if (node.kind === 'ConfigModifier') {
+        optional.add('eventFilter')
+        optional.add('skillFilter')
+        optional.add('parameterFilter')
+        optional.add('followsMarkOwner')
+      }
+      if (node.kind === 'BaseMark' || node.kind === 'BaseStatLevelMark') optional.add('scope')
       if (node.kind === 'Battle') {
         optional.add('individualValueMax')
         optional.add('eventSequence')
@@ -1098,6 +1217,7 @@ function validateSnapshot(input: unknown, catalog: SnapshotCatalog): BattleSnaps
           throw new Error('Invalid snapshot event sequence')
       }
       if (node.kind === 'MarkInstanceImpl' || node.kind === 'StatLevelMarkInstanceImpl') {
+        optional.add('appliedBy')
         optional.add('deferredDamage')
         optional.add('actionClock')
         optional.add('firstEligibleRound')

@@ -89,7 +89,7 @@ export class JosephMarkEffects {
       effect_skill_heal_100_percent_damage_dealt: {
         triggers: [EffectTrigger.OnDamage],
         when: conditions.selfUsesSkill,
-        apply: targets.ownerPet.apply(ops.heal(contexts.damageResult.select(result => result.hpLoss).first())),
+        apply: targets.ownerPet.apply(ops.lifesteal(100)),
       },
       effect_skill_min_damage_120: {
         triggers: [EffectTrigger.OnBeforeCalculateDamage],

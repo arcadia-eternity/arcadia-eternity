@@ -17,6 +17,82 @@
 
 官方行为直接维护 `packs/base/src/effects/` 中的 TypeScript，Species、Skill、Mark 元数据按 manifest 读取 YAML。
 
+## 战斗初始化
+
+宿主用 `BattleOptions.opening` 描述开局。下面的例子假设内容目录已定义 `banner`、`weather` 和 `ward`，其中 `ward` 是限时印记。
+
+```ts
+const reserve = playerA.team[1]
+const battle = content.createBattle(playerA, playerB, {
+  rngSeed: 'stage-1',
+  opening: {
+    players: {
+      [playerA.id]: { activePet: reserve.id, rage: 40, marks: [{ baseId: 'banner', stack: 2 }] },
+    },
+    pets: {
+      [reserve.id]: { hp: { ratio: 0.6 }, marks: [{ baseId: 'ward', duration: 3 }] },
+      [playerB.activePet.id]: { hp: 100 },
+    },
+    marks: [{ baseId: 'weather' }],
+  },
+})
+```
+
+- `players` 和 `pets` 分别使用玩家和精灵实例 ID。Web 本地入口 `createSandboxWebBattleSession` 会将传入的精灵 ID 映射为本场 ID，引用的 ID 必须唯一。玩家自行提交的队伍和选招不提供开局配置。
+- 选队时用 `activePet` 作为默认首发，最终以选队结果为准。未入选精灵的配置不生效。`hp` 接受不超过最大体力的正整数，或大于 0 且不超过 1 的比例，按最大体力四舍五入，至少为 1。`rage` 接受 0 到怒气上限之间的整数。
+- 初始印记按 `baseId` 从本场目录解析。直接用底层 `createBattle` 时，第五个参数可传印记查询函数。`stack`、`duration` 和已声明的 `params` 均可省略。每个持有者最多指定 64 个初始印记，禁止重复、互斥冲突和超出层数上限。永久印记不能指定有限时长。
+- 选队结束后设置体力、怒气、首发并挂载印记。首条 `BattleStart` 状态包含这些值，随后按挂载顺序执行各印记的 `OnMarkCreated`，再执行全场 `OnBattleStart`。初始赋值不会产生伤害、治疗、怒气变化或 `MarkApply`，也不触发 `OnBeforeAddMark` 和 `OnAnyMarkAdded`。创建效果实际引起的变化正常结算。
+- 开战前的快照保存待应用的配置，战中快照只恢复已生效的状态。恢复战斗不会重新执行开局效果。
+
+## 阵营印记
+
+当前每位玩家代表一个阵营。`Player.marks` 随队伍保留，换宠时不移除或转移。内容可在印记定义顶层声明 `scope: player`、`scope: pet` 或 `scope: battle` 来限制挂载对象。未指定时沿用通用印记规则。护盾和能力等级印记不能挂在玩家上。
+
+```ts
+const grantBanner = targets.selfPlayer.apply(ops.addMark(banner, { stack: 1 }))
+const rally = targets.selfTeam.apply(ops.addAttributeModifier('accuracy', 'delta', 10))
+```
+
+阵营印记的 `targets.selfPlayer` 指向持有者，`selfActive` 每次查询当前首发，`selfTeam` 包含后备成员，`ownerPet` 为空。`ownerMarks` 读取实际持有者的印记，`selfPlayerMarks` 和 `opponentPlayerMarks` 分别查询双方阵营。`playerAction` 时钟的 `bind: owner` 按该玩家的行动计时。`petAction` 的 `bind: owner` 要求持有者为精灵。
+
+双方都能在 `BattleState.players[i].marks` 看到阵营印记，空列表可省略。印记施加、更新、过期和销毁消息中，`targetPlayerId` 指明所属玩家，兼容字段 `target` 为 `'battle'`。仅有 `target: 'battle'` 时表示战场印记。初始印记从开局状态读取。
+
+## 印记归因
+
+印记状态和 `MarkApply`、`MarkUpdate` 中的 `mark.appliedBy` 可包含施加阵营与精灵。仅在能关联已公开的 `SkillUse` 时，消息才携带 `skillId`、`skillInstanceId` 和 `skillSequenceId`。`history.query(BattleMessageType.MarkApply).from(petId)` 查询该精灵新施加的印记。刷新和计时更新不算新的施加。
+
+选择[按施加者结算](effect-authoring.md#印记施加者)的印记伤害保留印记实例作为 `source`，用 `actorId` 表示施加精灵。原技能消息还在历史中时，引擎和客户端都可通过 `history.findCause(defeat.sequenceId, BattleMessageType.SkillUse)` 从击败事件追溯原始施放。旧回放和缺少来源的印记可能无法追溯。
+
+## 查询和订阅战斗事件
+
+引擎、客户端和已打开战斗的 Web store 都用 `on(type, listener)` 订阅当前视角的 `BattleMessage`。返回的函数用于取消订阅。只订阅实时消息不会开启历史记录。
+
+```ts
+const stop = battle.on(BattleMessageType.Damage, hit => {
+  console.log(hit.data.hpLoss, hit.data.result?.shieldAbsorbed)
+})
+stop()
+```
+
+实时对战首次读取 `.history` 时开始记录，之前收到的消息不会补录。启用后，消息先入历史再通知，回调里可以查到当前消息。历史省略 `stateDelta`，保留当前视角的消息数据。以下客户端成就在本回合第一次观察到单次损血达到 100 点时触发。
+
+```ts
+const history = client.history
+const stop = client.on(BattleMessageType.Damage, hit => {
+  if (hit.turn === undefined || (hit.data.hpLoss ?? 0) < 100) return
+  const hits = history.query(BattleMessageType.Damage).during(hit.turn)
+  if (hits.where(message => (message.data.hpLoss ?? 0) >= 100).count() === 1) notify()
+})
+```
+
+`battle.registerListener(callback)` 和 `client.on('battleEvent', callback)` 仍可接收原始消息流。客户端的按类型订阅会跳过同场已处理的序号。命中段、印记叠层和消耗等过程由对应的 `Context` 和 `EffectTrigger` 处理。统计命中数可查 `SkillUseEnd.data.landedHitCount`。
+
+- **引擎**需要整场历史时，在创建战斗时传入 `history: true` 或 `history: { capacity: 4096 }`。启用后，战斗快照会保存已有历史。
+- **玩家**只能查询收到的公开消息。选招请求等控制消息可订阅，在历史中只参与序号检查。`findParent` 沿 `parentSequenceId` 查询上级消息。引擎的 `findCause` 还可以通过延迟伤害的结算来源追溯原技能。
+- **分页**默认保留最近 4096 条。`read({ after, limit })` 用上一页最后一条消息的 `sequenceId` 续读。序号从 0 开始，`droppedThrough` 为 -1 表示尚未淘汰带序号的消息。旧消息缺少序号时仍可查询和订阅，无法用序号定位。
+- **完整性**中途开始、序号缺失或记录被淘汰时，`complete` 为 `false`。旧消息缺少的 `hpLoss`、`spent`、`actualAmount` 保持未知。示例只判断当前可见记录，要求全场首次或全场零次的成就还需检查历史完整性和所需字段。
+- **回放**跳转时用 `rebuild` 静默重建截至该快照的历史，继续播放时才通知订阅者。重复播放同一段仍会触发通知，持久成就应按战斗和成就去重。
+
 ## 验证
 
 先构建 workspace 依赖；包公共入口指向 `dist`。常用检查如下，完整门禁以[战斗与宿主工作流](../../.github/workflows/battle-baseline.yml)为准。

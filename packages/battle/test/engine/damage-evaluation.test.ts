@@ -5,7 +5,11 @@ import {
   BaseMark,
   DamageContext,
   DamageType,
+  EffectContext,
   EffectTrigger,
+  heal,
+  HealContext,
+  previewEventModifiers,
   TurnContext,
   UseSkillContext,
   effectAuthoring,
@@ -39,6 +43,52 @@ function setup() {
   return { target, skill, mark, damage }
 }
 
+it('shares deterministic event modifiers between previews and settlement without replaying hooks', () => {
+  const { target, skill, mark, damage } = setup()
+  const { battle } = damage
+  const { targets } = effectAuthoring
+  const incoming = { target: 'self', field: 'amount' } as const
+  const healing = { ...incoming, event: 'heal' } as const
+  const injury = { ...incoming, event: 'damage' } as const
+  mark.effects.push(
+    compileEffect({
+      id: 'fixture/event-rules',
+      triggers: [EffectTrigger.OnBattleStart],
+      apply: actions.sequence(
+        targets.ownerPet.apply(ops.addEventModifier(injury, 'percent', -20)),
+        targets.ownerPet.apply(ops.addEventModifier(healing, 'percent', 50)),
+        targets.ownerPet.apply(ops.addEventModifier(healing, 'delta', 1)),
+      ),
+    }),
+  )
+  battle.applyEffects(battle, EffectTrigger.OnBattleStart, mark)
+  const before = target.currentHp
+  const hit = previewEventModifiers(battle, { event: 'damage', field: 'amount', source: skill, target, base: 30 })
+  const recovery = previewEventModifiers(battle, { event: 'heal', field: 'amount', source: skill, target, base: 10 })
+  expect([hit.value, recovery.value]).toEqual([24, 16])
+  expect(target.currentHp).toBe(before)
+  dealDamage(damage)
+  expect(damage.result?.hpLoss).toBe(hit.value)
+  expect(damage.result?.trace).toContainEqual(expect.objectContaining({ id: mark.id, before: 30, after: 24 }))
+  const source = new EffectContext(new TurnContext(battle), EffectTrigger.TurnStart, skill)
+  const healingEvent = new HealContext(source, skill, target, 10)
+  heal(healingEvent)
+  expect(healingEvent.result?.amount).toBe(recovery.value)
+  const fixed = new DamageContext(source, skill, target, 10, DamageType.Effect)
+  expect(
+    previewEventModifiers(battle, {
+      event: 'damage',
+      field: 'amount',
+      source: skill,
+      target,
+      base: 10,
+      skillModifiers: fixed.policy.skillModifiers,
+    }),
+  ).toEqual({ base: 10, value: 10, modifiers: [] })
+  dealDamage(fixed)
+  expect(fixed.result?.hpLoss).toBe(10)
+})
+
 it('discards a failed numeric rule and its reserved cost before evaluating the next effect', () => {
   const { target, skill, mark, damage } = setup()
   const before = target.currentHp
@@ -62,6 +112,8 @@ it('discards a failed numeric rule and its reserved cost before evaluating the n
     }),
   )
 
+  effectAuthoring.effectParameters(mark.effects[0]).install(damage.battle.configSystem)
+  effectAuthoring.effectParameters(skill.effects[0]).install(damage.battle.configSystem)
   dealDamage(damage)
   expect(target.currentHp).toBe(before - 28)
   expect(mark.stack).toBe(3)
@@ -88,6 +140,7 @@ it('vetoes a numeric effect through its immediate BeforeEffect context without s
     }),
   )
 
+  effectAuthoring.effectParameters(mark.effects[0]).install(damage.battle.configSystem)
   dealDamage(damage)
   expect(target.currentHp).toBe(before - 30)
   expect(mark.stack).toBe(3)
@@ -104,10 +157,68 @@ it('pays the selected Shield rule exactly once', () => {
       apply: contexts.damage.apply(ops.preventDamage({ amount: 7 })),
     }),
   )
+  effectAuthoring.effectParameters(mark.effects[0]).install(damage.battle.configSystem)
   const hp = target.currentHp
   dealDamage(damage)
   expect(target.currentHp).toBe(hp - 23)
   expect(mark.stack).toBe(0)
+})
+
+it('reads the automatic debit from the mark and skips consumption at zero', () => {
+  const { mark, damage } = setup()
+  const { battle } = damage
+  let activations = 0
+  const effect = compileEffect({
+    id: 'test/activation-cost',
+    triggers: [EffectTrigger.TurnStart],
+    consumesStacks: 2,
+    apply: () => {
+      activations++
+    },
+  })
+  mark.effects.push(effect)
+  const params = effectAuthoring.effectParameters(effect)
+  params.install(battle.configSystem)
+  const [cost] = effectAuthoring.parametersOf(mark, { role: 'cost' })
+  const turn = new TurnContext(battle)
+  battle.applyEffects(turn, EffectTrigger.TurnStart, mark)
+  expect([activations, mark.stack]).toEqual([1, 1])
+  params.set(battle.configSystem, cost.address, 0, mark)
+  battle.applyEffects(turn, EffectTrigger.TurnStart, mark)
+  expect([activations, mark.stack]).toEqual([2, 1])
+})
+
+it.each(['activation', 'replacement'])('applies free %s costs without reserving a stack', payment => {
+  const { mark, damage } = setup()
+  const { battle } = damage
+  const { targets, parametersOf, effectParameters } = effectAuthoring
+  const protection = compileEffect({
+    id: 'test/free-protection',
+    triggers: [EffectTrigger.OnDamageReplacement],
+    consumesStacks: payment === 'activation' ? 1 : undefined,
+    apply: contexts.damage.apply(
+      ops.preventDamage({ fraction: 0.5, stacks: payment === 'replacement' ? 1 : undefined }),
+    ),
+  })
+  effectParameters(protection).install(battle.configSystem)
+  mark.effects.push(
+    protection,
+    compileEffect({
+      id: 'test/discount',
+      triggers: [EffectTrigger.OnBattleStart],
+      apply: actions.sequence(
+        targets.sourceMark.apply(ops.addEffectParameterModifier({ kind: 'mark', role: 'cost' }, 'percent', -100)),
+        targets.sourceMark.apply(
+          ops.addEffectParameterModifier({ kind: 'mark', role: 'preventionFraction' }, 'percent', 200),
+        ),
+      ),
+    }),
+  )
+  expect(parametersOf(mark, { role: 'cost' })).toHaveLength(1)
+  battle.applyEffects(battle, EffectTrigger.OnBattleStart, mark)
+  dealDamage(damage)
+  expect(damage.result).toMatchObject({ hpLoss: 0, preventedDamage: 30, payments: [] })
+  expect(mark.stack).toBe(3)
 })
 
 it('honors a healing veto before committing the conversion cost', () => {
@@ -128,6 +239,7 @@ it('honors a healing veto before committing the conversion cost', () => {
       apply: contexts.heal.apply(ops.disableContext()),
     }),
   )
+  effectAuthoring.effectParameters(mark.effects[0]).install(damage.battle.configSystem)
   dealDamage(damage)
   expect(target.currentHp).toBe(hp)
   expect(mark.stack).toBe(3)
@@ -150,6 +262,7 @@ it('reserves a healing modifier cost from the same ledger as the conversion', ()
       apply: contexts.heal.apply(ops.modifyHeal({ percent: 0, delta: 10 })),
     }),
   )
+  for (const effect of mark.effects) effectAuthoring.effectParameters(effect).install(damage.battle.configSystem)
   dealDamage(damage)
   expect(target.currentHp).toBe(hp + 40)
   expect(damage.result?.payments.map(cost => cost.stacks)).toEqual([1, 2])

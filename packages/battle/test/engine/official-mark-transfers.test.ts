@@ -5,8 +5,13 @@ import {
   BattleMessageType,
   EffectContext,
   EffectTrigger,
+  markSwitchConfig,
+  removeMark,
+  RemoveMarkContext,
   StackContext,
   StatTypeWithoutHp,
+  SwitchPetContext,
+  SwitchPetPhase,
   TurnContext,
   addMark,
   defineNativeEffect,
@@ -16,6 +21,102 @@ import {
 } from '@arcadia-eternity/battle/engine'
 import { addStatStage } from '../../src/engine/phase/AddMarkPhase'
 import { officialMark, petBattle } from './original-pet-battle'
+
+it.each(['suppressed', 'removed', 'resumed', 'foreign'] as const)('追击在换场时检查原施加者和纹章状态 %s', state => {
+  const { battle, owner, opponent } = petBattle(
+    'pet_dilante',
+    ['skill_ruodiangongji'],
+    'mark_emblem_zhuiji',
+    undefined,
+    [],
+    [
+      { species: 'pet_dilan', skills: ['skill_paida'] },
+      { species: 'pet_didilan', skills: ['skill_paida'] },
+    ],
+  )
+  const emblem = owner.activePet.marks.find(mark => mark.baseId === 'mark_emblem_zhuiji')!
+  const lead = opponent.activePet
+  const reserve = opponent.team[1]!
+  const actor = state === 'foreign' ? lead : owner.activePet
+  const event = new EffectContext(new TurnContext(battle), EffectTrigger.TurnStart, actor.skills[0]!)
+  emblem.isSuppressed = state === 'resumed'
+  addMark(new AddMarkContext(event, lead, officialMark('mark_ruodianjihao'), 1))
+  const weakness = lead.marks.find(mark => mark.baseId === 'mark_ruodianjihao')!
+  expect(weakness.config.transferOnSwitch).toBe(false)
+  expect(markSwitchConfig(battle, weakness).transferOnSwitch).toBe(state === 'suppressed' || state === 'removed')
+  if (state === 'removed') removeMark(new RemoveMarkContext(event, emblem))
+  else emblem.isSuppressed = state === 'suppressed'
+  expect(markSwitchConfig(battle, weakness).transferOnSwitch).toBe(state === 'resumed')
+  expect(weakness.toMessage().config?.transferOnSwitch).toBe(state === 'resumed')
+  const change = new SwitchPetContext(new TurnContext(battle), opponent, reserve)
+  expect(battle.phaseManager.run(new SwitchPetPhase(change)).success).toBe(true)
+  expect(weakness.owner).toBe(state === 'resumed' ? reserve : lead)
+})
+
+it.each([0, 1])('追击 transfers the speed penalty to a reserve with %i existing weakness stacks', existing => {
+  const { battle, owner, opponent, use } = petBattle(
+    'pet_dilante',
+    ['skill_ruodiangongji', 'skill_haixiaolianji'],
+    'mark_emblem_zhuiji',
+    undefined,
+    [],
+    [
+      { species: 'pet_dilan', skills: ['skill_paida'] },
+      { species: 'pet_didilan', skills: ['skill_paida'] },
+    ],
+  )
+  const lead = opponent.activePet
+  const reserve = opponent.team[1]!
+  const leadSpeed = lead.actualStat.spe
+  const reserveSpeed = reserve.actualStat.spe
+  if (existing) {
+    const event = new EffectContext(new TurnContext(battle), EffectTrigger.TurnStart, owner.activePet.skills[0]!)
+    addMark(new AddMarkContext(event, reserve, officialMark('mark_ruodianjihao'), existing))
+  }
+  use('skill_ruodiangongji')
+  expect(lead.actualStat.spe).toBe(leadSpeed - 25)
+  const change = new SwitchPetContext(new TurnContext(battle), opponent, reserve)
+  expect(battle.phaseManager.run(new SwitchPetPhase(change)).success).toBe(true)
+  expect(reserve.marks.find(mark => mark.baseId === 'mark_ruodianjihao')?.stack).toBe(existing + 1)
+  expect(lead.actualStat.spe).toBe(leadSpeed)
+  expect(reserve.actualStat.spe).toBe(reserveSpeed - 25 * (existing + 1))
+  use('skill_haixiaolianji')
+  expect(reserve.actualStat.spe).toBe(reserveSpeed)
+})
+
+it.each([
+  ['mark_nishui', 'accuracy'],
+  ['mark_emeng', 'accuracy'],
+  ['mark_shiming', 'accuracy'],
+  ['mark_exin', 'accuracy'],
+  ['mark_shaoshang', 'atk'],
+  ['mark_dongshang', 'spa'],
+] as const)('分身术 moves the %s penalty to the new holder', (id, stat) => {
+  const { battle, owner, opponent, use } = petBattle(
+    'pet_laao',
+    ['skill_fenshenshu', 'skill_relanglaixi'],
+    undefined,
+    undefined,
+    [],
+    [{ species: 'pet_laao', skills: ['skill_relanglaixi'] }],
+  )
+  const source = owner.activePet
+  const target = opponent.activePet
+  const initial = source.actualStat[stat]
+  expect(target.actualStat[stat]).toBe(initial)
+  const event = new EffectContext(new TurnContext(battle), EffectTrigger.TurnStart, source.skills[0]!)
+  addMark(new AddMarkContext(event, source, officialMark(id)))
+  const reduced = source.actualStat[stat]
+  expect(reduced).toBeLessThan(initial)
+  use('skill_fenshenshu')
+  expect(target.marks.some(mark => mark.baseId === id)).toBe(true)
+  expect(source.actualStat[stat]).toBe(initial)
+  expect(target.actualStat[stat]).toBe(reduced)
+  if (id === 'mark_shaoshang') {
+    expect(source.skills[1]!.rage).toBe(0)
+    expect(target.skills[0]!.rage).toBe(20)
+  }
+})
 
 for (const markId of ['mark_wuzhezhixin', 'mark_renzhezhixin']) {
   it.each([

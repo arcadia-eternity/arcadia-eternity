@@ -4,15 +4,19 @@ import {
   EffectTrigger,
   ops,
   targets,
+  values,
   type BaseMark,
 } from '@arcadia-eternity/battle/authoring'
 import { ownerPetValues } from '../../attributes/pet-values'
-import { repeatBonus, repeatedUse } from '../../skills/consecutive-uses'
+import { consecutiveUses, repeatedUse } from '../../skills/consecutive-uses'
 import { onSkillHit } from '../../skills/skill-events'
-import { markOnHit } from '../apply-mark'
+import { markCount, markFactor, markOnHit, stackAmount } from '../apply-mark'
 import { opponentHasMark, targetMarksById } from '../mark-queries'
 
 export function buildSkillsXToZ(resolved: ReadonlyMap<string, BaseMark>) {
+  const stackMultiplier = markFactor(2, 'mark_liuxie')
+  const perRepeat = stackAmount(10, 'mark_yuansuzhufu')
+  const maxRepeats = markCount(2, 'mark_yuansuzhufu')
   return defineEffects({
     effect_skill_add_mark_xingzhihui_20: markOnHit(targets.ownerPet, resolved.get('mark_xingzhihui')!, { stack: 20 }),
     effect_skill_add_mark_xingzhihui_50: markOnHit(targets.ownerPet, resolved.get('mark_xingzhihui')!, { stack: 50 }),
@@ -58,26 +62,40 @@ export function buildSkillsXToZ(resolved: ReadonlyMap<string, BaseMark>) {
     }),
     effect_skill_add_mark_zhunbeidongzuo: markOnHit(targets.ownerPet, resolved.get('mark_zhunbeidongzuo')!),
     effect_skill_add_self_yuansuzhufu_increase_on_consecutive_hits_10_max_20: {
+      parameters: { perRepeat, maxRepeats },
       triggers: [EffectTrigger.OnHit],
       priority: 0,
       tags: ['xingzhili'],
       when: conditions.all(conditions.selfUsesSkill, repeatedUse),
       apply: targets.ownerPet.apply(
         ops.addMark(resolved.get('mark_yuansuzhufu')!, {
-          stack: repeatBonus(10, 2),
+          stack: values.combine(
+            values.combine(values.effectState(consecutiveUses), maxRepeats, (count, limit) =>
+              Math.min(limit, Math.max(0, count - 1)),
+            ),
+            perRepeat,
+            (count, amount) => count * amount,
+          ),
         }),
       ),
     },
-    effect_skill_double_mark_liuxie_stack: onSkillHit(
-      targets.opponentActive.apply(
-        ops.addMark(resolved.get('mark_liuxie')!, {
-          stack: targetMarksById('mark_liuxie')
-            .select(mark => mark.stack)
-            .first()
-            .map(n => Math.floor(n * 2)),
-        }),
+    effect_skill_double_mark_liuxie_stack: {
+      parameters: { stackMultiplier },
+      markRelations: [{ operation: 'add', markId: 'mark_liuxie', parameters: { stackMultiplier } }],
+      ...onSkillHit(
+        targets.opponentActive.apply(
+          ops.addMark(resolved.get('mark_liuxie')!, {
+            stack: values.combine(
+              targetMarksById('mark_liuxie')
+                .select(mark => mark.stack)
+                .first(),
+              stackMultiplier,
+              (count, factor) => Math.floor(count * factor),
+            ),
+          }),
+        ),
+        opponentHasMark('mark_liuxie'),
       ),
-      opponentHasMark('mark_liuxie'),
-    ),
+    },
   })
 }

@@ -3,6 +3,7 @@ import {
   conditions,
   contexts,
   defineEffects,
+  numberParam,
   EffectTrigger,
   ops,
   targets,
@@ -52,6 +53,9 @@ export class BoliEffects {
     const fear = requireMark(marks, FEAR)
     const confuse = requireMark(marks, CONFUSE)
     const frostbite = requireMark(marks, FROSTBITE)
+    const confuseChance = numberParam({ default: 50, markId: confuse.id, tags: ['skill_effect_probability'] })
+    const frostbiteChance = numberParam({ default: 50, markId: frostbite.id, tags: ['skill_effect_probability'] })
+    const fearChance = numberParam({ default: 50, markId: fear.id, tags: ['skill_effect_probability'] })
     const ancestor = requireMark(marks, ANCESTOR)
 
     return defineEffects({
@@ -67,11 +71,14 @@ export class BoliEffects {
         when: conditions.all(conditions.selfUsesSkill, skillHasTag('guaixiao')),
         apply: contexts.skillUse.apply(ops.setSureHit()),
       },
-      effect_skill_add_mark_opponent_hunmi_50_percent_if_opponent_hp_below_half: onSkillHit(
-        targets.opponentActive.apply(ops.addMark(confuse)),
-        opponentBelowHalf,
-        conditions.chance(50),
-      ),
+      effect_skill_add_mark_opponent_hunmi_50_percent_if_opponent_hp_below_half: {
+        parameters: { chance: confuseChance },
+        ...onSkillHit(
+          targets.opponentActive.apply(ops.addMark(confuse)),
+          opponentBelowHalf,
+          conditions.chance(confuseChance),
+        ),
+      },
       effect_skill_double_power_if_opponent_has_hunmi_after_check: powerWhen(opponentHasConfuse, 2),
       effect_skill_deal_opponent_current_hp_13_percent_max_400: onSkillHit(
         targets.opponentActive.apply(
@@ -84,11 +91,14 @@ export class BoliEffects {
       ),
       effect_skill_double_power_if_opponent_hp_below_quarter_after_check: powerWhen(opponentBelowQuarter, 2),
       effect_skill_add_mark_opponent_xianzubinghun: markOnHit(targets.opponentActive, ancestor),
-      effect_skill_add_mark_opponent_dongshang_50_percent: onSkillHit(
-        targets.opponentActive.apply(ops.addMark(frostbite)),
-        opponentCanBeFrostbitten,
-        conditions.chance(50),
-      ),
+      effect_skill_add_mark_opponent_dongshang_50_percent: {
+        parameters: { chance: frostbiteChance },
+        ...onSkillHit(
+          targets.opponentActive.apply(ops.addMark(frostbite)),
+          opponentCanBeFrostbitten,
+          conditions.chance(frostbiteChance),
+        ),
+      },
       effect_skill_heal_self_60_90_120_by_hp_ratio: afterSkillCheck(
         targets.ownerPet.apply(
           ops.heal(
@@ -101,11 +111,14 @@ export class BoliEffects {
           ),
         ),
       ),
-      effect_skill_add_mark_opponent_haipa_50_percent_if_opponent_hp_below_half: onSkillHit(
-        targets.opponentActive.apply(ops.addMark(fear)),
-        opponentBelowHalf,
-        conditions.chance(50),
-      ),
+      effect_skill_add_mark_opponent_haipa_50_percent_if_opponent_hp_below_half: {
+        parameters: { chance: fearChance },
+        ...onSkillHit(
+          targets.opponentActive.apply(ops.addMark(fear)),
+          opponentBelowHalf,
+          conditions.chance(fearChance),
+        ),
+      },
       effect_skill_double_power_if_opponent_has_haipa_after_check: powerWhen(opponentHasFear, 2),
       effect_skill_reduce_opponent_def_1_stage_if_opponent_hp_below_half_before_hit: beforeSkillHit(
         targets.opponentActive.apply(ops.changeStatStage('def', -1)),

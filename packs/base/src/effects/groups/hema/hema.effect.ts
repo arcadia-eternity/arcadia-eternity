@@ -10,6 +10,7 @@ import {
 } from '@arcadia-eternity/battle/authoring'
 import { effectGroup, type EffectLoadingContext } from '@arcadia-eternity/battle/effect-loading'
 import { markOnHit } from '../../shared/marks/apply-mark'
+import { onMarkReceived } from '../../shared/marks/mark-application'
 import { opponentHasMark, requireMark } from '../../shared/marks/mark-queries'
 import { beforeSkillHit, onSkillHit } from '../../shared/skills/skill-events'
 import { nonStatusSkillUse } from '../../shared/skills/skill-queries'
@@ -17,16 +18,13 @@ import { nonStatusSkillUse } from '../../shared/skills/skill-queries'
 const hearing = 'mark_shiqutingjue'
 const smell = 'mark_shiquxiujue'
 const taste = 'mark_shiquweijue'
-const senseLoss = new Set([hearing, smell, taste])
-
-const opponentLostAnySense = targets.opponentActive.condition((_ctx, pets) =>
-  pets.some(pet => pet.marks.some(mark => senseLoss.has(mark.baseId))),
-)
+const senseLoss = [hearing, smell, taste]
+const opponentLostAnySense = opponentHasMark(senseLoss)
 
 @effectGroup({ id: 'hema' })
 export class HemaEffects {
   static build({ marks }: Pick<EffectLoadingContext, 'marks'>) {
-    const lostSenseMarks = [...senseLoss].map(id => requireMark(marks, id))
+    const lostSenseMarks = senseLoss.map(id => requireMark(marks, id))
 
     return defineEffects({
       effect_skill_add_random_sense_loss_to_opponent: markOnHit(
@@ -73,15 +71,7 @@ export class HemaEffects {
         when: conditions.all(conditions.ownerUsesSkill, opponentLostAnySense),
         apply: targets.ownerPet.apply(ops.addRage(5)),
       },
-      effect_emblem_prevent_hearing_loss: {
-        triggers: [EffectTrigger.OnBeforeAddMark],
-        priority: 0,
-        when: conditions.all(
-          conditions.ownerReceivesMark,
-          contexts.addMark.condition((_ctx, events) => events.some(event => event.baseMark.id === hearing)),
-        ),
-        apply: contexts.addMark.apply(ops.disableContext()),
-      },
+      effect_emblem_prevent_hearing_loss: onMarkReceived(hearing, ops.disableContext()),
     })
   }
 }

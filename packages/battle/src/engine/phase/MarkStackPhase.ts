@@ -10,6 +10,7 @@ import {
   type ComputedStageLevel,
 } from '../numericDomain'
 import { Pet } from '../pet'
+import { markTarget } from '../markOwner'
 import { bindStatStage } from './AddMarkPhase'
 import { SynchronousPhase } from './base'
 import { durationForClock, isMarkBeingRemoved, rearmMarkClock } from '../markClock'
@@ -96,6 +97,7 @@ export class MarkStackPhase extends SynchronousPhase<StackContext> {
         if (!owner) return
         const base = BaseStatLevelMark[computedStageLevel](existingMark.statType, level)
         updated = base.createInstance({ id: battle.allocateEventId('mark') as markId })
+        updated.appliedBy = newMark.appliedBy
         updated[computedStageLevel](level)
         updated.duration = existingMark.duration
         updated.config = { ...existingMark.config }
@@ -111,7 +113,7 @@ export class MarkStackPhase extends SynchronousPhase<StackContext> {
         battle.configSystem.releaseScope(existingMark)
       }
       battle.emitMessage(BattleMessageType.MarkUpdate, {
-        target: owner instanceof Pet ? owner.id : 'battle',
+        ...markTarget(owner),
         mark: updated.toMessage(),
       })
       return
@@ -182,7 +184,10 @@ export class MarkStackPhase extends SynchronousPhase<StackContext> {
     // Apply final results
     this.beforeCommit?.()
     this.outcome = 'merged'
-    if (strategy === StackStrategy.replace) existingMark.deferredDamage = newMark.deferredDamage
+    if (strategy === StackStrategy.replace) {
+      existingMark.deferredDamage = newMark.deferredDamage
+      existingMark.appliedBy = newMark.appliedBy
+    }
     rearmMarkClock(battle, existingMark)
     existingMark.attributeSystem.updateBaseValue('stack', finalStacks)
     existingMark.duration = finalDuration
@@ -201,7 +206,7 @@ export class MarkStackPhase extends SynchronousPhase<StackContext> {
     // Transfer bonuses are direct stack grants after the stacking hooks.
     if (this.stackBonus) addMarkStacks(existingMark, this.stackBonus)
     battle.emitMessage(BattleMessageType.MarkUpdate, {
-      target: existingMark.owner instanceof Pet ? existingMark.owner.id : 'battle',
+      ...markTarget(existingMark.owner),
       mark: existingMark.toMessage(),
     })
   }

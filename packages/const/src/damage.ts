@@ -8,6 +8,7 @@ export interface DamageOrigin {
   readonly petId?: string
   readonly skillId?: string
   readonly skillInstanceId?: string
+  readonly skillSequenceId?: number
   readonly skillCategory?: Category
   readonly skillElement?: Element
   readonly skillTags?: readonly string[]

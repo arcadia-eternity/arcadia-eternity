@@ -1,6 +1,5 @@
 import { ops, stageDelta, targets, type Action, type MarkInstance } from '@arcadia-eternity/battle/authoring'
-
-const stats = ['atk', 'def', 'spa', 'spd', 'spe'] as const
+import { combatStats as stats } from './stage-operations'
 
 export function stageLevel(mark: MarkInstance) {
   return mark.isActive && 'statType' in mark && 'level' in mark && typeof mark.level === 'number' ? mark.level : 0

@@ -59,6 +59,7 @@ export class ExclusiveStatBonusEffects {
     }
 
     const confusionChance = numberParam({
+      markId: confusion.id,
       default: 10,
       tags: ['skill_effect_probability'],
     })
@@ -119,6 +120,7 @@ export class ExclusiveStatBonusEffects {
         },
       },
       effect_mark_replace_selected_skill_with_repeat_enabler: {
+        operations: ['setSkill'],
         triggers: [EffectTrigger.BeforeUseSkillCheck],
         when: conditions.ownerUsesSkill,
         apply: ctx => {

@@ -7,7 +7,7 @@ import {
   type PlayerSelection,
 } from '@arcadia-eternity/const'
 import type { Battle } from '../engine/battle'
-import { AIPlayer } from '../engine/player'
+import { chooseAction } from '../engine/controller'
 
 export type TrainingCommand =
   | { type: 'inspect' }
@@ -33,7 +33,7 @@ export function runTrainingCommand(battle: Battle, command: TrainingCommand) {
     (battle.currentPhase === BattlePhase.SelectionPhase ||
       (battle.currentPhase === BattlePhase.SwitchPhase && !battle.simultaneousSwitchSkills))
   if (command.type !== 'inspect' && !editable) throw new Error('请在回合选择阶段使用训练面板')
-  const ai = battle.playerB instanceof AIPlayer ? battle.playerB : undefined
+  const ai = [battle.playerB, battle.playerA].find(player => player.controller)
 
   switch (command.type) {
     case 'set-hp': {
@@ -58,7 +58,7 @@ export function runTrainingCommand(battle: Battle, command: TrainingCommand) {
         const queued = actionKey(ai.selection)
         const available = ai.getAvailableSelection()
         if (available.length && !available.some(action => actionKey(action) === queued)) {
-          battle.setSelection(ai.makeAIDecision())
+          battle.setSelection(chooseAction(ai))
         }
       }
       battle.emitMessage(BattleMessageType.RageChange, {
@@ -74,7 +74,7 @@ export function runTrainingCommand(battle: Battle, command: TrainingCommand) {
       if (!ai || !ai.getAvailableSelection().length) throw new Error('当前没有可选的 AI 操作')
       const selection =
         command.key === undefined
-          ? ai.makeAIDecision()
+          ? chooseAction(ai)
           : ai.getAvailableSelection().find(action => actionKey(action) === command.key)
       if (!selection || !battle.setSelection(selection)) throw new Error('该 AI 操作当前不可用')
       break

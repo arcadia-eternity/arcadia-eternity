@@ -4,6 +4,7 @@ import {
   conditions,
   contexts,
   defineEffects,
+  numberParam,
   EffectTrigger,
   ops,
   targets,
@@ -20,6 +21,7 @@ import { beforeSkillHit, onSkillHit } from '../../shared/skills/skill-events'
 
 const CONTRACT = 'mark_emoqiyue'
 const FEAR = 'mark_kongju'
+const fearChance = numberParam({ default: 20, markId: FEAR, tags: ['skill_effect_probability'] })
 
 const opponentHasContract = activeOpponentMarks(CONTRACT).condition(checks.exists())
 
@@ -102,11 +104,10 @@ export class XiaoxiaoemoEffects {
         ownerActive.apply(ops.heal(60)),
         ownerHpBelowOpponent,
       ),
-      effect_skill_add_mark_opponent_kongju_20_percent_if_opponent_has_mark_emoqiyue: onSkillHit(
-        opponentActive.apply(ops.addMark(fear)),
-        opponentHasContract,
-        conditions.chance(20),
-      ),
+      effect_skill_add_mark_opponent_kongju_20_percent_if_opponent_has_mark_emoqiyue: {
+        parameters: { chance: fearChance },
+        ...onSkillHit(opponentActive.apply(ops.addMark(fear)), opponentHasContract, conditions.chance(fearChance)),
+      },
       effect_skill_add_crit_rate_30_percent_if_hp_lt_opponent: {
         triggers: [EffectTrigger.BeforeUseSkillCheck],
         priority: 0,

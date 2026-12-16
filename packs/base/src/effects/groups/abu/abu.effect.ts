@@ -14,13 +14,13 @@ import { effectGroup, type EffectLoadingContext } from '@arcadia-eternity/battle
 import { nonEffectStrikeDamage } from '../../shared/damage/damage-conditions'
 import { preventedBySourceMark } from '../../shared/damage/damage-result'
 import { markOnHit } from '../../shared/marks/apply-mark'
+import { modifyAppliedMark } from '../../shared/marks/mark-application'
 import { activeOwnerMarks, requireMark } from '../../shared/marks/mark-queries'
 import { repeatedUse } from '../../shared/skills/consecutive-uses'
 import { previousMiss } from '../../shared/skills/previous-miss'
 import { afterSkillCheck, onSkillHit } from '../../shared/skills/skill-events'
 
 const ABILITY = 'mark_ability_abu'
-const EMBLEM = 'mark_emblem_abu'
 const CURSE = 'mark_zuzhou'
 const BANDAGE_SUBSTITUTE = 'mark_bengdaitishen'
 const ABU_RESENTMENT = 'mark_abuzhiyuan'
@@ -38,7 +38,6 @@ export class AbuEffects {
     const mentalRestraint = requireMark(marks, MENTAL_RESTRAINT)
 
     const ownerHasAbility = activeOwnerMarks(ABILITY)
-    const ownerHasEmblem = activeOwnerMarks(EMBLEM)
     const ownerHasResentment = activeOwnerMarks(ABU_RESENTMENT)
 
     const repeatedHit = conditions.all(
@@ -56,16 +55,7 @@ export class AbuEffects {
         conditions.ownerIsActive,
         ownerHasAbility.condition(checks.exists()),
       ),
-      effect_emblem_set_applied_zuzhou_duration_2_turns: {
-        triggers: [EffectTrigger.OnBeforeAddMark],
-        priority: 0,
-        when: conditions.all(
-          conditions.ownerAddsMark,
-          ownerHasEmblem.condition(checks.exists()),
-          contexts.addMark.condition((_, events) => events.some(({ baseMark }) => baseMark.id === CURSE)),
-        ),
-        apply: contexts.addMark.apply(ops.setMarkDuration(2)),
-      },
+      effect_emblem_set_applied_zuzhou_duration_2_turns: modifyAppliedMark(CURSE, 'duration', 'override', 2),
       effect_skill_reduce_opponent_def_1_stage_after_repeated_use_without_miss: {
         triggers: [EffectTrigger.BeforeHit],
         when: repeatedHit,
@@ -101,6 +91,7 @@ export class AbuEffects {
         ),
       },
       effect_mark_spend_rage_equal_to_half_prevented_damage_rounded_up: {
+        operations: [{ operation: 'reduceRage', target: 'self' }],
         triggers: [EffectTrigger.OnDamagePrevented],
         when: conditions.selfBeDamaged,
         apply: ctx => {

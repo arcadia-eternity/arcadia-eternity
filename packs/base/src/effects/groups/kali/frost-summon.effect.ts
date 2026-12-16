@@ -25,7 +25,7 @@ import { afterSkillCheck, beforeSkillHit, onSkillHit } from '../../shared/skills
 const rankIds = ['mark_yijibingyao', 'mark_erjibingyao', 'mark_sanjibingyao'] as const
 const ascensionId = 'mark_bingmo'
 const exposureId = 'mark_ningshuang'
-const ranks = targets.ownerMarks.where(mark => mark.isActive && rankIds.some(id => id === mark.baseId))
+const ranks = targets.ownerMarks.byMarkId(rankIds).where(mark => mark.isActive)
 const rank = ranks.select(mark => rankIds.findIndex(id => id === mark.baseId) + 1).first()
 const ascension = activeOwnerMarks(ascensionId)
 const hasRank = ranks.condition((_, marks) => marks.length > 0)
@@ -57,19 +57,22 @@ export class FrostSummonEffects {
     const ascensionMark = requireMark(marks, ascensionId)
     const exposure = requireMark(marks, exposureId)
     const freeze = requireMark(marks, 'mark_bingdong')
+    const freezeChance = numberParam({ default: 35, markId: freeze.id, tags: ['skill_effect_probability'] })
     const addFirstRank = targets.ownerPet.apply(ops.addMark(rankMarks[0]))
     const replaceRank = actions.sequence(
       ranks.apply(ops.removeMark()),
       targets.ownerPet.apply(ops.addMark(rankMarks[2])),
     )
-    const healQuarter = targets.ownerPet.apply(
-      ops.heal(targets.ownerPet.select(pet => Math.floor(pet.stat.maxHp / 4)).first()),
-    )
+    const healQuarter = targets.ownerPet.apply(ops.healByMaxHp(25))
     return defineEffects({
       effect_mark_increase_outgoing_physical_damage_10_percent: outgoingPhysicalDamageBonus(10),
       effect_mark_increase_outgoing_physical_damage_15_percent: outgoingPhysicalDamageBonus(15),
       effect_mark_increase_outgoing_physical_damage_20_percent: outgoingPhysicalDamageBonus(20),
       effect_ability_upgrade_frost_summon_every_two_rounds: {
+        operations: [
+          { operation: 'removeMark', target: 'self' },
+          { operation: 'addMark', target: 'self' },
+        ],
         triggers: [EffectTrigger.OnAnyMarkAdded, EffectTrigger.TurnEnd],
         when: ctx =>
           ctx.trigger === EffectTrigger.TurnEnd
@@ -106,7 +109,7 @@ export class FrostSummonEffects {
       ),
       effect_skill_add_power_45_if_frost_summon_rank_at_least_two: addSkillPower(
         45,
-        ranks.condition((_, marks) => marks.some(mark => mark.baseId === rankIds[1] || mark.baseId === rankIds[2])),
+        ranks.byMarkId(rankIds.slice(1)).condition((_, marks) => marks.length > 0),
       ),
       effect_skill_apply_ice_damage_exposure: markOnHit(targets.opponentActive, exposure),
       effect_mark_increase_next_incoming_ice_attack_damage_80_percent: {
@@ -121,21 +124,33 @@ export class FrostSummonEffects {
         when: conditions.all(conditions.selfUsesSkill, hasRank, conditions.chance(chance35)),
         apply: targets.opponentActive.apply(ops.changeStatStage('def', -1)),
       },
-      effect_skill_reduce_frost_summon_rank_one_and_heal_self_quarter_hp: onSkillHit(ctx => {
-        const level = ctx.read(rank)
-        if (level === undefined) return
-        ranks.apply(ops.removeMark())(ctx)
-        if (level > 1) targets.ownerPet.apply(ops.addMark(rankMarks[level - 2]))(ctx)
-        healQuarter(ctx)
-      }, hasRank),
+      effect_skill_reduce_frost_summon_rank_one_and_heal_self_quarter_hp: {
+        operations: [
+          { operation: 'removeMark', target: 'self' },
+          { operation: 'addMark', target: 'self' },
+          { operation: 'heal', target: 'self' },
+        ],
+        markRelations: [
+          { operation: 'check', target: 'self', markId: rankIds },
+          { operation: 'remove', target: 'self', markId: rankIds },
+          { operation: 'add', target: 'self', markId: rankIds.slice(0, 2) },
+        ],
+        ...onSkillHit(ctx => {
+          const level = ctx.read(rank)
+          if (level === undefined) return
+          ranks.apply(ops.removeMark())(ctx)
+          if (level > 1) targets.ownerPet.apply(ops.addMark(rankMarks[level - 2]))(ctx)
+          healQuarter(ctx)
+        }, hasRank),
+      },
       effect_skill_reduce_opponent_spe_1_stage_if_frost_summon_rank_three: beforeSkillHit(
         targets.opponentActive.apply(ops.changeStatStage('spe', -1)),
         activeOwnerMarks(rankIds[2]).condition((_, marks) => marks.length > 0),
       ),
       effect_skill_add_mark_opponent_bingdong_35_percent: {
         triggers: [EffectTrigger.OnHit],
-        parameters: { probability: chance35 },
-        when: conditions.all(conditions.selfUsesSkill, conditions.chance(chance35)),
+        parameters: { probability: freezeChance },
+        when: conditions.all(conditions.selfUsesSkill, conditions.chance(freezeChance)),
         apply: targets.opponentActive.apply(ops.addMark(freeze)),
       },
       effect_skill_set_frost_summon_rank_three: onSkillHit(

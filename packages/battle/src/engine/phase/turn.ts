@@ -1,5 +1,5 @@
 import { changeRage } from './rage'
-import { EffectTrigger, BattleMessageType, BattleStatus, BattlePhase } from '@arcadia-eternity/const'
+import { EffectTrigger, BattleMessageType } from '@arcadia-eternity/const'
 import { InteractivePhase } from './base'
 import { TurnContext, RageContext, UseSkillContext, SwitchPetContext } from '../context'
 import { SkillPhase } from './skill'
@@ -49,14 +49,19 @@ export function executeTurnOperation(context: TurnContext, battle: Battle): void
 
   battle.currentTurn = nextTurn(battle)
 
-  battle.emitMessage(BattleMessageType.TurnStart, {
-    turn: battle.currentTurn,
-  })
+  battle.emitMessage(
+    BattleMessageType.TurnStart,
+    {
+      turn: battle.currentTurn,
+    },
+    context,
+  )
 
   // Process player selections and create phases for queuing
   const scheduled: ScheduledWindow[] = []
 
   for (const selection of [battle.playerA.selection, battle.playerB.selection]) {
+    if (battle.victor) break
     const player = battle.getPlayerByID(selection.player)
 
     switch (selection.type) {
@@ -81,13 +86,7 @@ export function executeTurnOperation(context: TurnContext, battle: Battle): void
         scheduled.push({ player })
         break
       case 'surrender': {
-        const player = battle.getPlayerByID(selection.player)
-        battle.victor = battle.getOpponent(player)
-        battle.status = BattleStatus.Ended
-        battle.currentPhase = BattlePhase.Ended
-        // 停止所有计时器
-        battle.timerManager.stopAllTimers()
-        battle.getVictor(true)
+        battle.abandonPlayer(selection.player)
         return
       }
       default:
@@ -103,10 +102,12 @@ export function executeTurnOperation(context: TurnContext, battle: Battle): void
   context.contextQueue = [...context.contexts]
 
   try {
+    if (battle.victor) return
     battle.applyEffects(context, EffectTrigger.TurnStart)
 
     // Execute all phases in sorted order
     for (const { player, action } of scheduled) {
+      if (battle.victor) return
       withMarkAction(battle, { pet: player.activePet, playerId: player.id }, boundary => {
         if (action) {
           context.contextQueue.pop()
@@ -114,20 +115,26 @@ export function executeTurnOperation(context: TurnContext, battle: Battle): void
             action instanceof UseSkillContext ? new SkillPhase(action) : new SwitchPetPhase(action),
           )
         }
-        updateActionMarks(context, boundary)
+        if (!battle.victor) updateActionMarks(context, boundary)
       })
       battle.phaseManager.run(new MarkCleanupPhase(battle, context))
     }
 
     // Apply TurnEnd effects before adding rage (correct timing)
+    if (battle.victor) return
     battle.applyEffects(context, EffectTrigger.TurnEnd)
+    if (battle.victor) return
     addTurnRage(context, battle) // Add rage at turn end
     updateTurnMark(context, battle)
     battle.phaseManager.run(new MarkCleanupPhase(battle, context))
   } finally {
-    battle.emitMessage(BattleMessageType.TurnEnd, {
-      turn: battle.currentTurn,
-    })
+    battle.emitMessage(
+      BattleMessageType.TurnEnd,
+      {
+        turn: battle.currentTurn,
+      },
+      context,
+    )
   }
 }
 
@@ -135,9 +142,10 @@ export function executeTurnOperation(context: TurnContext, battle: Battle): void
  * Add rage to all players at turn end
  */
 function addTurnRage(context: TurnContext, battle: Battle): void {
-  ;[battle.playerA, battle.playerB].forEach(player => {
+  for (const player of [battle.playerA, battle.playerB]) {
+    if (battle.victor) return
     changeRage(new RageContext(context, player, 'turn', 'add', player.activePet.stat.ragePerTurn))
-  })
+  }
 }
 
 /**
@@ -147,21 +155,19 @@ function updateTurnMark(context: TurnContext, battle: Battle): void {
   // Collect all marks that need updating
   const allMarks = [
     ...battle.marks, // Battle-level marks (weather, etc.)
+    ...battle.playerA.marks,
+    ...battle.playerB.marks,
     ...battle.playerA.activePet.marks,
     ...battle.playerB.activePet.marks,
   ]
 
   // Update each mark using MarkUpdatePhase
-  allMarks.forEach(mark => {
+  for (const mark of allMarks) {
+    if (battle.victor) return
     if (mark.isActive && !mark.actionClock) {
       battle.phaseManager.run(new MarkUpdatePhase(battle, context, mark))
     }
-  })
-
-  // Filter out inactive marks after all updates
-  battle.marks = battle.marks.filter(mark => mark.isActive)
-  battle.playerA.activePet.marks = battle.playerA.activePet.marks.filter(mark => mark.isActive)
-  battle.playerB.activePet.marks = battle.playerB.activePet.marks.filter(mark => mark.isActive)
+  }
 }
 
 function compareActions(a: ScheduledWindow, b: ScheduledWindow): number {

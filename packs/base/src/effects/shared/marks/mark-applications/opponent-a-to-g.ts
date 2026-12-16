@@ -45,7 +45,11 @@ export function buildOpponentAToG(resolved: ReadonlyMap<string, BaseMark>) {
     effect_skill_add_mark_opponent_cuimian: markOnHit(targets.opponentActive, resolved.get('mark_cuimian')!),
     effect_skill_add_mark_opponent_dongshang_10_percent: (() => {
       const parameters = {
-        condition_1_1_percent: numberParam({ default: 10, tags: ['skill_effect_probability'], legacyAliases: [] }),
+        condition_1_1_percent: numberParam({
+          default: 10,
+          markId: 'mark_dongshang',
+          tags: ['skill_effect_probability'],
+        }),
       }
       return {
         triggers: [EffectTrigger.OnHit] as const,

@@ -86,6 +86,7 @@ export class HatredEffects {
         afterOpponentSkill,
       ),
       effect_mark_boost_next_attack_50_and_halve_next_hit: {
+        operations: ['modifyDamage', 'removeMark'],
         triggers: [EffectTrigger.OnBeforeCalculateDamage, EffectTrigger.OnDamage],
         when: conditions.any(incoming, outgoing),
         apply: ctx => {
@@ -109,7 +110,7 @@ export class HatredEffects {
             .where(entry => entry.isActive && entry.tags.includes('exceptional'))
             .condition(checks.exists()),
         ),
-        apply: owner.apply(ops.heal(ownerPetValues.maxHpDividedBy(4))),
+        apply: owner.apply(ops.healByMaxHp(25)),
       },
       effect_skill_gain_negative_mark_reflection: markOnHit(owner, mark('mark_xinlingfanshe')),
     })

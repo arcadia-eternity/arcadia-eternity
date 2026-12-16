@@ -13,8 +13,7 @@ import { nonEffectStrikeDamage } from '../../shared/damage/damage-conditions'
 import { ownerHasActiveMark, requireMark, targetHasMark } from '../../shared/marks/mark-queries'
 import { afterSkillCheck, beforeSkillHit, onSkillHit } from '../../shared/skills/skill-events'
 
-const fearChanceTag = 'weiyan_fear_chance'
-const fearChance = numberParam({ default: 40, tags: ['skill_effect_probability', fearChanceTag] })
+const fearChance = numberParam({ default: 40, markId: 'mark_haipa', tags: ['skill_effect_probability'] })
 const attackSkill = contexts.skillUse.condition((_, uses) => uses.some(use => use.category !== 'Status'))
 
 @effectGroup({ id: 'xiushi' })
@@ -55,7 +54,13 @@ export class LionDanceEffects {
       },
       effect_emblem_increase_weiyan_fear_chance_10_percentage_points: {
         triggers: [EffectTrigger.OnBattleStart],
-        apply: targets.ownerPet.apply(ops.addTaggedParameterModifier(fearChanceTag, 'delta', 10)),
+        apply: targets.ownerPet.apply(
+          ops.addSkillParameterModifier(
+            { baseId: 'skill_weiyan', markRelation: { operation: 'add', markId: 'mark_haipa' }, role: 'probability' },
+            'delta',
+            10,
+          ),
+        ),
       },
       effect_skill_add_self_xingshi_3449_on_hit: onSkillHit(addSelfMark('mark_xingshi_3449')),
       effect_skill_add_self_shuishi_on_hit: onSkillHit(addSelfMark('mark_shuishi')),
@@ -67,6 +72,7 @@ export class LionDanceEffects {
       effect_skill_set_2_to_3_hits_if_owner_has_xingshi_3449: twoOrThreeHitsWith('mark_xingshi_3449'),
       effect_skill_set_2_to_3_hits_if_owner_has_shuishi: twoOrThreeHitsWith('mark_shuishi'),
       effect_mark_reflect_quarter_attack_damage_capped_at_owner_max_hp: {
+        operations: ['dealDamage'],
         triggers: [EffectTrigger.OnDamage],
         when: conditions.all(conditions.selfBeDamaged, nonEffectStrikeDamage),
         apply: ctx => {

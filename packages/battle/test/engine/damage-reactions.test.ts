@@ -18,8 +18,8 @@ import {
   type effectId,
 } from '@arcadia-eternity/battle/engine'
 import { officialDamageBenefitEffects } from '../../../../packs/base/src/effects/shared/damage/damage-benefits.effect'
-import { VitalSequencesGeneratedEffects } from '../../../../packs/base/src/effects/shared/health/vital-sequences.effect'
-import { engineEffect, makeScenario } from './scenario'
+import { generatedVitalSequences } from '../../../../packs/base/src/effects/shared/health/vital-sequences.effect'
+import { engineEffect, installEffectParameters, makeScenario } from './scenario'
 
 const battles: Battle[] = []
 beforeAll(() => setGlobalLogger({ debug() {}, info() {}, warn() {}, error() {} }))
@@ -31,6 +31,10 @@ function setup() {
   const fixture = makeScenario(817)
   const { battle, a, b } = fixture
   battles.push(battle)
+  installEffectParameters(battle.configSystem, {
+    drain: officialDamageBenefitEffects.effect_skill_heal_25_percent_damage_dealt,
+    mirror: generatedVitalSequences.effect_mark_reflect_damage_1_4,
+  })
   for (const pet of [...a.team, ...b.team]) {
     pet.marks.splice(0)
     for (const skill of pet.skills) skill.effects.splice(0)
@@ -58,7 +62,7 @@ it('reflects a committed hit and awards the skill drain only for HP lost by its 
   const defender = b.activePet
   const reflector = new BaseMark(
     'fixture/reflect' as baseMarkId,
-    [engineEffect(VitalSequencesGeneratedEffects.build().effect_mark_reflect_damage_1_4)],
+    [engineEffect(generatedVitalSequences.effect_mark_reflect_damage_1_4)],
     debuff.config,
   ).createInstance()
   reflector.setOwner(defender, battle.emitter)
@@ -111,7 +115,7 @@ it.each([
   }).createInstance({ stack: shieldStack })
   const mirror = new BaseMark(
     'fixture/shielded-mirror' as baseMarkId,
-    [engineEffect(VitalSequencesGeneratedEffects.build().effect_mark_reflect_damage_1_4)],
+    [engineEffect(generatedVitalSequences.effect_mark_reflect_damage_1_4)],
     debuff.config,
   ).createInstance()
   for (const mark of [shield, mirror]) {
@@ -162,7 +166,7 @@ it('two reflecting marks may each react once on the same damage chain', () => {
   // The same printed effect on two distinct instances can respond independently.
   const mirror = new BaseMark(
     'fixture/mirror' as baseMarkId,
-    [engineEffect(VitalSequencesGeneratedEffects.build().effect_mark_reflect_damage_1_4)],
+    [engineEffect(generatedVitalSequences.effect_mark_reflect_damage_1_4)],
     debuff.config,
   )
   for (const pet of [a.activePet, b.activePet]) {
@@ -222,9 +226,11 @@ it('a mark cannot spend its modifier payment again to prevent the same damage', 
 it('retains the reflecting pet after its final mark stack pays the reaction cost', () => {
   const { battle, a, b, use, skill, committed, debuff } = setup()
   const defender = b.activePet
+  const reflect = generatedVitalSequences.effect_mark_reflect_damage
+  installEffectParameters(battle.configSystem, { reflect })
   const reflector = new BaseMark(
     'fixture/consumed-mirror' as baseMarkId,
-    [engineEffect(VitalSequencesGeneratedEffects.build().effect_mark_reflect_damage)],
+    [engineEffect(reflect)],
     debuff.config,
   ).createInstance({ stack: 1 })
   reflector.setOwner(defender, battle.emitter)

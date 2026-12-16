@@ -15,7 +15,7 @@ import {
 } from '@arcadia-eternity/battle/engine'
 import { ElementalEmpowermentEffects } from '../../../../packs/base/src/effects/groups/fenni/elemental-empowerment.effect'
 import { RecordConsecutiveUses } from '../../../../packs/base/src/effects/shared/skills/record-consecutive-uses.effect'
-import { engineEffect, makeScenario } from './scenario'
+import { engineEffect, installEffectParameters, makeScenario } from './scenario'
 
 const battles: Battle[] = []
 beforeAll(() => setGlobalLogger({ debug() {}, info() {}, warn() {}, error() {} }))
@@ -40,6 +40,7 @@ function fixture() {
   const empowerment = makeMark('mark_yanhua')
   const marks = new Map([empowerment, makeMark('mark_shaoshang'), makeMark('mark_hunmi')].map(mark => [mark.id, mark]))
   const effects = ElementalEmpowermentEffects.build({ marks })
+  installEffectParameters(f.battle.configSystem, effects)
   const cast = (player = f.a, skill = player.activePet.skills[0]) =>
     new UseSkillContext(new TurnContext(f.battle), player, player.activePet, AttackTargetOpinion.opponent, skill)
   return { ...f, empowerment, effects, makeMark, attach, cast }

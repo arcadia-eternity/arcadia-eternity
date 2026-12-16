@@ -1,9 +1,11 @@
 import {
   actions,
   attributeModifierPoints,
+  checks,
   conditions,
   contexts,
   defineEffects,
+  numberParam,
   EffectTrigger,
   ops,
   targets,
@@ -15,9 +17,12 @@ import { opponentActiveValues, ownerPetValues } from '../../shared/attributes/pe
 import { changeDamagePercent } from '../../shared/damage/damage-actions'
 import { nonEffectStrikeDamage, physicalDamage } from '../../shared/damage/damage-conditions'
 import { markOnHit } from '../../shared/marks/apply-mark'
-import { requireMark } from '../../shared/marks/mark-queries'
+import { activeOpponentMarks, requireMark } from '../../shared/marks/mark-queries'
 import { repeatedUse } from '../../shared/skills/consecutive-uses'
 import { beforeSkillHit, onSkillHit } from '../../shared/skills/skill-events'
+import { modifySkills } from '../../shared/skills/skill-modifiers'
+
+const stageChance = numberParam({ default: 50, tags: ['skill_effect_probability'] })
 
 const aboveOpponent = above(ownerPetValues.hp, opponentActiveValues.hp)
 const belowOpponent = below(ownerPetValues.hp, opponentActiveValues.hp)
@@ -39,9 +44,6 @@ export class LaikaEffects {
     const safeguard = requireMark(marks, 'mark_yongshengjidian')
     const bleed = requireMark(marks, 'mark_qiangliliuxie')
     const drinkBlood = requireMark(marks, 'mark_yinxue')
-    const diseasedDamageTarget = contexts.damage.condition((_, events) =>
-      events.some(event => event.target.marks.some(mark => mark.baseId === disease.id && mark.isActive)),
-    )
     const speedBonus = values
       .combine(ownerHealth, opponentHealth, (own, opponent) => attributeModifierPoints(own > opponent ? 50 : 0))
       .follow({ key: 'health-comparison-speed' })
@@ -64,16 +66,7 @@ export class LaikaEffects {
         when: conditions.all(conditions.selfUsesSkill, belowOpponent, nonEffectStrikeDamage),
         apply: changeDamagePercent(50),
       },
-      effect_emblem_reduce_fennuzhixue_rage_cost_5: {
-        triggers: [EffectTrigger.BeforeUseSkillCheck],
-        when: conditions.all(
-          conditions.sourceOwnsEvent,
-          contexts.skillUse.condition((_, casts) => casts.some(cast => cast.skill.baseId === 'skill_fennuzhixue')),
-        ),
-        apply: contexts.skillUse
-          .property('rage')
-          .apply(ops.assign(contexts.skillUse.select(cast => Math.max(0, cast.rage - 5)).first())),
-      },
+      effect_emblem_reduce_fennuzhixue_rage_cost_5: modifySkills({ baseId: 'skill_fennuzhixue' }, 'rage', 'delta', -5),
       effect_skill_deal_50_fixed_damage_if_hp_above_opponent: beforeSkillHit(
         targets.skillTarget.apply(ops.dealDamage(50)),
         aboveOpponent,
@@ -93,22 +86,30 @@ export class LaikaEffects {
         when: conditions.all(conditions.selfBeDamaged, nonEffectStrikeDamage, physicalDamage),
         apply: changeDamagePercent(25),
       },
-      effect_skill_reduce_opponent_def_1_stage_50_percent_if_hp_above_opponent: beforeSkillHit(
-        targets.skillTarget.apply(ops.changeStatStage('def', -1)),
-        aboveOpponent,
-        conditions.chance(50),
-      ),
-      effect_skill_raise_spd_1_stage_50_percent_if_hp_below_opponent: beforeSkillHit(
-        targets.ownerPet.apply(ops.changeStatStage('spd', 1)),
-        belowOpponent,
-        conditions.chance(50),
-      ),
+      effect_skill_reduce_opponent_def_1_stage_50_percent_if_hp_above_opponent: {
+        parameters: { chance: stageChance },
+        ...beforeSkillHit(
+          targets.skillTarget.apply(ops.changeStatStage('def', -1)),
+          aboveOpponent,
+          conditions.chance(stageChance),
+        ),
+      },
+      effect_skill_raise_spd_1_stage_50_percent_if_hp_below_opponent: {
+        parameters: { chance: stageChance },
+        ...beforeSkillHit(
+          targets.ownerPet.apply(ops.changeStatStage('spd', 1)),
+          belowOpponent,
+          conditions.chance(stageChance),
+        ),
+      },
       effect_skill_heal_quarter_damage_dealt_if_target_has_disease: {
         triggers: [EffectTrigger.OnDamage],
-        when: conditions.all(conditions.selfUsesSkill, nonEffectStrikeDamage, diseasedDamageTarget),
-        apply: targets.ownerPet.apply(
-          ops.heal(contexts.damageResult.select(result => Math.floor(result.hpLoss / 4)).first()),
+        when: conditions.all(
+          conditions.selfUsesSkill,
+          nonEffectStrikeDamage,
+          activeOpponentMarks(disease.id).condition(checks.exists()),
         ),
+        apply: targets.ownerPet.apply(ops.lifesteal(25)),
       },
       effect_skill_add_mark_shoulie: markOnHit(targets.ownerPet, hunt),
       effect_mark_next_skill_sure_hit: {

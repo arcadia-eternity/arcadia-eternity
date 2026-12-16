@@ -8,7 +8,13 @@ import type {
   ServerEnvironmentDescriptor,
   ServerEnvironmentContent,
 } from '@arcadia-eternity/protocol'
-import type { BattleState, PlayerSelection } from '@arcadia-eternity/const'
+import {
+  BattleHistory,
+  BattleMessageType,
+  type BattleMessage,
+  type BattleState,
+  type PlayerSelection,
+} from '@arcadia-eternity/const'
 import { createSingleProcessApp } from '../src/runtime/app'
 import input from '../../battle/test/fixtures/official-switch.input.json'
 import { createNpmFixture } from './fixtures/npm'
@@ -345,6 +351,15 @@ it('exposes safe live metadata and terminates only the selected battle after aut
 it('runs native rooms using server seats despite identical profile IDs; preserves secrecy and rejects forged actions', async () => {
   const baseline = AttributeSystem.getGlobalMemoryStats().totalInstances
   const { app, a, b, spectator } = await start()
+  const events = new BattleHistory()
+  const legacy: number[] = []
+  a.socket.on('battleEvent', (message: BattleMessage) => {
+    if (message.type === BattleMessageType.Damage) {
+      expect(message.data).not.toHaveProperty('result')
+      legacy.push(message.data.damage)
+    }
+    events.accept(message)
+  })
   expect(a.session.seatId).not.toBe(b.session.seatId)
   const info = await success<PrivateRoomInfo>(a.socket, 'getCurrentPrivateRoom')
   expect(info.players.map(p => p.playerId)).toEqual([a.session.seatId, b.session.seatId])
@@ -399,6 +414,19 @@ it('runs native rooms using server seats despite identical profile IDs; preserve
     status: 'ERROR',
     code: 'STALE_ACTION',
   })
+  const hits = events.query(BattleMessageType.Damage).all()
+  expect(hits.length).toBeGreaterThan(0)
+  expect(hits.map(hit => hit.data.damage)).toEqual(legacy)
+  expect(hits.every(hit => Number.isSafeInteger(hit.data.hpLoss))).toBe(true)
+  expect(events.findParent(hits[0].sequenceId!, BattleMessageType.SkillUse)?.data.user).toBe(hits[0].data.actorId)
+  expect(
+    events
+      .query(BattleMessageType.RageChange)
+      .where(event => event.data.reason === 'skill')
+      .all()
+      .map(event => event.data.spent),
+  ).toEqual([expect.any(Number), expect.any(Number)])
+  expect((await success<PlayerSelection[]>(a.socket, 'getAvailableSelection')).length).toBeGreaterThan(0)
   await app.stop()
   expect(app.rooms.size).toBe(0)
   expect(app.sessions.size).toBe(0)

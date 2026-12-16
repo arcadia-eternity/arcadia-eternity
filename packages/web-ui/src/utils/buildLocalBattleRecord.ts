@@ -1,5 +1,6 @@
 import { BattleMessageType, type BattleState } from '@arcadia-eternity/const'
 import { diff } from 'jsondiffpatch'
+import { toRaw } from 'vue'
 import type { TimestampedBattleMessage } from '@/symbol/battlelog'
 import type { BattleRecord } from '@/types/localBattleRecord'
 import { applyBattleStateDelta } from './battleStateDelta'
@@ -44,7 +45,10 @@ export function buildLocalBattleRecord(
     winner_id: winner,
     battle_result: winner === null ? 'draw' : winner === a.id ? 'player_a_wins' : 'player_b_wins',
     end_reason: reason === 'total_time_timeout' ? 'timeout' : reason,
-    battle_messages: log.map(({ receivedAt: _receivedAt, ...message }) => message),
+    battle_messages: log.map(entry => {
+      const { receivedAt: _receivedAt, ...message } = toRaw(entry)
+      return message
+    }),
     final_state: finalState,
     metadata: { source },
     created_at: endedAt,

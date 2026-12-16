@@ -1,5 +1,39 @@
 # Changelog
 
+## [6.12.0](https://github.com/arcadia-eternity/arcadia-eternity/compare/data-pack-base-v6.11.0...data-pack-base-v6.12.0) (2026-12-16)
+
+
+### ✨ Features
+
+* **battle:** add percentage healing and damage reflection and refine stat stage matching ([2950be5](https://github.com/arcadia-eternity/arcadia-eternity/commit/2950be5ff04de550668e5d602a8a044eae189f1f))
+* **battle:** apply continuous modifiers to matching skills and mark switch rules ([d968044](https://github.com/arcadia-eternity/arcadia-eternity/commit/d96804486b983d0251cf57f38f0ad4b5fd61794a))
+* **battle:** apply scoped event modifiers to marks, healing and damage ([3325082](https://github.com/arcadia-eternity/arcadia-eternity/commit/3325082d28dea0e18007890d1fdb710bc7d49da1))
+* **battle:** complete base effect operation metadata and apply experience modifiers ([9750534](https://github.com/arcadia-eternity/arcadia-eternity/commit/9750534917c0a72606b82efac62c4224ff353b93))
+* **battle:** derive skill mark relations from selectors and effect declarations ([1867bff](https://github.com/arcadia-eternity/arcadia-eternity/commit/1867bff9057f78f916a40d0993cfbd3e2709e20b))
+* **battle:** expose skill parameters and tune mark gains and costs by mark ID ([d5654d4](https://github.com/arcadia-eternity/arcadia-eternity/commit/d5654d4408777656ffc587b0892d9271f4025b4b))
+* **battle:** filter effect parameters and modifiers by operation ([e71acc9](https://github.com/arcadia-eternity/arcadia-eternity/commit/e71acc9b39fdc677702eaa974d1a29838b8dcd87))
+* **battle:** infer effect parameters and roles from numeric inputs ([b31c44a](https://github.com/arcadia-eternity/arcadia-eternity/commit/b31c44afeefb767d181cec9d4d84da96dbee8843))
+* **battle:** match skill mark relations by category and complete base pack coverage ([42d352a](https://github.com/arcadia-eternity/arcadia-eternity/commit/42d352af08e4203b7b20ec4ba23ba6cd566fa07b))
+* **battle:** match skill parameter modifiers by mark relation and role ([b88048a](https://github.com/arcadia-eternity/arcadia-eternity/commit/b88048acd773e99b33f607388c5d618bbc2d655d))
+* **battle:** query authored operations on skills and marks and match modifiers ([bfefc23](https://github.com/arcadia-eternity/arcadia-eternity/commit/bfefc23ec5c5af6e6b0701d943ec18af736b0c2d))
+* **battle:** scope effect parameters to skill instances and track mark appliers ([3ae42d0](https://github.com/arcadia-eternity/arcadia-eternity/commit/3ae42d092a5ddfacea693ba3f0678316318bc2db))
+* **battle:** track mark transfers and require operator relation registration ([50537ae](https://github.com/arcadia-eternity/arcadia-eternity/commit/50537aeeb80b15dfe6bd9b9939186daaea608472))
+* **battle:** unify skill and mark parameter modifiers and enforce numeric bounds ([ee19b92](https://github.com/arcadia-eternity/arcadia-eternity/commit/ee19b921a7a4b24caa694f79a0a2a939d3fe6763))
+* **content:** derive skill mark hints from effect parameters for local and public catalogs ([f91a2f8](https://github.com/arcadia-eternity/arcadia-eternity/commit/f91a2f88a84357cd5f4bc73a06e6f5cd217a755a))
+
+
+### 🐛 Bug Fixes
+
+* **base:** bind weakness speed penalty to the creating mark ([7454818](https://github.com/arcadia-eternity/arcadia-eternity/commit/745481888930f97933e75b2a9dc9edfc41db2ee7))
+* **base:** move weakness and status modifiers with transferred marks ([68a739e](https://github.com/arcadia-eternity/arcadia-eternity/commit/68a739ec599b7942d3adec187cb3a7290990dc7a))
+* **base:** remove unused mark application helper after modifier migration ([623a44a](https://github.com/arcadia-eternity/arcadia-eternity/commit/623a44a453c25d5f9a024a43c7cf822a9868053e))
+
+
+### ♻️ Code Refactoring
+
+* **base:** apply emblem bonuses to skill instances and distinguish mark recipients from appliers ([7fbb5fe](https://github.com/arcadia-eternity/arcadia-eternity/commit/7fbb5fe582c3a9f23e3a406713a307f85c4c96fe))
+* **battle:** delegate player decisions to composable battle policies ([c4d93bc](https://github.com/arcadia-eternity/arcadia-eternity/commit/c4d93bc1dcbe817ee9d34da3a3a3616f05a67986))
+
 ## [6.11.0](https://github.com/arcadia-eternity/arcadia-eternity/compare/data-pack-base-v6.10.0...data-pack-base-v6.11.0) (2026-12-14)
 
 

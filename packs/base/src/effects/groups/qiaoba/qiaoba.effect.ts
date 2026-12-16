@@ -12,12 +12,14 @@ import {
 import { effectGroup, type EffectLoadingContext } from '@arcadia-eternity/battle/effect-loading'
 import { changeDamagePercent } from '../../shared/damage/damage-actions'
 import { markOnHit } from '../../shared/marks/apply-mark'
+import { modifyReceivedMark } from '../../shared/marks/mark-application'
 import { activeOwnerMarks, requireMark } from '../../shared/marks/mark-queries'
 import { afterSkillCheck, beforeSkillHit, onSkillHit } from '../../shared/skills/skill-events'
 
 const BLUE_WAVE = 'mark_lanbo'
 const BERSERK = 'mark_baozou'
 const CONFUSION = 'mark_hunmi'
+const stunChance = numberParam({ default: 50, markId: CONFUSION, tags: ['skill_effect_probability'] })
 const FEAR = 'mark_kongju'
 const BLEED = 'mark_liuxie'
 const VULNERABLE = 'mark_yishang'
@@ -36,11 +38,8 @@ export class QiaobaEffects {
     const vulnerable = requireMark(marks, VULNERABLE)
     const shyDodge = requireMark(marks, SHY_DODGE)
 
-    const blueWaveStacks = activeOwnerMarks(BLUE_WAVE).first().attribute('stack')
-    const hasBlueWave =
-      (minimum: number): Condition =>
-      ctx =>
-        (ctx.read(blueWaveStacks) ?? 0) >= minimum
+    const hasBlueWave = (minimum: number): Condition =>
+      activeOwnerMarks(BLUE_WAVE).condition((_, marks) => (marks[0]?.stack ?? 0) >= minimum)
 
     const addBlueWave = targets.ownerPet.apply(ops.addMark(blueWave, { stack: 1 }))
     const addBerserk = targets.ownerPet.apply(ops.addMark(berserk, { stack: 1 }))
@@ -54,9 +53,7 @@ export class QiaobaEffects {
     const selfSpaUp = targets.ownerPet.apply(ops.changeStatStage('spa', 1))
     const selfSpdUp = targets.ownerPet.apply(ops.changeStatStage('spd', 1))
 
-    const healQuarter = targets.ownerPet.apply(
-      ops.heal(targets.ownerPet.select(pet => Math.floor(pet.stat.maxHp * 0.25)).first()),
-    )
+    const healQuarter = targets.ownerPet.apply(ops.healByMaxHp(25))
 
     const selfSkillUse = contexts.skillUse
     const selfSkillPower = selfSkillUse.apply(ops.addPower(35))
@@ -81,19 +78,7 @@ export class QiaobaEffects {
           ctx.parent.stacksAfter >= 3,
         apply: addBerserk,
       },
-      effect_emblem_extend_received_baozou_1_turn: {
-        triggers: [EffectTrigger.OnBeforeAddMark],
-        priority: 0,
-        when: conditions.all(
-          conditions.ownerReceivesMark,
-          contexts.addMark.condition((_, additions) => additions.some(addition => addition.baseMark.id === BERSERK)),
-        ),
-        apply: contexts.addMark.apply(
-          ops.setMarkDuration(
-            contexts.addMark.select(event => (event.duration ?? event.baseMark.config.duration ?? 1) + 1).first(),
-          ),
-        ),
-      },
+      effect_emblem_extend_received_baozou_1_turn: modifyReceivedMark(BERSERK, 'duration', 'delta', 1),
       effect_skill_raise_spa_1_stage_5_percent: {
         triggers: [EffectTrigger.BeforeHit],
         priority: 0,
@@ -120,11 +105,10 @@ export class QiaobaEffects {
       },
       effect_skill_add_mark_opponent_yishang_50_if_lanbo_2_stacks: afterSkillCheck(addVulnerable, hasBlueWave(2)),
       effect_skill_set_4_hits_if_lanbo_3_stacks: afterSkillCheck(selfSkillSetMultihit4, hasBlueWave(3)),
-      effect_skill_add_mark_opponent_hunmi_50_percent_if_lanbo_3_stacks: onSkillHit(
-        addConfusion,
-        hasBlueWave(3),
-        conditions.chance(50),
-      ),
+      effect_skill_add_mark_opponent_hunmi_50_percent_if_lanbo_3_stacks: {
+        parameters: { chance: stunChance },
+        ...onSkillHit(addConfusion, hasBlueWave(3), conditions.chance(stunChance)),
+      },
       effect_skill_add_mark_self_haixiuduobi_on_hit: markOnHit(targets.ownerPet, shyDodge, { stack: 1 }),
       effect_skill_add_mark_opponent_kongju_if_lanbo_3_stacks: onSkillHit(addFear, hasBlueWave(3)),
       effect_mark_amplify_outgoing_skill_damage_100_percent: {

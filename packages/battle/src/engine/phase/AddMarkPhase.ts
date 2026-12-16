@@ -18,9 +18,10 @@ import {
   StackContext,
   type SwitchPetContext,
 } from '../context'
-import type { Battle } from '../battle'
 import { StatLevelMarkInstanceImpl, BaseStatLevelMark, type BaseMark, type MarkInstance } from '../mark'
 import { Pet } from '../pet'
+import { resolveMarkApplication } from '../eventModifiers'
+import { assertMarkScope, markTarget, ownsMarkTarget, type MarkOwner } from '../markOwner'
 import { ContextPhase } from './base'
 import { MarkStackPhase } from './MarkStackPhase'
 import {
@@ -54,6 +55,7 @@ class AddMarkPhase extends ContextPhase<AddMarkContext> {
 
     context.result = undefined
     context.validateCounts()
+    resolveMarkApplication(context)
     // Apply OnBeforeAddMark effects
     battle.applyEffects(context, EffectTrigger.OnBeforeAddMark)
     if (!context.available) {
@@ -64,30 +66,36 @@ class AddMarkPhase extends ContextPhase<AddMarkContext> {
     const contract = markParameterContract(context.baseMark)
     const instanceParams = normalizeMarkInstanceParams(context.baseMark, context.instanceParams)
     contract?.assertInstalled(battle.configSystem)
-    const clock =
+    const config =
       context.baseMark instanceof BaseStatLevelMark
-        ? context.baseMark.config.durationClock
-        : { ...context.baseMark.config, ...context.config }.durationClock
+        ? context.baseMark.config
+        : { ...context.baseMark.config, ...context.config }
+    if (!ownsMarkTarget(battle, context.target)) throw new Error('Foreign mark target')
+    assertMarkScope(context.baseMark, context.target, config.isShield)
+    const clock = config.durationClock
     const actionClock = bindMarkClock(clock, battle, context.target, context.sourceActor)
     if (context.deferredDamage) assertDeferredMarkClock(battle, context.deferredDamage, clock, actionClock)
-    const parameterizedExisting = contract
-      ? context.target.marks.find(mark =>
-          matchesMarkApplication(mark, context.baseMark, context.deferredDamage, actionClock, clock),
-        )
-      : undefined
-    if (parameterizedExisting && !sameMarkInstanceParams(parameterizedExisting.instanceParams, instanceParams)) {
+    const findExisting = () =>
+      context.target.marks.find(mark =>
+        matchesMarkApplication(mark, context.baseMark, context.deferredDamage, actionClock, clock),
+      )
+    const existing = contract || config.mutexGroup ? findExisting() : undefined
+    if (contract && existing && !sameMarkInstanceParams(existing.instanceParams, instanceParams)) {
       context.result = 'parameter-conflict'
       return
     }
 
-    const createMark = () =>
-      context.baseMark.createInstance({
+    const createMark = () => {
+      const mark = context.baseMark.createInstance({
         id: battle.allocateEventId('mark') as markId,
         instanceParams,
         config: context.config,
         duration: context.duration ?? context.config?.duration,
         stack: context.stack ?? context.config?.maxStacks,
       })
+      mark.appliedBy = context.appliedBy
+      return mark
+    }
     const guardedMark = context.baseMark.effects.some(effect =>
       effect.triggers.includes(EffectTrigger.OnCheckMarkTarget),
     )
@@ -95,22 +103,8 @@ class AddMarkPhase extends ContextPhase<AddMarkContext> {
       : undefined
     if (guardedMark && !acceptsMarkTarget(context, guardedMark, context.target)) return
 
-    // Handle mutex group conflicts
-    if (context.baseMark.config.mutexGroup) {
-      // Get existing marks in the same mutex group
-      const existingMarks = context.target.marks.filter(
-        m =>
-          m !== parameterizedExisting &&
-          !isMarkBeingRemoved(m) &&
-          m.config.mutexGroup === context.baseMark.config.mutexGroup,
-      )
-
-      // Remove all conflicting marks using RemoveMarkPhase
-      existingMarks.forEach(mark => {
-        const removeMarkContext = new RemoveMarkContext(context, mark)
-        removeMark(removeMarkContext)
-      })
-    }
+    const stackingTarget = contract || existing?.config.stackable ? existing : undefined
+    if (!clearMarkConflicts(context, context.target, config.mutexGroup, stackingTarget)) return
 
     const newMark = guardedMark ?? createMark()
     if (actionClock) newMark.actionClock = actionClock
@@ -140,11 +134,7 @@ class AddMarkPhase extends ContextPhase<AddMarkContext> {
     }
 
     // Check for existing mark of the same type (for non-stat level marks)
-    const existingMark =
-      existingStatLevelMark ||
-      context.target.marks.find(mark =>
-        matchesMarkApplication(mark, context.baseMark, context.deferredDamage, actionClock, clock),
-      )
+    const existingMark = existingStatLevelMark || findExisting()
 
     if (existingMark || existingOppositeMark) {
       const targetMark = existingMark || existingOppositeMark!
@@ -165,9 +155,11 @@ class AddMarkPhase extends ContextPhase<AddMarkContext> {
         ),
       )
       battle.phaseManager.run(stackPhase)
-      if (stackPhase.outcome !== 'destination-lost') return
+      if (stackPhase.outcome !== 'destination-lost' || markConflicts(context.target, config.mutexGroup).length) return
     }
 
+    if (config.stackable && !(newMark instanceof StatLevelMarkInstanceImpl) && newMark.stack > config.maxStacks)
+      newMark.stack = config.maxStacks
     const target = context.target
     newMark.owner = target
     newMark.emitter = target.emitter
@@ -189,17 +181,37 @@ class AddMarkPhase extends ContextPhase<AddMarkContext> {
     }
     battle.emitMessage(BattleMessageType.MarkApply, {
       baseMarkId: context.baseMark.id,
-      target: owner instanceof Pet ? owner.id : 'battle',
+      ...markTarget(owner),
       mark: newMark.toMessage(),
     })
   }
+}
+
+export function markConflicts(target: MarkOwner, group: string | undefined, keep?: MarkInstance): MarkInstance[] {
+  if (!group) return []
+  return target.marks.filter(mark => mark !== keep && !isMarkBeingRemoved(mark) && mark.config.mutexGroup === group)
+}
+
+export function clearMarkConflicts(
+  context: AddMarkContext | EffectContext<EffectTrigger> | SwitchPetContext,
+  target: MarkOwner,
+  group: string | undefined,
+  keep?: MarkInstance,
+): boolean {
+  const current = markConflicts(target, group, keep)
+  if (!current.length) return true
+  if (current.some(mark => !mark.config.destroyable || marksPendingTransfer.has(mark))) return false
+  for (const mark of current) {
+    if (mark.owner === target) removeMark(new RemoveMarkContext(context, mark))
+  }
+  return !markConflicts(target, group, keep).length
 }
 
 /** Only the incoming mark participates; transfer must not replay ordinary add or creation hooks. */
 export function acceptsMarkTarget(
   parent: AddMarkContext | EffectContext<EffectTrigger> | SwitchPetContext,
   mark: MarkInstance,
-  target: Pet | Battle,
+  target: MarkOwner,
 ): boolean {
   const check = new MarkTargetContext(parent, target)
   check.battle.applyEffects(check, EffectTrigger.OnCheckMarkTarget, mark)

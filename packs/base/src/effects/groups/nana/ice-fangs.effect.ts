@@ -17,7 +17,7 @@ import { afterSkillCheck, beforeSkillHit, onSkillHit } from '../../shared/skills
 import { afterOpponentSkill, skillCategory } from '../../shared/skills/skill-queries'
 
 const fangId = 'mark_cigubingya'
-const freezeChance = numberParam({ default: 30, tags: ['skill_effect_probability'] })
+const freezeChance = numberParam({ default: 30, markId: 'mark_bingdong', tags: ['skill_effect_probability'] })
 const incomingCritical = conditions.all(conditions.selfBeDamaged, nonEffectStrikeDamage, criticalDamage)
 
 @effectGroup({ id: 'nana' })

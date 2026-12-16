@@ -25,10 +25,11 @@ import {
   type baseMarkId,
   type effectId,
 } from '@arcadia-eternity/battle/engine'
-import { compileEffect } from '../../src/engine/content/authoring'
+import { compileEffect, effectParameters } from '../../src/engine/content/authoring'
 import { contexts, ops } from '@arcadia-eternity/battle/authoring'
 import { makeDeferredScenario, advanceDeferredTurn } from './deferred-scenario'
 import { catalogFor } from './snapshot-host'
+import { enableHistory, historyOf } from '../../src/engine/history'
 
 const battles: Battle[] = []
 beforeAll(() => setGlobalLogger({ debug() {}, info() {}, warn() {}, error() {} }))
@@ -227,13 +228,13 @@ it('preserves the cast skill definition if the skill instance transforms before 
 it('applies damage modifiers and shields installed after the cast', () => {
   const base = damageWith().damage
   const changed = damageWith(f => {
-    f.b.activePet.skills[0].effects.push(
-      compileEffect({
-        id: 'fixture/late-bonus',
-        triggers: [EffectTrigger.OnBeforeCalculateDamage],
-        apply: contexts.damage.apply(ops.modifyDamage({ percent: 0, delta: 10 })),
-      }),
-    )
+    const bonus = compileEffect({
+      id: 'fixture/late-bonus',
+      triggers: [EffectTrigger.OnBeforeCalculateDamage],
+      apply: contexts.damage.apply(ops.modifyDamage({ percent: 0, delta: 10 })),
+    })
+    effectParameters(bonus).install(f.battle.configSystem)
+    f.b.activePet.skills[0].effects.push(bonus)
     const shield = new BaseMark('fixture/late-shield' as baseMarkId, [], {
       ...f.mark.config,
       isShield: true,
@@ -297,6 +298,7 @@ it.each([StackStrategy.stack, StackStrategy.refresh, StackStrategy.replace])(
   'applies %s to a second cast from another caster without duplicating the strike',
   stackStrategy => {
     const f = fixture({ stackStrategy })
+    const history = f.battle.history
     const backupSkill = f.a.team[1].skills[0]
     backupSkill.effects.push(...f.skill.effects)
     advanceDeferredTurn(f.battle, 'cast')
@@ -312,6 +314,11 @@ it.each([StackStrategy.stack, StackStrategy.refresh, StackStrategy.replace])(
     for (let i = 0; i < 4; i++) advanceDeferredTurn(f.battle)
     expect(f.damages()).toHaveLength(1)
     expect(f.damages()[0].data.source).toBe(stackStrategy === StackStrategy.replace ? backupSkill.id : f.skill.id)
+    const casts = history.query(BattleMessageType.SkillUse).all()
+    expect(casts).toHaveLength(2)
+    expect(history.findCause(f.damages()[0].sequenceId!, BattleMessageType.SkillUse)).toBe(
+      casts[stackStrategy === StackStrategy.replace ? 1 : 0],
+    )
     expect(f.battle.marks).toHaveLength(0)
   },
 )
@@ -357,8 +364,9 @@ async function submitTurn(battle: Battle, cast: boolean) {
   await ready
 }
 
-it('restores a pending mark across a real selection checkpoint and produces the same resolution', async () => {
+it.each([false, true])('restores a pending mark across a real selection checkpoint (history=%s)', async recording => {
   const f = fixture()
+  enableHistory(f.battle, recording)
   const catalog = catalogFor(f).registerContent('mark:' + f.mark.id, f.mark)
   const ready = nextPrompt(f.battle)
   const original = f.battle.startBattle().catch(error => {
@@ -375,6 +383,7 @@ it('restores a pending mark across a real selection checkpoint and produces the 
   expect(f.battle.marks).toHaveLength(0)
   expect(f.damages()).toHaveLength(1)
   const expected = f.damages()[0].data
+  const expectedHistory = historyOf(f.battle)?.read()
   const hp = f.b.activePet.currentHp
   await f.battle.cleanup()
   await original
@@ -398,6 +407,12 @@ it('restores a pending mark across a real selection checkpoint and produces the 
     expect(restored.marks).toHaveLength(0)
     expect(results).toEqual([expected])
     expect(restored.playerB.activePet.currentHp).toBe(hp)
+    expect(historyOf(restored)?.read()).toEqual(expectedHistory)
+    if (recording) {
+      const history = restored.history
+      const damage = history.query(BattleMessageType.Damage).all()[0]
+      expect(history.findCause(damage.sequenceId!, BattleMessageType.SkillUse)?.data.baseSkill).toBe(f.skill.baseId)
+    }
   } finally {
     await restored.cleanup()
     await resumed

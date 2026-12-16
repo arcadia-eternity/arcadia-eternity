@@ -127,13 +127,11 @@ export class DuyazhishouEffects {
         effect_mark_add_owner_skill_priority_2_and_remove_on_attempt: {
           triggers: [EffectTrigger.BeforeSort, EffectTrigger.OnSkillAttempt],
           when: conditions.ownerUsesSkill,
-          apply: ctx => {
-            if (ctx.trigger === EffectTrigger.BeforeSort) {
-              contexts.skillUse.property('priority').apply(ops.add(2))(ctx)
-            } else {
-              sourceMark.apply(ops.removeMark())(ctx)
-            }
-          },
+          apply: actions.choose<EffectTrigger.BeforeSort | EffectTrigger.OnSkillAttempt>(
+            ctx => ctx.trigger === EffectTrigger.BeforeSort,
+            contexts.skillUse.property('priority').apply(ops.add(2)),
+            sourceMark.apply(ops.removeMark()),
+          ),
         },
         effect_mark_deal_owner_100_fixed_damage_and_consume_1_stack_at_turn_end: {
           triggers: [EffectTrigger.TurnEnd],
@@ -158,8 +156,8 @@ export class DuyazhishouEffects {
             pendingMark.apply(ops.disableContext()),
             opponentActive.apply(
               ops.addMark(pendingMark.select(event => event.baseMark).first(), {
-                stack: pendingMark.select(event => event.stack).first(),
-                duration: pendingMark.select(event => event.duration).first(),
+                stack: pendingMark.select(event => event.requestedStack).first(),
+                duration: pendingMark.select(event => event.requestedDuration).first(),
               }),
             ),
           ),
@@ -167,7 +165,7 @@ export class DuyazhishouEffects {
         effect_emblem_heal_self_12_5_percent_max_hp_if_opponent_asleep_at_turn_end: {
           triggers: [EffectTrigger.TurnEnd],
           when: conditions.all(conditions.ownerIsActive, opponentAsleep),
-          apply: ownerPet.apply(ops.heal(ownerPet.select(pet => Math.floor(pet.stat.maxHp / 8)).first())),
+          apply: ownerPet.apply(ops.healByMaxHp(12.5)),
         },
       }),
       [applySleepBonus.id]: applySleepBonus,

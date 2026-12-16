@@ -12,6 +12,7 @@ import { effectGroup, type EffectLoadingContext } from '@arcadia-eternity/battle
 import { changeDamagePercent } from '../../shared/damage/damage-actions'
 import { ownerHasActiveMark, requireMark } from '../../shared/marks/mark-queries'
 import { onSkillHit } from '../../shared/skills/skill-events'
+import { modifySkills } from '../../shared/skills/skill-modifiers'
 
 const exposedRear = 'mark_touxi'
 const flanked = 'mark_tuci'
@@ -29,9 +30,7 @@ export class PapamilaEffects {
     const flankedMark = requireMark(marks, flanked)
     const dandruffMark = requireMark(marks, dandruff)
     const shampooedMark = requireMark(marks, shampooed)
-    const actualTargetRearMarks = targets.skillTarget
-      .flatMap(pet => pet.marks)
-      .where(mark => mark.baseId === exposedRear && mark.isActive)
+    const actualTargetRearMarks = targets.skillTargetMarks.byMarkId(exposedRear).where(mark => mark.isActive)
     const actualTargetExposed = actualTargetRearMarks.condition(checks.exists())
     const ownerShampooed = ownerHasActiveMark(shampooed)
     const boostDamage = changeDamagePercent(50)
@@ -80,17 +79,12 @@ export class PapamilaEffects {
         when: conditions.all(conditions.selfUsesSkill, damageCategory('Climax')),
         apply: boostDamage,
       },
-      effect_emblem_reduce_touxiequwuzong_rage_cost_5: {
-        triggers: [EffectTrigger.BeforeUseSkillCheck],
-        priority: 0,
-        when: conditions.all(
-          conditions.selfUsesSkill,
-          contexts.skillUse.condition((_, uses) => uses.some(use => use.skill.baseId === 'skill_touxiequwuzong')),
-        ),
-        apply: contexts.skillUse
-          .property('rage')
-          .apply(ops.assign(contexts.skillUse.select(use => Math.max(0, use.rage - 5)).first())),
-      },
+      effect_emblem_reduce_touxiequwuzong_rage_cost_5: modifySkills(
+        { baseId: 'skill_touxiequwuzong' },
+        'rage',
+        'delta',
+        -5,
+      ),
     })
   }
 }

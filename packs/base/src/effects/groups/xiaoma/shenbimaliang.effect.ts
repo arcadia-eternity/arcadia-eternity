@@ -15,13 +15,15 @@ import { effectGroup, type EffectLoadingContext } from '@arcadia-eternity/battle
 import { changeDamageAmount, changeDamagePercent } from '../../shared/damage/damage-actions'
 import { nonEffectStrikeDamage, skillDamageBonus } from '../../shared/damage/damage-conditions'
 import { ownerHasActiveMark, requireMark } from '../../shared/marks/mark-queries'
+import { markCount } from '../../shared/marks/apply-mark'
+import { modifySkills } from '../../shared/skills/skill-modifiers'
 import { nonStatusSkillUse } from '../../shared/skills/skill-queries'
+import { combatStats as stageStats, stageOperations } from '../../shared/stat-stages/stage-operations'
 
 const PIGMENT = 'mark_ranliao'
+const copiedStacks = markCount(1)
 const INSPIRATION = 'mark_linggan'
 const CLIMAX = 'skill_dazhanhongtu'
-
-const stageStats = ['atk', 'def', 'spa', 'spd', 'spe'] as const
 
 function copyRandomPositiveStages(count: 1 | 2): Action {
   const candidates = targets.skillTarget
@@ -70,7 +72,8 @@ export class ShenbimaliangEffects {
       pets.some(pet => pet.id !== ctx.read(ownerPet.first())?.id),
     )
     const ownerStatuses = ownerMarks
-      .where(mark => mark.isActive && (mark.tags.includes('status') || mark.tags.includes('exceptional')))
+      .byMark({ tag: ['status', 'exceptional'] })
+      .where(mark => mark.isActive)
       .all()
 
     return defineEffects({
@@ -84,14 +87,7 @@ export class ShenbimaliangEffects {
         ),
         apply: changeDamagePercent(10),
       },
-      effect_emblem_add_power_10_to_dazhanhongtu: {
-        triggers: [EffectTrigger.AfterUseSkillCheck],
-        when: conditions.all(
-          conditions.ownerUsesSkill,
-          contexts.skillUse.condition((_, uses) => uses.some(use => use.skill.baseId === CLIMAX)),
-        ),
-        apply: contexts.skillUse.apply(ops.addPower(10)),
-      },
+      effect_emblem_add_power_10_to_dazhanhongtu: modifySkills({ baseId: CLIMAX }, 'power', 'delta', 10),
       effect_skill_add_mark_self_ranliao: {
         triggers: [EffectTrigger.OnHit],
         when: selfHit,
@@ -108,13 +104,24 @@ export class ShenbimaliangEffects {
         apply: actions.sequence(applyPigment, applyInspiration),
       },
       effect_skill_copy_owner_statuses_to_target_one_stack_if_ranliao: {
+        operations: [{ operation: 'addMark', target: 'skillTarget', parameters: { stack: copiedStacks } }],
+        parameters: { stack: copiedStacks },
+        markRelations: [
+          { operation: 'check', target: 'self', mark: { tag: ['status', 'exceptional'] } },
+          {
+            operation: 'add',
+            target: 'skillTarget',
+            mark: { tag: ['status', 'exceptional'] },
+            parameters: { stack: copiedStacks },
+          },
+        ],
         triggers: [EffectTrigger.OnHit],
         when: onHit(hasPigment),
         apply: ctx => {
           for (const mark of ctx.read(ownerStatuses)) {
             targets.skillTarget.apply(
               ops.addMark(selectFrom([mark.base]).first(), {
-                stack: 1,
+                stack: copiedStacks,
                 duration: mark.duration,
               }),
             )(ctx)
@@ -123,11 +130,13 @@ export class ShenbimaliangEffects {
       },
       effect_skill_add_50_strike_damage_if_ranliao: skillDamageBonus(50, hasPigment),
       effect_skill_copy_1_random_positive_stat_stage_from_target_if_ranliao: {
+        operations: stageOperations('self', 'up'),
         triggers: [EffectTrigger.BeforeHit],
         when: onHit(conditions.all(hasPigment, opponentIsTarget)),
         apply: copyRandomPositiveStages(1),
       },
       effect_skill_copy_2_random_positive_stat_stages_from_target_if_ranliao_and_linggan: {
+        operations: stageOperations('self', 'up'),
         triggers: [EffectTrigger.BeforeHit],
         when: onHit(conditions.all(hasBoth, opponentIsTarget)),
         apply: copyRandomPositiveStages(2),

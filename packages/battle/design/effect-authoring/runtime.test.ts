@@ -211,6 +211,7 @@ it('follows non-stage attribute changes while excluding stages from the selected
       apply: targets.ownerPet.apply(publicOps.changeStatStage('def', 2)),
     }),
   )
+  effectParameters(shift).install(subject.battle.configSystem)
   applyEffect(shift, new EffectContext(subject.use, EffectTrigger.BeforeHit, subject.skill, shift))
   expect(subject.owner.stat.def).toBe(400)
   expect(subject.owner.stat.spe).toBe(speed + 200)
@@ -229,6 +230,7 @@ it('reads a stat-stage stack as the reactive magnitude of its signed level', () 
       apply: targets.ownerPet.apply(publicOps.changeStatStage('atk', -1)),
     }),
   )
+  effectParameters(shift).install(f.battle.configSystem)
   const reduceStage = () => applyEffect(shift, new EffectContext(f.use, EffectTrigger.BeforeHit, f.skill, shift))
   reduceStage()
   reduceStage()
@@ -370,7 +372,9 @@ it('runs fantasy consumption and re-queries owner after the removal hook', () =>
       f.skill.owner = next
     }),
   ])
-  f.skill.effects.splice(0, f.skill.effects.length, compileEffect(consumeFantasyForDefense))
+  const effect = compileEffect(consumeFantasyForDefense)
+  effectParameters(effect).install(f.battle.configSystem)
+  f.skill.effects.splice(0, f.skill.effects.length, effect)
   f.battle.applyEffects(f.use, EffectTrigger.BeforeHit, f.skill)
   expect(f.owner.marks.some(mark => mark.baseId === 'mark_huanxiang')).toBe(false)
   expect(f.owner.stat.def).toBe(initial)
@@ -454,13 +458,12 @@ it('runs the weakness example on creation, follows stack, changes spe only, and 
   const f = fixture()
   f.owner.attributeSystem.updateBaseValue('spe', 300)
   const spd = f.owner.stat.spd
-  const mark = f.add('mark_ruodianjihao', [], 2)
-  const source = f.add('speed-source', [compileEffect(weaknessSpeedPenalty)])
+  const mark = f.add('mark_ruodianjihao', [compileEffect(weaknessSpeedPenalty)], 2)
   expect(f.owner.stat.spe).toBe(250)
   expect(f.owner.stat.spd).toBe(spd)
   mark.stack = 3
   expect(f.owner.stat.spe).toBe(225)
-  consumeMarkStacks(f.ctx, source, 1)
+  consumeMarkStacks(f.ctx, mark, 3)
   expect(f.owner.stat.spe).toBe(300)
   mark.stack = 4
   expect(f.owner.stat.spe).toBe(300)
@@ -918,6 +921,7 @@ it('uses engine-owned consumption before action reads and still executes after t
   )
   tags.push('external')
   expect(effect.tags).toEqual(['authored'])
+  effectParameters(effect).install(f.battle.configSystem)
   const source = f.add('consume-source', [effect], 3)
   const first = new DamageContext(f.use, f.owner, f.b.activePet, 100)
   f.battle.applyEffects(first, EffectTrigger.OnBeforeCalculateDamage, source)

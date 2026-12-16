@@ -19,6 +19,7 @@ import { ownerHasActiveMark, requireMark } from '../../shared/marks/mark-queries
 import { multiplySkillPower } from '../../shared/skills/power'
 import { beforeSkillHit, onSkillHit } from '../../shared/skills/skill-events'
 import { skillCategory } from '../../shared/skills/skill-queries'
+import { combatStats as stats, stageOperations } from '../../shared/stat-stages/stage-operations'
 
 const damageBelow100 = contexts.damageResult.condition((_, hits) =>
   hits.some(hit => hit.origin.trigger === 'skill' && hit.hpLoss > 0 && hit.hpLoss < 100),
@@ -35,11 +36,9 @@ const projectedOver100 = conditions.all(
 const damagedTarget = contexts.damage.select(hit => hit.target)
 const chance50 = numberParam({ default: 50, tags: ['skill_effect_probability'] })
 const chance40 = numberParam({ default: 40, tags: ['ability_effect_probability'] })
-const bleedAmount = numberParam({ default: 30, tags: ['skill_effect_stack', 'bleed_stack'] })
 const refreshMagicRound = defineEffectState({ id: 'base:mohuan-refresh-round', type: 'number', default: -1 })
 const currentRound = contexts.battle.select(battle => battle.currentTurn).first()
 const hasMagic = ownerHasActiveMark('mark_mohuan')
-const stats = ['atk', 'def', 'spa', 'spd', 'spe'] as const
 
 function afterDamage(apply: Action<EffectTrigger.OnDamage>, ...when: Condition<EffectTrigger.OnDamage>[]) {
   return {
@@ -50,9 +49,7 @@ function afterDamage(apply: Action<EffectTrigger.OnDamage>, ...when: Condition<E
 }
 
 function healMaxHp(percent: number) {
-  return targets.ownerPet.apply(
-    ops.heal(targets.ownerPet.select(pet => Math.floor((pet.stat.maxHp * percent) / 100)).first()),
-  )
+  return targets.ownerPet.apply(ops.healByMaxHp(percent))
 }
 
 @effectGroup({ id: 'semi' })
@@ -60,22 +57,26 @@ export class SemiEffects {
   static build({ marks }: Pick<EffectLoadingContext, 'marks'>) {
     const blind = requireMark(marks, 'mark_shiming')
     const bleed = requireMark(marks, 'mark_liuxie')
+    const blindChance = numberParam({ default: 50, markId: blind.id, tags: ['skill_effect_probability'] })
+    const bleedAmount = numberParam({ default: 30, markId: bleed.id, tags: ['skill_effect_stack', 'bleed_stack'] })
     const distortion = requireMark(marks, 'mark_niuqu')
     const stars = requireMark(marks, 'mark_fanxingliaoluan')
     const space = requireMark(marks, 'mark_mohuankongjian')
     const magic = requireMark(marks, 'mark_mohuan')
     const grantMagic = targets.ownerPet.apply(ops.addMark(magic, { stack: 25, start: 'nextRound' }))
-    const shields = targets.skillTarget
-      .flatMap(pet => pet.marks)
-      .where(mark => mark.isActive && mark.config.isShield === true)
+    const shields = targets.skillTargetMarks.byMark({ isShield: true }).where(mark => mark.isActive)
     return defineEffects({
       effect_skill_heal_self_25_percent_max_hp_if_damage_below_100: afterDamage(healMaxHp(25), damageBelow100),
       effect_skill_add_mark_target_shiming_50_percent_if_damage_below_100: {
-        ...afterDamage(damagedTarget.apply(ops.addMark(blind)), damageBelow100, conditions.chance(chance50)),
-        parameters: { chance: chance50 },
+        ...afterDamage(
+          targets.opponentActive.apply(ops.addMark(blind)),
+          damageBelow100,
+          conditions.chance(blindChance),
+        ),
+        parameters: { chance: blindChance },
       },
       effect_skill_add_mark_target_liuxie_30_if_damage_below_100: {
-        ...afterDamage(damagedTarget.apply(ops.addMark(bleed, { stack: bleedAmount })), damageBelow100),
+        ...afterDamage(targets.opponentActive.apply(ops.addMark(bleed, { stack: bleedAmount })), damageBelow100),
         parameters: { stack: bleedAmount },
       },
       effect_skill_reduce_target_def_1_stage_if_damage_below_100: afterDamage(
@@ -96,7 +97,7 @@ export class SemiEffects {
         apply: changeDamageAmount(150),
       },
       effect_skill_add_mark_target_niuqu_next_round_if_damage_over_100: afterDamage(
-        damagedTarget.apply(ops.addMark(distortion, { start: 'nextRound' })),
+        targets.opponentActive.apply(ops.addMark(distortion, { start: 'nextRound' })),
         damageOver100,
       ),
       effect_mark_disable_next_status_skill: {
@@ -105,13 +106,20 @@ export class SemiEffects {
         when: conditions.all(conditions.sourceOwnsEvent, conditions.markInCountingRound, skillCategory('Status')),
         apply: contexts.skillUse.apply(ops.disableContext()),
       },
-      effect_skill_remove_target_shields_and_fill_rage_on_removal: beforeSkillHit(ctx => {
-        const before = ctx.read(shields.all())
-        if (!before.length) return
-        shields.apply(ops.removeMark())(ctx)
-        if (before.some(mark => !mark.isActive))
-          targets.selfPlayer.apply(ops.setRage(targets.selfPlayer.select(player => player.maxRage).first()))(ctx)
-      }),
+      effect_skill_remove_target_shields_and_fill_rage_on_removal: {
+        operations: [
+          { operation: 'removeMark', target: 'skillTarget' },
+          { operation: 'setRage', target: 'selfPlayer' },
+        ],
+        markRelations: [{ operation: 'remove', target: 'skillTarget', mark: { isShield: true } }],
+        ...beforeSkillHit(ctx => {
+          const before = ctx.read(shields.all())
+          if (!before.length) return
+          shields.apply(ops.removeMark())(ctx)
+          if (before.some(mark => !mark.isActive))
+            targets.selfPlayer.apply(ops.setRage(targets.selfPlayer.select(player => player.maxRage).first()))(ctx)
+        }),
+      },
       effect_skill_add_mark_self_fanxingliaoluan: markOnHit(targets.ownerPet, stars),
       effect_mark_reduce_next_incoming_attack_damage_35_percent: {
         triggers: [EffectTrigger.OnBeforeCalculateDamage],
@@ -122,13 +130,16 @@ export class SemiEffects {
         ...onSkillHit(healMaxHp(13), conditions.chance(chance50)),
         parameters: { chance: chance50 },
       },
-      effect_skill_reduce_two_random_target_stats_if_damage_over_100: afterDamage(ctx => {
-        const first = ctx.read(values.randomInt(0, stats.length - 1))
-        const remaining = stats.filter((_, index) => index !== first)
-        const second = ctx.read(values.randomInt(0, remaining.length - 1))
-        damagedTarget.apply(ops.changeStatStage(stats[first]!, -1))(ctx)
-        damagedTarget.apply(ops.changeStatStage(remaining[second]!, -1))(ctx)
-      }, damageOver100),
+      effect_skill_reduce_two_random_target_stats_if_damage_over_100: {
+        ...afterDamage(ctx => {
+          const first = ctx.read(values.randomInt(0, stats.length - 1))
+          const remaining = stats.filter((_, index) => index !== first)
+          const second = ctx.read(values.randomInt(0, remaining.length - 1))
+          damagedTarget.apply(ops.changeStatStage(stats[first]!, -1))(ctx)
+          damagedTarget.apply(ops.changeStatStage(remaining[second]!, -1))(ctx)
+        }, damageOver100),
+        operations: stageOperations(undefined, 'down'),
+      },
       effect_skill_add_mark_self_mohuankongjian: markOnHit(targets.ownerPet, space),
       effect_mark_double_non_climax_attack_power: multiplySkillPower(
         2,
@@ -144,6 +155,7 @@ export class SemiEffects {
       },
       // The original item grants 25 points next round. The repair-server item also documents a zero-point bug.
       effect_emblem_add_mark_self_mohuan_next_round_if_damage_over_100: {
+        operations: [{ operation: 'addMark', target: 'self' }],
         triggers: [EffectTrigger.OnDamage, EffectTrigger.TurnEnd],
         when: ctx =>
           ctx.trigger === EffectTrigger.OnDamage

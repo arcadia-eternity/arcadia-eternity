@@ -1,4 +1,5 @@
 import { consumeMarkStacks } from './consumeStack'
+import { activationCost } from '../content/authoring/parameters'
 import { MarkInstanceImpl } from '../mark'
 import { EffectTrigger, BattleMessageType } from '@arcadia-eternity/const'
 import { SynchronousPhase } from './base'
@@ -57,10 +58,14 @@ export class EffectExecutionPhase<T extends EffectTrigger> extends SynchronousPh
       }
 
       // Emit effect apply message
-      battle.emitMessage(BattleMessageType.EffectApply, {
-        source: context.source.id,
-        effect: effect.id,
-      })
+      battle.emitMessage(
+        BattleMessageType.EffectApply,
+        {
+          source: context.source.id,
+          effect: effect.id,
+        },
+        context,
+      )
 
       try {
         // Execute the effect
@@ -165,12 +170,14 @@ export function applyEffect<T extends EffectTrigger>(effect: Effect<T>, context:
   const evaluation = getDamageEvaluation()
   const rollback = evaluation && evaluationSavepoint(evaluation, context.parent)
   try {
-    if (mark && effect.consumesStacks) {
-      const amount = effect.consumesStacks === 'all' ? mark.stack : effect.consumesStacks
+    const replacement = evaluation && isReplacementTrigger(context.trigger)
+    const cost = mark && !replacement && activationCost(effect, context.battle.configSystem, mark)
+    if (mark && cost) {
+      const amount = cost === 'all' ? mark.stack : cost
       if (!evaluation) consumeMarkStacks(context, mark, amount)
-      else if (context.trigger !== EffectTrigger.OnDamageReplacement && context.trigger !== EffectTrigger.Shield) {
+      else {
         const modifiesProposal = context.parent === evaluation || context.trigger === EffectTrigger.OnBeforeHeal
-        if (!modifiesProposal || !evaluation.reserveModifierCost(mark, effect.consumesStacks))
+        if (!modifiesProposal || !evaluation.reserveModifierCost(mark, cost))
           throw new Error('Cannot pay damage modifier cost')
       }
       // Replacement costs travel with the rule and are reserved only if selected.

@@ -5,6 +5,7 @@ import { SwitchPetPhase } from './switch'
 import { DetermineSelectionsPhase } from './selection'
 import { prepareSwitchSkills } from './switchSkill'
 import type { Battle } from '../battle'
+import { collectDecisions } from '../controller'
 
 /**
  * BattleSwitchContext for battle-level switch phase
@@ -99,8 +100,10 @@ export class BattleSwitchPhase extends InteractivePhase<BattleSwitchContext> {
       if (!combined)
         for (const player of playersNeedingSwitch) {
           this.battle.phaseManager.run(new DetermineSelectionsPhase(this.battle, player))
+          if (battle.victor) return
         }
       this.battle.timerManager.startSwitchPhase(playersNeedingSwitch.map(player => player.id))
+      collectDecisions(playersNeedingSwitch)
     }
 
     // 发送更换请求消息
@@ -146,6 +149,7 @@ export class BattleSwitchPhase extends InteractivePhase<BattleSwitchContext> {
       if ((!combined && player.selection?.type === 'switch-pet') || player.selection?.type === 'switch-skill') {
         const selectionPet = this.battle.getPetByID(player.selection.pet)
         this.battle.phaseManager.run(new SwitchPetPhase(new SwitchPetContext(this.battle, player, selectionPet)))
+        if (battle.victor) return
       }
       player.selection = null
       // 通知TimerManager选择状态已清理

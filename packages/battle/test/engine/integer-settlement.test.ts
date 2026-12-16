@@ -224,15 +224,16 @@ it('floors both signs of authored rage changes by magnitude and reports settled 
   const { a, battle, skill, effect, messages } = fixture()
   const { compileEffect, defineEffect, ops, targets } = effectAuthoring
   a.currentRage = 10
-  skill.effects.push(
-    compileEffect(
-      defineEffect({
-        id: 'fixture/signed-rage',
-        triggers: [EffectTrigger.OnHit],
-        apply: targets.ownerPet.apply(ops.addRage(-2.9)),
-      }),
-    ),
+  const loss = compileEffect(
+    defineEffect({
+      id: 'fixture/signed-rage',
+      triggers: [EffectTrigger.OnHit],
+      apply: targets.ownerPet.apply(ops.addRage(-2.9)),
+    }),
   )
+  effectAuthoring.effectParameters(loss).install(battle.configSystem)
+  skill.effects.push(loss)
+  expect(effectAuthoring.skillParameters(skill, { role: 'rageLoss' })).toMatchObject([{ defaultValue: 2.9 }])
   const addition = new RageContext(effect, a, 'effect', 'add', 2.9)
   changeRage(addition)
   expect(addition.rageChangeResult).toBe(2)

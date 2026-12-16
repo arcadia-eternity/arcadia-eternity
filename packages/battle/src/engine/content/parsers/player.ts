@@ -1,4 +1,5 @@
-import { Player, AIPlayer } from '../../index'
+import { Player } from '../../player'
+import type { BattlePolicy } from '../../controller'
 import { PlayerSchema } from '../schema/player'
 import { nanoid } from 'nanoid'
 import { PetParser } from './pet'
@@ -11,7 +12,7 @@ export class PlayerParser {
   static parse(
     rawData: unknown,
     repository: Pick<PrototypeLookup, 'getSpecies' | 'getSkill' | 'getMark' | 'getNature' | 'getEnhancement'>,
-    options: { ai?: boolean; individualValueMax?: number } = {},
+    options: { controller?: BattlePolicy; individualValueMax?: number } = {},
   ): Player {
     let validated: ReturnType<typeof PlayerSchema.parse>
     try {
@@ -40,8 +41,8 @@ export class PlayerParser {
       }
     })
 
-    return options.ai
-      ? new AIPlayer(validated.name, id as playerId, pets)
-      : new Player(validated.name, id as playerId, pets)
+    const player = new Player(validated.name, id as playerId, pets)
+    if (options.controller) player.controller = options.controller
+    return player
   }
 }

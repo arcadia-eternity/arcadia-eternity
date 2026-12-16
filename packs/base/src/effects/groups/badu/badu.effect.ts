@@ -86,21 +86,13 @@ export class BaduEffects {
         specialDefense.map(spd => defensePowerBonus(spd, 5)),
       ),
       effect_skill_add_mark_opponent_linghunsuiji_on_hit: markOnHit(opponentActive, suiji, { stack: 1 }),
-      effect_skill_multihit_1_per_100_spd_max_6: afterSkillCheck(ctx => {
-        const hits = defenseHitCount(ctx.read(specialDefense) ?? 0)
-        contexts.skillUse.apply(legacyMultihit.setMultihit(hits))(ctx)
-      }),
+      effect_skill_multihit_1_per_100_spd_max_6: afterSkillCheck(
+        contexts.skillUse.apply(legacyMultihit.setMultihit(specialDefense.map(defenseHitCount))),
+      ),
       effect_skill_raise_spd_1_stage_10_percent: chanceToChangeStage(targets.ownerPet, 'spd', 1, spdBoostChance),
       effect_skill_heal_self_13_percent_max_hp_add_youhunlinggui_after_check: afterSkillCheck(
         actions.sequence(
-          targets.ownerPet.apply(
-            ops.heal(
-              targets.ownerPet
-                .first()
-                .attribute('maxHp')
-                .map(max => Math.floor(max * 0.13)),
-            ),
-          ),
+          targets.ownerPet.apply(ops.healByMaxHp(13)),
           targets.ownerPet.apply(ops.addMark(youlinggui, { stack: 1 })),
         ),
       ),
@@ -113,6 +105,7 @@ export class BaduEffects {
         targets.ownerPet.apply(ops.addMark(lihunlinggui, { stack: 1 })),
       ),
       effect_mark_reflect_half_attack_hp_loss_max_284_drain_opponent_rage_10_and_consume: {
+        operations: ['dealDamage', { operation: 'reduceRage', target: 'opponentPlayer' }, 'removeMark'],
         triggers: [EffectTrigger.OnDamage],
         priority: 0,
         when: conditions.all(conditions.selfBeDamaged, physicalOrSpecialDamage),

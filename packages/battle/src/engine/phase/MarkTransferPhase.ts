@@ -1,12 +1,20 @@
 import { unbindStatStage } from './RemoveMarkPhase'
 import { getCleanupBinding } from '../snapshotBindings'
 import { Modifier } from '../attributeSystem'
-import { acceptsMarkTarget, bindStatStage, matchesMarkApplication } from './AddMarkPhase'
+import { ConfigModifier } from '../config'
+import {
+  acceptsMarkTarget,
+  bindStatStage,
+  clearMarkConflicts,
+  markConflicts,
+  matchesMarkApplication,
+} from './AddMarkPhase'
 import { EffectTrigger, StackStrategy } from '@arcadia-eternity/const'
 import type { Battle } from '../battle'
 import { SwitchPetContext, EffectContext, AddMarkContext, StackContext } from '../context'
 import { StatLevelMarkInstanceImpl, type MarkInstance } from '../mark'
 import { Pet } from '../pet'
+import { assertMarkScope, ownsMarkTarget, type MarkOwner } from '../markOwner'
 import { SynchronousPhase } from './base'
 import { addMarkStacks, MarkStackPhase } from './MarkStackPhase'
 import { isOwnerContribution } from '../content/owner-contributions'
@@ -15,7 +23,7 @@ import { durationForClock, isMarkBeingRemoved, marksPendingTransfer } from '../m
 
 export function transferMarks(
   context: SwitchPetContext | EffectContext<EffectTrigger>,
-  target: Pet | Battle,
+  target: MarkOwner,
   ...marks: MarkInstance[]
 ): void {
   transferMarksWithStackBonus(context, target, marks, 0)
@@ -23,7 +31,7 @@ export function transferMarks(
 
 export function transferMarksWithStackBonus(
   context: SwitchPetContext | EffectContext<EffectTrigger>,
-  target: Pet | Battle,
+  target: MarkOwner,
   marks: readonly MarkInstance[],
   stackBonus: number,
 ): void {
@@ -38,7 +46,7 @@ class MarkTransferPhase extends SynchronousPhase<SwitchPetContext | EffectContex
   constructor(
     battle: Battle,
     transferContext: SwitchPetContext | EffectContext<EffectTrigger>,
-    private readonly target: Pet | Battle,
+    private readonly target: MarkOwner,
     private readonly marks: readonly MarkInstance[],
     private readonly stackBonus: number,
   ) {
@@ -60,6 +68,8 @@ class MarkTransferPhase extends SynchronousPhase<SwitchPetContext | EffectContex
     marks.forEach(mark => {
       const source = mark.owner
       if (!mark.isActive || !source || isMarkBeingRemoved(mark) || marksPendingTransfer.has(mark)) return
+      if (!ownsMarkTarget(battle, source) || !ownsMarkTarget(battle, target)) throw new Error('Foreign mark target')
+      assertMarkScope(mark.base, target, mark.config.isShield)
       if (mark.getEffects(EffectTrigger.OnCheckMarkTarget).length) {
         marksPendingTransfer.add(mark)
         try {
@@ -75,7 +85,8 @@ class MarkTransferPhase extends SynchronousPhase<SwitchPetContext | EffectContex
         mark.attributeModifierCleanups = mark.attributeModifierCleanups.filter(cleanup => {
           const binding = getCleanupBinding(cleanup)
           const modifier = binding && Reflect.get(binding, 'modifier')
-          if (!(modifier instanceof Modifier) || !modifier.followsMarkOwner) return true
+          if (!(modifier instanceof Modifier || modifier instanceof ConfigModifier) || !modifier.followsMarkOwner)
+            return true
           cleanup()
           return false
         })
@@ -131,6 +142,15 @@ class MarkTransferPhase extends SynchronousPhase<SwitchPetContext | EffectContex
           mark.deferredDamage = undefined
           battle.configSystem.releaseScope(mark)
           return
+        }
+        if (markConflicts(target, mark.config.mutexGroup, mark).length) return
+      } else if (mark.config.mutexGroup && source !== target) {
+        marksPendingTransfer.add(mark)
+        try {
+          if (!clearMarkConflicts(context, target, mark.config.mutexGroup) || !mark.isActive || mark.owner !== source)
+            return
+        } finally {
+          marksPendingTransfer.delete(mark)
         }
       }
       detach()

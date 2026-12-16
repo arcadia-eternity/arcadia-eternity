@@ -13,6 +13,9 @@ import {
 } from '../../phase/damage'
 import { deferSkillDamage } from '../../phase/skill'
 import { markInCountingRound, rearmMarkClock } from '../../markClock'
+import { markOwnerBattle, type MarkOwner } from '../../markOwner'
+import { eventModifierKey, normalizeEventModifier, normalizeMarkFilter } from '../../eventModifiers'
+import { normalizeSkillFilter, normalizeEffectParameterFilter, parameterEntries } from '../../skillModifiers'
 import { nanoid } from 'nanoid'
 import type { ZodType } from 'zod'
 import { isParameterScalar } from '../parameters'
@@ -21,6 +24,8 @@ import { ConfigModifier, ConfigDurationType, ConfigModifierType, PhaseType } fro
 import { AttributeModifierInvariantError, Modifier, DurationType } from '../../attributeSystem'
 import {
   DamageType,
+  matchesMarkFilter,
+  normalizeMarkSelection,
   type effectId,
   EffectTrigger,
   StatTypeWithoutHp,
@@ -44,6 +49,7 @@ import {
   RemoveMarkContext,
 } from '../../context'
 import { Pet } from '../../pet'
+import type { ParameterTarget } from '../../values/dependencies'
 import { EffectHandlingStrategy } from '../../transformation'
 import { Player } from '../../player'
 import { changeRage } from '../../phase/rage'
@@ -53,13 +59,46 @@ import { BaseMark, BaseStatLevelMark, MarkInstanceImpl, type MarkInstance } from
 import { requireBattleInteger } from '../../numericDomain'
 import { defineNativeEffect } from '../../content/native-effect'
 import type { SnapshotCatalog } from '../../snapshot'
-import { Effect } from '../../effect'
+import { Effect, effectiveEffects } from '../../effect'
 import type { Battle } from '../../battle'
 import type { ValueDefinition } from '../../values/plan'
 import { Evaluation, ValuePlan, defineValue, values as planValues } from '../../values/plan'
 import { BindingInputUnavailable, bindValue, installValueModifier } from '../../values/binding'
 import type * as C from './contracts'
-import { AuthoringParameters, declareParameter } from './parameters'
+import { activationCost, AuthoringParameters, compiledParameters, declareParameter } from './parameters'
+import { literalValues, numericLiteral, prepareInputs, resolveInputs, trackFormula } from './parameter-inputs'
+import { isEffectRole } from './parameter-roles'
+import {
+  combinedConditions,
+  applyRelations,
+  branchRelations,
+  chanceCondition,
+  checkMark,
+  chooseValue,
+  combineRelations,
+  compileMarkRelations,
+  operatorDescriptions,
+  effectHasRelation,
+  effectRelations,
+  matchesRelation,
+  markChoices,
+  markIds,
+  markList,
+  projectedMarks,
+  snapshotMarkRelations,
+  type MarkSelection,
+} from './mark-relations'
+import {
+  applyOperation,
+  combineOperations,
+  compileOperations,
+  effectHasOperation,
+  effectOperations,
+  matchesOperation,
+  normalizeOperation,
+  registerOperator,
+  snapshotOperations,
+} from './operations'
 import { isOwnerContribution, registerOwnerContribution } from '../owner-contributions'
 import { damageFraction } from './damage-fraction'
 import { damagePoints } from './damage-points'
@@ -67,7 +106,14 @@ import { stageDelta, stageLevel, type StageDelta, type StageLevel } from './stag
 
 import { getBoundMarkEffectState, getEffectState, setEffectState } from '../effect-state'
 
-import type { EngineValue } from './domain'
+import type {
+  BaseSkill as BaseSkillView,
+  EngineValue,
+  SkillInstance as SkillView,
+  BaseMark as BaseMarkView,
+  MarkInstance as MarkView,
+  Effect as EffectView,
+} from './domain'
 
 type HostArgument<T> = T extends C.Value<infer V, infer P> ? C.Value<EngineValue<V>, P> : EngineValue<T>
 type LegacyMultihitOperator = (input: Parameters<typeof C.ops.addPower>[0]) => C.Operator<UseSkillContext>
@@ -100,7 +146,6 @@ const actionBindings = new WeakMap<object, readonly BindingDeclaration[]>()
 const frameBindings = new WeakMap<Frame, ReadonlyMap<string, CompiledBinding>>()
 const effectBindings = new WeakMap<Effect<EffectTrigger>, readonly CompiledBinding[]>()
 const frameParameters = new WeakMap<Frame, AuthoringParameters>()
-const compiledParameters = new WeakMap<object, AuthoringParameters>()
 function scope(ctx: Frame) {
   const result = scopes.get(ctx)
   if (!result) throw new Error('Foreign authoring scope')
@@ -109,7 +154,7 @@ function scope(ctx: Frame) {
 /** Persistent evaluation carries only domain identity, never a transient trigger context. */
 function bindingFrame(source: MarkInstanceImpl, parameters: AuthoringParameters): Frame {
   if (!(source instanceof MarkInstanceImpl)) throw new Error('Invalid authored binding source')
-  const battle = source.owner instanceof Pet ? source.owner.owner?.battle : source.owner
+  const battle = markOwnerBattle(source.owner)
   if (!battle) throw new Error('Authored binding source requires a Battle')
   const unavailable = () => {
     throw new Error('Persistent queries cannot access a trigger event or perform actions')
@@ -183,6 +228,82 @@ export function effectParameters(effect: object) {
   if (!parameters) throw new Error('Expected an authored effect')
   return parameters.catalog
 }
+type OperationSource = BaseSkillView | SkillView | BaseMarkView | MarkView | EffectView<EffectTrigger>
+
+function operationSources(source: OperationSource) {
+  if (source instanceof Effect) return [source]
+  if (
+    source instanceof BaseSkill ||
+    source instanceof SkillInstance ||
+    source instanceof BaseMark ||
+    source instanceof MarkInstanceImpl
+  )
+    return effectiveEffects(source)
+  throw new Error('Expected an effect, skill or mark')
+}
+
+export function operationsOf(source: OperationSource, filter?: C.OperationFilter): readonly C.EffectOperation[] {
+  const query = filter === undefined ? undefined : normalizeOperation(filter)
+  const rows = new Set(operationSources(source).flatMap(effectOperations))
+  return [...rows].filter(row => !query || matchesOperation(row, query))
+}
+
+export function hasOperation(filter: C.OperationFilter) {
+  const query = normalizeOperation(filter)
+  return (source: OperationSource) => operationSources(source).some(effect => effectHasOperation(effect, query))
+}
+
+function skillEffects(skill: BaseSkillView | SkillView) {
+  if (!(skill instanceof BaseSkill || skill instanceof SkillInstance)) throw new Error('Expected a skill')
+  return effectiveEffects(skill)
+}
+
+export function skillMarkRelations(
+  skill: BaseSkillView | SkillView,
+  filter: C.MarkRelationFilter = {},
+): readonly C.SkillMarkRelation[] {
+  const base = skill instanceof SkillInstance ? skill.base : skill
+  return [...new Set(skillEffects(skill).flatMap(effect => effectRelations(effect, base)))].filter(row =>
+    matchesRelation(base, row, filter),
+  )
+}
+
+export function hasMarkRelation(filter: C.MarkRelationFilter) {
+  return (skill: BaseSkillView | SkillView) => {
+    const base = skill instanceof SkillInstance ? skill.base : skill
+    return skillEffects(skill).some(effect => effectHasRelation(effect, base, filter))
+  }
+}
+
+export function parametersOf(
+  source: BaseSkillView | SkillView | BaseMarkView | MarkView,
+  filter?:
+    | string
+    | (C.MarkRelationFilter & {
+        readonly tag?: string
+        readonly role?: C.SkillParameterRole
+        readonly ofOperation?: C.OperationFilter
+      }),
+): readonly C.SkillEffectParameter[] {
+  const { tag, role, ofOperation, ...relation } = typeof filter === 'string' ? { tag: filter } : (filter ?? {})
+  const query = ofOperation === undefined ? undefined : normalizeOperation(ofOperation)
+  const { operation, from, target, mark, markId } = relation
+  const entries = new Map<string, C.SkillEffectParameter>()
+  if (!(
+    source instanceof BaseSkill ||
+    source instanceof SkillInstance ||
+    source instanceof BaseMark ||
+    source instanceof MarkInstanceImpl
+  ))
+    throw new Error('Expected a skill or mark')
+  const related = operation || from || target || mark || (role && markId)
+  for (const entry of parameterEntries(source, role, related ? relation : undefined, query)) {
+    if (!related && markId !== undefined && entry.markId !== markId) continue
+    if (tag === undefined || entry.tags.includes(tag)) entries.set(entry.address, entry)
+  }
+  return [...entries.values()]
+}
+export const skillParameters = parametersOf
 const writes = new WeakMap<
   object,
   {
@@ -204,6 +325,13 @@ function runAction<T extends C.Trigger>(ctx: C.EffectFrame<T>, operation: () => 
 }
 function read(ctx: Frame, input: unknown): unknown {
   if (input !== null && typeof input === 'object') {
+    const initial = literalValues.get(input)
+    if (initial !== undefined) {
+      const parameters = frameParameters.get(ctx)
+      if (!parameters?.has(input)) return initial
+      const { battle, source } = scope(ctx)
+      return parameters.read(input, battle.configSystem, source)
+    }
     const reader = readers.get(input)
     if (!reader) throw new Error('Expected an immediate value')
     scope(ctx).battle.executionBudget.chargeComputation()
@@ -230,19 +358,29 @@ function attribute(input: unknown, key: string, strategy: IgnoreStageStrategy): 
   }
   throw new Error('Attribute input must be a domain entity')
 }
+function formula<Result extends object>(result: Result, ...parts: object[]) {
+  trackFormula(result, parts)
+  return combineRelations(result, ...parts)
+}
 function value<T, P extends C.Presence = 'required'>(reader: Reader): C.Value<T, P> {
   const result = {
     map: (project: (input: unknown) => unknown) =>
-      value(ctx => {
-        const input = reader(ctx)
-        return input === undefined ? undefined : project(input)
-      }),
+      formula(
+        value(ctx => {
+          const input = reader(ctx)
+          return input === undefined ? undefined : project(input)
+        }),
+        result,
+      ),
     attribute: (key: string, options?: { ignoreStageStrategy: unknown }) => {
       const strategy = attributeStrategy(key, options)
-      return value(ctx => attribute(reader(ctx), key, strategy))
+      return combineRelations(
+        value(ctx => attribute(reader(ctx), key, strategy)),
+        result,
+      )
     },
-    capture: ({ key }: { key: string }) => rootPlan(reader, key, true),
-    follow: ({ key }: { key: string }) => rootPlan(reader, key, false),
+    capture: ({ key }: { key: string }) => combineRelations(rootPlan(reader, key, true), result),
+    follow: ({ key }: { key: string }) => combineRelations(rootPlan(reader, key, false), result),
   }
   readers.set(result, reader)
   // Opaque public contracts are minted only here; implementation metadata stays private.
@@ -264,7 +402,7 @@ function rootPlan(reader: Reader, key: string, capture: boolean) {
     return { value: input, anchor: members.length ? String(members[0].generation) : 'absent' }
   })
 }
-function binding(reader: BoundReader): C.BindingValue<unknown, C.Presence> {
+function binding(reader: BoundReader, ...inputs: object[]): C.BindingValue<unknown, C.Presence> {
   const memoNode = {}
   const memo: BoundReader = (ctx, evaluation) => evaluation.memo(memoNode, () => reader(ctx, evaluation))
   const result = {
@@ -272,7 +410,7 @@ function binding(reader: BoundReader): C.BindingValue<unknown, C.Presence> {
       binding((ctx, evaluation) => {
         const input = memo(ctx, evaluation)
         return { ...input, value: input.value === undefined ? undefined : project(input.value) }
-      }),
+      }, result),
     attribute: (key: string, readOptions?: { ignoreStageStrategy: unknown }) => {
       const strategy = attributeStrategy(key, readOptions)
       const step = (input: { key: string; scope?: 'binding' | 'input' }, capture: boolean) => {
@@ -291,7 +429,7 @@ function binding(reader: BoundReader): C.BindingValue<unknown, C.Presence> {
             }
           }
           return capture && options.scope === 'binding' ? evaluation.capture(options.key, 'binding', get) : get()
-        })
+        }, result)
       }
       return {
         capture: (options: { key: string; scope: 'binding' | 'input' }) => step(options, true),
@@ -300,22 +438,59 @@ function binding(reader: BoundReader): C.BindingValue<unknown, C.Presence> {
     },
   }
   plans.set(result, memo)
-  return result as unknown as C.BindingValue<unknown, C.Presence>
+  return combineRelations(result, ...inputs) as unknown as C.BindingValue<unknown, C.Presence>
 }
 export const selectFrom: typeof C.selectFrom = members => {
   const snapshot = [...members]
-  return selector(() => snapshot)
+  return selector(() => snapshot, {
+    candidates: snapshot.flatMap(member => (member instanceof BaseMark ? [member.id] : [])),
+    ordered: true,
+  })
 }
-function selector<T>(query: (ctx: Frame) => readonly T[]): C.Selector<T> {
+function selector<T>(query: (ctx: Frame) => readonly T[], selection: MarkSelection = {}): C.Selector<T> {
   return {
+    byMarkId: input => {
+      const requested = markIds(input)
+      const ids = selection.ids ? new Set([...selection.ids].filter(id => requested.has(id))) : requested
+      return selector(
+        ctx =>
+          (query(ctx) as readonly unknown[]).filter(
+            (mark): mark is MarkInstance => mark instanceof MarkInstanceImpl && ids.has(mark.baseId),
+          ),
+        { ...selection, ids },
+      )
+    },
+    byMark: input => {
+      const filter = normalizeMarkSelection(input)
+      return selector(
+        ctx =>
+          (query(ctx) as readonly unknown[]).filter(
+            (mark): mark is MarkInstance =>
+              mark instanceof MarkInstanceImpl && matchesMarkFilter(mark.baseId, mark, filter),
+          ),
+        { ...selection, filters: [...(selection.filters ?? []), filter] },
+      )
+    },
     // Array callbacks also receive the index and source array. Only the member crosses the effect bridge.
-    where: predicate => selector(ctx => query(ctx).filter(item => predicate(item))),
-    select: project => selector(ctx => query(ctx).map(item => project(item))),
-    flatMap: project => selector(ctx => query(ctx).flatMap(item => [...project(item)])),
-    shuffled: () => selector(ctx => engine(ctx).battle.shuffle([...query(ctx)])),
-    first: () => value(ctx => query(ctx)[0]),
-    all: () => value(ctx => [...query(ctx)]),
-    condition: evaluate => ctx => evaluate(ctx, query(ctx as Frame)),
+    where: predicate =>
+      selector(ctx => query(ctx).filter(item => predicate(item)), { ...selection, ordered: false, filtered: true }),
+    select: project => selector(ctx => query(ctx).map(item => project(item)), projectedMarks(selection)),
+    flatMap: project => selector(ctx => query(ctx).flatMap(item => [...project(item)]), projectedMarks(selection)),
+    shuffled: () => selector(ctx => engine(ctx).battle.shuffle([...query(ctx)]), { ...selection, ordered: false }),
+    first: () =>
+      markChoices(
+        checkMark(
+          value(ctx => query(ctx)[0]),
+          selection,
+        ),
+        selection.ordered ? selection.candidates?.slice(0, 1) : selection.candidates,
+      ),
+    all: () =>
+      markList(
+        value(ctx => [...query(ctx)]),
+        selection,
+      ),
+    condition: evaluate => checkMark(ctx => evaluate(ctx, query(ctx as Frame)), selection),
     apply: operator => {
       const action = (ctx: Parameters<typeof operator>[0]) => {
         runAction(ctx as Frame, () => {
@@ -324,33 +499,40 @@ function selector<T>(query: (ctx: Frame) => readonly T[]): C.Selector<T> {
         })
       }
       actionBindings.set(action, actionBindings.get(operator) ?? [])
+      applyOperation(action, operator, selection.target)
+      applyRelations(action, operator, selection)
       return action
     },
     property: function (key) {
-      return selector(ctx =>
-        query(ctx).map(target => {
-          const ref = {} as C.WritableRef<number>
-          if (target instanceof Pet && key === 'currentHp') {
-            writes.set(ref, {
-              target,
-              key,
-              get: () => target.currentHp,
-              set: value => setEffectHp(engine(ctx), target, value),
-            })
-          } else if (target instanceof UseSkillContext && (key === 'rage' || key === 'evasion' || key === 'priority')) {
-            const property: 'rage' | 'evasion' | 'priority' = key
-            const event: UseSkillContext = target
-            writes.set(ref, {
-              target,
-              key,
-              get: () => event[property],
-              set: value => {
-                event[property] = value
-              },
-            })
-          } else throw new Error('Unsupported numeric write reference')
-          return ref
-        }),
+      return selector(
+        ctx =>
+          query(ctx).map(target => {
+            const ref = {} as C.WritableRef<number>
+            if (target instanceof Pet && key === 'currentHp') {
+              writes.set(ref, {
+                target,
+                key,
+                get: () => target.currentHp,
+                set: value => setEffectHp(engine(ctx), target, value),
+              })
+            } else if (
+              target instanceof UseSkillContext &&
+              (key === 'rage' || key === 'evasion' || key === 'priority')
+            ) {
+              const property: 'rage' | 'evasion' | 'priority' = key
+              const event: UseSkillContext = target
+              writes.set(ref, {
+                target,
+                key,
+                get: () => event[property],
+                set: value => {
+                  event[property] = value
+                },
+              })
+            } else throw new Error('Unsupported numeric write reference')
+            return ref
+          }),
+        selection,
       )
     },
   }
@@ -359,21 +541,35 @@ function owner(ctx: Frame): Pet | undefined {
   const source = scope(ctx).source
   return source.owner instanceof Pet ? source.owner : undefined
 }
+function ownerPlayer(ctx: Frame): Player | undefined {
+  const holder = scope(ctx).source.owner
+  return holder instanceof Player ? holder : holder instanceof Pet ? (holder.owner ?? undefined) : undefined
+}
 function directSkillEvent(ctx: Frame): UseSkillContext | undefined {
   const event = engines.get(ctx)?.parent
   return event instanceof UseSkillContext ? event : undefined
 }
 function skillPet(field: 'pet' | 'actualTarget' | 'hitTarget') {
-  return selector(ctx => {
-    const pet = nearestContext(ctx, UseSkillContext)?.[field]
-    return pet ? [pet] : []
-  })
+  return selector(
+    ctx => {
+      const pet = nearestContext(ctx, UseSkillContext)?.[field]
+      return pet ? [pet] : []
+    },
+    { target: field === 'pet' ? 'self' : field === 'actualTarget' ? 'skillTarget' : 'hitTarget' },
+  )
 }
 
 export const targets: typeof C.targets = {
   skillActor: skillPet('pet'),
   skillTarget: skillPet('actualTarget'),
   hitTarget: skillPet('hitTarget'),
+  skillTargetMarks: selector(ctx => [...(nearestContext(ctx, UseSkillContext)?.actualTarget?.marks ?? [])], {
+    target: 'skillTarget',
+  }),
+  hitTargetMarks: selector(ctx => [...(nearestContext(ctx, UseSkillContext)?.hitTarget?.marks ?? [])], {
+    target: 'hitTarget',
+  }),
+  fieldMarks: selector(ctx => [...scope(ctx).battle.marks], { target: 'field' }),
   sourceSkill: selector(ctx => {
     const source = scope(ctx).source
     return source instanceof SkillInstance ? [source] : []
@@ -384,40 +580,69 @@ export const targets: typeof C.targets = {
     const pet = petId && engine(ctx).battle.petMap.get(petId)
     return pet ? [pet] : []
   }),
-  selfTeam: selector(ctx => [...(owner(ctx)?.owner?.team ?? [])]),
+  selfTeam: selector(ctx => [...(ownerPlayer(ctx)?.team ?? [])], { target: 'ally' }),
+  selfActive: selector(ctx => {
+    const player = ownerPlayer(ctx)
+    return player ? [player.activePet] : []
+  }),
+  selfPlayerMarks: selector(ctx => [...(ownerPlayer(ctx)?.marks ?? [])], { target: 'selfPlayer' }),
+  opponentPlayerMarks: selector(
+    ctx => {
+      const player = ownerPlayer(ctx)
+      return player ? [...scope(ctx).battle.getOpponent(player).marks] : []
+    },
+    { target: 'opponentPlayer' },
+  ),
   selfSkills: selector(ctx => [...(owner(ctx)?.skills ?? [])]),
   selfAvailableSkills: selector(ctx => {
     const pet = owner(ctx)
     return pet ? pet.skills.filter(skill => skill.rage <= pet.currentRage) : []
   }),
-  ownerPet: selector(ctx => {
-    const pet = owner(ctx)
-    return pet ? [pet] : []
-  }),
-  selfPlayer: selector(ctx => {
-    const player = owner(ctx)?.owner
-    return player ? [player] : []
-  }),
-  opponentPlayer: selector(ctx => {
-    const player = owner(ctx)?.owner
-    return player ? [scope(ctx).battle.getOpponent(player)] : []
-  }),
-  opponentActive: selector(ctx => {
-    const player = owner(ctx)?.owner
-    return player ? [scope(ctx).battle.getOpponent(player).activePet] : []
-  }),
-  opponentMarks: selector(ctx => {
-    const player = owner(ctx)?.owner
-    return player ? [...scope(ctx).battle.getOpponent(player).activePet.marks] : []
-  }),
-  ownerMarks: selector(ctx => {
-    const pet = owner(ctx)
-    if (!pet) return []
-    return [...pet.marks]
-  }),
+  ownerPet: selector(
+    ctx => {
+      const pet = owner(ctx)
+      return pet ? [pet] : []
+    },
+    { target: 'self' },
+  ),
+  selfPlayer: selector(
+    ctx => {
+      const player = ownerPlayer(ctx)
+      return player ? [player] : []
+    },
+    { target: 'selfPlayer' },
+  ),
+  opponentPlayer: selector(
+    ctx => {
+      const player = ownerPlayer(ctx)
+      return player ? [scope(ctx).battle.getOpponent(player)] : []
+    },
+    { target: 'opponentPlayer' },
+  ),
+  opponentActive: selector(
+    ctx => {
+      const player = ownerPlayer(ctx)
+      return player ? [scope(ctx).battle.getOpponent(player).activePet] : []
+    },
+    { target: 'opponent' },
+  ),
+  opponentMarks: selector(
+    ctx => {
+      const player = ownerPlayer(ctx)
+      return player ? [...scope(ctx).battle.getOpponent(player).activePet.marks] : []
+    },
+    { target: 'opponent' },
+  ),
+  ownerMarks: selector(ctx => [...(scope(ctx).source.owner?.marks ?? [])], { target: 'self' }),
   sourceMark: selector(ctx => {
     const source = scope(ctx).source
     return source instanceof MarkInstanceImpl ? [source] : []
+  }),
+  markApplier: selector(ctx => {
+    const { source, battle } = scope(ctx)
+    const petId = source instanceof MarkInstanceImpl && source.appliedBy?.petId
+    const pet = petId && battle.petMap.get(petId)
+    return pet ? [pet] : []
   }),
 }
 function nearestContext<T extends AllContext>(ctx: Frame, kind: abstract new (...args: never[]) => T): T | undefined {
@@ -429,7 +654,7 @@ function nearestContext<T extends AllContext>(ctx: Frame, kind: abstract new (..
   return undefined
 }
 export const contexts: typeof C.contexts = {
-  battle: selector(ctx => [engine(ctx).battle]),
+  battle: selector(ctx => [engine(ctx).battle], { target: 'field' }),
   effect: selector(ctx => {
     const event = nearestContext(ctx, EffectContext)
     return event ? [event] : []
@@ -500,20 +725,15 @@ export const conditions: typeof C.conditions = {
     const { source, battle } = engine(ctx)
     return source instanceof MarkInstanceImpl && markInCountingRound(source, battle.currentTurn)
   },
-  all:
-    (...items) =>
-    ctx =>
-      items.every(item => item(ctx)),
-  any:
-    (...items) =>
-    ctx =>
-      items.some(item => item(ctx)),
-  not: item => ctx => !item(ctx),
+  all: (...items) => combinedConditions(ctx => items.every(item => item(ctx)), items),
+  any: (...items) => combinedConditions(ctx => items.some(item => item(ctx)), items),
+  not: item => combineRelations(ctx => !item(ctx), item),
   selfUsesSkill(ctx) {
     const source = engine(ctx).source
     if (ctx.parent instanceof DamageContext) {
       const origin = ctx.parent.origin
       return (
+        !ctx.parent.isMarkDamage &&
         !!origin.skillId &&
         source.owner instanceof Pet &&
         source.owner.id === origin.petId &&
@@ -533,14 +753,13 @@ export const conditions: typeof C.conditions = {
   skillActorDiffersFromOwner(ctx) {
     if (ctx.parent instanceof DamageContext) {
       const origin = ctx.parent.origin
-      return !!origin.skillId && !!origin.petId && owner(ctx)?.id !== origin.petId
+      return !ctx.parent.isMarkDamage && !!origin.skillId && !!origin.petId && owner(ctx)?.id !== origin.petId
     }
     const skill = contexts.nearestSkillUse(ctx)
     return !!skill && engine(ctx).source.owner !== skill.pet
   },
   ownerReceivesRage(ctx) {
-    const pet = owner(ctx)
-    return pet !== undefined && ctx.parent instanceof RageContext && pet.owner === ctx.parent.target
+    return ctx.parent instanceof RageContext && ownerPlayer(ctx) === ctx.parent.target
   },
   ownerReceivesDamageRage(ctx) {
     const event = ctx.parent,
@@ -629,23 +848,36 @@ export const conditions: typeof C.conditions = {
     return trace?.some(entry => entry.kind === 'modifier' && entry.id === id) ?? false
   },
   damageTargetBelongsToOtherPlayer: ctx => {
-    const pet = owner(ctx),
+    const player = ownerPlayer(ctx),
       event = nearestContext(ctx, DamageContext)
-    return !!pet && !!event && pet.owner !== event.target.owner
+    return !!player && !!event && player !== event.target.owner
   },
   selfBeDamaged: ctx => ctx.parent instanceof DamageContext && owner(ctx) === ctx.parent.target,
   selfBeHealed: ctx => ctx.parent instanceof HealContext && owner(ctx) === ctx.parent.target,
   chance: percent => {
     if (typeof percent === 'number' && !Number.isFinite(percent)) throw new Error('Expected finite probability')
-    return ctx => {
-      const amount = typeof percent === 'number' ? percent : read(ctx, percent)
+    const args = [percent]
+    const register = prepareInputs('chance', args)
+    const result = chanceCondition<C.Condition>(ctx => {
+      const amount = read(ctx, args[0])
       if (typeof amount !== 'number' || !Number.isFinite(amount)) throw new Error('Expected finite probability')
       return engine(ctx).battle.random() < amount / 100
-    }
+    }, args[0])
+    register(result)
+    return result
   },
 }
 export const checks: typeof C.checks = { exists: () => (_ctx, selected) => selected.length > 0 }
+function describeActions<T extends C.Trigger>(action: C.Action<T>, children: readonly C.Action<T>[]) {
+  actionBindings.set(
+    action,
+    children.flatMap(item => actionBindings.get(item) ?? []),
+  )
+  combineOperations(action, children)
+  return combineRelations(action, ...children)
+}
 export const actions: typeof C.actions = {
+  custom: (parts, apply) => describeActions(ctx => apply(ctx), [...new Set([...parts, apply])]),
   choose: (condition, whenTrue, whenFalse) => {
     const action: typeof whenTrue = ctx => {
       engine(ctx as Frame).battle.executionBudget.chargeComputation()
@@ -656,17 +888,14 @@ export const actions: typeof C.actions = {
       ...(actionBindings.get(whenTrue) ?? []),
       ...(whenFalse ? (actionBindings.get(whenFalse) ?? []) : []),
     ])
+    branchRelations(action, condition, whenTrue, whenFalse)
+    combineOperations(action, [whenTrue, whenFalse])
     return action
   },
   sequence: (...actions) => {
-    const action = (ctx: Parameters<(typeof actions)[number]>[0]) => {
+    return describeActions(ctx => {
       for (const apply of actions) runAction(ctx as Frame, () => apply(ctx))
-    }
-    actionBindings.set(
-      action,
-      actions.flatMap(item => actionBindings.get(item) ?? []),
-    )
-    return action
+    }, actions)
   },
 }
 export const bindings: typeof C.bindings = {
@@ -678,7 +907,7 @@ export const bindings: typeof C.bindings = {
     const a = plans.get(left),
       b = plans.get(right)
     if (!a || !b) throw new Error('Expected persistent plans')
-    return binding((ctx, evaluation) =>
+    const reader: BoundReader = (ctx, evaluation) =>
       planValues
         .combine(
           {
@@ -690,8 +919,8 @@ export const bindings: typeof C.bindings = {
             value: l.value === undefined || r.value === undefined ? undefined : project(l.value as A, r.value as B),
           }),
         )
-        .evaluate(evaluation),
-    ) as C.BindingValue<R, 'optional' extends PA | PB ? 'optional' : 'required'>
+        .evaluate(evaluation)
+    return binding(reader, left, right) as C.BindingValue<R, 'optional' extends PA | PB ? 'optional' : 'required'>
   },
 }
 export const values: typeof C.values = {
@@ -706,17 +935,33 @@ export const values: typeof C.values = {
     right: C.Value<B, PB>,
     project: (a: A, b: B) => R,
   ) {
-    return value<R, 'optional' extends PA | PB ? 'optional' : 'required'>(ctx => {
-      const a = read(ctx, left) as A | undefined,
-        b = read(ctx, right) as B | undefined
-      return a === undefined || b === undefined ? undefined : project(a, b)
-    })
+    return formula(
+      value<R, 'optional' extends PA | PB ? 'optional' : 'required'>(ctx => {
+        const a = read(ctx, left) as A | undefined,
+          b = read(ctx, right) as B | undefined
+        return a === undefined || b === undefined ? undefined : project(a, b)
+      }),
+      left,
+      right,
+    )
   },
-  choose: (condition, yes, no) =>
-    value(ctx => {
-      const selected = condition(ctx) ? yes : no
-      return selected !== null && typeof selected === 'object' && readers.has(selected) ? read(ctx, selected) : selected
-    }),
+  choose: (condition, yes, no) => {
+    const left = numericLiteral(yes)
+    const right = numericLiteral(no)
+    return chooseValue(
+      value(ctx => {
+        const selected = condition(ctx) ? left : right
+        return selected !== null &&
+          typeof selected === 'object' &&
+          (readers.has(selected) || literalValues.has(selected))
+          ? read(ctx, selected)
+          : selected
+      }),
+      condition,
+      left,
+      right,
+    )
+  },
 }
 export const defineEffect: typeof C.defineEffect = definition =>
   Object.freeze({
@@ -724,6 +969,8 @@ export const defineEffect: typeof C.defineEffect = definition =>
     triggers: Object.freeze([...definition.triggers]),
     tags: definition.tags ? Object.freeze([...definition.tags]) : undefined,
     parameters: definition.parameters ? Object.freeze({ ...definition.parameters }) : undefined,
+    operations: snapshotOperations(definition.operations),
+    markRelations: snapshotMarkRelations(definition.markRelations),
     bindings: definition.bindings ? Object.freeze({ ...definition.bindings }) : undefined,
   })
 export const numberParam: typeof C.numberParam = options => parameter<number>(options, 'number')
@@ -733,6 +980,8 @@ function parameter<T extends ParameterScalar>(
   options: C.AuthoredParameterOptions<T> & { readonly legacyAddress?: string },
   kind: Parameters<typeof declareParameter>[2],
 ): C.Parameter<T> {
+  if (options.role !== undefined && (kind !== 'number' || !isEffectRole(options.role)))
+    throw new Error('Invalid effect parameter role')
   const result: C.Parameter<T> = Object.freeze(
     Object.assign(
       value<T>(ctx => {
@@ -759,9 +1008,7 @@ function assertWriteTarget(ctx: Frame, input: unknown): void {
       ? target.battle
       : target instanceof Pet
         ? target.owner?.battle
-        : owner instanceof Pet
-          ? owner.owner?.battle
-          : owner
+        : owner && markOwnerBattle(owner)
   if (battle !== engine(ctx).battle) throw new Error('Cross-battle or unowned write target')
 }
 /** Source identity survives detachment; only source lifecycle operations may use this exception. */
@@ -838,13 +1085,22 @@ function damageReplacement(
     if (!selected.length) return
     const proposal = change(ctx)
     if (!proposal) return
-    const stacks = payment ?? source.effect?.consumesStacks
+    const stacks =
+      payment !== undefined
+        ? read(ctx, payment)
+        : source.effect && activationCost(source.effect, source.battle.configSystem, source.source)
     if (stacks !== undefined && !(source.source instanceof MarkInstanceImpl))
       throw new Error('Damage replacement stack payment requires a mark')
-    if (stacks !== undefined && stacks !== 'all' && (!Number.isSafeInteger(stacks) || stacks <= 0))
-      throw new Error('Expected positive damage replacement cost')
-    const cost =
-      source.source instanceof MarkInstanceImpl && stacks !== undefined ? { mark: source.source, stacks } : undefined
+    if (
+      stacks !== undefined &&
+      stacks !== 'all' &&
+      (typeof stacks !== 'number' || !Number.isSafeInteger(stacks) || stacks < 0)
+    )
+      throw new Error('Expected nonnegative damage replacement cost')
+    const cost: { mark: MarkInstance; stacks: StackPayment } | undefined =
+      source.source instanceof MarkInstanceImpl && stacks !== undefined && stacks !== 0
+        ? { mark: source.source, stacks }
+        : undefined
     for (const event of selected) {
       event.addRule({
         id: damageRuleId(source),
@@ -999,16 +1255,11 @@ function addAttributeModifier<T extends Pet | SkillInstance>(
   }
 }
 /** Shared sample order, ownership checks and source lifetime for parameter modifier operations. */
-function parameterModifier(
+function parameterModifier<T extends ParameterTarget | MarkInstance = ParameterTarget>(
   amount: Parameters<typeof C.ops.addParameterModifier>[3],
   priority: Parameters<typeof C.ops.addParameterModifier>[4],
-  install: (
-    source: EffectContext<EffectTrigger>,
-    target: Pet | Player,
-    value: ParameterScalar,
-    rank: number,
-  ) => () => void,
-): C.Operator<Pet | Player> {
+  install: (source: EffectContext<EffectTrigger>, target: T, value: ParameterScalar, rank: number) => () => void,
+): C.Operator<T> {
   return (ctx, selected) => {
     for (const target of selected) {
       assertWriteTarget(ctx, target)
@@ -1024,6 +1275,47 @@ function parameterModifier(
     }
   }
 }
+function installRule(
+  source: EffectContext<EffectTrigger>,
+  target: ParameterTarget | MarkInstance,
+  key: string,
+  filter: Pick<ConfigModifier, 'eventFilter' | 'skillFilter' | 'parameterFilter'>,
+  operation: C.AttributeModifierOperation,
+  value: number | boolean,
+  priority: number,
+) {
+  const modifier = new ConfigModifier(
+    ConfigDurationType.binding,
+    nanoid(),
+    value,
+    ConfigModifierType[operation],
+    priority,
+    source.source,
+  )
+  Object.assign(modifier, filter)
+  if (isOwnerContribution(source.effect)) modifier.followsMarkOwner = true
+  return source.battle.configSystem.addScopedConfigModifier(key, modifier, target)
+}
+
+function percentageOf(base: number, percent: number) {
+  if (percent < 0) throw new Error('Expected non-negative percentage')
+  return settleMagnitude((base * percent) / 100, 'percentage amount')
+}
+
+function damageShare(percent: C.NumericInput) {
+  return value<number, 'optional'>(ctx => {
+    const result = nearestContext(ctx, DamageContext)?.result
+    if (!result) return
+    const rate = read(ctx, percent)
+    if (rate !== undefined) return percentageOf(result.hpLoss, finiteNumericInput(rate))
+  })
+}
+
+function healPet(ctx: Frame, pet: Pet, amount: number) {
+  const source = engine(ctx)
+  heal(new HealContext(source, source.source, pet, amount))
+}
+
 const operatorFactories: OperatorFactories = {
   castSkill:
     (input, { target = 'skill', rageCost = 'normal' } = {}) =>
@@ -1048,7 +1340,12 @@ const operatorFactories: OperatorFactories = {
       }
     },
   deferSkillDamage: (holder, options) => (ctx, selected) => {
-    for (const cast of selected) deferSkillDamage(engine(ctx), cast, holder, options)
+    if (!selected.length) return
+    const timing =
+      'afterTurns' in options
+        ? { ...options, afterTurns: finiteNumericInput(read(ctx, options.afterTurns)) }
+        : { ...options, afterActions: finiteNumericInput(read(ctx, options.afterActions)) }
+    for (const cast of selected) deferSkillDamage(engine(ctx), cast, holder, timing)
   },
   setSkill:
     (input, updateConfig = false) =>
@@ -1107,6 +1404,18 @@ const operatorFactories: OperatorFactories = {
   addAttributeModifier,
   addSkillAttributeModifier: (attribute, operation, amount, options = {}) =>
     addAttributeModifier(attribute, operation, amount, options.priority, options.lifetime),
+  win: () => (ctx, selected) => {
+    if (!selected.length) return
+    if (selected.length !== 1) throw new Error('Victory requires a single player')
+    engine(ctx).battle.declareVictory(selected[0]!)
+  },
+  disableSelections: predicate => (ctx, selected) => {
+    const event = engine(ctx).parent
+    if (!(event instanceof DetermineSelectionsContext))
+      throw new Error('Selection restrictions require OnDetermineSelections')
+    for (const player of selected) assertWriteTarget(ctx, player)
+    if (selected.includes(event.player)) ctx.ops.disableSelections(option => predicate(option, event.player))
+  },
   disableContext: () => (ctx, selected) => {
     for (const event of selected)
       if (event.battle !== engine(ctx).battle) throw new Error('Cross-battle cancellable context')
@@ -1119,7 +1428,7 @@ const operatorFactories: OperatorFactories = {
     const { stack, duration } = input
     return (ctx, selected) => {
       const source = engine(ctx)
-      const validate = (target: Pet | Battle) => {
+      const validate = (target: MarkOwner) => {
         if (target !== source.battle) assertWriteTarget(ctx, target)
       }
       selected.forEach(validate)
@@ -1282,11 +1591,24 @@ const operatorFactories: OperatorFactories = {
     const event = engine(ctx).parent
     if (!(event instanceof DamageContext) || ctx.trigger !== EffectTrigger.OnBeforeCalculateDamage)
       throw new Error('Stack payment requires damage evaluation')
-    if (amount !== 'all' && (!Number.isSafeInteger(amount) || amount <= 0))
-      throw new Error('Expected positive stack payment')
     for (const mark of selected) assertWriteTarget(ctx, mark)
-    const modifier = selected.some(mark => event.reserveModifierCost(mark, amount)) ? paid : fallback
-    if (modifier) event.addModified(modifier.percent, modifier.delta, damageRuleId(engine(ctx)))
+    let cost: number | 'all' = 'all'
+    if (amount !== 'all') {
+      const value = read(ctx, amount)
+      if (value === undefined && amount !== undefined) return
+      if (typeof value !== 'number' || !Number.isSafeInteger(value) || value < 0)
+        throw new Error('Expected nonnegative stack payment')
+      cost = value
+    }
+    const modifier = selected.some(mark => (cost === 0 ? mark.isActive : event.reserveModifierCost(mark, cost)))
+      ? paid
+      : fallback
+    if (modifier)
+      event.addModified(
+        finiteNumericInput(read(ctx, modifier.percent)),
+        finiteNumericInput(read(ctx, modifier.delta)),
+        damageRuleId(engine(ctx)),
+      )
   },
   modifyDamage: input => modifyContext(input, 'damage'),
   setDamageThreshold:
@@ -1327,20 +1649,25 @@ const operatorFactories: OperatorFactories = {
         if (event.battle !== engine(ctx).battle) throw new Error('Cross-battle rage context')
       },
     ),
-  heal: amount =>
-    numeric(amount, (ctx, pet, n) => {
-      const source = engine(ctx)
-      heal(new HealContext(source, source.source, pet, n))
-    }),
+  heal: amount => numeric(amount, healPet),
+  lifesteal: percent => operatorFactories.heal(damageShare(percent)),
+  healByMaxHp: percent =>
+    numeric<Pet>(percent, (ctx, pet, rate) => healPet(ctx, pet, percentageOf(pet.stat.maxHp, rate))),
+  healByLostHp: percent =>
+    numeric<Pet>(percent, (ctx, pet, rate) =>
+      healPet(ctx, pet, percentageOf(Math.max(0, pet.stat.maxHp - pet.currentHp), rate)),
+    ),
+  reflectDamage: percent => operatorFactories.dealDamage(damageShare(percent)),
   dealDamage: (amount, options = {}) => {
-    const { damageType = DamageType.Effect, element, policy = {} } = options
+    const { damageType = DamageType.Effect, element, policy = {}, credit } = options
+    if (credit !== undefined && credit !== 'markApplier') throw new Error('Invalid effect damage credit')
     if (!Object.values(DamageType).includes(damageType) || (element !== undefined && typeof element !== 'string'))
       throw new Error('Invalid effect damage category or element')
     for (const [key, value] of Object.entries(policy)) {
       if (!['skillModifiers', 'shields', 'skillReactions'].includes(key) || typeof value !== 'boolean')
         throw new Error('Invalid effect damage policy')
     }
-    const proposal = { damageType, element, policy: { ...policy } }
+    const proposal = { damageType, element, policy: { ...policy }, credit }
     return numeric(amount, (ctx, pet, n) => {
       const source = engine(ctx)
       dealDamage(DamageContext.fromEffect(source, pet, n, proposal))
@@ -1386,19 +1713,26 @@ const operatorFactories: OperatorFactories = {
       assertMarkLifecycleTarget,
     ),
   addStacks: amount => numeric(amount, (_ctx, mark, n) => addMarkStacks(mark, n), assertMarkLifecycleTarget),
-  consumeStacks: amount => (ctx, selected) => {
-    // A removal callback may detach a later member of this operation's selected collection.
-    // Keep that identity valid only for this invocation, after initial ownership validation.
-    const validated = new Set<MarkInstance>()
-    numeric<MarkInstance>(
-      amount,
-      (frame, mark, n) => consumeMarkStacks(engine(frame), mark, n),
-      (frame, mark) => {
-        if (validated.has(mark) && !mark.isActive && mark.owner === null) return
-        assertMarkLifecycleTarget(frame, mark)
-        validated.add(mark)
-      },
-    )(ctx, selected)
+  consumeStacks: (amount, onPaid) => {
+    const operator: C.Operator<MarkInstance> = (ctx, selected) => {
+      // A removal callback may detach a later member of this operation's selected collection.
+      // Keep that identity valid only for this invocation, after initial ownership validation.
+      const marks = [...selected]
+      for (const mark of marks) assertMarkLifecycleTarget(ctx, mark)
+      const requested = amount === 'all' ? 'all' : read(ctx, amount)
+      if (requested === undefined) return
+      const count = amount === 'all' ? 'all' : finiteNumericInput(requested)
+      for (const mark of marks) {
+        if (mark.isActive || mark.owner !== null) assertMarkLifecycleTarget(ctx, mark)
+        const paid =
+          count === 0
+            ? mark.isActive
+            : consumeMarkStacks(engine(ctx), mark, count === 'all' ? mark.stack : count, onPaid !== undefined) > 0
+        if (onPaid && paid) runAction(ctx, () => onPaid(ctx))
+      }
+    }
+    if (onPaid) actionBindings.set(operator, actionBindings.get(onPaid) ?? [])
+    return operator
   },
   reverseStatStages: (options = {}) => {
     const stats = [...(options.stats ?? [])] as StatTypeWithoutHp[]
@@ -1430,11 +1764,11 @@ const operatorFactories: OperatorFactories = {
     (ctx, selected) => {
       const target = selected[0]
       if (!target) return
-      assertWriteTarget(ctx, target)
+      if (target !== engine(ctx).battle) assertWriteTarget(ctx, target)
       const marks = read(ctx, input) as readonly MarkInstance[]
       if (!Array.isArray(marks)) throw new Error('Expected a mark list')
       for (const mark of marks) assertMarkLifecycleTarget(ctx, mark)
-      transferMarksWithStackBonus(engine(ctx), target, marks, stackBonus)
+      transferMarksWithStackBonus(engine(ctx), target, marks, finiteNumericInput(read(ctx, stackBonus)))
     },
   transferStatStages: (input, options = {}) => {
     const stats = [...(options.stats ?? [])] as StatTypeWithoutHp[]
@@ -1494,9 +1828,13 @@ const operatorFactories: OperatorFactories = {
   },
   addParameterModifier: (catalog, reference, operation, amount, priority = 0) => {
     const address = catalog.addressOf(reference)
-    if (!Object.hasOwn(ConfigModifierType, operation)) throw new Error('Invalid parameter modifier operation')
+    if (!['override', 'delta', 'percent', 'append', 'prepend'].includes(operation))
+      throw new Error('Invalid parameter modifier operation')
     return parameterModifier(amount, priority, (source, target, value, rank) => {
-      if (operation !== 'override' && typeof value !== (operation === 'delta' ? 'number' : 'string'))
+      if (
+        operation !== 'override' &&
+        typeof value !== (operation === 'delta' || operation === 'percent' ? 'number' : 'string')
+      )
         throw new Error('Invalid parameter modifier value')
       return catalog.modify(
         source.battle.configSystem,
@@ -1513,13 +1851,15 @@ const operatorFactories: OperatorFactories = {
       )
     })
   },
-  addTaggedParameterModifier: (tag, operation, amount, priority = 0) => {
+  addTaggedParameterModifier: (filter, operation, amount, priority = 0) => {
+    const { tag, markId } = typeof filter === 'string' ? { tag: filter } : filter
     if (!tag) throw new Error('Expected parameter tag')
+    if (!['delta', 'percent', 'override'].includes(operation)) throw new Error('Invalid tagged parameter operation')
     return parameterModifier(amount, priority, (source, target, value, rank) => {
       if (typeof value !== 'number') throw new Error('Expected finite parameter modifier input')
       return source.battle.configSystem.addTaggedConfigModifierSingle(
-        tag,
-        operation === 'delta' ? ConfigModifierType.delta : ConfigModifierType.override,
+        { tag, markId },
+        ConfigModifierType[operation],
         value,
         rank,
         ConfigDurationType.binding,
@@ -1528,10 +1868,55 @@ const operatorFactories: OperatorFactories = {
       )
     })
   },
+  addSkillParameterModifier: (input, operation, amount, priority) =>
+    operatorFactories.addEffectParameterModifier({ ...input, kind: 'skill' }, operation, amount, priority),
+  addEffectParameterModifier: (input, operation, amount, priority = 0) => {
+    if (!['delta', 'percent', 'override'].includes(operation)) throw new Error('Invalid effect parameter operation')
+    const filter = normalizeEffectParameterFilter(input)
+    return parameterModifier(amount, priority, (source, target, value, rank) => {
+      if (typeof value !== 'number') throw new Error('Invalid effect parameter modifier input')
+      return installRule(source, target, 'effectParameter', { parameterFilter: filter }, operation, value, rank)
+    })
+  },
+  addSkillModifier: (input, attribute, operation, amount, priority = 0) => {
+    assertAttributeModifierOperation(operation)
+    if (!['power', 'accuracy', 'rage', 'priority'].includes(attribute)) throw new Error('Invalid skill attribute')
+    const filter = normalizeSkillFilter(input)
+    return parameterModifier(amount, priority, (source, target, value, rank) => {
+      if (target instanceof SkillInstance || typeof value !== 'number') throw new Error('Invalid skill rule')
+      if (operation !== 'percent' && attribute !== 'accuracy') requireBattleInteger(value, 'Skill modifier')
+      return installRule(source, target, `skillAttribute:${attribute}`, { skillFilter: filter }, operation, value, rank)
+    })
+  },
+  addMarkModifier: (input, field, operation, amount, priority = 0) => {
+    if (operation !== 'override' || (field !== 'transferOnSwitch' && field !== 'keepOnSwitchOut'))
+      throw new Error('Invalid mark switch rule')
+    const filter = normalizeMarkFilter(input)
+    return parameterModifier(amount, priority, (source, target, value, rank) => {
+      if (target instanceof SkillInstance || typeof value !== 'boolean') throw new Error('Invalid mark rule')
+      return installRule(source, target, `markSwitch:${field}`, { eventFilter: filter }, operation, value, rank)
+    })
+  },
+  addEventModifier: (spec, operation, amount, priority = 0) => {
+    const { event, field, filter } = normalizeEventModifier(spec)
+    const key = eventModifierKey(event, field)
+    if (operation !== 'delta' && operation !== 'override' && operation !== 'percent')
+      throw new Error('Invalid event modifier operation')
+    return parameterModifier(amount, priority, (source, target, value, rank) => {
+      if (typeof value !== 'number') throw new Error('Invalid event modifier input')
+      if (target instanceof SkillInstance && filter.target)
+        throw new Error('A skill can only modify events it produces')
+      if (event === 'addMark' && operation !== 'percent')
+        requireBattleInteger(value, 'Mark modifier', operation === 'delta' ? undefined : field === 'duration' ? -1 : 0)
+      return installRule(source, target, key, { eventFilter: filter }, operation, value, rank)
+    })
+  },
   bindTaggedParameter: input => {
     const options = { ...input }
     if (!options.tag) throw new Error('Expected parameter tag')
-    const operator: C.Operator<Pet | Player> = (ctx, selected) => {
+    if (!['delta', 'percent', 'override'].includes(options.operation))
+      throw new Error('Invalid tagged parameter operation')
+    const operator: C.Operator<ParameterTarget> = (ctx, selected) => {
       const source = engine(ctx)
       for (const target of selected) assertWriteTarget(ctx, target)
       if (!(source.source instanceof MarkInstanceImpl)) throw new Error('Binding requires a source mark')
@@ -1540,7 +1925,7 @@ const operatorFactories: OperatorFactories = {
       const config = source.battle.configSystem
       for (const target of selected) {
         assertWriteTarget(ctx, target)
-        for (const parameter of config.getConfigKeysByTag(options.tag)) {
+        for (const parameter of config.getConfigKeysByTag(options, ConfigModifierType[options.operation])) {
           const value = bindValue(
             binding.definition,
             { source: source.source },
@@ -1553,7 +1938,7 @@ const operatorFactories: OperatorFactories = {
             ConfigDurationType.binding,
             nanoid(),
             value,
-            options.operation === 'delta' ? ConfigModifierType.delta : ConfigModifierType.override,
+            ConfigModifierType[options.operation],
             0,
             source.source,
           )
@@ -1634,6 +2019,7 @@ export const ops: typeof C.ops = Object.fromEntries(
   Object.entries(operatorFactories).map(([name, factory]) => [
     name,
     (...args: never[]) => {
+      const register = prepareInputs(name as keyof OperatorFactories, args)
       const operator = (factory as (...args: never[]) => C.Operator<unknown>)(...args)
       const guarded: C.Operator<unknown> = (frame, selected) => {
         if (getDamageEvaluation()) assertEvaluationOperation(name, selected, engine(frame))
@@ -1641,6 +2027,9 @@ export const ops: typeof C.ops = Object.fromEntries(
       }
       const bindings = actionBindings.get(operator)
       if (bindings) actionBindings.set(guarded, bindings)
+      const describe = operatorDescriptions[name as keyof OperatorFactories]
+      if (describe !== 'none') describe(guarded, ...args)
+      registerOperator(guarded, name as keyof OperatorFactories, args, register(guarded))
       return guarded
     },
   ]),
@@ -1703,7 +2092,15 @@ export function compileEffect<
       definition.consumesStacks)
   )
     throw new Error('Owner contributions require an unconditional OnMarkCreated initializer without consumption')
-  const parameterSet = new AuthoringParameters(definition.id, definition.parameters ?? {}, options)
+  const resolved = resolveInputs(definition)
+  const parameterSet = new AuthoringParameters(
+    definition.id,
+    resolved.parameters,
+    options,
+    resolved.roles,
+    resolved.negated,
+    resolved.activation,
+  )
   const source = options.source ? Object.freeze({ ...options.source }) : undefined
   const acceptsSource = (context: EffectContext<EffectTrigger>): boolean =>
     !source ||
@@ -1772,5 +2169,8 @@ export function compileEffect<
   effectBindings.set(effect, [...bindings.values()])
   if (definition.rebindOnOwnerTransfer) registerOwnerContribution(effect)
   compiledParameters.set(effect, parameterSet)
+  const entries = new Map(parameterSet.descriptions.map(entry => [resolved.parameters[entry.name], entry]))
+  compileOperations(effect, definition, entries)
+  compileMarkRelations(effect, definition, resolved.parameters, entries)
   return effect
 }

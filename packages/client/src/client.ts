@@ -1,8 +1,13 @@
 import {
   type BattleState,
   type BattleMessage,
+  BattleHistory,
+  type BattleHistoryView,
   BattleStatus,
   BattleMessageType,
+  type PlayerBattleMessage,
+  notifyBattleMessage,
+  publicBattleMessage,
   type playerId,
   type PlayerTimerState,
   type TimerConfig,
@@ -57,6 +62,8 @@ type BattleClientOptions = {
 
 type ClientEvents = ServerToClientEvents & {
   battleTerminated: (event: { reason: string }) => void
+} & {
+  [Type in BattleMessageType]: (message: PlayerBattleMessage<Type>) => void
 }
 type EventHandler = (...args: unknown[]) => void
 
@@ -70,7 +77,9 @@ type ClientState = {
 
 // These events are dispatched by the client's permanent socket listeners. Other
 // events are subscribed directly, with one removable socket callback per subscription.
+const messageTypes = new Set(Object.values(BattleMessageType))
 const dispatchedEvents = new Set<keyof ClientEvents>([
+  ...messageTypes,
   'updateState',
   'battleEvent',
   'roomClosed',
@@ -90,6 +99,19 @@ function isDirectSocketEvent(event: keyof ClientEvents): event is keyof ServerTo
 }
 
 export class BattleClient {
+  private messageHistory?: BattleHistory
+  private messageBattleId?: string
+  private lastMessageSequence = -1
+
+  get history(): BattleHistoryView {
+    return (this.messageHistory ??= new BattleHistory())
+  }
+
+  private resetBattleMessages() {
+    this.messageHistory?.reset()
+    this.messageBattleId = undefined
+    this.lastMessageSequence = -1
+  }
   private matchmakingGeneration = 0
   private timedOutMatchmaking = false
   private socket: Socket<ServerToClientEvents, ClientToServerEvents>
@@ -229,6 +251,7 @@ export class BattleClient {
 
   // 公开的状态重置方法
   resetState() {
+    this.resetBattleMessages()
     this.timedOutMatchmaking = false
     this.updateState({
       matchmaking: 'idle',
@@ -350,6 +373,7 @@ export class BattleClient {
 
     // 清理事件处理器和缓存
     this.clearEventHandlers()
+    this.resetBattleMessages()
     this.clearTimerSnapshots()
   }
 
@@ -1033,7 +1057,7 @@ export class BattleClient {
     const wrappers = subscriptions.get(original) ?? new Set()
     const wrapper = (...args: unknown[]) => {
       if (once) unsubscribe()
-      original(...args)
+      return original(...args)
     }
     const unsubscribe = () => {
       if (!wrappers.delete(wrapper)) return
@@ -1153,6 +1177,7 @@ export class BattleClient {
 
     this.socket.on('matchSuccess', response => {
       if (response.status === 'SUCCESS') {
+        this.resetBattleMessages()
         this.timedOutMatchmaking = false
         this.lastBattleEndEventAt = 0
         this.currentBattleTurn = null
@@ -1168,37 +1193,9 @@ export class BattleClient {
       }
     })
 
-    // 处理单个战斗事件 - 通过eventHandlers管理系统处理
-    this.socket.on('battleEvent', message => {
-      this.trackBattleTurn(message)
-      // 触发battleEvent处理器
-      const handlers = this.eventHandlers.get('battleEvent')
-      if (handlers) {
-        handlers.forEach(handler => handler(message))
-      }
-
-      // 检查是否有战斗结束消息
-      if (this.isBattleEndMessageType(message.type)) {
-        this.lastBattleEndEventAt = Date.now()
-      }
-    })
-
-    // 处理批量战斗事件 - 通过eventHandlers管理系统处理
+    this.socket.on('battleEvent', message => this.dispatchBattleMessage(message))
     this.socket.on('battleEventBatch', messages => {
-      // 逐个处理批量消息
-      for (const message of messages) {
-        this.trackBattleTurn(message)
-        // 触发单个battleEvent处理器
-        const handlers = this.eventHandlers.get('battleEvent')
-        if (handlers) {
-          handlers.forEach(handler => handler(message))
-        }
-
-        // 检查是否有战斗结束消息
-        if (this.isBattleEndMessageType(message.type)) {
-          this.lastBattleEndEventAt = Date.now()
-        }
-      }
+      for (const message of messages) this.dispatchBattleMessage(message)
     })
 
     // 房间关闭通知（服务端强制结束/清理）
@@ -1264,6 +1261,8 @@ export class BattleClient {
     // 战斗重连事件处理（用于页面刷新后自动跳转）
     this.socket.on('battleReconnect', data => {
       this.currentBattleTurn = data.fullBattleState?.currentTurn ?? null
+      if (this.state.roomId !== data.roomId) this.resetBattleMessages()
+      this.messageHistory?.reconnect(this.currentBattleTurn ?? 0, data.fullBattleState?.sequenceId)
       const handlers = this.eventHandlers.get('battleReconnect')
       this.updateState({
         matchmaking: 'matched',
@@ -1286,6 +1285,7 @@ export class BattleClient {
     // 私人房间事件处理
     this.socket.on('privateRoomEvent', event => {
       if (event.type === 'battleStarted' && event.data.battleMode === 'server') {
+        this.resetBattleMessages()
         this.lastBattleEndEventAt = 0
         this.currentBattleTurn = null
         this.updateState({ matchmaking: 'matched', battle: 'active', roomId: event.data.battleRoomId })
@@ -1307,6 +1307,25 @@ export class BattleClient {
 
     // 心跳处理
     this.socket.on('ping', async () => this.socket.emit('pong'))
+  }
+
+  private dispatchBattleMessage(message: BattleMessage) {
+    if (this.messageBattleId !== message.battleId) {
+      this.messageBattleId = message.battleId
+      this.lastMessageSequence = -1
+    }
+    if (message.sequenceId === undefined || message.sequenceId > this.lastMessageSequence) {
+      if (message.sequenceId !== undefined) this.lastMessageSequence = message.sequenceId
+      this.trackBattleTurn(message)
+      this.messageHistory?.accept(message)
+      const handlers = this.eventHandlers.get(message.type)
+      if (handlers?.size && messageTypes.has(message.type)) {
+        const delivery = structuredClone(publicBattleMessage(message))
+        for (const handler of [...handlers]) notifyBattleMessage(handler, delivery)
+      }
+    }
+    this.eventHandlers.get('battleEvent')?.forEach(handler => handler(message))
+    if (this.isBattleEndMessageType(message.type)) this.lastBattleEndEventAt = Date.now()
   }
 
   private trackBattleTurn(message: BattleMessage): void {

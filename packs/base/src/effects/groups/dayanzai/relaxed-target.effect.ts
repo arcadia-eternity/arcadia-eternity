@@ -1,10 +1,12 @@
 import {
+  actions,
   conditions,
   contexts,
   defineEffects,
   defineEffectState,
   EffectTrigger,
   numberParam,
+  values,
   ops,
   targets,
   type Action,
@@ -12,11 +14,9 @@ import {
   type Condition,
 } from '@arcadia-eternity/battle/authoring'
 import { effectGroup, type EffectLoadingContext } from '@arcadia-eternity/battle/effect-loading'
-import { ownerPetValues } from '../../shared/attributes/pet-values'
 import { changeDamageAmount } from '../../shared/damage/damage-actions'
 import { nonEffectStrikeDamage, skillDamageBonus } from '../../shared/damage/damage-conditions'
-import { damageHpLoss } from '../../shared/damage/damage-result'
-import { chanceToMarkOnHit, markOnHit } from '../../shared/marks/apply-mark'
+import { chanceToMarkOnHit, markFactor, markOnHit } from '../../shared/marks/apply-mark'
 import { opponentHasMark, requireMark } from '../../shared/marks/mark-queries'
 import { consecutiveUses } from '../../shared/skills/consecutive-uses'
 import { addSkillPower } from '../../shared/skills/power'
@@ -29,23 +29,22 @@ const friends = defineEffectState({ id: 'base:friend-switch-count', type: 'numbe
 function boostPartner(species: string, stat: 'def' | 'spd') {
   const when: Condition<EffectTrigger.OnOwnerSwitchOut> = ctx =>
     ctx.parent.switchInPet.base.id === species && ctx.getEffectState(friends) < 2
-  const apply: Action<EffectTrigger.OnOwnerSwitchOut> = ctx => {
-    contexts.switchPet.select(event => event.switchInPet).apply(ops.changeStatStage(stat, 1))(ctx)
-    ctx.ops.setEffectState(friends, ctx.getEffectState(friends) + 1)
-  }
   return {
     triggers: [EffectTrigger.OnOwnerSwitchOut] as const,
     when,
-    apply,
+    operations: [{ operation: 'changeStatStage', target: 'ally', stat, direction: 'up' }] as const,
+    apply: (ctx => {
+      contexts.switchPet.select(event => event.switchInPet).apply(ops.changeStatStage(stat, 1))(ctx)
+      ctx.ops.setEffectState(friends, ctx.getEffectState(friends) + 1)
+    }) satisfies Action<EffectTrigger.OnOwnerSwitchOut>,
   }
 }
 
 function everyHit(period: number, apply: Action): Action {
-  return ctx => {
-    const count = (ctx.getEffectState(uses) + 1) % period
-    ctx.ops.setEffectState(uses, count)
-    if (count === 0) apply(ctx)
-  }
+  return actions.sequence(
+    ctx => ctx.ops.setEffectState(uses, (ctx.getEffectState(uses) + 1) % period),
+    actions.choose(ctx => ctx.getEffectState(uses) === 0, apply),
+  )
 }
 
 @effectGroup({ id: 'relaxed-target-and-periodic-hits' })
@@ -57,14 +56,19 @@ export class RelaxedTarget {
     const frightened = opponentHasMark('mark_jingxiaguodu')
     const stone = requireMark(marks, 'mark_shihua')
     function statusChance(mark: BaseMark, condition: Condition, percent: number, factor: number) {
-      const chance = numberParam({ default: percent, tags: ['skill_effect_probability'] })
-      const normalRoll = conditions.chance(chance)
-      const boostedRoll = conditions.chance(chance.map(value => value * factor))
-      return {
-        ...onSkillHit(targets.skillTarget.apply(ops.addMark(mark)), ctx =>
-          condition(ctx) ? boostedRoll(ctx) : normalRoll(ctx),
+      const chance = numberParam({ default: percent, markId: mark.id, tags: ['skill_effect_probability'] })
+      const probabilityMultiplier = markFactor(factor, mark.id)
+      const roll = conditions.chance(
+        values.choose(
+          condition,
+          values.combine(chance, probabilityMultiplier, (value, multiple) => value * multiple),
+          chance,
         ),
-        parameters: { chance },
+      )
+      return {
+        ...onSkillHit(targets.skillTarget.apply(ops.addMark(mark)), roll),
+        parameters: { chance, probabilityMultiplier },
+        markRelations: [{ operation: 'add', markId: mark.id, parameters: { probabilityMultiplier } }] as const,
       }
     }
     const sureHit = contexts.skillUse.apply(ops.setSureHit())
@@ -108,20 +112,23 @@ export class RelaxedTarget {
         triggers: [EffectTrigger.OnBeforeCalculateDamage, EffectTrigger.OnHit],
         when: ctx =>
           conditions.selfUsesSkill(ctx) && (ctx.trigger === EffectTrigger.OnHit || nonEffectStrikeDamage(ctx)),
-        apply: ctx => {
-          const previous = ctx.getEffectState(uses)
-          if (ctx.trigger === EffectTrigger.OnHit) ctx.ops.setEffectState(uses, (previous + 1) % 2)
-          else if (previous === 1) changeDamageAmount(50)(ctx)
-        },
+        apply: actions.choose<EffectTrigger.OnBeforeCalculateDamage | EffectTrigger.OnHit>(
+          ctx => ctx.trigger === EffectTrigger.OnHit,
+          ctx => ctx.ops.setEffectState(uses, (ctx.getEffectState(uses) + 1) % 2),
+          actions.choose(ctx => ctx.getEffectState(uses) === 1, changeDamageAmount(50)),
+        ),
       },
       effect_skill_raise_priority_1_every_third_use: {
         triggers: [EffectTrigger.BeforeSort, EffectTrigger.OnSkillAttempt],
         when: conditions.selfUsesSkill,
-        apply: ctx => {
-          const previous = ctx.getEffectState(uses)
-          if (ctx.trigger === EffectTrigger.OnSkillAttempt) ctx.ops.setEffectState(uses, (previous + 1) % 3)
-          else if (previous === 2) contexts.skillUse.property('priority').apply(ops.add(1))(ctx)
-        },
+        apply: actions.choose<EffectTrigger.BeforeSort | EffectTrigger.OnSkillAttempt>(
+          ctx => ctx.trigger === EffectTrigger.OnSkillAttempt,
+          ctx => ctx.ops.setEffectState(uses, (ctx.getEffectState(uses) + 1) % 3),
+          actions.choose(
+            ctx => ctx.getEffectState(uses) === 2,
+            contexts.skillUse.property('priority').apply(ops.add(1)),
+          ),
+        ),
       },
       effect_ability_raise_skill_priority_1_15_percent: {
         triggers: [EffectTrigger.BeforeSort],
@@ -131,7 +138,7 @@ export class RelaxedTarget {
       effect_skill_drain_quarter_every_second_use: {
         triggers: [EffectTrigger.OnDamage],
         when: conditions.all(conditions.selfUsesSkill, nonEffectStrikeDamage),
-        apply: everyHit(2, owner.apply(ops.heal(damageHpLoss.map(loss => Math.floor(loss / 4))))),
+        apply: everyHit(2, owner.apply(ops.lifesteal(25))),
       },
       effect_skill_add_40_damage_if_frightened: skillDamageBonus(40, frightened),
       effect_skill_add_40_damage_if_relaxed: skillDamageBonus(40, hasRelaxed),
@@ -146,9 +153,7 @@ export class RelaxedTarget {
         frightened,
       ),
       effect_skill_raise_spa_every_second_use: beforeSkillHit(everyHit(2, owner.apply(ops.changeStatStage('spa', 1)))),
-      effect_skill_heal_34_percent_every_third_use: onSkillHit(
-        everyHit(3, owner.apply(ops.heal(ownerPetValues.maxHpTimes(0.34)))),
-      ),
+      effect_skill_heal_34_percent_every_third_use: onSkillHit(everyHit(3, owner.apply(ops.healByMaxHp(34)))),
     })
   }
 }

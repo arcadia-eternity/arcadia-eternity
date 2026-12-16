@@ -44,9 +44,7 @@ export class KakaEffects {
         when: conditions.all(
           conditions.selfUsesSkill,
           nonEffectStrikeDamage,
-          contexts.damage.condition((_, events) =>
-            events.some(event => event.target.marks.some(mark => mark.isActive && mark.baseId === poison)),
-          ),
+          activeOpponentMarks(poison).condition(checks.exists()),
         ),
         apply: changeDamagePercent(40),
       },

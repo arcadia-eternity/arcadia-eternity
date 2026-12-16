@@ -20,7 +20,7 @@ export class GaleEffects {
   static build({ marks }: Pick<EffectLoadingContext, 'marks'>) {
     const digit = hpDigitOf(targets.ownerPet)
     const gale = requireMark(marks, 'mark_jifeng')
-    const chance = numberParam({ default: 30, tags: ['skill_effect_probability'] })
+    const chance = numberParam({ default: 30, markId: 'mark_zhixi', tags: ['skill_effect_probability'] })
     const sureCrit = contexts.skillUse.apply(ops.setSureCrit())
     return defineEffects({
       effect_ability_add_empty_gale_on_entry: {

@@ -11,14 +11,18 @@ import {
   StackStrategy,
   type Element,
   type DamageOrigin,
+  type MarkApplier,
   type DamagePolicy,
   type DamageIntent,
   type DamageResult,
   type DamageTraceEntry,
   type DamagePayment,
+  type BattleMessageData,
+  type BattleMessageType,
   type PlayerSelection,
 } from '@arcadia-eternity/const'
 import type { Battle } from './battle'
+import type { MarkOwner } from './markOwner'
 import { BaseMark, BaseStatLevelMark, type MarkInstance } from './mark'
 import { Pet } from './pet'
 import { Player } from './player'
@@ -100,6 +104,7 @@ export interface TriggeredSkillCast {
 
 export class UseSkillContext extends Context {
   readonly type = 'use-skill'
+  triggeredBy?: UseSkillContext
   public readonly battle: Battle
   private readonly logger = createChildLogger('UseSkillContext')
 
@@ -424,8 +429,24 @@ export class DefeatContext extends Context {
   }
 }
 
+export interface RageResult {
+  readonly before: number
+  readonly after: number
+  readonly spent: number
+  readonly operation: RageContext['modifiedType']
+  readonly status: 'committed' | 'cancelled'
+}
+
 export class RageContext extends Context {
   readonly type = 'rage-cost'
+  result?: RageResult
+  resolve(before: number, status: 'committed' | 'cancelled' = 'committed') {
+    const after = this.target.currentRage
+    this.rageSpent = this.modifiedType === 'reduce' ? Math.max(0, before - after) : 0
+    this.rageChangeResult = this.modifiedType === 'add' ? after - before : this.rageSpent
+    this.result = Object.freeze({ before, after, spent: this.rageSpent, operation: this.modifiedType, status })
+    return this.result
+  }
   public readonly battle: Battle
   public available: boolean = true
   /** Actual debit, captured before reactions can change rage again. */
@@ -509,6 +530,7 @@ function addEventAdjustment(context: EventAdjustmentContext, percent: number, de
 
 /** A fixed magnitude proposed by an effect, with independently selectable damage and defense rules. */
 export interface EffectDamageOptions {
+  readonly credit?: 'markApplier'
   readonly damageType?: DamageType
   readonly element?: Element
   readonly policy?: Partial<DamagePolicy>
@@ -606,8 +628,28 @@ export class DamageContext extends Context {
     if (minThreshold !== 0 || maxThreshold !== Number.MAX_SAFE_INTEGER) this.addThreshold(minThreshold, maxThreshold)
   }
 
+  get isMarkDamage() {
+    return this.origin.trigger === 'effect' && !(this.source instanceof Pet || this.source instanceof SkillInstance)
+  }
+
   static fromEffect(parent: EffectContext<EffectTrigger>, target: Pet, amount: number, options: EffectDamageOptions) {
     const { damageType, element, policy } = options
+    const source = parent.source
+    const applier =
+      options.credit === 'markApplier' && !(source instanceof SkillInstance) ? source.appliedBy : undefined
+    const origin: DamageOrigin | undefined = applier?.petId
+      ? {
+          trigger: 'effect',
+          executorId: source.id,
+          holderId: source.id,
+          effectId: parent.effect?.id,
+          petId: applier.petId,
+          skillId: applier.skillId,
+          skillInstanceId: applier.skillInstanceId,
+          skillSequenceId: applier.skillSequenceId,
+          skillElement: element,
+        }
+      : undefined
     return new DamageContext(
       parent,
       parent.source,
@@ -622,7 +664,7 @@ export class DamageContext extends Context {
       0,
       Number.MAX_SAFE_INTEGER,
       element,
-      undefined,
+      origin,
       policy,
     )
   }
@@ -635,7 +677,7 @@ export class DamageContext extends Context {
     return this.result?.dealtDamage ?? this.proposal.remaining ?? calculateDamageMagnitude(this)
   }
 
-  private addModifiers(id: string, terms: NumericModifierTerm[]): void {
+  addModifiers(id: string, terms: NumericModifierTerm[]): void {
     if (this.result) throw new Error('Damage already resolved')
     if (this.proposal.remaining !== undefined) throw new Error('Damage modifiers have already been evaluated')
     const before = this.damageResult
@@ -697,8 +739,27 @@ export class DamageContext extends Context {
   }
 }
 
+export interface HealResult {
+  readonly requested: number
+  readonly hpBefore: number
+  readonly hpAfter: number
+  readonly amount: number
+  readonly status: 'committed' | BattleMessageData[BattleMessageType.HealFail]['reason']
+}
+
 export class HealContext extends Context {
   readonly type = 'heal'
+  result?: HealResult
+  resolve(hpBefore: number, hpAfter: number, status: HealResult['status']) {
+    this.result = Object.freeze({
+      requested: this.healResult,
+      hpBefore,
+      hpAfter,
+      amount: Math.max(0, hpAfter - hpBefore),
+      status,
+    })
+    return this.result
+  }
   public readonly battle: Battle
   public available: boolean = true
   public healResult: number = 0
@@ -763,7 +824,7 @@ export class MarkTargetContext extends Context {
 
   constructor(
     parent: AddMarkContext | SwitchPetContext | EffectContext<EffectTrigger>,
-    readonly target: Pet | Battle,
+    readonly target: MarkOwner,
   ) {
     super(parent)
     this.battle = parent.battle
@@ -771,12 +832,33 @@ export class MarkTargetContext extends Context {
 }
 
 export class AddMarkContext extends PendingMarkContext {
+  get appliedBy(): MarkApplier | undefined {
+    const actor = this.sourceActor
+    const source = this.parent.source
+    if (!actor) return source.owner instanceof Player ? Object.freeze({ playerId: source.owner.id }) : undefined
+    if (!actor.owner || this.battle.petMap.get(actor.id) !== actor) throw new Error('Foreign mark applier')
+    const identity = { playerId: actor.owner.id, petId: actor.id }
+    if (!(source instanceof SkillInstance) || source.owner !== actor) return Object.freeze(identity)
+    let event: AllContext | null = this.parent.parent
+    while (event && !(event instanceof UseSkillContext)) event = event.parent
+    const sequence =
+      event?.skill === source && event.pet === actor ? this.battle.phaseManager.messageAnchors.get(event) : undefined
+    return Object.freeze({
+      ...identity,
+      skillId: source.baseId,
+      skillInstanceId: source.id,
+      ...(sequence !== undefined && { skillSequenceId: sequence }),
+    })
+  }
+
   deferredDamage?: DeferredDamage
   public readonly instanceParams: MarkInstanceParams | undefined
   public result?: 'parameter-conflict'
   readonly type = 'add-mark'
   public readonly battle: Battle
   public available: boolean = true
+  readonly requestedStack: number
+  readonly requestedDuration: number
   private pendingStack = 0
   private pendingDuration = 0
 
@@ -798,7 +880,7 @@ export class AddMarkContext extends PendingMarkContext {
   }
   constructor(
     public readonly parent: EffectContext<EffectTrigger>,
-    public target: Battle | Pet,
+    public target: MarkOwner,
     public baseMark: BaseMark,
     stack?: number,
     duration?: number,
@@ -813,6 +895,8 @@ export class AddMarkContext extends PendingMarkContext {
     this.duration = duration ?? config?.duration ?? baseMark.config.duration
     this.stack =
       stack ?? config?.defaultStacks ?? baseMark.config.defaultStacks ?? config?.maxStacks ?? baseMark.config.maxStacks
+    this.requestedStack = this.stack
+    this.requestedDuration = this.duration
     this.validateCounts()
   }
 

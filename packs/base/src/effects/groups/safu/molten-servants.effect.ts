@@ -71,7 +71,7 @@ export class MoltenServantEffects {
         opponentBurned,
       ),
       effect_skill_heal_13_percent_max_hp_with_fire_servant: onSkillHit(
-        targets.ownerPet.apply(ops.heal(targets.ownerPet.select(pet => Math.floor(pet.stat.maxHp * 0.13)).first())),
+        targets.ownerPet.apply(ops.healByMaxHp(13)),
         hasServant,
       ),
       effect_skill_grant_35_damage_reflection_on_hit: onSkillHit(

@@ -10,7 +10,8 @@ import {
   type petId,
 } from '@arcadia-eternity/const'
 import type { Battle } from '../engine/battle'
-import { AIPlayer, type Player } from '../engine/player'
+import { pendingOpening } from '../engine/opening'
+import type { Player } from '../engine/player'
 
 export interface NativeTeamSelectionOptions {
   enabled: boolean
@@ -215,7 +216,7 @@ export class NativeTeamSelection {
       this.finish()
     } else {
       for (const player of this.players)
-        if (this.active && player instanceof AIPlayer && !this.choices.has(player.id))
+        if (this.active && player.controller && !this.choices.has(player.id))
           this.submit({ type: 'team-selection', player: player.id, ...this.defaultChoice(player) })
     }
     return waiting
@@ -257,7 +258,9 @@ export class NativeTeamSelection {
     )
       throw new Error('Invalid selected team size')
     if (selectedPets.some(id => !fullTeam.includes(id))) throw new Error('Selected pet is not in this player team')
-    const starterPetId = this.config.allowStarterSelection ? selection.starterPetId : selectedPets[0]
+    const starterPetId = this.config.allowStarterSelection
+      ? selection.starterPetId
+      : this.defaultStarter(player, selectedPets)
     if (!selectedPets.includes(starterPetId)) throw new Error('Invalid selected starter')
     return { selectedPets, starterPetId }
   }
@@ -266,7 +269,12 @@ export class NativeTeamSelection {
     const selectedPets = player.team
       .slice(0, this.config.mode === 'TEAM_SELECTION' ? this.config.maxTeamSize : undefined)
       .map(pet => pet.id)
-    return { selectedPets, starterPetId: selectedPets[0] }
+    return { selectedPets, starterPetId: this.defaultStarter(player, selectedPets) }
+  }
+
+  private defaultStarter(player: Player, selectedPets: petId[]): petId {
+    const starter = pendingOpening(this.battle)?.players?.[player.id]?.activePet
+    return selectedPets.find(id => id === starter) ?? selectedPets[0]
   }
 
   private finish(): void {
@@ -284,6 +292,8 @@ export class NativeTeamSelection {
       }
       player.team.splice(0, player.team.length, ...selected)
       player.activePet = selected.find(pet => pet.id === choice.starterPetId)!
+      const setup = pendingOpening(this.battle)?.players?.[player.id]
+      if (setup) delete setup.activePet
     }
     this.state = 'complete'
     this.stopTimers()

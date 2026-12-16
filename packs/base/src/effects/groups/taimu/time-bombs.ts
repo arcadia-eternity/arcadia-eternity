@@ -1,10 +1,10 @@
 import {
   actions,
   conditions,
-  contexts,
   defineEffects,
   EffectTrigger,
   ops,
+  targets,
   type BaseMark,
 } from '@arcadia-eternity/battle/authoring'
 import { changeDamageAmount } from '../../shared/damage/damage-actions'
@@ -15,6 +15,7 @@ export function buildTimeBombs(resolved: ReadonlyMap<string, BaseMark>) {
     const hasTimeLaw = ownerHasMark('mark_shijianfaze')
     return {
       triggers: [EffectTrigger.OnBeforeCalculateDamage, EffectTrigger.OnDamage] as const,
+      markRelations: [{ operation: 'check', target: 'self', markId: 'mark_shijianfaze' }] as const,
       when: conditions.all(conditions.selfUsesSkill, ctx =>
         ctx.trigger === EffectTrigger.OnBeforeCalculateDamage
           ? hasTimeLaw(ctx)
@@ -23,7 +24,7 @@ export function buildTimeBombs(resolved: ReadonlyMap<string, BaseMark>) {
       apply: actions.choose(
         ctx => ctx.trigger === EffectTrigger.OnBeforeCalculateDamage,
         changeDamageAmount(amount),
-        contexts.damage.select(event => event.target).apply(ops.addMark(resolved.get(bombId)!)),
+        targets.opponentActive.apply(ops.addMark(resolved.get(bombId)!)),
       ),
     }
   }

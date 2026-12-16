@@ -1,4 +1,5 @@
 import {
+  actions,
   checks,
   conditions,
   contexts,
@@ -28,10 +29,10 @@ const currentRound = contexts.battle.select(battle => battle.currentTurn).first(
 const hasHealingWard = ownerHasActiveMark(healingWardId)
 const wardedSkill = conditions.all(conditions.selfUsesSkill, hasHealingWard)
 const currentHp = ownerPetValues.hp
-const maxHp = ownerPetValues.maxHp
-const sunny = contexts.battle
-  .flatMap(battle => battle.marks)
-  .where(mark => mark.baseId === 'mark_global_qingtian' && mark.isActive)
+const recovery = targets.ownerPet.apply(ops.healByMaxHp(6))
+const sunny = targets.fieldMarks
+  .byMarkId('mark_global_qingtian')
+  .where(mark => mark.isActive)
   .condition(checks.exists())
 
 function applySelfMark(mark: BaseMark, when: Condition = conditions.selfUsesSkill) {
@@ -60,17 +61,18 @@ export class HealingWardEffects {
     return defineEffects({
       effect_skill_apply_healing_ward: applySelfMark(healingWard),
       effect_skill_start_6_percent_recovery_for_five_rounds_if_healing_ward: {
+        markRelations: [{ operation: 'check', target: 'self', markId: healingWardId }],
         triggers: [EffectTrigger.OnHit, EffectTrigger.TurnEnd],
         when: ctx => (ctx.trigger === EffectTrigger.OnHit ? wardedSkill(ctx) : conditions.ownerIsActive(ctx)),
-        apply: ctx => {
+        apply: actions.custom([recovery], ctx => {
           const round = ctx.read(currentRound)
           if (round === undefined) return
           if (ctx.trigger === EffectTrigger.OnHit) {
             ctx.ops.setEffectState(recoveryThroughRound, round + 4)
           } else if (round <= ctx.getEffectState(recoveryThroughRound)) {
-            targets.ownerPet.apply(ops.heal(maxHp.map(hp => Math.floor(hp * 0.06))))(ctx)
+            recovery(ctx)
           }
-        },
+        }),
       },
       effect_skill_apply_next_attack_damage_cap_100: applySelfMark(nextHitCap),
       effect_mark_increase_healing_received_25_percent: incomingHealBonus(25),
@@ -98,7 +100,7 @@ export class HealingWardEffects {
         currentHp.map(n => Math.min(190, Math.floor(n / 5))),
       ),
       effect_skill_add_self_max_hp_fifth_damage_up_to_115_if_healing_ward: skillDamageBonus(
-        maxHp.map(n => Math.min(115, Math.floor(n / 5))),
+        ownerPetValues.maxHp.map(n => Math.min(115, Math.floor(n / 5))),
         wardedSkill,
       ),
       effect_skill_heal_self_30_if_healing_ward: {
@@ -109,9 +111,7 @@ export class HealingWardEffects {
       effect_skill_heal_self_quarter_damage_dealt_if_healing_ward: {
         triggers: [EffectTrigger.OnDamage],
         when: conditions.all(wardedSkill, nonEffectStrikeDamage),
-        apply: targets.ownerPet.apply(
-          ops.heal(contexts.damageResult.select(result => Math.floor(result.hpLoss / 4)).first()),
-        ),
+        apply: targets.ownerPet.apply(ops.lifesteal(25)),
       },
       effect_skill_double_power_in_sunlight: multiplySkillPower(2, sunny),
     })

@@ -3,6 +3,7 @@ import { effectGroup, type EffectLoadingContext } from '@arcadia-eternity/battle
 import { changeDamagePercent } from '../../shared/damage/damage-actions'
 import { physicalOrSpecialDamage, skillDamageBonus } from '../../shared/damage/damage-conditions'
 import { markOnHit } from '../../shared/marks/apply-mark'
+import { modifyAppliedMark } from '../../shared/marks/mark-application'
 import { requireMark, sourceMarkOnNextRound } from '../../shared/marks/mark-queries'
 import { afterSkillCheck, onSkillHit } from '../../shared/skills/skill-events'
 
@@ -58,22 +59,12 @@ export class TiaotiaoshuEffects {
         ),
         apply: contexts.skillUse.apply(ops.addAccuracy(-10)),
       },
-      effect_emblem_extend_mianyiruohua_applied_by_owner_2_turns: {
-        triggers: [EffectTrigger.OnBeforeAddMark] as const,
-        priority: 0,
-        when: conditions.all(
-          conditions.ownerAddsMark,
-          contexts.addMark.condition((_, events) => events.some(({ baseMark }) => baseMark.id === WEAKEN_IMMUNE)),
-        ),
-        apply: contexts.addMark.apply(
-          ops.setMarkDuration(
-            contexts.addMark
-              .select(event => event.duration)
-              .all()
-              .map(items => items.map(duration => duration + 2)),
-          ),
-        ),
-      },
+      effect_emblem_extend_mianyiruohua_applied_by_owner_2_turns: modifyAppliedMark(
+        WEAKEN_IMMUNE,
+        'duration',
+        'delta',
+        2,
+      ),
       effect_skill_add_mark_self_biansu_after_check: afterSkillCheck(
         targets.ownerPet.apply(ops.addMark(speedUp, { stack: 1 })),
       ),

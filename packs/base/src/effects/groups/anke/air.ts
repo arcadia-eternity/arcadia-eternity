@@ -9,6 +9,7 @@ import {
 } from '@arcadia-eternity/battle/authoring'
 import { markOnHit } from '../../shared/marks/apply-mark'
 import { ownerMarksById } from '../../shared/marks/mark-queries'
+import { stackCost } from '../../shared/marks/spend-stacks'
 import { onSkillHit } from '../../shared/skills/skill-events'
 
 const airMarkId = 'mark_kongqichuliang'
@@ -26,8 +27,10 @@ export function buildAirReserves(marks: ReadonlyMap<string, BaseMark>) {
   })
 }
 
-function attackWithAirCost(cost: number) {
+function attackWithAirCost(amount: number) {
+  const cost = stackCost(amount, airMarkId)
   return {
+    parameters: { cost },
     triggers: [EffectTrigger.OnBeforeCalculateDamage] as const,
     when: conditions.selfUsesSkill,
     apply: airReserves.apply(ops.payDamageStacks(cost, { percent: -25, delta: 0 })),

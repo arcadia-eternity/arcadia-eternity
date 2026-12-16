@@ -1,12 +1,5 @@
 import { effectGroup } from '@arcadia-eternity/battle/effect-loading'
-import {
-  EffectTrigger,
-  booleanParam,
-  compileEffect,
-  conditions,
-  contexts,
-  ops,
-} from '@arcadia-eternity/battle/authoring'
+import { booleanParam, compileEffect, EffectTrigger, ops, targets } from '@arcadia-eternity/battle/authoring'
 
 /** C09 repairs baseMarkId; the original action sets transferOnSwitch, despite the effect's name. */
 @effectGroup({ id: 'weakness-transfer' })
@@ -15,14 +8,11 @@ export class WeaknessTransferEffects {
     const transfer = booleanParam({ default: true })
     return compileEffect({
       id: 'effect_emblem_set_ruodianbiaoji_keeponswitchout',
-      triggers: [EffectTrigger.OnBeforeAddMark],
-      priority: 0,
       parameters: { transfer },
-      when: conditions.all(
-        conditions.ownerAddsMark,
-        contexts.addMark.condition((_ctx, events) => events.some(event => event.baseMark.id === 'mark_ruodianjihao')),
+      triggers: [EffectTrigger.OnBattleStart],
+      apply: targets.ownerPet.apply(
+        ops.addMarkModifier({ source: 'self', markId: 'mark_ruodianjihao' }, 'transferOnSwitch', 'override', transfer),
       ),
-      apply: contexts.addMark.apply(ops.setMarkTransferOnSwitch(transfer)),
     })
   }
 }

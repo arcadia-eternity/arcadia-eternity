@@ -193,6 +193,35 @@ it('forwards cancellation separately from cloned battle options to the Worker qu
   }
 })
 
+it('maps opening pet references into the Worker without modifying the team or configuration', async () => {
+  const { players, data } = fixture()
+  const reserve = players[0].team[1]
+  const id = nanoid()
+  reserve.id = id
+  const opening = {
+    players: { [players[0].id]: { activePet: id } },
+    pets: { [id]: { hp: 17 } },
+  }
+  const { system } = await createSandboxWebBattleSession(players[0], players[1], data, {
+    environment,
+    opening,
+    rngSeed: 201,
+    timerConfig: { enabled: false },
+  })
+  peers.push(system)
+  await system.ready()
+  const player = (await system.getState(undefined, true)).players[0]
+  expect(player.activePet).toBe(player.team![1].id)
+  expect(player.activePet).not.toBe(id)
+  expect(player.team![1].currentHp).toBe(17)
+  expect(opening.players[players[0].id].activePet).toBe(id)
+  expect(reserve.id).toBe(id)
+  players[0].team[0].id = id
+  await expect(createSandboxWebBattleSession(players[0], players[1], data, { opening, environment })).rejects.toThrow(
+    /ambiguous opening pet/,
+  )
+}, 30_000)
+
 it('keeps startup events covered by a snapshot and saves a finished Worker battle for replay', async () => {
   const { players, data } = fixture()
   const { system } = await createSandboxWebBattleSession(players[0], players[1], data, {
@@ -222,6 +251,9 @@ it('keeps startup events covered by a snapshot and saves a finished Worker battl
     expect(record).toMatchObject({ winner_id: players[1].id, end_reason: 'surrender' })
     store.initReplayMode(record!.battle_messages, record!.final_state as BattleState, record!.player_a_id)
     expect(store.replaySnapshots[0]).toMatchObject({ type: 'turnStart', turnNumber: 1 })
+    expect(store.history.query(BattleMessageType.BattleEnd).exists()).toBe(false)
+    store.setReplaySnapshot(store.replaySnapshots.length - 1)
+    expect(store.history.query(BattleMessageType.BattleEnd).all()[0].data.winner).toBe(players[1].id)
     expect(store.replaySnapshots.at(-1)?.state).toEqual(record!.final_state)
   } finally {
     detach?.()
@@ -594,7 +626,10 @@ it('creates the built-in AI and keeps its decision timer paused', async () => {
   expect(await system.getPlayerTimerState(f.players[0].id as playerId)).toMatchObject({ state: 'running' })
   expect(await system.getPlayerTimerState(f.players[1].id as playerId)).toMatchObject({ state: 'paused' })
   const frame = JSON.parse((await system.createRuntimeSnapshot()).payload).battle
-  expect(frame.nodes.some((node: { kind: string }) => node.kind === 'AIPlayer')).toBe(true)
+  expect(frame.nodes[frame.nodes[frame.root.ref].fields.playerB.ref]).toMatchObject({
+    kind: 'Player',
+    fields: { controller: 'default' },
+  })
 })
 
 it('starts optional team selection and restores the selected native roster without repeating it', async () => {

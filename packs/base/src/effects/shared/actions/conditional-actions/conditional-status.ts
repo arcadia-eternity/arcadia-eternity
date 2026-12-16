@@ -19,6 +19,7 @@ export function buildConditionalStatus(resolved: ReadonlyMap<string, BaseMark>) 
       const parameters = {
         action0_value_condition_percent: numberParam({
           default: 30,
+          markId: 'mark_mabi',
           tags: ['skill_effect_probability', 'mark_mabi_chance'],
           legacyAliases: [],
         }),
@@ -42,6 +43,7 @@ export function buildConditionalStatus(resolved: ReadonlyMap<string, BaseMark>) 
       const parameters = {
         action0_value_condition_percent: numberParam({
           default: 15,
+          markId: 'mark_mabi',
           tags: ['skill_effect_probability', 'mark_mabi_chance'],
           legacyAliases: [],
         }),
@@ -76,7 +78,11 @@ export function buildConditionalStatus(resolved: ReadonlyMap<string, BaseMark>) 
     ),
     effect_skill_add_mark_opponent_shaoshang_10_percent: (() => {
       const parameters = {
-        condition_1_1_percent: numberParam({ default: 10, tags: ['skill_effect_probability'], legacyAliases: [] }),
+        condition_1_1_percent: numberParam({
+          default: 10,
+          markId: 'mark_shaoshang',
+          tags: ['skill_effect_probability'],
+        }),
       }
       return {
         triggers: [EffectTrigger.OnHit] as const,
@@ -97,7 +103,7 @@ export function buildConditionalStatus(resolved: ReadonlyMap<string, BaseMark>) 
     })(),
     effect_skill_add_mark_opponent_shaoshang_15_percent: (() => {
       const parameters = {
-        condition_1_percent: numberParam({ default: 15, tags: ['skill_effect_probability'], legacyAliases: [] }),
+        condition_1_percent: numberParam({ default: 15, markId: 'mark_shaoshang', tags: ['skill_effect_probability'] }),
       }
       return {
         triggers: [EffectTrigger.OnHit] as const,
@@ -118,7 +124,7 @@ export function buildConditionalStatus(resolved: ReadonlyMap<string, BaseMark>) 
     })(),
     effect_skill_add_mark_opponent_shaoshang_20_percent: (() => {
       const parameters = {
-        condition_1_percent: numberParam({ default: 20, tags: ['skill_effect_probability'], legacyAliases: [] }),
+        condition_1_percent: numberParam({ default: 20, markId: 'mark_shaoshang', tags: ['skill_effect_probability'] }),
       }
       return {
         triggers: [EffectTrigger.OnHit] as const,
@@ -139,7 +145,7 @@ export function buildConditionalStatus(resolved: ReadonlyMap<string, BaseMark>) 
     })(),
     effect_skill_add_mark_opponent_shaoshang_30_percent: (() => {
       const parameters = {
-        condition_1_percent: numberParam({ default: 30, tags: ['skill_effect_probability'], legacyAliases: [] }),
+        condition_1_percent: numberParam({ default: 30, markId: 'mark_shaoshang', tags: ['skill_effect_probability'] }),
       }
       return {
         triggers: [EffectTrigger.OnHit] as const,
@@ -160,7 +166,11 @@ export function buildConditionalStatus(resolved: ReadonlyMap<string, BaseMark>) 
     })(),
     effect_skill_add_mark_opponent_shaoshang_5_percent: (() => {
       const parameters = {
-        condition_1_1_percent: numberParam({ default: 5, tags: ['skill_effect_probability'], legacyAliases: [] }),
+        condition_1_1_percent: numberParam({
+          default: 5,
+          markId: 'mark_shaoshang',
+          tags: ['skill_effect_probability'],
+        }),
       }
       return {
         triggers: [EffectTrigger.OnHit] as const,
@@ -185,6 +195,7 @@ export function buildConditionalStatus(resolved: ReadonlyMap<string, BaseMark>) 
           default: 50,
           tags: ['skill_effect_probability'],
           legacyAliases: ['effect_skill_add_mark_opponent_shaoshang_50_percent.probability'],
+          markId: 'mark_shaoshang',
         }),
       }
       return {
@@ -206,7 +217,7 @@ export function buildConditionalStatus(resolved: ReadonlyMap<string, BaseMark>) 
     })(),
     effect_skill_add_mark_opponent_shaoshang_60_percent: (() => {
       const parameters = {
-        condition_2_percent: numberParam({ default: 60, tags: ['skill_effect_probability'], legacyAliases: [] }),
+        condition_2_percent: numberParam({ default: 60, markId: 'mark_shaoshang', tags: ['skill_effect_probability'] }),
       }
       return {
         triggers: [EffectTrigger.OnHit] as const,
@@ -235,6 +246,7 @@ export function buildConditionalStatus(resolved: ReadonlyMap<string, BaseMark>) 
     effect_skill_add_mark_opponent_shuimian_15_percent_or_raise_spe_1_stage_50_percent: (() => {
       const parameters = {
         action0_value_condition_percent: numberParam({
+          markId: 'mark_shuimian',
           default: 15,
           tags: ['skill_effect_probability'],
           legacyAliases: [],

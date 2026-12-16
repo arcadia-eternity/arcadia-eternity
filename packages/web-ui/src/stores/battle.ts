@@ -1,12 +1,17 @@
 import type { LocalBattleSystem } from '@arcadia-eternity/battle/host'
 import type { TimestampedBattleMessage } from '@/symbol/battlelog'
 import { defineStore } from 'pinia'
-import { Subject } from 'rxjs'
+import { Subject, Subscription } from 'rxjs'
 import {
+  BattleHistory,
+  type BattleHistoryView,
   BattlePhase,
   type BattleState,
   type BattleMessage,
   BattleMessageType,
+  type PlayerBattleMessage,
+  notifyBattleMessage,
+  publicBattleMessage,
   type playerId,
   type PlayerSelection,
   type TeamSelectionConfig,
@@ -50,6 +55,7 @@ export const useBattleStore = defineStore('battle', {
     battleSource: null as 'local' | 'online' | 'replay' | null,
     battleInterface: null as IBattleSystem | null,
     battleState: null as BattleState | null,
+    _messageHistory: null as BattleHistory | null,
     log: [] as TimestampedBattleMessage[],
     availableActions: [] as PlayerSelection[],
     errorMessage: null as string | null,
@@ -65,10 +71,11 @@ export const useBattleStore = defineStore('battle', {
     // 用于跟踪已处理的消息序号
     lastProcessedSequenceId: -1,
     // 战斗事件监听器清理函数，用于防止重复注册
-    _battleEventUnsubscribe: null as (() => void) | null,
+    _battleSubscriptions: markRaw(new Subscription()),
     _initializationGeneration: 0,
     // 回放模式相关状态
     replayMessages: [] as BattleMessage[],
+    _replayPrefixLength: 0,
     replaySnapshots: [] as Array<{
       type: 'turnStart' | 'battleEnd'
       turnNumber: number
@@ -87,6 +94,27 @@ export const useBattleStore = defineStore('battle', {
   }),
 
   actions: {
+    on<Type extends BattleMessageType>(type: Type, listener: (message: PlayerBattleMessage<Type>) => void) {
+      const system = this.battleInterface
+      if (!system) throw new Error('Battle has not started')
+      let lastSequence = -1
+      const stop = (system.BattleEvent as BattleEventWithView)(
+        message => {
+          if (message.type !== type) return
+          if (this.battleSource !== 'replay' && message.sequenceId !== undefined) {
+            if (message.sequenceId <= lastSequence) return
+            lastSequence = message.sequenceId
+          }
+          const delivery = structuredClone(publicBattleMessage(toRaw(message)))
+          notifyBattleMessage(listener, delivery as PlayerBattleMessage<Type>)
+        },
+        { viewerId: this.playerId as playerId, showHidden: false },
+      )
+      const subscription = new Subscription(stop)
+      this._battleSubscriptions.add(subscription)
+      return () => subscription.unsubscribe()
+    },
+
     async initBattle(
       battleInterface: IBattleSystem,
       playerId: string,
@@ -115,9 +143,12 @@ export const useBattleStore = defineStore('battle', {
       const generation = ++this._initializationGeneration
       const current = () => generation === this._initializationGeneration && isActive()
       if (!current()) return
-      this._battleEventUnsubscribe?.()
+      this._battleSubscriptions.unsubscribe()
+      const subscriptions = markRaw(new Subscription())
+      this._battleSubscriptions = subscriptions
       this._delivery?.close()
       this._messageSubject = markRaw(new Subject<BattleMessage>())
+      this._messageHistory = null
       this.battleSource = source
       this.battleInterface = markRaw(system)
       this.playerId = player
@@ -160,6 +191,7 @@ export const useBattleStore = defineStore('battle', {
       const unsubscribe = (system.BattleEvent as BattleEventWithView)(
         message => {
           if (!current()) return
+          this._messageHistory?.accept(toRaw(message))
           // A terminal snapshot has no winner field; preserve the result even if it covers this delta.
           if (message.type === BattleMessageType.BattleEnd) {
             this.battleEndReceived = true
@@ -169,7 +201,7 @@ export const useBattleStore = defineStore('battle', {
         },
         { viewerId: player as playerId, showHidden: false },
       )
-      this._battleEventUnsubscribe = unsubscribe
+      subscriptions.add(unsubscribe)
       let opened = false
       try {
         // A reconnect payload may have waited for room preparation before we could subscribe.
@@ -182,10 +214,9 @@ export const useBattleStore = defineStore('battle', {
         await refreshActions()
         opened = current()
       } finally {
-        if (!opened && this._battleEventUnsubscribe === unsubscribe) {
-          unsubscribe()
+        if (!opened) {
+          subscriptions.unsubscribe()
           delivery.close()
-          this._battleEventUnsubscribe = null
         }
       }
     },
@@ -201,6 +232,7 @@ export const useBattleStore = defineStore('battle', {
       if (sequence < this.lastProcessedSequenceId) return false
       this.battleState = state
       this.lastProcessedSequenceId = sequence
+      if (sequence >= 0) this._messageHistory?.reconnect(state.currentTurn, sequence)
       this.isBattleEnd = state.status === 'Ended'
       if (this.teamSelectionActive && state.currentPhase !== BattlePhase.TeamSelectionPhase) this.endTeamSelection()
       this._snapshotApplied.next()
@@ -472,11 +504,7 @@ export const useBattleStore = defineStore('battle', {
       this._delivery?.close()
       this._delivery = null
       // 清理战斗事件监听器
-      if (this._battleEventUnsubscribe) {
-        console.log('🔄 Cleaning up battle event listener during reset')
-        this._battleEventUnsubscribe()
-        this._battleEventUnsubscribe = null
-      }
+      this._battleSubscriptions.unsubscribe()
 
       // Clean up battle interface resources
       if (this.battleInterface) {
@@ -490,6 +518,8 @@ export const useBattleStore = defineStore('battle', {
       if (generation !== this._initializationGeneration) return
 
       // 清理普通战斗状态
+      this._messageHistory?.reset()
+      this._messageHistory = null
       this.battleSource = null
       this.battleInterface = null
       this.playerId = ''
@@ -544,10 +574,18 @@ export const useBattleStore = defineStore('battle', {
     },
 
     getMarkInfo(markId: string) {
-      return this.battleState?.players
-        ?.flatMap(p => p.team)
-        .flatMap(p => p?.marks)
-        .find(m => m?.id === markId)
+      const state = this.battleState
+      if (!state) return
+      const field = state.marks?.find(mark => mark.id === markId)
+      if (field) return field
+      for (const player of state.players) {
+        const side = player.marks?.find(mark => mark.id === markId)
+        if (side) return side
+        for (const pet of player.team ?? []) {
+          const found = pet.marks.find(mark => mark.id === markId)
+          if (found) return found
+        }
+      }
     },
 
     async fetchAvailableSelection(isCurrent: () => boolean = () => true) {
@@ -578,10 +616,15 @@ export const useBattleStore = defineStore('battle', {
 
     // 回放模式相关方法
     initReplayMode(messages: BattleMessage[], _finalState: BattleState, viewerId?: string) {
+      this._initializationGeneration++
+      this._battleSubscriptions.unsubscribe()
+      this._battleSubscriptions = markRaw(new Subscription())
+      this._messageHistory = null
+      this._replayPrefixLength = 0
       this._delivery?.close()
       this._delivery = null
       this.battleSource = 'replay'
-      this.replayMessages = [...messages]
+      this.replayMessages = messages.map(message => toRaw(message))
       this.isBattleEnd = false
       this.victor = null
       this.errorMessage = null
@@ -602,12 +645,15 @@ export const useBattleStore = defineStore('battle', {
       this.battleInterface = markRaw(replayInterface)
 
       // 注册回放模式的事件监听器
-      this._battleEventUnsubscribe = (this.battleInterface.BattleEvent as BattleEventWithView)(
+      const unsubscribe = (this.battleInterface.BattleEvent as BattleEventWithView)(
         msg => {
+          this._replayPrefixLength++
+          this._messageHistory?.accept(toRaw(msg))
           this.handleBattleMessage(msg)
         },
         viewerId ? { viewerId: viewerId as playerId, showHidden: false } : undefined,
       )
+      this._battleSubscriptions.add(unsubscribe)
       console.log('🔄 Registered replay battle event listener')
 
       // 设置玩家ID，优先使用提供的viewerId，否则使用第一个玩家的ID
@@ -736,11 +782,17 @@ export const useBattleStore = defineStore('battle', {
       )
     },
 
+    _restoreReplayHistory(messageIndex: number) {
+      this._replayPrefixLength = messageIndex + 1
+      this._messageHistory?.rebuild(toRaw(this.replayMessages).slice(0, this._replayPrefixLength))
+    },
+
     setReplaySnapshot(snapshotIndex: number) {
       if (snapshotIndex < 0 || snapshotIndex >= this.replaySnapshots.length) return
 
       this.currentSnapshotIndex = snapshotIndex
       const snapshot = this.replaySnapshots[snapshotIndex]
+      this._restoreReplayHistory(snapshot.messageIndex)
 
       // 直接使用快照的状态
       this.battleState = JSON.parse(JSON.stringify(snapshot.state)) // 深拷贝避免修改原快照
@@ -842,6 +894,7 @@ export const useBattleStore = defineStore('battle', {
       }
 
       // 首先恢复到快照状态
+      this._restoreReplayHistory(snapshot.messageIndex)
       this.battleState = JSON.parse(JSON.stringify(snapshot.state))
 
       // 更新ReplayBattleInterface的状态
@@ -952,6 +1005,15 @@ export const useBattleStore = defineStore('battle', {
   },
 
   getters: {
+    history(state): BattleHistoryView {
+      const current = state.battleInterface?.history ?? state._messageHistory
+      if (current) return current
+      const history = markRaw(new BattleHistory())
+      if (state.battleSource === 'replay')
+        history.rebuild(toRaw(state.replayMessages).slice(0, state._replayPrefixLength))
+      state._messageHistory = history
+      return history
+    },
     hasPendingBattleMessages: state => state._delivery?.hasPendingMessages ?? false,
     isReplayMode: state => state.battleSource === 'replay',
     isOfflineBattle: state => state.battleSource === 'local' || state.battleSource === 'replay',

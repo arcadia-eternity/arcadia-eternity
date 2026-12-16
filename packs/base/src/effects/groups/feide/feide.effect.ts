@@ -19,6 +19,7 @@ import { afterOpponentSkill } from '../../shared/skills/skill-queries'
 
 const TERROR = 'mark_kongju'
 const SILENCE = 'mark_chenmo'
+const fearChance = numberParam({ default: 10, markId: TERROR, tags: ['skill_effect_probability'] })
 const DAMAGE_DOWN = 'mark_shoudaoshanghaijianshao'
 const EVASION_UP = 'mark_shanbitisheng'
 const RAGE_REFILL = 'mark_manhuinuqi'
@@ -67,12 +68,10 @@ export class FeideEffects {
     const applyZhanqian = ownerPet.apply(ops.addMark(zhanqian, { stack: 1 }))
     const applyYanghou = ownerPet.apply(ops.addMark(yanghou, { stack: 1 }))
 
-    const rollFear = conditions.chance(10)
-    const silenceChance = numberParam({ default: 10, tags: ['skill_effect_probability'] })
+    const rollFear = conditions.chance(fearChance)
+    const silenceChance = numberParam({ default: 10, markId: SILENCE, tags: ['skill_effect_probability'] })
 
-    const healFromDamage = ownerPet.apply(
-      ops.heal(contexts.damageResult.select(result => Math.floor(result.hpLoss * 0.5)).first()),
-    )
+    const healFromDamage = ownerPet.apply(ops.lifesteal(50))
 
     return defineEffects({
       effect_ability_increase_attack_damage_5_percent: {
@@ -97,7 +96,10 @@ export class FeideEffects {
       effect_skill_add_mark_self_youpan: onSkillHit(applyYoupan),
       effect_skill_add_mark_self_zhanqian: onSkillHit(applyZhanqian),
       effect_skill_add_mark_self_yanghou: onSkillHit(applyYanghou),
-      effect_skill_add_mark_opponent_kongju_10_percent: onSkillHit(opponentActive.apply(ops.addMark(terror)), rollFear),
+      effect_skill_add_mark_opponent_kongju_10_percent: {
+        parameters: { chance: fearChance },
+        ...onSkillHit(opponentActive.apply(ops.addMark(terror)), rollFear),
+      },
       effect_skill_add_mark_opponent_kongju: markOnHit(opponentActive, terror),
       effect_skill_heal_50_percent_damage_dealt: {
         triggers: [EffectTrigger.OnDamage],
@@ -126,14 +128,7 @@ export class FeideEffects {
         triggers: [EffectTrigger.OnDefeat],
         priority: 0,
         when: conditions.all(conditions.selfUsesSkill, conditions.damageTargetBelongsToOtherPlayer),
-        apply: ownerPet.apply(
-          ops.heal(
-            ownerPet
-              .first()
-              .attribute('maxHp')
-              .map(hp => Math.floor(hp * 0.17)),
-          ),
-        ),
+        apply: ownerPet.apply(ops.healByMaxHp(17)),
       },
       effect_mark_add_power_35_to_youpan_next_turn: {
         triggers: [EffectTrigger.AfterUseSkillCheck],

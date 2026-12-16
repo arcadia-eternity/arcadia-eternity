@@ -44,6 +44,8 @@ export class HealOnHit {
 | -------------------------- | ------------------------------------------------------------------------------------------------ |
 | 确认本技能出招、取得施法者 | `conditions.selfUsesSkill(context)`、`targets.skillActor`                                        |
 | 定量伤害与治疗             | `ops.dealDamage(amount)`、`ops.heal(amount)`                                                     |
+| 按实际扣血吸血与反伤       | `ops.lifesteal(percent)`、`ops.reflectDamage(percent)`                                           |
+| 按目标体力恢复             | `ops.healByMaxHp(percent)`、`ops.healByLostHp(percent)`                                          |
 | 怒气变化                   | `ops.addRage(amount)`、`ops.reduceRage(amount)`                                                  |
 | 印记生命周期               | `ops.addMark(mark)`、`ops.removeMark()`、`ops.consumeStacks(amount)`、`ops.transferMarks(marks)` |
 | 当前伤害提案               | `context.ops.modifyDamage(event, { percent, delta })`                                            |
@@ -51,6 +53,12 @@ export class HealOnHit {
 | 读取参数、抽样             | `context.read(params.amount)`、`context.read(values.randomInt(min, max))`                        |
 
 选择器可以直接执行操作，例如 `targets.ownerPet.apply(ops.heal(20))(context)`。已有目标时，可写 `ops.heal(20)(context, [target])`。随机整数使用本局 RNG，包含两个端点。
+
+### 按比例恢复与反伤
+
+在 `OnDamage` 中，`targets.ownerPet.apply(ops.lifesteal(25))` 恢复本次实际扣血量的 25%。`targets.damageOriginPet.apply(ops.reflectDamage(50))` 向伤害来源造成实际扣血量的 50% 作为效果伤害。两者都取最近一次伤害上下文的 `result.hpLoss`，尚无结果时跳过。由 `when` 限定出招者、受击者和伤害类型。每击触发时逐击计算，整招合计需在出招结束时读取 `damageSummary`。
+
+`ops.healByMaxHp(12.5)` 为每个目标恢复其最大体力的八分之一。`ops.healByLostHp(50)` 为每个目标恢复其当前已损失体力的一半。四个操作均接受非负百分数，允许超过 100。按比例计算后先向下取整，再走常规治疗或伤害结算。
 
 ### 技能目标与命中判定
 
@@ -71,6 +79,8 @@ export class HealOnHit {
 `ops.changeStatStage('atk', -1)` 将攻击能力等级降低一级。`ops.setStatLevelMarkLevel(-2)` 将待添加的能力等级印记设为 −2 级，并同步将层数设为 2。这两个操作接受正数、负数或零，但输入必须是安全整数。
 
 可以直接传入整数字面量。动态计算出的等级变化量用 `stageDelta(amount)` 校验，待添加印记的等级用 `stageLevel(level)` 校验。查询可用 `value.map(stageDelta)` 或 `value.map(stageLevel)`。查询没有结果时跳过操作。伤害和属性百分比等连续数值仍可使用有限小数。
+
+用 `hasOperation` 筛选包含某种操作的技能或印记，用 `ofOperation` [只修饰某个操作的参数](effect-authoring.md#只修饰某个操作的参数)。例如双防强化技能可以单独调整物防的变化量。
 
 ### 战斗事件的数值结算
 

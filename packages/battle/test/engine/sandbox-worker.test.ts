@@ -59,6 +59,35 @@ function fixture(): SandboxBattleInput {
     options: { rngSeed: input.seed, showHidden: true, allowFaintSwitch: true, timerConfig: { enabled: false } },
   }
 }
+it('stacks 顺流 on consecutive physical hits in the official sandbox', async () => {
+  const players = input.teams.map(team => ({
+    ...team,
+    team: [
+      {
+        ...team.team[0],
+        species: 'pet_naiputulong',
+        ability: 'mark_ability_liuzhuan',
+        skills: ['skill_paida'],
+        maxHp: 2000,
+      },
+    ],
+  }))
+  const battle = await manager({ cleanupMs: 5000 }).create({ ...fixture(), players })
+  await battle.ready()
+  let pending = await battle.waitForPendingDecision()
+  for (const stacks of [1, 2]) {
+    for (const choices of pending.selections) {
+      await battle.submitAction(choices.find(action => action.type === 'use-skill')!)
+    }
+    pending = await battle.waitForPendingDecision()
+    const state = await battle.getState(undefined, true)
+    for (const player of state.players) {
+      expect(player.team![0].marks.find(mark => mark.baseId === 'mark_shunliu')?.stack).toBe(stacks)
+    }
+  }
+  await battle.cleanup()
+}, 30_000)
+
 async function drive(battle: BattleHost) {
   const cursors = [0, 0],
     trace = []
@@ -193,6 +222,130 @@ function small(source = 'export function createEffects(){return []}'): SandboxBa
     options: { rngSeed: 'small', timerConfig: { enabled: false }, showHidden: true },
   }
 }
+it('restores pending and applied openings in new Workers without replaying the opening', async () => {
+  const host = manager({ cleanupMs: 5000 })
+  const input = small(`export function createEffects({sdk,id}){
+    return [sdk.defineCodeEffect({id:id('rally'),sourceKind:'petMark',triggers:[sdk.EffectTrigger.OnMarkCreated],
+      apply(ctx){
+        if(ctx.read(sdk.targets.ownerPet.first())) throw Error('Expected a side mark')
+        if(ctx.read(sdk.targets.selfActive.first()).currentHp!==39) throw Error('Expected the opening HP')
+        sdk.targets.selfPlayer.apply(sdk.ops.addRage(7))(ctx)
+      }
+    })]
+  }`)
+  const side = '0'.repeat(21)
+  const pet = '2'.repeat(21)
+  const spec = {
+    ...input,
+    environment: {
+      ...input.environment,
+      data: {
+        ...input.environment.data,
+        behaviors: [
+          {
+            formatVersion: 1,
+            id: 'test:rally',
+            sourceKind: 'petMark',
+            parameters: {},
+            implementation: { kind: 'native', exportId: 'test:rally' },
+          },
+        ],
+        marks: [{ id: 'banner', scope: 'player', behaviors: [{ useId: 'rally', definitionId: 'test:rally' }] }],
+      },
+    },
+    options: {
+      ...input.options,
+      opening: { players: { [side]: { rage: 43, marks: [{ baseId: 'banner' }] } }, pets: { [pet]: { hp: 39 } } },
+    },
+  }
+  const original = await host.create(spec)
+  const initial = await original.createRuntimeSnapshot()
+  const fingerprint = await original.getInitialFingerprint()
+  await original.cleanup()
+  const started = await host.create(spec)
+  await started.restoreRuntimeSnapshot(initial)
+  expect(await started.getInitialFingerprint()).toEqual(fingerprint)
+  await started.ready()
+  const state = await started.getState(undefined, true)
+  expect(state.players[0]).toMatchObject({ rage: 50, marks: [{ baseId: 'banner' }], team: [{ currentHp: 39 }] })
+  expect(state.players[1].marks).toBeUndefined()
+  const { selections } = await started.waitForPendingDecision()
+  for (const choices of selections) await started.submitAction(choices.find(action => action.type === 'use-skill')!)
+  await started.waitForPendingDecision()
+  const before = await started.getState(undefined, true)
+  expect(before.players[0].team![0].currentHp).toBeLessThan(39)
+  const saved = await started.createRuntimeSnapshot()
+  await started.cleanup()
+  const restored = await host.create(spec)
+  await restored.restoreRuntimeSnapshot(saved)
+  await restored.ready()
+  expect(await restored.getState(undefined, true)).toEqual(before)
+  await restored.cleanup()
+}, 30_000)
+
+it('selects a named controller in the Worker and resumes the pending action without a second decision', async () => {
+  const host = manager({ cleanupMs: 5000 })
+  const spec = { ...small(), controllers: { ['0'.repeat(21)]: 'offensive' } }
+  const original = await host.create(spec)
+  expect(await original.getInitialFingerprint()).toMatchObject({ players: [{ controller: 'offensive' }, {}] })
+  await original.ready()
+  const pending = await original.waitForPendingDecision()
+  expect(pending.selections[0]).toEqual([])
+  const saved = await original.createRuntimeSnapshot()
+  await original.cleanup()
+  const restored = await host.create(small())
+  await restored.restoreRuntimeSnapshot(saved)
+  await restored.ready()
+  expect(await restored.waitForPendingDecision()).toEqual(pending)
+  await restored.submitAction(pending.selections[1].find(action => action.type === 'use-skill')!)
+  expect(await restored.waitForPendingDecision()).toMatchObject({ turn: 1, selections: [[], expect.any(Array)] })
+  await restored.cleanup()
+}, 30_000)
+
+it('delivers filtered history to the local host and resumes the cursor in a new Worker', async () => {
+  const host = manager({ cleanupMs: 5000 })
+  const input = small()
+  const spec = { ...input, options: { ...input.options, history: true } }
+  const original = await host.create(spec)
+  async function advance(system: BattleHost) {
+    const { selections } = await system.waitForPendingDecision()
+    for (const choices of selections) await system.submitAction(choices.find(action => action.type === 'use-skill')!)
+    await system.waitForPendingDecision()
+  }
+  await original.ready()
+  await advance(original)
+  const page = await original.getHistory()
+  expect(page?.messages.filter(event => event.type === BattleMessageType.Damage)).toHaveLength(2)
+  const saved = await original.createRuntimeSnapshot()
+  await original.cleanup()
+  const restored = await host.create(spec)
+  const seen: number[] = []
+  const stop = restored.BattleEvent(message => {
+    if (message.type === BattleMessageType.Damage) seen.push(message.sequenceId!)
+  })
+  await restored.restoreRuntimeSnapshot(saved)
+  expect(await restored.getHistory()).toEqual(page)
+  await restored.ready()
+  await advance(restored)
+  const damages = await restored.getHistory({ after: page!.latestSequenceId, type: BattleMessageType.Damage })
+  expect(damages?.messages).toHaveLength(2)
+  expect(seen).toEqual(damages!.messages.map(message => message.sequenceId))
+  stop()
+  await advance(restored)
+  expect(seen).toHaveLength(2)
+  await restored.cleanup()
+  const ordinary = await host.create(input)
+  const streamed: number[] = []
+  ordinary.BattleEvent(message => {
+    if (message.type === BattleMessageType.Damage) streamed.push(message.sequenceId!)
+  })
+  await ordinary.ready()
+  await advance(ordinary)
+  expect(streamed).toHaveLength(2)
+  expect(await ordinary.getHistory()).toBeUndefined()
+  await ordinary.cleanup()
+}, 20000)
+
 it('terminates a stuck startup and preserves another active battle', async () => {
   // Allow a real cold WASM startup; the stuck module still hits the Worker
   // deadline before its own VM preparation budget.

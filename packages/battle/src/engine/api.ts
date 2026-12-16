@@ -10,6 +10,7 @@ export function createBattle(
   playerB: Player,
   options?: BattleOptions,
   configSystem?: ConfigSystem,
+  resolveMark?: (id: string) => unknown,
 ): Battle {
-  return new Battle(playerA, playerB, options, configSystem)
+  return new Battle(playerA, playerB, options, configSystem, resolveMark)
 }

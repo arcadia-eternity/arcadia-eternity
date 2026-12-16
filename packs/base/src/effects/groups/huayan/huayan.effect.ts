@@ -3,6 +3,7 @@ import {
   conditions,
   contexts,
   defineEffects,
+  numberParam,
   EffectTrigger,
   ops,
   targets,
@@ -12,6 +13,9 @@ import { changeDamagePercent } from '../../shared/damage/damage-actions'
 import { nonEffectStrikeDamage, skillDamageBonus } from '../../shared/damage/damage-conditions'
 import { activeOpponentMarks, requireMark } from '../../shared/marks/mark-queries'
 import { beforeSkillHit, onSkillHit } from '../../shared/skills/skill-events'
+
+const bonusDamageChance = numberParam({ default: 40, tags: ['skill_effect_probability'] })
+const boostChance = numberParam({ default: 50, tags: ['skill_effect_probability'] })
 
 const fireSkill = contexts.skillUse.condition((_, casts) => casts.some(cast => cast.element === 'Fire'))
 const burning = activeOpponentMarks('mark_ranshao')
@@ -52,21 +56,21 @@ export class HuayanEffects {
         apply: targets.ownerPet.apply(ops.addMark(burn)),
       },
       effect_skill_add_mark_opponent_huoyao: onSkillHit(targets.opponentActive.apply(ops.addMark(powder))),
-      effect_skill_add_fixed_damage_80_40_percent_or_if_target_has_ranshao: skillDamageBonus(
-        80,
-        conditions.any(opponentIsBurning, conditions.chance(40)),
-      ),
+      effect_skill_add_fixed_damage_80_40_percent_or_if_target_has_ranshao: {
+        parameters: { chance: bonusDamageChance },
+        ...skillDamageBonus(80, conditions.any(opponentIsBurning, conditions.chance(bonusDamageChance))),
+      },
       effect_skill_add_multihit_2_if_target_has_ranshao: extraHitsOnBurningTarget(2),
       effect_skill_add_multihit_3_if_target_has_ranshao: extraHitsOnBurningTarget(3),
       effect_skill_remove_target_ranshao_on_hit: beforeSkillHit(burning.apply(ops.removeMark()), opponentIsBurning),
-      effect_skill_raise_def_1_stage_50_percent: beforeSkillHit(
-        targets.ownerPet.apply(ops.changeStatStage('def', 1)),
-        conditions.chance(50),
-      ),
-      effect_skill_add_rage_20_50_percent_on_hit: onSkillHit(
-        targets.ownerPet.apply(ops.addRage(20)),
-        conditions.chance(50),
-      ),
+      effect_skill_raise_def_1_stage_50_percent: {
+        parameters: { chance: boostChance },
+        ...beforeSkillHit(targets.ownerPet.apply(ops.changeStatStage('def', 1)), conditions.chance(boostChance)),
+      },
+      effect_skill_add_rage_20_50_percent_on_hit: {
+        parameters: { chance: boostChance },
+        ...onSkillHit(targets.ownerPet.apply(ops.addRage(20)), conditions.chance(boostChance)),
+      },
     })
   }
 }

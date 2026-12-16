@@ -16,6 +16,7 @@ import { ContextPhase } from './base'
 import type { MarkInstance } from '../mark'
 import { debitMarkStacks } from './consumeStack'
 import { Pet } from '../pet'
+import { markTarget, ownsMarkTarget } from '../markOwner'
 import { evaluateEventMagnitude, finiteMagnitude, settleMagnitude, type NumericModifierTerm } from '../modifierMath'
 import { changeRage } from './rage'
 import type { Battle, BattleRng } from '../battle'
@@ -24,6 +25,7 @@ import type { BattleRandomSample } from '../rng'
 import { SkillInstance } from '../skill'
 import { notifyHeal, prepareHeal } from './heal'
 import { requireBattleInteger } from '../numericDomain'
+import { collectEventTerms, damageSource } from '../eventModifiers'
 
 function damageAncestors(event: DamageContext): DamageContext[] {
   const ancestors: DamageContext[] = []
@@ -117,7 +119,17 @@ export class DamagePhase extends ContextPhase<DamageContext> {
   private evaluate(): void {
     const event = this.event
     const { battle, proposal } = event
-    if (event.policy.skillModifiers) battle.applyEffects(event, EffectTrigger.OnBeforeCalculateDamage)
+    if (event.policy.skillModifiers) {
+      for (const term of collectEventTerms(battle, {
+        event: 'damage',
+        field: 'amount',
+        base: randomizedDamage(event),
+        source: damageSource(event),
+        target: event.target,
+      }))
+        event.addModifiers(term.sourceId ?? event.source.id, [{ type: term.type, value: term.value }])
+      battle.applyEffects(event, EffectTrigger.OnBeforeCalculateDamage)
+    }
     this.modifiedDamage = calculateDamageMagnitude(event)
     proposal.remaining = this.modifiedDamage
     if (!event.available || !proposal.remaining) return
@@ -277,6 +289,15 @@ export class DamagePhase extends ContextPhase<DamageContext> {
         source: event.source.id,
         target: event.target.id,
         damage: result.dealtDamage,
+        hpLoss: result.hpLoss,
+        ...(result.origin.trigger === 'skill' &&
+          event.parent instanceof UseSkillContext && { actorId: event.parent.pet.id }),
+        ...(event.isMarkDamage &&
+          result.origin.holderId &&
+          result.origin.petId && {
+            actorId: battle.petMap.get(result.origin.petId)?.id,
+            ...(result.origin.skillSequenceId !== undefined && { skillSequenceId: result.origin.skillSequenceId }),
+          }),
         isCrit: event.crit,
         effectiveness: event.effectiveness,
         damageType: event.damageType,
@@ -293,7 +314,7 @@ export class DamagePhase extends ContextPhase<DamageContext> {
     if (this.failure) return
     for (const mark of this.debits.keys()) {
       battle.emitMessage(BattleMessageType.MarkUpdate, {
-        target: mark.owner instanceof Pet ? mark.owner.id : 'battle',
+        ...markTarget(mark.owner),
         mark: mark.toMessage(),
       })
     }
@@ -308,7 +329,9 @@ export class DamagePhase extends ContextPhase<DamageContext> {
     }
     if (result.trace.some(step => step.kind === 'prevent' && step.before > step.after))
       battle.applyEffects(event, EffectTrigger.OnDamagePrevented)
-    if (this.heal) notifyHeal(this.heal.event, battle)
+    if (this.heal) {
+      notifyHeal(this.heal.event, battle, result.hpBefore, result.hpAfter, event)
+    }
     if (hpLoss <= 0) return
 
     battle.applyEffects(event, EffectTrigger.OnDamage)
@@ -335,7 +358,8 @@ export class DamagePhase extends ContextPhase<DamageContext> {
         : skillInstanceId
           ? battle.skillMap.get(skillInstanceId)
           : undefined
-    confirmDefeat(new DefeatContext(event, target, killer, skill))
+    const creditedSkill = event.isMarkDamage && skill?.baseId !== result.origin.skillId ? undefined : skill
+    confirmDefeat(new DefeatContext(event, target, killer, creditedSkill))
   }
 }
 
@@ -365,7 +389,7 @@ function confirmDefeat(event: DefeatContext): void {
       break
     }
   }
-  battle.emitMessage(BattleMessageType.PetDefeated, { pet: target.id, killer: killer?.id })
+  battle.emitMessage(BattleMessageType.PetDefeated, { pet: target.id, killer: killer?.id }, event)
   battle.applyEffects(event, EffectTrigger.OnDefeat)
 }
 
@@ -396,11 +420,7 @@ export function calculateDamageMagnitude(
 
 function belongsToBattle(event: DamageContext, mark: MarkInstance): boolean {
   const owner = mark.owner
-  return (
-    !!owner &&
-    owner.marks.includes(mark) &&
-    (owner === event.battle || (owner instanceof Pet && event.battle.petMap.get(owner.id) === owner))
-  )
+  return !!owner && owner.marks.includes(mark) && ownsMarkTarget(event.battle, owner)
 }
 
 function canSpendStacks(event: DamageContext, mark: MarkInstance): boolean {

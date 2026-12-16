@@ -1,9 +1,12 @@
 import type { DeferredDamage } from './phase/skill'
 import { initializeOwnerRelations } from './values/relations'
+import { markSwitchConfig } from './eventModifiers'
+import { assertMarkScope, markOwnerBattle, type MarkOwner, type MarkScope } from './markOwner'
 import { normalizeMarkInstanceParams, type MarkInstanceParams } from './content/mark-parameters'
 import {
   EffectTrigger,
   type MarkMessage,
+  type MarkApplier,
   StackStrategy,
   StatTypeWithoutHp,
   type MarkConfig,
@@ -14,7 +17,7 @@ import {
 import { nanoid } from 'nanoid'
 
 import type { Battle } from './battle'
-import { Effect, type EffectContainer, type TemporaryEffect } from './effect'
+import { Effect, effectiveEffects, type EffectContainer, type TemporaryEffect } from './effect'
 import { type Instance, type OwnedEntity, type Prototype } from './entity'
 import { Pet } from './pet'
 import type { Emitter } from 'mitt'
@@ -52,6 +55,7 @@ export class BaseMark implements Prototype, IBaseMark {
       mutexGroup: undefined,
     },
     public readonly tags: string[] = [],
+    public readonly scope?: MarkScope,
   ) {
     validateMarkConfigCounts(config, 'Base mark')
   }
@@ -70,8 +74,8 @@ export class BaseMark implements Prototype, IBaseMark {
   }
 }
 
-export interface MarkInstance extends EffectContainer, OwnedEntity<Pet | Battle | null>, Instance {
-  owner: Pet | Battle | null
+export interface MarkInstance extends EffectContainer, OwnedEntity<MarkOwner | null>, Instance {
+  owner: MarkOwner | null
 
   readonly id: markId
   readonly effects: Effect<EffectTrigger>[]
@@ -80,6 +84,7 @@ export interface MarkInstance extends EffectContainer, OwnedEntity<Pet | Battle 
   isSuppressed: boolean
 
   deferredDamage?: DeferredDamage
+  appliedBy?: MarkApplier
   readonly actionClock?: ActionClockBinding
   firstEligibleRound?: number
   readonly instanceParams: MarkInstanceParams | undefined
@@ -105,12 +110,11 @@ export class MarkInstanceImpl implements MarkInstance {
   temporaryEffects: TemporaryEffect[] = []
 
   getEffects(trigger: EffectTrigger): Effect<EffectTrigger>[] {
-    return [...this.effects, ...this.temporaryEffects.map(entry => entry.effect)].filter(effect =>
-      effect.triggers.includes(trigger),
-    )
+    return effectiveEffects(this).filter(effect => effect.triggers.includes(trigger))
   }
 
   public deferredDamage?: DeferredDamage
+  declare public appliedBy?: MarkApplier
   // Missing metadata is the legacy global-round clock, including in older snapshots.
   declare public actionClock?: ActionClockBinding
   declare public firstEligibleRound?: number
@@ -122,7 +126,7 @@ export class MarkInstanceImpl implements MarkInstance {
   set isSuppressed(value: boolean) {
     this.suppression.next(value)
   }
-  public owner: Battle | Pet | null = null
+  public owner: MarkOwner | null = null
 
   public readonly id: markId
   public readonly effects: Effect<EffectTrigger>[]
@@ -221,9 +225,10 @@ export class MarkInstanceImpl implements MarkInstance {
     return this.base.id
   }
 
-  setOwner(owner: Battle | Pet, emitter: Emitter<Events>): void {
+  setOwner(owner: MarkOwner, emitter: Emitter<Events>): void {
+    assertMarkScope(this.base, owner, this.config.isShield)
     // An innate ability/emblem is installed by its own pet. Ordinary applications carry their effect actor.
-    const battle = owner instanceof Pet ? owner.owner?.battle : owner
+    const battle = markOwnerBattle(owner)
     const clock =
       battle && !this.actionClock
         ? bindMarkClock(this.config.durationClock, battle, owner, owner instanceof Pet ? owner : undefined)
@@ -245,13 +250,21 @@ export class MarkInstanceImpl implements MarkInstance {
   }
 
   toMessage(): MarkMessage {
+    const appliedBy = this.appliedBy
+    const battle = markOwnerBattle(this.owner)
     return {
       id: this.id,
+      ...(appliedBy && {
+        appliedBy:
+          appliedBy.skillSequenceId === undefined
+            ? { playerId: appliedBy.playerId, ...(appliedBy.petId && { petId: appliedBy.petId }) }
+            : appliedBy,
+      }),
       baseId: this.base.id,
       stack: this.stack,
       duration: this.duration,
       isActive: this.isActive && !this.isSuppressed,
-      config: this.config,
+      config: battle ? { ...this.config, ...markSwitchConfig(battle, this) } : this.config,
       ...(this.config.durationClock ? { durationClock: this.config.durationClock } : {}),
     }
   }

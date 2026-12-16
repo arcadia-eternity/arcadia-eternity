@@ -14,6 +14,7 @@ import { changeDamagePercent } from '../../shared/damage/damage-actions'
 import { nonEffectStrikeDamage } from '../../shared/damage/damage-conditions'
 import { activeOwnerMarks, ownerHasActiveMark, requireMark } from '../../shared/marks/mark-queries'
 import { afterSkillCheck, beforeSkillHit, onSkillHit } from '../../shared/skills/skill-events'
+import { modifySkills } from '../../shared/skills/skill-modifiers'
 
 const solar = 'mark_rishi'
 const lunar = 'mark_yueshi'
@@ -46,6 +47,10 @@ export class EclipseEffects {
         apply: actions.sequence(add(solar), ctx => ctx.ops.setEffectState(firstEntry, true)),
       },
       effect_ability_select_eclipse_by_round_damage_balance: {
+        operations: [
+          { operation: 'removeMark', target: 'self' },
+          { operation: 'addMark', target: 'self' },
+        ],
         triggers: [EffectTrigger.TurnStart, EffectTrigger.OnDamage, EffectTrigger.TurnEnd],
         priority: -20,
         when: ctx => ctx.trigger === EffectTrigger.TurnStart || conditions.ownerIsActive(ctx),
@@ -73,13 +78,11 @@ export class EclipseEffects {
           ctx.ops.setEffectState(damageBalance, 0)
         },
       },
-      effect_skill_heal_self_17_percent_max_hp_in_solar_eclipse: onSkillHit(
-        owner.apply(ops.heal(owner.first().map(pet => Math.floor((pet.stat.maxHp * 17) / 100)))),
-        hasSolar,
-      ),
+      effect_skill_heal_self_17_percent_max_hp_in_solar_eclipse: onSkillHit(owner.apply(ops.healByMaxHp(17)), hasSolar),
       effect_skill_add_power_50_in_lunar_eclipse: afterSkillCheck(contexts.skillUse.apply(ops.addPower(50)), hasLunar),
       effect_skill_grant_next_round_damage_reduction_in_solar_eclipse: onSkillHit(grantStarSurge, hasSolar),
       effect_mark_reduce_incoming_damage_35_percent_next_round: {
+        operations: ['addMarkDuration', 'disableContext', 'modifyDamage'],
         triggers: [EffectTrigger.OnBeforeCalculateDamage, EffectTrigger.OnBeforeAddMark],
         when: ctx =>
           conditions.markInCountingRound(ctx) &&
@@ -135,16 +138,7 @@ export class EclipseEffects {
       },
       effect_skill_add_self_rage_20_in_lunar_eclipse: onSkillHit(owner.apply(ops.addRage(20)), hasLunar),
       effect_skill_sure_crit_in_lunar_eclipse: afterSkillCheck(contexts.skillUse.apply(ops.setSureCrit()), hasLunar),
-      effect_emblem_reduce_xingrunshu_rage_cost_5: {
-        triggers: [EffectTrigger.BeforeUseSkillCheck],
-        when: conditions.all(
-          conditions.selfUsesSkill,
-          contexts.skillUse.condition((_, casts) => casts.some(cast => cast.skill.baseId === 'skill_xingrunshu')),
-        ),
-        apply: contexts.skillUse
-          .property('rage')
-          .apply(ops.assign(contexts.skillUse.select(cast => Math.max(0, cast.rage - 5)).first())),
-      },
+      effect_emblem_reduce_xingrunshu_rage_cost_5: modifySkills({ baseId: 'skill_xingrunshu' }, 'rage', 'delta', -5),
     })
   }
 }

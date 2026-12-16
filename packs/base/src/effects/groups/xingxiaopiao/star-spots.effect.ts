@@ -11,6 +11,7 @@ import {
 import { effectGroup, type EffectLoadingContext } from '@arcadia-eternity/battle/effect-loading'
 import { ownerPetValues } from '../../shared/attributes/pet-values'
 import { skillDamageBonus } from '../../shared/damage/damage-conditions'
+import { modifyReceivedMark } from '../../shared/marks/mark-application'
 import { activeOwnerMarks, requireMark } from '../../shared/marks/mark-queries'
 import { addSkillPower } from '../../shared/skills/power'
 import { afterSkillCheck, beforeSkillHit, onSkillHit } from '../../shared/skills/skill-events'
@@ -20,14 +21,13 @@ const flashId = 'mark_xingyaoshanguang'
 const specialDefenseId = 'mark_xingyaolaixi'
 const regenerationId = 'mark_zaishengfusu'
 const owner = targets.ownerPet
-const maxHp = owner.first().attribute('maxHp')
 
 function spotsAtLeast(count: number) {
   return activeOwnerMarks(spotId).condition((_, marks) => marks.some(mark => mark.stack >= count))
 }
 
 function healFraction(denominator: number) {
-  return owner.apply(ops.heal(maxHp.map(hp => Math.floor(hp / denominator))))
+  return owner.apply(ops.healByMaxHp(100 / denominator))
 }
 
 @effectGroup({ id: 'xingxiaopiao' })
@@ -68,7 +68,7 @@ export class StarSpotEffects {
       effect_skill_heal_quarter_damage_at_4_xingban: {
         triggers: [EffectTrigger.OnDamage],
         when: conditions.all(conditions.selfUsesSkill, spotsAtLeast(4)),
-        apply: owner.apply(ops.heal(contexts.damageResult.select(result => Math.floor(result.hpLoss / 4)).first())),
+        apply: owner.apply(ops.lifesteal(25)),
       },
       effect_skill_add_mark_self_xingyaolaixi_at_5_xingban: onSkillHit(
         owner.apply(ops.addMark(requireMark(marks, specialDefenseId))),
@@ -78,11 +78,12 @@ export class StarSpotEffects {
         triggers: [EffectTrigger.OnMarkCreated],
         apply: owner.apply(ops.addAttributeModifier('spd', 'delta', attributeModifierPoints(105))),
       },
-      effect_emblem_keep_xingyaolaixi_until_battle_end: {
-        triggers: [EffectTrigger.OnBeforeAddMark],
-        when: ctx => ctx.parent.target === ctx.read(owner.first()) && ctx.parent.baseMark.id === specialDefenseId,
-        apply: contexts.addMark.apply(ops.setMarkDuration(-1)),
-      },
+      effect_emblem_keep_xingyaolaixi_until_battle_end: modifyReceivedMark(
+        specialDefenseId,
+        'duration',
+        'override',
+        -1,
+      ),
       effect_mark_remove_timed_mark_on_owner_switch_out: {
         triggers: [EffectTrigger.OnSwitchOut],
         when: conditions.all(

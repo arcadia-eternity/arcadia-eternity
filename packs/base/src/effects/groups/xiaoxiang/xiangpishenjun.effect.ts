@@ -68,7 +68,7 @@ export class XiangpishenjunEffects {
       },
       effect_skill_clear_self_status_and_negative_stages_if_has_xiangjiao: onSkillHit(
         actions.sequence(
-          targets.ownerMarks.where(isNegativeStatus).apply(ops.removeMark()),
+          targets.ownerMarks.byMark({ tag: ['status', 'exceptional'] }).apply(ops.removeMark()),
           targets.ownerPet.apply(ops.clearStatStages({ stats: [], strategy: 'negative' })),
         ),
         rubber,
@@ -102,10 +102,7 @@ export class XiangpishenjunEffects {
         elastic,
       ),
       effect_skill_remove_opponent_shields: beforeSkillHit(
-        targets.skillTarget
-          .flatMap(pet => pet.marks)
-          .where(mark => mark.config.isShield === true)
-          .apply(ops.removeMark()),
+        targets.skillTargetMarks.byMark({ isShield: true }).apply(ops.removeMark()),
       ),
       effect_skill_add_mark_self_qianglifantan: markOnHit(targets.ownerPet, reflectionMark),
       effect_mark_reflect_next_attack_hp_loss_double_if_has_gaodan: {
@@ -120,14 +117,8 @@ export class XiangpishenjunEffects {
       },
       effect_skill_clear_field_and_remove_opponent_ranliao: onSkillHit(
         actions.sequence(
-          contexts.battle
-            .flatMap(battle => battle.marks)
-            .where(mark => mark.baseId.startsWith('mark_global_'))
-            .apply(ops.removeMark()),
-          targets.skillTarget
-            .flatMap(pet => pet.marks)
-            .where(mark => mark.baseId === 'mark_ranliao')
-            .apply(ops.removeMark()),
+          targets.fieldMarks.byMark({ idPrefix: 'mark_global_' }).apply(ops.removeMark()),
+          targets.skillTargetMarks.byMarkId('mark_ranliao').apply(ops.removeMark()),
         ),
       ),
       effect_skill_add_mark_self_xiangjiao_and_gaodan: onSkillHit(actions.sequence(addRubber, addElastic)),

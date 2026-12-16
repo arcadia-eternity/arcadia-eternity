@@ -11,7 +11,6 @@ import {
   ops,
   selectFrom,
   targets,
-  type EffectFrame,
 } from '@arcadia-eternity/battle/authoring'
 @effectGroup({ id: 'stat-stage-sequences.generated' })
 export class StatStageSequencesGeneratedEffects {
@@ -27,31 +26,19 @@ export class StatStageSequencesGeneratedEffects {
         ),
       },
       effect_skill_consume_heianwuzhi_reduce_opponent_spd_1_stage: beforeSkillHit(
-        actions.sequence(
-          targetMarksById('mark_heianwuzhi').apply(ops.consumeStacks(1)),
-          targets.opponentActive.apply(ops.changeStatStage('spd', -1)),
+        targetMarksById('mark_heianwuzhi').apply(
+          ops.consumeStacks(1, targets.opponentActive.apply(ops.changeStatStage('spd', -1))),
         ),
-        (ctx: EffectFrame) => {
-          const left = ctx.read(
-            targetMarksById('mark_heianwuzhi')
-              .select(mark => mark.stack)
-              .all(),
-          )
-          const right = 0
-          return right !== undefined && left.some(value => value > right)
-        },
       ),
       effect_skill_consume_huanxiang_raise_spa_1_stage: beforeSkillHit(
-        actions.sequence(
-          ownerMarksById('mark_huanxiang').apply(ops.consumeStacks(1)),
-          targets.ownerPet.apply(ops.changeStatStage('spa', 1)),
+        ownerMarksById('mark_huanxiang').apply(
+          ops.consumeStacks(1, targets.ownerPet.apply(ops.changeStatStage('spa', 1))),
         ),
         ownerHasMark('mark_huanxiang'),
       ),
       effect_skill_consume_huanxiang_raise_spd_1_stage: beforeSkillHit(
-        actions.sequence(
-          ownerMarksById('mark_huanxiang').apply(ops.consumeStacks(1)),
-          targets.ownerPet.apply(ops.changeStatStage('spd', 1)),
+        ownerMarksById('mark_huanxiang').apply(
+          ops.consumeStacks(1, targets.ownerPet.apply(ops.changeStatStage('spd', 1))),
         ),
         ownerHasMark('mark_huanxiang'),
       ),

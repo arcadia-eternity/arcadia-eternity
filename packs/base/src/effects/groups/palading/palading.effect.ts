@@ -137,13 +137,7 @@ export class PaladingEffects {
         triggers: [EffectTrigger.TurnEnd],
         priority: 0,
         when: conditions.ownerIsActive,
-        apply: targets.ownerPet.apply(
-          ops.heal(
-            values.combine(ownerPetValues.hp, ownerPetValues.maxHp, (currentHp, maxHp) =>
-              Math.floor(maxHp / (currentHp * 2 < maxHp ? 8 : 16)),
-            ),
-          ),
-        ),
+        apply: targets.ownerPet.apply(ops.healByMaxHp(values.choose(hpBelowFraction(2), 12.5, 6.25))),
       },
       /**
        * 格挡 (mark 3316): block a flat 50 points of physical damage for the mark's 5 turns
@@ -183,9 +177,7 @@ export class PaladingEffects {
         triggers: [EffectTrigger.OnDamage],
         priority: 0,
         when: conditions.selfUsesSkill,
-        apply: targets.ownerPet.apply(
-          ops.heal(contexts.damageResult.select(event => Math.floor(event.hpLoss * 0.35)).first()),
-        ),
+        apply: targets.ownerPet.apply(ops.lifesteal(35)),
       },
       /**
        * 救赎 (mark 3322): "自己体力低于1/8时立刻恢复100点体力 恢复后状态消失"

@@ -74,6 +74,10 @@ export class SitimuEffects {
         apply: add(sport),
       },
       effect_mark_force_sdang_next_round_on_steam_turbine_hit: {
+        operations: [
+          { operation: 'addMark', target: 'self' },
+          { operation: 'removeMark', target: 'self' },
+        ],
         triggers: [EffectTrigger.OnHit, EffectTrigger.TurnEnd],
         when: ctx => {
           if (ctx.trigger === EffectTrigger.OnHit) {
@@ -111,10 +115,9 @@ export class SitimuEffects {
       effect_ability_add_atk_and_spa_35_when_gear_present: {
         triggers: [EffectTrigger.OnBattleStart, EffectTrigger.OnOwnerSwitchIn],
         when: ctx => !ctx.getEffectState(equipmentInitialized),
-        apply: ctx => {
-          owner.apply(ops.addTaggedParameterModifier(gearAttackTag, 'delta', 35))(ctx)
-          ctx.ops.setEffectState(equipmentInitialized, true)
-        },
+        apply: actions.sequence(owner.apply(ops.addTaggedParameterModifier(gearAttackTag, 'delta', 35)), ctx =>
+          ctx.ops.setEffectState(equipmentInitialized, true),
+        ),
       },
       effect_skill_add_owner_20_rage_if_ldang: onSkillHit(owner.apply(ops.addRage(20)), hasLow),
       effect_skill_reduce_target_rage_10_if_ldang: onSkillHit(targets.skillTarget.apply(ops.reduceRage(10)), hasLow),
@@ -150,10 +153,9 @@ export class SitimuEffects {
       effect_emblem_prevent_steam_explosion_self_damage: {
         triggers: [EffectTrigger.OnBattleStart, EffectTrigger.OnOwnerSwitchIn],
         when: ctx => !ctx.getEffectState(equipmentInitialized),
-        apply: ctx => {
-          owner.apply(ops.addTaggedParameterModifier(selfDamageTag, 'override', 0))(ctx)
-          ctx.ops.setEffectState(equipmentInitialized, true)
-        },
+        apply: actions.sequence(owner.apply(ops.addTaggedParameterModifier(selfDamageTag, 'override', 0)), ctx =>
+          ctx.ops.setEffectState(equipmentInitialized, true),
+        ),
       },
       effect_skill_add_mark_owner_qianglihuifu: onSkillHit(add(recovery)),
       effect_mark_heal_owner_50_60_70_on_turn_end: {
@@ -189,10 +191,10 @@ export class SitimuEffects {
         triggers: [EffectTrigger.AfterSkillHits],
         when: ctx =>
           conditions.selfUsesSkill(ctx) && ctx.getEffectState(angerDamageRound) !== ctx.parent.battle.currentTurn,
-        apply: ctx => {
-          ctx.ops.setEffectState(angerDamageRound, ctx.parent.battle.currentTurn)
-          targets.opponentActive.apply(ops.dealDamage(50))(ctx)
-        },
+        apply: actions.sequence(
+          ctx => ctx.ops.setEffectState(angerDamageRound, ctx.parent.battle.currentTurn),
+          targets.opponentActive.apply(ops.dealDamage(50)),
+        ),
       },
     })
   }

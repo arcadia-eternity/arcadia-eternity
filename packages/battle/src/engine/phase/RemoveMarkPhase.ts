@@ -9,6 +9,7 @@ import { AddMarkContext, RemoveMarkContext, type EffectContext, type TurnContext
 import { BaseStatLevelMark, StatLevelMarkInstanceImpl, type MarkInstance } from '../mark'
 import { computedStageLevel, requireBattleInteger, type ComputedStageLevel } from '../numericDomain'
 import { Pet } from '../pet'
+import { markTarget } from '../markOwner'
 import { ContextPhase } from './base'
 import { expiringMarks, removingMarks } from '../markClock'
 
@@ -78,9 +79,10 @@ class RemoveMarkPhase extends ContextPhase<RemoveMarkContext> {
 
     // Emit mark destroy message
     battle.emitMessage(BattleMessageType.MarkDestroy, {
+      reason: this.expiry ? 'expiry' : mark.stack === 0 ? 'depleted' : 'remove',
       mark: mark.id,
       baseMarkId: mark.baseId,
-      target: owner instanceof Pet ? owner.id : 'battle',
+      ...markTarget(owner),
     })
   }
 }

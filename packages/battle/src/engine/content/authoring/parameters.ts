@@ -6,13 +6,27 @@ import {
   ParameterCatalog,
   parameterDefault,
   parameterTypeIncludes,
+  setParameterBounds,
   type ParameterDefinition,
 } from '../parameters'
-import { scalarParameterValidator, type ParameterScalar } from '../scalar-parameter-schema'
-import type { AuthoredParameterOptions } from './contracts'
+import { scalarNumberBounds, scalarParameterValidator, type ParameterScalar } from '../scalar-parameter-schema'
+import type { AuthoredParameterOptions, SkillParameterRole, SkillEffectParameter } from './contracts'
+import { roleBounds } from './parameter-roles'
 
 type Options = AuthoredParameterOptions<ParameterScalar> & { readonly legacyAddress?: string }
+export const compiledParameters = new WeakMap<object, AuthoringParameters>()
+export function activationCost(effect: { consumesStacks?: number | 'all' }, config: ConfigSystem, source: ScopeObject) {
+  const params = compiledParameters.get(effect)
+  if (!params?.activation) return effect.consumesStacks
+  const cost = params.read(params.activation, config, source)
+  if (typeof cost !== 'number') throw new Error('Invalid activation cost')
+  return cost
+}
 const declarations = new WeakMap<object, Options & { readonly default: ParameterScalar }>()
+export function declaredDefault(parameter: object) {
+  return declarations.get(parameter)?.default
+}
+
 const scalarSchemas = { number: z.number(), string: z.string(), boolean: z.boolean() }
 const invalidDefault = {
   number: 'Non-finite parameter default',
@@ -30,11 +44,13 @@ export function declareParameter(parameter: object, options: Options, kind: keyo
   const initial = options.default === undefined && options.schema ? parameterDefault(options.schema) : options.default
   if (typeof initial !== kind || (kind === 'number' && !Number.isFinite(initial))) throw new Error(invalidDefault[kind])
   declarations.set(parameter, {
+    role: options.role,
     schema: options.schema,
     effectiveSchema: options.effectiveSchema,
     operations: options.operations && [...options.operations],
     default: initial as ParameterScalar,
     legacyAddress: options.legacyAddress,
+    markId: options.markId,
     tags: [...(options.tags ?? [])],
     legacyAliases: [...(options.legacyAliases ?? [])],
   })
@@ -43,6 +59,7 @@ export function declareParameter(parameter: object, options: Options, kind: keyo
 /** Reuses the existing configuration contracts; contains no per-battle values. */
 export class AuthoringParameters {
   readonly catalog: ParameterCatalog
+  readonly descriptions: readonly SkillEffectParameter[]
   private readonly references = new Map<object, ParameterDefinition>()
 
   constructor(
@@ -53,7 +70,11 @@ export class AuthoringParameters {
       readonly rejectLegacyAliases?: boolean
       readonly parameterValues?: Readonly<Record<string, string | number | boolean>>
     } = {},
+    roles: ReadonlyMap<object, ReadonlySet<SkillParameterRole>> = new Map(),
+    private readonly negated?: ReadonlySet<object>,
+    readonly activation?: object,
   ) {
+    const descriptions: SkillEffectParameter[] = []
     for (const name of Object.keys(contracts.parameterSchemas ?? {}))
       if (!Object.hasOwn(parameters, name)) throw new Error(`Missing authored public parameter: ${name}`)
     for (const [name, parameter] of Object.entries(parameters)) {
@@ -82,19 +103,55 @@ export class AuthoringParameters {
         effectiveSchema: publishedSchema ?? options.effectiveSchema ?? options.schema ?? schema,
         value: options.default,
         operations:
-          options.operations ??
-          (numeric ? [ConfigModifierType.delta, ConfigModifierType.override] : [ConfigModifierType.override]),
+          publishedSchema?.type === 'literal'
+            ? []
+            : (options.operations ??
+              (numeric
+                ? [ConfigModifierType.delta, ConfigModifierType.percent, ConfigModifierType.override]
+                : [ConfigModifierType.override])),
         aliases: [...(options.legacyAliases ?? [])],
+        markId: options.markId,
         tags: [...(options.tags ?? [])],
       })
       this.references.set(parameter, definition)
+      const bound = new Set(roles.get(parameter))
+      if (options.role) bound.add(options.role)
+      if (numeric && definition.tags.includes('skill_effect_probability')) bound.add('triggerChance')
+      if (numeric && definition.tags.includes('skill_effect_consume_stack')) bound.add('cost')
+      if (numeric && definition.tags.includes('skill_effect_stack')) bound.add('stack')
+      if (numeric && !publishedSchema) {
+        const effective = options.effectiveSchema ?? options.schema
+        const limits = roleBounds(bound, effective && scalarNumberBounds(effective))
+        if (limits) {
+          const permanent = bound.has('duration') && options.default === -1
+          setParameterBounds(definition, permanent ? { ...limits, minimum: -1 } : limits)
+        }
+      }
+      descriptions.push(
+        Object.freeze({
+          effectId,
+          name,
+          address: definition.address,
+          defaultValue: options.default,
+          tags: definition.tags,
+          ...(definition.markId !== undefined && { markId: definition.markId }),
+          operations: definition.operations,
+          ...(bound.size && { roles: Object.freeze([...bound]) }),
+        }),
+      )
     }
+    this.descriptions = Object.freeze(descriptions)
     this.catalog = new ParameterCatalog([...this.references.values()])
+  }
+
+  has(parameter: object) {
+    return this.references.has(parameter)
   }
 
   read(parameter: object, config: ConfigSystem, source: ScopeObject): unknown {
     const definition = this.references.get(parameter)
     if (!definition) throw new Error('Parameter is not declared by this effect')
-    return this.catalog.read(config, definition, source)
+    const value = this.catalog.read(config, definition, source)
+    return typeof value === 'number' && this.negated?.has(parameter) ? -value : value
   }
 }

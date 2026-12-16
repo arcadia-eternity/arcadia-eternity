@@ -1,6 +1,6 @@
 import {
   type BattleMessage,
-  BattleMessageType,
+  publicBattleMessage,
   BattlePhase,
   type BattleState,
   BattleStatus,
@@ -13,7 +13,8 @@ import {
   type playerId,
 } from '@arcadia-eternity/const'
 import type { Battle } from './battle'
-import { publicBattleMessage } from './messageVisibility'
+import type { BattlePolicy } from './controller'
+import type { MarkInstance } from './mark'
 import { Pet } from './pet'
 import { PlayerAttributeSystem } from './attributeSystem'
 import * as jsondiffpatch from 'jsondiffpatch'
@@ -37,6 +38,8 @@ export function sameSelection(option: PlayerSelection, selection: PlayerSelectio
 }
 
 export class Player {
+  declare controller?: BattlePolicy
+  public marks: MarkInstance[] = []
   public emitter?: Emitter<Events>
 
   private lastStateMessage: BattleState = {} as BattleState
@@ -123,9 +126,7 @@ export class Player {
     if (!this.messageCallbacks.length) return
 
     const newMessage = {
-      type: message.type,
-      data: publicBattleMessage(message).data,
-      sequenceId: message.sequenceId,
+      ...publicBattleMessage(message),
       stateDelta: jsondiffpatch.diff(previous, currentState),
     }
 
@@ -251,6 +252,7 @@ export class Player {
       rage: this.currentRage,
       maxRage: this.maxRage,
       teamAlives,
+      ...(this.marks.length && { marks: this.marks.map(mark => mark.toMessage()) }),
       team: this.team.map(p => p.toMessage(viewerId, showHidden)),
       modifierState,
     }
@@ -258,107 +260,5 @@ export class Player {
 
   public getState(): BattleState {
     return this.battle!.toMessage(this.id)
-  }
-}
-export class AIPlayer extends Player {
-  private decisionPending = false
-  private phaseChangeRegistered = false
-  constructor(name: string, id: playerId, team: Pet[]) {
-    super(name, id, team)
-    this.registerPhaseListener()
-  }
-
-  /** Rebind the built-in AI listener; user/host callbacks are attached by the host. */
-  public restoreSnapshotRuntime(): void {
-    this.decisionPending = false
-    this.phaseChangeRegistered = false
-    this.registerPhaseListener()
-  }
-  private registerPhaseListener() {
-    if (!this.phaseChangeRegistered) {
-      this.registerListener(this.handleBattleMessage.bind(this))
-      this.phaseChangeRegistered = true
-    }
-  }
-
-  private handleBattleMessage(message: BattleMessage) {
-    if (
-      message.type === BattleMessageType.TurnAction &&
-      (this.battle?.currentPhase === BattlePhase.SelectionPhase || this.battle?.switchSkillOptions)
-    ) {
-      this.decisionPending = true
-      this.processAIDecision()
-      return
-    }
-
-    if (message.type === BattleMessageType.ForcedSwitch && message.data.player.includes(this.id)) {
-      this.handleSwitch()
-      return
-    }
-
-    if (message.type === BattleMessageType.FaintSwitch && message.data.player === this.id) {
-      this.handleSwitch()
-      return
-    }
-  }
-
-  private async processAIDecision() {
-    if (!this.decisionPending || !this.battle) return
-
-    try {
-      const selection = this.makeAIDecision()
-      if (selection) {
-        this.battle.setSelection(selection)
-      }
-    } catch (error) {
-      this.battle.emitMessage(BattleMessageType.Error, {
-        message: `AI决策失败: ${error instanceof Error ? error.message : '未知错误'}`,
-      })
-    } finally {
-      this.decisionPending = false
-    }
-  }
-
-  private async handleSwitch() {
-    const availableActions = this.getAvailableSelection()
-    const selection = this.selectRandom(availableActions)
-    this.battle!.setSelection(selection)
-  }
-
-  public makeAIDecision(): PlayerSelection {
-    // Combined offers include unaffordable moves because entry effects can change rage.
-    const availableActions = this.getAvailableSelection().filter(action => {
-      if (action.type === 'surrender') return false
-      if (action.type !== 'switch-skill' || action.skill === null) return true
-      return this.battle!.getSkillByID(action.skill).rage <= (action.rage ?? this.currentRage)
-    })
-    const combatActions = availableActions
-      .filter(action => action.type === 'use-skill' || action.type === 'switch-skill')
-      .filter(action => action.skill !== null)
-
-    // Filter powerful skill actions (power > 80)
-    const powerfulSkills = combatActions.filter(action => this.battle!.getSkillByID(action.skill!).power > 80)
-    if (powerfulSkills.length > 0) {
-      return this.selectRandom(powerfulSkills)
-    }
-
-    // Check for emergency switch condition
-    const switchActions = availableActions.filter(a => a.type === 'switch-pet')
-    if (this.shouldEmergencySwitch() && switchActions.length > 0) {
-      return this.selectRandom(switchActions)
-    }
-
-    return this.selectRandom(combatActions.length > 0 ? combatActions : availableActions)
-  }
-
-  private shouldEmergencySwitch(): boolean {
-    return this.activePet.currentHp / this.activePet.stat.maxHp < 0.3
-  }
-
-  private selectRandom<T extends PlayerSelection>(actions: T[]): T {
-    if (actions.length === 0) {
-      throw new Error('No actions available for random selection')
-    }
-    return actions[this.battle!.randomInt(0, actions.length - 1)]
   }
 }

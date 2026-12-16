@@ -20,7 +20,7 @@ import {
 } from '@arcadia-eternity/battle/engine'
 import { afterEach, beforeAll, expect, it } from 'vitest'
 import { InitiativeWindowEffects } from '../../../../packs/base/src/effects/groups/niao/initiative-window.effect'
-import { engineEffect, makeScenario } from './scenario'
+import { engineEffect, installEffectParameters, makeScenario } from './scenario'
 
 const battles: Battle[] = []
 beforeAll(() => setGlobalLogger({ debug() {}, info() {}, warn() {}, error() {} }))
@@ -73,6 +73,7 @@ function scenario() {
     [engineEffect(effects.effect_skill_add_mark_self_initiative_window)],
   )
   const { battle, a, b } = makeScenario(282, undefined, false, ability, undefined, undefined, skill)
+  installEffectParameters(battle.configSystem, effects)
   battles.push(battle)
   expect(battle.phaseManager.run(new BattleStartPhase(battle)).success).toBe(true)
 

@@ -33,6 +33,7 @@ export class CombatRageThresholdEffects {
       effect_skill_add_damage_40_if_rage_above_40: skillDamageBonus(40, above(ownerRage, 40)),
       [ragePayment]: onSkillHit(targets.ownerPet.apply(ops.reduceRage(ownerRage)), above(ownerRage, 0)),
       effect_skill_heal_half_percent_max_hp_per_point_of_all_rage_spent: {
+        operations: [{ operation: 'heal', target: 'self' }],
         triggers: [EffectTrigger.OnRageLoss],
         when: ctx => {
           const origin = ctx.parent.parent

@@ -32,13 +32,47 @@ import type { StageDeltaInput, StageLevelInput } from './stages'
 import type { IntegerHitCounts, RolledHitCount } from '../../multihit'
 import type { ModifierOperandWrite } from '../../attributeSystem'
 import type { AttributeModifierPoints } from './attribute-modifier-points'
-import type { ConfigModifierType } from '../../config'
+import type { ConfigModifierType, ConfigTagFilter } from '../../config'
+import type { EventModifierSpec, MarkModifierFilter, MarkSwitchField } from '../../eventModifiers'
+import type {
+  EffectParameterModifierFilter,
+  SkillModifierFilter,
+  SkillParameterModifierFilter,
+} from '../../skillModifiers'
+export type {
+  EventModifierSpec,
+  MarkModifierFilter,
+  MarkSwitchField,
+  SkillModifierFilter,
+  SkillParameterModifierFilter,
+  EffectParameterModifierFilter,
+}
 import type { ScalarParameterSchema } from '../scalar-parameter-schema'
+import type { MarkFilter, MarkOperation, MarkTarget, MarkRelationFilter } from '@arcadia-eternity/const'
+
+export type { MarkFilter, MarkOperation, MarkTarget, MarkRelationFilter }
+
+export type OperationName = keyof typeof ops
+type StageStat = 'atk' | 'def' | 'spa' | 'spd' | 'spe'
+export type OperationDeclaration = { readonly target?: MarkTarget } & (
+  | {
+      readonly operation: 'changeStatStage'
+      readonly stat?: StageStat
+      readonly direction?: 'up' | 'down'
+    }
+  | { readonly operation: OperationName; readonly stat?: never; readonly direction?: never }
+)
+export type OperationFilter = OperationName | OperationDeclaration
+export type AuthoredOperation =
+  | OperationName
+  | (OperationDeclaration & { readonly parameters?: Partial<Record<SkillParameterRole, Parameter<number>>> })
+export type EffectOperation = OperationDeclaration & { readonly effectId: string }
 
 export type EventMap = { [K in NativeEffectTrigger]: EffectView<TriggerContextMap[K]> }
 export type Trigger = keyof EventMap
 export type Presence = 'required' | 'optional'
 type Scalar = number | string | boolean
+type ParameterTarget = Pet | Player | SkillInstance
 type ReadResult<T, P extends Presence> = P extends 'optional' ? T | undefined : T
 
 declare const valueType: unique symbol
@@ -88,7 +122,10 @@ export interface WritableRef<T> {
   readonly [referenceType]: (value: T) => T
 }
 
+export type MarkIds = string | readonly string[] | ReadonlySet<string>
 export interface Selector<T> {
+  readonly byMarkId: (this: Selector<MarkInstance>, ids: MarkIds) => Selector<MarkInstance>
+  readonly byMark: (this: Selector<MarkInstance>, filter: MarkFilter) => Selector<MarkInstance>
   readonly where: (predicate: (value: T) => boolean) => Selector<T>
   readonly select: <U>(project: (value: T) => U) => Selector<U>
   /** Expand each current member in order; membership is queried again on every use. */
@@ -134,7 +171,39 @@ export type Operator<T, K extends Trigger = Trigger> = (ctx: EffectFrame<K>, tar
 export interface Parameter<T> extends Value<T> {
   readonly parameter: true
 }
+export interface SkillEffectParameter {
+  readonly effectId: string
+  readonly name: string
+  readonly address: string
+  readonly defaultValue: Scalar
+  readonly tags: readonly string[]
+  readonly markId?: string
+  readonly operations: readonly ConfigModifierType[]
+  readonly roles?: readonly SkillParameterRole[]
+}
+export type MarkParameterRole =
+  'probability' | 'probabilityMultiplier' | 'stack' | 'stackMultiplier' | 'stackLimit' | 'cost' | 'duration'
+export type EffectParameterRole = keyof typeof import('./parameter-roles').effectRoles
+export type SkillParameterRole = MarkParameterRole | EffectParameterRole
+interface MarkRelation {
+  readonly operation: MarkOperation
+  readonly from?: MarkTarget
+  readonly target?: MarkTarget
+}
+export type MarkRelationDeclaration = (
+  | { readonly operation: 'transfer'; readonly from: MarkTarget; readonly target: MarkTarget }
+  | { readonly operation: Exclude<MarkOperation, 'transfer'>; readonly from?: never; readonly target?: MarkTarget }
+) & {
+  readonly parameters?: Partial<Record<MarkParameterRole, Parameter<number>>>
+} & ({ readonly markId: MarkIds; readonly mark?: never } | { readonly mark: MarkFilter; readonly markId?: never })
+export interface SkillMarkRelation extends MarkRelation {
+  readonly markId: string
+  readonly effectId: string
+  readonly parameters: Readonly<Partial<Record<MarkParameterRole, readonly SkillEffectParameter[]>>>
+}
 export type AuthoredParameterOptions<T extends Scalar> = {
+  readonly role?: T extends number ? EffectParameterRole : never
+  readonly markId?: string
   readonly effectiveSchema?: ScalarParameterSchema<T>
   readonly operations?: readonly ConfigModifierType[]
   readonly tags?: readonly string[]
@@ -164,6 +233,8 @@ export interface EffectDefinition<T extends Trigger, P extends Parameters> {
   readonly rebindOnOwnerTransfer?: boolean
   readonly tags?: readonly string[]
   readonly parameters?: P
+  readonly operations?: readonly AuthoredOperation[]
+  readonly markRelations?: readonly MarkRelationDeclaration[]
   /** Declare plans used inside custom apply callbacks; composed actions are discovered automatically. */
   readonly bindings?: Readonly<Record<string, BindingValue<number, Presence>>>
   readonly when?: (ctx: NoInfer<EffectFrame<T>>, params: P) => boolean
@@ -183,9 +254,15 @@ export declare const targets: {
   readonly skillTarget: Selector<Pet>
   /** Pet tested for a hit or miss. Empty for uncontested self buffs. */
   readonly hitTarget: Selector<Pet>
+  readonly skillTargetMarks: Selector<MarkInstance>
+  readonly hitTargetMarks: Selector<MarkInstance>
+  readonly fieldMarks: Selector<MarkInstance>
   /** Original damage actor, including a caster currently on the bench. */
   readonly damageOriginPet: Selector<Pet>
   readonly selfTeam: Selector<Pet>
+  readonly selfActive: Selector<Pet>
+  readonly selfPlayerMarks: Selector<MarkInstance>
+  readonly opponentPlayerMarks: Selector<MarkInstance>
   readonly selfSkills: Selector<SkillInstance>
   /** Skills affordable by the source pet. */
   readonly selfAvailableSkills: Selector<SkillInstance>
@@ -199,6 +276,7 @@ export declare const targets: {
   readonly opponentMarks: Selector<MarkInstance>
   readonly ownerMarks: Selector<MarkInstance>
   readonly sourceMark: Selector<MarkInstance>
+  readonly markApplier: Selector<Pet>
 }
 export declare const contexts: {
   readonly battle: Selector<Battle>
@@ -266,10 +344,7 @@ export declare const conditions: {
   /** Direct application target equals the source owner, including a battle owner. */
   readonly ownerReceivesMark: Condition
   /** Direct event base-mark identity and initial sign; undefined stat accepts all five battle stats. */
-  readonly statStageChange: (
-    stat: 'atk' | 'def' | 'spa' | 'spd' | 'spe' | undefined,
-    direction: 'up' | 'down' | 'all',
-  ) => Condition
+  readonly statStageChange: (stat: StageStat | undefined, direction: 'up' | 'down' | 'all') => Condition
   /** This instance contributed a numeric modifier to the committed damage ancestor. */
   readonly thisEffectModifiedDamage: Condition
   /** The current effect and its source instance proposed the committed damage. */
@@ -287,6 +362,7 @@ export declare const checks: {
   readonly exists: <T>() => Evaluator<T>
 }
 export declare const actions: {
+  readonly custom: <T extends Trigger = Trigger>(parts: readonly Action<T>[], apply: Action<T>) => Action<T>
   /** Evaluate once at execution and run only the chosen action. Missing else is a no-op. */
   readonly choose: <T extends Trigger = Trigger>(
     condition: Condition<T>,
@@ -320,7 +396,7 @@ export declare const values: {
   readonly choose: <T>(condition: Condition, yes: T | Value<T>, no: T | Value<T>) => Value<T>
 }
 
-type NumericInput = number | Value<number, Presence>
+export type NumericInput = number | Value<number, Presence>
 type SelectedNumber<I extends NumericInput> = I extends number
   ? I
   : I extends Value<infer N extends number, Presence>
@@ -329,7 +405,7 @@ type SelectedNumber<I extends NumericInput> = I extends number
 type StringInput = string | Value<string, Presence>
 type ScalarInput = Scalar | Value<Scalar, Presence>
 type ParameterModifierArguments =
-  | [operation: 'delta', amount: NumericInput, priority?: NumericInput]
+  | [operation: 'delta' | 'percent', amount: NumericInput, priority?: NumericInput]
   | [operation: 'append' | 'prepend', amount: StringInput, priority?: NumericInput]
   | [operation: 'override', amount: ScalarInput, priority?: NumericInput]
 // Mark options treat an absent queried property as a request for the mark default.
@@ -340,7 +416,7 @@ type SelectedPowerNumber<I extends PowerInput> =
   I extends Value<readonly (infer N extends number)[], Presence> ? N : SelectedNumber<Extract<I, NumericInput>>
 
 export type AttributeModifierOperation = 'delta' | 'percent' | 'override'
-type SkillAttribute = 'accuracy' | 'power' | 'rage' | 'priority'
+export type SkillAttribute = 'accuracy' | 'power' | 'rage' | 'priority'
 // A fractional literal lets the engine's operand contract classify the key and operation.
 type DiscreteModifier<A, O> = ModifierOperandWrite<A, O, 0.5> extends never ? true : false
 type ValidModifierNumber<A, O, N extends number> = N extends AttributeModifierPoints
@@ -362,6 +438,18 @@ type CheckedAttributeBinding<
   O extends AttributeModifierOperation,
   N extends number,
 > = AttributeBindingOptions<A, O, N> & { value: NoInfer<CheckedModifierNumber<A, O, N>> }
+
+export type SkillModifierArguments<
+  A extends SkillAttribute,
+  O extends AttributeModifierOperation,
+  I extends NumericInput,
+> = [
+  filter: SkillModifierFilter,
+  attribute: A,
+  operation: O,
+  amount: I & NoInfer<CheckedModifierNumber<A, O, SelectedNumber<I>>>,
+  priority?: NumericInput,
+]
 
 export declare const ops: {
   /**
@@ -389,27 +477,64 @@ export declare const ops: {
   /** Assign a persistent instance flag; unlike setSureHit this does not create a use-context override. */
   readonly setSkillSureHit: (value: boolean | Value<boolean, Presence>) => Operator<SkillInstance>
   /** Sample once, then replace the scoped base parameter; this is not a source-owned modifier. */
-  readonly setParameter: (catalog: ParameterCatalog, reference: string, value: ScalarInput) => Operator<Pet | Player>
+  readonly setParameter: (
+    catalog: ParameterCatalog,
+    reference: string,
+    value: ScalarInput,
+  ) => Operator<ParameterTarget | MarkInstance>
   /** Resolve a parameter alias at construction; sample amount and priority per target at execution. */
   readonly addParameterModifier: (
     catalog: ParameterCatalog,
     reference: string,
     ...modifier: ParameterModifierArguments
-  ) => Operator<Pet | Player>
+  ) => Operator<ParameterTarget | MarkInstance>
   /** Sample amount and priority per target; match currently registered tagged parameters and bind cleanup to source marks. */
   readonly addTaggedParameterModifier: (
-    tag: string,
-    operation: 'delta' | 'override',
+    filter: ConfigTagFilter,
+    operation: AttributeModifierOperation,
     amount: NumericInput,
+    priority?: NumericInput,
+  ) => Operator<ParameterTarget | MarkInstance>
+  readonly addSkillParameterModifier: (
+    filter: SkillParameterModifierFilter,
+    operation: 'delta' | 'percent' | 'override',
+    amount: NumericInput,
+    priority?: NumericInput,
+  ) => Operator<ParameterTarget>
+  readonly addEffectParameterModifier: (
+    filter: EffectParameterModifierFilter,
+    operation: 'delta' | 'percent' | 'override',
+    amount: NumericInput,
+    priority?: NumericInput,
+  ) => Operator<ParameterTarget | MarkInstance>
+  readonly addEventModifier: (
+    spec: EventModifierSpec,
+    operation: AttributeModifierOperation,
+    amount: NumericInput,
+    priority?: NumericInput,
+  ) => Operator<ParameterTarget>
+  readonly addSkillModifier: <
+    const A extends SkillAttribute,
+    const O extends AttributeModifierOperation,
+    const I extends NumericInput,
+  >(
+    ...args: SkillModifierArguments<A, O, I>
+  ) => Operator<Pet | Player>
+  readonly addMarkModifier: (
+    filter: MarkModifierFilter,
+    field: MarkSwitchField,
+    operation: 'override',
+    amount: boolean | Value<boolean, Presence>,
     priority?: NumericInput,
   ) => Operator<Pet | Player>
   /** Append a source-mark-owned value plan to each currently tagged parameter; later registrations do not join. */
   readonly bindTaggedParameter: (options: {
     key: string
     tag: string
-    operation: 'delta' | 'override'
+    markId?: string
+    operation: AttributeModifierOperation
     value: BindingValue<number, Presence>
-  }) => Operator<Pet | Player>
+  }) => Operator<ParameterTarget>
   /** Read a prototype once, then install a temporary priority-zero transformation preserving effects. */
   readonly transformSkill: (base: Value<BaseSkill, Presence>) => Operator<SkillInstance>
   /** Change form for the rest of this battle, preserving existing mark contributions. */
@@ -445,6 +570,10 @@ export declare const ops: {
     options?: { priority?: NumericInput; lifetime?: 'sourceMark' | 'sourceMarkOrTargetSkill' },
   ) => Operator<SkillInstance>
 
+  readonly win: () => Operator<Player>
+  readonly disableSelections: (
+    predicate: (option: Readonly<PlayerSelection>, player: Player) => boolean,
+  ) => Operator<Player>
   /** Cancel a pending skill, mark application, rage change, stack consumption or outer effect; no rollback of prior writes. */
   readonly disableContext: () => Operator<
     | UseSkillContext
@@ -463,7 +592,7 @@ export declare const ops: {
   readonly addMark: (
     mark: BaseMark | Value<BaseMark, Presence>,
     options?: { stack?: DefaultedNumericInput; duration?: DefaultedNumericInput; start?: 'nextRound' },
-  ) => Operator<Pet | Battle>
+  ) => Operator<Pet | Battle | Player>
   /** Read once per selected context; apply every number in order, with no rounding. */
   readonly addPower: (amount: PowerInput) => Operator<UseSkillContext>
   /** Read once; cycle the supplied values over selected application contexts. Empty input skips. */
@@ -534,7 +663,7 @@ export declare const ops: {
   readonly spendRageForHit: (coefficient: NumericInput) => Operator<UseSkillContext, EffectTrigger.PreDamage>
   /** Reserve stacks on one selected mark and apply the matching modifier to this damage proposal. */
   readonly payDamageStacks: (
-    amount: number | 'all',
+    amount: NumericInput | 'all',
     fallback?: { percent: number; delta: number },
     paid?: { percent: number; delta: number },
   ) => Operator<MarkInstance>
@@ -550,6 +679,10 @@ export declare const ops: {
   readonly setDamageThreshold: (bounds: { min?: NumericInput; max?: NumericInput }) => Operator<DamageContext>
   /** Evaluate amount once per operator invocation, then apply to its selected targets. Missing skips. */
   readonly heal: (amount: NumericInput) => Operator<Pet>
+  readonly lifesteal: (percent: NumericInput) => Operator<Pet>
+  readonly healByMaxHp: (percent: NumericInput) => Operator<Pet>
+  readonly healByLostHp: (percent: NumericInput) => Operator<Pet>
+  readonly reflectDamage: (percent: NumericInput) => Operator<Pet>
   /** Propose a fixed magnitude. Damage category and defense rules can be selected independently of the effect source. */
   readonly dealDamage: (amount: NumericInput, options?: EffectDamageOptions) => Operator<Pet>
   /** Knock out living targets and dispatch the confirmed defeat with the effect source credited. */
@@ -562,7 +695,7 @@ export declare const ops: {
   /** Add directly, capped by current maxStacks; no mark creation or stacking phase. */
   readonly addStacks: (amount: NumericInput) => Operator<MarkInstance>
   /** The current source mark remains consumable after its owner detaches. */
-  readonly consumeStacks: (amount: NumericInput) => Operator<MarkInstance>
+  readonly consumeStacks: (amount: NumericInput | 'all', onPaid?: Action) => Operator<MarkInstance>
   /** Remove stage marks through their lifecycle; omitted/empty stats means all five stats. */
   readonly reverseStatStages: (options?: {
     stats?: readonly ('atk' | 'def' | 'spa' | 'spd' | 'spe')[]
@@ -573,7 +706,10 @@ export declare const ops: {
     strategy?: 'positive' | 'negative' | 'all'
   }) => Operator<Pet>
   /** Transfer the marks to the first target. A stack bonus applies only to transfers of ordinary marks. */
-  readonly transferMarks: (marks: Value<readonly MarkInstance[]>, options?: { stackBonus?: number }) => Operator<Pet>
+  readonly transferMarks: (
+    marks: Value<readonly MarkInstance[]>,
+    options?: { stackBonus?: number },
+  ) => Operator<Pet | Player | Battle>
   /** Add each selected source stage to the first target, then remove its original mark even if addition is cancelled. */
   readonly transferStatStages: (
     source: Value<Pet, Presence>,
@@ -583,7 +719,7 @@ export declare const ops: {
     },
   ) => Operator<Pet>
   readonly changeStatStage: <const I extends NumericInput>(
-    stat: 'atk' | 'def' | 'spa' | 'spd' | 'spe',
+    stat: StageStat,
     amount: I & NoInfer<[SelectedNumber<I>] extends [StageDeltaInput<SelectedNumber<I>>] ? unknown : never>,
   ) => Operator<Pet>
   /** Read delta once, then read and add to each selected numeric reference. */

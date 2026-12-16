@@ -30,7 +30,60 @@ await system.submitAction(selection)
 | 本地与非 UGC P2P | `packages/web-ui/src/services/nativeBattleFactory.ts` 捕获本次启动的元数据；旧草稿试战使用独立快照，非 UGC P2P 等待异步构造完成后初始化 | `pnpm test:web-native`、`pnpm typecheck:web`、`pnpm lint:web`、`pnpm test:web-native:e2e` |
 | CLI 本地         | `bin/native-local-battle.ts` 加载原生内容并通过现有控制台接口运行；输入仍为 YAML/JSON 队伍草稿                                          | `pnpm test:cli-native`、`pnpm build:cli`                                                  |
 
-各入口每场分配新的精灵/技能实例，保留队伍元数据与显式 HP。AI 使用已有 `AIPlayer`，通过 `Battle.setSelection` 提交动作，参与日志、等待通知与计时。队伍草稿即使来自同一文件，也不复用战斗实例身份。
+各入口每场分配新的精灵和技能实例，保留队伍元数据与显式 HP。队伍草稿即使来自同一文件，也不复用战斗实例身份。
+
+## 委托选招
+
+双方都使用 `Player`。`player.controller` 未设置时，宿主负责提交输入。设置后，选招或换宠阶段生成候选动作，启动计时，调用一次策略，再通过 `Battle.setSelection` 提交。重发提示消息不会触发决策。队伍预选仍由宿主为托管席位提交默认阵容。
+
+下面的策略让对手首回合优先强化物攻，其他时候按进攻收益选招。
+
+```ts
+import { battlePolicies, type BattlePolicy } from '@arcadia-eternity/battle/engine'
+import { createOfficialContent } from '@arcadia-eternity/data-pack-base/effects'
+
+const rival: BattlePolicy = {
+  decide(ctx) {
+    if (ctx.window === 'turn' && ctx.turn === 1) {
+      const boost = ctx.actions.find(action =>
+        ctx
+          .skill(action)
+          ?.operations.some(
+            row =>
+              row.operation === 'changeStatStage' &&
+              row.target === 'self' &&
+              row.stat === 'atk' &&
+              row.direction === 'up',
+          ),
+      )
+      if (boost) return boost
+    }
+    return battlePolicies.offensive.decide(ctx)
+  },
+}
+
+const content = createOfficialContent(data, revision, { policies: { rival } })
+const [player, opponent] = content.parsePlayers([teamA, teamB], {
+  controllers: { [teamB.id]: 'rival' },
+})
+```
+
+普通对象或类实例都可以实现 `BattlePolicy`。`decide(ctx)` 必须同步返回一个候选动作，漏选或返回非法动作都会报错。策略可以直接调用其他策略的 `decide(ctx)`，自行决定什么时候转交。
+
+内置进攻策略使用 `highestScore(attackScore)`。`highestScore` 将各个评分函数的结果相加，最高分并列时用当前席位的 `ctx.randomInt` 选一个。`attackScore` 按威力、段数、命中、属性克制与同属性加成估算进攻收益，实际伤害仍由战斗阶段结算。
+
+策略随机源沿用 CLI 的种子约定，A、B 两个席位分别使用 `${seed}/ai/0` 和 `${seed}/ai/1`。策略多抽几次不会改变另一方的随机序列，双方提交相同行动时命中、暴击和伤害浮动也保持一致。宿主注入不提供种子的自定义战斗随机源时，策略使用 `rngSeed`，省略时按 `0` 派生。
+
+每次 `chooseAction` 中的抽样都会推进该席位的序列。更换策略或暂时交回手动控制会保留进度。快照从首次抽样起保存两条序列的状态。旧快照保留原有战斗随机源和已选行动，后续策略从各自序列的起点开始，结果可能与旧版不同。
+
+- `ctx.window` 区分 `turn`、`forced-switch`、`faint-switch`、`switch-skill`。`ctx.turn` 从 1 开始，换宠窗口对应即将执行的回合。
+- `ctx.actions` 排除投降。联合换宠选招按预计上场怒气筛选，入场效果仍可能改变实际可用怒气。`ctx.skill(action)` 提供当前技能数值、操作和印记关联，换宠或待机时可能为空。
+- `ctx.self`、`ctx.opponent` 和 `ctx.marks` 是冻结的玩家视角数据。宿主开启 `showHidden` 也不会向策略展示对手未公开的技能或待提交指令。启用战斗历史后，`ctx.readHistory` 返回公开事件。历史查询和 `ctx.randomInt` 仅在本次同步决策中可用。
+- 原生宿主可直接设置 `player.controller = rival`，或赋值 `undefined` 交回手动控制。变更从下一个输入窗口生效，保留已提交的选择。若只委托当前一次行动，可在等待输入时调用 `battle.setSelection(chooseAction(player, rival))`。
+
+`aiPlayerIds` 继续指定默认策略，`controllers` 按玩家 ID 指定的策略优先。内置 ID 为 `default`、`random`、`offensive`。Worker 通过 `SandboxBattleInput.controllers` 接收内置 ID。自定义策略对象由可信原生宿主注册，不能随队伍数据或 Worker 消息传入。
+
+快照保存策略 ID 和已提交的动作，恢复时从同一修订的目录解析策略。直接使用 `SnapshotCatalog` 时通过 `registerPolicy(id, policy)` 登记策略对象。同一目录的多场战斗可以共用这个对象，快照不会保存对象字段或闭包中的可变状态。跨回合进度应取自战况、印记或已记录的事件。旧版 `AIPlayer` 快照恢复为使用默认策略的 `Player`。
 
 ## 队伍预选
 

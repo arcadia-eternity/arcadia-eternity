@@ -13,9 +13,11 @@ import { Effect } from '../effect'
 import type { BaseMark } from '../mark'
 import type { Species } from '../pet'
 import type { Player } from '../player'
+import type { BattlePolicy } from '../controller'
 import type { BaseSkill } from '../skill'
 import { SnapshotCatalog, snapshotBattle, restoreBattle } from '../snapshot'
-import { hasAuthoredParameters, registerEffect } from './authoring/runtime'
+import { effectParameters as authoredParameters, hasAuthoredParameters, registerEffect } from './authoring/runtime'
+import { bindMarkCatalog, effectRelations } from './authoring/mark-relations'
 import { freezeContent } from './immutable'
 import type { PrototypeLookup } from './prototype-lookup'
 import type { ParameterCatalog } from './parameters'
@@ -63,6 +65,7 @@ export interface ContentPrototypeData {
 /** Executable exports are supplied by the trusted host, never metadata. */
 export interface BehaviorCatalogRegistrations {
   readonly nativeExports?: readonly NativeBehaviorExport[]
+  readonly policies?: Readonly<Record<string, BattlePolicy>>
 }
 /** Trusted registration may reference the canonical marks allocated from saved metadata. */
 export type BehaviorCatalogOptions =
@@ -142,6 +145,11 @@ export function createContentCatalog(
   } satisfies PrototypeLookup
   const teamLookup = {
     ...lookup,
+    getMark(id) {
+      const mark = lookup.getMark(id)
+      if (mark.scope && mark.scope !== 'pet') throw new Error(`Mark ${id} cannot be equipped by a pet`)
+      return mark
+    },
     getSpecies(id) {
       const definition = lookup.getSpecies(id)
       if (definition.battleOnly) throw new Error(`${id} 只能在战斗中变身获得`)
@@ -194,12 +202,14 @@ export function createContentCatalog(
   for (const [id, effect] of native.effects) {
     if (!(effect instanceof Effect) || effect.id !== id) throw new Error(`Invalid content effect: ${id}`)
     add(effects, 'effect', effect)
+    const parameter =
+      native.parameters.get(id) ?? (hasAuthoredParameters(effect) ? authoredParameters(effect) : undefined)
+    if (parameter) {
+      effectParameters.set(id, parameter)
+      parameters.add(parameter)
+    }
   }
-  for (const [id, parameter] of native.parameters) {
-    required(effects, 'effect', id)
-    effectParameters.set(id, parameter)
-    parameters.add(parameter)
-  }
+  for (const id of native.parameters.keys()) required(effects, 'effect', id)
   for (const { prepared } of behaviorPlans) {
     const compiled = required(compiledBehaviors, 'behavior use', prepared.effectId)
     add(effects, 'effect', compiled.effect)
@@ -220,6 +230,7 @@ export function createContentCatalog(
   }
   for (const { definition, owner, uses } of markEntries) {
     const mark = required(marks, 'mark', definition.id)
+    bindMarkCatalog(mark, marks)
     for (const id of [...(definition.effect ?? []), ...uses.map(use => behaviorEffectId(owner, use.useId))]) {
       validateSource(id, 'petMark', definition.id)
       mark.effects.push(lookup.getEffect(id as effectId))
@@ -230,14 +241,19 @@ export function createContentCatalog(
       { ...definition, effect: [...(definition.effect ?? []), ...uses.map(use => behaviorEffectId(owner, use.useId))] },
       lookup,
     )
-    for (const effect of skill.effects) validateSource(effect.id, 'skill', skill.id)
+    bindMarkCatalog(skill, marks)
+    for (const effect of skill.effects) {
+      validateSource(effect.id, 'skill', skill.id)
+      for (const row of effectRelations(effect, skill))
+        if (!marks.has(row.markId)) throw new Error(`Unknown mark ${row.markId} in effect ${effect.id} on ${skill.id}`)
+    }
     add(skills, 'skill', skill)
   }
   for (const raw of inputSpecies) {
     const definition = SpeciesSchema.parse(raw)
     for (const skill of definition.inheritance?.skills ?? []) required(skills, 'skill', skill)
     for (const entry of definition.learnable_skills) required(skills, 'skill', entry.skill_id)
-    add(species, 'species', SpeciesParser.parse(definition, lookup))
+    add(species, 'species', SpeciesParser.parse(definition, teamLookup))
   }
   for (const effect of effects.values()) {
     if (hasAuthoredParameters(effect)) registerEffect(catalog, effect)
@@ -253,6 +269,7 @@ export function createContentCatalog(
       freezeContent(prototype)
       catalog.registerContent(`${kind}:${id}`, prototype)
     }
+  for (const [id, policy] of Object.entries(behaviorOptions.policies ?? {})) catalog.registerPolicy(id, policy)
   catalog.seal()
   const token = Object.freeze({})
   return Object.freeze({
@@ -273,11 +290,21 @@ export function createContentCatalog(
     /** Validate the whole creation batch before allocating any domain instances. */
     parsePlayers(
       raw: readonly unknown[],
-      options: { aiPlayerIds?: readonly string[]; enhancementActive?: boolean; individualValueMax?: number } = {},
+      options: {
+        aiPlayerIds?: readonly string[]
+        controllers?: Readonly<Record<string, string>>
+        enhancementActive?: boolean
+        individualValueMax?: number
+      } = {},
     ): Player[] {
       const players = raw.map(value => PlayerSchema.parse(value))
-      const ai = new Set(options.aiPlayerIds)
-      for (const id of ai) if (!players.some(player => player.id === id)) throw new Error(`Unknown AI player: ${id}`)
+      const controllers = new Map<string, BattlePolicy>()
+      const assign = (id: string, key: string) => {
+        if (!players.some(player => player.id === id)) throw new Error(`Unknown AI player: ${id}`)
+        controllers.set(id, catalog.resolvePolicy(key))
+      }
+      for (const id of options.aiPlayerIds ?? []) assign(id, 'default')
+      for (const [id, key] of Object.entries(options.controllers ?? {})) assign(id, key)
       for (const player of players)
         for (const pet of player.team) {
           // PlayerSchema.parse produced a battle-local copy. A disabled stage is saved training history only.
@@ -286,12 +313,12 @@ export function createContentCatalog(
           lookup.getNature(pet.nature)
           teamLookup.getSpecies(pet.species as Parameters<PrototypeLookup['getSpecies']>[0])
           for (const skill of pet.skills) lookup.getSkill(skill as Parameters<PrototypeLookup['getSkill']>[0])
-          if (pet.ability) lookup.getMark(pet.ability as Parameters<PrototypeLookup['getMark']>[0])
-          if (pet.emblem) lookup.getMark(pet.emblem as Parameters<PrototypeLookup['getMark']>[0])
+          if (pet.ability) teamLookup.getMark(pet.ability as Parameters<PrototypeLookup['getMark']>[0])
+          if (pet.emblem) teamLookup.getMark(pet.emblem as Parameters<PrototypeLookup['getMark']>[0])
         }
       return players.map(player =>
         PlayerParser.parse(player, teamLookup, {
-          ai: ai.has(player.id),
+          controller: controllers.get(player.id),
           individualValueMax: options.individualValueMax,
         }),
       )
@@ -314,6 +341,7 @@ export function createContentCatalog(
           playerB,
           { ...options, elementMultipliers: requireElementChart(data, options?.matchups) },
           config,
+          id => marks.get(id),
         )
         battle.lookupSkill = id => required(skills, 'skill', id)
         battle.lookupSpecies = id => required(species, 'species', id)

@@ -28,7 +28,9 @@ export class MarkCleanupPhase extends SynchronousPhase<TurnContext> {
       })
     }
 
-    cleanPetMarks(battle.playerA.activePet)
-    cleanPetMarks(battle.playerB.activePet)
+    for (const player of [battle.playerA, battle.playerB]) {
+      if (player.marks.some(mark => !mark.isActive)) player.marks = player.marks.filter(mark => mark.isActive)
+      cleanPetMarks(player.activePet)
+    }
   }
 }

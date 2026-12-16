@@ -19,7 +19,7 @@ export function buildMarkAndFieldMultipliers() {
         .select(event => event.power)
         .all()
         .map(items => items.map((n, index) => Math.floor(n * (index === 0 ? 1 : 0)))),
-      skillTargetMarks.where(mark => mark.tags.includes('xinzhiyinji_tag')).condition(checks.exists()),
+      skillTargetMarks.byMark({ tag: 'xinzhiyinji_tag' }).condition(checks.exists()),
     ),
     effect_skill_power_100_if_bingzhilingyu_200_if_bingshuanglingyu: addSkillPower(
       values.choose(
@@ -87,7 +87,7 @@ export function buildMarkAndFieldMultipliers() {
     effect_skill_power_2x_if_has_mark_qianglipenti: multiplySkillPower(2, ownerHasMark('mark_qianglipenti')),
     effect_skill_power_2x_if_has_mark_shazhilingyu_or_shabaoLingyu: multiplySkillPower(
       2,
-      conditions.any(ownerHasMark('mark_shazhilingyu'), ownerHasMark('mark_shabaoLingyu')),
+      conditions.any(ownerHasMark('mark_shazhilingyu'), ownerHasMark('mark_shabaolingyu')),
     ),
     effect_skill_power_2x_if_has_mark_zhanzhilingyu_or_zhandouLingyu: multiplySkillPower(
       2,

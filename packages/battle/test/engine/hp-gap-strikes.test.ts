@@ -9,7 +9,7 @@ import {
   type Battle,
   type baseMarkId,
 } from '@arcadia-eternity/battle/engine'
-import { engineEffect, makeScenario } from './scenario'
+import { engineEffect, installEffectParameters, makeScenario } from './scenario'
 
 const battles: Battle[] = []
 
@@ -34,6 +34,7 @@ it.each(rules)('$id accepts both exact boundaries and rejects the next point', (
     ]),
   )
   const effects = HpGapStrikeEffects.build({ marks })
+  installEffectParameters(battle.configSystem, effects)
   const skill = a.activePet.skills[0]
   skill.effects.splice(0, skill.effects.length, engineEffect(effects[id]))
   for (const pet of [a.activePet, b.activePet]) pet.attributeSystem.updateBaseValue('maxHp', 1000)

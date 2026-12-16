@@ -4,6 +4,7 @@ import { Category } from '@arcadia-eternity/const'
 import { changeDamagePercent } from '../../shared/damage/damage-actions'
 import { nonEffectStrikeDamage } from '../../shared/damage/damage-conditions'
 import { markOnHit } from '../../shared/marks/apply-mark'
+import { modifyAppliedMark } from '../../shared/marks/mark-application'
 import { ownerHasActiveMark, requireMark } from '../../shared/marks/mark-queries'
 import { onSkillHit } from '../../shared/skills/skill-events'
 
@@ -29,9 +30,7 @@ export class HaiteEffects {
         conditions.selfUsesSkill,
         contexts.skillUse.condition((_, casts) => casts.some(cast => cast.category === category)),
       )
-    const eighthSignalHeal = targets.ownerPet.apply(
-      ops.heal(targets.ownerPet.select(pet => Math.floor(pet.stat.maxHp / 6)).first()),
-    )
+    const eighthSignalHeal = targets.ownerPet.apply(ops.healByMaxHp(100 / 6))
 
     return defineEffects({
       effect_ability_add_fengsu_2_at_battle_start: {
@@ -86,16 +85,7 @@ export class HaiteEffects {
         triggers: [EffectTrigger.AfterUseSkillCheck],
         apply: contexts.skillUse.apply(ops.setSureNoCrit(99)),
       },
-      effect_emblem_extend_wufeng_duration_5: {
-        triggers: [EffectTrigger.OnBeforeAddMark],
-        when: conditions.all(
-          conditions.ownerAddsMark,
-          contexts.addMark.condition((_, events) => events.some(event => event.baseMark.id === STILL_AIR)),
-        ),
-        apply: contexts.addMark.apply(
-          ops.setMarkDuration(contexts.addMark.select(event => event.duration + 5).first()),
-        ),
-      },
+      effect_emblem_extend_wufeng_duration_5: modifyAppliedMark(STILL_AIR, 'duration', 'delta', 5),
       effect_skill_restore_fengsu_to_2_on_hit: onSkillHit(addWindSpeed),
       effect_skill_ignore_shield_without_fengsu: {
         triggers: [EffectTrigger.AfterUseSkillCheck],

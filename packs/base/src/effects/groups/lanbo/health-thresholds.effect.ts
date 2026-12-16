@@ -28,12 +28,16 @@ function eitherHp(matches: (current: number, max: number) => boolean) {
 const eitherAboveHalf = eitherHp((hp, max) => hp * 2 > max)
 const eitherBelowHalf = eitherHp((hp, max) => hp * 2 < max)
 const eitherBelowThreeQuarters = eitherHp((hp, max) => hp * 4 < max * 3)
-const paralysisChance = numberParam({ default: 5, tags: ['skill_effect_probability', 'mark_mabi_chance'] })
 
 @effectGroup({ id: 'lanbo' })
 export class LanboEffects {
   static build({ marks }: Pick<EffectLoadingContext, 'marks'>) {
     const paralysis = requireMark(marks, 'mark_mabi')
+    const paralysisChance = numberParam({
+      default: 5,
+      markId: paralysis.id,
+      tags: ['skill_effect_probability', 'mark_mabi_chance'],
+    })
     return defineEffects({
       effect_ability_increase_attack_damage_10_percent_if_rage_below_opponent: {
         triggers: [EffectTrigger.OnBeforeCalculateDamage],

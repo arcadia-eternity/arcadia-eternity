@@ -10,9 +10,10 @@ import {
 import { effectGroup, type EffectLoadingContext } from '@arcadia-eternity/battle/effect-loading'
 import { changeDamagePercent } from '../../shared/damage/damage-actions'
 import { physicalOrSpecialDamage } from '../../shared/damage/damage-conditions'
+import { chanceToMarkOnHit, stackAmount } from '../../shared/marks/apply-mark'
 import { activeOwnerMarks, requireMark } from '../../shared/marks/mark-queries'
-import { spendStacksThen } from '../../shared/marks/spend-stacks'
-import { afterSkillCheck, beforeSkillHit, onSkillHit } from '../../shared/skills/skill-events'
+import { spendStacksThen, stackCost } from '../../shared/marks/spend-stacks'
+import { afterSkillCheck, beforeSkillHit } from '../../shared/skills/skill-events'
 
 const SANDBUNSHIN = 'mark_shafenshen_lulu'
 const ZHIXI = 'mark_zhixi'
@@ -30,27 +31,11 @@ export class LuluEffects {
     const liuxie = requireMark(marks, LIUXIE)
     const jueduifangyu = requireMark(marks, JUEDUIFANGYU)
 
-    function gainSandbunshin(amount: number): Action {
-      return ctx => {
-        if (!conditions.selfUsesSkill(ctx)) return
-        targets.ownerPet.apply(ops.addMark(sandbunshinMark, { stack: amount }))(ctx)
-      }
-    }
-
-    function spendSandbunshin(cost: number, followUp: Action): Action {
-      const spend = spendStacksThen(sandbunshin, cost, followUp)
-      return ctx => {
-        if (conditions.selfUsesSkill(ctx)) spend(ctx)
-      }
-    }
-
-    function chanceSuffocate(chance: number): Action {
-      return ctx => {
-        if (!conditions.selfUsesSkill(ctx)) return
-        if (!conditions.chance(chance)(ctx)) return
-        targets.opponentActive.apply(ops.addMark(zhixi))(ctx)
-      }
-    }
+    const stack = stackAmount(1, SANDBUNSHIN)
+    const bleed = stackAmount(50, LIUXIE, 'bleed_stack')
+    const one = stackCost(1, SANDBUNSHIN)
+    const two = stackCost(2, SANDBUNSHIN)
+    const three = stackCost(3, SANDBUNSHIN)
 
     return defineEffects({
       effect_ability_add_shafenshen_1_stack_at_turn_end_while_active: {
@@ -60,6 +45,7 @@ export class LuluEffects {
         apply: targets.ownerPet.apply(ops.addMark(sandbunshinMark, { stack: 1 })),
       },
       effect_emblem_reduce_attack_damage_5_percent_per_shafenshen_stack: {
+        operations: ['modifyDamage'],
         triggers: [EffectTrigger.OnBeforeCalculateDamage],
         priority: 0,
         when: conditions.all(conditions.selfBeDamaged, physicalOrSpecialDamage),
@@ -70,26 +56,41 @@ export class LuluEffects {
           }
         }) satisfies Action,
       },
-      effect_skill_add_mark_self_shafenshen_1_stack: afterSkillCheck(gainSandbunshin(1)),
-      effect_skill_consume_shafenshen_1_add_crit_rate_60: afterSkillCheck(
-        spendSandbunshin(1, contexts.skillUse.apply(ops.addCritRate(60))),
+      effect_skill_add_mark_self_shafenshen_1_stack: {
+        parameters: { stack },
+        ...afterSkillCheck(targets.ownerPet.apply(ops.addMark(sandbunshinMark, { stack }))),
+      },
+      effect_skill_consume_shafenshen_1_add_crit_rate_60: {
+        parameters: { cost: one },
+        ...afterSkillCheck(spendStacksThen(sandbunshin, one, contexts.skillUse.apply(ops.addCritRate(60)))),
+      },
+      effect_skill_consume_shafenshen_1_double_power_before_hit: {
+        parameters: { cost: one },
+        ...beforeSkillHit(spendStacksThen(sandbunshin, one, contexts.skillUse.apply(ops.amplifyPower(2)))),
+      },
+      effect_skill_consume_shafenshen_2_add_mark_opponent_liuxie_50_before_hit: {
+        parameters: { cost: two, stack: bleed },
+        ...beforeSkillHit(
+          spendStacksThen(sandbunshin, two, targets.opponentActive.apply(ops.addMark(liuxie, { stack: bleed }))),
+        ),
+      },
+      effect_skill_add_mark_opponent_zhixi_10_percent_on_hit_on_apply: chanceToMarkOnHit(
+        targets.opponentActive,
+        zhixi,
+        10,
       ),
-      effect_skill_consume_shafenshen_1_double_power_before_hit: beforeSkillHit(
-        spendSandbunshin(1, contexts.skillUse.apply(ops.amplifyPower(2))),
-      ),
-      effect_skill_consume_shafenshen_2_add_mark_opponent_liuxie_50_before_hit: beforeSkillHit(
-        spendSandbunshin(2, targets.opponentActive.apply(ops.addMark(liuxie, { stack: 50 }))),
-      ),
-      effect_skill_add_mark_opponent_zhixi_10_percent_on_hit_on_apply: onSkillHit(chanceSuffocate(10)),
-      effect_skill_consume_shafenshen_2_set_sure_hit: afterSkillCheck(
-        spendSandbunshin(2, contexts.skillUse.apply(ops.setSureHit())),
-      ),
-      effect_skill_consume_shafenshen_3_add_mark_self_jueduifangyu_after_check: afterSkillCheck(
-        spendSandbunshin(3, targets.ownerPet.apply(ops.addMark(jueduifangyu))),
-      ),
-      effect_skill_consume_shafenshen_3_add_mark_opponent_zhixi_before_hit: beforeSkillHit(
-        spendSandbunshin(3, targets.opponentActive.apply(ops.addMark(zhixi))),
-      ),
+      effect_skill_consume_shafenshen_2_set_sure_hit: {
+        parameters: { cost: two },
+        ...afterSkillCheck(spendStacksThen(sandbunshin, two, contexts.skillUse.apply(ops.setSureHit()))),
+      },
+      effect_skill_consume_shafenshen_3_add_mark_self_jueduifangyu_after_check: {
+        parameters: { cost: three },
+        ...afterSkillCheck(spendStacksThen(sandbunshin, three, targets.ownerPet.apply(ops.addMark(jueduifangyu)))),
+      },
+      effect_skill_consume_shafenshen_3_add_mark_opponent_zhixi_before_hit: {
+        parameters: { cost: three },
+        ...beforeSkillHit(spendStacksThen(sandbunshin, three, targets.opponentActive.apply(ops.addMark(zhixi)))),
+      },
       effect_mark_reduce_damage_taken_50_percent: {
         triggers: [EffectTrigger.OnBeforeCalculateDamage],
         priority: 0,

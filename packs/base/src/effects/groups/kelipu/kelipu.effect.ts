@@ -2,6 +2,7 @@ import { conditions, contexts, defineEffects, EffectTrigger, ops, targets } from
 import { effectGroup, type EffectLoadingContext } from '@arcadia-eternity/battle/effect-loading'
 import { changeDamagePercent } from '../../shared/damage/damage-actions'
 import { damageSkillElement, physicalOrSpecialDamage, skillDamageBonus } from '../../shared/damage/damage-conditions'
+import { modifyReceivedMark } from '../../shared/marks/mark-application'
 import { activeOwnerMarks, requireMark } from '../../shared/marks/mark-queries'
 import { legacyMultihit } from '../../shared/skills/legacy-multihit'
 import { afterSkillCheck, onSkillHit } from '../../shared/skills/skill-events'
@@ -84,15 +85,7 @@ export class KelipuEffects {
     return defineEffects({
       effect_ability_increase_attack_damage_10_percent_with_chubeixiang: reserveDamageBonus,
       effect_ability_reduce_special_skill_rage_cost_5_per_chubeixiang_stack: reserveRageDiscount,
-      effect_emblem_set_chubeixiang_max_stacks_4: {
-        triggers: [EffectTrigger.OnBeforeAddMark] as const,
-        priority: 0,
-        when: conditions.all(
-          conditions.ownerReceivesMark,
-          contexts.addMark.condition((_, events) => events.some(event => event.baseMark.id === RESERVE)),
-        ),
-        apply: contexts.addMark.apply(ops.setMarkMaxStack(4)),
-      },
+      effect_emblem_set_chubeixiang_max_stacks_4: modifyReceivedMark(RESERVE, 'maxStacks', 'override', 4),
       effect_skill_add_mark_self_chubeixiang_1_on_hit: onSkillHit(addReserve),
       effect_skill_add_damage_40_against_flying: skillDamageBonus(40, flyingTarget),
       effect_skill_add_damage_40_against_ground: skillDamageBonus(40, groundTarget),

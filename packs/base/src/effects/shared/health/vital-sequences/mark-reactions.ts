@@ -11,7 +11,6 @@ import {
   type EffectFrame,
 } from '@arcadia-eternity/battle/authoring'
 import { atLeast } from '../../attributes/number-conditions'
-import { ownerPetValues } from '../../attributes/pet-values'
 import { damageHpLoss } from '../../damage/damage-result'
 import { specialDamage } from '../../damage/damage-conditions'
 import { opponentHasMark } from '../../marks/mark-queries'
@@ -34,7 +33,7 @@ export function buildMarkReactions() {
       apply: actions.choose<EffectTrigger.TurnEnd | EffectTrigger.OnDamage>(
         ctx => ctx.trigger === EffectTrigger.TurnEnd,
         targets.ownerPet.apply(ops.dealDamage(targets.ownerPet.select(pet => Math.floor(pet.currentHp / 8)).first())),
-        targets.opponentActive.apply(ops.heal(damageHpLoss)),
+        targets.opponentActive.apply(ops.lifesteal(100)),
       ),
     },
     effect_mark_explode_on_stack_over_100: (() => {
@@ -68,19 +67,19 @@ export function buildMarkReactions() {
       triggers: [EffectTrigger.TurnEnd],
       priority: 0,
       when: conditions.ownerIsActive,
-      apply: actions.sequence(targets.ownerPet.apply(ops.heal(ownerPetValues.maxHpDividedBy(16)))),
+      apply: actions.sequence(targets.ownerPet.apply(ops.healByMaxHp(6.25))),
     },
     effect_mark_heal_self_1_6_turnEnd: {
       triggers: [EffectTrigger.TurnEnd],
       priority: 0,
       when: conditions.ownerIsActive,
-      apply: actions.sequence(targets.ownerPet.apply(ops.heal(ownerPetValues.maxHpDividedBy(6)))),
+      apply: actions.sequence(targets.ownerPet.apply(ops.healByMaxHp(100 / 6))),
     },
     effect_mark_heal_self_1_8_turnEnd: {
       triggers: [EffectTrigger.TurnEnd],
       priority: 0,
       when: conditions.ownerIsActive,
-      apply: actions.sequence(targets.ownerPet.apply(ops.heal(ownerPetValues.maxHpDividedBy(8)))),
+      apply: actions.sequence(targets.ownerPet.apply(ops.healByMaxHp(12.5))),
     },
     effect_mark_mihuo_damage_self: {
       triggers: [EffectTrigger.PostDamage],
@@ -94,15 +93,13 @@ export function buildMarkReactions() {
       priority: 0,
       consumesStacks: 1,
       when: conditions.selfBeDamaged,
-      apply: actions.sequence(
-        targets.damageOriginPet.apply(ops.dealDamage(damageHpLoss.map(n => Math.floor(n * 1.5)))),
-      ),
+      apply: actions.sequence(targets.damageOriginPet.apply(ops.reflectDamage(150))),
     },
     effect_mark_reflect_damage_1_4: {
       triggers: [EffectTrigger.OnDamage],
       priority: 0,
       when: conditions.selfBeDamaged,
-      apply: actions.sequence(targets.damageOriginPet.apply(ops.dealDamage(damageHpLoss.map(n => Math.floor(n / 4))))),
+      apply: actions.sequence(targets.damageOriginPet.apply(ops.reflectDamage(25))),
     },
     effect_mark_reflect_quarter_hp_loss_capped_at_145: {
       triggers: [EffectTrigger.OnDamage],
@@ -115,9 +112,7 @@ export function buildMarkReactions() {
       triggers: [EffectTrigger.OnDamage],
       priority: 0,
       when: conditions.all(conditions.selfBeDamaged, specialDamage),
-      apply: actions.sequence(
-        targets.damageOriginPet.apply(ops.dealDamage(damageHpLoss.map(n => Math.floor(n * 0.5)))),
-      ),
+      apply: actions.sequence(targets.damageOriginPet.apply(ops.reflectDamage(50))),
     },
     effect_mark_self_damage_50_percent_once: {
       triggers: [EffectTrigger.OnDamage],

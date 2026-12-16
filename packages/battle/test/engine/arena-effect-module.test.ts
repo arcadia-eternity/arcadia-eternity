@@ -8,6 +8,7 @@ import {
   addMark,
   AddMarkContext,
   BaseMark,
+  BattleMessageType,
   compileBehaviorUse,
   EffectContext,
   EffectTrigger,
@@ -119,6 +120,94 @@ it('uses the injected SDK with canonical parameters and synchronous custom compu
   expect(f.a.activePet.currentHp).toBe(53)
   expect(module.state).toBe('ready')
 })
+
+it('indexes the possible actions of sandbox callbacks while running only the selected action', async () => {
+  const module = await prepare(`export function createEffects({sdk,id}) {
+    return [sdk.defineCodeEffect({id:id('custom'),sourceKind:'skill',build:({effectId})=>{
+      const heal = sdk.targets.ownerPet.apply(sdk.ops.heal(7));
+      const damage = sdk.targets.ownerPet.apply(sdk.ops.dealDamage(10));
+      const drain = sdk.targets.ownerPet.apply(sdk.ops.lifesteal(25));
+      const weaken = sdk.targets.skillTarget.apply(sdk.ops.changeStatStage('def',-1));
+      return sdk.defineEffect({id:effectId,triggers:[sdk.EffectTrigger.TurnEnd],
+        apply:sdk.actions.custom([heal,damage,drain,weaken], frame=>{
+          const skill=frame.read(sdk.targets.selfSkills.first());
+          if(!sdk.hasOperation({operation:'dealDamage',target:'self'})(skill))throw Error('missing conditional damage');
+          if(!sdk.hasOperation({operation:'changeStatStage',stat:'def',direction:'down'})(skill))throw Error('missing stage');
+          if(sdk.parametersOf(skill,{role:'lifestealPercent'})[0]?.defaultValue!==25)throw Error('missing drain');
+          heal(frame);
+        })});
+    }})];
+  }`)
+  const fixture = compile(module)
+  fixture.a.activePet.skills[0].effects.push(fixture.effect)
+  fixture.a.activePet.currentHp = 40
+  applyEffect(fixture.effect, fixture.ctx)
+  expect(fixture.a.activePet.currentHp).toBe(47)
+  expect(module.state).toBe('ready')
+})
+
+it('lets sandbox effects inspect the selected skill’s parameter declarations', async () => {
+  const module = await prepare(`export function createEffects({sdk,id}) {
+    return [sdk.defineCodeEffect({id:id('inspect'),sourceKind:'skill',build:({effectId})=>{
+      const stack=sdk.numberParam({default:3,tags:['skill_effect_stack'],markId:id('orb')});
+      return sdk.defineEffect({id:effectId,triggers:[sdk.EffectTrigger.TurnEnd],parameters:{stack},
+        operations:[{operation:'heal',target:'self'}],
+        markRelations:[{operation:'add',target:'self',markId:id('orb'),parameters:{stack}}],apply(frame){
+        const skill=frame.read(sdk.targets.selfSkills.first());
+        const [action]=sdk.operationsOf(skill,'heal');
+        if(action.effectId!==effectId||!sdk.hasOperation({operation:'heal',target:'self'})(skill))throw Error('wrong operation');
+        const filter={operation:'add',target:'self',markId:id('orb')};
+        const [relation]=sdk.skillMarkRelations(skill,filter);
+        if(!sdk.hasMarkRelation(filter)(skill)||relation.parameters.stack[0].name!=='stack')throw Error('wrong relation');
+        const [grant]=sdk.skillParameters(skill,{tag:'skill_effect_stack',markId:id('orb')});
+        if (grant.effectId!==effectId || grant.name!=='stack' || grant.tags[0]!=='skill_effect_stack' || grant.markId!==id('orb'))
+          throw Error('wrong parameter');
+        sdk.targets.ownerPet.apply(sdk.ops.heal(grant.defaultValue))(frame);
+      }});
+    }})];
+  }`)
+  const fixture = compile(module)
+  fixture.a.activePet.skills[0].effects.push(fixture.effect)
+  fixture.a.activePet.currentHp = 40
+  applyEffect(fixture.effect, fixture.ctx)
+  expect(fixture.a.activePet.currentHp).toBe(43)
+  expect(module.state).toBe('ready')
+})
+
+it('projects the applying pet and original skill into a sandbox mark effect', async () => {
+  const module = await prepare(`export function createEffects({sdk,id}) {
+    return [sdk.defineCodeEffect({id:id('applier'),sourceKind:'petMark',build:({effectId}) =>
+      sdk.defineEffect({id:effectId,triggers:[sdk.EffectTrigger.OnMarkCreated],apply(frame) {
+        const source = frame.read(sdk.targets.sourceMark.first());
+        const pet = frame.read(sdk.targets.markApplier.first());
+        if (source.appliedBy.petId !== pet.id || source.appliedBy.skillInstanceId !== pet.skills[0].id)
+          throw Error('wrong applier');
+        sdk.targets.markApplier.apply(sdk.ops.heal(7))(frame);
+        const damage = {credit:'markApplier',policy:{skillReactions:false}};
+        sdk.targets.ownerPet.apply(sdk.ops.dealDamage(5,damage))(frame);
+      }})
+    })];
+  }`)
+  const base = new BaseMark('test:applier' as baseMarkId, [])
+  const fixture = compile(module, [base], base)
+  base.effects.push(fixture.effect)
+  fixture.a.activePet.currentHp = 50
+  const damage = vi.fn()
+  fixture.battle.on(BattleMessageType.Damage, damage)
+  addMark(new AddMarkContext(fixture.ctx, fixture.b.activePet, base))
+  expect(fixture.a.activePet.currentHp).toBe(57)
+  expect(damage).toHaveBeenCalledExactlyOnceWith(
+    expect.objectContaining({
+      data: expect.objectContaining({
+        actorId: fixture.a.activePet.id,
+        source: fixture.b.activePet.marks[0].id,
+        hpLoss: 5,
+      }),
+    }),
+  )
+  expect(module.state).toBe('ready')
+})
+
 it('passes checked damage points through sandbox selectors', async () => {
   const module = await prepare(`export function createEffects({sdk,id}) {
     const numbers = sdk.selectFrom([12, Number.MAX_SAFE_INTEGER]);

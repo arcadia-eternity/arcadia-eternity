@@ -702,13 +702,7 @@ export class TransformationSystem {
     if (skill) return skill
 
     // 最后在marks中查找
-    const allMarks = [
-      ...this.battle.marks,
-      ...this.battle.playerA.team.flatMap(p => p.marks),
-      ...this.battle.playerB.team.flatMap(p => p.marks),
-    ]
-    const mark = allMarks.find(m => m.id === targetId)
-    return mark
+    return this.battle.getAllMarks().find(mark => mark.id === targetId)
   }
 
   /**

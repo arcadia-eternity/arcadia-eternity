@@ -1,4 +1,5 @@
 import {
+  actions,
   conditions,
   contexts,
   defineEffects,
@@ -13,6 +14,7 @@ import { effectGroup, type EffectLoadingContext } from '@arcadia-eternity/battle
 import { changeDamagePercent } from '../../shared/damage/damage-actions'
 import { physicalOrSpecialDamage } from '../../shared/damage/damage-conditions'
 import { activeOwnerMarks, requireMark } from '../../shared/marks/mark-queries'
+import { stackCost } from '../../shared/marks/spend-stacks'
 
 const NEEDLES = 'mark_fenghuangzhen'
 const POISON = 'mark_zhongdu'
@@ -20,21 +22,36 @@ const PARALYSIS = 'mark_mabi'
 
 const needles = activeOwnerMarks(NEEDLES)
 const remainingNeedles = needles.first().attribute('stack')
-const spendNeedle = needles.apply(ops.consumeStacks(1))
-function needleHit(secondary: Action, trigger: EffectTrigger.OnHit | EffectTrigger.BeforeHit, tags: string[]) {
-  const chance = numberParam({ default: 40, tags: ['skill_effect_probability', ...tags] })
+function needleHit(
+  secondary: Action,
+  trigger: EffectTrigger.OnHit | EffectTrigger.BeforeHit,
+  tags: string[],
+  markId?: string,
+) {
+  const cost = stackCost(1, NEEDLES)
+  const chance = numberParam({ default: 40, markId, tags: ['skill_effect_probability', ...tags] })
   const rollSecondary = conditions.chance(chance)
   return {
     triggers: [trigger] as const,
     priority: 0,
-    parameters: { chance },
+    parameters: { chance, cost },
+    operations: [{ operation: 'consumeStacks', target: 'self' }] as const,
+    markRelations: [
+      { operation: 'consume', target: 'self', markId: NEEDLES, parameters: { cost } },
+      ...(markId
+        ? ([{ operation: 'add', target: 'opponent', markId, parameters: { probability: chance } }] as const)
+        : []),
+    ] as const,
     when: conditions.selfUsesSkill,
-    apply: (ctx => {
-      const before = ctx.read(remainingNeedles) ?? 0
-      if (before > 0) spendNeedle(ctx)
-      const spent = (ctx.read(remainingNeedles) ?? 0) < before
+    apply: actions.custom([secondary], ctx => {
+      let spent = false
+      needles.apply(
+        ops.consumeStacks(cost, () => {
+          spent = true
+        }),
+      )(ctx)
       if (spent || rollSecondary(ctx)) secondary(ctx)
-    }) satisfies Action,
+    }),
   }
 }
 
@@ -52,7 +69,7 @@ function powerWhen(gender: Condition, bonus: number) {
 
 function drainWhen(gender: Condition, amount: number) {
   const drain = targets.skillTarget.apply(ops.dealDamage(amount))
-  const restore = targets.ownerPet.apply(ops.heal(contexts.damageResult.select(result => result.hpLoss).first()))
+  const restore = targets.ownerPet.apply(ops.lifesteal(100))
   return {
     triggers: [EffectTrigger.OnHit, EffectTrigger.OnDamage] as const,
     priority: 0,
@@ -60,9 +77,7 @@ function drainWhen(gender: Condition, amount: number) {
       ctx.trigger === EffectTrigger.OnHit
         ? conditions.selfUsesSkill(ctx) && gender(ctx)
         : conditions.thisEffectCausedDamage(ctx)) satisfies Condition<EffectTrigger.OnHit | EffectTrigger.OnDamage>,
-    apply: (ctx => (ctx.trigger === EffectTrigger.OnHit ? drain(ctx) : restore(ctx))) satisfies Action<
-      EffectTrigger.OnHit | EffectTrigger.OnDamage
-    >,
+    apply: actions.choose(ctx => ctx.trigger === EffectTrigger.OnHit, drain, restore),
   }
 }
 
@@ -107,11 +122,13 @@ export class ShifengEffects {
         targets.opponentActive.apply(ops.addMark(poison)),
         EffectTrigger.OnHit,
         [],
+        POISON,
       ),
       effect_skill_add_mark_opponent_mabi_40_percent_or_consume_fenghuangzhen: needleHit(
         targets.opponentActive.apply(ops.addMark(paralysis)),
         EffectTrigger.OnHit,
         ['mark_mabi_chance'],
+        PARALYSIS,
       ),
       effect_skill_reduce_opponent_spe_1_stage_40_percent_or_consume_fenghuangzhen: needleHit(
         targets.opponentActive.apply(ops.changeStatStage('spe', -1)),

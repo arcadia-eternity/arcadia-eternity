@@ -197,10 +197,7 @@ export class NuojiEffects {
           const { origin, switchInPet } = ctx.parent
           return donor?.owner === origin && donor !== switchInPet && switchInPet.originalSpecies.id === 'pet_nuojibo'
         },
-        apply: actions.sequence(
-          incoming.apply(ops.heal(incoming.select(pet => Math.floor(pet.stat.maxHp / 2)).first())),
-          targets.sourceMark.apply(ops.removeMark()),
-        ),
+        apply: actions.sequence(incoming.apply(ops.healByMaxHp(50)), targets.sourceMark.apply(ops.removeMark())),
       },
     })
   }

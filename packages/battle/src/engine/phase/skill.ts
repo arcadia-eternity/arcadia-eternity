@@ -170,6 +170,7 @@ export class SkillPhase extends ContextPhase<UseSkillContext> {
     for (const request of context.followUpCasts) {
       const { skill } = request
       const cast = new UseSkillContext(context.parent, context.origin, context.pet, skill.target, skill, request)
+      cast.triggeredBy = context
       cast.updateActualTarget()
       if (!cast.pet.isActive() || !cast.pet.isAlive || !cast.actualTarget?.isActive() || !cast.actualTarget.isAlive)
         continue
@@ -270,7 +271,9 @@ const descriptor = z
     evaluation: z.literal('on-trigger'),
     timing: z.enum(['turn-end-mark-expiry', 'action-mark-expiry']),
     id,
-    origin: z.strictObject({ petId: id, skillId: id, skillInstanceId: id }).readonly(),
+    origin: z
+      .strictObject({ petId: id, skillId: id, skillInstanceId: id, skillSequenceId: z.int().nonnegative().optional() })
+      .readonly(),
     target: z.strictObject({ kind: z.literal('active'), playerId: id }).readonly(),
     formula: z
       .strictObject({
@@ -331,7 +334,12 @@ export function deferSkillDamage(
     evaluation: 'on-trigger',
     timing: actionDelay ? 'action-mark-expiry' : 'turn-end-mark-expiry',
     id: cast.battle.allocateEventId('deferred'),
-    origin: { petId: cast.pet.id, skillId: cast.skill.baseId, skillInstanceId: cast.skill.id },
+    origin: {
+      petId: cast.pet.id,
+      skillId: cast.skill.baseId,
+      skillInstanceId: cast.skill.id,
+      skillSequenceId: cast.battle.phaseManager.messageAnchors.get(cast),
+    },
     target: { kind: 'active', playerId: cast.actualTarget.owner.id },
     formula: {
       category: cast.category,

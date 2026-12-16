@@ -2,6 +2,7 @@ import {
   conditions,
   contexts,
   defineEffects,
+  numberParam,
   EffectTrigger,
   ops,
   targets,
@@ -10,7 +11,6 @@ import {
 import { effectGroup, type EffectLoadingContext } from '@arcadia-eternity/battle/effect-loading'
 import { changeDamagePercent } from '../../shared/damage/damage-actions'
 import { nonEffectStrikeDamage, physicalDamage, skillDamageBonus } from '../../shared/damage/damage-conditions'
-import { reflectedHalfHpLoss } from '../../shared/damage/damage-result'
 import { markOnHit } from '../../shared/marks/apply-mark'
 import { requireMark } from '../../shared/marks/mark-queries'
 import { beforeSkillHit, onSkillHit } from '../../shared/skills/skill-events'
@@ -44,6 +44,7 @@ export class HpGapStrikeEffects {
   static build({ marks }: Pick<EffectLoadingContext, 'marks'>) {
     const drowning = requireMark(marks, 'mark_nishui')
     const immobilization = requireMark(marks, 'mark_meihuo')
+    const charmChance = numberParam({ default: 5, markId: immobilization.id, tags: ['skill_effect_probability'] })
     const reflection = requireMark(marks, 'mark_shuidun')
     const regeneration = requireMark(marks, 'mark_zhiyuzhiquan')
 
@@ -84,13 +85,13 @@ export class HpGapStrikeEffects {
       effect_mark_reflect_half_physical_skill_damage: {
         triggers: [EffectTrigger.OnDamage],
         when: conditions.all(conditions.selfBeDamaged, nonEffectStrikeDamage, physicalDamage),
-        apply: targets.damageOriginPet.apply(ops.dealDamage(reflectedHalfHpLoss(Infinity))),
+        apply: targets.damageOriginPet.apply(ops.reflectDamage(50)),
       },
       effect_skill_add_mark_regenerate_eighth_max_hp: markOnHit(targets.ownerPet, regeneration),
-      effect_skill_add_mark_meihuo_5_percent: onSkillHit(
-        targets.skillTarget.apply(ops.addMark(immobilization)),
-        conditions.chance(5),
-      ),
+      effect_skill_add_mark_meihuo_5_percent: {
+        parameters: { chance: charmChance },
+        ...onSkillHit(targets.skillTarget.apply(ops.addMark(immobilization)), conditions.chance(charmChance)),
+      },
     })
   }
 }

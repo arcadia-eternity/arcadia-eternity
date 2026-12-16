@@ -1,6 +1,7 @@
 import {
   actions,
   conditions,
+  ConfigModifierType,
   contexts,
   defineEffects,
   EffectTrigger,
@@ -9,25 +10,32 @@ import {
   targets,
   values,
 } from '@arcadia-eternity/battle/authoring'
-import { ownerPetValues } from '../../attributes/pet-values'
 import { opponentHasMark, ownerHasMark, targetHasMark, targetMarksById } from '../../marks/mark-queries'
 import { onSkillHit } from '../../skills/skill-events'
 
 export function buildSkillConsumption() {
+  const rageBonus = numberParam({ default: 0, role: 'rageGain', operations: [ConfigModifierType.delta] })
   return defineEffects({
-    effect_skill_add_rage_with_consume_yinbo_stack: onSkillHit(
-      actions.sequence(
-        targets.ownerPet.apply(
-          ops.addRage(
-            targetMarksById('mark_yinbo')
-              .select(mark => mark.stack)
-              .first(),
+    effect_skill_add_rage_with_consume_yinbo_stack: {
+      parameters: { rageBonus },
+      ...onSkillHit(
+        actions.sequence(
+          targets.ownerPet.apply(
+            ops.addRage(
+              values.combine(
+                targetMarksById('mark_yinbo')
+                  .select(mark => mark.stack)
+                  .first(),
+                rageBonus,
+                (stack, bonus) => Math.max(0, stack + bonus),
+              ),
+            ),
           ),
+          targetMarksById('mark_yinbo').apply(ops.removeMark()),
         ),
-        targetMarksById('mark_yinbo').apply(ops.removeMark()),
+        opponentHasMark('mark_yinbo'),
       ),
-      opponentHasMark('mark_yinbo'),
-    ),
+    },
     effect_skill_clear_rage_add_fixed_damage: (() => {
       const parameters = {
         action0_value_delta_step1: numberParam({
@@ -48,7 +56,7 @@ export function buildSkillConsumption() {
     })(),
     effect_skill_consume_dongqifuti_heal_self_quarter_max_hp: onSkillHit(
       actions.sequence(
-        targets.ownerPet.apply(ops.heal(ownerPetValues.maxHpDividedBy(4))),
+        targets.ownerPet.apply(ops.healByMaxHp(25)),
         targetMarksById('mark_dongqifuti').apply(ops.removeMark()),
       ),
       ownerHasMark('mark_dongqifuti'),

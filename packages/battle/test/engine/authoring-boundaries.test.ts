@@ -1,5 +1,5 @@
 import { applyEffect } from '../../src/engine/phase/effectExecution'
-import { attributeModifierPoints } from '@arcadia-eternity/battle/authoring'
+import { attributeModifierPoints, stageDelta } from '@arcadia-eternity/battle/authoring'
 import { afterEach, beforeAll, expect, it } from 'vitest'
 import {
   addMark,
@@ -40,6 +40,154 @@ it('compiles an immutable effect group using its keys as effect IDs', () => {
   expect(Object.isFrozen(group)).toBe(true)
   expect(Object.isFrozen(group.start)).toBe(true)
 })
+it('indexes both branches and paid actions without running queries or changing nested targets', () => {
+  const { actions, contexts, hasOperation, operationsOf } = effectAuthoring
+  const shared = ops.heal(10)
+  const effect = compileEffect({
+    id: 'operations',
+    triggers: [EffectTrigger.TurnStart],
+    operations: [{ operation: 'heal', target: 'self' }],
+    apply: actions.sequence(
+      targets.ownerPet.apply(shared),
+      actions.choose(
+        () => {
+          throw new Error('condition must not run')
+        },
+        targets.opponentMarks.byMarkId('orb').apply(ops.consumeStacks(1, targets.ownerPet.apply(ops.addRage(5)))),
+        targets.opponentActive.apply(shared),
+      ),
+      contexts.skillUse.apply(ops.setSureHit()),
+    ),
+  })
+  expect(operationsOf(effect)).toEqual([
+    { effectId: 'operations', operation: 'heal', target: 'self' },
+    { effectId: 'operations', operation: 'consumeStacks', target: 'opponent' },
+    { effectId: 'operations', operation: 'addRage', target: 'self' },
+    { effectId: 'operations', operation: 'heal', target: 'opponent' },
+    { effectId: 'operations', operation: 'setSureHit' },
+  ])
+  expect(hasOperation('setSureHit')(effect)).toBe(true)
+  expect(hasOperation({ operation: 'setSureHit', target: 'self' })(effect)).toBe(false)
+  expect(operationsOf(effect, 'heal')).toHaveLength(2)
+  expect(operationsOf(effect, { operation: 'consumeStacks', target: 'self' })).toEqual([])
+})
+
+it('indexes distinct stage changes and declared branches without evaluating the battle', () => {
+  const { actions, values, hasOperation, operationsOf } = effectAuthoring
+  const effect = compileEffect({
+    id: 'stage-options',
+    triggers: [EffectTrigger.TurnStart],
+    apply: actions.sequence(
+      targets.ownerPet.apply(
+        ops.changeStatStage(
+          'def',
+          values.choose<1 | -1>(
+            () => {
+              throw Error('queried a condition')
+            },
+            1,
+            -1,
+          ),
+        ),
+      ),
+      targets.ownerPet.apply(ops.changeStatStage('atk', 1)),
+      targets.ownerPet.apply(ops.changeStatStage('atk', 2)),
+      targets.ownerPet.apply(
+        ops.changeStatStage('spe', targets.ownerPet.select(pet => stageDelta(pet.currentHp)).first()),
+      ),
+    ),
+  })
+  const query = { operation: 'changeStatStage', target: 'self' } as const
+  expect(operationsOf(effect, query).map(row => [row.stat, row.direction])).toEqual([
+    ['def', 'up'],
+    ['def', 'down'],
+    ['atk', 'up'],
+    ['spe', undefined],
+  ])
+  expect(hasOperation({ ...query, stat: 'atk', direction: 'down' })(effect)).toBe(false)
+  expect(hasOperation({ ...query, stat: 'spe', direction: 'up' })(effect)).toBe(false)
+  expect(() => hasOperation({ ...query, stat: 'hp' as never })).toThrow(/operation/)
+  expect(() => hasOperation({ ...query, direction: 'sideways' as never })).toThrow(/operation/)
+  expect(() => hasOperation({ operation: 'heal', stat: 'def' } as never)).toThrow(/operation/)
+})
+
+it('uses the recipient’s maximum and missing HP and skips damage-based operations without a result', () => {
+  const { battle, a: owner } = fixture()
+  const { actions, operationsOf, parametersOf } = effectAuthoring
+  const effect = compileEffect({
+    id: 'percentage-healing',
+    triggers: [EffectTrigger.TurnStart],
+    apply: actions.sequence(
+      targets.ownerPet.apply(ops.healByMaxHp(12.5)),
+      targets.ownerPet.apply(ops.healByLostHp(50)),
+      targets.ownerPet.apply(ops.lifesteal(25)),
+      targets.ownerPet.apply(ops.reflectDamage(150)),
+    ),
+  })
+  const pet = owner.activePet
+  pet.currentHp = 10
+  const source = pet.skills[0]
+  source.effects.splice(0, source.effects.length, effect)
+  effectAuthoring.effectParameters(effect).install(battle.configSystem)
+  expect(operationsOf(source, 'heal')).toHaveLength(1)
+  expect(operationsOf(source, 'dealDamage')).toHaveLength(1)
+  expect(parametersOf(source, { role: 'healMaxHpPercent' })[0]?.defaultValue).toBe(12.5)
+  expect(parametersOf(source, { role: 'healLostHpPercent' })[0]?.defaultValue).toBe(50)
+  expect(parametersOf(source, { role: 'reflectDamagePercent' })[0]?.defaultValue).toBe(150)
+  battle.applyEffects(new TurnContext(battle), EffectTrigger.TurnStart, source)
+  const afterFirstHeal = 10 + Math.floor(pet.stat.maxHp / 8)
+  expect(pet.currentHp).toBe(afterFirstHeal + Math.floor((pet.stat.maxHp - afterFirstHeal) / 2))
+})
+
+it('discovers custom action inputs without executing unchosen actions or mutating shared callbacks', () => {
+  const { battle, a: owner } = fixture()
+  const { actions, operationsOf, parametersOf } = effectAuthoring
+  const heal = targets.ownerPet.apply(ops.heal(10))
+  const addRage = targets.ownerPet.apply(ops.addRage(7))
+  const apply = actions.custom([heal, addRage], heal)
+  const group = defineEffects({
+    custom: { triggers: [EffectTrigger.TurnStart], apply },
+    original: { triggers: [EffectTrigger.TurnStart], apply: heal },
+  })
+  expect(operationsOf(group.custom).map(row => row.operation)).toEqual(['heal', 'addRage'])
+  expect(operationsOf(group.original).map(row => row.operation)).toEqual(['heal'])
+  effectAuthoring.effectParameters(group.custom).install(battle.configSystem)
+  const pet = owner.activePet
+  const rage = pet.currentRage
+  pet.currentHp = 10
+  const source = pet.skills[0]
+  source.effects.splice(0, source.effects.length, group.custom)
+  expect(parametersOf(source, { role: 'rageGain' })).toHaveLength(1)
+  battle.applyEffects(new TurnContext(battle), EffectTrigger.TurnStart, source)
+  expect(pet.currentHp).toBe(20)
+  expect(pet.currentRage).toBe(rage)
+})
+
+it('snapshots custom operation declarations and rejects unknown operations and targets', () => {
+  const { operationsOf, hasOperation } = effectAuthoring
+  const declaration: { operation: 'heal'; target: 'self' | 'opponent' } = { operation: 'heal', target: 'self' }
+  const definition = defineEffect({
+    id: 'custom',
+    triggers: [EffectTrigger.TurnStart],
+    operations: [declaration, 'addRage'],
+    apply() {
+      throw new Error('action must not run')
+    },
+  })
+  const predicate = hasOperation(declaration)
+  declaration.target = 'opponent'
+  const effect = compileEffect(definition)
+  expect(predicate(effect)).toBe(true)
+  expect(operationsOf(effect)).toEqual([
+    { effectId: 'custom', operation: 'heal', target: 'self' },
+    { effectId: 'custom', operation: 'addRage' },
+  ])
+  expect(Object.isFrozen(operationsOf(effect)[0])).toBe(true)
+  expect(() => compileEffect({ ...definition, operations: ['unknown' as never] })).toThrow(/operation/)
+  expect(() => hasOperation({ operation: 'heal', target: 'unknown' as never })).toThrow(/target/)
+  expect(() => ops.addSkillModifier({ hasOperation: 'unknown' as never }, 'power', 'delta', 5)).toThrow(/operation/)
+})
+
 it('snapshots declaration defaults and parameter tables before compilation', () => {
   const f = fixture()
   const numberOptions = { default: 10 },

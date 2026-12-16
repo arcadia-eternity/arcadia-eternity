@@ -8,6 +8,7 @@ const activePets = new WeakMap<Player, Signal<Pet>>()
 /** Keep the existing own, enumerable snapshot field and synchronous assignment semantics. */
 export function initializePlayerRelations(player: Player): void {
   if (activePets.has(player)) return
+  initializeMarkCollection(player)
   const signal = new Signal(player.activePet)
   activePets.set(player, signal)
   Object.defineProperty(player, 'activePet', {
@@ -19,7 +20,7 @@ export function initializePlayerRelations(player: Player): void {
 }
 
 const owners = new WeakSet<object>()
-const collections = new WeakSet<Pet>()
+const collections = new WeakSet<Pet | Player>()
 /** Domain relation fields stay enumerable for the explicit snapshot ledger. */
 export function initializeOwnerRelations(source: { owner: unknown }): void {
   if (owners.has(source)) return
@@ -35,8 +36,12 @@ export function initializeOwnerRelations(source: { owner: unknown }): void {
 
 export function initializePetRelations(pet: Pet): void {
   initializeOwnerRelations(pet)
-  if (collections.has(pet)) return
-  collections.add(pet)
+  initializeMarkCollection(pet)
+}
+
+function initializeMarkCollection(holder: Pet | Player): void {
+  if (collections.has(holder)) return
+  collections.add(holder)
   const revision = new Signal(0)
   const publish = () => revision.next(untracked(() => revision.value) + 1)
   let marks: MarkInstance[]
@@ -46,7 +51,6 @@ export function initializePetRelations(pet: Pet): void {
     }
     // Mutating array methods publish once, after the whole membership transition.
     const mutators = new Set(['push', 'pop', 'shift', 'unshift', 'splice', 'sort', 'reverse', 'fill', 'copyWithin'])
-    // Membership belongs to the Pet; callers mutate the returned handle, not an assigned raw array.
     const proxy: MarkInstance[] = new Proxy(input.slice(), {
       get(array, key, receiver) {
         if (typeof key === 'string' && mutators.has(key)) {
@@ -72,8 +76,8 @@ export function initializePetRelations(pet: Pet): void {
     })
     return proxy
   }
-  marks = wrap(pet.marks)
-  Object.defineProperty(pet, 'marks', {
+  marks = wrap(holder.marks)
+  Object.defineProperty(holder, 'marks', {
     enumerable: true,
     configurable: true,
     get() {

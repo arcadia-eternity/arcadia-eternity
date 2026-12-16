@@ -1,6 +1,6 @@
 {
   "name": "@arcadia-eternity/battle",
-  "version": "6.28.1",
+  "version": "6.29.0",
   "type": "module",
   "repository": {
     "type": "git",
@@ -20,6 +20,11 @@
       "types": "./dist/types/pack.d.ts",
       "import": "./dist/pack.js",
       "default": "./dist/pack.js"
+    },
+    "./systems": {
+      "types": "./dist/types/systems.d.ts",
+      "import": "./dist/systems.js",
+      "default": "./dist/systems.js"
     },
     "./engine": {
       "types": "./dist/types/engine.d.ts",

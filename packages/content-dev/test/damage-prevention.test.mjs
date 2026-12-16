@@ -7,6 +7,7 @@ import {
   contexts,
   damageFraction,
   damagePoints,
+  operationsOf,
   ops,
   selectFrom,
   values,
@@ -20,6 +21,7 @@ import {
   DamageContext,
   DamageType,
   dealDamage,
+  effectAuthoring,
   EffectTrigger,
   Element,
   Nature,
@@ -222,15 +224,15 @@ test('point and fraction rules use the existing settlement and conditional stack
   target.marks.push(stackMark)
 
   const attach = (id, priority, operator, consumesStacks) => {
-    stackMark.effects.push(
-      compileEffect({
-        id: `test/${id}`,
-        priority,
-        consumesStacks,
-        triggers: [EffectTrigger.OnDamageReplacement],
-        apply: contexts.damage.apply(operator),
-      }),
-    )
+    const effect = compileEffect({
+      id: `test/${id}`,
+      priority,
+      consumesStacks,
+      triggers: [EffectTrigger.OnDamageReplacement],
+      apply: contexts.damage.apply(operator),
+    })
+    effectAuthoring.effectParameters(effect).install(battle.configSystem)
+    stackMark.effects.push(effect)
   }
   attach('points', 9, ops.preventDamagePoints(values.randomInt(7, 7).map(damagePoints)), 1)
   attach(
@@ -245,6 +247,10 @@ test('point and fraction rules use the existing settlement and conditional stack
   attach('zero', 6, ops.preventDamagePoints(0), 1)
   attach('missing-fraction', 5, ops.preventDamageFraction(selectFrom([]).first(), 1))
   attach('zero-fraction', 4, ops.preventDamageFraction(0, 1))
+  assert.deepEqual(
+    operationsOf(stackMark, 'preventDamagePoints').map(row => row.effectId),
+    ['test/points', 'test/missing', 'test/zero'],
+  )
   const use = new UseSkillContext(
     new TurnContext(battle),
     attacker,
@@ -267,10 +273,13 @@ test('point and fraction rules use the existing settlement and conditional stack
   assert.equal(stackMark.stack, 3)
 
   stackMark.effects.splice(0)
-  attach('fractional-points', 5, ops.preventDamagePoints(7.5), 1)
+  assert.throws(() => attach('fractional-points', 5, ops.preventDamagePoints(7.5), 1), /Invalid base parameter/)
+  assert.throws(() => attach('fraction-above-one', 3, ops.preventDamageFraction(1.5), 1), /Invalid base parameter/)
+  assert.throws(() => attach('negative-fraction', 2, ops.preventDamageFraction(-0.5), 1), /Invalid base parameter/)
+  attach('fractional-points', 5, ops.preventDamagePoints(selectFrom([7.5]).first()), 1)
   attach('unsafe-integer', 4, ops.preventDamagePoints(Number.MAX_SAFE_INTEGER + 1), 1)
-  attach('fraction-above-one', 3, ops.preventDamageFraction(1.5), 1)
-  attach('negative-fraction', 2, ops.preventDamageFraction(-0.5), 1)
+  attach('fraction-above-one', 3, ops.preventDamageFraction(selectFrom([1.5]).first()), 1)
+  attach('negative-fraction', 2, ops.preventDamageFraction(selectFrom([-0.5]).first()), 1)
   attach('valid-boundary', 1, ops.preventDamageFraction(1), 1)
   const withInvalidRules = hit()
   assert.equal(withInvalidRules.preventedDamage, 30)

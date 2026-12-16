@@ -136,7 +136,9 @@ async function checkpoint(mode: Mode, missing = false, custom = false) {
   const f = fixture(),
     pet = f.a.activePet
   const setup = new EffectContext(new TurnContext(f.battle), EffectTrigger.TurnStart, pet.skills[0])
-  const markBase = new BaseMark('mark_ruodianjihao' as baseMarkId, [], {
+  const effect = definition(mode, custom)
+  effectAuthoring.effectParameters(effect).install(f.battle.configSystem)
+  const markBase = new BaseMark('mark_ruodianjihao' as baseMarkId, mode === 'official' ? [effect] : [], {
     ...f.debuff.config,
     maxStacks: 10,
     stackable: true,
@@ -145,14 +147,14 @@ async function checkpoint(mode: Mode, missing = false, custom = false) {
   })
   if (!missing) addMark(new AddMarkContext(setup, pet, markBase, 2))
   if (mode === 'rage-capture' || mode === 'rage-follow') f.b.currentRage = 80
-  const effect = definition(mode, custom)
-  effectAuthoring.effectParameters(effect).install(f.battle.configSystem)
-  const sourceBase = new BaseMark('snapshot/source' as baseMarkId, [effect], {
-    ...f.debuff.config,
-    persistent: true,
-    keepOnSwitchOut: true,
-  })
-  addMark(new AddMarkContext(setup, pet, sourceBase, 1))
+  if (mode !== 'official') {
+    const sourceBase = new BaseMark('snapshot/source' as baseMarkId, [effect], {
+      ...f.debuff.config,
+      persistent: true,
+      keepOnSwitchOut: true,
+    })
+    addMark(new AddMarkContext(setup, pet, sourceBase, 1))
+  }
   const ready = new Promise<void>(resolve =>
     f.battle.registerListener(message => {
       if (message.type === BattleMessageType.TurnAction) resolve()

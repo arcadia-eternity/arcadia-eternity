@@ -22,6 +22,7 @@ export interface NativeWebPlayer {
 export type NativeWebBattleConfig = Pick<
   NonNullable<BattleOptions>,
   | 'rngSeed'
+  | 'opening'
   | 'skillParameters'
   | 'matchups'
   | 'individualValueMax'
@@ -71,6 +72,25 @@ export async function createSandboxWebBattleSession(
   }))
   if (teams[0].id === teams[1].id) throw Error('Battle players must have distinct identities')
   const options = structuredClone(toRaw(config))
+  if (options.opening) {
+    const ids = new Map<string, string | undefined>()
+    for (const [seat, player] of [first, second].entries()) {
+      player.team.forEach((pet, index) => {
+        ids.set(pet.id, ids.has(pet.id) ? undefined : teams[seat].team[index].id)
+      })
+    }
+    const resolvePet = (id: string) => {
+      const mapped = ids.get(id)
+      if (!mapped) throw new Error(`Unknown or ambiguous opening pet: ${id}`)
+      return mapped
+    }
+    for (const setup of Object.values(options.opening.players ?? {}))
+      if (setup.activePet !== undefined) setup.activePet = resolvePet(setup.activePet)
+    if (options.opening.pets)
+      options.opening.pets = Object.fromEntries(
+        Object.entries(options.opening.pets).map(([id, setup]) => [resolvePet(id), setup]),
+      )
+  }
   if (options.rngSeed !== undefined) new GameRng(options.rngSeed)
   const ai = new Set(options.ai?.enabled ? (options.ai.players ?? ['playerB']) : [])
   const environment = options.environment ?? (await readExplicitWebRuntime(signal))
@@ -81,6 +101,7 @@ export async function createSandboxWebBattleSession(
     aiPlayerIds: teams.filter((_, index) => ai.has(index === 0 ? 'playerA' : 'playerB')).map(player => player.id),
     options: {
       rngSeed: options.rngSeed,
+      ...(options.opening !== undefined && { opening: options.opening }),
       skillParameters: options.skillParameters,
       matchups: options.matchups,
       individualValueMax: options.individualValueMax,

@@ -29,12 +29,13 @@ export class ShieldEffects {
       schema: numberParameterSchema(1),
       effectiveSchema: numberParameterSchema(),
       value: 1,
-      operations: [ConfigModifierType.delta, ConfigModifierType.override],
+      operations: [ConfigModifierType.delta, ConfigModifierType.percent, ConfigModifierType.override],
       aliases: [`${id}.multiply_value`],
     })
     const parameters = new ParameterCatalog([multiplier])
     const factor = numberParam({
       default: multiplier.value,
+      operations: multiplier.operations,
       legacyAddress: multiplier.address,
       legacyAliases: multiplier.aliases,
     })
@@ -45,6 +46,7 @@ export class ShieldEffects {
       id,
       triggers: [EffectTrigger.OnHit],
       parameters: { factor },
+      markRelations: [{ operation: 'add', markId: mark.id, parameters: { stackMultiplier: factor } }],
       when: conditions.selfUsesSkill,
       apply: targets.ownerPet.apply(ops.addMark(mark, { stack })),
     })

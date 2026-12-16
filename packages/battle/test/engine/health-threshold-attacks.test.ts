@@ -15,7 +15,7 @@ import { afterEach, expect, it } from 'vitest'
 import { HealthThresholdAttackEffects } from '../../../../packs/base/src/effects/groups/yingfei/health-threshold-attacks.effect'
 import { generatedVitalSequences } from '../../../../packs/base/src/effects/shared/health/vital-sequences.effect'
 import { advanceDeferredTurn } from './deferred-scenario'
-import { engineEffect, makeScenario } from './scenario'
+import { engineEffect, installEffectParameters, makeScenario } from './scenario'
 
 const battles: Battle[] = []
 afterEach(async () => {
@@ -40,6 +40,10 @@ function fixture() {
       [armor.id, armor],
       [paralysis.id, paralysis],
     ]),
+  })
+  installEffectParameters(battle.configSystem, {
+    ...effects,
+    reflect: generatedVitalSequences.effect_mark_reflect_damage_1_4,
   })
   const use = (player = a) => {
     const pet = player.activePet

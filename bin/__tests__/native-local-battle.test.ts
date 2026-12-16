@@ -53,7 +53,10 @@ it('uses the existing AI with actual native decisions and human input', async ()
   expect(loaded.humanIds).toEqual([loaded.playerIds[0]])
   await loaded.system.ready()
   const saved = JSON.parse((await loaded.system.createRuntimeSnapshot()).payload).battle
-  expect(saved.nodes.some((node: { kind: string }) => node.kind === 'AIPlayer')).toBe(true)
+  expect(saved.nodes[saved.nodes[saved.root.ref].fields.playerB.ref]).toMatchObject({
+    kind: 'Player',
+    fields: { controller: 'default' },
+  })
   const action = (await loaded.system.getAvailableSelection(loaded.playerIds[0])).find(
     action => action.type === 'use-skill',
   )!

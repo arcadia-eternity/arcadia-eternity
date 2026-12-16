@@ -14,7 +14,7 @@ import {
 import { effectGroup, type EffectLoadingContext } from '@arcadia-eternity/battle/effect-loading'
 import { changeDamagePercent } from '../../shared/damage/damage-actions'
 import { nonEffectStrikeDamage } from '../../shared/damage/damage-conditions'
-import { activeOwnerMarks, requireMark } from '../../shared/marks/mark-queries'
+import { activeOpponentMarks, activeOwnerMarks, requireMark } from '../../shared/marks/mark-queries'
 import { afterSkillCheck, beforeSkillHit, onSkillHit } from '../../shared/skills/skill-events'
 import { afterOpponentSkill } from '../../shared/skills/skill-queries'
 
@@ -56,6 +56,7 @@ export class GuardStanceEffects {
     const retaliation = requireMark(marks, 'mark_queling')
     const confusion = requireMark(marks, 'mark_hunluan')
     const confusionChance = numberParam({
+      markId: confusion.id,
       default: 10,
       tags: ['skill_effect_probability'],
     })
@@ -128,10 +129,8 @@ export class GuardStanceEffects {
       effect_skill_heal_self_17_percent_max_hp_amplified_1_75_while_guarding: onSkillHit(
         actions.choose(
           guarding,
-          targets.ownerPet.apply(
-            ops.heal(targets.ownerPet.first().map(pet => Math.floor(pet.stat.maxHp * 0.17 * 1.75))),
-          ),
-          targets.ownerPet.apply(ops.heal(targets.ownerPet.first().map(pet => Math.floor(pet.stat.maxHp * 0.17)))),
+          targets.ownerPet.apply(ops.healByMaxHp(17 * 1.75)),
+          targets.ownerPet.apply(ops.healByMaxHp(17)),
         ),
       ),
       effect_skill_apply_confusion_10_percent: {
@@ -171,10 +170,7 @@ export class GuardStanceEffects {
           targets.ownerPet.apply(ops.addMark(suppressOutput)),
           targets.opponentActive.apply(ops.addMark(suppressOutput)),
           activeOwnerMarks(guard).apply(ops.removeMark()),
-          targets.opponentActive
-            .flatMap(pet => pet.marks)
-            .where(mark => mark.baseId === guard && mark.isActive)
-            .apply(ops.removeMark()),
+          activeOpponentMarks(guard).apply(ops.removeMark()),
         ),
       ),
     })

@@ -22,6 +22,10 @@ import { afterSkillCheck } from '../skill-events'
 
 export function buildAccuracyAndCriticalRate() {
   return defineEffects({
+    effect_skill_add_accuracy_20_if_opponent_has_mark_cuimian: afterSkillCheck(
+      contexts.skillUse.apply(ops.addAccuracy(20)),
+      opponentHasMark('mark_cuimian'),
+    ),
     effect_skill_add_accuracy_25_per_shahezhili_turn: (() => {
       const parameters = { amount_step2: numberParam({ default: 25, tags: [], legacyAliases: [] }) }
       return {
@@ -95,10 +99,10 @@ export function buildAccuracyAndCriticalRate() {
       contexts.skillUse.apply(ops.addCritRate(85)),
       opponentHasMark('mark_shihua'),
     ),
-    effect_skill_add_crit_rate_85_if_opponent_has_mark_zhongdu_and_haipa: afterSkillCheck(
+    effect_skill_add_crit_rate_85_if_opponent_has_mark_zhongdu_and_shihua: afterSkillCheck(
       contexts.skillUse.apply(ops.addCritRate(85)),
       opponentHasMark('mark_zhongdu'),
-      opponentHasMark('mark_haipa'),
+      opponentHasMark('mark_shihua'),
     ),
     effect_skill_add_crit_rate_95_if_has_jinbao: afterSkillCheck(
       contexts.skillUse.apply(ops.addCritRate(95)),
@@ -119,7 +123,10 @@ export function buildAccuracyAndCriticalRate() {
     },
     effect_skill_consume_xinzhiyinji_sure_hit: afterSkillCheck(
       contexts.skillUse.apply(ops.setSureHit(2)),
-      skillTargetMarks.where(mark => mark.isActive && mark.tags.includes('xinzhiyinji_tag')).condition(checks.exists()),
+      skillTargetMarks
+        .byMark({ tag: 'xinzhiyinji_tag' })
+        .where(mark => mark.isActive)
+        .condition(checks.exists()),
     ),
     effect_skill_crit_if_first: afterSkillCheck(
       contexts.skillUse.apply(ops.setSureCrit(1)),

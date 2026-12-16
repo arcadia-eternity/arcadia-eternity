@@ -20,7 +20,7 @@ import {
   requireMark,
   sourceMarkOnNextRound,
 } from '../../shared/marks/mark-queries'
-import { addSkillPower } from '../../shared/skills/power'
+import { modifySkills } from '../../shared/skills/skill-modifiers'
 import { beforeSkillHit, onSkillHit } from '../../shared/skills/skill-events'
 
 const suspectId = 'mark_huaidanfou'
@@ -28,6 +28,7 @@ const villainId = 'mark_huaidan'
 const healingId = 'mark_tiantianshangkou'
 const goodId = 'mark_haoren'
 const freezeChance = numberParam({
+  markId: 'mark_bingdong',
   default: 50,
   tags: ['skill_effect_probability'],
 })
@@ -42,7 +43,8 @@ export class ZhanmusiEffects {
     const frozen = requireMark(marks, 'mark_bingdong')
     const activeVillain = activeOpponentMarks(villainId).condition(checks.exists())
     const opponentIsVillain = skillTargetMarks
-      .where(mark => mark.baseId === villainId && mark.isActive)
+      .byMarkId(villainId)
+      .where(mark => mark.isActive)
       .condition(checks.exists())
     const ownSkillAgainstVillain = conditions.all(conditions.selfUsesSkill, opponentIsVillain)
     const attacking = contexts.skillUse.condition((_, casts) => casts.some(cast => cast.category !== 'Status'))
@@ -59,14 +61,17 @@ export class ZhanmusiEffects {
           nonEffectStrikeDamage,
           targets.damageOriginPet
             .flatMap(pet => pet.marks)
-            .where(mark => mark.baseId === villainId && mark.isActive)
+            .byMarkId(villainId)
+            .where(mark => mark.isActive)
             .condition(checks.exists()),
         ),
         apply: changeDamagePercent(-15),
       },
-      effect_emblem_add_power_10_to_shizudexiwang: addSkillPower(
+      effect_emblem_add_power_10_to_shizudexiwang: modifySkills(
+        { baseId: 'skill_shizudexiwang' },
+        'power',
+        'delta',
         10,
-        contexts.skillUse.condition((_, casts) => casts.some(cast => cast.skill.baseId === 'skill_shizudexiwang')),
       ),
       effect_skill_add_mark_opponent_huaidanfou: onSkillHit(
         targets.skillTarget.apply(ops.addMark(suspect)),
@@ -123,9 +128,7 @@ export class ZhanmusiEffects {
       ),
       effect_skill_replace_target_huaidan_marks_with_haoren: onSkillHit(
         actions.sequence(
-          skillTargetMarks
-            .where(mark => mark.baseId === villainId || mark.baseId === suspectId)
-            .apply(ops.removeMark()),
+          skillTargetMarks.byMarkId([villainId, suspectId]).apply(ops.removeMark()),
           targets.skillTarget.apply(ops.addMark(good)),
         ),
       ),

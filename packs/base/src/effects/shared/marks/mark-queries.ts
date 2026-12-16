@@ -6,6 +6,7 @@ import {
   EffectTrigger,
   targets,
   type Condition,
+  type MarkIds,
 } from '@arcadia-eternity/battle/authoring'
 
 export function requireMark(marks: ReadonlyMap<string, BaseMark>, id: string): BaseMark {
@@ -15,54 +16,52 @@ export function requireMark(marks: ReadonlyMap<string, BaseMark>, id: string): B
   return mark
 }
 
-export function ownerMarksById(id: string) {
-  return targets.ownerMarks.where(mark => mark.baseId === id)
+export function ownerMarksById(id: MarkIds) {
+  return targets.ownerMarks.byMarkId(id)
 }
 
-export const skillTargetMarks = targets.skillTarget.flatMap(pet => pet.marks)
+export const skillTargetMarks = targets.skillTargetMarks
 
-export function targetMarksById(id: string) {
-  return skillTargetMarks.where(mark => mark.baseId === id)
+export function targetMarksById(id: MarkIds) {
+  return skillTargetMarks.byMarkId(id)
 }
 
-export function fieldHasMark(id: string) {
-  return contexts.battle
-    .flatMap(battle => battle.marks)
-    .where(mark => mark.baseId === id)
-    .condition(checks.exists())
+export function fieldHasMark(id: MarkIds) {
+  return targets.fieldMarks.byMarkId(id).condition(checks.exists())
 }
 
-export function applyingMark(id: string) {
-  return contexts.addMark.condition((_, events) => events[0]?.baseMark.id === id)
+export function applyingMark(ids: MarkIds) {
+  const accepted = new Set(typeof ids === 'string' ? [ids] : ids)
+  return contexts.addMark.condition((_, events) => events.some(event => accepted.has(event.baseMark.id)))
 }
 
 export const sourceMarkStacks = targets.sourceMark.select(mark => mark.stack).first()
 
 // These presence checks include inactive instances still in the pet’s mark list.
-export function ownerHasMark(id: string) {
+export function ownerHasMark(id: MarkIds) {
   return ownerMarksById(id).condition(checks.exists())
 }
 
-export function activeOwnerMarks(id: string) {
-  return targets.ownerMarks.where(mark => mark.baseId === id && mark.isActive)
+export function activeOwnerMarks(id: MarkIds) {
+  return ownerMarksById(id).where(mark => mark.isActive)
 }
 
-export function ownerHasActiveMark(id: string) {
+export function ownerHasActiveMark(id: MarkIds) {
   return activeOwnerMarks(id).condition(checks.exists())
 }
 
-export function targetHasMark(id: string) {
+export function targetHasMark(id: MarkIds) {
   return targetMarksById(id).condition(checks.exists())
 }
 
 export const opponentActiveMarks = targets.opponentMarks
 
-export function opponentHasMark(id: string) {
-  return opponentActiveMarks.where(mark => mark.baseId === id).condition(checks.exists())
+export function opponentHasMark(id: MarkIds) {
+  return opponentActiveMarks.byMarkId(id).condition(checks.exists())
 }
 
-export function activeOpponentMarks(id: string) {
-  return opponentActiveMarks.where(mark => mark.baseId === id && mark.isActive)
+export function activeOpponentMarks(id: MarkIds) {
+  return opponentActiveMarks.byMarkId(id).where(mark => mark.isActive)
 }
 
 export const ruleConsumedSourceMark: Condition<EffectTrigger.OnConsumeStack> = ctx =>

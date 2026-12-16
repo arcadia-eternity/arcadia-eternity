@@ -4,6 +4,7 @@ import {
   BattlePhase,
   BattleStatus,
   type BattleMessage,
+  type HistoryFilter,
   type PlayerSelection,
   type playerId,
   type Events,
@@ -11,6 +12,8 @@ import {
 import type { IBattleSystem, BattleRuntimeSnapshot } from '@arcadia-eternity/interface'
 import { assignSkin, petSkin } from '../engine/pet-appearance'
 import type { Battle } from '../engine/battle'
+import { historyOf } from '../engine/history'
+import { pendingOpening } from '../engine/opening'
 import type { BattleSnapshot } from '../engine/snapshot'
 import { ReconnectGrace, readReconnectWindows, type ReconnectWindow } from './reconnect-grace'
 import { NativeTeamSelection, type NativeTeamSelectionOptions } from './team-selection'
@@ -169,6 +172,10 @@ export class LocalBattleSystem implements IBattleSystem {
     const state = this.battle.getState(viewerId, showHidden ?? (viewerId ? false : this.battle.showHidden))
     return structuredClone({ ...state, sequenceId: (state.sequenceId ?? 0) - 1 })
   }
+  async getHistory(filter?: HistoryFilter) {
+    this.assertOpen()
+    return historyOf(this.battle)?.read(filter)
+  }
   async runTrainingCommand(command: TrainingCommand) {
     this.assertOpen()
     if (!this.options.training) throw new Error('Training is disabled for this battle')
@@ -284,9 +291,27 @@ export class LocalBattleSystem implements IBattleSystem {
     const runtime = await this.createRuntimeSnapshot()
     const saved = JSON.parse(runtime.payload) as { battle: BattleSnapshot; teamSelection: unknown; reconnect: unknown }
     const root = saved.battle.root as { ref: number }
-    const rng = saved.battle.nodes[root.ref].fields.rngState as { ref: number }
+    const fields = saved.battle.nodes[root.ref].fields
+    const rng = fields.rngState as { ref: number }
+    const controllers = [fields.playerA, fields.playerB].map(
+      player => saved.battle.nodes[(player as { ref: number }).ref].fields.controller,
+    )
     const battle = this.battle
+    const opening = pendingOpening(battle)
     return {
+      ...(opening && {
+        opening: structuredClone({
+          marks: opening.marks,
+          players: [battle.playerA, battle.playerB].map(player => {
+            const setup = opening.players?.[player.id]
+            return {
+              ...setup,
+              activePet: player.team.findIndex(pet => pet.id === setup?.activePet),
+              team: player.team.map(pet => opening.pets?.[pet.id]),
+            }
+          }),
+        }),
+      }),
       boundary: saved.battle.boundary,
       status: battle.status,
       phase: battle.currentPhase,
@@ -303,7 +328,8 @@ export class LocalBattleSystem implements IBattleSystem {
       timer: battle.getTimerConfig(),
       teamSelection: saved.teamSelection,
       reconnect: saved.reconnect,
-      players: [battle.playerA, battle.playerB].map(player => ({
+      players: [battle.playerA, battle.playerB].map((player, index) => ({
+        ...(controllers[index] && { controller: controllers[index] }),
         name: player.name,
         rage: player.currentRage,
         active: player.team.indexOf(player.activePet),

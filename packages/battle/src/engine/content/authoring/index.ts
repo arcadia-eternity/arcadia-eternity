@@ -18,4 +18,10 @@ export {
   compileEffect,
   registerEffect,
   effectParameters,
+  skillParameters,
+  parametersOf,
+  operationsOf,
+  hasOperation,
+  skillMarkRelations,
+  hasMarkRelation,
 } from './runtime'

@@ -10,7 +10,6 @@ import {
   ops,
   targets,
   values,
-  type EffectFrame,
 } from '@arcadia-eternity/battle/authoring'
 import { effectGroup, type EffectLoadingContext } from '@arcadia-eternity/battle/effect-loading'
 import { changeDamagePercent } from '../../shared/damage/damage-actions'
@@ -31,34 +30,32 @@ const typhoonMarkIds: ReadonlySet<string> = new Set(Object.values(typhoonIds))
 const noWindId = 'mark_wufeng'
 const speedBonus = defineEffectState({ id: 'base:wind-speed-bonus', type: 'number', default: 0 })
 const speedCompared = defineEffectState({ id: 'base:wind-speed-compared', type: 'boolean', default: false })
-const ownerTyphoons = targets.ownerMarks.where(mark => mark.isActive && typhoonMarkIds.has(mark.baseId))
+const ownerTyphoons = targets.ownerMarks.byMarkId(typhoonMarkIds).where(mark => mark.isActive)
 const hasTyphoon = ownerTyphoons.condition(checks.exists())
 const withLevel = (level: keyof typeof typhoonIds) =>
-  conditions.all(
-    conditions.selfUsesSkill,
-    ownerTyphoons.where(mark => mark.baseId === typhoonIds[level]).condition(checks.exists()),
-  )
+  conditions.all(conditions.selfUsesSkill, ownerTyphoons.byMarkId(typhoonIds[level]).condition(checks.exists()))
 const useTyphoon = contexts.skillUse.condition((_, casts) =>
   casts.some(cast => cast.skill.base.tags.includes('haikui_typhoon')),
 )
-const maxHpHeal = targets.ownerPet.first().map(pet => Math.floor(pet.stat.maxHp * 0.17))
 const targetWeight = targets.skillTarget.first().attribute('weight')
 
 @effectGroup({ id: 'haixiaokui' })
 export class HaixiaokuiEffects {
   static build({ marks }: Pick<EffectLoadingContext, 'marks'>) {
-    const typhoons = Object.values(typhoonIds).map(id => requireMark(marks, id))
+    const typhoons = Object.values(typhoonIds).map(id => targets.ownerPet.apply(ops.addMark(requireMark(marks, id))))
     const noWind = requireMark(marks, noWindId)
 
-    const forecast = (ctx: EffectFrame) => {
-      ownerTyphoons.apply(ops.removeMark())(ctx)
-      const remaining = typhoons.slice()
-      for (let drawn = 0; drawn < 3; drawn++) {
-        const index = ctx.read(values.randomInt(0, remaining.length - 1))
-        const [mark] = remaining.splice(index, 1)
-        targets.ownerPet.apply(ops.addMark(mark!))(ctx)
-      }
-    }
+    const forecast = actions.sequence(
+      ownerTyphoons.apply(ops.removeMark()),
+      actions.custom(typhoons, ctx => {
+        const remaining = typhoons.slice()
+        for (let drawn = 0; drawn < 3; drawn++) {
+          const index = ctx.read(values.randomInt(0, remaining.length - 1))
+          const [apply] = remaining.splice(index, 1)
+          apply!(ctx)
+        }
+      }),
+    )
 
     return defineEffects({
       effect_skill_replace_forecast_with_3_distinct_random_typhoon_levels: {
@@ -142,7 +139,7 @@ export class HaixiaokuiEffects {
         nonStatusSkillUse,
         hasTyphoon,
       ),
-      effect_skill_heal_self_17_percent_max_hp_on_hit: onSkillHit(targets.ownerPet.apply(ops.heal(maxHpHeal))),
+      effect_skill_heal_self_17_percent_max_hp_on_hit: onSkillHit(targets.ownerPet.apply(ops.healByMaxHp(17))),
       effect_skill_add_battle_mark_wufeng: onSkillHit(contexts.battle.apply(ops.addMark(noWind))),
       effect_mark_remove_wufeng_when_typhoon_used: {
         triggers: [EffectTrigger.AfterUseSkillCheck],

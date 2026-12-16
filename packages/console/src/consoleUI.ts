@@ -384,20 +384,24 @@ export class ConsoleUI {
 
       case BattleMessageType.MarkApply: {
         const d = message.data
-        const targetName = this.getPetNameById(d.target)
+        const targetName = this.getMarkTargetName(d)
         console.log(`🔖 ${targetName} 被施加【${message.data.baseMarkId}】印记`)
         break
       }
 
       case BattleMessageType.MarkDestroy: {
         const d = message.data
-        const targetName = this.getPetNameById(d.target)
+        const targetName = this.getMarkTargetName(d)
         console.log(`🔖 ${targetName} 的【${message.data.mark}】印记消失`)
         break
       }
 
       case BattleMessageType.EffectApply:
         console.log(`✨ ${this.getNameById(message.data.source)} 效果触发：${message.data.effect}`)
+        break
+
+      case BattleMessageType.EffectApplyFail:
+        console.log(`${this.getNameById(message.data.source)} 的效果 ${message.data.effect} 未触发`)
         break
 
       case BattleMessageType.BattleEnd:
@@ -476,14 +480,14 @@ export class ConsoleUI {
 
       case BattleMessageType.MarkExpire: {
         const d = message.data
-        const targetName = this.getPetNameById(d.target)
+        const targetName = this.getMarkTargetName(d)
         console.log(`⌛ ${targetName} 的【${d.mark}】印记已过期`)
         break
       }
 
       case BattleMessageType.MarkUpdate: {
         const d = message.data
-        const targetName = this.getPetNameById(d.target)
+        const targetName = this.getMarkTargetName(d)
         console.log(
           `🔄 ${targetName} 的【${d.mark.id}】印记更新：层数 ${d.mark.stack}，${markDurationText(d.mark) ?? '持续生效'}`,
         )
@@ -534,6 +538,11 @@ export class ConsoleUI {
       .flat()
       .filter(p => p != undefined)
       .find(p => p.id === petId)
+  }
+
+  private getMarkTargetName({ target, targetPlayerId }: { target: string; targetPlayerId?: string }): string {
+    if (targetPlayerId) return `${this.getPlayerNameById(targetPlayerId)}的队伍`
+    return target === 'battle' ? '战场' : this.getPetNameById(target)
   }
 
   private getPetNameById(petId: string): string {
@@ -710,6 +719,7 @@ export class ConsoleUI {
   }
 
   private translateEndReason(reason: string): string {
+    if (reason === 'direct_win') return '直接胜利'
     return reason === 'all_pet_fainted' ? '全部精灵失去战斗能力' : '玩家投降'
   }
 

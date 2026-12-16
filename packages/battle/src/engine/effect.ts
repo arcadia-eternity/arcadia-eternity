@@ -33,3 +33,8 @@ export interface TemporaryEffect {
   readonly effect: Effect<EffectTrigger>
   readonly phaseId: string
 }
+
+export function effectiveEffects(source: EffectContainer & { temporaryEffects?: readonly TemporaryEffect[] }) {
+  if (!source.temporaryEffects?.length) return source.effects
+  return [...source.effects, ...source.temporaryEffects.map(entry => entry.effect)]
+}

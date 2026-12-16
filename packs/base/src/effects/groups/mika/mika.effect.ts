@@ -4,6 +4,7 @@ import {
   conditions,
   contexts,
   defineEffects,
+  numberParam,
   EffectTrigger,
   ops,
   targets,
@@ -11,7 +12,10 @@ import {
 import { effectGroup, type EffectLoadingContext } from '@arcadia-eternity/battle/effect-loading'
 import { requireMark } from '../../shared/marks/mark-queries'
 
+const defenseDropChance = numberParam({ default: 25, tags: ['skill_effect_probability'] })
+
 const BLIND = 'mark_shiming'
+const blindChance = numberParam({ default: 20, markId: BLIND, tags: ['skill_effect_probability'] })
 const LIGHT_SHIELD = 'mark_guangzhidun'
 const SPIN_BLADE = 'mark_huixuanguangren'
 const LIGHT_LOCK = 'mark_guangxiansuoding'
@@ -31,14 +35,7 @@ export class MikaEffects {
     const defDown = opponentActive.apply(ops.changeStatStage('def', -1))
     const spaUp = ownerPet.apply(ops.changeStatStage('spa', 1))
     const rageUp = ownerPet.apply(ops.addRage(20))
-    const healQuarter = ownerPet.apply(
-      ops.heal(
-        ownerPet
-          .select(pet => pet.stat.maxHp)
-          .first()
-          .map(v => Math.floor(v * 0.25)),
-      ),
-    )
+    const healQuarter = ownerPet.apply(ops.healByMaxHp(25))
 
     const selfSkillHit = conditions.selfUsesSkill
 
@@ -77,9 +74,10 @@ export class MikaEffects {
         apply: contexts.damage.apply(ops.setDamageThreshold({ min: 85 })),
       },
       effect_skill_reduce_opponent_def_1_stage_25_percent: {
+        parameters: { chance: defenseDropChance },
         triggers: [EffectTrigger.BeforeHit],
         priority: 0,
-        when: conditions.all(selfSkillHit, conditions.chance(25)),
+        when: conditions.all(selfSkillHit, conditions.chance(defenseDropChance)),
         apply: defDown,
       },
       effect_skill_raise_spa_1_stage_add_mark_self_guangxiansuoding_before_hit: {
@@ -98,9 +96,10 @@ export class MikaEffects {
         apply: spaUp,
       },
       effect_skill_add_mark_opponent_shiming_20_percent_on_hit: {
+        parameters: { chance: blindChance },
         triggers: [EffectTrigger.OnHit],
         priority: 0,
-        when: conditions.all(selfSkillHit, conditions.chance(20)),
+        when: conditions.all(selfSkillHit, conditions.chance(blindChance)),
         apply: blindApply,
       },
       effect_skill_add_mark_self_guangzhidun_if_first_after_check: {

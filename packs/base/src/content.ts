@@ -16,10 +16,14 @@ export function createOfficialContent(
   revision: string,
   additional: BehaviorCatalogOptions = {},
 ): OfficialContent {
-  return createContentCatalog(data, revision, createCatalog, context => ({
-    nativeExports: [
-      ...createEffects({ sdk, marks: context.marks, id: local => local }),
-      ...((typeof additional === 'function' ? additional(context) : additional).nativeExports ?? []),
-    ],
-  }))
+  return createContentCatalog(data, revision, createCatalog, context => {
+    const options = typeof additional === 'function' ? additional(context) : additional
+    return {
+      ...options,
+      nativeExports: [
+        ...createEffects({ sdk, marks: context.marks, id: local => local }),
+        ...(options.nativeExports ?? []),
+      ],
+    }
+  })
 }

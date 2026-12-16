@@ -107,6 +107,10 @@ export class XiaojieEffects {
         apply: contexts.damage.apply(ops.preventDamageFraction(0.5, 1)),
       },
       effect_mark_add_mark_self_wushuangli_by_half_attack_hp_loss_and_remove_wushuangshi: {
+        operations: [
+          { operation: 'addMark', target: 'self' },
+          { operation: 'removeMark', target: 'self' },
+        ],
         triggers: [EffectTrigger.OnDamage],
         priority: 0,
         when: conditions.all(conditions.selfBeDamaged, physicalOrSpecialDamage),

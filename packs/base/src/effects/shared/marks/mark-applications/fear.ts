@@ -38,7 +38,7 @@ export function buildFear(resolved: ReadonlyMap<string, BaseMark>) {
     ),
     effect_skill_add_mark_opponent_haipa_if_has_cuimian_10_percent: (() => {
       const parameters = {
-        condition_2_1_percent: numberParam({ default: 10, tags: ['skill_effect_probability'], legacyAliases: [] }),
+        condition_2_1_percent: numberParam({ default: 10, markId: 'mark_haipa', tags: ['skill_effect_probability'] }),
       }
       return {
         triggers: [EffectTrigger.OnHit] as const,
@@ -54,7 +54,7 @@ export function buildFear(resolved: ReadonlyMap<string, BaseMark>) {
     })(),
     effect_skill_add_mark_opponent_haipa_if_has_cuimian_15_percent: (() => {
       const parameters = {
-        condition_2_percent: numberParam({ default: 15, tags: ['skill_effect_probability'], legacyAliases: [] }),
+        condition_2_percent: numberParam({ default: 15, markId: 'mark_haipa', tags: ['skill_effect_probability'] }),
       }
       return {
         triggers: [EffectTrigger.OnHit] as const,

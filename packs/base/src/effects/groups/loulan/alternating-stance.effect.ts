@@ -13,7 +13,7 @@ import { effectGroup, type EffectLoadingContext } from '@arcadia-eternity/battle
 import { changeDamagePercent } from '../../shared/damage/damage-actions'
 import { physicalOrSpecialDamage } from '../../shared/damage/damage-conditions'
 import { markOnHit } from '../../shared/marks/apply-mark'
-import { activeOwnerMarks, requireMark } from '../../shared/marks/mark-queries'
+import { activeOwnerMarks, applyingMark, requireMark } from '../../shared/marks/mark-queries'
 import { addSkillPower } from '../../shared/skills/power'
 import { afterSkillCheck, beforeSkillHit } from '../../shared/skills/skill-events'
 import { nonStatusSkillUse } from '../../shared/skills/skill-queries'
@@ -47,15 +47,11 @@ export class AlternatingStanceEffects {
           conditions.selfUsesSkill,
           contexts.skillUse.condition((_, casts) => casts.some(cast => cast.landedHitCount === 1)),
         ),
-        apply(ctx) {
-          if (isBraced(ctx)) {
-            braced.apply(ops.removeMark())(ctx)
-            enterPoised(ctx)
-          } else {
-            poised.apply(ops.removeMark())(ctx)
-            enterBraced(ctx)
-          }
-        },
+        apply: actions.choose(
+          isBraced,
+          actions.sequence(braced.apply(ops.removeMark()), enterPoised),
+          actions.sequence(poised.apply(ops.removeMark()), enterBraced),
+        ),
       },
       effect_ability_gain_5_rage_at_turn_end_while_braced: {
         triggers: [EffectTrigger.TurnEnd],
@@ -70,9 +66,7 @@ export class AlternatingStanceEffects {
       effect_skill_heal_quarter_hp_loss_dealt_while_braced: {
         triggers: [EffectTrigger.OnDamage],
         when: conditions.all(conditions.selfUsesSkill, isBraced),
-        apply: targets.ownerPet.apply(
-          ops.heal(contexts.damageResult.select(result => Math.floor(result.hpLoss / 4)).first()),
-        ),
+        apply: targets.ownerPet.apply(ops.lifesteal(25)),
       },
       effect_skill_add_next_incoming_attack_power_reduction: markOnHit(
         targets.ownerPet,
@@ -117,11 +111,7 @@ export class AlternatingStanceEffects {
       },
       effect_emblem_gain_15_rage_when_own_skill_grants_next_use_guaranteed_hit: {
         triggers: [EffectTrigger.OnBeforeAddMark],
-        when: conditions.all(
-          conditions.ownerReceivesMark,
-          conditions.selfUsesSkill,
-          contexts.addMark.condition((_, events) => events.some(event => event.baseMark.id === ACCURACY)),
-        ),
+        when: conditions.all(conditions.ownerReceivesMark, conditions.selfUsesSkill, applyingMark(ACCURACY)),
         apply: targets.ownerPet.apply(ops.addRage(15)),
       },
     })

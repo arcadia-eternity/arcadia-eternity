@@ -4,14 +4,15 @@ import { defineEffects, numberParam, ops, targets, values, type BaseMark } from 
 import { stackedMarkOnHit } from '../apply-mark'
 
 export function buildSoundWaves(resolved: ReadonlyMap<string, BaseMark>) {
-  const tags = ['skill_effect_stack', 'skill_effect_yinbo_stack']
-  const stack = numberParam({ default: 10, tags })
-  const combinedStack = numberParam({ default: 50, tags })
+  const wave = resolved.get('mark_yinbo')!
+  const options = { markId: wave.id, tags: ['skill_effect_stack', 'skill_effect_yinbo_stack'] }
+  const stack = numberParam({ default: 10, ...options })
+  const combinedStack = numberParam({ default: 50, ...options })
   return defineEffects({
     effect_skill_add_mark_opponent_yinbo_10: {
       ...onSkillHit(
         targets.opponentActive.apply(
-          ops.addMark(resolved.get('mark_yinbo')!, {
+          ops.addMark(wave, {
             stack: values.choose(combineMultihitPower, combinedStack, stack),
           }),
         ),
@@ -20,25 +21,25 @@ export function buildSoundWaves(resolved: ReadonlyMap<string, BaseMark>) {
     },
     effect_skill_add_mark_opponent_yinbo_30: stackedMarkOnHit(
       targets.opponentActive,
-      resolved.get('mark_yinbo')!,
+      wave,
       30,
       'skill_effect_yinbo_stack',
     ),
     effect_skill_add_mark_opponent_yinbo_35: stackedMarkOnHit(
       targets.opponentActive,
-      resolved.get('mark_yinbo')!,
+      wave,
       35,
       'skill_effect_yinbo_stack',
     ),
     effect_skill_add_mark_opponent_yinbo_40: stackedMarkOnHit(
       targets.opponentActive,
-      resolved.get('mark_yinbo')!,
+      wave,
       40,
       'skill_effect_yinbo_stack',
     ),
     effect_skill_add_mark_opponent_yinbo_45: stackedMarkOnHit(
       targets.opponentActive,
-      resolved.get('mark_yinbo')!,
+      wave,
       45,
       'skill_effect_yinbo_stack',
     ),

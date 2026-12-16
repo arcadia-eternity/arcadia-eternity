@@ -145,7 +145,7 @@
   ignoreShield: false
   tags: []
   effect:
-    - effect_skill_add_crit_rate_85_if_opponent_has_mark_zhongdu_and_haipa
+    - effect_skill_add_crit_rate_85_if_opponent_has_mark_zhongdu_and_shihua
 - id: skill_duomingzhiqian
   element: Normal
   category: Physical

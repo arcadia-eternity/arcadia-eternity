@@ -10,7 +10,6 @@ import {
   targets,
 } from '@arcadia-eternity/battle/authoring'
 import { effectGroup, type EffectLoadingContext } from '@arcadia-eternity/battle/effect-loading'
-import { ownerPetValues } from '../../shared/attributes/pet-values'
 import { applyingMark, fieldHasMark, ownerHasActiveMark, requireMark } from '../../shared/marks/mark-queries'
 import { addSkillPower } from '../../shared/skills/power'
 import { afterSkillCheck, onSkillHit } from '../../shared/skills/skill-events'
@@ -29,6 +28,7 @@ export class RiverKappaEffects {
   static build({ marks }: Pick<EffectLoadingContext, 'marks'>) {
     const add = (id: string) => targets.ownerPet.apply(ops.addMark(requireMark(marks, id)))
     const addWater = add('mark_xushui')
+    const rainHeal = targets.ownerPet.apply(ops.healByMaxHp(25))
     return defineEffects({
       effect_skill_add_mark_owner_xushui: onSkillHit(addWater),
       effect_skill_add_power_40_if_xushui: addSkillPower(40, storedWater),
@@ -64,14 +64,14 @@ export class RiverKappaEffects {
         triggers: [EffectTrigger.OnBeforeAddMark, EffectTrigger.OnAnyMarkAdded],
         when: ctx =>
           conditions.ownerIsActive(ctx) && applyingMark(rain)(ctx) && ctx.parent.target === ctx.parent.battle,
-        apply: ctx => {
+        apply: actions.custom([rainHeal], ctx => {
           // Weather replacement removes the previous field mark before announcing the new one.
           if (ctx.trigger === EffectTrigger.OnBeforeAddMark) {
             ctx.ops.setEffectState(alreadyRaining, isRaining(ctx))
           } else if (!ctx.getEffectState(alreadyRaining)) {
-            targets.ownerPet.apply(ops.heal(ownerPetValues.maxHpDividedBy(4)))(ctx)
+            rainHeal(ctx)
           }
-        },
+        }),
       },
       effect_emblem_apply_xushui_after_rain_prayer: {
         triggers: [EffectTrigger.AfterSkillHits],
@@ -89,6 +89,7 @@ export class RiverKappaEffects {
         ),
       },
       effect_mark_cap_damage_120_per_round: {
+        operations: ['setDamageThreshold'],
         triggers: [EffectTrigger.TurnStart, EffectTrigger.OnBeforeCalculateDamage, EffectTrigger.OnDamage],
         when: ctx =>
           ctx.trigger === EffectTrigger.TurnStart ? conditions.ownerIsActive(ctx) : conditions.selfBeDamaged(ctx),

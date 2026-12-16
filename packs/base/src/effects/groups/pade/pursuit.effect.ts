@@ -8,7 +8,6 @@ import {
   targets,
 } from '@arcadia-eternity/battle/authoring'
 import { effectGroup, type EffectLoadingContext } from '@arcadia-eternity/battle/effect-loading'
-import { ownerPetValues } from '../../shared/attributes/pet-values'
 import { changeDamagePercent } from '../../shared/damage/damage-actions'
 import { nonEffectStrikeDamage } from '../../shared/damage/damage-conditions'
 import {
@@ -77,16 +76,22 @@ export class PursuitEffects {
       effect_skill_spend_1_shaqi_for_50_power: beforeSkillHit(
         spendStacksThen(auraStacks, 1, contexts.skillUse.apply(ops.addPower(50))),
       ),
-      effect_skill_lower_first_positive_def_or_spd_1_stage_if_first: beforeSkillHit(ctx => {
-        const target = ctx.read(targets.hitTarget.first())
-        if (!target) return
-        for (const stat of ['def', 'spd'] as const) {
-          if (target.marks.some(mark => mark.isActive && mark.baseId === `stat_stage_${stat}_up`)) {
-            targets.hitTarget.apply(ops.changeStatStage(stat, -1))(ctx)
-            return
+      effect_skill_lower_first_positive_def_or_spd_1_stage_if_first: {
+        ...beforeSkillHit(ctx => {
+          const target = ctx.read(targets.hitTarget.first())
+          if (!target) return
+          for (const stat of ['def', 'spd'] as const) {
+            if (target.marks.some(mark => mark.isActive && mark.baseId === `stat_stage_${stat}_up`)) {
+              targets.hitTarget.apply(ops.changeStatStage(stat, -1))(ctx)
+              return
+            }
           }
-        }
-      }, conditions.firstSkillThisTurn),
+        }, conditions.firstSkillThisTurn),
+        operations: [
+          { operation: 'changeStatStage', target: 'hitTarget', stat: 'def', direction: 'down' },
+          { operation: 'changeStatStage', target: 'hitTarget', stat: 'spd', direction: 'down' },
+        ],
+      },
       effect_skill_spend_2_shaqi_for_jianshang: beforeSkillHit(
         spendStacksThen(auraStacks, 2, owner.apply(ops.addMark(damageGuard))),
       ),
@@ -98,7 +103,7 @@ export class PursuitEffects {
       effect_skill_heal_self_25_percent_max_hp_on_defeat_opponent: {
         triggers: [EffectTrigger.OnDefeat],
         when: conditions.all(conditions.selfUsesSkill, conditions.damageTargetBelongsToOtherPlayer),
-        apply: owner.apply(ops.heal(ownerPetValues.maxHpDividedBy(4))),
+        apply: owner.apply(ops.healByMaxHp(25)),
       },
       effect_skill_add_2_shaqi_to_self: onSkillHit(owner.apply(ops.addMark(killingAura, { stack: 2 }))),
       effect_skill_spend_2_shaqi_for_def_1_stage: beforeSkillHit(

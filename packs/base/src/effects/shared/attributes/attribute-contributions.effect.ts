@@ -1,4 +1,5 @@
 import { effectGroup } from '@arcadia-eternity/battle/effect-loading'
+import { modifySkills } from '../skills/skill-modifiers'
 import { above } from './number-conditions'
 import { ownerPetValues } from './pet-values'
 // Reviewed native behavior; edit this TypeScript source directly.
@@ -46,26 +47,13 @@ export class AttributeContributionsGeneratedEffects {
         when: () => true,
         apply: actions.sequence(targets.ownerPet.apply(ops.addAttributeModifier('weight', 'delta', 10))),
       },
-      effect_emblem_jingsongzhiyan_accuracy_boost_5_percent: {
-        triggers: [EffectTrigger.OnBattleStart],
-        priority: 0,
-        when: () => true,
-        apply: actions.sequence(
-          targets.selfSkills
-            .where(skill => skill.baseId === 'skill_jingsongzhiyan')
-            .apply(ops.addSkillAttributeModifier('accuracy', 'delta', 5)),
-        ),
-      },
-      effect_emblem_xifa_skill_accuracy_boost_5_percent: {
-        triggers: [EffectTrigger.OnBattleStart],
-        priority: 0,
-        when: () => true,
-        apply: actions.sequence(
-          targets.selfSkills
-            .where(skill => skill.tags.includes('xifa'))
-            .apply(ops.addSkillAttributeModifier('accuracy', 'delta', 5)),
-        ),
-      },
+      effect_emblem_jingsongzhiyan_accuracy_boost_5_percent: modifySkills(
+        { baseId: 'skill_jingsongzhiyan' },
+        'accuracy',
+        'delta',
+        5,
+      ),
+      effect_emblem_xifa_skill_accuracy_boost_5_percent: modifySkills({ tag: 'xifa' }, 'accuracy', 'delta', 5),
       effect_mark_add_crit_rate_5_percent: {
         triggers: [EffectTrigger.OnMarkCreated],
         priority: 0,
@@ -75,13 +63,13 @@ export class AttributeContributionsGeneratedEffects {
       effect_mark_decrease_atk: {
         triggers: [EffectTrigger.OnMarkCreated],
         priority: 0,
-        when: () => true,
+        rebindOnOwnerTransfer: true,
         apply: actions.sequence(targets.ownerPet.apply(ops.addAttributeModifier('atk', 'percent', -25))),
       },
       effect_mark_decrease_spa: {
         triggers: [EffectTrigger.OnMarkCreated],
         priority: 0,
-        when: () => true,
+        rebindOnOwnerTransfer: true,
         apply: actions.sequence(targets.ownerPet.apply(ops.addAttributeModifier('spa', 'percent', -25))),
       },
       effect_mark_increase_crit_rate_10_percent: {
@@ -165,13 +153,13 @@ export class AttributeContributionsGeneratedEffects {
       effect_mark_reduce_accuracy_10: {
         triggers: [EffectTrigger.OnMarkCreated],
         priority: 0,
-        when: () => true,
+        rebindOnOwnerTransfer: true,
         apply: actions.sequence(targets.ownerPet.apply(ops.addAttributeModifier('accuracy', 'percent', -10))),
       },
       effect_mark_reduce_accuracy_50: {
         triggers: [EffectTrigger.OnMarkCreated],
         priority: 0,
-        when: () => true,
+        rebindOnOwnerTransfer: true,
         apply: actions.sequence(targets.ownerPet.apply(ops.addAttributeModifier('accuracy', 'delta', -50))),
       },
       effect_mark_reduce_speed_50: {

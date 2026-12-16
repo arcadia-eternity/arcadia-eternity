@@ -77,11 +77,7 @@ export class AtongtieEffects {
           }
           return conditions.ownerIsActive(ctx)
         }) satisfies Condition<EffectTrigger.OnRageGain | EffectTrigger.TurnStart>,
-        apply: (ctx => {
-          const pet = ctx.read(targets.ownerPet.first())
-          if (!pet) return
-          if (pet.currentRage >= 100) addOverload(ctx)
-        }) satisfies Action<EffectTrigger.OnRageGain | EffectTrigger.TurnStart>,
+        apply: actions.choose(ctx => (ctx.read(targets.ownerPet.first())?.currentRage ?? 0) >= 100, addOverload),
       },
       effect_emblem_deal_opponent_fixed_damage_100_if_defeated_with_guozai: {
         triggers: [EffectTrigger.OnDefeat] as const,
@@ -108,6 +104,7 @@ export class AtongtieEffects {
         rollSecondary(10),
       ),
       effect_mark_prevent_rage_changes_except_climax_cost: {
+        operations: ['limitRageGain', 'disableContext'],
         triggers: [EffectTrigger.BeforeRageGain, EffectTrigger.BeforeRageLoss] as const,
         priority: 0,
         when: conditions.all(conditions.ownerIsActive, conditions.ownerReceivesRage),
@@ -153,6 +150,7 @@ export class AtongtieEffects {
         apply: contexts.damage.apply(ops.preventDamage({ stacks: 1 })),
       },
       effect_mark_return_prevented_damage_capped_at_owner_max_hp_on_rule_consume: {
+        operations: ['dealDamage'],
         triggers: [EffectTrigger.OnConsumeStack],
         when: ruleConsumedSourceMark,
         apply: ctx => {
@@ -162,6 +160,7 @@ export class AtongtieEffects {
         },
       },
       effect_mark_return_half_special_attack_hp_loss_max_182_next_turn: {
+        operations: ['dealDamage'],
         triggers: [EffectTrigger.OnDamage] as const,
         priority: 0,
         when: conditions.all(

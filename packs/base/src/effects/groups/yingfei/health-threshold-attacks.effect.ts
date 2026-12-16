@@ -48,6 +48,7 @@ function sureCritWhen(condition: Condition) {
 }
 
 const paralysisChance = numberParam({
+  markId: 'mark_tanhuan',
   default: 5,
   tags: ['skill_effect_probability'],
 })

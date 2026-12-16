@@ -54,11 +54,8 @@ export class MultihitBurn {
       },
       effect_mark_waive_opposing_free_against_burn_skill_cost: {
         triggers: [EffectTrigger.OnMarkCreated],
-        apply: targets.opponentPlayer
-          .flatMap(player => player.team)
-          .flatMap(pet => pet.skills)
-          .where(skill => skill.tags.includes('free_against_burn'))
-          .apply(ops.addSkillAttributeModifier('rage', 'override', 0)),
+        rebindOnOwnerTransfer: true,
+        apply: targets.opponentPlayer.apply(ops.addSkillModifier({ tag: 'free_against_burn' }, 'rage', 'override', 0)),
       },
       effect_skill_waive_rage_cost_if_target_burned: {
         triggers: [EffectTrigger.BeforeUseSkillCheck],

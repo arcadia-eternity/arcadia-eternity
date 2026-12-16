@@ -12,16 +12,17 @@ import {
 import { effectGroup, type EffectLoadingContext } from '@arcadia-eternity/battle/effect-loading'
 import { changeDamagePercent } from '../../shared/damage/damage-actions'
 import { damageSkillElement, nonEffectStrikeDamage, skillDamageBonus } from '../../shared/damage/damage-conditions'
-import { applyingMark, requireMark } from '../../shared/marks/mark-queries'
+import { modifyAppliedMark } from '../../shared/marks/mark-application'
+import { requireMark } from '../../shared/marks/mark-queries'
 import { afterSkillCheck, beforeSkillHit, onSkillHit } from '../../shared/skills/skill-events'
 
 const deathMark = 'mark_sishenbiaoji'
 const quickStep = 'mark_shunbu'
 const target = targets.skillTarget
 const owner = targets.ownerPet
-const marked = target
-  .flatMap(pet => pet.marks)
-  .where(mark => mark.isActive && mark.baseId === deathMark)
+const marked = targets.skillTargetMarks
+  .byMarkId(deathMark)
+  .where(mark => mark.isActive)
   .condition(checks.exists())
 
 @effectGroup({ id: 'death-mark-and-quick-step' })
@@ -35,11 +36,7 @@ export class DeathMarkEffects {
         when: conditions.all(conditions.selfBeDamaged, nonEffectStrikeDamage, damageSkillElement('Shadow')),
         apply: changeDamagePercent(50),
       },
-      effect_emblem_extend_death_mark_until_battle_end: {
-        triggers: [EffectTrigger.OnBeforeAddMark],
-        when: conditions.all(conditions.ownerAddsMark, applyingMark(deathMark)),
-        apply: contexts.addMark.apply(ops.setMarkDuration(-1)),
-      },
+      effect_emblem_extend_death_mark_until_battle_end: modifyAppliedMark(deathMark, 'duration', 'override', -1),
       effect_skill_add_35_strike_damage_against_death_mark: skillDamageBonus(35, marked),
       effect_skill_add_target_current_rage_to_strike_damage_against_death_mark: skillDamageBonus(
         target.first().map(pet => pet.owner?.currentRage ?? 0),
@@ -100,9 +97,7 @@ export class DeathMarkEffects {
           }),
         ),
       },
-      effect_skill_heal_34_percent_max_hp: onSkillHit(
-        owner.apply(ops.heal(owner.first().map(pet => Math.floor((pet.stat.maxHp * 34) / 100)))),
-      ),
+      effect_skill_heal_34_percent_max_hp: onSkillHit(owner.apply(ops.healByMaxHp(34))),
       effect_skill_grant_35_to_five_stats: onSkillHit(owner.apply(ops.addMark(mark('mark_tiansuozhanyue')))),
       effect_mark_increase_five_stats_by_35: {
         triggers: [EffectTrigger.OnMarkCreated],

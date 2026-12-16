@@ -87,6 +87,22 @@ it('saves one report for the battle and replays the original state at each turn 
   expect(store.victor).toBe(bob)
 })
 
+it('records and replays a direct win while both teams still have active pets', async () => {
+  const { log, final } = fixture(alice)
+  const end = log.at(-1)!
+  if (end.type !== BattleMessageType.BattleEnd) throw new Error('Missing battle result')
+  end.data.reason = 'direct_win'
+  const store = useBattleStore()
+  for (const message of log) await store.applyStateDelta(message)
+  expect(store.isBattleEnd).toBe(true)
+  expect(store.victor).toBe(alice)
+  const record = buildLocalBattleRecord(store.log, store.battleState, 'online', bob)!
+  expect(record).toMatchObject({ end_reason: 'direct_win', winner_id: alice, battle_result: 'player_b_wins' })
+  store.initReplayMode(record.battle_messages, final, bob)
+  store.setReplaySnapshot(store.replaySnapshots.length - 1)
+  expect(store.victor).toBe(alice)
+})
+
 it.each([
   [alice, 'player_a_wins'],
   [bob, 'player_b_wins'],
