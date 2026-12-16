@@ -1,5 +1,12 @@
 # Changelog
 
+## [6.30.1](https://github.com/arcadia-eternity/arcadia-eternity/compare/arcadia-eternity-v6.30.0...arcadia-eternity-v6.30.1) (2026-12-16)
+
+
+### 🐛 Bug Fixes
+
+* **workshop:** follow source changes when updating environment dependencies ([6f60807](https://github.com/arcadia-eternity/arcadia-eternity/commit/6f6080736ec91755f169450621cd2e94c46ab21d))
+
 ## [6.30.0](https://github.com/arcadia-eternity/arcadia-eternity/compare/arcadia-eternity-v6.29.0...arcadia-eternity-v6.30.0) (2026-12-16)
 
 
