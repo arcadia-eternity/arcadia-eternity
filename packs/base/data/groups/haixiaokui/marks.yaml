@@ -9,7 +9,7 @@
     stackable: true
     stackStrategy: refresh
     destroyable: true
-    keepOnSwitchOut: false
+    keepOnSwitchOut: true
 - id: mark_bajitaifeng
   effect: []
   config:
@@ -18,7 +18,7 @@
     stackable: true
     stackStrategy: refresh
     destroyable: true
-    keepOnSwitchOut: false
+    keepOnSwitchOut: true
 - id: mark_shijitaifeng
   effect: []
   config:
@@ -27,7 +27,7 @@
     stackable: true
     stackStrategy: refresh
     destroyable: true
-    keepOnSwitchOut: false
+    keepOnSwitchOut: true
 - id: mark_shierjitaifeng
   effect: []
   config:
@@ -36,7 +36,7 @@
     stackable: true
     stackStrategy: refresh
     destroyable: true
-    keepOnSwitchOut: false
+    keepOnSwitchOut: true
 - id: mark_shisijitaifeng
   effect: []
   config:
@@ -45,7 +45,7 @@
     stackable: true
     stackStrategy: refresh
     destroyable: true
-    keepOnSwitchOut: false
+    keepOnSwitchOut: true
 - id: mark_shiliujitaifeng
   effect: []
   config:
@@ -54,7 +54,7 @@
     stackable: true
     stackStrategy: refresh
     destroyable: true
-    keepOnSwitchOut: false
+    keepOnSwitchOut: true
 - id: mark_shibajitaifeng
   effect: []
   config:
@@ -63,7 +63,7 @@
     stackable: true
     stackStrategy: refresh
     destroyable: true
-    keepOnSwitchOut: false
+    keepOnSwitchOut: true
 - id: mark_wufeng
   effect:
     - effect_mark_remove_wufeng_when_typhoon_used

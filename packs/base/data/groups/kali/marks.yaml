@@ -10,7 +10,7 @@
     stackStrategy: refresh
     destroyable: true
     isShield: false
-    keepOnSwitchOut: false
+    keepOnSwitchOut: true
     transferOnSwitch: false
     inheritOnFaint: false
   effect:
@@ -24,7 +24,7 @@
     stackStrategy: refresh
     destroyable: true
     isShield: false
-    keepOnSwitchOut: false
+    keepOnSwitchOut: true
     transferOnSwitch: false
     inheritOnFaint: false
   effect:
@@ -38,7 +38,7 @@
     stackStrategy: refresh
     destroyable: true
     isShield: false
-    keepOnSwitchOut: false
+    keepOnSwitchOut: true
     transferOnSwitch: false
     inheritOnFaint: false
   effect:

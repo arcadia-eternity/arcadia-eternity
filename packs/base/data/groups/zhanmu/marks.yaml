@@ -11,7 +11,7 @@
     stackable: true
     stackStrategy: refresh
     destroyable: true
-    keepOnSwitchOut: false
+    keepOnSwitchOut: true
 - id: mark_huaidan
   effect:
     - effect_mark_make_incoming_attacks_sure_hit
@@ -22,7 +22,7 @@
     stackable: true
     stackStrategy: refresh
     destroyable: true
-    keepOnSwitchOut: false
+    keepOnSwitchOut: true
 - id: mark_tiantianshangkou
   effect:
     - effect_mark_heal_owner_current_rage_on_turn_end

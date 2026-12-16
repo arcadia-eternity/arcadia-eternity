@@ -4,12 +4,18 @@
 - id: mark_zhuiluo
   config:
     duration: 3
+    durationClock: { kind: globalRound }
+    persistent: false
+    keepOnSwitchOut: true
     mutexGroup: yinji_airborne
   effect:
     - effect_mark_reduce_spe_45_on_create
 - id: mark_zhikong
   config:
     duration: 3
+    durationClock: { kind: globalRound }
+    persistent: false
+    keepOnSwitchOut: true
     mutexGroup: yinji_airborne
   effect:
     - effect_mark_make_targeted_skill_sure_hit_after_check

@@ -29,7 +29,7 @@
     stackStrategy: refresh
     maxStacks: 1
     destroyable: true
-    keepOnSwitchOut: false
+    keepOnSwitchOut: true
   effect:
     - effect_mark_gain_5_rage_on_attack_hit
 - id: mark_weibeishiyue

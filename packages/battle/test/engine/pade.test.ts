@@ -3,6 +3,8 @@ import {
   AddMarkContext,
   EffectContext,
   EffectTrigger,
+  SwitchPetContext,
+  SwitchPetPhase,
   TurnContext,
   UseSkillContext,
 } from '@arcadia-eternity/battle/engine'
@@ -32,6 +34,35 @@ it('starts pursuit on the lead emblem and builds killing aura only on attack hit
   f.use('skill_jingzhunsiyao')
   expect(stacks(f, 'mark_shaqi')).toBe(1)
   expect(f.opponent.activePet.marks.some(mark => mark.baseId === 'mark_qiangliliuxie' && mark.isActive)).toBe(true)
+})
+
+it.each(['追迫', '疯狂追击'])('%s 获得的追击和已积累的杀气随原精灵换回，仍能触发先制和叠层', source => {
+  const f = petBattle(
+    'pet_leiaopade',
+    ['skill_fengkuangzhuiji', 'skill_jiyingxunji', 'skill_jingzhunsiyao'],
+    source === '追迫' ? 'mark_emblem_zhuipo' : undefined,
+    undefined,
+    [{ species: 'pet_dilan', skills: ['skill_paida'] }],
+  )
+  const { battle, owner } = f
+  if (source === '疯狂追击') f.use('skill_fengkuangzhuiji')
+  expect(stacks(f, 'mark_zhuiji')).toBe(1)
+  giveAura(f, 2)
+
+  const switchTo = (index: number) => {
+    const change = new SwitchPetContext(new TurnContext(battle), owner, owner.team[index]!)
+    expect(battle.phaseManager.run(new SwitchPetPhase(change)).success).toBe(true)
+    expect(owner.activePet).toBe(owner.team[index])
+  }
+  switchTo(1)
+  expect(stacks(f, 'mark_zhuiji')).toBe(0)
+  expect(stacks(f, 'mark_shaqi')).toBe(0)
+  switchTo(0)
+  expect(stacks(f, 'mark_zhuiji')).toBe(1)
+  expect(stacks(f, 'mark_shaqi')).toBe(2)
+  expect(priority(f, 'skill_jiyingxunji')).toBe(2)
+  f.use('skill_jingzhunsiyao')
+  expect(stacks(f, 'mark_shaqi')).toBe(3)
 })
 
 it('builds two aura stacks from the climax and spends them for rage even on a miss', () => {

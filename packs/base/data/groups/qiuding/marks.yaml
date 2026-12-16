@@ -44,7 +44,7 @@
 - id: mark_shazhili
   config:
     duration: -1
-    keepOnSwitchOut: false
+    keepOnSwitchOut: true
     persistent: true
   effect:
     - effect_mark_amplify_incoming_desert_damage_50_percent

@@ -175,6 +175,16 @@ it('grants the correct dimensional shield, bleeds only on break and clears defen
   expect(battle.phaseManager.run(new SwitchPetPhase(change)).success).toBe(true)
   expect(foe.stat.def).toBe(defense)
   expect(ally.stat.spd).toBe(specialDefense)
+  expect(stacks(ally, 'mark_tezhilingyu_advanced')).toBe(1)
+  expect(stacks(ally, 'mark_ciyuanpingzhang')).toBeUndefined()
+  const swapOpponent = new SwitchPetContext(new TurnContext(battle), opponent, incoming)
+  expect(battle.phaseManager.run(new SwitchPetPhase(swapOpponent)).success).toBe(true)
+  expect(incoming.stat.def).toBe(reserveDefense)
+  const returnOwner = new SwitchPetContext(new TurnContext(battle), owner, ally)
+  expect(battle.phaseManager.run(new SwitchPetPhase(returnOwner)).success).toBe(true)
+  expect(ally.stat.spd).toBe(specialDefense + 80)
+  expect(foe.stat.def).toBe(defense)
+  expect(incoming.stat.def).toBe(reserveDefense - 80)
 })
 
 it('超伊特接力伊特领域后可直接升级，对方超能斩也享受倍率并扣除领域威力', () => {

@@ -9,7 +9,7 @@
     stackable: true
     stackStrategy: stack
     destroyable: true
-    keepOnSwitchOut: false
+    keepOnSwitchOut: true
   effect:
     - effect_mark_reduce_damage_15_percent_per_stack
     - effect_mark_add_stack_on_turn_end

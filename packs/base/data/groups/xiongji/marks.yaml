@@ -13,7 +13,7 @@
     stackStrategy: stack
     destroyable: true
     isShield: false
-    keepOnSwitchOut: false
+    keepOnSwitchOut: true
     transferOnSwitch: false
     inheritOnFaint: false
 - id: mark_wugongzhiming
