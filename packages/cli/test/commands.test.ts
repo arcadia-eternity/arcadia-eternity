@@ -1,4 +1,4 @@
-import { afterAll, beforeAll, expect, it, vi } from 'vitest'
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
 import { execFile, spawn } from 'node:child_process'
 import { promisify } from 'node:util'
 import { cp, mkdir, mkdtemp, readFile, symlink, writeFile, rm } from 'node:fs/promises'
@@ -234,64 +234,65 @@ it('rejects missing references, ignored script switches and clobbering input pat
   await invoke(battle('--out', same, '--replay-out', same), 2)
 })
 
-it('ignores build labels and rejects malformed content, reordered inputs and altered results', async () => {
-  const file = output('original')
-  await invoke(battle('--team-selection', '--replay-out', file))
-  const original = JSON.parse(await readFile(file, 'utf8')) as Replay
-  const relabeled = structuredClone(original)
-  relabeled.environment.build = { ...relabeled.environment.build, coreBuildId: '0'.repeat(64) }
-  const relabeledPath = output('relabeled')
-  await writeFile(relabeledPath, JSON.stringify(relabeled))
-  expect((await invoke(['battle', 'replay', relabeledPath, '--json'])).json().verified).toBe(true)
-  const mutations: ((r: Replay) => void)[] = [
-    r => {
-      r.version = 2 as 1
+describe('replay verification', () => {
+  let original: string
+  beforeAll(async () => {
+    const file = output('original')
+    await invoke(battle('--team-selection', '--replay-out', file))
+    original = await readFile(file, 'utf8')
+  }, 60000)
+
+  it('ignores build labels', async () => {
+    const relabeled = JSON.parse(original) as Replay
+    relabeled.environment.build = { ...relabeled.environment.build, coreBuildId: '0'.repeat(64) }
+    const path = output('relabeled')
+    await writeFile(path, JSON.stringify(relabeled))
+    expect((await invoke(['battle', 'replay', path, '--json'])).json().verified).toBe(true)
+  })
+
+  const mutations: Record<string, (replay: Replay) => void> = {
+    'an unsupported replay version': replay => {
+      replay.version = 2 as 1
     },
-    r => {
-      r.environment.data = { ...r.environment.data, skills: [] }
+    'missing skills': replay => {
+      replay.environment.data = { ...replay.environment.data, skills: [] }
     },
-    r => {
-      r.inputs[0].seat = 9
+    'an invalid seat': replay => {
+      replay.inputs[0].seat = 9
     },
-    r => {
-      r.inputs[0].turn++
+    'an input on the wrong turn': replay => {
+      replay.inputs[0].turn++
     },
-    r => {
-      r.inputs[2].type = 'surrender'
+    'a substituted surrender': replay => {
+      replay.inputs[2].type = 'surrender'
     },
-    r => {
-      r.inputs.pop()
+    'a missing input': replay => {
+      replay.inputs.pop()
     },
-    r => {
-      r.inputs.push(r.inputs[0])
+    'an extra input': replay => {
+      replay.inputs.push(replay.inputs[0])
     },
-    r => {
-      r.expected.turns++
+    'an altered turn count': replay => {
+      replay.expected.turns++
     },
-    r => {
-      r.spec.teams[0].team[0].maxHp = 9999
+    'altered starting HP': replay => {
+      replay.spec.teams[0].team[0].maxHp = 9999
     },
-    r => {
-      r.spec.seed = 'changed-seed'
+    'a changed seed': replay => {
+      replay.spec.seed = 'changed-seed'
     },
-    r => {
-      r.initial.version = 2
+    'an unsupported snapshot version': replay => {
+      replay.initial.version = 2
     },
-  ]
-  for (let offset = 0; offset < mutations.length; offset += 3) {
-    await Promise.all(
-      mutations.slice(offset, offset + 3).map(async mutate => {
-        const changed = structuredClone(original)
-        mutate(changed)
-        const path = output('changed')
-        await writeFile(path, JSON.stringify(changed))
-        expect((await invoke(['battle', 'replay', path, '--json'], 3)).json().diagnostics[0].code).toMatch(
-          /REPLAY|INPUT/,
-        )
-      }),
-    )
   }
-}, 120000)
+  it.each(Object.entries(mutations))('rejects %s', async (_, mutate) => {
+    const changed = JSON.parse(original) as Replay
+    mutate(changed)
+    const path = output('changed')
+    await writeFile(path, JSON.stringify(changed))
+    expect((await invoke(['battle', 'replay', path, '--json'], 3)).json().diagnostics[0].code).toMatch(/REPLAY|INPUT/)
+  })
+})
 
 it('keeps frozen replay inputs after original teams and source content are removed', async () => {
   const file = output('frozen')
