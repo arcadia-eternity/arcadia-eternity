@@ -12,6 +12,7 @@ import {
 import type { Battle } from '../engine/battle'
 import { pendingOpening } from '../engine/opening'
 import type { Player } from '../engine/player'
+import { ActionWindow } from '../systems/actionWindow'
 
 export interface NativeTeamSelectionOptions {
   enabled: boolean
@@ -43,10 +44,9 @@ function objectWithKeys(value: unknown, keys: string[]): value is Record<string,
 export class NativeTeamSelection {
   private readonly config: Required<TeamSelectionConfig>
   private readonly choices = new Map<playerId, BattleTeamSelection>()
-  private state: 'idle' | 'waiting' | 'complete' | 'cancelled' = 'idle'
-  private complete?: () => void
+  private readonly window: ActionWindow<PlayerSelection>
+  private stage: 'idle' | 'restored' | 'running' = 'idle'
   private timedOut = false
-  private restored = false
 
   constructor(
     private readonly battle: Battle,
@@ -69,16 +69,20 @@ export class NativeTeamSelection {
       (c.mode === 'TEAM_SELECTION' && this.players.some(player => player.team.length < c.minTeamSize))
     )
       throw new Error('Invalid native team selection configuration')
+    this.window = new ActionWindow<PlayerSelection>(
+      selection => this.accept(selection),
+      () => this.players.every(player => this.choices.has(player.id)),
+    )
   }
 
   private get players(): Player[] {
     return [this.battle.playerA, this.battle.playerB]
   }
   get active(): boolean {
-    return this.state === 'waiting'
+    return this.stage !== 'idle' && this.window.isOpen
   }
   get pending(): boolean {
-    return this.state === 'idle' || this.active
+    return this.window.isOpen
   }
 
   snapshot(): NativeTeamSelectionSnapshot {
@@ -90,7 +94,7 @@ export class NativeTeamSelection {
     else this.battle.timerManager.assertInitialSnapshotSafe()
     return {
       version: 1,
-      state: this.state as 'idle' | 'waiting',
+      state: this.active ? 'waiting' : 'idle',
       timedOut: this.timedOut,
       config: { ...this.config },
       choices: [...this.choices].map(([player, choice]) => ({ player, ...structuredClone(choice) })),
@@ -162,22 +166,19 @@ export class NativeTeamSelection {
         throw new Error('Noncanonical native team selection choice')
       selection.choices.set(player.id, normalized)
     }
-    selection.state = input.state as 'idle' | 'waiting'
+    if (input.state === 'waiting') selection.stage = 'restored'
     selection.timedOut = input.timedOut
-    selection.restored = selection.active
     selection.snapshot()
     return selection
   }
 
   run(): Promise<void> {
-    if (this.state !== 'idle' && !this.restored) throw new Error('Native team selection has already started')
-    const restored = this.restored
-    this.restored = false
-    this.state = 'waiting'
+    if (this.stage === 'running') throw new Error('Native team selection has already started')
+    const restored = this.stage === 'restored'
+    this.stage = 'running'
+    // A restored prompt can receive its last choice before the host calls ready().
+    if (!this.window.isOpen) return this.window.done
     this.battle.currentPhase = BattlePhase.TeamSelectionPhase
-    const waiting = new Promise<void>(resolve => {
-      this.complete = resolve
-    })
     if (this.config.mode !== 'VIEW_ONLY') {
       const onTimeout = (id: playerId) => {
         if (!this.active) return '选队已结束'
@@ -185,6 +186,7 @@ export class NativeTeamSelection {
           this.timedOut = true
           this.battle.emitter.emit('teamSelectionTimeout', { timestamp: Date.now() })
         }
+        if (!this.active || this.choices.has(id)) return '选队已结束'
         this.submit({ type: 'team-selection', player: id, ...this.defaultChoice(this.battle.getPlayerByID(id)) })
         return '自动选择队伍'
       }
@@ -211,15 +213,17 @@ export class NativeTeamSelection {
         playerATeam: teamInfo(this.battle.playerA),
         playerBTeam: teamInfo(this.battle.playerB),
       })
+    if (!this.active) return this.window.done
     if (this.config.mode === 'VIEW_ONLY') {
       for (const player of this.players) this.choices.set(player.id, this.defaultChoice(player))
+      this.window.close()
       this.finish()
     } else {
       for (const player of this.players)
         if (this.active && player.controller && !this.choices.has(player.id))
           this.submit({ type: 'team-selection', player: player.id, ...this.defaultChoice(player) })
     }
-    return waiting
+    return this.window.done
   }
 
   available(id: playerId): PlayerSelection[] {
@@ -232,18 +236,26 @@ export class NativeTeamSelection {
   }
 
   submit(selection: PlayerSelection): void {
+    if (!this.active || !this.window.submit(selection)) throw new Error('Invalid native team selection player or phase')
+    if (selection.type !== 'team-selection') return
+    // Timer listeners can synchronously submit for the other seat. Only the last input applies the rosters.
+    const complete = !this.window.isOpen
+    this.battle.timerManager.handlePlayerSelectionChange(selection.player, true)
+    if (complete) this.finish()
+  }
+
+  private accept(selection: PlayerSelection): boolean {
     const player = this.players.find(player => player.id === selection.player)
-    if (!this.active || !player) throw new Error('Invalid native team selection player or phase')
+    if (!player) return false
     if (selection.type === 'surrender') {
       this.battle.abandonPlayer(player.id)
       this.cancel()
-      return
+      return true
     }
     if (selection.type !== 'team-selection') throw new Error('Expected a team-selection action')
-    const choice = this.validateChoice(player, selection)
-    this.choices.set(player.id, choice)
-    this.battle.timerManager.handlePlayerSelectionChange(player.id, true)
-    if (this.players.every(player => this.choices.has(player.id))) this.finish()
+    if (this.config.mode === 'VIEW_ONLY') return false
+    this.choices.set(player.id, this.validateChoice(player, selection))
+    return true
   }
 
   private validateChoice(
@@ -278,7 +290,6 @@ export class NativeTeamSelection {
   }
 
   private finish(): void {
-    if (!this.active) return
     // Validate both choices before changing either team. Keep the actual selected instances and their IDs.
     for (const player of this.players) {
       const choice = this.choices.get(player.id)!
@@ -295,21 +306,18 @@ export class NativeTeamSelection {
       const setup = pendingOpening(this.battle)?.players?.[player.id]
       if (setup) delete setup.activePet
     }
-    this.state = 'complete'
     this.stopTimers()
     this.battle.emitMessage(BattleMessageType.TeamSelectionComplete, {
       playerASelection: structuredClone(this.choices.get(this.battle.playerA.id)!),
       playerBSelection: structuredClone(this.choices.get(this.battle.playerB.id)!),
     })
-    this.complete?.()
   }
 
   cancel(): void {
     if (!this.pending) return
     const wasActive = this.active
-    this.state = 'cancelled'
+    this.window.close()
     if (wasActive) this.stopTimers()
-    this.complete?.()
   }
 
   private stopTimers(): void {
