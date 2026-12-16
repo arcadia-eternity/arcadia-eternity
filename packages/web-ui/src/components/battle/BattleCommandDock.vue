@@ -110,7 +110,11 @@ const settings = useGameSettingStore()
           v-for="skill in skills"
           :key="skill.id"
           :skill="skill"
-          :disabled="!skillAvailable(skill.id) || waiting"
+          :disabled="
+            waiting ||
+            !skillAvailable(skill.id) ||
+            (switchPreview?.rage !== undefined && skill.rage > switchPreview.rage)
+          "
           :power-modifier-info="modifier(skill, 'power')"
           :accuracy-modifier-info="modifier(skill, 'accuracy')"
           :rage-modifier-info="modifier(skill, 'rage')"
