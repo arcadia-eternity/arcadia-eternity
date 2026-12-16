@@ -36,7 +36,7 @@ export interface IBattleSystem {
   getState(playerId?: playerId, showHidden?: boolean): Promise<BattleState>
   getAvailableSelection(playerId: playerId): Promise<PlayerSelection[]>
 
-  submitAction(selection: PlayerSelection): Promise<void>
+  submitAction(selection: PlayerSelection, expectedWindow?: string): Promise<void>
 
   BattleEvent(callback: (message: BattleMessage) => void): () => void
 

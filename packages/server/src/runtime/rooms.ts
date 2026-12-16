@@ -44,6 +44,11 @@ import {
   type PersonalEnvironmentLease,
 } from './personal-environments'
 
+// Preserve the array in data for clients that only understand turn-based validation.
+class SelectionReply {
+  constructor(readonly decision: Awaited<ReturnType<BattleHost['getDecision']>>) {}
+}
+
 export class RoomError extends Error {
   constructor(public readonly code: string) {
     super(code)
@@ -1143,7 +1148,9 @@ export class RoomRegistry {
           }
           if (++count > 120) fail('RATE_LIMITED')
           const data = await operation(noPayload ? undefined : args[0])
-          reply({ status: 'SUCCESS', data })
+          if (data instanceof SelectionReply)
+            reply({ status: 'SUCCESS', data: data.decision.selections, window: data.decision.window })
+          else reply({ status: 'SUCCESS', data })
         })().catch(error =>
           reply({
             status: 'ERROR',
@@ -1407,7 +1414,7 @@ export class RoomRegistry {
       'getAvailableSelection',
       withRoom(async room => {
         this.player(room, session)
-        return this.battle(room).getAvailableSelection(session.seatId as playerId)
+        return new SelectionReply(await this.battle(room).getDecision(session.seatId as playerId))
       }),
       true,
     )
@@ -1417,23 +1424,27 @@ export class RoomRegistry {
         this.player(room, session)
         if (room.info.status !== 'started') fail('INVALID_STATE')
         const raw = object(data)
-        const { requestId, expectedTurn, ...body } = raw
+        const { requestId, expectedTurn, expectedWindow, ...body } = raw
         const selection = parseWithErrors(PlayerSelectionSchema, body)
         if (selection.player !== session.seatId) fail('FORBIDDEN_PLAYER')
         const command = `${session.seatId}:${text(requestId)}`
-        const fingerprint = JSON.stringify({ body, expectedTurn })
+        const fingerprint = JSON.stringify({ body, expectedTurn, expectedWindow })
         if (room.commands.has(command)) {
           if (room.commands.get(command) !== fingerprint) fail('DUPLICATE_ACTION')
           return { status: 'ACTION_ACCEPTED' }
         }
         const battle = this.battle(room)
         if (!room.info.players.every(p => room.ready.has(p.playerId))) fail('PLAYERS_NOT_READY')
-        await battle.waitForPendingDecision()
+        const decision = await battle.getDecision(session.seatId as playerId)
         if (!this.sessions.authenticate(session.token) || !room.members.has(session.seatId)) fail('INVALID_SESSION')
-        const state = await battle.getState(session.seatId as playerId)
-        if (typeof expectedTurn !== 'number' || expectedTurn !== state.currentTurn) fail('STALE_ACTION')
+        if (
+          !decision.window ||
+          expectedTurn !== decision.turn ||
+          (expectedWindow !== undefined && expectedWindow !== decision.window)
+        )
+          fail('STALE_ACTION')
         if (!room.info.players.every(p => room.ready.has(p.playerId))) fail('PLAYERS_NOT_READY')
-        await battle.submitAction(selection as PlayerSelection)
+        await battle.submitAction(selection as PlayerSelection, decision.window)
         room.commands.set(command, fingerprint)
         if (room.commands.size > 4096) room.commands.delete(room.commands.keys().next().value!)
         room.info.lastActivity = Date.now()

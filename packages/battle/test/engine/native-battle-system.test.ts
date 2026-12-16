@@ -194,7 +194,7 @@ it('projects the updated state after a synchronous listener changes the battle',
   expect(after).toEqual(await system.getState())
 })
 
-it('accepts a multi-turn journal without host polling or waiting for prompt messages', async () => {
+it('feeds a multi-turn journal at settled input windows without polling or listening to prompt messages', async () => {
   const f = fixture()
   await f.system.ready()
   const actions = [f.a, f.b].map(player => ({
@@ -204,10 +204,13 @@ it('accepts a multi-turn journal without host polling or waiting for prompt mess
     target: player.activePet.skills[0].target,
   }))
   for (let turn = 0; turn < 3; turn++) {
-    for (const action of actions) await f.system.submitAction(action)
+    const decision = await f.system.waitForPendingDecision()
+    expect(decision.turn).toBe(turn)
+    for (const action of actions) await f.system.submitAction(action, decision.window)
+    await expect(f.system.submitAction(actions[0], decision.window)).rejects.toThrow('Stale battle decision')
   }
-  // The next accepted action proves the third turn has finished and its input phase is ready.
-  await f.system.submitAction(actions[0])
+  const next = await f.system.waitForPendingDecision()
+  await f.system.submitAction(actions[0], next.window)
   expect((await f.system.getState()).currentTurn).toBe(3)
   expect(f.battle.getActionLog().map(entry => entry.turn)).toEqual([0, 0, 1, 1, 2, 2, 3])
 })

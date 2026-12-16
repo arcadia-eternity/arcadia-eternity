@@ -1,11 +1,13 @@
-import type {
-  BattleState,
-  PlayerSelection,
-  BattleMessage,
-  playerId,
-  PlayerTimerState,
-  TimerConfig,
-  Events,
+import {
+  bindSelectionWindow,
+  selectionWindow,
+  type BattleState,
+  type PlayerSelection,
+  type BattleMessage,
+  type playerId,
+  type PlayerTimerState,
+  type TimerConfig,
+  type Events,
 } from '@arcadia-eternity/const'
 import { PlayerSelectionSchema, parseWithErrors } from '@arcadia-eternity/schema'
 import type { IBattleSystem } from '@arcadia-eternity/interface'
@@ -23,13 +25,15 @@ export class RemoteBattleSystem implements IBattleSystem {
   }
 
   async getAvailableSelection(): Promise<PlayerSelection[]> {
-    return (await this.client.getAvailableSelection()).map(
-      s => parseWithErrors(PlayerSelectionSchema, s) as PlayerSelection,
+    const offered = await this.client.getAvailableSelection()
+    return bindSelectionWindow(
+      offered.map(s => parseWithErrors(PlayerSelectionSchema, s) as PlayerSelection),
+      selectionWindow(offered[0]),
     )
   }
 
-  async submitAction(selection: PlayerSelection): Promise<void> {
-    return this.client.sendplayerSelection(parseWithErrors(PlayerSelectionSchema, selection))
+  async submitAction(selection: PlayerSelection, expectedWindow = selectionWindow(selection)): Promise<void> {
+    return this.client.sendplayerSelection(parseWithErrors(PlayerSelectionSchema, selection), expectedWindow)
   }
 
   BattleEvent(callback: (message: BattleMessage) => void): () => void {

@@ -17,3 +17,11 @@ export {
 export { ConfigSystem, ConfigModifier, ConfigModifierType, type ConfigValue } from './src/systems/config'
 export { Phase, SynchronousPhase, InteractivePhase, PhaseState, type PhaseResult } from './src/systems/phase'
 export { PhaseManager } from './src/systems/phaseManager'
+export {
+  ActionWindow,
+  createActionSession,
+  openActionWindow,
+  type ActionCheckpoint,
+  type ActionRecord,
+} from './src/systems/actionWindow'
+export { defineAction, type Action, type ActionDefinition } from './src/systems/action'

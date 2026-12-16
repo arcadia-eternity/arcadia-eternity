@@ -9,7 +9,6 @@ import { isDeepStrictEqual } from 'node:util'
 import {
   BattleMessageType,
   resolveEnvironmentBattleOptions,
-  staySkillAction,
   type BattleMessage,
   type BattleState,
   type PlayerSelection,
@@ -140,8 +139,11 @@ export async function runBattle(
     initialState = await runtime.getState(undefined, true)
     const codec = inputCodec(initialState)
     if (options.captureReplay || options.replay) initial = await runtime.createRuntimeSnapshot()
-    runtime.onInputAccepted(({ selection, turn, phase }) => {
-      inputs.push(codec.encode(selection, turn, phase))
+    runtime.onInputAccepted(({ selection, turn, phase, window }) => {
+      const input = codec.encode(selection, turn, phase)
+      // Preserve the shape of legacy recordings when replaying them.
+      if (!options.replay || options.replay.inputs[inputs.length]?.window !== undefined) input.window = window
+      inputs.push(input)
     })
     presentation = await options.present?.(
       runtime,
@@ -194,31 +196,22 @@ export async function runBattle(
               `Missing input at action ${inputs.length}, turn ${outcome.turn}`,
               3,
             )
-          let choices = outcome.selections[input.seat]
-          if (input.turn !== outcome.turn || input.phase !== outcome.phase || !choices?.length)
+          if (
+            input.turn !== outcome.turn ||
+            input.phase !== outcome.phase ||
+            (input.window !== undefined && input.window !== outcome.window) ||
+            !Number.isInteger(input.seat) ||
+            !outcome.selections[input.seat]
+          )
             throw new CliError(
               'REPLAY_BOUNDARY',
               `Input ${inputs.length} does not match pending turn ${outcome.turn} / ${outcome.phase}`,
               3,
             )
           const action = codec.decode(input)
-          if (action.type === 'use-skill' && choices.some(choice => choice.type === 'switch-skill')) {
-            const state = await runtime.getState(action.player)
-            const player = state.players.find(p => p.id === action.player)
-            const activePet = player?.team?.find(p => p.id === player.activePet)
-            choices = choices.map(choice =>
-              choice.type === 'switch-skill' ? (staySkillAction(choice, activePet) ?? choice) : choice,
-            )
-          }
-          if (
-            !choices.some(choice =>
-              choice.type === 'switch-skill' && action.type === 'switch-skill'
-                ? choice.player === action.player && choice.pet === action.pet && choice.skill === action.skill
-                : isDeepStrictEqual(choice, action),
-            )
-          )
+          if (!(await runtime.canExecute(action, outcome.window)))
             throw new CliError('REPLAY_ACTION', `Illegal input at action ${inputs.length}`, 3)
-          await runtime.submitAction(action)
+          await runtime.submitAction(action, outcome.window)
         } else {
           let submitted = false
           for (const { choices, seat } of pending) {
@@ -228,7 +221,7 @@ export async function runBattle(
             const candidates = skills.length ? skills : choices.filter(choice => choice.type !== 'surrender')
             if (!candidates.length) throw new Error('No non-surrender legal action')
             const action: PlayerSelection = candidates[rngs[seat].nextInt(0, candidates.length - 1)]
-            await runtime.submitAction(action)
+            await runtime.submitAction(action, outcome.window)
             submitted = true
           }
           if (!submitted) {

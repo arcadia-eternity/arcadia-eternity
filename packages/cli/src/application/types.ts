@@ -17,10 +17,13 @@ export interface PlayerLibraryEnvironment {
   gameplayRevision: string
 }
 export interface RecordedInput {
+  window?: string
   turn: number
   phase: string
   seat: number
   type: PlayerSelection['type']
+  action?: string
+  option?: string
   pet?: number
   skill?: { pet: number; slot: number }
   target?: string

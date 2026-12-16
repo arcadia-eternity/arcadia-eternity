@@ -1,4 +1,6 @@
 import {
+  bindSelectionWindow,
+  selectionWindow,
   DEFAULT_TIMER_CONFIG,
   BattleMessageType,
   TimerState,
@@ -174,9 +176,9 @@ class P2PHostBattleSystem implements IBattleSystem {
     return this.ended || this.closed ? [] : selections
   }
 
-  async submitAction(selection: PlayerSelection): Promise<void> {
+  async submitAction(selection: PlayerSelection, expectedWindow = selectionWindow(selection)): Promise<void> {
     if (this.ended || this.closed) throw new Error('P2P battle has ended')
-    await this.localSystem.submitAction(selection)
+    await this.localSystem.submitAction(selection, expectedWindow)
   }
 
   BattleEvent(callback: (message: BattleMessage) => void): () => void {
@@ -254,7 +256,7 @@ class P2PHostBattleSystem implements IBattleSystem {
     if (message.type === 'p2p-battle-submit-action') {
       if (this.ended || message.payload.selection.player !== this.remotePlayerId) return
       const decision = this.remoteDecision
-      await this.localSystem.submitAction(message.payload.selection)
+      await this.localSystem.submitAction(message.payload.selection, message.payload.expectedWindow)
       if (decision === this.remoteDecision) this.clearRemoteDecision()
       return
     }
@@ -289,6 +291,7 @@ class P2PHostBattleSystem implements IBattleSystem {
           this.sendBackgroundMessage('p2p-battle-selection-update', {
             viewerId: this.remotePlayerId,
             availableSelections,
+            window: selectionWindow(availableSelections[0]),
           })
         }
       })
@@ -351,7 +354,12 @@ class P2PHostBattleSystem implements IBattleSystem {
       timer.config = { ...timer.config, enabled: false }
       timer.states = timer.states.map(state => ({ ...state, state: TimerState.Stopped }))
     }
-    const controls = { viewerId: this.remotePlayerId, availableSelections, timer }
+    const controls = {
+      viewerId: this.remotePlayerId,
+      availableSelections,
+      timer,
+      window: selectionWindow(availableSelections[0]),
+    }
     if (battleState) {
       if (this.ended && battleState.status !== 'Ended')
         battleState = await this.localSystem.getState(this.remotePlayerId, false)
@@ -440,13 +448,19 @@ export class P2PPeerBattleSystem implements IBattleSystem {
     return this.availableSelections
   }
 
-  async submitAction(selection: PlayerSelection): Promise<void> {
+  async submitAction(selection: PlayerSelection, expectedWindow = selectionWindow(selection)): Promise<void> {
     if (this.ended || this.closed) throw new Error('P2P battle has ended')
     await this.waitForTransportConnected()
     if (this.ended || this.closed) throw new Error('P2P battle has ended')
+    const current = selectionWindow(this.availableSelections[0])
+    if (expectedWindow !== undefined && current !== undefined && expectedWindow !== current)
+      throw new Error('Stale battle decision')
     this.scheduleActionRecovery()
     try {
-      await this.bridge.sendMessage('p2p-battle-submit-action', { selection })
+      await this.bridge.sendMessage('p2p-battle-submit-action', {
+        selection,
+        ...(expectedWindow !== undefined && { expectedWindow }),
+      })
     } catch (error) {
       this.clearActionRecovery()
       throw error
@@ -727,7 +741,7 @@ export class P2PPeerBattleSystem implements IBattleSystem {
         return
       this.clearActionRecovery()
       this.battleState = message.payload.battleState
-      this.availableSelections = message.payload.availableSelections
+      this.availableSelections = bindSelectionWindow(message.payload.availableSelections, message.payload.window)
       this.applyTimerSync(message.payload.timer)
       if (this.battleState.status === 'Ended') this.markEnded()
       this.snapshotSequenceId = message.payload.battleState.sequenceId
@@ -748,7 +762,7 @@ export class P2PPeerBattleSystem implements IBattleSystem {
       if (message.payload.timer && (!this.ended || !message.payload.timer.config.enabled))
         this.applyTimerSync(message.payload.timer)
       if (this.ended) return
-      this.availableSelections = message.payload.availableSelections
+      this.availableSelections = bindSelectionWindow(message.payload.availableSelections, message.payload.window)
       this.clearActionRecovery()
       if (this.battleState) {
         this.snapshotCallbacks.forEach(callback =>
