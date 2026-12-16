@@ -1,166 +1,27 @@
-# AGENTS.md
+# Arcadia Eternity
 
-This file provides guidance to coding agents working in this repository.
+这是一个 pnpm 工作区，使用严格 TypeScript 和 ES 模块，内部依赖用 `workspace:`。目录和开发入口见 [README](README.md) 与[文档导航](docs/README.md)。
 
-## Project Overview
+## 验证
 
-Arcadia Eternity is a battle simulation and content-authoring platform for the "Joseph Legend" (Seer 2) game. It supports native battles, multiplayer servers, team editing, and community content packages across web and Electron clients.
+- 从仓库根目录按[测试指南](docs/testing-guide.md)选择受影响的检查。`pnpm test` 会先构建工作区包和 CLI，再检查类型并运行测试。单跑 `test:run` 前需更新依赖产物。
+- 跨包导入依赖 `dist` 和声明文件。拉取代码、切换分支或更新依赖后遇到 `TS2305`、`TS2307`，先运行 `pnpm install --frozen-lockfile` 并重建相关依赖。以刷新后的结果为准，勿为旧产物放宽类型约束或跳过提交钩子。
+- 服务器与根 CLI 依次运行 `pnpm build:server`、`pnpm typecheck:workspace`、`pnpm typecheck:server`。全仓类型检查先运行 `pnpm build:package`，再运行 `pnpm typecheck`。
+- `pnpm build` 不含网站，生产配套构建用 `pnpm build:prod`。PostgreSQL 测试需要指向可丢弃测试库的 `TEST_DATABASE_URL`。区分 SQLite 和 PostgreSQL 的实测结果，桌面安装包验收也需实际运行。
 
-## Architecture
+## 战斗与官方内容
 
-The pnpm workspace includes `packages/*` and `packs/*`:
+- `packages/battle` 保持离散阶段、输入确定性和快照恢复语义。普通命中触发的能力等级变化在 `EffectTrigger.BeforeHit` 处理，时机为确认命中后、结算伤害前。未命中、击败等明确触发条件使用对应阶段。
+- `packs/base` 中名称、战斗参数和效果相同的技能复用同一 ID，即使学习该技能的精灵不同。动画和音效差异由[表现层](docs/guides/content-presentation.md)处理。
+- 新增效果前检查原生字段并检索所有效果分组。行为相同就复用 ID，新 ID 按战斗行为命名，如 `effect_skill_reduce_opponent_def_1_stage_20_percent`。禁止拼接技能名和精灵名作为效果 ID。
 
-| Location                                  | Responsibility                                                                                   |
-| ----------------------------------------- | ------------------------------------------------------------------------------------------------ |
-| `packages/battle/src/engine/`             | Native TypeScript battle engine, effects, phases, snapshots, and execution contracts             |
-| `packages/battle/src/host/`               | Battle host integration                                                                          |
-| `packs/base/`                             | Official content package: manifest, YAML data, TypeScript effects, resources, and locales        |
-| `packages/pack-loader/`                   | Shared content loading and installed-package assembly                                            |
-| `packages/content-dev/`                   | Authoring tools, project management, content workspaces, environment preparation, CLI, and MCP   |
-| `packages/server/src/runtime/`            | Single-process Express and Socket.IO server, rooms, sessions, environments, and account services |
-| `packages/server/src/runtime/management/` | Scoped management access, operations, environment bindings, and server settings                  |
-| `packages/database/`                      | Shared Kysely persistence using SQLite (`better-sqlite3`) or PostgreSQL (`pg`)                   |
-| `packages/web-ui/src/`                    | Vue 3, Pinia, Element Plus, and Vite frontend, including shared management views                 |
-| `packages/web-ui/electron/`               | Trusted desktop bridge, local workspace ownership, and local server lifecycle                    |
-| `packages/cli/`                           | Offline battle, replay, content, and project commands                                            |
-| `bin/`                                    | CLI entry point and server, storage, administration, and backup commands                         |
+## 客户端与服务端
 
-`packages/protocol`, `interface`, `schema`, `const`, `client`, `console`, and `p2p-transport` provide supporting contracts, clients, and transports. The battle engine uses native TypeScript authoring; the old rules package, Effect Builder DSL, and Rule Graph are removed. The server runtime does not depend on Redis cluster coordination.
-
-## Development Commands
-
-Run commands from the repository root. Root scripts are defined in `package.json`; frontend scripts are in `packages/web-ui/package.json`.
-
-```bash
-# Install the workspace dependencies
-pnpm install --frozen-lockfile
-
-# Build non-web packages, lint, check types, and build the CLI
-pnpm build
-
-# Build the server and its workspace dependencies
-pnpm build:server
-
-# Build the bundled CLI
-pnpm build:cli
-
-# Build the paired website distribution
-pnpm build:web-distribution
-
-# Watch non-web packages and the CLI
-pnpm watch
-
-# Start the server backend
-pnpm cli server --port 8102 --data-dir .arcadia-server
-
-# Start the frontend development server
-pnpm web:dev
-
-# Start the Electron development client
-pnpm --filter @arcadia-eternity/web-ui dev:desktop
-
-# Discover current CLI and server options
-pnpm cli --help
-pnpm cli server --help
-```
-
-`pnpm build` does not build the web application. Use `pnpm build:prod` for the production server/CLI and paired website build. Package builds use Rolldown or package-specific builders; the frontend uses Vite.
-
-## Testing
-
-```bash
-# Build fresh test artifacts, check types, then run package test:run scripts
-pnpm test
-
-# ESLint scopes and unused code/dependencies
-pnpm lint
-pnpm knip
-
-# All workspace package types plus root CLI and script type checking
-pnpm test:types
-
-# battle tests and their dedicated type checking
-pnpm test:battle
-pnpm typecheck:battle
-
-# Server, account, and management tests
-pnpm test:server
-pnpm typecheck:server
-
-# Shared SQLite/PostgreSQL storage contract tests
-pnpm --filter @arcadia-eternity/database test:run
-
-# Content workspace and authoring tests
-pnpm test:content-dev
-
-# Build and test the offline CLI
-pnpm test:cli
-
-# Frontend tests and type checking
-pnpm --filter @arcadia-eternity/web-ui test:run
-pnpm --filter @arcadia-eternity/web-ui type-check
-
-# Browser battle/account scenarios
-pnpm test:web-native:e2e
-```
-
-Battle, server, storage, CLI, and frontend suites use Vitest; content-development tests use Node's test runner. Browser scenarios use Playwright. Server tests live in `packages/server/test/`, tests in `packages/battle/test/engine/`, and built server CLI lifecycle tests in `bin/__tests__/server-*.test.ts`.
-
-The PostgreSQL storage cases require `TEST_DATABASE_URL` pointing to a disposable test database; cases are skipped when it is absent. SQLite coverage alone does not establish PostgreSQL compatibility. `.github/workflows/battle-baseline.yml` provides the PostgreSQL service and runs both storage and management coverage. Desktop native-driver and packaging validation has a separate workflow; configured jobs are not evidence of successful installed-app validation.
-
-## Persistence and Management Boundaries
-
-- Content packages, environment documents, lockfiles, and immutable prepared artifacts belong to the content workspace. The database stores server settings, environment bindings, accounts, permissions, operations, and audit records; it does not duplicate the authoritative environment documents.
-- Each workspace has one write owner. When a desktop client starts its own server, the server shares the client's workspace and prepared content through the private host bridge. It must not create an independent writable copy of the same environment.
-- Local and remote management reuse the same resource model and views. Local desktop access uses the trusted bridge; remote and web access use authenticated server APIs with resource-scoped permissions. A player login does not grant administration, and a remote window must not acquire local desktop privileges.
-- SQLite and PostgreSQL implement the same storage contracts and account rules. Keep dialect-specific behavior in `packages/database`; Supabase can host an ordinary PostgreSQL database but is not an SDK, Auth, or Data API dependency.
-- Persist the server data directory and stable server identity across restarts. Database migrations are explicit; `server db status` is read-only and `server db migrate` initializes or upgrades storage. Existing runtime rooms, seats, and battle sessions remain ephemeral.
-- Account providers verify identity; the shared SQL account directory owns durable account identity and bindings. Do not implicitly merge accounts by matching email addresses.
-- Acquiring content, preparing an environment, publishing a server binding, and executing third-party code are separate actions. Official services do not execute third-party-maintained code. Community execution requires explicit host policy, and content preparation must not run package lifecycle scripts or evaluate author modules.
-
-## Deployment and Detailed References
-
-`Dockerfile`, `docker-compose.yml`, and `fly.toml` describe deployment entry points. Use `.env.example` for current configuration, including the storage driver, persistent data directory, content sources, account providers, and trusted reverse proxies.
-
-- [Server runtime](docs/guides/server-runtime.md): server runtime and account modes.
-- [Unified management](docs/guides/unified-management.md): ownership, permissions, environment bindings, CLI operations, and backup/restore semantics.
-- [Account providers](docs/guides/account-provider-design.md): durable identity and provider contracts.
-- [Content presentation](docs/guides/content-presentation.md): resources, localization, and rich descriptions.
-
-## Development Patterns
-
-When changing or reviewing online messages, session or room behavior, environment catalogs, resource delivery, renderers, or P2P materials, use the [protocol compatibility skill](.agents/skills/protocol-compatibility/SKILL.md) to decide whether `PROTOCOL_VERSION` must change in the same PR.
-
-- Use the `workspace:` protocol for internal dependencies, following the existing package conventions.
-- Use ES modules (`"type": "module"`) and strict TypeScript.
-- Reuse an existing skill ID when its name, battle parameters, and effects match. A different learner, animation, or sound alone does not require another skill definition.
-- Name base-pack effect IDs for their implemented battle behavior, following existing IDs such as `effect_skill_reduce_opponent_def_1_stage_20_percent`. Never compose an effect ID from skill and species names. Check native fields and search all effect groups before adding a definition. Reuse the same ID wherever the behavior matches.
-- Resolve ordinary hit-triggered stat-stage boosts and drops at `EffectTrigger.BeforeHit`, after confirming the hit and before resolving its damage. Use another phase only for an explicitly different trigger such as a miss or defeat.
-- Preserve the battle engine's discrete phase processing, deterministic inputs, and snapshot/restore semantics.
-- Keep installed packages immutable; authoring changes belong to editable projects and prepared environment revisions.
-- Keep transport and database details behind the shared resource/service contracts so desktop, server, and remote flows preserve the same behavior.
-
-## UI Microcopy
-
-Do not add explanatory microcopy, helper text, subtitles, descriptions, or instructional paragraphs to UI components unless they communicate non-obvious, actionable information.
-
-Prefer self-explanatory controls and concise labels. Never narrate what a section or component does. Do not restate headings in descriptions. Preserve necessary warnings, validation feedback, and accessibility information.
-
-When in doubt, omit the text.
-
-## 工作区验证：依赖与构建产物
-
-本仓库通过工作区包的 `dist` 产物及类型声明解析部分跨包导入。拉取代码、切换分支或更新依赖后，旧的声明文件可能导致 `TS2305`（缺少导出）、`TS2307`（找不到模块）及连带类型错误，即使源码已有正确导出。
-
-遇到此类错误，先同步依赖并刷新相关包的构建产物，再判断是否需要修改源码。服务器与根目录 CLI 的验证顺序：
-
-```sh
-pnpm install --frozen-lockfile
-pnpm build:server
-pnpm typecheck:workspace
-pnpm typecheck:server
-```
-
-其他包的类型检查同样需要先构建其工作区依赖。全仓检查使用 `pnpm build:package` 后运行 `pnpm typecheck`；该汇总命令递归执行 `packages/*`、`packs/*` 的 `typecheck`，再检查根 CLI。内容开发工具为 TypeScript 包，类型检查覆盖其实现与生成的 `.d.ts` 声明，运行逻辑由 Node 测试覆盖。`pnpm test` 会先执行 `test:prepare` 构建工作区包和根 CLI，避免离线集成测试使用旧 `dist`；单独执行 `test:run` 时需要先准备产物。以刷新产物后的检查结果为准，不要为过时的本地产物修改源码或放宽类型约束。
-
-提交前若类型检查失败，应先按上述顺序排查；不要直接认定为既有错误并跳过提交钩子。
+- 修改或评审联机消息、会话、房间、环境目录、资源交付、渲染器或 P2P 材料时，用[协议兼容性技能](.agents/skills/protocol-compatibility/SKILL.md)判断是否要在同一 PR 更新 `PROTOCOL_VERSION`。
+- [统一管理](docs/guides/unified-management.md)共用资源和服务契约。桌面本地管理走可信桥，远程窗口和网页走按资源授权的 API。玩家登录不授予管理权，远程窗口不得获得本机权限。
+- 工作区只有一个写入者。桌面自启服务器通过私有宿主桥共享工作区和准备产物。内容包、环境文档、锁文件和准备产物归工作区，已安装包和准备产物不可变，创作修改写入可编辑项目。
+- 获取内容、准备环境、发布绑定、执行第三方代码各自独立。准备时禁止运行包生命周期脚本或求值作者模块。官方服务不执行第三方维护的代码，社区宿主须显式授权执行。
+- [服务端](docs/guides/server-runtime.md)重启后保留数据目录和服务器身份。房间、席位和战斗会话只在进程内存活。`server db status` 只读，初始化和升级显式运行 `server db migrate`。
+- `packages/database` 封装 SQLite 和 PostgreSQL 方言，对外提供一致的存储契约。Supabase 仅作 PostgreSQL 托管。数据库保存设置、绑定、账号、权限、操作和审计记录，环境文档以工作区为准。
+- [身份提供方](docs/guides/account-provider-design.md)验证身份，共享 SQL 账号目录维护账号和绑定，禁止按相同邮箱自动合并。
+- [界面文案](.agents/skills/stop-describing-ui/SKILL.md)优先用简短、清楚的控件标签。省略重复标题和操作说明，只补充用户难以推断且可据此行动的信息。保留必要警告、校验反馈和无障碍信息。
