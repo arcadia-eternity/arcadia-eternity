@@ -181,21 +181,27 @@ test('a heavy hit visibly pans even a square battle background', async ({ page }
   await page.getByPlaceholder('留空使用随机种子').fill('208')
   await page.getByRole('button', { name: '开始本地对战', exact: true }).click()
   const attack = page.getByTestId('skill-button').filter({ hasText: '奋力突破' })
-  // This seed produces a heavy hit on the second turn.
+  const backdrop = page.locator('.battle-stage__backdrop')
+  // Opposing heavy hits can cancel each other's final offset. Measure the visible pan during playback.
+  const pan = await backdrop.evaluateHandle(el => {
+    let peak = 0
+    const sample = () => {
+      const position = getComputedStyle(el).backgroundPositionX
+      peak = Math.max(peak, Number(position.match(/([\d.]+)px/)?.[1] ?? 0))
+      frame = requestAnimationFrame(sample)
+    }
+    let frame = requestAnimationFrame(sample)
+    return () => {
+      cancelAnimationFrame(frame)
+      return peak
+    }
+  })
   for (let turn = 0; turn < 2; turn++) {
     await attack.click()
     await expect(attack).toBeDisabled()
     await expect(attack).toBeEnabled()
   }
-  const backdrop = page.locator('.battle-stage__backdrop')
-  await expect
-    .poll(() =>
-      backdrop.evaluate(el => {
-        const position = getComputedStyle(el).backgroundPositionX
-        return Number(position.match(/([\d.]+)px/)?.[1] ?? 0)
-      }),
-    )
-    .toBeGreaterThan(16)
+  expect(await pan.evaluate(stop => stop())).toBeGreaterThan(16)
   await page.getByLabel('动效模式', { exact: true }).selectOption('reduced')
   await expect(backdrop).toHaveCSS('background-position-x', '50%')
 })
