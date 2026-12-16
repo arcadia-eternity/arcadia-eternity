@@ -24,14 +24,15 @@ const surrender = defineAction('surrender', z.tuple([]), (player: Player) => {
 
 战斗和远征共用 [ActionWindow](../src/systems/actionWindow.ts)。宿主提供接收输入的函数和完成条件。窗口在打开时和每次接受输入后检查完成条件，满足时立即关闭。关闭后 `submit` 返回 `false`，即使等待 `done` 的阶段还没恢复执行，后到的输入也无法覆盖已提交的操作。宿主也可以主动调用 `close()` 结束等待。
 
-- 战斗通过 [BattleDecisions](../src/engine/battleDecisions.ts) 校验玩家、技能和选项身份，执行对应的 [Action](../src/engine/phase/battleActions.ts)。选招等双方完成，换宠只等需要提交选择的玩家。投降可以提前结束等待。
+- 开战前，[NativeTeamSelection](../src/host/team-selection.ts) 通过同一个窗口接收玩家选队、AI 和超时默认选择。双方确认后才应用阵容和首发。只展示队伍时直接采用默认阵容。投降或取消会关闭窗口，未完成的选队不会改变阵容。
+- 回合内，[BattleDecisions](../src/engine/battleDecisions.ts) 校验玩家、技能和选项身份，执行对应的 [Action](../src/engine/phase/battleActions.ts)。选招等双方完成，换宠只等需要提交选择的玩家。投降可以提前结束等待。
 - 远征实验用 `openActionWindow` 在通用窗口上管理操作定义、状态、序号和重放。它可以接连处理多次整备操作。
 
 战斗窗口先接收输入，再启动计时、调用 AI 和发送提示。这样消息监听器可以立即提交。提示处理完仍有玩家待选时，`waitForInputReady()` 才报告新的稳定输入点。快照保存已提交的选择和输入记录。恢复时重建窗口，沿用已有选择和计时状态，不重复发出提示。
 
-界面和 AI 通过 `Battle.getAvailableSelection` 查询选项，通过 `Battle.setSelection` 提交。直接调用操作定义会绕过校验和记录。
+接入方统一通过 `IBattleSystem.getAvailableSelection` 查询选项，通过 `submitAction` 提交。宿主把开战前的输入交给选队窗口，战斗中的输入交给 `Battle.setSelection`。直接调用操作定义会绕过校验和记录。
 
-远征仍然记录 `{ window, sequence, id, args }`，战斗仍然记录包含 `PlayerSelection` 的 `BattleActionRecord`。一次输入只由其宿主记录一次。内容创作 API 中的 `Action<Trigger>` 继续表示效果回调。
+远征记录 `{ window, sequence, id, args }`。开战前提交的选队由宿主通过 `onInputAccepted` 通知记录方，待选状态保存在宿主快照中。开战后的输入由引擎记录为 `BattleActionRecord`。内容创作 API 中的 `Action<Trigger>` 继续表示效果回调。
 
 ## 哪些选择会消耗回合
 
