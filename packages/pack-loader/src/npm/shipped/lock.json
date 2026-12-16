@@ -1,5 +1,9 @@
 {
-  "recipe": "20bafff7cd8efe94d33d82de6d6039a7a7dc92331833e3969a02af44c8ab347a",
+  "recipes": {
+    "builtin-server": "0ff03cd0955b7948e099109580094cf0518d83b186c5d943e77eee07a100f400",
+    "training-120": "287f290c10528e147bfd6f8e27ac71aab489f1f10685a9d5454f9dc2cecd0e8f",
+    "random-battle": "20bafff7cd8efe94d33d82de6d6039a7a7dc92331833e3969a02af44c8ab347a"
+  },
   "packages": [
     {
       "name": "@arcadia-eternity/golden-zodiac-community",

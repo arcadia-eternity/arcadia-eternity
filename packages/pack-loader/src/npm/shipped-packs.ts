@@ -40,7 +40,9 @@ export function canUpgradeShippedPacks(installed: readonly { name: string; versi
 export async function matchesShippedRecipe(document: { packages: Record<string, string> }) {
   return (
     matchesShippedPacks(document.packages) &&
-    (await digestJson({ ...document, packages: { ...document.packages, [base]: 'workspace:*' } })) === lock.recipe
+    Object.values(lock.recipes).includes(
+      await digestJson({ ...document, packages: { ...document.packages, [base]: 'workspace:*' } }),
+    )
   )
 }
 

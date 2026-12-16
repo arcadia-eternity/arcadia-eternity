@@ -1,13 +1,17 @@
 import { expect, it } from 'vitest'
 import { newerShippedRecipe } from '../shippedBrowserInstallations'
 
-it('updates an official random environment across community releases while leaving copies and other sources alone', () => {
-  const name = '@arcadia-eternity/environment-random-battle'
+it.each([
+  ['builtin-server', 'default'],
+  ['training-120', 'training-120'],
+  ['random-battle', 'random-battle'],
+])('updates %s across community releases while leaving copies and other sources alone', (id, slug) => {
+  const name = `@arcadia-eternity/environment-${slug}`
   const version = '6.9.0'
   const installed = {
     name,
     version,
-    resolved: `https://registry.npmjs.org/${name}/-/environment-random-battle-${version}.tgz`,
+    resolved: `https://registry.npmjs.org/${name}/-/environment-${slug}-${version}.tgz`,
   }
   const community = (pack: string, release: string) => ({
     name: `@arcadia-eternity/${pack}-community`,
@@ -15,8 +19,8 @@ it('updates an official random environment across community releases while leavi
     resolved: `https://github.com/arcadia-eternity/${pack}-community-pack/releases/download/v${release}/arcadia-eternity-${pack}-community-${release}.tgz`,
   })
   const info = {
-    id: 'workshop:random-battle',
-    name: '随机对战',
+    id: `workshop:${id}`,
+    name: id,
     external: true,
     environmentPackage: installed,
     environmentVersion: 'previous',
@@ -30,7 +34,8 @@ it('updates an official random environment across community releases while leavi
       community('celestial-guardians', '0.1.4'),
     ],
   }
-  const next = { id: 'random-battle', name, version: '6.9.1' }
+  const next = { id, name, version: '6.9.1' }
+  expect(newerShippedRecipe({ ...info, packages: info.packages.slice(0, 2) }, [next])).toEqual(next)
   expect(newerShippedRecipe(info, [next])).toEqual(next)
   expect(newerShippedRecipe({ ...info, external: false }, [next])).toBeUndefined()
   const packages = info.packages.map(pkg =>
