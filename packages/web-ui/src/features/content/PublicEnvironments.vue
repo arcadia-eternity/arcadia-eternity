@@ -248,11 +248,11 @@ function save(document: ManagedEnvironmentDocument, expectedRevision: string | n
     }),
   )
 }
-const updateDependencies: PreviewDependencies = async (environment, versions, notify) => {
+const updateDependencies: PreviewDependencies = async (environment, selection, notify) => {
   const prepared = await applyBrowserPackageEdit({
     document: toRaw(environment.document),
     expectedRevision: environment.revision,
-    versions,
+    ...selection,
     report: notify,
   })
   const plan = prepared.plan

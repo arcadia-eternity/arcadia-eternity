@@ -99,12 +99,18 @@ function check() {
 function prepareSelection() {
   void run(async signal => {
     report({ stage: 'resolving' })
-    const versions = Object.fromEntries(
-      rows.value.filter(row => row.next && selected.value.includes(row.name)).map(row => [row.name, row.next!]),
-    )
-    const result = await props.preview(props.environment, versions, value => {
+    const chosen = rows.value.filter(row => row.next && selected.value.includes(row.name))
+    const versions = Object.fromEntries(chosen.map(row => [row.name, row.next!]))
+    const changes = chosen.filter(row => row.newSource)
+    const sourceChanges = Object.fromEntries(changes.map(row => [row.name, row.newSource!]))
+    const selection = { versions, ...(changes.length && { sourceChanges }) }
+    const result = await props.preview(props.environment, selection, value => {
       if (!signal.aborted) report(value)
     })
+    if (
+      changes.some(row => !result.changes.some(change => change.name === row.name && change.source === row.newSource))
+    )
+      throw new Error('请先升级服务端以切换来源')
     if (!signal.aborted) plan.value = result
   })
 }
@@ -144,8 +150,13 @@ function apply() {
     <p v-if="notice" role="status">{{ notice }}</p>
     <template v-if="plan">
       <div v-for="change in plan.changes" :key="change.name" class="update-row">
-        <span>{{ change.name }}<small v-if="!selected.includes(change.name)">连带变更</small></span>
-        <span>{{ change.before ?? '新增' }} → {{ change.after ?? '移除' }}</span>
+        <span>
+          {{ change.name }}
+          <small v-if="change.source">切换到 {{ change.source }}</small>
+          <small v-else-if="!selected.includes(change.name)">连带变更</small>
+        </span>
+        <span v-if="change.before === change.after">{{ change.after }}</span>
+        <span v-else>{{ change.before ?? '新增' }} → {{ change.after ?? '移除' }}</span>
       </div>
     </template>
     <template v-else>
@@ -164,7 +175,8 @@ function apply() {
           <small>{{ row.spec }}</small>
         </div>
         <div class="versions">
-          {{ row.current }}<strong v-if="row.next"> → {{ row.next }}</strong>
+          {{ row.current }}<strong v-if="row.next && row.next !== row.current"> → {{ row.next }}</strong>
+          <small v-if="row.newSource">切换到 {{ row.newSource }}</small>
           <small v-if="row.reason" :class="{ failed: row.failed }">{{ row.reason }}</small>
           <small v-if="row.outside">{{ row.outside }} 超出范围</small>
         </div>

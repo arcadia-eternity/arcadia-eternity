@@ -8,6 +8,7 @@ import {
   dependencyUpdateRange,
   eligibleUpdate,
   pinDependencyUpdates,
+  planDependencyUpdates,
   isDependencySpec,
   jsdelivrGitVersionLister,
   matchesWorkshopSource,
@@ -27,6 +28,49 @@ import {
 import { fileWorkshopCacheStore, parseTagVersions } from '../node'
 
 const commit = 'a'.repeat(40)
+it('changes only selected workshop sources and pins the chosen release without replacing its range', () => {
+  const previous = 'git+https://github.com/old/forest.git#semver:^1.0.0'
+  const declarations = { forest: previous, ocean: '~2', hills: previous, kept: previous, fixed: '1.0.0' }
+  const selection = {
+    versions: { forest: '1.2.0', ocean: '2.2.1', hills: '1.1.0' },
+    sourceChanges: {
+      forest: 'npm',
+      ocean: 'https://git.example.org/team/ocean',
+      hills: 'https://github.com/new/hills',
+    },
+  }
+  const { packages, pins } = planDependencyUpdates(declarations, selection)
+  expect(packages).toEqual({
+    forest: '^1.0.0',
+    ocean: 'git+https://git.example.org/team/ocean.git#semver:~2',
+    hills: 'git+https://github.com/new/hills.git#semver:^1.0.0',
+    kept: previous,
+    fixed: '1.0.0',
+  })
+  expect(pins).toEqual({
+    forest: '1.2.0',
+    ocean: 'git+https://git.example.org/team/ocean.git#semver:2.2.1',
+    hills: 'git+https://github.com/new/hills.git#semver:1.1.0',
+    kept: previous,
+    fixed: '1.0.0',
+  })
+  expect(declarations.forest).toBe(previous)
+  for (const [name, source, version] of [
+    ['forest', 'npm', '2.0.0'],
+    ['forest', 'https://github.com/old/forest', '1.2.0'],
+    ['forest', 'file:/tmp/other', '1.2.0'],
+    ['fixed', 'https://github.com/new/fixed', '1.0.0'],
+  ])
+    expect(() =>
+      planDependencyUpdates(declarations, { versions: { [name]: version }, sourceChanges: { [name]: source } }),
+    ).toThrow()
+  expect(() => planDependencyUpdates(declarations, { ...selection, sourceChanges: { kept: 'npm' } })).toThrow()
+  const versions = [{ version: '1.1.0', updateEligible: false as const }, { version: '1.0.0' }, { version: '0.9.0' }]
+  expect(eligibleUpdate(versions, '1.0.0', '*', undefined, true)).toBe('1.0.0')
+  expect(eligibleUpdate(versions, '1.0.0', '*', version => version === '1.0.0', true)).toBeUndefined()
+  expect(eligibleUpdate(versions, '1.0.0', '*')).toBeUndefined()
+})
+
 it('selects eligible updates within npm and Git ranges, preserving pins and sources', () => {
   const versions = ['2.0.0', '1.9.0-beta.1', '1.8.0', '1.5.0', '1.4.0'].map(version => ({ version }))
   expect(eligibleUpdate(versions, '1.3.0', '^1.3', version => version === '1.8.0')).toBe('1.5.0')

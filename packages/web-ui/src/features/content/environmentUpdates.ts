@@ -1,10 +1,12 @@
 import semver from 'semver'
 import {
+  dependencySource,
   dependencyUpdateRange,
   eligibleUpdate,
   matchesWorkshopSource,
   parseDependencySpec,
   revocationFor,
+  type DependencySelection,
   type WorkshopProject,
 } from '@arcadia-eternity/pack-loader/workshop'
 import { workshopVersionSource } from '@/types/workshop'
@@ -27,16 +29,16 @@ export function matchesEnvironmentSource(
   return matchesWorkshopSource(project, target.resolved, { version: target.version, npmRegistry })
 }
 export interface DependencyPreview {
-  changes: { name: string; before?: string; after?: string }[]
+  changes: { name: string; before?: string; after?: string; source?: string }[]
   rules?: { name: string; before?: string; after?: string }[]
   apply: (report: ReportProgress) => Promise<void>
 }
 export type PreviewDependencies = (
   environment: ManagedEnvironment,
-  versions: Record<string, string>,
+  selection: DependencySelection,
   report: ReportProgress,
 ) => Promise<DependencyPreview>
-export type DependencyRequest = { versions: Record<string, string> } | { token: string }
+export type DependencyRequest = DependencySelection | { token: string }
 export type PreparedUpdate = Pick<DependencyPreview, 'changes' | 'rules'> & { token: string }
 export interface UpdateRow {
   name: string
@@ -46,6 +48,7 @@ export interface UpdateRow {
   outside?: string
   reason?: string
   failed?: boolean
+  newSource?: string
 }
 
 export async function checkDependencies(
@@ -73,7 +76,7 @@ export async function checkDependencies(
     }
     try {
       if (!row.current || !semver.valid(row.current)) throw new Error('缺少已安装版本')
-      const parsed = parseDependencySpec(row.spec)
+      const previousSource = dependencySource(row.spec)
       registries ??= await source.registries()
       let failure = '工坊未收录'
       for (const registry of registries) {
@@ -87,20 +90,16 @@ export async function checkDependencies(
           }
           const project = view.projects.find(item => item.name === row.name && item.kind !== 'skin')
           if (!project) continue
-          if (
-            project.source.type !== (parsed?.type === 'git' ? 'git' : 'npm') ||
-            (parsed?.type === 'git' && project.source.type === 'git' && project.source.url !== parsed.repository)
-          ) {
-            failure = '来源已变更'
-            continue
-          }
-          const versions = await source.versions(registry.id, row.name, workshopVersionSource(project.source))
+          const currentSource = workshopVersionSource(project.source)
+          const changed = currentSource !== previousSource
+          const versions = await source.versions(registry.id, row.name, currentSource)
           const revoked = (version: string) => !!revocationFor(view, row.name, version)
           if (!versions.length) {
             failure = '没有可用发行版'
             continue
           }
-          row.next = eligibleUpdate(versions, row.current, range, revoked)
+          row.next = eligibleUpdate(versions, row.current, range, revoked, changed)
+          if (changed && row.next) row.newSource = currentSource
           const latest = eligibleUpdate(versions, row.current, undefined, revoked)
           if (latest && !semver.satisfies(latest, range)) row.outside = latest
           if (!row.next) row.reason = revoked(row.current) ? '当前版本已撤销' : '范围内无更新'
