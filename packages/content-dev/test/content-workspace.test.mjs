@@ -67,6 +67,46 @@ async function ready(workspace) {
   return workspace.prepareEnvironment({ environmentId: 'main', expectedRevision: draft.revision }, prepare)
 }
 
+test('a source-only preview keeps the old Git receipt until confirmation and commits the npm range', async t => {
+  const { project, open, location } = await fixture(t)
+  const workspace = await open()
+  const spec = 'git+https://github.com/example/old.git#semver:^1.0.0'
+  const commit = 'git+ssh://git@github.com/example/old.git#' + 'a'.repeat(40)
+  const lockPath = join(project, 'package-lock.json')
+  const lock = JSON.parse(await readFile(lockPath))
+  lock.packages['node_modules/sample'].resolved = commit
+  await writeFile(lockPath, JSON.stringify(lock))
+  const installed = await workspace.prepareEnvironment(
+    {
+      environmentId: 'main',
+      expectedRevision: null,
+      document: { ...document, packages: { sample: spec } },
+    },
+    prepare,
+  )
+  const input = { environmentId: 'main', expectedRevision: installed.draftRevision }
+  const read = async () => JSON.parse(await readFile(join(location, 'environments/main/package-lock.json'))).packages
+  const update = { versions: { sample: '1.0.0' }, sourceChanges: { sample: 'npm' } }
+  await assert.rejects(workspace.prepareEnvironment({ ...input, dependencyUpdate: update }, prepare), {
+    code: 'INSTALL_DEPENDENCY_SOURCE_MISMATCH',
+  })
+  const url = 'https://registry.npmjs.org/sample/-/sample-1.0.0.tgz'
+  lock.packages['node_modules/sample'].resolved = url
+  lock.packages['node_modules/sample'].integrity = 'sha512-' + Buffer.alloc(64, 1).toString('base64')
+  await writeFile(lockPath, JSON.stringify(lock))
+  const { updatePreview } = await workspace.prepareEnvironment({ ...input, dependencyUpdate: update }, prepare)
+  assert.deepEqual(updatePreview.changes, [{ name: 'sample', before: '1.0.0', after: '1.0.0', source: 'npm' }])
+  assert.equal((await workspace.getDraft('main')).document.packages.sample, spec)
+  assert.equal((await read())['node_modules/sample'].resolved, commit)
+  const confirm = () =>
+    workspace.prepareEnvironment({ ...input, dependencyUpdate: { token: updatePreview.token } }, prepare)
+  await confirm()
+  assert.equal((await workspace.getDraft('main')).document.packages.sample, '^1.0.0')
+  assert.equal((await read())[''].dependencies.sample, '^1.0.0')
+  assert.equal((await read())['node_modules/sample'].resolved, url)
+  await assert.rejects(confirm(), { code: 'REVISION_CONFLICT' })
+})
+
 test('environment is a persistent npm project and package.json is authoritative', async t => {
   const { open, location } = await fixture(t)
   const workspace = await open()

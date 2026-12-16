@@ -508,15 +508,12 @@ for (const useBase of [true, false])
     }
   })
 
-test('previews an isolated base update and commits exactly the prepared browser installation', async ({ page }) => {
-  test.setTimeout(120_000)
+async function routeBasePatch(page: Page) {
   const base = '@arcadia-eternity/data-pack-base'
   const old = (await (await page.request.get('/official-content/release.json')).json()).version
   const next = inc(old, 'patch')!
   const { archive } = await patchOfficialContent(page, () => {}, undefined, next)
   await page.unroute('**/official-content/release.json')
-  await page.addInitScript(() => localStorage.setItem('arcadia.package-sources.use-mirrors', 'false'))
-  await routeWorkshopIndex(page, [npmProject(base, 'package', '基础内容包')])
   const registry = 'https://registry.npmjs.org/'
   const tarball = `${registry}${base}/-/data-pack-base-${next}.tgz`
   const manifest = { name: base, version: next, engines: { arcadia: '*' }, dist: { tarball, integrity: sri(archive) } }
@@ -529,8 +526,16 @@ test('previews an isolated base update and commits exactly the prepared browser 
       downloads++
       return route.fulfill({ body: archive })
     }
-    return route.abort()
+    return route.fallback()
   })
+  return { base, old, next, downloads: () => downloads }
+}
+
+test('previews an isolated base update and commits exactly the prepared browser installation', async ({ page }) => {
+  test.setTimeout(120_000)
+  const { base, old, next, downloads } = await routeBasePatch(page)
+  await page.addInitScript(() => localStorage.setItem('arcadia.package-sources.use-mirrors', 'false'))
+  await routeWorkshopIndex(page, [npmProject(base, 'package', '基础内容包')])
   await page.goto('/environments')
   await page.getByRole('button', { name: '检查环境版本' }).click()
   await expect(page.getByRole('dialog').getByRole('alert')).toContainText('未能检查')
@@ -559,11 +564,11 @@ test('previews an isolated base update and commits exactly the prepared browser 
   await update.click()
   const dialog = page.getByRole('dialog', { name: /自建练习场/ })
   await expect(dialog.getByRole('checkbox')).toBeChecked()
-  expect(downloads).toBe(0)
+  expect(downloads()).toBe(0)
   await dialog.getByRole('button', { name: /预览更新/ }).click()
   await expect(dialog.getByRole('button', { name: '应用更新' })).toBeVisible({ timeout: 40_000 })
   expect(await read()).toEqual(previous)
-  expect(downloads).toBe(1)
+  expect(downloads()).toBe(1)
   await dialog.getByRole('button', { name: '应用更新' }).click()
   await expect(dialog.getByText('已更新所选内容包')).toBeVisible()
   const updated = await read()
@@ -571,14 +576,13 @@ test('previews an isolated base update and commits exactly the prepared browser 
   expect(updated.current.dependencySpecs).toEqual({ [base]: '^' + old })
   expect(updated.sibling).toEqual(previous.sibling)
   expect(updated.active).toBe(old)
-  expect(downloads).toBe(1)
+  expect(downloads()).toBe(1)
   await dialog.getByRole('button', { name: '重新检查' }).click()
   await expect(dialog.getByText('范围内无更新')).toBeVisible()
   expect(await read()).toEqual(updated)
 })
 
-test('updates one npm dependency through UPM, retaining the other locked version and all ranges', async ({ page }) => {
-  test.setTimeout(120_000)
+async function installSeaside(page: Page) {
   const base = '@arcadia-eternity/data-pack-base'
   const names = ['@demo/forest', '@demo/ocean']
   await page.addInitScript(() => localStorage.setItem('arcadia.package-sources.use-mirrors', 'false'))
@@ -644,6 +648,12 @@ test('updates one npm dependency through UPM, retaining the other locked version
       destination = { id: info.id, name: info.name, revision: info.editRevision }
     }
   }, names)
+  return { unlock, downloads: () => downloads }
+}
+
+test('updates one npm dependency through UPM, retaining the other locked version and all ranges', async ({ page }) => {
+  test.setTimeout(120_000)
+  const { unlock, downloads } = await installSeaside(page)
   await page.reload()
   await page
     .getByRole('navigation', { name: '选择环境' })
@@ -656,7 +666,7 @@ test('updates one npm dependency through UPM, retaining the other locked version
   await expect.poll(() => dialog.evaluate(el => el.scrollWidth <= el.clientWidth)).toBe(true)
   await dialog.getByText('@demo/ocean', { exact: true }).click()
   await dialog.getByRole('button', { name: '预览更新（1）' }).click()
-  await expect.poll(() => downloads, { timeout: 20000 }).toBe(1)
+  await expect.poll(downloads, { timeout: 20000 }).toBe(1)
   await expect(dialog.getByRole('progressbar')).toBeVisible()
   await expect(dialog.getByRole('progressbar')).not.toHaveAttribute('value', /.+/)
   unlock()
@@ -672,7 +682,82 @@ test('updates one npm dependency through UPM, retaining the other locked version
   expect(actual.specs).toMatchObject({ '@demo/forest': '^1.0.0', '@demo/ocean': '^1.0.0' })
   expect(actual.lock['node_modules/@demo/forest'].version).toBe('1.1.0')
   expect(actual.lock['node_modules/@demo/ocean'].version).toBe('1.0.0')
-  expect(downloads).toBe(1)
+  expect(downloads()).toBe(1)
+})
+
+test('moves only selected Git dependencies to the current workshop source without accessing old repositories', async ({
+  page,
+}) => {
+  test.setTimeout(120_000)
+  const { unlock } = await installSeaside(page)
+  unlock()
+  const { base } = await routeBasePatch(page)
+  const requests: string[] = []
+  await page.route(/^https:\/\/(?:api\.github\.com|raw\.githubusercontent\.com)\//, route => {
+    requests.push(route.request().url())
+    return route.abort()
+  })
+  const original = await page.evaluate(async () => {
+    const path = '/src/services/browserWorkshopLibrary.ts'
+    const library = await import(path)
+    const { info, material } = await library.readBrowserInstallation('workshop:seaside')
+    const lock = JSON.parse(material.lockfile)
+    for (const slug of ['forest', 'ocean']) {
+      const name = '@demo/' + slug
+      const repository = `git+https://github.com/old/${slug}.git`
+      const spec = repository + '#semver:~1'
+      const resolved = repository + '#' + 'a'.repeat(40)
+      info.dependencySpecs[name] = spec
+      lock.packages[''].dependencies[name] = spec
+      lock.packages['node_modules/' + name].resolved = resolved
+      for (const row of [...info.direct, ...info.packages]) if (row.name === name) row.resolved = resolved
+    }
+    material.lockfile = JSON.stringify(lock)
+    await library.saveBrowserEnvironment(info, material, info.editRevision)
+    return { specs: info.dependencySpecs, lock: lock.packages }
+  })
+  const read = () =>
+    page.evaluate(async () => {
+      const path = '/src/services/browserWorkshopLibrary.ts'
+      const { info, material } = await (await import(path)).readBrowserInstallation('workshop:seaside')
+      return { specs: info.dependencySpecs, lock: JSON.parse(material.lockfile).packages }
+    })
+  await page.reload()
+  await page
+    .getByRole('navigation', { name: '选择环境' })
+    .getByRole('button', { name: /海岸练习场/ })
+    .click()
+  await page.getByRole('button', { name: '更新依赖' }).click()
+  const dialog = page.getByRole('dialog', { name: /海岸练习场/ })
+  await expect(dialog.getByText('切换到 npm')).toHaveCount(2)
+  await dialog.getByText('@demo/ocean', { exact: true }).click()
+  await dialog.getByText('@demo/forest', { exact: true }).click()
+  await dialog.getByRole('button', { name: '预览更新（1）' }).click()
+  const apply = dialog.getByRole('button', { name: '应用更新' })
+  await expect(apply).toBeVisible({ timeout: 20000 })
+  await expect(dialog.getByText(base)).toBeVisible()
+  await expect(dialog.getByText('切换到 npm')).toHaveCount(0)
+  expect(await read()).toEqual(original)
+  await dialog.getByRole('button', { name: '返回' }).click()
+  await dialog.getByText(base, { exact: true }).click()
+  await dialog.getByText('@demo/forest', { exact: true }).click()
+  await dialog.getByRole('button', { name: '预览更新（1）' }).click()
+  await expect(apply).toBeVisible({ timeout: 20000 })
+  await expect(dialog.getByText('切换到 npm')).toHaveCount(1)
+  expect(await read()).toEqual(original)
+  await apply.click()
+  await expect(dialog.getByText('已更新所选内容包')).toBeVisible()
+  const updated = await read()
+  expect(updated.specs).toEqual({ ...original.specs, '@demo/forest': '~1' })
+  expect(updated.lock[''].dependencies['@demo/forest']).toBe('~1')
+  expect(updated.lock['node_modules/@demo/forest']).toMatchObject({
+    version: '1.1.0',
+    resolved: 'https://registry.npmjs.org/@demo/forest/-/forest-1.1.0.tgz',
+  })
+  expect(updated.lock['node_modules/@demo/ocean']).toEqual(original.lock['node_modules/@demo/ocean'])
+  await dialog.getByRole('button', { name: '重新检查' }).click()
+  await expect(dialog.getByText('切换到 npm')).toHaveCount(1)
+  expect(requests).toEqual([])
 })
 
 test('updates workspace environments from a newer website release without contacting npm', async ({ page }) => {

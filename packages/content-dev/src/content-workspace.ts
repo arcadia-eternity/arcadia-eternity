@@ -18,7 +18,7 @@ import { basename, join, resolve } from 'node:path'
 import writeFileAtomic from 'write-file-atomic'
 import semver from 'semver'
 import { catalogMaterialDigest, inspectNpmProject } from '@arcadia-eternity/pack-loader/node'
-import { pinDependencyUpdates, ruleChanges } from '@arcadia-eternity/pack-loader/workshop'
+import { planDependencyUpdates, ruleChanges, type DependencySelection } from '@arcadia-eternity/pack-loader/workshop'
 import {
   normalizeEnvironmentDocument,
   EnvironmentDocumentV2Schema,
@@ -97,7 +97,7 @@ export type PreparedRuleComposition = z.infer<typeof compositionSchema>
 export interface EnvironmentInstallation {
   updatePreview?: {
     token: string
-    changes: { name: string; before?: string; after?: string }[]
+    changes: { name: string; before?: string; after?: string; source?: string }[]
     rules?: ReturnType<typeof ruleChanges>
   }
   format: 'arcadia.environment-installation/1'
@@ -129,7 +129,7 @@ export interface UnavailableInstallation {
 export interface PrepareEnvironmentInput {
   releaseUpdate?:
     { preview: true; registration?: Parameters<typeof registerExternalEnvironment>[1] } | { token: string }
-  dependencyUpdate?: { versions: Record<string, string> } | { token: string }
+  dependencyUpdate?: DependencySelection | { token: string }
   environmentPackage?: { name: string; version: string; spec?: string }
   onProgress?: (progress: { stage: string; completed?: number; total?: number }) => void | Promise<void>
   environmentId: string
@@ -437,8 +437,8 @@ class ContentWorkspaceImplementation implements OwnedContentWorkspace {
       contentRevision: string
       draftRevision: string
       timer: NodeJS.Timeout
+      document: EnvironmentDocument
       release?: {
-        document: EnvironmentDocument
         pkg: { name: string; version: string }
         registration?: Parameters<typeof registerExternalEnvironment>[1]
       }
@@ -810,7 +810,7 @@ class ContentWorkspaceImplementation implements OwnedContentWorkspace {
             if (draft.revision !== plan.draftRevision || sha256Hex(previous) !== plan.previous)
               throw contentError('REVISION_CONFLICT')
             try {
-              return await this.#install(plan.release?.document ?? document, plan.directory, preparer, {
+              return await this.#install(plan.document, plan.directory, preparer, {
                 ...input,
                 dependencyUpdate: undefined,
                 releaseUpdate: undefined,
@@ -823,7 +823,7 @@ class ContentWorkspaceImplementation implements OwnedContentWorkspace {
               await this.#discardUpdate(update.token)
             }
           }
-          if ('versions' in update) pinDependencyUpdates(document.packages, update.versions)
+          if ('versions' in update) document.packages = planDependencyUpdates(document.packages, update).packages
         }
         const source =
           input.projectDirectory ??
@@ -959,18 +959,29 @@ class ContentWorkspaceImplementation implements OwnedContentWorkspace {
         const previous = await readFile(join(target, 'package-lock.json'))
         const oldPins = JSON.parse(previous.toString()).packages
         const pins = lock.packages
-        const selected =
-          input.dependencyUpdate && 'versions' in input.dependencyUpdate ? input.dependencyUpdate.versions : {}
+        const selection =
+          input.dependencyUpdate && 'versions' in input.dependencyUpdate ? input.dependencyUpdate : undefined
+        const selected = selection?.versions ?? {}
+        const sources = selection?.sourceChanges ?? {}
         for (const [name, version] of Object.entries(selected)) {
           const location = 'node_modules/' + name
           const pin = pins[location]
+          const old = oldPins[location]
           if (
             !isRecord(pin) ||
             pin.version !== version ||
-            !semver.valid(oldPins[location]?.version) ||
-            !semver.gt(version, oldPins[location].version)
+            !semver.valid(old?.version) ||
+            !(semver.gt(version, old.version) || (Object.hasOwn(sources, name) && version === old.version))
           )
             throw contentError('REVISION_CONFLICT')
+          if (
+            Object.hasOwn(sources, name) &&
+            (!satisfiesSpec(old.version, oldPins[''].dependencies[name], old.resolved) ||
+              typeof pin.resolved !== 'string' ||
+              !satisfiesSpec(version, document.packages[name], pin.resolved) ||
+              (sources[name] === 'npm' && !/^https?:\/\//.test(pin.resolved)))
+          )
+            throw contentError('INSTALL_DEPENDENCY_SOURCE_MISMATCH')
         }
         if (input.dependencyUpdate)
           for (const name of [...Object.keys(document.packages), ...document.sources]) {
@@ -989,14 +1000,16 @@ class ContentWorkspaceImplementation implements OwnedContentWorkspace {
           }
         const release =
           input.releaseUpdate && 'preview' in input.releaseUpdate && input.environmentPackage
-            ? { document, pkg: input.environmentPackage, registration: input.releaseUpdate.registration }
+            ? { pkg: input.environmentPackage, registration: input.releaseUpdate.registration }
             : undefined
         const rules = release ? ruleChanges((await this.#draft(document.id)).document.rules, document.rules) : undefined
         const changes = [...new Set([...Object.keys(oldPins), ...Object.keys(pins)])].flatMap(location => {
           const before = oldPins[location]?.version
           const pin = pins[location]
           const after = isRecord(pin) && typeof pin.version === 'string' ? pin.version : undefined
-          return location && before !== after ? [{ name: location.slice('node_modules/'.length), before, after }] : []
+          const name = location.slice('node_modules/'.length)
+          const source = Object.hasOwn(sources, name) ? sources[name] : undefined
+          return location && (before !== after || source) ? [{ name, before, after, ...(source && { source }) }] : []
         })
         const preview = await this.#installation(document.id, staging)
         for (const [key, saved] of this.#updates)
@@ -1008,6 +1021,7 @@ class ContentWorkspaceImplementation implements OwnedContentWorkspace {
         timer.unref()
         this.#updates.set(token, {
           id: document.id,
+          document,
           directory: staging,
           previous: sha256Hex(previous),
           lock: sha256Hex(json(lock)),

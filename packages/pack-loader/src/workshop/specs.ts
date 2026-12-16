@@ -63,6 +63,34 @@ export function dependencyUpdateRange(spec: string) {
   return range && !semver.valid(semver.validRange(range)) ? range : undefined
 }
 
+export function dependencySource(spec: string) {
+  const parsed = parseDependencySpec(spec)
+  if (parsed?.type === 'range') return 'npm'
+  if (parsed?.type === 'git') return parsed.repository
+}
+
+export interface DependencySelection {
+  versions: Record<string, string>
+  sourceChanges?: Record<string, string>
+}
+
+export function planDependencyUpdates(declarations: Record<string, string>, selection: DependencySelection) {
+  const { versions, sourceChanges = {} } = selection
+  const packages = { ...declarations }
+  if (!sourceChanges || typeof sourceChanges !== 'object' || Array.isArray(sourceChanges))
+    fail('INSTALL_VERSION_INVALID')
+  for (const [name, source] of Object.entries(sourceChanges)) {
+    const range = dependencyUpdateRange(declarations[name])
+    if (!range || !versions || !Object.hasOwn(versions, name) || source === dependencySource(declarations[name]))
+      fail('INSTALL_VERSION_INVALID', name)
+    const spec = source === 'npm' ? range : `git+${parseGitRepository(source)}.git#semver:${range}`
+    if (dependencySource(spec) !== source || dependencyUpdateRange(spec) !== range)
+      fail('INSTALL_VERSION_INVALID', name)
+    packages[name] = spec
+  }
+  return { packages, pins: pinDependencyUpdates(packages, versions) }
+}
+
 export function pinDependencyUpdates(declarations: Record<string, string>, versions: Record<string, string>) {
   const result = { ...declarations }
   if (!versions || typeof versions !== 'object' || Array.isArray(versions) || !Object.keys(versions).length)
@@ -81,13 +109,15 @@ export function eligibleUpdate(
   current: string,
   range?: string,
   revoked: (version: string) => boolean = () => false,
+  allowSameVersion = false,
 ) {
   return versions.find(
     ({ version, updateEligible }) =>
       updateEligible !== false &&
       semver.valid(version) &&
       !revoked(version) &&
-      (!current || (semver.valid(current) && semver.gt(version, current))) &&
+      (!current ||
+        (semver.valid(current) && (semver.gt(version, current) || (allowSameVersion && version === current)))) &&
       (!semver.prerelease(version) || (current && semver.prerelease(current))) &&
       (!range || semver.satisfies(version, range)),
   )?.version

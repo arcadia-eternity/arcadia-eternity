@@ -245,10 +245,50 @@ describe('shared environment workspace', () => {
     await press('预览更新')
     expect(updateDependencies).toHaveBeenCalledTimes(1)
     expect(updateDependencies.mock.calls[0]![0].document.id).toBe(draft.document.id)
-    expect(updateDependencies.mock.calls[0]![1]).toEqual({ '@test/ice': '1.3.0' })
+    expect(updateDependencies.mock.calls[0]![1]).toEqual({ versions: { '@test/ice': '1.3.0' } })
     expect(apply).not.toHaveBeenCalled()
     await press('应用更新')
     expect(apply).toHaveBeenCalledOnce()
+  })
+
+  it('offers a same-version source change from a custom workshop and requires a matching preview', async () => {
+    const draft = environment()
+    const name = '@test/ice'
+    const source = 'https://git.example.org/team/new-ice'
+    draft.document.packages = { [name]: 'github:legacy/ice#semver:^1' }
+    const updateSource = {
+      registries: async () => [{ id: 'custom', official: false }],
+      view: async () => ({
+        freshness: 'fresh',
+        projects: [{ name, kind: 'package', source: { type: 'git', url: source } }],
+        revocations: [{ name, version: '1.3.0', reason: 'withdrawn' }],
+      }),
+      versions: vi.fn().mockResolvedValue([{ version: '1.3.0' }, { version: '1.2.3' }]),
+    }
+    const apply = vi.fn()
+    const updateDependencies = vi.fn().mockResolvedValue({ changes: [], apply })
+    const { page } = open({
+      updateSource,
+      updateDependencies,
+      environments: [draft],
+      installations: [
+        { ...version(draft), members: [{ name, version: '1.2.3', direct: true, dependencies: [], requiredBy: [] }] },
+      ],
+    })
+    await button(page, '更新依赖').trigger('click')
+    await flushPromises()
+    expect(updateSource.versions).toHaveBeenCalledWith('custom', name, source)
+    expect(document.body.textContent).toContain('切换到 ' + source)
+    Array.from(document.body.querySelectorAll('button'))
+      .find(item => item.textContent?.includes('预览更新'))!
+      .click()
+    await flushPromises()
+    expect(updateDependencies.mock.calls[0]![1]).toEqual({
+      versions: { [name]: '1.2.3' },
+      sourceChanges: { [name]: source },
+    })
+    expect(document.body.textContent).toContain('请先升级服务端以切换来源')
+    expect(apply).not.toHaveBeenCalled()
   })
 
   it.each(['编辑', '复制环境'])('keeps the base package and its editable version during %s', async action => {
