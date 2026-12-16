@@ -29,7 +29,7 @@
     stackStrategy: stack
     maxStacks: 100
     destroyable: true
-    keepOnSwitchOut: false
+    keepOnSwitchOut: true
     defaultStacks: 1
 - id: mark_lanseshuiqiu
   config:
@@ -39,7 +39,7 @@
     stackStrategy: stack
     maxStacks: 100
     destroyable: true
-    keepOnSwitchOut: false
+    keepOnSwitchOut: true
     defaultStacks: 1
 - id: mark_lianyidun
   config:

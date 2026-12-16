@@ -9,7 +9,7 @@
     stackable: false
     stackStrategy: refresh
     destroyable: true
-    keepOnSwitchOut: false
+    keepOnSwitchOut: true
   tags:
     - status
   effect:

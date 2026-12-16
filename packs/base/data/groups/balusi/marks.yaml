@@ -5,7 +5,7 @@
     defaultStacks: 1
     stackable: true
     stackStrategy: stack
-    keepOnSwitchOut: false
+    keepOnSwitchOut: true
   effect:
     - effect_mark_consume_1_stack_at_active_turn_end
 - id: mark_hushendaocao

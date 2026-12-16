@@ -3,7 +3,7 @@
   config:
     persistent: true
     stackable: false
-    keepOnSwitchOut: false
+    keepOnSwitchOut: true
     duration: -1
     maxStacks: 1
     destroyable: true
@@ -12,7 +12,7 @@
   config:
     persistent: true
     stackable: false
-    keepOnSwitchOut: false
+    keepOnSwitchOut: true
     duration: -1
     maxStacks: 1
     destroyable: true

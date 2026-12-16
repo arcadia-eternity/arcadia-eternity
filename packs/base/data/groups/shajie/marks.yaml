@@ -21,7 +21,7 @@
     stackable: true
     stackStrategy: stack
     destroyable: true
-    keepOnSwitchOut: false
+    keepOnSwitchOut: true
   effect:
     - effect_mark_raise_spa_by_1_per_stack
     - effect_mark_gain_opponent_hp_units_digit_stacks_at_turn_end

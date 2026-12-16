@@ -47,7 +47,7 @@
 - id: mark_badu_dizhishang
   config:
     duration: -1
-    keepOnSwitchOut: false
+    keepOnSwitchOut: true
     maxStacks: 1
     persistent: true
   effect:

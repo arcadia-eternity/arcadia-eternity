@@ -7,14 +7,14 @@
   config:
     duration: -1
     persistent: true
-    keepOnSwitchOut: false
+    keepOnSwitchOut: true
 - id: mark_jiliuquan
   effect:
     - effect_mark_add_30_crit_rate_and_remove_evasive_stance
   config:
     duration: -1
     persistent: true
-    keepOnSwitchOut: false
+    keepOnSwitchOut: true
 - id: mark_ability_liushui_spa_damage
   config:
     persistent: true
