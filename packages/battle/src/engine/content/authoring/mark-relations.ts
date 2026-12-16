@@ -236,6 +236,7 @@ export const operatorDescriptions: OperatorDescriptions = {
   addSkillAttributeModifier: (operator, _attribute, _operation, amount, options) =>
     combineRelations(operator, amount, options?.priority),
   disableContext: 'none',
+  win: 'none',
   disableSelections: 'none',
   addMark: (operator, input, options) => addRelation(operator, input, undefined, options?.stack, options?.duration),
   setMarkDuration: combineRelations,

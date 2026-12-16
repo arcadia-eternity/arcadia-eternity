@@ -8,8 +8,6 @@ import {
   TimerEventType,
   type TimerSnapshot,
   TIMER_CONSTANTS,
-  BattleStatus,
-  BattlePhase,
   TimerState,
   type Events,
   type PlayerSelection,
@@ -844,14 +842,7 @@ export class TimerManager {
    * 处理总时间超时
    */
   private handleTotalTimeout(playerId: playerId): void {
-    // 总时间耗尽，玩家判负
-    const opponent = this.battle.getOpponent(this.battle.getPlayerByID(playerId))
-    this.battle.victor = opponent
-    this.battle.status = BattleStatus.Ended
-    this.battle.currentPhase = BattlePhase.Ended
-    // 停止所有计时器
-    this.stopAllTimers()
-    this.battle.getVictor(true, 'total_time_timeout')
+    this.battle.abandonPlayer(playerId, 'total_time_timeout')
   }
 
   /**

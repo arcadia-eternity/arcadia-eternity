@@ -1404,6 +1404,11 @@ const operatorFactories: OperatorFactories = {
   addAttributeModifier,
   addSkillAttributeModifier: (attribute, operation, amount, options = {}) =>
     addAttributeModifier(attribute, operation, amount, options.priority, options.lifetime),
+  win: () => (ctx, selected) => {
+    if (!selected.length) return
+    if (selected.length !== 1) throw new Error('Victory requires a single player')
+    engine(ctx).battle.declareVictory(selected[0]!)
+  },
   disableSelections: predicate => (ctx, selected) => {
     const event = engine(ctx).parent
     if (!(event instanceof DetermineSelectionsContext))

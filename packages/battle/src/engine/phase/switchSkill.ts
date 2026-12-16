@@ -12,6 +12,7 @@ export type KnockoutAction = SwitchSkillSelection | SwitchPetSelection
 
 export function prepareSwitchSkills(battle: Battle): KnockoutAction[] {
   return [battle.playerA, battle.playerB].flatMap(player => {
+    if (battle.victor) return []
     battle.phaseManager.run(new DetermineSelectionsPhase(battle, player))
     const available = player.getAvailableSelection()
     const switches = available.filter(action => action.type === 'switch-pet')
@@ -46,6 +47,7 @@ export function applyLockedSwitchSkills(battle: Battle, plans: KnockoutAction[])
   for (const plan of plans) {
     const player = battle.getPlayerByID(plan.player)
     battle.phaseManager.run(new DetermineSelectionsPhase(battle, player))
+    if (battle.victor) return
     if (plan.type === 'switch-pet') {
       if (player.canSelect(plan)) player.selection = plan
       else {

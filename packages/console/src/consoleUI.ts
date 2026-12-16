@@ -719,6 +719,7 @@ export class ConsoleUI {
   }
 
   private translateEndReason(reason: string): string {
+    if (reason === 'direct_win') return '直接胜利'
     return reason === 'all_pet_fainted' ? '全部精灵失去战斗能力' : '玩家投降'
   }
 

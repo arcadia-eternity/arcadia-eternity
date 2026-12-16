@@ -123,6 +123,67 @@ it('publishes the complete opening before creation and start hooks without synth
   expect(messages.slice(1).every(message => message.type === BattleMessageType.EffectApply)).toBe(true)
 })
 
+it.each([EffectTrigger.OnBattleStart, EffectTrigger.OnDetermineSelections] as const)(
+  'ends on a side rule at %s before requesting input',
+  async trigger => {
+    const { battle, a, b, banner, resolve, messages } = fixture()
+    banner.effects.push(
+      compileEffect({
+        id: 'fixture/opponent-wins',
+        triggers: [trigger],
+        apply: targets.opponentPlayer.apply(ops.win()),
+      }),
+    )
+    prepareOpening(battle, { players: { [a.id]: { marks: [{ baseId: banner.id }] } } }, resolve)
+    await battle.startBattle()
+    expect(battle.getVictor()).toBe(b)
+    expect(battle.getAvailableSelection(a.id)).toEqual([])
+    expect(messages.some(message => message.type === BattleMessageType.TurnAction)).toBe(false)
+    expect(messages.at(-1)).toMatchObject({
+      type: BattleMessageType.BattleEnd,
+      data: { winner: b.id, reason: 'direct_win' },
+    })
+  },
+)
+
+it('keeps the first declared winner and closes the current action without a defeat or another move', async () => {
+  const { battle, a, b, banner, resolve, messages } = fixture()
+  banner.effects.push(
+    compileEffect({
+      id: 'fixture/other-win',
+      triggers: [EffectTrigger.OnHit],
+      apply: targets.opponentPlayer.apply(ops.win()),
+    }),
+    compileEffect({
+      id: 'fixture/first-win',
+      triggers: [EffectTrigger.OnHit],
+      priority: 100,
+      apply: targets.selfPlayer.apply(ops.win()),
+    }),
+  )
+  prepareOpening(battle, { players: { [a.id]: { marks: [{ baseId: banner.id }] } } }, resolve)
+  const run = battle.startBattle()
+  await battle.waitForInputReady()
+  for (const player of [a, b]) {
+    const move = battle.getAvailableSelection(player.id).find(choice => choice.type === 'use-skill')!
+    expect(battle.setSelection(move)).toBe(true)
+  }
+  await run
+  expect(battle.getVictor()).toBe(a)
+  expect(battle.isBattleEnded()).toBe(true)
+  expect(b.team.every(pet => pet.isAlive && pet.currentHp === pet.stat.maxHp)).toBe(true)
+  const types = messages.map(message => message.type)
+  expect(types).not.toContain(BattleMessageType.PetDefeated)
+  expect(types.filter(type => type === BattleMessageType.SkillUse)).toHaveLength(1)
+  expect(types.filter(type => type === BattleMessageType.BattleEnd)).toHaveLength(1)
+  expect(types.slice(-3)).toEqual([
+    BattleMessageType.SkillUseEnd,
+    BattleMessageType.TurnEnd,
+    BattleMessageType.BattleEnd,
+  ])
+  expect(messages.at(-1)?.data).toEqual({ winner: a.id, reason: 'direct_win' })
+})
+
 it('keeps side marks independent through switches, stacking, consumption, expiration and state deltas', () => {
   const { battle, a, b, banner, messages, parent, turn, start } = fixture()
   const switches: EffectTrigger[] = []

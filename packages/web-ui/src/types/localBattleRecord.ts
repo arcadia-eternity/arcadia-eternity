@@ -12,7 +12,7 @@ export interface BattleRecord {
   duration_seconds: number | null
   winner_id: string | null
   battle_result: 'player_a_wins' | 'player_b_wins' | 'draw' | 'abandoned'
-  end_reason: 'all_pet_fainted' | 'surrender' | 'timeout' | 'disconnect'
+  end_reason: 'all_pet_fainted' | 'surrender' | 'timeout' | 'disconnect' | 'direct_win'
   battle_messages: BattleMessage[]
   final_state: BattleState | Record<string, unknown>
   metadata: Record<string, unknown>

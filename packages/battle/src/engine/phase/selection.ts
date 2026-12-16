@@ -52,6 +52,7 @@ export class SelectionPhase extends InteractivePhase<SelectionContext> {
       this.battle.clearSelections()
       for (const player of [this.battle.playerA, this.battle.playerB]) {
         this.battle.phaseManager.run(new DetermineSelectionsPhase(this.battle, player))
+        if (this.battle.victor) return
       }
 
       this.battle.timerManager.startNewTurn([this.battle.playerA.id, this.battle.playerB.id])
