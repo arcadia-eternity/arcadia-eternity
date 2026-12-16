@@ -123,12 +123,15 @@ export async function editTransferredEnvironment(request: BrowserEditRequest) {
   const id = expectedRevision ? 'workshop:' + document.id : copyFrom?.id
   if (!id || request.updateDependencies || request.versions) return
   const { info, material } = await readBrowserInstallation(id)
-  if (!material.imported || canonical(document.packages) !== canonical(browserDeclarations(info))) return
+  const copyInstalled =
+    expectedRevision === null && info.environmentPackage && material.lockfile && material.transferFiles
+  if ((!material.imported && !copyInstalled) || canonical(document.packages) !== canonical(browserDeclarations(info)))
+    return
   if ((info.editRevision ?? info.environmentVersion) !== (expectedRevision ?? copyFrom?.revision))
     throw Error('环境已修改，请刷新后重试')
   const { EnvironmentDocumentV2Schema } = await import('@arcadia-eternity/content-sdk/environment-transfer')
   const next = await applyLocalRules(material, EnvironmentDocumentV2Schema.parse(document))
-  await saveBrowserEnvironment({ ...info, ...next.info }, next.material, expectedRevision)
+  await saveBrowserEnvironment({ ...info, ...next.info, external: false }, next.material, expectedRevision)
   return { browserEnvironmentId: next.info.id }
 }
 

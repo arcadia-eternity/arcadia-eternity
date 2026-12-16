@@ -18,7 +18,7 @@ export function matchesShippedPacks(dependencies: Record<string, string>) {
   return (
     Object.keys(dependencies).length === pins.length + 1 &&
     Object.hasOwn(dependencies, base) &&
-    pins.every(pin => dependencies[pin.name] === pin.resolved)
+    pins.every(pin => dependencies[pin.name] === pin.version)
   )
 }
 
@@ -27,12 +27,9 @@ export function canUpgradeShippedPacks(installed: readonly { name: string; versi
     installed.length === pins.length &&
     pins.every(pin => {
       const prior = installed.find(pkg => pkg.name === pin.name)
-      return (
-        prior &&
-        semver.valid(prior.version) === prior.version &&
-        semver.lte(prior.version, pin.version) &&
-        prior.resolved === pin.resolved.replaceAll(pin.version, prior.version)
-      )
+      if (!prior || semver.valid(prior.version) !== prior.version || semver.gt(prior.version, pin.version)) return false
+      const legacy = `https://github.com/arcadia-eternity/${pin.namespace}-pack/releases/download/v${prior.version}/arcadia-eternity-${pin.namespace}-${prior.version}.tgz`
+      return prior.resolved === legacy || prior.resolved === pin.resolved.replaceAll(pin.version, prior.version)
     })
   )
 }

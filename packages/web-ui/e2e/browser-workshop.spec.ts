@@ -333,7 +333,18 @@ test('round-trips a browser environment and verified media without overwriting t
     return JSON.parse(await readFile(archive.attachment!.file, 'utf8'))
   })
   expect(bundle.format).toBe('arcadia.environment-export/4')
-  expect(bundle.files.map((file: { path: string }) => file.path).sort()).toEqual(['package-lock.json', 'package.json'])
+  const paths = bundle.files.map((file: { path: string }) => file.path)
+  expect(paths.filter((path: string) => !path.startsWith('node_modules/')).sort()).toEqual([
+    'package-lock.json',
+    'package.json',
+  ])
+  const packs = Object.keys(bundle.document.packages).filter(name => name.endsWith('-community'))
+  expect(packs).toHaveLength(3)
+  for (const name of packs)
+    expect(
+      paths.includes(`node_modules/${name}/package.json`) ||
+        bundle.archives.some((row: { location: string }) => row.location === `node_modules/${name}`),
+    ).toBe(true)
   await page.evaluate(() => caches.delete('arcadia-environment-media-v1/test'))
   await button('导入环境').click()
   const dialog = page.getByRole('dialog', { name: '导入环境' })
@@ -735,6 +746,8 @@ test('updates workspace environments from a newer website release without contac
   for (const doc of shipped.release.environments) {
     if (doc.id === 'random-battle') continue
     const max = doc.id === shipped.release.defaultEnvironment ? 90 : 100
+    doc.packages = { '@arcadia-eternity/data-pack-base': next }
+    shipped.release.packages.find((entry: { id: string }) => entry.id === doc.id).dependencies = doc.packages
     doc.rules.mechanics.individualValues.max = max
   }
   await page.route('**/official-content/release.json', route => route.fulfill({ json: shipped.release }))
@@ -761,6 +774,20 @@ test('updates workspace environments from a newer website release without contac
   await page.reload()
   await expect(directory.getByRole('button', { name: /默认环境/ })).toBeVisible()
   expect(await read()).toEqual([updated, training])
+  const latest = inc(next, 'patch')!
+  const { release } = await patchOfficialContent(page, () => {}, undefined, latest)
+  await page.reload()
+  await expect.poll(async () => (await read())[0]?.info.environmentPackage.version).toBe(latest)
+  const migrated = await read()
+  expect(migrated.map(entry => entry.max)).toEqual([31, 120])
+  const random = release.environments.find((entry: { id: string }) => entry.id === 'random-battle')
+  expect(Object.keys(random.packages)).toHaveLength(4)
+  for (const { info } of migrated) {
+    const installed = info.packages.filter((pkg: { name: string }) => pkg.name !== info.environmentPackage.name)
+    expect(
+      Object.fromEntries(installed.map((pkg: { name: string; version: string }) => [pkg.name, pkg.version])),
+    ).toEqual(random.packages)
+  }
   expect(npmRequests).toEqual([])
 })
 

@@ -37,6 +37,16 @@ it.each([
   const next = { id, name, version: '6.9.1' }
   expect(newerShippedRecipe({ ...info, packages: info.packages.slice(0, 2) }, [next])).toEqual(next)
   expect(newerShippedRecipe(info, [next])).toEqual(next)
+  const npm = info.packages.map(pkg =>
+    pkg.name.endsWith('-community')
+      ? {
+          ...pkg,
+          resolved: `https://registry.npmjs.org/${pkg.name}/-/${pkg.name.split('/')[1]}-${pkg.version}.tgz`,
+        }
+      : pkg,
+  )
+  expect(newerShippedRecipe({ ...info, packages: npm }, [next])).toEqual(next)
+  expect(newerShippedRecipe({ ...info, packages: npm.slice(0, -1) }, [next])).toBeUndefined()
   expect(newerShippedRecipe({ ...info, external: false }, [next])).toBeUndefined()
   const packages = info.packages.map(pkg =>
     pkg.name.endsWith('golden-zodiac-community') ? { ...pkg, resolved: 'https://example.org/pack.tgz' } : pkg,
