@@ -391,7 +391,7 @@ const incoming = previewEventModifiers(battle, { ...query, target: opponent.acti
 
 `outgoing.value` 为 6，`incoming.value` 为 5。`base` 是申请值，`modifiers` 列出每项的 `sourceId`、`type`、`value` 和 `priority`。技能显式指定时长时传入 `base`。治疗传入申请量，伤害传入已计算随机系数的数值，并按实际策略传入 `skillModifiers`。预览不会执行触发器、支付代价或计算护盾和免疫。
 
-需要判断本次条件、消耗层数、取消或反射印记时，继续使用 `onMarkApplied`、`onMarkReceived` 或 `OnBeforeAddMark`。它们读到的 `duration` 和 `stack` 已包含事件修饰。`requestedDuration` 和 `requestedStack` 保留原始申请值。反射从原始值发起新申请，按反射者和实际接收者重新计算。
+需要判断本次条件、消耗层数、取消或反射印记时，使用 `EffectTrigger.OnBeforeAddMark`。用 `conditions.ownerAddsMark` 匹配施加方，用 `conditions.ownerReceivesMark` 匹配接收方。此时读到的 `duration` 和 `stack` 已包含事件修饰。`requestedDuration` 和 `requestedStack` 保留原始申请值。反射从原始值发起新申请，按反射者和实际接收者重新计算。
 
 ### 施加与消耗层数
 
