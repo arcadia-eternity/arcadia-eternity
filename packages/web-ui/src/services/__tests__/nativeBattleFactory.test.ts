@@ -12,7 +12,13 @@ import { nativeBuildIdentity } from '@arcadia-eternity/data-pack-base/build'
 import { createOfficialContent } from '@arcadia-eternity/data-pack-base/effects'
 import { NativePackLoader } from '@arcadia-eternity/pack-loader/native'
 import { patch } from 'jsondiffpatch'
-import type { BattleMessage, BattleState, MarkDurationClock, MarkMessage } from '@arcadia-eternity/const'
+import {
+  selectionWindow,
+  type BattleMessage,
+  type BattleState,
+  type MarkDurationClock,
+  type MarkMessage,
+} from '@arcadia-eternity/const'
 import { parse } from 'yaml'
 import {
   type ContentPrototypeData,
@@ -733,7 +739,12 @@ it.each(['stay', 'switch', 'paid switch', 'surrender'] as const)(
     const home = (await host.getAvailableSelection(a)).find(
       option => option.type === 'switch-skill' && option.pet !== initialLead,
     )!
-    await peer.submitAction(remote)
+    if (mode === 'stay') {
+      // The same skill can be chosen again as a stay, but the previous prompt has expired.
+      await expect(peer.submitAction(direct)).rejects.toThrow('Stale battle decision')
+      expect(await host.getAvailableSelection(b)).toEqual(choices)
+      await peer.submitAction({ ...direct }, selectionWindow(choices[0]))
+    } else await peer.submitAction(remote)
     await vi.waitFor(async () => expect(await host.getAvailableSelection(b)).toEqual([]))
     expect(events.filter(message => message.type === BattleMessageType.PetSwitch)).toHaveLength(0)
     if (mode === 'surrender') {

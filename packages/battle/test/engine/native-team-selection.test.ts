@@ -121,6 +121,46 @@ it('waits for both teams, keeps selected instances and starts combat once', asyn
   expect(await f.system.getAvailableSelection('foreign' as playerId)).toEqual([])
 })
 
+it('accepts synchronous prompt replies once and keeps them out of the turn log', async () => {
+  const f = fixture({ maxTeamSize: 1 })
+  const inputs = [choice(f.a, [1]), choice(f.b)]
+  const accepted = vi.fn()
+  const messages: BattleMessageType[] = []
+  let replies: Promise<void>[] = []
+  f.system.onInputAccepted(accepted)
+  f.system.BattleEvent(message => {
+    messages.push(message.type)
+    if (message.type === BattleMessageType.TeamSelectionStart)
+      replies = inputs.map(input => f.system.submitAction(input))
+  })
+  await f.system.ready()
+  await Promise.all(replies)
+  expect(accepted.mock.calls.map(([input]) => input)).toEqual(
+    inputs.map(selection => ({ selection, turn: 0, phase: BattlePhase.TeamSelectionPhase, window: 'team' })),
+  )
+  expect(f.battle.getActionLog()).toEqual([])
+  expect(messages.slice(0, 3)).toEqual([
+    BattleMessageType.TeamSelectionStart,
+    BattleMessageType.TeamSelectionComplete,
+    BattleMessageType.BattleStart,
+  ])
+  expect(f.battle.currentPhase).toBe(BattlePhase.SelectionPhase)
+})
+
+it('allows a player who submitted a roster to surrender without applying either roster', async () => {
+  const f = fixture({ maxTeamSize: 1 })
+  const messages: BattleMessageType[] = []
+  f.system.BattleEvent(message => messages.push(message.type))
+  await f.system.ready()
+  await f.system.submitAction(choice(f.a, [1]))
+  expect(await f.system.getAvailableSelection(f.a.id)).toEqual([])
+  await f.system.submitAction({ type: 'surrender', player: f.a.id })
+  await f.system.waitForCompletion()
+  expect(f.a.team).toHaveLength(2)
+  expect(f.battle.victor).toBe(f.b)
+  expect(messages).toEqual([BattleMessageType.TeamSelectionStart, BattleMessageType.BattleEnd])
+})
+
 it('rejects invalid inputs before changing teams or consuming a valid choice', async () => {
   const f = fixture({ minTeamSize: 1, maxTeamSize: 1 })
   await f.system.ready()
@@ -237,6 +277,28 @@ it('uses the preparation limit, pauses a submitted player and preserves spent to
   expect(stop).toHaveBeenCalledTimes(1)
 })
 
+it('does not submit a timeout default after the timeout listener completes selection', async () => {
+  vi.useFakeTimers()
+  const f = fixture({ maxTeamSize: 1, timeLimit: 2 }, { enabled: true, turnTimeLimit: 30, totalTimeLimit: 100 })
+  const reserve = f.a.team[1]
+  let reply: Promise<void> | undefined
+  const completed = vi.fn()
+  f.system.onTimerEvent('teamSelectionTimeout', () => {
+    reply = f.system.submitAction(choice(f.a, [1]))
+  })
+  f.system.BattleEvent(message => {
+    if (message.type === BattleMessageType.TeamSelectionComplete) completed()
+  })
+  await f.system.ready()
+  await f.system.submitAction(choice(f.b))
+  await vi.advanceTimersByTimeAsync(2000)
+  expect(reply).toBeDefined()
+  await reply
+  expect(completed).toHaveBeenCalledTimes(1)
+  expect(f.a.activePet).toBe(reserve)
+  expect(f.battle.currentPhase).toBe(BattlePhase.SelectionPhase)
+})
+
 it('selects valid defaults on preparation timeout and reports that timeout once', async () => {
   vi.useFakeTimers()
   const f = fixture({ maxTeamSize: 1, timeLimit: 2 }, { enabled: true, turnTimeLimit: 30, totalTimeLimit: 100 }),
@@ -302,6 +364,28 @@ it('roundtrips a partial preparation and starts combat once without repeating th
   expect(restored.playerB.team.map(pet => pet.id)).toEqual([f.b.team[1].id])
   expect(messages.filter(type => type === BattleMessageType.TeamSelectionComplete)).toHaveLength(1)
   expect(messages.filter(type => type === BattleMessageType.BattleStart)).toHaveLength(1)
+})
+
+it('uses a restored final choice submitted before ready without reopening preparation', async () => {
+  const source = fixture({ maxTeamSize: 1 })
+  await source.system.ready()
+  await source.system.submitAction(choice(source.a, [1]))
+  const saved = await source.system.createRuntimeSnapshot()
+  await source.system.cleanup()
+
+  const target = fixture()
+  const messages: BattleMessageType[] = []
+  target.system.BattleEvent(message => messages.push(message.type))
+  await target.system.restoreRuntimeSnapshot(saved)
+  const battle = target.restored!
+  await target.system.submitAction(choice(battle.playerB, [1]))
+  expect(messages).toEqual([BattleMessageType.TeamSelectionComplete])
+  await target.system.ready()
+  expect(messages.filter(type => type === BattleMessageType.TeamSelectionStart)).toHaveLength(0)
+  expect(messages.filter(type => type === BattleMessageType.BattleStart)).toHaveLength(1)
+  expect(battle.playerA.activePet.id).toBe(source.a.team[1].id)
+  expect(battle.playerB.activePet.id).toBe(source.b.team[1].id)
+  expect(battle.currentPhase).toBe(BattlePhase.SelectionPhase)
 })
 
 it('preserves an idle preparation and its configuration before first readiness', async () => {

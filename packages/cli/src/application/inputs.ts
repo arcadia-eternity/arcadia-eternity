@@ -10,6 +10,7 @@ export function inputCodec(initial: BattleState) {
     if (seat < 0) throw new CliError('INPUT_PLAYER', 'Unknown input player', 3)
     const pets = rosters[seat]
     const result: RecordedInput = { turn, phase, seat, type: action.type }
+    if (action.type === 'action') return { ...result, action: action.action, option: action.option }
     if (action.type === 'switch-skill') result.pet = pets.findIndex(pet => pet.id === action.pet)
     if (action.type === 'use-skill' || (action.type === 'switch-skill' && action.skill !== null)) {
       const pet = pets.findIndex(pet => (pet.skills ?? []).some(skill => skill?.id === action.skill))
@@ -32,6 +33,10 @@ export function inputCodec(initial: BattleState) {
       return pets[slot!].id as petId
     }
     switch (input.type) {
+      case 'action':
+        if (typeof input.action !== 'string' || !input.action || typeof input.option !== 'string' || !input.option)
+          throw new CliError('INPUT_ACTION', 'Invalid registered action', 3)
+        return { player, type: input.type, action: input.action, option: input.option }
       case 'use-skill': {
         pet(input.skill?.pet)
         const skill = pets[input.skill!.pet].skills?.[input.skill!.slot]?.id as skillId | undefined

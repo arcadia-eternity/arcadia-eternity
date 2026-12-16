@@ -61,7 +61,7 @@ describe('P2PPeerBattleSystem', () => {
       if (message.type === 'p2p-battle-sync-request') {
         void hostTransport.send({
           type: 'p2p-battle-init',
-          payload: createInitPayload(battleState, selections),
+          payload: { ...createInitPayload(battleState, selections), window: 'turn-1' },
         })
       }
     })
@@ -91,15 +91,12 @@ describe('P2PPeerBattleSystem', () => {
     await expect(statePromise).resolves.toEqual(battleState)
     await expect(peerSystem.getAvailableSelection()).resolves.toEqual(selections)
 
-    const action = {
-      player: 'peer',
-      type: 'do-nothing',
-    } as unknown as PlayerSelection
+    const [action] = await peerSystem.getAvailableSelection()
     await peerSystem.submitAction(action)
 
     expect(hostReceived[1]).toEqual({
       type: 'p2p-battle-submit-action',
-      payload: { selection: action },
+      payload: { selection: action, expectedWindow: 'turn-1' },
     })
   })
 

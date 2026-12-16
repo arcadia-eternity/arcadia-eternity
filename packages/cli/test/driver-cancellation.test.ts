@@ -43,6 +43,9 @@ vi.mock('@arcadia-eternity/battle/host', () => ({
         selections: [[{ player: this.battle.getState().players[0].id, type: 'do-nothing' }], []],
       }
     }
+    async canExecute(selection: PlayerSelection) {
+      return selection.type === 'do-nothing' && selection.player === this.battle.getState().players[0].id
+    }
     async submitAction(selection: PlayerSelection) {
       this.accepted?.({ selection, turn: 1, phase: 'SELECTION_PHASE' })
       driver.abort()

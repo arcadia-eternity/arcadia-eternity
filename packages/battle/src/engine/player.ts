@@ -1,3 +1,4 @@
+import type { RegisteredBattleAction } from './phase/battleActions'
 import {
   type BattleMessage,
   publicBattleMessage,
@@ -24,6 +25,8 @@ import { initializePlayerRelations } from './values/relations'
 export function sameSelection(option: PlayerSelection, selection: PlayerSelection): boolean {
   if (option.player !== selection.player || option.type !== selection.type) return false
   switch (option.type) {
+    case 'action':
+      return selection.type === 'action' && option.action === selection.action && option.option === selection.option
     case 'use-skill':
       return selection.type === 'use-skill' && option.skill === selection.skill && option.target === selection.target
     case 'switch-skill':
@@ -39,6 +42,7 @@ export function sameSelection(option: PlayerSelection, selection: PlayerSelectio
 
 export class Player {
   declare controller?: BattlePolicy
+  declare turnActions?: ReadonlyMap<string, RegisteredBattleAction>
   public marks: MarkInstance[] = []
   public emitter?: Emitter<Events>
 
@@ -186,14 +190,7 @@ export class Player {
 
     // 正常选择阶段：技能、换宠、投降
     // Committed moves check their real rage cost in SkillPhase, after faster actions and cost modifiers.
-    const skillSelection = this.getAvailableSkills(!!this.battle.lockedSwitchSkills)
-    const switchSelection = this.getAvailableSwitch()
-    const actions: PlayerSelection[] = [...skillSelection, ...switchSelection]
-    if (skillSelection.length == 0)
-      actions.push({
-        player: this.id,
-        type: 'do-nothing',
-      })
+    const actions = this.battle.getTurnOptions(this)
     actions.push({
       type: 'surrender',
       player: this.id,
