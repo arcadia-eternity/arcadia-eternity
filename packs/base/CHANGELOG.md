@@ -1,5 +1,19 @@
 # Changelog
 
+## [6.13.0](https://github.com/arcadia-eternity/arcadia-eternity/compare/data-pack-base-v6.12.0...data-pack-base-v6.13.0) (2026-12-16)
+
+
+### ✨ Features
+
+* **base:** ship the random battle community roster in default and training environments ([59a5122](https://github.com/arcadia-eternity/arcadia-eternity/commit/59a51225e6d96c6df80e7583e6f6405e7d111e9b))
+
+
+### 🐛 Bug Fixes
+
+* **base:** pin official community packs from npm across all shipped environments ([7120f0e](https://github.com/arcadia-eternity/arcadia-eternity/commit/7120f0e0bd15ed4009ba5999bf36f31ccd6c5e49))
+* **base:** preserve prerequisite marks and accumulated stacks across switches ([fef92bf](https://github.com/arcadia-eternity/arcadia-eternity/commit/fef92bf738104f5df2fdaf1c4fed052f880a8e6c))
+* **base:** ship golden zodiac 0.1.6 and record the seven purgatories release commit ([3feb450](https://github.com/arcadia-eternity/arcadia-eternity/commit/3feb450f278a97ff7b038f6d4b040544730f2744))
+
 ## [6.12.0](https://github.com/arcadia-eternity/arcadia-eternity/compare/data-pack-base-v6.11.0...data-pack-base-v6.12.0) (2026-12-16)
 
 
