@@ -122,7 +122,7 @@ export abstract class SynchronousPhase<TContext extends Context = Context> exten
 /** A synchronous phase operating on the event supplied by its caller. */
 export abstract class ContextPhase<T extends Context & { readonly battle: Battle }> extends SynchronousPhase<T> {
   constructor(
-    protected readonly event: T,
+    public readonly event: T,
     id?: string,
   ) {
     super(event.battle, id)

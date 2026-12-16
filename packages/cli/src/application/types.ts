@@ -21,6 +21,8 @@ export interface RecordedInput {
   phase: string
   seat: number
   type: PlayerSelection['type']
+  action?: string
+  option?: string
   pet?: number
   skill?: { pet: number; slot: number }
   target?: string
