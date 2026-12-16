@@ -25,7 +25,7 @@ import {
 } from '@arcadia-eternity/battle/engine'
 import { LocalBattleSystem } from '@arcadia-eternity/battle/host'
 import { PlayerSchema, parseWithErrors } from '@arcadia-eternity/schema'
-import type { IBattleSystem } from '@arcadia-eternity/interface'
+import { selectionWindow, type IBattleSystem } from '@arcadia-eternity/interface'
 import { InMemoryPeerTransport } from '@/p2p/inMemoryPeerTransport'
 import { createP2PHostBattleSystem, P2PPeerBattleSystem } from '@/p2p/p2pBattleSystem'
 import {
@@ -733,7 +733,12 @@ it.each(['stay', 'switch', 'paid switch', 'surrender'] as const)(
     const home = (await host.getAvailableSelection(a)).find(
       option => option.type === 'switch-skill' && option.pet !== initialLead,
     )!
-    await peer.submitAction(remote)
+    if (mode === 'stay') {
+      // The same skill can be chosen again as a stay, but the previous prompt has expired.
+      await expect(peer.submitAction(direct)).rejects.toThrow('Stale battle decision')
+      expect(await host.getAvailableSelection(b)).toEqual(choices)
+      await peer.submitAction({ ...direct }, selectionWindow(choices[0]))
+    } else await peer.submitAction(remote)
     await vi.waitFor(async () => expect(await host.getAvailableSelection(b)).toEqual([]))
     expect(events.filter(message => message.type === BattleMessageType.PetSwitch)).toHaveLength(0)
     if (mode === 'surrender') {

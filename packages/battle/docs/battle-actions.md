@@ -11,10 +11,16 @@
 
 ## 定义和输入
 
-`defineAction(id, input, execute, options?)` 接受稳定 ID、参数元组的解析器、执行函数，以及可选的候选生成函数。调用定义生成一份 `{ id, args }` 数据。宿主接受输入后，通过定义的 `execute` 解析参数并运行操作。单参数操作可以直接列出候选值，多参数操作列出参数元组。远征无需列出可能的参数组合。
+`defineAction(id, input, execute, rules?)` 接受稳定 ID、参数元组的解析器和执行函数。第四个参数可传候选生成函数，也可传 `{ options, canExecute }`。调用定义生成一份 `{ id, args }` 数据。
+
+- `options` 给界面或 AI 提供候选。选队只给出默认阵容，玩家仍可指定另一只合法首发。远征整备可以完全省略候选。
+- `canExecute` 在参数解析后检查当前状态。请把会使操作非法的条件写在这里，保持判断无副作用。窗口查询不会试跑执行函数，也不会记日志。
+- `execute` 在提交时重新解析和检查，再执行操作。回放走同一路径。注册到回合的 `defineBattleAction` 还要求选项有明确的身份，让印记能逐项禁用。
 
 ```ts
-const setStarter = defineAction('set-starter', z.tuple([z.string()]), lead)
+const setStarter = defineAction('set-starter', z.tuple([z.string()]), lead, {
+  canExecute: (run, id) => run.team.some(pet => pet.id === id),
+})
 const surrender = defineAction('surrender', z.tuple([]), (player: Player) => {
   player.battle!.abandonPlayer(player.id)
 })
@@ -30,7 +36,11 @@ const surrender = defineAction('surrender', z.tuple([]), (player: Player) => {
 
 战斗窗口先接收输入，再启动计时、调用 AI 和发送提示。这样消息监听器可以立即提交。提示处理完仍有玩家待选时，`waitForInputReady()` 才报告新的稳定输入点。快照保存已提交的选择和输入记录。恢复时重建窗口，沿用已有选择和计时状态，不重复发出提示。
 
-接入方统一通过 `IBattleSystem.getAvailableSelection` 查询选项，通过 `submitAction` 提交。宿主把开战前的输入交给选队窗口，战斗中的输入交给 `Battle.setSelection`。直接调用操作定义会绕过校验和记录。
+选队、选招和换宠中，每方确认后查询返回空列表，重复提交不会改变选择、计时或记录。等待对方期间仍可投降。训练面板可以显式替换 AI 的计划，原有记录随之更新。
+
+接入方通过 `IBattleSystem.getAvailableSelection` 查询选项，直接提交返回的对象时会沿用查询时的窗口标识。复制、重建或传输对象时要单独传递标识。宿主通过 `getDecision(playerId)` 同时获取 `{ turn, window, selections }`，可以用 `canExecute(selection, window)` 预检。按日志驱动多轮输入时，每次通过 `waitForPendingDecision()` 等待稳定窗口，再调用 `submitAction(selection, window)`。结算中收到的输入会被拒绝。
+
+窗口标识在同一方确认前后以及存档恢复后保持一致，能区分同一回合的换宠和选招。联机客户端从选项响应读取 `window`，提交时原样带回 `expectedWindow`，重试复用同一个请求。旧客户端和旧回放可以省略该字段，此时无法识别同回合同样合法的过期输入。
 
 远征记录 `{ window, sequence, id, args }`。开战前提交的选队由宿主通过 `onInputAccepted` 通知记录方，待选状态保存在宿主快照中。开战后的输入由引擎记录为 `BattleActionRecord`。内容创作 API 中的 `Action<Trigger>` 继续表示效果回调。
 
@@ -69,8 +79,10 @@ const capture = defineBattleAction({
   options(player) {
     const enemy = player.battle!.getOpponent(player)
     const slot = enemy.team.indexOf(enemy.activePet)
-    const modes = player.currentRage >= 5 ? ['normal', 'boosted'] : ['normal']
-    return modes.map(mode => mode + '/' + slot)
+    return ['normal', 'boosted'].map(mode => mode + '/' + slot)
+  },
+  canExecute(player, option) {
+    return !option.startsWith('boosted/') || player.currentRage >= 5
   },
   prepare(turn, player, choice) {
     return new CapturePhase(new CaptureContext(turn, player, choice, 10))
@@ -117,7 +129,7 @@ planning.offers(setStarter) // false
 planning.offers(swapSkills) // false
 ```
 
-`offers` 只判断当前窗口是否开放指定操作。提交时再校验参数和业务规则，无需枚举精灵、技能和位置的组合。战斗中提交的调序操作和对应的重放记录都会被拒绝，远征存档和战斗实例均保持原有排列。正式出招仍交给 Battle，宿主在提交后关闭远征操作窗口。
+`offers` 判断当前窗口是否开放指定操作。`reward.canExecute(setStarter('reserve'))` 可以在提交前检查具体参数和业务规则，无需枚举精灵、技能和位置的组合。战斗中提交的调序操作和对应的重放记录都会被拒绝，远征存档和战斗实例均保持原有排列。正式出招仍交给 Battle，宿主在提交后关闭远征操作窗口。
 
 会话同时只允许一个活动窗口。打开新窗口后，旧入口立即失效。临时禁用随窗口结束，阶段也不能以同名操作覆盖常驻定义。不同远征可以复用同一批定义。完成条件满足、宿主调用 `close()` 或会话切换窗口都会结束等待，所以宿主通过状态判断是否已领奖。阶段取消时也要关闭窗口。
 

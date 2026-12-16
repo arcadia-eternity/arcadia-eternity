@@ -18,16 +18,28 @@ interface RegisteredPlan {
 
 export type RegisteredBattleAction = Action<Player, void, string> & RegisteredPlan
 
-export function defineBattleAction({ id, options, prepare }: RegisteredPlan): RegisteredBattleAction {
+export function defineBattleAction({
+  id,
+  options,
+  prepare,
+  canExecute,
+}: RegisteredPlan & {
+  canExecute?: (player: Player, option: string) => boolean
+}): RegisteredBattleAction {
+  // Turn choices have concrete identities so marks can disable individual options.
+  const available = (player: Player) => {
+    const candidates = options(player)
+    return canExecute ? candidates.filter(option => canExecute(player, option)) : candidates
+  }
   const action = defineAction(
     id,
     z.tuple([z.string().min(1).max(256)]),
     (player: Player, option) => {
       player.selection = { type: 'action', player: player.id, action: id, option }
     },
-    options,
+    { options: available, canExecute: (player, option) => available(player).includes(option) },
   )
-  return Object.freeze({ ...action, options, prepare })
+  return Object.freeze({ ...action, options: available, prepare })
 }
 
 // Battle.setSelection validates the current seat and window, including combined replacement choices.

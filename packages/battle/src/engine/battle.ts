@@ -651,8 +651,21 @@ export class Battle extends Context {
     this.decisions.clearSelections()
   }
 
-  public setSelection(selection: PlayerSelection): boolean {
-    return this.decisions.submit(selection)
+  public get decisionWindow(): string | undefined {
+    return this.decisions.windowId
+  }
+
+  public canExecute(selection: PlayerSelection, expectedWindow?: string): boolean {
+    return this.decisions.canExecute(selection, expectedWindow)
+  }
+
+  public setSelection(selection: PlayerSelection, expectedWindow?: string): boolean {
+    return this.decisions.submit(selection, expectedWindow)
+  }
+
+  /** Trusted training edits replace the controller's current plan, without consuming a second input. */
+  public replaceControllerSelection(player: Player, choice: PlayerSelection): boolean {
+    return this.decisions.replaceControllerSelection(player, choice)
   }
 
   /** Inputs accepted through setSelection only; runtime IDs are local to this Battle. */

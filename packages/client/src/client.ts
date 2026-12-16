@@ -1,3 +1,4 @@
+import { bindSelectionWindow, selectionWindow } from '@arcadia-eternity/interface'
 import {
   type BattleState,
   type BattleMessage,
@@ -442,10 +443,18 @@ export class BattleClient {
     })
   }
 
-  async sendplayerSelection(selection: PlayerSelectionSchemaType): Promise<void> {
+  async sendplayerSelection(
+    selection: PlayerSelectionSchemaType,
+    expectedWindow = selectionWindow(selection),
+  ): Promise<void> {
     this.verifyBattleActive()
     const expectedTurn = this.currentBattleTurn ?? (await this.getBattleState()).currentTurn
-    const request = { ...selection, expectedTurn, requestId: nanoid() }
+    const request = {
+      ...selection,
+      expectedTurn,
+      requestId: nanoid(),
+      ...(expectedWindow !== undefined && { expectedWindow }),
+    }
     const roomId = this.state.roomId
 
     return new Promise((resolve, reject) => {
@@ -507,7 +516,7 @@ export class BattleClient {
     this.verifyBattleActive()
     const result = await this.socket.timeout(this.options.actionTimeout).emitWithAck('getAvailableSelection')
     if (result.status !== 'SUCCESS') throw this.parseError(result)
-    return result.data ?? []
+    return bindSelectionWindow(result.data ?? [], result.window)
   }
 
   async ready(): Promise<void> {

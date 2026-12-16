@@ -159,6 +159,7 @@ export class NativeTeamSelection {
         starterPetId,
       })
       if (
+        !normalized ||
         normalized.starterPetId !== saved.starterPetId ||
         normalized.selectedPets.length !== saved.selectedPets.length ||
         normalized.selectedPets.some((id, index) => id !== selectedPets[index])
@@ -244,36 +245,50 @@ export class NativeTeamSelection {
     if (complete) this.finish()
   }
 
-  private accept(selection: PlayerSelection): boolean {
+  canExecute(selection: PlayerSelection): boolean {
+    return this.resolve(selection) !== undefined
+  }
+
+  private resolve(selection: PlayerSelection) {
+    if (!this.active) return
     const player = this.players.find(player => player.id === selection.player)
-    if (!player) return false
-    if (selection.type === 'surrender') {
+    if (!player) return
+    // Surrender stays available even after this seat has committed.
+    if (selection.type === 'surrender') return { player, choice: null }
+    if (selection.type !== 'team-selection' || this.config.mode === 'VIEW_ONLY' || this.choices.has(player.id)) return
+    const choice = this.validateChoice(player, selection)
+    if (choice) return { player, choice }
+  }
+
+  private accept(selection: PlayerSelection): boolean {
+    const resolved = this.resolve(selection)
+    if (!resolved) return false
+    const { player, choice } = resolved
+    if (choice) this.choices.set(player.id, choice)
+    else {
       this.battle.abandonPlayer(player.id)
       this.cancel()
-      return true
     }
-    if (selection.type !== 'team-selection') throw new Error('Expected a team-selection action')
-    if (this.config.mode === 'VIEW_ONLY') return false
-    this.choices.set(player.id, this.validateChoice(player, selection))
     return true
   }
 
   private validateChoice(
     player: Player,
     selection: Extract<PlayerSelection, { type: 'team-selection' }>,
-  ): BattleTeamSelection {
+  ): BattleTeamSelection | undefined {
+    if (!Array.isArray(selection.selectedPets)) return
     const fullTeam = player.team.map(pet => pet.id)
     const selectedPets = this.config.mode === 'FULL_TEAM' ? fullTeam : [...new Set(selection.selectedPets)]
     if (
       this.config.mode === 'TEAM_SELECTION' &&
       (selectedPets.length < this.config.minTeamSize || selectedPets.length > this.config.maxTeamSize)
     )
-      throw new Error('Invalid selected team size')
-    if (selectedPets.some(id => !fullTeam.includes(id))) throw new Error('Selected pet is not in this player team')
+      return
+    if (selectedPets.some(id => !fullTeam.includes(id))) return
     const starterPetId = this.config.allowStarterSelection
       ? selection.starterPetId
       : this.defaultStarter(player, selectedPets)
-    if (!selectedPets.includes(starterPetId)) throw new Error('Invalid selected starter')
+    if (!selectedPets.includes(starterPetId)) return
     return { selectedPets, starterPetId }
   }
 

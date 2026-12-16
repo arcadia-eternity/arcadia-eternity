@@ -58,9 +58,17 @@ function decisionWindow(player: Player): DecisionContext['window'] {
 }
 
 export function chooseAction(player: Player, policy = player.controller): DecisionAction {
+  return chooseFrom(player, policy, player.battle?.getAvailableSelection(player.id) ?? [])
+}
+
+export function chooseTrainingAction(player: Player): DecisionAction {
+  return chooseFrom(player, player.controller, player.getAvailableSelection())
+}
+
+function chooseFrom(player: Player, policy: Player['controller'], candidates: PlayerSelection[]): DecisionAction {
   const battle = player.battle
   if (!battle || !policy) throw new Error('Missing battle or controller')
-  const actions = battle.getAvailableSelection(player.id).filter((action): action is DecisionAction => {
+  const actions = candidates.filter((action): action is DecisionAction => {
     if (action.type === 'surrender' || action.type === 'team-selection') return false
     if (action.type !== 'switch-skill' || action.skill === null) return true
     return battle.getSkillByID(action.skill).rage <= (action.rage ?? player.currentRage)

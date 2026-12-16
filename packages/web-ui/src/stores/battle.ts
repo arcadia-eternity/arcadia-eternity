@@ -1,3 +1,4 @@
+import { selectionWindow } from '@arcadia-eternity/interface'
 import type { LocalBattleSystem } from '@arcadia-eternity/battle/host'
 import type { TimestampedBattleMessage } from '@/symbol/battlelog'
 import { defineStore } from 'pinia'
@@ -270,11 +271,14 @@ export const useBattleStore = defineStore('battle', {
       const system = this.battleInterface
       const isCurrent = () => generation === this._initializationGeneration && this.battleInterface === system
       const surrenderWhileWaiting = selection.type === 'surrender' && this.waitingForResponse
+      const input = toRaw(selection) as PlayerSelection
+      const expectedWindow = selectionWindow(input) ?? selectionWindow(toRaw(this.availableActions[0]))
       const availableActionsCache = useCloned(this.availableActions)
       this.availableActions = []
       this.waitingForResponse = true
       try {
-        await system?.submitAction(toRaw(selection) as PlayerSelection)
+        if (expectedWindow === undefined) await system?.submitAction(input)
+        else await system?.submitAction(input, expectedWindow)
       } catch (error) {
         if (!isCurrent()) return
         if (isBattleUnavailableError(error)) {

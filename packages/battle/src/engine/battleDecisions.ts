@@ -1,9 +1,9 @@
+import { bindSelectionWindow, selectionWindow } from '@arcadia-eternity/interface'
 import {
   BattlePhase,
   BattleStatus,
   staySkillAction,
   type PlayerSelection,
-  type SwitchSkillSelection,
   type playerId,
 } from '@arcadia-eternity/const'
 import { ActionWindow } from '../systems/actionWindow'
@@ -107,7 +107,8 @@ export class BattleDecisions {
 
   private canChoose(player: Player): boolean {
     const { battle } = this
-    if (battle.switchSkillOptions) return !player.selection
+    if (player.selection) return false
+    if (battle.switchSkillOptions) return true
     return (
       !battle.simultaneousSwitchSkills || battle.currentPhase !== BattlePhase.SwitchPhase || !!battle.lockedSwitchSkills
     )
@@ -122,61 +123,94 @@ export class BattleDecisions {
     // An empty list still means the host has no decision to collect from this seat.
     if (battle.currentPhase === BattlePhase.SwitchPhase && choices.length)
       choices.push({ type: 'surrender', player: playerId })
-    return choices
+    return bindSelectionWindow(choices, this.windowId)
   }
 
-  submit(selection: PlayerSelection): boolean {
+  /** Both seats see the same key. A partial checkpoint already includes the locked seat in its log. */
+  get windowId(): string | undefined {
+    const { battle } = this
+    if (this.active && !this.active.window.isOpen) return
+    if (battle.status !== BattleStatus.OnBattle) return
+    if (battle.currentPhase !== BattlePhase.SelectionPhase && battle.currentPhase !== BattlePhase.SwitchPhase) return
+    const committed = Number(!!battle.playerA.selection) + Number(!!battle.playerB.selection)
+    return `${battle.currentTurn}/${battle.currentPhase}/${this.log.length - committed}`
+  }
+
+  canExecute(selection: PlayerSelection, expectedWindow?: string): boolean {
+    return this.resolve(selection, expectedWindow) !== undefined
+  }
+
+  submit(selection: PlayerSelection, expectedWindow?: string): boolean {
     const { battle } = this
     battle.assertRunning()
-    // Effects may emit messages before a prompt is ready.
-    if (battle.phaseManager.getCurrentPhase() instanceof SynchronousPhase) return false
-    if (battle.status !== BattleStatus.OnBattle) return false
-    if (battle.currentPhase !== BattlePhase.SelectionPhase && battle.currentPhase !== BattlePhase.SwitchPhase)
-      return false
+    const choice = this.resolve(selection, expectedWindow)
+    if (!choice) return false
     // A restored checkpoint accepts input immediately, even before the async phase resumes its wait.
     const decision =
       this.active ??
       this.open(battle.currentPhase === BattlePhase.SwitchPhase ? battle.switchDecisionPlayers() : undefined)
-    const accepted = decision.window.submit(selection)
-    if (accepted && selection.type !== 'surrender')
-      battle.timerManager.handlePlayerSelectionChange(selection.player, true)
+    const accepted = decision.window.submit(choice)
+    if (accepted && choice.type !== 'surrender') battle.timerManager.handlePlayerSelectionChange(choice.player, true)
     return accepted
   }
 
-  private accept(selection: PlayerSelection): boolean {
+  private resolve(selection: PlayerSelection, expectedWindow?: string): PlayerSelection | undefined {
     const { battle } = this
+    const window = this.windowId
+    expectedWindow ??= selectionWindow(selection)
+    if (!window || (expectedWindow !== undefined && expectedWindow !== window)) return
+    if (battle.phaseManager.getCurrentPhase() instanceof SynchronousPhase) return
     const player = [battle.playerA, battle.playerB].find(p => p.id === selection.player)
-    if (!player) return false
-    // Surrender ends the battle even when this player has already committed a switch or has no switch to make.
+    if (!player) return
     if (selection.type === 'surrender') {
-      if (battle.currentPhase !== BattlePhase.SwitchPhase && !player.canSelect(selection)) return false
-      this.recordSelection(selection)
-      executeSelection(player, selection)
-      return true
+      if (battle.currentPhase !== BattlePhase.SwitchPhase && !player.canSelect(selection)) return
+      return { type: 'surrender', player: player.id }
     }
-    if (!this.canChoose(player)) return false
-    if (battle.switchSkillOptions && (selection.type === 'switch-skill' || selection.type === 'use-skill')) {
-      const { skill } = selection
-      const pet = selection.type === 'switch-skill' ? selection.pet : player.activePet.id
-      const option = battle.switchSkillOptions.find(
-        (s): s is SwitchSkillSelection =>
-          s.type === 'switch-skill' && s.player === player.id && s.pet === pet && s.skill === skill,
-      )
-      if (!option) return false
-      if (selection.type === 'use-skill') {
+    if (!this.canChoose(player)) return
+    if (battle.switchSkillOptions && selection.type === 'use-skill') {
+      return battle.switchSkillOptions.find(option => {
+        if (option.type !== 'switch-skill' || option.player !== player.id) return false
         const direct = staySkillAction(option, player.activePet)
-        if (!direct || selection.target !== direct.target) return false
-      }
-      selection = option
-    } else if (selection.type === 'action') {
-      // Commit only the offered identity. Extra properties from a caller never reach the phase or log.
-      const requested = selection
-      const offered = player.getAvailableSelection().find(option => sameSelection(option, requested))
-      if (!offered) return false
-      selection = offered
-    } else if (!player.canSelect(selection)) return false
-    executeSelection(player, selection)
-    this.recordSelection(selection)
+        return direct && sameSelection(direct, selection)
+      })
+    }
+    // Commit the canonical option, never caller-supplied previews or extra properties.
+    return player.getAvailableSelection().find(option => sameSelection(option, selection))
+  }
+
+  private accept(choice: PlayerSelection): boolean {
+    const player = this.battle.getPlayerByID(choice.player)
+    // A surrender emits BattleEnd synchronously; listeners must already see the input.
+    if (choice.type === 'surrender') this.recordSelection(choice)
+    executeSelection(player, choice)
+    if (choice.type !== 'surrender') this.recordSelection(choice)
+    return true
+  }
+
+  replaceControllerSelection(player: Player, choice: PlayerSelection): boolean {
+    this.battle.assertRunning()
+    if (
+      !player.controller ||
+      player.battle !== this.battle ||
+      !player.selection ||
+      !this.windowId ||
+      this.battle.switchSkillOptions ||
+      choice.type === 'surrender' ||
+      choice.type === 'team-selection'
+    )
+      return false
+    const offered = player.getAvailableSelection().find(option => sameSelection(option, choice))
+    const record = this.log.findLast(entry => entry.selection.player === player.id)
+    if (
+      !offered ||
+      !record ||
+      record.turn !== this.battle.currentTurn ||
+      record.phase !== this.battle.currentPhase ||
+      !sameSelection(player.selection, record.selection)
+    )
+      return false
+    executeSelection(player, offered)
+    record.selection = { ...offered }
     return true
   }
 

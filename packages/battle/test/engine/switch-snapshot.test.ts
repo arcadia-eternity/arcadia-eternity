@@ -80,7 +80,11 @@ async function switchWait(
   const run = running(battle.startBattle())
   await battle.waitForInputReady()
   if (options.dual) {
-    submit(battle, a, 'use-skill')
+    if (options.ai) {
+      expect(a.selection?.type).toBe('use-skill')
+      expect(battle.setSelection(a.getAvailableSkills()[0])).toBe(false)
+      expect(battle.getActionLog()).toHaveLength(1)
+    } else submit(battle, a, 'use-skill')
     submit(battle, b, 'use-skill')
   } else {
     // The reserve has the knockout move; reach the switch through actual turn resolution.
@@ -130,9 +134,17 @@ for (const accepted of ['none', 'forced', 'reward-skip', 'reward-switch'] as con
     const { battle, catalog, run, counters } = await switchWait()
     expect(battle.pendingForcedSwitches.map(player => player.id)).toEqual(['B'])
     expect(battle.pendingFaintSwitch?.id).toBe('A')
+    const window = battle.decisionWindow
+    expect(window).toEqual(expect.any(String))
     if (accepted === 'forced') submit(battle, battle.playerB, 'switch-pet')
     if (accepted === 'reward-skip') submit(battle, battle.playerA, 'do-nothing')
     if (accepted === 'reward-switch') submit(battle, battle.playerA, 'switch-pet')
+    expect(battle.decisionWindow).toBe(window)
+    for (const player of [battle.playerA, battle.playerB]) {
+      if (!player.selection) continue
+      expect(battle.getAvailableSelection(player.id)).toEqual([])
+      expect(battle.setSelection(player.selection)).toBe(false)
+    }
     const before = battle.getState(undefined, true)
     const saved = JSON.parse(JSON.stringify(snapshotBattle(battle, catalog)))
     expect(saved.boundary).toBe('switch')
@@ -140,6 +152,11 @@ for (const accepted of ['none', 'forced', 'reward-skip', 'reward-switch'] as con
     const counts = { ...counters }
     const expectedEvents = eventLog(battle)
     await finishWait(battle)
+    expect(battle.currentTurn).toBe(before.currentTurn)
+    expect(battle.decisionWindow).not.toBe(window)
+    const next = battle.getAvailableSelection(battle.playerA.id)[0]
+    expect(battle.canExecute(next)).toBe(true)
+    expect(battle.setSelection(next, window)).toBe(false)
     const expectedNext = battle.getState(undefined, true)
     // Reward switching swaps out the knockout move, so the immediate next stable wait is the common comparison point.
     if (accepted !== 'reward-switch') await finishBattle(battle, run)
@@ -151,6 +168,7 @@ for (const accepted of ['none', 'forced', 'reward-skip', 'reward-switch'] as con
     await battle.cleanup()
     const restored = restoreBattle(saved, catalog)
     battles.push(restored)
+    expect(restored.decisionWindow).toBe(window)
     expect(restored.getState(undefined, true)).toEqual(before)
     expect([restored.playerA.selection, restored.playerB.selection]).toEqual(selections)
     expect(restored.isSnapshotBoundary()).toBe(true)
