@@ -24,6 +24,7 @@
 - id: mark_huoyao
   config:
     persistent: true
+    keepOnSwitchOut: true
     stackable: false
     maxStacks: 1
   effect:

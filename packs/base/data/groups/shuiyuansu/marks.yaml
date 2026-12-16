@@ -6,7 +6,7 @@
     duration: -1
     persistent: true
     stackable: false
-    keepOnSwitchOut: false
+    keepOnSwitchOut: true
   effect:
     - effect_mark_drain_5_opponent_hp_at_turn_end
 - id: mark_shuiyuanhudun

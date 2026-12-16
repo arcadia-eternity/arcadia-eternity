@@ -1,4 +1,4 @@
-# 跨战斗的属性、参数和实体状态
+# 跨战斗的属性、参数、实体状态与阶段
 
 从 `@arcadia-eternity/battle/systems` 引入独立系统。战斗内容继续从 `/engine` 或 `/authoring` 引入原有 API。两边共享计算和校验逻辑，各自管理实例及其生命周期。
 
@@ -48,6 +48,33 @@ restored.get(kills) // 1
 stats.destroy()
 config.destroy()
 ```
+
+## 用 Phase 组织跨战斗流程
+
+远征可以持有自己的 `PhaseManager<Expedition>`。主循环和奖励选择继承 `InteractivePhase`，同步结算继承 `SynchronousPhase`。两个类型的第一个参数是宿主类型，第二个参数是本阶段的上下文类型，可以直接用普通对象。
+
+```ts
+class ExpeditionLoopPhase extends InteractivePhase<Expedition, Progress> {
+  protected createContext() {
+    return this.host.progress
+  }
+
+  protected async executeOperation() {
+    const { phases, progress } = this.host
+    while (progress.pending || progress.wins < 2) {
+      const step = progress.pending ? new RewardPhase(this.host) : new ExpeditionBattlePhase(this.host)
+      const result = await phases.runAsync(step)
+      if (!result.success || this.isCancelled()) return
+    }
+  }
+}
+```
+
+- 每场战斗仍有独立的 `Battle` 和阶段管理器。外层等待战斗结束，再用战果推进进度。战斗执行预算、临时效果与参数作用域都在内层处理。
+- 同步子阶段调用 `run`，交互子阶段调用 `await runAsync`。同一个管理器按嵌套顺序执行，每次调用都要创建新的阶段实例。取消等待输入的阶段时，在 `onCancel` 中解除等待，恢复执行后检查取消状态。宿主结束时调用 `await phases.cleanup()`。
+- 存档由宿主定义。在奖励选择处保存已结算进度和待选奖励。读档时重建宿主和主循环，先消费待选奖励，避免重复战斗和结算。战斗中途存档仍需单独保存战斗快照。
+
+[两场连战样例](../test/engine/expedition-loop.test.ts)演示了奖励选择、取消与读档。
 
 ## 归属和清理
 

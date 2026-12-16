@@ -6,7 +6,10 @@ async function useStaticRules(page: Page, rules: import('@arcadia-eternity/proto
   await page.route('**/official-content/release.json', async route => {
     const response = await route.fetch()
     const release = await response.json()
-    release.environments.find((doc: { id: string }) => doc.id === release.defaultEnvironment).rules = rules
+    const doc = release.environments.find((entry: { id: string }) => entry.id === release.defaultEnvironment)
+    doc.rules = rules
+    doc.packages = { '@arcadia-eternity/data-pack-base': release.version }
+    release.packages.find((entry: { id: string }) => entry.id === doc.id).dependencies = doc.packages
     await route.fulfill({ response, json: release })
   })
 }

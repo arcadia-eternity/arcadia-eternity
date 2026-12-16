@@ -15,6 +15,7 @@ import type {
 } from '@arcadia-eternity/content-sdk/management-workspace'
 import { checkPresentationMedia, SkinReleaseSchema, SKIN_MANIFEST_MAX_BYTES } from '@arcadia-eternity/schema'
 import { canonical } from '@arcadia-eternity/pack-loader/native'
+import { matchesShippedPacks, readShippedPacks } from '@arcadia-eternity/pack-loader/browser-install'
 import {
   browserWorkspaceSnapshot,
   readBrowserInstallation,
@@ -256,6 +257,25 @@ async function prepareImport(input: BrowserImport, report: ReportProgress) {
   return { ...result, document, files }
 }
 
+async function matchesBundledFiles(
+  dependencies: Record<string, string>,
+  replay: Awaited<ReturnType<typeof replayNpmLock>>,
+) {
+  if (!matchesShippedPacks(dependencies) || replay.packages.size !== Object.keys(dependencies).length) return false
+  let expectedFiles = 0
+  for (const pin of await readShippedPacks(dependencies)) {
+    const location = 'node_modules/' + pin.name
+    const installed = replay.packages.get(location)
+    if (installed?.resolved !== pin.resolved || installed.integrity !== pin.integrity) return false
+    for (const [path, bytes] of pin.files) {
+      const file = replay.transferFiles.get(location + '/' + path)
+      if (!file || file.length !== bytes.length || !file.every((byte, index) => byte === bytes[index])) return false
+      expectedFiles++
+    }
+  }
+  return replay.transferFiles.size === expectedFiles
+}
+
 export async function assembleLockedEnvironment(
   document: EnvironmentExport['document'],
   replay: Awaited<ReturnType<typeof replayNpmLock>>,
@@ -277,6 +297,7 @@ export async function assembleLockedEnvironment(
     name: document.name,
     direct: Object.keys(dependencies),
     rules: document.rules,
+    shipped: !!host?.official && (await matchesBundledFiles(document.packages, replay)),
   })
   const skins = await captureBrowserSkins(undefined, installation, material.assets)
   return { info, material: { ...material, skins } }

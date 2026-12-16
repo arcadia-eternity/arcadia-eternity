@@ -1,6 +1,6 @@
 {
   "name": "@arcadia-eternity/content-sdk",
-  "version": "6.29.0",
+  "version": "6.30.0",
   "license": "MIT",
   "type": "module",
   "engines": {

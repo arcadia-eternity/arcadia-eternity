@@ -15,3 +15,5 @@ export {
   type ModifierOperation,
 } from './src/systems/modifier'
 export { ConfigSystem, ConfigModifier, ConfigModifierType, type ConfigValue } from './src/systems/config'
+export { Phase, SynchronousPhase, InteractivePhase, PhaseState, type PhaseResult } from './src/systems/phase'
+export { PhaseManager } from './src/systems/phaseManager'

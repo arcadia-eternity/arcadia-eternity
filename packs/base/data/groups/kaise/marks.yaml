@@ -4,7 +4,7 @@
 - id: mark_huomiao
   config:
     duration: -1
-    keepOnSwitchOut: false
+    keepOnSwitchOut: true
     maxStacks: 2
     persistent: true
     stackable: true

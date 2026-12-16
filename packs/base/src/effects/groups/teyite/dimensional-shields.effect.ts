@@ -3,10 +3,11 @@ import {
   attributeModifierPoints,
   conditions,
   defineEffects,
+  defineEffectState,
   EffectTrigger,
   ops,
   targets,
-  type EffectFrame,
+  values,
 } from '@arcadia-eternity/battle/authoring'
 import { effectGroup, type EffectLoadingContext } from '@arcadia-eternity/battle/effect-loading'
 import { below } from '../../shared/attributes/number-conditions'
@@ -16,35 +17,46 @@ import { markOnHit } from '../../shared/marks/apply-mark'
 import { ownerHasActiveMark, opponentHasMark, requireMark } from '../../shared/marks/mark-queries'
 import { onSkillHit } from '../../shared/skills/skill-events'
 
+const areaActive = defineEffectState({ id: 'base:trait-area-active', type: 'boolean', default: true })
+
 function defenseAdvantage(points: number) {
-  const defenses = ['def', 'spd'] as const
-  const boost = actions.sequence(
-    ...defenses.map(stat =>
-      targets.ownerPet.apply(ops.addAttributeModifier(stat, 'delta', attributeModifierPoints(points))),
-    ),
-  )
-  const adjustOpponent = (delta: number) =>
-    actions.sequence(
-      ...defenses.map(stat =>
-        targets.opponentActive.apply(ops.addAttributeModifier(stat, 'delta', attributeModifierPoints(delta))),
+  // Each target keeps its own captured contribution. Rebinding to zero suspends it while benched.
+  const adjust = (side: 'owner' | 'opponent') => {
+    const target = side === 'owner' ? targets.ownerPet : targets.opponentActive
+    const amount = values
+      .effectState(areaActive)
+      .map(active => attributeModifierPoints(active ? (side === 'owner' ? points : -points) : 0))
+      .capture({ key: 'strength', scope: 'binding' })
+    return actions.sequence(
+      ...(['def', 'spd'] as const).map(attribute =>
+        target.apply(
+          ops.bindAttribute({
+            key: `${side}-${attribute}`,
+            attribute,
+            operation: 'delta',
+            value: amount,
+            lifetime: 'sourceMark',
+            missing: 'detach',
+          }),
+        ),
       ),
     )
-  const lower = adjustOpponent(-points)
-  const restore = adjustOpponent(points)
+  }
   return {
     triggers: [EffectTrigger.OnMarkCreated, EffectTrigger.OnSwitchIn, EffectTrigger.OnSwitchOut] as const,
-    apply: actions.custom([boost, lower, restore], (ctx: EffectFrame) => {
-      if (ctx.trigger === EffectTrigger.OnMarkCreated) {
-        boost(ctx)
-        lower(ctx)
-      } else if (
-        (ctx.trigger === EffectTrigger.OnSwitchIn || ctx.trigger === EffectTrigger.OnSwitchOut) &&
-        ctx.parent.origin === ctx.read(targets.opponentPlayer.first())
-      ) {
-        if (ctx.trigger === EffectTrigger.OnSwitchOut) restore(ctx)
-        else lower(ctx)
-      }
-    }),
+    when: conditions.ownerIsActive,
+    apply: actions.sequence(
+      ctx => ctx.ops.setEffectState(areaActive, ctx.trigger !== EffectTrigger.OnSwitchOut),
+      actions.choose(
+        conditions.any(
+          conditions.ownerSwitchesIn,
+          conditions.ownerSwitchesOut,
+          ctx => ctx.trigger === EffectTrigger.OnMarkCreated,
+        ),
+        adjust('owner'),
+      ),
+      adjust('opponent'),
+    ),
   }
 }
 

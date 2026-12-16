@@ -4,7 +4,7 @@
     persistent: true
     stackable: false
     destroyable: true
-    keepOnSwitchOut: false
+    keepOnSwitchOut: true
   effect:
     - effect_mark_increase_incoming_critical_attack_damage_25_percent
 - id: mark_binglingjing

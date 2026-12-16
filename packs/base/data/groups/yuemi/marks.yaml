@@ -7,7 +7,7 @@
     stackable: true
     stackStrategy: refresh
     destroyable: true
-    keepOnSwitchOut: false
+    keepOnSwitchOut: true
   effect:
     - effect_mark_block_stat_drop_below_two_stages_or_three_offensive_with_yinhen
 - id: mark_jinian

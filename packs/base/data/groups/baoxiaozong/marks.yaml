@@ -29,7 +29,7 @@
     stackStrategy: refresh
     maxStacks: 1
     destroyable: true
-    keepOnSwitchOut: false
+    keepOnSwitchOut: true
   effect:
     - effect_mark_boost_grass_damage_with_salty_filling
 - id: mark_tianxinzong
@@ -40,7 +40,7 @@
     stackStrategy: refresh
     maxStacks: 1
     destroyable: true
-    keepOnSwitchOut: false
+    keepOnSwitchOut: true
   effect:
     - effect_mark_boost_healing_with_sweet_filling
 - id: mark_zongyebaoguo

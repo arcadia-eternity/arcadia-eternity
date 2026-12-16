@@ -1,4 +1,5 @@
 import type { EffectTrigger } from '@arcadia-eternity/const'
+import { Phase } from '../../systems/phase'
 import type { Effect } from '../effect'
 import type { SkillInstance } from '../skill'
 import type { MarkInstance } from '../mark'
@@ -6,225 +7,35 @@ import type { Context } from '../context'
 import type { Battle } from '../battle'
 import { ConfigModifier, ConfigDurationType, ConfigModifierType, type ConfigValue } from '../config'
 
-/**
- * Phase execution state
- */
-export enum PhaseState {
-  Pending = 'pending',
-  Initializing = 'initializing',
-  Executing = 'executing',
-  Completed = 'completed',
-  Failed = 'failed',
-  Cancelled = 'cancelled',
-}
+export { PhaseState, type PhaseResult } from '../../systems/phase'
 
-/**
- * Phase execution result
- */
-export interface PhaseResult {
-  success: boolean
-  state: PhaseState
-  error?: Error
-  data?: any
-}
-
-/**
- * Interface establishing Phase-Context relationship
- */
 export interface PhaseContext<TContext extends Context = Context> {
   context: TContext
   phase: BattlePhaseBase<TContext>
 }
 
-/**
- * Abstract base class for all battle phases
- * Implements the core lifecycle and integration with the existing effect system
- */
-export abstract class BattlePhaseBase<TContext extends Context = Context> {
-  public state: PhaseState = PhaseState.Pending
+export abstract class BattlePhaseBase<TContext extends Context = Context> extends Phase<Battle, TContext> {
+  readonly interactive: boolean = false
   public phaseType?: import('../config').PhaseType
-  public result?: PhaseResult
-  protected _context?: TContext
   private temporaryEffectTargets?: Set<SkillInstance | MarkInstance>
   protected configModifierCleanups: (() => void)[] = []
 
-  constructor(
-    public readonly battle: Battle,
-    public readonly id: string = `${Date.now()}-${Math.random().toString(36).substr(2, 9)}`,
-  ) {}
-
-  /**
-   * Get the context associated with this phase
-   */
-  get context(): TContext | undefined {
-    return this._context
+  get battle(): Battle {
+    return this.host
   }
 
-  /**
-   * Abstract method to create the context for this phase
-   */
-  protected abstract createContext(): TContext
-
-  /**
-   * Abstract method to execute the core operation logic
-   */
-  protected abstract executeOperation(): void
-
-  /**
-   * Initialize the phase - create context and prepare for execution
-   */
-  public initialize(): void {
-    if (this.state !== PhaseState.Pending) {
-      throw new Error(`Cannot initialize phase in state: ${this.state}`)
-    }
-
-    this.state = PhaseState.Initializing
-
-    try {
-      this._context = this.createContext()
-      this.onInitialize()
-      this.state = PhaseState.Pending // Ready for execution
-    } catch (error) {
-      this.state = PhaseState.Failed
-      this.result = {
-        success: false,
-        state: this.state,
-        error: error instanceof Error ? error : new Error(String(error)),
-      }
-      throw error
-    }
+  protected override runSyncOperation(): void {
+    this.battle.executionBudget.run(this.battle.currentTurn, () => super.runSyncOperation())
   }
 
-  /**
-   * Execute the phase (synchronous version)
-   */
-  public execute(): PhaseResult {
-    if (this.state !== PhaseState.Pending) {
-      throw new Error(`Cannot execute phase in state: ${this.state}`)
-    }
-
-    if (!this._context) {
-      throw new Error('Phase not initialized - context is missing')
-    }
-
-    this.state = PhaseState.Executing
-
-    try {
-      // Execute the core operation
-      this.battle.executionBudget.run(this.battle.currentTurn, () => this.executeOperation())
-      if (this.isCancelled()) return this.result!
-      this.state = PhaseState.Completed
-      this.result = {
-        success: true,
-        state: this.state,
-      }
-
-      this.onComplete()
-
-      return this.result
-    } catch (error) {
-      this.state = PhaseState.Failed
-      this.result = {
-        success: false,
-        state: this.state,
-        error: error instanceof Error ? error : new Error(String(error)),
-      }
-
-      this.onError(this.result.error!)
-      throw error
-    }
-  }
-
-  /**
-   * Execute the phase asynchronously (for async phases)
-   */
-  public async executeAsync(): Promise<PhaseResult> {
-    if (this.state !== PhaseState.Pending) {
-      throw new Error(`Cannot execute phase in state: ${this.state}`)
-    }
-
-    if (!this._context) {
-      throw new Error('Phase not initialized - context is missing')
-    }
-
-    this.state = PhaseState.Executing
-
-    try {
-      // Execute the core operation
-      await this.executeOperationAsync()
-
-      if (this.isCancelled()) return this.result!
-      this.state = PhaseState.Completed
-      this.result = {
-        success: true,
-        state: this.state,
-      }
-
-      await this.onCompleteAsync()
-
-      return this.result
-    } catch (error) {
-      this.state = PhaseState.Failed
-      this.result = {
-        success: false,
-        state: this.state,
-        error: error instanceof Error ? error : new Error(String(error)),
-      }
-
-      await this.onErrorAsync(this.result.error!)
-      throw error
-    }
-  }
-
-  /**
-   * Execute operation asynchronously (default implementation calls sync version)
-   */
-  protected async executeOperationAsync(): Promise<void> {
-    this.executeOperation()
-  }
-
-  // Async lifecycle hooks - default implementations call sync versions
-  protected async onInitializeAsync(): Promise<void> {
-    this.onInitialize()
-  }
-  protected async onCompleteAsync(): Promise<void> {
-    this.onComplete()
-  }
-  protected async onErrorAsync(error: Error): Promise<void> {
-    this.onError(error)
-  }
-  protected async onCancelAsync(): Promise<void> {
-    this.onCancel()
-  }
-  protected async onCleanupAsync(): Promise<void> {
-    this.onCleanup()
-  }
-
-  /**
-   * Cancel the phase execution
-   */
-  public cancel(): void {
-    if (this.state === PhaseState.Completed || this.state === PhaseState.Failed) {
-      return // Already finished
-    }
-
-    this.state = PhaseState.Cancelled
-    this.result = {
-      success: false,
-      state: this.state,
-    }
-
-    this.onCancel()
-  }
-
-  /**
-   * Cleanup phase resources
-   */
-  public cleanup(): void {
+  override cleanup(): void {
     this.releaseEffects()
+    super.cleanup()
+  }
 
-    this.onCleanup()
-    this._context = undefined
+  override async cleanupAsync(): Promise<void> {
+    this.releaseEffects()
+    await super.cleanupAsync()
   }
 
   /**
@@ -302,85 +113,10 @@ export abstract class BattlePhaseBase<TContext extends Context = Context> {
     this.configModifierCleanups.forEach(cleanup => cleanup())
     this.configModifierCleanups.length = 0
   }
-
-  // Lifecycle hooks - can be overridden by subclasses
-  protected onInitialize(): void {}
-  protected onComplete(): void {}
-  protected onError(_error: Error): void {}
-  protected onCancel(): void {}
-  protected onCleanup(): void {}
-
-  /**
-   * Check if the phase can be executed
-   */
-  public canExecute(): boolean {
-    return this.state === PhaseState.Pending && this._context !== undefined
-  }
-
-  /**
-   * Check if the phase is finished (completed, failed, or cancelled)
-   */
-  public isCancelled(): boolean {
-    return this.state === PhaseState.Cancelled
-  }
-
-  public isFinished(): boolean {
-    return [PhaseState.Completed, PhaseState.Failed, PhaseState.Cancelled].includes(this.state)
-  }
-
-  /**
-   * Get a string representation of the phase for debugging
-   */
-  public toString(): string {
-    return `${this.constructor.name}[${this.id}](${this.state})`
-  }
 }
 
-/**
- * Base class for synchronous phases that don't need to wait for external input
- * These phases execute immediately without async operations
- */
 export abstract class SynchronousPhase<TContext extends Context = Context> extends BattlePhaseBase<TContext> {
-  /**
-   * Abstract method to execute the core operation logic synchronously
-   */
   protected abstract executeOperation(): void
-
-  /**
-   * Execute the phase synchronously - override the execute method
-   */
-  public execute(): PhaseResult {
-    if (!this.canExecute()) {
-      throw new Error(`Cannot execute phase in state: ${this.state}`)
-    }
-
-    this.state = PhaseState.Executing
-
-    try {
-      // Execute the core operation synchronously (no await)
-      this.battle.executionBudget.run(this.battle.currentTurn, () => this.executeOperation())
-
-      if (this.isCancelled()) return this.result!
-      this.state = PhaseState.Completed
-      this.result = {
-        success: true,
-        state: this.state,
-      }
-
-      this.onComplete()
-      return this.result
-    } catch (error) {
-      this.state = PhaseState.Failed
-      this.result = {
-        success: false,
-        state: this.state,
-        error: error instanceof Error ? error : new Error(String(error)),
-      }
-
-      this.onError(this.result.error!)
-      throw error
-    }
-  }
 }
 
 /** A synchronous phase operating on the event supplied by its caller. */
@@ -397,106 +133,7 @@ export abstract class ContextPhase<T extends Context & { readonly battle: Battle
   }
 }
 
-/**
- * Base class for phases that need to wait for external input (like player selections)
- * These phases override the base class methods to support asynchronous operations
- */
 export abstract class InteractivePhase<TContext extends Context = Context> extends BattlePhaseBase<TContext> {
-  /**
-   * Abstract method to execute the core operation logic asynchronously
-   */
+  override readonly interactive = true
   protected abstract executeOperation(): Promise<void>
-
-  /**
-   * Initialize the phase asynchronously
-   */
-  public async initializeAsync(): Promise<void> {
-    if (this.state !== PhaseState.Pending) {
-      throw new Error(`Cannot initialize phase in state: ${this.state}`)
-    }
-
-    this.state = PhaseState.Initializing
-
-    try {
-      this._context = this.createContext()
-      await this.onInitializeAsync()
-      this.state = PhaseState.Pending // Ready for execution
-    } catch (error) {
-      this.state = PhaseState.Failed
-      this.result = {
-        success: false,
-        state: this.state,
-        error: error instanceof Error ? error : new Error(String(error)),
-      }
-      throw error
-    }
-  }
-
-  /**
-   * Execute the phase asynchronously
-   */
-  public async executeAsync(): Promise<PhaseResult> {
-    if (this.state !== PhaseState.Pending) {
-      throw new Error(`Cannot execute phase in state: ${this.state}`)
-    }
-
-    if (!this._context) {
-      throw new Error('Phase not initialized - context is missing')
-    }
-
-    this.state = PhaseState.Executing
-
-    try {
-      // Execute the core operation
-      await this.executeOperation()
-
-      if (this.isCancelled()) return this.result!
-      this.state = PhaseState.Completed
-      this.result = {
-        success: true,
-        state: this.state,
-      }
-
-      await this.onCompleteAsync()
-
-      return this.result
-    } catch (error) {
-      this.state = PhaseState.Failed
-      this.result = {
-        success: false,
-        state: this.state,
-        error: error instanceof Error ? error : new Error(String(error)),
-      }
-
-      await this.onErrorAsync(this.result.error!)
-      throw error
-    }
-  }
-
-  /**
-   * Cancel the phase execution asynchronously
-   */
-  public async cancelAsync(): Promise<void> {
-    if (this.state === PhaseState.Completed || this.state === PhaseState.Failed) {
-      return // Already finished
-    }
-
-    this.state = PhaseState.Cancelled
-    this.result = {
-      success: false,
-      state: this.state,
-    }
-
-    await this.onCancelAsync()
-  }
-
-  /**
-   * Cleanup phase resources asynchronously
-   */
-  public async cleanupAsync(): Promise<void> {
-    this.releaseEffects()
-
-    await this.onCleanupAsync()
-    this._context = undefined
-  }
 }

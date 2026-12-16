@@ -2,6 +2,7 @@ import { createHash } from 'node:crypto'
 import { readFileSync } from 'node:fs'
 import { gzipSync, gunzipSync } from 'node:zlib'
 import { packTar, unpackTar } from 'modern-tar'
+import { readShippedPacks } from '@arcadia-eternity/pack-loader/node'
 import type { Page } from 'playwright/test'
 
 function fixture(body: Buffer) {
@@ -77,7 +78,12 @@ export async function patchOfficialContent(
     ),
   )
   release.sha256 = createHash('sha256').update(archive).digest('hex')
-  if (rules) release.environments.find((doc: { id: string }) => doc.id === release.defaultEnvironment).rules = rules
+  if (rules) {
+    const doc = release.environments.find((entry: { id: string }) => entry.id === release.defaultEnvironment)
+    doc.rules = rules
+    doc.packages = { [pkg.name]: pkg.version }
+    release.packages.find((entry: { id: string }) => entry.id === doc.id).dependencies = doc.packages
+  }
   await page.route('**/official-content/release.json', route => route.fulfill({ json: release }))
   await page.route('**/official-content/' + release.sha256 + '.tgz', route => route.fulfill({ body: archive }))
   return { archive, release }
@@ -92,10 +98,20 @@ export async function prepareLocalBattle(
   stubMovies = false,
 ) {
   await page.addInitScript(value => localStorage.setItem('gameSetting.battleRenderer', JSON.stringify(value)), renderer)
+  const release = await (await page.request.get('/official-content/release.json')).json()
+  const shared = new Set<string>()
+  const dependencies = release.environments.find((entry: { id: string }) => entry.id === 'random-battle')?.packages
+  if (dependencies && Object.keys(dependencies).length > 1) {
+    for (const pack of await readShippedPacks(dependencies)) {
+      const json = (path: string) => JSON.parse(new TextDecoder().decode(pack.files.get(path)))
+      for (const resource of json(json('package.json').arcadia.presentation).resources) shared.add(resource.source)
+    }
+  }
   await patchOfficialContent(
     page,
     (presentation, skins) => {
       for (const resource of [...presentation.resources, ...skins.resources]) {
+        if (shared.has(resource.source)) continue
         if (cdnMedia.test(resource.source)) resource.sha256 = mediaFixture(resource.source).sha256
         if (stubMovies && resource.source.endsWith('.swf')) resource.sha256 = movie.sha256
       }
@@ -105,6 +121,7 @@ export async function prepareLocalBattle(
   if (stubMovies) await page.route(/^https:\/\/.+\.swf$/, route => route.fulfill({ body: movie.body }))
   await page.route(cdnMedia, async route => {
     const url = route.request().url()
+    if (shared.has(url)) return route.fallback()
     if (portraitDelayMs && portraitUrl.test(url)) await new Promise(resolve => setTimeout(resolve, portraitDelayMs))
     await route.fulfill({
       contentType: url.endsWith('.mp3') ? 'audio/mpeg' : 'image/png',

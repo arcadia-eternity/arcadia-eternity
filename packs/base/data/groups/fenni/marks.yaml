@@ -9,7 +9,7 @@
     stackable: false
     stackStrategy: refresh
     destroyable: true
-    keepOnSwitchOut: false
+    keepOnSwitchOut: true
   tags: []
   effect:
     - effect_mark_amplify_outgoing_fire_attack_damage_25_percent

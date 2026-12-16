@@ -155,11 +155,17 @@ export async function catalogMaterialDigest(root: string) {
 export async function verifiedShippedBase(root: string, installation: NpmProjectInspection) {
   const base = installation.packages.find(pkg => pkg.officialHost)
   if (!base || installation.packages.length === 1) return
-  const dependencies = Object.fromEntries(installation.packages.map(pkg => [pkg.name, pkg.resolved ?? pkg.version]))
+  const dependencies = Object.fromEntries(installation.packages.map(pkg => [pkg.name, pkg.version]))
   if (Object.keys(dependencies).length !== installation.packages.length || !matchesShippedPacks(dependencies)) return
   for (const pin of await readShippedPacks(dependencies)) {
     const pkg = installation.packages.find(entry => entry.name === pin.name)
-    if (!pkg?.manifest || pkg.location !== `node_modules/${pin.name}` || pkg.integrity !== pin.integrity) return
+    if (
+      !pkg?.manifest ||
+      pkg.location !== `node_modules/${pin.name}` ||
+      pkg.integrity !== pin.integrity ||
+      pkg.resolved !== pin.resolved
+    )
+      return
     for (const [path, bytes] of pin.files) {
       const expected =
         path === 'package.json' ? Buffer.from(JSON.stringify(JSON.parse(Buffer.from(bytes).toString()))) : bytes
@@ -194,7 +200,7 @@ export async function stageCatalogProject(directory: string, root: string, depen
     if (dependencies[name] !== version) throw Error('SHIPPED_BASE_MISMATCH')
     for (const pack of await readShippedPacks(dependencies)) {
       const { name, version, resolved, integrity } = pack
-      project.dependencies[name] = resolved
+      project.dependencies[name] = version
       const location = `node_modules/${name}`
       packages[location] = { name, version, resolved, integrity, dependencies: pack.dependencies }
       for (const [path, bytes] of pack.files) {

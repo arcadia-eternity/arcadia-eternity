@@ -661,7 +661,7 @@ it('群心满天 is a 160-power Climax move and 红心射线 deals damage', asyn
   expect(ray[ray.length - 1]?.damage ?? 0).toBeGreaterThan(0)
 })
 
-it('clears 红心印记 on switch and restores battle-start marks without duplication through a snapshot', async () => {
+it('快照恢复红心印记层数且不重复创建特性和纹章', async () => {
   const { battle, a, b, directory } = start(testData, [
     team('A', [
       kadunPet(KADUN, ['skill_hongxinyinji', 'skill_taohongyinji'], { maxHp: 8000 }),
@@ -717,7 +717,7 @@ it('红心连接 share reduces a would-be lethal hit to 3/4 and the owner surviv
   expect(lethal.combo.run.a.activePet.currentHp).toBeGreaterThan(0)
 })
 
-it('clears 红心印记 on switch while the battle-start ability/emblem marks follow the pet', async () => {
+it('红心印记随原精灵保留，换上的队友仅有自己的特性和纹章', async () => {
   const { battle, a, b } = start(testData, [
     team('A', [kadunPet(KADUN, ['skill_hongxinyinji']), kadunPet(KADUN, ['skill_test_status'])]),
     team('B', [pet('pet_dilan', ['skill_test_status'], { maxHp: 99999 })]),
@@ -737,7 +737,8 @@ it('clears 红心印记 on switch while the battle-start ability/emblem marks fo
     switchTo(battle, a, a.team[1].id)
     use(battle, b, 'skill_test_status')
   })
-  expect(hasMark(a.team[0], 'mark_hongxinyinji')).toBe(false)
+  expect(markStack(a.team[0], 'mark_hongxinyinji')).toBe(1)
+  expect(hasMark(a.activePet, 'mark_hongxinyinji')).toBe(false)
   expect(hasMark(a.activePet, 'mark_ability_yinji')).toBe(true)
   expect(hasMark(a.activePet, 'mark_emblem_hongxin')).toBe(true)
 })

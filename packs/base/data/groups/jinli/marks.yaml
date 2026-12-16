@@ -7,7 +7,7 @@
     maxStacks: 1
     stackable: true
     stackStrategy: refresh
-    keepOnSwitchOut: false
+    keepOnSwitchOut: true
   effect:
     - effect_mark_refund_special_skill_rage_on_hit
 - id: mark_jushuidun
