@@ -100,7 +100,9 @@ it('bootstraps playable builtin content once and preserves administrator removal
     },
   })
   const base = '@arcadia-eternity/data-pack-base'
-  expect(environments.every(item => item.packages.some(pkg => pkg.name === base))).toBe(true)
+  const randomRecipe = JSON.parse(await readFile(resolve('packs/environment-random-battle/package.json'), 'utf8'))
+  const community = randomRecipe.arcadiaShippedDependencies
+  const required = [base, ...Object.keys(community)].sort()
   const draftsPath = `/workspaces/${server.workspaceId}/environments`
   const { environments: drafts } = await request<{
     environments: {
@@ -111,7 +113,12 @@ it('bootstraps playable builtin content once and preserves administrator removal
     }[]
   }>(draftsPath)
   const draft = drafts.find(item => item.document.id === binding.environmentId)!
-  expect(draft.requiredPackages).toEqual([base])
+  for (const published of environments) {
+    const builtin = drafts.find(item => item.builtin && item.document.id === published.environmentId)!
+    expect([...builtin.requiredPackages].sort()).toEqual(required)
+    expect(published.packages.map(pkg => pkg.name).sort()).toEqual(required)
+    expect(Object.fromEntries(published.packages.map(pkg => [pkg.name, pkg.version]))).toMatchObject(community)
+  }
   const extended = drafts.find(item => item.builtin && item.document.id === 'training-120')!
   const published120 = environments.find(item => item.environmentId === extended.document.id)
   expect(published120?.environmentId).toBe('training-120')
