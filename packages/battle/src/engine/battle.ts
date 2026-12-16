@@ -451,7 +451,8 @@ export class Battle extends Context {
       if (this.isBattleEnded()) return
 
       // Phase 1: Main battle loop
-      await this.phaseManager.runAsync(new BattleLoopPhase(this))
+      const result = await this.phaseManager.runAsync(new BattleLoopPhase(this))
+      if (!result.success) this.assertRunning()
     } finally {
       // 无论成功还是失败，都要清除启动标志
       this._isStarting = false
@@ -477,7 +478,8 @@ export class Battle extends Context {
         undefined,
         this.currentPhase as BattlePhase.SelectionPhase | BattlePhase.SwitchPhase,
       )
-      await this.phaseManager.runAsync(loop)
+      const result = await this.phaseManager.runAsync(loop)
+      if (!result.success) this.assertRunning()
     } catch (error) {
       this.assertRunning()
       throw error
