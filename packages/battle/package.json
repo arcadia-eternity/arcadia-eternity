@@ -21,6 +21,11 @@
       "import": "./dist/pack.js",
       "default": "./dist/pack.js"
     },
+    "./systems": {
+      "types": "./dist/types/systems.d.ts",
+      "import": "./dist/systems.js",
+      "default": "./dist/systems.js"
+    },
     "./engine": {
       "types": "./dist/types/engine.d.ts",
       "import": "./dist/engine.js",
