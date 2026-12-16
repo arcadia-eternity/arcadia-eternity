@@ -95,35 +95,29 @@ export class BattleSwitchPhase extends InteractivePhase<BattleSwitchContext> {
       if (battle.isBattleEnded()) return
     }
     const playersNeedingSwitch = battle.switchDecisionPlayers()
-    if (restored) this.battle.timerManager.activateRestoredState()
-    else {
-      if (!combined)
-        for (const player of playersNeedingSwitch) {
-          this.battle.phaseManager.run(new DetermineSelectionsPhase(this.battle, player))
-          if (battle.victor) return
-        }
-      this.battle.timerManager.startSwitchPhase(playersNeedingSwitch.map(player => player.id))
+    if (!restored && !combined) {
+      for (const player of playersNeedingSwitch) {
+        battle.phaseManager.run(new DetermineSelectionsPhase(battle, player))
+        if (battle.victor) return
+      }
+    }
+
+    await battle.waitForSwitchSelections(playersNeedingSwitch, () => {
+      if (restored) return battle.timerManager.activateRestoredState()
+      const seats = playersNeedingSwitch.map(player => player.id)
+      battle.timerManager.startSwitchPhase(seats)
       collectDecisions(playersNeedingSwitch)
-    }
-
-    // 发送更换请求消息
-    if (!restored && combined) {
-      battle.emitMessage(BattleMessageType.TurnAction, { player: playersNeedingSwitch.map(player => player.id) })
-    }
-    if (!restored && !combined && this.battle.pendingForcedSwitches.length > 0) {
-      this.battle.emitMessage(BattleMessageType.ForcedSwitch, {
-        player: this.battle.pendingForcedSwitches.map(p => p.id),
-      })
-    }
-
-    if (!restored && !combined && this.battle.pendingFaintSwitch) {
-      this.battle.emitMessage(BattleMessageType.FaintSwitch, {
-        player: this.battle.pendingFaintSwitch.id,
-      })
-    }
-
-    // 等待所有玩家完成更换选择
-    await this.battle.waitForSwitchSelections(playersNeedingSwitch)
+      if (combined) {
+        battle.emitMessage(BattleMessageType.TurnAction, { player: seats })
+        return
+      }
+      if (battle.pendingForcedSwitches.length) {
+        battle.emitMessage(BattleMessageType.ForcedSwitch, { player: battle.pendingForcedSwitches.map(p => p.id) })
+      }
+      if (battle.pendingFaintSwitch) {
+        battle.emitMessage(BattleMessageType.FaintSwitch, { player: battle.pendingFaintSwitch.id })
+      }
+    })
 
     this.battle.assertRunning()
     if (this.battle.isBattleEnded()) return

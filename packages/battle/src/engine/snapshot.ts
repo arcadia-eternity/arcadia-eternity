@@ -347,7 +347,7 @@ const ledger = {
     fields:
       'type lastStateMessage id elementMultipliers individualValueMax enhancementActive multiplicativeDamageBonuses selfStatusUsesOpponentEvasion baseEvasion combineMultihitPower allowFaintSwitch simultaneousSwitchSkills switchSkillOptions lockedSwitchSkills showHidden configSystem actionLog status currentPhase currentTurn lastKiller marks victor pendingForcedSwitches pendingFaintSwitch isInitialSwitchPhase petMap skillMap eventSequence sequenceId playerA playerB',
     runtime:
-      'lookupSkill lookupSpecies unequippedSkills executionBudget battle parent logger phaseManager timerManager transformationSystem emitter rng cancelled _isStarting messageCallbacks waitingResolvers restoredSelection cleanupPromise',
+      'lookupSkill lookupSpecies unequippedSkills executionBudget battle parent logger phaseManager timerManager transformationSystem emitter rng cancelled _isStarting messageCallbacks input restoredSelection cleanupPromise',
   },
   Player: {
     ctor: Player,
@@ -863,7 +863,6 @@ export function restoreBattle(input: unknown, catalog: SnapshotCatalog): Battle 
       _isStarting: false,
       restoredSelection: !prestart,
       cleanupPromise: undefined,
-      waitingResolvers: {},
       messageCallbacks: [],
     })
     if (data.decisionRngState !== undefined) initializeDecisionRng(battle, data.rngState.seed, data.decisionRngState)

@@ -54,19 +54,16 @@ export class SelectionPhase extends InteractivePhase<SelectionContext> {
         this.battle.phaseManager.run(new DetermineSelectionsPhase(this.battle, player))
         if (this.battle.victor) return
       }
-
-      this.battle.timerManager.startNewTurn([this.battle.playerA.id, this.battle.playerB.id])
-      collectDecisions([this.battle.playerA, this.battle.playerB])
-
-      // Emit turn action message
-      this.battle.emitMessage(BattleMessageType.TurnAction, {
-        player: [this.battle.playerA.id, this.battle.playerB.id],
-      })
-    } else {
-      this.battle.timerManager.activateRestoredState()
     }
-    // Wait for both players to make selections
-    await this.battle.waitForBothPlayersReady()
+
+    await this.battle.waitForBothPlayersReady(() => {
+      if (this.restored) return this.battle.timerManager.activateRestoredState()
+      const players = [this.battle.playerA, this.battle.playerB]
+      const seats = players.map(player => player.id)
+      this.battle.timerManager.startNewTurn(seats)
+      collectDecisions(players)
+      this.battle.emitMessage(BattleMessageType.TurnAction, { player: seats })
+    })
     this.battle.timerManager.finishDecisionPhase()
   }
 }
