@@ -40,7 +40,7 @@ function setup() {
     defaultStacks: 0,
     stackable: true,
     stackStrategy: StackStrategy.stack,
-    keepOnSwitchOut: false,
+    keepOnSwitchOut: true,
   })
   marks.set(sand.id, sand)
   const e = SandstormEffects.build({ marks })
@@ -179,9 +179,11 @@ it('保时捷在实战中通过沙影累积沙暴 以沙之守鹤反弹三回合
     battle.phaseManager.run(
       new SwitchPetPhase(new SwitchPetContext(new TurnContext(battle), owner, owner.team[index]!)),
     )
+  const beforeSwitch = sand()!.stack
   expect(switchTo(1).success).toBe(true)
-  expect(sand()).toBeUndefined()
+  waitTurn(battle)
+  expect(sand()?.stack).toBe(beforeSwitch)
   expect(switchTo(0).success).toBe(true)
-  expect(sand()?.stack).toBe(0)
-  expect(pet.stat.spa).toBe(spa)
+  expect(sand()?.stack).toBe(beforeSwitch)
+  expect(pet.stat.spa).toBe(spa + beforeSwitch)
 })

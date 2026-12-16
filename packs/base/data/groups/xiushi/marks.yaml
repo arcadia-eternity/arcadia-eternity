@@ -4,7 +4,7 @@
   config:
     persistent: true
     stackable: false
-    keepOnSwitchOut: false
+    keepOnSwitchOut: true
     mutexGroup: lion-dance-stance
 - id: mark_shuishi
   effect:
@@ -12,7 +12,7 @@
   config:
     persistent: true
     stackable: false
-    keepOnSwitchOut: false
+    keepOnSwitchOut: true
     mutexGroup: lion-dance-stance
 - id: mark_houzhi
   effect:

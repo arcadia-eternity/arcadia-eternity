@@ -669,6 +669,59 @@ it('因卡斯特命中破地和苍月技能时依次替换目标的状态', () =
   expect(has('mark_zhikong')).toBe(false)
 })
 
+it.each([
+  ['pet_yinkasite', 'skill_podijiaoren', 'mark_zhikong', 3],
+  ['pet_yinkasite', 'skill_cangyuekongzhan', 'mark_zhuiluo', 3],
+  ['pet_qiuji', 'skill_shazhili', 'mark_shazhili', -1],
+  ['pet_baduo', 'skill_dizhishang', 'mark_badu_dizhishang', -1],
+  ['pet_shuiyite', 'skill_shuizhichengchi', 'mark_shuizhichengchi', -1],
+  ['pet_jiujiu', 'skill_xinzhiyinji', 'mark_xinzhiyinji', -1],
+  ['pet_dayanzai', 'skill_fangsongjingti', 'mark_fangsongjingti', -1],
+  ['pet_maoguai', 'skill_turanjingxia', 'mark_jingxiaguodu', -1],
+  ['pet_zhanmusi', 'skill_nishihuaidan', 'mark_huaidanfou', -1],
+  ['pet_lifunajia', 'skill_cigubingya', 'mark_cigubingya', -1],
+  ['pet_yanhuayan', 'skill_sahuoyao', 'mark_huoyao', -1],
+  ['pet_huoyuansu', 'skill_huoyanzhizhu', 'mark_ranshao', -1],
+] as const)('%s 使用 %s 后，目标换下保留 %s 且只在场上计时', (species, skill, id, duration) => {
+  const { battle, opponent, use } = petBattle(
+    species,
+    [skill],
+    undefined,
+    undefined,
+    [],
+    [
+      { species: 'pet_dilan', skills: ['skill_paida'] },
+      { species: 'pet_luni', skills: ['skill_jiasu'] },
+    ],
+  )
+  const target = opponent.activePet
+  const reserve = opponent.team[1]!
+  const speed = target.actualStat.spe
+  const mark = () => target.marks.find(entry => entry.baseId === id && entry.isActive)
+  const swap = (pet: typeof target) => {
+    const change = new SwitchPetContext(new TurnContext(battle), opponent, pet)
+    expect(battle.phaseManager.run(new SwitchPetPhase(change)).success).toBe(true)
+    expect(opponent.activePet).toBe(pet)
+  }
+  use(skill)
+  expect(mark()?.duration).toBe(duration)
+  waitTurn(battle)
+  const remaining = duration === -1 ? -1 : 2
+  expect(mark()?.duration).toBe(remaining)
+  swap(reserve)
+  expect(reserve.marks.some(entry => entry.baseId === id)).toBe(false)
+  waitTurn(battle)
+  expect(mark()?.duration).toBe(remaining)
+  swap(target)
+  if (id === 'mark_zhuiluo') expect(target.actualStat.spe).toBe(speed - 45)
+  waitTurn(battle)
+  expect(mark()?.duration).toBe(duration === -1 ? -1 : 1)
+  waitTurn(battle)
+  if (duration === -1) expect(mark()?.duration).toBe(-1)
+  else expect(mark()).toBeUndefined()
+  if (id === 'mark_zhuiluo') expect(target.actualStat.spe).toBe(speed)
+})
+
 it('威朗普受到暴击后为自身获得会心', () => {
   const { battle, opponent, owner } = petBattle('pet_weilangpu', ['skill_bingbao_huinu'])
   const attacker = opponent.activePet

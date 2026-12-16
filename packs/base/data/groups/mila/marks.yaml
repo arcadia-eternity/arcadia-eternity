@@ -52,7 +52,7 @@
     stackable: true
     stackStrategy: refresh
     destroyable: true
-    keepOnSwitchOut: false
+    keepOnSwitchOut: true
 - id: mark_ability_xiufa
   config:
     persistent: true

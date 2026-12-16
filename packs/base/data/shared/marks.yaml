@@ -514,7 +514,7 @@
     stackable: true
     stackStrategy: extend
     destroyable: true
-    keepOnSwitchOut: false
+    keepOnSwitchOut: true
   tags:
     - xinzhiyinji_tag
 - id: mark_xuehongyinji
