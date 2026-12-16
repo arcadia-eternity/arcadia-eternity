@@ -15,10 +15,20 @@ const battle = content.createBattle(a, b, { rngSeed: 201 })
 const system = new LocalBattleSystem(battle, content)
 const unsubscribe = system.BattleEvent(onMessage, { viewerId: a.id })
 await system.ready()
-await system.submitAction(selection)
+const { window, selections } = await system.getDecision(a.id)
+const move = selections.find(action => action.type === 'use-skill')
+if (move) await system.submitAction(move, window)
 ```
 
-`LocalBattleSystem` 实现现有 `IBattleSystem`，规则、视图、计时与动画仍交给 Battle。`ready()` 在输入等待和决策计时就绪后返回，并发调用共享首次准备；`submitAction()` 等待前一轮结算后接受下一动作。异步错误通过 `waitForCompletion()` 及后续宿主调用报告。结束后输入被拒绝；`cleanup()` 幂等地取消等待并释放资源。
+`LocalBattleSystem` 实现 `IBattleSystem`。Battle 负责规则、视图、计时和动画。`ready()` 在首次输入等待和决策计时就绪后返回，并发调用共享首次准备。异步错误通过 `waitForCompletion()` 和后续宿主调用报告。`cleanup()` 可以重复调用，取消等待并释放资源。
+
+## 提交行动
+
+`getDecision(playerId)` 立即读取当前回合、窗口标识和该玩家的候选项。选队、选招和换宠时，每方在一个窗口内只能确认一次。确认后候选项为空，等待对方时仍可投降。玩家自选首发等操作可以用 `canExecute(selection, window)` 预检，提交时会重新校验。
+
+`submitAction(selection, window)` 只接受当前窗口的输入。结算中、窗口已过期或战斗结束时，提交会被拒绝。按日志连续驱动多轮战斗时，先调用 `waitForPendingDecision()` 等待稳定的输入窗口，再提交该窗口的动作。同一回合可以先换宠再选招，不能仅凭回合号判断窗口。
+
+直接提交 `getAvailableSelection(playerId)` 返回的候选对象时，适配器会沿用原窗口标识。复制或重建选择时，请保留查询得到的 `window` 并随选择一起提交。窗口标识不会随选择对象序列化。详见[战斗行动与决策窗口](../../packages/battle/docs/battle-actions.md)。
 
 每次消息/计时订阅独立可移除。浏览器协议中的状态计数器及 delta 由宿主适配，核心快照保留核心计数语义。投降通过 Battle 的已有结束路径结算，无需对方提交选择。
 

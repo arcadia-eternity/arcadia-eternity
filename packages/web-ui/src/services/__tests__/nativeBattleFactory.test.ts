@@ -12,7 +12,13 @@ import { nativeBuildIdentity } from '@arcadia-eternity/data-pack-base/build'
 import { createOfficialContent } from '@arcadia-eternity/data-pack-base/effects'
 import { NativePackLoader } from '@arcadia-eternity/pack-loader/native'
 import { patch } from 'jsondiffpatch'
-import type { BattleMessage, BattleState, MarkDurationClock, MarkMessage } from '@arcadia-eternity/const'
+import {
+  selectionWindow,
+  type BattleMessage,
+  type BattleState,
+  type MarkDurationClock,
+  type MarkMessage,
+} from '@arcadia-eternity/const'
 import { parse } from 'yaml'
 import {
   type ContentPrototypeData,
@@ -25,7 +31,7 @@ import {
 } from '@arcadia-eternity/battle/engine'
 import { LocalBattleSystem } from '@arcadia-eternity/battle/host'
 import { PlayerSchema, parseWithErrors } from '@arcadia-eternity/schema'
-import { selectionWindow, type IBattleSystem } from '@arcadia-eternity/interface'
+import type { IBattleSystem } from '@arcadia-eternity/interface'
 import { InMemoryPeerTransport } from '@/p2p/inMemoryPeerTransport'
 import { createP2PHostBattleSystem, P2PPeerBattleSystem } from '@/p2p/p2pBattleSystem'
 import {

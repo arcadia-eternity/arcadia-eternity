@@ -1,12 +1,13 @@
-import { bindSelectionWindow, selectionWindow } from '@arcadia-eternity/interface'
-import type {
-  BattleState,
-  PlayerSelection,
-  BattleMessage,
-  playerId,
-  PlayerTimerState,
-  TimerConfig,
-  Events,
+import {
+  bindSelectionWindow,
+  selectionWindow,
+  type BattleState,
+  type PlayerSelection,
+  type BattleMessage,
+  type playerId,
+  type PlayerTimerState,
+  type TimerConfig,
+  type Events,
 } from '@arcadia-eternity/const'
 import { PlayerSelectionSchema, parseWithErrors } from '@arcadia-eternity/schema'
 import type { IBattleSystem } from '@arcadia-eternity/interface'

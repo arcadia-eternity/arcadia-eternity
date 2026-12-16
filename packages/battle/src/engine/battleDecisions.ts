@@ -1,5 +1,6 @@
-import { bindSelectionWindow, selectionWindow } from '@arcadia-eternity/interface'
 import {
+  bindSelectionWindow,
+  selectionWindow,
   BattlePhase,
   BattleStatus,
   staySkillAction,
