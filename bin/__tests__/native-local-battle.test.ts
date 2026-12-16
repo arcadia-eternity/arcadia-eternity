@@ -61,7 +61,9 @@ it('uses the existing AI with actual native decisions and human input', async ()
     action => action.type === 'use-skill',
   )!
   await loaded.system.submitAction(action)
-  await loaded.system.submitAction({ type: 'surrender', player: loaded.playerIds[0] })
+  const next = await loaded.system.waitForPendingDecision()
+  expect(next.turn).toBe(1)
+  await loaded.system.submitAction({ type: 'surrender', player: loaded.playerIds[0] }, next.window)
   await loaded.system.waitForCompletion()
   expect(await loaded.system.getState()).toMatchObject({ status: BattleStatus.Ended, currentTurn: 1 })
 })
