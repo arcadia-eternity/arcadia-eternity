@@ -57,8 +57,10 @@ const capture = defineBattleAction({
   options(player) {
     const opponent = player.battle!.getOpponent(player)
     const slot = opponent.team.indexOf(opponent.activePet)
-    const modes = player.currentRage >= 5 ? ['normal', 'boosted'] : ['normal']
-    return modes.map(mode => mode + '/' + slot)
+    return ['normal', 'boosted'].map(mode => mode + '/' + slot)
+  },
+  canExecute(player, option) {
+    return !option.startsWith('boosted/') || player.currentRage >= 5
   },
   prepare(turn, player, choice) {
     return new CapturePhase(new CaptureContext(turn, player, choice, 10))
@@ -93,6 +95,22 @@ function attempt(battle: Battle) {
   expect(phases).toHaveLength(1)
   return phases[0].event
 }
+
+it('rechecks a registered option when its cost becomes unaffordable', async () => {
+  const fixture = makeScenario()
+  const { battle, a } = fixture
+  a.turnActions = catalogFor(fixture).registerAction(capture).resolveActions([id])
+  await start(battle)
+  a.currentRage = 5
+  const boosted = actions(battle).find(action => action.option.startsWith('boosted/'))!
+  expect(battle.canExecute(boosted)).toBe(true)
+  a.currentRage = 4
+  expect(actions(battle)).not.toContainEqual(boosted)
+  expect(capture.canExecute(a, [boosted.option])).toBe(false)
+  expect(battle.canExecute(boosted)).toBe(false)
+  expect(battle.setSelection(boosted)).toBe(false)
+  expect(battle.getActionLog()).toEqual([])
+})
 
 it('offers only granted actions and applies the same option restrictions to controllers and manual input', async () => {
   const fixture = makeScenario()

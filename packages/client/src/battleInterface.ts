@@ -1,3 +1,4 @@
+import { bindSelectionWindow, selectionWindow } from '@arcadia-eternity/interface'
 import type {
   BattleState,
   PlayerSelection,
@@ -23,13 +24,15 @@ export class RemoteBattleSystem implements IBattleSystem {
   }
 
   async getAvailableSelection(): Promise<PlayerSelection[]> {
-    return (await this.client.getAvailableSelection()).map(
-      s => parseWithErrors(PlayerSelectionSchema, s) as PlayerSelection,
+    const offered = await this.client.getAvailableSelection()
+    return bindSelectionWindow(
+      offered.map(s => parseWithErrors(PlayerSelectionSchema, s) as PlayerSelection),
+      selectionWindow(offered[0]),
     )
   }
 
-  async submitAction(selection: PlayerSelection): Promise<void> {
-    return this.client.sendplayerSelection(parseWithErrors(PlayerSelectionSchema, selection))
+  async submitAction(selection: PlayerSelection, expectedWindow = selectionWindow(selection)): Promise<void> {
+    return this.client.sendplayerSelection(parseWithErrors(PlayerSelectionSchema, selection), expectedWindow)
   }
 
   BattleEvent(callback: (message: BattleMessage) => void): () => void {

@@ -32,7 +32,7 @@ afterEach(async () => {
   for (const socket of sockets.splice(0)) socket.disconnect()
   await Promise.all(apps.splice(0).map(app => app.stop()))
 })
-type Reply<T> = { status: 'SUCCESS'; data: T } | { status: 'ERROR'; code: string }
+type Reply<T> = { status: 'SUCCESS'; data: T; window?: string } | { status: 'ERROR'; code: string }
 function ack<T = unknown>(socket: Socket, event: string, data?: unknown): Promise<Reply<T>> {
   return new Promise((resolve, reject) => {
     // Battle startup includes dedicated Worker/VM initialization; match the client's default action timeout.
@@ -374,9 +374,15 @@ it('runs native rooms using server seats despite identical profile IDs; preserve
   const spectatorState = await success<BattleState>(spectator.socket, 'getState')
   expect(spectatorState.players.every(p => p.team?.[1].isUnknown)).toBe(true)
   expect(spectatorState.players.every(p => p.team?.[0].skills?.every(skill => skill.isUnknown))).toBe(true)
-  const actions = await success<PlayerSelection[]>(a.socket, 'getAvailableSelection')
-  const action = actions.find(selection => selection.type === 'use-skill')!
-  const payload = { ...action, requestId: 'a-one', expectedTurn: aState.currentTurn }
+  const offered = await ack<PlayerSelection[]>(a.socket, 'getAvailableSelection')
+  if (offered.status !== 'SUCCESS') throw new Error(offered.code)
+  expect(offered.window).toEqual(expect.any(String))
+  const action = offered.data.find(selection => selection.type === 'use-skill')!
+  const payload = { ...action, requestId: 'a-one', expectedTurn: aState.currentTurn, expectedWindow: offered.window }
+  expect(await ack(a.socket, 'submitPlayerSelection', { ...payload, expectedWindow: 'different' })).toMatchObject({
+    status: 'ERROR',
+    code: 'STALE_ACTION',
+  })
   expect(await ack(spectator.socket, 'submitPlayerSelection', payload)).toMatchObject({
     status: 'ERROR',
     code: 'NOT_BATTLE_PLAYER',
@@ -390,6 +396,11 @@ it('runs native rooms using server seats despite identical profile IDs; preserve
     code: 'STALE_ACTION',
   })
   await success(a.socket, 'submitPlayerSelection', payload)
+  expect(await success(a.socket, 'getAvailableSelection')).toEqual([])
+  expect(await ack(a.socket, 'submitPlayerSelection', { ...payload, expectedWindow: 'different' })).toMatchObject({
+    status: 'ERROR',
+    code: 'DUPLICATE_ACTION',
+  })
   // Retried acknowledgements are idempotent, but conflicting reuse never overwrites a choice.
   await success(a.socket, 'submitPlayerSelection', payload)
   expect(
@@ -409,7 +420,7 @@ it('runs native rooms using server seats despite identical profile IDs; preserve
     requestId: 'b-one',
     expectedTurn: aState.currentTurn,
   })
-  // Native runtime settles the previous turn before checking the caller's expected turn.
+  // A late request cannot carry over to the next decision.
   expect(await ack(a.socket, 'submitPlayerSelection', { ...payload, requestId: 'late-old-turn' })).toMatchObject({
     status: 'ERROR',
     code: 'STALE_ACTION',

@@ -1,9 +1,17 @@
+import { bindSelectionWindow, selectionWindow } from '@arcadia-eternity/interface'
 import { wrap, proxy, releaseProxy, type Endpoint, type Remote } from 'comlink'
 import type { IBattleSystem } from '@arcadia-eternity/interface'
 import type { BattleMessage, Events } from '@arcadia-eternity/const'
 import type { LocalBattleSystem, NativeMessageView } from '../host/local-battle'
 import type { BattleMethod, SandboxBattleInput, SandboxEvent, SandboxWorkerRemote } from './runtime'
 import { SandboxFault, sandboxPolicy } from './contracts'
+
+// UI selections may be reactive. Copy before Comlink's structured clone.
+function copySelection(selection: Parameters<IBattleSystem['submitAction']>[0]) {
+  return selection.type === 'team-selection'
+    ? { ...selection, selectedPets: [...selection.selectedPets] }
+    : { ...selection }
+}
 
 export interface BattleWorker {
   readonly endpoint: Endpoint
@@ -544,15 +552,18 @@ export class WorkerBattleSystem implements IBattleSystem {
   ready = () => this.call('ready', [])
   getState = (...args: Parameters<LocalBattleSystem['getState']>) => this.call('getState', args)
   getHistory = (...args: Parameters<LocalBattleSystem['getHistory']>) => this.call('getHistory', args)
-  getAvailableSelection: IBattleSystem['getAvailableSelection'] = (...args) => this.call('getAvailableSelection', args)
+  getAvailableSelection: IBattleSystem['getAvailableSelection'] = async player =>
+    (await this.getDecision(player)).selections
   runTrainingCommand: LocalBattleSystem['runTrainingCommand'] = command => this.call('runTrainingCommand', [command])
-  submitAction(selection: Parameters<IBattleSystem['submitAction']>[0]) {
-    // Capture this fixed DTO before Comlink's structured clone (UI selections may be reactive).
-    const input =
-      selection.type === 'team-selection'
-        ? { ...selection, selectedPets: [...selection.selectedPets] }
-        : { ...selection }
-    return this.call('submitAction', [input])
+  getDecision: LocalBattleSystem['getDecision'] = async player => {
+    const decision = await this.call('getDecision', [player])
+    bindSelectionWindow(decision.selections, decision.window)
+    return decision
+  }
+  canExecute: LocalBattleSystem['canExecute'] = (selection, window) =>
+    this.call('canExecute', [copySelection(selection), window ?? selectionWindow(selection)])
+  submitAction(selection: Parameters<IBattleSystem['submitAction']>[0], expectedWindow?: string) {
+    return this.call('submitAction', [copySelection(selection), expectedWindow ?? selectionWindow(selection)])
   }
   isTimerEnabled = () => this.call('isTimerEnabled', [])
   getPlayerTimerState: IBattleSystem['getPlayerTimerState'] = (...args) => this.call('getPlayerTimerState', args)
@@ -568,8 +579,10 @@ export class WorkerBattleSystem implements IBattleSystem {
   getInitialFingerprint = () => this.call('getInitialFingerprint', [])
   restoreRuntimeSnapshot: NonNullable<IBattleSystem['restoreRuntimeSnapshot']> = (...args) =>
     this.call('restoreRuntimeSnapshot', args)
-  waitForPendingDecision() {
-    return this.call('waitForPendingDecision', [])
+  async waitForPendingDecision() {
+    const decision = await this.call('waitForPendingDecision', [])
+    for (const choices of decision.selections) bindSelectionWindow(choices, decision.window)
+    return decision
   }
   waitForCompletion = () => this.call('waitForCompletion', [])
   onInputAccepted(callback: Parameters<LocalBattleSystem['onInputAccepted']>[0]): () => void {

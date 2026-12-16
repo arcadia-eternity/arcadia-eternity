@@ -37,16 +37,19 @@ function changeSkills(run: Run, pet: Member, skills: readonly string[]): Run {
 
 function swap(run: Run, id: string, a: number, b: number): Run {
   const pet = member(run, id)
-  if (!pet.skills[a] || !pet.skills[b] || a === b) throw new Error('Invalid skill slots')
   const skills = [...pet.skills]
   skills[a] = pet.skills[b]
   skills[b] = pet.skills[a]
   return changeSkills(run, pet, skills)
 }
 
+function canReplace(run: Run, id: string, slot: number, skill: string) {
+  const pet = run.team.find(p => p.id === id)
+  return !!pet?.skills[slot] && !pet.skills.includes(skill)
+}
+
 function replace(run: Run, id: string, slot: number, skill: string): Run {
   const pet = member(run, id)
-  if (!pet.skills[slot] || pet.skills.includes(skill)) throw new Error('Invalid replacement')
   return changeSkills(run, pet, pet.skills.toSpliced(slot, 1, skill))
 }
 
@@ -62,10 +65,19 @@ function claim(run: Run, reward: string, id: string, slot: number): Run {
 
 const id = z.string().min(1)
 const slot = z.int().nonnegative()
-const swapSkills = defineAction('swap-skills', z.tuple([id, slot, slot]), swap)
-const setStarter = defineAction('set-starter', z.tuple([id]), lead)
-const takeReward = defineAction('take-reward', z.tuple([id, id, slot]), claim)
-const replaceSkill = defineAction('replace-skill', z.tuple([id, slot, id]), replace)
+const swapSkills = defineAction('swap-skills', z.tuple([id, slot, slot]), swap, {
+  canExecute(run, id, a, b) {
+    const pet = run.team.find(p => p.id === id)
+    return a !== b && !!pet?.skills[a] && !!pet.skills[b]
+  },
+})
+const setStarter = defineAction('set-starter', z.tuple([id]), lead, {
+  canExecute: (run, id) => run.team.some(pet => pet.id === id),
+})
+const takeReward = defineAction('take-reward', z.tuple([id, id, slot]), claim, {
+  canExecute: (run, reward, id, slot) => run.reward?.id === reward && canReplace(run, id, slot, run.reward.skill),
+})
+const replaceSkill = defineAction('replace-skill', z.tuple([id, slot, id]), replace, { canExecute: canReplace })
 
 function initial(): ActionCheckpoint<Run> {
   return {
@@ -219,7 +231,9 @@ it('shares the same operation with an internal rule and another window without g
   const start = initial()
   const input = rewards(start)
   const teaching = expedition().open({ ...start, window: 'rules-v1/tutor' }, { actions: [replaceSkill] })
+  expect(teaching.canExecute(replaceSkill('a', 0, 'charge'))).toBe(true)
   teaching.execute(replaceSkill('a', 0, 'charge'))
+  expect(teaching.canExecute(replaceSkill('a', 0, 'charge'))).toBe(false)
   input.execute(takeReward('offer-1', 'a', 0))
   expect(input.checkpoint.state.team).toEqual(teaching.checkpoint.state.team)
   expect(teaching.records.map(record => record.id)).toEqual(['replace-skill'])
@@ -240,7 +254,12 @@ it('rejects stale, malformed, unauthorized and invalid inputs without advancing 
     { ...entry, ...takeReward('offer-1', 'b', 19) },
   ])
     expect(() => input.replay(invalid)).toThrow()
-  expect(() => input.execute(setStarter('missing'))).toThrow(/Unknown member/)
+  expect(input.canExecute(setStarter('missing'))).toBe(false)
+  expect(input.canExecute(swapSkills('a', 1, 1))).toBe(false)
+  expect(input.canExecute(takeReward('unknown', 'a', 1))).toBe(false)
+  expect(input.canExecute(takeReward('offer-1', 'b', 19))).toBe(false)
+  expect(input.canExecute(takeReward('offer-1', 'b', 1))).toBe(true)
+  expect(() => input.execute(setStarter('missing'))).toThrow('Illegal action')
   expect(input.records).toEqual([])
   expect(input.checkpoint).toEqual(initial())
   input.replay(entry)

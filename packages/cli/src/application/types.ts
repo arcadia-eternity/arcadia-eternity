@@ -17,6 +17,7 @@ export interface PlayerLibraryEnvironment {
   gameplayRevision: string
 }
 export interface RecordedInput {
+  window?: string
   turn: number
   phase: string
   seat: number

@@ -102,13 +102,22 @@ export function openActionWindow<State, const Defs extends readonly WindowAction
     if (!window.submit(input)) throw new Error('Action window is closed')
   }
 
+  function recordFor({ id, args }: ReturnType<Defs[number]>) {
+    return { window: current.window, sequence: current.sequence, id, args }
+  }
+
   return {
-    /** Checks whether this definition is exposed. Argument legality is checked on submission. */
+    /** Checks whether this definition is exposed. Use canExecute for a specific call. */
     offers(definition: WindowAction<State>) {
       return window.isOpen && handlers.get(definition.id) === definition
     },
+    canExecute(action: ReturnType<Defs[number]>) {
+      if (!window.isOpen) return false
+      const record = recordSchema.safeParse(recordFor(action))
+      return record.success && (handlers.get(record.data.id)?.canExecute(current.state, record.data.args) ?? false)
+    },
     execute(action: ReturnType<Defs[number]>) {
-      accept({ window: current.window, sequence: current.sequence, id: action.id, args: action.args })
+      accept(recordFor(action))
     },
     replay: accept,
     get checkpoint() {

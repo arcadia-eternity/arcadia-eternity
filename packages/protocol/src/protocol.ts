@@ -35,6 +35,7 @@ export type AckResponse<T = unknown> = (response: SuccessResponse<T> | ErrorResp
 export type SubmitPlayerSelectionRequest = PlayerSelectionSchemaType & {
   requestId?: string
   expectedTurn?: number
+  expectedWindow?: string
 }
 
 export type ServerState = {
@@ -125,7 +126,9 @@ export interface ClientToServerEvents {
   // 获取状态
   getState: (ack: AckResponse<BattleState>) => void
   // 获取可用选项
-  getAvailableSelection: (ack: AckResponse<PlayerSelectionSchemaType[]>) => void
+  getAvailableSelection: (
+    ack: (response: (SuccessResponse<PlayerSelectionSchemaType[]> & { window?: string }) | ErrorResponse) => void,
+  ) => void
 
   // 计时器相关事件
   reportAnimationEnd: (data: { animationId: string; actualDuration: number }) => void

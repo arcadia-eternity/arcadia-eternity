@@ -136,7 +136,7 @@ it('accepts synchronous prompt replies once and keeps them out of the turn log',
   await f.system.ready()
   await Promise.all(replies)
   expect(accepted.mock.calls.map(([input]) => input)).toEqual(
-    inputs.map(selection => ({ selection, turn: 0, phase: BattlePhase.TeamSelectionPhase })),
+    inputs.map(selection => ({ selection, turn: 0, phase: BattlePhase.TeamSelectionPhase, window: 'team' })),
   )
   expect(f.battle.getActionLog()).toEqual([])
   expect(messages.slice(0, 3)).toEqual([
