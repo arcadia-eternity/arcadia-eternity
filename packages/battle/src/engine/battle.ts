@@ -405,36 +405,22 @@ export class Battle extends Context {
 
   // Turn execution logic has been moved to TurnPhase
 
+  public declareVictory(player: Player): void {
+    if (player !== this.playerA && player !== this.playerB) throw new Error('Unknown victory target')
+    if (this.status === BattleStatus.OnBattle) this.victor ??= player
+  }
+
   public isBattleEnded(): boolean {
     if (this.status === BattleStatus.Ended) return true
-    if (this.victor) return true
-    // 检查强制换宠失败
-    let isBattleEnded = false
-    // 检查当前需要强制更换的玩家是否有可用的更换选项
-    const currentForcedSwitches = [this.playerA, this.playerB].filter(player => !player.activePet.isAlive)
-    for (const player of currentForcedSwitches) {
-      const available = player.getAvailableSwitch()
-      if (available.length === 0) {
-        isBattleEnded = true
-      }
+    if (this.victor) {
+      this.finishBattle(this.victor, 'direct_win')
+      return true
     }
-    const playerAisDefeat = this.playerA.team.every(p => !p.isAlive)
-    const playerBisDefeat = this.playerB.team.every(p => !p.isAlive)
-    if (playerAisDefeat || playerBisDefeat) {
-      isBattleEnded = true
-    }
-    if (playerAisDefeat && !playerBisDefeat) this.victor = this.playerB
-    if (playerBisDefeat && !playerAisDefeat) this.victor = this.playerA
-
-    if (isBattleEnded) {
-      this.status = BattleStatus.Ended
-      this.currentPhase = BattlePhase.Ended
-      // 停止所有计时器
-      this.timerManager.stopAllTimers()
-      this.getVictor()
-    }
-
-    return isBattleEnded
+    const aliveA = this.playerA.team.some(pet => pet.isAlive)
+    const aliveB = this.playerB.team.some(pet => pet.isAlive)
+    if (aliveA && aliveB) return false
+    this.finishBattle(aliveA ? this.playerA : aliveB ? this.playerB : undefined, 'all_pet_fainted')
+    return true
   }
 
   // Phase-based battle start (main implementation)
@@ -462,6 +448,7 @@ export class Battle extends Context {
       // Phase 0: Initialize battle
       this.currentPhase = BattlePhase.StartPhase
       await this.phaseManager.runAsync(new BattleStartPhase(this))
+      if (this.isBattleEnded()) return
 
       // Phase 1: Main battle loop
       await this.phaseManager.runAsync(new BattleLoopPhase(this))
@@ -806,42 +793,28 @@ export class Battle extends Context {
     return !!this.playerA.selection && !!this.playerB.selection
   }
 
-  public getVictor(surrender = false, reason?: 'surrender' | 'total_time_timeout') {
-    if (surrender && this.victor) {
-      this.resolveWaiting()
-      const battleEndReason = reason || 'surrender'
-      this.emitMessage(BattleMessageType.BattleEnd, { winner: this.victor.id, reason: battleEndReason })
-      return this.victor
-    }
-    if (this.status != BattleStatus.Ended && this.isBattleEnded()) throw '战斗未结束'
-
-    const playerAloose = this.playerA.team.every(pet => !pet.isAlive)
-    const playerBloose = this.playerB.team.every(pet => !pet.isAlive)
-
-    if (playerAloose && playerBloose) {
-      this.emitMessage(BattleMessageType.BattleEnd, { winner: null, reason: 'all_pet_fainted' })
-      return undefined
-    } else if (playerAloose) {
-      this.emitMessage(BattleMessageType.BattleEnd, { winner: this.playerB.id, reason: 'all_pet_fainted' })
-      return this.playerB
-    } else if (playerBloose) {
-      this.emitMessage(BattleMessageType.BattleEnd, { winner: this.playerA.id, reason: 'all_pet_fainted' })
-      return this.playerA
-    }
-
-    throw '不存在胜利者'
-  }
-
-  public abandonPlayer(playerId: playerId) {
-    this.assertRunning()
-    const abandonPlayer = [this.playerA, this.playerB].find(v => v.id === playerId)
-    if (!abandonPlayer) return
-    this.victor = this.getOpponent(abandonPlayer)
+  private finishBattle(winner: Player | undefined, reason: BattleMessageData[BattleMessageType.BattleEnd]['reason']) {
+    if (this.status === BattleStatus.Ended) return
+    this.victor = winner
     this.status = BattleStatus.Ended
     this.currentPhase = BattlePhase.Ended
-    // 停止所有计时器
     this.timerManager.stopAllTimers()
-    this.getVictor(true)
+    this.resolveWaiting()
+    this.emitMessage(BattleMessageType.BattleEnd, { winner: winner?.id ?? null, reason })
+  }
+
+  public getVictor(surrender = false, reason: 'surrender' | 'total_time_timeout' = 'surrender') {
+    if (surrender && this.victor) this.finishBattle(this.victor, reason)
+    if (!this.isBattleEnded()) throw new Error('战斗未结束')
+    return this.victor
+  }
+
+  public abandonPlayer(playerId: playerId, reason: 'surrender' | 'total_time_timeout' = 'surrender') {
+    this.assertRunning()
+    const abandonPlayer = [this.playerA, this.playerB].find(v => v.id === playerId)
+    if (!abandonPlayer || this.victor || this.status === BattleStatus.Ended) return
+    this.victor = this.getOpponent(abandonPlayer)
+    this.getVictor(true, reason)
   }
 
   toMessage(viewerId?: playerId, showHidden = false): BattleState {

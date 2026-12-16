@@ -570,6 +570,7 @@ export declare const ops: {
     options?: { priority?: NumericInput; lifetime?: 'sourceMark' | 'sourceMarkOrTargetSkill' },
   ) => Operator<SkillInstance>
 
+  readonly win: () => Operator<Player>
   readonly disableSelections: (
     predicate: (option: Readonly<PlayerSelection>, player: Player) => boolean,
   ) => Operator<Player>

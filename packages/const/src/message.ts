@@ -246,7 +246,7 @@ export interface BattleMessageData {
   }
   [BattleMessageType.BattleEnd]: {
     winner: playerId | null
-    reason: 'all_pet_fainted' | 'surrender' | 'total_time_timeout'
+    reason: 'all_pet_fainted' | 'surrender' | 'total_time_timeout' | 'direct_win'
   }
   [BattleMessageType.PetSwitch]: {
     player: playerId

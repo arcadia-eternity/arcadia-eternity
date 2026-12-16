@@ -164,6 +164,7 @@ battleReport:
     abandoned: 未完成
   endReasons:
     all_pet_fainted: 所有宠物倒下
+    direct_win: 直接胜利
     surrender: 投降
     timeout: 超时
     total_time_timeout: 总思考时间超时

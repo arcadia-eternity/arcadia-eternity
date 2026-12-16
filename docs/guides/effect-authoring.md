@@ -98,6 +98,8 @@ const recovery = defineEffect({
 
 选招限制在 `OnDetermineSelections` 执行。例如 `targets.selfPlayer.apply(ops.disableSelections(option => option.type === 'switch-pet'))` 禁止己方换宠。谓词的第二个参数是本次选招的玩家。只有该玩家在选择器结果中时才会执行限制。
 
+阵营印记可以用 `targets.selfPlayer.apply(ops.win())` 让己方直接获胜，或用 `targets.opponentPlayer.apply(ops.win())` 让对方获胜。胜方由执行顺序中第一次成功的声明确定。当前行动结算完毕后跳过剩余行动，以 `direct_win` 结束战斗。声明本身不会扣除体力或触发击败效果。伤害试算阶段不能声明胜利。
+
 ### 技能与印记关联
 
 `skillMarkRelations(skill, filter?)` 查询技能可能直接执行的印记操作。`BaseSkill` 只包含原型效果，`SkillInstance` 还包含当前的临时效果。查询不执行条件或动作，也不消耗随机数。`hasMarkRelation(filter)` 可以直接传给 `.where()`。
