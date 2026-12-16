@@ -18,6 +18,7 @@ export { ConfigSystem, ConfigModifier, ConfigModifierType, type ConfigValue } fr
 export { Phase, SynchronousPhase, InteractivePhase, PhaseState, type PhaseResult } from './src/systems/phase'
 export { PhaseManager } from './src/systems/phaseManager'
 export {
+  ActionWindow,
   createActionSession,
   openActionWindow,
   type ActionCheckpoint,

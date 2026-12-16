@@ -1,6 +1,46 @@
 import type { Action } from './action'
 import { z } from 'zod'
 
+/** One interaction. The host validates and applies each input synchronously and owns its state and log. */
+export class ActionWindow<Input> {
+  private readonly end = Promise.withResolvers<void>()
+  private accepting = false
+  private closed = false
+
+  constructor(
+    private readonly accept: (input: Input) => boolean,
+    private readonly complete: () => boolean,
+  ) {
+    if (complete()) this.close()
+  }
+
+  get done() {
+    return this.end.promise
+  }
+
+  get isOpen() {
+    return !this.closed
+  }
+
+  submit(input: Input): boolean {
+    if (this.closed) return false
+    if (this.accepting) throw new Error('Nested action submission')
+    this.accepting = true
+    try {
+      if (!this.accept(input)) return false
+      if (!this.closed && this.complete()) this.close()
+      return true
+    } finally {
+      this.accepting = false
+    }
+  }
+
+  close(): void {
+    this.closed = true
+    this.end.resolve()
+  }
+}
+
 /** The host chooses a reproducible window ID (including the rules revision), never a runtime Phase.id. */
 export interface ActionCheckpoint<State> {
   readonly window: string
@@ -39,41 +79,33 @@ export function openActionWindow<State, const Defs extends readonly WindowAction
     throw new Error('Invalid action checkpoint')
   const handlers = indexActions(definitions)
   const log: ActionRecord[] = []
-  const end = Promise.withResolvers<void>()
   let current = checkpoint
-  let closed = false
-  let accepting = false
-
-  function close() {
-    closed = true
-    end.resolve()
-  }
-  if (complete(current.state)) close()
-
-  function accept(input: unknown) {
-    if (closed) throw new Error('Action window is closed')
-    if (accepting) throw new Error('Nested action submission')
-    accepting = true
-    try {
+  let finished = complete(current.state)
+  const window = new ActionWindow<unknown>(
+    input => {
       const record = recordSchema.parse(input)
       if (record.window !== current.window || record.sequence !== current.sequence)
         throw new Error('Unexpected action window or sequence')
       const handler = handlers.get(record.id)
       if (!handler) throw new Error('Unavailable action')
       const state = handler.execute(current.state, structuredClone(record.args))
-      const finished = complete(state)
+      // Check completion before publishing a checkpoint so a failed predicate leaves no partial record.
+      finished = complete(state)
       current = { window: current.window, sequence: current.sequence + 1, state }
       log.push(record)
-      if (finished) close()
-    } finally {
-      accepting = false
-    }
+      return true
+    },
+    () => finished,
+  )
+
+  function accept(input: unknown) {
+    if (!window.submit(input)) throw new Error('Action window is closed')
   }
 
   return {
     /** Checks whether this definition is exposed. Argument legality is checked on submission. */
     offers(definition: WindowAction<State>) {
-      return !closed && handlers.get(definition.id) === definition
+      return window.isOpen && handlers.get(definition.id) === definition
     },
     execute(action: ReturnType<Defs[number]>) {
       accept({ window: current.window, sequence: current.sequence, id: action.id, args: action.args })
@@ -85,8 +117,8 @@ export function openActionWindow<State, const Defs extends readonly WindowAction
     get records(): ActionRecord[] {
       return structuredClone(log)
     },
-    done: end.promise,
-    close,
+    done: window.done,
+    close: () => window.close(),
   }
 }
 

@@ -12,8 +12,6 @@ import {
   EffectTrigger,
   type Events,
   type PlayerSelection,
-  type SwitchSkillSelection,
-  staySkillAction,
   type petId,
   type playerId,
   type skillId,
@@ -40,8 +38,8 @@ import mitt from 'mitt'
 import { PhaseManager, BattleStartPhase, BattleLoopPhase, SelectionPhase, BattleSwitchPhase } from './phase'
 import { sampleBattleInteger, sampleBattleRandom } from './phase/damage'
 import { EffectExecutionPhase } from './phase/effectExecution'
-import { SynchronousPhase } from './phase/base'
-import { executeSelection, turnOptions } from './phase/battleActions'
+import { BattleDecisions } from './battleDecisions'
+import { turnOptions } from './phase/battleActions'
 import { TimerManager } from './timer'
 import { TransformationSystem } from './transformation'
 import { createChildLogger } from './logger'
@@ -114,12 +112,16 @@ export class Battle extends Context {
   }
   private readonly rng: BattleRng
   private actionLog: BattleActionRecord[] = []
+  private input?: BattleDecisions
+  private get decisions() {
+    return (this.input ??= new BattleDecisions(this, this.actionLog))
+  }
 
   public readonly executionBudget = new ExecutionBudget(() => this.stopForExecutionFault())
 
   public stopForExecutionFault(): void {
     this.timerManager.stopAllTimers()
-    this.resolveWaiting()
+    this.input?.close()
   }
 
   public status: BattleStatus = BattleStatus.Unstarted
@@ -457,7 +459,7 @@ export class Battle extends Context {
     } finally {
       // 无论成功还是失败，都要清除启动标志
       this._isStarting = false
-      this.resolveInputReady()
+      this.input?.close()
     }
   }
 
@@ -486,7 +488,7 @@ export class Battle extends Context {
       throw error
     } finally {
       this._isStarting = false
-      this.resolveInputReady()
+      this.input?.close()
     }
   }
   private restoredSelection = false
@@ -520,7 +522,7 @@ export class Battle extends Context {
     if (this.currentPhase === BattlePhase.SelectionPhase)
       return (
         this.restoredSelection ||
-        (!!this.waitingResolvers.bothPlayersReady && this.phaseManager.getCurrentPhase() instanceof SelectionPhase)
+        (this.decisions.isWaiting() && this.phaseManager.getCurrentPhase() instanceof SelectionPhase)
       )
     if (this.currentPhase === BattlePhase.SwitchPhase) {
       try {
@@ -528,14 +530,10 @@ export class Battle extends Context {
       } catch {
         return false
       }
-      const waiting = this.waitingResolvers.switchSelections
-      const required = this.switchDecisionPlayers()
       return (
         this.restoredSelection ||
-        (!!waiting &&
-          this.phaseManager.getCurrentPhase() instanceof BattleSwitchPhase &&
-          waiting.players.length === required.length &&
-          waiting.players.every((player, index) => player === required[index]))
+        (this.decisions.isWaiting(this.switchDecisionPlayers()) &&
+          this.phaseManager.getCurrentPhase() instanceof BattleSwitchPhase)
       )
     }
     return false
@@ -650,73 +648,11 @@ export class Battle extends Context {
   }
 
   public clearSelections() {
-    this.playerA.selection = null
-    this.playerB.selection = null
-
-    // 通知TimerManager选择状态已清理
-    this.timerManager.handlePlayerSelectionChange(this.playerA.id, false)
-    this.timerManager.handlePlayerSelectionChange(this.playerB.id, false)
+    this.decisions.clearSelections()
   }
 
   public setSelection(selection: PlayerSelection): boolean {
-    this.assertRunning()
-    // Effect messages are observable while the input window is still being prepared.
-    const phase = this.phaseManager.getCurrentPhase()
-    if (phase instanceof SynchronousPhase) return false
-    const player = [this.playerA, this.playerB].find(p => p.id === selection.player)
-    if (!player) return false
-    // Surrender ends the battle even when this player has already committed a switch or has no switch to make.
-    if (selection.type === 'surrender') {
-      if (this.status !== BattleStatus.OnBattle) return false
-      if (this.currentPhase !== BattlePhase.SwitchPhase && !player.canSelect(selection)) return false
-      this.recordSelection(selection)
-      executeSelection(player, selection)
-      return true
-    }
-    if (this.switchSkillOptions && player.selection) return false
-    if (
-      this.simultaneousSwitchSkills &&
-      this.currentPhase === BattlePhase.SwitchPhase &&
-      !this.switchSkillOptions &&
-      !this.lockedSwitchSkills
-    )
-      return false
-    if (this.switchSkillOptions && (selection.type === 'switch-skill' || selection.type === 'use-skill')) {
-      const { skill } = selection
-      const pet = selection.type === 'switch-skill' ? selection.pet : player.activePet.id
-      const option = this.switchSkillOptions.find(
-        (s): s is SwitchSkillSelection =>
-          s.type === 'switch-skill' && s.player === player.id && s.pet === pet && s.skill === skill,
-      )
-      if (!option) return false
-      if (selection.type === 'use-skill') {
-        const direct = staySkillAction(option, player.activePet)
-        if (!direct || selection.target !== direct.target) return false
-      }
-      selection = option
-    } else if (selection.type === 'action') {
-      // Commit only the offered identity. Extra properties from a caller never reach the phase or log.
-      const requested = selection
-      const offered = player.getAvailableSelection().find(option => sameSelection(option, requested))
-      if (!offered) return false
-      selection = offered
-    } else if (!player.canSelect(selection)) return false
-    executeSelection(player, selection)
-    this.recordSelection(selection)
-    this.checkWaitingResolvers()
-
-    // 通知TimerManager玩家选择状态变化
-    this.timerManager.handlePlayerSelectionChange(selection.player, true)
-    return true
-  }
-
-  private recordSelection(selection: PlayerSelection) {
-    this.actionLog.push({
-      sequence: this.actionLog.length,
-      turn: this.currentTurn,
-      phase: this.currentPhase,
-      selection: JSON.parse(JSON.stringify(selection)) as PlayerSelection,
-    })
+    return this.decisions.submit(selection)
   }
 
   /** Inputs accepted through setSelection only; runtime IDs are local to this Battle. */
@@ -730,20 +666,7 @@ export class Battle extends Context {
   }
 
   public getAvailableSelection(playerId: playerId): PlayerSelection[] {
-    const player = [this.playerA, this.playerB].find(p => p.id === playerId)
-    if (!player || this.status === BattleStatus.Ended || (this.switchSkillOptions && player.selection)) return []
-    if (
-      this.simultaneousSwitchSkills &&
-      this.currentPhase === BattlePhase.SwitchPhase &&
-      !this.switchSkillOptions &&
-      !this.lockedSwitchSkills
-    )
-      return []
-    const choices = player.getAvailableSelection()
-    // An empty list still means the host has no decision to collect from this seat.
-    if (this.currentPhase === BattlePhase.SwitchPhase && choices.length)
-      choices.push({ type: 'surrender', player: playerId })
-    return choices
+    return this.decisions.options(playerId)
   }
 
   /**
@@ -803,17 +726,13 @@ export class Battle extends Context {
     this.emitter.off(eventType, handler)
   }
 
-  private bothPlayersReady(): boolean {
-    return !!this.playerA.selection && !!this.playerB.selection
-  }
-
   private finishBattle(winner: Player | undefined, reason: BattleMessageData[BattleMessageType.BattleEnd]['reason']) {
     if (this.status === BattleStatus.Ended) return
     this.victor = winner
     this.status = BattleStatus.Ended
     this.currentPhase = BattlePhase.Ended
     this.timerManager.stopAllTimers()
-    this.resolveWaiting()
+    this.input?.close()
     this.emitMessage(BattleMessageType.BattleEnd, { winner: winner?.id ?? null, reason })
   }
 
@@ -847,117 +766,22 @@ export class Battle extends Context {
     return this.toMessage(viewerId, showHidden)
   }
 
-  // Phase handler methods for the new phase-based battle system
-
-  // Event-driven waiting methods (no timers)
-  private waitingResolvers: {
-    switchSelections?: { players: Player[]; resolve: () => void }
-    bothPlayersReady?: { resolve: () => void }
-    inputReady?: Set<() => void>
-  } = {}
-
-  /** Wait for a decision phase to establish its input wait, or for execution to end. */
+  /** Wait for a settled decision window or the end of execution. */
   public async waitForInputReady(): Promise<void> {
-    this.assertRunning()
-    if (this.waitingResolvers.bothPlayersReady || this.waitingResolvers.switchSelections || this.isBattleEnded()) return
-    return new Promise<void>(resolve => {
-      ;(this.waitingResolvers.inputReady ??= new Set()).add(resolve)
-    })
+    return this.decisions.waitForInputReady()
   }
 
-  private resolveInputReady(): void {
-    const resolvers = this.waitingResolvers.inputReady
-    delete this.waitingResolvers.inputReady
-    for (const resolve of resolvers ?? []) resolve()
+  public async waitForSwitchSelections(players: Player[], prompt?: () => void): Promise<void> {
+    return this.decisions.wait(players, prompt)
   }
 
-  private switchSelectionsReady(players: Player[]): boolean {
-    return players.every(player => {
-      const type = player.selection?.type
-      if (this.switchSkillOptions) return type === 'switch-skill' || type === 'switch-pet'
-      return type === 'switch-pet' || (player === this.pendingFaintSwitch && type === 'do-nothing')
-    })
-  }
-
-  public async waitForSwitchSelections(players: Player[]): Promise<void> {
-    this.assertRunning()
-    const allReady = this.switchSelectionsReady(players)
-
-    if (allReady) {
-      return
-    }
-
-    // 检查战斗是否已结束，避免无限等待
-    if (this.isBattleEnded()) {
-      this.logger.warn({ battleId: this.id }, 'Battle ended while waiting for switch selections')
-      return
-    }
-
-    return new Promise<void>(resolve => {
-      this.waitingResolvers.switchSelections = {
-        players,
-        resolve,
-      }
-      this.resolveInputReady()
-    })
-  }
-
-  public async waitForBothPlayersReady(): Promise<void> {
-    this.assertRunning()
-    // Check if already ready
-    if (this.bothPlayersReady()) {
-      return
-    }
-
-    // 检查战斗是否已结束，避免无限等待
-    if (this.isBattleEnded()) {
-      this.logger.warn({ battleId: this.id }, 'Battle ended while waiting for players ready')
-      return
-    }
-
-    return new Promise<void>(resolve => {
-      this.waitingResolvers.bothPlayersReady = {
-        resolve,
-      }
-      this.resolveInputReady()
-    })
-  }
-
-  // Called when a player makes a selection to check if any waiting promises should resolve
-  private checkWaitingResolvers(): void {
-    // Check switch selections
-    if (this.waitingResolvers.switchSelections) {
-      const { players, resolve } = this.waitingResolvers.switchSelections
-
-      const allReady = this.switchSelectionsReady(players)
-
-      if (allReady) {
-        this.waitingResolvers.switchSelections = undefined
-        resolve()
-      }
-    }
-
-    // Check both players ready
-    if (this.waitingResolvers.bothPlayersReady) {
-      const { resolve } = this.waitingResolvers.bothPlayersReady
-      if (this.bothPlayersReady()) {
-        this.waitingResolvers.bothPlayersReady = undefined
-        resolve()
-      }
-    }
+  public async waitForBothPlayersReady(prompt?: () => void): Promise<void> {
+    return this.decisions.wait(undefined, prompt)
   }
 
   public assertRunning(): void {
     this.executionBudget.assertActive()
     if (this.cancelled) throw new Error('Battle cancelled')
-  }
-
-  private resolveWaiting(): void {
-    this.resolveInputReady()
-    const waiting = this.waitingResolvers
-    this.waitingResolvers = {}
-    waiting.bothPlayersReady?.resolve()
-    waiting.switchSelections?.resolve()
   }
 
   public cleanup(): Promise<void> {
@@ -966,7 +790,7 @@ export class Battle extends Context {
   }
   private async performCleanup(): Promise<void> {
     this.cancelled = true
-    this.resolveWaiting()
+    this.input?.close()
     this.clearListeners()
     await this.phaseManager.cleanup()
 
