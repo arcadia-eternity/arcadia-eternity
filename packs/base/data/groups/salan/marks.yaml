@@ -8,7 +8,7 @@
     stackStrategy: stack
     destroyable: true
     duration: -1
-    keepOnSwitchOut: false
+    keepOnSwitchOut: true
     maxStacks: 3
   effect:
     - effect_mark_add_atk_stack_x35
