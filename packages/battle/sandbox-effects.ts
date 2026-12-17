@@ -10,3 +10,5 @@ export {
 export type { SandboxEnvironment, SandboxBattleInput } from './src/sandbox/runtime'
 
 export { prepareSandboxContent, type SandboxContent, type SandboxContentOptions } from './src/sandbox/content'
+export { environmentDigest, type BundledEffects } from './src/sandbox/native-factories'
+export { exposeBundledBattleWorker } from './src/sandbox/bundled-worker'
