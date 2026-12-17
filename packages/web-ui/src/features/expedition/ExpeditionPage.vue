@@ -8,6 +8,7 @@ import { battleScene } from '@/services/environmentMedia'
 import ExpeditionBattle from './ExpeditionBattle.vue'
 import DepartureHall from './DepartureHall.vue'
 import EggHall from './EggHall.vue'
+import CloudArchive from './CloudArchive.vue'
 import Interlude from './Interlude.vue'
 import PartnerArt from './PartnerArt.vue'
 import { useExpedition } from './useExpedition'
@@ -57,6 +58,7 @@ const companions = computed(() => {
     </div>
     <div v-else-if="view === 'home'" class="voyage-home">
       <router-link v-if="hasLobby" to="/" class="camp-exit"><ArrowLeft />返回大厅</router-link>
+      <CloudArchive :content="content" :local="saved" :store="saves" @restored="saved = $event" />
       <h1>阿卡迪亚<em>远征</em></h1>
       <div class="voyage-cast">
         <PartnerArt v-for="(species, i) in companions" :key="i" :species="species" />

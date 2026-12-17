@@ -15,6 +15,7 @@ export const collections = [
   'retentions',
   'environmentVersions',
   'sessions',
+  'expeditionSaves',
 ] as const
 export type Collection = (typeof collections)[number]
 const tables = Object.fromEntries(
@@ -82,12 +83,12 @@ export type StorageOptions =
   | { driver: 'postgres'; connectionString?: string; pool?: Pool; readonly?: boolean }
 export interface StorageSnapshot {
   formatVersion: 1
-  schemaVersion: 1
+  schemaVersion: 1 | 2
   records: Record<Collection, StoredRecord[]>
   accounts: AccountRow[]
   identities: IdentityRow[]
 }
-const schemaVersion = '001_unified_storage'
+const schemaVersions = ['001_unified_storage', '002_expedition_saves']
 // Frozen migration input. Future collections require a new migration, not edits here.
 const versionOneTables = [
   'arcadia_servers',
@@ -327,7 +328,7 @@ export class DurableStorage implements StorageTransaction {
       ...(driver === 'postgres' ? { migrationTableSchema: 'public' } : {}),
       provider: {
         getMigrations: async () => ({
-          [schemaVersion]: {
+          [schemaVersions[0]!]: {
             up: async (db: Kysely<unknown>) => {
               const schema = driver === 'postgres' ? db.schema.withSchema('public') : db.schema
               for (const name of versionOneTables) {
@@ -381,6 +382,24 @@ export class DurableStorage implements StorageTransaction {
               }
             },
           },
+          [schemaVersions[1]!]: {
+            up: async (db: Kysely<unknown>) => {
+              const schema = driver === 'postgres' ? db.schema.withSchema('public') : db.schema
+              const name = 'arcadia_expedition_saves'
+              await schema
+                .createTable(name)
+                .addColumn('id', 'text', c => c.primaryKey().notNull())
+                .addColumn('scope', 'text', c => c.notNull())
+                .addColumn('revision', 'integer', c => c.notNull())
+                .addColumn('value', 'text', c => c.notNull())
+                .execute()
+              await schema
+                .createIndex(name + '_scope')
+                .on(name)
+                .column('scope')
+                .execute()
+            },
+          },
         }),
       },
     })
@@ -408,7 +427,10 @@ export class DurableStorage implements StorageTransaction {
     }>`SELECT name FROM ${sql.table(this.driver === 'postgres' ? 'public.kysely_migration' : 'kysely_migration')}`.execute(
       this.database,
     )
-    return migrations.rows.length === 1 && migrations.rows[0]?.name === schemaVersion ? 'ready' : 'migration-required'
+    return migrations.rows.length === schemaVersions.length &&
+      schemaVersions.every(name => migrations.rows.some(row => row.name === name))
+      ? 'ready'
+      : 'migration-required'
   }
   async checkSchema(): Promise<void> {
     const tableInfo = await this.database.introspection.getTables({ withInternalKyselyTables: true })
@@ -422,7 +444,7 @@ export class DurableStorage implements StorageTransaction {
       }>`SELECT name FROM ${sql.table(this.driver === 'postgres' ? 'public.kysely_migration' : 'kysely_migration')}`.execute(
         this.database,
       )
-      if (migrations.rows.some(m => m.name !== schemaVersion)) throw new Error('STORAGE_SCHEMA_TOO_NEW')
+      if (migrations.rows.some(m => !schemaVersions.includes(m.name))) throw new Error('STORAGE_SCHEMA_TOO_NEW')
     }
     if ((await this.schemaStatus()) !== 'ready') throw new Error('STORAGE_MIGRATION_REQUIRED')
     for (const collection of collections) {
@@ -553,18 +575,20 @@ export class DurableStorage implements StorageTransaction {
           .orderBy('subject')
           .execute()
       ).map(row => ({ ...row, verified_at: asTime(row.verified_at)!, linked_at: asTime(row.linked_at)! }))
-      return { formatVersion: 1, schemaVersion: 1, records, accounts, identities }
+      return { formatVersion: 1, schemaVersion: 2, records, accounts, identities }
     }, true)
   }
   async importSnapshot(snapshot: StorageSnapshot): Promise<void> {
     if (
       !snapshot ||
       snapshot.formatVersion !== 1 ||
-      snapshot.schemaVersion !== 1 ||
+      (snapshot.schemaVersion !== 1 && snapshot.schemaVersion !== 2) ||
       !Array.isArray(snapshot.accounts) ||
       !Array.isArray(snapshot.identities)
     )
       throw new Error('INVALID_STORAGE_SNAPSHOT')
+    if (snapshot.schemaVersion === 1 && snapshot.records && !Object.hasOwn(snapshot.records, 'expeditionSaves'))
+      snapshot = { ...snapshot, records: { ...snapshot.records, expeditionSaves: [] } }
     await this.sqlTransaction(async db => {
       const store = documentStore(db, this.driver),
         accountDb = this.accountDatabase(db)

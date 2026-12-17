@@ -1,0 +1,179 @@
+<script setup lang="ts">
+import { computed, onBeforeUnmount, ref, shallowRef } from 'vue'
+import { Cloudy } from '@element-plus/icons-vue'
+import { useAuthStore } from '@/stores/auth'
+import type { Checkpoint, ExpeditionContent, SaveStore } from '@arcadia-eternity/expedition'
+import { inspectSlot } from './cloud'
+import { lampCloud, toyCloud, type ToyStorage } from './cloudAdapters'
+
+const props = defineProps<{ content: ExpeditionContent; local: Checkpoint; store: SaveStore }>()
+const emit = defineEmits<{ restored: [save: Checkpoint] }>()
+const toy = import.meta.env.MODE === 'expedition-toy'
+const auth = toy ? undefined : useAuthStore()
+const dialog = ref<HTMLDialogElement>()
+const busy = ref(false)
+const message = ref('')
+const action = ref<'upload' | 'download'>()
+const slot = shallowRef<Awaited<ReturnType<typeof inspectSlot>>>()
+let controller: AbortController | undefined
+const rows = computed(() => [props.local, slot.value?.remote])
+function close() {
+  controller?.abort()
+  dialog.value?.close()
+  action.value = undefined
+  slot.value = undefined
+}
+onBeforeUnmount(close)
+
+async function open() {
+  dialog.value?.showModal()
+  controller = new AbortController()
+  const { signal } = controller
+  busy.value = true
+  message.value = ''
+  try {
+    const sdk = (window as Window & { toy?: ToyStorage }).toy
+    if (!auth && !sdk) throw Error('云存档暂不可用，请在 Toy 中打开')
+    const remote = auth ? lampCloud(auth, signal) : await toyCloud(sdk!, signal)
+    const next = await inspectSlot(props.content, props.store, props.local, remote)
+    if (!signal.aborted) slot.value = next
+  } catch (error) {
+    if (!signal.aborted) message.value = feedback(error)
+  } finally {
+    if (!signal.aborted) busy.value = false
+  }
+}
+function feedback(error: unknown) {
+  if (error instanceof Error) {
+    if (error.message === 'Stale expedition save') return '本机进度已变化，请重新读取'
+    if (error.message === 'Content revision mismatch') return '云存档与当前版本不匹配'
+    if (/^[\u4e00-\u9fff]/.test(error.message)) return error.message
+  }
+  return '云存档暂不可用，本机进度已保留'
+}
+async function confirm() {
+  const current = slot.value
+  if (!current || busy.value) return
+  busy.value = true
+  try {
+    if (action.value === 'upload') {
+      await current.upload()
+      message.value = '已存入云端'
+    } else if (action.value === 'download') {
+      const saved = await current.download()
+      emit('restored', saved)
+      message.value = '已恢复云端进度'
+    }
+  } catch (error) {
+    message.value = feedback(error)
+  } finally {
+    busy.value = false
+    action.value = undefined
+    slot.value = undefined
+  }
+}
+</script>
+<template>
+  <button
+    v-if="toy || auth?.isAccount"
+    type="button"
+    aria-label="云存档"
+    class="camp-exit cloud-open"
+    :class="{ 'camp-cloud': !toy }"
+    @click="open"
+  >
+    <Cloudy aria-hidden="true" />
+  </button>
+  <dialog ref="dialog" aria-label="云存档" @cancel.prevent="!busy && close()">
+    <h2>云存档</h2>
+    <p v-if="busy" role="status">同步中…</p>
+    <p v-else-if="message" role="status">{{ message }}</p>
+    <template v-else-if="slot">
+      <section v-for="(row, i) in rows" :key="i">
+        <b>{{ i ? '云端' : '本机' }}</b>
+        <template v-if="row">
+          <span
+            >{{ Object.keys(row.campaign.profile.collection).length }} 种 ·
+            {{ row.campaign.profile.clears }} 次通关</span
+          >
+          <span>{{ row.campaign.run ? row.campaign.run.wins + ' / 60' : '营地' }}</span>
+          <time v-if="i && slot.updatedAt">{{ new Date(slot.updatedAt).toLocaleString() }}</time>
+        </template>
+        <span v-else>暂无存档</span>
+      </section>
+      <p v-if="action === 'download'">将覆盖本机的收藏、履历和当前远征。</p>
+      <p v-else-if="action === 'upload' && slot.remote">将覆盖云端的收藏、履历和当前远征。</p>
+      <footer v-if="action">
+        <button @click="action = undefined">取消</button>
+        <button @click="confirm">{{ action === 'upload' ? '确认上传' : '确认恢复' }}</button>
+      </footer>
+      <footer v-else>
+        <button @click="action = 'upload'">存入云端</button>
+        <button :disabled="!slot.remote" @click="action = 'download'">恢复到本机</button>
+      </footer>
+    </template>
+    <button v-if="!action && (!busy || !slot)" class="close" @click="close">关闭</button>
+  </dialog>
+</template>
+<style scoped>
+.voyage-home button.cloud-open {
+  position: absolute;
+  top: max(12px, 3cqh);
+  left: max(12px, 3cqw);
+  padding: 9px;
+  width: 44px;
+  height: 44px;
+  min-width: 44px;
+}
+.cloud-open svg {
+  width: 24px;
+  height: 24px;
+}
+dialog {
+  margin: auto;
+  width: min(95vw, 440px);
+  max-height: 90dvh;
+  padding: 22px;
+  color: #f6fbff;
+  background: linear-gradient(#1f4865, #08192b);
+  border: 2px solid #69bace;
+  border-radius: 16px;
+}
+dialog::backdrop {
+  background: #020c20bf;
+}
+h2 {
+  font-size: 1.45rem;
+  font-weight: 900;
+  margin-bottom: 16px;
+}
+section {
+  display: grid;
+  grid-template-columns: auto 1fr auto;
+  gap: 8px;
+  align-items: center;
+  padding: 12px 0;
+  border-bottom: 1px solid #99d8fb40;
+}
+b {
+  color: #ffdc82;
+}
+time {
+  grid-column: 2/-1;
+  font-size: 0.83rem;
+  justify-self: end;
+}
+footer {
+  display: flex;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 16px;
+}
+p {
+  margin: 16px 0;
+}
+.close {
+  margin-top: 16px;
+}
+</style>
