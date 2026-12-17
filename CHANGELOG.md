@@ -1,5 +1,13 @@
 # Changelog
 
+## [6.30.2](https://github.com/arcadia-eternity/arcadia-eternity/compare/arcadia-eternity-v6.30.1...arcadia-eternity-v6.30.2) (2026-12-17)
+
+
+### 🐛 Bug Fixes
+
+* **battle:** keep selection window helpers within the native pack boundary ([f62f5f9](https://github.com/arcadia-eternity/arcadia-eternity/commit/f62f5f97d296962975e4a796d92c2b9f139a6da6))
+* **client:** use the stable official battle server domain on web and desktop ([4d667e6](https://github.com/arcadia-eternity/arcadia-eternity/commit/4d667e6b599909aa91ddd8bcd8fc72cf0f49e0ed))
+
 ## [6.30.1](https://github.com/arcadia-eternity/arcadia-eternity/compare/arcadia-eternity-v6.30.0...arcadia-eternity-v6.30.1) (2026-12-16)
 
 
