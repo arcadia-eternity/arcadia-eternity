@@ -124,6 +124,8 @@ test('retains a missed throw across reload and catches during combat exactly onc
   await expect(button('捕捉')).toHaveAttribute('aria-pressed', 'true')
   await expect.poll(async () => (await style())[2]).toEqual(fight)
   const ball = button('普通精灵胶囊 × 5')
+  await expect(ball.locator('img.capsule-art')).toHaveJSProperty('naturalWidth', 26)
+  await expect(ball.locator('img.capsule-art')).toHaveJSProperty('naturalHeight', 28)
   await expect(ball).toBeEnabled()
   await page.screenshot({ path: test.info().outputPath('tray.png') })
   await ball.hover()

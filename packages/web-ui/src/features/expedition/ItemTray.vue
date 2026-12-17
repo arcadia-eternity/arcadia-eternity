@@ -75,10 +75,9 @@ const slots = computed(() => Array.from({ length: size }, (_, i) => props.items[
   border-radius: inherit;
   cursor: pointer;
 }
-.cell svg {
+.cell .capsule-art {
   width: 86%;
   margin: 0 auto;
-  filter: drop-shadow(0 2px 2px #051b3aab);
 }
 .cell b {
   position: absolute;
@@ -99,7 +98,7 @@ const slots = computed(() => Array.from({ length: size }, (_, i) => props.items[
 .cell [aria-disabled='true'] {
   cursor: default;
 }
-[aria-disabled='true'] svg {
+[aria-disabled='true'] .capsule-art {
   filter: grayscale(0.8);
   opacity: 0.65;
 }
