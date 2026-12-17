@@ -122,7 +122,7 @@ export function buildLowerSpecialStages() {
     ),
     effect_skill_reduce_opponent_spd_1_stage_if_renzhezhixin: beforeSkillHit(
       targets.opponentActive.apply(ops.changeStatStage('spd', -1)),
-      opponentHasMark('mark_renzhezhixin'),
+      ownerHasMark('mark_renzhezhixin'),
     ),
   })
 }
