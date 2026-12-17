@@ -1,0 +1,207 @@
+<script setup lang="ts">
+import { computed, nextTick, onBeforeUnmount, ref, shallowReactive, watch, type ObjectDirective } from 'vue'
+import { collectionGuide, type Profile, type ExpeditionContent } from '@arcadia-eternity/expedition'
+import { Lock, Check, Search } from '@element-plus/icons-vue'
+import PetIcon from '@/components/PetIcon.vue'
+import ElementIcon from '@/components/battle/ElementIcon.vue'
+import { useGameDataStore } from '@/stores/gameData'
+import { skillName, stats } from './labels'
+import PartnerArt from './PartnerArt.vue'
+const props = defineProps<{ content: ExpeditionContent; profile: Profile }>()
+const data = useGameDataStore()
+const world = props.content.world!
+const guide = computed(() => collectionGuide(props.content, props.profile))
+const byFamily = computed(() => new Map(guide.value.map(g => [g.family, g])))
+const query = ref('')
+const filter = ref('all')
+const roster = ref<HTMLElement>()
+const sheet = ref<HTMLElement>()
+const matches = computed(() => {
+  const term = query.value.trim().toLowerCase()
+  return guide.value.flatMap(g => {
+    const owned = !!props.profile.collection[g.family]
+    if (
+      (filter.value === 'gate' && !g.gate) ||
+      (filter.value === 'owned' && !owned) ||
+      (filter.value === 'missing' && owned)
+    )
+      return []
+    const id = g.forms.find(
+      k => world.name(k).toLowerCase().includes(term) || String(props.content.index.getSpecies(k).num).includes(term),
+    )
+    return id ? [{ family: g.family, id, owned }] : []
+  })
+})
+const chosen = ref(guide.value[0].family)
+const form = ref(guide.value[0].forms[0])
+const active = computed(() => byFamily.value.get(chosen.value)!)
+const entry = computed(() => props.profile.collection[chosen.value])
+const parentGate = ref('')
+const returnButton = ref<HTMLButtonElement>()
+const missingList = ref<HTMLElement>()
+let gatePosition = 0
+const species = computed(() => props.content.index.getSpecies(form.value))
+function learners(move: string) {
+  return active.value.forms
+    .filter(id => props.content.index.getSpecies(id).learnable_skills.some(s => s.hidden && s.skill_id === move))
+    .map(world.name)
+    .join('、')
+}
+function select(key: string, id = byFamily.value.get(key)!.forms[0]) {
+  parentGate.value = ''
+  chosen.value = key
+  form.value = id
+  if (sheet.value) sheet.value.scrollTop = 0
+}
+async function follow(key: string) {
+  gatePosition = sheet.value?.scrollTop ?? 0
+  const previous = chosen.value
+  select(key)
+  parentGate.value = previous
+  await nextTick()
+  returnButton.value?.focus({ preventScroll: true })
+}
+async function back() {
+  const row = active.value.family
+  select(parentGate.value)
+  await nextTick()
+  if (sheet.value) sheet.value.scrollTop = gatePosition
+  missingList.value?.querySelector<HTMLButtonElement>('[data-missing="' + row + '"]')?.focus()
+}
+watch([query, filter], () => {
+  if (roster.value) roster.value.scrollTop = 0
+  parentGate.value = ''
+  const first = matches.value[0]
+  if (first) select(first.family, first.id)
+})
+function clear() {
+  query.value = ''
+  filter.value = 'all'
+}
+// Only mount leased portraits within a row of the visible collection.
+const visible = shallowReactive(new Set<string>())
+const observer =
+  typeof IntersectionObserver === 'undefined'
+    ? undefined
+    : new IntersectionObserver(
+        entries => {
+          for (const e of entries) {
+            if (!e.target.isConnected) continue
+            const id = (e.target as HTMLElement).dataset.family!
+            if (e.isIntersecting) visible.add(id)
+            else visible.delete(id)
+          }
+        },
+        { rootMargin: '110px' },
+      )
+const vIcon: ObjectDirective<HTMLElement> = {
+  mounted(el) {
+    observer?.observe(el)
+  },
+  beforeUnmount(el) {
+    observer?.unobserve(el)
+    visible.delete(el.dataset.family!)
+  },
+}
+onBeforeUnmount(() => observer?.disconnect())
+</script>
+<template>
+  <div class="book-spread">
+    <div class="book-index">
+      <div class="book-filters">
+        <label
+          ><Search /><input v-model="query" type="search" placeholder="名称或编号" aria-label="搜索精灵形态"
+        /></label>
+        <select v-model="filter" aria-label="收集状态">
+          <option value="all">全部</option>
+          <option value="owned">已获得</option>
+          <option value="missing">未获得</option>
+          <option value="gate">终章首领</option>
+        </select>
+      </div>
+      <div class="book-count">
+        <strong>已收集 {{ Object.keys(profile.collection).length }} / {{ guide.length }}</strong
+        ><span v-if="query || filter !== 'all'">{{ matches.length }} 条</span>
+      </div>
+      <div v-if="!matches.length" class="book-empty">
+        <p>未找到精灵</p>
+        <button @click="clear">重置筛选</button>
+      </div>
+      <div v-else ref="roster" role="group" aria-label="精灵家族" class="book-grid">
+        <button
+          v-for="row in matches"
+          :key="row.family"
+          v-icon
+          :data-family="row.family"
+          :aria-pressed="chosen === row.family"
+          :aria-label="world.name(row.id) + (row.owned ? '，已获得' : '，未获得')"
+          @click="select(row.family, row.id)"
+        >
+          <PetIcon
+            v-if="!observer || visible.has(row.family)"
+            aria-hidden="true"
+            :species="data.getSpecies(row.id)"
+            :id="data.getSpecies(row.id)?.num"
+          />
+          <Check v-if="row.owned" class="book-owned" /><Lock v-else />
+          <span>{{ world.name(row.id) }}</span>
+        </button>
+      </div>
+    </div>
+    <article v-if="matches.length" ref="sheet" class="book-sheet">
+      <button v-if="parentGate" ref="returnButton" @click="back">
+        返回{{ world.name(content.family(parentGate).starter) }}条件
+      </button>
+      <div class="book-portrait">
+        <PartnerArt :species="form" />
+        <div>
+          <small>№ {{ species.num }} · {{ entry ? '已获得' : '未获得' }}</small>
+          <h2><ElementIcon :element="species.element" aria-hidden="true" />{{ world.name(form) }}</h2>
+          <p v-if="entry?.origin">首次获得 · {{ entry.origin }}</p>
+          <p v-if="entry">捕捉 {{ entry.captured }} · 孵化 {{ entry.hatched }} · 糖果 {{ entry.candy }}</p>
+        </div>
+      </div>
+      <div v-if="active.forms.length > 1" class="book-forms" role="group" aria-label="家族形态">
+        <button v-for="id in active.forms" :key="id" :aria-pressed="form === id" @click="form = id">
+          {{ world.name(id) }}
+        </button>
+      </div>
+      <section v-if="active.gate">
+        <h3>
+          终章招募 <strong>{{ active.gate.owned }} / {{ active.gate.total }}</strong>
+        </h3>
+        <p>{{ active.gate.ready ? '已满足招募条件' : '尚缺以下家族' }}</p>
+        <div v-if="active.gate.missing.length" ref="missingList" class="book-forms" role="group" aria-label="缺失家族">
+          <button v-for="id in active.gate.missing" :key="id" :data-missing="id" @click="follow(id)">
+            {{ world.name(content.family(id).starter) }}
+          </button>
+        </div>
+      </section>
+      <h3>获取途径</h3>
+      <p>{{ active.sources.join('　/　') || '暂无获取途径' }}</p>
+      <template v-if="entry"
+        ><h3>最佳个体值</h3>
+        <dl class="book-values">
+          <div v-for="(value, key) in entry.best" :key="key">
+            <dt>{{ stats[key] }}</dt>
+            <dd>{{ value }}</dd>
+          </div>
+        </dl>
+      </template>
+      <h3>隐藏技能</h3>
+      <p v-if="!active.moves.length">暂无隐藏技能</p>
+      <ul>
+        <li v-for="move in active.moves" :key="move.id">
+          <strong>{{ skillName(move.id) }}</strong><small v-if="move.unlocked">已解锁</small>
+          <p>
+            {{ move.hint }}
+          </p>
+          <p v-if="content.family(active.family).trial.includes(move.id) && !move.hint.includes(learners(move.id))">
+            试炼形态 · {{ learners(move.id) }}
+          </p>
+        </li>
+      </ul>
+    </article>
+    <div v-else aria-hidden="true" />
+  </div>
+</template>

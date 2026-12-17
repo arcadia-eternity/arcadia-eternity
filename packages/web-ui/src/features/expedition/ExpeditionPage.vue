@@ -8,6 +8,7 @@ import { battleScene } from '@/services/environmentMedia'
 import ExpeditionBattle from './ExpeditionBattle.vue'
 import DepartureHall from './DepartureHall.vue'
 import EggHall from './EggHall.vue'
+import ArchiveButton from './ArchiveButton.vue'
 import CloudArchive from './CloudArchive.vue'
 import Interlude from './Interlude.vue'
 import PartnerArt from './PartnerArt.vue'
@@ -59,6 +60,7 @@ const companions = computed(() => {
     <div v-else-if="view === 'home'" class="voyage-home">
       <router-link v-if="hasLobby" to="/" class="camp-exit"><ArrowLeft />返回大厅</router-link>
       <CloudArchive :content="content" :local="saved" :store="saves" @restored="saved = $event" />
+      <ArchiveButton :content="content" :profile="campaign.profile" />
       <h1>阿卡迪亚<em>远征</em></h1>
       <div class="voyage-cast">
         <PartnerArt v-for="(species, i) in companions" :key="i" :species="species" />
@@ -131,6 +133,16 @@ const companions = computed(() => {
   color: #fff;
   text-decoration: none;
 }
+.voyage-home :deep(.camp-guide) {
+  position: absolute;
+  top: max(12px, 3cqh);
+  right: max(12px, 3cqw);
+  padding-inline: 10px;
+  background: #091c36cf;
+}
+.voyage-home :deep(button.camp-cloud) {
+  left: calc(max(12px, 3cqw) + 120px);
+}
 .camp-exit:hover {
   background: #133555;
 }
@@ -171,7 +183,7 @@ const companions = computed(() => {
     font-size: min(6cqw, 12cqh);
   }
 }
-@container (width < 570px) and (height < 530px) {
+@container (width < 950px) and (height < 530px) {
   .voyage-home {
     padding-top: 56px;
   }
