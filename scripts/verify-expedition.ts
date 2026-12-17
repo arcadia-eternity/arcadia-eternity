@@ -96,12 +96,16 @@ function shop(content: ExpeditionContent, c: Journey) {
   const market = marketWindow(content, c)
   const { actions } = market
   const state = () => actions.checkpoint.state
-  for (const member of [...c.run.team].sort((a, b) => b.level - a.level)) {
+  // A surviving reserve buys another action against the final boss. Save the
+  // last top-ups until the gatekeeper is down, and revive before healing.
+  const lastStop = c.run.wins === 59
+  const members = [...c.run.team].sort((a, b) => Number(!b.hp) - Number(!a.hp) || b.level - a.level)
+  for (const member of members) {
     for (const key of member.hp === 0
       ? ['revive']
       : member.hp < 0.3
         ? ['potion.large', 'potion']
-        : member.hp < (c.run.wins < 55 ? 0.48 : 0.75)
+        : member.hp < (lastStop ? 0.75 : 0.48)
           ? ['potion']
           : []) {
       const buy = market.buy(key, member.id, 'supply')
@@ -114,7 +118,7 @@ function shop(content: ExpeditionContent, c: Journey) {
   const phase = state().run.phase
   assert(phase.kind === 'reward' && phase.offers)
   const board = phase.offers
-  if (c.run.wins >= 55) {
+  if (lastStop) {
     for (const m of state().run.team) {
       const buy = market.buy('potion', m.id, 'supply')
       if (m.hp > 0 && m.hp < 0.9 && actions.canExecute(buy)) actions.execute(buy)
@@ -123,7 +127,7 @@ function shop(content: ExpeditionContent, c: Journey) {
   for (const key of board.shelf) {
     const reward = content.rewards.item(key)
     if (c.run.wins > 35) continue
-    if (!reward.gem && reward.category !== 'emblem') continue
+    if (reward.category !== 'gem' && reward.category !== 'emblem') continue
     for (const target of market.targets(state(), key)) {
       const buy = market.buy(key, target, 'shop')
       if (
@@ -178,8 +182,7 @@ function outfit(content: ExpeditionContent, c: Journey): Journey {
   function evaluate(m: Member, move: string) {
     const s = content.index.getSkill(move)
     const owner = content.index.getSpecies(m.species)
-    const key = Object.keys(m.gems).find(key => m.gems[key].includes(move))
-    const stats = key ? content.rewards.item('gem.' + key).gem!.preview(m, move) : s
+    const stats = content.rewards.preview?.(m, move) ?? s
     const hits = Array.isArray(s.multihit) ? (s.multihit[0] + s.multihit[1]) / 2 : (s.multihit ?? 1)
     const strength =
       (stats.power *
@@ -231,6 +234,7 @@ async function verify(host: SandboxContent, content: ExpeditionContent, seed: st
     assert(phase.kind === 'battle')
     const e = phase.encounter
     trace.push(e.kind)
+    if (n >= 57) console.log('Reserve', c.run.coins, 'coins', c.run.team.map(m => m.name).join('/'))
     if (n === 60) assert.equal(content.index.getSpecies(e.enemies[0].species).num, boss)
     console.log(
       seed,

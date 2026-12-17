@@ -10,7 +10,7 @@ const damagingCategory = (s: Move) => s.category === Category.Physical || s.cate
 const powerOffer = (s: Entry) => attack(s) && !s.effect?.some(id => id.startsWith('effect_skill_fixed_damage_'))
 // Conditional hit counts need explicit support from the move before adding strikes.
 const plainHits = (s: Entry) => !s.effect?.length && !s.behaviors?.length
-const attack = (s: Move) =>
+export const attack = (s: Move) =>
   s.power > 0 &&
   s.target !== AttackTargetOpinion.self &&
   (s.category === Category.Physical || s.category === Category.Special)

@@ -28,7 +28,7 @@ function ticket(run: Run) {
   return identity('battle', run.serial, run.seed, run.story, run.wins, JSON.stringify(run.phase.encounter))
 }
 
-function fighter({ hp, gems: _gems, ...fields }: Member) {
+function fighter({ hp, gems: _gems, partnerGems: _partnerGems, ...fields }: Member) {
   if (!hp) throw Error('Fainted participant')
   return structuredClone(fields)
 }

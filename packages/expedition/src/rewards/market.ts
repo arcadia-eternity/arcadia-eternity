@@ -73,6 +73,7 @@ export function validateBindings(catalog: RewardCatalog, run: Run, board: Board)
 // Preserve category/rarity weights, then draw a recipient, then a single move if required.
 function roll(rewards: RewardCatalog, r: Run, board: Board, size: number, shelf: boolean, round: number) {
   const rng = new GameRng(identity(r.seed, r.wins, shelf ? 'shelf' : 'free', round))
+  const recipients = new GameRng(identity(r.seed, r.wins, shelf ? 'shelf' : 'free', round, 'partners'))
   const groups = new Map<string, Candidate[]>()
   const result = shelf ? board.shelf : board.free
   const exclude = shelf ? board.free : board.shelf
@@ -92,7 +93,17 @@ function roll(rewards: RewardCatalog, r: Run, board: Board, size: number, shelf:
     for (const g of groups.values()) {
       draw -= rewards.weight(g[0].item)
       if (draw > 0) continue
-      const { item, group, targets } = g[rng.nextInt(0, g.length - 1)]
+      // Sample the recipient before the partner trait. A large eligible
+      // loadout must not buy its owner more chances than another member.
+      const partners = g.filter(c => c.item.partnerGem)
+      const ordinary = partners.length ? g.filter(c => !c.item.partnerGem) : g
+      let pool = ordinary
+      if (partners.length && (!ordinary.length || recipients.next() < rewards.partnerShare)) {
+        const members = [...new Set(partners.map(c => c.targets[0]))]
+        const owner = members[recipients.nextInt(0, members.length - 1)]
+        pool = partners.filter(c => c.targets[0] === owner)
+      }
+      const { item, group, targets } = pool[rng.nextInt(0, pool.length - 1)]
       result.push(item.id)
       if (item.bind?.mode === 'choice') (board.choices ??= {})[item.id] = targets
       else if (item.bind) {

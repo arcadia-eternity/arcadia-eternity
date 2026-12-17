@@ -19,9 +19,11 @@ import { z } from 'zod'
 import type { Rarity, Reward } from './rewards/catalog'
 import type { Member } from './run/state'
 
-type Move = Pick<
+import { definePartnerGems, type PartnerGem } from './partnerGems'
+
+export type Move = Pick<
   ReturnType<ContentIndex['getSkill']>,
-  'category' | 'target' | 'power' | 'accuracy' | 'sureHit' | 'rage' | 'priority' | 'multihit'
+  'element' | 'category' | 'target' | 'power' | 'accuracy' | 'sureHit' | 'rage' | 'priority' | 'multihit'
 >
 export interface GemPreview {
   power: number
@@ -59,6 +61,11 @@ const selection = z
   .min(1)
   .max(maxEquippedSkills)
 
+const bindingSchema = z.union([
+  selection.transform(moves => ({ moves, partners: {} })),
+  z.strictObject({ moves: selection.or(z.tuple([])), partners: z.record(z.string(), z.int().positive()) }),
+])
+
 function keysFor(m: Member, skill: string) {
   return Object.keys(m.gems)
     .filter(key => m.gems[key].includes(skill))
@@ -73,10 +80,20 @@ export function gemOpening(m: Member): InitialMark[] {
       keys: keysFor(m, skill),
     }))
     .filter(s => s.keys.length)
-  return active.length ? [{ baseId: gemMark, params: { loadout: JSON.stringify(active) } }] : []
+  const partners = Object.fromEntries(Object.entries(m.partnerGems ?? {}).sort(([a], [b]) => (a < b ? -1 : 1)))
+  const payload = Object.keys(partners).length ? { moves: active, partners } : active.length ? active : null
+  return payload ? [{ baseId: gemMark, params: { loadout: JSON.stringify(payload) } }] : []
 }
 
-export function defineSkillGems(input: readonly SkillGem[]) {
+export function defineSkillGems(input: readonly SkillGem[], partnerInput: readonly PartnerGem[] = []) {
+  const partners = definePartnerGems(partnerInput)
+  type Stacks = ReturnType<typeof partners.resolve>
+  function bonusPower(stacks: Stacks, move: Move, skills: Move[]) {
+    return stacks.reduce(
+      (sum, { gem, n }) => sum + (gem.powerPercent && gem.accepts(skills) ? gem.powerPercent(move, skills) * n : 0),
+      0,
+    )
+  }
   const gems = input.map(g => ({ ...g, adjustments: (g.adjustments ?? []).map(a => ({ ...a })) }))
   const ids = new Set<string>()
   for (const g of gems) {
@@ -110,8 +127,9 @@ export function defineSkillGems(input: readonly SkillGem[]) {
   }
 
   // The UI and host consume the same grouped modifiers, including the accuracy cap.
-  function modifiers(keys: readonly string[], move: Move) {
+  function modifiers(keys: readonly string[], move: Move, power: number) {
     const totals = new Map<string, Adjustment>()
+    if (power) totals.set('power/percent', { attribute: 'power', mode: 'percent', value: power })
     for (const g of resolve(keys, move)) {
       for (const a of g.adjustments) {
         const group = a.attribute + '/' + a.mode
@@ -122,9 +140,9 @@ export function defineSkillGems(input: readonly SkillGem[]) {
       if (a.ceiling !== undefined) a.value = Math.min(a.value, a.ceiling - (move[a.attribute] ?? 0))
     return totals
   }
-  function project(keys: string[], move: Move): GemPreview {
+  function project(keys: string[], move: Move, power: number): GemPreview {
     const result = { power: move.power, accuracy: move.accuracy, priority: move.priority ?? 0, rage: move.rage }
-    for (const [group, a] of modifiers(keys.sort(), move)) {
+    for (const [group, a] of modifiers(keys.sort(), move, power)) {
       const modifier = new Modifier(DurationType.binding, group, a.value, a.mode, 0)
       result[a.attribute] = modifier.apply(result[a.attribute], a.attribute)
     }
@@ -154,11 +172,20 @@ export function defineSkillGems(input: readonly SkillGem[]) {
       if (!base || effects.has(effectKey) || parameters.has(effectKey)) throw Error('Invalid gem binding')
       const contract = defineMarkInstanceParams(base, schema, { loadout: { effectiveSchema: loadout, operations: [] } })
       // Parameters are immutable. Restored marks have a new identity and rebuild on first use.
-      const bindings = new WeakMap<MarkInstanceImpl, z.infer<typeof selection>>()
+      const bindings = new WeakMap<MarkInstanceImpl, { moves: z.infer<typeof selection>; stacks: Stacks }>()
       const effect = defineNativeEffect({
         id: effectKey,
-        triggers: [EffectTrigger.OnMarkCreated, EffectTrigger.BeforeMultiHit, EffectTrigger.AfterSkillHits],
-        when: ctx => ctx.trigger === EffectTrigger.OnMarkCreated || ctx.parent.pet === ctx.source.owner,
+        triggers: [
+          EffectTrigger.OnMarkCreated,
+          EffectTrigger.BeforeMultiHit,
+          EffectTrigger.AfterSkillHits,
+          EffectTrigger.SkillUseEnd,
+          EffectTrigger.TurnEnd,
+        ],
+        when: ctx =>
+          ctx.trigger === EffectTrigger.OnMarkCreated ||
+          ctx.trigger === EffectTrigger.TurnEnd ||
+          ctx.parent.pet === ctx.source.owner,
         apply(ctx) {
           const source = ctx.source
           if (!(source instanceof MarkInstanceImpl) || source.base !== base || !(source.owner instanceof Pet))
@@ -166,23 +193,39 @@ export function defineSkillGems(input: readonly SkillGem[]) {
           const owner = source.owner
           let active = bindings.get(source)
           if (!active) {
-            active = selection.parse(JSON.parse(contract.read(ctx.battle.configSystem, source, 'loadout')))
+            const payload = bindingSchema.parse(JSON.parse(contract.read(ctx.battle.configSystem, source, 'loadout')))
+            active = { moves: payload.moves, stacks: partners.resolve(payload.partners) }
             bindings.set(source, active)
           }
-          if (ctx.trigger !== EffectTrigger.OnMarkCreated) {
-            const binding = active.find(entry => entry.skill === ctx.parent.skill.baseId)
-            if (!binding) return
-            for (const g of resolve(binding.keys, ctx.parent.skill.base)) {
-              if (ctx.trigger === EffectTrigger.BeforeMultiHit) g.beforeMultiHit?.(ctx)
-              else g.afterHits?.(ctx)
-            }
+          const { moves, stacks } = active
+          if (ctx.trigger === EffectTrigger.TurnEnd) {
+            if (owner.isActive() && owner.isAlive) for (const { gem, n } of stacks) gem.turnEnd?.(ctx, owner, n)
             return
           }
-          if (new Set(active.map(s => s.skill)).size !== active.length) throw Error('Repeated skill binding')
-          for (const { skill, keys } of active) {
-            const move = owner.skills.find(s => s.baseId === skill)
-            if (!move || new Set(keys).size !== keys.length) throw Error('Invalid gem slot')
-            for (const [group, a] of modifiers(keys, move.base)) {
+          if (ctx.trigger === EffectTrigger.SkillUseEnd) {
+            if (owner.isActive() && owner.isAlive) for (const { gem, n } of stacks) gem.afterCast?.(ctx, n)
+            return
+          }
+          if (ctx.trigger !== EffectTrigger.OnMarkCreated) {
+            const binding = moves.find(entry => entry.skill === ctx.parent.skill.baseId)
+            if (binding)
+              for (const g of resolve(binding.keys, ctx.parent.skill.base)) {
+                if (ctx.trigger === EffectTrigger.BeforeMultiHit) g.beforeMultiHit?.(ctx)
+                else g.afterHits?.(ctx)
+              }
+            if (ctx.trigger === EffectTrigger.BeforeMultiHit)
+              for (const { gem, n } of stacks) gem.beforeMultiHit?.(ctx, n)
+            return
+          }
+          const equipped = new Map(moves.map(s => [s.skill, s.keys]))
+          if (equipped.size !== moves.length) throw Error('Repeated skill binding')
+          if (moves.some(s => !owner.skills.some(m => m.baseId === s.skill) || new Set(s.keys).size !== s.keys.length))
+            throw Error('Invalid gem slot')
+          const skills = owner.skills.map(s => s.base)
+          for (const move of owner.skills) {
+            const skill = move.baseId
+            const keys = equipped.get(skill) ?? []
+            for (const [group, a] of modifiers(keys, move.base, bonusPower(stacks, move.base, skills))) {
               const key = sha256Hex(JSON.stringify([owner.id, effectKey, skill, group])).slice(0, 21)
               const modifier = new ConfigModifier(
                 ConfigDurationType.binding,
@@ -203,9 +246,20 @@ export function defineSkillGems(input: readonly SkillGem[]) {
       return { effects, parameters }
     }
   }
+  function preview(index: ContentIndex, m: Member, skill: string, add?: string) {
+    const keys = keysFor(m, skill)
+    if (add) keys.push(add)
+    const move = index.getSkill(skill)
+    const power = bonusPower(
+      partners.resolve(m.partnerGems),
+      move,
+      m.skills.map(k => index.getSkill(k)),
+    )
+    return project(keys, move, power)
+  }
   function rewards(index: ContentIndex): Reward[] {
     index.getMark(gemMark)
-    return gems.flatMap(g => {
+    const skillRewards = gems.flatMap(g => {
       function compatible(skill: string) {
         return g.accepts(index.getSkill(skill))
       }
@@ -231,9 +285,7 @@ export function defineSkillGems(input: readonly SkillGem[]) {
               resolve(keysFor(m, skill), index.getSkill(skill))
             },
             preview(m, skill, add = false) {
-              const keys = keysFor(m, skill)
-              if (add) keys.push(g.id)
-              return project(keys, index.getSkill(skill))
+              return preview(index, m, skill, add ? g.id : undefined)
             },
           },
           rarity: choice ? aimed[g.rarity] : g.rarity,
@@ -263,6 +315,7 @@ export function defineSkillGems(input: readonly SkillGem[]) {
       }
       return [reward(false), reward(true)]
     })
+    return [...skillRewards, ...partners.rewards(index)]
   }
-  return { extend, effects, rewards, effectIds: [effectKey] }
+  return { extend, effects, rewards, preview, effectIds: [effectKey] }
 }

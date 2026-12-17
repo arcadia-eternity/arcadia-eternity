@@ -83,6 +83,8 @@ export function restore(content: ExpeditionContent, scope: Owner, input: unknown
         if (!gem || gem.id !== key) throw Error('Invalid gem binding')
         for (const skill of skills) gem.validate(m, skill)
       }
+      for (const key of Object.keys(m.partnerGems ?? {}))
+        if (content.rewards.item('partner.' + key).partnerGem?.id !== key) throw Error('Invalid partner gem')
       if (m.ability) content.index.getMark(m.ability)
       if (m.emblem) {
         content.index.getMark(m.emblem)
