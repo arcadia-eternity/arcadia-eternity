@@ -4,6 +4,7 @@ export type Site = readonly [number, string]
 export interface Habitat {
   id: string
   name: string
+  background?: string
   exits?: readonly string[]
   common: readonly Site[]
   uncommon: readonly Site[]
@@ -81,6 +82,7 @@ export const habitats: readonly Habitat[] = [
   },
   {
     id: 'sand',
+    background: 'bg:desert',
     name: '沙爪氏族',
     exits: ['fire', 'ground', 'fly'],
     common: [
@@ -175,6 +177,7 @@ export const habitats: readonly Habitat[] = [
   },
   {
     id: 'bug',
+    background: 'bg:grass',
     name: '虫群氏族',
     common: [
       [414, '后花园'],
@@ -188,6 +191,7 @@ export const habitats: readonly Habitat[] = [
   },
   {
     id: 'psychic',
+    background: 'bg:laboratory',
     name: '超能氏族',
     common: [
       [265, '超能广场'],
@@ -202,6 +206,7 @@ export const habitats: readonly Habitat[] = [
   },
   {
     id: 'shadow',
+    background: 'bg:universe',
     name: '暗影氏族',
     common: [
       [170, '影月林'],

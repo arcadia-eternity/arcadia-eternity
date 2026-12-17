@@ -1,7 +1,11 @@
 <script setup lang="ts">
-import { computed, onBeforeUnmount, onMounted, ref, shallowRef, watch } from 'vue'
+import { hiddenBattleMarks } from '@/components/battle/markVisibility'
+import { computed, provide, onBeforeUnmount, onMounted, ref, shallowRef, watch } from 'vue'
 import {
   journeyBattleInput,
+  bossStatus,
+  expeditionBackground,
+  internalPetMarks,
   capsuleChoices,
   captureActionId,
   inventory,
@@ -16,6 +20,7 @@ import {
   type Capsule,
 } from '@arcadia-eternity/expedition'
 import { createReusableTemplate } from '@vueuse/core'
+import { useBattleViewStore } from '@/stores/battleView'
 import BattlePage from '@/pages/battlePage.vue'
 import { useBattleStore } from '@/stores/battle'
 import type { RegisteredActionSelection } from '@arcadia-eternity/const'
@@ -26,6 +31,7 @@ import type { ExpeditionEnvironment } from './environment'
 
 // Mount once per encounter. A restored capture resumes the decision without replaying a win.
 defineOptions({ inheritAttrs: false })
+provide(hiddenBattleMarks, new Set(internalPetMarks))
 const props = defineProps<{ environment: ExpeditionEnvironment; initial: Checkpoint; saves: SaveStore }>()
 const emit = defineEmits<{ saved: [save: Checkpoint]; error: [error: unknown] }>()
 const [DefineOutcome, Outcome] = createReusableTemplate()
@@ -42,8 +48,18 @@ const failed = ref(false)
 let observation: ReturnType<typeof observeBattle> | undefined
 
 const departure = journey(save.value.campaign)
-const region = departure.run.phase.kind === 'battle' ? departure.run.phase.encounter.region : undefined
-const sceneBackground = region ? 'bg:' + region : undefined
+// The result slot is inside the scaled battle camera. Mount the controls on the
+// unscaled viewport of this encounter so touch targets survive portrait and fullscreen.
+const screen = shallowRef<InstanceType<typeof BattlePage>>()
+const view = useBattleViewStore()
+const boss = computed(() => {
+  if (!ready.value || store.isBattleEnd || view.showLogDetail || !store.opponent || !store.battleState) return undefined
+  const pet = store.getPetById(store.opponent.activePet)
+  if (pet && pet.currentHp > 0)
+    return bossStatus(departure.run, pet, store.battleState.currentTurn, store.opponent.rage)
+  return undefined
+})
+const sceneBackground = expeditionBackground(departure.run)
 const stock = computed(() => store.currentPlayer && inventory(store.currentPlayer))
 const tabs = computed(() =>
   stock.value?.present && capsuleChoices.some(i => stock.value?.count(i.key))
@@ -82,7 +98,7 @@ function fail(error: unknown) {
   emit('error', error)
 }
 
-const finishTurns = useTurnCheckpoints(
+const { finishTurns, pending } = useTurnCheckpoints(
   content,
   saves,
   save,
@@ -188,9 +204,18 @@ onBeforeUnmount(() => {
       @pass="pass"
       @recruit="recruit"
     />
-    <slot v-else-if="save.campaign.run?.phase.kind !== 'battle'" name="settled" :checkpoint="save" />
+    <Teleport v-else-if="save.campaign.run?.phase.kind !== 'battle'" :to="screen?.$el" :disabled="!screen">
+      <slot name="settled" :checkpoint="save" />
+    </Teleport>
   </DefineOutcome>
-  <BattlePage v-if="ready && !failed" v-bind="$attrs" :command-tabs="tabs" :scene-background="sceneBackground">
+  <BattlePage
+    ref="screen"
+    v-if="ready && !failed"
+    v-bind="$attrs"
+    :command-tabs="tabs"
+    :commands-pending="pending"
+    :scene-background="sceneBackground"
+  >
     <template #commands="{ tab, actions, submit, close }">
       <ItemTray :key="tab" :items="items(actions)" @use="submitThrow($event, actions, submit, close)" />
     </template>
@@ -198,4 +223,51 @@ onBeforeUnmount(() => {
   </BattlePage>
   <div v-else-if="failed" role="alert">远征中断，请重新读取存档</div>
   <div v-else-if="save.campaign.run?.phase.kind !== 'battle'" class="battle-theme" v-bind="$attrs"><Outcome /></div>
+
+  <Teleport v-if="boss && screen" :to="screen.$el">
+    <aside class="boss-signal" role="status" :style="{ '--stage-height': view.scale * view.BATTLE_VIEW_HEIGHT + 'px' }">
+      <b>阶段 {{ boss.phase }} / {{ boss.total }} · {{ boss.title }}</b>
+      <span v-if="boss.intent">{{ boss.intent }}</span>
+    </aside>
+  </Teleport>
 </template>
+<style scoped>
+.boss-signal {
+  position: absolute;
+  left: 50%;
+  top: calc(50% - var(--stage-height) * 0.32);
+  transform: translateX(-50%);
+  max-width: 52%;
+  width: fit-content;
+  pointer-events: none;
+  text-align: center;
+  background: #07182eef;
+  color: var(--battle-text);
+  border: 1px solid #e9b759;
+  border-radius: 9px;
+  padding: 5px 13px;
+  font-size: clamp(13px, 1.24cqw, 20px);
+  line-height: 1.35;
+}
+.boss-signal b {
+  display: block;
+  color: var(--battle-gold);
+}
+:global(.battle-viewport:has(.battle-loading) .boss-signal) {
+  display: none;
+}
+@container (orientation:portrait) {
+  .boss-signal {
+    top: auto;
+    bottom: calc(50% + var(--stage-height) * 0.5 + 8px);
+    max-width: 90%;
+    width: max-content;
+  }
+}
+@container (height < 450px) and (orientation:landscape) {
+  .boss-signal {
+    line-height: 1.2;
+    padding: 3px 7px;
+  }
+}
+</style>

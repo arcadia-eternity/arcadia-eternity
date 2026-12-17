@@ -10,6 +10,9 @@ import {
 export function skillName(id: string) {
   return i18next.t(id + '.name', { ns: 'skill', defaultValue: id })
 }
+export function emblemName(key: string) {
+  return i18next.t(key + '.name', { ns: ['mark', 'mark_ability', 'mark_emblem', 'mark_global'], defaultValue: key })
+}
 export const stats: Record<string, string> = {
   hp: '体力',
   atk: '物攻',
@@ -65,5 +68,10 @@ export function targetName(run: Run, target: string) {
   const [key, ...rest] = target.split('/')
   const detail = rest.join('/')
   const member = run.team.find(m => m.id === key)
-  return [member?.name, detail && (stats[detail] ?? skillName(detail))].filter(Boolean).join(' · ')
+  return [
+    member?.name,
+    detail && (stats[detail] ?? (detail.includes('mark_emblem_') ? emblemName(detail) : skillName(detail))),
+  ]
+    .filter(Boolean)
+    .join(' · ')
 }

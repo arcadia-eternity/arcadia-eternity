@@ -1,3 +1,4 @@
+import type { Run } from '../run/state'
 import { z } from 'zod'
 import type { ContentIndex } from '@arcadia-eternity/battle/engine'
 import type { ExpeditionPack } from '../assembly'
@@ -8,6 +9,18 @@ import { standardCompanions } from './companions'
 import { standardEvents } from './events'
 import { habitats, type Site } from './habitats'
 import { guardians, sins, stories } from './stories'
+
+// Presentation is resolved separately from the gameplay revision. Always request
+// a named resource, letting the host handle missing art in a custom environment.
+export function expeditionBackground(run: Pick<Run, 'phase' | 'story'>) {
+  if (run.phase.kind !== 'battle') return
+  const region = run.phase.encounter.region
+  if (!region) return
+  const story = stories.find(s => s.id === run.story && s.title === region)
+  if (story) return story.background
+  const area = habitats.find(h => h.id === region)
+  return area?.background ?? 'bg:' + region
+}
 
 const baseMetadata = z.object({
   groups: z.array(z.object({ id, species: z.array(id).min(1) })),
@@ -200,7 +213,7 @@ export function standardPack(source: StandardSources) {
       startLevel: 8,
       training: { north: 2, south: 1, catchUpGap: 4, recovery: 0.3 },
       invitations: [...guardians, ...sins].map(site),
-      stories: stories.map(s => ({
+      stories: stories.map(({ background: _scene, ...s }) => ({
         ...s,
         rare: s.rare.map(site),
         guards: s.guards.map(([n]) => species(n)),

@@ -24,6 +24,7 @@ import {
   standardCampaign,
   drawStory,
   expeditionExtension,
+  expeditionBackground,
   journey,
   journeyBattleInput,
   launch,
@@ -271,7 +272,7 @@ async function verify(host: SandboxContent, content: ExpeditionContent, seed: st
 
 // Check route generation separately from playable full runs. A valid deck must
 // be able to materialize every offered encounter, including declined challenges.
-function checkSchedules(content: ExpeditionContent) {
+function checkSchedules(content: ExpeditionContent, backgrounds: ReadonlySet<string>) {
   const world = content.world!
   const visited = new Set<string>()
   const rare = new Set<string>()
@@ -287,9 +288,11 @@ function checkSchedules(content: ExpeditionContent) {
         visited.add(key)
         path.push(key)
       }
-      const position = { seed, wins, story }
+      const position = { seed, wins, story, wildMoves: 1 as const }
       for (const stop of schedule(world, position, path)) {
         const e = encounterFor(content, position, stop)
+        const scene = expeditionBackground({ story, phase: { kind: 'battle', encounter: e } })
+        assert(scene && backgrounds.has(scene), 'Unknown background for ' + stop.region)
         if (wins === 56 || wins === 57) rare.add(e.enemies[0].species)
       }
     }
@@ -328,7 +331,12 @@ async function main(root: string) {
       assert.equal(content.world!.evolution('pet_' + key), undefined)
       assert(content.world!.story('satan').rare.some(s => s.species === 'pet_' + key))
     }
-    checkSchedules(content)
+    const backgrounds = new Set<string>()
+    for (const pack of env.presentation) {
+      if (pack.namespace) continue
+      for (const row of pack.manifest.resources ?? []) if (row.tags?.includes('background')) backgrounds.add(row.id)
+    }
+    checkSchedules(content, backgrounds)
     const host = await prepareSandboxContent(env.sandbox, { extension: expeditionExtension })
     try {
       const failures: unknown[] = []

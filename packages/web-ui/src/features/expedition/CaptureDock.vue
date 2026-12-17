@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { skillName } from './labels'
 import ItemTray from './ItemTray.vue'
 import { capsuleChoices, type Capsule, type Run } from '@arcadia-eternity/expedition'
 import PetIcon from '@/components/PetIcon.vue'
@@ -32,6 +33,7 @@ function supplies() {
       />
       <div>
         {{ run.phase.target.name }}<small>Lv.{{ run.phase.target.level }}</small>
+        <small v-if="run.phase.kind === 'capture' && run.phase.hidden">隐技 · {{ skillName(run.phase.hidden) }}</small>
       </div>
     </div>
     <h2>

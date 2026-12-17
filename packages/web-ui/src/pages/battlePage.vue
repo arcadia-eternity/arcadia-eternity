@@ -41,6 +41,7 @@ interface Props {
   localReportId?: string
   enableDeveloperMode?: boolean
   commandTabs?: readonly CommandTab[]
+  commandsPending?: boolean
   sceneBackground?: string
   spectatorMode?: boolean
 }
@@ -134,7 +135,14 @@ const {
   waitAction,
   registeredActions,
   submitRegistered,
-} = useBattleCommands({ animating, battleEntered, isReplayMode, isSpectatorMode, selfDisconnected })
+} = useBattleCommands({
+  animating,
+  battleEntered,
+  isReplayMode,
+  isSpectatorMode,
+  selfDisconnected,
+  commandsPending: computed(() => props.commandsPending === true),
+})
 // 使用battleView store中的缩放
 const battleViewScale = computed(() => battleViewStore.scale)
 provide(battleTooltipPortalKey, { container: battleContainerRef, scale: battleViewScale })

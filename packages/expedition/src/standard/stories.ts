@@ -19,6 +19,7 @@ export const sins: readonly Site[] = [
 interface Scenario {
   id: string
   title: string
+  background: string
   hint: string
   warning: string
   rare: readonly Site[]
@@ -32,6 +33,7 @@ interface Scenario {
 export const stories: readonly Scenario[] = [
   {
     id: 'joseph',
+    background: 'bg:universe',
     title: '精灵王的试炼',
     hint: '氏族王魄与能源之树产生了共鸣。',
     warning: '约瑟的震世逆空波能穿透护盾。',
@@ -52,6 +54,7 @@ export const stories: readonly Scenario[] = [
   },
   {
     id: 'satan',
+    background: 'bg:ingvar',
     title: '七宗炼狱',
     hint: '裂隙中传来冥王的宣判。',
     warning: '撒旦施放冥王灭世后会变身。',
