@@ -4,6 +4,8 @@ import type { ExpeditionPack } from '../assembly'
 import type { Family } from '../content'
 import { id } from '../profile/eggs'
 import type { WorldDefinition } from '../world/registry'
+import { standardCompanions } from './companions'
+import { standardEvents } from './events'
 import { habitats, type Site } from './habitats'
 import { guardians, sins, stories } from './stories'
 
@@ -210,6 +212,8 @@ export function standardPack(source: StandardSources) {
       config: { revision: 'standard-families-1', natures: source.natures, families },
       world,
       nameOf: source.speciesName,
+      events: standardEvents(branches),
+      companions: standardCompanions,
     }
   }
 }

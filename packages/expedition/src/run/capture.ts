@@ -36,7 +36,11 @@ export function recordCapture(
   return {
     ...c,
     profile,
-    run: { ...c.run, phase: { kind: 'recruit', target, attempt } },
+    run: {
+      ...c.run,
+      missed: c.run.missed?.wins === c.run.wins ? undefined : c.run.missed,
+      phase: { kind: 'recruit', target, attempt },
+    },
   }
 }
 export function captureWindow(content: ExpeditionContent, c: Journey) {

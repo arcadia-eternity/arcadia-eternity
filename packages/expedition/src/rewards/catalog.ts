@@ -125,10 +125,10 @@ export function registerRewards(config: Economy) {
     for (const { def, n } of active) def.contribute(values, n)
     return values
   }
-  function victory(r: Run, kind: Extract<Run['phase'], { kind: 'battle' }>['encounter']['kind']) {
+  function victory(r: Run, kind: Extract<Run['phase'], { kind: 'battle' }>['encounter']['kind'], extraIncome = 0) {
     const bonuses = benefits(r)
     const multiplier = { wild: 1, leader: 3, trainer: 2, champion: 2, final: 0 }[kind]
-    const coins = r.coins + Math.floor((base(r.wins) * multiplier * (100 + bonuses.incomePercent)) / 100)
+    const coins = r.coins + Math.floor((base(r.wins) * multiplier * (100 + bonuses.incomePercent + extraIncome)) / 100)
     let next = { ...r, coins }
     for (const def of milestones.get(r.wins) ?? []) if ((next.relics[def.id] ?? 0) < def.limit) next = obtain(next, def)
     return { run: next, bonuses }

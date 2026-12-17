@@ -1,3 +1,5 @@
+import { finalBoss } from '../standard/bosses'
+import { schedule } from '../world/schedule'
 import { validateRoute } from '../world/validate'
 import { grow } from '../world/roster'
 import { captureActionId, captureOpening, reconcileCapsules } from './combatCapture'
@@ -7,6 +9,7 @@ import type { BattleHost, HostBattleInput } from '@arcadia-eternity/battle/host'
 import { BattleStatus, BattleMessageType, type BattleState } from '@arcadia-eternity/const'
 import type { ExpeditionContent } from '../content'
 import { createHatchery } from '../profile/hatchery'
+import { achieveTrial } from '../profile/trials'
 import { award } from '../profile/progression'
 import { identity } from './party'
 import { afterCapture, encounter, standardLength, type Journey, type Encounter, type Member, type Run } from './state'
@@ -66,6 +69,30 @@ export function journeyBattleInput(content: ExpeditionContent, c: Journey): Host
   const input = battleInput(run)
   if (run.phase.kind !== 'battle') throw Error('No encounter')
   const e = run.phase.encounter
+  const boss = finalBoss(run)
+  if (boss) {
+    const target = e.enemies[0]
+    const opponent = identity(ticket(run), 'rival')
+    const policy = boss.policy(run)
+    const spec = boss.fighter(run)
+    for (const skill of spec.skills) content.index.getSkill(skill)
+    return {
+      ...input,
+      players: [input.players[0], { id: opponent, name: e.id, team: [{ ...fighter(target), ...spec }] }],
+      controllers: { [opponent]: policy },
+      options: {
+        ...input.options,
+        opening: {
+          ...input.options?.opening,
+          players: { ...input.options?.opening?.players, [opponent]: { rage: 30 } },
+          pets: {
+            ...input.options?.opening?.pets,
+            [target.id]: { marks: boss.opening?.() ?? [] },
+          },
+        },
+      },
+    }
+  }
   const eligible = canThrowCapsule(content, c)
   if (!eligible || !e.capture || !Object.values(run.capsules).some(Boolean)) return input
   const chance = Math.min(1, e.capture.baseChance + content.rewards.benefits(run).capturePoints / 100)
@@ -138,10 +165,26 @@ export function observeBattle(
       if (winner !== identity(key, 'player'))
         return { campaign: { ...c, run: { ...carried, phase: { kind: 'failed' as const } } }, hatched: [] }
       const e = c.run.phase.encounter
-      const { run: rewarded, bonuses } = content.rewards.victory({ ...carried, wins: carried.wins + 1 }, e.kind)
+      const { run: rewarded, bonuses } = content.rewards.victory(
+        { ...carried, wins: carried.wins + 1 },
+        e.kind,
+        content.companions.income(carried),
+      )
       const next = grow(content, rewarded)
+      if (
+        !captured &&
+        content.world &&
+        e.kind === 'wild' &&
+        e.capture &&
+        Object.values(c.run.capsules).some(Boolean) &&
+        schedule(content.world, c.run, c.run.path!)[0].ordinary
+      )
+        next.missed = { wins: next.wins, species: e.enemies[0].species }
       const rewards = hatchery.victory(c.profile, 1 + bonuses.incubation)
-      let profile = rewards.profile
+      const active = state.players.find(p => p.id === winner)!.activePet
+      const trial = achieveTrial(content, rewards.profile, rewarded, active, e)
+      next.unlock = trial?.unlock
+      let profile = trial?.profile ?? rewards.profile
       if (e.kind === 'leader' || e.kind === 'champion') profile = award(profile, { kind: e.kind, id: e.id })
       if (e.kind === 'final') profile = award(profile, { kind: 'clear', starters: next.starters })
       const target = e.enemies[0]

@@ -32,21 +32,46 @@ function loadout(index: ContentIndex, species: string, level: number) {
   return latest
 }
 
-export function encounterFor(content: ExpeditionContent, run: Pick<Run, 'seed' | 'wins'>, stop: Stop) {
+export function encounterFor(content: ExpeditionContent, run: Pick<Run, 'seed' | 'wins' | 'wildMoves'>, stop: Stop) {
   const world = content.world!
+  let hidden: string | undefined
   const enemies = stop.roster.map((species, i) => {
     const seed = identity(run.seed, 'enemy', run.wins, stop.region, stop.location, species, i)
     const rng = new GameRng(seed)
     const ivs = individualValueSpread(0)
     for (const k of Object.values(StatType)) ivs[k] = rng.nextInt(0, 31)
     const level = stop.level
+    const skills = stop.moves ?? loadout(content.index, species, level)
+    if (run.wildMoves && stop.kind === 'wild' && stop.capture && !stop.moves) {
+      const family = content.forSpecies(species)!
+      const natural = content.index
+        .getSpecies(species)
+        .learnable_skills.filter(s => s.hidden)
+        .map(s => s.skill_id)
+      const draw = new GameRng(identity(seed, 'hidden'))
+      const choice = draw.shuffle(family.common.filter(s => natural.includes(s) && !skills.includes(s)))[0]
+      if (choice && draw.nextInt(1, 3) === 1) {
+        const slot =
+          skills.length < maxEquippedSkills
+            ? skills.length
+            : skills.findIndex((_, i) =>
+                skills.some(
+                  (id, j) => j !== i && content.index.getSkill(id).power > 0 && content.index.getSkill(id).rage <= 20,
+                ),
+              )
+        if (slot >= 0) {
+          skills[slot] = choice
+          hidden = choice
+        }
+      }
+    }
     return createMember(content, seed, {
       name: world.name(species),
       species,
       level,
       ivs,
       nature: content.natures[rng.nextInt(0, content.natures.length - 1)],
-      skills: stop.moves ?? loadout(content.index, species, level),
+      skills,
     })
   })
   return encounter.parse({
@@ -55,7 +80,7 @@ export function encounterFor(content: ExpeditionContent, run: Pick<Run, 'seed' |
     region: stop.region,
     location: stop.location,
     enemies,
-    ...(stop.capture ? { capture: { baseChance: stop.capture } } : {}),
+    ...(stop.capture ? { capture: { baseChance: stop.capture, ...(hidden ? { hidden } : {}) } } : {}),
     ...(stop.invitation ? { invitation: true } : {}),
   })
 }
@@ -80,7 +105,8 @@ export function grow(content: ExpeditionContent, r: Run): Run {
     world.spec.startLevel + Math.min(breaks[4], r.wins) * north + Math.max(0, r.wins - breaks[4]) * south,
   )
   const team = r.team.map(m => {
-    const gain = (r.wins <= breaks[4] ? north : south) + Number(m.level < pace - catchUpGap)
+    const base = (r.wins <= breaks[4] ? north : south) + Number(m.level < pace - catchUpGap)
+    const gain = content.companions.gain(m, base, r.wins)
     const level = Math.min(trainingLimits.level, m.level + gain)
     let species = m.species
     let next = world.evolution(species)
@@ -94,7 +120,14 @@ export function grow(content: ExpeditionContent, r: Run): Run {
       if (!skills.includes(move)) skills.push(move)
     }
     const form = content.index.getSpecies(species)
-    const changes = species === m.species ? {} : { name: world.name(species), ability: form.ability[0] }
+    const changes =
+      species === m.species
+        ? {}
+        : {
+            name: world.name(species),
+            ability: form.ability[0],
+            emblem: m.emblem && form.emblem.includes(m.emblem) ? m.emblem : undefined,
+          }
     const hp = chapterEnd && m.hp > 0 ? Math.min(1, m.hp + recovery) : m.hp
     return { ...m, ...changes, species, level, skills, hp }
   })
