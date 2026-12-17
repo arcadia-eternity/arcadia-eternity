@@ -1,6 +1,7 @@
 import { expect, it } from 'vitest'
 import { individualValueSpread } from '@arcadia-eternity/const'
 import {
+  continueOrdinaryEncounter,
   checkpointFor,
   archiveJourney,
   collectionGuide,
@@ -67,6 +68,21 @@ function register(world: WorldDefinition) {
   )
   return registerExpedition(index, groups, { ...config, families }, undefined, world)
 }
+it('continues only common wild fights and uses exactly the manual road transition', () => {
+  const c = start()
+  const next = (wins: number) => ({ ...c, run: { ...c.run, path: roadWindow(game, c).offers[0].path, wins } })
+  const common = next(1)
+  const manual = roadWindow(game, common)
+  manual.actions.execute(manual.proceed(manual.offers[0].key))
+  const auto = continueOrdinaryEncounter(game, common)
+  expect(auto).toEqual(manual.actions.checkpoint.state)
+  expect(auto.run.phase.kind).toBe('battle')
+  expect(restore(game, owner, checkpointFor(game, owner, 1, auto)).campaign).toEqual(auto)
+  for (const state of [c, next(3), next(7), next(8), next(9), next(10), auto]) {
+    expect(continueOrdinaryEncounter(game, state)).toBe(state)
+  }
+})
+
 const game = register(spec)
 const world = game.world!
 const owner = { platform: 'toy', account: 'route' } as const
