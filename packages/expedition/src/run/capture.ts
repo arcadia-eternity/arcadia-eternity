@@ -17,6 +17,28 @@ export function addCapsules(c: Journey, key: Capsule): Journey {
   const capsules = { ...c.run.capsules, [key]: Math.min(99, c.run.capsules[key] + capsuleSupply[key].amount) }
   return { ...c, run: { ...c.run, capsules } }
 }
+export function recordCapture(
+  content: ExpeditionContent,
+  c: Journey,
+  target: Journey['run']['team'][number],
+  attempt: number,
+  hidden?: string,
+): Journey {
+  const family = content.forSpecies(target.species)
+  if (!family || !content.canCapture(family, c.profile, c.run.wins === standardLength ? 'final' : 'wild'))
+    throw Error('Unknown partner')
+  const profile = collect(
+    content,
+    c.profile,
+    { family: family.id, ivs: target.ivs, nature: target.nature, hidden },
+    'capture',
+  )
+  return {
+    ...c,
+    profile,
+    run: { ...c.run, phase: { kind: 'recruit', target, attempt } },
+  }
+}
 export function captureWindow(content: ExpeditionContent, c: Journey) {
   const p = c.run.phase
   if (p.kind !== 'capture' && p.kind !== 'recruit') throw Error('Not a capture phase')
@@ -40,20 +62,7 @@ export function captureWindow(content: ExpeditionContent, c: Journey) {
           },
         }
       }
-      const family = content.forSpecies(phase.target.species)
-      if (!family || !content.canCapture(family, c.profile, run.wins === standardLength ? 'final' : 'wild'))
-        throw Error('Unknown partner')
-      const profile = collect(
-        content,
-        c.profile,
-        { family: family.id, ivs: phase.target.ivs, nature: phase.target.nature, hidden: phase.hidden },
-        'capture',
-      )
-      return {
-        ...c,
-        profile,
-        run: { ...run, phase: { kind: 'recruit', target: phase.target, attempt: phase.attempt + 1 } },
-      }
+      return recordCapture(content, { ...c, run }, phase.target, phase.attempt + 1, phase.hidden)
     },
     { canExecute: (c, key) => c.run.phase.kind === 'capture' && c.run.capsules[key] > 0 },
   )

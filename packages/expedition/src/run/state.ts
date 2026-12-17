@@ -5,6 +5,9 @@ import { ivs, profileSchema } from '../profile/profile'
 
 export const capsule = z.enum(['regular', 'great', 'ultra', 'rogue', 'master'])
 export type Capsule = z.infer<typeof capsule>
+export const medicineKey = z.enum(['health', 'rage'])
+export type MedicineKey = z.infer<typeof medicineKey>
+export const medicines = z.partialRecord(medicineKey, count.max(99))
 export const stock = z.record(capsule, count.max(99))
 export const standardLength = 60
 export const member = z.strictObject({
@@ -92,6 +95,7 @@ export const runSchema = z
     coins: count,
     relics: z.record(id, z.int().positive()),
     capsules: stock,
+    medicines: medicines.default({}),
     phase,
   })
   .refine(r => {

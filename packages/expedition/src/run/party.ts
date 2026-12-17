@@ -2,7 +2,7 @@ import { GameRng } from '@arcadia-eternity/battle/engine'
 import { Gender, sha256Hex, individualValueSpread, type StatOutBattle } from '@arcadia-eternity/const'
 import type { ExpeditionContent } from '../content'
 import { departureCost } from '../profile/progression'
-import { member, type Member, type Campaign, type Journey } from './state'
+import { medicines, member, type Member, type Campaign, type Journey, type Run } from './state'
 import { id } from '../profile/eggs'
 
 export function identity(...parts: (string | number)[]) {
@@ -41,6 +41,7 @@ export interface Starter {
 }
 export interface DepartureRules {
   stories: readonly string[]
+  medicines?: Run['medicines']
   budget: number
   level: number
 }
@@ -103,6 +104,7 @@ export function depart(
       lead: team[0].id,
       coins: content.rewards.initial,
       relics: {},
+      medicines: medicines.parse(rules.medicines ?? {}),
       capsules: { regular: 5, great: 0, ultra: 0, rogue: 0, master: 0 },
       phase: { kind: 'road' },
     },
