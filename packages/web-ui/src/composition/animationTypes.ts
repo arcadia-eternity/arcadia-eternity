@@ -1,3 +1,4 @@
+import type { playerId } from '@arcadia-eternity/const'
 export interface BattleStoreLike {
   isReplayMode: boolean
   isBattleEnd: boolean
@@ -17,6 +18,6 @@ export interface BattleStoreLike {
   lastProcessedSequenceId: number
   animateQueue: { complete(): void }
   battleInterface: {
-    getState(playerId: string, showHidden: boolean): Promise<{ status: string; sequenceId?: number }>
+    getState(playerId: playerId, showHidden: boolean): Promise<{ status: string; sequenceId?: number }>
   } | null
 }

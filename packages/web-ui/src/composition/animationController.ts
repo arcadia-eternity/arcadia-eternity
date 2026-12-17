@@ -1,3 +1,4 @@
+import type { playerId } from '@arcadia-eternity/const'
 import { Category, type BattleMessageType } from '@arcadia-eternity/const'
 import type { Delta } from 'jsondiffpatch'
 import { waitForAnimationOperation } from './animationTask'
@@ -171,7 +172,11 @@ export class AnimationController {
     // buffered tasks instead of replacing the Subject beneath its consumers.
     try {
       if (system) {
-        const latestState = await waitForAnimationOperation(system.getState(store.playerId, false), abort.signal, 10000)
+        const latestState = await waitForAnimationOperation(
+          system.getState(store.playerId as playerId, false),
+          abort.signal,
+          10000,
+        )
         if (!current()) return false
         const actions =
           latestState.status === 'Ended'
