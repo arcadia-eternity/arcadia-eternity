@@ -1,4 +1,5 @@
-import type { Journey, Run } from '../run/state'
+import type { GemPreview } from '../gems'
+import type { Journey, Member, Run } from '../run/state'
 
 export interface Benefits {
   incomePercent: number
@@ -15,7 +16,20 @@ export interface Reward {
   readonly rarity: Rarity
   readonly freeOnly?: boolean
   readonly supplyPrice?: number
-  readonly bind?: (run: Run, seed: string) => string
+  readonly gem?: {
+    readonly id: string
+    readonly validate: (member: Member, skill: string) => void
+    readonly preview: (member: Member, skill: string, add?: boolean) => GemPreview
+  }
+  readonly title?: string
+  readonly detail?: string
+  // One draw per group. Alternatives of the same group share an exclusion key.
+  readonly bind?: {
+    mode: 'single' | 'choice'
+    group: (target: string) => string
+    accepts: (run: Run, target: string) => boolean
+  }
+  readonly offerWhen?: (target: string) => boolean
   readonly targets: (run: Run) => readonly string[]
   readonly apply: (c: Journey, target: string, benefits: Benefits) => Journey
 }
@@ -30,6 +44,8 @@ export interface Relic {
 }
 export interface Economy {
   revision: string
+  /** Only additive releases able to replay previously dealt offers. */
+  compatibleRevisions?: readonly string[]
   initial: number
   base: (wins: number) => number
   weights: Record<string, number>
@@ -124,6 +140,7 @@ export function registerRewards(config: Economy) {
   }
   return Object.freeze({
     revision,
+    compatibleRevisions: Object.freeze([...(config.compatibleRevisions ?? [])]),
     initial,
     base,
     benefits,

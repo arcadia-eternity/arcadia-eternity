@@ -91,20 +91,24 @@ export function registerExpedition(
     )
   }
   const world = definitionInput ? compileWorld(index, key => bySpecies.get(key), definitionInput, nameOf) : undefined
+  // A compatible economy version must match the exact same host, families and world.
+  const digest = (economy: string) =>
+    sha256Hex(
+      JSON.stringify([
+        index.revision,
+        economy,
+        config,
+        [...bySpecies].map(([species, f]) => [species, f.id]),
+        ...(world ? [world.spec] : []),
+      ]),
+    )
   return {
     world,
     canCapture,
     rewards,
     index,
-    revision: sha256Hex(
-      JSON.stringify([
-        index.revision,
-        rewards.revision,
-        config,
-        [...bySpecies].map(([species, f]) => [species, f.id]),
-        ...(world ? [world.spec] : []),
-      ]),
-    ),
+    revision: digest(rewards.revision),
+    compatibleRevisions: Object.freeze(rewards.compatibleRevisions.map(digest)),
     natures: Object.freeze(config.natures),
     families: Object.freeze(config.families),
     family,
