@@ -159,10 +159,8 @@ export function resolveExperienceGain(battle: Battle, target: Pet, base: number)
 }
 
 export function effectSource(context: AddMarkContext | HealContext) {
-  const parent = context.parent
-  if (parent.type === 'action') return parent.pet
-  const source = parent.source
-  const actor = context.type === 'add-mark' ? context.sourceActor : parent.sourceActor
+  const source = context.parent.source
+  const actor = context.type === 'add-mark' ? context.sourceActor : context.parent.sourceActor
   return source instanceof SkillInstance && source.owner === actor ? source : (actor ?? source.owner ?? undefined)
 }
 

@@ -789,7 +789,7 @@ export class HealContext extends Context {
   public available: boolean = true
   public healResult: number = 0
   constructor(
-    public readonly parent: EffectContext<EffectTrigger> | RegisteredActionContext,
+    public readonly parent: EffectContext<EffectTrigger>,
     public readonly source: MarkInstance | SkillInstance,
     public readonly target: Pet,
     public baseHeal: number,
