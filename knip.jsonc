@@ -16,6 +16,7 @@
     "packages/web-ui": {
       "entry": [
         "src/main.ts",
+        "src/features/expedition/toy.ts",
         "electron/*preload.cjs",
         "scripts/*.mjs",
         "playwright*.config.ts",
