@@ -15,7 +15,7 @@ import {
   observeBattle,
   expeditionExtension as ext,
   addCapsules,
-  itemActionId,
+  captureActionId,
 } from '../src'
 import { content, data } from './base'
 
@@ -30,7 +30,6 @@ function start(baseChance: number) {
     budget: 10,
     stories: ['joseph'],
     level: 30,
-    medicines: { health: 1, rage: 1 },
   })
   const enemy = createMember(content, 'encounter', {
     name: '休休',
@@ -60,7 +59,7 @@ it('grants inventory only to the selected seat, pays for missed throws, restores
   const choices = async () => {
     const pending = await host.waitForPendingDecision()
     return pending.selections[0].filter(
-      (s): s is RegisteredActionSelection => s.type === 'action' && s.action === itemActionId,
+      (s): s is RegisteredActionSelection => s.type === 'action' && s.action === captureActionId,
     )
   }
   const use = async (option: string) => {
@@ -70,19 +69,15 @@ it('grants inventory only to the selected seat, pays for missed throws, restores
   }
   try {
     await host.ready()
-    expect((await choices()).map(s => s.option)).toEqual(['regular', 'master', 'rage'])
+    expect((await choices()).map(s => s.option)).toEqual(['regular', 'master'])
     const before = await host.getState(undefined, true)
     expect((await host.getAvailableSelection(before.players[1].id)).some(s => s.type === 'action')).toBe(false)
     await use('regular')
     const after = await choices()
-    expect(after.some(s => s.option === 'health')).toBe(true)
+    expect(after.map(s => s.option)).toEqual(['regular', 'master'])
     const next = await host.getState(undefined, true)
     expect(next.currentTurn).toBe(before.currentTurn + 1)
     expect(inventory(next.players[0]).count('regular')).toBe(4)
-    await use('health')
-    expect((await choices()).some(s => s.option === 'health')).toBe(false)
-    await use('rage')
-    expect((await choices()).some(s => s.option === 'rage')).toBe(false)
     const snapshot = await host.createRuntimeSnapshot()
     observer.dispose()
     await host.cleanup()
@@ -97,7 +92,6 @@ it('grants inventory only to the selected seat, pays for missed throws, restores
       wins: 1,
       phase: { kind: 'recruit', attempt: 2 },
       capsules: { regular: 4, master: 0 },
-      medicines: { health: 0, rage: 0 },
     })
     expect(result.campaign.profile.collection.xiuxiu.captured).toBe(1)
     expect(result.campaign.profile.wins).toBe(1)
@@ -128,7 +122,7 @@ it('keeps a post-victory capture option after a miss and a normal knockout', asy
 })
 
 it.each(['trainer', 'leader', 'final'] as const)(
-  'prevents bypassing a %s battle while preserving other items',
+  'prevents bypassing a %s battle with a forged capsule command',
   async kind => {
     const c = start(1)
     if (c.run.phase.kind !== 'battle') throw Error('Missing encounter')
@@ -143,9 +137,13 @@ it.each(['trainer', 'leader', 'final'] as const)(
       await host.ready()
       const choices = (await host.waitForPendingDecision()).selections[0]
       const items = choices.filter(s => s.type === 'action')
-      expect(items.map(s => s.option)).toEqual(['rage'])
-      await expect(host.submitAction({ ...items[0], option: 'master' })).rejects.toThrow()
-      expect(inventory((await host.getState(undefined, true)).players[0]).count('master')).toBe(1)
+      expect(items).toEqual([])
+      const player = (await host.getState(undefined, true)).players[0]
+      expect(inventory(player).present).toBe(false)
+      await expect(
+        host.submitAction({ player: player.id, type: 'action', action: captureActionId, option: 'master' }),
+      ).rejects.toThrow()
+      expect(trainer.run.capsules.master).toBe(1)
     } finally {
       await host.cleanup()
     }

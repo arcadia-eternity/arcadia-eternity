@@ -1,4 +1,4 @@
-import { itemActionId, itemOpening, reconcileItems } from './items'
+import { captureActionId, captureOpening, reconcileCapsules } from './combatCapture'
 import { recordCapture } from './capture'
 import { gemOpening } from '../gems'
 import type { BattleHost, HostBattleInput } from '@arcadia-eternity/battle/host'
@@ -64,13 +64,13 @@ export function journeyBattleInput(content: ExpeditionContent, c: Journey): Host
   if (run.phase.kind !== 'battle') throw Error('No encounter')
   const e = run.phase.encounter
   const eligible = canThrowCapsule(content, c)
-  const chance =
-    eligible && e.capture ? Math.min(1, e.capture.baseChance + content.rewards.benefits(run).capturePoints / 100) : 0
+  if (!eligible || !e.capture || !Object.values(run.capsules).some(Boolean)) return input
+  const chance = Math.min(1, e.capture.baseChance + content.rewards.benefits(run).capturePoints / 100)
   const player = identity(ticket(run), 'player')
-  const marks = itemOpening(run, eligible ? e.enemies[0].id : '', chance)
+  const marks = captureOpening(run, e.enemies[0].id, chance)
   return {
     ...input,
-    actions: { [player]: [itemActionId] },
+    actions: { [player]: [captureActionId] },
     options: {
       ...input.options,
       opening: { ...input.options?.opening, players: { [player]: { activePet: run.lead, marks } } },
@@ -108,7 +108,7 @@ function carry(run: Run, key: string, state: BattleState, winner: string | null)
   })
   const lead = members.find(m => m.id === side.activePet && m.hp > 0) ?? members.find(m => m.hp > 0)
   if (winner === player && !lead) throw Error('No survivors')
-  return reconcileItems({ ...run, team: members, lead: lead?.id ?? run.lead }, side)
+  return reconcileCapsules({ ...run, team: members, lead: lead?.id ?? run.lead }, side)
 }
 
 // Subscribe before ready(). Only the actual host can supply an end event and a settled state.
