@@ -52,7 +52,16 @@ function deal(rewards: RewardCatalog, c: Journey, reroll = false) {
   const round = p.round + Number(reroll)
   const free = roll(rewards, c.run, 3 + rewards.benefits(c.run).freeSlots, p.offers?.shelf ?? [], false, round)
   const shelf = p.offers?.shelf ?? roll(rewards, c.run, 2, free, true, 0)
-  return update(c, { ...p, round, offers: { free, shelf, sold: p.offers?.sold ?? [] } })
+  const bound: Record<string, string> = {}
+  for (const key of [...free, ...shelf]) {
+    const d = rewards.item(key)
+    if (!d.bind) continue
+    const kept = shelf.includes(key) && p.offers?.bound[key]
+    const target = kept || d.bind(c.run, identity(c.run.seed, c.run.wins, key, round))
+    if (!kept && !d.targets(c.run).includes(target)) throw Error('Invalid bound reward')
+    bound[key] = target
+  }
+  return update(c, { ...p, round, offers: { free, shelf, bound, sold: p.offers?.sold ?? [] } })
 }
 export function marketWindow(content: ExpeditionContent, c: Journey) {
   const catalog = content.rewards
@@ -65,7 +74,7 @@ export function marketWindow(content: ExpeditionContent, c: Journey) {
   function valid(c: Journey, key: string, target: string, source: 'free' | 'shop' | 'supply') {
     const board = offers(c.run)
     const d = catalog.items.find(x => x.id === key)
-    if (!d || !d.targets(c.run).includes(target)) return false
+    if (!d || (d.bind && board.bound[key] !== target) || !d.targets(c.run).includes(target)) return false
     if (source === 'free') return board.free.includes(key)
     if (source === 'shop' && (!board.shelf.includes(key) || board.sold.includes(key))) return false
     if (source === 'supply' && d.supplyPrice === undefined) return false
@@ -79,14 +88,14 @@ export function marketWindow(content: ExpeditionContent, c: Journey) {
   }
   const take = defineAction(
     'market.take',
-    z.tuple([id, id]),
+    z.tuple([id, z.string().min(1).max(512)]),
     (c: Journey, key, target) => leave(apply(c, key, target)),
     { canExecute: (c, k, t) => valid(c, k, t, 'free') },
   )
   const pass = defineAction('market.pass', z.tuple([]), leave)
   const buy = defineAction(
     'market.buy',
-    z.tuple([id, id, z.enum(['shop', 'supply'])]),
+    z.tuple([id, z.string().min(1).max(512), z.enum(['shop', 'supply'])]),
     (c: Journey, key, target, source): Journey => {
       const p = phase(c.run)
       const board = offers(c.run)

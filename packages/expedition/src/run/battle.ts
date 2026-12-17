@@ -1,3 +1,4 @@
+import { gemOpening } from '../gems'
 import type { BattleHost, HostBattleInput } from '@arcadia-eternity/battle/host'
 import { BattleStatus, BattleMessageType, type BattleState } from '@arcadia-eternity/const'
 import type { ExpeditionContent } from '../content'
@@ -20,7 +21,7 @@ function ticket(run: Run) {
   return identity('battle', run.serial, run.seed, run.story, run.wins, JSON.stringify(run.phase.encounter))
 }
 
-function fighter({ hp, ...fields }: Member) {
+function fighter({ hp, gems: _gems, ...fields }: Member) {
   if (!hp) throw Error('Fainted participant')
   return structuredClone(fields)
 }
@@ -43,7 +44,7 @@ export function battleInput(run: Run): HostBattleInput {
       timerConfig: { enabled: false },
       opening: {
         players: { [player]: { activePet: run.lead } },
-        pets: Object.fromEntries([...team, ...enemies].map(m => [m.id, { hp: { ratio: m.hp } }])),
+        pets: Object.fromEntries([...team, ...enemies].map(m => [m.id, { hp: { ratio: m.hp }, marks: gemOpening(m) }])),
       },
     },
   }

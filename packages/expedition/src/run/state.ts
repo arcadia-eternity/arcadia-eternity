@@ -27,6 +27,15 @@ export const member = z.strictObject({
     .refine(s => new Set(s).size === s.length),
   ability: id.optional(),
   emblem: id.optional(),
+  gems: z
+    .record(
+      id,
+      z
+        .array(id)
+        .min(1)
+        .refine(s => new Set(s).size === s.length),
+    )
+    .default({}),
   hp: z.number().min(0).max(1),
 })
 export type Member = z.infer<typeof member>
@@ -59,7 +68,14 @@ const phase = z.discriminatedUnion('kind', [
     kind: z.literal('reward'),
     round: count,
     sequence: count,
-    offers: z.strictObject({ free: z.array(id), shelf: z.array(id), sold: z.array(id) }).optional(),
+    offers: z
+      .strictObject({
+        free: z.array(id),
+        shelf: z.array(id),
+        sold: z.array(id),
+        bound: z.record(id, z.string().max(512)),
+      })
+      .optional(),
   }),
   z.strictObject({ kind: z.literal('failed') }),
   z.strictObject({ kind: z.literal('cleared') }),
