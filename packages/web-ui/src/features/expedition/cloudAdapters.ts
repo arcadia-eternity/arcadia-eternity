@@ -1,6 +1,7 @@
+import type { InjectionKey } from 'vue'
 import { sha256Hex } from '@arcadia-eternity/const'
 import type { useAuthStore } from '@/stores/auth'
-import { parseCloudRecord, type CloudSlot } from './cloud'
+import { assertUploadSize, checkRecord, parseCloudRecord, type CloudSlot } from './cloud'
 
 const conflict = () => Error('云端存档已变化，请重新读取')
 export function lampCloud(auth: ReturnType<typeof useAuthStore>, signal: AbortSignal): CloudSlot {
@@ -19,7 +20,7 @@ export function lampCloud(auth: ReturnType<typeof useAuthStore>, signal: AbortSi
     )
       throw Error('登录账号已变化')
   }
-  async function request(write?: { revision: number; payload: string }) {
+  async function request(write?: { revision: number; payload: string }, checkLocal?: () => Promise<void>) {
     check()
     const send = async () => {
       check()
@@ -40,6 +41,7 @@ export function lampCloud(auth: ReturnType<typeof useAuthStore>, signal: AbortSi
     if (response.status === 401 && rejected) {
       check()
       await auth.restoreAccountProof(serverUrl, rejected)
+      await checkLocal?.()
       response = await send()
     }
     check()
@@ -47,15 +49,18 @@ export function lampCloud(auth: ReturnType<typeof useAuthStore>, signal: AbortSi
     if (response.status === 404) throw Error('当前服务器不支持云存档')
     if (response.status === 413) throw Error('远征存档过大')
     if (!response.ok) throw Error('云存档暂不可用')
-    return response.json()
+    const value = await response.json()
+    check()
+    return value
   }
   return {
     owner: { platform: 'lamp', account: sha256Hex(JSON.stringify([serverId, accountId])) },
     check,
     read: async () => parseCloudRecord(await request()),
-    async write(previous, payload) {
+    async write(previous, payload, checkLocal) {
+      assertUploadSize(payload)
       const revision = previous?.revision ?? 0
-      const response = await request({ revision, payload })
+      const response = await request({ revision, payload }, checkLocal)
       if (response?.revision !== revision + 1) throw Error('未收到存档确认')
     },
   }
@@ -94,32 +99,81 @@ async function withQuotaBackoff<T>(operation: () => Promise<T>, signal: AbortSig
     return withQuotaBackoff(operation, signal, attempt + 1)
   }
 }
+
+// Toy SDK calls do not accept AbortSignal. Bound each individual call rather than
+// racing the entire sequence, so a late profile read cannot start a timed-out write.
+async function callHost<T>(sdk: ToyStorage, signal: AbortSignal, run: () => Promise<T>, timeout = 12000): Promise<T> {
+  const verify = () => {
+    signal.throwIfAborted()
+    if (typeof window !== 'undefined' && toySDK() !== sdk) throw Error('登录账号已变化')
+  }
+  verify()
+  const value = await new Promise<T>((resolve, reject) => {
+    const expire = setTimeout(() => finish(() => reject(Error('Toy 请求超时，请重新读取'))), timeout)
+    const cancel = () => finish(() => reject(signal.reason))
+    function finish(done: () => void) {
+      clearTimeout(expire)
+      signal.removeEventListener('abort', cancel)
+      done()
+    }
+    signal.addEventListener('abort', cancel, { once: true })
+    try {
+      run().then(
+        value => finish(() => resolve(value)),
+        error => finish(() => reject(error)),
+      )
+    } catch (error) {
+      finish(() => reject(error))
+    }
+  })
+  verify()
+  return value
+}
+export const recheckToyAccount: InjectionKey<() => Promise<void>> = Symbol('toyAccount')
+export function toySDK() {
+  return (window as Window & { toy?: ToyStorage }).toy
+}
+export async function toyAccount(sdk: ToyStorage, signal: AbortSignal, timeout?: number) {
+  const { toyOpenId } = await callHost(sdk, signal, () => sdk.getUserProfile(), timeout)
+  signal.throwIfAborted()
+  if (typeof toyOpenId !== 'string' || !toyOpenId.trim()) throw Error('无法确认 Toy 账号')
+  return sha256Hex(toyOpenId)
+}
 export async function toyCloud(sdk: ToyStorage, signal: AbortSignal): Promise<CloudSlot> {
-  if (!(await sdk.isSupport('getCloudStorage')) || !(await sdk.isSupport('setCloudStorage')))
+  if (
+    !(await callHost(sdk, signal, () => sdk.isSupport('getCloudStorage'))) ||
+    !(await callHost(sdk, signal, () => sdk.isSupport('setCloudStorage')))
+  )
     throw Error('请在支持云存档的 Toy 客户端中打开')
-  const { toyOpenId } = await sdk.getUserProfile()
-  if (!toyOpenId) throw Error('无法确认 Toy 账号')
-  const check = () => signal.throwIfAborted()
+  const account = await toyAccount(sdk, signal)
+  async function check() {
+    if ((await toyAccount(sdk, signal)) !== account) throw Error('登录账号已变化')
+  }
   async function readOnce() {
-    check()
-    const result = await sdk.getCloudStorage([key])
-    check()
+    await check()
+    const result = await callHost(sdk, signal, () => sdk.getCloudStorage([key]))
+    await check()
     return result[key] === undefined ? null : parseCloudRecord(JSON.parse(result[key]))
   }
+  const read = () => withQuotaBackoff(readOnce, signal)
   return {
-    owner: { platform: 'toy', account: sha256Hex(toyOpenId) },
+    owner: { platform: 'toy', account },
     check,
-    read: () => withQuotaBackoff(readOnce, signal),
-    write: (previous, payload) =>
-      withQuotaBackoff(async () => {
-        // Toy exposes get/set without an atomic revision predicate. Recheck before explicit overwrite.
-        const current = await readOnce()
-        if (current?.revision !== previous?.revision || current?.payload !== previous?.payload) throw conflict()
-        if ((await sdk.getUserProfile()).toyOpenId !== toyOpenId) throw Error('登录账号已变化')
-        check()
+    read,
+    async write(previous, payload, checkLocal) {
+      assertUploadSize(payload)
+      // There is no atomic conditional write in Toy. Compare the whole record on
+      // every attempt, and read it back separately so a failed check never resends.
+      const written = await withQuotaBackoff(async () => {
+        checkRecord(previous, await readOnce())
         const value = { revision: (previous?.revision ?? 0) + 1, payload, updatedAt: Date.now() }
-        await sdk.setCloudStorage({ [key]: JSON.stringify(value) })
-        check()
-      }, signal),
+        const items = { [key]: JSON.stringify(value) }
+        await checkLocal?.()
+        await check()
+        await callHost(sdk, signal, () => sdk.setCloudStorage(items))
+        return value
+      }, signal)
+      checkRecord(written, await read())
+    },
   }
 }

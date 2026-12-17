@@ -1,4 +1,8 @@
-import { finalBoss } from '../standard/bosses'
+import {due, resolveContract, promisedMember} from '../world/contracts'
+import {objectiveOpening,tailwindMark} from '../world/objectives'
+import {treasureEligible} from '../standard/treasure'
+import { finalBoss, invitedGuardian } from '../standard/bosses'
+import { trainerPolicy } from '../standard/trainers'
 import { observeEvidence } from './evidence'
 import { chapterFor, schedule } from '../world/schedule'
 import { validateRoute } from '../world/validate'
@@ -7,12 +11,15 @@ import { victoryReport } from './report'
 import { grow } from '../world/roster'
 import { captureActionId, captureOpening, reconcileCapsules } from './combatCapture'
 import { recordCapture } from './capture'
+import { relicOpening } from '../standard/combatRelics'
+import { pivotActionId } from '../standard/switch'
 import { gemOpening } from '../gems'
 import type { BattleHost, HostBattleInput } from '@arcadia-eternity/battle/host'
 import { BattleStatus, BattleMessageType, type BattleState } from '@arcadia-eternity/const'
 import type { ExpeditionContent } from '../content'
 import { createHatchery } from '../profile/hatchery'
-import { achieveTrial } from '../profile/trials'
+import { settleTrials } from '../profile/trials'
+import { resolveTrialSpending,trialOpening } from '../standard/trialCounters'
 import { award } from '../profile/progression'
 import { identity } from './party'
 import { afterCapture, encounter, standardLength, type Journey, type Encounter, type Member, type Run } from './state'
@@ -24,7 +31,7 @@ export function enterBattle(c: Journey, input: Encounter): Journey {
   if (e.capture?.hidden && !e.enemies[0].skills.includes(e.capture.hidden)) throw Error('Capture move is not equipped')
   const ids = new Set(c.run.team.map(m => m.id))
   if (e.enemies.some(m => ids.has(m.id))) throw Error('Duplicate participant')
-  const { report: _report, unlock: _unlock, ...run } = c.run
+  const { legacyEncounter: _legacyEncounter, report: _report, unlock: _unlock, otherUnlocks:_otherUnlocks, ...run } = c.run
   return { ...c, run: { ...run, phase: { kind: 'battle', encounter: e } } }
 }
 function ticket(run: Run) {
@@ -32,7 +39,7 @@ function ticket(run: Run) {
   return identity('battle', run.serial, run.seed, run.story, run.wins, JSON.stringify(run.phase.encounter))
 }
 
-function fighter({ hp, gems: _gems, partnerGems: _partnerGems, ...fields }: Member) {
+function fighter({ hp, blessing: _blessing, autoLearn: _autoLearn, forgotten: _forgotten, unequipped: _unequipped, gems: _gems, partnerGems: _partnerGems, ...fields }: Member) {
   if (!hp) throw Error('Fainted participant')
   return structuredClone(fields)
 }
@@ -43,6 +50,7 @@ export function battleInput(run: Run, content?: ExpeditionContent): HostBattleIn
   const bonuses = content?.rewards.benefits(run)
   const relay = run.previousLead && run.previousLead !== run.lead ? bonuses?.relayRage : 0
   const extra = (run.nextRage ?? 0) + (bonuses?.openingRage ?? 0) + (relay ?? 0)
+  const objectives=objectiveOpening(run)
   const team = run.team.filter(m => m.hp > 0),
     enemies = run.phase.encounter.enemies
   const player = identity(key, 'player'),
@@ -52,13 +60,14 @@ export function battleInput(run: Run, content?: ExpeditionContent): HostBattleIn
       { id: player, name: '远征队', team: team.map(fighter) },
       { id: opponent, name: run.phase.encounter.id, team: enemies.map(fighter) },
     ],
-    controllers: { [opponent]: 'offensive' },
+    ...(team.some(m => m.gems.pivot?.some(move => m.skills.includes(move))) && { actions: { [player]: [pivotActionId] } }),
+    controllers: { [opponent]: run.phase.encounter.trainer ? trainerPolicy(run.phase.encounter.trainer) : 'offensive' },
     options: {
       rngSeed: identity('battle-rng', run.seed, run.story, run.wins),
       timerConfig: { enabled: false },
       opening: {
-        players: { [player]: { activePet: run.lead, ...(extra && { rage: Math.min(100, 20 + extra) }) } },
-        pets: Object.fromEntries([...team, ...enemies].map(m => [m.id, { hp: { ratio: m.hp }, marks: gemOpening(m) }])),
+        players: { [player]: { activePet: run.lead, ...(objectives.length && {marks:objectives}), ...((extra || run.nextRageCost) && { rage: Math.min(100, 20 + extra) - (run.nextRageCost??0) }) } },
+        pets: Object.fromEntries([...team, ...enemies].map(m => [m.id, { hp: { ratio: m.hp }, marks: [...(bonuses && team.includes(m) ? relicOpening(m,bonuses) : []),...gemOpening(m),...(team.includes(m)?trialOpening(content,m):[]),...(run.tailwind && m.id===run.lead?[{baseId:tailwindMark}]:[])] }])),
       },
     },
   }
@@ -76,7 +85,7 @@ export function journeyBattleInput(content: ExpeditionContent, c: Journey): Host
   const input = battleInput(run, content)
   if (run.phase.kind !== 'battle') throw Error('No encounter')
   const e = run.phase.encounter
-  const boss = finalBoss(run)
+  const boss = finalBoss(run) ?? invitedGuardian(run)
   if (boss) {
     const target = e.enemies[0]
     const opponent = identity(ticket(run), 'rival')
@@ -91,7 +100,7 @@ export function journeyBattleInput(content: ExpeditionContent, c: Journey): Host
         ...input.options,
         opening: {
           ...input.options?.opening,
-          players: { ...input.options?.opening?.players, [opponent]: { rage: 30 } },
+          ...(e.kind === 'final' && { players: { ...input.options?.opening?.players, [opponent]: { rage: 30 } } }),
           pets: {
             ...input.options?.opening?.pets,
             [target.id]: { marks: boss.opening?.() ?? [] },
@@ -104,10 +113,10 @@ export function journeyBattleInput(content: ExpeditionContent, c: Journey): Host
   if (!eligible || !e.capture || !Object.values(run.capsules).some(Boolean)) return input
   const chance = Math.min(1, e.capture.baseChance + content.rewards.benefits(run).capturePoints / 100)
   const player = identity(ticket(run), 'player')
-  const marks = captureOpening(run, e.enemies[0].id, chance)
+  const marks = [...(input.options?.opening?.players?.[player]?.marks ?? []), ...captureOpening(run, e.enemies[0].id, chance)]
   return {
     ...input,
-    actions: { [player]: [captureActionId] },
+    actions: { ...input.actions, [player]: [...(input.actions?.[player] ?? []), captureActionId] },
     options: {
       ...input.options,
       opening: {
@@ -149,7 +158,7 @@ function carry(run: Run, key: string, state: BattleState, winner: string | null)
   const lead = members.find(m => m.id === side.activePet && m.hp > 0) ?? members.find(m => m.hp > 0)
   if (winner === player && !lead) throw Error('No survivors')
   return reconcileCapsules(
-    { ...run, previousLead: run.lead, nextRage: undefined, team: members, lead: lead?.id ?? run.lead },
+    { ...run, previousLead: run.lead, nextRage: undefined, nextRageCost:undefined, tailwind:undefined, team: members, lead: lead?.id ?? run.lead },
     side,
   )
 }
@@ -185,13 +194,16 @@ export function observeBattle(
         return { campaign: archiveJourney({ ...c, run: { ...carried, phase: { kind: 'failed' } } }), hatched: [] }
       const e = c.run.phase.encounter
       const facts = evidence.snapshot()
-      const { run: rewarded, bonuses } = content.rewards.victory(
+      const { run: rewarded, bonuses, sources } = content.rewards.victory(
         { ...carried, wins: carried.wins + 1 },
         e.kind,
         content.companions.income(carried),
         facts,
       )
       const next = grow(content, rewarded, facts)
+      if(!captured && content.world && e.kind==='leader' && !e.invitation && e.enemies.length===1 &&
+        facts.some(row=>row.finisher==='skill_wabao') &&
+        treasureEligible(content,e,rewarded.wins)) next.treasureWin=rewarded.wins
       const last = rewarded.savedPick
       if (
         rewarded.wins < standardLength &&
@@ -202,21 +214,39 @@ export function observeBattle(
       if (
         !captured &&
         content.world &&
-        e.kind === 'wild' &&
+        e.kind === 'wild' && !due(c.run) &&
         e.capture &&
         Object.values(c.run.capsules).some(Boolean) &&
         schedule(content.world, c.run, c.run.path!)[0].ordinary
       )
         next.missed = { wins: next.wins, species: e.enemies[0].species }
-      const rewards = hatchery.victory(c.profile, 1 + bonuses.incubation)
-      const active = state.players.find(p => p.id === winner)!.activePet
-      const trial = captured ? undefined : achieveTrial(content, rewards.profile, rewarded, active, e, facts)
-      next.unlock = trial?.unlock
+      const rewards = hatchery.victory(c.profile, 1 + bonuses.incubation + content.companions.benefits(carried).incubation)
+      const player = state.players.find(p => p.id === winner)!
+      const active = player.activePet
+      resolveTrialSpending(player,facts)
+      const trial = captured ? undefined : settleTrials(content, rewards.profile, rewarded, active, e, facts)
+      next.unlock = trial?.unlocked[0]
+      if(trial){
+        next.trialProgress=trial.progress
+        if(trial.unlocked.length>1) next.otherUnlocks=trial.unlocked.slice(1)
+      }
       let profile = trial?.profile ?? rewards.profile
       if (e.kind === 'leader' || e.kind === 'champion') profile = award(profile, { kind: e.kind, id: e.id })
       if (e.kind === 'final') profile = award(profile, { kind: 'clear', starters: next.starters })
+      const stage=due(c.run)
+      if(stage && !stage.wild){
+        const objective = stage.objective
+        const completed=objective?.kind!=='elements'||objective.elements.every(el=>facts.some(row=>row.moves.some(id=>content.index.getSkill(id).element===el)))
+        const settled={...c,profile,run:{...next,phase:afterCapture(next)}}
+        const earned=completed?resolveContract(content,c.run,settled):settled
+        earned.run.report= victoryReport(content,c,earned.run,earned.profile,rewards.hatched)
+        if(sources.length) earned.run.report.relics=sources
+        const promised=completed && promisedMember(content,c.run)
+        return {campaign:promised?recordCapture(content,earned,promised,0,stage.recruitHidden):earned,hatched:rewards.hatched}
+      }
+      const target = stage?.wild ? promisedMember(content,c.run)! : e.enemies[0]
       next.report = victoryReport(content, c, next, profile, rewards.hatched)
-      const target = e.enemies[0]
+      if (sources.length) next.report.relics=sources
       if (e.invitation)
         return { campaign: recordCapture(content, { ...c, run: next, profile }, target, 0), hatched: rewards.hatched }
       const family = content.forSpecies(target.species)

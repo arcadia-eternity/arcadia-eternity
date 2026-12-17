@@ -1,4 +1,6 @@
-import type { Checkpoint, SaveStore } from './save'
+import { checkpointFor, restore, type Checkpoint, type SaveStore } from './save'
+import type { ExpeditionContent } from './content'
+import { standardCampaign } from './standard/departure'
 
 /** Lamp web and desktop only. Never use a player label or email as the account key. */
 export function lampLocalStore(account: string, factory: IDBFactory = indexedDB): SaveStore {
@@ -9,27 +11,27 @@ export function toyLocalStore(account: string, factory: IDBFactory = indexedDB):
   return localStore('toy', account, factory)
 }
 
+function open(platform: 'lamp' | 'toy', factory: IDBFactory): Promise<IDBDatabase> {
+  return new Promise((resolve, reject) => {
+    const request = factory.open('arcadia.expedition.' + platform, 1)
+    let blocked = false
+    request.onupgradeneeded = () => request.result.createObjectStore('checkpoints')
+    request.onerror = () => reject(request.error)
+    request.onblocked = () => {
+      blocked = true
+      reject(Error('Expedition storage is busy'))
+    }
+    request.onsuccess = () => {
+      if (blocked) request.result.close()
+      else resolve(request.result)
+    }
+  })
+}
 function localStore(platform: 'lamp' | 'toy', account: string, factory: IDBFactory): SaveStore {
   if (!account.trim() || account !== account.trim()) throw Error('Missing local account key')
   const owner = Object.freeze({ platform, account })
-  function open(): Promise<IDBDatabase> {
-    return new Promise((resolve, reject) => {
-      const request = factory.open('arcadia.expedition.' + platform, 1)
-      let blocked = false
-      request.onupgradeneeded = () => request.result.createObjectStore('checkpoints')
-      request.onerror = () => reject(request.error)
-      request.onblocked = () => {
-        blocked = true
-        reject(Error('Expedition storage is busy'))
-      }
-      request.onsuccess = () => {
-        if (blocked) request.result.close()
-        else resolve(request.result)
-      }
-    })
-  }
   async function access<T>(mode: IDBTransactionMode, apply: (value: unknown, store: IDBObjectStore) => T) {
-    const db = await open()
+    const db = await open(platform, factory)
     try {
       return await new Promise<T>((resolve, reject) => {
         const tx = db.transaction('checkpoints', mode)
@@ -74,5 +76,75 @@ function localStore(platform: 'lamp' | 'toy', account: string, factory: IDBFacto
         return true
       })
     },
+  }
+}
+
+// The legacy Toy slot has no verified owner. Only an explicit local migration can claim it.
+// Reset it in the same transaction with an incremented sequence so an old guest tab cannot
+// recreate, overwrite, or claim the same adventure twice.
+export const toyGuest = 'local'
+
+export async function migrateToyGuest(
+  content: ExpeditionContent,
+  account: Checkpoint,
+  guest: Checkpoint,
+  freshSeed: string,
+  signal: AbortSignal,
+  factory: IDBFactory = indexedDB,
+) {
+  if (account.owner.platform !== 'toy' || account.owner.account === toyGuest || account.sequence !== 0)
+    throw Error('必须使用空白 Toy 档案')
+  const owner = account.owner
+  const source = { platform: 'toy', account: toyGuest } as const
+  const db = await open('toy', factory)
+  try {
+    signal.throwIfAborted()
+    return await new Promise<Checkpoint>((resolve, reject) => {
+      const tx = db.transaction('checkpoints', 'readwrite')
+      const store = tx.objectStore('checkpoints')
+      const destination = store.get(owner.account)
+      const original = store.get(toyGuest)
+      let next: Checkpoint
+      let failure: unknown
+      const stop = () => {
+        try {
+          tx.abort()
+        } catch {
+          /* already committed */
+        }
+      }
+      signal.addEventListener('abort', stop, { once: true })
+      original.onsuccess = () => {
+        try {
+          signal.throwIfAborted()
+          const current = restore(content, owner, destination.result)
+          const prior = restore(content, source, original.result)
+          if (
+            current.sequence !== account.sequence ||
+            prior.sequence !== guest.sequence ||
+            guest.owner.platform !== 'toy' ||
+            guest.owner.account !== toyGuest
+          )
+            throw Error('Stale expedition save')
+          next = checkpointFor(content, owner, current.sequence + 1, prior.campaign, prior.battle)
+          const reset = checkpointFor(content, source, prior.sequence + 1, standardCampaign(content, freshSeed))
+          store.put(next, owner.account)
+          store.put(reset, toyGuest)
+        } catch (e) {
+          failure = e
+          tx.abort()
+        }
+      }
+      tx.onabort = () => {
+        signal.removeEventListener('abort', stop)
+        reject(failure ?? signal.reason ?? tx.error ?? Error('迁移失败'))
+      }
+      tx.oncomplete = () => {
+        signal.removeEventListener('abort', stop)
+        resolve(next)
+      }
+    })
+  } finally {
+    db.close()
   }
 }
