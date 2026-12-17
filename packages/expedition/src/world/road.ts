@@ -27,24 +27,34 @@ export function launch(content: ExpeditionContent, c: Campaign, seed: string, ch
   return { ...journey, run: { ...journey.run, wildMoves: 1 as const } }
 }
 
-function routes(world: World, r: Run) {
+function routes(world: World, r: Run, all: boolean) {
   const path = r.path!
   const chapter = chapterFor(r.wins)
   if (chapter === 6 || path.length > chapter) return [path]
-  return exits(world, r.seed, path).map(id => [...path, id])
+  return exits(world, r.seed, path, all).map(id => [...path, id])
 }
 
 export function roadWindow(content: ExpeditionContent, c: Journey) {
   const world = requiredWorld(content)
   if (c.run.phase.kind !== 'road') throw Error('Not on the road')
   validateRoute(content, c.run)
-  const offers = routes(world, c.run).flatMap(path =>
+  const bonuses = content.rewards.benefits(c.run)
+  const offers = routes(world, c.run, bonuses.mapRoutes).flatMap(path =>
     schedule(world, c.run, path).map(stop => {
       const key = identity(c.run.seed, c.run.story, c.run.wins, JSON.stringify(path), JSON.stringify(stop))
       const chapter = chapterFor(c.run.wins)
       const area = chapter < 6 ? world.region(path[chapter]) : undefined
       const preview = area ? schedule(world, { ...c.run, wins: breaks[chapter + 1] - 1 }, path)[0] : undefined
-      return { key, path, stop, preview, clue: clue(world, c.run, path), region: area?.name ?? stop.region }
+      const enemy = bonuses.scan && stop.kind === 'wild' ? encounterFor(content, c.run, stop).enemies[0] : undefined
+      const best = enemy && c.profile.collection[content.forSpecies(enemy.species)!.id]?.best
+      const scan =
+        enemy &&
+        Object.entries(enemy.ivs).map(([stat, value]) => ({
+          stat,
+          value,
+          improves: !best || value > best[stat as keyof typeof best],
+        }))
+      return { key, path, stop, preview, scan, clue: clue(world, c.run, path), region: area?.name ?? stop.region }
     }),
   )
   const bindings = new Map(

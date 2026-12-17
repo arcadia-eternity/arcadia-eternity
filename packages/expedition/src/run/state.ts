@@ -1,5 +1,6 @@
 import { maxEquippedSkills, trainingLimits } from '@arcadia-eternity/const'
 import { z } from 'zod'
+import { evidence } from './evidence'
 import { capacity, count, id, voucher } from '../profile/eggs'
 import { team, member, standardLength } from './member'
 export { member, standardLength, type Member } from './member'
@@ -23,7 +24,7 @@ export const encounter = z
 export type Encounter = z.infer<typeof encounter>
 const phase = z.discriminatedUnion('kind', [
   z.strictObject({ kind: z.literal('road') }),
-  z.strictObject({ kind: z.literal('battle'), encounter }),
+  z.strictObject({ kind: z.literal('battle'), encounter, evidence: evidence.optional() }),
   z.strictObject({
     kind: z.literal('capture'),
     target: member,
@@ -87,6 +88,8 @@ export const runSchema = z
     team,
     lead: z.nanoid(),
     coins: count,
+    previousLead: z.nanoid().optional(),
+    savedPick: z.strictObject({ wins: count.max(59), used: z.boolean() }).optional(),
     nextRage: z.literal(30).optional(),
     relics: z.record(id, z.int().positive()),
     capsules: stock,
@@ -94,6 +97,8 @@ export const runSchema = z
   })
   .refine(r => {
     const k = r.phase.kind
+    if (r.savedPick && r.savedPick.wins > r.wins) return false
+    if (r.phase.kind === 'battle' && r.phase.evidence?.some(row => !r.team.some(m => m.id === row.member))) return false
     if (!r.team.some(m => m.id === r.lead && (m.hp > 0 || k === 'failed'))) return false
     if (r.wins === standardLength && !['capture', 'recruit', 'cleared'].includes(k)) return false
     if (!r.wins && ['capture', 'recruit', 'reward'].includes(k)) return false

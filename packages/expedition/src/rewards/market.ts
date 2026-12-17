@@ -81,6 +81,7 @@ function roll(
   accept: (d: Reward) => boolean = () => true,
 ) {
   const rng = new GameRng(identity(r.seed, r.wins, shelf ? 'shelf' : 'free', round))
+  const bonuses = rewards.benefits(r)
   const recipients = new GameRng(identity(r.seed, r.wins, shelf ? 'shelf' : 'free', round, 'partners'))
   const groups = new Map<string, Candidate[]>()
   const result = shelf ? board.shelf : board.free
@@ -96,10 +97,10 @@ function roll(
     groups.set(key, group)
   }
   while (groups.size && result.length < size) {
-    const total = [...groups.values()].reduce((s, g) => s + rewards.weight(g[0].item), 0)
+    const total = [...groups.values()].reduce((s, g) => s + rewards.weight(g[0].item, bonuses), 0)
     let draw: number = rng.nextInt(1, total)
     for (const g of groups.values()) {
-      draw -= rewards.weight(g[0].item)
+      draw -= rewards.weight(g[0].item, bonuses)
       if (draw > 0) continue
       // Sample the recipient before the partner trait. A large eligible
       // loadout must not buy its owner more chances than another member.
@@ -172,7 +173,7 @@ function deal(rewards: RewardCatalog, c: Journey, reroll = false) {
   const board: Board = { free: [], shelf: p.offers?.shelf ?? [], sold: p.offers?.sold ?? [], bound: {} }
   for (const key of board.shelf) copyOffer(board, p.offers!, key)
   roll(rewards, c.run, board, 3 + rewards.benefits(c.run).freeSlots, false, round)
-  if (!p.offers) roll(rewards, c.run, board, 2, true, 0)
+  if (!p.offers) roll(rewards, c.run, board, 2 + rewards.benefits(c.run).shelfSlots, true, 0)
   validateBindings(rewards, c.run, board)
   return update(c, { ...p, round, offers: board })
 }
@@ -250,6 +251,29 @@ export function marketWindow(content: ExpeditionContent, c: Journey) {
     },
     { canExecute: c => c.run.coins >= (qualityPrice(c) ?? Infinity) },
   )
+  const preserve = defineAction(
+    'market.preserve',
+    z.tuple([id]),
+    (c: Journey, key) => {
+      const p = phase(c.run)
+      const old = offers(c.run)
+      const board: Board = { free: [key], shelf: old.shelf, sold: old.sold, bound: {} }
+      for (const keep of [...board.shelf, key]) copyOffer(board, old, keep)
+      roll(catalog, c.run, board, old.free.length, false, -1)
+      validateBindings(catalog, c.run, board)
+      return update(
+        { ...c, run: { ...c.run, savedPick: { wins: c.run.wins, used: true } } },
+        { ...p, sequence: p.sequence + 1, offers: board },
+      )
+    },
+    {
+      canExecute: (c, key) =>
+        c.run.savedPick?.wins === c.run.wins &&
+        !c.run.savedPick.used &&
+        offers(c.run).free.length > 1 &&
+        offers(c.run).free.includes(key),
+    },
+  )
   const reroll = defineAction(
     'market.reroll',
     z.tuple([]),
@@ -265,8 +289,8 @@ export function marketWindow(content: ExpeditionContent, c: Journey) {
       sequence: phase(initial.run).sequence,
       state: initial,
     },
-    [take, pass, buy, reroll, lockQuality],
+    [take, pass, buy, reroll, lockQuality, preserve],
     s => s.run.phase.kind !== 'reward',
   )
-  return { actions, take, pass, buy, reroll, lockQuality, qualityPrice, price, rerollPrice, targets }
+  return { actions, take, pass, buy, reroll, preserve, lockQuality, qualityPrice, price, rerollPrice, targets }
 }

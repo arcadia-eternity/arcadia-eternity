@@ -16,7 +16,11 @@ export function validateRoute(content: ExpeditionContent, r: Run) {
   const path = r.path
   const entered = r.wins + Number(r.phase.kind === 'battle' || r.phase.kind === 'failed')
   const visited = breaks.slice(0, -1).filter(start => entered > start).length
-  if (!path || path.length !== visited || path.some((key, i) => !exits(world, r.seed, path.slice(0, i)).includes(key)))
+  if (
+    !path ||
+    path.length !== visited ||
+    path.some((key, i) => !exits(world, r.seed, path.slice(0, i), content.rewards.benefits(r).mapRoutes).includes(key))
+  )
     throw Error('Invalid path')
   const ordinary = (wins: number, species: string) => {
     if (!wins || wins > r.wins || wins > 56) return false

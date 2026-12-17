@@ -17,13 +17,13 @@ export interface Stop {
   invitation?: true
 }
 const stream = (seed: string, path: string[], label: string) => new GameRng(identity('voyage', seed, ...path, label))
-export function exits(world: World, seed: string, path: string[]) {
+export function exits(world: World, seed: string, path: string[], all = false) {
   const rng = stream(seed, path, 'exits')
   if (!path.length) return rng.shuffle([...world.spec.origins]).slice(0, 1)
   if (path.length >= 6) return []
   if (path.length >= 4) return rng.shuffle(world.south.filter(key => !path.includes(key)))
   const options = world.region(path.at(-1)!).exits ?? []
-  return rng.shuffle(options.filter(id => world.viable(path, id))).slice(0, 2)
+  return rng.shuffle(options.filter(id => world.viable(path, id))).slice(0, all ? undefined : 2)
 }
 export function chapterFor(wins: number) {
   const next = breaks.findIndex(start => start > wins)

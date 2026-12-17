@@ -1,6 +1,12 @@
 import { ref, toRaw, watch, type ShallowRef } from 'vue'
 import { selectionWindow } from '@arcadia-eternity/const'
-import { commitCheckpoint, type Checkpoint, type ExpeditionContent, type SaveStore } from '@arcadia-eternity/expedition'
+import {
+  commitCheckpoint,
+  type Checkpoint,
+  type Journey,
+  type ExpeditionContent,
+  type SaveStore,
+} from '@arcadia-eternity/expedition'
 import { useBattleStore } from '@/stores/battle'
 
 // Request a snapshot at the offer boundary, before another command can enter the Worker.
@@ -11,6 +17,7 @@ export function useTurnCheckpoints(
   save: ShallowRef<Checkpoint>,
   saved: (value: Checkpoint) => void,
   fail: (error: unknown) => void,
+  atDecision: () => Journey,
 ) {
   const store = useBattleStore()
   const pending = ref(false)
@@ -26,12 +33,13 @@ export function useTurnCheckpoints(
       previous = window
       // The encounter or restored snapshot already covers the initial offer.
       if (first) return
+      const campaign = atDecision()
       pending.value = true
       writes = Promise.all([writes, host.createRuntimeSnapshot()])
         .then(async ([, snapshot]) => {
           if (failed) return
           const current = save.value
-          const next = await commitCheckpoint(saves, content, current, current.campaign, snapshot)
+          const next = await commitCheckpoint(saves, content, current, campaign, snapshot)
           save.value = next
           saved(next)
           if (previous === window) pending.value = false

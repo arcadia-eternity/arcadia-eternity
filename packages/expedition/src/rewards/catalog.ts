@@ -1,3 +1,4 @@
+import type { BattleEvidence } from '../run/evidence'
 import type { GemPreview } from '../gems'
 import type { Journey, Member, Run } from '../run/state'
 
@@ -9,6 +10,18 @@ export interface Benefits {
   freeSlots: number
   refundPercent: number
   lockQuality: boolean
+  shelfSlots: number
+  defeatIncome: number
+  effortBonus: number
+  levelBonus: number
+  emblemWeight: number
+  mapRoutes: boolean
+  scan: boolean
+  hiddenChance: number
+  restPercent: number
+  revivals: number
+  relayRage: number
+  openingRage: number
 }
 export type Rarity = 'common' | 'rare' | 'epic' | 'legendary' | 'mythic'
 export interface Reward {
@@ -46,6 +59,8 @@ export interface Relic {
   readonly milestones?: readonly number[]
   readonly fixedOnly?: boolean
   readonly overflowIncome?: number
+  readonly label?: string
+  readonly available?: (run: Run) => boolean
   readonly contribute: (value: Benefits, stacks: number) => void
 }
 export interface Economy {
@@ -54,6 +69,7 @@ export interface Economy {
   partnerShare?: number
   /** Only additive releases able to replay previously dealt offers. */
   compatibleRevisions?: readonly string[]
+  preservePick?: (facts: BattleEvidence) => boolean
   initial: number
   base: (wins: number) => number
   weights: Record<string, number>
@@ -112,8 +128,9 @@ export function registerRewards(config: Economy) {
       register({
         id: def.id,
         category: 'relic',
+        title: def.label,
         rarity: def.rarity,
-        targets: r => ((r.relics[relic.id] ?? 0) < relic.limit ? ['party'] : []),
+        targets: r => ((r.relics[relic.id] ?? 0) < relic.limit && (relic.available?.(r) ?? true) ? ['party'] : []),
         apply: c => ({ ...c, run: obtain(c.run, relic) }),
       })
   }
@@ -126,6 +143,18 @@ export function registerRewards(config: Economy) {
       freeSlots: 0,
       refundPercent: 0,
       lockQuality: false,
+      shelfSlots: 0,
+      defeatIncome: 0,
+      effortBonus: 0,
+      levelBonus: 0,
+      emblemWeight: 0,
+      mapRoutes: false,
+      scan: false,
+      hiddenChance: 0,
+      restPercent: 0,
+      revivals: 0,
+      relayRage: 0,
+      openingRage: 0,
     }
     const active = Object.entries(r.relics).map(([id, n]) => {
       const def = relics.get(id)
@@ -136,10 +165,17 @@ export function registerRewards(config: Economy) {
     for (const { def, n } of active) def.contribute(values, n)
     return values
   }
-  function victory(r: Run, kind: Extract<Run['phase'], { kind: 'battle' }>['encounter']['kind'], extraIncome = 0) {
+  function victory(
+    r: Run,
+    kind: Extract<Run['phase'], { kind: 'battle' }>['encounter']['kind'],
+    extraIncome = 0,
+    facts: BattleEvidence = [],
+  ) {
     const bonuses = benefits(r)
     const multiplier = { wild: 1, leader: 3, trainer: 2, champion: 2, final: 0 }[kind]
-    const coins = r.coins + Math.floor((base(r.wins) * multiplier * (100 + bonuses.incomePercent + extraIncome)) / 100)
+    const bonus = facts.some(row => row.defeats > 0) ? bonuses.defeatIncome : 0
+    const coins =
+      r.coins + Math.floor((base(r.wins) * (multiplier + bonus) * (100 + bonuses.incomePercent + extraIncome)) / 100)
     let next = { ...r, coins }
     for (const def of milestones.get(r.wins) ?? []) {
       if ((next.relics[def.id] ?? 0) < def.limit) next = obtain(next, def)
@@ -155,6 +191,7 @@ export function registerRewards(config: Economy) {
   return Object.freeze({
     revision,
     partnerShare,
+    preservePick: config.preservePick,
     preview: config.preview,
     compatibleRevisions: Object.freeze([...(config.compatibleRevisions ?? [])]),
     initial,
@@ -163,7 +200,10 @@ export function registerRewards(config: Economy) {
     victory,
     item,
     items: Object.freeze([...items.values()]),
-    weight: (d: Reward) => weights[d.category] * tiers[d.rarity].weight,
+    weight: (d: Reward, b?: Benefits) =>
+      Math.round(
+        weights[d.category] * tiers[d.rarity].weight * (d.category === 'emblem' ? 1 + (b?.emblemWeight ?? 0) : 1),
+      ),
     price: (r: Run, d: Reward, supply: boolean) =>
       Math.ceil(
         (base(r.wins) * (supply ? d.supplyPrice! : tiers[d.rarity].price) * (100 - benefits(r).discountPercent)) / 100,

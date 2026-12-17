@@ -95,6 +95,8 @@ async function finish(c: Journey, restoreAtWindow = false) {
     await system.waitForPendingDecision()
     if (restoreAtWindow) {
       const snapshot = await system.createRuntimeSnapshot()
+      if (c.run.phase.kind !== 'battle') throw Error('Missing battle')
+      c = { ...c, run: { ...c.run, phase: { ...c.run.phase, evidence: watch.checkpoint() } } }
       const cp = restore(content, scope, JSON.parse(JSON.stringify(checkpointFor(content, scope, 0, c, snapshot))))
       watch.dispose()
       await system.cleanup()
@@ -443,4 +445,43 @@ it('consumes an opening rage supply once across a native battle and snapshot res
   }
   const { campaign } = await finish(battle, true)
   expect(campaign.run.nextRage).toBeUndefined()
+})
+
+it('credits a confirmed native 生财 finishing blow once per chapter, including through a capture decision', async () => {
+  const c = fresh()
+  c.run.team[0].skills = ['skill_shengcai']
+  const victory = await finish(wild(c), true)
+  const capture = captureWindow(content, victory.campaign)
+  capture.actions.execute(capture.pass())
+  const market = marketWindow(content, capture.actions.checkpoint.state)
+  const first = market.actions.checkpoint.state
+  expect(first.run.savedPick).toEqual({ wins: 1, used: false })
+  const old = reward(first)
+  const retained = old.free[1]
+  market.actions.execute(market.preserve(retained))
+  const next = market.actions.checkpoint.state
+  expect(reward(next).free).toContain(retained)
+  expect(reward(next).shelf).toEqual(old.shelf)
+  expect(next.run.coins).toBe(first.run.coins)
+  expect(market.rerollPrice(next)).toBe(market.rerollPrice(first))
+  expect(market.actions.canExecute(market.preserve(retained))).toBe(false)
+  market.actions.execute(market.pass())
+  const again = await finish(wild(market.actions.checkpoint.state))
+  expect(again.campaign.run.savedPick).toEqual({ wins: 1, used: true })
+})
+
+it('applies training relics at the item boundary, extends only the next shelf and credits confirmed wins', async () => {
+  const c = await won()
+  c.run.relics = { extension: 2, 'effort-amplifier': 2, 'experience-amplifier': 1, 'coin-bell': 2 }
+  const market = marketWindow(content, c)
+  expect(reward(market.actions.checkpoint.state).shelf).toHaveLength(4)
+  const bonuses = content.rewards.benefits(c.run)
+  const m = c.run.team[0]
+  const raised = content.rewards.item('training.10').apply(c, m.id + '/atk', bonuses)
+  expect(raised.run.team[0].evs.atk).toBe(m.evs.atk + 30)
+  const level = content.rewards.item('training.level').apply(raised, m.id, bonuses)
+  expect(level.run.team[0].level).toBe(m.level + 2)
+  const victory = await finish(wild({ ...c, run: { ...c.run, phase: { kind: 'road' } } }))
+  expect(victory.campaign.run.coins - c.run.coins).toBe(165)
+  expect(content.rewards.victory({ ...c.run, wins: 2 }, 'wild').run.coins - c.run.coins).toBe(110)
 })
