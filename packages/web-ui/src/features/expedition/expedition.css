@@ -173,38 +173,11 @@
   border-radius: 8px;
   padding: 5px 16px;
 }
-.exp-formation {
-  display: grid;
-  grid-template-columns: minmax(160px, 20%) 1fr minmax(300px, 31%);
-  gap: 2%;
-  min-height: 0;
-}
-.exp-roster,
-.exp-info,
 .incubator,
 .egg-machine {
   overflow: auto;
   scrollbar-color: #568097 #0c1a30;
 }
-.exp-roster {
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-  padding: 4px;
-}
-.exp-roster button {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-}
-.exp-roster button > :first-child {
-  width: 48px;
-  height: 48px;
-}
-.exp-roster button small {
-  margin-left: auto;
-}
-.exp-info,
 .incubator {
   align-self: center;
   max-height: 100%;
@@ -214,19 +187,6 @@
   padding: 20px;
   display: grid;
   gap: 16px;
-}
-.trait-grid {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 8px;
-}
-.exp-screen footer {
-  background: #081727de;
-  border-radius: 16px;
-  padding: 10px;
-}
-.exp-screen footer .go {
-  margin-left: auto;
 }
 .egg-hall {
   display: grid;
@@ -362,24 +322,8 @@
     overflow: auto;
     grid-template-rows: auto minmax(310px, 1fr) auto;
   }
-  .exp-formation {
-    grid-template-columns: 1fr 1fr;
-    grid-template-rows: minmax(90px, 1fr) minmax(190px, 1.6fr);
-  }
-  .exp-info {
-    grid-column: 1/-1;
-    padding: 10px;
-    gap: 6px;
-  }
-  .exp-info h2 {
-    font-size: 18px;
-  }
   .exp-screen button {
     padding: 6px 10px;
-  }
-  .exp-roster button > :first-child {
-    width: 34px;
-    height: 34px;
   }
   .exp-screen :is(header, footer) {
     gap: 6px;

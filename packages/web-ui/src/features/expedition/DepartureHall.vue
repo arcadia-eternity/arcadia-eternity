@@ -1,77 +1,233 @@
 <script setup lang="ts">
-import { computed, ref } from 'vue'
+import { computed, ref, shallowReactive, watch, onBeforeUnmount, type ObjectDirective } from 'vue'
 import { maxEquippedSkills } from '@arcadia-eternity/const'
 import {
   starterOptions,
   initialFamilies,
   createDiscount,
   createHatchery,
+  departureCost,
   type ExpeditionContent,
   type Profile,
   type Starter,
 } from '@arcadia-eternity/expedition'
 import PetIcon from '@/components/PetIcon.vue'
+import ElementIcon from '@/components/battle/ElementIcon.vue'
 import { useGameDataStore } from '@/stores/gameData'
 import PartnerArt from './PartnerArt.vue'
 import { gameplayName } from '@/i18n/environment'
 import { skillName, stats } from './labels'
+import { ArrowLeft, Check, Search, Flag } from '@element-plus/icons-vue'
+
 const props = defineProps<{ content: ExpeditionContent; profile: Profile; busy: boolean }>()
 const emit = defineEmits<{ back: []; depart: [team: Starter[]]; profile: [p: Profile] }>()
 const data = useGameDataStore()
 const { content } = props
-const budget = content.world!.spec.budget
-const current = ref<string>(initialFamilies[0])
-const roster = computed(() => Object.keys(props.profile.collection).map(k => starterOptions(content, props.profile, k)))
-const selected = computed(() => roster.value.find(o => o.family === current.value)!)
+const world = content.world!
+const budget = world.spec.budget
+const query = ref('')
+const element = ref('')
+const fee = ref('')
+const grid = ref<HTMLElement>()
+const details = ref<HTMLElement>()
+const team = ref<string[]>([])
+const cost = computed(() => team.value.reduce((sum, key) => sum + departureCost(content, props.profile, key), 0))
+const remaining = computed(() => budget - cost.value)
+for (const key of initialFamilies) {
+  if (team.value.length === 6) break
+  if (Object.hasOwn(props.profile.collection, key) && departureCost(content, props.profile, key) <= remaining.value)
+    team.value.push(key)
+}
+const current = ref(team.value[0] ?? Object.keys(props.profile.collection)[0])
+const family = computed(() => content.family(current.value))
 const entry = computed(() => props.profile.collection[current.value])
-const team = ref<string[]>([...initialFamilies])
-const choices = ref<Record<string, Starter>>(Object.fromEntries(roster.value.map(o => [o.family, o.choice])))
-const choice = computed(() => choices.value[current.value])
-const cost = computed(() => roster.value.reduce((n, o) => n + (team.value.includes(o.family) ? o.cost : 0), 0))
-const joined = computed(() => team.value.includes(current.value))
+const selected = computed(() => starterOptions(content, props.profile, current.value))
+const species = computed(() => content.index.getSpecies(selected.value.species))
 const reduction = createDiscount(content)
 const { exchange } = createHatchery(content)
-const family = computed(() => content.family(current.value))
 const discount = computed(() => family.value.discounts[entry.value.discounts])
+const joined = computed(() => team.value.includes(current.value))
+const names = new Map<string, string[]>()
+for (const s of content.index.species) {
+  const id = content.forSpecies(s.id)?.id
+  if (!id || !Object.hasOwn(props.profile.collection, id)) continue
+  const terms = names.get(id) ?? [id]
+  terms.push(world.name(s.id), String(s.num))
+  names.set(id, terms)
+}
+const compact = computed(() => Object.keys(props.profile.collection).length <= 6)
+const roster = computed(() =>
+  Object.keys(props.profile.collection).map(id => {
+    const s = content.index.getSpecies(content.family(id).starter)
+    return { id, s, name: world.name(s.id), price: departureCost(content, props.profile, id) }
+  }),
+)
+const elements = computed(() => Array.from(new Set(roster.value.map(o => o.s.element))))
+const prices = computed(() => Array.from(new Set(roster.value.map(o => o.price))).sort((a, b) => a - b))
+watch(prices, values => {
+  if (fee.value && fee.value !== 'available' && !values.includes(Number(fee.value))) fee.value = ''
+})
+const results = computed(() =>
+  roster.value.filter(o => {
+    if (element.value && element.value !== o.s.element) return false
+    if (
+      fee.value === 'available'
+        ? team.value.includes(o.id) || o.price > remaining.value || team.value.length >= 6
+        : fee.value && Number(fee.value) !== o.price
+    )
+      return false
+    return !query.value || names.get(o.id)?.some(n => n.toLowerCase().includes(query.value.toLowerCase()))
+  }),
+)
+watch([query, element, fee], () => {
+  if (grid.value) grid.value.scrollTop = 0
+})
+watch(current, () => {
+  if (details.value) details.value.scrollTop = 0
+})
+function clearFilters() {
+  query.value = ''
+  element.value = ''
+  fee.value = ''
+}
+function elementName(id: string) {
+  return gameplayName('element', id, data.getElement(id)?.name)
+}
+
+// Acquire icons through the shared PetIcon lease only for the visible rows and their immediate neighbours.
+const visible = shallowReactive(new Set<string>())
+const observer =
+  typeof IntersectionObserver === 'undefined'
+    ? undefined
+    : new IntersectionObserver(
+        entries => {
+          for (const e of entries) {
+            const id = (e.target as HTMLElement).dataset.family!
+            if (!e.target.isConnected) continue
+            if (e.isIntersecting) visible.add(id)
+            else visible.delete(id)
+          }
+        },
+        { rootMargin: '160px' },
+      )
+const vRosterIcon: ObjectDirective<HTMLElement> = {
+  mounted(el) {
+    observer?.observe(el)
+  },
+  beforeUnmount(el) {
+    observer?.unobserve(el)
+    visible.delete(el.dataset.family!)
+  },
+}
+onBeforeUnmount(() => observer?.disconnect())
+
+// Only hydrate the move selection of a starter once it is inspected or joins the party.
+const choices = ref<Record<string, Starter>>({})
+function select(key: string) {
+  choices.value[key] ??= starterOptions(content, props.profile, key).choice
+  current.value = key
+}
+for (const id of team.value) choices.value[id] = starterOptions(content, props.profile, id).choice
+select(current.value)
+const choice = computed(() => choices.value[current.value])
+const replacements = computed(() => {
+  if (joined.value || !choice.value.skills.length) return []
+  return team.value.filter(id => remaining.value + departureCost(content, props.profile, id) >= selected.value.cost)
+})
+function swap(event: Event) {
+  const menu = event.currentTarget as HTMLSelectElement
+  const key = menu.value
+  menu.value = ''
+  if (replacements.value.includes(key)) team.value.splice(team.value.indexOf(key), 1, current.value)
+}
 function toggle() {
   if (joined.value) team.value = team.value.filter(key => key !== current.value)
   else team.value.push(current.value)
+}
+function lead() {
+  team.value = [current.value, ...team.value.filter(id => id !== current.value)]
 }
 function move(key: string) {
   const moves = choice.value.skills
   if (moves.includes(key)) choice.value.skills = moves.filter(s => s !== key)
   else if (moves.length < maxEquippedSkills) moves.push(key)
 }
+function launch() {
+  emit(
+    'depart',
+    team.value.map(id => choices.value[id]),
+  )
+}
 </script>
 <template>
-  <section class="exp-screen">
+  <section class="formation">
     <header>
-      <button :disabled="busy" @click="emit('back')">返回</button>
+      <button :disabled="busy" @click="emit('back')"><ArrowLeft />返回</button>
       <h2>出发队伍</h2>
-      <strong>费用 {{ cost }} / {{ budget }}</strong>
+      <strong aria-live="polite">费用 {{ cost }} / {{ budget }}</strong>
     </header>
-    <div class="exp-formation">
-      <div class="exp-roster">
-        <button v-for="o in roster" :key="o.family" :aria-pressed="current === o.family" @click="current = o.family">
-          <PetIcon :species="data.getSpecies(o.species)" :id="data.getSpecies(o.species)?.num" />
-          {{ o.name }} <small>{{ o.cost }}</small>
+    <div class="library" :class="{ compact }">
+      <div v-if="!compact" class="filters">
+        <label
+          ><Search /><input v-model.trim="query" aria-label="搜索精灵" type="search" placeholder="名称或编号"
+        /></label>
+        <select v-model="element" aria-label="属性">
+          <option value="">全部属性</option>
+          <option v-for="type in elements" :key="type" :value="type">{{ elementName(type) }}</option>
+        </select>
+        <select v-model="fee" aria-label="费用">
+          <option value="">全部费用</option>
+          <option value="available">可加入</option>
+          <option v-for="price in prices" :key="price" :value="String(price)">{{ price }} 费</option>
+        </select>
+      </div>
+      <div v-if="!results.length" class="empty">
+        <p>没有符合条件的伙伴</p>
+        <button @click="clearFilters">重置筛选</button>
+      </div>
+      <div v-else ref="grid" class="roster" role="group" aria-label="已收集精灵">
+        <button
+          v-for="o in results"
+          :key="o.id"
+          v-roster-icon
+          :data-family="o.id"
+          :aria-label="o.name + '，' + o.price + ' 费' + (team.includes(o.id) ? '，已入队' : '')"
+          :aria-pressed="o.id === current"
+          @click="select(o.id)"
+        >
+          <b>{{ o.price }}</b>
+          <Check v-if="team.includes(o.id)" class="joined" />
+          <PartnerArt v-if="compact" :species="o.s.id" /><PetIcon
+            v-else-if="!observer || visible.has(o.id)"
+            :species="data.getSpecies(o.s.id)"
+            :id="o.s.num"
+          />
+          <span>{{ o.name }}</span>
         </button>
       </div>
-      <PartnerArt :species="selected.species" />
-      <div class="exp-info">
-        <h2>{{ selected.name }}</h2>
-        <select v-model="choice.nature" aria-label="性格">
-          <option v-for="n in selected.natures" :key="n" :value="n">
-            {{ gameplayName('nature', n, data.getNature(n)?.name) }}
-          </option>
-        </select>
+    </div>
+    <div class="inspector">
+      <div ref="details" class="details">
+        <PartnerArt :species="selected.species" />
+        <div class="name">
+          <ElementIcon :element="species.element" :size="25" />
+          <h3>{{ selected.name }}</h3>
+          <strong>{{ selected.cost }} 费</strong>
+        </div>
+        <label class="nature"
+          >性格<select v-model="choice.nature" aria-label="性格">
+            <option v-for="n in selected.natures" :key="n" :value="n">
+              {{ gameplayName('nature', n, data.getNature(n)?.name) }}
+            </option>
+          </select></label
+        >
         <dl class="exp-ivs" aria-label="个体值">
           <div v-for="(value, stat) in entry.best" :key="stat">
             <dt>{{ stats[stat] }}</dt>
             <dd>{{ value }}</dd>
           </div>
         </dl>
-        <div class="trait-grid">
+        <div class="moves">
           <button
             v-for="s in selected.moves"
             :key="s"
@@ -79,17 +235,11 @@ function move(key: string) {
             :disabled="!choice.skills.includes(s) && choice.skills.length >= maxEquippedSkills"
             @click="move(s)"
           >
-            {{ skillName(s) }}
+            <Check v-if="choice.skills.includes(s)" />{{ skillName(s) }}
           </button>
         </div>
-        <button
-          :disabled="!joined && (cost + selected.cost > budget || team.length >= 6 || !choice.skills.length)"
-          @click="toggle"
-        >
-          {{ joined ? '移出队伍' : '加入队伍' }}
-        </button>
-        <div class="exp-candy">
-          糖果 × {{ entry.candy }}
+        <div class="candy">
+          <span>糖果 × {{ entry.candy }}</span>
           <button
             v-if="discount"
             :disabled="busy || !reduction.canExecute(profile, [current])"
@@ -106,23 +256,57 @@ function move(key: string) {
           </button>
         </div>
       </div>
+      <div class="actions">
+        <select v-if="replacements.length" aria-label="替换队员" @change="swap">
+          <option value="" disabled selected>替换队员</option>
+          <option v-for="id in replacements" :key="id" :value="id">{{ choices[id].name }}</option>
+        </select>
+        <button v-if="joined && current !== team[0]" @click="lead"><Flag />设为首发</button>
+        <button
+          :class="{ join: !joined }"
+          :disabled="!joined && (selected.cost > remaining || team.length >= 6 || !choice.skills.length)"
+          @click="toggle"
+        >
+          {{
+            joined
+              ? '移出队伍'
+              : team.length >= 6
+                ? '队伍已满'
+                : selected.cost > remaining
+                  ? '费用不足'
+                  : !choice.skills.length
+                    ? '请选择技能'
+                    : '加入队伍'
+          }}
+        </button>
+      </div>
     </div>
     <footer>
-      <button v-for="(id, i) in team" :key="id" @click="current = id">
-        {{ i === 0 ? '首发 ' : '' }}{{ choices[id].name }}
-      </button>
+      <div class="slots" aria-label="出发阵容">
+        <template v-for="(id, i) in team" :key="id">
+          <button
+            :aria-pressed="current === id"
+            :aria-label="(i === 0 ? '首发 ' : '') + choices[id].name"
+            @click="select(id)"
+          >
+            <PetIcon
+              :species="data.getSpecies(content.family(id).starter)"
+              :id="content.index.getSpecies(content.family(id).starter).num"
+            />
+            <small v-if="!choices[id].skills.length" class="warning">缺技能</small
+            ><small v-else-if="i === 0">首发</small>
+          </button>
+        </template>
+        <span v-for="n in 6 - team.length" :key="n" aria-hidden="true"></span>
+      </div>
       <button
-        class="go"
-        :disabled="busy || !team.length || team.some(id => !choices[id].skills.length)"
-        @click="
-          emit(
-            'depart',
-            team.map(id => choices[id]),
-          )
-        "
+        class="launch"
+        :disabled="busy || !team.length || cost > budget || team.some(id => !choices[id].skills.length)"
+        @click="launch"
       >
         出发
       </button>
     </footer>
   </section>
 </template>
+<style scoped src="./formation.css"></style>
