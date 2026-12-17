@@ -1,5 +1,6 @@
 import { finalBoss } from '../standard/bosses'
-import { schedule } from '../world/schedule'
+import { observeEvidence } from './evidence'
+import { chapterFor, schedule } from '../world/schedule'
 import { validateRoute } from '../world/validate'
 import { archiveJourney } from './history'
 import { victoryReport } from './report'
@@ -36,9 +37,12 @@ function fighter({ hp, gems: _gems, partnerGems: _partnerGems, ...fields }: Memb
   return structuredClone(fields)
 }
 
-export function battleInput(run: Run): HostBattleInput {
+export function battleInput(run: Run, content?: ExpeditionContent): HostBattleInput {
   const key = ticket(run)
   if (run.phase.kind !== 'battle') throw Error('No encounter')
+  const bonuses = content?.rewards.benefits(run)
+  const relay = run.previousLead && run.previousLead !== run.lead ? bonuses?.relayRage : 0
+  const extra = (run.nextRage ?? 0) + (bonuses?.openingRage ?? 0) + (relay ?? 0)
   const team = run.team.filter(m => m.hp > 0),
     enemies = run.phase.encounter.enemies
   const player = identity(key, 'player'),
@@ -53,7 +57,7 @@ export function battleInput(run: Run): HostBattleInput {
       rngSeed: identity('battle-rng', run.seed, run.story, run.wins),
       timerConfig: { enabled: false },
       opening: {
-        players: { [player]: { activePet: run.lead, ...(run.nextRage && { rage: 20 + run.nextRage }) } },
+        players: { [player]: { activePet: run.lead, ...(extra && { rage: Math.min(100, 20 + extra) }) } },
         pets: Object.fromEntries([...team, ...enemies].map(m => [m.id, { hp: { ratio: m.hp }, marks: gemOpening(m) }])),
       },
     },
@@ -69,7 +73,7 @@ export function canThrowCapsule(content: ExpeditionContent, c: Journey) {
 export function journeyBattleInput(content: ExpeditionContent, c: Journey): HostBattleInput {
   const { run } = c
   validateRoute(content, run)
-  const input = battleInput(run)
+  const input = battleInput(run, content)
   if (run.phase.kind !== 'battle') throw Error('No encounter')
   const e = run.phase.encounter
   const boss = finalBoss(run)
@@ -144,7 +148,10 @@ function carry(run: Run, key: string, state: BattleState, winner: string | null)
   })
   const lead = members.find(m => m.id === side.activePet && m.hp > 0) ?? members.find(m => m.hp > 0)
   if (winner === player && !lead) throw Error('No survivors')
-  return reconcileCapsules({ ...run, nextRage: undefined, team: members, lead: lead?.id ?? run.lead }, side)
+  return reconcileCapsules(
+    { ...run, previousLead: run.lead, nextRage: undefined, team: members, lead: lead?.id ?? run.lead },
+    side,
+  )
 }
 
 // Subscribe before ready(). Only the actual host can supply an end event and a settled state.
@@ -157,11 +164,17 @@ export function observeBattle(
   const key = ticket(run)
   const hatchery = createHatchery(content)
   let winner: string | null | undefined
-  const off = host.BattleEvent(m => {
-    if (m.type === BattleMessageType.BattleEnd) winner = m.data.winner
-  })
+  const evidence = observeEvidence(run)
+  const off = host.BattleEvent(
+    m => {
+      evidence.observe(m)
+      if (m.type === BattleMessageType.BattleEnd) winner = m.data.winner
+    },
+    { showAll: true },
+  )
   return {
     dispose: off,
+    checkpoint: evidence.snapshot,
     async settle(c: Journey) {
       if (ticket(c.run) !== key || c.run.phase.kind !== 'battle') throw Error('Stale battle result')
       await host.waitForCompletion()
@@ -171,12 +184,21 @@ export function observeBattle(
       if (winner !== identity(key, 'player'))
         return { campaign: archiveJourney({ ...c, run: { ...carried, phase: { kind: 'failed' } } }), hatched: [] }
       const e = c.run.phase.encounter
+      const facts = evidence.snapshot()
       const { run: rewarded, bonuses } = content.rewards.victory(
         { ...carried, wins: carried.wins + 1 },
         e.kind,
         content.companions.income(carried),
+        facts,
       )
-      const next = grow(content, rewarded)
+      const next = grow(content, rewarded, facts)
+      const last = rewarded.savedPick
+      if (
+        rewarded.wins < standardLength &&
+        (!last || chapterFor(last.wins - 1) !== chapterFor(run.wins)) &&
+        content.rewards.preservePick?.(facts)
+      )
+        next.savedPick = { wins: rewarded.wins, used: false }
       if (
         !captured &&
         content.world &&

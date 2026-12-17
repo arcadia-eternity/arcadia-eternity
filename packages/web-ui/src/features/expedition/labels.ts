@@ -21,7 +21,9 @@ export const stats: Record<string, string> = {
   spd: '特防',
   spe: '速度',
 }
+import { expeditionRelics } from '@arcadia-eternity/expedition'
 const labels: Record<string, string> = {
+  ...Object.fromEntries(expeditionRelics.map(r => [r.id, r.label!])),
   potion: '体力药剂 · 30%',
   'potion.full': '超级体力药剂 · 回满',
   'potion.rage': '高级怒气药剂 · 下一战开场怒气 +30',

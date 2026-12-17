@@ -32,7 +32,11 @@ function loadout(index: ContentIndex, species: string, level: number) {
   return latest
 }
 
-export function encounterFor(content: ExpeditionContent, run: Pick<Run, 'seed' | 'wins' | 'wildMoves'>, stop: Stop) {
+export function encounterFor(
+  content: ExpeditionContent,
+  run: Pick<Run, 'seed' | 'wins' | 'wildMoves'> & Partial<Pick<Run, 'relics'>>,
+  stop: Stop,
+) {
   const world = content.world!
   let hidden: string | undefined
   const enemies = stop.roster.map((species, i) => {
@@ -50,7 +54,8 @@ export function encounterFor(content: ExpeditionContent, run: Pick<Run, 'seed' |
         .map(s => s.skill_id)
       const draw = new GameRng(identity(seed, 'hidden'))
       const choice = draw.shuffle(family.common.filter(s => natural.includes(s) && !skills.includes(s)))[0]
-      if (choice && draw.nextInt(1, 3) === 1) {
+      const bonus = run.relics ? content.rewards.benefits({ relics: run.relics }).hiddenChance : 0
+      if (choice && (bonus ? draw.next() < (1 + bonus) / 3 : draw.nextInt(1, 3) === 1)) {
         const slot =
           skills.length < maxEquippedSkills
             ? skills.length
@@ -95,9 +100,11 @@ export function learnable(content: ExpeditionContent, c: Journey, m: Member) {
 
 // Automatic changes preserve member id, HP fraction, fainted state and gem bindings.
 // Never evict an equipped skill. The road window offers explicit replacement.
-export function grow(content: ExpeditionContent, r: Run): Run {
+export function grow(content: ExpeditionContent, r: Run, facts?: import('../run/evidence').BattleEvidence): Run {
   const world = content.world
   if (!world) return r
+  const bonuses = content.rewards.benefits(r)
+  let revivals = bonuses.revivals
   const chapterEnd = breaks.includes(r.wins as (typeof breaks)[number])
   const { north, south, recovery, catchUpGap } = world.spec.training
   const pace = Math.min(
@@ -128,7 +135,12 @@ export function grow(content: ExpeditionContent, r: Run): Run {
             ability: form.ability[0],
             emblem: m.emblem && form.emblem.includes(m.emblem) ? m.emblem : undefined,
           }
-    const hp = chapterEnd && m.hp > 0 ? Math.min(1, m.hp + recovery) : m.hp
+    const rested = facts && !facts.some(row => row.member === m.id)
+    let hp = m.hp > 0 ? Math.min(1, m.hp + (chapterEnd ? recovery : 0) + (rested ? bonuses.restPercent / 100 : 0)) : 0
+    if (chapterEnd && !hp && revivals > 0) {
+      hp = 0.3
+      revivals--
+    }
     return { ...m, ...changes, species, level, skills, hp }
   })
   return { ...r, team }

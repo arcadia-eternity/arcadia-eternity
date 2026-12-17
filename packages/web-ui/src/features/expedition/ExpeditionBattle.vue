@@ -106,6 +106,12 @@ const { finishTurns, pending } = useTurnCheckpoints(
     if (active()) emit('saved', value)
   },
   fail,
+  () => {
+    const current = journey(save.value.campaign)
+    const phase = current.run.phase
+    if (phase.kind !== 'battle' || !observation) throw Error('远征战斗已结束')
+    return { ...current, run: { ...current.run, phase: { ...phase, evidence: observation.checkpoint() } } }
+  },
 )
 
 async function transition(change: (current: Journey) => Journey | Promise<Journey>) {

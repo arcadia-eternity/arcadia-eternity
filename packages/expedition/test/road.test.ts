@@ -421,3 +421,37 @@ it('offers a branch only to its explicit parent and keeps identity, damage and e
   expect(next.profile).toEqual(c.profile)
   expect(restore(route, owner, checkpointFor(route, owner, 2, next)).campaign).toEqual(next)
 })
+
+it('binds travel and teamwork relics to the actual encounter, lead and participating members', () => {
+  const c = start()
+  const m = c.run.team[0]
+  c.run.relics = { scanner: 1, potential: 4, battery: 3, baton: 2, dew: 3, homebell: 1 }
+  c.run.previousLead = '123456789012345678901'
+  const road = roadWindow(game, c)
+  const [o] = road.offers
+  road.actions.execute(road.proceed(o.key))
+  const next = road.actions.checkpoint.state
+  if (next.run.phase.kind !== 'battle') throw Error('Expected encounter')
+  expect(o.scan).toHaveLength(6)
+  const enemy = next.run.phase.encounter.enemies[0]
+  expect(Object.fromEntries(o.scan!.map(row => [row.stat, row.value]))).toEqual(enemy.ivs)
+  const battle = journeyBattleInput(game, next)
+  expect(Object.values(battle.options!.opening!.players!).some(p => p.rage === 100)).toBe(true)
+  const again = journey(restore(game, owner, checkpointFor(game, owner, 4, next)).campaign)
+  expect(journeyBattleInput(game, again)).toEqual(battle)
+  const rest = grow(
+    game,
+    {
+      ...c.run,
+      wins: 10,
+      team: [
+        { ...m, hp: 0.1 },
+        { ...m, id: 'bench', hp: 0.1 },
+        { ...m, id: 'fallen', hp: 0 },
+        { ...m, id: 'out', hp: 0 },
+      ],
+    },
+    [{ member: m.id, defeats: 1, direct: ['skill_paida'], moves: ['skill_paida'], indirect: 0, shieldDamage: 0 }],
+  )
+  expect(rest.team.map(member => member.hp)).toEqual([0.4, 0.55, 0.3, 0])
+})

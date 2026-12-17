@@ -35,6 +35,10 @@ const board = computed(() => {
 })
 const shop = ref(false)
 const selected = ref('')
+const preserving = ref(false)
+const canPreserve = computed(() =>
+  board.value.free.some(key => market.value.actions.canExecute(market.value.preserve(key))),
+)
 const supplies = props.content.rewards.items.filter(d => d.supplyPrice !== undefined).map(d => d.id)
 function source(key: string) {
   return !shop.value ? 'free' : supplies.includes(key) ? 'supply' : 'shop'
@@ -73,11 +77,16 @@ function execute(input: Parameters<typeof market.value.actions.execute>[0]) {
   emit('change', actions.checkpoint.state)
 }
 function choose(key: string) {
+  if (preserving.value) {
+    preserving.value = false
+    return execute(market.value.preserve(key))
+  }
   const options = targets(key)
   if (options.length === 1) execute(action(key, options[0]))
   else selected.value = key
 }
 function toggleShop() {
+  preserving.value = false
   shop.value = !shop.value
   selected.value = ''
 }
@@ -194,7 +203,11 @@ const targetOptions = computed(() =>
         </span>
       </button>
     </div>
-    <footer v-if="!shop && !selected">
+    <footer v-if="preserving">
+      <span>选择一项保留，其余免费重抽</span><button @click="preserving = false">取消</button>
+    </footer>
+    <footer v-else-if="!shop && !selected">
+      <button v-if="canPreserve" @click="preserving = true">生财 · 保留一项重抽</button>
       <button :disabled="!market.actions.canExecute(market.reroll())" @click="execute(market.reroll())">
         <Refresh />重抽 · {{ market.rerollPrice(state) }} 赛尔豆
       </button>

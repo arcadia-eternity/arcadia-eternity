@@ -1,3 +1,4 @@
+import { expeditionRelics } from './relics'
 import { StatType, trainingLimits } from '@arcadia-eternity/const'
 import { capsuleSupply, addCapsules } from '../run/capture'
 import { capsule, type Journey, type Member } from '../run/state'
@@ -29,14 +30,17 @@ function effort(amount: number, rarity: Rarity): Reward {
               .filter(stat => m.evs[stat] < trainingLimits.effort)
               .map(stat => m.id + '/' + stat),
       ),
-    apply: (c, target) => {
+    apply: (c, target, b) => {
       const [key, field] = target.split('/')
       const stat = field as StatType
       return modify(c, key, m => {
         const space = trainingLimits.effortTotal - Object.values(m.evs).reduce((s, x) => s + x, 0)
         return {
           ...m,
-          evs: { ...m.evs, [stat]: Math.min(trainingLimits.effort, m.evs[stat] + Math.min(amount, space)) },
+          evs: {
+            ...m.evs,
+            [stat]: Math.min(trainingLimits.effort, m.evs[stat] + Math.min(amount + b.effortBonus, space)),
+          },
         }
       })
     },
@@ -46,6 +50,7 @@ const tiers = ['common', 'rare', 'epic', 'legendary', 'mythic'] as const
 export const standardEconomy: Economy = {
   revision: 'standard-1',
   initial: 300,
+  preservePick: facts => facts.some(row => row.direct.includes('skill_shengcai')),
   base: wins => 100 + 10 * (wins - 1),
   weights: {
     training: 15,
@@ -84,7 +89,8 @@ export const standardEconomy: Economy = {
       category: 'training',
       rarity: 'common',
       targets: r => r.team.filter(m => m.level < trainingLimits.level).map(m => m.id),
-      apply: (c, target) => modify(c, target, m => ({ ...m, level: m.level + 1 })),
+      apply: (c, target, b) =>
+        modify(c, target, m => ({ ...m, level: Math.min(trainingLimits.level, m.level + 1 + b.levelBonus) })),
     },
     ...capsule.options.map((key, i): Reward => ({
       id: 'capsule.' + key,
@@ -110,6 +116,7 @@ export const standardEconomy: Economy = {
     })),
   ],
   relics: [
+    ...expeditionRelics,
     {
       id: 'treasure-bowl',
       rarity: 'rare',
