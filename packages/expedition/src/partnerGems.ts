@@ -10,6 +10,7 @@ export interface PartnerGem {
   rarity: 'rare' | 'epic' | 'legendary'
   describe: (stacks: number, skills: readonly Move[]) => string
   accepts: (skills: readonly Move[]) => boolean
+  effects?: import('./gemEffects').GemEffects
   powerPercent?: (move: Move, skills: readonly Move[]) => number
   beforeMultiHit?: (ctx: EffectContext<EffectTrigger.BeforeMultiHit>, stacks: number) => void
   afterCast?: (ctx: EffectContext<EffectTrigger.SkillUseEnd>, stacks: number) => void
@@ -24,7 +25,7 @@ export function definePartnerGems(input: readonly PartnerGem[]) {
       Object.hasOwn(Object.prototype, g.id) ||
       registry.has(g.id) ||
       !g.name.trim() ||
-      !(g.powerPercent || g.beforeMultiHit || g.afterCast || g.turnEnd)
+      !(g.powerPercent || g.beforeMultiHit || g.afterCast || g.turnEnd || Object.keys(g.effects ?? {}).length)
     )
       throw Error('Invalid partner gem: ' + g.id)
     registry.set(g.id, Object.freeze({ ...g }))

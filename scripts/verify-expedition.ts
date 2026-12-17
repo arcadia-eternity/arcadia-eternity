@@ -390,7 +390,13 @@ async function main(root: string) {
       speciesName: key => (names[key] as { name: string }).name,
       natures: readNatureCatalog(env.data.natures).map(n => n.id),
     })
-    const content = prepareExpedition(pack, env.sandbox.data, env.revision, env.content.effectIds)
+    const content = prepareExpedition(
+      pack,
+      env.sandbox.data,
+      env.revision,
+      env.content.effectIds,
+      env.authoring?.effectMarkRelations,
+    )
     for (const key of ['aodaili', 'heben']) {
       assert.equal(content.forSpecies('pet_' + key)?.id, key)
       assert.equal(content.family(key).starter, 'pet_' + key)

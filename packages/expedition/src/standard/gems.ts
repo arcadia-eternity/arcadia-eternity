@@ -1,5 +1,7 @@
-import { AttackTargetOpinion, Category, MAX_RAGE } from '@arcadia-eternity/const'
+import { Category, MAX_RAGE } from '@arcadia-eternity/const'
 import { changeRage, RageContext, type ContentIndex } from '@arcadia-eternity/battle/engine'
+import { synergyGems } from './synergyGems'
+import { advancedGems, attack } from './skillEffects'
 import type { SkillGem } from '../gems'
 
 type Move = Parameters<SkillGem['accepts']>[0]
@@ -10,11 +12,10 @@ const damagingCategory = (s: Move) => s.category === Category.Physical || s.cate
 const powerOffer = (s: Entry) => attack(s) && !s.effect?.some(id => id.startsWith('effect_skill_fixed_damage_'))
 // Conditional hit counts need explicit support from the move before adding strikes.
 const plainHits = (s: Entry) => !s.effect?.length && !s.behaviors?.length
-export const attack = (s: Move) =>
-  s.power > 0 &&
-  s.target !== AttackTargetOpinion.self &&
-  (s.category === Category.Physical || s.category === Category.Special)
+export { attack } from './skillEffects'
 export const standardGems: readonly SkillGem[] = [
+  ...advancedGems,
+  ...synergyGems,
   {
     id: 'force',
     name: '加力',
