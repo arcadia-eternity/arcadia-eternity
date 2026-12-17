@@ -25,6 +25,7 @@ export const expeditionExtension: HostCatalogExtension = {
 }
 
 export interface ExpeditionPack {
+  trials?: ReadonlyMap<string, import('./profile/trials').SkillTrial>
   companions?: readonly import('./run/companions').Companion[]
   events?: readonly import('./world/events').RoadEvent[]
   world?: WorldDefinition
@@ -54,7 +55,7 @@ export function prepareExpedition(
     pack.rewards ??
     registerRewards({
       ...standardEconomy,
-      revision: standardEconomy.revision + '-journey-6',
+      revision: standardEconomy.revision + '-journey-7',
       // 6% overall target among gems; only rare, epic and legendary support partner effects.
       partnerShare: 6 / (27 + 10 + 2.5),
       preview: (member, skill) => gems.preview(index, member, skill),
@@ -65,6 +66,7 @@ export function prepareExpedition(
         'standard-1-journey-3',
         'standard-1-journey-4',
         'standard-1-journey-5',
+        'standard-1-journey-6',
       ],
       items: [...standardEconomy.items, ...gems.rewards(index, relations), emblemReward(index)],
     })
@@ -77,5 +79,6 @@ export function prepareExpedition(
     pack.nameOf,
     pack.events,
     pack.companions,
+    pack.trials,
   )
 }

@@ -1,6 +1,7 @@
 import { archiveJourney } from './run/history'
 import { validateBindings } from './rewards/market'
 import { validateRoute } from './world/validate'
+import { trialSkills } from './profile/trials'
 import { z } from 'zod'
 import type { ExpeditionContent } from './content'
 import { count, id } from './profile/eggs'
@@ -83,7 +84,7 @@ export function restore(content: ExpeditionContent, scope: Owner, input: unknown
     if (
       run.unlock &&
       (run.unlock.wins !== run.wins ||
-        !content.family(run.unlock.family).trial.includes(run.unlock.skill) ||
+        !trialSkills(content, content.family(run.unlock.family)).includes(run.unlock.skill) ||
         !profile.collection[run.unlock.family]?.hidden.includes(run.unlock.skill))
     )
       throw Error('Invalid trial unlock')

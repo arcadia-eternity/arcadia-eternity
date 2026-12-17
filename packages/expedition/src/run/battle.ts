@@ -210,7 +210,7 @@ export function observeBattle(
         next.missed = { wins: next.wins, species: e.enemies[0].species }
       const rewards = hatchery.victory(c.profile, 1 + bonuses.incubation)
       const active = state.players.find(p => p.id === winner)!.activePet
-      const trial = achieveTrial(content, rewards.profile, rewarded, active, e)
+      const trial = captured ? undefined : achieveTrial(content, rewards.profile, rewarded, active, e, facts)
       next.unlock = trial?.unlock
       let profile = trial?.profile ?? rewards.profile
       if (e.kind === 'leader' || e.kind === 'champion') profile = award(profile, { kind: e.kind, id: e.id })

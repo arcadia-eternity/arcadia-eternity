@@ -1,3 +1,4 @@
+import type { SkillTrial } from './profile/trials'
 import { registerCompanions, type Companion } from './run/companions'
 import { registerEvents, type RoadEvent } from './world/events'
 import { compileWorld, type WorldDefinition } from './world/registry'
@@ -32,7 +33,13 @@ export function registerExpedition(
   nameOf: (key: string) => string = key => key,
   events: readonly RoadEvent[] = [],
   companions: readonly Companion[] = [],
+  trials: ReadonlyMap<string, SkillTrial> = new Map(),
 ) {
+  const rules = new Map(trials)
+  for (const [key, rule] of rules) {
+    index.getSkill(key)
+    if (!rule.hint || typeof rule.accepts !== 'function') throw Error('Invalid trial ' + key)
+  }
   const config = z.strictObject({ revision: id, natures: ids, families: z.array(definition) }).parse(input)
   if (!config.natures.length) throw Error('Missing natures')
   for (const n of config.natures) index.getNature(n)
@@ -108,6 +115,7 @@ export function registerExpedition(
     )
   return {
     world,
+    trial: (key: string) => rules.get(key),
     events: registerEvents(events),
     companions: registerCompanions(companions),
     canCapture,

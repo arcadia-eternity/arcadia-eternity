@@ -5,6 +5,7 @@ import type { ExpeditionPack } from '../assembly'
 import type { Family } from '../content'
 import { id } from '../profile/eggs'
 import type { WorldDefinition } from '../world/registry'
+import { trialRules } from './trials'
 import { standardCompanions } from './companions'
 import { standardEvents } from './events'
 import { habitats, type Site } from './habitats'
@@ -227,6 +228,7 @@ export function standardPack(source: StandardSources) {
       nameOf: source.speciesName,
       events: standardEvents(branches),
       companions: standardCompanions,
+      trials: trialRules,
     }
   }
 }

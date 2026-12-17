@@ -7,6 +7,8 @@ const record = z.strictObject({
   member: z.nanoid(),
   defeats: count,
   direct: z.array(id),
+  finisher: id.optional(),
+  effects: z.array(id).optional(),
   indirect: count,
   shieldDamage: count,
   moves: z.array(id),
@@ -58,12 +60,19 @@ export function observeEvidence(run: Run) {
         const { pet, killer } = message.data
         const cause = pending.get(pet)
         pending.delete(pet)
-        const row = killer && foes.has(pet) && member(killer)
+        if (!foes.has(pet)) break
+        for (const fact of rows) delete fact.finisher
+        const row = killer && member(killer)
         if (!row) break
         row.defeats++
         if (cause?.petId === killer) {
-          if (cause.trigger === 'skill' && cause.skillId) row.direct.push(cause.skillId)
-          else if (cause.holderId) row.indirect++
+          if (cause.trigger === 'skill' && cause.skillId) {
+            row.direct.push(cause.skillId)
+            row.finisher = cause.skillId
+          } else if (cause.trigger === 'effect' || cause.holderId) {
+            row.indirect++
+            if (cause.effectId) (row.effects ??= []).push(cause.effectId)
+          }
         }
         break
       }

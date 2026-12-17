@@ -53,7 +53,9 @@ export function encounterFor(
         .learnable_skills.filter(s => s.hidden)
         .map(s => s.skill_id)
       const draw = new GameRng(identity(seed, 'hidden'))
-      const choice = draw.shuffle(family.common.filter(s => natural.includes(s) && !skills.includes(s)))[0]
+      const choice = draw.shuffle(
+        family.common.filter(s => !content.trial(s)?.exclusive && natural.includes(s) && !skills.includes(s)),
+      )[0]
       const bonus = run.relics ? content.rewards.benefits({ relics: run.relics }).hiddenChance : 0
       if (choice && (bonus ? draw.next() < (1 + bonus) / 3 : draw.nextInt(1, 3) === 1)) {
         const slot =

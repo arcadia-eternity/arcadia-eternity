@@ -33,7 +33,7 @@ export function recordCapture(
   // a remaining family move without changing the encounter or its loadout.
   const learned = c.profile.collection[family.id]?.hidden ?? []
   if (!family.egg && !hidden) {
-    const pool = [...family.common, ...family.rare].filter(id => !learned.includes(id))
+    const pool = [...family.common, ...family.rare].filter(id => !content.trial(id)?.exclusive && !learned.includes(id))
     const rng = new GameRng(identity(c.run.seed, c.run.wins, target.id, 'recruit-move'))
     hidden = rng.shuffle(pool)[0]
   }

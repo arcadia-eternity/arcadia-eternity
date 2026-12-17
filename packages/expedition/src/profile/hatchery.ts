@@ -110,7 +110,9 @@ export function createHatchery(content: ExpeditionContent) {
     const ivs = individualValueSpread(0)
     for (const stat of Object.values(StatType)) ivs[stat] = Math.max(rng.nextInt(0, 31), rng.nextInt(0, 31))
     const denom = moveDenominator[e.source === 'legendary' ? 'normal' : 'boosted'][t]
-    const hidden = f.rare.length && rng.nextInt(1, denom) === 1 ? f.rare : f.common
+    const rare = f.rare.filter(k => !content.trial(k)?.exclusive)
+    const hidden =
+      rare.length && rng.nextInt(1, denom) === 1 ? rare : f.common.filter(k => !content.trial(k)?.exclusive)
     const pet: Acquisition = {
       family: f.id,
       ivs,
