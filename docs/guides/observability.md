@@ -6,15 +6,7 @@ The server can export OpenTelemetry metrics directly to Grafana Cloud over OTLP/
 - `GRAFANA_CLOUD_INSTANCE_ID` is the OTLP instance ID from the Grafana Cloud stack.
 - `GRAFANA_CLOUD_API_TOKEN` is an access policy token with `metrics:write`.
 
-Create the token and copy the endpoint and instance ID from the stack's OpenTelemetry connection details. Store the values as Fly secrets:
-
-```sh
-fly secrets set \
-  GRAFANA_CLOUD_OTLP_ENDPOINT='https://<stack-otlp-host>/otlp/v1/metrics' \
-  GRAFANA_CLOUD_INSTANCE_ID='<otlp-instance-id>' \
-  GRAFANA_CLOUD_API_TOKEN='<access-policy-token>' \
-  -a test-battle
-```
+For the [Hong Kong server](../../ops/lighthouse/README.md), store these values in `/opt/battle/runtime.env` (mode `0600`). Docker Compose reads the file as raw `KEY=value` lines. Apply changes during a maintenance window because recreating the container ends active rooms.
 
 The exporter authenticates with HTTP Basic authentication derived from the configured instance ID and access policy token. It sends metrics every 30 seconds and flushes on graceful shutdown. The service name defaults to `arcadia-eternity-server` and can be changed with `GRAFANA_CLOUD_SERVICE_NAME`.
 
@@ -34,4 +26,4 @@ The exported metrics are:
 
 Route labels use Express route patterns, so dynamic IDs and player data are not exported as metric labels. Unmatched requests share one `unmatched` route label.
 
-Use the Grafana Cloud Prometheus data source to query the ingested metrics in Explore or a dashboard. The application sends metrics only. Fly's `/health` check remains the process health check.
+The [Arcadia Server Overview dashboard](../../monitoring/grafana/arcadia-server-overview.yaml) queries the `grafanacloud-prom` data source. The server exports metrics only. Docker checks `/health` separately.

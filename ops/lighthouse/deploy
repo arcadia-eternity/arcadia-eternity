@@ -1,5 +1,4 @@
 #!/usr/bin/env bash
-# The restricted CI key can supply only a digest and the expected source commit.
 set -euo pipefail
 umask 077
 cd /opt/battle
@@ -7,57 +6,49 @@ read -rt 15 digest revision
 [[ "$digest" =~ ^sha256:[0-9a-f]{64}$ && "$revision" =~ ^[0-9a-f]{40}$ ]] || exit 2
 exec 9>deploy.lock
 flock -n 9
-image="ghcr.io/arcadia-eternity/arcadia-eternity@$digest"
-docker image inspect "$image" >/dev/null 2>&1 || docker pull -q "$image"
-test "$(docker image inspect -f '{{index .Config.Labels "org.opencontainers.image.revision"}}' "$image")" = "$revision"
+[[ -s state/identity.json && -s state/server.sqlite && -s crossdomain.xml && -s runtime.env ]] || exit 3
+
 check() {
   curl -fsS --max-time 3 http://127.0.0.1:8102/health | jq -e '.status == "ok"' >/dev/null &&
     curl -fsS --max-time 5 http://127.0.0.1:8102/api/v1/server-info |
     jq -e '.serverId == "arcadia-official" and (.accountProviders | contains(["email","github"]))' >/dev/null
 }
-wait_ready() {
-  for i in {1..90}; do
-    if check 2>/dev/null; then return 0; fi
-    sleep 2
-  done
-  return 1
-}
-test -s state/identity.json && test -s state/server.sqlite || exit 3
-test -s runtime.env
-test -s crossdomain.xml
-if docker inspect battle.previous >/dev/null 2>&1; then
-  echo "An interrupted deployment needs attention." >&2
-  exit 4
-fi
-if docker inspect battle >/dev/null 2>&1; then
-  if [[ "$(docker inspect -f '{{.Config.Image}}' battle)" == "$image" ]] && check; then
+
+export BATTLE_DIGEST="$digest"
+image=$(docker compose config --images)
+docker image inspect "$image" >/dev/null 2>&1 || docker pull -q "$image"
+test "$(docker image inspect -f '{{index .Config.Labels "org.opencontainers.image.revision"}}' "$image")" = "$revision"
+
+current=$(docker compose ps -aq battle)
+previous=
+if [[ -n "$current" ]]; then
+  previous=$(docker inspect -f '{{.Config.Image}}' "$current")
+  if [[ "$previous" == "$image" ]] && check; then
     echo "Already running $revision"
     exit 0
   fi
-  docker stop -t 30 battle
-  docker rename battle battle.previous
-  trap 'docker start battle.previous >/dev/null && docker rename battle.previous battle' ERR
-  tar -czf "backup/$(date -u +%Y%m%dT%H%M%SZ).tgz" -C state .
 fi
+
 rollback() {
   trap - ERR
-  docker rm -f battle >/dev/null 2>&1 || true
-  if docker inspect battle.previous >/dev/null 2>&1; then
-    docker rename battle.previous battle
-    docker start battle
-    wait_ready
+  if [[ -n "$previous" ]]; then
+    export BATTLE_DIGEST="${previous##*@}"
+    docker compose up -d --wait --wait-timeout 180
+    check
+  else
+    docker compose down
   fi
   exit 1
 }
+
 trap rollback ERR
-docker run -d --name battle --restart unless-stopped \
-  --log-opt max-size=20m --log-opt max-file=3 --env-file runtime.env \
-  -v /opt/battle/state:/app/state \
-  -v /opt/battle/crossdomain.xml:/app/dist/web/crossdomain.xml:ro \
-  -p 127.0.0.1:8102:8102 "$image"
-wait_ready || rollback
-trap - ERR
-if docker inspect battle.previous >/dev/null 2>&1; then
-  docker rm battle.previous
+if [[ -n "$previous" ]]; then
+  docker compose stop battle
+  tar -czf "backup/$(date -u +%Y%m%dT%H%M%SZ).tgz" -C state .
 fi
+docker compose up -d --wait --wait-timeout 180
+check || rollback
+printf 'BATTLE_DIGEST=%s\n' "$digest" >.env.next
+mv .env.next .env
+trap - ERR
 echo "Healthy at $revision"
