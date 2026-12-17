@@ -3,6 +3,7 @@ import { io, type Socket } from 'socket.io-client'
 import { setGlobalLogger } from '@arcadia-eternity/battle/engine'
 import type { PrivateRoomInfo, ServerSession } from '@arcadia-eternity/protocol'
 import { createSingleProcessApp, type SingleProcessAppOptions } from '../src/runtime/app'
+import { loadServerBase } from '../src/runtime/native'
 import input from '../../battle/test/fixtures/official-switch.input.json'
 
 const team = input.teams[1].team.map(({ maxHp: _maxHp, ...pet }) => ({
@@ -79,6 +80,37 @@ async function fixture(options: SingleProcessAppOptions = {}, count = 4) {
   expect(app.rooms.battleWorkerStats.active).toBe(1)
   return { app, users }
 }
+
+it('runs every captured package natively in the official room pool and reuses it after queueing', async () => {
+  const base = await loadServerBase()
+  const guard = "if (typeof process !== 'object' || !process.versions.node) throw Error('expected Node execution');"
+  const modules = base.sandbox.modules.map(entry => ({
+    ...entry,
+    artifact: { ...entry.artifact, source: guard + entry.artifact.source },
+  }))
+  modules.push({
+    role: 'behaviors',
+    namespace: 'extra',
+    artifact: {
+      ...modules[0].artifact,
+      packageId: 'extra',
+      source: guard + 'export function createEffects() { return [] }',
+    },
+  })
+  const { app, users } = await fixture({
+    effectRuntime: 'native',
+    officialBase: { ...base, sandbox: { ...base.sandbox, modules } },
+  })
+  const waiting = ack(users[2], 'startPrivateRoomBattle', { hostTeam: team })
+  await expect.poll(() => app.rooms.battleWorkerStats.queued).toBe(1)
+  await success(users[0], 'leavePrivateRoom')
+  expect((await waiting).status).toBe('SUCCESS')
+  expect(app.rooms.battleWorkerStats).toMatchObject({ active: 1, queued: 0, workers: 1 })
+}, 30000)
+
+it('rejects native effects on desktop hosts', () => {
+  expect(() => createSingleProcessApp({ effectRuntime: 'native', desktopLocal: true })).toThrow('official server')
+})
 
 it('queues a second room until the first releases its exclusive battle slot', async () => {
   const { app, users } = await fixture()

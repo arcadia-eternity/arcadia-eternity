@@ -22,10 +22,21 @@ import {
   type Server,
 } from './server-cli-fixture'
 
-it('starts a shipped random match offline and exposes only the receiving seat’s six builds', async () => {
+it(
+  'starts a shipped random match offline and exposes only the receiving seat’s six builds',
+  () => randomMatch([]),
+  120000,
+)
+it(
+  'starts a shipped random match offline with native server effects',
+  () => randomMatch(['--effect-runtime', 'native']),
+  120000,
+)
+
+async function randomMatch(args: string[]) {
   const directory = await mkdtemp(join(tmpdir(), 'arcadia-cli-random-match-'))
   directories.push(directory)
-  const { origin } = await start(directory, ['--offline-content'])
+  const { origin } = await start(directory, ['--offline-content', ...args])
   const random = (await catalog(origin)).find(item => item.environmentId === 'random-battle')!
   expect(random.matchmakingPriority).toBeGreaterThan(0)
   expect(random.rules).toMatchObject({
@@ -67,7 +78,7 @@ it('starts a shipped random match offline and exposes only the receiving seat’
     expect((await current()).players.find(player => player.team)?.team).toEqual(team)
   }
   expect(seats.size).toBe(2)
-}, 120000)
+}
 
 it('bootstraps playable builtin content once and preserves administrator removal across restarts', async () => {
   const directory = await mkdtemp(join(tmpdir(), 'arcadia-cli-first-publication-'))

@@ -73,12 +73,14 @@ const battleMethods = [
 ] as const
 export type BattleMethod = (typeof battleMethods)[number]
 
+type WorkerContentOptions = Pick<SandboxContentOptions, 'catalogMs' | 'policy' | 'loadNativeModule'>
+
 class SandboxEnvironmentContentCache {
   private key?: string
   private loading?: Promise<SandboxContent>
   private disposed = false
 
-  constructor(private readonly vmOptions: Pick<SandboxContentOptions, 'catalogMs' | 'policy'>) {}
+  constructor(private readonly vmOptions: WorkerContentOptions) {}
 
   load(
     input: Pick<SandboxBattleInput, 'environment' | 'options'>,
@@ -137,7 +139,7 @@ export class SandboxBattleRuntime {
   private preparedSession?: number
   private ownsEffects = false
   constructor(
-    private readonly vmOptions: Pick<SandboxContentOptions, 'catalogMs' | 'policy'> = {},
+    private readonly vmOptions: WorkerContentOptions = {},
     private readonly environmentContent?: SandboxEnvironmentContentCache,
   ) {}
   private async loadEnvironment(
@@ -471,7 +473,7 @@ export class SandboxBattleWorkerRuntime {
   private readonly environmentContent: SandboxEnvironmentContentCache
   private disposed = false
 
-  constructor(private readonly vmOptions: Pick<SandboxContentOptions, 'catalogMs' | 'policy'> = {}) {
+  constructor(private readonly vmOptions: WorkerContentOptions = {}) {
     this.environmentContent = new SandboxEnvironmentContentCache(vmOptions)
   }
 
