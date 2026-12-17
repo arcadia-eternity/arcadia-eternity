@@ -113,6 +113,23 @@ it('reserves prepared effects without a battle and starts on the same worker wit
   expect(host.poolStatus().workers).toBe(0)
 })
 
+it('releases an unused prewarm without terminating a second session on the same worker', async () => {
+  const { host, workers } = manager({ maxBattles: 2 })
+  const spec = input()
+  const warm = await host.prepareEnvironment(spec.environment, spec.options?.skillParameters)
+  const current = await host.create(spec)
+  expect(workers).toHaveLength(1)
+  const fingerprint = await current.getInitialFingerprint()
+  await warm.cleanup()
+  expect(warm.status()).toMatchObject({ state: 'disposed', cleanup: 'graceful', cleanupFault: undefined })
+  expect(await current.getInitialFingerprint()).toEqual(fingerprint)
+  await current.cleanup()
+  const next = await host.create(spec)
+  expect(workers).toHaveLength(1)
+  expect(await next.getInitialFingerprint()).toEqual(fingerprint)
+  await next.cleanup()
+})
+
 it('reuses prepared content for a new session while expiring all old battle handles', async () => {
   const { host, workers } = manager()
   const first = await host.create(input())
