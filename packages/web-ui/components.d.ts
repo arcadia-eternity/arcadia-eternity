@@ -21,6 +21,8 @@ declare module 'vue' {
     BattleLogPanel: typeof import('./src/components/battle/BattleLogPanel.vue')['default']
     BattleMarkInfo: typeof import('./src/components/battle/BattleMarkInfo.vue')['default']
     BattleOptionsEditor: typeof import('./src/components/battle/BattleOptionsEditor.vue')['default']
+    BattleReplayDock: typeof import('./src/components/battle/BattleReplayDock.vue')['default']
+    BattleResult: typeof import('./src/components/battle/BattleResult.vue')['default']
     BattleStatus: typeof import('./src/components/battle/BattleStatus.vue')['default']
     BattleTeamSelectionFields: typeof import('./src/components/battle/BattleTeamSelectionFields.vue')['default']
     BattleTimerFields: typeof import('./src/components/battle/BattleTimerFields.vue')['default']
