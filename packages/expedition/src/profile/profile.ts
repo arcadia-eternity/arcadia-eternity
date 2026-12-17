@@ -85,7 +85,8 @@ export function collect(
   ivs.parse(pet.ivs)
   if (
     !content.natures.includes(pet.nature) ||
-    (pet.hidden !== undefined && !f.common.includes(pet.hidden) && !f.rare.includes(pet.hidden))
+    (pet.hidden !== undefined &&
+      (content.trial(pet.hidden)?.exclusive || (!f.common.includes(pet.hidden) && !f.rare.includes(pet.hidden))))
   )
     throw Error('Invalid acquisition')
   if (source === 'hatch' && !f.egg) throw Error('Family outside egg pools')

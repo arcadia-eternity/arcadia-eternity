@@ -35,13 +35,14 @@ export function collectionGuide(content: ExpeditionContent, profile: Profile) {
     if (f.egg) sources.add(tiers[f.egg.tier] + '精元蛋')
     const hidden = profile.collection[f.id]?.hidden ?? []
     const moves = [...f.common, ...f.rare, ...f.trial].map(id => {
-      const hint = f.trial.includes(id)
-        ? trialDefinition(id).hint
-        : !f.egg
-          ? '捕捉或招募'
-          : f.rare.includes(id)
-            ? '精元孵化 · 稀有隐技'
-            : '精元孵化或捕捉携带此招的伙伴'
+      const hint =
+        f.trial.includes(id) || content.trial(id)
+          ? trialDefinition(content, id).hint
+          : !f.egg
+            ? '捕捉或招募'
+            : f.rare.includes(id)
+              ? '精元孵化 · 稀有隐技'
+              : '精元孵化或捕捉携带此招的伙伴'
       return { id, hint, unlocked: hidden.includes(id) }
     })
     const gate = f.finale
