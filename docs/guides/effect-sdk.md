@@ -1,6 +1,6 @@
 # Effect SDK：使用现有战斗 API 编写 TypeScript 效果
 
-从 `@arcadia-eternity/content-sdk` 导入装饰器和效果类型，在 `src/effects/*.effect.ts` 中声明效果。效果接口版本通过 `arcadia.sdkApi: 6` 声明。npm 效果由 [Arena / Comlink 宿主](effect-sandbox.md) 执行，沙箱开放明确允许的效果能力。
+从 `@arcadia-eternity/content-sdk` 导入装饰器和效果类型，在 `src/effects/*.effect.ts` 中声明效果。效果接口版本通过 `arcadia.sdkApi: 6` 声明。[执行宿主](effect-sandbox.md) 选择 QuickJS 沙盒或官服的 Node 原生执行。两种模式使用同一套效果 API。
 
 从 API 5 迁移时，将 `arcadia.sdkApi` 更新到 `6` 并重新构建。`lastSkillUsedTimes` 和 `conditions.everyNthUse` 已删除；需要连续次数的技能在 `OnSkillAttempt` 中更新来源实例的私有字段。`getEffectState` 和 `ops.setEffectState` 不再接收实体参数。
 
@@ -155,7 +155,7 @@ export class HitCounter {
 
 预算耗尽锁存本局的 `ExecutionBudgetExceeded`，停止计时、释放等待并阻止继续进入引擎结算；捕获异常、消息监听器重入或 skipOnError 不重置预算。它不选择胜负，也不回滚此前操作。普通条件错误跳过该次收集；普通 apply 错误产生 `EffectApplyFail` 并按既有规则继续，已有副作用不回滚。
 
-计数覆盖引擎入口和已计费工具调用。任意 JS 循环和外部 I/O 不因此自动受逐步计费或抢占。npm 作者代码运行于宿主按包或按环境分组的 Arena VM；局级 Worker 看门狗、VM 执行限额和故障锁存另见 [沙箱执行宿主](effect-sandbox.md)。
+计数覆盖引擎入口和已计费工具调用。任意 JS 循环和外部 I/O 不因此自动受逐步计费或抢占。沙盒中的 npm 作者代码运行于宿主按包或按环境分组的 Arena VM；局级 Worker 看门狗、VM 执行限额和故障锁存另见 [沙箱执行宿主](effect-sandbox.md)。
 
 核心／SDK 的构建身份保留，内容元数据、依赖图和策略参与环境身份；本地代码不做逐文件摘要准入，相同元数据不证明代码语义相同。版本更新准备新环境，活动对局保留原环境。见 [npm 环境生命周期](npm-content.md#环境生命周期)。
 

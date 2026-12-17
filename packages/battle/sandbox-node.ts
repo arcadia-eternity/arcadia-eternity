@@ -3,9 +3,12 @@ import { Worker } from 'node:worker_threads'
 import nodeEndpoint from 'comlink/dist/esm/node-adapter.mjs'
 import { BattleWorkerManager, type BattleWorkerPolicy } from './src/sandbox/worker-manager'
 /** Static application Worker only. Guest modules arrive as artifact text, never Worker URLs. */
-export function createNodeBattleWorkerManager(policy?: Partial<BattleWorkerPolicy>): BattleWorkerManager {
+export function createNodeBattleWorkerManager(
+  policy?: Partial<BattleWorkerPolicy>,
+  effectRuntime: 'sandbox' | 'native' = 'sandbox',
+): BattleWorkerManager {
   return new BattleWorkerManager(() => {
-    const worker = new Worker(new URL('./sandbox-node-worker.js', import.meta.url))
+    const worker = new Worker(new URL('./sandbox-node-worker.js', import.meta.url), { workerData: { effectRuntime } })
     const failureListeners = new Set<(message: string) => void>()
     const notifyFailure = (message: string) => {
       for (const handler of [...failureListeners]) handler(message)

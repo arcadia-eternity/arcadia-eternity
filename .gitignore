@@ -16,6 +16,9 @@ dist-ssr
 .env
 .env.local
 .env.*.local
+/ops/production/runtime.env
+/ops/production/state/
+/ops/production/backup/
 
 # Editor directories and files
 .vscode/*

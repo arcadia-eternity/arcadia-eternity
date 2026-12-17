@@ -5,7 +5,7 @@ FROM node:24-bookworm-slim AS builder
 RUN apt-get update && \
     apt-get install -y --no-install-recommends git python3 make g++ && \
     rm -rf /var/lib/apt/lists/* && \
-    npm install -g pnpm@11.21.0
+    npm install -g pnpm@11.28.10
 
 WORKDIR /app
 
@@ -42,7 +42,7 @@ FROM node:24-bookworm-slim AS deps
 RUN apt-get update && \
     apt-get install -y --no-install-recommends git python3 make g++ && \
     rm -rf /var/lib/apt/lists/* && \
-    npm install -g pnpm@11.21.0
+    npm install -g pnpm@11.28.10
 
 WORKDIR /app
 

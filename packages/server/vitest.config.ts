@@ -1,5 +1,5 @@
 import { defineConfig } from 'vitest/config'
-import path from 'path'
+import path from 'node:path'
 import { builtinEffectsPlugin } from '../../scripts/effect-module-plugin.ts'
 
 export default defineConfig({
@@ -12,7 +12,7 @@ export default defineConfig({
   },
   resolve: {
     alias: {
-      '@': path.resolve(__dirname, './src'),
+      '@': path.resolve(import.meta.dirname, 'src'),
     },
   },
 })

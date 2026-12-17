@@ -65,13 +65,17 @@ async function connect(url: string, session: ServerSession) {
   await connected
   return socket
 }
-async function setup(prepare?: (app: ReturnType<typeof createSingleProcessApp>) => Promise<void>) {
+async function setup(
+  prepare?: (app: ReturnType<typeof createSingleProcessApp>) => Promise<void>,
+  effectRuntime?: 'sandbox' | 'native',
+) {
   const app = createSingleProcessApp({
     port: 0,
     host: '127.0.0.1',
     serverId: 'test',
     corsOrigins: [],
     reconnectGraceMs: 2000,
+    effectRuntime,
   })
   apps.push(app)
   await prepare?.(app)
@@ -292,8 +296,8 @@ it('serves approved npm environments to code-free clients and pins rooms across 
     await fixture.dispose()
   }
 }, 60000)
-async function start() {
-  const env = await setup(),
+async function start(effectRuntime?: 'sandbox' | 'native') {
+  const env = await setup(undefined, effectRuntime),
     [a, b, spectator] = env.users
   const { roomCode } = await success<{ roomCode: string }>(a.socket, 'createPrivateRoom', {
     config: { battleMode: 'server', timerConfig: { enabled: false } },
@@ -348,9 +352,15 @@ it('exposes safe live metadata and terminates only the selected battle after aut
     }),
   ).toEqual({ terminated: false, status: 'already-ended' })
 }, 60000)
-it('runs native rooms using server seats despite identical profile IDs; preserves secrecy and rejects forged actions', async () => {
+it(
+  'runs native rooms using server seats despite identical profile IDs; preserves secrecy and rejects forged actions',
+  () => playRoom('sandbox'),
+  20_000,
+)
+it('delivers the same room actions and private views with native official effects', () => playRoom('native'), 20_000)
+async function playRoom(effectRuntime: 'sandbox' | 'native') {
   const baseline = AttributeSystem.getGlobalMemoryStats().totalInstances
-  const { app, a, b, spectator } = await start()
+  const { app, a, b, spectator } = await start(effectRuntime)
   const events = new BattleHistory()
   const legacy: number[] = []
   a.socket.on('battleEvent', (message: BattleMessage) => {
@@ -442,7 +452,7 @@ it('runs native rooms using server seats despite identical profile IDs; preserve
   expect(app.rooms.size).toBe(0)
   expect(app.sessions.size).toBe(0)
   expect(AttributeSystem.getGlobalMemoryStats().totalInstances).toBe(baseline)
-}, 20_000)
+}
 
 it('restores the authorized seat after reload and only treats the last socket disconnect as offline', async () => {
   const { url, a, b } = await start()

@@ -25,6 +25,7 @@
     defaultStacks: 1
   effect:
     - effect_mark_poison_charge_add_poison_at_2
+    - effect_mark_reduce_healing_50_percent
 - id: mark_duyebaofa
   config:
     duration: -1
@@ -71,8 +72,7 @@
     keepOnSwitchOut: true
   tags:
     - ability
-  effect:
-    - effect_ability_reduce_healing_50_percent_if_opponent_has_poison_charge
+  effect: []
 - id: mark_emblem_liangye
   config:
     persistent: true

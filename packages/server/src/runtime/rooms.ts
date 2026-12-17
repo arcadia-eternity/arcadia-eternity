@@ -151,6 +151,8 @@ type Room = {
   disconnected: Map<string, number>
 }
 export interface RoomOptions extends BattleCapacityOptions {
+  /** Host-owned policy for all packages of a server-authoritative battle. */
+  effectRuntime?: 'sandbox' | 'native'
   /** Optional trusted selector, for example one consulting namespace/rule-scoped ELO. */
   matchmakingPolicy?: MatchmakingPolicy
   matchmakingPolicyTimeoutMs?: number
@@ -164,6 +166,7 @@ export interface RoomOptions extends BattleCapacityOptions {
 
 /** One process owns all rooms. No room or live authorization survives shutdown. */
 export class RoomRegistry {
+  private readonly nativeEffects: boolean
   private readonly battleWorkers: ReturnType<typeof createNodeBattleWorkerManager>
   private readonly rooms = new Map<string, Room>()
   private readonly seats = new Map<string, string>()
@@ -175,7 +178,9 @@ export class RoomRegistry {
   private readonly cleaner: ReturnType<typeof setInterval>
   private closed = false
   private draining = false
-  private readonly limits: Required<Omit<RoomOptions, 'matchmakingPolicy' | keyof BattleCapacityOptions>>
+  private readonly limits: Required<
+    Omit<RoomOptions, 'effectRuntime' | 'matchmakingPolicy' | keyof BattleCapacityOptions>
+  >
   private readonly matchmakingPolicy: MatchmakingPolicy
   constructor(
     _io: Server,
@@ -184,14 +189,18 @@ export class RoomRegistry {
     private readonly environments: ServerEnvironmentRegistry,
   ) {
     const capacity = resolveBattleCapacity(options)
-    this.battleWorkers = createNodeBattleWorkerManager({
-      maxBattles: capacity.maxConcurrentBattles,
-      maxIdleWorkers: capacity.maxIdleWorkers,
-      maxQueuedBattles: capacity.maxQueuedBattles,
-      queueTimeoutMs: capacity.battleQueueTimeoutMs,
-      reuseWorkers: true,
-      vmGrouping: 'environment',
-    })
+    this.nativeEffects = options.effectRuntime === 'native'
+    this.battleWorkers = createNodeBattleWorkerManager(
+      {
+        maxBattles: capacity.maxConcurrentBattles,
+        maxIdleWorkers: capacity.maxIdleWorkers,
+        maxQueuedBattles: capacity.maxQueuedBattles,
+        queueTimeoutMs: capacity.battleQueueTimeoutMs,
+        reuseWorkers: true,
+        vmGrouping: 'environment',
+      },
+      options.effectRuntime,
+    )
     this.matchmakingPolicy = options.matchmakingPolicy ?? fifoMatchmaking
     this.limits = {
       maxRooms: options.maxRooms ?? 1000,
@@ -395,6 +404,8 @@ export class RoomRegistry {
   }
   private checkExecutionPolicy(environment: RoomEnvironment, battleMode: 'server' | 'p2p') {
     if (battleMode === 'server' && environment.executionPolicy === 'peer') fail('ENVIRONMENT_EXECUTION_POLICY')
+    if (battleMode === 'server' && this.nativeEffects && !('personal' in environment) && !environment.nativeEligible)
+      fail('THIRD_PARTY_EXECUTION_FORBIDDEN')
     if (battleMode === 'p2p' && !environment.descriptor.peerRevision) fail('ENVIRONMENT_REQUIRES_SERVER')
   }
   private setRoomHost(room: Room, playerId: string) {

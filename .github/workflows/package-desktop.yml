@@ -130,10 +130,21 @@ jobs:
           RELEASE_TOOLS: ${{ inputs.release_id != '' && './.release-workflow/scripts' || './scripts' }}
         run: node "$RELEASE_TOOLS/stage-released-base.mjs"
 
+      - name: Read the desktop toolchain from the release source
+        id: toolchain
+        run: |
+          # Earlier release tags pinned 11.21.0 inside stage-desktop-runtime.mjs.
+          node --input-type=module <<'NODE'
+          import { appendFileSync } from 'node:fs'
+          import * as deploy from './scripts/desktop-pnpm-deploy.mjs'
+          const version = deploy.pnpmVersion ?? '11.21.0'
+          if (!/^\d+\.\d+\.\d+$/.test(version)) throw new Error('Expected an exact pnpm version')
+          appendFileSync(process.env.GITHUB_OUTPUT, `pnpm=${version}\n`)
+          NODE
       - uses: pnpm/action-setup@v6.1.1
         with:
-          version: 11.21.0
-      - uses: actions/setup-node@v7.1.0
+          version: ${{ steps.toolchain.outputs.pnpm }}
+      - uses: actions/setup-node@v7.2.0
         with:
           node-version: '24'
           architecture: ${{ matrix.arch }}

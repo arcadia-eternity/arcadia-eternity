@@ -47,6 +47,8 @@ vi.mock('element-plus', () => ({
   ElMessageBox: { confirm: (...args: unknown[]) => confirmSwitch(...args) },
 }))
 
+const { ElSelect, ElOption } = await vi.importActual<typeof import('element-plus')>('element-plus')
+
 function preparedPersonalEnvironment(): PreparedPersonalEnvironment {
   const descriptor: PreparedPersonalEnvironment['reference']['descriptor'] = {
     id: 'a'.repeat(64),
@@ -123,7 +125,7 @@ const stubs = {
   },
   ElOption: { props: ['label', 'value'], template: '<option :value="value">{{ label }}</option>' },
   ElInput: {
-    props: ['modelValue', 'disabled'],
+    props: ['modelValue', 'disabled', 'size'],
     emits: ['update:modelValue'],
     template:
       '<input :value="modelValue" :disabled="disabled" @input="$emit(\'update:modelValue\', $event.target.value)" />',
@@ -223,7 +225,6 @@ it('keeps the server default available when the catalog is unavailable and clear
 })
 
 it('selects the actual default when reopening with an unchanged catalog', async () => {
-  const { ElSelect, ElOption } = await vi.importActual<typeof import('element-plus')>('element-plus')
   const page = mount(LobbyPage, { global: { stubs: { ...stubs, ElSelect, ElOption } } })
   await page.get('[data-testid="create-private-room-button"]').trigger('click')
   await flushPromises()

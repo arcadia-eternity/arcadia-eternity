@@ -4,10 +4,11 @@ const onlineMode = process.env.PLAYWRIGHT_ONLINE === '1'
 const onlineP2PTransport = process.env.PLAYWRIGHT_P2P_TRANSPORT
 const dependenciesBuilt = process.env.PLAYWRIGHT_SKIP_DEPENDENCY_BUILD === '1'
 const onlineServerPort = 8112
-const onlineWebPort = 4175
+const webPort = Number(process.env.PLAYWRIGHT_WEB_PORT ?? (onlineMode ? 4175 : 4173))
+if (!Number.isInteger(webPort) || webPort < 1 || webPort > 65535) throw new Error('Invalid PLAYWRIGHT_WEB_PORT')
 const loopbackHost = '127.0.0.1'
-const baseURL =
-  process.env.PLAYWRIGHT_BASE_URL ?? (onlineMode ? `http://${loopbackHost}:${onlineWebPort}` : 'http://127.0.0.1:4173')
+const webOrigin = `http://${loopbackHost}:${webPort}`
+const baseURL = process.env.PLAYWRIGHT_BASE_URL ?? webOrigin
 
 function withDependencies(build: string, start: string) {
   return dependenciesBuilt ? start : `${build} && ${start}`
@@ -42,10 +43,10 @@ export default defineConfig({
         {
           command: withDependencies(
             'pnpm --filter @arcadia-eternity/server... run build',
-            `pnpm --workspace-root cli server --headless --port ${onlineServerPort} --cors-origin http://${loopbackHost}:${onlineWebPort}`,
+            `pnpm --workspace-root cli server --headless --port ${onlineServerPort} --cors-origin ${webOrigin}`,
           ),
           url: `http://${loopbackHost}:${onlineServerPort}/health`,
-          reuseExistingServer: true,
+          reuseExistingServer: !process.env.CI,
           stdout: 'ignore',
           stderr: 'pipe',
           timeout: 180_000,
@@ -55,10 +56,10 @@ export default defineConfig({
             'pnpm --filter @arcadia-eternity/web-ui run build:deps',
             `VITE_BACKEND_ORIGIN=http://${loopbackHost}:${onlineServerPort}${
               onlineP2PTransport ? ` VITE_P2P_TRANSPORT=${onlineP2PTransport}` : ''
-            } pnpm --filter @arcadia-eternity/web-ui exec vite --host ${loopbackHost} --port ${onlineWebPort} --strictPort`,
+            } pnpm --filter @arcadia-eternity/web-ui exec vite --host ${loopbackHost} --port ${webPort} --strictPort`,
           ),
-          url: `http://${loopbackHost}:${onlineWebPort}`,
-          reuseExistingServer: true,
+          url: webOrigin,
+          reuseExistingServer: !process.env.CI,
           stdout: 'ignore',
           stderr: 'pipe',
           timeout: 180_000,
@@ -67,10 +68,10 @@ export default defineConfig({
     : {
         command: withDependencies(
           'pnpm --filter "@arcadia-eternity/web-ui^..." --filter "@arcadia-eternity/server..." run build',
-          'pnpm --filter @arcadia-eternity/web-ui exec vite --host 127.0.0.1 --port 4173 --strictPort',
+          `pnpm --filter @arcadia-eternity/web-ui exec vite --config vite.offline.config.ts --host ${loopbackHost} --port ${webPort} --strictPort`,
         ),
-        url: 'http://127.0.0.1:4173',
-        reuseExistingServer: true,
+        url: webOrigin,
+        reuseExistingServer: !process.env.CI,
         stdout: 'ignore',
         stderr: 'pipe',
         timeout: 120_000,

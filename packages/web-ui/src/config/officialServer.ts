@@ -1,7 +1,6 @@
 export const officialBackendOrigin = 'https://api.battle.yuuinih.com'
-export const legacyBackendOrigin = 'https://test-battle.fly.dev'
 
-// Only retire a saved Fly selection for clients already paired with the new official backend.
+// Discard stale selections only when the client defaults to the official API.
 export function isRetiredSelection(origin: string, defaultOrigin: string) {
-  return defaultOrigin === officialBackendOrigin && origin === legacyBackendOrigin
+  return defaultOrigin === officialBackendOrigin && origin === 'https://test-battle.fly.dev'
 }

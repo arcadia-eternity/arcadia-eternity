@@ -1,5 +1,14 @@
 # Changelog
 
+## [6.13.1](https://github.com/arcadia-eternity/arcadia-eternity/compare/data-pack-base-v6.13.0...data-pack-base-v6.13.1) (2026-12-17)
+
+
+### 🐛 Bug Fixes
+
+* **base:** align judgment and poison healing reductions with descriptions ([a831ad5](https://github.com/arcadia-eternity/arcadia-eternity/commit/a831ad5e5f93a91de911e4afde76d8b60ef71914))
+* **base:** correct conditional mark ownership and sleep-triggered fear ([9c67401](https://github.com/arcadia-eternity/arcadia-eternity/commit/9c674016bad39dd9e5ea99dc0cff9cfa962d6433))
+* **base:** declare deferred nightmare fear operation metadata ([4244f56](https://github.com/arcadia-eternity/arcadia-eternity/commit/4244f568c0bbd638dbed38d5a3174355b3417932))
+
 ## [6.13.0](https://github.com/arcadia-eternity/arcadia-eternity/compare/data-pack-base-v6.12.0...data-pack-base-v6.13.0) (2026-12-16)
 
 

@@ -1,7 +1,7 @@
-import type { effectSdkApiVersion } from '@arcadia-eternity/const'
+import { effectSdkApiVersion } from '@arcadia-eternity/const'
 import type { CodeEffectModule } from '../engine/content/effect-sdk'
 
-/** Compiled ESM with a closed dependency graph. Its text is evaluated only by Arena. */
+/** Compiled ESM with a closed dependency graph. Only the executing host chooses how to load it. */
 export interface EffectModuleArtifact {
   readonly format: 'arcadia.effect-module'
   readonly version: 1
@@ -36,6 +36,28 @@ export class SandboxFault extends Error {
     super(`${packageId}: ${message.slice(0, 1000)}`)
   }
 }
+export function validateEffectArtifacts(artifacts: readonly EffectModuleArtifact[], policy: SandboxPolicy) {
+  if (!Array.isArray(artifacts) || !artifacts.length || artifacts.length > policy.packagesPerBattle)
+    throw new SandboxFault('artifact', 'module', 'Invalid effect module group')
+  const names = new Set<string>()
+  for (const artifact of artifacts) {
+    if (
+      !artifact ||
+      artifact.format !== 'arcadia.effect-module' ||
+      artifact.version !== 1 ||
+      artifact.sdkApi !== effectSdkApiVersion ||
+      typeof artifact.packageId !== 'string' ||
+      !artifact.packageId.length ||
+      artifact.packageId.length > 200 ||
+      typeof artifact.source !== 'string' ||
+      new TextEncoder().encode(artifact.source).byteLength > policy.sourceBytes
+    )
+      throw new SandboxFault('artifact', 'module', 'Invalid effect artifact')
+    if (names.has(artifact.packageId)) throw new SandboxFault('artifact', artifact.packageId, 'Duplicate package')
+    names.add(artifact.packageId)
+  }
+}
+
 export interface PreparedEffectModule extends CodeEffectModule {
   readonly packageId: string
   readonly state: 'ready' | 'faulted' | 'disposed'

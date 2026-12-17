@@ -1,6 +1,37 @@
 import { randomUUID } from 'node:crypto'
-import { lstat, readFile, rename, unlink, writeFile } from 'node:fs/promises'
+import { cp, glob, lstat, mkdir, readFile, rename, unlink, writeFile } from 'node:fs/promises'
 import { join, resolve } from 'node:path'
+
+export const pnpmVersion = '11.28.10'
+
+// Use the CLI root's frozen production graph, including client and P2P.
+// Legacy deploy re-resolves peers and drops packages outside the server.
+export async function installDesktopDependencies(repository, destination, run, { online = false } = {}) {
+  await mkdir(destination)
+  const files = [
+    'package.json',
+    'pnpm-lock.yaml',
+    'pnpm-workspace.yaml',
+    '.pnpmfile.cjs',
+    'packages/*/package.json',
+    'packs/*/package.json',
+    'packages/*/patches/*.patch',
+  ]
+  for await (const file of glob(files, { cwd: repository })) await cp(join(repository, file), join(destination, file))
+  const { name } = JSON.parse(await readFile(join(destination, 'package.json'), 'utf8'))
+  const flags = [
+    '--filter-prod',
+    name + '...',
+    'install',
+    '--prod',
+    '--frozen-lockfile',
+    '--ignore-scripts',
+    '--config.hoist=false',
+    '--registry=https://registry.npmjs.org/',
+  ]
+  if (!online) flags.push('--offline')
+  await run(flags, destination)
+}
 
 async function inspect(path, directory = false) {
   const info = await lstat(path).catch(error => {
@@ -12,8 +43,8 @@ async function inspect(path, directory = false) {
   return info
 }
 
-/** pnpm 11 legacy deploy writes production-only settings into its source
- * workspace state, although it installs dependencies in the deployment tree.
+/** Guard against pnpm writing production-only settings to the source workspace
+ * when a staging directory is nested inside the checkout.
  * The caller must hold the source dependency snapshot stable for this whole
  * action: concurrent installs or dependency edits are not supported.
  */

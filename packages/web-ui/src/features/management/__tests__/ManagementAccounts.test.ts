@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { flushPromises, mount, type VueWrapper } from '@vue/test-utils'
+import { flushPromises, mount, RouterLinkStub, type VueWrapper } from '@vue/test-utils'
 import ManagementConsole from '../ManagementConsole.vue'
 import type { ManagementIpcRequest, ManagementIpcResponse } from '@/services/managementClient'
 import type { ManagedAccount } from '@/types/management'
@@ -49,7 +49,7 @@ function rows(path: string, { suffix = 'local', supported = true, authorized = t
 async function open(handler: (request: ManagementIpcRequest) => Promise<ManagementIpcResponse>) {
   const bridge = vi.fn(handler)
   vi.stubGlobal('arcadiaDesktop', { managementRequest: bridge })
-  const page = mount(ManagementConsole)
+  const page = mount(ManagementConsole, { global: { stubs: { RouterLink: RouterLinkStub } } })
   pages.push(page)
   await flushPromises()
   return { page, bridge }

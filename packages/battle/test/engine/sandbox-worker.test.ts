@@ -1,4 +1,5 @@
 import * as authoringSdk from '@arcadia-eternity/battle/authoring'
+import { createNodeBattleWorkerManager } from '@arcadia-eternity/battle/sandbox/node'
 import { Worker } from 'node:worker_threads'
 import { mkdtemp, rm } from 'node:fs/promises'
 import { join } from 'node:path'
@@ -15,7 +16,7 @@ import { BattleMessageType, BattleStatus, createContentCatalog } from '../../eng
 import { LocalBattleSystem, type BattleHost } from '../../host'
 import type { SandboxBattleInput } from '../../src/sandbox/runtime'
 
-const managers: BattleWorkerManager[] = []
+const managers: Pick<BattleWorkerManager, 'dispose'>[] = []
 afterEach(async () => {
   for (const manager of managers.splice(0)) await manager.dispose()
 })
@@ -168,6 +169,20 @@ it('runs the complete official catalog inside a dedicated Worker with Arena and 
   await expect(battle.getState()).rejects.toThrow(/disposed/)
 }, 30_000)
 
+it('matches the official Arena turn trace in a native Node worker', async () => {
+  const host = createNodeBattleWorkerManager({ reuseWorkers: true, vmGrouping: 'environment' }, 'native')
+  managers.push(host)
+  const spec = fixture()
+  const sandbox = await manager({ cleanupMs: 5000 }).create(spec)
+  await sandbox.ready()
+  const expected = await drive(sandbox)
+  await sandbox.cleanup()
+  const battle = await host.create(spec)
+  await battle.ready()
+  expect(await drive(battle)).toEqual(expected)
+  await battle.cleanup()
+}, 30_000)
+
 function small(source = 'export function createEffects(){return []}'): SandboxBattleInput {
   const skill = { id: 'strike', element: 'Normal', category: 'Physical', power: 20, rage: 0, accuracy: 100 }
   return {
@@ -222,6 +237,67 @@ function small(source = 'export function createEffects(){return []}'): SandboxBa
     options: { rngSeed: 'small', timerConfig: { enabled: false }, showHidden: true },
   }
 }
+it('runs native behaviors from two packages with independent namespaces and restores their result', async () => {
+  const host = createNodeBattleWorkerManager({ reuseWorkers: true, vmGrouping: 'environment' }, 'native')
+  managers.push(host)
+  const spec = small(`export function createEffects({sdk, id}) {
+    if (typeof process !== 'object') throw Error('expected native factory')
+    return [sdk.defineCodeEffect({id:id('rally'), sourceKind:'petMark', triggers:[sdk.EffectTrigger.OnMarkCreated],
+      apply(ctx){ sdk.targets.selfPlayer.apply(sdk.ops.addRage(7))(ctx) }
+    })]
+  }`)
+  const template = spec.environment.modules[0]
+  const namespaces = ['one', 'two']
+  const side = '0'.repeat(21)
+  const request = {
+    ...spec,
+    environment: {
+      ...spec.environment,
+      modules: namespaces.map(namespace => ({
+        ...template,
+        namespace,
+        artifact: { ...template.artifact, packageId: namespace },
+      })),
+      data: {
+        ...spec.environment.data,
+        behaviors: namespaces.map(ns => ({
+          formatVersion: 1,
+          id: ns + ':rally',
+          sourceKind: 'petMark',
+          parameters: {},
+          implementation: { kind: 'native', exportId: ns + ':rally' },
+        })),
+        marks: namespaces.map(ns => ({
+          id: ns,
+          scope: 'player',
+          behaviors: [{ useId: 'rally', definitionId: ns + ':rally' }],
+        })),
+      },
+    },
+    options: {
+      ...spec.options,
+      opening: { players: { [side]: { rage: 20, marks: namespaces.map(baseId => ({ baseId })) } } },
+    },
+  }
+  const otherRequest = structuredClone(request)
+  otherRequest.options.opening.players[side].rage = 10
+  const [first, other] = await Promise.all([host.create(request), host.create(otherRequest)])
+  expect(host.poolStatus()).toMatchObject({ active: 2, workers: 1 })
+  await Promise.all([first.ready(), other.ready()])
+  await Promise.all([first.waitForPendingDecision(), other.waitForPendingDecision()])
+  const state = await first.getState(undefined, true)
+  expect(state.players[0].rage).toBe(34)
+  const saved = await first.createRuntimeSnapshot()
+  await first.cleanup()
+  expect((await other.getState(undefined, true)).players[0].rage).toBe(24)
+  await other.cleanup()
+  const next = await host.create(request)
+  await next.restoreRuntimeSnapshot(saved)
+  await next.ready()
+  expect(await next.getState(undefined, true)).toEqual(state)
+  await next.cleanup()
+}, 30_000)
+
 it('restores pending and applied openings in new Workers without replaying the opening', async () => {
   const host = manager({ cleanupMs: 5000 })
   const input = small(`export function createEffects({sdk,id}){

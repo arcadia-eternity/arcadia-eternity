@@ -26,6 +26,7 @@ interface Environment {
   data: PreparedNpmEnvironment['data']
   descriptor: ServerEnvironmentDescriptor
   content: ServerEnvironmentContent
+  nativeEligible: boolean
   thirdParty?: boolean
   bundled?: boolean
   assetFile(hash: string): string | undefined
@@ -63,6 +64,7 @@ export interface EnvironmentLease {
   readonly descriptor: ServerEnvironmentDescriptor
   readonly legacyBuiltinAcceptance?: boolean
   readonly isNpm: boolean
+  readonly nativeEligible: boolean
   readonly executionPolicy?: 'server' | 'peer'
   readonly rules?: EnvironmentAdmissionRules
   release(): Promise<void>
@@ -101,7 +103,12 @@ export class ServerEnvironmentRegistry {
       const runtime = createServerRuntime(base)
       const id = digest(runtime.identity)
       // The host owns the lifetime of its trusted base snapshot.
-      this.publishPrepared(base, runtime, id, { bundled: true, thirdParty: false, dispose: async () => {} })
+      this.publishPrepared(base, runtime, id, {
+        bundled: true,
+        nativeEligible: true,
+        thirdParty: false,
+        dispose: async () => {},
+      })
       this.defaultId ??= id
       this.builtinId = id
     })().catch(error => {
@@ -182,7 +189,12 @@ export class ServerEnvironmentRegistry {
       // Local code edits do not change the metadata identity. Every preparation is
       // a fresh room-selectable instance, so it cannot silently reuse an older runtime.
       const id = digest({ runtime: runtime.identity, instance: randomUUID() })
-      this.publishPrepared(prepared, runtime, id, { bundled, thirdParty, dispose: prepared.dispose })
+      this.publishPrepared(prepared, runtime, id, {
+        bundled,
+        thirdParty,
+        nativeEligible: approval.policy.profile === 'official' && !thirdParty,
+        dispose: prepared.dispose,
+      })
       return { ...this.descriptor(id), peerRevision: prepared.sandbox.revision }
     } catch (error) {
       await prepared.dispose()
@@ -194,7 +206,7 @@ export class ServerEnvironmentRegistry {
     prepared: Readonly<PreparedNpmEnvironment>,
     runtime: ServerRuntime,
     id: string,
-    options: Pick<Environment, 'bundled' | 'thirdParty' | 'dispose'>,
+    options: Pick<Environment, 'bundled' | 'thirdParty' | 'nativeEligible' | 'dispose'>,
   ) {
     const legacyResources = prepared.releases.flatMap(release =>
       release.assets.map(asset => ({
@@ -477,6 +489,7 @@ export class ServerEnvironmentRegistry {
       descriptor: this.publicDescriptor(entry),
       legacyBuiltinAcceptance: !publication && entry.descriptor.id === this.builtinId,
       isNpm: !entry.bundled,
+      nativeEligible: entry.nativeEligible,
       ...(publication ? { executionPolicy: publication.executionPolicy ?? 'server' } : {}),
       rules: structuredClone(publication?.rules ?? entry.runtime.defaultRules),
       release: async () => {

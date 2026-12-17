@@ -1,0 +1,54 @@
+#!/usr/bin/env bash
+set -euo pipefail
+umask 077
+cd /opt/battle
+read -rt 15 digest revision
+[[ "$digest" =~ ^sha256:[0-9a-f]{64}$ && "$revision" =~ ^[0-9a-f]{40}$ ]] || exit 2
+exec 9>deploy.lock
+flock -n 9
+[[ -s state/identity.json && -s state/server.sqlite && -s crossdomain.xml && -s runtime.env ]] || exit 3
+
+check() {
+  curl -fsS --max-time 3 http://127.0.0.1:8102/health | jq -e '.status == "ok"' >/dev/null &&
+    curl -fsS --max-time 5 http://127.0.0.1:8102/api/v1/server-info |
+    jq -e '.serverId == "arcadia-official" and (.accountProviders | contains(["email","github"]))' >/dev/null
+}
+
+export BATTLE_DIGEST="$digest"
+image=$(docker compose config --images)
+docker image inspect "$image" >/dev/null 2>&1 || docker pull -q "$image"
+test "$(docker image inspect -f '{{index .Config.Labels "org.opencontainers.image.revision"}}' "$image")" = "$revision"
+
+current=$(docker compose ps -aq battle)
+previous=
+if [[ -n "$current" ]]; then
+  previous=$(docker inspect -f '{{.Config.Image}}' "$current")
+  if [[ "$previous" == "$image" ]] && check; then
+    echo "Already running $revision"
+    exit 0
+  fi
+fi
+
+rollback() {
+  trap - ERR
+  if [[ -n "$previous" ]]; then
+    export BATTLE_DIGEST="${previous##*@}"
+    docker compose up -d --wait --wait-timeout 180
+    check
+  else
+    docker compose down
+  fi
+  exit 1
+}
+
+trap rollback ERR
+if [[ -n "$previous" ]]; then
+  docker compose stop battle
+  tar -czf "backup/$(date -u +%Y%m%dT%H%M%SZ).tgz" -C state .
+fi
+docker compose up -d --wait --wait-timeout 180
+check || rollback
+printf 'BATTLE_DIGEST=%s\n' "$digest" >.env.next
+mv .env.next .env
+trap - ERR
+echo "Healthy at $revision"

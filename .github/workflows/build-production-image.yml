@@ -9,6 +9,10 @@ on:
         description: 'Version to build'
         required: false
         type: string
+      stage_only:
+        description: 'Publish a candidate image without updating release tags or deploying'
+        type: boolean
+        default: false
       rebuild_release:
         description: 'Rebuild the existing client release tag using the current staging tools'
         type: boolean
@@ -79,9 +83,9 @@ jobs:
           images: ${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}
           labels: org.opencontainers.image.revision=${{ steps.version.outputs.source_commit }}
           tags: |
-            type=raw,value=production
-            type=raw,value=v${{ steps.version.outputs.version }}
-            type=raw,value=latest
+            type=raw,value=${{ inputs.stage_only && format('candidate-{0}', steps.version.outputs.source_commit) || 'production' }}
+            type=raw,value=v${{ steps.version.outputs.version }},enable=${{ !inputs.stage_only }}
+            type=raw,value=latest,enable=${{ !inputs.stage_only }}
 
       - name: Build and push production Docker image
         id: build
@@ -110,6 +114,7 @@ jobs:
           echo "This image is ready for production deployment." >> $GITHUB_STEP_SUMMARY
 
       - name: Trigger production deployment
+        if: ${{ !inputs.stage_only }}
         uses: actions/github-script@v9.0.0
         env:
           VERSION: ${{ steps.version.outputs.version }}
