@@ -1,26 +1,19 @@
 <script setup lang="ts">
 import type { Capsule } from '@arcadia-eternity/expedition'
-import capsule from '@/assets/battle/capsule.png'
+import regular from '@/assets/battle/capsules/200001.png'
+import great from '@/assets/battle/capsules/200002.png'
+import ultra from '@/assets/battle/capsules/200003.png'
+import rogue from '@/assets/battle/capsules/200004.png'
+import master from '@/assets/battle/capsules/200006.png'
+
+const icons = { regular, great, ultra, rogue, master } satisfies Record<Capsule, string>
 defineProps<{ item: Capsule }>()
 </script>
 <template>
-  <img :src="capsule" :class="['capsule-art', item]" draggable="false" alt="" aria-hidden="true" />
+  <img :src="icons[item]" class="capsule-art" draggable="false" alt="" aria-hidden="true" />
 </template>
 <style scoped>
 .capsule-art {
   object-fit: contain;
-  filter: hue-rotate(var(--tint, 0deg)) saturate(1.4) drop-shadow(0 2px 2px #051b3aab);
-}
-.great {
-  --tint: 42deg;
-}
-.ultra {
-  --tint: -126deg;
-}
-.rogue {
-  --tint: 104deg;
-}
-.master {
-  --tint: 155deg;
 }
 </style>
