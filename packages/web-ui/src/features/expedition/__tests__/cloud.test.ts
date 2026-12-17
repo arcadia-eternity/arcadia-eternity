@@ -74,3 +74,44 @@ it('prevents Lamp requests after switching servers and leaves progress local on 
     vi.unstubAllGlobals()
   }
 })
+
+it('backs off only on Toy quota rejection and rechecks ownership before a write retry', async () => {
+  vi.useFakeTimers()
+  try {
+    let id = 'owner'
+    const quota = { type: 'http_error', code: 307044 }
+    const read = vi.fn<ToyStorage['getCloudStorage']>().mockRejectedValueOnce(quota).mockResolvedValue({})
+    const write = vi.fn<ToyStorage['setCloudStorage']>().mockRejectedValueOnce(quota)
+    const sdk: ToyStorage = {
+      isSupport: async () => true,
+      getUserProfile: async () => ({ toyOpenId: id }),
+      getCloudStorage: read,
+      setCloudStorage: write,
+    }
+    const controller = new AbortController()
+    const remote = await toyCloud(sdk, controller.signal)
+    const loading = remote.read()
+    await vi.advanceTimersByTimeAsync(999)
+    expect(read).toHaveBeenCalledTimes(1)
+    await vi.advanceTimersByTimeAsync(1)
+    expect(await loading).toBeNull()
+    const sending = expect(remote.write(null, 'toy1.payload')).rejects.toThrow('登录账号已变化')
+    await vi.advanceTimersByTimeAsync(1)
+    expect(write).toHaveBeenCalledTimes(1)
+    id = 'changed'
+    await vi.advanceTimersByTimeAsync(1000)
+    await sending
+    expect(write).toHaveBeenCalledTimes(1)
+    read.mockRejectedValue(quota)
+    const repeated = expect(remote.read()).rejects.toThrow('请求过于频繁')
+    await vi.advanceTimersByTimeAsync(3000)
+    await repeated
+    const pending = expect(remote.read()).rejects.toMatchObject({ name: 'AbortError' })
+    await vi.advanceTimersByTimeAsync(10)
+    controller.abort()
+    await pending
+    expect(vi.getTimerCount()).toBe(0)
+  } finally {
+    vi.useRealTimers()
+  }
+})
