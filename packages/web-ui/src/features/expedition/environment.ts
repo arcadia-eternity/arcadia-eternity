@@ -48,7 +48,13 @@ export async function openExpeditionEnvironment(
         ? (await import('./standardEnvironment')).standardSource(local.content, environment.data)
         : pack
     signal.throwIfAborted()
-    const content = prepareExpedition(source, environment.data, gameplayRevision ?? environment.revision, effectIds)
+    const content = prepareExpedition(
+      source,
+      environment.data,
+      gameplayRevision ?? environment.revision,
+      effectIds,
+      effectMarkRelations ?? local.content.effectMarkRelations,
+    )
     const mechanics = resolveEnvironmentMechanics(rules)
     detach = data.useLocalBattleContent(local.content, {
       environmentId: local.environmentId,

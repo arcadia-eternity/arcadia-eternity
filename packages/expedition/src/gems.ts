@@ -1,4 +1,12 @@
-import { EffectTrigger, maxEquippedSkills, sha256Hex, type effectId } from '@arcadia-eternity/const'
+import {
+  EffectTrigger,
+  maxEquippedSkills,
+  sha256Hex,
+  type effectId,
+  type EffectMarkRelation,
+  type EffectMarkRelations,
+  skillMarkRelationKey,
+} from '@arcadia-eternity/const'
 import {
   Modifier,
   DurationType,
@@ -19,6 +27,7 @@ import { z } from 'zod'
 import type { Rarity, Reward } from './rewards/catalog'
 import type { Member } from './run/state'
 
+import { authoredGems, type GemEffects } from './gemEffects'
 import { definePartnerGems, type PartnerGem } from './partnerGems'
 
 export type Move = Pick<
@@ -37,6 +46,12 @@ interface Adjustment {
   value: number
   ceiling?: number
 }
+export interface GemOfferContext {
+  member: Member
+  moves: readonly string[]
+  team: readonly Member[]
+  relations: (move: string) => readonly EffectMarkRelation[]
+}
 export interface SkillGem {
   id: string
   name: string
@@ -44,7 +59,9 @@ export interface SkillGem {
   rarity: Exclude<Rarity, 'mythic'>
   accepts: (skill: Move) => boolean
   offerWhen?: (skill: ReturnType<ContentIndex['getSkill']>) => boolean
+  available?: (move: string, ctx: GemOfferContext) => boolean
   exclusive?: string
+  effects?: GemEffects
   adjustments?: readonly Adjustment[]
   order?: number
   beforeMultiHit?: (ctx: EffectContext<EffectTrigger.BeforeMultiHit>) => void
@@ -104,7 +121,7 @@ export function defineSkillGems(input: readonly SkillGem[], partnerInput: readon
       !g.detail.trim() ||
       !Object.hasOwn(aimed, g.rarity) ||
       Object.hasOwn(Object.prototype, g.id) ||
-      (!g.adjustments.length && !g.afterHits && !g.beforeMultiHit) ||
+      (!g.adjustments.length && !g.afterHits && !g.beforeMultiHit && !Object.keys(g.effects ?? {}).length) ||
       !Number.isSafeInteger(g.order ?? 0) ||
       g.adjustments.some(
         a => !Number.isSafeInteger(a.value) || (a.ceiling !== undefined && !Number.isSafeInteger(a.ceiling)),
@@ -113,6 +130,9 @@ export function defineSkillGems(input: readonly SkillGem[], partnerInput: readon
       throw Error('Invalid skill gem: ' + g.id)
     ids.add(g.id)
   }
+  const authored = authoredGems(gems, partnerInput, source =>
+    bindingSchema.parse(JSON.parse(String(source.instanceParams?.loadout))),
+  )
   const registry = new Map(gems.map(g => [g.id, g]))
   function resolve(keys: readonly string[], move: Move) {
     const seen = new Set<string>()
@@ -157,8 +177,15 @@ export function defineSkillGems(input: readonly SkillGem[], partnerInput: readon
         {
           id: gemMark,
           scope: 'pet',
-          config: { persistent: true, destroyable: false, keepOnSwitchOut: true },
-          effect: [effectKey],
+          // One non-spendable stack anchors the binding. Authored survival effects pay only the additional stacks.
+          config: {
+            persistent: true,
+            destroyable: false,
+            keepOnSwitchOut: true,
+            defaultStacks: 1,
+            maxStacks: Number.MAX_SAFE_INTEGER,
+          },
+          effect: [effectKey, ...authored.ids],
         },
       ],
     }
@@ -242,6 +269,7 @@ export function defineSkillGems(input: readonly SkillGem[], partnerInput: readon
         },
       })
       effects.set(effectKey, effect)
+      authored.install(marks, effects)
       parameters.set(effectKey, contract.parameters)
       return { effects, parameters }
     }
@@ -257,7 +285,19 @@ export function defineSkillGems(input: readonly SkillGem[], partnerInput: readon
     )
     return project(keys, move, power)
   }
-  function rewards(index: ContentIndex): Reward[] {
+  function rewards(index: ContentIndex, metadata: EffectMarkRelations = {}): Reward[] {
+    const cache = new Map<string, readonly EffectMarkRelation[]>()
+    function relations(move: string) {
+      let rows = cache.get(move)
+      if (!rows) {
+        const skill = index.getSkill(move)
+        rows = [...(skill.effect ?? []), skillMarkRelationKey(move)].flatMap(k =>
+          Object.hasOwn(metadata, k) ? metadata[k] : [],
+        )
+        cache.set(move, rows)
+      }
+      return rows
+    }
     index.getMark(gemMark)
     const skillRewards = gems.flatMap(g => {
       function compatible(skill: string) {
@@ -292,7 +332,11 @@ export function defineSkillGems(input: readonly SkillGem[], partnerInput: readon
           offerWhen: g.offerWhen ? t => g.offerWhen!(index.getSkill(t.slice(t.indexOf('/') + 1))) : undefined,
           targets: r =>
             r.team.flatMap(m => {
-              const moves = m.skills.filter(key => eligible(m, key))
+              const moves = m.skills.filter(
+                key =>
+                  eligible(m, key) &&
+                  (!g.available || g.available(key, { member: m, moves: m.skills, team: r.team, relations })),
+              )
               return moves.map(key => m.id + '/' + key)
             }),
           bind: {
@@ -317,5 +361,5 @@ export function defineSkillGems(input: readonly SkillGem[], partnerInput: readon
     })
     return [...skillRewards, ...partners.rewards(index)]
   }
-  return { extend, effects, rewards, preview, effectIds: [effectKey] }
+  return { extend, effects, rewards, preview, effectIds: [effectKey, ...authored.ids] }
 }

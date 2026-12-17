@@ -1,4 +1,15 @@
-import { changeRage, heal, HealContext, RageContext } from '@arcadia-eternity/battle/engine'
+import {
+  changeRage,
+  heal,
+  HealContext,
+  RageContext,
+  UseSkillContext,
+  EffectTrigger as At,
+  defineEffectState,
+  effectAuthoring as sdk,
+} from '@arcadia-eternity/battle/engine'
+import { stageDelta } from '@arcadia-eternity/battle/authoring'
+import { gemEffect } from '../gemEffects'
 import type { Move } from '../gems'
 import type { PartnerGem } from '../partnerGems'
 import { attack } from './gems'
@@ -11,7 +22,92 @@ const elements = (moves: readonly Move[]) => new Set(moves.filter(attack).map(s 
 const diverse = (moves: readonly Move[]) => elements(moves) >= 2
 const multi = (s: Move) => attack(s) && (Array.isArray(s.multihit) ? s.multihit[1] : (s.multihit ?? 1)) >= 2
 
+const { targets, contexts, conditions, ops } = sdk
+const firstStrike = defineEffectState({ id: 'expedition:first-strike', type: 'boolean', default: false })
 export const standardPartnerGems: readonly PartnerGem[] = [
+  {
+    id: 'resolve',
+    name: '斗志',
+    rarity: 'epic',
+    accepts: moves => moves.some(attack),
+    describe: n => '直接击败对手且有后续敌人时，双攻各升 ' + n + ' 级',
+    effects: gemEffect<At.OnDefeat>('resolve', ({ stacks }) => ({
+      triggers: [At.OnDefeat],
+      when: conditions.selfUsesSkill,
+      apply(ctx) {
+        const n = stacks(ctx)
+        const target = ctx.parent.target
+        if (!n || target.owner === ctx.parent.killer?.owner || !target.owner?.team.some(m => m !== target && m.isAlive))
+          return
+        for (const stat of ['atk', 'spa'] as const)
+          targets.ownerPet.apply(ops.changeStatStage(stat, stageDelta(Math.min(6, n))))(ctx)
+      },
+    })),
+  },
+  {
+    id: 'survival',
+    name: '不屈',
+    rarity: 'legendary',
+    accepts: () => true,
+    describe: n => '每战可抵挡 ' + n + ' 次致命伤害，保留 1 点体力',
+    effects: {
+      ...gemEffect<At.OnMarkCreated>('survival-grant', ({ stacks }) => ({
+        triggers: [At.OnMarkCreated],
+        apply(ctx) {
+          const n = stacks(ctx)
+          if (n) targets.sourceMark.apply(ops.addStacks(n))(ctx)
+        },
+      })),
+      ...gemEffect<At.OnDamageReplacement>('survival', ({ stacks }) => ({
+        triggers: [At.OnDamageReplacement],
+        priority: -1000,
+        when: ctx =>
+          conditions.selfBeDamaged(ctx) && stacks(ctx) > 0 && (ctx.read(targets.sourceMark.first())?.stack ?? 0) > 1,
+        apply: contexts.damage.apply(ops.surviveDamage(1, 1)),
+      })),
+    },
+  },
+  {
+    id: 'swift',
+    name: '神速',
+    rarity: 'epic',
+    accepts: moves => moves.some(attack),
+    describe: n => '每战首次主动攻击先制 +' + n,
+    effects: gemEffect<At.BeforeSort | At.AfterUseSkillCheck>('swift', ({ stacks }) => ({
+      triggers: [At.BeforeSort, At.AfterUseSkillCheck],
+      when: conditions.selfUsesSkill,
+      apply(ctx) {
+        const n = stacks(ctx)
+        if (
+          !n ||
+          !(ctx.parent instanceof UseSkillContext) ||
+          ctx.parent.triggered ||
+          !attack(ctx.parent.skill.base) ||
+          ctx.getEffectState(firstStrike)
+        )
+          return
+        if (ctx.trigger === At.BeforeSort) contexts.skillUse.property('priority').apply(ops.add(n))(ctx)
+        else ctx.ops.setEffectState(firstStrike, true)
+      },
+    })),
+  },
+  {
+    id: 'berserk',
+    name: '暴走',
+    rarity: 'epic',
+    accepts: moves => moves.some(attack),
+    describe: n => '出招时体力低于一半，攻击威力 +' + n * 50 + '%',
+    effects: gemEffect<At.AfterUseSkillCheck>('berserk', ({ stacks }) => ({
+      triggers: [At.AfterUseSkillCheck],
+      when: conditions.selfUsesSkill,
+      apply(ctx) {
+        const n = stacks(ctx)
+        const { pet, skill } = ctx.parent
+        if (n && attack(skill.base) && pet.currentHp * 2 < pet.stat.maxHp)
+          contexts.skillUse.apply(ops.amplifyPower(1 + n / 2))(ctx)
+      },
+    })),
+  },
   {
     id: 'flow',
     name: '气流',

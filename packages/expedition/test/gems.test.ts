@@ -4,7 +4,7 @@ import { createContentCatalog, createContentIndex } from '@arcadia-eternity/batt
 import { LocalBattleSystem, createHostBattle } from '@arcadia-eternity/battle/host'
 import { BattleMessageType, individualValueSpread } from '@arcadia-eternity/const'
 import { createCatalog, createEffects, createOfficialContent } from '@arcadia-eternity/data-pack-base/effects'
-import { officialEffectIds } from '@arcadia-eternity/data-pack-base/metadata'
+import { officialEffectIds, officialEffectMarkRelations } from '@arcadia-eternity/data-pack-base/metadata'
 import {
   battleInput,
   collect,
@@ -298,9 +298,14 @@ it('applies accuracy, cost, ordered hit-count hooks and one refund per cast afte
 })
 
 const stacked = defineSkillGems(standardGems, standardPartnerGems)
-const combinedCatalog = createContentCatalog(expanded, index.revision, stacked.effects(createCatalog), ({ marks }) => ({
-  nativeExports: createEffects({ sdk, marks, id: k => k }),
-}))
+const combinedCatalog = createContentCatalog(
+  stacked.extend(data),
+  index.revision,
+  stacked.effects(createCatalog),
+  ({ marks }) => ({
+    nativeExports: createEffects({ sdk, marks, id: k => k }),
+  }),
+)
 const combinedRewards = registerRewards({
   ...standardEconomy,
   revision: 'stacked',
@@ -543,4 +548,119 @@ it('keeps a directed reward on its chosen partner even when the other partner ha
   const team = m.actions.checkpoint.state.run.team
   expect(team.find(p => p.id === other.id)?.gems).toEqual({})
   expect(team.find(p => p.id === chosen.id)?.gems).toEqual({ force: [chosen.skills[1]] })
+})
+
+function effectBattle(gems: Record<string, string[]>, partners: Record<string, number>, lethal = false) {
+  const c = party()
+  const pet = c.run.team[0]
+  pet.skills = ['skill_miaozhuntuji', 'skill_caomujiebing', 'skill_paida']
+  if (lethal) pet.hp = 0.05
+  pet.gems = gems
+  pet.partnerGems = partners
+  const foe = createMember(combined, 'effect-defender', {
+    name: '休咻',
+    species: 'pet_xiuxiu',
+    level: 90,
+    skills: [lethal ? 'skill_paida' : 'skill_qili'],
+    nature: base.nature,
+    ivs: base.ivs,
+  })
+  const input = battleInput(enterBattle(c, { id: 'effects', kind: 'trainer', enemies: [foe] }).run)
+  const start = () => new LocalBattleSystem(createHostBattle(combinedCatalog, input), combinedCatalog)
+  const cast = async (host: LocalBattleSystem, index: number) => {
+    const actions = (await host.waitForPendingDecision()).selections[0]
+    const id = (await host.getState(undefined, true)).players[0].team![0].skills![index].id
+    const action = actions.find(a => a.type === 'use-skill' && a.skill === id)
+    if (!action) throw Error('Expected usable skill ' + index)
+    const costs: number[] = []
+    const off = host.BattleEvent(e => {
+      if (e.type === BattleMessageType.SkillUse && e.data.user === pet.id) costs.push(e.data.rage)
+    })
+    try {
+      await host.submitAction(action)
+      await host.waitForPendingDecision()
+      return costs
+    } finally {
+      off()
+    }
+  }
+  return { start, cast }
+}
+
+it('remembers used echo and overload independently through native snapshots', async () => {
+  const { start, cast } = effectBattle({ echo: ['skill_miaozhuntuji'], overload: ['skill_caomujiebing'] }, { flow: 3 })
+  const a = start(),
+    b = start()
+  try {
+    await a.ready()
+    expect(await cast(a, 0)).toEqual([20, 0])
+    expect(await cast(a, 1)).toEqual([20])
+    const snapshot = await a.createRuntimeSnapshot()
+    await a.cleanup()
+    await b.restoreRuntimeSnapshot(snapshot)
+    await b.ready()
+    const actions = (await b.waitForPendingDecision()).selections[0]
+    const id = (await b.getState(undefined, true)).players[0].team![0].skills![1].id
+    expect(actions.some(o => o.type === 'use-skill' && o.skill === id)).toBe(false)
+    expect(await cast(b, 0)).toEqual([20])
+  } finally {
+    await a.cleanup()
+    await b.cleanup()
+  }
+})
+
+it('pays each lethal hit once even at one HP and restores the remaining survival stack', async () => {
+  const { start, cast } = effectBattle({}, { survival: 2, swift: 2 }, true)
+  const a = start(),
+    b = start()
+  try {
+    await a.ready()
+    await cast(a, 2)
+    const state = async (h: LocalBattleSystem) => {
+      const pet = (await h.getState(undefined, true)).players[0].team![0]
+      return [pet.currentHp, pet.marks?.find(m => m.baseId === 'expedition/skill-gems')?.stack]
+    }
+    expect(await state(a)).toEqual([1, 2])
+    const snapshot = await a.createRuntimeSnapshot()
+    await a.cleanup()
+    await b.restoreRuntimeSnapshot(snapshot)
+    await b.ready()
+    expect(await state(b)).toEqual([1, 2])
+    await cast(b, 2)
+    expect(await state(b)).toEqual([1, 1])
+  } finally {
+    await a.cleanup()
+    await b.cleanup()
+  }
+})
+
+it('reads native mark relations for team setup, personal resources and burn synergies', () => {
+  const pool = gems.rewards(index, officialEffectMarkRelations)
+  const c = party()
+  const m = c.run.team[0]
+  const other = createMember(content, 'second', {
+    nature: base.nature,
+    ivs: base.ivs,
+    name: base.name,
+    skills: base.skills,
+    species: 'pet_dilan',
+    level: 60,
+  })
+  c.run.team.push(other)
+  const offered = (id: string) =>
+    pool
+      .find(e => e.id === 'gem.' + id)!
+      .targets(c.run)
+      .includes(m.id + '/skill_shuipao')
+  expect(offered('weakness')).toBe(false)
+  other.skills = ['skill_jiliuchuanji', 'skill_hailangzhenji']
+  expect(offered('weakness')).toBe(true)
+  expect(offered('ripple')).toBe(false)
+  expect(offered('scorch')).toBe(false)
+  m.skills.push('skill_hailangzhenji')
+  expect(offered('ripple')).toBe(true)
+  other.skills = ['skill_feiyesushe']
+  other.gems.spark = ['skill_feiyesushe']
+  expect(offered('scorch')).toBe(true)
+  expect(offered('weakness')).toBe(false)
 })
