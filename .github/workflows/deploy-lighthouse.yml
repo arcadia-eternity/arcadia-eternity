@@ -1,0 +1,47 @@
+name: Deploy to Hong Kong
+
+on:
+  repository_dispatch:
+    types: [deploy-production]
+  workflow_dispatch:
+    inputs:
+      image_digest:
+        description: GHCR image digest (sha256)
+        required: true
+        type: string
+      source_commit:
+        description: Full source commit recorded in the image
+        required: true
+        type: string
+
+permissions: {}
+concurrency: production-lighthouse
+
+jobs:
+  deploy:
+    if: vars.PRODUCTION_HOST == 'lighthouse' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    environment: production
+    steps:
+      - name: Deploy a verified image and check the public API
+        env:
+          DIGEST: ${{ github.event.client_payload.image_digest || inputs.image_digest }}
+          REVISION: ${{ github.event.client_payload.source_commit || inputs.source_commit }}
+          HOST: ${{ secrets.LIGHTHOUSE_HOST }}
+          DEPLOY_KEY: ${{ secrets.LIGHTHOUSE_DEPLOY_KEY }}
+          KNOWN_HOSTS: ${{ secrets.LIGHTHOUSE_KNOWN_HOSTS }}
+        run: |
+          set -euo pipefail
+          [[ "$DIGEST" =~ ^sha256:[0-9a-f]{64}$ && "$REVISION" =~ ^[0-9a-f]{40}$ ]]
+          umask 077
+          dir="$(mktemp -d)"
+          trap 'rm -rf "$dir"' EXIT
+          printf '%s\n' "$DEPLOY_KEY" > "$dir/key"
+          printf '%s\n' "$KNOWN_HOSTS" > "$dir/known_hosts"
+          printf '%s %s\n' "$DIGEST" "$REVISION" |
+            ssh -T -i "$dir/key" -o IdentitiesOnly=yes -o BatchMode=yes \
+              -o StrictHostKeyChecking=yes -o UserKnownHostsFile="$dir/known_hosts" \
+              -o ConnectTimeout=15 -o ServerAliveInterval=20 "ubuntu@$HOST" deploy
+          curl --fail --silent --show-error --retry 3 --max-time 15 \
+            https://api.battle.yuuinih.com/health | jq -e '.status == "ok"'
