@@ -10,7 +10,7 @@ import test from 'node:test'
 import { promisify } from 'node:util'
 import { gzipSync } from 'node:zlib'
 import { parse } from 'yaml'
-import { withPreservedPnpmWorkspaceState } from './desktop-pnpm-deploy.mjs'
+import { installDesktopDependencies, pnpmVersion, withPreservedPnpmWorkspaceState } from './desktop-pnpm-deploy.mjs'
 import { verifyDesktopProductionDependencies } from './desktop-production-dependencies.mjs'
 import { resolvePnpmInvocation } from './desktop-runtime-portability.mjs'
 
@@ -199,6 +199,7 @@ test(
       "module.exports = require('node:fs').readFileSync(require('node:path').join(__dirname, 'runtime.node'))\n",
       { 'runtime.node': nativeMarker },
     )
+    pkg({ name: 'client-only', version: '1.0.0' }, "module.exports = 'client-transport'\n")
     pkg({ name: 'pg', version: '8.23.1' }, "module.exports = 'postgres-driver'\n")
     pkg(
       { name: 'vitest', version: '4.1.11', dependencies: { 'why-is-node-running': '2.3.0' } },
@@ -246,9 +247,9 @@ test(
     for (const policy of ['control', 'peer-only', 'reviewed']) {
       const root = join(temporary, policy, 'workspace')
       const output = join(temporary, policy, 'deployed')
-      const run = args =>
+      const run = (args, cwd = root) =>
         exec(pnpm.command, [...pnpm.args, ...args], {
-          cwd: root,
+          cwd,
           env: { ...process.env, CI: 'true', HUSKY: '0' },
           timeout: 20000,
           maxBuffer: 1024 * 1024,
@@ -257,12 +258,14 @@ test(
       await writeFile(
         join(root, 'package.json'),
         JSON.stringify({
+          name: 'fixture-host',
           private: true,
-          packageManager: 'pnpm@11.21.0',
+          dependencies: { 'fixture-server': 'workspace:*', 'fixture-client': 'workspace:*' },
+          packageManager: `pnpm@${pnpmVersion}`,
           devDependencies: { vitest: '4.1.11' },
         }),
       )
-      assert.equal((await run(['--version'])).stdout.trim(), '11.21.0')
+      assert.equal((await run(['--version'])).stdout.trim(), pnpmVersion)
       await writeFile(join(root, 'pnpm-workspace.yaml'), 'packages:\n  - packages/*\n')
       await writeFile(
         join(root, 'packages/server/package.json'),
@@ -271,6 +274,11 @@ test(
           version: '1.0.0',
           dependencies: { 'better-auth': '1.7.19', pg: '8.23.1' },
         }),
+      )
+      await mkdir(join(root, 'packages/client'))
+      await writeFile(
+        join(root, 'packages/client/package.json'),
+        JSON.stringify({ name: 'fixture-client', version: '1.0.0', dependencies: { 'client-only': '^1.0.0' } }),
       )
       if (policy === 'reviewed')
         await copyFile(new URL('../.pnpmfile.cjs', import.meta.url), join(root, '.pnpmfile.cjs'))
@@ -330,19 +338,7 @@ test(
       if (policy === 'reviewed') assert.ok(lock.pnpmfileChecksum)
       const beforeRequests = requests
       await withPreservedPnpmWorkspaceState(root, () =>
-        run([
-          '--filter',
-          'fixture-server',
-          'deploy',
-          '--legacy',
-          '--prod',
-          '--frozen-lockfile',
-          '--offline',
-          '--ignore-scripts',
-          ...storeFlags,
-          ...registryFlags,
-          output,
-        ]),
+        installDesktopDependencies(root, output, (flags, cwd) => run([...flags, ...storeFlags], cwd)),
       )
       assert.equal(requests, beforeRequests)
       assert.deepEqual(await Promise.all(sourcePaths.map(file => readFile(join(root, file)))), before)
@@ -350,7 +346,9 @@ test(
       assert.deepEqual(await readFile(sourceMarker), nativeBefore)
       assert.equal(sourceRequire('vitest'), 'development-stackback')
 
-      const deployedRequire = createRequire(join(output, 'package.json'))
+      const deployedClient = createRequire(join(output, 'packages/client/package.json'))
+      assert.equal(deployedClient('client-only'), 'client-transport')
+      const deployedRequire = createRequire(join(output, 'packages/server/package.json'))
       const runtime = deployedRequire('better-auth')
       assert.equal(runtime.core, 'auth-core')
       assert.equal(runtime.pg, 'postgres-driver')
@@ -360,17 +358,18 @@ test(
       assert.ok(!location.startsWith('..') && !isAbsolute(location), 'auth must resolve inside deployment')
       const authRequire = createRequire(authEntry)
       const storeEntries = await readdir(join(output, 'node_modules/.pnpm'))
-      // pnpm may omit the root dev peer itself during legacy deployment while
-      // still shipping its transitive test packages. Lock down that actual leak.
-      for (const name of ['why-is-node-running', 'stackback']) {
+      // Even when the peer remains in the lockfile, this pnpm version
+      // excludes the entire development graph from the production tree.
+      for (const name of ['vitest', 'why-is-node-running', 'stackback']) {
         const present = storeEntries.some(entry => entry.startsWith(`${name}@`))
-        assert.equal(present, policy !== 'reviewed', `${name} physical production closure: ${storeEntries.join(', ')}`)
+        assert.equal(present, false, `${policy}: ${name} physical production closure: ${storeEntries.join(', ')}`)
       }
-      if (policy === 'reviewed') {
-        assert.ok(!storeEntries.some(entry => entry.startsWith('vitest@')))
-        assert.throws(() => authRequire.resolve('vitest'), { code: 'MODULE_NOT_FOUND' })
-        await verifyDesktopProductionDependencies(output)
-      } else await assert.rejects(verifyDesktopProductionDependencies(output), { code: 'DESKTOP_TEST_DEPENDENCY' })
+      assert.throws(() => authRequire.resolve('vitest'), { code: 'MODULE_NOT_FOUND' })
+      await verifyDesktopProductionDependencies(output)
+
+      // Recreate a leaked transitive package in the real deployment.
+      await physicalPackage(output, 'node_modules/.pnpm/stackback@0.0.2/node_modules/stackback', 'stackback', '0.0.2')
+      await assert.rejects(verifyDesktopProductionDependencies(output), { code: 'DESKTOP_TEST_DEPENDENCY' })
     }
   },
 )

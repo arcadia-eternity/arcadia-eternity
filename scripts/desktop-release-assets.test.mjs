@@ -239,9 +239,10 @@ test('R2 defaults to a dry run, removes only expected assets and keeps Windows d
   assert.deepEqual(desktopPruneCandidates(remaining, active), [])
 })
 
-test('R2 requires a published GitHub copy of every asset with matching name and size', async () => {
+test('R2 requires a published GitHub copy of every asset with matching name and size', async t => {
+  const warn = t.mock.method(console, 'warn', () => {})
   const { storage, options, removed, backup } = cleanupFixture()
-  for (const release of [
+  const invalidReleases = [
     undefined,
     { ...backup, draft: true },
     { ...backup, tag_name: 'v6.7.1' },
@@ -249,10 +250,16 @@ test('R2 requires a published GitHub copy of every asset with matching name and 
     { ...backup, assets: backup.assets.map(asset => ({ ...asset, size: 99 })) },
     { ...backup, assets: backup.assets.map(asset => ({ ...asset, state: 'new' })) },
     { ...backup, assets: [{ ...backup.assets[0], digest: 'sha256:wrong' }, ...backup.assets.slice(1)] },
-  ])
+  ]
+  for (const release of invalidReleases)
     await pruneDesktopR2(storage, { ...options, release: () => release, apply: true })
   await pruneDesktopR2(storage, { ...options, inventory: () => Buffer.from('altered'), apply: true })
   assert.deepEqual(removed, [])
+  assert.equal(warn.mock.callCount(), invalidReleases.length + 1)
+  for (const call of warn.mock.calls)
+    assert.deepEqual(call.arguments, [
+      '::warning::Keeping v6.7.0 because its GitHub release is missing or differs from R2',
+    ])
 })
 
 test('R2 skips concurrent publication and rechecks live versions immediately before deletion', async () => {

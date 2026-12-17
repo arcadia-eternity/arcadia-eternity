@@ -11,6 +11,7 @@ on:
       - 'tsconfig.*.json'
       - 'packages/content-dev/**'
       - 'scripts/*desktop*'
+      - 'scripts/pnpm-production-peers.test.mjs'
       - 'scripts/lib/rolldown.mjs'
       - 'scripts/tsgo.mjs'
       - 'packages/web-ui/patches/**'
@@ -31,6 +32,7 @@ on:
       - 'tsconfig.*.json'
       - 'packages/content-dev/**'
       - 'scripts/*desktop*'
+      - 'scripts/pnpm-production-peers.test.mjs'
       - 'scripts/lib/rolldown.mjs'
       - 'scripts/tsgo.mjs'
       - 'packages/web-ui/patches/**'
@@ -61,8 +63,8 @@ jobs:
       - uses: actions/checkout@v7.0.1
       - uses: pnpm/action-setup@v6.1.1
         with:
-          version: 11.21.0
-      - uses: actions/setup-node@v7.1.0
+          version: 11.28.10
+      - uses: actions/setup-node@v7.2.0
         with:
           node-version: '24'
           cache: pnpm
@@ -74,6 +76,8 @@ jobs:
         run: pnpm --filter @arcadia-eternity/web-ui exec tsc -p tsconfig.electron.json
       - name: Run desktop tests without Electron downloads or installers
         run: pnpm test:desktop
+      - name: Check offline desktop production dependencies
+        run: node --test scripts/desktop-pnpm-deploy.test.mjs scripts/pnpm-production-peers.test.mjs
       - name: Check installer and release script contracts
         run: node --test scripts/desktop-macos-signing.test.mjs scripts/stage-desktop-runtime.test.mjs scripts/desktop-cli-launcher.test.mjs scripts/desktop-linkless-modules.test.mjs scripts/desktop-installer-artifacts.test.mjs scripts/desktop-acceptance-process.test.mjs scripts/desktop-release-assets.test.mjs
 
@@ -127,9 +131,9 @@ jobs:
 
       - uses: pnpm/action-setup@v6.1.1
         with:
-          version: 11.21.0
+          version: 11.28.10
 
-      - uses: actions/setup-node@v7.1.0
+      - uses: actions/setup-node@v7.2.0
         with:
           node-version: '24'
           architecture: ${{ matrix.arch }}

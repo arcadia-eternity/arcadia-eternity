@@ -30,7 +30,7 @@ jobs:
       - uses: actions/checkout@v7.0.1
         with:
           persist-credentials: false
-      - uses: actions/setup-node@v7.1.0
+      - uses: actions/setup-node@v7.2.0
         with:
           node-version: '24'
       - name: Resolve release version and exact source
@@ -143,8 +143,8 @@ jobs:
           persist-credentials: false
       - uses: pnpm/action-setup@v6.1.1
         with:
-          version: 11.21.0
-      - uses: actions/setup-node@v7.1.0
+          version: 11.28.10
+      - uses: actions/setup-node@v7.2.0
         with:
           node-version: '24'
           cache: pnpm

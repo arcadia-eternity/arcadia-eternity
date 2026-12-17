@@ -8,6 +8,9 @@ import { dirname } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { createSingleProcessApp } from '../../server/src/runtime/app'
 import { createNpmFixture } from '../../server/test/fixtures/npm'
+import { offlineDiscovery } from './helpers/offline-discovery'
+
+test.beforeEach(offlineDiscovery)
 
 test('the encyclopedia loads the official installation archive once without Web Crypto on LAN HTTP', async ({
   page,

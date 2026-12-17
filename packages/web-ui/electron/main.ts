@@ -31,7 +31,12 @@ import { CreatorGitHub, creatorAction, type CreatorActionInput } from './creator
 import { AuthorWorkspaces, type AuthorApi, type AuthorJob, type AuthorSession } from './author-workspaces.ts'
 import { createLocalContentSessions, type LocalContentRuntime } from './local-content-sessions.ts'
 import { bindLocalContentOwner } from './local-content-owner.ts'
-import { activateOfficialEnvironments, createContentUpdater, openBuiltinEnvironment } from './builtin-environment.ts'
+import {
+  activateOfficialEnvironments,
+  createContentUpdater,
+  openBuiltinEnvironment,
+  shippedEnvironmentResolver,
+} from './builtin-environment.ts'
 import { LocalEnvironments } from './local-environments.ts'
 import { DesktopWorkshop, parsePackageSources, type WorkshopRequest } from './workshop.ts'
 import { DesktopWorkspaceOwner } from './desktop-workspace-owner.ts'
@@ -376,18 +381,18 @@ function activeBaseRoot() {
 function loadPackageUpdates() {
   return loadRuntimeModule('@arcadia-eternity/content-sdk/managed-projects')
 }
-function resolveShippedEnvironmentPackage(specifier: string) {
-  const packagePath = specifier.slice('@arcadia-eternity/'.length)
-  const root = app.isPackaged
-    ? path.join(process.resourcesPath, 'arcadia-server', 'official-content', 'environment-packages')
-    : path.resolve(projectRoot, '../..', 'packs')
-  return path.join(root, packagePath)
-}
 const contentNpmCache = () => path.join(app.getPath('userData'), 'content-packages', 'acquisition', 'npm-cache')
 function getContentLibrary() {
   if (contentLibrary) return contentLibrary
   const root = path.join(app.getPath('userData'), 'content-packages')
   const shippedRoot = path.dirname(runtimeRequire.resolve('@arcadia-eternity/data-pack-base/package.json'))
+  const officialContent = app.isPackaged
+    ? path.join(process.resourcesPath, 'arcadia-server', 'official-content')
+    : undefined
+  const resolveShippedEnvironmentPackage = shippedEnvironmentResolver(
+    path.resolve(projectRoot, '../..', 'packs'),
+    officialContent,
+  )
   const loadWorkspace = () => loadRuntimeModule('@arcadia-eternity/content-sdk/management-workspace')
   contentLibrary ??= new ContentLibrary({
     root,
@@ -493,8 +498,7 @@ function getContentLibrary() {
       return hasInstalledClosure(...args)
     },
     withDefaultArchive: async use => {
-      if (app.isPackaged) {
-        const officialContent = path.join(process.resourcesPath, 'arcadia-server', 'official-content')
+      if (officialContent) {
         return use(path.join(officialContent, 'data-pack-base.tgz'), path.join(officialContent, 'environment-packages'))
       }
       const { withShippedCatalogArchive } = await loadRuntimeModule('@arcadia-eternity/pack-loader/node')
