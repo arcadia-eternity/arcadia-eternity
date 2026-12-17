@@ -37,6 +37,19 @@ jobs:
         with:
           ref: ${{ github.event.client_payload.source_commit || inputs.version || github.sha }}
 
+      - name: Check Fly login origins before replacing the running server
+        shell: python
+        run: |
+          import tomllib
+          with open("fly.toml", "rb") as config:
+              env = tomllib.load(config)["env"]
+          if env.get("ACCOUNT_MODE") == "g3":
+              origins = [value.strip() for value in env["CORS_ORIGIN"].split(",")]
+              callbacks = [value.strip() for value in env["GITHUB_APP_REDIRECT_URIS"].split(",")]
+              expected = [origin + "/account" for origin in origins if origin != "arcadia-client://app"]
+              if len(set(origins)) != len(origins) or sorted(callbacks) != sorted(expected):
+                  raise SystemExit("G3 requires one GitHub /account callback per browser CORS origin in fly.toml")
+
       - name: Determine version
         id: version
         env:
