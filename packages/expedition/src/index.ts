@@ -1,3 +1,4 @@
+import type { LocalBattleSystem } from '@arcadia-eternity/battle/host'
 import { BattleMessageType, BattleStatus, type PlayerSelection, type playerId } from '@arcadia-eternity/const'
 import type { SandboxBattleInput, SandboxEnvironment, WorkerBattleSystem } from '@arcadia-eternity/battle/sandbox'
 
@@ -17,7 +18,7 @@ export interface ExpeditionCatalog {
 export interface PreparedEncounter {
   catalog: ExpeditionCatalog
   environment: SandboxEnvironment
-  create(input: SandboxBattleInput, signal: AbortSignal): Promise<WorkerBattleSystem>
+  create(input: SandboxBattleInput, signal: AbortSignal): Promise<WorkerBattleSystem | LocalBattleSystem>
 }
 
 const player = 'expedition-player-001' as playerId

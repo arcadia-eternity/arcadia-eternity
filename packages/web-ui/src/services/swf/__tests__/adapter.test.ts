@@ -35,6 +35,20 @@ afterEach(() => {
   vi.clearAllMocks()
   delete (window as Window & { arcadiaSwf?: unknown }).arcadiaSwf
 })
+it('requires an approved movie when the host opts out of both browser and desktop SWF isolation', async () => {
+  const create = vi.fn()
+  vi.stubGlobal('arcadiaSwf', { create })
+  const layer = document.createElement('div')
+  const player = createSwfPlayer(layer, vi.fn(), { sandbox: false, movieHashes: new Set() })
+  try {
+    await expect(player.load({ movie: data, container: data })).rejects.toThrow('精灵动画与客户端清单不符')
+    expect(layer.childElementCount).toBe(0)
+    expect(create).not.toHaveBeenCalled()
+  } finally {
+    player.dispose()
+  }
+})
+
 function harness() {
   let event: (value: unknown) => void = () => {}
   let frame: (value: unknown) => void = () => {}
@@ -321,6 +335,7 @@ it.each([
     try {
       await vi.waitFor(() => expect(element.querySelector('iframe')).not.toBeNull())
       const frame = element.querySelector('iframe')!
+      expect(frame.getAttribute('sandbox')).toBe('allow-scripts')
       const postMessage = vi.fn()
       Object.defineProperty(frame, 'contentWindow', { value: { postMessage } })
       frame.dispatchEvent(new Event('load'))

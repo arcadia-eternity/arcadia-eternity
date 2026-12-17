@@ -1,4 +1,5 @@
 import { validateSwfFile } from '@arcadia-eternity/schema'
+import { createDirectSwfPlayer } from './direct'
 import { readSwfRuntime } from './assets'
 import playerDocument from '../../../public/swf-player.html?raw'
 import {
@@ -13,6 +14,7 @@ import {
   type SwfCommand,
   type SwfEventHandler,
   type SwfPlayer,
+  type SwfPlaybackOptions,
 } from './protocol'
 interface DesktopBridge {
   create(options: { instance: string }): Promise<unknown>
@@ -24,6 +26,10 @@ interface DesktopBridge {
   onEvent(callback: (value: unknown) => void): () => void
 }
 let preferCanvas: boolean | undefined
+
+function preferCanvasRenderer() {
+  return (preferCanvas ??= usesSwiftShader())
+}
 
 function usesSwiftShader() {
   try {
@@ -40,7 +46,13 @@ function usesSwiftShader() {
   }
 }
 
-export function createSwfPlayer(element: HTMLElement, onEvent: SwfEventHandler): SwfPlayer {
+export function createSwfPlayer(
+  element: HTMLElement,
+  onEvent: SwfEventHandler,
+  options: SwfPlaybackOptions = {},
+): SwfPlayer {
+  if (options.sandbox === false)
+    return createDirectSwfPlayer(element, onEvent, options.movieHashes, preferCanvasRenderer())
   const instance = crypto.randomUUID()
   let task = 0,
     seq = 0,
@@ -292,8 +304,11 @@ export function createSwfPlayer(element: HTMLElement, onEvent: SwfEventHandler):
             port = channel.port1
             port.onmessage = e => receive(e.data)
             port.start()
-            preferCanvas ??= usesSwiftShader()
-            child.contentWindow?.postMessage({ type: 'arcadia-swf-connect', preferCanvas }, '*', [channel.port2])
+            child.contentWindow?.postMessage(
+              { type: 'arcadia-swf-connect', preferCanvas: preferCanvasRenderer() },
+              '*',
+              [channel.port2],
+            )
             port.postMessage(load)
           }
           element.append(child)

@@ -105,6 +105,7 @@ export function validSwfFrame(value: unknown): value is SwfFrame {
   const header = new DataView(data.buffer, data.byteOffset, data.byteLength)
   return header.getUint32(8) === 13 && header.getUint32(16) === x.width && header.getUint32(20) === x.height
 }
+export type SwfPlaybackOptions = { sandbox?: true } | { sandbox: false; movieHashes: ReadonlySet<string> }
 export interface SwfPlayer {
   load(bytes: SwfBytes): Promise<string[]>
   /** `effect` is a skill VFX SWF started by this state's first hit. */

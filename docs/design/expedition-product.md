@@ -46,7 +46,7 @@ packages/expedition-toy            packages/web-ui
              局内规则、战斗接入、存档模型
                          │
              packages/battle 本地单打宿主
-               沙箱、决策窗口、效果、战果
+               本地战斗、决策窗口、效果、战果
 ```
 
 | 位置                      | 负责                                                                   | 依赖边界                                                                                    |
@@ -55,7 +55,7 @@ packages/expedition-toy            packages/web-ui
 | `packages/expedition-ui`  | Vue 根组件、战场、覆盖层、操作与演出队列。每次进入创建独立会话         | 接收宿主提供的内容、媒体、存储、可用区域和退出回调。禁止反向依赖灯泡页面、全局 store 或路由 |
 | `packages/expedition-toy` | 独立 Vite 构建、静态内容读取、SDK 能力探测与可选云存档                 | 只有这个入口加载 Toy SDK。构建依赖图中排除灯泡大厅、账号、房间、工坊、更新器和桌面桥        |
 | `packages/web-ui`         | 大厅项目入口、懒加载页面、当前本地资料范围、音量和返回行为             | 用灯泡本机资源与对战宿主，远征独立持有一局。无需切换灯泡当前环境或连接匹配服                |
-| `packages/battle`         | 一场战斗的合法行动、效果、伤害、AI、结束和可恢复状态                   | 引擎不认识战次、奖励、解锁或 Toy。两端走同一套本地单打与沙箱规则                            |
+| `packages/battle`         | 一场战斗的合法行动、效果、伤害、AI、结束和可恢复状态                   | 引擎不认识战次、奖励、解锁或 Toy。两端共用本地单打和内置效果                                |
 
 这里把「灯泡内的项目」理解为玩家能直接打开的内置玩法。首版用一个大厅入口和一条独立路由即可。先不引入通用项目插件系统，也不用玩家在创作页新建工程。灯泡 Web 和桌面共用这条路由，分别遵守各自已有的本机能力边界。
 
@@ -63,7 +63,7 @@ packages/expedition-toy            packages/web-ui
 
 主线的 `main.ts` 会初始化资料、路由和多项应用服务，`battlePage.vue` 还会访问私房、训练、战报和全局对战状态。Toy 从独立入口启动。优先复用不读全局状态的战斗组件和动画逻辑。需要同时供普通对战使用的部分，按实际需要提取为接收数据和事件的组件，保留普通对战原入口。
 
-一次远征只持有一份已校验内容和一个战场。每场申请单独的战斗会话，预热下一战媒体，终局或退出取消订阅、停止音频、释放会话与资源引用。迟到的回调按会话身份丢弃。预热失败可以按需加载，沙箱启动失败保留检查点并提供重试，禁止回退到主线程执行包代码。
+一次远征只持有一份已校验内容和一个战场。每场申请单独的战斗会话，预热下一战媒体，终局或退出取消订阅、停止音频、释放会话与资源引用。迟到的回调按会话身份丢弃。预热失败可以按需加载，战斗启动失败保留检查点并提供重试。
 
 ## 直接采用主线的阶段和行动系统
 
@@ -125,29 +125,37 @@ pnpm verify:expedition:toy
 ```
 
 - **预览和交付**　构建产物在 `packages/expedition-toy/dist/`。发布只选这个目录或同级的 `expedition-toy.zip`。本地开发用 `pnpm --filter ./packages/expedition-toy dev`。灯泡通过 `pnpm web:dev` 启动，可从大厅或本地对战打开 `/expedition`。
-- **内容**　两个入口调用[同一构建函数](../../packages/web-ui/scripts/expedition-content.mjs)，从随版本发布的基础包生成 `expedition/catalog.json` 与 `expedition/runtime.json`。前者提供名称、分类、立绘、动画地址和哈希，后者供本地战斗 Worker 使用。开战前核对版本，独立于玩家当前选择的联机环境。
-- **打包**　[独立入口](../../packages/expedition-toy/vite.config.mjs)设置 `base: './'`、`publicDir: false` 和 ES Worker。构建检查模块清单，阻止引入大厅、路由、应用级 store 和桌面壳。只有 Toy 加载平台 SDK。播放器页面与小型精灵容器由 Vite 内联，按[播放器清单](../../packages/web-ui/scripts/ruffle-runtime.ts)带上 Ruffle 的五个 JS/WASM 和相关许可。精灵 SWF 从 CDN 按需读取，校验后在隔离播放器运行。加载失败依次使用立绘和名字首字，不影响选招。
+- **内容**　两个入口调用[同一构建函数](../../packages/web-ui/scripts/expedition-content.mjs)，从随版本发布的基础包生成 `expedition/catalog.json` 与 `expedition/runtime.json`。前者提供名称、分类、立绘、动画地址和哈希，后者提供战斗数据。开战前核对版本，独立于玩家当前选择的联机环境。
+- **执行方式**　[浏览器接入层](../../packages/web-ui/src/features/expedition/browser.ts)通过内部 API `createBrowserHost({ battleSandbox: false, swfSandbox: false })` 关闭两个沙箱。省略的开关默认开启。玩家设置、存档和内容包不能修改。远征仅使用客户端编入的基础包效果，不求值运行时文件里的脚本。战斗和动画在主线程运行，耗时操作可能阻塞页面。
+- **打包**　[独立入口](../../packages/expedition-toy/vite.config.mjs)设置 `base: './'`、`publicDir: false` 和 ES Worker。构建检查模块清单，阻止引入大厅、路由、应用级 store 和桌面壳。只有 Toy 加载平台 SDK。播放器页面与小型精灵容器由 Vite 内联，按[播放器清单](../../packages/web-ui/scripts/ruffle-runtime.ts)带上 Ruffle 的五个 JS/WASM 和相关许可。精灵 SWF 从 CDN 按需读取，核对构建时固定的 SHA-256 清单后在战场内直接播放。加载失败依次使用立绘和名字首字，不影响选招。
 - **文件预算**　[压缩脚本](../../packages/expedition-toy/package-zip.mjs)只遍历生产目录，要求 ZIP 根层有 `index.html`，拒绝源码目录、依赖、隐藏文件、SourceMap 和单独的 SWF。项目预算为 2,000 个文件，入口解压后最多 1 MiB。目前只有一张背景图。扩展内容时将小图合成图集，配置按用途合并，避免按精灵或招式拆文件。
 - **回归**　[验包脚本](../../packages/expedition-toy/verify.mjs)需要 Playwright Chromium 或本机 Chrome。它直接从 ZIP 在 `/toy/expedition-check/` 下提供资源，断开外部媒体和 SDK，检查四招、战斗结算、再战及退出。[灯泡端测试](../../packages/web-ui/e2e/expedition.spec.ts)覆盖从大厅进入、选招并返回。
 
 ### CI 与发布边界
 
-[验包工作流](../../.github/workflows/expedition-toy.yml)在 `codex/expedition-product` 分支推送工作流文件变更时运行。进入默认分支后也可手动触发。工作流只读仓库，在 Ubuntu 上构建、核对固定版本的[官方静态检查器](https://github.com/bilibili/toy/blob/d12bebabbd5d774c38c0324ea1e989b6a1060355/skills/toy/scripts/toy_doctor.py)并用 Chromium 运行 ZIP。它不读取 Toy 凭证，不上传产物，不创建预览，也不提交审核。
-
-Toy CLI v0.9.0 可在后续单独接入发布。根据本机 `toy token --help` 和 `toy update --help`，建议按以下顺序操作。
-
-1. 首次用本机 OAuth 登录创建作品。测试作品只用密码可见，按 `toy create --help` 同时设置可见性和作品访问码。访问码独立设置，切勿写进仓库或 CI 日志。带包体的预览也会上传文件，临时预览链接的保护范围需另行确认。
-2. 已有 Toy 才能用 `toy token create <toy-id> --name github-actions --days 90`。把一次性显示的 Deploy Token 存入受保护的 GitHub Environment Secret `TOY_SESSION_TOKEN`，作品 ID 存为变量 `TOY_ID`。默认有效期 30 天，最长 90 天。令牌只能查询、预览和更新所绑定的作品，不能新建、删除或更改可见性和密码。
-3. 后续发布任务应独立于 PR 和验包任务，限定可信分支和人工批准，只在提交步骤注入令牌。按[官方安装说明](https://github.com/bilibili/toy/blob/main/skills/toy/references/installation.md)固定 CLI 版本，并核对发布文件的 SHA-256。以下命令会上传并提交审核，当前工作流没有执行它。
+[Expedition Toy](../../.github/workflows/expedition-toy.yml) 在 `codex/expedition-product` 的相关代码推送后自动构建、运行固定版本的 [Toy doctor](https://github.com/bilibili/toy/blob/d12bebabbd5d774c38c0324ea1e989b6a1060355/skills/toy/scripts/toy_doctor.py) 并在 Chromium 中打完一场。通过后保留 ZIP 14 天，独立任务使用校验过 SHA-256 的 Toy CLI v0.9.0 上传作者预览。普通推送不会提审。仅修改文档时可手动生成预览。
 
 ```sh
-toy update "$TOY_ID" packages/expedition-toy/expedition-toy.zip --yes --json
+gh workflow run 457352920 --ref codex/expedition-product -f operation=preview
+gh run list --workflow 457352920 --branch codex/expedition-product --limit 3
 ```
+
+仓库公开，作者预览地址以密文写入日志。预览成功后，在有对应私钥的本机运行 `bash scripts/toy-preview.sh <运行编号>` 获取地址。解密私钥位于 `~/.toy/expedition/preview-key.pem`，只有公钥进 GitHub。更换机器时可生成新的 RSA 3072 位密钥对，更新公钥后重新预览。
+
+**确认提审后**才运行下方命令。把 `PREVIEW_RUN_ID` 设为已试玩的成功预览编号。工作流核对来源仓库、工作流、分支、提交和预览步骤，直接复用对应 ZIP。分支有新提交、产物已过期或需要重试整套流程时，重新生成预览。审核期间用 `toy review-info 66961534888960` 查看回执。
+
+```sh
+gh workflow run 457352920 --ref codex/expedition-product -f operation=submit -f preview_run_id="${PREVIEW_RUN_ID:?}"
+```
+
+GitHub Environment `expedition-toy` 只允许 `codex/expedition-product` 分支部署。环境变量 `TOY_ID` 为 `66961534888960`，`TOY_PREVIEW_PUBLIC_KEY` 为 PEM 公钥。环境密钥 `TOY_SESSION_TOKEN` 仅传入 Toy 上传步骤，构建任务不接触凭证。测试作品保持密码可见，更新只发送 ZIP，访问码不进入 CI。
+
+令牌最长 90 天。运行 `toy token list` 检查到期日期。轮换时用 `toy token create 66961534888960 --name github-actions-expedition --days 90 --json` 创建新令牌，将返回的 `token` 字段直接通过标准输入交给 `gh secret set TOY_SESSION_TOKEN --env expedition-toy`，避免输出令牌。验证新预览后撤销旧令牌。
 
 ### 已验证的边界
 
 - 在 B 站公开 Toy 示例页的 Chrome 环境中，跨域读取迪迪兰和激流穿击 SWF 均返回 200，内容哈希与目录一致。[开发者 FAQ](https://www.bilibili.com/opus/1241171666570051585) 提到外部资源权限后续可能收紧。
-- 本地 Chrome 已用真实 Worker 验证两个入口。独立包通过 B 站静态检查与子目录对战测试。尚未在 B 站上传本作品，App WebView 的跨域、iframe、Blob 和 WASM 以及灯泡桌面安装版仍需实测。
+- 独立包通过 B 站静态检查与子目录对战测试。本地 Chrome 已验证直接播放双方精灵 SWF。已通过密码可见的首次审核，App WebView 的跨域、Blob 和 WASM 以及灯泡桌面安装版仍需实测。
 
 ## 存档和平台能力
 
@@ -172,13 +180,13 @@ toy update "$TOY_ID" packages/expedition-toy/expedition-toy.zip --yes --json
 
 ## 实施与验收顺序
 
-| 顺序 | 做什么                                          | 通过条件                                                                                               |
-| ---- | ----------------------------------------------- | ------------------------------------------------------------------------------------------------------ |
-| 1    | 在主线用真实沙箱跑一场，同时验证最小 Toy 上传包 | 进入选择窗口并完成战斗，拿到可按队员归属的战果。Toy App、Web 分别验证 Worker 和 WASM，记录失败环境     |
-| 2    | 无界面驱动两战，接入单招改造和检查点            | 领奖前后均能恢复，改造在第二战真实生效，同名敌招、普通单打、快照和回放通过回归                         |
-| 3    | 两个入口挂载共享战场                            | 同规则、同种子、同操作得到相同战果和下一场。断 SDK、旋转、退出再进均可完成。灯泡离开后可正常打普通对战 |
-| 4    | 扩到一段有招募、战损、混池和 Boss 的短行程      | 记录每只队员的奖励机会、实际贡献、落败点和战间耗时。实玩比较单核与多伙伴路线，再决定如何调整产出       |
-| 5    | 拓展至 50 战并完成发布验收                      | 覆盖通关、失败、收藏、版本升级、云存储限流、真机长局和桌面安装版。双打、复杂事件与局外扩展另排         |
+| 顺序 | 做什么                                     | 通过条件                                                                                               |
+| ---- | ------------------------------------------ | ------------------------------------------------------------------------------------------------------ |
+| 1    | 用内置效果跑一场，同时验证最小 Toy 上传包  | 进入选择窗口并完成战斗，拿到可按队员归属的战果。Toy App、Web 分别验证战斗和 WASM，记录失败环境         |
+| 2    | 无界面驱动两战，接入单招改造和检查点       | 领奖前后均能恢复，改造在第二战真实生效，同名敌招、普通单打、快照和回放通过回归                         |
+| 3    | 两个入口挂载共享战场                       | 同规则、同种子、同操作得到相同战果和下一场。断 SDK、旋转、退出再进均可完成。灯泡离开后可正常打普通对战 |
+| 4    | 扩到一段有招募、战损、混池和 Boss 的短行程 | 记录每只队员的奖励机会、实际贡献、落败点和战间耗时。实玩比较单核与多伙伴路线，再决定如何调整产出       |
+| 5    | 拓展至 50 战并完成发布验收                 | 覆盖通关、失败、收藏、版本升级、云存储限流、真机长局和桌面安装版。双打、复杂事件与局外扩展另排         |
 
 基线验证只覆盖主线既有能力。在仓库根目录执行 `pnpm install --frozen-lockfile` 和 `pnpm build:package` 后运行：
 

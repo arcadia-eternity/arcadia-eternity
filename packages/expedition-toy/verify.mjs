@@ -32,6 +32,8 @@ try {
   browser = await chromium.launch(installed ? {} : { channel: 'chrome' })
   const page = await browser.newPage({ viewport: { width: 390, height: 800 } })
   const errors = []
+  page.on('worker', worker => errors.push('Unexpected worker: ' + worker.url()))
+  page.on('frameattached', () => errors.push('Unexpected player frame'))
   page.on('pageerror', error => errors.push(error.message))
   page.on('console', m => {
     if (m.type() === 'error' && !m.text().startsWith('Failed to load resource')) console.error(m.text())
@@ -50,7 +52,7 @@ try {
   const start = page.getByRole('button', { name: '开始远征' })
   await start.click()
   const skill = page.getByRole('button', { name: /水泡/ })
-  // The browser sandbox allows 60 seconds for a cold catalogue initialization.
+  // Allow cold catalogue initialization on CI.
   await skill.waitFor({ timeout: 60000 })
   assert.equal(await page.locator('.choices button').count(), 4)
   for (let i = 0; i < 30 && (await skill.count()); i++) {

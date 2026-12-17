@@ -12,7 +12,7 @@ import { ElementPlusResolver } from 'unplugin-vue-components/resolvers'
 import tailwindcss from '@tailwindcss/vite'
 import { execSync } from 'node:child_process'
 import { existsSync, readdirSync, readFileSync, writeFileSync } from 'node:fs'
-import { expeditionContent } from './scripts/expedition-content.mjs'
+import { expeditionContent, expeditionMovieHashes } from './scripts/expedition-content.mjs'
 import { buildWebContent } from './scripts/build-web-content.mjs'
 import { ruffleRuntimeHashes } from './scripts/ruffle-runtime.ts'
 import { desktopMirrorBase } from './src/config/desktopReleaseMirror.ts'
@@ -63,6 +63,7 @@ export default defineConfig(async ({ mode }): Promise<UserConfig> => {
     define: {
       'import.meta.env.VITE_WEB_INSTALLATION': JSON.stringify(environmentProject ? '0' : '1'),
       __HAS_BASE_SKINS__: webContent.has('environment/skins.json'),
+      __EXPEDITION_MOVIE_HASHES__: JSON.stringify(expeditionMovieHashes(webContent)),
       __RUFFLE_RUNTIME_SHA256__: JSON.stringify(ruffleRuntimeHashes()),
       'import.meta.env.VITE_PREPARED_ENVIRONMENT': JSON.stringify('1'),
       'import.meta.env.VITE_MIRROR_OFFICIAL_MEDIA': JSON.stringify(environmentProject ? '0' : '1'),

@@ -1,17 +1,42 @@
-name: Verify Expedition Toy
+name: Expedition Toy
 
 on:
   workflow_dispatch:
-  # Run on this branch before the workflow is available for dispatch on main.
+    inputs:
+      operation:
+        description: Preview or submit an already previewed ZIP for review
+        type: choice
+        options: [preview, submit]
+        default: preview
+        required: true
+      preview_run_id:
+        description: Successful preview run ID for this commit (submit only)
+        type: string
+        required: false
   push:
     branches: [codex/expedition-product]
-    paths: [.github/workflows/expedition-toy.yml]
+    paths:
+      - .github/workflows/expedition-toy.yml
+      - .github/actions/install-ci-dependencies/**
+      - scripts/toy-preview.sh
+      - packages/expedition*/**
+      - packages/battle/**
+      - packages/const/**
+      - packages/schema/**
+      - packages/pack-loader/**
+      - packages/web-ui/scripts/**
+      - packages/web-ui/src/features/expedition/**
+      - packages/web-ui/src/services/swf/**
+      - packages/web-ui/src/services/resourceTransport.ts
+      - packs/base/**
+      - pnpm-lock.yaml
 
 permissions:
   contents: read
 
 jobs:
   verify:
+    if: github.event_name == 'push' || inputs.operation == 'preview'
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
@@ -30,3 +55,98 @@ jobs:
         run: |
           pnpm --filter ./packages/expedition-toy exec playwright install --with-deps chromium
           pnpm verify:expedition:toy
+      - name: Save the tested package
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: expedition-toy-${{ github.run_attempt }}
+          path: packages/expedition-toy/expedition-toy.zip
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 14
+
+  upload:
+    needs: verify
+    if: >-
+      !cancelled() && github.ref == 'refs/heads/codex/expedition-product' &&
+      (needs.verify.result == 'success' ||
+       (github.event_name == 'workflow_dispatch' && inputs.operation == 'submit' && needs.verify.result == 'skipped'))
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    environment: expedition-toy
+    permissions:
+      actions: read
+    concurrency:
+      group: expedition-toy-upload
+      cancel-in-progress: false
+    steps:
+      # This runner never checks out or runs the game or its build scripts.
+      - name: Select the verified ZIP
+        id: source
+        env:
+          GH_TOKEN: ${{ github.token }}
+          OPERATION: ${{ inputs.operation || 'preview' }}
+          PREVIEW_RUN: ${{ inputs.preview_run_id }}
+        run: |
+          set -euo pipefail
+          if [[ "$OPERATION" == submit ]]; then
+            [[ "$GITHUB_EVENT_NAME" == workflow_dispatch && "$GITHUB_RUN_ATTEMPT" == 1 ]]
+            [[ "$PREVIEW_RUN" =~ ^[1-9][0-9]+$ ]] || { echo 'A preview run ID is required'; exit 1; }
+            api="repos/$GITHUB_REPOSITORY/actions/runs/$PREVIEW_RUN"
+            attempt=$(gh api "$api" | jq -er --arg repo "$GITHUB_REPOSITORY" --arg sha "$GITHUB_SHA" '
+              select(.head_repository.full_name == $repo and .head_branch == "codex/expedition-product" and
+                .path == ".github/workflows/expedition-toy.yml" and .head_sha == $sha and
+                (.event == "push" or .event == "workflow_dispatch") and .conclusion == "success") | .run_attempt')
+            gh api "$api/attempts/$attempt/jobs" | jq -e '
+              any(.jobs[]; .name == "upload" and any(.steps[]; .name == "Create preview" and .conclusion == "success"))' >/dev/null
+            echo "run=$PREVIEW_RUN" >> "$GITHUB_OUTPUT"
+            echo "attempt=$attempt" >> "$GITHUB_OUTPUT"
+          else
+            [[ "$OPERATION" == preview && -z "$PREVIEW_RUN" ]]
+            echo "run=$GITHUB_RUN_ID" >> "$GITHUB_OUTPUT"
+            echo "attempt=$GITHUB_RUN_ATTEMPT" >> "$GITHUB_OUTPUT"
+          fi
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: expedition-toy-${{ steps.source.outputs.attempt }}
+          github-token: ${{ github.token }}
+          run-id: ${{ steps.source.outputs.run }}
+          path: package
+      - name: Verify Toy CLI and package
+        env:
+          TOY_ID: ${{ vars.TOY_ID }}
+        run: |
+          set -euo pipefail
+          [[ "$TOY_ID" =~ ^[1-9][0-9]+$ && -f package/expedition-toy.zip ]]
+          sha256sum package/expedition-toy.zip | tee -a "$GITHUB_STEP_SUMMARY"
+          curl -fsSL --retry 3 --max-time 90 https://boss.hdslb.com/toy-cli/toy/releases/v0.9.0/toy_linux_amd64 -o "$RUNNER_TEMP/toy"
+          echo "f0cdadae170e218ecc5638537f0e5e0cba46ca9a0b91f20784a6343f2b3b998b  $RUNNER_TEMP/toy" | sha256sum -c -
+          chmod 700 "$RUNNER_TEMP/toy"
+          "$RUNNER_TEMP/toy" version
+      - name: Create preview
+        if: github.event_name == 'push' || inputs.operation == 'preview'
+        env:
+          TOY_ID: ${{ vars.TOY_ID }}
+          TOY_SESSION_TOKEN: ${{ secrets.TOY_SESSION_TOKEN }}
+          PUBLIC_KEY: ${{ vars.TOY_PREVIEW_PUBLIC_KEY }}
+        run: |
+          set -euo pipefail
+          : "${TOY_SESSION_TOKEN:?Missing Toy deploy token}"
+          printf '%s\n' "$PUBLIC_KEY" > "$RUNNER_TEMP/preview.pub"
+          openssl pkey -pubin -in "$RUNNER_TEMP/preview.pub" -noout
+          "$RUNNER_TEMP/toy" update "$TOY_ID" package/expedition-toy.zip --json |
+            jq -er '.preview_url | select(startswith("https://www.bilibili.com/toy/preview/"))' |
+            openssl pkeyutl -encrypt -pubin -inkey "$RUNNER_TEMP/preview.pub" -pkeyopt rsa_padding_mode:oaep -pkeyopt rsa_oaep_md:sha256 |
+            base64 -w0 > "$RUNNER_TEMP/preview.b64"
+          echo "Toy preview (encrypted): $(cat "$RUNNER_TEMP/preview.b64")"
+          echo "Preview ready. Run \`bash scripts/toy-preview.sh $GITHUB_RUN_ID\` locally." >> "$GITHUB_STEP_SUMMARY"
+      - name: Submit the previewed ZIP for review
+        if: github.event_name == 'workflow_dispatch' && inputs.operation == 'submit'
+        env:
+          TOY_ID: ${{ vars.TOY_ID }}
+          TOY_SESSION_TOKEN: ${{ secrets.TOY_SESSION_TOKEN }}
+        run: |
+          set -euo pipefail
+          : "${TOY_SESSION_TOKEN:?Missing Toy deploy token}"
+          "$RUNNER_TEMP/toy" update "$TOY_ID" package/expedition-toy.zip --yes --json |
+            jq -er --arg id "$TOY_ID" 'select((.id | tostring) == $id and .status) | "Toy \(.id) · \(.status)"' |
+            tee -a "$GITHUB_STEP_SUMMARY"

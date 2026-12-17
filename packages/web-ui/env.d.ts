@@ -1,5 +1,6 @@
 /// <reference types="vite/client" />
 
+declare const __EXPEDITION_MOVIE_HASHES__: readonly string[]
 declare const __HAS_BASE_SKINS__: boolean
 declare const __RUFFLE_RUNTIME_SHA256__: Readonly<Record<string, string>>
 

@@ -2,7 +2,7 @@ import { readFile } from 'node:fs/promises'
 import { fileURLToPath } from 'node:url'
 import { defineConfig } from 'vite'
 import vue from '@vitejs/plugin-vue'
-import { expeditionContent } from '../web-ui/scripts/expedition-content.mjs'
+import { expeditionContent, expeditionMovieHashes } from '../web-ui/scripts/expedition-content.mjs'
 import { ruffleDirectory, ruffleRuntimeHashes } from '../web-ui/scripts/ruffle-runtime.ts'
 
 export default defineConfig(async () => {
@@ -22,6 +22,7 @@ export default defineConfig(async () => {
     build: { sourcemap: false },
     resolve: { alias: { '@': fileURLToPath(new URL('../web-ui/src/', import.meta.url)) }, dedupe: ['vue'] },
     define: {
+      __EXPEDITION_MOVIE_HASHES__: JSON.stringify(expeditionMovieHashes(assets)),
       __RUFFLE_RUNTIME_SHA256__: JSON.stringify(hashes),
       'import.meta.env.VITE_WEB_INSTALLATION': JSON.stringify('0'),
     },

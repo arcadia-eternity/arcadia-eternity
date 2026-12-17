@@ -34,3 +34,8 @@ export function expeditionContent() {
     }
   })
 }
+
+export function expeditionMovieHashes(files) {
+  const { artwork } = JSON.parse(files.get('expedition/catalog.json'))
+  return [...new Set(Object.values(artwork).map(art => art.hash))]
+}
