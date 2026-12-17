@@ -471,3 +471,46 @@ it('binds travel and teamwork relics to the actual encounter, lead and participa
   )
   expect(rest.team.map(member => member.hp)).toEqual([0.4, 0.55, 0.3, 0])
 })
+
+it('reserves only an ordinary slot for a chosen ambush and restores the exact opponent', async () => {
+  const { standardEvents } = await import('../src/standard/events')
+  const events = standardEvents(new Map()).filter(e => e.id === 'false-guardian')
+  const route = registerExpedition(
+    index,
+    groups,
+    { ...config, families: game.families },
+    undefined,
+    spec,
+    undefined,
+    events,
+  )
+  const c = start()
+  const outcomes = new Set<string>()
+  for (let i = 0; i < 160 && outcomes.size < 2; i++) {
+    const seed = 'ambush-' + i
+    const path = exits(route.world!, seed, [])
+    if (path[0] !== 'grass') continue
+    for (let wins = 2; wins <= 5; wins++) {
+      const state = { ...c, run: { ...c.run, seed, path, wins } }
+      const safe = roadWindow(route, state)
+      if (!safe.event) continue
+      expect(safe.offers[0].stop.ordinary).toBe(true)
+      safe.actions.execute(safe.choose('patrol'))
+      expect(roadWindow(route, safe.actions.checkpoint.state).offers).toEqual(safe.offers)
+      const track = roadWindow(route, state)
+      track.actions.execute(track.choose('track'))
+      const next = track.actions.checkpoint.state
+      expect(next.run.wins).toBe(wins)
+      outcomes.add(next.run.phase.kind)
+      const save = checkpointFor(route, owner, 0, next)
+      expect(restore(route, owner, save).campaign).toEqual(next)
+      if (next.run.phase.kind === 'battle') {
+        expect(next.run.phase.encounter).toMatchObject({ kind: 'trainer', location: '异蘑谷' })
+        expect(next.run.phase.encounter.capture).toBeUndefined()
+        save.campaign.run!.visit!.choice = 'patrol'
+        expect(() => restore(route, owner, save)).toThrow('Encounter')
+      } else expect(roadWindow(route, next).offers).toEqual(safe.offers)
+    }
+  }
+  expect(outcomes).toEqual(new Set(['road', 'battle']))
+})

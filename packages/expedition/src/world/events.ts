@@ -4,9 +4,9 @@ import { z } from 'zod'
 import type { ExpeditionContent } from '../content'
 import { id } from '../profile/eggs'
 import { identity } from '../run/party'
-import type { Journey } from '../run/state'
+import type { Journey, Run } from '../run/state'
 import { breaks, type World } from './registry'
-import { chapterFor } from './schedule'
+import { chapterFor, schedule, type Stop } from './schedule'
 
 export interface EventOption {
   key: string
@@ -27,6 +27,14 @@ export interface EventContext {
 }
 export interface RoadEvent {
   id: string
+  // A selected option can replace only the current unreserved wild slot.
+  // Rebuild the encounter from the saved visit on restore, including the roll.
+  ambush?: (ctx: {
+    world: World
+    stop: Stop
+    rng: GameRng
+    choice: string
+  }) => { name: string; location: string; roster: string[] } | undefined
   recruits?: readonly { species: string; source: string }[]
   offer: (context: EventContext) =>
     | {
@@ -46,6 +54,34 @@ export function registerEvents(events: readonly RoadEvent[]) {
   }
   return Object.freeze(events.map(e => Object.freeze({ ...e })))
 }
+function openSlot(world: World, run: Run) {
+  if (!run.path || run.wins >= 56 || breaks.some(n => n === run.wins)) return
+  const stops = schedule(world, run, run.path)
+  return stops.length === 1 && stops[0].ordinary && stops[0].kind === 'wild' ? stops[0] : undefined
+}
+export function eventBattle(content: ExpeditionContent, world: World, run: Run): Stop | undefined {
+  const visit = run.visit
+  if (!visit || visit.wins !== run.wins) return
+  const event = content.events.find(e => e.id === visit.id)
+  if (!event?.ambush) return
+  const stop = openSlot(world, run)
+  if (!stop) return
+  const result = event.ambush({
+    world,
+    stop,
+    choice: visit.choice,
+    rng: new GameRng(identity(run.seed, visit.wins, visit.id, 'ambush')),
+  })
+  if (!result) return
+  return {
+    id: result.name,
+    location: result.location,
+    region: stop.region,
+    level: stop.level,
+    roster: result.roster,
+    kind: 'trainer',
+  }
+}
 function draw(content: ExpeditionContent, world: World, current: Journey) {
   const { run } = current
   if (!run.wins || run.visit?.wins === run.wins || run.wins > breaks[6]) return
@@ -57,6 +93,7 @@ function draw(content: ExpeditionContent, world: World, current: Journey) {
   const rng = new GameRng(seed)
   if (!camp && run.wins !== breaks[chapter] + rng.nextInt(2, 5)) return
   const pool = content.events.flatMap(def => {
+    if (def.ambush && !openSlot(world, run)) return []
     const offer = def.offer({
       content,
       world,
@@ -87,7 +124,12 @@ function draw(content: ExpeditionContent, world: World, current: Journey) {
   }
   throw Error('Invalid event weights')
 }
-export function eventActions(content: ExpeditionContent, world: World, current: Journey) {
+export function eventActions(
+  content: ExpeditionContent,
+  world: World,
+  current: Journey,
+  engage: (c: Journey, stop: Stop) => Journey,
+) {
   const offer = draw(content, world, current)
   const actions = new Map(offer?.options.map(o => [o.key, o.apply]))
   const choose = defineAction(
@@ -96,7 +138,9 @@ export function eventActions(content: ExpeditionContent, world: World, current: 
     (state: Journey, key): Journey => {
       const next = actions.get(key)!(state)
       if (next.run.phase.kind !== 'road' || next.run.wins !== state.run.wins) throw Error('Invalid event transition')
-      return { ...next, run: { ...next.run, visit: { wins: state.run.wins, id: offer!.id, choice: key } } }
+      const visited = { ...next, run: { ...next.run, visit: { wins: state.run.wins, id: offer!.id, choice: key } } }
+      const battle = eventBattle(content, world, visited.run)
+      return battle ? engage(visited, battle) : visited
     },
     { canExecute: (state, key) => state.run === current.run && actions.has(key) },
   )
