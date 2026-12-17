@@ -1,0 +1,18 @@
+#!/usr/bin/env bash
+# Local daily recovery point. Keep the cutover archive separately.
+set -euo pipefail
+umask 077
+cd /opt/battle
+exec 9>deploy.lock
+flock -w 900 9
+tmp=$(mktemp -d /opt/battle/backup/tmp.XXXXXXXX)
+trap 'rm -rf "$tmp"' EXIT
+sqlite3 -readonly state/server.sqlite ".timeout 10000" ".backup '$tmp/server.sqlite'"
+test "$(sqlite3 -readonly "$tmp/server.sqlite" 'PRAGMA integrity_check;')" = ok
+chown --reference=state/server.sqlite "$tmp/server.sqlite"
+tar -czf "$tmp/state.tgz" --exclude='./server.sqlite*' --exclude='./server-owner.sqlite*' \
+  -C /opt/battle/state . -C "$tmp" server.sqlite
+tar -tzf "$tmp/state.tgz" >/dev/null
+mv "$tmp/state.tgz" "backup/daily-$(date -u +%F).tgz"
+find backup -maxdepth 1 -type f -name 'daily-????-??-??.tgz' -mtime +13 -delete
+find backup -maxdepth 1 -type f -name '????????T??????Z.tgz' -mtime +29 -delete
