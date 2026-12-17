@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import '@/assets/battle-theme.css'
-import BattleCommandDock from '@/components/battle/BattleCommandDock.vue'
+import BattleCommandDock, { type CommandTab } from '@/components/battle/BattleCommandDock.vue'
 import { returnToPreviewSetup } from '@/router/authorPreview'
 import BattleLoading from '@/components/battle/BattleLoading.vue'
 import BattleFrame from '@/components/battle/BattleFrame.vue'
@@ -40,6 +40,7 @@ interface Props {
   replayMode?: boolean
   localReportId?: string
   enableDeveloperMode?: boolean
+  commandTabs?: readonly CommandTab[]
   spectatorMode?: boolean
 }
 
@@ -130,6 +131,8 @@ const {
   snapshotSelection,
   teamSelectionConfig,
   waitAction,
+  registeredActions,
+  submitRegistered,
 } = useBattleCommands({ animating, battleEntered, isReplayMode, isSpectatorMode, selfDisconnected })
 // 使用battleView store中的缩放
 const battleViewScale = computed(() => battleViewStore.scale)
@@ -521,6 +524,7 @@ const navigateToHome = async () => {
             (!showTeamSelectionPanel || isSpectatorMode) &&
             !(showBattleEndUI && $slots.result)
           "
+          :tabs="props.commandTabs"
           :panel="panelState"
           :skills="availableSkills"
           :switch-preview="plan && { name: store.getPetById(plan.pet)?.name ?? '', rage: plan.rage }"
@@ -542,7 +546,11 @@ const navigateToHome = async () => {
           @training="isTrainingPanelOpen = !isTrainingPanelOpen"
           @fullscreen="toggleFullscreen"
           @exit="navigateToHome"
-        />
+        >
+          <template #extra="{ tab, close }">
+            <slot name="commands" :tab="tab" :close="close" :actions="registeredActions" :submit="submitRegistered" />
+          </template>
+        </BattleCommandDock>
 
         <Transition name="fade">
           <div

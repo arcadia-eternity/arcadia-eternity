@@ -724,6 +724,9 @@ importers:
       '@arcadia-eternity/data-pack-base':
         specifier: workspace:^
         version: link:../../packs/base
+      '@arcadia-eternity/expedition':
+        specifier: workspace:*
+        version: link:../expedition
       '@arcadia-eternity/interface':
         specifier: workspace:^
         version: link:../interface
