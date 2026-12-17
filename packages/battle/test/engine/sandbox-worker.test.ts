@@ -234,7 +234,12 @@ it('checks all pinned material before calling any built-in factory and never eva
     })
   }
   expect(calls).toBe(0)
-  const prepared = await prepareSandboxContent(pinned, { bundle })
+  // The caller can reuse or change the input as soon as preparation yields.
+  const request = { ...pinned, modules: [...pinned.modules] }
+  const preparing = prepareSandboxContent(request, { bundle })
+  request.modules.length = 0
+  const prepared = await preparing
+  expect(prepared.packageCount).toBe(2)
   expect(prepared.vmCount).toBe(0)
   prepared.dispose()
   await expect(prepareSandboxContent(pinned)).rejects.toThrow()

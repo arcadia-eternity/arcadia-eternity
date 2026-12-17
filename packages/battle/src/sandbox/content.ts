@@ -30,6 +30,8 @@ export async function prepareSandboxContent(environment: SandboxEnvironment, opt
     throw new SandboxFault('artifact', 'battle', 'Invalid VM grouping')
   if (!Array.isArray(environment.modules) || environment.modules.length > sandboxPolicy.packagesPerBattle)
     throw new SandboxFault('artifact', 'battle', 'Invalid packages')
+  // Verify and assemble one private snapshot, even if the caller reuses its input across awaits.
+  if (options.bundle) environment = structuredClone(environment)
   const modules: ArenaEffectModule[] = [],
     names = new Set<string>()
   let activeSessions = 0
