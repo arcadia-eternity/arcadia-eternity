@@ -69,6 +69,32 @@ const kitchen: RoadEvent = {
     }
   },
 }
+const guardian: RoadEvent = {
+  id: 'false-guardian',
+  offer({ world, region }) {
+    if (region !== 'grass') return
+    const trial = world.region(region).trial
+    return {
+      title: '真假守护兽',
+      text: '异蘑谷外，巨大的脚印旁落着一枚萨伦帝国的徽章。',
+      weight: 8,
+      options: [
+        { key: 'patrol', label: '交给巡逻队', detail: '沿原路前进', apply: c => c },
+        {
+          key: 'track',
+          label: '追到异蘑谷',
+          detail: '可能遭遇一次伏击' + (trial ? ' · ' + world.name(trial.species) + '试炼保留' : ''),
+          apply: c => c,
+        },
+      ],
+    }
+  },
+  ambush({ world, stop, rng, choice }) {
+    if (stop.region !== 'grass' || choice !== 'track' || rng.nextInt(0, 1) === 0) return
+    const guards = rng.shuffle([...world.region(stop.region).common]).slice(0, 2)
+    return { name: '萨伦帝国伏兵', location: '异蘑谷', roster: guards.map(g => world.form(g.species, stop.level)) }
+  },
+}
 const bottle: RoadEvent = {
   id: 'bottle',
   recruits: [{ species: 'pet_ruike', source: '水脉 · 漩涡谷地的许愿瓶' }],
@@ -197,5 +223,5 @@ function campEvent(branches: ReadonlyMap<string, string>): RoadEvent {
   }
 }
 export function standardEvents(branches: ReadonlyMap<string, string>): RoadEvent[] {
-  return [kitchen, bottle, contest, forge, shelter, campEvent(branches)]
+  return [kitchen, guardian, bottle, contest, forge, shelter, campEvent(branches)]
 }

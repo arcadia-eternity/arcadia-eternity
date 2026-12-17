@@ -3,6 +3,7 @@ import type { Run } from '../run/state'
 import { drawStory } from '../run/party'
 import { breaks } from './registry'
 import { chapterFor, exits, schedule } from './schedule'
+import { eventBattle } from './events'
 import { encounterFor } from './roster'
 
 export function validateRoute(content: ExpeditionContent, r: Run) {
@@ -38,7 +39,9 @@ export function validateRoute(content: ExpeditionContent, r: Run) {
     throw Error('Invalid event visit')
   if (r.phase.kind === 'battle') {
     const saved = JSON.stringify(r.phase.encounter)
-    if (!schedule(world, r, path).some(s => JSON.stringify(encounterFor(content, r, s)) === saved))
+    const battle = eventBattle(content, world, r)
+    const stops = battle ? [battle] : schedule(world, r, path)
+    if (!stops.some(s => JSON.stringify(encounterFor(content, r, s)) === saved))
       throw Error('Encounter does not belong to this route')
   }
   const phase = r.phase

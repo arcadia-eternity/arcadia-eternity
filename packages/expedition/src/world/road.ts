@@ -110,7 +110,9 @@ export function roadWindow(content: ExpeditionContent, c: Journey) {
         state.run.team.some(m => m.id === key && m.skills.includes(old) && learnable(content, state, m).includes(move)),
     },
   )
-  const { choose, event } = eventActions(content, world, c)
+  const { choose, event } = eventActions(content, world, c, (next, stop) =>
+    enterBattle(next, encounterFor(content, next.run, stop)),
+  )
   const window = identity(content.revision, c.run.serial, 'road', JSON.stringify(runSchema.parse(c.run)))
   const actions = openActionWindow(
     { window, sequence: 0, state: c },
