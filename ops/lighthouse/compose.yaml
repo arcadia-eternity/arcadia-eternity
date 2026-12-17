@@ -1,0 +1,31 @@
+services:
+  battle:
+    image: ghcr.io/arcadia-eternity/arcadia-eternity@${BATTLE_DIGEST:?BATTLE_DIGEST is required}
+    container_name: battle
+    restart: unless-stopped
+    stop_grace_period: 30s
+    env_file:
+      - path: ./runtime.env
+        format: raw
+    ports:
+      - '127.0.0.1:8102:8102'
+    volumes:
+      - type: bind
+        source: ./state
+        target: /app/state
+        bind:
+          create_host_path: false
+      - type: bind
+        source: ./crossdomain.xml
+        target: /app/dist/web/crossdomain.xml
+        read_only: true
+        bind:
+          create_host_path: false
+    healthcheck:
+      interval: 5s
+      start_period: 45s
+    logging:
+      driver: json-file
+      options:
+        max-size: 20m
+        max-file: '3'
