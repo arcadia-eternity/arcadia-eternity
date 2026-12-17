@@ -45,7 +45,7 @@ jobs:
     steps:
       - name: Run release-please
         if: inputs.npm_tag == ''
-        uses: googleapis/release-please-action@v5.0.0
+        uses: googleapis/release-please-action@v5.0.3
         id: release
         with:
           config-file: .github/release-please-config.json

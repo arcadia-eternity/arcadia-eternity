@@ -214,7 +214,8 @@ test('creates, validates and exports an editable standalone package', async ({ p
 })
 
 test('rejects oversized Unity blocks before reading either skin model or materials', async ({ page }) => {
-  await page.goto('/')
+  // The worker probe needs a Vite origin, without lobby auto-connect.
+  await page.goto('/dex')
   const errors = await page.evaluate(async () => {
     // A valid uncompressed directory with two 65 MiB blocks and no payload.
     // Reading a block before checking the total would instead report truncated input.

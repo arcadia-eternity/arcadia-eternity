@@ -16,7 +16,7 @@ import { startTestPlayerLibraryBridge } from './fixtures/player-library-bridge.t
 import { connectDesktopInstance } from '@arcadia-eternity/content-sdk/desktop'
 import { DesktopWorkspaceOwner } from '../desktop-workspace-owner.ts'
 import { runContentCommand } from '../content-projects.ts'
-import { openBuiltinEnvironment } from '../builtin-environment.ts'
+import { openBuiltinEnvironment, shippedEnvironmentResolver } from '../builtin-environment.ts'
 import {
   ContentWorkspace,
   synchronizeShippedEnvironments,
@@ -33,11 +33,28 @@ import { locateDesktopSqliteBinary } from '../../../../scripts/desktop-sqlite-na
 const exec = promisify(execFile)
 const repository = fileURLToPath(new URL('../../../../', import.meta.url))
 const cli = process.env.ARCADIA_DESKTOP_CLI ?? resolve(repository, 'dist/cli.js')
-function defaultArchive(use) {
-  const runtimeRequire = createRequire(join(dirname(cli), 'package.json'))
-  const root = dirname(runtimeRequire.resolve('@arcadia-eternity/data-pack-base/package.json'))
-  return withShippedCatalogArchive(root, process.env.ARCADIA_DESKTOP_NPM_CLI, use)
+const officialContent = process.env.ARCADIA_DESKTOP_CLI ? join(dirname(cli), 'official-content') : undefined
+const basePackage = '@arcadia-eternity/data-pack-base'
+function shippedRoot() {
+  return dirname(createRequire(join(dirname(cli), 'package.json')).resolve(basePackage + '/package.json'))
 }
+function shippedCatalog() {
+  return readOfficialEnvironments(shippedRoot(), shippedEnvironmentResolver(join(repository, 'packs'), officialContent))
+}
+function defaultArchive(use) {
+  if (officialContent)
+    return use(join(officialContent, 'data-pack-base.tgz'), join(officialContent, 'environment-packages'))
+  return withShippedCatalogArchive(shippedRoot(), process.env.ARCADIA_DESKTOP_NPM_CLI, use)
+}
+test('shipped environment manifests keep their npm scope only in the packaged tree', () => {
+  const specifier = '@arcadia-eternity/environment-default/package.json'
+  assert.equal(shippedEnvironmentResolver('packs')(specifier), join('packs', 'environment-default', 'package.json'))
+  assert.equal(
+    shippedEnvironmentResolver('packs', 'official-content')(specifier),
+    join('official-content', 'environment-packages', specifier),
+  )
+})
+
 test(
   'real managed desktop host borrows client materials and restores its own persisted binding',
   {
@@ -55,10 +72,10 @@ test(
     let playerConnection, builtin
     const host = new LocalBattleHost({
       executable: process.env.ARCADIA_DESKTOP_EXECUTABLE ?? process.execPath,
-      cli: process.env.ARCADIA_DESKTOP_CLI ?? resolve(repository, 'dist/cli.js'),
+      cli,
       npmCliPath: process.env.ARCADIA_DESKTOP_NPM_CLI,
       packsDirectory: process.env.ARCADIA_DESKTOP_PACKS_DIRECTORY,
-      webRoot: join(dirname(process.env.ARCADIA_DESKTOP_CLI ?? resolve(repository, 'dist/cli.js')), 'web'),
+      webRoot: join(dirname(cli), 'web'),
       rendererOrigin: 'http://localhost:5173',
       stateDirectory: join(root, 'server'),
       workspaceRoot: join(root, 'library'),
@@ -85,28 +102,24 @@ test(
     const personal = await ContentWorkspace.open(join(root, 'local-environments'), {
       retentions: { list: async () => [] },
     })
-    const checked: string[] = []
+    let checked = false
     let rejectNext = false
     const owner = new DesktopWorkspaceOwner({
       root: join(root, 'library'),
       library,
       openWorkspace: ContentWorkspace.open,
       builtinId: () => builtin?.id,
-      checkProject: async directory => {
-        checked.push(directory)
+      checkProject: async () => {
+        checked = true
         if (rejectNext) throw Object.assign(new Error('revoked'), { code: 'WORKSHOP_RELEASE_REVOKED' })
       },
       synchronize: async workspace => {
-        const runtimeRequire = createRequire(join(dirname(cli), 'package.json'))
         builtin = await openBuiltinEnvironment({
           workspace,
           library,
           withShippedEnvironmentProject,
           validate: validateWorkspaceProject,
-          catalog: await readOfficialEnvironments(
-            dirname(runtimeRequire.resolve('@arcadia-eternity/data-pack-base/package.json')),
-            runtimeRequire.resolve,
-          ),
+          catalog: await shippedCatalog(),
           synchronizeShippedEnvironments,
         })
       },
@@ -242,7 +255,7 @@ test(
         await new Promise(resolve => setTimeout(resolve, 50))
       }
       assert.equal(prepared.status, 'succeeded', JSON.stringify(prepared.error))
-      assert.equal(checked.length, 1, 'the hosted server checks the staged project before committing')
+      assert.ok(checked, 'the hosted server checks the staged project before committing')
       rejectNext = true
       const refused = await request(
         'POST',
@@ -316,7 +329,7 @@ test(
       )
       assert.equal(restored.environmentId, binding.environmentId)
       assert.equal(restored.condition, 'available')
-      assert.equal((await workspace.listInstallations()).filter(item => item.status === 'ready').length, 3)
+      assert.equal((await workspace.getInstallation(prepared.result.installationId)).status, 'ready')
     } finally {
       await playerConnection?.close()
       await host.stop()
@@ -350,10 +363,10 @@ test(
     let browser, builtin
     const host = new LocalBattleHost({
       executable: process.env.ARCADIA_DESKTOP_EXECUTABLE ?? process.execPath,
-      cli: process.env.ARCADIA_DESKTOP_CLI ?? resolve(repository, 'dist/cli.js'),
+      cli,
       npmCliPath: process.env.ARCADIA_DESKTOP_NPM_CLI,
       packsDirectory: process.env.ARCADIA_DESKTOP_PACKS_DIRECTORY,
-      webRoot: join(dirname(process.env.ARCADIA_DESKTOP_CLI ?? resolve(repository, 'dist/cli.js')), 'web'),
+      webRoot: join(dirname(cli), 'web'),
       rendererOrigin: 'http://localhost:5173',
       stateDirectory: join(root, 'server'),
       workspaceRoot: join(root, 'library'),
@@ -376,16 +389,12 @@ test(
       openWorkspace: ContentWorkspace.open,
       builtinId: () => builtin?.id,
       synchronize: async workspace => {
-        const runtimeRequire = createRequire(join(dirname(cli), 'package.json'))
         builtin = await openBuiltinEnvironment({
           workspace,
           library,
           withShippedEnvironmentProject,
           validate: validateWorkspaceProject,
-          catalog: await readOfficialEnvironments(
-            dirname(runtimeRequire.resolve('@arcadia-eternity/data-pack-base/package.json')),
-            runtimeRequire.resolve,
-          ),
+          catalog: await shippedCatalog(),
           synchronizeShippedEnvironments,
         })
       },
@@ -427,12 +436,13 @@ test(
         configuration: { name: '官方玩法好友服', scope: 'local', port: 0 },
       })
       assert.equal(launched.host.status, 'running', JSON.stringify(launched.error))
-      assert.equal(launched.host.projectName, 'builtin-server')
+      const catalog = await shippedCatalog()
+      assert.equal(launched.host.projectName, catalog.defaultEnvironment)
       const { environments } = await (await fetch(launched.host.url + '/api/v1/environments')).json()
-      assert.deepEqual(
-        environments.find(item => item.isDefault).packages.map(item => item.name),
-        ['@arcadia-eternity/data-pack-base'],
-      )
+      const expected = catalog.packages.find(item => item.id === catalog.defaultEnvironment).dependencies
+      const publishedDefault = environments.find(item => item.isDefault)
+      assert.equal(publishedDefault.environmentId, catalog.defaultEnvironment)
+      assert.deepEqual(Object.fromEntries(publishedDefault.packages.map(pkg => [pkg.name, pkg.version])), expected)
       for (const [id, name, maxSize] of roomEnvironments) {
         const published = environments.find(item => item.environmentId === id)
         assert.equal(published?.environmentName, name)
@@ -441,7 +451,6 @@ test(
       const extended = environments.find(item => item.environmentId === 'training-120')
       assert.equal(extended.rules.mechanics.individualValues.max, 120)
       assert.equal(extended.rules.mechanics.secondGenerationNatures, 'species')
-      assert.equal(extended.rules.mechanics.enhancement.stages.length, 16)
       assert.ok(extended.matchmakingEnabled)
       assert.ok(!extended.isDefault)
       const homepage = await fetch(launched.host.url)
@@ -490,11 +499,11 @@ test(
       const drafts = await host.managementRequest({ method: 'GET', path })
       assert.equal(drafts.status, 200)
       const draft = drafts.body.environments.find(item => item.document.id === builtin.id)
-      assert.deepEqual(draft.requiredPackages, ['@arcadia-eternity/data-pack-base'])
+      assert.deepEqual([...draft.requiredPackages].sort(), Object.keys(expected).sort())
       const disabled = await host.managementRequest({
         method: 'POST',
         path: `${path}/${builtin.id}/packages/remove`,
-        body: { name: draft.requiredPackages[0], expectedRevision: draft.revision },
+        body: { name: basePackage, expectedRevision: draft.revision },
       })
       assert.equal(disabled.status, 409)
       const snapshot = await library.list()

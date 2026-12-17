@@ -211,13 +211,18 @@ export async function verifyInstalledDesktop(
     await page.waitForFunction(() => typeof window.arcadiaDesktop?.prepareLocalContent === 'function')
     localPort = await page.evaluate(() => window.arcadiaDesktop.getLocalServerPort())
     // Verify the installed desktop can prepare its own npm environment and hand off its runtime.
-    const content = await page.evaluate(async () => {
+    const { baseSkillIds, ...content } = await page.evaluate(async () => {
       const prepared = await window.arcadiaDesktop.prepareLocalContent()
       try {
         const environment = await window.arcadiaDesktop.readLocalRuntime(prepared.token)
         return {
           species: prepared.content.species.length,
           skills: prepared.content.skills.length,
+          // Community skills use namespace:id. Only base IDs are unqualified.
+          baseSkillIds: prepared.content.skills
+            .map(skill => skill.id)
+            .filter(id => !id.includes(':'))
+            .sort(),
           environment: environment.revision,
         }
       } finally {
@@ -236,7 +241,10 @@ export async function verifyInstalledDesktop(
         const { result: snapshot } = await api.author({ action: 'snapshot', id: project.id })
         return {
           project,
-          skillCount: snapshot.records.filter(row => row.kind === 'skills').length,
+          skillIds: snapshot.records
+            .filter(row => row.kind === 'skills')
+            .map(row => row.record.id)
+            .sort(),
         }
       } finally {
         await api.author({ action: 'close', id: project.id })
@@ -245,7 +253,8 @@ export async function verifyInstalledDesktop(
     assert.equal(base.project.published, true)
     assert.equal(base.project.readOnly, true)
     assert.match(base.project.directory, /[/\\]node_modules[/\\]@arcadia-eternity[/\\]data-pack-base$/)
-    assert.equal(base.skillCount, content.skills)
+    assert.ok(base.skillIds.length > 0)
+    assert.deepEqual(base.skillIds, baseSkillIds, 'the active environment includes the exact bundled base skill set')
     await expect(page.getByRole('button', { name: /^(当前未连接服务器|已连接.*)，连接设置$/ })).toBeVisible({
       timeout: 90000,
     })
@@ -283,8 +292,8 @@ export async function verifyInstalledDesktop(
       await page.getByRole('button', { name: '创建并打开', exact: true }).click()
       await page.getByRole('heading', { name: '精灵', exact: true }).waitFor()
       const projects = await page.evaluate(async () => (await window.arcadiaDesktop.author({ action: 'list' })).result)
-      assert.equal(projects.length, 1)
-      project = projects[0]
+      project = projects.find(item => item.name === '安装保留源项目')
+      assert.ok(project, 'the newly created project is listed')
       await page.getByRole('navigation', { name: '内容分类' }).getByRole('button', { name: /^技能/ }).click()
       await page.locator('.content-card').filter({ hasText: '霜击' }).click()
       await page.getByLabel('威力', { exact: true }).fill('77')

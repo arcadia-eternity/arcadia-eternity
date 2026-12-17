@@ -63,8 +63,8 @@ jobs:
           persist-credentials: false
       - uses: pnpm/action-setup@v6.1.1
         with:
-          version: 11.21.0
-      - uses: actions/setup-node@v7.1.0
+          version: 11.28.10
+      - uses: actions/setup-node@v7.2.0
         with:
           node-version: '24'
           package-manager-cache: false
@@ -108,14 +108,14 @@ jobs:
         with:
           ref: ${{ needs.release-source.outputs.commit }}
           persist-credentials: false
-      - uses: actions/setup-node@v7.1.0
+      - uses: actions/setup-node@v7.2.0
         with:
           node-version: '24'
           registry-url: 'https://registry.npmjs.org'
           package-manager-cache: false
       - uses: pnpm/action-setup@v6.1.1
         with:
-          version: 11.21.0
+          version: 11.28.10
       - run: pnpm --filter @arcadia-eternity/const install --prod --frozen-lockfile --ignore-scripts
       - name: Verify the original publishing workflow
         if: inputs.verified_run_id != ''

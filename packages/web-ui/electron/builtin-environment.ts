@@ -17,6 +17,14 @@ type BuiltinEnvironmentInput = {
   synchronizeShippedEnvironments: typeof synchronize
 }
 
+// Source folders omit the npm scope. Staged manifests keep the full package name.
+export function shippedEnvironmentResolver(packs: string, officialContent?: string) {
+  return (specifier: string) =>
+    officialContent
+      ? join(officialContent, 'environment-packages', specifier)
+      : join(packs, specifier.slice('@arcadia-eternity/'.length))
+}
+
 // Keep manual and scheduled requests in order through activation and rollback.
 export function createContentUpdater(
   library: Pick<ContentLibrary, 'pendingOfficialUpdateId' | 'updatePackage'>,

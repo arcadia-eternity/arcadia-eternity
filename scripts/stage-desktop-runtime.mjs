@@ -27,7 +27,7 @@ import { collectDesktopLicenses } from './desktop-runtime-licenses.mjs'
 import { verifyDesktopProductionDependencies } from './desktop-production-dependencies.mjs'
 import { locateDesktopSqliteBinary, stageDesktopSqlite, loadElectronRebuild } from './desktop-sqlite-native.mjs'
 import { normalizeRuntimeLinks, resolvePnpmInvocation } from './desktop-runtime-portability.mjs'
-import { withPreservedPnpmWorkspaceState } from './desktop-pnpm-deploy.mjs'
+import { installDesktopDependencies, pnpmVersion, withPreservedPnpmWorkspaceState } from './desktop-pnpm-deploy.mjs'
 import { stagePairedWebsite, verifyPairedWebsite } from './stage-paired-website.mjs'
 import { materializeLinklessModules } from './desktop-linkless-modules.mjs'
 
@@ -35,7 +35,6 @@ const exec = promisify(execFile)
 const repo = fileURLToPath(new URL('../', import.meta.url))
 const require = createRequire(import.meta.url)
 const semver = createRequire(new URL('../packages/pack-loader/package.json', import.meta.url))('semver')
-const pnpmVersion = '11.21.0'
 
 function inside(root, target) {
   const path = relative(root, target)
@@ -276,30 +275,24 @@ export async function stageDesktopRuntime({ output, online = false, allowIncompl
     const installedPnpm = (await exec(pnpm.command, [...pnpm.args, '--version'], { cwd: repo })).stdout.trim()
     if (installedPnpm !== pnpmVersion) throw new Error(`Desktop build requires pnpm ${pnpmVersion}`)
     const deployed = join(temp, 'deploy')
-    const flags = [
-      '--filter',
-      '@arcadia-eternity/server',
-      'deploy',
-      '--legacy',
-      '--prod',
-      '--frozen-lockfile',
-      '--ignore-scripts',
-      '--registry=https://registry.npmjs.org/',
-    ]
-    if (!online) flags.push('--offline')
-    flags.push(deployed)
     process.stderr.write(
       online
         ? 'Preparing locked production dependencies from the configured official registry.\n'
         : 'Preparing locked production dependencies using the local cache only.\n',
     )
     await withPreservedPnpmWorkspaceState(repo, () =>
-      exec(pnpm.command, [...pnpm.args, ...flags], { cwd: repo, maxBuffer: 16 * 1024 * 1024 }),
+      installDesktopDependencies(
+        repo,
+        deployed,
+        (flags, cwd) => exec(pnpm.command, [...pnpm.args, ...flags], { cwd, maxBuffer: 16 * 1024 * 1024 }),
+        { online },
+      ),
     )
     const runtime = join(temp, 'runtime')
     await mkdir(runtime)
-    // Replace pnpm's workspace links before auditing the deploy tree: these
-    // deliberately point at checkout sources and are never distribution files.
+    // Workspace command shims and install state point back to the scratch tree.
+    for (const entry of ['.bin', '.pnpm-workspace-state-v1.json', '.modules.yaml'])
+      await rm(join(deployed, 'node_modules', entry), { recursive: true, force: true })
     const workspacePackages = await materializeWorkspace(deployed)
     // Windows pnpm junctions contain absolute paths. Convert only contained links
     // before relocation; each native CI target verifies the relocated result.
@@ -357,8 +350,6 @@ export async function stageDesktopRuntime({ output, online = false, allowIncompl
     const catalog = await stageBundledOfficialEnvironmentPackages(baseManifest.version, officialContent, specifier =>
       join(repo, 'packs', specifier.slice('@arcadia-eternity/'.length)),
     )
-    // This absolute build-machine store path is not needed by Node and is not relocatable.
-    await rm(join(runtime, 'node_modules/.modules.yaml'), { force: true })
     await verifyDesktopProductionDependencies(runtime)
     const notices = await collectDesktopLicenses(runtime, {
       repositoryLicense: join(repo, 'LICENSE'),

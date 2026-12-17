@@ -5,7 +5,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { test } from 'node:test'
 import { promisify } from 'node:util'
-import { withPreservedPnpmWorkspaceState } from './desktop-pnpm-deploy.mjs'
+import { installDesktopDependencies, pnpmVersion, withPreservedPnpmWorkspaceState } from './desktop-pnpm-deploy.mjs'
 import { resolvePnpmInvocation } from './desktop-runtime-portability.mjs'
 
 const exec = promisify(execFile)
@@ -24,26 +24,28 @@ test(
   async t => {
     const { root, state } = await fixture(t)
     const pnpm = await resolvePnpmInvocation()
-    const run = args =>
+    const run = (args, cwd = root) =>
       exec(pnpm.command, [...pnpm.args, ...args], {
-        cwd: root,
+        cwd,
         env: { ...process.env, CI: 'true', HUSKY: '0' },
         timeout: 20000,
         maxBuffer: 1024 * 1024,
       })
     await mkdir(join(root, 'packages', 'server'), { recursive: true })
-    await mkdir(join(root, 'dev-addon'))
+    await mkdir(join(root, 'packages/dev-addon'))
     await writeFile(
       join(root, 'package.json'),
       JSON.stringify({
+        name: 'fixture-host',
         private: true,
-        packageManager: 'pnpm@11.21.0',
-        devDependencies: { 'development-addon': 'file:./dev-addon' },
+        dependencies: { 'fixture-server': 'workspace:*' },
+        packageManager: `pnpm@${pnpmVersion}`,
+        devDependencies: { 'development-addon': 'workspace:*' },
       }),
     )
     // Corepack resolves the package manager from the working directory. Keep
     // this isolated fixture pinned before invoking it, including --version.
-    assert.equal((await run(['--version'])).stdout.trim(), '11.21.0')
+    assert.equal((await run(['--version'])).stdout.trim(), pnpmVersion)
     await writeFile(join(root, 'pnpm-workspace.yaml'), 'packages:\n  - packages/*\n')
     await writeFile(
       join(root, 'packages', 'server', 'package.json'),
@@ -51,11 +53,11 @@ test(
     )
     await writeFile(join(root, 'packages', 'server', 'index.js'), 'export const value = 1\n')
     await writeFile(
-      join(root, 'dev-addon', 'package.json'),
+      join(root, 'packages/dev-addon', 'package.json'),
       JSON.stringify({ name: 'development-addon', version: '1.0.0', files: ['development.node'] }),
     )
     const marker = Buffer.from('development-only native addon bytes\0\xff', 'latin1')
-    await writeFile(join(root, 'dev-addon', 'development.node'), marker)
+    await writeFile(join(root, 'packages/dev-addon', 'development.node'), marker)
     const storeFlags = ['--store-dir', join(root, '.pnpm-store')]
     await run(['install', '--offline', '--ignore-scripts', ...storeFlags])
     const original = await readFile(state)
@@ -67,25 +69,7 @@ test(
     assert.deepEqual(await readFile(installedAddon), marker)
     assert.equal(JSON.parse(original).settings.dev, true)
     const deploy = name =>
-      run([
-        '--filter',
-        'fixture-server',
-        'deploy',
-        '--legacy',
-        '--prod',
-        '--frozen-lockfile',
-        '--offline',
-        '--ignore-scripts',
-        ...storeFlags,
-        join(root, name),
-      ])
-
-    // The unwrapped control proves that this exact pnpm version mutates the
-    // source workspace metadata even though deployment writes to another path.
-    await deploy('unwrapped-deploy')
-    assert.notDeepEqual(await readFile(state), original)
-    assert.equal(JSON.parse(await readFile(state, 'utf8')).settings.dev, false)
-    await writeFile(state, original)
+      installDesktopDependencies(root, join(root, name), (flags, cwd) => run([...flags, ...storeFlags], cwd))
 
     const assertSourcePreserved = async () => {
       assert.deepEqual(await readFile(state), original)
@@ -93,10 +77,22 @@ test(
       assert.deepEqual(await readFile(join(root, 'package.json')), originalManifest)
       assert.deepEqual(await readFile(join(root, 'pnpm-lock.yaml')), originalLock)
       assert.deepEqual(await readFile(installedAddon), marker)
-      assert.deepEqual(await readFile(join(root, 'dev-addon', 'development.node')), marker)
+      assert.deepEqual(await readFile(join(root, 'packages/dev-addon', 'development.node')), marker)
     }
+    // Check the isolated install, then simulate the older legacy deploy
+    // mutation so the wrapper's restoration still has a real change to undo.
+    await deploy('unwrapped-deploy')
+    const deployed = join(root, 'unwrapped-deploy')
+    assert.deepEqual(await readFile(join(deployed, 'pnpm-lock.yaml')), originalLock)
+    await assert.rejects(readFile(join(deployed, 'packages/server/index.js')), { code: 'ENOENT' })
+    await assert.rejects(readFile(join(deployed, 'node_modules/development-addon/development.node')), {
+      code: 'ENOENT',
+    })
+    await assertSourcePreserved()
+    const overwriteState = () => writeFile(state, JSON.stringify({ settings: { dev: false } }))
     const result = await withPreservedPnpmWorkspaceState(root, async () => {
       await deploy('wrapped-deploy')
+      await overwriteState()
       return 'deployed'
     })
     assert.equal(result, 'deployed')
@@ -106,6 +102,7 @@ test(
     await assert.rejects(
       withPreservedPnpmWorkspaceState(root, async () => {
         await deploy('failed-action-deploy')
+        await overwriteState()
         throw failure
       }),
       error => error === failure,

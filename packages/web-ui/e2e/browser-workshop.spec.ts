@@ -12,6 +12,9 @@ import { exportMediaCache, withMediaArchive } from '../electron/media-cache-arch
 import { ContentWorkspace } from '@arcadia-eternity/content-sdk/management-workspace'
 import { inspectNpmProject } from '@arcadia-eternity/pack-loader/node'
 import { fileURLToPath } from 'node:url'
+import { offlineDiscovery } from './helpers/offline-discovery'
+
+test.beforeEach(offlineDiscovery)
 
 async function packageArchive(manifest: Record<string, unknown>, extra: Record<string, Uint8Array> = {}) {
   const entries = Object.entries({ 'package.json': Buffer.from(JSON.stringify(manifest)), ...extra })

@@ -6,7 +6,7 @@
 
 ## 默认同源发行物
 
-支持 Node.js 24 和 pnpm 11.21.0。在干净源码目录执行：
+支持 Node.js 24 和 pnpm 11.28.10。在干净源码目录执行：
 
 ```sh
 pnpm install --frozen-lockfile
