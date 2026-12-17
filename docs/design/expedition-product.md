@@ -133,22 +133,39 @@ pnpm verify:expedition:toy
 
 ### CI 与发布边界
 
-[Expedition Toy](../../.github/workflows/expedition-toy.yml) 在 `codex/expedition-product` 的相关代码推送后自动构建、运行固定版本的 [Toy doctor](https://github.com/bilibili/toy/blob/d12bebabbd5d774c38c0324ea1e989b6a1060355/skills/toy/scripts/toy_doctor.py) 并在 Chromium 中打完一场。通过后保留 ZIP 14 天，独立任务使用校验过 SHA-256 的 Toy CLI v0.9.0 上传作者预览。普通推送不会提审。仅修改文档时可手动生成预览。
+[Expedition Toy Preview](../../.github/workflows/expedition-toy.yml) 构建单独的 ZIP，运行固定版本的 [Toy doctor](https://github.com/bilibili/toy/blob/d12bebabbd5d774c38c0324ea1e989b6a1060355/skills/toy/scripts/toy_doctor.py)，再用 Chromium 从包内打完一场。验包通过后保留产物 14 天，独立任务上传 B 站作者预览。
+
+| 触发方式                                                                        | 预览来源                                                                    |
+| ------------------------------------------------------------------------------- | --------------------------------------------------------------------------- |
+| 推送到 `codex/expedition-product` 或合入 `main`                                 | 该次推送的提交                                                              |
+| [Release Please](../../.github/workflows/release-please.yml) 发布客户端或基础包 | 对应标签指向的提交。联合发版只用客户端标签生成一次预览                      |
+| 手动运行预览                                                                    | 所选分支的当前提交。在 `main` 上可填写 `release_tag` 重建已经合入主线的版本 |
+
+主线提交修改 `.release-please-manifest.json` 时，普通推送让位给发版预览。重试 npm 发布不会触发预览。其他发布任务不等待 Toy 构建或上传。
+
+**首次启用主线**　将工作流合入默认分支，并在 GitHub Settings → Environments → `expedition-toy` 的部署分支名单中加入 `main`，保留 `codex/expedition-product`。发版预览从 `main` 调度，构建前解析标签并核对提交归属，无需为标签开放部署权限。
+
+环境变量 `TOY_ID` 为 `66961534888960`，`TOY_PREVIEW_PUBLIC_KEY` 为 PEM 公钥。环境密钥 `TOY_SESSION_TOKEN` 仅传给 Toy CLI 的上传步骤。测试作品保持密码可见，访问码不进入 CI。仓库公开，预览地址以密文写入日志。私钥位于本机 `~/.toy/expedition/preview-key.pem`。更换密钥时可生成新的 RSA 3072 位密钥对，更新公钥并重新预览。
+
+**查看预览**　在持有私钥的本机运行 `bash scripts/toy-preview.sh`。脚本默认查找当前分支在 GitHub 上最新提交的成功预览。也可以指定分支、发版标签或运行 ID。脚本向标准输出写入预览链接，在终端另行显示运行 ID。
 
 ```sh
-gh workflow run 457352920 --ref codex/expedition-product -f operation=preview
-gh run list --workflow 457352920 --branch codex/expedition-product --limit 3
+bash scripts/toy-preview.sh
+bash scripts/toy-preview.sh main
+bash scripts/toy-preview.sh "$RELEASE_TAG"
 ```
 
-仓库公开，作者预览地址以密文写入日志。预览成功后，在有对应私钥的本机运行 `bash scripts/toy-preview.sh <运行编号>` 获取地址。解密私钥位于 `~/.toy/expedition/preview-key.pem`，只有公钥进 GitHub。更换机器时可生成新的 RSA 3072 位密钥对，更新公钥后重新预览。
+**手动提审**　在 GitHub Actions 选择 [Expedition Toy · 提交审核](../../.github/workflows/expedition-toy-submit.yml)，选择预览所在的分支。通常两个输入框都留空，点击 Run workflow 即提交审核。命令行等价操作为 `gh workflow run expedition-toy-submit.yml --ref main`。
 
-**确认提审后**才运行下方命令。把 `PREVIEW_RUN_ID` 设为已试玩的成功预览编号。工作流核对来源仓库、工作流、分支、提交和预览步骤，直接复用对应 ZIP。分支有新提交、产物已过期或需要重试整套流程时，重新生成预览。审核期间用 `toy review-info 66961534888960` 查看回执。
+| 要提审的版本     | 如何选择                                                                                |
+| ---------------- | --------------------------------------------------------------------------------------- |
+| 分支当前提交     | 两项留空。若同一提交有多次成功预览，选最新生成且仍有效的产物                            |
+| 已发版的版本     | 选择 `main`，只填 `release_tag`。联合发版填客户端标签。即使主线已前进也可以按原标签提审 |
+| 指定某一次试玩包 | 只填 `preview_run_id`。同一提交多次构建时可锁定已试玩的那一份                           |
 
-```sh
-gh workflow run 457352920 --ref codex/expedition-product -f operation=submit -f preview_run_id="${PREVIEW_RUN_ID:?}"
-```
+查看与提审共用[预览查找脚本](../../scripts/resolve-toy-preview.mjs)。工作流核对仓库、分支、预览任务和实际上传的产物 ID，下载原 ZIP 并校验 SHA-256。普通预览必须匹配当前提交，发版预览必须匹配原标签。找不到匹配的预览时停止，不会改用旧提交或重新打包。
 
-GitHub Environment `expedition-toy` 只允许 `codex/expedition-product` 分支部署。环境变量 `TOY_ID` 为 `66961534888960`，`TOY_PREVIEW_PUBLIC_KEY` 为 PEM 公钥。环境密钥 `TOY_SESSION_TOKEN` 仅传入 Toy 上传步骤，构建任务不接触凭证。测试作品保持密码可见，更新只发送 ZIP，访问码不进入 CI。
+提审任务禁止直接重跑。先用 `toy review-info 66961534888960` 和 `toy mylist` 核实 B 站状态，确需重试再手动发起。产物过期后需重新预览。
 
 令牌最长 90 天。运行 `toy token list` 检查到期日期。轮换时用 `toy token create 66961534888960 --name github-actions-expedition --days 90 --json` 创建新令牌，将返回的 `token` 字段直接通过标准输入交给 `gh secret set TOY_SESSION_TOKEN --env expedition-toy`，避免输出令牌。验证新预览后撤销旧令牌。
 

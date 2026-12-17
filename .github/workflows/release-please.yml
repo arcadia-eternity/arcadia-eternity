@@ -63,6 +63,25 @@ jobs:
           CONTENT_TAG: ${{ steps.release.outputs['packs--tag_name'] }}
         run: node scripts/resolve-release-tags.mjs
 
+  # Dispatch once for a joint release. An npm retry must not upload another preview.
+  preview-expedition:
+    needs: release
+    if: >-
+      inputs.npm_tag == '' &&
+      (needs.release.outputs.client_release != '' || needs.release.outputs.base_tag != '')
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    continue-on-error: true
+    permissions:
+      actions: write
+    steps:
+      - name: Request a Toy preview from the release tag
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          TAG: ${{ needs.release.outputs.client_release || needs.release.outputs.base_tag }}
+        run: gh workflow run expedition-toy.yml --ref main -f release_tag="$TAG"
+
   publish-content:
     needs: [release, publish-sdk]
     if: >-
