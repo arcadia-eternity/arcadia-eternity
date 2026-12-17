@@ -51,7 +51,9 @@ export function restore(content: ExpeditionContent, scope: Owner, input: unknown
         shelf.some(k => content.rewards.item(k).freeOnly)
       )
         throw Error('Invalid reward board')
-      for (const key of keys) content.rewards.item(key)
+      for (const key of keys)
+        if (!!content.rewards.item(key).bind !== Object.hasOwn(phase.offers.bound, key))
+          throw Error('Invalid reward binding')
     }
     const others =
       phase.kind === 'battle'
@@ -65,6 +67,10 @@ export function restore(content: ExpeditionContent, scope: Owner, input: unknown
       content.index.getSpecies(m.species)
       content.index.getNature(m.nature)
       for (const move of m.skills) content.index.getSkill(move)
+      for (const [key, skills] of Object.entries(m.gems)) {
+        content.rewards.item('gem.' + key)
+        for (const skill of skills) content.index.getSkill(skill)
+      }
       if (m.ability) content.index.getMark(m.ability)
       if (m.emblem) content.index.getMark(m.emblem)
     }

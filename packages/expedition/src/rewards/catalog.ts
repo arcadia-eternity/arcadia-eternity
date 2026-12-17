@@ -15,6 +15,7 @@ export interface Reward {
   readonly rarity: Rarity
   readonly freeOnly?: boolean
   readonly supplyPrice?: number
+  readonly bind?: (run: Run, seed: string) => string
   readonly targets: (run: Run) => readonly string[]
   readonly apply: (c: Journey, target: string, benefits: Benefits) => Journey
 }
