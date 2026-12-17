@@ -203,6 +203,20 @@ test('a partner gem stays on the offered recipient after selection and reload', 
   const gems = page.locator('.traits').filter({ hasText: offer.title })
   await expect(gems).toContainText('× 1')
   await expect(gems).toContainText(offer.detail)
+  await expect
+    .poll(() =>
+      party.locator('.pet-icon').evaluateAll(
+        nodes =>
+          nodes.filter(node => {
+            const url = getComputedStyle(node).backgroundImage
+            return url !== 'none' && url !== 'url("")' && !node.querySelector('svg')
+          }).length,
+      ),
+    )
+    .toBe(3)
+  await expect
+    .poll(() => page.locator('.identity img').evaluate(node => (node as HTMLImageElement).naturalWidth))
+    .toBeGreaterThan(0)
   await gems.scrollIntoViewIfNeeded()
   await page.screenshot({ path: info.outputPath('partner.png') })
   await party.getByRole('button').filter({ hasNotText: offer.member }).first().click()
