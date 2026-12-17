@@ -6,13 +6,14 @@ import { createContentIndex, type ContentPrototypeData, type ContentIndex } from
 import type { HostCatalogExtension } from '@arcadia-eternity/battle/sandbox/effects'
 import { registerExpedition } from './content'
 import { defineSkillGems, gemMark } from './gems'
+import { standardPartnerGems } from './standard/partnerGems'
 import { standardGems } from './standard/gems'
 import { registerRewards, type RewardCatalog } from './rewards/catalog'
 import { standardEconomy } from './rewards/standard'
 import { captureExtension } from './run/combatCapture'
 
 export const internalPetMarks = Object.freeze([king, underworld, gemMark])
-const gems = defineSkillGems(standardGems)
+const gems = defineSkillGems(standardGems, standardPartnerGems)
 
 // Compose once at build time. Both the read-only index and the battle host see the same additions.
 export const expeditionExtension: HostCatalogExtension = {
@@ -52,9 +53,12 @@ export function prepareExpedition(
     pack.rewards ??
     registerRewards({
       ...standardEconomy,
-      revision: standardEconomy.revision + '-journey-3',
+      revision: standardEconomy.revision + '-journey-4',
+      // 6% overall target among gems; only rare, epic and legendary support partner effects.
+      partnerShare: 6 / (27 + 10 + 2.5),
+      preview: (member, skill) => gems.preview(index, member, skill),
       weights: { ...standardEconomy.weights, emblem: 8 },
-      compatibleRevisions: ['standard-1-gems', 'standard-1-gems-2'],
+      compatibleRevisions: ['standard-1-gems', 'standard-1-gems-2', 'standard-1-journey-3'],
       items: [...standardEconomy.items, ...gems.rewards(index), emblemReward(index)],
     })
   return registerExpedition(

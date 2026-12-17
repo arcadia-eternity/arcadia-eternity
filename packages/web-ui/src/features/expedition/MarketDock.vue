@@ -47,7 +47,14 @@ function name(key: string) {
   return item(key).title ?? rewardName(key)
 }
 function detail(key: string, target: string) {
-  return skillChanges(state.value.run, item(key), target) || item(key).detail
+  const reward = item(key)
+  const gem = reward.partnerGem
+  if (gem) {
+    const member = recipient(target)!
+    const n = (member.partnerGems?.[gem.id] ?? 0) + Number(!board.value.sold.includes(key))
+    return (n > 1 ? '共 ' + n + ' 颗，' : '') + gem.describe(member, n)
+  }
+  return skillChanges(state.value.run, reward, target) || reward.detail
 }
 function action(key: string, target: string) {
   const m = market.value

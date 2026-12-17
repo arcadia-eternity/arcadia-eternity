@@ -50,8 +50,12 @@ watch(
 )
 function moveInfo(id: string) {
   const base = props.content.index.getSkill(id)
-  const first = skillUpgrades(member.value, id)[0]
-  const value = first ? (item(first).gem?.preview(member.value, id) ?? base) : base
+  const current = member.value
+  const after =
+    picked.value && !current.skills.includes(id)
+      ? { ...current, skills: current.skills.map(s => (s === picked.value ? id : s)) }
+      : current
+  const value = props.content.rewards.preview?.(after, id) ?? base
   return [value.power && '威力 ' + value.power, '怒耗 ' + value.rage, value.priority && '先制 ' + value.priority]
     .filter(Boolean)
     .join(' · ')
@@ -139,6 +143,15 @@ function moveInfo(id: string) {
             .join('、')
         }}
       </p>
+      <template v-if="member.partnerGems">
+        <h4>精灵宝石</h4>
+        <div class="traits">
+          <span v-for="(count, key) in member.partnerGems" :key="key">
+            <strong>{{ item('partner.' + key).title }} × {{ count }}</strong>
+            {{ item('partner.' + key).partnerGem?.describe(member, count) }}
+          </span>
+        </div>
+      </template>
       <h4>队伍遗物</h4>
       <div v-if="Object.keys(run.relics).length" class="traits">
         <span v-for="(count, key) in run.relics" :key="key"

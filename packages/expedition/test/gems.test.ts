@@ -25,6 +25,7 @@ import {
   registerRewards,
   standardEconomy,
   standardGems,
+  standardPartnerGems,
 } from '../src'
 import { config, groups, data } from './base'
 
@@ -293,6 +294,173 @@ it('applies accuracy, cost, ordered hit-count hooks and one refund per cast afte
   } finally {
     await original.cleanup()
     await resume.cleanup()
+  }
+})
+
+const stacked = defineSkillGems(standardGems, standardPartnerGems)
+const combinedCatalog = createContentCatalog(expanded, index.revision, stacked.effects(createCatalog), ({ marks }) => ({
+  nativeExports: createEffects({ sdk, marks, id: k => k }),
+}))
+const combinedRewards = registerRewards({
+  ...standardEconomy,
+  revision: 'stacked',
+  partnerShare: 0.15,
+  items: stacked.rewards(index),
+  relics: [],
+})
+const combined = registerExpedition(index, groups, config, combinedRewards)
+
+it('deals bound partner gems and persists repeat acquisitions without touching the profile or trial moves', () => {
+  const given = party()
+  const member = given.run.team[0]
+  const reward = combinedRewards.item('partner.flow')
+  const only = registerExpedition(
+    index,
+    groups,
+    config,
+    registerRewards({
+      ...standardEconomy,
+      revision: 'flow',
+      items: [reward],
+      relics: [],
+    }),
+  )
+  let current = given
+  for (let n = 1; n <= 2; n++) {
+    const c: Journey = {
+      ...current,
+      run: { ...current.run, wins: n, phase: { kind: 'reward', round: 0, sequence: 0 } },
+    }
+    const window = marketWindow(only, c)
+    const dealt = window.actions.checkpoint.state
+    expect(boardOf(dealt).bound[reward.id]).toBe(member.id)
+    expect(window.actions.canExecute(window.take(reward.id, 'party'))).toBe(false)
+    const saved = checkpointFor(only, scope, n, dealt)
+    const reloaded = marketWindow(only, journey(restore(only, scope, JSON.parse(JSON.stringify(saved))).campaign))
+    reloaded.actions.execute(reloaded.take(reward.id, member.id))
+    current = reloaded.actions.checkpoint.state
+    expect(current.run.team[0].partnerGems).toEqual({ flow: n })
+    expect(current.profile).toEqual(given.profile)
+  }
+  expect(member.partnerGems).toBeUndefined()
+  expect(gemOpening(current.run.team[0])).toHaveLength(1)
+  current.run.team[0].partnerGems = { unknown: 1 }
+  expect(() => checkpointFor(only, scope, 3, current)).toThrow(/Unknown reward/)
+  expect(() => defineSkillGems([], [standardPartnerGems[0], standardPartnerGems[0]])).toThrow(/Invalid partner gem/)
+})
+
+it('applies focus and variety to the equipped attacks only and adds their power to move-level bonuses', async () => {
+  const c = party()
+  const m = c.run.team[0]
+  const move = 'skill_paida'
+  m.skills = [move, 'skill_lizhua']
+  m.gems = { force: [move] }
+  m.partnerGems = { focus: 2, variety: 1 }
+  const focus = combinedRewards.item('partner.focus')
+  const variety = combinedRewards.item('partner.variety')
+  expect(focus.targets(c.run)).toEqual([m.id])
+  expect(variety.targets(c.run)).toEqual([])
+  expect(stacked.preview(index, m, move).power).toBe(70)
+  m.skills[1] = 'skill_ruodiangongji'
+  expect(stacked.preview(index, m, move).power).toBe(78)
+  m.skills[1] = 'skill_shuipao'
+  expect(focus.targets(c.run)).toEqual([])
+  expect(variety.targets(c.run)).toEqual([m.id])
+  expect(stacked.preview(index, m, move).power).toBe(54)
+  expect(stacked.preview(index, m, 'skill_shuipao').power).toBe(72)
+  const foe = createMember(combined, 'peer', {
+    name: base.name,
+    species: m.species,
+    level: m.level,
+    skills: m.skills,
+    nature: base.nature,
+    ivs: base.ivs,
+  })
+  const ready = enterBattle(c, { id: 'test', kind: 'trainer', enemies: [foe] })
+  const host = new LocalBattleSystem(createHostBattle(combinedCatalog, battleInput(ready.run)), combinedCatalog)
+  try {
+    await host.ready()
+    await host.waitForPendingDecision()
+    const sides = (await host.getState(undefined, true)).players
+    expect(sides.map(p => p.team![0].skills!.slice(0, 2).map(s => s.power))).toEqual([
+      [54, 72],
+      [40, 60],
+    ])
+  } finally {
+    await host.cleanup()
+  }
+})
+
+it('settles eight hits once, drains real loss and restores only the active partner on both sides of a snapshot', async () => {
+  const c = party()
+  const move = 'skill_feiyesushe'
+  const pet = createMember(combined, 'volley', {
+    name: '拉奥叶',
+    species: 'pet_laaoye',
+    level: 35,
+    skills: [move, 'skill_paida'],
+    nature: base.nature,
+    ivs: base.ivs,
+  })
+  pet.hp = 0.35
+  pet.gems = Object.fromEntries(['calibrate', 'steady', 'salvo', 'efficient'].map(k => [k, [move]]))
+  pet.partnerGems = { flow: 2, renewal: 2, barrage: 2, drain: 2 }
+  const bench = c.run.team[0]
+  bench.partnerGems = { flow: 3, renewal: 3 }
+  bench.hp = 0.5
+  c.run.team = [pet, bench]
+  c.run.lead = pet.id
+  const foe = createMember(combined, 'defender', {
+    name: '休咻',
+    species: 'pet_xiuxiu',
+    level: 90,
+    skills: ['skill_qili'],
+    nature: base.nature,
+    ivs: base.ivs,
+  })
+  const input = battleInput(enterBattle(c, { id: 'volley', kind: 'trainer', enemies: [foe] }).run)
+  const start = () => new LocalBattleSystem(createHostBattle(combinedCatalog, input), combinedCatalog)
+  const first = start(),
+    restored = start()
+  async function turn(host: LocalBattleSystem) {
+    const action = (await host.waitForPendingDecision()).selections[0].find(a => a.type === 'use-skill')!
+    const before = (await host.getState(undefined, true)).players
+    const hits: number[] = [],
+      healing: number[] = [],
+      rage: number[] = []
+    const stop = host.BattleEvent(e => {
+      if (e.type === BattleMessageType.SkillUseEnd && e.data.user === pet.id) hits.push(e.data.landedHitCount!)
+      if (e.type === BattleMessageType.Heal && e.data.target === pet.id) healing.push(e.data.actualAmount!)
+      if (e.type === BattleMessageType.RageChange && e.data.player === before[0].id && e.data.reason === 'effect')
+        rage.push(e.data.after - e.data.before)
+    })
+    try {
+      await host.submitAction(action)
+      await host.waitForPendingDecision()
+      const after = (await host.getState(undefined, true)).players
+      const lost = before[1].team![0].currentHp - after[1].team![0].currentHp
+      expect(hits).toEqual([8])
+      expect(lost).toBeGreaterThanOrEqual(5)
+      expect(healing).toEqual([Math.floor(lost / 5), Math.floor(before[0].team![0].maxHp / 10)])
+      expect(rage).toEqual([20])
+      expect(after[0].team![1].currentHp).toBe(before[0].team![1].currentHp)
+      return { healing, rage, hits, lost }
+    } finally {
+      stop()
+    }
+  }
+  try {
+    await first.ready()
+    await first.waitForPendingDecision()
+    const snapshot = await first.createRuntimeSnapshot()
+    const actual = await turn(first)
+    await first.cleanup()
+    await restored.restoreRuntimeSnapshot(snapshot)
+    await restored.ready()
+    expect(await turn(restored)).toEqual(actual)
+  } finally {
+    await first.cleanup()
+    await restored.cleanup()
   }
 })
 

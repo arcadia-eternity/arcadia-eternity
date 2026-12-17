@@ -16,6 +16,10 @@ export interface Reward {
   readonly rarity: Rarity
   readonly freeOnly?: boolean
   readonly supplyPrice?: number
+  readonly partnerGem?: {
+    readonly id: string
+    readonly describe: (member: Member, stacks: number) => string
+  }
   readonly gem?: {
     readonly id: string
     readonly validate: (member: Member, skill: string) => void
@@ -44,6 +48,8 @@ export interface Relic {
 }
 export interface Economy {
   revision: string
+  preview?: (member: Member, skill: string) => GemPreview
+  partnerShare?: number
   /** Only additive releases able to replay previously dealt offers. */
   compatibleRevisions?: readonly string[]
   initial: number
@@ -57,6 +63,8 @@ export interface Economy {
 export function registerRewards(config: Economy) {
   const { revision, base, initial } = config
   if (!revision.trim() || !Number.isSafeInteger(initial) || initial < 0) throw Error('Invalid economy')
+  const partnerShare = config.partnerShare ?? 0
+  if (!Number.isFinite(partnerShare) || partnerShare < 0 || partnerShare > 1) throw Error('Invalid partner gem share')
   const items = new Map<string, Reward>()
   const relics = new Map<string, Relic>()
   const milestones = new Map<number, Relic[]>()
@@ -140,6 +148,8 @@ export function registerRewards(config: Economy) {
   }
   return Object.freeze({
     revision,
+    partnerShare,
+    preview: config.preview,
     compatibleRevisions: Object.freeze([...(config.compatibleRevisions ?? [])]),
     initial,
     base,

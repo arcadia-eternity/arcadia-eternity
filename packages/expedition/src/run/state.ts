@@ -27,6 +27,7 @@ export const member = z.strictObject({
     .refine(s => new Set(s).size === s.length),
   ability: id.optional(),
   emblem: id.optional(),
+  partnerGems: z.record(id, z.int().positive()).optional(),
   gems: z
     .record(
       id,
