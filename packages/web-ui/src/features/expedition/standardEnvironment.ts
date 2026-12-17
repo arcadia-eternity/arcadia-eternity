@@ -39,9 +39,9 @@ export async function acquireStandardContent(signal: AbortSignal) {
   })
   signal.throwIfAborted()
   const { material } = installation
-  material.resources = releaseMedia(material.resources, '', source => {
+  material.resources = releaseMedia(material.resources, '', (source, corrected) => {
     for (const skill of material.content.skills) {
-      if (skill.presentation?.sfx === source) delete skill.presentation.sfx
+      if (skill.presentation?.sfx === source) skill.presentation.sfx = corrected
     }
   })
   return leaseBrowserInstallation(installation)
