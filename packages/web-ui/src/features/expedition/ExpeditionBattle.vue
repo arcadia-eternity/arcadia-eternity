@@ -1,4 +1,7 @@
 <script setup lang="ts">
+import { swfPlayerKey } from '@/composition/swfPlayer'
+import { createBundledSwfFactory } from '@/services/swf/direct'
+import { movies } from 'virtual:expedition/manifest'
 import { hiddenBattleMarks } from '@/components/battle/markVisibility'
 import { computed, provide, onBeforeUnmount, onMounted, ref, shallowRef, watch } from 'vue'
 import {
@@ -37,6 +40,7 @@ const emit = defineEmits<{ saved: [save: Checkpoint]; error: [error: unknown] }>
 const [DefineOutcome, Outcome] = createReusableTemplate()
 const { environment, saves } = props
 const { content } = environment
+if (environment.standard) provide(swfPlayerKey, createBundledSwfFactory(movies))
 const save = shallowRef(restore(content, saves.owner, props.initial))
 const store = useBattleStore()
 const lifetime = new AbortController()

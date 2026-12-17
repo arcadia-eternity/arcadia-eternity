@@ -4,6 +4,7 @@ import { fileURLToPath, URL } from 'node:url'
 import { defineConfig, loadEnv, normalizePath, type UserConfig } from 'vite'
 import vue from '@vitejs/plugin-vue'
 import vueDevTools from 'vite-plugin-vue-devtools'
+import { expeditionPlugin } from './scripts/expedition-bundle.ts'
 import { buildWebInstallation } from './scripts/web-installation.mjs'
 import AutoImport from 'unplugin-auto-import/vite'
 import Components from 'unplugin-vue-components/vite'
@@ -35,6 +36,7 @@ function buildCommitHash(): string {
 
 // https://vite.dev/config/
 export default defineConfig(async ({ mode }): Promise<UserConfig> => {
+  const expedition = expeditionPlugin()
   const toy = mode === 'expedition-toy'
   const env = loadEnv(mode, process.cwd())
   const environmentProject = toy ? undefined : process.env.ARCADIA_WEB_ENVIRONMENT_PROJECT?.trim() || undefined
@@ -91,7 +93,7 @@ export default defineConfig(async ({ mode }): Promise<UserConfig> => {
         },
       },
     },
-    worker: { format: 'es' },
+    worker: { format: 'es', plugins: () => [expedition()] },
     optimizeDeps: {
       include: [
         'element-plus/es',
@@ -119,6 +121,7 @@ export default defineConfig(async ({ mode }): Promise<UserConfig> => {
     },
     assetsInclude: ['**/*.swf'], // 确保SWF文件被识别为资源
     plugins: [
+      expedition(),
       toy && {
         name: 'toy-svg-references',
         enforce: 'pre',

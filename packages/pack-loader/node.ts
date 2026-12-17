@@ -18,6 +18,7 @@ export {
   stageCatalogProject,
   withShippedCatalogArchive,
   withShippedEnvironmentProject,
+  withBundledEnvironmentProject,
 } from './src/npm/official-host'
 export { compileEffectModule } from './src/npm/effect-artifact'
 export { sandboxEnvironmentFor } from './src/effect-environment'

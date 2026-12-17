@@ -1,4 +1,7 @@
 import type { HostBattleInput } from '@arcadia-eternity/battle/host'
+import { environmentDigest } from '@arcadia-eternity/battle/sandbox/effects'
+import { digest } from 'virtual:expedition/manifest'
+import CustomWorker from './customWorker?worker'
 import ExpeditionWorker from './worker?worker'
 import { resolveEnvironmentBattleOptions, resolveEnvironmentMechanics } from '@arcadia-eternity/const'
 import { prepareExpedition, type ExpeditionSource } from '@arcadia-eternity/expedition'
@@ -20,7 +23,7 @@ export async function openExpeditionEnvironment(
       ? await (await import('./standardEnvironment')).acquireStandardContent(signal)
       : await acquireLocalContent(environmentId)
   if (!local) throw new Error('远征需要已安装的对战环境')
-  const pool = createBrowserBattleWorkers(() => new ExpeditionWorker())
+  const pool = createBrowserBattleWorkers(() => (pack === 'standard' ? new ExpeditionWorker() : new CustomWorker()))
   let detach: (() => void) | undefined
   let closed = false
   let previous: Awaited<ReturnType<typeof pool.create>> | undefined
@@ -43,6 +46,8 @@ export async function openExpeditionEnvironment(
     const { rules, effectIds, effectMarkRelations, environmentVersion, gameplayRevision } = local
     const environment = await local.readRuntime(signal)
     signal.throwIfAborted()
+    if (pack === 'standard' && environmentDigest(environment) !== digest)
+      throw Error('标准远征内容与客户端发行版本不匹配')
     const source =
       pack === 'standard'
         ? (await import('./standardEnvironment')).standardSource(local.content, environment.data)
@@ -65,6 +70,7 @@ export async function openExpeditionEnvironment(
     })
     return {
       content,
+      standard: pack === 'standard',
       close,
       status: () => pool.status(),
       async create(input: HostBattleInput, battleSignal: AbortSignal) {

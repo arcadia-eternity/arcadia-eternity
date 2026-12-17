@@ -4,6 +4,8 @@ import { prepareLocalBattle } from './helpers/local-battle-fixture'
 test('standard departure, battle, market, second encounter and reload stay on the player route', async ({ page }) => {
   test.setTimeout(180_000)
   const errors: string[] = []
+  const swf = process.env.PLAYWRIGHT_EXPEDITION_LIVE_MEDIA === 'swf'
+  if (swf) await page.addInitScript(() => localStorage.setItem('gameSetting.battleRenderer', JSON.stringify('swf')))
   const bases: string[] = []
   page.on('pageerror', e => errors.push(e.message))
   page.on('request', r => {
@@ -36,6 +38,10 @@ test('standard departure, battle, market, second encounter and reload stay on th
   if (!scene) throw Error('Missing battlefield')
   const installed = bases.length
   expect(installed).toBeGreaterThan(0)
+  if (swf) {
+    await expect(page.locator('.battle-scene ruffle-player')).toHaveCount(2, { timeout: 60000 })
+    await expect(page.locator('.battle-scene iframe, .battle-scene [data-testid="pet-static-fallback"]')).toHaveCount(0)
+  }
   const pass = button('放弃捕捉')
   for (let n = 0; n < 12; n++) {
     await expect(page.locator('[data-skill-base-id="skill_paida"]:enabled').or(pass)).toBeVisible()

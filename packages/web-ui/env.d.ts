@@ -1,5 +1,13 @@
 /// <reference types="vite/client" />
 
+declare module 'virtual:expedition/effects' {
+  const bundle:import('@arcadia-eternity/battle/sandbox/effects').BundledEffects
+  export default bundle
+}
+declare module 'virtual:expedition/manifest' {
+  export const movies:readonly string[]
+  export const digest:string
+}
 declare const __HAS_BASE_SKINS__: boolean
 declare const __RUFFLE_RUNTIME_SHA256__: Readonly<Record<string, string>>
 

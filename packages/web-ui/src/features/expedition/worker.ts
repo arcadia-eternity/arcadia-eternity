@@ -1,4 +1,6 @@
 import { exposeHostWorker } from '@arcadia-eternity/battle/sandbox/effects'
 import { expeditionExtension } from '@arcadia-eternity/expedition'
 
-exposeHostWorker({ extension: expeditionExtension })
+import bundle from 'virtual:expedition/effects'
+
+exposeHostWorker({ extension: expeditionExtension, bundle })
