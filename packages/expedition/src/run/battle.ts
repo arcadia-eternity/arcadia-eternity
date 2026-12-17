@@ -1,3 +1,5 @@
+import { validateRoute } from '../world/validate'
+import { grow } from '../world/roster'
 import { captureActionId, captureOpening, reconcileCapsules } from './combatCapture'
 import { recordCapture } from './capture'
 import { gemOpening } from '../gems'
@@ -60,6 +62,7 @@ export function canThrowCapsule(content: ExpeditionContent, c: Journey) {
 }
 export function journeyBattleInput(content: ExpeditionContent, c: Journey): HostBattleInput {
   const { run } = c
+  validateRoute(content, run)
   const input = battleInput(run)
   if (run.phase.kind !== 'battle') throw Error('No encounter')
   const e = run.phase.encounter
@@ -135,12 +138,15 @@ export function observeBattle(
       if (winner !== identity(key, 'player'))
         return { campaign: { ...c, run: { ...carried, phase: { kind: 'failed' as const } } }, hatched: [] }
       const e = c.run.phase.encounter
-      const { run: next, bonuses } = content.rewards.victory({ ...carried, wins: carried.wins + 1 }, e.kind)
+      const { run: rewarded, bonuses } = content.rewards.victory({ ...carried, wins: carried.wins + 1 }, e.kind)
+      const next = grow(content, rewarded)
       const rewards = hatchery.victory(c.profile, 1 + bonuses.incubation)
       let profile = rewards.profile
       if (e.kind === 'leader' || e.kind === 'champion') profile = award(profile, { kind: e.kind, id: e.id })
       if (e.kind === 'final') profile = award(profile, { kind: 'clear', starters: next.starters })
       const target = e.enemies[0]
+      if (e.invitation)
+        return { campaign: recordCapture(content, { ...c, run: next, profile }, target, 0), hatched: rewards.hatched }
       const family = content.forSpecies(target.species)
       const capture =
         e.capture && family && content.canCapture(family, profile, e.kind) && Object.values(next.capsules).some(Boolean)

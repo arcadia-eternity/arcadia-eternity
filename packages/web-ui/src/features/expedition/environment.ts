@@ -1,14 +1,14 @@
 import type { HostBattleInput } from '@arcadia-eternity/battle/host'
 import ExpeditionWorker from './worker?worker'
 import { resolveEnvironmentBattleOptions, resolveEnvironmentMechanics } from '@arcadia-eternity/const'
-import { prepareExpedition, type ExpeditionPack } from '@arcadia-eternity/expedition'
+import { prepareExpedition, type ExpeditionSource } from '@arcadia-eternity/expedition'
 import { acquireLocalContent } from '@/services/localContent'
 import { createBrowserBattleWorkers } from '@/services/sandboxBattleWorkers'
 import { useGameDataStore } from '@/stores/gameData'
 
 // The run owns the installed content lease and display. Each battle owns only its host.
 // Only the app composition root can supply a build-bound worker pool.
-export async function openExpeditionEnvironment(pack: ExpeditionPack, signal: AbortSignal, environmentId?: string) {
+export async function openExpeditionEnvironment(pack: ExpeditionSource, signal: AbortSignal, environmentId?: string) {
   signal.throwIfAborted()
   const data = useGameDataStore()
   const local = await acquireLocalContent(environmentId)

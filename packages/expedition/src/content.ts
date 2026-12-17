@@ -1,3 +1,4 @@
+import { compileWorld, type WorldDefinition } from './world/registry'
 import type { RewardCatalog } from './rewards/catalog'
 import { standardRewards } from './rewards/standard'
 import type { Profile } from './profile/profile'
@@ -25,6 +26,8 @@ export function registerExpedition(
   groups: unknown,
   input: unknown,
   rewards: RewardCatalog = standardRewards,
+  definitionInput?: WorldDefinition,
+  nameOf: (key: string) => string = key => key,
 ) {
   const config = z.strictObject({ revision: id, natures: ids, families: z.array(definition) }).parse(input)
   if (!config.natures.length) throw Error('Missing natures')
@@ -87,12 +90,20 @@ export function registerExpedition(
           gate.roster.filter(key => !!p.collection[key]).length >= gate.minimum))
     )
   }
+  const world = definitionInput ? compileWorld(index, key => bySpecies.get(key), definitionInput, nameOf) : undefined
   return {
+    world,
     canCapture,
     rewards,
     index,
     revision: sha256Hex(
-      JSON.stringify([index.revision, rewards.revision, config, [...bySpecies].map(([species, f]) => [species, f.id])]),
+      JSON.stringify([
+        index.revision,
+        rewards.revision,
+        config,
+        [...bySpecies].map(([species, f]) => [species, f.id]),
+        ...(world ? [world.spec] : []),
+      ]),
     ),
     natures: Object.freeze(config.natures),
     families: Object.freeze(config.families),

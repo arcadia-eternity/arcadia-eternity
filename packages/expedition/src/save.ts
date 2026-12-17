@@ -1,3 +1,4 @@
+import { validateRoute } from './world/validate'
 import { z } from 'zod'
 import type { ExpeditionContent } from './content'
 import { count, id } from './profile/eggs'
@@ -39,6 +40,7 @@ export function restore(content: ExpeditionContent, scope: Owner, input: unknown
       new Set(run.starters).size !== run.starters.length
     )
       throw Error('Invalid run')
+    validateRoute(content, run)
     content.rewards.benefits(run)
     const phase = run.phase
     if (phase.kind === 'reward' && phase.offers) {

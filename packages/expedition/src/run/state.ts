@@ -47,10 +47,14 @@ const team = z
 export const encounter = z
   .strictObject({
     id,
+    location: id.optional(),
+    region: id.optional(),
+    invitation: z.boolean().optional(),
     kind: z.enum(['wild', 'trainer', 'leader', 'champion', 'final']),
     enemies: team.refine(s => s.every(m => m.hp > 0)),
     capture: z.strictObject({ baseChance: z.number().positive().max(1), hidden: id.optional() }).optional(),
   })
+  .refine(e => !e.invitation || (!e.capture && e.kind === 'leader' && e.enemies.length === 1))
   .refine(e => !e.capture || (e.enemies.length === 1 && e.kind !== 'trainer' && e.kind !== 'champion'))
 export type Encounter = z.infer<typeof encounter>
 const phase = z.discriminatedUnion('kind', [
@@ -85,6 +89,11 @@ export const runSchema = z
     seed: id,
     serial: count,
     story: id,
+    path: z
+      .array(id)
+      .max(6)
+      .refine(s => new Set(s).size === s.length)
+      .optional(),
     starters: z.array(id).min(1).max(6),
     wins: count.max(standardLength),
     team,

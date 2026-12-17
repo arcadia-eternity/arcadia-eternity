@@ -1,4 +1,5 @@
-import { createContentIndex, type ContentPrototypeData } from '@arcadia-eternity/battle/engine'
+import type { WorldDefinition } from './world/registry'
+import { createContentIndex, type ContentPrototypeData, type ContentIndex } from '@arcadia-eternity/battle/engine'
 import type { HostCatalogExtension } from '@arcadia-eternity/battle/sandbox/effects'
 import { registerExpedition } from './content'
 import { defineSkillGems, standardGems } from './gems'
@@ -17,13 +18,16 @@ export const expeditionExtension: HostCatalogExtension = {
 }
 
 export interface ExpeditionPack {
+  world?: WorldDefinition
+  nameOf?: (species: string) => string
   groups: unknown
   config: unknown
   rewards?: RewardCatalog
 }
 
+export type ExpeditionSource = ExpeditionPack | ((index: ContentIndex) => ExpeditionPack)
 export function prepareExpedition(
-  pack: ExpeditionPack,
+  source: ExpeditionSource,
   base: ContentPrototypeData,
   revision: string,
   effectIds?: readonly string[],
@@ -35,6 +39,7 @@ export function prepareExpedition(
       effectIds: [...(effectIds ?? []), ...gems.effectIds, ...captureExtension.effectIds],
     },
   )
+  const pack = typeof source === 'function' ? source(index) : source
   const rewards =
     pack.rewards ??
     registerRewards({
@@ -42,5 +47,5 @@ export function prepareExpedition(
       revision: standardEconomy.revision + '-gems',
       items: [...standardEconomy.items, ...gems.rewards(index)],
     })
-  return registerExpedition(index, pack.groups, pack.config, rewards)
+  return registerExpedition(index, pack.groups, pack.config, rewards, pack.world, pack.nameOf)
 }
