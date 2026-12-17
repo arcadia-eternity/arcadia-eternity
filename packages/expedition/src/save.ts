@@ -97,7 +97,12 @@ export function restore(content: ExpeditionContent, scope: Owner, input: unknown
       const f = content.forSpecies(phase.target.species)
       if (!f || !content.canCapture(f, profile, run.wins === standardLength ? 'final' : 'wild'))
         throw Error('Unavailable capture')
-      if (phase.kind === 'recruit' && !profile.collection[f.id]) throw Error('Missing recruit')
+      if (phase.kind === 'recruit') {
+        const entry = profile.collection[f.id]
+        if (!entry) throw Error('Missing recruit')
+        if (phase.hidden && (!entry.hidden.includes(phase.hidden) || f.trial.includes(phase.hidden)))
+          throw Error('Invalid recruitment move')
+      }
     }
   }
   return save

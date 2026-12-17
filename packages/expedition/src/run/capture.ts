@@ -27,6 +27,15 @@ export function recordCapture(
   const family = content.forSpecies(target.species)
   if (!family || !content.canCapture(family, c.profile, c.run.wins === standardLength ? 'final' : 'wild'))
     throw Error('Unknown partner')
+  // Partners outside the egg pools have no hatch to roll their family moves.
+  // Keep the actual wild move when present. An invitation or finale grants
+  // a remaining family move without changing the encounter or its loadout.
+  const learned = c.profile.collection[family.id]?.hidden ?? []
+  if (!family.egg && !hidden) {
+    const pool = [...family.common, ...family.rare].filter(id => !learned.includes(id))
+    const rng = new GameRng(identity(c.run.seed, c.run.wins, target.id, 'recruit-move'))
+    hidden = rng.shuffle(pool)[0]
+  }
   const profile = collect(
     content,
     c.profile,
@@ -39,7 +48,7 @@ export function recordCapture(
     run: {
       ...c.run,
       missed: c.run.missed?.wins === c.run.wins ? undefined : c.run.missed,
-      phase: { kind: 'recruit', target, attempt },
+      phase: { kind: 'recruit', target, attempt, ...(hidden && !learned.includes(hidden) ? { hidden } : {}) },
     },
   }
 }
