@@ -1,6 +1,11 @@
 import { prepareSkillParameters, type SkillParameterPolicy } from '@arcadia-eternity/const'
 import * as sdk from '../../authoring'
-import { createContentCatalog } from '../engine/content/definition-catalog'
+import {
+  createContentCatalog,
+  type ContentPrototypeData,
+  type TrustedEffectFactory,
+  type BehaviorCatalogRegistrations,
+} from '../engine/content/definition-catalog'
 import { ArenaEffectModule } from './effect-module'
 import {
   SandboxFault,
@@ -16,7 +21,15 @@ import { bundledLoader, type BundledEffects } from './native-factories'
 // Set by the host only. Never taken from the environment or session input.
 type EffectFactories = Pick<ArenaEffectModule, 'createCatalog' | 'createEffects'>
 export type NativeEffectLoader = (artifact: EffectModuleArtifact) => Promise<EffectFactories>
+/** Compile-time host registrations. Never transported with a package or battle request. */
+export interface HostCatalogExtension {
+  readonly revision: string
+  readonly actions: NonNullable<BehaviorCatalogRegistrations['actions']>
+  extend(data: ContentPrototypeData): ContentPrototypeData
+  effects(parent: TrustedEffectFactory): TrustedEffectFactory
+}
 export interface SandboxContentOptions {
+  readonly extension?: HostCatalogExtension
   readonly loadNativeModule?: NativeEffectLoader
   readonly bundle?: BundledEffects
   readonly grouping?: 'package' | 'environment'
@@ -91,25 +104,27 @@ export async function prepareSandboxContent(environment: SandboxEnvironment, opt
       ),
     )
     const tuned = await prepareSkillParameters(environment.data, environment.revision, options.skillParameters)
-    const content = createContentCatalog(
-      tuned.data,
-      tuned.revision,
-      marks => {
-        const effects = new Map(),
-          parameters = new Map()
-        for (const [i, entry] of environment.modules.entries())
-          if (entry.role === 'catalog') {
-            const catalog = moduleFor(i).createCatalog(marks, entry.artifact.packageId, options.catalogMs)
-            for (const [id, effect] of catalog.effects) {
-              if (effects.has(id))
-                throw new SandboxFault('artifact', entry.artifact.packageId, `Duplicate effect ${id}`)
-              effects.set(id, effect)
-            }
-            for (const [id, parameter] of catalog.parameters) parameters.set(id, parameter)
+    const createEffects: TrustedEffectFactory = marks => {
+      const effects = new Map(),
+        parameters = new Map()
+      for (const [i, entry] of environment.modules.entries())
+        if (entry.role === 'catalog') {
+          const catalog = moduleFor(i).createCatalog(marks, entry.artifact.packageId, options.catalogMs)
+          for (const [id, effect] of catalog.effects) {
+            if (effects.has(id)) throw new SandboxFault('artifact', entry.artifact.packageId, `Duplicate effect ${id}`)
+            effects.set(id, effect)
           }
-        return { effects, parameters }
-      },
+          for (const [id, parameter] of catalog.parameters) parameters.set(id, parameter)
+        }
+      return { effects, parameters }
+    }
+    const extension = options.extension
+    const content = createContentCatalog(
+      extension ? extension.extend(tuned.data) : tuned.data,
+      extension ? JSON.stringify([tuned.revision, extension.revision]) : tuned.revision,
+      extension ? extension.effects(createEffects) : createEffects,
       ({ marks }) => ({
+        actions: extension?.actions,
         nativeExports: environment.modules.flatMap((entry, index) => {
           if (entry.role === 'behaviors' && ![...usedExports].some(id => id.startsWith(`${entry.namespace}:`)))
             return []
