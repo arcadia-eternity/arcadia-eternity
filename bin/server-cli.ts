@@ -118,6 +118,12 @@ export async function runServerCli(args: string[]): Promise<number> {
       'Prepare content using existing local artifacts/cache only',
       process.env.ARCADIA_OFFLINE_CONTENT === '1',
     )
+    .addOption(
+      new Option('--effect-runtime <mode>', 'Use native effects only for trusted official server packages')
+        .choices(['sandbox', 'native'])
+        .default('sandbox')
+        .env('ARCADIA_SERVER_EFFECT_RUNTIME'),
+    )
     .option(
       '--allow-third-party-content',
       'Permit acquiring third-party prepared content (does not grant server execution)',
@@ -185,6 +191,7 @@ export async function runServerCli(args: string[]): Promise<number> {
       contentSources?: string
       npmRegistry?: string
       offlineContent?: boolean
+      effectRuntime: 'sandbox' | 'native'
       allowThirdPartyExecution?: boolean
       allowThirdPartyContent?: boolean
       workshopCheck: WorkshopCheckMode
@@ -242,6 +249,8 @@ export async function runServerCli(args: string[]): Promise<number> {
       !desktopControl
     )
       throw new Error('Desktop options require the private desktop host')
+    if (options.effectRuntime === 'native' && (desktopControl || options.allowThirdPartyExecution))
+      throw new Error('Native effects require an official server without third-party execution')
     if (options.desktopClientEnvironments && !(desktopControl && options.desktopManagedNetwork))
       throw new Error('Client environments require managed desktop hosting')
     if (!desktopControl && (options.npmProject?.length ?? 0) > 1)
@@ -535,6 +544,7 @@ export async function runServerCli(args: string[]): Promise<number> {
         desktopWorkspace?.knowsOfficialMaterial ??
         (await serverOfficialMaterials(config.dataDirectory, bundledPackageRoot)),
       ...battleCapacity,
+      effectRuntime: options.effectRuntime,
       grafanaCloudMetrics,
       webRoot,
       webAutoConnect: options.webAutoConnect === 'true',

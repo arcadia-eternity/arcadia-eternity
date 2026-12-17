@@ -1,14 +1,14 @@
-# TypeScript 效果的 Arena / Comlink 执行宿主
+# TypeScript 效果的执行宿主
 
-此实现接续 [#218](https://github.com/arcadia-eternity/arcadia-eternity/issues/218) 和 [#269](https://github.com/arcadia-eternity/arcadia-eternity/issues/269) 的实验。每个活动对局独占一个 Worker 会话。浏览器本地与 P2P 主机使用有界 Worker 池，按包创建独立 QuickJS Runtime、Context、WASM 内存和 Arena；服务端房间也使用有界 Worker 池，在每个 Worker 内用一个 VM 装载固定环境的全部效果。健康 Worker 可顺序处理多局，保留已加载的逻辑目录。
+此实现接续 [#218](https://github.com/arcadia-eternity/arcadia-eternity/issues/218) 和 [#269](https://github.com/arcadia-eternity/arcadia-eternity/issues/269) 的实验。每个活动对局独占一个 Worker 会话。浏览器本地与 P2P 主机使用有界 Worker 池，按包创建独立 QuickJS Runtime、Context、WASM 内存和 Arena。社区服默认在每个 Worker 内用一个 QuickJS VM 装载固定环境的全部效果。官服部署选择 [Node 原生执行](server-runtime.md#官服效果执行)，由 V8 直接加载同一份封闭 ESM 制品。
 
 ## 作者合同与宿主生命周期
 
 Effect 遵守 [状态归属与引用生命周期](effect-sdk.md#状态归属与引用生命周期)：逻辑与不可变定义可以长驻；跨触发的可变状态必须归属引擎管理的战斗实体。调用上下文仅在当前同步回调内有效，作者不得自行保留它或将本局对象存入长驻模块、闭包及私有容器中供以后使用。持续绑定与稳定引用由 SDK 按其生命周期管理。
 
-项目在设计上不支持作者隐藏状态，不负责保存、恢复或重置任意模块变量和闭包状态。此边界是作者编程合同，不以禁止闭包、静态证明任意 TypeScript 无状态或检测全部违规作为实现前提。VM 的能力限制、执行预算和已有过期上下文检查继续生效；遵守作者合同也不替代第三方代码的宿主准入与隔离。
+项目在设计上不支持作者隐藏状态，不负责保存、恢复或重置任意模块变量和闭包状态。此边界是作者编程合同，不以禁止闭包、静态证明任意 TypeScript 无状态或检测全部违规作为实现前提。沙盒模式保留 VM 的能力限制、执行预算和过期上下文检查。第三方代码仍须经过宿主准入与隔离。
 
-包如何分组到 VM、逻辑实例存活多久以及 Worker 是否池化属于宿主策略，效果不能依赖这些选择。`BattleWorkerManager` 的 `vmGrouping` 支持 `package`（默认）与 `environment`；`reuseWorkers` 默认关闭。浏览器入口显式启用按包分组和池化；服务端每个 `RoomRegistry` 启用环境分组和池化，并在关闭时释放自己的池。并行对局仍分别使用 Worker；“一个 VM”指一个 Worker 中固定环境的全部模块，不是跨线程共用一个 VM。
+包如何分组到 VM、逻辑实例存活多久以及 Worker 是否池化属于宿主策略，效果不能依赖这些选择。`BattleWorkerManager` 的 `vmGrouping` 支持 `package`（默认）与 `environment`；`reuseWorkers` 默认关闭。浏览器入口显式启用按包分组和池化；服务端每个 `RoomRegistry` 启用环境分组和池化，并在关闭时释放自己的池。启用复用时，环境材料和技能参数一致的并行对局可共享 Worker 和已编译目录，每局独立维护战斗状态和订阅。原生模式跳过 VM 分组。
 
 池在第一次开局时装载环境，之后按完整捕获的环境数据和代码匹配空闲 Worker，不只比较 revision。同名 revision 下修改代码也不会复用旧目录。新环境按需加载，容量满时可淘汰不匹配的空闲 Worker；没有空闲容量时，产品入口按配置进入有界 FIFO 队列。活动对局始终保留自己的环境。
 
@@ -17,13 +17,13 @@ Effect 遵守 [状态归属与引用生命周期](effect-sdk.md#状态归属与�
 - `@arcadia-eternity/battle/sandbox`：Arena 效果模块、Worker 管理器及 TypeScript 合同。
 - `@arcadia-eternity/battle/sandbox/node`：Node Worker 工厂；浏览器使用静态 `sandbox/worker` 入口，由 Vite 打包。
 - `quickjs-emscripten-sync` 的 Arena 负责 VM 内外转换、代理及句柄；Comlink 负责主线程与 Worker 的异步调用和事件。没有自定义 RPC 协议、通用对象编码器或 Map/Set 同步实现。
-- 原生引擎和 SDK 在 Worker 内执行。作者模块顶层、`createEffects`、`build`、自定义计算及回调在分配给它的 VM 内执行；同一个引擎调用栈中的 SDK 调用与回调同步重入。
+- 原生引擎和 SDK 在 Worker 内执行。沙盒模式下，作者模块顶层、`createEffects`、`build`、自定义计算及回调在分配给它的 VM 内执行；同一个引擎调用栈中的 SDK 调用与回调同步重入。
 
 `compileEffectModule` 使用固定 Rolldown 配置将 TypeScript 和依赖编译为封闭 ESM 文本，不执行作者顶层代码，不读取作者插件配置。依赖真实路径必须位于捕获的安装目录内；Node 内建模块、远程依赖和残留运行时 import 被拒绝。SDK 导入替换为宿主能力入口，避免打包出另一份引擎。
 
-内容包只发布普通效果模块和元数据。基础包的唯一效果入口为 `@arcadia-eternity/data-pack-base/effects`，导出 `createCatalog`、`createEffects` 及供可信工具使用的参考函数，不包含 VM 制品或执行器。宿主从普通模块选取效果工厂，复用 `compileEffectModule` 准备 VM 源码；未使用的宿主辅助导出被剔除，作者模块初始化仍在 VM 内执行。浏览器、CLI 和服务端的构建由宿主插件嵌入编译结果，TypeScript Node 源码启动则由宿主即时编译。
+内容包只发布普通效果模块和元数据。基础包的唯一效果入口为 `@arcadia-eternity/data-pack-base/effects`，导出 `createCatalog`、`createEffects` 及供可信工具使用的参考函数，不包含 VM 制品或执行器。宿主从普通模块选取效果工厂，复用 `compileEffectModule` 准备封闭 ESM 制品，剔除未使用的宿主辅助导出。浏览器、CLI 和服务端的构建由宿主插件嵌入编译结果，TypeScript Node 源码启动则由宿主即时编译。
 
-`prepareNpmProject` 只读取数据、校验 schema／静态引用并编译封闭的效果源码，返回只读数据索引和深冻结的 `sandbox` 配方，不创建 VM、不执行模块顶层或工厂。官方包的生产加载器也使用静态索引和同一配方。环境首次在 Worker 中使用时创建 VM，并检查实际导出、工厂和绑定；池中的后续对局复用已经验证的逻辑目录。客户端数据／资源加载使用 `PackMetadataLoader`；官方效果 ID、模板说明和关联表来自构建生成的静态 `data-pack-base/metadata`，不构建可执行目录。
+`prepareNpmProject` 只读取数据、校验 schema／静态引用并编译封闭的效果源码，返回只读数据索引和深冻结的 `sandbox` 配方，不创建 VM、不执行模块顶层或工厂。官方包的生产加载器也使用静态索引和同一配方。首次开局时 Worker 按宿主策略加载制品，检查实际导出、工厂和绑定。池中的后续对局复用已经验证的逻辑目录。客户端数据／资源加载使用 `PackMetadataLoader`；官方效果 ID、模板说明和关联表来自构建生成的静态 `data-pack-base/metadata`，不构建可执行目录。
 
 基础包的 `watch:code` 更新普通 `effects.js` 和构建身份；宿主插件监听编译实际读取的依赖，将更新传播到 CLI／服务端 watch 和浏览器开发服务。依赖出现语法错误后继续监听，修复后重新编译。包内不再生成 `sandbox.js`，无需额外生成任务。CLI 发布目录同时包含静态 Worker 入口及其依赖，搬迁后仍可离线对局。
 
@@ -57,7 +57,7 @@ Arena 1.11.0 的 `unregister` 不释放自动转换映射。`arena-session.ts` �
 
 ## 容量与空闲保留配置
 
-每局独占一个 Worker，从准备开始到清理完成占用一个名额。空闲保留数与并发上限独立：流量增加时按需创建，结束后仅保留不超过 `maxIdleWorkers` 个健康 Worker，多出的立即回收。这是空闲保留上限，启动时不预创建，也不保证一直有这么多个空闲实例。设为 `0` 可在每局结束后回收全部 Worker。
+每局从准备开始到清理完成占用一个并发名额。空闲保留数与并发上限独立：流量增加时按需创建，结束后仅保留不超过 `maxIdleWorkers` 个健康 Worker，多出的立即回收。这是空闲保留上限，启动时不预创建，也不保证一直有这么多个空闲实例。设为 `0` 时，Worker 在最后一个会话释放后回收。
 
 | 用途                  | 服务端 `.env`                     | 浏览器 `.env.local`            | 服务端默认 | 浏览器默认 |
 | --------------------- | --------------------------------- | ------------------------------ | ---------- | ---------- |

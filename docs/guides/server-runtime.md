@@ -27,9 +27,17 @@ pnpm web:dev
 
 公网管理网页使用 HTTPS。独立服务默认允许反向代理终止 TLS 后以 HTTP 转发。配置 `MANAGEMENT_TRUSTED_PROXY_IPS` 或显式设 `MANAGEMENT_REQUIRE_TLS=true` 可开启应用内检查，代理地址须为确切 IP，并与 HTTPS `PUBLIC_ORIGIN` 及代理的 `X-Forwarded-Proto: https` 一起使用。管理 Cookie 默认 `SameSite=Lax`，跨站配套网页可设 `MANAGEMENT_COOKIE_SAME_SITE=none`。首次离线签发管理登录码前先用 `server db migrate` 初始化数据；`server db status` 不创建缺失目录或数据库。
 
+## 官服效果执行
+
+官服在 `fly.toml` 中设置 `ARCADIA_SERVER_EFFECT_RUNTIME=native`。新主机可沿用该环境变量或传入 `server --effect-runtime native`。普通部署默认使用 `sandbox`，Node 宿主可通过 `createSingleProcessApp({ effectRuntime: 'native' })` 选择原生执行。
+
+官服对通过官方准入、由服务端结算的环境统一使用 Node 原生执行，包含基础目录和所有附加包的 Effect。准备和发布只捕获静态材料。开局时，Worker 从已捕获的 ESM 加载工厂，沿用技能参数、对局队列、快照和超时处理。客户端无法指定执行器。P2P 对局仍由玩家端沙盒执行。
+
+原生模块具有 Node 权限，QuickJS 的内存和单次回调限制不再生效。只在信任全部服务端执行包时启用。桌面、开发工作区以及启用 `--allow-third-party-execution` 的社区服不允许选择原生模式。切回 `sandbox` 前先停止接纳新局，等待存量对局结束，再修改配置并重启。
+
 ## 对战容量
 
-根目录 `.env.example` 提供四个可配置项：`ARCADIA_MAX_CONCURRENT_BATTLES=32`、`ARCADIA_MAX_IDLE_WORKERS=4`、`ARCADIA_MAX_QUEUED_BATTLES=64`、`ARCADIA_BATTLE_QUEUE_TIMEOUT_MS=5000`。修改 `.env` 后重启服务；Docker Compose 会将这四项传入容器，修改后重新创建服务容器。每局独占一个 Effect Worker；满载后有界排队，空闲 Worker 按需保留最多 4 个，不在启动时预创建。等待到期或队列满会返回明确错误；离开、断线及停机会取消待启动对战。
+根目录 `.env.example` 提供四个可配置项：`ARCADIA_MAX_CONCURRENT_BATTLES=32`、`ARCADIA_MAX_IDLE_WORKERS=4`、`ARCADIA_MAX_QUEUED_BATTLES=64`、`ARCADIA_BATTLE_QUEUE_TIMEOUT_MS=5000`。修改 `.env` 后重启服务；Docker Compose 会将这四项传入容器，修改后重新创建服务容器。每局占用一个并发名额，同一环境可共享 Effect Worker。满载后有界排队，空闲 Worker 按需保留最多 4 个，不在启动时预创建。等待到期或队列满会返回明确错误；离开、断线及停机会取消待启动对战。
 
 Node 宿主可向 `createSingleProcessApp` 传入 `maxConcurrentBattles`、`maxIdleWorkers`、`maxQueuedBattles`、`battleQueueTimeoutMs`。房间数量上限与对战执行容量分别管理。完整参数含义、浏览器配置和运行统计见 [Effect 宿主容量配置](./effect-sandbox.md#容量与空闲保留配置)。
 

@@ -33,8 +33,9 @@ async function success<T = unknown>(socket: Socket, event: string, data?: unknow
   if (result.status !== 'SUCCESS') throw new Error(result.code)
   return result.data
 }
-async function fixture() {
+async function fixture(effectRuntime?: 'native' | 'sandbox') {
   const app = createSingleProcessApp({
+    effectRuntime,
     port: 0,
     host: '127.0.0.1',
     corsOrigins: [],
@@ -217,10 +218,34 @@ it('drains queued launches and matchmaking while an active battle can finish', a
   await success(queued.socket, 'createPrivateRoom', { config: {} })
 }, 30000)
 
+it('rejects a self-hosted package before allocating a native server worker', async () => {
+  const materials = await createNpmFixture({ prebuilt: true, forbidHostExecution: true })
+  const { app, user } = await fixture('native')
+  try {
+    const environment = await app.environments.prepareNpm(
+      materials.directory,
+      { policy: { profile: 'self-hosted' } },
+      { effectPreparation: 'prebuilt-only' },
+    )
+    const a = await user()
+    expect(
+      await ack(a.socket, 'createPrivateRoom', {
+        environmentId: environment.id,
+        config: { battleMode: 'server' },
+      }),
+    ).toMatchObject({ status: 'ERROR', code: 'THIRD_PARTY_EXECUTION_FORBIDDEN' })
+    expect(app.rooms.battleWorkerStats.workers).toBe(0)
+    await expect(access(materials.executionMarker!)).rejects.toThrow()
+  } finally {
+    await app.stop()
+    await materials.dispose()
+  }
+}, 60000)
+
 it('allows managed UGC peer rooms without author execution and rejects mode escalation', async () => {
   const materials = await createNpmFixture({ prebuilt: true, forbidHostExecution: true })
   const marker = materials.executionMarker!
-  const { app, user } = await fixture()
+  const { app, user } = await fixture('native')
   try {
     const environment = await app.environments.prepareNpm(
       materials.directory,

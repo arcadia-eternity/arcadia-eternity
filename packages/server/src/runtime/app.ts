@@ -98,6 +98,14 @@ export interface SingleProcessApp {
 export function createSingleProcessApp(options: SingleProcessAppOptions = {}): SingleProcessApp {
   const battleCapacity = resolveBattleCapacity(options)
   if (
+    options.effectRuntime === 'native' &&
+    (options.management?.allowThirdPartyExecution ||
+      options.desktopLocal ||
+      options.desktopManaged ||
+      options.development)
+  )
+    throw new Error('Native effects require an official server without third-party execution')
+  if (
     options.development &&
     (options.host !== '127.0.0.1' || !options.corsOrigins?.length || options.corsOrigins.includes('*'))
   )

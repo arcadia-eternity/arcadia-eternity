@@ -51,7 +51,7 @@ export function prepareShippedEnvironment(root: string, dependencies?: Record<st
 /** Host-only activation. The administrator admits the project; local file edits do not revoke that decision.
  * Each environment captures its package files. The caller disposes it after all its battles finish.
  * Preparation reads and validates metadata and bundles author text without evaluation.
- * Each battle evaluates the immutable recipe in its own Worker and Arena VMs.
+ * The battle host chooses the executor for the immutable recipe after admission.
  */
 export async function prepareNpmProject(
   directory: string,

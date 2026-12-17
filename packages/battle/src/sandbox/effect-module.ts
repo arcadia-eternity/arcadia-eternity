@@ -1,4 +1,3 @@
-import { effectSdkApiVersion } from '@arcadia-eternity/const'
 import { newQuickJSWASMModuleFromVariant, newVariant } from 'quickjs-emscripten'
 import variant from '@jitl/quickjs-singlefile-browser-release-sync'
 import { Arena } from 'quickjs-emscripten-sync'
@@ -10,6 +9,7 @@ import { Effect } from '../engine/effect'
 import { ArenaEffectSdk } from './sdk'
 import { checkpointArena, releaseArenaSession, type ArenaCheckpoint } from './arena-session'
 import {
+  validateEffectArtifacts,
   SandboxFault,
   browserSandboxPolicy,
   browserSandboxStartup,
@@ -19,7 +19,7 @@ import {
   type PreparedEffectModule,
 } from './contracts'
 
-interface AuthorModule extends Partial<CodeEffectModule> {
+export interface AuthorModule extends Partial<CodeEffectModule> {
   createCatalog?(marks: ReadonlyMap<string, BaseMark>): TrustedEffectCatalog
 }
 /** Each instance owns its WASM memory, Runtime, Context and Arena. */
@@ -55,25 +55,7 @@ export class ArenaEffectModule implements PreparedEffectModule {
     artifacts: readonly EffectModuleArtifact[],
     policy: SandboxPolicy = sandboxPolicy,
   ): Promise<ArenaEffectModule> {
-    if (!Array.isArray(artifacts) || !artifacts.length || artifacts.length > policy.packagesPerBattle)
-      throw new SandboxFault('artifact', 'module', 'Invalid effect module group')
-    const names = new Set<string>()
-    for (const artifact of artifacts) {
-      if (
-        !artifact ||
-        artifact.format !== 'arcadia.effect-module' ||
-        artifact.version !== 1 ||
-        artifact.sdkApi !== effectSdkApiVersion ||
-        typeof artifact.packageId !== 'string' ||
-        !artifact.packageId.length ||
-        artifact.packageId.length > 200 ||
-        typeof artifact.source !== 'string' ||
-        new TextEncoder().encode(artifact.source).byteLength > policy.sourceBytes
-      )
-        throw new SandboxFault('artifact', 'module', 'Invalid effect artifact')
-      if (names.has(artifact.packageId)) throw new SandboxFault('artifact', artifact.packageId, 'Duplicate package')
-      names.add(artifact.packageId)
-    }
+    validateEffectArtifacts(artifacts, policy)
     const artifact = artifacts[0]
     for (const key of Object.keys(sandboxPolicy) as (keyof SandboxPolicy)[])
       if (!Number.isSafeInteger(policy[key]) || policy[key] <= 0 || policy[key] > browserSandboxPolicy[key])
