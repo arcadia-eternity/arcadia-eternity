@@ -120,7 +120,7 @@ The PostgreSQL storage cases require `TEST_DATABASE_URL` pointing to a disposabl
 
 ## Deployment and Detailed References
 
-Use `Dockerfile` and `docker-compose.yml` for local builds and [ops/lighthouse](ops/lighthouse/README.md) for the Hong Kong server. Use `.env.example` for current configuration, including the storage driver, persistent data directory, content sources, account providers, and trusted reverse proxies.
+Use `Dockerfile` and `docker-compose.yml` for local builds and [ops/production](ops/production/README.md) for the production server. Use `.env.example` for current configuration, including the storage driver, persistent data directory, content sources, account providers, and trusted reverse proxies.
 
 - [Server runtime](docs/guides/server-runtime.md): server runtime and account modes.
 - [Unified management](docs/guides/unified-management.md): ownership, permissions, environment bindings, CLI operations, and backup/restore semantics.
